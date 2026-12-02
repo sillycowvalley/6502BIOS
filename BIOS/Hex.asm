@@ -1,0 +1,210 @@
+unit Hex
+{
+    // HEX name: receives an Intel HEX file on the console and saves it as the executable
+    // name.COM. Data records must be contiguous from 0x0B00 and hold at most 128 bytes;
+    // every record's checksum is checked. A bad record abandons the file (the EEPROM is
+    // unchanged) and the rest of the upload is discarded.
+    //
+    // State: S0 = record length, S1 = checksum, S2/S3 = record address (high, low),
+    // S4/S5 = next expected address, S6 = record type, S7 = scratch.
+
+    Command()
+    {
+        Shell.nameArgument();
+        if (NC) { return; }
+        LDA #(Shell.comSuffix % 256)
+        LDY #(Shell.comSuffix / 256)
+        Shell.setIDY();
+        Shell.BuildName();
+        LDA # File.DirWalkAction.FindFile
+        File.Exists();
+        if (C)
+        {
+            LDA #(Messages.Overwrite % 256)
+            LDY #(Messages.Overwrite / 256)
+            Shell.confirm();
+            if (NC) { return; }
+        }
+        LDA ZP.LastError
+        if (NZ) { return; }             // a bad name
+        File.StartSave();
+        if (NC) { return; }
+        records();
+        if (C)
+        {
+            Print.NewLine();
+            return;
+        }
+        File.Close();                   // nothing is written to the directory
+        CMP #0
+        if (Z) { return; }              // Ctrl-C
+        LDA ZP.LastError
+        if (NZ) { return; }             // the EEPROM failed or is full
+        Print.NewLine();
+        LDA #(Messages.BadHex % 256)
+        LDY #(Messages.BadHex / 256)
+        Print.AY();
+        drain();
+    }
+
+    // Out: C set when the end record has been saved. C clear: A = 0 for Ctrl-C,
+    // A = 1 for a bad record or a file error (LastError set for the latter).
+    records()
+    {
+        LDA #(Address.UserMemory % 256)
+        STA ZP.S5
+        LDA #(Address.UserMemory / 256)
+        STA ZP.S4
+        loop
+        {
+            loop
+            {
+                Serial.WaitForChar();
+                CMP #0x03
+                if (Z)
+                {
+                    LDA #0
+                    CLC
+                    return;
+                }
+                CMP #':'
+                if (Z) { break; }
+            }
+            STZ ZP.S1
+            hexByte();
+            if (NC) { return; }
+            STA ZP.S0
+            CMP #(Address.HexBufferSize + 1)
+            if (C) { bad(); return; }   // longer than HexBuffer
+            hexByte();
+            if (NC) { return; }
+            STA ZP.S2
+            hexByte();
+            if (NC) { return; }
+            STA ZP.S3
+            hexByte();
+            if (NC) { return; }
+            STA ZP.S6
+            LDX #0
+            loop
+            {
+                CPX ZP.S0
+                if (Z) { break; }
+                hexByte();
+                if (NC) { return; }
+                STA Address.HexBuffer, X
+                INX
+            }
+            hexByte();                  // checksum: all bytes must add up to 0
+            if (NC) { return; }
+            LDA ZP.S1
+            if (NZ) { bad(); return; }
+            LDA ZP.S6
+            if (Z)
+            {
+                // data: must continue where the last record ended
+                LDA ZP.S2
+                CMP ZP.S4
+                if (NZ) { bad(); return; }
+                LDA ZP.S3
+                CMP ZP.S5
+                if (NZ) { bad(); return; }
+                LDA #(Address.HexBuffer % 256)
+                STA File.SectorSourceL
+                LDA #(Address.HexBuffer / 256)
+                STA File.SectorSourceH
+                LDA ZP.S0
+                STA File.TransferLengthL
+                STZ File.TransferLengthH
+                File.AppendStream();
+                if (NC) { bad(); return; }
+                CLC
+                LDA ZP.S5
+                ADC ZP.S0
+                STA ZP.S5
+                if (C) { INC ZP.S4 }
+                LDA #'.'
+                Serial.WriteChar();
+                continue;
+            }
+            CMP #1
+            if (Z)
+            {
+                LDA #0x80
+                File.EndSave();         // the end record: the file is complete
+                if (NC) { bad(); }
+                return;
+            }
+            // other record types are ignored
+        }
+    }
+
+    bad()
+    {
+        LDA #1
+        CLC
+    }
+
+    // Out: A = byte from two hex digits (added to S1), C set; C clear (A = 1) if a
+    // character is not a hex digit.
+    hexByte()
+    {
+        hexDigit();
+        if (NC) { return; }
+        ASL A
+        ASL A
+        ASL A
+        ASL A
+        STA ZP.S7
+        hexDigit();
+        if (NC) { return; }
+        ORA ZP.S7
+        PHA
+        CLC
+        ADC ZP.S1
+        STA ZP.S1
+        PLA
+        SEC
+    }
+
+    hexDigit()
+    {
+        Serial.WaitForChar();
+        File.ToUpper();
+        SEC
+        SBC #'0'
+        if (NC) { bad(); return; }
+        CMP #10
+        if (NC) { SEC return; }         // 0-9
+        SBC #7                          // C is set here: 'A' becomes 10
+        CMP #10
+        if (NC) { bad(); return; }
+        CMP #16
+        if (C) { bad(); return; }
+        SEC
+    }
+
+    // Discards input until the line has been quiet for 250 ms.
+    drain()
+    {
+        loop
+        {
+            LDA ZP.TICK0
+            STA ZP.S7
+            loop
+            {
+                Serial.IsAvailable();
+                if (C)
+                {
+                    Serial.WaitForChar();
+                    break;
+                }
+                SEC
+                LDA ZP.TICK0
+                SBC ZP.S7
+                CMP #250
+                if (C) { return; }
+            }
+        }
+    }
+}

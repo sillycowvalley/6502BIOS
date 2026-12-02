@@ -1,0 +1,83 @@
+unit GPIO
+{
+    // Pins 0-7 are VIA port A, pins 8-15 port B (8 = SCL, 9 = SDA of the EEPROM bus).
+    // PORTB/DDRB are one byte below PORTA/DDRA, so X = 1 selects port A, X = 0 port B.
+
+    const byte[] bitMask = { 0x01, 0x02, 0x04, 0x08, 0x10, 0x20, 0x40, 0x80 };
+
+    // A = pin. Out: A = bit mask, X = port offset, C set; C clear (NumericOverflow) if pin > 15.
+    pinSetup()
+    {
+        CMP #16
+        if (C)
+        {
+            LDA # ErrorID.NumericOverflow
+            SysCalls.Error();
+            return;
+        }
+        LDX #1
+        CMP #8
+        if (C)
+        {
+            DEX
+            AND #0x07
+        }
+        STA ZP.TEMP
+        PHX
+        LDX ZP.TEMP
+        LDA bitMask, X
+        PLX
+        SEC
+    }
+
+    // A = pin, Y = 0 input / 1 output
+    PinMode()
+    {
+        pinSetup();
+        if (NC) { return; }
+        CPY #0
+        if (Z)
+        {
+            EOR #0xFF
+            AND ZP.DDRB, X
+        }
+        else
+        {
+            ORA ZP.DDRB, X
+        }
+        STA ZP.DDRB, X
+        SEC
+    }
+
+    // A = pin, Y = 0 low / other high
+    PinWrite()
+    {
+        pinSetup();
+        if (NC) { return; }
+        CPY #0
+        if (Z)
+        {
+            EOR #0xFF
+            AND ZP.PORTB, X
+        }
+        else
+        {
+            ORA ZP.PORTB, X
+        }
+        STA ZP.PORTB, X
+        SEC
+    }
+
+    // A = pin. Out: A = 0 or 1, Z set when low.
+    PinRead()
+    {
+        pinSetup();
+        if (NC) { return; }
+        AND ZP.PORTB, X
+        if (NZ)
+        {
+            LDA #1
+        }
+        SEC
+    }
+}
