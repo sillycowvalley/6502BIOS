@@ -17,9 +17,9 @@ public class AppletUploaderTests
     {
         var u = new AppletUploader("HELLO", ":00000001FF\r\n");
         Assert.Null(u.OnOutput("HOPPER BIOS\nMEMORY: 1 BYTES\n"));
-        Assert.Equal("HEX HELLO\r", u.OnOutput("> "));
-        Assert.Null(u.OnOutput("HEX HELLO\n"));
-        Assert.Equal("Y", u.OnOutput("OVERWRITE (Y/N)? "));
+        Assert.Equal("DEL HELLO.COM\r", u.OnOutput("> "));
+        Assert.Equal("HEX HELLO\r", u.OnOutput("DEL HELLO.COM\n> "));
+        Assert.Equal("Y", u.OnOutput("HEX HELLO\nOVERWRITE (Y/N)? "));
         Assert.Equal(":00000001FF\r\n", u.OnOutput("Y\nREADY FOR HEX:\n"));
         Assert.Equal(UploadStage.SendingHex, u.Stage);
         Assert.Null(u.OnOutput("....\nHEX: 45 BYTES\n"));
@@ -34,7 +34,19 @@ public class AppletUploaderTests
         var u = new AppletUploader("HELLO", "hex", formatFirst: true);
         Assert.Equal("FORMAT\r", u.OnOutput("EEPROM: 64K, 0 BYTES AVAILABLE\n> "));
         Assert.Equal("Y", u.OnOutput("FORMAT\nFORMAT WILL ERASE ALL FILES (Y/N)? "));
-        Assert.Equal("HEX HELLO\r", u.OnOutput("Y\n> "));
+        Assert.Equal("DEL HELLO.COM\r", u.OnOutput("Y\n> "));
+        Assert.Equal("HEX HELLO\r", u.OnOutput("DEL HELLO.COM\nFILE NOT FOUND\n> "));
+    }
+
+    [Fact]
+    public void TheNewBiosSaysNothingBeforeTheHexOrAfterIt()
+    {
+        var u = new AppletUploader("HELLO", ":00000001FF\r\n");
+        Assert.Equal("DEL HELLO.COM\r", u.OnOutput("SYSTEM READY\n> "));
+        Assert.Equal("HEX HELLO\r", u.OnOutput("DEL HELLO.COM\nERROR FILE NOT FOUND\n> "));
+        Assert.Equal(":00000001FF\r\n", u.OnOutput("HEX HELLO\n"));
+        Assert.Equal("HELLO\r", u.OnOutput(".\n> "));
+        Assert.Equal(UploadStage.Running, u.Stage);
     }
 
     [Fact]
@@ -42,6 +54,7 @@ public class AppletUploaderTests
     {
         var u = new AppletUploader("HELLO", "hex");
         u.OnOutput("> ");
+        u.OnOutput("DEL HELLO.COM\n> ");
         Assert.Null(u.OnOutput("HEX HELLO\nDIRECTORY FULL\n> "));
         Assert.Equal(UploadStage.Failed, u.Stage);
         Assert.Contains("DIRECTORY FULL", u.FailureText);
@@ -56,6 +69,7 @@ public class CopyToBoardTests
         var u = new AppletUploader("VM", "hex", arguments: " hello ");
         Assert.Equal("VM HELLO", u.RunCommand);
         u.OnOutput("> ");
+        u.OnOutput("DEL X.COM\n> ");
         u.OnOutput("READY FOR HEX:\n");
         Assert.Equal("VM HELLO\r", u.OnOutput("HEX: 3 BYTES\n> "));
         Assert.Equal(UploadStage.Running, u.Stage);
@@ -66,6 +80,7 @@ public class CopyToBoardTests
     {
         var u = new AppletUploader("RECEIVE", "hex", arguments: "HELLO.C", payload: "4142.");
         u.OnOutput("> ");
+        u.OnOutput("DEL X.COM\n> ");
         u.OnOutput("READY FOR HEX:\n");
         Assert.Equal("RECEIVE HELLO.C\r", u.OnOutput("HEX: 3 BYTES\n> "));
         Assert.Equal(UploadStage.WaitingForReady, u.Stage);
@@ -81,6 +96,7 @@ public class CopyToBoardTests
     {
         var u = new AppletUploader("RECEIVE", "hex", arguments: "X", payload: "00.");
         u.OnOutput("> ");
+        u.OnOutput("DEL X.COM\n> ");
         u.OnOutput("READY FOR HEX:\n");
         u.OnOutput("HEX: 3 BYTES\n> ");
         u.OnOutput("READY\n");

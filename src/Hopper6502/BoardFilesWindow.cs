@@ -87,7 +87,7 @@ public sealed class BoardFilesWindow : Window
             .Select(f => $"{f.Name,-13}  {f.Length,6} bytes{(f.IsExecutable ? "  program" : "")}").ToList() ?? new List<string>();
         string text = fileSystem == null ? "There is no EEPROM image yet: start the board."
             : !fileSystem.IsFormatted ? "The EEPROM is not formatted: type FORMAT at the BIOS prompt (or run an applet; the IDE formats it first)."
-            : $"{fileSystem.Files.Count} file(s), {fileSystem.FreeBytes} bytes free.";
+            : $"{fileSystem.Files.Count} file(s), {fileSystem.FreeBytes} bytes free ({(fileSystem.Layout == FileSystemLayout.HF1 ? "new BIOS" : "original BIOS")} file system).";
         string key = string.Join("\n", lines) + text;
         if (!force && key == shown) return;
         shown = key;
