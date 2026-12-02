@@ -162,3 +162,39 @@ public class TerminalModelTests
         Assert.Equal("HIJ" + Environment.NewLine + "KL", t.Text(1, 1, 0, 7));
     }
 }
+
+public class TerminalScrollbackTests
+{
+    [Fact]
+    public void LinesScrolledOffTheTopAreKept()
+    {
+        var t = new TerminalModel(10, 3);
+        t.Feed("one\ntwo\nthree\nfour\nfive");
+        Assert.Equal(new[] { "one", "two" }, t.Scrollback.Select(TerminalModel.TextOf));
+        Assert.Equal("three", t.RowText(0));
+        t.Clear();
+        Assert.Empty(t.Scrollback);
+    }
+
+    [Fact]
+    public void ScrollbackIsLimited()
+    {
+        var t = new TerminalModel(10, 3);
+        for (int i = 0; i < TerminalModel.ScrollbackLimit + 50; i++) t.Feed($"{i}\n");
+        Assert.Equal(TerminalModel.ScrollbackLimit, t.Scrollback.Count);
+        Assert.Equal("48", TerminalModel.TextOf(t.Scrollback[0]));
+    }
+
+    [Avalonia.Headless.XUnit.AvaloniaFact]
+    public void TheViewScrollsBackAndCopiesWhatItShows()
+    {
+        var view = new TerminalView { Model = new TerminalModel(10, 3) };
+        view.Model.Feed("one\ntwo\nthree\nfour\nfive");
+        view.ScrollOffset = 2;
+        Assert.Equal(string.Join(Environment.NewLine, "one", "two", "three"), view.SelectedText);
+        view.ScrollOffset = 99;
+        Assert.Equal(2, view.ScrollOffset);
+        view.ScrollOffset = 0;
+        Assert.Equal(string.Join(Environment.NewLine, "three", "four", "five"), view.SelectedText);
+    }
+}

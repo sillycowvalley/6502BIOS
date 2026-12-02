@@ -152,6 +152,10 @@ the EDIT applet reads, and Ctrl+letter sends the control character (Ctrl+C break
 While the Console has the keyboard and the board is running, the only keys the IDE keeps are
 Shift+F5 (stop), Ctrl+Shift+F5 (restart) and Ctrl+Alt+Break.
 
+Lines that scroll off the top are kept (the last 1000): turn the mouse wheel, or press
+Shift+Page Up and Shift+Page Down, to read them; a note at the top right says how far back you
+are, and typing returns to the live screen.
+
 Drag to select; **Ctrl+Shift+C** copies the selection (or the whole screen when nothing is
 selected) and **Ctrl+Shift+V** pastes. Pasted text goes at the serial port's pace and waits while
 the BIOS has sent XOFF. The right-click menu has Copy, Paste and Clear.
@@ -170,7 +174,6 @@ files and the menu choices are saved in `%AppData%\Hopper6502\Settings.json`
 
 ## Open issues
 
-- The console has no scrollback: what scrolls off the top is gone.
 - Breakpoints follow lines added or deleted above them while editing; when a file is reloaded
   (Reload, or a save by another editor) they keep their line numbers.
 - The BIOS's `DIR` on a never-formatted (all 0xFF) EEPROM does not come back. The IDE formats a

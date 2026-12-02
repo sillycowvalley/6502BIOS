@@ -46,6 +46,11 @@ public sealed class TerminalModel
 
     private enum State { Normal, Escape, Csi }
 
+    /// <summary>How many lines that scroll off the top are kept.</summary>
+    public const int ScrollbackLimit = 1000;
+
+    private readonly List<TerminalCell[]> scrollback = new();
+
     private readonly TerminalCell[,] cells;
     private readonly StringBuilder parameters = new();
     private State state;
@@ -83,9 +88,25 @@ public sealed class TerminalModel
     /// <summary>A cell of the screen.</summary>
     public TerminalCell this[int row, int col] => cells[row, col];
 
-    /// <summary>Clears the screen to the default colours and homes the cursor.</summary>
+    /// <summary>The lines that have scrolled off the top, oldest first (at most <see cref="ScrollbackLimit"/>).</summary>
+    public IReadOnlyList<TerminalCell[]> Scrollback => scrollback;
+
+    /// <summary>A copy of one screen row's cells.</summary>
+    public TerminalCell[] RowCells(int row)
+    {
+        var copy = new TerminalCell[Columns];
+        for (int c = 0; c < Columns; c++) copy[c] = cells[row, c];
+        return copy;
+    }
+
+    /// <summary>The text of a row of cells, trailing spaces removed.</summary>
+    public static string TextOf(TerminalCell[] row) =>
+        new string(row.Select(c => c.Char == '\0' ? ' ' : c.Char).ToArray()).TrimEnd();
+
+    /// <summary>Clears the screen (and the scrollback) to the default colours and homes the cursor.</summary>
     public void Clear()
     {
+        scrollback.Clear();
         foreground = DefaultForeground;
         background = DefaultBackground;
         bold = underline = inverse = false;
@@ -170,6 +191,8 @@ public sealed class TerminalModel
             CursorRow++;
             return;
         }
+        scrollback.Add(RowCells(0));
+        if (scrollback.Count > ScrollbackLimit) scrollback.RemoveAt(0);
         for (int r = 1; r < Rows; r++)
             for (int c = 0; c < Columns; c++)
                 cells[r - 1, c] = cells[r, c];
