@@ -179,7 +179,7 @@ internal sealed class MethodCompiler
         cursor.Expect("(");
         cursor.Expect(")");
         cursor.Expect(";");
-        MethodInfo? target = resolver.FindMethod(name.Text);
+        MethodInfo? target = resolver.FindMethod(name);
         if (target == null)
         {
             var methods = resolver.FindMethods(name.Text);
@@ -568,15 +568,7 @@ internal sealed class MethodCompiler
 
     private bool IsKnownName(Token t)
     {
-        try
-        {
-            resolver.Lookup(t);
-            return true;
-        }
-        catch (AsmException)
-        {
-            return false;
-        }
+        return resolver.Exists(t.Text);
     }
 
     private long? TryValue(Expr e)

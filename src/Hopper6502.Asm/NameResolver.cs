@@ -78,22 +78,47 @@ public class NameResolver : INameResolver
     {
         var candidates = Candidates(name.Text);
         if (candidates.Count == 0) throw new AsmException(name, $"unknown name '{name.Text}'");
-        if (candidates.Count == 1) return candidates[0];
+        if (candidates.Count == 1) return CheckVisible(name, candidates[0]);
         // the same name in several units is fine if every one has the same value
         if (candidates.All(x => x is ConstInfo { IsData: false } || x is long))
         {
             var values = candidates.Select(x => x is long l ? l : Evaluate((ConstInfo)x)).Distinct().ToList();
-            if (values.Count == 1) return candidates[0];
+            if (values.Count == 1) return CheckVisible(name, candidates[0]);
         }
         string where = string.Join(", ", candidates.Select(Describe));
         throw new AsmException(name, $"'{name.Text}' is ambiguous ({where}): qualify it with its unit");
     }
 
-    /// <summary>Finds a method by name, or null.</summary>
-    public MethodInfo? FindMethod(string text)
+    /// <summary>True if the name refers to anything (whether or not it is visible here).</summary>
+    public bool Exists(string text) => Candidates(text).Count > 0;
+
+    /// <summary>Finds a method by name, or null; throws if it is private to another unit.</summary>
+    public MethodInfo? FindMethod(Token name)
     {
-        var methods = FindMethods(text);
-        return methods.Count == 1 ? methods[0] : methods.FirstOrDefault(m => m.Unit == unit);
+        var methods = FindMethods(name.Text);
+        var found = methods.Count == 1 ? methods[0] : methods.FirstOrDefault(m => m.Unit == unit);
+        if (found != null) CheckVisible(name, found);
+        return found;
+    }
+
+    /// <summary>
+    /// Hopper's visibility rule (Types.IsVisibleConstant, FindVisibleOverload): a constant or method
+    /// whose name starts with a lower-case letter belongs to its unit and the units that unit names
+    /// in <c>friend</c>; from anywhere else it is an error. Hopper looks up an unqualified
+    /// lower-case name only in the current unit, so a friend must qualify it. Enum members are not checked.
+    /// </summary>
+    private object CheckVisible(Token name, object found)
+    {
+        UnitInfo? owner = found switch { ConstInfo c => c.Unit, MethodInfo m => m.Unit, _ => null };
+        if (owner == null || owner == unit) return found;
+        string fullName = found is ConstInfo ci ? ci.FullName : ((MethodInfo)found).FullName;
+        string member = fullName[(fullName.IndexOf('.') + 1)..];
+        if (!char.IsLower(member[0])) return found;
+        if (!owner.Friends.Contains(unit.Name, StringComparer.Ordinal))
+            throw new AsmException(name, $"'{fullName}' is private (only {owner.Name} and its friends may use it)");
+        if (!name.Text.Contains('.'))
+            throw new AsmException(name, $"'{name.Text}' is private to {owner.Name}: a friend must write '{fullName}'");
+        return found;
     }
 
     /// <summary>Every method the name could mean.</summary>
