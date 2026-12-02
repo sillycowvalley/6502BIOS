@@ -82,6 +82,14 @@ unit Long
     // M0..M3 = M0..M3 / M4..M7, M8..M11 = remainder (unsigned). Uses X.
     DivideUnsigned()
     {
+        LDA ZP.M5
+        ORA ZP.M6
+        ORA ZP.M7
+        if (Z)
+        {
+            divideByByte();             // decimal printing and most C divisions
+            return;
+        }
         STZ ZP.M8
         STZ ZP.M9
         STZ ZP.M10
@@ -128,6 +136,41 @@ unit Long
             DEX
             if (Z) { break; }
         }
+    }
+
+    // DivideUnsigned when the divisor is below 256: the remainder fits in A (plus C).
+    divideByByte()
+    {
+        LDA #0
+        LDX #32
+        loop
+        {
+            ASL ZP.M0
+            ROL ZP.M1
+            ROL ZP.M2
+            ROL ZP.M3
+            ROL A
+            if (C)
+            {
+                SBC ZP.M4               // 9-bit remainder: always >= the divisor (C is set)
+                INC ZP.M0
+            }
+            else
+            {
+                CMP ZP.M4
+                if (C)
+                {
+                    SBC ZP.M4
+                    INC ZP.M0
+                }
+            }
+            DEX
+            if (Z) { break; }
+        }
+        STA ZP.M8
+        STZ ZP.M9
+        STZ ZP.M10
+        STZ ZP.M11
     }
 
     // M0..M3 = |NEXT|, M4..M7 = |TOP|, divide. M13 bit 7 = sign of NEXT,

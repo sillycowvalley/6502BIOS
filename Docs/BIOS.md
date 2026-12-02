@@ -3,7 +3,7 @@
 The BIOS in `BIOS/` is written in Hopper Assembly for the plain 65C02 instruction set
 (`CPU_65C02`: no Rockwell `RMB`/`SMB`/`BBR`/`BBS`), so one image runs on any 65C02.
 It assembles with this repository's assembler (`Assembler.Assemble("BIOS/BIOS.asm")`)
-into an **8K ROM at `0xE000`** (`ROM_8K`): about 6650 bytes of code and data, about 1500 bytes
+into an **8K ROM at `0xE000`** (`ROM_8K`): about 6850 bytes of code and data, about 1300 bytes
 free below the vectors (a test fails if it stops fitting). It works with all three CPLD images (32K, 48K and 56K of RAM);
 56K gives the most room.
 
@@ -193,24 +193,26 @@ stress, timer accuracy in emulated cycles, floats against .NET, Ctrl-C and NMI).
 
 `BenchmarkTests` measures emulated CPU cycles (8 MHz, exact and repeatable) from a
 command's Enter to the next prompt, and fails if a figure grows by more than 10%.
-"Before" is the first working BIOS; "after" adds the unrolled EEPROM bit-read loop (the
-extra clock-high `NOP` kept only where SCL is released and pulled straight back low, and the
-byte read inlined into the sector loop) and page-at-a-time clearing of allocated memory.
+"Before" is the first working BIOS; "after" is this one, with: the EEPROM bit loops unrolled
+(the extra clock-high `NOP` kept only where SCL is released and pulled straight back low)
+and the byte read inlined into the sector loop; allocated memory cleared a page at a time;
+and a fast path in the 32-bit division for divisors below 256 (decimal printing, most C
+divisions). The current assembler's optimiser also contributes.
 
 | Work | Before | After | Change |
 |------|-------:|------:|-------:|
-| `DIR` (9 files) | 411,565 | 345,417 | -16% |
-| Load `CC.COM` (24.9 KB) | 10,003,972 | 7,814,206 | -22% |
-| Save 32 sectors (`SYSTEST FILL`) | 8,317,059 | 7,794,409 | -6% |
-| `CC HELLO` (compile `hello.c`) | 11,640,865 | 9,135,339 | -22% |
-| Run the compiled `HELLO` | 383,710 | 296,972 | -23% |
-| `VASM HELLO` | 4,481,866 | 3,483,477 | -22% |
-| `HELLO.BIN` through `VM.COM` | 2,113,994 | 1,622,467 | -23% |
-| `SYSTEST MATH` (Long maths) | 2,244,161 | 1,831,544 | -18% |
-| `SYSTEST HEAP` (heap stress) | 122,249,725 | 98,056,453 | -20% |
-| `EDIT`: open a 1.6 KB file | 8,108,061 | 6,731,561 | -17% |
-| `EDIT`: `^K D` save and exit | 2,896,530 | 2,898,161 | 0% |
-| `HEX` upload of SYSTEST (11032 characters) | 18,104,946 | 17,968,928 | -1% |
+| `DIR` (9 files) | 411,565 | 276,998 | -33% |
+| Load `CC.COM` (24.9 KB) | 10,003,972 | 7,208,670 | -28% |
+| Save 32 sectors (`SYSTEST FILL`) | 8,317,059 | 7,274,973 | -13% |
+| `CC HELLO` (compile `hello.c`) | 11,640,865 | 8,449,994 | -27% |
+| Run the compiled `HELLO` | 383,710 | 295,211 | -23% |
+| `VASM HELLO` | 4,481,866 | 3,293,002 | -27% |
+| `HELLO.BIN` through `VM.COM` | 2,113,994 | 1,610,145 | -24% |
+| `SYSTEST MATH` (Long maths) | 2,244,161 | 1,767,131 | -21% |
+| `SYSTEST HEAP` (heap stress) | 122,249,725 | 96,464,759 | -21% |
+| `EDIT`: open a 1.6 KB file | 8,108,061 | 6,614,231 | -18% |
+| `EDIT`: `^K D` save and exit | 2,896,530 | 2,945,309 | +2% |
+| `HEX` upload of SYSTEST | 18,104,946 | 15,840,982 | -13% |
 
 `tests/Hopper6502.Integration.Tests` `BenchmarkTests` runs the same session on the original
 BIOS (`tests/TestData/Kernel/BIOS.asm`) and this one (cycles from typing the command to the

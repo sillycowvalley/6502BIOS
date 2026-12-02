@@ -30,6 +30,21 @@ unit EEPROM
     // margin over tHIGH and the set-up times (600 ns) for the pull-up's rise time
     sclPulse() inline { LDA # scl TRB ZP.DDRB NOP LDA # scl TSB ZP.DDRB }
 
+    // one bit of writeByte: the top bit of OutB onto SDA, then a clock pulse
+    writeBit() inline
+    {
+        ASL ZP.OutB
+        if (C)
+        {
+            sdaHigh();
+        }
+        else
+        {
+            sdaLow();
+        }
+        sclPulse();
+    }
+
     // one bit of readByte: SDA into InB
     readBit() inline
     {
@@ -60,26 +75,12 @@ unit EEPROM
         sdaHigh();
     }
 
-    // A = byte to send. Out: C set if the chip acknowledged. Uses X.
+    // A = byte to send. Out: C set if the chip acknowledged. Keeps X and Y.
     writeByte()
     {
         STA ZP.OutB
-        LDX #8
-        loop
-        {
-            ASL ZP.OutB
-            if (C)
-            {
-                sdaHigh();
-            }
-            else
-            {
-                sdaLow();
-            }
-            sclPulse();
-            DEX
-            if (Z) { break; }
-        }
+        writeBit(); writeBit(); writeBit(); writeBit();     // unrolled: the save path's hot loop
+        writeBit(); writeBit(); writeBit(); writeBit();
         sdaHigh();                      // let the chip drive the ACK bit
         sclHigh();
         LDA ZP.PORTB
