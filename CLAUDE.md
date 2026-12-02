@@ -21,8 +21,12 @@ serial console. It follows the design of the maintainer's Wren IDE (github.com/s
   `Eeprom24AA512`, and `HopperSbc` (the whole board).
 - `src/Hopper6502`: the Avalonia app (to be written).
 - `tests/Hopper6502.*.Tests`: one xUnit project per library, all headless.
-- `tests/TestData`: the existing BIOS (`Kernel/`) and applet (`Applets/`) sources from the Hopper
-  repository, for testing only. They stay under `tests/`.
+- `Applets/`: the BIOS applets (EDIT, CC, VM, VASM, ...) and their `System/` wrapper units: the
+  living copies, maintained here from now on. They build against `Interface/`.
+- `Interface/`: the binary contract between the BIOS and applets (system call IDs, zero page,
+  memory map, limits). Both the BIOS and the applets use these files; change them only with care.
+- `tests/TestData`: frozen copies of the original Hopper BIOS (`Kernel/`) and applets, for testing
+  only. They stay under `tests/` and are not edited.
 - `Docs/`: the BIOS API, memory map, hardware, shell and assembler language (`Docs/Assembler.md`).
 
 ## Code rules
