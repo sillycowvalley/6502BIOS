@@ -38,7 +38,7 @@ The heap starts on the first page after the last page loaded.
 | Build | ROM start |
 |-------|-----------|
 | `ROM_8K` | `0xE000` |
-| `ROM_16K` (UNIVERSAL, MECB6502) | `0xC000` |
+| `ROM_16K` (UNIVERSAL) | `0xC000` |
 | `ROM_32K` (DEBUG) | `0x8000` |
 
 ## Zero page
@@ -70,9 +70,9 @@ The heap starts on the first page after the last page loaded.
 | `0x42`-`0x52` | `FS0`-`FS16` | File system state | do not touch |
 | `0x53`-`0x58` | `FSOURCEADDRESS`, `FDESTINATIONADDRESS`, `FLENGTH` | File system parameters | do not touch |
 | `0x59`-`0xEB` | | **Free for applets** | yours |
-| `0xEC`-`0xFF` | | ACIA / VIA registers (`ZEROPAGE_IO` builds only; otherwise free) | hardware |
+| `0xEC`-`0xFF` | | ACIA / VIA registers | hardware |
 
-### Hardware registers (`ZEROPAGE_IO`)
+### Hardware registers
 
 | Address | Register |
 |---------|----------|
@@ -87,6 +87,3 @@ The heap starts on the first page after the last page loaded.
 | `0xFB` / `0xFC` | VIA ACR / PCR |
 | `0xFD` / `0xFE` | VIA IFR / IER |
 | `0xFF` | VIA port A (no handshake) |
-
-`MECB6502_IO` builds place the hardware at `0xF000`-`0xF0FF` instead:
-6840 PTM `0xF000`, 6850 ACIA `0xF008`, 6821 PIA `0xF010`.

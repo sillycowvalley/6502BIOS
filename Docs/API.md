@@ -208,7 +208,8 @@ A 32-bit millisecond counter (`ZP.TICK0`-`TICK3`, `0x24`-`0x27`) is driven by a 
 
 ## GPIO
 
-Pins `0`-`7` are VIA/PIA port A, pins `8`-`15` are port B.
+Pins `0`-`7` are VIA port A, pins `8`-`15` are VIA port B. Pins 8 and 9 are the I2C bus
+(see [Hardware.md](Hardware.md#gpio-and-i2c)).
 
 | ID | Call | In | Out |
 |----|------|----|-----|
