@@ -23,6 +23,10 @@ public sealed class Board
     {
         AssemblyResult rom = bios.Value;
         Sbc = new HopperSbc(48);
+        // A 4 ms write cycle. The BIOS waits Time.Delay(5) after each page write, which is 4-5 ms
+        // (it counts 1 ms ticks from part-way through one), with no ACK polling, so the data sheet's
+        // worst case of 5 ms would lose pages; real chips finish sooner.
+        Sbc.Eeprom.WriteCycleCycles = 32_000;
         Sbc.LoadRom(rom.Image, (ushort)rom.Origin);
         Sbc.Transmitted += value =>
         {
