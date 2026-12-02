@@ -583,6 +583,9 @@ internal sealed class CompileContext
     private readonly HashSet<MethodInfo> usedSet = new();
     private readonly HashSet<ConstInfo> dataSet = new();
 
+    /// <summary>Methods whose address is used other than by a call (data, operands): they must stay.</summary>
+    public HashSet<MethodInfo> AddressTaken { get; } = new();
+
     /// <summary>Data addresses once laid out.</summary>
     public Dictionary<ConstInfo, int> DataAddresses { get; } = new();
 
@@ -592,6 +595,13 @@ internal sealed class CompileContext
         if (usedSet.Add(m)) Used.Add(m);
     }
 
+    /// <summary>Drops the methods not in <paramref name="keep"/> (keeping the order of the rest).</summary>
+    public void KeepOnly(HashSet<MethodInfo> keep)
+    {
+        Used.RemoveAll(m => !keep.Contains(m));
+        usedSet.RemoveWhere(m => !keep.Contains(m));
+    }
+
     public void DataUsed(ConstInfo c)
     {
         if (dataSet.Add(c)) DataUsedList.Add(c);
@@ -599,7 +609,7 @@ internal sealed class CompileContext
 
     public NameResolver ResolverFor(UnitInfo unit) => new(Model, unit)
     {
-        MethodUsed = MethodUsed,
+        MethodUsed = m => { if (!m.IsInline) AddressTaken.Add(m); MethodUsed(m); },
         DataUsed = DataUsed,
         DataAddress = c => DataAddresses.TryGetValue(c, out int a) ? a : null,
     };

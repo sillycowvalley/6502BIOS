@@ -69,28 +69,49 @@ public static class Assembler
         result.IsApplet = isApplet;
 
         var context = new CompileContext { Model = model, Cpu = cpu, Defines = defines, IsApplet = isApplet };
-        context.MethodUsed(hopper);
+        var entries = new List<MethodInfo> { hopper };
         foreach (string handler in new[] { "IRQ", "NMI" })
         {
-            if (model.Methods.TryGetValue(model.Program.Name + "." + handler, out var m)) context.MethodUsed(m);
+            if (model.Methods.TryGetValue(model.Program.Name + "." + handler, out var m)) entries.Add(m);
         }
+        foreach (var m in entries) context.MethodUsed(m);
 
-        // compile every method that is used, including those found while compiling
-        for (int i = 0; i < context.Used.Count; i++)
+        // compile every method that is used, including those found while compiling and those
+        // named in data tables
+        int compiled = 0;
+        while (compiled < context.Used.Count)
         {
-            var method = context.Used[i];
-            try
+            for (; compiled < context.Used.Count; compiled++)
             {
-                method.Code = MethodCompiler.Compile(context, method);
-                if (!method.NoOptimise) Optimiser.Optimise(method.Code);
-                Optimiser.Relax(method.Code, cpu != CpuKind.Nmos6502);
+                var method = context.Used[compiled];
+                try
+                {
+                    method.Code = MethodCompiler.Compile(context, method);
+                    if (!method.NoOptimise) Optimiser.Optimise(method.Code);
+                }
+                catch (AsmException e)
+                {
+                    Report(messages, e);
+                    method.Code = new List<Node>();
+                }
             }
-            catch (AsmException e)
+            for (int i = 0; i < context.DataUsedList.Count; i++)
             {
-                Report(messages, e);
+                var data = context.DataUsedList[i];
+                if (data.Elements == null) continue;
+                var resolver = context.ResolverFor(data.Unit);
+                foreach (var e in data.Elements)
+                {
+                    try { e.Evaluate(resolver); }
+                    catch (DeferredValueException) { }
+                    catch (AsmException ex) { Report(messages, ex); }
+                }
             }
         }
         if (!result.Success) return result;
+
+        ProgramOptimiser.Optimise(context, entries);
+        foreach (var method in context.Used) Optimiser.Relax(method.Code!, cpu != CpuKind.Nmos6502);
 
         try
         {
