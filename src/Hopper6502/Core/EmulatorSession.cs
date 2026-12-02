@@ -29,6 +29,7 @@ public sealed class EmulatorSession : IDisposable
     private volatile bool disposed;
     private volatile bool pauseRequested;
     private StepController? step;
+    private Profiler? profiler;
     private ushort? runTo;
     private long baseCycles;
     private double baseSeconds;
@@ -191,6 +192,27 @@ public sealed class EmulatorSession : IDisposable
         if (runTo is ushort target) board.Breakpoints.Add(target);
     }
 
+    // ---- Profiling ----
+
+    /// <summary>Counts cycles per method while set (Debug → Profile); null to stop. Thread-safe.</summary>
+    public Profiler? Profiler
+    {
+        get { lock (gate) return profiler; }
+        set { lock (gate) profiler = value; }
+    }
+
+    /// <summary>The profile so far, or an empty list when not profiling. Thread-safe.</summary>
+    public List<ProfileRow> ProfileRows()
+    {
+        lock (gate) return profiler?.Rows() ?? new List<ProfileRow>();
+    }
+
+    /// <summary>Starts the profile again from zero. Thread-safe.</summary>
+    public void ResetProfile()
+    {
+        lock (gate) profiler?.Reset();
+    }
+
     // ---- Running ----
 
     /// <summary>Runs (or continues) until a breakpoint, Break All or STP.</summary>
@@ -300,7 +322,7 @@ public sealed class EmulatorSession : IDisposable
                     continue;
                 }
                 long slice = fullSpeed ? 200_000 : 8_000;
-                var reason = step != null ? RunStepping(slice) : RunFree(slice);
+                var reason = step != null ? RunStepping(slice) : profiler != null ? RunProfiling(slice) : RunFree(slice);
                 if (reason != StopReason.None)
                 {
                     Stopped(reason);
@@ -330,6 +352,29 @@ public sealed class EmulatorSession : IDisposable
         if (result == RunResult.Breakpoint)
             return runTo is ushort target && board.Cpu.PC == target && !breakpoints.Contains(target)
                 ? StopReason.RunToCursor : StopReason.Breakpoint;
+        return StopReason.None;
+    }
+
+    /// <summary>As <see cref="RunFree"/>, one instruction at a time, counting each one's cycles for the profiler.</summary>
+    private StopReason RunProfiling(long cycles)
+    {
+        var cpu = board.Cpu;
+        var counter = profiler!;
+        long end = cpu.Cycles + cycles;
+        bool first = true;
+        while (cpu.Cycles < end)
+        {
+            if (cpu.Stopped) return StopReason.Halted;
+            ushort pc = cpu.PC;
+            if (!first && board.Breakpoints.Count > 0 && board.Breakpoints.Contains(pc))
+                return runTo is ushort target && pc == target && !breakpoints.Contains(target) ? StopReason.RunToCursor : StopReason.Breakpoint;
+            first = false;
+            byte opcode = board.Peek(pc);
+            counter.Record(pc, board.Step());
+            // a JSR or JMP that went where it says (not an interrupt taken instead): perhaps a call
+            if (opcode is 0x20 or 0x4C && cpu.PC == (ushort)(board.Peek((ushort)(pc + 1)) | (board.Peek((ushort)(pc + 2)) << 8)))
+                counter.RecordJump(cpu.PC);
+        }
         return StopReason.None;
     }
 
@@ -367,7 +412,7 @@ public sealed class EmulatorSession : IDisposable
         lock (gate)
         {
             if (running) throw new InvalidOperationException("The machine is running.");
-            var reason = step != null ? RunStepping(cycles) : RunFree(cycles);
+            var reason = step != null ? RunStepping(cycles) : profiler != null ? RunProfiling(cycles) : RunFree(cycles);
             if (reason != StopReason.None) Stopped(reason);
             return reason;
         }

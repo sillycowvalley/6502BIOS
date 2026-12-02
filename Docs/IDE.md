@@ -114,6 +114,19 @@ not fit above it). The status bar shows the board's RAM and ROM while it runs. *
 BIOS takes NMI as a break, like Ctrl+C); **Power Cycle** switches it off and on (RAM cleared, ROM
 and EEPROM kept).
 
+### Profiling
+
+**Debug → Profile** counts the emulated CPU cycles spent in each method while the program runs,
+and opens the **Profile** window: a table of each method's calls, cycles and share of the total,
+refreshed twice a second. Click a heading to sort by it (cycles, most first, to begin with).
+Code the optimiser copied into a caller in place of a call has a row of its own, such as
+`Shared.IncIDX (inlined in Edit.Hopper)`. The BIOS's methods are counted too when the BIOS was
+built from source (Tools → BIOS for Applets is an `.asm`); cycles in code no build knows go to
+`(other code)`. **Reset** starts the count again (to measure one command, say), and **Copy** puts
+the table on the clipboard, ready to paste into a spreadsheet. Untick Profile to stop counting;
+the window keeps the last figures. Profiling slows the emulator a little, not the emulated board:
+the cycle counts are exact.
+
 ### The EEPROM
 
 **Tools → Copy File to Board…** saves a file from the PC on the emulated EEPROM, so applets have
