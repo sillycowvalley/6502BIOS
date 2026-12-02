@@ -3,7 +3,7 @@
 The BIOS in `BIOS/` is written in Hopper Assembly for the plain 65C02 instruction set
 (`CPU_65C02`: no Rockwell `RMB`/`SMB`/`BBR`/`BBS`), so one image runs on any 65C02.
 It assembles with this repository's assembler (`Assembler.Assemble("BIOS/BIOS.asm")`)
-into an **8K ROM at `0xE000`** (`ROM_8K`): 6807 bytes of code and data, about 1380 bytes
+into an **8K ROM at `0xE000`** (`ROM_8K`): about 6650 bytes of code and data, about 1500 bytes
 free below the vectors (a test fails if it stops fitting). It works with all three CPLD images (32K, 48K and 56K of RAM);
 56K gives the most room.
 
@@ -211,6 +211,24 @@ byte read inlined into the sector loop) and page-at-a-time clearing of allocated
 | `EDIT`: open a 1.6 KB file | 8,108,061 | 6,731,561 | -17% |
 | `EDIT`: `^K D` save and exit | 2,896,530 | 2,898,161 | 0% |
 | `HEX` upload of SYSTEST (11032 characters) | 18,104,946 | 17,968,928 | -1% |
+
+`tests/Hopper6502.Integration.Tests` `BenchmarkTests` runs the same session on the original
+BIOS (`tests/TestData/Kernel/BIOS.asm`) and this one (cycles from typing the command to the
+next prompt; HEX and RECEIVE are mostly paced by the 57600-baud line):
+
+| Step | Original BIOS | This BIOS |
+|------|--------------:|----------:|
+| Boot to prompt | 269,132 | 92,710 |
+| `FORMAT` | 430,456 | 461,772 |
+| `DIR` | 487,136 | 266,163 |
+| `MEM` | 266,184 | 115,343 |
+| `HEX VASM` (5290 B) | 21,982,696 | 21,732,392 |
+| `HEX CC` (23106 B) | 91,599,608 | 91,340,380 |
+| `RECEIVE NOEL.VMA` | 9,719,379 | 8,977,082 |
+| `VASM NOEL` | 7,516,388 | 4,700,492 |
+| `VM NOEL` | 7,830,703 | 6,759,639 |
+| `CC HELLO` | 13,658,532 | 8,467,016 |
+| `HELLO` | 805,602 | 302,214 |
 
 Most work is dominated by loading programs and files: an EEPROM sector read now costs
 about 70,000 cycles (8.8 ms). Saving is bound by the chip's 5 ms write cycle per 128-byte

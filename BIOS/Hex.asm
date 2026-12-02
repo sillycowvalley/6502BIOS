@@ -27,8 +27,15 @@ unit Hex
         }
         LDA ZP.LastError
         if (NZ) { return; }             // a bad name
+        LDA #(Address.GeneralBuffer % 256)
+        STA ZP.STRL                     // the question moved STR
+        LDA #(Address.GeneralBuffer / 256)
+        STA ZP.STRH
         File.StartSave();
         if (NC) { return; }
+        LDA #(Messages.SendHex % 256)
+        LDY #(Messages.SendHex / 256)
+        Print.AY();
         records();
         PHP
         PHA
@@ -37,7 +44,8 @@ unit Hex
         PLP
         if (C)
         {
-            drain();                    // the end of the last line
+            LDA #20
+            drainFor();                 // the end of the last line
             return;
         }
         File.Close();                   // nothing is written to the directory
@@ -193,6 +201,14 @@ unit Hex
     // Discards input until the line has been quiet for 250 ms.
     drain()
     {
+        LDA #250
+        drainFor();
+    }
+
+    // Discards input until the line has been quiet for A ms.
+    drainFor()
+    {
+        STA Slots.S6
         loop
         {
             LDA ZP.TICK0
@@ -208,7 +224,7 @@ unit Hex
                 SEC
                 LDA ZP.TICK0
                 SBC Slots.S7
-                CMP #250
+                CMP Slots.S6
                 if (C) { return; }
             }
         }

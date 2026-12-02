@@ -11,6 +11,7 @@ unit Messages
     const string Overwrite    = "OVERWRITE (Y/N)? ";
     const string FormatEEPROM = "FORMAT EEPROM (Y/N)? ";
     const string BadHex       = "BAD HEX\n";
+    const string SendHex      = "SEND HEX:\n";
     const string Error        = "ERROR ";
 
     const string invalidSystemCall = "INVALID SYSTEM CALL";

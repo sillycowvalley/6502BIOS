@@ -108,6 +108,7 @@ public sealed class BiosMachine
         Mark();
         Type($"HEX {name}\r");
         WaitFor($"HEX {name}\n");
+        WaitFor("SEND HEX:\n");
         Type(hex);
         return WaitFor("> ", 2_000_000_000)[..^2];
     }

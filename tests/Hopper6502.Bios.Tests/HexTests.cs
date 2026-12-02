@@ -49,7 +49,7 @@ public class HexTests
     public void OverwriteAsksFirst()
     {
         var m = new BiosMachine();
-        m.UploadHex("SYSTEST", SysTestHex);
+        m.UploadHex("SYSTEST", Record(0x0B00, 0, 1, 2, 3) + Record(0, 1));
         m.Mark();
         m.Type("HEX SYSTEST\r");
         Assert.Contains("OVERWRITE (Y/N)? ", m.WaitFor("? "));
@@ -59,9 +59,11 @@ public class HexTests
         m.Type("HEX SYSTEST.COM\r");
         m.WaitFor("? ");
         m.Type("Y");
+        m.WaitFor("SEND HEX:\n");
         m.Type(SysTestHex);
         m.WaitFor("> ", 2_000_000_000);
         Assert.Single(m.Disk.Files());
+        Assert.Equal(Builds.Applet("SysCallTest/SysTest.asm").Image, m.Disk.Read("SYSTEST.COM"));
         m.Disk.Check();
     }
 
@@ -145,7 +147,7 @@ public class HexTests
         var m = new BiosMachine();
         m.Mark();
         m.Type("HEX T\r");
-        m.WaitFor("HEX T\n");
+        m.WaitFor("SEND HEX:\n");
         m.Type(Record(0x0B00, 0, new byte[16]));
         m.WaitFor(".");
         m.Type("\x03");
