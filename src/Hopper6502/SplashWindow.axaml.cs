@@ -33,7 +33,7 @@ public partial class SplashWindow : Window
         init
         {
             isAbout = value;
-            if (value) VersionText.Text = $"Version {Version}   ·   MIT licence   ·   Click to close";
+            if (value) VersionText.Text = $"Version {Version}   ·   Click to close";
         }
     }
 

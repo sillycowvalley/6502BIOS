@@ -6,10 +6,25 @@ its serial console. Its menus and keys follow Visual Studio.
 
 ![The IDE stopped at a breakpoint in an applet](Images/ide-debugging.png)
 
-## Starting
+## Getting it
 
-Open `Hopper6502.sln` in Visual Studio, set **Hopper6502** as the startup project and press
-F5. The IDE reopens the files that were open when it last closed.
+**A build to run**: on the repository's GitHub page, click **Releases** (on the right), open the
+newest release and download `Hopper6502-<version>-win-x64.zip` under **Assets**. Right-click the
+zip, choose **Extract All…**, and run `Hopper6502.exe` in the extracted folder. Nothing needs
+installing. The first time, Windows may say it protected your PC (the program is not signed):
+click **More info**, then **Run anyway**.
+
+**Making a release**: add the release notes as `Docs/ReleaseNotes/<version>.md` (for example
+`v0.1.0-alpha.2.md`) and merge them into main with GitHub Desktop. GitHub then runs the tests,
+builds the zip, checks the IDE starts, and publishes the release with that version as its tag;
+a version with a suffix (`-alpha.2`, `-beta.1`) is marked as a pre-release. The **Actions** tab
+on GitHub shows it running (the **Release** workflow). Every push and pull request also runs all
+the tests there (the **CI** workflow).
+
+**From the source**: open `Hopper6502.sln` in Visual Studio, right-click **Hopper6502** in
+Solution Explorer, choose **Set as Startup Project** and press F5.
+
+The IDE reopens the files that were open when it last closed.
 
 ## The window
 

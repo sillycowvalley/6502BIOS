@@ -20,6 +20,15 @@ debugging Hopper Assembly for it.
 
 How to use it: [Docs/IDE.md](Docs/IDE.md).
 
+## Download
+
+Windows builds are on the repository's **Releases** page: a zip to extract and run, with nothing
+to install. A release is made when its notes, `Docs/ReleaseNotes/<version>.md` (such as
+`v0.1.0-alpha.1.md`), reach main: `.github/workflows/release.yml` runs the tests, publishes the IDE
+self-contained for 64-bit Windows, checks it starts, and creates the release and its tag with the
+zip. A version with a suffix makes a pre-release. `.github/workflows/ci.yml` runs all the tests on
+every push and pull request.
+
 ## Building and running
 
 1. Open `Hopper6502.sln` in Visual Studio 2022 (with the .NET 8 SDK).
