@@ -1,0 +1,1323 @@
+program SysTest
+{
+    // Exercises the BIOS system calls and prints results for Hopper6502.Bios.Tests.
+    // SYSTEST            : prints the arguments
+    // SYSTEST MATH       : Long add/sub/mul/div/mod and comparisons over a table of pairs
+    // SYSTEST PRINT      : LongPrint edge values
+    // SYSTEST HEAP       : heap edge cases and a random allocate / free stress run
+    // SYSTEST TIME       : Delay(1000) between two markers, Millis and Seconds
+    // SYSTEST MONO       : Millis never goes backwards
+    // SYSTEST GPIO       : pin calls
+    // SYSTEST CFILE      : C-style file calls
+    // SYSTEST STREAM     : stream file calls, 0-byte file, 32 KB limit
+    // SYSTEST BREAK      : waits for Ctrl-C / NMI
+    // SYSTEST KEYS       : prints the code of each key until 'Q'
+    // SYSTEST INVALID    : invalid call IDs
+    // SYSTEST REGS       : Y is preserved by every call
+    // SYSTEST ERASE      : FileFormat
+    // SYSTEST XSAVE      : FileExists and FileDir in the middle of a save
+    // SYSTEST FILL name n: saves n sectors (n * 256 bytes) as name with AppendStream
+    // SYSTEST FLOAT      : for each pair of floats in FLOATS.DAT prints
+    //                      ADD SUB MUL DIV TOLONG(first) LT EQ
+
+    #define CPU_65C02
+
+    uses "../System/Definitions"
+    uses "../System/Args"
+    uses "../System/Print"
+    uses "../System/Long"
+    uses "../System/Memory"
+    uses "../System/Time"
+    uses "../System/GPIO"
+    uses "../System/File"
+    uses "../System/Serial"
+
+    const byte slots    = 0x60;
+    const byte ptrL     = slots + 0;
+    const byte ptrH     = slots + 1;
+    const byte ptr      = slots + 0;
+    const byte countL   = slots + 2;
+    const byte countH   = slots + 3;
+    const byte index    = slots + 4;
+    const byte randL    = slots + 5;
+    const byte randH    = slots + 6;
+    const byte fillByte = slots + 7;
+    const byte sizeL    = slots + 8;
+    const byte sizeH    = slots + 9;
+    const byte failsL   = slots + 10;
+    const byte failsH   = slots + 11;
+    const byte okL      = slots + 12;
+    const byte okH      = slots + 13;
+    const byte prev0    = slots + 14;   // 4 bytes
+    const byte availL   = slots + 18;
+    const byte availH   = slots + 19;
+    const byte errors   = slots + 20;
+    const byte temp     = slots + 21;
+
+    // heap stress slots: 16 entries of pointer (2), size (2), fill (1); also file buffers
+    // (0x0400 is in the reserved extended stack pages, which the BIOS does not use)
+    const uint table    = 0x0400;
+
+    // operand pairs for MATH: NEXT then TOP, LSB first
+    const byte[] pairs = {
+        0x00,0x00,0x00,0x00,  0x00,0x00,0x00,0x00,   // 0 / 0
+        0x05,0x00,0x00,0x00,  0x03,0x00,0x00,0x00,   // 5, 3
+        0xFB,0xFF,0xFF,0xFF,  0x03,0x00,0x00,0x00,   // -5, 3
+        0x05,0x00,0x00,0x00,  0xFD,0xFF,0xFF,0xFF,   // 5, -3
+        0xFB,0xFF,0xFF,0xFF,  0xFD,0xFF,0xFF,0xFF,   // -5, -3
+        0xFF,0xFF,0xFF,0x7F,  0x01,0x00,0x00,0x00,   // MAX, 1
+        0x00,0x00,0x00,0x80,  0x01,0x00,0x00,0x00,   // MIN, 1
+        0x00,0x00,0x00,0x80,  0xFF,0xFF,0xFF,0xFF,   // MIN, -1
+        0xFF,0xFF,0xFF,0x7F,  0x00,0x00,0x00,0x80,   // MAX, MIN
+        0x00,0x00,0x00,0x80,  0xFF,0xFF,0xFF,0x7F,   // MIN, MAX
+        0x15,0xCD,0x5B,0x07,  0xE8,0x03,0x00,0x00,   // 123456789, 1000
+        0xEB,0x32,0xA4,0xF8,  0xE8,0x03,0x00,0x00,   // -123456789, 1000
+        0x78,0x56,0x34,0x12,  0xF0,0xDE,0xBC,0x9A,   // 0x12345678, 0x9ABCDEF0
+        0x01,0x00,0x00,0x00,  0x01,0x00,0x00,0x00,   // 1, 1
+        0xFF,0xFF,0xFF,0xFF,  0xFF,0xFF,0xFF,0xFF,   // -1, -1
+        0x64,0x00,0x00,0x00,  0x07,0x00,0x00,0x00,   // 100, 7
+        0xFF,0xFF,0x00,0x00,  0x01,0x00,0x01,0x00,   // 0xFFFF, 0x10001
+        0x40,0x42,0x0F,0x00,  0xC0,0xBD,0xF0,0xFF,   // 1000000, -1000000
+        0x00,0x00,0x00,0x00,  0x01,0x00,0x00,0x00,   // 0, 1
+        0x01,0x00,0x00,0x80,  0xFF,0xFF,0xFF,0xFF    // MIN+1, -1
+    };
+    const byte pairCount = 20;
+
+    const byte[] printValues = {
+        0x00,0x00,0x00,0x00,  0xFF,0xFF,0xFF,0xFF,  0xFF,0xFF,0xFF,0x7F,  0x00,0x00,0x00,0x80,
+        0x40,0x42,0x0F,0x00,  0x0A,0x00,0x00,0x00,  0xF6,0xFF,0xFF,0xFF,  0x09,0x00,0x00,0x00
+    };
+    const byte printCount = 8;
+
+    const string modeW      = "w";
+    const string modeR      = "r";
+    const string nameText   = "test.txt";
+    const string nameCom    = "CPROG.COM";
+    const string nameMissing = "MISSING.TXT";
+    const string nameEmpty  = "EMPTY.DAT";
+    const string nameBig    = "BIG.DAT";
+    const string nameFloats = "FLOATS.DAT";
+    const string nameMix    = "MIX.DAT";
+    const string nameSys    = "SYSTEST.COM";
+    const string msgOk      = " OK";
+    const string msgBad     = " BAD ";
+
+    // ---- C file call wrappers ----
+    fopen()  { LDX # SysCall.FOpen   JMP [ZP.BIOSDISPATCH] }
+    fclose() { LDX # SysCall.FClose  JMP [ZP.BIOSDISPATCH] }
+    fgetc()  { LDX # SysCall.FGetC   JMP [ZP.BIOSDISPATCH] }
+    fread()  { LDX # SysCall.FRead   JMP [ZP.BIOSDISPATCH] }
+    fputc()  { LDX # SysCall.FPutC   JMP [ZP.BIOSDISPATCH] }
+    fwrite() { LDX # SysCall.FWrite  JMP [ZP.BIOSDISPATCH] }
+    callX()  { JMP [ZP.BIOSDISPATCH] }
+
+    // ---- float call wrappers (System/Float.asm in the test data does not assemble) ----
+    fadd()    { LDX # SysCall.FloatAdd    JMP [ZP.BIOSDISPATCH] }
+    fsub()    { LDX # SysCall.FloatSub    JMP [ZP.BIOSDISPATCH] }
+    fmul()    { LDX # SysCall.FloatMul    JMP [ZP.BIOSDISPATCH] }
+    fdiv()    { LDX # SysCall.FloatDiv    JMP [ZP.BIOSDISPATCH] }
+    ftolong() { LDX # SysCall.FloatToLong JMP [ZP.BIOSDISPATCH] }
+    flt()     { LDX # SysCall.FloatLT     JMP [ZP.BIOSDISPATCH] }
+    feq()     { LDX # SysCall.FloatEQ     JMP [ZP.BIOSDISPATCH] }
+
+    // ---- helpers ----
+    printAY()
+    {
+        STA ZP.STRL
+        STY ZP.STRH
+        Print.String();
+    }
+
+    ok()   { LDA #(msgOk % 256)  LDY #(msgOk / 256)  printAY(); Print.NewLine(); }
+
+    // A = code of the failed check
+    bad()
+    {
+        PHA
+        LDA #(msgBad % 256)
+        LDY #(msgBad / 256)
+        printAY();
+        PLA
+        Print.Hex();
+        Print.NewLine();
+        INC errors
+    }
+
+    // prints the four bytes at zero page X as 8 hex digits (MSB first)
+    // (system calls destroy X but keep Y)
+    printLong()
+    {
+        TXA
+        TAY
+        LDA 0x0003, Y
+        Print.Hex();
+        LDA 0x0002, Y
+        Print.Hex();
+        LDA 0x0001, Y
+        Print.Hex();
+        LDA 0x0000, Y
+        Print.Hex();
+    }
+
+    // prints '1' if C else '0'
+    printC()
+    {
+        LDA #'0'
+        if (C) { LDA #'1' }
+        Print.Char();
+    }
+
+    // loads pair 'index' into NEXT and TOP
+    loadPair()
+    {
+        LDA index
+        ASL A
+        ASL A
+        ASL A
+        TAY
+        LDX #0
+        loop
+        {
+            LDA pairs, Y
+            CPX #4
+            if (C) { STA ZP.TOP0 - 4, X } else { STA ZP.NEXT0, X }
+            INY
+            INX
+            CPX #8
+            if (Z) { break; }
+        }
+    }
+
+    // ---- MATH ----
+    // each pair: ADD SUB MUL DIV MOD LT GT EQ NE LE GE, then " T" if TOP changed
+    math()
+    {
+        STZ index
+        loop
+        {
+            loadPair(); Long.Add(); LDX # ZP.NEXT printLong(); Print.Space();
+            loadPair(); Long.Sub(); LDX # ZP.NEXT printLong(); Print.Space();
+            loadPair(); Long.Mul(); LDX # ZP.NEXT printLong(); Print.Space();
+            loadPair(); STZ ZP.LastError Long.Div();
+            if (C) { LDX # ZP.NEXT printLong(); } else { printDZ(); }
+            Print.Space();
+            loadPair(); STZ ZP.LastError Long.Mod();
+            if (C) { LDX # ZP.NEXT printLong(); } else { printDZ(); }
+            Print.Space();
+            loadPair(); Long.LT(); printC();
+            loadPair(); Long.GT(); printC();
+            loadPair(); Long.EQ(); printC();
+            loadPair(); Long.NE(); printC();
+            loadPair(); Long.LE(); printC();
+            loadPair(); Long.GE(); printC();
+            // GE / GT must not swap the operands any more
+            LDA index
+            ASL A
+            ASL A
+            ASL A
+            TAY
+            LDX #0
+            loop
+            {
+                CPX #4
+                if (C) { LDA ZP.TOP0 - 4, X } else { LDA ZP.NEXT0, X }
+                CMP pairs, Y
+                if (NZ) { LDA #'S' Print.Char(); break; }
+                INY
+                INX
+                CPX #8
+                if (Z) { break; }
+            }
+            Print.NewLine();
+            INC index
+            LDA index
+            CMP # pairCount
+            if (Z) { break; }
+        }
+    }
+
+    printDZ()
+    {
+        LDA ZP.LastError
+        CMP #0x30
+        if (Z)
+        {
+            LDA #'D' Print.Char(); LDA #'Z' Print.Char();
+            LDY #6
+            loop { LDA #'-' Print.Char(); DEY if (Z) { break; } }
+        }
+        else
+        {
+            LDA #'?' Print.Char();
+        }
+    }
+
+    // ---- PRINT ----
+    printTest()
+    {
+        STZ index
+        loop
+        {
+            LDA index
+            ASL A
+            ASL A
+            TAY
+            LDX #0
+            loop
+            {
+                LDA printValues, Y
+                STA ZP.TOP0, X
+                INY
+                INX
+                CPX #4
+                if (Z) { break; }
+            }
+            Long.Print();
+            Print.Space();
+            INC index
+            LDA index
+            CMP # printCount
+            if (Z) { break; }
+        }
+        Print.NewLine();
+    }
+
+    // ---- HEAP ----
+    // 16-bit Galois LFSR, 8 steps
+    random()
+    {
+        LDX #8
+        loop
+        {
+            LSR randH
+            ROR randL
+            if (C)
+            {
+                LDA randH
+                EOR #0xB4
+                STA randH
+            }
+            DEX
+            if (Z) { break; }
+        }
+    }
+
+    // Y = table offset of slot 'index' (5 bytes each)
+    slotOffset()
+    {
+        LDA index
+        ASL A
+        ASL A
+        CLC
+        ADC index
+        TAY
+    }
+
+    heap()
+    {
+        STZ errors
+        // Free(0) is harmless
+        STZ ZP.IDXL
+        STZ ZP.IDXH
+        Memory.Free();
+        if (NC) { LDA #1 bad(); }
+        // a pointer that is not a block
+        LDA #0x05
+        STA ZP.IDXL
+        LDA #0x0B
+        STA ZP.IDXH
+        STZ ZP.LastError
+        Memory.Free();
+        if (C) { LDA #2 bad(); }
+        LDA ZP.LastError
+        CMP #0x21
+        if (NZ) { LDA #3 bad(); }
+        // too big: C clear, IDX = 0, OutOfMemory
+        LDA #0xF8
+        STA ZP.ACCL
+        LDA #0xFF
+        STA ZP.ACCH
+        STZ ZP.LastError
+        LDA #0x77
+        STA ZP.IDXL
+        Memory.Allocate();
+        if (C) { LDA #4 bad(); }
+        LDA ZP.IDXL
+        ORA ZP.IDXH
+        if (NZ) { LDA #5 bad(); }
+        LDA ZP.LastError
+        CMP #0x20
+        if (NZ) { LDA #6 bad(); }
+        LDA ZP.ACCH                 // ACC preserved
+        CMP #0xFF
+        if (NZ) { LDA #7 bad(); }
+        STZ ZP.LastError
+        // the first block of an empty heap starts on a page: 254 bytes -> IDXL = 2
+        LDA #254
+        STA ZP.ACCL
+        STZ ZP.ACCH
+        Memory.Allocate();
+        LDA ZP.IDXL
+        CMP #2
+        if (NZ) { LDA #8 bad(); }
+        LDA ZP.IDXH
+        STA ptrH
+        // a second 254-byte block starts on the next page
+        Memory.Allocate();
+        LDA ZP.IDXL
+        CMP #2
+        if (NZ) { LDA #9 bad(); }
+        LDA ZP.IDXH
+        SEC
+        SBC ptrH
+        CMP #1
+        if (NZ) { LDA #10 bad(); }
+        // double free is detected (Free keeps IDX)
+        Memory.Free();
+        if (NC) { LDA #11 bad(); }
+        Memory.Free();
+        if (C) { LDA #12 bad(); }
+        LDA ZP.LastError
+        CMP #0x21
+        if (NZ) { LDA #21 bad(); }
+        STZ ZP.LastError
+        LDA #2
+        STA ZP.IDXL
+        LDA ptrH
+        STA ZP.IDXH
+        Memory.Free();
+        if (NC) { LDA #13 bad(); }
+        // Maximum can be allocated in one piece, then nothing is left
+        Memory.Available();
+        LDA ZP.ACCL
+        STA availL
+        LDA ZP.ACCH
+        STA availH
+        Memory.Maximum();
+        Memory.Allocate();
+        if (NC) { LDA #14 bad(); }
+        LDA ZP.IDXL
+        STA ptrL
+        LDA ZP.IDXH
+        STA ptrH
+        Memory.Available();
+        LDA ZP.ACCL
+        ORA ZP.ACCH
+        if (NZ) { LDA #15 bad(); }
+        LDA ptrL
+        STA ZP.IDXL
+        LDA ptrH
+        STA ZP.IDXH
+        Memory.Free();
+        Memory.Available();
+        LDA ZP.ACCL
+        CMP availL
+        if (NZ) { LDA #16 bad(); }
+        LDA ZP.ACCH
+        CMP availH
+        if (NZ) { LDA #17 bad(); }
+
+        // stress: 3000 random steps over 16 slots
+        LDY #79
+        LDA #0
+        loop
+        {
+            STA table, Y
+            DEY
+            if (MI) { break; }
+        }
+        LDA #0xE1
+        STA randL
+        LDA #0xAC
+        STA randH
+        STZ okL
+        STZ okH
+        STZ failsL
+        STZ failsH
+        LDA #(3000 % 256)
+        STA countL
+        LDA #(3000 / 256)
+        STA countH
+        loop
+        {
+            random();
+            LDA randL
+            AND #0x0F
+            STA index
+            slotOffset();
+            LDA table + 1, Y
+            if (NZ)
+            {
+                checkAndFree();
+            }
+            else
+            {
+                allocateSlot();
+            }
+            LDA countL
+            if (Z) { DEC countH }
+            DEC countL
+            LDA countL
+            ORA countH
+            if (Z) { break; }
+        }
+        // free everything left
+        STZ index
+        loop
+        {
+            slotOffset();
+            LDA table + 1, Y
+            if (NZ) { checkAndFree(); }
+            INC index
+            LDA index
+            CMP #16
+            if (Z) { break; }
+        }
+        Memory.Available();
+        LDA ZP.ACCL
+        CMP availL
+        if (NZ) { LDA #18 bad(); }
+        LDA ZP.ACCH
+        CMP availH
+        if (NZ) { LDA #19 bad(); }
+        Memory.Maximum();
+        LDA ZP.ACCL
+        CMP availL
+        if (NZ) { LDA #20 bad(); }   // all merged back into one block
+        LDA #'H' Print.Char();
+        Print.Space();
+        LDA okL
+        STA ZP.TOP0
+        LDA okH
+        STA ZP.TOP1
+        STZ ZP.TOP2
+        STZ ZP.TOP3
+        Long.Print();
+        Print.Space();
+        LDA failsL
+        STA ZP.TOP0
+        LDA failsH
+        STA ZP.TOP1
+        Long.Print();
+        LDA errors
+        if (Z) { ok(); } else { Print.NewLine(); }
+    }
+
+    allocateSlot()
+    {
+        // size 1..4096 (mostly small)
+        random();
+        LDA randH
+        AND #0x0F
+        STA ZP.ACCH
+        LDA randL
+        STA ZP.ACCL
+        LDA randL
+        AND #0x30
+        if (NZ) { STZ ZP.ACCH }      // 3 in 4 are under 256 bytes
+        LDA ZP.ACCL
+        ORA ZP.ACCH
+        if (Z) { INC ZP.ACCL }
+        STZ ZP.LastError
+        Memory.Allocate();
+        if (NC)
+        {
+            LDA ZP.LastError
+            CMP #0x20
+            if (NZ) { LDA #30 bad(); }
+            LDA ZP.IDXL
+            ORA ZP.IDXH
+            if (NZ) { LDA #31 bad(); }
+            STZ ZP.LastError
+            INC failsL
+            if (Z) { INC failsH }
+            return;
+        }
+        INC okL
+        if (Z) { INC okH }
+        slotOffset();
+        LDA ZP.IDXL
+        STA table, Y
+        LDA ZP.IDXH
+        STA table + 1, Y
+        LDA ZP.ACCL
+        STA table + 2, Y
+        LDA ZP.ACCH
+        STA table + 3, Y
+        LDA randH
+        ORA #1
+        STA table + 4, Y
+        STA fillByte
+        // the block must be zero; then fill it
+        LDA ZP.ACCL
+        STA sizeL
+        LDA ZP.ACCH
+        STA sizeH
+        LDA ZP.IDXL
+        STA ptrL
+        LDA ZP.IDXH
+        STA ptrH
+        loop
+        {
+            LDA sizeL
+            ORA sizeH
+            if (Z) { break; }
+            LDA [ptr]
+            if (NZ) { LDA #32 bad(); break; }
+            LDA fillByte
+            STA [ptr]
+            INC ptrL
+            if (Z) { INC ptrH }
+            LDA sizeL
+            if (Z) { DEC sizeH }
+            DEC sizeL
+        }
+    }
+
+    checkAndFree()
+    {
+        LDA table, Y
+        STA ptrL
+        STA ZP.IDXL
+        LDA table + 1, Y
+        STA ptrH
+        STA ZP.IDXH
+        LDA table + 2, Y
+        STA sizeL
+        LDA table + 3, Y
+        STA sizeH
+        LDA table + 4, Y
+        STA fillByte
+        LDA #0
+        STA table + 1, Y
+        loop
+        {
+            LDA sizeL
+            ORA sizeH
+            if (Z) { break; }
+            LDA [ptr]
+            CMP fillByte
+            if (NZ) { LDA #33 bad(); break; }
+            INC ptrL
+            if (Z) { INC ptrH }
+            LDA sizeL
+            if (Z) { DEC sizeH }
+            DEC sizeL
+        }
+        Memory.Free();
+        if (NC) { LDA #34 bad(); }
+    }
+
+    // ---- TIME ----
+    time()
+    {
+        LDA #'['
+        Print.Char();
+        Time.Millis();
+        LDX #3
+        loop { LDA ZP.TOP0, X STA prev0, X DEX if (MI) { break; } }
+        LDA #(1000 % 256)
+        STA ZP.TOP0
+        LDA #(1000 / 256)
+        STA ZP.TOP1
+        STZ ZP.TOP2
+        STZ ZP.TOP3
+        Time.Delay();
+        LDA #']'
+        Print.Char();
+        LDA ZP.TOP0                 // TOP preserved
+        CMP #(1000 % 256)
+        if (NZ) { LDA #40 bad(); }
+        Time.Millis();
+        LDX #3
+        loop { LDA ZP.TOP0, X STA ZP.NEXT0, X DEX if (MI) { break; } }
+        LDX #3
+        loop { LDA prev0, X STA ZP.TOP0, X DEX if (MI) { break; } }
+        Long.Sub();                 // NEXT = elapsed ms
+        LDX #3
+        loop { LDA ZP.NEXT0, X STA ZP.TOP0, X DEX if (MI) { break; } }
+        Print.Space();
+        Long.Print();
+        Print.Space();
+        Time.Seconds();
+        Long.Print();
+        Print.NewLine();
+    }
+
+    // Millis must never decrease over 20000 reads
+    mono()
+    {
+        STZ errors
+        Time.Millis();
+        LDX #3
+        loop { LDA ZP.TOP0, X STA prev0, X DEX if (MI) { break; } }
+        LDA #(20000 % 256)
+        STA countL
+        LDA #(20000 / 256)
+        STA countH
+        loop
+        {
+            Time.Millis();
+            // TOP >= prev (unsigned)?
+            LDA ZP.TOP0
+            CMP prev0
+            LDA ZP.TOP1
+            SBC prev0 + 1
+            LDA ZP.TOP2
+            SBC prev0 + 2
+            LDA ZP.TOP3
+            SBC prev0 + 3
+            if (NC) { LDA #41 bad(); }
+            LDX #3
+            loop { LDA ZP.TOP0, X STA prev0, X DEX if (MI) { break; } }
+            LDA countL
+            if (Z) { DEC countH }
+            DEC countL
+            LDA countL
+            ORA countH
+            if (Z) { break; }
+        }
+        LDA #'M' Print.Char();
+        LDA errors
+        if (Z) { ok(); }
+    }
+
+    // ---- GPIO ----
+    gpio()
+    {
+        STZ errors
+        // pin 0 output high, pin 1 output low, pin 10 input
+        LDA #0  LDY #1  GPIO.PinMode();
+        LDA #0  LDY #1  GPIO.PinWrite();
+        LDA #1  LDY #1  GPIO.PinMode();
+        LDA #1  LDY #0  GPIO.PinWrite();
+        LDA #10 LDY #0  GPIO.PinMode();
+        LDA #0  GPIO.PinRead();
+        if (Z) { LDA #50 bad(); }
+        CMP #1
+        if (NZ) { LDA #51 bad(); }
+        LDA #1  GPIO.PinRead();
+        if (NZ) { LDA #52 bad(); }
+        LDA #10 GPIO.PinRead();     // pulled up
+        CMP #1
+        if (NZ) { LDA #53 bad(); }
+        // out of range
+        STZ ZP.LastError
+        LDA #16 LDY #1 GPIO.PinMode();
+        if (C) { LDA #54 bad(); }
+        LDA ZP.LastError
+        CMP #0x31
+        if (NZ) { LDA #55 bad(); }
+        STZ ZP.LastError
+        LDA #200 LDY #1 GPIO.PinWrite();
+        if (C) { LDA #56 bad(); }
+        LDA #16 GPIO.PinRead();
+        if (C) { LDA #57 bad(); }
+        STZ ZP.LastError
+        // port B: driving pin 10 must not set the I2C output bits (PB0, PB1)
+        LDA #10 LDY #1  GPIO.PinMode();
+        LDA #10 LDY #1  GPIO.PinWrite();   // the test checks the VIA's ORB afterwards
+        LDA ZP.DDRA                 // only bits 0 and 1 set
+        CMP #0x03
+        if (NZ) { LDA #58 bad(); }
+        LDA #'G' Print.Char();
+        LDA errors
+        if (Z) { ok(); }
+    }
+
+    // ---- C FILES ----
+    setName()   // A/Y = name
+    {
+        STA ZP.STRL
+        STY ZP.STRH
+    }
+    setMode()   // A/Y = mode string
+    {
+        STA ZP.NEXT0
+        STY ZP.NEXT1
+        STZ ZP.NEXT2
+        STZ ZP.NEXT3
+    }
+    fileOne()
+    {
+        LDA #1
+        STA ZP.NEXT0
+        STZ ZP.NEXT1
+        STZ ZP.NEXT2
+        STZ ZP.NEXT3
+    }
+
+    cfile()
+    {
+        STZ errors
+        // write: 26 letters with fputc, then 1000 bytes with fwrite (4 * 250)
+        LDA #(nameText % 256) LDY #(nameText / 256) setName();
+        LDA #(modeW % 256) LDY #(modeW / 256) setMode();
+        fopen();
+        LDA ZP.TOP0
+        CMP #1
+        if (NZ) { LDA #60 bad(); return; }
+        // a second fopen fails while one is open
+        LDA #(modeR % 256) LDY #(modeR / 256) setMode();
+        fopen();
+        LDA ZP.TOP0
+        if (NZ) { LDA #61 bad(); }
+        LDA #'A'
+        STA index
+        loop
+        {
+            fileOne();
+            LDA index
+            STA ZP.ACCL
+            STZ ZP.ACCH
+            fputc();
+            LDA ZP.TOP0
+            CMP index
+            if (NZ) { LDA #62 bad(); }
+            INC index
+            LDA index
+            CMP #('Z' + 1)
+            if (Z) { break; }
+        }
+        // source: 0x0400.. with i & 0xFF
+        LDX #0
+        loop
+        {
+            TXA
+            STA table, X
+            INX
+            if (Z) { break; }
+        }
+        LDA #4
+        STA index
+        loop
+        {
+            fileOne();
+            LDA #(table % 256)
+            STA ZP.IDXL
+            LDA #(table / 256)
+            STA ZP.IDXH
+            LDA #125                    // 2 elements of 125 bytes
+            STA ZP.IDYL
+            STZ ZP.IDYH
+            LDA #2
+            STA ZP.ACCL
+            STZ ZP.ACCH
+            fwrite();
+            LDA ZP.TOP0
+            CMP #250
+            if (NZ) { LDA #63 bad(); }
+            LDA ZP.TOP1
+            if (NZ) { LDA #64 bad(); }
+            DEC index
+            if (Z) { break; }
+        }
+        fileOne();
+        fclose();
+        LDA ZP.TOP0
+        if (NZ) { LDA #65 bad(); }
+        // closing again fails
+        fileOne();
+        fclose();
+        LDA ZP.TOP0
+        CMP #0xFF
+        if (NZ) { LDA #66 bad(); }
+
+        // read it back (upper case name: case does not matter)
+        LDA #(nameText % 256) LDY #(nameText / 256) setName();
+        LDA #(modeR % 256) LDY #(modeR / 256) setMode();
+        fopen();
+        LDA ZP.TOP0
+        CMP #1
+        if (NZ) { LDA #67 bad(); return; }
+        LDA #'A'
+        STA index
+        loop
+        {
+            fileOne();
+            fgetc();
+            LDA ZP.TOP0
+            CMP index
+            if (NZ) { LDA #68 bad(); break; }
+            LDA ZP.TOP1
+            if (NZ) { LDA #69 bad(); break; }
+            INC index
+            LDA index
+            CMP #('Z' + 1)
+            if (Z) { break; }
+        }
+        // fread 1000 bytes (asking for 1200) into 0x0400 + 0x100
+        fileOne();
+        LDA #((table + 256) % 256)
+        STA ZP.IDXL
+        LDA #((table + 256) / 256)
+        STA ZP.IDXH
+        LDA #1
+        STA ZP.IDYL
+        STZ ZP.IDYH
+        LDA #(1200 % 256)
+        STA ZP.ACCL
+        LDA #(1200 / 256)
+        STA ZP.ACCH
+        fread();
+        LDA ZP.TOP0
+        CMP #(1000 % 256)
+        if (NZ) { LDA #70 bad(); }
+        LDA ZP.TOP1
+        CMP #(1000 / 256)
+        if (NZ) { LDA #71 bad(); }
+        // the first 250 bytes are 0..249
+        LDX #0
+        loop
+        {
+            TXA
+            CMP table + 256, X
+            if (NZ) { LDA #72 bad(); break; }
+            INX
+            CPX #250
+            if (Z) { break; }
+        }
+        fileOne();
+        fgetc();
+        LDA ZP.TOP0
+        AND ZP.TOP1
+        AND ZP.TOP2
+        AND ZP.TOP3
+        CMP #0xFF
+        if (NZ) { LDA #73 bad(); }   // EOF = -1
+        fileOne();
+        fclose();
+        LDA ZP.TOP0
+        if (NZ) { LDA #74 bad(); }
+
+        // a .COM file is executable
+        LDA #(nameCom % 256) LDY #(nameCom / 256) setName();
+        LDA #(modeW % 256) LDY #(modeW / 256) setMode();
+        fopen();
+        fileOne();
+        LDA #0x60                   // RTS
+        STA ZP.ACCL
+        fputc();
+        fileOne();
+        fclose();
+        LDA #(nameCom % 256) LDY #(nameCom / 256) setName();
+        LDA # FileType.Executable
+        File.Exists();
+        if (NC) { LDA #75 bad(); }
+
+        // missing file
+        LDA #(nameMissing % 256) LDY #(nameMissing / 256) setName();
+        LDA #(modeR % 256) LDY #(modeR / 256) setMode();
+        STZ ZP.LastError
+        fopen();
+        LDA ZP.TOP0
+        if (NZ) { LDA #76 bad(); }
+        LDA ZP.LastError
+        CMP #0x10
+        if (NZ) { LDA #77 bad(); }
+        STZ ZP.LastError
+        // fgetc without an open file
+        fileOne();
+        fgetc();
+        LDA ZP.TOP3
+        CMP #0xFF
+        if (NZ) { LDA #78 bad(); }
+        LDA #'C' Print.Char();
+        LDA errors
+        if (Z) { ok(); }
+    }
+
+    // ---- STREAM ----
+    stream()
+    {
+        STZ errors
+        // 0-byte file
+        LDA #(nameEmpty % 256) LDY #(nameEmpty / 256) setName();
+        File.StartSave();
+        if (NC) { LDA #80 bad(); }
+        LDA #0
+        File.EndSave();
+        if (NC) { LDA #81 bad(); }
+        LDA #(nameEmpty % 256) LDY #(nameEmpty / 256) setName();
+        LDA # FileType.Any
+        File.Exists();
+        if (NC) { LDA #82 bad(); }
+        LDA # FileType.Executable
+        File.Exists();
+        if (C) { LDA #83 bad(); }
+        LDA # FileType.Any
+        File.StartLoad();
+        if (NC) { LDA #84 bad(); }
+        File.NextStream();
+        if (C) { LDA #85 bad(); }
+        // FileDelete
+        LDA #(nameEmpty % 256) LDY #(nameEmpty / 256) setName();
+        File.Delete();
+        if (NC) { LDA #97 bad(); }
+        LDA # FileType.Any
+        File.Exists();
+        if (C) { LDA #98 bad(); }
+        STZ ZP.LastError
+        File.Delete();
+        if (C) { LDA #99 bad(); }
+        LDA ZP.LastError
+        CMP #0x10
+        if (NZ) { LDA #79 bad(); }
+        STZ ZP.LastError
+        // 32768 bytes are refused: 32767 go in, the next byte fails, nothing is saved
+        LDA #(nameBig % 256) LDY #(nameBig / 256) setName();
+        File.StartSave();
+        STZ File.SectorSourceL
+        LDA #0x10
+        STA File.SectorSourceH
+        LDA #0xFF
+        STA File.TransferLengthL
+        LDA #0x7F
+        STA File.TransferLengthH
+        File.AppendStream();
+        if (NC) { LDA #86 bad(); }
+        LDA #1
+        STA File.TransferLengthL
+        STZ File.TransferLengthH
+        STZ ZP.LastError
+        File.AppendStream();
+        if (C) { LDA #87 bad(); }
+        LDA ZP.LastError
+        CMP #0x15
+        if (NZ) { LDA #88 bad(); }
+        STZ ZP.LastError
+        LDA #0
+        File.EndSave();
+        if (C) { LDA #89 bad(); }
+        LDA #(nameBig % 256) LDY #(nameBig / 256) setName();
+        LDA # FileType.Any
+        File.Exists();
+        if (C) { LDA #90 bad(); }
+        STZ ZP.LastError
+        // exactly 32767 bytes is fine
+        File.StartSave();
+        LDA #0xFF
+        STA File.TransferLengthL
+        LDA #0x7F
+        STA File.TransferLengthH
+        File.AppendStream();
+        if (NC) { LDA #91 bad(); }
+        LDA #0
+        File.EndSave();
+        if (NC) { LDA #92 bad(); }
+        // bad names
+        STZ ZP.LastError
+        LDA #(msgBad % 256) LDY #(msgBad / 256) setName();     // " BAD " has spaces
+        LDA # FileType.Any
+        File.Exists();
+        if (C) { LDA #93 bad(); }
+        LDA ZP.LastError
+        CMP #0x13
+        if (NZ) { LDA #94 bad(); }
+        STZ ZP.LastError
+        LDA #'F' Print.Char();
+        LDA errors
+        if (Z) { ok(); }
+    }
+
+    // saves MIX.DAT (2 * 600 bytes) with FileExists and FileDir called half way
+    crossSave()
+    {
+        LDA #(nameMix % 256) LDY #(nameMix / 256) setName();
+        File.StartSave();
+        mixChunk();
+        LDA #(nameSys % 256) LDY #(nameSys / 256) setName();
+        LDA # FileType.Executable
+        File.Exists();
+        if (NC) { LDA #131 bad(); }
+        LDA #(nameMissing % 256) LDY #(nameMissing / 256) setName();
+        LDA # FileType.Any
+        File.Exists();
+        File.Dir();
+        mixChunk();
+        LDA #0
+        File.EndSave();
+        PHP
+        LDA #'X' Print.Char();
+        PLP
+        printC();
+        Print.NewLine();
+    }
+    mixChunk()
+    {
+        STZ File.SectorSourceL
+        LDA #0x10
+        STA File.SectorSourceH
+        LDA #(600 % 256)
+        STA File.TransferLengthL
+        LDA #(600 / 256)
+        STA File.TransferLengthH
+        File.AppendStream();
+        if (NC) { LDA #132 bad(); }
+    }
+
+    // FILL name n : saves n * 256 bytes (from 0x1000) as name
+    fill()
+    {
+        LDA #3
+        Args.GetArg();
+        if (NC) { return; }
+        LDY #0
+        LDA [ZP.STR], Y
+        SEC
+        SBC #'0'
+        STA countL
+        INY
+        LDA [ZP.STR], Y
+        if (NZ)
+        {
+            // two digits
+            SEC
+            SBC #'0'
+            STA temp
+            LDA countL
+            ASL A
+            ASL A
+            CLC
+            ADC countL
+            ASL A
+            CLC
+            ADC temp
+            STA countL
+        }
+        LDA #2
+        Args.GetArg();
+        File.StartSave();
+        if (NC) { LDA #95 bad(); return; }
+        loop
+        {
+            LDA countL
+            if (Z) { break; }
+            STZ File.SectorSourceL
+            LDA #0x10
+            STA File.SectorSourceH
+            STZ File.TransferLengthL
+            LDA #1
+            STA File.TransferLengthH
+            File.AppendStream();
+            if (NC) { LDA #96 bad(); break; }
+            DEC countL
+        }
+        LDA #0
+        File.EndSave();
+        PHP                         // Print.Char does not keep C
+        LDA #'W' Print.Char();
+        PLP
+        printC();
+        Print.NewLine();
+    }
+
+    // ---- BREAK / KEYS ----
+    breakTest()
+    {
+        LDA #'?'
+        Print.Char();
+        loop
+        {
+            Serial.IsBreak();
+            if (C) { break; }
+        }
+        LDA #'!'
+        Print.Char();
+        Serial.IsBreak();           // cleared by the first test
+        printC();
+        Print.NewLine();
+    }
+
+    keys()
+    {
+        loop
+        {
+            Serial.WaitForChar();
+            PHA
+            Print.Hex();
+            Print.Space();
+            PLA
+            CMP #'Q'
+            if (Z) { break; }
+        }
+        Print.NewLine();
+    }
+
+    // ---- INVALID ----
+    invalid()
+    {
+        STZ errors
+        STZ ZP.LastError
+        LDX #0x38
+        callX();
+        if (C) { LDA #100 bad(); }
+        LDA ZP.LastError
+        CMP #0x01
+        if (NZ) { LDA #101 bad(); }
+        STZ ZP.LastError
+        LDX #0xFF
+        callX();
+        if (C) { LDA #102 bad(); }
+        STZ ZP.LastError
+        LDA #'I' Print.Char();
+        LDA errors
+        if (Z) { ok(); }
+    }
+
+    // loads the pair at 0x0400 into NEXT and TOP
+    loadFloats()
+    {
+        LDX #3
+        loop
+        {
+            LDA table, X
+            STA ZP.NEXT0, X
+            LDA table + 4, X
+            STA ZP.TOP0, X
+            DEX
+            if (MI) { break; }
+        }
+    }
+
+    floatTest()
+    {
+        LDA #(nameFloats % 256) LDY #(nameFloats / 256) setName();
+        LDA #(modeR % 256) LDY #(modeR / 256) setMode();
+        fopen();
+        LDA ZP.TOP0
+        if (Z) { LDA #130 bad(); return; }
+        loop
+        {
+            fileOne();
+            LDA #(table % 256)
+            STA ZP.IDXL
+            LDA #(table / 256)
+            STA ZP.IDXH
+            LDA #8
+            STA ZP.IDYL
+            STZ ZP.IDYH
+            LDA #1
+            STA ZP.ACCL
+            STZ ZP.ACCH
+            fread();
+            LDA ZP.TOP0
+            CMP #8
+            if (NZ) { break; }
+            loadFloats(); fadd(); LDX # ZP.NEXT printLong(); Print.Space();
+            loadFloats(); fsub(); LDX # ZP.NEXT printLong(); Print.Space();
+            loadFloats(); fmul(); LDX # ZP.NEXT printLong(); Print.Space();
+            loadFloats(); fdiv(); LDX # ZP.NEXT printLong(); Print.Space();
+            loadFloats(); STZ ZP.LastError ftolong();
+            if (C) { LDX # ZP.NEXT printLong(); }
+            else
+            {
+                LDY #8
+                loop { LDA #'-' Print.Char(); DEY if (Z) { break; } }
+            }
+            STZ ZP.LastError
+            Print.Space();
+            loadFloats(); flt(); printC();
+            loadFloats(); feq(); printC();
+            Print.NewLine();
+        }
+        fileOne();
+        fclose();
+    }
+
+    // ---- REGS ----
+    // every call with Y = 0xA5 must return Y = 0xA5
+    regs()
+    {
+        STZ errors
+        LDY #0xA5  Print.Space();          CPY #0xA5 if (NZ) { LDA #110 bad(); }
+        LDA #'w'
+        LDY #0xA5  Serial.WriteChar();     CPY #0xA5 if (NZ) { LDA #109 bad(); }
+        LDY #0xA5  Print.NewLine();        CPY #0xA5 if (NZ) { LDA #108 bad(); }
+        LDY #0xA5  LDA #'x' Print.Char();  CPY #0xA5 if (NZ) { LDA #111 bad(); }
+        LDY #0xA5  LDA #0x12 Print.Hex();  CPY #0xA5 if (NZ) { LDA #112 bad(); }
+        LDA #(msgOk % 256) STA ZP.STRL LDA #(msgOk / 256) STA ZP.STRH
+        LDY #0xA5  Print.String();         CPY #0xA5 if (NZ) { LDA #113 bad(); }
+        LDY #0xA5  Long.Print();           CPY #0xA5 if (NZ) { LDA #114 bad(); }
+        LDY #0xA5  Long.Mul();             CPY #0xA5 if (NZ) { LDA #115 bad(); }
+        LDY #0xA5  Long.Div();             CPY #0xA5 if (NZ) { LDA #116 bad(); }
+        LDY #0xA5  Long.LT();              CPY #0xA5 if (NZ) { LDA #117 bad(); }
+        LDY #0xA5  Time.Millis();          CPY #0xA5 if (NZ) { LDA #118 bad(); }
+        LDY #0xA5  Time.Seconds();         CPY #0xA5 if (NZ) { LDA #119 bad(); }
+        LDY #0xA5  Memory.Available();     CPY #0xA5 if (NZ) { LDA #120 bad(); }
+        LDY #0xA5  Memory.Maximum();       CPY #0xA5 if (NZ) { LDA #121 bad(); }
+        LDY #0xA5  Memory.Allocate();      CPY #0xA5 if (NZ) { LDA #122 bad(); }
+        LDY #0xA5  Memory.Free();          CPY #0xA5 if (NZ) { LDA #123 bad(); }
+        LDY #0xA5  Serial.IsAvailable();   CPY #0xA5 if (NZ) { LDA #124 bad(); }
+        LDY #0xA5  Args.Count();           CPY #0xA5 if (NZ) { LDA #125 bad(); }
+        LDA #1
+        LDY #0xA5  Args.GetArg();          CPY #0xA5 if (NZ) { LDA #126 bad(); }
+        LDY #0xA5  File.Dir();             CPY #0xA5 if (NZ) { LDA #127 bad(); }
+        LDA #3
+        LDY #0xA5  Print.Spaces();         CPY #0xA5 if (NZ) { LDA #128 bad(); }
+        LDA #'R' Print.Char();
+        LDA errors
+        if (Z) { ok(); }
+    }
+
+    // ---- ARGS ----
+    showArgs()
+    {
+        Args.Count();
+        STA index
+        Print.Hex();
+        STZ temp
+        loop
+        {
+            LDA temp
+            CMP index
+            if (Z) { break; }
+            Args.GetArg();
+            LDA #' '
+            Print.Char();
+            LDA #'['
+            Print.Char();
+            Print.String();
+            LDA #']'
+            Print.Char();
+            INC temp
+        }
+        LDA index
+        Args.GetArg();              // one past the end: C clear
+        printC();
+        Print.NewLine();
+    }
+
+    Hopper()
+    {
+        Args.Count();
+        CMP #2
+        if (NC)
+        {
+            showArgs();
+            return;
+        }
+        LDA #1
+        Args.GetArg();
+        LDY #0
+        LDA [ZP.STR], Y
+        switch (A)
+        {
+            case 'M': { INY LDA [ZP.STR], Y CMP #'O' if (Z) { mono(); } else { math(); } }
+            case 'P': { printTest(); }
+            case 'H': { heap(); }
+            case 'E': { File.Format(); printC(); Print.NewLine(); }
+            case 'X': { crossSave(); }
+            case 'T': { time(); }
+            case 'G': { gpio(); }
+            case 'C': { cfile(); }
+            case 'S': { stream(); }
+            case 'B': { breakTest(); }
+            case 'K': { keys(); }
+            case 'I': { invalid(); }
+            case 'R': { regs(); }
+            case 'F': { INY LDA [ZP.STR], Y CMP #'I' if (Z) { fill(); } else { floatTest(); } }
+            default:  { showArgs(); }
+        }
+    }
+}
