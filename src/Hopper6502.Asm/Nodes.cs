@@ -1,5 +1,8 @@
 namespace Hopper6502.Asm;
 
+/// <summary>One level of copying: the method code was copied from, and the token of the call it replaced.</summary>
+internal sealed record InlineStep(MethodInfo Method, Token Call);
+
 /// <summary>One item of a method's code before layout.</summary>
 internal abstract class Node
 {
@@ -11,6 +14,22 @@ internal abstract class Node
 
     /// <summary>Address once laid out.</summary>
     public int Address { get; set; }
+
+    /// <summary>
+    /// For code copied from other methods (inline methods, small methods, methods with one call):
+    /// each method it was copied from and the call it replaced, outermost first. Null otherwise.
+    /// </summary>
+    public List<InlineStep>? Inlined { get; set; }
+
+    /// <summary>The chain of a node copied from <paramref name="callee"/> in place of <paramref name="call"/>.</summary>
+    public static List<InlineStep> Chain(Node call, MethodInfo callee, Node original)
+    {
+        var chain = new List<InlineStep>();
+        if (call.Inlined != null) chain.AddRange(call.Inlined);
+        chain.Add(new InlineStep(callee, call.Source));
+        if (original.Inlined != null) chain.AddRange(original.Inlined);
+        return chain;
+    }
 
     /// <summary>Size in bytes for the current layout.</summary>
     public abstract int Size { get; }

@@ -87,7 +87,7 @@ internal static class ProgramOptimiser
                 var callee = call.Method;
                 if (callee == caller || calls.GetValueOrDefault(callee) != 1 || entrySet.Contains(callee) || callee.NoOptimise
                     || context.AddressTaken.Contains(callee) || !CanCopy(callee.Code!)) continue;
-                var copy = Copy(callee.Code!, call, newLabel);
+                var copy = Copy(callee.Code!, call, callee, newLabel);
                 code.RemoveAt(i);
                 code.InsertRange(i, copy);
                 callee.Code = new List<Node>(); // its only call is gone: it is dropped as unreached
@@ -124,7 +124,7 @@ internal static class ProgramOptimiser
         return pulls <= pushes;
     }
 
-    private static List<Node> Copy(List<Node> code, CallNode call, Func<int> newLabel)
+    private static List<Node> Copy(List<Node> code, CallNode call, MethodInfo callee, Func<int> newLabel)
     {
         var ids = new Dictionary<int, int>();
         int Map(int id) => ids.TryGetValue(id, out int m) ? m : ids[id] = newLabel();
@@ -135,24 +135,24 @@ internal static class ProgramOptimiser
             switch (n)
             {
                 case LabelNode l:
-                    result.Add(new LabelNode { Source = l.Source, Unit = l.Unit, Id = Map(l.Id) });
+                    result.Add(new LabelNode { Source = l.Source, Unit = l.Unit, Id = Map(l.Id), Inlined = Node.Chain(call, callee, l) });
                     break;
                 case JumpNode j:
-                    result.Add(new JumpNode { Source = j.Source, Unit = j.Unit, Target = Map(j.Target), Long = j.Long });
+                    result.Add(new JumpNode { Source = j.Source, Unit = j.Unit, Target = Map(j.Target), Long = j.Long, Inlined = Node.Chain(call, callee, j) });
                     break;
                 case BranchNode b:
-                    result.Add(new BranchNode { Source = b.Source, Unit = b.Unit, Mnemonic = b.Mnemonic, Target = Map(b.Target), ZeroPage = b.ZeroPage });
+                    result.Add(new BranchNode { Source = b.Source, Unit = b.Unit, Mnemonic = b.Mnemonic, Target = Map(b.Target), ZeroPage = b.ZeroPage, Inlined = Node.Chain(call, callee, b) });
                     break;
                 case ReturnNode r:
-                    if (call.Tail) result.Add(new ReturnNode { Source = r.Source, Unit = r.Unit, Mnemonic = "RTS" });
-                    else result.Add(new JumpNode { Source = r.Source, Unit = r.Unit, Target = end });
+                    if (call.Tail) result.Add(new ReturnNode { Source = r.Source, Unit = r.Unit, Mnemonic = "RTS", Inlined = Node.Chain(call, callee, r) });
+                    else result.Add(new JumpNode { Source = r.Source, Unit = r.Unit, Target = end, Inlined = Node.Chain(call, callee, r) });
                     break;
                 case CallNode c:
-                    result.Add(new CallNode { Source = c.Source, Unit = c.Unit, Method = c.Method, Tail = c.Tail && call.Tail });
-                    if (c.Tail && !call.Tail) result.Add(new JumpNode { Source = c.Source, Unit = c.Unit, Target = end });
+                    result.Add(new CallNode { Source = c.Source, Unit = c.Unit, Method = c.Method, Tail = c.Tail && call.Tail, Inlined = Node.Chain(call, callee, c) });
+                    if (c.Tail && !call.Tail) result.Add(new JumpNode { Source = c.Source, Unit = c.Unit, Target = end, Inlined = Node.Chain(call, callee, c) });
                     break;
                 case InstructionNode ins:
-                    result.Add(new InstructionNode { Source = ins.Source, Unit = ins.Unit, Mnemonic = ins.Mnemonic, Mode = ins.Mode, Operand = ins.Operand });
+                    result.Add(new InstructionNode { Source = ins.Source, Unit = ins.Unit, Mnemonic = ins.Mnemonic, Mode = ins.Mode, Operand = ins.Operand, Inlined = Node.Chain(call, callee, ins) });
                     break;
             }
         }
@@ -217,10 +217,11 @@ internal static class ProgramOptimiser
                 {
                     copies.Add(new InstructionNode
                     {
-                        Source = call.Source, Unit = ins.Unit, Mnemonic = ins.Mnemonic, Mode = ins.Mode, Operand = ins.Operand,
+                        Source = ins.Source, Unit = ins.Unit, Mnemonic = ins.Mnemonic, Mode = ins.Mode, Operand = ins.Operand,
+                        Inlined = Node.Chain(call, target, ins),
                     });
                 }
-                if (call.Tail) copies.Add(new ReturnNode { Source = call.Source, Unit = call.Unit, Mnemonic = "RTS" });
+                if (call.Tail) copies.Add(new ReturnNode { Source = call.Source, Unit = call.Unit, Mnemonic = "RTS", Inlined = call.Inlined });
                 code.RemoveAt(i);
                 code.InsertRange(i, copies);
                 i += copies.Count - 1;
@@ -228,7 +229,7 @@ internal static class ProgramOptimiser
             }
             else if (target != call.Method)
             {
-                code[i] = new CallNode { Source = call.Source, Unit = call.Unit, Method = target, Tail = call.Tail };
+                code[i] = new CallNode { Source = call.Source, Unit = call.Unit, Method = target, Tail = call.Tail, Inlined = call.Inlined };
                 changed = true;
             }
         }

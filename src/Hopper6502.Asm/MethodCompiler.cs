@@ -194,12 +194,15 @@ internal sealed class MethodCompiler
         {
             if (context.InlineStack.Contains(target)) throw new AsmException(name, $"inline method '{target.FullName}' calls itself");
             context.InlineStack.Add(target);
+            int first = nodes.Count;
+            var callMarker = new LabelNode { Source = name, Unit = method.Unit, Id = -1 };
             try
             {
                 var inner = new MethodCompiler(context, target, nodes, true,
                     new Dictionary<string, int>(StringComparer.Ordinal), new HashSet<string>(StringComparer.Ordinal));
                 inner.loops.Clear();
                 inner.Block();
+                for (int k = first; k < nodes.Count; k++) nodes[k].Inlined = Node.Chain(callMarker, target, nodes[k]);
             }
             finally
             {

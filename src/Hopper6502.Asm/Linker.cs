@@ -82,6 +82,12 @@ internal static class Linker
             result.Methods.Add(new MethodSpan(method.FullName, method.Address, method.Size, method.Token.File.Path, method.Token.Line));
             result.Symbols[method.FullName] = method.Address;
         }
+        // code copied from other methods: a span for each copy, and a symbol for a method that
+        // only exists as copies (at its first copy), for the debugger
+        var copies = new List<MethodSpan>();
+        foreach (var method in context.Used) copies.AddRange(InlinedSpans(method));
+        result.Methods.AddRange(copies);
+        foreach (var span in copies.OrderBy(s => s.Address)) result.Symbols.TryAdd(span.Name, span.Address);
 
 
         foreach (var data in context.DataUsedList)
@@ -142,6 +148,49 @@ internal static class Linker
             }
             catch (Exception e) when (e is AsmException or DeferredValueException) { }
         }
+    }
+
+    /// <summary>The runs of a method's code that were copied from other methods, at every depth.</summary>
+    private static IEnumerable<MethodSpan> InlinedSpans(MethodInfo method)
+    {
+        var code = method.Code!.Where(n => n.Size > 0).ToList();
+        int depth = 0;
+        bool any = true;
+        while (any)
+        {
+            any = false;
+            int i = 0;
+            while (i < code.Count)
+            {
+                var chain = code[i].Inlined;
+                if (chain == null || chain.Count <= depth) { i++; continue; }
+                any = true;
+                int start = i;
+                int end = code[i].Address + code[i].Size;
+                i++;
+                while (i < code.Count && code[i].Address == end && SamePrefix(code[i].Inlined, chain, depth))
+                {
+                    end += code[i].Size;
+                    i++;
+                }
+                var step = chain[depth];
+                var callee = step.Method;
+                string into = depth == 0 ? method.FullName : chain[depth - 1].Method.FullName;
+                yield return new MethodSpan(callee.FullName, code[start].Address, end - code[start].Address,
+                    callee.Token.File.Path, callee.Token.Line, into, step.Call.File.Path, step.Call.Line);
+            }
+            depth++;
+        }
+    }
+
+    private static bool SamePrefix(List<InlineStep>? chain, List<InlineStep> other, int depth)
+    {
+        if (chain == null || chain.Count <= depth) return false;
+        for (int k = 0; k <= depth; k++)
+        {
+            if (!chain[k].Equals(other[k])) return false;
+        }
+        return true;
     }
 
     private static int SkipReserved(Model model, int address, int size)

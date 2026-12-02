@@ -120,7 +120,7 @@ internal static class Optimiser
         {
             if (nodes[i] is JumpNode j && CodeAt(nodes, j.Target) is ReturnNode r)
             {
-                nodes[i] = new ReturnNode { Source = j.Source, Unit = j.Unit, Mnemonic = r.Mnemonic };
+                nodes[i] = new ReturnNode { Source = j.Source, Unit = j.Unit, Mnemonic = r.Mnemonic, Inlined = j.Inlined };
                 changed = true;
             }
         }

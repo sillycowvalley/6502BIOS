@@ -15,7 +15,16 @@ public sealed record LineInfo(int Address, int Length, string Path, int Line);
 /// <param name="Size">Size in bytes.</param>
 /// <param name="Path">Source file.</param>
 /// <param name="Line">Line of the method name.</param>
-public sealed record MethodSpan(string Name, int Address, int Size, string Path, int Line);
+/// <param name="InlinedInto">For code copied into another method by the optimiser (or an <c>inline</c>
+/// method): the method it was copied into; null for a method's own code.</param>
+/// <param name="CallPath">For a copy: the file of the call it replaced.</param>
+/// <param name="CallLine">For a copy: the line of the call it replaced.</param>
+public sealed record MethodSpan(string Name, int Address, int Size, string Path, int Line,
+    string? InlinedInto = null, string? CallPath = null, int CallLine = 0)
+{
+    /// <summary>True for code copied into another method in place of a call.</summary>
+    public bool IsInlined => InlinedInto != null;
+}
 
 /// <summary>A data constant's place in memory (a string, array or label table).</summary>
 /// <param name="Name">Full name, <c>Unit.Const</c>.</param>
@@ -55,7 +64,10 @@ public sealed class AssemblyResult
     /// <summary>Source lines by address.</summary>
     public List<LineInfo> Lines { get; } = new();
 
-    /// <summary>Methods in address order.</summary>
+    /// <summary>
+    /// Methods in address order, and the code copied from methods into others (<see cref="MethodSpan.IsInlined"/>),
+    /// which lies inside the span of the method it was copied into.
+    /// </summary>
     public List<MethodSpan> Methods { get; } = new();
 
     /// <summary>Data constants in address order.</summary>
@@ -100,9 +112,16 @@ public sealed class AssemblyResult
         return hit?.Address;
     }
 
-    /// <summary>The method containing an address, if any.</summary>
-    public MethodSpan? MethodAt(int address) =>
-        Methods.FirstOrDefault(m => address >= m.Address && address < m.Address + m.Size);
+    /// <summary>The method containing an address, if any: for copied code, the method it was copied from.</summary>
+    public MethodSpan? MethodAt(int address) => MethodsAt(address).FirstOrDefault();
+
+    /// <summary>
+    /// Every span containing an address, innermost first: copies (each with the method it was
+    /// copied into) and last the method whose code it is.
+    /// </summary>
+    public List<MethodSpan> MethodsAt(int address) =>
+        Methods.Where(m => address >= m.Address && address < m.Address + m.Size)
+            .OrderBy(m => m.Size).ThenBy(m => m.IsInlined ? 0 : 1).ToList();
 
     /// <summary>
     /// A listing: each method with a header, then address, bytes and the source line for its
@@ -116,7 +135,7 @@ public sealed class AssemblyResult
         sb.AppendLine($"; Hopper 6502 listing of {program}");
         string cpu = Cpu switch { CpuKind.Nmos6502 => "6502", CpuKind.Cmos65C02 => "CPU_65C02", _ => "CPU_65C02S" };
         sb.AppendLine($"; {cpu}, {(IsApplet ? "applet" : "ROM")}, 0x{Origin:X4}-0x{End - 1:X4}, {Size} bytes");
-        foreach (var method in Methods)
+        foreach (var method in Methods.Where(m => !m.IsInlined))
         {
             sb.AppendLine();
             sb.AppendLine($"; {method.Name}()   {System.IO.Path.GetFileName(method.Path)}({method.Line})   {method.Size} bytes");
