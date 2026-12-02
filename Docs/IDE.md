@@ -71,9 +71,14 @@ The program built is the file in the active tab if its first word is `program`. 
 tab is a unit, the IDE builds the program the unit was opened from (through F12 or a message), or
 else the program built last.
 
-**Save .hex on Build** and **Save .bin on Build** write `Name.hex` (Intel HEX, what the BIOS
-`HEX` command takes) and `Name.bin` (the bytes of the image) beside the program after each good
-build.
+**Save .hex on Build**, **Save .bin on Build** and **Save .lst on Build** write `Name.hex` (Intel
+HEX, what the BIOS `HEX` command takes), `Name.bin` (the bytes of the image) and `Name.lst` (the
+listing) beside the program after each good build.
+
+**View → Listing** (Ctrl+L) shows the last build's listing in a read-only tab: each method with
+its addresses, bytes and source lines, then the data, the vectors and the symbols. Each build
+refreshes it. Double-click a line of code to go to its source line; Ctrl+F4 or a middle-click on
+the tab closes it.
 
 ## Running (Debug menu)
 
