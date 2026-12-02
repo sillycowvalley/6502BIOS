@@ -1,0 +1,417 @@
+using System.Collections.Concurrent;
+using System.Diagnostics;
+using Hopper6502.Emu;
+
+namespace Hopper6502;
+
+/// <summary>Why the emulated machine stopped running.</summary>
+public enum StopReason { None, Breakpoint, Step, BreakAll, RunToCursor, Halted }
+
+/// <summary>The CPU's registers at one moment.</summary>
+public readonly record struct CpuSnapshot(byte A, byte X, byte Y, byte SP, ushort PC, byte P, long Cycles, bool Stopped, bool Waiting);
+
+/// <summary>
+/// The IDE's handle on the emulated Hopper 6502 SBC: the one place the app touches
+/// <see cref="HopperSbc"/>, so changes to the emulator's API stay here. Runs the board on its own
+/// thread at 8 MHz (throttled to real time) or at full speed, stops at breakpoints and at the end
+/// of source-level steps, passes serial bytes both ways, and lets the UI read registers and
+/// memory. UI-free: the app polls <see cref="Running"/>, <see cref="StopCount"/> and
+/// <see cref="TakeOutput"/> from a timer.
+/// </summary>
+public sealed class EmulatorSession : IDisposable
+{
+    private readonly HopperSbc board;
+    private readonly object gate = new();
+    private readonly Thread thread;
+    private readonly AutoResetEvent wake = new(false);
+    private readonly ConcurrentQueue<byte> output = new();
+    private readonly HashSet<ushort> breakpoints = new();
+    private readonly Stopwatch clock = new();
+    private volatile bool running;
+    private volatile bool disposed;
+    private volatile bool pauseRequested;
+    private StepController? step;
+    private ushort? runTo;
+    private long baseCycles;
+    private double baseSeconds;
+    private long rateCycles;
+    private double rateSeconds;
+    private bool fullSpeed;
+
+    /// <summary>A new machine with 32, 48 or 56 KB of RAM, held in reset until loaded and started.</summary>
+    public EmulatorSession(int ramKilobytes = 32)
+    {
+        board = new HopperSbc(ramKilobytes);
+        board.Transmitted += b => output.Enqueue(b);
+        thread = new Thread(Loop) { IsBackground = true, Name = "Hopper 6502 emulator" };
+        thread.Start();
+        clock.Start();
+    }
+
+    /// <summary>The CPU clock the board runs at in real time (8 MHz).</summary>
+    public long ClockHz => board.ClockHz;
+
+    /// <summary>The first ROM address for this RAM size.</summary>
+    public int RomStart => board.RomStart;
+
+    /// <summary>True while the machine runs (or a step is under way).</summary>
+    public bool Running => running;
+
+    /// <summary>Goes up by one each time the machine stops; <see cref="LastStop"/> says why.</summary>
+    public int StopCount { get; private set; }
+
+    /// <summary>Why the machine last stopped.</summary>
+    public StopReason LastStop { get; private set; }
+
+    /// <summary>Runs as fast as the host can rather than at 8 MHz.</summary>
+    public bool FullSpeed
+    {
+        get => fullSpeed;
+        set
+        {
+            lock (gate)
+            {
+                fullSpeed = value;
+                ResetThrottle();
+            }
+        }
+    }
+
+    /// <summary>The emulated clock rate over the last moment, in MHz (about 8 at real speed).</summary>
+    public double MegaHertz { get; private set; }
+
+    // ---- Loading ----
+
+    /// <summary>Copies a ROM image into memory at its origin.</summary>
+    public void LoadRom(byte[] image, int origin)
+    {
+        lock (gate) board.LoadRom(image, (ushort)origin);
+    }
+
+    /// <summary>Loads the EEPROM from a file (a missing file leaves it erased, 0xFF).</summary>
+    public void LoadEeprom(string path)
+    {
+        lock (gate)
+        {
+            board.Eeprom.Erase();
+            if (File.Exists(path)) board.Eeprom.Load(path);
+        }
+    }
+
+    /// <summary>Writes the EEPROM to a file, making its folder if needed.</summary>
+    public void SaveEeprom(string path)
+    {
+        lock (gate)
+        {
+            string? folder = Path.GetDirectoryName(Path.GetFullPath(path));
+            if (!string.IsNullOrEmpty(folder)) Directory.CreateDirectory(folder);
+            board.Eeprom.Save(path);
+        }
+    }
+
+    /// <summary>Erases the EEPROM (all 0xFF): the BIOS then reports it unformatted.</summary>
+    public void EraseEeprom()
+    {
+        lock (gate) board.Eeprom.Erase();
+    }
+
+    /// <summary>Presses the reset button: CPU, ACIA and VIA reset; RAM, ROM and EEPROM are kept.</summary>
+    public void Reset()
+    {
+        lock (gate)
+        {
+            board.Acia.ClearReceiveQueue();
+            board.Reset();
+            ResetThrottle();
+        }
+    }
+
+    /// <summary>Presses the NMI button (the BIOS treats it as a break, like Ctrl+C).</summary>
+    public void PressNmi() => board.PressNmi();
+
+    // ---- Serial ----
+
+    /// <summary>Sends bytes to the board's serial port, as typed or pasted. The ACIA takes them at 57600 baud and honours XOFF.</summary>
+    public void Send(IEnumerable<byte> bytes) => board.Acia.Receive(bytes);
+
+    public void Send(string text) => Send(text.Select(c => (byte)c));
+
+    /// <summary>Bytes the host has sent that the firmware has not read yet.</summary>
+    public int PendingInput => board.Acia.PendingCount;
+
+    /// <summary>True while the firmware has sent XOFF.</summary>
+    public bool InputPaused => board.Acia.StoppedByXoff;
+
+    /// <summary>Takes the bytes the firmware has sent since the last call.</summary>
+    public List<byte> TakeOutput()
+    {
+        var list = new List<byte>();
+        while (output.TryDequeue(out byte b)) list.Add(b);
+        return list;
+    }
+
+    // ---- Breakpoints ----
+
+    /// <summary>Replaces the breakpoint addresses.</summary>
+    public void SetBreakpoints(IEnumerable<ushort> addresses)
+    {
+        lock (gate)
+        {
+            breakpoints.Clear();
+            foreach (var a in addresses) breakpoints.Add(a);
+            SyncBreakpoints();
+        }
+    }
+
+    private void SyncBreakpoints()
+    {
+        board.Breakpoints.Clear();
+        foreach (var a in breakpoints) board.Breakpoints.Add(a);
+        if (runTo is ushort target) board.Breakpoints.Add(target);
+    }
+
+    // ---- Running ----
+
+    /// <summary>Runs (or continues) until a breakpoint, Break All or STP.</summary>
+    public void Run()
+    {
+        lock (gate)
+        {
+            step = null;
+            StartRunning();
+        }
+    }
+
+    /// <summary>Runs until the PC reaches an address (Run To Cursor), stopping earlier at a breakpoint.</summary>
+    public void RunTo(ushort address)
+    {
+        lock (gate)
+        {
+            step = null;
+            runTo = address;
+            SyncBreakpoints();
+            StartRunning();
+        }
+    }
+
+    /// <summary>Starts a source-level step; the machine runs until the step's line is reached (or a breakpoint).</summary>
+    public void Step(StepKind kind, DebugMap map)
+    {
+        lock (gate)
+        {
+            if (running) return;
+            step = new StepController(kind, map, board.Cpu.PC, board.Cpu.SP);
+            StartRunning();
+        }
+    }
+
+    /// <summary>Executes exactly one instruction while stopped.</summary>
+    public void StepInstruction()
+    {
+        lock (gate)
+        {
+            if (running) return;
+            board.Step();
+            Stopped(StopReason.Step);
+        }
+    }
+
+    /// <summary>Stops a running machine (Break All). Returns at once; <see cref="StopCount"/> goes up when it has stopped.</summary>
+    public void BreakAll()
+    {
+        if (running) pauseRequested = true;
+        wake.Set();
+    }
+
+    /// <summary>Stops the machine and waits until it has (up to a second).</summary>
+    public void Pause()
+    {
+        if (!running) return;
+        BreakAll();
+        var wait = Stopwatch.StartNew();
+        while (running && wait.ElapsedMilliseconds < 1000) Thread.Sleep(1);
+    }
+
+    private void StartRunning()
+    {
+        pauseRequested = false;
+        ResetThrottle();
+        running = true;
+        wake.Set();
+    }
+
+    private void Stopped(StopReason reason)
+    {
+        running = false;
+        step = null;
+        if (runTo != null)
+        {
+            runTo = null;
+            SyncBreakpoints();
+        }
+        LastStop = reason;
+        StopCount++;
+    }
+
+    private void ResetThrottle()
+    {
+        baseCycles = board.Cpu.Cycles;
+        baseSeconds = clock.Elapsed.TotalSeconds;
+    }
+
+    private void Loop()
+    {
+        while (!disposed)
+        {
+            if (!running)
+            {
+                wake.WaitOne(50);
+                continue;
+            }
+            double ahead;
+            lock (gate)
+            {
+                if (!running) continue;
+                if (pauseRequested)
+                {
+                    pauseRequested = false;
+                    Stopped(StopReason.BreakAll);
+                    continue;
+                }
+                long slice = fullSpeed ? 200_000 : 8_000;
+                var reason = step != null ? RunStepping(slice) : RunFree(slice);
+                if (reason != StopReason.None)
+                {
+                    Stopped(reason);
+                    continue;
+                }
+                double now = clock.Elapsed.TotalSeconds;
+                UpdateRate(now);
+                if (fullSpeed)
+                {
+                    ahead = 0;
+                }
+                else
+                {
+                    double due = (board.Cpu.Cycles - baseCycles) / (double)board.ClockHz;
+                    ahead = due - (now - baseSeconds);
+                    if (ahead < -0.1) ResetThrottle(); // far behind (a slow host or a debugger): don't race to catch up
+                }
+            }
+            if (ahead > 0.002) Thread.Sleep(1);
+        }
+    }
+
+    private StopReason RunFree(long cycles)
+    {
+        var result = board.RunCycles(cycles);
+        if (result == RunResult.Stopped) return StopReason.Halted;
+        if (result == RunResult.Breakpoint)
+            return runTo is ushort target && board.Cpu.PC == target && !breakpoints.Contains(target)
+                ? StopReason.RunToCursor : StopReason.Breakpoint;
+        return StopReason.None;
+    }
+
+    private StopReason RunStepping(long cycles)
+    {
+        var cpu = board.Cpu;
+        long end = cpu.Cycles + cycles;
+        while (cpu.Cycles < end)
+        {
+            if (cpu.Stopped) return StopReason.Halted;
+            ushort pcBefore = cpu.PC;
+            byte spBefore = cpu.SP;
+            byte opcode = board.Peek(pcBefore);
+            board.Step();
+            if (step!.ShouldStop(pcBefore, spBefore, opcode, cpu.PC, cpu.SP)) return StopReason.Step;
+            if (breakpoints.Contains(cpu.PC)) return StopReason.Breakpoint;
+        }
+        return StopReason.None;
+    }
+
+    private void UpdateRate(double now)
+    {
+        if (now - rateSeconds < 0.5) return;
+        if (rateSeconds > 0) MegaHertz = (board.Cpu.Cycles - rateCycles) / (now - rateSeconds) / 1e6;
+        rateCycles = board.Cpu.Cycles;
+        rateSeconds = now;
+    }
+
+    /// <summary>
+    /// Runs the machine on the caller's thread for a number of emulated cycles (for tests and for
+    /// boot-up before the UI shows). Only while it is not running on its own thread.
+    /// </summary>
+    public StopReason RunForCycles(long cycles)
+    {
+        lock (gate)
+        {
+            if (running) throw new InvalidOperationException("The machine is running.");
+            var reason = step != null ? RunStepping(cycles) : RunFree(cycles);
+            if (reason != StopReason.None) Stopped(reason);
+            return reason;
+        }
+    }
+
+    /// <summary>Starts a step and finishes it on the caller's thread (up to a number of cycles), for tests.</summary>
+    public StopReason StepNow(StepKind kind, DebugMap map, long maxCycles = 80_000_000)
+    {
+        lock (gate)
+        {
+            step = new StepController(kind, map, board.Cpu.PC, board.Cpu.SP);
+            var reason = RunStepping(maxCycles);
+            if (reason == StopReason.None) step = null;
+            else Stopped(reason);
+            return reason;
+        }
+    }
+
+    // ---- Inspection ----
+
+    /// <summary>The registers now.</summary>
+    public CpuSnapshot Snapshot()
+    {
+        lock (gate)
+        {
+            var c = board.Cpu;
+            return new CpuSnapshot(c.A, c.X, c.Y, c.SP, c.PC, c.P, c.Cycles, c.Stopped, c.Waiting);
+        }
+    }
+
+    /// <summary>Reads memory without side effects (I/O registers are peeked, not read).</summary>
+    public byte[] ReadMemory(int start, int count)
+    {
+        var bytes = new byte[count];
+        lock (gate)
+        {
+            for (int i = 0; i < count; i++) bytes[i] = board.Peek((ushort)(start + i));
+        }
+        return bytes;
+    }
+
+    /// <summary>Reads one byte without side effects.</summary>
+    public byte Peek(ushort address)
+    {
+        lock (gate) return board.Peek(address);
+    }
+
+    /// <summary>Writes memory (RAM or ROM) directly, as a debugger does.</summary>
+    public void Poke(ushort address, byte value)
+    {
+        lock (gate) board.Poke(address, value);
+    }
+
+    /// <summary>The call stack now, from the map.</summary>
+    public List<StackFrame> CallStack(DebugMap map)
+    {
+        lock (gate) return map.CallStack(board.Peek, board.Cpu.PC, board.Cpu.SP);
+    }
+
+    public void Dispose()
+    {
+        disposed = true;
+        running = false;
+        wake.Set();
+        thread.Join(1000);
+        wake.Dispose();
+    }
+}

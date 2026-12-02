@@ -1,0 +1,238 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="using:Hopper6502"
+        x:Class="Hopper6502.MainWindow"
+        x:DataType="local:MainWindow"
+        Title="Hopper 6502 IDE"
+        Width="1440" Height="900" MinWidth="1150" MinHeight="680">
+
+  <Window.Styles>
+    <Style Selector="TextBlock.code">
+      <Setter Property="FontFamily" Value="Cascadia Mono, Consolas, DejaVu Sans Mono, Menlo, monospace" />
+      <Setter Property="FontSize" Value="12" />
+    </Style>
+    <Style Selector="ListBox.code">
+      <Setter Property="FontFamily" Value="Cascadia Mono, Consolas, DejaVu Sans Mono, Menlo, monospace" />
+      <Setter Property="FontSize" Value="12" />
+    </Style>
+    <Style Selector="ListBox.compact ListBoxItem">
+      <Setter Property="Padding" Value="4,1" />
+    </Style>
+    <Style Selector="TextBlock.note">
+      <Setter Property="Foreground" Value="{DynamicResource Win7Note}" />
+    </Style>
+  </Window.Styles>
+
+  <DockPanel>
+    <!-- Menu bar -->
+    <Menu DockPanel.Dock="Top">
+      <MenuItem Header="_File">
+        <MenuItem Header="_New" InputGesture="Ctrl+N" Click="OnNew" />
+        <MenuItem Header="_Open…" InputGesture="Ctrl+O" Click="OnOpen" />
+        <MenuItem Header="_Save" InputGesture="Ctrl+S" Click="OnSave" />
+        <MenuItem Header="Save _As…" InputGesture="Ctrl+Shift+S" Click="OnSaveAs" />
+        <MenuItem Header="Save A_ll" Click="OnSaveAll" />
+        <Separator />
+        <MenuItem Header="_Reload" InputGesture="Ctrl+R" Click="OnReload" ToolTip.Tip="Back to the file as saved" />
+        <MenuItem Header="_Close" InputGesture="Ctrl+F4" Click="OnCloseTab" />
+        <Separator />
+        <MenuItem Name="RecentMenu" Header="Recent _Files" />
+        <Separator />
+        <MenuItem Header="E_xit" InputGesture="Alt+F4" Click="OnExit" />
+      </MenuItem>
+      <MenuItem Header="_Edit">
+        <MenuItem Header="_Undo" InputGesture="Ctrl+Z" Click="OnUndo" />
+        <MenuItem Header="_Redo" InputGesture="Ctrl+Y" Click="OnRedo" />
+        <Separator />
+        <MenuItem Header="Cu_t" InputGesture="Ctrl+X" Click="OnCut" />
+        <MenuItem Header="_Copy" InputGesture="Ctrl+C" Click="OnCopy" />
+        <MenuItem Header="_Paste" InputGesture="Ctrl+V" Click="OnPaste" />
+        <MenuItem Header="De_lete" InputGesture="Delete" Click="OnDelete" />
+        <MenuItem Header="Select _All" InputGesture="Ctrl+A" Click="OnSelectAll" />
+        <Separator />
+        <MenuItem Header="_Find…" InputGesture="Ctrl+F" Click="OnFind" />
+        <MenuItem Header="R_eplace…" InputGesture="Ctrl+H" Click="OnReplace" />
+        <MenuItem Header="_Go To Line…" InputGesture="Ctrl+G" Click="OnGoToLine" />
+        <MenuItem Header="Go To _Definition" InputGesture="F12" Click="OnGoToDefinition"
+                  ToolTip.Tip="Opens the declaration of the name under the cursor (Unit.Name), or the file of a uses line" />
+      </MenuItem>
+      <MenuItem Header="_View">
+        <MenuItem Name="DarkModeMenu" Header="_Dark Mode" ToggleType="CheckBox" Click="OnDarkMode"
+                  ToolTip.Tip="The dark version of the Windows 7 look" />
+        <Separator />
+        <MenuItem Header="_Clear Console" Click="OnClearConsole" />
+        <MenuItem Header="Show _Next Statement" Click="OnShowNextStatement"
+                  ToolTip.Tip="Scrolls to the line the program has stopped at" />
+      </MenuItem>
+      <MenuItem Header="_Build">
+        <MenuItem Header="_Build" InputGesture="F7" Click="OnBuild"
+                  ToolTip.Tip="Assembles the program and lists any errors and warnings in Messages; runs nothing" />
+        <Separator />
+        <MenuItem Name="SaveHexMenu" Header="Save ._hex on Build" ToggleType="CheckBox" Click="OnBuildOutputs"
+                  ToolTip.Tip="Each build writes Name.hex (Intel HEX, what the BIOS HEX command takes) beside the program" />
+        <MenuItem Name="SaveBinMenu" Header="Save ._bin on Build" ToggleType="CheckBox" Click="OnBuildOutputs"
+                  ToolTip.Tip="Each build writes Name.bin (the image as bytes) beside the program" />
+      </MenuItem>
+      <MenuItem Header="_Debug">
+        <MenuItem Name="StartMenu" Header="_Start Debugging" InputGesture="F5" Click="OnStartDebugging" />
+        <MenuItem Name="StartFreeMenu" Header="Start _Without Debugging" InputGesture="Ctrl+F5" Click="OnStartWithoutDebugging" />
+        <MenuItem Name="StopMenu" Header="Stop D_ebugging" InputGesture="Shift+F5" Click="OnStop" />
+        <MenuItem Name="RestartMenu" Header="_Restart" InputGesture="Ctrl+Shift+F5" Click="OnRestart" />
+        <MenuItem Name="BreakMenu" Header="Break _All" InputGesture="Ctrl+Alt+Pause" Click="OnBreakAll" />
+        <Separator />
+        <MenuItem Name="StepIntoMenu" Header="Step _Into" InputGesture="F11" Click="OnStepInto" />
+        <MenuItem Name="StepOverMenu" Header="Step _Over" InputGesture="F10" Click="OnStepOver" />
+        <MenuItem Name="StepOutMenu" Header="Step Ou_t" InputGesture="Shift+F11" Click="OnStepOut" />
+        <MenuItem Name="RunToCursorMenu" Header="Run To _Cursor" InputGesture="Ctrl+F10" Click="OnRunToCursor" />
+        <Separator />
+        <MenuItem Header="Toggle _Breakpoint" InputGesture="F9" Click="OnToggleBreakpoint" />
+        <MenuItem Header="_Delete All Breakpoints" InputGesture="Ctrl+Shift+F9" Click="OnDeleteAllBreakpoints" />
+        <Separator />
+        <MenuItem Header="Run _Mode">
+          <MenuItem Name="RomModeMenu" Header="_ROM program" ToggleType="Radio" GroupName="runmode" Click="OnRunModeChanged"
+                    ToolTip.Tip="The program is a ROM (such as the BIOS): its image is loaded, the board reset and run" />
+          <MenuItem Name="AppletModeMenu" Header="BIOS _applet" ToggleType="Radio" GroupName="runmode" Click="OnRunModeChanged"
+                    ToolTip.Tip="The program is an applet: the BIOS boots, the applet is uploaded with HEX NAME and run by name" />
+        </MenuItem>
+        <MenuItem Header="RA_M">
+          <MenuItem Name="Ram32Menu" Header="_32K (ROM from 0x8000)" ToggleType="Radio" GroupName="ram" Click="OnRamChanged" />
+          <MenuItem Name="Ram48Menu" Header="_48K (ROM from 0xC000)" ToggleType="Radio" GroupName="ram" Click="OnRamChanged" />
+          <MenuItem Name="Ram56Menu" Header="_56K (ROM from 0xE000)" ToggleType="Radio" GroupName="ram" Click="OnRamChanged" />
+        </MenuItem>
+        <MenuItem Name="FullSpeedMenu" Header="_Full Speed" ToggleType="CheckBox" Click="OnFullSpeed"
+                  ToolTip.Tip="Runs the emulator as fast as it can; unchecked, it runs at the board's 8 MHz" />
+        <Separator />
+        <MenuItem Name="ResetMenu" Header="Press Rese_t" Click="OnResetBoard" ToolTip.Tip="The board's reset button: RAM, ROM and EEPROM are kept" />
+        <MenuItem Name="NmiMenu" Header="Press _NMI" Click="OnNmi" ToolTip.Tip="The board's NMI button: the BIOS treats it as a break, like Ctrl+C" />
+      </MenuItem>
+      <MenuItem Header="_Tools">
+        <MenuItem Header="_BIOS for Applets…" Click="OnChooseBios"
+                  ToolTip.Tip="The BIOS that runs applets: a Hopper Assembly program (.asm) or an Intel HEX image (.hex)" />
+        <MenuItem Header="Use the _Repository BIOS" Click="OnDefaultBios" ToolTip.Tip="tests/TestData/Kernel/BIOS.asm" />
+        <Separator />
+        <MenuItem Header="_EEPROM Image File…" Click="OnChooseEeprom"
+                  ToolTip.Tip="The file the emulated 24AA512 is kept in between runs, so its files persist" />
+        <MenuItem Header="E_rase EEPROM…" Click="OnEraseEeprom" />
+        <Separator />
+        <MenuItem Header="Open Settings _Folder" Click="OnOpenSettingsFolder" />
+      </MenuItem>
+      <MenuItem Header="_Help">
+        <MenuItem Header="_Using the IDE" Click="OnHelpIde" />
+        <MenuItem Header="Hopper _Assembly" Click="OnHelpAssembler" />
+        <MenuItem Header="BIOS _API" Click="OnHelpApi" />
+        <Separator />
+        <MenuItem Header="_About Hopper 6502 IDE" Click="OnAbout" />
+      </MenuItem>
+    </Menu>
+
+    <!-- Status bar -->
+    <Border DockPanel.Dock="Bottom" Classes="statusbar">
+      <Grid ColumnDefinitions="*,Auto,Auto">
+        <TextBlock Name="StatusText" TextTrimming="CharacterEllipsis" />
+        <TextBlock Name="SpeedText" Grid.Column="1" Margin="16,0" />
+        <TextBlock Name="CaretText" Grid.Column="2" MinWidth="110" />
+      </Grid>
+    </Border>
+
+    <Grid Name="MainGrid" Margin="8,6,8,4">
+      <Grid.RowDefinitions>
+        <RowDefinition Height="*" MinHeight="260" />
+        <RowDefinition Height="6" />
+        <RowDefinition Height="250" MinHeight="140" />
+      </Grid.RowDefinitions>
+
+      <!-- Top: the sources (left) and the board's serial console (right) -->
+      <Grid Grid.Row="0" ColumnDefinitions="*,8,Auto">
+        <HeaderedContentControl Classes="group" Header="Source (F9, or click left of a line number, for a breakpoint)">
+          <TabControl Name="Tabs" Classes="docs" Padding="0" />
+        </HeaderedContentControl>
+
+        <HeaderedContentControl Grid.Column="2" Classes="group" Header="Console (the board's serial port, 57600 baud)">
+          <DockPanel>
+            <TextBlock Name="ConsoleNote" DockPanel.Dock="Bottom" Classes="note" Margin="0,4,0,0" TextWrapping="Wrap" MaxWidth="660"
+                       Text="Click here and type. Ctrl+C breaks, Ctrl+Shift+C copies, Ctrl+Shift+V pastes (at the serial port's pace)." />
+            <Border Classes="view" VerticalAlignment="Top">
+              <local:TerminalView Name="Terminal">
+                <local:TerminalView.ContextMenu>
+                  <ContextMenu>
+                    <MenuItem Header="_Copy" InputGesture="Ctrl+Shift+C" Click="OnConsoleCopy" />
+                    <MenuItem Header="_Paste" InputGesture="Ctrl+Shift+V" Click="OnConsolePaste" />
+                    <Separator />
+                    <MenuItem Header="C_lear" Click="OnClearConsole" />
+                  </ContextMenu>
+                </local:TerminalView.ContextMenu>
+              </local:TerminalView>
+            </Border>
+          </DockPanel>
+        </HeaderedContentControl>
+      </Grid>
+
+      <GridSplitter Grid.Row="1" ResizeDirection="Rows" Background="Transparent" ToolTip.Tip="Drag to resize" Name="RowSplitter" />
+
+      <!-- Bottom: messages and the debugger's panes -->
+      <Grid Grid.Row="2" ColumnDefinitions="*,8,Auto,8,250,8,Auto">
+        <HeaderedContentControl Classes="group" Header="Messages">
+          <ListBox Name="MessagesList" Classes="compact" SelectionMode="Multiple" DoubleTapped="OnMessageDoubleTapped" KeyDown="OnMessagesKeyDown">
+            <ListBox.ContextMenu>
+              <ContextMenu>
+                <MenuItem Header="_Copy" InputGesture="Ctrl+C" Click="OnCopyMessages" />
+                <MenuItem Header="Copy _All" Click="OnCopyAllMessages" />
+                <MenuItem Header="C_lear" Click="OnClearMessages" />
+              </ContextMenu>
+            </ListBox.ContextMenu>
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="local:MessageItem">
+                <TextBlock Text="{Binding Text}" TextWrapping="Wrap" Foreground="{Binding Brush}" />
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+        </HeaderedContentControl>
+
+        <HeaderedContentControl Grid.Column="2" Classes="group" Header="Registers">
+          <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+            <TextBlock Name="RegistersText" Classes="code" MinWidth="150" />
+          </ScrollViewer>
+        </HeaderedContentControl>
+
+        <HeaderedContentControl Grid.Column="4" Classes="group" Header="Call Stack">
+          <ListBox Name="CallStackList" Classes="code compact" DoubleTapped="OnCallStackDoubleTapped">
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="local:StackItem">
+                <TextBlock Text="{Binding Text}" ToolTip.Tip="{Binding Tip}" />
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+        </HeaderedContentControl>
+
+        <HeaderedContentControl Grid.Column="6" Classes="group" Header="Memory">
+          <TabControl Name="MemoryTabs" Classes="panes" Padding="0,4,0,0">
+            <TabItem Header="Memory">
+              <DockPanel>
+                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="6" Margin="0,0,0,4">
+                  <TextBlock Text="Address" VerticalAlignment="Center" />
+                  <TextBox Name="MemoryAddressBox" Width="90" Text="0x0B00" KeyDown="OnMemoryAddressKeyDown"
+                           ToolTip.Tip="An address (0x0B00, $B00, 2816) or a symbol (Unit.Name); Enter shows it" />
+                  <Button Content="Show" Click="OnShowMemory" />
+                  <Button Content="PC" Click="OnMemoryAtPc" ToolTip.Tip="Show the memory at the program counter" />
+                  <Button Content="SP" Click="OnMemoryAtSp" ToolTip.Tip="Show the hardware stack" />
+                </StackPanel>
+                <Border Classes="view">
+                  <ScrollViewer Name="MemoryScroll" HorizontalScrollBarVisibility="Auto">
+                    <TextBlock Name="MemoryText" Classes="code" Margin="4,2" />
+                  </ScrollViewer>
+                </Border>
+              </DockPanel>
+            </TabItem>
+            <TabItem Header="Zero Page">
+              <Border Classes="view">
+                <ScrollViewer HorizontalScrollBarVisibility="Auto">
+                  <TextBlock Name="ZeroPageText" Classes="code" Margin="4,2" />
+                </ScrollViewer>
+              </Border>
+            </TabItem>
+          </TabControl>
+        </HeaderedContentControl>
+      </Grid>
+    </Grid>
+  </DockPanel>
+</Window>

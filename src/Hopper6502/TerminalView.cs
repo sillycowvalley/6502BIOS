@@ -1,0 +1,288 @@
+using System.Globalization;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Media;
+
+namespace Hopper6502;
+
+/// <summary>
+/// Draws a <see cref="TerminalModel"/> (80 x 25 cells in a monospaced font, the ANSI colours)
+/// and turns the keyboard into what a VT100 sends: printable characters, Enter as CR, the
+/// arrows and editing keys as escape sequences, Ctrl+letter as control characters (Ctrl+C is
+/// 0x03). Drag to select; Ctrl+Shift+C copies, Ctrl+Shift+V pastes.
+/// </summary>
+public sealed class TerminalView : Control
+{
+    /// <summary>The 16 colours, in the order ANSI numbers them (black, red, green, yellow, blue, magenta, cyan, white, then bright).</summary>
+    public static readonly Color[] Palette =
+    {
+        Color.FromRgb(0x0C, 0x0C, 0x0C), Color.FromRgb(0xC5, 0x0F, 0x1F), Color.FromRgb(0x13, 0xA1, 0x0E), Color.FromRgb(0xC1, 0x9C, 0x00),
+        Color.FromRgb(0x00, 0x37, 0xDA), Color.FromRgb(0x88, 0x17, 0x98), Color.FromRgb(0x3A, 0x96, 0xDD), Color.FromRgb(0xCC, 0xCC, 0xCC),
+        Color.FromRgb(0x76, 0x76, 0x76), Color.FromRgb(0xE7, 0x48, 0x56), Color.FromRgb(0x16, 0xC6, 0x0C), Color.FromRgb(0xF9, 0xF1, 0xA5),
+        Color.FromRgb(0x3B, 0x78, 0xFF), Color.FromRgb(0xB4, 0x00, 0x9E), Color.FromRgb(0x61, 0xD6, 0xD6), Color.FromRgb(0xF2, 0xF2, 0xF2),
+    };
+
+    private static readonly IBrush[] PaletteBrushes = Palette.Select(c => (IBrush)new SolidColorBrush(c)).ToArray();
+    private static readonly IBrush SelectionBrush = new SolidColorBrush(Color.FromArgb(0x70, 0x33, 0x99, 0xFF));
+    private const double Pad = 4;
+
+    private readonly Typeface typeface = new(new FontFamily("Cascadia Mono, Consolas, DejaVu Sans Mono, Menlo, monospace"));
+    private readonly Typeface boldTypeface = new(new FontFamily("Cascadia Mono, Consolas, DejaVu Sans Mono, Menlo, monospace"), FontStyle.Normal, FontWeight.Bold);
+    private double cellWidth = 8, cellHeight = 16;
+    private (int Row, int Col)? selectStart, selectEnd;
+    private long drawnVersion = -1;
+
+    public TerminalView()
+    {
+        Focusable = true;
+        ClipToBounds = true;
+        Cursor = new Cursor(StandardCursorType.Ibeam);
+        Measure();
+    }
+
+    /// <summary>The screen shown.</summary>
+    public TerminalModel Model { get; set; } = new();
+
+    /// <summary>Raised with the bytes a key press sends.</summary>
+    public event Action<byte[]>? Send;
+
+    /// <summary>Raised for Ctrl+Shift+C (the window copies) and Ctrl+Shift+V (the window pastes).</summary>
+    public event Action? CopyRequested, PasteRequested;
+
+    public static readonly StyledProperty<double> TerminalFontSizeProperty =
+        AvaloniaProperty.Register<TerminalView, double>(nameof(TerminalFontSize), 13);
+
+    public double TerminalFontSize
+    {
+        get => GetValue(TerminalFontSizeProperty);
+        set => SetValue(TerminalFontSizeProperty, value);
+    }
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == TerminalFontSizeProperty)
+        {
+            Measure();
+            InvalidateMeasure();
+        }
+    }
+
+    private void Measure()
+    {
+        var probe = new FormattedText(new string('M', 10), CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
+            typeface, TerminalFontSize, Brushes.White);
+        cellWidth = Math.Max(4, probe.WidthIncludingTrailingWhitespace / 10);
+        cellHeight = Math.Max(8, Math.Ceiling(probe.Height));
+    }
+
+    /// <summary>Repaints if the screen changed since it was last drawn.</summary>
+    public void Refresh()
+    {
+        if (Model.Version != drawnVersion) InvalidateVisual();
+    }
+
+    /// <summary>True when part of the screen is selected.</summary>
+    public bool HasSelection => selectStart != null && selectEnd != null && selectStart != selectEnd;
+
+    /// <summary>The selected text, or the whole screen when nothing is selected.</summary>
+    public string SelectedText => HasSelection
+        ? Model.Text(selectStart!.Value.Row, selectStart.Value.Col, selectEnd!.Value.Row, selectEnd.Value.Col)
+        : Model.ScreenText().Replace("\n", Environment.NewLine);
+
+    public void ClearSelection()
+    {
+        selectStart = selectEnd = null;
+        InvalidateVisual();
+    }
+
+    protected override Size MeasureOverride(Size availableSize) =>
+        new(Model.Columns * cellWidth + Pad * 2, Model.Rows * cellHeight + Pad * 2);
+
+    public override void Render(DrawingContext context)
+    {
+        drawnVersion = Model.Version;
+        var m = Model;
+        context.FillRectangle(PaletteBrushes[TerminalModel.DefaultBackground], new Rect(Bounds.Size));
+        for (int r = 0; r < m.Rows; r++)
+        {
+            double y = Pad + r * cellHeight;
+            // backgrounds, in runs of one colour
+            int c = 0;
+            while (c < m.Columns)
+            {
+                byte back = m[r, c].Colours.Back;
+                int start = c;
+                while (c < m.Columns && m[r, c].Colours.Back == back) c++;
+                if (back != TerminalModel.DefaultBackground)
+                    context.FillRectangle(PaletteBrushes[back & 15], new Rect(Pad + start * cellWidth, y, (c - start) * cellWidth, cellHeight));
+            }
+            // text, in runs of one look; each run is drawn at its cells' place so columns stay true
+            c = 0;
+            while (c < m.Columns)
+            {
+                var cell = m[r, c];
+                int start = c;
+                var key = (cell.Colours.Fore, cell.Bold, cell.Underline);
+                var chars = new System.Text.StringBuilder();
+                while (c < m.Columns && (m[r, c].Colours.Fore, m[r, c].Bold, m[r, c].Underline) == key)
+                {
+                    chars.Append(m[r, c].Char == '\0' ? ' ' : m[r, c].Char);
+                    c++;
+                }
+                string text = chars.ToString();
+                if (text.Trim().Length == 0 && !key.Underline) continue;
+                byte fore = key.Fore;
+                if (key.Bold && fore < 8) fore += 8;
+                var brush = PaletteBrushes[fore & 15];
+                // one glyph run per run of cells, laid out by cell so a proportional fallback font still lines up
+                for (int i = 0; i < text.Length; i++)
+                {
+                    if (text[i] == ' ') continue;
+                    int j = i;
+                    while (j < text.Length && text[j] != ' ') j++;
+                    var ft = new FormattedText(text[i..j], CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
+                        key.Bold ? boldTypeface : typeface, TerminalFontSize, brush);
+                    double x = Pad + (start + i) * cellWidth;
+                    if (Math.Abs(ft.WidthIncludingTrailingWhitespace - (j - i) * cellWidth) > 0.5 * cellWidth)
+                    {
+                        for (int k = i; k < j; k++)
+                        {
+                            var one = new FormattedText(text[k].ToString(), CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
+                                key.Bold ? boldTypeface : typeface, TerminalFontSize, brush);
+                            context.DrawText(one, new Point(Pad + (start + k) * cellWidth, y));
+                        }
+                    }
+                    else
+                    {
+                        context.DrawText(ft, new Point(x, y));
+                    }
+                    i = j;
+                }
+                if (key.Underline)
+                    context.DrawLine(new Pen(brush, 1), new Point(Pad + start * cellWidth, y + cellHeight - 1.5),
+                        new Point(Pad + c * cellWidth, y + cellHeight - 1.5));
+            }
+        }
+        DrawSelection(context);
+        if (m.CursorVisible)
+        {
+            int col = Math.Min(m.CursorCol, m.Columns - 1);
+            var rect = new Rect(Pad + col * cellWidth, Pad + m.CursorRow * cellHeight, cellWidth, cellHeight);
+            var brush = PaletteBrushes[15];
+            if (IsFocused)
+                context.FillRectangle(new SolidColorBrush(Color.FromArgb(0xA0, 0xF2, 0xF2, 0xF2)), rect.WithY(rect.Bottom - 3).WithHeight(3));
+            else
+                context.DrawRectangle(null, new Pen(brush, 1), rect.Deflate(0.5));
+        }
+    }
+
+    private void DrawSelection(DrawingContext context)
+    {
+        if (!HasSelection) return;
+        var (a, b) = (selectStart!.Value, selectEnd!.Value);
+        if (b.Row < a.Row || (b.Row == a.Row && b.Col < a.Col)) (a, b) = (b, a);
+        for (int r = a.Row; r <= b.Row; r++)
+        {
+            int from = r == a.Row ? a.Col : 0, to = r == b.Row ? b.Col : Model.Columns - 1;
+            context.FillRectangle(SelectionBrush, new Rect(Pad + from * cellWidth, Pad + r * cellHeight, (to - from + 1) * cellWidth, cellHeight));
+        }
+    }
+
+    private (int Row, int Col) CellAt(Point p) =>
+        (Math.Clamp((int)((p.Y - Pad) / cellHeight), 0, Model.Rows - 1), Math.Clamp((int)((p.X - Pad) / cellWidth), 0, Model.Columns - 1));
+
+    protected override void OnPointerPressed(PointerPressedEventArgs e)
+    {
+        base.OnPointerPressed(e);
+        Focus();
+        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
+        selectStart = selectEnd = CellAt(e.GetPosition(this));
+        e.Pointer.Capture(this);
+        InvalidateVisual();
+    }
+
+    protected override void OnPointerMoved(PointerEventArgs e)
+    {
+        base.OnPointerMoved(e);
+        if (selectStart == null || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
+        selectEnd = CellAt(e.GetPosition(this));
+        InvalidateVisual();
+    }
+
+    protected override void OnPointerReleased(PointerReleasedEventArgs e)
+    {
+        base.OnPointerReleased(e);
+        e.Pointer.Capture(null);
+    }
+
+    protected override void OnGotFocus(GotFocusEventArgs e)
+    {
+        base.OnGotFocus(e);
+        InvalidateVisual();
+    }
+
+    protected override void OnLostFocus(Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        base.OnLostFocus(e);
+        InvalidateVisual();
+    }
+
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        base.OnKeyDown(e);
+        if (e.Handled) return;
+        var m = e.KeyModifiers;
+        bool ctrl = (m & KeyModifiers.Control) != 0, shift = (m & KeyModifiers.Shift) != 0, alt = (m & KeyModifiers.Alt) != 0;
+        if (ctrl && shift && e.Key == Key.C) { CopyRequested?.Invoke(); e.Handled = true; return; }
+        if (ctrl && shift && e.Key == Key.V) { PasteRequested?.Invoke(); e.Handled = true; return; }
+        TerminalKey? special = e.Key switch
+        {
+            Key.Enter => TerminalKey.Enter,
+            Key.Back => TerminalKey.Backspace,
+            Key.Tab => TerminalKey.Tab,
+            Key.Escape => TerminalKey.Escape,
+            Key.Up => TerminalKey.Up,
+            Key.Down => TerminalKey.Down,
+            Key.Right => TerminalKey.Right,
+            Key.Left => TerminalKey.Left,
+            Key.Home => TerminalKey.Home,
+            Key.End => TerminalKey.End,
+            Key.Insert => TerminalKey.Insert,
+            Key.Delete => TerminalKey.Delete,
+            Key.PageUp => TerminalKey.PageUp,
+            Key.PageDown => TerminalKey.PageDown,
+            Key.F1 => TerminalKey.F1, Key.F2 => TerminalKey.F2, Key.F3 => TerminalKey.F3, Key.F4 => TerminalKey.F4,
+            Key.F5 => TerminalKey.F5, Key.F6 => TerminalKey.F6, Key.F7 => TerminalKey.F7, Key.F8 => TerminalKey.F8,
+            Key.F9 => TerminalKey.F9, Key.F10 => TerminalKey.F10, Key.F11 => TerminalKey.F11, Key.F12 => TerminalKey.F12,
+            _ => null,
+        };
+        if (special is TerminalKey k)
+        {
+            Emit(TerminalModel.KeySequence(k));
+            e.Handled = true;
+            return;
+        }
+        if (ctrl && !alt && e.Key >= Key.A && e.Key <= Key.Z)
+        {
+            byte? b = TerminalModel.ControlByte((char)('A' + (e.Key - Key.A)));
+            if (b != null) Send?.Invoke(new[] { b.Value });
+            e.Handled = true;
+        }
+    }
+
+    protected override void OnTextInput(TextInputEventArgs e)
+    {
+        base.OnTextInput(e);
+        if (string.IsNullOrEmpty(e.Text)) return;
+        var bytes = e.Text.Where(c => c >= 0x20 && c < 0x7F).Select(c => (byte)c).ToArray();
+        if (bytes.Length > 0) Send?.Invoke(bytes);
+        e.Handled = true;
+    }
+
+    private void Emit(string sequence)
+    {
+        if (sequence.Length > 0) Send?.Invoke(sequence.Select(c => (byte)c).ToArray());
+    }
+}

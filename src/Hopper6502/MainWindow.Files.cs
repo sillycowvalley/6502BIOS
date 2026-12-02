@@ -1,0 +1,484 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Media;
+using Avalonia.Platform.Storage;
+using AvaloniaEdit;
+using AvaloniaEdit.Document;
+using AvaloniaEdit.Search;
+
+namespace Hopper6502;
+
+/// <summary>The files: tabs, editors, opening and saving, reloading what another editor saved, and the Edit menu.</summary>
+public partial class MainWindow
+{
+    private readonly List<SourceDocument> documents = new();
+    private int untitledCount;
+
+    private static readonly FilePickerFileType AsmFiles = new("Hopper Assembly") { Patterns = new[] { "*.asm" } };
+    private static readonly FilePickerFileType AllFiles = new("All files") { Patterns = new[] { "*" } };
+
+    /// <summary>The document in the selected tab.</summary>
+    private SourceDocument? ActiveDocument => documents.FirstOrDefault(d => ReferenceEquals(d.Tab, Tabs.SelectedItem));
+
+    /// <summary>The active editor, if any.</summary>
+    internal TextEditor? ActiveEditor => ActiveDocument?.Editor;
+
+    private static bool SamePath(string? a, string? b) =>
+        a != null && b != null && string.Equals(Path.GetFullPath(a), Path.GetFullPath(b), StringComparison.OrdinalIgnoreCase);
+
+    private SourceDocument? FindDocument(string? path) => documents.FirstOrDefault(d => SamePath(d.Path, path));
+
+    /// <summary>A file's text for the assembler and Go To Definition: the editor's if it is open, else the disk's.</summary>
+    internal string? TextOf(string path)
+    {
+        var doc = FindDocument(path);
+        if (doc != null) return doc.Text;
+        return File.Exists(path) ? File.ReadAllText(path) : null;
+    }
+
+    // ---- Tabs and editors ----
+
+    private SourceDocument CreateDocument()
+    {
+        var editor = new TextEditor
+        {
+            ShowLineNumbers = true,
+            FontFamily = new FontFamily("Cascadia Mono, Consolas, DejaVu Sans Mono, Menlo, monospace"),
+            FontSize = 13,
+            HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
+            VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
+            LineNumbersForeground = new SolidColorBrush(Color.Parse("#2B91AF")),
+        };
+        editor.Bind(TextEditor.BackgroundProperty, editor.GetResourceObservable("Win7ViewBack"));
+        editor.Bind(TextEditor.ForegroundProperty, editor.GetResourceObservable("Win7Text"));
+        editor.Options.ConvertTabsToSpaces = true;
+        editor.Options.IndentationSize = 4;
+        editor.Options.EnableHyperlinks = false;
+        editor.Options.HighlightCurrentLine = true;
+
+        var margin = new BreakpointMargin();
+        var highlighter = new LineHighlighter();
+        editor.TextArea.LeftMargins.Insert(0, margin);
+        editor.TextArea.LeftMargins.Add(new Border { Width = 6 });
+        editor.TextArea.TextView.BackgroundRenderers.Add(highlighter);
+
+        var header = new TextBlock();
+        var tab = new TabItem { Header = header, Content = new Border { Classes = { "view" }, Child = editor } };
+        var doc = new SourceDocument(editor, tab, margin, highlighter);
+        margin.HasBreakpoint = line => HasBreakpoint(doc, line);
+        highlighter.HasBreakpoint = margin.HasBreakpoint;
+        margin.LineClicked += line => ToggleBreakpoint(doc, line);
+        tab.PointerPressed += (_, e) =>
+        {
+            if (e.GetCurrentPoint(tab).Properties.IsMiddleButtonPressed) _ = CloseDocument(doc);
+        };
+        editor.TextChanged += (_, _) => UpdateView();
+        editor.TextArea.Caret.PositionChanged += (_, _) => UpdateCaret();
+        editor.Document.Changed += (_, e) => ShiftBreakpoints(doc, e);
+        editor.TextArea.TextView.PointerPressed += (_, e) =>
+        {
+            // Ctrl+click goes to the definition, as in Visual Studio
+            if (e.KeyModifiers == KeyModifiers.Control && e.GetCurrentPoint(editor).Properties.IsLeftButtonPressed)
+                Dispatcher(() => OnGoToDefinition(this, new RoutedEventArgs()));
+        };
+        ApplyColours(doc);
+        documents.Add(doc);
+        Tabs.Items.Add(tab);
+        return doc;
+    }
+
+    private static void Dispatcher(Action action) => Avalonia.Threading.Dispatcher.UIThread.Post(action);
+
+    /// <summary>The colouring for the current theme.</summary>
+    private void ApplyColours(SourceDocument doc)
+    {
+        var transformers = doc.Editor.TextArea.TextView.LineTransformers;
+        if (doc.Colorizer != null) transformers.Remove(doc.Colorizer);
+        doc.Colorizer = new AsmColorizer(Dark || Settings.DarkMode);
+        transformers.Add(doc.Colorizer);
+        doc.Editor.LineNumbersForeground = new SolidColorBrush(Color.Parse(Dark || Settings.DarkMode ? "#5A9BB5" : "#2B91AF"));
+        doc.Editor.TextArea.TextView.Redraw();
+    }
+
+    private void NewDocument()
+    {
+        var doc = CreateDocument();
+        doc.UntitledNumber = ++untitledCount;
+        Tabs.SelectedItem = doc.Tab;
+        UpdateView();
+    }
+
+    /// <summary>Opens a file in a tab (or selects its tab if it is open already).</summary>
+    internal SourceDocument? OpenFile(string path, bool activate = true, string? ownerProgram = null)
+    {
+        string full = Path.GetFullPath(path);
+        var doc = FindDocument(full);
+        if (doc == null)
+        {
+            string text;
+            try
+            {
+                text = File.ReadAllText(full);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                Report($"Could not open {full}: {ex.Message}", MessageLevel.Error);
+                return null;
+            }
+            // an empty untitled tab is replaced by the first file opened
+            var blank = documents.Count == 1 && documents[0].Path == null && !documents[0].Changed && documents[0].Text.Length == 0
+                ? documents[0] : null;
+            doc = CreateDocument();
+            doc.Path = full;
+            doc.SavedText = text;
+            doc.Editor.Text = text;
+            doc.Editor.Document.UndoStack.ClearAll();
+            doc.OwnerProgram = ownerProgram;
+            Watch(doc);
+            Settings.AddRecent(full);
+            RebuildRecentMenu();
+            if (blank != null) RemoveDocument(blank);
+        }
+        if (activate) Tabs.SelectedItem = doc.Tab;
+        UpdateView();
+        return doc;
+    }
+
+    private void RemoveDocument(SourceDocument doc)
+    {
+        doc.Watcher?.Dispose();
+        documents.Remove(doc);
+        Tabs.Items.Remove(doc.Tab);
+    }
+
+    private async Task CloseDocument(SourceDocument doc)
+    {
+        if (!await MayDiscard(doc)) return;
+        RemoveDocument(doc);
+        if (documents.Count == 0) NewDocument();
+        UpdateView();
+    }
+
+    private void OnActiveDocumentChanged()
+    {
+        UpdateView();
+        ShowCurrentLine();
+    }
+
+    // ---- The File menu ----
+
+    private void OnNew(object? sender, RoutedEventArgs e) => NewDocument();
+
+    private async void OnOpen(object? sender, RoutedEventArgs e)
+    {
+        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = "Open Hopper Assembly",
+            SuggestedStartLocation = await SourceFolder(),
+            AllowMultiple = true,
+            FileTypeFilter = new[] { AsmFiles, AllFiles },
+        });
+        foreach (var file in files)
+        {
+            string? chosen = file.TryGetLocalPath();
+            if (chosen != null) OpenFile(chosen);
+        }
+    }
+
+    /// <summary>Where Open and Save As start: the active file's folder, else the last file's.</summary>
+    private async Task<IStorageFolder?> SourceFolder()
+    {
+        string? file = ActiveDocument?.Path ?? Settings.RecentFiles.FirstOrDefault();
+        string? folder = file != null ? Path.GetDirectoryName(Path.GetFullPath(file)) : null;
+        return folder != null && Directory.Exists(folder) ? await StorageProvider.TryGetFolderFromPathAsync(folder) : null;
+    }
+
+    private async void OnSave(object? sender, RoutedEventArgs e)
+    {
+        if (ActiveDocument is { } doc) await Save(doc);
+    }
+
+    private async void OnSaveAs(object? sender, RoutedEventArgs e)
+    {
+        if (ActiveDocument is { } doc) await SaveAs(doc);
+    }
+
+    private async void OnSaveAll(object? sender, RoutedEventArgs e)
+    {
+        foreach (var doc in documents.Where(d => d.Changed).ToList())
+            if (!await Save(doc)) return;
+    }
+
+    /// <summary>Saves a document to its file (asking for one if it has none).</summary>
+    private async Task<bool> Save(SourceDocument doc)
+    {
+        if (doc.Path == null) return await SaveAs(doc);
+        string text = doc.Text;
+        try
+        {
+            if (doc.Watcher != null) doc.Watcher.EnableRaisingEvents = false;
+            File.WriteAllText(doc.Path, text);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Report($"Could not save {doc.FileName}: {ex.Message}", MessageLevel.Error);
+            return false;
+        }
+        finally
+        {
+            if (doc.Watcher != null) doc.Watcher.EnableRaisingEvents = true;
+        }
+        doc.SavedText = text;
+        UpdateView();
+        return true;
+    }
+
+    private async Task<bool> SaveAs(SourceDocument doc)
+    {
+        var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            Title = "Save Hopper Assembly",
+            SuggestedStartLocation = await SourceFolder(),
+            SuggestedFileName = doc.FileName,
+            DefaultExtension = "asm",
+            FileTypeChoices = new[] { AsmFiles },
+        });
+        string? chosen = file?.TryGetLocalPath();
+        if (chosen == null) return false;
+        doc.Path = Path.GetFullPath(chosen);
+        Settings.AddRecent(doc.Path);
+        RebuildRecentMenu();
+        bool saved = await Save(doc);
+        Watch(doc);
+        return saved;
+    }
+
+    private async void OnReload(object? sender, RoutedEventArgs e)
+    {
+        if (ActiveDocument is not { Path: not null } doc) return;
+        if (doc.Changed && await SaveChangesDialog.Ask(this, doc.FileName, discardOnly: true) != SaveChangesAnswer.DontSave) return;
+        LoadFromDisk(doc);
+    }
+
+    private async void OnCloseTab(object? sender, RoutedEventArgs e)
+    {
+        if (ActiveDocument is { } doc) await CloseDocument(doc);
+    }
+
+    /// <summary>True when a document has no unsaved edits, or they were saved or may be thrown away.</summary>
+    private async Task<bool> MayDiscard(SourceDocument doc)
+    {
+        if (!doc.Changed) return true;
+        return await SaveChangesDialog.Ask(this, doc.FileName) switch
+        {
+            SaveChangesAnswer.Save => await Save(doc),
+            SaveChangesAnswer.DontSave => true,
+            _ => false,
+        };
+    }
+
+    private void RebuildRecentMenu()
+    {
+        var items = new List<MenuItem>();
+        int n = 1;
+        foreach (string path in Settings.RecentFiles)
+        {
+            var item = new MenuItem { Header = $"_{n % 10} {Path.GetFileName(path)}" };
+            ToolTip.SetTip(item, path);
+            string target = path;
+            item.Click += (_, _) =>
+            {
+                if (File.Exists(target)) OpenFile(target);
+                else Report($"{target} is no longer there.", MessageLevel.Warning);
+            };
+            items.Add(item);
+            n++;
+        }
+        if (items.Count == 0) items.Add(new MenuItem { Header = "(none)", IsEnabled = false });
+        RecentMenu.ItemsSource = items;
+    }
+
+    // ---- Changes made by another editor ----
+
+    /// <summary>Reloads a document when its file is saved by another program.</summary>
+    private void Watch(SourceDocument doc)
+    {
+        doc.Watcher?.Dispose();
+        doc.Watcher = null;
+        if (doc.Path == null) return;
+        string? directory = Path.GetDirectoryName(doc.Path);
+        if (directory == null || !Directory.Exists(directory)) return;
+        try
+        {
+            var watcher = new FileSystemWatcher(directory, Path.GetFileName(doc.Path))
+            {
+                NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.FileName | NotifyFilters.Size,
+            };
+            watcher.Changed += (_, _) => doc.ReloadPending = true;
+            watcher.Created += (_, _) => doc.ReloadPending = true;
+            watcher.Renamed += (_, _) => doc.ReloadPending = true;
+            watcher.EnableRaisingEvents = true;
+            doc.Watcher = watcher;
+        }
+        catch (Exception ex) when (ex is IOException or ArgumentException or PlatformNotSupportedException)
+        {
+            // no watching on this file system: Reload still works
+        }
+    }
+
+    /// <summary>The file changed on disk: our own save is ignored; anything else replaces the text unless it has unsaved edits.</summary>
+    private void ReloadFromDisk(SourceDocument doc)
+    {
+        if (doc.Path == null || !File.Exists(doc.Path)) return;
+        string disk;
+        try
+        {
+            disk = File.ReadAllText(doc.Path);
+        }
+        catch (IOException)
+        {
+            doc.ReloadPending = true; // still being written: try again on the next tick
+            return;
+        }
+        if (disk == doc.SavedText) return;
+        if (doc.Changed)
+        {
+            Report($"{doc.FileName} changed on disk; your unsaved edits here are kept. Reload (Ctrl+R) to take the file's version.", MessageLevel.Warning);
+            return;
+        }
+        LoadFromDisk(doc, disk);
+        Report($"{doc.FileName} was changed by another program and has been reloaded.");
+    }
+
+    private void LoadFromDisk(SourceDocument doc, string? text = null)
+    {
+        if (doc.Path == null) return;
+        try
+        {
+            text ??= File.ReadAllText(doc.Path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Report($"Could not read {doc.FileName}: {ex.Message}", MessageLevel.Error);
+            return;
+        }
+        var caret = doc.Editor.TextArea.Caret.Offset;
+        double scroll = doc.Editor.TextArea.TextView.VerticalOffset;
+        doc.SavedText = text;
+        doc.Editor.Document.Text = text;
+        doc.Editor.Document.UndoStack.ClearAll();
+        doc.Editor.TextArea.Caret.Offset = Math.Min(caret, text.Length);
+        doc.Editor.ScrollToVerticalOffset(scroll);
+        UpdateView();
+    }
+
+    // ---- The Edit menu ----
+
+    private void OnUndo(object? sender, RoutedEventArgs e) => ActiveEditor?.Undo();
+    private void OnRedo(object? sender, RoutedEventArgs e) => ActiveEditor?.Redo();
+    private void OnCut(object? sender, RoutedEventArgs e) => ActiveEditor?.Cut();
+    private void OnDelete(object? sender, RoutedEventArgs e) => ActiveEditor?.Delete();
+    private void OnSelectAll(object? sender, RoutedEventArgs e) => ActiveEditor?.SelectAll();
+
+    private void OnCopy(object? sender, RoutedEventArgs e)
+    {
+        if (Terminal.IsFocused) OnConsoleCopy(sender, e);
+        else ActiveEditor?.Copy();
+    }
+
+    private void OnPaste(object? sender, RoutedEventArgs e)
+    {
+        if (Terminal.IsFocused) OnConsolePaste(sender, e);
+        else ActiveEditor?.Paste();
+    }
+
+    private void OnFind(object? sender, RoutedEventArgs e) => OpenSearch(replace: false);
+    private void OnReplace(object? sender, RoutedEventArgs e) => OpenSearch(replace: true);
+
+    private void OpenSearch(bool replace)
+    {
+        var editor = ActiveEditor;
+        if (editor == null) return;
+        var panel = editor.SearchPanel;
+        if (panel == null) return;
+        panel.IsReplaceMode = replace;
+        string selected = editor.SelectedText;
+        if (!string.IsNullOrEmpty(selected) && !selected.Contains('\n')) panel.SearchPattern = selected;
+        panel.Open();
+        Dispatcher(() => panel.Reactivate());
+    }
+
+    private async void OnGoToLine(object? sender, RoutedEventArgs e)
+    {
+        var editor = ActiveEditor;
+        if (editor == null) return;
+        string? answer = await InputDialog.Ask(this, "Go To Line",
+            $"Line number (1 - {editor.Document.LineCount}):", editor.TextArea.Caret.Line.ToString());
+        if (int.TryParse(answer, out int line)) GoToLine(editor, line, 1);
+    }
+
+    private static void GoToLine(TextEditor editor, int line, int column)
+    {
+        line = Math.Clamp(line, 1, editor.Document.LineCount);
+        var docLine = editor.Document.GetLineByNumber(line);
+        editor.TextArea.Caret.Offset = docLine.Offset + Math.Clamp(column - 1, 0, docLine.Length);
+        editor.TextArea.Caret.BringCaretToView();
+        editor.ScrollToLine(line);
+        editor.TextArea.Focus();
+    }
+
+    /// <summary>Opens a file (if need be) and puts the caret at a line and column.</summary>
+    internal void GoTo(string path, int line, int column, bool markError = false)
+    {
+        var doc = OpenFile(path);
+        if (doc == null) return;
+        foreach (var d in documents) d.Highlighter.ErrorLine = 0;
+        if (markError) doc.Highlighter.ErrorLine = line;
+        doc.Editor.TextArea.TextView.InvalidateLayer(AvaloniaEdit.Rendering.KnownLayer.Background);
+        Dispatcher(() => GoToLine(doc.Editor, line, column));
+    }
+
+    /// <summary>F12: the declaration of the name under the caret, or the file of a uses line.</summary>
+    private void OnGoToDefinition(object? sender, RoutedEventArgs e)
+    {
+        var doc = ActiveDocument;
+        if (doc == null) return;
+        var caret = doc.Editor.TextArea.Caret;
+        var line = doc.Editor.Document.GetLineByNumber(caret.Line);
+        string text = doc.Editor.Document.GetText(line);
+        string from = doc.Path ?? Path.Combine(Environment.CurrentDirectory, doc.FileName);
+
+        if (DefinitionFinder.UsesPathOn(text) is { } uses)
+        {
+            string? target = BuildService.ResolveUses(from, uses);
+            if (target != null) OpenFile(target, ownerProgram: ProgramFor(doc));
+            else Report($"uses \"{uses}\": the file was not found.", MessageLevel.Warning);
+            return;
+        }
+        string word = DefinitionFinder.WordAt(text, caret.Column - 1);
+        if (word.Length == 0) return;
+        string? program = ProgramFor(doc);
+        var files = new List<string>();
+        if (program != null) files.AddRange(DefinitionFinder.Closure(program, TextOf));
+        if (lastBuild != null) files.AddRange(lastBuild.Files);
+        files.AddRange(documents.Where(d => d.Path != null).Select(d => d.Path!));
+        files = files.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        var found = DefinitionFinder.Find(word, from, files, TextOf);
+        if (found == null)
+        {
+            SetStatus($"No declaration of '{word}' was found.");
+            return;
+        }
+        var opened = FindDocument(found.Path) == null;
+        GoTo(found.Path, found.Line, found.Column);
+        if (opened && FindDocument(found.Path) is { } newDoc) newDoc.OwnerProgram = program;
+        SetStatus($"{word}: {Path.GetFileName(found.Path)}, line {found.Line}");
+    }
+
+    /// <summary>The program a document belongs to: itself if it is one, else the program it was opened from, else the last built.</summary>
+    private string? ProgramFor(SourceDocument doc) =>
+        BuildService.ChooseProgram(doc.Path, TextOf, doc.OwnerProgram, lastProgram,
+            documents.Where(d => d.Path != null).Select(d => d.Path!));
+}
