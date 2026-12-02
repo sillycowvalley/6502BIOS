@@ -1,0 +1,30 @@
+# Hopper 6502 BIOS Documentation
+
+The Hopper 6502 BIOS is a small ROM operating system for 65C02 single-board computers.
+It provides a command shell, a heap, an EEPROM file system, serial console I/O,
+a millisecond timer, GPIO, 32-bit integer maths and (optionally) IEEE 754 floats.
+User programs ("applets") are loaded into RAM at `0x0B00` and call back into the
+BIOS through a single system-call vector.
+
+| Document | Contents |
+|----------|----------|
+| [API.md](API.md) | Calling convention and every system call, with inputs, outputs and caveats |
+| [MemoryMap.md](MemoryMap.md) | RAM layout, buffers and the zero page allocation |
+| [Errors.md](Errors.md) | Error codes left in `ZP.LastError` |
+| [Shell.md](Shell.md) | Built-in shell commands and how programs are launched |
+
+## Build variants
+
+| Symbol | Meaning |
+|--------|---------|
+| `UNIVERSAL` | Runs on any 65C02 (no Rockwell `RMB`/`SMB`/`BBR`/`BBS`). 16K ROM. |
+| `CPU_65C02S` | WDC 65C02S build; uses the Rockwell bit instructions. 8K ROM unless `MECB6502_IO`. |
+| `ZEROPAGE_IO` | ACIA and VIA mapped into zero page (`0xEC`-`0xFF`) - Hopper 6502 SBC. |
+| `MECB6502_IO` | ACIA at `0xF008`, PIA at `0xF010`, optional 6840 PTM at `0xF000`. |
+| `HASEEPROM` | I2C serial EEPROM file system (24AA512 class). |
+| `CFILES` | C-style `fopen`/`fgetc`/... system calls. |
+| `HASFLOAT` | IEEE 754 single precision system calls (about 1250 bytes). |
+| `DEBUG` | Debug helpers; forces a 32K ROM. |
+
+System call IDs are fixed regardless of build: a call that is not compiled in
+returns `ErrorID.InvalidSystemCall`.
