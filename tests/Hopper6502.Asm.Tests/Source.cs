@@ -51,6 +51,13 @@ public static class Source
         return Hex(image[..^1]);
     }
 
+    /// <summary>The applet's whole image as hex.</summary>
+    public static string ImageHex(string body, string? cpu = "CPU_65C02S", string declarations = "", string modifiers = "") =>
+        Hex(Bytes(Applet(body, cpu, declarations, modifiers)));
+
+    /// <summary>The first error of a failed assembly.</summary>
+    public static AsmMessage FirstError(AssemblyResult result) => Errors(result)[0];
+
     /// <summary>The error messages of a failed assembly.</summary>
     public static List<AsmMessage> Errors(AssemblyResult result)
     {

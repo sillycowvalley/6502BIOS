@@ -182,6 +182,9 @@ internal sealed class MethodCompiler
         MethodInfo? target = resolver.FindMethod(name.Text);
         if (target == null)
         {
+            var methods = resolver.FindMethods(name.Text);
+            if (methods.Count > 1)
+                throw new AsmException(name, $"'{name.Text}' is ambiguous ({string.Join(", ", methods.Select(m => m.FullName + "()"))}): qualify it with its unit");
             object found;
             try { found = resolver.Lookup(name); }
             catch (AsmException) { throw new AsmException(name, $"unknown method '{name.Text}'"); }
@@ -433,6 +436,7 @@ internal sealed class MethodCompiler
         {
             cursor.Advance();
             if (!Opcodes.Has(m, Mode.Immediate, cpu)) throw new AsmException(mn, $"{m} has no immediate (#) mode");
+            RejectSimpleParentheses();
             Expr value = new ExpressionParser(cursor).Parse();
             long? known = TryValue(value);
             if (known is < -128 or > 255) throw new AsmException(value.Start, $"immediate value {known} is not a byte");
@@ -480,6 +484,7 @@ internal sealed class MethodCompiler
                 nodes.Add(new JumpNode { Source = mn, Unit = method.Unit, Target = LabelId(first.Text), Long = true });
                 return;
             }
+            RejectSimpleParentheses();
             Expr address = new ExpressionParser(cursor).Parse();
             char index = ' ';
             if (cursor.Accept(","))
@@ -507,6 +512,13 @@ internal sealed class MethodCompiler
             return;
         }
         throw new AsmException(mn, $"{m} needs an operand");
+    }
+
+    /// <summary>65asm rejects an operand that is one value in parentheses: it looks like 6502 indirection.</summary>
+    private void RejectSimpleParentheses()
+    {
+        if (cursor.Current.Is("(") && cursor.Peek(2).Is(")"))
+            throw new AsmException(cursor.Current, "simple (nn) considered dangerous, did you mean [..]?");
     }
 
     private void BranchOperand(Token mn, Expr? zeroPage)

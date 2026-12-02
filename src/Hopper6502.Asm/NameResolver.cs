@@ -92,9 +92,12 @@ public class NameResolver : INameResolver
     /// <summary>Finds a method by name, or null.</summary>
     public MethodInfo? FindMethod(string text)
     {
-        var methods = Candidates(text).OfType<MethodInfo>().ToList();
+        var methods = FindMethods(text);
         return methods.Count == 1 ? methods[0] : methods.FirstOrDefault(m => m.Unit == unit);
     }
+
+    /// <summary>Every method the name could mean.</summary>
+    public List<MethodInfo> FindMethods(string text) => Candidates(text).OfType<MethodInfo>().ToList();
 
     private static string Describe(object x) => x switch
     {
