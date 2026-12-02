@@ -54,9 +54,15 @@ internal sealed class BranchNode : Node
     /// <summary>True once relaxed to an inverted short branch over a JMP.</summary>
     public bool Long { get; set; }
 
+    /// <summary>A label at the JMP of the long form, when other branches use it (see <see cref="Optimiser.Relax"/>).</summary>
+    public int? JumpLabel { get; set; }
+
     public bool IsBitBranch => Mnemonic.StartsWith("BBR") || Mnemonic.StartsWith("BBS");
 
-    public override int Size => IsBitBranch ? (Long ? 6 : 3) : (Long ? 5 : 2);
+    /// <summary>The size of the short form (and the offset of the JMP in the long form).</summary>
+    public int ShortSize => IsBitBranch ? 3 : 2;
+
+    public override int Size => Long ? ShortSize + 3 : ShortSize;
 }
 
 /// <summary>An unconditional jump to a label (BRA where it reaches, else JMP).</summary>

@@ -111,7 +111,7 @@ public static class Assembler
         if (!result.Success) return result;
 
         ProgramOptimiser.Optimise(context, entries);
-        foreach (var method in context.Used) Optimiser.Relax(method.Code!, cpu != CpuKind.Nmos6502);
+        foreach (var method in context.Used) Optimiser.Relax(method.Code!, cpu != CpuKind.Nmos6502, method.NoOptimise ? null : () => context.NextLabelId++);
 
         try
         {

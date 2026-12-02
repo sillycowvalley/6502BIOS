@@ -66,6 +66,7 @@ internal static class Linker
             var labels = new Dictionary<int, int>();
             foreach (var n in method.Code!)
             {
+                if (n is BranchNode { Long: true, JumpLabel: int jumpLabel } lb) labels[jumpLabel] = lb.Address + lb.ShortSize;
                 if (n is LabelNode l)
                 {
                     labels[l.Id] = n.Address;
