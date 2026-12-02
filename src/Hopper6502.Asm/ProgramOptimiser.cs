@@ -19,6 +19,17 @@ internal static class ProgramOptimiser
     public static void Optimise(CompileContext context, List<MethodInfo> entries)
     {
         var entrySet = entries.ToHashSet();
+        SmallAndJumpOnly(context, entrySet);
+        while (InlineSingleCalls(context, entrySet, () => context.NextLabelId++))
+        {
+            RemoveUnreached(context, entries);
+            SmallAndJumpOnly(context, entrySet);
+        }
+        RemoveUnreached(context, entries);
+    }
+
+    private static void SmallAndJumpOnly(CompileContext context, HashSet<MethodInfo> entrySet)
+    {
         for (int pass = 0; pass < 20; pass++)
         {
             var small = new Dictionary<MethodInfo, List<InstructionNode>>();
@@ -44,7 +55,109 @@ internal static class ProgramOptimiser
             }
             if (!changed) break;
         }
-        RemoveUnreached(context, entries);
+    }
+
+    /// <summary>
+    /// Copies a method that has exactly one call into its caller: no JSR and RTS, so it is both
+    /// smaller and 12 cycles faster. Its RTS becomes a jump to the end of the copy and a tail call
+    /// in it becomes a call and a jump. Not for methods whose address is used, that have labels
+    /// written in the source, raw branch offsets, a switch jump table, or that look at the stack
+    /// (TSX, TXS, RTI, BRK, or more pulls than pushes).
+    /// </summary>
+    private static bool InlineSingleCalls(CompileContext context, HashSet<MethodInfo> entrySet, Func<int> newLabel)
+    {
+        var calls = new Dictionary<MethodInfo, int>();
+        void Count(MethodInfo m, int n) => calls[m] = calls.GetValueOrDefault(m) + n;
+        foreach (var m in context.Used)
+        {
+            foreach (var n in m.Code!)
+            {
+                if (n is CallNode c) Count(c.Method, 1);
+                else if (n is SwitchTableNode t) foreach (var x in t.Methods) Count(x, 2); // never copied
+            }
+        }
+        bool changed = false;
+        foreach (var caller in context.Used)
+        {
+            if (caller.NoOptimise) continue;
+            var code = caller.Code!;
+            for (int i = 0; i < code.Count; i++)
+            {
+                if (code[i] is not CallNode call) continue;
+                var callee = call.Method;
+                if (callee == caller || calls.GetValueOrDefault(callee) != 1 || entrySet.Contains(callee) || callee.NoOptimise
+                    || context.AddressTaken.Contains(callee) || !CanCopy(callee.Code!)) continue;
+                var copy = Copy(callee.Code!, call, newLabel);
+                code.RemoveAt(i);
+                code.InsertRange(i, copy);
+                callee.Code = new List<Node>(); // its only call is gone: it is dropped as unreached
+                calls[callee] = 0;
+                changed = true;
+                i += copy.Count - 1;
+            }
+            if (changed) Optimiser.Optimise(code);
+        }
+        return changed;
+    }
+
+    private static bool CanCopy(List<Node> code)
+    {
+        int pushes = 0, pulls = 0;
+        foreach (var n in code)
+        {
+            switch (n)
+            {
+                case LabelNode { Name: not null }:
+                case SwitchTableNode:
+                    return false;
+                case ReturnNode r when r.Mnemonic != "RTS":
+                    return false;
+                case InstructionNode ins:
+                    if (ins.Mode is Mode.Relative or Mode.ZeroPageRelative) return false;
+                    if (ins.Mnemonic is "TSX" or "TXS" or "RTI" or "BRK" or "STP" or "WAI") return false;
+                    if (ins.Mnemonic is "PHA" or "PHP" or "PHX" or "PHY") pushes++;
+                    if (ins.Mnemonic is "PLA" or "PLP" or "PLX" or "PLY") pulls++;
+                    if (ins.IsTerminator) return false; // JMP abs or JMP [..] written in the source
+                    break;
+            }
+        }
+        return pulls <= pushes;
+    }
+
+    private static List<Node> Copy(List<Node> code, CallNode call, Func<int> newLabel)
+    {
+        var ids = new Dictionary<int, int>();
+        int Map(int id) => ids.TryGetValue(id, out int m) ? m : ids[id] = newLabel();
+        int end = newLabel();
+        var result = new List<Node>();
+        foreach (var n in code)
+        {
+            switch (n)
+            {
+                case LabelNode l:
+                    result.Add(new LabelNode { Source = l.Source, Unit = l.Unit, Id = Map(l.Id) });
+                    break;
+                case JumpNode j:
+                    result.Add(new JumpNode { Source = j.Source, Unit = j.Unit, Target = Map(j.Target), Long = j.Long });
+                    break;
+                case BranchNode b:
+                    result.Add(new BranchNode { Source = b.Source, Unit = b.Unit, Mnemonic = b.Mnemonic, Target = Map(b.Target), ZeroPage = b.ZeroPage });
+                    break;
+                case ReturnNode r:
+                    if (call.Tail) result.Add(new ReturnNode { Source = r.Source, Unit = r.Unit, Mnemonic = "RTS" });
+                    else result.Add(new JumpNode { Source = r.Source, Unit = r.Unit, Target = end });
+                    break;
+                case CallNode c:
+                    result.Add(new CallNode { Source = c.Source, Unit = c.Unit, Method = c.Method, Tail = c.Tail && call.Tail });
+                    if (c.Tail && !call.Tail) result.Add(new JumpNode { Source = c.Source, Unit = c.Unit, Target = end });
+                    break;
+                case InstructionNode ins:
+                    result.Add(new InstructionNode { Source = ins.Source, Unit = ins.Unit, Mnemonic = ins.Mnemonic, Mode = ins.Mode, Operand = ins.Operand });
+                    break;
+            }
+        }
+        result.Add(new LabelNode { Source = call.Source, Unit = call.Unit, Id = end });
+        return result;
     }
 
     /// <summary>The instructions of a method small enough to copy (without its RTS), or null.</summary>

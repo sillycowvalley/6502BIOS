@@ -269,9 +269,40 @@ public class MethodTests
     }
 
     [Fact]
+    public void AMethodCalledOnceIsCopiedIntoItsCaller()
+    {
+        // its RTS becomes a jump to the end of the copy; no JSR, no RTS
+        Assert.Equal("F0 02 E8 E8 C8",
+            Source.AppletHex("once(); INY", declarations: "once() { if (Z) { return; } INX INX }"));
+    }
+
+    [Fact]
+    public void ATailCallInsideACopyBecomesACall()
+    {
+        // once() ends with a tail call to other(); copied in, that becomes JSR other
+        Assert.Equal("E8 20 08 0B C8 4C 08 0B CA CA CA CA 60",
+            Source.ImageHex("once(); INY other();", declarations: "once() { INX other(); } other() { DEX DEX DEX DEX }"));
+    }
+
+    [Theory]
+    [InlineData("once() { TSX LDA 0x0101, X }")]     // looks at the stack
+    [InlineData("once() { PLA PLA INX INX }")]       // drops the return address
+    [InlineData("once() { here: INX INX INX INX }")] // a label written in the source
+    public void SomeMethodsCalledOnceStay(string declarations)
+    {
+        Assert.StartsWith("20 05 0B", Source.ImageHex("once(); INY", declarations: declarations));
+    }
+
+    [Fact]
+    public void BalancedPushesAndPullsAreCopied()
+    {
+        Assert.Equal("DA E8 E8 FA C8", Source.AppletHex("once(); INY", declarations: "once() { PHX INX INX PLX }"));
+    }
+
+    [Fact]
     public void MethodsWithStackInstructionsAreNotCopied()
     {
-        Assert.Equal("4C 03 0B 68 68 60", Source.ImageHex("dropReturn();", declarations: "dropReturn() { PLA PLA }"));
+        Assert.Equal("20 06 0B 4C 06 0B 68 68 60", Source.ImageHex("dropReturn(); dropReturn();", declarations: "dropReturn() { PLA PLA }"));
     }
 
     [Fact]
@@ -423,7 +454,7 @@ public class ConditionalAssemblyTests
         var result = Source.Assemble(
             "program P\n{\n#define CPU_65C02S\n#define HOPPER_BIOS_APPLET\n#define FAST\nuses \"Lib\"\nHopper() { Lib.Go(); NOP }\n}",
             ("Lib", "unit Lib\n{\n#ifdef FAST\nGo() { INX INX INX INX }\n#else\nGo() { DEX DEX DEX DEX }\n#endif\n}"));
-        Assert.Equal("20 05 0B EA 60 E8 E8 E8 E8 60", Source.Hex(Source.Bytes(result)));
+        Assert.Equal("E8 E8 E8 E8 EA 60", Source.Hex(Source.Bytes(result))); // Go is called once: copied in
     }
 
     [Fact]

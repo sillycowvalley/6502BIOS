@@ -20,7 +20,7 @@ public class NameTests
     {
         // inside A, 'Size' is A.Size even though B has one too
         var result = TwoUnits("A.Get();", "const byte Size = 1; Get() { LDA #Size LDX #Size LDY #Size }", "const byte Size = 2;");
-        Assert.Equal("4C 03 0B A9 01 A2 01 A0 01 60", Source.Hex(Source.Bytes(result)));
+        Assert.Equal("A9 01 A2 01 A0 01 60", Source.Hex(Source.Bytes(result)));
     }
 
     [Fact]
@@ -45,7 +45,7 @@ public class NameTests
         var error = Source.FirstError(TwoUnits("Go();", "Go() { INX }", "Go() { INY }"));
         Assert.Equal("'Go' is ambiguous (A.Go(), B.Go()): qualify it with its unit", error.Text);
         string image = Source.Hex(Source.Bytes(TwoUnits("A.Go(); B.Go();", "Go() { INX INX INX INX }", "Go() { INY INY INY INY }")));
-        Assert.StartsWith("20 06 0B 4C 0B 0B", image);
+        Assert.Equal("E8 E8 E8 E8 C8 C8 C8 C8 60", image);
     }
 
     [Fact]
