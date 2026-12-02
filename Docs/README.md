@@ -21,7 +21,7 @@ BIOS through a single system-call vector.
 | `UNIVERSAL` | Runs on any 65C02 (no Rockwell `RMB`/`SMB`/`BBR`/`BBS`). 16K ROM. |
 | `CPU_65C02S` | WDC 65C02S build; uses the Rockwell bit instructions. 8K ROM. |
 | `ZEROPAGE_IO` | ACIA and VIA mapped into zero page (`0xEC`-`0xFF`) - Hopper 6502 SBC. |
-| `HASEEPROM` | I2C serial EEPROM file system (24AA512 class). |
+| `HASEEPROM` | I2C serial EEPROM file system (24AA512). |
 | `CFILES` | C-style `fopen`/`fgetc`/... system calls. |
 | `HASFLOAT` | IEEE 754 single precision system calls (about 1250 bytes). |
 | `DEBUG` | Debug helpers; forces a 32K ROM. |

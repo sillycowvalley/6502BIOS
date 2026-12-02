@@ -16,7 +16,7 @@ repository (`Source/Projects/6502SBC/rev12` and `.../CPLD`).
 | GAL20V8B-25LP or ATF22V10C | Address decoding | GAL20V8 recommended for 8 MHz (the ATF22V10C has been unreliable above 4 MHz). |
 | W65C22 | VIA | 16 GPIO pins, I2C (bit-banged), 1 ms timer interrupt. |
 | MC6850 | ACIA | Serial console. |
-| 24AA512 (64K) or 24AA1026 (128K) | I2C EEPROM | File system storage, I2C address `0x50`. |
+| 24AA512 | I2C EEPROM (64K) | File system storage, I2C address `0x50`. |
 | DS1813-5 | Reset supervisor | 150 ms power-on / reset delay. |
 
 ## Clocks
@@ -64,7 +64,7 @@ The 48K and 56K images need the 128K SRAM. With 48K of RAM the BIOS reports abou
 
 | Setting | Value |
 |---------|-------|
-| Speed | 57600 baud (3.6864 MHz X2) |
+| Speed | **57600** baud (3.6864 MHz X2) |
 | Format | 8 data bits, no parity, 1 stop bit |
 | Flow control | **XON/XOFF** (required for pasting HEX files and source) |
 | Terminal | VT100; enable "implicit CR in every LF"; 80x25 or larger for the editor |
