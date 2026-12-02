@@ -35,7 +35,11 @@ public static class Assembler
         var pre = new Preprocessor(options.Defines, messages, options.ReadFile);
         pre.Process(path);
         foreach (var d in pre.Defines) result.Defines.Add(d);
-        foreach (var f in pre.Files) result.Files.Add(f.Path);
+        foreach (var f in pre.Files)
+        {
+            result.Files.Add(f.Path);
+            result.Sources[f.Path] = f.Lines;
+        }
         if (!result.Success) return result;
 
         var model = new Model();

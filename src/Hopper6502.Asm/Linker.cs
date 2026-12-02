@@ -87,6 +87,7 @@ internal static class Linker
         {
             int at = context.DataAddresses[data];
             result.Symbols[data.FullName] = at;
+            result.Data.Add(new DataSpan(data.FullName, at, data.DataSize, data.Token.File.Path, data.Token.Line));
             if (data.StringBytes != null)
             {
                 Array.Copy(data.StringBytes, 0, memory, at, data.StringBytes.Length);

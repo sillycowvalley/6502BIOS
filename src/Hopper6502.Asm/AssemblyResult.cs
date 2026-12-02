@@ -17,6 +17,14 @@ public sealed record LineInfo(int Address, int Length, string Path, int Line);
 /// <param name="Line">Line of the method name.</param>
 public sealed record MethodSpan(string Name, int Address, int Size, string Path, int Line);
 
+/// <summary>A data constant's place in memory (a string, array or label table).</summary>
+/// <param name="Name">Full name, <c>Unit.Const</c>.</param>
+/// <param name="Address">Start address.</param>
+/// <param name="Size">Size in bytes.</param>
+/// <param name="Path">Source file.</param>
+/// <param name="Line">Line of the declaration.</param>
+public sealed record DataSpan(string Name, int Address, int Size, string Path, int Line);
+
 /// <summary>The result of an assembly.</summary>
 public sealed class AssemblyResult
 {
@@ -49,6 +57,12 @@ public sealed class AssemblyResult
 
     /// <summary>Methods in address order.</summary>
     public List<MethodSpan> Methods { get; } = new();
+
+    /// <summary>Data constants in address order.</summary>
+    public List<DataSpan> Data { get; } = new();
+
+    /// <summary>The text of each file after conditional assembly (switched-off lines are blank), by path.</summary>
+    public Dictionary<string, string[]> Sources { get; } = new(StringComparer.Ordinal);
 
     /// <summary>Addresses of methods, data and labels (<c>Unit.Method</c>, <c>Unit.Const</c>, <c>Unit.Method.label</c>).</summary>
     public Dictionary<string, int> Symbols { get; } = new(StringComparer.Ordinal);
@@ -83,6 +97,83 @@ public sealed class AssemblyResult
     /// <summary>The method containing an address, if any.</summary>
     public MethodSpan? MethodAt(int address) =>
         Methods.FirstOrDefault(m => address >= m.Address && address < m.Address + m.Size);
+
+    /// <summary>
+    /// A listing: each method with a header, then address, bytes and the source line for its
+    /// code; the data; the vectors of a ROM program; and the symbol table.
+    /// </summary>
+    public string ToListing()
+    {
+        const int bytesPerRow = 8;
+        var sb = new StringBuilder();
+        string program = Files.Count > 0 ? System.IO.Path.GetFileName(Files[0]) : "";
+        sb.AppendLine($"; Hopper 6502 listing of {program}");
+        string cpu = Cpu switch { CpuKind.Nmos6502 => "6502", CpuKind.Cmos65C02 => "CPU_65C02", _ => "CPU_65C02S" };
+        sb.AppendLine($"; {cpu}, {(IsApplet ? "applet" : "ROM")}, 0x{Origin:X4}-0x{End - 1:X4}, {Size} bytes");
+        foreach (var method in Methods)
+        {
+            sb.AppendLine();
+            sb.AppendLine($"; {method.Name}()   {System.IO.Path.GetFileName(method.Path)}({method.Line})   {method.Size} bytes");
+            int end = method.Address + method.Size;
+            var lines = Lines.Where(l => l.Address >= method.Address && l.Address < end).ToList();
+            LineInfo? previous = null;
+            foreach (var line in lines)
+            {
+                bool sameLine = previous != null && previous.Line == line.Line && previous.Path == line.Path;
+                string source = sameLine ? "" : SourceText(line, method.Path);
+                for (int offset = 0; offset < line.Length; offset += bytesPerRow)
+                {
+                    int count = Math.Min(bytesPerRow, line.Length - offset);
+                    sb.Append(Row(line.Address + offset, count, bytesPerRow));
+                    if (offset == 0 && source.Length > 0) sb.Append("  ").Append(source);
+                    sb.AppendLine();
+                }
+                previous = line;
+            }
+        }
+        if (Data.Count > 0)
+        {
+            sb.AppendLine();
+            sb.AppendLine("; data");
+            foreach (var data in Data)
+            {
+                for (int offset = 0; offset < data.Size; offset += bytesPerRow)
+                {
+                    sb.Append(Row(data.Address + offset, Math.Min(bytesPerRow, data.Size - offset), bytesPerRow));
+                    if (offset == 0) sb.Append("  ").Append(data.Name);
+                    sb.AppendLine();
+                }
+            }
+        }
+        if (HasVectors && !IsApplet)
+        {
+            sb.AppendLine();
+            sb.AppendLine("; vectors");
+            sb.Append(Row(0xFFFA, 2, bytesPerRow)).AppendLine("  NMI");
+            sb.Append(Row(0xFFFC, 2, bytesPerRow)).AppendLine("  RESET");
+            sb.Append(Row(0xFFFE, 2, bytesPerRow)).AppendLine("  IRQ");
+        }
+        sb.AppendLine();
+        sb.AppendLine("; symbols");
+        foreach (var (name, address) in Symbols.OrderBy(kv => kv.Value).ThenBy(kv => kv.Key, StringComparer.Ordinal))
+            sb.AppendLine($"{address:X4}  {name}");
+        return string.Join("\n", sb.ToString().Split('\n').Select(l => l.TrimEnd()));
+    }
+
+    private string Row(int address, int count, int width)
+    {
+        var bytes = string.Join(" ", Enumerable.Range(address, count).Select(a => Memory[a].ToString("X2")));
+        return $"{address:X4}  {bytes.PadRight(width * 3 - 1)}";
+    }
+
+    private string SourceText(LineInfo line, string methodPath)
+    {
+        string text = Sources.TryGetValue(line.Path, out var lines) && line.Line >= 1 && line.Line <= lines.Length
+            ? lines[line.Line - 1].Trim()
+            : "";
+        string where = line.Path == methodPath ? $"{line.Line,5}" : $"{System.IO.Path.GetFileName(line.Path)}({line.Line})";
+        return $"{where}  {text}";
+    }
 
     /// <summary>Intel HEX of the image, 16 data bytes per record (what the BIOS HEX command expects).</summary>
     public string ToIntelHex()
