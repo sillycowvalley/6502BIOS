@@ -237,6 +237,40 @@ public class MainWindowTests
     }
 
     [AvaloniaFact]
+    public void NewAppletAndNewRomProgramRunWithF5()
+    {
+        var window = Open(RunMode.RomProgram);
+        string folder = TestPaths.TempFolder();
+        string? applet = window.CreateProgram(folder, "Greeter", applet: true);
+        Assert.NotNull(applet);
+        Assert.Equal(RunMode.BiosApplet, SavedSettings.Current.RunMode);
+        Assert.Contains(applet, window.OpenPaths);
+        Assert.True(window.Start(debugging: true));
+        Pump(window, () => window.Console.ScreenText().Contains("Hello from Greeter!"), 60000);
+        window.StopSession();
+
+        string? rom = window.CreateProgram(folder, "HelloRom", applet: false);
+        Assert.Equal(RunMode.RomProgram, SavedSettings.Current.RunMode);
+        Assert.True(window.Start(debugging: true));
+        Pump(window, () => window.Console.ScreenText().Contains("Hello from HelloRom!") && window.Mode == MainWindow.DebugMode.Paused);
+        Assert.Contains(window.Messages, m => m.Text.Contains("STP"));
+        Assert.Null(window.CreateProgram(folder, "HelloRom", applet: false));   // there already
+        window.StopSession();
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void F1OpensTheQuickReferenceAtTheWord()
+    {
+        var window = Open(RunMode.BiosApplet);
+        var reference = window.OpenQuickReference("PrintString");
+        Assert.NotNull(reference);
+        Assert.True(reference!.ShownBlock >= 0);
+        reference.Close();
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public void DarkMode()
     {
         string hello = HelloOnDisk();

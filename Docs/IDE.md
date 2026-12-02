@@ -42,6 +42,12 @@ Drag the bar above Messages to give the bottom panes more or less room.
 
 ## Files (File menu)
 
+- **New Applet…** and **New ROM Program…** ask for a folder and a name and write a small program
+  that builds and runs as it is (F5), setting Debug → Run Mode to match. The applet prints a
+  greeting through the BIOS; the ROM program sets up the serial port itself and needs no BIOS. An
+  applet made inside the repository's `Applets` folder uses the System units there; made anywhere
+  else, the IDE first copies `Applets\System` and `Interface` into that folder (once) and says so
+  in Messages.
 - **New**, **Open…**, **Save**, **Save As…**, **Save All**, **Close** (Ctrl+F4, or middle-click a tab).
 - **Reload** (Ctrl+R) goes back to the file as saved.
 - **Recent Files** lists the last ten files opened.
@@ -202,6 +208,14 @@ selected) and **Ctrl+Shift+V** pastes. Pasted text goes at the serial port's pac
 the BIOS has sent XOFF. The right-click menu has Copy, Paste and Clear.
 
 ![The EDIT applet in the console](Images/ide-edit-applet.png)
+
+## Quick Reference
+
+**Help → Quick Reference** (F1) shows the Hopper Assembly language (`Docs\Assembler.md`) and the
+BIOS system calls (`Docs\API.md`) in a window: contents on the left, the pages on the right, and a
+Find box. F1 in the editor opens it at the word under the cursor: a system call (`PrintString`, or
+the applet's `Print.String`), a keyword (`switch`, `loop`), or a mnemonic (the Instructions
+section).
 
 ## View and settings
 

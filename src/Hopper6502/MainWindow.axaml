@@ -34,6 +34,8 @@
     <Menu DockPanel.Dock="Top">
       <MenuItem Header="_File">
         <MenuItem Header="_New" InputGesture="Ctrl+N" Click="OnNew" />
+        <MenuItem Header="New _Applet…" Click="OnNewApplet" ToolTip.Tip="A small BIOS applet that builds and runs as it is, in a folder you choose" />
+        <MenuItem Header="New RO_M Program…" Click="OnNewRomProgram" ToolTip.Tip="A small ROM program (no BIOS) that builds and runs as it is" />
         <MenuItem Header="_Open…" InputGesture="Ctrl+O" Click="OnOpen" />
         <MenuItem Header="_Save" InputGesture="Ctrl+S" Click="OnSave" />
         <MenuItem Header="Save _As…" InputGesture="Ctrl+Shift+S" Click="OnSaveAs" />
@@ -140,6 +142,9 @@
         <MenuItem Header="Open Settings _Folder" Click="OnOpenSettingsFolder" />
       </MenuItem>
       <MenuItem Header="_Help">
+        <MenuItem Header="_Quick Reference" InputGesture="F1" Click="OnQuickReference"
+                  ToolTip.Tip="Hopper Assembly and the BIOS calls; F1 in the editor opens it at the word under the cursor" />
+        <Separator />
         <MenuItem Header="_Using the IDE" Click="OnHelpIde" />
         <MenuItem Header="Hopper _Assembly" Click="OnHelpAssembler" />
         <MenuItem Header="BIOS _API" Click="OnHelpApi" />
