@@ -85,6 +85,15 @@ internal static class ProgramOptimiser
         bool changed = false;
         for (int i = 0; i < code.Count; i++)
         {
+            if (code[i] is SwitchTableNode table)
+            {
+                for (int k = 0; k < table.Methods.Count; k++)
+                {
+                    var to = Follow(table.Methods[k], jumpOnly);
+                    if (to != table.Methods[k]) { table.Methods[k] = to; changed = true; }
+                }
+                continue;
+            }
             if (code[i] is not CallNode call) continue;
             var target = Follow(call.Method, jumpOnly);
             if (target == method) continue;
@@ -123,6 +132,7 @@ internal static class ProgramOptimiser
             var m = work.Pop();
             if (!reached.Add(m) || m.Code == null) continue;
             foreach (var c in m.Code.OfType<CallNode>()) work.Push(c.Method);
+            foreach (var t in m.Code.OfType<SwitchTableNode>()) foreach (var target in t.Methods) work.Push(target);
         }
         context.KeepOnly(reached);
     }

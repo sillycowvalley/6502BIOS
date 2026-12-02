@@ -23,6 +23,7 @@ internal sealed class MethodCompiler
     private readonly Dictionary<string, int> labelIds;
     private readonly HashSet<string> labelsDefined;
     private readonly Stack<(int continueLabel, int breakLabel)> loops = new();
+    private int depth;
 
     private MethodCompiler(CompileContext context, MethodInfo method, List<Node> nodes, bool isInline,
         Dictionary<string, int> labelIds, HashSet<string> labelsDefined)
@@ -106,11 +107,13 @@ internal sealed class MethodCompiler
     private void Block()
     {
         cursor.Expect("{");
+        depth++;
         while (!cursor.Current.Is("}"))
         {
             if (cursor.Current.Kind == TokenKind.End) throw new AsmException(cursor.Current, "'}' expected");
             Statement();
         }
+        depth--;
         cursor.Advance();
     }
 
@@ -295,9 +298,14 @@ internal sealed class MethodCompiler
         };
         cursor.Expect(")");
         cursor.Expect("{");
+        int start = nodes.Count;
         int end = NewLabel();
         var seen = new HashSet<long>();
         bool defaultSeen = false;
+        // a jump table is possible while every case is one method call
+        var tableCases = new Dictionary<long, MethodInfo>();
+        MethodInfo? tableDefault = null;
+        bool tableCandidate = compare != "CMP" && !context.Defines.Contains("SMALLCODE") && !isInline && ReturnMnemonic() == "RTS";
         while (!cursor.Current.Is("}"))
         {
             Token t = cursor.Current;
@@ -326,7 +334,9 @@ internal sealed class MethodCompiler
                 }
                 nodes.Add(new JumpNode { Source = t, Unit = method.Unit, Target = next });
                 PlaceLabel(match, t);
-                Block();
+                var single = CaseBlock();
+                if (single == null) tableCandidate = false;
+                else foreach (var (value, _) in values) tableCases[value] = single;
                 nodes.Add(new JumpNode { Source = cursor.Previous, Unit = method.Unit, Target = end });
                 PlaceLabel(next, cursor.Previous);
             }
@@ -334,7 +344,7 @@ internal sealed class MethodCompiler
             {
                 cursor.Advance();
                 cursor.Expect(":");
-                Block();
+                tableDefault = CaseBlock();
                 defaultSeen = true;
             }
             else
@@ -344,6 +354,42 @@ internal sealed class MethodCompiler
         }
         cursor.Advance();
         PlaceLabel(end, switchToken);
+
+        // 65asm's rule: X or Y, more than 8 cases that each call a method, a default that calls a
+        // method, and nothing after the switch (the table's jump is the method's tail call)
+        bool last = (cursor.Current.Is("}") && depth == 1) || cursor.Current.IsWord("return");
+        if (tableCandidate && tableDefault != null && tableCases.Count > 8 && last)
+            EmitJumpTable(start, switchToken, register.Text[0], compare, tableCases, tableDefault);
+    }
+
+    /// <summary>Compiles a case block; returns the method if the block is exactly one method call.</summary>
+    private MethodInfo? CaseBlock()
+    {
+        int before = nodes.Count;
+        Block();
+        return nodes.Count == before + 1 && nodes[before] is CallNode { Tail: false } call ? call.Method : null;
+    }
+
+    private void EmitJumpTable(int start, Token at, char register, string compare, Dictionary<long, MethodInfo> cases, MethodInfo fallback)
+    {
+        nodes.RemoveRange(start, nodes.Count - start);
+        int lastCase = (int)cases.Where(kv => kv.Value != fallback).Select(kv => kv.Key).DefaultIfEmpty(0).Max();
+        var methods = new List<MethodInfo>();
+        for (int i = 0; i <= lastCase; i++) methods.Add(cases.TryGetValue(i, out var m) ? m : fallback);
+        int inTable = NewLabel();
+        if (lastCase < 0xFF)
+        {
+            Emit(compare, Mode.Immediate, Number(lastCase + 1, at), at);
+        }
+        else
+        {
+            Emit(compare, Mode.Immediate, Number(0xFF, at), at);
+            nodes.Add(new BranchNode { Source = at, Unit = method.Unit, Mnemonic = "BEQ", Target = inTable });
+        }
+        nodes.Add(new BranchNode { Source = at, Unit = method.Unit, Mnemonic = "BCC", Target = inTable });
+        nodes.Add(new CallNode { Source = at, Unit = method.Unit, Method = fallback, Tail = true });
+        PlaceLabel(inTable, at);
+        nodes.Add(new SwitchTableNode { Source = at, Unit = method.Unit, Register = register, Methods = methods });
     }
 
     private void Instruction()

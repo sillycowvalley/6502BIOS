@@ -84,3 +84,25 @@ internal sealed class ReturnNode : Node
     public override int Size => 1;
     public override bool IsTerminator => true;
 }
+
+/// <summary>
+/// The dispatch of a <c>switch</c> jump table (65asm's form), entered with the index in X or Y
+/// already checked: PHA; LDA lsb,r; STA 0x20; LDA msb,r; STA 0x21; PLA; JMP [0x0020]; then the
+/// low bytes and the high bytes of each entry's method address.
+/// </summary>
+internal sealed class SwitchTableNode : Node
+{
+    /// <summary>The zero page pair the jump goes through (Hopper's SwitchJumpAddress).</summary>
+    public const int JumpAddress = 0x20;
+
+    /// <summary>The size of the dispatch code before the table.</summary>
+    public const int CodeSize = 15;
+
+    public required char Register { get; init; }
+
+    /// <summary>The method for each index from 0.</summary>
+    public required List<MethodInfo> Methods { get; init; }
+
+    public override int Size => CodeSize + 2 * Methods.Count;
+    public override bool IsTerminator => true;
+}

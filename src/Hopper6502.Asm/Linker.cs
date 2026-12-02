@@ -189,6 +189,24 @@ internal static class Linker
             case ReturnNode r:
                 memory[a] = Op(r.Mnemonic, Mode.Implied, cpu, node);
                 return;
+            case SwitchTableNode t:
+            {
+                int lsb = a + SwitchTableNode.CodeSize, msb = lsb + t.Methods.Count;
+                byte indexed = t.Register == 'X' ? (byte)0xBD : (byte)0xB9; // LDA abs,X / LDA abs,Y
+                byte[] code =
+                {
+                    0x48, indexed, (byte)lsb, (byte)(lsb >> 8), 0x85, SwitchTableNode.JumpAddress,
+                    indexed, (byte)msb, (byte)(msb >> 8), 0x85, SwitchTableNode.JumpAddress + 1,
+                    0x68, 0x6C, SwitchTableNode.JumpAddress, 0x00,
+                };
+                code.CopyTo(memory, a);
+                for (int i = 0; i < t.Methods.Count; i++)
+                {
+                    memory[lsb + i] = (byte)t.Methods[i].Address;
+                    memory[msb + i] = (byte)(t.Methods[i].Address >> 8);
+                }
+                return;
+            }
             case CallNode c:
                 memory[a] = c.Tail ? (byte)0x4C : (byte)0x20;
                 memory[a + 1] = (byte)c.Method.Address;
