@@ -1,199 +1,255 @@
-<!DOCTYPE html>
+<!doctype html>
 <!--
-  Applets Quick Reference: a one-page infographic for the Hopper 6502 IDE and board.
-  Plain HTML and CSS, no script.
-
-  Applets_Quick_Reference.png, beside this file, is rendered from it: open the page in a headless
-  Chromium with a 1920 x 1358 viewport at device pixel ratio 2 and screenshot the viewport,
-  giving 3840 x 2716 pixels. Fonts: Liberation Sans (text) and DejaVu Sans Mono (keys and
-  code); install them first so the PNG matches. Re-render the PNG whenever this file changes.
+  Source of Applets_Quick_Reference.png, beside it. Edit this file, then render it again:
+  in Edge or Chrome, open this file and press F12, then Ctrl+Shift+M for
+  the device toolbar. Set the dimensions to Responsive, 1920 x 1358; from
+  the toolbar's menu (the three dots) choose "Add device pixel ratio" and
+  set it to 2; then choose "Capture screenshot" from the same menu. The
+  result is 3840 x 2716; save it over Applets_Quick_Reference.png.
+  The PNG was rendered with Liberation Sans and DejaVu Sans Mono. Arial has
+  Liberation Sans's metrics; Consolas stands in for DejaVu Sans Mono and is
+  narrower, so a render on Windows shifts the monospace parts slightly.
 -->
-<html lang="en">
+<html>
 <head>
 <meta charset="utf-8">
-<title>Applets Quick Reference</title>
+<title>BIOS Applets — Quick Reference</title>
 <style>
-  html, body { margin: 0; width: 1920px; height: 1358px; overflow: hidden; background: #e8ecf1;
-    font-family: "Liberation Sans", Arial, sans-serif; font-size: 15px; line-height: 1.3; color: #1c2331; }
-  .page { display: flex; flex-direction: column; height: 1358px; }
-  .head { background: #1e2938; color: #fff; padding: 16px 28px; display: flex; align-items: center; gap: 28px; }
-  .head h1 { margin: 0; font-size: 38px; letter-spacing: .01em; }
-  .head .sub { margin-top: 4px; font-size: 18px; color: #b7c4d6; }
-  .chips { margin-left: auto; display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; max-width: 980px; }
-  .chip { background: #2d3b50; border: 1px solid #4b5e7a; border-radius: 14px; padding: 4px 12px; font-size: 15px; white-space: nowrap; }
-  .chip b { color: #ffd166; font-weight: bold; }
-  .cols { flex: 1; display: flex; gap: 16px; padding: 14px 18px; min-height: 0; }
-  .col { flex: 1; display: flex; flex-direction: column; gap: 12px; min-width: 0; overflow: hidden; }
-  .panel { background: #fff; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,.18); padding: 10px 14px 11px; overflow: hidden; flex: none; }
-  .panel h2 { margin: 0 0 7px; font-size: 16px; letter-spacing: .08em; text-transform: uppercase; color: #2a64a6;
-    border-bottom: 2px solid #d9e3ef; padding-bottom: 4px; }
-  .panel h2 span { color: #8a95a6; font-weight: normal; letter-spacing: .03em; text-transform: none; }
-  .panel p { margin: 4px 0; }
-  table { border-collapse: collapse; width: 100%; }
-  td, th { padding: 2px 6px; vertical-align: top; border-bottom: 1px solid #edf0f4; text-align: left; }
-  tr:last-child td { border-bottom: none; }
-  th { font-size: 12.5px; color: #5b6678; text-transform: uppercase; letter-spacing: .05em; font-weight: bold; }
-  td:first-child, th:first-child { padding-left: 0; }
-  td.k { white-space: nowrap; width: 1%; }
-  kbd { font-family: "DejaVu Sans Mono", monospace; font-size: 12.5px; background: #f1f4f8; border: 1px solid #c4cedb;
-    border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; white-space: nowrap; color: #1c2331; }
-  code { font-family: "DejaVu Sans Mono", monospace; font-size: 13px; color: #8a2f12; white-space: nowrap; }
-  .m { font-weight: bold; color: #1e2938; }
-  .note { color: #5b6678; font-size: 13.5px; }
-  .tip { background: #fff7dd; border-left: 4px solid #f0b429; padding: 4px 8px; margin-top: 6px; font-size: 14px; }
-  .warn { background: #fde8e8; border-left: 4px solid #d64545; padding: 4px 8px; margin-top: 6px; font-size: 14px; }
-  .foot { background: #1e2938; color: #b7c4d6; font-size: 13px; padding: 8px 28px; display: flex; gap: 24px; }
-  .foot b { color: #fff; }
-  .foot .right { margin-left: auto; }
-  pre.src { margin: 6px 0 0; font-family: "DejaVu Sans Mono", monospace; font-size: 13.5px; line-height: 1.3; background: #f6f8fb; border: 1px solid #d9e1ea; border-radius: 5px; padding: 5px 8px; }
-  pre.src i { color: #008000; font-style: normal; }
-  pre.src b { color: #0000ff; font-weight: normal; }
+:root {
+  --ink: #1e2633;
+  --muted: #5b6577;
+  --line: #d9dee7;
+  --bg: #e9edf3;
+  --panel: #ffffff;
+  --accent: #0369a1;
+  --crt: #0b1020;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  width: 1920px; height: 1358px; overflow: hidden;
+  background: var(--bg); color: var(--ink);
+  font-family: "Liberation Sans", Arial, "DejaVu Sans", sans-serif; font-size: 14.5px; line-height: 1.32;
+}
+.mono, code { font-family: "DejaVu Sans Mono", Consolas, "Liberation Mono", monospace; }
+code { font-size: 13.5px; }
+header {
+  height: 92px; background: #0f1b2d; color: #fff;
+  display: flex; align-items: center; justify-content: space-between; padding: 0 28px;
+}
+header h1 { margin: 0; font-size: 34px; letter-spacing: 0.3px; }
+header h1 span { color: #fde68a; font-weight: normal; }
+header .sub { font-size: 15px; color: #b9c6dc; margin-top: 4px; }
+.chips { display: flex; gap: 10px; }
+.chip {
+  background: #1d2d47; border: 1px solid #34507a; border-radius: 18px;
+  padding: 7px 14px; font-size: 15px; color: #e6eefc; white-space: nowrap;
+}
+.chip b { color: #fde68a; }
+main {
+  display: grid; grid-template-columns: 616px 616px 616px; gap: 16px;
+  padding: 16px 20px 0 20px; height: 1230px;
+}
+.col { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+.panel {
+  background: var(--panel); border-radius: 10px; padding: 10px 13px 11px 13px;
+  box-shadow: 0 1px 2px rgba(15,27,45,0.08), 0 2px 8px rgba(15,27,45,0.05);
+}
+.panel h2 {
+  margin: 0 0 8px 0; font-size: 16px; text-transform: uppercase; letter-spacing: 1.2px;
+  color: #0f1b2d; display: flex; align-items: baseline; gap: 10px;
+}
+.panel h2::before { content: ""; width: 5px; height: 16px; background: var(--accent); border-radius: 2px; align-self: center; }
+.panel h2 small { text-transform: none; letter-spacing: 0; font-weight: normal; color: var(--muted); font-size: 13.5px; }
+footer { margin: 10px 20px 0 20px; font-size: 12.5px; color: var(--muted); display: flex; justify-content: space-between; }
+
+table { border-collapse: collapse; width: 100%; }
+th { white-space: nowrap; text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: 0.7px; color: var(--muted); font-weight: bold; padding: 1px 6px 3px 0; border-bottom: 1.5px solid var(--line); }
+td { padding: 3px 8px 3px 0; border-bottom: 1px solid #eef0f4; vertical-align: top; }
+tr:last-child td { border-bottom: none; }
+td.k { white-space: nowrap; }
+td.f { white-space: nowrap; }
+.tight td { padding-top: 1px; padding-bottom: 1px; }
+.note { font-size: 13px; color: var(--muted); }
+ul.rules { margin: 0; padding-left: 17px; }
+ul.rules li { margin: 0 0 2px 0; }
+ul.rules li::marker { color: var(--accent); }
+.sub2 { font-size: 11px; text-transform: uppercase; letter-spacing: 0.7px; color: var(--muted); font-weight: bold; margin: 6px 0 2px 0; }
+.hw { color: #b91c1c; font-weight: bold; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.crt { margin: 0; background: var(--crt); color: #c7d2fe; border-radius: 8px; padding: 8px 11px; font-family: "DejaVu Sans Mono", Consolas, monospace; font-size: 12px; line-height: 15px; white-space: pre; }
+.crt .in { color: #ffffff; font-weight: bold; }
+.crt .gap { color: #5b6a8a; }
+.crt .er { color: #fca5a5; }
+.crt .ok { color: #bef264; }
+.kbd { font-family: "DejaVu Sans Mono", Consolas, monospace; background: #f1f4f8; border: 1px solid #dde2ea; border-radius: 4px; padding: 0 4px; font-size: 13px; white-space: nowrap; }
+.win { border: 2px solid #94a3b8; border-radius: 8px; overflow: hidden; font-size: 12.5px; }
+.win .bar { background: #e2e8f0; padding: 4px 8px; font-size: 12px; color: #334155; display: flex; gap: 10px; }
+.win .bar b { color: #0f172a; }
+.win .p { background: #fff; border: 1px solid #cbd5e1; border-radius: 4px; padding: 3px 6px; flex: 1; }
+.win .p b { display: block; color: #0369a1; font-size: 13px; }
+.win .p span { color: #5b6577; font-size: 12px; line-height: 1.25; display: block; }
+.win .tabs { font-family: "DejaVu Sans Mono", Consolas, monospace; font-size: 11px; color: #334155; }
+.win .sb { background: #e2e8f0; padding: 3px 8px; font-size: 11.5px; color: #334155; display: flex; gap: 14px; }
+.yes { color: #15803d; font-weight: bold; }
+  .crt i { color: #bef264; font-style: normal; }
+  .crt b { color: #ffffff; font-weight: bold; }
   .grp td:first-child { width: 92px; }
   .ops code { margin-right: 2px; }
-  body { font-size: 16.5px; }
-  code { font-size: 14px; } kbd { font-size: 13.5px; }
-  .panel h2 { font-size: 17px; }
-  .panel { padding: 12px 16px 13px; }
-  .cols { gap: 18px; } .col { gap: 16px; }
-  td, th { padding: 3px 6px; }
+  td { padding-top: 4px; padding-bottom: 4px; }
   table.ed { table-layout: fixed; }
   table.ed td:nth-child(1), table.ed td:nth-child(3) { width: 21%; }
   table.ed td:nth-child(2), table.ed td:nth-child(4) { width: 29%; }
-  .sub2 { font-weight: bold; font-size: 12.5px; color: #5b6678; text-transform: uppercase; letter-spacing: .05em; margin: 7px 0 2px; }
 </style>
 </head>
 <body>
-<div class="page">
-  <div class="head">
-    <div>
-      <h1>BIOS Applets</h1>
-      <div class="sub">EDIT · CC · VASM · VM and the tools · run at the BIOS <code style="color:#ffd166">&gt;</code> prompt on the board or in the IDE</div>
-    </div>
-    <div class="chips">
-      <span class="chip"><b>EDIT</b> NAME.TXT</span>
-      <span class="chip"><b>CC</b> HELLO → HELLO.COM</span>
-      <span class="chip"><b>VASM</b> HELLO → HELLO.BIN</span>
-      <span class="chip"><b>VM</b> HELLO</span>
-      <span class="chip"><b>Ctrl+C</b> break</span>
-      <span class="chip"><b>Ctrl+K D</b> save &amp; exit EDIT</span>
-    </div>
+<header>
+  <div>
+    <h1>BIOS applets <span>· quick reference</span></h1>
+    <div class="sub">EDIT, CC, VASM, VM and the tools: typed at the BIOS &gt; prompt, on the board or in the IDE's Console</div>
   </div>
-
-  <div class="cols">
+  <div class="chips">
+    <div class="chip"><b>EDIT</b> NAME.TXT</div>
+    <div class="chip"><b>CC</b> HELLO</div>
+    <div class="chip"><b>VASM</b> HELLO</div>
+    <div class="chip"><b>VM</b> HELLO</div>
+  </div>
+</header>
+<main>
     <!-- Column 1 -->
     <div class="col">
-      <div class="panel">
+      <section class="panel">
         <h2>What to copy, what to type</h2>
-        <table>
+        <table >
           <tr><th>To</th><th>Copy to the board</th><th>Then type</th></tr>
           <tr><td>Compile, run C</td><td><code>C\Samples\hello.c</code></td><td><code>CC HELLO</code> · <code>HELLO</code></td></tr>
           <tr><td>Assemble, run VM</td><td><code>VM\Samples\Hello.vma</code></td><td><code>VASM HELLO</code> · <code>VM HELLO</code> or <code>HELLO</code></td></tr>
           <tr><td>Edit a file</td><td>any text file</td><td><code>EDIT NAME.TXT</code></td></tr>
         </table>
-        <div class="tip"><b>First</b> put CC, VASM, VM on the board: open <code>C\CC.asm</code> (or <code>vasm.asm</code>, <code>VM.asm</code>), press <kbd>Ctrl+F5</kbd> once. It stays on the EEPROM. Copy with <b>Tools → Copy File to Board…</b></div>
-        <table style="margin-top:6px">
+        <div class="note" style="margin-top:5px"><b>First</b> put CC, VASM, VM on the board: open <code>C\CC.asm</code> (or <code>vasm.asm</code>, <code>VM.asm</code>), press <span class="kbd">Ctrl+F5</span> once. It stays on the EEPROM. Copy with <b>Tools → Copy File to Board…</b></div>
+        <table  style="margin-top:6px">
           <tr><th>You type</th><th>The BIOS runs</th></tr>
           <tr><td><code>NAME</code></td><td><code>NAME.COM</code>, loaded at <code>0x0B00</code></td></tr>
           <tr><td><code>NAME</code>, only <code>NAME.BIN</code> there</td><td><code>VM NAME …</code> (VM program)</td></tr>
           <tr><td>neither</td><td><code>FILE NOT FOUND</code></td></tr>
         </table>
-      </div>
+      </section>
 
-      <div class="panel">
-        <h2>EDIT <span><code>EDIT</code> · <code>EDIT NAME.TXT</code> · help: F1 or Ctrl+?</span></h2>
+      <section class="panel">
+        <h2>EDIT <small><code>EDIT</code> · <code>EDIT NAME.TXT</code> · help: F1 or Ctrl+?</small></h2>
         <div class="sub2">Moving</div>
         <table class="ed">
-          <tr><td class="k">Arrows</td><td>move</td><td class="k"><kbd>Home</kbd> <kbd>End</kbd></td><td>line start · end</td></tr>
-          <tr><td class="k"><kbd>PgUp</kbd> <kbd>PgDn</kbd></td><td>page</td><td class="k"><kbd>Ctrl+F</kbd></td><td>word right</td></tr>
-          <tr><td class="k"><kbd>Ctrl+Q R</kbd></td><td>top of file</td><td class="k"><kbd>Ctrl+Q C</kbd></td><td>end of file</td></tr>
-          <tr><td class="k"><kbd>Ctrl+Q B</kbd></td><td>block begin</td><td class="k"><kbd>Ctrl+Q K</kbd></td><td>block end</td></tr>
+          <tr><td class="k">Arrows</td><td>move</td><td class="k"><span class="kbd">Home</span> <span class="kbd">End</span></td><td>line start · end</td></tr>
+          <tr><td class="k"><span class="kbd">PgUp</span> <span class="kbd">PgDn</span></td><td>page</td><td class="k"><span class="kbd">Ctrl+F</span></td><td>word right</td></tr>
+          <tr><td class="k"><span class="kbd">Ctrl+Q R</span></td><td>top of file</td><td class="k"><span class="kbd">Ctrl+Q C</span></td><td>end of file</td></tr>
+          <tr><td class="k"><span class="kbd">Ctrl+Q B</span></td><td>block begin</td><td class="k"><span class="kbd">Ctrl+Q K</span></td><td>block end</td></tr>
         </table>
         <div class="sub2">Blocks</div>
         <table class="ed">
-          <tr><td class="k"><kbd>Ctrl+K B</kbd></td><td>mark begin</td><td class="k"><kbd>Ctrl+K K</kbd></td><td>mark end</td></tr>
-          <tr><td class="k"><kbd>Ctrl+K C</kbd></td><td>copy block</td><td class="k"><kbd>Ctrl+K V</kbd></td><td>move block</td></tr>
-          <tr><td class="k"><kbd>Ctrl+K Y</kbd></td><td>delete block</td><td class="k"><kbd>Ctrl+A</kbd></td><td>select all</td></tr>
-          <tr><td class="k"><kbd>Ctrl+K W</kbd></td><td>write block to file</td><td class="k"><kbd>Ctrl+K R</kbd></td><td>read file in</td></tr>
-          <tr><td class="k"><kbd>Ctrl+C</kbd> <kbd>Ctrl+X</kbd></td><td>copy · cut</td><td class="k"><kbd>Ctrl+V</kbd></td><td>paste</td></tr>
-          <tr><td class="k"><kbd>Ctrl+Z</kbd></td><td>undo / redo</td><td class="k"><kbd>Esc</kbd></td><td>clear the block</td></tr>
+          <tr><td class="k"><span class="kbd">Ctrl+K B</span></td><td>mark begin</td><td class="k"><span class="kbd">Ctrl+K K</span></td><td>mark end</td></tr>
+          <tr><td class="k"><span class="kbd">Ctrl+K C</span></td><td>copy block</td><td class="k"><span class="kbd">Ctrl+K V</span></td><td>move block</td></tr>
+          <tr><td class="k"><span class="kbd">Ctrl+K Y</span></td><td>delete block</td><td class="k"><span class="kbd">Ctrl+A</span></td><td>select all</td></tr>
+          <tr><td class="k"><span class="kbd">Ctrl+K W</span></td><td>write block to file</td><td class="k"><span class="kbd">Ctrl+K R</span></td><td>read file in</td></tr>
+          <tr><td class="k"><span class="kbd">Ctrl+C</span> <span class="kbd">Ctrl+X</span></td><td>copy · cut</td><td class="k"><span class="kbd">Ctrl+V</span></td><td>paste</td></tr>
+          <tr><td class="k"><span class="kbd">Ctrl+Z</span></td><td>undo / redo</td><td class="k"><span class="kbd">Esc</span></td><td>clear the block</td></tr>
         </table>
         <div class="sub2">Files</div>
         <table class="ed">
-          <tr><td class="k"><kbd>Ctrl+S</kbd> <kbd>F2</kbd></td><td>save</td><td class="k"><kbd>Ctrl+O</kbd> <kbd>F3</kbd></td><td>open</td></tr>
-          <tr><td class="k"><kbd>Ctrl+K D</kbd></td><td><b>save &amp; exit</b></td><td class="k"><kbd>Ctrl+K Q</kbd></td><td>quit, no save</td></tr>
-          <tr><td class="k"><kbd>Ctrl+N</kbd></td><td>new file</td><td class="k"><kbd>Ctrl+K S</kbd> · <kbd>O</kbd></td><td>save · open</td></tr>
+          <tr><td class="k"><span class="kbd">Ctrl+S</span> <span class="kbd">F2</span></td><td>save</td><td class="k"><span class="kbd">Ctrl+O</span> <span class="kbd">F3</span></td><td>open</td></tr>
+          <tr><td class="k"><span class="kbd">Ctrl+K D</span></td><td><b>save &amp; exit</b></td><td class="k"><span class="kbd">Ctrl+K Q</span></td><td>quit, no save</td></tr>
+          <tr><td class="k"><span class="kbd">Ctrl+N</span></td><td>new file</td><td class="k"><span class="kbd">Ctrl+K S</span> · <span class="kbd">O</span></td><td>save · open</td></tr>
         </table>
         <div class="sub2">Find and delete</div>
         <table class="ed">
-          <tr><td class="k"><kbd>Ctrl+Q F</kbd></td><td>find</td><td class="k"><kbd>Ctrl+L</kbd></td><td>find next</td></tr>
-          <tr><td class="k"><kbd>Ctrl+H</kbd></td><td>backspace</td><td class="k"><kbd>Ctrl+G</kbd></td><td>delete char</td></tr>
-          <tr><td class="k"><kbd>Ctrl+T</kbd></td><td>delete word</td><td class="k"><kbd>Ctrl+Y</kbd></td><td>delete line</td></tr>
-          <tr><td class="k"><kbd>Ctrl+Q Y</kbd></td><td>delete to end of line</td><td></td><td></td></tr>
+          <tr><td class="k"><span class="kbd">Ctrl+Q F</span></td><td>find</td><td class="k"><span class="kbd">Ctrl+L</span></td><td>find next</td></tr>
+          <tr><td class="k"><span class="kbd">Ctrl+H</span></td><td>backspace</td><td class="k"><span class="kbd">Ctrl+G</span></td><td>delete char</td></tr>
+          <tr><td class="k"><span class="kbd">Ctrl+T</span></td><td>delete word</td><td class="k"><span class="kbd">Ctrl+Y</span></td><td>delete line</td></tr>
+          <tr><td class="k"><span class="kbd">Ctrl+Q Y</span></td><td>delete to end of line</td><td></td><td></td></tr>
         </table>
-      </div>
+      </section>
+
+      <section class="panel" style="flex:1">
+        <h2>Typed at the prompt <small>the BIOS shell</small></h2>
+        <table >
+          <tr><td class="k"><span class="mono">DIR</span></td><td>files, sizes (<span class="mono">*</span> = executable), free space</td></tr>
+          <tr><td class="k"><span class="mono">DEL name</span></td><td>delete a file</td></tr>
+          <tr><td class="k"><span class="mono">HEX name</span></td><td>receive Intel HEX → <span class="mono">name.COM</span></td></tr>
+          <tr><td class="k"><span class="mono">MEM</span></td><td>free heap and EEPROM space</td></tr>
+          <tr><td class="k"><span class="mono">FORMAT</span></td><td>erase the file system (asks Y/N)</td></tr>
+          <tr><td class="k"><span class="mono">CLS</span> · <span class="mono">EXIT</span></td><td>clear the screen · stop the CPU</td></tr>
+        </table>
+      </section>
     </div>
 
     <!-- Column 2 -->
     <div class="col">
-      <div class="panel">
-        <h2>CC <span>a C compiler on the board</span></h2>
-        <table>
-          <tr><td class="m">Type</td><td><code>CC HELLO</code> or <code>CC HELLO.C</code> (<code>.C</code> added if no dot)</td></tr>
-          <tr><td class="m">Writes</td><td><code>HELLO.COM</code> · then type <code>HELLO</code></td></tr>
-          <tr><td class="m">Entry</td><td><code>void main()</code> or <code>void main(char* exe, char* arg)</code></td></tr>
+      <section class="panel">
+        <h2>CC <small>a C compiler on the board</small></h2>
+        <table >
+          <tr><td class="k"><b>Type</b></td><td><code>CC HELLO</code> or <code>CC HELLO.C</code> (<code>.C</code> added if no dot)</td></tr>
+          <tr><td class="k"><b>Writes</b></td><td><code>HELLO.COM</code> · then type <code>HELLO</code></td></tr>
+          <tr><td class="k"><b>Entry</b></td><td><code>void main()</code> or <code>void main(char* exe, char* arg)</code></td></tr>
         </table>
         <table class="grp" style="margin-top:6px">
-          <tr><td class="m">Types</td><td><code>void</code> <code>char</code> 8-bit · <code>int</code> 16-bit · <code>long</code> 32-bit · <code>char*</code> · <code>FILE*</code> · <code>null</code></td></tr>
-          <tr><td class="m">Literals</td><td><code>42</code> <code>0x2A</code> <code>'A'</code> <code>'\n'</code> <code>"text\n"</code></td></tr>
-          <tr><td class="m">Statements</td><td><code>if</code>/<code>else</code> <code>for</code> <code>while</code> <code>break</code> <code>continue</code> <code>return</code> <code>{ }</code></td></tr>
-          <tr class="ops"><td class="m">Operators</td><td><code>+ - * / %</code> · <code>&amp; |</code> · <code>&amp;&amp; ||</code> · <code>&lt; &gt; &lt;= &gt;= == !=</code> · <code>= += -=</code> · <code>x++ x--</code> · <code>*p</code> <code>p[n]</code> · unary <code>-</code></td></tr>
-          <tr><td class="m">Globals</td><td><code>int n;</code> no initialiser (zero page) · <code>const int MAX = 100;</code></td></tr>
-          <tr><td class="m">Const data</td><td><code>const char* s = { 'H', 0x20, 0x00 };</code></td></tr>
-          <tr><td class="m">Comments</td><td><code>// …</code> and <code>/* … */</code></td></tr>
+          <tr><td class="k"><b>Types</b></td><td><code>void</code> <code>char</code> 8-bit · <code>int</code> 16-bit · <code>long</code> 32-bit · <code>char*</code> · <code>FILE*</code> · <code>null</code></td></tr>
+          <tr><td class="k"><b>Literals</b></td><td><code>42</code> <code>0x2A</code> <code>'A'</code> <code>'\n'</code> <code>"text\n"</code></td></tr>
+          <tr><td class="k"><b>Statements</b></td><td><code>if</code>/<code>else</code> <code>for</code> <code>while</code> <code>break</code> <code>continue</code> <code>return</code> <code>{ }</code></td></tr>
+          <tr class="ops"><td class="k"><b>Operators</b></td><td><code>+ - * / %</code> · <code>&amp; |</code> · <code>&amp;&amp; ||</code> · <code>&lt; &gt; &lt;= &gt;= == !=</code> · <code>= += -=</code> · <code>x++ x--</code> · <code>*p</code> <code>p[n]</code> · unary <code>-</code></td></tr>
+          <tr><td class="k"><b>Globals</b></td><td><code>int n;</code> no initialiser (zero page) · <code>const int MAX = 100;</code></td></tr>
+          <tr><td class="k"><b>Const data</b></td><td><code>const char* s = { 'H', 0x20, 0x00 };</code></td></tr>
+          <tr><td class="k"><b>Comments</b></td><td><code>// …</code> and <code>/* … */</code></td></tr>
         </table>
-        <div class="warn">Not there: <code>&lt;&lt; &gt;&gt;</code> <code>!x</code> <code>?:</code> <code>&amp;var</code> <code>^ ~</code> <code>*=</code>, structs, arrays, initialised globals.</div>
-      </div>
+        <div class="note hw" style="margin-top:5px">Not there: <code>&lt;&lt; &gt;&gt;</code> <code>!x</code> <code>?:</code> <code>&amp;var</code> <code>^ ~</code> <code>*=</code>, structs, arrays, initialised globals.</div>
+      </section>
 
-      <div class="panel">
+      <section class="panel">
         <h2>CC built-in functions</h2>
-        <table>
-          <tr><td class="m">Console</td><td><code>printf</code> <code>putchar</code> <code>getch</code> <code>kbhit</code></td></tr>
-          <tr><td class="m">printf</td><td><code>%d</code> <code>%x</code> <code>%s</code> <code>%c</code> <code>%ld</code> <code>%lx</code> · width <code>%04x</code></td></tr>
-          <tr><td class="m">Time</td><td><code>millis</code> <code>seconds</code></td></tr>
-          <tr><td class="m">Memory</td><td><code>malloc</code> <code>free</code></td></tr>
-          <tr><td class="m">Files</td><td><code>fopen</code> (<code>"r"</code>, <code>"w"</code>) <code>fclose</code> <code>fgetc</code> (−1 at end) <code>fputc</code> <code>fread</code> <code>fwrite</code></td></tr>
+        <table >
+          <tr><td class="k"><b>Console</b></td><td><code>printf</code> <code>putchar</code> <code>getch</code> <code>kbhit</code></td></tr>
+          <tr><td class="k"><b>printf</b></td><td><code>%d</code> <code>%x</code> <code>%s</code> <code>%c</code> <code>%ld</code> <code>%lx</code> · width <code>%04x</code></td></tr>
+          <tr><td class="k"><b>Time</b></td><td><code>millis</code> <code>seconds</code></td></tr>
+          <tr><td class="k"><b>Memory</b></td><td><code>malloc</code> <code>free</code></td></tr>
+          <tr><td class="k"><b>Files</b></td><td><code>fopen</code> (<code>"r"</code>, <code>"w"</code>) <code>fclose</code> <code>fgetc</code> (−1 at end) <code>fputc</code> <code>fread</code> <code>fwrite</code></td></tr>
         </table>
-<pre class="src"><b>void</b> main(<b>char</b>* exe, <b>char</b>* arg) {   <i>// TYPE.C</i>
+<pre class="crt" style="margin-top:6px"><b>void</b> main(<b>char</b>* exe, <b>char</b>* arg) {   <i>// TYPE.C</i>
     <b>int</b> c = 0;
     <b>FILE</b>* fp = fopen(arg, "r");
     <b>while</b> ((c = fgetc(fp)) != -1) { putchar(c); }
     fclose(fp);
 }</pre>
-      </div>
+      </section>
 
-      <div class="panel">
-        <h2>The tools <span>C in <code>C\Tools</code> · VM in <code>VM\Tools</code></span></h2>
-        <table>
+      <section class="panel">
+        <h2>The tools <small>C in <code>C\Tools</code> · VM in <code>VM\Tools</code></small></h2>
+        <table >
           <tr><th>Type</th><th>Does</th></tr>
           <tr><td><code>TYPE FILE</code></td><td>prints a file</td></tr>
           <tr><td><code>HEXDUMP FILE</code></td><td>hex and ASCII, 16 bytes a row</td></tr>
-          <tr><td><code>CAPTURE FILE</code></td><td>console text to a file: <kbd>Ctrl+Z</kbd> saves (C: <kbd>Ctrl+C</kbd> aborts)</td></tr>
+          <tr><td><code>CAPTURE FILE</code></td><td>console text to a file: <span class="kbd">Ctrl+Z</span> saves (C: <span class="kbd">Ctrl+C</span> aborts)</td></tr>
           <tr><td><code>ZP</code></td><td>dumps the zero page</td></tr>
         </table>
         <div class="note" style="margin-top:3px">C version: <code>CC TYPE</code> → <code>TYPE.COM</code>. VM version: <code>VASM TYPE</code> → <code>TYPE.BIN</code>. Both run as <code>TYPE FILE</code>.</div>
-      </div>
+      </section>
+
+      <section class="panel" style="flex:1">
+        <h2>Samples <small>each checked by the tests</small></h2>
+        <table >
+          <tr><td class="k"><b>C\Samples</b></td><td><span class="mono">hello.c Args.c Fibo.c Func.c Loop.c Noel.c Test.c if.c</span></td></tr>
+          <tr><td class="k"><b>VM\Samples</b></td><td><span class="mono">Hello.vma Blink.vma noel.vma test.vma</span></td></tr>
+        </table>
+      </section>
     </div>
 
     <!-- Column 3 -->
     <div class="col">
-      <div class="panel">
-        <h2>VASM · VM <span>a stack VM for the 6502</span></h2>
-        <table>
-          <tr><td class="m"><code>VASM HELLO</code></td><td>assembles <code>HELLO.VMA</code> → <code>HELLO.BIN</code> (<code>.VMA</code> added if no dot)</td></tr>
-          <tr><td class="m"><code>VM HELLO</code></td><td>runs <code>HELLO.BIN</code> (<code>.BIN</code> added) · or just <code>HELLO</code></td></tr>
-          <tr><td class="m">Arguments</td><td>arg 0 = <code>VM</code>, 1 = program, 2 = first argument</td></tr>
+      <section class="panel">
+        <h2>VASM · VM <small>a stack VM for the 6502</small></h2>
+        <table >
+          <tr><td class="k"><b><code>VASM HELLO</code></b></td><td>assembles <code>HELLO.VMA</code> → <code>HELLO.BIN</code> (<code>.VMA</code> added if no dot)</td></tr>
+          <tr><td class="k"><b><code>VM HELLO</code></b></td><td>runs <code>HELLO.BIN</code> (<code>.BIN</code> added) · or just <code>HELLO</code></td></tr>
+          <tr><td class="k"><b>Arguments</b></td><td>arg 0 = <code>VM</code>, 1 = program, 2 = first argument</td></tr>
         </table>
-<pre class="src"><i>; Hello.vma</i>
+<pre class="crt" style="margin-top:6px"><i>; Hello.vma</i>
 <b>.CONST</b>
     ZP.STR        0x1E
     Print.String  0x11
@@ -204,45 +260,53 @@
     POPZW ZP.STR           <i>; marshal to BIOS</i>
     SYSCALL Print.String
     HALT                   <i>; back to BIOS</i></pre>
-        <table style="margin-top:6px">
-          <tr><td class="m"><code>.CONST</code></td><td>constants, zero page names, syscall IDs, global offsets</td></tr>
-          <tr><td class="m"><code>.DATA</code></td><td>strings (null added), <code>byte</code> / <code>word</code> arrays</td></tr>
-          <tr><td class="m"><code>.FUNC Name</code></td><td>a function: one 256-byte page</td></tr>
-          <tr><td class="m"><code>.MAIN</code></td><td>entry point (function ID 2)</td></tr>
-          <tr><td class="m">Labels</td><td><code>loop:</code> · branch with <code>BRAF</code> fwd, <code>BRAR</code> back · <code>;</code> comments</td></tr>
+        <table  style="margin-top:6px">
+          <tr><td class="k"><b><code>.CONST</code></b></td><td>constants, zero page names, syscall IDs, global offsets</td></tr>
+          <tr><td class="k"><b><code>.DATA</code></b></td><td>strings (null added), <code>byte</code> / <code>word</code> arrays</td></tr>
+          <tr><td class="k"><b><code>.FUNC Name</code></b></td><td>a function: one 256-byte page</td></tr>
+          <tr><td class="k"><b><code>.MAIN</code></b></td><td>entry point (function ID 2)</td></tr>
+          <tr><td class="k"><b>Labels</b></td><td><code>loop:</code> · branch with <code>BRAF</code> fwd, <code>BRAR</code> back · <code>;</code> comments</td></tr>
         </table>
-      </div>
+      </section>
 
-      <div class="panel">
-        <h2>VM instructions <span>B = byte · W = word</span></h2>
+      <section class="panel">
+        <h2>VM instructions <small>B = byte · W = word</small></h2>
         <table class="grp">
-          <tr><td class="m">Push / pop</td><td><code>PUSHB</code> <code>PUSHW</code> <code>DUPB</code> <code>DROPW</code> <code>SWAPW</code> <code>POPA</code></td></tr>
-          <tr><td class="m">Maths</td><td><code>ADDB</code> <code>SUBW</code> <code>NEGW</code> <code>INCLB</code> · <code>ANDB</code> <code>ORB</code> <code>XORW</code> <code>SHLW</code></td></tr>
-          <tr><td class="m">Compare</td><td><code>EQB</code> <code>NEW</code> <code>LTW</code> <code>LEB</code> → push 1 or 0</td></tr>
-          <tr><td class="m">Zero page</td><td><code>PUSHZW</code> <code>POPZB</code> <code>POPZQ</code> (32-bit)</td></tr>
-          <tr><td class="m">Locals</td><td><code>ENTER n</code> · <code>PUSHLB</code> <code>POPLW</code> (BP offset) · <code>LEAVE</code></td></tr>
-          <tr><td class="m">Globals</td><td><code>PUSHGB</code> <code>POPGW</code>: one 256-byte page</td></tr>
-          <tr><td class="m">Flow</td><td><code>BRAF</code> <code>BZF</code> <code>BNZR</code> · <code>CALL</code> <code>RET</code> · <code>HALT</code></td></tr>
-          <tr><td class="m">BIOS</td><td><code>SYSCALL id</code> · <code>SYSCALLX</code> (faster)</td></tr>
-          <tr><td class="m">Data</td><td><code>PUSHD</code> <code>STRC</code> <code>STRCMP</code> · <code>READB</code> <code>WRITEW</code></td></tr>
+          <tr><td class="k"><b>Push / pop</b></td><td><code>PUSHB</code> <code>PUSHW</code> <code>DUPB</code> <code>DROPW</code> <code>SWAPW</code> <code>POPA</code></td></tr>
+          <tr><td class="k"><b>Maths</b></td><td><code>ADDB</code> <code>SUBW</code> <code>NEGW</code> <code>INCLB</code> · <code>ANDB</code> <code>ORB</code> <code>XORW</code> <code>SHLW</code></td></tr>
+          <tr><td class="k"><b>Compare</b></td><td><code>EQB</code> <code>NEW</code> <code>LTW</code> <code>LEB</code> → push 1 or 0</td></tr>
+          <tr><td class="k"><b>Zero page</b></td><td><code>PUSHZW</code> <code>POPZB</code> <code>POPZQ</code> (32-bit)</td></tr>
+          <tr><td class="k"><b>Locals</b></td><td><code>ENTER n</code> · <code>PUSHLB</code> <code>POPLW</code> (BP offset) · <code>LEAVE</code></td></tr>
+          <tr><td class="k"><b>Globals</b></td><td><code>PUSHGB</code> <code>POPGW</code>: one 256-byte page</td></tr>
+          <tr><td class="k"><b>Flow</b></td><td><code>BRAF</code> <code>BZF</code> <code>BNZR</code> · <code>CALL</code> <code>RET</code> · <code>HALT</code></td></tr>
+          <tr><td class="k"><b>BIOS</b></td><td><code>SYSCALL id</code> · <code>SYSCALLX</code> (faster)</td></tr>
+          <tr><td class="k"><b>Data</b></td><td><code>PUSHD</code> <code>STRC</code> <code>STRCMP</code> · <code>READB</code> <code>WRITEW</code></td></tr>
         </table>
-      </div>
+      </section>
 
-      <div class="panel">
+      <section class="panel">
         <h2>Small applets</h2>
-        <table>
-          <tr><td class="m"><code>DOT</code></td><td>arrows move a star · <kbd>Esc</kbd> ends (<code>dot.asm</code>)</td></tr>
-          <tr><td class="m"><code>NRL</code></td><td>Noel's RetroLab Benchmark: prints the time in ms (<code>NRL.asm</code>)</td></tr>
-          <tr><td class="m"><code>RECEIVE NAME</code></td><td>saves hex digit pairs as file <code>NAME</code>; <code>.</code> or <kbd>Ctrl+C</kbd> ends. Driven by the IDE's Copy File to Board</td></tr>
+        <table >
+          <tr><td class="k"><b><code>DOT</code></b></td><td>arrows move a star · <span class="kbd">Esc</span> ends (<code>dot.asm</code>)</td></tr>
+          <tr><td class="k"><b><code>NRL</code></b></td><td>Noel's RetroLab Benchmark: prints the time in ms (<code>NRL.asm</code>)</td></tr>
+          <tr><td class="k"><b><code>RECEIVE NAME</code></b></td><td>saves hex digit pairs as file <code>NAME</code>; <code>.</code> or <span class="kbd">Ctrl+C</span> ends. Driven by the IDE's Copy File to Board</td></tr>
         </table>
-      </div>
-    </div>
-  </div>
+      </section>
 
-  <div class="foot">
-    <span><b>Design docs:</b> Docs/IDE.md · Docs/Shell.md · Applets/C/Docs/CProject.md · Applets/VM/Docs/VMOverview.md, VMProgrammingGuide.md</span>
-    <span><b>Code:</b> Applets/Editor (edit, Help, Keyboard) · Applets/C (CC, tokens, lexer, Library) · Applets/VM (vasm, VM, OpCodes) · Tools · dot · NRL</span>
-  </div>
-</div>
+      <section class="panel" style="flex:1">
+        <h2>The VM model</h2>
+        <ul class="rules">
+          <li>Types: <span class="mono">char byte</span> 8-bit · <span class="mono">int word</span> 16-bit.</li>
+          <li>Stack only: the 6502's own page 1; no VM registers.</li>
+          <li>Each function is one 256-byte page; IDs 2, 4, 6 …; <span class="mono">.MAIN</span> is 2.</li>
+          <li>BIOS calls: put inputs in zero page (<span class="mono">POPZW ZP.STR</span>), then <span class="mono">SYSCALL</span>.</li>
+        </ul>
+      </section>
+    </div>
+</main>
+<footer>
+  <span>The design: <span class="mono">Docs/IDE.md</span>, <span class="mono">Applets/C/Docs/CProject.md</span> and <span class="mono">Applets/VM/Docs</span> · the code: <span class="mono">Applets/Editor</span>, <span class="mono">Applets/C</span>, <span class="mono">Applets/VM</span> and <span class="mono">Applets/Tools</span></span>
+  <span>EDIT's keys as <span class="mono">edit.asm</span> and <span class="mono">Help.asm</span> set them</span>
+</footer>
 </body>
 </html>

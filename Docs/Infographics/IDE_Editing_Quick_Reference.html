@@ -1,160 +1,202 @@
-<!DOCTYPE html>
+<!doctype html>
 <!--
-  IDE Editing Quick Reference: a one-page infographic for the Hopper 6502 IDE and board.
-  Plain HTML and CSS, no script.
-
-  IDE_Editing_Quick_Reference.png, beside this file, is rendered from it: open the page in a headless
-  Chromium with a 1920 x 1358 viewport at device pixel ratio 2 and screenshot the viewport,
-  giving 3840 x 2716 pixels. Fonts: Liberation Sans (text) and DejaVu Sans Mono (keys and
-  code); install them first so the PNG matches. Re-render the PNG whenever this file changes.
+  Source of IDE_Editing_Quick_Reference.png, beside it. Edit this file, then render it again:
+  in Edge or Chrome, open this file and press F12, then Ctrl+Shift+M for
+  the device toolbar. Set the dimensions to Responsive, 1920 x 1358; from
+  the toolbar's menu (the three dots) choose "Add device pixel ratio" and
+  set it to 2; then choose "Capture screenshot" from the same menu. The
+  result is 3840 x 2716; save it over IDE_Editing_Quick_Reference.png.
+  The PNG was rendered with Liberation Sans and DejaVu Sans Mono. Arial has
+  Liberation Sans's metrics; Consolas stands in for DejaVu Sans Mono and is
+  narrower, so a render on Windows shifts the monospace parts slightly.
 -->
-<html lang="en">
+<html>
 <head>
 <meta charset="utf-8">
-<title>IDE Editing Quick Reference</title>
+<title>IDE Editing — Quick Reference</title>
 <style>
-  html, body { margin: 0; width: 1920px; height: 1358px; overflow: hidden; background: #e8ecf1;
-    font-family: "Liberation Sans", Arial, sans-serif; font-size: 15px; line-height: 1.3; color: #1c2331; }
-  .page { display: flex; flex-direction: column; height: 1358px; }
-  .head { background: #1e2938; color: #fff; padding: 16px 28px; display: flex; align-items: center; gap: 28px; }
-  .head h1 { margin: 0; font-size: 38px; letter-spacing: .01em; }
-  .head .sub { margin-top: 4px; font-size: 18px; color: #b7c4d6; }
-  .chips { margin-left: auto; display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; max-width: 980px; }
-  .chip { background: #2d3b50; border: 1px solid #4b5e7a; border-radius: 14px; padding: 4px 12px; font-size: 15px; white-space: nowrap; }
-  .chip b { color: #ffd166; font-weight: bold; }
-  .cols { flex: 1; display: flex; gap: 16px; padding: 14px 18px; min-height: 0; }
-  .col { flex: 1; display: flex; flex-direction: column; gap: 12px; min-width: 0; overflow: hidden; }
-  .panel { background: #fff; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,.18); padding: 10px 14px 11px; overflow: hidden; flex: none; }
-  .panel h2 { margin: 0 0 7px; font-size: 16px; letter-spacing: .08em; text-transform: uppercase; color: #2a64a6;
-    border-bottom: 2px solid #d9e3ef; padding-bottom: 4px; }
-  .panel h2 span { color: #8a95a6; font-weight: normal; letter-spacing: .03em; text-transform: none; }
-  .panel p { margin: 4px 0; }
-  table { border-collapse: collapse; width: 100%; }
-  td, th { padding: 2px 6px; vertical-align: top; border-bottom: 1px solid #edf0f4; text-align: left; }
-  tr:last-child td { border-bottom: none; }
-  th { font-size: 12.5px; color: #5b6678; text-transform: uppercase; letter-spacing: .05em; font-weight: bold; }
-  td:first-child, th:first-child { padding-left: 0; }
-  td.k { white-space: nowrap; width: 1%; }
-  kbd { font-family: "DejaVu Sans Mono", monospace; font-size: 12.5px; background: #f1f4f8; border: 1px solid #c4cedb;
-    border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; white-space: nowrap; color: #1c2331; }
-  code { font-family: "DejaVu Sans Mono", monospace; font-size: 13px; color: #8a2f12; white-space: nowrap; }
-  .m { font-weight: bold; color: #1e2938; }
-  .note { color: #5b6678; font-size: 13.5px; }
-  .tip { background: #fff7dd; border-left: 4px solid #f0b429; padding: 4px 8px; margin-top: 6px; font-size: 14px; }
-  .warn { background: #fde8e8; border-left: 4px solid #d64545; padding: 4px 8px; margin-top: 6px; font-size: 14px; }
-  .foot { background: #1e2938; color: #b7c4d6; font-size: 13px; padding: 8px 28px; display: flex; gap: 24px; }
-  .foot b { color: #fff; }
-  .foot .right { margin-left: auto; }
-  .win { border: 2px solid #1e2938; border-radius: 6px; overflow: hidden; font-size: 12.5px; margin-bottom: 6px; }
-  .win .bar { background: #1e2938; color: #fff; padding: 3px 8px; font-size: 12.5px; }
-  .win .menu { background: #eef2f7; border-bottom: 1px solid #c4cedb; padding: 2px 8px; color: #33415a; }
-  .win .top { display: flex; height: 190px; border-bottom: 1px solid #c4cedb; }
-  .win .bottom { display: flex; height: 90px; }
-  .win .cell { padding: 4px 6px; border-right: 1px solid #c4cedb; box-sizing: border-box; }
-  .win .cell:last-child { border-right: none; }
-  .win .cell b { display: block; color: #2a64a6; font-size: 13px; }
-  .win .src { flex: 1.3; background: #fbfcfe; }
-  .win .con { flex: 1; background: #111; color: #9fe39f; font-family: "DejaVu Sans Mono", monospace; }
-  .win .con b { color: #ffd166; }
-  .win .status { background: #eef2f7; border-top: 1px solid #c4cedb; padding: 2px 8px; color: #33415a; display: flex; gap: 18px; }
-  .win .status span:first-child { flex: 1; }
+:root {
+  --ink: #1e2633;
+  --muted: #5b6577;
+  --line: #d9dee7;
+  --bg: #e9edf3;
+  --panel: #ffffff;
+  --accent: #0369a1;
+  --crt: #0b1020;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  width: 1920px; height: 1358px; overflow: hidden;
+  background: var(--bg); color: var(--ink);
+  font-family: "Liberation Sans", Arial, "DejaVu Sans", sans-serif; font-size: 14.5px; line-height: 1.32;
+}
+.mono, code { font-family: "DejaVu Sans Mono", Consolas, "Liberation Mono", monospace; }
+code { font-size: 13.5px; }
+header {
+  height: 92px; background: #0f1b2d; color: #fff;
+  display: flex; align-items: center; justify-content: space-between; padding: 0 28px;
+}
+header h1 { margin: 0; font-size: 34px; letter-spacing: 0.3px; }
+header h1 span { color: #fde68a; font-weight: normal; }
+header .sub { font-size: 15px; color: #b9c6dc; margin-top: 4px; }
+.chips { display: flex; gap: 10px; }
+.chip {
+  background: #1d2d47; border: 1px solid #34507a; border-radius: 18px;
+  padding: 7px 14px; font-size: 15px; color: #e6eefc; white-space: nowrap;
+}
+.chip b { color: #fde68a; }
+main {
+  display: grid; grid-template-columns: 616px 616px 616px; gap: 16px;
+  padding: 16px 20px 0 20px; height: 1230px;
+}
+.col { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+.panel {
+  background: var(--panel); border-radius: 10px; padding: 10px 13px 11px 13px;
+  box-shadow: 0 1px 2px rgba(15,27,45,0.08), 0 2px 8px rgba(15,27,45,0.05);
+}
+.panel h2 {
+  margin: 0 0 8px 0; font-size: 16px; text-transform: uppercase; letter-spacing: 1.2px;
+  color: #0f1b2d; display: flex; align-items: baseline; gap: 10px;
+}
+.panel h2::before { content: ""; width: 5px; height: 16px; background: var(--accent); border-radius: 2px; align-self: center; }
+.panel h2 small { text-transform: none; letter-spacing: 0; font-weight: normal; color: var(--muted); font-size: 13.5px; }
+footer { margin: 10px 20px 0 20px; font-size: 12.5px; color: var(--muted); display: flex; justify-content: space-between; }
+
+table { border-collapse: collapse; width: 100%; }
+th { white-space: nowrap; text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: 0.7px; color: var(--muted); font-weight: bold; padding: 1px 6px 3px 0; border-bottom: 1.5px solid var(--line); }
+td { padding: 3px 8px 3px 0; border-bottom: 1px solid #eef0f4; vertical-align: top; }
+tr:last-child td { border-bottom: none; }
+td.k { white-space: nowrap; }
+td.f { white-space: nowrap; }
+.tight td { padding-top: 1px; padding-bottom: 1px; }
+.note { font-size: 13px; color: var(--muted); }
+ul.rules { margin: 0; padding-left: 17px; }
+ul.rules li { margin: 0 0 2px 0; }
+ul.rules li::marker { color: var(--accent); }
+.sub2 { font-size: 11px; text-transform: uppercase; letter-spacing: 0.7px; color: var(--muted); font-weight: bold; margin: 6px 0 2px 0; }
+.hw { color: #b91c1c; font-weight: bold; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.crt { margin: 0; background: var(--crt); color: #c7d2fe; border-radius: 8px; padding: 8px 11px; font-family: "DejaVu Sans Mono", Consolas, monospace; font-size: 12px; line-height: 15px; white-space: pre; }
+.crt .in { color: #ffffff; font-weight: bold; }
+.crt .gap { color: #5b6a8a; }
+.crt .er { color: #fca5a5; }
+.crt .ok { color: #bef264; }
+.kbd { font-family: "DejaVu Sans Mono", Consolas, monospace; background: #f1f4f8; border: 1px solid #dde2ea; border-radius: 4px; padding: 0 4px; font-size: 13px; white-space: nowrap; }
+.win { border: 2px solid #94a3b8; border-radius: 8px; overflow: hidden; font-size: 12.5px; }
+.win .bar { background: #e2e8f0; padding: 4px 8px; font-size: 12px; color: #334155; display: flex; gap: 10px; }
+.win .bar b { color: #0f172a; }
+.win .p { background: #fff; border: 1px solid #cbd5e1; border-radius: 4px; padding: 3px 6px; flex: 1; }
+.win .p b { display: block; color: #0369a1; font-size: 13px; }
+.win .p span { color: #5b6577; font-size: 12px; line-height: 1.25; display: block; }
+.win .tabs { font-family: "DejaVu Sans Mono", Consolas, monospace; font-size: 11px; color: #334155; }
+.win .sb { background: #e2e8f0; padding: 3px 8px; font-size: 11.5px; color: #334155; display: flex; gap: 14px; }
+.yes { color: #15803d; font-weight: bold; }
+.win .grid { display: grid; grid-template-columns: 1.15fr 0.85fr; grid-template-rows: 170px 86px; gap: 4px; padding: 4px; background: #f1f5f9; }
+.win .row { display: flex; gap: 4px; grid-column: 1 / 3; }
+.win .con { background: var(--crt); border-color: var(--crt); }
+.win .con b { color: #fde68a; }
+.win .con span { color: #c7d2fe; font-family: "DejaVu Sans Mono", Consolas, monospace; }
 </style>
 </head>
 <body>
-<div class="page">
-  <div class="head">
-    <div>
-      <h1>Hopper 6502 IDE · Editing</h1>
-      <div class="sub">Write, build and look after files for the Hopper 6502 SBC · menus and keys as in Visual Studio</div>
-    </div>
-    <div class="chips">
-      <span class="chip"><b>F7</b> Build</span>
-      <span class="chip"><b>F12</b> Go To Definition</span>
-      <span class="chip"><b>F1</b> Quick Reference</span>
-      <span class="chip"><b>Ctrl+L</b> Listing</span>
-      <span class="chip"><b>Ctrl+F</b> Find</span>
-      <span class="chip"><b>Ctrl+H</b> Replace</span>
-      <span class="chip"><b>Ctrl+G</b> Go To Line</span>
-      <span class="chip"><b>Ctrl+F4</b> Close tab</span>
-    </div>
+<header>
+  <div>
+    <h1>IDE editing <span>· quick reference</span></h1>
+    <div class="sub">The Hopper 6502 IDE: write, build and look after files for the Hopper 6502 SBC, with Visual Studio's menus and keys</div>
   </div>
-
-  <div class="cols">
+  <div class="chips">
+    <div class="chip"><b>F7</b> build</div>
+    <div class="chip"><b>F12</b> go to definition</div>
+    <div class="chip"><b>F1</b> quick reference</div>
+    <div class="chip"><b>Ctrl+L</b> listing</div>
+  </div>
+</header>
+<main>
     <!-- Column 1 -->
     <div class="col">
-      <div class="panel">
+      <section class="panel">
         <h2>The window</h2>
         <div class="win">
-          <div class="bar">Hopper 6502 IDE</div>
-          <div class="menu">File &nbsp; Edit &nbsp; View &nbsp; Build &nbsp; Debug &nbsp; Tools &nbsp; Help</div>
-          <div class="top">
-            <div class="cell src"><b>Source</b>one tab per file<br>red dot = breakpoint<br>yellow arrow = stopped here</div>
-            <div class="cell con"><b>Console</b>&gt; DIR<br>80 x 25 VT100<br>57600 baud</div>
+          <div class="bar"><b>File</b> <b>Edit</b> <b>View</b> <b>Build</b> <b>Debug</b> <b>Tools</b> <b>Help</b></div>
+          <div class="grid">
+            <div class="p"><span class="tabs">edit.asm · Print.asm · BIOS.asm</span><b>Source</b><span>one tab per file; click left of a line number for a breakpoint ●; a yellow arrow where the program stopped</span></div>
+            <div class="p con"><b>Console</b><span>&gt; DIR<br>the serial port, 80 x 25 VT100, 57600 baud</span></div>
+            <div class="row">
+              <div class="p" style="flex:1.5"><b>Messages</b><span>errors, warnings, notes</span></div>
+              <div class="p" style="flex:.8"><b>Registers</b><span>PC A X Y SP, flags</span></div>
+              <div class="p" style="flex:.9"><b>Call Stack</b><span>methods</span></div>
+              <div class="p" style="flex:1.1"><span class="tabs">Memory · Zero Page</span><b>Memory</b></div>
+            </div>
           </div>
-          <div class="bottom">
-            <div class="cell" style="flex:1.4"><b>Messages</b>errors, warnings, notes</div>
-            <div class="cell" style="flex:.8"><b>Registers</b>PC A X Y SP</div>
-            <div class="cell" style="flex:.9"><b>Call Stack</b>methods</div>
-            <div class="cell" style="flex:1.1"><b>Memory</b>| Zero Page</div>
-          </div>
-          <div class="status"><span>Status: what the board is doing</span><span>RAM / ROM</span><span>MHz</span><span>Ln, Col</span></div>
+          <div class="sb"><span>what the board is doing</span><span>RAM, ROM</span><span>MHz</span><span>Ln, Col</span></div>
         </div>
-        <table>
-          <tr><td class="m">Messages</td><td>double-click a line: go to it</td></tr>
-          <tr><td class="m">Splitter</td><td>drag the bar above Messages to resize</td></tr>
-          <tr><td class="m">Start-up</td><td>reopens the files open at last close</td></tr>
+        <table class="tight" style="margin-top:6px">
+          <tr><td class="k"><b>Messages</b></td><td>double-click a line: go to it</td></tr>
+          <tr><td class="k"><b>Splitter</b></td><td>drag the bar above Messages to resize</td></tr>
+          <tr><td class="k"><b>Start-up</b></td><td>reopens the files open at last close</td></tr>
         </table>
-      </div>
+      </section>
 
-      <div class="panel">
+      <section class="panel">
         <h2>File menu</h2>
-        <table>
-          <tr><td class="k"><kbd>Ctrl+N</kbd></td><td>New</td></tr>
+        <table class="tight">
+          <tr><td class="k"><span class="kbd">Ctrl+N</span></td><td>New</td></tr>
           <tr><td class="k">—</td><td>New Applet… · New ROM Program…</td></tr>
-          <tr><td class="k"><kbd>Ctrl+O</kbd></td><td>Open…</td></tr>
-          <tr><td class="k"><kbd>Ctrl+S</kbd></td><td>Save</td></tr>
-          <tr><td class="k"><kbd>Ctrl+Shift+S</kbd></td><td>Save As…</td></tr>
+          <tr><td class="k"><span class="kbd">Ctrl+O</span></td><td>Open…</td></tr>
+          <tr><td class="k"><span class="kbd">Ctrl+S</span></td><td>Save</td></tr>
+          <tr><td class="k"><span class="kbd">Ctrl+Shift+S</span></td><td>Save As…</td></tr>
           <tr><td class="k">—</td><td>Save All</td></tr>
-          <tr><td class="k"><kbd>Ctrl+R</kbd></td><td>Reload: back to the file as saved</td></tr>
-          <tr><td class="k"><kbd>Ctrl+F4</kbd></td><td>Close (or middle-click the tab)</td></tr>
+          <tr><td class="k"><span class="kbd">Ctrl+R</span></td><td>Reload: back to the file as saved</td></tr>
+          <tr><td class="k"><span class="kbd">Ctrl+F4</span></td><td>Close (or middle-click the tab)</td></tr>
           <tr><td class="k">—</td><td>Recent Files: the last ten</td></tr>
-          <tr><td class="k"><kbd>Alt+F4</kbd></td><td>Exit</td></tr>
+          <tr><td class="k"><span class="kbd">Alt+F4</span></td><td>Exit</td></tr>
         </table>
-        <div class="tip">Saved by another editor? Reloaded at once. Unsaved IDE edits are kept; Messages says so.</div>
-      </div>
+        <div class="note" style="margin-top:5px">Saved by another editor? Reloaded at once. Unsaved IDE edits are kept; Messages says so.</div>
+      </section>
 
-      <div class="panel">
+      <section class="panel">
         <h2>View and Help menus</h2>
-        <table>
-          <tr><td class="m">Dark Mode</td><td>the dark Windows 7 look; stays on after a restart</td></tr>
-          <tr><td class="m">Listing <kbd>Ctrl+L</kbd></td><td>last build's listing in a tab</td></tr>
-          <tr><td class="m">Clear Console</td><td>empties the Console</td></tr>
-          <tr><td class="m">Show Next Statement</td><td>scrolls to where the program stopped</td></tr>
-          <tr><td class="m">Quick Reference <kbd>F1</kbd></td><td>language, BIOS calls, shell</td></tr>
-          <tr><td class="m">Using the IDE</td><td>opens <code>Docs\IDE.md</code></td></tr>
-          <tr><td class="m">Hopper Assembly · BIOS API</td><td>the language and system call docs</td></tr>
+        <table class="tight">
+          <tr><td class="k"><b>Dark Mode</b></td><td>the dark Windows 7 look; stays on after a restart</td></tr>
+          <tr><td class="k"><b>Listing <span class="kbd">Ctrl+L</span></b></td><td>last build's listing in a tab</td></tr>
+          <tr><td class="k"><b>Clear Console</b></td><td>empties the Console</td></tr>
+          <tr><td class="k"><b>Show Next Statement</b></td><td>scrolls to where the program stopped</td></tr>
+          <tr><td class="k"><b>Quick Reference <span class="kbd">F1</span></b></td><td>language, BIOS calls, shell</td></tr>
+          <tr><td class="k"><b>Using the IDE</b></td><td>opens <code>Docs\IDE.md</code></td></tr>
+          <tr><td class="k"><b>Hopper Assembly · BIOS API</b></td><td>the language and system call docs</td></tr>
         </table>
-      </div>
+      </section>
+
+      <section class="panel" style="flex:1">
+        <h2>Getting the IDE</h2>
+        <ul class="rules">
+          <li><b>A build</b>: GitHub page → <b>Releases</b> → newest → <span class="mono">Hopper6502-&lt;version&gt;-win-x64.zip</span> under Assets.</li>
+          <li>Right-click the zip → <b>Extract All…</b> → run <span class="mono">Hopper6502.exe</span>. Nothing to install.</li>
+          <li>Windows protected your PC? <b>More info</b> → <b>Run anyway</b> (not signed).</li>
+          <li><b>From source</b>: open <span class="mono">Hopper6502.sln</span>, right-click <b>Hopper6502</b> → <b>Set as Startup Project</b>, press <span class="kbd">F5</span>.</li>
+        </ul>
+      </section>
     </div>
 
     <!-- Column 2 -->
     <div class="col">
-      <div class="panel">
+      <section class="panel">
         <h2>Edit menu</h2>
-        <table>
-          <tr><td class="k"><kbd>Ctrl+Z</kbd> <kbd>Ctrl+Y</kbd></td><td>Undo · Redo</td></tr>
-          <tr><td class="k"><kbd>Ctrl+X</kbd> <kbd>Ctrl+C</kbd> <kbd>Ctrl+V</kbd></td><td>Cut · Copy · Paste</td></tr>
-          <tr><td class="k"><kbd>Delete</kbd> <kbd>Ctrl+A</kbd></td><td>Delete · Select All</td></tr>
-          <tr><td class="k"><kbd>Ctrl+F</kbd></td><td>Find…</td></tr>
-          <tr><td class="k"><kbd>Ctrl+H</kbd></td><td>Replace…</td></tr>
-          <tr><td class="k"><kbd>Ctrl+G</kbd></td><td>Go To Line…</td></tr>
-          <tr><td class="k"><kbd>F12</kbd> or Ctrl+click</td><td>Go To Definition</td></tr>
+        <table class="tight">
+          <tr><td class="k"><span class="kbd">Ctrl+Z</span> <span class="kbd">Ctrl+Y</span></td><td>Undo · Redo</td></tr>
+          <tr><td class="k"><span class="kbd">Ctrl+X</span> <span class="kbd">Ctrl+C</span> <span class="kbd">Ctrl+V</span></td><td>Cut · Copy · Paste</td></tr>
+          <tr><td class="k"><span class="kbd">Delete</span> <span class="kbd">Ctrl+A</span></td><td>Delete · Select All</td></tr>
+          <tr><td class="k"><span class="kbd">Ctrl+F</span></td><td>Find…</td></tr>
+          <tr><td class="k"><span class="kbd">Ctrl+H</span></td><td>Replace…</td></tr>
+          <tr><td class="k"><span class="kbd">Ctrl+G</span></td><td>Go To Line…</td></tr>
+          <tr><td class="k"><span class="kbd">F12</span> or Ctrl+click</td><td>Go To Definition</td></tr>
         </table>
-      </div>
+      </section>
 
-      <div class="panel">
-        <h2>Go To Definition <span>F12 · Ctrl+click</span></h2>
-        <table>
+      <section class="panel">
+        <h2>Go To Definition <small>F12 · Ctrl+click</small></h2>
+        <table class="tight">
           <tr><th>Caret on</th><th>Opens</th></tr>
           <tr><td><code>Print.String</code></td><td>Print unit, its <code>String()</code> method</td></tr>
           <tr><td><code>ZP.ACCL</code></td><td>the constant</td></tr>
@@ -162,112 +204,129 @@
           <tr><td>a bare name</td><td>its method, constant or label</td></tr>
           <tr><td><code>uses "System/Print"</code></td><td>that unit's file</td></tr>
         </table>
-      </div>
+      </section>
 
-      <div class="panel">
-        <h2>Build <span>F7</span></h2>
-        <table>
-          <tr><td class="m">Does</td><td>assembles; runs nothing</td></tr>
-          <tr><td class="m">Unsaved edits</td><td>are built: no need to save first</td></tr>
-          <tr><td class="m">First error</td><td>opened, its line marked pink</td></tr>
-          <tr><td class="m">What is built</td><td>active tab if its first word is <code>program</code></td></tr>
-          <tr><td class="m">Tab is a unit</td><td>the program it was opened from (F12, a message), else the last one built</td></tr>
+      <section class="panel">
+        <h2>Build <small>F7</small></h2>
+        <table class="tight">
+          <tr><td class="k"><b>Does</b></td><td>assembles; runs nothing</td></tr>
+          <tr><td class="k"><b>Unsaved edits</b></td><td>are built: no need to save first</td></tr>
+          <tr><td class="k"><b>First error</b></td><td>opened, its line marked pink</td></tr>
+          <tr><td class="k"><b>What is built</b></td><td>active tab if its first word is <code>program</code></td></tr>
+          <tr><td class="k"><b>Tab is a unit</b></td><td>the program it was opened from (F12, a message), else the last one built</td></tr>
         </table>
-        <table style="margin-top:6px">
+        <table class="tight" style="margin-top:6px">
           <tr><th>Build menu tick</th><th>Writes beside the program</th></tr>
           <tr><td>Save .hex on Build <span class="note">(on)</span></td><td><code>Name.hex</code> Intel HEX, for <code>HEX</code></td></tr>
           <tr><td>Save .lst on Build</td><td><code>Name.lst</code> the listing</td></tr>
           <tr><td>Save .bin on Build</td><td><code>Name.bin</code> the image bytes</td></tr>
         </table>
-      </div>
+      </section>
 
-      <div class="panel">
+      <section class="panel">
         <h2>Messages</h2>
-        <table>
-          <tr><td class="m" style="color:#c02020">Red</td><td>error</td><td class="m" style="color:#a0522d">Brown</td><td>warning</td></tr>
-          <tr><td class="m">Double-click</td><td colspan="3">go to the file and line</td></tr>
-          <tr><td class="m">Right-click</td><td colspan="3">Copy (<kbd>Ctrl+C</kbd>) · Copy All · Clear</td></tr>
+        <table class="tight">
+          <tr><td class="k" style="color:#c02020"><b>Red</b></td><td>error</td><td class="k" style="color:#a0522d"><b>Brown</b></td><td>warning</td></tr>
+          <tr><td class="k"><b>Double-click</b></td><td colspan="3">go to the file and line</td></tr>
+          <tr><td class="k"><b>Right-click</b></td><td colspan="3">Copy (<span class="kbd">Ctrl+C</span>) · Copy All · Clear</td></tr>
         </table>
-      </div>
+      </section>
 
-      <div class="panel">
-        <h2>Listing <span>View → Listing · Ctrl+L</span></h2>
-        <table>
-          <tr><td class="m">Shows</td><td>each method: addresses, bytes, source lines; then data, vectors, symbols</td></tr>
-          <tr><td class="m">Tab</td><td>read-only; each build refreshes it</td></tr>
-          <tr><td class="m">Double-click</td><td>a code line: go to its source line</td></tr>
-          <tr><td class="m">Close</td><td><kbd>Ctrl+F4</kbd> or middle-click</td></tr>
+      <section class="panel">
+        <h2>Listing <small>View → Listing · Ctrl+L</small></h2>
+        <table class="tight">
+          <tr><td class="k"><b>Shows</b></td><td>each method: addresses, bytes, source lines; then data, vectors, symbols</td></tr>
+          <tr><td class="k"><b>Tab</b></td><td>read-only; each build refreshes it</td></tr>
+          <tr><td class="k"><b>Double-click</b></td><td>a code line: go to its source line</td></tr>
+          <tr><td class="k"><b>Close</b></td><td><span class="kbd">Ctrl+F4</span> or middle-click</td></tr>
         </table>
-      </div>
+      </section>
+
+      <section class="panel" style="flex:1">
+        <h2>Good to know</h2>
+        <ul class="rules">
+          <li>Applets upload under their program name: upper case, at most 8 letters and digits.</li>
+          <li>Copy File to Board needs the BIOS at its prompt: a running applet gets the typing.</li>
+          <li>The BIOS's <span class="mono">DIR</span> on a never-formatted EEPROM does not come back. The IDE formats a blank one before an applet; in ROM mode, <span class="mono">FORMAT</span> it first.</li>
+          <li>Reload, or a save by another editor: breakpoints keep their line numbers.</li>
+        </ul>
+      </section>
     </div>
 
     <!-- Column 3 -->
     <div class="col">
-      <div class="panel">
+      <section class="panel">
         <h2>New Applet · New ROM Program</h2>
-        <table>
+        <table class="tight">
           <tr><th></th><th>New Applet…</th><th>New ROM Program…</th></tr>
-          <tr><td class="m">Asks</td><td colspan="2">a folder and a name (a letter, then letters and digits)</td></tr>
-          <tr><td class="m">Writes</td><td colspan="2"><code>Name.asm</code> that builds and runs as it is: press <kbd>F5</kbd></td></tr>
-          <tr><td class="m">Prints</td><td>greeting through the BIOS</td><td>greeting through the ACIA itself</td></tr>
-          <tr><td class="m">Run Mode</td><td>set to BIOS applet</td><td>set to ROM program (8K)</td></tr>
-          <tr><td class="m">Outside <code>Applets</code></td><td>copies <code>Applets\System</code> and <code>Interface</code> in (once)</td><td>needs no BIOS</td></tr>
+          <tr><td class="k"><b>Asks</b></td><td colspan="2">a folder and a name (a letter, then letters and digits)</td></tr>
+          <tr><td class="k"><b>Writes</b></td><td colspan="2"><code>Name.asm</code> that builds and runs as it is: press <span class="kbd">F5</span></td></tr>
+          <tr><td class="k"><b>Prints</b></td><td>greeting through the BIOS</td><td>greeting through the ACIA itself</td></tr>
+          <tr><td class="k"><b>Run Mode</b></td><td>set to BIOS applet</td><td>set to ROM program (8K)</td></tr>
+          <tr><td class="k"><b>Outside <code>Applets</code></b></td><td>copies <code>Applets\System</code> and <code>Interface</code> in (once)</td><td>needs no BIOS</td></tr>
         </table>
-      </div>
+      </section>
 
-      <div class="panel">
-        <h2>Copy File to Board <span>Tools</span></h2>
-        <table>
-          <tr><td class="m">First</td><td>start the board; wait for the BIOS <code>&gt;</code> prompt</td></tr>
-          <tr><td class="m">Any file</td><td>IDE uploads <code>RECEIVE</code>, types <code>RECEIVE NAME</code>, sends it</td></tr>
-          <tr><td class="m"><code>.hex</code> file</td><td><b>installs a program</b>: types <code>HEX NAME</code> → <code>NAME.COM</code> (<code>CC.hex</code> → <code>CC.COM</code>); not run</td></tr>
-          <tr><td class="m">Name</td><td>upper case, letters and digits, one <code>.</code>, ≤ 13 chars: <code>hello.c</code> → <code>HELLO.C</code></td></tr>
-          <tr><td class="m">Size</td><td>≤ 32,767 bytes (for <code>.hex</code>: the program, not the text)</td></tr>
+      <section class="panel">
+        <h2>Copy File to Board <small>Tools</small></h2>
+        <table class="tight">
+          <tr><td class="k"><b>First</b></td><td>start the board; wait for the BIOS <code>&gt;</code> prompt</td></tr>
+          <tr><td class="k"><b>Any file</b></td><td>IDE uploads <code>RECEIVE</code>, types <code>RECEIVE NAME</code>, sends it</td></tr>
+          <tr><td class="k"><b><code>.hex</code> file</b></td><td><b>installs a program</b>: types <code>HEX NAME</code> → <code>NAME.COM</code> (<code>CC.hex</code> → <code>CC.COM</code>); not run</td></tr>
+          <tr><td class="k"><b>Name</b></td><td>upper case, letters and digits, one <code>.</code>, ≤ 13 chars: <code>hello.c</code> → <code>HELLO.C</code></td></tr>
+          <tr><td class="k"><b>Size</b></td><td>≤ 32,767 bytes (for <code>.hex</code>: the program, not the text)</td></tr>
         </table>
-      </div>
+      </section>
 
-      <div class="panel">
+      <section class="panel">
         <h2>Tools menu</h2>
-        <table>
-          <tr><td class="m">BIOS for Applets…</td><td>a BIOS <code>.asm</code> (debug into it) or <code>.hex</code></td></tr>
-          <tr><td class="m">Use the Repository BIOS</td><td><code>BIOS/BIOS.asm</code> (8K at 0xE000)</td></tr>
-          <tr><td class="m">Board Files…</td><td>files on the EEPROM, refreshed each second: <b>Copy to Board…</b> · <b>Save to PC…</b></td></tr>
-          <tr><td class="m">Copy File to Board…</td><td>see left</td></tr>
-          <tr><td class="m">EEPROM Image File…</td><td>where the 24AA512 is kept between runs</td></tr>
-          <tr><td class="m">Erase EEPROM…</td><td>wipes it</td></tr>
-          <tr><td class="m">Open Settings Folder</td><td><code>%AppData%\Hopper6502</code></td></tr>
+        <table class="tight">
+          <tr><td class="k"><b>BIOS for Applets…</b></td><td>a BIOS <code>.asm</code> (debug into it) or <code>.hex</code></td></tr>
+          <tr><td class="k"><b>Use the Repository BIOS</b></td><td><code>BIOS/BIOS.asm</code> (8K at 0xE000)</td></tr>
+          <tr><td class="k"><b>Board Files…</b></td><td>files on the EEPROM, refreshed each second: <b>Copy to Board…</b> · <b>Save to PC…</b></td></tr>
+          <tr><td class="k"><b>Copy File to Board…</b></td><td>see left</td></tr>
+          <tr><td class="k"><b>EEPROM Image File…</b></td><td>where the 24AA512 is kept between runs</td></tr>
+          <tr><td class="k"><b>Erase EEPROM…</b></td><td>wipes it</td></tr>
+          <tr><td class="k"><b>Open Settings Folder</b></td><td><code>%AppData%\Hopper6502</code></td></tr>
         </table>
         <div class="note" style="margin-top:4px">Board Files reads both file systems: the original BIOS's and the new one's (signature <code>HF1</code>).</div>
-      </div>
+      </section>
 
-      <div class="panel">
-        <h2>Quick Reference <span>Help · F1</span></h2>
-        <table>
-          <tr><td class="m">Pages</td><td>Hopper Assembly · BIOS system calls · shell commands</td></tr>
-          <tr><td class="m">Layout</td><td>contents left, page right, a Find box</td></tr>
-          <tr><td class="m">F1 in the editor</td><td>opens at the word under the caret: <code>PrintString</code>, <code>Print.String</code>, <code>switch</code>, a mnemonic</td></tr>
+      <section class="panel">
+        <h2>Quick Reference <small>Help · F1</small></h2>
+        <table class="tight">
+          <tr><td class="k"><b>Pages</b></td><td>Hopper Assembly · BIOS system calls · shell commands</td></tr>
+          <tr><td class="k"><b>Layout</b></td><td>contents left, page right, a Find box</td></tr>
+          <tr><td class="k"><b>F1 in the editor</b></td><td>opens at the word under the caret: <code>PrintString</code>, <code>Print.String</code>, <code>switch</code>, a mnemonic</td></tr>
         </table>
-      </div>
+      </section>
 
-      <div class="panel">
+      <section class="panel">
         <h2>Settings and colours</h2>
-        <table>
-          <tr><td class="m">File</td><td><code>%AppData%\Hopper6502\Settings.json</code></td></tr>
-          <tr><td class="m">Kept</td><td>window place, open and recent files, breakpoints, BIOS and EEPROM files, menu ticks, applet arguments</td></tr>
-          <tr><td class="m">EEPROM</td><td><code>%AppData%\Hopper6502\EEPROM.bin</code></td></tr>
+        <table class="tight">
+          <tr><td class="k"><b>File</b></td><td><code>%AppData%\Hopper6502\Settings.json</code></td></tr>
+          <tr><td class="k"><b>Kept</b></td><td>window place, open and recent files, breakpoints, BIOS and EEPROM files, menu ticks, applet arguments</td></tr>
+          <tr><td class="k"><b>EEPROM</b></td><td><code>%AppData%\Hopper6502\EEPROM.bin</code></td></tr>
         </table>
-        <table style="margin-top:6px">
+        <table class="tight" style="margin-top:6px">
           <tr><td><span style="color:#008000">comments, numbers</span> · <span style="color:#a31515">strings</span> · <span style="color:#0000ff">keywords</span> · <span style="color:#00008b">mnemonics</span> · <span style="color:#8b008b">conditions <code style="color:#8b008b">Z NC</code></span> · <span style="color:#8b4513">registers</span> · <span style="color:#808080">directives</span> · <span style="color:#2b91af">types</span></td></tr>
         </table>
-      </div>
-    </div>
-  </div>
+      </section>
 
-  <div class="foot">
-    <span><b>Design docs:</b> Docs/IDE.md · README.md</span>
-    <span><b>Code:</b> src/Hopper6502/MainWindow.axaml, MainWindow.axaml.cs, MainWindow.Files.cs, Core/Templates.cs, Core/AppSettings.cs, Core/AppletUploader.cs, Core/DefinitionFinder.cs</span>
-    <span class="right">Hopper 6502 IDE</span>
-  </div>
-</div>
+      <section class="panel" style="flex:1">
+        <h2>Debug menu <small>details on the debugging sheet</small></h2>
+        <table class="tight">
+          <tr><td class="k"><span class="kbd">F5</span> <span class="kbd">Ctrl+F5</span></td><td>start debugging · without debugging</td></tr>
+          <tr><td class="k"><span class="kbd">F9</span> <span class="kbd">F10</span> <span class="kbd">F11</span></td><td>breakpoint · step over · step into</td></tr>
+          <tr><td class="k"><b>Run Mode</b></td><td>ROM program · BIOS applet</td></tr>
+          <tr><td class="k"><b>RAM · Profile · Full Speed</b></td><td>the board and the profiler</td></tr>
+        </table>
+      </section>
+    </div>
+</main>
+<footer>
+  <span>The design: <span class="mono">Docs/IDE.md</span> · the code: <span class="mono">src/Hopper6502</span></span>
+  <span>Menus and keys as <span class="mono">MainWindow.axaml</span> and <span class="mono">MainWindow.axaml.cs</span> set them</span>
+</footer>
 </body>
 </html>
