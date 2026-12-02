@@ -150,7 +150,7 @@ carry the upload through EEPROM write cycles at full line speed.
 IEEE 754 single precision with round to nearest, ties to even, NaN and infinities.
 Denormal inputs count as zero and results below the smallest normal number become zero
 (flush to zero). `FloatToLong` truncates toward zero and fails with `NumericOverflow` for
-NaN, infinities and values outside -2147483647 to 2147483647.
+NaN, infinities and values outside -2147483648 to 2147483647.
 
 ## Zero page
 
@@ -249,6 +249,3 @@ page, and a HEX upload by the line speed (the characters alone take 15.3 million
 
 - Not yet run on real hardware: I2C timing, the RAM probe and ACIA transmit pacing have only
   been exercised in the emulator (where the ACIA transmits instantly).
-- `FloatToLong` refuses exactly -2147483648.
-- Pins 8 and 9 (SCL, SDA) can still be made outputs with `PinMode`, which stops the file
-  system until they are made inputs again.

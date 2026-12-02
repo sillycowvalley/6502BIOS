@@ -5,7 +5,7 @@ public class AppletTests
 {
     public static IEnumerable<object[]> Cases() =>
         from bios in new[] { "old", "new" }
-        from applet in new[] { ("Editor/edit.asm", "EDIT"), ("C/CC.asm", "CC"), ("VM/VM.asm", "VM"), ("VM/vasm.asm", "VASM"), ("dot.asm", "DOT"), ("NRL.asm", "NRLBENCH") }
+        from applet in new[] { ("Editor/edit.asm", "EDIT"), ("C/CC.asm", "CC"), ("VM/VM.asm", "VM"), ("VM/vasm.asm", "VASM"), ("dot.asm", "DOT"), ("NRL.asm", "NRLBENCHM") }
         select new object[] { applet.Item1, applet.Item2, bios };
 
     [Theory]

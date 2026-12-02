@@ -14,6 +14,20 @@ public class TerminalModelTests
     }
 
     [Fact]
+    public void KnowsWhenTheBiosWaitsAtItsPrompt()
+    {
+        var t = new TerminalModel();
+        t.Feed("SYSTEM READY\n> ");
+        Assert.True(t.AtPrompt());
+        t.Feed("DI");                       // a command half typed
+        Assert.False(t.AtPrompt());
+        t.Feed("\b \b\b \b");             // rubbed out again, as the BIOS echoes backspace
+        Assert.True(t.AtPrompt());
+        t.Feed("EDIT\nLn:1 > ");           // a program's own output, ending in "> "
+        Assert.False(t.AtPrompt());
+    }
+
+    [Fact]
     public void CarriageReturnAndBackspace()
     {
         var t = new TerminalModel();

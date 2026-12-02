@@ -80,8 +80,8 @@ A `TERATERM.INI` with these settings is in `Kernel/Binaries` in the Hopper repos
 | 9 | PB1 | **I2C SDA** (4k7 pull-up) |
 | 10-15 | PB2-PB7 | Free |
 
-Pins 8 and 9 carry the I2C bus to the file system EEPROM. Do not drive them from a
-program while the file system is in use.
+Pins 8 and 9 carry the I2C bus to the file system EEPROM. The BIOS keeps them: `PinMode` will not
+make them outputs, and `PinWrite` leaves them alone.
 
 The 4-pin I2C header (GND, +5V, SCL, SDA) accepts an SSD1306 OLED module (address `0x3C`)
 directly.

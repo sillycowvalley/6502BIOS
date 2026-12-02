@@ -249,7 +249,8 @@ Pins `0`-`7` are VIA port A, pins `8`-`15` are VIA port B. Pins 8 and 9 are the 
 | `0x28` | **PinWrite** | A = pin, Y = `0` low / `1` high | - |
 
 Pin numbers above 15 return C clear with `NumericOverflow` and change nothing.
-PinWrite never sets the output bits of pins 8 and 9, which the EEPROM's I2C bus needs at 0.
+Pins 8 and 9 stay the EEPROM's: PinMode refuses to make either an output (C clear,
+`NumericOverflow`; making them inputs is allowed), and PinWrite never sets their output bits.
 PinMode and PinWrite return C set on success.
 
 ---
@@ -301,7 +302,7 @@ Requires `HASFLOAT`. IEEE 754 single precision in `NEXT` and `TOP`.
   are false; `+0 == -0`).
 - Denormal inputs count as zero, and results too small for a normal number become zero.
 - FloatToLong truncates toward zero; NaN, infinities and values outside
-  -2147483647 .. 2147483647 return C clear with `NumericOverflow`.
+  -2147483648 .. 2147483647 return C clear with `NumericOverflow`.
 - `TOP` is not changed.
 
 ---

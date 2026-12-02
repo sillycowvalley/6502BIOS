@@ -30,9 +30,18 @@ unit GPIO
         SEC
     }
 
-    // A = pin, Y = 0 input / 1 output
+    // A = pin, Y = 0 input / 1 output. Pins 8 and 9 are the EEPROM's I2C bus: making either an
+    // output is refused (C clear, NumericOverflow), as it would stop the file system.
     PinMode()
     {
+        CPY #0
+        if (NZ)
+        {
+            CMP #8
+            if (Z) { LDA #16 }          // refused like an out-of-range pin
+            CMP #9
+            if (Z) { LDA #16 }
+        }
         pinSetup();
         if (NC) { return; }
         CPY #0

@@ -245,9 +245,9 @@ ul.rules li::marker { color: var(--accent); }
       <section class="panel" style="flex:1">
         <h2>Good to know</h2>
         <ul class="rules">
-          <li>Applets upload under their program name: upper case, at most 8 letters and digits.</li>
-          <li>Copy File to Board needs the BIOS at its prompt: a running applet gets the typing.</li>
-          <li>The BIOS's <span class="mono">DIR</span> on a never-formatted EEPROM does not come back. The IDE formats a blank one before an applet; in ROM mode, <span class="mono">FORMAT</span> it first.</li>
+          <li>Applets upload under their program name: upper case, at most 9 letters and digits (<span class="mono">NAME.COM</span> fits 13); Messages says when one is shortened.</li>
+          <li>Copy File to Board waits for the BIOS's <span class="mono">&gt;</span> prompt: while a program runs it says so and copies nothing.</li>
+          <li>The original BIOS's <span class="mono">DIR</span> on a never-formatted EEPROM does not come back: <span class="mono">FORMAT</span> it first. The new BIOS says <span class="mono">EEPROM NOT FORMATTED</span>.</li>
           <li>Reload, or a save by another editor: breakpoints keep their line numbers.</li>
         </ul>
       </section>

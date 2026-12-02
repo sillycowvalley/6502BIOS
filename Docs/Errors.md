@@ -32,6 +32,6 @@ Where they come from:
 | `OutOfMemory` | MemAllocate; the shell when a program does not fit in RAM |
 | `HeapCorrupt` | MemFree of something that is not an allocated block |
 | `DivisionByZero` | LongDiv, LongMod |
-| `NumericOverflow` | PinMode / PinRead / PinWrite with a pin above 15; FloatToLong out of range |
+| `NumericOverflow` | PinMode / PinRead / PinWrite with a pin above 15; PinMode output on pin 8 or 9; FloatToLong out of range |
 
 The shell prints other codes as `ERROR xx`.

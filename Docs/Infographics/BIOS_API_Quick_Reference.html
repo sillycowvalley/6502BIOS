@@ -226,7 +226,7 @@ Serial.WriteChar();          <span class="c">// JSR to the wrapper</span></pre>
       <tr><td class="id">0x20</td><td class="n">OutOfMemory</td><td>MemAllocate; program too big</td></tr>
       <tr><td class="id">0x21</td><td class="n">HeapCorrupt</td><td>MemFree of a non-block</td></tr>
       <tr><td class="id">0x30</td><td class="n">DivisionByZero</td><td>LongDiv, LongMod</td></tr>
-      <tr><td class="id">0x31</td><td class="n">NumericOverflow</td><td>pin above 15; FloatToLong</td></tr>
+      <tr><td class="id">0x31</td><td class="n">NumericOverflow</td><td>pin above 15; output on pin 8/9; FloatToLong</td></tr>
     </table>
     <div class="note">The shell prints the message after each command, then clears LastError. Other codes print as <code>ERROR xx</code>.</div>
   </section>
@@ -332,7 +332,7 @@ Serial.WriteChar();          <span class="c">// JSR to the wrapper</span></pre>
     <h2>GPIO <small>VIA 65C22</small></h2>
     <table class="tight">
       <tr><th>ID</th><th>Call</th><th>In</th><th>Out</th></tr>
-      <tr><td class="id">26</td><td class="n">PinMode</td><td>A = pin, Y = 0 in / 1 out</td><td>C</td></tr>
+      <tr><td class="id">26</td><td class="n">PinMode</td><td>A = pin, Y = 0 in / 1 out (8, 9: in only)</td><td>C</td></tr>
       <tr><td class="id">27</td><td class="n">PinRead</td><td>A = pin</td><td>A = 0 / 1, Z set = low</td></tr>
       <tr><td class="id">28</td><td class="n">PinWrite</td><td>A = pin, Y = 0 low / 1 high</td><td>C</td></tr>
     </table>

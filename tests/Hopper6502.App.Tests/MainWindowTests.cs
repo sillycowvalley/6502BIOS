@@ -130,13 +130,19 @@ public class MainWindowTests
         Pump(window, () => window.Console.ScreenText().Split('\n').Count(l => l.StartsWith('>')) == 2);
         Screenshot(window, "bios-rom");
 
-        // Tools -> Copy File to Board, at the BIOS prompt
+        // Tools -> Copy File to Board, at the BIOS prompt (and refused with a command half typed)
         string source = Path.Combine(TestPaths.TempFolder(), "hello.c");
         File.WriteAllText(source, "void main() { putc('A'); }\n");
+        window.Session!.Send("DI");
+        Pump(window, () => window.Console.ScreenText().EndsWith("> DI", StringComparison.Ordinal));
+        Assert.False(window.CopyFileToBoard(source));
+        Assert.Contains(window.Messages, m => m.Text.StartsWith("The board is not at the BIOS's > prompt", StringComparison.Ordinal));
+        window.Session!.Send("\b\b");
+        Pump(window, () => window.Console.AtPrompt());
         Assert.True(window.CopyFileToBoard(source));
         Pump(window, () => window.Messages.Any(m => m.Text.StartsWith("Copied hello.c", StringComparison.Ordinal)), 60000);
         window.Session!.Send("DIR\r");
-        Pump(window, () => window.Console.ScreenText().Contains("HELLO.C"));
+        Pump(window, () => window.Console.ScreenText().Contains("HELLO.C") && window.Console.AtPrompt());
 
         // a program's .hex is installed as NAME.COM with the BIOS HEX command, even when its HEX
         // text is bigger than a file can be (CC.hex is about 65,000 bytes; CC.COM about 23,000)

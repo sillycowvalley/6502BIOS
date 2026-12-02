@@ -43,8 +43,6 @@
       <circle cx="159" cy="108" r="9" fill="#1B1F27" />
       <circle cx="114" cy="104" r="3.5" fill="#FFFFFF" />
       <circle cx="162" cy="104" r="3.5" fill="#FFFFFF" />
-      <ellipse cx="94"  cy="134" rx="10" ry="6" fill="#F28CA6" opacity="0.85" />
-      <ellipse cx="170" cy="134" rx="10" ry="6" fill="#F28CA6" opacity="0.85" />
       <path d="M116 136 Q132 152 148 136" fill="none" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round" />
     </g>
 

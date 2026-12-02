@@ -692,7 +692,7 @@ unit Float
     }
 
     // NEXT = (long)NEXT, truncated toward zero. C clear (NumericOverflow) for NaN,
-    // infinity or values outside the 32-bit range.
+    // infinity or values outside the 32-bit range (-2147483648 itself fits).
     ToLong()
     {
         LDX # ZP.NEXT0
@@ -710,6 +710,30 @@ unit Float
         CMP #31
         if (C)
         {
+            if (Z)                      // 2^31 exactly: only -2^31 fits in 32 bits
+            {
+                LDA aSign
+                if (MI)
+                {
+                    LDA aMant2
+                    CMP #0x80
+                    if (Z)
+                    {
+                        LDA aMant1
+                        ORA aMant0
+                        if (Z)
+                        {
+                            STZ ZP.NEXT0
+                            STZ ZP.NEXT1
+                            STZ ZP.NEXT2
+                            LDA #0x80
+                            STA ZP.NEXT3
+                            SEC
+                            return;
+                        }
+                    }
+                }
+            }
             LDA # ErrorID.NumericOverflow
             SysCalls.Error();
             return;

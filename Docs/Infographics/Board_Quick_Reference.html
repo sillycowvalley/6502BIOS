@@ -280,7 +280,7 @@ ul.rules li::marker { color: var(--accent); }
           <tr><td>9</td><td>PB1</td><td><b>I2C SDA</b> (4k7 pull-up)</td></tr>
           <tr><td>10–15</td><td>PB2–PB7</td><td>free</td></tr>
         </table>
-        <div class="note hw" style="margin-top:5px">Pins 8 and 9 carry the file system's I2C bus: do not drive them while files are in use.</div>
+        <div class="note hw" style="margin-top:5px">Pins 8 and 9 carry the file system's I2C bus: the BIOS will not make them outputs.</div>
         <table  style="margin-top:6px">
           <tr><td class="k"><b>I2C header</b></td><td>4-pin: GND · +5V · SCL · SDA</td></tr>
           <tr><td class="k"><b>Fits</b></td><td>SSD1306 OLED module (address <code>0x3C</code>)</td></tr>
