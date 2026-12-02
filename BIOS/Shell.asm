@@ -484,6 +484,13 @@ unit Shell
         }
         LDA ZP.LastError
         if (NZ) { return; }             // the load failed
+        LDA ZP.S5
+        CMP #(Address.UserMemory / 256)
+        if (Z)
+        {
+            LDA ZP.S4
+            if (Z) { return; }          // an empty file: nothing to run
+        }
         LDA ZP.S4
         CMP #1                          // C set if the last page is partly used
         LDA ZP.S5

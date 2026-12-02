@@ -60,6 +60,16 @@ public class ShellTests
     }
 
     [Fact]
+    public void AnEmptyProgramDoesNothing()
+    {
+        var m = new BiosMachine(boot: false);
+        m.Disk.Write("EMPTY.COM", Array.Empty<byte>(), true);
+        m.Boot();
+        Assert.Equal("", m.Command("EMPTY"));
+        Assert.Equal("", m.Command("EMPTY"));
+    }
+
+    [Fact]
     public void BadProgramNamesAreReported()
     {
         var m = new BiosMachine();

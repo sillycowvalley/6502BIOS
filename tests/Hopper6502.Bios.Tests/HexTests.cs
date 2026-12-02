@@ -154,6 +154,23 @@ public class HexTests
     }
 
     [Fact]
+    public void UploadThatFillsTheEepromIsDiscarded()
+    {
+        var m = new BiosMachine(boot: false);
+        m.Disk.Write("PAD1.DAT", new byte[120 * 256], false);
+        m.Disk.Write("PAD2.DAT", new byte[120 * 256], false);
+        m.Disk.Write("PAD3.DAT", new byte[(253 - 240 - 2) * 256], false);   // 2 sectors free
+        m.Boot();
+        var applet = Builds.Applet("Applets/SysCallTest/SysTest.asm");    // needs 14 sectors
+        string text = m.UploadHex("SYSTEST", applet.ToIntelHex());
+        Assert.EndsWith("\nEEPROM FULL\n", text);
+        Assert.DoesNotContain("FILE NOT FOUND", text);                    // no record reached the shell
+        Assert.Equal(2 * 256, m.Disk.FreeBytes);
+        m.Disk.Check();
+        Assert.Equal("MEMORY 54526 BYTES FREE\nEEPROM 512 BYTES FREE\n", m.Command("MEM"));
+    }
+
+    [Fact]
     public void HexNeedsAName()
     {
         var m = new BiosMachine();

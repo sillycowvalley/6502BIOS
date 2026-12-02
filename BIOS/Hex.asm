@@ -44,11 +44,13 @@ unit Hex
         CMP #0
         if (Z) { return; }              // Ctrl-C
         LDA ZP.LastError
-        if (NZ) { return; }             // the EEPROM failed or is full
-        LDA #(Messages.BadHex % 256)
-        LDY #(Messages.BadHex / 256)
-        Print.AY();
-        drain();
+        if (Z)                          // else the EEPROM is full or failed: the shell says so
+        {
+            LDA #(Messages.BadHex % 256)
+            LDY #(Messages.BadHex / 256)
+            Print.AY();
+        }
+        drain();                        // the rest of the upload must not reach the shell
     }
 
     // Out: C set when the end record has been saved. C clear: A = 0 for Ctrl-C,
