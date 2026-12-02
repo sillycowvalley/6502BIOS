@@ -3,7 +3,7 @@
 The BIOS in `BIOS/` is written in Hopper Assembly for the plain 65C02 instruction set
 (`CPU_65C02`: no Rockwell `RMB`/`SMB`/`BBR`/`BBS`), so one image runs on any 65C02.
 It assembles with this repository's assembler (`Assembler.Assemble("BIOS/BIOS.asm")`)
-into an **8K ROM at `0xE000`** (`ROM_8K`): about 6850 bytes of code and data, about 1300 bytes
+into an **8K ROM at `0xE000`** (`ROM_8K`): about 6900 bytes of code and data, about 1300 bytes
 free below the vectors (a test fails if it stops fitting). It works with all three CPLD images (32K, 48K and 56K of RAM);
 56K gives the most room.
 
@@ -196,8 +196,8 @@ command's Enter to the next prompt, and fails if a figure grows by more than 10%
 "Before" is the first working BIOS; "after" is this one, with: the EEPROM bit loops unrolled
 (the extra clock-high `NOP` kept only where SCL is released and pulled straight back low)
 and the byte read inlined into the sector loop; allocated memory cleared a page at a time;
-and a fast path in the 32-bit division for divisors below 256 (decimal printing, most C
-divisions). The current assembler's optimiser also contributes.
+a fast path in the 32-bit division for divisors below 256 (decimal printing, most C
+divisions); and LongAdd / LongSub unrolled (the VM adds in its inner loops). The current assembler's optimiser also contributes.
 
 | Work | Before | After | Change |
 |------|-------:|------:|-------:|
@@ -220,17 +220,17 @@ next prompt; HEX and RECEIVE are mostly paced by the 57600-baud line):
 
 | Step | Original BIOS | This BIOS |
 |------|--------------:|----------:|
-| Boot to prompt | 269,132 | 92,710 |
-| `FORMAT` | 430,456 | 461,772 |
-| `DIR` | 487,136 | 266,163 |
-| `MEM` | 266,184 | 115,343 |
-| `HEX VASM` (5290 B) | 21,982,696 | 21,732,392 |
-| `HEX CC` (23106 B) | 91,599,608 | 91,340,380 |
-| `RECEIVE NOEL.VMA` | 9,719,379 | 8,977,082 |
-| `VASM NOEL` | 7,516,388 | 4,700,492 |
-| `VM NOEL` | 7,830,703 | 6,759,639 |
-| `CC HELLO` | 13,658,532 | 8,467,016 |
-| `HELLO` | 805,602 | 302,214 |
+| Boot to prompt | 269,132 | 83,232 |
+| `FORMAT` | 430,456 | 429,612 |
+| `DIR` | 487,136 | 243,779 |
+| `MEM` | 266,184 | 96,815 |
+| `HEX VASM` (5290 B) | 21,982,696 | 21,724,370 |
+| `HEX CC` (23106 B) | 91,599,608 | 91,332,367 |
+| `RECEIVE NOEL.VMA` | 9,719,379 | 8,945,140 |
+| `VASM NOEL` | 7,516,388 | 4,627,399 |
+| `VM NOEL` | 7,830,703 | 6,409,798 |
+| `CC HELLO` | 13,658,532 | 8,418,411 |
+| `HELLO` | 805,602 | 301,566 |
 
 Most work is dominated by loading programs and files: an EEPROM sector read now costs
 about 70,000 cycles (8.8 ms). Saving is bound by the chip's 5 ms write cycle per 128-byte
