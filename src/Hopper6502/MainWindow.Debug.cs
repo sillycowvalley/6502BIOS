@@ -287,7 +287,10 @@ public partial class MainWindow
 
         if (mode == RunMode.BiosApplet)
         {
-            string name = AppletUploader.FileNameFor(BuildService.DeclaredName(TextOf(program) ?? "") ?? Path.GetFileNameWithoutExtension(program));
+            string declared = BuildService.DeclaredName(TextOf(program) ?? "") ?? Path.GetFileNameWithoutExtension(program);
+            string name = AppletUploader.FileNameFor(declared);
+            if (AppletUploader.IsShortened(declared))
+                Report($"The program {declared} goes on the board as {name}.COM: BIOS file names hold 13 characters, so a program name keeps {AppletUploader.MaxProgramName}.", MessageLevel.Warning);
             Settings.AppletArguments.TryGetValue(program, out string? arguments);
             uploader = new AppletUploader(name, result.ToIntelHex(), formatFirst: board.EepromIsBlank, arguments: arguments);
             copyDescription = null;
@@ -871,6 +874,12 @@ public partial class MainWindow
         if (uploader != null && !uploader.Finished)
         {
             Report("Wait for the upload under way to finish.", MessageLevel.Warning);
+            return false;
+        }
+        if (!Terminal.Model.AtPrompt())
+        {
+            Report("The board is not at the BIOS's > prompt (a program is running, or a command is half typed): " +
+                "end the program (Ctrl+C in the Console) or finish the line, then copy the file.", MessageLevel.Warning);
             return false;
         }
         byte[] bytes;

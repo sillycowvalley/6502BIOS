@@ -7,9 +7,13 @@ public class AppletUploaderTests
     {
         Assert.Equal("EDIT", AppletUploader.FileNameFor("edit"));
         Assert.Equal("IDEHELLO", AppletUploader.FileNameFor("IdeHello"));
-        Assert.Equal("VERYLONG", AppletUploader.FileNameFor("VeryLongProgramName"));
+        Assert.Equal("VERYLONGP", AppletUploader.FileNameFor("VeryLongProgramName"));   // NAME.COM fits 13
+        Assert.Equal("NRLBENCH", AppletUploader.FileNameFor("NRLBench"));
         Assert.Equal("A2048", AppletUploader.FileNameFor("2048"));
         Assert.Equal("MYPROG", AppletUploader.FileNameFor("my_prog"));
+        Assert.True(AppletUploader.IsShortened("VeryLongProgramName"));
+        Assert.False(AppletUploader.IsShortened("IdeHello"));
+        Assert.False(AppletUploader.IsShortened("my_prog"));
     }
 
     [Fact]

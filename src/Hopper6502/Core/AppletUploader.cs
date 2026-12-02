@@ -69,9 +69,12 @@ public sealed class AppletUploader
     /// <summary>True once the upload is over, run or failed.</summary>
     public bool Finished => Stage is UploadStage.Running or UploadStage.Failed;
 
+    /// <summary>The longest program name: NAME.COM must fit the BIOS's 13-character file names.</summary>
+    public const int MaxProgramName = 13 - 4;
+
     /// <summary>
-    /// A file name the BIOS accepts for a program: letters and digits, upper case, at most 8
-    /// characters (NAME.COM must fit the 13-character limit), from the program's name.
+    /// A file name the BIOS accepts for a program: letters and digits, upper case, starting with a
+    /// letter, at most <see cref="MaxProgramName"/> characters, from the program's name.
     /// </summary>
     public static string FileNameFor(string programName)
     {
@@ -79,11 +82,14 @@ public sealed class AppletUploader
         foreach (char c in programName.ToUpperInvariant())
         {
             if (char.IsAsciiLetterOrDigit(c)) sb.Append(c);
-            if (sb.Length == 8) break;
         }
         if (sb.Length == 0 || !char.IsAsciiLetter(sb[0])) sb.Insert(0, 'A');
-        return sb.Length > 8 ? sb.ToString(0, 8) : sb.ToString();
+        return sb.Length > MaxProgramName ? sb.ToString(0, MaxProgramName) : sb.ToString();
     }
+
+    /// <summary>True if <see cref="FileNameFor"/> had to drop letters or digits from the name.</summary>
+    public static bool IsShortened(string programName) =>
+        FileNameFor(programName).Length < programName.Count(char.IsAsciiLetterOrDigit);
 
     /// <summary>
     /// A file name the BIOS accepts for a data file, from a host file's name: upper case letters and

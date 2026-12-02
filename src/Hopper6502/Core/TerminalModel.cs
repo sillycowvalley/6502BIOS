@@ -350,6 +350,13 @@ public sealed class TerminalModel
         return sb.ToString().TrimEnd();
     }
 
+    /// <summary>
+    /// True if the cursor waits just after a prompt alone on its line, such as the BIOS's
+    /// <c>&gt; </c>: the shell is ready for a command (no program is running).
+    /// </summary>
+    public bool AtPrompt(string prompt = "> ") =>
+        CursorCol == prompt.Length && RowText(CursorRow) == prompt.TrimEnd();
+
     /// <summary>The whole screen as text, one line per row, trailing blank lines removed.</summary>
     public string ScreenText()
     {
