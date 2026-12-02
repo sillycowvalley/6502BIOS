@@ -145,6 +145,11 @@ Console. The name on the board is the file's own, upper case, letters and digits
 at most 13 characters (`hello.c` becomes `HELLO.C`), and at most 32,767 bytes long. `DIR` at the
 prompt lists it.
 
+A program's **`.hex` file** (Intel HEX, as Build writes it) is installed instead: the IDE types
+`HEX NAME` and sends it, so the board gets the program `NAME.COM` (`CC.hex` becomes `CC.COM`). The
+32,767-byte limit applies to the program, not to the HEX text, which is nearly three times bigger
+(CC's program is 23,106 bytes; its `.hex` about 65,000). The program is installed, not run.
+
 **Tools → Board Files…** lists the files on the EEPROM without typing `DIR`: the running board's,
 or the image file's when the board is stopped, refreshed every second. **Copy to Board…** does the
 same as Copy File to Board; **Save to PC…** saves the selected file on this PC (to look at what
@@ -211,11 +216,12 @@ the BIOS has sent XOFF. The right-click menu has Copy, Paste and Clear.
 
 ## Quick Reference
 
-**Help → Quick Reference** (F1) shows the Hopper Assembly language (`Docs\Assembler.md`) and the
-BIOS system calls (`Docs\API.md`) in a window: contents on the left, the pages on the right, and a
-Find box. F1 in the editor opens it at the word under the cursor: a system call (`PrintString`, or
-the applet's `Print.String`), a keyword (`switch`, `loop`), or a mnemonic (the Instructions
-section).
+**Help → Quick Reference** (F1) shows the Hopper Assembly language (`Docs\Assembler.md`), the
+BIOS system calls (`Docs\API.md`) and the console's shell commands (`Docs\Shell.md`: `DIR`, `DEL`,
+`HEX`, `MEM`, `FORMAT`, `CLS`, `EXIT` and running programs) in a window: contents on the left, the
+pages on the right, and a Find box. F1 in the editor opens it at the word under the cursor: a
+system call (`PrintString`, or the applet's `Print.String`), a keyword (`switch`, `loop`), or a
+mnemonic (the Instructions section).
 
 ## View and settings
 
