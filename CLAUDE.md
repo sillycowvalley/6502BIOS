@@ -9,6 +9,11 @@ Every applet in `Applets/` (EDIT, CC, VM, VASM, dot, NRL, and new ones) builds i
 runs on its emulated Hopper 6502 SBC under the new BIOS. Applets may be modified where needed
 (they are maintained here now); record why in the commit.
 
+Once that works: optimise for size and speed. The new BIOS should fit an 8K ROM (0xE000-0xFFFF),
+and applets should run faster. Speed is measured, not guessed: benchmarks in the integration tests
+count emulated CPU cycles for real work (CC compiling a sample, VASM assembling, VM running, EDIT
+loading and saving a file, DIR, HEX upload), and optimisations must show a cycle reduction there.
+
 ## Working with the maintainer
 - Everything that lands in the repository is C# (plus Hopper Assembly `.asm`). No Python,
   no JavaScript, no leading underscore in any name.
