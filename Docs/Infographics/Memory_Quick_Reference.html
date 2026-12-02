@@ -1,90 +1,168 @@
-<!DOCTYPE html>
+<!doctype html>
 <!--
-  Memory Quick Reference - Hopper 6502 SBC.
-  One-page info sheet in plain HTML and CSS (no script).
-  Memory_Quick_Reference.png beside this file is rendered from it: open this file in
-  Chromium with a 1920 x 1358 viewport at device pixel ratio 2, giving 3840 x 2716,
-  and capture the page.
-  Fonts: Liberation Sans (text) and DejaVu Sans Mono (code).
-  Drawn from Docs/MemoryMap.md, Docs/Hardware.md, Docs/BIOS.md, Interface/ZeroPage.asm,
-  Interface/MemoryMap.asm, Interface/Limits.asm, BIOS/ZeroPage.asm, BIOS/MemoryMap.asm,
-  BIOS/File.asm, BIOS/CFile.asm and src/Hopper6502.Asm/Linker.cs.
+  Source of Memory_Quick_Reference.png, beside it. Edit this file, then render it again:
+  in Edge or Chrome, open this file and press F12, then Ctrl+Shift+M for
+  the device toolbar. Set the dimensions to Responsive, 1920 x 1358; from
+  the toolbar's menu (the three dots) choose "Add device pixel ratio" and
+  set it to 2; then choose "Capture screenshot" from the same menu. The
+  result is 3840 x 2716; save it over Memory_Quick_Reference.png.
+  The PNG was rendered with Liberation Sans and DejaVu Sans Mono. Arial has
+  Liberation Sans's metrics; Consolas stands in for DejaVu Sans Mono and is
+  narrower, so a render on Windows shifts the monospace parts slightly.
 -->
-<html lang="en">
+<html>
 <head>
 <meta charset="utf-8">
-<title>Memory Quick Reference</title>
+<title>Memory — Quick Reference</title>
 <style>
+:root {
+  --ink: #1e2633;
+  --muted: #5b6577;
+  --line: #d9dee7;
+  --bg: #e9edf3;
+  --panel: #ffffff;
+  --accent: #0369a1;
+  --crt: #0b1020;
+}
 * { box-sizing: border-box; }
 html, body { margin: 0; }
-body { width: 1920px; height: 1358px; overflow: hidden; background: #e8ecf1; color: #1c2530;
-       font-family: "Liberation Sans", Arial, sans-serif; font-size: 13px; line-height: 1.3;
-       display: flex; flex-direction: column; }
-header { background: #1e2935; color: #fff; padding: 14px 24px 13px; display: flex; align-items: center; gap: 24px; }
-h1 { margin: 0; font-size: 30px; }
-.sub { color: #aebbc9; font-size: 15px; margin-top: 3px; }
-.chips { margin-left: auto; display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; max-width: 1180px; }
-.chip { background: #2f3f50; border: 1px solid #4a5f75; border-radius: 12px; padding: 3px 11px; font-size: 13px; color: #e6edf4; white-space: nowrap; }
-.chip b { color: #ffd479; }
-main { flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; padding: 14px 18px 0; min-height: 0; }
-.col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-.panel { background: #fff; border-radius: 6px; box-shadow: 0 1px 3px rgba(0,0,0,.18); padding: 8px 12px 10px; border-top: 4px solid var(--c); }
-h2 { margin: 0 0 6px; font-size: 13.5px; text-transform: uppercase; letter-spacing: .08em; color: var(--c); }
-h2 span { color: #7a8794; font-weight: normal; letter-spacing: .02em; text-transform: none; font-size: 12.5px; }
-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
-th { text-align: left; background: #eef2f6; color: #44505c; padding: 3px 5px; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
-td { padding: 2px 5px; border-bottom: 1px solid #e6eaef; vertical-align: top; }
-tr:last-child td { border-bottom: 0; }
-td.id { font-family: "DejaVu Sans Mono", monospace; font-size: 11.5px; color: #7a4a00; width: 34px; }
+body {
+  width: 1920px; height: 1358px; overflow: hidden;
+  background: var(--bg); color: var(--ink);
+  font-family: "Liberation Sans", Arial, "DejaVu Sans", sans-serif; font-size: 14.5px; line-height: 1.32;
+}
+.mono, code { font-family: "DejaVu Sans Mono", Consolas, "Liberation Mono", monospace; }
+code { font-size: 13.5px; }
+header {
+  height: 92px; background: #0f1b2d; color: #fff;
+  display: flex; align-items: center; justify-content: space-between; padding: 0 28px;
+}
+header h1 { margin: 0; font-size: 34px; letter-spacing: 0.3px; }
+header h1 span { color: #fde68a; font-weight: normal; }
+header .sub { font-size: 15px; color: #b9c6dc; margin-top: 4px; }
+.chips { display: flex; gap: 10px; }
+.chip {
+  background: #1d2d47; border: 1px solid #34507a; border-radius: 18px;
+  padding: 7px 14px; font-size: 15px; color: #e6eefc; white-space: nowrap;
+}
+.chip b { color: #fde68a; }
+main {
+  display: grid; grid-template-columns: 616px 616px 616px; gap: 16px;
+  padding: 16px 20px 0 20px; height: 1230px;
+}
+.col { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+.panel {
+  background: var(--panel); border-radius: 10px; padding: 10px 13px 11px 13px;
+  box-shadow: 0 1px 2px rgba(15,27,45,0.08), 0 2px 8px rgba(15,27,45,0.05);
+}
+.panel h2 {
+  margin: 0 0 8px 0; font-size: 16px; text-transform: uppercase; letter-spacing: 1.2px;
+  color: #0f1b2d; display: flex; align-items: baseline; gap: 10px;
+}
+.panel h2::before { content: ""; width: 5px; height: 16px; background: var(--accent); border-radius: 2px; align-self: center; }
+.panel h2 small { text-transform: none; letter-spacing: 0; font-weight: normal; color: var(--muted); font-size: 13.5px; }
+footer { margin: 10px 20px 0 20px; font-size: 12.5px; color: var(--muted); display: flex; justify-content: space-between; }
+
+table { border-collapse: collapse; width: 100%; }
+th { white-space: nowrap; text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: 0.7px; color: var(--muted); font-weight: bold; padding: 1px 6px 3px 0; border-bottom: 1.5px solid var(--line); }
+td { padding: 3px 8px 3px 0; border-bottom: 1px solid #eef0f4; vertical-align: top; }
+tr:last-child td { border-bottom: none; }
+td.k { white-space: nowrap; }
+td.f { white-space: nowrap; }
+.tight td { padding-top: 1px; padding-bottom: 1px; }
+.note { font-size: 13px; color: var(--muted); }
+ul.rules { margin: 0; padding-left: 17px; }
+ul.rules li { margin: 0 0 2px 0; }
+ul.rules li::marker { color: var(--accent); }
+.sub2 { font-size: 11px; text-transform: uppercase; letter-spacing: 0.7px; color: var(--muted); font-weight: bold; margin: 6px 0 2px 0; }
+.strip { display: flex; height: 34px; border-radius: 6px; overflow: hidden; font-size: 11px; color: #fff; font-weight: bold; }
+.strip div { display: flex; align-items: center; justify-content: center; text-align: center; line-height: 1.1; }
+.addr { position: relative; height: 14px; font-family: "DejaVu Sans Mono", Consolas, monospace; font-size: 10.5px; color: var(--muted); margin-top: 2px; }
+.addr span { position: absolute; top: 0; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.crt { margin: 0; background: var(--crt); color: #c7d2fe; border-radius: 8px; padding: 8px 11px; font-family: "DejaVu Sans Mono", Consolas, monospace; font-size: 12px; line-height: 15px; white-space: pre; }
+.crt .in { color: #ffffff; font-weight: bold; }
+.crt .gap { color: #5b6a8a; }
+.crt .er { color: #fca5a5; }
+.crt .ok { color: #bef264; }
+.kbd { font-family: "DejaVu Sans Mono", Consolas, monospace; background: #f1f4f8; border: 1px solid #dde2ea; border-radius: 4px; padding: 0 4px; font-size: 13px; white-space: nowrap; }
+.yes { color: #15803d; font-weight: bold; }
+/* additions for these sheets, in the same style */
 td.n { font-weight: bold; white-space: nowrap; }
-code { font-family: "DejaVu Sans Mono", monospace; font-size: 11.5px; }
-pre { margin: 0; background: #f4f6f9; border-left: 3px solid var(--c); padding: 6px 8px; font-family: "DejaVu Sans Mono", monospace; font-size: 11.5px; line-height: 1.35; }
-.c { color: #6b7785; }
-.note { color: #4f5b67; font-size: 12px; margin-top: 5px; }
-.note b { color: #1c2530; }
-.flow { display: flex; align-items: center; gap: 4px; margin: 7px 0 6px; font-size: 12px; }
-.flow div { background: #eef3fa; border: 1px solid #b9cbe0; border-radius: 4px; padding: 3px 6px; text-align: center; }
-.flow i { color: #3a6ea5; font-style: normal; font-weight: bold; }
+td.id { font-family: "DejaVu Sans Mono", Consolas, monospace; font-size: 12.5px; color: #92400e; white-space: nowrap; width: 28px; }
+td.k { font-family: "DejaVu Sans Mono", Consolas, monospace; font-size: 13px; }
+pre { margin: 0; background: #f1f4f8; border: 1px solid #dde2ea; border-radius: 8px; padding: 6px 10px; font-family: "DejaVu Sans Mono", Consolas, monospace; font-size: 12px; line-height: 15px; white-space: pre; }
+pre.crt { border: 0; }
+.c { color: #7b8496; } .crt .c { color: #5b6a8a; }
+.kw { color: #7c3aed; font-weight: bold; } .ty { color: #0369a1; } .s { color: #b45309; }
+ol.rules { margin: 0; padding-left: 20px; } ol.rules li { margin: 0 0 2px 0; } ol.rules li::marker { color: var(--accent); font-weight: bold; }
+.flow { display: flex; align-items: center; gap: 4px; margin: 8px 0 6px; font-size: 12.5px; }
+.flow div { background: #f1f4f8; border: 1px solid #dde2ea; border-radius: 4px; padding: 3px 6px; text-align: center; }
+.flow i { color: var(--accent); font-style: normal; font-weight: bold; }
+.steps { display: flex; flex-direction: column; gap: 4px; }
+.step { display: flex; gap: 8px; align-items: flex-start; }
+.step .num { flex: 0 0 22px; height: 22px; border-radius: 11px; background: var(--accent); color: #fff; font-weight: bold; text-align: center; line-height: 22px; }
+.step .txt { padding-top: 2px; }
+.cells { display: flex; margin: 4px 0; font-family: "DejaVu Sans Mono", Consolas, monospace; font-size: 12px; }
+.cells span { border: 1px solid #c9d3e0; border-right: 0; padding: 2px 4px; background: #f1f4f8; min-width: 18px; text-align: center; }
+.cells span:last-child { border-right: 1px solid #c9d3e0; }
+.cells span.z { background: #fef3c7; color: #92400e; font-weight: bold; }
 .map { display: flex; flex-direction: column; gap: 3px; }
 .blk { display: flex; align-items: stretch; gap: 8px; }
-.blk .a { flex: 0 0 104px; font-family: "DejaVu Sans Mono", monospace; font-size: 11.5px; text-align: right; color: #44505c; padding-top: 4px; }
-.blk .b { flex: 1; border-radius: 4px; padding: 4px 8px; color: #fff; font-size: 12.5px; }
-.blk .b small { display: block; font-size: 11.5px; opacity: .9; }
-.rom { background: #50606f; } .ramx { background: #8796a5; } .prog { background: #4f8a2f; } .heap { background: #78a85a; }
-.fsb { background: #c9702a; } .ws { background: #3a6ea5; } .sv { background: #b07a3a; } .ser { background: #2a8a7a; } .stk { background: #7a52a8; } .zpg { background: #1e2935; }
-table.zp { table-layout: fixed; font-size: 10px; text-align: center; }
-table.zp th { text-align: center; padding: 2px 0; font-family: "DejaVu Sans Mono", monospace; font-size: 10.5px; background: none; }
-table.zp td { border: 1px solid #fff; padding: 2px 1px; color: #fff; white-space: nowrap; overflow: hidden; height: 24px; line-height: 1.1; vertical-align: middle; }
-td.bios { background: #b5443c; } td.scr { background: #d98a84; } td.par { background: #2a8a7a; } td.sys { background: #50606f; }
-td.m { background: #7a52a8; } td.fsp { background: #e0953f; } td.fs { background: #c9702a; } td.free { background: #4f8a2f; } td.io { background: #1e2935; }
-.legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 6px; font-size: 12px; }
-.legend span::before { content: ""; display: inline-block; width: 11px; height: 11px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; background: var(--s); }
-table { font-size: 13.5px; } td { padding: 2.5px 5px; } .note, ul { font-size: 13.5px; } h2 { font-size: 14.5px; } code { font-size: 12.5px; } .blk .b { font-size: 13.5px; } .blk .b small { font-size: 12px; } .blk .a { font-size: 12.5px; padding-top: 5px; }
-table.zp tr:first-child th:first-child { width: 26px; } table.zp td { font-size: 10px; }
-ul { margin: 2px 0 0; padding-left: 18px; } li { margin: 3px 0; } .blk .b { padding: 6px 9px; } .blk .a { padding-top: 7px; }
+.blk .a { flex: 0 0 112px; font-family: "DejaVu Sans Mono", Consolas, monospace; font-size: 12px; text-align: right; color: var(--muted); padding-top: 5px; }
+.blk .b { flex: 1; border-radius: 5px; padding: 4px 9px; color: #fff; font-size: 13.5px; }
+.blk .b small { display: block; font-size: 12px; opacity: .92; }
+.rom { background: #475569; } .ramx { background: #94a3b8; } .prog { background: #15803d; } .heap { background: #4d9a62; }
+.fsb { background: #c2410c; } .ws { background: #0369a1; } .sv { background: #a16207; } .ser { background: #0f766e; } .stk { background: #7c3aed; } .zpg { background: #0f1b2d; }
+table.zp { table-layout: fixed; border-collapse: separate; border-spacing: 2px; font-size: 10px; text-align: center; }
+table.zp th { text-align: center; padding: 0; font-family: "DejaVu Sans Mono", Consolas, monospace; font-size: 10px; letter-spacing: 0; border: 0; }
+table.zp tr:first-child th:first-child { width: 24px; }
+table.zp td { border: 0; border-radius: 3px; padding: 1px; color: #fff; white-space: nowrap; overflow: hidden; height: 25px; line-height: 1.1; vertical-align: middle; }
+td.bios { background: #b91c1c; } td.scr { background: #e8908a; } td.par { background: #0f766e; } td.sys { background: #475569; }
+td.m { background: #7c3aed; } td.fsp { background: #ea8a3a; } td.fs { background: #c2410c; } td.free { background: #15803d; } td.io { background: #0f1b2d; }
+.legend, .key { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 6px; font-size: 12.5px; }
+.legend span::before, .key span::before { content: ""; display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 5px; vertical-align: -2px; background: var(--s); border: 1px solid #c9d3e0; }
+table.ops { table-layout: fixed; border-collapse: separate; border-spacing: 2px; }
+table.ops th { text-align: center; padding: 0; font-family: "DejaVu Sans Mono", Consolas, monospace; font-size: 10.5px; letter-spacing: 0; text-transform: none; border: 0; }
+table.ops tr th:first-child { width: 26px; }
+table.ops td { border: 1px solid #e2e8f0; border-radius: 3px; padding: 1px 2px; text-align: center; line-height: 1.12; background: #fff; }
+table.ops td b { display: block; font-size: 12.5px; }
+table.ops td i { display: block; font-style: normal; font-family: "DejaVu Sans Mono", Consolas, monospace; font-size: 10.5px; color: var(--muted); }
+table.ops td s { display: block; text-decoration: none; font-family: "DejaVu Sans Mono", Consolas, monospace; font-size: 10.5px; color: #92400e; }
+table.ops td.c { background: #dbeafe; border-color: #bfd4f5; }
+table.ops td.s { background: #fef3c7; border-color: #f2d68c; }
+table.ops td.u { background: #f1f4f8; color: #a0a9b8; } table.ops td.u b { font-weight: normal; } table.ops td.u s { color: #a0a9b8; }
+tr.g td { font-size: 11px; text-transform: uppercase; letter-spacing: 0.7px; color: var(--accent); font-weight: bold; padding-top: 4px; border-bottom: 1.5px solid var(--line); }
+td.fl { font-family: "DejaVu Sans Mono", Consolas, monospace; font-size: 12px; color: #b91c1c; white-space: nowrap; }
+.preg { display: flex; gap: 3px; margin: 2px 0 4px; }
+.preg div { flex: 1; text-align: center; border: 1px solid #dde2ea; background: #f1f4f8; border-radius: 4px; padding: 2px 0; font-family: "DejaVu Sans Mono", Consolas, monospace; font-weight: bold; font-size: 14px; }
+.preg div small { display: block; font-family: "Liberation Sans", Arial, sans-serif; font-weight: normal; font-size: 10.5px; color: var(--muted); }
+.wide { grid-column: span 2; }
+.note { margin-top: 4px; }
+pre + ul.rules, pre + ol.rules, table + ul.rules, table + ol.rules { margin-top: 5px; }
 td:first-child code { white-space: nowrap; }
-footer { padding: 7px 20px 8px; color: #5a6673; font-size: 12px; display: flex; justify-content: space-between; }
+.row3 { display: grid; grid-template-columns: 1.15fr 1fr 1fr; gap: 12px; flex: 1; }
 </style>
 </head>
 <body>
 <header>
   <div>
-    <h1>Memory Quick Reference</h1>
+    <h1>Memory <span>· quick reference</span></h1>
     <div class="sub">Hopper 6502 SBC &middot; RAM, ROM and zero page under the new BIOS</div>
   </div>
   <div class="chips">
-    <span class="chip">programs load at <b>0x0B00</b></span>
-    <span class="chip">heap: next page &rarr; top of RAM</span>
-    <span class="chip">RAM <b>32K / 48K / 56K</b></span>
-    <span class="chip">BIOS ROM <b>0xE000-0xFFFF</b></span>
-    <span class="chip">applet zero page <b>0x59-0xEB</b></span>
-    <span class="chip">I/O in zero page <b>0xEC-0xFF</b></span>
+    <div class="chip">programs load at <b>0x0B00</b></div>
+    <div class="chip">heap: next page &rarr; top of RAM</div>
+    <div class="chip">RAM <b>32K / 48K / 56K</b></div>
+    <div class="chip">BIOS ROM <b>0xE000-0xFFFF</b></div>
+    <div class="chip">applet zero page <b>0x59-0xEB</b></div>
+    <div class="chip">I/O in zero page <b>0xEC-0xFF</b></div>
   </div>
 </header>
 <main>
 <div class="col">
-  <div class="panel" style="--c:#3a6ea5">
-    <h2>Memory map <span>high addresses at the top</span></h2>
+  <section class="panel">
+    <h2>Memory map <small>high addresses at the top</small></h2>
     <div class="map">
       <div class="blk"><div class="a">0xE000-0xFFFF</div><div class="b rom"><b>BIOS ROM, 8K</b> (ROM_8K)<small>6802 B code + data, 1384 B free &middot; vectors at 0xFFFA</small></div></div>
       <div class="blk"><div class="a">0xC000-0xDFFF</div><div class="b ramx"><b>RAM</b> with the 56K image, else ROM window</div></div>
@@ -99,11 +177,11 @@ footer { padding: 7px 20px 8px; color: #5a6673; font-size: 12px; display: flex; 
       <div class="blk"><div class="a">0x0100-0x01FF</div><div class="b stk"><b>6502 stack</b></div></div>
       <div class="blk"><div class="a">0x0000-0x00FF</div><div class="b zpg"><b>Zero page</b> (ACIA + VIA at 0xEC-0xFF)</div></div>
     </div>
-  </div>
+  </section>
 
-  <div class="panel" style="--c:#3a6ea5">
-    <h2>Workspace <span>0x0700-0x07FF</span></h2>
-    <table>
+  <section class="panel">
+    <h2>Workspace <small>0x0700-0x07FF</small></h2>
+    <table class="tight">
       <tr><th>Address</th><th>Size</th><th>Name</th><th>Use</th></tr>
       <tr><td><code>0x0700-0x073F</code></td><td>64</td><td class="n">LineBuffer</td><td>command line, words split by nulls</td></tr>
       <tr><td><code>0x0740-0x07BF</code></td><td>128</td><td class="n">HexBuffer</td><td>HEX record data</td></tr>
@@ -111,11 +189,11 @@ footer { padding: 7px 20px 8px; color: #5a6673; font-size: 12px; display: flex; 
       <tr><td><code>0x07E0-0x07EF</code></td><td>16</td><td class="n">NameBuffer</td><td>current filename, upper case</td></tr>
       <tr><td><code>0x07F0-0x07FF</code></td><td>16</td><td></td><td>unused</td></tr>
     </table>
-  </div>
+  </section>
 
-  <div class="panel" style="--c:#c9702a">
-    <h2>File buffers <span>0x0800-0x0AFF and 0x0600</span></h2>
-    <table>
+  <section class="panel">
+    <h2>File buffers <small>0x0800-0x0AFF and 0x0600</small></h2>
+    <table class="tight">
       <tr><th>Address</th><th>Name</th><th>Use</th></tr>
       <tr><td><code>0x0800-0x08FF</code></td><td class="n">FATBuffer</td><td>allocation table (sector 0)</td></tr>
       <tr><td><code>0x0900-0x09FF</code></td><td class="n">DirBuffer</td><td>one directory sector</td></tr>
@@ -123,11 +201,11 @@ footer { padding: 7px 20px 8px; color: #5a6673; font-size: 12px; display: flex; 
       <tr><td><code>0x0600-0x060F</code></td><td class="n">SaveName</td><td>name of the file being saved</td></tr>
       <tr><td><code>0x0610-0x0612</code></td><td class="n">save entry</td><td>its directory entry, old first sector</td></tr>
     </table>
-  </div>
+  </section>
 
-  <div class="panel" style="--c:#4f8a2f">
+  <section class="panel" style="flex:1">
     <h2>Room for your applet</h2>
-    <table>
+    <table class="tight">
       <tr><th>What</th><th>Where</th><th>How</th></tr>
       <tr><td class="n">Code + constants</td><td><code>0x0B00</code> up</td><td>HOPPER_BIOS_APPLET build</td></tr>
       <tr><td class="n">Zero page</td><td><code>0x59-0xEB</code></td><td>147 bytes; name each with a const</td></tr>
@@ -135,13 +213,13 @@ footer { padding: 7px 20px 8px; color: #5a6673; font-size: 12px; display: flex; 
       <tr><td class="n">Parameters</td><td><code>0x10-0x1F</code>, M0-M17</td><td>free between calls; calls change them</td></tr>
       <tr><td class="n">Hands off</td><td><code>0x0200-0x0AFF</code></td><td>BIOS buffers (FileDataBuffer: read only)</td></tr>
     </table>
-  </div>
+  </section>
 </div>
 
 <div class="col">
-  <div class="panel" style="--c:#b5443c">
-    <h2>Zero page <span>who owns what</span></h2>
-    <table>
+  <section class="panel">
+    <h2>Zero page <small>who owns what</small></h2>
+    <table class="tight">
       <tr><th>Address</th><th>Name</th><th>Use</th><th>Applets</th></tr>
       <tr><td><code>0x00</code></td><td class="n">FLAGS</td><td>bits: 7 exiting, 3 formatted, 2 XOFF sent, 1 EEPROM, 0 break</td><td>read</td></tr>
       <tr><td><code>0x01</code></td><td class="n">LastError</td><td>last error code</td><td>read / clear</td></tr>
@@ -173,25 +251,25 @@ footer { padding: 7px 20px 8px; color: #5a6673; font-size: 12px; display: flex; 
       <tr><td><code>0x59-0xEB</code></td><td class="n">-</td><td><b>free for applets</b> (147 bytes)</td><td>yours</td></tr>
       <tr><td><code>0xEC-0xFF</code></td><td class="n">-</td><td>ACIA and VIA registers</td><td>hardware</td></tr>
     </table>
-  </div>
+  </section>
 
-  <div class="panel" style="--c:#7a52a8">
-    <h2>Heap <span>BIOS/Heap.asm</span></h2>
-    <ul>
+  <section class="panel" style="flex:1">
+    <h2>Heap <small>BIOS/Heap.asm</small></h2>
+    <ul class="rules">
       <li>Starts on the page after the last page loaded; ends at the top of RAM.</li>
       <li>Block = 2-byte size header + data, rounded up to 8 bytes.</li>
       <li>First fit, cut from the start of a free block; memory cleared to 0.</li>
       <li><code>n * 256 - 2</code> bytes from an empty heap: IDX low byte = 2 (VM relies on it).</li>
       <li>Made again after every shell command.</li>
     </ul>
-  </div>
+  </section>
 </div>
 
 <div class="col">
-  <div class="panel" style="--c:#1e2935">
+  <section class="panel">
     <h2>Zero page at a glance</h2>
     <table class="zp"><tr><th></th><th>0</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th><th>7</th><th>8</th><th>9</th><th>A</th><th>B</th><th>C</th><th>D</th><th>E</th><th>F</th></tr>
-<tr><th>00</th><td class="bios">FLAGS</td><td class="bios">Last<br>Err</td><td class="bios" colspan="2">FREELIST</td><td class="bios">Heap<br>Start</td><td class="bios">Heap<br>Size</td><td class="bios">SerW</td><td class="bios">SerR</td><td class="bios">S0</td><td class="bios">S1</td><td class="bios">OutB</td><td class="bios">InB</td><td class="bios">Last<br>Ack</td><td class="scr">TEMP</td><td class="bios">S2</td><td class="bios">S3</td></tr>
+<tr><th>00</th><td class="bios">Flags</td><td class="bios">Last<br>Err</td><td class="bios" colspan="2">FREELIST</td><td class="bios">Heap<br>Start</td><td class="bios">Heap<br>Size</td><td class="bios">SerW</td><td class="bios">SerR</td><td class="bios">S0</td><td class="bios">S1</td><td class="bios">OutB</td><td class="bios">InB</td><td class="bios">Last<br>Ack</td><td class="scr">TEMP</td><td class="bios">S2</td><td class="bios">S3</td></tr>
 <tr><th>10</th><td class="par" colspan="2">ACC</td><td class="par" colspan="4">TOP</td><td class="par" colspan="4">NEXT</td><td class="par" colspan="2">IDX</td><td class="par" colspan="2">IDY</td><td class="par" colspan="2">STR</td></tr>
 <tr><th>20</th><td class="sys" colspan="2">JumpTbl</td><td class="sys" colspan="2">DISPATCH</td><td class="sys" colspan="4">TICK</td><td class="sys" colspan="2">EmuPC</td><td class="bios">Arg<br>Len</td><td class="bios">Ram<br>Top</td><td class="bios" colspan="4">S4-S7</td></tr>
 <tr><th>30</th><td class="m" colspan="16">M0-M17</td></tr>
@@ -213,11 +291,11 @@ footer { padding: 7px 20px 8px; color: #5a6673; font-size: 12px; display: flex; 
       <span style="--s:#50606f">system slots</span><span style="--s:#7a52a8">M0-M17 scratch</span><span style="--s:#e0953f">file params</span>
       <span style="--s:#c9702a">file state</span><span style="--s:#4f8a2f">free</span><span style="--s:#1e2935">I/O</span>
     </div>
-  </div>
+  </section>
 
-  <div class="panel" style="--c:#50606f">
-    <h2>I/O registers <span>ZEROPAGE_IO build</span></h2>
-    <table>
+  <section class="panel">
+    <h2>I/O registers <small>ZEROPAGE_IO build</small></h2>
+    <table class="tight">
       <tr><td><code>0xEC</code></td><td>ACIA control / status</td><td><code>0xF4-0xF7</code></td><td>VIA T1 counter, latch</td></tr>
       <tr><td><code>0xED</code></td><td>ACIA data</td><td><code>0xF8-0xF9</code></td><td>VIA T2</td></tr>
       <tr><td><code>0xEE-0xEF</code></td><td>reserved</td><td><code>0xFA</code></td><td>VIA shift register</td></tr>
@@ -225,11 +303,11 @@ footer { padding: 7px 20px 8px; color: #5a6673; font-size: 12px; display: flex; 
       <tr><td><code>0xF2 / 0xF3</code></td><td>VIA DDRB / DDRA</td><td><code>0xFD / 0xFE</code></td><td>VIA IFR / IER</td></tr>
       <tr><td></td><td></td><td><code>0xFF</code></td><td>VIA port A, no handshake</td></tr>
     </table>
-  </div>
+  </section>
 
-  <div class="panel" style="--c:#b5443c">
+  <section class="panel">
     <h2>New BIOS vs Interface contract</h2>
-    <table>
+    <table class="tight">
       <tr><th>Where</th><th>Interface/*.asm</th><th>New BIOS uses</th></tr>
       <tr><td><code>0x08-0x09</code></td><td>I2C buffer pointers</td><td>S0, S1 (no I2C buffer)</td></tr>
       <tr><td><code>0x0E-0x0F</code></td><td>STR2 (DEBUG only)</td><td>S2, S3</td></tr>
@@ -239,23 +317,23 @@ footer { padding: 7px 20px 8px; color: #5a6673; font-size: 12px; display: flex; 
       <tr><td><code>0x07E0</code></td><td>in GeneralBuffer (64 B)</td><td>NameBuffer; GeneralBuffer = 32 B</td></tr>
     </table>
     <div class="note">Applet-facing names and addresses are unchanged.</div>
-  </div>
+  </section>
 
-  <div class="panel" style="--c:#50606f">
-    <h2>ROM origin per build <span>assembler symbol</span></h2>
-    <table>
+  <section class="panel" style="flex:1">
+    <h2>ROM origin per build <small>assembler symbol</small></h2>
+    <table class="tight">
       <tr><th>Symbol</th><th>Origin</th><th>Symbol</th><th>Origin</th></tr>
       <tr><td class="n">ROM_1K</td><td><code>0xFC00</code></td><td class="n">ROM_16K</td><td><code>0xC000</code></td></tr>
       <tr><td class="n">ROM_4K</td><td><code>0xF000</code></td><td class="n">ROM_48K</td><td><code>0x4000</code></td></tr>
       <tr><td class="n">ROM_8K</td><td><code>0xE000</code> (BIOS)</td><td class="n">none</td><td><code>0x8000</code> (32K)</td></tr>
       <tr><td class="n">HOPPER_BIOS_APPLET</td><td><code>0x0B00</code></td><td></td><td></td></tr>
     </table>
-  </div>
+  </section>
 </div>
 </main>
 <footer>
-  <span>Design docs: Docs/MemoryMap.md, Docs/Hardware.md, Docs/BIOS.md &middot; Code: Interface/ZeroPage.asm, Interface/MemoryMap.asm, BIOS/ZeroPage.asm, BIOS/MemoryMap.asm, BIOS/File.asm, BIOS/CFile.asm</span>
-  <span>Hopper 6502 SBC &middot; new BIOS</span>
+  <span>The design: <span class="mono">Docs/MemoryMap.md</span>, <span class="mono">Docs/Hardware.md</span> · the code: <span class="mono">Interface/ZeroPage.asm</span>, <span class="mono">Interface/MemoryMap.asm</span>, <span class="mono">BIOS/ZeroPage.asm</span>, <span class="mono">BIOS/MemoryMap.asm</span></span>
+  <span>Addresses as the new BIOS uses them</span>
 </footer>
 </body>
 </html>
