@@ -1,0 +1,1211 @@
+# 65C02 instruction encodings: the reference data for EncodingTests.
+#
+# Generated with an independent assembler, ca65 (ca65 V2.18 - Ubuntu 2.19-1), from the same instructions in
+# ca65 syntax: --cpu 65C02 for the bytes, --cpu 6502 to find the NMOS instructions. Every
+# mnemonic was tried in every addressing mode; combinations ca65 rejects are listed as 'error'.
+# Relative operands are byte offsets from the end of the instruction, as in Hopper Assembly.
+# The tool is not needed to run the tests.
+#
+# Columns: lowest CPU (6502 = NMOS, 65C02 = CPU_65C02, 65C02S = CPU_65C02S) | Hopper Assembly | bytes
+# (RMB/SMB/BBR/BBS need CPU_65C02S; WAI and STP count as 65C02, as in Docs/Assembler.md.)
+
+6502   | ADC #0x12            | 69 12
+6502   | ADC 0x12             | 65 12
+6502   | ADC 0x12, X          | 75 12
+6502   | ADC 0x12, Y          | 79 12 00
+6502   | ADC 0x1234           | 6D 34 12
+6502   | ADC 0x1234, X        | 7D 34 12
+6502   | ADC 0x1234, Y        | 79 34 12
+65C02  | ADC [0x12]           | 72 12
+6502   | ADC [0x12, X]        | 61 12
+6502   | ADC [0x12], Y        | 71 12
+6502   | AND #0x12            | 29 12
+6502   | AND 0x12             | 25 12
+6502   | AND 0x12, X          | 35 12
+6502   | AND 0x12, Y          | 39 12 00
+6502   | AND 0x1234           | 2D 34 12
+6502   | AND 0x1234, X        | 3D 34 12
+6502   | AND 0x1234, Y        | 39 34 12
+65C02  | AND [0x12]           | 32 12
+6502   | AND [0x12, X]        | 21 12
+6502   | AND [0x12], Y        | 31 12
+6502   | ASL                  | 0A
+6502   | ASL A                | 0A
+6502   | ASL 0x12             | 06 12
+6502   | ASL 0x12, X          | 16 12
+6502   | ASL 0x1234           | 0E 34 12
+6502   | ASL 0x1234, X        | 1E 34 12
+65C02S | BBR0 0x12, +5        | 0F 12 05
+65C02S | BBR0 0x12, -3        | 0F 12 FD
+65C02S | BBR0 0x12, +127      | 0F 12 7F
+65C02S | BBR0 0x12, -128      | 0F 12 80
+65C02S | BBR0 0x12, +0        | 0F 12 00
+65C02S | BBR1 0x12, +5        | 1F 12 05
+65C02S | BBR1 0x12, -3        | 1F 12 FD
+65C02S | BBR1 0x12, +127      | 1F 12 7F
+65C02S | BBR1 0x12, -128      | 1F 12 80
+65C02S | BBR1 0x12, +0        | 1F 12 00
+65C02S | BBR2 0x12, +5        | 2F 12 05
+65C02S | BBR2 0x12, -3        | 2F 12 FD
+65C02S | BBR2 0x12, +127      | 2F 12 7F
+65C02S | BBR2 0x12, -128      | 2F 12 80
+65C02S | BBR2 0x12, +0        | 2F 12 00
+65C02S | BBR3 0x12, +5        | 3F 12 05
+65C02S | BBR3 0x12, -3        | 3F 12 FD
+65C02S | BBR3 0x12, +127      | 3F 12 7F
+65C02S | BBR3 0x12, -128      | 3F 12 80
+65C02S | BBR3 0x12, +0        | 3F 12 00
+65C02S | BBR4 0x12, +5        | 4F 12 05
+65C02S | BBR4 0x12, -3        | 4F 12 FD
+65C02S | BBR4 0x12, +127      | 4F 12 7F
+65C02S | BBR4 0x12, -128      | 4F 12 80
+65C02S | BBR4 0x12, +0        | 4F 12 00
+65C02S | BBR5 0x12, +5        | 5F 12 05
+65C02S | BBR5 0x12, -3        | 5F 12 FD
+65C02S | BBR5 0x12, +127      | 5F 12 7F
+65C02S | BBR5 0x12, -128      | 5F 12 80
+65C02S | BBR5 0x12, +0        | 5F 12 00
+65C02S | BBR6 0x12, +5        | 6F 12 05
+65C02S | BBR6 0x12, -3        | 6F 12 FD
+65C02S | BBR6 0x12, +127      | 6F 12 7F
+65C02S | BBR6 0x12, -128      | 6F 12 80
+65C02S | BBR6 0x12, +0        | 6F 12 00
+65C02S | BBR7 0x12, +5        | 7F 12 05
+65C02S | BBR7 0x12, -3        | 7F 12 FD
+65C02S | BBR7 0x12, +127      | 7F 12 7F
+65C02S | BBR7 0x12, -128      | 7F 12 80
+65C02S | BBR7 0x12, +0        | 7F 12 00
+65C02S | BBS0 0x12, +5        | 8F 12 05
+65C02S | BBS0 0x12, -3        | 8F 12 FD
+65C02S | BBS0 0x12, +127      | 8F 12 7F
+65C02S | BBS0 0x12, -128      | 8F 12 80
+65C02S | BBS0 0x12, +0        | 8F 12 00
+65C02S | BBS1 0x12, +5        | 9F 12 05
+65C02S | BBS1 0x12, -3        | 9F 12 FD
+65C02S | BBS1 0x12, +127      | 9F 12 7F
+65C02S | BBS1 0x12, -128      | 9F 12 80
+65C02S | BBS1 0x12, +0        | 9F 12 00
+65C02S | BBS2 0x12, +5        | AF 12 05
+65C02S | BBS2 0x12, -3        | AF 12 FD
+65C02S | BBS2 0x12, +127      | AF 12 7F
+65C02S | BBS2 0x12, -128      | AF 12 80
+65C02S | BBS2 0x12, +0        | AF 12 00
+65C02S | BBS3 0x12, +5        | BF 12 05
+65C02S | BBS3 0x12, -3        | BF 12 FD
+65C02S | BBS3 0x12, +127      | BF 12 7F
+65C02S | BBS3 0x12, -128      | BF 12 80
+65C02S | BBS3 0x12, +0        | BF 12 00
+65C02S | BBS4 0x12, +5        | CF 12 05
+65C02S | BBS4 0x12, -3        | CF 12 FD
+65C02S | BBS4 0x12, +127      | CF 12 7F
+65C02S | BBS4 0x12, -128      | CF 12 80
+65C02S | BBS4 0x12, +0        | CF 12 00
+65C02S | BBS5 0x12, +5        | DF 12 05
+65C02S | BBS5 0x12, -3        | DF 12 FD
+65C02S | BBS5 0x12, +127      | DF 12 7F
+65C02S | BBS5 0x12, -128      | DF 12 80
+65C02S | BBS5 0x12, +0        | DF 12 00
+65C02S | BBS6 0x12, +5        | EF 12 05
+65C02S | BBS6 0x12, -3        | EF 12 FD
+65C02S | BBS6 0x12, +127      | EF 12 7F
+65C02S | BBS6 0x12, -128      | EF 12 80
+65C02S | BBS6 0x12, +0        | EF 12 00
+65C02S | BBS7 0x12, +5        | FF 12 05
+65C02S | BBS7 0x12, -3        | FF 12 FD
+65C02S | BBS7 0x12, +127      | FF 12 7F
+65C02S | BBS7 0x12, -128      | FF 12 80
+65C02S | BBS7 0x12, +0        | FF 12 00
+6502   | BCC +5               | 90 05
+6502   | BCC -3               | 90 FD
+6502   | BCC +127             | 90 7F
+6502   | BCC -128             | 90 80
+6502   | BCC +0               | 90 00
+6502   | BCS +5               | B0 05
+6502   | BCS -3               | B0 FD
+6502   | BCS +127             | B0 7F
+6502   | BCS -128             | B0 80
+6502   | BCS +0               | B0 00
+6502   | BEQ +5               | F0 05
+6502   | BEQ -3               | F0 FD
+6502   | BEQ +127             | F0 7F
+6502   | BEQ -128             | F0 80
+6502   | BEQ +0               | F0 00
+65C02  | BIT #0x12            | 89 12
+6502   | BIT 0x12             | 24 12
+65C02  | BIT 0x12, X          | 34 12
+6502   | BIT 0x1234           | 2C 34 12
+65C02  | BIT 0x1234, X        | 3C 34 12
+6502   | BMI +5               | 30 05
+6502   | BMI -3               | 30 FD
+6502   | BMI +127             | 30 7F
+6502   | BMI -128             | 30 80
+6502   | BMI +0               | 30 00
+6502   | BNE +5               | D0 05
+6502   | BNE -3               | D0 FD
+6502   | BNE +127             | D0 7F
+6502   | BNE -128             | D0 80
+6502   | BNE +0               | D0 00
+6502   | BPL +5               | 10 05
+6502   | BPL -3               | 10 FD
+6502   | BPL +127             | 10 7F
+6502   | BPL -128             | 10 80
+6502   | BPL +0               | 10 00
+65C02  | BRA +5               | 80 05
+65C02  | BRA -3               | 80 FD
+65C02  | BRA +127             | 80 7F
+65C02  | BRA -128             | 80 80
+65C02  | BRA +0               | 80 00
+6502   | BRK                  | 00
+6502   | BVC +5               | 50 05
+6502   | BVC -3               | 50 FD
+6502   | BVC +127             | 50 7F
+6502   | BVC -128             | 50 80
+6502   | BVC +0               | 50 00
+6502   | BVS +5               | 70 05
+6502   | BVS -3               | 70 FD
+6502   | BVS +127             | 70 7F
+6502   | BVS -128             | 70 80
+6502   | BVS +0               | 70 00
+6502   | CLC                  | 18
+6502   | CLD                  | D8
+6502   | CLI                  | 58
+6502   | CLV                  | B8
+6502   | CMP #0x12            | C9 12
+6502   | CMP 0x12             | C5 12
+6502   | CMP 0x12, X          | D5 12
+6502   | CMP 0x12, Y          | D9 12 00
+6502   | CMP 0x1234           | CD 34 12
+6502   | CMP 0x1234, X        | DD 34 12
+6502   | CMP 0x1234, Y        | D9 34 12
+65C02  | CMP [0x12]           | D2 12
+6502   | CMP [0x12, X]        | C1 12
+6502   | CMP [0x12], Y        | D1 12
+6502   | CPX #0x12            | E0 12
+6502   | CPX 0x12             | E4 12
+6502   | CPX 0x1234           | EC 34 12
+6502   | CPY #0x12            | C0 12
+6502   | CPY 0x12             | C4 12
+6502   | CPY 0x1234           | CC 34 12
+65C02  | DEC                  | 3A
+65C02  | DEC A                | 3A
+6502   | DEC 0x12             | C6 12
+6502   | DEC 0x12, X          | D6 12
+6502   | DEC 0x1234           | CE 34 12
+6502   | DEC 0x1234, X        | DE 34 12
+6502   | DEX                  | CA
+6502   | DEY                  | 88
+6502   | EOR #0x12            | 49 12
+6502   | EOR 0x12             | 45 12
+6502   | EOR 0x12, X          | 55 12
+6502   | EOR 0x12, Y          | 59 12 00
+6502   | EOR 0x1234           | 4D 34 12
+6502   | EOR 0x1234, X        | 5D 34 12
+6502   | EOR 0x1234, Y        | 59 34 12
+65C02  | EOR [0x12]           | 52 12
+6502   | EOR [0x12, X]        | 41 12
+6502   | EOR [0x12], Y        | 51 12
+65C02  | INC                  | 1A
+65C02  | INC A                | 1A
+6502   | INC 0x12             | E6 12
+6502   | INC 0x12, X          | F6 12
+6502   | INC 0x1234           | EE 34 12
+6502   | INC 0x1234, X        | FE 34 12
+6502   | INX                  | E8
+6502   | INY                  | C8
+6502   | JMP 0x12             | 4C 12 00
+6502   | JMP 0x1234           | 4C 34 12
+6502   | JMP [0x12]           | 6C 12 00
+6502   | JMP [0x1234]         | 6C 34 12
+65C02  | JMP [0x12, X]        | 7C 12 00
+65C02  | JMP [0x1234, X]      | 7C 34 12
+6502   | JSR 0x12             | 20 12 00
+6502   | JSR 0x1234           | 20 34 12
+6502   | LDA #0x12            | A9 12
+6502   | LDA 0x12             | A5 12
+6502   | LDA 0x12, X          | B5 12
+6502   | LDA 0x12, Y          | B9 12 00
+6502   | LDA 0x1234           | AD 34 12
+6502   | LDA 0x1234, X        | BD 34 12
+6502   | LDA 0x1234, Y        | B9 34 12
+65C02  | LDA [0x12]           | B2 12
+6502   | LDA [0x12, X]        | A1 12
+6502   | LDA [0x12], Y        | B1 12
+6502   | LDX #0x12            | A2 12
+6502   | LDX 0x12             | A6 12
+6502   | LDX 0x12, Y          | B6 12
+6502   | LDX 0x1234           | AE 34 12
+6502   | LDX 0x1234, Y        | BE 34 12
+6502   | LDY #0x12            | A0 12
+6502   | LDY 0x12             | A4 12
+6502   | LDY 0x12, X          | B4 12
+6502   | LDY 0x1234           | AC 34 12
+6502   | LDY 0x1234, X        | BC 34 12
+6502   | LSR                  | 4A
+6502   | LSR A                | 4A
+6502   | LSR 0x12             | 46 12
+6502   | LSR 0x12, X          | 56 12
+6502   | LSR 0x1234           | 4E 34 12
+6502   | LSR 0x1234, X        | 5E 34 12
+6502   | NOP                  | EA
+6502   | ORA #0x12            | 09 12
+6502   | ORA 0x12             | 05 12
+6502   | ORA 0x12, X          | 15 12
+6502   | ORA 0x12, Y          | 19 12 00
+6502   | ORA 0x1234           | 0D 34 12
+6502   | ORA 0x1234, X        | 1D 34 12
+6502   | ORA 0x1234, Y        | 19 34 12
+65C02  | ORA [0x12]           | 12 12
+6502   | ORA [0x12, X]        | 01 12
+6502   | ORA [0x12], Y        | 11 12
+6502   | PHA                  | 48
+6502   | PHP                  | 08
+65C02  | PHX                  | DA
+65C02  | PHY                  | 5A
+6502   | PLA                  | 68
+6502   | PLP                  | 28
+65C02  | PLX                  | FA
+65C02  | PLY                  | 7A
+65C02S | RMB0 0x12            | 07 12
+65C02S | RMB1 0x12            | 17 12
+65C02S | RMB2 0x12            | 27 12
+65C02S | RMB3 0x12            | 37 12
+65C02S | RMB4 0x12            | 47 12
+65C02S | RMB5 0x12            | 57 12
+65C02S | RMB6 0x12            | 67 12
+65C02S | RMB7 0x12            | 77 12
+6502   | ROL                  | 2A
+6502   | ROL A                | 2A
+6502   | ROL 0x12             | 26 12
+6502   | ROL 0x12, X          | 36 12
+6502   | ROL 0x1234           | 2E 34 12
+6502   | ROL 0x1234, X        | 3E 34 12
+6502   | ROR                  | 6A
+6502   | ROR A                | 6A
+6502   | ROR 0x12             | 66 12
+6502   | ROR 0x12, X          | 76 12
+6502   | ROR 0x1234           | 6E 34 12
+6502   | ROR 0x1234, X        | 7E 34 12
+6502   | RTI                  | 40
+6502   | RTS                  | 60
+6502   | SBC #0x12            | E9 12
+6502   | SBC 0x12             | E5 12
+6502   | SBC 0x12, X          | F5 12
+6502   | SBC 0x12, Y          | F9 12 00
+6502   | SBC 0x1234           | ED 34 12
+6502   | SBC 0x1234, X        | FD 34 12
+6502   | SBC 0x1234, Y        | F9 34 12
+65C02  | SBC [0x12]           | F2 12
+6502   | SBC [0x12, X]        | E1 12
+6502   | SBC [0x12], Y        | F1 12
+6502   | SEC                  | 38
+6502   | SED                  | F8
+6502   | SEI                  | 78
+65C02S | SMB0 0x12            | 87 12
+65C02S | SMB1 0x12            | 97 12
+65C02S | SMB2 0x12            | A7 12
+65C02S | SMB3 0x12            | B7 12
+65C02S | SMB4 0x12            | C7 12
+65C02S | SMB5 0x12            | D7 12
+65C02S | SMB6 0x12            | E7 12
+65C02S | SMB7 0x12            | F7 12
+6502   | STA 0x12             | 85 12
+6502   | STA 0x12, X          | 95 12
+6502   | STA 0x12, Y          | 99 12 00
+6502   | STA 0x1234           | 8D 34 12
+6502   | STA 0x1234, X        | 9D 34 12
+6502   | STA 0x1234, Y        | 99 34 12
+65C02  | STA [0x12]           | 92 12
+6502   | STA [0x12, X]        | 81 12
+6502   | STA [0x12], Y        | 91 12
+65C02  | STP                  | DB
+6502   | STX 0x12             | 86 12
+6502   | STX 0x12, Y          | 96 12
+6502   | STX 0x1234           | 8E 34 12
+6502   | STY 0x12             | 84 12
+6502   | STY 0x12, X          | 94 12
+6502   | STY 0x1234           | 8C 34 12
+65C02  | STZ 0x12             | 64 12
+65C02  | STZ 0x12, X          | 74 12
+65C02  | STZ 0x1234           | 9C 34 12
+65C02  | STZ 0x1234, X        | 9E 34 12
+6502   | TAX                  | AA
+6502   | TAY                  | A8
+65C02  | TRB 0x12             | 14 12
+65C02  | TRB 0x1234           | 1C 34 12
+65C02  | TSB 0x12             | 04 12
+65C02  | TSB 0x1234           | 0C 34 12
+6502   | TSX                  | BA
+6502   | TXA                  | 8A
+6502   | TXS                  | 9A
+6502   | TYA                  | 98
+65C02  | WAI                  | CB
+
+# Combinations that do not exist
+
+-      | ADC                  | error
+-      | ADC A                | error
+-      | ADC [0x1234]         | error
+-      | ADC [0x1234, X]      | error
+-      | AND                  | error
+-      | AND A                | error
+-      | AND [0x1234]         | error
+-      | AND [0x1234, X]      | error
+-      | ASL #0x12            | error
+-      | ASL 0x12, Y          | error
+-      | ASL 0x1234, Y        | error
+-      | ASL [0x12]           | error
+-      | ASL [0x1234]         | error
+-      | ASL [0x12, X]        | error
+-      | ASL [0x1234, X]      | error
+-      | ASL [0x12], Y        | error
+-      | BBR0 #0x12           | error
+-      | BBR0 [0x12]          | error
+-      | BBR1 #0x12           | error
+-      | BBR1 [0x12]          | error
+-      | BBR2 #0x12           | error
+-      | BBR2 [0x12]          | error
+-      | BBR3 #0x12           | error
+-      | BBR3 [0x12]          | error
+-      | BBR4 #0x12           | error
+-      | BBR4 [0x12]          | error
+-      | BBR5 #0x12           | error
+-      | BBR5 [0x12]          | error
+-      | BBR6 #0x12           | error
+-      | BBR6 [0x12]          | error
+-      | BBR7 #0x12           | error
+-      | BBR7 [0x12]          | error
+-      | BBS0 #0x12           | error
+-      | BBS0 [0x12]          | error
+-      | BBS1 #0x12           | error
+-      | BBS1 [0x12]          | error
+-      | BBS2 #0x12           | error
+-      | BBS2 [0x12]          | error
+-      | BBS3 #0x12           | error
+-      | BBS3 [0x12]          | error
+-      | BBS4 #0x12           | error
+-      | BBS4 [0x12]          | error
+-      | BBS5 #0x12           | error
+-      | BBS5 [0x12]          | error
+-      | BBS6 #0x12           | error
+-      | BBS6 [0x12]          | error
+-      | BBS7 #0x12           | error
+-      | BBS7 [0x12]          | error
+-      | BCC #0x12            | error
+-      | BCC [0x12]           | error
+-      | BCS #0x12            | error
+-      | BCS [0x12]           | error
+-      | BEQ #0x12            | error
+-      | BEQ [0x12]           | error
+-      | BIT                  | error
+-      | BIT A                | error
+-      | BIT 0x12, Y          | error
+-      | BIT 0x1234, Y        | error
+-      | BIT [0x12]           | error
+-      | BIT [0x1234]         | error
+-      | BIT [0x12, X]        | error
+-      | BIT [0x1234, X]      | error
+-      | BIT [0x12], Y        | error
+-      | BMI #0x12            | error
+-      | BMI [0x12]           | error
+-      | BNE #0x12            | error
+-      | BNE [0x12]           | error
+-      | BPL #0x12            | error
+-      | BPL [0x12]           | error
+-      | BRA #0x12            | error
+-      | BRA [0x12]           | error
+-      | BRK A                | error
+-      | BRK #0x12            | error
+-      | BRK 0x12             | error
+-      | BRK 0x12, X          | error
+-      | BRK 0x12, Y          | error
+-      | BRK 0x1234           | error
+-      | BRK 0x1234, X        | error
+-      | BRK 0x1234, Y        | error
+-      | BRK [0x12]           | error
+-      | BRK [0x1234]         | error
+-      | BRK [0x12, X]        | error
+-      | BRK [0x1234, X]      | error
+-      | BRK [0x12], Y        | error
+-      | BVC #0x12            | error
+-      | BVC [0x12]           | error
+-      | BVS #0x12            | error
+-      | BVS [0x12]           | error
+-      | CLC A                | error
+-      | CLC #0x12            | error
+-      | CLC 0x12             | error
+-      | CLC 0x12, X          | error
+-      | CLC 0x12, Y          | error
+-      | CLC 0x1234           | error
+-      | CLC 0x1234, X        | error
+-      | CLC 0x1234, Y        | error
+-      | CLC [0x12]           | error
+-      | CLC [0x1234]         | error
+-      | CLC [0x12, X]        | error
+-      | CLC [0x1234, X]      | error
+-      | CLC [0x12], Y        | error
+-      | CLD A                | error
+-      | CLD #0x12            | error
+-      | CLD 0x12             | error
+-      | CLD 0x12, X          | error
+-      | CLD 0x12, Y          | error
+-      | CLD 0x1234           | error
+-      | CLD 0x1234, X        | error
+-      | CLD 0x1234, Y        | error
+-      | CLD [0x12]           | error
+-      | CLD [0x1234]         | error
+-      | CLD [0x12, X]        | error
+-      | CLD [0x1234, X]      | error
+-      | CLD [0x12], Y        | error
+-      | CLI A                | error
+-      | CLI #0x12            | error
+-      | CLI 0x12             | error
+-      | CLI 0x12, X          | error
+-      | CLI 0x12, Y          | error
+-      | CLI 0x1234           | error
+-      | CLI 0x1234, X        | error
+-      | CLI 0x1234, Y        | error
+-      | CLI [0x12]           | error
+-      | CLI [0x1234]         | error
+-      | CLI [0x12, X]        | error
+-      | CLI [0x1234, X]      | error
+-      | CLI [0x12], Y        | error
+-      | CLV A                | error
+-      | CLV #0x12            | error
+-      | CLV 0x12             | error
+-      | CLV 0x12, X          | error
+-      | CLV 0x12, Y          | error
+-      | CLV 0x1234           | error
+-      | CLV 0x1234, X        | error
+-      | CLV 0x1234, Y        | error
+-      | CLV [0x12]           | error
+-      | CLV [0x1234]         | error
+-      | CLV [0x12, X]        | error
+-      | CLV [0x1234, X]      | error
+-      | CLV [0x12], Y        | error
+-      | CMP                  | error
+-      | CMP A                | error
+-      | CMP [0x1234]         | error
+-      | CMP [0x1234, X]      | error
+-      | CPX                  | error
+-      | CPX A                | error
+-      | CPX 0x12, X          | error
+-      | CPX 0x12, Y          | error
+-      | CPX 0x1234, X        | error
+-      | CPX 0x1234, Y        | error
+-      | CPX [0x12]           | error
+-      | CPX [0x1234]         | error
+-      | CPX [0x12, X]        | error
+-      | CPX [0x1234, X]      | error
+-      | CPX [0x12], Y        | error
+-      | CPY                  | error
+-      | CPY A                | error
+-      | CPY 0x12, X          | error
+-      | CPY 0x12, Y          | error
+-      | CPY 0x1234, X        | error
+-      | CPY 0x1234, Y        | error
+-      | CPY [0x12]           | error
+-      | CPY [0x1234]         | error
+-      | CPY [0x12, X]        | error
+-      | CPY [0x1234, X]      | error
+-      | CPY [0x12], Y        | error
+-      | DEC #0x12            | error
+-      | DEC 0x12, Y          | error
+-      | DEC 0x1234, Y        | error
+-      | DEC [0x12]           | error
+-      | DEC [0x1234]         | error
+-      | DEC [0x12, X]        | error
+-      | DEC [0x1234, X]      | error
+-      | DEC [0x12], Y        | error
+-      | DEX A                | error
+-      | DEX #0x12            | error
+-      | DEX 0x12             | error
+-      | DEX 0x12, X          | error
+-      | DEX 0x12, Y          | error
+-      | DEX 0x1234           | error
+-      | DEX 0x1234, X        | error
+-      | DEX 0x1234, Y        | error
+-      | DEX [0x12]           | error
+-      | DEX [0x1234]         | error
+-      | DEX [0x12, X]        | error
+-      | DEX [0x1234, X]      | error
+-      | DEX [0x12], Y        | error
+-      | DEY A                | error
+-      | DEY #0x12            | error
+-      | DEY 0x12             | error
+-      | DEY 0x12, X          | error
+-      | DEY 0x12, Y          | error
+-      | DEY 0x1234           | error
+-      | DEY 0x1234, X        | error
+-      | DEY 0x1234, Y        | error
+-      | DEY [0x12]           | error
+-      | DEY [0x1234]         | error
+-      | DEY [0x12, X]        | error
+-      | DEY [0x1234, X]      | error
+-      | DEY [0x12], Y        | error
+-      | EOR                  | error
+-      | EOR A                | error
+-      | EOR [0x1234]         | error
+-      | EOR [0x1234, X]      | error
+-      | INC #0x12            | error
+-      | INC 0x12, Y          | error
+-      | INC 0x1234, Y        | error
+-      | INC [0x12]           | error
+-      | INC [0x1234]         | error
+-      | INC [0x12, X]        | error
+-      | INC [0x1234, X]      | error
+-      | INC [0x12], Y        | error
+-      | INX A                | error
+-      | INX #0x12            | error
+-      | INX 0x12             | error
+-      | INX 0x12, X          | error
+-      | INX 0x12, Y          | error
+-      | INX 0x1234           | error
+-      | INX 0x1234, X        | error
+-      | INX 0x1234, Y        | error
+-      | INX [0x12]           | error
+-      | INX [0x1234]         | error
+-      | INX [0x12, X]        | error
+-      | INX [0x1234, X]      | error
+-      | INX [0x12], Y        | error
+-      | INY A                | error
+-      | INY #0x12            | error
+-      | INY 0x12             | error
+-      | INY 0x12, X          | error
+-      | INY 0x12, Y          | error
+-      | INY 0x1234           | error
+-      | INY 0x1234, X        | error
+-      | INY 0x1234, Y        | error
+-      | INY [0x12]           | error
+-      | INY [0x1234]         | error
+-      | INY [0x12, X]        | error
+-      | INY [0x1234, X]      | error
+-      | INY [0x12], Y        | error
+-      | JMP                  | error
+-      | JMP A                | error
+-      | JMP #0x12            | error
+-      | JMP 0x12, X          | error
+-      | JMP 0x12, Y          | error
+-      | JMP 0x1234, X        | error
+-      | JMP 0x1234, Y        | error
+-      | JMP [0x12], Y        | error
+-      | JSR                  | error
+-      | JSR A                | error
+-      | JSR #0x12            | error
+-      | JSR 0x12, X          | error
+-      | JSR 0x12, Y          | error
+-      | JSR 0x1234, X        | error
+-      | JSR 0x1234, Y        | error
+-      | JSR [0x12]           | error
+-      | JSR [0x1234]         | error
+-      | JSR [0x12, X]        | error
+-      | JSR [0x1234, X]      | error
+-      | JSR [0x12], Y        | error
+-      | LDA                  | error
+-      | LDA A                | error
+-      | LDA [0x1234]         | error
+-      | LDA [0x1234, X]      | error
+-      | LDX                  | error
+-      | LDX A                | error
+-      | LDX 0x12, X          | error
+-      | LDX 0x1234, X        | error
+-      | LDX [0x12]           | error
+-      | LDX [0x1234]         | error
+-      | LDX [0x12, X]        | error
+-      | LDX [0x1234, X]      | error
+-      | LDX [0x12], Y        | error
+-      | LDY                  | error
+-      | LDY A                | error
+-      | LDY 0x12, Y          | error
+-      | LDY 0x1234, Y        | error
+-      | LDY [0x12]           | error
+-      | LDY [0x1234]         | error
+-      | LDY [0x12, X]        | error
+-      | LDY [0x1234, X]      | error
+-      | LDY [0x12], Y        | error
+-      | LSR #0x12            | error
+-      | LSR 0x12, Y          | error
+-      | LSR 0x1234, Y        | error
+-      | LSR [0x12]           | error
+-      | LSR [0x1234]         | error
+-      | LSR [0x12, X]        | error
+-      | LSR [0x1234, X]      | error
+-      | LSR [0x12], Y        | error
+-      | NOP A                | error
+-      | NOP #0x12            | error
+-      | NOP 0x12             | error
+-      | NOP 0x12, X          | error
+-      | NOP 0x12, Y          | error
+-      | NOP 0x1234           | error
+-      | NOP 0x1234, X        | error
+-      | NOP 0x1234, Y        | error
+-      | NOP [0x12]           | error
+-      | NOP [0x1234]         | error
+-      | NOP [0x12, X]        | error
+-      | NOP [0x1234, X]      | error
+-      | NOP [0x12], Y        | error
+-      | ORA                  | error
+-      | ORA A                | error
+-      | ORA [0x1234]         | error
+-      | ORA [0x1234, X]      | error
+-      | PHA A                | error
+-      | PHA #0x12            | error
+-      | PHA 0x12             | error
+-      | PHA 0x12, X          | error
+-      | PHA 0x12, Y          | error
+-      | PHA 0x1234           | error
+-      | PHA 0x1234, X        | error
+-      | PHA 0x1234, Y        | error
+-      | PHA [0x12]           | error
+-      | PHA [0x1234]         | error
+-      | PHA [0x12, X]        | error
+-      | PHA [0x1234, X]      | error
+-      | PHA [0x12], Y        | error
+-      | PHP A                | error
+-      | PHP #0x12            | error
+-      | PHP 0x12             | error
+-      | PHP 0x12, X          | error
+-      | PHP 0x12, Y          | error
+-      | PHP 0x1234           | error
+-      | PHP 0x1234, X        | error
+-      | PHP 0x1234, Y        | error
+-      | PHP [0x12]           | error
+-      | PHP [0x1234]         | error
+-      | PHP [0x12, X]        | error
+-      | PHP [0x1234, X]      | error
+-      | PHP [0x12], Y        | error
+-      | PHX A                | error
+-      | PHX #0x12            | error
+-      | PHX 0x12             | error
+-      | PHX 0x12, X          | error
+-      | PHX 0x12, Y          | error
+-      | PHX 0x1234           | error
+-      | PHX 0x1234, X        | error
+-      | PHX 0x1234, Y        | error
+-      | PHX [0x12]           | error
+-      | PHX [0x1234]         | error
+-      | PHX [0x12, X]        | error
+-      | PHX [0x1234, X]      | error
+-      | PHX [0x12], Y        | error
+-      | PHY A                | error
+-      | PHY #0x12            | error
+-      | PHY 0x12             | error
+-      | PHY 0x12, X          | error
+-      | PHY 0x12, Y          | error
+-      | PHY 0x1234           | error
+-      | PHY 0x1234, X        | error
+-      | PHY 0x1234, Y        | error
+-      | PHY [0x12]           | error
+-      | PHY [0x1234]         | error
+-      | PHY [0x12, X]        | error
+-      | PHY [0x1234, X]      | error
+-      | PHY [0x12], Y        | error
+-      | PLA A                | error
+-      | PLA #0x12            | error
+-      | PLA 0x12             | error
+-      | PLA 0x12, X          | error
+-      | PLA 0x12, Y          | error
+-      | PLA 0x1234           | error
+-      | PLA 0x1234, X        | error
+-      | PLA 0x1234, Y        | error
+-      | PLA [0x12]           | error
+-      | PLA [0x1234]         | error
+-      | PLA [0x12, X]        | error
+-      | PLA [0x1234, X]      | error
+-      | PLA [0x12], Y        | error
+-      | PLP A                | error
+-      | PLP #0x12            | error
+-      | PLP 0x12             | error
+-      | PLP 0x12, X          | error
+-      | PLP 0x12, Y          | error
+-      | PLP 0x1234           | error
+-      | PLP 0x1234, X        | error
+-      | PLP 0x1234, Y        | error
+-      | PLP [0x12]           | error
+-      | PLP [0x1234]         | error
+-      | PLP [0x12, X]        | error
+-      | PLP [0x1234, X]      | error
+-      | PLP [0x12], Y        | error
+-      | PLX A                | error
+-      | PLX #0x12            | error
+-      | PLX 0x12             | error
+-      | PLX 0x12, X          | error
+-      | PLX 0x12, Y          | error
+-      | PLX 0x1234           | error
+-      | PLX 0x1234, X        | error
+-      | PLX 0x1234, Y        | error
+-      | PLX [0x12]           | error
+-      | PLX [0x1234]         | error
+-      | PLX [0x12, X]        | error
+-      | PLX [0x1234, X]      | error
+-      | PLX [0x12], Y        | error
+-      | PLY A                | error
+-      | PLY #0x12            | error
+-      | PLY 0x12             | error
+-      | PLY 0x12, X          | error
+-      | PLY 0x12, Y          | error
+-      | PLY 0x1234           | error
+-      | PLY 0x1234, X        | error
+-      | PLY 0x1234, Y        | error
+-      | PLY [0x12]           | error
+-      | PLY [0x1234]         | error
+-      | PLY [0x12, X]        | error
+-      | PLY [0x1234, X]      | error
+-      | PLY [0x12], Y        | error
+-      | RMB0                 | error
+-      | RMB0 A               | error
+-      | RMB0 #0x12           | error
+-      | RMB0 0x12, X         | error
+-      | RMB0 0x12, Y         | error
+-      | RMB0 0x1234          | error
+-      | RMB0 0x1234, X       | error
+-      | RMB0 0x1234, Y       | error
+-      | RMB0 [0x12]          | error
+-      | RMB0 [0x1234]        | error
+-      | RMB0 [0x12, X]       | error
+-      | RMB0 [0x1234, X]     | error
+-      | RMB0 [0x12], Y       | error
+-      | RMB1                 | error
+-      | RMB1 A               | error
+-      | RMB1 #0x12           | error
+-      | RMB1 0x12, X         | error
+-      | RMB1 0x12, Y         | error
+-      | RMB1 0x1234          | error
+-      | RMB1 0x1234, X       | error
+-      | RMB1 0x1234, Y       | error
+-      | RMB1 [0x12]          | error
+-      | RMB1 [0x1234]        | error
+-      | RMB1 [0x12, X]       | error
+-      | RMB1 [0x1234, X]     | error
+-      | RMB1 [0x12], Y       | error
+-      | RMB2                 | error
+-      | RMB2 A               | error
+-      | RMB2 #0x12           | error
+-      | RMB2 0x12, X         | error
+-      | RMB2 0x12, Y         | error
+-      | RMB2 0x1234          | error
+-      | RMB2 0x1234, X       | error
+-      | RMB2 0x1234, Y       | error
+-      | RMB2 [0x12]          | error
+-      | RMB2 [0x1234]        | error
+-      | RMB2 [0x12, X]       | error
+-      | RMB2 [0x1234, X]     | error
+-      | RMB2 [0x12], Y       | error
+-      | RMB3                 | error
+-      | RMB3 A               | error
+-      | RMB3 #0x12           | error
+-      | RMB3 0x12, X         | error
+-      | RMB3 0x12, Y         | error
+-      | RMB3 0x1234          | error
+-      | RMB3 0x1234, X       | error
+-      | RMB3 0x1234, Y       | error
+-      | RMB3 [0x12]          | error
+-      | RMB3 [0x1234]        | error
+-      | RMB3 [0x12, X]       | error
+-      | RMB3 [0x1234, X]     | error
+-      | RMB3 [0x12], Y       | error
+-      | RMB4                 | error
+-      | RMB4 A               | error
+-      | RMB4 #0x12           | error
+-      | RMB4 0x12, X         | error
+-      | RMB4 0x12, Y         | error
+-      | RMB4 0x1234          | error
+-      | RMB4 0x1234, X       | error
+-      | RMB4 0x1234, Y       | error
+-      | RMB4 [0x12]          | error
+-      | RMB4 [0x1234]        | error
+-      | RMB4 [0x12, X]       | error
+-      | RMB4 [0x1234, X]     | error
+-      | RMB4 [0x12], Y       | error
+-      | RMB5                 | error
+-      | RMB5 A               | error
+-      | RMB5 #0x12           | error
+-      | RMB5 0x12, X         | error
+-      | RMB5 0x12, Y         | error
+-      | RMB5 0x1234          | error
+-      | RMB5 0x1234, X       | error
+-      | RMB5 0x1234, Y       | error
+-      | RMB5 [0x12]          | error
+-      | RMB5 [0x1234]        | error
+-      | RMB5 [0x12, X]       | error
+-      | RMB5 [0x1234, X]     | error
+-      | RMB5 [0x12], Y       | error
+-      | RMB6                 | error
+-      | RMB6 A               | error
+-      | RMB6 #0x12           | error
+-      | RMB6 0x12, X         | error
+-      | RMB6 0x12, Y         | error
+-      | RMB6 0x1234          | error
+-      | RMB6 0x1234, X       | error
+-      | RMB6 0x1234, Y       | error
+-      | RMB6 [0x12]          | error
+-      | RMB6 [0x1234]        | error
+-      | RMB6 [0x12, X]       | error
+-      | RMB6 [0x1234, X]     | error
+-      | RMB6 [0x12], Y       | error
+-      | RMB7                 | error
+-      | RMB7 A               | error
+-      | RMB7 #0x12           | error
+-      | RMB7 0x12, X         | error
+-      | RMB7 0x12, Y         | error
+-      | RMB7 0x1234          | error
+-      | RMB7 0x1234, X       | error
+-      | RMB7 0x1234, Y       | error
+-      | RMB7 [0x12]          | error
+-      | RMB7 [0x1234]        | error
+-      | RMB7 [0x12, X]       | error
+-      | RMB7 [0x1234, X]     | error
+-      | RMB7 [0x12], Y       | error
+-      | ROL #0x12            | error
+-      | ROL 0x12, Y          | error
+-      | ROL 0x1234, Y        | error
+-      | ROL [0x12]           | error
+-      | ROL [0x1234]         | error
+-      | ROL [0x12, X]        | error
+-      | ROL [0x1234, X]      | error
+-      | ROL [0x12], Y        | error
+-      | ROR #0x12            | error
+-      | ROR 0x12, Y          | error
+-      | ROR 0x1234, Y        | error
+-      | ROR [0x12]           | error
+-      | ROR [0x1234]         | error
+-      | ROR [0x12, X]        | error
+-      | ROR [0x1234, X]      | error
+-      | ROR [0x12], Y        | error
+-      | RTI A                | error
+-      | RTI #0x12            | error
+-      | RTI 0x12             | error
+-      | RTI 0x12, X          | error
+-      | RTI 0x12, Y          | error
+-      | RTI 0x1234           | error
+-      | RTI 0x1234, X        | error
+-      | RTI 0x1234, Y        | error
+-      | RTI [0x12]           | error
+-      | RTI [0x1234]         | error
+-      | RTI [0x12, X]        | error
+-      | RTI [0x1234, X]      | error
+-      | RTI [0x12], Y        | error
+-      | RTS A                | error
+-      | RTS #0x12            | error
+-      | RTS 0x12             | error
+-      | RTS 0x12, X          | error
+-      | RTS 0x12, Y          | error
+-      | RTS 0x1234           | error
+-      | RTS 0x1234, X        | error
+-      | RTS 0x1234, Y        | error
+-      | RTS [0x12]           | error
+-      | RTS [0x1234]         | error
+-      | RTS [0x12, X]        | error
+-      | RTS [0x1234, X]      | error
+-      | RTS [0x12], Y        | error
+-      | SBC                  | error
+-      | SBC A                | error
+-      | SBC [0x1234]         | error
+-      | SBC [0x1234, X]      | error
+-      | SEC A                | error
+-      | SEC #0x12            | error
+-      | SEC 0x12             | error
+-      | SEC 0x12, X          | error
+-      | SEC 0x12, Y          | error
+-      | SEC 0x1234           | error
+-      | SEC 0x1234, X        | error
+-      | SEC 0x1234, Y        | error
+-      | SEC [0x12]           | error
+-      | SEC [0x1234]         | error
+-      | SEC [0x12, X]        | error
+-      | SEC [0x1234, X]      | error
+-      | SEC [0x12], Y        | error
+-      | SED A                | error
+-      | SED #0x12            | error
+-      | SED 0x12             | error
+-      | SED 0x12, X          | error
+-      | SED 0x12, Y          | error
+-      | SED 0x1234           | error
+-      | SED 0x1234, X        | error
+-      | SED 0x1234, Y        | error
+-      | SED [0x12]           | error
+-      | SED [0x1234]         | error
+-      | SED [0x12, X]        | error
+-      | SED [0x1234, X]      | error
+-      | SED [0x12], Y        | error
+-      | SEI A                | error
+-      | SEI #0x12            | error
+-      | SEI 0x12             | error
+-      | SEI 0x12, X          | error
+-      | SEI 0x12, Y          | error
+-      | SEI 0x1234           | error
+-      | SEI 0x1234, X        | error
+-      | SEI 0x1234, Y        | error
+-      | SEI [0x12]           | error
+-      | SEI [0x1234]         | error
+-      | SEI [0x12, X]        | error
+-      | SEI [0x1234, X]      | error
+-      | SEI [0x12], Y        | error
+-      | SMB0                 | error
+-      | SMB0 A               | error
+-      | SMB0 #0x12           | error
+-      | SMB0 0x12, X         | error
+-      | SMB0 0x12, Y         | error
+-      | SMB0 0x1234          | error
+-      | SMB0 0x1234, X       | error
+-      | SMB0 0x1234, Y       | error
+-      | SMB0 [0x12]          | error
+-      | SMB0 [0x1234]        | error
+-      | SMB0 [0x12, X]       | error
+-      | SMB0 [0x1234, X]     | error
+-      | SMB0 [0x12], Y       | error
+-      | SMB1                 | error
+-      | SMB1 A               | error
+-      | SMB1 #0x12           | error
+-      | SMB1 0x12, X         | error
+-      | SMB1 0x12, Y         | error
+-      | SMB1 0x1234          | error
+-      | SMB1 0x1234, X       | error
+-      | SMB1 0x1234, Y       | error
+-      | SMB1 [0x12]          | error
+-      | SMB1 [0x1234]        | error
+-      | SMB1 [0x12, X]       | error
+-      | SMB1 [0x1234, X]     | error
+-      | SMB1 [0x12], Y       | error
+-      | SMB2                 | error
+-      | SMB2 A               | error
+-      | SMB2 #0x12           | error
+-      | SMB2 0x12, X         | error
+-      | SMB2 0x12, Y         | error
+-      | SMB2 0x1234          | error
+-      | SMB2 0x1234, X       | error
+-      | SMB2 0x1234, Y       | error
+-      | SMB2 [0x12]          | error
+-      | SMB2 [0x1234]        | error
+-      | SMB2 [0x12, X]       | error
+-      | SMB2 [0x1234, X]     | error
+-      | SMB2 [0x12], Y       | error
+-      | SMB3                 | error
+-      | SMB3 A               | error
+-      | SMB3 #0x12           | error
+-      | SMB3 0x12, X         | error
+-      | SMB3 0x12, Y         | error
+-      | SMB3 0x1234          | error
+-      | SMB3 0x1234, X       | error
+-      | SMB3 0x1234, Y       | error
+-      | SMB3 [0x12]          | error
+-      | SMB3 [0x1234]        | error
+-      | SMB3 [0x12, X]       | error
+-      | SMB3 [0x1234, X]     | error
+-      | SMB3 [0x12], Y       | error
+-      | SMB4                 | error
+-      | SMB4 A               | error
+-      | SMB4 #0x12           | error
+-      | SMB4 0x12, X         | error
+-      | SMB4 0x12, Y         | error
+-      | SMB4 0x1234          | error
+-      | SMB4 0x1234, X       | error
+-      | SMB4 0x1234, Y       | error
+-      | SMB4 [0x12]          | error
+-      | SMB4 [0x1234]        | error
+-      | SMB4 [0x12, X]       | error
+-      | SMB4 [0x1234, X]     | error
+-      | SMB4 [0x12], Y       | error
+-      | SMB5                 | error
+-      | SMB5 A               | error
+-      | SMB5 #0x12           | error
+-      | SMB5 0x12, X         | error
+-      | SMB5 0x12, Y         | error
+-      | SMB5 0x1234          | error
+-      | SMB5 0x1234, X       | error
+-      | SMB5 0x1234, Y       | error
+-      | SMB5 [0x12]          | error
+-      | SMB5 [0x1234]        | error
+-      | SMB5 [0x12, X]       | error
+-      | SMB5 [0x1234, X]     | error
+-      | SMB5 [0x12], Y       | error
+-      | SMB6                 | error
+-      | SMB6 A               | error
+-      | SMB6 #0x12           | error
+-      | SMB6 0x12, X         | error
+-      | SMB6 0x12, Y         | error
+-      | SMB6 0x1234          | error
+-      | SMB6 0x1234, X       | error
+-      | SMB6 0x1234, Y       | error
+-      | SMB6 [0x12]          | error
+-      | SMB6 [0x1234]        | error
+-      | SMB6 [0x12, X]       | error
+-      | SMB6 [0x1234, X]     | error
+-      | SMB6 [0x12], Y       | error
+-      | SMB7                 | error
+-      | SMB7 A               | error
+-      | SMB7 #0x12           | error
+-      | SMB7 0x12, X         | error
+-      | SMB7 0x12, Y         | error
+-      | SMB7 0x1234          | error
+-      | SMB7 0x1234, X       | error
+-      | SMB7 0x1234, Y       | error
+-      | SMB7 [0x12]          | error
+-      | SMB7 [0x1234]        | error
+-      | SMB7 [0x12, X]       | error
+-      | SMB7 [0x1234, X]     | error
+-      | SMB7 [0x12], Y       | error
+-      | STA                  | error
+-      | STA A                | error
+-      | STA #0x12            | error
+-      | STA [0x1234]         | error
+-      | STA [0x1234, X]      | error
+-      | STP A                | error
+-      | STP #0x12            | error
+-      | STP 0x12             | error
+-      | STP 0x12, X          | error
+-      | STP 0x12, Y          | error
+-      | STP 0x1234           | error
+-      | STP 0x1234, X        | error
+-      | STP 0x1234, Y        | error
+-      | STP [0x12]           | error
+-      | STP [0x1234]         | error
+-      | STP [0x12, X]        | error
+-      | STP [0x1234, X]      | error
+-      | STP [0x12], Y        | error
+-      | STX                  | error
+-      | STX A                | error
+-      | STX #0x12            | error
+-      | STX 0x12, X          | error
+-      | STX 0x1234, X        | error
+-      | STX 0x1234, Y        | error
+-      | STX [0x12]           | error
+-      | STX [0x1234]         | error
+-      | STX [0x12, X]        | error
+-      | STX [0x1234, X]      | error
+-      | STX [0x12], Y        | error
+-      | STY                  | error
+-      | STY A                | error
+-      | STY #0x12            | error
+-      | STY 0x12, Y          | error
+-      | STY 0x1234, X        | error
+-      | STY 0x1234, Y        | error
+-      | STY [0x12]           | error
+-      | STY [0x1234]         | error
+-      | STY [0x12, X]        | error
+-      | STY [0x1234, X]      | error
+-      | STY [0x12], Y        | error
+-      | STZ                  | error
+-      | STZ A                | error
+-      | STZ #0x12            | error
+-      | STZ 0x12, Y          | error
+-      | STZ 0x1234, Y        | error
+-      | STZ [0x12]           | error
+-      | STZ [0x1234]         | error
+-      | STZ [0x12, X]        | error
+-      | STZ [0x1234, X]      | error
+-      | STZ [0x12], Y        | error
+-      | TAX A                | error
+-      | TAX #0x12            | error
+-      | TAX 0x12             | error
+-      | TAX 0x12, X          | error
+-      | TAX 0x12, Y          | error
+-      | TAX 0x1234           | error
+-      | TAX 0x1234, X        | error
+-      | TAX 0x1234, Y        | error
+-      | TAX [0x12]           | error
+-      | TAX [0x1234]         | error
+-      | TAX [0x12, X]        | error
+-      | TAX [0x1234, X]      | error
+-      | TAX [0x12], Y        | error
+-      | TAY A                | error
+-      | TAY #0x12            | error
+-      | TAY 0x12             | error
+-      | TAY 0x12, X          | error
+-      | TAY 0x12, Y          | error
+-      | TAY 0x1234           | error
+-      | TAY 0x1234, X        | error
+-      | TAY 0x1234, Y        | error
+-      | TAY [0x12]           | error
+-      | TAY [0x1234]         | error
+-      | TAY [0x12, X]        | error
+-      | TAY [0x1234, X]      | error
+-      | TAY [0x12], Y        | error
+-      | TRB                  | error
+-      | TRB A                | error
+-      | TRB #0x12            | error
+-      | TRB 0x12, X          | error
+-      | TRB 0x12, Y          | error
+-      | TRB 0x1234, X        | error
+-      | TRB 0x1234, Y        | error
+-      | TRB [0x12]           | error
+-      | TRB [0x1234]         | error
+-      | TRB [0x12, X]        | error
+-      | TRB [0x1234, X]      | error
+-      | TRB [0x12], Y        | error
+-      | TSB                  | error
+-      | TSB A                | error
+-      | TSB #0x12            | error
+-      | TSB 0x12, X          | error
+-      | TSB 0x12, Y          | error
+-      | TSB 0x1234, X        | error
+-      | TSB 0x1234, Y        | error
+-      | TSB [0x12]           | error
+-      | TSB [0x1234]         | error
+-      | TSB [0x12, X]        | error
+-      | TSB [0x1234, X]      | error
+-      | TSB [0x12], Y        | error
+-      | TSX A                | error
+-      | TSX #0x12            | error
+-      | TSX 0x12             | error
+-      | TSX 0x12, X          | error
+-      | TSX 0x12, Y          | error
+-      | TSX 0x1234           | error
+-      | TSX 0x1234, X        | error
+-      | TSX 0x1234, Y        | error
+-      | TSX [0x12]           | error
+-      | TSX [0x1234]         | error
+-      | TSX [0x12, X]        | error
+-      | TSX [0x1234, X]      | error
+-      | TSX [0x12], Y        | error
+-      | TXA A                | error
+-      | TXA #0x12            | error
+-      | TXA 0x12             | error
+-      | TXA 0x12, X          | error
+-      | TXA 0x12, Y          | error
+-      | TXA 0x1234           | error
+-      | TXA 0x1234, X        | error
+-      | TXA 0x1234, Y        | error
+-      | TXA [0x12]           | error
+-      | TXA [0x1234]         | error
+-      | TXA [0x12, X]        | error
+-      | TXA [0x1234, X]      | error
+-      | TXA [0x12], Y        | error
+-      | TXS A                | error
+-      | TXS #0x12            | error
+-      | TXS 0x12             | error
+-      | TXS 0x12, X          | error
+-      | TXS 0x12, Y          | error
+-      | TXS 0x1234           | error
+-      | TXS 0x1234, X        | error
+-      | TXS 0x1234, Y        | error
+-      | TXS [0x12]           | error
+-      | TXS [0x1234]         | error
+-      | TXS [0x12, X]        | error
+-      | TXS [0x1234, X]      | error
+-      | TXS [0x12], Y        | error
+-      | TYA A                | error
+-      | TYA #0x12            | error
+-      | TYA 0x12             | error
+-      | TYA 0x12, X          | error
+-      | TYA 0x12, Y          | error
+-      | TYA 0x1234           | error
+-      | TYA 0x1234, X        | error
+-      | TYA 0x1234, Y        | error
+-      | TYA [0x12]           | error
+-      | TYA [0x1234]         | error
+-      | TYA [0x12, X]        | error
+-      | TYA [0x1234, X]      | error
+-      | TYA [0x12], Y        | error
+-      | WAI A                | error
+-      | WAI #0x12            | error
+-      | WAI 0x12             | error
+-      | WAI 0x12, X          | error
+-      | WAI 0x12, Y          | error
+-      | WAI 0x1234           | error
+-      | WAI 0x1234, X        | error
+-      | WAI 0x1234, Y        | error
+-      | WAI [0x12]           | error
+-      | WAI [0x1234]         | error
+-      | WAI [0x12, X]        | error
+-      | WAI [0x1234, X]      | error
+-      | WAI [0x12], Y        | error

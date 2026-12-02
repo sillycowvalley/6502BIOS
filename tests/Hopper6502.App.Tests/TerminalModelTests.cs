@@ -1,0 +1,200 @@
+namespace Hopper6502.IdeTests;
+
+public class TerminalModelTests
+{
+    [Fact]
+    public void PrintsAndLineFeedReturnsTheCarriage()
+    {
+        var t = new TerminalModel();
+        t.Feed("HOPPER BIOS\nMEMORY\n> ");
+        Assert.Equal("HOPPER BIOS", t.RowText(0));
+        Assert.Equal("MEMORY", t.RowText(1));
+        Assert.Equal(">", t.RowText(2));
+        Assert.Equal((2, 2), (t.CursorRow, t.CursorCol));
+    }
+
+    [Fact]
+    public void CarriageReturnAndBackspace()
+    {
+        var t = new TerminalModel();
+        t.Feed("ABCD\rX\b\bZ");
+        Assert.Equal("ZBCD", t.RowText(0));
+    }
+
+    [Fact]
+    public void WrapsAtTheEdgeAndScrollsAtTheBottom()
+    {
+        var t = new TerminalModel(10, 3);
+        t.Feed("0123456789AB");
+        Assert.Equal("0123456789", t.RowText(0));
+        Assert.Equal("AB", t.RowText(1));
+        t.Feed("\nline3\nline4");
+        Assert.Equal("AB", t.RowText(0));
+        Assert.Equal("line3", t.RowText(1));
+        Assert.Equal("line4", t.RowText(2));
+    }
+
+    [Fact]
+    public void TheEightyFirstCharacterWaitsToWrap()
+    {
+        var t = new TerminalModel(10, 3);
+        t.Feed("0123456789");
+        Assert.Equal(0, t.CursorRow);
+        t.Feed("\r");
+        Assert.Equal((0, 0), (t.CursorRow, t.CursorCol));
+    }
+
+    [Fact]
+    public void CursorPositioning()
+    {
+        var t = new TerminalModel();
+        t.Feed("\x1B[5;10HX");
+        Assert.Equal('X', t[4, 9].Char);
+        t.Feed("\x1B[H");
+        Assert.Equal((0, 0), (t.CursorRow, t.CursorCol));
+        t.Feed("\x1B[3B\x1B[4C\x1B[A\x1B[2D");
+        Assert.Equal((2, 2), (t.CursorRow, t.CursorCol));
+        t.Feed("\x1B[99;99H");
+        Assert.Equal((24, 79), (t.CursorRow, t.CursorCol));
+        t.Feed("\x1B[12G\x1B[7d");
+        Assert.Equal((6, 11), (t.CursorRow, t.CursorCol));
+    }
+
+    [Fact]
+    public void Erasing()
+    {
+        var t = new TerminalModel(10, 3);
+        t.Feed("AAAAAAAAAA\nBBBBBBBBBB\nCCCCCCCCCC");
+        t.Feed("\x1B[2;5H\x1B[K");
+        Assert.Equal("BBBB", t.RowText(1));
+        t.Feed("\x1B[1K");
+        Assert.Equal("", t.RowText(1));
+        t.Feed("\x1B[1;3H\x1B[J");
+        Assert.Equal("AA", t.RowText(0));
+        Assert.Equal("", t.RowText(2));
+        t.Feed("XYZ\x1B[2J");
+        Assert.Equal("", t.ScreenText());
+    }
+
+    [Fact]
+    public void BiosClearScreen()
+    {
+        var t = new TerminalModel();
+        t.Feed("junk\njunk\x1B[H\x1B[JHOPPER BIOS");
+        Assert.Equal("HOPPER BIOS", t.ScreenText());
+    }
+
+    [Fact]
+    public void ColoursBoldAndInverse()
+    {
+        var t = new TerminalModel();
+        t.Feed("\x1B[0;32;40mG\x1B[1;31mR\x1B[7mI\x1B[27;22mN\x1B[0mD\x1B[94;103mB");
+        Assert.Equal((2, 0), (t[0, 0].Foreground, t[0, 0].Background));
+        Assert.True(t[0, 1].Bold);
+        Assert.Equal(1, t[0, 1].Foreground);
+        Assert.True(t[0, 2].Inverse);
+        Assert.Equal((0, 1), t[0, 2].Colours);
+        Assert.False(t[0, 3].Inverse);
+        Assert.False(t[0, 3].Bold);
+        Assert.Equal((TerminalModel.DefaultForeground, TerminalModel.DefaultBackground), (t[0, 4].Foreground, t[0, 4].Background));
+        Assert.Equal((12, 11), (t[0, 5].Foreground, t[0, 5].Background));
+    }
+
+    [Fact]
+    public void CursorVisibilitySaveAndRestore()
+    {
+        var t = new TerminalModel();
+        t.Feed("\x1B[?25l");
+        Assert.False(t.CursorVisible);
+        t.Feed("\x1B[?25h");
+        Assert.True(t.CursorVisible);
+        t.Feed("\x1B[3;4H\x1B[s\x1B[10;10H\x1B[u");
+        Assert.Equal((2, 3), (t.CursorRow, t.CursorCol));
+        t.Feed("\x1B[5;5H\x1B" + "7\x1B[1;1H\x1B" + "8");
+        Assert.Equal((4, 4), (t.CursorRow, t.CursorCol));
+    }
+
+    [Fact]
+    public void AnswersTheCursorPositionReport()
+    {
+        var t = new TerminalModel();
+        string? reply = null;
+        t.Reply += r => reply = r;
+        t.Feed("\x1B[999;999H\x1B[6n");
+        Assert.Equal("\x1B[25;80R", reply);
+    }
+
+    [Fact]
+    public void ControlsAndUnknownSequencesDrawNothing()
+    {
+        var t = new TerminalModel();
+        t.Feed("A\x11\x13\x07\x1B[5zB\x1B(B");
+        Assert.Equal("ABB", t.RowText(0)); // ESC ( is not handled: the B after it prints
+    }
+
+    [Fact]
+    public void VersionGoesUpWithEachChange()
+    {
+        var t = new TerminalModel();
+        long v = t.Version;
+        t.Feed("x");
+        Assert.True(t.Version > v);
+    }
+
+    [Fact]
+    public void KeysAndPaste()
+    {
+        Assert.Equal("\x1B[A", TerminalModel.KeySequence(TerminalKey.Up));
+        Assert.Equal("\x1B[3~", TerminalModel.KeySequence(TerminalKey.Delete));
+        Assert.Equal("\x1B[11~", TerminalModel.KeySequence(TerminalKey.F1));
+        Assert.Equal("\r", TerminalModel.KeySequence(TerminalKey.Enter));
+        Assert.Equal((byte)0x03, TerminalModel.ControlByte('c'));
+        Assert.Null(TerminalModel.ControlByte('1'));
+        Assert.Equal("DIR\rMEM\r\tX"u8.ToArray(), TerminalModel.PasteBytes("DIR\r\nMEM\n\tX\u00e9"));
+    }
+
+    [Fact]
+    public void SelectionText()
+    {
+        var t = new TerminalModel(10, 3);
+        t.Feed("ABCDEFGHIJ\nKLMNO");
+        Assert.Equal("HIJ" + Environment.NewLine + "KL", t.Text(0, 7, 1, 1));
+        Assert.Equal("HIJ" + Environment.NewLine + "KL", t.Text(1, 1, 0, 7));
+    }
+}
+
+public class TerminalScrollbackTests
+{
+    [Fact]
+    public void LinesScrolledOffTheTopAreKept()
+    {
+        var t = new TerminalModel(10, 3);
+        t.Feed("one\ntwo\nthree\nfour\nfive");
+        Assert.Equal(new[] { "one", "two" }, t.Scrollback.Select(TerminalModel.TextOf));
+        Assert.Equal("three", t.RowText(0));
+        t.Clear();
+        Assert.Empty(t.Scrollback);
+    }
+
+    [Fact]
+    public void ScrollbackIsLimited()
+    {
+        var t = new TerminalModel(10, 3);
+        for (int i = 0; i < TerminalModel.ScrollbackLimit + 50; i++) t.Feed($"{i}\n");
+        Assert.Equal(TerminalModel.ScrollbackLimit, t.Scrollback.Count);
+        Assert.Equal("48", TerminalModel.TextOf(t.Scrollback[0]));
+    }
+
+    [Avalonia.Headless.XUnit.AvaloniaFact]
+    public void TheViewScrollsBackAndCopiesWhatItShows()
+    {
+        var view = new TerminalView { Model = new TerminalModel(10, 3) };
+        view.Model.Feed("one\ntwo\nthree\nfour\nfive");
+        view.ScrollOffset = 2;
+        Assert.Equal(string.Join(Environment.NewLine, "one", "two", "three"), view.SelectedText);
+        view.ScrollOffset = 99;
+        Assert.Equal(2, view.ScrollOffset);
+        view.ScrollOffset = 0;
+        Assert.Equal(string.Join(Environment.NewLine, "three", "four", "five"), view.SelectedText);
+    }
+}

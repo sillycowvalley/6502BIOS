@@ -1,0 +1,258 @@
+# Hopper 6502 IDE
+
+A Windows program for writing, building and debugging Hopper Assembly for the
+[Hopper 6502 SBC](Hardware.md): an editor, the assembler, and an emulator of the board with
+its serial console. Its menus and keys follow Visual Studio.
+
+![The IDE stopped at a breakpoint in an applet](Images/ide-debugging.png)
+
+## Getting it
+
+**A build to run**: on the repository's GitHub page, click **Releases** (on the right), open the
+newest release and download `Hopper6502-<version>-win-x64.zip` under **Assets**. Right-click the
+zip, choose **Extract All…**, and run `Hopper6502.exe` in the extracted folder. Nothing needs
+installing. The first time, Windows may say it protected your PC (the program is not signed):
+click **More info**, then **Run anyway**.
+
+**Making a release**: add the release notes as `Docs/ReleaseNotes/<version>.md` (for example
+`v0.1.0-alpha.2.md`) and merge them into main with GitHub Desktop. GitHub then runs the tests,
+builds the zip, checks the IDE starts, and publishes the release with that version as its tag;
+a version with a suffix (`-alpha.2`, `-beta.1`) is marked as a pre-release. The **Actions** tab
+on GitHub shows it running (the **Release** workflow). Every push and pull request also runs all
+the tests there (the **CI** workflow).
+
+**From the source**: open `Hopper6502.sln` in Visual Studio, right-click **Hopper6502** in
+Solution Explorer, choose **Set as Startup Project** and press F5.
+
+The IDE reopens the files that were open when it last closed.
+
+## The window
+
+| Part | What it shows |
+|------|---------------|
+| **Source** | One tab per open file. Click left of a line number (or press F9) for a breakpoint. |
+| **Console** | The board's serial port, 80 x 25, as a VT100 terminal. Click in it and type. |
+| **Messages** | Build errors and warnings, and what the IDE did. Double-click a message to go to its line. |
+| **Registers** | PC, A, X, Y, SP and the flags (`NV-BDIZC`, set flags in capitals), and the cycle count. |
+| **Call Stack** | The method the program is in and the methods that called it. Double-click a line to go there. |
+| **Memory** | A hex dump of 256 bytes from an address (type `0x0B00`, `$B00` or a name such as `Edit.Hopper` and press Enter; **PC** and **SP** jump to the program counter and the stack). The **Zero Page** tab lists all 256 zero page bytes with the BIOS's names for them (`ZP.ACCL` ...). |
+
+The status bar shows what the board is doing, its speed and the caret's line and column.
+Drag the bar above Messages to give the bottom panes more or less room.
+
+## Files (File menu)
+
+- **New Applet…** and **New ROM Program…** ask for a folder and a name and write a small program
+  that builds and runs as it is (F5), setting Debug → Run Mode to match. The applet prints a
+  greeting through the BIOS; the ROM program sets up the serial port itself and needs no BIOS. An
+  applet made inside the repository's `Applets` folder uses the System units there; made anywhere
+  else, the IDE first copies `Applets\System` and `Interface` into that folder (once) and says so
+  in Messages.
+- **New**, **Open…**, **Save**, **Save As…**, **Save All**, **Close** (Ctrl+F4, or middle-click a tab).
+- **Reload** (Ctrl+R) goes back to the file as saved.
+- **Recent Files** lists the last ten files opened.
+- A file saved by another editor is reloaded at once. If it also has unsaved edits in the IDE,
+  your edits are kept and Messages says so; Reload takes the file's version.
+
+## Editing (Edit menu)
+
+Undo, Redo, Cut, Copy, Paste, Select All, **Find** (Ctrl+F), **Replace** (Ctrl+H) and
+**Go To Line** (Ctrl+G).
+
+**Go To Definition** (F12, or Ctrl+click) opens the declaration of the name under the caret:
+`Print.String` opens the Print unit at its `String()` method, `ZP.ACCL` the constant,
+`ErrorID.OverwriteWarning` the enum member, and a bare name its method, constant or label.
+On a `uses "System/Print"` line it opens that unit.
+
+Hopper Assembly is coloured as Visual Studio colours C#: comments green, strings and characters
+dark red, numbers green, keywords blue, mnemonics dark blue, `if` conditions (`Z`, `NC` ...)
+purple, registers brown, `#define` and the other directives grey, types teal.
+
+## Building (Build menu)
+
+**Build** (F7) assembles the program and lists errors and warnings in Messages; the first error
+is opened and its line marked. Unsaved edits are built: there is no need to save first.
+
+The program built is the file in the active tab if its first word is `program`. When the active
+tab is a unit, the IDE builds the program the unit was opened from (through F12 or a message), or
+else the program built last.
+
+**Save .hex on Build**, **Save .bin on Build** and **Save .lst on Build** write `Name.hex` (Intel
+HEX, what the BIOS `HEX` command takes), `Name.bin` (the bytes of the image) and `Name.lst` (the
+listing) beside the program after each good build.
+
+**View → Listing** (Ctrl+L) shows the last build's listing in a read-only tab: each method with
+its addresses, bytes and source lines, then the data, the vectors and the symbols. Each build
+refreshes it. Double-click a line of code to go to its source line; Ctrl+F4 or a middle-click on
+the tab closes it.
+
+## Running (Debug menu)
+
+| Command | Key | Does |
+|---------|-----|------|
+| Start Debugging / Continue | F5 | Builds, starts the board and stops at breakpoints; when stopped, carries on. |
+| Start Without Debugging | Ctrl+F5 | Builds and runs, ignoring breakpoints. |
+| Stop Debugging | Shift+F5 | Stops the board. |
+| Restart | Ctrl+Shift+F5 | Stops and starts again. |
+| Break All | Ctrl+Alt+Break | Stops the running program where it is. |
+
+**Run Mode** says what the program is:
+
+- **ROM program**: the program is a ROM, such as the BIOS itself. Its image is put in ROM, the
+  board is reset and it runs from the reset vector.
+- **BIOS applet**: the program is an applet (`#define HOPPER_BIOS_APPLET`). The IDE boots the
+  BIOS, types `HEX NAME` at its prompt, sends the applet's Intel HEX, then types the name to run
+  it, as you would at a real terminal. A blank EEPROM is formatted first. You see it all in the
+  Console. The applet stays on the emulated EEPROM, so after it ends you can run it again by name.
+
+**Applet Arguments…** sets what is typed after the applet's name when the IDE runs it, kept for
+each program: `HELLO` makes the IDE type `VM HELLO`, `HELLO.C` makes it type `CC HELLO.C`.
+
+Applets run on the repository's new BIOS (`BIOS/BIOS.asm`, 8K at 0xE000, so the board has 56K of
+RAM) unless **Tools → BIOS for Applets…** chooses another: a BIOS `.asm` (assembled by
+the IDE, so you can debug into the BIOS too) or a `.hex`. **Use the Repository BIOS** goes back to
+the repository's own: `BIOS/BIOS.asm` (or, in a checkout without it, the original Hopper BIOS in
+`tests/TestData/Kernel`). Every applet, sample and tool is tested on both BIOSes.
+
+The board runs at its real 8 MHz. **Full Speed** runs it as fast as the PC can (uploads always go
+at full speed). **RAM** is **Automatic** unless you choose otherwise: as the board's CPLD
+images do it, a ROM at 0xE000 (the 8K BIOS) gets 56K of RAM, one at 0xC000 (the 16K Universal BIOS)
+48K, anything else 32K. Choosing 32K, 48K or 56K overrides that (the IDE uses less if the ROM would
+not fit above it). The status bar shows the board's RAM and ROM while it runs. **Press Reset** and **Press NMI** are the board's buttons (the
+BIOS takes NMI as a break, like Ctrl+C); **Power Cycle** switches it off and on (RAM cleared, ROM
+and EEPROM kept).
+
+### Profiling
+
+**Debug → Profile** counts the emulated CPU cycles spent in each method while the program runs,
+and opens the **Profile** window: a table of each method's calls, cycles and share of the total,
+refreshed twice a second. Click a heading to sort by it (cycles, most first, to begin with).
+Code the optimiser copied into a caller in place of a call has a row of its own, such as
+`Shared.IncIDX (inlined in Edit.Hopper)`. The BIOS's methods are counted too when the BIOS was
+built from source (Tools → BIOS for Applets is an `.asm`); cycles in code no build knows go to
+`(other code)`. **Reset** starts the count again (to measure one command, say), and **Copy** puts
+the table on the clipboard, ready to paste into a spreadsheet. Untick Profile to stop counting;
+the window keeps the last figures. Profiling slows the emulator a little, not the emulated board:
+the cycle counts are exact.
+
+### The EEPROM
+
+**Tools → Copy File to Board…** saves a file from the PC on the emulated EEPROM, so applets have
+input: a C source for CC, a source for VASM, a program for VM. Start the board first and let the
+BIOS reach its `>` prompt. The IDE then uploads the small `RECEIVE` applet
+(`Applets/Tools/receive.asm`), types `RECEIVE NAME` and sends the file, all of which you see in the
+Console. The name on the board is the file's own, upper case, letters and digits, with one `.` and
+at most 13 characters (`hello.c` becomes `HELLO.C`), and at most 32,767 bytes long. `DIR` at the
+prompt lists it.
+
+**Tools → Board Files…** lists the files on the EEPROM without typing `DIR`: the running board's,
+or the image file's when the board is stopped, refreshed every second. **Copy to Board…** does the
+same as Copy File to Board; **Save to PC…** saves the selected file on this PC (to look at what
+CC, VASM or Capture wrote, say). It reads both the original BIOS's file system and the new
+BIOS's (which starts with the signature `HF1`), and says which it found.
+
+### Using the applets
+
+With Copy File to Board, the applet toolchains run on the emulated board as on the real one:
+
+| To | Copy to the board | Then type at the prompt |
+|----|-------------------|-------------------------|
+| Compile and run C | `Applets\C\Samples\hello.c` (becomes `HELLO.C`) | `CC HELLO`, then `HELLO` |
+| Assemble and run a VM program | `Applets\VM\Samples\Hello.vma` | `VASM HELLO`, then `VM HELLO` (or just `HELLO`) |
+| Edit a file | any text file | `EDIT NAME.TXT` (Ctrl+K D saves and exits) |
+
+CC, VASM and VM must be on the board first: open `Applets\C\CC.asm` (or `vasm.asm`, `VM.asm`) and
+press Ctrl+F5 once; the IDE uploads it, and it stays on the EEPROM. Each sample and tool in
+`Applets\C` and `Applets\VM` is checked this way by the tests.
+
+The emulated 24AA512 is kept in a file between runs (`%AppData%\Hopper6502\EEPROM.bin` unless
+**Tools → EEPROM Image File…** chooses another), so files saved by the BIOS or by applets are
+there next time. **Erase EEPROM…** wipes it.
+
+## Debugging
+
+| Command | Key |
+|---------|-----|
+| Step Into | F11 |
+| Step Over | F10 |
+| Step Out | Shift+F11 |
+| Run To Cursor | Ctrl+F10 |
+| Toggle Breakpoint | F9 |
+| Delete All Breakpoints | Ctrl+Shift+F9 |
+| Go To Definition | F12 |
+
+- Breakpoints are on source lines. One on a blank line or a comment moves to the next line with
+  code. They are kept between runs of the IDE, and can be set in any file the build uses,
+  including the BIOS's files when an applet runs on a BIOS built from source.
+- Steps go by source line. Step Over runs a method call whole; Step Out runs to the return from
+  the current method. The BIOS's 1 ms timer interrupt is always stepped over.
+- F10 or F11 when nothing is running starts the program and stops at its first line.
+- Where the program stopped is shown by a yellow arrow and a yellow line; its file is opened if it
+  is not open (a BIOS file, say).
+
+## The console
+
+Click in the Console and type: keys go to the board's serial port at 57600 baud. Enter sends CR,
+the arrows, Home, End, Insert, Delete, Page Up, Page Down and F1 to F12 send the VT100 sequences
+the EDIT applet reads, and Ctrl+letter sends the control character (Ctrl+C breaks).
+
+While the Console has the keyboard and the board is running, the only keys the IDE keeps are
+Shift+F5 (stop), Ctrl+Shift+F5 (restart) and Ctrl+Alt+Break.
+
+Lines that scroll off the top are kept (the last 1000): turn the mouse wheel, or press
+Shift+Page Up and Shift+Page Down, to read them; a note at the top right says how far back you
+are, and typing returns to the live screen.
+
+Drag to select; **Ctrl+Shift+C** copies the selection (or the whole screen when nothing is
+selected) and **Ctrl+Shift+V** pastes. Pasted text goes at the serial port's pace and waits while
+the BIOS has sent XOFF. The right-click menu has Copy, Paste and Clear.
+
+![The EDIT applet in the console](Images/ide-edit-applet.png)
+
+## Quick Reference
+
+**Help → Quick Reference** (F1) shows the Hopper Assembly language (`Docs\Assembler.md`) and the
+BIOS system calls (`Docs\API.md`) in a window: contents on the left, the pages on the right, and a
+Find box. F1 in the editor opens it at the word under the cursor: a system call (`PrintString`, or
+the applet's `Print.String`), a keyword (`switch`, `loop`), or a mnemonic (the Instructions
+section).
+
+## View and settings
+
+**View → Dark Mode** switches to the dark version of the look.
+
+![Dark mode](Images/ide-dark.png)
+
+The window's place and size, the open files, recent files, breakpoints, the BIOS and EEPROM
+files and the menu choices are saved in `%AppData%\Hopper6502\Settings.json`
+(**Tools → Open Settings Folder**).
+
+## Things to check on Windows
+
+The tests run the IDE headless on Linux; these need a person at a Windows PC:
+
+1. **Start-up**: the splash shows, then the window opens where it was last time (move and resize it,
+   close, reopen). Maximised stays maximised.
+2. **Files**: File → Open, Save As and Recent Files use the Windows dialogs and remember the folder.
+   Edit a file in Notepad and save it while it is open in the IDE: the IDE reloads it.
+3. **Keys**: F5, Ctrl+F5, Shift+F5, F7, F9, F10, F11, Shift+F11, Ctrl+F10, F12 and Ctrl+Alt+Break
+   do what the Debug menu says. Click in the Console while a program runs and press the arrows and
+   F1: they go to the board, not the IDE.
+4. **Speed**: run the BIOS (Ctrl+F5) and watch the status bar: about 8.00 MHz. Run NRL (Applets\NRL.asm)
+   and compare its milliseconds with the real board's. Tick Debug → Full Speed: the MHz figure jumps.
+5. **Clipboard**: Ctrl+Shift+C in the Console copies the screen; paste a few lines of text with
+   Ctrl+Shift+V at the BIOS prompt and see them arrive at the serial port's pace.
+6. **Dark Mode**: View → Dark Mode switches every pane, the editor and the menus; it stays on after a restart.
+7. **Board Files**: Save to PC writes the file where the dialog says.
+8. **A release zip**: extract it to a folder without the repository, run Hopper6502.exe, open
+   Applets\Editor\edit.asm and press Ctrl+F5: EDIT appears in the Console (the IDE found the BIOS in
+   the zip's Kernel folder).
+
+## Open issues
+
+- Breakpoints follow lines added or deleted above them while editing; when a file is reloaded
+  (Reload, or a save by another editor) they keep their line numbers.
+- The BIOS's `DIR` on a never-formatted (all 0xFF) EEPROM does not come back. The IDE formats a
+  blank EEPROM before uploading an applet; in ROM mode, `FORMAT` it first.
+- Applets are uploaded under their program name, upper case, at most 8 letters and digits.
+- Copy File to Board needs the BIOS at its prompt: if an applet is running, it gets the typing.

@@ -19,4 +19,19 @@ The shell prints the message and clears `LastError` after each command.
 | `0x30` | `DivisionByZero` | DIVISION BY ZERO |
 | `0x31` | `NumericOverflow` | NUMERIC OVERFLOW |
 
-IDs `0x32`-`0x3E` are message strings used by the shell, not errors.
+Where they come from:
+
+| Code | Raised by |
+|------|-----------|
+| `InvalidSystemCall` | An ID above `0x37` |
+| `FileNotFound` | FileStartLoad, FileDelete, FOpen `"r"`, the shell for an unknown command |
+| `FilenameExpected`, `FilenameTooLong`, `IllegalFilename` | Any file call given a bad name; the shell (`DEL`, `HEX` without a name) |
+| `DirectoryFull` | FileStartSave of a new file when all 32 entries are used |
+| `EEPROMFull` | FileAppendStream / FPutC / FWrite with no free sector, or past 32767 bytes |
+| `EEPROMError` | No EEPROM, no file system on it, or the chip stops answering |
+| `OutOfMemory` | MemAllocate; the shell when a program does not fit in RAM |
+| `HeapCorrupt` | MemFree of something that is not an allocated block |
+| `DivisionByZero` | LongDiv, LongMod |
+| `NumericOverflow` | PinMode / PinRead / PinWrite with a pin above 15; FloatToLong out of range |
+
+The shell prints other codes as `ERROR xx`.

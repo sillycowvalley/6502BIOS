@@ -10,7 +10,7 @@ repository (`Source/Projects/6502SBC/rev12` and `.../CPLD`).
 
 | Part | Function | Notes |
 |------|----------|-------|
-| WDC 65C02S | CPU | Use the `65C02S` BIOS. Any other 65C02 (no `RMB`/`SMB`/`BBR`/`BBS`): use the `Universal` BIOS. |
+| WDC 65C02S | CPU | The BIOS uses only the plain 65C02 instructions, so any 65C02 works. |
 | AS6C1008 (128K) or 62256 (32K) | SRAM | 70 ns or faster. Use the 128K part for 48K or 56K of RAM (32-pin socket). |
 | AT28C256 | Parallel EEPROM | Holds the BIOS. 150 ns or faster. |
 | GAL20V8B-25LP or ATF22V10C | Address decoding | GAL20V8 recommended for 8 MHz (the ATF22V10C has been unreliable above 4 MHz). |
@@ -50,15 +50,11 @@ sits at the top of memory.
 | **RAM** | 32K | 48K | 56K |
 | **ROM window** | 32K | 16K | 8K |
 
-Which BIOS fits which CPLD image:
+The BIOS (`BIOS/BIOS.asm`) is an 8K image at `0xE000`, so it works with all three images;
+56K gives the most heap.
 
-| BIOS | ROM start | Works with |
-|------|-----------|------------|
-| `65C02S/Hopper6502SBC/BIOS.hex` (8K) | `0xE000` | all three; 56K gives the most heap |
-| `Universal/Hopper6502SBC/BIOS.hex` (16K) | `0xC000` | default or 48K |
-
-The 48K and 56K images need the 128K SRAM. With 48K of RAM the BIOS reports about
-46K bytes free at boot (user memory starts at `0x0B00`).
+The 48K and 56K images need the 128K SRAM. Free memory at boot (user memory starts at
+`0x0B00`): 29950 bytes with 32K, 46334 with 48K, 54526 with 56K.
 
 ## Serial port
 
@@ -70,7 +66,8 @@ The 48K and 56K images need the 128K SRAM. With 48K of RAM the BIOS reports abou
 | Terminal | VT100; enable "implicit CR in every LF"; 80x25 or larger for the editor |
 | Connector | FTDI 6-pin header (5 V TTL-232R-5V), plus Velleman and Waveshare FTDI-board headers |
 
-Receive is interrupt driven. The BIOS sends XOFF when 240 of its 256 buffer bytes are full.
+Receive is interrupt driven. The BIOS sends XOFF when 240 of its 256 buffer bytes are full
+and XON when fewer than 64 are.
 A `TERATERM.INI` with these settings is in `Kernel/Binaries` in the Hopper repository.
 
 ## GPIO and I2C
