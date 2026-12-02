@@ -4,26 +4,29 @@ Decisions made while the maintainer was away, to approve or reverse. Each says w
 decided, why, and how hard it is to undo. Once approved, the decision moves into CLAUDE.md
 or the docs and leaves this list.
 
-## Status at 11:25 UTC (check-in)
+## Status at 11:35 UTC
 
-- **ide-foundation** (all tests pass: 475): assembler (smaller output than Hopper's toolchain), emulator (passes Klaus Dormann's 6502 and 65C02 tests), the Avalonia IDE (editor, build, console, debugger, listing, Board Files, applet upload, Copy File to Board, release/CI workflows).
+- **ide-foundation** (all tests pass: 481): assembler (smaller output than Hopper's toolchain), emulator (passes Klaus Dormann's 6502 and 65C02 tests), the Avalonia IDE (editor, build, console, debugger, listing, profiler, Board Files, applet upload, Copy File to Board, release/CI workflows).
 - **Goal 1 met**: every applet in Applets/ builds in the IDE and runs on the emulated board under the new BIOS (EDIT edits and saves; CC compiles and runs every C sample; VASM + VM run the VM samples; the C and VM tools work; dot and NRL run).
 - **New BIOS** (`BIOS/`): 6.6 KB in an 8K ROM at 0xE000, plain 65C02, floats and C file calls included. The IDE uses it by default.
 - **Speed, old BIOS vs new** (emulated cycles at 8 MHz, tests/Hopper6502.Integration.Tests/BenchmarkTests):
 
   | Work | Old BIOS | New BIOS | Change |
   |------|---------:|---------:|-------:|
-  | Boot to prompt | 269,132 | 92,710 | −66% |
-  | DIR | 487,136 | 266,163 | −45% |
-  | MEM | 266,184 | 115,343 | −57% |
-  | FORMAT | 430,456 | 461,772 | +7% |
-  | VASM NOEL | 7,516,388 | 4,700,492 | −37% |
-  | VM NOEL | 7,830,703 | 6,759,639 | −14% |
-  | CC HELLO | 13,658,532 | 8,467,016 | −38% |
-  | run HELLO | 805,602 | 302,214 | −62% |
-  | HEX CC (serial-bound) | 91,599,608 | 91,340,380 | 0% |
+  | Boot to prompt | 269,132 | 83,232 | −69% |
+  | DIR | 487,136 | 243,779 | −50% |
+  | MEM | 266,184 | 96,815 | −64% |
+  | FORMAT | 430,456 | 429,612 | 0% (bound by the EEPROM's write cycle) |
+  | VASM NOEL | 7,516,388 | 4,627,399 | −38% |
+  | VM NOEL | 7,830,703 | 6,409,798 | −18% |
+  | CC HELLO | 13,658,532 | 8,418,411 | −38% |
+  | run HELLO | 805,602 | 301,566 | −63% |
+  | RECEIVE NOEL.VMA (serial-bound) | 9,719,379 | 8,945,140 | −8% |
+  | HEX CC (serial-bound) | 91,599,608 | 91,332,367 | 0% |
 
-- **Running**: app session (profiler), BIOS session (write path, serial). The emulator and assembler sessions are finished.
+  New BIOS: 6,885 bytes of the 8K ROM.
+
+- **Running**: app session (applet tests on both BIOSes, templates, help). BIOS-side speed work has reached diminishing returns (saves are bound by the EEPROM's 5 ms page writes, loads by bit-banged I2C reads); next is applet-side speed. The emulator and assembler sessions are finished.
 
 ## Process
 
@@ -78,3 +81,6 @@ Decisions made during the night are added below.
 | O19 | Merged the BIOS session's next chunk: two hardware bugs found by its own review fixed (GPIO PinWrite on port B could set the I2C output bits and break the EEPROM bus; FileExists/FileDir during a save could corrupt the file system), BIOS cycle benchmarks that fail on a >10% regression, and faster EEPROM reads and heap clearing (applet loads and compiles ~22% fewer cycles; table in Docs/BIOS.md). | Measured speed work; keeps the 8K limit (a test fails if the BIOS stops fitting). | Revert the merge. |
 | O20 | Merged the app session's support for both EEPROM layouts (Board Files detects the new BIOS's "HF1" layout or the old one) and an uploader that works with both BIOSes (the new BIOS's HEX command prints nothing until done, so the IDE deletes any old copy first and judges success from the prompt). | The IDE must work with the new BIOS, its default. | Revert the merge. |
 | O21 | Merged the BIOS session's benchmarks (now run on both BIOSes) and a fix: HEX over an existing file failed with ILLEGAL FILENAME after the Y/N question. The new BIOS's HEX now prints "SEND HEX:" when ready. Its MEM says "BYTES FREE". | Correctness done; speed measured (table above). | Revert the merge. |
+| O22 | Merged the BIOS's last speed chunk (unrolled EEPROM byte writes −4.7% on saves; a fast 32-bit divide for divisors < 256, DIR −19%). BIOS 6,859 bytes. The I2C clock-high time is ≥ 1.1 µs everywhere (24AA512 needs 0.6 µs). BIOS speed work stops here; the BIOS session moves on to making the applets themselves faster (VM interpreter, CC), measured the same way. | Further BIOS gains need more ROM; the applets are where the remaining time goes. | - |
+| O23 | Merged the profiler (Debug → Profile: cycles and calls per method, inlined code shown as "X (inlined in Y)", 10–20% emulator overhead). Next for the app session, then it stops: run the applet workflow tests on both BIOSes; File → New Applet / New ROM Program templates; a Help → Quick Reference window (language summary and system calls, from Docs/). | Makes the IDE usable for writing new applets, which is the point once the old ones run. | - |
+| O24 | Merged the BIOS's final speed chunk (unrolled LongAdd/LongSub: VM NOEL −5%; FORMAT no longer slower than the old BIOS). BIOS speed work is finished (remaining ideas < 3% each); the table in the status section is final for the BIOS. | Diminishing returns. | - |

@@ -3,7 +3,7 @@
 The BIOS in `BIOS/` is written in Hopper Assembly for the plain 65C02 instruction set
 (`CPU_65C02`: no Rockwell `RMB`/`SMB`/`BBR`/`BBS`), so one image runs on any 65C02.
 It assembles with this repository's assembler (`Assembler.Assemble("BIOS/BIOS.asm")`)
-into an **8K ROM at `0xE000`** (`ROM_8K`): about 6650 bytes of code and data, about 1500 bytes
+into an **8K ROM at `0xE000`** (`ROM_8K`): about 6900 bytes of code and data, about 1300 bytes
 free below the vectors (a test fails if it stops fitting). It works with all three CPLD images (32K, 48K and 56K of RAM);
 56K gives the most room.
 
@@ -193,24 +193,26 @@ stress, timer accuracy in emulated cycles, floats against .NET, Ctrl-C and NMI).
 
 `BenchmarkTests` measures emulated CPU cycles (8 MHz, exact and repeatable) from a
 command's Enter to the next prompt, and fails if a figure grows by more than 10%.
-"Before" is the first working BIOS; "after" adds the unrolled EEPROM bit-read loop (the
-extra clock-high `NOP` kept only where SCL is released and pulled straight back low, and the
-byte read inlined into the sector loop) and page-at-a-time clearing of allocated memory.
+"Before" is the first working BIOS; "after" is this one, with: the EEPROM bit loops unrolled
+(the extra clock-high `NOP` kept only where SCL is released and pulled straight back low)
+and the byte read inlined into the sector loop; allocated memory cleared a page at a time;
+a fast path in the 32-bit division for divisors below 256 (decimal printing, most C
+divisions); and LongAdd / LongSub unrolled (the VM adds in its inner loops). The current assembler's optimiser also contributes.
 
 | Work | Before | After | Change |
 |------|-------:|------:|-------:|
-| `DIR` (9 files) | 411,565 | 345,417 | -16% |
-| Load `CC.COM` (24.9 KB) | 10,003,972 | 7,814,206 | -22% |
-| Save 32 sectors (`SYSTEST FILL`) | 8,317,059 | 7,794,409 | -6% |
-| `CC HELLO` (compile `hello.c`) | 11,640,865 | 9,135,339 | -22% |
-| Run the compiled `HELLO` | 383,710 | 296,972 | -23% |
-| `VASM HELLO` | 4,481,866 | 3,483,477 | -22% |
-| `HELLO.BIN` through `VM.COM` | 2,113,994 | 1,622,467 | -23% |
-| `SYSTEST MATH` (Long maths) | 2,244,161 | 1,831,544 | -18% |
-| `SYSTEST HEAP` (heap stress) | 122,249,725 | 98,056,453 | -20% |
-| `EDIT`: open a 1.6 KB file | 8,108,061 | 6,731,561 | -17% |
-| `EDIT`: `^K D` save and exit | 2,896,530 | 2,898,161 | 0% |
-| `HEX` upload of SYSTEST (11032 characters) | 18,104,946 | 17,968,928 | -1% |
+| `DIR` (9 files) | 411,565 | 276,998 | -33% |
+| Load `CC.COM` (24.9 KB) | 10,003,972 | 7,208,670 | -28% |
+| Save 32 sectors (`SYSTEST FILL`) | 8,317,059 | 7,274,973 | -13% |
+| `CC HELLO` (compile `hello.c`) | 11,640,865 | 8,449,994 | -27% |
+| Run the compiled `HELLO` | 383,710 | 295,211 | -23% |
+| `VASM HELLO` | 4,481,866 | 3,293,002 | -27% |
+| `HELLO.BIN` through `VM.COM` | 2,113,994 | 1,610,145 | -24% |
+| `SYSTEST MATH` (Long maths) | 2,244,161 | 1,767,131 | -21% |
+| `SYSTEST HEAP` (heap stress) | 122,249,725 | 96,464,759 | -21% |
+| `EDIT`: open a 1.6 KB file | 8,108,061 | 6,614,231 | -18% |
+| `EDIT`: `^K D` save and exit | 2,896,530 | 2,945,309 | +2% |
+| `HEX` upload of SYSTEST | 18,104,946 | 15,840,982 | -13% |
 
 `tests/Hopper6502.Integration.Tests` `BenchmarkTests` runs the same session on the original
 BIOS (`tests/TestData/Kernel/BIOS.asm`) and this one (cycles from typing the command to the
@@ -218,17 +220,17 @@ next prompt; HEX and RECEIVE are mostly paced by the 57600-baud line):
 
 | Step | Original BIOS | This BIOS |
 |------|--------------:|----------:|
-| Boot to prompt | 269,132 | 92,710 |
-| `FORMAT` | 430,456 | 461,772 |
-| `DIR` | 487,136 | 266,163 |
-| `MEM` | 266,184 | 115,343 |
-| `HEX VASM` (5290 B) | 21,982,696 | 21,732,392 |
-| `HEX CC` (23106 B) | 91,599,608 | 91,340,380 |
-| `RECEIVE NOEL.VMA` | 9,719,379 | 8,977,082 |
-| `VASM NOEL` | 7,516,388 | 4,700,492 |
-| `VM NOEL` | 7,830,703 | 6,759,639 |
-| `CC HELLO` | 13,658,532 | 8,467,016 |
-| `HELLO` | 805,602 | 302,214 |
+| Boot to prompt | 269,132 | 83,232 |
+| `FORMAT` | 430,456 | 429,612 |
+| `DIR` | 487,136 | 243,779 |
+| `MEM` | 266,184 | 96,815 |
+| `HEX VASM` (5290 B) | 21,982,696 | 21,724,370 |
+| `HEX CC` (23106 B) | 91,599,608 | 91,332,367 |
+| `RECEIVE NOEL.VMA` | 9,719,379 | 8,945,140 |
+| `VASM NOEL` | 7,516,388 | 4,627,399 |
+| `VM NOEL` | 7,830,703 | 6,409,798 |
+| `CC HELLO` | 13,658,532 | 8,418,411 |
+| `HELLO` | 805,602 | 301,566 |
 
 Most work is dominated by loading programs and files: an EEPROM sector read now costs
 about 70,000 cycles (8.8 ms). Saving is bound by the chip's 5 ms write cycle per 128-byte

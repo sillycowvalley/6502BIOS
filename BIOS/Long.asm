@@ -6,32 +6,38 @@ unit Long
     // NEXT = NEXT + TOP
     Add()
     {
-        CLC
-        LDX #0xFC                       // zp,X wraps: NEXT0+4+0xFC = NEXT0
-        loop
-        {
-            LDA ZP.NEXT0+4, X
-            ADC ZP.TOP0+4, X
-            STA ZP.NEXT0+4, X
-            INX
-            if (Z) { break; }
-        }
+        CLC                             // unrolled: the VM adds in its inner loops
+        LDA ZP.NEXT0
+        ADC ZP.TOP0
+        STA ZP.NEXT0
+        LDA ZP.NEXT1
+        ADC ZP.TOP1
+        STA ZP.NEXT1
+        LDA ZP.NEXT2
+        ADC ZP.TOP2
+        STA ZP.NEXT2
+        LDA ZP.NEXT3
+        ADC ZP.TOP3
+        STA ZP.NEXT3
         SEC
     }
 
     // NEXT = NEXT - TOP
     Sub()
     {
-        SEC
-        LDX #0xFC
-        loop
-        {
-            LDA ZP.NEXT0+4, X
-            SBC ZP.TOP0+4, X
-            STA ZP.NEXT0+4, X
-            INX
-            if (Z) { break; }
-        }
+        SEC                             // unrolled: the VM adds in its inner loops
+        LDA ZP.NEXT0
+        SBC ZP.TOP0
+        STA ZP.NEXT0
+        LDA ZP.NEXT1
+        SBC ZP.TOP1
+        STA ZP.NEXT1
+        LDA ZP.NEXT2
+        SBC ZP.TOP2
+        STA ZP.NEXT2
+        LDA ZP.NEXT3
+        SBC ZP.TOP3
+        STA ZP.NEXT3
         SEC
     }
 
@@ -82,6 +88,14 @@ unit Long
     // M0..M3 = M0..M3 / M4..M7, M8..M11 = remainder (unsigned). Uses X.
     DivideUnsigned()
     {
+        LDA ZP.M5
+        ORA ZP.M6
+        ORA ZP.M7
+        if (Z)
+        {
+            divideByByte();             // decimal printing and most C divisions
+            return;
+        }
         STZ ZP.M8
         STZ ZP.M9
         STZ ZP.M10
@@ -128,6 +142,41 @@ unit Long
             DEX
             if (Z) { break; }
         }
+    }
+
+    // DivideUnsigned when the divisor is below 256: the remainder fits in A (plus C).
+    divideByByte()
+    {
+        LDA #0
+        LDX #32
+        loop
+        {
+            ASL ZP.M0
+            ROL ZP.M1
+            ROL ZP.M2
+            ROL ZP.M3
+            ROL A
+            if (C)
+            {
+                SBC ZP.M4               // 9-bit remainder: always >= the divisor (C is set)
+                INC ZP.M0
+            }
+            else
+            {
+                CMP ZP.M4
+                if (C)
+                {
+                    SBC ZP.M4
+                    INC ZP.M0
+                }
+            }
+            DEX
+            if (Z) { break; }
+        }
+        STA ZP.M8
+        STZ ZP.M9
+        STZ ZP.M10
+        STZ ZP.M11
     }
 
     // M0..M3 = |NEXT|, M4..M7 = |TOP|, divide. M13 bit 7 = sign of NEXT,
