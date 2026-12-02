@@ -5,6 +5,7 @@
   <Application.Styles>
     <SimpleTheme />
     <StyleInclude Source="avares://AvaloniaEdit/Themes/Simple/AvaloniaEdit.xaml" />
+    <StyleInclude Source="avares://Avalonia.Controls.DataGrid/Themes/Simple.xaml" />
     <StyleInclude Source="avares://Hopper6502/Styles/Win7.axaml" />
   </Application.Styles>
 </Application>

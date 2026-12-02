@@ -114,6 +114,8 @@
           <MenuItem Name="Ram48Menu" Header="_48K (ROM from 0xC000)" ToggleType="Radio" GroupName="ram" Click="OnRamChanged" />
           <MenuItem Name="Ram56Menu" Header="_56K (ROM from 0xE000)" ToggleType="Radio" GroupName="ram" Click="OnRamChanged" />
         </MenuItem>
+        <MenuItem Name="ProfileMenu" Header="Pro_file" ToggleType="CheckBox" Click="OnProfile"
+                  ToolTip.Tip="Counts the emulated cycles spent in each method while the program runs, and shows them in a table" />
         <MenuItem Name="FullSpeedMenu" Header="_Full Speed" ToggleType="CheckBox" Click="OnFullSpeed"
                   ToolTip.Tip="Runs the emulator as fast as it can; unchecked, it runs at the board's 8 MHz" />
         <Separator />

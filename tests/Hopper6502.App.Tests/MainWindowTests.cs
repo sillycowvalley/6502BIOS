@@ -212,6 +212,27 @@ public class MainWindowTests
     }
 
     [AvaloniaFact]
+    public void ProfilesTheNrlBenchmark()
+    {
+        var window = Open(RunMode.BiosApplet, Path.Combine(TestPaths.Root, "Applets", "NRL.asm"));
+        window.SetProfiling(true);
+        Assert.True(window.Start(debugging: false));
+        Pump(window, () => window.Console.ScreenText().Contains("seconds"), 120000);
+        var profile = window.ProfileWindowForTest!;
+        profile.Refresh();
+        Dispatcher.UIThread.RunJobs();
+        var rows = profile.Shown;
+        Assert.Contains(rows, r => r.Method.StartsWith("NRLBenchmark.", StringComparison.Ordinal));
+        Assert.Contains(rows, r => r.Method.StartsWith("BIOS.", StringComparison.Ordinal) || r.Method.StartsWith("Long.", StringComparison.Ordinal));
+        Assert.True(rows[0].Cycles >= rows[^1].Cycles);
+        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+        profile.CaptureRenderedFrame()?.Save(Path.Combine(ScreenshotFolder, "profile-nrl.png"));
+        window.SetProfiling(false);
+        window.StopSession();
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public void DarkMode()
     {
         string hello = HelloOnDisk();

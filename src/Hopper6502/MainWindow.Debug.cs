@@ -277,6 +277,8 @@ public partial class MainWindow
         Terminal.Model.Clear();
         Mode = debugging ? DebugMode.Debugging : DebugMode.RunningFree;
         SyncBreakpoints();
+        frozenProfile = new List<ProfileRow>();
+        if (Profiling) StartProfiler();
 
         if (stopAtEntry)
             stopAt = mode == RunMode.RomProgram
@@ -363,6 +365,7 @@ public partial class MainWindow
         if (session != null)
         {
             session.Pause();
+            if (session.Profiler != null) frozenProfile = session.ProfileRows();   // the Profile window keeps the last run's
             try
             {
                 session.SaveEeprom(Settings.EepromFile);
@@ -638,6 +641,50 @@ public partial class MainWindow
         lines.Clear();
         lines.AddRange(moved);
     }
+
+    // ---- The profiler ----
+
+    private ProfileWindow? profileWindow;
+    private List<ProfileRow> frozenProfile = new();
+
+    /// <summary>True while Debug → Profile is ticked.</summary>
+    internal bool Profiling => ProfileMenu.IsChecked;
+
+    private void OnProfile(object? sender, RoutedEventArgs e) => SetProfiling(ProfileMenu.IsChecked);
+
+    /// <summary>Starts or stops counting cycles per method, and shows the Profile window.</summary>
+    internal void SetProfiling(bool on)
+    {
+        ProfileMenu.IsChecked = on;
+        if (on)
+        {
+            StartProfiler();
+            if (profileWindow == null)
+            {
+                profileWindow = new ProfileWindow(CurrentProfile, () => { session?.ResetProfile(); frozenProfile.Clear(); });
+                profileWindow.Closed += (_, _) => profileWindow = null;
+                profileWindow.Show(this);
+            }
+            if (session == null) Report("Profiling: the cycles are counted when the program runs (F5 or Ctrl+F5).");
+        }
+        else if (session?.Profiler != null)
+        {
+            frozenProfile = session.ProfileRows();
+            session.Profiler = null;
+        }
+    }
+
+    /// <summary>A profiler for the code in the board now (the program, and the BIOS if it was built from source).</summary>
+    private void StartProfiler()
+    {
+        if (session == null || debugMap == null || session.Profiler != null) return;
+        session.Profiler = new Profiler(debugMap.Builds);
+    }
+
+    private List<ProfileRow> CurrentProfile() => session?.Profiler != null ? session.ProfileRows() : frozenProfile;
+
+    /// <summary>The Profile window, for tests.</summary>
+    internal ProfileWindow? ProfileWindowForTest => profileWindow;
 
     // ---- Run mode, speed, RAM and the board's buttons ----
 
