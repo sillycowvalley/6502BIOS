@@ -19,7 +19,9 @@ loading and saving a file, DIR, HEX upload), and optimisations must show a cycle
   no JavaScript, no leading underscore in any name.
 - The maintainer works on Windows: Visual Studio, Test Explorer, GitHub Desktop. Steps written
   for him are GUI steps, never command lines.
-- He reviews and merges into main. Work on a branch; never push to main.
+- Work on a branch and open a pull request; never push to main directly. Merge the pull request
+  as soon as Windows CI (`.github/workflows/ci.yml`) passes on it (the maintainer's standing
+  instruction); if CI fails, fix the branch first.
 - Decisions of substance are his: ask with AskUserQuestion, recommendation first.
 - Documents state current truth and open issues, never a change log.
 - Keep answers simple and direct.
