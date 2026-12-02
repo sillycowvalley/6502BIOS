@@ -18,7 +18,7 @@ debugging Hopper Assembly for it.
 - A debugger with Visual Studio's keys: F5, F9, F10, F11, Shift+F11, Ctrl+F10, registers, call
   stack, memory and zero page.
 
-How to use it: [Docs/IDE.md](Docs/IDE.md).
+How to use it: [Docs/IDE.md](Docs/IDE.md). One-page quick-reference sheets: [Docs/Infographics](Docs/Infographics/README.md).
 
 ## Download
 

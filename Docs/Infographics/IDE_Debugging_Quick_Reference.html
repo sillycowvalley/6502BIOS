@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<!--
+  IDE Debugging Quick Reference: a one-page infographic for the Hopper 6502 IDE and board.
+  Plain HTML and CSS, no script.
+
+  IDE_Debugging_Quick_Reference.png, beside this file, is rendered from it: open the page in a headless
+  Chromium with a 1920 x 1358 viewport at device pixel ratio 2 and screenshot the viewport,
+  giving 3840 x 2716 pixels. Fonts: Liberation Sans (text) and DejaVu Sans Mono (keys and
+  code); install them first so the PNG matches. Re-render the PNG whenever this file changes.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>IDE Debugging Quick Reference</title>
+<style>
+  html, body { margin: 0; width: 1920px; height: 1358px; overflow: hidden; background: #e8ecf1;
+    font-family: "Liberation Sans", Arial, sans-serif; font-size: 15px; line-height: 1.3; color: #1c2331; }
+  .page { display: flex; flex-direction: column; height: 1358px; }
+  .head { background: #1e2938; color: #fff; padding: 16px 28px; display: flex; align-items: center; gap: 28px; }
+  .head h1 { margin: 0; font-size: 38px; letter-spacing: .01em; }
+  .head .sub { margin-top: 4px; font-size: 18px; color: #b7c4d6; }
+  .chips { margin-left: auto; display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; max-width: 980px; }
+  .chip { background: #2d3b50; border: 1px solid #4b5e7a; border-radius: 14px; padding: 4px 12px; font-size: 15px; white-space: nowrap; }
+  .chip b { color: #ffd166; font-weight: bold; }
+  .cols { flex: 1; display: flex; gap: 16px; padding: 14px 18px; min-height: 0; }
+  .col { flex: 1; display: flex; flex-direction: column; gap: 12px; min-width: 0; overflow: hidden; }
+  .panel { background: #fff; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,.18); padding: 10px 14px 11px; overflow: hidden; flex: none; }
+  .panel h2 { margin: 0 0 7px; font-size: 16px; letter-spacing: .08em; text-transform: uppercase; color: #2a64a6;
+    border-bottom: 2px solid #d9e3ef; padding-bottom: 4px; }
+  .panel h2 span { color: #8a95a6; font-weight: normal; letter-spacing: .03em; text-transform: none; }
+  .panel p { margin: 4px 0; }
+  table { border-collapse: collapse; width: 100%; }
+  td, th { padding: 2px 6px; vertical-align: top; border-bottom: 1px solid #edf0f4; text-align: left; }
+  tr:last-child td { border-bottom: none; }
+  th { font-size: 12.5px; color: #5b6678; text-transform: uppercase; letter-spacing: .05em; font-weight: bold; }
+  td:first-child, th:first-child { padding-left: 0; }
+  td.k { white-space: nowrap; width: 1%; }
+  kbd { font-family: "DejaVu Sans Mono", monospace; font-size: 12.5px; background: #f1f4f8; border: 1px solid #c4cedb;
+    border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; white-space: nowrap; color: #1c2331; }
+  code { font-family: "DejaVu Sans Mono", monospace; font-size: 13px; color: #8a2f12; white-space: nowrap; }
+  .m { font-weight: bold; color: #1e2938; }
+  .note { color: #5b6678; font-size: 13.5px; }
+  .tip { background: #fff7dd; border-left: 4px solid #f0b429; padding: 4px 8px; margin-top: 6px; font-size: 14px; }
+  .warn { background: #fde8e8; border-left: 4px solid #d64545; padding: 4px 8px; margin-top: 6px; font-size: 14px; }
+  .foot { background: #1e2938; color: #b7c4d6; font-size: 13px; padding: 8px 28px; display: flex; gap: 24px; }
+  .foot b { color: #fff; }
+  .foot .right { margin-left: auto; }
+  .flow { display: flex; align-items: stretch; gap: 0; margin: 6px 0 4px; }
+  .flow div { flex: 1; background: #eef3f9; border: 1px solid #c4d3e6; border-radius: 5px; padding: 4px 6px; font-size: 13px; text-align: center; }
+  .flow i { flex: none; align-self: center; color: #2a64a6; font-style: normal; font-weight: bold; padding: 0 4px; }
+  pre.regs { margin: 0; font-family: "DejaVu Sans Mono", monospace; font-size: 13px; line-height: 1.35; background: #f6f8fb; border: 1px solid #d9e1ea; border-radius: 5px; padding: 5px 8px; }
+  pre.regs b { color: #2a64a6; }
+  .two { display: flex; gap: 12px; align-items: flex-start; }
+  .two > * { flex: 1; }
+  .dot { display: inline-block; width: 11px; height: 11px; border-radius: 50%; background: #d23b3b; vertical-align: -1px; }
+  .arrow { display: inline-block; width: 0; height: 0; border-top: 7px solid transparent; border-bottom: 7px solid transparent; border-left: 11px solid #ffd030; vertical-align: -2px; }
+  .yl { background: #fff3a8; padding: 0 4px; }
+  .pr { background: #f9dede; padding: 0 4px; }
+  .pk { background: #ffd6e0; padding: 0 4px; }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="head">
+    <div>
+      <h1>Hopper 6502 IDE · Debugging</h1>
+      <div class="sub">Run, stop and step programs on the emulated Hopper 6502 SBC · Visual Studio's keys</div>
+    </div>
+    <div class="chips">
+      <span class="chip"><b>F5</b> Debug / Continue</span>
+      <span class="chip"><b>Ctrl+F5</b> Run</span>
+      <span class="chip"><b>Shift+F5</b> Stop</span>
+      <span class="chip"><b>F9</b> Breakpoint</span>
+      <span class="chip"><b>F10</b> Over</span>
+      <span class="chip"><b>F11</b> Into</span>
+      <span class="chip"><b>Shift+F11</b> Out</span>
+      <span class="chip"><b>Ctrl+F10</b> To Cursor</span>
+    </div>
+  </div>
+
+  <div class="cols">
+    <!-- Column 1 -->
+    <div class="col">
+      <div class="panel">
+        <h2>Run Mode <span>Debug → Run Mode</span></h2>
+        <table>
+          <tr><th></th><th>ROM program</th><th>BIOS applet</th></tr>
+          <tr><td class="m">Is</td><td>a ROM, such as the BIOS</td><td><code>#define HOPPER_BIOS_APPLET</code></td></tr>
+          <tr><td class="m">Start</td><td>image put in ROM, board reset, runs from the reset vector</td><td>BIOS boots; IDE uploads and runs it (below)</td></tr>
+          <tr><td class="m">Needs</td><td>no BIOS</td><td>the BIOS for Applets</td></tr>
+        </table>
+        <div class="flow">
+          <div>boot the BIOS<br><span class="note">blank EEPROM: formatted</span></div><i>→</i>
+          <div>types<br><code>HEX NAME</code></div><i>→</i>
+          <div>sends the Intel HEX</div><i>→</i>
+          <div>types<br><code>NAME args</code></div>
+        </div>
+        <div class="note">All of it shows in the Console. The applet stays on the EEPROM: type its name to run it again.</div>
+      </div>
+
+      <div class="panel">
+        <h2>Running <span>Debug menu</span></h2>
+        <table>
+          <tr><td class="k"><kbd>F5</kbd></td><td><b>Start Debugging</b>: builds, starts, stops at breakpoints · when stopped: <b>Continue</b></td></tr>
+          <tr><td class="k"><kbd>Ctrl+F5</kbd></td><td><b>Start Without Debugging</b>: builds, runs, ignores breakpoints</td></tr>
+          <tr><td class="k"><kbd>Shift+F5</kbd></td><td><b>Stop Debugging</b></td></tr>
+          <tr><td class="k"><kbd>Ctrl+Shift+F5</kbd></td><td><b>Restart</b>: stop and start again</td></tr>
+          <tr><td class="k"><kbd>Ctrl+Alt+Break</kbd></td><td><b>Break All</b>: stop where it is <span class="note">(menu shows Ctrl+Alt+Pause)</span></td></tr>
+        </table>
+        <div class="tip">Stopped? The status bar says why: Breakpoint · Step · Run to cursor · Break All · The CPU stopped (STP).</div>
+      </div>
+
+      <div class="panel">
+        <h2>Applet Arguments… <span>Debug</span></h2>
+        <p>What the IDE types after the applet's name. Kept for each program.</p>
+        <table>
+          <tr><th>Program</th><th>Arguments</th><th>IDE types</th></tr>
+          <tr><td><code>VM.asm</code></td><td><code>HELLO</code></td><td><code>VM HELLO</code></td></tr>
+          <tr><td><code>CC.asm</code></td><td><code>HELLO.C</code></td><td><code>CC HELLO.C</code></td></tr>
+        </table>
+      </div>
+
+      <div class="panel">
+        <h2>Try it: debug an applet</h2>
+        <table>
+          <tr><td class="m">1</td><td>Open <code>Applets\Editor\edit.asm</code>; Run Mode: <b>BIOS applet</b></td></tr>
+          <tr><td class="m">2</td><td><kbd>F9</kbd> on a line in a method you want to see</td></tr>
+          <tr><td class="m">3</td><td><kbd>F5</kbd>: builds, boots the BIOS, uploads, runs</td></tr>
+          <tr><td class="m">4</td><td>Stopped: <kbd>F10</kbd> <kbd>F11</kbd>; read Registers, Call Stack, Zero Page</td></tr>
+          <tr><td class="m">5</td><td><kbd>F5</kbd> carries on · <kbd>Shift+F5</kbd> stops</td></tr>
+        </table>
+        <div class="tip">Odd behaviour? Zero page clashes are suspect #1: check the Zero Page tab.</div>
+      </div>
+
+      <div class="panel">
+        <h2>Which BIOS runs applets <span>Tools</span></h2>
+        <table>
+          <tr><td class="m">Default</td><td><code>BIOS/BIOS.asm</code>: 8K at 0xE000 → 56K RAM</td></tr>
+          <tr><td class="m">BIOS for Applets…</td><td>a <code>.asm</code> (assembled: you can debug into the BIOS) or a <code>.hex</code></td></tr>
+          <tr><td class="m">Use the Repository BIOS</td><td>back to <code>BIOS/BIOS.asm</code> (else the original in <code>tests/TestData/Kernel</code>)</td></tr>
+        </table>
+      </div>
+    </div>
+
+    <!-- Column 2 -->
+    <div class="col">
+      <div class="panel">
+        <h2>Breakpoints</h2>
+        <table>
+          <tr><td class="k"><kbd>F9</kbd></td><td>Toggle Breakpoint, or click left of a line number</td></tr>
+          <tr><td class="k"><kbd>Ctrl+Shift+F9</kbd></td><td>Delete All Breakpoints</td></tr>
+          <tr><td class="k">Blank line</td><td>or comment: moves to the next line with code</td></tr>
+          <tr><td class="k">Any file</td><td>the build uses, BIOS files too (BIOS built from source)</td></tr>
+          <tr><td class="k">Kept</td><td>between runs of the IDE; follow lines added above them</td></tr>
+        </table>
+      </div>
+
+      <div class="panel">
+        <h2>Stepping <span>by source line</span></h2>
+        <table>
+          <tr><td class="k"><kbd>F11</kbd></td><td><b>Step Into</b>: into a call</td></tr>
+          <tr><td class="k"><kbd>F10</kbd></td><td><b>Step Over</b>: runs a call whole (an inlined one too)</td></tr>
+          <tr><td class="k"><kbd>Shift+F11</kbd></td><td><b>Step Out</b>: to the return from this method</td></tr>
+          <tr><td class="k"><kbd>Ctrl+F10</kbd></td><td><b>Run To Cursor</b></td></tr>
+        </table>
+        <div class="tip"><kbd>F10</kbd> or <kbd>F11</kbd> with nothing running: starts and stops at the first line.</div>
+        <div class="note" style="margin-top:4px">The BIOS's 1 ms timer interrupt is always stepped over.</div>
+      </div>
+
+      <div class="panel">
+        <h2>Marks in the source</h2>
+        <table>
+          <tr><td class="k"><span class="arrow"></span> <span class="yl">yellow line</span></td><td>where the program stopped; its file opens if needed (a BIOS file, say)</td></tr>
+          <tr><td class="k"><span class="dot"></span> <span class="pr">pale red</span></td><td>a breakpoint line</td></tr>
+          <tr><td class="k"><span class="pk">pink</span></td><td>the line with a build error</td></tr>
+          <tr><td class="k">View menu</td><td><b>Show Next Statement</b>: scroll back to the stop</td></tr>
+        </table>
+      </div>
+
+      <div class="panel">
+        <h2>Registers</h2>
+        <div class="two">
+<pre class="regs"><b>PC</b>  0B2C
+<b>A</b>   41    65
+<b>X</b>   00     0
+<b>Y</b>   03     3
+<b>SP</b>  F9
+<b>P</b>   23
+    nv-bdiZC
+
+<b>Cycles</b> 1,234,567
+<b>Time</b>   0.154 s</pre>
+          <table>
+            <tr><td class="m">A X Y</td><td>hex, then decimal</td></tr>
+            <tr><td class="m">Flags</td><td><code>NV-BDIZC</code>: set flags in CAPITALS</td></tr>
+            <tr><td class="m">Time</td><td>cycles ÷ 8 MHz</td></tr>
+            <tr><td class="m">Ends</td><td><code>STOPPED (STP)</code> or <code>WAITING (WAI)</code></td></tr>
+          </table>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2>Call Stack</h2>
+        <table>
+          <tr><td class="m">Shows</td><td>this method, then its callers (found from JSR return addresses on the 6502 stack)</td></tr>
+          <tr><td class="m">Line</td><td><code>Method  line 42</code>; no source: <code>Method  0x0B2C</code></td></tr>
+          <tr><td class="m">Inlined</td><td>code copied into a caller gets a frame of its own; the outer frame sits at the replaced call</td></tr>
+          <tr><td class="m">Double-click</td><td>go to that line · hover: file, line, address</td></tr>
+        </table>
+      </div>
+    </div>
+
+    <!-- Column 3 -->
+    <div class="col">
+      <div class="panel">
+        <h2>Memory · Zero Page</h2>
+        <table>
+          <tr><td class="m">Memory tab</td><td>256 bytes, 16 a row, from an address</td></tr>
+          <tr><td class="m">Address</td><td><code>0x0B00</code> · <code>$B00</code> · <code>2816</code> · <code>Edit.Hopper</code>, then <kbd>Enter</kbd> or <b>Show</b></td></tr>
+          <tr><td class="m">PC · SP</td><td>buttons: the program counter · the hardware stack</td></tr>
+          <tr><td class="m">Zero Page tab</td><td>all 256 bytes with the BIOS's names (<code>ZP.ACCL</code> …)</td></tr>
+        </table>
+      </div>
+
+      <div class="panel">
+        <h2>Console <span>the board's serial port · 57600 baud</span></h2>
+        <table>
+          <tr><td class="m">Screen</td><td>80 x 25 VT100 · click in it and type</td></tr>
+          <tr><td class="m">Keys sent</td><td><kbd>Enter</kbd>=CR · arrows, Home, End, Ins, Del, PgUp, PgDn, <kbd>F1</kbd>–<kbd>F12</kbd> as VT100 · <kbd>Ctrl</kbd>+letter = control char</td></tr>
+          <tr><td class="m"><kbd>Ctrl+C</kbd></td><td>breaks a running applet</td></tr>
+          <tr><td class="m">IDE keeps</td><td>only <kbd>Shift+F5</kbd> <kbd>Ctrl+Shift+F5</kbd> <kbd>Ctrl+Alt+Break</kbd> while it runs</td></tr>
+          <tr><td class="m">Scrollback</td><td>last 1000 lines: wheel or <kbd>Shift+PgUp</kbd>/<kbd>PgDn</kbd>; typing returns</td></tr>
+          <tr><td class="m">Copy</td><td>drag to select · <kbd>Ctrl+Shift+C</kbd> (nothing selected: whole screen)</td></tr>
+          <tr><td class="m">Paste</td><td><kbd>Ctrl+Shift+V</kbd> at the serial port's pace; waits while the BIOS sends XOFF</td></tr>
+          <tr><td class="m">Right-click</td><td>Copy · Paste · Clear</td></tr>
+        </table>
+      </div>
+
+      <div class="panel">
+        <h2>The board <span>Debug menu</span></h2>
+        <table>
+          <tr><th>RAM</th><th>ROM from</th><th>Automatic picks it for</th></tr>
+          <tr><td>56K</td><td>0xE000</td><td>an 8K ROM (the new BIOS)</td></tr>
+          <tr><td>48K</td><td>0xC000</td><td>a 16K ROM (Universal BIOS)</td></tr>
+          <tr><td>32K</td><td>0x8000</td><td>anything else</td></tr>
+        </table>
+        <div class="note" style="margin:3px 0 5px">A chosen size the ROM would not fit above drops to the largest that fits.</div>
+        <table>
+          <tr><td class="m">Press Reset</td><td>reset button: RAM, ROM, EEPROM kept</td></tr>
+          <tr><td class="m">Press NMI</td><td>BIOS takes it as a break, like Ctrl+C</td></tr>
+          <tr><td class="m">Power Cycle</td><td>off and on: RAM cleared; ROM, EEPROM kept</td></tr>
+          <tr><td class="m">Full Speed</td><td>as fast as the PC can; off = real 8 MHz (uploads always full speed)</td></tr>
+          <tr><td class="m">Status bar</td><td>RAM and ROM, MHz</td></tr>
+        </table>
+      </div>
+
+      <div class="panel">
+        <h2>Profiler <span>Debug → Profile</span></h2>
+        <table>
+          <tr><td class="m">Counts</td><td>emulated cycles per method: calls · cycles · share</td></tr>
+          <tr><td class="m">Window</td><td>refreshed twice a second; click a heading to sort</td></tr>
+          <tr><td class="m">Inlined</td><td>own row: <code>Shared.IncIDX (inlined in Edit.Hopper)</code></td></tr>
+          <tr><td class="m">BIOS</td><td>counted when built from source; else <code>(other code)</code></td></tr>
+          <tr><td class="m">Reset · Copy</td><td>start again · table to the clipboard</td></tr>
+        </table>
+        <div class="note" style="margin-top:3px">Untick to stop; the window keeps the figures. Counts are exact.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="foot">
+    <span><b>Design docs:</b> Docs/IDE.md · Docs/Emulator.md · Applets/Docs/DebuggingBIOSApplets.md</span>
+    <span><b>Code:</b> src/Hopper6502: MainWindow.axaml, MainWindow.Debug.cs, TerminalView.cs, EditorMarks.cs, Core/EmulatorSession, DebugMap, StepController, Profiler, BoardConfig, TerminalModel</span>
+  </div>
+</div>
+</body>
+</html>

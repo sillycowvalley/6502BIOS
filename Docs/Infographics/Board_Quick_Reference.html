@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<!--
+  Board Quick Reference: a one-page infographic for the Hopper 6502 IDE and board.
+  Plain HTML and CSS, no script.
+
+  Board_Quick_Reference.png, beside this file, is rendered from it: open the page in a headless
+  Chromium with a 1920 x 1358 viewport at device pixel ratio 2 and screenshot the viewport,
+  giving 3840 x 2716 pixels. Fonts: Liberation Sans (text) and DejaVu Sans Mono (keys and
+  code); install them first so the PNG matches. Re-render the PNG whenever this file changes.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Board Quick Reference</title>
+<style>
+  html, body { margin: 0; width: 1920px; height: 1358px; overflow: hidden; background: #e8ecf1;
+    font-family: "Liberation Sans", Arial, sans-serif; font-size: 15px; line-height: 1.3; color: #1c2331; }
+  .page { display: flex; flex-direction: column; height: 1358px; }
+  .head { background: #1e2938; color: #fff; padding: 16px 28px; display: flex; align-items: center; gap: 28px; }
+  .head h1 { margin: 0; font-size: 38px; letter-spacing: .01em; }
+  .head .sub { margin-top: 4px; font-size: 18px; color: #b7c4d6; }
+  .chips { margin-left: auto; display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; max-width: 980px; }
+  .chip { background: #2d3b50; border: 1px solid #4b5e7a; border-radius: 14px; padding: 4px 12px; font-size: 15px; white-space: nowrap; }
+  .chip b { color: #ffd166; font-weight: bold; }
+  .cols { flex: 1; display: flex; gap: 16px; padding: 14px 18px; min-height: 0; }
+  .col { flex: 1; display: flex; flex-direction: column; gap: 12px; min-width: 0; overflow: hidden; }
+  .panel { background: #fff; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,.18); padding: 10px 14px 11px; overflow: hidden; flex: none; }
+  .panel h2 { margin: 0 0 7px; font-size: 16px; letter-spacing: .08em; text-transform: uppercase; color: #2a64a6;
+    border-bottom: 2px solid #d9e3ef; padding-bottom: 4px; }
+  .panel h2 span { color: #8a95a6; font-weight: normal; letter-spacing: .03em; text-transform: none; }
+  .panel p { margin: 4px 0; }
+  table { border-collapse: collapse; width: 100%; }
+  td, th { padding: 2px 6px; vertical-align: top; border-bottom: 1px solid #edf0f4; text-align: left; }
+  tr:last-child td { border-bottom: none; }
+  th { font-size: 12.5px; color: #5b6678; text-transform: uppercase; letter-spacing: .05em; font-weight: bold; }
+  td:first-child, th:first-child { padding-left: 0; }
+  td.k { white-space: nowrap; width: 1%; }
+  kbd { font-family: "DejaVu Sans Mono", monospace; font-size: 12.5px; background: #f1f4f8; border: 1px solid #c4cedb;
+    border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; white-space: nowrap; color: #1c2331; }
+  code { font-family: "DejaVu Sans Mono", monospace; font-size: 13px; color: #8a2f12; white-space: nowrap; }
+  .m { font-weight: bold; color: #1e2938; }
+  .note { color: #5b6678; font-size: 13.5px; }
+  .tip { background: #fff7dd; border-left: 4px solid #f0b429; padding: 4px 8px; margin-top: 6px; font-size: 14px; }
+  .warn { background: #fde8e8; border-left: 4px solid #d64545; padding: 4px 8px; margin-top: 6px; font-size: 14px; }
+  .foot { background: #1e2938; color: #b7c4d6; font-size: 13px; padding: 8px 28px; display: flex; gap: 24px; }
+  .foot b { color: #fff; }
+  .foot .right { margin-left: auto; }
+  body { font-size: 16px; }
+  code { font-size: 13.5px; } 
+  .panel h2 { font-size: 17px; }
+  .panel { padding: 12px 16px 13px; }
+  td, th { padding: 3px 6px; }
+  .map { display: flex; gap: 10px; align-items: stretch; margin: 4px 0 6px; }
+  .axis { width: 64px; position: relative; font-family: "DejaVu Sans Mono", monospace; font-size: 12.5px; color: #5b6678; }
+  .axis span { position: absolute; right: 2px; transform: translateY(-50%); }
+  .bar { flex: 1; display: flex; flex-direction: column; }
+  .bar .t { text-align: center; font-weight: bold; font-size: 14px; margin-bottom: 4px; height: 36px; }
+  .bar .t small { display: block; font-weight: normal; color: #5b6678; font-size: 12.5px; }
+  .stack { display: flex; flex-direction: column; height: 448px; border: 2px solid #1e2938; border-radius: 4px; overflow: hidden; }
+  .seg { display: flex; align-items: center; justify-content: center; text-align: center; font-size: 13.5px; border-top: 1px solid rgba(0,0,0,.25); box-sizing: border-box; }
+  .seg:first-child { border-top: none; }
+  .rom { background: #f4c7a1; color: #5a2a00; }
+  .ram { background: #bfe3c4; color: #0f4d1a; }
+  .io  { background: #b9cdf0; color: #12305e; font-size: 11.5px; }
+  .key { display: flex; gap: 14px; font-size: 13.5px; margin-top: 2px; }
+  .sw { display: inline-block; width: 13px; height: 13px; border-radius: 3px; vertical-align: -2px; margin-right: 4px; border: 1px solid rgba(0,0,0,.3); }
+  .yes { color: #1b7a2e; font-weight: bold; }
+  .no { color: #b42318; font-weight: bold; }
+  .big { font-size: 22px; font-weight: bold; color: #1e2938; }
+  .stat { display: flex; gap: 10px; margin-bottom: 6px; }
+  .stat div { flex: 1; background: #eef3f9; border: 1px solid #c4d3e6; border-radius: 6px; padding: 6px 8px; text-align: center; font-size: 13.5px; color: #33415a; }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="head">
+    <div>
+      <h1>Hopper 6502 SBC</h1>
+      <div class="sub">PCB rev 12 · 65C02 with serial port and VIA in zero page (<code style="color:#ffd166">ZEROPAGE_IO</code>) · what the BIOS targets</div>
+    </div>
+    <div class="chips">
+      <span class="chip"><b>8 MHz</b> CPU</span>
+      <span class="chip"><b>57600</b> 8N1 XON/XOFF</span>
+      <span class="chip"><b>32 / 48 / 56K</b> RAM</span>
+      <span class="chip"><b>8K</b> BIOS at 0xE000</span>
+      <span class="chip"><b>64K</b> I2C EEPROM files</span>
+      <span class="chip"><b>16</b> GPIO</span>
+      <span class="chip"><b>USB</b> power</span>
+    </div>
+  </div>
+
+  <div class="cols">
+    <!-- Column 1 -->
+    <div class="col">
+      <div class="panel">
+        <h2>Chips</h2>
+        <table>
+          <tr><th>Part</th><th>Does</th><th>Notes</th></tr>
+          <tr><td class="m">WDC 65C02S</td><td>CPU</td><td>BIOS uses plain 65C02 only: any 65C02 works</td></tr>
+          <tr><td class="m">AS6C1008 · 62256</td><td>SRAM</td><td>128K · 32K, ≤ 70 ns; 128K for 48K or 56K RAM</td></tr>
+          <tr><td class="m">AT28C256</td><td>EEPROM</td><td>holds the BIOS, ≤ 150 ns</td></tr>
+          <tr><td class="m">GAL20V8B-25LP</td><td>CPLD</td><td>address decoding; best at 8 MHz</td></tr>
+          <tr><td class="m">ATF22V10C</td><td>CPLD</td><td>alternative; unreliable above 4 MHz</td></tr>
+          <tr><td class="m">W65C22</td><td>VIA</td><td>16 GPIO, I2C (bit-banged), 1 ms timer IRQ</td></tr>
+          <tr><td class="m">MC6850</td><td>ACIA</td><td>serial console</td></tr>
+          <tr><td class="m">24AA512</td><td>I2C EEPROM</td><td>64K file system, address <code>0x50</code></td></tr>
+          <tr><td class="m">DS1813-5</td><td>reset</td><td>150 ms power-on / reset delay</td></tr>
+        </table>
+      </div>
+
+      <div class="panel">
+        <h2>Clocks and baud</h2>
+        <table>
+          <tr><th>Oscillator</th><th>Fitted</th><th>Gives</th></tr>
+          <tr><td class="m">X1 full can, DIP-14</td><td><b>8 MHz</b></td><td>CPU clock (1, 2, 4 MHz also work)</td></tr>
+          <tr><td class="m">X2 half can, DIP-8</td><td><b>3.6864 MHz</b></td><td>ACIA ÷ 64 → <b>57600</b> baud</td></tr>
+          <tr><td class="m">X2 at ≤ 4 MHz CPU</td><td>1.8432 MHz</td><td><b>28800</b> baud</td></tr>
+        </table>
+        <div class="tip">BIOS is built for 8 MHz (<code>CPU_8MHZ</code>): timer = 8000 cycles = 1 ms. Slower clock? Rebuild with <code>CPU_1MHZ</code> / <code>2MHZ</code> / <code>4MHZ</code>, or <code>Time.Delay</code>, <code>Millis</code>, <code>Seconds</code> run slow.</div>
+      </div>
+
+      <div class="panel">
+        <h2>Power</h2>
+        <table>
+          <tr><td class="m">From</td><td>USB through the FTDI cable, about <b>600 mA</b></td></tr>
+          <tr><td class="m">Header</td><td>GPIO header has GND and +5V for peripherals</td></tr>
+          <tr><td class="m">Limit</td><td>keep the total within the USB limit</td></tr>
+        </table>
+      </div>
+      <div class="panel">
+        <h2>The board in the IDE <span>the emulator</span></h2>
+        <table>
+          <tr><th>Real board</th><th>Emulated as</th></tr>
+          <tr><td class="m">65C02S</td><td>WDC 65C02 (also Rockwell bit ops, <code>WAI</code>, <code>STP</code>), exact cycle counts</td></tr>
+          <tr><td class="m">CPLD image</td><td>Debug → RAM: Automatic from the ROM's start, or 32K · 48K · 56K</td></tr>
+          <tr><td class="m">MC6850</td><td><code>0xEC</code>–<code>0xED</code> · input paced at 57600 baud · honours XOFF</td></tr>
+          <tr><td class="m">W65C22</td><td><code>0xF0</code>–<code>0xFF</code> · ports, both timers, IRQ flags</td></tr>
+          <tr><td class="m">24AA512</td><td>64K, 128-byte pages, kept in <code>EEPROM.bin</code></td></tr>
+          <tr><td class="m">8 MHz X1</td><td>8 MHz, or Debug → Full Speed</td></tr>
+        </table>
+      </div>
+    </div>
+
+    <!-- Column 2 -->
+    <div class="col">
+      <div class="panel">
+        <h2>Address map <span>one per CPLD image</span></h2>
+        <div class="map">
+          <div class="axis">
+            <div style="height:40px"></div>
+            <div style="position:relative;height:448px">
+              <span style="top:0">FFFF</span>
+              <span style="top:56px">E000</span>
+              <span style="top:112px">C000</span>
+              <span style="top:224px">8000</span>
+              <span style="top:448px">0000</span>
+            </div>
+          </div>
+          <div class="bar"><div class="t">6502SBC.jed<small>default · 32K RAM</small></div>
+            <div class="stack">
+              <div class="seg rom" style="height:224px">ROM<br>32K window<br>0x8000–0xFFFF</div>
+              <div class="seg ram" style="height:206px">RAM<br>0x0100–0x7FFF</div>
+              <div class="seg io" style="height:18px">ZP: RAM · ACIA · VIA</div>
+            </div>
+          </div>
+          <div class="bar"><div class="t">6502SBC48K.jed<small>48K RAM</small></div>
+            <div class="stack">
+              <div class="seg rom" style="height:112px">ROM<br>16K window<br>0xC000–0xFFFF</div>
+              <div class="seg ram" style="height:318px">RAM<br>0x0100–0xBFFF</div>
+              <div class="seg io" style="height:18px">ZP: RAM · ACIA · VIA</div>
+            </div>
+          </div>
+          <div class="bar"><div class="t">6502SBC56K.jed<small>56K RAM</small></div>
+            <div class="stack">
+              <div class="seg rom" style="height:56px">ROM 8K<br>0xE000–0xFFFF</div>
+              <div class="seg ram" style="height:374px">RAM<br>0x0100–0xDFFF</div>
+              <div class="seg io" style="height:18px">ZP: RAM · ACIA · VIA</div>
+            </div>
+          </div>
+        </div>
+        <div class="key"><span><span class="sw rom"></span>ROM (AT28C256)</span><span><span class="sw ram"></span>RAM</span><span><span class="sw io"></span>page 0: I/O mapped in</span></div>
+        <table style="margin-top:8px">
+          <tr><th>Zero page</th><th>Is</th></tr>
+          <tr><td><code>0x00</code>–<code>0xEB</code></td><td>RAM</td></tr>
+          <tr><td><code>0xEC</code>–<code>0xEF</code></td><td><b>ACIA</b> (MC6850)</td></tr>
+          <tr><td><code>0xF0</code>–<code>0xFF</code></td><td><b>VIA</b> (W65C22)</td></tr>
+        </table>
+        <div class="note" style="margin-top:4px">48K and 56K images need the 128K SRAM. The BIOS probes RAM at reset.</div>
+      </div>
+
+      <div class="panel">
+        <h2>Which BIOS fits which</h2>
+        <table>
+          <tr><th>ROM image</th><th>32K</th><th>48K</th><th>56K</th></tr>
+          <tr><td class="m">New BIOS, 8K at 0xE000 <span class="note">(<code>BIOS/BIOS.asm</code>)</span></td><td class="yes">✓</td><td class="yes">✓</td><td class="yes">✓ best</td></tr>
+          <tr><td class="m">Universal BIOS, 16K at 0xC000 <span class="note">(original)</span></td><td class="yes">✓</td><td class="yes">✓</td><td class="no">✗</td></tr>
+        </table>
+        <div class="note" style="margin:4px 0 6px">A BIOS fits when it sits at the top of memory inside the ROM window.</div>
+        <div class="stat">
+          <div>Free at boot<br>32K RAM<br><span class="big">29950</span></div>
+          <div>Free at boot<br>48K RAM<br><span class="big">46334</span></div>
+          <div>Free at boot<br>56K RAM<br><span class="big">54526</span></div>
+        </div>
+        <div class="note">bytes, user memory from <code>0x0B00</code></div>
+      </div>
+    </div>
+
+    <!-- Column 3 -->
+    <div class="col">
+      <div class="panel">
+        <h2>Serial port</h2>
+        <table>
+          <tr><td class="m">Speed</td><td><b>57600</b> baud (3.6864 MHz X2)</td></tr>
+          <tr><td class="m">Format</td><td>8 data bits, no parity, 1 stop bit</td></tr>
+          <tr><td class="m">Flow</td><td><b>XON/XOFF</b>: needed to paste HEX files and source</td></tr>
+          <tr><td class="m">Terminal</td><td>VT100 · tick "implicit CR in every LF" · 80 x 25 or more for EDIT</td></tr>
+          <tr><td class="m">Connector</td><td>FTDI 6-pin (5 V TTL-232R-5V); Velleman and Waveshare FTDI-board headers</td></tr>
+          <tr><td class="m">Receive</td><td>interrupt driven, 256-byte buffer</td></tr>
+          <tr><td class="m">XOFF · XON</td><td>sent at 240 bytes full · below 64</td></tr>
+        </table>
+        <div class="note" style="margin-top:4px"><code>TERATERM.INI</code> with these settings: <code>Kernel/Binaries</code> in the Hopper repository.</div>
+      </div>
+
+      <div class="panel">
+        <h2>GPIO and I2C <span>VIA ports A and B</span></h2>
+        <table>
+          <tr><th>GPIO</th><th>VIA</th><th>Use on the board</th></tr>
+          <tr><td>0</td><td>PA0</td><td>built-in user <b>LED</b></td></tr>
+          <tr><td>1–7</td><td>PA1–PA7</td><td>free</td></tr>
+          <tr><td>8</td><td>PB0</td><td><b>I2C SCL</b> (4k7 pull-up)</td></tr>
+          <tr><td>9</td><td>PB1</td><td><b>I2C SDA</b> (4k7 pull-up)</td></tr>
+          <tr><td>10–15</td><td>PB2–PB7</td><td>free</td></tr>
+        </table>
+        <div class="warn">Pins 8 and 9 carry the file system's I2C bus: do not drive them while files are in use.</div>
+        <table style="margin-top:6px">
+          <tr><td class="m">I2C header</td><td>4-pin: GND · +5V · SCL · SDA</td></tr>
+          <tr><td class="m">Fits</td><td>SSD1306 OLED module (address <code>0x3C</code>)</td></tr>
+          <tr><td class="m">On the bus</td><td>24AA512 at <code>0x50</code></td></tr>
+        </table>
+      </div>
+
+      <div class="panel">
+        <h2>Buttons and LEDs</h2>
+        <table>
+          <tr><td class="m"><span class="sw" style="background:#d23b3b"></span>Reset</td><td>red · resets the CPU through the DS1813 (150 ms)</td></tr>
+          <tr><td class="m"><span class="sw" style="background:#222"></span>NMI</td><td>black · debounced · BIOS takes it as <kbd>Ctrl+C</kbd> (<code>IsBreak</code>)</td></tr>
+          <tr><td class="m"><span class="sw" style="background:#222"></span>User</td><td>black · not used by the BIOS</td></tr>
+          <tr><td class="m">PWR LED</td><td>power</td></tr>
+          <tr><td class="m">LED</td><td>GPIO pin 0 (PA0)</td></tr>
+        </table>
+        <div class="note" style="margin-top:4px">In the IDE: Debug → Press Reset · Press NMI · Power Cycle.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="foot">
+    <span><b>Design docs:</b> Docs/Hardware.md · Docs/MemoryMap.md · Docs/Emulator.md · Docs/IDE.md</span>
+    <span><b>Code:</b> src/Hopper6502.Emu/HopperSbc.cs · src/Hopper6502/Core/BoardConfig.cs · BIOS/BIOS.asm</span>
+    <span class="right">Source: Hopper repository, Source/Projects/6502SBC/rev12 and CPLD</span>
+  </div>
+</div>
+</body>
+</html>
