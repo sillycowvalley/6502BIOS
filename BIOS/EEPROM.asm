@@ -30,31 +30,36 @@ unit EEPROM
     // margin over tHIGH and the set-up times (600 ns) for the pull-up's rise time
     sclPulse() inline { LDA # scl TRB ZP.DDRB NOP LDA # scl TSB ZP.DDRB }
 
-    // one bit of writeByte: the top bit of OutB onto SDA, then a clock pulse
+    // one bit of writeByte: the top bit of OutB onto SDA, then a clock pulse.
+    // X = DDRB with SCL low and SDA released. A = X with SDA driven low for a 0 bit;
+    // storing it changes SDA while SCL is low, DEC releases SCL (bit 0 goes 1 -> 0) and the
+    // second store pulls it low again: SCL high for 9 cycles (1.1 us at 8 MHz).
     writeBit() inline
     {
+        TXA
         ASL ZP.OutB
-        if (C)
-        {
-            sdaHigh();
-        }
-        else
-        {
-            sdaLow();
-        }
-        sclPulse();
+        if (NC) { ORA # sda }
+        STA ZP.DDRB                     // SDA set, SCL still low
+        DEC ZP.DDRB                     // SCL high
+        NOP
+        NOP
+        STA ZP.DDRB                     // SCL low
     }
 
-    // one bit of readByte: SDA into InB
+    // one bit of readByte: SDA into InB. X = DDRB with SCL low and SDA released, so
+    // DEC releases SCL (bit 0 goes 1 -> 0) and STX pulls it low again. SCL is high for
+    // 8 cycles (1 us at 8 MHz; tHIGH >= 600 ns) and low for 14 (tLOW >= 1.3 us).
     readBit() inline
     {
-        LDA # scl TRB ZP.DDRB           // SCL high
+        DEC ZP.DDRB                     // SCL high
+        NOP
         LDA ZP.PORTB
+        STX ZP.DDRB                     // SCL low
         LSR A
         LSR A                           // SDA into C
         ROL ZP.InB
-        LDA # scl TSB ZP.DDRB           // SCL low
     }
+
     sdaLow()  inline { LDA # sda TSB ZP.DDRB }
     sdaHigh() inline { LDA # sda TRB ZP.DDRB }
 
@@ -75,10 +80,12 @@ unit EEPROM
         sdaHigh();
     }
 
-    // A = byte to send. Out: C set if the chip acknowledged. Keeps X and Y.
+    // A = byte to send. Out: C set if the chip acknowledged. Uses X, keeps Y.
     writeByte()
     {
         STA ZP.OutB
+        sdaHigh();
+        LDX ZP.DDRB                     // SCL low (it always is between bits), SDA released
         writeBit(); writeBit(); writeBit(); writeBit();     // unrolled: the save path's hot loop
         writeBit(); writeBit(); writeBit(); writeBit();
         sdaHigh();                      // let the chip drive the ACK bit
@@ -90,11 +97,12 @@ unit EEPROM
         sclLow();
     }
 
-    // C set: this is the last byte (answer NACK). Out: A = byte. Keeps X and Y.
+    // C set: this is the last byte (answer NACK). Out: A = byte. Uses X, keeps Y.
     readByte() inline
     {
         ROR ZP.LastAck                  // bit 7 = last
         sdaHigh();
+        LDX ZP.DDRB                     // SCL low, SDA released
         readBit(); readBit(); readBit(); readBit();     // unrolled: this is the file system's hot loop
         readBit(); readBit(); readBit(); readBit();
         BIT ZP.LastAck
