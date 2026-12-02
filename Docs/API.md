@@ -24,11 +24,12 @@ The 65C02 has no indirect `JSR`, so always use this wrapper pattern
 
 | Register / flag | Rule |
 |-----------------|------|
-| **X** | Holds the call ID on entry. Treat X as **destroyed** after any call. |
-| **A** | Never preserved. Used for 8-bit inputs and results. |
-| **Y** | Preserved unless the call uses it as an input or the call is listed under *Caveats*. |
+| **X** | Holds the call ID on entry. **Destroyed** by every call. |
+| **A** | Never preserved (except where noted). Used for 8-bit inputs and results. |
+| **Y** | **Preserved by every call**, including those that take an input in Y. |
+| **N, Z** | Reflect A on return. |
 | **C** | Set = success / true, clear = failure / false (unless noted). |
-| **ZP.LastError** (`0x01`) | Set to an [error code](Errors.md) on failure. |
+| **ZP.LastError** (`0x01`) | Set to an [error code](Errors.md) on failure; left alone on success. |
 
 Parameter registers are zero page locations defined in `ZeroPage.asm`:
 
@@ -42,7 +43,8 @@ Parameter registers are zero page locations defined in `ZeroPage.asm`:
 | `STR` (`STRL`,`STRH`) | `0x1E` | pointer to null-terminated string |
 
 Assume `ACC`, `TOP`, `NEXT`, `IDX`, `IDY` and `M0`-`M17` (`0x30`-`0x41`) may be changed
-by any call that is not documented as preserving them.
+by any call that is not documented as preserving them. Each section below says what its
+calls keep.
 
 ## Call summary
 
@@ -85,21 +87,30 @@ multiple of 8 bytes.
 | `0x02` | **MemAvailable** | - | `ACC` = total free bytes |
 | `0x03` | **MemMaximum** | - | `ACC` = largest single free block |
 
-MemAllocate preserves `ACC`.
-
-**Caveats (current release)**
-- Never pass `IDX = 0` to MemFree: the null check exists only in `DEBUG` builds.
-- Out of memory currently halts inside the BIOS instead of returning C clear.
-- Sizes above `0xFFF6` wrap; do not request them.
-- MemAvailable and MemMaximum change Y, `IDX` and `IDY`.
+**Behaviour**
+- When a request cannot be met MemAllocate returns C clear, `IDX = 0` and `OutOfMemory`.
+  Requests above `0xFFF6` (size plus header past 16 bits) fail the same way.
+- Allocated memory is cleared to zero.
+- First fit, cut from the start of the lowest free block that is big enough. A request of
+  `n * 256 - 2` bytes from an empty heap returns `IDX` with low byte `2` (the block header
+  on a page boundary).
+- `MemFree` with `IDX = 0` does nothing and returns C set. A pointer that is not an
+  allocated block of the heap (or is already free) returns C clear and `HeapCorrupt`.
+  Freed blocks are merged with free neighbours.
+- MemAllocate preserves `ACC` and `IDY`. MemFree preserves `IDX` and `IDY`.
+  MemAvailable and MemMaximum change only `ACC`.
+- MemAvailable is the sum over free blocks of their usable size; MemMaximum is the largest
+  request that can succeed.
+- The shell re-creates the heap after every command, including when a program returns.
 
 ---
 
 ## File system (EEPROM)
 
-Requires `HASEEPROM`. Files live on a 64K I2C EEPROM as a chain of 256-byte sectors.
-Filenames are 1-13 characters, `A`-`Z`, `0`-`9` and `.`, and **must be upper case**
-when passed to these calls. One file can be open for saving or loading at a time.
+Requires `HASEEPROM`. Files live on a 64K I2C EEPROM as chains of 256-byte sectors
+([FileSystem.md](FileSystem.md)). Filenames are 1-13 characters, `A`-`Z`, `0`-`9` and `.`;
+lower case is accepted and converted, so names are case-insensitive. One file can be open
+for saving or loading at a time.
 
 | Name | Value | Used by |
 |------|-------|---------|
@@ -118,7 +129,7 @@ Stream buffers (from `File.asm`):
 |----|------|----|-----|
 | `0x04` | **FileExists** | `STR` = filename, A = DirWalkAction | C = found |
 | `0x05` | **FileDelete** | `STR` = filename | C = success |
-| `0x06` | **FileDir** | - | Prints the directory to serial; C = success |
+| `0x06` | **FileDir** | - | Prints the directory and the free space to serial; C = success |
 | `0x07` | **FileStartSave** | `STR` = filename | C = success. Replaces an existing file of the same name. |
 | `0x08` | **FileAppendStream** | `SectorSource` = data, `TransferLength` = bytes | C = success, clear when the EEPROM is full |
 | `0x09` | **FileEndSave** | A = `0x80` executable, `0x00` data | C = success |
@@ -135,10 +146,21 @@ Stream buffers (from `File.asm`):
 1. `FileStartLoad`
 2. Call `FileNextStream` until C is clear, consuming all of `FileDataBuffer` each time.
 
-**Caveats (current release)**
-- Maximum file size is 32767 bytes (bit 15 of the stored length is the executable flag).
-- A 0-byte data file is not recorded correctly; write at least one byte.
-- After FileAppendStream fails, call FileEndSave and stop writing.
+**Behaviour**
+- A file holds at most 32767 bytes (bit 15 of the stored length is the executable flag).
+  FileAppendStream fails with `EEPROMFull` when a byte would pass that, or when no sector
+  is free. After any failure the save is abandoned: FileEndSave returns C clear and the
+  EEPROM is exactly as it was before FileStartSave.
+- 0-byte files are fine (FileStartSave then FileEndSave).
+- The directory holds 32 files (`DirectoryFull`). Replacing a file needs room for the old
+  and the new copy until FileEndSave.
+- FileAppendStream leaves `SectorSource` and `TransferLength` unchanged.
+- FileNextStream at the end of the file returns C clear and leaves `TransferLength` as it
+  was, so a reader comparing its position with `TransferLength` keeps getting C clear.
+- FileExists returns C clear for a missing file without setting `LastError`; a bad name or
+  an EEPROM problem sets `LastError`.
+- FileDir changes `STR`.
+- An EEPROM that is missing, unformatted or stops answering gives `EEPROMError`.
 
 ---
 
@@ -157,8 +179,11 @@ Requires `CFILES`. There is a single `FILE*` with value `1`; only one file may b
 
 A filename ending in `.COM` is opened as an executable file.
 
-**Caveats (current release)**
-- Pass filenames in upper case. Files are stored in upper case but looked up exactly as given.
+**Behaviour**
+- Names are case-insensitive. The mode string may be `"r"`/`"R"` or `"w"`/`"W"`.
+- FOpen while a file is open returns `TOP = 0`. FClose without an open file returns `-1`.
+- FRead and FWrite change `NEXT` and advance `IDX` past the bytes transferred.
+- FGetC keeps returning `-1` once the end of the file is reached.
 
 ---
 
@@ -171,8 +196,12 @@ A filename ending in `.COM` is opened as an executable file.
 | `0x0F` | **SerialIsAvailable** | - | C = a character (or break) is waiting |
 | `0x10` | **IsBreak** | - | C = Ctrl-C or NMI break detected. Clears the break flag. |
 
-Input is interrupt driven into a 256-byte ring buffer with automatic XON/XOFF flow control.
-Ctrl-C (`0x03`) and the NMI button do not enter the buffer; they set the break flag.
+Input is interrupt driven into a 256-byte ring buffer with automatic XON/XOFF flow control:
+XOFF is sent when 240 bytes are waiting and XON when fewer than 64 are. Ctrl-C (`0x03`) and
+the NMI button do not enter the buffer; they set the break flag. SerialWaitForChar returns
+`0x03` for a pending break and clears it (so a program reading keys sees one Ctrl-C per
+break). Received XON and XOFF characters are passed on like any other key.
+SerialWriteChar preserves A.
 
 ---
 
@@ -181,7 +210,7 @@ Ctrl-C (`0x03`) and the NMI button do not enter the buffer; they set the break f
 | ID | Call | In | Out / preserves |
 |----|------|----|-----------------|
 | `0x11` | **PrintString** | `STR` = null-terminated string (max 255 chars) | - |
-| `0x12` | **PrintChar** | A = character | Preserves A, X, Y |
+| `0x12` | **PrintChar** | A = character | Preserves A |
 | `0x13` | **PrintHex** | A = byte | Prints 2 hex digits. Preserves A |
 | `0x14` | **PrintNewLine** | - | - |
 | `0x15` | **PrintSpace** | - | - |
@@ -199,10 +228,10 @@ A 32-bit millisecond counter (`ZP.TICK0`-`TICK3`, `0x24`-`0x27`) is driven by a 
 | `0x18` | **TimeMillis** | - | `TOP` = ms since reset |
 | `0x19` | **TimeSeconds** | - | `TOP` = seconds since reset |
 
-**Caveats (current release)**
-- TimeSeconds also changes X and `NEXT`.
-- On real hardware the counter is read without disabling interrupts, so a reading can
-  very occasionally be wrong by 256 ms or more.
+**Behaviour**
+- The counter is read with interrupts disabled, so a reading is never torn by a carry.
+- TimeDelay is correct across the counter's wrap (after 49.7 days) and preserves `TOP`.
+- TimeSeconds preserves `NEXT`.
 
 ---
 
@@ -217,7 +246,8 @@ Pins `0`-`7` are VIA port A, pins `8`-`15` are VIA port B. Pins 8 and 9 are the 
 | `0x27` | **PinRead** | A = pin | A = `0` or `1`; Z set when low |
 | `0x28` | **PinWrite** | A = pin, Y = `0` low / `1` high | - |
 
-**Caveat:** pin numbers above 15 are not rejected and will change the wrong port bits.
+Pin numbers above 15 return C clear with `NumericOverflow` and change nothing.
+PinMode and PinWrite return C set on success.
 
 ---
 
@@ -240,12 +270,12 @@ Values are signed 32-bit, LSB first. Results go to `NEXT`; comparisons return C.
 | `0x24` | **LongLE** | C = `NEXT <= TOP` |
 | `0x25` | **LongGE** | C = `NEXT >= TOP` |
 
-**Caveats (current release)**
-- Do not rely on C after LongAdd, LongSub or LongMul.
-- LongGT and LongGE leave `NEXT` and `TOP` swapped.
-- LongPrint may overwrite `TOP`.
-- Signed comparisons are wrong when `NEXT - TOP` overflows (operands more than 2^31 apart).
-- Most of these calls change Y as well as X; save Y if you need it.
+**Behaviour**
+- No call changes `TOP`; comparisons change neither `NEXT` nor `TOP`.
+- LongAdd, LongSub and LongMul return C set (results wrap modulo 2^32).
+- LongDiv truncates toward zero; LongMod has the sign of `NEXT`. `-2147483648 / -1` gives
+  `-2147483648`.
+- Signed comparisons are correct for all operands, including those more than 2^31 apart.
 
 ---
 
@@ -258,17 +288,26 @@ Requires `HASFLOAT`. IEEE 754 single precision in `NEXT` and `TOP`.
 | `0x29` | **FloatAdd** | `NEXT = NEXT + TOP` |
 | `0x2A` | **FloatSub** | `NEXT = NEXT - TOP` |
 | `0x2B` | **FloatMul** | `NEXT = NEXT * TOP` |
-| `0x2C` | **FloatDiv** | `NEXT = NEXT / TOP` (no divide-by-zero error) |
+| `0x2C` | **FloatDiv** | `NEXT = NEXT / TOP` (`x / 0` is infinity, `0 / 0` is NaN; no error) |
 | `0x2D` | **FloatToLong** | `NEXT = (long)NEXT` |
 | `0x2E` | **FloatLT** | C = `NEXT < TOP` |
 | `0x2F` | **FloatEQ** | C = `NEXT == TOP` |
+
+**Behaviour**
+- Round to nearest, ties to even; NaN and infinities as IEEE 754 (comparisons with NaN
+  are false; `+0 == -0`).
+- Denormal inputs count as zero, and results too small for a normal number become zero.
+- FloatToLong truncates toward zero; NaN, infinities and values outside
+  -2147483647 .. 2147483647 return C clear with `NumericOverflow`.
+- `TOP` is not changed.
 
 ---
 
 ## Command-line arguments
 
 The shell splits the command line on spaces into `LineBuffer` (`0x0700`, 64 bytes),
-replacing each space with a null. Argument 0 is the command name.
+replacing each space with a null. Argument 0 is the command name. When a `.BIN` program
+runs through the VM the line reads `VM NAME ...`.
 
 | ID | Call | In | Out |
 |----|------|----|-----|

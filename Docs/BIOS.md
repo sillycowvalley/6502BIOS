@@ -1,0 +1,194 @@
+# BIOS Design
+
+The BIOS in `BIOS/` is written in Hopper Assembly for the plain 65C02 instruction set
+(`CPU_65C02`: no Rockwell `RMB`/`SMB`/`BBR`/`BBS`), so one image runs on any 65C02.
+It assembles with this repository's assembler (`Assembler.Assemble("BIOS/BIOS.asm")`)
+into an **8K ROM at `0xE000`** (`ROM_8K`): 6669 bytes of code and data, about 1500 bytes
+free below the vectors. It works with all three CPLD images (32K, 48K and 56K of RAM);
+56K gives the most room.
+
+It provides everything in [API.md](API.md) (every call, including the C-style file calls
+and IEEE floats), the shell in [Shell.md](Shell.md) and the file system in
+[FileSystem.md](FileSystem.md).
+
+## Source
+
+| File | Unit | Contents |
+|------|------|----------|
+| `BIOS.asm` | program `BIOS` | Reset (`Hopper()`), `IRQ()`, `NMI()`, RAM probe |
+| `ZeroPage.asm` | `ZP` | Zero page names, `Flag` bits, `ErrorID` |
+| `MemoryMap.asm` | `Address` | RAM buffers |
+| `SysCalls.asm` | `SysCalls` | Call table and `SystemCallDispatcher` |
+| `Serial.asm` | `Serial` | ACIA, receive ISR, XON/XOFF |
+| `Print.asm` | `Print` | Console output |
+| `Time.asm` | `Time` | VIA timer 1, millisecond counter, delay |
+| `Long.asm` | `Long` | 32-bit integer maths |
+| `Float.asm` | `Float` | IEEE 754 single precision |
+| `GPIO.asm` | `GPIO` | Pin calls |
+| `Heap.asm` | `Heap` | Memory allocator |
+| `EEPROM.asm` | `EEPROM` | I2C bit-banging and the 24AA512 |
+| `File.asm` | `File` | File system |
+| `CFile.asm` | `CFile` | `fopen` and friends |
+| `Args.asm` | `Args` | Command-line arguments |
+| `Shell.asm`, `Hex.asm`, `Messages.asm` | `Shell`, `Hex`, `Messages` | The shell, HEX upload, texts |
+
+Build symbols set in `BIOS.asm`: `CPU_65C02`, `ROM_8K`, `HOPPER_BIOS` (the reset code seeds
+the dispatch vector), `HASEEPROM`, `CFILES`, `HASFLOAT`. Removing `HASFLOAT` saves about
+1100 bytes; the float IDs then return `InvalidSystemCall`. The assembler's board symbols
+`CPU_8MHZ` (or `CPU_1MHZ`/`CPU_2MHZ`/`CPU_4MHZ`) set the timer period.
+
+## Start-up
+
+The reset code runs `CLD`, sets the stack and points `ZP.BIOSDISPATCH` at the dispatcher.
+`Hopper()` then, with interrupts still disabled:
+
+1. clears `FLAGS`, `LastError` and the command line, releases the I2C lines;
+2. resets the ACIA (57600 baud, 8-N-1, receive interrupt) and the receive buffer;
+3. starts VIA timer 1 in free-run mode (8000 cycles = 1 ms at 8 MHz) and clears the ticks;
+4. probes RAM (`0xC000`, then `0x8000`) to find the top: `0xE000`, `0xC000` or `0x8000`;
+5. makes the heap (`0x0B00` to the top of RAM);
+6. looks for the EEPROM and reads its FAT;
+
+and only then enables interrupts (`CLI`) and starts the shell. `EXIT` returns from the
+shell; the BIOS then disables interrupts and stops (`STP`).
+
+## System calls
+
+`SystemCallDispatcher` checks the ID (`0x00`-`0x37`; anything else returns C clear and
+`InvalidSystemCall`), saves Y, doubles the ID and calls the handler through a table of
+addresses (`JMP [handlers, X]`). Afterwards it restores Y and does `TAX`, so for every call:
+
+- **Y** is preserved;
+- **X** is destroyed;
+- **N and Z** reflect A (this is how `PinRead` returns Z set for a low pin);
+- **C** is the handler's result.
+
+## Interrupts
+
+`IRQ()` saves A and X. If VIA timer 1 has fired it clears the flag (reading `T1CL`) and
+increments the 32-bit `TICK0`-`TICK3`. Then it services the ACIA. `NMI()` sets the break
+flag. Both handlers change `FLAGS` only with `TSB`, and the main line changes the shared
+bits only with `TSB`/`TRB`; these read-modify-write instructions cannot be interrupted
+half way, so no flag update is ever lost.
+
+## Serial console
+
+Received bytes go into a 256-byte ring buffer at `0x0500`. The ISR writes (index `0x06`)
+and the main line reads (index `0x07`); each index has one writer. A full buffer (255
+bytes) drops the new byte. Ctrl-C does not enter the buffer: it sets the break flag.
+
+Flow control: when 240 bytes are waiting the ISR sends XOFF (once; `Flag.XOff` records
+it). `SerialWaitForChar` sends XON when fewer than 64 are waiting. It tests the flag, the
+count, clears the flag and sends XON with interrupts disabled, so an XOFF from the ISR can
+never be overtaken by a stale XON. Received XON/XOFF characters are passed to programs
+as ordinary keys (the editor uses Ctrl-Q and Ctrl-S).
+
+Transmit polls the ACIA. The main line tests "transmitter empty" and writes the byte
+with interrupts disabled (for a few cycles), and the ISR waits for "transmitter empty"
+before sending XOFF, so the two never write over each other.
+
+## Time
+
+`TimeMillis` copies the four tick bytes with interrupts disabled, so a carry between
+bytes can never give a torn value. `TimeDelay` waits until `now - start >= delay` in
+unsigned 32-bit arithmetic, which stays correct when the counter wraps after 49.7 days.
+`TimeSeconds` divides by 1000.
+
+## Heap
+
+First-fit allocator over `HEAPSTART` (a page boundary) to the top of RAM. Each block starts
+with a 2-byte size (header included, a multiple of 8). Free blocks also hold a pointer
+to the next free block; the free list is kept in address order. An allocation is cut
+from the **start** of the first block that is big enough, and the memory is cleared to
+zero. Freeing merges a block with free neighbours on both sides.
+
+Failures return instead of hanging: a request that cannot be met (or whose size with
+the header passes 16 bits) gives C clear, `IDX = 0` and `OutOfMemory`. `MemFree` checks
+that the pointer is a block of this heap that is not already free (alignment, range,
+size, and overlap with the free list) and otherwise returns `HeapCorrupt`;
+`MemFree(0)` does nothing.
+
+Because allocations come from the start of free space, a request of `n * 256 - 2` bytes
+from an empty heap returns a pointer whose header sits on a page boundary (`IDX` low byte
+= 2). The VM applet relies on this.
+
+The shell re-creates the heap (and closes any open file) after every command, so nothing
+a program leaves behind, or a load that fails part way, survives into the next command.
+
+## EEPROM
+
+`EEPROM.asm` bit-bangs I2C on VIA port B (PB0 = SCL, PB1 = SDA): a line is driven low by
+making its pin an output (the output bit stays 0) and released by making it an input, so
+the pull-up resistors do the high level. Every transfer polls the chip for an ACK first,
+which waits out a write cycle; transfers check the ACK of every byte written. See
+[FileSystem.md](FileSystem.md) for the format and the write order.
+
+## Shell
+
+The line editor stores the command line in `LineBuffer` already split into words: a
+space is stored as a single null, leading and repeated spaces are dropped, and
+`ZP.ArgLength` records how many bytes are in use. Backspace clears the byte it removes.
+`ArgCount` and `ArgGet` never look past `ArgLength`, so text from an earlier, longer line
+cannot appear as an argument.
+
+`NAME` runs `NAME.COM` if it is an executable that does not end in `.BIN`; otherwise if
+`NAME.BIN` exists (or `NAME` is a `.BIN` file) the shell inserts `VM` in front of the
+command line and runs `VM.COM`. Programs are loaded at `0x0B00` only if they fit below the
+top of RAM; the heap then starts on the next page.
+
+`HEX` checks every record: hex digits, record length (at most 128 bytes, the size of
+`HexBuffer`), checksum, and that data records continue exactly where the previous one ended,
+starting at `0x0B00`. A bad record abandons the file, prints `BAD HEX` and discards the
+rest of the upload (until the line is quiet for 250 ms). The data goes straight to the
+file system through `FileAppendStream`, so the 255-byte receive buffer and XON/XOFF
+carry the upload through EEPROM write cycles at full line speed.
+
+## Floats
+
+IEEE 754 single precision with round to nearest, ties to even, NaN and infinities.
+Denormal inputs count as zero and results below the smallest normal number become zero
+(flush to zero). `FloatToLong` truncates toward zero and fails with `NumericOverflow` for
+NaN, infinities and values outside -2147483647 to 2147483647.
+
+## Zero page
+
+The BIOS owns `0x00`-`0x58`; applets use `0x59`-`0xEB`. The layout applets compile against
+is unchanged; see [MemoryMap.md](MemoryMap.md#zero-page) for the BIOS's own slots.
+
+## Compared with the previous BIOS
+
+This BIOS is a clean-room rewrite from the documentation. Binary interface (call IDs,
+registers, zero page, buffers, load address, error codes, shell commands) is the same.
+It differs in these ways:
+
+| Area | This BIOS |
+|------|-----------|
+| CPU / ROM | One image for any 65C02, 8K at `0xE000`, with EEPROM, C files and floats |
+| Registers | Every call preserves Y; `MemAllocate`/`MemFree` preserve `IDY` (CC needs this), `MemFree` preserves `IDX`; Long calls never change `TOP` |
+| Interrupts | Shared `FLAGS` bits changed only with `TSB`/`TRB`; interrupts enabled only after start-up |
+| Serial | Full ring buffer checked; XON/XOFF cannot be lost; transmit cannot collide with the ISR's XOFF |
+| Time | Ticks read atomically; `TimeDelay` correct across the counter wrap |
+| GPIO | Pins above 15 are refused with `NumericOverflow` |
+| Heap | Fails with `OutOfMemory` instead of hanging; size overflow detected; `MemFree(0)` safe; bad and double frees detected; memory cleared |
+| Files | FAT format ([FileSystem.md](FileSystem.md)); case-insensitive names; 0-byte files; 32767-byte limit enforced; disk full and failed saves leave the EEPROM unchanged; ACK polling and NACK checks |
+| `NextStream` | At the end of a file leaves `TransferLength` unchanged (readers compare their position with it) |
+| Long | Signed comparisons correct for all operands; `LongGT`/`LongGE` no longer swap operands; C set on return |
+| Shell | Backspace clears the line buffer; HEX records checked (length, checksum, digits, contiguous addresses) |
+
+## Tests
+
+`tests/Hopper6502.Bios.Tests` assembles the BIOS, boots it in the emulator (`HopperSbc`,
+56K RAM, the EEPROM's 5 ms write cycle emulated) and drives the serial console. It covers
+every shell command, HEX uploads (including bad records, Ctrl-C and flow control at ten
+times the line speed), EDIT, VASM, VM and CC uploaded and run (VASM assembles
+`Samples/Hello.vma`, the VM runs it by name, CC compiles `Tools/Type.c` and the result
+runs), the file system's limits and failures, and every system call through the test
+applet `tests/TestData/Applets/SysCallTest/SysTest.asm` (Long maths edge cases, heap
+stress, timer accuracy in emulated cycles, floats against .NET, Ctrl-C and NMI).
+`BiosDisk` in the tests reads and writes the file system format directly.
+
+## Open issues
+
+- Not yet run on real hardware: I2C timing, the RAM probe and ACIA transmit pacing have only
+  been exercised in the emulator (where the ACIA transmits instantly).
+- `FloatToLong` refuses exactly -2147483648.
