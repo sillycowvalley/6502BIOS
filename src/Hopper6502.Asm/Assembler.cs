@@ -75,19 +75,36 @@ public static class Assembler
             if (model.Methods.TryGetValue(model.Program.Name + "." + handler, out var m)) context.MethodUsed(m);
         }
 
-        // compile every method that is used, including those found while compiling
-        for (int i = 0; i < context.Used.Count; i++)
+        // compile every method that is used, including those found while compiling and
+        // those named in used data (a table of method addresses)
+        int compiled = 0, scanned = 0;
+        while (compiled < context.Used.Count || scanned < context.DataUsedList.Count)
         {
-            var method = context.Used[i];
-            try
+            while (compiled < context.Used.Count)
             {
-                method.Code = MethodCompiler.Compile(context, method);
-                if (!method.NoOptimise) Optimiser.Optimise(method.Code);
-                Optimiser.Relax(method.Code, cpu != CpuKind.Nmos6502);
+                var method = context.Used[compiled++];
+                try
+                {
+                    method.Code = MethodCompiler.Compile(context, method);
+                    if (!method.NoOptimise) Optimiser.Optimise(method.Code);
+                    Optimiser.Relax(method.Code, cpu != CpuKind.Nmos6502);
+                }
+                catch (AsmException e)
+                {
+                    Report(messages, e);
+                }
             }
-            catch (AsmException e)
+            while (scanned < context.DataUsedList.Count)
             {
-                Report(messages, e);
+                var data = context.DataUsedList[scanned++];
+                if (data.Elements == null) continue;
+                var resolver = context.ResolverFor(data.Unit);
+                foreach (var element in data.Elements)
+                {
+                    try { element.Evaluate(resolver); }
+                    catch (DeferredValueException) { } // addresses are known after layout
+                    catch (AsmException) { }           // reported by the linker
+                }
             }
         }
         if (!result.Success) return result;
