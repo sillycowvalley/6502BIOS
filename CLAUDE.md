@@ -4,6 +4,16 @@ A C# / .NET 8 development environment for the Hopper 6502 SBC (65C02, see `Docs/
 an editor for Hopper Assembly, an assembler, and a built-in emulator of the board with a
 serial console. It follows the design of the maintainer's Wren IDE (github.com/sillycowvalley/wren).
 
+## Goal
+Every applet in `Applets/` (EDIT, CC, VM, VASM, dot, NRL, and new ones) builds in this IDE and
+runs on its emulated Hopper 6502 SBC under the new BIOS. Applets may be modified where needed
+(they are maintained here now); record why in the commit.
+
+Once that works: optimise for size and speed. The new BIOS should fit an 8K ROM (0xE000-0xFFFF),
+and applets should run faster. Speed is measured, not guessed: benchmarks in the integration tests
+count emulated CPU cycles for real work (CC compiling a sample, VASM assembling, VM running, EDIT
+loading and saving a file, DIR, HEX upload), and optimisations must show a cycle reduction there.
+
 ## Working with the maintainer
 - Everything that lands in the repository is C# (plus Hopper Assembly `.asm`). No Python,
   no JavaScript, no leading underscore in any name.
@@ -19,14 +29,25 @@ serial console. It follows the design of the maintainer's Wren IDE (github.com/s
   returns an `AssemblyResult` (memory image, messages, line map, methods, symbols, Intel HEX).
 - `src/Hopper6502.Emu`: the emulator (UI-free): `Cpu65C02`, `Acia6850`, `Via65C22`, `I2cBus`,
   `Eeprom24AA512`, and `HopperSbc` (the whole board).
-- `src/Hopper6502`: the Avalonia app (to be written).
+- `src/Hopper6502`: the Avalonia app. UI-free parts in `Core/` (settings, highlighting classifier,
+  terminal model, build service, Go To Definition, applet upload, debug map and stepping, and
+  `EmulatorSession`, the only class that touches `HopperSbc`); the window is `MainWindow` (split
+  into `.Files.cs` and `.Debug.cs`). Usage is in `Docs/IDE.md`.
 - `BIOS/`: the new BIOS (Hopper Assembly, `BIOS/BIOS.asm`), described in `Docs/BIOS.md`.
-- `tests/Hopper6502.*.Tests`: one xUnit project per library, all headless.
-  `tests/Hopper6502.Bios.Tests` boots the BIOS in the emulator and drives its console.
-- `tests/TestData`: the old BIOS (`Kernel/`) and applet (`Applets/`) sources from the Hopper
-  repository, for testing only. They stay under `tests/`. `Applets/SysCallTest/` is the
-  BIOS test applet.
-- `Docs/`: the BIOS API, memory map, hardware, shell and assembler language (`Docs/Assembler.md`).
+- `tests/Hopper6502.*.Tests`: one xUnit project per library, all headless, plus
+  `Hopper6502.Bios.Tests` (the new BIOS on the emulated board, driven through its console) and
+  `Hopper6502.Integration.Tests` (the original BIOS, built by our assembler, on the emulated board).
+  `Hopper6502.App.Tests` uses Avalonia.Headless with Skia, so its window tests also save
+  screenshots (to `bin/.../screenshots`, or the folder in `HOPPER6502_SCREENSHOTS`).
+- `Applets/`: the BIOS applets (EDIT, CC, VM, VASM, ...) and their `System/` wrapper units: the
+  living copies, maintained here from now on. They build against `Interface/`.
+- `Interface/`: the binary contract between the BIOS and applets (system call IDs, zero page,
+  memory map, limits). Both the BIOS and the applets use these files; change them only with care.
+- `tests/TestData`: frozen copies of the original Hopper BIOS (`Kernel/`) and applets, for testing
+  only. They stay under `tests/` and are not edited (the integration tests' own applets are in
+  `tests/TestData/Applets/Hello`).
+- `Docs/`: the BIOS API, memory map, hardware, shell, assembler language (`Docs/Assembler.md`) and
+  emulator API (`Docs/Emulator.md`).
 
 ## Code rules
 - Avalonia UI for the app, in Wren's Windows 7 look (Simple theme + a Win7 style sheet, Segoe UI 9 pt).

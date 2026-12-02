@@ -1,0 +1,52 @@
+# Decisions awaiting approval
+
+Decisions made while the maintainer was away, to approve or reverse. Each says what was
+decided, why, and how hard it is to undo. Once approved, the decision moves into CLAUDE.md
+or the docs and leaves this list.
+
+## Process
+
+| # | Decision | Why | To undo |
+|---|----------|-----|---------|
+| P1 | All IDE work is integrated on branch `ide-foundation`. Child sessions work on their own branches (`ide-emulator`, `ide-app`, `bios-clean`, ...) and are merged into `ide-foundation` only after the parent session has fetched them and run `dotnet test`. Nothing goes to `main`. | Same rule as Wren: the maintainer reviews and merges into main. | Merge `ide-foundation` into main when happy (one pull request). |
+| P2 | Work is split between child sessions so the maintainer's messages do not interrupt it (his suggestion). The parent checks on them regularly and merges. | Long tasks finish without interruption. | - |
+
+## Architecture
+
+| # | Decision | Why | To undo |
+|---|----------|-----|---------|
+| A1 | The app is Avalonia 11 + AvaloniaEdit in Wren's Windows 7 look, not WPF. | Following Wren (the maintainer's suggestion); also builds and tests headless on Linux, so the cloud sessions can check the UI with screenshots. | Hard once the app exists. |
+| A2 | Project names: `Hopper6502` (app), `Hopper6502.Asm`, `Hopper6502.Emu`, one test project each plus `Hopper6502.Integration.Tests`. | Mirrors Wren's layout (Wren, Wren.Asm, Wren.Emu). A friendlier product name (a bird, like Wren?) is the maintainer's call. | Rename: easy now, harder later. |
+| A3 | The assembler predefines the Hopper SBC board symbols CPU_8MHZ, ZEROPAGE_IO, W65C22_VIA, ACIA_6850, as the Hopper toolchain's Configuration.options does. | The BIOS sources depend on them and do not define them. | Change `AssemblerOptions.HopperSbcDefines`. |
+| A4 | The assembler reimplements Hopper Assembly in C# from the Hopper compiler's source and the existing .asm files. It does not enforce public/private visibility, and does not yet inline very small methods (so BIOS output is ~5% larger than Hopper's: 8,517 vs 8,111 bytes). | Correct code first; size optimisation later. | Add later. |
+| A5 | `Applets/` at the root holds the living copies of the applets; `Interface/` holds the BIOS↔applet contract (BIOSInterface, ZeroPage, MemoryMap, Limits) used by both the new BIOS and the applets; `tests/TestData/` holds frozen copies of the original BIOS and applets for regression tests. | The maintainer asked for copies to move forward with; one shared contract keeps the BIOS and applets in step. | Move folders. |
+| A6 | `Applets/Editor/Keyboard.asm` now `uses` Shared, Time and Serial (it called them without declaring them, so `dot.asm` did not build). | A real dependency bug. | Revert one commit. |
+
+## New BIOS (branch `bios-clean`)
+
+| # | Decision | Why | To undo |
+|---|----------|-----|---------|
+| B1 | A clean-room BIOS written only from `Docs/` (the maintainer's suggestion), binary-compatible with the existing applets. | Fixes the review's findings by design. | - |
+| B2 | It targets the plain 65C02 (no RMB/SMB/BBR/BBS) and aims for an 8K ROM at 0xE000 (56K RAM with the 56K CPLD image). | Runs on any 65C02; leaves the most RAM for applets. | Rebuild with CPU_65C02S / ROM_16K. |
+| B3 | It may use its own EEPROM file-system format (documented in Docs/FileSystem.md). | The old format has the bugs found in the review; applets are uploaded fresh anyway. | Existing EEPROM contents would need reformatting either way. |
+
+## Overnight
+
+Decisions made during the night are added below.
+
+| # | Decision | Why | To undo |
+|---|----------|-----|---------|
+| O1 | A fourth child session (branch `ide-asm`) hardens the assembler: encoding tests against an independent assembler (ca65), unit tests for every language construct, Hopper's remaining size optimisations (small-method inlining, switch jump tables), Hopper's private/friend visibility check, and a listing file. | Makes the assembler trustworthy and closes the 5% size gap with Hopper's output. | Do not merge `ide-asm`. |
+| O2 | The project goal, from the maintainer's message, is written into CLAUDE.md: every applet in Applets/ builds in the IDE and runs on the emulator under the new BIOS, modifying applets where needed. The bios-clean and ide-app sessions were told. | So every session works toward the same end state. | - |
+| O3 | Second goal, from the maintainer: once everything runs, optimise for size (new BIOS in 8K) and speed (applets faster). Speed is measured with cycle-count benchmarks of real applet work in the emulator before and after each optimisation; size and cycle numbers are reported per change. | Optimising without measurement wastes effort; cycle counts in the emulator are exact and repeatable. | - |
+| O4 | The scheduled overnight check-in (hourly at :18) merges finished child branches into ide-foundation after `dotnet test` passes, answers child questions, and hands out next tasks. A one-off check-in at 11:00 UTC also remains (deleting it was blocked by a permission check); it is harmless. | Keeps the work moving without the maintainer. | Delete the scheduled tasks. |
+| O5 | Merged `ide-app` into ide-foundation (all 183 tests pass): the Avalonia IDE with editor, build, console, debugger, applet upload. Its `\xHH` escape fix in the assembler's lexer came with it (EDIT needs it for VT100 sequences). | Verified by test run and screenshots. | Revert the merge. |
+| O6 | The emulated board's RAM is chosen from the BIOS ROM's start address: 0xE000 (8K ROM) → 56K RAM, 0xC000 (16K) → 48K, else 32K, matching the CPLD images in Docs/Hardware.md. Asked the app session to make it so (it was always 32K). | Gives applets the memory the real board would. | A setting could override it. |
+| O7 | Next task for the app session: a GitHub release workflow like Wren's (tests, self-contained win-x64 zip when release notes reach main), then its own list of remaining features. | The maintainer runs the IDE on Windows; a zip with nothing to install is how Wren ships. | Delete the workflow file. |
+| O8 | Merged the release and CI workflows (after Wren's). CI runs `dotnet test` on windows-latest for every push and pull request. **Merging ide-foundation into main will publish the pre-release v0.1.0-alpha.1 automatically**, because its release notes (Docs/ReleaseNotes/v0.1.0-alpha.1.md) arrive on main with it. | One zip, nothing to install, as with Wren. | Delete or rename that notes file before merging if you don't want a release yet. |
+| O9 | No licence file was added: the repo has none, so the About box no longer claims MIT. Recommendation: MIT, like Wren — but it is your choice. | A licence is the owner's decision. | Add LICENSE. |
+| O10 | The emulated board's RAM follows the BIOS ROM (Debug → RAM → Automatic, the default; 32/48/56K can be forced). | See O6. | - |
+| O11 | Copying a PC file onto the emulated board (Tools → Copy File to Board…) uses a small applet, `Applets/Tools/receive.asm` (RECEIVE NAME, hex over serial, 334 bytes), not a new BIOS shell command. Applet arguments are set with Debug → Applet Arguments…. | Keeps the BIOS small for the 8K goal; works with any BIOS that keeps the Interface contract. | Add a BIOS command later if wanted. |
+| O12 | The assembler session's size optimisations make every image smaller than Hopper's (BIOS 7,951 vs Hopper's 8,111 bytes; CC 23,108 vs 24,351). One of them copies a method called from a single place into its caller, which hid methods from the debugger (5 IDE tests failed), so the merge was held back. Decision: optimised code must stay debuggable: copied methods keep a symbol and a method span so breakpoints, stepping and the call stack still show them. Sent back to the assembler session. | Debugging is the point of the IDE; size must not cost it. | - |
+| O13 | **For you:** no FASTCODE option yet. Candidates from the assembler session: (1) copy small hot methods into every caller (bigger, faster); (2) keep far branches long instead of sharing one JMP (+3 bytes, −1 cycle each); (3) align hot loops so their branches don't cross a page (padding bytes; the only one with a measurable effect on BIOS timings). Recommendation: (3) for the BIOS's I2C/EEPROM loops once the new BIOS is in, measured with the cycle benchmarks. Also: timing-critical code (bit-banged I2C, delay loops) gets faster under optimisation; such methods may need `noopt` for real hardware. | Speed options trade size; your call. | - |
+| O14 | Fixed in the living applets (allowed by the goal): CC's `emitAllFunctions` now clears functionFlags before `main` (Func.c failed with Error 0x14), and two C samples were wrong for CC (Args.c used `NULL`, CC's keyword is `null`; Test.c passed a character to printf). With these, every C sample compiles and runs under CC, and the VM samples assemble with VASM and run on VM, in the IDE's emulator. | Real bugs in the applets and samples, found by the end-to-end tests. | Revert the commits. |

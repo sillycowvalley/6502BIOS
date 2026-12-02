@@ -1,0 +1,986 @@
+using System.Globalization;
+using System.Text;
+using Avalonia.Controls;
+using Avalonia.Interactivity;
+using Avalonia.Platform.Storage;
+using Hopper6502.Asm;
+
+namespace Hopper6502;
+
+/// <summary>Building, the emulated board, the debugger and its panes, and the console.</summary>
+public partial class MainWindow
+{
+    /// <summary>
+    /// Where debugging stands, as in Visual Studio: not started; running under the debugger;
+    /// running without it; paused (at a breakpoint, a step or Break All).
+    /// </summary>
+    internal enum DebugMode { Design, Debugging, RunningFree, Paused }
+
+    internal DebugMode Mode { get; private set; } = DebugMode.Design;
+
+    private EmulatorSession? session;
+    private string? copyDescription;
+    private DebugMap? debugMap;
+    private AppletUploader? uploader;
+    private AssemblyResult? lastBuild;
+    private string? lastProgram;
+    private int seenStops;
+    private long lastPaneRefresh;
+    private RomImage? biosCache;
+    private DateTime biosCacheTime;
+    private string? biosCachePath;
+    private LineKey? currentLine;
+    private ushort memoryAddress = 0x0B00;
+
+    /// <summary>The board's session, for tests.</summary>
+    internal EmulatorSession? Session => session;
+
+    /// <summary>The last build, for tests.</summary>
+    internal AssemblyResult? LastBuild => lastBuild;
+
+    /// <summary>The console's screen.</summary>
+    internal TerminalModel Console => Terminal.Model;
+
+    /// <summary>The applet upload under way, if any.</summary>
+    internal AppletUploader? Uploader => uploader;
+
+    internal IReadOnlyList<MessageItem> Messages => messages;
+
+    // ---- Building ----
+
+    private void OnBuild(object? sender, RoutedEventArgs e) => Build();
+
+    private void OnBuildOutputs(object? sender, RoutedEventArgs e)
+    {
+        Settings.SaveHex = SaveHexMenu.IsChecked;
+        Settings.SaveBin = SaveBinMenu.IsChecked;
+    }
+
+    /// <summary>
+    /// Assembles the program (the active file if it is one, else the active unit's program),
+    /// with the editors' unsaved text; lists errors and warnings in Messages; writes the .hex and
+    /// .bin chosen in the Build menu. Returns the result, or null when there was nothing to build
+    /// or it failed.
+    /// </summary>
+    internal AssemblyResult? Build()
+    {
+        var doc = ActiveDocument;
+        string? program = doc != null ? ProgramFor(doc) : lastProgram;
+        foreach (var d in documents) d.Highlighter.ErrorLine = 0;
+        messages.Clear();
+        if (program == null)
+        {
+            Report("There is no program to build: open a file whose first word is 'program' (a unit is built through its program).", MessageLevel.Error);
+            return null;
+        }
+        if (doc != null && doc.Path != null && doc.OwnerProgram == null && !SamePath(doc.Path, program)) doc.OwnerProgram = program;
+        lastProgram = program;
+        Report($"Building {Path.GetFileName(program)}…");
+        AssemblyResult result;
+        try
+        {
+            result = BuildService.Build(program, TextOf);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Report($"Build failed: {ex.Message}", MessageLevel.Error);
+            return null;
+        }
+        foreach (var m in result.Messages)
+            Report(new MessageItem(m.ToString(), m.Path.Length > 0 ? m.Path : null, m.Line, m.Column,
+                m.IsWarning ? MessageLevel.Warning : MessageLevel.Error));
+        if (!result.Success)
+        {
+            Report($"Build failed: {result.Messages.Count(m => !m.IsWarning)} error(s). Double-click an error to go to it.", MessageLevel.Error);
+            lastBuild = null;
+            if (result.Messages.FirstOrDefault(m => !m.IsWarning) is { Path.Length: > 0 } first)
+                GoTo(first.Path, Math.Max(1, first.Line), Math.Max(1, first.Column), markError: true);
+            return null;
+        }
+        lastBuild = result;
+        Report(BuildService.Summary(result, program));
+        try
+        {
+            foreach (string written in BuildService.WriteOutputs(result, program, Settings.SaveHex, Settings.SaveBin))
+                Report($"Wrote {written}");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Report($"Could not write the build output: {ex.Message}", MessageLevel.Warning);
+        }
+        RefreshBreakpointMarks();
+        return result;
+    }
+
+    // ---- Starting and stopping ----
+
+    private void OnStartDebugging(object? sender, RoutedEventArgs e)
+    {
+        if (Mode == DebugMode.Paused && session != null)
+        {
+            Continue();
+            return;
+        }
+        if (Mode == DebugMode.Design) Start(debugging: true);
+    }
+
+    private void OnStartWithoutDebugging(object? sender, RoutedEventArgs e)
+    {
+        if (Mode != DebugMode.Design) StopSession();
+        Start(debugging: false);
+    }
+
+    private void OnStop(object? sender, RoutedEventArgs e)
+    {
+        if (session == null) return;
+        StopSession();
+        Report("Stopped.");
+    }
+
+    private void OnRestart(object? sender, RoutedEventArgs e)
+    {
+        bool debugging = Mode != DebugMode.RunningFree;
+        StopSession();
+        Start(debugging);
+    }
+
+    private void OnBreakAll(object? sender, RoutedEventArgs e)
+    {
+        if (session == null || !session.Running) return;
+        session.BreakAll();
+    }
+
+    /// <summary>
+    /// Builds and starts the program on a fresh board: a ROM program is loaded and the board
+    /// reset; an applet is uploaded to the BIOS and run by name. With <paramref name="stopAt"/>,
+    /// the board stops when the PC first gets there (F10/F11 from design mode stop at the entry).
+    /// </summary>
+    internal bool Start(bool debugging, ushort? stopAt = null, bool stopAtEntry = false)
+    {
+        StopSession();
+        var result = Build();
+        if (result == null) return false;
+        string program = lastProgram!;
+        var mode = Settings.RunMode;
+        if (mode == RunMode.RomProgram && result.IsApplet)
+        {
+            Report($"{Path.GetFileName(program)} is a BIOS applet (HOPPER_BIOS_APPLET): choose Debug → Run Mode → BIOS applet to run it on the BIOS.", MessageLevel.Error);
+            return false;
+        }
+        if (mode == RunMode.BiosApplet && !result.IsApplet)
+        {
+            Report($"{Path.GetFileName(program)} is a ROM program: choose Debug → Run Mode → ROM program to run it (Run Mode is BIOS applet).", MessageLevel.Error);
+            return false;
+        }
+
+        RomImage rom;
+        if (mode == RunMode.RomProgram)
+        {
+            rom = new RomImage(result.Image, result.Origin, result, program);
+        }
+        else
+        {
+            var bios = LoadBios();
+            if (bios == null) return false;
+            rom = bios;
+        }
+
+        int ram = RamFor(rom.Origin);
+        var board = new EmulatorSession(ram);
+        try
+        {
+            board.LoadRom(rom.Image, rom.Origin);
+            board.LoadEeprom(Settings.EepromFile);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            board.Dispose();
+            Report($"Could not set up the board: {ex.Message}", MessageLevel.Error);
+            return false;
+        }
+        board.Reset();
+        session = board;
+        BoardText.Text = BoardConfig.Describe(ram, rom.Origin);
+        seenStops = board.StopCount;
+        debugMap = mode == RunMode.RomProgram ? new DebugMap(result) : new DebugMap(result, rom.Build);
+        Terminal.Model.Clear();
+        Mode = debugging ? DebugMode.Debugging : DebugMode.RunningFree;
+        SyncBreakpoints();
+
+        if (stopAtEntry)
+            stopAt = mode == RunMode.RomProgram
+                ? (ushort)(result.Memory[0xFFFC] | (result.Memory[0xFFFD] << 8))
+                : (ushort)Assembler.AppletOrigin;
+
+        if (mode == RunMode.BiosApplet)
+        {
+            string name = AppletUploader.FileNameFor(BuildService.DeclaredName(TextOf(program) ?? "") ?? Path.GetFileNameWithoutExtension(program));
+            Settings.AppletArguments.TryGetValue(program, out string? arguments);
+            uploader = new AppletUploader(name, result.ToIntelHex(), formatFirst: board.EepromIsBlank, arguments: arguments);
+            copyDescription = null;
+            if (uploader.FormatFirst) Report("The emulated EEPROM is blank: it is formatted first.");
+            board.FullSpeed = true; // the upload goes at the host's pace; the applet then runs at the chosen speed
+            Report($"Booting the BIOS ({Path.GetFileName(rom.Source)}, {ram}K RAM), then uploading {name}.COM ({result.Size} bytes) with HEX {name}…");
+        }
+        else
+        {
+            uploader = null;
+            board.FullSpeed = Settings.FullSpeed;
+            Report($"Running {Path.GetFileName(program)} as a ROM at 0x{rom.Origin:X4} ({ram}K RAM){(debugging ? " under the debugger" : "")}.");
+        }
+        if (stopAt is ushort target) board.RunTo(target);
+        else board.Run();
+        Terminal.Focus();
+        UpdateView();
+        return true;
+    }
+
+    /// <summary>The RAM size to emulate: from the ROM's start (Debug → RAM, Automatic) or as chosen, if the ROM fits above it.</summary>
+    private int RamFor(int romOrigin)
+    {
+        int ram = BoardConfig.RamFor(romOrigin, Settings.RamKilobytes);
+        if (Settings.RamKilobytes != 0 && ram != Settings.RamKilobytes)
+            Report($"The ROM starts at 0x{romOrigin:X4}, so the board has {ram}K of RAM (Debug → RAM is {Settings.RamKilobytes}K).", MessageLevel.Warning);
+        return ram;
+    }
+
+    /// <summary>The BIOS for applets (Tools → BIOS for Applets), assembled or read again only when its files change.</summary>
+    private RomImage? LoadBios()
+    {
+        string? path = string.IsNullOrWhiteSpace(Settings.BiosPath) ? RomImage.FindDefaultBios() : Settings.BiosPath;
+        if (path == null)
+        {
+            Report("No BIOS is set for applets: choose one with Tools → BIOS for Applets (a BIOS .asm or .hex).", MessageLevel.Error);
+            return null;
+        }
+        try
+        {
+            DateTime stamp = BiosStamp(path);
+            if (biosCache != null && SamePath(biosCachePath, path) && stamp == biosCacheTime && !BiosFilesOpenAndChanged())
+                return biosCache;
+            var bios = RomImage.Load(path, TextOf);
+            biosCache = bios;
+            biosCachePath = path;
+            biosCacheTime = stamp;
+            return bios;
+        }
+        catch (InvalidDataException ex)
+        {
+            Report($"The BIOS for applets: {ex.Message}", MessageLevel.Error);
+            return null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Report($"The BIOS for applets could not be read: {ex.Message}", MessageLevel.Error);
+            return null;
+        }
+    }
+
+    private DateTime BiosStamp(string path)
+    {
+        var files = biosCache?.Build?.Files ?? new List<string> { path };
+        if (!files.Contains(path, StringComparer.OrdinalIgnoreCase)) files = files.Append(path).ToList();
+        return files.Where(File.Exists).Select(File.GetLastWriteTimeUtc).DefaultIfEmpty().Max();
+    }
+
+    private bool BiosFilesOpenAndChanged() =>
+        biosCache?.Build?.Files.Any(f => FindDocument(f) is { Changed: true }) ?? false;
+
+    /// <summary>Stops the board, keeps its EEPROM in the image file, and leaves debugging.</summary>
+    internal void StopSession()
+    {
+        if (session != null)
+        {
+            session.Pause();
+            try
+            {
+                session.SaveEeprom(Settings.EepromFile);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                Report($"Could not save the EEPROM image: {ex.Message}", MessageLevel.Warning);
+            }
+            session.Dispose();
+            session = null;
+        }
+        uploader = null;
+        Mode = DebugMode.Design;
+        BoardText.Text = "";
+        SetCurrentLine(null);
+        UpdatePanes();
+        UpdateView();
+    }
+
+    private void Continue()
+    {
+        if (session == null) return;
+        SyncBreakpoints();
+        SetCurrentLine(null);
+        Mode = DebugMode.Debugging;
+        session.Run();
+        UpdateView();
+    }
+
+    // ---- Stepping ----
+
+    private void OnStepInto(object? sender, RoutedEventArgs e) => BeginStep(StepKind.Into);
+    private void OnStepOver(object? sender, RoutedEventArgs e) => BeginStep(StepKind.Over);
+    private void OnStepOut(object? sender, RoutedEventArgs e) => BeginStep(StepKind.Out);
+
+    private void BeginStep(StepKind kind)
+    {
+        if (Mode == DebugMode.Design)
+        {
+            if (kind != StepKind.Out) Start(debugging: true, stopAtEntry: true);
+            return;
+        }
+        if (Mode != DebugMode.Paused || session == null || debugMap == null) return;
+        SyncBreakpoints();
+        SetCurrentLine(null);
+        Mode = DebugMode.Debugging;
+        session.Step(kind, debugMap);
+        UpdateView();
+    }
+
+    private void OnRunToCursor(object? sender, RoutedEventArgs e)
+    {
+        var doc = ActiveDocument;
+        if (doc?.Path == null) return;
+        int line = doc.Editor.TextArea.Caret.Line;
+        if (Mode == DebugMode.Design)
+        {
+            // build first to know the address, then start with a stop there
+            if (Build() == null) return;
+            var map = new DebugMap(lastBuild, biosCache?.Build);
+            if (map.BreakpointAddress(doc.Path, line) is not { } spot)
+            {
+                Report($"There is no code at or below line {line} of {doc.FileName}.", MessageLevel.Warning);
+                return;
+            }
+            Start(debugging: true, stopAt: spot.Address);
+            return;
+        }
+        if (Mode != DebugMode.Paused || session == null || debugMap == null) return;
+        if (debugMap.BreakpointAddress(doc.Path, line) is not { } target)
+        {
+            Report($"There is no code at or below line {line} of {doc.FileName}.", MessageLevel.Warning);
+            return;
+        }
+        SyncBreakpoints();
+        SetCurrentLine(null);
+        Mode = DebugMode.Debugging;
+        session.RunTo(target.Address);
+        UpdateView();
+    }
+
+    // ---- The board's progress, from the timer ----
+
+    private void PumpSession()
+    {
+        if (session == null) return;
+        var bytes = session.TakeOutput();
+        if (bytes.Count > 0)
+        {
+            Terminal.Model.Feed(bytes);
+            if (uploader != null && !uploader.Finished)
+            {
+                string? reply = uploader.OnOutput(Encoding.ASCII.GetString(bytes.ToArray()));
+                if (reply != null) session.Send(reply);
+                if (uploader.Stage == UploadStage.Running && copyDescription != null)
+                {
+                    session.FullSpeed = Settings.FullSpeed;
+                    Report($"Copied {copyDescription}: {uploader.ResultText.Split('\n').LastOrDefault(l => l.Contains("SAVED")) ?? uploader.ResultText}");
+                    copyDescription = null;
+                    UpdateView();
+                }
+                else if (uploader.Stage == UploadStage.Running)
+                {
+                    session.FullSpeed = Settings.FullSpeed;
+                    Report($"Uploaded {uploader.Name}.COM to the emulated EEPROM and started it ({uploader.RunCommand}).");
+                    UpdateView();
+                }
+                else if (uploader.Stage == UploadStage.Failed)
+                {
+                    session.FullSpeed = Settings.FullSpeed;
+                    Report($"The upload of {uploader.Name}.COM failed: {uploader.FailureText}", MessageLevel.Error);
+                    UpdateView();
+                }
+            }
+        }
+        if (session.StopCount != seenStops)
+        {
+            seenStops = session.StopCount;
+            if (!session.Running) OnBoardStopped(session.LastStop);
+        }
+        long now = Environment.TickCount64;
+        if (session.Running && now - lastPaneRefresh > 250)
+        {
+            lastPaneRefresh = now;
+            UpdatePanes();
+            SpeedText.Text = session.FullSpeed ? $"Full speed: {session.MegaHertz:0.0} MHz" : $"{session.MegaHertz:0.00} MHz";
+        }
+    }
+
+    private void OnBoardStopped(StopReason reason)
+    {
+        if (session == null) return;
+        var cpu = session.Snapshot();
+        Mode = DebugMode.Paused;
+        var line = debugMap?.LineAt(cpu.PC);
+        string where = line is { } l ? $"{Path.GetFileName(l.Path)} line {l.Line}" : $"0x{cpu.PC:X4} (no source)";
+        string method = debugMap?.MethodAt(cpu.PC)?.Name is { } m ? $" in {m}" : "";
+        string why = reason switch
+        {
+            StopReason.Breakpoint => "Breakpoint",
+            StopReason.Step => "Step",
+            StopReason.RunToCursor => "Run to cursor",
+            StopReason.BreakAll => "Break All",
+            StopReason.Halted => "The CPU stopped (STP)",
+            _ => "Paused",
+        };
+        SetStatus($"{why}: {where}{method}. F5 continues, F10/F11 step, Shift+F5 stops.");
+        if (reason == StopReason.Halted) Report($"The CPU executed STP at 0x{cpu.PC:X4}{method}: the program has ended. Shift+F5 stops, Ctrl+Shift+F5 restarts.");
+        SetCurrentLine(line, bringIntoView: true);
+        UpdatePanes();
+        SpeedText.Text = "Paused";
+        UpdateView();
+    }
+
+    /// <summary>Marks (or clears) the line the program has stopped at, opening its file if need be.</summary>
+    private void SetCurrentLine(LineKey? line, bool bringIntoView = false)
+    {
+        currentLine = line;
+        if (line is { } l && bringIntoView && File.Exists(l.Path))
+        {
+            var doc = OpenFile(l.Path);
+            if (doc != null) Dispatcher(() => GoToLine(doc.Editor, l.Line, 1));
+        }
+        ShowCurrentLine();
+    }
+
+    private void ShowCurrentLine()
+    {
+        foreach (var d in documents)
+        {
+            int number = currentLine is { } l && SamePath(d.Path, l.Path) ? l.Line : 0;
+            if (d.Highlighter.CurrentLine == number && d.Margin.CurrentLine == number) continue;
+            d.Highlighter.CurrentLine = number;
+            d.Margin.CurrentLine = number;
+            d.Margin.InvalidateVisual();
+            d.Editor.TextArea.TextView.InvalidateLayer(AvaloniaEdit.Rendering.KnownLayer.Background);
+        }
+    }
+
+    private void OnShowNextStatement(object? sender, RoutedEventArgs e)
+    {
+        if (currentLine is { } l) SetCurrentLine(l, bringIntoView: true);
+    }
+
+    // ---- Breakpoints ----
+
+    private List<int> BreakpointLines(string path)
+    {
+        if (!Settings.Breakpoints.TryGetValue(path, out var lines)) Settings.Breakpoints[path] = lines = new List<int>();
+        return lines;
+    }
+
+    private bool HasBreakpoint(SourceDocument doc, int line) =>
+        doc.Path != null && Settings.Breakpoints.TryGetValue(doc.Path, out var lines) && lines.Contains(line);
+
+    private void OnToggleBreakpoint(object? sender, RoutedEventArgs e)
+    {
+        if (ActiveDocument is { } doc) ToggleBreakpoint(doc, doc.Editor.TextArea.Caret.Line);
+    }
+
+    internal void ToggleBreakpoint(SourceDocument doc, int line)
+    {
+        if (doc.Path == null)
+        {
+            Report("Save the file before setting breakpoints in it.", MessageLevel.Warning);
+            return;
+        }
+        var lines = BreakpointLines(doc.Path);
+        if (!lines.Remove(line))
+        {
+            // put it where the code is (a blank line or comment moves to the next line with code)
+            var map = debugMap ?? (lastBuild != null ? new DebugMap(lastBuild, biosCache?.Build) : null);
+            int at = map?.BreakpointAddress(doc.Path, line)?.Line ?? line;
+            if (!lines.Remove(at)) lines.Add(at);
+        }
+        if (lines.Count == 0) Settings.Breakpoints.Remove(doc.Path);
+        RefreshBreakpointMarks();
+        SyncBreakpoints();
+    }
+
+    private void OnDeleteAllBreakpoints(object? sender, RoutedEventArgs e)
+    {
+        Settings.Breakpoints.Clear();
+        RefreshBreakpointMarks();
+        SyncBreakpoints();
+    }
+
+    private void RefreshBreakpointMarks()
+    {
+        foreach (var d in documents)
+        {
+            d.Margin.InvalidateVisual();
+            d.Editor.TextArea.TextView.InvalidateLayer(AvaloniaEdit.Rendering.KnownLayer.Background);
+        }
+    }
+
+    /// <summary>Gives the board the addresses of the breakpoints (none when running without debugging).</summary>
+    private void SyncBreakpoints()
+    {
+        if (session == null || debugMap == null) return;
+        if (Mode == DebugMode.RunningFree)
+        {
+            session.SetBreakpoints(Array.Empty<ushort>());
+            return;
+        }
+        session.SetBreakpoints(BreakpointAddresses(debugMap));
+    }
+
+    /// <summary>The addresses of every breakpoint that has code under it.</summary>
+    internal List<ushort> BreakpointAddresses(DebugMap map)
+    {
+        var addresses = new List<ushort>();
+        foreach (var (path, lines) in Settings.Breakpoints)
+            foreach (int line in lines)
+                if (map.BreakpointAddress(path, line) is { } spot) addresses.Add(spot.Address);
+        return addresses;
+    }
+
+    /// <summary>Keeps breakpoints on their lines when lines are added or removed above them.</summary>
+    private void ShiftBreakpoints(SourceDocument doc, AvaloniaEdit.Document.DocumentChangeEventArgs e)
+    {
+        if (doc.Loading || doc.Path == null || !Settings.Breakpoints.TryGetValue(doc.Path, out var lines) || lines.Count == 0) return;
+        int added = e.InsertedText.Text.Count(c => c == '\n');
+        int removed = e.RemovedText.Text.Count(c => c == '\n');
+        if (added == removed) return;
+        int line = doc.Editor.Document.GetLineByOffset(Math.Min(e.Offset, doc.Editor.Document.TextLength)).LineNumber;
+        var moved = lines.Select(l =>
+        {
+            if (l <= line) return l;
+            if (removed > 0 && l <= line + removed) return line; // its line was deleted: it lands on the join
+            return l + added - removed;
+        }).Distinct().ToList();
+        lines.Clear();
+        lines.AddRange(moved);
+    }
+
+    // ---- Run mode, speed, RAM and the board's buttons ----
+
+    private void OnRunModeChanged(object? sender, RoutedEventArgs e)
+    {
+        Settings.RunMode = RomModeMenu.IsChecked ? RunMode.RomProgram : RunMode.BiosApplet;
+        RomModeMenu.IsChecked = Settings.RunMode == RunMode.RomProgram;
+        AppletModeMenu.IsChecked = Settings.RunMode == RunMode.BiosApplet;
+    }
+
+    private void OnRamChanged(object? sender, RoutedEventArgs e)
+    {
+        Settings.RamKilobytes = ReferenceEquals(sender, Ram56Menu) ? 56 : ReferenceEquals(sender, Ram48Menu) ? 48
+            : ReferenceEquals(sender, Ram32Menu) ? 32 : 0;
+        ShowRamChoice();
+        if (session != null) Report("The RAM size takes effect the next time the program starts.");
+    }
+
+    private void ShowRamChoice()
+    {
+        RamAutoMenu.IsChecked = Settings.RamKilobytes == 0;
+        Ram32Menu.IsChecked = Settings.RamKilobytes == 32;
+        Ram48Menu.IsChecked = Settings.RamKilobytes == 48;
+        Ram56Menu.IsChecked = Settings.RamKilobytes == 56;
+    }
+
+    private void OnFullSpeed(object? sender, RoutedEventArgs e)
+    {
+        Settings.FullSpeed = FullSpeedMenu.IsChecked;
+        if (session != null && (uploader == null || uploader.Finished)) session.FullSpeed = Settings.FullSpeed;
+    }
+
+    private void OnResetBoard(object? sender, RoutedEventArgs e)
+    {
+        if (session == null) return;
+        uploader = null;
+        session.Reset();
+        if (!session.Running && Mode == DebugMode.Paused) Continue();
+        Report("Reset.");
+    }
+
+    private void OnNmi(object? sender, RoutedEventArgs e) => session?.PressNmi();
+
+    private void OnPowerCycle(object? sender, RoutedEventArgs e)
+    {
+        if (session == null) return;
+        uploader = null;
+        session.PowerCycle();
+        Terminal.Model.Clear();
+        if (!session.Running && Mode == DebugMode.Paused) Continue();
+        Report("Power cycled: RAM cleared, the board restarted.");
+    }
+
+    // ---- Tools: the BIOS and the EEPROM ----
+
+    private async void OnChooseBios(object? sender, RoutedEventArgs e)
+    {
+        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = "The BIOS that runs applets",
+            AllowMultiple = false,
+            FileTypeFilter = new[]
+            {
+                new FilePickerFileType("BIOS (Hopper Assembly or Intel HEX)") { Patterns = new[] { "*.asm", "*.hex" } },
+                AllFiles,
+            },
+        });
+        string? chosen = files.Count > 0 ? files[0].TryGetLocalPath() : null;
+        if (chosen == null) return;
+        Settings.BiosPath = chosen;
+        biosCache = null;
+        Report($"Applets will run on the BIOS in {chosen}.");
+    }
+
+    private void OnDefaultBios(object? sender, RoutedEventArgs e)
+    {
+        Settings.BiosPath = null;
+        biosCache = null;
+        Report(RomImage.FindDefaultBios() is { } path
+            ? $"Applets will run on the repository's BIOS ({path})."
+            : "No repository BIOS (BIOS/BIOS.asm or tests/TestData/Kernel/BIOS.asm) was found above the IDE's folder.", MessageLevel.Info);
+    }
+
+    private async void OnChooseEeprom(object? sender, RoutedEventArgs e)
+    {
+        var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            Title = "The file the emulated EEPROM is kept in",
+            SuggestedFileName = Path.GetFileName(Settings.EepromFile),
+            DefaultExtension = "bin",
+            ShowOverwritePrompt = false,
+            FileTypeChoices = new[] { new FilePickerFileType("EEPROM image") { Patterns = new[] { "*.bin" } } },
+        });
+        string? chosen = file?.TryGetLocalPath();
+        if (chosen == null) return;
+        Settings.EepromPath = chosen;
+        Report(File.Exists(chosen)
+            ? $"The EEPROM image is {chosen}; it is used the next time the program starts."
+            : $"The EEPROM image will be {chosen} (a new, blank EEPROM: FORMAT it at the BIOS prompt).");
+    }
+
+    private async void OnEraseEeprom(object? sender, RoutedEventArgs e)
+    {
+        if (await SaveChangesDialog.Ask(this, "", discardOnly: true, question:
+                "Erase the emulated EEPROM? Every file on it is lost; FORMAT it at the BIOS prompt afterwards.") != SaveChangesAnswer.DontSave)
+            return;
+        if (session != null) session.EraseEeprom();
+        try
+        {
+            if (File.Exists(Settings.EepromFile)) File.Delete(Settings.EepromFile);
+            Report("The EEPROM was erased.");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Report($"Could not delete {Settings.EepromFile}: {ex.Message}", MessageLevel.Error);
+        }
+    }
+
+    // ---- Applet arguments and copying files to the board ----
+
+    private async void OnAppletArguments(object? sender, RoutedEventArgs e)
+    {
+        var doc = ActiveDocument;
+        string? program = doc != null ? ProgramFor(doc) : lastProgram;
+        if (program == null)
+        {
+            Report("Open an applet first: the arguments are kept for each program.", MessageLevel.Warning);
+            return;
+        }
+        Settings.AppletArguments.TryGetValue(program, out string? current);
+        string? answer = await InputDialog.Ask(this, "Applet Arguments",
+            $"Typed after the name when {Path.GetFileName(program)} runs (for example HELLO for VM HELLO):", current ?? "");
+        if (answer == null) return;
+        if (string.IsNullOrWhiteSpace(answer)) Settings.AppletArguments.Remove(program);
+        else Settings.AppletArguments[program] = answer.Trim();
+        Report(string.IsNullOrWhiteSpace(answer)
+            ? $"{Path.GetFileName(program)} runs with no arguments."
+            : $"{Path.GetFileName(program)} runs as: {AppletUploader.FileNameFor(BuildService.DeclaredName(TextOf(program) ?? "") ?? "X")} {answer.Trim().ToUpperInvariant()}");
+    }
+
+    private async void OnCopyFileToBoard(object? sender, RoutedEventArgs e)
+    {
+        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = "Copy a file to the emulated board's EEPROM",
+            AllowMultiple = false,
+            FileTypeFilter = new[] { AllFiles },
+        });
+        string? chosen = files.Count > 0 ? files[0].TryGetLocalPath() : null;
+        if (chosen != null) CopyFileToBoard(chosen);
+    }
+
+    /// <summary>
+    /// Saves a file from the PC on the emulated EEPROM, through the BIOS: uploads the RECEIVE
+    /// applet (Applets/Tools/receive.asm) with HEX, runs RECEIVE NAME and sends the file as hex.
+    /// The board must be running with the BIOS at its prompt.
+    /// </summary>
+    internal bool CopyFileToBoard(string hostPath, string? boardName = null)
+    {
+        if (session == null || !session.Running)
+        {
+            Report("Start the board first (Ctrl+F5 runs a program on the BIOS) and wait for its prompt, then copy the file.", MessageLevel.Warning);
+            return false;
+        }
+        if (uploader != null && !uploader.Finished)
+        {
+            Report("Wait for the upload under way to finish.", MessageLevel.Warning);
+            return false;
+        }
+        byte[] bytes;
+        try
+        {
+            bytes = File.ReadAllBytes(hostPath);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Report($"Could not read {hostPath}: {ex.Message}", MessageLevel.Error);
+            return false;
+        }
+        if (bytes.Length > 0xFFFF)
+        {
+            Report($"{Path.GetFileName(hostPath)} is {bytes.Length} bytes: a BIOS file holds at most 65535.", MessageLevel.Error);
+            return false;
+        }
+        string? receive = RomImage.FindApplet(Path.Combine("Tools", "receive.asm"));
+        if (receive == null)
+        {
+            Report("Applets/Tools/receive.asm was not found above the IDE's folder; it copies files to the board.", MessageLevel.Error);
+            return false;
+        }
+        var tool = BuildService.Build(receive, TextOf);
+        if (!tool.Success)
+        {
+            Report($"Applets/Tools/receive.asm does not build: {tool.Messages.First(m => !m.IsWarning)}", MessageLevel.Error);
+            return false;
+        }
+        string name = boardName ?? AppletUploader.BoardFileName(hostPath);
+        uploader = new AppletUploader("RECEIVE", tool.ToIntelHex(), formatFirst: session.EepromIsBlank,
+            arguments: name, payload: AppletUploader.ReceivePayload(bytes));
+        copyDescription = $"{Path.GetFileName(hostPath)} to the board as {name}";
+        session.FullSpeed = true;
+        session.Send("\r"); // a fresh prompt to start from
+        Report($"Copying {Path.GetFileName(hostPath)} ({bytes.Length} bytes) to the board as {name}…");
+        UpdateView();
+        return true;
+    }
+
+    // ---- The console ----
+
+    private void OnTerminalSend(byte[] bytes)
+    {
+        if (session == null)
+        {
+            SetStatus("The board is not running: F5 or Ctrl+F5 starts the program.");
+            return;
+        }
+        session.Send(bytes);
+    }
+
+    private async void OnConsoleCopy(object? sender, RoutedEventArgs e)
+    {
+        if (Clipboard != null) await Clipboard.SetTextAsync(Terminal.SelectedText);
+        Terminal.ClearSelection();
+    }
+
+    private async void OnConsolePaste(object? sender, RoutedEventArgs e)
+    {
+        if (Clipboard == null) return;
+        string? text = await Clipboard.GetTextAsync();
+        if (string.IsNullOrEmpty(text)) return;
+        if (session == null)
+        {
+            SetStatus("The board is not running: F5 or Ctrl+F5 starts the program.");
+            return;
+        }
+        var bytes = TerminalModel.PasteBytes(text);
+        session.Send(bytes);
+        SetStatus($"Pasting {bytes.Length} characters at the serial port's pace (the BIOS's XON/XOFF is honoured).");
+    }
+
+    private void OnClearConsole(object? sender, RoutedEventArgs e)
+    {
+        Terminal.Model.Clear();
+        Terminal.Refresh();
+    }
+
+    // ---- Panes: registers, call stack, memory, zero page ----
+
+    private void UpdatePanes()
+    {
+        if (session == null)
+        {
+            RegistersText.Text = "(not running)";
+            CallStackList.ItemsSource = null;
+            if (lastBuild == null) MemoryText.Text = ZeroPageText.Text = "";
+            SpeedText.Text = "";
+            return;
+        }
+        var cpu = session.Snapshot();
+        RegistersText.Text = RegistersDescription(cpu);
+        if (debugMap != null)
+            CallStackList.ItemsSource = session.CallStack(debugMap).Select(f => new StackItem(f)).ToList();
+        MemoryText.Text = HexDump(memoryAddress, 256);
+        ZeroPageText.Text = ZeroPageDescription();
+    }
+
+    /// <summary>The registers and flags as text (flags set in capitals).</summary>
+    internal static string RegistersDescription(CpuSnapshot c)
+    {
+        const string names = "NV-BDIZC";
+        var flags = new StringBuilder();
+        for (int bit = 7; bit >= 0; bit--)
+        {
+            bool set = (c.P & (1 << bit)) != 0;
+            flags.Append(set ? names[7 - bit] : char.ToLowerInvariant(names[7 - bit]));
+        }
+        var sb = new StringBuilder();
+        sb.AppendLine($"PC  {c.PC:X4}");
+        sb.AppendLine($"A   {c.A:X2}   {c.A,3}");
+        sb.AppendLine($"X   {c.X:X2}   {c.X,3}");
+        sb.AppendLine($"Y   {c.Y:X2}   {c.Y,3}");
+        sb.AppendLine($"SP  {c.SP:X2}");
+        sb.AppendLine($"P   {c.P:X2}");
+        sb.AppendLine($"    {flags}");
+        sb.AppendLine();
+        sb.AppendLine($"Cycles {c.Cycles:N0}");
+        sb.Append($"Time   {c.Cycles / 8_000_000.0:0.000} s");
+        if (c.Stopped) sb.Append("\nSTOPPED (STP)");
+        else if (c.Waiting) sb.Append("\nWAITING (WAI)");
+        return sb.ToString();
+    }
+
+    private string HexDump(ushort start, int count)
+    {
+        if (session == null) return "";
+        var bytes = session.ReadMemory(start, count);
+        var sb = new StringBuilder();
+        for (int row = 0; row < count; row += 16)
+        {
+            int address = (start + row) & 0xFFFF;
+            sb.Append($"{address:X4}  ");
+            for (int i = 0; i < 16; i++) sb.Append(bytes[row + i].ToString("X2")).Append(i == 7 ? "  " : " ");
+            sb.Append(' ');
+            for (int i = 0; i < 16; i++)
+            {
+                byte b = bytes[row + i];
+                sb.Append(b is >= 0x20 and < 0x7F ? (char)b : '.');
+            }
+            if (row + 16 < count) sb.AppendLine();
+        }
+        return sb.ToString();
+    }
+
+    private string ZeroPageDescription()
+    {
+        if (session == null) return "";
+        var bytes = session.ReadMemory(0, 256);
+        var sb = new StringBuilder();
+        for (int a = 0; a < 256; a++)
+        {
+            var names = debugMap?.ZeroPageNames(a) ?? Array.Empty<string>();
+            string name = names.Count == 0 ? "" : names.Count == 1 ? names[0] : $"{names[0]} (+{names.Count - 1})";
+            if (a >= 0xEC) name = a <= 0xED ? (a == 0xEC ? "ACIA status/control" : "ACIA data") : a >= 0xF0 ? ViaRegister(a - 0xF0) : name;
+            sb.Append($"{a:X2}  {bytes[a]:X2}  {bytes[a],3}  {name}");
+            if (a < 255) sb.AppendLine();
+        }
+        return sb.ToString();
+    }
+
+    private static string ViaRegister(int r) => r switch
+    {
+        0 => "VIA ORB/IRB", 1 => "VIA ORA/IRA", 2 => "VIA DDRB", 3 => "VIA DDRA", 4 => "VIA T1C-L", 5 => "VIA T1C-H",
+        6 => "VIA T1L-L", 7 => "VIA T1L-H", 8 => "VIA T2C-L", 9 => "VIA T2C-H", 10 => "VIA SR", 11 => "VIA ACR",
+        12 => "VIA PCR", 13 => "VIA IFR", 14 => "VIA IER", _ => "VIA ORA (no handshake)",
+    };
+
+    private void OnShowMemory(object? sender, RoutedEventArgs e) => ShowMemoryAt(MemoryAddressBox.Text ?? "");
+
+    private void OnMemoryAddressKeyDown(object? sender, Avalonia.Input.KeyEventArgs e)
+    {
+        if (e.Key != Avalonia.Input.Key.Enter) return;
+        ShowMemoryAt(MemoryAddressBox.Text ?? "");
+        e.Handled = true;
+    }
+
+    private void OnMemoryAtPc(object? sender, RoutedEventArgs e)
+    {
+        if (session == null) return;
+        memoryAddress = (ushort)(session.Snapshot().PC & 0xFFF0);
+        MemoryAddressBox.Text = $"0x{memoryAddress:X4}";
+        UpdatePanes();
+    }
+
+    private void OnMemoryAtSp(object? sender, RoutedEventArgs e)
+    {
+        memoryAddress = 0x0100;
+        MemoryAddressBox.Text = "0x0100";
+        UpdatePanes();
+    }
+
+    /// <summary>Shows memory at an address typed as 0x0B00, $0B00, 2816 or a symbol from the build.</summary>
+    internal void ShowMemoryAt(string text)
+    {
+        if (ParseAddress(text) is not int address)
+        {
+            SetStatus($"'{text}' is not an address or a symbol of the program.");
+            return;
+        }
+        memoryAddress = (ushort)address;
+        UpdatePanes();
+    }
+
+    internal int? ParseAddress(string text)
+    {
+        text = text.Trim();
+        if (text.StartsWith("0x", StringComparison.OrdinalIgnoreCase) || text.StartsWith('$'))
+        {
+            string digits = text.StartsWith('$') ? text[1..] : text[2..];
+            return int.TryParse(digits, NumberStyles.HexNumber, null, out int hex) && hex is >= 0 and <= 0xFFFF ? hex : null;
+        }
+        if (int.TryParse(text, out int value)) return value is >= 0 and <= 0xFFFF ? value : null;
+        foreach (var build in debugMap?.Builds ?? (lastBuild != null ? new[] { lastBuild } : Array.Empty<AssemblyResult>()))
+        {
+            if (build.Symbols.TryGetValue(text, out int symbol)) return symbol;
+            if (build.Constants.TryGetValue(text, out long constant) && constant is >= 0 and <= 0xFFFF) return (int)constant;
+            var shortMatch = build.Symbols.Keys.FirstOrDefault(k => k.EndsWith("." + text, StringComparison.Ordinal));
+            if (shortMatch != null) return build.Symbols[shortMatch];
+        }
+        return null;
+    }
+
+    private void OnCallStackDoubleTapped(object? sender, Avalonia.Input.TappedEventArgs e)
+    {
+        if (CallStackList.SelectedItem is StackItem { Frame.Line: { } line }) GoTo(line.Path, line.Line, 1);
+    }
+
+    // ---- Menus enabled by mode ----
+
+    private void UpdateDebugMenus()
+    {
+        bool design = Mode == DebugMode.Design, paused = Mode == DebugMode.Paused;
+        bool running = session?.Running ?? false;
+        StartMenu.Header = paused ? "_Continue" : "_Start Debugging";
+        StartMenu.IsEnabled = design || paused;
+        StopMenu.IsEnabled = RestartMenu.IsEnabled = !design;
+        BreakMenu.IsEnabled = running;
+        StepIntoMenu.IsEnabled = StepOverMenu.IsEnabled = design || paused;
+        StepOutMenu.IsEnabled = paused;
+        RunToCursorMenu.IsEnabled = design || paused;
+        ResetMenu.IsEnabled = NmiMenu.IsEnabled = PowerMenu.IsEnabled = session != null;
+        CopyToBoardMenu.IsEnabled = running;
+        if (design) SetStatus(lastBuild == null ? "Ready." : $"Ready. Last build: {Path.GetFileName(lastProgram)}.");
+        else if (running) SetStatus(uploader != null && !uploader.Finished
+            ? (copyDescription != null ? $"Copying {copyDescription}…" : $"Uploading {uploader.Name}.COM to the BIOS…")
+            : Mode == DebugMode.RunningFree ? "Running (without debugging). Shift+F5 stops." : "Running. Ctrl+Alt+Break breaks, Shift+F5 stops.");
+    }
+}

@@ -16,6 +16,8 @@ BIOS through a single system-call vector.
 | [Shell.md](Shell.md) | Built-in shell commands and how programs are launched |
 | [BIOS.md](BIOS.md) | How the BIOS is built: structure, interrupts, heap, serial, tests |
 | [FileSystem.md](FileSystem.md) | The EEPROM file system format |
+| [IDE.md](IDE.md) | The Hopper 6502 IDE: editing, building, running on the emulated board, debugging |
+| [Emulator.md](Emulator.md) | The IDE's emulator of the board: fidelity and the `HopperSbc` API |
 
 ## Building
 

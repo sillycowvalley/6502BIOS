@@ -1,0 +1,231 @@
+using System.Diagnostics;
+using Avalonia.Headless;
+using Avalonia.Headless.XUnit;
+using Avalonia.Threading;
+
+namespace Hopper6502.IdeTests;
+
+/// <summary>The real window, headless: building, running and debugging through it, with screenshots.</summary>
+public class MainWindowTests
+{
+    /// <summary>Where screenshots go (HOPPER6502_SCREENSHOTS, else beside the tests).</summary>
+    private static string ScreenshotFolder
+    {
+        get
+        {
+            string folder = Environment.GetEnvironmentVariable("HOPPER6502_SCREENSHOTS")
+                ?? Path.Combine(AppContext.BaseDirectory, "screenshots");
+            Directory.CreateDirectory(folder);
+            return folder;
+        }
+    }
+
+    private static MainWindow Open(RunMode mode, params string[] files)
+    {
+        SavedSettings.Detached = true;
+        SavedSettings.Current = new AppSettings
+        {
+            RunMode = mode,
+            FullSpeed = true,
+            SaveHex = false,
+            EepromPath = Path.Combine(TestPaths.TempFolder(), "EEPROM.bin"),
+            BiosPath = TestPaths.Bios,
+        };
+        var window = new MainWindow(files);
+        window.Show();
+        Pump(window, () => true);
+        return window;
+    }
+
+    /// <summary>Runs the window's timer and the dispatcher until a condition holds.</summary>
+    private static void Pump(MainWindow window, Func<bool> done, int milliseconds = 30000)
+    {
+        var clock = Stopwatch.StartNew();
+        do
+        {
+            Dispatcher.UIThread.RunJobs();
+            window.Tick();
+            Dispatcher.UIThread.RunJobs();
+            if (done()) return;
+            Thread.Sleep(10);
+        }
+        while (clock.ElapsedMilliseconds < milliseconds);
+        throw new TimeoutException("The window did not get there. Console:\n" + window.Console.ScreenText() +
+            "\nMessages:\n" + string.Join("\n", window.Messages.Select(m => m.Text)));
+    }
+
+    private static void Screenshot(MainWindow window, string name)
+    {
+        Dispatcher.UIThread.RunJobs();
+        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+        var frame = window.CaptureRenderedFrame();
+        frame?.Save(Path.Combine(ScreenshotFolder, name + ".png"));
+    }
+
+    /// <summary>
+    /// The hello applet in a folder of its own, with copies of the System units and the Kernel
+    /// definitions they use (as TestData lays them out), so the IDE can open and save it.
+    /// </summary>
+    private static string HelloOnDisk()
+    {
+        string root = TestPaths.TempFolder();
+        void Copy(string from, string to)
+        {
+            Directory.CreateDirectory(to);
+            foreach (string f in Directory.GetFiles(from, "*.asm")) File.Copy(f, Path.Combine(to, Path.GetFileName(f)));
+        }
+        Copy(TestPaths.TestData("Applets/System"), Path.Combine(root, "Applets", "System"));
+        Copy(TestPaths.TestData("Kernel/Definitions"), Path.Combine(root, "Kernel", "Definitions"));
+        string path = Path.Combine(root, "Applets", "IdeHello.asm");
+        File.WriteAllText(path, TestPaths.HelloSource);
+        return path;
+    }
+
+    [AvaloniaFact]
+    public void OpensAndBuildsAnApplet()
+    {
+        string edit = TestPaths.TestData("Applets/Editor/edit.asm");
+        var window = Open(RunMode.BiosApplet, edit);
+        Assert.Equal(edit, Assert.Single(window.OpenPaths));
+        Assert.Contains("edit.asm", window.Title);
+        var result = window.Build();
+        Assert.NotNull(result);
+        Assert.True(result!.IsApplet);
+        Assert.Contains(window.Messages, m => m.Text.StartsWith("Built edit.asm: BIOS applet", StringComparison.Ordinal));
+        Screenshot(window, "editor");
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void BuildErrorsAreListedWithTheirPlace()
+    {
+        string folder = TestPaths.TempFolder();
+        string path = Path.Combine(folder, "Broken.asm");
+        File.WriteAllText(path, "program Broken\n{\n    #define ROM_8K\n    Hopper()\n    {\n        LDA #1\n        FOO\n    }\n}\n");
+        var window = Open(RunMode.RomProgram, path);
+        Assert.Null(window.Build());
+        Dispatcher.UIThread.RunJobs();
+        var error = window.Messages.First(m => m.Level == MessageLevel.Error && m.Path != null);
+        Assert.Equal(path, error.Path);
+        Assert.Equal(7, error.Line);
+        Assert.Equal(7, window.ActiveEditor!.TextArea.Caret.Line);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void RunsTheBiosAsARomProgram()
+    {
+        var window = Open(RunMode.RomProgram, TestPaths.Bios);
+        Assert.True(window.Start(debugging: false));
+        Assert.Equal(MainWindow.DebugMode.RunningFree, window.Mode);
+        Pump(window, () => window.Console.ScreenText().EndsWith(">", StringComparison.Ordinal));
+        Assert.Equal("HOPPER BIOS", window.Console.RowText(0));
+        // the 16K BIOS at 0xC000 gets the 48K board, and the BIOS finds the extra RAM
+        Assert.Equal("48K RAM, ROM 0xC000-0xFFFF", window.BoardDescription);
+        int free = int.Parse(System.Text.RegularExpressions.Regex.Match(window.Console.RowText(1), @"\d+").Value);
+        Assert.True(free > 40000, window.Console.RowText(1));
+
+        // type at the console
+        window.Session!.Send("MEM\r");
+        Pump(window, () => window.Console.ScreenText().Split('\n').Count(l => l.StartsWith('>')) == 2);
+        Screenshot(window, "bios-rom");
+
+        // Tools -> Copy File to Board, at the BIOS prompt
+        string source = Path.Combine(TestPaths.TempFolder(), "hello.c");
+        File.WriteAllText(source, "void main() { putc('A'); }\n");
+        Assert.True(window.CopyFileToBoard(source));
+        Pump(window, () => window.Messages.Any(m => m.Text.StartsWith("Copied hello.c", StringComparison.Ordinal)), 60000);
+        window.Session!.Send("DIR\r");
+        Pump(window, () => window.Console.ScreenText().Contains("HELLO.C"));
+        window.StopSession();
+        Assert.Equal(MainWindow.DebugMode.Design, window.Mode);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void DebugsAnAppletOnTheBios()
+    {
+        string hello = HelloOnDisk();
+        var window = Open(RunMode.BiosApplet, hello);
+        window.ToggleBreakpointForTest(hello, TestPaths.HelloCallLine);
+        Assert.True(window.Start(debugging: true), string.Join("\n", window.Messages.Select(m => m.Text)));
+        Pump(window, () => window.Mode == MainWindow.DebugMode.Paused);
+        Assert.Equal(TestPaths.HelloCallLine, window.CurrentLine?.Line);
+        Assert.Equal(UploadStage.Running, window.Uploader?.Stage);
+        Screenshot(window, "debugging");
+
+        window.StepForTest(StepKind.Over);
+        Pump(window, () => window.Mode == MainWindow.DebugMode.Paused);
+        Assert.Equal(TestPaths.HelloLdxLine, window.CurrentLine?.Line);
+        Pump(window, () => window.Console.ScreenText().Contains("Hello from the IDE!"));
+
+        window.ContinueForTest();
+        Pump(window, () => window.Console.ScreenText().TrimEnd().EndsWith(">", StringComparison.Ordinal)
+            && window.Console.ScreenText().Contains("Hello from the IDE!") && window.Mode == MainWindow.DebugMode.Debugging);
+        window.StopSession();
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void BreakpointsFollowEditsAndFilesSavedElsewhereReload()
+    {
+        string folder = TestPaths.TempFolder();
+        string path = Path.Combine(folder, "Tiny.asm");
+        string text = "program Tiny\n{\n    #define ROM_8K\n    Hopper()\n    {\n        LDA #1\n        STA 0x10\n    }\n}\n";
+        File.WriteAllText(path, text);
+        var window = Open(RunMode.RomProgram, path);
+        window.ToggleBreakpointForTest(path, 7);
+        Assert.Equal(new[] { 7 }, SavedSettings.Current.Breakpoints[path]);
+
+        // two lines typed above it: it moves down with its line
+        window.ActiveEditor!.Document.Insert(0, "// one\n// two\n");
+        Assert.Equal(new[] { 9 }, SavedSettings.Current.Breakpoints[path]);
+        window.ActiveEditor.Undo();
+        Assert.Equal(new[] { 7 }, SavedSettings.Current.Breakpoints[path]);
+
+        // another editor saves the file: the IDE takes the new text, and the breakpoint keeps its line
+        string changed = text.Replace("LDA #1", "LDA #2");
+        File.WriteAllText(path, changed);
+        Pump(window, () => window.ActiveEditor.Text == changed, 10000);
+        Assert.Equal(new[] { 7 }, SavedSettings.Current.Breakpoints[path]);
+        Assert.Contains(window.Messages, m => m.Text.Contains("reloaded"));
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void DarkMode()
+    {
+        string hello = HelloOnDisk();
+        var window = Open(RunMode.BiosApplet, hello);
+        try
+        {
+            window.SetDarkMode(true);
+            window.ToggleBreakpointForTest(hello, TestPaths.HelloDexLine);
+            Assert.True(window.Start(debugging: true));
+            Pump(window, () => window.Mode == MainWindow.DebugMode.Paused);
+            Assert.Equal(TestPaths.HelloDexLine, window.CurrentLine?.Line);
+            Screenshot(window, "dark");
+        }
+        finally
+        {
+            window.SetDarkMode(false);
+            window.StopSession();
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void TheEditAppletDrawsInTheConsole()
+    {
+        var window = Open(RunMode.BiosApplet, TestPaths.TestData("Applets/Editor/edit.asm"));
+        Assert.True(window.Start(debugging: false));
+        Pump(window, () => window.Uploader?.Stage == UploadStage.Running, 60000);
+        var clock = Stopwatch.StartNew();
+        Pump(window, () => clock.ElapsedMilliseconds > 1500);
+        string screen = window.Console.ScreenText();
+        Assert.DoesNotContain("NOT FOUND", screen);
+        Screenshot(window, "edit-applet");
+        window.StopSession();
+        window.Close();
+    }
+}
