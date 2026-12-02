@@ -4,9 +4,9 @@ Decisions made while the maintainer was away, to approve or reverse. Each says w
 decided, why, and how hard it is to undo. Once approved, the decision moves into CLAUDE.md
 or the docs and leaves this list.
 
-## Status at 11:45 UTC
+## Status at 11:50 UTC: all work merged, all sessions finished
 
-- **ide-foundation** (all tests pass: 491): assembler (smaller output than Hopper's toolchain), emulator (passes Klaus Dormann's 6502 and 65C02 tests), the Avalonia IDE (editor, build, console, debugger, listing, profiler, Board Files, applet upload, Copy File to Board, release/CI workflows).
+- **ide-foundation** (all tests pass: 506): assembler (smaller output than Hopper's toolchain), emulator (passes Klaus Dormann's 6502 and 65C02 tests), the Avalonia IDE (editor, build, console, debugger, listing, profiler, Board Files, File → New Applet / New ROM Program, Help → Quick Reference (F1), applet upload, Copy File to Board, release/CI workflows).
 - **Goal 1 met** (applet tests run on both the old and the new BIOS): every applet in Applets/ builds in the IDE and runs on the emulated board under the new BIOS (EDIT edits and saves; CC compiles and runs every C sample; VASM + VM run the VM samples; the C and VM tools work; dot and NRL run).
 - **New BIOS** (`BIOS/`): 6.6 KB in an 8K ROM at 0xE000, plain 65C02, floats and C file calls included. The IDE uses it by default.
 - **Speed, old BIOS vs new** (emulated cycles at 8 MHz, tests/Hopper6502.Integration.Tests/BenchmarkTests):
@@ -24,7 +24,8 @@ or the docs and leaves this list.
 
   New BIOS: 6,802 bytes of the 8K ROM. Most applet time is now spent loading the applet from the EEPROM (CC is 92 sectors) and in the VM's already tight threaded interpreter; no applet-side change found worth more than 3%, so the applets' code is unchanged.
 
-- **Running**: app session (New Applet templates, Quick Reference). The emulator, assembler and BIOS sessions are finished. BIOS-side speed work has reached diminishing returns (saves are bound by the EEPROM's 5 ms page writes, loads by bit-banged I2C reads); next is applet-side speed. The emulator and assembler sessions are finished.
+- **All child sessions are finished**; everything is on `ide-foundation`. Nothing was pushed to main.
+- **For you in the morning**: read this file; decide O8 (merging to main publishes v0.1.0-alpha.1), O9 (licence), O13 (FASTCODE), the product name (A2), and approve or reverse the rest. Then try the IDE on Windows with the checklist in Docs/IDE.md ("Things to check on Windows"), and the I2C timing on the real board (O26). BIOS-side speed work has reached diminishing returns (saves are bound by the EEPROM's 5 ms page writes, loads by bit-banged I2C reads); next is applet-side speed. The emulator and assembler sessions are finished.
 
 ## Process
 
@@ -84,3 +85,4 @@ Decisions made during the night are added below.
 | O24 | Merged the BIOS's final speed chunk (unrolled LongAdd/LongSub: VM NOEL −5%; FORMAT no longer slower than the old BIOS). BIOS speed work is finished (remaining ideas < 3% each); the table in the status section is final for the BIOS. | Diminishing returns. | - |
 | O25 | The VM tools HexDump.VMA and Capture.VMA passed a FILE* by setting only the low byte of ZP.NEXT; the new BIOS checks all four bytes (the contract says NEXT = FILE*), so they printed or saved nothing. Fixed in the applets (they now clear NEXT1-3); the BIOS stays strict. | The applets were wrong by the documented contract. | Make the BIOS check only NEXT0 (a few bytes smaller). |
 | O26 | Merged the BIOS's I2C speed-up: SCL is driven with DEC/STX on DDRB (X holds DDRB read at the start of each byte, so GPIO pin directions on PB2-PB7 are kept), with SCL high ≥ 1 µs and low ≥ 1.3 µs at 8 MHz (the 24AA512 needs 0.6/1.3 µs). Applet loads ~11% faster. Profiling showed applet-side changes would each gain < 3%, so the applets were left as they are. The BIOS session is finished. | Load time was the lever. **Real-hardware note:** the I2C timing margins are within spec but tight on the low phase (1.3 µs); worth checking on your board. | Revert the merge. |
+| O27 | Merged the app session's last tasks: File → New Applet… / New ROM Program… templates (an applet outside Applets/ gets a one-time copy of Applets/System and Interface beside it) and Help → Quick Reference (Docs/Assembler.md and Docs/API.md shown in the IDE; F1 looks up the word under the caret). The app session is finished. | Makes writing new applets in the IDE straightforward. | Revert the merge. |
