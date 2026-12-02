@@ -20,10 +20,11 @@ internal static class Optimiser
         {
             changed = false;
             changed |= RemoveUnreachable(nodes);
+            changed |= RemoveUnusedLabels(nodes);
             changed |= BranchOverJump(nodes);
             changed |= ThreadJumps(nodes);
-            changed |= JumpToReturn(nodes);
             changed |= JumpToNext(nodes);
+            changed |= JumpToReturn(nodes);
             changed |= TailCalls(nodes);
         }
     }
@@ -41,6 +42,18 @@ internal static class Optimiser
             }
         }
         return changed;
+    }
+
+    /// <summary>Removes labels nothing jumps to (labels written in the source stay: they are symbols).</summary>
+    private static bool RemoveUnusedLabels(List<Node> nodes)
+    {
+        var used = new HashSet<int>();
+        foreach (var n in nodes)
+        {
+            if (n is JumpNode j) used.Add(j.Target);
+            else if (n is BranchNode b) used.Add(b.Target);
+        }
+        return nodes.RemoveAll(n => n is LabelNode { Name: null } l && !used.Contains(l.Id)) > 0;
     }
 
     /// <summary>Bxx L1; JMP L2; L1: → B!xx L2; L1:</summary>
