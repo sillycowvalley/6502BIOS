@@ -33,7 +33,9 @@ loading and saving a file, DIR, HEX upload), and optimisations must show a cycle
   terminal model, build service, Go To Definition, applet upload, debug map and stepping, and
   `EmulatorSession`, the only class that touches `HopperSbc`); the window is `MainWindow` (split
   into `.Files.cs` and `.Debug.cs`). Usage is in `Docs/IDE.md`.
+- `BIOS/`: the new BIOS (Hopper Assembly, `BIOS/BIOS.asm`), described in `Docs/BIOS.md`.
 - `tests/Hopper6502.*.Tests`: one xUnit project per library, all headless, plus
+  `Hopper6502.Bios.Tests` (the new BIOS on the emulated board, driven through its console) and
   `Hopper6502.Integration.Tests` (the original BIOS, built by our assembler, on the emulated board).
   `Hopper6502.App.Tests` uses Avalonia.Headless with Skia, so its window tests also save
   screenshots (to `bin/.../screenshots`, or the folder in `HOPPER6502_SCREENSHOTS`).

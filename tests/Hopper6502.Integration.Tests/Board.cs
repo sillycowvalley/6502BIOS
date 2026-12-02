@@ -13,15 +13,24 @@ public sealed class Board
     /// <summary>The cycles a wait may use before it gives up (one emulated second at 8 MHz).</summary>
     public const long DefaultBudget = 8_000_000;
 
-    private static readonly Lazy<AssemblyResult> bios = new(() => AssembleChecked("Kernel/BIOS.asm"));
+    /// <summary>The original BIOS, which the tests run by default.</summary>
+    public const string OriginalBios = "tests/TestData/Kernel/BIOS.asm";
+
+    private static readonly Dictionary<string, AssemblyResult> roms = new(StringComparer.OrdinalIgnoreCase);
 
     private readonly StringBuilder output = new();
     private int mark;
 
-    /// <summary>Creates the board with the BIOS in ROM. Call <see cref="Boot"/> to start it.</summary>
-    public Board()
+    /// <summary>Creates the board with a BIOS in ROM. Call <see cref="Boot"/> to start it.</summary>
+    /// <param name="biosPath">The BIOS program, relative to the repository root (the original BIOS by default).</param>
+    public Board(string biosPath = OriginalBios)
     {
-        AssemblyResult rom = bios.Value;
+        AssemblyResult rom;
+        lock (roms)
+        {
+            if (!roms.TryGetValue(biosPath, out rom!)) roms[biosPath] = rom = AssembleFromRoot(biosPath);
+        }
+        Bios = rom;
         Sbc = new HopperSbc(48);
         // A 4 ms write cycle. The BIOS waits Time.Delay(5) after each page write, which is 4-5 ms
         // (it counts 1 ms ticks from part-way through one), with no ACK polling, so the data sheet's
@@ -30,12 +39,22 @@ public sealed class Board
         Sbc.LoadRom(rom.Image, (ushort)rom.Origin);
         Sbc.Transmitted += value =>
         {
-            if (value != Acia6850.Xon && value != Acia6850.Xoff) output.Append((char)value);
+            if (value != Acia6850.Xon && value != Acia6850.Xoff)
+            {
+                output.Append((char)value);
+                LastOutputCycle = Sbc.Cycles;
+            }
         };
     }
 
+    /// <summary>The BIOS build in the ROM.</summary>
+    public AssemblyResult Bios { get; }
+
     /// <summary>The emulated board.</summary>
     public HopperSbc Sbc { get; }
+
+    /// <summary>The cycle count when the board last sent a character (the end of a reply, exactly).</summary>
+    public long LastOutputCycle { get; private set; }
 
     /// <summary>Everything the board has sent so far.</summary>
     public string Output => output.ToString();
@@ -60,6 +79,35 @@ public sealed class Board
         AssemblyResult result = Assembler.Assemble(Path.Combine(Root, "tests", "TestData", relative));
         Assert.True(result.Success, string.Join(Environment.NewLine, result.Messages.Take(20)));
         return result;
+    }
+
+    /// <summary>Assembles a file relative to the repository root and fails the test if it has errors.</summary>
+    public static AssemblyResult AssembleFromRoot(string relative)
+    {
+        AssemblyResult result = Assembler.Assemble(Path.Combine(Root, relative));
+        Assert.True(result.Success, string.Join(Environment.NewLine, result.Messages.Take(20)));
+        return result;
+    }
+
+    /// <summary>
+    /// Copies a file to the EEPROM as NAME with the RECEIVE applet (Applets/Tools/receive.asm,
+    /// already saved as RECEIVE.COM): hex digit pairs, 32 bytes to a line, then '.'.
+    /// </summary>
+    public string CopyFile(string boardName, byte[] bytes)
+    {
+        Command("RECEIVE " + boardName);
+        WaitFor("READY", 4 * DefaultBudget);
+        var sb = new StringBuilder();
+        for (int i = 0; i < bytes.Length; i++)
+        {
+            sb.Append(bytes[i].ToString("X2"));
+            if (i % 32 == 31) sb.Append('\r');
+        }
+        sb.Append('.');
+        Type(sb.ToString());
+        string seen = WaitFor("\n> ", 40 * DefaultBudget);
+        Assert.Contains($"SAVED 0x{bytes.Length:X4} BYTES", seen);
+        return seen;
     }
 
     /// <summary>Presses reset and waits for the first prompt.</summary>

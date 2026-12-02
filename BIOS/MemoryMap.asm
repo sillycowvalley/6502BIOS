@@ -1,0 +1,11 @@
+unit Buffers
+{
+    // RAM buffers the BIOS adds to Interface/MemoryMap.asm (unit Address).
+
+    const uint NameBuffer       = Address.GeneralBuffer + 32;  // 16 bytes: the current filename, upper case, zero padded
+    const uint FATBuffer        = Address.FileSystemBuffers;        // 256 bytes: EEPROM sector 0 (allocation table)
+    const uint DirBuffer        = Address.FileSystemBuffers + 256;  // 256 bytes: one directory sector
+    const uint FileDataBuffer   = Address.FileSystemBuffers + 512;  // 256 bytes: one data sector (load / save)
+
+    const byte HexBufferSize    = Limits.HexBufferSize;
+}

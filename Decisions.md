@@ -4,12 +4,26 @@ Decisions made while the maintainer was away, to approve or reverse. Each says w
 decided, why, and how hard it is to undo. Once approved, the decision moves into CLAUDE.md
 or the docs and leaves this list.
 
-## Status at 11:10 UTC
+## Status at 11:25 UTC (check-in)
 
-- **ide-foundation** (all tests pass: 385): assembler (smaller output than Hopper's toolchain), emulator (passes Klaus Dormann's 6502 and 65C02 tests), the Avalonia IDE (editor, build, console, debugger, applet upload, Copy File to Board, release/CI workflows).
-- **Applets in the IDE** (old BIOS for now): EDIT edits and saves; CC compiles and runs every C sample; VASM + VM assemble and run the VM samples; dot and NRL start; the C and VM tools (TYPE, HEXDUMP, CAPTURE, ZP) work. Tools → Board Files shows the emulated EEPROM's files.
-- **New BIOS** (branch `bios-clean`, still in progress): 6,669 bytes in an 8K ROM at 0xE000, with floats and C file calls; its own tests run the applets. Not merged yet.
-- **Running**: app session (tools, Board Files view, Windows checklist), BIOS session, assembler session (cycle benchmarks).
+- **ide-foundation** (all tests pass: 475): assembler (smaller output than Hopper's toolchain), emulator (passes Klaus Dormann's 6502 and 65C02 tests), the Avalonia IDE (editor, build, console, debugger, listing, Board Files, applet upload, Copy File to Board, release/CI workflows).
+- **Goal 1 met**: every applet in Applets/ builds in the IDE and runs on the emulated board under the new BIOS (EDIT edits and saves; CC compiles and runs every C sample; VASM + VM run the VM samples; the C and VM tools work; dot and NRL run).
+- **New BIOS** (`BIOS/`): 6.6 KB in an 8K ROM at 0xE000, plain 65C02, floats and C file calls included. The IDE uses it by default.
+- **Speed, old BIOS vs new** (emulated cycles at 8 MHz, tests/Hopper6502.Integration.Tests/BenchmarkTests):
+
+  | Work | Old BIOS | New BIOS | Change |
+  |------|---------:|---------:|-------:|
+  | Boot to prompt | 269,132 | 92,710 | −66% |
+  | DIR | 487,136 | 266,163 | −45% |
+  | MEM | 266,184 | 115,343 | −57% |
+  | FORMAT | 430,456 | 461,772 | +7% |
+  | VASM NOEL | 7,516,388 | 4,700,492 | −37% |
+  | VM NOEL | 7,830,703 | 6,759,639 | −14% |
+  | CC HELLO | 13,658,532 | 8,467,016 | −38% |
+  | run HELLO | 805,602 | 302,214 | −62% |
+  | HEX CC (serial-bound) | 91,599,608 | 91,340,380 | 0% |
+
+- **Running**: app session (profiler), BIOS session (write path, serial). The emulator and assembler sessions are finished.
 
 ## Process
 
@@ -59,3 +73,8 @@ Decisions made during the night are added below.
 | O14 | Fixed in the living applets (allowed by the goal): CC's `emitAllFunctions` now clears functionFlags before `main` (Func.c failed with Error 0x14), and two C samples were wrong for CC (Args.c used `NULL`, CC's keyword is `null`; Test.c passed a character to printf). With these, every C sample compiles and runs under CC, and the VM samples assemble with VASM and run on VM, in the IDE's emulator. | Real bugs in the applets and samples, found by the end-to-end tests. | Revert the commits. |
 | O15 | Merged `ide-asm` (all 380 tests pass): size optimisations with debug info kept for copied code (breakpoints, F10/F11/Shift+F11 and the call stack follow inlined methods), encoding tests against ca65, language tests, Hopper's visibility check, listing files. It also fixed a real stepping bug (F11 after an interrupt returned to the same line). | See O12. | Revert the merge. |
 | O16 | Next for the app session: read both EEPROM layouts in Board Files (old BIOS and new BIOS), a listing view (View → Listing, .lst output), and a cycle profiler (Debug → Profile: cycles per method while running) to guide the speed work. | The profiler is how speed work finds its targets; the new BIOS changes the file system layout. | - |
+| O17 | Merged the cycle benchmarks (BenchmarkRunner, reusable for any BIOS); the assembler session is finished. The BIOS session will run the same benchmarks on the new BIOS. | Measured speed work (O3). | - |
+| O18 | Merged the new BIOS (`bios-clean`) into ide-foundation. In the one conflict (both branches had fixed "methods named only in data tables" in the assembler) ide-foundation's version was kept. `BIOS/EEPROM.asm` now declares `friend File` because the assembler enforces Hopper's private rule. Applet compatibility was reached with BIOS changes only (NextStream at end of file, MemAllocate/MemFree keep IDY). | The first goal is met: every applet builds in the IDE and runs under the new BIOS. | Revert the merge. |
+| O19 | Merged the BIOS session's next chunk: two hardware bugs found by its own review fixed (GPIO PinWrite on port B could set the I2C output bits and break the EEPROM bus; FileExists/FileDir during a save could corrupt the file system), BIOS cycle benchmarks that fail on a >10% regression, and faster EEPROM reads and heap clearing (applet loads and compiles ~22% fewer cycles; table in Docs/BIOS.md). | Measured speed work; keeps the 8K limit (a test fails if the BIOS stops fitting). | Revert the merge. |
+| O20 | Merged the app session's support for both EEPROM layouts (Board Files detects the new BIOS's "HF1" layout or the old one) and an uploader that works with both BIOSes (the new BIOS's HEX command prints nothing until done, so the IDE deletes any old copy first and judges success from the prompt). | The IDE must work with the new BIOS, its default. | Revert the merge. |
+| O21 | Merged the BIOS session's benchmarks (now run on both BIOSes) and a fix: HEX over an existing file failed with ILLEGAL FILENAME after the Y/N question. The new BIOS's HEX now prints "SEND HEX:" when ready. Its MEM says "BYTES FREE". | Correctness done; speed measured (table above). | Revert the merge. |
