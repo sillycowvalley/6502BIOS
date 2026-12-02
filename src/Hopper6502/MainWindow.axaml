@@ -101,6 +101,8 @@
                     ToolTip.Tip="The program is an applet: the BIOS boots, the applet is uploaded with HEX NAME and run by name" />
         </MenuItem>
         <MenuItem Header="RA_M">
+          <MenuItem Name="RamAutoMenu" Header="_Automatic (from where the ROM starts)" ToggleType="Radio" GroupName="ram" Click="OnRamChanged"
+                    ToolTip.Tip="As the board's CPLD images: ROM at 0xE000 gives 56K, at 0xC000 48K, else 32K" />
           <MenuItem Name="Ram32Menu" Header="_32K (ROM from 0x8000)" ToggleType="Radio" GroupName="ram" Click="OnRamChanged" />
           <MenuItem Name="Ram48Menu" Header="_48K (ROM from 0xC000)" ToggleType="Radio" GroupName="ram" Click="OnRamChanged" />
           <MenuItem Name="Ram56Menu" Header="_56K (ROM from 0xE000)" ToggleType="Radio" GroupName="ram" Click="OnRamChanged" />
@@ -134,10 +136,11 @@
 
     <!-- Status bar -->
     <Border DockPanel.Dock="Bottom" Classes="statusbar">
-      <Grid ColumnDefinitions="*,Auto,Auto">
+      <Grid ColumnDefinitions="*,Auto,Auto,Auto">
         <TextBlock Name="StatusText" TextTrimming="CharacterEllipsis" />
-        <TextBlock Name="SpeedText" Grid.Column="1" Margin="16,0" />
-        <TextBlock Name="CaretText" Grid.Column="2" MinWidth="110" />
+        <TextBlock Name="BoardText" Grid.Column="1" Margin="16,0,0,0" ToolTip.Tip="The emulated board: RAM and ROM" />
+        <TextBlock Name="SpeedText" Grid.Column="2" Margin="16,0" />
+        <TextBlock Name="CaretText" Grid.Column="3" MinWidth="110" />
       </Grid>
     </Border>
 

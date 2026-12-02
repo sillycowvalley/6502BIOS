@@ -120,6 +120,10 @@ public class MainWindowTests
         Assert.Equal(MainWindow.DebugMode.RunningFree, window.Mode);
         Pump(window, () => window.Console.ScreenText().EndsWith(">", StringComparison.Ordinal));
         Assert.Equal("HOPPER BIOS", window.Console.RowText(0));
+        // the 16K BIOS at 0xC000 gets the 48K board, and the BIOS finds the extra RAM
+        Assert.Equal("48K RAM, ROM 0xC000-0xFFFF", window.BoardDescription);
+        int free = int.Parse(System.Text.RegularExpressions.Regex.Match(window.Console.RowText(1), @"\d+").Value);
+        Assert.True(free > 40000, window.Console.RowText(1));
 
         // type at the console
         window.Session!.Send("MEM\r");

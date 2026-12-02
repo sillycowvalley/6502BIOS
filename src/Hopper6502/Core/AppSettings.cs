@@ -74,8 +74,8 @@ public sealed class AppSettings
     /// <summary>Debug → Full Speed: the emulator runs as fast as it can instead of at 8 MHz.</summary>
     public bool FullSpeed { get; set; }
 
-    /// <summary>Debug → RAM: 32, 48 or 56 KB (the CPLD image on the real board).</summary>
-    public int RamKilobytes { get; set; } = 32;
+    /// <summary>Debug → RAM: 0 for automatic (from where the ROM starts), or 32, 48 or 56 KB.</summary>
+    public int RamKilobytes { get; set; }
 
     /// <summary>
     /// The BIOS that runs applets: a Hopper Assembly program (.asm, assembled when needed) or an
@@ -131,7 +131,7 @@ public sealed class AppSettings
         {
             var settings = JsonSerializer.Deserialize<AppSettings>(json, Options) ?? new AppSettings();
             if (!Enum.IsDefined(settings.RunMode)) settings.RunMode = RunMode.BiosApplet;
-            if (settings.RamKilobytes is not (32 or 48 or 56)) settings.RamKilobytes = 32;
+            if (settings.RamKilobytes is not (0 or 32 or 48 or 56)) settings.RamKilobytes = 0;
             settings.RecentFiles ??= new();
             settings.OpenFiles ??= new();
             settings.Breakpoints = new Dictionary<string, List<int>>(

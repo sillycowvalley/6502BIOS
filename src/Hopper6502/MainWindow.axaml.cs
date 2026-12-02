@@ -44,9 +44,7 @@ public partial class MainWindow : Window
         FullSpeedMenu.IsChecked = settings.FullSpeed;
         RomModeMenu.IsChecked = settings.RunMode == RunMode.RomProgram;
         AppletModeMenu.IsChecked = settings.RunMode == RunMode.BiosApplet;
-        Ram32Menu.IsChecked = settings.RamKilobytes == 32;
-        Ram48Menu.IsChecked = settings.RamKilobytes == 48;
-        Ram56Menu.IsChecked = settings.RamKilobytes == 56;
+        ShowRamChoice();
 
         Tabs.SelectionChanged += (_, _) => OnActiveDocumentChanged();
         Terminal.Send += OnTerminalSend;
@@ -304,6 +302,9 @@ public partial class MainWindow : Window
     {
         if (FindDocument(path) is { } doc) ToggleBreakpoint(doc, line);
     }
+
+    /// <summary>The board's description in the status bar, for tests.</summary>
+    internal string BoardDescription => BoardText.Text ?? "";
 
     /// <summary>The line marked as where the program stopped, for tests.</summary>
     internal LineKey? CurrentLine => currentLine;

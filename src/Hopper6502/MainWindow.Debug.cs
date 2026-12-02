@@ -199,6 +199,7 @@ public partial class MainWindow
         }
         board.Reset();
         session = board;
+        BoardText.Text = BoardConfig.Describe(ram, rom.Origin);
         seenStops = board.StopCount;
         debugMap = mode == RunMode.RomProgram ? new DebugMap(result) : new DebugMap(result, rom.Build);
         Terminal.Model.Clear();
@@ -231,12 +232,11 @@ public partial class MainWindow
         return true;
     }
 
-    /// <summary>The RAM size to emulate: the setting, made smaller if the ROM would not fit above it.</summary>
+    /// <summary>The RAM size to emulate: from the ROM's start (Debug → RAM, Automatic) or as chosen, if the ROM fits above it.</summary>
     private int RamFor(int romOrigin)
     {
-        int ram = Settings.RamKilobytes;
-        while (ram > 32 && ram * 1024 > romOrigin) ram = ram == 56 ? 48 : 32;
-        if (ram != Settings.RamKilobytes)
+        int ram = BoardConfig.RamFor(romOrigin, Settings.RamKilobytes);
+        if (Settings.RamKilobytes != 0 && ram != Settings.RamKilobytes)
             Report($"The ROM starts at 0x{romOrigin:X4}, so the board has {ram}K of RAM (Debug → RAM is {Settings.RamKilobytes}K).", MessageLevel.Warning);
         return ram;
     }
@@ -302,6 +302,7 @@ public partial class MainWindow
         }
         uploader = null;
         Mode = DebugMode.Design;
+        BoardText.Text = "";
         SetCurrentLine(null);
         UpdatePanes();
         UpdateView();
@@ -568,11 +569,18 @@ public partial class MainWindow
 
     private void OnRamChanged(object? sender, RoutedEventArgs e)
     {
-        Settings.RamKilobytes = ReferenceEquals(sender, Ram56Menu) ? 56 : ReferenceEquals(sender, Ram48Menu) ? 48 : 32;
+        Settings.RamKilobytes = ReferenceEquals(sender, Ram56Menu) ? 56 : ReferenceEquals(sender, Ram48Menu) ? 48
+            : ReferenceEquals(sender, Ram32Menu) ? 32 : 0;
+        ShowRamChoice();
+        if (session != null) Report("The RAM size takes effect the next time the program starts.");
+    }
+
+    private void ShowRamChoice()
+    {
+        RamAutoMenu.IsChecked = Settings.RamKilobytes == 0;
         Ram32Menu.IsChecked = Settings.RamKilobytes == 32;
         Ram48Menu.IsChecked = Settings.RamKilobytes == 48;
         Ram56Menu.IsChecked = Settings.RamKilobytes == 56;
-        if (session != null) Report("The RAM size takes effect the next time the program starts.");
     }
 
     private void OnFullSpeed(object? sender, RoutedEventArgs e)
