@@ -20,10 +20,11 @@ internal static class Optimiser
         {
             changed = false;
             changed |= RemoveUnreachable(nodes);
+            changed |= RemoveUnusedLabels(nodes);
             changed |= BranchOverJump(nodes);
             changed |= ThreadJumps(nodes);
-            changed |= JumpToReturn(nodes);
             changed |= JumpToNext(nodes);
+            changed |= JumpToReturn(nodes);
             changed |= TailCalls(nodes);
         }
     }
@@ -41,6 +42,18 @@ internal static class Optimiser
             }
         }
         return changed;
+    }
+
+    /// <summary>Removes labels nothing jumps to (labels written in the source stay: they are symbols).</summary>
+    private static bool RemoveUnusedLabels(List<Node> nodes)
+    {
+        var used = new HashSet<int>();
+        foreach (var n in nodes)
+        {
+            if (n is JumpNode j) used.Add(j.Target);
+            else if (n is BranchNode b) used.Add(b.Target);
+        }
+        return nodes.RemoveAll(n => n is LabelNode { Name: null } l && !used.Contains(l.Id)) > 0;
     }
 
     /// <summary>Bxx L1; JMP L2; L1: → B!xx L2; L1:</summary>
@@ -107,7 +120,7 @@ internal static class Optimiser
         {
             if (nodes[i] is JumpNode j && CodeAt(nodes, j.Target) is ReturnNode r)
             {
-                nodes[i] = new ReturnNode { Source = j.Source, Unit = j.Unit, Mnemonic = r.Mnemonic };
+                nodes[i] = new ReturnNode { Source = j.Source, Unit = j.Unit, Mnemonic = r.Mnemonic, Inlined = j.Inlined };
                 changed = true;
             }
         }
@@ -146,9 +159,13 @@ internal static class Optimiser
 
     /// <summary>
     /// Chooses short or long forms for jumps and branches so every one reaches its target.
+    /// A jump or branch that does not reach first looks for code in reach that does the same
+    /// (another jump to the same place, the JMP of a long branch, an RTS, the same tail call)
+    /// and goes there instead, as 65opt's code keeps intermediate jumps; only then is it made long.
+    /// <c>noopt</c> methods pass no <paramref name="newLabel"/> and get plain long forms.
     /// Addresses are relative to the method start; distances do not depend on where the method lands.
     /// </summary>
-    public static void Relax(List<Node> nodes, bool hasBra)
+    public static void Relax(List<Node> nodes, bool hasBra, Func<int>? newLabel)
     {
         foreach (var n in nodes)
         {
@@ -168,18 +185,76 @@ internal static class Optimiser
             }
             foreach (var n in nodes)
             {
+                if (n is BranchNode { Long: true, JumpLabel: int id } lb) labels[id] = lb.Address + lb.ShortSize;
+            }
+            var insertions = new Dictionary<Node, int>();
+            foreach (var n in nodes)
+            {
+                int from, target;
                 switch (n)
                 {
-                    case JumpNode { Long: false } j:
-                        if (!Reaches(n.Address + 2, labels[j.Target])) { j.Long = true; changed = true; }
-                        break;
-                    case BranchNode { Long: false } b:
-                        int length = b.IsBitBranch ? 3 : 2;
-                        if (!Reaches(n.Address + length, labels[b.Target])) { b.Long = true; changed = true; }
-                        break;
+                    case JumpNode { Long: false } j: from = n.Address + 2; target = j.Target; break;
+                    case BranchNode { Long: false } b: from = n.Address + b.ShortSize; target = b.Target; break;
+                    default: continue;
                 }
+                if (Reaches(from, labels[target])) continue;
+                int? via = newLabel == null ? null : Trampoline(nodes, labels, target, from, n, insertions, newLabel);
+                if (via != null)
+                {
+                    if (n is JumpNode jn) jn.Target = via.Value; else ((BranchNode)n).Target = via.Value;
+                }
+                else if (n is JumpNode jl) jl.Long = true;
+                else ((BranchNode)n).Long = true;
+                changed = true;
+            }
+            foreach (var (node, id) in insertions)
+            {
+                nodes.Insert(nodes.IndexOf(node), new LabelNode { Source = node.Source, Unit = node.Unit, Id = id });
             }
         }
+    }
+
+    /// <summary>
+    /// Finds code in reach of <paramref name="from"/> that has the same effect as the code at
+    /// <paramref name="target"/>, and returns a label for it, or null.
+    /// </summary>
+    private static int? Trampoline(List<Node> nodes, Dictionary<int, int> labels, int target, int from, Node self,
+        Dictionary<Node, int> insertions, Func<int> newLabel)
+    {
+        var effect = CodeAt(nodes, target);
+        Node? best = null;
+        int bestAddress = 0;
+        foreach (var n in nodes)
+        {
+            if (n == self || n == effect) continue;
+            int at;
+            bool same = (effect, n) switch
+            {
+                (_, JumpNode j) when j.Target == target => true,
+                (_, BranchNode { Long: true } b) when b.Target == target => true,
+                (JumpNode e, JumpNode j) => j.Target == e.Target,
+                (JumpNode e, BranchNode { Long: true } b) => b.Target == e.Target,
+                (ReturnNode e, ReturnNode r) => r.Mnemonic == e.Mnemonic,
+                (CallNode e, CallNode { Tail: true } c) => c.Method == e.Method,
+                _ => false,
+            };
+            if (!same) continue;
+            at = n is BranchNode lb ? lb.Address + lb.ShortSize : n.Address;
+            if (!Reaches(from, at)) continue;
+            if (best == null || Math.Abs(at - from) < Math.Abs(bestAddress - from)) { best = n; bestAddress = at; }
+        }
+        if (best == null) return null;
+        if (best is BranchNode branch)
+        {
+            branch.JumpLabel ??= newLabel();
+            return branch.JumpLabel;
+        }
+        if (!insertions.TryGetValue(best, out int id))
+        {
+            id = newLabel();
+            insertions[best] = id;
+        }
+        return id;
     }
 
     private static bool Reaches(int from, int to) => to - from is >= -128 and <= 127;

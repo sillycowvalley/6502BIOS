@@ -23,6 +23,7 @@ internal sealed class MethodCompiler
     private readonly Dictionary<string, int> labelIds;
     private readonly HashSet<string> labelsDefined;
     private readonly Stack<(int continueLabel, int breakLabel)> loops = new();
+    private int depth;
 
     private MethodCompiler(CompileContext context, MethodInfo method, List<Node> nodes, bool isInline,
         Dictionary<string, int> labelIds, HashSet<string> labelsDefined)
@@ -106,11 +107,13 @@ internal sealed class MethodCompiler
     private void Block()
     {
         cursor.Expect("{");
+        depth++;
         while (!cursor.Current.Is("}"))
         {
             if (cursor.Current.Kind == TokenKind.End) throw new AsmException(cursor.Current, "'}' expected");
             Statement();
         }
+        depth--;
         cursor.Advance();
     }
 
@@ -176,9 +179,12 @@ internal sealed class MethodCompiler
         cursor.Expect("(");
         cursor.Expect(")");
         cursor.Expect(";");
-        MethodInfo? target = resolver.FindMethod(name.Text);
+        MethodInfo? target = resolver.FindMethod(name);
         if (target == null)
         {
+            var methods = resolver.FindMethods(name.Text);
+            if (methods.Count > 1)
+                throw new AsmException(name, $"'{name.Text}' is ambiguous ({string.Join(", ", methods.Select(m => m.FullName + "()"))}): qualify it with its unit");
             object found;
             try { found = resolver.Lookup(name); }
             catch (AsmException) { throw new AsmException(name, $"unknown method '{name.Text}'"); }
@@ -188,12 +194,15 @@ internal sealed class MethodCompiler
         {
             if (context.InlineStack.Contains(target)) throw new AsmException(name, $"inline method '{target.FullName}' calls itself");
             context.InlineStack.Add(target);
+            int first = nodes.Count;
+            var callMarker = new LabelNode { Source = name, Unit = method.Unit, Id = -1 };
             try
             {
                 var inner = new MethodCompiler(context, target, nodes, true,
                     new Dictionary<string, int>(StringComparer.Ordinal), new HashSet<string>(StringComparer.Ordinal));
                 inner.loops.Clear();
                 inner.Block();
+                for (int k = first; k < nodes.Count; k++) nodes[k].Inlined = Node.Chain(callMarker, target, nodes[k]);
             }
             finally
             {
@@ -295,9 +304,14 @@ internal sealed class MethodCompiler
         };
         cursor.Expect(")");
         cursor.Expect("{");
+        int start = nodes.Count;
         int end = NewLabel();
         var seen = new HashSet<long>();
         bool defaultSeen = false;
+        // a jump table is possible while every case is one method call
+        var tableCases = new Dictionary<long, MethodInfo>();
+        MethodInfo? tableDefault = null;
+        bool tableCandidate = compare != "CMP" && !context.Defines.Contains("SMALLCODE") && !isInline && ReturnMnemonic() == "RTS";
         while (!cursor.Current.Is("}"))
         {
             Token t = cursor.Current;
@@ -326,7 +340,9 @@ internal sealed class MethodCompiler
                 }
                 nodes.Add(new JumpNode { Source = t, Unit = method.Unit, Target = next });
                 PlaceLabel(match, t);
-                Block();
+                var single = CaseBlock();
+                if (single == null) tableCandidate = false;
+                else foreach (var (value, _) in values) tableCases[value] = single;
                 nodes.Add(new JumpNode { Source = cursor.Previous, Unit = method.Unit, Target = end });
                 PlaceLabel(next, cursor.Previous);
             }
@@ -334,7 +350,7 @@ internal sealed class MethodCompiler
             {
                 cursor.Advance();
                 cursor.Expect(":");
-                Block();
+                tableDefault = CaseBlock();
                 defaultSeen = true;
             }
             else
@@ -344,6 +360,42 @@ internal sealed class MethodCompiler
         }
         cursor.Advance();
         PlaceLabel(end, switchToken);
+
+        // 65asm's rule: X or Y, more than 8 cases that each call a method, a default that calls a
+        // method, and nothing after the switch (the table's jump is the method's tail call)
+        bool last = (cursor.Current.Is("}") && depth == 1) || cursor.Current.IsWord("return");
+        if (tableCandidate && tableDefault != null && tableCases.Count > 8 && last)
+            EmitJumpTable(start, switchToken, register.Text[0], compare, tableCases, tableDefault);
+    }
+
+    /// <summary>Compiles a case block; returns the method if the block is exactly one method call.</summary>
+    private MethodInfo? CaseBlock()
+    {
+        int before = nodes.Count;
+        Block();
+        return nodes.Count == before + 1 && nodes[before] is CallNode { Tail: false } call ? call.Method : null;
+    }
+
+    private void EmitJumpTable(int start, Token at, char register, string compare, Dictionary<long, MethodInfo> cases, MethodInfo fallback)
+    {
+        nodes.RemoveRange(start, nodes.Count - start);
+        int lastCase = (int)cases.Where(kv => kv.Value != fallback).Select(kv => kv.Key).DefaultIfEmpty(0).Max();
+        var methods = new List<MethodInfo>();
+        for (int i = 0; i <= lastCase; i++) methods.Add(cases.TryGetValue(i, out var m) ? m : fallback);
+        int inTable = NewLabel();
+        if (lastCase < 0xFF)
+        {
+            Emit(compare, Mode.Immediate, Number(lastCase + 1, at), at);
+        }
+        else
+        {
+            Emit(compare, Mode.Immediate, Number(0xFF, at), at);
+            nodes.Add(new BranchNode { Source = at, Unit = method.Unit, Mnemonic = "BEQ", Target = inTable });
+        }
+        nodes.Add(new BranchNode { Source = at, Unit = method.Unit, Mnemonic = "BCC", Target = inTable });
+        nodes.Add(new CallNode { Source = at, Unit = method.Unit, Method = fallback, Tail = true });
+        PlaceLabel(inTable, at);
+        nodes.Add(new SwitchTableNode { Source = at, Unit = method.Unit, Register = register, Methods = methods });
     }
 
     private void Instruction()
@@ -387,6 +439,7 @@ internal sealed class MethodCompiler
         {
             cursor.Advance();
             if (!Opcodes.Has(m, Mode.Immediate, cpu)) throw new AsmException(mn, $"{m} has no immediate (#) mode");
+            RejectSimpleParentheses();
             Expr value = new ExpressionParser(cursor).Parse();
             long? known = TryValue(value);
             if (known is < -128 or > 255) throw new AsmException(value.Start, $"immediate value {known} is not a byte");
@@ -434,6 +487,7 @@ internal sealed class MethodCompiler
                 nodes.Add(new JumpNode { Source = mn, Unit = method.Unit, Target = LabelId(first.Text), Long = true });
                 return;
             }
+            RejectSimpleParentheses();
             Expr address = new ExpressionParser(cursor).Parse();
             char index = ' ';
             if (cursor.Accept(","))
@@ -461,6 +515,13 @@ internal sealed class MethodCompiler
             return;
         }
         throw new AsmException(mn, $"{m} needs an operand");
+    }
+
+    /// <summary>65asm rejects an operand that is one value in parentheses: it looks like 6502 indirection.</summary>
+    private void RejectSimpleParentheses()
+    {
+        if (cursor.Current.Is("(") && cursor.Peek(2).Is(")"))
+            throw new AsmException(cursor.Current, "simple (nn) considered dangerous, did you mean [..]?");
     }
 
     private void BranchOperand(Token mn, Expr? zeroPage)
@@ -510,15 +571,7 @@ internal sealed class MethodCompiler
 
     private bool IsKnownName(Token t)
     {
-        try
-        {
-            resolver.Lookup(t);
-            return true;
-        }
-        catch (AsmException)
-        {
-            return false;
-        }
+        return resolver.Exists(t.Text);
     }
 
     private long? TryValue(Expr e)
@@ -583,6 +636,9 @@ internal sealed class CompileContext
     private readonly HashSet<MethodInfo> usedSet = new();
     private readonly HashSet<ConstInfo> dataSet = new();
 
+    /// <summary>Methods whose address is used other than by a call (data, operands): they must stay.</summary>
+    public HashSet<MethodInfo> AddressTaken { get; } = new();
+
     /// <summary>Data addresses once laid out.</summary>
     public Dictionary<ConstInfo, int> DataAddresses { get; } = new();
 
@@ -592,6 +648,13 @@ internal sealed class CompileContext
         if (usedSet.Add(m)) Used.Add(m);
     }
 
+    /// <summary>Drops the methods not in <paramref name="keep"/> (keeping the order of the rest).</summary>
+    public void KeepOnly(HashSet<MethodInfo> keep)
+    {
+        Used.RemoveAll(m => !keep.Contains(m));
+        usedSet.RemoveWhere(m => !keep.Contains(m));
+    }
+
     public void DataUsed(ConstInfo c)
     {
         if (dataSet.Add(c)) DataUsedList.Add(c);
@@ -599,7 +662,7 @@ internal sealed class CompileContext
 
     public NameResolver ResolverFor(UnitInfo unit) => new(Model, unit)
     {
-        MethodUsed = MethodUsed,
+        MethodUsed = m => { if (!m.IsInline) AddressTaken.Add(m); MethodUsed(m); },
         DataUsed = DataUsed,
         DataAddress = c => DataAddresses.TryGetValue(c, out int a) ? a : null,
     };

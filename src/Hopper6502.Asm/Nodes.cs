@@ -1,5 +1,8 @@
 namespace Hopper6502.Asm;
 
+/// <summary>One level of copying: the method code was copied from, and the token of the call it replaced.</summary>
+internal sealed record InlineStep(MethodInfo Method, Token Call);
+
 /// <summary>One item of a method's code before layout.</summary>
 internal abstract class Node
 {
@@ -11,6 +14,22 @@ internal abstract class Node
 
     /// <summary>Address once laid out.</summary>
     public int Address { get; set; }
+
+    /// <summary>
+    /// For code copied from other methods (inline methods, small methods, methods with one call):
+    /// each method it was copied from and the call it replaced, outermost first. Null otherwise.
+    /// </summary>
+    public List<InlineStep>? Inlined { get; set; }
+
+    /// <summary>The chain of a node copied from <paramref name="callee"/> in place of <paramref name="call"/>.</summary>
+    public static List<InlineStep> Chain(Node call, MethodInfo callee, Node original)
+    {
+        var chain = new List<InlineStep>();
+        if (call.Inlined != null) chain.AddRange(call.Inlined);
+        chain.Add(new InlineStep(callee, call.Source));
+        if (original.Inlined != null) chain.AddRange(original.Inlined);
+        return chain;
+    }
 
     /// <summary>Size in bytes for the current layout.</summary>
     public abstract int Size { get; }
@@ -54,9 +73,15 @@ internal sealed class BranchNode : Node
     /// <summary>True once relaxed to an inverted short branch over a JMP.</summary>
     public bool Long { get; set; }
 
+    /// <summary>A label at the JMP of the long form, when other branches use it (see <see cref="Optimiser.Relax"/>).</summary>
+    public int? JumpLabel { get; set; }
+
     public bool IsBitBranch => Mnemonic.StartsWith("BBR") || Mnemonic.StartsWith("BBS");
 
-    public override int Size => IsBitBranch ? (Long ? 6 : 3) : (Long ? 5 : 2);
+    /// <summary>The size of the short form (and the offset of the JMP in the long form).</summary>
+    public int ShortSize => IsBitBranch ? 3 : 2;
+
+    public override int Size => Long ? ShortSize + 3 : ShortSize;
 }
 
 /// <summary>An unconditional jump to a label (BRA where it reaches, else JMP).</summary>
@@ -82,5 +107,27 @@ internal sealed class ReturnNode : Node
 {
     public required string Mnemonic { get; init; }
     public override int Size => 1;
+    public override bool IsTerminator => true;
+}
+
+/// <summary>
+/// The dispatch of a <c>switch</c> jump table (65asm's form), entered with the index in X or Y
+/// already checked: PHA; LDA lsb,r; STA 0x20; LDA msb,r; STA 0x21; PLA; JMP [0x0020]; then the
+/// low bytes and the high bytes of each entry's method address.
+/// </summary>
+internal sealed class SwitchTableNode : Node
+{
+    /// <summary>The zero page pair the jump goes through (Hopper's SwitchJumpAddress).</summary>
+    public const int JumpAddress = 0x20;
+
+    /// <summary>The size of the dispatch code before the table.</summary>
+    public const int CodeSize = 15;
+
+    public required char Register { get; init; }
+
+    /// <summary>The method for each index from 0.</summary>
+    public required List<MethodInfo> Methods { get; init; }
+
+    public override int Size => CodeSize + 2 * Methods.Count;
     public override bool IsTerminator => true;
 }

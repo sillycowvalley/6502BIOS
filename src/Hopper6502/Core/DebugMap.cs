@@ -64,7 +64,7 @@ public sealed class DebugMap
         return null;
     }
 
-    /// <summary>The method holding an address, if any.</summary>
+    /// <summary>The method holding an address, if any (for code the optimiser copied into a caller, the method it came from).</summary>
     public MethodSpan? MethodAt(ushort address)
     {
         foreach (var r in builds)
@@ -73,6 +73,20 @@ public sealed class DebugMap
             if (m != null) return m;
         }
         return null;
+    }
+
+    /// <summary>
+    /// How many copied (inlined) methods an address is inside. The step controller counts entering
+    /// one like a call, so F10 steps over an inlined call and Shift+F11 leaves it.
+    /// </summary>
+    public int InlineDepth(ushort address)
+    {
+        foreach (var r in builds)
+        {
+            var spans = r.MethodsAt(address);
+            if (spans.Count > 0) return spans.Count(s => s.IsInlined);
+        }
+        return 0;
     }
 
     /// <summary>
@@ -111,7 +125,8 @@ public sealed class DebugMap
     /// </summary>
     public List<StackFrame> CallStack(Func<ushort, byte> peek, ushort pc, byte sp)
     {
-        var frames = new List<StackFrame> { Frame(pc) };
+        var frames = new List<StackFrame>();
+        AddFrames(frames, pc);
         int p = sp + 1;
         while (p <= 0xFE && frames.Count < 64)
         {
@@ -119,7 +134,7 @@ public sealed class DebugMap
             ushort jsrAt = (ushort)(pushed - 2);
             if (peek(jsrAt) == 0x20 && MethodAt(jsrAt) != null)
             {
-                frames.Add(Frame(jsrAt));
+                AddFrames(frames, jsrAt);
                 p += 2;
             }
             else
@@ -130,6 +145,28 @@ public sealed class DebugMap
         return frames;
     }
 
-    private StackFrame Frame(ushort address) =>
-        new(address, MethodAt(address)?.Name ?? $"0x{address:X4}", LineAt(address));
+    /// <summary>
+    /// The frames at one address: inside code copied from other methods, a frame for each copy
+    /// (the outer ones at the line of the call that was replaced), then the method itself.
+    /// </summary>
+    private void AddFrames(List<StackFrame> frames, ushort address)
+    {
+        List<MethodSpan> spans = new();
+        foreach (var r in builds)
+        {
+            spans = r.MethodsAt(address);
+            if (spans.Count > 0) break;
+        }
+        if (spans.Count == 0)
+        {
+            frames.Add(new StackFrame(address, $"0x{address:X4}", LineAt(address)));
+            return;
+        }
+        LineKey? line = LineAt(address);
+        foreach (var span in spans)
+        {
+            frames.Add(new StackFrame(address, span.Name, line));
+            if (span.IsInlined && span.CallPath != null) line = new LineKey(span.CallPath, span.CallLine);
+        }
+    }
 }

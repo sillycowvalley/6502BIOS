@@ -92,7 +92,7 @@ public static partial class BuildService
         string kind = result.IsApplet ? "BIOS applet" : "ROM program";
         int warnings = result.Messages.Count(m => m.IsWarning);
         return $"Built {Path.GetFileName(programPath)}: {kind}, {result.Size} bytes at 0x{result.Origin:X4}-0x{result.End - 1:X4}, " +
-               $"{result.Methods.Count} methods" + (warnings > 0 ? $", {warnings} warning(s)." : ".");
+               $"{result.Methods.Count(m => !m.IsInlined)} methods" + (warnings > 0 ? $", {warnings} warning(s)." : ".");
     }
 
     /// <summary>
