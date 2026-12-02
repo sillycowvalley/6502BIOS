@@ -121,6 +121,8 @@
                   ToolTip.Tip="The BIOS that runs applets: a Hopper Assembly program (.asm) or an Intel HEX image (.hex)" />
         <MenuItem Header="Use the _Repository BIOS" Click="OnDefaultBios" ToolTip.Tip="BIOS/BIOS.asm when it is there, else tests/TestData/Kernel/BIOS.asm" />
         <Separator />
+        <MenuItem Header="Board _Files…" Click="OnBoardFiles"
+                  ToolTip.Tip="Lists the files on the emulated EEPROM; copies files to the board and saves them on this PC" />
         <MenuItem Name="CopyToBoardMenu" Header="_Copy File to Board…" Click="OnCopyFileToBoard"
                   ToolTip.Tip="Saves a file from this PC on the emulated EEPROM (a C source for CC, a VM program …), through the BIOS" />
         <Separator />

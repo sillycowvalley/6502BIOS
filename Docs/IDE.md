@@ -116,7 +116,27 @@ input: a C source for CC, a source for VASM, a program for VM. Start the board f
 BIOS reach its `>` prompt. The IDE then uploads the small `RECEIVE` applet
 (`Applets/Tools/receive.asm`), types `RECEIVE NAME` and sends the file, all of which you see in the
 Console. The name on the board is the file's own, upper case, letters and digits, with one `.` and
-at most 13 characters (`hello.c` becomes `HELLO.C`). `DIR` at the prompt lists it.
+at most 13 characters (`hello.c` becomes `HELLO.C`), and at most 32,767 bytes long. `DIR` at the
+prompt lists it.
+
+**Tools → Board Files…** lists the files on the EEPROM without typing `DIR`: the running board's,
+or the image file's when the board is stopped, refreshed every second. **Copy to Board…** does the
+same as Copy File to Board; **Save to PC…** saves the selected file on this PC (to look at what
+CC, VASM or Capture wrote, say). It reads the original BIOS's file system layout.
+
+### Using the applets
+
+With Copy File to Board, the applet toolchains run on the emulated board as on the real one:
+
+| To | Copy to the board | Then type at the prompt |
+|----|-------------------|-------------------------|
+| Compile and run C | `Applets\C\Samples\hello.c` (becomes `HELLO.C`) | `CC HELLO`, then `HELLO` |
+| Assemble and run a VM program | `Applets\VM\Samples\Hello.vma` | `VASM HELLO`, then `VM HELLO` (or just `HELLO`) |
+| Edit a file | any text file | `EDIT NAME.TXT` (Ctrl+K D saves and exits) |
+
+CC, VASM and VM must be on the board first: open `Applets\C\CC.asm` (or `vasm.asm`, `VM.asm`) and
+press Ctrl+F5 once; the IDE uploads it, and it stays on the EEPROM. Each sample and tool in
+`Applets\C` and `Applets\VM` is checked this way by the tests.
 
 The emulated 24AA512 is kept in a file between runs (`%AppData%\Hopper6502\EEPROM.bin` unless
 **Tools → EEPROM Image File…** chooses another), so files saved by the BIOS or by applets are
@@ -171,6 +191,27 @@ the BIOS has sent XOFF. The right-click menu has Copy, Paste and Clear.
 The window's place and size, the open files, recent files, breakpoints, the BIOS and EEPROM
 files and the menu choices are saved in `%AppData%\Hopper6502\Settings.json`
 (**Tools → Open Settings Folder**).
+
+## Things to check on Windows
+
+The tests run the IDE headless on Linux; these need a person at a Windows PC:
+
+1. **Start-up**: the splash shows, then the window opens where it was last time (move and resize it,
+   close, reopen). Maximised stays maximised.
+2. **Files**: File → Open, Save As and Recent Files use the Windows dialogs and remember the folder.
+   Edit a file in Notepad and save it while it is open in the IDE: the IDE reloads it.
+3. **Keys**: F5, Ctrl+F5, Shift+F5, F7, F9, F10, F11, Shift+F11, Ctrl+F10, F12 and Ctrl+Alt+Break
+   do what the Debug menu says. Click in the Console while a program runs and press the arrows and
+   F1: they go to the board, not the IDE.
+4. **Speed**: run the BIOS (Ctrl+F5) and watch the status bar: about 8.00 MHz. Run NRL (Applets\NRL.asm)
+   and compare its milliseconds with the real board's. Tick Debug → Full Speed: the MHz figure jumps.
+5. **Clipboard**: Ctrl+Shift+C in the Console copies the screen; paste a few lines of text with
+   Ctrl+Shift+V at the BIOS prompt and see them arrive at the serial port's pace.
+6. **Dark Mode**: View → Dark Mode switches every pane, the editor and the menus; it stays on after a restart.
+7. **Board Files**: Save to PC writes the file where the dialog says.
+8. **A release zip**: extract it to a folder without the repository, run Hopper6502.exe, open
+   Applets\Editor\edit.asm and press Ctrl+F5: EDIT appears in the Console (the IDE found the BIOS in
+   the zip's Kernel folder).
 
 ## Open issues
 

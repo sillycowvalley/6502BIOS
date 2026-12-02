@@ -66,6 +66,7 @@ internal static class Linker
             var labels = new Dictionary<int, int>();
             foreach (var n in method.Code!)
             {
+                if (n is BranchNode { Long: true, JumpLabel: int jumpLabel } lb) labels[jumpLabel] = lb.Address + lb.ShortSize;
                 if (n is LabelNode l)
                 {
                     labels[l.Id] = n.Address;
@@ -81,12 +82,19 @@ internal static class Linker
             result.Methods.Add(new MethodSpan(method.FullName, method.Address, method.Size, method.Token.File.Path, method.Token.Line));
             result.Symbols[method.FullName] = method.Address;
         }
+        // code copied from other methods: a span for each copy, and a symbol for a method that
+        // only exists as copies (at its first copy), for the debugger
+        var copies = new List<MethodSpan>();
+        foreach (var method in context.Used) copies.AddRange(InlinedSpans(method));
+        result.Methods.AddRange(copies);
+        foreach (var span in copies.OrderBy(s => s.Address)) result.Symbols.TryAdd(span.Name, span.Address);
 
 
         foreach (var data in context.DataUsedList)
         {
             int at = context.DataAddresses[data];
             result.Symbols[data.FullName] = at;
+            result.Data.Add(new DataSpan(data.FullName, at, data.DataSize, data.Token.File.Path, data.Token.Line));
             if (data.StringBytes != null)
             {
                 Array.Copy(data.StringBytes, 0, memory, at, data.StringBytes.Length);
@@ -140,6 +148,49 @@ internal static class Linker
             }
             catch (Exception e) when (e is AsmException or DeferredValueException) { }
         }
+    }
+
+    /// <summary>The runs of a method's code that were copied from other methods, at every depth.</summary>
+    private static IEnumerable<MethodSpan> InlinedSpans(MethodInfo method)
+    {
+        var code = method.Code!.Where(n => n.Size > 0).ToList();
+        int depth = 0;
+        bool any = true;
+        while (any)
+        {
+            any = false;
+            int i = 0;
+            while (i < code.Count)
+            {
+                var chain = code[i].Inlined;
+                if (chain == null || chain.Count <= depth) { i++; continue; }
+                any = true;
+                int start = i;
+                int end = code[i].Address + code[i].Size;
+                i++;
+                while (i < code.Count && code[i].Address == end && SamePrefix(code[i].Inlined, chain, depth))
+                {
+                    end += code[i].Size;
+                    i++;
+                }
+                var step = chain[depth];
+                var callee = step.Method;
+                string into = depth == 0 ? method.FullName : chain[depth - 1].Method.FullName;
+                yield return new MethodSpan(callee.FullName, code[start].Address, end - code[start].Address,
+                    callee.Token.File.Path, callee.Token.Line, into, step.Call.File.Path, step.Call.Line);
+            }
+            depth++;
+        }
+    }
+
+    private static bool SamePrefix(List<InlineStep>? chain, List<InlineStep> other, int depth)
+    {
+        if (chain == null || chain.Count <= depth) return false;
+        for (int k = 0; k <= depth; k++)
+        {
+            if (!chain[k].Equals(other[k])) return false;
+        }
+        return true;
     }
 
     private static int SkipReserved(Model model, int address, int size)
@@ -203,6 +254,24 @@ internal static class Linker
             case ReturnNode r:
                 memory[a] = Op(r.Mnemonic, Mode.Implied, cpu, node);
                 return;
+            case SwitchTableNode t:
+            {
+                int lsb = a + SwitchTableNode.CodeSize, msb = lsb + t.Methods.Count;
+                byte indexed = t.Register == 'X' ? (byte)0xBD : (byte)0xB9; // LDA abs,X / LDA abs,Y
+                byte[] code =
+                {
+                    0x48, indexed, (byte)lsb, (byte)(lsb >> 8), 0x85, SwitchTableNode.JumpAddress,
+                    indexed, (byte)msb, (byte)(msb >> 8), 0x85, SwitchTableNode.JumpAddress + 1,
+                    0x68, 0x6C, SwitchTableNode.JumpAddress, 0x00,
+                };
+                code.CopyTo(memory, a);
+                for (int i = 0; i < t.Methods.Count; i++)
+                {
+                    memory[lsb + i] = (byte)t.Methods[i].Address;
+                    memory[msb + i] = (byte)(t.Methods[i].Address >> 8);
+                }
+                return;
+            }
             case CallNode c:
                 memory[a] = c.Tail ? (byte)0x4C : (byte)0x20;
                 memory[a + 1] = (byte)c.Method.Address;

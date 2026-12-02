@@ -1,5 +1,7 @@
 unit EEPROM
 {
+    friend File;
+
     // 24AA512 serial EEPROM at I2C address 0x50, bit-banged on VIA port B:
     // PB0 = SCL, PB1 = SDA. A line is released (pulled high by its resistor) by making its
     // pin an input and driven low by making it an output; the port's output bits stay 0.

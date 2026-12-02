@@ -35,7 +35,11 @@ public static class Assembler
         var pre = new Preprocessor(options.Defines, messages, options.ReadFile);
         pre.Process(path);
         foreach (var d in pre.Defines) result.Defines.Add(d);
-        foreach (var f in pre.Files) result.Files.Add(f.Path);
+        foreach (var f in pre.Files)
+        {
+            result.Files.Add(f.Path);
+            result.Sources[f.Path] = f.Lines;
+        }
         if (!result.Success) return result;
 
         var model = new Model();
@@ -69,45 +73,49 @@ public static class Assembler
         result.IsApplet = isApplet;
 
         var context = new CompileContext { Model = model, Cpu = cpu, Defines = defines, IsApplet = isApplet };
-        context.MethodUsed(hopper);
+        var entries = new List<MethodInfo> { hopper };
         foreach (string handler in new[] { "IRQ", "NMI" })
         {
-            if (model.Methods.TryGetValue(model.Program.Name + "." + handler, out var m)) context.MethodUsed(m);
+            if (model.Methods.TryGetValue(model.Program.Name + "." + handler, out var m)) entries.Add(m);
         }
+        foreach (var m in entries) context.MethodUsed(m);
 
-        // compile every method that is used, including those found while compiling and
-        // those named in used data (a table of method addresses)
-        int compiled = 0, scanned = 0;
-        while (compiled < context.Used.Count || scanned < context.DataUsedList.Count)
+        // compile every method that is used, including those found while compiling and those
+        // named in data tables
+        int compiled = 0;
+        while (compiled < context.Used.Count)
         {
-            while (compiled < context.Used.Count)
+            for (; compiled < context.Used.Count; compiled++)
             {
-                var method = context.Used[compiled++];
+                var method = context.Used[compiled];
                 try
                 {
                     method.Code = MethodCompiler.Compile(context, method);
                     if (!method.NoOptimise) Optimiser.Optimise(method.Code);
-                    Optimiser.Relax(method.Code, cpu != CpuKind.Nmos6502);
                 }
                 catch (AsmException e)
                 {
                     Report(messages, e);
+                    method.Code = new List<Node>();
                 }
             }
-            while (scanned < context.DataUsedList.Count)
+            for (int i = 0; i < context.DataUsedList.Count; i++)
             {
-                var data = context.DataUsedList[scanned++];
+                var data = context.DataUsedList[i];
                 if (data.Elements == null) continue;
                 var resolver = context.ResolverFor(data.Unit);
-                foreach (var element in data.Elements)
+                foreach (var e in data.Elements)
                 {
-                    try { element.Evaluate(resolver); }
-                    catch (DeferredValueException) { } // addresses are known after layout
-                    catch (AsmException) { }           // reported by the linker
+                    try { e.Evaluate(resolver); }
+                    catch (DeferredValueException) { }
+                    catch (AsmException ex) { Report(messages, ex); }
                 }
             }
         }
         if (!result.Success) return result;
+
+        ProgramOptimiser.Optimise(context, entries);
+        foreach (var method in context.Used) Optimiser.Relax(method.Code!, cpu != CpuKind.Nmos6502, method.NoOptimise ? null : () => context.NextLabelId++);
 
         try
         {
