@@ -169,19 +169,29 @@ unit Heap
         ADC #0
         STA ZP.IDXH
         STA qH
+        // whole pages, then the rest
+        LDA #0
         LDY #0
+        LDX ZP.M5
         loop
         {
-            LDA ZP.M4
-            ORA ZP.M5
+            CPX #0
             if (Z) { break; }
-            TYA
+            loop
+            {
+                STA [q], Y
+                INY
+                if (Z) { break; }
+            }
+            INC qH
+            DEX
+        }
+        loop
+        {
+            CPY ZP.M4
+            if (Z) { break; }
             STA [q], Y
-            INC qL
-            if (Z) { INC qH }
-            LDA ZP.M4
-            if (Z) { DEC ZP.M5 }
-            DEC ZP.M4
+            INY
         }
         SEC
     }

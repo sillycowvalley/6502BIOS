@@ -10,6 +10,7 @@ namespace Hopper6502.Bios.Tests;
 public sealed class BiosMachine
 {
     private readonly StringBuilder output = new();
+    private readonly List<long> stamps = new();
     private int mark;
 
     /// <summary>Boots a 56K machine (8K ROM). The EEPROM's 5 ms write cycle is emulated.</summary>
@@ -25,7 +26,11 @@ public sealed class BiosMachine
         {
             if (b == 0x13) XoffCount++;
             else if (b == 0x11) XonCount++;
-            else output.Append((char)b);
+            else
+            {
+                output.Append((char)b);
+                stamps.Add(Sbc.Cpu.Cycles);
+            }
         };
         if (boot) Boot();
     }
@@ -55,6 +60,9 @@ public sealed class BiosMachine
         return WaitFor("> ");
     }
 
+    /// <summary>The cycle count when the last character matched by <see cref="WaitFor"/> was sent.</summary>
+    public long LastMatchCycle { get; private set; }
+
     /// <summary>Starts reading output from here.</summary>
     public void Mark() => mark = output.Length;
 
@@ -72,6 +80,7 @@ public sealed class BiosMachine
             {
                 string seen = output.ToString(mark, at + text.Length);
                 mark += at + text.Length;
+                LastMatchCycle = stamps[mark - 1];
                 return seen;
             }
             if (Sbc.Cpu.Cycles >= end || Sbc.Cpu.Stopped)
