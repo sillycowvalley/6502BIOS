@@ -36,6 +36,8 @@ public class RomImageTests
         Assert.Equal(fromAsm.Image, fromHex.Image);
 
         Assert.Throws<InvalidDataException>(() => RomImage.Load(TestPaths.TestData("Applets/Editor/edit.asm")));
-        Assert.Equal(TestPaths.Bios, RomImage.FindDefaultBios(AppContext.BaseDirectory));
+        string expected = File.Exists(Path.Combine(TestPaths.Root, "BIOS", "BIOS.asm"))
+            ? Path.Combine(TestPaths.Root, "BIOS", "BIOS.asm") : TestPaths.Bios;
+        Assert.Equal(expected, RomImage.FindDefaultBios(AppContext.BaseDirectory));
     }
 }

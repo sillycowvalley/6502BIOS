@@ -109,12 +109,13 @@
                   ToolTip.Tip="Runs the emulator as fast as it can; unchecked, it runs at the board's 8 MHz" />
         <Separator />
         <MenuItem Name="ResetMenu" Header="Press Rese_t" Click="OnResetBoard" ToolTip.Tip="The board's reset button: RAM, ROM and EEPROM are kept" />
+        <MenuItem Name="PowerMenu" Header="_Power Cycle" Click="OnPowerCycle" ToolTip.Tip="Switches the board off and on: RAM cleared; ROM and EEPROM kept" />
         <MenuItem Name="NmiMenu" Header="Press _NMI" Click="OnNmi" ToolTip.Tip="The board's NMI button: the BIOS treats it as a break, like Ctrl+C" />
       </MenuItem>
       <MenuItem Header="_Tools">
         <MenuItem Header="_BIOS for Applets…" Click="OnChooseBios"
                   ToolTip.Tip="The BIOS that runs applets: a Hopper Assembly program (.asm) or an Intel HEX image (.hex)" />
-        <MenuItem Header="Use the _Repository BIOS" Click="OnDefaultBios" ToolTip.Tip="tests/TestData/Kernel/BIOS.asm" />
+        <MenuItem Header="Use the _Repository BIOS" Click="OnDefaultBios" ToolTip.Tip="BIOS/BIOS.asm when it is there, else tests/TestData/Kernel/BIOS.asm" />
         <Separator />
         <MenuItem Header="_EEPROM Image File…" Click="OnChooseEeprom"
                   ToolTip.Tip="The file the emulated 24AA512 is kept in between runs, so its files persist" />

@@ -49,14 +49,20 @@ public sealed class RomImage
         return new RomImage(result.Image, result.Origin, result, path);
     }
 
-    /// <summary>The repository's BIOS (tests/TestData/Kernel/BIOS.asm) found above a folder, or null.</summary>
+    /// <summary>
+    /// The repository's BIOS found above a folder: the new BIOS (BIOS/BIOS.asm) once it is there,
+    /// else the original (tests/TestData/Kernel/BIOS.asm). Null if neither is found.
+    /// </summary>
     public static string? FindDefaultBios(string? startFolder = null)
     {
         var dir = new DirectoryInfo(startFolder ?? AppContext.BaseDirectory);
         while (dir != null)
         {
-            string candidate = Path.Combine(dir.FullName, "tests", "TestData", "Kernel", "BIOS.asm");
-            if (File.Exists(candidate)) return candidate;
+            foreach (string relative in new[] { Path.Combine("BIOS", "BIOS.asm"), Path.Combine("tests", "TestData", "Kernel", "BIOS.asm") })
+            {
+                string candidate = Path.Combine(dir.FullName, relative);
+                if (File.Exists(candidate)) return candidate;
+            }
             dir = dir.Parent;
         }
         return null;

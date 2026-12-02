@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Diagnostics;
 using Hopper6502.Emu;
 
@@ -24,7 +23,6 @@ public sealed class EmulatorSession : IDisposable
     private readonly object gate = new();
     private readonly Thread thread;
     private readonly AutoResetEvent wake = new(false);
-    private readonly ConcurrentQueue<byte> output = new();
     private readonly HashSet<ushort> breakpoints = new();
     private readonly Stopwatch clock = new();
     private volatile bool running;
@@ -42,7 +40,7 @@ public sealed class EmulatorSession : IDisposable
     public EmulatorSession(int ramKilobytes = 32)
     {
         board = new HopperSbc(ramKilobytes);
-        board.Transmitted += b => output.Enqueue(b);
+        board.BufferOutput = true;
         thread = new Thread(Loop) { IsBackground = true, Name = "Hopper 6502 emulator" };
         thread.Start();
         clock.Start();
@@ -94,7 +92,7 @@ public sealed class EmulatorSession : IDisposable
         lock (gate)
         {
             board.Eeprom.Erase();
-            if (File.Exists(path)) board.Eeprom.Load(path);
+            if (File.Exists(path)) board.LoadEeprom(path);
         }
     }
 
@@ -105,7 +103,7 @@ public sealed class EmulatorSession : IDisposable
         {
             string? folder = Path.GetDirectoryName(Path.GetFullPath(path));
             if (!string.IsNullOrEmpty(folder)) Directory.CreateDirectory(folder);
-            board.Eeprom.Save(path);
+            board.SaveEeprom(path);
         }
     }
 
@@ -135,6 +133,16 @@ public sealed class EmulatorSession : IDisposable
         }
     }
 
+    /// <summary>Switches the board off and on: RAM cleared, CPU and devices reset; ROM and EEPROM kept.</summary>
+    public void PowerCycle()
+    {
+        lock (gate)
+        {
+            board.PowerCycle();
+            ResetThrottle();
+        }
+    }
+
     /// <summary>Presses the NMI button (the BIOS treats it as a break, like Ctrl+C).</summary>
     public void PressNmi() => board.PressNmi();
 
@@ -143,7 +151,7 @@ public sealed class EmulatorSession : IDisposable
     /// <summary>Sends bytes to the board's serial port, as typed or pasted. The ACIA takes them at 57600 baud and honours XOFF.</summary>
     public void Send(IEnumerable<byte> bytes) => board.Acia.Receive(bytes);
 
-    public void Send(string text) => Send(text.Select(c => (byte)c));
+    public void Send(string text) => board.Receive(text);
 
     /// <summary>Bytes the host has sent that the firmware has not read yet.</summary>
     public int PendingInput => board.Acia.PendingCount;
@@ -154,9 +162,7 @@ public sealed class EmulatorSession : IDisposable
     /// <summary>Takes the bytes the firmware has sent since the last call.</summary>
     public List<byte> TakeOutput()
     {
-        var list = new List<byte>();
-        while (output.TryDequeue(out byte b)) list.Add(b);
-        return list;
+        return new List<byte>(board.TakeOutput());
     }
 
     // ---- Breakpoints ----
@@ -389,12 +395,7 @@ public sealed class EmulatorSession : IDisposable
     /// <summary>Reads memory without side effects (I/O registers are peeked, not read).</summary>
     public byte[] ReadMemory(int start, int count)
     {
-        var bytes = new byte[count];
-        lock (gate)
-        {
-            for (int i = 0; i < count; i++) bytes[i] = board.Peek((ushort)(start + i));
-        }
-        return bytes;
+        lock (gate) return board.PeekMemory((ushort)start, count);
     }
 
     /// <summary>Reads one byte without side effects.</summary>

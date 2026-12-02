@@ -81,12 +81,13 @@ build.
 
 The BIOS for applets is chosen with **Tools → BIOS for Applets…**: a BIOS `.asm` (assembled by
 the IDE, so you can debug into the BIOS too) or a `.hex`. **Use the Repository BIOS** goes back to
-`tests/TestData/Kernel/BIOS.asm`.
+the repository's own: `BIOS/BIOS.asm` when it is there, else `tests/TestData/Kernel/BIOS.asm`.
 
 The board runs at its real 8 MHz. **Full Speed** runs it as fast as the PC can (uploads always go
 at full speed). **RAM** chooses 32K, 48K or 56K, as the board's CPLD images do; the IDE uses less
 if the ROM would not fit above it. **Press Reset** and **Press NMI** are the board's buttons (the
-BIOS takes NMI as a break, like Ctrl+C).
+BIOS takes NMI as a break, like Ctrl+C); **Power Cycle** switches it off and on (RAM cleared, ROM
+and EEPROM kept).
 
 ### The EEPROM
 

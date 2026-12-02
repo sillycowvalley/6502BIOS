@@ -592,6 +592,16 @@ public partial class MainWindow
 
     private void OnNmi(object? sender, RoutedEventArgs e) => session?.PressNmi();
 
+    private void OnPowerCycle(object? sender, RoutedEventArgs e)
+    {
+        if (session == null) return;
+        uploader = null;
+        session.PowerCycle();
+        Terminal.Model.Clear();
+        if (!session.Running && Mode == DebugMode.Paused) Continue();
+        Report("Power cycled: RAM cleared, the board restarted.");
+    }
+
     // ---- Tools: the BIOS and the EEPROM ----
 
     private async void OnChooseBios(object? sender, RoutedEventArgs e)
@@ -619,7 +629,7 @@ public partial class MainWindow
         biosCache = null;
         Report(RomImage.FindDefaultBios() is { } path
             ? $"Applets will run on the repository's BIOS ({path})."
-            : "The repository's BIOS (tests/TestData/Kernel/BIOS.asm) was not found above the IDE's folder.", MessageLevel.Info);
+            : "No repository BIOS (BIOS/BIOS.asm or tests/TestData/Kernel/BIOS.asm) was found above the IDE's folder.", MessageLevel.Info);
     }
 
     private async void OnChooseEeprom(object? sender, RoutedEventArgs e)
@@ -859,7 +869,7 @@ public partial class MainWindow
         StepIntoMenu.IsEnabled = StepOverMenu.IsEnabled = design || paused;
         StepOutMenu.IsEnabled = paused;
         RunToCursorMenu.IsEnabled = design || paused;
-        ResetMenu.IsEnabled = NmiMenu.IsEnabled = session != null;
+        ResetMenu.IsEnabled = NmiMenu.IsEnabled = PowerMenu.IsEnabled = session != null;
         if (design) SetStatus(lastBuild == null ? "Ready." : $"Ready. Last build: {Path.GetFileName(lastProgram)}.");
         else if (running) SetStatus(uploader != null && !uploader.Finished
             ? $"Uploading {uploader.Name}.COM to the BIOS…"
