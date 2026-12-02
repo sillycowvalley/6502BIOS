@@ -1,5 +1,10 @@
 unit ZP // ZeroPage.asm
 {
+    // The BIOS owns 0x00-0x58 and the shared scratch M0-M17: applets use only the parameter
+    // registers (ACC, TOP, NEXT, IDX, IDY, STR), read FLAGS, LastError and the TICKs, and keep
+    // their own variables in 0x59-0xEB. The names below for the other BIOS bytes are the original
+    // BIOS's; the new BIOS (BIOS/ZeroPage.asm) uses some of them differently (Docs/BIOS.md).
+    
     const byte FLAGS                = 0x00;  // System flags register
     // FLAGS bits:
     // Bit 7 - exiting ..

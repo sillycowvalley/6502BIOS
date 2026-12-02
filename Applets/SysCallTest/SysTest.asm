@@ -31,6 +31,7 @@ program SysTest
     uses "../System/GPIO"
     uses "../System/File"
     uses "../System/Serial"
+    uses "../System/Float"
 
     const byte slots    = 0x60;
     const byte ptrL     = slots + 0;
@@ -111,7 +112,7 @@ program SysTest
     fwrite() { LDX # SysCall.FWrite  JMP [ZP.BIOSDISPATCH] }
     callX()  { JMP [ZP.BIOSDISPATCH] }
 
-    // ---- float call wrappers (System/Float.asm in the test data does not assemble) ----
+    // ---- float call wrappers (the comparisons beyond LT and EQ come from System/Float) ----
     fadd()    { LDX # SysCall.FloatAdd    JMP [ZP.BIOSDISPATCH] }
     fsub()    { LDX # SysCall.FloatSub    JMP [ZP.BIOSDISPATCH] }
     fmul()    { LDX # SysCall.FloatMul    JMP [ZP.BIOSDISPATCH] }
@@ -1219,6 +1220,11 @@ program SysTest
             Print.Space();
             loadFloats(); flt(); printC();
             loadFloats(); feq(); printC();
+            loadFloats(); Float.NE(); printC();
+            loadFloats(); Float.GE(); printC();
+            loadFloats(); Float.LE(); printC();
+            loadFloats(); Float.GT(); printC();
+            Float.LT(); printC();                   // GT left NEXT and TOP as they were
             Print.NewLine();
         }
         fileOne();

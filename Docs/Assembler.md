@@ -110,6 +110,8 @@ const byte[] BitMasks   = { 0b00000001, 0b00000010, 0b00000100, 0b00001000,
                             0b00010000, 0b00100000, 0b01000000, 0b10000000 };
 ```
 
+- The types are `byte`, `char`, `bool`, `uint`, `int`, `word`, `long` and `string`, plus enum
+  names; `[]` after a type makes an array (`uint`, `int` and `word` arrays have 2-byte elements).
 - `byte` constants that are below `0x100` are assembled with zero page addressing.
 - A `string` or array constant's name is the address of its data:
   `LDA Greeting, X` or `LDA #(BitMasks % 256)`.
@@ -386,6 +388,7 @@ Execute() noopt                 // the optimiser leaves this method alone
 | Directive | Meaning |
 |-----------|---------|
 | `#define NAME` | Define a symbol (at program level, before the code that tests it) |
+| `#undef NAME` | Forget a symbol |
 | `#ifdef NAME` / `#ifndef NAME` | Test one symbol |
 | `#if defined(A) && !defined(B) \|\| defined(C)` | Test an expression |
 | `#else`, `#endif` | |
@@ -444,8 +447,9 @@ A method whose address is used (in data or an operand) is always kept. `noopt` m
 left exactly as written, and are never copied into their callers. 65opt's rewrites of the
 programmer's own instructions (`LDA #0` + `STA` into `STZ`, `LDA`/`ORA`/`STA` into `SMB`,
 dropping a `CMP #0`) are not done: they depend on which registers and flags are used later.
-Even so, the IDE's images are a little smaller than Hopper's (the BIOS is 7,951 bytes
-against 8,111).
+Even so, the IDE's images are a little smaller than Hopper's: the original BIOS
+(`tests/TestData/Kernel/BIOS.asm`) is 7,951 bytes against the Hopper toolchain's 8,111. (The new
+BIOS in `BIOS/` is a different program: see `Docs/BIOS.md` for its size.)
 
 Timing-critical code that counts cycles (bit-banged I/O, delay loops) should be `noopt`:
 the optimiser makes code faster, and where it lands decides whether a branch crosses a

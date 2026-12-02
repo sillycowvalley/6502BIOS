@@ -82,8 +82,10 @@ public class FloatTests
             string toLong = float.IsNaN(a) || t >= 2147483648.0 || t <= -2147483648.0
                 ? "--------" : ((uint)(int)t).ToString("X8");
             if (f[4] != toLong) problems.Add($"tolong {f[4]} expected {toLong}");
-            string flags = (a < b ? "1" : "0") + (a == b ? "1" : "0");
-            if (f[5] != flags) problems.Add($"lt/eq {f[5]} expected {flags}");
+            // LT EQ (the calls), NE GE LE GT (System/Float), then LT again after GT (GT keeps NEXT and TOP)
+            static string B(bool x) => x ? "1" : "0";
+            string flags = B(a < b) + B(a == b) + B(a != b) + B(a >= b) + B(a <= b) + B(a > b) + B(a < b);
+            if (f[5] != flags) problems.Add($"lt/eq/ne/ge/le/gt/lt {f[5]} expected {flags}");
             if (problems.Count > 0)
             {
                 failures++;

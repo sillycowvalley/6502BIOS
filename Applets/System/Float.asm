@@ -1,5 +1,7 @@
 unit Float
 {
+    uses "Shared"     // Shared.SwapNextTop
+    
     // X = #ZP.NEXT0 or #ZP.TOP0
     IsZero()
     {
@@ -98,81 +100,42 @@ unit Float
     // Not equal comparison
     // Input:  ZP.NEXT, ZP.TOP = values to compare (IEEE floats)
     // Output: C set if NEXT != TOP, clear otherwise
-    // Note:   NaN != NaN per IEEE 754
+    // Note:   NaN != anything (NaN included), per IEEE 754
     NE()
     {
-        LDX # SysCall.FloatEQ
-        JSR [ZP.BIOSDISPATCH]
-        
-        // Invert the carry flag
-        if (C)
-        {
-            CLC  // Were equal, so not equal = false
-        }
-        else
-        {
-            SEC  // Were not equal, so not equal = true
-        }
+        EQ();
+        if (C) { CLC } else { SEC }
     }
     
     // Greater than or equal comparison
     // Input:  ZP.NEXT, ZP.TOP = values to compare (IEEE floats)
     // Output: C set if NEXT >= TOP, clear otherwise
-    // Note:   NEXT >= TOP is equivalent to !(NEXT < TOP)
+    // Note:   (TOP < NEXT) or (NEXT == TOP), so a NaN gives clear, per IEEE 754
     GE()
     {
-        LDX # SysCall.FloatLT
-        JSR [ZP.BIOSDISPATCH]
-        
-        // Invert the result: !(NEXT < TOP) = NEXT >= TOP
-        if (C)
-        {
-            CLC  // NEXT < TOP, so NEXT >= TOP is false
-        }
-        else
-        {
-            SEC  // !(NEXT < TOP), so NEXT >= TOP is true
-        }
+        Shared.SwapNextTop();
+        LT();                   // TOP < NEXT
+        Shared.SwapNextTop();   // NEXT and TOP back (C is kept)
+        if (NC) { EQ(); }
     }
     
-    / Less than or equal comparison
+    // Less than or equal comparison
     // Input:  ZP.NEXT, ZP.TOP = values to compare (IEEE floats)
     // Output: C set if NEXT <= TOP, clear otherwise
-    // Note:   NEXT <= TOP is equivalent to !(TOP < NEXT)
+    // Note:   (NEXT < TOP) or (NEXT == TOP), so a NaN gives clear, per IEEE 754
     LE()
     {
-        Shared.SwapNextTop();
-        
-        // Check if TOP < NEXT
-        LDX # SysCall.FloatLT
-        JSR [ZP.BIOSDISPATCH]
-        
-        Shared.SwapNextTop(); // restore them (does not affect C)
-        
-        // Invert the result: !(TOP < NEXT) = NEXT <= TOP
-        if (C)
-        {
-            
-            CLC  // TOP < NEXT, so NEXT <= TOP is false
-        }
-        else
-        {
-            SEC  // !(TOP < NEXT), so NEXT <= TOP is true
-        }
+        LT();
+        if (NC) { EQ(); }
     }
     
     // Greater than comparison
     // Input:  ZP.NEXT, ZP.TOP = values to compare (IEEE floats)
-    // Output: C set if NEXT > TOP, clear otherwise
-    // Note:   NEXT > TOP is equivalent to TOP < NEXT
+    // Output: C set if NEXT > TOP, clear otherwise; NEXT and TOP are kept
     GT()
     {
         Shared.SwapNextTop();
-        
-        // Now check if TOP < NEXT (which means original NEXT > TOP)
-        LDX # SysCall.FloatLT
-        JMP [ZP.BIOSDISPATCH]
-        
-        Shared.SwapNextTop(); // restore them (does not affect C)
+        LT();                   // TOP < NEXT
+        Shared.SwapNextTop();   // NEXT and TOP back (C is kept)
     }
 }
