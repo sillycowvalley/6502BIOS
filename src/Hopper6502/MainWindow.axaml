@@ -63,7 +63,11 @@
         <MenuItem Header="R_eplace…" InputGesture="Ctrl+H" Click="OnReplace" />
         <MenuItem Header="_Go To Line…" InputGesture="Ctrl+G" Click="OnGoToLine" />
         <MenuItem Header="Go To _Definition" InputGesture="F12" Click="OnGoToDefinition"
-                  ToolTip.Tip="Opens the declaration of the name under the cursor (Unit.Name), or the file of a uses line" />
+                  ToolTip.Tip="Opens the declaration of the name under the cursor (Unit.Name), or the file of a uses line; a right-click does the same" />
+        <MenuItem Header="Go _Back" InputGesture="Ctrl+Back" Click="OnGoBack"
+                  ToolTip.Tip="Back to the last place left by Go To Definition, a uses line, Open or New" />
+        <MenuItem Header="Last _Place" InputGesture="Ctrl+Tab" Click="OnSwapPlace"
+                  ToolTip.Tip="Swaps this place and the last one: pressed twice, it comes back" />
       </MenuItem>
       <MenuItem Header="_View">
         <MenuItem Name="DarkModeMenu" Header="_Dark Mode" ToggleType="CheckBox" Click="OnDarkMode"

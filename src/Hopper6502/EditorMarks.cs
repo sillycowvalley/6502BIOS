@@ -117,3 +117,52 @@ public sealed class LineHighlighter : IBackgroundRenderer
         }
     }
 }
+
+/// <summary>
+/// The word under the cursor, marked wherever it shows on the screen (as the TTLSim Hopper editor
+/// <c>he</c> does): whole words only, letter case counting.
+/// </summary>
+public sealed class WordHighlighter : IBackgroundRenderer
+{
+    private static readonly IBrush LightBrush = new SolidColorBrush(Color.FromArgb(0x55, 0x9E, 0xC8, 0xF0));
+    private static readonly IBrush DarkBrush = new SolidColorBrush(Color.FromArgb(0x60, 0x3A, 0x6E, 0xA5));
+
+    /// <summary>The word to mark, or "" for none.</summary>
+    public string Word { get; set; } = "";
+
+    /// <summary>Dark Mode's colour.</summary>
+    public bool Dark { get; set; }
+
+    public KnownLayer Layer => KnownLayer.Selection;
+
+    public void Draw(TextView textView, DrawingContext drawingContext)
+    {
+        if (Word.Length == 0 || !textView.VisualLinesValid || textView.Document == null) return;
+        var brush = Dark ? DarkBrush : LightBrush;
+        foreach (var visual in textView.VisualLines)
+        {
+            var line = visual.FirstDocumentLine;
+            string text = textView.Document.GetText(line);
+            foreach (int column in WordColumns(text, Word))
+            {
+                var segment = new AvaloniaEdit.Document.TextSegment { StartOffset = line.Offset + column, Length = Word.Length };
+                foreach (var rect in BackgroundGeometryBuilder.GetRectsForSegment(textView, segment))
+                    drawingContext.FillRectangle(brush, rect);
+            }
+        }
+    }
+
+    /// <summary>Where <paramref name="word"/> stands whole in <paramref name="line"/> (0-based columns).</summary>
+    public static IEnumerable<int> WordColumns(string line, string word)
+    {
+        static bool Part(char c) => char.IsLetterOrDigit(c) || c == '_';
+        if (word.Length == 0) yield break;
+        int at = 0;
+        while ((at = line.IndexOf(word, at, StringComparison.Ordinal)) >= 0)
+        {
+            bool whole = (at == 0 || !Part(line[at - 1])) && (at + word.Length == line.Length || !Part(line[at + word.Length]));
+            if (whole) yield return at;
+            at += word.Length;
+        }
+    }
+}

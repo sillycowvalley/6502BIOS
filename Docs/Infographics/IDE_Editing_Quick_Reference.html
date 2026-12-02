@@ -148,7 +148,7 @@ ul.rules li::marker { color: var(--accent); }
           <tr><td class="k"><span class="kbd">Ctrl+Shift+S</span></td><td>Save As…</td></tr>
           <tr><td class="k">—</td><td>Save All</td></tr>
           <tr><td class="k"><span class="kbd">Ctrl+R</span></td><td>Reload: back to the file as saved</td></tr>
-          <tr><td class="k"><span class="kbd">Ctrl+F4</span></td><td>Close (or middle-click the tab)</td></tr>
+          <tr><td class="k"><span class="kbd">Ctrl+F4</span></td><td>Close (or the tab's ×, or middle-click it)</td></tr>
           <tr><td class="k">—</td><td>Recent Files: the last ten</td></tr>
           <tr><td class="k"><span class="kbd">Alt+F4</span></td><td>Exit</td></tr>
         </table>
@@ -190,19 +190,24 @@ ul.rules li::marker { color: var(--accent); }
           <tr><td class="k"><span class="kbd">Ctrl+F</span></td><td>Find…</td></tr>
           <tr><td class="k"><span class="kbd">Ctrl+H</span></td><td>Replace…</td></tr>
           <tr><td class="k"><span class="kbd">Ctrl+G</span></td><td>Go To Line…</td></tr>
-          <tr><td class="k"><span class="kbd">F12</span> or Ctrl+click</td><td>Go To Definition</td></tr>
+          <tr><td class="k"><span class="kbd">F12</span> or right-click</td><td>Go To Definition</td></tr>
         </table>
       </section>
 
       <section class="panel">
-        <h2>Go To Definition <small>F12 · Ctrl+click</small></h2>
+        <h2>Go To Definition <small>F12 · right-click</small></h2>
         <table class="tight">
           <tr><th>Caret on</th><th>Opens</th></tr>
           <tr><td><code>Print.String</code></td><td>Print unit, its <code>String()</code> method</td></tr>
           <tr><td><code>ZP.ACCL</code></td><td>the constant</td></tr>
           <tr><td><code>ErrorID.OverwriteWarning</code></td><td>the enum member</td></tr>
           <tr><td>a bare name</td><td>its method, constant or label</td></tr>
-          <tr><td><code>uses "System/Print"</code></td><td>that unit's file</td></tr>
+          <tr><td><code>uses "System/Print"</code></td><td>that unit's file, at its top</td></tr>
+        </table>
+        <table class="tight" style="margin-top:6px">
+          <tr><td class="k"><span class="kbd">Ctrl+Backspace</span></td><td>back to where a jump left (16 kept)</td></tr>
+          <tr><td class="k"><span class="kbd">Ctrl+Tab</span></td><td>swap with the last place</td></tr>
+          <tr><td class="k"><b>Title</b></td><td><code>Print.asm [IdeHello.asm]</code>: the program</td></tr>
         </table>
       </section>
 

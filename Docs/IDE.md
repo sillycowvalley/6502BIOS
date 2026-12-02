@@ -48,7 +48,8 @@ Drag the bar above Messages to give the bottom panes more or less room.
   applet made inside the repository's `Applets` folder uses the System units there; made anywhere
   else, the IDE first copies `Applets\System` and `Interface` into that folder (once) and says so
   in Messages.
-- **New**, **Open…**, **Save**, **Save As…**, **Save All**, **Close** (Ctrl+F4, or middle-click a tab).
+- **New**, **Open…**, **Save**, **Save As…**, **Save All**, **Close** (Ctrl+F4, the × on a tab, or
+  middle-click a tab).
 - **Reload** (Ctrl+R) goes back to the file as saved.
 - **Recent Files** lists the last ten files opened.
 - A file saved by another editor is reloaded at once. If it also has unsaved edits in the IDE,
@@ -62,7 +63,20 @@ Undo, Redo, Cut, Copy, Paste, Select All, **Find** (Ctrl+F), **Replace** (Ctrl+H
 **Go To Definition** (F12, or Ctrl+click) opens the declaration of the name under the caret:
 `Print.String` opens the Print unit at its `String()` method, `ZP.ACCL` the constant,
 `ErrorID.OverwriteWarning` the enum member, and a bare name its method, constant or label.
-On a `uses "System/Print"` line it opens that unit.
+On a `uses "System/Print"` line it opens that unit at its top. A **right-click** does the same
+as F12. A keyword, mnemonic, register or type declares nothing: the status bar says
+`No definition of LDX found.`
+
+### Moving around (as the TTLSim editor he does)
+
+- Leaving a place by Go To Definition, a `uses` line, Open, New or a Recent File remembers it:
+  its file, the first line shown and the caret. The last 16 are kept.
+- **Go Back** (Ctrl+Backspace) returns to the last place left, scrolled as it was.
+- **Last Place** (Ctrl+Tab) swaps this place with the last one, so pressed twice it comes back.
+  Straight after Go Back, it returns to where Go Back left.
+- While a unit is shown, the title names the program it belongs to in brackets:
+  `Print.asm [IdeHello.asm] - Hopper 6502 IDE`.
+- The word under the caret is marked in light blue wherever it shows.
 
 Hopper Assembly is coloured as Visual Studio colours C#: comments green, strings and characters
 dark red, numbers green, keywords blue, mnemonics dark blue, `if` conditions (`Z`, `NC` ...)
@@ -189,7 +203,9 @@ there next time. **Erase EEPROM…** wipes it.
 | Run To Cursor | Ctrl+F10 |
 | Toggle Breakpoint | F9 |
 | Delete All Breakpoints | Ctrl+Shift+F9 |
-| Go To Definition | F12 |
+| Go To Definition | F12 or right-click |
+| Go Back | Ctrl+Backspace |
+| Last Place | Ctrl+Tab |
 
 - Breakpoints are on source lines. One on a blank line or a comment moves to the next line with
   code. They are kept between runs of the IDE, and can be set in any file the build uses,

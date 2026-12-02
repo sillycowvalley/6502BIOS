@@ -22,6 +22,14 @@ internal sealed class SourceDocument
     public BreakpointMargin Margin { get; }
     public LineHighlighter Highlighter { get; }
 
+    /// <summary>Marks the word under the cursor wherever it shows.</summary>
+    public WordHighlighter WordMarks { get; } = new();
+    /// <summary>The file's name on its tab, beside the close cross.</summary>
+    public TextBlock HeaderText { get; init; } = new();
+
+    /// <summary>What the place stack calls this tab: its path, or "untitled:N".</summary>
+    public string PlaceKey => Path ?? $"untitled:{UntitledNumber}";
+
     /// <summary>The colouring now in the editor (replaced when View → Dark Mode changes).</summary>
     public AsmColorizer? Colorizer { get; set; }
 
