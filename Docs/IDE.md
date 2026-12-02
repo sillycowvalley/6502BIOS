@@ -102,9 +102,11 @@ the tab closes it.
 **Applet Arguments…** sets what is typed after the applet's name when the IDE runs it, kept for
 each program: `HELLO` makes the IDE type `VM HELLO`, `HELLO.C` makes it type `CC HELLO.C`.
 
-The BIOS for applets is chosen with **Tools → BIOS for Applets…**: a BIOS `.asm` (assembled by
+Applets run on the repository's new BIOS (`BIOS/BIOS.asm`, 8K at 0xE000, so the board has 56K of
+RAM) unless **Tools → BIOS for Applets…** chooses another: a BIOS `.asm` (assembled by
 the IDE, so you can debug into the BIOS too) or a `.hex`. **Use the Repository BIOS** goes back to
-the repository's own: `BIOS/BIOS.asm` when it is there, else `tests/TestData/Kernel/BIOS.asm`.
+the repository's own: `BIOS/BIOS.asm` (or, in a checkout without it, the original Hopper BIOS in
+`tests/TestData/Kernel`). Every applet, sample and tool is tested on both BIOSes.
 
 The board runs at its real 8 MHz. **Full Speed** runs it as fast as the PC can (uploads always go
 at full speed). **RAM** is **Automatic** unless you choose otherwise: as the board's CPLD

@@ -2,6 +2,8 @@
     ZP.ACC       0x10
     ZP.TOP       0x12
     ZP.NEXT      0x16
+    ZP.NEXT1     0x17
+    ZP.NEXT2     0x18
     ZP.STR       0x1E
     
     ZP.IDX       0x1A
@@ -171,6 +173,10 @@ main_loop:
     ; Set up file handle for FGetC
     PUSHLB fileHandle
     POPZB ZP.NEXT
+    PUSHW0               ; a FILE* is all four bytes of ZP.NEXT:
+    POPZW ZP.NEXT2        ; clear the three above the handle
+    PUSHB0
+    POPZB ZP.NEXT1
     SYSCALL FGetC
     
     ; Check for EOF (-1)

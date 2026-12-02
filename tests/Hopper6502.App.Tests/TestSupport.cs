@@ -83,10 +83,28 @@ public static class TestPaths
 
     public static AssemblyResult BuildHello() => Assembler.Assemble(HelloPath, new AssemblerOptions { ReadFile = ReadFile });
 
-    private static AssemblyResult? bios;
+    /// <summary>The new BIOS (BIOS/BIOS.asm).</summary>
+    public static string NewBios => Path.GetFullPath(Path.Combine(Root, "BIOS", "BIOS.asm"));
 
-    /// <summary>The BIOS, assembled once.</summary>
-    public static AssemblyResult BuildBios() => bios ??= Assembler.Assemble(Bios);
+    /// <summary>The BIOS paths tests run on: "old" (tests/TestData/Kernel) and "new" (BIOS/).</summary>
+    public static string BiosPath(string which) => which == "new" ? NewBios : Bios;
+
+    private static readonly Dictionary<string, AssemblyResult> builtBios = new();
+
+    /// <summary>A BIOS ("old", the default, or "new"), assembled once.</summary>
+    public static AssemblyResult BuildBios(string which = "old")
+    {
+        lock (builtBios)
+        {
+            if (!builtBios.TryGetValue(which, out var result))
+            {
+                result = Assembler.Assemble(BiosPath(which));
+                Assert.True(result.Success, string.Join("\n", result.Messages.Take(10)));
+                builtBios[which] = result;
+            }
+            return result;
+        }
+    }
 
     /// <summary>A temporary folder for a test.</summary>
     public static string TempFolder()
