@@ -14,9 +14,9 @@ public class AppletWorkflowTests
         private readonly StringBuilder output = new();
         private bool formatted;
 
-        public Shell()
+        public Shell(string which)
         {
-            var bios = TestPaths.BuildBios();
+            var bios = TestPaths.BuildBios(which);
             Session = new EmulatorSession(BoardConfig.RamFor(bios.Origin));
             Session.LoadRom(bios.Image, bios.Origin);
             Session.EraseEeprom();
@@ -92,10 +92,12 @@ public class AppletWorkflowTests
         public void Dispose() => Session.Dispose();
     }
 
-    [Fact]
-    public void CCompilesAndRunsTheSamples()
+    [Theory]
+    [InlineData("old")]
+    [InlineData("new")]
+    public void CCompilesAndRunsTheSamples(string bios)
     {
-        using var shell = new Shell();
+        using var shell = new Shell(bios);
         shell.Install("C/CC.asm", "CC");
         var samples = new (string File, string Run, string Expected)[]
         {
@@ -121,10 +123,12 @@ public class AppletWorkflowTests
         Assert.True(failures.Count == 0, string.Join("\n\n", failures));
     }
 
-    [Fact]
-    public void VasmAssemblesAndVmRunsTheSamples()
+    [Theory]
+    [InlineData("old")]
+    [InlineData("new")]
+    public void VasmAssemblesAndVmRunsTheSamples(string bios)
     {
-        using var shell = new Shell();
+        using var shell = new Shell(bios);
         shell.Install("VM/vasm.asm", "VASM");
         shell.Install("VM/VM.asm", "VM");
         var samples = new (string File, string Run, string Expected)[]
@@ -153,10 +157,12 @@ public class AppletWorkflowTests
         if (!got.Contains(expected, StringComparison.Ordinal)) failures.Add($"{what}: expected '{expected}', got: {got.Trim()}");
     }
 
-    [Fact]
-    public void TheCToolsCompileAndRun()
+    [Theory]
+    [InlineData("old")]
+    [InlineData("new")]
+    public void TheCToolsCompileAndRun(string bios)
     {
-        using var shell = new Shell();
+        using var shell = new Shell(bios);
         shell.Install("C/CC.asm", "CC");
         foreach (string tool in new[] { "Type.c", "HexDump.c", "Capture.c", "ZP.c" })
         {
@@ -175,10 +181,12 @@ public class AppletWorkflowTests
         Assert.True(failures.Count == 0, string.Join("\n\n", failures));
     }
 
-    [Fact]
-    public void TheVmToolsAssembleAndRun()
+    [Theory]
+    [InlineData("old")]
+    [InlineData("new")]
+    public void TheVmToolsAssembleAndRun(string bios)
     {
-        using var shell = new Shell();
+        using var shell = new Shell(bios);
         shell.Install("VM/vasm.asm", "VASM");
         shell.Install("VM/VM.asm", "VM");
         foreach (string tool in new[] { "Type.VMA", "HexDump.VMA", "Capture.VMA", "ZP.VMA" })

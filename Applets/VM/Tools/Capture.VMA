@@ -4,6 +4,8 @@
     ZP.ACC       0x10
     ZP.TOP       0x12
     ZP.NEXT      0x16
+    ZP.NEXT1     0x17
+    ZP.NEXT2     0x18
     ZP.STR       0x1E
     
     ; BIOS syscalls
@@ -130,6 +132,10 @@ echo_loop:
     POPZB ZP.ACC         ; Move character to ZP.ACC for FPutC
     PUSHGB GP.FileHandle ; Get file handle from global
     POPZB ZP.NEXT        ; Move to ZP.NEXT for FPutC
+    PUSHW0               ; a FILE* is all four bytes of ZP.NEXT:
+    POPZW ZP.NEXT2        ; clear the three above the handle
+    PUSHB0
+    POPZB ZP.NEXT1
     SYSCALLX FPutC
     
     ; Increment counter
@@ -159,6 +165,10 @@ close_file:
     ; Close the file
     PUSHGB GP.FileHandle
     POPZB ZP.NEXT
+    PUSHW0               ; a FILE* is all four bytes of ZP.NEXT:
+    POPZW ZP.NEXT2        ; clear the three above the handle
+    PUSHB0
+    POPZB ZP.NEXT1
     SYSCALLX FClose
     HALT
 

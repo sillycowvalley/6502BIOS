@@ -29,7 +29,7 @@ public class MainWindowTests
             FullSpeed = true,
             SaveHex = false,
             EepromPath = Path.Combine(TestPaths.TempFolder(), "EEPROM.bin"),
-            BiosPath = TestPaths.Bios,
+            BiosPath = null,   // the IDE's default: the repository's BIOS (BIOS/BIOS.asm, the new one)
         };
         var window = new MainWindow(files);
         window.Show();
@@ -152,6 +152,10 @@ public class MainWindowTests
         Pump(window, () => window.Mode == MainWindow.DebugMode.Paused);
         Assert.Equal(TestPaths.HelloCallLine, window.CurrentLine?.Line);
         Assert.Equal(UploadStage.Running, window.Uploader?.Stage);
+        // the default BIOS is the new one: 8K at 0xE000, so the board has 56K of RAM
+        Assert.Equal(TestPaths.NewBios, RomImage.FindDefaultBios());
+        Assert.Equal("56K RAM, ROM 0xE000-0xFFFF", window.BoardDescription);
+        Assert.Contains("SYSTEM READY", window.Console.ScreenText());
         Screenshot(window, "debugging");
 
         window.StepForTest(StepKind.Over);

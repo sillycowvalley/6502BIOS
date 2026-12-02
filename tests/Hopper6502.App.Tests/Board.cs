@@ -9,11 +9,13 @@ namespace Hopper6502.IdeTests;
 /// </summary>
 public sealed class Board : IDisposable
 {
-    public Board(int ram = 32)
+    /// <summary>A board running the old BIOS (or the new one, "new"), with 32K of RAM unless chosen.</summary>
+    public Board(int ram = 32, string bios = "old")
     {
-        var bios = TestPaths.BuildBios();
+        var built = TestPaths.BuildBios(bios);
+        if (bios == "new") ram = BoardConfig.RamFor(built.Origin);
         Session = new EmulatorSession(ram);
-        Session.LoadRom(bios.Image, bios.Origin);
+        Session.LoadRom(built.Image, built.Origin);
         Session.EraseEeprom();
         Session.Reset();
     }
