@@ -1,0 +1,35 @@
+# Decisions awaiting approval
+
+Decisions made while the maintainer was away, to approve or reverse. Each says what was
+decided, why, and how hard it is to undo. Once approved, the decision moves into CLAUDE.md
+or the docs and leaves this list.
+
+## Process
+
+| # | Decision | Why | To undo |
+|---|----------|-----|---------|
+| P1 | All IDE work is integrated on branch `ide-foundation`. Child sessions work on their own branches (`ide-emulator`, `ide-app`, `bios-clean`, ...) and are merged into `ide-foundation` only after the parent session has fetched them and run `dotnet test`. Nothing goes to `main`. | Same rule as Wren: the maintainer reviews and merges into main. | Merge `ide-foundation` into main when happy (one pull request). |
+| P2 | Work is split between child sessions so the maintainer's messages do not interrupt it (his suggestion). The parent checks on them regularly and merges. | Long tasks finish without interruption. | - |
+
+## Architecture
+
+| # | Decision | Why | To undo |
+|---|----------|-----|---------|
+| A1 | The app is Avalonia 11 + AvaloniaEdit in Wren's Windows 7 look, not WPF. | Following Wren (the maintainer's suggestion); also builds and tests headless on Linux, so the cloud sessions can check the UI with screenshots. | Hard once the app exists. |
+| A2 | Project names: `Hopper6502` (app), `Hopper6502.Asm`, `Hopper6502.Emu`, one test project each plus `Hopper6502.Integration.Tests`. | Mirrors Wren's layout (Wren, Wren.Asm, Wren.Emu). A friendlier product name (a bird, like Wren?) is the maintainer's call. | Rename: easy now, harder later. |
+| A3 | The assembler predefines the Hopper SBC board symbols CPU_8MHZ, ZEROPAGE_IO, W65C22_VIA, ACIA_6850, as the Hopper toolchain's Configuration.options does. | The BIOS sources depend on them and do not define them. | Change `AssemblerOptions.HopperSbcDefines`. |
+| A4 | The assembler reimplements Hopper Assembly in C# from the Hopper compiler's source and the existing .asm files. It does not enforce public/private visibility, and does not yet inline very small methods (so BIOS output is ~5% larger than Hopper's: 8,517 vs 8,111 bytes). | Correct code first; size optimisation later. | Add later. |
+| A5 | `Applets/` at the root holds the living copies of the applets; `Interface/` holds the BIOS↔applet contract (BIOSInterface, ZeroPage, MemoryMap, Limits) used by both the new BIOS and the applets; `tests/TestData/` holds frozen copies of the original BIOS and applets for regression tests. | The maintainer asked for copies to move forward with; one shared contract keeps the BIOS and applets in step. | Move folders. |
+| A6 | `Applets/Editor/Keyboard.asm` now `uses` Shared, Time and Serial (it called them without declaring them, so `dot.asm` did not build). | A real dependency bug. | Revert one commit. |
+
+## New BIOS (branch `bios-clean`)
+
+| # | Decision | Why | To undo |
+|---|----------|-----|---------|
+| B1 | A clean-room BIOS written only from `Docs/` (the maintainer's suggestion), binary-compatible with the existing applets. | Fixes the review's findings by design. | - |
+| B2 | It targets the plain 65C02 (no RMB/SMB/BBR/BBS) and aims for an 8K ROM at 0xE000 (56K RAM with the 56K CPLD image). | Runs on any 65C02; leaves the most RAM for applets. | Rebuild with CPU_65C02S / ROM_16K. |
+| B3 | It may use its own EEPROM file-system format (documented in Docs/FileSystem.md). | The old format has the bugs found in the review; applets are uploaded fresh anyway. | Existing EEPROM contents would need reformatting either way. |
+
+## Overnight
+
+Decisions made during the night are added below.
