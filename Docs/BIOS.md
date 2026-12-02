@@ -3,8 +3,8 @@
 The BIOS in `BIOS/` is written in Hopper Assembly for the plain 65C02 instruction set
 (`CPU_65C02`: no Rockwell `RMB`/`SMB`/`BBR`/`BBS`), so one image runs on any 65C02.
 It assembles with this repository's assembler (`Assembler.Assemble("BIOS/BIOS.asm")`)
-into an **8K ROM at `0xE000`** (`ROM_8K`): 6669 bytes of code and data, about 1500 bytes
-free below the vectors. It works with all three CPLD images (32K, 48K and 56K of RAM);
+into an **8K ROM at `0xE000`** (`ROM_8K`): 6717 bytes of code and data, about 1470 bytes
+free below the vectors (a test fails if it stops fitting). It works with all three CPLD images (32K, 48K and 56K of RAM);
 56K gives the most room.
 
 It provides everything in [API.md](API.md) (every call, including the C-style file calls
@@ -16,8 +16,9 @@ and IEEE floats), the shell in [Shell.md](Shell.md) and the file system in
 | File | Unit | Contents |
 |------|------|----------|
 | `BIOS.asm` | program `BIOS` | Reset (`Hopper()`), `IRQ()`, `NMI()`, RAM probe |
-| `ZeroPage.asm` | `ZP` | Zero page names, `Flag` bits, `ErrorID` |
-| `MemoryMap.asm` | `Address` | RAM buffers |
+| `../Interface/*.asm` | `ZP`, `Address`, `Limits`, `BIOSInterface` | The binary contract shared with applets |
+| `ZeroPage.asm` | `Slots` | The BIOS's own zero page slots, `Flag` bits, `ErrorID` |
+| `MemoryMap.asm` | `Buffers` | File system buffers and the filename buffer |
 | `SysCalls.asm` | `SysCalls` | Call table and `SystemCallDispatcher` |
 | `Serial.asm` | `Serial` | ACIA, receive ISR, XON/XOFF |
 | `Print.asm` | `Print` | Console output |
@@ -120,7 +121,8 @@ a program leaves behind, or a load that fails part way, survives into the next c
 `EEPROM.asm` bit-bangs I2C on VIA port B (PB0 = SCL, PB1 = SDA): a line is driven low by
 making its pin an output (the output bit stays 0) and released by making it an input, so
 the pull-up resistors do the high level. Every transfer polls the chip for an ACK first,
-which waits out a write cycle; transfers check the ACK of every byte written. See
+which waits out a write cycle; transfers check the ACK of every byte written. Port B's
+output bits 0 and 1 stay 0: `PinWrite` on pins 8-15 never sets them. See
 [FileSystem.md](FileSystem.md) for the format and the write order.
 
 ## Shell
@@ -180,10 +182,10 @@ It differs in these ways:
 `tests/Hopper6502.Bios.Tests` assembles the BIOS, boots it in the emulator (`HopperSbc`,
 56K RAM, the EEPROM's 5 ms write cycle emulated) and drives the serial console. It covers
 every shell command, HEX uploads (including bad records, Ctrl-C and flow control at ten
-times the line speed), EDIT, VASM, VM and CC uploaded and run (VASM assembles
-`Samples/Hello.vma`, the VM runs it by name, CC compiles `Tools/Type.c` and the result
-runs), the file system's limits and failures, and every system call through the test
-applet `tests/TestData/Applets/SysCallTest/SysTest.asm` (Long maths edge cases, heap
+times the line speed), every applet in `Applets/` run end to end (EDIT edits and saves,
+VASM assembles the VM samples and the VM runs them by name, CC compiles `Tools/Type.c` and
+samples from `C/Samples` and the results run, dot and NRL run), the file system's limits and failures, and every system call through the test
+applet `Applets/SysCallTest/SysTest.asm` (Long maths edge cases, heap
 stress, timer accuracy in emulated cycles, floats against .NET, Ctrl-C and NMI).
 `BiosDisk` in the tests reads and writes the file system format directly.
 
@@ -192,3 +194,5 @@ stress, timer accuracy in emulated cycles, floats against .NET, Ctrl-C and NMI).
 - Not yet run on real hardware: I2C timing, the RAM probe and ACIA transmit pacing have only
   been exercised in the emulator (where the ACIA transmits instantly).
 - `FloatToLong` refuses exactly -2147483648.
+- Pins 8 and 9 (SCL, SDA) can still be made outputs with `PinMode`, which stops the file
+  system until they are made inputs again.

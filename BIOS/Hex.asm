@@ -58,9 +58,9 @@ unit Hex
     records()
     {
         LDA #(Address.UserMemory % 256)
-        STA ZP.S5
+        STA Slots.S5
         LDA #(Address.UserMemory / 256)
-        STA ZP.S4
+        STA Slots.S4
         loop
         {
             loop
@@ -76,25 +76,25 @@ unit Hex
                 CMP #':'
                 if (Z) { break; }
             }
-            STZ ZP.S1
+            STZ Slots.S1
             hexByte();
             if (NC) { return; }
-            STA ZP.S0
-            CMP #(Address.HexBufferSize + 1)
+            STA Slots.S0
+            CMP #(Buffers.HexBufferSize + 1)
             if (C) { bad(); return; }   // longer than HexBuffer
             hexByte();
             if (NC) { return; }
-            STA ZP.S2
+            STA Slots.S2
             hexByte();
             if (NC) { return; }
-            STA ZP.S3
+            STA Slots.S3
             hexByte();
             if (NC) { return; }
-            STA ZP.S6
+            STA Slots.S6
             LDX #0
             loop
             {
-                CPX ZP.S0
+                CPX Slots.S0
                 if (Z) { break; }
                 hexByte();
                 if (NC) { return; }
@@ -103,32 +103,32 @@ unit Hex
             }
             hexByte();                  // checksum: all bytes must add up to 0
             if (NC) { return; }
-            LDA ZP.S1
+            LDA Slots.S1
             if (NZ) { bad(); return; }
-            LDA ZP.S6
+            LDA Slots.S6
             if (Z)
             {
                 // data: must continue where the last record ended
-                LDA ZP.S2
-                CMP ZP.S4
+                LDA Slots.S2
+                CMP Slots.S4
                 if (NZ) { bad(); return; }
-                LDA ZP.S3
-                CMP ZP.S5
+                LDA Slots.S3
+                CMP Slots.S5
                 if (NZ) { bad(); return; }
                 LDA #(Address.HexBuffer % 256)
                 STA File.SectorSourceL
                 LDA #(Address.HexBuffer / 256)
                 STA File.SectorSourceH
-                LDA ZP.S0
+                LDA Slots.S0
                 STA File.TransferLengthL
                 STZ File.TransferLengthH
                 File.AppendStream();
                 if (NC) { bad(); return; }
                 CLC
-                LDA ZP.S5
-                ADC ZP.S0
-                STA ZP.S5
-                if (C) { INC ZP.S4 }
+                LDA Slots.S5
+                ADC Slots.S0
+                STA Slots.S5
+                if (C) { INC Slots.S4 }
                 LDA #'.'
                 Serial.WriteChar();
                 continue;
@@ -161,14 +161,14 @@ unit Hex
         ASL A
         ASL A
         ASL A
-        STA ZP.S7
+        STA Slots.S7
         hexDigit();
         if (NC) { return; }
-        ORA ZP.S7
+        ORA Slots.S7
         PHA
         CLC
-        ADC ZP.S1
-        STA ZP.S1
+        ADC Slots.S1
+        STA Slots.S1
         PLA
         SEC
     }
@@ -196,7 +196,7 @@ unit Hex
         loop
         {
             LDA ZP.TICK0
-            STA ZP.S7
+            STA Slots.S7
             loop
             {
                 Serial.IsAvailable();
@@ -207,7 +207,7 @@ unit Hex
                 }
                 SEC
                 LDA ZP.TICK0
-                SBC ZP.S7
+                SBC Slots.S7
                 CMP #250
                 if (C) { return; }
             }

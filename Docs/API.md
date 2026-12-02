@@ -160,6 +160,8 @@ Stream buffers (from `File.asm`):
 - FileExists returns C clear for a missing file without setting `LastError`; a bad name or
   an EEPROM problem sets `LastError`.
 - FileDir changes `STR`.
+- FileExists and FileDir may be called during a save; FileStartLoad,
+  FileStartSave, FileDelete and FileFormat abandon it.
 - An EEPROM that is missing, unformatted or stops answering gives `EEPROMError`.
 
 ---
@@ -247,6 +249,7 @@ Pins `0`-`7` are VIA port A, pins `8`-`15` are VIA port B. Pins 8 and 9 are the 
 | `0x28` | **PinWrite** | A = pin, Y = `0` low / `1` high | - |
 
 Pin numbers above 15 return C clear with `NumericOverflow` and change nothing.
+PinWrite never sets the output bits of pins 8 and 9, which the EEPROM's I2C bus needs at 0.
 PinMode and PinWrite return C set on success.
 
 ---

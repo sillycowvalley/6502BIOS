@@ -141,7 +141,7 @@ unit CFile
             }
         }
         LDX cIndexL
-        LDA Address.FileDataBuffer, X
+        LDA Buffers.FileDataBuffer, X
         INC cIndexL
         if (Z) { INC cIndexH }
         SEC

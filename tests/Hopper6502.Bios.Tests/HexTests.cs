@@ -9,13 +9,13 @@ public class HexTests
 
     public HexTests(ITestOutputHelper log) { this.log = log; }
 
-    private static string SysTestHex => Builds.Applet("Applets/SysCallTest/SysTest.asm").ToIntelHex();
+    private static string SysTestHex => Builds.Applet("SysCallTest/SysTest.asm").ToIntelHex();
 
     [Fact]
     public void UploadSavesTheImageAndItRuns()
     {
         var m = new BiosMachine();
-        var applet = Builds.Applet("Applets/SysCallTest/SysTest.asm");
+        var applet = Builds.Applet("SysCallTest/SysTest.asm");
         string text = m.UploadHex("SYSTEST", applet.ToIntelHex());
         int records = (applet.Size + 15) / 16;
         Assert.Equal(new string('.', records) + "\n", text);
@@ -34,7 +34,7 @@ public class HexTests
         // during EEPROM writes without XOFF
         var m = new BiosMachine();
         m.Sbc.Acia.CyclesPerByte = 139;
-        var applet = Builds.Applet("Applets/SysCallTest/SysTest.asm");
+        var applet = Builds.Applet("SysCallTest/SysTest.asm");
         string text = m.UploadHex("SYSTEST", applet.ToIntelHex());
         int xoff = m.XoffCount, xon = m.XonCount;
         log.WriteLine($"XOFF sent {xoff} times, XON {xon} times");
@@ -161,7 +161,7 @@ public class HexTests
         m.Disk.Write("PAD2.DAT", new byte[120 * 256], false);
         m.Disk.Write("PAD3.DAT", new byte[(253 - 240 - 2) * 256], false);   // 2 sectors free
         m.Boot();
-        var applet = Builds.Applet("Applets/SysCallTest/SysTest.asm");    // needs 14 sectors
+        var applet = Builds.Applet("SysCallTest/SysTest.asm");    // needs 14 sectors
         string text = m.UploadHex("SYSTEST", applet.ToIntelHex());
         Assert.EndsWith("\nEEPROM FULL\n", text);
         Assert.DoesNotContain("FILE NOT FOUND", text);                    // no record reached the shell

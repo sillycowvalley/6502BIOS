@@ -24,7 +24,7 @@ unit Heap
     Initialize()
     {
         SEC
-        LDA ZP.RamTop
+        LDA Slots.RamTop
         SBC ZP.HEAPSTART
         STA ZP.HEAPSIZE
         STZ ZP.FREELISTL
@@ -256,7 +256,7 @@ unit Heap
         LDA ZP.M1
         CMP ZP.HEAPSTART
         if (NC) { corrupt(); return; }
-        CMP ZP.RamTop
+        CMP Slots.RamTop
         if (C) { corrupt(); return; }
         // M4/M5 = size: a multiple of 8, not 0
         LDY #0
@@ -280,7 +280,7 @@ unit Heap
         ADC ZP.M5
         STA ZP.M7
         if (C) { corrupt(); return; }
-        CMP ZP.RamTop
+        CMP Slots.RamTop
         if (Z)
         {
             LDA ZP.M6

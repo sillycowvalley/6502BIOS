@@ -56,7 +56,7 @@ public class FloatTests
     {
         var cases = Cases();
         var m = new BiosMachine(boot: false);
-        m.Disk.Write("SYSTEST.COM", Builds.Applet("Applets/SysCallTest/SysTest.asm").Image, true);
+        m.Disk.Write("SYSTEST.COM", Builds.Applet("SysCallTest/SysTest.asm").Image, true);
         var data = new List<byte>();
         foreach (var (a, b) in cases)
         {

@@ -10,12 +10,12 @@ public class FileSystemTests
 
     public FileSystemTests(ITestOutputHelper log) { this.log = log; }
 
-    private static int SysTestSectors => (Builds.Applet("Applets/SysCallTest/SysTest.asm").Size + 255) / 256;
+    private static int SysTestSectors => (Builds.Applet("SysCallTest/SysTest.asm").Size + 255) / 256;
 
     private static BiosMachine WithSysTest(Action<BiosDisk>? setup = null)
     {
         var m = new BiosMachine(boot: false);
-        m.Disk.Write("SYSTEST.COM", Builds.Applet("Applets/SysCallTest/SysTest.asm").Image, true);
+        m.Disk.Write("SYSTEST.COM", Builds.Applet("SysCallTest/SysTest.asm").Image, true);
         setup?.Invoke(m.Disk);
         m.Boot();
         return m;
@@ -91,6 +91,31 @@ public class FileSystemTests
         Assert.Equal("W1\n", Run(m, "SYSTEST FILL F99.TXT 1"));
         Assert.Equal(32, m.Disk.Files().Count);
         m.Disk.Check();
+    }
+
+    [Fact]
+    public void OtherFileCallsDuringASaveDoNotDisturbIt()
+    {
+        var m = WithSysTest(d =>
+        {
+            d.Write("A.TXT", new byte[300], false);
+            for (int i = 0; i < 29; i++) d.Write($"P{i}.TXT", new byte[1], false);    // 31 files: MIX.DAT is the last entry
+        });
+        string text = Run(m, "SYSTEST XSAVE");
+        Assert.EndsWith("X1\n", text);
+        Assert.Equal(1200, m.Disk.Read("MIX.DAT").Length);
+        Assert.Equal(300, m.Disk.Read("A.TXT").Length);
+        Assert.Equal(32, m.Disk.Files().Count);
+        m.Disk.Check();
+    }
+
+    [Fact]
+    public void FileCallsWorkAfterDrivingPortBPins()
+    {
+        var m = WithSysTest(d => d.Write("A.TXT", new byte[300], false));
+        Assert.Equal("G OK\n", Run(m, "SYSTEST GPIO"));
+        Assert.Equal(0x04, m.Sbc.Via.B.Output & 0x07);                // pin 10 high, SCL/SDA output bits 0
+        Assert.Contains("A.TXT", Run(m, "DIR"));
     }
 
     [Fact]

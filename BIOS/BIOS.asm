@@ -10,6 +10,10 @@ program BIOS
     #define CFILES
     #define HASFLOAT
 
+    uses "../Interface/ZeroPage"
+    uses "../Interface/Limits"
+    uses "../Interface/MemoryMap"
+    uses "../Interface/BIOSInterface"
     uses "ZeroPage"
     uses "MemoryMap"
     uses "SysCalls"
@@ -69,17 +73,17 @@ program BIOS
     probeRam()
     {
         LDA #0xE0
-        STA ZP.RamTop
+        STA Slots.RamTop
         LDX #0xC0
         isRam();
         if (C) { return; }
         LDA #0xC0
-        STA ZP.RamTop
+        STA Slots.RamTop
         LDX #0x80
         isRam();
         if (C) { return; }
         LDA #0x80
-        STA ZP.RamTop
+        STA Slots.RamTop
     }
 
     // X = page. Out: C set if its first byte holds what is written to it.
@@ -105,7 +109,7 @@ program BIOS
         SEI
         STZ ZP.FLAGS
         STZ ZP.LastError
-        STZ ZP.ArgLength
+        STZ Slots.ArgLength
         STZ ZP.DDRB                     // I2C lines released, port B output bits low
         STZ ZP.PORTB
         Serial.Initialize();

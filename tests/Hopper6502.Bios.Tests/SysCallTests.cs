@@ -3,7 +3,7 @@ using Xunit.Abstractions;
 
 namespace Hopper6502.Bios.Tests;
 
-/// <summary>Runs tests/TestData/Applets/SysCallTest/SysTest.asm, which calls every system call.</summary>
+/// <summary>Runs Applets/SysCallTest/SysTest.asm, which calls every system call.</summary>
 public class SysCallTests
 {
     private readonly ITestOutputHelper log;
@@ -13,7 +13,7 @@ public class SysCallTests
     private static BiosMachine WithSysTest()
     {
         var m = new BiosMachine(boot: false);
-        m.Disk.Write("SYSTEST.COM", Builds.Applet("Applets/SysCallTest/SysTest.asm").Image, true);
+        m.Disk.Write("SYSTEST.COM", Builds.Applet("SysCallTest/SysTest.asm").Image, true);
         m.Boot();
         return m;
     }
@@ -163,7 +163,7 @@ public class SysCallTests
         Assert.DoesNotContain(files, f => f.Name == "EMPTY.DAT");     // saved, loaded, then deleted
         Assert.Equal(32767, files.Single(f => f.Name == "BIG.DAT").Length);
         m.Disk.Check();
-        int sysTest = (Builds.Applet("Applets/SysCallTest/SysTest.asm").Size + 255) / 256;
+        int sysTest = (Builds.Applet("SysCallTest/SysTest.asm").Size + 255) / 256;
         Assert.Equal(64768 - (sysTest + 128) * 256, m.Disk.FreeBytes);
     }
 

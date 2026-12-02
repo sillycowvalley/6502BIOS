@@ -64,6 +64,11 @@ unit GPIO
         {
             ORA ZP.PORTB, X
         }
+        CPX #0
+        if (Z)
+        {
+            AND #0xFC                   // PB0/PB1 (I2C) inputs read high: keep their output bits 0
+        }
         STA ZP.PORTB, X
         SEC
     }

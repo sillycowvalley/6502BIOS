@@ -23,7 +23,7 @@ unit EEPROM
     const byte addressL  = ZP.FS16;
 
     sclLow()  inline { LDA # scl TSB ZP.DDRB }
-    sclHigh() inline { LDA # scl TRB ZP.DDRB }
+    sclHigh() inline { LDA # scl TRB ZP.DDRB NOP }    // NOP: margin over tHIGH (600 ns) for the pull-up rise
     sdaLow()  inline { LDA # sda TSB ZP.DDRB }
     sdaHigh() inline { LDA # sda TRB ZP.DDRB }
 

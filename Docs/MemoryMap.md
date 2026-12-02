@@ -8,7 +8,7 @@
 | `0x0100`-`0x01FF` | 256 | 6502 hardware stack |
 | `0x0200`-`0x04FF` | 768 | Reserved (extended stack pages 1-3) |
 | `0x0500`-`0x05FF` | 256 | Serial input ring buffer |
-| `0x0600`-`0x06FF` | 256 | Reserved; `0x0600`-`0x060F` holds the name of the file being saved |
+| `0x0600`-`0x06FF` | 256 | Reserved; `0x0600`-`0x0612` holds the state of the save in progress |
 | `0x0700`-`0x07FF` | 256 | Workspace (below) |
 | `0x0800`-`0x0AFF` | 768 | File system buffers (always reserved, even without EEPROM) |
 | `0x0B00`-top of RAM | | User program, then heap |

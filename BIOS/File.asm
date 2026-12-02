@@ -34,7 +34,12 @@ unit File
     const byte scanSector      = ZP.FLENGTHL;
     const byte type            = ZP.FLENGTHH; // DirWalkAction / file type argument
 
+    // State of the save in progress, kept apart so that other calls made during the save
+    // (FileExists, FileDir, ...) cannot disturb it
     const uint SaveName        = 0x0600;    // name of the file being saved (16 bytes)
+    const uint saveEntrySector = 0x0610;    // its directory entry
+    const uint saveEntryOffset = 0x0611;
+    const uint saveOldStart    = 0x0612;    // first sector of the file it replaces
 
     const byte entrySize       = 16;
     const byte nameLength      = 13;
@@ -101,7 +106,7 @@ unit File
         }
     }
 
-    // STR = filename: upper case copy, zero padded, into Address.NameBuffer.
+    // STR = filename: upper case copy, zero padded, into Buffers.NameBuffer.
     // Out: C set if valid, else FilenameExpected / FilenameTooLong / IllegalFilename.
     checkName()
     {
@@ -125,7 +130,7 @@ unit File
                 SysCalls.Error();
                 return;
             }
-            STA Address.NameBuffer, Y
+            STA Buffers.NameBuffer, Y
             INY
         }
         CPY #0
@@ -137,7 +142,7 @@ unit File
         }
         loop
         {
-            STA Address.NameBuffer, Y   // A = 0
+            STA Buffers.NameBuffer, Y   // A = 0
             INY
             CPY #16
             if (Z) { break; }
@@ -153,7 +158,7 @@ unit File
         LDX #0
         loop
         {
-            LDA Address.NameBuffer, X
+            LDA Buffers.NameBuffer, X
             if (Z) { break; }
             INX
         }
@@ -166,7 +171,7 @@ unit File
         LDY #0
         loop
         {
-            LDA Address.NameBuffer, X
+            LDA Buffers.NameBuffer, X
             CMP [ZP.M0], Y
             if (NZ)
             {
@@ -205,9 +210,13 @@ unit File
     }
 
     // Reads the FAT and checks the signature (sets or clears Flag.Formatted).
+    // While a save is in progress the copy in RAM holds its new sectors: keep it.
     loadFAT()
     {
-        LDA #(Address.FATBuffer / 256)
+        LDA mode
+        CMP # FileMode.Saving
+        if (Z) { return; }              // C is set
+        LDA #(Buffers.FATBuffer / 256)
         setBuffer();
         LDA #0
         EEPROM.ReadSector();
@@ -215,7 +224,7 @@ unit File
         LDX #2
         loop
         {
-            LDA Address.FATBuffer, X
+            LDA Buffers.FATBuffer, X
             CMP signature, X
             if (NZ)
             {
@@ -234,7 +243,7 @@ unit File
 
     writeFAT()
     {
-        LDA #(Address.FATBuffer / 256)
+        LDA #(Buffers.FATBuffer / 256)
         setBuffer();
         LDA #0
         EEPROM.WriteSector();
@@ -244,7 +253,7 @@ unit File
     loadDir()
     {
         PHA
-        LDA #(Address.DirBuffer / 256)
+        LDA #(Buffers.DirBuffer / 256)
         setBuffer();
         PLA
         EEPROM.ReadSector();
@@ -254,7 +263,7 @@ unit File
     writeDir()
     {
         PHA
-        LDA #(Address.DirBuffer / 256)
+        LDA #(Buffers.DirBuffer / 256)
         setBuffer();
         PLA
         EEPROM.WriteSector();
@@ -277,7 +286,7 @@ unit File
             LDX #0
             loop
             {
-                LDA Address.DirBuffer, X
+                LDA Buffers.DirBuffer, X
                 if (Z)
                 {
                     LDA entrySector
@@ -323,8 +332,8 @@ unit File
         LDY #0
         loop
         {
-            LDA Address.DirBuffer, X
-            CMP Address.NameBuffer, Y
+            LDA Buffers.DirBuffer, X
+            CMP Buffers.NameBuffer, Y
             if (NZ)
             {
                 CLC
@@ -358,7 +367,7 @@ unit File
         if (Z)
         {
             LDX entryOffset
-            LDA Address.DirBuffer + 15, X
+            LDA Buffers.DirBuffer + 15, X
             if (PL)
             {
                 LDA #0                  // a data file: not what was asked for
@@ -395,11 +404,11 @@ unit File
         loadFAT();
         if (NC) { return; }
         LDX entryOffset
-        LDA Address.DirBuffer + 13, X
+        LDA Buffers.DirBuffer + 13, X
         STA sector
-        LDA Address.DirBuffer + 14, X
+        LDA Buffers.DirBuffer + 14, X
         STA lengthL
-        LDA Address.DirBuffer + 15, X
+        LDA Buffers.DirBuffer + 15, X
         AND #0x7F
         STA lengthH
         LDA # FileMode.Loading
@@ -436,7 +445,7 @@ unit File
             eepromError();
             return;
         }
-        LDA #(Address.FileDataBuffer / 256)
+        LDA #(Buffers.FileDataBuffer / 256)
         setBuffer();
         LDA sector
         EEPROM.ReadSector();
@@ -460,7 +469,7 @@ unit File
             STZ lengthL
         }
         LDX sector
-        LDA Address.FATBuffer, X
+        LDA Buffers.FATBuffer, X
         STA sector
         SEC
     }
@@ -481,7 +490,7 @@ unit File
         if (NZ)
         {
             LDX entryOffset
-            LDA Address.DirBuffer + 13, X
+            LDA Buffers.DirBuffer + 13, X
             STA oldStart
         }
         else
@@ -497,11 +506,17 @@ unit File
         LDX #15
         loop
         {
-            LDA Address.NameBuffer, X
+            LDA Buffers.NameBuffer, X
             STA SaveName, X
             DEX
             if (MI) { break; }
         }
+        LDA entrySector
+        STA saveEntrySector
+        LDA entryOffset
+        STA saveEntryOffset
+        LDA oldStart
+        STA saveOldStart
         STZ first
         STZ sector
         STZ lengthL
@@ -566,7 +581,7 @@ unit File
             }
         }
         LDX fill
-        STA Address.FileDataBuffer, X
+        STA Buffers.FileDataBuffer, X
         INC lengthL
         if (Z) { INC lengthH }
         INC fill
@@ -588,7 +603,7 @@ unit File
     // Writes FileDataBuffer to a new sector at the end of the file's chain.
     flush()
     {
-        LDA #(Address.FileDataBuffer / 256)
+        LDA #(Buffers.FileDataBuffer / 256)
         setBuffer();
         allocSector();
         if (NC)
@@ -611,7 +626,7 @@ unit File
         }
         else
         {
-            STA Address.FATBuffer, X
+            STA Buffers.FATBuffer, X
         }
         STA sector
         STZ fill
@@ -624,11 +639,11 @@ unit File
         LDX # firstDataSector
         loop
         {
-            LDA Address.FATBuffer, X
+            LDA Buffers.FATBuffer, X
             if (Z)
             {
                 LDA # endOfChain
-                STA Address.FATBuffer, X
+                STA Buffers.FATBuffer, X
                 TXA
                 SEC
                 return;
@@ -663,33 +678,33 @@ unit File
         writeFAT();
         if (NC) { return; }
         // 2. the directory entry
-        LDA entrySector
+        LDA saveEntrySector
         loadDir();
         if (NC) { return; }
-        LDX entryOffset
+        LDX saveEntryOffset
         LDY #0
         loop
         {
             LDA SaveName, Y
-            STA Address.DirBuffer, X
+            STA Buffers.DirBuffer, X
             INX
             INY
             CPY # nameLength
             if (Z) { break; }
         }
         LDA first
-        STA Address.DirBuffer, X
+        STA Buffers.DirBuffer, X
         LDA lengthL
-        STA Address.DirBuffer + 1, X
+        STA Buffers.DirBuffer + 1, X
         LDA type
         AND #0x80
         ORA lengthH
-        STA Address.DirBuffer + 2, X
-        LDA entrySector
+        STA Buffers.DirBuffer + 2, X
+        LDA saveEntrySector
         writeDir();
         if (NC) { return; }
         // 3. free the replaced file's chain
-        LDA oldStart
+        LDA saveOldStart
         if (NZ)
         {
             freeChain();
@@ -708,8 +723,8 @@ unit File
             CMP # firstDataSector
             if (NC) { break; }
             TAX
-            LDA Address.FATBuffer, X
-            STZ Address.FATBuffer, X
+            LDA Buffers.FATBuffer, X
+            STZ Buffers.FATBuffer, X
             DEY
             if (Z) { break; }
         }
@@ -734,12 +749,12 @@ unit File
             return;
         }
         LDX entryOffset
-        LDA Address.DirBuffer + 13, X
+        LDA Buffers.DirBuffer + 13, X
         STA oldStart
         LDY # entrySize
         loop
         {
-            STZ Address.DirBuffer, X
+            STZ Buffers.DirBuffer, X
             INX
             DEY
             if (Z) { break; }
@@ -767,7 +782,7 @@ unit File
             LDX #0
             loop
             {
-                LDA Address.DirBuffer, X
+                LDA Buffers.DirBuffer, X
                 if (NZ)
                 {
                     printEntry();
@@ -799,7 +814,7 @@ unit File
         LDY #0
         loop
         {
-            LDA Address.DirBuffer, X
+            LDA Buffers.DirBuffer, X
             if (Z) { break; }
             Serial.WriteChar();
             INX
@@ -815,16 +830,16 @@ unit File
         Print.Spaces();
         PLX
         PHX
-        LDA Address.DirBuffer + 14, X
+        LDA Buffers.DirBuffer + 14, X
         STA ZP.TOP0
-        LDA Address.DirBuffer + 15, X
+        LDA Buffers.DirBuffer + 15, X
         AND #0x7F
         STA ZP.TOP1
         STZ ZP.TOP2
         STZ ZP.TOP3
         Long.Print();
         PLX
-        LDA Address.DirBuffer + 15, X
+        LDA Buffers.DirBuffer + 15, X
         if (MI)
         {
             Print.Space();
@@ -846,7 +861,7 @@ unit File
         LDX # firstDataSector
         loop
         {
-            LDA Address.FATBuffer, X
+            LDA Buffers.FATBuffer, X
             if (Z) { INC ZP.ACCH }
             INX
             if (Z) { break; }
@@ -870,8 +885,8 @@ unit File
         LDX #0
         loop
         {
-            STZ Address.FATBuffer, X
-            STZ Address.DirBuffer, X
+            STZ Buffers.FATBuffer, X
+            STZ Buffers.DirBuffer, X
             INX
             if (Z) { break; }
         }
@@ -879,7 +894,7 @@ unit File
         loop
         {
             LDA signature, X
-            STA Address.FATBuffer, X
+            STA Buffers.FATBuffer, X
             DEX
             if (MI) { break; }
         }

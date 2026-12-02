@@ -27,7 +27,7 @@ unit Shell
             LDY #(Messages.Prompt / 256)
             Print.AY();
             readLine();
-            LDA ZP.ArgLength
+            LDA Slots.ArgLength
             if (Z) { continue; }
             command();
             // whatever ran (or failed half way through loading), the heap and files start afresh
@@ -129,7 +129,7 @@ unit Shell
             if (Z) { DEX }              // no trailing separator
         }
         STZ Address.LineBuffer, X
-        STX ZP.ArgLength
+        STX Slots.ArgLength
         Print.NewLine();
     }
 
@@ -146,7 +146,7 @@ unit Shell
     // Out: A = index of the command in 'commands', or 0xFF
     findCommand()
     {
-        STZ ZP.S0
+        STZ Slots.S0
         LDY #0
         loop
         {
@@ -165,7 +165,7 @@ unit Shell
                 CMP #0
                 if (Z)
                 {
-                    LDA ZP.S0
+                    LDA Slots.S0
                     return;
                 }
                 INX
@@ -178,7 +178,7 @@ unit Shell
                 CMP #0
                 if (Z) { break; }
             }
-            INC ZP.S0
+            INC Slots.S0
         }
     }
 
@@ -297,21 +297,21 @@ unit Shell
     BuildName()
     {
         LDY #0
-        STY ZP.S1
+        STY Slots.S1
         loop
         {
             LDA [ZP.STR], Y
             STA Address.GeneralBuffer, Y
             if (Z) { break; }
             CMP #'.'
-            if (Z) { STA ZP.S1 }
+            if (Z) { STA Slots.S1 }
             INY
             CPY #16
             if (Z) { break; }           // longer than any filename: checkName says so
         }
         TYA
         TAX
-        LDA ZP.S1
+        LDA Slots.S1
         if (Z)
         {
             appendExtension();
@@ -355,7 +355,7 @@ unit Shell
         LDY #(comSuffix / 256)
         setIDY();
         BuildName();
-        STX ZP.S0                       // length as typed
+        STX Slots.S0                       // length as typed
         LDA # File.DirWalkAction.FindExecutable
         File.Exists();
         if (C)
@@ -373,13 +373,13 @@ unit Shell
         LDA ZP.LastError
         if (NZ) { return; }             // a bad name
         // NAME.BIN through the VM
-        LDA ZP.S1
+        LDA Slots.S1
         if (Z)
         {
             LDA #(binSuffix % 256)
             LDY #(binSuffix / 256)
             setIDY();
-            LDX ZP.S0
+            LDX Slots.S0
             appendExtension();
         }
         LDA # File.DirWalkAction.FindFile
@@ -397,7 +397,7 @@ unit Shell
             return;
         }
         // the command line becomes "VM NAME ..."
-        LDA ZP.ArgLength
+        LDA Slots.ArgLength
         CMP #(maxLine - 3)
         if (C)
         {
@@ -405,7 +405,7 @@ unit Shell
             SysCalls.Error();
             return;
         }
-        LDX ZP.ArgLength
+        LDX Slots.ArgLength
         loop
         {
             LDA Address.LineBuffer, X
@@ -419,9 +419,9 @@ unit Shell
         STA Address.LineBuffer + 1
         STZ Address.LineBuffer + 2
         CLC
-        LDA ZP.ArgLength
+        LDA Slots.ArgLength
         ADC #3
-        STA ZP.ArgLength
+        STA Slots.ArgLength
         LDA #(vmCom % 256)
         STA ZP.STRL
         LDA #(vmCom / 256)
@@ -436,25 +436,25 @@ unit Shell
         File.StartLoad();
         if (NC) { return; }
         LDA #(Address.UserMemory % 256)
-        STA ZP.S4
+        STA Slots.S4
         LDA #(Address.UserMemory / 256)
-        STA ZP.S5
+        STA Slots.S5
         loop
         {
             File.NextStream();
             if (NC) { break; }
             // S6/S7 = end of this piece, which must not pass the top of RAM
             CLC
-            LDA ZP.S4
+            LDA Slots.S4
             ADC File.TransferLengthL
-            STA ZP.S6
-            LDA ZP.S5
+            STA Slots.S6
+            LDA Slots.S5
             ADC File.TransferLengthH
-            STA ZP.S7
-            CMP ZP.RamTop
+            STA Slots.S7
+            CMP Slots.RamTop
             if (Z)
             {
-                LDA ZP.S6
+                LDA Slots.S6
             }
             else
             {
@@ -471,29 +471,29 @@ unit Shell
             LDY #0
             loop
             {
-                LDA Address.FileDataBuffer, Y
-                STA [ZP.S4], Y
+                LDA Buffers.FileDataBuffer, Y
+                STA [Slots.S4], Y
                 INY
                 CPY File.TransferLengthL
                 if (Z) { break; }
             }
-            LDA ZP.S6
-            STA ZP.S4
-            LDA ZP.S7
-            STA ZP.S5
+            LDA Slots.S6
+            STA Slots.S4
+            LDA Slots.S7
+            STA Slots.S5
         }
         LDA ZP.LastError
         if (NZ) { return; }             // the load failed
-        LDA ZP.S5
+        LDA Slots.S5
         CMP #(Address.UserMemory / 256)
         if (Z)
         {
-            LDA ZP.S4
+            LDA Slots.S4
             if (Z) { return; }          // an empty file: nothing to run
         }
-        LDA ZP.S4
+        LDA Slots.S4
         CMP #1                          // C set if the last page is partly used
-        LDA ZP.S5
+        LDA Slots.S5
         ADC #0
         STA ZP.HEAPSTART
         Heap.Initialize();

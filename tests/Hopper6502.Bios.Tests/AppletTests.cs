@@ -3,14 +3,14 @@ using Xunit.Abstractions;
 
 namespace Hopper6502.Bios.Tests;
 
-/// <summary>The applets from tests/TestData/Applets, uploaded with HEX and run.</summary>
+/// <summary>The applets from Applets/, uploaded with HEX or written to the disk, and run.</summary>
 public class AppletTests
 {
     private readonly ITestOutputHelper log;
 
     public AppletTests(ITestOutputHelper log) { this.log = log; }
 
-    private static byte[] Sample(string relative) => File.ReadAllBytes(TestPaths.TestData(relative));
+    private static byte[] Sample(string relative) => File.ReadAllBytes(TestPaths.Repo(Path.Combine("Applets", relative)));
 
     private string Run(BiosMachine m, string line, long maxCycles = 1_000_000_000)
     {
@@ -32,9 +32,9 @@ public class AppletTests
     public void VasmAssemblesASampleAndTheVmRunsItByName()
     {
         var m = new BiosMachine();
-        Upload(m, "VASM", "Applets/VM/vasm.asm");
-        Upload(m, "VM", "Applets/VM/VM.asm");
-        m.Disk.Write("HELLO.VMA", Sample("Applets/VM/Samples/Hello.vma"), false);
+        Upload(m, "VASM", "VM/vasm.asm");
+        Upload(m, "VM", "VM/VM.asm");
+        m.Disk.Write("HELLO.VMA", Sample("VM/Samples/Hello.vma"), false);
 
         string text = Run(m, "VASM HELLO");
         Assert.Contains("Created", text);
@@ -45,6 +45,68 @@ public class AppletTests
         Assert.Contains("Hello, World!", Run(m, "HELLO.BIN"));
         m.Disk.Check();
         Assert.Contains("MEMORY 54526 BYTES FREE", Run(m, "MEM"));    // the heap is back
+    }
+
+    [Theory]
+    [InlineData("test.vma")]
+    [InlineData("noel.vma")]
+    public void VasmAndVmRunTheOtherSamples(string sample)
+    {
+        var m = new BiosMachine(boot: false);
+        m.Disk.Write("VASM.COM", Builds.Applet("VM/vasm.asm").Image, true);
+        m.Disk.Write("VM.COM", Builds.Applet("VM/VM.asm").Image, true);
+        string name = Path.GetFileNameWithoutExtension(sample).ToUpperInvariant();
+        m.Disk.Write(name + ".VMA", Sample("VM/Samples/" + sample), false);
+        m.Boot();
+        Assert.Contains("Created", Run(m, "VASM " + name, 4_000_000_000));
+        string text = Run(m, name, 8_000_000_000);
+        Assert.DoesNotContain("Bad Binary", text);
+        Assert.DoesNotContain("not found", text);
+        m.Disk.Check();
+    }
+
+    [Theory]
+    [InlineData("hello.c", "", "Hello World!")]
+    [InlineData("Fibo.c", "", "Fibo(10) = 55")]
+    [InlineData("Loop.c", "", "10000")]
+    [InlineData("Args.c", " ONE", "Argument:   ONE")]
+    public void CcCompilesSamplesAndTheyRun(string sample, string args, string expected)
+    {
+        var m = new BiosMachine(boot: false);
+        m.Disk.Write("CC.COM", Builds.Applet("C/CC.asm").Image, true);
+        string name = Path.GetFileNameWithoutExtension(sample).ToUpperInvariant();
+        m.Disk.Write(name + ".C", Sample("C/Samples/" + sample), false);
+        m.Boot();
+        string compile = Run(m, "CC " + name, 8_000_000_000);
+        Assert.True(m.Disk.Files().Any(f => f.Name == name + ".COM"), compile);
+        string text = Run(m, name + args, 8_000_000_000);
+        Assert.Contains(expected, text);
+        m.Disk.Check();
+    }
+
+    [Fact]
+    public void DotRunsAndQuitsWithEscape()
+    {
+        var m = new BiosMachine();
+        Upload(m, "DOT", "dot.asm");
+        m.Mark();
+        m.Type("DOT\r");
+        m.Run(20_000_000);
+        m.Type("\x1b[A\x1b[C");                                  // up, right
+        m.Run(20_000_000);
+        m.Type("\x1b");
+        m.Run(20_000_000);                                          // a lone ESC ends it
+        Assert.Contains("Goodbye!", m.WaitFor("> ", 1_000_000_000));
+    }
+
+    [Fact]
+    public void NrlBenchmarkRuns()
+    {
+        var m = new BiosMachine();
+        Upload(m, "NRL", "NRL.asm");
+        string text = Run(m, "NRL", 8_000_000_000);
+        Assert.Contains("Noel's RetroLab Benchmark", text);
+        Assert.Contains(" ms", text);
     }
 
     [Fact]
@@ -60,8 +122,8 @@ public class AppletTests
     public void CcCompilesTypeAndTheProgramRuns()
     {
         var m = new BiosMachine();
-        Upload(m, "CC", "Applets/C/CC.asm");
-        byte[] source = Sample("Applets/C/Tools/Type.c");
+        Upload(m, "CC", "C/CC.asm");
+        byte[] source = Sample("C/Tools/Type.c");
         m.Disk.Write("TYPE.C", source, false);
 
         string text = Run(m, "CC TYPE", 4_000_000_000);
@@ -78,7 +140,7 @@ public class AppletTests
     public void EditorSavesTypedText()
     {
         var m = new BiosMachine();
-        Upload(m, "EDIT", "Applets/Editor/edit.asm");
+        Upload(m, "EDIT", "Editor/edit.asm");
         m.Mark();
         m.Type("EDIT NOTE.TXT\r");
         m.Run(20_000_000);                                          // draws the screen
@@ -96,7 +158,7 @@ public class AppletTests
     public void EditorOpensAnExistingFile()
     {
         var m = new BiosMachine();
-        Upload(m, "EDIT", "Applets/Editor/edit.asm");
+        Upload(m, "EDIT", "Editor/edit.asm");
         m.Disk.Write("OLD.TXT", Encoding.ASCII.GetBytes("line one\nline two\n"), false);
         m.Mark();
         m.Type("EDIT OLD.TXT\r");

@@ -1,20 +1,20 @@
 unit Args
 {
     // The command line sits in LineBuffer as words separated by single nulls;
-    // ZP.ArgLength is the number of bytes in use. Argument 0 is the command.
+    // Slots.ArgLength is the number of bytes in use. Argument 0 is the command.
 
     // Out: A = number of arguments, C set
     Count()
     {
         LDY #0
-        LDA ZP.ArgLength
+        LDA Slots.ArgLength
         if (NZ)
         {
             INY
             LDX #0
             loop
             {
-                CPX ZP.ArgLength
+                CPX Slots.ArgLength
                 if (Z) { break; }
                 LDA Address.LineBuffer, X
                 if (Z) { INY }
@@ -32,7 +32,7 @@ unit Args
         LDX #0
         loop
         {
-            CPX ZP.ArgLength
+            CPX Slots.ArgLength
             if (C) { CLC return; }      // past the end of the line
             CPY #0
             if (Z) { break; }

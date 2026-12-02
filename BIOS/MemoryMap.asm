@@ -1,15 +1,11 @@
-unit Address
+unit Buffers
 {
-    const uint SerialInBuffer   = 0x0500;  // 256-byte receive ring buffer
-    const uint LineBuffer       = 0x0700;  // 64 bytes: the command line, arguments separated by nulls
-    const uint HexBuffer        = 0x0740;  // 128 bytes: one Intel HEX record's data
-    const uint GeneralBuffer    = 0x07C0;  // 32 bytes: program names built by the shell
-    const uint NameBuffer       = 0x07E0;  // 16 bytes: the current filename, upper case, zero padded
-    const uint FATBuffer        = 0x0800;  // 256 bytes: sector 0 of the EEPROM (allocation table)
-    const uint DirBuffer        = 0x0900;  // 256 bytes: one directory sector
-    const uint FileDataBuffer   = 0x0A00;  // 256 bytes: one data sector (load / save)
-    const uint UserMemory       = 0x0B00;  // applets load here; the heap follows them
+    // RAM buffers the BIOS adds to Interface/MemoryMap.asm (unit Address).
 
-    const byte LineBufferSize   = 64;
-    const byte HexBufferSize    = 128;
+    const uint NameBuffer       = Address.GeneralBuffer + 32;  // 16 bytes: the current filename, upper case, zero padded
+    const uint FATBuffer        = Address.FileSystemBuffers;        // 256 bytes: EEPROM sector 0 (allocation table)
+    const uint DirBuffer        = Address.FileSystemBuffers + 256;  // 256 bytes: one directory sector
+    const uint FileDataBuffer   = Address.FileSystemBuffers + 512;  // 256 bytes: one data sector (load / save)
+
+    const byte HexBufferSize    = Limits.HexBufferSize;
 }

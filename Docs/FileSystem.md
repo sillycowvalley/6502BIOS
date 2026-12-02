@@ -69,8 +69,12 @@ stay free. A power cut between steps can at worst leave sectors allocated to no 
 
 `FileDelete` clears the directory entry first and then frees the chain in the FAT.
 
+During a save, FileExists, FileDir and the free-space count may be called: the save's
+directory entry and allocation table are kept apart from what those calls use.
+FileStartLoad, FileStartSave, FileDelete and FileFormat abandon a save in progress.
+
 Every transfer starts by polling the chip until it acknowledges its address (up to 256
-attempts, about 9 ms at 8 MHz), which waits out the previous 5 ms write cycle. A chip that
+attempts, about 14 ms at 8 MHz), which waits out the previous 5 ms write cycle. A chip that
 never answers, or that does not acknowledge a byte, gives `EEPROM ERROR`.
 
 ## RAM used
@@ -80,5 +84,5 @@ never answers, or that does not acknowledge a byte, gives `EEPROM ERROR`.
 | `0x0800`-`0x08FF` | FAT copy (re-read from the chip at the start of each load, save and delete) |
 | `0x0900`-`0x09FF` | One directory sector |
 | `0x0A00`-`0x0AFF` | `FileDataBuffer`: the data sector being loaded or saved |
-| `0x0600`-`0x060F` | Name of the file being saved |
+| `0x0600`-`0x0612` | The save in progress: its name, directory entry and the first sector of the file it replaces |
 | `0x07E0`-`0x07EF` | The current filename in upper case |

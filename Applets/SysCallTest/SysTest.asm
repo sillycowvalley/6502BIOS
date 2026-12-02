@@ -15,6 +15,7 @@ program SysTest
     // SYSTEST INVALID    : invalid call IDs
     // SYSTEST REGS       : Y is preserved by every call
     // SYSTEST ERASE      : FileFormat
+    // SYSTEST XSAVE      : FileExists and FileDir in the middle of a save
     // SYSTEST FILL name n: saves n sectors (n * 256 bytes) as name with AppendStream
     // SYSTEST FLOAT      : for each pair of floats in FLOATS.DAT prints
     //                      ADD SUB MUL DIV TOLONG(first) LT EQ
@@ -96,6 +97,8 @@ program SysTest
     const string nameEmpty  = "EMPTY.DAT";
     const string nameBig    = "BIG.DAT";
     const string nameFloats = "FLOATS.DAT";
+    const string nameMix    = "MIX.DAT";
+    const string nameSys    = "SYSTEST.COM";
     const string msgOk      = " OK";
     const string msgBad     = " BAD ";
 
@@ -711,6 +714,9 @@ program SysTest
         LDA #16 GPIO.PinRead();
         if (C) { LDA #57 bad(); }
         STZ ZP.LastError
+        // port B: driving pin 10 must not set the I2C output bits (PB0, PB1)
+        LDA #10 LDY #1  GPIO.PinMode();
+        LDA #10 LDY #1  GPIO.PinWrite();   // the test checks the VIA's ORB afterwards
         LDA ZP.DDRA                 // only bits 0 and 1 set
         CMP #0x03
         if (NZ) { LDA #58 bad(); }
@@ -1014,6 +1020,42 @@ program SysTest
         if (Z) { ok(); }
     }
 
+    // saves MIX.DAT (2 * 600 bytes) with FileExists and FileDir called half way
+    crossSave()
+    {
+        LDA #(nameMix % 256) LDY #(nameMix / 256) setName();
+        File.StartSave();
+        mixChunk();
+        LDA #(nameSys % 256) LDY #(nameSys / 256) setName();
+        LDA # FileType.Executable
+        File.Exists();
+        if (NC) { LDA #131 bad(); }
+        LDA #(nameMissing % 256) LDY #(nameMissing / 256) setName();
+        LDA # FileType.Any
+        File.Exists();
+        File.Dir();
+        mixChunk();
+        LDA #0
+        File.EndSave();
+        PHP
+        LDA #'X' Print.Char();
+        PLP
+        printC();
+        Print.NewLine();
+    }
+    mixChunk()
+    {
+        STZ File.SectorSourceL
+        LDA #0x10
+        STA File.SectorSourceH
+        LDA #(600 % 256)
+        STA File.TransferLengthL
+        LDA #(600 / 256)
+        STA File.TransferLengthH
+        File.AppendStream();
+        if (NC) { LDA #132 bad(); }
+    }
+
     // FILL name n : saves n * 256 bytes (from 0x1000) as name
     fill()
     {
@@ -1265,6 +1307,7 @@ program SysTest
             case 'P': { printTest(); }
             case 'H': { heap(); }
             case 'E': { File.Format(); printC(); Print.NewLine(); }
+            case 'X': { crossSave(); }
             case 'T': { time(); }
             case 'G': { gpio(); }
             case 'C': { cfile(); }

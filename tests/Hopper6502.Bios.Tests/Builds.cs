@@ -11,8 +11,8 @@ public static class Builds
     /// <summary>The new BIOS (BIOS/BIOS.asm).</summary>
     public static AssemblyResult Bios => Get(TestPaths.Repo("BIOS/BIOS.asm"));
 
-    /// <summary>An applet under tests/TestData.</summary>
-    public static AssemblyResult Applet(string relative) => Get(TestPaths.TestData(relative));
+    /// <summary>An applet under Applets/ (the living copies, built against Interface/).</summary>
+    public static AssemblyResult Applet(string relative) => Get(TestPaths.Repo(Path.Combine("Applets", relative)));
 
     private static AssemblyResult Get(string path)
     {
