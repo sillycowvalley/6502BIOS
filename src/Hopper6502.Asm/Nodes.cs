@@ -1,0 +1,86 @@
+namespace Hopper6502.Asm;
+
+/// <summary>One item of a method's code before layout.</summary>
+internal abstract class Node
+{
+    /// <summary>The source token this code came from (for the line map).</summary>
+    public required Token Source { get; init; }
+
+    /// <summary>The unit whose names the node's expressions use.</summary>
+    public required UnitInfo Unit { get; init; }
+
+    /// <summary>Address once laid out.</summary>
+    public int Address { get; set; }
+
+    /// <summary>Size in bytes for the current layout.</summary>
+    public abstract int Size { get; }
+
+    /// <summary>True if execution never continues to the next node.</summary>
+    public virtual bool IsTerminator => false;
+}
+
+/// <summary>An instruction with a fixed addressing mode.</summary>
+internal sealed class InstructionNode : Node
+{
+    public required string Mnemonic { get; init; }
+    public required Mode Mode { get; set; }
+    /// <summary>The operand (null for implied/accumulator).</summary>
+    public Expr? Operand { get; init; }
+    /// <summary>For relative mode with a numeric offset written in the source.</summary>
+    public int RawOffset { get; init; }
+
+    public override int Size => Opcodes.Length(Mode);
+
+    public override bool IsTerminator =>
+        Mnemonic is "RTS" or "RTI" or "STP" or "BRA" || (Mnemonic == "JMP");
+}
+
+/// <summary>A place other nodes jump to.</summary>
+internal sealed class LabelNode : Node
+{
+    public required int Id { get; init; }
+    /// <summary>The name of a label written in the source, else null.</summary>
+    public string? Name { get; init; }
+    public override int Size => 0;
+}
+
+/// <summary>A conditional branch to a label (Bxx, or BBRn/BBSn on a zero page byte).</summary>
+internal sealed class BranchNode : Node
+{
+    public required string Mnemonic { get; set; }
+    public required int Target { get; set; }
+    /// <summary>The zero page address for BBRn/BBSn.</summary>
+    public Expr? ZeroPage { get; init; }
+    /// <summary>True once relaxed to an inverted short branch over a JMP.</summary>
+    public bool Long { get; set; }
+
+    public bool IsBitBranch => Mnemonic.StartsWith("BBR") || Mnemonic.StartsWith("BBS");
+
+    public override int Size => IsBitBranch ? (Long ? 6 : 3) : (Long ? 5 : 2);
+}
+
+/// <summary>An unconditional jump to a label (BRA where it reaches, else JMP).</summary>
+internal sealed class JumpNode : Node
+{
+    public required int Target { get; set; }
+    public bool Long { get; set; }
+    public override int Size => Long ? 3 : 2;
+    public override bool IsTerminator => true;
+}
+
+/// <summary>A method call (JSR, or JMP when it is a tail call).</summary>
+internal sealed class CallNode : Node
+{
+    public required MethodInfo Method { get; init; }
+    public bool Tail { get; set; }
+    public override int Size => 3;
+    public override bool IsTerminator => Tail;
+}
+
+/// <summary>The end of a method: RTS, RTI or STP.</summary>
+internal sealed class ReturnNode : Node
+{
+    public required string Mnemonic { get; init; }
+    public override int Size => 1;
+    public override bool IsTerminator => true;
+}

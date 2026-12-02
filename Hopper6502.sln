@@ -1,0 +1,50 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{B2E6893D-716C-4167-8582-2D9B69BFF622}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Hopper6502.Asm", "src\Hopper6502.Asm\Hopper6502.Asm.csproj", "{D44E6266-DA1E-43F1-978C-14DD4CC2FD9C}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{501FA7E9-1AFC-492D-A2EC-37FB1FB53BE9}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Hopper6502.Asm.Tests", "tests\Hopper6502.Asm.Tests\Hopper6502.Asm.Tests.csproj", "{5B6ADC4C-54FD-45CD-8B20-FEC338E03FEA}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Hopper6502.Emu", "src\Hopper6502.Emu\Hopper6502.Emu.csproj", "{1D469AD6-2881-441D-B3F2-C5E7443A350C}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Hopper6502.Emu.Tests", "tests\Hopper6502.Emu.Tests\Hopper6502.Emu.Tests.csproj", "{F0B33B25-41C2-4CBB-974B-707CAEB4BF12}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{D44E6266-DA1E-43F1-978C-14DD4CC2FD9C}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{D44E6266-DA1E-43F1-978C-14DD4CC2FD9C}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{D44E6266-DA1E-43F1-978C-14DD4CC2FD9C}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{D44E6266-DA1E-43F1-978C-14DD4CC2FD9C}.Release|Any CPU.Build.0 = Release|Any CPU
+		{5B6ADC4C-54FD-45CD-8B20-FEC338E03FEA}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{5B6ADC4C-54FD-45CD-8B20-FEC338E03FEA}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{5B6ADC4C-54FD-45CD-8B20-FEC338E03FEA}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{5B6ADC4C-54FD-45CD-8B20-FEC338E03FEA}.Release|Any CPU.Build.0 = Release|Any CPU
+		{1D469AD6-2881-441D-B3F2-C5E7443A350C}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{1D469AD6-2881-441D-B3F2-C5E7443A350C}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{1D469AD6-2881-441D-B3F2-C5E7443A350C}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{1D469AD6-2881-441D-B3F2-C5E7443A350C}.Release|Any CPU.Build.0 = Release|Any CPU
+		{F0B33B25-41C2-4CBB-974B-707CAEB4BF12}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{F0B33B25-41C2-4CBB-974B-707CAEB4BF12}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{F0B33B25-41C2-4CBB-974B-707CAEB4BF12}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{F0B33B25-41C2-4CBB-974B-707CAEB4BF12}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{D44E6266-DA1E-43F1-978C-14DD4CC2FD9C} = {B2E6893D-716C-4167-8582-2D9B69BFF622}
+		{5B6ADC4C-54FD-45CD-8B20-FEC338E03FEA} = {501FA7E9-1AFC-492D-A2EC-37FB1FB53BE9}
+		{1D469AD6-2881-441D-B3F2-C5E7443A350C} = {B2E6893D-716C-4167-8582-2D9B69BFF622}
+		{F0B33B25-41C2-4CBB-974B-707CAEB4BF12} = {501FA7E9-1AFC-492D-A2EC-37FB1FB53BE9}
+	EndGlobalSection
+EndGlobal

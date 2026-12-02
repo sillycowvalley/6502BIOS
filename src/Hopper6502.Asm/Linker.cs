@@ -1,0 +1,291 @@
+namespace Hopper6502.Asm;
+
+/// <summary>Places methods and data in memory, resolves addresses and writes the bytes.</summary>
+internal static class Linker
+{
+    public static void Link(CompileContext context, AssemblyResult result, Model model)
+    {
+        var defines = context.Defines;
+        int origin;
+        if (context.IsApplet) origin = Assembler.AppletOrigin;
+        else if (defines.Contains("ROM_1K")) origin = 0xFC00;
+        else if (defines.Contains("ROM_4K")) origin = 0xF000;
+        else if (defines.Contains("ROM_8K")) origin = 0xE000;
+        else if (defines.Contains("ROM_16K")) origin = 0xC000;
+        else if (defines.Contains("ROM_48K")) origin = 0x4000;
+        else origin = 0x8000;
+        result.Origin = origin;
+
+        int limit = context.IsApplet ? 0x10000 : 0xFFFA;
+        int address = origin;
+        foreach (var method in context.Used)
+        {
+            int size = method.Code!.Sum(n => n.Size);
+            address = SkipReserved(model, address, size);
+            method.Address = address;
+            method.Size = size;
+            int a = address;
+            foreach (var n in method.Code!)
+            {
+                n.Address = a;
+                a += n.Size;
+            }
+            address += size;
+        }
+
+        // data may refer to other data (a table of string addresses): find it all first
+        for (int i = 0; i < context.DataUsedList.Count; i++)
+        {
+            var data = context.DataUsedList[i];
+            if (data.Elements == null) continue;
+            var resolver = context.ResolverFor(data.Unit);
+            foreach (var e in data.Elements)
+            {
+                try { e.Evaluate(resolver); }
+                catch (DeferredValueException) { }
+            }
+        }
+        foreach (var data in context.DataUsedList)
+        {
+            address = SkipReserved(model, address, data.DataSize);
+            context.DataAddresses[data] = address;
+            address += data.DataSize;
+        }
+        result.End = address;
+        if (address > limit)
+        {
+            throw new AsmException(null,
+                context.IsApplet
+                    ? $"the program is too big: it ends at 0x{address:X4}"
+                    : $"the program does not fit: code and data run from 0x{origin:X4} to 0x{address - 1:X4}, past the vectors at 0xFFFA (a larger ROM_xxK may help)");
+        }
+
+        var memory = result.Memory;
+        foreach (var method in context.Used)
+        {
+            var labels = new Dictionary<int, int>();
+            foreach (var n in method.Code!)
+            {
+                if (n is LabelNode l)
+                {
+                    labels[l.Id] = n.Address;
+                    if (l.Name != null) result.Symbols[method.FullName + "." + l.Name] = n.Address;
+                }
+            }
+            foreach (var n in method.Code!)
+            {
+                Encode(n, labels, memory, context);
+                if (n.Size > 0)
+                    result.Lines.Add(new LineInfo(n.Address, n.Size, n.Source.File.Path, n.Source.Line));
+            }
+            result.Methods.Add(new MethodSpan(method.FullName, method.Address, method.Size, method.Token.File.Path, method.Token.Line));
+            result.Symbols[method.FullName] = method.Address;
+        }
+
+        foreach (var data in context.DataUsedList)
+        {
+            int at = context.DataAddresses[data];
+            result.Symbols[data.FullName] = at;
+            if (data.StringBytes != null)
+            {
+                Array.Copy(data.StringBytes, 0, memory, at, data.StringBytes.Length);
+            }
+            else if (data.LabelTableEnum != null)
+            {
+                FillLabelTable(data, at, memory, result);
+            }
+            else
+            {
+                var resolver = context.ResolverFor(data.Unit);
+                for (int i = 0; i < data.Elements!.Count; i++)
+                {
+                    long v = Value(data.Elements[i], resolver);
+                    if (data.ElementSize == 1)
+                    {
+                        if (v is < -128 or > 255) throw new AsmException(data.Elements[i].Start, $"value {v} in {data.FullName} is not a byte");
+                        memory[at + i] = (byte)v;
+                    }
+                    else
+                    {
+                        memory[at + i * 2] = (byte)v;
+                        memory[at + i * 2 + 1] = (byte)(v >> 8);
+                    }
+                }
+            }
+        }
+
+        if (!context.IsApplet)
+        {
+            string program = model.Program!.Name;
+            int Vector(string name) => model.Methods.TryGetValue(program + "." + name, out var m) ? m.Address : 0;
+            int nmi = Vector("NMI"), reset = Vector("Hopper"), irq = Vector("IRQ");
+            memory[0xFFFA] = (byte)nmi; memory[0xFFFB] = (byte)(nmi >> 8);
+            memory[0xFFFC] = (byte)reset; memory[0xFFFD] = (byte)(reset >> 8);
+            memory[0xFFFE] = (byte)irq; memory[0xFFFF] = (byte)(irq >> 8);
+            result.HasVectors = true;
+        }
+        result.Methods.Sort((a, b) => a.Address.CompareTo(b.Address));
+        result.Lines.Sort((a, b) => a.Address.CompareTo(b.Address));
+    }
+
+    private static int SkipReserved(Model model, int address, int size)
+    {
+        bool moved = true;
+        while (moved)
+        {
+            moved = false;
+            foreach (var (start, length) in model.Reserved)
+            {
+                if (address < start + length && address + size > start)
+                {
+                    address = start + length;
+                    moved = true;
+                }
+            }
+        }
+        return address;
+    }
+
+    private static long Value(Expr e, NameResolver resolver)
+    {
+        try
+        {
+            return e.Evaluate(resolver);
+        }
+        catch (DeferredValueException)
+        {
+            throw new AsmException(e.Start, "address not known after layout");
+        }
+    }
+
+    private static void FillLabelTable(ConstInfo data, int at, byte[] memory, AssemblyResult result)
+    {
+        var e = data.LabelTableEnum!;
+        foreach (var (member, value) in e.Values)
+        {
+            int? target = null;
+            foreach (var (symbol, address) in result.Symbols)
+            {
+                if (symbol.EndsWith("." + member, StringComparison.Ordinal) && symbol.Count(ch => ch == '.') >= 2)
+                {
+                    target = address;
+                    break;
+                }
+            }
+            if (target == null) continue;
+            memory[at + value] = (byte)target.Value;
+            memory[at + value + 1] = (byte)(target.Value >> 8);
+        }
+    }
+
+    private static void Encode(Node node, Dictionary<int, int> labels, byte[] memory, CompileContext context)
+    {
+        int a = node.Address;
+        var cpu = context.Cpu;
+        switch (node)
+        {
+            case LabelNode:
+                return;
+            case ReturnNode r:
+                memory[a] = Op(r.Mnemonic, Mode.Implied, cpu, node);
+                return;
+            case CallNode c:
+                memory[a] = c.Tail ? (byte)0x4C : (byte)0x20;
+                memory[a + 1] = (byte)c.Method.Address;
+                memory[a + 2] = (byte)(c.Method.Address >> 8);
+                return;
+            case JumpNode j:
+            {
+                int target = labels[j.Target];
+                if (j.Long)
+                {
+                    memory[a] = 0x4C;
+                    memory[a + 1] = (byte)target;
+                    memory[a + 2] = (byte)(target >> 8);
+                }
+                else
+                {
+                    memory[a] = 0x80;
+                    memory[a + 1] = (byte)(target - (a + 2));
+                }
+                return;
+            }
+            case BranchNode b:
+            {
+                int target = labels[b.Target];
+                var resolver = context.ResolverFor(node.Unit);
+                if (b.IsBitBranch)
+                {
+                    byte zp = (byte)Value(b.ZeroPage!, resolver);
+                    if (b.Long)
+                    {
+                        memory[a] = Op(Opcodes.Invert(b.Mnemonic), Mode.ZeroPageRelative, cpu, node);
+                        memory[a + 1] = zp;
+                        memory[a + 2] = 3;
+                        memory[a + 3] = 0x4C;
+                        memory[a + 4] = (byte)target;
+                        memory[a + 5] = (byte)(target >> 8);
+                    }
+                    else
+                    {
+                        memory[a] = Op(b.Mnemonic, Mode.ZeroPageRelative, cpu, node);
+                        memory[a + 1] = zp;
+                        memory[a + 2] = (byte)(target - (a + 3));
+                    }
+                }
+                else if (b.Long)
+                {
+                    memory[a] = Op(Opcodes.Invert(b.Mnemonic), Mode.Relative, cpu, node);
+                    memory[a + 1] = 3;
+                    memory[a + 2] = 0x4C;
+                    memory[a + 3] = (byte)target;
+                    memory[a + 4] = (byte)(target >> 8);
+                }
+                else
+                {
+                    memory[a] = Op(b.Mnemonic, Mode.Relative, cpu, node);
+                    memory[a + 1] = (byte)(target - (a + 2));
+                }
+                return;
+            }
+            case InstructionNode i:
+            {
+                memory[a] = Op(i.Mnemonic, i.Mode, cpu, node);
+                var resolver = context.ResolverFor(node.Unit);
+                switch (i.Mode)
+                {
+                    case Mode.Implied:
+                    case Mode.Accumulator:
+                        return;
+                    case Mode.Relative:
+                        memory[a + 1] = (byte)i.RawOffset;
+                        return;
+                    case Mode.ZeroPageRelative:
+                        memory[a + 1] = (byte)Value(i.Operand!, resolver);
+                        memory[a + 2] = (byte)i.RawOffset;
+                        return;
+                }
+                long v = Value(i.Operand!, resolver);
+                if (Opcodes.Length(i.Mode) == 2)
+                {
+                    if (i.Mode != Mode.Immediate && v is < 0 or > 0xFF)
+                        throw new AsmException(i.Operand!.Start, $"0x{v:X4} is not a zero page address");
+                    memory[a + 1] = (byte)v;
+                }
+                else
+                {
+                    memory[a + 1] = (byte)v;
+                    memory[a + 2] = (byte)(v >> 8);
+                }
+                return;
+            }
+        }
+    }
+
+    private static byte Op(string mnemonic, Mode mode, CpuKind cpu, Node at)
+    {
+        if (!Opcodes.TryGet(mnemonic, mode, cpu, out byte op))
+            throw new AsmException(at.Source, $"{mnemonic} has no such addressing mode on the {MethodCompiler.CpuName(cpu)}");
+        return op;
+    }
+}
