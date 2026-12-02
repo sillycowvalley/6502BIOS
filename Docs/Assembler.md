@@ -433,6 +433,9 @@ TXS
 - copies very small methods in place of their calls: up to 4 bytes including the `RTS`,
   straight-line code without stack instructions (`PHA`, `PLA`, `TSX` ...); a method that
   is only an `RTS` disappears with its calls;
+- copies a method that has only one call into its caller (no `JSR`/`RTS`: smaller, and 12
+  cycles faster), unless it looks at the stack (`TSX`, more pulls than pushes), has labels
+  written in the source, or its address is used;
 - sends calls to a method that is only a `JMP` (a tail call) straight to its target;
 - lets a branch that is out of range go to a jump in reach that leads to the same place
   (or an `RTS`, or the same tail call) instead of growing into an inverted branch over a `JMP`.
@@ -441,8 +444,12 @@ A method whose address is used (in data or an operand) is always kept. `noopt` m
 left exactly as written, and are never copied into their callers. 65opt's rewrites of the
 programmer's own instructions (`LDA #0` + `STA` into `STZ`, `LDA`/`ORA`/`STA` into `SMB`,
 dropping a `CMP #0`) are not done: they depend on which registers and flags are used later.
-Even so, the IDE's images are a little smaller than Hopper's (the BIOS is 8,101 bytes
+Even so, the IDE's images are a little smaller than Hopper's (the BIOS is 7,951 bytes
 against 8,111).
+
+Timing-critical code that counts cycles (bit-banged I/O, delay loops) should be `noopt`:
+the optimiser makes code faster, and where it lands decides whether a branch crosses a
+256-byte page (one cycle more each time it is taken).
 
 Because of the tail-call rule, a call whose return matters (for example a call into
 loaded code that must come back) needs another instruction after it before the method ends.
