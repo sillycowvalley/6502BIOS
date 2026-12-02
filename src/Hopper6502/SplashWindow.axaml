@@ -2,7 +2,8 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Class="Hopper6502.SplashWindow"
         Title="Hopper 6502 IDE"
-        Width="480" Height="300"
+        Icon="/Assets/hopper.ico"
+        Width="560" Height="300"
         CanResize="False"
         SystemDecorations="None"
         WindowStartupLocation="CenterScreen"
@@ -10,25 +11,9 @@
 
   <Border BorderBrush="#1E3287" BorderThickness="1">
     <Grid ColumnDefinitions="170,*" Margin="20,0,20,0">
-      <!-- A 40-pin DIP: the 65C02 -->
-      <Viewbox Grid.Column="0" Width="120" Height="200" VerticalAlignment="Center" HorizontalAlignment="Center">
-        <Canvas Width="120" Height="200">
-          <ItemsControl Name="LeftPins" Canvas.Left="4" Canvas.Top="8" />
-          <ItemsControl Name="RightPins" Canvas.Left="104" Canvas.Top="8" />
-          <Border Canvas.Left="14" Canvas.Top="2" Width="92" Height="196" CornerRadius="3"
-                  Background="#23272E" BorderBrush="#0E1013" BorderThickness="1">
-            <Grid>
-              <Ellipse Width="12" Height="12" Fill="#15181C" VerticalAlignment="Top" Margin="0,6,0,0" />
-              <TextBlock Text="65C02" Foreground="#E8E8E8" FontSize="17" FontWeight="Bold"
-                         VerticalAlignment="Center" HorizontalAlignment="Center">
-                <TextBlock.RenderTransform>
-                  <RotateTransform Angle="-90" />
-                </TextBlock.RenderTransform>
-              </TextBlock>
-            </Grid>
-          </Border>
-        </Canvas>
-      </Viewbox>
+      <!-- Hopper, the icon (art/hopper-icon.svg) -->
+      <Image Grid.Column="0" Source="/Assets/hopper.png" Width="160" Height="160"
+             VerticalAlignment="Center" HorizontalAlignment="Center" />
 
       <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4" Margin="10,0,0,0">
         <TextBlock Text="Hopper 6502" FontSize="40" FontWeight="Bold" Foreground="#1E3287" />

@@ -13,7 +13,8 @@ public enum UploadStage { WaitingForPrompt, Formatting, Deleting, SentHexCommand
 /// prompt again (an error message there means it failed) and then
 /// runs the applet by typing its name (and any arguments). A blank EEPROM is first prepared with
 /// <c>FORMAT</c> (and Y). With a payload, it then waits for the applet to print <c>READY</c>, sends
-/// the payload and waits for the prompt (Copy File to Board, with the RECEIVE applet).
+/// the payload and waits for the prompt (Copy File to Board, with the RECEIVE applet). Without
+/// running, it stops at the prompt after the upload (Copy File to Board with a .hex file).
 /// Feed it what the board prints; send what it returns.
 /// UI-free.
 /// </summary>
@@ -28,14 +29,19 @@ public sealed class AppletUploader
     /// <param name="formatFirst">Format the EEPROM first (it is blank).</param>
     /// <param name="arguments">Typed after the name to run it, such as HELLO for <c>VM HELLO</c>.</param>
     /// <param name="payload">Sent when the applet prints READY; the upload ends at the next prompt.</param>
-    public AppletUploader(string name, string hex, bool formatFirst = false, string? arguments = null, string? payload = null)
+    /// <param name="run">Run the applet after the upload (false: only install it as NAME.COM).</param>
+    public AppletUploader(string name, string hex, bool formatFirst = false, string? arguments = null, string? payload = null, bool run = true)
     {
+        Run = run;
         Name = name;
         this.hex = hex;
         FormatFirst = formatFirst;
         Arguments = string.IsNullOrWhiteSpace(arguments) ? "" : arguments.Trim().ToUpperInvariant();
         Payload = payload;
     }
+
+    /// <summary>True if the applet is run after the upload; false installs it only.</summary>
+    public bool Run { get; }
 
     /// <summary>What is typed after the name when the applet is run.</summary>
     public string Arguments { get; }
@@ -93,6 +99,38 @@ public sealed class AppletUploader
         string stem = Clean(dot >= 0 ? name[..dot] : name, ext.Length > 0 ? 12 - ext.Length : 13);
         if (stem.Length == 0) stem = "FILE";
         return ext.Length > 0 ? $"{stem}.{ext}" : stem;
+    }
+
+    /// <summary>
+    /// True for an Intel HEX file (a .hex name and text that starts with ':'): Copy File to Board
+    /// installs it as a program with the BIOS HEX command instead of copying its text.
+    /// </summary>
+    public static bool IsIntelHex(string path, byte[] bytes)
+    {
+        if (!path.EndsWith(".hex", StringComparison.OrdinalIgnoreCase)) return false;
+        foreach (byte b in bytes)
+        {
+            if (b is (byte)' ' or (byte)'\t' or (byte)'\r' or (byte)'\n') continue;
+            return b == (byte)':';
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// The size of the program an Intel HEX text holds: the data bytes of its data records (type 00),
+    /// not the size of the text. Lines that are not records are skipped.
+    /// </summary>
+    public static int HexProgramSize(string hex)
+    {
+        int total = 0;
+        foreach (string raw in hex.Split('\n'))
+        {
+            string line = raw.Trim();
+            if (line.Length < 11 || line[0] != ':') continue;
+            if (!int.TryParse(line.AsSpan(1, 2), System.Globalization.NumberStyles.HexNumber, null, out int count)) continue;
+            if (line.Substring(7, 2) == "00") total += count;
+        }
+        return total;
     }
 
     /// <summary>Bytes as the RECEIVE applet takes them: hex digit pairs, 32 bytes to a line, then '.'.</summary>
@@ -166,6 +204,11 @@ public sealed class AppletUploader
                 if (!atPrompt) return null;
                 if (HasError(all)) return Fail(all);
                 seen.Clear();
+                if (!Run)
+                {
+                    Stage = UploadStage.Running;    // installed; nothing is typed
+                    return null;
+                }
                 Stage = Payload == null ? UploadStage.Running : UploadStage.WaitingForReady;
                 return $"{RunCommand}\r";
 

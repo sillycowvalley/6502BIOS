@@ -1,0 +1,362 @@
+<!doctype html>
+<!--
+  Source of BIOS_Usage_Quick_Reference.png, beside it. Edit this file, then render it again:
+  in Edge or Chrome, open this file and press F12, then Ctrl+Shift+M for
+  the device toolbar. Set the dimensions to Responsive, 1920 x 1358; from
+  the toolbar's menu (the three dots) choose "Add device pixel ratio" and
+  set it to 2; then choose "Capture screenshot" from the same menu. The
+  result is 3840 x 2716; save it over BIOS_Usage_Quick_Reference.png.
+  The PNG was rendered with Liberation Sans and DejaVu Sans Mono. Arial has
+  Liberation Sans's metrics; Consolas stands in for DejaVu Sans Mono and is
+  narrower, so a render on Windows shifts the monospace parts slightly.
+-->
+<html>
+<head>
+<meta charset="utf-8">
+<title>BIOS — Quick Reference</title>
+<style>
+:root {
+  --ink: #1e2633;
+  --muted: #5b6577;
+  --line: #d9dee7;
+  --bg: #e9edf3;
+  --panel: #ffffff;
+  --accent: #0369a1;
+  --crt: #0b1020;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  width: 1920px; height: 1358px; overflow: hidden;
+  background: var(--bg); color: var(--ink);
+  font-family: "Liberation Sans", Arial, "DejaVu Sans", sans-serif; font-size: 14.5px; line-height: 1.32;
+}
+.mono, code { font-family: "DejaVu Sans Mono", Consolas, "Liberation Mono", monospace; }
+code { font-size: 13.5px; }
+header {
+  height: 92px; background: #0f1b2d; color: #fff;
+  display: flex; align-items: center; justify-content: space-between; padding: 0 28px;
+}
+header h1 { margin: 0; font-size: 34px; letter-spacing: 0.3px; }
+header h1 span { color: #fde68a; font-weight: normal; }
+header .sub { font-size: 15px; color: #b9c6dc; margin-top: 4px; }
+.chips { display: flex; gap: 10px; }
+.chip {
+  background: #1d2d47; border: 1px solid #34507a; border-radius: 18px;
+  padding: 7px 14px; font-size: 15px; color: #e6eefc; white-space: nowrap;
+}
+.chip b { color: #fde68a; }
+main {
+  display: grid; grid-template-columns: 616px 616px 616px; gap: 16px;
+  padding: 16px 20px 0 20px; height: 1230px;
+}
+.col { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+.panel {
+  background: var(--panel); border-radius: 10px; padding: 10px 13px 11px 13px;
+  box-shadow: 0 1px 2px rgba(15,27,45,0.08), 0 2px 8px rgba(15,27,45,0.05);
+}
+.panel h2 {
+  margin: 0 0 8px 0; font-size: 16px; text-transform: uppercase; letter-spacing: 1.2px;
+  color: #0f1b2d; display: flex; align-items: baseline; gap: 10px;
+}
+.panel h2::before { content: ""; width: 5px; height: 16px; background: var(--accent); border-radius: 2px; align-self: center; }
+.panel h2 small { text-transform: none; letter-spacing: 0; font-weight: normal; color: var(--muted); font-size: 13.5px; }
+footer { margin: 10px 20px 0 20px; font-size: 12.5px; color: var(--muted); display: flex; justify-content: space-between; }
+
+table { border-collapse: collapse; width: 100%; }
+th { white-space: nowrap; text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: 0.7px; color: var(--muted); font-weight: bold; padding: 1px 6px 3px 0; border-bottom: 1.5px solid var(--line); }
+td { padding: 3px 8px 3px 0; border-bottom: 1px solid #eef0f4; vertical-align: top; }
+tr:last-child td { border-bottom: none; }
+td.k { white-space: nowrap; }
+td.f { white-space: nowrap; }
+.tight td { padding-top: 1px; padding-bottom: 1px; }
+.note { font-size: 13px; color: var(--muted); }
+ul.rules { margin: 0; padding-left: 17px; }
+ul.rules li { margin: 0 0 2px 0; }
+ul.rules li::marker { color: var(--accent); }
+.sub2 { font-size: 11px; text-transform: uppercase; letter-spacing: 0.7px; color: var(--muted); font-weight: bold; margin: 6px 0 2px 0; }
+.strip { display: flex; height: 34px; border-radius: 6px; overflow: hidden; font-size: 11px; color: #fff; font-weight: bold; }
+.strip div { display: flex; align-items: center; justify-content: center; text-align: center; line-height: 1.1; }
+.addr { position: relative; height: 14px; font-family: "DejaVu Sans Mono", Consolas, monospace; font-size: 10.5px; color: var(--muted); margin-top: 2px; }
+.addr span { position: absolute; top: 0; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.crt { margin: 0; background: var(--crt); color: #c7d2fe; border-radius: 8px; padding: 8px 11px; font-family: "DejaVu Sans Mono", Consolas, monospace; font-size: 12px; line-height: 15px; white-space: pre; }
+.crt .in { color: #ffffff; font-weight: bold; }
+.crt .gap { color: #5b6a8a; }
+.crt .er { color: #fca5a5; }
+.crt .ok { color: #bef264; }
+.kbd { font-family: "DejaVu Sans Mono", Consolas, monospace; background: #f1f4f8; border: 1px solid #dde2ea; border-radius: 4px; padding: 0 4px; font-size: 13px; white-space: nowrap; }
+.yes { color: #15803d; font-weight: bold; }
+/* additions for these sheets, in the same style */
+td.n { font-weight: bold; white-space: nowrap; }
+td.id { font-family: "DejaVu Sans Mono", Consolas, monospace; font-size: 12.5px; color: #92400e; white-space: nowrap; width: 28px; }
+td.k { font-family: "DejaVu Sans Mono", Consolas, monospace; font-size: 13px; }
+pre { margin: 0; background: #f1f4f8; border: 1px solid #dde2ea; border-radius: 8px; padding: 6px 10px; font-family: "DejaVu Sans Mono", Consolas, monospace; font-size: 12px; line-height: 15px; white-space: pre; }
+pre.crt { border: 0; }
+.c { color: #7b8496; } .crt .c { color: #5b6a8a; }
+.kw { color: #7c3aed; font-weight: bold; } .ty { color: #0369a1; } .s { color: #b45309; }
+ol.rules { margin: 0; padding-left: 20px; } ol.rules li { margin: 0 0 2px 0; } ol.rules li::marker { color: var(--accent); font-weight: bold; }
+.flow { display: flex; align-items: center; gap: 4px; margin: 8px 0 6px; font-size: 12.5px; }
+.flow div { background: #f1f4f8; border: 1px solid #dde2ea; border-radius: 4px; padding: 3px 6px; text-align: center; }
+.flow i { color: var(--accent); font-style: normal; font-weight: bold; }
+.steps { display: flex; flex-direction: column; gap: 4px; }
+.step { display: flex; gap: 8px; align-items: flex-start; }
+.step .num { flex: 0 0 22px; height: 22px; border-radius: 11px; background: var(--accent); color: #fff; font-weight: bold; text-align: center; line-height: 22px; }
+.step .txt { padding-top: 2px; }
+.cells { display: flex; margin: 4px 0; font-family: "DejaVu Sans Mono", Consolas, monospace; font-size: 12px; }
+.cells span { border: 1px solid #c9d3e0; border-right: 0; padding: 2px 4px; background: #f1f4f8; min-width: 18px; text-align: center; }
+.cells span:last-child { border-right: 1px solid #c9d3e0; }
+.cells span.z { background: #fef3c7; color: #92400e; font-weight: bold; }
+.map { display: flex; flex-direction: column; gap: 3px; }
+.blk { display: flex; align-items: stretch; gap: 8px; }
+.blk .a { flex: 0 0 112px; font-family: "DejaVu Sans Mono", Consolas, monospace; font-size: 12px; text-align: right; color: var(--muted); padding-top: 5px; }
+.blk .b { flex: 1; border-radius: 5px; padding: 4px 9px; color: #fff; font-size: 13.5px; }
+.blk .b small { display: block; font-size: 12px; opacity: .92; }
+.rom { background: #475569; } .ramx { background: #94a3b8; } .prog { background: #15803d; } .heap { background: #4d9a62; }
+.fsb { background: #c2410c; } .ws { background: #0369a1; } .sv { background: #a16207; } .ser { background: #0f766e; } .stk { background: #7c3aed; } .zpg { background: #0f1b2d; }
+table.zp { table-layout: fixed; border-collapse: separate; border-spacing: 2px; font-size: 10px; text-align: center; }
+table.zp th { text-align: center; padding: 0; font-family: "DejaVu Sans Mono", Consolas, monospace; font-size: 10px; letter-spacing: 0; border: 0; }
+table.zp tr:first-child th:first-child { width: 24px; }
+table.zp td { border: 0; border-radius: 3px; padding: 1px; color: #fff; white-space: nowrap; overflow: hidden; height: 25px; line-height: 1.1; vertical-align: middle; }
+td.bios { background: #b91c1c; } td.scr { background: #e8908a; } td.par { background: #0f766e; } td.sys { background: #475569; }
+td.m { background: #7c3aed; } td.fsp { background: #ea8a3a; } td.fs { background: #c2410c; } td.free { background: #15803d; } td.io { background: #0f1b2d; }
+.legend, .key { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 6px; font-size: 12.5px; }
+.legend span::before, .key span::before { content: ""; display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 5px; vertical-align: -2px; background: var(--s); border: 1px solid #c9d3e0; }
+table.ops { table-layout: fixed; border-collapse: separate; border-spacing: 2px; }
+table.ops th { text-align: center; padding: 0; font-family: "DejaVu Sans Mono", Consolas, monospace; font-size: 10.5px; letter-spacing: 0; text-transform: none; border: 0; }
+table.ops tr th:first-child { width: 26px; }
+table.ops td { border: 1px solid #e2e8f0; border-radius: 3px; padding: 1px 2px; text-align: center; line-height: 1.12; background: #fff; }
+table.ops td b { display: block; font-size: 12.5px; }
+table.ops td i { display: block; font-style: normal; font-family: "DejaVu Sans Mono", Consolas, monospace; font-size: 10.5px; color: var(--muted); }
+table.ops td s { display: block; text-decoration: none; font-family: "DejaVu Sans Mono", Consolas, monospace; font-size: 10.5px; color: #92400e; }
+table.ops td.c { background: #dbeafe; border-color: #bfd4f5; }
+table.ops td.s { background: #fef3c7; border-color: #f2d68c; }
+table.ops td.u { background: #f1f4f8; color: #a0a9b8; } table.ops td.u b { font-weight: normal; } table.ops td.u s { color: #a0a9b8; }
+tr.g td { font-size: 11px; text-transform: uppercase; letter-spacing: 0.7px; color: var(--accent); font-weight: bold; padding-top: 4px; border-bottom: 1.5px solid var(--line); }
+td.fl { font-family: "DejaVu Sans Mono", Consolas, monospace; font-size: 12px; color: #b91c1c; white-space: nowrap; }
+.preg { display: flex; gap: 3px; margin: 2px 0 4px; }
+.preg div { flex: 1; text-align: center; border: 1px solid #dde2ea; background: #f1f4f8; border-radius: 4px; padding: 2px 0; font-family: "DejaVu Sans Mono", Consolas, monospace; font-weight: bold; font-size: 14px; }
+.preg div small { display: block; font-family: "Liberation Sans", Arial, sans-serif; font-weight: normal; font-size: 10.5px; color: var(--muted); }
+.wide { grid-column: span 2; }
+.note { margin-top: 4px; }
+pre + ul.rules, pre + ol.rules, table + ul.rules, table + ol.rules { margin-top: 5px; }
+.row3 { display: grid; grid-template-columns: 1.15fr 1fr 1fr; gap: 12px; flex: 1; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>BIOS <span>· quick reference</span></h1>
+    <div class="sub">Hopper 6502 SBC &middot; the new BIOS from the console</div>
+  </div>
+  <div class="chips">
+    <div class="chip"><b>57600</b> baud, 8-N-1</div>
+    <div class="chip"><b>XON / XOFF</b> flow control</div>
+    <div class="chip">prompt <b>&gt;</b></div>
+    <div class="chip"><b>NAME</b> runs NAME.COM</div>
+    <div class="chip">programs load at <b>0x0B00</b></div>
+    <div class="chip"><b>Ctrl+C</b> / NMI = break</div>
+    <div class="chip">8K ROM at <b>0xE000</b></div>
+  </div>
+</header>
+<main>
+<div class="col">
+  <section class="panel">
+    <h2>Boot <small>after reset (56K RAM)</small></h2>
+    <pre class="crt">SYSTEM READY
+MEMORY 54526 BYTES FREE
+EEPROM 64768 BYTES FREE
+&gt; _</pre>
+    <table class="tight" style="margin-top:6px">
+      <tr><th>Last line</th><th>Means</th></tr>
+      <tr><td class="k">EEPROM NOT FOUND</td><td>no EEPROM answered</td></tr>
+      <tr><td class="k">EEPROM NOT FORMATTED</td><td>no file system: type <b>FORMAT</b></td></tr>
+    </table>
+    <div class="note"><b>Start-up order</b> (interrupts off until the end):</div>
+    <ol class="rules">
+      <li>clear FLAGS, LastError, command line; release I2C</li>
+      <li>reset the ACIA and the receive buffer</li>
+      <li>VIA timer 1: 1 ms tick (8000 cycles at 8 MHz)</li>
+      <li>probe RAM: top is 0x8000, 0xC000 or 0xE000</li>
+      <li>make the heap (0x0B00 to the top of RAM)</li>
+      <li>find the EEPROM, read its FAT</li>
+      <li><code>CLI</code>, clear screen, banner, prompt</li>
+    </ol>
+  </section>
+
+  <section class="panel">
+    <h2>Serial settings <small>6850 ACIA</small></h2>
+    <table class="tight">
+      <tr><td class="n">Speed</td><td>57600 baud (ACIA clock / 64)</td></tr>
+      <tr><td class="n">Format</td><td>8 data bits, no parity, 1 stop bit</td></tr>
+      <tr><td class="n">Flow</td><td>XON / XOFF (software)</td></tr>
+      <tr><td class="n">Receive</td><td>interrupt driven, 256-byte ring at 0x0500</td></tr>
+      <tr><td class="n">XOFF sent</td><td>when 240 bytes are waiting</td></tr>
+      <tr><td class="n">XON sent</td><td>when fewer than 64 are waiting</td></tr>
+      <tr><td class="n">Terminal</td><td>VT100 (CLS sends <code>ESC[2J ESC[H</code>)</td></tr>
+    </table>
+    <div class="note">Received XON / XOFF reach programs as keys (EDIT uses Ctrl+Q, Ctrl+S).</div>
+  </section>
+
+  <section class="panel">
+    <h2>Line editing</h2>
+    <table class="tight">
+      <tr><th>Key</th><th>Does</th></tr>
+      <tr><td class="k"><span class="kbd">a-z</span></td><td>shown and stored in upper case</td></tr>
+      <tr><td class="k"><span class="kbd">A-Z 0-9 .</span></td><td>accepted; other characters are dropped</td></tr>
+      <tr><td class="k"><span class="kbd">Space</span></td><td>separates words; leading and repeated spaces dropped</td></tr>
+      <tr><td class="k"><span class="kbd">Backspace</span> / <span class="kbd">Del</span></td><td>removes the last character</td></tr>
+      <tr><td class="k"><span class="kbd">Arrow keys</span></td><td>escape sequences are ignored</td></tr>
+      <tr><td class="k"><span class="kbd">Ctrl+C</span></td><td>abandons the line</td></tr>
+      <tr><td class="k"><span class="kbd">Enter</span></td><td>runs the line</td></tr>
+    </table>
+    <div class="note">A line holds up to <b>63</b> characters. After each command the shell prints the message for any error, then clears it.</div>
+  </section>
+  <section class="panel" style="flex:1">
+    <h2>RAM <small>set by the CPLD image, found at reset</small></h2>
+    <table class="tight">
+      <tr><th>CPLD image</th><th>RAM</th><th>Top</th><th>Free at boot</th></tr>
+      <tr><td class="n">6502SBC (32K)</td><td>0x0000-0x7FFF</td><td>0x8000</td><td>29950 B</td></tr>
+      <tr><td class="n">48K</td><td>0x0000-0xBFFF</td><td>0xC000</td><td>46334 B</td></tr>
+      <tr><td class="n">56K</td><td>0x0000-0xDFFF</td><td>0xE000</td><td>54526 B</td></tr>
+    </table>
+    <div class="note">Program at 0x0B00, heap from the next page to the top of RAM. BIOS ROM: 0xE000-0xFFFF.</div>
+  </section>
+</div>
+
+<div class="col">
+  <section class="panel">
+    <h2>Shell commands</h2>
+    <table class="tight">
+      <tr><th>Command</th><th>Does</th></tr>
+      <tr><td class="k">DIR</td><td>list files: name, size, <b>*</b> = executable; then free space</td></tr>
+      <tr><td class="k">DEL name</td><td>delete a file</td></tr>
+      <tr><td class="k">HEX name</td><td>receive Intel HEX, save as executable <b>name.COM</b>; asks <code>OVERWRITE (Y/N)?</code></td></tr>
+      <tr><td class="k">MEM</td><td>free heap and EEPROM space</td></tr>
+      <tr><td class="k">FORMAT</td><td>erase the file system; asks <code>FORMAT EEPROM (Y/N)?</code></td></tr>
+      <tr><td class="k">CLS</td><td>clear the screen</td></tr>
+      <tr><td class="k">EXIT</td><td>leave the shell: interrupts off, CPU stops (<code>STP</code>)</td></tr>
+      <tr><td class="k">anything else</td><td>run a program (below)</td></tr>
+    </table>
+  </section>
+
+  <section class="panel">
+    <h2>Running programs <small>first word = program name</small></h2>
+    <div class="steps">
+      <div class="step"><div class="num">1</div><div class="txt"><b>NAME</b> becomes <b>NAME.COM</b> (a name with <b>.</b> is used as typed).</div></div>
+      <div class="step"><div class="num">2</div><div class="txt">Executable of that name, not ending <b>.BIN</b>? Load at <b>0x0B00</b> and call it. Too big for RAM &rarr; <code>OUT OF MEMORY</code>.</div></div>
+      <div class="step"><div class="num">3</div><div class="txt">Else <b>NAME.BIN</b> exists (or a .BIN was typed)? Run <b>VM.COM</b> with the line <b>VM NAME ...</b></div></div>
+      <div class="step"><div class="num">4</div><div class="txt">Else <code>FILE NOT FOUND</code>.</div></div>
+    </div>
+    <div class="note"><b>When it returns</b> (<code>RTS</code>): the heap is made again and any open C file is closed.</div>
+  </section>
+
+  <section class="panel">
+    <h2>Arguments <small>LineBuffer 0x0700, 64 bytes</small></h2>
+    <div class="note" style="margin-top:0">Typed: <code>EDIT HELLO.TXT</code> &rarr; stored as words split by nulls:</div>
+    <div class="cells"><span>E</span><span>D</span><span>I</span><span>T</span><span class="z">0</span><span>H</span><span>E</span><span>L</span><span>L</span><span>O</span><span>.</span><span>T</span><span>X</span><span>T</span><span class="z">0</span></div>
+    <table class="tight">
+      <tr><th>Call</th><th>Gives</th></tr>
+      <tr><td class="n">ArgCount</td><td>A = 2 (the command counts)</td></tr>
+      <tr><td class="n">ArgGet, A = 0</td><td>STR &rarr; "EDIT"</td></tr>
+      <tr><td class="n">ArgGet, A = 1</td><td>STR &rarr; "HELLO.TXT"</td></tr>
+      <tr><td class="n">ArgGet, A = 2</td><td>C clear: no such argument</td></tr>
+    </table>
+    <div class="note">Typed <code>NOEL</code> with only NOEL.BIN on the EEPROM &rarr; VM sees <code>VM NOEL</code>, so argument 1 is the program.</div>
+  </section>
+
+  <section class="panel">
+    <h2>Break: Ctrl+C and NMI</h2>
+    <ul class="rules">
+      <li>Ctrl+C (0x03) or the NMI button sets the <b>break flag</b>; it never enters the buffer.</li>
+      <li>Programs poll it with <b>IsBreak</b> (C set, flag cleared).</li>
+      <li><b>SerialWaitForChar</b> returns 0x03 once per break.</li>
+      <li>At the prompt: abandons the line. During HEX: abandons the upload.</li>
+    </ul>
+  </section>
+  <section class="panel" style="flex:1">
+    <h2>A first session</h2>
+    <pre class="crt">&gt; FORMAT                <span class="c">once, for a new EEPROM</span>
+FORMAT EEPROM (Y/N)? Y
+&gt; HEX HELLO             <span class="c">then paste HELLO.hex</span>
+SEND HEX:
+.....
+&gt; HELLO                 <span class="c">runs HELLO.COM</span></pre>
+  </section>
+</div>
+
+<div class="col">
+  <section class="panel">
+    <h2>HEX upload <small>HEX name</small></h2>
+    <ol class="rules">
+      <li>Type <code>HEX NAME</code>; the shell prints <code>SEND HEX:</code></li>
+      <li>Paste the .hex file; a <b>.</b> appears per data record.</li>
+      <li>End record saves <b>NAME.COM</b>.</li>
+    </ol>
+    <table class="tight" style="margin-top:4px">
+      <tr><th>Rule</th><th>Value</th></tr>
+      <tr><td class="n">Saved</td><td>type 00 data; type 01 ends; others ignored</td></tr>
+      <tr><td class="n">Addresses</td><td>start at 0x0B00, each record where the last ended</td></tr>
+      <tr><td class="n">Record size</td><td>up to 128 data bytes (16 or 32 normal)</td></tr>
+      <tr><td class="n">Digits</td><td>upper or lower case hex</td></tr>
+      <tr><td class="n">Checked</td><td>checksum, digits, length, address</td></tr>
+      <tr><td class="n">Bad record</td><td><code>BAD HEX</code>; nothing saved; rest discarded (until 250 ms quiet)</td></tr>
+      <tr><td class="n">Speed</td><td>paste at full speed: XON / XOFF holds the terminal</td></tr>
+    </table>
+  </section>
+
+  <section class="panel">
+    <h2>File names</h2>
+    <table class="tight">
+      <tr><td class="n">Length</td><td>1 to 13 characters</td></tr>
+      <tr><td class="n">Characters</td><td>A-Z, 0-9 and <b>.</b></td></tr>
+      <tr><td class="n">Case</td><td>lower case is converted: <code>hello.txt</code> = <code>HELLO.TXT</code></td></tr>
+      <tr><td class="n">.COM</td><td>executable program (HEX saves these)</td></tr>
+      <tr><td class="n">.BIN</td><td>Hopper VM program, run through VM.COM</td></tr>
+    </table>
+  </section>
+
+  <section class="panel">
+    <h2>File system <small>24AA512 EEPROM, 64 KB, I2C 0x50</small></h2>
+    <div class="strip">
+      <div style="flex:1;background:#b5443c">FAT</div>
+      <div style="flex:2;background:#c9702a">DIR</div>
+      <div style="flex:21;background:#3a6ea5">sectors 3-255: file data (253 x 256 B)</div>
+    </div>
+    <div class="note" style="margin-top:0">256 sectors of 256 bytes &middot; sector 0 = FAT &middot; 1-2 = directory</div>
+    <table class="tight" style="margin-top:4px">
+      <tr><th>Limit</th><th>Value</th></tr>
+      <tr><td class="n">Files</td><td>32</td></tr>
+      <tr><td class="n">File size</td><td>32767 bytes</td></tr>
+      <tr><td class="n">Free when empty</td><td>64768 bytes</td></tr>
+      <tr><td class="n">Open files</td><td>one, for loading or saving</td></tr>
+      <tr><td class="n">0-byte files</td><td>allowed</td></tr>
+      <tr><td class="n">Replacing a file</td><td>needs room for old + new copy</td></tr>
+    </table>
+    <ul class="rules">
+      <li>A failed or abandoned save leaves the EEPROM exactly as it was.</li>
+      <li><b>FORMAT</b> writes an empty FAT (signature <code>HF1</code>) and directory; it also recovers lost sectors.</li>
+    </ul>
+  </section>
+  <section class="panel" style="flex:1">
+    <h2>Messages you may see</h2>
+    <table class="tight">
+      <tr><td class="k">FILE NOT FOUND</td><td>no such program or file</td></tr>
+      <tr><td class="k">FILENAME EXPECTED</td><td>DEL or HEX without a name</td></tr>
+      <tr><td class="k">ILLEGAL FILENAME</td><td>a bad name given to a file call</td></tr>
+      <tr><td class="k">OUT OF MEMORY</td><td>program too big for the RAM</td></tr>
+      <tr><td class="k">EEPROM FULL</td><td>no free sector, or file past 32767 B</td></tr>
+      <tr><td class="k">DIRECTORY FULL</td><td>32 files already</td></tr>
+      <tr><td class="k">EEPROM ERROR</td><td>no chip, not formatted, or no answer</td></tr>
+      <tr><td class="k">BAD HEX</td><td>a HEX record failed a check</td></tr>
+      <tr><td class="k">ERROR xx</td><td>any other error code (hex)</td></tr>
+    </table>
+  </section>
+</div>
+</main>
+<footer>
+  <span>The design: <span class="mono">Docs/Shell.md</span>, <span class="mono">Docs/BIOS.md</span>, <span class="mono">Docs/FileSystem.md</span>, <span class="mono">Docs/Hardware.md</span> · the code: <span class="mono">BIOS/Shell.asm</span>, <span class="mono">BIOS/Hex.asm</span>, <span class="mono">BIOS/File.asm</span></span>
+  <span>Messages as <span class="mono">BIOS/Messages.asm</span> spells them</span>
+</footer>
+</body>
+</html>

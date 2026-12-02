@@ -463,7 +463,9 @@ public partial class MainWindow
                 if (uploader.Stage == UploadStage.Running && copyDescription != null)
                 {
                     session.FullSpeed = Settings.FullSpeed;
-                    Report($"Copied {copyDescription}: {uploader.ResultText.Split('\n').LastOrDefault(l => l.Contains("SAVED")) ?? uploader.ResultText}");
+                    Report(uploader.Payload == null
+                        ? $"Copied {copyDescription}."
+                        : $"Copied {copyDescription}: {uploader.ResultText.Split('\n').LastOrDefault(l => l.Contains("SAVED")) ?? uploader.ResultText}");
                     copyDescription = null;
                     UpdateView();
                 }
@@ -881,9 +883,30 @@ public partial class MainWindow
             Report($"Could not read {hostPath}: {ex.Message}", MessageLevel.Error);
             return false;
         }
+        if (AppletUploader.IsIntelHex(hostPath, bytes))
+        {
+            // a program: install it with the BIOS HEX command as NAME.COM (its HEX text may be far
+            // bigger than the program, and bigger than a file can be)
+            string program = boardName ?? AppletUploader.FileNameFor(Path.GetFileNameWithoutExtension(hostPath));
+            string hexText = Encoding.ASCII.GetString(bytes);
+            int size = AppletUploader.HexProgramSize(hexText);
+            if (size > 0x7FFF)
+            {
+                Report($"{Path.GetFileName(hostPath)} holds a program of {size} bytes: a BIOS file holds at most 32767.", MessageLevel.Error);
+                return false;
+            }
+            uploader = new AppletUploader(program, hexText, formatFirst: session.EepromIsBlank, run: false);
+            copyDescription = $"{Path.GetFileName(hostPath)} to the board as the program {program}.COM";
+            session.FullSpeed = true;
+            session.Send("\r");
+            Report($"Installing {Path.GetFileName(hostPath)} ({size} bytes of program) on the board as {program}.COM with the BIOS HEX command…");
+            UpdateView();
+            return true;
+        }
         if (bytes.Length > 0x7FFF)
         {
-            Report($"{Path.GetFileName(hostPath)} is {bytes.Length} bytes: a BIOS file holds at most 32767.", MessageLevel.Error);
+            Report($"{Path.GetFileName(hostPath)} is {bytes.Length} bytes: a BIOS file holds at most 32767. " +
+                "To put a program on the board, copy its .hex file (it is installed as NAME.COM) or run it with Ctrl+F5.", MessageLevel.Error);
             return false;
         }
         string? receive = RomImage.FindApplet(Path.Combine("Tools", "receive.asm"));

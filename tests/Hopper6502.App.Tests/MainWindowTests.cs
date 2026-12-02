@@ -137,6 +137,20 @@ public class MainWindowTests
         Pump(window, () => window.Messages.Any(m => m.Text.StartsWith("Copied hello.c", StringComparison.Ordinal)), 60000);
         window.Session!.Send("DIR\r");
         Pump(window, () => window.Console.ScreenText().Contains("HELLO.C"));
+
+        // a program's .hex is installed as NAME.COM with the BIOS HEX command, even when its HEX
+        // text is bigger than a file can be (CC.hex is about 65,000 bytes; CC.COM about 23,000)
+        var cc = Hopper6502.Asm.Assembler.Assemble(Path.Combine(TestPaths.Root, "Applets", "C", "CC.asm"));
+        Assert.True(cc.Success);
+        string ccHex = Path.Combine(TestPaths.TempFolder(), "CC.hex");
+        File.WriteAllText(ccHex, cc.ToIntelHex());
+        Assert.True(new FileInfo(ccHex).Length > 0x7FFF);
+        Assert.True(window.CopyFileToBoard(ccHex));
+        Pump(window, () => window.Messages.Any(m => m.Text.StartsWith("Copied CC.hex", StringComparison.Ordinal)
+            || m.Text.Contains("failed", StringComparison.Ordinal)), 120000);
+        Assert.Contains(window.Messages, m => m.Text.StartsWith("Copied CC.hex to the board as the program CC.COM", StringComparison.Ordinal));
+        window.Session!.Send("DIR\r");
+        Pump(window, () => window.Console.ScreenText().Contains("CC.COM"));
         window.StopSession();
         Assert.Equal(MainWindow.DebugMode.Design, window.Mode);
         window.Close();
@@ -256,6 +270,21 @@ public class MainWindowTests
         Assert.Contains(window.Messages, m => m.Text.Contains("STP"));
         Assert.Null(window.CreateProgram(folder, "HelloRom", applet: false));   // there already
         window.StopSession();
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void TheIconIsOnTheWindowsAndTheSplash()
+    {
+        var splash = new SplashWindow { IsAbout = true };
+        splash.Show();
+        Dispatcher.UIThread.RunJobs();
+        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+        Assert.NotNull(splash.Icon);
+        splash.CaptureRenderedFrame()?.Save(Path.Combine(ScreenshotFolder, "about.png"));
+        splash.Close();
+        var window = Open(RunMode.BiosApplet);
+        Assert.NotNull(window.Icon);
         window.Close();
     }
 

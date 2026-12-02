@@ -7,5 +7,9 @@
     <StyleInclude Source="avares://AvaloniaEdit/Themes/Simple/AvaloniaEdit.xaml" />
     <StyleInclude Source="avares://Avalonia.Controls.DataGrid/Themes/Simple.xaml" />
     <StyleInclude Source="avares://Hopper6502/Styles/Win7.axaml" />
+    <!-- every window carries the icon in its title bar and on the taskbar -->
+    <Style Selector="Window">
+      <Setter Property="Icon" Value="/Assets/hopper.ico" />
+    </Style>
   </Application.Styles>
 </Application>

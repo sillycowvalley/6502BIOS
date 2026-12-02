@@ -50,6 +50,37 @@ public class AppletUploaderTests
     }
 
     [Fact]
+    public void InstallsWithoutRunning()
+    {
+        var u = new AppletUploader("CC", ":00000001FF\r\n", run: false);
+        Assert.Equal("DEL CC.COM\r", u.OnOutput("SYSTEM READY\n> "));
+        Assert.Equal("HEX CC\r", u.OnOutput("DEL CC.COM\nFILE NOT FOUND\n> "));
+        Assert.Equal(":00000001FF\r\n", u.OnOutput("HEX CC\nSEND HEX:\n"));
+        Assert.Null(u.OnOutput(".\n> "));                       // nothing typed: CC is not run
+        Assert.Equal(UploadStage.Running, u.Stage);
+        Assert.True(u.Finished);
+    }
+
+    [Fact]
+    public void RecognisesIntelHexFiles()
+    {
+        Assert.True(AppletUploader.IsIntelHex("CC.hex", System.Text.Encoding.ASCII.GetBytes(":100B0000\r\n")));
+        Assert.True(AppletUploader.IsIntelHex(@"C:\x\CC.HEX", System.Text.Encoding.ASCII.GetBytes("\r\n :00000001FF")));
+        Assert.False(AppletUploader.IsIntelHex("notes.txt", System.Text.Encoding.ASCII.GetBytes(":100B0000")));
+        Assert.False(AppletUploader.IsIntelHex("dump.hex", System.Text.Encoding.ASCII.GetBytes("0B00: A9 00")));
+    }
+
+    [Fact]
+    public void MeasuresTheProgramNotTheHexText()
+    {
+        var cc = Hopper6502.Asm.Assembler.Assemble(Path.Combine(TestPaths.Root, "Applets", "C", "CC.asm"));
+        string hex = cc.ToIntelHex();
+        Assert.True(hex.Length > 0x7FFF);                            // the text is over 32K ...
+        Assert.Equal(cc.Size, AppletUploader.HexProgramSize(hex));   // ... the program is not
+        Assert.Equal(3, AppletUploader.HexProgramSize(":030B0000A900EA5F\r\n:00000001FF\r\n"));
+    }
+
+    [Fact]
     public void ReportsAFailure()
     {
         var u = new AppletUploader("HELLO", "hex");

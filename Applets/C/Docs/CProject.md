@@ -110,6 +110,15 @@ long total;
 - Address-of: `&var` (get address of variable) [planned]
 - Array indexing: `buffer[n]` (equivalent to `*(buffer + n)`)
 
+#### Not Supported
+The lexer stops with `UnexpectedCharacter` (or the parser with a syntax error) on these:
+- `!` on its own (logical NOT): only `!=` is accepted
+- `^` and `~` (bitwise XOR and NOT), `<<` and `>>` (shifts)
+- `?:` (the conditional operator)
+- `&var` (address-of; see Pointer Operators)
+- `*=`, `/=`, `%=`, `&=`, `|=` (only `+=` and `-=`)
+- prefix `++i` and `--i` (only postfix)
+
 ### Control Structures
 - `if` / `else` statements
 - `for` loops

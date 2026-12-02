@@ -79,7 +79,8 @@ else the program built last.
 
 **Save .hex on Build**, **Save .bin on Build** and **Save .lst on Build** write `Name.hex` (Intel
 HEX, what the BIOS `HEX` command takes), `Name.bin` (the bytes of the image) and `Name.lst` (the
-listing) beside the program after each good build.
+listing) beside the program after each good build. Save .hex is on until you untick it; the other
+two are off.
 
 **View → Listing** (Ctrl+L) shows the last build's listing in a read-only tab: each method with
 its addresses, bytes and source lines, then the data, the vectors and the symbols. Each build
@@ -94,7 +95,7 @@ the tab closes it.
 | Start Without Debugging | Ctrl+F5 | Builds and runs, ignoring breakpoints. |
 | Stop Debugging | Shift+F5 | Stops the board. |
 | Restart | Ctrl+Shift+F5 | Stops and starts again. |
-| Break All | Ctrl+Alt+Break | Stops the running program where it is. |
+| Break All | Ctrl+Alt+Break (the menu shows Ctrl+Alt+Pause: the same key) | Stops the running program where it is. |
 
 **Run Mode** says what the program is:
 
@@ -144,6 +145,11 @@ BIOS reach its `>` prompt. The IDE then uploads the small `RECEIVE` applet
 Console. The name on the board is the file's own, upper case, letters and digits, with one `.` and
 at most 13 characters (`hello.c` becomes `HELLO.C`), and at most 32,767 bytes long. `DIR` at the
 prompt lists it.
+
+A program's **`.hex` file** (Intel HEX, as Build writes it) is installed instead: the IDE types
+`HEX NAME` and sends it, so the board gets the program `NAME.COM` (`CC.hex` becomes `CC.COM`). The
+32,767-byte limit applies to the program, not to the HEX text, which is nearly three times bigger
+(CC's program is 23,106 bytes; its `.hex` about 65,000). The program is installed, not run.
 
 **Tools → Board Files…** lists the files on the EEPROM without typing `DIR`: the running board's,
 or the image file's when the board is stopped, refreshed every second. **Copy to Board…** does the
@@ -197,7 +203,7 @@ the arrows, Home, End, Insert, Delete, Page Up, Page Down and F1 to F12 send the
 the EDIT applet reads, and Ctrl+letter sends the control character (Ctrl+C breaks).
 
 While the Console has the keyboard and the board is running, the only keys the IDE keeps are
-Shift+F5 (stop), Ctrl+Shift+F5 (restart) and Ctrl+Alt+Break.
+Shift+F5 (stop), Ctrl+Shift+F5 (restart) and Ctrl+Alt+Break (Break All).
 
 Lines that scroll off the top are kept (the last 1000): turn the mouse wheel, or press
 Shift+Page Up and Shift+Page Down, to read them; a note at the top right says how far back you
@@ -211,11 +217,12 @@ the BIOS has sent XOFF. The right-click menu has Copy, Paste and Clear.
 
 ## Quick Reference
 
-**Help → Quick Reference** (F1) shows the Hopper Assembly language (`Docs\Assembler.md`) and the
-BIOS system calls (`Docs\API.md`) in a window: contents on the left, the pages on the right, and a
-Find box. F1 in the editor opens it at the word under the cursor: a system call (`PrintString`, or
-the applet's `Print.String`), a keyword (`switch`, `loop`), or a mnemonic (the Instructions
-section).
+**Help → Quick Reference** (F1) shows the Hopper Assembly language (`Docs\Assembler.md`), the
+BIOS system calls (`Docs\API.md`) and the console's shell commands (`Docs\Shell.md`: `DIR`, `DEL`,
+`HEX`, `MEM`, `FORMAT`, `CLS`, `EXIT` and running programs) in a window: contents on the left, the
+pages on the right, and a Find box. F1 in the editor opens it at the word under the cursor: a
+system call (`PrintString`, or the applet's `Print.String`), a keyword (`switch`, `loop`), or a
+mnemonic (the Instructions section).
 
 ## View and settings
 

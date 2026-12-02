@@ -1,0 +1,387 @@
+<!doctype html>
+<!--
+  Source of BIOS_API_Quick_Reference.png, beside it. Edit this file, then render it again:
+  in Edge or Chrome, open this file and press F12, then Ctrl+Shift+M for
+  the device toolbar. Set the dimensions to Responsive, 1920 x 1358; from
+  the toolbar's menu (the three dots) choose "Add device pixel ratio" and
+  set it to 2; then choose "Capture screenshot" from the same menu. The
+  result is 3840 x 2716; save it over BIOS_API_Quick_Reference.png.
+  The PNG was rendered with Liberation Sans and DejaVu Sans Mono. Arial has
+  Liberation Sans's metrics; Consolas stands in for DejaVu Sans Mono and is
+  narrower, so a render on Windows shifts the monospace parts slightly.
+-->
+<html>
+<head>
+<meta charset="utf-8">
+<title>BIOS API — Quick Reference</title>
+<style>
+:root {
+  --ink: #1e2633;
+  --muted: #5b6577;
+  --line: #d9dee7;
+  --bg: #e9edf3;
+  --panel: #ffffff;
+  --accent: #0369a1;
+  --crt: #0b1020;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  width: 1920px; height: 1358px; overflow: hidden;
+  background: var(--bg); color: var(--ink);
+  font-family: "Liberation Sans", Arial, "DejaVu Sans", sans-serif; font-size: 14.5px; line-height: 1.32;
+}
+.mono, code { font-family: "DejaVu Sans Mono", Consolas, "Liberation Mono", monospace; }
+code { font-size: 13.5px; }
+header {
+  height: 92px; background: #0f1b2d; color: #fff;
+  display: flex; align-items: center; justify-content: space-between; padding: 0 28px;
+}
+header h1 { margin: 0; font-size: 34px; letter-spacing: 0.3px; }
+header h1 span { color: #fde68a; font-weight: normal; }
+header .sub { font-size: 15px; color: #b9c6dc; margin-top: 4px; }
+.chips { display: flex; gap: 10px; }
+.chip {
+  background: #1d2d47; border: 1px solid #34507a; border-radius: 18px;
+  padding: 7px 14px; font-size: 15px; color: #e6eefc; white-space: nowrap;
+}
+.chip b { color: #fde68a; }
+main {
+  display: grid; grid-template-columns: 616px 616px 616px; gap: 16px;
+  padding: 16px 20px 0 20px; height: 1230px;
+}
+.col { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+.panel {
+  background: var(--panel); border-radius: 10px; padding: 10px 13px 11px 13px;
+  box-shadow: 0 1px 2px rgba(15,27,45,0.08), 0 2px 8px rgba(15,27,45,0.05);
+}
+.panel h2 {
+  margin: 0 0 8px 0; font-size: 16px; text-transform: uppercase; letter-spacing: 1.2px;
+  color: #0f1b2d; display: flex; align-items: baseline; gap: 10px;
+}
+.panel h2::before { content: ""; width: 5px; height: 16px; background: var(--accent); border-radius: 2px; align-self: center; }
+.panel h2 small { text-transform: none; letter-spacing: 0; font-weight: normal; color: var(--muted); font-size: 13.5px; }
+footer { margin: 10px 20px 0 20px; font-size: 12.5px; color: var(--muted); display: flex; justify-content: space-between; }
+
+table { border-collapse: collapse; width: 100%; }
+th { white-space: nowrap; text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: 0.7px; color: var(--muted); font-weight: bold; padding: 1px 6px 3px 0; border-bottom: 1.5px solid var(--line); }
+td { padding: 3px 8px 3px 0; border-bottom: 1px solid #eef0f4; vertical-align: top; }
+tr:last-child td { border-bottom: none; }
+td.k { white-space: nowrap; }
+td.f { white-space: nowrap; }
+.tight td { padding-top: 1px; padding-bottom: 1px; }
+.note { font-size: 13px; color: var(--muted); }
+ul.rules { margin: 0; padding-left: 17px; }
+ul.rules li { margin: 0 0 2px 0; }
+ul.rules li::marker { color: var(--accent); }
+.sub2 { font-size: 11px; text-transform: uppercase; letter-spacing: 0.7px; color: var(--muted); font-weight: bold; margin: 6px 0 2px 0; }
+.strip { display: flex; height: 34px; border-radius: 6px; overflow: hidden; font-size: 11px; color: #fff; font-weight: bold; }
+.strip div { display: flex; align-items: center; justify-content: center; text-align: center; line-height: 1.1; }
+.addr { position: relative; height: 14px; font-family: "DejaVu Sans Mono", Consolas, monospace; font-size: 10.5px; color: var(--muted); margin-top: 2px; }
+.addr span { position: absolute; top: 0; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.crt { margin: 0; background: var(--crt); color: #c7d2fe; border-radius: 8px; padding: 8px 11px; font-family: "DejaVu Sans Mono", Consolas, monospace; font-size: 12px; line-height: 15px; white-space: pre; }
+.crt .in { color: #ffffff; font-weight: bold; }
+.crt .gap { color: #5b6a8a; }
+.crt .er { color: #fca5a5; }
+.crt .ok { color: #bef264; }
+.kbd { font-family: "DejaVu Sans Mono", Consolas, monospace; background: #f1f4f8; border: 1px solid #dde2ea; border-radius: 4px; padding: 0 4px; font-size: 13px; white-space: nowrap; }
+.yes { color: #15803d; font-weight: bold; }
+/* additions for these sheets, in the same style */
+td.n { font-weight: bold; white-space: nowrap; }
+td.id { font-family: "DejaVu Sans Mono", Consolas, monospace; font-size: 12.5px; color: #92400e; white-space: nowrap; width: 28px; }
+td.k { font-family: "DejaVu Sans Mono", Consolas, monospace; font-size: 13px; }
+pre { margin: 0; background: #f1f4f8; border: 1px solid #dde2ea; border-radius: 8px; padding: 6px 10px; font-family: "DejaVu Sans Mono", Consolas, monospace; font-size: 12px; line-height: 15px; white-space: pre; }
+pre.crt { border: 0; }
+.c { color: #7b8496; } .crt .c { color: #5b6a8a; }
+.kw { color: #7c3aed; font-weight: bold; } .ty { color: #0369a1; } .s { color: #b45309; }
+ol.rules { margin: 0; padding-left: 20px; } ol.rules li { margin: 0 0 2px 0; } ol.rules li::marker { color: var(--accent); font-weight: bold; }
+.flow { display: flex; align-items: center; gap: 4px; margin: 8px 0 6px; font-size: 12.5px; }
+.flow div { background: #f1f4f8; border: 1px solid #dde2ea; border-radius: 4px; padding: 3px 6px; text-align: center; }
+.flow i { color: var(--accent); font-style: normal; font-weight: bold; }
+.steps { display: flex; flex-direction: column; gap: 4px; }
+.step { display: flex; gap: 8px; align-items: flex-start; }
+.step .num { flex: 0 0 22px; height: 22px; border-radius: 11px; background: var(--accent); color: #fff; font-weight: bold; text-align: center; line-height: 22px; }
+.step .txt { padding-top: 2px; }
+.cells { display: flex; margin: 4px 0; font-family: "DejaVu Sans Mono", Consolas, monospace; font-size: 12px; }
+.cells span { border: 1px solid #c9d3e0; border-right: 0; padding: 2px 4px; background: #f1f4f8; min-width: 18px; text-align: center; }
+.cells span:last-child { border-right: 1px solid #c9d3e0; }
+.cells span.z { background: #fef3c7; color: #92400e; font-weight: bold; }
+.map { display: flex; flex-direction: column; gap: 3px; }
+.blk { display: flex; align-items: stretch; gap: 8px; }
+.blk .a { flex: 0 0 112px; font-family: "DejaVu Sans Mono", Consolas, monospace; font-size: 12px; text-align: right; color: var(--muted); padding-top: 5px; }
+.blk .b { flex: 1; border-radius: 5px; padding: 4px 9px; color: #fff; font-size: 13.5px; }
+.blk .b small { display: block; font-size: 12px; opacity: .92; }
+.rom { background: #475569; } .ramx { background: #94a3b8; } .prog { background: #15803d; } .heap { background: #4d9a62; }
+.fsb { background: #c2410c; } .ws { background: #0369a1; } .sv { background: #a16207; } .ser { background: #0f766e; } .stk { background: #7c3aed; } .zpg { background: #0f1b2d; }
+table.zp { table-layout: fixed; border-collapse: separate; border-spacing: 2px; font-size: 10px; text-align: center; }
+table.zp th { text-align: center; padding: 0; font-family: "DejaVu Sans Mono", Consolas, monospace; font-size: 10px; letter-spacing: 0; border: 0; }
+table.zp tr:first-child th:first-child { width: 24px; }
+table.zp td { border: 0; border-radius: 3px; padding: 1px; color: #fff; white-space: nowrap; overflow: hidden; height: 25px; line-height: 1.1; vertical-align: middle; }
+td.bios { background: #b91c1c; } td.scr { background: #e8908a; } td.par { background: #0f766e; } td.sys { background: #475569; }
+td.m { background: #7c3aed; } td.fsp { background: #ea8a3a; } td.fs { background: #c2410c; } td.free { background: #15803d; } td.io { background: #0f1b2d; }
+.legend, .key { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 6px; font-size: 12.5px; }
+.legend span::before, .key span::before { content: ""; display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 5px; vertical-align: -2px; background: var(--s); border: 1px solid #c9d3e0; }
+table.ops { table-layout: fixed; border-collapse: separate; border-spacing: 2px; }
+table.ops th { text-align: center; padding: 0; font-family: "DejaVu Sans Mono", Consolas, monospace; font-size: 10.5px; letter-spacing: 0; text-transform: none; border: 0; }
+table.ops tr th:first-child { width: 26px; }
+table.ops td { border: 1px solid #e2e8f0; border-radius: 3px; padding: 1px 2px; text-align: center; line-height: 1.12; background: #fff; }
+table.ops td b { display: block; font-size: 12.5px; }
+table.ops td i { display: block; font-style: normal; font-family: "DejaVu Sans Mono", Consolas, monospace; font-size: 10.5px; color: var(--muted); }
+table.ops td s { display: block; text-decoration: none; font-family: "DejaVu Sans Mono", Consolas, monospace; font-size: 10.5px; color: #92400e; }
+table.ops td.c { background: #dbeafe; border-color: #bfd4f5; }
+table.ops td.s { background: #fef3c7; border-color: #f2d68c; }
+table.ops td.u { background: #f1f4f8; color: #a0a9b8; } table.ops td.u b { font-weight: normal; } table.ops td.u s { color: #a0a9b8; }
+tr.g td { font-size: 11px; text-transform: uppercase; letter-spacing: 0.7px; color: var(--accent); font-weight: bold; padding-top: 4px; border-bottom: 1.5px solid var(--line); }
+td.fl { font-family: "DejaVu Sans Mono", Consolas, monospace; font-size: 12px; color: #b91c1c; white-space: nowrap; }
+.preg { display: flex; gap: 3px; margin: 2px 0 4px; }
+.preg div { flex: 1; text-align: center; border: 1px solid #dde2ea; background: #f1f4f8; border-radius: 4px; padding: 2px 0; font-family: "DejaVu Sans Mono", Consolas, monospace; font-weight: bold; font-size: 14px; }
+.preg div small { display: block; font-family: "Liberation Sans", Arial, sans-serif; font-weight: normal; font-size: 10.5px; color: var(--muted); }
+.wide { grid-column: span 2; }
+.note { margin-top: 4px; }
+pre + ul.rules, pre + ol.rules, table + ul.rules, table + ol.rules { margin-top: 5px; }
+table { font-size: 13.5px; } .note { font-size: 12.5px; }
+.row3 { display: grid; grid-template-columns: 1.15fr 1fr 1fr; gap: 12px; flex: 1; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>BIOS API <span>· quick reference</span></h1>
+    <div class="sub">Hopper 6502 SBC &middot; every system call of the new BIOS</div>
+  </div>
+  <div class="chips">
+    <div class="chip"><b>X</b> = call ID</div>
+    <div class="chip"><code>JMP [ZP.BIOSDISPATCH]</code> (0x22)</div>
+    <div class="chip"><b>C</b> set = success</div>
+    <div class="chip"><b>Y</b> always kept</div>
+    <div class="chip">error &rarr; <b>ZP.LastError</b> (0x01)</div>
+    <div class="chip">56 calls: <b>0x00 - 0x37</b></div>
+  </div>
+</header>
+<main>
+<div class="col">
+  <section class="panel">
+    <h2>Calling convention</h2>
+    <pre>unit Serial                  <span class="c">// Applets/System/Serial.asm</span>
+{
+    WriteChar()              <span class="c">// A = character</span>
+    {
+        LDX # SysCall.SerialWriteChar
+        JMP [ZP.BIOSDISPATCH] <span class="c">// BIOS RTS returns</span>
+    }                        <span class="c">// to WriteChar's caller</span>
+}
+
+LDA #'A'
+Serial.WriteChar();          <span class="c">// JSR to the wrapper</span></pre>
+    <div class="flow">
+      <div>your code</div><i>JSR&rarr;</i><div>wrapper<br><code>LDX # id</code></div><i>JMP [0x22]&rarr;</i><div>dispatcher</div><i>&rarr;</i><div>handler</div><i>RTS&rarr;</i><div>your code</div>
+    </div>
+    <div class="note">The 65C02 has no indirect <code>JSR</code>: always call through a wrapper.</div>
+  </section>
+
+  <section class="panel">
+    <h2>Registers and flags</h2>
+    <table class="tight">
+      <tr><th>Reg</th><th>Rule</th></tr>
+      <tr><td class="n">X</td><td>Call ID in. <b>Destroyed</b> by every call.</td></tr>
+      <tr><td class="n">A</td><td>8-bit input / result. Not kept (unless noted).</td></tr>
+      <tr><td class="n">Y</td><td><b>Kept</b> by every call (even when Y is an input).</td></tr>
+      <tr><td class="n">N, Z</td><td>Reflect A on return.</td></tr>
+      <tr><td class="n">C</td><td>Set = success / true. Clear = failure / false.</td></tr>
+      <tr><td class="n">LastError</td><td>Error code on failure; left alone on success.</td></tr>
+      <tr><td class="n">bad ID</td><td>Above 0x37: C clear, <code>InvalidSystemCall</code>.</td></tr>
+    </table>
+  </section>
+
+  <section class="panel">
+    <h2>Parameter registers <small>zero page</small></h2>
+    <table class="tight">
+      <tr><th>Name</th><th>Address</th><th>Holds</th></tr>
+      <tr><td class="n">ACC</td><td><code>0x10-0x11</code></td><td>16-bit (ACCL, ACCH)</td></tr>
+      <tr><td class="n">TOP</td><td><code>0x12-0x15</code></td><td>32-bit, LSB first (TOP0-TOP3)</td></tr>
+      <tr><td class="n">NEXT</td><td><code>0x16-0x19</code></td><td>32-bit, LSB first (NEXT0-NEXT3)</td></tr>
+      <tr><td class="n">IDX</td><td><code>0x1A-0x1B</code></td><td>pointer (IDXL, IDXH)</td></tr>
+      <tr><td class="n">IDY</td><td><code>0x1C-0x1D</code></td><td>pointer (IDYL, IDYH)</td></tr>
+      <tr><td class="n">STR</td><td><code>0x1E-0x1F</code></td><td>pointer to a null-terminated string</td></tr>
+      <tr><td class="n">SectorSource</td><td><code>0x42-0x43</code></td><td>FS0-FS1: data for AppendStream</td></tr>
+      <tr><td class="n">TransferLength</td><td><code>0x44-0x45</code></td><td>FS2-FS3: byte count in / out</td></tr>
+      <tr><td class="n">FileDataBuffer</td><td><code>0x0A00</code></td><td>256 bytes from NextStream</td></tr>
+    </table>
+    <div class="note">ACC, TOP, NEXT, IDX, IDY and <b>M0-M17</b> (0x30-0x41) may change in any call that does not say it keeps them.</div>
+  </section>
+
+  <section class="panel" style="flex:1">
+    <h2>Error codes <small>in ZP.LastError</small></h2>
+    <table class="tight">
+      <tr><th>Code</th><th>Name</th><th>Raised by</th></tr>
+      <tr><td class="id">0x01</td><td class="n">InvalidSystemCall</td><td>ID above 0x37</td></tr>
+      <tr><td class="id">0x10</td><td class="n">FileNotFound</td><td>StartLoad, Delete, FOpen "r", shell</td></tr>
+      <tr><td class="id">0x11</td><td class="n">FilenameExpected</td><td>empty name; DEL, HEX</td></tr>
+      <tr><td class="id">0x12</td><td class="n">FilenameTooLong</td><td>name over 13 chars</td></tr>
+      <tr><td class="id">0x13</td><td class="n">IllegalFilename</td><td>char not A-Z 0-9 .</td></tr>
+      <tr><td class="id">0x14</td><td class="n">DirectoryFull</td><td>new file, 32 in use</td></tr>
+      <tr><td class="id">0x15</td><td class="n">EEPROMFull</td><td>no free sector, or past 32767 B</td></tr>
+      <tr><td class="id">0x16</td><td class="n">EEPROMError</td><td>no chip, not formatted, no ACK</td></tr>
+      <tr><td class="id">0x20</td><td class="n">OutOfMemory</td><td>MemAllocate; program too big</td></tr>
+      <tr><td class="id">0x21</td><td class="n">HeapCorrupt</td><td>MemFree of a non-block</td></tr>
+      <tr><td class="id">0x30</td><td class="n">DivisionByZero</td><td>LongDiv, LongMod</td></tr>
+      <tr><td class="id">0x31</td><td class="n">NumericOverflow</td><td>pin above 15; FloatToLong</td></tr>
+    </table>
+    <div class="note">The shell prints the message after each command, then clears LastError. Other codes print as <code>ERROR xx</code>.</div>
+  </section>
+</div>
+
+<div class="col">
+  <section class="panel">
+    <h2>Memory <small>heap: after the program, to the top of RAM</small></h2>
+    <table class="tight">
+      <tr><th>ID</th><th>Call</th><th>In</th><th>Out</th></tr>
+      <tr><td class="id">00</td><td class="n">MemAllocate</td><td>ACC = size</td><td>IDX = pointer (0 = failed), C</td></tr>
+      <tr><td class="id">01</td><td class="n">MemFree</td><td>IDX = pointer</td><td>C (IDX = 0: no-op, C set)</td></tr>
+      <tr><td class="id">02</td><td class="n">MemAvailable</td><td>-</td><td>ACC = total free bytes</td></tr>
+      <tr><td class="id">03</td><td class="n">MemMaximum</td><td>-</td><td>ACC = largest block</td></tr>
+    </table>
+    <div class="note">Cleared to 0 &middot; first fit &middot; 2-byte header, rounded up to 8 &middot;
+      Allocate keeps ACC, IDY &middot; Free keeps IDX, IDY &middot; heap re-made after every command.</div>
+  </section>
+
+  <section class="panel">
+    <h2>File system <small>EEPROM, needs HASEEPROM</small></h2>
+    <table class="tight">
+      <tr><th>ID</th><th>Call</th><th>In</th><th>Out</th></tr>
+      <tr><td class="id">04</td><td class="n">FileExists</td><td>STR = name, A = 2 / 3</td><td>C = found</td></tr>
+      <tr><td class="id">05</td><td class="n">FileDelete</td><td>STR = name</td><td>C</td></tr>
+      <tr><td class="id">06</td><td class="n">FileDir</td><td>-</td><td>prints files + free space; C</td></tr>
+      <tr><td class="id">07</td><td class="n">FileStartSave</td><td>STR = name</td><td>C (replaces same name)</td></tr>
+      <tr><td class="id">08</td><td class="n">FileAppendStream</td><td>SectorSource, TransferLength</td><td>C (clear = full)</td></tr>
+      <tr><td class="id">09</td><td class="n">FileEndSave</td><td>A = 0x80 exec / 0x00 data</td><td>C</td></tr>
+      <tr><td class="id">0A</td><td class="n">FileStartLoad</td><td>STR = name, A = 2 / 3</td><td>C</td></tr>
+      <tr><td class="id">0B</td><td class="n">FileNextStream</td><td>-</td><td>C = data: up to 256 B in FileDataBuffer, count in TransferLength</td></tr>
+      <tr><td class="id">0C</td><td class="n">FileFormat</td><td>-</td><td>erases every file; C</td></tr>
+    </table>
+    <div class="note"><b>A = 2</b> FindFile (data) &middot; <b>A = 3</b> FindExecutable</div>
+    <div class="note"><b>Save:</b> StartSave &rarr; AppendStream &times; n &rarr; EndSave &nbsp; <b>Load:</b> StartLoad &rarr; NextStream until C clear</div>
+    <div class="note">Names 1-13 of A-Z 0-9 . (case-insensitive) &middot; 32 files &middot; max 32767 B &middot; one open file &middot; a failed save leaves the EEPROM as it was.</div>
+  </section>
+
+  <section class="panel">
+    <h2>Serial console</h2>
+    <table class="tight">
+      <tr><th>ID</th><th>Call</th><th>In</th><th>Out</th></tr>
+      <tr><td class="id">0D</td><td class="n">SerialWriteChar</td><td>A = char</td><td>keeps A</td></tr>
+      <tr><td class="id">0E</td><td class="n">SerialWaitForChar</td><td>-</td><td>A = char (waits); 0x03 = break</td></tr>
+      <tr><td class="id">0F</td><td class="n">SerialIsAvailable</td><td>-</td><td>C = char or break waiting</td></tr>
+      <tr><td class="id">10</td><td class="n">IsBreak</td><td>-</td><td>C = Ctrl+C / NMI seen; clears it</td></tr>
+    </table>
+    <div class="note">256-byte receive ring &middot; XOFF at 240 waiting, XON below 64 &middot; Ctrl+C and NMI set the break flag, never the buffer.</div>
+  </section>
+
+  <section class="panel">
+    <h2>Console output</h2>
+    <table class="tight">
+      <tr><th>ID</th><th>Call</th><th>In</th><th>Out</th></tr>
+      <tr><td class="id">11</td><td class="n">PrintString</td><td>STR (max 255 chars)</td><td>-</td></tr>
+      <tr><td class="id">12</td><td class="n">PrintChar</td><td>A = char</td><td>keeps A</td></tr>
+      <tr><td class="id">13</td><td class="n">PrintHex</td><td>A = byte</td><td>2 hex digits; keeps A</td></tr>
+      <tr><td class="id">14</td><td class="n">PrintNewLine</td><td>-</td><td>-</td></tr>
+      <tr><td class="id">15</td><td class="n">PrintSpace</td><td>-</td><td>-</td></tr>
+      <tr><td class="id">16</td><td class="n">PrintSpaces</td><td>Y = count</td><td>-</td></tr>
+    </table>
+  </section>
+
+  <section class="panel" style="flex:1">
+    <h2>Time <small>TICK0-TICK3 at 0x24-0x27, 1 ms</small></h2>
+    <table class="tight">
+      <tr><th>ID</th><th>Call</th><th>In</th><th>Out</th></tr>
+      <tr><td class="id">17</td><td class="n">TimeDelay</td><td>TOP = ms (32-bit)</td><td>returns after it; keeps TOP</td></tr>
+      <tr><td class="id">18</td><td class="n">TimeMillis</td><td>-</td><td>TOP = ms since reset</td></tr>
+      <tr><td class="id">19</td><td class="n">TimeSeconds</td><td>-</td><td>TOP = s since reset; keeps NEXT</td></tr>
+    </table>
+  </section>
+</div>
+
+<div class="col">
+  <section class="panel">
+    <h2>32-bit integers <small>signed, LSB first; TOP never changed</small></h2>
+    <table class="tight">
+      <tr><th>ID</th><th>Call</th><th>Result</th><th>ID</th><th>Call</th><th>Result</th></tr>
+      <tr><td class="id">1A</td><td class="n">LongAdd</td><td>NEXT += TOP</td><td class="id">20</td><td class="n">LongLT</td><td>C = NEXT &lt; TOP</td></tr>
+      <tr><td class="id">1B</td><td class="n">LongSub</td><td>NEXT -= TOP</td><td class="id">21</td><td class="n">LongGT</td><td>C = NEXT &gt; TOP</td></tr>
+      <tr><td class="id">1C</td><td class="n">LongMul</td><td>NEXT *= TOP</td><td class="id">22</td><td class="n">LongEQ</td><td>C = NEXT == TOP</td></tr>
+      <tr><td class="id">1D</td><td class="n">LongDiv</td><td>NEXT /= TOP</td><td class="id">23</td><td class="n">LongNE</td><td>C = NEXT != TOP</td></tr>
+      <tr><td class="id">1E</td><td class="n">LongMod</td><td>NEXT %= TOP</td><td class="id">24</td><td class="n">LongLE</td><td>C = NEXT &lt;= TOP</td></tr>
+      <tr><td class="id">1F</td><td class="n">LongPrint</td><td>prints TOP</td><td class="id">25</td><td class="n">LongGE</td><td>C = NEXT &gt;= TOP</td></tr>
+    </table>
+    <div class="note">Div truncates toward 0; TOP = 0 &rarr; DivisionByZero &middot; Mod: sign of NEXT.</div>
+  </section>
+
+  <section class="panel">
+    <h2>Floats <small>IEEE 754 single in NEXT, TOP; needs HASFLOAT</small></h2>
+    <table class="tight">
+      <tr><th>ID</th><th>Call</th><th>Result</th><th>ID</th><th>Call</th><th>Result</th></tr>
+      <tr><td class="id">29</td><td class="n">FloatAdd</td><td>NEXT += TOP</td><td class="id">2D</td><td class="n">FloatToLong</td><td>NEXT = (long)NEXT</td></tr>
+      <tr><td class="id">2A</td><td class="n">FloatSub</td><td>NEXT -= TOP</td><td class="id">2E</td><td class="n">FloatLT</td><td>C = NEXT &lt; TOP</td></tr>
+      <tr><td class="id">2B</td><td class="n">FloatMul</td><td>NEXT *= TOP</td><td class="id">2F</td><td class="n">FloatEQ</td><td>C = NEXT == TOP</td></tr>
+      <tr><td class="id">2C</td><td class="n">FloatDiv</td><td>NEXT /= TOP</td><td></td><td></td><td></td></tr>
+    </table>
+    <div class="note">x / 0 = infinity, 0 / 0 = NaN &middot; ToLong out of range &rarr; NumericOverflow.</div>
+  </section>
+
+  <section class="panel">
+    <h2>GPIO <small>VIA 65C22</small></h2>
+    <table class="tight">
+      <tr><th>ID</th><th>Call</th><th>In</th><th>Out</th></tr>
+      <tr><td class="id">26</td><td class="n">PinMode</td><td>A = pin, Y = 0 in / 1 out</td><td>C</td></tr>
+      <tr><td class="id">27</td><td class="n">PinRead</td><td>A = pin</td><td>A = 0 / 1, Z set = low</td></tr>
+      <tr><td class="id">28</td><td class="n">PinWrite</td><td>A = pin, Y = 0 low / 1 high</td><td>C</td></tr>
+    </table>
+    <div class="note">Pins 0-7 = port A, 8-15 = port B &middot; 8 = SCL, 9 = SDA (EEPROM) &middot; pin above 15 &rarr; NumericOverflow.</div>
+  </section>
+
+  <section class="panel">
+    <h2>C-style files <small>needs CFILES; one FILE* = 1</small></h2>
+    <table class="tight">
+      <tr><th>ID</th><th>Call</th><th>In</th><th>Out (TOP)</th></tr>
+      <tr><td class="id">30</td><td class="n">FOpen</td><td>STR = name, NEXT &rarr; "r" / "w"</td><td>1, or 0 = NULL</td></tr>
+      <tr><td class="id">31</td><td class="n">FClose</td><td>NEXT = FILE*</td><td>0, or -1</td></tr>
+      <tr><td class="id">32</td><td class="n">FGetC</td><td>NEXT = FILE*</td><td>0-255, or -1 = EOF</td></tr>
+      <tr><td class="id">33</td><td class="n">FRead</td><td>IDX buf, IDY size, ACC count, NEXT</td><td>bytes, or -1</td></tr>
+      <tr><td class="id">34</td><td class="n">FPutC</td><td>ACC = byte, NEXT = FILE*</td><td>byte, or -1</td></tr>
+      <tr><td class="id">35</td><td class="n">FWrite</td><td>IDX buf, IDY size, ACC count, NEXT</td><td>bytes, or -1</td></tr>
+    </table>
+    <div class="note">A name ending <code>.COM</code> opens as executable &middot; no System wrapper: CC's <code>C/Library.asm</code> emits these calls.</div>
+  </section>
+
+  <section class="panel">
+    <h2>Arguments <small>LineBuffer 0x0700</small></h2>
+    <table class="tight">
+      <tr><th>ID</th><th>Call</th><th>In</th><th>Out</th></tr>
+      <tr><td class="id">36</td><td class="n">ArgCount</td><td>-</td><td>A = count incl. command; C set</td></tr>
+      <tr><td class="id">37</td><td class="n">ArgGet</td><td>A = index (0 = command)</td><td>STR = argument; C clear if none</td></tr>
+    </table>
+  </section>
+
+  <section class="panel" style="flex:1">
+    <h2>Wrappers <small>Applets/System/*.asm: Unit.Method()</small></h2>
+    <table class="tight">
+      <tr><th>Unit</th><th>Methods (call = Unit + Method unless shown)</th></tr>
+      <tr><td class="n">Memory</td><td>Allocate Free Available Maximum <span class="c">(Mem...)</span></td></tr>
+      <tr><td class="n">File</td><td>Exists Delete Dir StartSave AppendStream EndSave StartLoad NextStream Format</td></tr>
+      <tr><td class="n">Serial</td><td>WriteChar WaitForChar IsAvailable IsBreak <span class="c">(Serial.IsBreak = IsBreak)</span></td></tr>
+      <tr><td class="n">Print</td><td>String Char Hex NewLine Space Spaces</td></tr>
+      <tr><td class="n">Time</td><td>Delay Millis Seconds</td></tr>
+      <tr><td class="n">Long</td><td>Add Sub Mul Div Mod Print LT GT EQ NE LE GE</td></tr>
+      <tr><td class="n">GPIO</td><td>PinMode PinRead PinWrite <span class="c">(&rarr; Pin...)</span></td></tr>
+      <tr><td class="n">Float</td><td>Add Sub Mul Div ToLong LT EQ, NE GE LE GT <span class="c">(from LT, EQ)</span></td></tr>
+      <tr><td class="n">Args</td><td>Count GetArg <span class="c">(&rarr; ArgCount, ArgGet)</span>, HasFilename</td></tr>
+    </table>
+  </section>
+</div>
+</main>
+<footer>
+  <span>The design: <span class="mono">Docs/API.md</span>, <span class="mono">Docs/Errors.md</span> · the code: <span class="mono">Interface/BIOSInterface.asm</span>, <span class="mono">BIOS/SysCalls.asm</span>, <span class="mono">Applets/System/*.asm</span></span>
+  <span>IDs as the <span class="mono">SysCall</span> enum sets them</span>
+</footer>
+</body>
+</html>

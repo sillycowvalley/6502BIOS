@@ -18,7 +18,7 @@ debugging Hopper Assembly for it.
 - A debugger with Visual Studio's keys: F5, F9, F10, F11, Shift+F11, Ctrl+F10, registers, call
   stack, memory and zero page.
 
-How to use it: [Docs/IDE.md](Docs/IDE.md).
+How to use it: [Docs/IDE.md](Docs/IDE.md). One-page quick-reference sheets: [Docs/Infographics](Docs/Infographics/README.md).
 
 ## Download
 
@@ -46,6 +46,7 @@ The tests run headless in Test Explorer (**Test → Run All Tests**).
 | `src/Hopper6502.Emu` | The emulator: 65C02, 6850 ACIA, 65C22 VIA, I2C EEPROM, the board |
 | `tests/` | xUnit tests for each project; `tests/TestData` holds the BIOS and applet sources |
 | `Docs/` | The [BIOS](Docs/README.md): API, memory map, shell, hardware, and the [assembler language](Docs/Assembler.md) |
+| `art/` | The icon, as hand-written SVG: `hopper-icon.svg` (large sizes), `hopper-small.svg` (24-48 px), `hopper-16.svg` (hand-placed 16 x 16); the app's `hopper.ico` and `hopper.png` are in `src/Hopper6502/Assets` |
 
 ## Licence
 
