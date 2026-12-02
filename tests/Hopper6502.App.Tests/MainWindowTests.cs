@@ -193,6 +193,25 @@ public class MainWindowTests
     }
 
     [AvaloniaFact]
+    public void TheListingLinksToTheSource()
+    {
+        string hello = HelloOnDisk();
+        var window = Open(RunMode.BiosApplet, hello);
+        window.ListingForTest();
+        Dispatcher.UIThread.RunJobs();
+        string listing = window.ListingText!;
+        Assert.Contains("IdeHello.Hopper()", listing);
+        var lines = listing.Split('\n');
+        int store = Array.FindIndex(lines, l => l.Contains("STA ZP.STRH", StringComparison.Ordinal)) + 1;
+        Assert.True(store > 0, listing);
+        window.GoToListingSource(store);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(17, window.ActiveEditor!.TextArea.Caret.Line);   // STA ZP.STRH in IdeHello.asm
+        Assert.Equal(hello, window.OpenPaths.Single(p => p != null));
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public void DarkMode()
     {
         string hello = HelloOnDisk();

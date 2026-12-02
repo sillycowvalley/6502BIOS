@@ -41,6 +41,7 @@ public partial class MainWindow : Window
         DarkModeMenu.IsChecked = settings.DarkMode;
         SaveHexMenu.IsChecked = settings.SaveHex;
         SaveBinMenu.IsChecked = settings.SaveBin;
+        SaveLstMenu.IsChecked = settings.SaveLst;
         FullSpeedMenu.IsChecked = settings.FullSpeed;
         RomModeMenu.IsChecked = settings.RunMode == RunMode.RomProgram;
         AppletModeMenu.IsChecked = settings.RunMode == RunMode.BiosApplet;
@@ -153,6 +154,7 @@ public partial class MainWindow : Window
             case Key.R when m == Ctrl: OnReload(sender, e); break;
             case Key.F4 when m == Ctrl: OnCloseTab(sender, e); break;
             case Key.G when m == Ctrl: OnGoToLine(sender, e); break;
+            case Key.L when m == Ctrl && !Terminal.IsFocused: OnListing(sender, e); break;
             case Key.H when m == Ctrl && !Terminal.IsFocused: OnReplace(sender, e); break;
             default: return;
         }
@@ -302,6 +304,9 @@ public partial class MainWindow : Window
     {
         if (FindDocument(path) is { } doc) ToggleBreakpoint(doc, line);
     }
+
+    /// <summary>View → Listing, for tests.</summary>
+    internal void ListingForTest() => OnListing(this, new RoutedEventArgs());
 
     /// <summary>The board's description in the status bar, for tests.</summary>
     internal string BoardDescription => BoardText.Text ?? "";

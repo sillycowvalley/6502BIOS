@@ -66,6 +66,9 @@
         <MenuItem Name="DarkModeMenu" Header="_Dark Mode" ToggleType="CheckBox" Click="OnDarkMode"
                   ToolTip.Tip="The dark version of the Windows 7 look" />
         <Separator />
+        <MenuItem Header="_Listing" InputGesture="Ctrl+L" Click="OnListing"
+                  ToolTip.Tip="The last build's listing in a tab: addresses, bytes and source lines; double-click a line to go to its source" />
+        <Separator />
         <MenuItem Header="_Clear Console" Click="OnClearConsole" />
         <MenuItem Header="Show _Next Statement" Click="OnShowNextStatement"
                   ToolTip.Tip="Scrolls to the line the program has stopped at" />
@@ -76,6 +79,8 @@
         <Separator />
         <MenuItem Name="SaveHexMenu" Header="Save ._hex on Build" ToggleType="CheckBox" Click="OnBuildOutputs"
                   ToolTip.Tip="Each build writes Name.hex (Intel HEX, what the BIOS HEX command takes) beside the program" />
+        <MenuItem Name="SaveLstMenu" Header="Save ._lst on Build" ToggleType="CheckBox" Click="OnBuildOutputs"
+                  ToolTip.Tip="Each build writes Name.lst (the listing: addresses, bytes and source lines) beside the program" />
         <MenuItem Name="SaveBinMenu" Header="Save ._bin on Build" ToggleType="CheckBox" Click="OnBuildOutputs"
                   ToolTip.Tip="Each build writes Name.bin (the image as bytes) beside the program" />
       </MenuItem>

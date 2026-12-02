@@ -54,6 +54,76 @@ public partial class MainWindow
     {
         Settings.SaveHex = SaveHexMenu.IsChecked;
         Settings.SaveBin = SaveBinMenu.IsChecked;
+        Settings.SaveLst = SaveLstMenu.IsChecked;
+    }
+
+    // ---- The listing ----
+
+    private TabItem? listingTab;
+    private AvaloniaEdit.TextEditor? listingEditor;
+
+    private void OnListing(object? sender, RoutedEventArgs e)
+    {
+        if (lastBuild == null && Build() == null) return;
+        ShowListing(activate: true);
+    }
+
+    /// <summary>Puts the last build's listing in its tab (made if need be), keeping the scroll position.</summary>
+    private void ShowListing(bool activate)
+    {
+        if (lastBuild == null) return;
+        if (listingTab == null)
+        {
+            listingEditor = new AvaloniaEdit.TextEditor
+            {
+                IsReadOnly = true,
+                ShowLineNumbers = false,
+                FontFamily = new Avalonia.Media.FontFamily("Cascadia Mono, Consolas, DejaVu Sans Mono, Menlo, monospace"),
+                FontSize = 13,
+                HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
+                VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
+            };
+            listingEditor.Bind(AvaloniaEdit.TextEditor.BackgroundProperty, listingEditor.GetResourceObservable("Win7ViewBack"));
+            listingEditor.Bind(AvaloniaEdit.TextEditor.ForegroundProperty, listingEditor.GetResourceObservable("Win7Text"));
+            listingEditor.TextArea.TextView.DoubleTapped += (_, _) => GoToListingSource();
+            listingTab = new TabItem { Content = new Border { Classes = { "view" }, Child = listingEditor } };
+            listingTab.PointerPressed += (_, e) =>
+            {
+                if (e.GetCurrentPoint(listingTab).Properties.IsMiddleButtonPressed) CloseListing();
+            };
+            ToolTip.SetTip(listingTab, "The last build's listing (read only). Double-click a line to go to its source.");
+            Tabs.Items.Add(listingTab);
+        }
+        string name = Path.GetFileNameWithoutExtension(lastProgram ?? "program");
+        listingTab.Header = $"{name}.lst";
+        double scroll = listingEditor!.TextArea.TextView.VerticalOffset;
+        listingEditor.Text = lastBuild.ToListing();
+        listingEditor.ScrollToVerticalOffset(scroll);
+        if (activate) Tabs.SelectedItem = listingTab;
+    }
+
+    private void CloseListing()
+    {
+        if (listingTab == null) return;
+        Tabs.Items.Remove(listingTab);
+        listingTab = null;
+        listingEditor = null;
+        if (Tabs.SelectedItem == null && documents.Count > 0) Tabs.SelectedItem = documents[0].Tab;
+    }
+
+    /// <summary>The listing's text, for tests.</summary>
+    internal string? ListingText => listingEditor?.Text;
+
+    /// <summary>Double-click in the listing: the source line of the address at the start of the line.</summary>
+    internal void GoToListingSource(int? lineNumber = null)
+    {
+        if (listingEditor == null || lastBuild == null) return;
+        int number = lineNumber ?? listingEditor.TextArea.Caret.Line;
+        string line = listingEditor.Document.GetText(listingEditor.Document.GetLineByNumber(number));
+        if (BuildService.ListingAddress(line) is not ushort address) return;
+        var source = lastBuild.LineAt(address);
+        if (source != null) GoTo(source.Path, source.Line, 1);
+        else SetStatus($"0x{address:X4} is data, not code from a source line.");
     }
 
     /// <summary>
@@ -101,7 +171,7 @@ public partial class MainWindow
         Report(BuildService.Summary(result, program));
         try
         {
-            foreach (string written in BuildService.WriteOutputs(result, program, Settings.SaveHex, Settings.SaveBin))
+            foreach (string written in BuildService.WriteOutputs(result, program, Settings.SaveHex, Settings.SaveBin, Settings.SaveLst))
                 Report($"Wrote {written}");
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -109,6 +179,7 @@ public partial class MainWindow
             Report($"Could not write the build output: {ex.Message}", MessageLevel.Warning);
         }
         RefreshBreakpointMarks();
+        if (listingTab != null) ShowListing(activate: false);
         return result;
     }
 
