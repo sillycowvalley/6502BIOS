@@ -17,6 +17,9 @@ it through `HopperSbc`.
 - **VIA**: ports, both timers and the interrupt flags; enough for the BIOS's 1 ms tick, GPIO and I2C.
 - **EEPROM**: 64 KB, 128-byte pages, starts erased (`0xFF`). `Eeprom.WriteCycleCycles` sets the
   write-cycle time (0 = instant, the default); during a write cycle the chip does not acknowledge.
+- **CompactFlash** (`CompactFlash`, a prototype for the next board, not wired into `HopperSbc`):
+  the eight True IDE task-file registers over a disk image of 512-byte sectors; IDENTIFY,
+  READ / WRITE SECTORS (LBA), SET FEATURES 8-bit mode. See [NextBoard.md](Research/NextBoard.md).
 - **Time** is counted in CPU cycles at `ClockHz` (8 MHz by default). Nothing is tied to wall-clock
   time: the caller decides how fast to run it.
 
