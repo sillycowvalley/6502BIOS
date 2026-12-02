@@ -9,12 +9,18 @@ public enum DocBlockKind { Heading1, Heading2, Heading3, Paragraph, Code, Table,
 public sealed record DocBlock(DocBlockKind Kind, string Text, IReadOnlyList<IReadOnlyList<string>>? Rows = null);
 
 /// <summary>
-/// Help → Quick Reference: Docs/Assembler.md and Docs/API.md as simple blocks (the Markdown the
+/// Help → Quick Reference: the pages in <see cref="Pages"/> as simple blocks (the Markdown the
 /// docs use: headings, paragraphs, fenced code, tables, bullets), and the entry for a word for
-/// F1 (a system call, a keyword or a mnemonic). UI-free.
+/// F1 (a system call, a keyword, a mnemonic or a shell command). UI-free.
 /// </summary>
 public static partial class QuickReference
 {
+    /// <summary>
+    /// The files in Docs/ the Quick Reference shows, in order: the language, the system calls
+    /// and the BIOS shell's console commands.
+    /// </summary>
+    public static readonly string[] Pages = { "Assembler.md", "API.md", "Shell.md" };
+
     /// <summary>Splits Markdown into blocks; paragraphs are joined lines.</summary>
     public static List<DocBlock> Parse(string markdown)
     {

@@ -201,14 +201,14 @@ public partial class MainWindow : Window
         if (quickReference == null)
         {
             var pages = new List<(string, string)>();
-            foreach (string name in new[] { "Assembler.md", "API.md" })
+            foreach (string name in QuickReference.Pages)
             {
                 string? path = FindDoc(name);
                 if (path != null) pages.Add((name, File.ReadAllText(path)));
             }
             if (pages.Count == 0)
             {
-                Report("Docs/Assembler.md and Docs/API.md were not found above the IDE's folder.", MessageLevel.Warning);
+                Report("The Quick Reference pages (Docs/Assembler.md, API.md, Shell.md) were not found above the IDE's folder.", MessageLevel.Warning);
                 return null;
             }
             quickReference = new QuickReferenceWindow(pages);

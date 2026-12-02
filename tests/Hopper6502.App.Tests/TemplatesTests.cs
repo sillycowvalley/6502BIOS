@@ -87,8 +87,7 @@ public class TemplatesTests
 public class QuickReferenceTests
 {
     private static List<DocBlock> Docs() =>
-        QuickReference.Parse(File.ReadAllText(Path.Combine(TestPaths.Root, "Docs", "Assembler.md")))
-            .Concat(QuickReference.Parse(File.ReadAllText(Path.Combine(TestPaths.Root, "Docs", "API.md")))).ToList();
+        QuickReference.Pages.SelectMany(n => QuickReference.Parse(File.ReadAllText(Path.Combine(TestPaths.Root, "Docs", n)))).ToList();
 
     [Fact]
     public void ParsesTheBlocks()
@@ -118,14 +117,27 @@ public class QuickReferenceTests
         Assert.Equal(-1, QuickReference.Find(blocks, "NoSuchThingAtAll"));
     }
 
+    [Fact]
+    public void ShowsTheShellCommands()
+    {
+        var blocks = Docs();
+        Assert.Contains(blocks, b => b.Kind == DocBlockKind.Heading2 && b.Text == "Built-in commands");
+        int dir = QuickReference.Find(blocks, "DIR");
+        Assert.True(dir >= 0);
+        Assert.Contains(blocks[dir].Rows!, r => r[0] == "`DIR`" && r[1].StartsWith("List files", StringComparison.Ordinal));
+        foreach (string command in new[] { "DEL name", "HEX name", "MEM", "FORMAT", "CLS", "EXIT" })
+            Assert.Contains(blocks[dir].Rows!, r => r[0] == $"`{command}`");
+    }
+
     [AvaloniaFact]
     public void TheWindowShowsTheDocs()
     {
-        var pages = new[] { "Assembler.md", "API.md" }.Select(n => (n, File.ReadAllText(Path.Combine(TestPaths.Root, "Docs", n))));
+        var pages = QuickReference.Pages.Select(n => (n, File.ReadAllText(Path.Combine(TestPaths.Root, "Docs", n))));
         var window = new QuickReferenceWindow(pages);
         window.Show();
         Dispatcher.UIThread.RunJobs();
         Assert.True(window.Find("FOpen"));
+        Assert.True(window.Find("FORMAT"));
         Assert.True(window.ShownBlock >= 0);
         Assert.False(window.Find("NoSuchThingAtAll"));
         window.Find("if");
