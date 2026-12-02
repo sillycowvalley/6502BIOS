@@ -373,10 +373,9 @@ Serial.WriteChar();          <span class="c">// JSR to the wrapper</span></pre>
       <tr><td class="n">Time</td><td>Delay Millis Seconds</td></tr>
       <tr><td class="n">Long</td><td>Add Sub Mul Div Mod Print LT GT EQ NE LE GE</td></tr>
       <tr><td class="n">GPIO</td><td>PinMode PinRead PinWrite <span class="c">(&rarr; Pin...)</span></td></tr>
-      <tr><td class="n">Float</td><td>Add Sub Mul Div ToLong LT EQ</td></tr>
+      <tr><td class="n">Float</td><td>Add Sub Mul Div ToLong LT EQ, NE GE LE GT <span class="c">(from LT, EQ)</span></td></tr>
       <tr><td class="n">Args</td><td>Count GetArg <span class="c">(&rarr; ArgCount, ArgGet)</span>, HasFilename</td></tr>
     </table>
-    <div class="note">Float.NE / GE / LE / GT use <code>JSR [ZP.BIOSDISPATCH]</code>, which the assembler rejects (open issue).</div>
   </section>
 </div>
 </main>
