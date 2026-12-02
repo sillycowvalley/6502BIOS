@@ -542,7 +542,7 @@ public partial class MainWindow
     /// <summary>Keeps breakpoints on their lines when lines are added or removed above them.</summary>
     private void ShiftBreakpoints(SourceDocument doc, AvaloniaEdit.Document.DocumentChangeEventArgs e)
     {
-        if (doc.Path == null || !Settings.Breakpoints.TryGetValue(doc.Path, out var lines) || lines.Count == 0) return;
+        if (doc.Loading || doc.Path == null || !Settings.Breakpoints.TryGetValue(doc.Path, out var lines) || lines.Count == 0) return;
         int added = e.InsertedText.Text.Count(c => c == '\n');
         int removed = e.RemovedText.Text.Count(c => c == '\n');
         if (added == removed) return;

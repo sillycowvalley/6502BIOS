@@ -19,8 +19,13 @@ serial console. It follows the design of the maintainer's Wren IDE (github.com/s
   returns an `AssemblyResult` (memory image, messages, line map, methods, symbols, Intel HEX).
 - `src/Hopper6502.Emu`: the emulator (UI-free): `Cpu65C02`, `Acia6850`, `Via65C22`, `I2cBus`,
   `Eeprom24AA512`, and `HopperSbc` (the whole board).
-- `src/Hopper6502`: the Avalonia app (to be written).
-- `tests/Hopper6502.*.Tests`: one xUnit project per library, all headless.
+- `src/Hopper6502`: the Avalonia app. UI-free parts in `Core/` (settings, highlighting classifier,
+  terminal model, build service, Go To Definition, applet upload, debug map and stepping, and
+  `EmulatorSession`, the only class that touches `HopperSbc`); the window is `MainWindow` (split
+  into `.Files.cs` and `.Debug.cs`). Usage is in `Docs/IDE.md`.
+- `tests/Hopper6502.*.Tests`: one xUnit project per library, all headless. `Hopper6502.App.Tests`
+  uses Avalonia.Headless with Skia, so its window tests also save screenshots (to
+  `bin/.../screenshots`, or the folder in `HOPPER6502_SCREENSHOTS`).
 - `tests/TestData`: the existing BIOS (`Kernel/`) and applet (`Applets/`) sources from the Hopper
   repository, for testing only. They stay under `tests/`.
 - `Docs/`: the BIOS API, memory map, hardware, shell and assembler language (`Docs/Assembler.md`).

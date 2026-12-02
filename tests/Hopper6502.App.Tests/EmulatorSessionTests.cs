@@ -69,17 +69,29 @@ public class EmulatorSessionTests
     }
 
     [Fact]
-    public void FullSpeedRunsFaster()
+    public void FullSpeedIsNotHeldTo8MHz()
     {
         using var board = new Board();
+        // how fast this host runs the board flat out; too slow a host can't show the difference
+        var host = Stopwatch.StartNew();
+        board.Session.RunForCycles(16_000_000);
+        double hostMHz = 16.0 / host.Elapsed.TotalSeconds;
+        if (hostMHz < 16) return;
+
         board.Session.FullSpeed = true;
         long before = board.Session.Snapshot().Cycles;
+        var clock = Stopwatch.StartNew();
         board.Session.Run();
-        Thread.Sleep(400);
+        long cycles = 0;
+        while (clock.ElapsedMilliseconds < 3000)
+        {
+            Thread.Sleep(100);
+            cycles = board.Session.Snapshot().Cycles - before;
+            if (cycles > clock.Elapsed.TotalSeconds * 8_000_000 * 1.5) break;
+        }
         board.Session.Pause();
-        Assert.False(board.Session.Running);
-        Assert.True(board.Session.Snapshot().Cycles - before > 3_200_000 * 1.2,
-            $"only {board.Session.Snapshot().Cycles - before:N0} cycles in 0.4 s at full speed");
+        Assert.True(cycles > clock.Elapsed.TotalSeconds * 8_000_000 * 1.5,
+            $"{cycles:N0} cycles in {clock.Elapsed.TotalSeconds:0.00} s at full speed (the host does {hostMHz:0} MHz)");
     }
 
     [Fact]

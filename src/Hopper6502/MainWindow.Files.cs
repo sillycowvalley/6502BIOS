@@ -367,7 +367,15 @@ public partial class MainWindow
         var caret = doc.Editor.TextArea.Caret.Offset;
         double scroll = doc.Editor.TextArea.TextView.VerticalOffset;
         doc.SavedText = text;
-        doc.Editor.Document.Text = text;
+        doc.Loading = true;
+        try
+        {
+            doc.Editor.Document.Text = text;
+        }
+        finally
+        {
+            doc.Loading = false;
+        }
         doc.Editor.Document.UndoStack.ClearAll();
         doc.Editor.TextArea.Caret.Offset = Math.Min(caret, text.Length);
         doc.Editor.ScrollToVerticalOffset(scroll);

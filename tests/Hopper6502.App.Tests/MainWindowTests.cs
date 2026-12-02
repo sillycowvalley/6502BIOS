@@ -155,6 +155,54 @@ public class MainWindowTests
     }
 
     [AvaloniaFact]
+    public void BreakpointsFollowEditsAndFilesSavedElsewhereReload()
+    {
+        string folder = TestPaths.TempFolder();
+        string path = Path.Combine(folder, "Tiny.asm");
+        string text = "program Tiny\n{\n    #define ROM_8K\n    Hopper()\n    {\n        LDA #1\n        STA 0x10\n    }\n}\n";
+        File.WriteAllText(path, text);
+        var window = Open(RunMode.RomProgram, path);
+        window.ToggleBreakpointForTest(path, 7);
+        Assert.Equal(new[] { 7 }, SavedSettings.Current.Breakpoints[path]);
+
+        // two lines typed above it: it moves down with its line
+        window.ActiveEditor!.Document.Insert(0, "// one\n// two\n");
+        Assert.Equal(new[] { 9 }, SavedSettings.Current.Breakpoints[path]);
+        window.ActiveEditor.Undo();
+        Assert.Equal(new[] { 7 }, SavedSettings.Current.Breakpoints[path]);
+
+        // another editor saves the file: the IDE takes the new text, and the breakpoint keeps its line
+        string changed = text.Replace("LDA #1", "LDA #2");
+        File.WriteAllText(path, changed);
+        Pump(window, () => window.ActiveEditor.Text == changed, 10000);
+        Assert.Equal(new[] { 7 }, SavedSettings.Current.Breakpoints[path]);
+        Assert.Contains(window.Messages, m => m.Text.Contains("reloaded"));
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void DarkMode()
+    {
+        string hello = HelloOnDisk();
+        var window = Open(RunMode.BiosApplet, hello);
+        try
+        {
+            window.SetDarkMode(true);
+            window.ToggleBreakpointForTest(hello, TestPaths.HelloDexLine);
+            Assert.True(window.Start(debugging: true));
+            Pump(window, () => window.Mode == MainWindow.DebugMode.Paused);
+            Assert.Equal(TestPaths.HelloDexLine, window.CurrentLine?.Line);
+            Screenshot(window, "dark");
+        }
+        finally
+        {
+            window.SetDarkMode(false);
+            window.StopSession();
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
     public void TheEditAppletDrawsInTheConsole()
     {
         var window = Open(RunMode.BiosApplet, TestPaths.TestData("Applets/Editor/edit.asm"));

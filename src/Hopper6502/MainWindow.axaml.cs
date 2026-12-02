@@ -165,9 +165,13 @@ public partial class MainWindow : Window
 
     private void OnExit(object? sender, RoutedEventArgs e) => Close();
 
-    private void OnDarkMode(object? sender, RoutedEventArgs e)
+    private void OnDarkMode(object? sender, RoutedEventArgs e) => SetDarkMode(DarkModeMenu.IsChecked);
+
+    /// <summary>View → Dark Mode.</summary>
+    internal void SetDarkMode(bool dark)
     {
-        Settings.DarkMode = DarkModeMenu.IsChecked;
+        Settings.DarkMode = dark;
+        DarkModeMenu.IsChecked = dark;
         if (Application.Current != null)
             Application.Current.RequestedThemeVariant = Settings.DarkMode ? ThemeVariant.Dark : ThemeVariant.Light;
         foreach (var doc in documents) ApplyColours(doc);

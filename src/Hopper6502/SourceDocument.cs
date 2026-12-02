@@ -37,6 +37,9 @@ internal sealed class SourceDocument
     /// <summary>The program this unit was opened from (for building when the unit is active).</summary>
     public string? OwnerProgram { get; set; }
 
+    /// <summary>True while the text is replaced from disk: breakpoints keep their line numbers.</summary>
+    public bool Loading { get; set; }
+
     /// <summary>A number for "Untitled" documents.</summary>
     public int UntitledNumber { get; set; }
 
