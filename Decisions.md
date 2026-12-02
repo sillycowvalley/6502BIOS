@@ -4,9 +4,9 @@ Decisions made while the maintainer was away, to approve or reverse. Each says w
 decided, why, and how hard it is to undo. Once approved, the decision moves into CLAUDE.md
 or the docs and leaves this list.
 
-## Status at 11:25 UTC (check-in)
+## Status at 11:30 UTC
 
-- **ide-foundation** (all tests pass: 475): assembler (smaller output than Hopper's toolchain), emulator (passes Klaus Dormann's 6502 and 65C02 tests), the Avalonia IDE (editor, build, console, debugger, listing, Board Files, applet upload, Copy File to Board, release/CI workflows).
+- **ide-foundation** (all tests pass: 481): assembler (smaller output than Hopper's toolchain), emulator (passes Klaus Dormann's 6502 and 65C02 tests), the Avalonia IDE (editor, build, console, debugger, listing, profiler, Board Files, applet upload, Copy File to Board, release/CI workflows).
 - **Goal 1 met**: every applet in Applets/ builds in the IDE and runs on the emulated board under the new BIOS (EDIT edits and saves; CC compiles and runs every C sample; VASM + VM run the VM samples; the C and VM tools work; dot and NRL run).
 - **New BIOS** (`BIOS/`): 6.6 KB in an 8K ROM at 0xE000, plain 65C02, floats and C file calls included. The IDE uses it by default.
 - **Speed, old BIOS vs new** (emulated cycles at 8 MHz, tests/Hopper6502.Integration.Tests/BenchmarkTests):
@@ -23,7 +23,7 @@ or the docs and leaves this list.
   | run HELLO | 805,602 | 302,214 | −62% |
   | HEX CC (serial-bound) | 91,599,608 | 91,340,380 | 0% |
 
-- **Running**: app session (profiler). BIOS-side speed work has reached diminishing returns (saves are bound by the EEPROM's 5 ms page writes, loads by bit-banged I2C reads); next is applet-side speed. The emulator and assembler sessions are finished.
+- **Running**: app session (applet tests on both BIOSes, templates, help). BIOS-side speed work has reached diminishing returns (saves are bound by the EEPROM's 5 ms page writes, loads by bit-banged I2C reads); next is applet-side speed. The emulator and assembler sessions are finished.
 
 ## Process
 
@@ -79,3 +79,4 @@ Decisions made during the night are added below.
 | O20 | Merged the app session's support for both EEPROM layouts (Board Files detects the new BIOS's "HF1" layout or the old one) and an uploader that works with both BIOSes (the new BIOS's HEX command prints nothing until done, so the IDE deletes any old copy first and judges success from the prompt). | The IDE must work with the new BIOS, its default. | Revert the merge. |
 | O21 | Merged the BIOS session's benchmarks (now run on both BIOSes) and a fix: HEX over an existing file failed with ILLEGAL FILENAME after the Y/N question. The new BIOS's HEX now prints "SEND HEX:" when ready. Its MEM says "BYTES FREE". | Correctness done; speed measured (table above). | Revert the merge. |
 | O22 | Merged the BIOS's last speed chunk (unrolled EEPROM byte writes −4.7% on saves; a fast 32-bit divide for divisors < 256, DIR −19%). BIOS 6,859 bytes. The I2C clock-high time is ≥ 1.1 µs everywhere (24AA512 needs 0.6 µs). BIOS speed work stops here; the BIOS session moves on to making the applets themselves faster (VM interpreter, CC), measured the same way. | Further BIOS gains need more ROM; the applets are where the remaining time goes. | - |
+| O23 | Merged the profiler (Debug → Profile: cycles and calls per method, inlined code shown as "X (inlined in Y)", 10–20% emulator overhead). Next for the app session, then it stops: run the applet workflow tests on both BIOSes; File → New Applet / New ROM Program templates; a Help → Quick Reference window (language summary and system calls, from Docs/). | Makes the IDE usable for writing new applets, which is the point once the old ones run. | - |
