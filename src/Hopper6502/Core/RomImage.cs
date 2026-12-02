@@ -69,6 +69,19 @@ public sealed class RomImage
         return null;
     }
 
+    /// <summary>A file of the repository's Applets folder (Applets/Tools/receive.asm, say) found above a folder, or null.</summary>
+    public static string? FindApplet(string relative, string? startFolder = null)
+    {
+        var dir = new DirectoryInfo(startFolder ?? AppContext.BaseDirectory);
+        while (dir != null)
+        {
+            string candidate = Path.Combine(dir.FullName, "Applets", relative);
+            if (File.Exists(candidate)) return candidate;
+            dir = dir.Parent;
+        }
+        return null;
+    }
+
     /// <summary>
     /// Reads Intel HEX (data and end records) into one image from its lowest address to 0xFFFF,
     /// gaps filled with 0xFF. Throws <see cref="InvalidDataException"/> on a bad record.

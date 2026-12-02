@@ -100,6 +100,8 @@
           <MenuItem Name="AppletModeMenu" Header="BIOS _applet" ToggleType="Radio" GroupName="runmode" Click="OnRunModeChanged"
                     ToolTip.Tip="The program is an applet: the BIOS boots, the applet is uploaded with HEX NAME and run by name" />
         </MenuItem>
+        <MenuItem Header="Applet Ar_guments…" Click="OnAppletArguments"
+                  ToolTip.Tip="What is typed after the applet's name to run it, such as HELLO for VM HELLO" />
         <MenuItem Header="RA_M">
           <MenuItem Name="RamAutoMenu" Header="_Automatic (from where the ROM starts)" ToggleType="Radio" GroupName="ram" Click="OnRamChanged"
                     ToolTip.Tip="As the board's CPLD images: ROM at 0xE000 gives 56K, at 0xC000 48K, else 32K" />
@@ -118,6 +120,9 @@
         <MenuItem Header="_BIOS for Applets…" Click="OnChooseBios"
                   ToolTip.Tip="The BIOS that runs applets: a Hopper Assembly program (.asm) or an Intel HEX image (.hex)" />
         <MenuItem Header="Use the _Repository BIOS" Click="OnDefaultBios" ToolTip.Tip="BIOS/BIOS.asm when it is there, else tests/TestData/Kernel/BIOS.asm" />
+        <Separator />
+        <MenuItem Name="CopyToBoardMenu" Header="_Copy File to Board…" Click="OnCopyFileToBoard"
+                  ToolTip.Tip="Saves a file from this PC on the emulated EEPROM (a C source for CC, a VM program …), through the BIOS" />
         <Separator />
         <MenuItem Header="_EEPROM Image File…" Click="OnChooseEeprom"
                   ToolTip.Tip="The file the emulated 24AA512 is kept in between runs, so its files persist" />
