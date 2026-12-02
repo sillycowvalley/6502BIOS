@@ -162,20 +162,20 @@ unit Long
         if (MI)
         {
             LDX # ZP.M0
-            negate();
+            Negate();
         }
         LDA ZP.M7
         if (MI)
         {
             LDX # ZP.M4
-            negate();
+            Negate();
         }
         DivideUnsigned();
         SEC
     }
 
-    // negates the 32-bit value at zero page address X (X ends 4 higher)
-    negate()
+    // negates the 32-bit value at zero page address X (X ends 4 higher). Uses Y.
+    Negate()
     {
         SEC
         LDY #4
@@ -199,7 +199,7 @@ unit Long
         if (MI)
         {
             LDX # ZP.M0
-            negate();
+            Negate();
         }
         LDX #3
         loop
@@ -221,7 +221,7 @@ unit Long
         if (MI)
         {
             LDX # ZP.M8
-            negate();
+            Negate();
         }
         LDX #3
         loop
@@ -251,7 +251,7 @@ unit Long
             LDA #'-'
             Serial.WriteChar();
             LDX # ZP.M0
-            negate();
+            Negate();
         }
         LDY #0
         loop

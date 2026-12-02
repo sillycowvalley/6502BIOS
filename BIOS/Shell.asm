@@ -30,6 +30,11 @@ unit Shell
             LDA ZP.ArgLength
             if (Z) { continue; }
             command();
+            // whatever ran (or failed half way through loading), the heap and files start afresh
+            LDA #(Address.UserMemory / 256)
+            STA ZP.HEAPSTART
+            Heap.Initialize();
+            CFile.Initialize();
             LDA ZP.LastError
             if (NZ)
             {
@@ -490,10 +495,6 @@ unit Shell
         callProgram();
         CLD
         CLI
-        LDA #(Address.UserMemory / 256)
-        STA ZP.HEAPSTART
-        Heap.Initialize();
-        CFile.Initialize();
     }
 
     callProgram()

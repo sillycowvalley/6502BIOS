@@ -212,7 +212,6 @@ public class SysCallTests
     {
         var m = WithSysTest();
         Assert.Equal("I OK\n", Run(m, "SYSTEST INVALID"));
-        Assert.Equal("001\n", Run(m, "SYSTEST FLOAT"));            // no floats in this build
     }
 
     [Fact]

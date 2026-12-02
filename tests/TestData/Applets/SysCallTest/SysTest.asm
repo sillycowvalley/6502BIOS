@@ -15,6 +15,8 @@ program SysTest
     // SYSTEST INVALID    : invalid call IDs
     // SYSTEST REGS       : Y is preserved by every call
     // SYSTEST FILL name n: saves n sectors (n * 256 bytes) as name with AppendStream
+    // SYSTEST FLOAT      : for each pair of floats in FLOATS.DAT prints
+    //                      ADD SUB MUL DIV TOLONG(first) LT EQ
 
     #define CPU_65C02
 
@@ -92,6 +94,7 @@ program SysTest
     const string nameMissing = "MISSING.TXT";
     const string nameEmpty  = "EMPTY.DAT";
     const string nameBig    = "BIG.DAT";
+    const string nameFloats = "FLOATS.DAT";
     const string msgOk      = " OK";
     const string msgBad     = " BAD ";
 
@@ -103,6 +106,15 @@ program SysTest
     fputc()  { LDX # SysCall.FPutC   JMP [ZP.BIOSDISPATCH] }
     fwrite() { LDX # SysCall.FWrite  JMP [ZP.BIOSDISPATCH] }
     callX()  { JMP [ZP.BIOSDISPATCH] }
+
+    // ---- float call wrappers (System/Float.asm in the test data does not assemble) ----
+    fadd()    { LDX # SysCall.FloatAdd    JMP [ZP.BIOSDISPATCH] }
+    fsub()    { LDX # SysCall.FloatSub    JMP [ZP.BIOSDISPATCH] }
+    fmul()    { LDX # SysCall.FloatMul    JMP [ZP.BIOSDISPATCH] }
+    fdiv()    { LDX # SysCall.FloatDiv    JMP [ZP.BIOSDISPATCH] }
+    ftolong() { LDX # SysCall.FloatToLong JMP [ZP.BIOSDISPATCH] }
+    flt()     { LDX # SysCall.FloatLT     JMP [ZP.BIOSDISPATCH] }
+    feq()     { LDX # SysCall.FloatEQ     JMP [ZP.BIOSDISPATCH] }
 
     // ---- helpers ----
     printAY()
@@ -1036,7 +1048,9 @@ program SysTest
         }
         LDA #0
         File.EndSave();
+        PHP                         // Print.Char does not keep C
         LDA #'W' Print.Char();
+        PLP
         printC();
         Print.NewLine();
     }
@@ -1094,17 +1108,64 @@ program SysTest
         if (Z) { ok(); }
     }
 
-    // FloatAdd: C clear with InvalidSystemCall when floats are not built in
-    floatCheck()
+    // loads the pair at 0x0400 into NEXT and TOP
+    loadFloats()
     {
-        STZ ZP.LastError
-        LDX # SysCall.FloatAdd
-        callX();
-        printC();
-        LDA ZP.LastError
-        Print.Hex();
-        Print.NewLine();
-        STZ ZP.LastError
+        LDX #3
+        loop
+        {
+            LDA table, X
+            STA ZP.NEXT0, X
+            LDA table + 4, X
+            STA ZP.TOP0, X
+            DEX
+            if (MI) { break; }
+        }
+    }
+
+    floatTest()
+    {
+        LDA #(nameFloats % 256) LDY #(nameFloats / 256) setName();
+        LDA #(modeR % 256) LDY #(modeR / 256) setMode();
+        fopen();
+        LDA ZP.TOP0
+        if (Z) { LDA #130 bad(); return; }
+        loop
+        {
+            fileOne();
+            LDA #(table % 256)
+            STA ZP.IDXL
+            LDA #(table / 256)
+            STA ZP.IDXH
+            LDA #8
+            STA ZP.IDYL
+            STZ ZP.IDYH
+            LDA #1
+            STA ZP.ACCL
+            STZ ZP.ACCH
+            fread();
+            LDA ZP.TOP0
+            CMP #8
+            if (NZ) { break; }
+            loadFloats(); fadd(); LDX # ZP.NEXT printLong(); Print.Space();
+            loadFloats(); fsub(); LDX # ZP.NEXT printLong(); Print.Space();
+            loadFloats(); fmul(); LDX # ZP.NEXT printLong(); Print.Space();
+            loadFloats(); fdiv(); LDX # ZP.NEXT printLong(); Print.Space();
+            loadFloats(); STZ ZP.LastError ftolong();
+            if (C) { LDX # ZP.NEXT printLong(); }
+            else
+            {
+                LDY #8
+                loop { LDA #'-' Print.Char(); DEY if (Z) { break; } }
+            }
+            STZ ZP.LastError
+            Print.Space();
+            loadFloats(); flt(); printC();
+            loadFloats(); feq(); printC();
+            Print.NewLine();
+        }
+        fileOne();
+        fclose();
     }
 
     // ---- REGS ----
@@ -1193,7 +1254,7 @@ program SysTest
             case 'K': { keys(); }
             case 'I': { invalid(); }
             case 'R': { regs(); }
-            case 'F': { INY LDA [ZP.STR], Y CMP #'I' if (Z) { fill(); } else { floatCheck(); } }
+            case 'F': { INY LDA [ZP.STR], Y CMP #'I' if (Z) { fill(); } else { floatTest(); } }
             default:  { showArgs(); }
         }
     }

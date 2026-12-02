@@ -8,6 +8,7 @@ program BIOS
     #define HOPPER_BIOS
     #define HASEEPROM
     #define CFILES
+    #define HASFLOAT
 
     uses "ZeroPage"
     uses "MemoryMap"
@@ -16,6 +17,9 @@ program BIOS
     uses "Print"
     uses "Time"
     uses "Long"
+#ifdef HASFLOAT
+    uses "Float"
+#endif
     uses "GPIO"
     uses "Heap"
     uses "EEPROM"
