@@ -54,6 +54,7 @@ Ctrl-C or the NMI button sets the break flag, which programs poll with `IsBreak`
 
 ## HEX upload notes
 
+- When it is ready the shell prints `SEND HEX:`; then paste the file.
 - Data records (type `00`) are saved; the end record (type `01`) finishes the file;
   other record types are ignored.
 - Data records must be contiguous and start at `0x0B00` (as the assembler writes them).

@@ -84,7 +84,7 @@ public class BenchmarkTests
         string hex = Builds.Applet("SysCallTest/SysTest.asm").ToIntelHex();
         m.Mark();
         m.Type("HEX SYSTEST\r");
-        m.WaitFor("HEX SYSTEST\n");
+        m.WaitFor("SEND HEX:\n");
         long start = m.LastMatchCycle;
         m.Type(hex);
         m.WaitFor("> ", 2_000_000_000);
