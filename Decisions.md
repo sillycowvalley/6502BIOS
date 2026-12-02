@@ -4,6 +4,13 @@ Decisions made while the maintainer was away, to approve or reverse. Each says w
 decided, why, and how hard it is to undo. Once approved, the decision moves into CLAUDE.md
 or the docs and leaves this list.
 
+## Status at 11:05 UTC
+
+- **ide-foundation** (all tests pass: 380): assembler (smaller output than Hopper's toolchain), emulator (passes Klaus Dormann's 6502 and 65C02 tests), the Avalonia IDE (editor, build, console, debugger, applet upload, Copy File to Board, release/CI workflows).
+- **Applets in the IDE** (old BIOS for now): EDIT edits and saves; CC compiles and runs every C sample; VASM + VM assemble and run the VM samples; dot and NRL start.
+- **New BIOS** (branch `bios-clean`, still in progress): 6,669 bytes in an 8K ROM at 0xE000, with floats and C file calls; its own tests run the applets. Not merged yet.
+- **Running**: app session (tools, Board Files view, Windows checklist), BIOS session, assembler session (cycle benchmarks).
+
 ## Process
 
 | # | Decision | Why | To undo |
