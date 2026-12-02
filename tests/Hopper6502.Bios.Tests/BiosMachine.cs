@@ -21,7 +21,12 @@ public sealed class BiosMachine
         Sbc.LoadRom(bios.Image, (ushort)bios.Origin);
         Sbc.Eeprom.WriteCycleCycles = 40_000;
         if (format) Disk.Format();
-        Sbc.Transmitted += b => output.Append((char)b);
+        Sbc.Transmitted += b =>
+        {
+            if (b == 0x13) XoffCount++;
+            else if (b == 0x11) XonCount++;
+            else output.Append((char)b);
+        };
         if (boot) Boot();
     }
 
@@ -31,7 +36,13 @@ public sealed class BiosMachine
     /// <summary>The EEPROM file system, read and written directly.</summary>
     public BiosDisk Disk => new(Sbc.Eeprom.Data);
 
-    /// <summary>Everything the BIOS has sent.</summary>
+    /// <summary>XOFF characters sent (they are not part of <see cref="Output"/>).</summary>
+    public int XoffCount { get; private set; }
+
+    /// <summary>XON characters sent (they are not part of <see cref="Output"/>).</summary>
+    public int XonCount { get; private set; }
+
+    /// <summary>Everything the BIOS has sent, without XON / XOFF.</summary>
     public string Output => output.ToString();
 
     /// <summary>Total cycles run.</summary>

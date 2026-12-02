@@ -355,8 +355,15 @@ unit Shell
         File.Exists();
         if (C)
         {
-            loadAndRun();
-            return;
+            // VASM marks NAME.BIN executable too, but it is VM code, not 6502 code
+            LDA #(binSuffix % 256)
+            LDY #(binSuffix / 256)
+            File.EndsWith();
+            if (NC)
+            {
+                loadAndRun();
+                return;
+            }
         }
         LDA ZP.LastError
         if (NZ) { return; }             // a bad name
@@ -376,7 +383,6 @@ unit Shell
         {
             LDA #(binSuffix % 256)
             LDY #(binSuffix / 256)
-            setIDY();
             File.EndsWith();
         }
         if (NC)

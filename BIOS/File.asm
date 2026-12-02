@@ -145,9 +145,11 @@ unit File
         SEC
     }
 
-    // IDY = 4-character extension (".COM"). Out: C set if the name in NameBuffer ends with it.
+    // A/Y = 4-character extension (".COM"). Out: C set if the name in NameBuffer ends with it.
     EndsWith()
     {
+        STA ZP.M0
+        STY ZP.M1
         LDX #0
         loop
         {
@@ -165,7 +167,7 @@ unit File
         loop
         {
             LDA Address.NameBuffer, X
-            CMP [ZP.IDY], Y
+            CMP [ZP.M0], Y
             if (NZ)
             {
                 CLC
@@ -407,10 +409,10 @@ unit File
 
     // Out: C set and up to 256 bytes in FileDataBuffer (count in TransferLength);
     // C clear at the end of the file (or on an EEPROM error, with LastError set).
+    // At the end TransferLength is left as it was: readers that compare their position
+    // in FileDataBuffer with TransferLength keep asking and keep getting C clear.
     NextStream()
     {
-        STZ TransferLengthL
-        STZ TransferLengthH
         LDA mode
         CMP # FileMode.Loading
         if (NZ)
@@ -443,6 +445,8 @@ unit File
             STZ mode
             return;
         }
+        STZ TransferLengthL
+        STZ TransferLengthH
         LDA lengthH
         if (NZ)
         {

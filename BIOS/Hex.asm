@@ -30,9 +30,14 @@ unit Hex
         File.StartSave();
         if (NC) { return; }
         records();
+        PHP
+        PHA
+        Print.NewLine();                // ends the line of dots
+        PLA
+        PLP
         if (C)
         {
-            Print.NewLine();
+            drain();                    // the end of the last line
             return;
         }
         File.Close();                   // nothing is written to the directory
@@ -40,7 +45,6 @@ unit Hex
         if (Z) { return; }              // Ctrl-C
         LDA ZP.LastError
         if (NZ) { return; }             // the EEPROM failed or is full
-        Print.NewLine();
         LDA #(Messages.BadHex % 256)
         LDY #(Messages.BadHex / 256)
         Print.AY();

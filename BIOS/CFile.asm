@@ -81,9 +81,7 @@ unit CFile
             File.StartSave();
             if (NC) { return; }
             LDA #(comExtension % 256)
-            STA ZP.IDYL
-            LDA #(comExtension / 256)
-            STA ZP.IDYH
+            LDY #(comExtension / 256)
             File.EndsWith();
             LDA #0
             ROR A                       // 0x80 if .COM
@@ -137,12 +135,7 @@ unit CFile
             if (Z)
             {
                 File.NextStream();
-                if (NC)
-                {
-                    STZ cIndexL         // TransferLength is 0 now: stay at the end
-                    STZ cIndexH
-                    return;
-                }
+                if (NC) { return; }     // TransferLength is unchanged: stays at the end
                 STZ cIndexL
                 STZ cIndexH
             }
