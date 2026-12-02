@@ -715,6 +715,17 @@ program SysTest
         LDA #16 GPIO.PinRead();
         if (C) { LDA #57 bad(); }
         STZ ZP.LastError
+        // pins 8 and 9 are the EEPROM bus: output is refused, input (released) is fine
+        LDA #8 LDY #1  GPIO.PinMode();
+        if (C) { LDA #60 bad(); }
+        LDA #9 LDY #1  GPIO.PinMode();
+        if (C) { LDA #61 bad(); }
+        LDA ZP.DDRB
+        AND #0x03
+        if (NZ) { LDA #62 bad(); }
+        LDA #9 LDY #0  GPIO.PinMode();
+        if (NC) { LDA #63 bad(); }
+        STZ ZP.LastError
         // port B: driving pin 10 must not set the I2C output bits (PB0, PB1)
         LDA #10 LDY #1  GPIO.PinMode();
         LDA #10 LDY #1  GPIO.PinWrite();   // the test checks the VIA's ORB afterwards

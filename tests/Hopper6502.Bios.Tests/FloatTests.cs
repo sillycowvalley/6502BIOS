@@ -36,7 +36,7 @@ public class FloatTests
             (1, float.PositiveInfinity), (float.MaxValue, float.MaxValue), (float.MaxValue, 0.5f),
             (1e-30f, 1e-30f), (1e-30f, 1e30f), (1, 1e-8f), (1, 5.9604645e-8f), (1, 5.9604648e-8f),
             (16777216, 1), (16777217, 1), (0.1f, 0.2f), (123456.789f, 0.001f), (-2147483520f, 1), (2147483520f, 1),
-            (2147483648f, 1), (-0.99f, 1), (12345678.9f, -98765.4f), (3.14159265f, 2.71828183f),
+            (2147483648f, 1), (-2147483648f, 1), (-0.99f, 1), (12345678.9f, -98765.4f), (3.14159265f, 2.71828183f),
             (1.0000001f, 0.9999999f), (8388607.5f, 0.5f), (7, 3), (-7, 3), (1e10f, 3),
         };
         var random = new Random(6502);
@@ -79,7 +79,7 @@ public class FloatTests
             if (!Same(f[2], a * b)) problems.Add($"mul {f[2]} expected {Bits(FlushToZero(a * b)):X8}");
             if (!Same(f[3], a / b)) problems.Add($"div {f[3]} expected {Bits(FlushToZero(a / b)):X8}");
             double t = Math.Truncate((double)a);
-            string toLong = float.IsNaN(a) || t >= 2147483648.0 || t <= -2147483648.0
+            string toLong = float.IsNaN(a) || t >= 2147483648.0 || t < -2147483648.0
                 ? "--------" : ((uint)(int)t).ToString("X8");
             if (f[4] != toLong) problems.Add($"tolong {f[4]} expected {toLong}");
             // LT EQ (the calls), NE GE LE GT (System/Float), then LT again after GT (GT keeps NEXT and TOP)
