@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<!--
+  Hopper Assembly Quick Reference - Hopper 6502 SBC.
+  One-page info sheet in plain HTML and CSS (no script).
+  Hopper_Assembly_Quick_Reference.png beside this file is rendered from it: open this file in
+  Chromium with a 1920 x 1358 viewport at device pixel ratio 2, giving 3840 x 2716,
+  and capture the page.
+  Fonts: Liberation Sans (text) and DejaVu Sans Mono (code).
+  Drawn from Docs/Assembler.md and src/Hopper6502.Asm (DeclarationParser.cs,
+  MethodCompiler.cs, Preprocessor.cs, Linker.cs, Opcodes.cs, Assembler.cs).
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Hopper Assembly Quick Reference</title>
+<style>
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { width: 1920px; height: 1358px; overflow: hidden; background: #e8ecf1; color: #1c2530;
+       font-family: "Liberation Sans", Arial, sans-serif; font-size: 13px; line-height: 1.3;
+       display: flex; flex-direction: column; }
+header { background: #1e2935; color: #fff; padding: 14px 24px 13px; display: flex; align-items: center; gap: 24px; }
+h1 { margin: 0; font-size: 30px; }
+.sub { color: #aebbc9; font-size: 15px; margin-top: 3px; }
+.chips { margin-left: auto; display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; max-width: 1180px; }
+.chip { background: #2f3f50; border: 1px solid #4a5f75; border-radius: 12px; padding: 3px 11px; font-size: 13px; color: #e6edf4; white-space: nowrap; }
+.chip b { color: #ffd479; }
+main { flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; padding: 14px 18px 0; min-height: 0; }
+.col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.panel { background: #fff; border-radius: 6px; box-shadow: 0 1px 3px rgba(0,0,0,.18); padding: 8px 12px 10px; border-top: 4px solid var(--c); }
+h2 { margin: 0 0 6px; font-size: 13.5px; text-transform: uppercase; letter-spacing: .08em; color: var(--c); }
+h2 span { color: #7a8794; font-weight: normal; letter-spacing: .02em; text-transform: none; font-size: 12.5px; }
+table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+th { text-align: left; background: #eef2f6; color: #44505c; padding: 3px 5px; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+td { padding: 2px 5px; border-bottom: 1px solid #e6eaef; vertical-align: top; }
+tr:last-child td { border-bottom: 0; }
+td.n { font-weight: bold; white-space: nowrap; }
+td.k { font-family: "DejaVu Sans Mono", monospace; font-size: 11.5px; font-weight: bold; white-space: nowrap; }
+code { font-family: "DejaVu Sans Mono", monospace; font-size: 11.5px; }
+pre { margin: 0; background: #f4f6f9; border-left: 3px solid var(--c); padding: 6px 8px; font-family: "DejaVu Sans Mono", monospace; font-size: 11.5px; line-height: 1.35; }
+pre.term { background: #15202b; color: #c8f7c5; border-left-color: #4f8a2f; font-size: 12.5px; }
+.c { color: #6b7785; }
+.note { color: #4f5b67; font-size: 12px; margin-top: 5px; }
+.note b { color: #1c2530; }
+ul, ol { margin: 2px 0 0; padding-left: 18px; } li { margin: 2px 0; }
+.steps { display: flex; flex-direction: column; gap: 4px; margin-top: 2px; }
+.step { display: flex; gap: 8px; align-items: flex-start; }
+.step .num { flex: 0 0 22px; height: 22px; border-radius: 11px; background: var(--c); color: #fff; font-weight: bold; text-align: center; line-height: 22px; }
+.step .txt { padding-top: 3px; }
+.cells { display: flex; margin: 4px 0; font-family: "DejaVu Sans Mono", monospace; font-size: 11.5px; }
+.cells span { border: 1px solid #b9cbe0; border-right: 0; padding: 2px 4px; background: #eef3fa; min-width: 18px; text-align: center; }
+.cells span:last-child { border-right: 1px solid #b9cbe0; }
+.cells span.z { background: #ffe9c7; color: #8a4b00; }
+.bar { display: flex; height: 30px; margin: 6px 0 2px; border-radius: 4px; overflow: hidden; font-size: 11.5px; color: #fff; text-align: center; }
+.bar div { display: flex; align-items: center; justify-content: center; }
+.kw { color: #7a52a8; font-weight: bold; } .ty { color: #2a6ea5; } .s { color: #a3521a; }
+footer { padding: 7px 20px 8px; color: #5a6673; font-size: 12px; display: flex; justify-content: space-between; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Hopper Assembly Quick Reference</h1>
+    <div class="sub">65C02 instructions inside C#-style units, methods and structured statements</div>
+  </div>
+  <div class="chips">
+    <span class="chip"><b>[ ]</b> = indirect, never ( )</span>
+    <span class="chip">no <b>;</b> after instructions</span>
+    <span class="chip"><b>Method();</b> = JSR</span>
+    <span class="chip"><b>if (C)</b> tests a flag</span>
+    <span class="chip"><b>loop</b> + break / continue</span>
+    <span class="chip">switch: <b>no fall-through</b></span>
+    <span class="chip">C set = success</span>
+  </div>
+</header>
+<main>
+<div class="col">
+  <div class="panel" style="--c:#3a6ea5">
+    <h2>Program and units</h2>
+    <pre><span class="kw">program</span> Blink
+{
+    <span class="kw">#define</span> CPU_65C02S          <span class="c">// instruction set first</span>
+    <span class="kw">#define</span> HOPPER_BIOS_APPLET  <span class="c">// load at 0x0B00</span>
+    <span class="kw">uses</span> <span class="s">"System/Definitions"</span>   <span class="c">// relative, no .asm</span>
+    <span class="kw">uses</span> <span class="s">"System/Print"</span>
+    Hopper() { ... }             <span class="c">// entry point</span>
+}
+
+<span class="kw">unit</span> Print
+{
+    <span class="kw">friend</span> Shell;                <span class="c">// may use private names</span>
+    Char()     { ... }           <span class="c">// public</span>
+    hexDigit() { ... }           <span class="c">// private</span>
+}</pre>
+    <ul>
+      <li>One <b>program</b> or one <b>unit</b> per file.</li>
+      <li><b>Hopper()</b> required; <b>IRQ()</b>, <b>NMI()</b> optional: put in the vectors, end with RTI, save nothing for you.</li>
+      <li>Names: <code>Unit.Name</code>; the prefix may go when the name is unique.</li>
+      <li>Only methods reached from Hopper / IRQ / NMI are assembled.</li>
+    </ul>
+  </div>
+
+  <div class="panel" style="--c:#3a6ea5">
+    <h2>Visibility <span>first letter decides</span></h2>
+    <table>
+      <tr><th>First letter</th><th>Visible to</th><th>Example</th></tr>
+      <tr><td class="n">Upper case</td><td>every unit</td><td><code>Initialize</code></td></tr>
+      <tr><td class="n">lower case</td><td>this unit + friends</td><td><code>calcOffset</code></td></tr>
+    </table>
+    <div class="note">A friend still writes the unit: <code>Print.hexDigit();</code></div>
+  </div>
+
+  <div class="panel" style="--c:#2a8a7a">
+    <h2>Declarations <span>constants only: no variables</span></h2>
+    <pre><span class="kw">const</span> <span class="ty">byte</span>   CursorRow = 0x58;      <span class="c">// zero page</span>
+<span class="kw">const</span> <span class="ty">uint</span>   LineBuffer = 0x0700;
+<span class="kw">const</span> <span class="ty">uint</span>   HexBuffer = LineBuffer + 64;
+<span class="kw">const</span> <span class="ty">char</span>   Prompt = '&gt;';
+<span class="kw">const</span> <span class="ty">string</span> Greeting = <span class="s">"HELLO\n"</span>;  <span class="c">// + null</span>
+<span class="kw">const</span> <span class="ty">byte[]</span> Masks = { 0x01, 0x02, 0x04 };
+<span class="kw">const</span> <span class="ty">uint[]</span> Handlers = { Heap.Free, ... };
+
+<span class="kw">enum</span>  DirWalkAction { Count = 0, FindFile = 2, }
+<span class="kw">flags</span> Extras { None = 0x00, Colon = 0x02, }
+<span class="kw">const</span> OpCode[] opCodeJumps;   <span class="c">// label table</span>
+<span class="kw">reserve</span> 0xF000, 256           <span class="c">// keep free (I/O)</span></pre>
+    <ul>
+      <li>A string or array name is its <b>address</b>: <code>LDA Greeting, X</code></li>
+      <li><code>byte</code> below 0x100 &rarr; zero page addressing.</li>
+      <li>Label table: filled with each label named like an enum member, at byte offset = value (even values); <code>JMP [opCodeJumps, X]</code>.</li>
+      <li>Literals: <code>42  0x2A  0b00101010  'A'  "\n"</code></li>
+    </ul>
+  </div>
+
+  <div class="panel" style="--c:#b5443c">
+    <h2>Calls, return, labels</h2>
+    <table>
+      <tr><td class="n">Call</td><td><code>Serial.WriteChar();</code> = JSR. No arguments, no results: use A X Y, flags, zero page.</td></tr>
+      <tr><td class="n">return;</td><td>RTS (RTI in IRQ / NMI). Falling off the end returns too.</td></tr>
+      <tr><td class="n">Hopper()</td><td>ROM program: ends with STP. Applet: RTS to the BIOS.</td></tr>
+      <tr><td class="n">Labels</td><td><code>again:</code> ... <code>BRA again</code>; local to the method. A far branch becomes an inverted branch over JMP.</td></tr>
+      <tr><td class="n">{ }</td><td>a bare block groups statements</td></tr>
+      <tr><td class="n">inline</td><td><code>Name() inline { }</code>: body copied in; no return or labels</td></tr>
+      <tr><td class="n">noopt</td><td><code>Name() noopt { }</code>: optimiser leaves it alone (timing loops)</td></tr>
+    </table>
+  </div>
+</div>
+
+<div class="col">
+  <div class="panel" style="--c:#c9702a">
+    <h2>Addressing modes</h2>
+    <table>
+      <tr><th>Mode</th><th>Syntax</th><th>Example</th></tr>
+      <tr><td class="n">Implied</td><td><code>OP</code></td><td><code>INX</code></td></tr>
+      <tr><td class="n">Accumulator</td><td><code>OP A</code> or <code>OP</code></td><td><code>ASL A</code></td></tr>
+      <tr><td class="n">Immediate</td><td><code>OP #v</code></td><td><code>LDA # Char.Escape</code></td></tr>
+      <tr><td class="n">Zero page / absolute</td><td><code>OP addr</code></td><td><code>STA ZP.TOP0</code></td></tr>
+      <tr><td class="n">Indexed</td><td><code>OP addr, X</code> / <code>, Y</code></td><td><code>LDA LineBuffer, X</code></td></tr>
+      <tr><td class="n">ZP indirect (65C02)</td><td><code>OP [zp]</code></td><td><code>LDA [ZP.IDX]</code></td></tr>
+      <tr><td class="n">Indirect indexed</td><td><code>OP [zp], Y</code></td><td><code>STA [ZP.STR], Y</code></td></tr>
+      <tr><td class="n">Indexed indirect</td><td><code>OP [zp, X]</code></td><td><code>LDA [ZP.IDX, X]</code></td></tr>
+      <tr><td class="n">Indirect jump</td><td><code>JMP [addr]</code></td><td><code>JMP [ZP.BIOSDISPATCH]</code></td></tr>
+      <tr><td class="n">Indexed jump (65C02)</td><td><code>JMP [addr, X]</code></td><td><code>JMP [table, X]</code></td></tr>
+      <tr><td class="n">Relative</td><td><code>Bxx +n / -n / label</code></td><td><code>BNE -5</code></td></tr>
+      <tr><td class="n">ZP relative (65C02S)</td><td><code>BBSn zp, +n</code></td><td><code>BBS7 ZP.FLAGS, +3</code></td></tr>
+    </table>
+    <div class="note">Mnemonics upper case; several may share a line.</div>
+  </div>
+
+  <div class="panel" style="--c:#c9702a">
+    <h2>CPU defines</h2>
+    <table>
+      <tr><th>Define</th><th>Adds</th></tr>
+      <tr><td class="n">(none)</td><td>NMOS 6502</td></tr>
+      <tr><td class="n">CPU_65C02</td><td>BRA STZ TSB TRB PHX PLX PHY PLY WAI STP, INC A, DEC A, BIT # / zp,X / abs,X, JMP [abs,X], [zp]</td></tr>
+      <tr><td class="n">CPU_65C02S</td><td>+ RMB0-7 SMB0-7 BBR0-7 BBS0-7</td></tr>
+    </table>
+    <div class="note">Both defined: CPU_65C02 wins. Missing instruction = assembly error.</div>
+  </div>
+
+  <div class="panel" style="--c:#7a52a8">
+    <h2>if <span>tests a flag as it stands</span></h2>
+    <table>
+      <tr><th>Condition</th><th>True when</th><th>Branch</th></tr>
+      <tr><td class="k">Z / NZ</td><td>zero set / clear</td><td>BEQ / BNE</td></tr>
+      <tr><td class="k">C / NC</td><td>carry set / clear</td><td>BCS / BCC</td></tr>
+      <tr><td class="k">MI / PL</td><td>negative set / clear</td><td>BMI / BPL</td></tr>
+      <tr><td class="k">V / NV</td><td>overflow set / clear</td><td>BVS / BVC</td></tr>
+      <tr><td class="k">BBS7, ZP.FLAGS</td><td>bit 7 set (65C02S)</td><td>BBS7</td></tr>
+      <tr><td class="k">BBR0, ZP.FLAGS</td><td>bit 0 clear (65C02S)</td><td>BBR0</td></tr>
+    </table>
+    <pre style="margin-top:6px">CMP #'Y'
+<span class="kw">if</span> (Z)      { SEC <span class="kw">return</span>; }
+<span class="kw">else if</span> (C) { <span class="c">// A &gt; 'Y'</span> }
+<span class="kw">else</span>        { <span class="c">// A &lt; 'Y'</span> }</pre>
+    <div class="note">Tested once, at the <b>if</b>: flags changed inside an arm do not affect the else arms.</div>
+  </div>
+
+
+  <div class="panel" style="--c:#2a8a7a">
+    <h2>Constant expressions</h2>
+    <table>
+      <tr><td class="n">Operators</td><td><code>+ - * / % &lt;&lt; &gt;&gt; &amp; |</code> and ( )</td></tr>
+      <tr><td class="n">Low byte</td><td><code>LDA #(Greeting % 256)</code></td></tr>
+      <tr><td class="n">High byte</td><td><code>LDA #(Greeting / 256)</code></td></tr>
+      <tr><td class="n">Flags</td><td><code>#(Extras.None | Extras.Colon)</code></td></tr>
+      <tr><td class="n">Rejected</td><td><code>LDA (zp)</code>: use <code>[zp]</code></td></tr>
+    </table>
+  </div>
+  <div class="panel" style="--c:#50606f">
+    <h2>Optimiser <span>always on</span></h2>
+    <ul>
+      <li>Drops methods never called and code that cannot run.</li>
+      <li>JMP &rarr; BRA in range; final <code>JSR x</code> + RTS &rarr; <code>JMP x</code> (tail call).</li>
+      <li>Copies tiny methods (up to 4 bytes) and single-call methods into the caller.</li>
+      <li><b>noopt</b> methods are left exactly as written.</li>
+      <li>A call that must come back needs another instruction after it.</li>
+    </ul>
+  </div>
+</div>
+
+<div class="col">
+  <div class="panel" style="--c:#b5443c">
+    <h2>switch <span>on A, X or Y, byte case labels</span></h2>
+    <pre><span class="kw">switch</span> (A)
+{
+    <span class="kw">case</span> Char.EOL:
+    <span class="kw">case</span> 0x0D:              <span class="c">// labels share a block</span>
+    {
+        <span class="kw">break</span>;              <span class="c">// leaves the ENCLOSING loop</span>
+    }
+    <span class="kw">default</span>:               <span class="c">// optional, must be last</span>
+    { ... }
+}</pre>
+    <ul>
+      <li>Cases <b>never fall through</b>: each block ends the switch.</li>
+      <li><b>break</b> / <b>continue</b> act on the enclosing <b>loop</b>.</li>
+      <li>Each case costs a compare + branch.</li>
+      <li><b>Jump table</b> instead when: switch on X or Y; more than 8 cases, each one method call; a default that is one call; nothing after the switch; not SMALLCODE; not in IRQ / NMI.</li>
+    </ul>
+  </div>
+
+  <div class="panel" style="--c:#50606f">
+    <h2>Directives and toolchain symbols</h2>
+    <table>
+      <tr><td class="k">#define / #undef</td><td>set / clear a symbol</td></tr>
+      <tr><td class="k">#ifdef / #ifndef</td><td>test one symbol</td></tr>
+      <tr><td class="k">#if defined(A) &amp;&amp; !defined(B)</td><td>expression, also || and ( )</td></tr>
+      <tr><td class="k">#else / #endif</td><td>close inside the method that opened it</td></tr>
+      <tr><td class="k">#error "text"</td><td>stop the build</td></tr>
+    </table>
+    <table style="margin-top:6px">
+      <tr><th>Symbol</th><th>Effect</th></tr>
+      <tr><td class="k">ROM_1K/4K/8K/16K/48K</td><td>origin 0xFC00 / F000 / E000 / C000 / 4000 (else 0x8000)</td></tr>
+      <tr><td class="k">HOPPER_BIOS_APPLET</td><td>origin 0x0B00, no reset code, Hopper() ends RTS</td></tr>
+      <tr><td class="k">HOPPER_BIOS</td><td>reset code sets the dispatch vector at 0x22</td></tr>
+      <tr><td class="k">RELEASE</td><td>drops every <code>BIT ZP.EmulatorPCL</code></td></tr>
+      <tr><td class="k">SMALLCODE</td><td>no switch jump tables</td></tr>
+      <tr><td class="k">board (predefined)</td><td>CPU_8MHZ ZEROPAGE_IO W65C22_VIA ACIA_6850</td></tr>
+    </table>
+  </div>
+
+  <div class="panel" style="--c:#7a52a8">
+    <h2>loop, break, continue</h2>
+    <pre>LDY #0
+<span class="kw">loop</span>                       <span class="c">// the only loop: endless</span>
+{
+    LDA [ZP.STR], Y
+    <span class="kw">if</span> (Z) { <span class="kw">break</span>; }      <span class="c">// leave the loop</span>
+    Print.Char();
+    INY                    <span class="c">// continue; = back to top</span>
+}</pre>
+  </div>
+
+  <div class="panel" style="--c:#4f8a2f">
+    <h2>Complete applet</h2>
+    <pre><span class="kw">program</span> Hello
+{
+    <span class="kw">#define</span> CPU_65C02S
+    <span class="kw">#define</span> HOPPER_BIOS_APPLET
+    <span class="kw">uses</span> <span class="s">"System/Definitions"</span>
+    <span class="kw">uses</span> <span class="s">"System/Print"</span>
+    <span class="kw">uses</span> <span class="s">"System/Serial"</span>
+    <span class="kw">const</span> <span class="ty">string</span> greeting = <span class="s">"Hello!\n"</span>;
+    Hopper()
+    {
+        LDA #(greeting % 256)  STA ZP.STRL
+        LDA #(greeting / 256)  STA ZP.STRH
+        Print.String();
+        <span class="kw">loop</span>
+        {
+            Serial.IsBreak();
+            <span class="kw">if</span> (C) { <span class="kw">break</span>; }  <span class="c">// Ctrl+C or NMI</span>
+        }
+    }
+}</pre>
+  </div>
+</div>
+</main>
+<footer>
+  <span>Design doc: Docs/Assembler.md &middot; Code: src/Hopper6502.Asm (DeclarationParser.cs, MethodCompiler.cs, Preprocessor.cs, Linker.cs, Opcodes.cs, Assembler.cs)</span>
+  <span>Hopper 6502 SBC &middot; Hopper Assembly</span>
+</footer>
+</body>
+</html>

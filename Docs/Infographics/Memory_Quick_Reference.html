@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<!--
+  Memory Quick Reference - Hopper 6502 SBC.
+  One-page info sheet in plain HTML and CSS (no script).
+  Memory_Quick_Reference.png beside this file is rendered from it: open this file in
+  Chromium with a 1920 x 1358 viewport at device pixel ratio 2, giving 3840 x 2716,
+  and capture the page.
+  Fonts: Liberation Sans (text) and DejaVu Sans Mono (code).
+  Drawn from Docs/MemoryMap.md, Docs/Hardware.md, Docs/BIOS.md, Interface/ZeroPage.asm,
+  Interface/MemoryMap.asm, Interface/Limits.asm, BIOS/ZeroPage.asm, BIOS/MemoryMap.asm,
+  BIOS/File.asm, BIOS/CFile.asm and src/Hopper6502.Asm/Linker.cs.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Memory Quick Reference</title>
+<style>
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { width: 1920px; height: 1358px; overflow: hidden; background: #e8ecf1; color: #1c2530;
+       font-family: "Liberation Sans", Arial, sans-serif; font-size: 13px; line-height: 1.3;
+       display: flex; flex-direction: column; }
+header { background: #1e2935; color: #fff; padding: 14px 24px 13px; display: flex; align-items: center; gap: 24px; }
+h1 { margin: 0; font-size: 30px; }
+.sub { color: #aebbc9; font-size: 15px; margin-top: 3px; }
+.chips { margin-left: auto; display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; max-width: 1180px; }
+.chip { background: #2f3f50; border: 1px solid #4a5f75; border-radius: 12px; padding: 3px 11px; font-size: 13px; color: #e6edf4; white-space: nowrap; }
+.chip b { color: #ffd479; }
+main { flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; padding: 14px 18px 0; min-height: 0; }
+.col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.panel { background: #fff; border-radius: 6px; box-shadow: 0 1px 3px rgba(0,0,0,.18); padding: 8px 12px 10px; border-top: 4px solid var(--c); }
+h2 { margin: 0 0 6px; font-size: 13.5px; text-transform: uppercase; letter-spacing: .08em; color: var(--c); }
+h2 span { color: #7a8794; font-weight: normal; letter-spacing: .02em; text-transform: none; font-size: 12.5px; }
+table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+th { text-align: left; background: #eef2f6; color: #44505c; padding: 3px 5px; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+td { padding: 2px 5px; border-bottom: 1px solid #e6eaef; vertical-align: top; }
+tr:last-child td { border-bottom: 0; }
+td.id { font-family: "DejaVu Sans Mono", monospace; font-size: 11.5px; color: #7a4a00; width: 34px; }
+td.n { font-weight: bold; white-space: nowrap; }
+code { font-family: "DejaVu Sans Mono", monospace; font-size: 11.5px; }
+pre { margin: 0; background: #f4f6f9; border-left: 3px solid var(--c); padding: 6px 8px; font-family: "DejaVu Sans Mono", monospace; font-size: 11.5px; line-height: 1.35; }
+.c { color: #6b7785; }
+.note { color: #4f5b67; font-size: 12px; margin-top: 5px; }
+.note b { color: #1c2530; }
+.flow { display: flex; align-items: center; gap: 4px; margin: 7px 0 6px; font-size: 12px; }
+.flow div { background: #eef3fa; border: 1px solid #b9cbe0; border-radius: 4px; padding: 3px 6px; text-align: center; }
+.flow i { color: #3a6ea5; font-style: normal; font-weight: bold; }
+.map { display: flex; flex-direction: column; gap: 3px; }
+.blk { display: flex; align-items: stretch; gap: 8px; }
+.blk .a { flex: 0 0 104px; font-family: "DejaVu Sans Mono", monospace; font-size: 11.5px; text-align: right; color: #44505c; padding-top: 4px; }
+.blk .b { flex: 1; border-radius: 4px; padding: 4px 8px; color: #fff; font-size: 12.5px; }
+.blk .b small { display: block; font-size: 11.5px; opacity: .9; }
+.rom { background: #50606f; } .ramx { background: #8796a5; } .prog { background: #4f8a2f; } .heap { background: #78a85a; }
+.fsb { background: #c9702a; } .ws { background: #3a6ea5; } .sv { background: #b07a3a; } .ser { background: #2a8a7a; } .stk { background: #7a52a8; } .zpg { background: #1e2935; }
+table.zp { table-layout: fixed; font-size: 10px; text-align: center; }
+table.zp th { text-align: center; padding: 2px 0; font-family: "DejaVu Sans Mono", monospace; font-size: 10.5px; background: none; }
+table.zp td { border: 1px solid #fff; padding: 2px 1px; color: #fff; white-space: nowrap; overflow: hidden; height: 24px; line-height: 1.1; vertical-align: middle; }
+td.bios { background: #b5443c; } td.scr { background: #d98a84; } td.par { background: #2a8a7a; } td.sys { background: #50606f; }
+td.m { background: #7a52a8; } td.fsp { background: #e0953f; } td.fs { background: #c9702a; } td.free { background: #4f8a2f; } td.io { background: #1e2935; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 6px; font-size: 12px; }
+.legend span::before { content: ""; display: inline-block; width: 11px; height: 11px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; background: var(--s); }
+table { font-size: 13.5px; } td { padding: 2.5px 5px; } .note, ul { font-size: 13.5px; } h2 { font-size: 14.5px; } code { font-size: 12.5px; } .blk .b { font-size: 13.5px; } .blk .b small { font-size: 12px; } .blk .a { font-size: 12.5px; padding-top: 5px; }
+table.zp tr:first-child th:first-child { width: 26px; } table.zp td { font-size: 10px; }
+ul { margin: 2px 0 0; padding-left: 18px; } li { margin: 3px 0; } .blk .b { padding: 6px 9px; } .blk .a { padding-top: 7px; }
+td:first-child code { white-space: nowrap; }
+footer { padding: 7px 20px 8px; color: #5a6673; font-size: 12px; display: flex; justify-content: space-between; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Memory Quick Reference</h1>
+    <div class="sub">Hopper 6502 SBC &middot; RAM, ROM and zero page under the new BIOS</div>
+  </div>
+  <div class="chips">
+    <span class="chip">programs load at <b>0x0B00</b></span>
+    <span class="chip">heap: next page &rarr; top of RAM</span>
+    <span class="chip">RAM <b>32K / 48K / 56K</b></span>
+    <span class="chip">BIOS ROM <b>0xE000-0xFFFF</b></span>
+    <span class="chip">applet zero page <b>0x59-0xEB</b></span>
+    <span class="chip">I/O in zero page <b>0xEC-0xFF</b></span>
+  </div>
+</header>
+<main>
+<div class="col">
+  <div class="panel" style="--c:#3a6ea5">
+    <h2>Memory map <span>high addresses at the top</span></h2>
+    <div class="map">
+      <div class="blk"><div class="a">0xE000-0xFFFF</div><div class="b rom"><b>BIOS ROM, 8K</b> (ROM_8K)<small>6802 B code + data, 1384 B free &middot; vectors at 0xFFFA</small></div></div>
+      <div class="blk"><div class="a">0xC000-0xDFFF</div><div class="b ramx"><b>RAM</b> with the 56K image, else ROM window</div></div>
+      <div class="blk"><div class="a">0x8000-0xBFFF</div><div class="b ramx"><b>RAM</b> with 48K / 56K, else ROM window</div></div>
+      <div class="blk"><div class="a">&uarr; top of RAM</div><div class="b heap"><b>Heap</b> &uarr;<small>from the page after the program to 0x8000, 0xC000 or 0xE000</small></div></div>
+      <div class="blk"><div class="a">0x0B00</div><div class="b prog"><b>Program</b> (.COM loaded here, entered with JMP)</div></div>
+      <div class="blk"><div class="a">0x0800-0x0AFF</div><div class="b fsb"><b>File system buffers</b> 768 B<small>always reserved, even without an EEPROM</small></div></div>
+      <div class="blk"><div class="a">0x0700-0x07FF</div><div class="b ws"><b>Workspace</b> 256 B (LineBuffer, HexBuffer ...)</div></div>
+      <div class="blk"><div class="a">0x0600-0x06FF</div><div class="b sv"><b>Reserved</b>; 0x0600-0x0612 = save in progress</div></div>
+      <div class="blk"><div class="a">0x0500-0x05FF</div><div class="b ser"><b>Serial receive ring</b> 256 B</div></div>
+      <div class="blk"><div class="a">0x0200-0x04FF</div><div class="b stk"><b>Reserved</b>: extended stack pages 1-3</div></div>
+      <div class="blk"><div class="a">0x0100-0x01FF</div><div class="b stk"><b>6502 stack</b></div></div>
+      <div class="blk"><div class="a">0x0000-0x00FF</div><div class="b zpg"><b>Zero page</b> (ACIA + VIA at 0xEC-0xFF)</div></div>
+    </div>
+  </div>
+
+  <div class="panel" style="--c:#3a6ea5">
+    <h2>Workspace <span>0x0700-0x07FF</span></h2>
+    <table>
+      <tr><th>Address</th><th>Size</th><th>Name</th><th>Use</th></tr>
+      <tr><td><code>0x0700-0x073F</code></td><td>64</td><td class="n">LineBuffer</td><td>command line, words split by nulls</td></tr>
+      <tr><td><code>0x0740-0x07BF</code></td><td>128</td><td class="n">HexBuffer</td><td>HEX record data</td></tr>
+      <tr><td><code>0x07C0-0x07DF</code></td><td>32</td><td class="n">GeneralBuffer</td><td>program names built by the shell</td></tr>
+      <tr><td><code>0x07E0-0x07EF</code></td><td>16</td><td class="n">NameBuffer</td><td>current filename, upper case</td></tr>
+      <tr><td><code>0x07F0-0x07FF</code></td><td>16</td><td></td><td>unused</td></tr>
+    </table>
+  </div>
+
+  <div class="panel" style="--c:#c9702a">
+    <h2>File buffers <span>0x0800-0x0AFF and 0x0600</span></h2>
+    <table>
+      <tr><th>Address</th><th>Name</th><th>Use</th></tr>
+      <tr><td><code>0x0800-0x08FF</code></td><td class="n">FATBuffer</td><td>allocation table (sector 0)</td></tr>
+      <tr><td><code>0x0900-0x09FF</code></td><td class="n">DirBuffer</td><td>one directory sector</td></tr>
+      <tr><td><code>0x0A00-0x0AFF</code></td><td class="n">FileDataBuffer</td><td>data sector being loaded / saved</td></tr>
+      <tr><td><code>0x0600-0x060F</code></td><td class="n">SaveName</td><td>name of the file being saved</td></tr>
+      <tr><td><code>0x0610-0x0612</code></td><td class="n">save entry</td><td>its directory entry, old first sector</td></tr>
+    </table>
+  </div>
+
+  <div class="panel" style="--c:#4f8a2f">
+    <h2>Room for your applet</h2>
+    <table>
+      <tr><th>What</th><th>Where</th><th>How</th></tr>
+      <tr><td class="n">Code + constants</td><td><code>0x0B00</code> up</td><td>HOPPER_BIOS_APPLET build</td></tr>
+      <tr><td class="n">Zero page</td><td><code>0x59-0xEB</code></td><td>147 bytes; name each with a const</td></tr>
+      <tr><td class="n">Buffers</td><td>heap</td><td>MemAllocate / MemFree</td></tr>
+      <tr><td class="n">Parameters</td><td><code>0x10-0x1F</code>, M0-M17</td><td>free between calls; calls change them</td></tr>
+      <tr><td class="n">Hands off</td><td><code>0x0200-0x0AFF</code></td><td>BIOS buffers (FileDataBuffer: read only)</td></tr>
+    </table>
+  </div>
+</div>
+
+<div class="col">
+  <div class="panel" style="--c:#b5443c">
+    <h2>Zero page <span>who owns what</span></h2>
+    <table>
+      <tr><th>Address</th><th>Name</th><th>Use</th><th>Applets</th></tr>
+      <tr><td><code>0x00</code></td><td class="n">FLAGS</td><td>bits: 7 exiting, 3 formatted, 2 XOFF sent, 1 EEPROM, 0 break</td><td>read</td></tr>
+      <tr><td><code>0x01</code></td><td class="n">LastError</td><td>last error code</td><td>read / clear</td></tr>
+      <tr><td><code>0x02-0x03</code></td><td class="n">FREELIST</td><td>heap free list</td><td>no</td></tr>
+      <tr><td><code>0x04 / 0x05</code></td><td class="n">HEAPSTART / SIZE</td><td>heap start page / size in pages</td><td>no</td></tr>
+      <tr><td><code>0x06 / 0x07</code></td><td class="n">Serial W / R</td><td>receive ring write / read index</td><td>no</td></tr>
+      <tr><td><code>0x08-0x09</code></td><td class="n">S0, S1</td><td>shell scratch</td><td>no</td></tr>
+      <tr><td><code>0x0A-0x0C</code></td><td class="n">OutB InB LastAck</td><td>I2C bit-bang state</td><td>no</td></tr>
+      <tr><td><code>0x0D</code></td><td class="n">TEMP</td><td>very short-lived scratch</td><td>scratch</td></tr>
+      <tr><td><code>0x0E-0x0F</code></td><td class="n">S2, S3</td><td>shell scratch</td><td>no</td></tr>
+      <tr><td><code>0x10-0x11</code></td><td class="n">ACC</td><td>16-bit parameter</td><td>param</td></tr>
+      <tr><td><code>0x12-0x15</code></td><td class="n">TOP</td><td>32-bit parameter / result</td><td>param</td></tr>
+      <tr><td><code>0x16-0x19</code></td><td class="n">NEXT</td><td>32-bit parameter / result</td><td>param</td></tr>
+      <tr><td><code>0x1A-0x1B</code></td><td class="n">IDX</td><td>pointer</td><td>param</td></tr>
+      <tr><td><code>0x1C-0x1D</code></td><td class="n">IDY</td><td>pointer</td><td>param</td></tr>
+      <tr><td><code>0x1E-0x1F</code></td><td class="n">STR</td><td>string pointer</td><td>param</td></tr>
+      <tr><td><code>0x20-0x21</code></td><td class="n">JumpTable</td><td>assembler switch jump tables</td><td>toolchain</td></tr>
+      <tr><td><code>0x22-0x23</code></td><td class="n">BIOSDISPATCH</td><td>system call vector</td><td>read</td></tr>
+      <tr><td><code>0x24-0x27</code></td><td class="n">TICK0-TICK3</td><td>millisecond counter</td><td>read</td></tr>
+      <tr><td><code>0x28-0x29</code></td><td class="n">EmulatorPCL/H</td><td>emulator PC capture (BIT it)</td><td>no</td></tr>
+      <tr><td><code>0x2A</code></td><td class="n">ArgLength</td><td>bytes of LineBuffer in use</td><td>no</td></tr>
+      <tr><td><code>0x2B</code></td><td class="n">RamTop</td><td>first page above RAM (0x80/0xC0/0xE0)</td><td>read</td></tr>
+      <tr><td><code>0x2C-0x2F</code></td><td class="n">S4-S7</td><td>shell scratch</td><td>no</td></tr>
+      <tr><td><code>0x30-0x41</code></td><td class="n">M0-M17</td><td>shared scratch: heap, time, Long, Float, files</td><td>changed by calls</td></tr>
+      <tr><td><code>0x42-0x45</code></td><td class="n">FS0-FS3</td><td>SectorSource, TransferLength</td><td>param</td></tr>
+      <tr><td><code>0x46-0x52</code></td><td class="n">FS4-FS16</td><td>file system and EEPROM state</td><td>no</td></tr>
+      <tr><td><code>0x53-0x56</code></td><td class="n">FSOURCE / FDEST</td><td>C file mode, type, read position</td><td>no</td></tr>
+      <tr><td><code>0x57-0x58</code></td><td class="n">FLENGTH</td><td>directory scan sector, file type</td><td>no</td></tr>
+      <tr><td><code>0x59-0xEB</code></td><td class="n">-</td><td><b>free for applets</b> (147 bytes)</td><td>yours</td></tr>
+      <tr><td><code>0xEC-0xFF</code></td><td class="n">-</td><td>ACIA and VIA registers</td><td>hardware</td></tr>
+    </table>
+  </div>
+
+  <div class="panel" style="--c:#7a52a8">
+    <h2>Heap <span>BIOS/Heap.asm</span></h2>
+    <ul>
+      <li>Starts on the page after the last page loaded; ends at the top of RAM.</li>
+      <li>Block = 2-byte size header + data, rounded up to 8 bytes.</li>
+      <li>First fit, cut from the start of a free block; memory cleared to 0.</li>
+      <li><code>n * 256 - 2</code> bytes from an empty heap: IDX low byte = 2 (VM relies on it).</li>
+      <li>Made again after every shell command.</li>
+    </ul>
+  </div>
+</div>
+
+<div class="col">
+  <div class="panel" style="--c:#1e2935">
+    <h2>Zero page at a glance</h2>
+    <table class="zp"><tr><th></th><th>0</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th><th>7</th><th>8</th><th>9</th><th>A</th><th>B</th><th>C</th><th>D</th><th>E</th><th>F</th></tr>
+<tr><th>00</th><td class="bios">FLAGS</td><td class="bios">Last<br>Err</td><td class="bios" colspan="2">FREELIST</td><td class="bios">Heap<br>Start</td><td class="bios">Heap<br>Size</td><td class="bios">SerW</td><td class="bios">SerR</td><td class="bios">S0</td><td class="bios">S1</td><td class="bios">OutB</td><td class="bios">InB</td><td class="bios">Last<br>Ack</td><td class="scr">TEMP</td><td class="bios">S2</td><td class="bios">S3</td></tr>
+<tr><th>10</th><td class="par" colspan="2">ACC</td><td class="par" colspan="4">TOP</td><td class="par" colspan="4">NEXT</td><td class="par" colspan="2">IDX</td><td class="par" colspan="2">IDY</td><td class="par" colspan="2">STR</td></tr>
+<tr><th>20</th><td class="sys" colspan="2">JumpTbl</td><td class="sys" colspan="2">DISPATCH</td><td class="sys" colspan="4">TICK</td><td class="sys" colspan="2">EmuPC</td><td class="bios">Arg<br>Len</td><td class="bios">Ram<br>Top</td><td class="bios" colspan="4">S4-S7</td></tr>
+<tr><th>30</th><td class="m" colspan="16">M0-M17</td></tr>
+<tr><th>40</th><td class="m" colspan="2">M16-17</td><td class="fsp" colspan="4">FS0-FS3</td><td class="fs" colspan="10">FS4-FS16</td></tr>
+<tr><th>50</th><td class="fs" colspan="3">FS14-16</td><td class="fs" colspan="6">C file</td><td class="free" colspan="7">free from 0x59</td></tr>
+<tr><th>60</th><td class="free" colspan="16">free for applets</td></tr>
+<tr><th>70</th><td class="free" colspan="16">free for applets</td></tr>
+<tr><th>80</th><td class="free" colspan="16">free for applets</td></tr>
+<tr><th>90</th><td class="free" colspan="16">free for applets</td></tr>
+<tr><th>A0</th><td class="free" colspan="16">free for applets</td></tr>
+<tr><th>B0</th><td class="free" colspan="16">free for applets</td></tr>
+<tr><th>C0</th><td class="free" colspan="16">free for applets</td></tr>
+<tr><th>D0</th><td class="free" colspan="16">free for applets</td></tr>
+<tr><th>E0</th><td class="free" colspan="12">free to 0xEB</td><td class="io" colspan="2">ACIA</td><td class="io" colspan="2">resv</td></tr>
+<tr><th>F0</th><td class="io" colspan="16">VIA</td></tr>
+</table>
+    <div class="legend">
+      <span style="--s:#b5443c">BIOS only</span><span style="--s:#d98a84">TEMP</span><span style="--s:#2a8a7a">parameters</span>
+      <span style="--s:#50606f">system slots</span><span style="--s:#7a52a8">M0-M17 scratch</span><span style="--s:#e0953f">file params</span>
+      <span style="--s:#c9702a">file state</span><span style="--s:#4f8a2f">free</span><span style="--s:#1e2935">I/O</span>
+    </div>
+  </div>
+
+  <div class="panel" style="--c:#50606f">
+    <h2>I/O registers <span>ZEROPAGE_IO build</span></h2>
+    <table>
+      <tr><td><code>0xEC</code></td><td>ACIA control / status</td><td><code>0xF4-0xF7</code></td><td>VIA T1 counter, latch</td></tr>
+      <tr><td><code>0xED</code></td><td>ACIA data</td><td><code>0xF8-0xF9</code></td><td>VIA T2</td></tr>
+      <tr><td><code>0xEE-0xEF</code></td><td>reserved</td><td><code>0xFA</code></td><td>VIA shift register</td></tr>
+      <tr><td><code>0xF0 / 0xF1</code></td><td>VIA port B / A</td><td><code>0xFB / 0xFC</code></td><td>VIA ACR / PCR</td></tr>
+      <tr><td><code>0xF2 / 0xF3</code></td><td>VIA DDRB / DDRA</td><td><code>0xFD / 0xFE</code></td><td>VIA IFR / IER</td></tr>
+      <tr><td></td><td></td><td><code>0xFF</code></td><td>VIA port A, no handshake</td></tr>
+    </table>
+  </div>
+
+  <div class="panel" style="--c:#b5443c">
+    <h2>New BIOS vs Interface contract</h2>
+    <table>
+      <tr><th>Where</th><th>Interface/*.asm</th><th>New BIOS uses</th></tr>
+      <tr><td><code>0x08-0x09</code></td><td>I2C buffer pointers</td><td>S0, S1 (no I2C buffer)</td></tr>
+      <tr><td><code>0x0E-0x0F</code></td><td>STR2 (DEBUG only)</td><td>S2, S3</td></tr>
+      <tr><td><code>0x2A-0x2F</code></td><td>not named</td><td>ArgLength, RamTop, S4-S7</td></tr>
+      <tr><td>FLAGS bit 3</td><td>not named</td><td>file system formatted</td></tr>
+      <tr><td><code>0x0600</code> page</td><td>I2CInBuffer</td><td>save state (0x0600-0x0612)</td></tr>
+      <tr><td><code>0x07E0</code></td><td>in GeneralBuffer (64 B)</td><td>NameBuffer; GeneralBuffer = 32 B</td></tr>
+    </table>
+    <div class="note">Applet-facing names and addresses are unchanged.</div>
+  </div>
+
+  <div class="panel" style="--c:#50606f">
+    <h2>ROM origin per build <span>assembler symbol</span></h2>
+    <table>
+      <tr><th>Symbol</th><th>Origin</th><th>Symbol</th><th>Origin</th></tr>
+      <tr><td class="n">ROM_1K</td><td><code>0xFC00</code></td><td class="n">ROM_16K</td><td><code>0xC000</code></td></tr>
+      <tr><td class="n">ROM_4K</td><td><code>0xF000</code></td><td class="n">ROM_48K</td><td><code>0x4000</code></td></tr>
+      <tr><td class="n">ROM_8K</td><td><code>0xE000</code> (BIOS)</td><td class="n">none</td><td><code>0x8000</code> (32K)</td></tr>
+      <tr><td class="n">HOPPER_BIOS_APPLET</td><td><code>0x0B00</code></td><td></td><td></td></tr>
+    </table>
+  </div>
+</div>
+</main>
+<footer>
+  <span>Design docs: Docs/MemoryMap.md, Docs/Hardware.md, Docs/BIOS.md &middot; Code: Interface/ZeroPage.asm, Interface/MemoryMap.asm, BIOS/ZeroPage.asm, BIOS/MemoryMap.asm, BIOS/File.asm, BIOS/CFile.asm</span>
+  <span>Hopper 6502 SBC &middot; new BIOS</span>
+</footer>
+</body>
+</html>

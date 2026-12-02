@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<!--
+  65C02 Quick Reference - Hopper 6502 SBC.
+  One-page info sheet in plain HTML and CSS (no script).
+  65C02_Quick_Reference.png beside this file is rendered from it: open this file in
+  Chromium with a 1920 x 1358 viewport at device pixel ratio 2, giving 3840 x 2716,
+  and capture the page.
+  Fonts: Liberation Sans (text) and DejaVu Sans Mono (code).
+  Drawn from src/Hopper6502.Asm/Opcodes.cs (opcodes, modes, bytes, CPU level),
+  src/Hopper6502.Emu/Cpu65C02.cs (cycles, flags, timing rules) and Docs/Assembler.md.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>65C02 Quick Reference</title>
+<style>
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { width: 1920px; height: 1358px; overflow: hidden; background: #e8ecf1; color: #1c2530;
+       font-family: "Liberation Sans", Arial, sans-serif; font-size: 13px; line-height: 1.3;
+       display: flex; flex-direction: column; }
+header { background: #1e2935; color: #fff; padding: 14px 24px 13px; display: flex; align-items: center; gap: 24px; }
+h1 { margin: 0; font-size: 30px; }
+.sub { color: #aebbc9; font-size: 15px; margin-top: 3px; }
+.chips { margin-left: auto; display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; max-width: 1180px; }
+.chip { background: #2f3f50; border: 1px solid #4a5f75; border-radius: 12px; padding: 3px 11px; font-size: 13px; color: #e6edf4; white-space: nowrap; }
+.chip b { color: #ffd479; }
+main { flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; padding: 14px 18px 0; min-height: 0; }
+.col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.panel { background: #fff; border-radius: 6px; box-shadow: 0 1px 3px rgba(0,0,0,.18); padding: 8px 12px 10px; border-top: 4px solid var(--c); }
+h2 { margin: 0 0 6px; font-size: 13.5px; text-transform: uppercase; letter-spacing: .08em; color: var(--c); }
+h2 span { color: #7a8794; font-weight: normal; letter-spacing: .02em; text-transform: none; font-size: 12.5px; }
+table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+th { text-align: left; background: #eef2f6; color: #44505c; padding: 3px 5px; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+td { padding: 2px 5px; border-bottom: 1px solid #e6eaef; vertical-align: top; }
+tr:last-child td { border-bottom: 0; }
+td.n { font-weight: bold; white-space: nowrap; }
+td.k { font-family: "DejaVu Sans Mono", monospace; font-size: 11.5px; font-weight: bold; white-space: nowrap; }
+code { font-family: "DejaVu Sans Mono", monospace; font-size: 11.5px; }
+pre { margin: 0; background: #f4f6f9; border-left: 3px solid var(--c); padding: 6px 8px; font-family: "DejaVu Sans Mono", monospace; font-size: 11.5px; line-height: 1.35; }
+pre.term { background: #15202b; color: #c8f7c5; border-left-color: #4f8a2f; font-size: 12.5px; }
+.c { color: #6b7785; }
+.note { color: #4f5b67; font-size: 12px; margin-top: 5px; }
+.note b { color: #1c2530; }
+ul, ol { margin: 2px 0 0; padding-left: 18px; } li { margin: 2px 0; }
+.steps { display: flex; flex-direction: column; gap: 4px; margin-top: 2px; }
+.step { display: flex; gap: 8px; align-items: flex-start; }
+.step .num { flex: 0 0 22px; height: 22px; border-radius: 11px; background: var(--c); color: #fff; font-weight: bold; text-align: center; line-height: 22px; }
+.step .txt { padding-top: 3px; }
+.cells { display: flex; margin: 4px 0; font-family: "DejaVu Sans Mono", monospace; font-size: 11.5px; }
+.cells span { border: 1px solid #b9cbe0; border-right: 0; padding: 2px 4px; background: #eef3fa; min-width: 18px; text-align: center; }
+.cells span:last-child { border-right: 1px solid #b9cbe0; }
+.cells span.z { background: #ffe9c7; color: #8a4b00; }
+.bar { display: flex; height: 30px; margin: 6px 0 2px; border-radius: 4px; overflow: hidden; font-size: 11.5px; color: #fff; text-align: center; }
+.bar div { display: flex; align-items: center; justify-content: center; }
+.kw { color: #7a52a8; font-weight: bold; } .ty { color: #2a6ea5; } .s { color: #a3521a; }
+.wide { grid-column: span 2; }
+.row3 { display: grid; grid-template-columns: 1.15fr 1fr 1fr; gap: 12px; }
+table.ops { table-layout: fixed; border-collapse: separate; border-spacing: 2px; font-size: 11px; }
+table.ops th { text-transform: none; text-align: center; padding: 1px 0; background: none; font-family: "DejaVu Sans Mono", monospace; font-size: 11px; color: #44505c; }
+table.ops tr th:first-child { width: 26px; }
+table.ops td { border: 1px solid #d5dce4; border-radius: 3px; padding: 2px 3px; text-align: center; line-height: 1.15; background: #fff; }
+table.ops td b { display: block; font-size: 12.5px; }
+table.ops td i { display: block; font-style: normal; font-family: "DejaVu Sans Mono", monospace; font-size: 10.5px; color: #44505c; }
+table.ops td s { display: block; text-decoration: none; font-family: "DejaVu Sans Mono", monospace; font-size: 10.5px; color: #7a4a00; }
+table.ops td.c { background: #e3eefb; border-color: #9fbde0; }
+table.ops td.s { background: #fdeccf; border-color: #e3b46c; }
+table.ops td.u { background: #f1f3f5; color: #9aa5b0; } table.ops td.u b { font-weight: normal; } table.ops td.u s { color: #9aa5b0; }
+.key { display: flex; gap: 16px; margin-top: 6px; font-size: 12.5px; flex-wrap: wrap; }
+.key span::before { content: ""; display: inline-block; width: 12px; height: 12px; border-radius: 2px; margin-right: 5px; vertical-align: -2px; background: var(--s); border: 1px solid #b0bac4; }
+table.ins td { padding: 1.5px 4px; font-size: 12px; }
+table.ins td.k { font-size: 11.5px; }
+td.f { font-family: "DejaVu Sans Mono", monospace; font-size: 11px; color: #b5443c; white-space: nowrap; }
+tr.g td { background: #eef2f6; font-weight: bold; color: #44505c; font-size: 10.5px; text-transform: uppercase; letter-spacing: .05em; padding-top: 3px; }
+.preg { display: flex; gap: 3px; margin: 4px 0 4px; }
+.preg div { flex: 1; text-align: center; border: 1px solid #b9cbe0; background: #eef3fa; border-radius: 3px; padding: 3px 0; font-family: "DejaVu Sans Mono", monospace; font-weight: bold; font-size: 14px; }
+.preg div small { display: block; font-family: "Liberation Sans", Arial, sans-serif; font-weight: normal; font-size: 10.5px; color: #44505c; }
+footer { padding: 7px 20px 8px; color: #5a6673; font-size: 12px; display: flex; justify-content: space-between; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>65C02 Quick Reference</h1>
+    <div class="sub">Instruction set in Hopper Assembly syntax &middot; WDC 65C02S as on the Hopper 6502 SBC</div>
+  </div>
+  <div class="chips">
+    <span class="chip">cell: <b>bytes / cycles</b></span>
+    <span class="chip"><b>+</b> = +1 crossing a page</span>
+    <span class="chip"><b>*</b> = branch: +1 taken, +2 to another page</span>
+    <span class="chip"><b>[ ]</b> = indirect</span>
+    <span class="chip">8 MHz: <b>1 cycle = 125 ns</b></span>
+  </div>
+</header>
+<main>
+<div class="col wide">
+  <div class="panel" style="--c:#3a6ea5">
+    <h2>Opcode grid <span>row = high digit, column = low digit</span></h2>
+    <table class="ops"><tr><th></th><th>x0</th><th>x1</th><th>x2</th><th>x3</th><th>x4</th><th>x5</th><th>x6</th><th>x7</th><th>x8</th><th>x9</th><th>xA</th><th>xB</th><th>xC</th><th>xD</th><th>xE</th><th>xF</th></tr>
+<tr><th>0x</th><td><b>BRK</b><i>&nbsp;</i><s>1/7</s></td><td><b>ORA</b><i>[zp,X]</i><s>2/6</s></td><td class="u"><b>nop</b><i>&nbsp;</i><s>2/2</s></td><td class="u"><b>nop</b><i>&nbsp;</i><s>1/1</s></td><td class="c"><b>TSB</b><i>zp</i><s>2/5</s></td><td><b>ORA</b><i>zp</i><s>2/3</s></td><td><b>ASL</b><i>zp</i><s>2/5</s></td><td class="s"><b>RMB0</b><i>zp</i><s>2/5</s></td><td><b>PHP</b><i>&nbsp;</i><s>1/3</s></td><td><b>ORA</b><i>#</i><s>2/2</s></td><td><b>ASL</b><i>A</i><s>1/2</s></td><td class="u"><b>nop</b><i>&nbsp;</i><s>1/1</s></td><td class="c"><b>TSB</b><i>abs</i><s>3/6</s></td><td><b>ORA</b><i>abs</i><s>3/4</s></td><td><b>ASL</b><i>abs</i><s>3/6</s></td><td class="s"><b>BBR0</b><i>zp,rel</i><s>3/5*</s></td></tr>
+<tr><th>1x</th><td><b>BPL</b><i>rel</i><s>2/2*</s></td><td><b>ORA</b><i>[zp],Y</i><s>2/5+</s></td><td class="c"><b>ORA</b><i>[zp]</i><s>2/5</s></td><td class="u"><b>nop</b><i>&nbsp;</i><s>1/1</s></td><td class="c"><b>TRB</b><i>zp</i><s>2/5</s></td><td><b>ORA</b><i>zp,X</i><s>2/4</s></td><td><b>ASL</b><i>zp,X</i><s>2/6</s></td><td class="s"><b>RMB1</b><i>zp</i><s>2/5</s></td><td><b>CLC</b><i>&nbsp;</i><s>1/2</s></td><td><b>ORA</b><i>abs,Y</i><s>3/4+</s></td><td class="c"><b>INC</b><i>A</i><s>1/2</s></td><td class="u"><b>nop</b><i>&nbsp;</i><s>1/1</s></td><td class="c"><b>TRB</b><i>abs</i><s>3/6</s></td><td><b>ORA</b><i>abs,X</i><s>3/4+</s></td><td><b>ASL</b><i>abs,X</i><s>3/6+</s></td><td class="s"><b>BBR1</b><i>zp,rel</i><s>3/5*</s></td></tr>
+<tr><th>2x</th><td><b>JSR</b><i>abs</i><s>3/6</s></td><td><b>AND</b><i>[zp,X]</i><s>2/6</s></td><td class="u"><b>nop</b><i>&nbsp;</i><s>2/2</s></td><td class="u"><b>nop</b><i>&nbsp;</i><s>1/1</s></td><td><b>BIT</b><i>zp</i><s>2/3</s></td><td><b>AND</b><i>zp</i><s>2/3</s></td><td><b>ROL</b><i>zp</i><s>2/5</s></td><td class="s"><b>RMB2</b><i>zp</i><s>2/5</s></td><td><b>PLP</b><i>&nbsp;</i><s>1/4</s></td><td><b>AND</b><i>#</i><s>2/2</s></td><td><b>ROL</b><i>A</i><s>1/2</s></td><td class="u"><b>nop</b><i>&nbsp;</i><s>1/1</s></td><td><b>BIT</b><i>abs</i><s>3/4</s></td><td><b>AND</b><i>abs</i><s>3/4</s></td><td><b>ROL</b><i>abs</i><s>3/6</s></td><td class="s"><b>BBR2</b><i>zp,rel</i><s>3/5*</s></td></tr>
+<tr><th>3x</th><td><b>BMI</b><i>rel</i><s>2/2*</s></td><td><b>AND</b><i>[zp],Y</i><s>2/5+</s></td><td class="c"><b>AND</b><i>[zp]</i><s>2/5</s></td><td class="u"><b>nop</b><i>&nbsp;</i><s>1/1</s></td><td class="c"><b>BIT</b><i>zp,X</i><s>2/4</s></td><td><b>AND</b><i>zp,X</i><s>2/4</s></td><td><b>ROL</b><i>zp,X</i><s>2/6</s></td><td class="s"><b>RMB3</b><i>zp</i><s>2/5</s></td><td><b>SEC</b><i>&nbsp;</i><s>1/2</s></td><td><b>AND</b><i>abs,Y</i><s>3/4+</s></td><td class="c"><b>DEC</b><i>A</i><s>1/2</s></td><td class="u"><b>nop</b><i>&nbsp;</i><s>1/1</s></td><td class="c"><b>BIT</b><i>abs,X</i><s>3/4+</s></td><td><b>AND</b><i>abs,X</i><s>3/4+</s></td><td><b>ROL</b><i>abs,X</i><s>3/6+</s></td><td class="s"><b>BBR3</b><i>zp,rel</i><s>3/5*</s></td></tr>
+<tr><th>4x</th><td><b>RTI</b><i>&nbsp;</i><s>1/6</s></td><td><b>EOR</b><i>[zp,X]</i><s>2/6</s></td><td class="u"><b>nop</b><i>&nbsp;</i><s>2/2</s></td><td class="u"><b>nop</b><i>&nbsp;</i><s>1/1</s></td><td class="u"><b>nop</b><i>&nbsp;</i><s>2/3</s></td><td><b>EOR</b><i>zp</i><s>2/3</s></td><td><b>LSR</b><i>zp</i><s>2/5</s></td><td class="s"><b>RMB4</b><i>zp</i><s>2/5</s></td><td><b>PHA</b><i>&nbsp;</i><s>1/3</s></td><td><b>EOR</b><i>#</i><s>2/2</s></td><td><b>LSR</b><i>A</i><s>1/2</s></td><td class="u"><b>nop</b><i>&nbsp;</i><s>1/1</s></td><td><b>JMP</b><i>abs</i><s>3/3</s></td><td><b>EOR</b><i>abs</i><s>3/4</s></td><td><b>LSR</b><i>abs</i><s>3/6</s></td><td class="s"><b>BBR4</b><i>zp,rel</i><s>3/5*</s></td></tr>
+<tr><th>5x</th><td><b>BVC</b><i>rel</i><s>2/2*</s></td><td><b>EOR</b><i>[zp],Y</i><s>2/5+</s></td><td class="c"><b>EOR</b><i>[zp]</i><s>2/5</s></td><td class="u"><b>nop</b><i>&nbsp;</i><s>1/1</s></td><td class="u"><b>nop</b><i>&nbsp;</i><s>2/4</s></td><td><b>EOR</b><i>zp,X</i><s>2/4</s></td><td><b>LSR</b><i>zp,X</i><s>2/6</s></td><td class="s"><b>RMB5</b><i>zp</i><s>2/5</s></td><td><b>CLI</b><i>&nbsp;</i><s>1/2</s></td><td><b>EOR</b><i>abs,Y</i><s>3/4+</s></td><td class="c"><b>PHY</b><i>&nbsp;</i><s>1/3</s></td><td class="u"><b>nop</b><i>&nbsp;</i><s>1/1</s></td><td class="u"><b>nop</b><i>&nbsp;</i><s>3/8</s></td><td><b>EOR</b><i>abs,X</i><s>3/4+</s></td><td><b>LSR</b><i>abs,X</i><s>3/6+</s></td><td class="s"><b>BBR5</b><i>zp,rel</i><s>3/5*</s></td></tr>
+<tr><th>6x</th><td><b>RTS</b><i>&nbsp;</i><s>1/6</s></td><td><b>ADC</b><i>[zp,X]</i><s>2/6</s></td><td class="u"><b>nop</b><i>&nbsp;</i><s>2/2</s></td><td class="u"><b>nop</b><i>&nbsp;</i><s>1/1</s></td><td class="c"><b>STZ</b><i>zp</i><s>2/3</s></td><td><b>ADC</b><i>zp</i><s>2/3</s></td><td><b>ROR</b><i>zp</i><s>2/5</s></td><td class="s"><b>RMB6</b><i>zp</i><s>2/5</s></td><td><b>PLA</b><i>&nbsp;</i><s>1/4</s></td><td><b>ADC</b><i>#</i><s>2/2</s></td><td><b>ROR</b><i>A</i><s>1/2</s></td><td class="u"><b>nop</b><i>&nbsp;</i><s>1/1</s></td><td><b>JMP</b><i>[abs]</i><s>3/6</s></td><td><b>ADC</b><i>abs</i><s>3/4</s></td><td><b>ROR</b><i>abs</i><s>3/6</s></td><td class="s"><b>BBR6</b><i>zp,rel</i><s>3/5*</s></td></tr>
+<tr><th>7x</th><td><b>BVS</b><i>rel</i><s>2/2*</s></td><td><b>ADC</b><i>[zp],Y</i><s>2/5+</s></td><td class="c"><b>ADC</b><i>[zp]</i><s>2/5</s></td><td class="u"><b>nop</b><i>&nbsp;</i><s>1/1</s></td><td class="c"><b>STZ</b><i>zp,X</i><s>2/4</s></td><td><b>ADC</b><i>zp,X</i><s>2/4</s></td><td><b>ROR</b><i>zp,X</i><s>2/6</s></td><td class="s"><b>RMB7</b><i>zp</i><s>2/5</s></td><td><b>SEI</b><i>&nbsp;</i><s>1/2</s></td><td><b>ADC</b><i>abs,Y</i><s>3/4+</s></td><td class="c"><b>PLY</b><i>&nbsp;</i><s>1/4</s></td><td class="u"><b>nop</b><i>&nbsp;</i><s>1/1</s></td><td class="c"><b>JMP</b><i>[abs,X]</i><s>3/6</s></td><td><b>ADC</b><i>abs,X</i><s>3/4+</s></td><td><b>ROR</b><i>abs,X</i><s>3/6+</s></td><td class="s"><b>BBR7</b><i>zp,rel</i><s>3/5*</s></td></tr>
+<tr><th>8x</th><td class="c"><b>BRA</b><i>rel</i><s>2/2*</s></td><td><b>STA</b><i>[zp,X]</i><s>2/6</s></td><td class="u"><b>nop</b><i>&nbsp;</i><s>2/2</s></td><td class="u"><b>nop</b><i>&nbsp;</i><s>1/1</s></td><td><b>STY</b><i>zp</i><s>2/3</s></td><td><b>STA</b><i>zp</i><s>2/3</s></td><td><b>STX</b><i>zp</i><s>2/3</s></td><td class="s"><b>SMB0</b><i>zp</i><s>2/5</s></td><td><b>DEY</b><i>&nbsp;</i><s>1/2</s></td><td class="c"><b>BIT</b><i>#</i><s>2/2</s></td><td><b>TXA</b><i>&nbsp;</i><s>1/2</s></td><td class="u"><b>nop</b><i>&nbsp;</i><s>1/1</s></td><td><b>STY</b><i>abs</i><s>3/4</s></td><td><b>STA</b><i>abs</i><s>3/4</s></td><td><b>STX</b><i>abs</i><s>3/4</s></td><td class="s"><b>BBS0</b><i>zp,rel</i><s>3/5*</s></td></tr>
+<tr><th>9x</th><td><b>BCC</b><i>rel</i><s>2/2*</s></td><td><b>STA</b><i>[zp],Y</i><s>2/6</s></td><td class="c"><b>STA</b><i>[zp]</i><s>2/5</s></td><td class="u"><b>nop</b><i>&nbsp;</i><s>1/1</s></td><td><b>STY</b><i>zp,X</i><s>2/4</s></td><td><b>STA</b><i>zp,X</i><s>2/4</s></td><td><b>STX</b><i>zp,Y</i><s>2/4</s></td><td class="s"><b>SMB1</b><i>zp</i><s>2/5</s></td><td><b>TYA</b><i>&nbsp;</i><s>1/2</s></td><td><b>STA</b><i>abs,Y</i><s>3/5</s></td><td><b>TXS</b><i>&nbsp;</i><s>1/2</s></td><td class="u"><b>nop</b><i>&nbsp;</i><s>1/1</s></td><td class="c"><b>STZ</b><i>abs</i><s>3/4</s></td><td><b>STA</b><i>abs,X</i><s>3/5</s></td><td class="c"><b>STZ</b><i>abs,X</i><s>3/5</s></td><td class="s"><b>BBS1</b><i>zp,rel</i><s>3/5*</s></td></tr>
+<tr><th>Ax</th><td><b>LDY</b><i>#</i><s>2/2</s></td><td><b>LDA</b><i>[zp,X]</i><s>2/6</s></td><td><b>LDX</b><i>#</i><s>2/2</s></td><td class="u"><b>nop</b><i>&nbsp;</i><s>1/1</s></td><td><b>LDY</b><i>zp</i><s>2/3</s></td><td><b>LDA</b><i>zp</i><s>2/3</s></td><td><b>LDX</b><i>zp</i><s>2/3</s></td><td class="s"><b>SMB2</b><i>zp</i><s>2/5</s></td><td><b>TAY</b><i>&nbsp;</i><s>1/2</s></td><td><b>LDA</b><i>#</i><s>2/2</s></td><td><b>TAX</b><i>&nbsp;</i><s>1/2</s></td><td class="u"><b>nop</b><i>&nbsp;</i><s>1/1</s></td><td><b>LDY</b><i>abs</i><s>3/4</s></td><td><b>LDA</b><i>abs</i><s>3/4</s></td><td><b>LDX</b><i>abs</i><s>3/4</s></td><td class="s"><b>BBS2</b><i>zp,rel</i><s>3/5*</s></td></tr>
+<tr><th>Bx</th><td><b>BCS</b><i>rel</i><s>2/2*</s></td><td><b>LDA</b><i>[zp],Y</i><s>2/5+</s></td><td class="c"><b>LDA</b><i>[zp]</i><s>2/5</s></td><td class="u"><b>nop</b><i>&nbsp;</i><s>1/1</s></td><td><b>LDY</b><i>zp,X</i><s>2/4</s></td><td><b>LDA</b><i>zp,X</i><s>2/4</s></td><td><b>LDX</b><i>zp,Y</i><s>2/4</s></td><td class="s"><b>SMB3</b><i>zp</i><s>2/5</s></td><td><b>CLV</b><i>&nbsp;</i><s>1/2</s></td><td><b>LDA</b><i>abs,Y</i><s>3/4+</s></td><td><b>TSX</b><i>&nbsp;</i><s>1/2</s></td><td class="u"><b>nop</b><i>&nbsp;</i><s>1/1</s></td><td><b>LDY</b><i>abs,X</i><s>3/4+</s></td><td><b>LDA</b><i>abs,X</i><s>3/4+</s></td><td><b>LDX</b><i>abs,Y</i><s>3/4+</s></td><td class="s"><b>BBS3</b><i>zp,rel</i><s>3/5*</s></td></tr>
+<tr><th>Cx</th><td><b>CPY</b><i>#</i><s>2/2</s></td><td><b>CMP</b><i>[zp,X]</i><s>2/6</s></td><td class="u"><b>nop</b><i>&nbsp;</i><s>2/2</s></td><td class="u"><b>nop</b><i>&nbsp;</i><s>1/1</s></td><td><b>CPY</b><i>zp</i><s>2/3</s></td><td><b>CMP</b><i>zp</i><s>2/3</s></td><td><b>DEC</b><i>zp</i><s>2/5</s></td><td class="s"><b>SMB4</b><i>zp</i><s>2/5</s></td><td><b>INY</b><i>&nbsp;</i><s>1/2</s></td><td><b>CMP</b><i>#</i><s>2/2</s></td><td><b>DEX</b><i>&nbsp;</i><s>1/2</s></td><td class="c"><b>WAI</b><i>&nbsp;</i><s>1/3</s></td><td><b>CPY</b><i>abs</i><s>3/4</s></td><td><b>CMP</b><i>abs</i><s>3/4</s></td><td><b>DEC</b><i>abs</i><s>3/6</s></td><td class="s"><b>BBS4</b><i>zp,rel</i><s>3/5*</s></td></tr>
+<tr><th>Dx</th><td><b>BNE</b><i>rel</i><s>2/2*</s></td><td><b>CMP</b><i>[zp],Y</i><s>2/5+</s></td><td class="c"><b>CMP</b><i>[zp]</i><s>2/5</s></td><td class="u"><b>nop</b><i>&nbsp;</i><s>1/1</s></td><td class="u"><b>nop</b><i>&nbsp;</i><s>2/4</s></td><td><b>CMP</b><i>zp,X</i><s>2/4</s></td><td><b>DEC</b><i>zp,X</i><s>2/6</s></td><td class="s"><b>SMB5</b><i>zp</i><s>2/5</s></td><td><b>CLD</b><i>&nbsp;</i><s>1/2</s></td><td><b>CMP</b><i>abs,Y</i><s>3/4+</s></td><td class="c"><b>PHX</b><i>&nbsp;</i><s>1/3</s></td><td class="c"><b>STP</b><i>&nbsp;</i><s>1/3</s></td><td class="u"><b>nop</b><i>&nbsp;</i><s>3/4</s></td><td><b>CMP</b><i>abs,X</i><s>3/4+</s></td><td><b>DEC</b><i>abs,X</i><s>3/7</s></td><td class="s"><b>BBS5</b><i>zp,rel</i><s>3/5*</s></td></tr>
+<tr><th>Ex</th><td><b>CPX</b><i>#</i><s>2/2</s></td><td><b>SBC</b><i>[zp,X]</i><s>2/6</s></td><td class="u"><b>nop</b><i>&nbsp;</i><s>2/2</s></td><td class="u"><b>nop</b><i>&nbsp;</i><s>1/1</s></td><td><b>CPX</b><i>zp</i><s>2/3</s></td><td><b>SBC</b><i>zp</i><s>2/3</s></td><td><b>INC</b><i>zp</i><s>2/5</s></td><td class="s"><b>SMB6</b><i>zp</i><s>2/5</s></td><td><b>INX</b><i>&nbsp;</i><s>1/2</s></td><td><b>SBC</b><i>#</i><s>2/2</s></td><td><b>NOP</b><i>&nbsp;</i><s>1/2</s></td><td class="u"><b>nop</b><i>&nbsp;</i><s>1/1</s></td><td><b>CPX</b><i>abs</i><s>3/4</s></td><td><b>SBC</b><i>abs</i><s>3/4</s></td><td><b>INC</b><i>abs</i><s>3/6</s></td><td class="s"><b>BBS6</b><i>zp,rel</i><s>3/5*</s></td></tr>
+<tr><th>Fx</th><td><b>BEQ</b><i>rel</i><s>2/2*</s></td><td><b>SBC</b><i>[zp],Y</i><s>2/5+</s></td><td class="c"><b>SBC</b><i>[zp]</i><s>2/5</s></td><td class="u"><b>nop</b><i>&nbsp;</i><s>1/1</s></td><td class="u"><b>nop</b><i>&nbsp;</i><s>2/4</s></td><td><b>SBC</b><i>zp,X</i><s>2/4</s></td><td><b>INC</b><i>zp,X</i><s>2/6</s></td><td class="s"><b>SMB7</b><i>zp</i><s>2/5</s></td><td><b>SED</b><i>&nbsp;</i><s>1/2</s></td><td><b>SBC</b><i>abs,Y</i><s>3/4+</s></td><td class="c"><b>PLX</b><i>&nbsp;</i><s>1/4</s></td><td class="u"><b>nop</b><i>&nbsp;</i><s>1/1</s></td><td class="u"><b>nop</b><i>&nbsp;</i><s>3/4</s></td><td><b>SBC</b><i>abs,X</i><s>3/4+</s></td><td><b>INC</b><i>abs,X</i><s>3/7</s></td><td class="s"><b>BBS7</b><i>zp,rel</i><s>3/5*</s></td></tr>
+</table>
+    <div class="key">
+      <span style="--s:#fff">NMOS 6502</span><span style="--s:#e3eefb">65C02 (CPU_65C02)</span><span style="--s:#fdeccf">65C02S (CPU_65C02S)</span><span style="--s:#f1f3f5">unused: a NOP of 1, 2 or 3 bytes</span>
+    </div>
+  </div>
+  <div class="row3">
+    <div class="panel" style="--c:#c9702a">
+      <h2>Addressing modes</h2>
+      <table>
+        <tr><th>Mode</th><th>Hopper syntax</th><th>Bytes</th></tr>
+        <tr><td class="n">Implied / A</td><td><code>INX</code> &nbsp;<code>ASL A</code></td><td>1</td></tr>
+        <tr><td class="n">Immediate</td><td><code>LDA #0x20</code></td><td>2</td></tr>
+        <tr><td class="n">Zero page</td><td><code>LDA zp</code> &nbsp;<code>zp, X</code> &nbsp;<code>zp, Y</code></td><td>2</td></tr>
+        <tr><td class="n">Absolute</td><td><code>LDA abs</code> &nbsp;<code>abs, X</code> &nbsp;<code>abs, Y</code></td><td>3</td></tr>
+        <tr><td class="n">ZP indirect</td><td><code>LDA [zp]</code> (65C02)</td><td>2</td></tr>
+        <tr><td class="n">Indirect, Y</td><td><code>LDA [zp], Y</code></td><td>2</td></tr>
+        <tr><td class="n">X, indirect</td><td><code>LDA [zp, X]</code></td><td>2</td></tr>
+        <tr><td class="n">Jump indirect</td><td><code>JMP [abs]</code> &nbsp;<code>JMP [abs, X]</code></td><td>3</td></tr>
+        <tr><td class="n">Relative</td><td><code>BNE label</code> (-128..+127)</td><td>2</td></tr>
+        <tr><td class="n">ZP relative</td><td><code>BBS7 zp, label</code> (65C02S)</td><td>3</td></tr>
+      </table>
+    </div>
+    <div class="panel" style="--c:#b5443c">
+      <h2>Timing rules</h2>
+      <ul>
+        <li><b>+</b> page cross: reads with abs,X / abs,Y / [zp],Y; LDX abs,Y; LDY abs,X; BIT abs,X; ASL LSR ROL ROR abs,X.</li>
+        <li>Stores and INC / DEC abs,X: no extra cycle.</li>
+        <li>Branch taken +1; to another page +2.</li>
+        <li>ADC / SBC in decimal mode +1.</li>
+        <li>IRQ, NMI, reset: 7 cycles.</li>
+        <li>BRK: 1 byte assembled; the CPU skips the byte after it.</li>
+      </ul>
+    </div>
+    <div class="panel" style="--c:#7a52a8">
+      <h2>Status register P</h2>
+      <div class="preg"><div>N<small>neg</small></div><div>V<small>ovfl</small></div><div>-<small>1</small></div><div>B<small>brk</small></div><div>D<small>dec</small></div><div>I<small>irq off</small></div><div>Z<small>zero</small></div><div>C<small>carry</small></div></div>
+      <div class="note" style="margin-top:0">Bit 7 on the left. In the copy pushed on the stack: B = 1 from PHP / BRK, 0 from IRQ / NMI.</div>
+      <table style="margin-top:4px">
+        <tr><td class="n">Vectors</td><td><code>0xFFFA</code> NMI &middot; <code>0xFFFC</code> reset &middot; <code>0xFFFE</code> IRQ / BRK</td></tr>
+        <tr><td class="n">Stack</td><td>page 1, <code>0x0100-0x01FF</code>, grows down</td></tr>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="col">
+  <div class="panel" style="--c:#2a8a7a">
+    <h2>Instructions <span>flags changed</span></h2>
+    <table class="ins"><tr><th>Mnemonic</th><th>Flags</th><th>Does</th></tr>
+<tr class="g"><td colspan="3">Load / store</td></tr>
+<tr><td class="k">LDA LDX LDY</td><td class="f">NZ</td><td>load register from memory</td></tr>
+<tr><td class="k">STA STX STY</td><td class="f">-</td><td>store register</td></tr>
+<tr><td class="k">STZ</td><td class="f">-</td><td>store zero (65C02)</td></tr>
+<tr class="g"><td colspan="3">Transfer</td></tr>
+<tr><td class="k">TAX TAY TXA TYA</td><td class="f">NZ</td><td>copy between A and X / Y</td></tr>
+<tr><td class="k">TSX</td><td class="f">NZ</td><td>X = stack pointer</td></tr>
+<tr><td class="k">TXS</td><td class="f">-</td><td>stack pointer = X</td></tr>
+<tr class="g"><td colspan="3">Stack</td></tr>
+<tr><td class="k">PHA PHP</td><td class="f">-</td><td>push A / status</td></tr>
+<tr><td class="k">PHX PHY</td><td class="f">-</td><td>push X / Y (65C02)</td></tr>
+<tr><td class="k">PLA PLX PLY</td><td class="f">NZ</td><td>pull A / X / Y</td></tr>
+<tr><td class="k">PLP</td><td class="f">all</td><td>pull status</td></tr>
+<tr class="g"><td colspan="3">Arithmetic</td></tr>
+<tr><td class="k">ADC</td><td class="f">NVZC</td><td>A = A + M + C</td></tr>
+<tr><td class="k">SBC</td><td class="f">NVZC</td><td>A = A - M - (1 - C)</td></tr>
+<tr><td class="k">CMP CPX CPY</td><td class="f">NZC</td><td>compare: C = reg &gt;= M</td></tr>
+<tr><td class="k">INC DEC</td><td class="f">NZ</td><td>memory or A (INC A, 65C02) &plusmn; 1</td></tr>
+<tr><td class="k">INX INY DEX DEY</td><td class="f">NZ</td><td>X / Y &plusmn; 1</td></tr>
+<tr class="g"><td colspan="3">Logic and bits</td></tr>
+<tr><td class="k">AND ORA EOR</td><td class="f">NZ</td><td>A = A op M</td></tr>
+<tr><td class="k">BIT</td><td class="f">NVZ</td><td>Z = A &amp; M; N, V = M bits 7, 6 (BIT #: Z only)</td></tr>
+<tr><td class="k">TSB TRB</td><td class="f">Z</td><td>set / reset M bits in A; Z = A &amp; M (65C02)</td></tr>
+<tr><td class="k">ASL LSR</td><td class="f">NZC</td><td>shift left / right, bit out to C</td></tr>
+<tr><td class="k">ROL ROR</td><td class="f">NZC</td><td>rotate through C</td></tr>
+<tr><td class="k">RMBn SMBn</td><td class="f">-</td><td>reset / set bit n of zp (65C02S)</td></tr>
+<tr class="g"><td colspan="3">Branch and jump</td></tr>
+<tr><td class="k">BEQ BNE BCS BCC</td><td class="f">-</td><td>branch on Z / C</td></tr>
+<tr><td class="k">BMI BPL BVS BVC</td><td class="f">-</td><td>branch on N / V</td></tr>
+<tr><td class="k">BRA</td><td class="f">-</td><td>branch always (65C02)</td></tr>
+<tr><td class="k">BBRn BBSn</td><td class="f">-</td><td>branch if zp bit n clear / set (65C02S)</td></tr>
+<tr><td class="k">JMP</td><td class="f">-</td><td>jump: abs, [abs], [abs,X] (65C02)</td></tr>
+<tr><td class="k">JSR RTS</td><td class="f">-</td><td>call / return</td></tr>
+<tr><td class="k">BRK RTI</td><td class="f">B I D / all</td><td>software interrupt / return from one</td></tr>
+<tr class="g"><td colspan="3">Flags and control</td></tr>
+<tr><td class="k">CLC SEC</td><td class="f">C</td><td>carry clear / set</td></tr>
+<tr><td class="k">CLI SEI</td><td class="f">I</td><td>interrupts on / off</td></tr>
+<tr><td class="k">CLD SED</td><td class="f">D</td><td>decimal mode off / on</td></tr>
+<tr><td class="k">CLV</td><td class="f">V</td><td>overflow clear</td></tr>
+<tr><td class="k">NOP</td><td class="f">-</td><td>nothing (2 cycles)</td></tr>
+<tr><td class="k">WAI STP</td><td class="f">-</td><td>wait for interrupt / stop (65C02)</td></tr>
+</table>
+  </div>
+  <div class="panel" style="--c:#4f8a2f">
+    <h2>65C02 over the NMOS 6502</h2>
+    <ul>
+      <li>New: BRA STZ TSB TRB PHX PLX PHY PLY INC A DEC A WAI STP.</li>
+      <li>New modes: <code>[zp]</code>, <code>JMP [abs, X]</code>, <code>BIT #</code> / <code>zp, X</code> / <code>abs, X</code>.</li>
+      <li>D cleared on IRQ, NMI and BRK; decimal N, Z valid.</li>
+      <li><code>JMP [abs]</code> reads across a page boundary correctly.</li>
+      <li>Unused opcodes are NOPs. <b>65C02S adds</b> RMB0-7, SMB0-7, BBR0-7, BBS0-7.</li>
+    </ul>
+  </div>
+</div>
+</main>
+<footer>
+  <span>Design doc: Docs/Assembler.md &middot; Code: src/Hopper6502.Asm/Opcodes.cs (opcodes, modes, bytes), src/Hopper6502.Emu/Cpu65C02.cs (cycles, flags, timing)</span>
+  <span>Hopper 6502 SBC &middot; 65C02</span>
+</footer>
+</body>
+</html>

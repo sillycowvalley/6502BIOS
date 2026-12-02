@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<!--
+  BIOS API Quick Reference - Hopper 6502 SBC.
+  One-page info sheet in plain HTML and CSS (no script).
+  BIOS_API_Quick_Reference.png beside this file is rendered from it: open this file in
+  Chromium with a 1920 x 1358 viewport at device pixel ratio 2, giving 3840 x 2716,
+  and capture the page.
+  Fonts: Liberation Sans (text) and DejaVu Sans Mono (code).
+  Drawn from Docs/API.md, Docs/Errors.md, Interface/BIOSInterface.asm,
+  Interface/ZeroPage.asm, BIOS/SysCalls.asm, BIOS/ZeroPage.asm and Applets/System/*.asm.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>BIOS API Quick Reference</title>
+<style>
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { width: 1920px; height: 1358px; overflow: hidden; background: #e8ecf1; color: #1c2530;
+       font-family: "Liberation Sans", Arial, sans-serif; font-size: 13px; line-height: 1.3;
+       display: flex; flex-direction: column; }
+header { background: #1e2935; color: #fff; padding: 14px 24px 13px; display: flex; align-items: center; gap: 24px; }
+h1 { margin: 0; font-size: 30px; }
+.sub { color: #aebbc9; font-size: 15px; margin-top: 3px; }
+.chips { margin-left: auto; display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; max-width: 1180px; }
+.chip { background: #2f3f50; border: 1px solid #4a5f75; border-radius: 12px; padding: 3px 11px; font-size: 13px; color: #e6edf4; white-space: nowrap; }
+.chip b { color: #ffd479; }
+main { flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; padding: 14px 18px 0; min-height: 0; }
+.col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.panel { background: #fff; border-radius: 6px; box-shadow: 0 1px 3px rgba(0,0,0,.18); padding: 8px 12px 10px; border-top: 4px solid var(--c); }
+h2 { margin: 0 0 6px; font-size: 13.5px; text-transform: uppercase; letter-spacing: .08em; color: var(--c); }
+h2 span { color: #7a8794; font-weight: normal; letter-spacing: .02em; text-transform: none; font-size: 12.5px; }
+table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+th { text-align: left; background: #eef2f6; color: #44505c; padding: 3px 5px; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+td { padding: 2px 5px; border-bottom: 1px solid #e6eaef; vertical-align: top; }
+tr:last-child td { border-bottom: 0; }
+td.id { font-family: "DejaVu Sans Mono", monospace; font-size: 11.5px; color: #7a4a00; width: 34px; }
+td.n { font-weight: bold; white-space: nowrap; }
+code { font-family: "DejaVu Sans Mono", monospace; font-size: 11.5px; }
+pre { margin: 0; background: #f4f6f9; border-left: 3px solid var(--c); padding: 6px 8px; font-family: "DejaVu Sans Mono", monospace; font-size: 11.5px; line-height: 1.35; }
+.c { color: #6b7785; }
+.note { color: #4f5b67; font-size: 12px; margin-top: 5px; }
+.note b { color: #1c2530; }
+.flow { display: flex; align-items: center; gap: 4px; margin: 7px 0 6px; font-size: 12px; }
+.flow div { background: #eef3fa; border: 1px solid #b9cbe0; border-radius: 4px; padding: 3px 6px; text-align: center; }
+.flow i { color: #3a6ea5; font-style: normal; font-weight: bold; }
+footer { padding: 7px 20px 8px; color: #5a6673; font-size: 12px; display: flex; justify-content: space-between; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>BIOS API Quick Reference</h1>
+    <div class="sub">Hopper 6502 SBC &middot; every system call of the new BIOS</div>
+  </div>
+  <div class="chips">
+    <span class="chip"><b>X</b> = call ID</span>
+    <span class="chip"><code>JMP [ZP.BIOSDISPATCH]</code> (0x22)</span>
+    <span class="chip"><b>C</b> set = success</span>
+    <span class="chip"><b>Y</b> always kept</span>
+    <span class="chip">error &rarr; <b>ZP.LastError</b> (0x01)</span>
+    <span class="chip">56 calls: <b>0x00 - 0x37</b></span>
+  </div>
+</header>
+<main>
+<div class="col">
+  <div class="panel" style="--c:#3a6ea5">
+    <h2>Calling convention</h2>
+    <pre>unit Serial                  <span class="c">// Applets/System/Serial.asm</span>
+{
+    WriteChar()              <span class="c">// A = character</span>
+    {
+        LDX # SysCall.SerialWriteChar
+        JMP [ZP.BIOSDISPATCH] <span class="c">// BIOS RTS returns</span>
+    }                        <span class="c">// to WriteChar's caller</span>
+}
+
+LDA #'A'
+Serial.WriteChar();          <span class="c">// JSR to the wrapper</span></pre>
+    <div class="flow">
+      <div>your code</div><i>JSR&rarr;</i><div>wrapper<br><code>LDX # id</code></div><i>JMP [0x22]&rarr;</i><div>dispatcher</div><i>&rarr;</i><div>handler</div><i>RTS&rarr;</i><div>your code</div>
+    </div>
+    <div class="note">The 65C02 has no indirect <code>JSR</code>: always call through a wrapper.</div>
+  </div>
+
+  <div class="panel" style="--c:#3a6ea5">
+    <h2>Registers and flags</h2>
+    <table>
+      <tr><th>Reg</th><th>Rule</th></tr>
+      <tr><td class="n">X</td><td>Call ID in. <b>Destroyed</b> by every call.</td></tr>
+      <tr><td class="n">A</td><td>8-bit input / result. Not kept (unless noted).</td></tr>
+      <tr><td class="n">Y</td><td><b>Kept</b> by every call (even when Y is an input).</td></tr>
+      <tr><td class="n">N, Z</td><td>Reflect A on return.</td></tr>
+      <tr><td class="n">C</td><td>Set = success / true. Clear = failure / false.</td></tr>
+      <tr><td class="n">LastError</td><td>Error code on failure; left alone on success.</td></tr>
+      <tr><td class="n">bad ID</td><td>Above 0x37: C clear, <code>InvalidSystemCall</code>.</td></tr>
+    </table>
+  </div>
+
+  <div class="panel" style="--c:#2a8a7a">
+    <h2>Parameter registers <span>zero page</span></h2>
+    <table>
+      <tr><th>Name</th><th>Address</th><th>Holds</th></tr>
+      <tr><td class="n">ACC</td><td><code>0x10-0x11</code></td><td>16-bit (ACCL, ACCH)</td></tr>
+      <tr><td class="n">TOP</td><td><code>0x12-0x15</code></td><td>32-bit, LSB first (TOP0-TOP3)</td></tr>
+      <tr><td class="n">NEXT</td><td><code>0x16-0x19</code></td><td>32-bit, LSB first (NEXT0-NEXT3)</td></tr>
+      <tr><td class="n">IDX</td><td><code>0x1A-0x1B</code></td><td>pointer (IDXL, IDXH)</td></tr>
+      <tr><td class="n">IDY</td><td><code>0x1C-0x1D</code></td><td>pointer (IDYL, IDYH)</td></tr>
+      <tr><td class="n">STR</td><td><code>0x1E-0x1F</code></td><td>pointer to a null-terminated string</td></tr>
+      <tr><td class="n">SectorSource</td><td><code>0x42-0x43</code></td><td>FS0-FS1: data for AppendStream</td></tr>
+      <tr><td class="n">TransferLength</td><td><code>0x44-0x45</code></td><td>FS2-FS3: byte count in / out</td></tr>
+      <tr><td class="n">FileDataBuffer</td><td><code>0x0A00</code></td><td>256 bytes from NextStream</td></tr>
+    </table>
+    <div class="note">ACC, TOP, NEXT, IDX, IDY and <b>M0-M17</b> (0x30-0x41) may change in any call that does not say it keeps them.</div>
+  </div>
+
+  <div class="panel" style="--c:#b5443c">
+    <h2>Error codes <span>in ZP.LastError</span></h2>
+    <table>
+      <tr><th>Code</th><th>Name</th><th>Raised by</th></tr>
+      <tr><td class="id">0x01</td><td class="n">InvalidSystemCall</td><td>ID above 0x37</td></tr>
+      <tr><td class="id">0x10</td><td class="n">FileNotFound</td><td>StartLoad, Delete, FOpen "r", shell</td></tr>
+      <tr><td class="id">0x11</td><td class="n">FilenameExpected</td><td>empty name; DEL, HEX</td></tr>
+      <tr><td class="id">0x12</td><td class="n">FilenameTooLong</td><td>name over 13 chars</td></tr>
+      <tr><td class="id">0x13</td><td class="n">IllegalFilename</td><td>char not A-Z 0-9 .</td></tr>
+      <tr><td class="id">0x14</td><td class="n">DirectoryFull</td><td>new file, 32 in use</td></tr>
+      <tr><td class="id">0x15</td><td class="n">EEPROMFull</td><td>no free sector, or past 32767 B</td></tr>
+      <tr><td class="id">0x16</td><td class="n">EEPROMError</td><td>no chip, not formatted, no ACK</td></tr>
+      <tr><td class="id">0x20</td><td class="n">OutOfMemory</td><td>MemAllocate; program too big</td></tr>
+      <tr><td class="id">0x21</td><td class="n">HeapCorrupt</td><td>MemFree of a non-block</td></tr>
+      <tr><td class="id">0x30</td><td class="n">DivisionByZero</td><td>LongDiv, LongMod</td></tr>
+      <tr><td class="id">0x31</td><td class="n">NumericOverflow</td><td>pin above 15; FloatToLong</td></tr>
+    </table>
+    <div class="note">The shell prints the message after each command, then clears LastError. Other codes print as <code>ERROR xx</code>.</div>
+  </div>
+</div>
+
+<div class="col">
+  <div class="panel" style="--c:#7a52a8">
+    <h2>Memory <span>heap: after the program, to the top of RAM</span></h2>
+    <table>
+      <tr><th>ID</th><th>Call</th><th>In</th><th>Out</th></tr>
+      <tr><td class="id">00</td><td class="n">MemAllocate</td><td>ACC = size</td><td>IDX = pointer (0 = failed), C</td></tr>
+      <tr><td class="id">01</td><td class="n">MemFree</td><td>IDX = pointer</td><td>C (IDX = 0: no-op, C set)</td></tr>
+      <tr><td class="id">02</td><td class="n">MemAvailable</td><td>-</td><td>ACC = total free bytes</td></tr>
+      <tr><td class="id">03</td><td class="n">MemMaximum</td><td>-</td><td>ACC = largest block</td></tr>
+    </table>
+    <div class="note">Cleared to 0 &middot; first fit &middot; 2-byte header, rounded up to 8 &middot;
+      Allocate keeps ACC, IDY &middot; Free keeps IDX, IDY &middot; heap re-made after every command.</div>
+  </div>
+
+  <div class="panel" style="--c:#c9702a">
+    <h2>File system <span>EEPROM, needs HASEEPROM</span></h2>
+    <table>
+      <tr><th>ID</th><th>Call</th><th>In</th><th>Out</th></tr>
+      <tr><td class="id">04</td><td class="n">FileExists</td><td>STR = name, A = 2 / 3</td><td>C = found</td></tr>
+      <tr><td class="id">05</td><td class="n">FileDelete</td><td>STR = name</td><td>C</td></tr>
+      <tr><td class="id">06</td><td class="n">FileDir</td><td>-</td><td>prints files + free space; C</td></tr>
+      <tr><td class="id">07</td><td class="n">FileStartSave</td><td>STR = name</td><td>C (replaces same name)</td></tr>
+      <tr><td class="id">08</td><td class="n">FileAppendStream</td><td>SectorSource, TransferLength</td><td>C (clear = full)</td></tr>
+      <tr><td class="id">09</td><td class="n">FileEndSave</td><td>A = 0x80 exec / 0x00 data</td><td>C</td></tr>
+      <tr><td class="id">0A</td><td class="n">FileStartLoad</td><td>STR = name, A = 2 / 3</td><td>C</td></tr>
+      <tr><td class="id">0B</td><td class="n">FileNextStream</td><td>-</td><td>C = data: up to 256 B in FileDataBuffer, count in TransferLength</td></tr>
+      <tr><td class="id">0C</td><td class="n">FileFormat</td><td>-</td><td>erases every file; C</td></tr>
+    </table>
+    <div class="note"><b>A = 2</b> FindFile (data) &middot; <b>A = 3</b> FindExecutable</div>
+    <div class="note"><b>Save:</b> StartSave &rarr; AppendStream &times; n &rarr; EndSave &nbsp; <b>Load:</b> StartLoad &rarr; NextStream until C clear</div>
+    <div class="note">Names 1-13 of A-Z 0-9 . (case-insensitive) &middot; 32 files &middot; max 32767 B &middot; one open file &middot; a failed save leaves the EEPROM as it was.</div>
+  </div>
+
+  <div class="panel" style="--c:#2a8a7a">
+    <h2>Serial console</h2>
+    <table>
+      <tr><th>ID</th><th>Call</th><th>In</th><th>Out</th></tr>
+      <tr><td class="id">0D</td><td class="n">SerialWriteChar</td><td>A = char</td><td>keeps A</td></tr>
+      <tr><td class="id">0E</td><td class="n">SerialWaitForChar</td><td>-</td><td>A = char (waits); 0x03 = break</td></tr>
+      <tr><td class="id">0F</td><td class="n">SerialIsAvailable</td><td>-</td><td>C = char or break waiting</td></tr>
+      <tr><td class="id">10</td><td class="n">IsBreak</td><td>-</td><td>C = Ctrl+C / NMI seen; clears it</td></tr>
+    </table>
+    <div class="note">256-byte receive ring &middot; XOFF at 240 waiting, XON below 64 &middot; Ctrl+C and NMI set the break flag, never the buffer.</div>
+  </div>
+
+  <div class="panel" style="--c:#3a6ea5">
+    <h2>Console output</h2>
+    <table>
+      <tr><th>ID</th><th>Call</th><th>In</th><th>Out</th></tr>
+      <tr><td class="id">11</td><td class="n">PrintString</td><td>STR (max 255 chars)</td><td>-</td></tr>
+      <tr><td class="id">12</td><td class="n">PrintChar</td><td>A = char</td><td>keeps A</td></tr>
+      <tr><td class="id">13</td><td class="n">PrintHex</td><td>A = byte</td><td>2 hex digits; keeps A</td></tr>
+      <tr><td class="id">14</td><td class="n">PrintNewLine</td><td>-</td><td>-</td></tr>
+      <tr><td class="id">15</td><td class="n">PrintSpace</td><td>-</td><td>-</td></tr>
+      <tr><td class="id">16</td><td class="n">PrintSpaces</td><td>Y = count</td><td>-</td></tr>
+    </table>
+  </div>
+
+  <div class="panel" style="--c:#4f8a2f">
+    <h2>Time <span>TICK0-TICK3 at 0x24-0x27, 1 ms</span></h2>
+    <table>
+      <tr><th>ID</th><th>Call</th><th>In</th><th>Out</th></tr>
+      <tr><td class="id">17</td><td class="n">TimeDelay</td><td>TOP = ms (32-bit)</td><td>returns after it; keeps TOP</td></tr>
+      <tr><td class="id">18</td><td class="n">TimeMillis</td><td>-</td><td>TOP = ms since reset</td></tr>
+      <tr><td class="id">19</td><td class="n">TimeSeconds</td><td>-</td><td>TOP = s since reset; keeps NEXT</td></tr>
+    </table>
+  </div>
+</div>
+
+<div class="col">
+  <div class="panel" style="--c:#7a52a8">
+    <h2>32-bit integers <span>signed, LSB first; TOP never changed</span></h2>
+    <table>
+      <tr><th>ID</th><th>Call</th><th>Result</th><th>ID</th><th>Call</th><th>Result</th></tr>
+      <tr><td class="id">1A</td><td class="n">LongAdd</td><td>NEXT += TOP</td><td class="id">20</td><td class="n">LongLT</td><td>C = NEXT &lt; TOP</td></tr>
+      <tr><td class="id">1B</td><td class="n">LongSub</td><td>NEXT -= TOP</td><td class="id">21</td><td class="n">LongGT</td><td>C = NEXT &gt; TOP</td></tr>
+      <tr><td class="id">1C</td><td class="n">LongMul</td><td>NEXT *= TOP</td><td class="id">22</td><td class="n">LongEQ</td><td>C = NEXT == TOP</td></tr>
+      <tr><td class="id">1D</td><td class="n">LongDiv</td><td>NEXT /= TOP</td><td class="id">23</td><td class="n">LongNE</td><td>C = NEXT != TOP</td></tr>
+      <tr><td class="id">1E</td><td class="n">LongMod</td><td>NEXT %= TOP</td><td class="id">24</td><td class="n">LongLE</td><td>C = NEXT &lt;= TOP</td></tr>
+      <tr><td class="id">1F</td><td class="n">LongPrint</td><td>prints TOP</td><td class="id">25</td><td class="n">LongGE</td><td>C = NEXT &gt;= TOP</td></tr>
+    </table>
+    <div class="note">Add / Sub / Mul wrap, C set &middot; Div truncates toward 0, TOP = 0 &rarr; DivisionByZero &middot; Mod has the sign of NEXT.</div>
+  </div>
+
+  <div class="panel" style="--c:#7a52a8">
+    <h2>Floats <span>IEEE 754 single in NEXT, TOP; needs HASFLOAT</span></h2>
+    <table>
+      <tr><th>ID</th><th>Call</th><th>Result</th><th>ID</th><th>Call</th><th>Result</th></tr>
+      <tr><td class="id">29</td><td class="n">FloatAdd</td><td>NEXT += TOP</td><td class="id">2D</td><td class="n">FloatToLong</td><td>NEXT = (long)NEXT</td></tr>
+      <tr><td class="id">2A</td><td class="n">FloatSub</td><td>NEXT -= TOP</td><td class="id">2E</td><td class="n">FloatLT</td><td>C = NEXT &lt; TOP</td></tr>
+      <tr><td class="id">2B</td><td class="n">FloatMul</td><td>NEXT *= TOP</td><td class="id">2F</td><td class="n">FloatEQ</td><td>C = NEXT == TOP</td></tr>
+      <tr><td class="id">2C</td><td class="n">FloatDiv</td><td>NEXT /= TOP</td><td></td><td></td><td></td></tr>
+    </table>
+    <div class="note">x / 0 = infinity, 0 / 0 = NaN (no error) &middot; ToLong truncates; NaN, infinity or out of range &rarr; NumericOverflow &middot; no HASFLOAT: InvalidSystemCall.</div>
+  </div>
+
+  <div class="panel" style="--c:#4f8a2f">
+    <h2>GPIO <span>VIA 65C22</span></h2>
+    <table>
+      <tr><th>ID</th><th>Call</th><th>In</th><th>Out</th></tr>
+      <tr><td class="id">26</td><td class="n">PinMode</td><td>A = pin, Y = 0 in / 1 out</td><td>C</td></tr>
+      <tr><td class="id">27</td><td class="n">PinRead</td><td>A = pin</td><td>A = 0 / 1, Z set = low</td></tr>
+      <tr><td class="id">28</td><td class="n">PinWrite</td><td>A = pin, Y = 0 low / 1 high</td><td>C</td></tr>
+    </table>
+    <div class="note">Pins 0-7 = port A, 8-15 = port B &middot; 8 = SCL, 9 = SDA (EEPROM) &middot; pin above 15 &rarr; NumericOverflow.</div>
+  </div>
+
+  <div class="panel" style="--c:#c9702a">
+    <h2>C-style files <span>needs CFILES; one FILE* = 1</span></h2>
+    <table>
+      <tr><th>ID</th><th>Call</th><th>In</th><th>Out (TOP)</th></tr>
+      <tr><td class="id">30</td><td class="n">FOpen</td><td>STR = name, NEXT &rarr; "r" / "w"</td><td>1, or 0 = NULL</td></tr>
+      <tr><td class="id">31</td><td class="n">FClose</td><td>NEXT = FILE*</td><td>0, or -1</td></tr>
+      <tr><td class="id">32</td><td class="n">FGetC</td><td>NEXT = FILE*</td><td>0-255, or -1 = EOF</td></tr>
+      <tr><td class="id">33</td><td class="n">FRead</td><td>IDX buf, IDY size, ACC count, NEXT</td><td>bytes, or -1</td></tr>
+      <tr><td class="id">34</td><td class="n">FPutC</td><td>ACC = byte, NEXT = FILE*</td><td>byte, or -1</td></tr>
+      <tr><td class="id">35</td><td class="n">FWrite</td><td>IDX buf, IDY size, ACC count, NEXT</td><td>bytes, or -1</td></tr>
+    </table>
+    <div class="note">A name ending <code>.COM</code> opens as executable &middot; no System wrapper: CC's <code>C/Library.asm</code> emits these calls.</div>
+  </div>
+
+  <div class="panel" style="--c:#2a8a7a">
+    <h2>Arguments <span>LineBuffer 0x0700</span></h2>
+    <table>
+      <tr><th>ID</th><th>Call</th><th>In</th><th>Out</th></tr>
+      <tr><td class="id">36</td><td class="n">ArgCount</td><td>-</td><td>A = count incl. command; C set</td></tr>
+      <tr><td class="id">37</td><td class="n">ArgGet</td><td>A = index (0 = command)</td><td>STR = argument; C clear if none</td></tr>
+    </table>
+  </div>
+
+  <div class="panel" style="--c:#50606f">
+    <h2>Wrappers <span>Applets/System/*.asm: Unit.Method()</span></h2>
+    <table>
+      <tr><th>Unit</th><th>Methods (call = Unit + Method unless shown)</th></tr>
+      <tr><td class="n">Memory</td><td>Allocate Free Available Maximum <span class="c">(Mem...)</span></td></tr>
+      <tr><td class="n">File</td><td>Exists Delete Dir StartSave AppendStream EndSave StartLoad NextStream Format</td></tr>
+      <tr><td class="n">Serial</td><td>WriteChar WaitForChar IsAvailable IsBreak <span class="c">(Serial.IsBreak = IsBreak)</span></td></tr>
+      <tr><td class="n">Print</td><td>String Char Hex NewLine Space Spaces</td></tr>
+      <tr><td class="n">Time</td><td>Delay Millis Seconds</td></tr>
+      <tr><td class="n">Long</td><td>Add Sub Mul Div Mod Print LT GT EQ NE LE GE</td></tr>
+      <tr><td class="n">GPIO</td><td>PinMode PinRead PinWrite <span class="c">(&rarr; Pin...)</span></td></tr>
+      <tr><td class="n">Float</td><td>Add Sub Mul Div ToLong LT EQ</td></tr>
+      <tr><td class="n">Args</td><td>Count GetArg <span class="c">(&rarr; ArgCount, ArgGet)</span>, HasFilename</td></tr>
+    </table>
+    <div class="note">Float.NE / GE / LE / GT use <code>JSR [ZP.BIOSDISPATCH]</code>, which the assembler rejects (open issue).</div>
+  </div>
+</div>
+</main>
+<footer>
+  <span>Design docs: Docs/API.md, Docs/Errors.md, Docs/BIOS.md &middot; Code: Interface/BIOSInterface.asm, Interface/ZeroPage.asm, BIOS/SysCalls.asm, BIOS/ZeroPage.asm, Applets/System/*.asm</span>
+  <span>Hopper 6502 SBC &middot; new BIOS</span>
+</footer>
+</body>
+</html>

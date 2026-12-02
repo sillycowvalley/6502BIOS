@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<!--
+  BIOS Usage Quick Reference - Hopper 6502 SBC.
+  One-page info sheet in plain HTML and CSS (no script).
+  BIOS_Usage_Quick_Reference.png beside this file is rendered from it: open this file in
+  Chromium with a 1920 x 1358 viewport at device pixel ratio 2, giving 3840 x 2716,
+  and capture the page.
+  Fonts: Liberation Sans (text) and DejaVu Sans Mono (code).
+  Drawn from Docs/Shell.md, Docs/BIOS.md, Docs/FileSystem.md, Docs/Hardware.md, BIOS/Shell.asm, BIOS/Hex.asm,
+  BIOS/Messages.asm, BIOS/Serial.asm, BIOS/File.asm and BIOS/BIOS.asm.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>BIOS Usage Quick Reference</title>
+<style>
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { width: 1920px; height: 1358px; overflow: hidden; background: #e8ecf1; color: #1c2530;
+       font-family: "Liberation Sans", Arial, sans-serif; font-size: 13px; line-height: 1.3;
+       display: flex; flex-direction: column; }
+header { background: #1e2935; color: #fff; padding: 14px 24px 13px; display: flex; align-items: center; gap: 24px; }
+h1 { margin: 0; font-size: 30px; }
+.sub { color: #aebbc9; font-size: 15px; margin-top: 3px; }
+.chips { margin-left: auto; display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; max-width: 1180px; }
+.chip { background: #2f3f50; border: 1px solid #4a5f75; border-radius: 12px; padding: 3px 11px; font-size: 13px; color: #e6edf4; white-space: nowrap; }
+.chip b { color: #ffd479; }
+main { flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; padding: 14px 18px 0; min-height: 0; }
+.col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.panel { background: #fff; border-radius: 6px; box-shadow: 0 1px 3px rgba(0,0,0,.18); padding: 8px 12px 10px; border-top: 4px solid var(--c); }
+h2 { margin: 0 0 6px; font-size: 13.5px; text-transform: uppercase; letter-spacing: .08em; color: var(--c); }
+h2 span { color: #7a8794; font-weight: normal; letter-spacing: .02em; text-transform: none; font-size: 12.5px; }
+table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+th { text-align: left; background: #eef2f6; color: #44505c; padding: 3px 5px; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+td { padding: 2px 5px; border-bottom: 1px solid #e6eaef; vertical-align: top; }
+tr:last-child td { border-bottom: 0; }
+td.n { font-weight: bold; white-space: nowrap; }
+td.k { font-family: "DejaVu Sans Mono", monospace; font-size: 11.5px; font-weight: bold; white-space: nowrap; }
+code { font-family: "DejaVu Sans Mono", monospace; font-size: 11.5px; }
+pre { margin: 0; background: #f4f6f9; border-left: 3px solid var(--c); padding: 6px 8px; font-family: "DejaVu Sans Mono", monospace; font-size: 11.5px; line-height: 1.35; }
+pre.term { background: #15202b; color: #c8f7c5; border-left-color: #4f8a2f; font-size: 12.5px; }
+.c { color: #6b7785; }
+.note { color: #4f5b67; font-size: 12px; margin-top: 5px; }
+.note b { color: #1c2530; }
+ul, ol { margin: 2px 0 0; padding-left: 18px; } li { margin: 2px 0; }
+.steps { display: flex; flex-direction: column; gap: 4px; margin-top: 2px; }
+.step { display: flex; gap: 8px; align-items: flex-start; }
+.step .num { flex: 0 0 22px; height: 22px; border-radius: 11px; background: var(--c); color: #fff; font-weight: bold; text-align: center; line-height: 22px; }
+.step .txt { padding-top: 3px; }
+.cells { display: flex; margin: 4px 0; font-family: "DejaVu Sans Mono", monospace; font-size: 11.5px; }
+.cells span { border: 1px solid #b9cbe0; border-right: 0; padding: 2px 4px; background: #eef3fa; min-width: 18px; text-align: center; }
+.cells span:last-child { border-right: 1px solid #b9cbe0; }
+.cells span.z { background: #ffe9c7; color: #8a4b00; }
+.bar { display: flex; height: 30px; margin: 6px 0 2px; border-radius: 4px; overflow: hidden; font-size: 11.5px; color: #fff; text-align: center; }
+.bar div { display: flex; align-items: center; justify-content: center; }
+table { font-size: 14.5px; } td { padding: 3px 6px; } .note, ol, ul { font-size: 14px; } h2 { font-size: 15px; } code, td.k { font-size: 13px; } pre { font-size: 13px; } pre.term { font-size: 15px; } .step .txt { font-size: 14px; }
+footer { padding: 7px 20px 8px; color: #5a6673; font-size: 12px; display: flex; justify-content: space-between; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>BIOS Usage Quick Reference</h1>
+    <div class="sub">Hopper 6502 SBC &middot; the new BIOS from the console</div>
+  </div>
+  <div class="chips">
+    <span class="chip"><b>57600</b> baud, 8-N-1</span>
+    <span class="chip"><b>XON / XOFF</b> flow control</span>
+    <span class="chip">prompt <b>&gt;</b></span>
+    <span class="chip"><b>NAME</b> runs NAME.COM</span>
+    <span class="chip">programs load at <b>0x0B00</b></span>
+    <span class="chip"><b>Ctrl+C</b> / NMI = break</span>
+    <span class="chip">8K ROM at <b>0xE000</b></span>
+  </div>
+</header>
+<main>
+<div class="col">
+  <div class="panel" style="--c:#4f8a2f">
+    <h2>Boot <span>after reset (56K RAM)</span></h2>
+    <pre class="term">SYSTEM READY
+MEMORY 54526 BYTES FREE
+EEPROM 64768 BYTES FREE
+&gt; _</pre>
+    <table style="margin-top:6px">
+      <tr><th>Last line</th><th>Means</th></tr>
+      <tr><td class="k">EEPROM NOT FOUND</td><td>no EEPROM answered</td></tr>
+      <tr><td class="k">EEPROM NOT FORMATTED</td><td>no file system: type <b>FORMAT</b></td></tr>
+    </table>
+    <div class="note"><b>Start-up order</b> (interrupts off until the end):</div>
+    <ol>
+      <li>clear FLAGS, LastError, command line; release I2C</li>
+      <li>reset the ACIA and the receive buffer</li>
+      <li>VIA timer 1: 1 ms tick (8000 cycles at 8 MHz)</li>
+      <li>probe RAM: top is 0x8000, 0xC000 or 0xE000</li>
+      <li>make the heap (0x0B00 to the top of RAM)</li>
+      <li>find the EEPROM, read its FAT</li>
+      <li><code>CLI</code>, clear screen, banner, prompt</li>
+    </ol>
+  </div>
+
+  <div class="panel" style="--c:#2a8a7a">
+    <h2>Serial settings <span>6850 ACIA</span></h2>
+    <table>
+      <tr><td class="n">Speed</td><td>57600 baud (ACIA clock / 64)</td></tr>
+      <tr><td class="n">Format</td><td>8 data bits, no parity, 1 stop bit</td></tr>
+      <tr><td class="n">Flow</td><td>XON / XOFF (software)</td></tr>
+      <tr><td class="n">Receive</td><td>interrupt driven, 256-byte ring at 0x0500</td></tr>
+      <tr><td class="n">XOFF sent</td><td>when 240 bytes are waiting</td></tr>
+      <tr><td class="n">XON sent</td><td>when fewer than 64 are waiting</td></tr>
+      <tr><td class="n">Terminal</td><td>VT100 (CLS sends <code>ESC[2J ESC[H</code>)</td></tr>
+    </table>
+    <div class="note">Received XON / XOFF reach programs as keys (EDIT uses Ctrl+Q, Ctrl+S).</div>
+  </div>
+
+  <div class="panel" style="--c:#3a6ea5">
+    <h2>Line editing</h2>
+    <table>
+      <tr><th>Key</th><th>Does</th></tr>
+      <tr><td class="k">a-z</td><td>shown and stored in upper case</td></tr>
+      <tr><td class="k">A-Z 0-9 .</td><td>accepted; other characters are dropped</td></tr>
+      <tr><td class="k">Space</td><td>separates words; leading and repeated spaces dropped</td></tr>
+      <tr><td class="k">Backspace / Del</td><td>removes the last character</td></tr>
+      <tr><td class="k">Arrow keys</td><td>escape sequences are ignored</td></tr>
+      <tr><td class="k">Ctrl+C</td><td>abandons the line</td></tr>
+      <tr><td class="k">Enter</td><td>runs the line</td></tr>
+    </table>
+    <div class="note">A line holds up to <b>63</b> characters. After each command the shell prints the message for any error, then clears it.</div>
+  </div>
+  <div class="panel" style="--c:#50606f">
+    <h2>RAM <span>set by the CPLD image, found at reset</span></h2>
+    <table>
+      <tr><th>CPLD image</th><th>RAM</th><th>Top</th><th>Free at boot</th></tr>
+      <tr><td class="n">6502SBC (32K)</td><td>0x0000-0x7FFF</td><td>0x8000</td><td>29950 B</td></tr>
+      <tr><td class="n">48K</td><td>0x0000-0xBFFF</td><td>0xC000</td><td>46334 B</td></tr>
+      <tr><td class="n">56K</td><td>0x0000-0xDFFF</td><td>0xE000</td><td>54526 B</td></tr>
+    </table>
+    <div class="note">Program at 0x0B00, heap from the next page to the top of RAM. BIOS ROM: 0xE000-0xFFFF.</div>
+  </div>
+</div>
+
+<div class="col">
+  <div class="panel" style="--c:#c9702a">
+    <h2>Shell commands</h2>
+    <table>
+      <tr><th>Command</th><th>Does</th></tr>
+      <tr><td class="k">DIR</td><td>list files: name, size, <b>*</b> = executable; then free space</td></tr>
+      <tr><td class="k">DEL name</td><td>delete a file</td></tr>
+      <tr><td class="k">HEX name</td><td>receive Intel HEX, save as executable <b>name.COM</b>; asks <code>OVERWRITE (Y/N)?</code></td></tr>
+      <tr><td class="k">MEM</td><td>free heap and EEPROM space</td></tr>
+      <tr><td class="k">FORMAT</td><td>erase the file system; asks <code>FORMAT EEPROM (Y/N)?</code></td></tr>
+      <tr><td class="k">CLS</td><td>clear the screen</td></tr>
+      <tr><td class="k">EXIT</td><td>leave the shell: interrupts off, CPU stops (<code>STP</code>)</td></tr>
+      <tr><td class="k">anything else</td><td>run a program (below)</td></tr>
+    </table>
+  </div>
+
+  <div class="panel" style="--c:#7a52a8">
+    <h2>Running programs <span>first word = program name</span></h2>
+    <div class="steps">
+      <div class="step"><div class="num">1</div><div class="txt"><b>NAME</b> becomes <b>NAME.COM</b> (a name with <b>.</b> is used as typed).</div></div>
+      <div class="step"><div class="num">2</div><div class="txt">Executable of that name, not ending <b>.BIN</b>? Load at <b>0x0B00</b> and call it. Too big for RAM &rarr; <code>OUT OF MEMORY</code>.</div></div>
+      <div class="step"><div class="num">3</div><div class="txt">Else <b>NAME.BIN</b> exists (or a .BIN was typed)? Run <b>VM.COM</b> with the line <b>VM NAME ...</b></div></div>
+      <div class="step"><div class="num">4</div><div class="txt">Else <code>FILE NOT FOUND</code>.</div></div>
+    </div>
+    <div class="note"><b>When it returns</b> (<code>RTS</code>): the heap is made again and any open C file is closed.</div>
+  </div>
+
+  <div class="panel" style="--c:#2a8a7a">
+    <h2>Arguments <span>LineBuffer 0x0700, 64 bytes</span></h2>
+    <div class="note" style="margin-top:0">Typed: <code>EDIT HELLO.TXT</code> &rarr; stored as words split by nulls:</div>
+    <div class="cells"><span>E</span><span>D</span><span>I</span><span>T</span><span class="z">0</span><span>H</span><span>E</span><span>L</span><span>L</span><span>O</span><span>.</span><span>T</span><span>X</span><span>T</span><span class="z">0</span></div>
+    <table>
+      <tr><th>Call</th><th>Gives</th></tr>
+      <tr><td class="n">ArgCount</td><td>A = 2 (the command counts)</td></tr>
+      <tr><td class="n">ArgGet, A = 0</td><td>STR &rarr; "EDIT"</td></tr>
+      <tr><td class="n">ArgGet, A = 1</td><td>STR &rarr; "HELLO.TXT"</td></tr>
+      <tr><td class="n">ArgGet, A = 2</td><td>C clear: no such argument</td></tr>
+    </table>
+    <div class="note">Typed <code>NOEL</code> with only NOEL.BIN on the EEPROM &rarr; VM sees <code>VM NOEL</code>, so argument 1 is the program.</div>
+  </div>
+
+  <div class="panel" style="--c:#b5443c">
+    <h2>Break: Ctrl+C and NMI</h2>
+    <ul>
+      <li>Ctrl+C (0x03) or the NMI button sets the <b>break flag</b>; it never enters the buffer.</li>
+      <li>Programs poll it with <b>IsBreak</b> (C set, flag cleared).</li>
+      <li><b>SerialWaitForChar</b> returns 0x03 once per break.</li>
+      <li>At the prompt: abandons the line. During HEX: abandons the upload.</li>
+    </ul>
+  </div>
+  <div class="panel" style="--c:#4f8a2f">
+    <h2>A first session</h2>
+    <pre class="term">&gt; FORMAT                <span class="c">once, for a new EEPROM</span>
+FORMAT EEPROM (Y/N)? Y
+&gt; HEX HELLO             <span class="c">then paste HELLO.hex</span>
+SEND HEX:
+.....
+&gt; HELLO                 <span class="c">runs HELLO.COM</span></pre>
+  </div>
+</div>
+
+<div class="col">
+  <div class="panel" style="--c:#c9702a">
+    <h2>HEX upload <span>HEX name</span></h2>
+    <ol>
+      <li>Type <code>HEX NAME</code>; the shell prints <code>SEND HEX:</code></li>
+      <li>Paste the .hex file; a <b>.</b> appears per data record.</li>
+      <li>End record saves <b>NAME.COM</b>.</li>
+    </ol>
+    <table style="margin-top:4px">
+      <tr><th>Rule</th><th>Value</th></tr>
+      <tr><td class="n">Saved</td><td>type 00 data; type 01 ends; others ignored</td></tr>
+      <tr><td class="n">Addresses</td><td>start at 0x0B00, each record where the last ended</td></tr>
+      <tr><td class="n">Record size</td><td>up to 128 data bytes (16 or 32 normal)</td></tr>
+      <tr><td class="n">Digits</td><td>upper or lower case hex</td></tr>
+      <tr><td class="n">Checked</td><td>checksum, digits, length, address</td></tr>
+      <tr><td class="n">Bad record</td><td><code>BAD HEX</code>; nothing saved; rest discarded (until 250 ms quiet)</td></tr>
+      <tr><td class="n">Speed</td><td>paste at full speed: XON / XOFF holds the terminal</td></tr>
+    </table>
+  </div>
+
+  <div class="panel" style="--c:#3a6ea5">
+    <h2>File names</h2>
+    <table>
+      <tr><td class="n">Length</td><td>1 to 13 characters</td></tr>
+      <tr><td class="n">Characters</td><td>A-Z, 0-9 and <b>.</b></td></tr>
+      <tr><td class="n">Case</td><td>lower case is converted: <code>hello.txt</code> = <code>HELLO.TXT</code></td></tr>
+      <tr><td class="n">.COM</td><td>executable program (HEX saves these)</td></tr>
+      <tr><td class="n">.BIN</td><td>Hopper VM program, run through VM.COM</td></tr>
+    </table>
+  </div>
+
+  <div class="panel" style="--c:#50606f">
+    <h2>File system <span>24AA512 EEPROM, 64 KB, I2C 0x50</span></h2>
+    <div class="bar">
+      <div style="flex:1;background:#b5443c">FAT</div>
+      <div style="flex:2;background:#c9702a">DIR</div>
+      <div style="flex:21;background:#3a6ea5">sectors 3-255: file data (253 x 256 B)</div>
+    </div>
+    <div class="note" style="margin-top:0">256 sectors of 256 bytes &middot; sector 0 = FAT &middot; 1-2 = directory</div>
+    <table style="margin-top:4px">
+      <tr><th>Limit</th><th>Value</th></tr>
+      <tr><td class="n">Files</td><td>32</td></tr>
+      <tr><td class="n">File size</td><td>32767 bytes</td></tr>
+      <tr><td class="n">Free when empty</td><td>64768 bytes</td></tr>
+      <tr><td class="n">Open files</td><td>one, for loading or saving</td></tr>
+      <tr><td class="n">0-byte files</td><td>allowed</td></tr>
+      <tr><td class="n">Replacing a file</td><td>needs room for old + new copy</td></tr>
+    </table>
+    <ul>
+      <li>A failed or abandoned save leaves the EEPROM exactly as it was.</li>
+      <li><b>FORMAT</b> writes an empty FAT (signature <code>HF1</code>) and directory; it also recovers lost sectors.</li>
+    </ul>
+  </div>
+  <div class="panel" style="--c:#b5443c">
+    <h2>Messages you may see</h2>
+    <table>
+      <tr><td class="k">FILE NOT FOUND</td><td>no such program or file</td></tr>
+      <tr><td class="k">FILENAME EXPECTED</td><td>DEL or HEX without a name</td></tr>
+      <tr><td class="k">ILLEGAL FILENAME</td><td>a bad name given to a file call</td></tr>
+      <tr><td class="k">OUT OF MEMORY</td><td>program too big for the RAM</td></tr>
+      <tr><td class="k">EEPROM FULL</td><td>no free sector, or file past 32767 B</td></tr>
+      <tr><td class="k">DIRECTORY FULL</td><td>32 files already</td></tr>
+      <tr><td class="k">EEPROM ERROR</td><td>no chip, not formatted, or no answer</td></tr>
+      <tr><td class="k">BAD HEX</td><td>a HEX record failed a check</td></tr>
+      <tr><td class="k">ERROR xx</td><td>any other error code (hex)</td></tr>
+    </table>
+  </div>
+</div>
+</main>
+<footer>
+  <span>Design docs: Docs/Shell.md, Docs/BIOS.md, Docs/FileSystem.md, Docs/Hardware.md &middot; Code: BIOS/Shell.asm, BIOS/Hex.asm, BIOS/Messages.asm, BIOS/Serial.asm, BIOS/File.asm, BIOS/BIOS.asm</span>
+  <span>Hopper 6502 SBC &middot; new BIOS</span>
+</footer>
+</body>
+</html>
