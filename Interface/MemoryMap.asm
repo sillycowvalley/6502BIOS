@@ -5,9 +5,9 @@ unit Address // MemoryMap.asm
     const uint StackPage2           = 0x0300;
     const uint StackPage3           = 0x0400;
     
-    const uint SerialInBuffer       = 0x0500;  // 256-byte buffer 0x0200-0x02FF
+    const uint SerialInBuffer       = 0x0500;  // 256-byte buffer 0x0500-0x05FF
     
-    const uint I2CInBuffer          = 0x0600;  // 256-byte buffer 0x0800-0x08FF for I2C.RequestFrom
+    const uint I2CInBuffer          = 0x0600;  // 256-byte buffer 0x0600-0x06FF for the original BIOS's I2C.RequestFrom (the new BIOS keeps its own state here)
     
     const uint WorkSpace            = 0x0700;  // 256 byte general workspace
     
