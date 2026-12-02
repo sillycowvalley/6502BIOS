@@ -95,6 +95,9 @@ public sealed class AppSettings
     /// <summary>Debug → Applet Arguments: what is typed after an applet's name to run it, by program (full path).</summary>
     public Dictionary<string, string> AppletArguments { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>Build → Save .lst: each build writes Name.lst (the listing) beside the program.</summary>
+    public bool SaveLst { get; set; }
+
     /// <summary>Breakpoints by file (full path) and line.</summary>
     public Dictionary<string, List<int>> Breakpoints { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 

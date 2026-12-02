@@ -67,8 +67,8 @@ public static partial class BuildService
     public static AssemblyResult Build(string programPath, Func<string, string?> textOf) =>
         Assembler.Assemble(programPath, new AssemblerOptions { ReadFile = textOf });
 
-    /// <summary>Writes Name.hex and/or Name.bin beside the program. Returns the files written.</summary>
-    public static List<string> WriteOutputs(AssemblyResult result, string programPath, bool hex, bool bin)
+    /// <summary>Writes Name.hex, Name.bin and/or Name.lst beside the program. Returns the files written.</summary>
+    public static List<string> WriteOutputs(AssemblyResult result, string programPath, bool hex, bool bin, bool lst = false)
     {
         var written = new List<string>();
         if (!result.Success) return written;
@@ -83,8 +83,18 @@ public static partial class BuildService
             File.WriteAllBytes(stem + ".bin", result.Image);
             written.Add(stem + ".bin");
         }
+        if (lst)
+        {
+            File.WriteAllText(stem + ".lst", result.ToListing().Replace("\n", Environment.NewLine));
+            written.Add(stem + ".lst");
+        }
         return written;
     }
+
+    /// <summary>The address at the start of a listing line ("0B00  A9 18 ..."), or null for a header or blank line.</summary>
+    public static ushort? ListingAddress(string line) =>
+        line.Length >= 6 && line[4] == ' ' && ushort.TryParse(line.AsSpan(0, 4), System.Globalization.NumberStyles.HexNumber, null, out ushort a)
+            ? a : null;
 
     /// <summary>A one-line summary of a successful build.</summary>
     public static string Summary(AssemblyResult result, string programPath)

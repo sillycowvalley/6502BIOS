@@ -54,11 +54,21 @@ public class BuildServiceTests
         File.WriteAllText(program, "program Tiny\n{\n    #define ROM_8K\n    Hopper()\n    {\n        LDA #1\n    }\n}\n");
         var result = BuildService.Build(program, p => File.Exists(p) ? File.ReadAllText(p) : null);
         Assert.True(result.Success, string.Join("\n", result.Messages));
-        var written = BuildService.WriteOutputs(result, program, hex: true, bin: true);
-        Assert.Equal(new[] { Path.Combine(folder, "Tiny.hex"), Path.Combine(folder, "Tiny.bin") }, written);
+        var written = BuildService.WriteOutputs(result, program, hex: true, bin: true, lst: true);
+        Assert.Equal(new[] { Path.Combine(folder, "Tiny.hex"), Path.Combine(folder, "Tiny.bin"), Path.Combine(folder, "Tiny.lst") }, written);
+        Assert.Contains("Tiny.Hopper()", File.ReadAllText(Path.Combine(folder, "Tiny.lst")));
         Assert.Equal(result.ToIntelHex(), File.ReadAllText(Path.Combine(folder, "Tiny.hex")));
         Assert.Equal(result.Image, File.ReadAllBytes(Path.Combine(folder, "Tiny.bin")));
         Assert.Contains("ROM program", BuildService.Summary(result, program));
+    }
+
+    [Fact]
+    public void ListingLinesStartWithTheirAddress()
+    {
+        Assert.Equal((ushort)0x0B00, BuildService.ListingAddress("0B00  A9 18                    14  LDA #(greeting % 256)"));
+        Assert.Null(BuildService.ListingAddress("; IdeHello.Hopper()   IdeHello.asm(12)   19 bytes"));
+        Assert.Null(BuildService.ListingAddress(""));
+        Assert.Null(BuildService.ListingAddress("WXYZ  nonsense"));
     }
 
     [Fact]

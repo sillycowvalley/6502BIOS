@@ -22,8 +22,9 @@ public partial class MainWindow
     /// <summary>The document in the selected tab.</summary>
     private SourceDocument? ActiveDocument => documents.FirstOrDefault(d => ReferenceEquals(d.Tab, Tabs.SelectedItem));
 
-    /// <summary>The active editor, if any.</summary>
-    internal TextEditor? ActiveEditor => ActiveDocument?.Editor;
+    /// <summary>The active editor, if any (the listing's, read only, when its tab is selected).</summary>
+    internal TextEditor? ActiveEditor => ActiveDocument?.Editor
+        ?? (listingTab != null && ReferenceEquals(Tabs.SelectedItem, listingTab) ? listingEditor : null);
 
     private static bool SamePath(string? a, string? b) =>
         a != null && b != null && string.Equals(Path.GetFullPath(a), Path.GetFullPath(b), StringComparison.OrdinalIgnoreCase);
@@ -265,6 +266,7 @@ public partial class MainWindow
     private async void OnCloseTab(object? sender, RoutedEventArgs e)
     {
         if (ActiveDocument is { } doc) await CloseDocument(doc);
+        else if (listingTab != null && ReferenceEquals(Tabs.SelectedItem, listingTab)) CloseListing();
     }
 
     /// <summary>True when a document has no unsaved edits, or they were saved or may be thrown away.</summary>
