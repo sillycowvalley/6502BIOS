@@ -12,6 +12,7 @@ BIOS through a single system-call vector.
 | [API.md](API.md) | Calling convention and every system call, with inputs, outputs and caveats |
 | [MemoryMap.md](MemoryMap.md) | RAM layout, buffers and the zero page allocation |
 | [Errors.md](Errors.md) | Error codes left in `ZP.LastError` |
+| [Assembler.md](Assembler.md) | Hopper 6502 Assembly language and toolchain |
 | [Shell.md](Shell.md) | Built-in shell commands and how programs are launched |
 
 ## Build variants

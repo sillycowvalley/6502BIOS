@@ -1,0 +1,457 @@
+# Hopper 6502 Assembler
+
+The BIOS and its applets are written in **Hopper Assembly**: ordinary 65C02 instructions
+inside a C#-style structure of units and methods, with structured `if`, `loop` and `switch`
+statements instead of hand-written branch labels.
+
+This page describes the language as the toolchain in the Hopper repository implements it
+(`Source/Compiler/65asm.hs`, `PreProcess.hs`, `CodeGen/Asm6502.hs`, `65opt.hs`, `65gen.hs`)
+and as the BIOS and applet sources use it.
+
+---
+
+## Toolchain
+
+Four steps turn a `.asm` file into an Intel HEX image. They run inside the Hopper environment:
+
+| Step | Command | Does |
+|------|---------|------|
+| 1 | `preprocess MyProg.asm -a` | Parses units, constants, enums, methods and `#define`s; writes the symbol file |
+| 2 | `65asm MyProg` | Assembles each method that is actually called into machine code |
+| 3 | `65opt MyProg` | Optimises across methods (see [Optimiser](#optimiser)) |
+| 4 | `65gen MyProg` | Places methods, resolves addresses, writes `MyProg.hex` (`-b` writes `.bin`) |
+| - | `65dasm MyProg` | Optional listing / disassembly |
+
+Only methods reachable from `Hopper()`, `IRQ()` or `NMI()` are emitted: unused code costs
+nothing.
+
+---
+
+## Program structure
+
+### Programs and units
+
+A source file holds one `program` or one `unit`. A program pulls in units with `uses`:
+
+```hopper
+program Blink
+{
+    #define CPU_65C02S                 // choose the instruction set first
+    #define HOPPER_BIOS_APPLET         // build as a BIOS applet (loads at 0x0B00)
+
+    uses "System/Definitions"          // path relative to this file, no extension
+    uses "System/Print"
+
+    Hopper()                           // entry point
+    {
+        // ...
+    }
+}
+```
+
+```hopper
+unit Print
+{
+    friend Shell;                      // Shell may use this unit's private members
+
+    Char()  { /* ... */ }              // public method
+    hexDigit() { /* ... */ }           // private method
+}
+```
+
+- **`Hopper()`** is required in the program and must have no overloads.
+- **`IRQ()`** and **`NMI()`** are optional interrupt handlers. They are placed in the
+  vectors automatically and end with `RTI`.
+- Names are referenced as `Unit.Name`; the prefix may be left off when nothing else
+  has that name.
+
+### Visibility
+
+The case of the first letter decides who can see a name:
+
+| First letter | Visibility |
+|--------------|------------|
+| Upper case (`Initialize`, `CursorCol`) | Public: any unit |
+| Lower case (`calcOffset`, `sbWidth`) | Private: this unit and its `friend` units |
+
+### Comments
+
+`// to end of line` and `/* block */`.
+
+---
+
+## Declarations
+
+Only constant declarations are allowed. There are no variables, no initialised globals,
+no `record`s, `delegate`s, properties, method arguments or return types. RAM is used by
+naming addresses with constants.
+
+### Constants
+
+```hopper
+const byte  CursorRow   = 0x58;                   // a zero page location
+const uint  LineBuffer  = 0x0700;                 // a 16-bit address
+const uint  HexBuffer   = LineBuffer + 64;        // constant expression
+const byte  Mask        = 0b00100000;
+const char  Prompt      = '>';
+const string Greeting   = "HELLO\n";              // null-terminated bytes in ROM
+const byte[] BitMasks   = { 0b00000001, 0b00000010, 0b00000100, 0b00001000,
+                            0b00010000, 0b00100000, 0b01000000, 0b10000000 };
+```
+
+- `byte` constants that are below `0x100` are assembled with zero page addressing.
+- A `string` or array constant's name is the address of its data:
+  `LDA Greeting, X` or `LDA #(BitMasks % 256)`.
+- Literals: decimal `42`, hex `0x2A`, binary `0b00101010`, character `'A'`,
+  and escapes such as `'\n'` in strings.
+
+Convention for a block of zero page: one base constant plus offsets, with `L`/`H`
+names for each byte of 16-bit values.
+
+```hopper
+const byte mySlots  = 0x58;
+const uint Pointer  = mySlots+0;     // used with [Pointer], Y
+const byte PointerL = mySlots+0;
+const byte PointerH = mySlots+1;
+```
+
+### Enums and flags
+
+```hopper
+enum DirWalkAction
+{
+    Count = 0,
+    Print = 1,
+    FindFile = 2,
+}
+
+flags MessageExtras
+{
+    None        = 0x00,
+    PrefixSpace = 0x01,
+    SuffixColon = 0x02,
+}
+```
+
+Use members as `LDA #DirWalkAction.FindFile` or `CMP #MessageExtras.PrefixSpace`, and
+`MessageExtras.PrefixSpace | MessageExtras.SuffixColon` in constant expressions.
+
+### Constant expressions
+
+Operands, constants and `case` labels accept compile-time expressions with
+`+ - * / % << >> & |` and parentheses. Common idioms:
+
+```hopper
+LDA #(Greeting % 256)      // low byte of an address   (also: & 0xFF)
+LDA #(Greeting / 256)      // high byte                (also: >> 8)
+LDA #(MessageExtras.SuffixSpace | MessageExtras.SuffixColon)
+```
+
+A bare parenthesised operand is rejected (`simple (nn) considered dangerous, did you mean [..]?`)
+because it looks like indirect addressing; use `[..]` for indirection.
+
+### `reserve`
+
+```hopper
+reserve 0xF000, 256        // keep 256 bytes at 0xF000 free (memory-mapped I/O)
+```
+
+---
+
+## Instructions
+
+Mnemonics are upper case, one per line (several may share a line), with **no semicolon**.
+The instruction set depends on the CPU define:
+
+| Define | Instructions available |
+|--------|------------------------|
+| *(none)* | NMOS 6502 |
+| `CPU_65C02` | + `BRA`, `STZ`, `TSB`, `TRB`, `PHX`, `PLX`, `PHY`, `PLY`, `INC A`, `DEC A`, `(zp)` addressing |
+| `CPU_65C02S` | + `RMB0`-`7`, `SMB0`-`7`, `BBR0`-`7`, `BBS0`-`7` |
+
+Using an instruction the selected CPU lacks is an assembly error.
+
+### Addressing modes
+
+Indirection uses **square brackets**, not parentheses.
+
+| Mode | Syntax | Example |
+|------|--------|---------|
+| Implied | `OP` | `INX` |
+| Accumulator | `OP A` or `OP` | `ASL A` |
+| Immediate | `OP #value` | `LDA #0x20`, `LDA # Char.Escape` |
+| Zero page / absolute | `OP address` | `STA ZP.TOP0`, `STA 0x0700` |
+| Indexed | `OP address, X` / `, Y` | `LDA LineBuffer, X` |
+| Zero page indirect (65C02) | `OP [zp]` | `LDA [ZP.IDX]` |
+| Indirect indexed | `OP [zp], Y` | `STA [ZP.STR], Y` |
+| Indexed indirect | `OP [zp, X]` | `LDA [ZP.IDX, X]` |
+| Absolute indirect | `JMP [address]` | `JMP [ZP.BIOSDISPATCH]` |
+| Absolute indexed indirect | `JMP [address, X]` | `JMP [opCodeJumps, X]` |
+| Relative | `Bxx +n` / `Bxx -n` / `Bxx label` | `BNE -5` |
+| Zero page relative (65C02S) | `BBSn zp, +n` | `BBS7 ZP.FLAGS, +3` |
+
+### Method calls
+
+Calling a method is written like a C# call with empty parentheses, ending in `;`:
+
+```hopper
+Serial.WriteChar();        // JSR Serial.WriteChar
+Print.NewLine();
+```
+
+Methods take no arguments and return nothing: pass values in registers, flags or
+zero page (by convention C set = success).
+
+---
+
+## Structured statements
+
+Statements such as `if`, `loop`, `switch` and calls are C# style; keywords `break;`,
+`continue;` and `return;` end with a semicolon. Every body is a `{ }` block.
+
+### `if`
+
+The condition is a **processor flag**, tested as it stands after the previous instruction:
+
+| Condition | True when | Branch |
+|-----------|-----------|--------|
+| `Z` / `NZ` | zero flag set / clear | `BEQ` / `BNE` |
+| `C` / `NC` | carry set / clear | `BCS` / `BCC` |
+| `MI` / `PL` | negative set / clear | `BMI` / `BPL` |
+| `V` / `NV` | overflow set / clear | `BVS` / `BVC` |
+
+```hopper
+CMP #'Y'
+if (Z)
+{
+    SEC
+    return;
+}
+else if (C)
+{
+    // A > 'Y'
+}
+else
+{
+    // A < 'Y'
+}
+```
+
+On the 65C02S the condition can also be a bit test on a zero page byte:
+
+```hopper
+if (BBS7, ZP.FLAGS) { break; }     // bit 7 set
+if (BBR0, ZP.FLAGS) { /* ... */ }  // bit 0 clear
+```
+
+Code inside a branch that changes the flags does not affect the `else` arms: the test
+happens once, at the `if`.
+
+### `loop`, `break`, `continue`
+
+`loop` is the only loop: an endless loop left with `break;`. `continue;` jumps back to the top.
+
+```hopper
+LDY #0
+loop
+{
+    LDA [ZP.STR], Y
+    if (Z) { break; }      // end of string
+    Print.Char();
+    INY
+}
+```
+
+Counted loops are written with ordinary instructions:
+
+```hopper
+LDX #8
+loop
+{
+    // ...
+    DEX
+    if (Z) { break; }
+}
+```
+
+### `switch`
+
+`switch` compares **A, X or Y** with constant byte `case` labels:
+
+```hopper
+switch (A)
+{
+    case Char.EOL:
+    case 0x0D:                    // several labels share one block
+    {
+        break;                    // leaves the ENCLOSING loop
+    }
+    case Char.Backspace:
+    {
+        // ...
+    }
+    default:                      // optional, must be last
+    {
+        // ...
+    }
+}
+```
+
+- Cases **never fall through**; each block ends the `switch`.
+- `switch` is not a loop: `break;` and `continue;` inside a case act on the enclosing `loop`.
+- Each `case` costs a compare and branch. When switching on X or Y where every case is a
+  single method call, there are more than 8 cases plus a `default`, and the `switch` is the
+  last statement of its method, the assembler builds a 256-entry jump table instead.
+  (`SysCalls.SystemCallDispatcher` in the BIOS is one.)
+
+### `return`
+
+`return;` emits `RTS` (or `RTI` in `IRQ()`/`NMI()`). Falling off the end of a method returns too.
+`Hopper()` in a ROM program ends with `STP`; in an applet it ends with `RTS` back to the BIOS.
+
+### Nested blocks
+
+A bare `{ ... }` block may be used to group statements.
+
+### Labels
+
+For the rare case that structured statements do not fit, a method can contain labels:
+
+```hopper
+countEntry:
+    // ...
+    BRA countEntry
+```
+
+- Labels are local to their method and cannot be used in `inline` methods.
+- `JMP label` and `Bxx label` are accepted; a conditional branch to a label is assembled
+  as an inverted short branch over a `JMP`, so it reaches any distance.
+- **Label jump tables:** an array constant of an enum type with no initialiser, such as
+  `const OpCode[] opCodeJumps;`, is filled in by `65gen` with the address of each label whose
+  name matches an enum member. The 2-byte entry is stored at byte offset *member value*, so
+  members must have even values, and `JMP [opCodeJumps, X]` with X = member value reaches the
+  label. The VM applet's `Runtime.Execute()` uses this for its opcode dispatch.
+
+---
+
+## Method modifiers
+
+```hopper
+DirectoryFull() inline          // body copied in place of every call (no JSR/RTS)
+{
+    LDA #ErrorID.DirectoryFull
+    commonError();
+}
+
+Execute() noopt                 // the optimiser leaves this method alone
+{
+    // ...
+}
+```
+
+`inline` methods may not contain `return` or labels.
+
+---
+
+## Conditional assembly
+
+| Directive | Meaning |
+|-----------|---------|
+| `#define NAME` | Define a symbol (at program level, before the code that tests it) |
+| `#ifdef NAME` / `#ifndef NAME` | Test one symbol |
+| `#if defined(A) && !defined(B) \|\| defined(C)` | Test an expression |
+| `#else`, `#endif` | |
+| `#error "text"` | Stop the build with a message (string constant) |
+
+Directives may appear at unit level and **inside methods**. Every `#if` must be closed
+before the end of the method it opened in.
+
+### Symbols the toolchain understands
+
+| Symbol | Effect |
+|--------|--------|
+| `CPU_65C02`, `CPU_65C02S` | Instruction set (default NMOS 6502) |
+| `ROM_1K`, `ROM_4K`, `ROM_8K`, `ROM_16K`, `ROM_48K` | Origin `0xFC00`, `0xF000`, `0xE000`, `0xC000`, `0x4000` (default `0x8000`, 32K) |
+| `HOPPER_BIOS_APPLET` | Origin `0x0B00`, no reset code; `Hopper()` returns with `RTS` |
+| `HOPPER_BIOS` | Reset code also seeds the BIOS dispatch vector at `0x22` |
+| `RELEASE` | Every `BIT ZP.EmulatorPCL` (emulator trace hook) is dropped |
+| `SMALLCODE` | Prefer size: no `switch` jump tables |
+
+Other symbols (`UNIVERSAL`, `HASEEPROM`, `CPU_8MHZ`, ...) are the BIOS's own.
+
+### Reset code
+
+For a ROM program the entry code before `Hopper()` is:
+
+```hopper
+CLD
+LDX #0xFF
+TXS
+// HOPPER_BIOS only: the dispatch vector at ZP 0x22-0x23 is initialised
+```
+
+`IRQ()` and `NMI()` do **not** save registers for you: push and pull what you change.
+
+---
+
+## Optimiser
+
+`65opt` works on the assembled methods:
+
+- removes methods that are never called;
+- shortens `JMP` to `BRA` where in range (65C02), and turns `BEQ` over `JMP` into `BNE`;
+- collapses jumps to jumps and jumps to `RTS`;
+- turns a final `JSR x` + `RTS` into `JMP x` (tail call);
+- inlines very small methods and methods that are just a `JMP`.
+
+Because of the tail-call rule, a call whose return matters (for example a call into
+loaded code that must come back) needs another instruction after it before the method ends.
+
+---
+
+## Coding conventions
+
+The BIOS sources follow these rules (from `HopperAssemblyCodingConventions.md`):
+
+1. **No silent failures**: report errors (set `ZP.LastError`) before failing.
+2. **Name every zero page location** with a constant; document the allocation.
+3. **Carry for success**: `SEC` = success, `CLC` = failure, tested with `if (C)` / `if (NC)`.
+4. **Register preservation**: A is never preserved. Public methods preserve X and Y
+   if they change them; private methods need not.
+5. **camelCase** names; upper-case first letter only for public members.
+6. Write enum members as `EnumName.Member`, also inside the declaring unit.
+7. Each method has a short header: inputs, outputs, `Preserves:` and `Munts:` (registers
+   and zero page it changes).
+
+---
+
+## Complete example
+
+```hopper
+program Hello
+{
+    #define CPU_65C02S
+    #define HOPPER_BIOS_APPLET
+
+    uses "System/Definitions"
+    uses "System/Print"
+    uses "System/Serial"
+
+    const string greeting = "Hello from the Hopper 6502 SBC!\n";
+
+    Hopper()
+    {
+        LDA #(greeting % 256)
+        STA ZP.STRL
+        LDA #(greeting / 256)
+        STA ZP.STRH
+        Print.String();
+
+        loop
+        {
+            Serial.IsBreak();
+            if (C) { break; }      // Ctrl-C or NMI
+        }
+    }
+}
+```
