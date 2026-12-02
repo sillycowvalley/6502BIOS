@@ -18,6 +18,7 @@ BIOS through a single system-call vector.
 | [FileSystem.md](FileSystem.md) | The EEPROM file system format |
 | [IDE.md](IDE.md) | The Hopper 6502 IDE: editing, building, running on the emulated board, debugging |
 | [Emulator.md](Emulator.md) | The IDE's emulator of the board: fidelity and the `HopperSbc` API |
+| [Infographics/](Infographics/README.md) | One-page quick-reference sheets: the IDE, the applets, the board, the BIOS, Hopper Assembly, memory, the 65C02 |
 
 ## Building
 
