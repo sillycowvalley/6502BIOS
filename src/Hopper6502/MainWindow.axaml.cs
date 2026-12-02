@@ -147,6 +147,7 @@ public partial class MainWindow : Window
             case Key.F9 when m == None: OnToggleBreakpoint(sender, e); break;
             case Key.F9 when m == (Ctrl | Shift): OnDeleteAllBreakpoints(sender, e); break;
             case Key.F12 when m == None: OnGoToDefinition(sender, e); break;
+            case Key.F1 when m == None: OnQuickReference(sender, e); break;
             case Key.N when m == Ctrl: OnNew(sender, e); break;
             case Key.O when m == Ctrl: OnOpen(sender, e); break;
             case Key.S when m == Ctrl: OnSave(sender, e); break;
@@ -179,6 +180,58 @@ public partial class MainWindow : Window
 
     private void OnAbout(object? sender, RoutedEventArgs e) =>
         new SplashWindow { IsAbout = true, WindowStartupLocation = WindowStartupLocation.CenterOwner }.ShowDialog(this);
+
+    private QuickReferenceWindow? quickReference;
+
+    /// <summary>Help → Quick Reference (F1): opens it at the word under the editor's caret, if there is an entry for it.</summary>
+    private void OnQuickReference(object? sender, RoutedEventArgs e)
+    {
+        string word = "";
+        if (ActiveEditor is { } editor)
+        {
+            var line = editor.Document.GetLineByNumber(editor.TextArea.Caret.Line);
+            word = DefinitionFinder.WordAt(editor.Document.GetText(line), editor.TextArea.Caret.Column - 1);
+        }
+        OpenQuickReference(word);
+    }
+
+    /// <summary>Opens (or brings forward) the Quick Reference, at a word's entry if it has one.</summary>
+    internal QuickReferenceWindow? OpenQuickReference(string word)
+    {
+        if (quickReference == null)
+        {
+            var pages = new List<(string, string)>();
+            foreach (string name in new[] { "Assembler.md", "API.md" })
+            {
+                string? path = FindDoc(name);
+                if (path != null) pages.Add((name, File.ReadAllText(path)));
+            }
+            if (pages.Count == 0)
+            {
+                Report("Docs/Assembler.md and Docs/API.md were not found above the IDE's folder.", MessageLevel.Warning);
+                return null;
+            }
+            quickReference = new QuickReferenceWindow(pages);
+            quickReference.Closed += (_, _) => quickReference = null;
+            quickReference.Show(this);
+        }
+        else
+        {
+            quickReference.Activate();
+        }
+        if (word.Length > 0) quickReference.Find(word);
+        return quickReference;
+    }
+
+    private static string? FindDoc(string name)
+    {
+        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir != null; dir = dir.Parent)
+        {
+            string path = Path.Combine(dir.FullName, "Docs", name);
+            if (File.Exists(path)) return path;
+        }
+        return null;
+    }
 
     private void OnHelpIde(object? sender, RoutedEventArgs e) => OpenDoc("IDE.md");
     private void OnHelpAssembler(object? sender, RoutedEventArgs e) => OpenDoc("Assembler.md");

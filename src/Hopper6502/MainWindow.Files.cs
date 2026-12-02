@@ -172,6 +172,59 @@ public partial class MainWindow
 
     private void OnNew(object? sender, RoutedEventArgs e) => NewDocument();
 
+    private async void OnNewApplet(object? sender, RoutedEventArgs e) => await NewProgram(applet: true);
+
+    private async void OnNewRomProgram(object? sender, RoutedEventArgs e) => await NewProgram(applet: false);
+
+    /// <summary>File → New Applet / New ROM Program: asks for a folder and a name, writes the program, opens it.</summary>
+    private async Task NewProgram(bool applet)
+    {
+        var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+        {
+            Title = applet ? "The folder for the new applet" : "The folder for the new ROM program",
+            SuggestedStartLocation = await SourceFolder(),
+            AllowMultiple = false,
+        });
+        string? folder = folders.Count > 0 ? folders[0].TryGetLocalPath() : null;
+        if (folder == null) return;
+        string? name = await InputDialog.Ask(this, applet ? "New Applet" : "New ROM Program",
+            "Its name (a letter, then letters and digits):", applet ? "Hello" : "HelloRom");
+        if (name == null) return;
+        CreateProgram(folder, name.Trim(), applet);
+    }
+
+    /// <summary>Writes a new program from its template, opens it and sets Run Mode to match. Returns its path, or null.</summary>
+    internal string? CreateProgram(string folder, string name, bool applet)
+    {
+        try
+        {
+            string path;
+            if (applet)
+            {
+                string? applets = RomImage.FindApplet(Path.Combine("System", "Definitions.asm")) is { } definitions
+                    ? Path.GetDirectoryName(Path.GetDirectoryName(definitions)) : null;
+                var (program, copied) = Templates.CreateApplet(folder, name, applets ?? Path.Combine(AppContext.BaseDirectory, "Applets"));
+                path = program;
+                foreach (string c in copied) Report($"Copied {c} (the System units and the BIOS interface the applet uses).");
+            }
+            else
+            {
+                path = Templates.CreateRomProgram(folder, name);
+            }
+            Settings.RunMode = applet ? RunMode.BiosApplet : RunMode.RomProgram;
+            RomModeMenu.IsChecked = !applet;
+            AppletModeMenu.IsChecked = applet;
+            OpenFile(path);
+            Report($"Created {path}. F5 builds and runs it ({(applet ? "Run Mode: BIOS applet" : "Run Mode: ROM program")}).");
+            return path;
+        }
+        catch (Exception ex) when (ex is IOException or ArgumentException or UnauthorizedAccessException)
+        {
+            Report(ex.Message, MessageLevel.Error);
+            return null;
+        }
+    }
+
     private async void OnOpen(object? sender, RoutedEventArgs e)
     {
         var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
