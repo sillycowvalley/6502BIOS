@@ -4,7 +4,7 @@ Decisions made while the maintainer was away, to approve or reverse. Each says w
 decided, why, and how hard it is to undo. Once approved, the decision moves into CLAUDE.md
 or the docs and leaves this list.
 
-## Status at 11:40 UTC
+## Status at 11:45 UTC
 
 - **ide-foundation** (all tests pass: 491): assembler (smaller output than Hopper's toolchain), emulator (passes Klaus Dormann's 6502 and 65C02 tests), the Avalonia IDE (editor, build, console, debugger, listing, profiler, Board Files, applet upload, Copy File to Board, release/CI workflows).
 - **Goal 1 met** (applet tests run on both the old and the new BIOS): every applet in Applets/ builds in the IDE and runs on the emulated board under the new BIOS (EDIT edits and saves; CC compiles and runs every C sample; VASM + VM run the VM samples; the C and VM tools work; dot and NRL run).
@@ -13,20 +13,18 @@ or the docs and leaves this list.
 
   | Work | Old BIOS | New BIOS | Change |
   |------|---------:|---------:|-------:|
-  | Boot to prompt | 269,132 | 83,232 | −69% |
-  | DIR | 487,136 | 243,779 | −50% |
-  | MEM | 266,184 | 96,815 | −64% |
-  | FORMAT | 430,456 | 429,612 | 0% (bound by the EEPROM's write cycle) |
-  | VASM NOEL | 7,516,388 | 4,627,399 | −38% |
-  | VM NOEL | 7,830,703 | 6,409,798 | −18% |
-  | CC HELLO | 13,658,532 | 8,418,411 | −38% |
-  | run HELLO | 805,602 | 301,566 | −63% |
-  | RECEIVE NOEL.VMA (serial-bound) | 9,719,379 | 8,945,140 | −8% |
-  | HEX CC (serial-bound) | 91,599,608 | 91,332,367 | 0% |
+  | Boot to prompt | 269,132 | 75,062 | −72% |
+  | DIR | 487,136 | 219,137 | −55% |
+  | MEM | 266,184 | 88,390 | −67% |
+  | FORMAT | 430,456 | 406,040 | −6% (bound by the EEPROM's write cycle) |
+  | VASM NOEL | 7,516,388 | 4,243,987 | −44% |
+  | VM NOEL | 7,830,703 | 6,243,274 | −20% |
+  | CC HELLO | 13,658,532 | 7,516,445 | −45% |
+  | run HELLO | 805,602 | 269,027 | −67% |
 
-  New BIOS: 6,885 bytes of the 8K ROM.
+  New BIOS: 6,802 bytes of the 8K ROM. Most applet time is now spent loading the applet from the EEPROM (CC is 92 sectors) and in the VM's already tight threaded interpreter; no applet-side change found worth more than 3%, so the applets' code is unchanged.
 
-- **Running**: app session (applet tests on both BIOSes, templates, help). BIOS-side speed work has reached diminishing returns (saves are bound by the EEPROM's 5 ms page writes, loads by bit-banged I2C reads); next is applet-side speed. The emulator and assembler sessions are finished.
+- **Running**: app session (New Applet templates, Quick Reference). The emulator, assembler and BIOS sessions are finished. BIOS-side speed work has reached diminishing returns (saves are bound by the EEPROM's 5 ms page writes, loads by bit-banged I2C reads); next is applet-side speed. The emulator and assembler sessions are finished.
 
 ## Process
 
@@ -85,3 +83,4 @@ Decisions made during the night are added below.
 | O23 | Merged the profiler (Debug → Profile: cycles and calls per method, inlined code shown as "X (inlined in Y)", 10–20% emulator overhead). Next for the app session, then it stops: run the applet workflow tests on both BIOSes; File → New Applet / New ROM Program templates; a Help → Quick Reference window (language summary and system calls, from Docs/). | Makes the IDE usable for writing new applets, which is the point once the old ones run. | - |
 | O24 | Merged the BIOS's final speed chunk (unrolled LongAdd/LongSub: VM NOEL −5%; FORMAT no longer slower than the old BIOS). BIOS speed work is finished (remaining ideas < 3% each); the table in the status section is final for the BIOS. | Diminishing returns. | - |
 | O25 | The VM tools HexDump.VMA and Capture.VMA passed a FILE* by setting only the low byte of ZP.NEXT; the new BIOS checks all four bytes (the contract says NEXT = FILE*), so they printed or saved nothing. Fixed in the applets (they now clear NEXT1-3); the BIOS stays strict. | The applets were wrong by the documented contract. | Make the BIOS check only NEXT0 (a few bytes smaller). |
+| O26 | Merged the BIOS's I2C speed-up: SCL is driven with DEC/STX on DDRB (X holds DDRB read at the start of each byte, so GPIO pin directions on PB2-PB7 are kept), with SCL high ≥ 1 µs and low ≥ 1.3 µs at 8 MHz (the 24AA512 needs 0.6/1.3 µs). Applet loads ~11% faster. Profiling showed applet-side changes would each gain < 3%, so the applets were left as they are. The BIOS session is finished. | Load time was the lever. **Real-hardware note:** the I2C timing margins are within spec but tight on the low phase (1.3 µs); worth checking on your board. | Revert the merge. |
