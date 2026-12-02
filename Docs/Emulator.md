@@ -31,7 +31,7 @@ on the emulation thread; a UI that would rather poll sets `BufferOutput` and cal
 
 | Member | Purpose |
 |--------|---------|
-| `HopperSbc(int ramKilobytes = 32, long clockHz = 8_000_000)` | 32, 48 or 56 KB of RAM; ROM is everything above (`RomStart`). The 16K Universal BIOS needs 48. |
+| `HopperSbc(int ramKilobytes = 32, long clockHz = 8_000_000)` | 32, 48 or 56 KB of RAM; ROM is everything above (`RomStart`). A 16K ROM at 0xC000 fits with 32 or 48 (not 56, whose ROM starts at 0xE000), as on the real board (Docs/Hardware.md); the IDE picks 48 for it. |
 | `LoadRom(byte[] image, ushort origin)` | Copies an image into memory, normally `AssemblyResult.Image` at `AssemblyResult.Origin`. |
 | `Reset()` | The reset button: CPU, ACIA and VIA reset; RAM, ROM and EEPROM kept. |
 | `PowerCycle()` | Clears RAM and pending input, then resets. ROM and EEPROM kept. |
