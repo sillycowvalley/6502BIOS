@@ -1209,7 +1209,7 @@ POPY                ; Y = value
 SYSCALL PinWrite
 ```
 
-### Float Math (Optional, requires HASFLOAT)
+### Float Math
 
 All float operations use IEEE 754 single precision format in ZP.NEXT and ZP.TOP.
 

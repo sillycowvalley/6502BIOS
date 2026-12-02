@@ -408,7 +408,7 @@ before the end of the method it opened in.
 | `RELEASE` | Every `BIT ZP.EmulatorPCL` (emulator trace hook) is dropped |
 | `SMALLCODE` | Prefer size: no `switch` jump tables |
 
-Other symbols (`UNIVERSAL`, `HASEEPROM`, `CPU_8MHZ`, ...) are the BIOS's own.
+Other symbols (`UNIVERSAL`, `CPU_8MHZ`, ...) are the programs' own.
 
 ### Reset code
 

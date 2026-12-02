@@ -247,7 +247,7 @@ Serial.WriteChar();          <span class="c">// JSR to the wrapper</span></pre>
   </section>
 
   <section class="panel">
-    <h2>File system <small>EEPROM, needs HASEEPROM</small></h2>
+    <h2>File system <small>EEPROM</small></h2>
     <table class="tight">
       <tr><th>ID</th><th>Call</th><th>In</th><th>Out</th></tr>
       <tr><td class="id">04</td><td class="n">FileExists</td><td>STR = name, A = 2 / 3</td><td>C = found</td></tr>
@@ -317,7 +317,7 @@ Serial.WriteChar();          <span class="c">// JSR to the wrapper</span></pre>
   </section>
 
   <section class="panel">
-    <h2>Floats <small>IEEE 754 single in NEXT, TOP; needs HASFLOAT</small></h2>
+    <h2>Floats <small>IEEE 754 single in NEXT, TOP</small></h2>
     <table class="tight">
       <tr><th>ID</th><th>Call</th><th>Result</th><th>ID</th><th>Call</th><th>Result</th></tr>
       <tr><td class="id">29</td><td class="n">FloatAdd</td><td>NEXT += TOP</td><td class="id">2D</td><td class="n">FloatToLong</td><td>NEXT = (long)NEXT</td></tr>
@@ -340,7 +340,7 @@ Serial.WriteChar();          <span class="c">// JSR to the wrapper</span></pre>
   </section>
 
   <section class="panel">
-    <h2>C-style files <small>needs CFILES; one FILE* = 1</small></h2>
+    <h2>C-style files <small>one FILE* = 1</small></h2>
     <table class="tight">
       <tr><th>ID</th><th>Call</th><th>In</th><th>Out (TOP)</th></tr>
       <tr><td class="id">30</td><td class="n">FOpen</td><td>STR = name, NEXT &rarr; "r" / "w"</td><td>1, or 0 = NULL</td></tr>

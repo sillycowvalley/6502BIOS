@@ -107,7 +107,7 @@ multiple of 8 bytes.
 
 ## File system (EEPROM)
 
-Requires `HASEEPROM`. Files live on a 64K I2C EEPROM as chains of 256-byte sectors
+Files live on a 64K I2C EEPROM as chains of 256-byte sectors
 ([FileSystem.md](FileSystem.md)). Filenames are 1-13 characters, `A`-`Z`, `0`-`9` and `.`;
 lower case is accepted and converted, so names are case-insensitive. One file can be open
 for saving or loading at a time.
@@ -168,7 +168,7 @@ Stream buffers (from `File.asm`):
 
 ## C-style file I/O
 
-Requires `CFILES`. There is a single `FILE*` with value `1`; only one file may be open.
+There is a single `FILE*` with value `1`; only one file may be open.
 
 | ID | Call | In | Out |
 |----|------|----|-----|
@@ -285,7 +285,7 @@ Values are signed 32-bit, LSB first. Results go to `NEXT`; comparisons return C.
 
 ## Floating point
 
-Requires `HASFLOAT`. IEEE 754 single precision in `NEXT` and `TOP`.
+IEEE 754 single precision in `NEXT` and `TOP`.
 
 | ID | Call | Result |
 |----|------|--------|

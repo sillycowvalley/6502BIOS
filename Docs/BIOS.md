@@ -34,8 +34,8 @@ and IEEE floats), the shell in [Shell.md](Shell.md) and the file system in
 | `Shell.asm`, `Hex.asm`, `Messages.asm` | `Shell`, `Hex`, `Messages` | The shell, HEX upload, texts |
 
 Build symbols set in `BIOS.asm`: `CPU_65C02`, `ROM_8K`, `HOPPER_BIOS` (the reset code seeds
-the dispatch vector), `HASEEPROM`, `CFILES`, `HASFLOAT`. Removing `HASFLOAT` saves about
-1100 bytes; the float IDs then return `InvalidSystemCall`. The assembler's board symbols
+the dispatch vector). Every feature is always built in: there are no optional parts to switch
+off. The assembler's board symbols
 `CPU_8MHZ` (or `CPU_1MHZ`/`CPU_2MHZ`/`CPU_4MHZ`) set the timer period.
 
 ## Start-up
