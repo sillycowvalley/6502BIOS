@@ -277,22 +277,26 @@ public sealed class Preprocessor
     public string? ResolvePath(string path)
     {
         string full = Path.GetFullPath(path);
-        if (readFile(full) != null) return full;
         string? root = Path.GetPathRoot(full);
-        if (root == null) return null;
-        string current = root;
-        foreach (string part in full[root.Length..].Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries))
+        if (root != null)
         {
-            if (part == "..") { current = Path.GetDirectoryName(current) ?? current; continue; }
-            if (part == ".") continue;
-            string next = Path.Combine(current, part);
-            if (Directory.Exists(next) || File.Exists(next)) { current = next; continue; }
-            if (!Directory.Exists(current)) return null;
-            string? match = Directory.EnumerateFileSystemEntries(current)
-                .FirstOrDefault(e => string.Equals(Path.GetFileName(e), part, StringComparison.OrdinalIgnoreCase));
-            if (match == null) return null;
-            current = match;
+            // walk the path, taking each name as it is spelled on disk, so the result is the same
+            // on Windows (where any spelling opens the file) and on Linux
+            string current = root;
+            bool onDisk = true;
+            foreach (string part in full[root.Length..].Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries))
+            {
+                string? match = onDisk && Directory.Exists(current)
+                    ? Directory.EnumerateFileSystemEntries(current).FirstOrDefault(e => Path.GetFileName(e) == part)
+                      ?? Directory.EnumerateFileSystemEntries(current)
+                          .FirstOrDefault(e => string.Equals(Path.GetFileName(e), part, StringComparison.OrdinalIgnoreCase))
+                    : null;
+                if (match == null) onDisk = false;
+                current = match ?? Path.Combine(current, part);
+            }
+            if (readFile(current) != null) return current;
         }
-        return readFile(current) != null ? current : null;
+        // a file that is not on disk (unsaved text the IDE supplies) is used as named
+        return readFile(full) != null ? full : null;
     }
 }
