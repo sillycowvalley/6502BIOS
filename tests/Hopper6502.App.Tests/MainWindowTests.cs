@@ -129,6 +129,14 @@ public class MainWindowTests
         window.Session!.Send("MEM\r");
         Pump(window, () => window.Console.ScreenText().Split('\n').Count(l => l.StartsWith('>')) == 2);
         Screenshot(window, "bios-rom");
+
+        // Tools -> Copy File to Board, at the BIOS prompt
+        string source = Path.Combine(TestPaths.TempFolder(), "hello.c");
+        File.WriteAllText(source, "void main() { putc('A'); }\n");
+        Assert.True(window.CopyFileToBoard(source));
+        Pump(window, () => window.Messages.Any(m => m.Text.StartsWith("Copied hello.c", StringComparison.Ordinal)), 60000);
+        window.Session!.Send("DIR\r");
+        Pump(window, () => window.Console.ScreenText().Contains("HELLO.C"));
         window.StopSession();
         Assert.Equal(MainWindow.DebugMode.Design, window.Mode);
         window.Close();

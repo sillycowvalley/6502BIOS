@@ -19,6 +19,7 @@ public partial class MainWindow
     internal DebugMode Mode { get; private set; } = DebugMode.Design;
 
     private EmulatorSession? session;
+    private string? copyDescription;
     private DebugMap? debugMap;
     private AppletUploader? uploader;
     private AssemblyResult? lastBuild;
@@ -214,7 +215,9 @@ public partial class MainWindow
         if (mode == RunMode.BiosApplet)
         {
             string name = AppletUploader.FileNameFor(BuildService.DeclaredName(TextOf(program) ?? "") ?? Path.GetFileNameWithoutExtension(program));
-            uploader = new AppletUploader(name, result.ToIntelHex(), formatFirst: board.EepromIsBlank);
+            Settings.AppletArguments.TryGetValue(program, out string? arguments);
+            uploader = new AppletUploader(name, result.ToIntelHex(), formatFirst: board.EepromIsBlank, arguments: arguments);
+            copyDescription = null;
             if (uploader.FormatFirst) Report("The emulated EEPROM is blank: it is formatted first.");
             board.FullSpeed = true; // the upload goes at the host's pace; the applet then runs at the chosen speed
             Report($"Booting the BIOS ({Path.GetFileName(rom.Source)}, {ram}K RAM), then uploading {name}.COM ({result.Size} bytes) with HEX {name}…");
@@ -383,10 +386,17 @@ public partial class MainWindow
             {
                 string? reply = uploader.OnOutput(Encoding.ASCII.GetString(bytes.ToArray()));
                 if (reply != null) session.Send(reply);
-                if (uploader.Stage == UploadStage.Running)
+                if (uploader.Stage == UploadStage.Running && copyDescription != null)
                 {
                     session.FullSpeed = Settings.FullSpeed;
-                    Report($"Uploaded {uploader.Name}.COM to the emulated EEPROM and started it.");
+                    Report($"Copied {copyDescription}: {uploader.ResultText.Split('\n').LastOrDefault(l => l.Contains("SAVED")) ?? uploader.ResultText}");
+                    copyDescription = null;
+                    UpdateView();
+                }
+                else if (uploader.Stage == UploadStage.Running)
+                {
+                    session.FullSpeed = Settings.FullSpeed;
+                    Report($"Uploaded {uploader.Name}.COM to the emulated EEPROM and started it ({uploader.RunCommand}).");
                     UpdateView();
                 }
                 else if (uploader.Stage == UploadStage.Failed)
@@ -675,6 +685,95 @@ public partial class MainWindow
         }
     }
 
+    // ---- Applet arguments and copying files to the board ----
+
+    private async void OnAppletArguments(object? sender, RoutedEventArgs e)
+    {
+        var doc = ActiveDocument;
+        string? program = doc != null ? ProgramFor(doc) : lastProgram;
+        if (program == null)
+        {
+            Report("Open an applet first: the arguments are kept for each program.", MessageLevel.Warning);
+            return;
+        }
+        Settings.AppletArguments.TryGetValue(program, out string? current);
+        string? answer = await InputDialog.Ask(this, "Applet Arguments",
+            $"Typed after the name when {Path.GetFileName(program)} runs (for example HELLO for VM HELLO):", current ?? "");
+        if (answer == null) return;
+        if (string.IsNullOrWhiteSpace(answer)) Settings.AppletArguments.Remove(program);
+        else Settings.AppletArguments[program] = answer.Trim();
+        Report(string.IsNullOrWhiteSpace(answer)
+            ? $"{Path.GetFileName(program)} runs with no arguments."
+            : $"{Path.GetFileName(program)} runs as: {AppletUploader.FileNameFor(BuildService.DeclaredName(TextOf(program) ?? "") ?? "X")} {answer.Trim().ToUpperInvariant()}");
+    }
+
+    private async void OnCopyFileToBoard(object? sender, RoutedEventArgs e)
+    {
+        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = "Copy a file to the emulated board's EEPROM",
+            AllowMultiple = false,
+            FileTypeFilter = new[] { AllFiles },
+        });
+        string? chosen = files.Count > 0 ? files[0].TryGetLocalPath() : null;
+        if (chosen != null) CopyFileToBoard(chosen);
+    }
+
+    /// <summary>
+    /// Saves a file from the PC on the emulated EEPROM, through the BIOS: uploads the RECEIVE
+    /// applet (Applets/Tools/receive.asm) with HEX, runs RECEIVE NAME and sends the file as hex.
+    /// The board must be running with the BIOS at its prompt.
+    /// </summary>
+    internal bool CopyFileToBoard(string hostPath, string? boardName = null)
+    {
+        if (session == null || !session.Running)
+        {
+            Report("Start the board first (Ctrl+F5 runs a program on the BIOS) and wait for its prompt, then copy the file.", MessageLevel.Warning);
+            return false;
+        }
+        if (uploader != null && !uploader.Finished)
+        {
+            Report("Wait for the upload under way to finish.", MessageLevel.Warning);
+            return false;
+        }
+        byte[] bytes;
+        try
+        {
+            bytes = File.ReadAllBytes(hostPath);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Report($"Could not read {hostPath}: {ex.Message}", MessageLevel.Error);
+            return false;
+        }
+        if (bytes.Length > 0xFFFF)
+        {
+            Report($"{Path.GetFileName(hostPath)} is {bytes.Length} bytes: a BIOS file holds at most 65535.", MessageLevel.Error);
+            return false;
+        }
+        string? receive = RomImage.FindApplet(Path.Combine("Tools", "receive.asm"));
+        if (receive == null)
+        {
+            Report("Applets/Tools/receive.asm was not found above the IDE's folder; it copies files to the board.", MessageLevel.Error);
+            return false;
+        }
+        var tool = BuildService.Build(receive, TextOf);
+        if (!tool.Success)
+        {
+            Report($"Applets/Tools/receive.asm does not build: {tool.Messages.First(m => !m.IsWarning)}", MessageLevel.Error);
+            return false;
+        }
+        string name = boardName ?? AppletUploader.BoardFileName(hostPath);
+        uploader = new AppletUploader("RECEIVE", tool.ToIntelHex(), formatFirst: session.EepromIsBlank,
+            arguments: name, payload: AppletUploader.ReceivePayload(bytes));
+        copyDescription = $"{Path.GetFileName(hostPath)} to the board as {name}";
+        session.FullSpeed = true;
+        session.Send("\r"); // a fresh prompt to start from
+        Report($"Copying {Path.GetFileName(hostPath)} ({bytes.Length} bytes) to the board as {name}…");
+        UpdateView();
+        return true;
+    }
+
     // ---- The console ----
 
     private void OnTerminalSend(byte[] bytes)
@@ -878,9 +977,10 @@ public partial class MainWindow
         StepOutMenu.IsEnabled = paused;
         RunToCursorMenu.IsEnabled = design || paused;
         ResetMenu.IsEnabled = NmiMenu.IsEnabled = PowerMenu.IsEnabled = session != null;
+        CopyToBoardMenu.IsEnabled = running;
         if (design) SetStatus(lastBuild == null ? "Ready." : $"Ready. Last build: {Path.GetFileName(lastProgram)}.");
         else if (running) SetStatus(uploader != null && !uploader.Finished
-            ? $"Uploading {uploader.Name}.COM to the BIOS…"
+            ? (copyDescription != null ? $"Copying {copyDescription}…" : $"Uploading {uploader.Name}.COM to the BIOS…")
             : Mode == DebugMode.RunningFree ? "Running (without debugging). Shift+F5 stops." : "Running. Ctrl+Alt+Break breaks, Shift+F5 stops.");
     }
 }

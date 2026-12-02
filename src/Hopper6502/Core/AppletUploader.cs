@@ -3,13 +3,15 @@ using System.Text;
 namespace Hopper6502;
 
 /// <summary>Where an applet upload has got to.</summary>
-public enum UploadStage { WaitingForPrompt, Formatting, SentHexCommand, SendingHex, Running, Failed }
+public enum UploadStage { WaitingForPrompt, Formatting, SentHexCommand, SendingHex, WaitingForReady, SendingPayload, Running, Failed }
 
 /// <summary>
 /// Types an applet into the BIOS the way a person would at a terminal (Docs/Shell.md): waits
 /// for the <c>&gt; </c> prompt, sends <c>HEX NAME</c>, answers Y if the BIOS asks to overwrite,
 /// sends the Intel HEX when it says <c>READY FOR HEX</c>, waits for the prompt again and then
-/// runs the applet by typing its name. A blank EEPROM is first prepared with <c>FORMAT</c> (and Y).
+/// runs the applet by typing its name (and any arguments). A blank EEPROM is first prepared with
+/// <c>FORMAT</c> (and Y). With a payload, it then waits for the applet to print <c>READY</c>, sends
+/// the payload and waits for the prompt (Copy File to Board, with the RECEIVE applet).
 /// Feed it what the board prints; send what it returns.
 /// UI-free.
 /// </summary>
@@ -19,12 +21,31 @@ public sealed class AppletUploader
     private readonly string hex;
 
     /// <summary>An upload of an applet's Intel HEX under a file name (NAME.COM on the EEPROM).</summary>
-    public AppletUploader(string name, string hex, bool formatFirst = false)
+    /// <param name="name">The applet's file name (NAME.COM on the EEPROM).</param>
+    /// <param name="hex">Its Intel HEX.</param>
+    /// <param name="formatFirst">Format the EEPROM first (it is blank).</param>
+    /// <param name="arguments">Typed after the name to run it, such as HELLO for <c>VM HELLO</c>.</param>
+    /// <param name="payload">Sent when the applet prints READY; the upload ends at the next prompt.</param>
+    public AppletUploader(string name, string hex, bool formatFirst = false, string? arguments = null, string? payload = null)
     {
         Name = name;
         this.hex = hex;
         FormatFirst = formatFirst;
+        Arguments = string.IsNullOrWhiteSpace(arguments) ? "" : arguments.Trim().ToUpperInvariant();
+        Payload = payload;
     }
+
+    /// <summary>What is typed after the name when the applet is run.</summary>
+    public string Arguments { get; }
+
+    /// <summary>The line typed to run the applet: NAME and its arguments.</summary>
+    public string RunCommand => Arguments.Length == 0 ? Name : $"{Name} {Arguments}";
+
+    /// <summary>Text sent to the applet when it prints READY, or null.</summary>
+    public string? Payload { get; }
+
+    /// <summary>What the applet printed after the payload, before its prompt (such as SAVED 0x0010 BYTES).</summary>
+    public string ResultText { get; private set; } = "";
 
     /// <summary>True when the EEPROM is blank and is formatted before the upload.</summary>
     public bool FormatFirst { get; }
@@ -54,6 +75,35 @@ public sealed class AppletUploader
         }
         if (sb.Length == 0 || !char.IsAsciiLetter(sb[0])) sb.Insert(0, 'A');
         return sb.Length > 8 ? sb.ToString(0, 8) : sb.ToString();
+    }
+
+    /// <summary>
+    /// A file name the BIOS accepts for a data file, from a host file's name: upper case letters and
+    /// digits, one '.', at most 13 characters (HELLO.C, MYPROGV2.ASM).
+    /// </summary>
+    public static string BoardFileName(string hostFileName)
+    {
+        string name = hostFileName[(hostFileName.LastIndexOfAny(new[] { '/', '\\' }) + 1)..];
+        int dot = name.LastIndexOf('.');
+        string Clean(string part, int max) =>
+            new string(part.ToUpperInvariant().Where(char.IsAsciiLetterOrDigit).Take(max).ToArray());
+        string ext = dot >= 0 ? Clean(name[(dot + 1)..], 3) : "";
+        string stem = Clean(dot >= 0 ? name[..dot] : name, ext.Length > 0 ? 12 - ext.Length : 13);
+        if (stem.Length == 0) stem = "FILE";
+        return ext.Length > 0 ? $"{stem}.{ext}" : stem;
+    }
+
+    /// <summary>Bytes as the RECEIVE applet takes them: hex digit pairs, 32 bytes to a line, then '.'.</summary>
+    public static string ReceivePayload(byte[] bytes)
+    {
+        var sb = new StringBuilder(bytes.Length * 2 + bytes.Length / 16 + 4);
+        for (int i = 0; i < bytes.Length; i++)
+        {
+            sb.Append(bytes[i].ToString("X2"));
+            if (i % 32 == 31) sb.Append('\r');
+        }
+        sb.Append('.');
+        return sb.ToString();
     }
 
     /// <summary>Takes text the board printed; returns text to type, or null.</summary>
@@ -108,8 +158,27 @@ public sealed class AppletUploader
                 if (!all.Contains("HEX:", StringComparison.Ordinal) || all.Contains("ERROR", StringComparison.Ordinal))
                     return Fail(all);
                 seen.Clear();
+                Stage = Payload == null ? UploadStage.Running : UploadStage.WaitingForReady;
+                return $"{RunCommand}\r";
+
+            case UploadStage.WaitingForReady:
+                if (all.Contains("READY", StringComparison.Ordinal))
+                {
+                    seen.Clear();
+                    Stage = UploadStage.SendingPayload;
+                    return Payload;
+                }
+                if (atPrompt && all.Contains('\n'))
+                    return Fail(all);
+                return null;
+
+            case UploadStage.SendingPayload:
+                if (!atPrompt) return null;
+                ResultText = all.Replace("\r", "").Trim('\n', ' ', '>').Trim();
+                if (ResultText.Contains("FAIL", StringComparison.Ordinal) || ResultText.Contains("ERROR", StringComparison.Ordinal))
+                    return Fail(all);
                 Stage = UploadStage.Running;
-                return $"{Name}\r";
+                return null;
         }
         return null;
     }

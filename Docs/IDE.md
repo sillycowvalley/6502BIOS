@@ -94,6 +94,9 @@ build.
   it, as you would at a real terminal. A blank EEPROM is formatted first. You see it all in the
   Console. The applet stays on the emulated EEPROM, so after it ends you can run it again by name.
 
+**Applet Arguments…** sets what is typed after the applet's name when the IDE runs it, kept for
+each program: `HELLO` makes the IDE type `VM HELLO`, `HELLO.C` makes it type `CC HELLO.C`.
+
 The BIOS for applets is chosen with **Tools → BIOS for Applets…**: a BIOS `.asm` (assembled by
 the IDE, so you can debug into the BIOS too) or a `.hex`. **Use the Repository BIOS** goes back to
 the repository's own: `BIOS/BIOS.asm` when it is there, else `tests/TestData/Kernel/BIOS.asm`.
@@ -107,6 +110,13 @@ BIOS takes NMI as a break, like Ctrl+C); **Power Cycle** switches it off and on 
 and EEPROM kept).
 
 ### The EEPROM
+
+**Tools → Copy File to Board…** saves a file from the PC on the emulated EEPROM, so applets have
+input: a C source for CC, a source for VASM, a program for VM. Start the board first and let the
+BIOS reach its `>` prompt. The IDE then uploads the small `RECEIVE` applet
+(`Applets/Tools/receive.asm`), types `RECEIVE NAME` and sends the file, all of which you see in the
+Console. The name on the board is the file's own, upper case, letters and digits, with one `.` and
+at most 13 characters (`hello.c` becomes `HELLO.C`). `DIR` at the prompt lists it.
 
 The emulated 24AA512 is kept in a file between runs (`%AppData%\Hopper6502\EEPROM.bin` unless
 **Tools → EEPROM Image File…** chooses another), so files saved by the BIOS or by applets are
@@ -166,3 +176,4 @@ files and the menu choices are saved in `%AppData%\Hopper6502\Settings.json`
 - The BIOS's `DIR` on a never-formatted (all 0xFF) EEPROM does not come back. The IDE formats a
   blank EEPROM before uploading an applet; in ROM mode, `FORMAT` it first.
 - Applets are uploaded under their program name, upper case, at most 8 letters and digits.
+- Copy File to Board needs the BIOS at its prompt: if an applet is running, it gets the typing.

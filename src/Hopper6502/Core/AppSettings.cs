@@ -92,6 +92,9 @@ public sealed class AppSettings
     /// <summary>Build → Save .bin: each build writes Name.bin (the image) beside the program.</summary>
     public bool SaveBin { get; set; }
 
+    /// <summary>Debug → Applet Arguments: what is typed after an applet's name to run it, by program (full path).</summary>
+    public Dictionary<string, string> AppletArguments { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
     /// <summary>Breakpoints by file (full path) and line.</summary>
     public Dictionary<string, List<int>> Breakpoints { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
@@ -134,6 +137,8 @@ public sealed class AppSettings
             if (settings.RamKilobytes is not (0 or 32 or 48 or 56)) settings.RamKilobytes = 0;
             settings.RecentFiles ??= new();
             settings.OpenFiles ??= new();
+            settings.AppletArguments = new Dictionary<string, string>(
+                settings.AppletArguments ?? new(), StringComparer.OrdinalIgnoreCase);
             settings.Breakpoints = new Dictionary<string, List<int>>(
                 settings.Breakpoints ?? new(), StringComparer.OrdinalIgnoreCase);
             return settings;
