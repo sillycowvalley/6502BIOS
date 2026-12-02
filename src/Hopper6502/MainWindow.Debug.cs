@@ -707,6 +707,23 @@ public partial class MainWindow
             : $"{Path.GetFileName(program)} runs as: {AppletUploader.FileNameFor(BuildService.DeclaredName(TextOf(program) ?? "") ?? "X")} {answer.Trim().ToUpperInvariant()}");
     }
 
+    private void OnBoardFiles(object? sender, RoutedEventArgs e) => new BoardFilesWindow(CurrentEeprom, path => CopyFileToBoard(path)).Show(this);
+
+    /// <summary>The EEPROM now: the running board's, else the image file's, else none.</summary>
+    internal byte[]? CurrentEeprom()
+    {
+        if (session != null) return session.EepromSnapshot();
+        try
+        {
+            return File.Exists(Settings.EepromFile) && new FileInfo(Settings.EepromFile).Length == 0x10000
+                ? File.ReadAllBytes(Settings.EepromFile) : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
     private async void OnCopyFileToBoard(object? sender, RoutedEventArgs e)
     {
         var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
@@ -746,9 +763,9 @@ public partial class MainWindow
             Report($"Could not read {hostPath}: {ex.Message}", MessageLevel.Error);
             return false;
         }
-        if (bytes.Length > 0xFFFF)
+        if (bytes.Length > 0x7FFF)
         {
-            Report($"{Path.GetFileName(hostPath)} is {bytes.Length} bytes: a BIOS file holds at most 65535.", MessageLevel.Error);
+            Report($"{Path.GetFileName(hostPath)} is {bytes.Length} bytes: a BIOS file holds at most 32767.", MessageLevel.Error);
             return false;
         }
         string? receive = RomImage.FindApplet(Path.Combine("Tools", "receive.asm"));
