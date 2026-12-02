@@ -4,12 +4,13 @@ Decisions made while the maintainer was away, to approve or reverse. Each says w
 decided, why, and how hard it is to undo. Once approved, the decision moves into CLAUDE.md
 or the docs and leaves this list.
 
-## Status at 11:10 UTC
+## Status at 11:15 UTC
 
-- **ide-foundation** (all tests pass: 385): assembler (smaller output than Hopper's toolchain), emulator (passes Klaus Dormann's 6502 and 65C02 tests), the Avalonia IDE (editor, build, console, debugger, applet upload, Copy File to Board, release/CI workflows).
+- **ide-foundation** (all tests pass: 388): assembler (smaller output than Hopper's toolchain), emulator (passes Klaus Dormann's 6502 and 65C02 tests), the Avalonia IDE (editor, build, console, debugger, applet upload, Copy File to Board, release/CI workflows).
 - **Applets in the IDE** (old BIOS for now): EDIT edits and saves; CC compiles and runs every C sample; VASM + VM assemble and run the VM samples; dot and NRL start; the C and VM tools (TYPE, HEXDUMP, CAPTURE, ZP) work. Tools → Board Files shows the emulated EEPROM's files.
 - **New BIOS** (branch `bios-clean`, still in progress): 6,669 bytes in an 8K ROM at 0xE000, with floats and C file calls; its own tests run the applets. Not merged yet.
-- **Running**: app session (tools, Board Files view, Windows checklist), BIOS session, assembler session (cycle benchmarks).
+- **Speed baseline** (old BIOS, emulated cycles at 8 MHz): DIR 487,136; VASM NOEL 7,516,388; VM NOEL 7,830,703; CC HELLO 13,658,532 (tests/Hopper6502.Integration.Tests/BenchmarkTests).
+- **Running**: app session (two file-system layouts, listing view, profiler), BIOS session. The assembler session is finished.
 
 ## Process
 
@@ -59,3 +60,4 @@ Decisions made during the night are added below.
 | O14 | Fixed in the living applets (allowed by the goal): CC's `emitAllFunctions` now clears functionFlags before `main` (Func.c failed with Error 0x14), and two C samples were wrong for CC (Args.c used `NULL`, CC's keyword is `null`; Test.c passed a character to printf). With these, every C sample compiles and runs under CC, and the VM samples assemble with VASM and run on VM, in the IDE's emulator. | Real bugs in the applets and samples, found by the end-to-end tests. | Revert the commits. |
 | O15 | Merged `ide-asm` (all 380 tests pass): size optimisations with debug info kept for copied code (breakpoints, F10/F11/Shift+F11 and the call stack follow inlined methods), encoding tests against ca65, language tests, Hopper's visibility check, listing files. It also fixed a real stepping bug (F11 after an interrupt returned to the same line). | See O12. | Revert the merge. |
 | O16 | Next for the app session: read both EEPROM layouts in Board Files (old BIOS and new BIOS), a listing view (View → Listing, .lst output), and a cycle profiler (Debug → Profile: cycles per method while running) to guide the speed work. | The profiler is how speed work finds its targets; the new BIOS changes the file system layout. | - |
+| O17 | Merged the cycle benchmarks (BenchmarkRunner, reusable for any BIOS); the assembler session is finished. The BIOS session will run the same benchmarks on the new BIOS. | Measured speed work (O3). | - |
