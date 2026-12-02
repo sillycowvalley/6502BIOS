@@ -122,7 +122,8 @@ prompt lists it.
 **Tools → Board Files…** lists the files on the EEPROM without typing `DIR`: the running board's,
 or the image file's when the board is stopped, refreshed every second. **Copy to Board…** does the
 same as Copy File to Board; **Save to PC…** saves the selected file on this PC (to look at what
-CC, VASM or Capture wrote, say). It reads the original BIOS's file system layout.
+CC, VASM or Capture wrote, say). It reads both the original BIOS's file system and the new
+BIOS's (which starts with the signature `HF1`), and says which it found.
 
 ### Using the applets
 

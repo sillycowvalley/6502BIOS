@@ -3,12 +3,14 @@ using System.Text;
 namespace Hopper6502;
 
 /// <summary>Where an applet upload has got to.</summary>
-public enum UploadStage { WaitingForPrompt, Formatting, SentHexCommand, SendingHex, WaitingForReady, SendingPayload, Running, Failed }
+public enum UploadStage { WaitingForPrompt, Formatting, Deleting, SentHexCommand, SendingHex, WaitingForReady, SendingPayload, Running, Failed }
 
 /// <summary>
 /// Types an applet into the BIOS the way a person would at a terminal (Docs/Shell.md): waits
-/// for the <c>&gt; </c> prompt, sends <c>HEX NAME</c>, answers Y if the BIOS asks to overwrite,
-/// sends the Intel HEX when it says <c>READY FOR HEX</c>, waits for the prompt again and then
+/// for the <c>&gt; </c> prompt, deletes any old <c>NAME.COM</c> (so no "overwrite?" question
+/// can be left waiting), sends <c>HEX NAME</c>, sends the Intel HEX once the BIOS has taken the
+/// command (the original BIOS says <c>READY FOR HEX</c>, the new one says nothing), waits for the
+/// prompt again (an error message there means it failed) and then
 /// runs the applet by typing its name (and any arguments). A blank EEPROM is first prepared with
 /// <c>FORMAT</c> (and Y). With a payload, it then waits for the applet to print <c>READY</c>, sends
 /// the payload and waits for the prompt (Copy File to Board, with the RECEIVE applet).
@@ -123,8 +125,8 @@ public sealed class AppletUploader
                     Stage = UploadStage.Formatting;
                     return "FORMAT\r";
                 }
-                Stage = UploadStage.SentHexCommand;
-                return $"HEX {Name}\r";
+                Stage = UploadStage.Deleting;
+                return $"DEL {Name}.COM\r";
 
             case UploadStage.Formatting:
                 if (all.Contains("Y/N", StringComparison.Ordinal))
@@ -133,6 +135,12 @@ public sealed class AppletUploader
                     return "Y";
                 }
                 if (!atPrompt) return null;
+                seen.Clear();
+                Stage = UploadStage.Deleting;
+                return $"DEL {Name}.COM\r";
+
+            case UploadStage.Deleting:
+                if (!atPrompt || !all.Contains('\n')) return null;  // "FILE NOT FOUND" is fine
                 seen.Clear();
                 Stage = UploadStage.SentHexCommand;
                 return $"HEX {Name}\r";
@@ -143,7 +151,8 @@ public sealed class AppletUploader
                     seen.Clear();
                     return "Y";
                 }
-                if (all.Contains("READY FOR HEX", StringComparison.Ordinal))
+                if (all.Contains("READY FOR HEX", StringComparison.Ordinal)
+                    || (all.Replace("\r", "").Contains($"HEX {Name}\n", StringComparison.Ordinal) && !atPrompt && !HasError(all)))
                 {
                     seen.Clear();
                     Stage = UploadStage.SendingHex;
@@ -155,8 +164,7 @@ public sealed class AppletUploader
 
             case UploadStage.SendingHex:
                 if (!atPrompt) return null;
-                if (!all.Contains("HEX:", StringComparison.Ordinal) || all.Contains("ERROR", StringComparison.Ordinal))
-                    return Fail(all);
+                if (HasError(all)) return Fail(all);
                 seen.Clear();
                 Stage = Payload == null ? UploadStage.Running : UploadStage.WaitingForReady;
                 return $"{RunCommand}\r";
@@ -182,6 +190,12 @@ public sealed class AppletUploader
         }
         return null;
     }
+
+    /// <summary>The BIOSes' failure messages (ERROR …, BAD HEX, EEPROM FULL, DIRECTORY FULL, … NOT FOUND).</summary>
+    private static bool HasError(string text) =>
+        text.Contains("ERROR", StringComparison.Ordinal) || text.Contains("BAD HEX", StringComparison.Ordinal)
+        || text.Contains("FULL", StringComparison.Ordinal) || text.Contains("NOT FOUND", StringComparison.Ordinal)
+        || text.Contains("ILLEGAL", StringComparison.Ordinal) || text.Contains("EXPECTED", StringComparison.Ordinal);
 
     private string? Fail(string text)
     {
