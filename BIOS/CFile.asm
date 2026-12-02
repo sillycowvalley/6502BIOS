@@ -137,7 +137,12 @@ unit CFile
             if (Z)
             {
                 File.NextStream();
-                if (NC) { return; }
+                if (NC)
+                {
+                    STZ cIndexL         // TransferLength is 0 now: stay at the end
+                    STZ cIndexH
+                    return;
+                }
                 STZ cIndexL
                 STZ cIndexH
             }

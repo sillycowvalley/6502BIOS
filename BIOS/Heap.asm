@@ -222,8 +222,21 @@ unit Heap
     }
 
     // IDX = memory from Allocate (0 does nothing). C clear (HeapCorrupt) if IDX is not
-    // a block of this heap or is already free.
+    // a block of this heap or is already free. IDX is preserved.
     Free()
+    {
+        LDA ZP.IDXL
+        PHA
+        LDA ZP.IDXH
+        PHA
+        free();
+        PLA
+        STA ZP.IDXH
+        PLA
+        STA ZP.IDXL
+    }
+
+    free()
     {
         LDA ZP.IDXL
         ORA ZP.IDXH
