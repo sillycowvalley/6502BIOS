@@ -31,10 +31,7 @@ system call. The symbols it sets:
 | `CPU_65C02` | Plain 65C02 instruction set (no Rockwell `RMB`/`SMB`/`BBR`/`BBS`) |
 | `ROM_8K` | ROM from `0xE000` |
 | `HOPPER_BIOS` | The reset code seeds the system call vector |
-| `HASEEPROM` | I2C serial EEPROM file system (24AA512) |
-| `CFILES` | C-style `fopen`/`fgetc`/... system calls |
-| `HASFLOAT` | IEEE 754 single precision system calls (about 1100 bytes) |
 
 The assembler predefines the board symbols `CPU_8MHZ`, `ZEROPAGE_IO`, `W65C22_VIA` and
-`ACIA_6850`. System call IDs are fixed regardless of build: a call that is not compiled in
-returns `ErrorID.InvalidSystemCall`.
+`ACIA_6850`. Every feature is always built in: the EEPROM file system, the C-style file
+calls and floats. An ID past the last call returns `ErrorID.InvalidSystemCall`.

@@ -74,7 +74,7 @@ unit BIOSInterface
         
         // Optionals last:
         
-        // Float Math (IEEE 754 single precision, requires HASFLOAT)
+        // Float Math (IEEE 754 single precision)
         FloatAdd,         // In: ZP.NEXT, ZP.TOP (IEEE floats) | Out: ZP.NEXT = NEXT + TOP | Float addition
         FloatSub,         // In: ZP.NEXT, ZP.TOP (IEEE floats) | Out: ZP.NEXT = NEXT - TOP | Float subtraction
         FloatMul,         // In: ZP.NEXT, ZP.TOP (IEEE floats) | Out: ZP.NEXT = NEXT * TOP | Float multiplication
