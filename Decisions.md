@@ -4,10 +4,10 @@ Decisions made while the maintainer was away, to approve or reverse. Each says w
 decided, why, and how hard it is to undo. Once approved, the decision moves into CLAUDE.md
 or the docs and leaves this list.
 
-## Status at 11:35 UTC
+## Status at 11:40 UTC
 
-- **ide-foundation** (all tests pass: 470): assembler (smaller output than Hopper's toolchain), emulator (passes Klaus Dormann's 6502 and 65C02 tests), the Avalonia IDE (editor, build, console, debugger, applet upload, Copy File to Board, release/CI workflows).
-- **Applets in the IDE** (old BIOS for now): EDIT edits and saves; CC compiles and runs every C sample; VASM + VM assemble and run the VM samples; dot and NRL start; the C and VM tools (TYPE, HEXDUMP, CAPTURE, ZP) work. Tools → Board Files shows the emulated EEPROM's files.
+- **ide-foundation** (all tests pass: 472): assembler (smaller output than Hopper's toolchain), emulator (passes Klaus Dormann's 6502 and 65C02 tests), the Avalonia IDE (editor, build, console, debugger, applet upload, Copy File to Board, release/CI workflows).
+- **Applets in the IDE** (old BIOS for now): EDIT edits and saves; CC compiles and runs every C sample; VASM + VM assemble and run the VM samples; dot and NRL start; the C and VM tools (TYPE, HEXDUMP, CAPTURE, ZP) work. Tools → Board Files shows the emulated EEPROM's files; View → Listing shows the assembly listing.
 - **New BIOS** merged (`BIOS/`): 6,622 bytes in an 8K ROM at 0xE000 (plain 65C02, floats and C file calls included). Every applet runs end to end on it (tests/Hopper6502.Bios.Tests, 76 tests). The IDE uses it by default for applets.
 - **Speed baseline** (old BIOS, emulated cycles at 8 MHz): DIR 487,136; VASM NOEL 7,516,388; VM NOEL 7,830,703; CC HELLO 13,658,532 (tests/Hopper6502.Integration.Tests/BenchmarkTests).
 - **Running**: app session (two file-system layouts, listing view, profiler), BIOS session. The assembler session is finished.
