@@ -79,7 +79,8 @@ else the program built last.
 
 **Save .hex on Build**, **Save .bin on Build** and **Save .lst on Build** write `Name.hex` (Intel
 HEX, what the BIOS `HEX` command takes), `Name.bin` (the bytes of the image) and `Name.lst` (the
-listing) beside the program after each good build.
+listing) beside the program after each good build. Save .hex is on until you untick it; the other
+two are off.
 
 **View → Listing** (Ctrl+L) shows the last build's listing in a read-only tab: each method with
 its addresses, bytes and source lines, then the data, the vectors and the symbols. Each build
@@ -94,7 +95,7 @@ the tab closes it.
 | Start Without Debugging | Ctrl+F5 | Builds and runs, ignoring breakpoints. |
 | Stop Debugging | Shift+F5 | Stops the board. |
 | Restart | Ctrl+Shift+F5 | Stops and starts again. |
-| Break All | Ctrl+Alt+Break | Stops the running program where it is. |
+| Break All | Ctrl+Alt+Break (the menu shows Ctrl+Alt+Pause: the same key) | Stops the running program where it is. |
 
 **Run Mode** says what the program is:
 
@@ -202,7 +203,7 @@ the arrows, Home, End, Insert, Delete, Page Up, Page Down and F1 to F12 send the
 the EDIT applet reads, and Ctrl+letter sends the control character (Ctrl+C breaks).
 
 While the Console has the keyboard and the board is running, the only keys the IDE keeps are
-Shift+F5 (stop), Ctrl+Shift+F5 (restart) and Ctrl+Alt+Break.
+Shift+F5 (stop), Ctrl+Shift+F5 (restart) and Ctrl+Alt+Break (Break All).
 
 Lines that scroll off the top are kept (the last 1000): turn the mouse wheel, or press
 Shift+Page Up and Shift+Page Down, to read them; a note at the top right says how far back you

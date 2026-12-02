@@ -46,7 +46,7 @@ unit Help
     const string helpLine15   = "Ctrl+Q C  End of file    Ctrl+L    Find next        Ctrl+T   Delete word";
     const string helpLine16   = "Ctrl+Q B  Block begin                               Ctrl+Y   Delete line";
     const string helpLine17   = "Ctrl+Q K  Block end                                 Ctrl+Q Y Delete to EOL";
-    const string helpLine18   = "";
+    const string helpLine18   = "Ctrl+F    Word right";
     const string helpLine19   = "                         MODERN ALIASES:  Ctrl+C=Copy, Ctrl+X=Cut, Ctrl+V=Paste";
     const string helpLine20   = "                         ---------------  Ctrl+Z=Undo/Redo";
 #endif
