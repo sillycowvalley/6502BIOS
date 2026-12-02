@@ -25,6 +25,12 @@ Four steps turn a `.asm` file into an Intel HEX image. They run inside the Hoppe
 Only methods reachable from `Hopper()`, `IRQ()` or `NMI()` are emitted: unused code costs
 nothing.
 
+The IDE's assembler (`src/Hopper6502.Asm`) does all four steps in one call,
+`Assembler.Assemble(path, options)`. Its `AssemblyResult` holds the memory image, the
+messages, the line map, methods, data, symbols, Intel HEX (`ToIntelHex()`) and a listing
+(`ToListing()`: each method with a header, then address, bytes and source line, the data,
+the vectors and the symbol table).
+
 ---
 
 ## Program structure
@@ -73,6 +79,11 @@ The case of the first letter decides who can see a name:
 |--------------|------------|
 | Upper case (`Initialize`, `CursorCol`) | Public: any unit |
 | Lower case (`calcOffset`, `sbWidth`) | Private: this unit and its `friend` units |
+
+Using another unit's private constant or method is an error (`'Print.hexDigit' is private`).
+As in Hopper, an unqualified lower-case name is looked up only in the current unit, so a
+friend writes the unit name (`Print.hexDigit()`, not `hexDigit()`). Enum and flags members
+are not checked. Only methods that are used are assembled, so only they are checked.
 
 ### Comments
 
@@ -166,10 +177,12 @@ The instruction set depends on the CPU define:
 | Define | Instructions available |
 |--------|------------------------|
 | *(none)* | NMOS 6502 |
-| `CPU_65C02` | + `BRA`, `STZ`, `TSB`, `TRB`, `PHX`, `PLX`, `PHY`, `PLY`, `INC A`, `DEC A`, `(zp)` addressing |
+| `CPU_65C02` | + `BRA`, `STZ`, `TSB`, `TRB`, `PHX`, `PLX`, `PHY`, `PLY`, `WAI`, `STP`, `INC A`, `DEC A`, `BIT #`, `BIT zp,X`/`abs,X`, `JMP [abs,X]`, `[zp]` addressing |
 | `CPU_65C02S` | + `RMB0`-`7`, `SMB0`-`7`, `BBR0`-`7`, `BBS0`-`7` |
 
-Using an instruction the selected CPU lacks is an assembly error.
+Using an instruction or addressing mode the selected CPU lacks is an assembly error. If both
+defines are present, `CPU_65C02` wins (as in Hopper's 65asm). The encodings are checked
+against an independent assembler (`tests/Hopper6502.Asm.Tests/Data/Encodings.txt`).
 
 ### Addressing modes
 
@@ -300,9 +313,24 @@ switch (A)
 - Cases **never fall through**; each block ends the `switch`.
 - `switch` is not a loop: `break;` and `continue;` inside a case act on the enclosing `loop`.
 - Each `case` costs a compare and branch. When switching on X or Y where every case is a
-  single method call, there are more than 8 cases plus a `default`, and the `switch` is the
-  last statement of its method, the assembler builds a 256-entry jump table instead.
-  (`SysCalls.SystemCallDispatcher` in the BIOS is one.)
+  single method call, there are more than 8 cases plus a `default` that is also a single
+  call, and nothing follows the `switch` (it ends the method, or `return;` comes next), the
+  assembler builds a jump table instead (not with `SMALLCODE`, not in `IRQ()`/`NMI()`).
+  `SysCalls.SystemCallDispatcher` in the BIOS is one:
+
+  ```hopper
+  CPX #(highest case + 1)    // values above the table go to the default
+  BCC +3
+  JMP default
+  PHA                        // A is preserved
+  LDA lowBytes, X
+  STA 0x20                   // zero page 0x20-0x21: the switch jump slot
+  LDA highBytes, X
+  STA 0x21
+  PLA
+  JMP [0x0020]               // the called method returns to this method's caller
+  // low bytes, then high bytes, of the method for each value 0 .. highest case
+  ```
 
 ### `return`
 
@@ -396,13 +424,25 @@ TXS
 
 ## Optimiser
 
-`65opt` works on the assembled methods:
+`65opt` works on the assembled methods, and the IDE's assembler does the same:
 
-- removes methods that are never called;
+- removes methods that are never called, and code that can never run;
 - shortens `JMP` to `BRA` where in range (65C02), and turns `BEQ` over `JMP` into `BNE`;
-- collapses jumps to jumps and jumps to `RTS`;
+- collapses jumps to jumps, jumps to the next instruction, and jumps to `RTS`;
 - turns a final `JSR x` + `RTS` into `JMP x` (tail call);
-- inlines very small methods and methods that are just a `JMP`.
+- copies very small methods in place of their calls: up to 4 bytes including the `RTS`,
+  straight-line code without stack instructions (`PHA`, `PLA`, `TSX` ...); a method that
+  is only an `RTS` disappears with its calls;
+- sends calls to a method that is only a `JMP` (a tail call) straight to its target;
+- lets a branch that is out of range go to a jump in reach that leads to the same place
+  (or an `RTS`, or the same tail call) instead of growing into an inverted branch over a `JMP`.
+
+A method whose address is used (in data or an operand) is always kept. `noopt` methods are
+left exactly as written, and are never copied into their callers. 65opt's rewrites of the
+programmer's own instructions (`LDA #0` + `STA` into `STZ`, `LDA`/`ORA`/`STA` into `SMB`,
+dropping a `CMP #0`) are not done: they depend on which registers and flags are used later.
+Even so, the IDE's images are a little smaller than Hopper's (the BIOS is 8,101 bytes
+against 8,111).
 
 Because of the tail-call rule, a call whose return matters (for example a call into
 loaded code that must come back) needs another instruction after it before the method ends.
