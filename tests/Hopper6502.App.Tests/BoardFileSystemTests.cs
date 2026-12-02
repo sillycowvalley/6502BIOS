@@ -1,5 +1,6 @@
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using System.Text;
 using Avalonia.Threading;
 
 namespace Hopper6502.IdeTests;
@@ -46,6 +47,83 @@ public class BoardFileSystemTests
         Assert.Null(fs.Read("NOPE.TXT"));
         int used = fs.Files.Sum(f => (f.Length + 255) / 256);
         Assert.Equal((254 - used) * 256, fs.FreeBytes);
+    }
+
+    /// <summary>An image in the new BIOS's layout (Docs/FileSystem.md on bios-clean), built by hand.</summary>
+    private static byte[] Hf1Image(params (string Name, byte[] Data, bool Executable)[] files)
+    {
+        var image = new byte[0x10000];
+        image[0] = (byte)'H'; image[1] = (byte)'F'; image[2] = (byte)'1';
+        int next = 3, entry = 0;
+        foreach (var (name, data, executable) in files)
+        {
+            int at = 256 + entry++ * 16;
+            Encoding.ASCII.GetBytes(name).CopyTo(image, at);
+            int first = data.Length == 0 ? 0 : next;
+            image[at + 13] = (byte)first;
+            int raw = data.Length | (executable ? 0x8000 : 0);
+            image[at + 14] = (byte)raw; image[at + 15] = (byte)(raw >> 8);
+            for (int offset = 0; offset < data.Length; offset += 256)
+            {
+                int sector = next++;
+                data.AsSpan(offset, Math.Min(256, data.Length - offset)).CopyTo(image.AsSpan(sector * 256));
+                image[sector] = (byte)(offset + 256 < data.Length ? next : 1);
+            }
+        }
+        return image;
+    }
+
+    [Fact]
+    public void ReadsTheNewBiosLayout()
+    {
+        byte[] big = Enumerable.Range(0, 600).Select(i => (byte)(i * 3)).ToArray();
+        var fs = new BoardFileSystem(Hf1Image(("THIRTEENCHARS", big, false), ("EDIT.COM", new byte[] { 1, 2, 3 }, true), ("EMPTY", Array.Empty<byte>(), false)));
+        Assert.Equal(FileSystemLayout.HF1, fs.Layout);
+        Assert.Equal(new[] { "THIRTEENCHARS", "EDIT.COM", "EMPTY" }, fs.Files.Select(f => f.Name));
+        Assert.Equal(big, fs.Read("THIRTEENCHARS"));
+        Assert.True(fs.Files[1].IsExecutable);
+        Assert.Equal(new byte[] { 1, 2, 3 }, fs.Read("edit.com"));
+        Assert.Empty(fs.Read("EMPTY")!);
+        Assert.Equal((253 - 4) * 256, fs.FreeBytes);
+        Assert.Equal(FileSystemLayout.Hopper, new BoardFileSystem(OldFormatted()).Layout);
+    }
+
+    private static byte[] OldFormatted()
+    {
+        var image = new byte[0x10000];
+        image[0] = 1; image[1] = 1;
+        return image;
+    }
+
+    /// <summary>
+    /// The new BIOS (BIOS/BIOS.asm, once it is on this branch) on the emulated board: an applet
+    /// uploaded with HEX and a file saved by RECEIVE, read back from its EEPROM. Until the new
+    /// BIOS is here this test has nothing to run and passes.
+    /// </summary>
+    [Fact]
+    public void TheNewBiosWritesWhatTheReaderReads()
+    {
+        string path = Path.Combine(TestPaths.Root, "BIOS", "BIOS.asm");
+        if (!File.Exists(path)) return;
+        var bios = Hopper6502.Asm.Assembler.Assemble(path);
+        Assert.True(bios.Success, string.Join("\n", bios.Messages.Take(10)));
+        using var session = new EmulatorSession(BoardConfig.RamFor(bios.Origin));
+        session.LoadRom(bios.Image, bios.Origin);
+        session.EraseEeprom();
+        session.Reset();
+        var tool = BuildService.Build(Path.Combine(TestPaths.Root, "Applets", "Tools", "receive.asm"), p => File.Exists(p) ? File.ReadAllText(p) : null);
+        byte[] content = Enumerable.Range(0, 600).Select(i => (byte)(i * 7)).ToArray();
+        var u = new AppletUploader("RECEIVE", tool.ToIntelHex(), formatFirst: true, arguments: "NOTES.TXT", payload: AppletUploader.ReceivePayload(content));
+        for (long ran = 0; ran < 800_000_000 && !u.Finished; ran += 80_000)
+        {
+            session.RunForCycles(80_000);
+            if (u.OnOutput(Encoding.ASCII.GetString(session.TakeOutput().ToArray())) is { } reply) session.Send(reply);
+        }
+        Assert.True(u.Stage == UploadStage.Running, u.FailureText);
+        var fs = new BoardFileSystem(session.EepromSnapshot());
+        Assert.Equal(FileSystemLayout.HF1, fs.Layout);
+        Assert.Equal(content, fs.Read("NOTES.TXT"));
+        Assert.Contains(fs.Files, f => f.Name == "RECEIVE.COM" && f.IsExecutable && f.Length == tool.Size);
     }
 
     [AvaloniaFact]

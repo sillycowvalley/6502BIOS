@@ -24,6 +24,8 @@ public class AppletTests
         Assert.Equal(UploadStage.Running, board.Uploader.Stage);
         Assert.Contains($"HEX: {result.Size} BYTES", board.Output.ToString());
         board.RunUntil(() => board.Output.ToString().Contains($"> {name}"));
-        Assert.DoesNotContain("FILE NOT FOUND", board.Output.ToString());
+        // what follows the run command (the DEL before the upload may say FILE NOT FOUND: that is fine)
+        string afterRun = board.Output.ToString()[board.Output.ToString().LastIndexOf($"> {name}", StringComparison.Ordinal)..];
+        Assert.DoesNotContain("FILE NOT FOUND", afterRun);
     }
 }
