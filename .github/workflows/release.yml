@@ -76,6 +76,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Get-ChildItem publish -Filter *.pdb | Remove-Item
           Copy-Item README.md publish/
+          Copy-Item LICENSE publish/
           Copy-Item -Recurse Docs, Applets, Interface publish/
           Remove-Item -Recurse -Force publish/Docs/ReleaseNotes
           # The BIOS that runs applets: the new one when it is in the repository, else the original.

@@ -46,3 +46,13 @@ The tests run headless in Test Explorer (**Test → Run All Tests**).
 | `src/Hopper6502.Emu` | The emulator: 65C02, 6850 ACIA, 65C22 VIA, I2C EEPROM, the board |
 | `tests/` | xUnit tests for each project; `tests/TestData` holds the BIOS and applet sources |
 | `Docs/` | The [BIOS](Docs/README.md): API, memory map, shell, hardware, and the [assembler language](Docs/Assembler.md) |
+
+## Licence
+
+MIT. See [LICENSE](LICENSE). Some files are others' work under their own terms:
+
+- `tests/TestData/` holds frozen copies of the original Hopper BIOS and applets from
+  [sillycowvalley/Hopper](https://github.com/sillycowvalley/Hopper), for testing only.
+  Its `Kernel/Devices/I2C.asm` is based on work by Anders Nielsen, licensed
+  [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/legalcode). The new BIOS in
+  `BIOS/` does not use it.
