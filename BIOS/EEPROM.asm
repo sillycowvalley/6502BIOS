@@ -25,7 +25,21 @@ unit EEPROM
     const byte addressL  = ZP.FS16;
 
     sclLow()  inline { LDA # scl TSB ZP.DDRB }
-    sclHigh() inline { LDA # scl TRB ZP.DDRB NOP }    // NOP: margin over tHIGH (600 ns) for the pull-up rise
+    sclHigh() inline { LDA # scl TRB ZP.DDRB }
+    // SCL high then straight back low (or a start / stop condition): the NOP gives
+    // margin over tHIGH and the set-up times (600 ns) for the pull-up's rise time
+    sclPulse() inline { LDA # scl TRB ZP.DDRB NOP LDA # scl TSB ZP.DDRB }
+
+    // one bit of readByte: SDA into InB
+    readBit() inline
+    {
+        LDA # scl TRB ZP.DDRB           // SCL high
+        LDA ZP.PORTB
+        LSR A
+        LSR A                           // SDA into C
+        ROL ZP.InB
+        LDA # scl TSB ZP.DDRB           // SCL low
+    }
     sdaLow()  inline { LDA # sda TSB ZP.DDRB }
     sdaHigh() inline { LDA # sda TRB ZP.DDRB }
 
@@ -33,6 +47,7 @@ unit EEPROM
     {
         sdaHigh();
         sclHigh();
+        NOP
         sdaLow();
         sclLow();
     }
@@ -41,6 +56,7 @@ unit EEPROM
     {
         sdaLow();
         sclHigh();
+        NOP
         sdaHigh();
     }
 
@@ -60,8 +76,7 @@ unit EEPROM
             {
                 sdaLow();
             }
-            sclHigh();
-            sclLow();
+            sclPulse();
             DEX
             if (Z) { break; }
         }
@@ -74,30 +89,19 @@ unit EEPROM
         sclLow();
     }
 
-    // C set: this is the last byte (answer NACK). Out: A = byte. Uses X, keeps Y.
-    readByte()
+    // C set: this is the last byte (answer NACK). Out: A = byte. Keeps X and Y.
+    readByte() inline
     {
         ROR ZP.LastAck                  // bit 7 = last
         sdaHigh();
-        LDX #8
-        loop
-        {
-            sclHigh();
-            LDA ZP.PORTB
-            LSR A
-            LSR A                       // SDA into C
-            ROL ZP.InB
-            sclLow();
-            DEX
-            if (Z) { break; }
-        }
+        readBit(); readBit(); readBit(); readBit();     // unrolled: this is the file system's hot loop
+        readBit(); readBit(); readBit(); readBit();
         BIT ZP.LastAck
         if (PL)
         {
             sdaLow();                   // ACK: more to come
         }
-        sclHigh();
-        sclLow();
+        sclPulse();
         sdaHigh();
         LDA ZP.InB
     }

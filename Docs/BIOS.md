@@ -3,7 +3,7 @@
 The BIOS in `BIOS/` is written in Hopper Assembly for the plain 65C02 instruction set
 (`CPU_65C02`: no Rockwell `RMB`/`SMB`/`BBR`/`BBS`), so one image runs on any 65C02.
 It assembles with this repository's assembler (`Assembler.Assemble("BIOS/BIOS.asm")`)
-into an **8K ROM at `0xE000`** (`ROM_8K`): 6717 bytes of code and data, about 1470 bytes
+into an **8K ROM at `0xE000`** (`ROM_8K`): 6807 bytes of code and data, about 1380 bytes
 free below the vectors (a test fails if it stops fitting). It works with all three CPLD images (32K, 48K and 56K of RAM);
 56K gives the most room.
 
@@ -188,6 +188,34 @@ samples from `C/Samples` and the results run, dot and NRL run), the file system'
 applet `Applets/SysCallTest/SysTest.asm` (Long maths edge cases, heap
 stress, timer accuracy in emulated cycles, floats against .NET, Ctrl-C and NMI).
 `BiosDisk` in the tests reads and writes the file system format directly.
+
+## Speed
+
+`BenchmarkTests` measures emulated CPU cycles (8 MHz, exact and repeatable) from a
+command's Enter to the next prompt, and fails if a figure grows by more than 10%.
+"Before" is the first working BIOS; "after" adds the unrolled EEPROM bit-read loop (the
+extra clock-high `NOP` kept only where SCL is released and pulled straight back low, and the
+byte read inlined into the sector loop) and page-at-a-time clearing of allocated memory.
+
+| Work | Before | After | Change |
+|------|-------:|------:|-------:|
+| `DIR` (9 files) | 411,565 | 345,417 | -16% |
+| Load `CC.COM` (24.9 KB) | 10,003,972 | 7,814,206 | -22% |
+| Save 32 sectors (`SYSTEST FILL`) | 8,317,059 | 7,794,409 | -6% |
+| `CC HELLO` (compile `hello.c`) | 11,640,865 | 9,135,339 | -22% |
+| Run the compiled `HELLO` | 383,710 | 296,972 | -23% |
+| `VASM HELLO` | 4,481,866 | 3,483,477 | -22% |
+| `HELLO.BIN` through `VM.COM` | 2,113,994 | 1,622,467 | -23% |
+| `SYSTEST MATH` (Long maths) | 2,244,161 | 1,831,544 | -18% |
+| `SYSTEST HEAP` (heap stress) | 122,249,725 | 98,056,453 | -20% |
+| `EDIT`: open a 1.6 KB file | 8,108,061 | 6,731,561 | -17% |
+| `EDIT`: `^K D` save and exit | 2,896,530 | 2,898,161 | 0% |
+| `HEX` upload of SYSTEST (11032 characters) | 18,104,946 | 17,968,928 | -1% |
+
+Most work is dominated by loading programs and files: an EEPROM sector read now costs
+about 70,000 cycles (8.8 ms). Saving is bound by the chip's 5 ms write cycle per 128-byte
+page, and a HEX upload by the line speed (the characters alone take 15.3 million cycles at
+57600 baud).
 
 ## Open issues
 
