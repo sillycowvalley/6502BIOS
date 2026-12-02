@@ -67,6 +67,7 @@
         <SolidColorBrush x:Key="Win7Track" Color="#E3ECF7" />
         <SolidColorBrush x:Key="Win7Note" Color="#5A5A5A" />
         <SolidColorBrush x:Key="Win7Warning" Color="#A0522D" />
+        <SolidColorBrush x:Key="Win7Error" Color="#C02020" />
         <SolidColorBrush x:Key="Win7Margin" Color="#F3F7FC" />
         <SolidColorBrush x:Key="Win7ProgramBlock" Color="#1F4E99" />
       </ResourceDictionary>
@@ -126,6 +127,7 @@
         <SolidColorBrush x:Key="Win7Track" Color="#2A3340" />
         <SolidColorBrush x:Key="Win7Note" Color="#9AA4B2" />
         <SolidColorBrush x:Key="Win7Warning" Color="#E8A070" />
+        <SolidColorBrush x:Key="Win7Error" Color="#FF7070" />
         <SolidColorBrush x:Key="Win7Margin" Color="#1A1F27" />
         <SolidColorBrush x:Key="Win7ProgramBlock" Color="#5AB0FF" />
       </ResourceDictionary>
@@ -289,6 +291,37 @@
         </Grid>
       </ControlTemplate>
     </Setter>
+  </Style>
+
+  <!-- Tabs: small captions on rounded tabs; the selected one joins the white view below it -->
+  <Style Selector="TabControl">
+    <Setter Property="Padding" Value="0" />
+  </Style>
+  <Style Selector="TabItem">
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="Padding" Value="10,3" />
+    <Setter Property="Margin" Value="0,0,2,0" />
+    <Setter Property="Foreground" Value="{DynamicResource Win7Text}" />
+    <Setter Property="Background" Value="{DynamicResource Win7ButtonNormal}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Win7ViewBorder}" />
+    <Setter Property="BorderThickness" Value="1,1,1,0" />
+    <Setter Property="CornerRadius" Value="3,3,0,0" />
+  </Style>
+  <Style Selector="TabItem /template/ Border#PART_LayoutRoot">
+    <Setter Property="Background" Value="{DynamicResource Win7ButtonNormal}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Win7ViewBorder}" />
+    <Setter Property="BorderThickness" Value="1,1,1,0" />
+    <Setter Property="CornerRadius" Value="3,3,0,0" />
+  </Style>
+  <Style Selector="TabItem:pointerover /template/ Border#PART_LayoutRoot">
+    <Setter Property="Background" Value="{DynamicResource Win7ButtonHover}" />
+  </Style>
+  <Style Selector="TabItem:selected /template/ Border#PART_LayoutRoot">
+    <Setter Property="Background" Value="{DynamicResource Win7ViewBack}" />
+  </Style>
+  <Style Selector="TabItem:selected">
+    <Setter Property="Foreground" Value="{DynamicResource Win7Caption}" />
   </Style>
 
   <!-- A white view with the sunken border of a list or edit box -->

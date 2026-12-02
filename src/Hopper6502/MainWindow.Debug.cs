@@ -213,7 +213,8 @@ public partial class MainWindow
         if (mode == RunMode.BiosApplet)
         {
             string name = AppletUploader.FileNameFor(BuildService.DeclaredName(TextOf(program) ?? "") ?? Path.GetFileNameWithoutExtension(program));
-            uploader = new AppletUploader(name, result.ToIntelHex());
+            uploader = new AppletUploader(name, result.ToIntelHex(), formatFirst: board.EepromIsBlank);
+            if (uploader.FormatFirst) Report("The emulated EEPROM is blank: it is formatted first.");
             board.FullSpeed = true; // the upload goes at the host's pace; the applet then runs at the chosen speed
             Report($"Booting the BIOS ({Path.GetFileName(rom.Source)}, {ram}K RAM), then uploading {name}.COM ({result.Size} bytes) with HEX {name}…");
         }
@@ -385,11 +386,13 @@ public partial class MainWindow
                 {
                     session.FullSpeed = Settings.FullSpeed;
                     Report($"Uploaded {uploader.Name}.COM to the emulated EEPROM and started it.");
+                    UpdateView();
                 }
                 else if (uploader.Stage == UploadStage.Failed)
                 {
                     session.FullSpeed = Settings.FullSpeed;
                     Report($"The upload of {uploader.Name}.COM failed: {uploader.FailureText}", MessageLevel.Error);
+                    UpdateView();
                 }
             }
         }

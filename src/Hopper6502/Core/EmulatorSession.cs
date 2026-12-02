@@ -109,6 +109,15 @@ public sealed class EmulatorSession : IDisposable
         }
     }
 
+    /// <summary>True when every byte of the EEPROM is 0xFF (never formatted).</summary>
+    public bool EepromIsBlank
+    {
+        get
+        {
+            lock (gate) return board.Eeprom.Data.All(b => b == 0xFF);
+        }
+    }
+
     /// <summary>Erases the EEPROM (all 0xFF): the BIOS then reports it unformatted.</summary>
     public void EraseEeprom()
     {

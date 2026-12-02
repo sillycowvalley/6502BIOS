@@ -21,6 +21,12 @@
     <Style Selector="TextBlock.note">
       <Setter Property="Foreground" Value="{DynamicResource Win7Note}" />
     </Style>
+    <Style Selector="TextBlock.error">
+      <Setter Property="Foreground" Value="{DynamicResource Win7Error}" />
+    </Style>
+    <Style Selector="TextBlock.warning">
+      <Setter Property="Foreground" Value="{DynamicResource Win7Warning}" />
+    </Style>
   </Window.Styles>
 
   <DockPanel>
@@ -148,10 +154,8 @@
         </HeaderedContentControl>
 
         <HeaderedContentControl Grid.Column="2" Classes="group" Header="Console (the board's serial port, 57600 baud)">
-          <DockPanel>
-            <TextBlock Name="ConsoleNote" DockPanel.Dock="Bottom" Classes="note" Margin="0,4,0,0" TextWrapping="Wrap" MaxWidth="660"
-                       Text="Click here and type. Ctrl+C breaks, Ctrl+Shift+C copies, Ctrl+Shift+V pastes (at the serial port's pace)." />
-            <Border Classes="view" VerticalAlignment="Top">
+          <StackPanel>
+            <Border Classes="view" HorizontalAlignment="Left">
               <local:TerminalView Name="Terminal">
                 <local:TerminalView.ContextMenu>
                   <ContextMenu>
@@ -163,7 +167,9 @@
                 </local:TerminalView.ContextMenu>
               </local:TerminalView>
             </Border>
-          </DockPanel>
+            <TextBlock Name="ConsoleNote" Classes="note" Margin="0,5,0,0" TextWrapping="Wrap" MaxWidth="650" HorizontalAlignment="Left"
+                       Text="Click in the console and type: the keys go to the board. Ctrl+C breaks a running applet, Ctrl+Shift+C copies, Ctrl+Shift+V pastes at the serial port's pace." />
+          </StackPanel>
         </HeaderedContentControl>
       </Grid>
 
@@ -182,7 +188,7 @@
             </ListBox.ContextMenu>
             <ListBox.ItemTemplate>
               <DataTemplate x:DataType="local:MessageItem">
-                <TextBlock Text="{Binding Text}" TextWrapping="Wrap" Foreground="{Binding Brush}" />
+                <TextBlock Text="{Binding Text}" Classes.error="{Binding IsError}" Classes.warning="{Binding IsWarning}" />
               </DataTemplate>
             </ListBox.ItemTemplate>
           </ListBox>

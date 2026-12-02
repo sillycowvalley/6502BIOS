@@ -286,6 +286,30 @@ public partial class MainWindow : Window
         Terminal.Refresh();
     }
 
+    /// <summary>One tick of the timer, for tests.</summary>
+    internal void Tick() => OnTick(null, EventArgs.Empty);
+
+    /// <summary>The open documents' paths, for tests.</summary>
+    internal IReadOnlyList<string?> OpenPaths => documents.Select(d => d.Path).ToList();
+
+    /// <summary>Opens a file and makes it active, for tests.</summary>
+    internal void OpenForTest(string path) => OpenFile(path);
+
+    /// <summary>Toggles a breakpoint on a line of an open file, for tests.</summary>
+    internal void ToggleBreakpointForTest(string path, int line)
+    {
+        if (FindDocument(path) is { } doc) ToggleBreakpoint(doc, line);
+    }
+
+    /// <summary>The line marked as where the program stopped, for tests.</summary>
+    internal LineKey? CurrentLine => currentLine;
+
+    /// <summary>Starts a step as F10/F11/Shift+F11 do, for tests.</summary>
+    internal void StepForTest(StepKind kind) => BeginStep(kind);
+
+    /// <summary>F5 as the debugger takes it, for tests.</summary>
+    internal void ContinueForTest() => OnStartDebugging(this, new RoutedEventArgs());
+
     /// <summary>Puts the window's state into its title, menus and status bar.</summary>
     private void UpdateView()
     {

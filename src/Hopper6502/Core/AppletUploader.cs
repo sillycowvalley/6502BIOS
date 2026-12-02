@@ -3,13 +3,14 @@ using System.Text;
 namespace Hopper6502;
 
 /// <summary>Where an applet upload has got to.</summary>
-public enum UploadStage { WaitingForPrompt, SentHexCommand, SendingHex, Running, Failed }
+public enum UploadStage { WaitingForPrompt, Formatting, SentHexCommand, SendingHex, Running, Failed }
 
 /// <summary>
 /// Types an applet into the BIOS the way a person would at a terminal (Docs/Shell.md): waits
 /// for the <c>&gt; </c> prompt, sends <c>HEX NAME</c>, answers Y if the BIOS asks to overwrite,
 /// sends the Intel HEX when it says <c>READY FOR HEX</c>, waits for the prompt again and then
-/// runs the applet by typing its name. Feed it what the board prints; send what it returns.
+/// runs the applet by typing its name. A blank EEPROM is first prepared with <c>FORMAT</c> (and Y).
+/// Feed it what the board prints; send what it returns.
 /// UI-free.
 /// </summary>
 public sealed class AppletUploader
@@ -18,11 +19,15 @@ public sealed class AppletUploader
     private readonly string hex;
 
     /// <summary>An upload of an applet's Intel HEX under a file name (NAME.COM on the EEPROM).</summary>
-    public AppletUploader(string name, string hex)
+    public AppletUploader(string name, string hex, bool formatFirst = false)
     {
         Name = name;
         this.hex = hex;
+        FormatFirst = formatFirst;
     }
+
+    /// <summary>True when the EEPROM is blank and is formatted before the upload.</summary>
+    public bool FormatFirst { get; }
 
     /// <summary>The applet's name, as typed at the prompt.</summary>
     public string Name { get; }
@@ -61,6 +66,22 @@ public sealed class AppletUploader
         switch (Stage)
         {
             case UploadStage.WaitingForPrompt:
+                if (!atPrompt) return null;
+                seen.Clear();
+                if (FormatFirst)
+                {
+                    Stage = UploadStage.Formatting;
+                    return "FORMAT\r";
+                }
+                Stage = UploadStage.SentHexCommand;
+                return $"HEX {Name}\r";
+
+            case UploadStage.Formatting:
+                if (all.Contains("Y/N", StringComparison.Ordinal))
+                {
+                    seen.Clear();
+                    return "Y";
+                }
                 if (!atPrompt) return null;
                 seen.Clear();
                 Stage = UploadStage.SentHexCommand;

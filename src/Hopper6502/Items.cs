@@ -1,13 +1,8 @@
-using Avalonia.Media;
-
 namespace Hopper6502;
 
 /// <summary>A line in Messages: its text, and the place in a source it is about (double-click goes there).</summary>
 public sealed class MessageItem
 {
-    private static readonly IBrush ErrorBrush = new SolidColorBrush(Color.FromRgb(0xC0, 0x20, 0x20));
-    private static readonly IBrush WarningBrush = new SolidColorBrush(Color.FromRgb(0xA0, 0x60, 0x10));
-
     public MessageItem(string text, string? path = null, int line = 0, int column = 0, MessageLevel level = MessageLevel.Info)
     {
         Text = text;
@@ -23,13 +18,10 @@ public sealed class MessageItem
     public int Column { get; }
     public MessageLevel Level { get; }
 
-    /// <summary>Errors red, warnings brown, the rest in the theme's text colour.</summary>
-    public IBrush? Brush => Level switch
-    {
-        MessageLevel.Error => ErrorBrush,
-        MessageLevel.Warning => WarningBrush,
-        _ => null,
-    };
+    /// <summary>For the message's colour (Win7.axaml styles TextBlock.error and TextBlock.warning).</summary>
+    public bool IsError => Level == MessageLevel.Error;
+
+    public bool IsWarning => Level == MessageLevel.Warning;
 
     public override string ToString() => Text;
 }
