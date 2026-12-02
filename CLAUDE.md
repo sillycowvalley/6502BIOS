@@ -4,6 +4,11 @@ A C# / .NET 8 development environment for the Hopper 6502 SBC (65C02, see `Docs/
 an editor for Hopper Assembly, an assembler, and a built-in emulator of the board with a
 serial console. It follows the design of the maintainer's Wren IDE (github.com/sillycowvalley/wren).
 
+## Goal
+Every applet in `Applets/` (EDIT, CC, VM, VASM, dot, NRL, and new ones) builds in this IDE and
+runs on its emulated Hopper 6502 SBC under the new BIOS. Applets may be modified where needed
+(they are maintained here now); record why in the commit.
+
 ## Working with the maintainer
 - Everything that lands in the repository is C# (plus Hopper Assembly `.asm`). No Python,
   no JavaScript, no leading underscore in any name.

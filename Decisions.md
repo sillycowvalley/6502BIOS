@@ -33,3 +33,8 @@ or the docs and leaves this list.
 ## Overnight
 
 Decisions made during the night are added below.
+
+| # | Decision | Why | To undo |
+|---|----------|-----|---------|
+| O1 | A fourth child session (branch `ide-asm`) hardens the assembler: encoding tests against an independent assembler (ca65), unit tests for every language construct, Hopper's remaining size optimisations (small-method inlining, switch jump tables), Hopper's private/friend visibility check, and a listing file. | Makes the assembler trustworthy and closes the 5% size gap with Hopper's output. | Do not merge `ide-asm`. |
+| O2 | The project goal, from the maintainer's message, is written into CLAUDE.md: every applet in Applets/ builds in the IDE and runs on the emulator under the new BIOS, modifying applets where needed. The bios-clean and ide-app sessions were told. | So every session works toward the same end state. | - |
