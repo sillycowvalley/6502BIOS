@@ -7,6 +7,6 @@ void main() {
         {
             putchar('.');
         }
-        printf(' ');
+        printf(" ");
     }
 }

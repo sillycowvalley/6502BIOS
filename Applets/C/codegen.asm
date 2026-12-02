@@ -2823,13 +2823,10 @@ Print.Hex(); LDA #'s' Print.Char();
                 CompareStrings(); // Compare [STR] with [IDY]
                 if (C)
                 {
-#ifdef UNIVERSAL
+                    // a fresh start for main: a function before it may have left bit 2
+                    // ("no more local variable declarations") set
                     LDA #0b00000001
-                    ORA functionFlags
-                    STA functionFlags
-#else                    
-                    SMB0 functionFlags // Bit 0 - we're in "main"
-#endif
+                    STA functionFlags // Bit 0 - we're in "main"
                     
                     // Patch the initial JMP instruction to point to main
                     Gen6502.PatchEntryJump();
