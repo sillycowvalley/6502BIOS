@@ -9,8 +9,8 @@ unit Serial
     const byte highWater = 240;     // send XOFF when this many bytes are waiting
     const byte lowWater  = 64;      // send XON when fewer than this are waiting
 
-    const byte rdrf      = 0x01;    // status: receive data register full
-    const byte tdre      = 0x02;    // status: transmit data register empty
+    // ACIA status bits, tested with BBR / BBS: bit 0 = rdrf (receive data register full),
+    // bit 1 = tdre (transmit data register empty).
 
     // Interrupts must be disabled.
     Initialize()
@@ -26,15 +26,12 @@ unit Serial
     // Receive interrupt service: called by IRQ() with A and X saved.
     ISR()
     {
-        LDA ZP.ACIASTATUS
-        AND # rdrf
-        if (Z) { return; }
+        if (BBR0, ZP.ACIASTATUS) { return; }   // rdrf: nothing received
         LDA ZP.ACIADATA
         CMP # ctrlC
         if (Z)
         {
-            LDA # Flag.Break
-            TSB ZP.FLAGS
+            SMB0 ZP.FLAGS           // Flag.Break
             return;
         }
         LDX ZP.SerialInWritePointer
@@ -49,10 +46,9 @@ unit Serial
         CMP # highWater
         if (C)
         {
-            LDA # Flag.XOff
-            TSB ZP.FLAGS
-            if (Z)                  // not sent yet
+            if (BBR2, ZP.FLAGS)     // Flag.XOff: not sent yet
             {
+                SMB2 ZP.FLAGS
                 LDA # xoff
                 transmit();
             }
@@ -63,14 +59,10 @@ unit Serial
     // disabled (the ISR, or inside SEI / PLP).
     transmit()
     {
-        PHA
         loop
         {
-            LDA ZP.ACIASTATUS
-            AND # tdre
-            if (NZ) { break; }
+            if (BBS1, ZP.ACIASTATUS) { break; }    // tdre
         }
-        PLA
         STA ZP.ACIADATA
     }
 
@@ -79,21 +71,15 @@ unit Serial
     // can never land between them.
     WriteChar()
     {
-        PHX
-        TAX
         loop
         {
             PHP
             SEI
-            LDA ZP.ACIASTATUS
-            AND # tdre
-            if (NZ) { break; }
+            if (BBS1, ZP.ACIASTATUS) { break; }    // tdre
             PLP
         }
-        STX ZP.ACIADATA
+        STA ZP.ACIADATA
         PLP
-        TXA
-        PLX
     }
 
     // Out: A = next character (blocks). Returns Ctrl-C (0x03) when a break is pending,
@@ -103,10 +89,9 @@ unit Serial
         PHX
         loop
         {
-            LDA # Flag.Break
-            TRB ZP.FLAGS
-            if (NZ)
+            if (BBS0, ZP.FLAGS)     // Flag.Break (an ISR setting it again before the RMB is harmless)
             {
+                RMB0 ZP.FLAGS
                 PLX
                 LDA # ctrlC
                 SEC
@@ -120,9 +105,7 @@ unit Serial
         INX
         STX ZP.SerialInReadPointer
         PHA
-        LDA # Flag.XOff
-        BIT ZP.FLAGS
-        if (NZ)
+        if (BBS2, ZP.FLAGS)         // Flag.XOff
         {
             // XOFF is out: send XON once the buffer has drained. Interrupts stay off from
             // the test until XON is sent, so the ISR cannot send XOFF in between.
@@ -134,8 +117,7 @@ unit Serial
             CMP # lowWater
             if (NC)
             {
-                LDA # Flag.XOff
-                TRB ZP.FLAGS
+                RMB2 ZP.FLAGS       // Flag.XOff
                 LDA # xon
                 transmit();
             }
@@ -149,9 +131,7 @@ unit Serial
     // Out: C set if a character or a break is waiting.
     IsAvailable()
     {
-        LDA # Flag.Break
-        BIT ZP.FLAGS
-        if (NZ)
+        if (BBS0, ZP.FLAGS)         // Flag.Break
         {
             SEC
             return;
@@ -165,9 +145,11 @@ unit Serial
     // Out: C set if Ctrl-C or NMI was seen since the last test. Clears the break.
     IsBreak()
     {
-        LDA # Flag.Break
-        TRB ZP.FLAGS
         CLC
-        if (NZ) { SEC }
+        if (BBS0, ZP.FLAGS)         // Flag.Break
+        {
+            RMB0 ZP.FLAGS
+            SEC
+        }
     }
 }
