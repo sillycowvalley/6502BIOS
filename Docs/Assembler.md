@@ -352,8 +352,8 @@ countEntry:
 ```
 
 - Labels are local to their method and cannot be used in `inline` methods.
-- `JMP label` and `Bxx label` are accepted; a conditional branch to a label is assembled
-  as an inverted short branch over a `JMP`, so it reaches any distance.
+- `JMP label` and `Bxx label` are accepted; a conditional branch to a label that is out of
+  range is assembled as an inverted short branch over a `JMP`, so it reaches any distance.
 - **Label jump tables:** an array constant of an enum type with no initialiser, such as
   `const OpCode[] opCodeJumps;`, is filled in by `65gen` with the address of each label whose
   name matches an enum member. The 2-byte entry is stored at byte offset *member value*, so
