@@ -107,6 +107,12 @@ public sealed class EmulatorSession : IDisposable
         }
     }
 
+    /// <summary>A copy of the EEPROM's 64 KB now.</summary>
+    public byte[] EepromSnapshot()
+    {
+        lock (gate) return (byte[])board.Eeprom.Data.Clone();
+    }
+
     /// <summary>True when every byte of the EEPROM is 0xFF (never formatted).</summary>
     public bool EepromIsBlank
     {
