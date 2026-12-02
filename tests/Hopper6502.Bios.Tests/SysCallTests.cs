@@ -160,7 +160,7 @@ public class SysCallTests
         var m = WithSysTest();
         Assert.Equal("F OK\n", Run(m, "SYSTEST STREAM", 4_000_000_000));
         var files = m.Disk.Files();
-        Assert.Equal(0, files.Single(f => f.Name == "EMPTY.DAT").Length);
+        Assert.DoesNotContain(files, f => f.Name == "EMPTY.DAT");     // saved, loaded, then deleted
         Assert.Equal(32767, files.Single(f => f.Name == "BIG.DAT").Length);
         m.Disk.Check();
         int sysTest = (Builds.Applet("Applets/SysCallTest/SysTest.asm").Size + 255) / 256;
@@ -212,6 +212,15 @@ public class SysCallTests
     {
         var m = WithSysTest();
         Assert.Equal("I OK\n", Run(m, "SYSTEST INVALID"));
+    }
+
+    [Fact]
+    public void FileFormatCall()
+    {
+        var m = WithSysTest();
+        Assert.Equal("1\n", Run(m, "SYSTEST ERASE"));
+        Assert.Empty(m.Disk.Files());
+        m.Disk.Check();
     }
 
     [Fact]

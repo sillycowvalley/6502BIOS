@@ -14,6 +14,7 @@ program SysTest
     // SYSTEST KEYS       : prints the code of each key until 'Q'
     // SYSTEST INVALID    : invalid call IDs
     // SYSTEST REGS       : Y is preserved by every call
+    // SYSTEST ERASE      : FileFormat
     // SYSTEST FILL name n: saves n sectors (n * 256 bytes) as name with AppendStream
     // SYSTEST FLOAT      : for each pair of floats in FLOATS.DAT prints
     //                      ADD SUB MUL DIV TOLONG(first) LT EQ
@@ -943,6 +944,20 @@ program SysTest
         if (NC) { LDA #84 bad(); }
         File.NextStream();
         if (C) { LDA #85 bad(); }
+        // FileDelete
+        LDA #(nameEmpty % 256) LDY #(nameEmpty / 256) setName();
+        File.Delete();
+        if (NC) { LDA #97 bad(); }
+        LDA # FileType.Any
+        File.Exists();
+        if (C) { LDA #98 bad(); }
+        STZ ZP.LastError
+        File.Delete();
+        if (C) { LDA #99 bad(); }
+        LDA ZP.LastError
+        CMP #0x10
+        if (NZ) { LDA #79 bad(); }
+        STZ ZP.LastError
         // 32768 bytes are refused: 32767 go in, the next byte fails, nothing is saved
         LDA #(nameBig % 256) LDY #(nameBig / 256) setName();
         File.StartSave();
@@ -1174,6 +1189,9 @@ program SysTest
     {
         STZ errors
         LDY #0xA5  Print.Space();          CPY #0xA5 if (NZ) { LDA #110 bad(); }
+        LDA #'w'
+        LDY #0xA5  Serial.WriteChar();     CPY #0xA5 if (NZ) { LDA #109 bad(); }
+        LDY #0xA5  Print.NewLine();        CPY #0xA5 if (NZ) { LDA #108 bad(); }
         LDY #0xA5  LDA #'x' Print.Char();  CPY #0xA5 if (NZ) { LDA #111 bad(); }
         LDY #0xA5  LDA #0x12 Print.Hex();  CPY #0xA5 if (NZ) { LDA #112 bad(); }
         LDA #(msgOk % 256) STA ZP.STRL LDA #(msgOk / 256) STA ZP.STRH
@@ -1246,6 +1264,7 @@ program SysTest
             case 'M': { INY LDA [ZP.STR], Y CMP #'O' if (Z) { mono(); } else { math(); } }
             case 'P': { printTest(); }
             case 'H': { heap(); }
+            case 'E': { File.Format(); printC(); Print.NewLine(); }
             case 'T': { time(); }
             case 'G': { gpio(); }
             case 'C': { cfile(); }
