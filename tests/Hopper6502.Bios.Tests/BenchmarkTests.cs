@@ -97,17 +97,17 @@ public class BenchmarkTests
     /// <summary>The figures in Docs/BIOS.md.</summary>
     private static class Recorded
     {
-        public const long Dir = 276_998;
-        public const long LoadCc = 7_208_670;
-        public const long Save32 = 7_274_973;
-        public const long CcHello = 8_449_994;
-        public const long RunHello = 295_211;
-        public const long Vasm = 3_293_002;
-        public const long Vm = 1_610_145;
-        public const long Math = 1_767_131;
-        public const long Heap = 96_464_759;
-        public const long EditOpen = 6_614_231;
-        public const long EditSave = 2_945_309;
-        public const long Hex = 15_840_982;
+        public const long Dir = 252_344;
+        public const long LoadCc = 6_420_994;
+        public const long Save32 = 6_727_645;
+        public const long CcHello = 7_567_970;
+        public const long RunHello = 262_629;
+        public const long Vasm = 2_968_701;
+        public const long Vm = 1_435_559;
+        public const long Math = 1_608_183;
+        public const long Heap = 96_107_984;
+        public const long EditOpen = 6_172_836;
+        public const long EditSave = 2_937_716;
+        public const long Hex = 15_797_486;
     }
 }
