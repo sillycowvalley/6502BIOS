@@ -324,6 +324,30 @@
     <Setter Property="Foreground" Value="{DynamicResource Win7Caption}" />
   </Style>
 
+  <!-- The little close cross on a file's tab: grey and flat, red behind white on hover -->
+  <Style Selector="Button.tabclose">
+    <Setter Property="FontSize" Value="9" />
+    <Setter Property="Padding" Value="3,0" />
+    <Setter Property="MinWidth" Value="0" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="Margin" Value="2,0,-6,0" />
+    <Setter Property="Foreground" Value="Gray" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+  <Style Selector="Button.tabclose /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="CornerRadius" Value="2" />
+  </Style>
+  <Style Selector="Button.tabclose:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="#E04343" />
+    <Setter Property="Foreground" Value="White" />
+  </Style>
+  <Style Selector="Button.tabclose:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="#C42B1C" />
+    <Setter Property="Foreground" Value="White" />
+  </Style>
+
   <!-- A white view with the sunken border of a list or edit box -->
   <Style Selector="Border.view">
     <Setter Property="Background" Value="{DynamicResource Win7ViewBack}" />

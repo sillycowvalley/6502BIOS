@@ -111,7 +111,8 @@ public partial class MainWindow : Window
     /// The menu shortcuts, Visual Studio's: F7 build; F5 start debugging or continue, Ctrl+F5 start
     /// without debugging, Shift+F5 stop, Ctrl+Shift+F5 restart, Ctrl+Alt+Break break all; F11 step
     /// into, F10 step over, Shift+F11 step out, Ctrl+F10 run to cursor, F9 toggle breakpoint, F12
-    /// go to definition; and the File and Edit menus' own. Caught before the editor sees them.
+    /// go to definition (a right-click too), Ctrl+Backspace back a place, Ctrl+Tab the last place;
+    /// and the File and Edit menus' own. Caught before the editor sees them.
     /// While the console has the keyboard and the board is running, every key but Shift+F5,
     /// Ctrl+Shift+F5 and Break All goes to the board.
     /// </summary>
@@ -147,6 +148,8 @@ public partial class MainWindow : Window
             case Key.F9 when m == None: OnToggleBreakpoint(sender, e); break;
             case Key.F9 when m == (Ctrl | Shift): OnDeleteAllBreakpoints(sender, e); break;
             case Key.F12 when m == None: OnGoToDefinition(sender, e); break;
+            case Key.Back when m == Ctrl && !Terminal.IsFocused: OnGoBack(sender, e); break;
+            case Key.Tab when m == Ctrl && !Terminal.IsFocused: OnSwapPlace(sender, e); break;
             case Key.F1 when m == None: OnQuickReference(sender, e); break;
             case Key.N when m == Ctrl: OnNew(sender, e); break;
             case Key.O when m == Ctrl: OnOpen(sender, e); break;
@@ -377,8 +380,8 @@ public partial class MainWindow : Window
     private void UpdateView()
     {
         var doc = ActiveDocument;
-        Title = doc == null ? "Hopper 6502 IDE" : $"{doc.FileName}{(doc.Changed ? " *" : "")} - Hopper 6502 IDE";
-        foreach (var d in documents) d.Tab.Header = d.FileName + (d.Changed ? " *" : "");
+        Title = TitleFor(doc);
+        foreach (var d in documents) d.HeaderText.Text = d.FileName + (d.Changed ? " *" : "");
         UpdateDebugMenus();
         UpdateCaret();
     }

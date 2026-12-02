@@ -20,7 +20,7 @@ public partial class MainWindow
     private static readonly FilePickerFileType AllFiles = new("All files") { Patterns = new[] { "*" } };
 
     /// <summary>The document in the selected tab.</summary>
-    private SourceDocument? ActiveDocument => documents.FirstOrDefault(d => ReferenceEquals(d.Tab, Tabs.SelectedItem));
+    internal SourceDocument? ActiveDocument => documents.FirstOrDefault(d => ReferenceEquals(d.Tab, Tabs.SelectedItem));
 
     /// <summary>The active editor, if any (the listing's, read only, when its tab is selected).</summary>
     internal TextEditor? ActiveEditor => ActiveDocument?.Editor
@@ -65,9 +65,25 @@ public partial class MainWindow
         editor.TextArea.LeftMargins.Add(new Border { Width = 6 });
         editor.TextArea.TextView.BackgroundRenderers.Add(highlighter);
 
-        var header = new TextBlock();
+        // the tab's header: the file's name and a little close cross, as Visual Studio's tabs have
+        var name = new TextBlock { VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
+        var close = new Button
+        {
+            Classes = { "tabclose" },
+            Content = "\u2715",
+            Focusable = false,
+            VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
+        };
+        ToolTip.SetTip(close, "Close (Ctrl+F4)");
+        var header = new StackPanel
+        {
+            Orientation = Avalonia.Layout.Orientation.Horizontal,
+            Spacing = 4,
+            Children = { name, close },
+        };
         var tab = new TabItem { Header = header, Content = new Border { Classes = { "view" }, Child = editor } };
-        var doc = new SourceDocument(editor, tab, margin, highlighter);
+        var doc = new SourceDocument(editor, tab, margin, highlighter) { HeaderText = name };
+        close.Click += (_, e) => { e.Handled = true; _ = CloseDocument(doc); };
         margin.HasBreakpoint = line => HasBreakpoint(doc, line);
         highlighter.HasBreakpoint = margin.HasBreakpoint;
         margin.LineClicked += line => ToggleBreakpoint(doc, line);
@@ -85,6 +101,7 @@ public partial class MainWindow
                 Dispatcher(() => OnGoToDefinition(this, new RoutedEventArgs()));
         };
         ApplyColours(doc);
+        WireNavigation(doc);
         documents.Add(doc);
         Tabs.Items.Add(tab);
         return doc;
@@ -99,6 +116,7 @@ public partial class MainWindow
         if (doc.Colorizer != null) transformers.Remove(doc.Colorizer);
         doc.Colorizer = new AsmColorizer(Dark || Settings.DarkMode);
         transformers.Add(doc.Colorizer);
+        doc.WordMarks.Dark = Dark || Settings.DarkMode;
         doc.Editor.LineNumbersForeground = new SolidColorBrush(Color.Parse(Dark || Settings.DarkMode ? "#5A9BB5" : "#2B91AF"));
         doc.Editor.TextArea.TextView.Redraw();
     }
@@ -151,6 +169,7 @@ public partial class MainWindow
     {
         doc.Watcher?.Dispose();
         documents.Remove(doc);
+        if (doc.Path == null) places.Forget(doc.PlaceKey);   // an untitled tab cannot be reopened
         Tabs.Items.Remove(doc.Tab);
     }
 
@@ -170,7 +189,11 @@ public partial class MainWindow
 
     // ---- The File menu ----
 
-    private void OnNew(object? sender, RoutedEventArgs e) => NewDocument();
+    private void OnNew(object? sender, RoutedEventArgs e)
+    {
+        LeavingPlace();
+        NewDocument();
+    }
 
     private async void OnNewApplet(object? sender, RoutedEventArgs e) => await NewProgram(applet: true);
 
@@ -234,6 +257,7 @@ public partial class MainWindow
             AllowMultiple = true,
             FileTypeFilter = new[] { AsmFiles, AllFiles },
         });
+        if (files.Count > 0) LeavingPlace();
         foreach (var file in files)
         {
             string? chosen = file.TryGetLocalPath();
@@ -345,7 +369,7 @@ public partial class MainWindow
             string target = path;
             item.Click += (_, _) =>
             {
-                if (File.Exists(target)) OpenFile(target);
+                if (File.Exists(target)) { LeavingPlace(); OpenFile(target); }
                 else Report($"{target} is no longer there.", MessageLevel.Warning);
             };
             items.Add(item);
@@ -516,12 +540,22 @@ public partial class MainWindow
         if (DefinitionFinder.UsesPathOn(text) is { } uses)
         {
             string? target = BuildService.ResolveUses(from, uses);
-            if (target != null) OpenFile(target, ownerProgram: ProgramFor(doc));
+            if (target != null)
+            {
+                LeavingPlace();
+                if (OpenFile(target, ownerProgram: ProgramFor(doc)) is { } unit)
+                    Dispatcher(() => GoToLine(unit.Editor, 1, 1));        // at its top
+            }
             else Report($"uses \"{uses}\": the file was not found.", MessageLevel.Warning);
             return;
         }
         string word = DefinitionFinder.WordAt(text, caret.Column - 1);
         if (word.Length == 0) return;
+        if (IsReservedWord(word))
+        {
+            SetStatus($"No definition of {word} found.");
+            return;
+        }
         string? program = ProgramFor(doc);
         var files = new List<string>();
         if (program != null) files.AddRange(DefinitionFinder.Closure(program, TextOf));
@@ -531,9 +565,10 @@ public partial class MainWindow
         var found = DefinitionFinder.Find(word, from, files, TextOf);
         if (found == null)
         {
-            SetStatus($"No declaration of '{word}' was found.");
+            SetStatus($"No definition of {word} found.");
             return;
         }
+        LeavingPlace();
         var opened = FindDocument(found.Path) == null;
         GoTo(found.Path, found.Line, found.Column);
         if (opened && FindDocument(found.Path) is { } newDoc) newDoc.OwnerProgram = program;
