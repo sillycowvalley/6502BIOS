@@ -105,6 +105,9 @@ public sealed class Cpu65C02
     /// <summary>The opcode of the last instruction executed.</summary>
     public byte LastOpcode { get; private set; }
 
+    /// <summary>True if the last <see cref="Step"/> took an interrupt (IRQ or NMI) instead of executing an instruction.</summary>
+    public bool LastStepWasInterrupt { get; private set; }
+
     /// <summary>Runs the reset sequence: SP = 0xFD, I set, D clear, PC from 0xFFFC.</summary>
     public void Reset()
     {
@@ -123,6 +126,7 @@ public sealed class Cpu65C02
     /// <summary>Takes a pending interrupt, or executes one instruction. Returns the cycles used.</summary>
     public int Step()
     {
+        LastStepWasInterrupt = false;
         if (Stopped)
         {
             Cycles++;
@@ -132,6 +136,7 @@ public sealed class Cpu65C02
         {
             nmiPending = false;
             Waiting = false;
+            LastStepWasInterrupt = true;
             EnterInterrupt(NmiVector, false);
             Cycles += InterruptCycles;
             return InterruptCycles;
@@ -141,6 +146,7 @@ public sealed class Cpu65C02
             if ((status & FlagI) == 0)
             {
                 Waiting = false;
+                LastStepWasInterrupt = true;
                 EnterInterrupt(IrqVector, false);
                 Cycles += InterruptCycles;
                 return InterruptCycles;
