@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Hopper, hand-placed pixels for the 16 x 16 icon. Original artwork, MIT licence. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" shape-rendering="crispEdges">
+  <!-- hop trail -->
+  <rect x="0" y="10" width="1" height="2" fill="#4F8FD8" />
+  <rect x="1" y="8" width="1" height="2" fill="#4F8FD8" />
+  <!-- pins -->
+  <rect x="3" y="4" width="2" height="1" fill="#C9CED6" />
+  <rect x="3" y="7" width="2" height="1" fill="#C9CED6" />
+  <rect x="3" y="10" width="2" height="1" fill="#C9CED6" />
+  <rect x="13" y="4" width="2" height="1" fill="#C9CED6" />
+  <rect x="13" y="7" width="2" height="1" fill="#C9CED6" />
+  <rect x="13" y="10" width="2" height="1" fill="#C9CED6" />
+  <!-- body -->
+  <rect x="5" y="2" width="8" height="11" fill="#2E3440" />
+  <rect x="6" y="1" width="6" height="1" fill="#2E3440" />
+  <rect x="8" y="2" width="2" height="1" fill="#161A22" />
+  <!-- eyes -->
+  <rect x="6" y="5" width="2" height="2" fill="#FFFFFF" />
+  <rect x="10" y="5" width="2" height="2" fill="#FFFFFF" />
+  <rect x="7" y="6" width="1" height="1" fill="#1B1F27" />
+  <rect x="11" y="6" width="1" height="1" fill="#1B1F27" />
+  <!-- cheeks and smile -->
+  <rect x="5" y="8" width="1" height="1" fill="#F28CA6" />
+  <rect x="12" y="8" width="1" height="1" fill="#F28CA6" />
+  <rect x="7" y="9" width="1" height="1" fill="#FFFFFF" />
+  <rect x="10" y="9" width="1" height="1" fill="#FFFFFF" />
+  <rect x="8" y="10" width="2" height="1" fill="#FFFFFF" />
+  <!-- shadow -->
+  <rect x="6" y="15" width="6" height="1" fill="#1B2A4A" opacity="0.25" />
+</svg>

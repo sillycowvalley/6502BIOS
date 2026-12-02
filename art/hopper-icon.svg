@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Hopper, the IDE's icon: a cheerful 65C02 chip in mid-hop. Original artwork, MIT licence.
+     Simple shapes so it still reads at 32 x 32; hopper-16.svg is the hand-placed 16 x 16. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="body" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#4A5263" />
+      <stop offset="1" stop-color="#262B36" />
+    </linearGradient>
+    <linearGradient id="pin" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#F2F4F7" />
+      <stop offset="1" stop-color="#A9B0BC" />
+    </linearGradient>
+  </defs>
+
+  <!-- Shadow on the ground: it is in the air -->
+  <ellipse cx="128" cy="236" rx="62" ry="10" fill="#1B2A4A" opacity="0.22" />
+
+  <!-- Hop trail -->
+  <g fill="none" stroke="#4F8FD8" stroke-width="10" stroke-linecap="round">
+    <path d="M20 200 Q36 150 64 132" />
+    <path d="M14 152 Q26 122 48 108" opacity="0.6" />
+  </g>
+
+  <g transform="rotate(-10 132 118)">
+    <!-- Pins: four each side -->
+    <g fill="url(#pin)" stroke="#6E7685" stroke-width="3">
+      <rect x="50" y="62"  width="26" height="16" rx="4" />
+      <rect x="50" y="94"  width="26" height="16" rx="4" />
+      <rect x="50" y="126" width="26" height="16" rx="4" />
+      <rect x="50" y="158" width="26" height="16" rx="4" />
+      <rect x="188" y="62"  width="26" height="16" rx="4" />
+      <rect x="188" y="94"  width="26" height="16" rx="4" />
+      <rect x="188" y="126" width="26" height="16" rx="4" />
+      <rect x="188" y="158" width="26" height="16" rx="4" />
+    </g>
+
+    <!-- Body with the notch at the top -->
+    <rect x="66" y="40" width="132" height="156" rx="20" fill="url(#body)" stroke="#161A22" stroke-width="6" />
+    <path d="M114 43 A18 18 0 0 0 150 43" fill="#161A22" />
+
+    <!-- Face -->
+    <g>
+      <ellipse cx="108" cy="104" rx="15" ry="18" fill="#FFFFFF" />
+      <ellipse cx="156" cy="104" rx="15" ry="18" fill="#FFFFFF" />
+      <circle cx="111" cy="108" r="9" fill="#1B1F27" />
+      <circle cx="159" cy="108" r="9" fill="#1B1F27" />
+      <circle cx="114" cy="104" r="3.5" fill="#FFFFFF" />
+      <circle cx="162" cy="104" r="3.5" fill="#FFFFFF" />
+      <ellipse cx="94"  cy="134" rx="10" ry="6" fill="#F28CA6" opacity="0.85" />
+      <ellipse cx="170" cy="134" rx="10" ry="6" fill="#F28CA6" opacity="0.85" />
+      <path d="M116 136 Q132 152 148 136" fill="none" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round" />
+    </g>
+
+    <!-- Label -->
+    <text x="132" y="182" text-anchor="middle" font-family="Consolas, 'DejaVu Sans Mono', monospace"
+          font-size="22" font-weight="bold" fill="#C9D3E3" letter-spacing="1">65C02</text>
+  </g>
+</svg>

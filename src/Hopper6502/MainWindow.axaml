@@ -4,6 +4,7 @@
         x:Class="Hopper6502.MainWindow"
         x:DataType="local:MainWindow"
         Title="Hopper 6502 IDE"
+        Icon="/Assets/hopper.ico"
         Width="1440" Height="900" MinWidth="1150" MinHeight="680">
 
   <Window.Styles>

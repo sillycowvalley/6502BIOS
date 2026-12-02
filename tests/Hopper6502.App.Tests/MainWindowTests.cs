@@ -274,6 +274,21 @@ public class MainWindowTests
     }
 
     [AvaloniaFact]
+    public void TheIconIsOnTheWindowsAndTheSplash()
+    {
+        var splash = new SplashWindow { IsAbout = true };
+        splash.Show();
+        Dispatcher.UIThread.RunJobs();
+        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+        Assert.NotNull(splash.Icon);
+        splash.CaptureRenderedFrame()?.Save(Path.Combine(ScreenshotFolder, "about.png"));
+        splash.Close();
+        var window = Open(RunMode.BiosApplet);
+        Assert.NotNull(window.Icon);
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public void F1OpensTheQuickReferenceAtTheWord()
     {
         var window = Open(RunMode.BiosApplet);
