@@ -93,7 +93,8 @@ character after the end record, so the rest of its CR/LF arrives at the prompt a
 
 ## Open issues
 
-- The BIOS waits `Time.Delay(5)` after each EEPROM page write, with no ACK polling. That is 4-5 ms
-  because the count starts part-way through a 1 ms tick, while the 24AA512's write cycle may take up
-  to 5 ms. With `WriteCycleCycles` above about 34000 (4.25 ms at 8 MHz), large uploads lose pages.
-  The integration tests use 32000 (4 ms).
+- The original BIOS (`tests/TestData/Kernel`) waits `Time.Delay(5)` after each EEPROM page write,
+  with no ACK polling: 4-5 ms, as the count starts part-way through a 1 ms tick, while the
+  24AA512's write cycle may take up to 5 ms. With `WriteCycleCycles` above about 34000 (4.25 ms at
+  8 MHz) its large uploads lose pages, so the integration tests use 32000 (4 ms). The new BIOS
+  polls the chip for its ACK and is not affected.

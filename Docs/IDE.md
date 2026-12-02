@@ -105,6 +105,9 @@ the tab closes it.
   BIOS, types `HEX NAME` at its prompt, sends the applet's Intel HEX, then types the name to run
   it, as you would at a real terminal. A blank EEPROM is formatted first. You see it all in the
   Console. The applet stays on the emulated EEPROM, so after it ends you can run it again by name.
+  Its name on the board is the program's name, upper case, letters and digits, at most 9 of them
+  (`NAME.COM` must fit the BIOS's 13-character file names); Messages says so when a longer name
+  is shortened.
 
 **Applet Arguments…** sets what is typed after the applet's name when the IDE runs it, kept for
 each program: `HELLO` makes the IDE type `VM HELLO`, `HELLO.C` makes it type `CC HELLO.C`.
@@ -140,7 +143,8 @@ the cycle counts are exact.
 
 **Tools → Copy File to Board…** saves a file from the PC on the emulated EEPROM, so applets have
 input: a C source for CC, a source for VASM, a program for VM. Start the board first and let the
-BIOS reach its `>` prompt. The IDE then uploads the small `RECEIVE` applet
+BIOS reach its `>` prompt; the IDE checks, and while a program is running or a command is half
+typed it says so and copies nothing. The IDE then uploads the small `RECEIVE` applet
 (`Applets/Tools/receive.asm`), types `RECEIVE NAME` and sends the file, all of which you see in the
 Console. The name on the board is the file's own, upper case, letters and digits, with one `.` and
 at most 13 characters (`hello.c` becomes `HELLO.C`), and at most 32,767 bytes long. `DIR` at the
@@ -259,7 +263,6 @@ The tests run the IDE headless on Linux; these need a person at a Windows PC:
 
 - Breakpoints follow lines added or deleted above them while editing; when a file is reloaded
   (Reload, or a save by another editor) they keep their line numbers.
-- The BIOS's `DIR` on a never-formatted (all 0xFF) EEPROM does not come back. The IDE formats a
-  blank EEPROM before uploading an applet; in ROM mode, `FORMAT` it first.
-- Applets are uploaded under their program name, upper case, at most 8 letters and digits.
-- Copy File to Board needs the BIOS at its prompt: if an applet is running, it gets the typing.
+- With the original BIOS (`tests/TestData/Kernel/BIOS.asm`, chosen in Tools → BIOS for Applets or
+  run as a ROM program), `DIR` on a never-formatted (all 0xFF) EEPROM does not come back; `FORMAT`
+  it first. The new BIOS reports `EEPROM NOT FORMATTED`.
