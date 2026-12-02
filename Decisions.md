@@ -14,7 +14,7 @@ or the docs and leaves this list.
   | Work | Old BIOS | New BIOS | Change |
   |------|---------:|---------:|-------:|
   | Boot to prompt | 269,132 | 92,710 | −66% |
-  | DIR | 487,136 | 266,163 | −45% |
+  | DIR | 487,136 | ~277,000 (9 files: 341,462 → 276,998 after the divide fast path) | −43% |
   | MEM | 266,184 | 115,343 | −57% |
   | FORMAT | 430,456 | 461,772 | +7% |
   | VASM NOEL | 7,516,388 | 4,700,492 | −37% |
@@ -23,7 +23,7 @@ or the docs and leaves this list.
   | run HELLO | 805,602 | 302,214 | −62% |
   | HEX CC (serial-bound) | 91,599,608 | 91,340,380 | 0% |
 
-- **Running**: app session (profiler), BIOS session (write path, serial). The emulator and assembler sessions are finished.
+- **Running**: app session (profiler). BIOS-side speed work has reached diminishing returns (saves are bound by the EEPROM's 5 ms page writes, loads by bit-banged I2C reads); next is applet-side speed. The emulator and assembler sessions are finished.
 
 ## Process
 
@@ -78,3 +78,4 @@ Decisions made during the night are added below.
 | O19 | Merged the BIOS session's next chunk: two hardware bugs found by its own review fixed (GPIO PinWrite on port B could set the I2C output bits and break the EEPROM bus; FileExists/FileDir during a save could corrupt the file system), BIOS cycle benchmarks that fail on a >10% regression, and faster EEPROM reads and heap clearing (applet loads and compiles ~22% fewer cycles; table in Docs/BIOS.md). | Measured speed work; keeps the 8K limit (a test fails if the BIOS stops fitting). | Revert the merge. |
 | O20 | Merged the app session's support for both EEPROM layouts (Board Files detects the new BIOS's "HF1" layout or the old one) and an uploader that works with both BIOSes (the new BIOS's HEX command prints nothing until done, so the IDE deletes any old copy first and judges success from the prompt). | The IDE must work with the new BIOS, its default. | Revert the merge. |
 | O21 | Merged the BIOS session's benchmarks (now run on both BIOSes) and a fix: HEX over an existing file failed with ILLEGAL FILENAME after the Y/N question. The new BIOS's HEX now prints "SEND HEX:" when ready. Its MEM says "BYTES FREE". | Correctness done; speed measured (table above). | Revert the merge. |
+| O22 | Merged the BIOS's last speed chunk (unrolled EEPROM byte writes −4.7% on saves; a fast 32-bit divide for divisors < 256, DIR −19%). BIOS 6,859 bytes. The I2C clock-high time is ≥ 1.1 µs everywhere (24AA512 needs 0.6 µs). BIOS speed work stops here; the BIOS session moves on to making the applets themselves faster (VM interpreter, CC), measured the same way. | Further BIOS gains need more ROM; the applets are where the remaining time goes. | - |
