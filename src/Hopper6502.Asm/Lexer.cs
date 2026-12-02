@@ -69,7 +69,7 @@ public static class Lexer
                     long value = 0;
                     if (i < text.Length)
                     {
-                        if (text[i] == '\\' && i + 1 < text.Length) { value = Escape(text[i + 1]); i += 2; }
+                        if (text[i] == '\\' && i + 1 < text.Length) value = ReadEscape(text, ref i);
                         else { value = text[i]; i++; }
                     }
                     if (i < text.Length && text[i] == '\'') i++;
@@ -86,7 +86,7 @@ public static class Lexer
                     {
                         char s = text[i];
                         if (s == '"') { closed = true; i++; break; }
-                        if (s == '\\' && i + 1 < text.Length) { sb.Append((char)Escape(text[i + 1])); i += 2; continue; }
+                        if (s == '\\' && i + 1 < text.Length) { sb.Append((char)ReadEscape(text, ref i)); continue; }
                         sb.Append(s);
                         i++;
                     }
@@ -135,6 +135,21 @@ public static class Lexer
         {
             return false;
         }
+    }
+
+    /// <summary>
+    /// Reads an escape at text[i] (the backslash) and moves past it: <c>\n \r \t \0 \e</c>,
+    /// <c>\xHH</c> (one or two hex digits, as in <c>"\x1B[2J"</c>), or the character itself.
+    /// </summary>
+    private static long ReadEscape(string text, ref int i)
+    {
+        char c = text[i + 1];
+        i += 2;
+        if (c != 'x' || i >= text.Length || !char.IsAsciiHexDigit(text[i])) return Escape(c);
+        int value = 0;
+        for (int digits = 0; digits < 2 && i < text.Length && char.IsAsciiHexDigit(text[i]); digits++, i++)
+            value = value * 16 + Convert.ToInt32(text[i].ToString(), 16);
+        return value;
     }
 
     private static long Escape(char c) => c switch

@@ -1,0 +1,73 @@
+namespace Hopper6502.IdeTests;
+
+public class BuildServiceTests
+{
+    [Fact]
+    public void FindsTheFirstWordPastComments()
+    {
+        Assert.True(BuildService.IsProgram("// header\n/* block\n comment */\nprogram Blink\n{\n}"));
+        Assert.False(BuildService.IsProgram("unit Print\n{\n}"));
+        Assert.Equal("Print", BuildService.DeclaredName("// x\nunit Print {"));
+        Assert.Equal("IdeHello", BuildService.DeclaredName(TestPaths.HelloSource));
+    }
+
+    [Fact]
+    public void ChoosesTheProgramToBuild()
+    {
+        var texts = new Dictionary<string, string>
+        {
+            ["/p/Main.asm"] = "program Main {}",
+            ["/p/Unit.asm"] = "unit Unit {}",
+            ["/p/Other.asm"] = "program Other {}",
+        };
+        string? Text(string p) => texts.TryGetValue(p, out var t) ? t : null;
+        var open = texts.Keys.ToList();
+        Assert.Equal("/p/Other.asm", BuildService.ChooseProgram("/p/Other.asm", Text, null, "/p/Main.asm", open));
+        Assert.Equal("/p/Main.asm", BuildService.ChooseProgram("/p/Unit.asm", Text, "/p/Main.asm", "/p/Other.asm", open));
+        Assert.Equal("/p/Other.asm", BuildService.ChooseProgram("/p/Unit.asm", Text, null, "/p/Other.asm", open));
+        Assert.Equal("/p/Main.asm", BuildService.ChooseProgram("/p/Unit.asm", Text, null, null, open));
+        Assert.Null(BuildService.ChooseProgram("/p/Unit.asm", Text, null, null, new[] { "/p/Unit.asm" }));
+    }
+
+    [Fact]
+    public void BuildsTheEditorsTextNotTheDisks()
+    {
+        var result = BuildService.Build(TestPaths.HelloPath, TestPaths.ReadFile);
+        Assert.True(result.Success);
+        Assert.True(result.IsApplet);
+
+        // an unsaved edit with a mistake: the message points at the file, line and column
+        string broken = TestPaths.HelloSource.Replace("STA ZP.STRL", "STA ZP.NOSUCH");
+        var failed = BuildService.Build(TestPaths.HelloPath, p => p == TestPaths.HelloPath ? broken : TestPaths.ReadFile(p));
+        Assert.False(failed.Success);
+        var error = failed.Messages.First(m => !m.IsWarning);
+        Assert.Equal(TestPaths.HelloPath, error.Path);
+        Assert.Equal(15, error.Line);
+        Assert.True(error.Column > 1);
+    }
+
+    [Fact]
+    public void WritesHexAndBinBesideTheProgram()
+    {
+        string folder = TestPaths.TempFolder();
+        string program = Path.Combine(folder, "Tiny.asm");
+        File.WriteAllText(program, "program Tiny\n{\n    #define ROM_8K\n    Hopper()\n    {\n        LDA #1\n    }\n}\n");
+        var result = BuildService.Build(program, p => File.Exists(p) ? File.ReadAllText(p) : null);
+        Assert.True(result.Success, string.Join("\n", result.Messages));
+        var written = BuildService.WriteOutputs(result, program, hex: true, bin: true);
+        Assert.Equal(new[] { Path.Combine(folder, "Tiny.hex"), Path.Combine(folder, "Tiny.bin") }, written);
+        Assert.Equal(result.ToIntelHex(), File.ReadAllText(Path.Combine(folder, "Tiny.hex")));
+        Assert.Equal(result.Image, File.ReadAllBytes(Path.Combine(folder, "Tiny.bin")));
+        Assert.Contains("ROM program", BuildService.Summary(result, program));
+    }
+
+    [Fact]
+    public void ResolvesUsesIgnoringCase()
+    {
+        string from = TestPaths.Bios;
+        string? found = BuildService.ResolveUses(from, "debugging/DEBUG");
+        Assert.NotNull(found);
+        Assert.True(File.Exists(found));
+        Assert.Contains("Definitions/ZeroPage", BuildService.UsesOf(File.ReadAllText(from)));
+    }
+}

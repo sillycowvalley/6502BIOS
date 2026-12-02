@@ -14,6 +14,7 @@ BIOS through a single system-call vector.
 | [Errors.md](Errors.md) | Error codes left in `ZP.LastError` |
 | [Assembler.md](Assembler.md) | Hopper 6502 Assembly language and toolchain |
 | [Shell.md](Shell.md) | Built-in shell commands and how programs are launched |
+| [IDE.md](IDE.md) | The Hopper 6502 IDE: editing, building, running on the emulated board, debugging |
 | [Emulator.md](Emulator.md) | The IDE's emulator of the board: fidelity and the `HopperSbc` API |
 
 ## Build variants

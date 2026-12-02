@@ -67,6 +67,12 @@ public sealed class AssemblyResult
     /// <summary>Addresses of methods, data and labels (<c>Unit.Method</c>, <c>Unit.Const</c>, <c>Unit.Method.label</c>).</summary>
     public Dictionary<string, int> Symbols { get; } = new(StringComparer.Ordinal);
 
+    /// <summary>Values of the simple (non-data) constants, by full name (<c>ZP.ACCL</c>), with their declared types in <see cref="ConstantTypes"/>.</summary>
+    public Dictionary<string, long> Constants { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>The declared type of each constant in <see cref="Constants"/> (<c>byte</c>, <c>uint</c>, <c>char</c>, ...).</summary>
+    public Dictionary<string, string> ConstantTypes { get; } = new(StringComparer.Ordinal);
+
     /// <summary>The files that took part.</summary>
     public List<string> Files { get; } = new();
 

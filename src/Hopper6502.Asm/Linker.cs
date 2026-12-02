@@ -83,6 +83,7 @@ internal static class Linker
             result.Symbols[method.FullName] = method.Address;
         }
 
+
         foreach (var data in context.DataUsedList)
         {
             int at = context.DataAddresses[data];
@@ -128,6 +129,19 @@ internal static class Linker
         }
         result.Methods.Sort((a, b) => a.Address.CompareTo(b.Address));
         result.Lines.Sort((a, b) => a.Address.CompareTo(b.Address));
+
+        // the values of simple constants, for debuggers (zero page names and the like);
+        // a plain resolver, so nothing new is marked as used after layout
+        foreach (var c in model.Constants.Values)
+        {
+            if (c.IsData || c.Value == null) continue;
+            try
+            {
+                result.Constants[c.FullName] = c.Value.Evaluate(new NameResolver(model, c.Unit));
+                result.ConstantTypes[c.FullName] = c.Type;
+            }
+            catch (Exception e) when (e is AsmException or DeferredValueException) { }
+        }
     }
 
     private static int SkipReserved(Model model, int address, int size)
