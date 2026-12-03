@@ -46,7 +46,7 @@ flowchart LR
     BUS --- RAM["2 x CY7C199-15<br/>32K + 32K"]
     BUS --- ROM["28C64 ROM 8K<br/>copied at boot"]
     BUS --- CF["CompactFlash<br/>0xE0-0xE7"]
-    BUS --- UART["TL16C550C<br/>0xE8-0xEF<br/>7.3728 MHz crystal"]
+    BUS --- UART["TL16C550C<br/>0xE8-0xEF<br/>1.8432 MHz crystal"]
     BUS --- VIA["W65C22S VIA<br/>0xF0-0xFF"]
     G1["GAL 1: decode<br/>RAM, ROM, I/O selects"] -. selects .-> RAM & ROM & UART & VIA & CF
     G1 --> G2["GAL 2: strobes,<br/>wait states, IRQ"]
@@ -99,7 +99,7 @@ ICs and oscillator cans. Sockets, crystals, resistors and capacitors are not cou
 | AT28C64B-15 (8K x 8 EEPROM, 150 ns, DIP-28) | 1 | ROM, copied to RAM at start-up |
 | GAL22V10D-7LP | 2 | Decode; strobes, wait states, IRQ |
 | W65C22S6TPG-14 | 1 | VIA |
-| TL16C550CN + 7.3728 MHz crystal + 2 x 22 pF | 1 | UART |
+| TL16C550CN + 1.8432 MHz crystal + 2 x 15 pF | 1 | UART |
 | DS1813-5 | 1 | Reset |
 | 14 MHz oscillator (DIP-14 can, socketed) + an 8 MHz can for bring-up | 1 | Clock |
 | CF-to-IDE-44 adapter on a 2 mm 2 x 22 right-angle header | 1 | Disk |
@@ -385,7 +385,7 @@ wait counts for 14 MHz are safe at 8 MHz too.
 | VIA timer 1 period (`Time.asm`) | 14,000 − 2 cycles = 1 ms |
 | I2C | One extra `NOP` in the SCL high time (0.6 us or more) |
 | CF busy timeouts | Counted in 1 ms ticks, so they need no clock setting |
-| UART divisor | 4 (115200 from the 7.3728 MHz crystal): not clock-dependent |
+| UART divisor | 1 (115200 from the 1.8432 MHz crystal): not clock-dependent |
 | Bring-up at 8 MHz | Build with `CPU_8MHZ` (or let the boot-time measurement set the timer) |
 
 **Alternative: measure the clock at boot.** The 16550 has a loopback mode. The BIOS sends one byte
@@ -504,11 +504,11 @@ Today 92% of a `CC.COM` load is spent in `EEPROM.asm`. After loading, EDIT's own
 | Supply | 5 V or 3.3 V | 5 V |
 | /RD, /WR strobe (min) | 40 ns *datasheet* | RD 125 ns, WR 100 ns *datasheet* |
 | Wait states at 8 / 14 MHz | 2 or 3 / 3 | 2 / 3-4 |
-| Clock input (max) | 16 MHz at 5 V *datasheet* | 7.3728 MHz is well within it |
+| Clock input (max) | 16 MHz at 5 V *datasheet* | 1.8432 MHz is well within it |
 | Auto RTS/CTS | **Yes** (MCR bit 5) *datasheet* | No |
 | FIFOs | 16 bytes each way | 16 bytes each way |
 
-- **Crystal**: 7.3728 MHz on XIN/XOUT (no oscillator can): 115200 baud (divisor 4), up to 460800.
+- **Crystal**: 1.8432 MHz on XIN/XOUT (no oscillator can), Reggie-16's Würth 830003033B with its 15 pF load caps: 115200 baud (divisor 1), the fastest it can give.
   Sharing one oscillator with the CPU saves no chip and forces a poor CPU clock.
 - **Interrupt**: active high; GAL 2 combines it with the VIA's into `/IRQ`.
 - **BIOS**: a `UART_16C550` define instead of `ACIA_6850`; new `Serial.asm` init (divisor, 8N1,
