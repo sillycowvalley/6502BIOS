@@ -16,7 +16,8 @@ check them against the PDFs before the design is frozen.
 | ROM | **Copied to RAM at boot** |
 | I2C | Header kept (RTC, OLED); 24AA512 removed |
 | Glue logic | **GAL22V10D-7LP** (7.5 ns, DIP) |
-| Clock speed | Set by the SRAM alone (the ROM is only read by the copy at start-up) |
+| Clock | **14 MHz** (bring-up at 7-8 MHz); set by the SRAM alone, the ROM is only read by the copy at start-up |
+| RAM | **Two CY7C199-15** (32K x 8, 15 ns, DIP) |
 | Clock in the BIOS | A `CPU_14MHZ` define (like `CPU_8MHZ`) first; measuring the clock at boot later |
 | `FileLoad` | Added (section 5) |
 
@@ -24,10 +25,10 @@ check them against the PDFs before the design is frozen.
 
 | | Recommendation |
 |---|---|
-| **Board** | **9 chips** (today 10): W65C02S, AS6C1008-55 SRAM, flash ROM, **2 x GAL22V10D-7LP**, W65C22S VIA, TL16C550CN, DS1813, oscillator |
-| **Clock** | **8 MHz** with the 55 ns SRAM. **14 MHz** needs fast SRAM (two 15-20 ns 32K DIP chips: 10 chips) and 1 wait on the VIA |
-| **ROM** | Copied to RAM at boot, so ROM speed stops mattering; 1 wait on ROM only during the copy |
-| **Speed** | Loading `CC.COM`: **803 ms today**, about 114 ms on CF, **about 59 ms with `FileLoad`** (8 MHz) |
+| **Board** | **10 chips** (as today): W65C02S, **2 x CY7C199-15**, flash ROM, **2 x GAL22V10D-7LP**, W65C22S VIA, TL16C550CN, DS1813, oscillator |
+| **Clock** | **14 MHz**: the 15 ns RAM has about 9 ns to spare. Bring-up with an 8 MHz oscillator in the same socket |
+| **ROM** | Copied to RAM at boot, so ROM speed stops mattering; 2 waits on ROM (1 at 8 MHz), only during the copy |
+| **Speed** | Loading `CC.COM`: **803 ms today**, **about 39 ms with `FileLoad` at 14 MHz** (59 ms at 8 MHz) |
 | **File system** | Today's design extended: 512-byte sectors, 16-bit sector numbers (32 MB), 24-bit lengths, 256 files |
 | **API** | Every existing system call stays identical; new calls after `ArgGet` |
 | **Memory** | 56K RAM for programs, BIOS in RAM at `0xE000`-`0xFFFF` (write-protected) |
@@ -36,9 +37,9 @@ check them against the PDFs before the design is frozen.
 
 ```mermaid
 flowchart LR
-    OSC["Oscillator<br/>8 or 14 MHz"] --> CPU
+    OSC["Oscillator<br/>14 MHz"] --> CPU
     CPU["W65C02S"] --- BUS(("Address / data bus"))
-    BUS --- RAM["SRAM 128K<br/>64K used"]
+    BUS --- RAM["2 x CY7C199-15<br/>32K + 32K"]
     BUS --- ROM["Flash ROM<br/>copied at boot"]
     BUS --- CF["CompactFlash<br/>0xE0-0xE7"]
     BUS --- UART["TL16C550C<br/>0xE8-0xEF<br/>7.3728 MHz crystal"]
@@ -62,8 +63,9 @@ flowchart LR
 | `0x00E0`-`0x00E7` | Free for applets | **CompactFlash** |
 | `0x00E8`-`0x00EF` | Free for applets, ACIA at `0xEC` | **UART** (8 registers) |
 | `0x00F0`-`0x00FF` | VIA | same |
-| `0x0100`-`0xDFFF` | RAM | same |
-| `0xE000`-`0xFFFF` | ROM (8K) | ROM at reset, then the **BIOS's RAM copy** (write-protected) |
+| `0x0100`-`0x7FFF` | RAM | RAM, **chip 1** (`/RAMLO`) |
+| `0x8000`-`0xDFFF` | RAM | RAM, **chip 2** (`/RAMHI`) |
+| `0xE000`-`0xFFFF` | ROM (8K) | ROM at reset, then the **BIOS's RAM copy** in chip 2 (write-protected) |
 
 The I/O block is "A15-A8 low, A7-A5 high"; A4 picks VIA (1) or CF / UART (0), A3 picks UART (1)
 or CF (0). Applets lose `0xE0`-`0xEB`; only CC uses any of it (`vzESlots` in
@@ -81,10 +83,27 @@ ICs and oscillator cans. Sockets, crystals, resistors and capacitors are not cou
 | Configuration | Chips | List |
 |---------------|------:|------|
 | Today (rev 12) | 10 | CPU, SRAM, ROM, GAL, VIA, ACIA, 24AA512, DS1813, 2 oscillators |
-| **8 MHz board (recommended first)** | **9** | CPU, AS6C1008-55, flash, 2 GALs, W65C22S, TL16C550CN, DS1813, oscillator |
-| 14 MHz board, DIP parts | 10 | as above, but two 15-20 ns 32K SRAMs instead of the AS6C1008 |
-| 14 MHz board, one fast 128K SRAM (SOJ on an adapter) | 9 | as the 8 MHz board with the fast SRAM |
+| **Recommended: 14 MHz board** | **10** | CPU, 2 x CY7C199-15, flash, 2 GALs, W65C22S, TL16C550CN, DS1813, oscillator |
+| 8 MHz board with one AS6C1008-55 | 9 | one 55 ns 128K SRAM instead of the two CY7C199 |
+| Divide-by-2 jumper for bring-up | +1 | Needs a flip-flop (74AC74): neither GAL has a free clock input and pins for it. Swapping the oscillator can for an 8 MHz one costs no chip |
 | With a 74AC688 for A15-A8 | +1 | Not needed: GAL 1 takes A15-A4 directly |
+
+## Parts list
+
+| Part | Qty | Use |
+|------|----:|-----|
+| W65C02S6TPG-14 | 1 | CPU |
+| CY7C199-15PC (32K x 8, 15 ns, DIP-28) | 2 | RAM: `0x0000`-`0x7FFF`, `0x8000`-`0xFFFF` |
+| SST39SF010A (open: O1), DIP-32 | 1 | ROM, copied to RAM at start-up |
+| GAL22V10D-7LP | 2 | Decode; strobes, wait states, IRQ |
+| W65C22S6TPG-14 | 1 | VIA |
+| TL16C550CN + 7.3728 MHz crystal + 2 x 22 pF | 1 | UART |
+| DS1813-5 | 1 | Reset |
+| 14 MHz oscillator (DIP-14 can, socketed) + an 8 MHz can for bring-up | 1 | Clock |
+| CompactFlash socket, 50-pin | 1 | Disk |
+| Jumper | 1 | `FAST` (GAL 2 wait counts for 14 MHz) |
+| 10k x 6, 3k3 x 1, 470 R + LED | | Pull-ups (CF, PB7 pull-down, RDY), activity light |
+| 100 nF per chip, 10 uF bulk | | Decoupling |
 
 ## 1. Glue logic with two GAL22V10D-7LP
 
@@ -97,8 +116,8 @@ decode needs about 15 inputs and 13 outputs, so it splits in two: GAL 1 decodes 
 | Pins | Signals |
 |------|---------|
 | Inputs (15) | A15-A4, R/W, PHI2, `ROMOFF` (VIA PB7) |
-| Outputs (6) | `/RAMCE` (or `/RAMLO`, `/RAMHI` with two 32K chips), `/ROMCE`, `/MWR`, `/IOBLK`, `/LOWIO` |
-| Used | 21 of 22 (22 with two RAM chips) |
+| Outputs (6) | `/RAMLO`, `/RAMHI`, `/ROMCE`, `/MWR`, `/IOBLK`, `/LOWIO` |
+| Used | 21 of 22 |
 
 Equations (outline, CUPL style; `!` = not, `&` = and, `#` = or):
 
@@ -107,13 +126,15 @@ IOBLK   = !A15 & !A14 & !A13 & !A12 & !A11 & !A10 & !A9 & !A8 & A7 & A6 & A5 ;  
 LOWIO   = IOBLK & !A4 ;                       CF and UART (0x00E0-0x00EF)
 ROMAREA = A15 & A14 & A13 ;                   0xE000-0xFFFF
 ROMCE   = ROMAREA & !ROMOFF & RW ;            ROM: reads, until the BIOS switches it off
-/RAMCE  = IOBLK # (ROMAREA & !ROMOFF & RW) ;  RAM is off for I/O and for ROM reads (active-low pin)
+/RAMLO  = A15 # IOBLK ;                      chip 1: 0x0000-0x7FFF except the I/O block (pin high = off)
+/RAMHI  = !A15 # (ROMAREA & !ROMOFF & RW) ;   chip 2: 0x8000-0xFFFF except ROM reads before the copy
 MWR     = PHI2 & !RW & !(ROMAREA & ROMOFF) ;  RAM write strobe; the BIOS copy is write-protected
 ```
 
 - **Only `/MWR` is qualified with PHI2.** RAM and ROM chip selects and output enables come from
-  the address alone; qualifying them with PHI2 would leave a 55 ns SRAM only about 45 ns at 8 MHz.
-- Written for its active-low pin, `/RAMCE` is just 2 product terms; every output fits easily.
+  the address alone; qualifying them with PHI2 would leave the RAM only about 10 ns at 14 MHz.
+- Written for their active-low pins, `/RAMLO` and `/RAMHI` are 2 product terms each; every output fits easily.
+- Both RAM chips share `/MWR` as `/WE` and `/MRD` as `/OE`; A0-A14 go to both.
 - The VIA needs no output of its own: its `CS1` = A4 and its `/CS2` = `/IOBLK`.
 - The UART: `/CS2` = `/LOWIO`, `CS0` = A3, `CS1` = +5 V. The CF: `/CS0` = `/LOWIO`. Both share
   `/LOWIO`; GAL 2's separate strobes decide which one moves data.
@@ -163,6 +184,36 @@ W65C02S figures at 5 V (*datasheet*): address valid 30 ns after PHI2 falls (tADS
 | SRAM write: data before `/MWR` ends | 45 ns | 32 ns | 24 ns | 18 ns |
 | RDY setup | ample | ample | ample | 16 ns |
 
+### 14 MHz with the CY7C199-15
+
+CY7C199-15 figures (*datasheet*, to check): access 15 ns, write pulse (tPWE) 10 ns, data setup
+(tSD) 8 ns, data hold (tHD) 0, address setup and hold 0.
+
+| Check at 14 MHz (71.4 ns cycle, PHI2 high 35.7 ns) | Have | Need | Margin |
+|---|---:|---:|---:|
+| Read through the chip select: 30 + 7.5 + 15 + 10 | 62.5 ns | ≤ 71.4 | **8.9 ns** |
+| Read through the address lines: 30 + 15 + 10 | 55 ns | ≤ 71.4 | 16.4 ns |
+| Write pulse: `/MWR` = PHI2 and not R/W, about PHI2 high | 35.7 ns | ≥ 10 (tPWE) | 25.7 ns |
+| Data setup before `/MWR` ends: 35.7 + 7.5 − 25 | 18.2 ns | ≥ 8 (tSD) | 10.2 ns |
+| Data hold after `/MWR` ends: CPU holds 10, `/MWR` ends 7.5 after PHI2 | 2.5 ns | ≥ 0 (tHD) | 2.5 ns |
+| Address setup before `/MWR` starts: 35.7 + 7.5 − 30 | 13.2 ns | ≥ 0 | 13.2 ns |
+| Address hold after `/MWR` ends | 2.5 ns | ≥ 0 | 2.5 ns |
+
+The holds are thin but positive, and a GAL is usually faster than its 7.5 ns maximum, which only
+lengthens them. An oscillator with a poor duty cycle (45%) shortens PHI2 high to 32 ns: still fine.
+
+### Wait states at 14 MHz
+
+| Device | Waits | Why |
+|--------|------:|-----|
+| RAM (CY7C199-15) | 0 | 8.9 ns to spare |
+| CompactFlash | 6 | PIO mode 0: strobe ≥ 290 ns (6 x 71 = 428 ns) |
+| TL16C550C | 1 | Strobe ≥ 40 ns |
+| W65C22S | 1 | Chip select must be set up 10 ns before PHI2 rises; the address arrives only 5 ns before |
+| ROM (only during the copy at start-up) | 2 | Covers every candidate part, AT28C256-15 included |
+
+At 8 MHz (bring-up) with the `FAST` jumper off: CF 3, UART 1, VIA 0, ROM 1.
+
 ## 2. Highest clock with cheap DIP parts
 
 The ROM is copied to RAM at start-up, so **the SRAM alone sets the clock**; the I/O chips get
@@ -173,13 +224,13 @@ wait states. The time a part gets with no wait state:
 
 | SRAM (DIP) | Access | Highest clock | With margin | Chips |
 |------------|-------:|--------------:|------------:|------:|
-| AS6C1008-55 (128K) | 55 ns | 9.7 MHz | **8 MHz** | 1 |
+| AS6C1008-55 (128K) | 55 ns | 9.7 MHz | 8 MHz | 1 |
 | Two AS6C62256-55 (32K) | 55 ns | 9.7 MHz | 8 MHz | 2 (no gain over the 128K part) |
 | Two 25 ns 32K (CY7C199-25PC and similar) | 25 ns | 13.8 MHz | **12 MHz** | 2 |
-| Two 15-20 ns 32K (IS61C256AH-15N, AS7C256A-15PCN, CY7C199-15PC) | 15-20 ns | 14 MHz (CPU limit) | **14 MHz** | 2 |
+| **Two CY7C199-15** (chosen; IS61C256AH-15N and AS7C256A-15PCN are equivalents) | 15 ns | 14 MHz (CPU limit) | **14 MHz** | 2 |
 
-Fast DIP SRAMs are 32K parts, mostly old stock now: check supply before committing. No 128K
-DIP SRAM faster than 55 ns is made, so above 8 MHz in DIP means two 32K chips (RAM to `0xFFFF`).
+No 128K DIP SRAM faster than 55 ns is made, so above 8 MHz in DIP means two 32K chips. The
+maintainer can source the CY7C199-15, so the board runs at **14 MHz**.
 
 ### I/O wait states at each clock
 
@@ -297,6 +348,17 @@ The BIOS uses it in one place: `BIOS/Time.asm` sets the VIA timer to interrupt e
 | Timeouts written as loop counts | Shorter | Use the 1 ms tick for CF timeouts |
 | **Not** dependent: baud rate | The UART has its own crystal | none |
 | **Not** dependent: CF and UART wait states | Set by the `FAST` jumper on GAL 2 | none |
+
+### `CPU_14MHZ` settings
+
+| Setting | Value |
+|---------|-------|
+| Next-board defines | `CPU_14MHZ`, `ZEROPAGE_IO`, `W65C22_VIA`, `UART_16C550` (today: `CPU_8MHZ` ... `ACIA_6850`) |
+| VIA timer 1 period (`Time.asm`) | 14,000 − 2 cycles = 1 ms |
+| I2C | One extra `NOP` in the SCL high time (0.6 us or more) |
+| CF busy timeouts | Counted in 1 ms ticks, so they need no clock setting |
+| UART divisor | 4 (115200 from the 7.3728 MHz crystal): not clock-dependent |
+| Bring-up at 8 MHz | Build with `CPU_8MHZ` (or let the boot-time measurement set the timer) |
 
 **Alternative: measure the clock at boot.** The 16550 has a loopback mode. The BIOS sends one byte
 to itself at a known baud rate (at 115200 one character is 86.8 us) and counts cycles until it
@@ -441,10 +503,9 @@ Today 92% of a `CC.COM` load is spent in `EEPROM.asm`. After loading, EDIT's own
 
 | # | Decision | Options | Recommendation |
 |---|----------|---------|----------------|
-| O1 | First clock | 8 MHz with AS6C1008-55 / straight to 14 MHz with two fast 32K SRAMs | **8 MHz first**; 14 MHz once fast SRAM supply is confirmed |
-| O2 | ROM part | SST39SF010A-55 / -70, AT28C256-15, W27C512-45 (all fine once copied to RAM) | **SST39SF010A** (DIP-32, 5 V, cheap, programmable in a TL866) |
-| O3 | File system | Linked chain (today's design, extended) / contiguous files | **Linked chain** |
-| O4 | Baud rate | 57600 as today / 115200 with RTS/CTS | **115200** |
+| O1 | ROM part | SST39SF010A-55 / -70, AT28C256-15, W27C512-45 (all fine once copied to RAM) | **SST39SF010A** (DIP-32, 5 V, cheap, programmable in a TL866) |
+| O2 | File system | Linked chain (today's design, extended) / contiguous files | **Linked chain** |
+| O3 | Baud rate | 57600 as today / 115200 with RTS/CTS | **115200** |
 
 ## Open issues
 
@@ -452,5 +513,4 @@ Today 92% of a `CC.COM` load is spent in `EEPROM.asm`. After loading, EDIT's own
   the 14 MHz margins need a breadboard test.
 - UART, W65C02S, W65C22S and SRAM timing figures come from datasheet excerpts; check them
   against the PDFs.
-- Fast 32K DIP SRAMs are mostly old stock: confirm supply before choosing 14 MHz in DIP.
 - File system byte counts are estimates.
