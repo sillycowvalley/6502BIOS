@@ -108,6 +108,26 @@ unit File
         JMP [ZP.BIOSDISPATCH]
     }
     
+    // Load a whole file (v2 board only; the v1 BIOS answers InvalidSystemCall)
+    // Input:  ZP.STR = filename, ZP.IDX = destination, ZP.ACC = most bytes,
+    //         A = FileType.Any or FileType.Executable
+    // Output: C set on success, ZP.ACC = bytes loaded; C clear with LastError
+    //         (FileNotFound, OutOfMemory if larger than ACC: nothing loaded)
+    Load()
+    {
+        LDX # SysCall.FileLoad
+        JMP [ZP.BIOSDISPATCH]
+    }
+    
+    // Length of a file (v2 board only; the v1 BIOS answers InvalidSystemCall)
+    // Input:  ZP.STR = filename, A = FileType.Any or FileType.Executable
+    // Output: C set on success, ZP.TOP = length (32-bit)
+    Size()
+    {
+        LDX # SysCall.FileSize
+        JMP [ZP.BIOSDISPATCH]
+    }
+    
     // Format EEPROM filesystem
     // Input:  None
     // Output: C set on success, clear on error

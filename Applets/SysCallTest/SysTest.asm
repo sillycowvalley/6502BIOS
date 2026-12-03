@@ -16,7 +16,8 @@ program SysTest
     // SYSTEST REGS       : Y is preserved by every call
     // SYSTEST ERASE      : FileFormat
     // SYSTEST XSAVE      : FileExists and FileDir in the middle of a save
-    // SYSTEST FILL name n: saves n sectors (n * 256 bytes) as name with AppendStream
+    // SYSTEST FILL name n: saves n pieces of 256 bytes (n = 0-255) as name with AppendStream
+    // SYSTEST LOAD name  : FileSize and FileLoad (v2 board): prints size, bytes loaded, 16-bit sum
     // SYSTEST FLOAT      : for each pair of floats in FLOATS.DAT prints
     //                      ADD SUB MUL DIV TOLONG(first) LT EQ
 
@@ -976,6 +977,79 @@ program SysTest
         CMP #0x10
         if (NZ) { LDA #79 bad(); }
         STZ ZP.LastError
+        isV2();
+        if (C)
+        {
+            bigV2();
+        }
+        else
+        {
+            big32K();
+        }
+        // bad names
+        STZ ZP.LastError
+        LDA #(msgBad % 256) LDY #(msgBad / 256) setName();     // " BAD " has spaces
+        LDA # FileType.Any
+        File.Exists();
+        if (C) { LDA #93 bad(); }
+        LDA ZP.LastError
+        CMP #0x13
+        if (NZ) { LDA #94 bad(); }
+        STZ ZP.LastError
+        LDA #'F' Print.Char();
+        LDA errors
+        if (Z) { ok(); }
+    }
+
+    // Out: C set on a BIOS with FileSize (the v2 board)
+    isV2()
+    {
+        LDA #(nameMissing % 256) LDY #(nameMissing / 256) setName();
+        STZ ZP.LastError
+        LDA # FileType.Any
+        File.Size();
+        LDA ZP.LastError
+        STZ ZP.LastError
+        CMP #0x01                   // InvalidSystemCall: v1
+        CLC
+        if (NZ) { SEC }
+    }
+
+    // v2: a file past 32 KB (40000 bytes) saves and FileSize reports it
+    bigV2()
+    {
+        LDA #(nameBig % 256) LDY #(nameBig / 256) setName();
+        File.StartSave();
+        STZ File.SectorSourceL
+        LDA #0x10
+        STA File.SectorSourceH
+        LDA #(40000 % 256)
+        STA File.TransferLengthL
+        LDA #(40000 / 256)
+        STA File.TransferLengthH
+        File.AppendStream();
+        if (NC) { LDA #86 bad(); }
+        LDA #0
+        File.EndSave();
+        if (NC) { LDA #92 bad(); }
+        LDA #(nameBig % 256) LDY #(nameBig / 256) setName();
+        LDA # FileType.Any
+        File.Size();
+        if (NC) { LDA #87 bad(); }
+        LDA ZP.TOP0
+        CMP #(40000 % 256)
+        if (NZ) { LDA #88 bad(); }
+        LDA ZP.TOP1
+        CMP #(40000 / 256)
+        if (NZ) { LDA #88 bad(); }
+        LDA ZP.TOP2
+        ORA ZP.TOP3
+        if (NZ) { LDA #88 bad(); }
+    }
+
+    // v1: the 32 KB limit
+    big32K()
+    {
         // 32768 bytes are refused: 32767 go in, the next byte fails, nothing is saved
         LDA #(nameBig % 256) LDY #(nameBig / 256) setName();
         File.StartSave();
@@ -1017,19 +1091,114 @@ program SysTest
         LDA #0
         File.EndSave();
         if (NC) { LDA #92 bad(); }
-        // bad names
-        STZ ZP.LastError
-        LDA #(msgBad % 256) LDY #(msgBad / 256) setName();     // " BAD " has spaces
+    }
+
+    // ---- LOAD (v2) ----
+    // SYSTEST LOAD name: prints "size bytes sum" (hex) after FileSize and FileLoad into the heap;
+    // also checks that a buffer one byte too small is refused untouched and a missing file fails.
+    loadTest()
+    {
+        STZ errors
+        LDA #2
+        Args.GetArg();
         LDA # FileType.Any
-        File.Exists();
-        if (C) { LDA #93 bad(); }
+        File.Size();
+        if (NC) { LDA #110 bad(); return; }
+        LDX # ZP.TOP
+        printLong();
+        Print.Space();
+        LDA ZP.TOP0
+        STA sizeL
+        STA ZP.ACCL
+        LDA ZP.TOP1
+        STA sizeH
+        STA ZP.ACCH
+        Memory.Allocate();
+        if (NC) { LDA #111 bad(); return; }
+        LDA ZP.IDXL
+        STA ptrL
+        LDA ZP.IDXH
+        STA ptrH
+        LDA #0x5A
+        STA [ptr]
+        // one byte too small: OutOfMemory, nothing loaded
+        SEC
+        LDA sizeL
+        SBC #1
+        STA ZP.ACCL
+        LDA sizeH
+        SBC #0
+        STA ZP.ACCH
+        loadArg();
+        if (C) { LDA #112 bad(); }
         LDA ZP.LastError
-        CMP #0x13
-        if (NZ) { LDA #94 bad(); }
+        CMP #0x20
+        if (NZ) { LDA #113 bad(); }
         STZ ZP.LastError
-        LDA #'F' Print.Char();
+        LDA [ptr]
+        CMP #0x5A
+        if (NZ) { LDA #114 bad(); }
+        // the whole file
+        LDA sizeL
+        STA ZP.ACCL
+        LDA sizeH
+        STA ZP.ACCH
+        loadArg();
+        if (NC) { LDA #115 bad(); }
+        LDA ZP.ACCH
+        Print.Hex();
+        LDA ZP.ACCL
+        Print.Hex();
+        Print.Space();
+        // 16-bit sum of the bytes loaded
+        STZ countL
+        STZ countH
+        loop
+        {
+            LDA sizeL
+            ORA sizeH
+            if (Z) { break; }
+            CLC
+            LDA [ptr]
+            ADC countL
+            STA countL
+            if (C) { INC countH }
+            INC ptrL
+            if (Z) { INC ptrH }
+            LDA sizeL
+            if (Z) { DEC sizeH }
+            DEC sizeL
+        }
+        LDA countH
+        Print.Hex();
+        LDA countL
+        Print.Hex();
+        Print.Space();
+        // a missing file
+        LDA #(nameMissing % 256) LDY #(nameMissing / 256) setName();
+        LDA # FileType.Any
+        File.Load();
+        if (C) { LDA #116 bad(); }
+        LDA ZP.LastError
+        CMP #0x10
+        if (NZ) { LDA #117 bad(); }
+        STZ ZP.LastError
+        LDA #'L' Print.Char();
         LDA errors
         if (Z) { ok(); }
+    }
+
+    // FileLoad of argument 2 to ptr, at most ACC bytes
+    loadArg()
+    {
+        LDA #2
+        Args.GetArg();
+        LDA ptrL
+        STA ZP.IDXL
+        LDA ptrH
+        STA ZP.IDXH
+        LDA # FileType.Any
+        File.Load();
     }
 
     // saves MIX.DAT (2 * 600 bytes) with FileExists and FileDir called half way
@@ -1075,15 +1244,11 @@ program SysTest
         Args.GetArg();
         if (NC) { return; }
         LDY #0
-        LDA [ZP.STR], Y
-        SEC
-        SBC #'0'
-        STA countL
-        INY
-        LDA [ZP.STR], Y
-        if (NZ)
+        STZ countL
+        loop                        // decimal, up to 255
         {
-            // two digits
+            LDA [ZP.STR], Y
+            if (Z) { break; }
             SEC
             SBC #'0'
             STA temp
@@ -1096,6 +1261,7 @@ program SysTest
             CLC
             ADC temp
             STA countL
+            INY
         }
         LDA #2
         Args.GetArg();
@@ -1161,7 +1327,7 @@ program SysTest
     {
         STZ errors
         STZ ZP.LastError
-        LDX #0x38
+        LDX #0x3A                   // the first ID after FileLoad and FileSize
         callX();
         if (C) { LDA #100 bad(); }
         LDA ZP.LastError
@@ -1332,6 +1498,7 @@ program SysTest
             case 'B': { breakTest(); }
             case 'K': { keys(); }
             case 'I': { invalid(); }
+            case 'L': { loadTest(); }
             case 'R': { regs(); }
             case 'F': { INY LDA [ZP.STR], Y CMP #'I' if (Z) { fill(); } else { floatTest(); } }
             default:  { showArgs(); }

@@ -95,7 +95,7 @@ public class BenchmarkTests
     }
 
     /// <summary>The figures in Docs/BIOS.md.</summary>
-    private static class Recorded
+    internal static class Recorded
     {
         public const long Dir = 252_344;
         public const long LoadCc = 6_420_994;
@@ -108,6 +108,6 @@ public class BenchmarkTests
         public const long Heap = 96_107_984;
         public const long EditOpen = 6_172_836;
         public const long EditSave = 2_937_716;
-        public const long Hex = 15_797_486;
+        public const long Hex = 17_885_487;         // SYSTEST grew from 4014 to 4407 bytes (FileLoad test)
     }
 }

@@ -28,9 +28,9 @@ unit CompactFlash
     // Out: C set if a card answered and took 8-bit transfers.
     Initialize()
     {
-        LDA ZP.CFSTATUS
-        CMP #0xFF                       // no card: the data bus floats high
-        if (Z) { CLC return; }
+        LDA ZP.PORTB
+        AND #0x40                       // card detect (/CD1 on PB6): low while a card is in
+        if (NZ) { CLC return; }
         wait();
         if (NC) { return; }
         LDA #0xE0
