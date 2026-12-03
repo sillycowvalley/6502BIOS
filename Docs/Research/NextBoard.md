@@ -22,14 +22,14 @@ check them against the PDFs before the design is frozen.
 | `FileLoad` | Added (section 5) |
 | File system | **Linked chain**: today's design extended (section 3) |
 | Serial | **115200 baud with RTS/CTS** (TL16C550C automatic flow control) |
-| ROM part | **AT28C256-15** (DIP-28 parallel EEPROM, 32K x 8, 150 ns), only 8K used, `/WE` tied high |
+| ROM part | **AT28C64B-15** (DIP-28 parallel EEPROM, 8K x 8, 150 ns), `/WE` tied high |
 | Clock bring-up | **Socketed oscillator**: an 8 MHz can for bring-up, a 14 MHz can for use |
 
 ## Recommendation
 
 | | Recommendation |
 |---|---|
-| **Board** | **10 chips** (as today): W65C02S, **2 x CY7C199-15**, **AT28C256-15** ROM, **2 x GAL22V10D-7LP**, W65C22S VIA, TL16C550CN, DS1813, oscillator |
+| **Board** | **10 chips** (as today): W65C02S, **2 x CY7C199-15**, **AT28C64B-15** ROM, **2 x GAL22V10D-7LP**, W65C22S VIA, TL16C550CN, DS1813, oscillator |
 | **Clock** | **14 MHz**: the 15 ns RAM has about 9 ns to spare. Bring-up with an 8 MHz oscillator in the same socket |
 | **ROM** | Copied to RAM at boot, so ROM speed stops mattering; 2 waits on ROM (1 at 8 MHz), only during the copy |
 | **Speed** | Loading `CC.COM`: **803 ms today**, **about 39 ms with `FileLoad` at 14 MHz** (59 ms at 8 MHz) |
@@ -44,7 +44,7 @@ flowchart LR
     OSC["Oscillator<br/>14 MHz"] --> CPU
     CPU["W65C02S"] --- BUS(("Address / data bus"))
     BUS --- RAM["2 x CY7C199-15<br/>32K + 32K"]
-    BUS --- ROM["AT28C256 ROM<br/>copied at boot"]
+    BUS --- ROM["28C64 ROM 8K<br/>copied at boot"]
     BUS --- CF["CompactFlash<br/>0xE0-0xE7"]
     BUS --- UART["TL16C550C<br/>0xE8-0xEF<br/>7.3728 MHz crystal"]
     BUS --- VIA["W65C22S VIA<br/>0xF0-0xFF"]
@@ -87,7 +87,7 @@ ICs and oscillator cans. Sockets, crystals, resistors and capacitors are not cou
 | Configuration | Chips | List |
 |---------------|------:|------|
 | Today (rev 12) | 10 | CPU, SRAM, ROM, GAL, VIA, ACIA, 24AA512, DS1813, 2 oscillators |
-| **Recommended: 14 MHz board** | **10** | CPU, 2 x CY7C199-15, AT28C256-15, 2 GALs, W65C22S, TL16C550CN, DS1813, oscillator |
+| **Recommended: 14 MHz board** | **10** | CPU, 2 x CY7C199-15, AT28C64B-15, 2 GALs, W65C22S, TL16C550CN, DS1813, oscillator |
 | 8 MHz board with one AS6C1008-55 | 9 | one 55 ns 128K SRAM instead of the two CY7C199 |
 | Divide-by-2 jumper for bring-up | +1 | Needs a flip-flop (74AC74): neither GAL has a free clock input and pins for it. Swapping the oscillator can for an 8 MHz one costs no chip |
 | With a 74AC688 for A15-A8 | +1 | Not needed: GAL 1 takes A15-A4 directly |
@@ -98,7 +98,7 @@ ICs and oscillator cans. Sockets, crystals, resistors and capacitors are not cou
 |------|----:|-----|
 | W65C02S6TPG-14 | 1 | CPU |
 | CY7C199-15PC (32K x 8, 15 ns, DIP-28) | 2 | RAM: `0x0000`-`0x7FFF`, `0x8000`-`0xFFFF` |
-| AT28C256-15 (32K x 8 EEPROM, 150 ns, DIP-28) | 1 | ROM: 8K used, copied to RAM at start-up |
+| AT28C64B-15 (8K x 8 EEPROM, 150 ns, DIP-28) | 1 | ROM, copied to RAM at start-up |
 | GAL22V10D-7LP | 2 | Decode; strobes, wait states, IRQ |
 | W65C22S6TPG-14 | 1 | VIA |
 | TL16C550CN + 7.3728 MHz crystal + 2 x 22 pF | 1 | UART |
@@ -214,7 +214,7 @@ lengthens them. An oscillator with a poor duty cycle (45%) shortens PHI2 high to
 | CompactFlash | 6 | PIO mode 0: strobe ≥ 290 ns (6 x 71 = 428 ns) |
 | TL16C550C | 1 | Strobe ≥ 40 ns |
 | W65C22S | 1 | Chip select must be set up 10 ns before PHI2 rises; the address arrives only 5 ns before |
-| ROM (only during the copy at start-up) | 2 | AT28C256-15: 3 cycles = 214 ns ≥ 30 + 7.5 + 150 + 10 = 197.5 ns |
+| ROM (only during the copy at start-up) | 2 | AT28C64B-15: 3 cycles = 214 ns ≥ 30 + 7.5 + 150 + 10 = 197.5 ns |
 
 At 8 MHz (bring-up) with the `FAST` jumper off: CF 3, UART 1, VIA 0, ROM 1. The 14 MHz counts are
 also safe at 8 MHz (only slower), so the jumper can simply stay fitted. GAL 2's 3-bit counter
@@ -250,7 +250,7 @@ The VIA needs its wait above about 10.5 MHz (chip-select setup). Every wait is a
 
 ### The ROM during the copy
 
-The ROM is an **AT28C256-15**: a DIP-28 parallel EEPROM, 32K x 8, 150 ns. It is read only by the
+The ROM is a **28C64** (AT28C64B-15): a DIP-28 parallel EEPROM, 8K x 8, 150 ns. It is read only by the
 copy at start-up, so it runs with wait states. A ROM read needs
 30 (address) + 7.5 (GAL) + 150 (EEPROM) + 10 (CPU setup) = 197.5 ns:
 
@@ -259,20 +259,27 @@ copy at start-up, so it runs with wait states. A ROM read needs
 | 8 MHz | 125 ns | **1** | 250 ns | 52.5 ns |
 | 14 MHz | 71.4 ns | **2** | 214 ns | 16.7 ns |
 
-GAL 2 gives the ROM 1 wait, or 2 with the `FAST` jumper. A slower -20 part (200 ns) would need 3
-at 14 MHz: buy -15 or faster.
+GAL 2 gives the ROM 1 wait, or 2 with the `FAST` jumper. Slower grades need more:
+
+| Part | Access | Waits at 8 MHz | Waits at 14 MHz |
+|------|-------:|---------------:|----------------:|
+| **AT28C64B-15** | 150 ns | **1** | **2** |
+| AT28C64B-20 | 200 ns | 2 | 3 |
+| AT28C64B-25 | 250 ns | 2 | 4 |
+
+Buy the -15 so GAL 2's counts stay 1 and 2; a -25 works if GAL 2 is programmed with 2 and 4
+(the counter reaches 7).
 
 | Wiring | |
 |--------|---|
-| A0-A12 | CPU A0-A12 |
-| A13, A14 | CPU A13, A14, as on today's board (both are high in `0xE000`-`0xFFFF`), so the 8K BIOS sits in the top 8K of the chip (offset `0x6000`), exactly where a 32K image for `0x8000`-`0xFFFF` puts it. Tying them high with 10k resistors works the same |
+| A0-A12 | CPU A0-A12: the whole chip, no unused address lines. The BIOS image is exactly 8K |
+| Pin 1 (RDY/BUSY), pin 26 (NC) | Not connected |
 | `/CE` | GAL 1 `/ROMCE` |
 | `/OE` | GAL 2 `/MRD` |
 | `/WE` | **Tied to +5 V**: the ROM cannot be written on the board, whatever a runaway program does (it is programmed off the board, in a TL866 or similar) |
 
-**AT28C64 (8K) instead?** It would use every byte, but the AT28C64B is harder to find and costs
-more than the AT28C256, which is already the board's part. Keep the AT28C256; its spare 24K could
-later hold a second BIOS image, selected by a jumper on A13.
+The 28C64 is the right size: the BIOS is an 8K image at `0xE000`, so every byte of the chip is
+used and no address lines are left over.
 
 **Copy time.** The copy loop itself runs from the ROM, so its instruction fetches wait too: about
 8 waited reads per byte copied. About 24 cycles a byte at 8 MHz (197,000 cycles, **25 ms**) and
