@@ -263,7 +263,7 @@ instructions for the flag bits, the ACIA status tests and the I2C lines (see
 | `SYSTEST HEAP` (heap stress) | 122,249,725 | 96,045,513 | -21% |
 | `EDIT`: open a 1.6 KB file | 8,108,061 | 5,962,309 | -26% |
 | `EDIT`: `^K D` save and exit | 2,896,530 | 2,924,160 | +1% |
-| `HEX` upload of SYSTEST | 18,104,946 | 16,337,786 | -10% |
+| `HEX` upload of SYSTEST (4014 bytes) | 18,104,946 | 16,337,786 | -10% |
 
 `tests/Hopper6502.Integration.Tests` `BenchmarkTests` runs the same session on the original
 BIOS (`tests/TestData/Kernel/BIOS.asm`) and this one (cycles from typing the command to the
@@ -304,18 +304,21 @@ wait states: CF 6, UART 1, VIA 1). Time is what matters across boards: v1 at 8 M
 
 | Work | v1 cycles | v1 time | v2 cycles | v2 time | Faster |
 |------|----------:|--------:|----------:|--------:|-------:|
-| `DIR` (9 files) | 252,344 | 31.5 ms | 447,724 | 32.0 ms | 1.0x |
-| Load `CC.COM` (24.9 KB) | 6,420,994 | 802.6 ms | 555,877 | 39.7 ms | 20x |
-| Save 32 x 256 bytes (`SYSTEST FILL`) | 6,727,645 | 841.0 ms | 1,711,080 | 122.2 ms | 6.9x |
-| `CC HELLO` (compile `hello.c`) | 7,567,970 | 946.0 ms | 1,264,982 | 90.4 ms | 10.5x |
-| Run the compiled `HELLO` | 262,629 | 32.8 ms | 46,258 | 3.3 ms | 9.9x |
-| `VASM HELLO` | 2,968,701 | 371.1 ms | 1,000,912 | 71.5 ms | 5.2x |
-| `HELLO.BIN` through `VM.COM` | 1,435,559 | 179.4 ms | 180,529 | 12.9 ms | 13.9x |
-| `SYSTEST MATH` (Long maths) | 1,608,183 | 201.0 ms | 1,409,459 | 100.7 ms | 2.0x |
-| `SYSTEST HEAP` (heap stress) | 96,107,984 | 12,013 ms | 94,965,477 | 6,783 ms | 1.8x |
-| `EDIT`: open a 1.6 KB file | 6,172,836 | 771.6 ms | 9,187,864 | 656.3 ms | 1.2x |
-| `EDIT`: `^K D` save and exit | 2,937,716 | 367.2 ms | 5,185,307 | 370.4 ms | 1.0x |
-| `HEX` upload of SYSTEST | 17,885,487 | 2,236 ms | 15,919,098 | 1,137 ms | 2.0x |
+| `DIR` (9 files) | 242,596 | 30.3 ms | 450,011 | 32.1 ms | 0.9x |
+| Load `CC.COM` (24.9 KB) | 6,191,035 | 773.9 ms | 555,526 | 39.7 ms | 19.5x |
+| Save 32 x 256 bytes (`SYSTEST FILL`) | 6,610,366 | 826.3 ms | 1,710,719 | 122.2 ms | 6.8x |
+| `CC HELLO` (compile `hello.c`) | 7,291,180 | 911.4 ms | 1,265,569 | 90.4 ms | 10.1x |
+| Run the compiled `HELLO` | 252,731 | 31.6 ms | 45,732 | 3.3 ms | 9.6x |
+| `VASM HELLO` | 2,864,933 | 358.1 ms | 1,001,373 | 71.5 ms | 5.0x |
+| `HELLO.BIN` through `VM.COM` | 1,386,275 | 173.3 ms | 178,908 | 12.8 ms | 13.5x |
+| `SYSTEST MATH` (Long maths) | 1,677,008 | 209.6 ms | 1,408,868 | 100.6 ms | 2.1x |
+| `SYSTEST HEAP` (heap stress) | 96,045,513 | 12,006 ms | 94,730,495 | 6,767 ms | 1.8x |
+| `EDIT`: open a 1.6 KB file | 5,962,309 | 745.3 ms | 9,184,886 | 656.1 ms | 1.1x |
+| `EDIT`: `^K D` save and exit | 2,924,160 | 365.5 ms | 5,193,417 | 371.0 ms | 1.0x |
+| `HEX` upload of SYSTEST | 17,881,781 | 2,235 ms | 15,876,267 | 1,134 ms | 2.0x |
+
+The v1 figures are today's, with today's 4407-byte SYSTEST (the table above measured the
+4014-byte one, which is why `SYSTEST MATH`, `FILL` and `HEX` differ).
 
 Loading programs is now about 20 cycles a byte (FileLoad straight from the card). What is left
 is the serial line: the v2 emulator's UART paces output at 115200 baud (1,215 cycles a character

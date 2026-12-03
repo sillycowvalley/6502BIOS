@@ -99,15 +99,15 @@ public class BenchmarkTests
     {
         public const long Dir = 242_596;
         public const long LoadCc = 6_191_035;
-        public const long Save32 = 6_480_539;
+        public const long Save32 = 6_610_366;        // SYSTEST 4407 bytes (FileLoad test, FILL up to 255)
         public const long CcHello = 7_291_180;
         public const long RunHello = 252_731;
         public const long Vasm = 2_864_933;
         public const long Vm = 1_386_275;
-        public const long Math = 1_547_896;
+        public const long Math = 1_677_008;          // SYSTEST 4407 bytes
         public const long Heap = 96_045_513;
         public const long EditOpen = 5_962_309;
         public const long EditSave = 2_924_160;
-        public const long Hex = 16_337_786;
+        public const long Hex = 17_881_781;          // SYSTEST 4407 bytes (was 4014)
     }
 }
