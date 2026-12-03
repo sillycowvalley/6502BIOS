@@ -107,8 +107,10 @@ GND and +5V pins for peripherals; keep the total within the USB limit.
 
 # Hopper 6502 SBC v2
 
-The next board, fully decided in [NextBoard.md](Research/NextBoard.md) (the design, its timing and
-the reasons). Not built yet; the emulator's `HopperSbcV2` models it, and there is no v2 BIOS yet.
+The next board, decided in [NextBoard.md](Research/NextBoard.md) (the design, its timing and the
+reasons) and captured in [Boards/HopperSBCv2](../Boards/HopperSBCv2/HopperSBCv2.md) (the schematic,
+both GALs' equations and fuse maps, simulated at 14 MHz). Not built yet; the emulator's
+`HopperSbcV2` models it, and there is no v2 BIOS yet.
 
 ## Chips
 
@@ -118,9 +120,9 @@ the reasons). Not built yet; the emulator's `HopperSbcV2` models it, and there i
 | 2 x CY7C199-15 (32K, 15 ns) | SRAM | `0x0000`-`0x7FFF` and `0x8000`-`0xFFFF`: no wait states at 14 MHz. |
 | AT28C64B-15 (8K) | ROM | At `0xE000`, copied to RAM at reset; `/WE` tied high. |
 | 2 x GAL22V10D-7LP | Glue | GAL 1 decodes; GAL 2 makes the strobes, wait states (RDY) and the combined IRQ. |
-| W65C22S | VIA | GPIO, I2C (bit-banged), 1 ms timer, ROM switch, card detect. |
+| W65C22S | VIA | GPIO, I2C (bit-banged), 1 ms timer, ROM switch. |
 | TL16C550CN | UART | 7.3728 MHz crystal: 115200 baud, FIFOs, automatic RTS/CTS. |
-| CompactFlash socket | Disk | 8-bit True IDE mode, 5 V. |
+| CompactFlash | Disk | 8-bit True IDE mode, 5 V, through a CF-to-IDE-44 adapter on a 2 mm 2 x 22 header. |
 | DS1813-5 | Reset supervisor | Also resets the card. |
 
 No 24AA512: the file system moves to the card. The I2C header stays (RTC, OLED).
@@ -146,15 +148,17 @@ reset button brings the ROM back.
 ## Clock and wait states
 
 A socketed oscillator: 14 MHz for use, 8 MHz for bring-up. GAL 2 holds RDY low for slow devices
-(the `FAST` jumper selects the 14 MHz counts, which are also safe at 8 MHz):
+(the `FAST` jumper selects the 14 MHz counts, which are also safe at 8 MHz). At 14 MHz the decode
+reaches GAL 2 about when PHI2 first rises, so each device gets one of two counts depending on the
+GAL's speed; both are safe ([HopperSBCv2.md](../Boards/HopperSBCv2/HopperSBCv2.md), Wait states):
 
-| Device | Waits at 14 MHz | Waits at 8 MHz |
-|--------|----------------:|---------------:|
+| Device | Waits at 14 MHz (`FAST` fitted) | Waits at 8 MHz (`FAST` open) |
+|--------|--------------------------------:|-----------------------------:|
 | RAM | 0 | 0 |
-| CompactFlash | 6 | 3 |
-| UART | 1 | 1 |
-| VIA | 1 | 0 |
-| ROM (reads, during the copy) | 2 | 1 |
+| CompactFlash | 6 or 7 | 4 or 5 |
+| UART | 2 or 3 | 2 or 3 |
+| VIA | 1 or 2 | 1 or 2 |
+| ROM (reads, during the copy) | 2 or 3 | 1 or 2 |
 
 A v2 BIOS is built with `CPU_14MHZ` (or `CPU_8MHZ` for bring-up), `W65C22_VIA` and
 `UART_16C550`; v1 with `CPU_8MHZ`, `W65C22_VIA` and `ACIA_6850`.
@@ -172,11 +176,11 @@ active high; GAL 2 combines it with the VIA's into `/IRQ`.
 | PA0 | User LED |
 | PA1-PA7 | Free |
 | PB0, PB1 | I2C SCL, SDA (header) |
-| PB2-PB5 | Free |
-| PB6 | CompactFlash card detect (`/CD1`, pulled up): low while a card is in |
+| PB2-PB6 | Free (the IDE-44 adapter carries no card-detect line, so PB6 is free too) |
 | PB7 | ROM off (pulled down): high switches the ROM out |
 
 ## Open issues
 
-- The card-detect pin (PB6) is this emulator's choice; NextBoard.md says only "a VIA pin".
+- The emulator's `HopperSbcV2` still uses the earlier wait counts (CF 6, UART 1, VIA 1, ROM 2) and
+  a card detect on PB6; the board has the counts above and no card detect.
 - Timing figures and the GAL equations need a breadboard test (see NextBoard.md).
