@@ -149,7 +149,10 @@ reset button brings the ROM back.
 
 ## Clock and wait states
 
-A socketed oscillator: 14 MHz for use, 8 MHz for bring-up. GAL 2 holds RDY low for slow devices
+A socketed oscillator: 14 MHz for use, 8 MHz for bring-up. A jumper can take the clock from the
+Teensy adapter instead (a 2-pin header, squared by a socketed 74AHCT14 fitted only for that), down
+to single steps. A 1 x 40 header carries the whole CPU bus and the wait-state strobes for
+monitoring ([HopperSBCv2.md](../Boards/HopperSBCv2/HopperSBCv2.md), Bus monitor). GAL 2 holds RDY low for slow devices
 (the `FAST` jumper selects the 14 MHz counts, which are also safe at 8 MHz). At 14 MHz the decode
 reaches GAL 2 about when PHI2 first rises, so each device gets one of two counts depending on the
 GAL's speed; at 8 MHz the lower one, except for a slow cycle right after another (back to back),

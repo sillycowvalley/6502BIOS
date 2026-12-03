@@ -11,8 +11,9 @@ exports it to EasyEDA ([Export](#export-to-easyeda)). No layout or routing yet.
 
 | | |
 |---|---|
-| **Chips** | **10**: W65C02S, 2 x CY7C199-15, AT28C64B-15, 2 x GAL22V10D-7LP, W65C22S, TL16C550CN, DS1813, oscillator can |
-| **Clock** | 14 MHz can (8 MHz can for bring-up), same socket |
+| **Chips** | **10**: W65C02S, 2 x CY7C199-15, AT28C64B-15, 2 x GAL22V10D-7LP, W65C22S, TL16C550CN, DS1813, oscillator can; **11** with the optional 74AHCT14 for an external clock |
+| **Clock** | 14 MHz can (8 MHz can for bring-up), same socket; or an external clock from the Teensy adapter (J3) |
+| **Monitor** | The whole CPU bus and the wait-state strobes on one 1 x 40 header (H8) |
 | **RAM** | No wait states at 14 MHz |
 | **Boot copy** | ROM to RAM in **28.7 ms** at 14 MHz (35.9 ms at 8 MHz) |
 | **Disk** | CompactFlash, 8-bit True IDE, through a CF-to-IDE-44 adapter on H6 |
@@ -69,7 +70,12 @@ flowchart LR
 | U7 | W65C22S6TPG-14 | VIA: GPIO, I2C, 1 ms timer, ROM switch |
 | U8 | TL16C550CN | UART |
 | U9 | DS1813-5 (TO-92) | Reset ([DS1813 grade](#ds1813-5-or--15)) |
-| X1 | 14 MHz can (DIP-14 or DIP-8 combo footprint, socketed) | PHI2 |
+| X1 | 14 MHz can (DIP-14 or DIP-8 combo footprint, socketed) | The clock (`OSC`), to PHI2 through J3 |
+| J3 | 3-pin jumper | Clock: shunt on 1-2 = the can, on 2-3 = the external clock |
+| H12 | 1 x 2 | External clock in (`EXTCLK`, GND): a twisted pair from the Teensy adapter |
+| R14 | 10k | `EXTCLK` pull-down, so U10's input never floats |
+| U10 | 74AHCT14, socketed, **fitted only for an external clock** | Squares `EXTCLK`: two gates in series (`EXTCLKB` to J3 pin 3); spare inputs to GND |
+| C15 | 100 nF | U10's decoupling |
 | Y1 | 1.8432 MHz crystal (Würth 830003033B, as Reggie-16), C12/C13 15 pF C0G | UART clock: divisor 1 = 115200, the fastest it gives. CL is 30 pF, so 15 pF caps run it a few tens of ppm fast, as on Reggie: harmless for serial |
 | SW1 | Push button | Reset (on the DS1813's `/RST`) |
 | SW2 | Push button, R5 10k, C14 100 nF | NMI |
@@ -92,6 +98,7 @@ flowchart LR
 | H5 | 1 x 6 | CA1, CA2, CB1, CB2 |
 | H6 | 2 x 22, 2 mm, right angle | IDE-44 for the CF adapter |
 | H7 | XUNPU USB-B10-BRW (LCSC C720549), USB-B, right angle | 5 V power in (A-to-B cable); data pins open |
+| H8 | 1 x 40, 2.54 mm | Bus monitor ([pinout](#bus-monitor-h8)) |
 
 ## Memory map and decode (GAL 1)
 
@@ -158,7 +165,7 @@ A3 everywhere is harmless. This freed the GAL 2 pins for `/ROMOE` and `/VIACS`.
 
 ## Connections
 
-**CPU (U1):** A0-A15, D0-D7, RWB, PHI2 from X1, RESB = `/RES`, RDY from GAL 2 (R1 3k3 pull-up),
+**CPU (U1):** A0-A15, D0-D7, RWB, PHI2 from J3, SYNC to H8, RESB = `/RES`, RDY from GAL 2 (R1 3k3 pull-up),
 IRQB = `/IRQ` from GAL 2, NMIB = `/NMI` (SW2, R5, C14). BE and SOB tied high. PHI1O, PHI2O,
 SYNC, VPB, MLB open.
 
@@ -180,6 +187,51 @@ register at boot. `/DSR`, `/DCD`, `/RI` held inactive (high).
 
 **FTDI (H1):** 1 GND, 2 CTS# (from the UART's `/RTS`), 3 VCC (the board's 5 V), 4 TXD (to SIN),
 5 RXD (from SOUT), 6 RTS# (to the UART's `/CTS`).
+
+**Clock (X1, J3, H12, U10):** PHI2 comes from J3's middle pin.
+
+```mermaid
+flowchart LR
+    X1["X1 can"] -- OSC --> J1p["J3 pin 1"]
+    T["Teensy adapter<br/>(100 R at its pin)"] -- "twisted pair" --> H12["H12 EXTCLK"]
+    H12 --> U10["U10 74AHCT14<br/>two gates"]
+    U10 -- EXTCLKB --> J3p["J3 pin 3"]
+    J1p --- P["J3 pin 2<br/>PHI2"]
+    J3p --- P
+```
+
+| J3 shunt | PHI2 from |
+|----------|-----------|
+| 1-2 (as captured) | The can, X1. U10 may be left out of its socket |
+| 2-3 | The Teensy adapter through H12; fit U10 |
+
+- **Why U10:** the adapter's 100 R and the pair would otherwise drive the whole PHI2 net (about
+  50 pF), giving edges of about 11 ns where the W65C02S asks for 5 ns and GAL 2's counter is
+  clocked. U10's Schmitt input is the pair's only load, and its output drives PHI2 fast.
+- **A slow clock is fine:** the W65C02S is static; GAL 2's counts and the VIA's 1 ms tick scale
+  with it; the UART keeps its own crystal.
+
+### Bus monitor (H8)
+
+The whole CPU bus and the wait-state strobes, for a scope, a logic analyser or the Teensy. Ground
+every 8 pins, and on both sides of PHI2. Nothing on the board drives through it.
+
+| Pins | Signals |
+|-----:|---------|
+| 1 | GND |
+| 2-9 | A0-A7 |
+| 10 | GND |
+| 11-18 | A8-A15 |
+| 19 | GND |
+| 20-27 | D0-D7 |
+| 28 | GND |
+| 29 | PHI2 |
+| 30 | GND |
+| 31-35 | RWB, SYNC, RDY, `/RES`, `/IRQ` |
+| 36 | GND |
+| 37-40 | `/SLOW`, `/IORD`, `/IOWR`, `/ROMOE` |
+
+`/NMI` is not on it: probe it at SW2.
 
 **Power (J2, H7):** one 5 V source at a time, picked by J2's shunt.
 
@@ -302,9 +354,10 @@ Devices sheet, which could not be fetched here (open issue 1).
 
 ## Export to EasyEDA
 
-The capture needs TTLSim with the W65C02S, W65C22S, TL16C550C and the USB-B socket (`usb-b`):
+The capture needs TTLSim with the W65C02S, W65C22S, TL16C550C, the USB-B socket (`usb-b`) and
+the 1 x 40 header (`hdr-out-40`):
 TTLSim branch `claude/hopper-sbc-v2`, or `main` once Michael has merged it. An older TTLSim
-refuses the file ("Unknown header 'usb-b'").
+refuses the file ("Unknown header ...").
 
 1. GitHub Desktop, **TTLSim**: branch `claude/hopper-sbc-v2` at the top; **Fetch origin**, then
    **Pull origin**.
@@ -351,7 +404,7 @@ The layout pass (`board-round` step 4 onwards) waits until Michael asks for it.
 
 | File | |
 |------|---|
-| `HopperSBCv2.ttlproj` | The capture (U4 carries `BootTest.hex`; J1 fitted; J2 on FTDI; X1 at 14 MHz) |
+| `HopperSBCv2.ttlproj` | The capture (U4 carries `BootTest.hex`; J1 fitted; J2 on FTDI; J3 on the can; X1 at 14 MHz) |
 | `GAL/HSBC2_DEC.PLD`, `GAL/HSBC2_DEC.jed` | GAL 1: CUPL source and fuse map |
 | `GAL/HSBC2_STB.PLD`, `GAL/HSBC2_STB.jed` | GAL 2: CUPL source and fuse map |
 | `BootTest.hex` | The boot test ROM (8K, Intel HEX) |
