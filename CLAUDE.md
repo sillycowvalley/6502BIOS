@@ -56,8 +56,10 @@ loading and saving a file, DIR, HEX upload), and optimisations must show a cycle
   Commands live in a standard menu bar with Visual Studio's keys (F7 build, F5 debug, Ctrl+F5 run,
   Shift+F5 stop, F9 breakpoint, F10/F11/Shift+F11 step), not toolbars.
 - Each library is UI-free and has its own test project, so everything but the window can be tested headless.
-- The assembler predefines the Hopper SBC board symbols (`AssemblerOptions.HopperSbcDefines`:
-  CPU_8MHZ, ZEROPAGE_IO, W65C22_VIA, ACIA_6850), as the Hopper toolchain's Configuration.options does.
+- The assembler predefines the board's symbols (`AssemblerOptions.HopperSbcDefinesFor`): v1
+  CPU_8MHZ, W65C22_VIA, ACIA_6850; v2 CPU_14MHZ (CPU_8MHZ at 8 MHz), W65C22_VIA, UART_16C550.
+  I/O is always in zero page (no ZEROPAGE_IO); only the frozen copies in tests/TestData still test
+  ZEROPAGE_IO, and the assembler predefines it for files there.
 
 ## Building in a cloud session
 - `apt-get install -y dotnet-sdk-8.0` gives the .NET 8 SDK; Avalonia builds with it.

@@ -1,7 +1,11 @@
 # Hopper 6502 SBC Hardware
 
-The BIOS targets the **Hopper 6502 SBC** (PCB rev 12): a single-board 65C02 computer
-with its serial port and VIA mapped into zero page (the `ZEROPAGE_IO` build).
+Two boards. The BIOS targets the **Hopper 6502 SBC v1** (PCB rev 12, today's board): a
+single-board 65C02 computer with its serial port and VIA mapped into zero page (as on every
+Hopper 6502 SBC). The **Hopper 6502 SBC v2** is the next board ([below](#hopper-6502-sbc-v2)): designed and
+emulated, not yet built, and with no BIOS yet. The IDE emulates both (Debug → Board).
+
+# Hopper 6502 SBC v1
 
 Source material: the board's ReadMe, bill of materials and CPLD equations in the Hopper
 repository (`Source/Projects/6502SBC/rev12` and `.../CPLD`).
@@ -100,3 +104,79 @@ directly.
 
 Powered from USB through the FTDI cable, about 600 mA available. The GPIO header has
 GND and +5V pins for peripherals; keep the total within the USB limit.
+
+# Hopper 6502 SBC v2
+
+The next board, fully decided in [NextBoard.md](Research/NextBoard.md) (the design, its timing and
+the reasons). Not built yet; the emulator's `HopperSbcV2` models it, and there is no v2 BIOS yet.
+
+## Chips
+
+| Part | Function | Notes |
+|------|----------|-------|
+| W65C02S6TPG-14 | CPU | 14 MHz; 8 MHz with the bring-up oscillator. |
+| 2 x CY7C199-15 (32K, 15 ns) | SRAM | `0x0000`-`0x7FFF` and `0x8000`-`0xFFFF`: no wait states at 14 MHz. |
+| AT28C64B-15 (8K) | ROM | At `0xE000`, copied to RAM at reset; `/WE` tied high. |
+| 2 x GAL22V10D-7LP | Glue | GAL 1 decodes; GAL 2 makes the strobes, wait states (RDY) and the combined IRQ. |
+| W65C22S | VIA | GPIO, I2C (bit-banged), 1 ms timer, ROM switch, card detect. |
+| TL16C550CN | UART | 7.3728 MHz crystal: 115200 baud, FIFOs, automatic RTS/CTS. |
+| CompactFlash socket | Disk | 8-bit True IDE mode, 5 V. |
+| DS1813-5 | Reset supervisor | Also resets the card. |
+
+No 24AA512: the file system moves to the card. The I2C header stays (RTC, OLED).
+
+## Address map
+
+| Address | Use |
+|---------|-----|
+| `0x0000`-`0x00DF` | RAM (BIOS zero page `0x00`-`0x58`, applets above) |
+| `0x00E0`-`0x00E7` | CompactFlash task file: data, error / feature, count, LBA 0-23, device, status / command |
+| `0x00E8`-`0x00EF` | TL16C550C registers |
+| `0x00F0`-`0x00FF` | VIA |
+| `0x0100`-`0xDFFF` | RAM |
+| `0xE000`-`0xFFFF` | ROM at reset (writes go to the RAM under it); after the copy, the BIOS's RAM copy, write-protected |
+
+## ROM copy
+
+At reset VIA PB7 is an input and a 10k pull-down holds it low: the ROM is read at `0xE000`. The
+BIOS copies `0xE000`-`0xFFFF` onto itself (reads come from the ROM, writes go to the RAM
+underneath), then drives PB7 high: the RAM copy carries on, and GAL 1 blocks writes to it. The
+reset button brings the ROM back.
+
+## Clock and wait states
+
+A socketed oscillator: 14 MHz for use, 8 MHz for bring-up. GAL 2 holds RDY low for slow devices
+(the `FAST` jumper selects the 14 MHz counts, which are also safe at 8 MHz):
+
+| Device | Waits at 14 MHz | Waits at 8 MHz |
+|--------|----------------:|---------------:|
+| RAM | 0 | 0 |
+| CompactFlash | 6 | 3 |
+| UART | 1 | 1 |
+| VIA | 1 | 0 |
+| ROM (reads, during the copy) | 2 | 1 |
+
+A v2 BIOS is built with `CPU_14MHZ` (or `CPU_8MHZ` for bring-up), `W65C22_VIA` and
+`UART_16C550`; v1 with `CPU_8MHZ`, `W65C22_VIA` and `ACIA_6850`.
+
+## Serial port
+
+115200 baud, 8N1 (divisor 4 from the 7.3728 MHz crystal), RTS/CTS flow control by the 16550
+itself (MCR bit 5), XON/XOFF kept as an option. Same FTDI header as v1. The UART's interrupt is
+active high; GAL 2 combines it with the VIA's into `/IRQ`.
+
+## GPIO
+
+| VIA pin | Use on the board |
+|---------|------------------|
+| PA0 | User LED |
+| PA1-PA7 | Free |
+| PB0, PB1 | I2C SCL, SDA (header) |
+| PB2-PB5 | Free |
+| PB6 | CompactFlash card detect (`/CD1`, pulled up): low while a card is in |
+| PB7 | ROM off (pulled down): high switches the ROM out |
+
+## Open issues
+
+- The card-detect pin (PB6) is this emulator's choice; NextBoard.md says only "a VIA pin".
+- Timing figures and the GAL equations need a breadboard test (see NextBoard.md).

@@ -121,7 +121,7 @@ ul.rules li::marker { color: var(--accent); }
           <div class="bar"><b>File</b> <b>Edit</b> <b>View</b> <b>Build</b> <b>Debug</b> <b>Tools</b> <b>Help</b></div>
           <div class="grid">
             <div class="p"><span class="tabs">edit.asm · Print.asm · BIOS.asm</span><b>Source</b><span>one tab per file; click left of a line number for a breakpoint ●; a yellow arrow where the program stopped</span></div>
-            <div class="p con"><b>Console</b><span>&gt; DIR<br>the serial port, 80 x 25 VT100, 57600 baud</span></div>
+            <div class="p con"><b>Console</b><span>&gt; DIR<br>the serial port, 80 x 25 VT100, 57600 baud (v1) or 115200 (v2)</span></div>
             <div class="row">
               <div class="p" style="flex:1.5"><b>Messages</b><span>errors, warnings, notes</span></div>
               <div class="p" style="flex:.8"><b>Registers</b><span>PC A X Y SP, flags</span></div>
@@ -266,7 +266,7 @@ ul.rules li::marker { color: var(--accent); }
           <tr><th></th><th>New Applet…</th><th>New ROM Program…</th></tr>
           <tr><td class="k"><b>Asks</b></td><td colspan="2">a folder and a name (a letter, then letters and digits)</td></tr>
           <tr><td class="k"><b>Writes</b></td><td colspan="2"><code>Name.asm</code> that builds and runs as it is: press <span class="kbd">F5</span></td></tr>
-          <tr><td class="k"><b>Prints</b></td><td>greeting through the BIOS</td><td>greeting through the ACIA itself</td></tr>
+          <tr><td class="k"><b>Prints</b></td><td>greeting through the BIOS</td><td>greeting through the ACIA (v1) or 16550 (v2) itself</td></tr>
           <tr><td class="k"><b>Run Mode</b></td><td>set to BIOS applet</td><td>set to ROM program (8K)</td></tr>
           <tr><td class="k"><b>Outside <code>Applets</code></b></td><td>copies <code>Applets\System</code> and <code>Interface</code> in (once)</td><td>needs no BIOS</td></tr>
         </table>
@@ -292,6 +292,7 @@ ul.rules li::marker { color: var(--accent); }
           <tr><td class="k"><b>Copy File to Board…</b></td><td>see left</td></tr>
           <tr><td class="k"><b>EEPROM Image File…</b></td><td>where the 24AA512 is kept between runs</td></tr>
           <tr><td class="k"><b>Erase EEPROM…</b></td><td>wipes it</td></tr>
+          <tr><td class="k"><b>CompactFlash Card Image File… · Erase</b></td><td>the v2 board's card, kept between runs; a new name: blank 32 MB</td></tr>
           <tr><td class="k"><b>Open Settings Folder</b></td><td><code>%AppData%\Hopper6502</code></td></tr>
         </table>
         <div class="note" style="margin-top:4px">Board Files reads both file systems: the original BIOS's and the new one's (signature <code>HF1</code>).</div>
@@ -310,7 +311,7 @@ ul.rules li::marker { color: var(--accent); }
         <h2>Settings and colours</h2>
         <table class="tight">
           <tr><td class="k"><b>File</b></td><td><code>%AppData%\Hopper6502\Settings.json</code></td></tr>
-          <tr><td class="k"><b>Kept</b></td><td>window place, open and recent files, breakpoints, BIOS and EEPROM files, menu ticks, applet arguments</td></tr>
+          <tr><td class="k"><b>Kept</b></td><td>window place, open and recent files, breakpoints, BIOS, EEPROM and card files, board and clock, menu ticks, applet arguments</td></tr>
           <tr><td class="k"><b>EEPROM</b></td><td><code>%AppData%\Hopper6502\EEPROM.bin</code></td></tr>
         </table>
         <table class="tight" style="margin-top:6px">

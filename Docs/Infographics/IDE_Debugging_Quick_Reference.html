@@ -244,7 +244,7 @@ ul.rules li::marker { color: var(--accent); }
           <table class="tight">
             <tr><td class="k"><b>A X Y</b></td><td>hex, then decimal</td></tr>
             <tr><td class="k"><b>Flags</b></td><td><code>NV-BDIZC</code>: set flags in CAPITALS</td></tr>
-            <tr><td class="k"><b>Time</b></td><td>cycles ÷ 8 MHz</td></tr>
+            <tr><td class="k"><b>Time</b></td><td>cycles ÷ the board's clock</td></tr>
             <tr><td class="k"><b>Ends</b></td><td><code>STOPPED (STP)</code> or <code>WAITING (WAI)</code></td></tr>
           </table>
         </div>
@@ -283,7 +283,7 @@ ul.rules li::marker { color: var(--accent); }
       </section>
 
       <section class="panel">
-        <h2>Console <small>the board's serial port · 57600 baud</small></h2>
+        <h2>Console <small>the board's serial port · 57600 baud (v1) · 115200 (v2)</small></h2>
         <table class="tight">
           <tr><td class="k"><b>Screen</b></td><td>80 x 25 VT100 · click in it and type</td></tr>
           <tr><td class="k"><b>Keys sent</b></td><td><span class="kbd">Enter</span>=CR · arrows, Home, End, Ins, Del, PgUp, PgDn, <span class="kbd">F1</span>–<span class="kbd">F12</span> as VT100 · <span class="kbd">Ctrl</span>+letter = control char</td></tr>
@@ -299,18 +299,21 @@ ul.rules li::marker { color: var(--accent); }
       <section class="panel">
         <h2>The board <small>Debug menu</small></h2>
         <table class="tight">
-          <tr><th>RAM</th><th>ROM from</th><th>Automatic picks it for</th></tr>
+          <tr><td class="k"><b>Board</b></td><td><b>SBC v1</b>: 8 MHz, ACIA, EEPROM · <b>SBC v2</b>: 14 or 8 MHz (<b>Clock (v2)</b>), 16550, CF card; ROM programs only</td></tr>
+        </table>
+        <table class="tight" style="margin-top:3px">
+          <tr><th>RAM (v1)</th><th>ROM from</th><th>Automatic picks it for</th></tr>
           <tr><td>56K</td><td>0xE000</td><td>an 8K ROM (the new BIOS)</td></tr>
           <tr><td>48K</td><td>0xC000</td><td>a 16K ROM (Universal BIOS)</td></tr>
           <tr><td>32K</td><td>0x8000</td><td>anything else</td></tr>
         </table>
         <div class="note" style="margin:3px 0 5px">A chosen size the ROM would not fit above drops to the largest that fits.</div>
         <table class="tight">
-          <tr><td class="k"><b>Press Reset</b></td><td>reset button: RAM, ROM, EEPROM kept</td></tr>
+          <tr><td class="k"><b>Press Reset</b></td><td>reset button: RAM, ROM, EEPROM or card kept</td></tr>
           <tr><td class="k"><b>Press NMI</b></td><td>BIOS takes it as a break, like Ctrl+C</td></tr>
-          <tr><td class="k"><b>Power Cycle</b></td><td>off and on: RAM cleared; ROM, EEPROM kept</td></tr>
-          <tr><td class="k"><b>Full Speed</b></td><td>as fast as the PC can; off = real 8 MHz (uploads always full speed)</td></tr>
-          <tr><td class="k"><b>Status bar</b></td><td>RAM and ROM, MHz</td></tr>
+          <tr><td class="k"><b>Power Cycle</b></td><td>off and on: RAM cleared; ROM, EEPROM or card kept</td></tr>
+          <tr><td class="k"><b>Full Speed</b></td><td>as fast as the PC can; off = the board's real clock (uploads always full speed)</td></tr>
+          <tr><td class="k"><b>Status bar</b></td><td>board and clock, RAM and ROM, MHz</td></tr>
         </table>
       </section>
 

@@ -1,0 +1,285 @@
+using System.Text;
+using Hopper6502.Emu;
+
+namespace Hopper6502.Emu.Tests;
+
+/// <summary>The v2 board: decode, the ROM copied to RAM and switched off by PB7, write protection, wait states, IRQ, card detect.</summary>
+public class HopperSbcV2Tests
+{
+    /// <summary>An 8K ROM with code at 0xE000 and the given vectors.</summary>
+    private static byte[] Rom(byte[] code, ushort irq = 0xE000)
+    {
+        var rom = new byte[0x2000];
+        Array.Fill(rom, (byte)0xEA);
+        code.CopyTo(rom, 0);
+        rom[0x1FFA] = 0x00; rom[0x1FFB] = 0xE0;
+        rom[0x1FFC] = 0x00; rom[0x1FFD] = 0xE0;
+        rom[0x1FFE] = (byte)irq; rom[0x1FFF] = (byte)(irq >> 8);
+        return rom;
+    }
+
+    private static HopperSbcV2 Boot(byte[] code, long clockHz = 14_000_000, ushort irq = 0xE000)
+    {
+        var sbc = new HopperSbcV2(clockHz, cardSectors: 64);
+        sbc.LoadRom(Rom(code, irq), 0xE000);
+        sbc.Reset();
+        return sbc;
+    }
+
+    [Fact]
+    public void NameModelAndMap()
+    {
+        var sbc = new HopperSbcV2();
+        Assert.Equal(BoardModel.V2, sbc.Model);
+        Assert.Equal("Hopper 6502 SBC v2", sbc.Name);
+        Assert.Equal(0xE000, sbc.RomStart);
+        Assert.Equal(14_000_000, sbc.ClockHz);
+        Assert.Equal(WaitStates.Fast, sbc.Waits);
+        Assert.Equal(WaitStates.Slow, new HopperSbcV2(8_000_000).Waits);
+        Assert.Equal("Hopper 6502 SBC v1", new HopperSbc().Name);
+    }
+
+    [Fact]
+    public void RomMustSitAtTheTop()
+    {
+        var sbc = new HopperSbcV2();
+        Assert.Throws<ArgumentException>(() => sbc.LoadRom(new byte[0x4000], 0xC000));
+    }
+
+    [Fact]
+    public void RamFillsTheWholeMapApartFromIoAndRom()
+    {
+        var sbc = new HopperSbcV2();
+        sbc.Reset();
+        foreach (ushort a in new ushort[] { 0x0000, 0x00DF, 0x0100, 0x7FFF, 0x8000, 0xDFFF })
+        {
+            sbc.Write(a, 0x5A);
+            Assert.Equal(0x5A, sbc.Read(a));
+        }
+        sbc.Write(0x00E5, 0x77);                                     // the CF's LBA 2 register, not RAM
+        Assert.Equal(0x77, sbc.Card.Lba2);
+        Assert.Equal(0, sbc.PeekRam(0x00E5));
+    }
+
+    [Fact]
+    public void RomIsReadAtResetAndWritesGoToTheRamUnderneath()
+    {
+        var sbc = Boot(new byte[] { 0xDB });
+        Assert.True(sbc.RomEnabled);
+        Assert.Equal(0xDB, sbc.Read(0xE000));
+        sbc.Write(0xE000, 0x42);
+        Assert.Equal(0xDB, sbc.Read(0xE000));                        // still the ROM
+        Assert.Equal(0x42, sbc.PeekRam(0xE000));                     // the RAM took the write
+    }
+
+    [Fact]
+    public void BootCopySwitchesTheRomOffAndProtectsTheCopy()
+    {
+        byte[] code =
+        {
+            0x64, 0x10,             // E000 STZ $10
+            0xA9, 0xE0, 0x85, 0x11, // E002 LDA #$E0 : STA $11
+            0xA0, 0x00,             // E006 LDY #0
+            0xB1, 0x10,             // E008 LDA ($10),Y
+            0x91, 0x10,             // E00A STA ($10),Y
+            0xC8,                   // E00C INY
+            0xD0, 0xF9,             // E00D BNE $E008
+            0xE6, 0x11,             // E00F INC $11
+            0xD0, 0xF5,             // E011 BNE $E008
+            0xA9, 0x80,             // E013 LDA #$80
+            0x85, 0xF0,             // E015 STA ORB    PB7 latch high
+            0x85, 0xF2,             // E017 STA DDRB   PB7 an output: ROM off
+            0xEE, 0x00, 0xF0,       // E019 INC $F000  (write-protected: no change)
+            0xDB,                   // E01C STP
+        };
+        var sbc = Boot(code);
+        sbc.Rom[0x1000] = 0x33;                                      // 0xF000
+        Assert.Equal(RunResult.Stopped, sbc.RunCycles(2_000_000));
+        Assert.False(sbc.RomEnabled);
+        Assert.Equal(0x33, sbc.Read(0xF000));
+        Assert.Equal(0x33, sbc.PeekRam(0xF000));
+        Assert.Equal(sbc.Rom, Enumerable.Range(0xE000, 0x2000).Select(a => sbc.PeekRam((ushort)a)));
+
+        sbc.Rom[0x1000] = 0x44;                                      // reset brings the ROM back
+        sbc.Reset();
+        Assert.True(sbc.RomEnabled);
+        Assert.Equal(0x44, sbc.Read(0xF000));
+    }
+
+    [Fact]
+    public void Pb7DrivenLowKeepsTheRom()
+    {
+        var sbc = Boot(new byte[] { 0xA9, 0x80, 0x85, 0xF2, 0xDB });  // PB7 an output, latch low
+        sbc.RunCycles(100);
+        Assert.True(sbc.RomEnabled);
+    }
+
+    [Theory]
+    [InlineData(14_000_000, 0xA5, 0xE0, 3 + 6)]   // LDA zp from the CF: 6 waits
+    [InlineData(14_000_000, 0xA5, 0xE8, 3 + 1)]   // the UART: 1
+    [InlineData(14_000_000, 0xA5, 0xF0, 3 + 1)]   // the VIA: 1
+    [InlineData(14_000_000, 0xA5, 0x80, 3)]       // RAM: none
+    [InlineData(8_000_000, 0xA5, 0xE0, 3 + 3)]
+    [InlineData(8_000_000, 0xA5, 0xE8, 3 + 1)]
+    [InlineData(8_000_000, 0xA5, 0xF0, 3)]
+    public void WaitStatesPerAccess(long clockHz, byte opcode, byte operand, int expected)
+    {
+        var sbc = new HopperSbcV2(clockHz);
+        sbc.LoadRam(new byte[] { opcode, operand }, 0x0200);
+        sbc.Reset();
+        sbc.Cpu.PC = 0x0200;
+        Assert.Equal(expected, sbc.Step());
+    }
+
+    [Theory]
+    [InlineData(14_000_000, 2 + 2)]
+    [InlineData(8_000_000, 2 + 1)]
+    public void FetchingFromRomWaits(long clockHz, int expected)
+    {
+        var sbc = Boot(new byte[] { 0xEA, 0xDB }, clockHz);           // NOP from the ROM: one waited fetch
+        long before = sbc.Cycles;
+        Assert.Equal(expected, sbc.Step());
+        Assert.Equal(before + expected, sbc.Cycles);
+    }
+
+    [Fact]
+    public void WaitsAreCountedInTheCyclesAndTheDevicesSeeThem()
+    {
+        var sbc = new HopperSbcV2();
+        sbc.LoadRam(new byte[] { 0xA5, 0xE7, 0xA5, 0xE7 }, 0x0200);  // LDA CF status, twice
+        sbc.Reset();
+        sbc.Cpu.PC = 0x0200;
+        long start = sbc.Cycles, waits = sbc.WaitCycles;
+        sbc.Step();
+        sbc.Step();
+        Assert.Equal(12, sbc.WaitCycles - waits);
+        Assert.Equal(18, sbc.Cycles - start);
+        Assert.Equal(TimeSpan.FromSeconds(sbc.Cycles / 14e6), sbc.ElapsedTime);
+    }
+
+    [Fact]
+    public void ChangedWaitStatesApply()
+    {
+        var sbc = new HopperSbcV2 { Waits = WaitStates.None };
+        sbc.LoadRam(new byte[] { 0xA5, 0xE0 }, 0x0200);
+        sbc.Reset();
+        sbc.Cpu.PC = 0x0200;
+        Assert.Equal(3, sbc.Step());
+    }
+
+    [Fact]
+    public void CardDetectOnPb6()
+    {
+        var sbc = new HopperSbcV2();
+        sbc.Reset();
+        Assert.Equal(0, sbc.Read(0x00F0) & HopperSbcV2.CardDetectPin);
+        sbc.CardInserted = false;
+        Assert.Equal(HopperSbcV2.CardDetectPin, sbc.Read(0x00F0) & HopperSbcV2.CardDetectPin);
+        Assert.Equal(0, sbc.Read(0x00F0) & HopperSbcV2.RomOffPin);   // the pull-down
+    }
+
+    [Fact]
+    public void WithoutACardTheRegistersReadFF()
+    {
+        var sbc = new HopperSbcV2(cardSectors: 16) { CardInserted = false };
+        sbc.Reset();
+        Assert.Equal(0xFF, sbc.Read(0x00E7));
+        Assert.Equal(0xFF, sbc.Peek(0x00E7));
+        sbc.Write(0x00E3, 5);
+        Assert.Equal(1, sbc.Card.Lba0);                              // the write went nowhere
+        sbc.CardInserted = true;
+        Assert.Equal(CompactFlash.StatusReady | CompactFlash.StatusSeek, sbc.Read(0x00E7));
+    }
+
+    [Fact]
+    public void UartPrintsThroughTheBoard()
+    {
+        byte[] code =
+        {
+            0xA9, 0x80, 0x85, 0xEB, // E000 LCR = DLAB
+            0xA9, 0x04, 0x85, 0xE8, // E004 DLL = 4
+            0x64, 0xE9,             // E008 DLM = 0
+            0xA9, 0x03, 0x85, 0xEB, // E00A LCR = 8N1
+            0xA9, 0x07, 0x85, 0xEA, // E00E FCR = FIFOs on, cleared
+            0xA9, (byte)'O', 0x85, 0xE8, // E012 THR = 'O'
+            0xA9, (byte)'K', 0x85, 0xE8, // E016 THR = 'K'
+            0xA5, 0xED,             // E01A LDA LSR
+            0x29, 0x40,             // E01C AND #TEMT
+            0xF0, 0xFA,             // E01E BEQ $E01A
+            0xDB,                   // E020 STP
+        };
+        var sbc = Boot(code);
+        var output = new StringBuilder();
+        sbc.Transmitted += b => output.Append((char)b);
+        Assert.Equal(RunResult.Stopped, sbc.RunCycles(100_000));
+        Assert.Equal("OK", output.ToString());
+        Assert.InRange(sbc.Cycles, 2 * 1215, 4 * 1215);              // two characters at 115200
+    }
+
+    [Fact]
+    public void UartAndViaShareTheIrqLine()
+    {
+        byte[] code =
+        {
+            0xA9, 0x80, 0x85, 0xEB, 0xA9, 0x04, 0x85, 0xE8, 0x64, 0xE9, 0xA9, 0x03, 0x85, 0xEB, // 115200 8N1
+            0xA9, 0x22, 0x85, 0xEC, // E00E MCR = RTS + auto flow
+            0xA9, 0x01, 0x85, 0xE9, // E012 IER = received data
+            0x58,                   // E016 CLI
+            0xCB,                   // E017 WAI
+            0x80, 0xFD,             // E018 BRA $E017
+            0x48,                   // E01A ISR: PHA
+            0xA5, 0xE8,             // E01B LDA RBR
+            0x85, 0xE8,             // E01D STA THR  echo
+            0x68,                   // E01F PLA
+            0x40,                   // E020 RTI
+        };
+        var sbc = Boot(code, irq: 0xE01A);
+        var output = new StringBuilder();
+        sbc.Transmitted += b => output.Append((char)b);
+        sbc.Receive("hi");
+        sbc.RunCycles(20_000);
+        Assert.Equal("hi", output.ToString());
+        Assert.Equal(0, sbc.Serial.PendingCount);
+    }
+
+    [Fact]
+    public void CardSectorThroughTheBoard()
+    {
+        var sbc = new HopperSbcV2(cardSectors: 16);
+        sbc.Reset();
+        for (int i = 0; i < 512; i++) sbc.Card.Image[3 * 512 + i] = (byte)(i * 3);
+        sbc.Write(0x00E1, 0x01);
+        sbc.Write(0x00E7, CompactFlash.CmdSetFeatures);
+        sbc.Write(0x00E2, 1);
+        sbc.Write(0x00E3, 3);
+        sbc.Write(0x00E4, 0);
+        sbc.Write(0x00E5, 0);
+        sbc.Write(0x00E6, 0xE0);
+        sbc.Write(0x00E7, CompactFlash.CmdReadSectors);
+        Assert.Equal(CompactFlash.StatusDrq, sbc.Peek(0x00E7) & CompactFlash.StatusDrq);
+        Assert.Equal(0xFF, sbc.Peek(0x00E0));                         // peeking data does not move the transfer
+        for (int i = 0; i < 512; i++) Assert.Equal((byte)(i * 3), sbc.Read(0x00E0));
+    }
+
+    [Fact]
+    public void PowerCycleClearsRamAndKeepsRomAndCard()
+    {
+        var sbc = Boot(new byte[] { 0xDB });
+        sbc.Write(0x1234, 0x99);
+        sbc.Card.Image[100] = 0x55;
+        sbc.PowerCycle();
+        Assert.Equal(0, sbc.Read(0x1234));
+        Assert.Equal(0xDB, sbc.Read(0xE000));
+        Assert.Equal(0x55, sbc.Card.Image[100]);
+    }
+
+    [Fact]
+    public void PokeWritesWhatTheDebuggerSees()
+    {
+        var sbc = Boot(new byte[] { 0xDB });
+        sbc.Poke(0xE100, 0x12);
+        Assert.Equal(0x12, sbc.Rom[0x100]);
+        sbc.Poke(0x0300, 0x34);
+        Assert.Equal(0x34, sbc.Peek(0x0300));
+    }
+}

@@ -7,7 +7,43 @@ public sealed class AssemblerOptions
     /// The symbols the Hopper toolchain defines for the Hopper 6502 SBC
     /// (from its <c>Configuration.options</c>).
     /// </summary>
-    public static readonly string[] HopperSbcDefines = { "CPU_8MHZ", "ZEROPAGE_IO", "W65C22_VIA", "ACIA_6850" };
+    public static readonly string[] HopperSbcDefines = { "CPU_8MHZ", "W65C22_VIA", "ACIA_6850" };
+
+    /// <summary>The symbols for the Hopper 6502 SBC v2 at 14 MHz (Docs/Research/NextBoard.md).</summary>
+    public static readonly string[] HopperSbcV2Defines = { "CPU_14MHZ", "W65C22_VIA", "UART_16C550" };
+
+    /// <summary>
+    /// The original Hopper BIOS's symbol for I/O in zero page. Every Hopper 6502 SBC has its I/O in
+    /// zero page, so the living sources (BIOS/, Applets/, Interface/) do not test it; the frozen copies
+    /// of the original in tests/TestData still do, and get it predefined (see <see cref="FrozenCopySymbols"/>).
+    /// </summary>
+    public const string OriginalZeroPageIo = "ZEROPAGE_IO";
+
+    /// <summary>
+    /// When true (the default) a program under a tests/TestData folder (the frozen copies of the
+    /// original Hopper BIOS and applets) is assembled with <see cref="OriginalZeroPageIo"/> defined too.
+    /// </summary>
+    public bool FrozenCopySymbols { get; set; } = true;
+
+    /// <summary>True for a path inside a tests/TestData folder.</summary>
+    public static bool IsFrozenCopy(string path)
+    {
+        string full = Path.GetFullPath(path).Replace('\\', '/');
+        return full.Contains("/tests/TestData/", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// The symbols for a board: version 1 (today's board, 8 MHz) gives <see cref="HopperSbcDefines"/>;
+    /// version 2 gives <see cref="HopperSbcV2Defines"/>, with <c>CPU_8MHZ</c> instead of <c>CPU_14MHZ</c>
+    /// at the 8 MHz bring-up clock.
+    /// </summary>
+    public static string[] HopperSbcDefinesFor(int boardVersion, long clockHz = 14_000_000)
+    {
+        if (boardVersion != 2) return (string[])HopperSbcDefines.Clone();
+        var defines = (string[])HopperSbcV2Defines.Clone();
+        if (clockHz <= 8_000_000) defines[0] = "CPU_8MHZ";
+        return defines;
+    }
 
     /// <summary>Symbols defined before the program is read. Defaults to <see cref="HopperSbcDefines"/>.</summary>
     public List<string> Defines { get; set; } = new(HopperSbcDefines);
@@ -32,7 +68,10 @@ public static class Assembler
         var result = new AssemblyResult();
         var messages = result.Messages;
 
-        var pre = new Preprocessor(options.Defines, messages, options.ReadFile);
+        var predefined = options.Defines;
+        if (options.FrozenCopySymbols && AssemblerOptions.IsFrozenCopy(path) && !predefined.Contains(AssemblerOptions.OriginalZeroPageIo))
+            predefined = new List<string>(predefined) { AssemblerOptions.OriginalZeroPageIo };
+        var pre = new Preprocessor(predefined, messages, options.ReadFile);
         pre.Process(path);
         foreach (var d in pre.Defines) result.Defines.Add(d);
         foreach (var f in pre.Files)

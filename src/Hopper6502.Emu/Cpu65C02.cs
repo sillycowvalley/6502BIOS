@@ -93,6 +93,9 @@ public sealed class Cpu65C02
     /// <summary>Total cycles executed since the CPU was created.</summary>
     public long Cycles { get; private set; }
 
+    /// <summary>Adds cycles the CPU spent held by RDY: the wait states a board inserts for slow devices.</summary>
+    public void AddWaitCycles(int cycles) => Cycles += cycles;
+
     /// <summary>True after STP: only a reset restarts the CPU.</summary>
     public bool Stopped { get; private set; }
 

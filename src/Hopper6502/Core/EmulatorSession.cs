@@ -10,16 +10,17 @@ public enum StopReason { None, Breakpoint, Step, BreakAll, RunToCursor, Halted }
 public readonly record struct CpuSnapshot(byte A, byte X, byte Y, byte SP, ushort PC, byte P, long Cycles, bool Stopped, bool Waiting);
 
 /// <summary>
-/// The IDE's handle on the emulated Hopper 6502 SBC: the one place the app touches
-/// <see cref="HopperSbc"/>, so changes to the emulator's API stay here. Runs the board on its own
-/// thread at 8 MHz (throttled to real time) or at full speed, stops at breakpoints and at the end
+/// The IDE's handle on the emulated Hopper 6502 SBC (v1 or v2): the one place the app touches
+/// the board (<see cref="HopperSbc"/>, <see cref="HopperSbcV2"/>), so changes to the emulator's API
+/// stay here. Runs the board on its own thread at its clock (throttled to real time) or at full speed, stops at breakpoints and at the end
 /// of source-level steps, passes serial bytes both ways, and lets the UI read registers and
 /// memory. UI-free: the app polls <see cref="Running"/>, <see cref="StopCount"/> and
 /// <see cref="TakeOutput"/> from a timer.
 /// </summary>
 public sealed class EmulatorSession : IDisposable
 {
-    private readonly HopperSbc board;
+    private readonly HopperBoard board;
+    private int cardSectorsWrittenAtLoad;
     private readonly object gate = new();
     private readonly Thread thread;
     private readonly AutoResetEvent wake = new(false);
@@ -37,18 +38,50 @@ public sealed class EmulatorSession : IDisposable
     private double rateSeconds;
     private bool fullSpeed;
 
-    /// <summary>A new machine with 32, 48 or 56 KB of RAM, held in reset until loaded and started.</summary>
-    public EmulatorSession(int ramKilobytes = 32)
+    /// <summary>A new v1 machine with 32, 48 or 56 KB of RAM, held in reset until loaded and started.</summary>
+    public EmulatorSession(int ramKilobytes = 32) : this(BoardModel.V1, ramKilobytes) { }
+
+    /// <summary>
+    /// A new machine, held in reset until loaded and started: v1 with 32, 48 or 56 KB of RAM at 8 MHz,
+    /// or v2 at <paramref name="clockHz"/> (14 MHz when 0) with a blank 32 MB card.
+    /// </summary>
+    public EmulatorSession(BoardModel model, int ramKilobytes = 32, long clockHz = 0)
     {
-        board = new HopperSbc(ramKilobytes);
+        board = model == BoardModel.V2
+            ? new HopperSbcV2(clockHz > 0 ? clockHz : HopperSbcV2.FastClockHz)
+            : new HopperSbc(ramKilobytes, clockHz > 0 ? clockHz : 8_000_000);
         board.BufferOutput = true;
         thread = new Thread(Loop) { IsBackground = true, Name = "Hopper 6502 emulator" };
         thread.Start();
         clock.Start();
     }
 
-    /// <summary>The CPU clock the board runs at in real time (8 MHz).</summary>
+    /// <summary>The CPU clock the board runs at in real time (8 MHz on v1; 14 or 8 MHz on v2).</summary>
     public long ClockHz => board.ClockHz;
+
+    /// <summary>Which board this is.</summary>
+    public BoardModel Model => board.Model;
+
+    /// <summary>The board's name ("Hopper 6502 SBC v2").</summary>
+    public string BoardName => board.Name;
+
+    /// <summary>True on v1: the file system is on the 24AA512 EEPROM.</summary>
+    public bool HasEeprom => board is HopperSbc;
+
+    /// <summary>True on v2: the disk is a CompactFlash card.</summary>
+    public bool HasCard => board is HopperSbcV2;
+
+    /// <summary>The serial line speed the board's firmware runs (57600 on v1, 115200 on v2).</summary>
+    public int BaudRate => board is HopperSbcV2 ? HopperSbcV2.BaudRate : HopperSbc.BaudRate;
+
+    /// <summary>Wait cycles the board has added (v2's slow devices; 0 on v1).</summary>
+    public long WaitCycles
+    {
+        get
+        {
+            lock (gate) return board.WaitCycles;
+        }
+    }
 
     /// <summary>The first ROM address for this RAM size.</summary>
     public int RomStart => board.RomStart;
@@ -62,7 +95,7 @@ public sealed class EmulatorSession : IDisposable
     /// <summary>Why the machine last stopped.</summary>
     public StopReason LastStop { get; private set; }
 
-    /// <summary>Runs as fast as the host can rather than at 8 MHz.</summary>
+    /// <summary>Runs as fast as the host can rather than at the board's clock.</summary>
     public bool FullSpeed
     {
         get => fullSpeed;
@@ -76,7 +109,7 @@ public sealed class EmulatorSession : IDisposable
         }
     }
 
-    /// <summary>The emulated clock rate over the last moment, in MHz (about 8 at real speed).</summary>
+    /// <summary>The emulated clock rate over the last moment, in MHz (about the board's clock at real speed).</summary>
     public double MegaHertz { get; private set; }
 
     // ---- Loading ----
@@ -87,60 +120,127 @@ public sealed class EmulatorSession : IDisposable
         lock (gate) board.LoadRom(image, (ushort)origin);
     }
 
-    /// <summary>Loads the EEPROM from a file (a missing file leaves it erased, 0xFF).</summary>
+    /// <summary>Loads the EEPROM from a file (a missing file leaves it erased, 0xFF). Nothing on v2.</summary>
     public void LoadEeprom(string path)
     {
         lock (gate)
         {
-            board.Eeprom.Erase();
-            if (File.Exists(path)) board.LoadEeprom(path);
+            if (board is not HopperSbc v1) return;
+            v1.Eeprom.Erase();
+            if (File.Exists(path)) v1.LoadEeprom(path);
         }
     }
 
-    /// <summary>Writes the EEPROM to a file, making its folder if needed.</summary>
+    /// <summary>Writes the EEPROM to a file, making its folder if needed. Nothing on v2.</summary>
     public void SaveEeprom(string path)
     {
         lock (gate)
         {
-            string? folder = Path.GetDirectoryName(Path.GetFullPath(path));
-            if (!string.IsNullOrEmpty(folder)) Directory.CreateDirectory(folder);
-            board.SaveEeprom(path);
+            if (board is not HopperSbc v1) return;
+            MakeFolderFor(path);
+            v1.SaveEeprom(path);
         }
     }
 
-    /// <summary>A copy of the EEPROM's 64 KB now.</summary>
-    public byte[] EepromSnapshot()
+    private static void MakeFolderFor(string path)
     {
-        lock (gate) return (byte[])board.Eeprom.Data.Clone();
+        string? folder = Path.GetDirectoryName(Path.GetFullPath(path));
+        if (!string.IsNullOrEmpty(folder)) Directory.CreateDirectory(folder);
     }
 
-    /// <summary>True when every byte of the EEPROM is 0xFF (never formatted).</summary>
+    /// <summary>A copy of the EEPROM's 64 KB now (v1 only).</summary>
+    public byte[] EepromSnapshot()
+    {
+        lock (gate) return (byte[])V1().Eeprom.Data.Clone();
+    }
+
+    /// <summary>True when every byte of the EEPROM is 0xFF (never formatted). False on v2.</summary>
     public bool EepromIsBlank
     {
         get
         {
-            lock (gate) return board.Eeprom.Data.All(b => b == 0xFF);
+            lock (gate) return board is HopperSbc v1 && v1.Eeprom.Data.All(b => b == 0xFF);
         }
     }
 
-    /// <summary>Erases the EEPROM (all 0xFF): the BIOS then reports it unformatted.</summary>
+    /// <summary>Erases the EEPROM (all 0xFF): the BIOS then reports it unformatted. Nothing on v2.</summary>
     public void EraseEeprom()
     {
-        lock (gate) board.Eeprom.Erase();
+        lock (gate)
+        {
+            if (board is HopperSbc v1) v1.Eeprom.Erase();
+        }
     }
 
-    /// <summary>Presses the reset button: CPU, ACIA and VIA reset; RAM, ROM and EEPROM are kept.</summary>
+    private HopperSbc V1() => board as HopperSbc ?? throw new InvalidOperationException("The v2 board has no EEPROM.");
+
+    /// <summary>Loads the CompactFlash card from an image file (a missing file leaves the blank 32 MB card). Nothing on v1.</summary>
+    public void LoadCard(string path)
+    {
+        lock (gate)
+        {
+            if (board is not HopperSbcV2 v2) return;
+            if (File.Exists(path)) v2.LoadCard(path);
+            cardSectorsWrittenAtLoad = v2.Card.SectorsWritten;
+        }
+    }
+
+    /// <summary>
+    /// Writes the card to its image file, making its folder if needed, when the card was written
+    /// or the file is missing. Nothing on v1. Returns true when it wrote the file.
+    /// </summary>
+    public bool SaveCard(string path)
+    {
+        lock (gate)
+        {
+            if (board is not HopperSbcV2 v2) return false;
+            if (v2.Card.SectorsWritten == cardSectorsWrittenAtLoad && File.Exists(path)) return false;
+            MakeFolderFor(path);
+            v2.SaveCard(path);
+            cardSectorsWrittenAtLoad = v2.Card.SectorsWritten;
+            return true;
+        }
+    }
+
+    /// <summary>The card's size in sectors of 512 bytes (0 on v1).</summary>
+    public int CardSectors
+    {
+        get
+        {
+            lock (gate) return board is HopperSbcV2 v2 ? v2.Card.Sectors : 0;
+        }
+    }
+
+    /// <summary>A copy of a card sector (v2 only).</summary>
+    public byte[] ReadCardSector(int sector)
+    {
+        lock (gate)
+        {
+            var v2 = board as HopperSbcV2 ?? throw new InvalidOperationException("The v1 board has no CompactFlash card.");
+            return v2.Card.Image.AsSpan(sector * CompactFlash.SectorSize, CompactFlash.SectorSize).ToArray();
+        }
+    }
+
+    /// <summary>Writes a blank card image file (all zero) of a number of sectors (32 MB by default).</summary>
+    public static void CreateCardImage(string path, int sectors = 65536)
+    {
+        MakeFolderFor(path);
+        using var file = new FileStream(path, FileMode.Create, FileAccess.Write);
+        file.SetLength((long)sectors * CompactFlash.SectorSize);
+    }
+
+    /// <summary>Presses the reset button: CPU, serial port and VIA (and the card) reset; RAM, ROM and the disk are kept.</summary>
     public void Reset()
     {
         lock (gate)
         {
-            board.Acia.ClearReceiveQueue();
+            board.Serial.ClearReceiveQueue();
             board.Reset();
             ResetThrottle();
         }
     }
 
-    /// <summary>Switches the board off and on: RAM cleared, CPU and devices reset; ROM and EEPROM kept.</summary>
+    /// <summary>Switches the board off and on: RAM cleared, CPU and devices reset; ROM and the disk kept.</summary>
     public void PowerCycle()
     {
         lock (gate)
@@ -155,16 +255,19 @@ public sealed class EmulatorSession : IDisposable
 
     // ---- Serial ----
 
-    /// <summary>Sends bytes to the board's serial port, as typed or pasted. The ACIA takes them at 57600 baud and honours XOFF.</summary>
-    public void Send(IEnumerable<byte> bytes) => board.Acia.Receive(bytes);
+    /// <summary>
+    /// Sends bytes to the board's serial port, as typed or pasted: the ACIA (v1) takes them at 57600 baud
+    /// and honours XOFF; the 16550 (v2) at its line rate, honouring RTS and XOFF.
+    /// </summary>
+    public void Send(IEnumerable<byte> bytes) => board.Receive(bytes);
 
     public void Send(string text) => board.Receive(text);
 
     /// <summary>Bytes the host has sent that the firmware has not read yet.</summary>
-    public int PendingInput => board.Acia.PendingCount;
+    public int PendingInput => board.Serial.PendingCount;
 
-    /// <summary>True while the firmware has sent XOFF.</summary>
-    public bool InputPaused => board.Acia.StoppedByXoff;
+    /// <summary>True while the firmware has asked the host to wait (XOFF, or RTS off on v2).</summary>
+    public bool InputPaused => board.Serial.InputPaused;
 
     /// <summary>Takes the bytes the firmware has sent since the last call.</summary>
     public List<byte> TakeOutput()
