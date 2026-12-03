@@ -69,7 +69,7 @@ flowchart LR
 | U6 | GAL22V10D-7LP `HSBC2_STB` | Wait counter, RDY, strobes, VIA select, `/IRQ` |
 | U7 | W65C22S6TPG-14 | VIA: GPIO, I2C, 1 ms timer, ROM switch |
 | U8 | TL16C550CN | UART |
-| U9 | DS1813-5 (TO-92) | Reset ([DS1813 grade](#ds1813-5-or--15)) |
+| U9 | DS1813-15 (TO-92) | Reset ([DS1813 grade](#ds1813-5-or--15)) |
 | X1 | 14 MHz can (DIP-14 or DIP-8 combo footprint, socketed) | The clock (`OSC`), to PHI2 through J3 |
 | J3 | 3-pin jumper | Clock: shunt on 1-2 = the can, on 2-3 = the external clock |
 | H12 | 1 x 2 | External clock in (`EXTCLK`, GND): a twisted pair from the Teensy adapter |
@@ -344,10 +344,11 @@ TTLSim's GAL22V10 model against its equations: 0 mismatches.
 
 The W65C02S at 14 MHz and the GAL22V10D-7LP are rated at 5 V +/- 5 % (4.75 V minimum).
 
-- **-5 (recommended, captured):** holds the board in reset before the supply leaves the parts'
-  rating. Today's board runs on USB with a -5.
-- **-15:** works on a good 5 V supply, but between 4.24 V and 4.75 V the CPU and GALs run out of
-  their rating without a reset. Fine for bring-up at 8 MHz with the -15s in hand.
+- **-15 (fitted, captured):** the board runs from a USB port or the FTDI cable, and a port under
+  load can sit between 4.50 and 4.75 V, where a -5 would hold the board in reset. Between 4.24 V
+  and 4.75 V the CPU and GALs run outside their rating without a reset.
+- **-5:** holds the board in reset before the supply leaves the parts' rating; for a supply
+  known to stay above 4.75 V.
 
 Same footprint and pins: only the value changes. Trip figures are from memory of the Analog
 Devices sheet, which could not be fetched here (open issue 1).
@@ -374,14 +375,13 @@ jumpers' ends), to TTLSim's `PCB_LAYOUT_GUIDELINES.md`.
 | **South** | the buttons (reset, NMI, user) and the LEDs (power, user, CF) |
 | **ICs** | every one at rotation 0, notch west, each decoupler at its VCC pin (the CPU's is pin 8, south row; the VIA's pin 20, south-east corner) |
 | **Checks** | layout check clean; two-layer check clean (pours, rules, stitching vias) |
+| **Header pins** | every pin of H8 (bus monitor), H1 (FTDI), H2 (I2C) and the ports H3, H4, H5 named on the silk beside it (the net it carries) |
 | **CPU escape** | no stitching vias between the CPU and the RAM row, at the CPU's west end, or between the CPU and H8: A0-A11 leave the CPU's south row and run round it to H8 |
 | **Routing load** | 4.90 m/dm2 (spanning trees 12.1 m) |
 | **Route** | Freerouting, from `HopperSBCv2.dsn`, its session `HopperSBCv2.ses` written into the board: the 82 signal nets at 0.254 mm; VCC, GND and the 5 V legs at 1.0 mm (one VCC segment necked to 0.75 mm) on 1.0 mm vias; 2,058 segments, 13.0 m of track, 149 router vias; the stitching vias kept, the route clear of them |
 | **Pour islands** | the rebuilt pours left three GND patches joined to the rest by nothing but stitching vias (west of the RAM row, by the CPU's address escape; two below U4); their 4 vias are taken out, 199 left (the rule asks 124), so the rebuilt pours drop the patches |
 | **Checks** | routed check clean: every net but GND joined by its own copper, VCC among them; nothing under 0.152 mm; two-layer check clean; EasyEDA's DRC clean with the pours rebuilt |
 
-The FTDI and OLED headers stand on east and west edges, so their pin names are not on the silk:
-the pass prints pin names below a horizontal strip only.
 
 ## Open issues
 
