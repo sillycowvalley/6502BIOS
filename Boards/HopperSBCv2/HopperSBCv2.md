@@ -376,7 +376,8 @@ jumpers' ends), to TTLSim's `PCB_LAYOUT_GUIDELINES.md`.
 | **Checks** | layout check clean; two-layer check clean (pours, rules, stitching vias) |
 | **CPU escape** | no stitching vias between the CPU and the RAM row, at the CPU's west end, or between the CPU and H8: A0-A11 leave the CPU's south row and run round it to H8 |
 | **Routing load** | 4.90 m/dm2 (spanning trees 12.1 m) |
-| **Route** | Freerouting, from `HopperSBCv2.dsn`, its session `HopperSBCv2.ses` written into the board: the 82 signal nets at 0.254 mm; VCC, GND and the 5 V legs at 1.0 mm (one VCC segment necked to 0.75 mm) on 1.0 mm vias; 2,058 segments, 13.0 m of track, 149 router vias; the 203 stitching vias kept, the route clear of them |
+| **Route** | Freerouting, from `HopperSBCv2.dsn`, its session `HopperSBCv2.ses` written into the board: the 82 signal nets at 0.254 mm; VCC, GND and the 5 V legs at 1.0 mm (one VCC segment necked to 0.75 mm) on 1.0 mm vias; 2,058 segments, 13.0 m of track, 149 router vias; the stitching vias kept, the route clear of them |
+| **Pour islands** | the rebuilt pours left three GND patches joined to the rest by nothing but stitching vias (west of the RAM row, by the CPU's address escape; two below U4); their 4 vias are taken out, 199 left (the rule asks 124), so the rebuilt pours drop the patches |
 | **Checks** | routed check clean: every net but GND joined by its own copper, VCC among them (GND is the pours' and DRC's); nothing under 0.152 mm; two-layer check clean |
 
 The FTDI and OLED headers stand on east and west edges, so their pin names are not on the silk:
