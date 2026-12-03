@@ -308,7 +308,7 @@ PinMode              0x26  ; In: A=pin(0-15), Y=mode(0=IN,1=OUT) | Out: None
 PinRead              0x27  ; In: A=pin(0-15) | Out: A=value(0/1), Z=LOW
 PinWrite             0x28  ; In: A=pin(0-15), Y=value(0/1) | Out: None
 
-; Float Math (IEEE 754 single precision, requires HASFLOAT)
+; Float Math (IEEE 754 single precision)
 FloatAdd             0x29  ; In: ZP.NEXT, ZP.TOP(IEEE754) | Out: ZP.NEXT=NEXT+TOP
 FloatSub             0x2A  ; In: ZP.NEXT, ZP.TOP(IEEE754) | Out: ZP.NEXT=NEXT-TOP
 FloatMul             0x2B  ; In: ZP.NEXT, ZP.TOP(IEEE754) | Out: ZP.NEXT=NEXT*TOP

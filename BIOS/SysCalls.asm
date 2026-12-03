@@ -9,7 +9,6 @@ unit SysCalls
     const byte callCount = 0x38;
 
     // handler for each call ID, in ID order (Docs/API.md)
-#ifdef HASFLOAT
     const uint[] handlers = {
         Heap.Allocate, Heap.Free, Heap.Available, Heap.Maximum,                     // 0x00
         File.Exists, File.Delete, File.Dir, File.StartSave, File.AppendStream,      // 0x04
@@ -25,23 +24,6 @@ unit SysCalls
         CFile.Open, CFile.Close, CFile.GetC, CFile.Read, CFile.PutC, CFile.Write,   // 0x30
         Args.Count, Args.Get                                                        // 0x36
     };
-#else
-    const uint[] handlers = {
-        Heap.Allocate, Heap.Free, Heap.Available, Heap.Maximum,                     // 0x00
-        File.Exists, File.Delete, File.Dir, File.StartSave, File.AppendStream,      // 0x04
-        File.EndSave, File.StartLoad, File.NextStream, File.Format,                 // 0x09
-        Serial.WriteChar, Serial.WaitForChar, Serial.IsAvailable, Serial.IsBreak,   // 0x0D
-        Print.String, Serial.WriteChar, Print.Hex, Print.NewLine, Print.Space,      // 0x11
-        Print.Spaces,                                                               // 0x16
-        Time.Delay, Time.Millis, Time.Seconds,                                      // 0x17
-        Long.Add, Long.Sub, Long.Mul, Long.Div, Long.Mod, Long.Print,               // 0x1A
-        Long.LT, Long.GT, Long.EQ, Long.NE, Long.LE, Long.GE,                       // 0x20
-        GPIO.PinMode, GPIO.PinRead, GPIO.PinWrite,                                  // 0x26
-        invalid, invalid, invalid, invalid, invalid, invalid, invalid,              // 0x29 (no floats)
-        CFile.Open, CFile.Close, CFile.GetC, CFile.Read, CFile.PutC, CFile.Write,   // 0x30
-        Args.Count, Args.Get                                                        // 0x36
-    };
-#endif
 
     // X = call ID, other inputs as the call needs
     SystemCallDispatcher()

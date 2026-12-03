@@ -7,9 +7,6 @@ program BIOS
     #define CPU_65C02S
     #define ROM_8K
     #define HOPPER_BIOS
-    #define HASEEPROM
-    #define CFILES
-    #define HASFLOAT
 
     uses "../Interface/ZeroPage"
     uses "../Interface/Limits"
@@ -22,9 +19,7 @@ program BIOS
     uses "Print"
     uses "Time"
     uses "Long"
-#ifdef HASFLOAT
     uses "Float"
-#endif
     uses "GPIO"
     uses "Heap"
     uses "EEPROM"
