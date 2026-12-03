@@ -127,7 +127,7 @@
         "partKind": "chip",
         "partIdentifier": "DS1813",
         "family": null,
-        "value": null,
+        "value": "DS1813-5",
         "program": null,
         "socket": null,
         "propagationDelayNs": null,
