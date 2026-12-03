@@ -1,8 +1,23 @@
-# EEPROM File System
+# File System
 
-The BIOS keeps files on the board's 24AA512 serial EEPROM (64 KB, I2C address `0x50`,
-128-byte write pages). This page describes the on-chip format; the calls that use it are in
-[API.md](API.md#file-system-eeprom).
+The BIOS keeps files in chains of sectors with an allocation table and a directory. The calls
+are in [API.md](API.md#file-system) and are the same on both boards.
+
+| | v1 board: 24AA512 EEPROM | v2 board: CompactFlash |
+|---|---|---|
+| Sector | 256 bytes | 512 bytes (the card's own) |
+| Volume | 64 KB (256 sectors) | up to 65535 sectors (32 MB); the rest of a larger card is unused |
+| Sector numbers | 8-bit | 16-bit |
+| Allocation table | 256 bytes, read into RAM | 128 KB on the card, read a sector at a time |
+| Directory entry | 16 bytes | 32 bytes |
+| Files | 32 | 256 |
+| File size | 32767 bytes | 16 MB - 1 (24-bit length) |
+| Free space when empty | 64768 bytes | 33,414,144 bytes (32 MB card) |
+| Signature | `HF1` | `HF2` |
+
+# v1: EEPROM
+
+The 24AA512 serial EEPROM: 64 KB, I2C address `0x50`, 128-byte write pages.
 
 ## Layout
 
@@ -86,3 +101,88 @@ never answers, or that does not acknowledge a byte, gives `EEPROM ERROR`.
 | `0x0A00`-`0x0AFF` | `FileDataBuffer`: the data sector being loaded or saved |
 | `0x0600`-`0x0612` | The save in progress: its name, directory entry and the first sector of the file it replaces |
 | `0x07E0`-`0x07EF` | The current filename in upper case |
+
+# v2: CompactFlash
+
+A CompactFlash card in 8-bit True IDE mode (ZP `0xE0`-`0xE7`), sectors of 512 bytes
+addressed by 16-bit LBA. `FORMAT` reads the card's size (IDENTIFY DEVICE) and uses at most
+65535 sectors.
+
+## Layout
+
+| Sector | Use |
+|--------|-----|
+| 0 | Header |
+| 1-256 | Allocation table: 2 bytes per sector, 256 entries per table sector |
+| 257-272 | Directory: 16 entries of 32 bytes per sector, 256 entries |
+| 273-volume end | File data |
+
+### Header (sector 0)
+
+| Offset | Size | Field |
+|--------|------|-------|
+| 0 | 3 | Signature `'H' 'F' '2'` |
+| 3 | 2 | Sectors in the volume (at most 65535) |
+| 5 | 2 | Free sectors (not counting a save in progress) |
+| 7 | 2 | Where to start looking for a free sector |
+| 9 | 2 | First sector of the save in progress (`0`: none) |
+| 11-511 | | Zero |
+
+Numbers are LSB first. A card without the signature is reported as `DISK NOT FORMATTED`.
+
+### Allocation table (sectors 1-256)
+
+The entry of sector *s* is bytes `2s` and `2s + 1` of the table (sector `1 + s / 256`):
+
+| Value | Meaning |
+|-------|---------|
+| `0x0000` | Free |
+| `0xFFFF` | Last sector of its file; also every sector that is not a data sector (0-272 and past the volume) |
+| other | The next sector of the file |
+
+### Directory (sectors 257-272)
+
+| Offset | Size | Field |
+|--------|------|-------|
+| 0 | 16 | Name, upper case, zero padded (1-13 characters, as on v1) |
+| 16 | 1 | Flags: bit 7 executable |
+| 17 | 2 | First sector (`0` for an empty file) |
+| 19 | 3 | Length in bytes |
+| 22 | 10 | Zero (spare) |
+
+An entry whose first name byte is `0` is unused.
+
+## How the BIOS writes
+
+The allocation table no longer fits in RAM, so a save links its chain into the table as it
+goes. On its first sector it writes the header with that sector as "save in progress".
+`FileEndSave` then writes, in this order:
+
+1. the directory entry;
+2. the header, with the new free count and no save in progress;
+3. the replaced file's chain freed in the table, then the header again (only when a file was replaced).
+
+A save that fails (disk full, the 16 MB limit, a card error), is abandoned (another
+FileStartLoad, FileStartSave, FileLoad, FileDelete, Close) or is cut off by a power failure
+leaves its sectors allocated and recorded in the header; the next file call (at boot, the
+`MEM` line) frees them and clears the record. The directory never points to a half-saved file.
+A power cut between steps 2 and 3 can leave sectors allocated to no file; `FORMAT` recovers
+them. Replacing a file needs room for the old and the new copy at once.
+
+`FileDelete` clears the directory entry, frees the chain, then writes the header.
+
+Every command waits for the card; a card still busy after about 2 s (at 14 MHz), or one that
+reports an error, gives `DISK ERROR`. Without a card (card detect on PB6 high) the BIOS
+reports `DISK NOT FOUND`.
+
+## RAM used
+
+| Address | Use |
+|---------|-----|
+| `0x0800`-`0x09FF` | `SectorBuffer`: one table, directory or header sector (a write-back cache of one sector); during a save also the first half of the sector being filled |
+| `0x0A00`-`0x0AFF` | `FileDataBuffer`: 256 bytes of data being loaded or saved (half a sector) |
+| `0x0600`-`0x0625` | The save in progress (name, directory entry, replaced file, first sector), the buffer's state, a copy of the header and the live free count |
+| `0x07E0`-`0x07EF` | The current filename in upper case |
+
+FileNextStream reads the whole sector each time and keeps the half it needs, so streaming
+reads each sector twice; FileLoad reads each sector once, straight into place.

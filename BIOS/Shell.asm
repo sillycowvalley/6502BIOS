@@ -281,7 +281,11 @@ unit Shell
             Print.AY();
             return;
         }
+#ifdef CFDISK
+        Long.Print();
+#else
         Print.Word();
+#endif
         LDA #(Messages.BytesFree % 256)
         LDY #(Messages.BytesFree / 256)
         Print.AY();
@@ -425,9 +429,31 @@ unit Shell
         loadAndRun();
     }
 
-    // STR = executable name: loads it at UserMemory, starts the heap after it and calls it.
+    // STR = executable name: loads it at UserMemory (v2: with FileLoad), starts the heap
+    // after it and calls it.
     loadAndRun()
     {
+#ifdef CFDISK
+        LDA #(Address.UserMemory % 256)
+        STA ZP.IDXL
+        LDA #(Address.UserMemory / 256)
+        STA ZP.IDXH
+        STZ ZP.ACCL                     // room: from UserMemory to the top of RAM
+        SEC
+        LDA Slots.RamTop
+        SBC #(Address.UserMemory / 256)
+        STA ZP.ACCH
+        LDA # File.DirWalkAction.FindExecutable
+        File.Load();
+        if (NC) { return; }
+        LDA ZP.ACCL
+        ORA ZP.ACCH
+        if (Z) { return; }              // an empty file: nothing to run
+        LDA ZP.ACCL
+        CMP #1                          // C set if the last page is partly used
+        LDA ZP.ACCH
+        ADC #(Address.UserMemory / 256)
+#else
         LDA # File.DirWalkAction.FindExecutable
         File.StartLoad();
         if (NC) { return; }
@@ -491,6 +517,7 @@ unit Shell
         CMP #1                          // C set if the last page is partly used
         LDA Slots.S5
         ADC #0
+#endif
         STA ZP.HEAPSTART
         Heap.Initialize();
         RMB0 ZP.FLAGS                   // Flag.Break

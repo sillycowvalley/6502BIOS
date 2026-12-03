@@ -26,7 +26,7 @@ public class FloatTests
         return bits == Bits(FlushToZero(expected));
     }
 
-    private static List<(float A, float B)> Cases()
+    internal static List<(float A, float B)> Cases()
     {
         var cases = new List<(float, float)>
         {

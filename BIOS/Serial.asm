@@ -1,7 +1,9 @@
 unit Serial
 {
-    // 6850 ACIA console: interrupt driven receive into a 256-byte ring buffer with
-    // XON/XOFF flow control, polled transmit.
+    // Console: interrupt driven receive into a 256-byte ring buffer, polled transmit.
+    // v1: 6850 ACIA with XON/XOFF flow control.
+    // v2: TL16C550C (UART_16C550) with automatic RTS/CTS: when the ring buffer is nearly full
+    // the ISR leaves bytes in the UART's FIFO, so the UART lowers RTS and the sender waits.
 
     const byte xon       = 0x11;
     const byte xoff      = 0x13;
@@ -9,6 +11,72 @@ unit Serial
     const byte highWater = 240;     // send XOFF when this many bytes are waiting
     const byte lowWater  = 64;      // send XON when fewer than this are waiting
 
+#ifdef UART_16C550
+    // UART line status bits, tested with BBR / BBS: bit 0 = data ready, bit 5 = transmit
+    // holding register empty.
+
+    // Interrupts must be disabled. 115200 baud (divisor 4 from 7.3728 MHz), 8-N-1, FIFOs on,
+    // automatic RTS/CTS, receive interrupt on.
+    Initialize()
+    {
+        STZ ZP.SerialInWritePointer
+        STZ ZP.SerialInReadPointer
+        LDA #0x80
+        STA ZP.UARTLCR              // divisor latch
+        LDA #4
+        STA ZP.UARTDATA
+        STZ ZP.UARTIER
+        LDA #0x03
+        STA ZP.UARTLCR              // 8-N-1
+        LDA #0x07
+        STA ZP.UARTFCR              // FIFOs on and cleared
+        LDA #0x23
+        STA ZP.UARTMCR              // DTR, RTS, automatic flow control
+        LDA #0x01
+        STA ZP.UARTIER              // receive interrupt
+    }
+
+    // Receive interrupt service: called by IRQ() with A and X saved. Takes every byte the
+    // FIFO holds, unless receiving is paused (Flag.XOff).
+    ISR()
+    {
+        loop
+        {
+            if (BBS2, ZP.FLAGS) { return; }    // Flag.XOff: paused, the bytes wait in the FIFO
+            if (BBR0, ZP.UARTLSR) { return; }  // data ready: nothing received
+            LDA ZP.UARTDATA
+            CMP # ctrlC
+            if (Z)
+            {
+                SMB0 ZP.FLAGS           // Flag.Break
+                continue;
+            }
+            LDX ZP.SerialInWritePointer
+            STA Address.SerialInBuffer, X
+            INX
+            STX ZP.SerialInWritePointer
+            TXA
+            SEC
+            SBC ZP.SerialInReadPointer  // bytes waiting
+            CMP # highWater
+            if (C)
+            {
+                STZ ZP.UARTIER          // pause: no receive interrupt until WaitForChar resumes
+                SMB2 ZP.FLAGS           // Flag.XOff
+            }
+        }
+    }
+
+    // A = character. Preserves A, X and Y.
+    WriteChar()
+    {
+        loop
+        {
+            if (BBS5, ZP.UARTLSR) { break; }   // transmit holding register empty
+        }
+        STA ZP.UARTDATA
+    }
+#else
     // ACIA status bits, tested with BBR / BBS: bit 0 = rdrf (receive data register full),
     // bit 1 = tdre (transmit data register empty).
 
@@ -81,6 +149,7 @@ unit Serial
         STA ZP.ACIADATA
         PLP
     }
+#endif
 
     // Out: A = next character (blocks). Returns Ctrl-C (0x03) when a break is pending,
     // and clears the break. Preserves X and Y.
@@ -107,8 +176,9 @@ unit Serial
         PHA
         if (BBS2, ZP.FLAGS)         // Flag.XOff
         {
-            // XOFF is out: send XON once the buffer has drained. Interrupts stay off from
-            // the test until XON is sent, so the ISR cannot send XOFF in between.
+            // XOFF is out (v2: receiving is paused): send XON (v2: resume) once the buffer has
+            // drained. Interrupts stay off from the test until then, so the ISR cannot pause
+            // in between.
             PHP
             SEI
             LDA ZP.SerialInWritePointer
@@ -118,8 +188,13 @@ unit Serial
             if (NC)
             {
                 RMB2 ZP.FLAGS       // Flag.XOff
+#ifdef UART_16C550
+                LDA #0x01
+                STA ZP.UARTIER          // resume: the ISR empties the FIFO, the UART raises RTS
+#else
                 LDA # xon
                 transmit();
+#endif
             }
             PLP
         }

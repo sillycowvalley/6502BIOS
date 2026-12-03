@@ -4,12 +4,20 @@ unit Messages
     const string SystemReady  = "SYSTEM READY\n";
     const string Memory       = "MEMORY ";
     const string BytesFree    = " BYTES FREE\n";
+#ifdef CFDISK
+    const string EEPROM       = "DISK ";
+#else
     const string EEPROM       = "EEPROM ";
+#endif
     const string NotFound     = "NOT FOUND\n";
     const string NotFormatted = "NOT FORMATTED\n";
     const string Prompt       = "> ";
     const string Overwrite    = "OVERWRITE (Y/N)? ";
+#ifdef CFDISK
+    const string FormatEEPROM = "FORMAT DISK (Y/N)? ";
+#else
     const string FormatEEPROM = "FORMAT EEPROM (Y/N)? ";
+#endif
     const string BadHex       = "BAD HEX\n";
     const string SendHex      = "SEND HEX:\n";
     const string Error        = "ERROR ";
@@ -20,8 +28,13 @@ unit Messages
     const string filenameTooLong   = "FILENAME TOO LONG";
     const string illegalFilename   = "ILLEGAL FILENAME";
     const string directoryFull     = "DIRECTORY FULL";
+#ifdef CFDISK
+    const string eepromFull        = "DISK FULL";
+    const string eepromError       = "DISK ERROR";
+#else
     const string eepromFull        = "EEPROM FULL";
     const string eepromError       = "EEPROM ERROR";
+#endif
     const string outOfMemory       = "OUT OF MEMORY";
     const string heapCorrupt       = "HEAP CORRUPT";
     const string divisionByZero    = "DIVISION BY ZERO";
