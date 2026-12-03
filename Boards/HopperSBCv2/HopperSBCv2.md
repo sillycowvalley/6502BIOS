@@ -368,12 +368,17 @@ jumpers' ends), to TTLSim's `PCB_LAYOUT_GUIDELINES.md`.
 | | |
 |---|---|
 | **Size** | 160 x 155 mm, two layers, M3 holes 4.5 mm in from each corner |
-| **West** | CF adapter (H6, south), port A (H3), port B (H4), handshake (H5), OLED / I2C (H2, north) |
+| **North** | bus monitor (H8), external clock (H12, J3, U10), beside the CPU row |
+| **West** | CF adapter (H6, north), port A (H3), port B (H4), handshake (H5), OLED / I2C (H2, south) |
 | **East** | USB-B (H7), FTDI (H1), the power jumper J2 and the bulk caps |
-| **South** | bus monitor (H8), external clock (H12, J3, U10) |
-| **ICs** | every one at rotation 0, notch west, each decoupler at its VCC pin |
-| **Checks** | layout check clean; two-layer check clean (pours, rules, 226 stitching vias) |
-| **Routing load** | 4.78 m/dm2 (spanning trees 11.8 m): EasyEDA's router should finish it |
+| **South** | the buttons (reset, NMI, user) and the LEDs (power, user, CF) |
+| **ICs** | every one at rotation 0, notch west, each decoupler at its VCC pin (the CPU's is pin 8, south row; the VIA's pin 20, south-east corner) |
+| **Checks** | layout check clean; two-layer check clean (pours, rules, stitching vias) |
+| **CPU escape** | no stitching vias between the CPU and the RAM row, at the CPU's west end, or between the CPU and H8: A0-A11 leave the CPU's south row and run round it to H8 |
+| **Routing load** | 4.90 m/dm2 (spanning trees 12.1 m) |
+| **Route** | Freerouting, from `HopperSBCv2.dsn`, its session `HopperSBCv2.ses` written into the board: the 82 signal nets at 0.254 mm; VCC, GND and the 5 V legs at 1.0 mm (one VCC segment necked to 0.75 mm) on 1.0 mm vias; 2,058 segments, 13.0 m of track, 149 router vias; the stitching vias kept, the route clear of them |
+| **Pour islands** | the rebuilt pours left three GND patches joined to the rest by nothing but stitching vias (west of the RAM row, by the CPU's address escape; two below U4); their 4 vias are taken out, 199 left (the rule asks 124), so the rebuilt pours drop the patches |
+| **Checks** | routed check clean: every net but GND joined by its own copper, VCC among them; nothing under 0.152 mm; two-layer check clean; EasyEDA's DRC clean with the pours rebuilt |
 
 The FTDI and OLED headers stand on east and west edges, so their pin names are not on the silk:
 the pass prints pin names below a horizontal strip only.
@@ -406,16 +411,17 @@ the pass prints pin names below a horizontal strip only.
 
 <!-- 9 retired -->
 
-10. **Routing.** The laid-out board is not routed. Closes when Michael's routed board passes DRC
-    and the routed checks.
+<!-- 10 retired -->
 
 ## Files
 
 | File | |
 |------|---|
 | `HopperSBCv2.ttlproj` | The capture (U4 carries `BootTest.hex`; J1 fitted; J2 on FTDI; J3 on the can; X1 at 14 MHz) |
-| `HopperSBCv2.epro2` | The board, laid out; EasyEDA Pro 4.1 opens it |
+| `HopperSBCv2.epro2` | The board, laid out and routed; EasyEDA Pro 4.1 opens it |
 | `HopperSBCv2.board.json` | The layout's description (the places and the silk's marks) |
+| `HopperSBCv2.zip` | The Gerbers, from the board as DRC passed it |
+| `HopperSBCv2.dsn`, `HopperSBCv2.ses` | The board for Freerouting, and its route: 86 nets, VCC, GND and the 5 V legs at 1.0 mm, the stitching vias kept clear |
 | `GAL/HSBC2_DEC.PLD`, `GAL/HSBC2_DEC.jed` | GAL 1: CUPL source and fuse map |
 | `GAL/HSBC2_STB.PLD`, `GAL/HSBC2_STB.jed` | GAL 2: CUPL source and fuse map |
 | `BootTest.hex` | The boot test ROM (8K, Intel HEX) |
