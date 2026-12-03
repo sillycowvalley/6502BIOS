@@ -372,9 +372,10 @@ jumpers' ends), to TTLSim's `PCB_LAYOUT_GUIDELINES.md`.
 | **West** | CF adapter (H6, north), port A (H3), port B (H4), handshake (H5), OLED / I2C (H2, south) |
 | **East** | USB-B (H7), FTDI (H1), the power jumper J2 and the bulk caps |
 | **South** | the buttons (reset, NMI, user) and the LEDs (power, user, CF) |
-| **ICs** | every one at rotation 0, notch west, each decoupler at its VCC pin |
-| **Checks** | layout check clean; two-layer check clean (pours, rules, 227 stitching vias) |
-| **Routing load** | 4.86 m/dm2 (spanning trees 12.1 m): EasyEDA's router should finish it |
+| **ICs** | every one at rotation 0, notch west, each decoupler at its VCC pin (the CPU's is pin 8, south row; the VIA's pin 20, south-east corner) |
+| **Checks** | layout check clean; two-layer check clean (pours, rules, 203 stitching vias) |
+| **CPU escape** | no stitching vias between the CPU and the RAM row, at the CPU's west end, or between the CPU and H8: A0-A11 leave the CPU's south row and run round it to H8 |
+| **Routing load** | 4.90 m/dm2 (spanning trees 12.1 m): EasyEDA's router should finish it |
 
 The FTDI and OLED headers stand on east and west edges, so their pin names are not on the silk:
 the pass prints pin names below a horizontal strip only.
