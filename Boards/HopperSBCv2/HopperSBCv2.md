@@ -288,10 +288,10 @@ The layout pass (`board-round` step 4 onwards) waits until Michael asks for it.
 
 ## Open issues
 
-1. **Datasheets not in either tree:** WDC's W65C02S and W65C22S, Analog Devices' DS1813 and
-   Microchip's AT28C64B could not be fetched here. TTLSim's W65C02S and W65C22S figures and the
-   DS1813 trip points above are to be checked against the PDFs. Closes when the PDFs are in
-   TTLSim's `Documentation` and the figures agree.
+1. **DS1813 sheet unchecked.** Analog Devices' site refuses automated fetches, so the trip
+   points above are the commonly quoted ones. TTLSim's W65C02S, W65C22S and AT28C64B-15 figures
+   are checked against WDC's and Microchip's sheets. Closes when the DS1813 sheet's trip points
+   and reset time are read and agree.
 2. **PHI2 duty.** The W65C02S needs 35 ns high and low at 14 MHz; a 50 % can gives 35.7 ns. A can
    rated 45-55 % can give 32 ns. Closes when the can's duty is measured on the scope (or a can
    with a tighter duty is chosen).
@@ -302,8 +302,9 @@ The layout pass (`board-round` step 4 onwards) waits until Michael asks for it.
    old address outlasts the next cycle's PHI2 rise by 1.8 ns, so `/IORD`, `/ROMOE` and `/VIACS`
    can show a runt of up to 1.8 ns at the first rise after their cycle. None at faster parts.
    Closes when the scope shows none at 14 MHz.
-5. **The 65C02S's dummy-read addresses** in TTLSim's model follow WDC's table as generally
-   documented (TTLSim `Cpu65C02S`). Closes with open issue 1.
+
+<!-- 5 retired -->
+
 6. **The emulator** (`HopperSbcV2`) uses the earlier wait counts (CF 6, UART 1, VIA 1, ROM 2) and
    card detect on PB6. Closes when it takes this board's counts and drops card detect.
 7. **Breadboard test** of the GAL equations at 8 MHz, then 14 MHz. Closes when the boot test ROM
