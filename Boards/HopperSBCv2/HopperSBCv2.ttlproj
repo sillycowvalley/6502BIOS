@@ -1594,8 +1594,8 @@
         "label": "PWR",
         "rotation": 0,
         "layer": 0,
-        "switchClosed": null,
-        "jumperOpen": null,
+        "switchClosed": false,
+        "jumperOpen": false,
         "switchPositions": null,
         "mirrored": null
       },
@@ -10614,7 +10614,7 @@
         "label": "5V_FTDI",
         "position": {
           "x": 488,
-          "y": 5
+          "y": 4
         },
         "rotation": 180,
         "layer": 0,
@@ -16173,10 +16173,10 @@
     "wires": []
   },
   "view": {
-    "zoom": 0.42925197,
+    "zoom": 1.997048,
     "pan": {
-      "x": -67,
-      "y": 348
+      "x": -4214,
+      "y": 316
     }
   }
 }
