@@ -73,6 +73,7 @@ flowchart LR
 | Y1 | 7.3728 MHz crystal, C12/C13 22 pF | UART clock: divisor 4 = 115200 |
 | SW1 | Push button | Reset (on the DS1813's `/RST`) |
 | SW2 | Push button, R5 10k, C14 100 nF | NMI |
+| SW3 | Push button, R13 10k pull-up | User, on PA1: low while pressed. HopperBASIC skips `AUTOEXEC` when it is held at boot (as v1) |
 | J1 | 2-pin jumper, R6 10k | `FAST`: fitted = 14 MHz wait counts (also safe at 8 MHz) |
 | R1 | 3k3 | RDY pull-up (WAI) |
 | R2 | 10k | ROMOFF (PB7) pull-down: ROM on at reset |
@@ -164,7 +165,8 @@ SYNC, VPB, MLB open.
 | VIA pin | Use |
 |---------|-----|
 | PA0 | User LED (R7, D2); also H3 |
-| PA1-PA7 | H3 |
+| PA1 | User button (SW3, R13 pull-up): low while pressed; also H3 |
+| PA2-PA7 | H3 |
 | PB0, PB1 | I2C SCL, SDA (H2, R3, R4); also H4 |
 | PB2-PB6 | H4 |
 | PB7 | ROMOFF to GAL 1 (R2 pull-down); also H4 |

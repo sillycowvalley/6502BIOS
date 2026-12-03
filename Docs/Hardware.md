@@ -176,7 +176,8 @@ active high; GAL 2 combines it with the VIA's into `/IRQ`.
 | VIA pin | Use on the board |
 |---------|------------------|
 | PA0 | User LED |
-| PA1-PA7 | Free |
+| PA1 | User button (10k pull-up): low while pressed. HopperBASIC skips `AUTOEXEC` when it is held at boot |
+| PA2-PA7 | Free |
 | PB0, PB1 | I2C SCL, SDA (header) |
 | PB2-PB6 | Free (the IDE-44 adapter carries no card-detect line, so PB6 is free too) |
 | PB7 | ROM off (pulled down): high switches the ROM out |
