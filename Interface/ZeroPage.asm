@@ -2,7 +2,7 @@ unit ZP // ZeroPage.asm
 {
     // The BIOS owns 0x00-0x58 and the shared scratch M0-M17: applets use only the parameter
     // registers (ACC, TOP, NEXT, IDX, IDY, STR), read FLAGS, LastError and the TICKs, and keep
-    // their own variables in 0x59-0xEB. The names below for the other BIOS bytes are the original
+    // their own variables in 0x59-0xDF (0x59-0xEB on the v1 board). The names below for the other BIOS bytes are the original
     // BIOS's; the new BIOS (BIOS/ZeroPage.asm) uses some of them differently (Docs/BIOS.md).
     
     const byte FLAGS                = 0x00;  // System flags register
@@ -203,13 +203,40 @@ unit ZP // ZeroPage.asm
     
     
     // HARDWARE I/O (zero page on every Hopper 6502 SBC)
-    // (IMMOVABLE - Platform Hardware Addresses)
+    // (IMMOVABLE - Platform Hardware Addresses). Applets keep out of 0xE0-0xFF on the v2
+    // board (0xEC-0xFF on v1).
+  #if defined(UART_16C550)
+    // Hopper 6502 SBC v2: CompactFlash (8-bit True IDE) at 0xE0-0xE7
+    const byte CFDATA               = 0xE0;  // data
+    const byte CFERROR              = 0xE1;  // error (read)
+    const byte CFFEATURE            = 0xE1;  // feature (write)
+    const byte CFCOUNT              = 0xE2;  // sector count
+    const byte CFLBA0               = 0xE3;  // LBA bits 0-7
+    const byte CFLBA1               = 0xE4;  // LBA bits 8-15
+    const byte CFLBA2               = 0xE5;  // LBA bits 16-23
+    const byte CFDEVICE             = 0xE6;  // device: bit 6 LBA, bits 0-3 LBA bits 24-27
+    const byte CFSTATUS             = 0xE7;  // status (read)
+    const byte CFCOMMAND            = 0xE7;  // command (write)
+
+    // TL16C550C UART at 0xE8-0xEF (7.3728 MHz crystal)
+    const byte UARTDATA             = 0xE8;  // receive / transmit holding register; divisor low when LCR bit 7 is set
+    const byte UARTIER              = 0xE9;  // interrupt enable; divisor high when LCR bit 7 is set
+    const byte UARTFCR              = 0xEA;  // FIFO control (write)
+    const byte UARTIIR              = 0xEA;  // interrupt identification (read)
+    const byte UARTLCR              = 0xEB;  // line control
+    const byte UARTMCR              = 0xEC;  // modem control
+    const byte UARTLSR              = 0xED;  // line status
+    const byte UARTMSR              = 0xEE;  // modem status
+    const byte UARTSCR              = 0xEF;  // scratch
+  #else
+    // Hopper 6502 SBC v1: 6850 ACIA
     const byte ACIACONTROL          = 0xEC;  // 6850 ACIA control register
     const byte ACIASTATUS           = 0xEC;  // 6850 ACIA status (same address)
     const byte ACIADATA             = 0xED;  // 6850 ACIA data register
-    
+
     // 0xEE-0xEF: Reserved for hardware expansion
-    
+  #endif
+
     const byte PORTB                = 0xF0;  // VIA Port B data
     const byte PORTA                = 0xF1;  // VIA Port A data
     const byte DDRB                 = 0xF2;  // Data Direction Register B

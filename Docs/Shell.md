@@ -1,7 +1,7 @@
 # Shell
 
 After reset the BIOS clears the screen, prints `SYSTEM READY` and the free memory
-and EEPROM space, then shows a `> ` prompt:
+and disk space, then shows a `> ` prompt. On the v1 board the disk is the EEPROM:
 
 ```
 SYSTEM READY
@@ -10,8 +10,18 @@ EEPROM 64768 BYTES FREE
 > 
 ```
 
-Without an EEPROM the last line reads `EEPROM NOT FOUND`; with an unformatted one,
-`EEPROM NOT FORMATTED` (use `FORMAT`).
+On the v2 board it is the CompactFlash card (a 32 MB card):
+
+```
+SYSTEM READY
+MEMORY 54526 BYTES FREE
+DISK 33414144 BYTES FREE
+> 
+```
+
+Without an EEPROM (card) the last line reads `EEPROM NOT FOUND` (`DISK NOT FOUND`); with an
+unformatted one, `EEPROM NOT FORMATTED` (`DISK NOT FORMATTED`): use `FORMAT`. On v2 every
+message that says EEPROM on v1 says DISK (`DISK FULL`, `DISK ERROR`, `FORMAT DISK (Y/N)?`).
 
 ## Line editing
 
@@ -28,11 +38,11 @@ example `FILE NOT FOUND`) and clears it.
 
 | Command | Action |
 |---------|--------|
-| `DIR` | List files on the EEPROM (name, size, `*` for executables) and the free space |
+| `DIR` | List files on the disk (name, size, `*` for executables) and the free space |
 | `DEL name` | Delete a file |
 | `HEX name` | Receive an Intel HEX file over serial and save it as executable `name.COM`. Asks before overwriting. |
-| `MEM` | Show free heap and EEPROM space |
-| `FORMAT` | Erase the EEPROM file system (asks Y/N) |
+| `MEM` | Show free heap and disk space |
+| `FORMAT` | Erase the file system (asks Y/N). On v2 it writes a new file system over the card (under a second) |
 | `CLS` | Clear the screen (VT100) |
 | `EXIT` | Leave the shell: the BIOS disables interrupts and stops the CPU (`STP`) |
 
@@ -42,7 +52,8 @@ Any other first word is treated as a program name:
 
 1. `NAME` becomes `NAME.COM` (a name that already contains `.` is used as given).
 2. If an executable of that name exists, and its name does not end in `.BIN`, it is loaded
-   at `0x0B00` and called. A program too big for the RAM gives `OUT OF MEMORY`.
+   at `0x0B00` and called (on v2 with one FileLoad, straight from the card). A program too big
+   for the RAM gives `OUT OF MEMORY` and nothing runs.
 3. Otherwise, if `NAME.BIN` exists (or the name typed is a `.BIN` file), the BIOS runs
    `VM.COM` with the command line `VM NAME ...`, so Hopper VM programs run by name.
 4. Otherwise `FILE NOT FOUND` is printed.
@@ -64,4 +75,4 @@ Ctrl-C or the NMI button sets the break flag, which programs poll with `IsBreak`
   `BAD HEX` is printed and the rest of the upload is discarded.
 - Ctrl-C abandons the upload.
 - A `.` is printed as each data record arrives. Pasting at full speed is fine: XON/XOFF
-  holds the terminal while the EEPROM is written.
+  (v1) or RTS/CTS (v2) holds the terminal when the BIOS falls behind.

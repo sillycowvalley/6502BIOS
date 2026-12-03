@@ -92,7 +92,11 @@ unit BIOSInterface
         
         ArgCount,         // Out: A = number of arguments (including command name)
         ArgGet,           // In:  A = argument index | Out: ZP.STR argument pointer
-        
+
+        // v2 board (CompactFlash) only; the v1 BIOS answers InvalidSystemCall
+        FileLoad,         // In: ZP.STR = filename, ZP.IDX = destination, ZP.ACC = most bytes, A = DirWalkAction | Out: ZP.ACC = bytes loaded, C = success
+        FileSize,         // In: ZP.STR = filename, A = DirWalkAction | Out: ZP.TOP = length (32-bit), C = success
+
         // TODO:
         // - I2C
     }

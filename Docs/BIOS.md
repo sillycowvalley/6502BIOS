@@ -4,9 +4,18 @@ The BIOS in `BIOS/` is written in Hopper Assembly for the 65C02S instruction set
 (`CPU_65C02S`: the 65C02 plus the bit instructions `RMB`/`SMB`/`BBR`/`BBS`, but not the
 WDC-only `WAI`/`STP`), so it needs a WDC W65C02S or a Rockwell R65C02.
 It assembles with this repository's assembler (`Assembler.Assemble("BIOS/BIOS.asm")`)
-into an **8K ROM at `0xE000`** (`ROM_8K`): about 6750 bytes of code and data, about 1440 bytes
-free below the vectors (a test fails if it stops fitting). It works with all three CPLD images (32K, 48K and 56K of RAM);
-56K gives the most room.
+into an **8K ROM at `0xE000`** (`ROM_8K`) for either board; a test fails if it stops fitting.
+
+| Board | Symbols | Disk | Console | Image | Free below the vectors |
+|-------|---------|------|---------|------:|------:|
+| **v1** (today's board) | `CPU_8MHZ`, `W65C22_VIA`, `ACIA_6850` | 24AA512 EEPROM (I2C) | 6850 ACIA, 57600 baud, XON/XOFF | 6,744 bytes | 1,442 bytes |
+| **v2** ([NextBoard.md](Research/NextBoard.md)) | `CPU_14MHZ` (or `CPU_8MHZ` at bring-up), `W65C22_VIA`, `UART_16C550` | CompactFlash | TL16C550C, 115200 baud, RTS/CTS | 7,562 bytes | 624 bytes |
+
+`AssemblerOptions.HopperSbcDefinesFor(board, clock)` gives each board's symbols. One source
+tree serves both: `UART_16C550` makes `BIOS.asm` define `CFDISK` and pick the v2 units; the
+shared code is the same for both, and every system call ID is the same, so applets run unchanged
+on both boards. The v1 image is byte for byte the image of the BIOS before v2 existed.
+On v1 the BIOS works with all three CPLD images (32K, 48K and 56K of RAM); 56K gives the most room.
 
 It provides everything in [API.md](API.md) (every call, including the C-style file calls
 and IEEE floats), the shell in [Shell.md](Shell.md) and the file system in
@@ -16,48 +25,56 @@ and IEEE floats), the shell in [Shell.md](Shell.md) and the file system in
 
 | File | Unit | Contents |
 |------|------|----------|
-| `BIOS.asm` | program `BIOS` | Reset (`Hopper()`), `IRQ()`, `NMI()`, RAM probe |
+| `BIOS.asm` | program `BIOS` | Reset (`Hopper()`), `IRQ()`, `NMI()`, RAM probe; v2: the ROM copy |
 | `../Interface/*.asm` | `ZP`, `Address`, `Limits`, `BIOSInterface` | The binary contract shared with applets |
 | `ZeroPage.asm` | `Slots` | The BIOS's own zero page slots, `Flag` bits, `ErrorID` |
 | `MemoryMap.asm` | `Buffers` | File system buffers and the filename buffer |
 | `SysCalls.asm` | `SysCalls` | Call table and `SystemCallDispatcher` |
-| `Serial.asm` | `Serial` | ACIA, receive ISR, XON/XOFF |
+| `Serial.asm` | `Serial` | Receive ISR and ring buffer; v1: ACIA and XON/XOFF; v2: 16550 and RTS/CTS |
 | `Print.asm` | `Print` | Console output |
 | `Time.asm` | `Time` | VIA timer 1, millisecond counter, delay |
 | `Long.asm` | `Long` | 32-bit integer maths |
 | `Float.asm` | `Float` | IEEE 754 single precision |
 | `GPIO.asm` | `GPIO` | Pin calls |
 | `Heap.asm` | `Heap` | Memory allocator |
-| `EEPROM.asm` | `EEPROM` | I2C bit-banging and the 24AA512 |
-| `File.asm` | `File` | File system |
+| `EEPROM.asm` | `EEPROM` | v1: I2C bit-banging and the 24AA512 |
+| `CompactFlash.asm` | `CompactFlash` | v2: the CF card in 8-bit True IDE mode |
+| `File.asm` | `File` | File system: shared name handling, then the v1 (EEPROM) and v2 (`CFDISK`) halves |
 | `CFile.asm` | `CFile` | `fopen` and friends |
 | `Args.asm` | `Args` | Command-line arguments |
 | `Shell.asm`, `Hex.asm`, `Messages.asm` | `Shell`, `Hex`, `Messages` | The shell, HEX upload, texts |
 
 Build symbols set in `BIOS.asm`: `CPU_65C02S`, `ROM_8K`, `HOPPER_BIOS` (the reset code seeds
-the dispatch vector). Every feature is always built in: there are no optional parts to switch
-off. The assembler's board symbols
-`CPU_8MHZ` (or `CPU_1MHZ`/`CPU_2MHZ`/`CPU_4MHZ`) set the timer period.
+the dispatch vector), and `CFDISK` on v2. Every feature is always built in: there are no optional
+parts to switch off. The assembler's board symbols `CPU_14MHZ` or `CPU_8MHZ` (or
+`CPU_1MHZ`/`CPU_2MHZ`/`CPU_4MHZ`) set the timer period. The assembler has no `#elif`, so such
+choices are written as nested `#if` / `#else`.
 
 ## Start-up
 
 The reset code runs `CLD`, sets the stack and points `ZP.BIOSDISPATCH` at the dispatcher.
 `Hopper()` then, with interrupts still disabled:
 
-1. clears `FLAGS`, `LastError` and the command line, releases the I2C lines;
-2. resets the ACIA (57600 baud, 8-N-1, receive interrupt) and the receive buffer;
-3. starts VIA timer 1 in free-run mode (8000 cycles = 1 ms at 8 MHz) and clears the ticks;
-4. probes RAM (`0xC000`, then `0x8000`) to find the top: `0xE000`, `0xC000` or `0x8000`;
+0. v2 only: copies the ROM (`0xE000`-`0xFFFF`) onto the RAM underneath (reads come from the ROM,
+   writes go to the RAM) and drives VIA PB7 high: the ROM is switched off, the identical RAM copy
+   carries on and the board makes it read-only (about 19 ms at 14 MHz, 25 ms at 8 MHz);
+1. clears `FLAGS`, `LastError` and the command line, releases the I2C lines (v2: PB7 stays high);
+2. resets the serial port and the receive buffer: v1 the ACIA (57600 baud, 8-N-1, receive
+   interrupt); v2 the 16550 (divisor 4 = 115200 baud, 8-N-1, FIFOs, automatic RTS/CTS,
+   receive interrupt);
+3. starts VIA timer 1 in free-run mode (1 ms: 8000 cycles at 8 MHz, 14000 at 14 MHz) and clears the ticks;
+4. probes RAM (`0xC000`, then `0x8000`) to find the top: `0xE000`, `0xC000` or `0x8000` (always `0xE000` on v2);
 5. makes the heap (`0x0B00` to the top of RAM);
-6. looks for the EEPROM and reads its FAT;
+6. v1: looks for the EEPROM and reads its FAT; v2: checks card detect (PB6), sets the card to
+   8-bit transfers (SET FEATURES `0x01`) and reads the header;
 
 and only then enables interrupts (`CLI`) and starts the shell. `EXIT` returns from the
 shell; the BIOS then disables interrupts and stops (`STP`).
 
 ## System calls
 
-`SystemCallDispatcher` checks the ID (`0x00`-`0x37`; anything else returns C clear and
-`InvalidSystemCall`), saves Y, doubles the ID and calls the handler through a table of
+`SystemCallDispatcher` checks the ID (`0x00`-`0x37` on v1, `0x00`-`0x39` on v2; anything else
+returns C clear and `InvalidSystemCall`), saves Y, doubles the ID and calls the handler through a table of
 addresses (`JMP [handlers, X]`). Afterwards it restores Y and does `TAX`, so for every call:
 
 - **Y** is preserved;
@@ -68,7 +85,8 @@ addresses (`JMP [handlers, X]`). Afterwards it restores Y and does `TAX`, so for
 ## Interrupts
 
 `IRQ()` saves A and X. If VIA timer 1 has fired it clears the flag (reading `T1CL`) and
-increments the 32-bit `TICK0`-`TICK3`. Then it services the ACIA. `NMI()` sets the break
+increments the 32-bit `TICK0`-`TICK3`. Then it services the serial port (ACIA or 16550). On v2
+the board ORs the VIA's and the UART's interrupts onto IRQ. `NMI()` sets the break
 flag. Both handlers change `FLAGS` only with `TSB`, and the main line changes the shared
 bits only with `TSB`/`TRB`; these read-modify-write instructions cannot be interrupted
 half way, so no flag update is ever lost.
@@ -88,6 +106,15 @@ as ordinary keys (the editor uses Ctrl-Q and Ctrl-S).
 Transmit polls the ACIA. The main line tests "transmitter empty" and writes the byte
 with interrupts disabled (for a few cycles), and the ISR waits for "transmitter empty"
 before sending XOFF, so the two never write over each other.
+
+**v2 (16550, RTS/CTS).** The ISR takes every byte the UART's 16-byte FIFO holds. At 240
+waiting bytes it pauses instead of sending XOFF: it turns the receive interrupt off and sets
+`Flag.XOff`, and while that flag is set it leaves bytes in the FIFO, so the FIFO fills and the
+UART's automatic flow control lowers RTS; the terminal stops sending and nothing is lost.
+`SerialWaitForChar` turns the receive interrupt back on when fewer than 64 bytes are waiting
+(with interrupts disabled, as on v1); the ISR then empties the FIFO and the UART raises RTS.
+No XON/XOFF characters are sent. Transmit polls "transmit holding register empty"; with
+automatic CTS the UART waits for the terminal by itself.
 
 ## Time
 
@@ -117,7 +144,7 @@ from an empty heap returns a pointer whose header sits on a page boundary (`IDX`
 The shell re-creates the heap (and closes any open file) after every command, so nothing
 a program leaves behind, or a load that fails part way, survives into the next command.
 
-## EEPROM
+## EEPROM (v1)
 
 `EEPROM.asm` bit-bangs I2C on VIA port B (PB0 = SCL, PB1 = SDA): a line is driven low by
 making its pin an output (the output bit stays 0) and released by making it an input, so
@@ -125,6 +152,16 @@ the pull-up resistors do the high level. Every transfer polls the chip for an AC
 which waits out a write cycle; transfers check the ACK of every byte written. Port B's
 output bits 0 and 1 stay 0: `PinWrite` on pins 8-15 never sets them. See
 [FileSystem.md](FileSystem.md) for the format and the write order.
+
+## CompactFlash (v2)
+
+`CompactFlash.asm` drives the card in 8-bit True IDE mode on ZP `0xE0`-`0xE7` (`/CS0` only),
+one sector per command, 16-bit LBA (`LBA2` = 0, device `0xE0`). Every command waits for BSY to
+clear (a poll count of about 2 s at 14 MHz, as interrupts may be off at boot) and checks ERR and
+DRQ; a failure is `EEPROMError` (`DISK ERROR`). Reading a sector costs about 20 cycles a byte at
+14 MHz with the board's 6 wait states per CF access. The file system above it keeps one
+512-byte `SectorBuffer` (`0x0800`) as a write-back cache for table, directory and header sectors
+and moves data through `FileDataBuffer` 256 bytes at a time ([FileSystem.md](FileSystem.md)).
 
 ## Shell
 
@@ -137,14 +174,15 @@ cannot appear as an argument.
 `NAME` runs `NAME.COM` if it is an executable that does not end in `.BIN`; otherwise if
 `NAME.BIN` exists (or `NAME` is a `.BIN` file) the shell inserts `VM` in front of the
 command line and runs `VM.COM`. Programs are loaded at `0x0B00` only if they fit below the
-top of RAM; the heap then starts on the next page.
+top of RAM; the heap then starts on the next page. On v2 the shell loads a program with one
+`FileLoad` (straight from the card, the size checked before anything is loaded).
 
 `HEX` checks every record: hex digits, record length (at most 128 bytes, the size of
 `HexBuffer`), checksum, and that data records continue exactly where the previous one ended,
 starting at `0x0B00`. A bad record abandons the file, prints `BAD HEX` and discards the
 rest of the upload (until the line is quiet for 250 ms). The data goes straight to the
-file system through `FileAppendStream`, so the 255-byte receive buffer and XON/XOFF
-carry the upload through EEPROM write cycles at full line speed.
+file system through `FileAppendStream`, so the 255-byte receive buffer and XON/XOFF (v2:
+RTS/CTS) carry the upload through EEPROM (card) writes at full line speed.
 
 ## Floats
 
@@ -155,8 +193,8 @@ NaN, infinities and values outside -2147483648 to 2147483647.
 
 ## Zero page
 
-The BIOS owns `0x00`-`0x58`; applets use `0x59`-`0xEB`. The layout applets compile against
-is unchanged; see [MemoryMap.md](MemoryMap.md#zero-page) for the BIOS's own slots.
+The BIOS owns `0x00`-`0x58`; applets use `0x59`-`0xDF` (on v1 also `0xE0`-`0xEB`, which is the
+CompactFlash and the UART on v2). The layout applets compile against is the same on both boards; see [MemoryMap.md](MemoryMap.md#zero-page) for the BIOS's own slots.
 
 ## Compared with the previous BIOS
 
@@ -190,6 +228,16 @@ applet `Applets/SysCallTest/SysTest.asm` (Long maths edge cases, heap
 stress, timer accuracy in emulated cycles, floats against .NET, Ctrl-C and NMI).
 `BiosDisk` in the tests reads and writes the file system format directly.
 
+`tests/Hopper6502.Bios.Tests/V2` runs the BIOS built for v2 on the emulated v2 board
+(`HopperSbcV2`, 14 MHz with its wait states, a 32 MB card): boot (also at 8 MHz, without a card,
+unformatted), the RAM copy's write protection, every shell command, FORMAT, HEX uploads
+(including CC, larger than 32 KB, and the RTS/CTS pause with nothing lost), the file system's
+limits and failures (disk full, 256 files, half-sector saves, a save cut off by a power failure
+and an abandoned upload freed at the next call, a card that stays busy), every applet as on v1,
+`SYSTEST` with exact output compared with v1 (Long maths, floats, arguments), FileLoad and
+FileSize, and the timer (1 s = 14,000,000 cycles). `CfDisk` reads and writes the CompactFlash
+format directly; `BoardConsole` drives either board's console.
+
 ## Speed
 
 `BenchmarkTests` measures emulated CPU cycles (8 MHz, exact and repeatable) from a
@@ -215,7 +263,7 @@ instructions for the flag bits, the ACIA status tests and the I2C lines (see
 | `SYSTEST HEAP` (heap stress) | 122,249,725 | 96,045,513 | -21% |
 | `EDIT`: open a 1.6 KB file | 8,108,061 | 5,962,309 | -26% |
 | `EDIT`: `^K D` save and exit | 2,896,530 | 2,924,160 | +1% |
-| `HEX` upload of SYSTEST | 18,104,946 | 16,337,786 | -10% |
+| `HEX` upload of SYSTEST (4014 bytes) | 18,104,946 | 16,337,786 | -10% |
 
 `tests/Hopper6502.Integration.Tests` `BenchmarkTests` runs the same session on the original
 BIOS (`tests/TestData/Kernel/BIOS.asm`) and this one (cycles from typing the command to the
@@ -248,7 +296,47 @@ about 62,000 cycles (7.8 ms). Saving is bound by the chip's 5 ms write cycle per
 page, and a HEX upload by the line speed (the characters alone take 15.3 million cycles at
 57600 baud).
 
+### v2 board
+
+`V2/BenchmarkTestsV2` runs the same work on the v2 board at 14 MHz (cycles include the board's
+wait states: CF 6, UART 1, VIA 1). Time is what matters across boards: v1 at 8 MHz against v2 at
+14 MHz.
+
+| Work | v1 cycles | v1 time | v2 cycles | v2 time | Faster |
+|------|----------:|--------:|----------:|--------:|-------:|
+| `DIR` (9 files) | 242,596 | 30.3 ms | 450,011 | 32.1 ms | 0.9x |
+| Load `CC.COM` (24.9 KB) | 6,191,035 | 773.9 ms | 555,526 | 39.7 ms | 19.5x |
+| Save 32 x 256 bytes (`SYSTEST FILL`) | 6,610,366 | 826.3 ms | 1,710,719 | 122.2 ms | 6.8x |
+| `CC HELLO` (compile `hello.c`) | 7,291,180 | 911.4 ms | 1,265,569 | 90.4 ms | 10.1x |
+| Run the compiled `HELLO` | 252,731 | 31.6 ms | 45,732 | 3.3 ms | 9.6x |
+| `VASM HELLO` | 2,864,933 | 358.1 ms | 1,001,373 | 71.5 ms | 5.0x |
+| `HELLO.BIN` through `VM.COM` | 1,386,275 | 173.3 ms | 178,908 | 12.8 ms | 13.5x |
+| `SYSTEST MATH` (Long maths) | 1,677,008 | 209.6 ms | 1,408,868 | 100.6 ms | 2.1x |
+| `SYSTEST HEAP` (heap stress) | 96,045,513 | 12,006 ms | 94,730,495 | 6,767 ms | 1.8x |
+| `EDIT`: open a 1.6 KB file | 5,962,309 | 745.3 ms | 9,184,886 | 656.1 ms | 1.1x |
+| `EDIT`: `^K D` save and exit | 2,924,160 | 365.5 ms | 5,193,417 | 371.0 ms | 1.0x |
+| `HEX` upload of SYSTEST | 17,881,781 | 2,235 ms | 15,876,267 | 1,134 ms | 2.0x |
+
+The v1 figures are today's, with today's 4407-byte SYSTEST (the table above measured the
+4014-byte one, which is why `SYSTEST MATH`, `FILL` and `HEX` differ).
+
+Loading programs is now about 20 cycles a byte (FileLoad straight from the card). What is left
+is the serial line: the v2 emulator's UART paces output at 115200 baud (1,215 cycles a character
+at 14 MHz) where the v1 emulator's ACIA sends instantly, so `DIR` and EDIT's screen drawing are
+bound by the line on v2 and their v1 figures are flattering. Pure computing (`SYSTEST MATH`,
+`HEAP`) gains the clock ratio, 1.75x, a little more where the VIA's timer interrupt costs less.
+
 ## Open issues
 
 - Not yet run on real hardware: I2C timing, the RAM probe and ACIA transmit pacing have only
   been exercised in the emulator (where the ACIA transmits instantly).
+- v2: run only on the emulated v2 board. Real CF cards (busy times, SET FEATURES 0x01 support),
+  the 16550's automatic RTS/CTS with a real FTDI cable and the ROM copy at power-up need a
+  breadboard test.
+- v2: FileNextStream reads each 512-byte sector twice (once per 256-byte half); streaming
+  readers (CC and VASM reading source, EDIT opening a file) could gain from keeping the second
+  half, if a second 256-byte buffer can be found.
+- v2: a save writes the allocation table sector once per data sector (the first half of the
+  sector being filled needs `SectorBuffer`); `SYSTEST FILL` is 6.9x faster than v1, not 20x.
+- v2: the BIOS keeps the free count in RAM: a card changed behind its back (another computer)
+  needs a reset before the next save.
