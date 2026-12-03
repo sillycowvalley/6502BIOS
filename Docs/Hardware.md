@@ -190,8 +190,7 @@ active high; GAL 2 combines it with the VIA's into `/IRQ`.
 
 5 V from the FTDI cable, as v1, or from a USB-B socket (a USB charger or PC, A-to-B cable).
 A 3-pin jumper picks one: shunt on 1-2 for the FTDI cable, 2-3 for the socket. The socket's
-data pins are not connected. There is no fuse on the socket's input
-([HopperSBCv2.md](../Boards/HopperSBCv2/HopperSBCv2.md), open issue 8).
+data pins are not connected. There is no fuse on the socket's input.
 
 ## Open issues
 
