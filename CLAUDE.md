@@ -37,7 +37,8 @@ loading and saving a file, DIR, HEX upload), and optimisations must show a cycle
   into `.Files.cs` and `.Debug.cs`). Usage is in `Docs/IDE.md`.
 - `BIOS/`: the new BIOS (Hopper Assembly, `BIOS/BIOS.asm`), described in `Docs/BIOS.md`.
 - `tests/Hopper6502.*.Tests`: one xUnit project per library, all headless, plus
-  `Hopper6502.Bios.Tests` (the new BIOS on the emulated board, driven through its console) and
+  `Hopper6502.Bios.Tests` (the new BIOS on the emulated board, driven through its console; `V2/`
+  runs the v2 build on the emulated v2 board) and
   `Hopper6502.Integration.Tests` (the original BIOS, built by our assembler, on the emulated board).
   `Hopper6502.App.Tests` uses Avalonia.Headless with Skia, so its window tests also save
   screenshots (to `bin/.../screenshots`, or the folder in `HOPPER6502_SCREENSHOTS`).
