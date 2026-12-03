@@ -148,8 +148,7 @@ unit Float
         ROR aGuard
         if (C)
         {
-            LDA #1
-            TSB aGuard
+            SMB0 aGuard
         }
     }
 
@@ -340,8 +339,7 @@ unit Float
             ROR bGuard
             if (C)
             {
-                LDA #1
-                TSB bGuard
+                SMB0 bGuard
             }
             DEX
         }
@@ -531,8 +529,7 @@ unit Float
         ORA r0
         if (NZ)
         {
-            LDA #1
-            TSB aGuard                  // sticky
+            SMB0 aGuard                 // sticky
         }
         roundPack();
     }
@@ -685,8 +682,7 @@ unit Float
         ORA r3
         if (NZ)
         {
-            LDA #1
-            TSB aGuard                  // sticky
+            SMB0 aGuard                 // sticky
         }
         roundPack();
     }

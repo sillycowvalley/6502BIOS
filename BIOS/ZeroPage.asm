@@ -15,15 +15,17 @@ unit Slots
     const byte S6        = 0x2E;
     const byte S7        = 0x2F;
 
-    // Bits of ZP.FLAGS. Bits shared with the IRQ / NMI handlers (Break, XOff) are only
-    // changed with TSB / TRB, which cannot be interrupted half way.
+    // Bits of ZP.FLAGS, set and cleared with SMBn / RMBn and tested with BBSn / BBRn
+    // (n = the bit number in the comment). Bits shared with the IRQ / NMI handlers (Break,
+    // XOff) are only changed with single read-modify-write instructions, which cannot be
+    // interrupted half way.
     flags Flag
     {
-        Break      = 0x01,   // Ctrl-C or NMI seen (set by the ISRs)
-        EEPROM     = 0x02,   // the 24AA512 answered at reset
-        XOff       = 0x04,   // XOFF sent, XON not yet (set by the ISR, cleared by the main line)
-        Formatted  = 0x08,   // the EEPROM holds a valid file system
-        Exiting    = 0x80,   // EXIT typed: the shell is leaving
+        Break      = 0x01,   // bit 0: Ctrl-C or NMI seen (set by the ISRs)
+        EEPROM     = 0x02,   // bit 1: the 24AA512 answered at reset
+        XOff       = 0x04,   // bit 2: XOFF sent, XON not yet (set by the ISR, cleared by the main line)
+        Formatted  = 0x08,   // bit 3: the EEPROM holds a valid file system
+        Exiting    = 0x80,   // bit 7: EXIT typed: the shell is leaving
     }
 
     enum ErrorID

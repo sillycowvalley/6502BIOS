@@ -188,7 +188,7 @@ unit Screen
         STA workingStatus
         PLA
 #else                
-        RMB0 workingStatus
+        SMB0 workingStatus
 #endif
     }
     clearWorkingStatus()

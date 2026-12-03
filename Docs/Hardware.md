@@ -14,7 +14,7 @@ repository (`Source/Projects/6502SBC/rev12` and `.../CPLD`).
 
 | Part | Function | Notes |
 |------|----------|-------|
-| WDC 65C02S | CPU | The BIOS uses only the plain 65C02 instructions, so any 65C02 works. |
+| WDC 65C02S | CPU | The BIOS uses the 65C02S bit instructions (`RMB`/`SMB`/`BBR`/`BBS`), so it needs a W65C02S or an R65C02; it never uses `WAI`/`STP`. |
 | AS6C1008 (128K) or 62256 (32K) | SRAM | 70 ns or faster. Use the 128K part for 48K or 56K of RAM (32-pin socket). |
 | AT28C256 | Parallel EEPROM | Holds the BIOS. 150 ns or faster. |
 | GAL20V8B-25LP or ATF22V10C | Address decoding | GAL20V8 recommended for 8 MHz (the ATF22V10C has been unreliable above 4 MHz). |

@@ -69,8 +69,7 @@ unit File
         EEPROM.Probe();
         if (C)
         {
-            LDA # Flag.EEPROM
-            TSB ZP.FLAGS
+            SMB1 ZP.FLAGS               // Flag.EEPROM
             loadFAT();
         }
         STZ ZP.LastError
@@ -228,16 +227,14 @@ unit File
             CMP signature, X
             if (NZ)
             {
-                LDA # Flag.Formatted
-                TRB ZP.FLAGS
+                RMB3 ZP.FLAGS           // Flag.Formatted
                 eepromError();
                 return;
             }
             DEX
             if (MI) { break; }
         }
-        LDA # Flag.Formatted
-        TSB ZP.FLAGS
+        SMB3 ZP.FLAGS                   // Flag.Formatted
         SEC
     }
 
@@ -873,15 +870,12 @@ unit File
     Format()
     {
         STZ mode
-        LDA ZP.FLAGS
-        AND # Flag.EEPROM
-        if (Z)
+        if (BBR1, ZP.FLAGS)             // no Flag.EEPROM
         {
             eepromError();
             return;
         }
-        LDA # Flag.Formatted
-        TRB ZP.FLAGS
+        RMB3 ZP.FLAGS                   // Flag.Formatted
         LDX #0
         loop
         {
@@ -906,8 +900,7 @@ unit File
         if (NC) { return; }
         writeFAT();
         if (NC) { return; }
-        LDA # Flag.Formatted
-        TSB ZP.FLAGS
+        SMB3 ZP.FLAGS                   // Flag.Formatted
         SEC
     }
 

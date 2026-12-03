@@ -1,14 +1,12 @@
 program BIOS
 {
     // Hopper 6502 BIOS for the Hopper 6502 SBC (Docs/BIOS.md).
-    // Runs on any 65C02 (no Rockwell bit instructions) from an 8K ROM at 0xE000.
+    // Needs a 65C02S (WDC W65C02S or Rockwell R65C02: RMB/SMB/BBR/BBS, no WAI/STP)
+    // and runs from an 8K ROM at 0xE000.
 
-    #define CPU_65C02
+    #define CPU_65C02S
     #define ROM_8K
     #define HOPPER_BIOS
-    #define HASEEPROM
-    #define CFILES
-    #define HASFLOAT
 
     uses "../Interface/ZeroPage"
     uses "../Interface/Limits"
@@ -21,9 +19,7 @@ program BIOS
     uses "Print"
     uses "Time"
     uses "Long"
-#ifdef HASFLOAT
     uses "Float"
-#endif
     uses "GPIO"
     uses "Heap"
     uses "EEPROM"
@@ -38,8 +34,7 @@ program BIOS
     {
         PHA
         PHX
-        BIT ZP.IFR                      // V = timer 1 flag
-        if (V)
+        if (BBS6, ZP.IFR)               // timer 1 flag
         {
             BIT ZP.T1CL                 // reading T1CL clears the flag
             INC ZP.TICK0
@@ -63,10 +58,7 @@ program BIOS
 
     NMI()
     {
-        PHA
-        LDA # Flag.Break
-        TSB ZP.FLAGS
-        PLA
+        SMB0 ZP.FLAGS                   // Flag.Break
     }
 
     // first page above RAM: 0xE0 (56K), 0xC0 (48K) or 0x80 (32K)
