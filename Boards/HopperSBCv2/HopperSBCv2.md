@@ -91,7 +91,7 @@ flowchart LR
 | H3, H4 | 1 x 10 | Port A, port B |
 | H5 | 1 x 6 | CA1, CA2, CB1, CB2 |
 | H6 | 2 x 22, 2 mm, right angle | IDE-44 for the CF adapter |
-| H7 | USB-B socket, right angle, through-hole | 5 V power in (A-to-B cable); data pins open |
+| H7 | XUNPU USB-B10-BRW (LCSC C720549), USB-B, right angle | 5 V power in (A-to-B cable); data pins open |
 
 ## Memory map and decode (GAL 1)
 
@@ -344,9 +344,8 @@ The layout pass (`board-round` step 4 onwards) waits until Michael asks for it.
    resets at 4.50-4.75 V and USB gives 4.75-5.25 V, so a fuse dropping 0.1-0.3 V on a weak supply
    can hold the board in reset. If one is fitted: on the USB-B leg only, about 1.1 A hold
    (low resistance), checked against its sheet. Closes when Michael decides.
-9. **H7's footprint** is the generic right-angle USB-B drawing (TTLSim `usb-b`): check the pin
-   pitch, row offset and lug span against the socket in hand before the layout (TTLSim
-   `EasyEDA_Export.md`, USB-B socket). Closes when measured.
+
+<!-- 9 retired -->
 
 ## Files
 
