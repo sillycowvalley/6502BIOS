@@ -30,6 +30,7 @@ public partial class MainWindow
     private RomImage? biosCache;
     private DateTime biosCacheTime;
     private string? biosCachePath;
+    private string? biosCacheDefines;
     private LineKey? currentLine;
     private ushort memoryAddress = 0x0B00;
 
@@ -246,13 +247,7 @@ public partial class MainWindow
         }
 
         bool v2 = Settings.Board == BoardModel.V2;
-        if (v2 && mode == RunMode.BiosApplet)
-        {
-            Report($"{Path.GetFileName(program)} is a BIOS applet, and BIOS applets on the Hopper 6502 SBC v2 need the v2 BIOS, which does not exist yet. " +
-                "Choose Debug → Board → Hopper 6502 SBC v1 to run it on today's board, or run a ROM program on v2.", MessageLevel.Error);
-            return false;
-        }
-        if (v2 && result.Origin < HopperSbcV2.RomBase)
+        if (v2 && mode == RunMode.RomProgram && result.Origin < HopperSbcV2.RomBase)
         {
             Report($"{Path.GetFileName(program)} starts at 0x{result.Origin:X4}, but the Hopper 6502 SBC v2's ROM is 8K at 0xE000-0xFFFF: build it with #define ROM_8K.", MessageLevel.Error);
             return false;
@@ -267,11 +262,17 @@ public partial class MainWindow
         {
             var bios = LoadBios();
             if (bios == null) return false;
+            if (v2 && bios.Origin < HopperSbcV2.RomBase)
+            {
+                Report($"The BIOS for applets ({Path.GetFileName(bios.Source)}) starts at 0x{bios.Origin:X4}, but the Hopper 6502 SBC v2's ROM is 8K at 0xE000-0xFFFF: " +
+                    "use the repository's BIOS (BIOS/BIOS.asm, Tools → BIOS for Applets).", MessageLevel.Error);
+                return false;
+            }
             rom = bios;
         }
 
         int ram = v2 ? 64 : RamFor(rom.Origin);
-        var board = v2 ? new EmulatorSession(BoardModel.V2, clockHz: Settings.V2ClockHz) : new EmulatorSession(ram);
+        var board = v2 ? new EmulatorSession(BoardModel.V2, clockHz: Settings.V2ClockHz, fastJumper: Settings.V2FastJumperFitted) : new EmulatorSession(ram);
         try
         {
             board.LoadRom(rom.Image, rom.Origin);
@@ -308,11 +309,12 @@ public partial class MainWindow
             if (AppletUploader.IsShortened(declared))
                 Report($"The program {declared} goes on the board as {name}.COM: BIOS file names hold 13 characters, so a program name keeps {AppletUploader.MaxProgramName}.", MessageLevel.Warning);
             Settings.AppletArguments.TryGetValue(program, out string? arguments);
-            uploader = new AppletUploader(name, result.ToIntelHex(), formatFirst: board.EepromIsBlank, arguments: arguments);
+            uploader = new AppletUploader(name, result.ToIntelHex(), formatFirst: board.DiskNeedsFormat, arguments: arguments);
             copyDescription = null;
-            if (uploader.FormatFirst) Report("The emulated EEPROM is blank: it is formatted first.");
+            if (uploader.FormatFirst) Report(v2 ? "The emulated CompactFlash card is not formatted: it is formatted first." : "The emulated EEPROM is blank: it is formatted first.");
             board.FullSpeed = true; // the upload goes at the host's pace; the applet then runs at the chosen speed
-            Report($"Booting the BIOS ({Path.GetFileName(rom.Source)}, {ram}K RAM), then uploading {name}.COM ({result.Size} bytes) with HEX {name}…");
+            string where = v2 ? $"the {board.BoardName} at {board.ClockHz / 1_000_000} MHz, card {Path.GetFileName(Settings.CardFile)}" : $"{ram}K RAM";
+            Report($"Booting the BIOS ({Path.GetFileName(rom.Source)}, {where}), then uploading {name}.COM ({result.Size} bytes) with HEX {name}…");
         }
         else
         {
@@ -350,12 +352,15 @@ public partial class MainWindow
         try
         {
             DateTime stamp = BiosStamp(path);
-            if (biosCache != null && SamePath(biosCachePath, path) && stamp == biosCacheTime && !BiosFilesOpenAndChanged())
+            string[] defines = Settings.BoardDefines;          // v2: UART_16C550 and the clock's symbol
+            string key = string.Join(",", defines);
+            if (biosCache != null && SamePath(biosCachePath, path) && stamp == biosCacheTime && key == biosCacheDefines && !BiosFilesOpenAndChanged())
                 return biosCache;
-            var bios = RomImage.Load(path, TextOf);
+            var bios = RomImage.Load(path, TextOf, defines);
             biosCache = bios;
             biosCachePath = path;
             biosCacheTime = stamp;
+            biosCacheDefines = key;
             return bios;
         }
         catch (InvalidDataException ex)
@@ -495,7 +500,7 @@ public partial class MainWindow
                 else if (uploader.Stage == UploadStage.Running)
                 {
                     session.FullSpeed = Settings.FullSpeed;
-                    Report($"Uploaded {uploader.Name}.COM to the emulated EEPROM and started it ({uploader.RunCommand}).");
+                    Report($"Uploaded {uploader.Name}.COM to the emulated {(session.HasCard ? "card" : "EEPROM")} and started it ({uploader.RunCommand}).");
                     UpdateView();
                 }
                 else if (uploader.Stage == UploadStage.Failed)
@@ -747,8 +752,6 @@ public partial class MainWindow
         ShowBoardChoice();
         if (!changed) return;
         if (session != null && session.Model != board) Report("The board takes effect the next time the program starts.");
-        else if (board == BoardModel.V2 && Settings.RunMode == RunMode.BiosApplet)
-            Report("The Hopper 6502 SBC v2 runs ROM programs (Debug → Run Mode → ROM program): BIOS applets need the v2 BIOS, which does not exist yet.", MessageLevel.Warning);
         else Report($"The board is the {HopperBoard.NameOf(board)}.");
     }
 
@@ -759,8 +762,19 @@ public partial class MainWindow
     {
         Settings.V2ClockMHz = megahertz == 8 ? 8 : 14;
         ShowBoardChoice();
-        if (session != null && session.HasCard && session.ClockHz != Settings.V2ClockHz)
+        if (session != null && session.HasCard && (session.ClockHz != Settings.V2ClockHz || session.FastJumper != Settings.V2FastJumperFitted))
             Report("The clock takes effect the next time the program starts.");
+    }
+
+    private void OnFastJumper(object? sender, RoutedEventArgs e) => ChooseFastJumper(FastJumperMenu.IsChecked);
+
+    /// <summary>Debug → Clock (v2) → FAST Jumper Fitted (8 MHz only: 14 MHz always has it).</summary>
+    internal void ChooseFastJumper(bool fitted)
+    {
+        Settings.V2FastJumper = fitted;
+        ShowBoardChoice();
+        if (session != null && session.HasCard && session.FastJumper != Settings.V2FastJumperFitted)
+            Report("The FAST jumper takes effect the next time the program starts.");
     }
 
     /// <summary>Shows the board and the v2 clock in the menus, the status bar, the console heading and the title.</summary>
@@ -771,12 +785,16 @@ public partial class MainWindow
         BoardV2Menu.IsChecked = v2;
         Clock14Menu.IsChecked = Settings.V2ClockMHz != 8;
         Clock8Menu.IsChecked = Settings.V2ClockMHz == 8;
+        FastJumperMenu.IsChecked = Settings.V2FastJumperFitted;
+        FastJumperMenu.IsEnabled = Settings.V2ClockMHz == 8;
         ClockMenu.IsEnabled = v2;
         foreach (var item in new[] { RamAutoMenu, Ram32Menu, Ram48Menu, Ram56Menu }) item.IsEnabled = !v2;
         // what runs now, else what will run next
         var model = session?.Model ?? Settings.Board;
         long clock = session?.ClockHz ?? (model == BoardModel.V2 ? Settings.V2ClockHz : 8_000_000);
-        BoardModelText.Text = $"{HopperBoard.NameOf(model)}, {clock / 1_000_000} MHz";
+        bool fast = session?.Model == BoardModel.V2 ? session.FastJumper : Settings.V2FastJumperFitted;
+        string jumper = model == BoardModel.V2 && clock < HopperSbcV2.FastClockHz ? (fast ? ", FAST fitted" : ", FAST open") : "";
+        BoardModelText.Text = $"{HopperBoard.NameOf(model)}, {clock / 1_000_000} MHz{jumper}";
         int baud = model == BoardModel.V2 ? HopperSbcV2.BaudRate : HopperSbc.BaudRate;
         ConsoleGroup.Header = $"Console (the board's serial port, {baud} baud)";
         Title = TitleFor(ActiveDocument);
@@ -896,21 +914,38 @@ public partial class MainWindow
             : $"{Path.GetFileName(program)} runs as: {AppletUploader.FileNameFor(BuildService.DeclaredName(TextOf(program) ?? "") ?? "X")} {answer.Trim().ToUpperInvariant()}");
     }
 
-    private void OnBoardFiles(object? sender, RoutedEventArgs e)
+    private void OnBoardFiles(object? sender, RoutedEventArgs e) => OpenBoardFiles();
+
+    /// <summary>Tools → Board Files: the v1 board's EEPROM, or the v2 board's CompactFlash card.</summary>
+    internal BoardFilesWindow OpenBoardFiles()
     {
-        if (Settings.Board == BoardModel.V2)
-        {
-            Report(BoardFilesOnV2, MessageLevel.Warning);
-            return;
-        }
-        new BoardFilesWindow(CurrentEeprom, path => CopyFileToBoard(path)).Show(this);
+        var window = Settings.Board == BoardModel.V2
+            ? new BoardFilesWindow(() => CurrentCard(BoardFileSystem.CardMetadataSectors), path => CopyFileToBoard(path), () => CurrentCard(int.MaxValue), "card")
+            : new BoardFilesWindow(CurrentEeprom, path => CopyFileToBoard(path));
+        window.Show(this);
+        return window;
     }
 
-    /// <summary>Why Board Files and Copy File to Board do not work on v2 yet.</summary>
-    internal const string BoardFilesOnV2 =
-        "Board Files works on the BIOS file system, and the v2 file system on the CompactFlash card is designed " +
-        "(Docs/Research/NextBoard.md, section 3) but not built: it comes with the v2 BIOS. Until then the card image is raw sectors " +
-        "(Tools → CompactFlash Card Image File); Board Files shows the v1 board's EEPROM.";
+    /// <summary>
+    /// The card now (its first <paramref name="sectors"/> sectors): the running v2 board's, else the
+    /// image file's, else none.
+    /// </summary>
+    internal byte[]? CurrentCard(int sectors)
+    {
+        if (session != null && session.HasCard) return session.CardSnapshot(sectors);
+        try
+        {
+            if (!File.Exists(Settings.CardFile)) return null;
+            using var file = new FileStream(Settings.CardFile, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+            var bytes = new byte[(int)Math.Min(file.Length, (long)sectors * CompactFlash.SectorSize)];
+            file.ReadExactly(bytes);
+            return bytes;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
 
     private async void OnChooseCard(object? sender, RoutedEventArgs e)
     {
@@ -984,7 +1019,7 @@ public partial class MainWindow
     {
         var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
-            Title = "Copy a file to the emulated board's EEPROM",
+            Title = "Copy a file to the emulated board's disk",
             AllowMultiple = false,
             FileTypeFilter = new[] { AllFiles },
         });
@@ -999,11 +1034,6 @@ public partial class MainWindow
     /// </summary>
     internal bool CopyFileToBoard(string hostPath, string? boardName = null)
     {
-        if (Settings.Board == BoardModel.V2 || session is { HasCard: true })
-        {
-            Report(BoardFilesOnV2, MessageLevel.Warning);
-            return false;
-        }
         if (session == null || !session.Running)
         {
             Report("Start the board first (Ctrl+F5 runs a program on the BIOS) and wait for its prompt, then copy the file.", MessageLevel.Warning);
@@ -1042,7 +1072,7 @@ public partial class MainWindow
                 Report($"{Path.GetFileName(hostPath)} holds a program of {size} bytes: a BIOS file holds at most 32767.", MessageLevel.Error);
                 return false;
             }
-            uploader = new AppletUploader(program, hexText, formatFirst: session.EepromIsBlank, run: false);
+            uploader = new AppletUploader(program, hexText, formatFirst: session.DiskNeedsFormat, run: false);
             copyDescription = $"{Path.GetFileName(hostPath)} to the board as the program {program}.COM";
             session.FullSpeed = true;
             session.Send("\r");
@@ -1069,7 +1099,7 @@ public partial class MainWindow
             return false;
         }
         string name = boardName ?? AppletUploader.BoardFileName(hostPath);
-        uploader = new AppletUploader("RECEIVE", tool.ToIntelHex(), formatFirst: session.EepromIsBlank,
+        uploader = new AppletUploader("RECEIVE", tool.ToIntelHex(), formatFirst: session.DiskNeedsFormat,
             arguments: name, payload: AppletUploader.ReceivePayload(bytes));
         copyDescription = $"{Path.GetFileName(hostPath)} to the board as {name}";
         session.FullSpeed = true;

@@ -9,7 +9,7 @@ into an **8K ROM at `0xE000`** (`ROM_8K`) for either board; a test fails if it s
 | Board | Symbols | Disk | Console | Image | Free below the vectors |
 |-------|---------|------|---------|------:|------:|
 | **v1** (today's board) | `CPU_8MHZ`, `W65C22_VIA`, `ACIA_6850` | 24AA512 EEPROM (I2C) | 6850 ACIA, 57600 baud, XON/XOFF | 6,744 bytes | 1,442 bytes |
-| **v2** ([NextBoard.md](Research/NextBoard.md)) | `CPU_14MHZ` (or `CPU_8MHZ` at bring-up), `W65C22_VIA`, `UART_16C550` | CompactFlash | TL16C550C, 115200 baud, RTS/CTS | 7,562 bytes | 624 bytes |
+| **v2** ([NextBoard.md](Research/NextBoard.md)) | `CPU_14MHZ` (or `CPU_8MHZ` at bring-up), `W65C22_VIA`, `UART_16C550` | CompactFlash | TL16C550C, 115200 baud, RTS/CTS | 7,568 bytes | 618 bytes |
 
 `AssemblerOptions.HopperSbcDefinesFor(board, clock)` gives each board's symbols. One source
 tree serves both: `UART_16C550` makes `BIOS.asm` define `CFDISK` and pick the v2 units; the
@@ -65,8 +65,9 @@ The reset code runs `CLD`, sets the stack and points `ZP.BIOSDISPATCH` at the di
 3. starts VIA timer 1 in free-run mode (1 ms: 8000 cycles at 8 MHz, 14000 at 14 MHz) and clears the ticks;
 4. probes RAM (`0xC000`, then `0x8000`) to find the top: `0xE000`, `0xC000` or `0x8000` (always `0xE000` on v2);
 5. makes the heap (`0x0B00` to the top of RAM);
-6. v1: looks for the EEPROM and reads its FAT; v2: checks card detect (PB6), sets the card to
-   8-bit transfers (SET FEATURES `0x01`) and reads the header;
+6. v1: looks for the EEPROM and reads its FAT; v2: looks for the card (the board has no card
+   detect: with no card the status reads `0xFF`, or the device register does not keep `0xE0`),
+   sets it to 8-bit transfers (SET FEATURES `0x01`) and reads the header;
 
 and only then enables interrupts (`CLI`) and starts the shell. `EXIT` returns from the
 shell; the BIOS then disables interrupts and stops (`STP`).
@@ -158,8 +159,8 @@ output bits 0 and 1 stay 0: `PinWrite` on pins 8-15 never sets them. See
 `CompactFlash.asm` drives the card in 8-bit True IDE mode on ZP `0xE0`-`0xE7` (`/CS0` only),
 one sector per command, 16-bit LBA (`LBA2` = 0, device `0xE0`). Every command waits for BSY to
 clear (a poll count of about 2 s at 14 MHz, as interrupts may be off at boot) and checks ERR and
-DRQ; a failure is `EEPROMError` (`DISK ERROR`). Reading a sector costs about 20 cycles a byte at
-14 MHz with the board's 6 wait states per CF access. The file system above it keeps one
+DRQ; a failure is `EEPROMError` (`DISK ERROR`). Reading a sector costs about 21 cycles a byte at
+14 MHz with the board's 7 wait states per CF access. The file system above it keeps one
 512-byte `SectorBuffer` (`0x0800`) as a write-back cache for table, directory and header sectors
 and moves data through `FileDataBuffer` 256 bytes at a time ([FileSystem.md](FileSystem.md)).
 
@@ -299,23 +300,23 @@ page, and a HEX upload by the line speed (the characters alone take 15.3 million
 ### v2 board
 
 `V2/BenchmarkTestsV2` runs the same work on the v2 board at 14 MHz (cycles include the board's
-wait states: CF 6, UART 1, VIA 1). Time is what matters across boards: v1 at 8 MHz against v2 at
+wait states, per bus cycle as GAL 2 counts them: CF 7, UART 3, VIA 2). Time is what matters across boards: v1 at 8 MHz against v2 at
 14 MHz.
 
 | Work | v1 cycles | v1 time | v2 cycles | v2 time | Faster |
 |------|----------:|--------:|----------:|--------:|-------:|
-| `DIR` (9 files) | 242,596 | 30.3 ms | 450,011 | 32.1 ms | 0.9x |
-| Load `CC.COM` (24.9 KB) | 6,191,035 | 773.9 ms | 555,526 | 39.7 ms | 19.5x |
-| Save 32 x 256 bytes (`SYSTEST FILL`) | 6,610,366 | 826.3 ms | 1,710,719 | 122.2 ms | 6.8x |
-| `CC HELLO` (compile `hello.c`) | 7,291,180 | 911.4 ms | 1,265,569 | 90.4 ms | 10.1x |
-| Run the compiled `HELLO` | 252,731 | 31.6 ms | 45,732 | 3.3 ms | 9.6x |
-| `VASM HELLO` | 2,864,933 | 358.1 ms | 1,001,373 | 71.5 ms | 5.0x |
-| `HELLO.BIN` through `VM.COM` | 1,386,275 | 173.3 ms | 178,908 | 12.8 ms | 13.5x |
-| `SYSTEST MATH` (Long maths) | 1,677,008 | 209.6 ms | 1,408,868 | 100.6 ms | 2.1x |
-| `SYSTEST HEAP` (heap stress) | 96,045,513 | 12,006 ms | 94,730,495 | 6,767 ms | 1.8x |
-| `EDIT`: open a 1.6 KB file | 5,962,309 | 745.3 ms | 9,184,886 | 656.1 ms | 1.1x |
-| `EDIT`: `^K D` save and exit | 2,924,160 | 365.5 ms | 5,193,417 | 371.0 ms | 1.0x |
-| `HEX` upload of SYSTEST | 17,881,781 | 2,235 ms | 15,876,267 | 1,134 ms | 2.0x |
+| `DIR` (9 files) | 242,596 | 30.3 ms | 457,498 | 32.7 ms | 0.9x |
+| Load `CC.COM` (24.9 KB) | 6,191,035 | 773.9 ms | 580,854 | 41.5 ms | 18.7x |
+| Save 32 x 256 bytes (`SYSTEST FILL`) | 6,610,366 | 826.3 ms | 1,754,225 | 125.3 ms | 6.6x |
+| `CC HELLO` (compile `hello.c`) | 7,291,180 | 911.4 ms | 1,313,006 | 93.8 ms | 9.7x |
+| Run the compiled `HELLO` | 252,731 | 31.6 ms | 46,819 | 3.3 ms | 9.4x |
+| `VASM HELLO` | 2,864,933 | 358.1 ms | 1,031,504 | 73.7 ms | 4.9x |
+| `HELLO.BIN` through `VM.COM` | 1,386,275 | 173.3 ms | 185,005 | 13.2 ms | 13.1x |
+| `SYSTEST MATH` (Long maths) | 1,677,008 | 209.6 ms | 1,414,561 | 101.0 ms | 2.1x |
+| `SYSTEST HEAP` (heap stress) | 96,045,513 | 12,006 ms | 94,798,802 | 6,771 ms | 1.8x |
+| `EDIT`: open a 1.6 KB file | 5,962,309 | 745.3 ms | 9,202,284 | 657.3 ms | 1.1x |
+| `EDIT`: `^K D` save and exit | 2,924,160 | 365.5 ms | 5,199,864 | 371.4 ms | 1.0x |
+| `HEX` upload of SYSTEST | 17,881,781 | 2,235 ms | 15,998,540 | 1,143 ms | 2.0x |
 
 The v1 figures are today's, with today's 4407-byte SYSTEST (the table above measured the
 4014-byte one, which is why `SYSTEST MATH`, `FILL` and `HEX` differ).

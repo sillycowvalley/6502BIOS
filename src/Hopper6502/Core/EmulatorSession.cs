@@ -43,12 +43,13 @@ public sealed class EmulatorSession : IDisposable
 
     /// <summary>
     /// A new machine, held in reset until loaded and started: v1 with 32, 48 or 56 KB of RAM at 8 MHz,
-    /// or v2 at <paramref name="clockHz"/> (14 MHz when 0) with a blank 32 MB card.
+    /// or v2 at <paramref name="clockHz"/> (14 MHz when 0) with a blank 32 MB card and the FAST jumper
+    /// fitted or open.
     /// </summary>
-    public EmulatorSession(BoardModel model, int ramKilobytes = 32, long clockHz = 0)
+    public EmulatorSession(BoardModel model, int ramKilobytes = 32, long clockHz = 0, bool fastJumper = true)
     {
         board = model == BoardModel.V2
-            ? new HopperSbcV2(clockHz > 0 ? clockHz : HopperSbcV2.FastClockHz)
+            ? new HopperSbcV2(clockHz > 0 ? clockHz : HopperSbcV2.FastClockHz, fastJumper: fastJumper)
             : new HopperSbc(ramKilobytes, clockHz > 0 ? clockHz : 8_000_000);
         board.BufferOutput = true;
         thread = new Thread(Loop) { IsBackground = true, Name = "Hopper 6502 emulator" };
@@ -61,6 +62,9 @@ public sealed class EmulatorSession : IDisposable
 
     /// <summary>Which board this is.</summary>
     public BoardModel Model => board.Model;
+
+    /// <summary>True on v2 with the FAST jumper fitted (the 14 MHz wait counts); false on v1.</summary>
+    public bool FastJumper => board is HopperSbcV2 { FastJumper: true };
 
     /// <summary>The board's name ("Hopper 6502 SBC v2").</summary>
     public string BoardName => board.Name;
@@ -160,6 +164,33 @@ public sealed class EmulatorSession : IDisposable
         get
         {
             lock (gate) return board is HopperSbc v1 && v1.Eeprom.Data.All(b => b == 0xFF);
+        }
+    }
+
+    /// <summary>
+    /// True when the board's disk holds no BIOS file system yet, so an upload formats it first: on v1
+    /// an EEPROM that was never written (all 0xFF), on v2 a card without the 'HF2' signature.
+    /// </summary>
+    public bool DiskNeedsFormat
+    {
+        get
+        {
+            lock (gate)
+            {
+                if (board is HopperSbcV2 v2) return !(v2.Card.Image[0] == 'H' && v2.Card.Image[1] == 'F' && v2.Card.Image[2] == '2');
+                return board is HopperSbc v1 && v1.Eeprom.Data.All(b => b == 0xFF);
+            }
+        }
+    }
+
+    /// <summary>A copy of the card's first sectors (all of it by default); v2 only.</summary>
+    public byte[] CardSnapshot(int sectors = int.MaxValue)
+    {
+        lock (gate)
+        {
+            var v2 = board as HopperSbcV2 ?? throw new InvalidOperationException("The v1 board has no CompactFlash card.");
+            int bytes = (int)Math.Min((long)sectors * CompactFlash.SectorSize, v2.Card.Image.Length);
+            return v2.Card.Image.AsSpan(0, bytes).ToArray();
         }
     }
 

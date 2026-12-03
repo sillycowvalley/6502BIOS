@@ -1,8 +1,7 @@
 unit GPIO
 {
     // Pins 0-7 are VIA port A, pins 8-15 port B (8 = SCL, 9 = SDA of the I2C bus; on the v2
-    // board pin 14 = PB6 is card detect and pin 15 = PB7 keeps the ROM switched off: PinMode
-    // refuses both, PinWrite refuses pin 15).
+    // board pin 15 = PB7 keeps the ROM switched off: PinMode and PinWrite refuse it).
     // PORTB/DDRB are one byte below PORTA/DDRA, so X = 1 selects port A, X = 0 port B.
 
     const byte[] bitMask = { 0x01, 0x02, 0x04, 0x08, 0x10, 0x20, 0x40, 0x80 };
@@ -37,8 +36,8 @@ unit GPIO
     PinMode()
     {
 #ifdef CFDISK
-        CMP #14
-        if (C) { LDA #16 }              // PB6 card detect, PB7 the ROM switch
+        CMP #15
+        if (Z) { LDA #16 }              // PB7: the ROM switch
 #endif
         CPY #0
         if (NZ)
