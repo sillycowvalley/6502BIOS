@@ -7,9 +7,9 @@ its own header? Three options and a recommendation, for Michael to choose.
 
 | Option | Connector | Cards Michael can use | Test points on it | Board cost |
 |--------|-----------|-----------------------|-------------------|------------|
-| **A. MECB edge** | DIN 41612, 64 pins | MECB cards he has, card by card (many are 1-2 MHz parts) | PHI2, /RES, /IRQ, GND. **No RDY, no SYNC** | Big connector, one gate, GAL changes |
+| **A. MECB edge** | DIN 41612, 64 pins | MECB cards he has, card by card (many are 1-2 MHz parts) | PHI2, /RES, /IRQ, GND. **No RDY, no SYNC** | Big connector, GAL changes |
 | **B. RC6502 header** | 1 x 39, 0.1" | Apple-1-replica cards, 1-2 MHz | All six | Small; cards must not decode over RAM |
-| **C. Own 2 x 20 header (recommended)** | 2 x 20 box header | His own cards; an MECB bridge card later | All six | One gate, GAL changes |
+| **C. Own 2 x 20 header (recommended)** | 2 x 20 box header | His own cards; an MECB bridge card later | All six | **No extra chip**: GAL changes and wiring |
 
 **Recommendation: C**, with its strobes shaped like MECB's (`/IORQ`, `/RD`, `/WR`), so an MECB
 bridge card is plain wiring if he wants his MECB cards later.
@@ -20,27 +20,45 @@ These limits hold for any option.
 
 | Limit | Fact |
 |-------|------|
-| I/O space | `0x00E0`-`0x00FF` is full (CF, UART, VIA). `0x00C0`-`0x00DF` is RAM and can become the expansion window |
-| Expansion select | GAL 1 pin 16 is its one spare output: `/EXP` for `0x00C0`-`0x00DF` |
-| Wait states | GAL 2 has two spare inputs (pins 11 and 13, tied to GND now). `/EXP` into pin 11 gives the card a wait count like the CF's (7 at 14 MHz) |
-| Strobes | GAL 2 has no spare output. `/IORD` and `/IOWR` must serve the card too, so the CF needs a real select (below) |
-| Card interrupt | GAL 2 pin 13 can take a card's `/XIRQ` into `/IRQ` |
+| Zero page | Full. `0x00E0`-`0x00FF` is CF, UART, VIA; `0x0059`-`0x00DF` is the applets' (`Interface/ZeroPage.asm`), C's slots among them |
+| Expansion window | **`0x06E0`-`0x06FF`**: the reserved, unused end of page 6 (the file system's state is `0x0600`-`0x0625`). Programs lose nothing |
+| Expansion select | GAL 1 pin 16, its one spare output: `/EXP`, decoded from A15-A5 (32-byte steps are the finest GAL 1 can do) |
+| Wait states | GAL 2 has two spare inputs (pins 11 and 13, tied to GND now). `/EXP` into pin 11 gives the card the CF's 14 MHz count (7 rises) at both clocks |
+| Strobes | GAL 2 has no spare output, so `/IORD` and `/IOWR` serve the card too |
+| Card interrupt | GAL 2 pin 13 takes a card's `/XIRQ` into `/IRQ` |
 | RDY | GAL 2 drives RDY high at the end of a count, so a card cannot pull it low. Cards get waits from GAL 2's count instead. RDY on a header is for watching |
 | Load | The W65C02S is rated for 35 pF. One short card unbuffered is fine; a ribbon or backplane needs buffers |
 
-**Why the CF needs a real select.** Today the CF's `/CS0` is just A3, and `/IORD` reaches it on
-every I/O cycle. If `/IORD` also strobes an expansion card, a card cycle with A3 low would read the
-CF too. One OR gate fixes it: CF `/CS0` = A3 OR `/IOBLK`. A 74AHCT32 has four, and the spare gates
-can buffer other lines.
+### Why not elsewhere
+
+| Window | Cost |
+|--------|------|
+| `0x00C0`-`0x00DF` | Taken: applets and C use it |
+| `0xDFE0`-`0xDFFF` | `RamTop` counts in pages, so programs and the heap lose the whole `0xDF00` page (256 bytes), and the BIOS's RAM top changes |
+| **`0x06E0`-`0x06FF`** | **None**: 32 reserved bytes no code uses |
+
+### No extra gate
+
+The CF's `/CS0` is A3, so the CF answers any `/IORD` or `/IOWR` with A3 low. GAL 2 knows A3, so
+it strobes the card **only when A3 is high**. The CF ignores those, and the UART is off (its
+`/CS2` is `/IOBLK`).
+
+- The card's registers: **`0x06E8`-`0x06EF` and `0x06F8`-`0x06FF`** (16 bytes; A4 and A0-A2
+  pick one).
+- A card cycle with A3 low still waits, but strobes nothing.
+- All 32 bytes would need one OR gate (CF `/CS0` = A3 OR `/IOBLK`, a 74AHCT32). Not needed for
+  16 registers.
 
 ### Changes this needs (all options)
 
 | Part | Change |
 |------|--------|
-| GAL 1 | pin 16 = `/EXP` (`0x00C0`-`0x00DF`); `/RAMLO` off for it; `/SLOW` on for it |
-| GAL 2 | pin 11 = `/EXP` (a wait count, and `/IORD`/`/IOWR` for it); pin 13 = `/XIRQ` into `/IRQ` |
-| New | 74AHCT32: CF `/CS0` = A3 OR `/IOBLK` |
-| Checks | GAL 2's product terms must still fit; both GALs swept in TTLSim and the boot test run again at 8 and 14 MHz |
+| GAL 1 | pin 16 = `/EXP` (`0x06E0`-`0x06FF`); `/RAMLO` off for it; `/SLOW` on for it |
+| GAL 2 | pin 11 = `/EXP`: load the CF's 14 MHz count; `/IORD` and `/IOWR` for it when A3 is high |
+| GAL 2 | pin 13 = `/XIRQ` into `/IRQ` (10k pull-up) |
+| GAL 2 pins | `/IORD` grows from 11 to 15 terms: it moves to pin 18 (16 terms), and `/IRQ` (2 terms) to pin 21. `/IOWR` 5 to 7 of 16; Q0 6 to 7 of 8 |
+| Board | wiring only: GAL 1 pin 16 to GAL 2 pin 11; the `/IORD` and `/IRQ` nets swap GAL 2 pins |
+| Checks | both GALs swept in TTLSim; the boot test run again at 8 and 14 MHz |
 
 ## Option A: MECB
 
@@ -64,7 +82,7 @@ Greg's Minimalist Europe Card Bus (Digicool Things), from his GitHub repository
 
 | MECB | From v2 |
 |------|---------|
-| `/IORQ` | `/EXP` (a 32-byte window, not 256) |
+| `/IORQ` | `/EXP` (a 32-byte window, 16 registers strobed, not 256) |
 | `/RD`, `/WR` | `/IORD`, `/IOWR` (already stretched by GAL 2) |
 | CLK | PHI2 |
 | `/INT` | `/XIRQ` |
@@ -97,7 +115,7 @@ Michael's own cards, with signals shaped like MECB's, and every bring-up test po
 | 3-18 | A0-A15 | | |
 | 19-26 | D0-D7 | | |
 | 27 | RWB | 28 | PHI2 |
-| 29 | `/EXP` (`0x00C0`-`0x00DF`) | 30 | `/IORD` |
+| 29 | `/EXP` (`0x06E0`-`0x06FF`) | 30 | `/IORD` |
 | 31 | `/IOWR` | 32 | RDY (watch only) |
 | 33 | SYNC | 34 | `/RES` |
 | 35 | `/IRQ` (the CPU's, watch only) | 36 | `/XIRQ` (card's request, open drain, 10k pull-up) |
@@ -127,7 +145,8 @@ Michael's own cards, with signals shaped like MECB's, and every bring-up test po
    (TMS9918, CF) against its sheet before a bridge card.
 2. **KIM-1 and SBC-2 pinouts** above are from secondary sources; check against the KIM-1 User
    Manual and Daryl's schematic if either is reconsidered.
-3. **GAL 2 fit:** the extra inputs and terms must still fit the 22V10 (to prove in TTLSim).
+3. **GAL 2 fit:** the term counts above fit on paper; prove it by building the JEDEC and sweeping it in TTLSim.
+4. **Page 6's reserved bytes:** `0x06E0`-`0x06FF` must stay out of the BIOS's plans.
 
 ## Sources
 
