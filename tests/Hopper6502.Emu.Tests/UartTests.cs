@@ -10,7 +10,7 @@ public class UartTests
     {
         var uart = new Uart16C550(clockHz);
         uart.Write(Uart16C550.RegLcr, 0x80);
-        uart.Write(Uart16C550.RegData, 4);
+        uart.Write(Uart16C550.RegData, 1);
         uart.Write(Uart16C550.RegIer, 0);
         uart.Write(Uart16C550.RegLcr, 0x03);
         uart.Write(Uart16C550.RegFcr, fcr);
@@ -39,14 +39,14 @@ public class UartTests
     public void DivisorLatchSetsTheCharacterTime()
     {
         var uart = Configured();
-        Assert.Equal(4, uart.Divisor);
+        Assert.Equal(1, uart.Divisor);
         Assert.Equal(115200, uart.BaudRate);
         Assert.Equal(10, uart.BitsPerCharacter);
         Assert.Equal(1215, uart.CyclesPerCharacter);                 // 86.8 us at 14 MHz
         Assert.Equal(694, Configured(8_000_000).CyclesPerCharacter); // and at 8 MHz
         Assert.Equal(0x03, uart.Read(Uart16C550.RegLcr));
         uart.Write(Uart16C550.RegLcr, 0x83);
-        Assert.Equal(4, uart.Read(Uart16C550.RegData));              // DLL readable with DLAB
+        Assert.Equal(1, uart.Read(Uart16C550.RegData));              // DLL readable with DLAB
         Assert.Equal(0, uart.Read(Uart16C550.RegIer));               // DLM
     }
 

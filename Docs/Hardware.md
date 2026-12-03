@@ -123,7 +123,7 @@ both GALs' equations and fuse maps, simulated at 14 MHz). Not built yet; the emu
 | AT28C64B-15 (8K) | ROM | At `0xE000`, copied to RAM at reset; `/WE` tied high. |
 | 2 x GAL22V10D-7LP | Glue | GAL 1 decodes; GAL 2 makes the strobes, wait states (RDY) and the combined IRQ. |
 | W65C22S | VIA | GPIO, I2C (bit-banged), 1 ms timer, ROM switch. |
-| TL16C550CN | UART | 7.3728 MHz crystal: 115200 baud, FIFOs, automatic RTS/CTS. |
+| TL16C550CN | UART | 1.8432 MHz crystal (Reggie-16's): 115200 baud, FIFOs, automatic RTS/CTS. |
 | CompactFlash | Disk | 8-bit True IDE mode, 5 V, through a CF-to-IDE-44 adapter on a 2 mm 2 x 22 header. |
 | DS1813-5 | Reset supervisor | Also resets the card. |
 
@@ -149,7 +149,10 @@ reset button brings the ROM back.
 
 ## Clock and wait states
 
-A socketed oscillator: 14 MHz for use, 8 MHz for bring-up. GAL 2 holds RDY low for slow devices
+A socketed oscillator: 14 MHz for use, 8 MHz for bring-up. A jumper can take the clock from the
+Teensy adapter instead (a 2-pin header, squared by a socketed 74AHCT14 fitted only for that), down
+to single steps. A 1 x 40 header carries the whole CPU bus and the wait-state strobes for
+monitoring ([HopperSBCv2.md](../Boards/HopperSBCv2/HopperSBCv2.md), Bus monitor). GAL 2 holds RDY low for slow devices
 (the `FAST` jumper selects the 14 MHz counts, which are also safe at 8 MHz). At 14 MHz the decode
 reaches GAL 2 about when PHI2 first rises, so each device gets one of two counts depending on the
 GAL's speed; at 8 MHz the lower one, except for a slow cycle right after another (back to back),
@@ -168,7 +171,7 @@ A v2 BIOS is built with `CPU_14MHZ` (or `CPU_8MHZ` for bring-up), `W65C22_VIA` a
 
 ## Serial port
 
-115200 baud, 8N1 (divisor 4 from the 7.3728 MHz crystal), RTS/CTS flow control by the 16550
+115200 baud, 8N1 (divisor 1 from the 1.8432 MHz crystal, so 115200 is the fastest it can go), RTS/CTS flow control by the 16550
 itself (MCR bit 5), XON/XOFF kept as an option. Same FTDI header as v1. The UART's interrupt is
 active high; GAL 2 combines it with the VIA's into `/IRQ`.
 

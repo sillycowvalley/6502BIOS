@@ -17,7 +17,7 @@ public readonly record struct WaitCounts(int CompactFlash, int Uart, int Via, in
 /// The Hopper 6502 SBC v2 (Boards/HopperSBCv2/HopperSBCv2.md): a W65C02S at 14 MHz (8 MHz for
 /// bring-up), two 32K RAMs (0x0000-0xFFFF), an AT28C64B 8K ROM at 0xE000, and in zero page a
 /// CompactFlash card (0xE0-0xE7, 8-bit True IDE through a CF-to-IDE-44 adapter), a TL16C550C UART
-/// (0xE8-0xEF, 7.3728 MHz crystal) and a W65C22S VIA (0xF0-0xFF). No 24AA512: the I2C bus on
+/// (0xE8-0xEF, 1.8432 MHz crystal) and a W65C22S VIA (0xF0-0xFF). No 24AA512: the I2C bus on
 /// PB0 / PB1 goes to a header (attach devices to <see cref="HopperBoard.I2c"/>).
 /// <list type="bullet">
 /// <item>ROM: at reset VIA PB7 is an input and a pull-down holds it low (ROMOFF low): reads of
@@ -57,7 +57,7 @@ public sealed class HopperSbcV2 : HopperBoard
     /// <summary>The bring-up clock (an 8 MHz oscillator in the same socket).</summary>
     public const long BringUpClockHz = 8_000_000;
 
-    /// <summary>The serial line speed the firmware sets (divisor 4 from the 7.3728 MHz crystal).</summary>
+    /// <summary>The serial line speed the firmware sets (divisor 1 from the 1.8432 MHz crystal).</summary>
     public const int BaudRate = 115200;
 
     /// <summary>VIA port B pin that switches the ROM off (PB7, pulled down).</summary>

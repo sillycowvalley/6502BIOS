@@ -2,7 +2,7 @@
 // It does what the v2 BIOS does first, and reports each step over the serial port:
 //   1. copies the ROM (0xE000-0xFFFF) into the RAM under it and switches the ROM off with VIA PB7,
 //      then checks that the RAM copy is write-protected;
-//   2. sets up the TL16C550C: 115200 baud (divisor 4 from the 7.3728 MHz crystal), 8N1, FIFOs,
+//   2. sets up the TL16C550C: 115200 baud (divisor 1 from the 1.8432 MHz crystal), 8N1, FIFOs,
 //      automatic RTS/CTS;
 //   3. checks for a card (no card detect line: with no card the status reads 0xFF), puts the CompactFlash card in 8-bit mode (SET FEATURES 0x01),
 //      prints the first four bytes of sector 0, writes a pattern to sector 1, reads it back and
@@ -189,7 +189,7 @@ program CfTest
     {
         LDA #0x80
         STA uartLcr                 // DLAB: the divisor latch
-        LDA #4
+        LDA #1
         STA uartData                // DLL
         STZ uartIer                 // DLM
         LDA #0x03
