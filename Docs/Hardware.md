@@ -80,7 +80,8 @@ A `TERATERM.INI` with these settings is in `Kernel/Binaries` in the Hopper repos
 | GPIO pin | VIA pin | Use on the board |
 |----------|---------|------------------|
 | 0 | PA0 | Built-in user LED |
-| 1-7 | PA1-PA7 | Free |
+| 1 | PA1 | User button (pulled up): low while pressed. HopperBASIC skips `AUTOEXEC` when it is held at boot |
+| 2-7 | PA2-PA7 | Free |
 | 8 | PB0 | **I2C SCL** (4k7 pull-up) |
 | 9 | PB1 | **I2C SDA** (4k7 pull-up) |
 | 10-15 | PB2-PB7 | Free |
@@ -97,7 +98,7 @@ directly.
 |---------|----------|
 | **Reset** (red) | Resets the CPU through the DS1813 (150 ms). |
 | **NMI** (black) | Debounced. The BIOS treats it as Ctrl-C (sets the break flag read by `IsBreak`). |
-| **User** (black) | Not used by the BIOS. |
+| **User** (black) | On PA1 (GPIO pin 1), pulled up. The BIOS does not read it; HopperBASIC skips `AUTOEXEC` when it is held at boot. |
 | **PWR** LED | Power. |
 | **LED** | GPIO pin 0 (PA0). |
 
