@@ -3,7 +3,8 @@
 Two boards. The BIOS targets the **Hopper 6502 SBC v1** (PCB rev 12, today's board): a
 single-board 65C02 computer with its serial port and VIA mapped into zero page (as on every
 Hopper 6502 SBC). The **Hopper 6502 SBC v2** is the next board ([below](#hopper-6502-sbc-v2)): designed and
-emulated, not yet built, and with no BIOS yet. The IDE emulates both (Debug → Board).
+emulated, not yet built; the BIOS builds for it too ([BIOS.md](BIOS.md)). The IDE emulates both
+(Debug → Board).
 
 # Hopper 6502 SBC v1
 
@@ -110,7 +111,7 @@ GND and +5V pins for peripherals; keep the total within the USB limit.
 The next board, decided in [NextBoard.md](Research/NextBoard.md) (the design, its timing and the
 reasons) and captured in [Boards/HopperSBCv2](../Boards/HopperSBCv2/HopperSBCv2.md) (the schematic,
 both GALs' equations and fuse maps, simulated at 14 MHz). Not built yet; the emulator's
-`HopperSbcV2` models it, and there is no v2 BIOS yet.
+`HopperSbcV2` models it, wait states and all, and the BIOS built with `UART_16C550` runs on it.
 
 ## Chips
 
@@ -150,7 +151,8 @@ reset button brings the ROM back.
 A socketed oscillator: 14 MHz for use, 8 MHz for bring-up. GAL 2 holds RDY low for slow devices
 (the `FAST` jumper selects the 14 MHz counts, which are also safe at 8 MHz). At 14 MHz the decode
 reaches GAL 2 about when PHI2 first rises, so each device gets one of two counts depending on the
-GAL's speed; both are safe ([HopperSBCv2.md](../Boards/HopperSBCv2/HopperSBCv2.md), Wait states):
+GAL's speed; at 8 MHz the lower one, except for a slow cycle right after another (back to back),
+which always gets the higher one. Both are safe ([HopperSBCv2.md](../Boards/HopperSBCv2/HopperSBCv2.md), Wait states):
 
 | Device | Waits at 14 MHz (`FAST` fitted) | Waits at 8 MHz (`FAST` open) |
 |--------|--------------------------------:|-----------------------------:|
@@ -181,6 +183,4 @@ active high; GAL 2 combines it with the VIA's into `/IRQ`.
 
 ## Open issues
 
-- The emulator's `HopperSbcV2` still uses the earlier wait counts (CF 6, UART 1, VIA 1, ROM 2) and
-  a card detect on PB6; the board has the counts above and no card detect.
 - Timing figures and the GAL equations need a breadboard test (see NextBoard.md).

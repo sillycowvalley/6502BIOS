@@ -14,7 +14,7 @@ exports it to EasyEDA ([Export](#export-to-easyeda)). No layout or routing yet.
 | **Chips** | **10**: W65C02S, 2 x CY7C199-15, AT28C64B-15, 2 x GAL22V10D-7LP, W65C22S, TL16C550CN, DS1813, oscillator can |
 | **Clock** | 14 MHz can (8 MHz can for bring-up), same socket |
 | **RAM** | No wait states at 14 MHz |
-| **Boot copy** | ROM to RAM in **27 ms** at 14 MHz (35 ms at 8 MHz) |
+| **Boot copy** | ROM to RAM in **28.7 ms** at 14 MHz (35.9 ms at 8 MHz) |
 | **Disk** | CompactFlash, 8-bit True IDE, through a CF-to-IDE-44 adapter on H6 |
 | **Serial** | FTDI header, 115200 baud, RTS/CTS by the UART itself |
 | **Power** | 5 V from the FTDI cable (as today's board) |
@@ -30,8 +30,10 @@ exports it to EasyEDA ([Export](#export-to-easyeda)). No layout or routing yet.
 | CompactFlash | 6 or 7 | 4 or 5 |
 
 "2 or 3": at 14 MHz the address decode reaches GAL 2 about when PHI2 first rises, so a fast GAL
-counts that rise and a slow one does not ([Wait states](#wait-states-gal-2)). Every count is
-safe either way. The simulation runs every part at its slowest, so it shows the higher figure.
+counts that rise and a slow one does not ([Wait states](#wait-states-gal-2)). At 8 MHz the rise
+is always counted. A slow cycle right after another (back to back) always gets the higher figure.
+Every count is safe either way. The simulation runs every part at its slowest, so at 14 MHz it
+shows the higher figure.
 
 ## Block diagram
 
@@ -122,7 +124,8 @@ count is done.
   strobe decoded from them can glitch). L is 0 between slow cycles. The first rise counted loads
   a start value; each later rise adds one; 7 is DONE and releases RDY; the next rise clears it.
 - **Back to back.** Two slow cycles in a row (ROM fetches during the copy) each count afresh: the
-  rise after DONE clears the count even while `/SLOW` stays low.
+  rise after DONE clears the count even while `/SLOW` stays low, so the second one always waits
+  W, whatever the race below.
 - **The race.** At 14 MHz the decoded `/SLOW` reaches GAL 2 at 37.5 ns, PHI2 rises at 35.7 ns. A
   fast GAL counts that first rise, a slow one waits for the next. So a device gets W - 1 or W
   wait states, and the start of every strobe is set by the **second** rise counted, which gives
@@ -243,9 +246,14 @@ the boot test ROM `BootTest.hex` in U4. The test ROM:
 
 | Run | Result | Electrical faults | Timing violations |
 |-----|--------|------------------:|------------------:|
-| 14 MHz, FAST fitted | all 8 checks pass; copy 27.1 ms | 0 | 0 (4 warnings, above) |
-| 8 MHz, FAST open | all 8 checks pass; copy 35.0 ms | 0 | 0 |
-| 8 MHz, FAST fitted | all 8 checks pass; copy 46.3 ms | 0 | 0 |
+| 14 MHz, FAST fitted | all 8 checks pass; copy 28.7 ms | 0 | 0 (4 warnings, above) |
+| 8 MHz, FAST open | all 8 checks pass; copy 35.9 ms | 0 | 0 |
+| 8 MHz, FAST fitted | all 8 checks pass; copy 47.2 ms | 0 | 0 |
+
+The copy times are from a re-run of the CPU's bus trace on TTLSim's current W65C02S model (dummy
+reads as the sheet's Table 7-1, `claude/hopper-sbc-v2` at 7621fd1): reset to STP takes 402,167
+cycles at 14 MHz, 377,553 at 8 MHz with FAST fitted and 287,290 with it open, waits included. The
+emulator (`HopperSbcV2`) takes exactly these (`HopperSbcV2Tests`).
 
 The checks: STP reached; `0xE100` reads back the ROM's byte (`0x13`) after the `0x55` write;
 the UART reads back `0xA5`; the VIA reads back `0x80`; the done marker; the copy wrote all
@@ -305,8 +313,7 @@ The layout pass (`board-round` step 4 onwards) waits until Michael asks for it.
 
 <!-- 5 retired -->
 
-6. **The emulator** (`HopperSbcV2`) uses the earlier wait counts (CF 6, UART 1, VIA 1, ROM 2) and
-   card detect on PB6. Closes when it takes this board's counts and drops card detect.
+<!-- 6 retired -->
 7. **Breadboard test** of the GAL equations at 8 MHz, then 14 MHz. Closes when the boot test ROM
    runs on the bench.
 

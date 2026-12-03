@@ -85,6 +85,13 @@ public sealed class AppSettings
     [JsonIgnore]
     public long V2ClockHz => V2ClockMHz == 8 ? HopperSbcV2.BringUpClockHz : HopperSbcV2.FastClockHz;
 
+    /// <summary>Debug → Clock (v2) → FAST Jumper Fitted: the 14 MHz wait counts at 8 MHz too (the board's default).</summary>
+    public bool V2FastJumper { get; set; } = true;
+
+    /// <summary>The FAST jumper the v2 board runs with: always fitted at 14 MHz (open is for 8 MHz only).</summary>
+    [JsonIgnore]
+    public bool V2FastJumperFitted => V2ClockMHz != 8 || V2FastJumper;
+
     /// <summary>The file the emulated v2 CompactFlash card is kept in between runs; null for %AppData%\Hopper6502\CF.img.</summary>
     public string? CardPath { get; set; }
 

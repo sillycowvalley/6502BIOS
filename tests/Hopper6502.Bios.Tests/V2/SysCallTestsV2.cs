@@ -82,12 +82,12 @@ public class SysCallTestsV2
     }
 
     [Fact]
-    public void GpioLeavesTheRomSwitchAndCardDetectAlone()
+    public void GpioLeavesTheRomSwitchAlone()
     {
         var m = V2();
         Run(m, "SYSTEST GPIO");
         Assert.False(m.Sbc.RomEnabled);
-        Assert.Equal(0x80, m.Sbc.Via.B.Direction & 0xC0);          // PB7 output, PB6 input
+        Assert.Equal(0x80, m.Sbc.Via.B.Direction & 0x80);          // PB7 still an output
         Assert.Contains("BYTES FREE", Run(m, "DIR"));
     }
 

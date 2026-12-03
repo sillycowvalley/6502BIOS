@@ -118,7 +118,7 @@
           <MenuItem Name="BoardV1Menu" Header="Hopper 6502 SBC v_1" ToggleType="Radio" GroupName="board" Click="OnBoardChanged"
                     ToolTip.Tip="Today's board (PCB rev 12): 8 MHz, 6850 ACIA at 57600 baud, 24AA512 EEPROM for files" />
           <MenuItem Name="BoardV2Menu" Header="Hopper 6502 SBC v_2" ToggleType="Radio" GroupName="board" Click="OnBoardChanged"
-                    ToolTip.Tip="The next board: 14 MHz, 16550 UART at 115200 baud, CompactFlash card, ROM copied to RAM at reset; runs ROM programs (no v2 BIOS yet)" />
+                    ToolTip.Tip="The next board: 14 MHz, 16550 UART at 115200 baud, CompactFlash card, ROM copied to RAM at reset; runs ROM programs and BIOS applets (the BIOS built for v2)" />
         </MenuItem>
         <MenuItem Header="RA_M">
           <MenuItem Name="RamAutoMenu" Header="_Automatic (from where the ROM starts)" ToggleType="Radio" GroupName="ram" Click="OnRamChanged"
@@ -133,13 +133,16 @@
                   ToolTip.Tip="Runs the emulator as fast as it can; unchecked, it runs at the board's clock" />
         <MenuItem Name="ClockMenu" Header="C_lock (v2)">
           <MenuItem Name="Clock14Menu" Header="_14 MHz" ToggleType="Radio" GroupName="clock" Click="OnClockChanged"
-                    ToolTip.Tip="The v2 board's clock (CY7C199-15 RAM), with the 14 MHz wait states" />
+                    ToolTip.Tip="The v2 board's clock (CY7C199-15 RAM), with the FAST jumper fitted: the 14 MHz wait states" />
           <MenuItem Name="Clock8Menu" Header="_8 MHz (bring-up)" ToggleType="Radio" GroupName="clock" Click="OnClockChanged"
-                    ToolTip.Tip="The bring-up oscillator, with the 8 MHz wait states (FAST jumper off)" />
+                    ToolTip.Tip="The bring-up oscillator, with the wait states the FAST jumper picks" />
+          <Separator />
+          <MenuItem Name="FastJumperMenu" Header="_FAST Jumper Fitted" ToggleType="CheckBox" Click="OnFastJumper"
+                    ToolTip.Tip="J1: fitted, the 14 MHz wait states (CF 7, UART 3, VIA 2, ROM 3 PHI2 rises); open, the 8 MHz ones (CF 5, ROM 2). Always fitted at 14 MHz" />
         </MenuItem>
         <Separator />
-        <MenuItem Name="ResetMenu" Header="Press Rese_t" Click="OnResetBoard" ToolTip.Tip="The board's reset button: RAM, ROM and EEPROM are kept" />
-        <MenuItem Name="PowerMenu" Header="_Power Cycle" Click="OnPowerCycle" ToolTip.Tip="Switches the board off and on: RAM cleared; ROM and EEPROM kept" />
+        <MenuItem Name="ResetMenu" Header="Press Rese_t" Click="OnResetBoard" ToolTip.Tip="The board's reset button: RAM, ROM and the EEPROM or card are kept" />
+        <MenuItem Name="PowerMenu" Header="_Power Cycle" Click="OnPowerCycle" ToolTip.Tip="Switches the board off and on: RAM cleared; ROM and the EEPROM or card kept" />
         <MenuItem Name="NmiMenu" Header="Press _NMI" Click="OnNmi" ToolTip.Tip="The board's NMI button: the BIOS treats it as a break, like Ctrl+C" />
       </MenuItem>
       <MenuItem Header="_Tools">
@@ -148,9 +151,9 @@
         <MenuItem Header="Use the _Repository BIOS" Click="OnDefaultBios" ToolTip.Tip="BIOS/BIOS.asm when it is there, else tests/TestData/Kernel/BIOS.asm" />
         <Separator />
         <MenuItem Header="Board _Files…" Click="OnBoardFiles"
-                  ToolTip.Tip="Lists the files on the emulated EEPROM; copies files to the board and saves them on this PC" />
+                  ToolTip.Tip="Lists the files on the emulated EEPROM (v1) or CompactFlash card (v2); copies files to the board and saves them on this PC" />
         <MenuItem Name="CopyToBoardMenu" Header="_Copy File to Board…" Click="OnCopyFileToBoard"
-                  ToolTip.Tip="Saves a file from this PC on the emulated EEPROM (a C source for CC, a VM program …), through the BIOS" />
+                  ToolTip.Tip="Saves a file from this PC on the emulated EEPROM or card (a C source for CC, a VM program …), through the BIOS" />
         <Separator />
         <MenuItem Header="_EEPROM Image File…" Click="OnChooseEeprom"
                   ToolTip.Tip="The file the emulated 24AA512 is kept in between runs, so its files persist" />

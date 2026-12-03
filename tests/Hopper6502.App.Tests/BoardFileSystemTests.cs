@@ -150,4 +150,42 @@ public class BoardFileSystemTests
         Assert.Contains("not formatted", blank.Summary);
         blank.Close();
     }
+    [Fact]
+    public void ReadsTheV2CardFileSystem()
+    {
+        // a 400-sector card: header, table (sectors 1-256), directory (257-272), data from 273
+        var card = new byte[400 * 512];
+        void Word(int at, int value) { card[at] = (byte)value; card[at + 1] = (byte)(value >> 8); }
+        Assert.Equal(FileSystemLayout.None, new BoardFileSystem(card).Layout);
+        Assert.True(new BoardFileSystem(card).IsCard);
+        "HF2"u8.ToArray().CopyTo(card, 0);
+        Word(3, 400);
+        Word(5, 400 - 273 - 2);
+        // NOTES.TXT, 600 bytes in sectors 300 then 280
+        int entry = 257 * 512 + 5 * 32;
+        "NOTES.TXT"u8.ToArray().CopyTo(card, entry);
+        Word(entry + 17, 300);
+        card[entry + 19] = 600 & 0xFF;
+        card[entry + 20] = 600 >> 8;
+        Word(512 + 300 * 2, 280);
+        Word(512 + 280 * 2, 0xFFFF);
+        for (int i = 0; i < 600; i++) card[(i < 512 ? 300 * 512 + i : 280 * 512 + i - 512)] = (byte)i;
+        // RUN.COM, an empty program
+        entry = 257 * 512 + 9 * 32;
+        "RUN.COM"u8.ToArray().CopyTo(card, entry);
+        card[entry + 16] = 0x80;
+
+        var fs = new BoardFileSystem(card);
+        Assert.Equal(FileSystemLayout.HF2, fs.Layout);
+        Assert.Equal((400 - 275) * 512L, fs.FreeBytes);
+        Assert.Equal(new[] { "NOTES.TXT", "RUN.COM" }, fs.Files.Select(f => f.Name));
+        Assert.True(fs.Files[1].IsExecutable);
+        Assert.Equal(Enumerable.Range(0, 600).Select(i => (byte)i), fs.Read("notes.txt"));
+        Assert.Empty(fs.Read("RUN.COM")!);
+
+        // the header, table and directory alone list the files
+        var metadata = new BoardFileSystem(card[..(BoardFileSystem.CardMetadataSectors * 512)]);
+        Assert.Equal(2, metadata.Files.Count);
+        Assert.Throws<ArgumentException>(() => new BoardFileSystem(new byte[1000]));
+    }
 }

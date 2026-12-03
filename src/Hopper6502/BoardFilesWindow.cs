@@ -9,12 +9,14 @@ using Avalonia.Threading;
 namespace Hopper6502;
 
 /// <summary>
-/// Tools → Board Files: the files on the emulated EEPROM (the running board's, else the image
-/// file's), refreshed each second, with Copy to Board and Save to PC.
+/// Tools → Board Files: the files on the emulated EEPROM (v1) or CompactFlash card (v2): the
+/// running board's, else the image file's, refreshed each second, with Copy to Board and Save to PC.
 /// </summary>
 public sealed class BoardFilesWindow : Window
 {
     private readonly Func<byte[]?> eeprom;
+    private readonly Func<byte[]?>? wholeDisk;
+    private readonly string disk;
     private readonly Func<string, bool> copyToBoard;
     private readonly ListBox list = new() { SelectionMode = SelectionMode.Single };
     private readonly TextBlock summary = new() { Margin = new Thickness(0, 6, 0, 0) };
@@ -22,11 +24,15 @@ public sealed class BoardFilesWindow : Window
     private BoardFileSystem? fileSystem;
     private string shown = "";
 
-    /// <param name="eeprom">The EEPROM's bytes now (null if there is none yet).</param>
+    /// <param name="eeprom">The disk's bytes now, enough to list the files (null if there is none yet).</param>
     /// <param name="copyToBoard">Copies a PC file to the board (the main window's Copy File to Board).</param>
-    public BoardFilesWindow(Func<byte[]?> eeprom, Func<string, bool> copyToBoard)
+    /// <param name="wholeDisk">All of the disk's bytes, to save a file (null: <paramref name="eeprom"/> has them all).</param>
+    /// <param name="disk">What the disk is called: "EEPROM" or "card".</param>
+    public BoardFilesWindow(Func<byte[]?> eeprom, Func<string, bool> copyToBoard, Func<byte[]?>? wholeDisk = null, string disk = "EEPROM")
     {
         this.eeprom = eeprom;
+        this.wholeDisk = wholeDisk;
+        this.disk = disk;
         this.copyToBoard = copyToBoard;
         Title = "Board Files";
         Width = 430;
@@ -57,7 +63,7 @@ public sealed class BoardFilesWindow : Window
                 Make("Close", (_, _) => Close()),
             },
         };
-        var group = new HeaderedContentControl { Header = "Files on the EEPROM", Content = list };
+        var group = new HeaderedContentControl { Header = $"Files on the {disk}", Content = list };
         group.Classes.Add("group");
         var panel = new DockPanel { Margin = new Thickness(10) };
         DockPanel.SetDock(buttons, Dock.Bottom);
@@ -78,16 +84,16 @@ public sealed class BoardFilesWindow : Window
     /// <summary>The line under the list, for tests.</summary>
     internal string Summary => summary.Text ?? "";
 
-    /// <summary>Reads the EEPROM again; the list changes only if the files did.</summary>
+    /// <summary>Reads the disk again; the list changes only if the files did.</summary>
     internal void Refresh(bool force)
     {
         var bytes = eeprom();
         fileSystem = bytes != null ? new BoardFileSystem(bytes) : null;
         var lines = fileSystem?.Files
             .Select(f => $"{f.Name,-13}  {f.Length,6} bytes{(f.IsExecutable ? "  program" : "")}").ToList() ?? new List<string>();
-        string text = fileSystem == null ? "There is no EEPROM image yet: start the board."
-            : !fileSystem.IsFormatted ? "The EEPROM is not formatted: type FORMAT at the BIOS prompt (or run an applet; the IDE formats it first)."
-            : $"{fileSystem.Files.Count} file(s), {fileSystem.FreeBytes} bytes free ({(fileSystem.Layout == FileSystemLayout.HF1 ? "new BIOS" : "original BIOS")} file system).";
+        string text = fileSystem == null ? $"There is no {disk} image yet: start the board."
+            : !fileSystem.IsFormatted ? $"The {disk} is not formatted: type FORMAT at the BIOS prompt (or run an applet; the IDE formats it first)."
+            : $"{fileSystem.Files.Count} file(s), {fileSystem.FreeBytes} bytes free ({(fileSystem.Layout == FileSystemLayout.Hopper ? "original BIOS" : "new BIOS")} file system).";
         string key = string.Join("\n", lines) + text;
         if (!force && key == shown) return;
         shown = key;
@@ -101,18 +107,26 @@ public sealed class BoardFilesWindow : Window
     {
         var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
-            Title = "Copy a file to the emulated board's EEPROM",
+            Title = $"Copy a file to the emulated board's {disk}",
             AllowMultiple = false,
         });
         string? chosen = files.Count > 0 ? files[0].TryGetLocalPath() : null;
         if (chosen != null) copyToBoard(chosen);
     }
 
+    /// <summary>A file's bytes from the whole disk (for tests too), or null.</summary>
+    internal byte[]? ReadFile(string name)
+    {
+        if (wholeDisk == null) return fileSystem?.Read(name);
+        byte[]? all = wholeDisk();
+        return all == null ? null : new BoardFileSystem(all).Read(name);
+    }
+
     private async Task SaveToPc()
     {
         if (list.SelectedItem is not string line || fileSystem == null) return;
         string name = line.Split(' ', StringSplitOptions.RemoveEmptyEntries)[0];
-        byte[]? bytes = fileSystem.Read(name);
+        byte[]? bytes = ReadFile(name);
         if (bytes == null) return;
         var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {

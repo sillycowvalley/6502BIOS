@@ -31,7 +31,7 @@ public sealed class RomImage
     /// <paramref name="textOf"/>) or an Intel HEX image. Throws <see cref="InvalidDataException"/>
     /// with the reason when it cannot.
     /// </summary>
-    public static RomImage Load(string path, Func<string, string?>? textOf = null)
+    public static RomImage Load(string path, Func<string, string?>? textOf = null, IEnumerable<string>? defines = null)
     {
         if (!File.Exists(path)) throw new InvalidDataException($"{path} was not found.");
         if (path.EndsWith(".hex", StringComparison.OrdinalIgnoreCase))
@@ -39,7 +39,9 @@ public sealed class RomImage
             var (image, origin) = ParseIntelHex(File.ReadAllText(path));
             return new RomImage(image, origin, null, path);
         }
-        var result = Assembler.Assemble(path, new AssemblerOptions { ReadFile = textOf });
+        var options = new AssemblerOptions { ReadFile = textOf };
+        if (defines != null) options.Defines = new(defines);
+        var result = Assembler.Assemble(path, options);
         if (!result.Success)
         {
             var first = result.Messages.First(m => !m.IsWarning);

@@ -97,7 +97,7 @@ The BIOS is an 8K ROM (`ROM_8K`) from `0xE000` to `0xFFFF`.
 | `0xEC` | 6850 ACIA control / status | UART modem control |
 | `0xED` | 6850 ACIA data | UART line status |
 | `0xEE`-`0xEF` | Reserved | UART modem status, scratch |
-| `0xF0` / `0xF1` | VIA port B / port A | same (PB6 card detect, PB7 ROM off) |
+| `0xF0` / `0xF1` | VIA port B / port A | same (PB7 ROM off) |
 | `0xF2` / `0xF3` | VIA DDRB / DDRA | same |
 | `0xF4`-`0xF7` | VIA timer 1 counter and latch | same |
 | `0xF8`-`0xF9` | VIA timer 2 | same |

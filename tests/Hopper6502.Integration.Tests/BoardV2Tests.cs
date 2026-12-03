@@ -5,7 +5,7 @@ using Hopper6502.Emu;
 namespace Hopper6502.Integration.Tests;
 
 /// <summary>
-/// The Hopper 6502 SBC v2 with no BIOS yet: tests/TestData/BoardV2/CfTest.asm, a ROM program that
+/// The Hopper 6502 SBC v2 without the BIOS: tests/TestData/BoardV2/CfTest.asm, a ROM program that
 /// copies itself to RAM, switches the ROM off, prints over the 16550 and reads and writes a
 /// CompactFlash sector, run on the emulated v2 board.
 /// </summary>
