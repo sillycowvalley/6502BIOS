@@ -149,8 +149,12 @@ public abstract class HopperBoard : IBus
     {
         ClearRam();
         Serial.ClearReceiveQueue();
+        PowerOnDevices();
         Reset();
     }
+
+    /// <summary>Puts devices the reset button does not reach into their power-on state (none by default).</summary>
+    protected virtual void PowerOnDevices() { }
 
     /// <summary>Resets the board's devices (not the CPU).</summary>
     protected abstract void ResetDevices();
@@ -318,6 +322,9 @@ public abstract class HopperBoard : IBus
 
     /// <inheritdoc/>
     public abstract byte Peek(ushort address);
+
+    /// <summary>A dummy bus cycle (<see cref="IBus.Idle"/>): nothing by default.</summary>
+    public virtual void Idle(ushort address) { }
 
     /// <summary>Sets the CPU's IRQ input from the devices.</summary>
     protected void UpdateIrq() => Cpu.IrqLine = IrqAsserted;

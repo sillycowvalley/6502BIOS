@@ -1,44 +1,39 @@
 namespace Hopper6502.Emu;
 
 /// <summary>
-/// Wait states (extra cycles with RDY held low) per access, as the v2 board's GAL 2 inserts them.
-/// RAM never waits; ROM waits only on reads (writes to 0xE000-0xFFFF go to the RAM underneath).
+/// The PHI2 rises GAL 2 counts (W) for each slow device: the count it loads is 8 - W, and it
+/// releases RDY at 7. The FAST jumper (J1) picks one of two sets.
 /// </summary>
-public readonly record struct WaitStates(int CompactFlash, int Uart, int Via, int Rom)
+public readonly record struct WaitCounts(int CompactFlash, int Uart, int Via, int Rom)
 {
-    /// <summary>The 14 MHz counts (the FAST jumper fitted): CF 6, UART 1, VIA 1, ROM 2.</summary>
-    public static WaitStates Fast => new(6, 1, 1, 2);
+    /// <summary>The FAST jumper fitted (the 14 MHz counts, also safe at 8 MHz): CF 7, UART 3, VIA 2, ROM 3.</summary>
+    public static WaitCounts FastFitted => new(7, 3, 2, 3);
 
-    /// <summary>The 8 MHz bring-up counts (FAST jumper off): CF 3, UART 1, VIA 0, ROM 1.</summary>
-    public static WaitStates Slow => new(3, 1, 0, 1);
-
-    /// <summary>No wait states.</summary>
-    public static WaitStates None => new(0, 0, 0, 0);
-
-    /// <summary>
-    /// The counts for a clock: <see cref="Fast"/> above 10.5 MHz (where the VIA needs its wait),
-    /// <see cref="Slow"/> at or below.
-    /// </summary>
-    public static WaitStates For(long clockHz) => clockHz > 10_500_000 ? Fast : Slow;
+    /// <summary>The FAST jumper open (8 MHz only): CF 5, UART 3, VIA 2, ROM 2.</summary>
+    public static WaitCounts FastOpen => new(5, 3, 2, 2);
 }
 
 /// <summary>
-/// The Hopper 6502 SBC v2 (Docs/Research/NextBoard.md): a W65C02S at 14 MHz (8 MHz for bring-up),
-/// two 32K RAMs (0x0000-0xFFFF), a 28C64 8K ROM at 0xE000, and in zero page a CompactFlash card
-/// (0xE0-0xE7, 8-bit True IDE), a TL16C550C UART (0xE8-0xEF, 7.3728 MHz crystal) and a W65C22S VIA
-/// (0xF0-0xFF). No 24AA512: the I2C bus on PB0 / PB1 goes to a header (attach devices to
-/// <see cref="HopperBoard.I2c"/>).
+/// The Hopper 6502 SBC v2 (Boards/HopperSBCv2/HopperSBCv2.md): a W65C02S at 14 MHz (8 MHz for
+/// bring-up), two 32K RAMs (0x0000-0xFFFF), an AT28C64B 8K ROM at 0xE000, and in zero page a
+/// CompactFlash card (0xE0-0xE7, 8-bit True IDE through a CF-to-IDE-44 adapter), a TL16C550C UART
+/// (0xE8-0xEF, 7.3728 MHz crystal) and a W65C22S VIA (0xF0-0xFF). No 24AA512: the I2C bus on
+/// PB0 / PB1 goes to a header (attach devices to <see cref="HopperBoard.I2c"/>).
 /// <list type="bullet">
 /// <item>ROM: at reset VIA PB7 is an input and a pull-down holds it low (ROMOFF low): reads of
 /// 0xE000-0xFFFF come from the ROM, writes go to the RAM underneath. Once the firmware drives PB7
 /// high the RAM copy is read instead and writes there are ignored (write-protected). Reset brings
 /// the ROM back.</item>
-/// <item>Card detect: /CD1 on VIA <see cref="CardDetectPin"/> (PB6), low while a card is in. With no
-/// card the CF registers read 0xFF (status: busy, so a BIOS must check card detect or time out)
-/// and writes to them are lost.</item>
-/// <item>IRQ: VIA OR UART (GAL 2 combines them).</item>
-/// <item>Wait states: each CF, UART, VIA access and each ROM read adds <see cref="Waits"/> cycles,
-/// so <see cref="HopperBoard.Cycles"/> is true to the board. The devices see those cycles too.</item>
+/// <item>No card detect: the adapter has no card-detect line, and PB2-PB6 are free pins. With no
+/// card in the adapter the CF registers read 0xFF (nothing drives the bus) and writes to them are
+/// lost.</item>
+/// <item>IRQ: VIA OR UART (GAL 2 combines them). The reset button resets the CPU, the VIA and the
+/// card, not the UART (its MR is tied low); a power cycle resets it too.</item>
+/// <item>Wait states, as GAL 2 counts them per bus cycle (dummy cycles included): a CF, UART or VIA
+/// access or a ROM read waits W cycles (<see cref="Counts"/>) when the bus cycle before it was also
+/// slow (the rise that ends DONE clears the count, so the next one starts a rise late), else W - 1
+/// when GAL 2 sees the cycle's first PHI2 rise (<see cref="FirstRiseCounted"/>) and W when it does
+/// not. <see cref="HopperBoard.Cycles"/> is true to the board; the devices see the wait cycles too.</item>
 /// </list>
 /// Threading rules are <see cref="HopperBoard"/>'s.
 /// </summary>
@@ -53,7 +48,7 @@ public sealed class HopperSbcV2 : HopperBoard
     /// <summary>The ROM's address.</summary>
     public const ushort RomBase = 0xE000;
 
-    /// <summary>The ROM's size (a 28C64).</summary>
+    /// <summary>The ROM's size (an AT28C64B).</summary>
     public const int RomSize = 0x2000;
 
     /// <summary>The CPU clock the board is built for.</summary>
@@ -68,19 +63,26 @@ public sealed class HopperSbcV2 : HopperBoard
     /// <summary>VIA port B pin that switches the ROM off (PB7, pulled down).</summary>
     public const byte RomOffPin = 0x80;
 
-    /// <summary>VIA port B pin the card's /CD1 is wired to (PB6, pulled up): low while a card is in.</summary>
-    public const byte CardDetectPin = 0x40;
+    /// <summary>
+    /// The fastest clock at which GAL 2 is sure to see a slow cycle's first PHI2 rise: GAL 1's
+    /// /SLOW arrives 37.5 ns into the cycle at the slowest corner, so PHI2's low half must be longer.
+    /// </summary>
+    public const long FirstRiseClockHz = 13_333_333;
 
     private readonly byte[] ram = new byte[0x10000];
     private readonly byte[] rom = new byte[RomSize];
-    private bool cardInserted = true;
+    private bool lastCycleSlow;
 
-    /// <summary>A v2 board at a clock (14 MHz, or 8 MHz for bring-up) with a card of a number of sectors.</summary>
-    public HopperSbcV2(long clockHz = FastClockHz, int cardSectors = 65536)
+    /// <summary>
+    /// A v2 board at a clock (14 MHz, or 8 MHz for bring-up) with a card of a number of sectors,
+    /// and the FAST jumper fitted (the board's default) or open.
+    /// </summary>
+    public HopperSbcV2(long clockHz = FastClockHz, int cardSectors = 65536, bool fastJumper = true)
         : base(clockHz, new Uart16C550(clockHz))
     {
         Card = new CompactFlash(cardSectors);
-        Waits = WaitStates.For(clockHz);
+        FastJumper = fastJumper;
+        FirstRiseCounted = clockHz <= FirstRiseClockHz;
         Array.Fill(rom, (byte)0xFF);
         UpdatePortB();
     }
@@ -94,8 +96,18 @@ public sealed class HopperSbcV2 : HopperBoard
     /// <summary>The CompactFlash card.</summary>
     public CompactFlash Card { get; }
 
-    /// <summary>The wait states GAL 2 inserts (set from the clock; may be changed between runs).</summary>
-    public WaitStates Waits { get; set; }
+    /// <summary>True with the FAST jumper (J1) fitted: the 14 MHz wait counts. May be changed between runs.</summary>
+    public bool FastJumper { get; set; }
+
+    /// <summary>The rises GAL 2 counts per device, from <see cref="FastJumper"/>.</summary>
+    public WaitCounts Counts => FastJumper ? WaitCounts.FastFitted : WaitCounts.FastOpen;
+
+    /// <summary>
+    /// True when GAL 2 sees the first PHI2 rise of a slow cycle that follows a fast one, which saves
+    /// that cycle a wait: always at 8 MHz; at 14 MHz only with a fast GAL 1 and GAL 2, so false there
+    /// by default (the slowest corner, as TTLSim simulates the board). May be changed between runs.
+    /// </summary>
+    public bool FirstRiseCounted { get; set; }
 
     /// <inheritdoc/>
     public override ushort RomStart => RomBase;
@@ -106,16 +118,8 @@ public sealed class HopperSbcV2 : HopperBoard
     /// <summary>True while the ROM is mapped for reads at 0xE000 (PB7 low: after reset, until the firmware switches it off).</summary>
     public bool RomEnabled => (Via.B.Pins & RomOffPin) == 0;
 
-    /// <summary>True while a card is in the socket (the default). Card detect follows it.</summary>
-    public bool CardInserted
-    {
-        get => cardInserted;
-        set
-        {
-            cardInserted = value;
-            UpdatePortB();
-        }
-    }
+    /// <summary>True while a card is in the adapter (the default). No card: its registers read 0xFF.</summary>
+    public bool CardInserted { get; set; } = true;
 
     /// <summary>
     /// Programs the ROM chip (as a TL866 would, off the board): the image must lie within 0xE000-0xFFFF.
@@ -155,11 +159,14 @@ public sealed class HopperSbcV2 : HopperBoard
     /// <inheritdoc/>
     protected override void ResetDevices()
     {
-        Uart.Reset();
         Via.Reset();
         Card.Reset();
+        lastCycleSlow = false;
         UpdatePortB();
     }
+
+    /// <inheritdoc/>
+    protected override void PowerOnDevices() => Uart.Reset();
 
     /// <inheritdoc/>
     protected override void ClearRam() => Array.Clear(ram);
@@ -172,30 +179,49 @@ public sealed class HopperSbcV2 : HopperBoard
         Card.Tick(cycles);
     }
 
-    /// <inheritdoc/>
-    public override byte Read(ushort address)
+    /// <summary>A bus cycle GAL 2 holds for <paramref name="counted"/> rises (see the class remarks).</summary>
+    private void Slow(int counted)
+    {
+        Wait(lastCycleSlow || !FirstRiseCounted ? counted : counted - 1);
+        lastCycleSlow = true;
+    }
+
+    /// <summary>The rises GAL 2 counts for a read at an address, or 0 for a cycle with no wait (RAM).</summary>
+    private int ReadCount(ushort address)
     {
         if (address >= CompactFlashBase && address <= 0x00FF)
         {
-            if (address >= ViaBase)
-            {
-                Wait(Waits.Via);
-                return Via.Read(address - ViaBase);
-            }
-            if (address >= UartBase)
-            {
-                Wait(Waits.Uart);
-                return Uart.Read(address - UartBase);
-            }
-            Wait(Waits.CompactFlash);
-            return cardInserted ? Card.Read(address - CompactFlashBase) : (byte)0xFF;   // no card: the data bus floats high
+            WaitCounts counts = Counts;
+            return address >= ViaBase ? counts.Via : address >= UartBase ? counts.Uart : counts.CompactFlash;
         }
-        if (address >= RomBase && RomEnabled)
+        return address >= RomBase && RomEnabled ? Counts.Rom : 0;
+    }
+
+    /// <inheritdoc/>
+    public override byte Read(ushort address)
+    {
+        int counted = ReadCount(address);
+        if (counted == 0)
         {
-            Wait(Waits.Rom);
-            return rom[address - RomBase];
+            lastCycleSlow = false;
+            return ram[address];
         }
-        return ram[address];
+        Slow(counted);
+        if (address >= ViaBase && address <= 0x00FF) return Via.Read(address - ViaBase);
+        if (address >= UartBase && address < ViaBase) return Uart.Read(address - UartBase);
+        if (address >= CompactFlashBase && address < UartBase)
+        {
+            return CardInserted ? Card.Read(address - CompactFlashBase) : (byte)0xFF;   // no card: nothing drives the bus
+        }
+        return rom[address - RomBase];
+    }
+
+    /// <inheritdoc/>
+    public override void Idle(ushort address)
+    {
+        int counted = ReadCount(address);
+        if (counted == 0) lastCycleSlow = false;
+        else Slow(counted);
     }
 
     /// <inheritdoc/>
@@ -203,24 +229,26 @@ public sealed class HopperSbcV2 : HopperBoard
     {
         if (address >= CompactFlashBase && address <= 0x00FF)
         {
+            WaitCounts counts = Counts;
             if (address >= ViaBase)
             {
-                Wait(Waits.Via);
+                Slow(counts.Via);
                 Via.Write(address - ViaBase, value);
             }
             else if (address >= UartBase)
             {
-                Wait(Waits.Uart);
+                Slow(counts.Uart);
                 Uart.Write(address - UartBase, value);
             }
             else
             {
-                Wait(Waits.CompactFlash);
-                if (cardInserted) Card.Write(address - CompactFlashBase, value);
+                Slow(counts.CompactFlash);
+                if (CardInserted) Card.Write(address - CompactFlashBase, value);
             }
             UpdateIrq();
             return;
         }
+        lastCycleSlow = false;                                      // RAM, also under the ROM: no wait
         if (address >= RomBase && !RomEnabled) return;              // the BIOS's RAM copy is write-protected
         ram[address] = value;
     }
@@ -232,7 +260,7 @@ public sealed class HopperSbcV2 : HopperBoard
         {
             if (address >= ViaBase) return Via.Peek(address - ViaBase);
             if (address >= UartBase) return Uart.Peek(address - UartBase);
-            return cardInserted ? PeekCard(address - CompactFlashBase) : (byte)0xFF;
+            return CardInserted ? PeekCard(address - CompactFlashBase) : (byte)0xFF;
         }
         if (address >= RomBase && RomEnabled) return rom[address - RomBase];
         return ram[address];
@@ -254,9 +282,8 @@ public sealed class HopperSbcV2 : HopperBoard
     protected override void UpdatePortB()
     {
         base.UpdatePortB();
-        byte external = (byte)(Via.B.ExternalLow & ~(RomOffPin | CardDetectPin));
+        byte external = (byte)(Via.B.ExternalLow & ~RomOffPin);
         if ((Via.B.Direction & RomOffPin) == 0) external |= RomOffPin;      // the pull-down wins only while PB7 is an input
-        if (cardInserted) external |= CardDetectPin;                         // /CD1 is grounded by the card
         Via.B.ExternalLow = external;
     }
 }

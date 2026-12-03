@@ -11,4 +11,12 @@ public interface IBus
 
     /// <summary>Reads a byte without side effects, for debuggers. Defaults to <see cref="Read"/>.</summary>
     byte Peek(ushort address) => Read(address);
+
+    /// <summary>
+    /// A dummy bus cycle: the CPU puts an address on the bus and reads, but uses nothing
+    /// (an index cycle, the second read of a read-modify-write, an implied instruction's second
+    /// cycle). It has no side effects here; a board that counts wait states per bus cycle
+    /// (<see cref="HopperSbcV2"/>) uses it. Does nothing by default.
+    /// </summary>
+    void Idle(ushort address) { }
 }

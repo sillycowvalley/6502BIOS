@@ -269,8 +269,8 @@ Pins `0`-`7` are VIA port A, pins `8`-`15` are VIA port B. Pins 8 and 9 are the 
 Pin numbers above 15 return C clear with `NumericOverflow` and change nothing.
 Pins 8 and 9 stay the I2C bus's: PinMode refuses to make either an output (C clear,
 `NumericOverflow`; making them inputs is allowed), and PinWrite never sets their output bits.
-On v2, pin 14 (PB6) is card detect and pin 15 (PB7) keeps the ROM switched off: PinMode refuses
-both and PinWrite refuses pin 15 (`NumericOverflow`).
+On v2, pin 15 (PB7) keeps the ROM switched off: PinMode and PinWrite refuse it (`NumericOverflow`).
+Pin 14 (PB6) is free (the board has no card detect).
 PinMode and PinWrite return C set on success.
 
 ---

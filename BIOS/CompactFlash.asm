@@ -25,16 +25,20 @@ unit CompactFlash
     const byte cmdIdentify = 0xEC;
     const byte cmdFeatures = 0xEF;
 
-    // Out: C set if a card answered and took 8-bit transfers.
+    // Out: C set if a card answered and took 8-bit transfers. The IDE-44 adapter has no card
+    // detect line: with no card nothing drives the data bus, so the status reads 0xFF (busy with
+    // every other bit set, which no card shows), or the device register does not keep a write.
     Initialize()
     {
-        LDA ZP.PORTB
-        AND #0x40                       // card detect (/CD1 on PB6): low while a card is in
-        if (NZ) { CLC return; }
+        LDA ZP.CFSTATUS
+        INC
+        if (Z) { CLC return; }          // 0xFF: no card
         wait();
         if (NC) { return; }
         LDA #0xE0
         STA ZP.CFDEVICE                 // master, LBA
+        CMP ZP.CFDEVICE
+        if (NZ) { CLC return; }         // not kept: no card
         LDA #0x01
         STA ZP.CFFEATURE                // SET FEATURES 0x01: 8-bit transfers
         LDA # cmdFeatures

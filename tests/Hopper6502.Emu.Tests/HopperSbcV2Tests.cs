@@ -3,7 +3,7 @@ using Hopper6502.Emu;
 
 namespace Hopper6502.Emu.Tests;
 
-/// <summary>The v2 board: decode, the ROM copied to RAM and switched off by PB7, write protection, wait states, IRQ, card detect.</summary>
+/// <summary>The v2 board: decode, the ROM copied to RAM and switched off by PB7, write protection, wait states, IRQ, no card detect.</summary>
 public class HopperSbcV2Tests
 {
     /// <summary>An 8K ROM with code at 0xE000 and the given vectors.</summary>
@@ -34,8 +34,10 @@ public class HopperSbcV2Tests
         Assert.Equal("Hopper 6502 SBC v2", sbc.Name);
         Assert.Equal(0xE000, sbc.RomStart);
         Assert.Equal(14_000_000, sbc.ClockHz);
-        Assert.Equal(WaitStates.Fast, sbc.Waits);
-        Assert.Equal(WaitStates.Slow, new HopperSbcV2(8_000_000).Waits);
+        Assert.Equal(new WaitCounts(7, 3, 2, 3), sbc.Counts);
+        Assert.Equal(new WaitCounts(5, 3, 2, 2), new HopperSbcV2(8_000_000, fastJumper: false).Counts);
+        Assert.False(sbc.FirstRiseCounted);                          // 14 MHz: the slowest corner
+        Assert.True(new HopperSbcV2(8_000_000).FirstRiseCounted);
         Assert.Equal("Hopper 6502 SBC v1", new HopperSbc().Name);
     }
 
@@ -115,31 +117,54 @@ public class HopperSbcV2Tests
     }
 
     [Theory]
-    [InlineData(14_000_000, 0xA5, 0xE0, 3 + 6)]   // LDA zp from the CF: 6 waits
-    [InlineData(14_000_000, 0xA5, 0xE8, 3 + 1)]   // the UART: 1
-    [InlineData(14_000_000, 0xA5, 0xF0, 3 + 1)]   // the VIA: 1
-    [InlineData(14_000_000, 0xA5, 0x80, 3)]       // RAM: none
-    [InlineData(8_000_000, 0xA5, 0xE0, 3 + 3)]
-    [InlineData(8_000_000, 0xA5, 0xE8, 3 + 1)]
-    [InlineData(8_000_000, 0xA5, 0xF0, 3)]
-    public void WaitStatesPerAccess(long clockHz, byte opcode, byte operand, int expected)
+    // LDA zp from RAM: the read follows a RAM cycle. 14 MHz: W (the first rise is missed at the slowest corner).
+    [InlineData(14_000_000, true, 0xE0, 3 + 7)]   // the CF
+    [InlineData(14_000_000, true, 0xE8, 3 + 3)]   // the UART
+    [InlineData(14_000_000, true, 0xF0, 3 + 2)]   // the VIA
+    [InlineData(14_000_000, true, 0x80, 3)]       // RAM: none
+    // 8 MHz: GAL 2 sees the first rise, so W - 1
+    [InlineData(8_000_000, true, 0xE0, 3 + 6)]
+    [InlineData(8_000_000, true, 0xE8, 3 + 2)]
+    [InlineData(8_000_000, true, 0xF0, 3 + 1)]
+    [InlineData(8_000_000, false, 0xE0, 3 + 4)]   // FAST open: CF 5 rises
+    [InlineData(8_000_000, false, 0xE8, 3 + 2)]
+    [InlineData(8_000_000, false, 0xF0, 3 + 1)]
+    public void WaitStatesPerAccess(long clockHz, bool fastJumper, byte operand, int expected)
     {
-        var sbc = new HopperSbcV2(clockHz);
-        sbc.LoadRam(new byte[] { opcode, operand }, 0x0200);
+        var sbc = new HopperSbcV2(clockHz, fastJumper: fastJumper);
+        sbc.LoadRam(new byte[] { 0xA5, operand }, 0x0200);
         sbc.Reset();
         sbc.Cpu.PC = 0x0200;
         Assert.Equal(expected, sbc.Step());
     }
 
     [Theory]
-    [InlineData(14_000_000, 2 + 2)]
-    [InlineData(8_000_000, 2 + 1)]
-    public void FetchingFromRomWaits(long clockHz, int expected)
+    [InlineData(14_000_000, true, 2 + 3 + 3)]
+    [InlineData(8_000_000, true, 2 + 3 + 3)]
+    [InlineData(8_000_000, false, 2 + 2 + 2)]
+    public void BackToBackRomCyclesEachWaitTheFullCount(long clockHz, bool fastJumper, int expected)
     {
-        var sbc = Boot(new byte[] { 0xEA, 0xDB }, clockHz);           // NOP from the ROM: one waited fetch
+        // NOP from the ROM: its fetch follows the reset vector's read, its second cycle the fetch
+        var sbc = new HopperSbcV2(clockHz, cardSectors: 64, fastJumper);
+        sbc.LoadRom(Rom(new byte[] { 0xEA, 0xDB }), 0xE000);
+        sbc.Reset();
         long before = sbc.Cycles;
         Assert.Equal(expected, sbc.Step());
         Assert.Equal(before + expected, sbc.Cycles);
+    }
+
+    [Theory]
+    [InlineData(14_000_000, 5 + 2 + 2 + 2)]
+    [InlineData(8_000_000, 5 + 1 + 2 + 2)]
+    public void ReadModifyWriteOnTheViaWaitsOnEachOfItsThreeCycles(long clockHz, int expected)
+    {
+        // INC zp: the read follows the operand fetch from RAM, the second read and the write are back to back
+        var sbc = new HopperSbcV2(clockHz);
+        sbc.LoadRam(new byte[] { 0xE6, 0xF3 }, 0x0200);              // INC DDRA
+        sbc.Reset();
+        sbc.Cpu.PC = 0x0200;
+        Assert.Equal(expected, sbc.Step());
+        Assert.Equal(1, sbc.Via.A.Direction);
     }
 
     [Fact]
@@ -152,30 +177,80 @@ public class HopperSbcV2Tests
         long start = sbc.Cycles, waits = sbc.WaitCycles;
         sbc.Step();
         sbc.Step();
-        Assert.Equal(12, sbc.WaitCycles - waits);
-        Assert.Equal(18, sbc.Cycles - start);
+        Assert.Equal(14, sbc.WaitCycles - waits);
+        Assert.Equal(20, sbc.Cycles - start);
         Assert.Equal(TimeSpan.FromSeconds(sbc.Cycles / 14e6), sbc.ElapsedTime);
     }
 
     [Fact]
-    public void ChangedWaitStatesApply()
+    public void TheJumperAndTheFirstRiseCanBeChanged()
     {
-        var sbc = new HopperSbcV2 { Waits = WaitStates.None };
+        var sbc = new HopperSbcV2 { FastJumper = false, FirstRiseCounted = true };
         sbc.LoadRam(new byte[] { 0xA5, 0xE0 }, 0x0200);
         sbc.Reset();
         sbc.Cpu.PC = 0x0200;
-        Assert.Equal(3, sbc.Step());
+        Assert.Equal(3 + 4, sbc.Step());
+    }
+
+    /// <summary>
+    /// The boot test ROM the board was simulated with (Boards/HopperSBCv2/BootTest.hex): its run to
+    /// STP takes as many cycles, waits included, as in TTLSim's simulation of the capture (bus
+    /// cycles completed plus cycles RDY held, from the CPU model's trace).
+    /// </summary>
+    [Theory]
+    [InlineData(14_000_000, true, 131_366 + 270_801)]
+    [InlineData(8_000_000, true, 131_366 + 246_187)]
+    [InlineData(8_000_000, false, 131_366 + 155_924)]
+    public void BootTestRomTakesTheCyclesTtlSimSimulated(long clockHz, bool fastJumper, long expected)
+    {
+        var sbc = new HopperSbcV2(clockHz, cardSectors: 64, fastJumper);
+        sbc.LoadRom(BootTestRom(), 0xE000);
+        long start = sbc.Cycles;
+        sbc.Reset();
+        Assert.Equal(RunResult.Stopped, sbc.RunCycles(1_000_000));
+        Assert.Equal(expected, sbc.Cycles - start);
+        Assert.False(sbc.RomEnabled);
+        Assert.Equal(0x13, sbc.Read(0xE100));                        // the write-protected copy kept the ROM's byte
+        Assert.Equal(0xA5, sbc.PeekRam(0x0011));                     // the UART's scratch register read back
+        Assert.Equal(0x80, sbc.PeekRam(0x0012));                     // the VIA's DDRB read back
+    }
+
+    private static byte[] BootTestRom()
+    {
+        string dir = AppContext.BaseDirectory;
+        while (!File.Exists(Path.Combine(dir, "Boards", "HopperSBCv2", "BootTest.hex"))) dir = Path.GetDirectoryName(dir)!;
+        var rom = new byte[0x2000];
+        foreach (string line in File.ReadAllLines(Path.Combine(dir, "Boards", "HopperSBCv2", "BootTest.hex")))
+        {
+            if (line.Length < 11 || line[0] != ':' || line.Substring(7, 2) != "00") continue;
+            int count = Convert.ToInt32(line.Substring(1, 2), 16), address = Convert.ToInt32(line.Substring(3, 4), 16);
+            for (int i = 0; i < count; i++) rom[(address + i) & 0x1FFF] = Convert.ToByte(line.Substring(9 + 2 * i, 2), 16);
+        }
+        return rom;
     }
 
     [Fact]
-    public void CardDetectOnPb6()
+    public void NoCardDetectPb6IsAFreePin()
     {
         var sbc = new HopperSbcV2();
         sbc.Reset();
-        Assert.Equal(0, sbc.Read(0x00F0) & HopperSbcV2.CardDetectPin);
         sbc.CardInserted = false;
-        Assert.Equal(HopperSbcV2.CardDetectPin, sbc.Read(0x00F0) & HopperSbcV2.CardDetectPin);
+        Assert.Equal(0x40, sbc.Read(0x00F0) & 0x40);                 // nothing on PB6: a free input
+        sbc.Write(0x00F2, 0x40);                                     // PB6 an output, driven low
+        Assert.Equal(0, sbc.Read(0x00F0) & 0x40);
         Assert.Equal(0, sbc.Read(0x00F0) & HopperSbcV2.RomOffPin);   // the pull-down
+    }
+
+    [Fact]
+    public void TheResetButtonDoesNotResetTheUart()
+    {
+        var sbc = new HopperSbcV2();
+        sbc.Reset();
+        sbc.Write(0x00EF, 0x5A);                                     // the scratch register
+        sbc.Reset();
+        Assert.Equal(0x5A, sbc.Read(0x00EF));                        // MR is tied low
+        sbc.PowerCycle();
+        Assert.Equal(0, sbc.Read(0x00EF));
     }
 
     [Fact]

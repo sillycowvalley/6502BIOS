@@ -110,11 +110,23 @@ public class MainWindowTests
 
         // at the bring-up clock, the program finds the card as it left it
         window.ChooseClock(8);
-        Assert.Equal("Hopper 6502 SBC v2, 8 MHz", window.BoardModelDescription);
+        Assert.Equal("Hopper 6502 SBC v2, 8 MHz, FAST fitted", window.BoardModelDescription);
         Assert.True(window.Start(debugging: false));
         Pump(window, () => window.Console.ScreenText().Contains("write and read: OK"));
         Assert.Equal(8_000_000, window.Session!.ClockHz);
+        Assert.True(window.Session.FastJumper);
         window.StopSession();
+
+        // and with the FAST jumper open (the 8 MHz wait counts)
+        window.ChooseFastJumper(false);
+        Assert.Equal("Hopper 6502 SBC v2, 8 MHz, FAST open", window.BoardModelDescription);
+        Assert.True(window.Start(debugging: false));
+        Pump(window, () => window.Console.ScreenText().Contains("write and read: OK"));
+        Assert.False(window.Session!.FastJumper);
+        window.StopSession();
+        window.ChooseClock(14);                                      // 14 MHz always has the jumper
+        Assert.Equal("Hopper 6502 SBC v2, 14 MHz", window.BoardModelDescription);
+        window.ChooseFastJumper(true);
 
         window.ChooseBoard(Hopper6502.Emu.BoardModel.V1);
         Assert.Equal("Console (the board's serial port, 57600 baud)", window.ConsoleHeading);
