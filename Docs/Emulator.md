@@ -151,10 +151,11 @@ while (running)
 board.SaveEeprom(eepromPath);
 ```
 
-On v2 there is no BIOS yet: ROM programs set up the UART and the card themselves
+On v2 the ROM is the BIOS built with the v2 symbols (`HopperSbcDefinesFor(2, clockHz)`) and the disk
+is the card (`LoadCard`, `SaveCard`); ROM programs can also set up the UART and the card themselves
 (`tests/TestData/BoardV2/CfTest.asm` is an example, run by `BoardV2Tests` in the integration tests).
 
-To upload an applet (v1), type `HEX NAME` and then `Receive(applet.ToIntelHex())`. The BIOS reads one
+To upload an applet, type `HEX NAME` and then `Receive(applet.ToIntelHex())`. The BIOS reads one
 character after the end record, so the rest of its CR/LF arrives at the prompt as an empty line.
 
 ## Open issues

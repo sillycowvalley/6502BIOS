@@ -167,6 +167,33 @@ public sealed class EmulatorSession : IDisposable
         }
     }
 
+    /// <summary>
+    /// True when the board's disk holds no BIOS file system yet, so an upload formats it first: on v1
+    /// an EEPROM that was never written (all 0xFF), on v2 a card without the 'HF2' signature.
+    /// </summary>
+    public bool DiskNeedsFormat
+    {
+        get
+        {
+            lock (gate)
+            {
+                if (board is HopperSbcV2 v2) return !(v2.Card.Image[0] == 'H' && v2.Card.Image[1] == 'F' && v2.Card.Image[2] == '2');
+                return board is HopperSbc v1 && v1.Eeprom.Data.All(b => b == 0xFF);
+            }
+        }
+    }
+
+    /// <summary>A copy of the card's first sectors (all of it by default); v2 only.</summary>
+    public byte[] CardSnapshot(int sectors = int.MaxValue)
+    {
+        lock (gate)
+        {
+            var v2 = board as HopperSbcV2 ?? throw new InvalidOperationException("The v1 board has no CompactFlash card.");
+            int bytes = (int)Math.Min((long)sectors * CompactFlash.SectorSize, v2.Card.Image.Length);
+            return v2.Card.Image.AsSpan(0, bytes).ToArray();
+        }
+    }
+
     /// <summary>Erases the EEPROM (all 0xFF): the BIOS then reports it unformatted. Nothing on v2.</summary>
     public void EraseEeprom()
     {

@@ -13,9 +13,12 @@ public enum FileSystemLayout
 
     /// <summary>The new BIOS's (Docs/FileSystem.md), with the 'HF1' signature.</summary>
     HF1,
+
+    /// <summary>The new BIOS's on the v2 board's CompactFlash card (Docs/FileSystem.md), with the 'HF2' signature.</summary>
+    HF2,
 }
 
-/// <summary>A file on the board's EEPROM.</summary>
+/// <summary>A file on the board's EEPROM or card.</summary>
 public sealed record BoardFile(string Name, int Length, bool IsExecutable, int StartSector);
 
 /// <summary>
@@ -29,18 +32,47 @@ public sealed record BoardFile(string Name, int Length, bool IsExecutable, int S
 /// <item><b>Hopper</b> (the original BIOS, Files/File.asm): FAT[0] = 1; the directory starts at
 /// sector 1 and chains through the FAT; an entry is the length, the start sector, then the name
 /// (its last character has bit 7 set).</item>
+/// <item><b>HF2</b> (the new BIOS on the v2 board's CompactFlash card, Docs/FileSystem.md):
+/// 512-byte sectors; sector 0 is the header ('H' 'F' '2', the volume's sectors, the free count);
+/// sectors 1-256 the table (a 16-bit word per sector: 0 free, 0xFFFF the end of a chain, else the
+/// next sector); sectors 257-272 the directory of 256 32-byte entries (the name, 16 bytes zero
+/// padded; flags, bit 7 executable; the first sector; a 24-bit length).</item>
 /// </list>
 /// Read only: files are written through the BIOS (RECEIVE). UI-free.
 /// </summary>
 public sealed class BoardFileSystem
 {
     private const int SectorSize = 256;
+
+    /// <summary>The card's sector size (HF2).</summary>
+    private const int CardSectorSize = 512;
+
+    /// <summary>
+    /// The sectors at the start of a card that hold its header, table and directory: enough to
+    /// list the files (HF2).
+    /// </summary>
+    public const int CardMetadataSectors = 273;
+
+    private const int CardDirectorySector = 257;
     private readonly byte[] eeprom;
 
+    /// <param name="eeprom">
+    /// A v1 EEPROM's 64 KB, or a v2 card image (all of it, or its first
+    /// <see cref="CardMetadataSectors"/> sectors to list the files; a file read past the end of
+    /// the bytes given comes back short).
+    /// </param>
     public BoardFileSystem(byte[] eeprom)
     {
-        if (eeprom.Length != 0x10000) throw new ArgumentException("An EEPROM image is 64 KB.", nameof(eeprom));
         this.eeprom = eeprom;
+        if (eeprom.Length != 0x10000)
+        {
+            if (eeprom.Length < CardMetadataSectors * CardSectorSize || eeprom.Length % CardSectorSize != 0)
+                throw new ArgumentException("An EEPROM image is 64 KB; a card image is whole 512-byte sectors, at least the header, table and directory.", nameof(eeprom));
+            Layout = eeprom[0] == 'H' && eeprom[1] == 'F' && eeprom[2] == '2' ? FileSystemLayout.HF2 : FileSystemLayout.None;
+            IsCard = true;
+            Files = Layout == FileSystemLayout.HF2 ? ReadHf2Directory() : Array.Empty<BoardFile>();
+            return;
+        }
         Layout = eeprom[0] == 'H' && eeprom[1] == 'F' && eeprom[2] == '1' ? FileSystemLayout.HF1
             : eeprom[0] == 0x01 && eeprom[1] >= 1 ? FileSystemLayout.Hopper
             : FileSystemLayout.None;
@@ -55,6 +87,9 @@ public sealed class BoardFileSystem
     /// <summary>Which layout the image holds.</summary>
     public FileSystemLayout Layout { get; }
 
+    /// <summary>True for a v2 card image (formatted or not), false for a v1 EEPROM.</summary>
+    public bool IsCard { get; }
+
     /// <summary>False for a blank or unrecognised EEPROM (FORMAT it at the BIOS prompt).</summary>
     public bool IsFormatted => Layout != FileSystemLayout.None;
 
@@ -64,9 +99,43 @@ public sealed class BoardFileSystem
     /// <summary>The files, in directory order.</summary>
     public IReadOnlyList<BoardFile> Files { get; }
 
-    /// <summary>Bytes in free sectors.</summary>
-    public int FreeBytes => IsFormatted
-        ? Enumerable.Range(FirstDataSector, 256 - FirstDataSector).Count(s => eeprom[s] == 0) * SectorSize : 0;
+    /// <summary>Bytes in free sectors (on a card, the header's free count).</summary>
+    public long FreeBytes => Layout == FileSystemLayout.HF2 ? (long)Word(5) * CardSectorSize
+        : IsFormatted ? Enumerable.Range(FirstDataSector, 256 - FirstDataSector).Count(s => eeprom[s] == 0) * SectorSize : 0;
+
+    private int Word(int at) => eeprom[at] | (eeprom[at + 1] << 8);
+
+    private List<BoardFile> ReadHf2Directory()
+    {
+        var files = new List<BoardFile>();
+        for (int entry = 0; entry < 256; entry++)
+        {
+            int at = CardDirectorySector * CardSectorSize + entry * 32;
+            if (eeprom[at] == 0) continue;
+            var name = new StringBuilder();
+            for (int i = 0; i < 16 && eeprom[at + i] != 0; i++) name.Append((char)eeprom[at + i]);
+            int length = eeprom[at + 19] | (eeprom[at + 20] << 8) | (eeprom[at + 21] << 16);
+            files.Add(new BoardFile(name.ToString(), length, (eeprom[at + 16] & 0x80) != 0, Word(at + 17)));
+        }
+        return files;
+    }
+
+    private byte[] ReadHf2(BoardFile file)
+    {
+        int volume = Word(3);
+        var bytes = new List<byte>(file.Length);
+        var seen = new HashSet<int>();
+        int sector = file.StartSector;
+        while (bytes.Count < file.Length && sector >= CardMetadataSectors && sector < volume && seen.Add(sector))
+        {
+            int start = sector * CardSectorSize;
+            int take = Math.Min(CardSectorSize, file.Length - bytes.Count);
+            if (start + take > eeprom.Length) break;                     // only the metadata was given
+            bytes.AddRange(eeprom.AsSpan(start, take).ToArray());
+            sector = Word(CardSectorSize + sector * 2);
+        }
+        return bytes.ToArray();
+    }
 
     private List<BoardFile> ReadHf1Directory()
     {
@@ -119,6 +188,7 @@ public sealed class BoardFileSystem
     {
         var file = Files.FirstOrDefault(f => string.Equals(f.Name, name, StringComparison.OrdinalIgnoreCase));
         if (file == null) return null;
+        if (Layout == FileSystemLayout.HF2) return ReadHf2(file);
         var bytes = new List<byte>(file.Length);
         var seen = new HashSet<int>();
         int sector = file.StartSector;
