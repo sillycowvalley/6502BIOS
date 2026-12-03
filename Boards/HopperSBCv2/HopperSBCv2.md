@@ -64,7 +64,7 @@ flowchart LR
 |-----|------|-----|
 | U1 | W65C02S6TPG-14 | CPU |
 | U2, U3 | CY7C199-15 (DIP-28, 0.6") | RAM: U2 `0x0000`-`0x7FFF`, U3 `0x8000`-`0xFFFF` |
-| U4 | AT28C64B-15, in a ZIF-28 | ROM, copied to RAM at reset; `/WE` tied high |
+| U4 | AT28C64B-15, in a ZIF-28 | ROM, copied to RAM at reset; `/WE` tied high; pins 1 and 26 on A14 and A13, so a 28C256 fits ([ROM size](#rom-size)) |
 | U5 | GAL22V10D-7LP `HSBC2_DEC` | Address decode |
 | U6 | GAL22V10D-7LP `HSBC2_STB` | Wait counter, RDY, strobes, VIA select, `/IRQ` |
 | U7 | W65C22S6TPG-14 | VIA: GPIO, I2C, 1 ms timer, ROM switch |
@@ -72,7 +72,7 @@ flowchart LR
 | U9 | DS1813-15 (TO-92) | Reset ([DS1813 grade](#ds1813-5-or--15)) |
 | X1 | 14 MHz can (DIP-14 or DIP-8 combo footprint, socketed) | The clock (`OSC`), to PHI2 through J3 |
 | J3 | 3-pin jumper | Clock: shunt on 1-2 = the can, on 2-3 = the external clock |
-| H12 | 1 x 2 | External clock in (`EXTCLK`, GND): a twisted pair from the Teensy adapter |
+| H12 | 1 x 2 | External clock in (pin 1 GND, pin 2 `EXTCLK`): a twisted pair from the Teensy adapter |
 | R14 | 10k | `EXTCLK` pull-down, so U10's input never floats |
 | U10 | 74AHCT14, socketed, **fitted only for an external clock** | Squares `EXTCLK`: two gates in series (`EXTCLKB` to J3 pin 3); spare inputs to GND |
 | C15 | 100 nF | U10's decoupling |
@@ -80,7 +80,7 @@ flowchart LR
 | SW1 | Push button | Reset (on the DS1813's `/RST`) |
 | SW2 | Push button, R5 10k, C14 100 nF | NMI |
 | SW3 | Push button, R13 10k pull-up | User, on PA1: low while pressed. HopperBASIC skips `AUTOEXEC` when it is held at boot (as v1) |
-| J1 | 2-pin jumper, R6 10k | `FAST`: fitted = 14 MHz wait counts (also safe at 8 MHz) |
+| J1 | 2-pin jumper (upright, pin 1 GND at the bottom), R6 10k | `FAST`: fitted = 14 MHz wait counts (also safe at 8 MHz) |
 | J2 | 3-pin jumper | Power: shunt on 1-2 = FTDI 5 V, on 2-3 = USB-B |
 | R1 | 3k3 | RDY pull-up (WAI) |
 | R2 | 10k | ROMOFF (PB7) pull-down: ROM on at reset |
@@ -335,6 +335,22 @@ the UART reads back `0xA5`; the VIA reads back `0x80`; the done marker; the copy
 wait and the ROM's byte; no RAM cycle waits. GAL 1 was also swept over all 2^14 inputs through
 TTLSim's GAL22V10 model against its equations: 0 mismatches.
 
+## ROM size
+
+U4's pins 1 and 26 carry A14 and A13: on the AT28C64B they are unused (pin 26 not connected,
+pin 1 at most an open-drain RDY/BUSY that pulls low only while the chip writes, never with `/WE`
+tied high), and on a 28C256 they are its top two address lines. GAL 1 selects U4 only in the ROM
+window, so:
+
+| Part | Window (GAL 1's `rom_t`) | The image sits at |
+|------|--------------------------|-------------------|
+| AT28C64B | `0xE000`-`0xFFFF` (as built) | `0x0000`-`0x1FFF` of the chip |
+| 28C256, GALs unchanged | `0xE000`-`0xFFFF` | `0x6000`-`0x7FFF` of the chip (A13, A14 high) |
+| 28C256, a 16K window | `0xC000`-`0xFFFF` (`rom_t` on A15 & A14; `MWR`'s A13 term goes) | `0x4000`-`0x7FFF` |
+
+A bigger window takes RAM from under it only while the ROM is on (`RAMHI_N` follows `rom_t`); the
+emulator's `HopperSbcV2` and the BIOS's copy loop assume 8K and change with it.
+
 ## DS1813: -5 or -15
 
 | Grade | Trips at (typical) | Meant for |
@@ -375,12 +391,14 @@ jumpers' ends), to TTLSim's `PCB_LAYOUT_GUIDELINES.md`.
 | **South** | the buttons (reset, NMI, user) and the LEDs (power, user, CF) |
 | **ICs** | every one at rotation 0, notch west, each decoupler at its VCC pin (the CPU's is pin 8, south row; the VIA's pin 20, south-east corner) |
 | **Checks** | layout check clean; two-layer check clean (pours, rules, stitching vias) |
-| **Header pins** | every pin of H8 (bus monitor), H1 (FTDI), H2 (I2C) and the ports H3, H4, H5 named on the silk beside it (the net it carries) |
+| **Header pins** | every pin of H8 (bus monitor), H1 (FTDI), H2 (I2C) and the ports H3, H4, H5 named on the silk beside it (the description's `pinNames`) |
+| **GND pins** | GND is pin 1 on every header and jumper that carries it, at the left or bottom end |
 | **CPU escape** | no stitching vias between the CPU and the RAM row, at the CPU's west end, or between the CPU and H8: A0-A11 leave the CPU's south row and run round it to H8 |
-| **Routing load** | 4.90 m/dm2 (spanning trees 12.1 m) |
-| **Route** | Freerouting, from `HopperSBCv2.dsn`, its session `HopperSBCv2.ses` written into the board: the 82 signal nets at 0.254 mm; VCC, GND and the 5 V legs at 1.0 mm (one VCC segment necked to 0.75 mm) on 1.0 mm vias; 2,058 segments, 13.0 m of track, 149 router vias; the stitching vias kept, the route clear of them |
-| **Pour islands** | the rebuilt pours left three GND patches joined to the rest by nothing but stitching vias (west of the RAM row, by the CPU's address escape; two below U4); their 4 vias are taken out, 199 left (the rule asks 124), so the rebuilt pours drop the patches |
-| **Checks** | routed check clean: every net but GND joined by its own copper, VCC among them; nothing under 0.152 mm; two-layer check clean; EasyEDA's DRC clean with the pours rebuilt |
+| **Crystal** | Y1 centred on U8's XIN and XOUT (pins 16, 17), 6.4 mm south of the pin row; C12 and C13 in line with it, each signal pad beside its crystal pin, GND outward |
+| **Routing load** | 4.88 m/dm2 (spanning trees 12.1 m) |
+| **Route** | Freerouting, from `HopperSBCv2.dsn`, its session `HopperSBCv2.ses` written into the board: the 82 signal nets at 0.254 mm (one segment necked to 0.19 mm); VCC, GND and the 5 V legs at 1.0 mm on 1.0 mm vias; 2,054 segments, 13.0 m of track, 137 router vias; XIN and XOUT 11.6 mm each, no via; the 203 stitching vias kept, the route clear of them |
+| **Routed checks** | every net but GND joined by its own copper (85 of 85, VCC among them); nothing under 0.152 mm; two-layer check clean (199 stitching vias, after four were taken out in EasyEDA); the pads' nets the capture's on all 489; the rebuilt pours leave no GND island; EasyEDA's DRC clean |
+| **Schematic in the board file** | the copy EasyEDA keeps inside `HopperSBCv2.epro2` is the export's from before H12 and J1 took GND on pin 1 and U4 took A13 and A14, so its Import Changes from Schematic offers to undo them: never apply it. The capture, `HopperSBCv2.ttlproj`, is the schematic of record |
 
 
 ## Open issues
@@ -412,6 +430,8 @@ jumpers' ends), to TTLSim's `PCB_LAYOUT_GUIDELINES.md`.
 <!-- 9 retired -->
 
 <!-- 10 retired -->
+
+<!-- 11 retired -->
 
 ## Files
 
