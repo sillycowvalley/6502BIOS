@@ -12386,6 +12386,60 @@
         "textColor": null,
         "program": null,
         "pinMap": null
+      },
+      {
+        "type": "netlabel",
+        "id": "39e24e2800f74ea2a065540201182330",
+        "label": "A",
+        "position": {
+          "x": 266,
+          "y": 85
+        },
+        "rotation": 180,
+        "layer": 0,
+        "frequencyHz": null,
+        "dutyCycle": null,
+        "startHigh": null,
+        "designator": null,
+        "width": 1,
+        "height": null,
+        "filled": null,
+        "fillColor": null,
+        "borderColor": null,
+        "startBit": 14,
+        "mirrored": false,
+        "color": "Green",
+        "fontSize": null,
+        "textColor": null,
+        "program": null,
+        "pinMap": null
+      },
+      {
+        "type": "netlabel",
+        "id": "9016e462beb1453eaa99fee2f51bbb5d",
+        "label": "A",
+        "position": {
+          "x": 296,
+          "y": 89
+        },
+        "rotation": 0,
+        "layer": 0,
+        "frequencyHz": null,
+        "dutyCycle": null,
+        "startHigh": null,
+        "designator": null,
+        "width": 1,
+        "height": null,
+        "filled": null,
+        "fillColor": null,
+        "borderColor": null,
+        "startBit": 13,
+        "mirrored": false,
+        "color": "Green",
+        "fontSize": null,
+        "textColor": null,
+        "program": null,
+        "pinMap": null
       }
     ],
     "connections": [
@@ -18660,6 +18714,34 @@
           "external": false
         },
         "color": "Red"
+      },
+      {
+        "id": "88a2291f6b6b4fe59d9db62b9cd9fb83",
+        "a": {
+          "itemId": "3491883e5974f3716d74bafe3795f756",
+          "pinNumber": 1,
+          "external": false
+        },
+        "b": {
+          "itemId": "39e24e2800f74ea2a065540201182330",
+          "pinNumber": 1,
+          "external": false
+        },
+        "color": "Green"
+      },
+      {
+        "id": "d7095fa17d2348219847b5dab2148df5",
+        "a": {
+          "itemId": "3491883e5974f3716d74bafe3795f756",
+          "pinNumber": 26,
+          "external": false
+        },
+        "b": {
+          "itemId": "9016e462beb1453eaa99fee2f51bbb5d",
+          "pinNumber": 1,
+          "external": false
+        },
+        "color": "Green"
       }
     ],
     "links": [],

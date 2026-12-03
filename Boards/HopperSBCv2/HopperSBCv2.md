@@ -64,7 +64,7 @@ flowchart LR
 |-----|------|-----|
 | U1 | W65C02S6TPG-14 | CPU |
 | U2, U3 | CY7C199-15 (DIP-28, 0.6") | RAM: U2 `0x0000`-`0x7FFF`, U3 `0x8000`-`0xFFFF` |
-| U4 | AT28C64B-15, in a ZIF-28 | ROM, copied to RAM at reset; `/WE` tied high |
+| U4 | AT28C64B-15, in a ZIF-28 | ROM, copied to RAM at reset; `/WE` tied high; pins 1 and 26 on A14 and A13, so a 28C256 fits ([ROM size](#rom-size)) |
 | U5 | GAL22V10D-7LP `HSBC2_DEC` | Address decode |
 | U6 | GAL22V10D-7LP `HSBC2_STB` | Wait counter, RDY, strobes, VIA select, `/IRQ` |
 | U7 | W65C22S6TPG-14 | VIA: GPIO, I2C, 1 ms timer, ROM switch |
@@ -334,6 +334,22 @@ the UART reads back `0xA5`; the VIA reads back `0x80`; the done marker; the copy
 8192 bytes, each the ROM's; every read at `0xE000`+ after the switch comes from RAM with no
 wait and the ROM's byte; no RAM cycle waits. GAL 1 was also swept over all 2^14 inputs through
 TTLSim's GAL22V10 model against its equations: 0 mismatches.
+
+## ROM size
+
+U4's pins 1 and 26 carry A14 and A13: on the AT28C64B they are unused (pin 26 not connected,
+pin 1 at most an open-drain RDY/BUSY that pulls low only while the chip writes, never with `/WE`
+tied high), and on a 28C256 they are its top two address lines. GAL 1 selects U4 only in the ROM
+window, so:
+
+| Part | Window (GAL 1's `rom_t`) | The image sits at |
+|------|--------------------------|-------------------|
+| AT28C64B | `0xE000`-`0xFFFF` (as built) | `0x0000`-`0x1FFF` of the chip |
+| 28C256, GALs unchanged | `0xE000`-`0xFFFF` | `0x6000`-`0x7FFF` of the chip (A13, A14 high) |
+| 28C256, a 16K window | `0xC000`-`0xFFFF` (`rom_t` on A15 & A14; `MWR`'s A13 term goes) | `0x4000`-`0x7FFF` |
+
+A bigger window takes RAM from under it only while the ROM is on (`RAMHI_N` follows `rom_t`); the
+emulator's `HopperSbcV2` and the BIOS's copy loop assume 8K and change with it.
 
 ## DS1813: -5 or -15
 
