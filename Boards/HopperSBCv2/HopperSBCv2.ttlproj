@@ -750,6 +750,36 @@
         "function2": null,
         "frequencyHz1": null,
         "frequencyHz2": null
+      },
+      {
+        "id": "a0b1017f7acf296e3dfa44a31ccf2388",
+        "designator": "J2",
+        "partKind": "passive",
+        "partIdentifier": "jumper-3pin",
+        "family": null,
+        "value": null,
+        "program": null,
+        "socket": null,
+        "propagationDelayNs": null,
+        "function1": null,
+        "function2": null,
+        "frequencyHz1": null,
+        "frequencyHz2": null
+      },
+      {
+        "id": "0837787729eac7568368739a49147f84",
+        "designator": "H7",
+        "partKind": "header",
+        "partIdentifier": "usb-b",
+        "family": null,
+        "value": null,
+        "program": null,
+        "socket": null,
+        "propagationDelayNs": null,
+        "function1": null,
+        "function2": null,
+        "frequencyHz1": null,
+        "frequencyHz2": null
       }
     ],
     "units": [
@@ -1552,6 +1582,38 @@
         "jumperOpen": null,
         "switchPositions": null,
         "mirrored": null
+      },
+      {
+        "id": "48cdf9fe6843434d575614e752218f09",
+        "deviceId": "a0b1017f7acf296e3dfa44a31ccf2388",
+        "unitLetter": "",
+        "position": {
+          "x": 440,
+          "y": 196
+        },
+        "label": "PWR",
+        "rotation": 0,
+        "layer": 0,
+        "switchClosed": null,
+        "jumperOpen": null,
+        "switchPositions": null,
+        "mirrored": null
+      },
+      {
+        "id": "d7286adb20562f0feaa2bedc42269e82",
+        "deviceId": "0837787729eac7568368739a49147f84",
+        "unitLetter": "",
+        "position": {
+          "x": 480,
+          "y": 190
+        },
+        "label": "USB",
+        "rotation": 0,
+        "layer": 0,
+        "switchClosed": null,
+        "jumperOpen": null,
+        "switchPositions": null,
+        "mirrored": false
       }
     ],
     "items": [
@@ -10142,33 +10204,6 @@
         "pinMap": null
       },
       {
-        "type": "vcc",
-        "id": "19dd3dc32855675058a23a4462bafa00",
-        "label": "VCC",
-        "position": {
-          "x": 492,
-          "y": 10
-        },
-        "rotation": 180,
-        "layer": 0,
-        "frequencyHz": null,
-        "dutyCycle": null,
-        "startHigh": null,
-        "designator": null,
-        "width": null,
-        "height": null,
-        "filled": null,
-        "fillColor": null,
-        "borderColor": null,
-        "startBit": null,
-        "mirrored": null,
-        "color": null,
-        "fontSize": null,
-        "textColor": null,
-        "program": null,
-        "pinMap": null
-      },
-      {
         "type": "gnd",
         "id": "bad47f7fa1a7591ffa336be3e37a8e11",
         "label": "GND",
@@ -10553,6 +10588,168 @@
         "position": {
           "x": 408,
           "y": 199
+        },
+        "rotation": 0,
+        "layer": 0,
+        "frequencyHz": null,
+        "dutyCycle": null,
+        "startHigh": null,
+        "designator": null,
+        "width": null,
+        "height": null,
+        "filled": null,
+        "fillColor": null,
+        "borderColor": null,
+        "startBit": null,
+        "mirrored": null,
+        "color": null,
+        "fontSize": null,
+        "textColor": null,
+        "program": null,
+        "pinMap": null
+      },
+      {
+        "type": "netlabel",
+        "id": "c5f1c87ceb1cfad423822d6a71b3f4e7",
+        "label": "5V_FTDI",
+        "position": {
+          "x": 488,
+          "y": 5
+        },
+        "rotation": 180,
+        "layer": 0,
+        "frequencyHz": null,
+        "dutyCycle": null,
+        "startHigh": null,
+        "designator": null,
+        "width": 1,
+        "height": null,
+        "filled": null,
+        "fillColor": null,
+        "borderColor": null,
+        "startBit": 0,
+        "mirrored": false,
+        "color": "Teal",
+        "fontSize": null,
+        "textColor": null,
+        "program": null,
+        "pinMap": null
+      },
+      {
+        "type": "netlabel",
+        "id": "9badbfdeca20908bf01e558941100828",
+        "label": "5V_FTDI",
+        "position": {
+          "x": 430,
+          "y": 196
+        },
+        "rotation": 180,
+        "layer": 0,
+        "frequencyHz": null,
+        "dutyCycle": null,
+        "startHigh": null,
+        "designator": null,
+        "width": 1,
+        "height": null,
+        "filled": null,
+        "fillColor": null,
+        "borderColor": null,
+        "startBit": 0,
+        "mirrored": false,
+        "color": "Teal",
+        "fontSize": null,
+        "textColor": null,
+        "program": null,
+        "pinMap": null
+      },
+      {
+        "type": "netlabel",
+        "id": "4b560ea803fb1e0764f17dd1ccdf3c2e",
+        "label": "5V_USB",
+        "position": {
+          "x": 458,
+          "y": 196
+        },
+        "rotation": 0,
+        "layer": 0,
+        "frequencyHz": null,
+        "dutyCycle": null,
+        "startHigh": null,
+        "designator": null,
+        "width": 1,
+        "height": null,
+        "filled": null,
+        "fillColor": null,
+        "borderColor": null,
+        "startBit": 0,
+        "mirrored": false,
+        "color": "Teal",
+        "fontSize": null,
+        "textColor": null,
+        "program": null,
+        "pinMap": null
+      },
+      {
+        "type": "vcc",
+        "id": "e35f14518c7e4c1873cc0255166ab460",
+        "label": "VCC",
+        "position": {
+          "x": 444,
+          "y": 206
+        },
+        "rotation": 180,
+        "layer": 0,
+        "frequencyHz": null,
+        "dutyCycle": null,
+        "startHigh": null,
+        "designator": null,
+        "width": null,
+        "height": null,
+        "filled": null,
+        "fillColor": null,
+        "borderColor": null,
+        "startBit": null,
+        "mirrored": null,
+        "color": null,
+        "fontSize": null,
+        "textColor": null,
+        "program": null,
+        "pinMap": null
+      },
+      {
+        "type": "netlabel",
+        "id": "de7e7c08c80e4dc70452df16ba73f681",
+        "label": "5V_USB",
+        "position": {
+          "x": 470,
+          "y": 190
+        },
+        "rotation": 180,
+        "layer": 0,
+        "frequencyHz": null,
+        "dutyCycle": null,
+        "startHigh": null,
+        "designator": null,
+        "width": 1,
+        "height": null,
+        "filled": null,
+        "fillColor": null,
+        "borderColor": null,
+        "startBit": 0,
+        "mirrored": false,
+        "color": "Teal",
+        "fontSize": null,
+        "textColor": null,
+        "program": null,
+        "pinMap": null
+      },
+      {
+        "type": "gnd",
+        "id": "b7db234e29a512889ac26c0abdf5b092",
+        "label": "GND",
+        "position": {
+          "x": 476,
+          "y": 200
         },
         "rotation": 0,
         "layer": 0,
@@ -15490,20 +15687,6 @@
         "color": "Navy"
       },
       {
-        "id": "987ec39a8fd655fc4441305e45deaa78",
-        "a": {
-          "itemId": "34737e4e001ee4afb68f76725e3410f7",
-          "pinNumber": 3,
-          "external": false
-        },
-        "b": {
-          "itemId": "19dd3dc32855675058a23a4462bafa00",
-          "pinNumber": 0,
-          "external": false
-        },
-        "color": "Red"
-      },
-      {
         "id": "88aabe522351bd6650d47ae9f17175fb",
         "a": {
           "itemId": "9487337c2c82c662d7bf3708eee30353",
@@ -15862,6 +16045,118 @@
         },
         "b": {
           "itemId": "b0f47c8a843b9292d8759cc816cee722",
+          "pinNumber": 0,
+          "external": false
+        },
+        "color": "Navy"
+      },
+      {
+        "id": "ed08dbdde6215c51403cf03c2950991c",
+        "a": {
+          "itemId": "34737e4e001ee4afb68f76725e3410f7",
+          "pinNumber": 3,
+          "external": false
+        },
+        "b": {
+          "itemId": "c5f1c87ceb1cfad423822d6a71b3f4e7",
+          "pinNumber": 1,
+          "external": false
+        },
+        "color": "Teal"
+      },
+      {
+        "id": "64b54d3f2cb4f3c3542df71dda64e206",
+        "a": {
+          "itemId": "48cdf9fe6843434d575614e752218f09",
+          "pinNumber": 1,
+          "external": false
+        },
+        "b": {
+          "itemId": "9badbfdeca20908bf01e558941100828",
+          "pinNumber": 1,
+          "external": false
+        },
+        "color": "Teal"
+      },
+      {
+        "id": "2863cd7582a926085a2a6016dd529877",
+        "a": {
+          "itemId": "48cdf9fe6843434d575614e752218f09",
+          "pinNumber": 3,
+          "external": false
+        },
+        "b": {
+          "itemId": "4b560ea803fb1e0764f17dd1ccdf3c2e",
+          "pinNumber": 1,
+          "external": false
+        },
+        "color": "Teal"
+      },
+      {
+        "id": "f8188973bffb3d8fe5dfe0952224e05e",
+        "a": {
+          "itemId": "48cdf9fe6843434d575614e752218f09",
+          "pinNumber": 2,
+          "external": false
+        },
+        "b": {
+          "itemId": "e35f14518c7e4c1873cc0255166ab460",
+          "pinNumber": 0,
+          "external": false
+        },
+        "color": "Red"
+      },
+      {
+        "id": "4abad4d92d3573785ff9c52c5fb5e035",
+        "a": {
+          "itemId": "d7286adb20562f0feaa2bedc42269e82",
+          "pinNumber": 1,
+          "external": false
+        },
+        "b": {
+          "itemId": "de7e7c08c80e4dc70452df16ba73f681",
+          "pinNumber": 1,
+          "external": false
+        },
+        "color": "Teal"
+      },
+      {
+        "id": "0fd46900781d1b8bf7ce3bc8e4ec3307",
+        "a": {
+          "itemId": "d7286adb20562f0feaa2bedc42269e82",
+          "pinNumber": 4,
+          "external": false
+        },
+        "b": {
+          "itemId": "b7db234e29a512889ac26c0abdf5b092",
+          "pinNumber": 0,
+          "external": false
+        },
+        "color": "Navy"
+      },
+      {
+        "id": "627c758b5da8afbe633c2f72246e8fe0",
+        "a": {
+          "itemId": "d7286adb20562f0feaa2bedc42269e82",
+          "pinNumber": 5,
+          "external": false
+        },
+        "b": {
+          "itemId": "b7db234e29a512889ac26c0abdf5b092",
+          "pinNumber": 0,
+          "external": false
+        },
+        "color": "Navy"
+      },
+      {
+        "id": "a8d5bb17fdb9220072bc142e33c1e034",
+        "a": {
+          "itemId": "d7286adb20562f0feaa2bedc42269e82",
+          "pinNumber": 6,
+          "external": false
+        },
+        "b": {
+          "itemId": "b7db234e29a512889ac26c0abdf5b092",
           "pinNumber": 0,
           "external": false
         },
