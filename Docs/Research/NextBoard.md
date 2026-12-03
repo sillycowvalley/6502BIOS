@@ -16,6 +16,9 @@ check them against the PDFs before the design is frozen.
 | ROM | **Copied to RAM at boot** |
 | I2C | Header kept (RTC, OLED); 24AA512 removed |
 | Glue logic | **GAL22V10D-7LP** (7.5 ns, DIP) |
+| Clock speed | Set by the SRAM alone (the ROM is only read by the copy at start-up) |
+| Clock in the BIOS | A `CPU_14MHZ` define (like `CPU_8MHZ`) first; measuring the clock at boot later |
+| `FileLoad` | Added (section 5) |
 
 ## Recommendation
 
@@ -162,38 +165,46 @@ W65C02S figures at 5 V (*datasheet*): address valid 30 ns after PHI2 falls (tADS
 
 ## 2. Highest clock with cheap DIP parts
 
-Read time a part gets with no wait state:
+The ROM is copied to RAM at start-up, so **the SRAM alone sets the clock**; the I/O chips get
+wait states. The time a part gets with no wait state:
 **cycle = 30 (address) + 7.5 (GAL, chip select) + access time + 10 (CPU setup)**.
-With one wait state the part gets one more whole cycle.
 
-### The parts
+### SRAM sets the clock
 
-| Part | Access | Highest clock, no wait | With 1 wait |
-|------|-------:|-----------------------:|------------:|
-| AS6C1008-55 (128K) / AS6C62256-55 (32K) | 55 ns | **9.7 MHz** (8 MHz with margin) | (RAM gets no waits) |
-| 25 ns 32K DIP (CY7C199-25PC and similar) | 25 ns | 13.8 MHz (12 MHz with margin) | |
-| 15-20 ns 32K DIP (IS61C256AH-15N, AS7C256A-15PCN, CY7C199-15PC) | 15-20 ns | 14 MHz (CPU limit) | |
-| AT28C256-15 (EEPROM) | 150 ns | 5 MHz (runs at 8 MHz today, outside spec) | 10 MHz; 2 waits: 14 MHz |
-| SST39SF010A-70 (flash) | 70 ns | 8.5 MHz | 14 MHz |
-| SST39SF010A-55 (flash) | 55 ns | 9.7 MHz | 14 MHz |
-| W27C512-45 (EEPROM) | 45 ns | 10.8 MHz | 14 MHz |
+| SRAM (DIP) | Access | Highest clock | With margin | Chips |
+|------------|-------:|--------------:|------------:|------:|
+| AS6C1008-55 (128K) | 55 ns | 9.7 MHz | **8 MHz** | 1 |
+| Two AS6C62256-55 (32K) | 55 ns | 9.7 MHz | 8 MHz | 2 (no gain over the 128K part) |
+| Two 25 ns 32K (CY7C199-25PC and similar) | 25 ns | 13.8 MHz | **12 MHz** | 2 |
+| Two 15-20 ns 32K (IS61C256AH-15N, AS7C256A-15PCN, CY7C199-15PC) | 15-20 ns | 14 MHz (CPU limit) | **14 MHz** | 2 |
 
 Fast DIP SRAMs are 32K parts, mostly old stock now: check supply before committing. No 128K
-DIP SRAM faster than 55 ns is made, so 14 MHz in DIP means two 32K chips (RAM to `0xFFFF`).
+DIP SRAM faster than 55 ns is made, so above 8 MHz in DIP means two 32K chips (RAM to `0xFFFF`).
 
-### Clock against RAM and ROM approach
+### I/O wait states at each clock
 
-| RAM | ROM, no wait | ROM, 1 wait | **ROM copied to RAM** |
-|-----|--------------|-------------|-----------------------|
-| AS6C1008-55 | 8 MHz (SST-55 or W27C512-45) | 8 MHz | **8 MHz** |
-| Two 25 ns 32K | 8.5-10.8 MHz (by ROM) | 12 MHz | 12 MHz |
-| Two 15-20 ns 32K | 9.7-10.8 MHz (by ROM) | 14 MHz | **14 MHz** |
+| Clock | CF | UART | VIA |
+|------:|---:|-----:|----:|
+| 8 MHz | 3 | 1 | 0 |
+| 12 MHz | 5 | 1 | 1 |
+| 14 MHz | 6 | 1 | 1 |
 
-- Above about 10.5 MHz the VIA needs 1 wait (chip select setup). The CF and UART always have waits.
-- **Copying ROM to RAM** removes ROM from the speed question: the copy at boot runs with ROM wait
-  states (2 at 14 MHz covers even the AT28C256-15), then all code runs from RAM at full speed.
-- With one ROM wait instead, BIOS code (where loading and printing spend their time) runs about
-  30-40% slower than RAM code.
+The VIA needs its wait above about 10.5 MHz (chip-select setup). Every wait is a GAL 2 setting.
+
+### The ROM during the copy
+
+The ROM is read only by the copy at start-up (about 8,192 reads), so it runs with wait states and
+any cheap part will do:
+
+| ROM | Access | Waits at 8 MHz | Waits at 14 MHz |
+|-----|-------:|---------------:|----------------:|
+| AT28C256-15 (EEPROM) | 150 ns | 1 | 2 |
+| SST39SF010A-70 (flash) | 70 ns | 1 (0 is enough below 8.5 MHz) | 1 |
+| SST39SF010A-55 (flash) | 55 ns | 0 | 1 |
+| W27C512-45 (EEPROM) | 45 ns | 0 | 1 |
+
+GAL 2 gives the ROM 1 wait, or 2 with the `FAST` jumper, whenever it is mapped. That covers every
+part at every clock. At 14 MHz the copy then takes about 10 ms.
 
 ### Copying ROM to RAM at boot
 
@@ -433,9 +444,7 @@ Today 92% of a `CC.COM` load is spent in `EEPROM.asm`. After loading, EDIT's own
 | O1 | First clock | 8 MHz with AS6C1008-55 / straight to 14 MHz with two fast 32K SRAMs | **8 MHz first**; 14 MHz once fast SRAM supply is confirmed |
 | O2 | ROM part | SST39SF010A-55 / -70, AT28C256-15, W27C512-45 (all fine once copied to RAM) | **SST39SF010A** (DIP-32, 5 V, cheap, programmable in a TL866) |
 | O3 | File system | Linked chain (today's design, extended) / contiguous files | **Linked chain** |
-| O4 | Clock in the BIOS | `CPU_14MHZ` define / measure at boot | **Define first**, measure later |
-| O5 | `FileLoad` | Add / not | **Add** |
-| O6 | Baud rate | 57600 as today / 115200 with RTS/CTS | **115200** |
+| O4 | Baud rate | 57600 as today / 115200 with RTS/CTS | **115200** |
 
 ## Open issues
 
