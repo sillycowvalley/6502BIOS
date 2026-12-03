@@ -4,8 +4,8 @@ The next Hopper 6502 single-board computer, captured in TTLSim (`HopperSBCv2.ttl
 TTLSim's schematic guidelines. The design and its reasons are in
 [NextBoard.md](../../Docs/Research/NextBoard.md); this document is the board as captured.
 
-**Status:** captured and simulated; booted in TTLSim at 14 MHz and 8 MHz. Next step: Michael
-exports it to EasyEDA ([Export](#export-to-easyeda)). No layout or routing yet.
+**Status:** captured and simulated; booted in TTLSim at 14 MHz and 8 MHz; laid out
+([Layout](#layout)). Next step: Michael routes it in EasyEDA.
 
 ## At a glance
 
@@ -355,20 +355,28 @@ Devices sheet, which could not be fetched here (open issue 1).
 ## Export to EasyEDA
 
 The capture needs TTLSim with the W65C02S, W65C22S, TL16C550C, the USB-B socket (`usb-b`) and
-the 1 x 40 header (`hdr-out-40`):
-TTLSim branch `claude/hopper-sbc-v2`, or `main` once Michael has merged it. An older TTLSim
-refuses the file ("Unknown header ...").
+the 1 x 40 header (`hdr-out-40`), all on TTLSim's `main`. An older TTLSim refuses the file
+("Unknown header ..."). **File > Export EasyEDA...** writes `HopperSBCv2.epro2` beside the
+capture; a fresh export is laid out again from the description by the pass (below).
 
-1. GitHub Desktop, **TTLSim**: branch `claude/hopper-sbc-v2` at the top; **Fetch origin**, then
-   **Pull origin**.
-2. Visual Studio: open `TTLSim.sln`, set `TTLSim.UI` as the startup project, **Start** (F5).
-3. GitHub Desktop, **6502BIOS**: branch `hopper-sbc-v2`; **Fetch origin**, then **Pull origin**.
-4. TTLSim: **File > Open**, `6502BIOS\Boards\HopperSBCv2\HopperSBCv2.ttlproj`. Check that every
-   wire routes (the file was written outside TTLSim).
-5. TTLSim: **File > Export EasyEDA...**, save as `6502BIOS\Boards\HopperSBCv2\EDA\HopperSBCv2.epro2`.
-6. GitHub Desktop, **6502BIOS**: commit `HopperSBCv2.epro2` on `hopper-sbc-v2`, then **Push origin**.
+## Layout
 
-The layout pass (`board-round` step 4 onwards) waits until Michael asks for it.
+`HopperSBCv2.epro2` is the board, laid out by TTLSim's `reggie16-layout pass` from its
+description, `HopperSBCv2.board.json` (every part's place, the cable headers' edges, the
+jumpers' ends), to TTLSim's `PCB_LAYOUT_GUIDELINES.md`.
+
+| | |
+|---|---|
+| **Size** | 160 x 155 mm, two layers, M3 holes 4.5 mm in from each corner |
+| **West** | CF adapter (H6, south), port A (H3), port B (H4), handshake (H5), OLED / I2C (H2, north) |
+| **East** | USB-B (H7), FTDI (H1), the power jumper J2 and the bulk caps |
+| **South** | bus monitor (H8), external clock (H12, J3, U10) |
+| **ICs** | every one at rotation 0, notch west, each decoupler at its VCC pin |
+| **Checks** | layout check clean; two-layer check clean (pours, rules, 226 stitching vias) |
+| **Routing load** | 4.78 m/dm2 (spanning trees 11.8 m): EasyEDA's router should finish it |
+
+The FTDI and OLED headers stand on east and west edges, so their pin names are not on the silk:
+the pass prints pin names below a horizontal strip only.
 
 ## Open issues
 
@@ -398,11 +406,16 @@ The layout pass (`board-round` step 4 onwards) waits until Michael asks for it.
 
 <!-- 9 retired -->
 
+10. **Routing.** The laid-out board is not routed. Closes when Michael's routed board passes DRC
+    and the routed checks.
+
 ## Files
 
 | File | |
 |------|---|
 | `HopperSBCv2.ttlproj` | The capture (U4 carries `BootTest.hex`; J1 fitted; J2 on FTDI; J3 on the can; X1 at 14 MHz) |
+| `HopperSBCv2.epro2` | The board, laid out; EasyEDA Pro 4.1 opens it |
+| `HopperSBCv2.board.json` | The layout's description (the places and the silk's marks) |
 | `GAL/HSBC2_DEC.PLD`, `GAL/HSBC2_DEC.jed` | GAL 1: CUPL source and fuse map |
 | `GAL/HSBC2_STB.PLD`, `GAL/HSBC2_STB.jed` | GAL 2: CUPL source and fuse map |
 | `BootTest.hex` | The boot test ROM (8K, Intel HEX) |
