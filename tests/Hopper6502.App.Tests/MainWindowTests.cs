@@ -110,11 +110,23 @@ public class MainWindowTests
 
         // at the bring-up clock, the program finds the card as it left it
         window.ChooseClock(8);
-        Assert.Equal("Hopper 6502 SBC v2, 8 MHz", window.BoardModelDescription);
+        Assert.Equal("Hopper 6502 SBC v2, 8 MHz, FAST fitted", window.BoardModelDescription);
         Assert.True(window.Start(debugging: false));
         Pump(window, () => window.Console.ScreenText().Contains("write and read: OK"));
         Assert.Equal(8_000_000, window.Session!.ClockHz);
+        Assert.True(window.Session.FastJumper);
         window.StopSession();
+
+        // and with the FAST jumper open (the 8 MHz wait counts)
+        window.ChooseFastJumper(false);
+        Assert.Equal("Hopper 6502 SBC v2, 8 MHz, FAST open", window.BoardModelDescription);
+        Assert.True(window.Start(debugging: false));
+        Pump(window, () => window.Console.ScreenText().Contains("write and read: OK"));
+        Assert.False(window.Session!.FastJumper);
+        window.StopSession();
+        window.ChooseClock(14);                                      // 14 MHz always has the jumper
+        Assert.Equal("Hopper 6502 SBC v2, 14 MHz", window.BoardModelDescription);
+        window.ChooseFastJumper(true);
 
         window.ChooseBoard(Hopper6502.Emu.BoardModel.V1);
         Assert.Equal("Console (the board's serial port, 57600 baud)", window.ConsoleHeading);
@@ -122,18 +134,45 @@ public class MainWindowTests
     }
 
     [AvaloniaFact]
-    public void BiosAppletsAndBoardFilesNeedTheV2Bios()
+    public void RunsAnAppletOnTheV2BoardAndCopiesFilesToItsCard()
     {
-        var window = Open(RunMode.BiosApplet, HelloOnDisk());
+        string card = Path.Combine(TestPaths.TempFolder(), "CF.img");
+        Hopper6502.EmulatorSession.CreateCardImage(card, sectors: 4096);    // a small, blank card: quick to format
+        string hello = HelloOnDisk();
+        var window = Open(RunMode.BiosApplet, hello);
+        window.UseCardImage(card);
         window.ChooseBoard(Hopper6502.Emu.BoardModel.V2);
-        Assert.Contains(window.Messages, m => m.Level == MessageLevel.Warning && m.Text.Contains("runs ROM programs"));
-        Assert.False(window.Start(debugging: false));
-        Assert.Null(window.Session);
-        Assert.Contains(window.Messages, m => m.Level == MessageLevel.Error && m.Text.Contains("need the v2 BIOS, which does not exist yet"));
-        string file = Path.Combine(TestPaths.TempFolder(), "hello.c");
-        File.WriteAllText(file, "x");
-        Assert.False(window.CopyFileToBoard(file));
-        Assert.Contains(window.Messages, m => m.Text.StartsWith("Board Files works on the BIOS file system", StringComparison.Ordinal));
+        Assert.DoesNotContain(window.Messages, m => m.Level != MessageLevel.Info);
+
+        // the BIOS built for v2 boots, the card is formatted, the applet is uploaded with HEX and runs
+        Assert.True(window.Start(debugging: false), string.Join("\n", window.Messages.Select(m => m.Text)));
+        Pump(window, () => window.Console.ScreenText().Contains("Hello from the IDE!") && window.Console.AtPrompt(), 120000);
+        Assert.Contains(window.Messages, m => m.Text.Contains("CompactFlash card is not formatted: it is formatted first"));
+        Assert.Equal(UploadStage.Running, window.Uploader?.Stage);
+        Assert.Equal("64K RAM, ROM 0xE000-0xFFFF, CF card", window.BoardDescription);
+        Assert.Equal(14_000_000, window.Session!.ClockHz);
+        Screenshot(window, "applet-v2");
+
+        // Tools -> Copy File to Board puts a file on the card; Board Files lists it and reads it back
+        string source = Path.Combine(TestPaths.TempFolder(), "hello.c");
+        File.WriteAllText(source, "void main() { putc('A'); }\n");
+        Assert.True(window.CopyFileToBoard(source));
+        Pump(window, () => window.Messages.Any(m => m.Text.StartsWith("Copied hello.c", StringComparison.Ordinal)), 60000);
+        var files = window.OpenBoardFiles();
+        Dispatcher.UIThread.RunJobs();
+        Assert.Contains(files.Lines, l => l.StartsWith("HELLO.C", StringComparison.Ordinal) && l.Contains("27 bytes"));
+        Assert.Contains(files.Lines, l => l.StartsWith("IDEHELLO.COM", StringComparison.Ordinal) && l.EndsWith("program", StringComparison.Ordinal));
+        Assert.Contains("new BIOS file system", files.Summary);
+        Assert.Equal(File.ReadAllBytes(source), files.ReadFile("HELLO.C"));
+        files.Close();
+
+        // stopped, Board Files reads the card image file
+        window.StopSession();
+        files = window.OpenBoardFiles();
+        Dispatcher.UIThread.RunJobs();
+        Assert.Contains(files.Lines, l => l.StartsWith("HELLO.C", StringComparison.Ordinal));
+        Assert.Equal(File.ReadAllBytes(source), files.ReadFile("HELLO.C"));
+        files.Close();
 
         // a ROM program must sit in the 8K ROM at 0xE000
         string folder = TestPaths.TempFolder();

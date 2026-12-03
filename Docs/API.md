@@ -68,9 +68,13 @@ calls keep.
 | `0x0F` | SerialIsAvailable | `0x22` | LongEQ | `0x35` | FWrite |
 | `0x10` | IsBreak | `0x23` | LongNE | `0x36` | ArgCount |
 | `0x11` | PrintString | `0x24` | LongLE | `0x37` | ArgGet |
-| `0x12` | PrintChar | `0x25` | LongGE | | |
+| `0x12` | PrintChar | `0x25` | LongGE | `0x38` | FileLoad (v2) |
+| | | | | `0x39` | FileSize (v2) |
 
-Any other ID returns C clear with `ErrorID.InvalidSystemCall`.
+Any other ID returns C clear with `ErrorID.InvalidSystemCall`. FileLoad and FileSize exist only
+on the v2 board; the v1 BIOS answers them with `InvalidSystemCall`, so a program that wants them
+on both boards falls back to FileStartLoad / FileNextStream when they fail with that error.
+Every other ID is the same on both boards.
 
 ---
 
@@ -105,17 +109,19 @@ multiple of 8 bytes.
 
 ---
 
-## File system (EEPROM)
+## File system
 
-Files live on a 64K I2C EEPROM as chains of 256-byte sectors
-([FileSystem.md](FileSystem.md)). Filenames are 1-13 characters, `A`-`Z`, `0`-`9` and `.`;
+Files live in chains of sectors with an allocation table and a directory
+([FileSystem.md](FileSystem.md)): on the v1 board on its 64K I2C EEPROM (256-byte sectors), on
+the v2 board on a CompactFlash card (512-byte sectors, a 32 MB volume). The calls are the same
+on both; data always moves in pieces of up to 256 bytes through `FileDataBuffer`. Filenames are 1-13 characters, `A`-`Z`, `0`-`9` and `.`;
 lower case is accepted and converted, so names are case-insensitive. One file can be open
 for saving or loading at a time.
 
 | Name | Value | Used by |
 |------|-------|---------|
-| `DirWalkAction.FindFile` | `2` | FileExists / FileStartLoad: data files |
-| `DirWalkAction.FindExecutable` | `3` | FileExists / FileStartLoad: executable files |
+| `DirWalkAction.FindFile` | `2` | FileExists / FileStartLoad / FileLoad / FileSize: any file |
+| `DirWalkAction.FindExecutable` | `3` | The same calls: executable files only |
 
 Stream buffers (from `File.asm`):
 
@@ -131,11 +137,13 @@ Stream buffers (from `File.asm`):
 | `0x05` | **FileDelete** | `STR` = filename | C = success |
 | `0x06` | **FileDir** | - | Prints the directory and the free space to serial; C = success |
 | `0x07` | **FileStartSave** | `STR` = filename | C = success. Replaces an existing file of the same name. |
-| `0x08` | **FileAppendStream** | `SectorSource` = data, `TransferLength` = bytes | C = success, clear when the EEPROM is full |
+| `0x08` | **FileAppendStream** | `SectorSource` = data, `TransferLength` = bytes | C = success, clear when the disk is full |
 | `0x09` | **FileEndSave** | A = `0x80` executable, `0x00` data | C = success |
 | `0x0A` | **FileStartLoad** | `STR` = filename, A = DirWalkAction | C = success |
 | `0x0B` | **FileNextStream** | - | C = data available; up to 256 bytes in `FileDataBuffer`, count in `TransferLength` |
 | `0x0C` | **FileFormat** | - | Erases every file. C = success |
+| `0x38` | **FileLoad** (v2) | `STR` = filename, `IDX` = where to load, `ACC` = the most bytes that may be loaded, A = DirWalkAction | C = success, `ACC` = bytes loaded |
+| `0x39` | **FileSize** (v2) | `STR` = filename, A = DirWalkAction | C = success, `TOP` = length (32-bit) |
 
 ### Saving a file
 1. `FileStartSave`
@@ -146,23 +154,30 @@ Stream buffers (from `File.asm`):
 1. `FileStartLoad`
 2. Call `FileNextStream` until C is clear, consuming all of `FileDataBuffer` each time.
 
+On the v2 board `FileLoad` loads a whole file in one call, straight from the card to `IDX`
+(about 20 cycles a byte at 14 MHz, against about 55 through FileNextStream and a copy). A file longer
+than `ACC` gives `OutOfMemory` before anything is loaded. FileLoad closes a load or save in
+progress and does not touch `FileDataBuffer`. FileSize keeps a load or save in progress.
+
 **Behaviour**
-- A file holds at most 32767 bytes (bit 15 of the stored length is the executable flag).
-  FileAppendStream fails with `EEPROMFull` when a byte would pass that, or when no sector
-  is free. After any failure the save is abandoned: FileEndSave returns C clear and the
-  EEPROM is exactly as it was before FileStartSave.
+- A file holds at most 32767 bytes on v1 (bit 15 of the stored length is the executable flag)
+  and 16 MB - 1 on v2 (24-bit length). FileAppendStream fails with `EEPROMFull` (`DISK FULL`
+  on v2) when a byte would pass that, or when no sector is free. After any failure the save
+  is abandoned: FileEndSave returns C clear and the files are as they were before
+  FileStartSave (on v2 the sectors the save took are freed by the next file call).
 - 0-byte files are fine (FileStartSave then FileEndSave).
-- The directory holds 32 files (`DirectoryFull`). Replacing a file needs room for the old
+- The directory holds 32 files on v1, 256 on v2 (`DirectoryFull`). Replacing a file needs room for the old
   and the new copy until FileEndSave.
 - FileAppendStream leaves `SectorSource` and `TransferLength` unchanged.
 - FileNextStream at the end of the file returns C clear and leaves `TransferLength` as it
   was, so a reader comparing its position with `TransferLength` keeps getting C clear.
 - FileExists returns C clear for a missing file without setting `LastError`; a bad name or
-  an EEPROM problem sets `LastError`.
+  a disk problem sets `LastError`.
 - FileDir changes `STR`.
 - FileExists and FileDir may be called during a save; FileStartLoad,
   FileStartSave, FileDelete and FileFormat abandon it.
-- An EEPROM that is missing, unformatted or stops answering gives `EEPROMError`.
+- An EEPROM or card that is missing, unformatted or stops answering gives `EEPROMError`
+  (`DISK ERROR` on v2).
 
 ---
 
@@ -198,8 +213,11 @@ A filename ending in `.COM` is opened as an executable file.
 | `0x0F` | **SerialIsAvailable** | - | C = a character (or break) is waiting |
 | `0x10` | **IsBreak** | - | C = Ctrl-C or NMI break detected. Clears the break flag. |
 
-Input is interrupt driven into a 256-byte ring buffer with automatic XON/XOFF flow control:
-XOFF is sent when 240 bytes are waiting and XON when fewer than 64 are. Ctrl-C (`0x03`) and
+Input is interrupt driven into a 256-byte ring buffer with automatic flow control. On v1
+(6850 ACIA, 57600 baud) XOFF is sent when 240 bytes are waiting and XON when fewer than 64
+are. On v2 (TL16C550C, 115200 baud, RTS/CTS) the BIOS stops taking bytes from the UART's FIFO
+when 240 are waiting, so the UART lowers RTS and the terminal waits; it carries on when fewer
+than 64 are. Ctrl-C (`0x03`) and
 the NMI button do not enter the buffer; they set the break flag. SerialWaitForChar returns
 `0x03` for a pending break and clears it (so a program reading keys sees one Ctrl-C per
 break). Received XON and XOFF characters are passed on like any other key.
@@ -249,8 +267,10 @@ Pins `0`-`7` are VIA port A, pins `8`-`15` are VIA port B. Pins 8 and 9 are the 
 | `0x28` | **PinWrite** | A = pin, Y = `0` low / `1` high | - |
 
 Pin numbers above 15 return C clear with `NumericOverflow` and change nothing.
-Pins 8 and 9 stay the EEPROM's: PinMode refuses to make either an output (C clear,
+Pins 8 and 9 stay the I2C bus's: PinMode refuses to make either an output (C clear,
 `NumericOverflow`; making them inputs is allowed), and PinWrite never sets their output bits.
+On v2, pin 15 (PB7) keeps the ROM switched off: PinMode and PinWrite refuse it (`NumericOverflow`).
+Pin 14 (PB6) is free (the board has no card detect).
 PinMode and PinWrite return C set on success.
 
 ---

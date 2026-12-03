@@ -41,12 +41,22 @@ Both derive from `HopperBoard`, which holds the CPU, the VIA, the I2C bus, the s
 - **v2 ROM**: at reset PB7 is an input and its pull-down keeps the ROM mapped for reads at
   `0xE000`-`0xFFFF`; writes there go to the RAM underneath. When the firmware drives PB7 high the RAM
   copy is read instead and writes to `0xE000`-`0xFFFF` are ignored (write protection). Reset brings
-  the ROM back. Card detect (`/CD1`) is on PB6, low while a card is in (`CardInserted`). With no card the CF registers read `0xFF` and writes to them are lost.
-- **v2 wait states**: each access to the CF, the UART or the VIA, and each ROM read, adds GAL 2's
-  wait cycles (`WaitStates`): at 14 MHz CF 6, UART 1, VIA 1, ROM 2; at 8 MHz CF 3, UART 1, VIA 0,
-  ROM 1. They are added to `Cycles` (and counted in `WaitCycles`), and the devices see them, so
-  cycle counts are true to the board. The 65C02's dummy reads are not modelled, so an instruction
-  waits only for the accesses it really makes.
+  the ROM back. The board has no card detect (the CF-to-IDE-44 adapter has no such line; PB6 is a
+  free pin): with no card in the adapter (`CardInserted` false) the CF registers read `0xFF` and
+  writes to them are lost. The reset button resets the CPU, the VIA and the card, not the UART
+  (its MR is tied low); a power cycle resets it too.
+- **v2 wait states**, as GAL 2 counts them (Boards/HopperSBCv2, `HSBC2_STB.PLD`), on every bus
+  cycle including the CPU's dummy cycles: a CF, UART or VIA access or a ROM read is held for W
+  PHI2 rises (`Counts`): CF 7, UART 3, VIA 2, ROM 3 with the FAST jumper fitted; CF 5, UART 3,
+  VIA 2, ROM 2 with it open. That is W wait cycles when the bus cycle before was also slow (the
+  rise that ends one count clears it, so back-to-back slow cycles each wait the full count) or
+  when GAL 2 misses the cycle's first PHI2 rise (14 MHz at the slowest corner), else W - 1 (8 MHz,
+  `FirstRiseCounted`). They are added to `Cycles` (and counted in `WaitCycles`), and the devices
+  see them. The boot test ROM (`Boards/HopperSBCv2/BootTest.hex`) takes the same cycles as in
+  TTLSim's simulation of the board at 14 MHz and at 8 MHz with FAST fitted and open.
+- **Dummy cycles**: the CPU makes every cycle a bus cycle: its index cycles, the second read of a
+  read-modify-write and the other cycles that read nothing useful go to `IBus.Idle` with the
+  address the W65C02S puts on the bus (no side effects), in bus order.
 - **IRQ**: serial port OR VIA on both boards (v2's GAL 2 combines the UART's active-high interrupt).
 - **Time** is counted in CPU cycles at `ClockHz` (8 MHz on v1; 14 MHz or 8 MHz on v2). Nothing is
   tied to wall-clock time: the caller decides how fast to run it.
@@ -98,12 +108,13 @@ on the emulation thread; a UI that would rather poll sets `BufferOutput` and cal
 
 | Member | Purpose |
 |--------|---------|
-| `HopperSbcV2(long clockHz = 14_000_000, int cardSectors = 65536)` | The board at 14 MHz (or `BringUpClockHz`, 8 MHz) with a blank card (32 MB by default). |
+| `HopperSbcV2(long clockHz = 14_000_000, int cardSectors = 65536, bool fastJumper = true)` | The board at 14 MHz (or `BringUpClockHz`, 8 MHz) with a blank card (32 MB by default) and the FAST jumper fitted or open. |
 | `Uart`, `Card` | The TL16C550C (`Uart16C550`) and the CompactFlash card (`CompactFlash`: `Image`, `Sectors`, `EightBit`). |
 | `LoadCard(string)`, `SaveCard(string)` | The card image to and from a file (its length sets the card's size). |
 | `Rom`, `RomEnabled`, `LoadRam`, `PeekRam` | The ROM chip's 8K; true while the ROM is mapped (PB7 low); RAM loads and reads that bypass I/O and the ROM. |
-| `Waits` | The wait states in force (`WaitStates.Fast` at 14 MHz, `Slow` at 8 MHz); may be changed between runs. |
-| `CardInserted` | The card in the socket (default true); card detect on PB6 follows it. |
+| `FastJumper`, `Counts` | The FAST jumper (J1, fitted by default) and the PHI2 rises it makes GAL 2 count (`WaitCounts.FastFitted` or `FastOpen`); may be changed between runs. |
+| `FirstRiseCounted` | True when GAL 2 sees a slow cycle's first PHI2 rise, saving it a wait: true at 8 MHz, false at 14 MHz (the slowest corner); may be changed between runs. |
+| `CardInserted` | A card in the adapter (default true); without one the CF registers read `0xFF`. |
 | `Uart.HostClearToSend`, `Uart.HardwareFlowControl`, `Uart.SoftwareFlowControl` | The terminal's side of the line: its CTS, whether it honours RTS, whether it honours XOFF (all true by default). |
 
 `RunResult` says why a run or step returned:
@@ -140,10 +151,11 @@ while (running)
 board.SaveEeprom(eepromPath);
 ```
 
-On v2 there is no BIOS yet: ROM programs set up the UART and the card themselves
+On v2 the ROM is the BIOS built with the v2 symbols (`HopperSbcDefinesFor(2, clockHz)`) and the disk
+is the card (`LoadCard`, `SaveCard`); ROM programs can also set up the UART and the card themselves
 (`tests/TestData/BoardV2/CfTest.asm` is an example, run by `BoardV2Tests` in the integration tests).
 
-To upload an applet (v1), type `HEX NAME` and then `Receive(applet.ToIntelHex())`. The BIOS reads one
+To upload an applet, type `HEX NAME` and then `Receive(applet.ToIntelHex())`. The BIOS reads one
 character after the end record, so the rest of its CR/LF arrives at the prompt as an empty line.
 
 ## Open issues

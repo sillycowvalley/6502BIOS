@@ -4,7 +4,11 @@ namespace Hopper6502.Emu;
 /// The WDC 65C02 core, including the Rockwell/WDC bit instructions (RMB, SMB, BBR, BBS),
 /// WAI and STP. Unused opcodes are the documented 65C02 NOPs of the right length.
 /// Cycle counts follow the WDC data sheet, including page-crossing and decimal-mode penalties.
-/// Dummy bus cycles are not performed: every instruction reads and writes each operand once.
+/// Every instruction reads and writes each operand once; its other bus cycles (index cycles, the
+/// second read of a read-modify-write, an implied instruction's second cycle) go to
+/// <see cref="IBus.Idle"/> with the address the W65C02S puts on the bus (the sheet's Table 7-1, as
+/// TTLSim's model has it: an index cycle reads the instruction's last byte again, never the unfixed
+/// address), in bus order, so a board can count wait states per bus cycle.
 /// </summary>
 public sealed class Cpu65C02
 {
@@ -56,6 +60,25 @@ public sealed class Cpu65C02
         2, 6, 2, 1, 3, 3, 5, 5, 2, 2, 2, 1, 4, 4, 6, 5, // Ex
         2, 5, 5, 1, 4, 4, 6, 5, 2, 4, 4, 1, 4, 4, 7, 5, // Fx
     };
+
+    // Dummy cycles at the start of an instruction, after the opcode fetch: 1 for the implied and
+    // accumulator instructions and the pushes, 2 for the pulls, RTS and RTI, 3 for WAI and STP.
+    private static readonly byte[] leadingIdles = LeadingIdles();
+
+    private static byte[] LeadingIdles()
+    {
+        var idles = new byte[256];
+        foreach (byte op in new byte[] { 0x0A, 0x2A, 0x4A, 0x6A, 0x1A, 0x3A, 0x18, 0x38, 0x58, 0x78, 0xB8, 0xD8, 0xF8,
+                                         0x88, 0xC8, 0xCA, 0xE8, 0x8A, 0x98, 0xAA, 0xA8, 0xBA, 0x9A, 0xEA,
+                                         0x08, 0x48, 0x5A, 0xDA })
+        {
+            idles[op] = 1;
+        }
+        foreach (byte op in new byte[] { 0x28, 0x68, 0x7A, 0xFA, 0x60, 0x40 }) idles[op] = 2;
+        idles[0xCB] = 3;
+        idles[0xDB] = 3;
+        return idles;
+    }
 
     private readonly IBus bus;
     private byte status = FlagU | FlagI;
@@ -114,6 +137,11 @@ public sealed class Cpu65C02
     /// <summary>Runs the reset sequence: SP = 0xFD, I set, D clear, PC from 0xFFFC.</summary>
     public void Reset()
     {
+        Idle(PC);
+        Idle(PC);
+        Idle((ushort)(0x0100 + SP));
+        Idle((ushort)(0x0100 + (byte)(SP - 1)));
+        Idle((ushort)(0x0100 + (byte)(SP - 2)));
         SP = 0xFD;
         status = (byte)((status | FlagI | FlagU) & ~(FlagD | FlagB));
         PC = ReadWord(ResetVector);
@@ -140,6 +168,8 @@ public sealed class Cpu65C02
             nmiPending = false;
             Waiting = false;
             LastStepWasInterrupt = true;
+            Idle(PC);                   // the opcode fetch, discarded, and a second read
+            Idle(PC);
             EnterInterrupt(NmiVector, false);
             Cycles += InterruptCycles;
             return InterruptCycles;
@@ -150,6 +180,8 @@ public sealed class Cpu65C02
             {
                 Waiting = false;
                 LastStepWasInterrupt = true;
+                Idle(PC);
+                Idle(PC);
                 EnterInterrupt(IrqVector, false);
                 Cycles += InterruptCycles;
                 return InterruptCycles;
@@ -165,6 +197,20 @@ public sealed class Cpu65C02
         byte opcode = Fetch();
         LastOpcode = opcode;
         extraCycles = 0;
+        switch (leadingIdles[opcode])
+        {
+            case 1:                             // implied and push: the next byte is read and dropped
+                Idle(PC);
+                break;
+            case 2:                             // pull, RTS, RTI: that, then the stack before it moves
+                Idle(PC);
+                Idle((ushort)(0x0100 + SP));
+                break;
+            case 3:                             // WAI, STP
+                Idle(PC);
+                Idle(PC);
+                break;
+        }
         Execute(opcode);
         int cycles = baseCycles[opcode] + extraCycles;
         Cycles += cycles;
@@ -187,6 +233,16 @@ public sealed class Cpu65C02
     private byte Read(ushort address) => bus.Read(address);
 
     private void Write(ushort address, byte value) => bus.Write(address, value);
+
+    private void Idle(ushort address) => bus.Idle(address);
+
+    /// <summary>A read-modify-write's reads: the operand, then the W65C02S's second read of it.</summary>
+    private byte ReadTwice(ushort address)
+    {
+        byte value = Read(address);
+        Idle(address);
+        return value;
+    }
 
     private ushort ReadWord(ushort address) => (ushort)(Read(address) | (Read((ushort)(address + 1)) << 8));
 
@@ -236,16 +292,36 @@ public sealed class Cpu65C02
 
     private ushort ZeroPage() => Fetch();
 
-    private ushort ZeroPageX() => (byte)(Fetch() + X);
+    private ushort ZeroPageX() => ZeroPageIndexed(X);
 
-    private ushort ZeroPageY() => (byte)(Fetch() + Y);
+    private ushort ZeroPageY() => ZeroPageIndexed(Y);
+
+    private ushort ZeroPageIndexed(byte index)
+    {
+        byte zp = Fetch();
+        Idle((ushort)(PC - 1));                 // index cycle: the operand byte again
+        return (byte)(zp + index);
+    }
 
     private ushort Absolute() => FetchWord();
 
+    /// <summary>
+    /// Base + index. With <paramref name="pagePenalty"/> (reads, and the shifts and rotates) a page
+    /// crossing costs a cycle; without it (stores, INC and DEC) the cycle is always taken. That
+    /// cycle reads the instruction's last byte again.
+    /// </summary>
     private ushort Indexed(ushort baseAddress, byte index, bool pagePenalty)
     {
         ushort address = (ushort)(baseAddress + index);
-        if (pagePenalty && ((address ^ baseAddress) & 0xFF00) != 0) extraCycles++;
+        if (!pagePenalty)
+        {
+            Idle((ushort)(PC - 1));
+        }
+        else if (((address ^ baseAddress) & 0xFF00) != 0)
+        {
+            extraCycles++;
+            Idle((ushort)(PC - 1));
+        }
         return address;
     }
 
@@ -255,7 +331,7 @@ public sealed class Cpu65C02
 
     private ushort ZeroPageWord(byte pointer) => (ushort)(Read(pointer) | (Read((byte)(pointer + 1)) << 8));
 
-    private ushort IndexedIndirect() => ZeroPageWord((byte)(Fetch() + X));
+    private ushort IndexedIndirect() => ZeroPageWord((byte)ZeroPageX());
 
     private ushort IndirectIndexed(bool pagePenalty) => Indexed(ZeroPageWord(Fetch()), Y, pagePenalty);
 
@@ -285,7 +361,8 @@ public sealed class Cpu65C02
                 Write(GroupOneAddress(opcode, false), A);
                 return;
             }
-            byte value = Read(GroupOneAddress(opcode, true));
+            ushort ea = GroupOneAddress(opcode, true);
+            byte value = Read(ea);
             switch (operation)
             {
                 case 0: A |= value; SetNZ(A); break;
@@ -296,6 +373,7 @@ public sealed class Cpu65C02
                 case 6: Compare(A, value); break;
                 default: Sbc(value); break;
             }
+            if ((operation == 3 || operation == 7) && (status & FlagD) != 0) Idle(ea);   // decimal: the operand read again
             return;
         }
 
@@ -304,13 +382,13 @@ public sealed class Cpu65C02
         {
             ushort address = ZeroPage();
             byte mask = (byte)(1 << ((opcode >> 4) & 7));
-            byte value = Read(address);
+            byte value = ReadTwice(address);
             Write(address, opcode >= 0x80 ? (byte)(value | mask) : (byte)(value & ~mask));
             return;
         }
         if ((opcode & 0x0F) == 0x0F)
         {
-            byte value = Read(ZeroPage());
+            byte value = ReadTwice(ZeroPage());
             bool bitSet = (value & (1 << ((opcode >> 4) & 7))) != 0;
             Branch(bitSet == (opcode >= 0x80));
             return;
@@ -321,37 +399,37 @@ public sealed class Cpu65C02
         {
             // Shifts and rotates
             case 0x0A: A = Asl(A); break;
-            case 0x06: a = ZeroPage(); Write(a, Asl(Read(a))); break;
-            case 0x16: a = ZeroPageX(); Write(a, Asl(Read(a))); break;
-            case 0x0E: a = Absolute(); Write(a, Asl(Read(a))); break;
-            case 0x1E: a = AbsoluteX(true); Write(a, Asl(Read(a))); break;
+            case 0x06: a = ZeroPage(); Write(a, Asl(ReadTwice(a))); break;
+            case 0x16: a = ZeroPageX(); Write(a, Asl(ReadTwice(a))); break;
+            case 0x0E: a = Absolute(); Write(a, Asl(ReadTwice(a))); break;
+            case 0x1E: a = AbsoluteX(true); Write(a, Asl(ReadTwice(a))); break;
             case 0x4A: A = Lsr(A); break;
-            case 0x46: a = ZeroPage(); Write(a, Lsr(Read(a))); break;
-            case 0x56: a = ZeroPageX(); Write(a, Lsr(Read(a))); break;
-            case 0x4E: a = Absolute(); Write(a, Lsr(Read(a))); break;
-            case 0x5E: a = AbsoluteX(true); Write(a, Lsr(Read(a))); break;
+            case 0x46: a = ZeroPage(); Write(a, Lsr(ReadTwice(a))); break;
+            case 0x56: a = ZeroPageX(); Write(a, Lsr(ReadTwice(a))); break;
+            case 0x4E: a = Absolute(); Write(a, Lsr(ReadTwice(a))); break;
+            case 0x5E: a = AbsoluteX(true); Write(a, Lsr(ReadTwice(a))); break;
             case 0x2A: A = Rol(A); break;
-            case 0x26: a = ZeroPage(); Write(a, Rol(Read(a))); break;
-            case 0x36: a = ZeroPageX(); Write(a, Rol(Read(a))); break;
-            case 0x2E: a = Absolute(); Write(a, Rol(Read(a))); break;
-            case 0x3E: a = AbsoluteX(true); Write(a, Rol(Read(a))); break;
+            case 0x26: a = ZeroPage(); Write(a, Rol(ReadTwice(a))); break;
+            case 0x36: a = ZeroPageX(); Write(a, Rol(ReadTwice(a))); break;
+            case 0x2E: a = Absolute(); Write(a, Rol(ReadTwice(a))); break;
+            case 0x3E: a = AbsoluteX(true); Write(a, Rol(ReadTwice(a))); break;
             case 0x6A: A = Ror(A); break;
-            case 0x66: a = ZeroPage(); Write(a, Ror(Read(a))); break;
-            case 0x76: a = ZeroPageX(); Write(a, Ror(Read(a))); break;
-            case 0x6E: a = Absolute(); Write(a, Ror(Read(a))); break;
-            case 0x7E: a = AbsoluteX(true); Write(a, Ror(Read(a))); break;
+            case 0x66: a = ZeroPage(); Write(a, Ror(ReadTwice(a))); break;
+            case 0x76: a = ZeroPageX(); Write(a, Ror(ReadTwice(a))); break;
+            case 0x6E: a = Absolute(); Write(a, Ror(ReadTwice(a))); break;
+            case 0x7E: a = AbsoluteX(true); Write(a, Ror(ReadTwice(a))); break;
 
             // Increments and decrements
             case 0x1A: A++; SetNZ(A); break;
             case 0x3A: A--; SetNZ(A); break;
-            case 0xE6: a = ZeroPage(); Write(a, Inc(Read(a))); break;
-            case 0xF6: a = ZeroPageX(); Write(a, Inc(Read(a))); break;
-            case 0xEE: a = Absolute(); Write(a, Inc(Read(a))); break;
-            case 0xFE: a = AbsoluteX(false); Write(a, Inc(Read(a))); break;
-            case 0xC6: a = ZeroPage(); Write(a, Dec(Read(a))); break;
-            case 0xD6: a = ZeroPageX(); Write(a, Dec(Read(a))); break;
-            case 0xCE: a = Absolute(); Write(a, Dec(Read(a))); break;
-            case 0xDE: a = AbsoluteX(false); Write(a, Dec(Read(a))); break;
+            case 0xE6: a = ZeroPage(); Write(a, Inc(ReadTwice(a))); break;
+            case 0xF6: a = ZeroPageX(); Write(a, Inc(ReadTwice(a))); break;
+            case 0xEE: a = Absolute(); Write(a, Inc(ReadTwice(a))); break;
+            case 0xFE: a = AbsoluteX(false); Write(a, Inc(ReadTwice(a))); break;
+            case 0xC6: a = ZeroPage(); Write(a, Dec(ReadTwice(a))); break;
+            case 0xD6: a = ZeroPageX(); Write(a, Dec(ReadTwice(a))); break;
+            case 0xCE: a = Absolute(); Write(a, Dec(ReadTwice(a))); break;
+            case 0xDE: a = AbsoluteX(false); Write(a, Dec(ReadTwice(a))); break;
             case 0xE8: X++; SetNZ(X); break;
             case 0xCA: X--; SetNZ(X); break;
             case 0xC8: Y++; SetNZ(Y); break;
@@ -438,19 +516,26 @@ public sealed class Cpu65C02
 
             // Jumps, calls, returns
             case 0x4C: PC = FetchWord(); break;
-            case 0x6C: PC = ReadWord(FetchWord()); break;
-            case 0x7C: PC = ReadWord((ushort)(FetchWord() + X)); break;
+            case 0x6C: PC = ReadWord(IndirectPointer(0)); break;
+            case 0x7C: PC = ReadWord(IndirectPointer(X)); break;
             case 0x20:
             {
-                ushort target = FetchWord();
-                PushWord((ushort)(PC - 1));
-                PC = target;
+                // the low byte, a stack read, the return address (the high byte's own) pushed, the high byte
+                byte low = Fetch();
+                Idle((ushort)(0x0100 + SP));
+                PushWord(PC);
+                PC = (ushort)(low | (Read(PC) << 8));
                 break;
             }
-            case 0x60: PC = (ushort)(PullWord() + 1); break;
+            case 0x60:
+                PC = PullWord();
+                Idle(PC);                       // the last byte of the JSR again
+                PC++;
+                break;
             case 0x40: P = Pull(); PC = PullWord(); break;
             case 0x00:
-                PC++; // BRK skips a signature byte
+                Idle(PC);                       // BRK skips a signature byte
+                PC++;
                 EnterInterrupt(IrqVector, true);
                 break;
 
@@ -468,16 +553,48 @@ public sealed class Cpu65C02
     /// <summary>The 65C02's unused opcodes are NOPs of 1, 2 or 3 bytes.</summary>
     private void SkipUnusedOpcode(byte opcode)
     {
-        int low = opcode & 0x0F;
-        if (low == 0x02 || opcode == 0x44 || opcode == 0x54 || opcode == 0xD4 || opcode == 0xF4)
+        // Their bus cycles are those of the mode they read in, as dummy reads (no side effects).
+        if ((opcode & 0x0F) == 0x02)
         {
-            PC++;
+            Idle(PC++);                         // immediate
         }
-        else if (opcode == 0x5C || opcode == 0xDC || opcode == 0xFC)
+        else if (opcode == 0x44)
         {
+            Idle(PC);                           // zero page
+            Idle(Peek(PC++));
+        }
+        else if (opcode == 0x54 || opcode == 0xD4 || opcode == 0xF4)
+        {
+            Idle(PC);                           // zero page, X
+            Idle(PC);
+            Idle((byte)(Peek(PC++) + X));
+        }
+        else if (opcode == 0xDC || opcode == 0xFC)
+        {
+            Idle(PC);                           // absolute
+            Idle((ushort)(PC + 1));
+            Idle((ushort)(Peek(PC) | (Peek((ushort)(PC + 1)) << 8)));
+            PC += 2;
+        }
+        else if (opcode == 0x5C)
+        {
+            byte low = Peek(PC);                // the eight-cycle NOP: two operand bytes, five reads of 0xFFxx
+            Idle(PC);
+            Idle((ushort)(PC + 1));
+            for (int i = 0; i < 5; i++) Idle((ushort)(0xFF00 | low));
             PC += 2;
         }
         // x3 and xB: one byte, one cycle
+    }
+
+    private byte Peek(ushort address) => bus.Peek(address);
+
+    /// <summary>JMP (a) and JMP (a,X): the operand, then a read of its high byte again.</summary>
+    private ushort IndirectPointer(byte index)
+    {
+        ushort pointer = (ushort)(FetchWord() + index);
+        Idle((ushort)(PC - 1));
+        return pointer;
     }
 
     private void Branch(bool taken)
@@ -485,7 +602,16 @@ public sealed class Cpu65C02
         sbyte offset = (sbyte)Fetch();
         if (!taken) return;
         ushort target = (ushort)(PC + offset);
-        extraCycles += ((target ^ PC) & 0xFF00) != 0 ? 2 : 1;
+        Idle(PC);                               // the next opcode's address, read and dropped
+        if (((target ^ PC) & 0xFF00) != 0)
+        {
+            Idle(PC);
+            extraCycles += 2;
+        }
+        else
+        {
+            extraCycles++;
+        }
         PC = target;
     }
 
@@ -550,14 +676,14 @@ public sealed class Cpu65C02
 
     private void Tsb(ushort address)
     {
-        byte value = Read(address);
+        byte value = ReadTwice(address);
         SetFlag(FlagZ, (A & value) == 0);
         Write(address, (byte)(value | A));
     }
 
     private void Trb(ushort address)
     {
-        byte value = Read(address);
+        byte value = ReadTwice(address);
         SetFlag(FlagZ, (A & value) == 0);
         Write(address, (byte)(value & ~A));
     }

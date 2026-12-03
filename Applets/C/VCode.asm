@@ -1,7 +1,7 @@
 unit VCode
 {
     const byte vzSlots  = 0xD0;
-    const byte vzESlots = 0xE0;
+    const byte vzESlots = 0xC8;      // 0xC8-0xCF: 0xE0-0xEF is the CompactFlash and UART on the v2 board
     
     const byte vcodeBuffer     = vzSlots+0;
     const byte vcodeBufferL    = vzSlots+0;

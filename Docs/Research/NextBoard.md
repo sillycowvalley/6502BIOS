@@ -1,8 +1,8 @@
 # Next board: CompactFlash, 16C550 UART, faster clock
 
-Research for the next Hopper 6502 SBC. Nothing here is built yet, except a CompactFlash
-register model in the emulator (`src/Hopper6502.Emu/CompactFlash.cs`, tested in
-`tests/Hopper6502.Emu.Tests/CompactFlashTests.cs`). Figures marked *datasheet* come from
+Research for the next Hopper 6502 SBC (v2). The board itself is not built yet; the emulator
+models it (`HopperSbcV2`) and the BIOS runs on it (`BIOS/BIOS.asm` built with `UART_16C550`,
+[BIOS.md](../BIOS.md), section "BIOS work list" below). Figures marked *datasheet* come from
 datasheet excerpts found by search (the datasheet sites could not be opened from here);
 check them against the PDFs before the design is frozen.
 
@@ -72,8 +72,7 @@ flowchart LR
 
 The I/O block is "A15-A8 low, A7-A5 high"; A4 picks VIA (1) or CF / UART (0), A3 picks UART (1)
 or CF (0). Applets lose `0xE0`-`0xEB`; only CC uses any of it (`vzESlots` in
-`Applets/C/VCode.asm`), and with `vzESlots = 0xC8` all 78 BIOS tests pass. A one-line applet
-change, not yet made.
+`Applets/C/VCode.asm`), now moved to `vzESlots = 0xC8`.
 
 CF registers: `0xE0` data, `0xE1` error / feature, `0xE2` sector count, `0xE3`-`0xE5` LBA 0-23,
 `0xE6` device (bit 6 LBA, bits 0-3 LBA 24-27), `0xE7` status / command. The BIOS must first send
@@ -198,7 +197,9 @@ lengthens them. An oscillator with a poor duty cycle (45%) shortens PHI2 high to
 
 ### Wait states at 14 MHz
 
-Measured on the captured board in TTLSim (two figures: the first-rise race, both safe):
+Measured on the captured board in TTLSim. Two figures: one fewer when GAL 2 sees the cycle's first
+PHI2 rise (always at 8 MHz; at 14 MHz only with fast GALs), the higher one for a slow cycle right
+after another (back to back) and at 14 MHz at the slowest corner. Both are safe:
 
 | Device | Waits (`FAST` fitted) | Waits at 8 MHz (`FAST` open) | Why |
 |--------|---------------------:|-----------------------------:|-----|
@@ -236,7 +237,8 @@ maintainer can source the CY7C199-15, so the board runs at **14 MHz**.
 | 12 MHz | 5 | 1 | 1 |
 | 14 MHz | 6 | 1 | 1 |
 
-The VIA needs its wait above about 10.5 MHz (chip-select setup). Every wait is a GAL 2 setting.
+The VIA needs its wait above about 10.5 MHz (chip-select setup). These are the least each part
+needs; GAL 2's counts (Wait states at 14 MHz, above) are what the board has.
 
 ### The ROM during the copy
 
@@ -272,9 +274,10 @@ changed.
 The 28C64 is the right size: the BIOS is an 8K image at `0xE000`, so every byte of the chip is
 used and no address lines are left over.
 
-**Copy time.** The copy loop itself runs from the ROM, so its instruction fetches wait too: 10
-waited reads per byte copied. Measured on the captured board in TTLSim (`LDA (zp),Y` / `STA (zp),Y`
-loop): **27 ms** at 14 MHz, **35 ms** at 8 MHz with `FAST` open (46 ms with it fitted). Copying a
+**Copy time.** The copy loop itself runs from the ROM, so its instruction fetches and dummy reads
+wait too: 11 waited reads per byte copied. Measured on the captured board in TTLSim (`LDA (zp),Y` /
+`STA (zp),Y` loop): **28.7 ms** at 14 MHz, **35.9 ms** at 8 MHz with `FAST` open (47.2 ms with it
+fitted); the emulator takes the same cycles. Copying a
 15-byte loop to zero page first and running it there would halve that; not worth the bytes.
 
 ### Copying ROM to RAM at boot
@@ -282,7 +285,7 @@ loop): **27 ms** at 14 MHz, **35 ms** at 8 MHz with `FAST` open (46 ms with it f
 | Step | |
 |------|---|
 | Reset | The VIA resets its pins to inputs; a 10k pull-down holds PB7 (`ROMOFF`) low: ROM is mapped for reads at `0xE000`-`0xFFFF`, writes there go to the RAM underneath |
-| Copy | The BIOS's first instructions copy `0xE000`-`0xFFFF` onto itself (LDA reads ROM, STA writes RAM): 35 ms at 8 MHz, 27 ms at 14 MHz |
+| Copy | The BIOS's first instructions copy `0xE000`-`0xFFFF` onto itself (LDA reads ROM, STA writes RAM): 36 ms at 8 MHz, 29 ms at 14 MHz |
 | Switch | The BIOS makes PB7 an output and drives it high. The next instruction fetch comes from the identical RAM copy, so execution carries on seamlessly |
 | After | GAL 1 blocks writes to `0xE000`-`0xFFFF`, so a stray applet cannot damage the BIOS. The reset button brings the ROM back |
 | Cost | About 30 bytes of boot code, one VIA pin (PB7, then reserved like PB0/PB1), no extra chip |
@@ -353,7 +356,7 @@ Applets keep working unchanged: they see the same calls, the same buffer and pie
 | `FileLoad` | | about 150 (the shell's copy loop, about 60, goes) |
 | Boot copy of ROM | | about 30 |
 | Serial | 173 (6850) | about 180 (16550) |
-| **BIOS total** | **6,848** | **about 7,300-7,600 of 8,192** |
+| **BIOS total** | **6,848** | **about 7,300-7,600 of 8,192** (built: **7,568**, 618 free below the vectors; v1 is now 6,744 on the 65C02S) |
 
 ## 4. The BIOS clock symbol
 
@@ -500,7 +503,7 @@ Today 92% of a `CC.COM` load is spent in `EEPROM.asm`. After loading, EDIT's own
 |---|---|---|
 | Supply | 5 V or 3.3 V | 5 V |
 | /RD, /WR strobe (min) | 40 ns *datasheet* | RD 125 ns, WR 100 ns *datasheet* |
-| Wait states at 8 / 14 MHz | 1 / 1 | 2 / 3-4 |
+| Wait states at 8 / 14 MHz | 2 or 3 / 3 | 2 / 3-4 |
 | Clock input (max) | 16 MHz at 5 V *datasheet* | 7.3728 MHz is well within it |
 | Auto RTS/CTS | **Yes** (MCR bit 5) *datasheet* | No |
 | FIFOs | 16 bytes each way | 16 bytes each way |
@@ -530,11 +533,31 @@ Today 92% of a `CC.COM` load is spent in `EEPROM.asm`. After loading, EDIT's own
 | `CompactFlash` | Done (prototype, 10 tests) |
 | `Uart16C550` | Beside `Acia6850`: registers with divisor latch, FIFOs, interrupt priorities, auto RTS/CTS |
 | `HopperSbc` next-board option | CF at `0xE0`, UART at `0xE8`, ROM copied to RAM via VIA PB7 with write protection, 8-14 MHz (`ClockHz` exists) |
-| Wait states | `Read` / `Write` count the extra cycles of each slow access (from GAL 2's table); `Step` adds them |
+| Wait states | Done: every bus cycle (the CPU's dummy cycles too) is counted as GAL 2 counts it, W or W - 1 rises (FAST jumper, back to back, first rise); `Step` adds them |
 | IDE | A "card image" file setting; open / save images |
 | Tests | Next-board decode and wait counts; ROM copy and write protection; every BIOS file system, shell and applet test on CF and the 16550 at 8 and 14 MHz; benchmarks |
 
 Every decision is now in the Decided table at the top.
+
+## BIOS work list
+
+| Item | State |
+|------|-------|
+| One source tree for both boards (`UART_16C550` selects v2; the v1 image is byte for byte main's) | Done |
+| ROM copy to RAM, PB7 high (write-protected copy) | Done |
+| 16550 driver: 115200, FIFOs, automatic RTS/CTS (the ISR pauses at 240 bytes instead of XOFF) | Done |
+| CompactFlash driver: finds the card without card detect (status `0xFF`, busy timeout, device register), SET FEATURES 8-bit, read / write sector, busy timeout | Done |
+| File system on CF: header, 16-bit table, 32-byte entries, 256 files, 24-bit lengths, save-in-progress recovery | Done |
+| `FileLoad` (0x38), `FileSize` (0x39); the shell loads programs with `FileLoad` | Done |
+| `CPU_14MHZ` timer period (14000 cycles = 1 ms) | Done |
+| PB7 (ROM off) protected from the pin calls; PB6 free | Done |
+| CC's `vzESlots` at `0xC8` | Done |
+| Tests and benchmarks on the emulated v2 board (`Hopper6502.Bios.Tests/V2`) | Done |
+| Measure the clock at boot (16550 loopback) instead of `CPU_14MHZ` / `CPU_8MHZ` | Open (about 40 bytes; 618 free) |
+| `DiskReadSector` / `DiskWriteSector` system calls | Open |
+| Keep the second half of a sector in FileNextStream (streaming reads each sector twice now) | Open: needs a second 256-byte buffer |
+| I2C system calls on the header pins | Open |
+| Real hardware: card timing, auto RTS/CTS with the FTDI cable, ROM copy at power-up | Open |
 
 ## Open issues
 

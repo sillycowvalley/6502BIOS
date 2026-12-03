@@ -10,10 +10,12 @@ public class TwoBoardsTests
     [Fact]
     public void SettingsKeepTheBoardTheClockAndTheCard()
     {
-        var settings = new AppSettings { Board = BoardModel.V2, V2ClockMHz = 8, CardPath = "card.img" };
+        var settings = new AppSettings { Board = BoardModel.V2, V2ClockMHz = 8, CardPath = "card.img", V2FastJumper = false };
         var back = AppSettings.FromJson(settings.ToJson());
         Assert.Equal(BoardModel.V2, back.Board);
         Assert.Equal(8, back.V2ClockMHz);
+        Assert.False(back.V2FastJumperFitted);
+        Assert.True(new AppSettings { V2FastJumper = false }.V2FastJumperFitted);   // 14 MHz: always fitted
         Assert.Equal(8_000_000, back.V2ClockHz);
         Assert.Equal("card.img", back.CardFile);
         Assert.Contains("\"Board\": \"V2\"", settings.ToJson());
@@ -53,7 +55,11 @@ public class TwoBoardsTests
         Assert.Equal(0xE000, v2.RomStart);
         Assert.False(v2.EepromIsBlank);
         Assert.Throws<InvalidOperationException>(() => v2.EepromSnapshot());
-        Assert.Equal(8_000_000, new EmulatorSession(BoardModel.V2, clockHz: 8_000_000).ClockHz);
+        Assert.True(v2.FastJumper);
+        Assert.False(v1.FastJumper);
+        using var open = new EmulatorSession(BoardModel.V2, clockHz: 8_000_000, fastJumper: false);
+        Assert.Equal(8_000_000, open.ClockHz);
+        Assert.False(open.FastJumper);
     }
 
     [Fact]

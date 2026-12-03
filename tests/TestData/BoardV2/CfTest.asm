@@ -1,10 +1,10 @@
-// A ROM program for the Hopper 6502 SBC v2, without a BIOS (the v2 BIOS does not exist yet).
-// It does what a v2 BIOS must do first, and reports each step over the serial port:
+// A ROM program for the Hopper 6502 SBC v2, without the BIOS.
+// It does what the v2 BIOS does first, and reports each step over the serial port:
 //   1. copies the ROM (0xE000-0xFFFF) into the RAM under it and switches the ROM off with VIA PB7,
 //      then checks that the RAM copy is write-protected;
 //   2. sets up the TL16C550C: 115200 baud (divisor 4 from the 7.3728 MHz crystal), 8N1, FIFOs,
 //      automatic RTS/CTS;
-//   3. checks card detect (PB6 low), puts the CompactFlash card in 8-bit mode (SET FEATURES 0x01),
+//   3. checks for a card (no card detect line: with no card the status reads 0xFF), puts the CompactFlash card in 8-bit mode (SET FEATURES 0x01),
 //      prints the first four bytes of sector 0, writes a pattern to sector 1, reads it back and
 //      compares.
 // Used by the integration tests (tests/Hopper6502.Integration.Tests/BoardV2Tests.cs).
@@ -87,9 +87,9 @@ program CfTest
             return;
         }
 
-        LDA viaPortB
-        AND #0x40                   // PB6: /CD1, low while a card is in
-        if (NZ)
+        LDA cfStatus
+        CMP #0xFF                   // nothing drives the bus: no card
+        if (Z)
         {
             LDA #(msgNoCard % 256) STA textL LDA #(msgNoCard / 256) STA textH
             printString();
