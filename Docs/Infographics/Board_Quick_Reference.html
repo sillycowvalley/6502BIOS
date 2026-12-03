@@ -134,7 +134,7 @@ ul.rules li::marker { color: var(--accent); }
         <h2>Chips</h2>
         <table >
           <tr><th>Part</th><th>Does</th><th>Notes</th></tr>
-          <tr><td class="k"><b>WDC 65C02S</b></td><td>CPU</td><td>BIOS uses plain 65C02 only: any 65C02 works</td></tr>
+          <tr><td class="k"><b>WDC 65C02S</b></td><td>CPU</td><td>BIOS needs RMB/SMB/BBR/BBS: W65C02S or R65C02</td></tr>
           <tr><td class="k"><b>AS6C1008 · 62256</b></td><td>SRAM</td><td>128K · 32K, ≤ 70 ns; 128K for 48K or 56K RAM</td></tr>
           <tr><td class="k"><b>AT28C256</b></td><td>EEPROM</td><td>holds the BIOS, ≤ 150 ns</td></tr>
           <tr><td class="k"><b>GAL20V8B-25LP</b></td><td>CPLD</td><td>address decoding; best at 8 MHz</td></tr>
@@ -303,7 +303,7 @@ ul.rules li::marker { color: var(--accent); }
       <section class="panel" style="flex:1">
         <h2>Build symbols <small>the new BIOS</small></h2>
         <table >
-          <tr><td class="k"><span class="mono">CPU_65C02</span></td><td>plain 65C02 (no Rockwell bit ops)</td></tr>
+          <tr><td class="k"><span class="mono">CPU_65C02S</span></td><td>65C02 + bit ops (no WAI/STP)</td></tr>
           <tr><td class="k"><span class="mono">ROM_8K</span></td><td>ROM from <span class="mono">0xE000</span></td></tr>
           <tr><td class="k"><span class="mono">HOPPER_BIOS</span></td><td>reset code sets the system call vector</td></tr>
           <tr><td class="k"><b>Always built in</b></td><td>file system, C-style files, floats</td></tr>

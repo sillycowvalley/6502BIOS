@@ -23,12 +23,12 @@ BIOS through a single system-call vector.
 ## Building
 
 The source is in `BIOS/` (program `BIOS/BIOS.asm`). It assembles with this repository's
-assembler into an 8K ROM image for `0xE000` that runs on any 65C02 and includes every
+assembler into an 8K ROM image for `0xE000` that runs on a 65C02S (WDC W65C02S or Rockwell R65C02) and includes every
 system call. The symbols it sets:
 
 | Symbol | Meaning |
 |--------|---------|
-| `CPU_65C02` | Plain 65C02 instruction set (no Rockwell `RMB`/`SMB`/`BBR`/`BBS`) |
+| `CPU_65C02S` | 65C02 with the bit instructions `RMB`/`SMB`/`BBR`/`BBS` (never `WAI`/`STP`, which Rockwell parts lack) |
 | `ROM_8K` | ROM from `0xE000` |
 | `HOPPER_BIOS` | The reset code seeds the system call vector |
 

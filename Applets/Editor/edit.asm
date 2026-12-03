@@ -1891,7 +1891,7 @@ program Edit
             case 'B':       // Beginning of block
             {
 #ifdef UNIVERSAL
-                LDA #00000100
+                LDA #0b00000100
                 AND EditorFlags
                 if (NZ)
                 {
@@ -1908,7 +1908,7 @@ program Edit
             case 'K':       // End of block
             {
 #ifdef UNIVERSAL
-                LDA #00000100
+                LDA #0b00000100
                 AND EditorFlags
                 if (NZ)
                 {
