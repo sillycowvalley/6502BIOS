@@ -12359,6 +12359,33 @@
         "textColor": null,
         "program": null,
         "pinMap": null
+      },
+      {
+        "type": "netlabel",
+        "id": "ccc557447587bbb0ecd0045c8d9434e0",
+        "label": "/DASP",
+        "position": {
+          "x": 488,
+          "y": 121
+        },
+        "rotation": 180,
+        "layer": 0,
+        "frequencyHz": null,
+        "dutyCycle": null,
+        "startHigh": null,
+        "designator": null,
+        "width": 1,
+        "height": null,
+        "filled": null,
+        "fillColor": null,
+        "borderColor": null,
+        "startBit": 0,
+        "mirrored": false,
+        "color": "Pink",
+        "fontSize": null,
+        "textColor": null,
+        "program": null,
+        "pinMap": null
       }
     ],
     "connections": [
@@ -18591,6 +18618,48 @@
           "external": false
         },
         "color": "Navy"
+      },
+      {
+        "id": "5d5c8fb0ec0b4ccce3afdbc75be89056",
+        "a": {
+          "itemId": "bc3ea623b2a9cfca2615d5639a281eb8",
+          "pinNumber": 39,
+          "external": false
+        },
+        "b": {
+          "itemId": "ccc557447587bbb0ecd0045c8d9434e0",
+          "pinNumber": 1,
+          "external": false
+        },
+        "color": "Pink"
+      },
+      {
+        "id": "5997e3cd90ed1573474d3f859600a280",
+        "a": {
+          "itemId": "bc3ea623b2a9cfca2615d5639a281eb8",
+          "pinNumber": 41,
+          "external": false
+        },
+        "b": {
+          "itemId": "72c0b33316614756537765e24f7f35cd",
+          "pinNumber": 0,
+          "external": false
+        },
+        "color": "Red"
+      },
+      {
+        "id": "c1c8145e873085f1b674e94f3a8d68c3",
+        "a": {
+          "itemId": "bc3ea623b2a9cfca2615d5639a281eb8",
+          "pinNumber": 42,
+          "external": false
+        },
+        "b": {
+          "itemId": "72c0b33316614756537765e24f7f35cd",
+          "pinNumber": 0,
+          "external": false
+        },
+        "color": "Red"
       }
     ],
     "links": [],

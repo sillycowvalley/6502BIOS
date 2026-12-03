@@ -249,7 +249,7 @@ flowchart LR
 | 2-3 | The USB-B socket (a USB charger or PC, A-to-B cable) |
 
 H7: 1 VBUS to J2 pin 3; 4 GND and the shell's two lugs (5, 6) to GND; 2 D- and 3 D+ open. No
-fuse (open issue 8).
+fuse: Michael's decision.
 
 **I2C (H2):** 1 GND, 2 +5V, 3 SCL, 4 SDA: today's board order, so an SSD1306 module plugs straight
 in. This departs from TTLSim's house rule (VCC on the highest pin) on Michael's decision.
@@ -390,13 +390,11 @@ The layout pass (`board-round` step 4 onwards) waits until Michael asks for it.
 <!-- 5 retired -->
 
 <!-- 6 retired -->
+
 7. **Breadboard test** of the GAL equations at 8 MHz, then 14 MHz. Closes when the boot test ROM
    runs on the bench.
-8. **No fuse on the USB-B input.** A USB charger can give amps into a fault; the FTDI path is
-   limited by the PC's port. A polyfuse would protect it, but its drop matters: the DS1813-5
-   resets at 4.50-4.75 V and USB gives 4.75-5.25 V, so a fuse dropping 0.1-0.3 V on a weak supply
-   can hold the board in reset. If one is fitted: on the USB-B leg only, about 1.1 A hold
-   (low resistance), checked against its sheet. Closes when Michael decides.
+
+<!-- 8 retired -->
 
 <!-- 9 retired -->
 
