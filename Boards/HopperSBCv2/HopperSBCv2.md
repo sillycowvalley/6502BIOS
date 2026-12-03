@@ -396,7 +396,8 @@ jumpers' ends), to TTLSim's `PCB_LAYOUT_GUIDELINES.md`.
 | **CPU escape** | no stitching vias between the CPU and the RAM row, at the CPU's west end, or between the CPU and H8: A0-A11 leave the CPU's south row and run round it to H8 |
 | **Crystal** | Y1 centred on U8's XIN and XOUT (pins 16, 17), 6.4 mm south of the pin row; C12 and C13 in line with it, each signal pad beside its crystal pin, GND outward |
 | **Routing load** | 4.88 m/dm2 (spanning trees 12.1 m) |
-| **Route** | Freerouting, from `HopperSBCv2.dsn`: the 82 signal nets at 0.254 mm; VCC, GND and the 5 V legs at 1.0 mm on 1.0 mm vias; each stitching via a 0.914 mm keep-out on both layers. No stitching vias in the CPU's escape (south of it, its west end, north of it): 203 left |
+| **Route** | Freerouting, from `HopperSBCv2.dsn`, its session `HopperSBCv2.ses` written into the board: the 82 signal nets at 0.254 mm (one segment necked to 0.19 mm); VCC, GND and the 5 V legs at 1.0 mm on 1.0 mm vias; 2,054 segments, 13.0 m of track, 137 router vias; XIN and XOUT 11.6 mm each, no via; the 203 stitching vias kept, the route clear of them |
+| **Routed checks** | every net but GND joined by its own copper (85 of 85, VCC among them); nothing under 0.152 mm; two-layer check clean; the pads' nets the capture's on all 489 |
 
 
 ## Open issues
@@ -429,10 +430,9 @@ jumpers' ends), to TTLSim's `PCB_LAYOUT_GUIDELINES.md`.
 
 <!-- 10 retired -->
 
-11. **Routing.** The board is laid out again (the crystal at U8, the header pin names, H12 and J1 with
-    GND on pin 1) and not routed. Freerouting routes it from `HopperSBCv2.dsn`. Closes when the
-    session is written into the board, it passes the routed and two-layer checks and EasyEDA's DRC,
-    and the Gerbers are exported again.
+11. **DRC and Gerbers.** The board is routed and passes the routed and two-layer checks. Closes
+    when EasyEDA's DRC shows 0 errors with the pours rebuilt and the Gerbers are in
+    `HopperSBCv2.zip`.
 
 ## Files
 
@@ -441,7 +441,7 @@ jumpers' ends), to TTLSim's `PCB_LAYOUT_GUIDELINES.md`.
 | `HopperSBCv2.ttlproj` | The capture (U4 carries `BootTest.hex`; J1 fitted; J2 on FTDI; J3 on the can; X1 at 14 MHz) |
 | `HopperSBCv2.epro2` | The board, laid out and routed; EasyEDA Pro 4.1 opens it |
 | `HopperSBCv2.board.json` | The layout's description (the places and the silk's marks) |
-| `HopperSBCv2.dsn` | The board for Freerouting: 86 nets, VCC, GND and the 5 V legs at 1.0 mm, the stitching vias kept clear |
+| `HopperSBCv2.dsn`, `HopperSBCv2.ses` | The board for Freerouting, and its route: 86 nets, VCC, GND and the 5 V legs at 1.0 mm, the stitching vias kept clear |
 | `GAL/HSBC2_DEC.PLD`, `GAL/HSBC2_DEC.jed` | GAL 1: CUPL source and fuse map |
 | `GAL/HSBC2_STB.PLD`, `GAL/HSBC2_STB.jed` | GAL 2: CUPL source and fuse map |
 | `BootTest.hex` | The boot test ROM (8K, Intel HEX) |
