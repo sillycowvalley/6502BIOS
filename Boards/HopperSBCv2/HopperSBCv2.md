@@ -426,5 +426,6 @@ the pass prints pin names below a horizontal strip only.
 | `GAL/HSBC2_STB.PLD`, `GAL/HSBC2_STB.jed` | GAL 2: CUPL source and fuse map |
 | `BootTest.hex` | The boot test ROM (8K, Intel HEX) |
 
-The fuse maps were generated from the equations in TTLSim's GAL22V10 fuse geometry and run in
-the capture; compiling the `.PLD` files with WinCUPL gives the same logic.
+The fuse maps are GalForge's (github.com/sillycowvalley/GalForge), compiled from the `.PLD`
+files. Their 5,828 logic fuses are the ones the capture runs, fuse for fuse; GAL 2's registers
+state no `.ar` or `.sp`, so its reset and preset rows stay erased and never fire.
