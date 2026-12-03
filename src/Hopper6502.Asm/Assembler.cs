@@ -9,6 +9,22 @@ public sealed class AssemblerOptions
     /// </summary>
     public static readonly string[] HopperSbcDefines = { "CPU_8MHZ", "ZEROPAGE_IO", "W65C22_VIA", "ACIA_6850" };
 
+    /// <summary>The symbols for the Hopper 6502 SBC v2 at 14 MHz (Docs/Research/NextBoard.md).</summary>
+    public static readonly string[] HopperSbcV2Defines = { "CPU_14MHZ", "ZEROPAGE_IO", "W65C22_VIA", "UART_16C550" };
+
+    /// <summary>
+    /// The symbols for a board: version 1 (today's board, 8 MHz) gives <see cref="HopperSbcDefines"/>;
+    /// version 2 gives <see cref="HopperSbcV2Defines"/>, with <c>CPU_8MHZ</c> instead of <c>CPU_14MHZ</c>
+    /// at the 8 MHz bring-up clock.
+    /// </summary>
+    public static string[] HopperSbcDefinesFor(int boardVersion, long clockHz = 14_000_000)
+    {
+        if (boardVersion != 2) return (string[])HopperSbcDefines.Clone();
+        var defines = (string[])HopperSbcV2Defines.Clone();
+        if (clockHz <= 8_000_000) defines[0] = "CPU_8MHZ";
+        return defines;
+    }
+
     /// <summary>Symbols defined before the program is read. Defaults to <see cref="HopperSbcDefines"/>.</summary>
     public List<string> Defines { get; set; } = new(HopperSbcDefines);
 

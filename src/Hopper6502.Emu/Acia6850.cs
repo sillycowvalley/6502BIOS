@@ -7,7 +7,7 @@ namespace Hopper6502.Emu;
 /// the next one reaches the receive data register only after the CPU has read the previous one
 /// and at least <see cref="CyclesPerByte"/> cycles have passed since it arrived.
 /// </summary>
-public sealed class Acia6850
+public sealed class Acia6850 : ISerialPort
 {
     /// <summary>Status bit: receive data register full.</summary>
     public const byte StatusRdrf = 0x01;
@@ -43,6 +43,9 @@ public sealed class Acia6850
 
     /// <summary>True while the firmware has sent XOFF (and not yet XON).</summary>
     public bool StoppedByXoff => stoppedByXoff;
+
+    /// <inheritdoc/>
+    public bool InputPaused => stoppedByXoff;
 
     /// <summary>The number of host bytes still waiting to be received.</summary>
     public int PendingCount
