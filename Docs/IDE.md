@@ -146,7 +146,7 @@ the repository's own: `BIOS/BIOS.asm` (or, in a checkout without it, the origina
 | RAM, ROM | 32K, 48K or 56K RAM, ROM above it | 64K RAM; 8K ROM at 0xE000, copied to RAM at reset and switched off by VIA PB7 |
 | Disk | 24AA512 EEPROM (64K) | CompactFlash card (a 32 MB image file) |
 | Wait states | none | CF 6, UART 1, VIA 1, ROM 2 at 14 MHz; CF 3, UART 1, ROM 1 at 8 MHz: counted in the cycles |
-| Assembler symbols | `CPU_8MHZ`, `ZEROPAGE_IO`, `W65C22_VIA`, `ACIA_6850` | `CPU_14MHZ` (`CPU_8MHZ` at 8 MHz), `ZEROPAGE_IO`, `W65C22_VIA`, `UART_16C550` |
+| Assembler symbols | `CPU_8MHZ`, `W65C22_VIA`, `ACIA_6850` | `CPU_14MHZ` (`CPU_8MHZ` at 8 MHz), `W65C22_VIA`, `UART_16C550` |
 | Runs | ROM programs and BIOS applets | ROM programs only |
 
 Builds use the chosen board's symbols, so one source can serve both boards with `#ifdef UART_16C550`

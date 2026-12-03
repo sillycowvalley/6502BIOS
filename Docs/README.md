@@ -35,6 +35,7 @@ system call. The symbols it sets:
 | `CFILES` | C-style `fopen`/`fgetc`/... system calls |
 | `HASFLOAT` | IEEE 754 single precision system calls (about 1100 bytes) |
 
-The assembler predefines the board symbols `CPU_8MHZ`, `ZEROPAGE_IO`, `W65C22_VIA` and
-`ACIA_6850`. System call IDs are fixed regardless of build: a call that is not compiled in
+The assembler predefines the board's symbols: `CPU_8MHZ`, `W65C22_VIA` and `ACIA_6850` for the
+Hopper 6502 SBC v1; `CPU_14MHZ` (`CPU_8MHZ` at the bring-up clock), `W65C22_VIA` and `UART_16C550`
+for v2. I/O is in zero page on every board, so there is no symbol for it. System call IDs are fixed regardless of build: a call that is not compiled in
 returns `ErrorID.InvalidSystemCall`.

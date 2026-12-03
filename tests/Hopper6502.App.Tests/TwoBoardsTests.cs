@@ -28,8 +28,8 @@ public class TwoBoardsTests
     public void EachBoardHasItsDefines()
     {
         Assert.Equal(AssemblerOptions.HopperSbcDefines, new AppSettings().BoardDefines);
-        Assert.Equal(new[] { "CPU_14MHZ", "ZEROPAGE_IO", "W65C22_VIA", "UART_16C550" }, new AppSettings { Board = BoardModel.V2 }.BoardDefines);
-        Assert.Equal(new[] { "CPU_8MHZ", "ZEROPAGE_IO", "W65C22_VIA", "UART_16C550" }, new AppSettings { Board = BoardModel.V2, V2ClockMHz = 8 }.BoardDefines);
+        Assert.Equal(new[] { "CPU_14MHZ", "W65C22_VIA", "UART_16C550" }, new AppSettings { Board = BoardModel.V2 }.BoardDefines);
+        Assert.Equal(new[] { "CPU_8MHZ", "W65C22_VIA", "UART_16C550" }, new AppSettings { Board = BoardModel.V2, V2ClockMHz = 8 }.BoardDefines);
     }
 
     [Fact]

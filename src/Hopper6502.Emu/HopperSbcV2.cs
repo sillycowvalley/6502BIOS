@@ -33,7 +33,9 @@ public readonly record struct WaitStates(int CompactFlash, int Uart, int Via, in
 /// 0xE000-0xFFFF come from the ROM, writes go to the RAM underneath. Once the firmware drives PB7
 /// high the RAM copy is read instead and writes there are ignored (write-protected). Reset brings
 /// the ROM back.</item>
-/// <item>Card detect: /CD1 on VIA <see cref="CardDetectPin"/> (PB6), low while a card is in.</item>
+/// <item>Card detect: /CD1 on VIA <see cref="CardDetectPin"/> (PB6), low while a card is in. With no
+/// card the CF registers read 0xFF (status: busy, so a BIOS must check card detect or time out)
+/// and writes to them are lost.</item>
 /// <item>IRQ: VIA OR UART (GAL 2 combines them).</item>
 /// <item>Wait states: each CF, UART, VIA access and each ROM read adds <see cref="Waits"/> cycles,
 /// so <see cref="HopperBoard.Cycles"/> is true to the board. The devices see those cycles too.</item>
@@ -186,7 +188,7 @@ public sealed class HopperSbcV2 : HopperBoard
                 return Uart.Read(address - UartBase);
             }
             Wait(Waits.CompactFlash);
-            return Card.Read(address - CompactFlashBase);
+            return cardInserted ? Card.Read(address - CompactFlashBase) : (byte)0xFF;   // no card: the data bus floats high
         }
         if (address >= RomBase && RomEnabled)
         {
@@ -214,7 +216,7 @@ public sealed class HopperSbcV2 : HopperBoard
             else
             {
                 Wait(Waits.CompactFlash);
-                Card.Write(address - CompactFlashBase, value);
+                if (cardInserted) Card.Write(address - CompactFlashBase, value);
             }
             UpdateIrq();
             return;
@@ -230,7 +232,7 @@ public sealed class HopperSbcV2 : HopperBoard
         {
             if (address >= ViaBase) return Via.Peek(address - ViaBase);
             if (address >= UartBase) return Uart.Peek(address - UartBase);
-            return PeekCard(address - CompactFlashBase);
+            return cardInserted ? PeekCard(address - CompactFlashBase) : (byte)0xFF;
         }
         if (address >= RomBase && RomEnabled) return rom[address - RomBase];
         return ram[address];

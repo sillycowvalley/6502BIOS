@@ -1,8 +1,8 @@
 # Hopper 6502 SBC Hardware
 
 Two boards. The BIOS targets the **Hopper 6502 SBC v1** (PCB rev 12, today's board): a
-single-board 65C02 computer with its serial port and VIA mapped into zero page (the `ZEROPAGE_IO`
-build). The **Hopper 6502 SBC v2** is the next board ([below](#hopper-6502-sbc-v2)): designed and
+single-board 65C02 computer with its serial port and VIA mapped into zero page (as on every
+Hopper 6502 SBC). The **Hopper 6502 SBC v2** is the next board ([below](#hopper-6502-sbc-v2)): designed and
 emulated, not yet built, and with no BIOS yet. The IDE emulates both (Debug → Board).
 
 # Hopper 6502 SBC v1
@@ -156,8 +156,8 @@ A socketed oscillator: 14 MHz for use, 8 MHz for bring-up. GAL 2 holds RDY low f
 | VIA | 1 | 0 |
 | ROM (reads, during the copy) | 2 | 1 |
 
-A v2 BIOS is built with `CPU_14MHZ` (or `CPU_8MHZ` for bring-up), `ZEROPAGE_IO`, `W65C22_VIA`
-and `UART_16C550`.
+A v2 BIOS is built with `CPU_14MHZ` (or `CPU_8MHZ` for bring-up), `W65C22_VIA` and
+`UART_16C550`; v1 with `CPU_8MHZ`, `W65C22_VIA` and `ACIA_6850`.
 
 ## Serial port
 

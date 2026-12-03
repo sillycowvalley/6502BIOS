@@ -387,7 +387,7 @@ wait counts for 14 MHz are safe at 8 MHz too.
 
 | Setting | Value |
 |---------|-------|
-| Next-board defines | `CPU_14MHZ`, `ZEROPAGE_IO`, `W65C22_VIA`, `UART_16C550` (today: `CPU_8MHZ` ... `ACIA_6850`) |
+| Next-board defines | `CPU_14MHZ`, `W65C22_VIA`, `UART_16C550` (today: `CPU_8MHZ`, `W65C22_VIA`, `ACIA_6850`) |
 | VIA timer 1 period (`Time.asm`) | 14,000 − 2 cycles = 1 ms |
 | I2C | One extra `NOP` in the SCL high time (0.6 us or more) |
 | CF busy timeouts | Counted in 1 ms ticks, so they need no clock setting |

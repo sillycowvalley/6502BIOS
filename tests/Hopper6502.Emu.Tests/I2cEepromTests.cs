@@ -4,7 +4,7 @@ namespace Hopper6502.Emu.Tests;
 
 /// <summary>
 /// Bit-bangs I2C through the machine's VIA registers the way the BIOS does (Kernel/Devices/I2C.asm,
-/// ZEROPAGE_IO build): SCL = PB0, SDA = PB1, a line is pulled low by setting its DDRB bit with
+/// I/O in zero page): SCL = PB0, SDA = PB1, a line is pulled low by setting its DDRB bit with
 /// the PORTB bit 0 and released by clearing the DDRB bit. RMB/SMB/BBR/BBS are read-modify-write
 /// accesses to the registers, just as the CPU performs them.
 /// </summary>
