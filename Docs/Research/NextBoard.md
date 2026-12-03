@@ -18,14 +18,18 @@ check them against the PDFs before the design is frozen.
 | Glue logic | **GAL22V10D-7LP** (7.5 ns, DIP) |
 | Clock | **14 MHz** (bring-up at 7-8 MHz); set by the SRAM alone, the ROM is only read by the copy at start-up |
 | RAM | **Two CY7C199-15** (32K x 8, 15 ns, DIP) |
-| Clock in the BIOS | A `CPU_14MHZ` define (like `CPU_8MHZ`) first; measuring the clock at boot later |
+| Clock in the BIOS | A `CPU_14MHZ` define (like `CPU_8MHZ`) first; measuring the clock at boot later (section 4) |
 | `FileLoad` | Added (section 5) |
+| File system | **Linked chain**: today's design extended (section 3) |
+| Serial | **115200 baud with RTS/CTS** (TL16C550C automatic flow control) |
+| ROM part | **AT28C256-15** (DIP-28 parallel EEPROM, 32K x 8, 150 ns), only 8K used, `/WE` tied high |
+| Clock bring-up | **Socketed oscillator**: an 8 MHz can for bring-up, a 14 MHz can for use |
 
 ## Recommendation
 
 | | Recommendation |
 |---|---|
-| **Board** | **10 chips** (as today): W65C02S, **2 x CY7C199-15**, flash ROM, **2 x GAL22V10D-7LP**, W65C22S VIA, TL16C550CN, DS1813, oscillator |
+| **Board** | **10 chips** (as today): W65C02S, **2 x CY7C199-15**, **AT28C256-15** ROM, **2 x GAL22V10D-7LP**, W65C22S VIA, TL16C550CN, DS1813, oscillator |
 | **Clock** | **14 MHz**: the 15 ns RAM has about 9 ns to spare. Bring-up with an 8 MHz oscillator in the same socket |
 | **ROM** | Copied to RAM at boot, so ROM speed stops mattering; 2 waits on ROM (1 at 8 MHz), only during the copy |
 | **Speed** | Loading `CC.COM`: **803 ms today**, **about 39 ms with `FileLoad` at 14 MHz** (59 ms at 8 MHz) |
@@ -40,7 +44,7 @@ flowchart LR
     OSC["Oscillator<br/>14 MHz"] --> CPU
     CPU["W65C02S"] --- BUS(("Address / data bus"))
     BUS --- RAM["2 x CY7C199-15<br/>32K + 32K"]
-    BUS --- ROM["Flash ROM<br/>copied at boot"]
+    BUS --- ROM["AT28C256 ROM<br/>copied at boot"]
     BUS --- CF["CompactFlash<br/>0xE0-0xE7"]
     BUS --- UART["TL16C550C<br/>0xE8-0xEF<br/>7.3728 MHz crystal"]
     BUS --- VIA["W65C22S VIA<br/>0xF0-0xFF"]
@@ -83,7 +87,7 @@ ICs and oscillator cans. Sockets, crystals, resistors and capacitors are not cou
 | Configuration | Chips | List |
 |---------------|------:|------|
 | Today (rev 12) | 10 | CPU, SRAM, ROM, GAL, VIA, ACIA, 24AA512, DS1813, 2 oscillators |
-| **Recommended: 14 MHz board** | **10** | CPU, 2 x CY7C199-15, flash, 2 GALs, W65C22S, TL16C550CN, DS1813, oscillator |
+| **Recommended: 14 MHz board** | **10** | CPU, 2 x CY7C199-15, AT28C256-15, 2 GALs, W65C22S, TL16C550CN, DS1813, oscillator |
 | 8 MHz board with one AS6C1008-55 | 9 | one 55 ns 128K SRAM instead of the two CY7C199 |
 | Divide-by-2 jumper for bring-up | +1 | Needs a flip-flop (74AC74): neither GAL has a free clock input and pins for it. Swapping the oscillator can for an 8 MHz one costs no chip |
 | With a 74AC688 for A15-A8 | +1 | Not needed: GAL 1 takes A15-A4 directly |
@@ -94,14 +98,14 @@ ICs and oscillator cans. Sockets, crystals, resistors and capacitors are not cou
 |------|----:|-----|
 | W65C02S6TPG-14 | 1 | CPU |
 | CY7C199-15PC (32K x 8, 15 ns, DIP-28) | 2 | RAM: `0x0000`-`0x7FFF`, `0x8000`-`0xFFFF` |
-| SST39SF010A (open: O1), DIP-32 | 1 | ROM, copied to RAM at start-up |
+| AT28C256-15 (32K x 8 EEPROM, 150 ns, DIP-28) | 1 | ROM: 8K used, copied to RAM at start-up |
 | GAL22V10D-7LP | 2 | Decode; strobes, wait states, IRQ |
 | W65C22S6TPG-14 | 1 | VIA |
 | TL16C550CN + 7.3728 MHz crystal + 2 x 22 pF | 1 | UART |
 | DS1813-5 | 1 | Reset |
 | 14 MHz oscillator (DIP-14 can, socketed) + an 8 MHz can for bring-up | 1 | Clock |
 | CompactFlash socket, 50-pin | 1 | Disk |
-| Jumper | 1 | `FAST` (GAL 2 wait counts for 14 MHz) |
+| Jumper | 1 | `FAST` (GAL 2 wait counts for 14 MHz; safe to leave fitted at 8 MHz) |
 | 10k x 6, 3k3 x 1, 470 R + LED | | Pull-ups (CF, PB7 pull-down, RDY), activity light |
 | 100 nF per chip, 10 uF bulk | | Decoupling |
 
@@ -210,9 +214,11 @@ lengthens them. An oscillator with a poor duty cycle (45%) shortens PHI2 high to
 | CompactFlash | 6 | PIO mode 0: strobe ≥ 290 ns (6 x 71 = 428 ns) |
 | TL16C550C | 1 | Strobe ≥ 40 ns |
 | W65C22S | 1 | Chip select must be set up 10 ns before PHI2 rises; the address arrives only 5 ns before |
-| ROM (only during the copy at start-up) | 2 | Covers every candidate part, AT28C256-15 included |
+| ROM (only during the copy at start-up) | 2 | AT28C256-15: 3 cycles = 214 ns ≥ 30 + 7.5 + 150 + 10 = 197.5 ns |
 
-At 8 MHz (bring-up) with the `FAST` jumper off: CF 3, UART 1, VIA 0, ROM 1.
+At 8 MHz (bring-up) with the `FAST` jumper off: CF 3, UART 1, VIA 0, ROM 1. The 14 MHz counts are
+also safe at 8 MHz (only slower), so the jumper can simply stay fitted. GAL 2's 3-bit counter
+reaches 7; the largest count needed is 6 (CF).
 
 ## 2. Highest clock with cheap DIP parts
 
@@ -244,25 +250,41 @@ The VIA needs its wait above about 10.5 MHz (chip-select setup). Every wait is a
 
 ### The ROM during the copy
 
-The ROM is read only by the copy at start-up (about 8,192 reads), so it runs with wait states and
-any cheap part will do:
+The ROM is an **AT28C256-15**: a DIP-28 parallel EEPROM, 32K x 8, 150 ns. It is read only by the
+copy at start-up, so it runs with wait states. A ROM read needs
+30 (address) + 7.5 (GAL) + 150 (EEPROM) + 10 (CPU setup) = 197.5 ns:
 
-| ROM | Access | Waits at 8 MHz | Waits at 14 MHz |
-|-----|-------:|---------------:|----------------:|
-| AT28C256-15 (EEPROM) | 150 ns | 1 | 2 |
-| SST39SF010A-70 (flash) | 70 ns | 1 (0 is enough below 8.5 MHz) | 1 |
-| SST39SF010A-55 (flash) | 55 ns | 0 | 1 |
-| W27C512-45 (EEPROM) | 45 ns | 0 | 1 |
+| Clock | Cycle | Waits | Time the EEPROM gets | Margin |
+|------:|------:|------:|---------------------:|-------:|
+| 8 MHz | 125 ns | **1** | 250 ns | 52.5 ns |
+| 14 MHz | 71.4 ns | **2** | 214 ns | 16.7 ns |
 
-GAL 2 gives the ROM 1 wait, or 2 with the `FAST` jumper, whenever it is mapped. That covers every
-part at every clock. At 14 MHz the copy then takes about 10 ms.
+GAL 2 gives the ROM 1 wait, or 2 with the `FAST` jumper. A slower -20 part (200 ns) would need 3
+at 14 MHz: buy -15 or faster.
+
+| Wiring | |
+|--------|---|
+| A0-A12 | CPU A0-A12 |
+| A13, A14 | CPU A13, A14, as on today's board (both are high in `0xE000`-`0xFFFF`), so the 8K BIOS sits in the top 8K of the chip (offset `0x6000`), exactly where a 32K image for `0x8000`-`0xFFFF` puts it. Tying them high with 10k resistors works the same |
+| `/CE` | GAL 1 `/ROMCE` |
+| `/OE` | GAL 2 `/MRD` |
+| `/WE` | **Tied to +5 V**: the ROM cannot be written on the board, whatever a runaway program does (it is programmed off the board, in a TL866 or similar) |
+
+**AT28C64 (8K) instead?** It would use every byte, but the AT28C64B is harder to find and costs
+more than the AT28C256, which is already the board's part. Keep the AT28C256; its spare 24K could
+later hold a second BIOS image, selected by a jumper on A13.
+
+**Copy time.** The copy loop itself runs from the ROM, so its instruction fetches wait too: about
+8 waited reads per byte copied. About 24 cycles a byte at 8 MHz (197,000 cycles, **25 ms**) and
+32 at 14 MHz (262,000 cycles, **19 ms**). Copying a 15-byte loop to zero page first and running it
+there would halve that; not worth the bytes.
 
 ### Copying ROM to RAM at boot
 
 | Step | |
 |------|---|
 | Reset | The VIA resets its pins to inputs; a 10k pull-down holds PB7 (`ROMOFF`) low: ROM is mapped for reads at `0xE000`-`0xFFFF`, writes there go to the RAM underneath |
-| Copy | The BIOS's first instructions copy `0xE000`-`0xFFFF` onto itself (LDA reads ROM, STA writes RAM): about 125,000 cycles, 16 ms at 8 MHz |
+| Copy | The BIOS's first instructions copy `0xE000`-`0xFFFF` onto itself (LDA reads ROM, STA writes RAM): 25 ms at 8 MHz, 19 ms at 14 MHz |
 | Switch | The BIOS makes PB7 an output and drives it high. The next instruction fetch comes from the identical RAM copy, so execution carries on seamlessly |
 | After | GAL 1 blocks writes to `0xE000`-`0xFFFF`, so a stray applet cannot damage the BIOS. The reset button brings the ROM back |
 | Cost | About 30 bytes of boot code, one VIA pin (PB7, then reserved like PB0/PB1), no extra chip |
@@ -349,6 +371,11 @@ The BIOS uses it in one place: `BIOS/Time.asm` sets the VIA timer to interrupt e
 | **Not** dependent: baud rate | The UART has its own crystal | none |
 | **Not** dependent: CF and UART wait states | Set by the `FAST` jumper on GAL 2 | none |
 
+**Bring-up with the socketed oscillator:** fit the 8 MHz can and build with `CPU_8MHZ` (or use
+the boot-time measurement below); once the board works, fit the 14 MHz can and build with
+`CPU_14MHZ`. No reason against it: the CPU, VIA, UART and GALs are all happy at 8 MHz, and the
+wait counts for 14 MHz are safe at 8 MHz too.
+
 ### `CPU_14MHZ` settings
 
 | Setting | Value |
@@ -365,6 +392,14 @@ to itself at a known baud rate (at 115200 one character is 86.8 us) and counts c
 arrives: about 694 at 8 MHz, 1,215 at 14 MHz. It then picks the nearest known clock (8, 10, 12 or
 14 MHz) and sets the timer exactly. One BIOS image for every clock, about 40 bytes. Recommended
 once the board runs; the define is enough for bring-up.
+
+| Boot-time measurement | |
+|-----------------------|---|
+| Runtime cost | **None**: it only sets the VIA timer's period, and the timer reloads itself every 1 ms |
+| Boot time | Under 1 ms (a character or two at 115200) |
+| ROM | About 40 bytes |
+| I2C timing | Fixed in the code for the fastest clock (14 MHz), so at 8 MHz I2C runs about 2% slower: irrelevant now the file system is not on I2C |
+| Gain | One BIOS image for the 8 MHz and 14 MHz cans; no rebuild when the oscillator is swapped |
 
 ## 5. `FileLoad`: load a whole file in one call
 
@@ -499,13 +534,7 @@ Today 92% of a `CC.COM` load is spent in `EEPROM.asm`. After loading, EDIT's own
 | IDE | A "card image" file setting; open / save images |
 | Tests | Next-board decode and wait counts; ROM copy and write protection; every BIOS file system, shell and applet test on CF and the 16550 at 8 and 14 MHz; benchmarks |
 
-## Still open
-
-| # | Decision | Options | Recommendation |
-|---|----------|---------|----------------|
-| O1 | ROM part | SST39SF010A-55 / -70, AT28C256-15, W27C512-45 (all fine once copied to RAM) | **SST39SF010A** (DIP-32, 5 V, cheap, programmable in a TL866) |
-| O2 | File system | Linked chain (today's design, extended) / contiguous files | **Linked chain** |
-| O3 | Baud rate | 57600 as today / 115200 with RTS/CTS | **115200** |
+Every decision is now in the Decided table at the top.
 
 ## Open issues
 
