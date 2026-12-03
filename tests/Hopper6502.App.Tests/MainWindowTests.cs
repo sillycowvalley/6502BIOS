@@ -82,6 +82,72 @@ public class MainWindowTests
     }
 
     [AvaloniaFact]
+    public void RunsARomProgramOnTheV2Board()
+    {
+        string card = Path.Combine(TestPaths.TempFolder(), "CF.img");
+        var window = Open(RunMode.RomProgram, TestPaths.TestData("BoardV2/CfTest.asm"));
+        Assert.Equal("Hopper 6502 SBC v1, 8 MHz", window.BoardModelDescription);
+        Assert.Contains("(SBC v1)", window.Title);
+        window.UseCardImage(card);
+        Assert.Equal(32L * 1024 * 1024, new FileInfo(card).Length);
+        window.ChooseBoard(Hopper6502.Emu.BoardModel.V2);
+        Assert.Equal(Hopper6502.Emu.BoardModel.V2, SavedSettings.Current.Board);
+        Assert.Equal("Hopper 6502 SBC v2, 14 MHz", window.BoardModelDescription);
+        Assert.Equal("Console (the board's serial port, 115200 baud)", window.ConsoleHeading);
+        Assert.Contains("(SBC v2)", window.Title);
+
+        Assert.True(window.Start(debugging: false));
+        Pump(window, () => window.Console.ScreenText().Contains("write and read: OK"));
+        Assert.Equal("Hopper 6502 SBC v2", window.Console.RowText(0));
+        Assert.Equal("Sector 0: 00 00 00 00", window.Console.RowText(2));
+        Assert.Equal("64K RAM, ROM 0xE000-0xFFFF, CF card", window.BoardDescription);
+        Assert.Equal(14_000_000, window.Session!.ClockHz);
+        Assert.True(window.Session.WaitCycles > 0);
+        Screenshot(window, "board-v2");
+        window.StopSession();
+        byte[] image = File.ReadAllBytes(card);                      // the card kept what the program wrote
+        Assert.Equal(0xA5, image[512]);
+
+        // at the bring-up clock, the program finds the card as it left it
+        window.ChooseClock(8);
+        Assert.Equal("Hopper 6502 SBC v2, 8 MHz", window.BoardModelDescription);
+        Assert.True(window.Start(debugging: false));
+        Pump(window, () => window.Console.ScreenText().Contains("write and read: OK"));
+        Assert.Equal(8_000_000, window.Session!.ClockHz);
+        window.StopSession();
+
+        window.ChooseBoard(Hopper6502.Emu.BoardModel.V1);
+        Assert.Equal("Console (the board's serial port, 57600 baud)", window.ConsoleHeading);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void BiosAppletsAndBoardFilesNeedTheV2Bios()
+    {
+        var window = Open(RunMode.BiosApplet, HelloOnDisk());
+        window.ChooseBoard(Hopper6502.Emu.BoardModel.V2);
+        Assert.Contains(window.Messages, m => m.Level == MessageLevel.Warning && m.Text.Contains("runs ROM programs"));
+        Assert.False(window.Start(debugging: false));
+        Assert.Null(window.Session);
+        Assert.Contains(window.Messages, m => m.Level == MessageLevel.Error && m.Text.Contains("need the v2 BIOS, which does not exist yet"));
+        string file = Path.Combine(TestPaths.TempFolder(), "hello.c");
+        File.WriteAllText(file, "x");
+        Assert.False(window.CopyFileToBoard(file));
+        Assert.Contains(window.Messages, m => m.Text.StartsWith("Board Files works on the BIOS file system", StringComparison.Ordinal));
+
+        // a ROM program must sit in the 8K ROM at 0xE000
+        string folder = TestPaths.TempFolder();
+        string rom = Path.Combine(folder, "Low.asm");
+        File.WriteAllText(rom, "program Low\n{\n    #define CPU_65C02\n    Hopper()\n    {\n        NOP\n    }\n}\n");
+        var low = Open(RunMode.RomProgram, rom);
+        low.ChooseBoard(Hopper6502.Emu.BoardModel.V2);
+        Assert.False(low.Start(debugging: false));
+        Assert.Contains(low.Messages, m => m.Level == MessageLevel.Error && m.Text.Contains("build it with #define ROM_8K"));
+        low.Close();
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public void OpensAndBuildsAnApplet()
     {
         string edit = TestPaths.TestData("Applets/Editor/edit.asm");

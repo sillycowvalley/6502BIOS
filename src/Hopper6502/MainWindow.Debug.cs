@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Hopper6502.Asm;
+using Hopper6502.Emu;
 
 namespace Hopper6502;
 
@@ -149,7 +150,7 @@ public partial class MainWindow
         AssemblyResult result;
         try
         {
-            result = BuildService.Build(program, TextOf);
+            result = BuildService.Build(program, TextOf, Settings.BoardDefines);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -244,6 +245,19 @@ public partial class MainWindow
             return false;
         }
 
+        bool v2 = Settings.Board == BoardModel.V2;
+        if (v2 && mode == RunMode.BiosApplet)
+        {
+            Report($"{Path.GetFileName(program)} is a BIOS applet, and BIOS applets on the Hopper 6502 SBC v2 need the v2 BIOS, which does not exist yet. " +
+                "Choose Debug → Board → Hopper 6502 SBC v1 to run it on today's board, or run a ROM program on v2.", MessageLevel.Error);
+            return false;
+        }
+        if (v2 && result.Origin < HopperSbcV2.RomBase)
+        {
+            Report($"{Path.GetFileName(program)} starts at 0x{result.Origin:X4}, but the Hopper 6502 SBC v2's ROM is 8K at 0xE000-0xFFFF: build it with #define ROM_8K.", MessageLevel.Error);
+            return false;
+        }
+
         RomImage rom;
         if (mode == RunMode.RomProgram)
         {
@@ -256,12 +270,13 @@ public partial class MainWindow
             rom = bios;
         }
 
-        int ram = RamFor(rom.Origin);
-        var board = new EmulatorSession(ram);
+        int ram = v2 ? 64 : RamFor(rom.Origin);
+        var board = v2 ? new EmulatorSession(BoardModel.V2, clockHz: Settings.V2ClockHz) : new EmulatorSession(ram);
         try
         {
             board.LoadRom(rom.Image, rom.Origin);
-            board.LoadEeprom(Settings.EepromFile);
+            if (v2) board.LoadCard(Settings.CardFile);
+            else board.LoadEeprom(Settings.EepromFile);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
         {
@@ -271,7 +286,8 @@ public partial class MainWindow
         }
         board.Reset();
         session = board;
-        BoardText.Text = BoardConfig.Describe(ram, rom.Origin);
+        BoardText.Text = v2 ? BoardConfig.DescribeV2() : BoardConfig.Describe(ram, rom.Origin);
+        ShowBoardChoice();
         seenStops = board.StopCount;
         debugMap = mode == RunMode.RomProgram ? new DebugMap(result) : new DebugMap(result, rom.Build);
         Terminal.Model.Clear();
@@ -302,7 +318,9 @@ public partial class MainWindow
         {
             uploader = null;
             board.FullSpeed = Settings.FullSpeed;
-            Report($"Running {Path.GetFileName(program)} as a ROM at 0x{rom.Origin:X4} ({ram}K RAM){(debugging ? " under the debugger" : "")}.");
+            Report(v2
+                ? $"Running {Path.GetFileName(program)} as a ROM at 0x{rom.Origin:X4} on the {board.BoardName} at {board.ClockHz / 1_000_000} MHz (card {Path.GetFileName(Settings.CardFile)}){(debugging ? " under the debugger" : "")}."
+                : $"Running {Path.GetFileName(program)} as a ROM at 0x{rom.Origin:X4} ({ram}K RAM){(debugging ? " under the debugger" : "")}.");
         }
         if (stopAt is ushort target) board.RunTo(target);
         else board.Run();
@@ -371,11 +389,12 @@ public partial class MainWindow
             if (session.Profiler != null) frozenProfile = session.ProfileRows();   // the Profile window keeps the last run's
             try
             {
-                session.SaveEeprom(Settings.EepromFile);
+                if (session.HasCard) session.SaveCard(Settings.CardFile);
+                else session.SaveEeprom(Settings.EepromFile);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                Report($"Could not save the EEPROM image: {ex.Message}", MessageLevel.Warning);
+                Report($"Could not save the {(session.HasCard ? "CompactFlash card" : "EEPROM")} image: {ex.Message}", MessageLevel.Warning);
             }
             session.Dispose();
             session = null;
@@ -383,6 +402,7 @@ public partial class MainWindow
         uploader = null;
         Mode = DebugMode.Design;
         BoardText.Text = "";
+        ShowBoardChoice();
         SetCurrentLine(null);
         UpdatePanes();
         UpdateView();
@@ -716,6 +736,52 @@ public partial class MainWindow
         Ram56Menu.IsChecked = Settings.RamKilobytes == 56;
     }
 
+    private void OnBoardChanged(object? sender, RoutedEventArgs e) =>
+        ChooseBoard(ReferenceEquals(sender, BoardV2Menu) ? BoardModel.V2 : BoardModel.V1);
+
+    /// <summary>Debug → Board: the board the next start runs on.</summary>
+    internal void ChooseBoard(BoardModel board)
+    {
+        bool changed = board != Settings.Board;
+        Settings.Board = board;
+        ShowBoardChoice();
+        if (!changed) return;
+        if (session != null && session.Model != board) Report("The board takes effect the next time the program starts.");
+        else if (board == BoardModel.V2 && Settings.RunMode == RunMode.BiosApplet)
+            Report("The Hopper 6502 SBC v2 runs ROM programs (Debug → Run Mode → ROM program): BIOS applets need the v2 BIOS, which does not exist yet.", MessageLevel.Warning);
+        else Report($"The board is the {HopperBoard.NameOf(board)}.");
+    }
+
+    private void OnClockChanged(object? sender, RoutedEventArgs e) => ChooseClock(ReferenceEquals(sender, Clock8Menu) ? 8 : 14);
+
+    /// <summary>Debug → Clock (v2): 14 or 8 MHz.</summary>
+    internal void ChooseClock(int megahertz)
+    {
+        Settings.V2ClockMHz = megahertz == 8 ? 8 : 14;
+        ShowBoardChoice();
+        if (session != null && session.HasCard && session.ClockHz != Settings.V2ClockHz)
+            Report("The clock takes effect the next time the program starts.");
+    }
+
+    /// <summary>Shows the board and the v2 clock in the menus, the status bar, the console heading and the title.</summary>
+    private void ShowBoardChoice()
+    {
+        bool v2 = Settings.Board == BoardModel.V2;
+        BoardV1Menu.IsChecked = !v2;
+        BoardV2Menu.IsChecked = v2;
+        Clock14Menu.IsChecked = Settings.V2ClockMHz != 8;
+        Clock8Menu.IsChecked = Settings.V2ClockMHz == 8;
+        ClockMenu.IsEnabled = v2;
+        foreach (var item in new[] { RamAutoMenu, Ram32Menu, Ram48Menu, Ram56Menu }) item.IsEnabled = !v2;
+        // what runs now, else what will run next
+        var model = session?.Model ?? Settings.Board;
+        long clock = session?.ClockHz ?? (model == BoardModel.V2 ? Settings.V2ClockHz : 8_000_000);
+        BoardModelText.Text = $"{HopperBoard.NameOf(model)}, {clock / 1_000_000} MHz";
+        int baud = model == BoardModel.V2 ? HopperSbcV2.BaudRate : HopperSbc.BaudRate;
+        ConsoleGroup.Header = $"Console (the board's serial port, {baud} baud)";
+        Title = TitleFor(ActiveDocument);
+    }
+
     private void OnFullSpeed(object? sender, RoutedEventArgs e)
     {
         Settings.FullSpeed = FullSpeedMenu.IsChecked;
@@ -830,12 +896,79 @@ public partial class MainWindow
             : $"{Path.GetFileName(program)} runs as: {AppletUploader.FileNameFor(BuildService.DeclaredName(TextOf(program) ?? "") ?? "X")} {answer.Trim().ToUpperInvariant()}");
     }
 
-    private void OnBoardFiles(object? sender, RoutedEventArgs e) => new BoardFilesWindow(CurrentEeprom, path => CopyFileToBoard(path)).Show(this);
+    private void OnBoardFiles(object? sender, RoutedEventArgs e)
+    {
+        if (Settings.Board == BoardModel.V2)
+        {
+            Report(BoardFilesOnV2, MessageLevel.Warning);
+            return;
+        }
+        new BoardFilesWindow(CurrentEeprom, path => CopyFileToBoard(path)).Show(this);
+    }
+
+    /// <summary>Why Board Files and Copy File to Board do not work on v2 yet.</summary>
+    internal const string BoardFilesOnV2 =
+        "Board Files works on the BIOS file system, and the v2 file system on the CompactFlash card is designed " +
+        "(Docs/Research/NextBoard.md, section 3) but not built: it comes with the v2 BIOS. Until then the card image is raw sectors " +
+        "(Tools → CompactFlash Card Image File); Board Files shows the v1 board's EEPROM.";
+
+    private async void OnChooseCard(object? sender, RoutedEventArgs e)
+    {
+        var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            Title = "The file the emulated CompactFlash card is kept in",
+            SuggestedFileName = Path.GetFileName(Settings.CardFile),
+            DefaultExtension = "img",
+            ShowOverwritePrompt = false,
+            FileTypeChoices = new[] { new FilePickerFileType("CompactFlash card image") { Patterns = new[] { "*.img" } } },
+        });
+        string? chosen = file?.TryGetLocalPath();
+        if (chosen != null) UseCardImage(chosen);
+    }
+
+    /// <summary>Uses a card image file from the next start, creating a blank 32 MB card when it is not there.</summary>
+    internal void UseCardImage(string path)
+    {
+        try
+        {
+            bool existed = File.Exists(path);
+            if (!existed) EmulatorSession.CreateCardImage(path);
+            Settings.CardPath = path;
+            Report(existed
+                ? $"The CompactFlash card image is {path} ({new FileInfo(path).Length / (1024 * 1024)} MB); it is used the next time a program starts on the v2 board."
+                : $"The CompactFlash card image is {path}: a new, blank 32 MB card.");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Report($"Could not create {path}: {ex.Message}", MessageLevel.Error);
+        }
+    }
+
+    private async void OnEraseCard(object? sender, RoutedEventArgs e)
+    {
+        if (await SaveChangesDialog.Ask(this, "", discardOnly: true, question:
+                "Erase the emulated CompactFlash card? Every sector is set to zero.") != SaveChangesAnswer.DontSave)
+            return;
+        if (session != null && session.HasCard)
+        {
+            Report("Stop the program first (Shift+F5): the running v2 board holds the card.", MessageLevel.Warning);
+            return;
+        }
+        try
+        {
+            EmulatorSession.CreateCardImage(Settings.CardFile);
+            Report($"The CompactFlash card ({Settings.CardFile}) was erased.");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Report($"Could not erase {Settings.CardFile}: {ex.Message}", MessageLevel.Error);
+        }
+    }
 
     /// <summary>The EEPROM now: the running board's, else the image file's, else none.</summary>
     internal byte[]? CurrentEeprom()
     {
-        if (session != null) return session.EepromSnapshot();
+        if (session != null && session.HasEeprom) return session.EepromSnapshot();
         try
         {
             return File.Exists(Settings.EepromFile) && new FileInfo(Settings.EepromFile).Length == 0x10000
@@ -866,6 +999,11 @@ public partial class MainWindow
     /// </summary>
     internal bool CopyFileToBoard(string hostPath, string? boardName = null)
     {
+        if (Settings.Board == BoardModel.V2 || session is { HasCard: true })
+        {
+            Report(BoardFilesOnV2, MessageLevel.Warning);
+            return false;
+        }
         if (session == null || !session.Running)
         {
             Report("Start the board first (Ctrl+F5 runs a program on the BIOS) and wait for its prompt, then copy the file.", MessageLevel.Warning);

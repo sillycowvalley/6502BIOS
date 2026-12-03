@@ -2,8 +2,8 @@ namespace Hopper6502.Emu;
 
 /// <summary>
 /// A CompactFlash card in True IDE mode, seen through its eight task-file registers
-/// (/CS0 with address lines A0-A2; /CS1 is not used). A research prototype for the next
-/// board (Docs/Research/NextBoard.md): it is not yet wired into <see cref="HopperSbc"/>.
+/// (/CS0 with address lines A0-A2; /CS1 is not used): the v2 board's disk, at 0xE0-0xE7 in
+/// <see cref="HopperSbcV2"/>.
 /// The card holds a disk image of 512-byte sectors addressed by 28-bit LBA.
 /// Supported commands: IDENTIFY DEVICE, READ SECTORS, WRITE SECTORS, SET FEATURES
 /// (0x01 enables 8-bit transfers, 0x81 disables them) and a few that just succeed.

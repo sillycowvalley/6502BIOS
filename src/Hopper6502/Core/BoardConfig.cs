@@ -21,4 +21,7 @@ public static class BoardConfig
 
     /// <summary>A short description for the status bar: "48K RAM, ROM 0xC000-0xFFFF".</summary>
     public static string Describe(int ramKilobytes, int romOrigin) => $"{ramKilobytes}K RAM, ROM 0x{romOrigin:X4}-0xFFFF";
+
+    /// <summary>The v2 board for the status bar: "64K RAM, ROM 0xE000-0xFFFF, CF card".</summary>
+    public static string DescribeV2() => "64K RAM, ROM 0xE000-0xFFFF, CF card";
 }

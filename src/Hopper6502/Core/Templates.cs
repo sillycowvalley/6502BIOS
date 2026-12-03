@@ -50,7 +50,7 @@ public static class Templates
         return (program, copied);
     }
 
-    /// <summary>Writes Name.asm, an 8K ROM program that prints a greeting through the ACIA itself (no BIOS needed).</summary>
+    /// <summary>Writes Name.asm, an 8K ROM program that prints a greeting through the serial port itself (no BIOS needed), on either board.</summary>
     public static string CreateRomProgram(string folder, string name)
     {
         if (!IsValidName(name)) throw new ArgumentException($"'{name}' is not a program name (a letter, then letters and digits).");
@@ -110,22 +110,48 @@ public static class Templates
     public static string RomSource(string name) => $$"""
         program {{name}}
         {
-            // A ROM program for the Hopper 6502 SBC, without the BIOS: it sets up the 6850 ACIA
+            // A ROM program for the Hopper 6502 SBC, without the BIOS: it sets up the serial port
             // itself and prints a greeting. Debug -> Run Mode -> ROM program runs it (F5).
+            // It builds for the board chosen in Debug -> Board: the 6850 ACIA on v1, the 16550 UART on v2.
             #define CPU_65C02
             #define ROM_8K
 
-            const byte aciaStatus = 0xEC;   // read: status (bit 1 = ready to send); write: control
-            const byte aciaData   = 0xED;
+        #ifdef UART_16C550
+            const byte serialData   = 0xE8; // 16550: transmit / receive (divisor latch low while LCR bit 7 is set)
+            const byte uartDlm      = 0xE9; // divisor latch high (LCR bit 7 set)
+            const byte uartFcr      = 0xEA;
+            const byte uartLcr      = 0xEB;
+            const byte uartMcr      = 0xEC;
+            const byte serialStatus = 0xED; // line status: bit 5 = ready to send, bit 6 = all sent
+            const byte readyToSend  = 0x20;
+        #else
+            const byte serialStatus = 0xEC; // 6850: read status (bit 1 = ready to send); write control
+            const byte serialData   = 0xED;
+            const byte readyToSend  = 0x02;
+        #endif
 
             const string greeting = "Hello from {{name}}!\n";
 
             Hopper()
             {
+        #ifdef UART_16C550
+                LDA #0x80
+                STA uartLcr                 // the divisor latch
+                LDA #4
+                STA serialData              // 115200 baud from the 7.3728 MHz crystal
+                STZ uartDlm
                 LDA #0x03
-                STA aciaStatus              // master reset
+                STA uartLcr                 // 8 bits, no parity, 1 stop bit
+                LDA #0x07
+                STA uartFcr                 // FIFOs on
+                LDA #0x22
+                STA uartMcr                 // RTS on, automatic RTS/CTS
+        #else
+                LDA #0x03
+                STA serialStatus            // master reset
                 LDA #0x16
-                STA aciaStatus              // 8 bits, no parity, 1 stop bit, clock / 64
+                STA serialStatus            // 8 bits, no parity, 1 stop bit, clock / 64
+        #endif
                 LDX #0
                 loop
                 {
@@ -134,13 +160,21 @@ public static class Templates
                     TAY
                     loop
                     {
-                        LDA aciaStatus
-                        AND #0x02
+                        LDA serialStatus
+                        AND #readyToSend
                         if (NZ) { break; }  // ready to send
                     }
-                    STY aciaData
+                    STY serialData
                     INX
                 }
+        #ifdef UART_16C550
+                loop
+                {
+                    LDA serialStatus
+                    AND #0x40
+                    if (NZ) { break; }      // the last byte has left the UART's FIFO
+                }
+        #endif
                 // falling off the end of Hopper() in a ROM program stops the CPU (STP)
             }
         }

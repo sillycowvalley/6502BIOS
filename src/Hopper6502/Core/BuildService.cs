@@ -63,9 +63,16 @@ public static partial class BuildService
         return openPaths.FirstOrDefault(Program);
     }
 
-    /// <summary>Assembles a program, reading files through <paramref name="textOf"/> (the editor's text, else the disk).</summary>
-    public static AssemblyResult Build(string programPath, Func<string, string?> textOf) =>
-        Assembler.Assemble(programPath, new AssemblerOptions { ReadFile = textOf });
+    /// <summary>
+    /// Assembles a program, reading files through <paramref name="textOf"/> (the editor's text, else the disk),
+    /// with a board's symbols (<see cref="AssemblerOptions.HopperSbcDefinesFor"/>; v1's when null).
+    /// </summary>
+    public static AssemblyResult Build(string programPath, Func<string, string?> textOf, IEnumerable<string>? defines = null) =>
+        Assembler.Assemble(programPath, new AssemblerOptions
+        {
+            ReadFile = textOf,
+            Defines = new List<string>(defines ?? AssemblerOptions.HopperSbcDefines),
+        });
 
     /// <summary>Writes Name.hex, Name.bin and/or Name.lst beside the program. Returns the files written.</summary>
     public static List<string> WriteOutputs(AssemblyResult result, string programPath, bool hex, bool bin, bool lst = false)
