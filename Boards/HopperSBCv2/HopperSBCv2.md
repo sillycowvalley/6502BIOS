@@ -373,10 +373,11 @@ jumpers' ends), to TTLSim's `PCB_LAYOUT_GUIDELINES.md`.
 | **East** | USB-B (H7), FTDI (H1), the power jumper J2 and the bulk caps |
 | **South** | the buttons (reset, NMI, user) and the LEDs (power, user, CF) |
 | **ICs** | every one at rotation 0, notch west, each decoupler at its VCC pin (the CPU's is pin 8, south row; the VIA's pin 20, south-east corner) |
-| **Checks** | layout check clean; two-layer check clean (pours, rules, 203 stitching vias) |
+| **Checks** | layout check clean; two-layer check clean (pours, rules, stitching vias) |
 | **CPU escape** | no stitching vias between the CPU and the RAM row, at the CPU's west end, or between the CPU and H8: A0-A11 leave the CPU's south row and run round it to H8 |
 | **Routing load** | 4.90 m/dm2 (spanning trees 12.1 m) |
-| **Route** | Freerouting, from `HopperSBCv2.dsn`, its session `HopperSBCv2.ses` written into the board: 84 of 84 nets joined, 11.1 m of track, 1,470 segments, 94 vias; nothing under 0.152 mm; GND and VCC pours each one piece (94.4 % and 94.0 % of the board), no pin off them; copper 9.98 mm from an M3 hole's centre at the nearest |
+| **Route** | Freerouting, from `HopperSBCv2.dsn`, its session `HopperSBCv2.ses` written into the board: 84 of 84 nets joined, 11.1 m of track, 1,470 segments, 94 signal vias; nothing under 0.152 mm; GND and VCC pours each one piece (94.4 % and 93.6 % of the board), no pin off them |
+| **Stitching after the route** | writing the session in drops every via, so `stitch` lays the grid again and the 84 within 0.36 mm of a track or signal via are taken out: 139 stitching vias (the rule asks 124) |
 | **Checks** | routed check clean; two-layer check clean |
 
 The FTDI and OLED headers stand on east and west edges, so their pin names are not on the silk:
