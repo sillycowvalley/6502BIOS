@@ -375,7 +375,8 @@ jumpers' ends), to TTLSim's `PCB_LAYOUT_GUIDELINES.md`.
 | **ICs** | every one at rotation 0, notch west, each decoupler at its VCC pin (the CPU's is pin 8, south row; the VIA's pin 20, south-east corner) |
 | **Checks** | layout check clean; two-layer check clean (pours, rules, 203 stitching vias) |
 | **CPU escape** | no stitching vias between the CPU and the RAM row, at the CPU's west end, or between the CPU and H8: A0-A11 leave the CPU's south row and run round it to H8 |
-| **Routing load** | 4.90 m/dm2 (spanning trees 12.1 m): EasyEDA's router should finish it |
+| **Routing load** | 4.90 m/dm2 (spanning trees 12.1 m) |
+| **Router** | Freerouting, from `HopperSBCv2.dsn`: EasyEDA's router left 4 of 84 nets apart on this placement (A7, A8, A9, D2) |
 
 The FTDI and OLED headers stand on east and west edges, so their pin names are not on the silk:
 the pass prints pin names below a horizontal strip only.
@@ -408,8 +409,8 @@ the pass prints pin names below a horizontal strip only.
 
 <!-- 9 retired -->
 
-10. **Routing.** The laid-out board is not routed. Closes when Michael's routed board passes DRC
-    and the routed checks.
+10. **Routing.** The laid-out board is not routed. Freerouting routes it from `HopperSBCv2.dsn`.
+    Closes when the session is written into the board and it passes the routed checks and DRC.
 
 ## Files
 
@@ -418,6 +419,7 @@ the pass prints pin names below a horizontal strip only.
 | `HopperSBCv2.ttlproj` | The capture (U4 carries `BootTest.hex`; J1 fitted; J2 on FTDI; J3 on the can; X1 at 14 MHz) |
 | `HopperSBCv2.epro2` | The board, laid out; EasyEDA Pro 4.1 opens it |
 | `HopperSBCv2.board.json` | The layout's description (the places and the silk's marks) |
+| `HopperSBCv2.dsn` | The board for Freerouting: 84 signal nets; GND and VCC are the pours; the 5 V legs `5V_FTDI` and `5V_USB` at 0.5 mm |
 | `GAL/HSBC2_DEC.PLD`, `GAL/HSBC2_DEC.jed` | GAL 1: CUPL source and fuse map |
 | `GAL/HSBC2_STB.PLD`, `GAL/HSBC2_STB.jed` | GAL 2: CUPL source and fuse map |
 | `BootTest.hex` | The boot test ROM (8K, Intel HEX) |
