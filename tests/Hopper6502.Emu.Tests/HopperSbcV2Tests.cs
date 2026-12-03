@@ -179,6 +179,19 @@ public class HopperSbcV2Tests
     }
 
     [Fact]
+    public void WithoutACardTheRegistersReadFF()
+    {
+        var sbc = new HopperSbcV2(cardSectors: 16) { CardInserted = false };
+        sbc.Reset();
+        Assert.Equal(0xFF, sbc.Read(0x00E7));
+        Assert.Equal(0xFF, sbc.Peek(0x00E7));
+        sbc.Write(0x00E3, 5);
+        Assert.Equal(1, sbc.Card.Lba0);                              // the write went nowhere
+        sbc.CardInserted = true;
+        Assert.Equal(CompactFlash.StatusReady | CompactFlash.StatusSeek, sbc.Read(0x00E7));
+    }
+
+    [Fact]
     public void UartPrintsThroughTheBoard()
     {
         byte[] code =

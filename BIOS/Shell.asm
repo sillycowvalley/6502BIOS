@@ -41,8 +41,7 @@ unit Shell
                 Messages.ShowError();
                 STZ ZP.LastError
             }
-            LDA ZP.FLAGS
-            if (MI) { break; }          // Flag.Exiting
+            if (BBS7, ZP.FLAGS) { break; }     // Flag.Exiting
         }
     }
 
@@ -219,8 +218,7 @@ unit Shell
             }
             case 6:
             {
-                LDA # Flag.Exiting
-                TSB ZP.FLAGS
+                SMB7 ZP.FLAGS           // Flag.Exiting
             }
             default:
             {
@@ -267,9 +265,7 @@ unit Shell
         LDA #(Messages.EEPROM % 256)
         LDY #(Messages.EEPROM / 256)
         Print.AY();
-        LDA ZP.FLAGS
-        AND # Flag.EEPROM
-        if (Z)
+        if (BBR1, ZP.FLAGS)             // no Flag.EEPROM
         {
             LDA #(Messages.NotFound % 256)
             LDY #(Messages.NotFound / 256)
@@ -524,8 +520,7 @@ unit Shell
 #endif
         STA ZP.HEAPSTART
         Heap.Initialize();
-        LDA # Flag.Break
-        TRB ZP.FLAGS
+        RMB0 ZP.FLAGS                   // Flag.Break
         callProgram();
         CLD
         CLI

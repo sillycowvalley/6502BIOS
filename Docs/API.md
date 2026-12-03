@@ -183,7 +183,7 @@ progress and does not touch `FileDataBuffer`. FileSize keeps a load or save in p
 
 ## C-style file I/O
 
-Requires `CFILES`. There is a single `FILE*` with value `1`; only one file may be open.
+There is a single `FILE*` with value `1`; only one file may be open.
 
 | ID | Call | In | Out |
 |----|------|----|-----|
@@ -305,7 +305,7 @@ Values are signed 32-bit, LSB first. Results go to `NEXT`; comparisons return C.
 
 ## Floating point
 
-Requires `HASFLOAT`. IEEE 754 single precision in `NEXT` and `TOP`.
+IEEE 754 single precision in `NEXT` and `TOP`.
 
 | ID | Call | Result |
 |----|------|--------|

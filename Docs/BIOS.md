@@ -1,14 +1,15 @@
 # BIOS Design
 
-The BIOS in `BIOS/` is written in Hopper Assembly for the plain 65C02 instruction set
-(`CPU_65C02`: no Rockwell `RMB`/`SMB`/`BBR`/`BBS`), so one image runs on any 65C02.
+The BIOS in `BIOS/` is written in Hopper Assembly for the 65C02S instruction set
+(`CPU_65C02S`: the 65C02 plus the bit instructions `RMB`/`SMB`/`BBR`/`BBS`, but not the
+WDC-only `WAI`/`STP`), so it needs a WDC W65C02S or a Rockwell R65C02.
 It assembles with this repository's assembler (`Assembler.Assemble("BIOS/BIOS.asm")`)
 into an **8K ROM at `0xE000`** (`ROM_8K`) for either board; a test fails if it stops fitting.
 
 | Board | Symbols | Disk | Console | Image | Free below the vectors |
 |-------|---------|------|---------|------:|------:|
-| **v1** (today's board) | `CPU_8MHZ`, `W65C22_VIA`, `ACIA_6850` | 24AA512 EEPROM (I2C) | 6850 ACIA, 57600 baud, XON/XOFF | 6,848 bytes | 1,338 bytes |
-| **v2** ([NextBoard.md](Research/NextBoard.md)) | `CPU_14MHZ` (or `CPU_8MHZ` at bring-up), `W65C22_VIA`, `UART_16C550` | CompactFlash | TL16C550C, 115200 baud, RTS/CTS | 7,621 bytes | 565 bytes |
+| **v1** (today's board) | `CPU_8MHZ`, `W65C22_VIA`, `ACIA_6850` | 24AA512 EEPROM (I2C) | 6850 ACIA, 57600 baud, XON/XOFF | 6,744 bytes | 1,442 bytes |
+| **v2** ([NextBoard.md](Research/NextBoard.md)) | `CPU_14MHZ` (or `CPU_8MHZ` at bring-up), `W65C22_VIA`, `UART_16C550` | CompactFlash | TL16C550C, 115200 baud, RTS/CTS | 7,562 bytes | 624 bytes |
 
 `AssemblerOptions.HopperSbcDefinesFor(board, clock)` gives each board's symbols. One source
 tree serves both: `UART_16C550` makes `BIOS.asm` define `CFDISK` and pick the v2 units; the
@@ -43,11 +44,11 @@ and IEEE floats), the shell in [Shell.md](Shell.md) and the file system in
 | `Args.asm` | `Args` | Command-line arguments |
 | `Shell.asm`, `Hex.asm`, `Messages.asm` | `Shell`, `Hex`, `Messages` | The shell, HEX upload, texts |
 
-Build symbols set in `BIOS.asm`: `CPU_65C02`, `ROM_8K`, `HOPPER_BIOS` (the reset code seeds
-the dispatch vector), `HASEEPROM` (v1) or `CFDISK` (v2), `CFILES`, `HASFLOAT`. Removing `HASFLOAT` saves about
-1100 bytes; the float IDs then return `InvalidSystemCall`. The assembler's board symbols
-`CPU_14MHZ` or `CPU_8MHZ` (or `CPU_1MHZ`/`CPU_2MHZ`/`CPU_4MHZ`) set the timer period. The
-assembler has no `#elif`, so such choices are written as nested `#if` / `#else`.
+Build symbols set in `BIOS.asm`: `CPU_65C02S`, `ROM_8K`, `HOPPER_BIOS` (the reset code seeds
+the dispatch vector), and `CFDISK` on v2. Every feature is always built in: there are no optional
+parts to switch off. The assembler's board symbols `CPU_14MHZ` or `CPU_8MHZ` (or
+`CPU_1MHZ`/`CPU_2MHZ`/`CPU_4MHZ`) set the timer period. The assembler has no `#elif`, so such
+choices are written as nested `#if` / `#else`.
 
 ## Start-up
 
@@ -203,7 +204,7 @@ It differs in these ways:
 
 | Area | This BIOS |
 |------|-----------|
-| CPU / ROM | One image for any 65C02, 8K at `0xE000`, with EEPROM, C files and floats |
+| CPU / ROM | One image for the W65C02S or R65C02, 8K at `0xE000`, with EEPROM, C files and floats |
 | Registers | Every call preserves Y; `MemAllocate`/`MemFree` preserve `IDY` (CC needs this), `MemFree` preserves `IDX`; Long calls never change `TOP` |
 | Interrupts | Shared `FLAGS` bits changed only with `TSB`/`TRB`; interrupts enabled only after start-up |
 | Serial | Full ring buffer checked; XON/XOFF cannot be lost; transmit cannot collide with the ISR's XOFF |
@@ -243,24 +244,26 @@ format directly; `BoardConsole` drives either board's console.
 command's Enter to the next prompt, and fails if a figure grows by more than 10%.
 "Before" is the first working BIOS; "after" is this one, with: the EEPROM bit loops unrolled
 and driving SCL with `DEC`/`STX` on DDRB instead of `LDA #`/`TRB`/`TSB` (SCL still high for
-at least 1 us and low for at least 1.3 us at 8 MHz), the byte read inlined into the sector loop; allocated memory cleared a page at a time;
+at least 875 ns and low for at least 1.5 us at 8 MHz, checked by `I2cTimingTests`), the byte read inlined into the sector loop; allocated memory cleared a page at a time;
 a fast path in the 32-bit division for divisors below 256 (decimal printing, most C
-divisions); and LongAdd / LongSub unrolled (the VM adds in its inner loops). The current assembler's optimiser also contributes.
+divisions); LongAdd / LongSub unrolled (the VM adds in its inner loops); and the 65C02S bit
+instructions for the flag bits, the ACIA status tests and the I2C lines (see
+[Research/65C02S.md](Research/65C02S.md)). The current assembler's optimiser also contributes.
 
 | Work | Before | After | Change |
 |------|-------:|------:|-------:|
-| `DIR` (9 files) | 411,565 | 252,344 | -39% |
-| Load `CC.COM` (24.9 KB) | 10,003,972 | 6,420,994 | -36% |
-| Save 32 sectors (`SYSTEST FILL`) | 8,317,059 | 6,727,645 | -19% |
-| `CC HELLO` (compile `hello.c`) | 11,640,865 | 7,567,970 | -35% |
-| Run the compiled `HELLO` | 383,710 | 262,629 | -32% |
-| `VASM HELLO` | 4,481,866 | 2,968,701 | -34% |
-| `HELLO.BIN` through `VM.COM` | 2,113,994 | 1,435,559 | -32% |
-| `SYSTEST MATH` (Long maths) | 2,244,161 | 1,608,183 | -28% |
-| `SYSTEST HEAP` (heap stress) | 122,249,725 | 96,107,984 | -21% |
-| `EDIT`: open a 1.6 KB file | 8,108,061 | 6,172,836 | -24% |
-| `EDIT`: `^K D` save and exit | 2,896,530 | 2,937,716 | +1% |
-| `HEX` upload of SYSTEST (4014 bytes; today's 4407-byte SYSTEST: 17,885,487) | 18,104,946 | 15,797,486 | -13% |
+| `DIR` (9 files) | 411,565 | 242,596 | -41% |
+| Load `CC.COM` (24.9 KB) | 10,003,972 | 6,191,035 | -38% |
+| Save 32 sectors (`SYSTEST FILL`) | 8,317,059 | 6,480,539 | -22% |
+| `CC HELLO` (compile `hello.c`) | 11,640,865 | 7,291,180 | -37% |
+| Run the compiled `HELLO` | 383,710 | 252,731 | -34% |
+| `VASM HELLO` | 4,481,866 | 2,864,933 | -36% |
+| `HELLO.BIN` through `VM.COM` | 2,113,994 | 1,386,275 | -34% |
+| `SYSTEST MATH` (Long maths) | 2,244,161 | 1,547,896 | -31% |
+| `SYSTEST HEAP` (heap stress) | 122,249,725 | 96,045,513 | -21% |
+| `EDIT`: open a 1.6 KB file | 8,108,061 | 5,962,309 | -26% |
+| `EDIT`: `^K D` save and exit | 2,896,530 | 2,924,160 | +1% |
+| `HEX` upload of SYSTEST | 18,104,946 | 16,337,786 | -10% |
 
 `tests/Hopper6502.Integration.Tests` `BenchmarkTests` runs the same session on the original
 BIOS (`tests/TestData/Kernel/BIOS.asm`) and this one (cycles from typing the command to the
@@ -268,17 +271,17 @@ next prompt; HEX and RECEIVE are mostly paced by the 57600-baud line):
 
 | Step | Original BIOS | This BIOS |
 |------|--------------:|----------:|
-| Boot to prompt | 269,132 | 75,062 |
-| `FORMAT` | 430,456 | 406,040 |
-| `DIR` | 487,136 | 219,137 |
-| `MEM` | 266,184 | 88,390 |
-| `HEX VASM` (5290 B) | 21,982,696 | 21,628,393 |
-| `HEX CC` (23106 B) | 91,599,608 | 91,244,408 |
-| `RECEIVE NOEL.VMA` | 9,719,379 | 8,852,350 |
-| `VASM NOEL` | 7,516,388 | 4,243,987 |
-| `VM NOEL` | 7,830,703 | 6,243,274 |
-| `CC HELLO` | 13,658,532 | 7,516,445 |
-| `HELLO` | 805,602 | 269,027 |
+| Boot to prompt | 269,132 | 71,699 |
+| `FORMAT` | 430,456 | 388,329 |
+| `DIR` | 487,136 | 211,019 |
+| `MEM` | 266,184 | 85,292 |
+| `HEX VASM` (5290 B) | 21,982,696 | 21,616,346 |
+| `HEX CC` (23106 B) | 91,599,608 | 91,240,376 |
+| `RECEIVE NOEL.VMA` | 9,719,379 | 8,810,042 |
+| `VASM NOEL` | 7,516,388 | 4,115,305 |
+| `VM NOEL` | 7,830,703 | 6,192,339 |
+| `CC HELLO` | 13,658,532 | 7,245,949 |
+| `HELLO` | 805,602 | 259,040 |
 
 Where applets spend their cycles (a per-method count over a whole run): `VASM NOEL` spends
 84% and `CC FIBO` 95% inside the BIOS, nearly all of it reading the program itself from the

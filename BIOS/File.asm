@@ -278,8 +278,7 @@ unit File
         CompactFlash.Initialize();
         if (C)
         {
-            LDA # Flag.EEPROM
-            TSB ZP.FLAGS
+            SMB1 ZP.FLAGS               // Flag.EEPROM
             loadHeader();
         }
         STZ ZP.LastError
@@ -332,8 +331,7 @@ unit File
     // Reads the header into its RAM copy and checks the signature (sets or clears Flag.Formatted).
     loadHeader()
     {
-        LDA # Flag.Formatted
-        TRB ZP.FLAGS
+        RMB3 ZP.FLAGS                   // Flag.Formatted
         setLba0();
         bufferSector();
         if (NC) { return; }
@@ -362,8 +360,7 @@ unit File
         STA liveFreeL
         LDA freeH
         STA liveFreeH
-        LDA # Flag.Formatted
-        TSB ZP.FLAGS
+        SMB3 ZP.FLAGS                   // Flag.Formatted
         SEC
     }
 
@@ -1440,15 +1437,12 @@ unit File
     Format()
     {
         STZ mode
-        LDA ZP.FLAGS
-        AND # Flag.EEPROM
-        if (Z)
+        if (BBR1, ZP.FLAGS)             // no Flag.EEPROM: no card
         {
             diskError();
             return;
         }
-        LDA # Flag.Formatted
-        TRB ZP.FLAGS
+        RMB3 ZP.FLAGS                   // Flag.Formatted
         STZ bufferState
         // the volume: the card's size, at most 65535 sectors
         setBuffer();
@@ -1557,8 +1551,7 @@ unit File
         tag();                          // SectorBuffer is sector 0: the zeros and the signature
         writeHeader();
         if (NC) { return; }
-        LDA # Flag.Formatted
-        TSB ZP.FLAGS
+        SMB3 ZP.FLAGS                   // Flag.Formatted
         SEC
     }
 
@@ -1625,8 +1618,7 @@ unit File
         EEPROM.Probe();
         if (C)
         {
-            LDA # Flag.EEPROM
-            TSB ZP.FLAGS
+            SMB1 ZP.FLAGS               // Flag.EEPROM
             loadFAT();
         }
         STZ ZP.LastError
@@ -1674,16 +1666,14 @@ unit File
             CMP signature, X
             if (NZ)
             {
-                LDA # Flag.Formatted
-                TRB ZP.FLAGS
+                RMB3 ZP.FLAGS           // Flag.Formatted
                 eepromError();
                 return;
             }
             DEX
             if (MI) { break; }
         }
-        LDA # Flag.Formatted
-        TSB ZP.FLAGS
+        SMB3 ZP.FLAGS                   // Flag.Formatted
         SEC
     }
 
@@ -2274,15 +2264,12 @@ unit File
     Format()
     {
         STZ mode
-        LDA ZP.FLAGS
-        AND # Flag.EEPROM
-        if (Z)
+        if (BBR1, ZP.FLAGS)             // no Flag.EEPROM
         {
             eepromError();
             return;
         }
-        LDA # Flag.Formatted
-        TRB ZP.FLAGS
+        RMB3 ZP.FLAGS                   // Flag.Formatted
         LDX #0
         loop
         {
@@ -2307,8 +2294,7 @@ unit File
         if (NC) { return; }
         writeFAT();
         if (NC) { return; }
-        LDA # Flag.Formatted
-        TSB ZP.FLAGS
+        SMB3 ZP.FLAGS                   // Flag.Formatted
         SEC
     }
 #endif

@@ -1,8 +1,8 @@
 # Hopper 6502 SBC Hardware
 
 Two boards. The BIOS targets the **Hopper 6502 SBC v1** (PCB rev 12, today's board): a
-single-board 65C02 computer with its serial port and VIA mapped into zero page (the `ZEROPAGE_IO`
-build). The **Hopper 6502 SBC v2** is the next board ([below](#hopper-6502-sbc-v2)): designed and
+single-board 65C02 computer with its serial port and VIA mapped into zero page (as on every
+Hopper 6502 SBC). The **Hopper 6502 SBC v2** is the next board ([below](#hopper-6502-sbc-v2)): designed and
 emulated, not yet built, and with no BIOS yet. The IDE emulates both (Debug → Board).
 
 # Hopper 6502 SBC v1
@@ -14,7 +14,7 @@ repository (`Source/Projects/6502SBC/rev12` and `.../CPLD`).
 
 | Part | Function | Notes |
 |------|----------|-------|
-| WDC 65C02S | CPU | The BIOS uses only the plain 65C02 instructions, so any 65C02 works. |
+| WDC 65C02S | CPU | The BIOS uses the 65C02S bit instructions (`RMB`/`SMB`/`BBR`/`BBS`), so it needs a W65C02S or an R65C02; it never uses `WAI`/`STP`. |
 | AS6C1008 (128K) or 62256 (32K) | SRAM | 70 ns or faster. Use the 128K part for 48K or 56K of RAM (32-pin socket). |
 | AT28C256 | Parallel EEPROM | Holds the BIOS. 150 ns or faster. |
 | GAL20V8B-25LP or ATF22V10C | Address decoding | GAL20V8 recommended for 8 MHz (the ATF22V10C has been unreliable above 4 MHz). |
@@ -156,8 +156,8 @@ A socketed oscillator: 14 MHz for use, 8 MHz for bring-up. GAL 2 holds RDY low f
 | VIA | 1 | 0 |
 | ROM (reads, during the copy) | 2 | 1 |
 
-A v2 BIOS is built with `CPU_14MHZ` (or `CPU_8MHZ` for bring-up), `ZEROPAGE_IO`, `W65C22_VIA`
-and `UART_16C550`.
+A v2 BIOS is built with `CPU_14MHZ` (or `CPU_8MHZ` for bring-up), `W65C22_VIA` and
+`UART_16C550`; v1 with `CPU_8MHZ`, `W65C22_VIA` and `ACIA_6850`.
 
 ## Serial port
 

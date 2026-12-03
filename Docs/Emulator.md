@@ -41,7 +41,7 @@ Both derive from `HopperBoard`, which holds the CPU, the VIA, the I2C bus, the s
 - **v2 ROM**: at reset PB7 is an input and its pull-down keeps the ROM mapped for reads at
   `0xE000`-`0xFFFF`; writes there go to the RAM underneath. When the firmware drives PB7 high the RAM
   copy is read instead and writes to `0xE000`-`0xFFFF` are ignored (write protection). Reset brings
-  the ROM back. Card detect (`/CD1`) is on PB6, low while a card is in (`CardInserted`).
+  the ROM back. Card detect (`/CD1`) is on PB6, low while a card is in (`CardInserted`). With no card the CF registers read `0xFF` and writes to them are lost.
 - **v2 wait states**: each access to the CF, the UART or the VIA, and each ROM read, adds GAL 2's
   wait cycles (`WaitStates`): at 14 MHz CF 6, UART 1, VIA 1, ROM 2; at 8 MHz CF 3, UART 1, VIA 0,
   ROM 1. They are added to `Cycles` (and counted in `WaitCycles`), and the devices see them, so

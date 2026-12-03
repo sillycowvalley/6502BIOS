@@ -12,8 +12,8 @@ unit Serial
     const byte lowWater  = 64;      // send XON when fewer than this are waiting
 
 #ifdef UART_16C550
-    const byte dataReady = 0x01;    // LSR: a byte is waiting
-    const byte thre      = 0x20;    // LSR: transmit holding register empty
+    // UART line status bits, tested with BBR / BBS: bit 0 = data ready, bit 5 = transmit
+    // holding register empty.
 
     // Interrupts must be disabled. 115200 baud (divisor 4 from 7.3728 MHz), 8-N-1, FIFOs on,
     // automatic RTS/CTS, receive interrupt on.
@@ -42,18 +42,13 @@ unit Serial
     {
         loop
         {
-            LDA # Flag.XOff
-            BIT ZP.FLAGS
-            if (NZ) { return; }     // paused: the bytes wait in the FIFO
-            LDA ZP.UARTLSR
-            AND # dataReady
-            if (Z) { return; }
+            if (BBS2, ZP.FLAGS) { return; }    // Flag.XOff: paused, the bytes wait in the FIFO
+            if (BBR0, ZP.UARTLSR) { return; }  // data ready: nothing received
             LDA ZP.UARTDATA
             CMP # ctrlC
             if (Z)
             {
-                LDA # Flag.Break
-                TSB ZP.FLAGS
+                SMB0 ZP.FLAGS           // Flag.Break
                 continue;
             }
             LDX ZP.SerialInWritePointer
@@ -67,8 +62,7 @@ unit Serial
             if (C)
             {
                 STZ ZP.UARTIER          // pause: no receive interrupt until WaitForChar resumes
-                LDA # Flag.XOff
-                TSB ZP.FLAGS
+                SMB2 ZP.FLAGS           // Flag.XOff
             }
         }
     }
@@ -76,19 +70,15 @@ unit Serial
     // A = character. Preserves A, X and Y.
     WriteChar()
     {
-        PHA
         loop
         {
-            LDA ZP.UARTLSR
-            AND # thre
-            if (NZ) { break; }
+            if (BBS5, ZP.UARTLSR) { break; }   // transmit holding register empty
         }
-        PLA
         STA ZP.UARTDATA
     }
 #else
-    const byte rdrf      = 0x01;    // status: receive data register full
-    const byte tdre      = 0x02;    // status: transmit data register empty
+    // ACIA status bits, tested with BBR / BBS: bit 0 = rdrf (receive data register full),
+    // bit 1 = tdre (transmit data register empty).
 
     // Interrupts must be disabled.
     Initialize()
@@ -104,15 +94,12 @@ unit Serial
     // Receive interrupt service: called by IRQ() with A and X saved.
     ISR()
     {
-        LDA ZP.ACIASTATUS
-        AND # rdrf
-        if (Z) { return; }
+        if (BBR0, ZP.ACIASTATUS) { return; }   // rdrf: nothing received
         LDA ZP.ACIADATA
         CMP # ctrlC
         if (Z)
         {
-            LDA # Flag.Break
-            TSB ZP.FLAGS
+            SMB0 ZP.FLAGS           // Flag.Break
             return;
         }
         LDX ZP.SerialInWritePointer
@@ -127,10 +114,9 @@ unit Serial
         CMP # highWater
         if (C)
         {
-            LDA # Flag.XOff
-            TSB ZP.FLAGS
-            if (Z)                  // not sent yet
+            if (BBR2, ZP.FLAGS)     // Flag.XOff: not sent yet
             {
+                SMB2 ZP.FLAGS
                 LDA # xoff
                 transmit();
             }
@@ -141,14 +127,10 @@ unit Serial
     // disabled (the ISR, or inside SEI / PLP).
     transmit()
     {
-        PHA
         loop
         {
-            LDA ZP.ACIASTATUS
-            AND # tdre
-            if (NZ) { break; }
+            if (BBS1, ZP.ACIASTATUS) { break; }    // tdre
         }
-        PLA
         STA ZP.ACIADATA
     }
 
@@ -157,21 +139,15 @@ unit Serial
     // can never land between them.
     WriteChar()
     {
-        PHX
-        TAX
         loop
         {
             PHP
             SEI
-            LDA ZP.ACIASTATUS
-            AND # tdre
-            if (NZ) { break; }
+            if (BBS1, ZP.ACIASTATUS) { break; }    // tdre
             PLP
         }
-        STX ZP.ACIADATA
+        STA ZP.ACIADATA
         PLP
-        TXA
-        PLX
     }
 #endif
 
@@ -182,10 +158,9 @@ unit Serial
         PHX
         loop
         {
-            LDA # Flag.Break
-            TRB ZP.FLAGS
-            if (NZ)
+            if (BBS0, ZP.FLAGS)     // Flag.Break (an ISR setting it again before the RMB is harmless)
             {
+                RMB0 ZP.FLAGS
                 PLX
                 LDA # ctrlC
                 SEC
@@ -199,9 +174,7 @@ unit Serial
         INX
         STX ZP.SerialInReadPointer
         PHA
-        LDA # Flag.XOff
-        BIT ZP.FLAGS
-        if (NZ)
+        if (BBS2, ZP.FLAGS)         // Flag.XOff
         {
             // XOFF is out (v2: receiving is paused): send XON (v2: resume) once the buffer has
             // drained. Interrupts stay off from the test until then, so the ISR cannot pause
@@ -214,8 +187,7 @@ unit Serial
             CMP # lowWater
             if (NC)
             {
-                LDA # Flag.XOff
-                TRB ZP.FLAGS
+                RMB2 ZP.FLAGS       // Flag.XOff
 #ifdef UART_16C550
                 LDA #0x01
                 STA ZP.UARTIER          // resume: the ISR empties the FIFO, the UART raises RTS
@@ -234,9 +206,7 @@ unit Serial
     // Out: C set if a character or a break is waiting.
     IsAvailable()
     {
-        LDA # Flag.Break
-        BIT ZP.FLAGS
-        if (NZ)
+        if (BBS0, ZP.FLAGS)         // Flag.Break
         {
             SEC
             return;
@@ -250,9 +220,11 @@ unit Serial
     // Out: C set if Ctrl-C or NMI was seen since the last test. Clears the break.
     IsBreak()
     {
-        LDA # Flag.Break
-        TRB ZP.FLAGS
         CLC
-        if (NZ) { SEC }
+        if (BBS0, ZP.FLAGS)         // Flag.Break
+        {
+            RMB0 ZP.FLAGS
+            SEC
+        }
     }
 }

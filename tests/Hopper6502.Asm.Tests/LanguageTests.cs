@@ -460,7 +460,26 @@ public class ConditionalAssemblyTests
     [Fact]
     public void BoardSymbolsArePredefined()
     {
-        Assert.Equal("E8", Source.AppletHex("#if defined(CPU_8MHZ) && defined(ZEROPAGE_IO) && defined(W65C22_VIA) && defined(ACIA_6850)\nINX\n#endif"));
+        Assert.Equal("E8", Source.AppletHex("#if defined(CPU_8MHZ) && defined(W65C22_VIA) && defined(ACIA_6850) && !defined(ZEROPAGE_IO)\nINX\n#endif"));
+        Assert.Equal(new[] { "CPU_8MHZ", "W65C22_VIA", "ACIA_6850" }, AssemblerOptions.HopperSbcDefinesFor(1));
+        Assert.Equal(new[] { "CPU_14MHZ", "W65C22_VIA", "UART_16C550" }, AssemblerOptions.HopperSbcDefinesFor(2));
+        Assert.Equal(new[] { "CPU_8MHZ", "W65C22_VIA", "UART_16C550" }, AssemblerOptions.HopperSbcDefinesFor(2, 8_000_000));
+    }
+
+    [Fact]
+    public void FrozenCopiesGetTheOriginalZeroPageSymbol()
+    {
+        string folder = Path.Combine(Path.GetTempPath(), "x", "tests", "TestData", "Kernel");
+        string path = Path.Combine(folder, "P.asm");
+        string program = "program P\n{\n#define CPU_65C02S\n#define HOPPER_BIOS_APPLET\nHopper()\n{\n#ifdef ZEROPAGE_IO\nINX\n#endif\n}\n}";
+        var options = new AssemblerOptions { ReadFile = p => p == Path.GetFullPath(path) ? program : null };
+        var frozen = Assembler.Assemble(path, options);
+        Assert.True(frozen.Success, string.Join("\n", frozen.Messages));
+        Assert.Contains("ZEROPAGE_IO", frozen.Defines);
+        Assert.True(AssemblerOptions.IsFrozenCopy(path));
+        Assert.False(AssemblerOptions.IsFrozenCopy(Path.Combine(Path.GetTempPath(), "Applets", "P.asm")));
+        options.FrozenCopySymbols = false;
+        Assert.DoesNotContain("ZEROPAGE_IO", Assembler.Assemble(path, options).Defines);
     }
 
     [Fact]
