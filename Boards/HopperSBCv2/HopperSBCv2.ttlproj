@@ -1218,7 +1218,7 @@
           "y": 170
         },
         "label": "FAST",
-        "rotation": 0,
+        "rotation": 180,
         "layer": 0,
         "switchClosed": true,
         "jumperOpen": null,
@@ -1730,7 +1730,7 @@
           "y": 70
         },
         "label": "EXTCLK",
-        "rotation": 0,
+        "rotation": 180,
         "layer": 0,
         "switchClosed": null,
         "jumperOpen": null,
@@ -11933,10 +11933,10 @@
         "id": "f5b66aacdb89c0a204081dae9a65a51d",
         "label": "EXTCLK",
         "position": {
-          "x": 550,
-          "y": 70
+          "x": 566,
+          "y": 71
         },
-        "rotation": 180,
+        "rotation": 0,
         "layer": 0,
         "frequencyHz": null,
         "dutyCycle": null,
@@ -11960,8 +11960,8 @@
         "id": "533190f313c9ae0e7eed1a51546cda3a",
         "label": "GND",
         "position": {
-          "x": 554,
-          "y": 76
+          "x": 562,
+          "y": 75
         },
         "rotation": 0,
         "layer": 0,
@@ -13093,7 +13093,7 @@
         "id": "2200168aa74c43c4956a011ec9ad4364",
         "a": {
           "itemId": "fe928c91a00e419bf726c9f52fc15c96",
-          "pinNumber": 1,
+          "pinNumber": 2,
           "external": false
         },
         "b": {
@@ -17125,7 +17125,7 @@
         "id": "12755980380f1f903dcb87b120b3246c",
         "a": {
           "itemId": "fe928c91a00e419bf726c9f52fc15c96",
-          "pinNumber": 2,
+          "pinNumber": 1,
           "external": false
         },
         "b": {
@@ -18357,7 +18357,7 @@
         "id": "56548aa805553fec50dee58173927323",
         "a": {
           "itemId": "0ec69c4eb16bab4655055a5159e1cfb1",
-          "pinNumber": 1,
+          "pinNumber": 2,
           "external": false
         },
         "b": {
@@ -18371,7 +18371,7 @@
         "id": "77b88619f2c01ae69a2954d6545d89ec",
         "a": {
           "itemId": "0ec69c4eb16bab4655055a5159e1cfb1",
-          "pinNumber": 2,
+          "pinNumber": 1,
           "external": false
         },
         "b": {

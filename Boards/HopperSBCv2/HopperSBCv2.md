@@ -72,7 +72,7 @@ flowchart LR
 | U9 | DS1813-15 (TO-92) | Reset ([DS1813 grade](#ds1813-5-or--15)) |
 | X1 | 14 MHz can (DIP-14 or DIP-8 combo footprint, socketed) | The clock (`OSC`), to PHI2 through J3 |
 | J3 | 3-pin jumper | Clock: shunt on 1-2 = the can, on 2-3 = the external clock |
-| H12 | 1 x 2 | External clock in (`EXTCLK`, GND): a twisted pair from the Teensy adapter |
+| H12 | 1 x 2 | External clock in (pin 1 GND, pin 2 `EXTCLK`): a twisted pair from the Teensy adapter |
 | R14 | 10k | `EXTCLK` pull-down, so U10's input never floats |
 | U10 | 74AHCT14, socketed, **fitted only for an external clock** | Squares `EXTCLK`: two gates in series (`EXTCLKB` to J3 pin 3); spare inputs to GND |
 | C15 | 100 nF | U10's decoupling |
@@ -80,7 +80,7 @@ flowchart LR
 | SW1 | Push button | Reset (on the DS1813's `/RST`) |
 | SW2 | Push button, R5 10k, C14 100 nF | NMI |
 | SW3 | Push button, R13 10k pull-up | User, on PA1: low while pressed. HopperBASIC skips `AUTOEXEC` when it is held at boot (as v1) |
-| J1 | 2-pin jumper, R6 10k | `FAST`: fitted = 14 MHz wait counts (also safe at 8 MHz) |
+| J1 | 2-pin jumper (upright, pin 1 GND at the bottom), R6 10k | `FAST`: fitted = 14 MHz wait counts (also safe at 8 MHz) |
 | J2 | 3-pin jumper | Power: shunt on 1-2 = FTDI 5 V, on 2-3 = USB-B |
 | R1 | 3k3 | RDY pull-up (WAI) |
 | R2 | 10k | ROMOFF (PB7) pull-down: ROM on at reset |
@@ -376,6 +376,8 @@ jumpers' ends), to TTLSim's `PCB_LAYOUT_GUIDELINES.md`.
 | **ICs** | every one at rotation 0, notch west, each decoupler at its VCC pin (the CPU's is pin 8, south row; the VIA's pin 20, south-east corner) |
 | **Checks** | layout check clean; two-layer check clean (pours, rules, stitching vias) |
 | **Header pins** | every pin of H8 (bus monitor), H1 (FTDI), H2 (I2C) and the ports H3, H4, H5 named on the silk beside it (the net it carries) |
+| **GND pins** | GND is pin 1 on every header and jumper that carries it, at the left or bottom end |
+| **By hand** | the header pin names, H12 moved one pitch west and J1 turned upright (with a three-segment /FAST re-route) were made in the board file, not by the pass: a pass from the description lays the parts out but writes no pin names |
 | **CPU escape** | no stitching vias between the CPU and the RAM row, at the CPU's west end, or between the CPU and H8: A0-A11 leave the CPU's south row and run round it to H8 |
 | **Routing load** | 4.90 m/dm2 (spanning trees 12.1 m) |
 | **Route** | Freerouting, from `HopperSBCv2.dsn`, its session `HopperSBCv2.ses` written into the board: the 82 signal nets at 0.254 mm; VCC, GND and the 5 V legs at 1.0 mm (one VCC segment necked to 0.75 mm) on 1.0 mm vias; 2,058 segments, 13.0 m of track, 149 router vias; the stitching vias kept, the route clear of them |
