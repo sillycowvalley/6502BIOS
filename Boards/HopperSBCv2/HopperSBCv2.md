@@ -304,7 +304,7 @@ Devices sheet, which could not be fetched here (open issue 1).
 
 The capture needs TTLSim with the W65C02S, W65C22S, TL16C550C and the USB-B socket (`usb-b`):
 TTLSim branch `claude/hopper-sbc-v2`, or `main` once Michael has merged it. An older TTLSim
-opens the file without H7.
+refuses the file ("Unknown header 'usb-b'").
 
 1. GitHub Desktop, **TTLSim**: branch `claude/hopper-sbc-v2` at the top; **Fetch origin**, then
    **Pull origin**.
