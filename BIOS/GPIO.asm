@@ -1,6 +1,7 @@
 unit GPIO
 {
-    // Pins 0-7 are VIA port A, pins 8-15 port B (8 = SCL, 9 = SDA of the EEPROM bus).
+    // Pins 0-7 are VIA port A, pins 8-15 port B (8 = SCL, 9 = SDA of the I2C bus; on the v2
+    // board pin 15 = PB7 keeps the ROM switched off and is refused).
     // PORTB/DDRB are one byte below PORTA/DDRA, so X = 1 selects port A, X = 0 port B.
 
     const byte[] bitMask = { 0x01, 0x02, 0x04, 0x08, 0x10, 0x20, 0x40, 0x80 };
@@ -34,6 +35,10 @@ unit GPIO
     // output is refused (C clear, NumericOverflow), as it would stop the file system.
     PinMode()
     {
+#ifdef CFDISK
+        CMP #15
+        if (Z) { LDA #16 }              // PB7: the ROM switch
+#endif
         CPY #0
         if (NZ)
         {
@@ -61,6 +66,10 @@ unit GPIO
     // A = pin, Y = 0 low / other high
     PinWrite()
     {
+#ifdef CFDISK
+        CMP #15
+        if (Z) { LDA #16 }              // PB7: the ROM switch
+#endif
         pinSetup();
         if (NC) { return; }
         CPY #0
@@ -77,6 +86,9 @@ unit GPIO
         if (Z)
         {
             AND #0xFC                   // PB0/PB1 (I2C) inputs read high: keep their output bits 0
+#ifdef CFDISK
+            ORA #0x80                   // PB7 stays high: ROM off
+#endif
         }
         STA ZP.PORTB, X
         SEC

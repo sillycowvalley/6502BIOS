@@ -2,11 +2,17 @@ program BIOS
 {
     // Hopper 6502 BIOS for the Hopper 6502 SBC (Docs/BIOS.md).
     // Runs on any 65C02 (no Rockwell bit instructions) from an 8K ROM at 0xE000.
+    // The board symbols pick the board: ACIA_6850 = v1 (24AA512 EEPROM file system),
+    // UART_16C550 = v2 (CompactFlash file system, ROM copied into the RAM under it).
 
     #define CPU_65C02
     #define ROM_8K
     #define HOPPER_BIOS
+#ifdef UART_16C550
+    #define CFDISK
+#else
     #define HASEEPROM
+#endif
     #define CFILES
     #define HASFLOAT
 
@@ -26,7 +32,11 @@ program BIOS
 #endif
     uses "GPIO"
     uses "Heap"
+#ifdef CFDISK
+    uses "CompactFlash"
+#else
     uses "EEPROM"
+#endif
     uses "File"
     uses "CFile"
     uses "Args"
@@ -102,16 +112,52 @@ program BIOS
         SEC
     }
 
+#ifdef CFDISK
+    // v2: copies the ROM (0xE000-0xFFFF) into the RAM under it, then switches the ROM off
+    // with VIA PB7. Reads come from the ROM and writes go to the RAM until then; afterwards
+    // the identical RAM copy runs and the board makes it read-only.
+    copyRom()
+    {
+        STZ ZP.IDYL
+        LDA #0xE0
+        STA ZP.IDYH
+        LDY #0
+        loop
+        {
+            LDA [ZP.IDY], Y
+            STA [ZP.IDY], Y
+            INY
+            if (Z)
+            {
+                INC ZP.IDYH
+                if (Z) { break; }
+            }
+        }
+        LDA #0x80
+        STA ZP.PORTB                    // output bit first, so PB7 goes straight to high
+        STA ZP.DDRB                     // PB7 an output: ROM off, RAM copy write-protected
+    }
+
+#endif
     Hopper()
     {
         // the reset code has run CLD, set the stack and the dispatch vector;
         // interrupts stay disabled until every handler's state is ready
         SEI
+#ifdef CFDISK
+        copyRom();
+#endif
         STZ ZP.FLAGS
         STZ ZP.LastError
         STZ Slots.ArgLength
+#ifdef CFDISK
+        LDA #0x80                       // PB7 high: the ROM stays off; I2C lines released
+        STA ZP.PORTB
+        STA ZP.DDRB
+#else
         STZ ZP.DDRB                     // I2C lines released, port B output bits low
         STZ ZP.PORTB
+#endif
         Serial.Initialize();
         Time.Initialize();
         probeRam();

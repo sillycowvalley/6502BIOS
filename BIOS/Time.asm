@@ -2,14 +2,23 @@ unit Time
 {
     // VIA timer 1 interrupts once a millisecond and IRQ() counts ZP.TICK0-3.
 
+    // (the assembler has no #elif, so the choices nest)
 #if defined(CPU_1MHZ)
     const uint period = 1000 - 2;       // timer 1 free-run period is latch + 2 cycles
-#elif defined(CPU_2MHZ)
-    const uint period = 2000 - 2;
-#elif defined(CPU_4MHZ)
-    const uint period = 4000 - 2;
 #else
-    const uint period = 8000 - 2;       // CPU_8MHZ (the board's default)
+  #if defined(CPU_2MHZ)
+    const uint period = 2000 - 2;
+  #else
+    #if defined(CPU_4MHZ)
+    const uint period = 4000 - 2;
+    #else
+      #if defined(CPU_14MHZ)
+    const uint period = 14000 - 2;      // the v2 board at 14 MHz
+      #else
+    const uint period = 8000 - 2;       // CPU_8MHZ (v1, and v2 at bring-up)
+      #endif
+    #endif
+  #endif
 #endif
 
     // Interrupts must be disabled.
