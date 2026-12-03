@@ -54,7 +54,6 @@ flowchart LR
     G2 -- "RDY, /IRQ" --> CPU
     VIA -- "PB7: ROM off" --> G1
     VIA --- I2C["I2C header"]
-    VIA --- CD["Card detect"]
     UART --- FTDI["FTDI serial<br/>115200, RTS/CTS"]
 ```
 
@@ -104,7 +103,7 @@ ICs and oscillator cans. Sockets, crystals, resistors and capacitors are not cou
 | TL16C550CN + 7.3728 MHz crystal + 2 x 22 pF | 1 | UART |
 | DS1813-5 | 1 | Reset |
 | 14 MHz oscillator (DIP-14 can, socketed) + an 8 MHz can for bring-up | 1 | Clock |
-| CompactFlash socket, 50-pin | 1 | Disk |
+| CF-to-IDE-44 adapter on a 2 mm 2 x 22 right-angle header | 1 | Disk |
 | Jumper | 1 | `FAST` (GAL 2 wait counts for 14 MHz; safe to leave fitted at 8 MHz) |
 | 10k x 6, 3k3 x 1, 470 R + LED | | Pull-ups (CF, PB7 pull-down, RDY), activity light |
 | 100 nF per chip, 10 uF bulk | | Decoupling |
@@ -115,62 +114,53 @@ A 22V10 has 22 signal pins: 12 inputs and 10 pins that are either outputs or inp
 decode needs about 15 inputs and 13 outputs, so it splits in two: GAL 1 decodes addresses
 (combinatorial only), GAL 2 makes the strobes and wait states (registered, clocked by PHI2 on pin 1).
 
+The equations of record, with their fuse maps and the board they run in, are in
+[Boards/HopperSBCv2](../../Boards/HopperSBCv2/HopperSBCv2.md) (`GAL/HSBC2_DEC.PLD`,
+`GAL/HSBC2_STB.PLD`); this section gives the shape and the reasons.
+
 ### GAL 1: decode
 
 | Pins | Signals |
 |------|---------|
-| Inputs (15) | A15-A4, R/W, PHI2, `ROMOFF` (VIA PB7) |
-| Outputs (6) | `/RAMLO`, `/RAMHI`, `/ROMCE`, `/MWR`, `/IOBLK`, `/LOWIO` |
+| Inputs (14) | A15-A5, R/W, PHI2, `ROMOFF` (VIA PB7) |
+| Outputs (7) | `/IOBLK`, `/ROMCE`, `/RAMLO`, `/RAMHI`, `/MWR`, `/MRD` (the RAMs' `/OE`), `/SLOW` (wait states wanted) |
 | Used | 21 of 22 |
 
-Equations (outline, CUPL style; `!` = not, `&` = and, `#` = or):
+- `/IOBLK` = `0x00E0`-`0x00FF`; `/ROMCE` = a read of `0xE000`-`0xFFFF` while ROMOFF is low;
+  `/RAMLO` and `/RAMHI` split the RAM at A15, `/RAMHI` off under ROM reads; `/SLOW` = `/IOBLK` or
+  `/ROMCE`.
+- **Only `/MWR` is qualified with PHI2** (and blocked at `0xE000`-`0xFFFF` once ROMOFF is high:
+  the BIOS copy is write-protected). RAM chip selects and output enables come from the address
+  alone; qualifying them with PHI2 would leave the RAM only about 10 ns at 14 MHz.
 
-```
-IOBLK   = !A15 & !A14 & !A13 & !A12 & !A11 & !A10 & !A9 & !A8 & A7 & A6 & A5 ;  0x00E0-0x00FF
-LOWIO   = IOBLK & !A4 ;                       CF and UART (0x00E0-0x00EF)
-ROMAREA = A15 & A14 & A13 ;                   0xE000-0xFFFF
-ROMCE   = ROMAREA & !ROMOFF & RW ;            ROM: reads, until the BIOS switches it off
-/RAMLO  = A15 # IOBLK ;                      chip 1: 0x0000-0x7FFF except the I/O block (pin high = off)
-/RAMHI  = !A15 # (ROMAREA & !ROMOFF & RW) ;   chip 2: 0x8000-0xFFFF except ROM reads before the copy
-MWR     = PHI2 & !RW & !(ROMAREA & ROMOFF) ;  RAM write strobe; the BIOS copy is write-protected
-```
-
-- **Only `/MWR` is qualified with PHI2.** RAM and ROM chip selects and output enables come from
-  the address alone; qualifying them with PHI2 would leave the RAM only about 10 ns at 14 MHz.
-- Written for their active-low pins, `/RAMLO` and `/RAMHI` are 2 product terms each; every output fits easily.
-- Both RAM chips share `/MWR` as `/WE` and `/MRD` as `/OE`; A0-A14 go to both.
-- The VIA needs no output of its own: its `CS1` = A4 and its `/CS2` = `/IOBLK`.
-- The UART: `/CS2` = `/LOWIO`, `CS0` = A3, `CS1` = +5 V. The CF: `/CS0` = `/LOWIO`. Both share
-  `/LOWIO`; GAL 2's separate strobes decide which one moves data.
-
-### GAL 2: strobes, wait states, IRQ
+### GAL 2: wait counter, strobes, IRQ
 
 | Pins | Signals |
 |------|---------|
-| Inputs (10) | PHI2 (clock pin), R/W, A3, A4, `/LOWIO`, `/IOBLK`, `/ROMCE`, `FAST` jumper (14 MHz wait counts), VIA IRQ, UART INT |
-| Outputs (10) | `/CFRD`, `/CFWR`, `/URD`, `/UWR`, `/MRD` (RAM and ROM `/OE` = not R/W), `RDY`, `/IRQ`, counter Q0-Q2 |
-| Used | 20 of 22 |
+| Inputs (10) | PHI2 (clock pin), R/W, A3, A4, `/IOBLK`, `/ROMCE`, `/SLOW`, `FAST` jumper, VIA IRQ, UART INT |
+| Outputs (10) | counter Q0-Q2, `RDY`, `/IORD`, `/IOWR`, `/ROMOE`, `/VIACS`, `/IRQ`, `PHI2D` (PHI2 one GAL delay later) |
+| Used | 22 of 22 (two inputs spare, tied low) |
 
-```
-SLOW    = LOWIO # ROMCE # (IOBLK & A4 & FAST) ;     devices that get wait states
-Q       = SLOW ? Q + 1 : 0 ;                        3-bit counter, counts PHI2 rising edges
-WAITS   = CF: 3 (6 if FAST), UART: 1, ROM: 1 (2 if FAST), VIA: 0 (1 if FAST)
-RDY     = low while SLOW & Q < WAITS ;              open-drain: output enabled only to pull low
-/CFRD   = LOWIO & !A3 & RW  & Q >= 1 ;              held through the waits: one strobe per access
-/CFWR   = LOWIO & !A3 & !RW & Q >= 1 & Q < WAITS ;  ends a cycle early: data held a whole cycle
-/URD, /UWR  likewise with A3 ;
-/IRQ    = VIAIRQ # UARTINT ;                        the 16550's interrupt is active high
-/MRD    = RW ;                                      output enable, unqualified
-```
-
-- **One strobe per access.** A strobe that followed PHI2 would pulse in every waited cycle and read
-  the CF data register or the UART FIFO several times.
-- **The write strobe ends one cycle early.** The W65C02S keeps driving the data bus while RDY holds
-  it, so the CF gets a whole cycle of data hold after `/IOWR` rises (PIO mode 0 asks 30 ns; the CPU
-  alone gives about 10 ns).
-- **RDY is open-drain**: the W65C02S drives RDY low itself during `WAI`. A 3k3 pull-up.
-- With two GALs in series, RDY is ready about 45 ns after the cycle starts; the CPU needs it 10 ns
-  before PHI2 falls (*datasheet*): fine up to about 18 MHz.
+- **The counter** counts PHI2 rises during a slow cycle, in Gray code (one bit changes per step,
+  so no strobe decoded from it glitches), loads a per-device start value on the first rise it
+  counts, releases RDY at 7, and clears on the next rise, so back-to-back slow cycles (ROM
+  fetches during the copy) each wait afresh.
+- **The first rise is a race at 14 MHz**: `/SLOW` reaches GAL 2 at 37.5 ns, PHI2 rises at
+  35.7 ns. A fast GAL counts that rise, a slow one waits for the next, so each device gets one of
+  two wait counts; every strobe starts at the second rise counted, which keeps the CF's 70 ns of
+  `/CS0` set-up on any part.
+- **One strobe pair for CF and UART**: the CF's `/CS0` and the UART's `CS0` are A3, so A3 picks
+  which answers `/IORD` and `/IOWR`. Reads end one GAL delay after PHI2 falls (the CPU's data
+  hold); writes end at the rise into DONE, half a cycle before the end (data hold for the CF).
+- **The ROM's `/OE` ends at PHI2's fall**: the AT28C64B floats within 50 ns (tDF), so it is off
+  the bus before a RAM read in the next cycle is sampled. With `/OE` = not R/W it would still
+  drive 16 ns past that sample.
+- **The VIA's select comes from GAL 2**, only in the waited phases: decoded from the address it
+  would linger 1.8 ns past the next cycle's PHI2 rise, and the VIA, which acts on every PHI2 high,
+  would read a register in the next cycle and fight the RAM.
+- **RDY** is driven by GAL 2 only during a slow cycle; the 3k3 pull-up holds it otherwise, so
+  `WAI` can pull it low. Driven, it rises at once (a pull-up alone takes about 40 ns, too slow at
+  14 MHz).
 
 ### Timing at each clock
 
@@ -208,17 +198,17 @@ lengthens them. An oscillator with a poor duty cycle (45%) shortens PHI2 high to
 
 ### Wait states at 14 MHz
 
-| Device | Waits | Why |
-|--------|------:|-----|
-| RAM (CY7C199-15) | 0 | 8.9 ns to spare |
-| CompactFlash | 6 | PIO mode 0: strobe ≥ 290 ns (6 x 71 = 428 ns) |
-| TL16C550C | 1 | Strobe ≥ 40 ns |
-| W65C22S | 1 | Chip select must be set up 10 ns before PHI2 rises; the address arrives only 5 ns before |
-| ROM (only during the copy at start-up) | 2 | AT28C64B-15: 3 cycles = 214 ns ≥ 30 + 7.5 + 150 + 10 = 197.5 ns |
+Measured on the captured board in TTLSim (two figures: the first-rise race, both safe):
 
-At 8 MHz (bring-up) with the `FAST` jumper off: CF 3, UART 1, VIA 0, ROM 1. The 14 MHz counts are
-also safe at 8 MHz (only slower), so the jumper can simply stay fitted. GAL 2's 3-bit counter
-reaches 7; the largest count needed is 6 (CF).
+| Device | Waits (`FAST` fitted) | Waits at 8 MHz (`FAST` open) | Why |
+|--------|---------------------:|-----------------------------:|-----|
+| RAM (CY7C199-15) | 0 | 0 | 3.9 ns to spare in the simulation |
+| CompactFlash | 6 or 7 | 4 or 5 | PIO mode 0: strobe ≥ 290 ns (357 ns at 14 MHz) |
+| TL16C550C | 2 or 3 | 2 or 3 | strobe ≥ 40 ns, starting at the second rise counted |
+| W65C22S | 1 or 2 | 1 or 2 | its select is set up a whole cycle before the PHI2 rise it acts on |
+| ROM (only during the copy at start-up) | 2 or 3 | 1 or 2 | AT28C64B-15: 150 ns access |
+
+The 14 MHz counts are also safe at 8 MHz (only slower), so the jumper can simply stay fitted.
 
 ## 2. Highest clock with cheap DIP parts
 
@@ -259,7 +249,8 @@ copy at start-up, so it runs with wait states. A ROM read needs
 | 8 MHz | 125 ns | **1** | 250 ns | 52.5 ns |
 | 14 MHz | 71.4 ns | **2** | 214 ns | 16.7 ns |
 
-GAL 2 gives the ROM 1 wait, or 2 with the `FAST` jumper. Slower grades need more:
+GAL 2 counts 2 rises for the ROM, or 3 with the `FAST` jumper: 1 or 2 waits at 8 MHz, 2 or 3 at
+14 MHz (the first-rise race, GAL 2 above). Slower grades need more:
 
 | Part | Access | Waits at 8 MHz | Waits at 14 MHz |
 |------|-------:|---------------:|----------------:|
@@ -267,31 +258,31 @@ GAL 2 gives the ROM 1 wait, or 2 with the `FAST` jumper. Slower grades need more
 | AT28C64B-20 | 200 ns | 2 | 3 |
 | AT28C64B-25 | 250 ns | 2 | 4 |
 
-Buy the -15 so GAL 2's counts stay 1 and 2; a -25 works if GAL 2 is programmed with 2 and 4
-(the counter reaches 7).
+Buy the -15 so GAL 2's counts stay as they are; a slower grade needs GAL 2's ROM start values
+changed.
 
 | Wiring | |
 |--------|---|
 | A0-A12 | CPU A0-A12: the whole chip, no unused address lines. The BIOS image is exactly 8K |
 | Pin 1 (RDY/BUSY), pin 26 (NC) | Not connected |
 | `/CE` | GAL 1 `/ROMCE` |
-| `/OE` | GAL 2 `/MRD` |
+| `/OE` | GAL 2 `/ROMOE`: off at the PHI2 fall that ends the read, so the 50 ns float is over before the next cycle samples |
 | `/WE` | **Tied to +5 V**: the ROM cannot be written on the board, whatever a runaway program does (it is programmed off the board, in a TL866 or similar) |
 
 The 28C64 is the right size: the BIOS is an 8K image at `0xE000`, so every byte of the chip is
 used and no address lines are left over.
 
-**Copy time.** The copy loop itself runs from the ROM, so its instruction fetches wait too: about
-8 waited reads per byte copied. About 24 cycles a byte at 8 MHz (197,000 cycles, **25 ms**) and
-32 at 14 MHz (262,000 cycles, **19 ms**). Copying a 15-byte loop to zero page first and running it
-there would halve that; not worth the bytes.
+**Copy time.** The copy loop itself runs from the ROM, so its instruction fetches wait too: 10
+waited reads per byte copied. Measured on the captured board in TTLSim (`LDA (zp),Y` / `STA (zp),Y`
+loop): **27 ms** at 14 MHz, **35 ms** at 8 MHz with `FAST` open (46 ms with it fitted). Copying a
+15-byte loop to zero page first and running it there would halve that; not worth the bytes.
 
 ### Copying ROM to RAM at boot
 
 | Step | |
 |------|---|
 | Reset | The VIA resets its pins to inputs; a 10k pull-down holds PB7 (`ROMOFF`) low: ROM is mapped for reads at `0xE000`-`0xFFFF`, writes there go to the RAM underneath |
-| Copy | The BIOS's first instructions copy `0xE000`-`0xFFFF` onto itself (LDA reads ROM, STA writes RAM): 25 ms at 8 MHz, 19 ms at 14 MHz |
+| Copy | The BIOS's first instructions copy `0xE000`-`0xFFFF` onto itself (LDA reads ROM, STA writes RAM): 35 ms at 8 MHz, 27 ms at 14 MHz |
 | Switch | The BIOS makes PB7 an output and drives it high. The next instruction fetch comes from the identical RAM copy, so execution carries on seamlessly |
 | After | GAL 1 blocks writes to `0xE000`-`0xFFFF`, so a stray applet cannot damage the BIOS. The reset button brings the ROM back |
 | Cost | About 30 bytes of boot code, one VIA pin (PB7, then reserved like PB0/PB1), no extra chip |
@@ -446,29 +437,31 @@ About 150 bytes of ROM; the shell's own copy loop (about 60 bytes) goes, so the 
 
 ### Connections
 
-| CF pin | Signal | Connect to |
-|--------|--------|------------|
-| 9 | /OE (ATA SEL) | **GND**: True IDE mode at power-up |
-| 7 | /CS0 | GAL 1 `/LOWIO` |
-| 32 | /CS1 | +5 V |
-| 20, 19, 18 | A0, A1, A2 | CPU A0, A1, A2 |
-| 8, 10-17 | A3-A10 | GND |
-| 34, 35 | /IORD, /IOWR | GAL 2 `/CFRD`, `/CFWR` |
-| 36, 44 | /WE, /REG | +5 V |
-| 41 | /RESET | Board /RES (DS1813) |
-| 39 | CSEL | GND |
-| D0-D7 | Data | CPU data bus; D8-D15 not connected |
-| 25, 26 | /CD2, /CD1 | 10k pull-ups; /CD1 to a VIA pin (card detect) |
-| 45 | /DASP | 470 R + LED to +5 V (activity) |
-| 46, 42 | /PDIAG, IORDY | 10k pull-ups |
-| 13, 38 | VCC | +5 V, 100 nF + 10 uF at the socket |
+The card sits in a CF-to-IDE-44 adapter on the board's 2 mm 2 x 22 header (H6). The adapter
+grounds the card's `/OE` (ATA SEL), so it powers up in True IDE mode. IDE-44 pin numbers:
+
+| IDE pin | Signal | Connect to |
+|---------|--------|------------|
+| 37 | /CS0 | A3: the CF answers `/IORD`, `/IOWR` when A3 is low |
+| 38 | /CS1 | +5 V |
+| 35, 33, 36 | DA0, DA1, DA2 | CPU A0, A1, A2 |
+| 25, 23 | /DIOR, /DIOW | GAL 2 `/IORD`, `/IOWR` |
+| 1 | /RESET | Board /RES (DS1813) |
+| 28 | CSEL | GND: master |
+| 17 ... 3 (odd) | D0 ... D7 | CPU data bus; D8-D15 not connected |
+| 39 | /DASP | 470 R + LED to +5 V (activity) |
+| 34, 27 | /PDIAG, IORDY | 10k pull-ups |
+| 41, 42 | +5 V | VCC |
+
+The IDE-44 carries no card-detect line, so the board has no card detect.
 
 ### Timing
 
 CF PIO mode 0 (8-bit): strobe ≥ 290 ns, address setup ≥ 70 ns, cycle ≥ 600 ns. GAL 2 starts the
-strobe one cycle into the access (setup) and holds it through the waits: 3 waits at 8 MHz
-(strobe 375 ns), 6 at 14 MHz (strobe 427 ns). The sector loop itself spaces data reads 11 cycles
-apart, so the cycle limit is met. Use real CF cards (industrial 1-8 GB) at 5 V, not SD-to-CF adapters.
+strobe at the second PHI2 rise it counts (70 ns or more after `/CS0`), holds a read until the
+cycle ends and ends a write half a cycle early: a write strobe of 357 ns at 14 MHz. The sector
+loop itself spaces data reads 11 cycles apart, so the cycle limit is met. Use real CF cards
+(industrial 1-8 GB) at 5 V, not SD-to-CF adapters.
 
 ### Reference designs (described, not copied)
 

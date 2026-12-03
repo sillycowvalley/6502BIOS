@@ -1,0 +1,322 @@
+# Hopper SBC v2
+
+The next Hopper 6502 single-board computer, captured in TTLSim (`HopperSBCv2.ttlproj`) to
+TTLSim's schematic guidelines. The design and its reasons are in
+[NextBoard.md](../../Docs/Research/NextBoard.md); this document is the board as captured.
+
+**Status:** captured and simulated; booted in TTLSim at 14 MHz and 8 MHz. Next step: Michael
+exports it to EasyEDA ([Export](#export-to-easyeda)). No layout or routing yet.
+
+## At a glance
+
+| | |
+|---|---|
+| **Chips** | **10**: W65C02S, 2 x CY7C199-15, AT28C64B-15, 2 x GAL22V10D-7LP, W65C22S, TL16C550CN, DS1813, oscillator can |
+| **Clock** | 14 MHz can (8 MHz can for bring-up), same socket |
+| **RAM** | No wait states at 14 MHz |
+| **Boot copy** | ROM to RAM in **27 ms** at 14 MHz (35 ms at 8 MHz) |
+| **Disk** | CompactFlash, 8-bit True IDE, through a CF-to-IDE-44 adapter on H6 |
+| **Serial** | FTDI header, 115200 baud, RTS/CTS by the UART itself |
+| **Power** | 5 V from the FTDI cable (as today's board) |
+
+**Wait states**, measured in TTLSim:
+
+| Device | 14 MHz (FAST fitted) | 8 MHz (FAST open) |
+|--------|---------------------:|------------------:|
+| RAM | 0 | 0 |
+| ROM (boot copy only) | 2 or 3 | 1 or 2 |
+| VIA | 1 or 2 | 1 or 2 |
+| UART | 2 or 3 | 2 or 3 |
+| CompactFlash | 6 or 7 | 4 or 5 |
+
+"2 or 3": at 14 MHz the address decode reaches GAL 2 about when PHI2 first rises, so a fast GAL
+counts that rise and a slow one does not ([Wait states](#wait-states-gal-2)). Every count is
+safe either way. The simulation runs every part at its slowest, so it shows the higher figure.
+
+## Block diagram
+
+```mermaid
+flowchart LR
+    X1["X1 oscillator<br/>14 MHz"] -- PHI2 --> CPU["U1 W65C02S"]
+    CPU --- BUS(("A0-A15, D0-D7, RWB"))
+    BUS --- RAM["U2 RAMLO, U3 RAMHI<br/>CY7C199-15"]
+    BUS --- ROM["U4 AT28C64B<br/>ZIF socket"]
+    BUS --- VIA["U7 W65C22S<br/>0xF0-0xFF"]
+    BUS --- UART["U8 TL16C550C<br/>0xE8-0xEF"]
+    BUS --- CF["H6 IDE-44<br/>CF adapter, 0xE0-0xE7"]
+    G1["U5 GAL 1<br/>decode"] -- "/RAMLO /RAMHI /MWR /MRD" --> RAM
+    G1 -- "/ROMCE" --> ROM
+    G1 -- "/IOBLK /ROMCE /SLOW" --> G2["U6 GAL 2<br/>counter, strobes"]
+    G2 -- "/ROMOE" --> ROM
+    G2 -- "/VIACS" --> VIA
+    G2 -- "/IORD /IOWR" --> UART & CF
+    G2 -- "RDY, /IRQ" --> CPU
+    VIA -- "PB7 ROMOFF" --> G1
+    U9["U9 DS1813"] -- "/RES" --> CPU & VIA & CF
+```
+
+## Parts
+
+| Ref | Part | Use |
+|-----|------|-----|
+| U1 | W65C02S6TPG-14 | CPU |
+| U2, U3 | CY7C199-15 (DIP-28, 0.6") | RAM: U2 `0x0000`-`0x7FFF`, U3 `0x8000`-`0xFFFF` |
+| U4 | AT28C64B-15, in a ZIF-28 | ROM, copied to RAM at reset; `/WE` tied high |
+| U5 | GAL22V10D-7LP `HSBC2_DEC` | Address decode |
+| U6 | GAL22V10D-7LP `HSBC2_STB` | Wait counter, RDY, strobes, VIA select, `/IRQ` |
+| U7 | W65C22S6TPG-14 | VIA: GPIO, I2C, 1 ms timer, ROM switch |
+| U8 | TL16C550CN | UART |
+| U9 | DS1813-5 (TO-92) | Reset ([DS1813 grade](#ds1813-5-or--15)) |
+| X1 | 14 MHz can (DIP-14 or DIP-8 combo footprint, socketed) | PHI2 |
+| Y1 | 7.3728 MHz crystal, C12/C13 22 pF | UART clock: divisor 4 = 115200 |
+| SW1 | Push button | Reset (on the DS1813's `/RST`) |
+| SW2 | Push button, R5 10k, C14 100 nF | NMI |
+| J1 | 2-pin jumper, R6 10k | `FAST`: fitted = 14 MHz wait counts (also safe at 8 MHz) |
+| R1 | 3k3 | RDY pull-up (WAI) |
+| R2 | 10k | ROMOFF (PB7) pull-down: ROM on at reset |
+| R3, R4 | 4k7 | I2C pull-ups |
+| R7 + D2 | 470R, green LED | User LED on PA0 |
+| R8 + D1 | 470R, red LED | Power |
+| R9 + D3 | 470R, yellow LED | CF activity (`/DASP`) |
+| R10, R11 | 10k | CF `IORDY`, `/PDIAG` pull-ups |
+| R12 | 10k | CA1 pull-up |
+| C1-C9 | 100 nF | One per IC and the can |
+| C10, C11 | 10 uF, 100 uF | Bulk at the FTDI header |
+| H1 | 1 x 6 | FTDI cable |
+| H2 | 1 x 4 | I2C: GND, +5V, SCL, SDA |
+| H3, H4 | 1 x 10 | Port A, port B |
+| H5 | 1 x 6 | CA1, CA2, CB1, CB2 |
+| H6 | 2 x 22, 2 mm, right angle | IDE-44 for the CF adapter |
+
+## Memory map and decode (GAL 1)
+
+| Address | Device | Select |
+|---------|--------|--------|
+| `0x0000`-`0x00DF` | RAM U2 | `/RAMLO` |
+| `0x00E0`-`0x00E7` | CF task file | `/IOBLK`, A3 low |
+| `0x00E8`-`0x00EF` | UART | `/IOBLK`, A3 high |
+| `0x00F0`-`0x00FF` | VIA | `/VIACS` (GAL 2) |
+| `0x0100`-`0x7FFF` | RAM U2 | `/RAMLO` |
+| `0x8000`-`0xDFFF` | RAM U3 | `/RAMHI` |
+| `0xE000`-`0xFFFF` | ROM U4 for reads while ROMOFF is low; RAM U3 otherwise | `/ROMCE` or `/RAMHI` |
+
+GAL 1 (`GAL/HSBC2_DEC.PLD`) is combinational. Its equations, with `io` = `0x00E0`-`0x00FF` and
+`romrd` = a read of `0xE000`-`0xFFFF` with ROMOFF low:
+
+| Pin | Output | Low when |
+|-----|--------|----------|
+| 23 | `/IOBLK` | `io` |
+| 22 | `/ROMCE` | `romrd` |
+| 21 | `/RAMLO` | A15 low and not `io` |
+| 20 | `/RAMHI` | A15 high and not `romrd` |
+| 19 | `/MWR` | PHI2 high, a write, and not (`0xE000`-`0xFFFF` with ROMOFF high): the BIOS copy is write-protected |
+| 18 | `/MRD` | a read: the RAMs' `/OE` |
+| 17 | `/SLOW` | `io` or `romrd`: GAL 2 counts wait states |
+
+## Wait states (GAL 2)
+
+GAL 2 (`GAL/HSBC2_STB.PLD`) counts PHI2 rises during a slow cycle and holds RDY low until the
+count is done.
+
+- **The count.** Three registers hold a count L in Gray code (one bit changes per step, so no
+  strobe decoded from them can glitch). L is 0 between slow cycles. The first rise counted loads
+  a start value; each later rise adds one; 7 is DONE and releases RDY; the next rise clears it.
+- **Back to back.** Two slow cycles in a row (ROM fetches during the copy) each count afresh: the
+  rise after DONE clears the count even while `/SLOW` stays low.
+- **The race.** At 14 MHz the decoded `/SLOW` reaches GAL 2 at 37.5 ns, PHI2 rises at 35.7 ns. A
+  fast GAL counts that first rise, a slow one waits for the next. So a device gets W - 1 or W
+  wait states, and the start of every strobe is set by the **second** rise counted, which gives
+  the CF its 70 ns of `/CS0` set-up even on fast parts.
+
+| Device | Rises counted (W), FAST | W, FAST open | Strobe |
+|--------|------------------------:|-------------:|--------|
+| CF (A3 low) | 7 | 5 | `/IORD` or `/IOWR` from the 2nd rise counted |
+| UART (A3 high) | 3 | 3 | `/IORD` or `/IOWR` from the 2nd rise counted |
+| VIA | 2 | 2 | `/VIACS` from the 1st rise counted |
+| ROM | 3 | 2 | `/ROMOE` through the cycle |
+
+**Strobe windows:**
+
+| Signal | Starts | Ends | Why |
+|--------|--------|------|-----|
+| `/IORD` | 2nd rise counted | PHI2D's fall in DONE (one GAL delay after PHI2's) | CPU read data hold (10 ns) |
+| `/IOWR` | 2nd rise counted | the rise into DONE | half a cycle of data and address hold after it |
+| `/ROMOE` | the decode | PHI2's fall in DONE | the EEPROM floats within 50 ns: gone 13.9 ns before the next cycle samples |
+| `/VIACS` | 1st rise counted | PHI2D's fall in DONE | the VIA acts on every PHI2 high: its select never lingers into the next cycle |
+| RDY | driven only while `/SLOW` is low | | low until DONE; the 3k3 pull-up otherwise, so WAI can pull it low |
+| `/IRQ` | | | VIA `IRQB` low or UART `INTRPT` high |
+
+**One strobe pair for CF and UART.** The CF's `/CS0` and the UART's `CS0` are both A3, so A3
+decides which one answers `/IORD` and `/IOWR`. The CF only acts on a strobe, so `/CS0` following
+A3 everywhere is harmless. This freed the GAL 2 pins for `/ROMOE` and `/VIACS`.
+
+## Connections
+
+**CPU (U1):** A0-A15, D0-D7, RWB, PHI2 from X1, RESB = `/RES`, RDY from GAL 2 (R1 3k3 pull-up),
+IRQB = `/IRQ` from GAL 2, NMIB = `/NMI` (SW2, R5, C14). BE and SOB tied high. PHI1O, PHI2O,
+SYNC, VPB, MLB open.
+
+**VIA (U7):** CS1 = A4, CS2B = `/VIACS`, RS0-RS3 = A0-A3, RESB = `/RES`, IRQB to GAL 2.
+
+| VIA pin | Use |
+|---------|-----|
+| PA0 | User LED (R7, D2); also H3 |
+| PA1-PA7 | H3 |
+| PB0, PB1 | I2C SCL, SDA (H2, R3, R4); also H4 |
+| PB2-PB6 | H4 |
+| PB7 | ROMOFF to GAL 1 (R2 pull-down); also H4 |
+| CA1, CA2, CB1, CB2 | H5 (CA1 pulled up by R12) |
+
+**UART (U8):** CS0 = A3, CS1 = +5 V, `/CS2` = `/IOBLK`, A0-A2, `/RD1` = `/IORD`, `/WR1` = `/IOWR`,
+RD2, WR2 and `/ADS` to GND, RCLK to `/BAUDOUT`, XIN/XOUT = Y1. MR to GND: the BIOS sets every
+register at boot. `/DSR`, `/DCD`, `/RI` held inactive (high).
+
+**FTDI (H1):** 1 GND, 2 CTS# (from the UART's `/RTS`), 3 VCC (the board's 5 V), 4 TXD (to SIN),
+5 RXD (from SOUT), 6 RTS# (to the UART's `/CTS`).
+
+**I2C (H2):** 1 GND, 2 +5V, 3 SCL, 4 SDA: today's board order, so an SSD1306 module plugs straight
+in. This departs from TTLSim's house rule (VCC on the highest pin) on Michael's decision.
+
+**CompactFlash (H6, IDE-44, standard IDE numbering):**
+
+| IDE pin | Signal | Connected to |
+|---------|--------|--------------|
+| 1 | RESET- | `/RES` |
+| 3, 5, 7, 9, 11, 13, 15, 17 | D7 ... D0 | D7 ... D0 |
+| 4-18 (even) | D8-D15 | open: 8-bit mode |
+| 23 | DIOW- | `/IOWR` |
+| 25 | DIOR- | `/IORD` |
+| 27 | IORDY | R10 pull-up |
+| 28 | CSEL | GND: master |
+| 33, 35, 36 | DA1, DA0, DA2 | A1, A0, A2 |
+| 34 | PDIAG- | R11 pull-up |
+| 37 | CS0- | A3 |
+| 38 | CS1- | +5 V: the control block is not used |
+| 39 | DASP- | D3 activity LED |
+| 41, 42 | +5 V | VCC |
+| 2, 19, 22, 24, 26, 30, 40, 43 | GND | GND |
+| 20, 21, 29, 31, 32, 44 | key, DMARQ, DMACK-, INTRQ, IOCS16-, NC | open |
+
+**Is the IDE-44 header right?** Yes. TTLSim's `hdr-2mm-44` is the part the Reggie-16 Peripheral
+board's CF module uses with a CF-to-IDE-44 adapter, and its footprint already carries that
+adapter's row order. The adapter grounds the card's `/OE` pin, so the card powers up in True IDE
+mode. For a 6502: only D0-D7 are wired, the BIOS sends SET FEATURES `0x01` (8-bit transfers)
+first, `/CS0` with DA0-DA2 reach the task file at `0x00E0`-`0x00E7`, and the strobes give PIO
+mode 0 timing (strobe 357 ns at 14 MHz against 290 ns). The IDE-44 has no card-detect line, so
+the board has no card detect.
+
+## Timing at 14 MHz
+
+From the TTLSim run (every delay at its datasheet maximum; [Simulation](#simulation)):
+
+| Check | Measured | Needs | Spare |
+|-------|---------:|------:|------:|
+| CPU read set-up (tDSR), RAM after a ROM read | 13.9 ns | 10 | 3.9 ns |
+| CPU read set-up (tDSR), opcode fetch | 11.4 ns | 10 | 1.4 ns |
+| PHI2 high and low (tPWH, tPWL), 50 % can | 35.7 ns | 35 | 0.7 ns |
+| GAL 2 set-up of A3, A4 at PHI2's rise | 5.7 ns | 4.5 | 1.2 ns |
+| CPU RDY set-up (tPCS) | 23.7 ns | 10 | 13.7 ns |
+| CPU RDY hold (tPCH) | 45 ns | 10 | 35 ns |
+| CPU read data hold (tDHR) | 45 ns | 10 | 35 ns |
+| VIA select set-up (tACS) | 59.4 ns | 10 | 49.4 ns |
+| VIA select hold (tCAH) | 15 ns | 10 | 5 ns |
+| UART RD width (tw7) | 110 ns | 40 | 70 ns |
+| UART WR width (tw6) | 71.4 ns | 40 | 31.4 ns |
+| UART address hold after RD (th7) | 15 ns | 20 | **-5 ns** (open issue 3) |
+| RAM write checks (tPWE, tSD, tHD) | pass | | |
+
+The VIA reports "select during PHI2 high" three times a run: that is GAL 2 asserting `/VIACS`
+just after the first rise counted, by design; the access is at the next rise, with 59 ns of
+set-up.
+
+## Simulation
+
+Run in this session with TTLSim's engine (branch `claude/hopper-sbc-v2` of TTLSim, which adds the
+W65C02S, W65C22S and TL16C550C models) on this capture, with the real DS1813 (150 ms reset) and
+the boot test ROM `BootTest.hex` in U4. The test ROM:
+
+1. copies `0xE000`-`0xFFFF` onto itself (ROM reads, RAM writes);
+2. sets PB7: the ROM goes away, the CPU carries on from the RAM copy;
+3. writes `0x55` to `0xE100` (write-protected) and reads it back;
+4. writes and reads the UART's scratch register and reads the VIA's DDRB;
+5. stops (STP).
+
+| Run | Result | Electrical faults | Timing violations |
+|-----|--------|------------------:|------------------:|
+| 14 MHz, FAST fitted | all 8 checks pass; copy 27.1 ms | 0 | 0 (4 warnings, above) |
+| 8 MHz, FAST open | all 8 checks pass; copy 35.0 ms | 0 | 0 |
+| 8 MHz, FAST fitted | all 8 checks pass; copy 46.3 ms | 0 | 0 |
+
+The checks: STP reached; `0xE100` reads back the ROM's byte (`0x13`) after the `0x55` write;
+the UART reads back `0xA5`; the VIA reads back `0x80`; the done marker; the copy wrote all
+8192 bytes, each the ROM's; every read at `0xE000`+ after the switch comes from RAM with no
+wait and the ROM's byte; no RAM cycle waits. GAL 1 was also swept over all 2^14 inputs through
+TTLSim's GAL22V10 model against its equations: 0 mismatches.
+
+## DS1813: -5 or -15
+
+| Grade | Trips at (typical) | Meant for |
+|-------|-------------------:|-----------|
+| DS1813-5 | 4.62 V (4.50-4.75) | 5 V +/- 5 % parts |
+| DS1813-15 | 4.12 V (4.00-4.24) | 5 V +/- 10 % parts |
+
+The W65C02S at 14 MHz and the GAL22V10D-7LP are rated at 5 V +/- 5 % (4.75 V minimum).
+
+- **-5 (recommended, captured):** holds the board in reset before the supply leaves the parts'
+  rating. Today's board runs on USB with a -5.
+- **-15:** works on a good 5 V supply, but between 4.24 V and 4.75 V the CPU and GALs run out of
+  their rating without a reset. Fine for bring-up at 8 MHz with the -15s in hand.
+
+Same footprint and pins: only the value changes. Trip figures are from memory of the Analog
+Devices sheet, which could not be fetched here (open issue 1).
+
+## Export to EasyEDA
+
+The capture needs TTLSim with the three new parts (TTLSim branch `claude/hopper-sbc-v2`, or `main`
+once Michael has merged it).
+
+1. GitHub Desktop, **TTLSim**: branch `claude/hopper-sbc-v2` at the top; **Fetch origin**, then
+   **Pull origin**.
+2. Visual Studio: open `TTLSim.sln`, set `TTLSim.UI` as the startup project, **Start** (F5).
+3. GitHub Desktop, **6502BIOS**: branch `hopper-sbc-v2`; **Fetch origin**, then **Pull origin**.
+4. TTLSim: **File > Open**, `6502BIOS\Boards\HopperSBCv2\HopperSBCv2.ttlproj`. Check that every
+   wire routes (the file was written outside TTLSim).
+5. TTLSim: **File > Export EasyEDA...**, save as `6502BIOS\Boards\HopperSBCv2\EDA\HopperSBCv2.epro2`.
+6. GitHub Desktop, **6502BIOS**: commit `HopperSBCv2.epro2` on `hopper-sbc-v2`, then **Push origin**.
+
+The layout pass (`board-round` step 4 onwards) waits until Michael asks for it.
+
+## Open issues
+
+1. **Datasheets not in either tree:** WDC's W65C02S and W65C22S, Analog Devices' DS1813 and
+   Microchip's AT28C64B could not be fetched here. TTLSim's W65C02S and W65C22S figures and the
+   DS1813 trip points above are to be checked against the PDFs. Closes when the PDFs are in
+   TTLSim's `Documentation` and the figures agree.
+2. **PHI2 duty.** The W65C02S needs 35 ns high and low at 14 MHz; a 50 % can gives 35.7 ns. A can
+   rated 45-55 % can give 32 ns. Closes when the can's duty is measured on the scope (or a can
+   with a tighter duty is chosen).
+3. **UART address hold after RD:** TI asks 20 ns (th7); `/IORD` ends 15 ns after PHI2 falls and
+   the CPU's address moves at 30 ns at the latest, 10 ns at the earliest. Closes when the bench
+   reads the UART's registers (LSR, RBR) at 14 MHz with no side effect.
+4. **Slowest-corner runts.** With the CPU's tADS at 30 ns and GAL 1 at 7.5 ns, the decode of the
+   old address outlasts the next cycle's PHI2 rise by 1.8 ns, so `/IORD`, `/ROMOE` and `/VIACS`
+   can show a runt of up to 1.8 ns at the first rise after their cycle. None at faster parts.
+   Closes when the scope shows none at 14 MHz.
+5. **The 65C02S's dummy-read addresses** in TTLSim's model follow WDC's table as generally
+   documented (TTLSim `Cpu65C02S`). Closes with open issue 1.
+6. **The emulator** (`HopperSbcV2`) uses the earlier wait counts (CF 6, UART 1, VIA 1, ROM 2) and
+   card detect on PB6. Closes when it takes this board's counts and drops card detect.
+7. **Breadboard test** of the GAL equations at 8 MHz, then 14 MHz. Closes when the boot test ROM
+   runs on the bench.
+
+## Files
+
+| File | |
+|------|---|
+| `HopperSBCv2.ttlproj` | The capture (U4 carries `BootTest.hex`; J1 fitted; X1 at 14 MHz) |
+| `GAL/HSBC2_DEC.PLD`, `GAL/HSBC2_DEC.jed` | GAL 1: CUPL source and fuse map |
+| `GAL/HSBC2_STB.PLD`, `GAL/HSBC2_STB.jed` | GAL 2: CUPL source and fuse map |
+| `BootTest.hex` | The boot test ROM (8K, Intel HEX) |
+
+The fuse maps were generated from the equations in TTLSim's GAL22V10 fuse geometry and run in
+the capture; compiling the `.PLD` files with WinCUPL gives the same logic.

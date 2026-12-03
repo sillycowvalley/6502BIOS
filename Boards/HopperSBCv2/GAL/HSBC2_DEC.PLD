@@ -1,0 +1,57 @@
+Name     HSBC2_DEC;
+PartNo   HSBC2-1;
+Date     2026-12-03;
+Revision A;
+Designer Hopper SBC v2;
+Company  Hopper 6502;
+Assembly Hopper SBC v2 (Boards/HopperSBCv2/HopperSBCv2.md);
+Location U5;
+Device   g22v10;
+
+/*  GAL 1: the address decode, combinational.
+ *  I/O block 0x00E0-0x00FF; ROM reads 0xE000-0xFFFF until the BIOS sets
+ *  ROMOFF (VIA PB7); RAM chip 1 below 0x8000, chip 2 above; writes to
+ *  0xE000-0xFFFF blocked once ROMOFF is high.  /SLOW tells GAL 2 that the
+ *  cycle wants wait states (the I/O block or a ROM read).
+ *  The JEDEC beside this file (HSBC2_DEC.jed) is this logic, swept
+ *  through TTLSim's GAL22V10 model over all 2^14 inputs: 0 mismatches.
+ *  Pins 14 and 15 are inputs (their macrocells combinational, output
+ *  never enabled); pin 16 is spare.
+ */
+
+PIN  1 = PHI2;
+PIN  2 = RWB;
+PIN  3 = A15;
+PIN  4 = A14;
+PIN  5 = A13;
+PIN  6 = A12;
+PIN  7 = A11;
+PIN  8 = A10;
+PIN  9 = A9;
+PIN 10 = A8;
+PIN 11 = A7;
+PIN 13 = A6;
+PIN 14 = A5;
+PIN 15 = ROMOFF;
+
+PIN 23 = !IOBLK;
+PIN 22 = !ROMCE;
+PIN 21 = RAMLO_N;      /* the /RAMLO pin, written active high: high = chip 1 off */
+PIN 20 = RAMHI_N;      /* the /RAMHI pin, written active high: high = chip 2 off */
+PIN 19 = !MWR;
+PIN 18 = !MRD;
+PIN 17 = !SLOW;
+
+io_t  = !A15 & !A14 & !A13 & !A12 & !A11 & !A10 & !A9 & !A8 & A7 & A6 & A5;
+rom_t = A15 & A14 & A13 & !ROMOFF & RWB;
+
+IOBLK   = io_t;
+ROMCE   = rom_t;
+RAMLO_N = A15 # io_t;
+RAMHI_N = !A15 # rom_t;
+MWR     = PHI2 & !RWB & !A15
+        # PHI2 & !RWB & !A14
+        # PHI2 & !RWB & !A13
+        # PHI2 & !RWB & !ROMOFF;
+MRD     = RWB;
+SLOW    = io_t # rom_t;
