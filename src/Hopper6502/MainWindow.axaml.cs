@@ -46,6 +46,7 @@ public partial class MainWindow : Window
         RomModeMenu.IsChecked = settings.RunMode == RunMode.RomProgram;
         AppletModeMenu.IsChecked = settings.RunMode == RunMode.BiosApplet;
         ShowRamChoice();
+        ShowBoardChoice();
 
         Tabs.SelectionChanged += (_, _) => OnActiveDocumentChanged();
         Terminal.Send += OnTerminalSend;
@@ -366,6 +367,12 @@ public partial class MainWindow : Window
 
     /// <summary>The board's description in the status bar, for tests.</summary>
     internal string BoardDescription => BoardText.Text ?? "";
+
+    /// <summary>The board named in the status bar, for tests.</summary>
+    internal string BoardModelDescription => BoardModelText.Text ?? "";
+
+    /// <summary>The console's heading (with the serial line's speed), for tests.</summary>
+    internal string ConsoleHeading => ConsoleGroup.Header as string ?? "";
 
     /// <summary>The line marked as where the program stopped, for tests.</summary>
     internal LineKey? CurrentLine => currentLine;

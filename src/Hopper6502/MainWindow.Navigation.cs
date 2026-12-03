@@ -125,12 +125,13 @@ public partial class MainWindow
     /// <summary>The title: the file shown and, while it is not the program, the program in brackets.</summary>
     private string TitleFor(SourceDocument? doc)
     {
-        if (doc == null) return "Hopper 6502 IDE";
+        string board = Settings.Board == Hopper6502.Emu.BoardModel.V2 ? " (SBC v2)" : " (SBC v1)";
+        if (doc == null) return "Hopper 6502 IDE" + board;
         string title = $"{doc.FileName}{(doc.Changed ? " *" : "")}";
         string? program = ProgramFor(doc);
         if (program != null && !string.Equals(Path.GetFullPath(program), doc.Path is { } p ? Path.GetFullPath(p) : "", StringComparison.OrdinalIgnoreCase))
             title += $" [{Path.GetFileName(program)}]";
-        return title + " - Hopper 6502 IDE";
+        return title + " - Hopper 6502 IDE" + board;
     }
 
     /// <summary>True for a word that declares nothing: a keyword, a type, a mnemonic, a register or a condition.</summary>

@@ -114,6 +114,12 @@
         </MenuItem>
         <MenuItem Header="Applet Ar_guments…" Click="OnAppletArguments"
                   ToolTip.Tip="What is typed after the applet's name to run it, such as HELLO for VM HELLO" />
+        <MenuItem Header="Boar_d">
+          <MenuItem Name="BoardV1Menu" Header="Hopper 6502 SBC v_1" ToggleType="Radio" GroupName="board" Click="OnBoardChanged"
+                    ToolTip.Tip="Today's board (PCB rev 12): 8 MHz, 6850 ACIA at 57600 baud, 24AA512 EEPROM for files" />
+          <MenuItem Name="BoardV2Menu" Header="Hopper 6502 SBC v_2" ToggleType="Radio" GroupName="board" Click="OnBoardChanged"
+                    ToolTip.Tip="The next board: 14 MHz, 16550 UART at 115200 baud, CompactFlash card, ROM copied to RAM at reset; runs ROM programs (no v2 BIOS yet)" />
+        </MenuItem>
         <MenuItem Header="RA_M">
           <MenuItem Name="RamAutoMenu" Header="_Automatic (from where the ROM starts)" ToggleType="Radio" GroupName="ram" Click="OnRamChanged"
                     ToolTip.Tip="As the board's CPLD images: ROM at 0xE000 gives 56K, at 0xC000 48K, else 32K" />
@@ -124,7 +130,13 @@
         <MenuItem Name="ProfileMenu" Header="Pro_file" ToggleType="CheckBox" Click="OnProfile"
                   ToolTip.Tip="Counts the emulated cycles spent in each method while the program runs, and shows them in a table" />
         <MenuItem Name="FullSpeedMenu" Header="_Full Speed" ToggleType="CheckBox" Click="OnFullSpeed"
-                  ToolTip.Tip="Runs the emulator as fast as it can; unchecked, it runs at the board's 8 MHz" />
+                  ToolTip.Tip="Runs the emulator as fast as it can; unchecked, it runs at the board's clock" />
+        <MenuItem Name="ClockMenu" Header="C_lock (v2)">
+          <MenuItem Name="Clock14Menu" Header="_14 MHz" ToggleType="Radio" GroupName="clock" Click="OnClockChanged"
+                    ToolTip.Tip="The v2 board's clock (CY7C199-15 RAM), with the 14 MHz wait states" />
+          <MenuItem Name="Clock8Menu" Header="_8 MHz (bring-up)" ToggleType="Radio" GroupName="clock" Click="OnClockChanged"
+                    ToolTip.Tip="The bring-up oscillator, with the 8 MHz wait states (FAST jumper off)" />
+        </MenuItem>
         <Separator />
         <MenuItem Name="ResetMenu" Header="Press Rese_t" Click="OnResetBoard" ToolTip.Tip="The board's reset button: RAM, ROM and EEPROM are kept" />
         <MenuItem Name="PowerMenu" Header="_Power Cycle" Click="OnPowerCycle" ToolTip.Tip="Switches the board off and on: RAM cleared; ROM and EEPROM kept" />
@@ -143,6 +155,9 @@
         <MenuItem Header="_EEPROM Image File…" Click="OnChooseEeprom"
                   ToolTip.Tip="The file the emulated 24AA512 is kept in between runs, so its files persist" />
         <MenuItem Header="E_rase EEPROM…" Click="OnEraseEeprom" />
+        <MenuItem Header="Compact_Flash Card Image File…" Click="OnChooseCard"
+                  ToolTip.Tip="The file the v2 board's CompactFlash card is kept in between runs; a new name creates a blank 32 MB card" />
+        <MenuItem Header="Erase CompactFlash Card…" Click="OnEraseCard" />
         <Separator />
         <MenuItem Header="Open Settings _Folder" Click="OnOpenSettingsFolder" />
       </MenuItem>
@@ -160,11 +175,12 @@
 
     <!-- Status bar -->
     <Border DockPanel.Dock="Bottom" Classes="statusbar">
-      <Grid ColumnDefinitions="*,Auto,Auto,Auto">
+      <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto">
         <TextBlock Name="StatusText" TextTrimming="CharacterEllipsis" />
-        <TextBlock Name="BoardText" Grid.Column="1" Margin="16,0,0,0" ToolTip.Tip="The emulated board: RAM and ROM" />
-        <TextBlock Name="SpeedText" Grid.Column="2" Margin="16,0" />
-        <TextBlock Name="CaretText" Grid.Column="3" MinWidth="110" />
+        <TextBlock Name="BoardModelText" Grid.Column="1" Margin="16,0,0,0" ToolTip.Tip="The board the emulator runs (Debug → Board)" />
+        <TextBlock Name="BoardText" Grid.Column="2" Margin="16,0,0,0" ToolTip.Tip="The emulated board: RAM and ROM" />
+        <TextBlock Name="SpeedText" Grid.Column="3" Margin="16,0" />
+        <TextBlock Name="CaretText" Grid.Column="4" MinWidth="110" />
       </Grid>
     </Border>
 
@@ -181,7 +197,7 @@
           <TabControl Name="Tabs" Classes="docs" Padding="0" />
         </HeaderedContentControl>
 
-        <HeaderedContentControl Grid.Column="2" Classes="group" Header="Console (the board's serial port, 57600 baud)">
+        <HeaderedContentControl Name="ConsoleGroup" Grid.Column="2" Classes="group" Header="Console (the board's serial port, 57600 baud)">
           <StackPanel>
             <Border Classes="view" HorizontalAlignment="Left">
               <local:TerminalView Name="Terminal">
