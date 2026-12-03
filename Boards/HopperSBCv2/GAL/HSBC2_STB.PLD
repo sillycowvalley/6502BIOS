@@ -88,8 +88,6 @@ Q2.d = SLOW & Q1 & !Q0
      # SLOW & z & ua
      # SLOW & z & via
      # SLOW & z & rom;
-Q0.ar = 'b'0;  Q1.ar = 'b'0;  Q2.ar = 'b'0;
-Q0.sp = 'b'0;  Q1.sp = 'b'0;  Q2.sp = 'b'0;
 
 PHI2D = PHI2;
 
