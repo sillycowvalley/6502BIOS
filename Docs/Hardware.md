@@ -183,6 +183,13 @@ active high; GAL 2 combines it with the VIA's into `/IRQ`.
 | PB2-PB6 | Free (the IDE-44 adapter carries no card-detect line, so PB6 is free too) |
 | PB7 | ROM off (pulled down): high switches the ROM out |
 
+## Power
+
+5 V from the FTDI cable, as v1, or from a USB-B socket (a USB charger or PC, A-to-B cable).
+A 3-pin jumper picks one: shunt on 1-2 for the FTDI cable, 2-3 for the socket. The socket's
+data pins are not connected. There is no fuse on the socket's input
+([HopperSBCv2.md](../Boards/HopperSBCv2/HopperSBCv2.md), open issue 8).
+
 ## Open issues
 
 - Timing figures and the GAL equations need a breadboard test (see NextBoard.md).

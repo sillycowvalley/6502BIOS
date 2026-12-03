@@ -17,7 +17,7 @@ exports it to EasyEDA ([Export](#export-to-easyeda)). No layout or routing yet.
 | **Boot copy** | ROM to RAM in **28.7 ms** at 14 MHz (35.9 ms at 8 MHz) |
 | **Disk** | CompactFlash, 8-bit True IDE, through a CF-to-IDE-44 adapter on H6 |
 | **Serial** | FTDI header, 115200 baud, RTS/CTS by the UART itself |
-| **Power** | 5 V from the FTDI cable (as today's board) |
+| **Power** | 5 V from the FTDI cable (as today's board) or a USB-B socket, chosen by J2 |
 
 **Wait states**, measured in TTLSim:
 
@@ -75,6 +75,7 @@ flowchart LR
 | SW2 | Push button, R5 10k, C14 100 nF | NMI |
 | SW3 | Push button, R13 10k pull-up | User, on PA1: low while pressed. HopperBASIC skips `AUTOEXEC` when it is held at boot (as v1) |
 | J1 | 2-pin jumper, R6 10k | `FAST`: fitted = 14 MHz wait counts (also safe at 8 MHz) |
+| J2 | 3-pin jumper | Power: shunt on 1-2 = FTDI 5 V, on 2-3 = USB-B |
 | R1 | 3k3 | RDY pull-up (WAI) |
 | R2 | 10k | ROMOFF (PB7) pull-down: ROM on at reset |
 | R3, R4 | 4k7 | I2C pull-ups |
@@ -90,6 +91,7 @@ flowchart LR
 | H3, H4 | 1 x 10 | Port A, port B |
 | H5 | 1 x 6 | CA1, CA2, CB1, CB2 |
 | H6 | 2 x 22, 2 mm, right angle | IDE-44 for the CF adapter |
+| H7 | USB-B socket, right angle, through-hole | 5 V power in (A-to-B cable); data pins open |
 
 ## Memory map and decode (GAL 1)
 
@@ -178,6 +180,24 @@ register at boot. `/DSR`, `/DCD`, `/RI` held inactive (high).
 
 **FTDI (H1):** 1 GND, 2 CTS# (from the UART's `/RTS`), 3 VCC (the board's 5 V), 4 TXD (to SIN),
 5 RXD (from SOUT), 6 RTS# (to the UART's `/CTS`).
+
+**Power (J2, H7):** one 5 V source at a time, picked by J2's shunt.
+
+```mermaid
+flowchart LR
+    FTDI["H1 pin 3<br/>FTDI 5 V"] -- 5V_FTDI --> J1p["J2 pin 1"]
+    USB["H7 pin 1<br/>USB-B VBUS"] -- 5V_USB --> J3p["J2 pin 3"]
+    J1p --- C["J2 pin 2<br/>board +5V"]
+    J3p --- C
+```
+
+| J2 shunt | Board powered from |
+|----------|--------------------|
+| 1-2 (as captured) | The FTDI cable |
+| 2-3 | The USB-B socket (a USB charger or PC, A-to-B cable) |
+
+H7: 1 VBUS to J2 pin 3; 4 GND and the shell's two lugs (5, 6) to GND; 2 D- and 3 D+ open. No
+fuse (open issue 8).
 
 **I2C (H2):** 1 GND, 2 +5V, 3 SCL, 4 SDA: today's board order, so an SSD1306 module plugs straight
 in. This departs from TTLSim's house rule (VCC on the highest pin) on Michael's decision.
@@ -282,8 +302,9 @@ Devices sheet, which could not be fetched here (open issue 1).
 
 ## Export to EasyEDA
 
-The capture needs TTLSim with the three new parts (TTLSim branch `claude/hopper-sbc-v2`, or `main`
-once Michael has merged it).
+The capture needs TTLSim with the W65C02S, W65C22S, TL16C550C and the USB-B socket (`usb-b`):
+TTLSim branch `claude/hopper-sbc-v2`, or `main` once Michael has merged it. An older TTLSim
+opens the file without H7.
 
 1. GitHub Desktop, **TTLSim**: branch `claude/hopper-sbc-v2` at the top; **Fetch origin**, then
    **Pull origin**.
@@ -318,12 +339,20 @@ The layout pass (`board-round` step 4 onwards) waits until Michael asks for it.
 <!-- 6 retired -->
 7. **Breadboard test** of the GAL equations at 8 MHz, then 14 MHz. Closes when the boot test ROM
    runs on the bench.
+8. **No fuse on the USB-B input.** A USB charger can give amps into a fault; the FTDI path is
+   limited by the PC's port. A polyfuse would protect it, but its drop matters: the DS1813-5
+   resets at 4.50-4.75 V and USB gives 4.75-5.25 V, so a fuse dropping 0.1-0.3 V on a weak supply
+   can hold the board in reset. If one is fitted: on the USB-B leg only, about 1.1 A hold
+   (low resistance), checked against its sheet. Closes when Michael decides.
+9. **H7's footprint** is the generic right-angle USB-B drawing (TTLSim `usb-b`): check the pin
+   pitch, row offset and lug span against the socket in hand before the layout (TTLSim
+   `EasyEDA_Export.md`, USB-B socket). Closes when measured.
 
 ## Files
 
 | File | |
 |------|---|
-| `HopperSBCv2.ttlproj` | The capture (U4 carries `BootTest.hex`; J1 fitted; X1 at 14 MHz) |
+| `HopperSBCv2.ttlproj` | The capture (U4 carries `BootTest.hex`; J1 fitted; J2 on FTDI; X1 at 14 MHz) |
 | `GAL/HSBC2_DEC.PLD`, `GAL/HSBC2_DEC.jed` | GAL 1: CUPL source and fuse map |
 | `GAL/HSBC2_STB.PLD`, `GAL/HSBC2_STB.jed` | GAL 2: CUPL source and fuse map |
 | `BootTest.hex` | The boot test ROM (8K, Intel HEX) |
