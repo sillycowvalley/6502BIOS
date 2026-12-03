@@ -70,7 +70,7 @@ flowchart LR
 | U8 | TL16C550CN | UART |
 | U9 | DS1813-5 (TO-92) | Reset ([DS1813 grade](#ds1813-5-or--15)) |
 | X1 | 14 MHz can (DIP-14 or DIP-8 combo footprint, socketed) | PHI2 |
-| Y1 | 7.3728 MHz crystal, C12/C13 22 pF | UART clock: divisor 4 = 115200 |
+| Y1 | 1.8432 MHz crystal (Würth 830003033B, as Reggie-16), C12/C13 15 pF C0G | UART clock: divisor 1 = 115200, the fastest it gives. CL is 30 pF, so 15 pF caps run it a few tens of ppm fast, as on Reggie: harmless for serial |
 | SW1 | Push button | Reset (on the DS1813's `/RST`) |
 | SW2 | Push button, R5 10k, C14 100 nF | NMI |
 | SW3 | Push button, R13 10k pull-up | User, on PA1: low while pressed. HopperBASIC skips `AUTOEXEC` when it is held at boot (as v1) |

@@ -23,7 +23,7 @@ Both derive from `HopperBoard`, which holds the CPU, the VIA, the I2C bus, the s
   receive and transmit FIFOs with trigger levels 1, 4, 8 and 14; the interrupts in the chip's
   priority order (overrun, received data at the trigger level, character timeout after four
   character times, transmitter empty, modem status). A character takes start + data + parity + stop
-  bits times 16 times the divisor at the 7.3728 MHz crystal (1215 CPU cycles at 115200 baud and
+  bits times 16 times the divisor at the 1.8432 MHz crystal (1215 CPU cycles at 115200 baud and
   14 MHz), both ways: a byte written appears on the terminal when it has been shifted out, and the
   host sends no faster than the line allows. Automatic flow control (MCR bit 5): auto-CTS holds the
   transmitter while the host's CTS is off; auto-RTS turns RTS off at the trigger level (15 bytes for

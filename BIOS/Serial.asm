@@ -15,7 +15,7 @@ unit Serial
     // UART line status bits, tested with BBR / BBS: bit 0 = data ready, bit 5 = transmit
     // holding register empty.
 
-    // Interrupts must be disabled. 115200 baud (divisor 4 from 7.3728 MHz), 8-N-1, FIFOs on,
+    // Interrupts must be disabled. 115200 baud (divisor 1 from 1.8432 MHz), 8-N-1, FIFOs on,
     // automatic RTS/CTS, receive interrupt on.
     Initialize()
     {
@@ -23,7 +23,7 @@ unit Serial
         STZ ZP.SerialInReadPointer
         LDA #0x80
         STA ZP.UARTLCR              // divisor latch
-        LDA #4
+        LDA #1
         STA ZP.UARTDATA
         STZ ZP.UARTIER
         LDA #0x03
