@@ -125,7 +125,7 @@ both GALs' equations and fuse maps, simulated at 14 MHz). Not built yet; the emu
 | W65C22S | VIA | GPIO, I2C (bit-banged), 1 ms timer, ROM switch. |
 | TL16C550CN | UART | 1.8432 MHz crystal (Reggie-16's): 115200 baud, FIFOs, automatic RTS/CTS. |
 | CompactFlash | Disk | 8-bit True IDE mode, 5 V, through a CF-to-IDE-44 adapter on a 2 mm 2 x 22 header. |
-| DS1813-5 | Reset supervisor | Also resets the card. |
+| DS1813-15 | Reset supervisor | Also resets the card. |
 
 No 24AA512: the file system moves to the card. The I2C header stays (RTC, OLED).
 
