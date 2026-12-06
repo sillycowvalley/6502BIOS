@@ -165,14 +165,14 @@ before the rise at 62.5 ns), so there is no race: these are fixed figures. No `F
 
 ## Design 1: ATF1504ASV-15 (TQFP-100)
 
-One chip: `HSBC2_CPLD.PLD`'s logic plus the bank register, the physical address PA13-PA18, the
+One chip, `Boards/HopperSBCv2/CPLD/HSBC2_V33.PLD`: `HSBC2_CPLD.PLD`'s logic plus the bank register, the physical address PA13-PA18, the
 flash's `/CE` and `/WE`. 64 I/O; the design uses about 44.
 
 | Signals | Count |
 |---------|------:|
 | In: PHI2 (GCLK1, pin 87), `/RES` (GCLR, pin 89: clears the bank register), VIA IRQB (OE1, 88), UART INTRPT (OE2/GCLK2, 90) | 4 |
 | In: RWB, A15-A3, D0-D6, ROMOFF | 22 |
-| Out: `/SLOW`, `/IOBLK`, `/RAMCE`, `/FLCE`, `/MWR`, `/FLWE`, `/MRD`, RDY, `/IORD`, `/IOWR`, `/VIACS`, `/IRQ`, PA13-PA18 | 18 |
+| Out: `/SLOW`, `/IOBLK`, `/RAMCE`, `/FLCE`, `/FLOE`, `/MWR`, `/FLWE`, `/MRD`, RDY, `/IORD`, `/IOWR`, `/VIACS`, `/IRQ`, PA13-PA18 | 19 |
 
 -15 timing (Atmel 1409J ATF1504ASV sheet): tPD1 15 ns, tPD2 12, tSU 11, tH 0, tCOP 9, tIN 2,
 tLAD 6, tOD1 3, tZX1 7, tXZ 6.
@@ -213,9 +213,11 @@ The same behaviour in about 14 small chips:
 
 | Part | Change |
 |------|--------|
-| BIOS | Built with `CPU_8MHZ` (exists). A "write BIOS to flash" command (new). Card detect (optional). |
-| Emulator | `HopperSbcV2` at 8 MHz (exists); the flash with its command sequence (new); wait counts if the glue changes. |
-| Tests | Benchmarks scale with the clock (about 0.57 of the 14 MHz figures); flash write tests (new). |
+| BIOS | Built with `CPU_8MHZ` for v2. At reset: write 6 to the bank register first. New calls: select a bank (keeps the number in a BIOS variable, since the register is write-only), and write the flash (sector erase, byte program, from RAM, with the window). A "flash the BIOS" command that writes a new image to flash `0x0E000`. Card detect on VIA PB6 (optional). Must still fit 8K. |
+| Interface | New system call IDs for the bank and flash calls; the window and the register address in `MemoryMap.asm`. |
+| Emulator | `HopperSbcV2`: 8 MHz, 512K RAM, 512K flash (SST39VF040 commands, 4K sectors, status by toggle bit), the window at `0xC000`, the register at `0xFFF0`-`0xFFF7` (writes, ROM off), boot reads from flash `0x0E000`, wait counts CF 4, UART 2, VIA 1, flash 1; the FT230XS as the host end of the UART (no change for the UART model); card detect on PB6. |
+| Tests | Emulator: banking (every page, normal bank 6, reset clears), flash (program, erase, protect, boot from flash), wait counts. BIOS: the bank and flash calls, flashing a new BIOS and rebooting. Benchmarks at 8 MHz (about 0.57 of the 14 MHz figures). |
+| IDE | Upload of a BIOS image to flash over the serial port (later). |
 | Applets | No change; about 43 % slower than at 14 MHz. |
 | TTLSim | TSOP-II-44 (RAM), TSOP-32 or PLCC-32 (flash; PLCC-32 is being added), SSOP-16 (FT230XS), SOT-223 (regulator), 3225 oscillator, a CF socket part, an SST39VF040 model; the CPLD model at 15 ns, or 74LVC timing for the discrete glue. |
 | Board | Re-captured from scratch: the 5 V capture work (being done now) only partly carries over. |
