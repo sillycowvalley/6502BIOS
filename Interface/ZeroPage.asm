@@ -218,7 +218,7 @@ unit ZP // ZeroPage.asm
     const byte CFSTATUS             = 0xE7;  // status (read)
     const byte CFCOMMAND            = 0xE7;  // command (write)
 
-    // TL16C550C UART at 0xE8-0xEF (1.8432 MHz crystal)
+    // TL16C550C UART at 0xE8-0xEF (7.3728 MHz crystal)
     const byte UARTDATA             = 0xE8;  // receive / transmit holding register; divisor low when LCR bit 7 is set
     const byte UARTIER              = 0xE9;  // interrupt enable; divisor high when LCR bit 7 is set
     const byte UARTFCR              = 0xEA;  // FIFO control (write)

@@ -11,13 +11,14 @@ check them against the PDFs before the design is frozen.
 | Decision | Choice |
 |----------|--------|
 | Disk | **CompactFlash**, 8-bit True IDE mode, 5 V |
-| UART | **TL16C550CN** |
+| UART | **TL16C550CFNR** (PLCC-44), 7.3728 MHz crystal |
+| Assembly | **JLCPCB, all SMD** but the ROM (ZIF socket) and the clock can (DIP socket) ([SmdBoard.md](SmdBoard.md)) |
 | I/O | Stays in **zero page** (`0xE0`-`0xFF`) |
 | ROM | **Copied to RAM at boot** |
 | I2C | Header kept (RTC, OLED); 24AA512 removed |
-| Glue logic | **GAL22V10D-7LP** (7.5 ns, DIP) |
+| Glue logic | **One ATF1502AS-7 CPLD** (7.5 ns, PLCC-44, JTAG): both GALs' equations in one chip ([SmdBoard.md](SmdBoard.md)) |
 | Clock | **14 MHz** (bring-up at 7-8 MHz); set by the SRAM alone, the ROM is only read by the copy at start-up |
-| RAM | **Two CY7C199-15** (32K x 8, 15 ns, DIP) |
+| RAM | **One AS7C1024B-12** (128K x 8, 12 ns, SOJ-32, A16 tied low) |
 | Clock in the BIOS | A `CPU_14MHZ` define (like `CPU_8MHZ`) first; measuring the clock at boot later (section 4) |
 | `FileLoad` | Added (section 5) |
 | File system | **Linked chain**: today's design extended (section 3) |
@@ -385,7 +386,7 @@ wait counts for 14 MHz are safe at 8 MHz too.
 | VIA timer 1 period (`Time.asm`) | 14,000 − 2 cycles = 1 ms |
 | I2C | One extra `NOP` in the SCL high time (0.6 us or more) |
 | CF busy timeouts | Counted in 1 ms ticks, so they need no clock setting |
-| UART divisor | 1 (115200 from the 1.8432 MHz crystal): not clock-dependent |
+| UART divisor | 4 (115200 from the 7.3728 MHz crystal): not clock-dependent |
 | Bring-up at 8 MHz | Build with `CPU_8MHZ` (or let the boot-time measurement set the timer) |
 
 **Alternative: measure the clock at boot.** The 16550 has a loopback mode. The BIOS sends one byte
@@ -504,11 +505,11 @@ Today 92% of a `CC.COM` load is spent in `EEPROM.asm`. After loading, EDIT's own
 | Supply | 5 V or 3.3 V | 5 V |
 | /RD, /WR strobe (min) | 40 ns *datasheet* | RD 125 ns, WR 100 ns *datasheet* |
 | Wait states at 8 / 14 MHz | 2 or 3 / 3 | 2 / 3-4 |
-| Clock input (max) | 16 MHz at 5 V *datasheet* | 1.8432 MHz is well within it |
+| Clock input (max) | 16 MHz at 5 V *datasheet* | 7.3728 MHz is well within it |
 | Auto RTS/CTS | **Yes** (MCR bit 5) *datasheet* | No |
 | FIFOs | 16 bytes each way | 16 bytes each way |
 
-- **Crystal**: 1.8432 MHz on XIN/XOUT (no oscillator can), Reggie-16's Würth 830003033B with its 15 pF load caps: 115200 baud (divisor 1), the fastest it can give.
+- **Crystal**: 7.3728 MHz on XIN/XOUT (no oscillator can), HC-49S-SMD (TAITIEN XJHCELNANF, LCSC C295094, 20 pF load, about 30 pF caps): 115200 baud with divisor 4. 1.8432 MHz has no stocked SMD crystal ([SmdBoard.md](SmdBoard.md)).
   Sharing one oscillator with the CPU saves no chip and forces a poor CPU clock.
 - **Interrupt**: active high; GAL 2 combines it with the VIA's into `/IRQ`.
 - **BIOS**: a `UART_16C550` define instead of `ACIA_6850`; new `Serial.asm` init (divisor, 8N1,

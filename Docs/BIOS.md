@@ -60,7 +60,7 @@ The reset code runs `CLD`, sets the stack and points `ZP.BIOSDISPATCH` at the di
    carries on and the board makes it read-only (about 19 ms at 14 MHz, 25 ms at 8 MHz);
 1. clears `FLAGS`, `LastError` and the command line, releases the I2C lines (v2: PB7 stays high);
 2. resets the serial port and the receive buffer: v1 the ACIA (57600 baud, 8-N-1, receive
-   interrupt); v2 the 16550 (divisor 1 = 115200 baud, 8-N-1, FIFOs, automatic RTS/CTS,
+   interrupt); v2 the 16550 (divisor 4 = 115200 baud from the 7.3728 MHz crystal, 8-N-1, FIFOs, automatic RTS/CTS,
    receive interrupt);
 3. starts VIA timer 1 in free-run mode (1 ms: 8000 cycles at 8 MHz, 14000 at 14 MHz) and clears the ticks;
 4. probes RAM (`0xC000`, then `0x8000`) to find the top: `0xE000`, `0xC000` or `0x8000` (always `0xE000` on v2);

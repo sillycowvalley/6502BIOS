@@ -1,0 +1,161 @@
+Name     HSBC2_CPLD;
+PartNo   HSBC2-C;
+Date     2026-12-06;
+Revision A;
+Designer Hopper SBC v2;
+Company  Hopper 6502;
+Assembly Hopper SBC v2 (Boards/HopperSBCv2/HopperSBCv2.md);
+Location U5;
+Device   f1502ispplcc44;
+
+/*  The whole glue logic of the Hopper SBC v2 in one ATF1502AS-7 (PLCC-44):
+ *  GAL 1 (address decode, HSBC2_DEC.PLD) and GAL 2 (wait counter, strobes,
+ *  HSBC2_STB.PLD) merged.  The equations are theirs, with two changes:
+ *
+ *  - One RAM.  The board has one 128K x 8 SRAM (AS7C1024B-12, A16 tied
+ *    low), so GAL 1's /RAMLO and /RAMHI become one /RAMCE: on everywhere
+ *    but the I/O block and ROM reads.
+ *  - /IOBLK, /ROMCE and /SLOW no longer cross between two chips.  They are
+ *    still output pins (/IOBLK goes to the UART, /ROMCE to the ROM, /SLOW
+ *    to the bus monitor H8); the counter uses them as internal terms.
+ *
+ *  THE RACE STAYS.  The CPLD's setup from an input pin through the array
+ *  to a register on GCLK1 is 6 ns (tSU, -7 grade).  The CPU's address is
+ *  valid 30 ns after PHI2 falls, so the counter needs PHI2 to rise at 36 ns
+ *  or later; at 14 MHz it rises at 35.7 ns.  A fast part counts the first
+ *  rise, a slow one waits for the next: W - 1 or W wait states, as with
+ *  two GALs.  Every count is safe either way.
+ *
+ *  COUNTER.  Q2..Q0 hold L in Gray code (1 001, 2 011, 3 010, 4 110,
+ *  5 111, 6 101, 7 100).  L = 0 between slow cycles.  The first PHI2 rise
+ *  counted loads S = 8 - W; each later rise adds one; L = 7 is DONE (RDY
+ *  released); the rise after DONE clears it.
+ *
+ *      W (FAST fitted)   CF 7, UART 3, VIA 2, ROM 3
+ *      W (FAST open)     CF 5, UART 3, VIA 2, ROM 2
+ *
+ *  STROBES, RDY, /IRQ: as GAL 2 (HSBC2_STB.PLD has the reasons).
+ *
+ *  PHI2D is PHI2 one array delay later (a buried node).  The fitter must
+ *  keep it and Q0-Q2 as nodes: check the fitter report (open issue in
+ *  HopperSBCv2.md).
+ *
+ *  Pins (ATF1502AS, 44-lead PLCC): dedicated inputs 1, 2, 43, 44; JTAG on
+ *  7 (TDI), 13 (TMS), 32 (TCK), 38 (TDO); VCC 3, 15, 23, 35; GND 10, 22,
+ *  30, 42.  Inputs on the A side (pins 4-21), outputs on the B side
+ *  (pins 24-41).  Pin 41 is spare.
+ */
+
+
+PIN 43 = PHI2;         /* GCLK1 */
+PIN  1 = !FAST;        /* INPUT/GCLR used as an input: jumper J1 fitted = low = the 14 MHz counts */
+PIN  2 = UARTINT;      /* INPUT/OE2/GCLK2 used as an input: the UART's INTRPT, active high */
+PIN 44 = !VIAIRQ;      /* INPUT/OE1 used as an input: the VIA's IRQB */
+
+PIN  4 = RWB;
+PIN  5 = A15;
+PIN  6 = A14;
+PIN  8 = A13;
+PIN  9 = A12;
+PIN 11 = A11;
+PIN 12 = A10;
+PIN 14 = A9;
+PIN 16 = A8;
+PIN 17 = A7;
+PIN 18 = A6;
+PIN 19 = A5;
+PIN 20 = A4;
+PIN 21 = A3;
+PIN 24 = ROMOFF;       /* VIA PB7, pulled down: ROM on at reset */
+
+PIN 25 = !SLOW;
+PIN 26 = !IOBLK;
+PIN 27 = !ROMCE;
+PIN 28 = RAMCE_N;      /* the /RAMCE pin, written active high: high = RAM off */
+PIN 29 = !MWR;
+PIN 31 = !MRD;
+PIN 33 = RDY;
+PIN 34 = !IORD;
+PIN 36 = !IOWR;
+PIN 37 = !ROMOE;
+PIN 39 = !VIACS;
+PIN 40 = !IRQ;
+
+PINNODE = Q0;
+PINNODE = Q1;
+PINNODE = Q2;
+PINNODE = PHI2D;
+
+/* Decode (GAL 1) */
+
+io_t  = !A15 & !A14 & !A13 & !A12 & !A11 & !A10 & !A9 & !A8 & A7 & A6 & A5;
+rom_t = A15 & A14 & A13 & !ROMOFF & RWB;
+
+IOBLK   = io_t;
+ROMCE   = rom_t;
+RAMCE_N = io_t # rom_t;
+MWR     = PHI2 & !RWB & !A15
+        # PHI2 & !RWB & !A14
+        # PHI2 & !RWB & !A13
+        # PHI2 & !RWB & !ROMOFF;
+MRD     = RWB;
+SLOW    = io_t # rom_t;
+
+/* Wait counter and strobes (GAL 2) */
+
+cf  = io_t & !A4 & !A3;
+ua  = io_t & !A4 &  A3;
+via = io_t &  A4;
+rom = rom_t;
+z   = !Q2 & !Q1 & !Q0;
+
+Q0.d = SLOW & !Q2 & !Q1 & Q0
+     # SLOW & Q2 & Q1
+     # SLOW & z & cf & FAST
+     # SLOW & z & ua
+     # SLOW & z & via
+     # SLOW & z & rom;
+Q1.d = SLOW & !Q2 & Q0
+     # SLOW & Q1 & !Q0
+     # SLOW & z & cf & !FAST
+     # SLOW & z & ua
+     # SLOW & z & rom & FAST;
+Q2.d = SLOW & Q1 & !Q0
+     # SLOW & Q2 & Q0
+     # SLOW & z & ua
+     # SLOW & z & via
+     # SLOW & z & rom;
+Q0.ck = PHI2;
+Q1.ck = PHI2;
+Q2.ck = PHI2;
+
+PHI2D = PHI2;
+
+RDY    = Q2 & !Q1 & !Q0;
+RDY.oe = SLOW;
+
+IORD = cf & FAST & RWB & Q1
+     # cf & FAST & RWB & Q2 & Q0
+     # cf & FAST & RWB & Q2 & PHI2D
+     # cf & FAST & RWB & Q2 & PHI2
+     # cf & !FAST & RWB & Q2 & Q1
+     # cf & !FAST & RWB & Q2 & Q0
+     # cf & !FAST & RWB & Q2 & PHI2D
+     # cf & !FAST & RWB & Q2 & PHI2
+     # ua & RWB & Q2 & !Q1 & Q0
+     # ua & RWB & Q2 & !Q1 & PHI2D
+     # ua & RWB & Q2 & !Q1 & PHI2;
+
+IOWR = cf & FAST & !RWB & Q1
+     # cf & FAST & !RWB & Q2 & Q0
+     # cf & !FAST & !RWB & Q2 & Q1
+     # cf & !FAST & !RWB & Q2 & Q0
+     # ua & !RWB & Q2 & !Q1 & Q0;
+
+ROMOE = rom & !Q2 # rom & Q1 # rom & Q0 # rom & PHI2;
+
+VIACS = via & Q2 & !Q1 & Q0
+      # via & Q2 & !Q1 & PHI2D
+      # via & Q2 & !Q1 & PHI2;
+
+IRQ = VIAIRQ # UARTINT;

@@ -111,21 +111,22 @@ GND and +5V pins for peripherals; keep the total within the USB limit.
 
 The next board, decided in [NextBoard.md](Research/NextBoard.md) (the design, its timing and the
 reasons) and captured in [Boards/HopperSBCv2](../Boards/HopperSBCv2/HopperSBCv2.md) (the schematic,
-both GALs' equations and fuse maps, simulated at 14 MHz). Not built yet; the emulator's
+the glue logic's equations, simulated at 14 MHz). Assembled by JLCPCB: every chip SMD but the
+ROM and the clock can, which sit in sockets ([SmdBoard.md](Research/SmdBoard.md)). Not built yet; the emulator's
 `HopperSbcV2` models it, wait states and all, and the BIOS built with `UART_16C550` runs on it.
 
 ## Chips
 
 | Part | Function | Notes |
 |------|----------|-------|
-| W65C02S6TPG-14 | CPU | 14 MHz; 8 MHz with the bring-up oscillator. |
-| 2 x CY7C199-15 (32K, 15 ns) | SRAM | `0x0000`-`0x7FFF` and `0x8000`-`0xFFFF`: no wait states at 14 MHz. |
-| AT28C64B-15 (8K) | ROM | At `0xE000`, copied to RAM at reset; `/WE` tied high. |
-| 2 x GAL22V10D-7LP | Glue | GAL 1 decodes; GAL 2 makes the strobes, wait states (RDY) and the combined IRQ. |
-| W65C22S | VIA | GPIO, I2C (bit-banged), 1 ms timer, ROM switch. |
-| TL16C550CN | UART | 1.8432 MHz crystal (Reggie-16's): 115200 baud, FIFOs, automatic RTS/CTS. |
+| W65C02S6TPLG-14 (PLCC-44) | CPU | 14 MHz; 8 MHz with the bring-up oscillator. |
+| AS7C1024B-12 (128K, 12 ns, SOJ-32) | SRAM | `0x0000`-`0xFFFF` (A16 tied low): no wait states at 14 MHz. |
+| AT28C64B-15 (8K, DIP-28 in a ZIF socket) | ROM | At `0xE000`, copied to RAM at reset; `/WE` tied high. |
+| ATF1502AS-7 (CPLD, PLCC-44) | Glue | Decode, strobes, wait states (RDY) and the combined IRQ; programmed on the board through JTAG. |
+| W65C22S6TPLG-14 (PLCC-44) | VIA | GPIO, I2C (bit-banged), 1 ms timer, ROM switch. |
+| TL16C550CFNR (PLCC-44) | UART | 7.3728 MHz crystal: 115200 baud (divisor 4), FIFOs, automatic RTS/CTS. |
 | CompactFlash | Disk | 8-bit True IDE mode, 5 V, through a CF-to-IDE-44 adapter on a 2 mm 2 x 22 header. |
-| DS1813-15 | Reset supervisor | Also resets the card. |
+| DS1813R-15 (SOT-23) | Reset supervisor | Also resets the card. |
 
 No 24AA512: the file system moves to the card. The I2C header stays (RTC, OLED).
 
@@ -144,7 +145,7 @@ No 24AA512: the file system moves to the card. The I2C header stays (RTC, OLED).
 
 At reset VIA PB7 is an input and a 10k pull-down holds it low: the ROM is read at `0xE000`. The
 BIOS copies `0xE000`-`0xFFFF` onto itself (reads come from the ROM, writes go to the RAM
-underneath), then drives PB7 high: the RAM copy carries on, and GAL 1 blocks writes to it. The
+underneath), then drives PB7 high: the RAM copy carries on, and the CPLD blocks writes to it. The
 reset button brings the ROM back.
 
 ## Clock and wait states
@@ -152,10 +153,10 @@ reset button brings the ROM back.
 A socketed oscillator: 14 MHz for use, 8 MHz for bring-up. A jumper can take the clock from the
 Teensy adapter instead (a 2-pin header, squared by a socketed 74AHCT14 fitted only for that), down
 to single steps. A 1 x 40 header carries the whole CPU bus and the wait-state strobes for
-monitoring ([HopperSBCv2.md](../Boards/HopperSBCv2/HopperSBCv2.md), Bus monitor). GAL 2 holds RDY low for slow devices
-(the `FAST` jumper selects the 14 MHz counts, which are also safe at 8 MHz). At 14 MHz the decode
-reaches GAL 2 about when PHI2 first rises, so each device gets one of two counts depending on the
-GAL's speed; at 8 MHz the lower one, except for a slow cycle right after another (back to back),
+monitoring ([HopperSBCv2.md](../Boards/HopperSBCv2/HopperSBCv2.md), Bus monitor). The CPLD holds RDY low for slow devices
+(the `FAST` jumper selects the 14 MHz counts, which are also safe at 8 MHz). At 14 MHz the address
+reaches the CPLD's counter about when PHI2 first rises, so each device gets one of two counts depending on the
+part's speed; at 8 MHz the lower one, except for a slow cycle right after another (back to back),
 which always gets the higher one. Both are safe ([HopperSBCv2.md](../Boards/HopperSBCv2/HopperSBCv2.md), Wait states):
 
 | Device | Waits at 14 MHz (`FAST` fitted) | Waits at 8 MHz (`FAST` open) |
@@ -171,9 +172,9 @@ A v2 BIOS is built with `CPU_14MHZ` (or `CPU_8MHZ` for bring-up), `W65C22_VIA` a
 
 ## Serial port
 
-115200 baud, 8N1 (divisor 1 from the 1.8432 MHz crystal, so 115200 is the fastest it can go), RTS/CTS flow control by the 16550
+115200 baud, 8N1 (divisor 4 from the 7.3728 MHz crystal; divisors 2 and 1 would give 230400 and 460800), RTS/CTS flow control by the 16550
 itself (MCR bit 5), XON/XOFF kept as an option. Same FTDI header as v1. The UART's interrupt is
-active high; GAL 2 combines it with the VIA's into `/IRQ`.
+active high; the CPLD combines it with the VIA's into `/IRQ`.
 
 ## GPIO
 
@@ -194,4 +195,4 @@ data pins are not connected. There is no fuse on the socket's input.
 
 ## Open issues
 
-- Timing figures and the GAL equations need a breadboard test (see NextBoard.md).
+- Timing figures and the CPLD equations need a bench test (see NextBoard.md).

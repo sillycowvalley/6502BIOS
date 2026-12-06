@@ -28,8 +28,8 @@ namespace Hopper6502.Emu;
 /// </summary>
 public sealed class Uart16C550 : ISerialPort
 {
-    /// <summary>The v2 board's UART crystal: 115200 baud with divisor 1.</summary>
-    public const long CrystalHz = 1_843_200;
+    /// <summary>The v2 board's UART crystal (7.3728 MHz): 115200 baud with divisor 4.</summary>
+    public const long CrystalHz = 7_372_800;
 
     /// <summary>Bytes each FIFO holds.</summary>
     public const int FifoDepth = 16;

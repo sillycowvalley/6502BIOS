@@ -2,7 +2,9 @@
 
 Research for a v2 board that JLCPCB assembles completely: every chip SMD where a stocked part
 exists, through-hole parts (headers, sockets, USB-B) soldered by JLC too. The board as captured
-today is [HopperSBCv2.md](../../Boards/HopperSBCv2/HopperSBCv2.md). Nothing here is decided yet.
+today is [HopperSBCv2.md](../../Boards/HopperSBCv2/HopperSBCv2.md).
+
+**Decided (Michael):** Option A, with the 7.3728 MHz UART crystal.
 
 **Stock and prices** are snapshots from search results (late 2026 or earlier). LCSC refuses
 automated reads and JLC's pages hide stock, so none were read live. Check each in JLC's
@@ -83,10 +85,10 @@ caps go from 15 pF to about 27-33 pF (C0G, Basic).
 |---|---|
 | **Chips** | **8**: W65C02S, AS7C1024B-12 (SOJ-32), ATF1502AS-7 (PLCC-44), W65C22S, TL16C550CFNR, DS1813R-15, ROM (socketed DIP), clock can (socketed DIP); 74AHCT14 SOIC-14 for the external clock |
 | **Timing** | CPLD 7.5 ns = GAL 7.5 ns, so the 14 MHz checks hold. RAM 12 ns: read through the select 30 + 7.5 + 12 + 10 = 59.5 ns of 71.4 (11.9 ns spare, was 8.9) |
-| **Wait states** | `/SLOW` no longer crosses between two chips. The first-rise race may go, which would make every slow device's count the lower figure. Measured after capture, not guessed |
+| **Wait states** | Unchanged: W - 1 or W. The CPLD's setup from a pin through the array to a register is 6 ns (tSU, -7), so the counter needs PHI2's rise at 36 ns or later; it comes at 35.7 ns. The first-rise race stays |
 | **New** | CPLD equations (GAL 1 + GAL 2 merged; `/RAMLO` and `/RAMHI` become one select); a JTAG header |
 | **BIOS** | Unchanged, except the UART divisor if the crystal changes |
-| **Emulator, tests** | `HopperSbcV2` wait counts and the boot cycle counts (402,167 at 14 MHz) re-measured if the race goes |
+| **Emulator, tests** | Wait counts unchanged; the UART crystal changes the divisor only (done) |
 | **TTLSim needs** | **PLCC-44** package (CPU, VIA, UART, CPLD), **SOJ-32** (RAM), and an **ATF1502AS model** (fitter-level, or the same equations as two GAL blocks) |
 | **Tools** | WinCUPL + Atmel fitter (free, Windows); ATDH1150USB cable (Microchip, about $90) |
 
@@ -127,6 +129,28 @@ $20 per part type plus at most $0.17 per chip. The board is 160 x 155 mm, two la
 Chip prices: CPU $15.90 (Mouser), VIA about $12 (estimate: not found), CPLD about $8, RAM
 $6.93 (A) or 2 x $1.78 (B), UART $5.08, DS1813R about $2.
 
+## The CPLD (U5)
+
+`Boards/HopperSBCv2/CPLD/HSBC2_CPLD.PLD`: GAL 1 and GAL 2's equations in one ATF1502AS-7, with
+`/RAMLO` and `/RAMHI` made one `/RAMCE`. Pins (44-lead PLCC, from Microchip's ATF1502AS(L) sheet):
+
+| Pins | Use |
+|------|-----|
+| 43 (GCLK1) | PHI2 |
+| 1, 2, 44 (dedicated inputs) | `/FAST` (J1), UART `INTRPT`, VIA `IRQB` |
+| 4-21 (A side) | RWB, A15-A3 |
+| 24 | ROMOFF (PB7) |
+| 25-40 (B side) | `/SLOW`, `/IOBLK`, `/ROMCE`, `/RAMCE`, `/MWR`, `/MRD`, RDY, `/IORD`, `/IOWR`, `/ROMOE`, `/VIACS`, `/IRQ` |
+| 7, 13, 32, 38 | JTAG TDI, TMS, TCK, TDO, to a 2 x 5 header (Atmel layout) |
+| 3, 15, 23, 35 / 10, 22, 30, 42 | VCC / GND |
+| 41 | spare |
+
+-7 timing (sheet): tPD1 7.5 ns (as the GALs), tSU 6 ns, tCOP 4.5 ns, tH 0.
+
+**To program it (Windows, GUI):** WinCUPL compiles the `.PLD` with the Atmel fitter (fit1502)
+into a `.jed`; Microchip's ATMISP turns it into a JTAG chain file and programs the board through
+an ATDH1150USB cable on the JTAG header, with the board powered.
+
 ## Open issues
 
 1. **Live stock.** Every figure above is a snapshot. Closes when the BOM is loaded into JLC's
@@ -135,5 +159,7 @@ $6.93 (A) or 2 x $1.78 (B), UART $5.08, DS1813R about $2.
    quote lists it.
 3. **ST16C550 flow control.** It is thought to lack the TL16C550C's automatic RTS/CTS. Closes
    when its datasheet is read; until then only the TL16C550 parts are recommended.
-4. **TTLSim packages.** PLCC-44 and SOJ-32 are missing (TTLSim has SOIC-14/16/20, SOJ-28, 0805);
-   Option A also needs an ATF1502AS model.
+4. **TTLSim parts.** PLCC-44, SOJ-32, an ATF1502AS model and an AS7C1024B model are missing
+   (TTLSim has SOIC-14/16/20, SOJ-28, 0805). Asked for; the capture waits on them.
+5. **Fitter nodes.** The Atmel fitter must keep PHI2D and Q0-Q2 as nodes (PHI2D = PHI2 must not
+   collapse to PHI2). Closes when the fitter report shows them.

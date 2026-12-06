@@ -4,8 +4,13 @@ The next Hopper 6502 single-board computer, captured in TTLSim (`HopperSBCv2.ttl
 TTLSim's schematic guidelines. The design and its reasons are in
 [NextBoard.md](../../Docs/Research/NextBoard.md); this document is the board as captured.
 
-**Status:** captured and simulated; booted in TTLSim at 14 MHz and 8 MHz; laid out
-([Layout](#layout)). Next step: Michael routes it in EasyEDA.
+**Status:** the capture below (DIP parts, two GALs) is captured, simulated and laid out. It is
+being changed to the **SMD build JLCPCB assembles** ([SmdBoard.md](../../Docs/Research/SmdBoard.md),
+Michael's Option A): one ATF1502AS-7 CPLD for both GALs (`CPLD/HSBC2_CPLD.PLD`), one
+AS7C1024B-12 128K SRAM for the two CY7C199s, the CPU, VIA and UART in PLCC-44, a DS1813R-15
+(SOT-23), SMD passives, and a **7.3728 MHz** UART crystal (divisor 4; the BIOS and emulator
+already use it). The ROM (ZIF-28) and the clock can (DIP) stay socketed. The re-capture waits on
+TTLSim's PLCC-44, SOJ-32, ATF1502AS and AS7C1024B parts (open issue 12).
 
 ## At a glance
 
@@ -76,7 +81,7 @@ flowchart LR
 | R14 | 10k | `EXTCLK` pull-down, so U10's input never floats |
 | U10 | 74AHCT14, socketed, **fitted only for an external clock** | Squares `EXTCLK`: two gates in series (`EXTCLKB` to J3 pin 3); spare inputs to GND |
 | C15 | 100 nF | U10's decoupling |
-| Y1 | 1.8432 MHz crystal (Würth 830003033B, as Reggie-16), C12/C13 15 pF C0G | UART clock: divisor 1 = 115200, the fastest it gives. CL is 30 pF, so 15 pF caps run it a few tens of ppm fast, as on Reggie: harmless for serial |
+| Y1 | 1.8432 MHz crystal (Würth 830003033B, as Reggie-16), C12/C13 15 pF C0G; **the SMD build: 7.3728 MHz HC-49S-SMD (LCSC C295094), divisor 4** | UART clock: 115200 baud |
 | SW1 | Push button | Reset (on the DS1813's `/RST`) |
 | SW2 | Push button, R5 10k, C14 100 nF | NMI |
 | SW3 | Push button, R13 10k pull-up | User, on PA1: low while pressed. HopperBASIC skips `AUTOEXEC` when it is held at boot (as v1) |
@@ -432,6 +437,10 @@ jumpers' ends), to TTLSim's `PCB_LAYOUT_GUIDELINES.md`.
 <!-- 10 retired -->
 
 <!-- 11 retired -->
+
+12. **SMD re-capture.** The capture is still the DIP build with two GALs and a 1.8432 MHz
+    crystal, so it disagrees with the BIOS and emulator on the UART crystal. Closes when the
+    capture carries the SMD parts and re-simulates to this document's figures.
 
 ## Files
 
