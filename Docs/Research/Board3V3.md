@@ -1,7 +1,12 @@
 # Hopper SBC at 3.3 V
 
 Research for a 3.3 V version of the v2 board, all SMD, assembled by JLCPCB, set against the 5 V
-SMD board Michael chose ([SmdBoard.md](SmdBoard.md), Option A). Nothing here is decided.
+SMD board ([SmdBoard.md](SmdBoard.md), Option A).
+
+**Decided (Michael):** the 3.3 V board, 8 MHz. Banking with an 8K window over the 512K RAM, the
+flash banked too. **Two designs captured:** one with an ATF1504ASV-15 CPLD (TQFP-100), one with
+discrete 74LVC chips. The bus monitor stays, as a 2 x 20 header. Teensy parts dropped. USB (FT230XS)
+for power and serial. CF socket on the board.
 
 Stock and prices are search snapshots: check them in JLC's BOM Tool before ordering. CPU, VIA and
 UART timing are read from WDC's and TI's datasheets.
@@ -50,7 +55,7 @@ leaves 60 ns for the decode: anything works. The tight ones:
 | VIA | W65C22S6TPLG-14 | same chip at 3.3 V | none (Global Sourcing) | PLCC-44 | |
 | RAM | AS7C1024B-12 (5 V, 128K) | **IS61WV5128EDBLL-10TLI** (512K, 10 ns) | C1349067 | TSOP-II-44 | 44, $3.41 |
 | ROM | AT28C64B in a ZIF-28 | **SST39VF040-70** flash (512K), written by the BIOS | C633806 (TSOP-32), C632853 (PLCC-32) | TSOP-32 / PLCC-32 | 22, $3.02 |
-| Glue | ATF1502AS-7 | **ATF1502ASV-15**, or ~9 x 74LVC | C219971 (TQFP-44) | TQFP-44 | **0 at LCSC** (PLCC at other distributors) |
+| Glue | ATF1502AS-7 | **ATF1504ASV-15** (TQFP-100, banking), or ~14 x 74LVC | C1521110 | TQFP-100 | **0 at LCSC**; DigiKey 281 (Global Sourcing) |
 | UART | TL16C550CFNR | same chip (runs at 3.3 V) | C2653186 | PLCC-44 | 19, $5.08 |
 | USB serial | FTDI cable on a header | **FT230XS** on the USB socket | C69082 | SSOP-16 | 3,166+, $2.95 |
 | Power | 5 V from FTDI or USB-B | USB 5 V to an **AMS1117-3.3** | C6186 (**Basic**) | SOT-223 | plenty |
@@ -117,6 +122,78 @@ About **9 chips**, all SOIC/TSSOP, all stocked. The decode to `/IOBLK` is 3 gate
 | TTLSim | the CPLD model being built now (15 ns timing) | TTLSim's own 74-series models |
 | Stock | ATF1502ASV: 0 at LCSC (the ATF1504ASV-15, C614063, in stock at $7.91, same pins) | plenty |
 | Wait counts | as today at 8 MHz | fixed by the wiring |
+
+## Banking (both designs)
+
+Proposed; the window place and the register address are Michael's to confirm.
+
+| CPU address | What it reaches |
+|-------------|-----------------|
+| `0x0000`-`0xBFFF` | RAM pages 0-5, as today (I/O at `0x00E0`-`0x00FF`) |
+| `0xC000`-`0xDFFF` | **The window**: the page the bank register names |
+| `0xE000`-`0xFFFF` | Flash at reset (reads, ROMOFF low); the BIOS's RAM copy (page 7) after |
+
+**Bank register:** 7 bits, write-only. Bit 6 = 0: RAM page 0-63 (512K). Bit 6 = 1: flash page
+0-63 (512K). Value 6 is "normal": the window shows the RAM that is there today, so a program that
+never banks sees the same 64K as now.
+
+- **Address (proposed): a write to `0xFFF0`-`0xFFF7` while ROMOFF is high.** Writes there are
+  thrown away today (the BIOS copy is write-protected), so it costs no address and no RAM. The I/O
+  block `0xE0`-`0xFF` has no free address (CF 8, UART 8, VIA 16). Reads of `0xFFF0`-`0xFFF7` still
+  return the BIOS copy; the BIOS keeps the bank number in a variable.
+- **Reset** clears it to 0; the BIOS writes 6 before anything uses the window.
+- **The physical address** is 19 bits, PA0-PA18: PA0-PA12 = A0-A12; PA13-PA18 = the bank register
+  inside the window, else A13-A15 with PA16-PA18 low. The RAM and the flash share it.
+- **Boot:** with ROMOFF low, reads of `0xE000`-`0xFFFF` come from the flash at its `0x0E000`
+  (PA = `0x0E000`-`0x0FFFF`): the BIOS image sits there. The other 504K of flash is free (a ROM
+  disk, spare BIOS images).
+- **Flash writes:** a write into the window with bit 6 set pulses the flash's `/WE`. The BIOS
+  sends SST's command sequence (`0x5555`, `0x2AAA` = pages 2 and 1 of the flash) from RAM.
+
+**Wait states at 8 MHz** (both designs aim at the same, so one emulator fits both):
+
+| Device | Waits |
+|--------|------:|
+| RAM, any page | 0 |
+| VIA | 1 |
+| UART | 2 |
+| Flash (boot copy, window reads) | 1 |
+| CF (PIO mode 0) | 4 |
+
+With the CPLD the counter always sees the first PHI2 rise (address at 40 ns + tSU 11 ns = 51 ns,
+before the rise at 62.5 ns), so there is no race: these are fixed figures. No `FAST` jumper.
+
+## Design 1: ATF1504ASV-15 (TQFP-100)
+
+One chip: `HSBC2_CPLD.PLD`'s logic plus the bank register, the physical address PA13-PA18, the
+flash's `/CE` and `/WE`. 64 I/O; the design uses about 44.
+
+| Signals | Count |
+|---------|------:|
+| In: PHI2 (GCLK1, pin 87), `/RES` (GCLR, pin 89: clears the bank register), VIA IRQB (OE1, 88), UART INTRPT (OE2/GCLK2, 90) | 4 |
+| In: RWB, A15-A3, D0-D6, ROMOFF | 22 |
+| Out: `/SLOW`, `/IOBLK`, `/RAMCE`, `/FLCE`, `/MWR`, `/FLWE`, `/MRD`, RDY, `/IORD`, `/IOWR`, `/VIACS`, `/IRQ`, PA13-PA18 | 18 |
+
+-15 timing (Atmel 1409J ATF1504ASV sheet): tPD1 15 ns, tPD2 12, tSU 11, tH 0, tCOP 9, tIN 2,
+tLAD 6, tOD1 3, tZX1 7, tXZ 6.
+
+**Stock:** ATF1504ASV-15AU100 (LCSC C1521110) is **out of stock at LCSC**. DigiKey had 281:
+JLC's Global Sourcing buys it there ($20 for the part type).
+
+## Design 2: discrete 74LVC
+
+The same behaviour in about 14 small chips:
+
+| Chip | Job |
+|------|-----|
+| 74LVC138 x 3 | page 0 (A15-A11 low); `/IOBLK` (with A10-A8 low, A7-A5 high); the window and the top 8K (A15-A13) |
+| 74LVC1G332 | A10 or A9 or A8 |
+| 74LVC273 | the bank register (8 D flip-flops, `/MR` on `/RES`), clocked at the end of a write to `0xFFF0`-`0xFFF7` |
+| 74HC30 | A12-A5 all high, for the register's address (the write has the whole cycle, so HC is fast enough) |
+| 74LVC157 x 2 | PA13-PA18: A13-A15 and 0 outside the window, the register inside |
+| 74LVC161 | the wait counter: counts PHI2 rises while `/SLOW` is low, loads 0 when done (a fresh count for back-to-back flash reads) |
+| 74LVC00, 74LVC08, 74LVC32, 74LVC04 | selects, write protect, flash `/WE`, strobes, `/IRQ`, DONE |
+| 74LVC1G07 | RDY, open drain (the pull-up holds it high, so WAI still works) |
 
 ## Cost of 5 assembled boards (estimate)
 
