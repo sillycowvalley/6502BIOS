@@ -281,7 +281,8 @@ cycle; the CPU samples at the fall that ends it and needs tDSR 15 ns before it):
 
 | Device | Path | Hand | Capture |
 |---|---|---:|---:|
-| RAM, CPLD board | tADS 40 + CPLD tPD 15 + RAM tAA/tACE 10 = 65; needed by 152 | +87 | +76.7 |
+| RAM, CPLD board | tADS 40 + CPLD tPD 15 + RAM tAA/tACE 10 = 65; needed by 152 | +87 | above +76.7 (the row below is the least) |
+| RAM, CPLD board, the read after ROMOFF switches (once, at boot) | VIA PB7 50 after the fall (TTLSim's figure) + CPLD 15 + RAM 10 = 75 | +77 | +76.7 |
 | RAM, 74LVC board | tADS 40 + 1G332 6 + '138 5.8 + '04 4.5 + LV21 12 + '04 4.5 + '10 5 + RAM 10 = 88 | +64 | +64.8 |
 | Bank register (`0xDF`), CPLD | driven from PHI2's rise (rev D): 83 + CPLD tPD 15 = 98 | +54 | +50.8 |
 | Bank register, 74LVC | tADS 40 + 1G332 6 + '138 5.8 + '04 4.5 + LV21 12 + '00 4.3 + '244 enable 7.6 = 80 | +72 | +70.6 |
