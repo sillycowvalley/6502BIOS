@@ -64,11 +64,17 @@ leaves 102 ns for the decode: anything works. The others:
 | USB serial | FTDI cable on a header | **FT245RL** parallel FIFO on the USB socket (FT240XS the alternate) | C12633 (FT240XS: C2651872) | SSOP-28 (SSOP-24) | ~1,200-1,500, $3.4-5.9 |
 | Power | 5 V from FTDI or USB-B | USB 5 V to an **AMS1117-3.3** | C6186 (**Basic**) | SOT-223 | plenty |
 | Reset | DS1813R-15 | **DS1818R-10** (3.3 V, push button, 150 ms) | C143297 | SOT-23 | ~1,200, $1.20 |
-| Clock | DIP socket, 14 MHz can | **6 MHz 3.3 V SMD oscillator**, soldered | to choose (open issue) | 3225 | |
+| Clock | DIP socket, 14 MHz can | **YXC OT32256MJBA4SL**: 6 MHz, 1.8-3.3 V, CMOS out, ±20 ppm, soldered | C2831399 (Extended: no 6 MHz 3225 is Basic or Preferred) | SMD3225-4P | 3,053, $0.52 |
 | UART crystal | 7.3728 MHz | **gone** | | | |
 | CF | IDE-44 header + adapter | **gone**: files in the flash; a 2 x 8 expansion header instead | | 2.54 mm | Basic |
 | External clock | H12, J3, 74AHCT14 | **gone** (Teensy dropped) | | | |
 | Passives, LEDs | 0805 | 0805 | Basic | | |
+
+**The clock** drives the W65C02S's PHI0 directly. Its CMOS output swings rail to rail, so it meets
+the CPU's input high of 0.7 VDD. At 6 MHz even a 45 / 55 duty gives each phase 75 ns, over
+tPWH 62 and tPWL 63, and ±20 ppm does not matter to timing. Pin 1 (enable) is tied high, as in the
+captures. Other in-stock fits at JLCPCB, also Extended: SCTF SX3M6.000B10F20TNN (C7431330, 1,594,
+$0.34) and YXC OT2EL89CJI-111YLC-6M (C7434923, 1,470, $0.46).
 
 ### Why the FT245RL (USB FIFO)
 
@@ -347,7 +353,7 @@ v3 is its own board everywhere; v1 and v2 are unchanged.
 1. **Speed.** 6 MHz (Michael's choice), under WDC's 8 MHz rating at 3.3 V.
 2. **ATF1502ASV stock** is 0 at LCSC; the ATF1504ASV-15 has the same pins and runs the same file.
 3. **TL866II and the SST39VF040** in PLCC-32: not confirmed in XGPro's device list.
-4. **Live stock** for every line, and a 6 MHz 3.3 V oscillator in 3225 to pick at LCSC (the 8 MHz one was C1669936).
+4. **Live stock** for every line.
 5. **The 74LVC board's counter.** No 74LVC161 is stocked; the CD74AC161 is 21 ns at 3.3 V. At
    6 MHz that still leaves RDY 22.6 ns of set-up and flash reads keep their 1 wait.
 6. **Faster waits.** At 6 MHz the VIA and flash reads would fit in 0 waits. They stay at 1 (one
