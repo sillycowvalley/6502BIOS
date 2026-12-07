@@ -3965,60 +3965,6 @@
       },
       {
         "type": "netlabel",
-        "id": "d6cfcdf81805498cb097e622c5a596b5",
-        "label": "VPB",
-        "position": {
-          "x": 13,
-          "y": -14
-        },
-        "rotation": 0,
-        "layer": 0,
-        "frequencyHz": null,
-        "dutyCycle": null,
-        "startHigh": null,
-        "designator": null,
-        "width": 1,
-        "height": null,
-        "filled": null,
-        "fillColor": null,
-        "borderColor": null,
-        "startBit": 0,
-        "mirrored": true,
-        "color": "Yellow",
-        "fontSize": null,
-        "textColor": null,
-        "program": null,
-        "pinMap": null
-      },
-      {
-        "type": "netlabel",
-        "id": "77c84fbc39084337900405fec573d7df",
-        "label": "MLB",
-        "position": {
-          "x": 13,
-          "y": -6
-        },
-        "rotation": 0,
-        "layer": 0,
-        "frequencyHz": null,
-        "dutyCycle": null,
-        "startHigh": null,
-        "designator": null,
-        "width": 1,
-        "height": null,
-        "filled": null,
-        "fillColor": null,
-        "borderColor": null,
-        "startBit": 0,
-        "mirrored": true,
-        "color": "Yellow",
-        "fontSize": null,
-        "textColor": null,
-        "program": null,
-        "pinMap": null
-      },
-      {
-        "type": "netlabel",
         "id": "84372a586c5d4cc5bf2337d16c290461",
         "label": "RDY",
         "position": {
@@ -22269,34 +22215,6 @@
         },
         "b": {
           "itemId": "0314668881c74ebbb60629c5710c49b5",
-          "pinNumber": 1,
-          "external": false
-        },
-        "color": "Yellow"
-      },
-      {
-        "id": "98a242d0adc7448db4d5730b41965e57",
-        "a": {
-          "itemId": "49c6edf5a86940048423b8fecf3f669d",
-          "pinNumber": 1,
-          "external": false
-        },
-        "b": {
-          "itemId": "d6cfcdf81805498cb097e622c5a596b5",
-          "pinNumber": 1,
-          "external": false
-        },
-        "color": "Yellow"
-      },
-      {
-        "id": "bd71a20ec1b245ea8c6050f528bee420",
-        "a": {
-          "itemId": "49c6edf5a86940048423b8fecf3f669d",
-          "pinNumber": 5,
-          "external": false
-        },
-        "b": {
-          "itemId": "77c84fbc39084337900405fec573d7df",
           "pinNumber": 1,
           "external": false
         },
