@@ -1,6 +1,6 @@
 # Hopper SBC v3 (3.3 V)
 
-The **Hopper 6502 SBC v3**: a 3.3 V board, all SMD, assembled by JLCPCB. It is a new board beside
+The **Hopper 6502 SBC v3**: a 3.3 V board, SMD assembled by JLCPCB, the CPU and VIA pressed into through-hole PLCC-44 sockets. It is a new board beside
 v2 (the 5 V DIP board, ordered, [HopperSBCv2.md](../../Boards/HopperSBCv2/HopperSBCv2.md)), which
 stays as it is. Its glue is in `Boards/HopperSBCv3`. Set against the 5 V SMD idea
 ([SmdBoard.md](SmdBoard.md), Option A, superseded by this).
@@ -54,8 +54,8 @@ leaves 102 ns for the decode: anything works. The others:
 
 | Job | 5 V board (Option A) | 3.3 V board | LCSC | Package | Stock / price (snapshot) |
 |-----|----------------------|-------------|------|---------|--------------------------|
-| CPU | W65C02S6TPLG-14 | same chip at 3.3 V | none (Global Sourcing) | PLCC-44 | Mouser, $15.90 |
-| VIA | W65C22S6TPLG-14 | same chip at 3.3 V | none (Global Sourcing) | PLCC-44 | |
+| CPU | W65C02S6TPLG-14 | same chip at 3.3 V, in a TH socket | socket C72255 | PLCC-44 | Mouser, $15.90 |
+| VIA | W65C22S6TPLG-14 | same chip at 3.3 V, in a TH socket | socket C72255 | PLCC-44 | |
 | RAM | AS7C1024B-12 (5 V, 128K) | **IS61WV5128EDBLL-10TLI** (512K, 10 ns) | C1349067 | TSOP-II-44 | 44, $3.41 |
 | ROM | AT28C64B in a ZIF-28 | **SST39VF040-70** flash (512K), written by the BIOS | C633806 (TSOP-32), C632853 (PLCC-32) | TSOP-32 / PLCC-32 | 22, $3.02 |
 | Glue | ATF1502AS-7 | **28 x 74LVC** (decode, banking, waits) | each chip's own ([Packages](#ttlsim-capture)) | SOIC, TSSOP-20, SOT-23-6, SOT-353 | |
@@ -274,7 +274,7 @@ with its LCSC number:
 
 **Order the board with JLCPCB's edge rails** (Add Edge Rails: yes): the USB-C socket's face sits at the board's edge, closer than the 2.5 mm JLCPCB needs without rails.
 
-The CPU and VIA (PLCC-44) come by Global Sourcing and have no LCSC number. The other headers are
+The CPU (U1) and VIA (U4) sit in through-hole PLCC-44 sockets (CONNFLY DS1032-44SDNT1A, C72255), pressed in by hand: JLCPCB has no LCSC number for either chip, and no SMD part is soldered by hand. TTLSim's Build warns TTL037 for any SMD part JLCPCB will not place, and lists none. The other headers are
 through-hole, fitted by hand. TTLSim's EasyEDA export checks every part's
 package and LCSC number first, and that check passes on the capture. The rest of the export
 (the `.epro2` itself) runs only on Windows, because TTLSim measures label text with GDI+.
@@ -339,7 +339,7 @@ tightest read is the VIA (+43.3 ns, set by its own data delay).
 | PCB (smaller: no ZIF, no IDE-44, no CF) | $25 | $21 |
 | Set-up, stencil | $34 | $34 |
 | Extended part fees | ~$27 | ~$45 |
-| Global Sourcing (CPU, VIA) | $42 | $42 |
+| CPU and VIA (bought separately) | $42 | $42 |
 | Chips (5 boards) | ~$270 | ~$275 |
 | Through-hole joints | ~$18 | ~$12 |
 | Passives, connectors, shipping | ~$50 | ~$50 |

@@ -1,6 +1,6 @@
 # Hopper SBC v3
 
-The 3.3 V board: 8 MHz, all SMD, assembled by JLCPCB, 512K RAM banked through an 8K window at
+The 3.3 V board: 6 MHz, SMD assembled by JLCPCB (the CPU and VIA in through-hole PLCC-44 sockets), 512K RAM banked through an 8K window at
 `0xC000`, a 512K flash holding the BIOS and 480K of files (HF3), an expansion select on a 2 x 8
 header, and USB (an FT245RL FIFO, no UART) for power and serial. No CompactFlash: files move by XMODEM (`RX`, `TX`). It is a new board beside v2 (the 5 V DIP board in
 [Boards/HopperSBCv2](../HopperSBCv2/HopperSBCv2.md), which is ordered and unchanged).
@@ -45,8 +45,9 @@ Laid out by TTLSim's `reggie16-layout pass` from `HopperSBCv3_74LVC.board.json`,
 Open issues:
 
 1. **U1 and U4 on through-hole PLCC-44 sockets.** Michael fits no SMD part by hand, and the CPU and
-   VIA have no LCSC number. Each keeps a 26 x 26 mm room for its socket. The capture moves them to
-   TTLSim's TH socket package; then a new export and the pass again.
+   VIA have no LCSC number. The capture has them on TTLSim's PLCC socket package (23.2 mm, C72255);
+   the board file still carries the SMD PLCC-44 footprints, each in a 26 x 26 mm room, until the
+   next export is laid out.
 2. **Second supply pads.** The CPU's PLCC-44 footprint has two VDD pads (15.5 mm apart) and the
    RAM's TSOP-II-44 two VCC pads (11 mm apart); each chip's one decoupler is at one of them.
 
