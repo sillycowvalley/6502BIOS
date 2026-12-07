@@ -146,7 +146,7 @@ before the rise at 62.5 ns), so there is no race: these are fixed figures. No `F
 
 ## Design 1: ATF1504ASV-15 (TQFP-100)
 
-One chip, `Boards/HopperSBCv3/CPLD/HSBC3.PLD`: the v2 GALs' logic plus the bank register, the physical address PA13-PA18, the
+One chip, `Boards/HopperSBCv3/CPLD/HSBC3_CPLD.PLD`: the v2 GALs' logic plus the bank register, the physical address PA13-PA18, the
 flash's `/CE` and `/WE`. 64 I/O; the design uses about 44.
 
 | Signals | Count |
@@ -184,7 +184,7 @@ The gate-by-gate wiring is made in the TTLSim capture; this is what each part do
 | 74LVC244 | BANK0-BANK6 and a low onto D0-D7 while `BK` and RWB are high (a read of `0xDF`) |
 | 74LVC157 x 2 | Select = window. Not in the window: A13, A14, A15, low, low, low. In it: BANK0-BANK5. Out: PA13-PA18 |
 
-**Selects** (the equations of `HSBC3.PLD`; NAND, AND, OR and inverter gates from 74LVC00,
+**Selects** (the equations of `HSBC3_CPLD.PLD`; NAND, AND, OR and inverter gates from 74LVC00,
 74LVC08, 74LVC32, 74LVC04, 74LVC10):
 
 | Signal | Low when |
