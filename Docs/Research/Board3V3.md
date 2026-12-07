@@ -143,6 +143,27 @@ header is two 1 x 8 strips side by side: H3 the odd pins (1, 3, ... 15), H4 the 
 - 3.3 V only. With nothing on the header a read gives whatever the bus floats to (the emulator
   gives `0xFF`).
 
+### The VIA port header (2 x 10)
+
+The VIA's free pins, in v2's order (port A, port B, the handshake lines):
+
+| Pin | Signal | Pin | Signal |
+|----:|--------|----:|--------|
+| 1 | GND | 2 | PA0 |
+| 3 | PA2 | 4 | PA3 |
+| 5 | PA4 | 6 | PA5 |
+| 7 | PA6 | 8 | PA7 |
+| 9 | PB2 | 10 | PB3 |
+| 11 | PB4 | 12 | PB5 |
+| 13 | PB6 | 14 | CA2 |
+| 15 | CB1 | 16 | CB2 |
+| 17 | - | 18 | - |
+| 19 | - | 20 | 3.3 V |
+
+Not on it: PA1 (the USER button), PB0 and PB1 (I2C, on H5), PB7 (ROMOFF) and CA1 (pulled up by R5).
+In the capture the header is two 1 x 10 strips side by side, as the expansion header is: H6 the
+odd pins, H7 the even. 3.3 V only.
+
 ## Banking
 
 Decided (Michael): the window at `0xC000`-`0xDFFF`, the register in zero page.

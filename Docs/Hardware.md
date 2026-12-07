@@ -216,6 +216,7 @@ included, and the BIOS built with `USB_FT245` and `HOPPER_V3` runs on it.
 | W65C22S6TPLG-14 (PLCC-44, in a through-hole socket) | VIA | GPIO, I2C (bit-banged), 1 ms timer, ROM switch. |
 | FT245RL (SSOP-28; FT240XS the alternate) | USB serial | A parallel FIFO on the bus: one USB cable for power and serial. VCC from USB 5 V, VCCIO 3.3 V. |
 | 2 x 8 header | Expansion | D0-D7, A0-A2, `/EXP`, `/IORD`, `/IOWR`, 3.3 V, GND ([Board3V3.md](Research/Board3V3.md#the-expansion-header-2-x-8)). |
+| 2 x 10 header | VIA ports | PA0, PA2-PA7, PB2-PB6, CA2, CB1, CB2, 3.3 V, GND ([Board3V3.md](Research/Board3V3.md#the-via-port-header-2-x-10)). |
 | DS1818R-10 (SOT-23) | Reset supervisor | 3.3 V; also resets the bank register. |
 | AMS1117-3.3 (SOT-223) | Regulator | 3.3 V from the USB 5 V. |
 | YXC OT32256MJBA4SL, 6 MHz 3.3 V oscillator (3225, LCSC C2831399) | Clock | Soldered. |
