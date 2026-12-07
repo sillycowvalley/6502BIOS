@@ -299,7 +299,7 @@ package and LCSC number first, and that check passes on both captures. The rest 
 | Banner and `MEM` | full | full |
 | PHI2 cycles, reset to the prompt | 744,546 | 744,543 |
 | The emulator, same flash | 744,533 | 744,533 |
-| SIM001 / SIM002 / SIM003 | 0 / 0 / 0 | 0 / 0 / 8,459 (all false: open issue 7) |
+| SIM001 / SIM002 / SIM003 | 0 / 0 / 0 | 0 / 0 / 3 (all false: open issue 7) |
 
 **The read cycle** (6 MHz: 167 ns a cycle, PHI2 high 83 ns; from the PHI2 fall that starts the
 cycle; the CPU samples at the fall that ends it and needs tDSR 15 ns before it):
@@ -379,7 +379,7 @@ v3 is its own board everywhere; v1 and v2 are unchanged.
    6 MHz that still leaves RDY 22.6 ns of set-up and flash reads keep their 1 wait.
 6. **Faster waits.** At 6 MHz the VIA and flash reads would fit in 0 waits. They stay at 1 (one
    emulator, clean selects); dropping them is a later speed choice.
-7. **A false TTLSim warning on the 74LVC board:** 8,459 set-up warnings on the CD74AC161's `/LD`.
+7. **A false TTLSim warning on the 74LVC board:** 3 set-up warnings (-6.8 ns) on the CD74AC161's `/LD`.
    Each comes when the counter's clear is already on (the slow cycle has ended), so `/DONE` drops
    just before a PHI2 rise; the clear overrides the load at that rise. TTLSim's check does not yet
    allow for the clear.
