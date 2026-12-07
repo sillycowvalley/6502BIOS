@@ -16,6 +16,7 @@ v3) already run it.
 | [Board3V3.md](../../Docs/Research/Board3V3.md) | The design: parts, timing at 3.3 V, banking, the 74LVC glue, costs |
 | [SmdBoard.md](../../Docs/Research/SmdBoard.md) | The research that led to it (the 5 V SMD options, superseded) |
 | [Hardware.md](../../Docs/Hardware.md#hopper-6502-sbc-v3) | The board as the BIOS and programs see it |
+| [HopperSBCv3_Decode.png](Infographics/HopperSBCv3_Decode.png) | The address decode as a block diagram, traced from the capture ([source](Infographics/HopperSBCv3_Decode.html)) |
 
 ## Files
 
