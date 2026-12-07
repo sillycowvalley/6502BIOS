@@ -272,7 +272,7 @@ public partial class MainWindow
         }
 
         int ram = v2 ? 64 : RamFor(rom.Origin);
-        var board = v2 ? new EmulatorSession(BoardModel.V2, clockHz: Settings.V2ClockHz, fastJumper: Settings.V2FastJumperFitted) : new EmulatorSession(ram);
+        var board = v2 ? new EmulatorSession(BoardModel.V2) : new EmulatorSession(ram);
         try
         {
             board.LoadRom(rom.Image, rom.Origin);
@@ -755,46 +755,17 @@ public partial class MainWindow
         else Report($"The board is the {HopperBoard.NameOf(board)}.");
     }
 
-    private void OnClockChanged(object? sender, RoutedEventArgs e) => ChooseClock(ReferenceEquals(sender, Clock8Menu) ? 8 : 14);
-
-    /// <summary>Debug → Clock (v2): 14 or 8 MHz.</summary>
-    internal void ChooseClock(int megahertz)
-    {
-        Settings.V2ClockMHz = megahertz == 8 ? 8 : 14;
-        ShowBoardChoice();
-        if (session != null && session.HasCard && (session.ClockHz != Settings.V2ClockHz || session.FastJumper != Settings.V2FastJumperFitted))
-            Report("The clock takes effect the next time the program starts.");
-    }
-
-    private void OnFastJumper(object? sender, RoutedEventArgs e) => ChooseFastJumper(FastJumperMenu.IsChecked);
-
-    /// <summary>Debug → Clock (v2) → FAST Jumper Fitted (8 MHz only: 14 MHz always has it).</summary>
-    internal void ChooseFastJumper(bool fitted)
-    {
-        Settings.V2FastJumper = fitted;
-        ShowBoardChoice();
-        if (session != null && session.HasCard && session.FastJumper != Settings.V2FastJumperFitted)
-            Report("The FAST jumper takes effect the next time the program starts.");
-    }
-
-    /// <summary>Shows the board and the v2 clock in the menus, the status bar, the console heading and the title.</summary>
+    /// <summary>Shows the board in the menus, the status bar, the console heading and the title.</summary>
     private void ShowBoardChoice()
     {
         bool v2 = Settings.Board == BoardModel.V2;
         BoardV1Menu.IsChecked = !v2;
         BoardV2Menu.IsChecked = v2;
-        Clock14Menu.IsChecked = Settings.V2ClockMHz != 8;
-        Clock8Menu.IsChecked = Settings.V2ClockMHz == 8;
-        FastJumperMenu.IsChecked = Settings.V2FastJumperFitted;
-        FastJumperMenu.IsEnabled = Settings.V2ClockMHz == 8;
-        ClockMenu.IsEnabled = v2;
         foreach (var item in new[] { RamAutoMenu, Ram32Menu, Ram48Menu, Ram56Menu }) item.IsEnabled = !v2;
         // what runs now, else what will run next
         var model = session?.Model ?? Settings.Board;
-        long clock = session?.ClockHz ?? (model == BoardModel.V2 ? Settings.V2ClockHz : 8_000_000);
-        bool fast = session?.Model == BoardModel.V2 ? session.FastJumper : Settings.V2FastJumperFitted;
-        string jumper = model == BoardModel.V2 && clock < HopperSbcV2.FastClockHz ? (fast ? ", FAST fitted" : ", FAST open") : "";
-        BoardModelText.Text = $"{HopperBoard.NameOf(model)}, {clock / 1_000_000} MHz{jumper}";
+        long clock = session?.ClockHz ?? 8_000_000;
+        BoardModelText.Text = $"{HopperBoard.NameOf(model)}, {clock / 1_000_000} MHz";
         int baud = model == BoardModel.V2 ? HopperSbcV2.BaudRate : HopperSbc.BaudRate;
         ConsoleGroup.Header = $"Console (the board's serial port, {baud} baud)";
         Title = TitleFor(ActiveDocument);

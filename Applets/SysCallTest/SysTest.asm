@@ -1327,7 +1327,7 @@ program SysTest
     {
         STZ errors
         STZ ZP.LastError
-        LDX #0x3A                   // the first ID after FileLoad and FileSize
+        LDX #0x3C                   // the first ID after the v2 calls (FileLoad, FileSize, FlashErase, FlashWrite)
         callX();
         if (C) { LDA #100 bad(); }
         LDA ZP.LastError

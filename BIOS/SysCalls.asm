@@ -7,7 +7,7 @@ unit SysCalls
     // N and Z reflecting A (so PinRead's "Z set when low" holds). X is destroyed.
 
 #ifdef CFDISK
-    const byte callCount = 0x3A;        // v2: FileLoad and FileSize too
+    const byte callCount = 0x3C;        // v2: FileLoad, FileSize, FlashErase and FlashWrite too
 #else
     const byte callCount = 0x38;
 #endif
@@ -28,7 +28,7 @@ unit SysCalls
         Float.Add, Float.Sub, Float.Mul, Float.Div, Float.ToLong, Float.LT, Float.EQ, // 0x29
         CFile.Open, CFile.Close, CFile.GetC, CFile.Read, CFile.PutC, CFile.Write,   // 0x30
         Args.Count, Args.Get,                                                       // 0x36
-        File.Load, File.Size                                                        // 0x38
+        File.Load, File.Size, Flash.Erase, Flash.Write                              // 0x38
     };
 #else
     const uint[] handlers = {

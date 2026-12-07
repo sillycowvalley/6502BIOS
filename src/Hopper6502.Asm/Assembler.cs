@@ -9,8 +9,8 @@ public sealed class AssemblerOptions
     /// </summary>
     public static readonly string[] HopperSbcDefines = { "CPU_8MHZ", "W65C22_VIA", "ACIA_6850" };
 
-    /// <summary>The symbols for the Hopper 6502 SBC v2 at 14 MHz (Docs/Research/NextBoard.md).</summary>
-    public static readonly string[] HopperSbcV2Defines = { "CPU_14MHZ", "W65C22_VIA", "UART_16C550" };
+    /// <summary>The symbols for the Hopper 6502 SBC v2: 3.3 V, 8 MHz (Docs/Research/Board3V3.md).</summary>
+    public static readonly string[] HopperSbcV2Defines = { "CPU_8MHZ", "W65C22_VIA", "UART_16C550" };
 
     /// <summary>
     /// The original Hopper BIOS's symbol for I/O in zero page. Every Hopper 6502 SBC has its I/O in
@@ -34,15 +34,11 @@ public sealed class AssemblerOptions
 
     /// <summary>
     /// The symbols for a board: version 1 (today's board, 8 MHz) gives <see cref="HopperSbcDefines"/>;
-    /// version 2 gives <see cref="HopperSbcV2Defines"/>, with <c>CPU_8MHZ</c> instead of <c>CPU_14MHZ</c>
-    /// at the 8 MHz bring-up clock.
+    /// version 2 (3.3 V, 8 MHz) gives <see cref="HopperSbcV2Defines"/>.
     /// </summary>
-    public static string[] HopperSbcDefinesFor(int boardVersion, long clockHz = 14_000_000)
+    public static string[] HopperSbcDefinesFor(int boardVersion)
     {
-        if (boardVersion != 2) return (string[])HopperSbcDefines.Clone();
-        var defines = (string[])HopperSbcV2Defines.Clone();
-        if (clockHz <= 8_000_000) defines[0] = "CPU_8MHZ";
-        return defines;
+        return (string[])(boardVersion == 2 ? HopperSbcV2Defines : HopperSbcDefines).Clone();
     }
 
     /// <summary>Symbols defined before the program is read. Defaults to <see cref="HopperSbcDefines"/>.</summary>

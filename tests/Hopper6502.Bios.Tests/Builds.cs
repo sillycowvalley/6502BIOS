@@ -11,9 +11,9 @@ public static class Builds
     /// <summary>The new BIOS (BIOS/BIOS.asm).</summary>
     public static AssemblyResult Bios => Get(TestPaths.Repo("BIOS/BIOS.asm"));
 
-    /// <summary>The new BIOS built for the v2 board at a clock (CPU_14MHZ, or CPU_8MHZ at bring-up).</summary>
-    public static AssemblyResult BiosV2(long clockHz = 14_000_000) =>
-        Get(TestPaths.Repo("BIOS/BIOS.asm"), AssemblerOptions.HopperSbcDefinesFor(2, clockHz));
+    /// <summary>The new BIOS built for the v2 board (3.3 V, 8 MHz).</summary>
+    public static AssemblyResult BiosV2() =>
+        Get(TestPaths.Repo("BIOS/BIOS.asm"), AssemblerOptions.HopperSbcDefinesFor(2));
 
     /// <summary>An applet under Applets/ (the living copies, built against Interface/).</summary>
     public static AssemblyResult Applet(string relative) => Get(TestPaths.Repo(Path.Combine("Applets", relative)));

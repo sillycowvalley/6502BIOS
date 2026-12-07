@@ -1,39 +1,40 @@
 namespace Hopper6502.Emu;
 
 /// <summary>
-/// The PHI2 rises GAL 2 counts (W) for each slow device: the count it loads is 8 - W, and it
-/// releases RDY at 7. The FAST jumper (J1) picks one of two sets.
+/// The PHI2 rises the glue's wait counter counts (W) for each slow device: it loads 8 - W at the
+/// first rise of a slow cycle and releases RDY at 7.
 /// </summary>
-public readonly record struct WaitCounts(int CompactFlash, int Uart, int Via, int Rom)
+public readonly record struct WaitCounts(int CompactFlash, int Uart, int Via, int Flash)
 {
-    /// <summary>The FAST jumper fitted (the 14 MHz counts, also safe at 8 MHz): CF 7, UART 3, VIA 2, ROM 3.</summary>
-    public static WaitCounts FastFitted => new(7, 3, 2, 3);
-
-    /// <summary>The FAST jumper open (8 MHz only): CF 5, UART 3, VIA 2, ROM 2.</summary>
-    public static WaitCounts FastOpen => new(5, 3, 2, 2);
+    /// <summary>The 3.3 V board at 8 MHz: CF 5, UART 3, VIA 2, flash reads 2.</summary>
+    public static WaitCounts Board => new(5, 3, 2, 2);
 }
 
 /// <summary>
-/// The Hopper 6502 SBC v2 (Boards/HopperSBCv2/HopperSBCv2.md): a W65C02S at 14 MHz (8 MHz for
-/// bring-up), two 32K RAMs (0x0000-0xFFFF), an AT28C64B 8K ROM at 0xE000, and in zero page a
-/// CompactFlash card (0xE0-0xE7, 8-bit True IDE through a CF-to-IDE-44 adapter), a TL16C550C UART
-/// (0xE8-0xEF, 7.3728 MHz crystal) and a W65C22S VIA (0xF0-0xFF). No 24AA512: the I2C bus on
+/// The Hopper 6502 SBC v2, 3.3 V (Docs/Research/Board3V3.md): a W65C02S at 8 MHz, a 512K RAM, a
+/// 512K flash (SST39VF040), and in zero page a CompactFlash card (0xE0-0xE7, 8-bit True IDE, in a
+/// socket on the board), a TL16C550C UART (0xE8-0xEF, 7.3728 MHz crystal, to USB through an
+/// FT230XS), a W65C22S VIA (0xF0-0xFF) and the bank register (0xDF). No 24AA512: the I2C bus on
 /// PB0 / PB1 goes to a header (attach devices to <see cref="HopperBoard.I2c"/>).
 /// <list type="bullet">
-/// <item>ROM: at reset VIA PB7 is an input and a pull-down holds it low (ROMOFF low): reads of
-/// 0xE000-0xFFFF come from the ROM, writes go to the RAM underneath. Once the firmware drives PB7
-/// high the RAM copy is read instead and writes there are ignored (write-protected). Reset brings
-/// the ROM back.</item>
-/// <item>No card detect: the adapter has no card-detect line, and PB2-PB6 are free pins. With no
-/// card in the adapter the CF registers read 0xFF (nothing drives the bus) and writes to them are
-/// lost.</item>
-/// <item>IRQ: VIA OR UART (GAL 2 combines them). The reset button resets the CPU, the VIA and the
-/// card, not the UART (its MR is tied low); a power cycle resets it too.</item>
-/// <item>Wait states, as GAL 2 counts them per bus cycle (dummy cycles included): a CF, UART or VIA
-/// access or a ROM read waits W cycles (<see cref="Counts"/>) when the bus cycle before it was also
-/// slow (the rise that ends DONE clears the count, so the next one starts a rise late), else W - 1
-/// when GAL 2 sees the cycle's first PHI2 rise (<see cref="FirstRiseCounted"/>) and W when it does
-/// not. <see cref="HopperBoard.Cycles"/> is true to the board; the devices see the wait cycles too.</item>
+/// <item>Memory: 0x0000-0xBFFF are RAM pages 0-5. 0xC000-0xDFFF is the window: the page the bank
+/// register names (bits 0-5), RAM with bit 6 clear, flash with it set. 0xE000-0xFFFF is RAM page 7.
+/// Bank 6 shows the RAM that is there without banking. Reset clears the register to 0.</item>
+/// <item>The bank register (0x00DF) reads back its 7 bits (bit 7 reads 0); the RAM byte under it is
+/// never selected.</item>
+/// <item>Flash: at reset VIA PB7 is an input and a pull-down holds it low (ROMOFF low): reads of
+/// 0xE000-0xFFFF come from the flash at 0x0E000-0x0FFFF, writes go to the RAM underneath. Once the
+/// firmware drives PB7 high the RAM copy is read instead and writes there are ignored
+/// (write-protected). In the window with bit 6 set, reads come from the flash and writes are its
+/// commands (<see cref="Sst39Flash"/>).</item>
+/// <item>Card detect: the socket's CD1 / CD2 pull VIA PB6 low while a card is in. With no card the
+/// CF registers read 0xFF (nothing drives the bus) and writes to them are lost.</item>
+/// <item>IRQ: VIA OR UART (the glue combines them). The reset button resets the CPU, the VIA, the
+/// card and the bank register, not the UART (its MR is tied low); a power cycle resets it too.</item>
+/// <item>Wait states per bus cycle (dummy cycles included): a CF, UART or VIA access or a flash
+/// read waits W - 1 cycles (<see cref="Counts"/>): at 8 MHz the counter always sees the cycle's
+/// first PHI2 rise. A slow cycle right after another waits W: the rise that ends one count clears
+/// it, so the next starts a rise late. Flash writes, RAM and the bank register have none.</item>
 /// </list>
 /// Threading rules are <see cref="HopperBoard"/>'s.
 /// </summary>
@@ -45,45 +46,49 @@ public sealed class HopperSbcV2 : HopperBoard
     /// <summary>The UART's registers (0xE8-0xEF).</summary>
     public const ushort UartBase = 0x00E8;
 
-    /// <summary>The ROM's address.</summary>
+    /// <summary>The bank register.</summary>
+    public const ushort BankRegister = 0x00DF;
+
+    /// <summary>The banking window (8K).</summary>
+    public const ushort WindowBase = 0xC000;
+
+    /// <summary>A page's size: the window's.</summary>
+    public const int PageSize = 0x2000;
+
+    /// <summary>The bank that shows, in the window, the RAM that is there without banking.</summary>
+    public const byte NormalBank = 6;
+
+    /// <summary>Bank register bit 6: the window shows a flash page.</summary>
+    public const byte FlashBank = 0x40;
+
+    /// <summary>Where the BIOS is read from at reset (the top 8K of the 64K map).</summary>
     public const ushort RomBase = 0xE000;
 
-    /// <summary>The ROM's size (an AT28C64B).</summary>
-    public const int RomSize = 0x2000;
+    /// <summary>The RAM's size (an IS61WV5128).</summary>
+    public const int RamSize = 0x80000;
 
-    /// <summary>The CPU clock the board is built for.</summary>
-    public const long FastClockHz = 14_000_000;
-
-    /// <summary>The bring-up clock (an 8 MHz oscillator in the same socket).</summary>
-    public const long BringUpClockHz = 8_000_000;
+    /// <summary>The CPU clock (8 MHz: the W65C02S's rating at 3.3 V).</summary>
+    public const long ClockHzRated = 8_000_000;
 
     /// <summary>The serial line speed the firmware sets (divisor 4 from the 7.3728 MHz crystal).</summary>
     public const int BaudRate = 115200;
 
-    /// <summary>VIA port B pin that switches the ROM off (PB7, pulled down).</summary>
+    /// <summary>VIA port B pin that switches the flash off at 0xE000 (PB7, pulled down).</summary>
     public const byte RomOffPin = 0x80;
 
-    /// <summary>
-    /// The fastest clock at which GAL 2 is sure to see a slow cycle's first PHI2 rise: GAL 1's
-    /// /SLOW arrives 37.5 ns into the cycle at the slowest corner, so PHI2's low half must be longer.
-    /// </summary>
-    public const long FirstRiseClockHz = 13_333_333;
+    /// <summary>VIA port B pin the CF socket's card detect pulls low (PB6).</summary>
+    public const byte CardDetectPin = 0x40;
 
-    private readonly byte[] ram = new byte[0x10000];
-    private readonly byte[] rom = new byte[RomSize];
+    private readonly byte[] ram = new byte[RamSize];
     private bool lastCycleSlow;
+    private bool cardInserted = true;
 
-    /// <summary>
-    /// A v2 board at a clock (14 MHz, or 8 MHz for bring-up) with a card of a number of sectors,
-    /// and the FAST jumper fitted (the board's default) or open.
-    /// </summary>
-    public HopperSbcV2(long clockHz = FastClockHz, int cardSectors = 65536, bool fastJumper = true)
+    /// <summary>A v2 board with a card of a number of sectors (the clock is for tests; the board runs at 8 MHz).</summary>
+    public HopperSbcV2(long clockHz = ClockHzRated, int cardSectors = 65536)
         : base(clockHz, new Uart16C550(clockHz))
     {
         Card = new CompactFlash(cardSectors);
-        FastJumper = fastJumper;
-        FirstRiseCounted = clockHz <= FirstRiseClockHz;
-        Array.Fill(rom, (byte)0xFF);
+        Flash = new Sst39Flash(clockHz);
         UpdatePortB();
     }
 
@@ -96,59 +101,53 @@ public sealed class HopperSbcV2 : HopperBoard
     /// <summary>The CompactFlash card.</summary>
     public CompactFlash Card { get; }
 
-    /// <summary>True with the FAST jumper (J1) fitted: the 14 MHz wait counts. May be changed between runs.</summary>
-    public bool FastJumper { get; set; }
+    /// <summary>The flash chip (the BIOS lives at its 0x0E000).</summary>
+    public Sst39Flash Flash { get; }
 
-    /// <summary>The rises GAL 2 counts per device, from <see cref="FastJumper"/>.</summary>
-    public WaitCounts Counts => FastJumper ? WaitCounts.FastFitted : WaitCounts.FastOpen;
+    /// <summary>The rises the wait counter counts per device.</summary>
+    public WaitCounts Counts => WaitCounts.Board;
 
-    /// <summary>
-    /// True when GAL 2 sees the first PHI2 rise of a slow cycle that follows a fast one, which saves
-    /// that cycle a wait: always at 8 MHz; at 14 MHz only with a fast GAL 1 and GAL 2, so false there
-    /// by default (the slowest corner, as TTLSim simulates the board). May be changed between runs.
-    /// </summary>
-    public bool FirstRiseCounted { get; set; }
+    /// <summary>The bank register (7 bits).</summary>
+    public byte Bank { get; private set; }
 
     /// <inheritdoc/>
     public override ushort RomStart => RomBase;
 
-    /// <summary>The ROM chip's 8K.</summary>
-    public byte[] Rom => rom;
-
-    /// <summary>True while the ROM is mapped for reads at 0xE000 (PB7 low: after reset, until the firmware switches it off).</summary>
+    /// <summary>True while the flash is mapped for reads at 0xE000 (PB7 low: after reset, until the firmware switches it off).</summary>
     public bool RomEnabled => (Via.B.Pins & RomOffPin) == 0;
 
-    /// <summary>True while a card is in the adapter (the default). No card: its registers read 0xFF.</summary>
-    public bool CardInserted { get; set; } = true;
+    /// <summary>True while a card is in the socket (the default). No card: its registers read 0xFF and PB6 is high.</summary>
+    public bool CardInserted
+    {
+        get => cardInserted;
+        set { cardInserted = value; UpdatePortB(); }
+    }
 
     /// <summary>
-    /// Programs the ROM chip (as a TL866 would, off the board): the image must lie within 0xE000-0xFFFF.
+    /// Programs the flash (as a TL866 would, off the board) with a BIOS image that lies within
+    /// 0xE000-0xFFFF: it goes to the flash at the same address (0x0E000-0x0FFFF).
     /// </summary>
     public override void LoadRom(byte[] image, ushort origin)
     {
         if (origin < RomBase || origin + image.Length > 0x10000)
         {
-            throw new ArgumentException($"The v2 board's ROM is 8K at 0xE000-0xFFFF; this image starts at 0x{origin:X4}.", nameof(image));
+            throw new ArgumentException($"The v2 board boots from the flash at 0xE000-0xFFFF; this image starts at 0x{origin:X4}.", nameof(image));
         }
-        image.CopyTo(rom, origin - RomBase);
+        image.CopyTo(Flash.Data, origin);
     }
 
-    /// <summary>Loads RAM directly (a loader or test), from an address.</summary>
+    /// <summary>Loads RAM directly (a loader or test), at a 64K address (pages 0-7 as they are without banking).</summary>
     public void LoadRam(byte[] image, ushort origin)
     {
-        if (origin + image.Length > ram.Length) throw new ArgumentException("The image does not fit below 0x10000.", nameof(image));
+        if (origin + image.Length > 0x10000) throw new ArgumentException("The image does not fit below 0x10000.", nameof(image));
         image.CopyTo(ram, origin);
     }
 
-    /// <summary>Writes what the debugger sees at an address: the ROM chip while it is mapped there, else RAM.</summary>
-    public override void Poke(ushort address, byte value)
-    {
-        if (address >= RomBase && RomEnabled) rom[address - RomBase] = value;
-        else ram[address] = value;
-    }
-
-    /// <summary>Reads the RAM itself (under the I/O block and the ROM too), without side effects.</summary>
+    /// <summary>Reads the RAM itself at a 64K address (pages 0-7, under the I/O block and the flash too), without side effects.</summary>
     public byte PeekRam(ushort address) => ram[address];
+
+    /// <summary>Reads the RAM itself at a physical address (0-0x7FFFF).</summary>
+    public byte PeekPhysical(int address) => ram[address];
 
     /// <summary>Loads the card's image from a file.</summary>
     public void LoadCard(string path) => Card.Load(path);
@@ -161,12 +160,17 @@ public sealed class HopperSbcV2 : HopperBoard
     {
         Via.Reset();
         Card.Reset();
+        Bank = 0;
         lastCycleSlow = false;
         UpdatePortB();
     }
 
     /// <inheritdoc/>
-    protected override void PowerOnDevices() => Uart.Reset();
+    protected override void PowerOnDevices()
+    {
+        Uart.Reset();
+        Flash.Reset();
+    }
 
     /// <inheritdoc/>
     protected override void ClearRam() => Array.Clear(ram);
@@ -177,24 +181,40 @@ public sealed class HopperSbcV2 : HopperBoard
         Via.Tick(cycles);
         Uart.Tick(cycles);
         Card.Tick(cycles);
+        Flash.Tick(cycles);
     }
 
-    /// <summary>A bus cycle GAL 2 holds for <paramref name="counted"/> rises (see the class remarks).</summary>
+    /// <summary>Where a CPU address goes: RAM (physical), flash (its address), or neither (-1).</summary>
+    private int Physical(ushort address, out bool flash)
+    {
+        flash = false;
+        if (address >= WindowBase && address < RomBase)
+        {
+            flash = (Bank & FlashBank) != 0;
+            return (Bank & 0x3F) * PageSize + (address - WindowBase);
+        }
+        return address;
+    }
+
+    /// <summary>A bus cycle the counter holds for <paramref name="counted"/> rises (see the class remarks).</summary>
     private void Slow(int counted)
     {
-        Wait(lastCycleSlow || !FirstRiseCounted ? counted : counted - 1);
+        Wait(lastCycleSlow ? counted : counted - 1);
         lastCycleSlow = true;
     }
 
-    /// <summary>The rises GAL 2 counts for a read at an address, or 0 for a cycle with no wait (RAM).</summary>
+    private static bool IsIo(ushort address) => address >= CompactFlashBase && address <= 0x00FF;
+
+    /// <summary>The rises counted for a read, or 0 for a cycle with no wait.</summary>
     private int ReadCount(ushort address)
     {
-        if (address >= CompactFlashBase && address <= 0x00FF)
+        if (IsIo(address))
         {
             WaitCounts counts = Counts;
             return address >= ViaBase ? counts.Via : address >= UartBase ? counts.Uart : counts.CompactFlash;
         }
-        return address >= RomBase && RomEnabled ? Counts.Rom : 0;
+        if (address >= RomBase) return RomEnabled ? Counts.Flash : 0;
+        return address >= WindowBase && (Bank & FlashBank) != 0 ? Counts.Flash : 0;
     }
 
     /// <inheritdoc/>
@@ -204,7 +224,8 @@ public sealed class HopperSbcV2 : HopperBoard
         if (counted == 0)
         {
             lastCycleSlow = false;
-            return ram[address];
+            if (address == BankRegister) return Bank;
+            return ram[Physical(address, out _)];
         }
         Slow(counted);
         if (address >= ViaBase && address <= 0x00FF) return Via.Read(address - ViaBase);
@@ -213,7 +234,7 @@ public sealed class HopperSbcV2 : HopperBoard
         {
             return CardInserted ? Card.Read(address - CompactFlashBase) : (byte)0xFF;   // no card: nothing drives the bus
         }
-        return rom[address - RomBase];
+        return Flash.Read(Physical(address, out _));
     }
 
     /// <inheritdoc/>
@@ -227,7 +248,7 @@ public sealed class HopperSbcV2 : HopperBoard
     /// <inheritdoc/>
     public override void Write(ushort address, byte value)
     {
-        if (address >= CompactFlashBase && address <= 0x00FF)
+        if (IsIo(address))
         {
             WaitCounts counts = Counts;
             if (address >= ViaBase)
@@ -248,22 +269,41 @@ public sealed class HopperSbcV2 : HopperBoard
             UpdateIrq();
             return;
         }
-        lastCycleSlow = false;                                      // RAM, also under the ROM: no wait
+        lastCycleSlow = false;                                      // RAM, flash writes, the register: no wait
+        if (address == BankRegister)
+        {
+            Bank = (byte)(value & 0x7F);
+            return;
+        }
         if (address >= RomBase && !RomEnabled) return;              // the BIOS's RAM copy is write-protected
-        ram[address] = value;
+        int physical = Physical(address, out bool flash);
+        if (flash) Flash.Write(physical, value);
+        else ram[physical] = value;
     }
 
     /// <inheritdoc/>
     public override byte Peek(ushort address)
     {
-        if (address >= CompactFlashBase && address <= 0x00FF)
+        if (IsIo(address))
         {
             if (address >= ViaBase) return Via.Peek(address - ViaBase);
             if (address >= UartBase) return Uart.Peek(address - UartBase);
             return CardInserted ? PeekCard(address - CompactFlashBase) : (byte)0xFF;
         }
-        if (address >= RomBase && RomEnabled) return rom[address - RomBase];
-        return ram[address];
+        if (address == BankRegister) return Bank;
+        if (address >= RomBase && RomEnabled) return Flash.Peek(address);
+        int physical = Physical(address, out bool flash);
+        return flash ? Flash.Peek(physical) : ram[physical];
+    }
+
+    /// <summary>Writes what the debugger sees at an address: the flash's array where the flash is read, else RAM.</summary>
+    public override void Poke(ushort address, byte value)
+    {
+        if (address == BankRegister) { Bank = (byte)(value & 0x7F); return; }
+        if (address >= RomBase && RomEnabled) { Flash.Data[address] = value; return; }
+        int physical = Physical(address, out bool flash);
+        if (flash) Flash.Data[physical] = value;
+        else ram[physical] = value;
     }
 
     private byte PeekCard(int register) => register switch
@@ -282,8 +322,9 @@ public sealed class HopperSbcV2 : HopperBoard
     protected override void UpdatePortB()
     {
         base.UpdatePortB();
-        byte external = (byte)(Via.B.ExternalLow & ~RomOffPin);
+        byte external = (byte)(Via.B.ExternalLow & ~(RomOffPin | CardDetectPin));
         if ((Via.B.Direction & RomOffPin) == 0) external |= RomOffPin;      // the pull-down wins only while PB7 is an input
+        if (cardInserted) external |= CardDetectPin;                         // the card grounds CD1 / CD2
         Via.B.ExternalLow = external;
     }
 }

@@ -134,7 +134,7 @@ public class SysCallTestsV2
     }
 
     [Fact]
-    public void DelayOfOneSecondTakesFourteenMillionCycles()
+    public void DelayOfOneSecondTakesEightMillionCycles()
     {
         var m = V2();
         long start = 0, end = 0;
@@ -146,7 +146,7 @@ public class SysCallTestsV2
         string text = Run(m, "SYSTEST TIME");
         long cycles = end - start;
         log.WriteLine($"Delay(1000) took {cycles} cycles");
-        Assert.InRange(cycles, 13_986_000, 14_028_000);            // 1000 ms +1/-1 ms at 14 MHz
+        Assert.InRange(cycles, 7_992_000, 8_016_000);              // 1000 ms +1/-1 ms at 8 MHz
         Assert.Matches(@"^\[\] 100[01] \d+\n$", text);
     }
 

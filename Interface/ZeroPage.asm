@@ -2,7 +2,7 @@ unit ZP // ZeroPage.asm
 {
     // The BIOS owns 0x00-0x58 and the shared scratch M0-M17: applets use only the parameter
     // registers (ACC, TOP, NEXT, IDX, IDY, STR), read FLAGS, LastError and the TICKs, and keep
-    // their own variables in 0x59-0xDF (0x59-0xEB on the v1 board). The names below for the other BIOS bytes are the original
+    // their own variables in 0x59-0xDE (0x59-0xEB on the v1 board; 0xDF is the v2 bank register). The names below for the other BIOS bytes are the original
     // BIOS's; the new BIOS (BIOS/ZeroPage.asm) uses some of them differently (Docs/BIOS.md).
     
     const byte FLAGS                = 0x00;  // System flags register
@@ -203,9 +203,14 @@ unit ZP // ZeroPage.asm
     
     
     // HARDWARE I/O (zero page on every Hopper 6502 SBC)
-    // (IMMOVABLE - Platform Hardware Addresses). Applets keep out of 0xE0-0xFF on the v2
+    // (IMMOVABLE - Platform Hardware Addresses). Applets keep out of 0xDF-0xFF on the v2
     // board (0xEC-0xFF on v1).
   #if defined(UART_16C550)
+    // Hopper 6502 SBC v2: the bank register at 0xDF. Bits 0-5 pick the 8K page the window at
+    // 0xC000-0xDFFF shows; bit 6 set picks a flash page instead of a RAM page. Bank 6 is the RAM
+    // that is there without banking (the BIOS sets it at reset). Read and written like RAM.
+    const byte BANK                 = 0xDF;
+
     // Hopper 6502 SBC v2: CompactFlash (8-bit True IDE) at 0xE0-0xE7
     const byte CFDATA               = 0xE0;  // data
     const byte CFERROR              = 0xE1;  // error (read)

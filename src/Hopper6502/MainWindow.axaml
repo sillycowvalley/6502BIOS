@@ -131,15 +131,6 @@
                   ToolTip.Tip="Counts the emulated cycles spent in each method while the program runs, and shows them in a table" />
         <MenuItem Name="FullSpeedMenu" Header="_Full Speed" ToggleType="CheckBox" Click="OnFullSpeed"
                   ToolTip.Tip="Runs the emulator as fast as it can; unchecked, it runs at the board's clock" />
-        <MenuItem Name="ClockMenu" Header="C_lock (v2)">
-          <MenuItem Name="Clock14Menu" Header="_14 MHz" ToggleType="Radio" GroupName="clock" Click="OnClockChanged"
-                    ToolTip.Tip="The v2 board's clock (CY7C199-15 RAM), with the FAST jumper fitted: the 14 MHz wait states" />
-          <MenuItem Name="Clock8Menu" Header="_8 MHz (bring-up)" ToggleType="Radio" GroupName="clock" Click="OnClockChanged"
-                    ToolTip.Tip="The bring-up oscillator, with the wait states the FAST jumper picks" />
-          <Separator />
-          <MenuItem Name="FastJumperMenu" Header="_FAST Jumper Fitted" ToggleType="CheckBox" Click="OnFastJumper"
-                    ToolTip.Tip="J1: fitted, the 14 MHz wait states (CF 7, UART 3, VIA 2, ROM 3 PHI2 rises); open, the 8 MHz ones (CF 5, ROM 2). Always fitted at 14 MHz" />
-        </MenuItem>
         <Separator />
         <MenuItem Name="ResetMenu" Header="Press Rese_t" Click="OnResetBoard" ToolTip.Tip="The board's reset button: RAM, ROM and the EEPROM or card are kept" />
         <MenuItem Name="PowerMenu" Header="_Power Cycle" Click="OnPowerCycle" ToolTip.Tip="Switches the board off and on: RAM cleared; ROM and the EEPROM or card kept" />
