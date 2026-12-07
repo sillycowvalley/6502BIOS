@@ -257,56 +257,60 @@ That gives the same waits as Design 1: expansion 4, FIFO 1, VIA 1, flash reads 1
 
 ## TTLSim captures
 
-Both designs are captured in TTLSim at Supply 3.3 V, 8 MHz, with the v3 BIOS in the flash
+Both designs are captured in TTLSim at Supply 3.3 V, 6 MHz, with the v3 BIOS in the flash
 (`Boards/HopperSBCv3/HopperSBCv3_CPLD.ttlproj`, `HopperSBCv3_74LVC.ttlproj`). TTLSim takes every
-delay at its maximum. Run headless to 300 ms: reset, the banner, then `MEM` typed at the prompt.
+delay at its maximum. Run headless: reset, the banner, then `MEM` typed at the prompt. The
+layout is Michael's; design changes go into it in place (labels and parts), not by redrawing.
 
-| | CPLD (rev D) | 74LVC |
+| | CPLD (rev E) | 74LVC |
 |---|---|---|
 | Build | 0 errors | 0 errors |
-| Banner | full | full |
-| `MEM` | full reply | echo only (open issue 7) |
-| PHI2 cycles, reset to the prompt | 744,546 (emulator 744,533) | 769,163 (flash reads take 2 waits) |
-| SIM001 / SIM002 | 0 / 0 | 0 / 56,836 (all FIFO reads) |
+| Banner and `MEM` | full | full |
+| PHI2 cycles, reset to the prompt | 744,546 | 744,543 |
+| The emulator, same flash | 744,533 | 744,533 |
+| SIM001 / SIM002 / SIM003 | 0 / 0 / 0 | 0 / 0 / 0 |
 
-**The read cycle** (8 MHz, from the PHI2 fall that starts the cycle; the CPU samples at the
-fall that ends it and needs tDSR 15 ns before it):
+**The read cycle** (6 MHz: 167 ns a cycle, PHI2 high 83 ns; from the PHI2 fall that starts the
+cycle; the CPU samples at the fall that ends it and needs tDSR 15 ns before it):
 
 | Device | Path | Hand | Capture |
 |---|---|---:|---:|
-| RAM, CPLD board | tADS 40 + CPLD tPD 15 + RAM tAA/tACE 10 = 65; needed by 110 | +45 | +55 in the trace (see below) |
-| RAM, 74LVC board | tADS 40 + 1G332 6 + '138 5.8 + '04 4.5 + LV21 12 + '04 4.5 + '10 5 + RAM 10 = 88 | +22 | +23.1 |
-| Bank register (`0xDF`), CPLD | tADS 40 + CPLD tPD 15 = 55 | +55 | as RAM |
-| Flash, 1 wait | tADS 40 + decode 15 + tACC 70 = 125; needed by 235 | +110 | +110 (CPLD), +116.6 (74LVC) |
-| VIA, 1 wait | data tCDR 25 after the stalled cycle's last PHI2 rise; 62.5 - 25 | +22.5 | +22.5 |
-| FIFO data, 1 wait | RD# at the first counted rise + T3 50 | +100 | +101.5 |
+| RAM, CPLD board | tADS 40 + CPLD tPD 15 + RAM tAA/tACE 10 = 65; needed by 152 | +87 | +26.7 (the flash artefact below) |
+| RAM, 74LVC board | tADS 40 + 1G332 6 + '138 5.8 + '04 4.5 + LV21 12 + '04 4.5 + '10 5 + RAM 10 = 88 | +64 | +64.8 |
+| Bank register (`0xDF`), CPLD | tADS 40 + CPLD tPD 15 = 55 | +97 | +26.7 (as RAM) |
+| Bank register, 74LVC | tADS 40 + 1G332 6 + '138 5.8 + '04 4.5 + LV21 12 + '00 4.3 + '244 enable 7.6 = 80 | +72 | +70.6 |
+| Flash, 1 wait | tADS 40 + decode 15 + tACC 70 = 125; needed by 318 | +193 | +193.3 (CPLD), +189.6 (74LVC) |
+| VIA, 1 wait | data tCDR 25 after the stalled cycle's last PHI2 rise; 83 - 25 - 15 | +43 | +43.3 |
+| FIFO data, 1 wait | RD# at the first counted rise (83 + 15) + T3 50 = 148; needed by 318 | +170 | +164 (CPLD), +172.8 (74LVC) |
 
-The 74LVC board's RAM margin is half the CPLD's because its chip select goes through six gates
-and the 74LV21 (12 ns; no 74LVC21 is stocked), against one CPLD array pass.
+The 74LVC board's RAM margin is smaller than the CPLD's because its chip select goes through six
+gates and the 74LV21 (12 ns; no 74LVC21 is stocked), against one CPLD array pass.
 
-The CPLD capture reports a RAM and bank-register set-up of **0 ns**. That is a TTLSim artefact, not
-the board. When the address changes, the CPLD model decodes one address bit at a time in the same
-instant, so `/FLCE` and `/FLOE` make a pulse of zero width. The flash model answers that pulse:
-70 ns later (its access time) it drives D and lets go in the same instant. That lands on the PHI2
-fall, and the CPU's check counts it as the data moving. The real RAM data in that trace settles
-70 ns before the fall.
+The CPLD capture's RAM and bank-register figure is a TTLSim artefact, not the board. When the
+address changes, the CPLD model decodes one address bit at a time in the same instant, so `/FLCE`
+and `/FLOE` make a pulse of zero width. The flash model answers it 70 ns later (its access time)
+by driving D and letting go in the same instant, and the CPU's check counts that as the data
+moving. At 8 MHz that landed exactly on the PHI2 fall (0 ns); at 6 MHz it lands 41.7 ns before
+it. The real RAM data in the trace settles 65 ns after the cycle starts.
 
 **Other margins**
 
 | Check | CPLD | 74LVC |
 |---|---:|---:|
-| RAM write: data set-up / hold / `/WE` width | +9 / +45 / +54.5 | +20.8 / +5.7 / +54.5 |
-| RDY set-up (tPCS) | +26.5 | +1.8 (the AC161's 21 ns) |
-| Bank register hold at PHI2's fall | +4.5 (CPLD latch) | +0.9 ('273) |
-| FT245 WR width T7 / data set-up T9 / hold T10 | +12.5 / +80 / +57.5 | +12.5 / +81.5 / +56 |
-| FT245 RD# width T1 | +143.5 | -3.5 (open issue 7) |
-| VIA select set-up tACS / hold tCAH | +94 / +17 | +85.9 / +3.1 |
-| PHI2 low (tPWL) | -0.5 (a 50 % can at 8 MHz) | -0.5 |
+| RAM write: data set-up / hold / `/WE` width | +50.7 / +45 / +75.3 | +41.6 / +5.7 / +75.3 |
+| RDY set-up (tPCS) | +47.3 | +22.6 |
+| Bank register hold at PHI2's fall | +46 (CPLD latch) | +0.9 ('273) |
+| FT245 WR width T7 / data set-up T9 / hold T10 | +33.3 / +121.7 / +78.3 | +33.3 / +123.2 / +76.8 |
+| FT245 RD# width T1 | +206 | +205 |
+| VIA select set-up tACS / hold tCAH | +52.3 / +11 | +60.2 / +3.1 |
+| PHI2 high / low (tPWH / tPWL) | +21.3 / +20.3 | +21.3 / +20.3 |
 
-**What the captures changed.** CPLD rev D ends RD# at the completing PHI2 fall. Before, it stayed
-low until the address moved, and a status poll passing a decode of `0xE8` popped a received byte.
-WR is now high for the stalled cycle's PHI2 low, so it can't re-arm at the next rise. The
-read-back drivers run only while PHI2 is high. The 74LVC strobes follow the same rules.
+**What the captures changed.**
+- RD# ends at the completing PHI2 fall. Before, it stayed low until the address moved, and a status poll passing a decode of `0xE8` popped a received byte.
+- WR is high for the stalled cycle's PHI2 low, so it can't re-arm at the next rise.
+- The read-back drivers run only while PHI2 is high.
+- `/VIACS` is a register clocked on PHI2's fall, then one gate more for the VIA's 10 ns hold. Before, it came up while PHI2 was high on the first stalled cycle.
+- On the 74LVC board, PHI2 also holds RD# low through the counter's step from 1 to 2. There Q0 falls as Q1 rises, and the OR of the two blipped RD# high, so the FT245 gave up a second byte.
 
 ## Cost of 5 assembled boards (estimate)
 
