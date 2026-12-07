@@ -10,6 +10,7 @@ into an **8K ROM at `0xE000`** (`ROM_8K`) for either board; a test fails if it s
 |-------|---------|------|---------|------:|------:|
 | **v1** (today's board) | `CPU_8MHZ`, `W65C22_VIA`, `ACIA_6850` | 24AA512 EEPROM (I2C) | 6850 ACIA, 57600 baud, XON/XOFF | 6,744 bytes | 1,442 bytes |
 | **v2** ([NextBoard.md](Research/NextBoard.md)) | `CPU_14MHZ` (or `CPU_8MHZ` at bring-up), `W65C22_VIA`, `UART_16C550` | CompactFlash | TL16C550C, 115200 baud, RTS/CTS | 7,568 bytes | 618 bytes |
+| **v3** ([Board3V3.md](Research/Board3V3.md)) | `CPU_8MHZ`, `W65C22_VIA`, `USB_FT245`, `HOPPER_V3` | The flash (HF3) | FT245R USB FIFO | 16K: fixed 6,203 bytes + bank 2,605 | 1,983 bytes |
 
 `AssemblerOptions.HopperSbcDefinesFor(board, clock)` gives each board's symbols. One source
 tree serves both: `UART_16C550` makes `BIOS.asm` define `CFDISK` and pick the v2 units; the
@@ -39,13 +40,17 @@ and IEEE floats), the shell in [Shell.md](Shell.md) and the file system in
 | `Heap.asm` | `Heap` | Memory allocator |
 | `EEPROM.asm` | `EEPROM` | v1: I2C bit-banging and the 24AA512 |
 | `CompactFlash.asm` | `CompactFlash` | v2: the CF card in 8-bit True IDE mode |
-| `File.asm` | `File` | File system: shared name handling, then the v1 (EEPROM) and v2 (`CFDISK`) halves |
+| `Flash.asm` | `Flash` | v3: the SST39VF040 (erase, write, read through the window), `FLASH` |
+| `File.asm` | `File` | File system: shared name handling, then the v3 doors into the bank, the v2 (`CFDISK`) half and the v1 (EEPROM) half |
+| `Disk.asm` | `Disk` (banked) | v3: the HF3 file system |
+| `Xmodem.asm` | `Xmodem` (banked) | v3: `RX` and `TX` |
 | `CFile.asm` | `CFile` | `fopen` and friends |
 | `Args.asm` | `Args` | Command-line arguments |
 | `Shell.asm`, `Hex.asm`, `Messages.asm` | `Shell`, `Hex`, `Messages` | The shell, HEX upload, texts |
 
 Build symbols set in `BIOS.asm`: `CPU_65C02S`, `ROM_8K`, `HOPPER_BIOS` (the reset code seeds
-the dispatch vector), and `CFDISK` on v2. Every feature is always built in: there are no optional
+the dispatch vector), and `CFDISK` on v2 and v3 (v3 has no card: there `CFDISK` means the
+v2-style board, and `HOPPER_V3` picks the flash file system). Every feature is always built in: there are no optional
 parts to switch off. The assembler's board symbols `CPU_14MHZ` or `CPU_8MHZ` (or
 `CPU_1MHZ`/`CPU_2MHZ`/`CPU_4MHZ`) set the timer period. The assembler has no `#elif`, so such
 choices are written as nested `#if` / `#else`.
@@ -61,13 +66,14 @@ The reset code runs `CLD`, sets the stack and points `ZP.BIOSDISPATCH` at the di
 1. clears `FLAGS`, `LastError` and the command line, releases the I2C lines (v2: PB7 stays high);
 2. resets the serial port and the receive buffer: v1 the ACIA (57600 baud, 8-N-1, receive
    interrupt); v2 the 16550 (divisor 1 = 115200 baud, 8-N-1, FIFOs, automatic RTS/CTS,
-   receive interrupt);
+   receive interrupt); v3 the FT245R's receive interrupt;
 3. starts VIA timer 1 in free-run mode (1 ms: 8000 cycles at 8 MHz, 14000 at 14 MHz) and clears the ticks;
 4. probes RAM (`0xC000`, then `0x8000`) to find the top: `0xE000`, `0xC000` or `0x8000` (always `0xE000` on v2);
 5. makes the heap (`0x0B00` to the top of RAM);
 6. v1: looks for the EEPROM and reads its FAT; v2: looks for the card (the board has no card
    detect: with no card the status reads `0xFF`, or the device register does not keep `0xE0`),
-   sets it to 8-bit transfers (SET FEATURES `0x01`) and reads the header;
+   sets it to 8-bit transfers (SET FEATURES `0x01`) and reads the header; v3: copies its bank
+   (flash `0x0C000`-`0x0DFFF`) into RAM page 9 and reads the newest metadata slot;
 
 and only then enables interrupts (`CLI`) and starts the shell. `EXIT` returns from the
 shell; the BIOS then disables interrupts and stops (`STP`).
@@ -117,6 +123,12 @@ UART's automatic flow control lowers RTS; the terminal stops sending and nothing
 No XON/XOFF characters are sent. Transmit polls "transmit holding register empty"; with
 automatic CTS the UART waits for the terminal by itself.
 
+**v3 (FT245R USB FIFO).** The same, with the FIFO in place of the UART: the ISR takes every
+byte while status bit 7 says one is waiting; at 240 waiting bytes it turns the receive interrupt
+off (`FIFOSTATUS` bit 0) and bytes wait in the chip, whose full buffer makes USB hold the PC off.
+`SerialWaitForChar` turns it on again. Transmit polls status bit 6 (room to send). While XMODEM
+runs (`Flag.Raw`) the ISR keeps Ctrl-C as data.
+
 ## Time
 
 `TimeMillis` copies the four tick bytes with interrupts disabled, so a carry between
@@ -163,6 +175,25 @@ DRQ; a failure is `EEPROMError` (`DISK ERROR`). Reading a sector costs about 21 
 14 MHz with the board's 7 wait states per CF access. The file system above it keeps one
 512-byte `SectorBuffer` (`0x0800`) as a write-back cache for table, directory and header sectors
 and moves data through `FileDataBuffer` 256 bytes at a time ([FileSystem.md](FileSystem.md)).
+
+## The bank (v3)
+
+The v3 BIOS is 16K in the flash. Its fixed 8K (`0xE000`, copied to RAM page 7 at reset) holds
+everything but the file system and XMODEM; those are banked units (`unit Disk bank`,
+`unit Xmodem bank`, [Assembler.md](Assembler.md#banked-units)), assembled for `0xC000` and copied
+at reset from flash `0x0C000` into RAM page 9.
+
+- A file call reaches the bank through a door in `File.asm`: the door reads what must be read
+  with the caller's window (the name at `STR`, AppendStream's bytes), then `bank()` saves
+  `ZP.BANK`, sets it to 9, jumps through `Disk.Entries`, and puts the caller's bank back with A
+  and the flags as the bank returned them.
+- Banked code calls the fixed BIOS freely (printing, the serial port, the flash). The flash
+  routines switch the window to a flash page for each byte and back, reading their source or
+  writing their destination through a window they are given (`fromBank`, `toBank`), so FileLoad
+  can load into `0xC000`-`0xDFFF`.
+- The metadata of the file system sits in RAM page 9 above the bank's code (`0xD6F0`-`0xDF8F`).
+  The bank's code must end below it; the assembler's `reserve` makes a larger bank an error.
+  Today the bank is about 2.6K, the fixed part about 6.2K.
 
 ## Shell
 
@@ -238,6 +269,21 @@ and an abandoned upload freed at the next call, a card that stays busy), every a
 `SYSTEST` with exact output compared with v1 (Long maths, floats, arguments), FileLoad and
 FileSize, and the timer (1 s = 14,000,000 cycles). `CfDisk` reads and writes the CompactFlash
 format directly; `BoardConsole` drives either board's console.
+
+`tests/Hopper6502.Bios.Tests/V3` runs the BIOS built for v3 (`HOPPER_V3`) on `HopperSbcV3`: its
+fixed part fits 8K and its bank fits below the file system's metadata; it boots with the bank
+register at 6 and the FIFO's interrupt on, runs the shell and SYSTEST, and FlashErase and FlashWrite
+erase, program, cross a flash page and report `FlashError`; `FLASH` writes HEX records to the
+flash, fills gaps with `0xFF`, refuses records outside `0xC000`-`0xFFFF` and puts in a BIOS that
+boots after reset. The HF3 file system is tested through the shell (limits, a full disk, a
+broken newest slot, a save cut off by reset, wear spread) and `RX` / `TX` with the IDE's XMODEM
+sender and receiver. Other tests check that the v2 build keeps divisor 1, has no flash code and
+has no `FLASH` command.
+
+The v3 build differs from v2 under `HOPPER_V3` and `USB_FT245`: the FIFO's serial driver, the bank
+register set to 6 at reset, `Flash.asm` (system calls `0x3A`, `0x3B`), the HF3 file system and
+XMODEM in the bank ([The bank](#the-bank-v3)), and the shell's `FLASH`, `RX` and `TX`
+([Shell.md](Shell.md#flash-v3)).
 
 ## Speed
 

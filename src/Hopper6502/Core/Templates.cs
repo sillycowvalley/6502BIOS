@@ -112,10 +112,16 @@ public static class Templates
         {
             // A ROM program for the Hopper 6502 SBC, without the BIOS: it sets up the serial port
             // itself and prints a greeting. Debug -> Run Mode -> ROM program runs it (F5).
-            // It builds for the board chosen in Debug -> Board: the 6850 ACIA on v1, the 16550 UART on v2.
+            // It builds for the board chosen in Debug -> Board: the 6850 ACIA on v1, the 16550 UART on v2,
+            // the FT245R USB FIFO on v3.
             #define CPU_65C02
             #define ROM_8K
 
+        #ifdef USB_FT245
+            const byte serialData   = 0xE8; // FT245R: transmit / receive
+            const byte serialStatus = 0xE9; // bit 6 = room to send, bit 7 = a byte waiting
+            const byte readyToSend  = 0x40;
+        #else
         #ifdef UART_16C550
             const byte serialData   = 0xE8; // 16550: transmit / receive (divisor latch low while LCR bit 7 is set)
             const byte uartDlm      = 0xE9; // divisor latch high (LCR bit 7 set)
@@ -129,11 +135,15 @@ public static class Templates
             const byte serialData   = 0xED;
             const byte readyToSend  = 0x02;
         #endif
+        #endif
 
             const string greeting = "Hello from {{name}}!\n";
 
             Hopper()
             {
+        #ifdef USB_FT245
+                // v3: the FIFO needs no set-up (USB sets the pace)
+        #else
         #ifdef UART_16C550
                 LDA #0x80
                 STA uartLcr                 // the divisor latch
@@ -151,6 +161,7 @@ public static class Templates
                 STA serialStatus            // master reset
                 LDA #0x16
                 STA serialStatus            // 8 bits, no parity, 1 stop bit, clock / 64
+        #endif
         #endif
                 LDX #0
                 loop

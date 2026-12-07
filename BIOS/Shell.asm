@@ -5,7 +5,11 @@ unit Shell
     // The command shell (Docs/Shell.md): line editor, built-in commands, HEX upload
     // and program launching. State: S0..S7 (ZP 0x08, 0x09, 0x0E, 0x0F, 0x2C-0x2F).
 
+#ifdef HOPPER_V3
+    const string commands  = "DIR\0DEL\0HEX\0MEM\0FORMAT\0CLS\0EXIT\0FLASH\0RX\0TX\0";
+#else
     const string commands  = "DIR\0DEL\0HEX\0MEM\0FORMAT\0CLS\0EXIT\0";
+#endif
     const string vmCom     = "VM.COM";
     const string comSuffix = ".COM";
     const string binSuffix = ".BIN";
@@ -220,6 +224,22 @@ unit Shell
             {
                 SMB7 ZP.FLAGS           // Flag.Exiting
             }
+#ifdef HOPPER_V3
+            case 7:
+            {
+                Flash.Command();
+            }
+            case 8:
+            {
+                nameArgument();
+                if (C) { File.Receive(); }
+            }
+            case 9:
+            {
+                nameArgument();
+                if (C) { File.Send(); }
+            }
+#endif
             default:
             {
                 runProgram();

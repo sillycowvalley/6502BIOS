@@ -1,5 +1,8 @@
 unit Hex
 {
+#ifdef HOPPER_V3
+    friend Flash;
+#endif
     // HEX name: receives an Intel HEX file on the console and saves it as the executable
     // name.COM. Data records must be contiguous from 0x0B00 and hold at most 128 bytes;
     // every record's checksum is checked. A bad record abandons the file (the EEPROM is
@@ -116,6 +119,16 @@ unit Hex
             LDA Slots.S6
             if (Z)
             {
+#ifdef HOPPER_V3
+                if (BBS6, ZP.FLAGS)     // Flag.FlashHex: FLASH stages the record in RAM
+                {
+                    stageRecord();
+                    if (NC) { bad(); return; }
+                    LDA #'.'
+                    Serial.WriteChar();
+                    continue;
+                }
+#endif
                 // data: must continue where the last record ended
                 LDA Slots.S2
                 CMP Slots.S4
@@ -144,6 +157,9 @@ unit Hex
             CMP #1
             if (Z)
             {
+#ifdef HOPPER_V3
+                if (BBS6, ZP.FLAGS) { SEC return; }    // FLASH: the image is staged
+#endif
                 LDA #0x80
                 File.EndSave();         // the end record: the file is complete
                 if (NC) { bad(); }
@@ -153,6 +169,44 @@ unit Hex
         }
     }
 
+#ifdef HOPPER_V3
+    // v3 FLASH: copies the record (S0 bytes at S2/S3, in HexBuffer) to the staging copy of
+    // 0xC000-0xFFFF at 0x2000-0x5FFF. C clear: the record is not inside 0xC000-0xFFFF.
+    stageRecord()
+    {
+        LDA Slots.S2
+        CMP #0xC0
+        if (NC) { return; }
+        CLC
+        LDA Slots.S3
+        ADC Slots.S0
+        STA Slots.S7
+        LDA Slots.S2
+        ADC #0
+        if (C)
+        {
+            ORA Slots.S7
+            if (NZ) { CLC return; }     // runs past 0xFFFF
+        }
+        LDA Slots.S3
+        STA ZP.IDYL
+        LDA Slots.S2
+        SEC
+        SBC #0xA0
+        STA ZP.IDYH
+        LDY #0
+        loop
+        {
+            CPY Slots.S0
+            if (Z) { break; }
+            LDA Address.HexBuffer, Y
+            STA [ZP.IDY], Y
+            INY
+        }
+        SEC
+    }
+
+#endif
     bad()
     {
         LDA #1

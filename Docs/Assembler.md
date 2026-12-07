@@ -169,6 +169,30 @@ because it looks like indirect addressing; use `[..]` for indirection.
 reserve 0xF000, 256        // keep 256 bytes at 0xF000 free (memory-mapped I/O)
 ```
 
+### Banked units
+
+```hopper
+unit Disk bank             // placed at 0xC000-0xDFFF, the v3 board's banking window
+{
+    ...
+}
+```
+
+A unit declared with `bank` after its name has its code and data placed from `0xC000` up, apart
+from the rest of the program (from its `ROM_xxK` origin, which must be `0xE000` or above). The v3
+BIOS keeps its file system and XMODEM this way: the boot copies them into RAM page 9, and code
+outside the bank switches the window to page 9 before it jumps in.
+
+- Code outside the bank may not call a banked method (an error names both): it reaches the bank
+  through a jump table (`JMP [Disk.Entries, X]`) after switching the window. Banked code may call
+  anything.
+- Nothing is copied (inlined) across the boundary.
+- The banked units must end before `0xE000` (or before a `reserve` inside the window); a larger
+  bank is an error.
+- The image (`Image`, Intel HEX) then runs from `0xC000` to `0xFFFF`; the HEX skips the gap
+  between the bank's end and the fixed part. `AssemblyResult.FixedOrigin` and `BankEnd` give the
+  two parts.
+
 ---
 
 ## Instructions

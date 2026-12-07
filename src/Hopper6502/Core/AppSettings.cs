@@ -95,13 +95,20 @@ public sealed class AppSettings
     /// <summary>The file the emulated v2 CompactFlash card is kept in between runs; null for %AppData%\Hopper6502\CF.img.</summary>
     public string? CardPath { get; set; }
 
+    /// <summary>The file the emulated v3 board's flash (BIOS and files) is kept in between runs; null for %AppData%\Hopper6502\Flash.bin.</summary>
+    public string? FlashPath { get; set; }
+
+    /// <summary>The v3 flash image file in use.</summary>
+    [JsonIgnore]
+    public string FlashFile => string.IsNullOrWhiteSpace(FlashPath) ? Path.Combine(Folder, "Flash.bin") : FlashPath;
+
     /// <summary>The CompactFlash card image file in use.</summary>
     [JsonIgnore]
     public string CardFile => string.IsNullOrWhiteSpace(CardPath) ? Path.Combine(Folder, "CF.img") : CardPath;
 
     /// <summary>The assembler's symbols for the chosen board (and, on v2, its clock).</summary>
     [JsonIgnore]
-    public string[] BoardDefines => Hopper6502.Asm.AssemblerOptions.HopperSbcDefinesFor(Board == BoardModel.V2 ? 2 : 1, V2ClockHz);
+    public string[] BoardDefines => Hopper6502.Asm.AssemblerOptions.HopperSbcDefinesFor(Board switch { BoardModel.V2 => 2, BoardModel.V3 => 3, _ => 1 }, V2ClockHz);
 
     /// <summary>Debug → RAM: 0 for automatic (from where the ROM starts), or 32, 48 or 56 KB.</summary>
     public int RamKilobytes { get; set; }

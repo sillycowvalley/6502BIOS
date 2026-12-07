@@ -4,12 +4,19 @@ program BIOS
     // Needs a 65C02S (WDC W65C02S or Rockwell R65C02: RMB/SMB/BBR/BBS, no WAI/STP)
     // and runs from an 8K ROM at 0xE000.
     // The board symbols pick the board: ACIA_6850 = v1 (24AA512 EEPROM file system),
-    // UART_16C550 = v2 (CompactFlash file system, ROM copied into the RAM under it).
+    // UART_16C550 = v2 (CompactFlash file system, ROM copied into the RAM under it);
+    // HOPPER_V3 = v3 (3.3 V: an FT245R USB FIFO (USB_FT245), banked RAM, the BIOS and the HF3 file system in flash,
+    // FlashErase and FlashWrite, XMODEM). v3 has no CompactFlash: CFDISK here means the
+    // v2-style board (RAM copy of the BIOS, DISK messages, FileLoad and FileSize), and the
+    // file system's code is banked (Disk.asm, Xmodem.asm).
 
     #define CPU_65C02S
     #define ROM_8K
     #define HOPPER_BIOS
 #ifdef UART_16C550
+    #define CFDISK
+#endif
+#ifdef HOPPER_V3
     #define CFDISK
 #endif
 
@@ -28,7 +35,13 @@ program BIOS
     uses "GPIO"
     uses "Heap"
 #ifdef CFDISK
+#ifdef HOPPER_V3
+    uses "Flash"
+    uses "Disk"
+    uses "Xmodem"
+#else
     uses "CompactFlash"
+#endif
 #else
     uses "EEPROM"
 #endif
@@ -109,6 +122,10 @@ program BIOS
     // the identical RAM copy runs and the board makes it read-only.
     copyRom()
     {
+#ifdef HOPPER_V3
+        LDA #6
+        STA ZP.BANK                     // v3: the window shows the RAM that is there without banking
+#endif
         STZ ZP.IDYL
         LDA #0xE0
         STA ZP.IDYH

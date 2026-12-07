@@ -6,9 +6,10 @@
 |-------|-------|-------------|
 | **Hopper 6502 SBC v1** ([Hardware.md](Hardware.md), PCB rev 12) | `HopperSbc` | 65C02 at 8 MHz, RAM from `0x0000` (32K, 48K or 56K), ROM above it, 6850 ACIA at `0xEC`-`0xED`, 65C22 VIA at `0xF0`-`0xFF`, 24AA512 EEPROM on the VIA's bit-banged I2C (port B: SCL = PB0, SDA = PB1). No wait states. |
 | **Hopper 6502 SBC v2** ([Hardware.md](Hardware.md#hopper-6502-sbc-v2), [NextBoard.md](Research/NextBoard.md)) | `HopperSbcV2` | W65C02S at 14 MHz (8 MHz for bring-up), 64K RAM, 28C64 8K ROM at `0xE000` (switched off by VIA PB7), CompactFlash at `0xE0`-`0xE7`, TL16C550C UART at `0xE8`-`0xEF`, VIA at `0xF0`-`0xFF`, I2C header (no EEPROM), wait states. |
+| **Hopper 6502 SBC v3** ([Hardware.md](Hardware.md#hopper-6502-sbc-v3), [Board3V3.md](Research/Board3V3.md)) | `HopperSbcV3` | 3.3 V: W65C02S at 8 MHz, 512K RAM banked through an 8K window at `0xC000` (bank register at `0xDF`, readable), 512K flash (`Sst39Flash`, SST39VF040: the BIOS at `0x0C000`-`0x0FFFF`, its fixed 8K read at `0xE000` until VIA PB7 switches it off; the HF3 files around it), the expansion select at `0xE0`-`0xE7` (`IExpansionDevice`), FT245R USB FIFO at `0xE8` / `0xE9` (`Ft245Fifo`), VIA at `0xF0`-`0xFF`, wait states expansion 4, FIFO 1, VIA 1, flash reads 1 (one more back to back). No CompactFlash. |
 
 Both derive from `HopperBoard`, which holds the CPU, the VIA, the I2C bus, the serial port
-(`ISerialPort`: `Acia6850` or `Uart16C550`) and the debugger's run and step controls.
+(`ISerialPort`: `Acia6850`, `Uart16C550` or `Ft245Fifo`) and the debugger's run and step controls.
 
 ## Fidelity
 
@@ -54,6 +55,19 @@ Both derive from `HopperBoard`, which holds the CPU, the VIA, the I2C bus, the s
   `FirstRiseCounted`). They are added to `Cycles` (and counted in `WaitCycles`), and the devices
   see them. The boot test ROM (`Boards/HopperSBCv2/BootTest.hex`) takes the same cycles as in
   TTLSim's simulation of the board at 14 MHz and at 8 MHz with FAST fitted and open.
+- **v3** (`HopperSbcV3`): the window `0xC000`-`0xDFFF` shows RAM page
+  `Bank & 0x3F`, or the flash's page with bit 6 set; reset clears `Bank`. The flash runs SST's
+  commands (byte program, sector, block and chip erase, software ID) with its status bits (DQ7, DQ6
+  toggle) while busy, for the sheet's maximum times (20 us, 25 ms, 100 ms). At 8 MHz the counter
+  always sees a slow cycle's first PHI2 rise, so waits are W - 1 (W back to back) with W =
+  expansion 5, FIFO 2, VIA 2, flash reads 2; RAM, flash writes and the bank register have none.
+  With nothing on the expansion header its registers read `0xFF`.
+- **FIFO** (v3, `Ft245Fifo`): the FT245R's 128-byte receive and 256-byte transmit buffers and the
+  glue's status / control register (bit 7 a byte waiting, bit 6 room to send, bit 0 the receive
+  interrupt enable). Bytes move between the chip and the PC one every `CyclesPerByte` (10 us:
+  about USB full speed); a full receive buffer holds the PC off (nothing is lost). A byte written
+  reaches the PC at once but holds its place in the transmit buffer until USB would have taken
+  it. No XON / XOFF. The board's reset clears the enable; a power cycle empties the buffers.
 - **Dummy cycles**: the CPU makes every cycle a bus cycle: its index cycles, the second read of a
   read-modify-write and the other cycles that read nothing useful go to `IBus.Idle` with the
   address the W65C02S puts on the bus (no side effects), in bus order.
@@ -116,6 +130,22 @@ on the emulation thread; a UI that would rather poll sets `BufferOutput` and cal
 | `FirstRiseCounted` | True when GAL 2 sees a slow cycle's first PHI2 rise, saving it a wait: true at 8 MHz, false at 14 MHz (the slowest corner); may be changed between runs. |
 | `CardInserted` | A card in the adapter (default true); without one the CF registers read `0xFF`. |
 | `Uart.HostClearToSend`, `Uart.HardwareFlowControl`, `Uart.SoftwareFlowControl` | The terminal's side of the line: its CTS, whether it honours RTS, whether it honours XOFF (all true by default). |
+
+## HopperSbcV3 (v3)
+
+| Member | Purpose |
+|--------|---------|
+| `HopperSbcV3(long clockHz = 8_000_000)` | The board, its flash erased. |
+| `Fifo`, `Flash`, `Bank` | The FT245R (`Ft245Fifo`), the SST39VF040 (`Sst39Flash`: `Data`, `Changes`, `Load`, `Save`) and the bank register. |
+| `LoadRom(image, origin)` | Programs the BIOS into the flash at its own address: anywhere in `0xC000`-`0xFFFF` (the bank and the fixed 8K). |
+| `LoadFlash(string)`, `SaveFlash(string)` | The whole flash (BIOS and files) to and from a 512K image file. |
+| `Expansion` | A device on the expansion header (`IExpansionDevice`: `Read`, `Peek`, `Write` of registers 0-7); null = empty. |
+| `LoadRam`, `PeekRam`, `PeekPhysical` | RAM loads and reads that bypass I/O and the flash (`PeekPhysical` by 19-bit address). |
+
+Beside the board: `Hf3Volume` reads and writes the HF3 file system in a flash image (`Format`,
+`Files`, `Read`, `Write`, `Delete`, `Check`), as the BIOS lays it out; `XmodemSender` and
+`XmodemReceiver` run XMODEM-CRC a byte at a time (the IDE uses them with a COM port, the tests
+with the emulated board).
 
 `RunResult` says why a run or step returned:
 

@@ -19,6 +19,9 @@ unit Messages
     const string FormatEEPROM = "FORMAT EEPROM (Y/N)? ";
 #endif
     const string BadHex       = "BAD HEX\n";
+#ifdef HOPPER_V3
+    const string Flashed      = "FLASHED: PRESS RESET\n";
+#endif
     const string SendHex      = "SEND HEX:\n";
     const string Error        = "ERROR ";
 
@@ -39,18 +42,31 @@ unit Messages
     const string heapCorrupt       = "HEAP CORRUPT";
     const string divisionByZero    = "DIVISION BY ZERO";
     const string numericOverflow   = "NUMERIC OVERFLOW";
+#ifdef HOPPER_V3
+    const string flashError        = "FLASH ERROR";
+    const string transferFailed    = "TRANSFER FAILED";
+    const byte errorCount          = 14;
+#else
+    const byte errorCount          = 12;
+#endif
 
     const byte[] errorCodes = {
         ErrorID.InvalidSystemCall, ErrorID.FileNotFound, ErrorID.FilenameExpected,
         ErrorID.FilenameTooLong, ErrorID.IllegalFilename, ErrorID.DirectoryFull,
         ErrorID.EEPROMFull, ErrorID.EEPROMError, ErrorID.OutOfMemory,
         ErrorID.HeapCorrupt, ErrorID.DivisionByZero, ErrorID.NumericOverflow
+#ifdef HOPPER_V3
+        , ErrorID.FlashError, ErrorID.TransferFailed
+#endif
     };
     const uint[] errorTexts = {
         invalidSystemCall, fileNotFound, filenameExpected,
         filenameTooLong, illegalFilename, directoryFull,
         eepromFull, eepromError, outOfMemory,
         heapCorrupt, divisionByZero, numericOverflow
+#ifdef HOPPER_V3
+        , flashError, transferFailed
+#endif
     };
 
     // A = message address low, Y = high
@@ -77,7 +93,7 @@ unit Messages
                 break;
             }
             INX
-            CPX #12
+            CPX # errorCount
             if (Z)
             {
                 PHA

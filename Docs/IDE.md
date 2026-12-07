@@ -157,6 +157,12 @@ ROM programs on v2 are built with `#define ROM_8K`, as the v2 ROM is 8K at 0xE00
 `tests/TestData/BoardV2/CfTest.asm` is a v2 ROM program to try: it copies
 itself to RAM, switches the ROM off, prints over the UART and writes and reads a card sector.
 
+**Debug → Board → Hopper 6502 SBC v3 (3.3 V)** runs the 3.3 V board ([Board3V3.md](Research/Board3V3.md)):
+8 MHz, 512K RAM banked through an 8K window at 0xC000 (zero-page 0xDF), a 512K flash holding the BIOS
+and the files (a ROM program is programmed into it at its own address, `0xC000` up) and the FT245R
+USB FIFO for its console. It has no card. Its builds use `CPU_8MHZ`, `W65C22_VIA`, `UART_16C550` and `HOPPER_V3`; the RAM and
+clock menus do not apply.
+
 The v1 board runs at its real 8 MHz, the v2 board at its clock. **Full Speed** runs it as fast as the PC can (uploads always go
 at full speed). **RAM** is **Automatic** unless you choose otherwise: as the board's CPLD
 images do it, a ROM at 0xE000 (the 8K BIOS) gets 56K of RAM, one at 0xC000 (the 16K Universal BIOS)
@@ -194,11 +200,11 @@ A program's **`.hex` file** (Intel HEX, as Build writes it) is installed instead
 32,767-byte limit applies to the program, not to the HEX text, which is nearly three times bigger
 (CC's program is 23,106 bytes; its `.hex` about 65,000). The program is installed, not run.
 
-**Tools → Board Files…** lists the files on the EEPROM (v1) or card (v2) without typing `DIR`: the running board's,
+**Tools → Board Files…** lists the files on the EEPROM (v1), card (v2) or flash (v3) without typing `DIR`: the running board's,
 or the image file's when the board is stopped, refreshed every second. **Copy to Board…** does the
 same as Copy File to Board; **Save to PC…** saves the selected file on this PC (to look at what
 CC, VASM or Capture wrote, say). It reads both the original BIOS's file system and the new
-BIOS's (which starts with the signature `HF1`; on the v2 card `HF2`), and says which it found.
+BIOS's (which starts with the signature `HF1`; on the v2 card `HF2`; in the v3 flash `HF3`), and says which it found.
 
 ### Using the applets
 
@@ -226,6 +232,35 @@ an existing file of any size is used as it is). The card is saved when the progr
 written. **Erase CompactFlash Card…** sets every sector to zero; the next BIOS applet formats it
 again. Board Files and Copy File to Board work on the card's file system (Docs/FileSystem.md) as
 they do on the EEPROM.
+
+### The flash (v3)
+
+The v3 board's flash, BIOS and files together, is kept in a file between runs
+(`%AppData%\Hopper6502\Flash.bin` unless **Tools → v3 Flash Image File…** chooses another). Each
+start programs the BIOS being run over its part (`0xC000`-`0xFFFF`) and leaves the files. The
+flash is saved when the program stops, if it was written. **Erase v3 Flash Disk…** removes the file:
+the next BIOS applet formats the flash again. Board Files and Copy File to Board work on it as on
+the EEPROM.
+
+### The real board (COM port)
+
+**Tools → Real Board Console…** talks to a real board through its USB serial port (115200 baud,
+RTS/CTS; the v3 board's FIFO ignores the baud rate):
+
+1. Plug the board in, pick its **COM port** (Refresh lists them again) and press **Connect**.
+2. Type in the console as in Tera Term. Press Enter for the `>` prompt.
+3. With the board at its prompt:
+   - **Send File…** picks a file on this PC and a name for the board, types `RX NAME` and sends
+     the file by XMODEM (v3).
+   - **Receive File…** asks for the board's file and where to save it, types `TX NAME` and
+     receives it by XMODEM (v3).
+   - **Send Program…** picks a program's `.hex`, types `HEX NAME` and sends it: the board gets
+     `NAME.COM`.
+   - **Flash BIOS…** picks a BIOS `.hex` built for the v3 board, types `FLASH` and sends it; press
+     the board's reset button when it says `FLASHED: PRESS RESET`.
+
+The status line shows progress and how a transfer ended. Only one program can have a COM port
+open: close Tera Term first.
 
 ## Debugging
 

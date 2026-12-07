@@ -246,10 +246,15 @@ public partial class MainWindow
             return false;
         }
 
-        bool v2 = Settings.Board == BoardModel.V2;
-        if (v2 && mode == RunMode.RomProgram && result.Origin < HopperSbcV2.RomBase)
+        bool v2 = Settings.Board is BoardModel.V2 or BoardModel.V3;          // a 64K board with a ROM at 0xE000: v2 or v3
+        bool v3 = Settings.Board == BoardModel.V3;                          // its files in the flash, its BIOS 0xC000-0xFFFF
+        string boardName = HopperBoard.NameOf(Settings.Board);
+        int lowestRom = v3 ? HopperSbcV3.WindowBase : HopperSbcV2.RomBase;
+        if (v2 && mode == RunMode.RomProgram && result.Origin < lowestRom)
         {
-            Report($"{Path.GetFileName(program)} starts at 0x{result.Origin:X4}, but the Hopper 6502 SBC v2's ROM is 8K at 0xE000-0xFFFF: build it with #define ROM_8K.", MessageLevel.Error);
+            Report(v3
+                ? $"{Path.GetFileName(program)} starts at 0x{result.Origin:X4}, but the {boardName}'s flash holds 0xC000-0xFFFF: build it with #define ROM_8K (and banked units for 0xC000)."
+                : $"{Path.GetFileName(program)} starts at 0x{result.Origin:X4}, but the {boardName}'s ROM is 8K at 0xE000-0xFFFF: build it with #define ROM_8K.", MessageLevel.Error);
             return false;
         }
 
@@ -262,9 +267,9 @@ public partial class MainWindow
         {
             var bios = LoadBios();
             if (bios == null) return false;
-            if (v2 && bios.Origin < HopperSbcV2.RomBase)
+            if (v2 && bios.Origin < lowestRom)
             {
-                Report($"The BIOS for applets ({Path.GetFileName(bios.Source)}) starts at 0x{bios.Origin:X4}, but the Hopper 6502 SBC v2's ROM is 8K at 0xE000-0xFFFF: " +
+                Report($"The BIOS for applets ({Path.GetFileName(bios.Source)}) starts at 0x{bios.Origin:X4}, but the {boardName}'s ROM is 8K at 0xE000-0xFFFF: " +
                     "use the repository's BIOS (BIOS/BIOS.asm, Tools → BIOS for Applets).", MessageLevel.Error);
                 return false;
             }
@@ -272,11 +277,18 @@ public partial class MainWindow
         }
 
         int ram = v2 ? 64 : RamFor(rom.Origin);
-        var board = v2 ? new EmulatorSession(BoardModel.V2, clockHz: Settings.V2ClockHz, fastJumper: Settings.V2FastJumperFitted) : new EmulatorSession(ram);
+        var board = Settings.Board switch
+        {
+            BoardModel.V2 => new EmulatorSession(BoardModel.V2, clockHz: Settings.V2ClockHz, fastJumper: Settings.V2FastJumperFitted),
+            BoardModel.V3 => new EmulatorSession(BoardModel.V3),
+            _ => new EmulatorSession(ram),
+        };
         try
         {
+            if (v3) board.LoadFlash(Settings.FlashFile);                    // first: the BIOS goes over its part
             board.LoadRom(rom.Image, rom.Origin);
-            if (v2) board.LoadCard(Settings.CardFile);
+            if (v3) { }
+            else if (v2) board.LoadCard(Settings.CardFile);
             else board.LoadEeprom(Settings.EepromFile);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
@@ -287,7 +299,7 @@ public partial class MainWindow
         }
         board.Reset();
         session = board;
-        BoardText.Text = v2 ? BoardConfig.DescribeV2() : BoardConfig.Describe(ram, rom.Origin);
+        BoardText.Text = Settings.Board == BoardModel.V3 ? BoardConfig.DescribeV3() : v2 ? BoardConfig.DescribeV2() : BoardConfig.Describe(ram, rom.Origin);
         ShowBoardChoice();
         seenStops = board.StopCount;
         debugMap = mode == RunMode.RomProgram ? new DebugMap(result) : new DebugMap(result, rom.Build);
@@ -311,16 +323,19 @@ public partial class MainWindow
             Settings.AppletArguments.TryGetValue(program, out string? arguments);
             uploader = new AppletUploader(name, result.ToIntelHex(), formatFirst: board.DiskNeedsFormat, arguments: arguments);
             copyDescription = null;
-            if (uploader.FormatFirst) Report(v2 ? "The emulated CompactFlash card is not formatted: it is formatted first." : "The emulated EEPROM is blank: it is formatted first.");
+            if (uploader.FormatFirst) Report(v3 ? "The emulated flash holds no file system: it is formatted first." : v2 ? "The emulated CompactFlash card is not formatted: it is formatted first." : "The emulated EEPROM is blank: it is formatted first.");
             board.FullSpeed = true; // the upload goes at the host's pace; the applet then runs at the chosen speed
-            string where = v2 ? $"the {board.BoardName} at {board.ClockHz / 1_000_000} MHz, card {Path.GetFileName(Settings.CardFile)}" : $"{ram}K RAM";
+            string where = v3 ? $"the {board.BoardName}, flash {Path.GetFileName(Settings.FlashFile)}"
+                : v2 ? $"the {board.BoardName} at {board.ClockHz / 1_000_000} MHz, card {Path.GetFileName(Settings.CardFile)}" : $"{ram}K RAM";
             Report($"Booting the BIOS ({Path.GetFileName(rom.Source)}, {where}), then uploading {name}.COM ({result.Size} bytes) with HEX {name}…");
         }
         else
         {
             uploader = null;
             board.FullSpeed = Settings.FullSpeed;
-            Report(v2
+            Report(v3
+                ? $"Running {Path.GetFileName(program)} as a ROM at 0x{rom.Origin:X4} on the {board.BoardName} (flash {Path.GetFileName(Settings.FlashFile)}){(debugging ? " under the debugger" : "")}."
+                : v2
                 ? $"Running {Path.GetFileName(program)} as a ROM at 0x{rom.Origin:X4} on the {board.BoardName} at {board.ClockHz / 1_000_000} MHz (card {Path.GetFileName(Settings.CardFile)}){(debugging ? " under the debugger" : "")}."
                 : $"Running {Path.GetFileName(program)} as a ROM at 0x{rom.Origin:X4} ({ram}K RAM){(debugging ? " under the debugger" : "")}.");
         }
@@ -394,12 +409,13 @@ public partial class MainWindow
             if (session.Profiler != null) frozenProfile = session.ProfileRows();   // the Profile window keeps the last run's
             try
             {
-                if (session.HasCard) session.SaveCard(Settings.CardFile);
+                if (session.HasFlash) session.SaveFlash(Settings.FlashFile);
+                else if (session.HasCard) session.SaveCard(Settings.CardFile);
                 else session.SaveEeprom(Settings.EepromFile);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                Report($"Could not save the {(session.HasCard ? "CompactFlash card" : "EEPROM")} image: {ex.Message}", MessageLevel.Warning);
+                Report($"Could not save the {(session.HasFlash ? "flash" : session.HasCard ? "CompactFlash card" : "EEPROM")} image: {ex.Message}", MessageLevel.Warning);
             }
             session.Dispose();
             session = null;
@@ -742,7 +758,7 @@ public partial class MainWindow
     }
 
     private void OnBoardChanged(object? sender, RoutedEventArgs e) =>
-        ChooseBoard(ReferenceEquals(sender, BoardV2Menu) ? BoardModel.V2 : BoardModel.V1);
+        ChooseBoard(ReferenceEquals(sender, BoardV3Menu) ? BoardModel.V3 : ReferenceEquals(sender, BoardV2Menu) ? BoardModel.V2 : BoardModel.V1);
 
     /// <summary>Debug → Board: the board the next start runs on.</summary>
     internal void ChooseBoard(BoardModel board)
@@ -781,21 +797,22 @@ public partial class MainWindow
     private void ShowBoardChoice()
     {
         bool v2 = Settings.Board == BoardModel.V2;
-        BoardV1Menu.IsChecked = !v2;
+        BoardV1Menu.IsChecked = Settings.Board == BoardModel.V1;
         BoardV2Menu.IsChecked = v2;
+        BoardV3Menu.IsChecked = Settings.Board == BoardModel.V3;
         Clock14Menu.IsChecked = Settings.V2ClockMHz != 8;
         Clock8Menu.IsChecked = Settings.V2ClockMHz == 8;
         FastJumperMenu.IsChecked = Settings.V2FastJumperFitted;
         FastJumperMenu.IsEnabled = Settings.V2ClockMHz == 8;
         ClockMenu.IsEnabled = v2;
-        foreach (var item in new[] { RamAutoMenu, Ram32Menu, Ram48Menu, Ram56Menu }) item.IsEnabled = !v2;
+        foreach (var item in new[] { RamAutoMenu, Ram32Menu, Ram48Menu, Ram56Menu }) item.IsEnabled = Settings.Board == BoardModel.V1;
         // what runs now, else what will run next
         var model = session?.Model ?? Settings.Board;
         long clock = session?.ClockHz ?? (model == BoardModel.V2 ? Settings.V2ClockHz : 8_000_000);
         bool fast = session?.Model == BoardModel.V2 ? session.FastJumper : Settings.V2FastJumperFitted;
         string jumper = model == BoardModel.V2 && clock < HopperSbcV2.FastClockHz ? (fast ? ", FAST fitted" : ", FAST open") : "";
         BoardModelText.Text = $"{HopperBoard.NameOf(model)}, {clock / 1_000_000} MHz{jumper}";
-        int baud = model == BoardModel.V2 ? HopperSbcV2.BaudRate : HopperSbc.BaudRate;
+        int baud = model == BoardModel.V1 ? HopperSbc.BaudRate : HopperSbcV2.BaudRate;
         ConsoleGroup.Header = $"Console (the board's serial port, {baud} baud)";
         Title = TitleFor(ActiveDocument);
     }
@@ -916,10 +933,12 @@ public partial class MainWindow
 
     private void OnBoardFiles(object? sender, RoutedEventArgs e) => OpenBoardFiles();
 
-    /// <summary>Tools → Board Files: the v1 board's EEPROM, or the v2 board's CompactFlash card.</summary>
+    /// <summary>Tools → Board Files: the v1 board's EEPROM, the v2 board's CompactFlash card, or the v3 board's flash.</summary>
     internal BoardFilesWindow OpenBoardFiles()
     {
-        var window = Settings.Board == BoardModel.V2
+        var window = Settings.Board == BoardModel.V3
+            ? new BoardFilesWindow(CurrentFlash, path => CopyFileToBoard(path), CurrentFlash, "flash")
+            : Settings.Board != BoardModel.V1
             ? new BoardFilesWindow(() => CurrentCard(BoardFileSystem.CardMetadataSectors), path => CopyFileToBoard(path), () => CurrentCard(int.MaxValue), "card")
             : new BoardFilesWindow(CurrentEeprom, path => CopyFileToBoard(path));
         window.Show(this);
@@ -947,6 +966,45 @@ public partial class MainWindow
         }
     }
 
+    /// <summary>The v3 flash now: the running board's, else the image file's, else none.</summary>
+    internal byte[]? CurrentFlash()
+    {
+        if (session != null && session.HasFlash) return session.FlashSnapshot();
+        try
+        {
+            if (!File.Exists(Settings.FlashFile)) return null;
+            var bytes = File.ReadAllBytes(Settings.FlashFile);
+            return bytes.Length == Sst39Flash.Size ? bytes : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    private void OnRealBoard(object? sender, RoutedEventArgs e) => new RealBoardWindow().Show(this);
+
+    private async void OnEraseFlash(object? sender, RoutedEventArgs e)
+    {
+        if (await SaveChangesDialog.Ask(this, "", discardOnly: true, question:
+                "Erase the emulated v3 flash disk? Every file on it is lost.") != SaveChangesAnswer.DontSave)
+            return;
+        if (session != null && session.HasFlash)
+        {
+            Report("Stop the program first (Shift+F5): the running v3 board holds the flash.", MessageLevel.Warning);
+            return;
+        }
+        try
+        {
+            if (File.Exists(Settings.FlashFile)) File.Delete(Settings.FlashFile);
+            Report($"The v3 flash ({Settings.FlashFile}) was erased: the next run formats it.");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Report($"Could not erase {Settings.FlashFile}: {ex.Message}", MessageLevel.Error);
+        }
+    }
+
     private async void OnChooseCard(object? sender, RoutedEventArgs e)
     {
         var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
@@ -959,6 +1017,29 @@ public partial class MainWindow
         });
         string? chosen = file?.TryGetLocalPath();
         if (chosen != null) UseCardImage(chosen);
+    }
+
+    private async void OnChooseFlash(object? sender, RoutedEventArgs e)
+    {
+        var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            Title = "The file the emulated v3 flash (BIOS and files) is kept in",
+            SuggestedFileName = Path.GetFileName(Settings.FlashFile),
+            DefaultExtension = "bin",
+            ShowOverwritePrompt = false,
+            FileTypeChoices = new[] { new FilePickerFileType("Flash image") { Patterns = new[] { "*.bin" } } },
+        });
+        string? chosen = file?.TryGetLocalPath();
+        if (chosen != null) UseFlashImage(chosen);
+    }
+
+    /// <summary>Uses a v3 flash image file from the next start (a missing file is an erased flash, formatted when an applet runs).</summary>
+    internal void UseFlashImage(string path)
+    {
+        Settings.FlashPath = path;
+        Report(File.Exists(path)
+            ? $"The v3 flash image is {path}; it is used the next time a program starts on the v3 board."
+            : $"The v3 flash image is {path}: a new, erased flash (made when the v3 board first stops).");
     }
 
     /// <summary>Uses a card image file from the next start, creating a blank 32 MB card when it is not there.</summary>

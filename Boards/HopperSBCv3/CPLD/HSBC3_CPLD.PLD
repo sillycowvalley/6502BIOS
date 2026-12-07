@@ -1,0 +1,279 @@
+Name     HSBC3_CPLD;
+PartNo   HSBC3-1;
+Date     2026-12-07;
+Revision D;
+Designer Hopper SBC v3;
+Company  Hopper 6502;
+Assembly Hopper SBC v3, 3.3 V (Docs/Research/Board3V3.md);
+Location U5;
+Device   f1504isptqfp100;
+
+/*  The glue logic of the Hopper SBC v3 (3.3 V) in one ATF1504ASV-15 (TQFP-100),
+ *  at 8 MHz.  The v2 GALs' decode, wait counter and strobes (Boards/HopperSBCv2/GAL), with
+ *  the CompactFlash's place (0xE0-0xE7) given to the expansion select, plus:
+ *
+ *  BANKING.  An 8K window at 0xC000-0xDFFF shows the page a 7-bit bank
+ *  register names: bit 6 = 0 a RAM page (0-63 of the 512K RAM), bit 6 = 1 a
+ *  flash page (0-63 of the 512K flash).  Bank 6 shows the RAM that is there
+ *  without banking.  The register is zero-page byte 0x00DF, read and
+ *  written like RAM (bit 7 reads 0); the RAM there is never selected.
+ *  /RES clears it to 0; the BIOS writes 6 before anything uses the window.
+ *
+ *  PHYSICAL ADDRESS.  PA0-PA12 = A0-A12 (wired straight); PA13-PA18 come
+ *  from here: the register inside the window, else A13-A15 with PA16-PA18
+ *  low.  The RAM and the flash share them.
+ *
+ *  FLASH.  Boot reads of 0xE000-0xFFFF (ROMOFF low) read the flash at PA
+ *  0x0E000-0x0FFFF.  The window reads it with bit 6 set; a write into the
+ *  window with bit 6 set pulses the flash's /WE (SST's command sequences).
+ *  The flash also holds the BIOS's bank (0x0C000) and the HF3 file system.
+ *
+ *  EXPANSION.  /EXP (pin 84) is low for any access to 0xE0-0xE7 and goes to
+ *  the 2x8 expansion header with D0-D7, A0-A2, /IORD, /IOWR, 3.3 V and GND.
+ *  /IORD and /IOWR are the v2 CF strobes: a device answers /EXP with /IORD
+ *  or /IOWR, 8080 style, and latches written data on /IOWR's rising edge.
+ *  The access waits 4 cycles.
+ *
+ *  USB FIFO (FT245RL, FT240XS the alternate) at 0xE8-0xEF, A0 decoded:
+ *  0xE8 data: a read pulses RD# (pin 17), a write pulses WR (pin 19, active
+ *  high, the chip latches on its fall).  0xE9 status / control, inside this
+ *  chip: a read gives D7 = RXF# low (a byte waiting), D6 = TXE# low (room),
+ *  D0 = the receive interrupt enable, the rest 0; a write sets the enable
+ *  from D0 (a latch like the bank register's, cleared by /RES).
+ *  /IRQ = the VIA's IRQB, or RXF# low with the enable set.  One wait (the
+ *  VIA's count).  RD# is low from the first counted PHI2 rise to the
+ *  completing PHI2 fall (about 180 ns; T1 50 ns min, data T3 50 ns max); it
+ *  must not stay low until the address moves, or a passing decode of 0xE8
+ *  pops a byte.  WR is high for the stalled cycle's PHI2 low (62.5 ns; T7
+ *  50 min) and falls at the next PHI2 rise, so nothing re-arms it at that
+ *  rise; the CPU drives the write data through the stall (T10 +120 ns in
+ *  TTLSim).
+ *
+ *  WAIT COUNTS (8 MHz; the v2 GAL 2 counts with FAST open).  The address is
+ *  valid 40 ns after PHI2 falls; with tSU 11 ns the counter always sees the
+ *  first rise (62.5 ns), so W - 1 waits, fixed:
+ *      expansion 4, FIFO 1, VIA 1, flash reads 1 (writes 0)
+ *
+ *  THE BANK REGISTER is seven D latches, open while PHI2 is high during a
+ *  write to 0x00DF and closed at PHI2's fall: the CPU holds write data 10 ns
+ *  after the fall, the latch closes one array delay after it (hold +4.5 ns
+ *  in TTLSim).
+ *
+ *  Pins (ATF1504ASV, 100-lead TQFP, Atmel 1409J): dedicated inputs 87
+ *  (GCLK1), 88 (OE1), 89 (GCLR), 90 (OE2/GCLK2); JTAG 4 (TDI), 15 (TMS),
+ *  62 (TCK), 73 (TDO); VCC 3, 18, 34, 39, 51, 66, 82, 91; GND 11, 26, 38,
+ *  43, 59, 74, 86, 95; N/C 1, 2, 5, 7, 22, 24, 27, 28, 49, 50, 53, 55, 70,
+ *  72, 77, 78.  Power-down (PD1 pin 12, PD2 pin 42) off: both are I/O here.
+ */
+
+PIN 87 = PHI2;         /* GCLK1 */
+PIN 89 = RES_N;        /* GCLR: the board's /RES, clears the bank register */
+PIN 88 = !VIAIRQ;      /* OE1 used as an input: the VIA's IRQB */
+PIN 90 = !RXF;         /* OE2/GCLK2 used as an input: the FIFO's RXF# (a byte waiting) */
+
+/* Block A: the address and control inputs */
+PIN 14 = RWB;
+PIN 13 = A15;
+PIN 12 = A14;
+PIN 10 = A13;
+PIN  9 = A12;
+PIN  8 = A11;
+PIN  6 = A10;
+PIN 100 = A9;
+PIN 99 = A8;
+PIN 98 = A7;
+PIN 97 = A6;
+PIN 96 = A5;
+PIN 94 = A4;
+PIN 93 = A3;
+PIN 25 = A2;
+PIN 23 = A1;
+PIN 21 = A0;
+PIN 92 = ROMOFF;       /* VIA PB7, pulled down: the flash at 0xE000 at reset */
+
+/* Block B: the data bus (the bank register, read and written) and A2-A0 above */
+PIN 37 = D0;
+PIN 36 = D1;
+PIN 35 = D2;
+PIN 33 = D3;
+PIN 32 = D4;
+PIN 31 = D5;
+PIN 30 = D6;
+PIN 29 = D7;
+
+/* Block C: the physical address */
+PIN 40 = PA13;
+PIN 41 = PA14;
+PIN 42 = PA15;
+PIN 44 = PA16;
+PIN 45 = PA17;
+PIN 46 = PA18;
+
+/* Block D: selects and strobes */
+PIN 63 = !SLOW;
+PIN 64 = !IOBLK;
+PIN 65 = RAMCE_N;      /* the RAM's /CE, written active high: high = RAM off */
+PIN 67 = !FLCE;
+PIN 68 = !MWR;         /* the RAM's /WE */
+PIN 69 = !FLWE;        /* the flash's /WE */
+PIN 71 = !MRD;         /* the RAM's /OE */
+PIN 75 = RDY;
+PIN 76 = !IORD;
+PIN 79 = !IOWR;
+PIN 84 = !EXP;         /* the expansion header's select (0xE0-0xE7) */
+PIN 16 = !TXE;         /* the FIFO's TXE# (room to send) */
+PIN 17 = !FRD;         /* the FIFO's RD# */
+PIN 19 = FWR;          /* the FIFO's WR, active high */
+PIN 80 = !VIACS;
+PIN 81 = !IRQ;
+PIN 83 = !FLOE;        /* the flash's /OE */
+
+PINNODE = Q0;
+PINNODE = Q1;
+PINNODE = Q2;
+PINNODE = PHI2D;
+PINNODE = BANK0;
+PINNODE = BANK1;
+PINNODE = BANK2;
+PINNODE = BANK3;
+PINNODE = BANK4;
+PINNODE = BANK5;
+PINNODE = BANK6;
+PINNODE = FEN;         /* the FIFO's receive interrupt enable */
+
+/* Decode */
+
+io_t   = !A15 & !A14 & !A13 & !A12 & !A11 & !A10 & !A9 & !A8 & A7 & A6 & A5;
+top    = A15 & A14 & A13;
+win    = A15 & A14 & !A13;
+rom_t  = top & !ROMOFF & RWB;
+wflash = win & BANK6;
+flash  = rom_t # wflash;
+frd    = rom_t # wflash & RWB;
+bk     = !A15 & !A14 & !A13 & !A12 & !A11 & !A10 & !A9 & !A8 & A7 & A6 & !A5 & A4 & A3 & A2 & A1 & A0;
+
+IOBLK   = io_t;
+FLCE    = flash;
+RAMCE_N = io_t # flash # bk;
+MWR     = PHI2 & !RWB & !A15
+        # PHI2 & !RWB & !A14
+        # PHI2 & !RWB & !A13
+        # PHI2 & !RWB & !ROMOFF;
+FLWE    = PHI2 & !RWB & wflash;
+MRD     = RWB;
+SLOW    = io_t # frd;
+
+PA13 = win & BANK0 # !win & A13;
+PA14 = win & BANK1 # !win & A14;
+PA15 = win & BANK2 # !win & A15;
+PA16 = win & BANK3;
+PA17 = win & BANK4;
+PA18 = win & BANK5;
+
+/* The bank register */
+
+BANK0.l = D0;
+BANK1.l = D1;
+BANK2.l = D2;
+BANK3.l = D3;
+BANK4.l = D4;
+BANK5.l = D5;
+BANK6.l = D6;
+BANK0.le = bk & !RWB & PHI2;
+BANK1.le = bk & !RWB & PHI2;
+BANK2.le = bk & !RWB & PHI2;
+BANK3.le = bk & !RWB & PHI2;
+BANK4.le = bk & !RWB & PHI2;
+BANK5.le = bk & !RWB & PHI2;
+BANK6.le = bk & !RWB & PHI2;
+BANK0.ar = !RES_N;
+BANK1.ar = !RES_N;
+BANK2.ar = !RES_N;
+BANK3.ar = !RES_N;
+BANK4.ar = !RES_N;
+BANK5.ar = !RES_N;
+BANK6.ar = !RES_N;
+
+/* The FIFO's interrupt enable: written at 0xE9 */
+
+FEN.l  = D0;
+FEN.le = fst & !RWB & PHI2;
+FEN.ar = !RES_N;
+
+/* Reading back: the bank register (bits 0-6, bit 7 = 0) at 0xDF; the FIFO's
+   status at 0xE9 (D7 a byte waiting, D6 room to send, D0 the enable) */
+
+rd = (bk # fst) & RWB & PHI2
+   # (bk # fst) & RWB & PHI2D;     /* driven only while PHI2 is high, plus one array delay of hold */
+
+D0 = bk & BANK0 # fst & FEN;
+D1 = bk & BANK1;
+D2 = bk & BANK2;
+D3 = bk & BANK3;
+D4 = bk & BANK4;
+D5 = bk & BANK5;
+D6 = bk & BANK6 # fst & TXE;
+D7 = fst & RXF;
+D0.oe = rd;
+D1.oe = rd;
+D2.oe = rd;
+D3.oe = rd;
+D4.oe = rd;
+D5.oe = rd;
+D6.oe = rd;
+D7.oe = rd;
+
+/* Wait counter and strobes (the v2 GAL 2, HSBC2_STB.PLD, with FAST open;
+   its CF counts and strobes are the expansion's, its UART counts the VIA's) */
+
+ex  = io_t & !A4 & !A3;
+ua  = io_t & !A4 &  A3;     /* the FIFO */
+fdat = ua & !A0;
+fst  = ua &  A0;
+via = io_t &  A4;
+z   = !Q2 & !Q1 & !Q0;
+
+Q0.d = SLOW & !Q2 & !Q1 & Q0
+     # SLOW & Q2 & Q1
+     # SLOW & z & ua
+     # SLOW & z & via
+     # SLOW & z & frd;
+Q1.d = SLOW & !Q2 & Q0
+     # SLOW & Q1 & !Q0
+     # SLOW & z & ex;
+Q2.d = SLOW & Q1 & !Q0
+     # SLOW & Q2 & Q0
+     # SLOW & z & ua
+     # SLOW & z & via
+     # SLOW & z & frd;
+Q0.ck = PHI2;
+Q1.ck = PHI2;
+Q2.ck = PHI2;
+
+PHI2D = PHI2;
+
+RDY    = Q2 & !Q1 & !Q0;
+RDY.oe = SLOW;
+
+EXP  = ex;
+
+IORD = ex & RWB & Q2 & Q1
+     # ex & RWB & Q2 & Q0
+     # ex & RWB & Q2 & PHI2D
+     # ex & RWB & Q2 & PHI2;
+
+IOWR = ex & !RWB & Q2 & Q1
+     # ex & !RWB & Q2 & Q0;
+
+FRD = fdat & RWB & Q2 & !Q1 & Q0
+    # fdat & RWB & Q2 & !Q1 & PHI2
+    # fdat & RWB & Q2 & !Q1 & PHI2D;   /* ends at the completing PHI2 fall */
+FWR = fdat & !RWB & Q2 & !Q1 & Q0 & !PHI2;   /* the stalled cycle's PHI2 low; falls at the next rise */
+
+FLOE = frd & !Q2 # frd & Q1 # frd & Q0 # frd & PHI2;
+
+VIACS = via & Q2 & !Q1 & Q0
+      # via & Q2 & !Q1 & PHI2D
+      # via & Q2 & !Q1 & PHI2;
+
+IRQ = VIAIRQ # RXF & FEN;

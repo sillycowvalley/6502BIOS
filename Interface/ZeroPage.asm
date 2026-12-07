@@ -205,6 +205,20 @@ unit ZP // ZeroPage.asm
     // HARDWARE I/O (zero page on every Hopper 6502 SBC)
     // (IMMOVABLE - Platform Hardware Addresses). Applets keep out of 0xE0-0xFF on the v2
     // board (0xEC-0xFF on v1).
+  #if defined(HOPPER_V3)
+    // Hopper 6502 SBC v3: the bank register at 0xDF. Bits 0-5 pick the 8K page the window at
+    // 0xC000-0xDFFF shows; bit 6 set picks a flash page instead of a RAM page. Bank 6 is the RAM
+    // that is there without banking (the BIOS sets it at reset). Read and written like RAM.
+    // Applets leave 0xDF alone on every board.
+    const byte BANK                 = 0xDF;
+
+    // 0xE0-0xE7: the expansion select (/EXP), for a device on the 2x8 header
+
+    // FT245R USB FIFO (USB_FT245): 0xE8 data, 0xE9 status / control (A0 decoded: mirrored to 0xEF)
+    const byte FIFODATA             = 0xE8;  // read: the next byte from the PC; write: a byte to send
+    const byte FIFOSTATUS           = 0xE9;  // read: bit 7 a byte waiting, bit 6 room to send, bit 0 the
+                                             // receive interrupt enable; write: bit 0 enables it
+  #else
   #if defined(UART_16C550)
     // Hopper 6502 SBC v2: CompactFlash (8-bit True IDE) at 0xE0-0xE7
     const byte CFDATA               = 0xE0;  // data
@@ -235,6 +249,7 @@ unit ZP // ZeroPage.asm
     const byte ACIADATA             = 0xED;  // 6850 ACIA data register
 
     // 0xEE-0xEF: Reserved for hardware expansion
+  #endif
   #endif
 
     const byte PORTB                = 0xF0;  // VIA Port B data

@@ -1,0 +1,344 @@
+<!doctype html>
+<!--
+  Source of Board_V3_Quick_Reference.png, beside it. Edit this file, then render it again:
+  in Edge or Chrome, open this file and press F12, then Ctrl+Shift+M for
+  the device toolbar. Set the dimensions to Responsive, 1684 x 1191 (A4
+  landscape); from the toolbar's menu (the three dots) choose "Add device
+  pixel ratio" and set it to 2; then choose "Capture screenshot" from the
+  same menu. The result is 3368 x 2382; save it over Board_V3_Quick_Reference.png.
+  To print it: Ctrl+P, Landscape, A4, margins None, scale "Fit to page".
+  The PNG was rendered with Liberation Sans and DejaVu Sans Mono. Arial has
+  Liberation Sans's metrics; Consolas stands in for DejaVu Sans Mono and is
+  narrower, so a render on Windows shifts the monospace parts slightly.
+-->
+<html>
+<head>
+<meta charset="utf-8">
+<title>Hopper 6502 SBC v3 — Quick Reference</title>
+<style>
+@page { size: A4 landscape; margin: 0; }
+:root {
+  --ink: #1e2633;
+  --muted: #5b6577;
+  --line: #d9dee7;
+  --bg: #e9edf3;
+  --panel: #ffffff;
+  --accent: #0369a1;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  width: 1684px; height: 1191px; overflow: hidden;
+  background: var(--bg); color: var(--ink);
+  font-family: "Liberation Sans", Arial, "DejaVu Sans", sans-serif; font-size: 17.5px; line-height: 1.38;
+}
+.mono, code { font-family: "DejaVu Sans Mono", Consolas, "Liberation Mono", monospace; }
+code { font-size: 15px; }
+header {
+  height: 84px; background: #0f1b2d; color: #fff;
+  display: flex; align-items: center; justify-content: space-between; padding: 0 24px;
+}
+header h1 { margin: 0; font-size: 34px; letter-spacing: 0.3px; }
+header h1 span { color: #fde68a; font-weight: normal; }
+header .sub { font-size: 16px; color: #b9c6dc; margin-top: 4px; }
+.chips { display: flex; gap: 8px; }
+.chip {
+  background: #1d2d47; border: 1px solid #34507a; border-radius: 18px;
+  padding: 7px 12px; font-size: 16px; color: #e6eefc; white-space: nowrap;
+}
+.chip b { color: #fde68a; }
+main {
+  display: grid; grid-template-columns: 1068px 568px; gap: 14px;
+  padding: 14px 16px 0 16px; height: 1074px;
+}
+.col { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+.col.right .panel { flex: 1; }
+.row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; flex: 1; }
+.panel {
+  background: var(--panel); border-radius: 10px; padding: 10px 14px 11px 14px;
+  box-shadow: 0 1px 2px rgba(15,27,45,0.08), 0 2px 8px rgba(15,27,45,0.05);
+}
+.panel h2 {
+  margin: 0 0 7px 0; font-size: 19px; text-transform: uppercase; letter-spacing: 1.1px;
+  color: #0f1b2d; display: flex; align-items: baseline; gap: 10px;
+}
+.panel h2::before { content: ""; width: 6px; height: 19px; background: var(--accent); border-radius: 2px; align-self: center; }
+.panel h2 small { text-transform: none; letter-spacing: 0; font-weight: normal; color: var(--muted); font-size: 15px; }
+footer { margin: 8px 16px 0 16px; font-size: 14px; color: var(--muted); display: flex; justify-content: space-between; }
+table { border-collapse: collapse; width: 100%; }
+th { white-space: nowrap; text-align: left; font-size: 12.5px; text-transform: uppercase; letter-spacing: 0.7px; color: var(--muted); font-weight: bold; padding: 1px 6px 3px 0; border-bottom: 1.5px solid var(--line); }
+td { padding: 5px 8px 5px 0; border-bottom: 1px solid #eef0f4; vertical-align: top; }
+tr:last-child td { border-bottom: none; }
+td.k { white-space: nowrap; }
+ul { margin: 0; padding-left: 18px; }
+li { margin: 0 0 3px 0; }
+li::marker { color: var(--accent); }
+.diagram svg { display: block; }
+.ram { background: #dcfce7; }
+.fl { background: #fde8d6; }
+.io { background: #dbe7fb; }
+.win { background: #fef3c7; }
+.bits { display: flex; margin: 8px 0 8px 0; font-family: "DejaVu Sans Mono", Consolas, monospace; font-size: 15px; }
+.bits div { flex: 1; white-space: nowrap; text-align: center; border: 1.5px solid #94a3b8; border-left: none; padding: 3px 0; }
+.bits div:first-child { border-left: 1.5px solid #94a3b8; border-radius: 4px 0 0 4px; }
+.bits div:last-child { border-radius: 0 4px 4px 0; }
+.bits .b7 { background: #f1f5f9; color: #94a3b8; }
+.bits .b6 { background: #fde8d6; font-weight: bold; }
+.bits .pg { background: #dcfce7; }
+.big { font-size: 19px; font-weight: bold; }
+.wait { display: flex; gap: 6px; }
+.wait div { flex: 1; text-align: center; background: #eef3f9; border: 1px solid #c4d3e6; border-radius: 6px; padding: 5px 0; font-size: 15.5px; }
+.wait div b { display: block; font-size: 20px; color: #0f1b2d; }
+.vs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+.vs div { border: 1.5px solid #c4d3e6; border-radius: 8px; padding: 6px 9px; font-size: 16.5px; }
+.vs div b { display: block; color: var(--accent); font-size: 16px; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Hopper 6502 SBC v3 <span>· the 3.3 V board</span></h1>
+    <div class="sub">A 65C02 board JLCPCB builds: every chip SMD, one USB cable, the BIOS and the files in flash</div>
+  </div>
+  <div class="chips">
+    <div class="chip"><b>3.3 V</b></div>
+    <div class="chip"><b>8 MHz</b> 65C02</div>
+    <div class="chip"><b>512K</b> RAM, banked</div>
+    <div class="chip"><b>512K</b> flash</div>
+    <div class="chip"><b>480K</b> files, XMODEM</div>
+    <div class="chip"><b>USB</b> power + serial</div>
+  </div>
+</header>
+<main>
+  <div class="col">
+    <section class="panel diagram">
+      <h2>Block diagram</h2>
+      <svg width="1040" height="560" viewBox="0 0 1040 560" font-family="Liberation Sans, Arial, sans-serif">
+        <defs>
+          <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0,0 L10,5 L0,10 z" fill="#334155"/>
+          </marker>
+        </defs>
+        <style>
+          .bx { stroke: #334155; stroke-width: 2; rx: 8; }
+          .t { font-size: 18px; font-weight: bold; fill: #0f1b2d; text-anchor: middle; }
+          .s { font-size: 14px; fill: #475569; text-anchor: middle; }
+          .w { stroke: #334155; stroke-width: 2.2; fill: none; }
+          .lab { font-size: 13.5px; fill: #334155; }
+          .bus { stroke: #0369a1; stroke-width: 10; stroke-linecap: round; }
+        </style>
+
+        <!-- power and USB row -->
+        <rect class="bx" x="20" y="14" width="170" height="64" fill="#e2e8f0"/>
+        <text class="t" x="105" y="42">USB-B socket</text>
+        <text class="s" x="105" y="62">one cable to the PC</text>
+
+
+
+        <rect class="bx" x="820" y="14" width="200" height="64" fill="#fef9c3"/>
+        <text class="t" x="920" y="42">AMS1117-3.3</text>
+        <text class="s" x="920" y="62">5 V → 3.3 V, every chip</text>
+
+        <path class="w" d="M190,46 L395,46 L395,146" marker-end="url(#ar)"/>
+        <text class="lab" x="205" y="38">D+ D−</text>
+        <path class="w" d="M105,78 L105,96 L920,96 L920,82" marker-end="url(#ar)"/>
+        <text class="lab" x="600" y="90">USB 5 V</text>
+
+        <!-- clock, CPU, reset -->
+        <rect class="bx" x="20" y="130" width="170" height="64" fill="#f1f5f9"/>
+        <text class="t" x="105" y="158">8 MHz can</text>
+        <text class="s" x="105" y="178">3.3 V, soldered</text>
+        <line class="w" x1="105" y1="194" x2="105" y2="236" marker-end="url(#ar)"/>
+        <text class="lab" x="112" y="220">PHI2</text>
+
+        <rect class="bx" x="20" y="240" width="170" height="110" fill="#dbeafe"/>
+        <text class="t" x="105" y="282">W65C02S</text>
+        <text class="s" x="105" y="304">CPU, 8 MHz</text>
+        <text class="s" x="105" y="324">PLCC-44</text>
+
+        <rect class="bx" x="20" y="470" width="170" height="64" fill="#fee2e2"/>
+        <text class="t" x="105" y="498">DS1818R</text>
+        <text class="s" x="105" y="518">reset + button</text>
+        <line class="w" x1="105" y1="470" x2="105" y2="354" marker-end="url(#ar)"/>
+        <text class="lab" x="112" y="420">/RES</text>
+
+        <!-- the bus -->
+        <line class="bus" x1="196" y1="295" x2="1020" y2="295"/>
+        <text x="640" y="322" font-size="16" font-weight="bold" fill="#0369a1" text-anchor="middle">CPU bus: A0-A15 · D0-D7 · RWB · PHI2</text>
+
+        <!-- devices above the bus -->
+        <rect class="bx" x="300" y="150" width="190" height="96" fill="#e0f2fe"/>
+        <text class="t" x="395" y="180">FT245RL</text>
+        <text class="s" x="395" y="200">USB FIFO, 0xE8 / 0xE9</text>
+        <text class="s" x="395" y="220">VCC 5 V, I/O 3.3 V</text>
+        <line class="w" x1="395" y1="246" x2="395" y2="290"/>
+
+        <rect class="bx" x="520" y="150" width="170" height="96" fill="#ede9fe"/>
+        <text class="t" x="605" y="180">W65C22S</text>
+        <text class="s" x="605" y="200">VIA, 0xF0-0xFF</text>
+        <text class="s" x="605" y="220">ports, I2C, timer</text>
+        <line class="w" x1="605" y1="246" x2="605" y2="290"/>
+
+        <rect class="bx" x="720" y="150" width="140" height="96" fill="#f3e8ff"/>
+        <text class="t" x="790" y="180">2 x 8</text>
+        <text class="s" x="790" y="200">expansion, /EXP</text>
+        <text class="s" x="790" y="220">0xE0-0xE7</text>
+        <line class="w" x1="790" y1="246" x2="790" y2="290"/>
+
+        <rect class="bx" x="880" y="150" width="140" height="96" fill="#f1f5f9"/>
+        <text class="t" x="950" y="180">2 x 20</text>
+        <text class="s" x="950" y="200">bus header</text>
+        <text class="s" x="950" y="220">for a logic analyser</text>
+        <line class="w" x1="950" y1="246" x2="950" y2="290"/>
+
+        <!-- glue below the bus -->
+        <rect class="bx" x="240" y="350" width="420" height="140" fill="#fff7ed" stroke="#c2410c"/>
+        <text class="t" x="450" y="378">Glue logic</text>
+        <text class="s" x="450" y="400">Design 1: one ATF1504ASV CPLD</text>
+        <text class="s" x="450" y="420">Design 2: about 15 x 74LVC chips</text>
+        <text class="s" x="450" y="446" font-weight="bold" fill="#c2410c">bank register at 0x00DF</text>
+        <text class="s" x="450" y="468">selects · wait states · /IRQ</text>
+        <line class="w" x1="450" y1="300" x2="450" y2="346" marker-end="url(#ar)"/>
+        <text class="lab" x="442" y="330" text-anchor="end">address, RWB, data</text>
+        <path class="w" d="M240,410 L196,410 L196,350" marker-end="url(#ar)"/>
+        <text class="lab" x="200" y="430">RDY</text>
+
+        <rect class="bx" x="240" y="510" width="160" height="40" fill="#f1f5f9"/>
+        <text class="s" x="320" y="535" font-weight="bold">JTAG 2 x 5 (Design 1)</text>
+        <line class="w" x1="320" y1="510" x2="320" y2="494" marker-end="url(#ar)"/>
+
+        <!-- memory -->
+        <rect class="bx" x="760" y="340" width="260" height="76" fill="#dcfce7"/>
+        <text class="t" x="890" y="368">RAM 512K</text>
+        <text class="s" x="890" y="390">IS61WV5128, 10 ns</text>
+
+        <rect class="bx" x="760" y="440" width="260" height="76" fill="#fde8d6"/>
+        <text class="t" x="890" y="468">Flash 512K</text>
+        <text class="s" x="890" y="490">SST39VF040: BIOS + files</text>
+
+        <line class="w" x1="1000" y1="300" x2="1000" y2="336" marker-end="url(#ar)"/>
+        <text class="lab" x="900" y="326">A0-A12, D0-D7</text>
+        <path class="w" d="M660,390 L756,390" marker-end="url(#ar)"/>
+        <path class="w" d="M700,390 L700,480 L756,480" marker-end="url(#ar)"/>
+        <text class="lab" x="668" y="380">PA13-PA18</text>
+        <text class="lab" x="668" y="505">selects, /WE</text>
+      </svg>
+    </section>
+
+    <div class="row">
+      <section class="panel">
+        <h2>Memory map</h2>
+        <table class="mono" style="font-size:15.5px">
+          <tr><th>Address</th><th style="font-family: Liberation Sans, Arial, sans-serif">What</th></tr>
+          <tr class="ram"><td class="k">0000-00DE</td><td>RAM, zero page</td></tr>
+          <tr class="win"><td class="k">00DF</td><td>bank register</td></tr>
+          <tr class="io"><td class="k">00E0-00E7</td><td>expansion (/EXP)</td></tr>
+          <tr class="io"><td class="k">00E8-00E9</td><td>USB FIFO</td></tr>
+          <tr class="io"><td class="k">00F0-00FF</td><td>VIA</td></tr>
+          <tr class="ram"><td class="k">0100-BFFF</td><td>RAM</td></tr>
+          <tr class="win"><td class="k">C000-DFFF</td><td>the window</td></tr>
+          <tr class="fl"><td class="k">E000-FFFF</td><td>BIOS (RAM copy)</td></tr>
+        </table>
+      </section>
+
+      <section class="panel">
+        <h2>Banking</h2>
+        <div><b>Window:</b> <code>C000-DFFF</code> (8K)</div>
+        <div><b>Register:</b> <code>00DF</code>, read and write</div>
+        <div class="bits">
+          <div class="b7">7: 0</div><div class="b6" style="flex:1.5">6: R/F</div><div class="pg" style="flex:3.5">5-0: page 0-63</div>
+        </div>
+        <ul>
+          <li>bit 6 = <b>0</b>: RAM page</li>
+          <li>bit 6 = <b>1</b>: flash page</li>
+          <li><b>6</b> = normal (plain 64K)</li>
+          <li>reset: 0, then the BIOS sets 6</li>
+        </ul>
+      </section>
+
+      <section class="panel">
+        <h2>Glue: 2 designs</h2>
+        <div class="vs">
+          <div><b>1: CPLD</b>1 chip<br>ATF1504ASV<br>JTAG to program</div>
+          <div><b>2: 74LVC</b>~15 chips<br>no programming<br>LCSC stock</div>
+        </div>
+        <div style="margin-bottom:4px"><b>Wait states</b> (same in both)</div>
+        <div class="wait">
+          <div><b>0</b>RAM</div><div><b>1</b>VIA</div><div><b>1</b>flash</div><div><b>1</b>FIFO</div><div><b>4</b>EXP</div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <div class="col right">
+    <section class="panel">
+      <h2>CPU and clock</h2>
+      <ul>
+        <li><b>W65C02S</b>, PLCC-44</li>
+        <li><b>8 MHz</b>: WDC's rating at 3.3 V</li>
+        <li>8 MHz can, soldered: no socket</li>
+      </ul>
+    </section>
+
+    <section class="panel">
+      <h2>Memory and boot</h2>
+      <ul>
+        <li><b>RAM</b> 512K, 10 ns: no waits</li>
+        <li><b>Flash</b> 512K, PLCC-32 socket</li>
+        <li>Reset: BIOS read from flash at <code>E000</code></li>
+        <li>BIOS copies itself to RAM, then <b>PB7</b> turns the flash off</li>
+        <li><b>FLASH</b> command: paste a HEX BIOS, press reset</li>
+      </ul>
+    </section>
+
+    <section class="panel">
+      <h2>USB serial</h2>
+      <ul>
+        <li><b>FT245RL</b> FIFO: the PC sees a COM port</li>
+        <li><code>E8</code> data · <code>E9</code> status, IRQ on</li>
+        <li>No UART, no baud rate: USB sets the pace</li>
+        <li>A full FIFO holds the PC: nothing lost</li>
+      </ul>
+    </section>
+
+    <section class="panel">
+      <h2>Files</h2>
+      <ul>
+        <li>In the flash: <b>480K</b>, 64 files (HF3)</li>
+        <li><b>RX</b> name / <b>TX</b> name: XMODEM (Tera Term, the IDE)</li>
+        <li>A power cut never breaks the files</li>
+      </ul>
+    </section>
+
+    <section class="panel">
+      <h2>VIA</h2>
+      <ul>
+        <li>Ports A and B on headers (3.3 V)</li>
+        <li>I2C on PB0, PB1 · 1 ms timer</li>
+        <li><b>PB7</b> = ROM off · PB2-PB6 free</li>
+      </ul>
+    </section>
+
+    <section class="panel">
+      <h2>Power and reset</h2>
+      <ul>
+        <li>USB 5 V → <b>AMS1117</b> → 3.3 V</li>
+        <li><b>DS1818R</b>: reset at power-up and on the button</li>
+      </ul>
+    </section>
+
+    <section class="panel">
+      <h2>Debug</h2>
+      <ul>
+        <li><b>2 x 20</b> header: the whole CPU bus</li>
+        <li><b>JTAG 2 x 5</b>: programs the CPLD (Design 1)</li>
+      </ul>
+    </section>
+  </div>
+</main>
+<footer>
+  <div>Design: Docs/Research/Board3V3.md · Boards/HopperSBCv3 · BIOS: <code>HOPPER_V3</code> · emulator: Debug → Board → v3</div>
+  <div>Not built yet · v2 (5 V) is a separate board</div>
+</footer>
+</body>
+</html>

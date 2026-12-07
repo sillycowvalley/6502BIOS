@@ -25,6 +25,8 @@ unit Slots
         EEPROM     = 0x02,   // bit 1: the 24AA512 answered at reset
         XOff       = 0x04,   // bit 2: XOFF sent, XON not yet (set by the ISR, cleared by the main line)
         Formatted  = 0x08,   // bit 3: the EEPROM holds a valid file system
+        Raw        = 0x20,   // bit 5: v3 XMODEM is running: Ctrl-C is data, not a break
+        FlashHex   = 0x40,   // bit 6: v3 FLASH is receiving a BIOS: HEX records go to the RAM staging copy
         Exiting    = 0x80,   // bit 7: EXIT typed: the shell is leaving
     }
 
@@ -39,6 +41,8 @@ unit Slots
         DirectoryFull     = 0x14,
         EEPROMFull        = 0x15,
         EEPROMError       = 0x16,
+        FlashError        = 0x17,   // v3: a flash byte or sector did not read back as written or erased
+        TransferFailed    = 0x18,   // v3: an XMODEM transfer was cancelled or gave up
         OutOfMemory       = 0x20,
         HeapCorrupt       = 0x21,
         DivisionByZero    = 0x30,

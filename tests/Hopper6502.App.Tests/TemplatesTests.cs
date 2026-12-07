@@ -84,6 +84,20 @@ public class TemplatesTests
         Assert.Equal("Hello from HelloRom!\n", Encoding.ASCII.GetString(session.TakeOutput().ToArray()));
     }
 
+    [Fact]
+    public void TheRomProgramRunsOnTheV3Board()
+    {
+        string path = Templates.CreateRomProgram(TestPaths.TempFolder(), "HelloRom");
+        var result = BuildService.Build(path, Read, AssemblerOptions.HopperSbcDefinesFor(3));
+        Assert.True(result.Success, string.Join("\n", result.Messages));
+        Assert.Contains("HOPPER_V3", result.Defines);
+        using var session = new EmulatorSession(Hopper6502.Emu.BoardModel.V3);
+        session.LoadRom(result.Image, result.Origin);
+        session.Reset();
+        Assert.Equal(StopReason.Halted, session.RunForCycles(1_000_000));
+        Assert.Equal("Hello from HelloRom!\n", Encoding.ASCII.GetString(session.TakeOutput().ToArray()));
+    }
+
     [Theory]
     [InlineData(14)]
     [InlineData(8)]

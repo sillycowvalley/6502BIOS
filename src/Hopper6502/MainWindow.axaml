@@ -119,6 +119,8 @@
                     ToolTip.Tip="Today's board (PCB rev 12): 8 MHz, 6850 ACIA at 57600 baud, 24AA512 EEPROM for files" />
           <MenuItem Name="BoardV2Menu" Header="Hopper 6502 SBC v_2" ToggleType="Radio" GroupName="board" Click="OnBoardChanged"
                     ToolTip.Tip="The next board: 14 MHz, 16550 UART at 115200 baud, CompactFlash card, ROM copied to RAM at reset; runs ROM programs and BIOS applets (the BIOS built for v2)" />
+          <MenuItem Name="BoardV3Menu" Header="Hopper 6502 SBC v_3 (3.3 V)" ToggleType="Radio" GroupName="board" Click="OnBoardChanged"
+                    ToolTip.Tip="The 3.3 V board: 8 MHz, 512K RAM banked through an 8K window at 0xC000, 512K flash for the BIOS, CompactFlash card, 16550 UART at 115200 baud over USB" />
         </MenuItem>
         <MenuItem Header="RA_M">
           <MenuItem Name="RamAutoMenu" Header="_Automatic (from where the ROM starts)" ToggleType="Radio" GroupName="ram" Click="OnRamChanged"
@@ -151,7 +153,7 @@
         <MenuItem Header="Use the _Repository BIOS" Click="OnDefaultBios" ToolTip.Tip="BIOS/BIOS.asm when it is there, else tests/TestData/Kernel/BIOS.asm" />
         <Separator />
         <MenuItem Header="Board _Files…" Click="OnBoardFiles"
-                  ToolTip.Tip="Lists the files on the emulated EEPROM (v1) or CompactFlash card (v2); copies files to the board and saves them on this PC" />
+                  ToolTip.Tip="Lists the files on the emulated EEPROM (v1), CompactFlash card (v2) or flash (v3); copies files to the board and saves them on this PC" />
         <MenuItem Name="CopyToBoardMenu" Header="_Copy File to Board…" Click="OnCopyFileToBoard"
                   ToolTip.Tip="Saves a file from this PC on the emulated EEPROM or card (a C source for CC, a VM program …), through the BIOS" />
         <Separator />
@@ -161,6 +163,13 @@
         <MenuItem Header="Compact_Flash Card Image File…" Click="OnChooseCard"
                   ToolTip.Tip="The file the v2 board's CompactFlash card is kept in between runs; a new name creates a blank 32 MB card" />
         <MenuItem Header="Erase CompactFlash Card…" Click="OnEraseCard" />
+        <MenuItem Header="v3 _Flash Image File…" Click="OnChooseFlash"
+                  ToolTip.Tip="The file the v3 board's flash (its BIOS and its files) is kept in between runs" />
+        <MenuItem Header="Erase v3 Flash _Disk…" Click="OnEraseFlash"
+                  ToolTip.Tip="Removes the v3 board's files: the emulated flash (Flash.bin) starts again erased" />
+        <Separator />
+        <MenuItem Header="Real Board _Console…" Click="OnRealBoard"
+                  ToolTip.Tip="The real board's console through a COM port: send and receive files (XMODEM), send programs, flash a new BIOS" />
         <Separator />
         <MenuItem Header="Open Settings _Folder" Click="OnOpenSettingsFolder" />
       </MenuItem>

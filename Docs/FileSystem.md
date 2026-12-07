@@ -3,17 +3,17 @@
 The BIOS keeps files in chains of sectors with an allocation table and a directory. The calls
 are in [API.md](API.md#file-system) and are the same on both boards.
 
-| | v1 board: 24AA512 EEPROM | v2 board: CompactFlash |
-|---|---|---|
-| Sector | 256 bytes | 512 bytes (the card's own) |
-| Volume | 64 KB (256 sectors) | up to 65535 sectors (32 MB); the rest of a larger card is unused |
-| Sector numbers | 8-bit | 16-bit |
-| Allocation table | 256 bytes, read into RAM | 128 KB on the card, read a sector at a time |
-| Directory entry | 16 bytes | 32 bytes |
-| Files | 32 | 256 |
-| File size | 32767 bytes | 16 MB - 1 (24-bit length) |
-| Free space when empty | 64768 bytes | 33,414,144 bytes (32 MB card) |
-| Signature | `HF1` | `HF2` |
+| | v1 board: 24AA512 EEPROM | v2 board: CompactFlash | v3 board: flash |
+|---|---|---|---|
+| Sector | 256 bytes | 512 bytes (the card's own) | 4K clusters (the flash's erase sectors) |
+| Volume | 64 KB (256 sectors) | up to 65535 sectors (32 MB); the rest of a larger card is unused | 120 clusters (480K) |
+| Sector numbers | 8-bit | 16-bit | 8-bit (1-120) |
+| Allocation table | 256 bytes, read into RAM | 128 KB on the card, read a sector at a time | 128 bytes, in RAM |
+| Directory entry | 16 bytes | 32 bytes | 32 bytes |
+| Files | 32 | 256 | 64 |
+| File size | 32767 bytes | 16 MB - 1 (24-bit length) | 480K (24-bit length) |
+| Free space when empty | 64768 bytes | 33,414,144 bytes (32 MB card) | 491,520 bytes |
+| Signature | `HF1` | `HF2` | `HF3` |
 
 # v1: EEPROM
 
@@ -187,3 +187,79 @@ written to it means no card, and the BIOS reports `DISK NOT FOUND`.
 
 FileNextStream reads the whole sector each time and keeps the half it needs, so streaming
 reads each sector twice; FileLoad reads each sector once, straight into place.
+
+# v3: flash
+
+The v3 board's SST39VF040 (512K) holds the BIOS and the files. Its code is in the BIOS's bank
+(`BIOS/Disk.asm`); the file calls are the same as on v2.
+
+## Layout
+
+| Flash | Use |
+|-------|-----|
+| `0x00000`-`0x07FFF` | Clusters 1-8 |
+| `0x08000`-`0x0BFFF` | Four metadata slots, one 4K sector each |
+| `0x0C000`-`0x0FFFF` | The BIOS: its bank (`0x0C000`) and its fixed 8K (`0x0E000`) |
+| `0x10000`-`0x7FFFF` | Clusters 9-120 |
+
+Cluster *c* is at sector *c* - 1, plus 8 for *c* of 9 or more.
+
+### Metadata (`0x890` bytes, in a slot)
+
+| Offset | Size | Field |
+|--------|------|-------|
+| 0 | 3 | Signature `'H' 'F' '3'` |
+| 3 | 4 | Sequence number, LSB first |
+| 7 | 7 | Zero |
+| 14 | 2 | Checksum: the 16-bit sum of all `0x890` bytes, these two counted as zero |
+| 16 | 128 | Cluster table: one byte per cluster. `0` free, `0xFF` last of its file, else the next cluster. Entries 0 and 121-127 hold `0xFF` |
+| 144 | 2048 | Directory: 64 entries of 32 bytes |
+
+| Directory entry offset | Size | Field |
+|--------|------|-------|
+| 0 | 16 | Name, upper case, zero padded (1-13 characters, as on v1) |
+| 16 | 1 | Flags: bit 7 executable |
+| 17 | 1 | First cluster (`0` for an empty file) |
+| 18 | 3 | Length in bytes |
+| 21 | 11 | Zero (spare) |
+
+An entry whose first name byte is `0` is unused.
+
+## How the BIOS writes
+
+The metadata lives in RAM (the BIOS's bank, RAM page 9) while the BIOS runs. At boot the BIOS reads
+the slot with a good signature and checksum and the highest sequence number; with none, the flash
+is `NOT FORMATTED`.
+
+A save takes clusters as it fills them, round robin from the last one taken, and erases each when
+it takes it. Its chain is linked in RAM only. `FileEndSave` writes the last bytes, the directory
+entry, frees the replaced file's clusters (in RAM), then **commits**: the sequence number goes up
+by one and the whole metadata goes to slot (sequence AND 3), in this order:
+
+1. erase the slot;
+2. write bytes 16 to the end (table and directory);
+3. write bytes 0-15 (signature, sequence number, checksum).
+
+A power cut before step 3 ends leaves that slot without a good checksum, and the next boot takes
+the slot before it: the file system as it was before the save. A save that fails (disk full, a
+flash error), is abandoned or is cut off never reaches the flash's metadata; its clusters are
+freed in RAM at the next file call. Replacing a file needs room for the old and the new copy at
+once. `FileDelete` and `FORMAT` commit too.
+
+Endurance: the SST39VF040 takes 100,000 erases per sector. The four slots share the commits and
+the clusters are taken in turn.
+
+A flash byte or sector that does not read back as written gives `FLASH ERROR`.
+
+## RAM used
+
+| Address | Use |
+|---------|-----|
+| RAM page 9, `0xD6F0`-`0xDF8F` in the window | A slot's header while choosing one, then the metadata |
+| `0x0A00`-`0x0AFF` | `FileDataBuffer`: 256 bytes of data being loaded or saved |
+| `0x0600`-`0x063F` | The save in progress (name, entry, replaced file, first cluster), the free count, the bank switch, the flash transfers and XMODEM |
+| `0x07E0`-`0x07EF` | The current filename in upper case |
+
+`FileLoad` reads a cluster at a time straight into place, through the caller's window, so a
+program may load into `0xC000`-`0xDFFF`.
+
