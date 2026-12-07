@@ -14,7 +14,6 @@ The shell prints the message and clears `LastError` after each command.
 | `0x14` | `DirectoryFull` | DIRECTORY FULL |
 | `0x15` | `EEPROMFull` | EEPROM FULL (v2: DISK FULL) |
 | `0x16` | `EEPROMError` | EEPROM ERROR (v2: DISK ERROR) |
-| `0x17` | `FlashError` | ERROR 17 (v2: a flash byte or sector did not read back as written or erased) |
 | `0x20` | `OutOfMemory` | OUT OF MEMORY |
 | `0x21` | `HeapCorrupt` | HEAP CORRUPT |
 | `0x30` | `DivisionByZero` | DIVISION BY ZERO |
@@ -24,8 +23,7 @@ Where they come from:
 
 | Code | Raised by |
 |------|-----------|
-| `InvalidSystemCall` | An ID above `0x37` (v1) or `0x3B` (v2) |
-| `FlashError` | FlashErase, FlashWrite (v2) |
+| `InvalidSystemCall` | An ID above `0x37` (v1) or `0x39` (v2) |
 | `FileNotFound` | FileStartLoad, FileLoad, FileSize, FileDelete, FOpen `"r"`, the shell for an unknown command |
 | `FilenameExpected`, `FilenameTooLong`, `IllegalFilename` | Any file call given a bad name; the shell (`DEL`, `HEX` without a name) |
 | `DirectoryFull` | FileStartSave of a new file when all 32 entries (v2: 256) are used |

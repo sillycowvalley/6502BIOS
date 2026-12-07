@@ -3,7 +3,7 @@
 A Windows program for writing, building and debugging Hopper Assembly for the
 [Hopper 6502 SBC](Hardware.md): an editor, the assembler, and an emulator of the board with
 its serial console. It emulates both boards, today's **Hopper 6502 SBC v1** and the next one,
-**Hopper 6502 SBC v2** (3.3 V, 8 MHz: CompactFlash, 16550 UART, 512K RAM banked, flash ROM). Its menus and keys follow Visual Studio.
+**Hopper 6502 SBC v2** (CompactFlash, 16550 UART, 14 MHz). Its menus and keys follow Visual Studio.
 
 ![The IDE stopped at a breakpoint in an applet](Images/ide-debugging.png)
 
@@ -38,7 +38,7 @@ The IDE reopens the files that were open when it last closed.
 | **Call Stack** | The method the program is in and the methods that called it. Double-click a line to go there. |
 | **Memory** | A hex dump of 256 bytes from an address (type `0x0B00`, `$B00` or a name such as `Edit.Hopper` and press Enter; **PC** and **SP** jump to the program counter and the stack). The **Zero Page** tab lists all 256 zero page bytes with the BIOS's names for them (`ZP.ACCL` ...). |
 
-The status bar shows what the board is doing, which board it is and its clock (`Hopper 6502 SBC v2, 8 MHz`),
+The status bar shows what the board is doing, which board it is and its clock (`Hopper 6502 SBC v2, 14 MHz`; at 8 MHz also the FAST jumper, `Hopper 6502 SBC v2, 8 MHz, FAST open`),
 its RAM and ROM while it runs, its speed and the caret's line and column. The title bar names the
 board too (`(SBC v1)` or `(SBC v2)`).
 Drag the bar above Messages to give the bottom panes more or less room.
@@ -142,22 +142,22 @@ the repository's own: `BIOS/BIOS.asm` (or, in a checkout without it, the origina
 
 | | Hopper 6502 SBC v1 | Hopper 6502 SBC v2 |
 |---|---|---|
-| Clock | 8 MHz | 8 MHz |
+| Clock | 8 MHz | 14 MHz, or 8 MHz for bring-up (**Debug → Clock (v2)**), with the FAST jumper fitted or open at 8 MHz (**Debug → Clock (v2) → FAST Jumper Fitted**; 14 MHz always has it) |
 | Serial port | 6850 ACIA, 57600 baud, XON/XOFF | TL16C550C UART, 115200 baud, RTS/CTS and XON/XOFF |
-| RAM, ROM | 32K, 48K or 56K RAM, ROM above it | 512K RAM (64K at a time, an 8K window at 0xC000 banked by zero-page 0xDF); 512K flash, its 0x0E000-0x0FFFF read at 0xE000 at reset, copied to RAM and switched off by VIA PB7 |
+| RAM, ROM | 32K, 48K or 56K RAM, ROM above it | 64K RAM; 8K ROM at 0xE000, copied to RAM at reset and switched off by VIA PB7 |
 | Disk | 24AA512 EEPROM (64K) | CompactFlash card (a 32 MB image file) |
-| Wait states | none | Per bus cycle: CF 4, UART 2, VIA 1, flash reads 1; one more when the cycle before was slow too. Counted in the cycles |
-| Assembler symbols | `CPU_8MHZ`, `W65C22_VIA`, `ACIA_6850` | `CPU_8MHZ`, `W65C22_VIA`, `UART_16C550` |
+| Wait states | none | As GAL 2 counts them, per bus cycle: CF 7, UART 3, VIA 2, ROM reads 3 at 14 MHz; one fewer at 8 MHz when the cycle before was not slow; CF 5 and ROM 2 with FAST open. Counted in the cycles |
+| Assembler symbols | `CPU_8MHZ`, `W65C22_VIA`, `ACIA_6850` | `CPU_14MHZ` (`CPU_8MHZ` at 8 MHz), `W65C22_VIA`, `UART_16C550` |
 | Runs | ROM programs and BIOS applets | ROM programs and BIOS applets (the BIOS built with the v2 symbols) |
 
 Builds use the chosen board's symbols, so one source can serve both boards with `#ifdef UART_16C550`
 (**File → New ROM Program** writes one that does). The BIOS for applets is built with them too, so
-on v2 **BIOS applet** mode boots the BIOS built for v2 (`UART_16C550`, `CPU_8MHZ`).
-ROM programs on v2 are built with `#define ROM_8K`: the IDE programs them into the flash at 0x0E000, read at 0xE000 at reset.
+on v2 **BIOS applet** mode boots the BIOS built for v2 (`UART_16C550`, `CPU_14MHZ` or `CPU_8MHZ`).
+ROM programs on v2 are built with `#define ROM_8K`, as the v2 ROM is 8K at 0xE000.
 `tests/TestData/BoardV2/CfTest.asm` is a v2 ROM program to try: it copies
 itself to RAM, switches the ROM off, prints over the UART and writes and reads a card sector.
 
-Both boards run at their real 8 MHz. **Full Speed** runs it as fast as the PC can (uploads always go
+The v1 board runs at its real 8 MHz, the v2 board at its clock. **Full Speed** runs it as fast as the PC can (uploads always go
 at full speed). **RAM** is **Automatic** unless you choose otherwise: as the board's CPLD
 images do it, a ROM at 0xE000 (the 8K BIOS) gets 56K of RAM, one at 0xC000 (the 16K Universal BIOS)
 48K, anything else 32K. Choosing 32K, 48K or 56K overrides that (the IDE uses less if the ROM would
@@ -308,7 +308,7 @@ The tests run the IDE headless on Linux; these need a person at a Windows PC:
 7. **Board Files**: Save to PC writes the file where the dialog says.
 8. **Two boards**: Debug → Board → Hopper 6502 SBC v2, open `tests\TestData\BoardV2\CfTest.asm`,
    choose Run Mode → ROM program and press Ctrl+F5: the Console says `CF sector 1 write and read: OK`,
-   the status bar `Hopper 6502 SBC v2, 8 MHz` and about 8.00 MHz. Tools → CompactFlash Card Image
+   the status bar `Hopper 6502 SBC v2, 14 MHz` and about 14.00 MHz. Tools → CompactFlash Card Image
    File… with a new name creates the file.
 9. **A release zip**: extract it to a folder without the repository, run Hopper6502.exe, open
    Applets\Editor\edit.asm and press Ctrl+F5: EDIT appears in the Console (the IDE found the BIOS in

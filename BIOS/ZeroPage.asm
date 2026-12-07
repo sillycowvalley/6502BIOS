@@ -2,7 +2,7 @@ unit Slots
 {
     // The BIOS's own zero page slots and enums. The names and addresses applets compile
     // against are in Interface/ZeroPage.asm (unit ZP); the slots below are ones the
-    // interface leaves to the BIOS (applets use 0x59-0xDE; 0x59-0xEB on the v1 board).
+    // interface leaves to the BIOS (applets use 0x59-0xDF; 0x59-0xEB on the v1 board).
 
     const byte S0        = 0x08;  // shell scratch (0x08-0x09: the old I2C buffer indexes)
     const byte S1        = 0x09;
@@ -39,7 +39,6 @@ unit Slots
         DirectoryFull     = 0x14,
         EEPROMFull        = 0x15,
         EEPROMError       = 0x16,
-        FlashError        = 0x17,   // v2: a flash byte or sector did not read back as written or erased
         OutOfMemory       = 0x20,
         HeapCorrupt       = 0x21,
         DivisionByZero    = 0x30,

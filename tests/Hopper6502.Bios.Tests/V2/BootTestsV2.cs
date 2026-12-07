@@ -13,10 +13,13 @@ public class BootTestsV2
     [Fact]
     public void BiosFitsTheEightKRom()
     {
-        var bios = Builds.BiosV2();
-        log.WriteLine($"v2 BIOS: 0x{bios.Origin:X4}-0x{bios.End - 1:X4}, {bios.Size} bytes, {0xFFFA - bios.End} free");
-        Assert.Equal(0xE000, bios.Origin);
-        Assert.True(bios.End <= 0xFFFA);
+        foreach (long clock in new[] { 14_000_000L, 8_000_000L })
+        {
+            var bios = Builds.BiosV2(clock);
+            log.WriteLine($"v2 BIOS ({clock / 1_000_000} MHz): 0x{bios.Origin:X4}-0x{bios.End - 1:X4}, {bios.Size} bytes, {0xFFFA - bios.End} free");
+            Assert.Equal(0xE000, bios.Origin);
+            Assert.True(bios.End <= 0xFFFA);
+        }
         var v1 = Builds.Bios;
         log.WriteLine($"v1 BIOS: {v1.Size} bytes, {0xFFFA - v1.End} free");
     }
@@ -43,6 +46,14 @@ public class BootTestsV2
         m.Sbc.Write(0xE000, (byte)~before);
         Assert.Equal(before, m.Sbc.PeekRam(0xE000));
         Assert.Equal(Builds.BiosV2().Image[0], before);
+    }
+
+    [Fact]
+    public void BootsAtTheEightMegahertzBringUpClock()
+    {
+        var m = new BiosMachineV2(clockHz: 8_000_000, boot: false);
+        string text = m.Boot();
+        Assert.Contains("DISK 33414144 BYTES FREE\n", text);
     }
 
     [Fact]

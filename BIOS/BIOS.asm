@@ -29,7 +29,6 @@ program BIOS
     uses "Heap"
 #ifdef CFDISK
     uses "CompactFlash"
-    uses "Flash"
 #else
     uses "EEPROM"
 #endif
@@ -105,14 +104,11 @@ program BIOS
     }
 
 #ifdef CFDISK
-    // v2: sets the bank register to 6 (reset cleared it), copies the ROM (0xE000-0xFFFF, the
-    // flash) into the RAM under it, then switches the ROM off
+    // v2: copies the ROM (0xE000-0xFFFF) into the RAM under it, then switches the ROM off
     // with VIA PB7. Reads come from the ROM and writes go to the RAM until then; afterwards
     // the identical RAM copy runs and the board makes it read-only.
     copyRom()
     {
-        LDA #6
-        STA ZP.BANK                     // the window shows the RAM that is there without banking
         STZ ZP.IDYL
         LDA #0xE0
         STA ZP.IDYH

@@ -78,6 +78,20 @@ public sealed class AppSettings
     /// <summary>Debug → Board: the Hopper 6502 SBC v1 (today's board) or v2 (CompactFlash, 16550 UART).</summary>
     public BoardModel Board { get; set; } = BoardModel.V1;
 
+    /// <summary>Debug → Clock (v2): 14 (the board's clock) or 8 (the bring-up oscillator) MHz.</summary>
+    public int V2ClockMHz { get; set; } = 14;
+
+    /// <summary>The v2 CPU clock in Hz.</summary>
+    [JsonIgnore]
+    public long V2ClockHz => V2ClockMHz == 8 ? HopperSbcV2.BringUpClockHz : HopperSbcV2.FastClockHz;
+
+    /// <summary>Debug → Clock (v2) → FAST Jumper Fitted: the 14 MHz wait counts at 8 MHz too (the board's default).</summary>
+    public bool V2FastJumper { get; set; } = true;
+
+    /// <summary>The FAST jumper the v2 board runs with: always fitted at 14 MHz (open is for 8 MHz only).</summary>
+    [JsonIgnore]
+    public bool V2FastJumperFitted => V2ClockMHz != 8 || V2FastJumper;
+
     /// <summary>The file the emulated v2 CompactFlash card is kept in between runs; null for %AppData%\Hopper6502\CF.img.</summary>
     public string? CardPath { get; set; }
 
@@ -87,7 +101,7 @@ public sealed class AppSettings
 
     /// <summary>The assembler's symbols for the chosen board (and, on v2, its clock).</summary>
     [JsonIgnore]
-    public string[] BoardDefines => Hopper6502.Asm.AssemblerOptions.HopperSbcDefinesFor(Board == BoardModel.V2 ? 2 : 1);
+    public string[] BoardDefines => Hopper6502.Asm.AssemblerOptions.HopperSbcDefinesFor(Board == BoardModel.V2 ? 2 : 1, V2ClockHz);
 
     /// <summary>Debug → RAM: 0 for automatic (from where the ROM starts), or 32, 48 or 56 KB.</summary>
     public int RamKilobytes { get; set; }
@@ -154,6 +168,7 @@ public sealed class AppSettings
             if (!Enum.IsDefined(settings.RunMode)) settings.RunMode = RunMode.BiosApplet;
             if (settings.RamKilobytes is not (0 or 32 or 48 or 56)) settings.RamKilobytes = 0;
             if (!Enum.IsDefined(settings.Board)) settings.Board = BoardModel.V1;
+            if (settings.V2ClockMHz is not (8 or 14)) settings.V2ClockMHz = 14;
             settings.RecentFiles ??= new();
             settings.OpenFiles ??= new();
             settings.AppletArguments = new Dictionary<string, string>(

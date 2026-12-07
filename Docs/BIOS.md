@@ -55,15 +55,14 @@ choices are written as nested `#if` / `#else`.
 The reset code runs `CLD`, sets the stack and points `ZP.BIOSDISPATCH` at the dispatcher.
 `Hopper()` then, with interrupts still disabled:
 
-0. v2 only: sets the bank register (`ZP.BANK`, `0xDF`) to 6, the normal bank; copies the BIOS
-   (`0xE000`-`0xFFFF`, read from the flash) onto the RAM underneath (writes go to the RAM) and drives
-   VIA PB7 high: the flash is switched off there, the identical RAM copy carries on and the board
-   makes it read-only;
+0. v2 only: copies the ROM (`0xE000`-`0xFFFF`) onto the RAM underneath (reads come from the ROM,
+   writes go to the RAM) and drives VIA PB7 high: the ROM is switched off, the identical RAM copy
+   carries on and the board makes it read-only (about 19 ms at 14 MHz, 25 ms at 8 MHz);
 1. clears `FLAGS`, `LastError` and the command line, releases the I2C lines (v2: PB7 stays high);
 2. resets the serial port and the receive buffer: v1 the ACIA (57600 baud, 8-N-1, receive
-   interrupt); v2 the 16550 (divisor 4 = 115200 baud from the 7.3728 MHz crystal, 8-N-1, FIFOs, automatic RTS/CTS,
+   interrupt); v2 the 16550 (divisor 1 = 115200 baud, 8-N-1, FIFOs, automatic RTS/CTS,
    receive interrupt);
-3. starts VIA timer 1 in free-run mode (1 ms: 8000 cycles at 8 MHz; a `CPU_14MHZ` build would use 14000) and clears the ticks;
+3. starts VIA timer 1 in free-run mode (1 ms: 8000 cycles at 8 MHz, 14000 at 14 MHz) and clears the ticks;
 4. probes RAM (`0xC000`, then `0x8000`) to find the top: `0xE000`, `0xC000` or `0x8000` (always `0xE000` on v2);
 5. makes the heap (`0x0B00` to the top of RAM);
 6. v1: looks for the EEPROM and reads its FAT; v2: looks for the card (the board has no card
@@ -159,9 +158,9 @@ output bits 0 and 1 stay 0: `PinWrite` on pins 8-15 never sets them. See
 
 `CompactFlash.asm` drives the card in 8-bit True IDE mode on ZP `0xE0`-`0xE7` (`/CS0` only),
 one sector per command, 16-bit LBA (`LBA2` = 0, device `0xE0`). Every command waits for BSY to
-clear (a poll count of about 2 s, as interrupts may be off at boot) and checks ERR and
-DRQ; a failure is `EEPROMError` (`DISK ERROR`). Reading a sector costs about 18 cycles a byte with
-the board's 4 wait states per CF access. The file system above it keeps one
+clear (a poll count of about 2 s at 14 MHz, as interrupts may be off at boot) and checks ERR and
+DRQ; a failure is `EEPROMError` (`DISK ERROR`). Reading a sector costs about 21 cycles a byte at
+14 MHz with the board's 7 wait states per CF access. The file system above it keeps one
 512-byte `SectorBuffer` (`0x0800`) as a write-back cache for table, directory and header sectors
 and moves data through `FileDataBuffer` 256 bytes at a time ([FileSystem.md](FileSystem.md)).
 
@@ -195,8 +194,8 @@ NaN, infinities and values outside -2147483648 to 2147483647.
 
 ## Zero page
 
-The BIOS owns `0x00`-`0x58`; applets use `0x59`-`0xDE` (on v1 also `0xDF`-`0xEB`, which is the
-bank register, the CompactFlash and the UART on v2). The layout applets compile against is the same on both boards; see [MemoryMap.md](MemoryMap.md#zero-page) for the BIOS's own slots.
+The BIOS owns `0x00`-`0x58`; applets use `0x59`-`0xDF` (on v1 also `0xE0`-`0xEB`, which is the
+CompactFlash and the UART on v2). The layout applets compile against is the same on both boards; see [MemoryMap.md](MemoryMap.md#zero-page) for the BIOS's own slots.
 
 ## Compared with the previous BIOS
 
@@ -231,14 +230,13 @@ stress, timer accuracy in emulated cycles, floats against .NET, Ctrl-C and NMI).
 `BiosDisk` in the tests reads and writes the file system format directly.
 
 `tests/Hopper6502.Bios.Tests/V2` runs the BIOS built for v2 on the emulated v2 board
-(`HopperSbcV2`, 8 MHz with its wait states, a 32 MB card): boot (also without a card,
+(`HopperSbcV2`, 14 MHz with its wait states, a 32 MB card): boot (also at 8 MHz, without a card,
 unformatted), the RAM copy's write protection, every shell command, FORMAT, HEX uploads
 (including CC, larger than 32 KB, and the RTS/CTS pause with nothing lost), the file system's
 limits and failures (disk full, 256 files, half-sector saves, a save cut off by a power failure
 and an abandoned upload freed at the next call, a card that stays busy), every applet as on v1,
 `SYSTEST` with exact output compared with v1 (Long maths, floats, arguments), FileLoad and
-FileSize, the bank register at reset, FlashErase and FlashWrite (`FlashTestsV2`), and the timer
-(1 s = 8,000,000 cycles). `CfDisk` reads and writes the CompactFlash
+FileSize, and the timer (1 s = 14,000,000 cycles). `CfDisk` reads and writes the CompactFlash
 format directly; `BoardConsole` drives either board's console.
 
 ## Speed
@@ -301,40 +299,41 @@ page, and a HEX upload by the line speed (the characters alone take 15.3 million
 
 ### v2 board
 
-`V2/BenchmarkTestsV2` runs the same work on the v2 board (3.3 V, 8 MHz; cycles include the board's
-wait states per bus cycle: CF 4, UART 2, VIA 1, flash 1). Both boards run at 8 MHz, so the gains
-are the v2 BIOS's and the CompactFlash's, not the clock's.
+`V2/BenchmarkTestsV2` runs the same work on the v2 board at 14 MHz (cycles include the board's
+wait states, per bus cycle as GAL 2 counts them: CF 7, UART 3, VIA 2). Time is what matters across boards: v1 at 8 MHz against v2 at
+14 MHz.
 
 | Work | v1 cycles | v1 time | v2 cycles | v2 time | Faster |
 |------|----------:|--------:|----------:|--------:|-------:|
-| `DIR` (9 files) | 242,596 | 30.3 ms | 347,585 | 43.4 ms | 0.7x |
-| Load `CC.COM` (24.9 KB) | 6,191,035 | 773.9 ms | 494,199 | 61.8 ms | 12.5x |
-| Save 32 x 256 bytes (`SYSTEST FILL`) | 6,610,366 | 826.3 ms | 1,630,401 | 203.8 ms | 4.1x |
-| `CC HELLO` (compile `hello.c`) | 7,291,180 | 911.4 ms | 1,128,626 | 141.1 ms | 6.5x |
-| Run the compiled `HELLO` | 252,731 | 31.6 ms | 36,504 | 4.6 ms | 6.9x |
-| `VASM HELLO` | 2,864,933 | 358.1 ms | 894,335 | 111.8 ms | 3.2x |
-| `HELLO.BIN` through `VM.COM` | 1,386,275 | 173.3 ms | 160,400 | 20.0 ms | 8.6x |
-| `SYSTEST MATH` (Long maths) | 1,677,008 | 209.6 ms | 905,480 | 113.2 ms | 1.9x |
-| `SYSTEST HEAP` (heap stress) | 96,045,513 | 12,006 ms | 95,088,425 | 11,886 ms | 1.0x |
-| `EDIT`: open a 1.6 KB file | 5,962,309 | 745.3 ms | 5,948,842 | 743.6 ms | 1.0x |
-| `EDIT`: `^K D` save and exit | 2,924,160 | 365.5 ms | 2,660,429 | 332.6 ms | 1.1x |
-| `HEX` upload of SYSTEST | 17,881,781 | 2,235 ms | 9,377,123 | 1,172 ms | 1.9x |
+| `DIR` (9 files) | 242,596 | 30.3 ms | 457,498 | 32.7 ms | 0.9x |
+| Load `CC.COM` (24.9 KB) | 6,191,035 | 773.9 ms | 580,854 | 41.5 ms | 18.7x |
+| Save 32 x 256 bytes (`SYSTEST FILL`) | 6,610,366 | 826.3 ms | 1,754,225 | 125.3 ms | 6.6x |
+| `CC HELLO` (compile `hello.c`) | 7,291,180 | 911.4 ms | 1,313,006 | 93.8 ms | 9.7x |
+| Run the compiled `HELLO` | 252,731 | 31.6 ms | 46,819 | 3.3 ms | 9.4x |
+| `VASM HELLO` | 2,864,933 | 358.1 ms | 1,031,504 | 73.7 ms | 4.9x |
+| `HELLO.BIN` through `VM.COM` | 1,386,275 | 173.3 ms | 185,005 | 13.2 ms | 13.1x |
+| `SYSTEST MATH` (Long maths) | 1,677,008 | 209.6 ms | 1,414,561 | 101.0 ms | 2.1x |
+| `SYSTEST HEAP` (heap stress) | 96,045,513 | 12,006 ms | 94,798,802 | 6,771 ms | 1.8x |
+| `EDIT`: open a 1.6 KB file | 5,962,309 | 745.3 ms | 9,202,284 | 657.3 ms | 1.1x |
+| `EDIT`: `^K D` save and exit | 2,924,160 | 365.5 ms | 5,199,864 | 371.4 ms | 1.0x |
+| `HEX` upload of SYSTEST | 17,881,781 | 2,235 ms | 15,998,540 | 1,143 ms | 2.0x |
 
 The v1 figures are today's, with today's 4407-byte SYSTEST (the table above measured the
 4014-byte one, which is why `SYSTEST MATH`, `FILL` and `HEX` differ).
 
 Loading programs is now about 20 cycles a byte (FileLoad straight from the card). What is left
-is the serial line: the v2 emulator's UART paces output at 115200 baud (694 cycles a character)
-where the v1 emulator's ACIA sends instantly, so `DIR` and EDIT's screen drawing are bound by the
-line on v2 and their v1 figures are flattering.
+is the serial line: the v2 emulator's UART paces output at 115200 baud (1,215 cycles a character
+at 14 MHz) where the v1 emulator's ACIA sends instantly, so `DIR` and EDIT's screen drawing are
+bound by the line on v2 and their v1 figures are flattering. Pure computing (`SYSTEST MATH`,
+`HEAP`) gains the clock ratio, 1.75x, a little more where the VIA's timer interrupt costs less.
 
 ## Open issues
 
 - Not yet run on real hardware: I2C timing, the RAM probe and ACIA transmit pacing have only
   been exercised in the emulator (where the ACIA transmits instantly).
 - v2: run only on the emulated v2 board. Real CF cards (busy times, SET FEATURES 0x01 support),
-  the 16550's automatic RTS/CTS through the FT230XS, the flash calls on a real SST39VF040 and the
-  BIOS copy at power-up need a bench test.
+  the 16550's automatic RTS/CTS with a real FTDI cable and the ROM copy at power-up need a
+  breadboard test.
 - v2: FileNextStream reads each 512-byte sector twice (once per 256-byte half); streaming
   readers (CC and VASM reading source, EDIT opening a file) could gain from keeping the second
   half, if a second 256-byte buffer can be found.

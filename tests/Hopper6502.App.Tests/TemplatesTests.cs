@@ -84,15 +84,18 @@ public class TemplatesTests
         Assert.Equal("Hello from HelloRom!\n", Encoding.ASCII.GetString(session.TakeOutput().ToArray()));
     }
 
-    [Fact]
-    public void TheRomProgramRunsOnTheV2Board()
+    [Theory]
+    [InlineData(14)]
+    [InlineData(8)]
+    public void TheRomProgramRunsOnTheV2Board(int megahertz)
     {
         string path = Templates.CreateRomProgram(TestPaths.TempFolder(), "HelloRom");
-        var result = BuildService.Build(path, Read, AssemblerOptions.HopperSbcDefinesFor(2));
+        long clock = megahertz * 1_000_000L;
+        var result = BuildService.Build(path, Read, AssemblerOptions.HopperSbcDefinesFor(2, clock));
         Assert.True(result.Success, string.Join("\n", result.Messages));
         Assert.Contains("UART_16C550", result.Defines);
-        Assert.Contains("CPU_8MHZ", result.Defines);
-        using var session = new EmulatorSession(Hopper6502.Emu.BoardModel.V2);
+        Assert.Contains(megahertz == 14 ? "CPU_14MHZ" : "CPU_8MHZ", result.Defines);
+        using var session = new EmulatorSession(Hopper6502.Emu.BoardModel.V2, clockHz: clock);
         session.LoadRom(result.Image, result.Origin);
         session.Reset();
         Assert.Equal(StopReason.Halted, session.RunForCycles(1_000_000));

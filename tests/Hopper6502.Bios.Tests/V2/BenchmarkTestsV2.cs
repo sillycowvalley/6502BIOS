@@ -5,13 +5,13 @@ using Xunit.Abstractions;
 namespace Hopper6502.Bios.Tests.V2;
 
 /// <summary>
-/// The v1 benchmarks (BenchmarkTests) on the v2 board (3.3 V, 8 MHz): the same work, cycles from the
+/// The v1 benchmarks (BenchmarkTests) on the v2 board at 14 MHz: the same work, cycles from the
 /// command's Enter to the next prompt, wait states included. Printed next to the v1 figures
 /// (8 MHz); each test fails if the work gets more than 10% slower than the recorded figure.
 /// </summary>
 public class BenchmarkTestsV2
 {
-    private const double V1Hz = 8_000_000, V2Hz = 8_000_000;
+    private const double V1Hz = 8_000_000, V2Hz = 14_000_000;
     private readonly ITestOutputHelper log;
 
     public BenchmarkTestsV2(ITestOutputHelper log) { this.log = log; }
@@ -54,7 +54,7 @@ public class BenchmarkTestsV2
     public void Benchmarks()
     {
         var m = Machine();
-        log.WriteLine($"{"v2 vs v1, both at 8 MHz",-36} {"",13} {"",6} {"",9}");
+        log.WriteLine($"{"v2 at 14 MHz vs v1 at 8 MHz",-36} {"",13} {"",6} {"",9}");
         Report("DIR (9 files)", Measure(m, "DIR"), Recorded.Dir, BenchmarkTests.Recorded.Dir);
         Report("Load CC.COM (24.9 KB), no arguments", Measure(m, "CC"), Recorded.LoadCc, BenchmarkTests.Recorded.LoadCc);
         Report("SYSTEST FILL (save 32 x 256 bytes)", Measure(m, "SYSTEST FILL W.DAT 32"), Recorded.Save32, BenchmarkTests.Recorded.Save32);
@@ -107,21 +107,21 @@ public class BenchmarkTestsV2
         Assert.True(load <= Recorded.LoadVasm * 11 / 10, $"{load} cycles, recorded {Recorded.LoadVasm}");
     }
 
-    /// <summary>The v2 figures in Docs/BIOS.md (8 MHz).</summary>
+    /// <summary>The v2 figures in Docs/BIOS.md (14 MHz).</summary>
     internal static class Recorded
     {
-        public const long Dir = 347_585;
-        public const long LoadCc = 494_199;
-        public const long Save32 = 1_630_401;
-        public const long CcHello = 1_128_626;
-        public const long RunHello = 36_504;
-        public const long Vasm = 894_335;
-        public const long Vm = 160_400;
-        public const long Math = 905_480;
-        public const long Heap = 95_088_425;
-        public const long EditOpen = 5_948_842;
-        public const long EditSave = 2_660_429;
-        public const long Hex = 9_377_123;
-        public const long LoadVasm = 757_585;
+        public const long Dir = 457_498;
+        public const long LoadCc = 580_854;
+        public const long Save32 = 1_754_225;
+        public const long CcHello = 1_313_006;
+        public const long RunHello = 46_819;
+        public const long Vasm = 1_031_504;
+        public const long Vm = 185_005;
+        public const long Math = 1_414_561;
+        public const long Heap = 94_798_802;
+        public const long EditOpen = 9_202_284;
+        public const long EditSave = 5_199_864;
+        public const long Hex = 15_998_540;
+        public const long LoadVasm = 827_748;
     }
 }

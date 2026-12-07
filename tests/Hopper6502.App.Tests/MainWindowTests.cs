@@ -92,7 +92,7 @@ public class MainWindowTests
         Assert.Equal(32L * 1024 * 1024, new FileInfo(card).Length);
         window.ChooseBoard(Hopper6502.Emu.BoardModel.V2);
         Assert.Equal(Hopper6502.Emu.BoardModel.V2, SavedSettings.Current.Board);
-        Assert.Equal("Hopper 6502 SBC v2, 8 MHz", window.BoardModelDescription);
+        Assert.Equal("Hopper 6502 SBC v2, 14 MHz", window.BoardModelDescription);
         Assert.Equal("Console (the board's serial port, 115200 baud)", window.ConsoleHeading);
         Assert.Contains("(SBC v2)", window.Title);
 
@@ -101,17 +101,32 @@ public class MainWindowTests
         Assert.Equal("Hopper 6502 SBC v2", window.Console.RowText(0));
         Assert.Equal("Sector 0: 00 00 00 00", window.Console.RowText(2));
         Assert.Equal("64K RAM, ROM 0xE000-0xFFFF, CF card", window.BoardDescription);
-        Assert.Equal(8_000_000, window.Session!.ClockHz);
+        Assert.Equal(14_000_000, window.Session!.ClockHz);
         Assert.True(window.Session.WaitCycles > 0);
         Screenshot(window, "board-v2");
         window.StopSession();
         byte[] image = File.ReadAllBytes(card);                      // the card kept what the program wrote
         Assert.Equal(0xA5, image[512]);
 
-        // run again: the program finds the card as it left it
+        // at the bring-up clock, the program finds the card as it left it
+        window.ChooseClock(8);
+        Assert.Equal("Hopper 6502 SBC v2, 8 MHz, FAST fitted", window.BoardModelDescription);
         Assert.True(window.Start(debugging: false));
         Pump(window, () => window.Console.ScreenText().Contains("write and read: OK"));
+        Assert.Equal(8_000_000, window.Session!.ClockHz);
+        Assert.True(window.Session.FastJumper);
         window.StopSession();
+
+        // and with the FAST jumper open (the 8 MHz wait counts)
+        window.ChooseFastJumper(false);
+        Assert.Equal("Hopper 6502 SBC v2, 8 MHz, FAST open", window.BoardModelDescription);
+        Assert.True(window.Start(debugging: false));
+        Pump(window, () => window.Console.ScreenText().Contains("write and read: OK"));
+        Assert.False(window.Session!.FastJumper);
+        window.StopSession();
+        window.ChooseClock(14);                                      // 14 MHz always has the jumper
+        Assert.Equal("Hopper 6502 SBC v2, 14 MHz", window.BoardModelDescription);
+        window.ChooseFastJumper(true);
 
         window.ChooseBoard(Hopper6502.Emu.BoardModel.V1);
         Assert.Equal("Console (the board's serial port, 57600 baud)", window.ConsoleHeading);
@@ -135,7 +150,7 @@ public class MainWindowTests
         Assert.Contains(window.Messages, m => m.Text.Contains("CompactFlash card is not formatted: it is formatted first"));
         Assert.Equal(UploadStage.Running, window.Uploader?.Stage);
         Assert.Equal("64K RAM, ROM 0xE000-0xFFFF, CF card", window.BoardDescription);
-        Assert.Equal(8_000_000, window.Session!.ClockHz);
+        Assert.Equal(14_000_000, window.Session!.ClockHz);
         Screenshot(window, "applet-v2");
 
         // Tools -> Copy File to Board puts a file on the card; Board Files lists it and reads it back

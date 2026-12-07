@@ -8,16 +8,21 @@ namespace Hopper6502.IdeTests;
 public class TwoBoardsTests
 {
     [Fact]
-    public void SettingsKeepTheBoardAndTheCard()
+    public void SettingsKeepTheBoardTheClockAndTheCard()
     {
-        var settings = new AppSettings { Board = BoardModel.V2, CardPath = "card.img" };
+        var settings = new AppSettings { Board = BoardModel.V2, V2ClockMHz = 8, CardPath = "card.img", V2FastJumper = false };
         var back = AppSettings.FromJson(settings.ToJson());
         Assert.Equal(BoardModel.V2, back.Board);
+        Assert.Equal(8, back.V2ClockMHz);
+        Assert.False(back.V2FastJumperFitted);
+        Assert.True(new AppSettings { V2FastJumper = false }.V2FastJumperFitted);   // 14 MHz: always fitted
+        Assert.Equal(8_000_000, back.V2ClockHz);
         Assert.Equal("card.img", back.CardFile);
         Assert.Contains("\"Board\": \"V2\"", settings.ToJson());
 
-        var defaults = AppSettings.FromJson("{ \"V2ClockMHz\": 14, \"V2FastJumper\": false }");   // older settings: ignored
+        var defaults = AppSettings.FromJson("{ \"V2ClockMHz\": 11 }");
         Assert.Equal(BoardModel.V1, defaults.Board);
+        Assert.Equal(14, defaults.V2ClockMHz);
         Assert.EndsWith("CF.img", defaults.CardFile);
     }
 
@@ -25,7 +30,8 @@ public class TwoBoardsTests
     public void EachBoardHasItsDefines()
     {
         Assert.Equal(AssemblerOptions.HopperSbcDefines, new AppSettings().BoardDefines);
-        Assert.Equal(new[] { "CPU_8MHZ", "W65C22_VIA", "UART_16C550" }, new AppSettings { Board = BoardModel.V2 }.BoardDefines);
+        Assert.Equal(new[] { "CPU_14MHZ", "W65C22_VIA", "UART_16C550" }, new AppSettings { Board = BoardModel.V2 }.BoardDefines);
+        Assert.Equal(new[] { "CPU_8MHZ", "W65C22_VIA", "UART_16C550" }, new AppSettings { Board = BoardModel.V2, V2ClockMHz = 8 }.BoardDefines);
     }
 
     [Fact]
@@ -41,7 +47,7 @@ public class TwoBoardsTests
 
         using var v2 = new EmulatorSession(BoardModel.V2);
         Assert.Equal("Hopper 6502 SBC v2", v2.BoardName);
-        Assert.Equal(8_000_000, v2.ClockHz);
+        Assert.Equal(14_000_000, v2.ClockHz);
         Assert.False(v2.HasEeprom);
         Assert.True(v2.HasCard);
         Assert.Equal(115200, v2.BaudRate);
@@ -49,6 +55,11 @@ public class TwoBoardsTests
         Assert.Equal(0xE000, v2.RomStart);
         Assert.False(v2.EepromIsBlank);
         Assert.Throws<InvalidOperationException>(() => v2.EepromSnapshot());
+        Assert.True(v2.FastJumper);
+        Assert.False(v1.FastJumper);
+        using var open = new EmulatorSession(BoardModel.V2, clockHz: 8_000_000, fastJumper: false);
+        Assert.Equal(8_000_000, open.ClockHz);
+        Assert.False(open.FastJumper);
     }
 
     [Fact]

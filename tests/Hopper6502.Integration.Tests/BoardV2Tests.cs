@@ -13,9 +13,9 @@ public class BoardV2Tests
 {
     private const string Program = "tests/TestData/BoardV2/CfTest.asm";
 
-    private static (HopperSbcV2 Sbc, StringBuilder Output) Boot(long clockHz = 8_000_000)
+    private static (HopperSbcV2 Sbc, StringBuilder Output) Boot(long clockHz)
     {
-        var options = new AssemblerOptions { Defines = new(AssemblerOptions.HopperSbcDefinesFor(2)) };
+        var options = new AssemblerOptions { Defines = new(AssemblerOptions.HopperSbcDefinesFor(2, clockHz)) };
         var rom = Assembler.Assemble(Path.Combine(Board.Root, Program), options);
         Assert.True(rom.Success, string.Join(Environment.NewLine, rom.Messages.Take(20)));
         Assert.Equal(0xE000, rom.Origin);
@@ -29,11 +29,13 @@ public class BoardV2Tests
         return (sbc, output);
     }
 
-    [Fact]
-    public void RomProgramPrintsAndUsesTheCard()
+    [Theory]
+    [InlineData(14_000_000)]
+    [InlineData(8_000_000)]
+    public void RomProgramPrintsAndUsesTheCard(long clockHz)
     {
-        var (sbc, output) = Boot();
-        Assert.Equal(RunResult.Stopped, sbc.RunCycles(8_000_000));     // one emulated second at most
+        var (sbc, output) = Boot(clockHz);
+        Assert.Equal(RunResult.Stopped, sbc.RunCycles(clockHz));       // one emulated second at most
         Assert.Equal(
             "Hopper 6502 SBC v2\n" +
             "ROM copied to RAM, ROM off\n" +
@@ -46,12 +48,26 @@ public class BoardV2Tests
     }
 
     [Fact]
+    public void FourteenMegahertzFinishesSoonerInTimeThanEight()
+    {
+        var (fast, _) = Boot(14_000_000);
+        fast.RunCycles(14_000_000);
+        var (slow, _) = Boot(8_000_000);
+        slow.RunCycles(8_000_000);
+        Assert.True(fast.Cpu.Stopped && slow.Cpu.Stopped);
+        // the serial output takes the same time at both clocks (the UART has its own crystal),
+        // the rest runs 1.75 times faster; waits make 14 MHz cost more cycles
+        Assert.True(fast.Cycles > slow.Cycles);
+        Assert.True(fast.ElapsedTime <= slow.ElapsedTime);
+    }
+
+    [Fact]
     public void WithoutACardItSaysSo()
     {
-        var (sbc, output) = Boot();
+        var (sbc, output) = Boot(14_000_000);
         sbc.CardInserted = false;
         sbc.Reset();
-        sbc.RunCycles(8_000_000);
+        sbc.RunCycles(14_000_000);
         Assert.EndsWith("No card\n", output.ToString());
     }
 }

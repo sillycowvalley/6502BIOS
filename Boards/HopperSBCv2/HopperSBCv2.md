@@ -4,12 +4,8 @@ The next Hopper 6502 single-board computer, captured in TTLSim (`HopperSBCv2.ttl
 TTLSim's schematic guidelines. The design and its reasons are in
 [NextBoard.md](../../Docs/Research/NextBoard.md); this document is the board as captured.
 
-**Status:** this document is the **5 V DIP capture** (two GALs, 14 MHz): captured, simulated and
-laid out, and **superseded**. Michael chose a **3.3 V, 8 MHz, all-SMD board** with 512K RAM banked
-through an 8K window and a 512K flash ROM ([Board3V3.md](../../Docs/Research/Board3V3.md)); the
-emulator, the BIOS and the docs already follow it. Its glue is `CPLD/HSBC2_V33.PLD` (one
-ATF1504ASV-15) or a discrete 74LVC design. The 3.3 V capture waits on TTLSim's 3.3 V parts (open
-issue 12); it replaces this one when it is simulated.
+**Status:** captured and simulated; booted in TTLSim at 14 MHz and 8 MHz; laid out
+([Layout](#layout)). Next step: Michael routes it in EasyEDA.
 
 ## At a glance
 
@@ -80,7 +76,7 @@ flowchart LR
 | R14 | 10k | `EXTCLK` pull-down, so U10's input never floats |
 | U10 | 74AHCT14, socketed, **fitted only for an external clock** | Squares `EXTCLK`: two gates in series (`EXTCLKB` to J3 pin 3); spare inputs to GND |
 | C15 | 100 nF | U10's decoupling |
-| Y1 | 1.8432 MHz crystal (Würth 830003033B, as Reggie-16), C12/C13 15 pF C0G; **the SMD build: 7.3728 MHz HC-49S-SMD (LCSC C295094), divisor 4** | UART clock: 115200 baud |
+| Y1 | 1.8432 MHz crystal (Würth 830003033B, as Reggie-16), C12/C13 15 pF C0G | UART clock: divisor 1 = 115200, the fastest it gives. CL is 30 pF, so 15 pF caps run it a few tens of ppm fast, as on Reggie: harmless for serial |
 | SW1 | Push button | Reset (on the DS1813's `/RST`) |
 | SW2 | Push button, R5 10k, C14 100 nF | NMI |
 | SW3 | Push button, R13 10k pull-up | User, on PA1: low while pressed. HopperBASIC skips `AUTOEXEC` when it is held at boot (as v1) |
@@ -436,9 +432,6 @@ jumpers' ends), to TTLSim's `PCB_LAYOUT_GUIDELINES.md`.
 <!-- 10 retired -->
 
 <!-- 11 retired -->
-
-12. **3.3 V capture.** This capture is the 5 V DIP board; the emulator and BIOS model the 3.3 V
-    board. Closes when the 3.3 V board (both glue designs) is captured and simulated in TTLSim.
 
 ## Files
 
