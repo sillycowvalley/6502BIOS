@@ -255,6 +255,59 @@ rise late (one more wait), as in Design 1.
 
 That gives the same waits as Design 1: expansion 4, FIFO 1, VIA 1, flash reads 1.
 
+## TTLSim captures
+
+Both designs are captured in TTLSim at Supply 3.3 V, 8 MHz, with the v3 BIOS in the flash
+(`Boards/HopperSBCv3/HopperSBCv3_CPLD.ttlproj`, `HopperSBCv3_74LVC.ttlproj`). TTLSim takes every
+delay at its maximum. Run headless to 300 ms: reset, the banner, then `MEM` typed at the prompt.
+
+| | CPLD (rev D) | 74LVC |
+|---|---|---|
+| Build | 0 errors | 0 errors |
+| Banner | full | full |
+| `MEM` | full reply | echo only (open issue 7) |
+| PHI2 cycles, reset to the prompt | 744,546 (emulator 744,533) | 769,163 (flash reads take 2 waits) |
+| SIM001 / SIM002 | 0 / 0 | 0 / 56,836 (all FIFO reads) |
+
+**The read cycle** (8 MHz, from the PHI2 fall that starts the cycle; the CPU samples at the
+fall that ends it and needs tDSR 15 ns before it):
+
+| Device | Path | Hand | Capture |
+|---|---|---:|---:|
+| RAM, CPLD board | tADS 40 + CPLD tPD 15 + RAM tAA/tACE 10 = 65; needed by 110 | +45 | +55 in the trace (see below) |
+| RAM, 74LVC board | tADS 40 + 1G332 6 + '138 5.8 + '04 4.5 + LV21 12 + '04 4.5 + '10 5 + RAM 10 = 88 | +22 | +23.1 |
+| Bank register (`0xDF`), CPLD | tADS 40 + CPLD tPD 15 = 55 | +55 | as RAM |
+| Flash, 1 wait | tADS 40 + decode 15 + tACC 70 = 125; needed by 235 | +110 | +110 (CPLD), +116.6 (74LVC) |
+| VIA, 1 wait | data tCDR 25 after the stalled cycle's last PHI2 rise; 62.5 - 25 | +22.5 | +22.5 |
+| FIFO data, 1 wait | RD# at the first counted rise + T3 50 | +100 | +101.5 |
+
+The 74LVC board's RAM margin is half the CPLD's because its chip select goes through six gates
+and the 74LV21 (12 ns; no 74LVC21 is stocked), against one CPLD array pass.
+
+The CPLD capture reports a RAM and bank-register set-up of **0 ns**. That is a TTLSim artefact, not
+the board. When the address changes, the CPLD model decodes one address bit at a time in the same
+instant, so `/FLCE` and `/FLOE` make a pulse of zero width. The flash model answers that pulse:
+70 ns later (its access time) it drives D and lets go in the same instant. That lands on the PHI2
+fall, and the CPU's check counts it as the data moving. The real RAM data in that trace settles
+70 ns before the fall.
+
+**Other margins**
+
+| Check | CPLD | 74LVC |
+|---|---:|---:|
+| RAM write: data set-up / hold / `/WE` width | +9 / +45 / +54.5 | +20.8 / +5.7 / +54.5 |
+| RDY set-up (tPCS) | +26.5 | +1.8 (the AC161's 21 ns) |
+| Bank register hold at PHI2's fall | +4.5 (CPLD latch) | +0.9 ('273) |
+| FT245 WR width T7 / data set-up T9 / hold T10 | +12.5 / +80 / +57.5 | +12.5 / +81.5 / +56 |
+| FT245 RD# width T1 | +143.5 | -3.5 (open issue 7) |
+| VIA select set-up tACS / hold tCAH | +94 / +17 | +85.9 / +3.1 |
+| PHI2 low (tPWL) | -0.5 (a 50 % can at 8 MHz) | -0.5 |
+
+**What the captures changed.** CPLD rev D ends RD# at the completing PHI2 fall. Before, it stayed
+low until the address moved, and a status poll passing a decode of `0xE8` popped a received byte.
+WR is now high for the stalled cycle's PHI2 low, so it can't re-arm at the next rise. The
+read-back drivers run only while PHI2 is high. The 74LVC strobes follow the same rules.
+
 ## Cost of 5 assembled boards (estimate)
 
 | | 5 V Option A | 3.3 V, CPLD | 3.3 V, discrete |
@@ -290,6 +343,17 @@ v3 is its own board everywhere; v1 and v2 are unchanged.
 1. **Speed.** 8 MHz is WDC's rating at 3.3 V. Running beyond it is not planned.
 2. **ATF1502ASV stock** is 0 at LCSC; the ATF1504ASV-15 has the same pins and runs the same file.
 3. **TL866II and the SST39VF040** in PLCC-32: not confirmed in XGPro's device list.
-4. **FIFO write hold:** WR falls with PHI2 at the end of the stalled cycle; T10 (0 ns) needs the
-   CPU to keep driving the write data while RDY stalls it. Measured in TTLSim.
-5. **Live stock** for every line.
+4. **Live stock** for every line.
+5. **VIA select in PHI2 high.** On the first stalled cycle `/VIACS` comes up while PHI2 is
+   high (30 times in the CPLD run, 1,651 in the 74LVC run). TTLSim ignores that phase; a real
+   W65C22 might treat it as an access and clear an interrupt flag on a read. Not yet fixed.
+6. **The 74LVC board's counter.** No 74LVC161 is stocked; the CD74AC161 (21 ns at 3.3 V) leaves
+   RDY 1.8 ns of set-up and gives flash reads 2 waits instead of 1.
+7. **The 74LVC board's FIFO reads fail in TTLSim:** RD# pulses of 46.5 ns (T1 50) back to back,
+   and reads with no byte waiting, so typed input is lost. Not yet traced.
+8. **TTLSim model faults** (reported to the TTLSim maintainers, not patched here): the CPLD model
+   makes zero-width output pulses as address bits change in one instant, the flash model drives
+   D for a zero-width select, and the CPU counts that as data moving (the 0 ns above); ATF1504AS
+   pad 100 collides with its feedback nets (A9 reads as PA13), so the capture runs with a local
+   fix; TTL020 wrongly says the ATF1504AS and the 10-pin header have no model; the AMS1117 on
+   the VCC rail stops the build (TTL004); set-up and hold checks use 5 V rows on a 3.3 V board.

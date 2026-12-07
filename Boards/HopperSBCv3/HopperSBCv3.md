@@ -5,7 +5,9 @@ The 3.3 V board: 8 MHz, all SMD, assembled by JLCPCB, 512K RAM banked through an
 header, and USB (an FT245RL FIFO, no UART) for power and serial. No CompactFlash: files move by XMODEM (`RX`, `TX`). It is a new board beside v2 (the 5 V DIP board in
 [Boards/HopperSBCv2](../HopperSBCv2/HopperSBCv2.md), which is ordered and unchanged).
 
-**Status:** designed, not captured. The capture of both glue designs waits on TTLSim's 3.3 V parts.
+**Status:** designed and captured in TTLSim at 3.3 V. The CPLD board boots, prints its banner
+and answers `MEM` with no timing violations; the 74LVC board boots but loses typed input (see
+the [TTLSim results](../../Docs/Research/Board3V3.md#ttlsim-captures) and open issues there).
 The emulator (`HopperSbcV3`), the BIOS (`HOPPER_V3`) and the IDE (Debug → Board → Hopper 6502 SBC
 v3) already run it.
 
@@ -19,4 +21,6 @@ v3) already run it.
 
 | File | |
 |------|---|
-| `CPLD/HSBC3_CPLD.PLD` | Design 1: the glue in one ATF1504ASV-15 (TQFP-100), CUPL; `/EXP` on pin 84; the FIFO's RD# (17), WR (19), TXE# (16), RXF# (90) and its status / control register at `0xE9` |
+| `CPLD/HSBC3_CPLD.PLD` | Design 1 (rev D): the glue in one ATF1504ASV-15 (TQFP-100), CUPL; `/EXP` on pin 84; the FIFO's RD# (17), WR (19), TXE# (16), RXF# (90) and its status / control register at `0xE9` |
+| `HopperSBCv3_CPLD.ttlproj` | Design 1 in TTLSim (Supply 3.3 V): the CPLD running `HSBC3_CPLD.PLD`, the v3 BIOS in the flash |
+| `HopperSBCv3_74LVC.ttlproj` | Design 2 in TTLSim (Supply 3.3 V): 28 74LVC chips (a CD74AC161 counter), the same BIOS |
