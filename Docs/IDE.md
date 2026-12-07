@@ -157,6 +157,12 @@ ROM programs on v2 are built with `#define ROM_8K`, as the v2 ROM is 8K at 0xE00
 `tests/TestData/BoardV2/CfTest.asm` is a v2 ROM program to try: it copies
 itself to RAM, switches the ROM off, prints over the UART and writes and reads a card sector.
 
+**Debug → Board → Hopper 6502 SBC v3 (3.3 V)** runs the 3.3 V board ([Board3V3.md](Research/Board3V3.md)):
+8 MHz, 512K RAM banked through an 8K window at 0xC000 (zero-page 0xDF), a 512K flash holding the BIOS
+(a ROM program is programmed into it at its own address), the CompactFlash card and the UART at
+115200 baud. Its builds use `CPU_8MHZ`, `W65C22_VIA`, `UART_16C550` and `HOPPER_V3`; the RAM and
+clock menus do not apply.
+
 The v1 board runs at its real 8 MHz, the v2 board at its clock. **Full Speed** runs it as fast as the PC can (uploads always go
 at full speed). **RAM** is **Automatic** unless you choose otherwise: as the board's CPLD
 images do it, a ROM at 0xE000 (the 8K BIOS) gets 56K of RAM, one at 0xC000 (the 16K Universal BIOS)

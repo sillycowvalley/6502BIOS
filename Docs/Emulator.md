@@ -6,6 +6,7 @@
 |-------|-------|-------------|
 | **Hopper 6502 SBC v1** ([Hardware.md](Hardware.md), PCB rev 12) | `HopperSbc` | 65C02 at 8 MHz, RAM from `0x0000` (32K, 48K or 56K), ROM above it, 6850 ACIA at `0xEC`-`0xED`, 65C22 VIA at `0xF0`-`0xFF`, 24AA512 EEPROM on the VIA's bit-banged I2C (port B: SCL = PB0, SDA = PB1). No wait states. |
 | **Hopper 6502 SBC v2** ([Hardware.md](Hardware.md#hopper-6502-sbc-v2), [NextBoard.md](Research/NextBoard.md)) | `HopperSbcV2` | W65C02S at 14 MHz (8 MHz for bring-up), 64K RAM, 28C64 8K ROM at `0xE000` (switched off by VIA PB7), CompactFlash at `0xE0`-`0xE7`, TL16C550C UART at `0xE8`-`0xEF`, VIA at `0xF0`-`0xFF`, I2C header (no EEPROM), wait states. |
+| **Hopper 6502 SBC v3** ([Hardware.md](Hardware.md#hopper-6502-sbc-v3), [Board3V3.md](Research/Board3V3.md)) | `HopperSbcV3` | 3.3 V: W65C02S at 8 MHz, 512K RAM banked through an 8K window at `0xC000` (bank register at `0xDF`, readable), 512K flash (`Sst39Flash`, SST39VF040: the BIOS at `0x0E000`, read at `0xE000` until VIA PB7 switches it off), CompactFlash at `0xE0`-`0xE7` (card detect on PB6), TL16C550C UART on a 7.3728 MHz crystal at `0xE8`-`0xEF`, VIA at `0xF0`-`0xFF`, wait states CF 4, UART 2, VIA 1, flash reads 1 (one more back to back). |
 
 Both derive from `HopperBoard`, which holds the CPU, the VIA, the I2C bus, the serial port
 (`ISerialPort`: `Acia6850` or `Uart16C550`) and the debugger's run and step controls.
@@ -54,6 +55,12 @@ Both derive from `HopperBoard`, which holds the CPU, the VIA, the I2C bus, the s
   `FirstRiseCounted`). They are added to `Cycles` (and counted in `WaitCycles`), and the devices
   see them. The boot test ROM (`Boards/HopperSBCv2/BootTest.hex`) takes the same cycles as in
   TTLSim's simulation of the board at 14 MHz and at 8 MHz with FAST fitted and open.
+- **v3** (`HopperSbcV3`, `ICompactFlashBoard` as v2): the window `0xC000`-`0xDFFF` shows RAM page
+  `Bank & 0x3F`, or the flash's page with bit 6 set; reset clears `Bank`. The flash runs SST's
+  commands (byte program, sector, block and chip erase, software ID) with its status bits (DQ7, DQ6
+  toggle) while busy, for the sheet's maximum times (20 us, 25 ms, 100 ms). At 8 MHz the counter
+  always sees a slow cycle's first PHI2 rise, so waits are W - 1 (W back to back) with W = CF 5,
+  UART 3, VIA 2, flash reads 2; RAM, flash writes and the bank register have none.
 - **Dummy cycles**: the CPU makes every cycle a bus cycle: its index cycles, the second read of a
   read-modify-write and the other cycles that read nothing useful go to `IBus.Idle` with the
   address the W65C02S puts on the bus (no side effects), in bus order.

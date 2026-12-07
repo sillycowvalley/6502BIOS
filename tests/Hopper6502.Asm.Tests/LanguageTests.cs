@@ -464,6 +464,7 @@ public class ConditionalAssemblyTests
         Assert.Equal(new[] { "CPU_8MHZ", "W65C22_VIA", "ACIA_6850" }, AssemblerOptions.HopperSbcDefinesFor(1));
         Assert.Equal(new[] { "CPU_14MHZ", "W65C22_VIA", "UART_16C550" }, AssemblerOptions.HopperSbcDefinesFor(2));
         Assert.Equal(new[] { "CPU_8MHZ", "W65C22_VIA", "UART_16C550" }, AssemblerOptions.HopperSbcDefinesFor(2, 8_000_000));
+        Assert.Equal(new[] { "CPU_8MHZ", "W65C22_VIA", "UART_16C550", "HOPPER_V3" }, AssemblerOptions.HopperSbcDefinesFor(3));
     }
 
     [Fact]

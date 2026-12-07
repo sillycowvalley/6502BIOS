@@ -1,15 +1,15 @@
-Name     HSBC2_V33;
-PartNo   HSBC2-V33;
+Name     HSBC3;
+PartNo   HSBC3-1;
 Date     2026-12-06;
 Revision A;
-Designer Hopper SBC v2;
+Designer Hopper SBC v3;
 Company  Hopper 6502;
-Assembly Hopper SBC v2, 3.3 V (Docs/Research/Board3V3.md);
+Assembly Hopper SBC v3, 3.3 V (Docs/Research/Board3V3.md);
 Location U5;
 Device   f1504isptqfp100;
 
-/*  The glue logic of the 3.3 V Hopper SBC v2 in one ATF1504ASV-15 (TQFP-100),
- *  at 8 MHz.  HSBC2_CPLD.PLD's decode, wait counter and strobes, plus:
+/*  The glue logic of the Hopper SBC v3 (3.3 V) in one ATF1504ASV-15 (TQFP-100),
+ *  at 8 MHz.  The v2 GALs' decode, wait counter and strobes (Boards/HopperSBCv2/GAL), plus:
  *
  *  BANKING.  An 8K window at 0xC000-0xDFFF shows the page a 7-bit bank
  *  register names: bit 6 = 0 a RAM page (0-63 of the 512K RAM), bit 6 = 1 a
@@ -26,7 +26,7 @@ Device   f1504isptqfp100;
  *  0x0E000-0x0FFFF.  The window reads it with bit 6 set; a write into the
  *  window with bit 6 set pulses the flash's /WE (SST's command sequences).
  *
- *  WAIT COUNTS (8 MHz; the 5 V file's FAST-open counts).  The address is
+ *  WAIT COUNTS (8 MHz; the v2 GAL 2 counts with FAST open).  The address is
  *  valid 40 ns after PHI2 falls; with tSU 11 ns the counter always sees the
  *  first rise (62.5 ns), so W - 1 waits, fixed:
  *      CF 4, UART 2, VIA 1, flash reads 1 (writes 0)
@@ -185,7 +185,7 @@ D5.oe = bk & RWB;
 D6.oe = bk & RWB;
 D7.oe = bk & RWB;
 
-/* Wait counter and strobes (HSBC2_CPLD.PLD with FAST open) */
+/* Wait counter and strobes (the v2 GAL 2, HSBC2_STB.PLD, with FAST open) */
 
 cf  = io_t & !A4 & !A3;
 ua  = io_t & !A4 &  A3;

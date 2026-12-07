@@ -101,7 +101,7 @@ public sealed class AppSettings
 
     /// <summary>The assembler's symbols for the chosen board (and, on v2, its clock).</summary>
     [JsonIgnore]
-    public string[] BoardDefines => Hopper6502.Asm.AssemblerOptions.HopperSbcDefinesFor(Board == BoardModel.V2 ? 2 : 1, V2ClockHz);
+    public string[] BoardDefines => Hopper6502.Asm.AssemblerOptions.HopperSbcDefinesFor(Board switch { BoardModel.V2 => 2, BoardModel.V3 => 3, _ => 1 }, V2ClockHz);
 
     /// <summary>Debug → RAM: 0 for automatic (from where the ROM starts), or 32, 48 or 56 KB.</summary>
     public int RamKilobytes { get; set; }

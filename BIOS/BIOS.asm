@@ -4,7 +4,8 @@ program BIOS
     // Needs a 65C02S (WDC W65C02S or Rockwell R65C02: RMB/SMB/BBR/BBS, no WAI/STP)
     // and runs from an 8K ROM at 0xE000.
     // The board symbols pick the board: ACIA_6850 = v1 (24AA512 EEPROM file system),
-    // UART_16C550 = v2 (CompactFlash file system, ROM copied into the RAM under it).
+    // UART_16C550 = v2 (CompactFlash file system, ROM copied into the RAM under it);
+    // with HOPPER_V3 too = v3 (3.3 V: banked RAM, the BIOS in flash, FlashErase and FlashWrite).
 
     #define CPU_65C02S
     #define ROM_8K
@@ -29,6 +30,9 @@ program BIOS
     uses "Heap"
 #ifdef CFDISK
     uses "CompactFlash"
+#ifdef HOPPER_V3
+    uses "Flash"
+#endif
 #else
     uses "EEPROM"
 #endif
@@ -109,6 +113,10 @@ program BIOS
     // the identical RAM copy runs and the board makes it read-only.
     copyRom()
     {
+#ifdef HOPPER_V3
+        LDA #6
+        STA ZP.BANK                     // v3: the window shows the RAM that is there without banking
+#endif
         STZ ZP.IDYL
         LDA #0xE0
         STA ZP.IDYH

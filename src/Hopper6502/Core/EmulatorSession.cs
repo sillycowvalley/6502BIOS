@@ -44,13 +44,16 @@ public sealed class EmulatorSession : IDisposable
     /// <summary>
     /// A new machine, held in reset until loaded and started: v1 with 32, 48 or 56 KB of RAM at 8 MHz,
     /// or v2 at <paramref name="clockHz"/> (14 MHz when 0) with a blank 32 MB card and the FAST jumper
-    /// fitted or open.
+    /// fitted or open; or v3 (3.3 V, 8 MHz) with a blank 32 MB card.
     /// </summary>
     public EmulatorSession(BoardModel model, int ramKilobytes = 32, long clockHz = 0, bool fastJumper = true)
     {
-        board = model == BoardModel.V2
-            ? new HopperSbcV2(clockHz > 0 ? clockHz : HopperSbcV2.FastClockHz, fastJumper: fastJumper)
-            : new HopperSbc(ramKilobytes, clockHz > 0 ? clockHz : 8_000_000);
+        board = model switch
+        {
+            BoardModel.V2 => new HopperSbcV2(clockHz > 0 ? clockHz : HopperSbcV2.FastClockHz, fastJumper: fastJumper),
+            BoardModel.V3 => new HopperSbcV3(clockHz > 0 ? clockHz : HopperSbcV3.ClockHzRated),
+            _ => new HopperSbc(ramKilobytes, clockHz > 0 ? clockHz : 8_000_000),
+        };
         board.BufferOutput = true;
         thread = new Thread(Loop) { IsBackground = true, Name = "Hopper 6502 emulator" };
         thread.Start();
@@ -73,10 +76,10 @@ public sealed class EmulatorSession : IDisposable
     public bool HasEeprom => board is HopperSbc;
 
     /// <summary>True on v2: the disk is a CompactFlash card.</summary>
-    public bool HasCard => board is HopperSbcV2;
+    public bool HasCard => board is ICompactFlashBoard;
 
     /// <summary>The serial line speed the board's firmware runs (57600 on v1, 115200 on v2).</summary>
-    public int BaudRate => board is HopperSbcV2 ? HopperSbcV2.BaudRate : HopperSbc.BaudRate;
+    public int BaudRate => board is ICompactFlashBoard ? HopperSbcV2.BaudRate : HopperSbc.BaudRate;
 
     /// <summary>Wait cycles the board has added (v2's slow devices; 0 on v1).</summary>
     public long WaitCycles
@@ -177,7 +180,7 @@ public sealed class EmulatorSession : IDisposable
         {
             lock (gate)
             {
-                if (board is HopperSbcV2 v2) return !(v2.Card.Image[0] == 'H' && v2.Card.Image[1] == 'F' && v2.Card.Image[2] == '2');
+                if (board is ICompactFlashBoard v2) return !(v2.Card.Image[0] == 'H' && v2.Card.Image[1] == 'F' && v2.Card.Image[2] == '2');
                 return board is HopperSbc v1 && v1.Eeprom.Data.All(b => b == 0xFF);
             }
         }
@@ -188,7 +191,7 @@ public sealed class EmulatorSession : IDisposable
     {
         lock (gate)
         {
-            var v2 = board as HopperSbcV2 ?? throw new InvalidOperationException("The v1 board has no CompactFlash card.");
+            var v2 = board as ICompactFlashBoard ?? throw new InvalidOperationException("The v1 board has no CompactFlash card.");
             int bytes = (int)Math.Min((long)sectors * CompactFlash.SectorSize, v2.Card.Image.Length);
             return v2.Card.Image.AsSpan(0, bytes).ToArray();
         }
@@ -210,7 +213,7 @@ public sealed class EmulatorSession : IDisposable
     {
         lock (gate)
         {
-            if (board is not HopperSbcV2 v2) return;
+            if (board is not ICompactFlashBoard v2) return;
             if (File.Exists(path)) v2.LoadCard(path);
             cardSectorsWrittenAtLoad = v2.Card.SectorsWritten;
         }
@@ -224,7 +227,7 @@ public sealed class EmulatorSession : IDisposable
     {
         lock (gate)
         {
-            if (board is not HopperSbcV2 v2) return false;
+            if (board is not ICompactFlashBoard v2) return false;
             if (v2.Card.SectorsWritten == cardSectorsWrittenAtLoad && File.Exists(path)) return false;
             MakeFolderFor(path);
             v2.SaveCard(path);
@@ -238,7 +241,7 @@ public sealed class EmulatorSession : IDisposable
     {
         get
         {
-            lock (gate) return board is HopperSbcV2 v2 ? v2.Card.Sectors : 0;
+            lock (gate) return board is ICompactFlashBoard v2 ? v2.Card.Sectors : 0;
         }
     }
 
@@ -247,7 +250,7 @@ public sealed class EmulatorSession : IDisposable
     {
         lock (gate)
         {
-            var v2 = board as HopperSbcV2 ?? throw new InvalidOperationException("The v1 board has no CompactFlash card.");
+            var v2 = board as ICompactFlashBoard ?? throw new InvalidOperationException("The v1 board has no CompactFlash card.");
             return v2.Card.Image.AsSpan(sector * CompactFlash.SectorSize, CompactFlash.SectorSize).ToArray();
         }
     }

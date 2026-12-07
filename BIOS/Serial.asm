@@ -23,7 +23,11 @@ unit Serial
         STZ ZP.SerialInReadPointer
         LDA #0x80
         STA ZP.UARTLCR              // divisor latch
+#ifdef HOPPER_V3
+        LDA #4                      // v3: 115200 baud from the 7.3728 MHz crystal
+#else
         LDA #1
+#endif
         STA ZP.UARTDATA
         STZ ZP.UARTIER
         LDA #0x03

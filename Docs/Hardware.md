@@ -195,3 +195,99 @@ data pins are not connected. There is no fuse on the socket's input.
 ## Open issues
 
 - Timing figures and the GAL equations need a breadboard test (see NextBoard.md).
+
+# Hopper 6502 SBC v3
+
+The board after v2: **3.3 V, 8 MHz, all SMD, assembled by JLCPCB**, decided in
+[Board3V3.md](Research/Board3V3.md) (the parts, the timing at 3.3 V, the banking and the two glue
+designs). It keeps v2's CompactFlash, 16550 and BIOS copy; v2 itself is unchanged. Not built or
+captured yet; the emulator's `HopperSbcV3` models it, wait states, banking and flash included, and
+the BIOS built with `UART_16C550` and `HOPPER_V3` runs on it.
+
+## Chips
+
+| Part | Function | Notes |
+|------|----------|-------|
+| W65C02S6TPLG-14 (PLCC-44) | CPU | 8 MHz: WDC's rating at 3.3 V. |
+| IS61WV5128EDBLL-10 (512K, 10 ns, TSOP-II-44) | SRAM | 64K at a time; an 8K window at `0xC000` banks the rest. No wait states. |
+| SST39VF040-70 (512K flash, PLCC-32 in a socket) | ROM | The BIOS at its `0x0E000`, read at `0xE000` at reset and copied to RAM; the BIOS can rewrite it. The socket is for the first program (a TL866) and for recovery. |
+| ATF1504ASV-15 (CPLD, TQFP-100), or about 15 74LVC chips | Glue | Decode, bank register, strobes, wait states (RDY) and the combined IRQ. Two designs; the CPLD is programmed on the board through JTAG. |
+| W65C22S6TPLG-14 (PLCC-44) | VIA | GPIO, I2C (bit-banged), 1 ms timer, ROM switch, card detect. |
+| TL16C550CFNR (PLCC-44) | UART | 7.3728 MHz crystal: 115200 baud (divisor 4), FIFOs, automatic RTS/CTS. |
+| FT230XS (SSOP-16) | USB serial | The UART's other end: one USB cable for power and serial. |
+| CompactFlash | Disk | 8-bit True IDE mode, 3.3 V, in an SMD CF socket on the board. |
+| DS1818R-10 (SOT-23) | Reset supervisor | 3.3 V; also resets the card and the bank register. |
+| AMS1117-3.3 (SOT-223) | Regulator | 3.3 V from the USB 5 V. |
+| 8 MHz 3.3 V oscillator (3225) | Clock | Soldered. |
+
+No 24AA512: the file system is on the card. The I2C header stays (RTC, OLED; both run at 3.3 V).
+
+## Address map
+
+| Address | Use |
+|---------|-----|
+| `0x0000`-`0x00DE` | RAM (BIOS zero page `0x00`-`0x58`, applets above) |
+| `0x00DF` | The bank register (read and write) |
+| `0x00E0`-`0x00E7` | CompactFlash task file: data, error / feature, count, LBA 0-23, device, status / command |
+| `0x00E8`-`0x00EF` | TL16C550C registers |
+| `0x00F0`-`0x00FF` | VIA |
+| `0x0100`-`0xBFFF` | RAM |
+| `0xC000`-`0xDFFF` | The window: the RAM or flash page the bank register names (bank 6 = the RAM there) |
+| `0xE000`-`0xFFFF` | The flash at reset (writes go to the RAM under it); after the copy, the BIOS's RAM copy, write-protected |
+
+[MemoryMap.md](MemoryMap.md#banking-v3) has the bank register's bits.
+
+## BIOS copy
+
+At reset VIA PB7 is an input and a 10k pull-down holds it low: the flash is read at `0xE000`. The
+BIOS sets the bank register to 6, copies `0xE000`-`0xFFFF` onto itself (reads come from the
+flash, writes go to the RAM underneath), then drives PB7 high: the RAM copy carries on, and the
+glue blocks writes to it. The reset button brings the flash back.
+
+## Clock and wait states
+
+An 8 MHz oscillator, soldered. A 2 x 20 header carries the whole CPU bus and the wait-state
+strobes for monitoring. The glue holds RDY low for slow devices; at 8 MHz its counter always sees a
+slow cycle's first PHI2 rise, so the counts are fixed (one more for a slow cycle right after
+another):
+
+| Device | Waits |
+|--------|------:|
+| RAM, the bank register | 0 |
+| CompactFlash | 4 |
+| UART | 2 |
+| VIA | 1 |
+| Flash (reads) | 1 |
+
+A v3 BIOS is built with `CPU_8MHZ`, `W65C22_VIA`, `UART_16C550` and `HOPPER_V3`.
+
+## Serial port
+
+115200 baud, 8N1 (divisor 4 from the 7.3728 MHz crystal; divisors 2 and 1 would give 230400 and
+460800), RTS/CTS flow control by the 16550 itself (MCR bit 5), XON/XOFF kept as an option. The
+FT230XS turns it into USB: the PC sees a COM port (Windows has FTDI's driver). The UART's interrupt
+is active high; the glue combines it with the VIA's into `/IRQ`.
+
+## GPIO
+
+| VIA pin | Use on the board |
+|---------|------------------|
+| PA0 | User LED |
+| PA1 | User button (10k pull-up): low while pressed. HopperBASIC skips `AUTOEXEC` when it is held at boot |
+| PA2-PA7 | Free |
+| PB0, PB1 | I2C SCL, SDA (header) |
+| PB2-PB5 | Free |
+| PB6 | Card detect: low while a card is in |
+| PB7 | ROM off (pulled down): high switches the flash out at `0xE000` |
+
+All pins are 3.3 V: a 5 V device on a port needs a level shifter.
+
+## Power
+
+5 V from the USB socket (a PC or charger), regulated to 3.3 V. The same cable carries the serial
+port. There is no fuse on the socket's input.
+
+## Open issues
+
+- Not captured yet: the capture (both glue designs) waits on TTLSim's 3.3 V parts.
+- Timing figures and the glue logic need a bench test.

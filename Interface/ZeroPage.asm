@@ -206,7 +206,15 @@ unit ZP // ZeroPage.asm
     // (IMMOVABLE - Platform Hardware Addresses). Applets keep out of 0xE0-0xFF on the v2
     // board (0xEC-0xFF on v1).
   #if defined(UART_16C550)
-    // Hopper 6502 SBC v2: CompactFlash (8-bit True IDE) at 0xE0-0xE7
+  #if defined(HOPPER_V3)
+    // Hopper 6502 SBC v3: the bank register at 0xDF. Bits 0-5 pick the 8K page the window at
+    // 0xC000-0xDFFF shows; bit 6 set picks a flash page instead of a RAM page. Bank 6 is the RAM
+    // that is there without banking (the BIOS sets it at reset). Read and written like RAM.
+    // Applets leave 0xDF alone on every board.
+    const byte BANK                 = 0xDF;
+  #endif
+
+    // Hopper 6502 SBC v2 and v3: CompactFlash (8-bit True IDE) at 0xE0-0xE7
     const byte CFDATA               = 0xE0;  // data
     const byte CFERROR              = 0xE1;  // error (read)
     const byte CFFEATURE            = 0xE1;  // feature (write)

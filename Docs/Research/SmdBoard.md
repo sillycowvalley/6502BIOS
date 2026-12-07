@@ -132,7 +132,7 @@ $6.93 (A) or 2 x $1.78 (B), UART $5.08, DS1813R about $2.
 
 ## The CPLD (U5)
 
-`Boards/HopperSBCv2/CPLD/HSBC2_CPLD.PLD`: GAL 1 and GAL 2's equations in one ATF1502AS-7, with
+(Drafted, then dropped with Option A.) GAL 1 and GAL 2's equations in one ATF1502AS-7, with
 `/RAMLO` and `/RAMHI` made one `/RAMCE`. Pins (44-lead PLCC, from Microchip's ATF1502AS(L) sheet):
 
 | Pins | Use |

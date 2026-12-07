@@ -1,7 +1,9 @@
-# Hopper SBC at 3.3 V
+# Hopper SBC v3 (3.3 V)
 
-Research for a 3.3 V version of the v2 board, all SMD, assembled by JLCPCB, set against the 5 V
-SMD board ([SmdBoard.md](SmdBoard.md), Option A).
+The **Hopper 6502 SBC v3**: a 3.3 V board, all SMD, assembled by JLCPCB. It is a new board beside
+v2 (the 5 V DIP board, ordered, [HopperSBCv2.md](../../Boards/HopperSBCv2/HopperSBCv2.md)), which
+stays as it is. Its glue is in `Boards/HopperSBCv3`. Set against the 5 V SMD idea
+([SmdBoard.md](SmdBoard.md), Option A, superseded by this).
 
 **Decided (Michael):** the 3.3 V board, 8 MHz. Banking with an 8K window over the 512K RAM, the
 flash banked too. **Two designs captured:** one with an ATF1504ASV-15 CPLD (TQFP-100), one with
@@ -144,7 +146,7 @@ before the rise at 62.5 ns), so there is no race: these are fixed figures. No `F
 
 ## Design 1: ATF1504ASV-15 (TQFP-100)
 
-One chip, `Boards/HopperSBCv2/CPLD/HSBC2_V33.PLD`: `HSBC2_CPLD.PLD`'s logic plus the bank register, the physical address PA13-PA18, the
+One chip, `Boards/HopperSBCv3/CPLD/HSBC3.PLD`: the v2 GALs' logic plus the bank register, the physical address PA13-PA18, the
 flash's `/CE` and `/WE`. 64 I/O; the design uses about 44.
 
 | Signals | Count |
@@ -182,7 +184,7 @@ The gate-by-gate wiring is made in the TTLSim capture; this is what each part do
 | 74LVC244 | BANK0-BANK6 and a low onto D0-D7 while `BK` and RWB are high (a read of `0xDF`) |
 | 74LVC157 x 2 | Select = window. Not in the window: A13, A14, A15, low, low, low. In it: BANK0-BANK5. Out: PA13-PA18 |
 
-**Selects** (the equations of `HSBC2_V33.PLD`; NAND, AND, OR and inverter gates from 74LVC00,
+**Selects** (the equations of `HSBC3.PLD`; NAND, AND, OR and inverter gates from 74LVC00,
 74LVC08, 74LVC32, 74LVC04, 74LVC10):
 
 | Signal | Low when |
@@ -226,18 +228,19 @@ That gives the same waits as Design 1: CF 4, UART 2, VIA 1, flash reads 1.
 | **Total for 5** | **~$470** | **~$470** | **~$480** |
 | **Per board** | **~$94** | **~$94** | **~$96** |
 
-## What changes in the repository
+## In the repository
 
-| Part | Change |
-|------|--------|
-| BIOS | Built with `CPU_8MHZ` for v2. At reset: write 6 to the bank register first. New calls: select a bank (the register at `0x00DF` is readable), and write the flash (sector erase, byte program, from RAM, with the window). A "flash the BIOS" command that writes a new image to flash `0x0E000`. Card detect on VIA PB6 (optional). Must still fit 8K. |
-| Interface | New system call IDs for the bank and flash calls; the window and the register address in `MemoryMap.asm`. |
-| Emulator | `HopperSbcV2`: 8 MHz, 512K RAM, 512K flash (SST39VF040 commands, 4K sectors, status by toggle bit), the window at `0xC000`, the register at `0x00DF` (read and write), boot reads from flash `0x0E000`, wait counts CF 4, UART 2, VIA 1, flash 1; the FT230XS as the host end of the UART (no change for the UART model); card detect on PB6. |
-| Tests | Emulator: banking (every page, normal bank 6, reset clears), flash (program, erase, protect, boot from flash), wait counts. BIOS: the bank and flash calls, flashing a new BIOS and rebooting. Benchmarks at 8 MHz (about 0.57 of the 14 MHz figures). |
-| IDE | Upload of a BIOS image to flash over the serial port (later). |
-| Applets | No change; about 43 % slower than at 14 MHz. |
-| TTLSim | TSOP-II-44 (RAM), TSOP-32 or PLCC-32 (flash; PLCC-32 is being added), SSOP-16 (FT230XS), SOT-223 (regulator), 3225 oscillator, a CF socket part, an SST39VF040 model; the CPLD model at 15 ns, or 74LVC timing for the discrete glue. |
-| Board | Re-captured from scratch: the 5 V capture work (being done now) only partly carries over. |
+v3 is its own board everywhere; v1 and v2 are unchanged.
+
+| Part | v3 |
+|------|----|
+| Assembler | `HopperSbcDefinesFor(3)`: `CPU_8MHZ`, `W65C22_VIA`, `UART_16C550`, `HOPPER_V3` |
+| BIOS | The v2 BIOS with `HOPPER_V3`: UART divisor 4 (7.3728 MHz crystal); bank register set to 6 at reset; `Flash.asm` with FlashErase (`0x3A`) and FlashWrite (`0x3B`), error `FlashError` (`0x17`). Fits 8K |
+| Interface | `ZP.BANK` = `0xDF` (v3 only); applets leave `0xDF` alone on every board; the two flash call IDs |
+| Emulator | `HopperSbcV3` (`BoardModel.V3`): 8 MHz, 512K RAM, `Sst39Flash` (512K), the window at `0xC000`, the register at `0xDF` (readable), boot from flash `0x0E000`, card detect on PB6, waits CF 4, UART 2, VIA 1, flash reads 1 |
+| IDE | Debug → Board → Hopper 6502 SBC v3 (3.3 V) |
+| Tests | `HopperSbcV3Tests`, `Sst39FlashTests`, `Bios.Tests/V3` (boot, flash calls, and that the v2 build keeps divisor 1 and no flash calls) |
+| Still to do | A shell command that writes a new BIOS image to flash (if wanted); the TTLSim captures of both designs |
 
 ## Open issues
 

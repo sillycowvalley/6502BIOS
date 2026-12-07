@@ -137,8 +137,12 @@ public static class Templates
         #ifdef UART_16C550
                 LDA #0x80
                 STA uartLcr                 // the divisor latch
-                LDA #1
-                STA serialData              // 115200 baud from the 1.8432 MHz crystal
+        #ifdef HOPPER_V3
+                LDA #4                      // v3: 115200 baud from the 7.3728 MHz crystal
+        #else
+                LDA #1                      // v2: 115200 baud from the 1.8432 MHz crystal
+        #endif
+                STA serialData
                 STZ uartDlm
                 LDA #0x03
                 STA uartLcr                 // 8 bits, no parity, 1 stop bit

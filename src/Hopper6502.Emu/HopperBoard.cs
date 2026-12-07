@@ -29,6 +29,9 @@ public enum BoardModel
 
     /// <summary>The next board: 14 MHz (8 for bring-up), TL16C550C UART, CompactFlash (<see cref="HopperSbcV2"/>).</summary>
     V2,
+
+    /// <summary>The 3.3 V board: 8 MHz, 512K RAM banked, 512K flash, CompactFlash (<see cref="HopperSbcV3"/>).</summary>
+    V3,
 }
 
 /// <summary>
@@ -75,7 +78,12 @@ public abstract class HopperBoard : IBus
     public string Name => NameOf(Model);
 
     /// <summary>A board's name.</summary>
-    public static string NameOf(BoardModel model) => model == BoardModel.V2 ? "Hopper 6502 SBC v2" : "Hopper 6502 SBC v1";
+    public static string NameOf(BoardModel model) => model switch
+    {
+        BoardModel.V2 => "Hopper 6502 SBC v2",
+        BoardModel.V3 => "Hopper 6502 SBC v3",
+        _ => "Hopper 6502 SBC v1",
+    };
 
     /// <summary>The CPU.</summary>
     public Cpu65C02 Cpu { get; }

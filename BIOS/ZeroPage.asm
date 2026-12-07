@@ -39,6 +39,7 @@ unit Slots
         DirectoryFull     = 0x14,
         EEPROMFull        = 0x15,
         EEPROMError       = 0x16,
+        FlashError        = 0x17,   // v3: a flash byte or sector did not read back as written or erased
         OutOfMemory       = 0x20,
         HeapCorrupt       = 0x21,
         DivisionByZero    = 0x30,

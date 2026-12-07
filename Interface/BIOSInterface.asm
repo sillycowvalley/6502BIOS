@@ -97,6 +97,10 @@ unit BIOSInterface
         FileLoad,         // In: ZP.STR = filename, ZP.IDX = destination, ZP.ACC = most bytes, A = DirWalkAction | Out: ZP.ACC = bytes loaded, C = success
         FileSize,         // In: ZP.STR = filename, A = DirWalkAction | Out: ZP.TOP = length (32-bit), C = success
 
+        // v3 board (flash) only; v1 and v2 answer InvalidSystemCall
+        FlashErase,       // In: ZP.TOP = flash address (19 bits) in a 4K sector | Out: C = success | Erases the sector
+        FlashWrite,       // In: ZP.TOP = flash address, ZP.IDX = source (not 0xC000-0xDFFF), ZP.ACC = bytes | Out: C = success, ZP.TOP past the last byte
+
         // TODO:
         // - I2C
     }

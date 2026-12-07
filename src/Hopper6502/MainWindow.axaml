@@ -119,6 +119,8 @@
                     ToolTip.Tip="Today's board (PCB rev 12): 8 MHz, 6850 ACIA at 57600 baud, 24AA512 EEPROM for files" />
           <MenuItem Name="BoardV2Menu" Header="Hopper 6502 SBC v_2" ToggleType="Radio" GroupName="board" Click="OnBoardChanged"
                     ToolTip.Tip="The next board: 14 MHz, 16550 UART at 115200 baud, CompactFlash card, ROM copied to RAM at reset; runs ROM programs and BIOS applets (the BIOS built for v2)" />
+          <MenuItem Name="BoardV3Menu" Header="Hopper 6502 SBC v_3 (3.3 V)" ToggleType="Radio" GroupName="board" Click="OnBoardChanged"
+                    ToolTip.Tip="The 3.3 V board: 8 MHz, 512K RAM banked through an 8K window at 0xC000, 512K flash for the BIOS, CompactFlash card, 16550 UART at 115200 baud over USB" />
         </MenuItem>
         <MenuItem Header="RA_M">
           <MenuItem Name="RamAutoMenu" Header="_Automatic (from where the ROM starts)" ToggleType="Radio" GroupName="ram" Click="OnRamChanged"

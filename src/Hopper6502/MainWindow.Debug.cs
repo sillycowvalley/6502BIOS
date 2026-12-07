@@ -246,10 +246,11 @@ public partial class MainWindow
             return false;
         }
 
-        bool v2 = Settings.Board == BoardModel.V2;
+        bool v2 = Settings.Board is BoardModel.V2 or BoardModel.V3;          // a card board: v2 or v3
+        string boardName = HopperBoard.NameOf(Settings.Board);
         if (v2 && mode == RunMode.RomProgram && result.Origin < HopperSbcV2.RomBase)
         {
-            Report($"{Path.GetFileName(program)} starts at 0x{result.Origin:X4}, but the Hopper 6502 SBC v2's ROM is 8K at 0xE000-0xFFFF: build it with #define ROM_8K.", MessageLevel.Error);
+            Report($"{Path.GetFileName(program)} starts at 0x{result.Origin:X4}, but the {boardName}'s ROM is 8K at 0xE000-0xFFFF: build it with #define ROM_8K.", MessageLevel.Error);
             return false;
         }
 
@@ -264,7 +265,7 @@ public partial class MainWindow
             if (bios == null) return false;
             if (v2 && bios.Origin < HopperSbcV2.RomBase)
             {
-                Report($"The BIOS for applets ({Path.GetFileName(bios.Source)}) starts at 0x{bios.Origin:X4}, but the Hopper 6502 SBC v2's ROM is 8K at 0xE000-0xFFFF: " +
+                Report($"The BIOS for applets ({Path.GetFileName(bios.Source)}) starts at 0x{bios.Origin:X4}, but the {boardName}'s ROM is 8K at 0xE000-0xFFFF: " +
                     "use the repository's BIOS (BIOS/BIOS.asm, Tools → BIOS for Applets).", MessageLevel.Error);
                 return false;
             }
@@ -272,7 +273,12 @@ public partial class MainWindow
         }
 
         int ram = v2 ? 64 : RamFor(rom.Origin);
-        var board = v2 ? new EmulatorSession(BoardModel.V2, clockHz: Settings.V2ClockHz, fastJumper: Settings.V2FastJumperFitted) : new EmulatorSession(ram);
+        var board = Settings.Board switch
+        {
+            BoardModel.V2 => new EmulatorSession(BoardModel.V2, clockHz: Settings.V2ClockHz, fastJumper: Settings.V2FastJumperFitted),
+            BoardModel.V3 => new EmulatorSession(BoardModel.V3),
+            _ => new EmulatorSession(ram),
+        };
         try
         {
             board.LoadRom(rom.Image, rom.Origin);
@@ -287,7 +293,7 @@ public partial class MainWindow
         }
         board.Reset();
         session = board;
-        BoardText.Text = v2 ? BoardConfig.DescribeV2() : BoardConfig.Describe(ram, rom.Origin);
+        BoardText.Text = Settings.Board == BoardModel.V3 ? BoardConfig.DescribeV3() : v2 ? BoardConfig.DescribeV2() : BoardConfig.Describe(ram, rom.Origin);
         ShowBoardChoice();
         seenStops = board.StopCount;
         debugMap = mode == RunMode.RomProgram ? new DebugMap(result) : new DebugMap(result, rom.Build);
@@ -742,7 +748,7 @@ public partial class MainWindow
     }
 
     private void OnBoardChanged(object? sender, RoutedEventArgs e) =>
-        ChooseBoard(ReferenceEquals(sender, BoardV2Menu) ? BoardModel.V2 : BoardModel.V1);
+        ChooseBoard(ReferenceEquals(sender, BoardV3Menu) ? BoardModel.V3 : ReferenceEquals(sender, BoardV2Menu) ? BoardModel.V2 : BoardModel.V1);
 
     /// <summary>Debug → Board: the board the next start runs on.</summary>
     internal void ChooseBoard(BoardModel board)
@@ -781,21 +787,22 @@ public partial class MainWindow
     private void ShowBoardChoice()
     {
         bool v2 = Settings.Board == BoardModel.V2;
-        BoardV1Menu.IsChecked = !v2;
+        BoardV1Menu.IsChecked = Settings.Board == BoardModel.V1;
         BoardV2Menu.IsChecked = v2;
+        BoardV3Menu.IsChecked = Settings.Board == BoardModel.V3;
         Clock14Menu.IsChecked = Settings.V2ClockMHz != 8;
         Clock8Menu.IsChecked = Settings.V2ClockMHz == 8;
         FastJumperMenu.IsChecked = Settings.V2FastJumperFitted;
         FastJumperMenu.IsEnabled = Settings.V2ClockMHz == 8;
         ClockMenu.IsEnabled = v2;
-        foreach (var item in new[] { RamAutoMenu, Ram32Menu, Ram48Menu, Ram56Menu }) item.IsEnabled = !v2;
+        foreach (var item in new[] { RamAutoMenu, Ram32Menu, Ram48Menu, Ram56Menu }) item.IsEnabled = Settings.Board == BoardModel.V1;
         // what runs now, else what will run next
         var model = session?.Model ?? Settings.Board;
         long clock = session?.ClockHz ?? (model == BoardModel.V2 ? Settings.V2ClockHz : 8_000_000);
         bool fast = session?.Model == BoardModel.V2 ? session.FastJumper : Settings.V2FastJumperFitted;
         string jumper = model == BoardModel.V2 && clock < HopperSbcV2.FastClockHz ? (fast ? ", FAST fitted" : ", FAST open") : "";
         BoardModelText.Text = $"{HopperBoard.NameOf(model)}, {clock / 1_000_000} MHz{jumper}";
-        int baud = model == BoardModel.V2 ? HopperSbcV2.BaudRate : HopperSbc.BaudRate;
+        int baud = model == BoardModel.V1 ? HopperSbc.BaudRate : HopperSbcV2.BaudRate;
         ConsoleGroup.Header = $"Console (the board's serial port, {baud} baud)";
         Title = TitleFor(ActiveDocument);
     }
@@ -919,7 +926,7 @@ public partial class MainWindow
     /// <summary>Tools → Board Files: the v1 board's EEPROM, or the v2 board's CompactFlash card.</summary>
     internal BoardFilesWindow OpenBoardFiles()
     {
-        var window = Settings.Board == BoardModel.V2
+        var window = Settings.Board != BoardModel.V1
             ? new BoardFilesWindow(() => CurrentCard(BoardFileSystem.CardMetadataSectors), path => CopyFileToBoard(path), () => CurrentCard(int.MaxValue), "card")
             : new BoardFilesWindow(CurrentEeprom, path => CopyFileToBoard(path));
         window.Show(this);
