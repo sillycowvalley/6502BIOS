@@ -7,7 +7,7 @@ stays as it is. Its glue is in `Boards/HopperSBCv3`. Set against the 5 V SMD ide
 
 **Decided (Michael):** the 3.3 V board, 6 MHz (under the 8 MHz rating, for margin). Banking with an 8K window over the 512K RAM, the
 flash banked too. **Two designs captured:** one with an ATF1504ASV-15 CPLD (TQFP-100), one with
-discrete 74LVC chips. The bus monitor stays, as a 2 x 20 header. Teensy parts dropped. USB through an
+discrete 74LVC chips. The bus monitor stays, as a 2 x 20 male pin header. Teensy parts dropped. USB through an
 **FT245RL FIFO** (Q6, FT240XS the alternate) for power and serial: no UART. **No CompactFlash:** the files live in the flash (HF3), and `0xE0`-`0xE7`
 becomes an expansion select on a 2 x 8 header. Files move by XMODEM (RX / TX).
 
@@ -62,7 +62,7 @@ leaves 102 ns for the decode: anything works. The others:
 | Glue | ATF1502AS-7 | **ATF1504ASV-15** (TQFP-100, banking), or ~14 x 74LVC | C1521110 | TQFP-100 | **0 at LCSC**; DigiKey 281 (Global Sourcing) |
 | UART | TL16C550CFNR | **gone**: the FIFO is the serial port | | | |
 | USB serial | FTDI cable on a header | **FT245RL** parallel FIFO on the USB socket (FT240XS the alternate) | C12633 (FT240XS: C2651872) | SSOP-28 (SSOP-24) | ~1,200-1,500, $3.4-5.9 |
-| Power | 5 V from FTDI or USB-B | USB 5 V to an **AMS1117-3.3** | C6186 (**Basic**) | SOT-223 | plenty |
+| Power | 5 V from FTDI or USB-B | USB-C 5 V to an **AMS1117-3.3** | C6186 (**Basic**) | SOT-223 | plenty |
 | Reset | DS1813R-15 | **DS1818R-10** (3.3 V, push button, 150 ms) | C143297 | SOT-23 | ~1,200, $1.20 |
 | Clock | DIP socket, 14 MHz can | **YXC OT32256MJBA4SL**: 6 MHz, 1.8-3.3 V, CMOS out, ±20 ppm, soldered | C2831399 (Extended: no 6 MHz 3225 is Basic or Preferred) | SMD3225-4P | 3,053, $0.52 |
 | UART crystal | 7.3728 MHz | **gone** | | | |
@@ -94,8 +94,9 @@ buffers, runs from 3.3 V alone).
   D0 = the receive interrupt enable; write D0 sets the enable. `/IRQ` = VIA, or RXF# low with the
   enable set. A0 is the only address bit decoded, so `0xE8`-`0xEF` mirror the two. One wait.
 - **Buffers:** FT245R receive 128, transmit 256 (FT240X 512 and 512).
-- One USB cable gives power and serial. The USB-B socket stays (USB-C is an option: two 5.1k
-  resistors on CC).
+- One USB cable gives power and serial, through a **USB-C socket** (TYPE-C-31-M-12, SMD). CC1 and
+  CC2 each have their own 5.1k to GND (R9, R10 on the 74LVC board; R12, R13 on the CPLD board), so
+  a C-to-C cable turns VBUS on.
 
 ### The flash: BIOS and files, updated by the BIOS
 
@@ -283,9 +284,12 @@ with its LCSC number:
 | FT245RL | SSOP-28 (its only package) | C12633 |
 | AMS1117-3.3 | SOT-223 (its only package) | C6186 |
 | ATF1504ASV (CPLD board) | TQFP-100 | C1521110 |
+| USB-C socket (H1), TYPE-C-31-M-12 | SMD | C165948 |
+| CC pull-downs, 5.1k | 0805 | C27834 |
+| Bus header (H2), 2 x 20 straight male, 2.54 mm | through-hole | C19190512 |
 
-The CPU and VIA (PLCC-44) come by Global Sourcing and have no LCSC number. The headers and the
-USB-B socket are through-hole, fitted by hand. TTLSim's EasyEDA export checks every part's
+The CPU and VIA (PLCC-44) come by Global Sourcing and have no LCSC number. The other headers are
+through-hole, fitted by hand. TTLSim's EasyEDA export checks every part's
 package and LCSC number first, and that check passes on both captures. The rest of the export
 (the `.epro2` itself) runs only on Windows, because TTLSim measures label text with GDI+.
 
