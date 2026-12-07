@@ -70,9 +70,11 @@ calls keep.
 | `0x11` | PrintString | `0x24` | LongLE | `0x37` | ArgGet |
 | `0x12` | PrintChar | `0x25` | LongGE | `0x38` | FileLoad (v2) |
 | | | | | `0x39` | FileSize (v2) |
+| | | | | `0x3A` | FlashErase (v2) |
+| | | | | `0x3B` | FlashWrite (v2) |
 
-Any other ID returns C clear with `ErrorID.InvalidSystemCall`. FileLoad and FileSize exist only
-on the v2 board; the v1 BIOS answers them with `InvalidSystemCall`, so a program that wants them
+Any other ID returns C clear with `ErrorID.InvalidSystemCall`. FileLoad, FileSize, FlashErase and
+FlashWrite exist only on the v2 board; the v1 BIOS answers them with `InvalidSystemCall`, so a program that wants them
 on both boards falls back to FileStartLoad / FileNextStream when they fail with that error.
 Every other ID is the same on both boards.
 
@@ -144,6 +146,17 @@ Stream buffers (from `File.asm`):
 | `0x0C` | **FileFormat** | - | Erases every file. C = success |
 | `0x38` | **FileLoad** (v2) | `STR` = filename, `IDX` = where to load, `ACC` = the most bytes that may be loaded, A = DirWalkAction | C = success, `ACC` = bytes loaded |
 | `0x39` | **FileSize** (v2) | `STR` = filename, A = DirWalkAction | C = success, `TOP` = length (32-bit) |
+| `0x3A` | **FlashErase** (v2) | `TOP` = a flash address (19 bits, `0x00000`-`0x7FFFF`) in the 4K sector | C = success (the sector reads `0xFF`) |
+| `0x3B` | **FlashWrite** (v2) | `TOP` = flash address, `IDX` = source (not in `0xC000`-`0xDFFF`), `ACC` = bytes | C = success (every byte read back), `TOP` past the last byte |
+
+### Flash (v2)
+
+The v2 board's 512K flash (SST39VF040) holds the BIOS at `0x0E000`-`0x0FFFF`; the rest is free.
+FlashErase empties a 4K sector (every byte `0xFF`, about 25 ms); FlashWrite programs bytes into
+erased flash (it can only turn 1s into 0s, about 20 us a byte) and checks each one. Both reach the
+flash through the banking window ([MemoryMap.md](MemoryMap.md)), use `IDY`, and put the bank
+register back as they found it. A byte that does not read back gives `FlashError`. Writing over
+the BIOS's own sectors replaces the BIOS the next reset boots.
 
 ### Saving a file
 1. `FileStartSave`
@@ -155,7 +168,7 @@ Stream buffers (from `File.asm`):
 2. Call `FileNextStream` until C is clear, consuming all of `FileDataBuffer` each time.
 
 On the v2 board `FileLoad` loads a whole file in one call, straight from the card to `IDX`
-(about 20 cycles a byte at 14 MHz, against about 55 through FileNextStream and a copy). A file longer
+(about 20 cycles a byte, against about 55 through FileNextStream and a copy). A file longer
 than `ACC` gives `OutOfMemory` before anything is loaded. FileLoad closes a load or save in
 progress and does not touch `FileDataBuffer`. FileSize keeps a load or save in progress.
 

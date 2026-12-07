@@ -58,7 +58,7 @@ loading and saving a file, DIR, HEX upload), and optimisations must show a cycle
   Shift+F5 stop, F9 breakpoint, F10/F11/Shift+F11 step), not toolbars.
 - Each library is UI-free and has its own test project, so everything but the window can be tested headless.
 - The assembler predefines the board's symbols (`AssemblerOptions.HopperSbcDefinesFor`): v1
-  CPU_8MHZ, W65C22_VIA, ACIA_6850; v2 CPU_14MHZ (CPU_8MHZ at 8 MHz), W65C22_VIA, UART_16C550.
+  CPU_8MHZ, W65C22_VIA, ACIA_6850; v2 (the 3.3 V board) CPU_8MHZ, W65C22_VIA, UART_16C550.
   I/O is always in zero page (no ZEROPAGE_IO); only the frozen copies in tests/TestData still test
   ZEROPAGE_IO, and the assembler predefines it for files there.
 

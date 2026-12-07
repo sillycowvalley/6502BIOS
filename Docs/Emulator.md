@@ -5,7 +5,7 @@
 | Board | Class | What it has |
 |-------|-------|-------------|
 | **Hopper 6502 SBC v1** ([Hardware.md](Hardware.md), PCB rev 12) | `HopperSbc` | 65C02 at 8 MHz, RAM from `0x0000` (32K, 48K or 56K), ROM above it, 6850 ACIA at `0xEC`-`0xED`, 65C22 VIA at `0xF0`-`0xFF`, 24AA512 EEPROM on the VIA's bit-banged I2C (port B: SCL = PB0, SDA = PB1). No wait states. |
-| **Hopper 6502 SBC v2** ([Hardware.md](Hardware.md#hopper-6502-sbc-v2), [NextBoard.md](Research/NextBoard.md)) | `HopperSbcV2` | W65C02S at 14 MHz (8 MHz for bring-up), 64K RAM, 28C64 8K ROM at `0xE000` (switched off by VIA PB7), CompactFlash at `0xE0`-`0xE7`, TL16C550C UART at `0xE8`-`0xEF`, VIA at `0xF0`-`0xFF`, I2C header (no EEPROM), wait states. |
+| **Hopper 6502 SBC v2** ([Hardware.md](Hardware.md#hopper-6502-sbc-v2), [Board3V3.md](Research/Board3V3.md)) | `HopperSbcV2` | 3.3 V: W65C02S at 8 MHz, 512K RAM banked through an 8K window at `0xC000` (bank register at `0xDF`), 512K flash (SST39VF040: the BIOS at `0x0E000`, read at `0xE000` until VIA PB7 switches it off), CompactFlash at `0xE0`-`0xE7` (card detect on PB6), TL16C550C UART at `0xE8`-`0xEF`, VIA at `0xF0`-`0xFF`, I2C header (no EEPROM), wait states. |
 
 Both derive from `HopperBoard`, which holds the CPU, the VIA, the I2C bus, the serial port
 (`ISerialPort`: `Acia6850` or `Uart16C550`) and the debugger's run and step controls.
@@ -23,8 +23,8 @@ Both derive from `HopperBoard`, which holds the CPU, the VIA, the I2C bus, the s
   receive and transmit FIFOs with trigger levels 1, 4, 8 and 14; the interrupts in the chip's
   priority order (overrun, received data at the trigger level, character timeout after four
   character times, transmitter empty, modem status). A character takes start + data + parity + stop
-  bits times 16 times the divisor at the 7.3728 MHz crystal (1215 CPU cycles at 115200 baud and
-  14 MHz), both ways: a byte written appears on the terminal when it has been shifted out, and the
+  bits times 16 times the divisor at the 7.3728 MHz crystal (694 CPU cycles at 115200 baud and
+  8 MHz), both ways: a byte written appears on the terminal when it has been shifted out, and the
   host sends no faster than the line allows. Automatic flow control (MCR bit 5): auto-CTS holds the
   transmitter while the host's CTS is off; auto-RTS turns RTS off at the trigger level (15 bytes for
   trigger 14) and the host stops sending, so pasting never overruns. A byte that arrives at a full
@@ -38,27 +38,28 @@ Both derive from `HopperBoard`, which holds the CPU, the VIA, the I2C bus, the s
   512-byte sectors (32 MB by default); IDENTIFY, READ / WRITE SECTORS (LBA), SET FEATURES 8-bit
   mode. Until SET FEATURES `0x01` the data register moves 16-bit words of which the 8-bit bus sees
   only the low byte, as on the real card. `BusyCyclesPerSector` adds a card access time (0 = instant).
-- **v2 ROM**: at reset PB7 is an input and its pull-down keeps the ROM mapped for reads at
-  `0xE000`-`0xFFFF`; writes there go to the RAM underneath. When the firmware drives PB7 high the RAM
-  copy is read instead and writes to `0xE000`-`0xFFFF` are ignored (write protection). Reset brings
-  the ROM back. The board has no card detect (the CF-to-IDE-44 adapter has no such line; PB6 is a
-  free pin): with no card in the adapter (`CardInserted` false) the CF registers read `0xFF` and
-  writes to them are lost. The reset button resets the CPU, the VIA and the card, not the UART
-  (its MR is tied low); a power cycle resets it too.
-- **v2 wait states**, as GAL 2 counts them (Boards/HopperSBCv2, `HSBC2_STB.PLD`), on every bus
-  cycle including the CPU's dummy cycles: a CF, UART or VIA access or a ROM read is held for W
-  PHI2 rises (`Counts`): CF 7, UART 3, VIA 2, ROM 3 with the FAST jumper fitted; CF 5, UART 3,
-  VIA 2, ROM 2 with it open. That is W wait cycles when the bus cycle before was also slow (the
-  rise that ends one count clears it, so back-to-back slow cycles each wait the full count) or
-  when GAL 2 misses the cycle's first PHI2 rise (14 MHz at the slowest corner), else W - 1 (8 MHz,
-  `FirstRiseCounted`). They are added to `Cycles` (and counted in `WaitCycles`), and the devices
-  see them. The boot test ROM (`Boards/HopperSBCv2/BootTest.hex`) takes the same cycles as in
-  TTLSim's simulation of the board at 14 MHz and at 8 MHz with FAST fitted and open.
+- **v2 flash and banking**: at reset PB7 is an input and its pull-down keeps the flash mapped for
+  reads at `0xE000`-`0xFFFF` (its `0x0E000`-`0x0FFFF`); writes there go to the RAM underneath. When
+  the firmware drives PB7 high the RAM copy is read instead and writes to `0xE000`-`0xFFFF` are
+  ignored (write protection). Reset brings the flash back and clears the bank register (`Bank`,
+  zero-page `0xDF`, 7 bits, readable). The window `0xC000`-`0xDFFF` shows RAM page `Bank & 0x3F`,
+  or the flash's page with bit 6 set. The flash (`Sst39Flash`) runs SST's commands (byte program,
+  sector, block and chip erase, software ID) with its status bits (DQ7, DQ6 toggle) while busy, for
+  the sheet's maximum times (20 us, 25 ms, 100 ms). Card detect: PB6 is low while a card is in
+  (`CardInserted`); with none the CF registers read `0xFF` and writes to them are lost. The reset
+  button resets the CPU, the VIA, the card and the bank register, not the UART (its MR is tied
+  low); a power cycle resets it too.
+- **v2 wait states**, as the glue's counter counts them (`HSBC2_V33.PLD`), on every bus cycle
+  including the CPU's dummy cycles: a CF, UART or VIA access or a flash read is held for W PHI2
+  rises (`Counts`): CF 5, UART 3, VIA 2, flash 2. That is W - 1 wait cycles (at 8 MHz the counter
+  always sees the cycle's first rise), or W when the bus cycle before was also slow (the rise that
+  ends one count clears it). RAM, flash writes and the bank register have none. They are added to
+  `Cycles` (and counted in `WaitCycles`), and the devices see them.
 - **Dummy cycles**: the CPU makes every cycle a bus cycle: its index cycles, the second read of a
   read-modify-write and the other cycles that read nothing useful go to `IBus.Idle` with the
   address the W65C02S puts on the bus (no side effects), in bus order.
-- **IRQ**: serial port OR VIA on both boards (v2's GAL 2 combines the UART's active-high interrupt).
-- **Time** is counted in CPU cycles at `ClockHz` (8 MHz on v1; 14 MHz or 8 MHz on v2). Nothing is
+- **IRQ**: serial port OR VIA on both boards (v2's glue combines the UART's active-high interrupt).
+- **Time** is counted in CPU cycles at `ClockHz` (8 MHz on both boards). Nothing is
   tied to wall-clock time: the caller decides how fast to run it.
 
 ## Threading
@@ -108,13 +109,12 @@ on the emulation thread; a UI that would rather poll sets `BufferOutput` and cal
 
 | Member | Purpose |
 |--------|---------|
-| `HopperSbcV2(long clockHz = 14_000_000, int cardSectors = 65536, bool fastJumper = true)` | The board at 14 MHz (or `BringUpClockHz`, 8 MHz) with a blank card (32 MB by default) and the FAST jumper fitted or open. |
+| `HopperSbcV2(long clockHz = 8_000_000, int cardSectors = 65536)` | The board (8 MHz; another clock for tests) with a blank card (32 MB by default). |
 | `Uart`, `Card` | The TL16C550C (`Uart16C550`) and the CompactFlash card (`CompactFlash`: `Image`, `Sectors`, `EightBit`). |
 | `LoadCard(string)`, `SaveCard(string)` | The card image to and from a file (its length sets the card's size). |
-| `Rom`, `RomEnabled`, `LoadRam`, `PeekRam` | The ROM chip's 8K; true while the ROM is mapped (PB7 low); RAM loads and reads that bypass I/O and the ROM. |
-| `FastJumper`, `Counts` | The FAST jumper (J1, fitted by default) and the PHI2 rises it makes GAL 2 count (`WaitCounts.FastFitted` or `FastOpen`); may be changed between runs. |
-| `FirstRiseCounted` | True when GAL 2 sees a slow cycle's first PHI2 rise, saving it a wait: true at 8 MHz, false at 14 MHz (the slowest corner); may be changed between runs. |
-| `CardInserted` | A card in the adapter (default true); without one the CF registers read `0xFF`. |
+| `Flash`, `RomEnabled`, `LoadRom`, `LoadRam`, `PeekRam`, `PeekPhysical` | The flash (`Sst39Flash`: `Data`, `Busy`); true while it is mapped at `0xE000` (PB7 low); `LoadRom` programs a BIOS image into the flash at its own address; RAM loads and reads that bypass I/O and the flash (`PeekPhysical` by 19-bit address). |
+| `Bank`, `Counts` | The bank register; the PHI2 rises the counter counts per device (`WaitCounts.Board`). |
+| `CardInserted` | A card in the socket (default true; PB6 low); without one the CF registers read `0xFF`. |
 | `Uart.HostClearToSend`, `Uart.HardwareFlowControl`, `Uart.SoftwareFlowControl` | The terminal's side of the line: its CTS, whether it honours RTS, whether it honours XOFF (all true by default). |
 
 `RunResult` says why a run or step returned:
@@ -166,5 +166,5 @@ character after the end record, so the rest of its CR/LF arrives at the prompt a
   8 MHz) its large uploads lose pages, so the integration tests use 32000 (4 ms). The new BIOS
   polls the chip for its ACK and is not affected.
 - v2: the CF card answers at once unless `BusyCyclesPerSector` is set; real card access times are
-  not known until a card is measured on the breadboard. The v2 wait-state counts come from GAL 2's
-  design (NextBoard.md) and are unproven on hardware.
+  not known until a card is measured on the breadboard. The v2 wait-state counts come from the
+  glue's design (`HSBC2_V33.PLD`) and are unproven on hardware.

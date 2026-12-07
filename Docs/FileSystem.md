@@ -171,7 +171,7 @@ them. Replacing a file needs room for the old and the new copy at once.
 
 `FileDelete` clears the directory entry, frees the chain, then writes the header.
 
-Every command waits for the card; a card still busy after about 2 s (at 14 MHz), or one that
+Every command waits for the card; a card still busy after about 2 s, or one that
 reports an error, gives `DISK ERROR`. The board has no card detect: at boot a status of `0xFF`
 (nothing drives the bus), a card that stays busy, or a device register that does not keep what is
 written to it means no card, and the BIOS reports `DISK NOT FOUND`.

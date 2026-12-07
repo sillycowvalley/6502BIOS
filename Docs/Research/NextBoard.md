@@ -6,25 +6,29 @@ models it (`HopperSbcV2`) and the BIOS runs on it (`BIOS/BIOS.asm` built with `U
 datasheet excerpts found by search (the datasheet sites could not be opened from here);
 check them against the PDFs before the design is frozen.
 
+**Superseded in part:** the board is now the 3.3 V, 8 MHz, all-SMD design in
+[Board3V3.md](Board3V3.md). The table below is current; the sections after it describe the
+14 MHz 5 V design (two GALs, CY7C199s, AT28C64B) and keep its reasons (CompactFlash, the 16550,
+the BIOS copied to RAM, the file system), which still hold.
+
 ## Decided
 
 | Decision | Choice |
 |----------|--------|
-| Disk | **CompactFlash**, 8-bit True IDE mode, 5 V |
+| Disk | **CompactFlash**, 8-bit True IDE mode, in an SMD socket on the board (3.3 V) |
 | UART | **TL16C550CFNR** (PLCC-44), 7.3728 MHz crystal |
-| Assembly | **JLCPCB, all SMD** but the ROM (ZIF socket) and the clock can (DIP socket) ([SmdBoard.md](SmdBoard.md)) |
+| Assembly | **JLCPCB, all SMD, 3.3 V, 8 MHz** ([Board3V3.md](Board3V3.md)); the 14 MHz 5 V design below is superseded |
+| ROM part | **SST39VF040** flash, 512K, in a PLCC-32 socket; the BIOS can rewrite it |
 | I/O | Stays in **zero page** (`0xE0`-`0xFF`) |
 | ROM | **Copied to RAM at boot** |
 | I2C | Header kept (RTC, OLED); 24AA512 removed |
-| Glue logic | **One ATF1502AS-7 CPLD** (7.5 ns, PLCC-44, JTAG): both GALs' equations in one chip ([SmdBoard.md](SmdBoard.md)) |
-| Clock | **14 MHz** (bring-up at 7-8 MHz); set by the SRAM alone, the ROM is only read by the copy at start-up |
-| RAM | **One AS7C1024B-12** (128K x 8, 12 ns, SOJ-32, A16 tied low) |
-| Clock in the BIOS | A `CPU_14MHZ` define (like `CPU_8MHZ`) first; measuring the clock at boot later (section 4) |
+| Glue logic | **One ATF1504ASV-15 CPLD** (3.3 V, TQFP-100), or discrete 74LVC ([Board3V3.md](Board3V3.md)) |
+| Clock | **8 MHz** (the W65C02S at 3.3 V; [Board3V3.md](Board3V3.md)) |
+| RAM | **One IS61WV5128-10** (512K x 8, 3.3 V), banked through an 8K window ([Board3V3.md](Board3V3.md)) |
+| Clock in the BIOS | `CPU_8MHZ` (a `CPU_14MHZ` build remains in `Time.asm`) |
 | `FileLoad` | Added (section 5) |
 | File system | **Linked chain**: today's design extended (section 3) |
 | Serial | **115200 baud with RTS/CTS** (TL16C550C automatic flow control) |
-| ROM part | **AT28C64B-15** (DIP-28 parallel EEPROM, 8K x 8, 150 ns), `/WE` tied high |
-| Clock bring-up | **Socketed oscillator**: an 8 MHz can for bring-up, a 14 MHz can for use |
 
 ## Recommendation
 

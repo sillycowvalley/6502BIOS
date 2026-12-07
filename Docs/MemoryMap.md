@@ -41,9 +41,26 @@ The BIOS is an 8K ROM (`ROM_8K`) from `0xE000` to `0xFFFF`.
 
 - **v1:** RAM ends at `0x7FFF`, `0xBFFF` or `0xDFFF` depending on the CPLD image (the BIOS
   probes it at reset).
-- **v2:** 64K of RAM. At reset the ROM (a 28C64) is read at `0xE000`-`0xFFFF`; the BIOS's
-  first instructions copy it into the RAM underneath and drive VIA PB7 high, which switches the
-  ROM off and makes the RAM copy read-only. Programs get `0x0B00`-`0xDFFF`, as on a 56K v1.
+- **v2:** 512K of RAM and a 512K flash (SST39VF040). At reset the BIOS is read from the flash
+  (its `0x0E000`-`0x0FFFF`) at `0xE000`-`0xFFFF`; the BIOS's first instructions set the bank
+  register to 6, copy the BIOS into the RAM underneath and drive VIA PB7 high, which switches the
+  flash off there and makes the RAM copy read-only. Programs get `0x0B00`-`0xDFFF`, as on a 56K v1.
+
+### Banking (v2)
+
+| CPU address | What it reaches |
+|-------------|-----------------|
+| `0x0000`-`0xBFFF` | RAM pages 0-5 (8K each) |
+| `0xC000`-`0xDFFF` | **The window**: the page the bank register names |
+| `0xE000`-`0xFFFF` | RAM page 7: the BIOS's copy (the flash at reset) |
+
+The bank register is zero-page `0xDF` (`ZP.BANK`), read and written like RAM (bit 7 reads 0).
+Bits 0-5 pick the page; bit 6 clear = a RAM page (0-63 of 512K), set = a flash page (0-63 of
+512K). **6** is the normal value: the window shows the RAM that is there without banking, so a
+program that never banks sees 64K as before. Reset clears the register and the BIOS sets it to 6.
+A program that changes it puts it back to 6 before it exits. Writing the flash goes through the
+BIOS (`FlashErase`, `FlashWrite`; [API.md](API.md)). Code and data the program needs while the
+window is moved must not be in `0xC000`-`0xDFFF`.
 
 ## Zero page
 
@@ -76,7 +93,8 @@ The BIOS is an 8K ROM (`ROM_8K`) from `0xE000` to `0xFFFF`.
 | `0x42`-`0x45` | `FS0`-`FS3` | `SectorSource`, `TransferLength` (file call parameters) | parameter |
 | `0x46`-`0x52` | `FS4`-`FS16` | File system and EEPROM (v2: CompactFlash) state | do not touch |
 | `0x53`-`0x58` | | C file state, directory scan, file type | do not touch |
-| `0x59`-`0xDF` | | **Free for applets** | yours |
+| `0x59`-`0xDE` | | **Free for applets** (v1 also `0xDF`) | yours |
+| `0xDF` | `BANK` | v2: the bank register | read, write |
 | `0xE0`-`0xEB` | | v1: free for applets (best left alone: v2 has hardware here); v2: CompactFlash and UART | v1 only |
 | `0xEC`-`0xFF` | | v1: ACIA and VIA registers; v2: UART and VIA | hardware |
 

@@ -4,13 +4,12 @@ The next Hopper 6502 single-board computer, captured in TTLSim (`HopperSBCv2.ttl
 TTLSim's schematic guidelines. The design and its reasons are in
 [NextBoard.md](../../Docs/Research/NextBoard.md); this document is the board as captured.
 
-**Status:** the capture below (DIP parts, two GALs) is captured, simulated and laid out. It is
-being changed to the **SMD build JLCPCB assembles** ([SmdBoard.md](../../Docs/Research/SmdBoard.md),
-Michael's Option A): one ATF1502AS-7 CPLD for both GALs (`CPLD/HSBC2_CPLD.PLD`), one
-AS7C1024B-12 128K SRAM for the two CY7C199s, the CPU, VIA and UART in PLCC-44, a DS1813R-15
-(SOT-23), SMD passives, and a **7.3728 MHz** UART crystal (divisor 4; the BIOS and emulator
-already use it). The ROM (ZIF-28) and the clock can (DIP) stay socketed. The re-capture waits on
-TTLSim's PLCC-44, SOJ-32, ATF1502AS and AS7C1024B parts (open issue 12).
+**Status:** this document is the **5 V DIP capture** (two GALs, 14 MHz): captured, simulated and
+laid out, and **superseded**. Michael chose a **3.3 V, 8 MHz, all-SMD board** with 512K RAM banked
+through an 8K window and a 512K flash ROM ([Board3V3.md](../../Docs/Research/Board3V3.md)); the
+emulator, the BIOS and the docs already follow it. Its glue is `CPLD/HSBC2_V33.PLD` (one
+ATF1504ASV-15) or a discrete 74LVC design. The 3.3 V capture waits on TTLSim's 3.3 V parts (open
+issue 12); it replaces this one when it is simulated.
 
 ## At a glance
 
@@ -438,9 +437,8 @@ jumpers' ends), to TTLSim's `PCB_LAYOUT_GUIDELINES.md`.
 
 <!-- 11 retired -->
 
-12. **SMD re-capture.** The capture is still the DIP build with two GALs and a 1.8432 MHz
-    crystal, so it disagrees with the BIOS and emulator on the UART crystal. Closes when the
-    capture carries the SMD parts and re-simulates to this document's figures.
+12. **3.3 V capture.** This capture is the 5 V DIP board; the emulator and BIOS model the 3.3 V
+    board. Closes when the 3.3 V board (both glue designs) is captured and simulated in TTLSim.
 
 ## Files
 

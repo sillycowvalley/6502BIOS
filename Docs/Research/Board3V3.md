@@ -161,19 +161,56 @@ JLC's Global Sourcing buys it there ($20 for the part type).
 
 ## Design 2: discrete 74LVC
 
-The same behaviour in about 15 small chips:
+The same behaviour as Design 1 (so one emulator and one BIOS fit both), in about 15 small chips.
+The gate-by-gate wiring is made in the TTLSim capture; this is what each part does.
 
-| Chip | Job |
-|------|-----|
-| 74LVC138 x 3 | page 0 (A15-A11 low); `/IOBLK` (with A10-A8 low, A7-A5 high); the window and the top 8K (A15-A13) |
-| 74LVC1G332 | A10 or A9 or A8 |
-| 74LVC273 | the bank register (8 D flip-flops, `/MR` on `/RES`), clocked at the end of a write to `0x00DF` |
-| 74LVC244 | reads the register back onto D0-D7 (D7 tied low) |
-| 74LVC21 | A4-A0 all high, with `0x00C0`-`0x00DF` from 74LVC138 #2: the register's address |
-| 74LVC157 x 2 | PA13-PA18: A13-A15 and 0 outside the window, the register inside |
-| 74LVC161 | the wait counter: counts PHI2 rises while `/SLOW` is low, loads 0 when done (a fresh count for back-to-back flash reads) |
-| 74LVC00, 74LVC08, 74LVC32, 74LVC04 | selects, write protect, flash `/WE`, strobes, `/IRQ`, DONE |
-| 74LVC1G07 | RDY, open drain (the pull-up holds it high, so WAI still works) |
+**Decode**
+
+| Chip | Inputs | Gives |
+|------|--------|-------|
+| 74LVC138 #1 | C B A = A13 A12 A11; `/G2A` = A15, `/G2B` = A14, G1 high | `/Y0` = page 0 (`0x0000`-`0x07FF`) |
+| 74LVC1G332 | A10, A9, A8 | high if any is high |
+| 74LVC138 #2 | C B A = A7 A6 A5; `/G2A` = #1's `/Y0`, `/G2B` = the OR, G1 high | `/Y7` = `/IOBLK` (`0x00E0`-`0x00FF`); `/Y6` = `0x00C0`-`0x00DF` |
+| 74LVC21 (two 4-input ANDs) | A4-A1; then that, A0 and `0x00C0`-`0x00DF` | `BK`: the bank register (`0x00DF`) |
+| 74LVC138 #3 | C B A = A15 A14 A13, enables on | `/Y6` = the window (`0xC000`), `/Y7` = the top 8K (`0xE000`) |
+
+**Bank register and physical address**
+
+| Chip | Does |
+|------|------|
+| 74LVC273 | D0-D6 in, D7 tied low; clocked by `NAND(PHI2, BK, write)`, which rises at the end of a write to `0xDF`; `/MR` = `/RES`. Outputs BANK0-BANK6 |
+| 74LVC244 | BANK0-BANK6 and a low onto D0-D7 while `BK` and RWB are high (a read of `0xDF`) |
+| 74LVC157 x 2 | Select = window. Not in the window: A13, A14, A15, low, low, low. In it: BANK0-BANK5. Out: PA13-PA18 |
+
+**Selects** (the equations of `HSBC2_V33.PLD`; NAND, AND, OR and inverter gates from 74LVC00,
+74LVC08, 74LVC32, 74LVC04, 74LVC10):
+
+| Signal | Low when |
+|--------|----------|
+| `/FLCE` | (window and BANK6) or (top 8K and read and ROMOFF low) |
+| `/RAMCE` | not the I/O block, not `BK`, not the flash |
+| `/MWR` (RAM `/WE`) | PHI2, write, and not (top 8K and ROMOFF high) |
+| `/FLWE` | PHI2, write, window and BANK6 |
+| `/MRD` (RAM `/OE`) | read |
+| `/SLOW` | the I/O block, or a flash read |
+| `/IRQ` | VIA IRQB low or UART INTRPT high |
+
+**Wait counter and strobes**
+
+A 74LVC161 counts PHI2 rises (Q = the rises counted so far). It is held clear while `/SLOW` is
+high, and loads 0 at the rise where DONE is true, so a slow cycle right after another starts a
+rise late (one more wait), as in Design 1.
+
+| Signal | Equation |
+|--------|----------|
+| DONE | CF: Q = 5 (Q2 and Q0); UART: Q = 3 (Q1 and Q0); VIA, flash: Q = 2 (Q1) |
+| RDY | low while `/SLOW` is low and not DONE: a 74LVC1G07 (open drain, the 3k3 pull-up keeps WAI working) |
+| `/IORD` | CF or UART, read, Q of 2 or more (Q1 or Q2), and not (DONE and PHI2 low) |
+| `/IOWR` | CF or UART, write, Q of 2 or more, and not DONE |
+| `/VIACS` | VIA, Q of 1 or more, and not (DONE and PHI2 low) |
+| `/FLOE` | flash read, and not (DONE and PHI2 low) |
+
+That gives the same waits as Design 1: CF 4, UART 2, VIA 1, flash reads 1.
 
 ## Cost of 5 assembled boards (estimate)
 

@@ -4,7 +4,8 @@ Research for a v2 board that JLCPCB assembles completely: every chip SMD where a
 exists, through-hole parts (headers, sockets, USB-B) soldered by JLC too. The board as captured
 today is [HopperSBCv2.md](../../Boards/HopperSBCv2/HopperSBCv2.md).
 
-**Decided (Michael):** Option A, with the 7.3728 MHz UART crystal.
+**Decided (Michael):** Option A, with the 7.3728 MHz UART crystal; then **superseded** by the 3.3 V
+board ([Board3V3.md](Board3V3.md)). The 7.3728 MHz crystal and the PLCC-44 CPU, VIA and UART carry over.
 
 **Stock and prices** are snapshots from search results (late 2026 or earlier). LCSC refuses
 automated reads and JLC's pages hide stock, so none were read live. Check each in JLC's

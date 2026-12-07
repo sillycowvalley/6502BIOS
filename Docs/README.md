@@ -33,7 +33,7 @@ system call. The symbols it sets:
 | `HOPPER_BIOS` | The reset code seeds the system call vector |
 
 The assembler predefines the board's symbols: `CPU_8MHZ`, `W65C22_VIA` and `ACIA_6850` for the
-Hopper 6502 SBC v1; `CPU_14MHZ` (`CPU_8MHZ` at the bring-up clock), `W65C22_VIA` and `UART_16C550`
+Hopper 6502 SBC v1; `CPU_8MHZ`, `W65C22_VIA` and `UART_16C550`
 for v2. I/O is in zero page on every board, so there is no symbol for it. Every feature is always
 built in: the EEPROM file system, the C-style file calls and floats. An ID past the last call
 returns `ErrorID.InvalidSystemCall`.
