@@ -6,8 +6,7 @@ stays as it is. Its glue is in `Boards/HopperSBCv3`. Set against the 5 V SMD ide
 ([SmdBoard.md](SmdBoard.md), Option A, superseded by this).
 
 **Decided (Michael):** the 3.3 V board, 6 MHz (under the 8 MHz rating, for margin). Banking with an 8K window over the 512K RAM, the
-flash banked too. **Two designs captured:** one with an ATF1504ASV-15 CPLD (TQFP-100), one with
-discrete 74LVC chips. The bus monitor stays, as a 2 x 20 male pin header. Teensy parts dropped. USB through an
+flash banked too. **The glue is discrete:** 28 small 74LVC chips. The bus monitor stays, as a 2 x 20 male pin header. Teensy parts dropped. USB through an
 **FT245RL FIFO** (Q6, FT240XS the alternate) for power and serial: no UART. **No CompactFlash:** the files live in the flash (HF3), and `0xE0`-`0xE7`
 becomes an expansion select on a 2 x 8 header. Files move by XMODEM (RX / TX).
 
@@ -20,7 +19,7 @@ FIFO timing are read from WDC's and FTDI's datasheets.
 |---|---|
 | **Speed** | **6 MHz**, not 14. WDC rates the W65C02S at 8 MHz at 3.3 V (VIA: 10 MHz); 6 MHz leaves margin everywhere. |
 | **What it buys** | Current, cheap, well-stocked parts; no ZIF and no oscillator socket; a soldered flash that holds the BIOS and 480K of files; one USB cable for power and serial. |
-| **Glue** | Possible without a CPLD: **28 small 74LVC chips** (as captured). Or **one ATF1504ASV-15** (`HSBC3_CPLD.PLD`): 15 ns is ample at 6 MHz. |
+| **Glue** | **28 small 74LVC chips** (a 74LV21, a CD74AC161 counter and a 74AHC273 among them), as captured. |
 | **Teensy** | Can go: the external-clock parts (H12, J3, U10, R14, C15) leave the board. |
 | **Files** | In the flash: **HF3**, 120 clusters of 4K (480K), 64 files. No CF socket. |
 | **Expansion** | `/EXP` (`0xE0`-`0xE7`) on a 2 x 8 header with D0-D7, A0-A2, `/IORD`, `/IOWR`. |
@@ -59,7 +58,7 @@ leaves 102 ns for the decode: anything works. The others:
 | VIA | W65C22S6TPLG-14 | same chip at 3.3 V | none (Global Sourcing) | PLCC-44 | |
 | RAM | AS7C1024B-12 (5 V, 128K) | **IS61WV5128EDBLL-10TLI** (512K, 10 ns) | C1349067 | TSOP-II-44 | 44, $3.41 |
 | ROM | AT28C64B in a ZIF-28 | **SST39VF040-70** flash (512K), written by the BIOS | C633806 (TSOP-32), C632853 (PLCC-32) | TSOP-32 / PLCC-32 | 22, $3.02 |
-| Glue | ATF1502AS-7 | **ATF1504ASV-15** (TQFP-100, banking), or ~14 x 74LVC | C1521110 | TQFP-100 | **0 at LCSC**; DigiKey 281 (Global Sourcing) |
+| Glue | ATF1502AS-7 | **28 x 74LVC** (decode, banking, waits) | each chip's own ([Packages](#ttlsim-capture)) | SOIC, TSSOP-20, SOT-23-6, SOT-353 | |
 | UART | TL16C550CFNR | **gone**: the FIFO is the serial port | | | |
 | USB serial | FTDI cable on a header | **FT245RL** parallel FIFO on the USB socket (FT240XS the alternate) | C12633 (FT240XS: C2651872) | SSOP-28 (SSOP-24) | ~1,200-1,500, $3.4-5.9 |
 | Power | 5 V from FTDI or USB-B | USB-C 5 V to an **AMS1117-3.3** | C6186 (**Basic**) | SOT-223 | plenty |
@@ -95,13 +94,13 @@ buffers, runs from 3.3 V alone).
   enable set. A0 is the only address bit decoded, so `0xE8`-`0xEF` mirror the two. One wait.
 - **Buffers:** FT245R receive 128, transmit 256 (FT240X 512 and 512).
 - One USB cable gives power and serial, through a **USB-C socket** (TYPE-C-31-M-12, SMD). CC1 and
-  CC2 each have their own 5.1k to GND (R9, R10 on the 74LVC board; R12, R13 on the CPLD board), so
+  CC2 each have their own 5.1k to GND (R9, R10), so
   a C-to-C cable turns VBUS on.
 
 ### The flash: BIOS and files, updated by the BIOS
 
 - The glue drives the flash's `/WE`: a write into the banking window with a flash page selected
-  ([Banking](#banking-both-designs)).
+  ([Banking](#banking)).
 - `FLASH` writes a new BIOS (16K: the banked part and the fixed 8K) into the flash from RAM
   (SST's command sequence, 4K sector erase). The files are not touched.
 - The rest of the flash is the file system (below).
@@ -144,11 +143,7 @@ header is two 1 x 8 strips side by side: H3 the odd pins (1, 3, ... 15), H4 the 
 - 3.3 V only. With nothing on the header a read gives whatever the bus floats to (the emulator
   gives `0xFF`).
 
-### Glue without a CPLD
-
-Yes: Design 2 below, 28 small 74LVC chips as captured; Design 1 is one CPLD. Michael asked for both.
-
-## Banking (both designs)
+## Banking
 
 Decided (Michael): the window at `0xC000`-`0xDFFF`, the register in zero page.
 
@@ -165,8 +160,8 @@ never banks sees the same 64K as now.
 - **Address:** `0x00DF`, taken from the applets' zero page (they now have `0x59`-`0xDE`; none
   used `0xDF`). The I/O block `0xE0`-`0xFF` is full (expansion 8, FIFO 8, VIA 16). The RAM byte
   under it is never selected.
-- **Readable:** the CPLD drives D0-D7 when `0x00DF` is read; the discrete design does it with a
-  74LVC244. So a program can read which bank is in.
+- **Readable:** a 74LVC244 drives D0-D7 when `0x00DF` is read, so a program can read which bank
+  is in.
 - **Reset** clears it to 0; the BIOS writes 6 before anything uses the window.
 - **The physical address** is 19 bits, PA0-PA18: PA0-PA12 = A0-A12; PA13-PA18 = the bank register
   inside the window, else A13-A15 with PA16-PA18 low. The RAM and the flash share it.
@@ -176,7 +171,7 @@ never banks sees the same 64K as now.
 - **Flash writes:** a write into the window with bit 6 set pulses the flash's `/WE`. The BIOS
   sends SST's command sequence (`0x5555`, `0x2AAA` = pages 2 and 1 of the flash) from RAM.
 
-**Wait states at 6 MHz** (both designs aim at the same, so one emulator fits both):
+**Wait states at 6 MHz** (the emulator has the same):
 
 | Device | Waits |
 |--------|------:|
@@ -186,31 +181,12 @@ never banks sees the same 64K as now.
 | Flash (boot copy, window reads) | 1 |
 | Expansion (`/EXP`) | 4 |
 
-With the CPLD the counter always sees the first PHI2 rise (address at 40 ns + tSU 11 ns = 51 ns,
-before the rise at 83 ns), so there is no race: these are fixed figures. No `FAST` jumper.
+These are fixed figures: the wait counter is cleared only while PHI2 is high
+([Wait counter and strobes](#the-glue-74lvc)), so it never races the first rise. No `FAST` jumper.
 
-## Design 1: ATF1504ASV-15 (TQFP-100)
+## The glue: 74LVC
 
-One chip, `Boards/HopperSBCv3/CPLD/HSBC3_CPLD.PLD`: the v2 GALs' logic plus the bank register, the physical address PA13-PA18, the
-flash's `/CE` and `/WE`. 64 I/O; the design uses about 44.
-
-| Signals | Count |
-|---------|------:|
-| In: PHI2 (GCLK1, pin 87), `/RES` (GCLR, pin 89: clears the bank register), VIA IRQB (OE1, 88), FIFO RXF# (OE2/GCLK2, 90) | 4 |
-| In: FIFO TXE# (16) | 1 |
-| In: RWB, A15-A0, ROMOFF; D0-D7 both ways (the register) | 26 |
-| Out: `/SLOW`, `/IOBLK`, `/RAMCE`, `/FLCE`, `/FLOE`, `/MWR`, `/FLWE`, `/MRD`, RDY, `/IORD`, `/IOWR`, `/VIACS`, `/EXP`, FIFO RD# (17) and WR (19), `/IRQ`, PA13-PA18 | 22 |
-
--15 timing (Atmel 1409J ATF1504ASV sheet): tPD1 15 ns, tPD2 12, tSU 11, tH 0, tCOP 9, tIN 2,
-tLAD 6, tOD1 3, tZX1 7, tXZ 6.
-
-**Stock:** ATF1504ASV-15AU100 (LCSC C1521110) is **out of stock at LCSC**. DigiKey had 281:
-JLC's Global Sourcing buys it there ($20 for the part type).
-
-## Design 2: discrete 74LVC
-
-The same behaviour as Design 1 (so one emulator and one BIOS fit both), in 28 small chips (the TTLSim capture).
-The gate-by-gate wiring is made in the TTLSim capture; this is what each part does.
+28 small chips; the emulator and the BIOS follow the same behaviour. The gate-by-gate wiring is made in the TTLSim capture; this is what each part does.
 
 **Decode**
 
@@ -233,8 +209,7 @@ The gate-by-gate wiring is made in the TTLSim capture; this is what each part do
 | 74LVC244 #2 | RXF# and TXE# (inverted by a 74LVC04), the enable and lows onto D7, D6, D0 and D1-D5 for a read of `0xE9` |
 | 74LVC157 x 2 | Select = window. Not in the window: A13, A14, A15, low, low, low. In it: BANK0-BANK5. Out: PA13-PA18 |
 
-**Selects** (the equations of `HSBC3_CPLD.PLD`; NAND, AND, OR and inverter gates from 74LVC00,
-74LVC08, 74LVC32, 74LVC04, 74LVC10):
+**Selects** (NAND, AND, OR and inverter gates from 74LVC00, 74LVC08, 74LVC32, 74LVC04, 74LVC10):
 
 | Signal | Low when |
 |--------|----------|
@@ -253,7 +228,7 @@ A 74LVC161 counts PHI2 rises (Q = the rises counted so far). It is cleared while
 `/FRDA` AND PHI2 (the 74LV21's second gate, its other two inputs tied high). It loads 0 at the
 rise where DONE is true. So the clear never acts while PHI2 is low, when the next cycle's address
 and decode are settling. A slow cycle right after another always finds DONE at its first rise and
-loads 0: one more wait, as in Design 1. Without the PHI2 gate, a decode glitch or the next
+loads 0: one more wait. Without the PHI2 gate, a decode glitch or the next
 cycle's late `/SLOW` could clear the counter just before that rise, and `/LD` then changed inside
 its set-up time, so the wait came out 1 or 2 depending on the race.
 
@@ -268,16 +243,16 @@ its set-up time, so the wait came out 1 or 2 depending on the race.
 | `/VIACS` | The 74LVC74 above: on from the stalled cycle's PHI2 fall to the completing fall, never changing while PHI2 is high |
 | `/FLOE` | flash read, and not (DONE and PHI2 low) |
 
-That gives the same waits as Design 1: expansion 4, FIFO 1, VIA 1, flash reads 1, and one more for a slow cycle right after another (both boards, as captured: isolated 1, back-to-back 2 for FIFO, VIA and flash).
+That gives the waits: expansion 4, FIFO 1, VIA 1, flash reads 1, and one more for a slow cycle right after another (as captured: isolated 1, back-to-back 2 for FIFO, VIA and flash).
 
-## TTLSim captures
+## TTLSim capture
 
-Both designs are captured in TTLSim at Supply 3.3 V, 6 MHz, with the v3 BIOS in the flash
-(`Boards/HopperSBCv3/HopperSBCv3_CPLD.ttlproj`, `HopperSBCv3_74LVC.ttlproj`). TTLSim takes every
+The board is captured in TTLSim at Supply 3.3 V, 6 MHz, with the v3 BIOS in the flash
+(`Boards/HopperSBCv3/HopperSBCv3_74LVC.ttlproj`). TTLSim takes every
 delay at its maximum. Run headless: reset, the banner, then `MEM` typed at the prompt. The
 layout is Michael's; design changes go into it in place (labels and parts), not by redrawing.
 
-**Packages (what JLC places).** Every SMD part in both captures has its package set and exports
+**Packages (what JLC places).** Every SMD part in the capture has its package set and exports
 with its LCSC number:
 
 | Part | Package | LCSC |
@@ -291,7 +266,6 @@ with its LCSC number:
 | SST39VF040 flash | the PLCC-32 socket JLC solders (the default); the flash is pushed in by hand | C72280 |
 | FT245RL | SSOP-28 (its only package) | C12633 |
 | AMS1117-3.3 | SOT-223 (its only package) | C6186 |
-| ATF1504ASV (CPLD board) | TQFP-100 | C1521110 |
 | USB-C socket (H1), TYPE-C-31-M-12 | SMD | C165948 |
 | CC pull-downs, 5.1k | 0805 | C27834 |
 | Decouplers, 100 nF X7R | 0805 | C49678 |
@@ -302,78 +276,75 @@ with its LCSC number:
 
 The CPU and VIA (PLCC-44) come by Global Sourcing and have no LCSC number. The other headers are
 through-hole, fitted by hand. TTLSim's EasyEDA export checks every part's
-package and LCSC number first, and that check passes on both captures. The rest of the export
+package and LCSC number first, and that check passes on the capture. The rest of the export
 (the `.epro2` itself) runs only on Windows, because TTLSim measures label text with GDI+.
 
-**Power and decoupling (both captures).**
+**Power and decoupling.**
 - USB VBUS (5 V) feeds the AMS1117's VIN and the FT245's VCC; the AMS1117's VOUT is the 3.3 V
   rail (`VCC`) every other part runs from.
 - C2, 10 uF on VBUS, is the one input bulk. C8, 10 uF, is on the AMS1117's output.
 - One 100 nF beside every supply pin: each chip `Un` has its cap `Cn` (U1 and U2 have C11 and C12,
-  since C1 and C2 were taken). The FT245 has two: C6 on VCCIO and C16 on VCC (VBUS). On the CPLD
-  board the ATF1504AS has one on each of its eight VCC pins: C5, C51-C57. The oscillator's is C9.
+  since C1 and C2 were taken). The FT245 has two: C6 on VCCIO and C16 on VCC (VBUS). The
+  oscillator's is C9.
 - C1, 100 nF, is the FT245's 3V3OUT capacitor.
 
-| | CPLD (rev E) | 74LVC |
-|---|---|---|
-| Build | 0 errors | 0 errors |
-| Banner and `MEM` | full | full |
-| PHI2 cycles, reset to the prompt | 744,546 | 744,546 |
-| The emulator, same flash | 744,533 | 744,533 |
-| SIM001 / SIM002 / SIM003 | 0 / 0 / 0 | 0 / 0 / 0 |
+| | |
+|---|---|
+| Build | 0 errors |
+| Banner and `MEM` | full |
+| PHI2 cycles, reset to the prompt | 744,546 |
+| The emulator, same flash | 744,533 |
+| SIM001 / SIM002 / SIM003 | 0 / 0 / 0 |
 
 **The read cycle** (6 MHz: 167 ns a cycle, PHI2 high 83 ns; from the PHI2 fall that starts the
 cycle; the CPU samples at the fall that ends it and needs tDSR 15 ns before it):
 
 | Device | Path | Hand | Capture |
 |---|---|---:|---:|
-| RAM, CPLD board | tADS 40 + CPLD tPD 15 + RAM tAA/tACE 10 = 65; needed by 152 | +87 | above +76.7 (the row below is the least) |
-| RAM, CPLD board, the read after ROMOFF switches (once, at boot) | VIA PB7 50 after the fall (TTLSim's figure) + CPLD 15 + RAM 10 = 75 | +77 | +76.7 |
-| RAM, 74LVC board | tADS 40 + 1G332 6 + '138 5.8 + '04 4.5 + LV21 12 + '04 4.5 + '10 5 + RAM 10 = 88 | +64 | +64.8 |
-| Bank register (`0xDF`), CPLD | driven from PHI2's rise (rev D): 83 + CPLD tPD 15 = 98 | +54 | +50.8 |
-| Bank register, 74LVC | tADS 40 + 1G332 6 + '138 5.8 + '04 4.5 + LV21 12 + '00 4.3 + '244 enable 7.6 = 80 | +72 | +70.6 |
-| Flash, 1 wait | tADS 40 + decode 15 + tACC 70 = 125; needed by 318 | +193 | +193.3 (CPLD), +189.6 (74LVC) |
+| RAM | tADS 40 + 1G332 6 + '138 5.8 + '04 4.5 + LV21 12 + '04 4.5 + '10 5 + RAM 10 = 88 | +64 | +64.8 |
+| Bank register (`0xDF`) | tADS 40 + 1G332 6 + '138 5.8 + '04 4.5 + LV21 12 + '00 4.3 + '244 enable 7.6 = 80 | +72 | +70.6 |
+| Flash, 1 wait | tADS 40 + decode 15 + tACC 70 = 125; needed by 318 | +193 | +189.6 |
 | VIA, 1 wait | data tCDR 25 after the stalled cycle's last PHI2 rise; 83 - 25 - 15 | +43 | +43.3 |
-| FIFO data, 1 wait | RD# at the first counted rise (83 + 15) + T3 50 = 148; needed by 318 | +170 | +164 (CPLD), +172.8 (74LVC) |
+| FIFO data, 1 wait | RD# at the first counted rise (83 + 15) + T3 50 = 148; needed by 318 | +170 | +172.8 |
 
-The 74LVC board's RAM margin is smaller than the CPLD's because its chip select goes through six
-gates and the 74LV21 (12 ns; no 74LVC21 is stocked), against one CPLD array pass.
-
-The tightest read on both boards is the VIA (+43.3 ns, set by its own data delay).
+The RAM's chip select goes through six gates and the 74LV21 (12 ns; no 74LVC21 is stocked). The
+tightest read is the VIA (+43.3 ns, set by its own data delay).
 
 **Other margins**
 
-| Check | CPLD | 74LVC |
-|---|---:|---:|
-| RAM write: data set-up / hold / `/WE` width | +50.7 / +45 / +75.3 | +41.6 / +5.7 / +75.3 |
-| RDY set-up (tPCS) | +47.3 | +22.6 |
-| Wait counter `/LD` set-up | (in the CPLD) | +14.1 |
-| Bank register hold at PHI2's fall | +46 (CPLD latch) | +0.9 ('273) |
-| FT245 WR width T7 / data set-up T9 / hold T10 | +33.3 / +121.7 / +78.3 | +33.3 / +123.2 / +76.8 |
-| FT245 RD# width T1 | +206 | +205 |
-| VIA select set-up tACS / hold tCAH | +52.3 / +11 | +60.2 / +3.1 |
-| PHI2 high / low (tPWH / tPWL) | +21.3 / +20.3 | +21.3 / +20.3 |
+| Check | Margin (ns) |
+|---|---:|
+| RAM write: data set-up / hold / `/WE` width | +41.6 / +5.7 / +75.3 |
+| RDY set-up (tPCS) | +22.6 |
+| Wait counter `/LD` set-up | +14.1 |
+| Bank register hold at PHI2's fall ('273) | +0.9 |
+| FT245 WR width T7 / data set-up T9 / hold T10 | +33.3 / +123.2 / +76.8 |
+| FT245 RD# width T1 | +205 |
+| VIA select set-up tACS / hold tCAH | +60.2 / +3.1 |
+| PHI2 high / low (tPWH / tPWL) | +21.3 / +20.3 |
 
-**What the captures changed.**
-- RD# ends at the completing PHI2 fall. Before, it stayed low until the address moved, and a status poll passing a decode of `0xE8` popped a received byte.
+**How the strobes are timed.**
+- RD# ends at the completing PHI2 fall, so a status poll passing a decode of `0xE8` takes no byte.
 - WR is high for the stalled cycle's PHI2 low, so it can't re-arm at the next rise.
 - The read-back drivers run only while PHI2 is high.
-- `/VIACS` is a register clocked on PHI2's fall, then one gate more for the VIA's 10 ns hold. Before, it came up while PHI2 was high on the first stalled cycle.
-- On the 74LVC board, PHI2 also holds RD# low through the counter's step from 1 to 2. There Q0 falls as Q1 rises, and the OR of the two blipped RD# high, so the FT245 gave up a second byte.
+- `/VIACS` is a register clocked on PHI2's fall, then one gate more for the VIA's 10 ns hold: it
+  never changes while PHI2 is high.
+- PHI2 holds RD# low through the counter's step from 1 to 2, where Q0 falls as Q1 rises (the OR of
+  the two alone blips RD# high, and the FT245 gives up a second byte).
 
 ## Cost of 5 assembled boards (estimate)
 
-| | 5 V Option A | 3.3 V, CPLD | 3.3 V, discrete |
-|---|---:|---:|---:|
-| PCB (smaller: no ZIF, no IDE-44, no CF) | $25 | $19 | $21 |
-| Set-up, stencil | $34 | $34 | $34 |
-| Extended part fees | ~$27 | ~$36 | ~$45 |
-| Global Sourcing (CPU, VIA) | $42 | $42 | $42 |
-| Chips (5 boards) | ~$270 | ~$280 | ~$275 |
-| Through-hole joints | ~$18 | ~$12 | ~$12 |
-| Passives, connectors, shipping | ~$50 | ~$45 | ~$50 |
-| **Total for 5** | **~$470** | **~$470** | **~$480** |
-| **Per board** | **~$94** | **~$94** | **~$96** |
+| | 5 V Option A | 3.3 V |
+|---|---:|---:|
+| PCB (smaller: no ZIF, no IDE-44, no CF) | $25 | $21 |
+| Set-up, stencil | $34 | $34 |
+| Extended part fees | ~$27 | ~$45 |
+| Global Sourcing (CPU, VIA) | $42 | $42 |
+| Chips (5 boards) | ~$270 | ~$275 |
+| Through-hole joints | ~$18 | ~$12 |
+| Passives, connectors, shipping | ~$50 | ~$50 |
+| **Total for 5** | **~$470** | **~$480** |
+| **Per board** | **~$94** | **~$96** |
 
 ## In the repository
 
@@ -389,15 +360,14 @@ v3 is its own board everywhere; v1 and v2 are unchanged.
 | IDE | Debug → Board → Hopper 6502 SBC v3 (3.3 V); the flash kept in `Flash.bin`; Board Files reads HF3; Tools → Real Board Console (COM port: Send File, Receive File, Send Program, Flash BIOS) |
 | Tests | `HopperSbcV3Tests`, `Sst39FlashTests`, `Bios.Tests/V3` (boot, flash calls, FLASH, HF3 file system, XMODEM), `V3FlashTests` in the IDE's tests |
 | Shell | `FLASH` (16K, [Shell.md](../Shell.md#flash-v3)); `RX name`, `TX name` ([Shell.md](../Shell.md#rx-and-tx-v3)) |
-| Captures | `Boards/HopperSBCv3/HopperSBCv3_CPLD.ttlproj`, `HopperSBCv3_74LVC.ttlproj` (TTLSim, 3.3 V); results in [TTLSim captures](#ttlsim-captures) |
+| Capture | `Boards/HopperSBCv3/HopperSBCv3_74LVC.ttlproj` (TTLSim, 3.3 V); results in [TTLSim capture](#ttlsim-capture) |
 
 ## Open issues
 
 1. **Speed.** 6 MHz (Michael's choice), under WDC's 8 MHz rating at 3.3 V.
-2. **ATF1502ASV stock** is 0 at LCSC; the ATF1504ASV-15 has the same pins and runs the same file.
-3. **TL866II and the SST39VF040** in PLCC-32: not confirmed in XGPro's device list.
-4. **Live stock** for every line.
-5. **The 74LVC board's counter.** No 74LVC161 is stocked; the CD74AC161 is 21 ns at 3.3 V. At
+2. **TL866II and the SST39VF040** in PLCC-32: not confirmed in XGPro's device list.
+3. **Live stock** for every line.
+4. **The counter.** No 74LVC161 is stocked; the CD74AC161 is 21 ns at 3.3 V. At
    6 MHz that still leaves RDY 22.6 ns of set-up and flash reads keep their 1 wait.
-6. **Faster waits.** At 6 MHz the VIA and flash reads would fit in 0 waits. They stay at 1 (one
+5. **Faster waits.** At 6 MHz the VIA and flash reads would fit in 0 waits. They stay at 1 (one
    emulator, clean selects); dropping them is a later speed choice.
