@@ -78,8 +78,8 @@ leaves 60 ns for the decode: anything works. The tight ones:
 
 ### The ROM: flash, soldered, updated by the BIOS
 
-- The glue drives the flash's `/WE` (writes to `0xE000`-`0xFFFF` while ROMOFF is low go to the
-  flash; today they go to the RAM underneath, so this changes).
+- The glue drives the flash's `/WE`: a write into the banking window with a flash page selected
+  ([Banking](#banking-both-designs)).
 - A BIOS command writes a new BIOS image into the flash from RAM (SST's command sequence, 4K
   sector erase).
 - **The first program:** a blank flash cannot boot, and nothing on the board can write it before
@@ -99,33 +99,11 @@ leaves 60 ns for the decode: anything works. The tight ones:
 
 ### Glue without a CPLD
 
-At 8 MHz, discrete logic works. A sketch (74LVC: 3.3 V, 2.7 ns typical per 74LVC138):
-
-| Chip | Does |
-|------|------|
-| 74LVC138 #1 | A15-A11 all low (page `0x00`-`0x07`) |
-| 74LVC1G332 | A10 or A9 or A8 |
-| 74LVC138 #2 | with #1 and the OR: A7-A5 high = `/IOBLK` (`0x00E0`-`0x00FF`) |
-| 74LVC138 #3 | A15-A13 high = `0xE000`-`0xFFFF` |
-| 74LVC139 | `/IOBLK` with A4: the UART's and CF's half; the VIA decodes A4 itself (CS1) |
-| 74LVC00, 74LVC08 | `/ROMCE`, `/RAMCE`, `/MWR` (write protect), the flash's `/WE`, `/IRQ` |
-| 74LVC175 + 2 gate chips | the wait counter and strobes (GAL 2's job: 3 flip-flops, a fresh count for back-to-back ROM reads) |
-
-About **9 chips**, all SOIC/TSSOP, all stocked. The decode to `/IOBLK` is 3 gate delays
-(about 15 ns worst case): the VIA's 12.5 ns budget is not met, so the VIA gets 1 wait too.
-
-| | One ATF1502ASV-15 | ~9 x 74LVC |
-|---|---|---|
-| Chips | 1 | ~9 |
-| Logic | `HSBC2_CPLD.PLD` as written | new, wired |
-| Programming | JTAG cable and ATMISP | none |
-| TTLSim | the CPLD model being built now (15 ns timing) | TTLSim's own 74-series models |
-| Stock | ATF1502ASV: 0 at LCSC (the ATF1504ASV-15, C614063, in stock at $7.91, same pins) | plenty |
-| Wait counts | as today at 8 MHz | fixed by the wiring |
+Yes: Design 2 below, about 15 small 74LVC chips; Design 1 is one CPLD. Michael asked for both.
 
 ## Banking (both designs)
 
-Proposed; the window place and the register address are Michael's to confirm.
+Decided (Michael): the window at `0xC000`-`0xDFFF`, the register in zero page.
 
 | CPU address | What it reaches |
 |-------------|-----------------|
@@ -133,14 +111,15 @@ Proposed; the window place and the register address are Michael's to confirm.
 | `0xC000`-`0xDFFF` | **The window**: the page the bank register names |
 | `0xE000`-`0xFFFF` | Flash at reset (reads, ROMOFF low); the BIOS's RAM copy (page 7) after |
 
-**Bank register:** 7 bits, write-only. Bit 6 = 0: RAM page 0-63 (512K). Bit 6 = 1: flash page
+**Bank register:** 7 bits, at zero-page **`0x00DF`**, read and written like RAM (bit 7 reads 0). Bit 6 = 0: RAM page 0-63 (512K). Bit 6 = 1: flash page
 0-63 (512K). Value 6 is "normal": the window shows the RAM that is there today, so a program that
 never banks sees the same 64K as now.
 
-- **Address (proposed): a write to `0xFFF0`-`0xFFF7` while ROMOFF is high.** Writes there are
-  thrown away today (the BIOS copy is write-protected), so it costs no address and no RAM. The I/O
-  block `0xE0`-`0xFF` has no free address (CF 8, UART 8, VIA 16). Reads of `0xFFF0`-`0xFFF7` still
-  return the BIOS copy; the BIOS keeps the bank number in a variable.
+- **Address:** `0x00DF`, taken from the applets' zero page (they now have `0x59`-`0xDE`; none
+  used `0xDF`). The I/O block `0xE0`-`0xFF` is full (CF 8, UART 8, VIA 16). The RAM byte under it
+  is never selected.
+- **Readable:** the CPLD drives D0-D7 when `0x00DF` is read; the discrete design does it with a
+  74LVC244. So a program can read which bank is in.
 - **Reset** clears it to 0; the BIOS writes 6 before anything uses the window.
 - **The physical address** is 19 bits, PA0-PA18: PA0-PA12 = A0-A12; PA13-PA18 = the bank register
   inside the window, else A13-A15 with PA16-PA18 low. The RAM and the flash share it.
@@ -171,7 +150,7 @@ flash's `/CE` and `/WE`. 64 I/O; the design uses about 44.
 | Signals | Count |
 |---------|------:|
 | In: PHI2 (GCLK1, pin 87), `/RES` (GCLR, pin 89: clears the bank register), VIA IRQB (OE1, 88), UART INTRPT (OE2/GCLK2, 90) | 4 |
-| In: RWB, A15-A3, D0-D6, ROMOFF | 22 |
+| In: RWB, A15-A0, ROMOFF; D0-D7 both ways (the register) | 26 |
 | Out: `/SLOW`, `/IOBLK`, `/RAMCE`, `/FLCE`, `/FLOE`, `/MWR`, `/FLWE`, `/MRD`, RDY, `/IORD`, `/IOWR`, `/VIACS`, `/IRQ`, PA13-PA18 | 19 |
 
 -15 timing (Atmel 1409J ATF1504ASV sheet): tPD1 15 ns, tPD2 12, tSU 11, tH 0, tCOP 9, tIN 2,
@@ -182,14 +161,15 @@ JLC's Global Sourcing buys it there ($20 for the part type).
 
 ## Design 2: discrete 74LVC
 
-The same behaviour in about 14 small chips:
+The same behaviour in about 15 small chips:
 
 | Chip | Job |
 |------|-----|
 | 74LVC138 x 3 | page 0 (A15-A11 low); `/IOBLK` (with A10-A8 low, A7-A5 high); the window and the top 8K (A15-A13) |
 | 74LVC1G332 | A10 or A9 or A8 |
-| 74LVC273 | the bank register (8 D flip-flops, `/MR` on `/RES`), clocked at the end of a write to `0xFFF0`-`0xFFF7` |
-| 74HC30 | A12-A5 all high, for the register's address (the write has the whole cycle, so HC is fast enough) |
+| 74LVC273 | the bank register (8 D flip-flops, `/MR` on `/RES`), clocked at the end of a write to `0x00DF` |
+| 74LVC244 | reads the register back onto D0-D7 (D7 tied low) |
+| 74LVC21 | A4-A0 all high, with `0x00C0`-`0x00DF` from 74LVC138 #2: the register's address |
 | 74LVC157 x 2 | PA13-PA18: A13-A15 and 0 outside the window, the register inside |
 | 74LVC161 | the wait counter: counts PHI2 rises while `/SLOW` is low, loads 0 when done (a fresh count for back-to-back flash reads) |
 | 74LVC00, 74LVC08, 74LVC32, 74LVC04 | selects, write protect, flash `/WE`, strobes, `/IRQ`, DONE |
@@ -213,9 +193,9 @@ The same behaviour in about 14 small chips:
 
 | Part | Change |
 |------|--------|
-| BIOS | Built with `CPU_8MHZ` for v2. At reset: write 6 to the bank register first. New calls: select a bank (keeps the number in a BIOS variable, since the register is write-only), and write the flash (sector erase, byte program, from RAM, with the window). A "flash the BIOS" command that writes a new image to flash `0x0E000`. Card detect on VIA PB6 (optional). Must still fit 8K. |
+| BIOS | Built with `CPU_8MHZ` for v2. At reset: write 6 to the bank register first. New calls: select a bank (the register at `0x00DF` is readable), and write the flash (sector erase, byte program, from RAM, with the window). A "flash the BIOS" command that writes a new image to flash `0x0E000`. Card detect on VIA PB6 (optional). Must still fit 8K. |
 | Interface | New system call IDs for the bank and flash calls; the window and the register address in `MemoryMap.asm`. |
-| Emulator | `HopperSbcV2`: 8 MHz, 512K RAM, 512K flash (SST39VF040 commands, 4K sectors, status by toggle bit), the window at `0xC000`, the register at `0xFFF0`-`0xFFF7` (writes, ROM off), boot reads from flash `0x0E000`, wait counts CF 4, UART 2, VIA 1, flash 1; the FT230XS as the host end of the UART (no change for the UART model); card detect on PB6. |
+| Emulator | `HopperSbcV2`: 8 MHz, 512K RAM, 512K flash (SST39VF040 commands, 4K sectors, status by toggle bit), the window at `0xC000`, the register at `0x00DF` (read and write), boot reads from flash `0x0E000`, wait counts CF 4, UART 2, VIA 1, flash 1; the FT230XS as the host end of the UART (no change for the UART model); card detect on PB6. |
 | Tests | Emulator: banking (every page, normal bank 6, reset clears), flash (program, erase, protect, boot from flash), wait counts. BIOS: the bank and flash calls, flashing a new BIOS and rebooting. Benchmarks at 8 MHz (about 0.57 of the 14 MHz figures). |
 | IDE | Upload of a BIOS image to flash over the serial port (later). |
 | Applets | No change; about 43 % slower than at 14 MHz. |
