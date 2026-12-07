@@ -11,6 +11,8 @@ and answers `MEM` with no timing violations (the
 The emulator (`HopperSbcV3`), the BIOS (`HOPPER_V3`) and the IDE (Debug → Board → Hopper 6502 SBC
 v3) already run it.
 
+**Wait counter in a fast cycle.** U123's `/CLR` (U112 NAND of `/IOBLK`, `/FRDP`) is released during PHI1 of every cycle, so at each PHI2 rise of a fast cycle the counter can step to 1 for about a gate delay before the clear returns. It is harmless: every use of CNT0-CNT2 is gated by a select (`VIAH`, `EXH` or `FDATH`), and TTLSim reports no violations.
+
 | Document | What it holds |
 |----------|---------------|
 | [Board3V3.md](../../Docs/Research/Board3V3.md) | The design: parts, timing at 3.3 V, banking, the 74LVC glue, costs |
