@@ -38,13 +38,10 @@ Laid out by TTLSim's `reggie16-layout pass` from `HopperSBCv3_74LVC.board.json`,
 | **East** | USB-C H1 (face flush with the edge), its CC resistors R9, R10, the AMS1117 U8 with C2 (input) and C8 (output), the FT245 U6 |
 | **North** | CPU U1 and VIA U4 in their through-hole PLCC-44 sockets (23.2 mm) by the bus header, their pull-ups R1, R3, R5, R8 in the band between them and R6, R7 east of the VIA; RAM U2 and flash U3 east of them, the bank register U116, U117, the address muxes U121, U122, the FIFO's U119, U120 |
 | **Middle and south** | the glue in three rows of up to seven SOICs; the buttons RESET (SW3), NMI (SW1), USER (SW2) on the south edge, labels below them |
-| **ICs** | every one at rotation 0, its decoupler at its supply pin, silk 1.6 mm from the IC's; every supply pad within 10 mm of a decoupler but the CPU's west VDD pad (open issue 1) |
+| **ICs** | every one at rotation 0, its decoupler at its supply pin, silk 1.6 mm from the IC's; every supply pad within 10 mm of a decoupler but the CPU socket's west VDD pad (below) |
 | **Checks** | `check` clean (labels, parts, holes, JLCPCB's SMD spacing, 2.5 mm from the edge but H1); the pass's records only (nets untouched, every other document byte for byte) |
 | **Routing load** | 8.79 m/dm2, signal only (the planes carry VCC and GND): spanning trees 12.5 m. Two layers would be 12.4 every net, over the guidelines' 6.5, so four layers; expect Freerouting rather than EasyEDA's router |
 
-Open issues:
-
-1. **The CPU's second supply pad.** The PLCC-44 socket carries VDD on two pads, 17.8 mm apart;
-   C11 is at the east one. A second 100 nF at the west pad needs a part in the capture and an
-   export. (The RAM's two VCC pads are served by C12 at the north one and C3, 4.6 mm from the
-   south one.)
+**Decoupling at the CPU.** The CPU socket carries VDD on two pads, 17.8 mm apart. Both share C11,
+at the east one: Michael's choice, routed as it is. The RAM's two VCC pads are served by C12 at the
+north one and C3, 4.6 mm from the south one.
