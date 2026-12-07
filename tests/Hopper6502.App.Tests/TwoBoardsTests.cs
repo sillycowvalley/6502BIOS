@@ -71,8 +71,10 @@ public class TwoBoardsTests
         using var v3 = new EmulatorSession(BoardModel.V3);
         Assert.Equal("Hopper 6502 SBC v3", v3.BoardName);
         Assert.Equal(8_000_000, v3.ClockHz);
-        Assert.True(v3.HasCard);
+        Assert.False(v3.HasCard);                                    // no CompactFlash: the files are in the flash
+        Assert.True(v3.HasFlash);
         Assert.False(v3.HasEeprom);
+        Assert.True(v3.DiskNeedsFormat);                             // an erased flash
         Assert.Equal(115200, v3.BaudRate);
         Assert.Equal(0xE000, v3.RomStart);
     }

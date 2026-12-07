@@ -147,11 +147,14 @@ Stream buffers (from `File.asm`):
 | `0x38` | **FileLoad** (v2) | `STR` = filename, `IDX` = where to load, `ACC` = the most bytes that may be loaded, A = DirWalkAction | C = success, `ACC` = bytes loaded |
 | `0x39` | **FileSize** (v2) | `STR` = filename, A = DirWalkAction | C = success, `TOP` = length (32-bit) |
 | `0x3A` | **FlashErase** (v3) | `TOP` = a flash address (19 bits, `0x00000`-`0x7FFFF`) in the 4K sector | C = success (the sector reads `0xFF`) |
-| `0x3B` | **FlashWrite** (v3) | `TOP` = flash address, `IDX` = source (not in `0xC000`-`0xDFFF`), `ACC` = bytes | C = success (every byte read back), `TOP` past the last byte |
+| `0x3B` | **FlashWrite** (v3) | `TOP` = flash address, `IDX` = source (anywhere: read through the caller's window), `ACC` = bytes | C = success (every byte read back), `TOP` past the last byte |
 
 ### Flash (v3)
 
-The v3 board's 512K flash (SST39VF040) holds the BIOS at `0x0E000`-`0x0FFFF`; the rest is free.
+The v3 board's 512K flash (SST39VF040) holds the BIOS at `0x0C000`-`0x0FFFF` and the file system
+everywhere else ([FileSystem.md](FileSystem.md#v3-flash)): a program that erases or writes those
+sectors destroys files or the BIOS. Use the flash calls for your own data only after deleting
+nothing you need, or keep to the file calls.
 FlashErase empties a 4K sector (every byte `0xFF`, about 25 ms); FlashWrite programs bytes into
 erased flash (it can only turn 1s into 0s, about 20 us a byte) and checks each one. Both reach the
 flash through the banking window ([MemoryMap.md](MemoryMap.md#banking-v3)), use `IDY`, and put the

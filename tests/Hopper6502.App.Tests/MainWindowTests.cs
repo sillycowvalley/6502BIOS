@@ -187,6 +187,44 @@ public class MainWindowTests
     }
 
     [AvaloniaFact]
+    public void RunsAnAppletOnTheV3BoardAndKeepsItsFilesInTheFlash()
+    {
+        string flash = Path.Combine(TestPaths.TempFolder(), "Flash.bin");
+        string hello = HelloOnDisk();
+        var window = Open(RunMode.BiosApplet, hello);
+        window.UseFlashImage(flash);
+        window.ChooseBoard(Hopper6502.Emu.BoardModel.V3);
+        Assert.DoesNotContain(window.Messages, m => m.Level != MessageLevel.Info);
+
+        // the BIOS built for v3 (banked part and fixed 8K) boots, the flash is formatted, the applet runs
+        Assert.True(window.Start(debugging: false), string.Join("\n", window.Messages.Select(m => m.Text)));
+        Pump(window, () => window.Console.ScreenText().Contains("Hello from the IDE!") && window.Console.AtPrompt(), 120000);
+        Assert.Contains(window.Messages, m => m.Text.Contains("flash holds no file system: it is formatted first"));
+        Assert.Equal("512K RAM (8K window at 0xC000), BIOS and files in flash", window.BoardDescription);
+        Screenshot(window, "applet-v3");
+
+        string source = Path.Combine(TestPaths.TempFolder(), "hello.c");
+        File.WriteAllText(source, "void main() { putc('A'); }\n");
+        Assert.True(window.CopyFileToBoard(source));
+        Pump(window, () => window.Messages.Any(m => m.Text.StartsWith("Copied hello.c", StringComparison.Ordinal)), 60000);
+        var files = window.OpenBoardFiles();
+        Dispatcher.UIThread.RunJobs();
+        Assert.Contains(files.Lines, l => l.StartsWith("HELLO.C", StringComparison.Ordinal) && l.Contains("27 bytes"));
+        Assert.Contains(files.Lines, l => l.StartsWith("IDEHELLO.COM", StringComparison.Ordinal));
+        Assert.Equal(File.ReadAllBytes(source), files.ReadFile("HELLO.C"));
+        files.Close();
+
+        // stopped: the flash image file holds them
+        window.StopSession();
+        Assert.Equal(Hopper6502.Emu.Sst39Flash.Size, new FileInfo(flash).Length);
+        files = window.OpenBoardFiles();
+        Dispatcher.UIThread.RunJobs();
+        Assert.Contains(files.Lines, l => l.StartsWith("HELLO.C", StringComparison.Ordinal));
+        files.Close();
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public void OpensAndBuildsAnApplet()
     {
         string edit = TestPaths.TestData("Applets/Editor/edit.asm");

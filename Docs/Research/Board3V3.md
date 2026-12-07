@@ -8,7 +8,8 @@ stays as it is. Its glue is in `Boards/HopperSBCv3`. Set against the 5 V SMD ide
 **Decided (Michael):** the 3.3 V board, 8 MHz. Banking with an 8K window over the 512K RAM, the
 flash banked too. **Two designs captured:** one with an ATF1504ASV-15 CPLD (TQFP-100), one with
 discrete 74LVC chips. The bus monitor stays, as a 2 x 20 header. Teensy parts dropped. USB (FT230XS)
-for power and serial. CF socket on the board.
+for power and serial. **No CompactFlash:** the files live in the flash (HF3), and `0xE0`-`0xE7`
+becomes an expansion select on a 2 x 8 header. Files move by XMODEM (RX / TX).
 
 Stock and prices are search snapshots: check them in JLC's BOM Tool before ordering. CPU, VIA and
 UART timing are read from WDC's and TI's datasheets.
@@ -18,10 +19,11 @@ UART timing are read from WDC's and TI's datasheets.
 | | |
 |---|---|
 | **Speed** | **8 MHz**, not 14. WDC rates the W65C02S at 8 MHz at 3.3 V (VIA: 10 MHz). |
-| **What it buys** | Current, cheap, well-stocked parts; no ZIF and no oscillator socket; a soldered flash ROM the BIOS can update; one USB cable for power and serial; a CF socket on the board. |
+| **What it buys** | Current, cheap, well-stocked parts; no ZIF and no oscillator socket; a soldered flash that holds the BIOS and 480K of files; one USB cable for power and serial. |
 | **Glue** | Possible without a CPLD: about **9 small 74LVC chips**. Or **one ATF1502ASV-15** (the 3.3 V version), running today's `HSBC2_CPLD.PLD` unchanged: 15 ns is ample at 8 MHz. |
 | **Teensy** | Can go: the external-clock parts (H12, J3, U10, R14, C15) leave the board. |
-| **CF** | Yes: a 50-pin SMD CF socket on the board, no adapter, no IDE-44 header. Card detect comes free. |
+| **Files** | In the flash: **HF3**, 120 clusters of 4K (480K), 64 files. No CF socket. |
+| **Expansion** | `/EXP` (`0xE0`-`0xE7`) on a 2 x 8 header with D0-D7, A0-A2, `/IORD`, `/IOWR`. |
 | **Cost** | About the same as Option A: **~$90 a board** for 5. |
 
 ## The timing at 3.3 V (datasheets)
@@ -46,7 +48,7 @@ leaves 60 ns for the decode: anything works. The tight ones:
 | RAM, 10 ns | 60 ns of decode | 0 |
 | VIA | select by 52.5 ns (PHI2 rise 62.5 - 10): decode must take under 12.5 ns after the address | 0 with a CPLD or 74LVC (tight), else 1 |
 | UART | data 45 ns after RD; RD from PHI2's rise leaves 47.5 ns: 2.5 ns short | 1 |
-| CF (PIO mode 0) | 290 ns strobe, 70 ns address set-up | 3 |
+| Expansion (as CF PIO 0 was) | 290 ns strobe, 70 ns address set-up | 4 |
 | Flash ROM, 70 ns | 40 + decode + 70 + 15 > 125 | 1 (only the boot copy) |
 
 ## The parts
@@ -64,7 +66,7 @@ leaves 60 ns for the decode: anything works. The tight ones:
 | Reset | DS1813R-15 | **DS1818R-10** (3.3 V, push button, 150 ms) | C143297 | SOT-23 | ~1,200, $1.20 |
 | Clock | DIP socket, 14 MHz can | **8 MHz 3.3 V SMD oscillator**, soldered | C1669936 (Diodes FK0800003) | 3225 | |
 | UART crystal | 7.3728 MHz | same | C295094 | HC-49S-SMD | |
-| CF | IDE-44 header + adapter | **SMD CF socket** | C17619779 (3M N7E50-7516PK-20), C444350 (UMAX) | SMD | not shown |
+| CF | IDE-44 header + adapter | **gone**: files in the flash; a 2 x 8 expansion header instead | | 2.54 mm | Basic |
 | External clock | H12, J3, 74AHCT14 | **gone** (Teensy dropped) | | | |
 | Passives, LEDs | 0805 | 0805 | Basic | | |
 
@@ -78,26 +80,48 @@ leaves 60 ns for the decode: anything works. The tight ones:
 - One USB cable gives power and serial. The USB-B socket stays (USB-C is an option: two 5.1k
   resistors on CC).
 
-### The ROM: flash, soldered, updated by the BIOS
+### The flash: BIOS and files, updated by the BIOS
 
 - The glue drives the flash's `/WE`: a write into the banking window with a flash page selected
   ([Banking](#banking-both-designs)).
-- A BIOS command writes a new BIOS image into the flash from RAM (SST's command sequence, 4K
-  sector erase).
+- `FLASH` writes a new BIOS (16K: the banked part and the fixed 8K) into the flash from RAM
+  (SST's command sequence, 4K sector erase). The files are not touched.
+- The rest of the flash is the file system (below).
 - **The first program:** a blank flash cannot boot, and nothing on the board can write it before
   the BIOS runs. **So keep one PLCC-32 socket** (JLC solders it) for a PLCC-32 SST39VF040
   programmed in a TL866II: its VCC goes down to 1.8 V, so a 3.3 V part is in range (SST39VF040
   support still to confirm in XGPro's list). The socket is for the first program and for
   recovery; updates after that go over USB.
 
-### The CF socket
+### No CF: the flash is the disk
 
-- A 50-pin SMD CompactFlash socket (Type I), card sticking out of the board edge.
-- True IDE mode: card pin 9 (`/OE`, ATA SEL) to GND, `/REG` (44) and `/WE` (36) to 3.3 V, CSEL
-  (39) to GND. D0-D7, A0-A2, `/CS0`, `/IORD`, `/IOWR`, RESET, `/DASP` as today.
-- CF cards run at 3.3 V (the CF spec allows 3.3 V and 5 V).
-- **Card detect:** CD1 and CD2 (pins 26, 25) to a spare VIA pin: the BIOS can see a card.
-- No IDE-44 header, no adapter, no 2 mm cable.
+- **HF3** ([FileSystem.md](../FileSystem.md#v3-flash)): 120 clusters of 4K at flash
+  `0x00000`-`0x07FFF` and `0x10000`-`0x7FFFF` (480K), 64 files. Four 4K metadata slots at
+  `0x08000`-`0x0BFFF` take turns; a save commits once, header last, so a power cut leaves the
+  file system as it was before the save.
+- Endurance: 100,000 erases per sector. Clusters are taken round robin and the metadata rotates
+  over four slots: years of daily use.
+- Files move with **XMODEM**: `RX name` and `TX name` at the prompt, with Tera Term or the IDE's
+  Real Board Console. `HEX` and `FLASH` stay.
+
+### The expansion header (2 x 8)
+
+| Pin | Signal | Pin | Signal |
+|----:|--------|----:|--------|
+| 1 | D0 | 2 | D1 |
+| 3 | D2 | 4 | D3 |
+| 5 | D4 | 6 | D5 |
+| 7 | D6 | 8 | D7 |
+| 9 | A0 | 10 | A1 |
+| 11 | A2 | 12 | `/EXP` |
+| 13 | `/IORD` | 14 | `/IOWR` |
+| 15 | 3.3 V | 16 | GND |
+
+- `/EXP` is low for any access to `0xE0`-`0xE7`. `/IORD` and `/IOWR` are the strobes the CF had
+  (shared with the UART): a device answers `/EXP` with them, 8080 style, and latches written data
+  on `/IOWR`'s rising edge. The access waits 4 cycles (as the CF did).
+- 3.3 V only. With nothing on the header a read gives whatever the bus floats to (the emulator
+  gives `0xFF`).
 
 ### Glue without a CPLD
 
@@ -118,16 +142,16 @@ Decided (Michael): the window at `0xC000`-`0xDFFF`, the register in zero page.
 never banks sees the same 64K as now.
 
 - **Address:** `0x00DF`, taken from the applets' zero page (they now have `0x59`-`0xDE`; none
-  used `0xDF`). The I/O block `0xE0`-`0xFF` is full (CF 8, UART 8, VIA 16). The RAM byte under it
-  is never selected.
+  used `0xDF`). The I/O block `0xE0`-`0xFF` is full (expansion 8, UART 8, VIA 16). The RAM byte
+  under it is never selected.
 - **Readable:** the CPLD drives D0-D7 when `0x00DF` is read; the discrete design does it with a
   74LVC244. So a program can read which bank is in.
 - **Reset** clears it to 0; the BIOS writes 6 before anything uses the window.
 - **The physical address** is 19 bits, PA0-PA18: PA0-PA12 = A0-A12; PA13-PA18 = the bank register
   inside the window, else A13-A15 with PA16-PA18 low. The RAM and the flash share it.
 - **Boot:** with ROMOFF low, reads of `0xE000`-`0xFFFF` come from the flash at its `0x0E000`
-  (PA = `0x0E000`-`0x0FFFF`): the BIOS image sits there. The other 504K of flash is free (a ROM
-  disk, spare BIOS images).
+  (PA = `0x0E000`-`0x0FFFF`): the BIOS's fixed 8K sits there. It copies itself to RAM page 7, and
+  its banked part (flash `0x0C000`-`0x0DFFF`) to RAM page 9. The rest is the file system.
 - **Flash writes:** a write into the window with bit 6 set pulses the flash's `/WE`. The BIOS
   sends SST's command sequence (`0x5555`, `0x2AAA` = pages 2 and 1 of the flash) from RAM.
 
@@ -139,7 +163,7 @@ never banks sees the same 64K as now.
 | VIA | 1 |
 | UART | 2 |
 | Flash (boot copy, window reads) | 1 |
-| CF (PIO mode 0) | 4 |
+| Expansion (`/EXP`) | 4 |
 
 With the CPLD the counter always sees the first PHI2 rise (address at 40 ns + tSU 11 ns = 51 ns,
 before the rise at 62.5 ns), so there is no race: these are fixed figures. No `FAST` jumper.
@@ -153,7 +177,7 @@ flash's `/CE` and `/WE`. 64 I/O; the design uses about 44.
 |---------|------:|
 | In: PHI2 (GCLK1, pin 87), `/RES` (GCLR, pin 89: clears the bank register), VIA IRQB (OE1, 88), UART INTRPT (OE2/GCLK2, 90) | 4 |
 | In: RWB, A15-A0, ROMOFF; D0-D7 both ways (the register) | 26 |
-| Out: `/SLOW`, `/IOBLK`, `/RAMCE`, `/FLCE`, `/FLOE`, `/MWR`, `/FLWE`, `/MRD`, RDY, `/IORD`, `/IOWR`, `/VIACS`, `/IRQ`, PA13-PA18 | 19 |
+| Out: `/SLOW`, `/IOBLK`, `/RAMCE`, `/FLCE`, `/FLOE`, `/MWR`, `/FLWE`, `/MRD`, RDY, `/IORD`, `/IOWR`, `/VIACS`, `/EXP`, `/IRQ`, PA13-PA18 | 20 |
 
 -15 timing (Atmel 1409J ATF1504ASV sheet): tPD1 15 ns, tPD2 12, tSU 11, tH 0, tCOP 9, tIN 2,
 tLAD 6, tOD1 3, tZX1 7, tXZ 6.
@@ -173,6 +197,7 @@ The gate-by-gate wiring is made in the TTLSim capture; this is what each part do
 | 74LVC138 #1 | C B A = A13 A12 A11; `/G2A` = A15, `/G2B` = A14, G1 high | `/Y0` = page 0 (`0x0000`-`0x07FF`) |
 | 74LVC1G332 | A10, A9, A8 | high if any is high |
 | 74LVC138 #2 | C B A = A7 A6 A5; `/G2A` = #1's `/Y0`, `/G2B` = the OR, G1 high | `/Y7` = `/IOBLK` (`0x00E0`-`0x00FF`); `/Y6` = `0x00C0`-`0x00DF` |
+| 74LVC1G32 | `/IOBLK`, A4 or A3 (a 74LVC1G27 NOR of A4, A3 first) | `/EXP` (`0x00E0`-`0x00E7`) |
 | 74LVC21 (two 4-input ANDs) | A4-A1; then that, A0 and `0x00C0`-`0x00DF` | `BK`: the bank register (`0x00DF`) |
 | 74LVC138 #3 | C B A = A15 A14 A13, enables on | `/Y6` = the window (`0xC000`), `/Y7` = the top 8K (`0xE000`) |
 
@@ -205,20 +230,20 @@ rise late (one more wait), as in Design 1.
 
 | Signal | Equation |
 |--------|----------|
-| DONE | CF: Q = 5 (Q2 and Q0); UART: Q = 3 (Q1 and Q0); VIA, flash: Q = 2 (Q1) |
+| DONE | expansion: Q = 5 (Q2 and Q0); UART: Q = 3 (Q1 and Q0); VIA, flash: Q = 2 (Q1) |
 | RDY | low while `/SLOW` is low and not DONE: a 74LVC1G07 (open drain, the 3k3 pull-up keeps WAI working) |
-| `/IORD` | CF or UART, read, Q of 2 or more (Q1 or Q2), and not (DONE and PHI2 low) |
-| `/IOWR` | CF or UART, write, Q of 2 or more, and not DONE |
+| `/IORD` | expansion or UART, read, Q of 2 or more (Q1 or Q2), and not (DONE and PHI2 low) |
+| `/IOWR` | expansion or UART, write, Q of 2 or more, and not DONE |
 | `/VIACS` | VIA, Q of 1 or more, and not (DONE and PHI2 low) |
 | `/FLOE` | flash read, and not (DONE and PHI2 low) |
 
-That gives the same waits as Design 1: CF 4, UART 2, VIA 1, flash reads 1.
+That gives the same waits as Design 1: expansion 4, UART 2, VIA 1, flash reads 1.
 
 ## Cost of 5 assembled boards (estimate)
 
 | | 5 V Option A | 3.3 V, CPLD | 3.3 V, discrete |
 |---|---:|---:|---:|
-| PCB (smaller: no ZIF, no IDE-44) | $25 | $20 | $22 |
+| PCB (smaller: no ZIF, no IDE-44, no CF) | $25 | $19 | $21 |
 | Set-up, stencil | $34 | $34 | $34 |
 | Extended part fees | ~$27 | ~$36 | ~$45 |
 | Global Sourcing (CPU, VIA) | $42 | $42 | $42 |
@@ -235,19 +260,19 @@ v3 is its own board everywhere; v1 and v2 are unchanged.
 | Part | v3 |
 |------|----|
 | Assembler | `HopperSbcDefinesFor(3)`: `CPU_8MHZ`, `W65C22_VIA`, `UART_16C550`, `HOPPER_V3` |
-| BIOS | The v2 BIOS with `HOPPER_V3`: UART divisor 4 (7.3728 MHz crystal); bank register set to 6 at reset; `Flash.asm` with FlashErase (`0x3A`) and FlashWrite (`0x3B`), error `FlashError` (`0x17`). Fits 8K |
+| BIOS | 16K in the flash: the fixed 8K (`0xE000`, copied to RAM page 7) and a bank (`0xC000`, copied to RAM page 9) holding the HF3 file system and XMODEM (`unit Disk bank`, `unit Xmodem bank`). UART divisor 4; bank register 6; FlashErase (`0x3A`), FlashWrite (`0x3B`); errors `FlashError` (`0x17`), `TransferFailed` (`0x18`) |
+| Assembler | `unit Name bank`: a unit placed at `0xC000`-`0xDFFF`; fixed code may not call it directly ([Assembler.md](../Assembler.md#banked-units)) |
 | Interface | `ZP.BANK` = `0xDF` (v3 only); applets leave `0xDF` alone on every board; the two flash call IDs |
-| Emulator | `HopperSbcV3` (`BoardModel.V3`): 8 MHz, 512K RAM, `Sst39Flash` (512K), the window at `0xC000`, the register at `0xDF` (readable), boot from flash `0x0E000`, card detect on PB6, waits CF 4, UART 2, VIA 1, flash reads 1 |
-| IDE | Debug → Board → Hopper 6502 SBC v3 (3.3 V) |
-| Tests | `HopperSbcV3Tests`, `Sst39FlashTests`, `Bios.Tests/V3` (boot, flash calls, and that the v2 build keeps divisor 1 and no flash calls) |
-| Shell | `FLASH`: a BIOS sent as Intel HEX, written to flash `0x0E000` with read-back ([Shell.md](../Shell.md#flash-v3)) |
-| Still to do | The TTLSim captures of both designs |
+| Emulator | `HopperSbcV3` (`BoardModel.V3`): 8 MHz, 512K RAM, `Sst39Flash` (512K, saved as an image), the window at `0xC000`, the register at `0xDF` (readable), boot from flash `0x0E000`, the expansion select (`IExpansionDevice`), waits expansion 4, UART 2, VIA 1, flash reads 1. `Hf3Volume` reads and writes HF3 images; `XmodemSender` / `XmodemReceiver` |
+| IDE | Debug → Board → Hopper 6502 SBC v3 (3.3 V); the flash kept in `Flash.bin`; Board Files reads HF3; Tools → Real Board Console (COM port: Send File, Receive File, Send Program, Flash BIOS) |
+| Tests | `HopperSbcV3Tests`, `Sst39FlashTests`, `Bios.Tests/V3` (boot, flash calls, FLASH, HF3 file system, XMODEM), `V3FlashTests` in the IDE's tests |
+| Shell | `FLASH` (16K, [Shell.md](../Shell.md#flash-v3)); `RX name`, `TX name` ([Shell.md](../Shell.md#rx-and-tx-v3)) |
+| Still to do | The TTLSim captures of both designs; the serial side waits on the FIFO question (FT240X / FT245R or FT230XS + TL16C550) |
 
 ## Open issues
 
 1. **Speed.** 8 MHz is WDC's rating at 3.3 V. Running beyond it is not planned.
 2. **ATF1502ASV stock** is 0 at LCSC; the ATF1504ASV-15 has the same pins and runs the same file.
 3. **TL866II and the SST39VF040** in PLCC-32: not confirmed in XGPro's device list.
-4. **CF socket pin count** for the UMAX part (C444350) is not stated; the 3M N7E50-7516PK-20 is a
-   50-pin Type I socket.
+4. **Serial side:** a USB FIFO (FT245R / FT240X) in place of FT230XS + TL16C550 is asked (Q6).
 5. **Live stock** for every line.

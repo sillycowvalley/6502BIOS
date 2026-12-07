@@ -200,9 +200,10 @@ data pins are not connected. There is no fuse on the socket's input.
 
 The board after v2: **3.3 V, 8 MHz, all SMD, assembled by JLCPCB**, decided in
 [Board3V3.md](Research/Board3V3.md) (the parts, the timing at 3.3 V, the banking and the two glue
-designs). It keeps v2's CompactFlash, 16550 and BIOS copy; v2 itself is unchanged. Not built or
-captured yet; the emulator's `HopperSbcV3` models it, wait states, banking and flash included, and
-the BIOS built with `UART_16C550` and `HOPPER_V3` runs on it.
+designs). It keeps v2's 16550 and BIOS copy; it has **no CompactFlash**: the files live in the
+flash (HF3), and `0xE0`-`0xE7` is an expansion select on a 2 x 8 header. v2 itself is unchanged.
+Not built or captured yet; the emulator's `HopperSbcV3` models it, wait states, banking and flash
+included, and the BIOS built with `UART_16C550` and `HOPPER_V3` runs on it.
 
 ## Chips
 
@@ -210,17 +211,18 @@ the BIOS built with `UART_16C550` and `HOPPER_V3` runs on it.
 |------|----------|-------|
 | W65C02S6TPLG-14 (PLCC-44) | CPU | 8 MHz: WDC's rating at 3.3 V. |
 | IS61WV5128EDBLL-10 (512K, 10 ns, TSOP-II-44) | SRAM | 64K at a time; an 8K window at `0xC000` banks the rest. No wait states. |
-| SST39VF040-70 (512K flash, PLCC-32 in a socket) | ROM | The BIOS at its `0x0E000`, read at `0xE000` at reset and copied to RAM; the BIOS can rewrite it. The socket is for the first program (a TL866) and for recovery. |
+| SST39VF040-70 (512K flash, PLCC-32 in a socket) | ROM and disk | The BIOS at its `0x0C000`-`0x0FFFF` (the fixed 8K read at `0xE000` at reset and copied to RAM, the bank copied to RAM page 9); the files everywhere else (480K, [FileSystem.md](FileSystem.md#v3-flash)). The BIOS can rewrite it. The socket is for the first program (a TL866) and for recovery. |
 | ATF1504ASV-15 (CPLD, TQFP-100), or about 15 74LVC chips | Glue | Decode, bank register, strobes, wait states (RDY) and the combined IRQ. Two designs; the CPLD is programmed on the board through JTAG. |
-| W65C22S6TPLG-14 (PLCC-44) | VIA | GPIO, I2C (bit-banged), 1 ms timer, ROM switch, card detect. |
+| W65C22S6TPLG-14 (PLCC-44) | VIA | GPIO, I2C (bit-banged), 1 ms timer, ROM switch. |
 | TL16C550CFNR (PLCC-44) | UART | 7.3728 MHz crystal: 115200 baud (divisor 4), FIFOs, automatic RTS/CTS. |
 | FT230XS (SSOP-16) | USB serial | The UART's other end: one USB cable for power and serial. |
-| CompactFlash | Disk | 8-bit True IDE mode, 3.3 V, in an SMD CF socket on the board. |
-| DS1818R-10 (SOT-23) | Reset supervisor | 3.3 V; also resets the card and the bank register. |
+| 2 x 8 header | Expansion | D0-D7, A0-A2, `/EXP`, `/IORD`, `/IOWR`, 3.3 V, GND ([Board3V3.md](Research/Board3V3.md#the-expansion-header-2-x-8)). |
+| DS1818R-10 (SOT-23) | Reset supervisor | 3.3 V; also resets the bank register. |
 | AMS1117-3.3 (SOT-223) | Regulator | 3.3 V from the USB 5 V. |
 | 8 MHz 3.3 V oscillator (3225) | Clock | Soldered. |
 
-No 24AA512: the file system is on the card. The I2C header stays (RTC, OLED; both run at 3.3 V).
+No 24AA512 and no card: the file system is in the flash. The I2C header stays (RTC, OLED; both
+run at 3.3 V).
 
 ## Address map
 
@@ -228,7 +230,7 @@ No 24AA512: the file system is on the card. The I2C header stays (RTC, OLED; bot
 |---------|-----|
 | `0x0000`-`0x00DE` | RAM (BIOS zero page `0x00`-`0x58`, applets above) |
 | `0x00DF` | The bank register (read and write) |
-| `0x00E0`-`0x00E7` | CompactFlash task file: data, error / feature, count, LBA 0-23, device, status / command |
+| `0x00E0`-`0x00E7` | The expansion select (`/EXP`): 8 registers of a device on the header (with none, reads give what the bus floats to) |
 | `0x00E8`-`0x00EF` | TL16C550C registers |
 | `0x00F0`-`0x00FF` | VIA |
 | `0x0100`-`0xBFFF` | RAM |
@@ -242,7 +244,8 @@ No 24AA512: the file system is on the card. The I2C header stays (RTC, OLED; bot
 At reset VIA PB7 is an input and a 10k pull-down holds it low: the flash is read at `0xE000`. The
 BIOS sets the bank register to 6, copies `0xE000`-`0xFFFF` onto itself (reads come from the
 flash, writes go to the RAM underneath), then drives PB7 high: the RAM copy carries on, and the
-glue blocks writes to it. The reset button brings the flash back.
+glue blocks writes to it. It then copies its bank (flash `0x0C000`-`0x0DFFF`) into RAM page 9
+([BIOS.md](BIOS.md#the-bank-v3)). The reset button brings the flash back.
 
 ## Clock and wait states
 
@@ -254,7 +257,7 @@ another):
 | Device | Waits |
 |--------|------:|
 | RAM, the bank register | 0 |
-| CompactFlash | 4 |
+| Expansion (`/EXP`) | 4 |
 | UART | 2 |
 | VIA | 1 |
 | Flash (reads) | 1 |
@@ -277,7 +280,7 @@ is active high; the glue combines it with the VIA's into `/IRQ`.
 | PA2-PA7 | Free |
 | PB0, PB1 | I2C SCL, SDA (header) |
 | PB2-PB5 | Free |
-| PB6 | Card detect: low while a card is in |
+| PB6 | Free |
 | PB7 | ROM off (pulled down): high switches the flash out at `0xE000` |
 
 All pins are 3.3 V: a 5 V device on a port needs a level shifter.

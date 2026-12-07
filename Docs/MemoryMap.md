@@ -8,7 +8,7 @@
 | `0x0100`-`0x01FF` | 256 | 6502 hardware stack |
 | `0x0200`-`0x04FF` | 768 | Reserved (extended stack pages 1-3) |
 | `0x0500`-`0x05FF` | 256 | Serial input ring buffer |
-| `0x0600`-`0x06FF` | 256 | Reserved; `0x0600`-`0x0612` (v1) or `0x0600`-`0x0625` (v2) holds the file system's state (the save in progress) |
+| `0x0600`-`0x06FF` | 256 | Reserved; `0x0600`-`0x0612` (v1), `0x0600`-`0x0625` (v2) or `0x0600`-`0x0632` (v3) holds the file system's state (the save in progress; v3 also the bank switch, flash transfers and XMODEM) |
 | `0x0700`-`0x07FF` | 256 | Workspace (below) |
 | `0x0800`-`0x0AFF` | 768 | File system buffers (always reserved, even without a disk) |
 | `0x0B00`-top of RAM | | User program, then heap |
@@ -45,7 +45,10 @@ The BIOS is an 8K ROM (`ROM_8K`) from `0xE000` to `0xFFFF`.
   first instructions copy it into the RAM underneath and drive VIA PB7 high, which switches the
   ROM off and makes the RAM copy read-only. Programs get `0x0B00`-`0xDFFF`, as on a 56K v1.
 - **v3:** as v2, but the BIOS is read from a 512K flash (its `0x0E000`-`0x0FFFF`) at reset, and the
-  BIOS sets the bank register to 6 before the copy.
+  BIOS sets the bank register to 6 before the copy. Its banked part (flash `0x0C000`-`0x0DFFF`:
+  the file system and XMODEM) is copied into **RAM page 9**, which the BIOS keeps for itself
+  (code, then the file system's metadata at `0xD6F0`-`0xDF8F` in the window). The file buffers
+  at `0x0800`-`0x09FF` are unused on v3.
 
 ### Banking (v3)
 

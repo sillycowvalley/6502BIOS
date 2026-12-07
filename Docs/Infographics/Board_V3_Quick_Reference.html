@@ -98,14 +98,14 @@ li::marker { color: var(--accent); }
 <header>
   <div>
     <h1>Hopper 6502 SBC v3 <span>· the 3.3 V board</span></h1>
-    <div class="sub">A 65C02 board JLCPCB builds: every chip SMD, one USB cable, the BIOS in flash</div>
+    <div class="sub">A 65C02 board JLCPCB builds: every chip SMD, one USB cable, the BIOS and the files in flash</div>
   </div>
   <div class="chips">
     <div class="chip"><b>3.3 V</b></div>
     <div class="chip"><b>8 MHz</b> 65C02</div>
     <div class="chip"><b>512K</b> RAM, banked</div>
     <div class="chip"><b>512K</b> flash</div>
-    <div class="chip"><b>CF</b> on board</div>
+    <div class="chip"><b>480K</b> files, XMODEM</div>
     <div class="chip"><b>USB</b> power + serial</div>
   </div>
 </header>
@@ -185,8 +185,8 @@ li::marker { color: var(--accent); }
         <line class="w" x1="605" y1="246" x2="605" y2="290"/>
 
         <rect class="bx" x="720" y="150" width="140" height="96" fill="#f3e8ff"/>
-        <text class="t" x="790" y="180">CF socket</text>
-        <text class="s" x="790" y="200">True IDE, 8-bit</text>
+        <text class="t" x="790" y="180">2 x 8</text>
+        <text class="s" x="790" y="200">expansion, /EXP</text>
         <text class="s" x="790" y="220">0xE0-0xE7</text>
         <line class="w" x1="790" y1="246" x2="790" y2="290"/>
 
@@ -219,7 +219,7 @@ li::marker { color: var(--accent); }
 
         <rect class="bx" x="760" y="440" width="260" height="76" fill="#fde8d6"/>
         <text class="t" x="890" y="468">Flash 512K</text>
-        <text class="s" x="890" y="490">SST39VF040, BIOS at 0x0E000</text>
+        <text class="s" x="890" y="490">SST39VF040: BIOS + files</text>
 
         <line class="w" x1="1000" y1="300" x2="1000" y2="336" marker-end="url(#ar)"/>
         <text class="lab" x="900" y="326">A0-A12, D0-D7</text>
@@ -237,7 +237,7 @@ li::marker { color: var(--accent); }
           <tr><th>Address</th><th style="font-family: Liberation Sans, Arial, sans-serif">What</th></tr>
           <tr class="ram"><td class="k">0000-00DE</td><td>RAM, zero page</td></tr>
           <tr class="win"><td class="k">00DF</td><td>bank register</td></tr>
-          <tr class="io"><td class="k">00E0-00E7</td><td>CF card</td></tr>
+          <tr class="io"><td class="k">00E0-00E7</td><td>expansion (/EXP)</td></tr>
           <tr class="io"><td class="k">00E8-00EF</td><td>UART</td></tr>
           <tr class="io"><td class="k">00F0-00FF</td><td>VIA</td></tr>
           <tr class="ram"><td class="k">0100-BFFF</td><td>RAM</td></tr>
@@ -269,7 +269,7 @@ li::marker { color: var(--accent); }
         </div>
         <div style="margin-bottom:4px"><b>Wait states</b> (same in both)</div>
         <div class="wait">
-          <div><b>0</b>RAM</div><div><b>1</b>VIA</div><div><b>1</b>flash</div><div><b>2</b>UART</div><div><b>4</b>CF</div>
+          <div><b>0</b>RAM</div><div><b>1</b>VIA</div><div><b>1</b>flash</div><div><b>2</b>UART</div><div><b>4</b>EXP</div>
         </div>
       </section>
     </div>
@@ -307,11 +307,11 @@ li::marker { color: var(--accent); }
     </section>
 
     <section class="panel">
-      <h2>Storage</h2>
+      <h2>Files</h2>
       <ul>
-        <li><b>CF socket</b> on the board: no adapter</li>
-        <li>True IDE, 8-bit, 3.3 V card</li>
-        <li>Card detect on <b>PB6</b></li>
+        <li>In the flash: <b>480K</b>, 64 files (HF3)</li>
+        <li><b>RX</b> name / <b>TX</b> name: XMODEM (Tera Term, the IDE)</li>
+        <li>A power cut never breaks the files</li>
       </ul>
     </section>
 
@@ -320,7 +320,7 @@ li::marker { color: var(--accent); }
       <ul>
         <li>Ports A and B on headers (3.3 V)</li>
         <li>I2C on PB0, PB1 · 1 ms timer</li>
-        <li><b>PB7</b> = ROM off · <b>PB6</b> = card in</li>
+        <li><b>PB7</b> = ROM off · PB2-PB6 free</li>
       </ul>
     </section>
 

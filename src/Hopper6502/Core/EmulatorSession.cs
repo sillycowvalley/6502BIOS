@@ -181,6 +181,7 @@ public sealed class EmulatorSession : IDisposable
             lock (gate)
             {
                 if (board is HopperSbcV2 v2) return !(v2.Card.Image[0] == 'H' && v2.Card.Image[1] == 'F' && v2.Card.Image[2] == '2');
+                if (board is HopperSbcV3 v3) return !new Hf3Volume(v3.Flash.Data).IsFormatted;
                 return board is HopperSbc v1 && v1.Eeprom.Data.All(b => b == 0xFF);
             }
         }
@@ -196,6 +197,52 @@ public sealed class EmulatorSession : IDisposable
             return v2.Card.Image.AsSpan(0, bytes).ToArray();
         }
     }
+
+    /// <summary>True for the v3 board: its files are in its flash.</summary>
+    public bool HasFlash => board is HopperSbcV3;
+
+    /// <summary>
+    /// Loads the v3 flash from an image file (a missing file leaves it erased). Load the BIOS
+    /// (<see cref="LoadRom"/>) after it: the BIOS's part of the flash is then the one built. Nothing on v1 / v2.
+    /// </summary>
+    public void LoadFlash(string path)
+    {
+        lock (gate)
+        {
+            if (board is not HopperSbcV3 v3) return;
+            if (File.Exists(path)) v3.LoadFlash(path);
+            flashChangesAtLoad = v3.Flash.Changes;
+        }
+    }
+
+    /// <summary>
+    /// Writes the v3 flash to its image file when it changed since it was loaded or the file is
+    /// missing. Nothing on v1 / v2. Returns true when it wrote the file.
+    /// </summary>
+    public bool SaveFlash(string path)
+    {
+        lock (gate)
+        {
+            if (board is not HopperSbcV3 v3) return false;
+            if (v3.Flash.Changes == flashChangesAtLoad && File.Exists(path)) return false;
+            MakeFolderFor(path);
+            v3.SaveFlash(path);
+            flashChangesAtLoad = v3.Flash.Changes;
+            return true;
+        }
+    }
+
+    /// <summary>A copy of the v3 flash (512K).</summary>
+    public byte[] FlashSnapshot()
+    {
+        lock (gate)
+        {
+            var v3 = board as HopperSbcV3 ?? throw new InvalidOperationException("Only the v3 board has a flash disk.");
+            return (byte[])v3.Flash.Data.Clone();
+        }
+    }
+
+    private long flashChangesAtLoad;
 
     /// <summary>Erases the EEPROM (all 0xFF): the BIOS then reports it unformatted. Nothing on v2.</summary>
     public void EraseEeprom()

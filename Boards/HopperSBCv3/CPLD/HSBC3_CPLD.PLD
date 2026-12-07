@@ -1,7 +1,7 @@
 Name     HSBC3_CPLD;
 PartNo   HSBC3-1;
-Date     2026-12-06;
-Revision A;
+Date     2026-12-07;
+Revision B;
 Designer Hopper SBC v3;
 Company  Hopper 6502;
 Assembly Hopper SBC v3, 3.3 V (Docs/Research/Board3V3.md);
@@ -9,7 +9,8 @@ Location U5;
 Device   f1504isptqfp100;
 
 /*  The glue logic of the Hopper SBC v3 (3.3 V) in one ATF1504ASV-15 (TQFP-100),
- *  at 8 MHz.  The v2 GALs' decode, wait counter and strobes (Boards/HopperSBCv2/GAL), plus:
+ *  at 8 MHz.  The v2 GALs' decode, wait counter and strobes (Boards/HopperSBCv2/GAL), with
+ *  the CompactFlash's place (0xE0-0xE7) given to the expansion select, plus:
  *
  *  BANKING.  An 8K window at 0xC000-0xDFFF shows the page a 7-bit bank
  *  register names: bit 6 = 0 a RAM page (0-63 of the 512K RAM), bit 6 = 1 a
@@ -25,11 +26,18 @@ Device   f1504isptqfp100;
  *  FLASH.  Boot reads of 0xE000-0xFFFF (ROMOFF low) read the flash at PA
  *  0x0E000-0x0FFFF.  The window reads it with bit 6 set; a write into the
  *  window with bit 6 set pulses the flash's /WE (SST's command sequences).
+ *  The flash also holds the BIOS's bank (0x0C000) and the HF3 file system.
+ *
+ *  EXPANSION.  /EXP (pin 84) is low for any access to 0xE0-0xE7 and goes to
+ *  the 2x8 expansion header with D0-D7, A0-A2, /IORD, /IOWR, 3.3 V and GND.
+ *  /IORD and /IOWR are the v2 CF strobes (shared with the UART, as on v2):
+ *  a device answers /EXP with /IORD or /IOWR, 8080 style, and latches
+ *  written data on /IOWR's rising edge.  The access waits 4 cycles.
  *
  *  WAIT COUNTS (8 MHz; the v2 GAL 2 counts with FAST open).  The address is
  *  valid 40 ns after PHI2 falls; with tSU 11 ns the counter always sees the
  *  first rise (62.5 ns), so W - 1 waits, fixed:
- *      CF 4, UART 2, VIA 1, flash reads 1 (writes 0)
+ *      expansion 4, UART 2, VIA 1, flash reads 1 (writes 0)
  *
  *  THE BANK REGISTER is seven D latches, open while PHI2 is high during a
  *  write to 0x00DF and closed at PHI2's fall: the CPU holds write data 10 ns
@@ -97,6 +105,7 @@ PIN 71 = !MRD;         /* the RAM's /OE */
 PIN 75 = RDY;
 PIN 76 = !IORD;
 PIN 79 = !IOWR;
+PIN 84 = !EXP;         /* the expansion header's select (0xE0-0xE7) */
 PIN 80 = !VIACS;
 PIN 81 = !IRQ;
 PIN 83 = !FLOE;        /* the flash's /OE */
@@ -185,9 +194,10 @@ D5.oe = bk & RWB;
 D6.oe = bk & RWB;
 D7.oe = bk & RWB;
 
-/* Wait counter and strobes (the v2 GAL 2, HSBC2_STB.PLD, with FAST open) */
+/* Wait counter and strobes (the v2 GAL 2, HSBC2_STB.PLD, with FAST open;
+   its CF counts and strobes are the expansion's) */
 
-cf  = io_t & !A4 & !A3;
+ex  = io_t & !A4 & !A3;
 ua  = io_t & !A4 &  A3;
 via = io_t &  A4;
 z   = !Q2 & !Q1 & !Q0;
@@ -199,7 +209,7 @@ Q0.d = SLOW & !Q2 & !Q1 & Q0
      # SLOW & z & frd;
 Q1.d = SLOW & !Q2 & Q0
      # SLOW & Q1 & !Q0
-     # SLOW & z & cf
+     # SLOW & z & ex
      # SLOW & z & ua;
 Q2.d = SLOW & Q1 & !Q0
      # SLOW & Q2 & Q0
@@ -215,16 +225,18 @@ PHI2D = PHI2;
 RDY    = Q2 & !Q1 & !Q0;
 RDY.oe = SLOW;
 
-IORD = cf & RWB & Q2 & Q1
-     # cf & RWB & Q2 & Q0
-     # cf & RWB & Q2 & PHI2D
-     # cf & RWB & Q2 & PHI2
+EXP  = ex;
+
+IORD = ex & RWB & Q2 & Q1
+     # ex & RWB & Q2 & Q0
+     # ex & RWB & Q2 & PHI2D
+     # ex & RWB & Q2 & PHI2
      # ua & RWB & Q2 & !Q1 & Q0
      # ua & RWB & Q2 & !Q1 & PHI2D
      # ua & RWB & Q2 & !Q1 & PHI2;
 
-IOWR = cf & !RWB & Q2 & Q1
-     # cf & !RWB & Q2 & Q0
+IOWR = ex & !RWB & Q2 & Q1
+     # ex & !RWB & Q2 & Q0
      # ua & !RWB & Q2 & !Q1 & Q0;
 
 FLOE = frd & !Q2 # frd & Q1 # frd & Q0 # frd & PHI2;

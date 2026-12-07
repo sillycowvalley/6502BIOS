@@ -1,8 +1,8 @@
 # Hopper SBC v3
 
 The 3.3 V board: 8 MHz, all SMD, assembled by JLCPCB, 512K RAM banked through an 8K window at
-`0xC000`, a 512K flash holding the BIOS, CompactFlash in a socket on the board, and USB (FT230XS)
-for power and serial. It is a new board beside v2 (the 5 V DIP board in
+`0xC000`, a 512K flash holding the BIOS and 480K of files (HF3), an expansion select on a 2 x 8
+header, and USB (FT230XS) for power and serial. No CompactFlash: files move by XMODEM (`RX`, `TX`). It is a new board beside v2 (the 5 V DIP board in
 [Boards/HopperSBCv2](../HopperSBCv2/HopperSBCv2.md), which is ordered and unchanged).
 
 **Status:** designed, not captured. The capture of both glue designs waits on TTLSim's 3.3 V parts.
@@ -19,4 +19,4 @@ v3) already run it.
 
 | File | |
 |------|---|
-| `CPLD/HSBC3_CPLD.PLD` | Design 1: the glue in one ATF1504ASV-15 (TQFP-100), CUPL |
+| `CPLD/HSBC3_CPLD.PLD` | Design 1: the glue in one ATF1504ASV-15 (TQFP-100), CUPL; `/EXP` on pin 84 |

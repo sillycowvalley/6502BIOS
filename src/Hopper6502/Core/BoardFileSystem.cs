@@ -1,4 +1,5 @@
 using System.Text;
+using Hopper6502.Emu;
 
 namespace Hopper6502;
 
@@ -16,6 +17,9 @@ public enum FileSystemLayout
 
     /// <summary>The new BIOS's on the v2 board's CompactFlash card (Docs/FileSystem.md), with the 'HF2' signature.</summary>
     HF2,
+
+    /// <summary>The new BIOS's in the v3 board's flash (Docs/FileSystem.md), with the 'HF3' signature.</summary>
+    HF3,
 }
 
 /// <summary>A file on the board's EEPROM or card.</summary>
@@ -37,6 +41,8 @@ public sealed record BoardFile(string Name, int Length, bool IsExecutable, int S
 /// sectors 1-256 the table (a 16-bit word per sector: 0 free, 0xFFFF the end of a chain, else the
 /// next sector); sectors 257-272 the directory of 256 32-byte entries (the name, 16 bytes zero
 /// padded; flags, bit 7 executable; the first sector; a 24-bit length).</item>
+/// <item><b>HF3</b> (the new BIOS in the v3 board's 512K flash, Docs/FileSystem.md): 4K clusters and
+/// metadata slots, read with <see cref="Hf3Volume"/>.</item>
 /// </list>
 /// Read only: files are written through the BIOS (RECEIVE). UI-free.
 /// </summary>
@@ -55,15 +61,23 @@ public sealed class BoardFileSystem
 
     private const int CardDirectorySector = 257;
     private readonly byte[] eeprom;
+    private readonly Hf3Volume? flash;
 
     /// <param name="eeprom">
-    /// A v1 EEPROM's 64 KB, or a v2 card image (all of it, or its first
+    /// A v1 EEPROM's 64 KB, a v3 flash's 512K, or a v2 card image (all of it, or its first
     /// <see cref="CardMetadataSectors"/> sectors to list the files; a file read past the end of
     /// the bytes given comes back short).
     /// </param>
     public BoardFileSystem(byte[] eeprom)
     {
         this.eeprom = eeprom;
+        if (eeprom.Length == Sst39Flash.Size)
+        {
+            flash = new Hf3Volume(eeprom);
+            Layout = flash.IsFormatted ? FileSystemLayout.HF3 : FileSystemLayout.None;
+            Files = flash.Files.Select(f => new BoardFile(f.Name, f.Length, f.IsExecutable, f.FirstCluster)).ToList();
+            return;
+        }
         if (eeprom.Length != 0x10000)
         {
             if (eeprom.Length < CardMetadataSectors * CardSectorSize || eeprom.Length % CardSectorSize != 0)
@@ -100,7 +114,8 @@ public sealed class BoardFileSystem
     public IReadOnlyList<BoardFile> Files { get; }
 
     /// <summary>Bytes in free sectors (on a card, the header's free count).</summary>
-    public long FreeBytes => Layout == FileSystemLayout.HF2 ? (long)Word(5) * CardSectorSize
+    public long FreeBytes => flash != null ? (flash.IsFormatted ? flash.FreeBytes : 0)
+        : Layout == FileSystemLayout.HF2 ? (long)Word(5) * CardSectorSize
         : IsFormatted ? Enumerable.Range(FirstDataSector, 256 - FirstDataSector).Count(s => eeprom[s] == 0) * SectorSize : 0;
 
     private int Word(int at) => eeprom[at] | (eeprom[at + 1] << 8);
@@ -188,6 +203,7 @@ public sealed class BoardFileSystem
     {
         var file = Files.FirstOrDefault(f => string.Equals(f.Name, name, StringComparison.OrdinalIgnoreCase));
         if (file == null) return null;
+        if (flash != null) return flash.Read(name);
         if (Layout == FileSystemLayout.HF2) return ReadHf2(file);
         var bytes = new List<byte>(file.Length);
         var seen = new HashSet<int>();
