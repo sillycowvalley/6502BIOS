@@ -20,7 +20,7 @@ FIFO timing are read from WDC's and FTDI's datasheets.
 |---|---|
 | **Speed** | **8 MHz**, not 14. WDC rates the W65C02S at 8 MHz at 3.3 V (VIA: 10 MHz). |
 | **What it buys** | Current, cheap, well-stocked parts; no ZIF and no oscillator socket; a soldered flash that holds the BIOS and 480K of files; one USB cable for power and serial. |
-| **Glue** | Possible without a CPLD: about **9 small 74LVC chips**. Or **one ATF1502ASV-15** (the 3.3 V version), running today's `HSBC2_CPLD.PLD` unchanged: 15 ns is ample at 8 MHz. |
+| **Glue** | Possible without a CPLD: **28 small 74LVC chips** (as captured). Or **one ATF1504ASV-15** (`HSBC3_CPLD.PLD`): 15 ns is ample at 8 MHz. |
 | **Teensy** | Can go: the external-clock parts (H12, J3, U10, R14, C15) leave the board. |
 | **Files** | In the flash: **HF3**, 120 clusters of 4K (480K), 64 files. No CF socket. |
 | **Expansion** | `/EXP` (`0xE0`-`0xE7`) on a 2 x 8 header with D0-D7, A0-A2, `/IORD`, `/IOWR`. |
@@ -136,7 +136,7 @@ buffers, runs from 3.3 V alone).
 
 ### Glue without a CPLD
 
-Yes: Design 2 below, about 15 small 74LVC chips; Design 1 is one CPLD. Michael asked for both.
+Yes: Design 2 below, 28 small 74LVC chips as captured; Design 1 is one CPLD. Michael asked for both.
 
 ## Banking (both designs)
 
@@ -199,7 +199,7 @@ JLC's Global Sourcing buys it there ($20 for the part type).
 
 ## Design 2: discrete 74LVC
 
-The same behaviour as Design 1 (so one emulator and one BIOS fit both), in about 15 small chips.
+The same behaviour as Design 1 (so one emulator and one BIOS fit both), in 28 small chips (the TTLSim capture).
 The gate-by-gate wiring is made in the TTLSim capture; this is what each part does.
 
 **Decode**
@@ -283,7 +283,7 @@ v3 is its own board everywhere; v1 and v2 are unchanged.
 | IDE | Debug → Board → Hopper 6502 SBC v3 (3.3 V); the flash kept in `Flash.bin`; Board Files reads HF3; Tools → Real Board Console (COM port: Send File, Receive File, Send Program, Flash BIOS) |
 | Tests | `HopperSbcV3Tests`, `Sst39FlashTests`, `Bios.Tests/V3` (boot, flash calls, FLASH, HF3 file system, XMODEM), `V3FlashTests` in the IDE's tests |
 | Shell | `FLASH` (16K, [Shell.md](../Shell.md#flash-v3)); `RX name`, `TX name` ([Shell.md](../Shell.md#rx-and-tx-v3)) |
-| Still to do | The TTLSim captures of both designs |
+| Captures | `Boards/HopperSBCv3/HopperSBCv3_CPLD.ttlproj`, `HopperSBCv3_74LVC.ttlproj` (TTLSim, 3.3 V); results in [TTLSim captures](#ttlsim-captures) |
 
 ## Open issues
 
