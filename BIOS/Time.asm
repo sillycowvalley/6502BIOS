@@ -15,7 +15,11 @@ unit Time
       #if defined(CPU_14MHZ)
     const uint period = 14000 - 2;      // the v2 board at 14 MHz
       #else
+        #if defined(CPU_6MHZ)
+    const uint period = 6000 - 2;       // the v3 board at 6 MHz
+        #else
     const uint period = 8000 - 2;       // CPU_8MHZ (v1, and v2 at bring-up)
+        #endif
       #endif
     #endif
   #endif
