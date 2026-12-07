@@ -45,6 +45,7 @@ example `FILE NOT FOUND`) and clears it.
 | `FORMAT` | Erase the file system (asks Y/N). On v2 it writes a new file system over the card (under a second) |
 | `CLS` | Clear the screen (VT100) |
 | `EXIT` | Leave the shell: the BIOS disables interrupts and stops the CPU (`STP`) |
+| `FLASH` | v3 only: receive a new BIOS as Intel HEX and write it to the flash; it runs from the next reset ([below](#flash-v3)). On v1 and v2 `FLASH` is not a command (`FILE NOT FOUND`) |
 
 ## Running programs
 
@@ -62,6 +63,25 @@ When the program returns the shell re-creates the heap and closes any open file.
 
 The program reads its arguments with the `ArgCount` / `ArgGet` system calls.
 Ctrl-C or the NMI button sets the break flag, which programs poll with `IsBreak`.
+
+## FLASH (v3)
+
+`FLASH` replaces the BIOS in the v3 board's flash, over the serial line:
+
+1. Type `FLASH`. The shell prints `SEND HEX:`.
+2. Paste the BIOS's Intel HEX (the IDE and the assembler write it: records for `0xE000` up to the
+   end of the code, then the vectors at `0xFFFA`). Records may be anywhere in `0xE000`-`0xFFFF` and in
+   any order; bytes no record gives are written as `0xFF`. A `.` is printed per record.
+3. After the end record the shell erases the flash's `0x0E000`-`0x0FFFF` (two 4K sectors) and writes
+   the 8K image there, reading every byte back. It prints `FLASHED: PRESS RESET`.
+4. Press reset: the new BIOS boots. The BIOS running until then is the RAM copy, so it is not
+   disturbed while the flash is written.
+
+A record outside `0xE000`-`0xFFFF`, a bad checksum or a bad digit gives `BAD HEX` before anything is
+erased. Ctrl-C abandons the upload, also before anything is erased. A byte that does not read back
+gives `ERROR 17` (`FlashError`); the flash then holds a broken BIOS, so program it again with
+`FLASH` before pressing reset, or in a TL866 (the flash is in a PLCC-32 socket). The image is staged
+in RAM at `0x2000`-`0x3FFF`, which is free while the shell runs.
 
 ## HEX upload notes
 

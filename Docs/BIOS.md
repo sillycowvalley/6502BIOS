@@ -242,10 +242,13 @@ format directly; `BoardConsole` drives either board's console.
 `tests/Hopper6502.Bios.Tests/V3` runs the BIOS built for v3 (`HOPPER_V3`) on `HopperSbcV3`: it
 fits 8K, boots with the bank register at 6 and the UART at divisor 4 (115200 baud from 7.3728 MHz),
 runs the shell and SYSTEST, and FlashErase and FlashWrite erase, program, cross a flash page and
-report `FlashError`. One test checks that the v2 build keeps divisor 1 and has no flash code.
+report `FlashError`; `FLASH` writes HEX records to the flash, fills gaps with `0xFF`, refuses records
+outside `0xE000`-`0xFFFF` and puts in a BIOS that boots after reset. Other tests check that the v2
+build keeps divisor 1, has no flash code and has no `FLASH` command.
 
 The v3 build differs from v2 only under `HOPPER_V3`: the UART divisor (4), the bank register set to 6
-at reset, and `Flash.asm` (system calls `0x3A`, `0x3B`).
+at reset, `Flash.asm` (system calls `0x3A`, `0x3B`) and the shell's `FLASH` command
+([Shell.md](Shell.md#flash-v3)). The v3 BIOS is 7993 bytes, 193 free.
 
 ## Speed
 

@@ -240,7 +240,8 @@ v3 is its own board everywhere; v1 and v2 are unchanged.
 | Emulator | `HopperSbcV3` (`BoardModel.V3`): 8 MHz, 512K RAM, `Sst39Flash` (512K), the window at `0xC000`, the register at `0xDF` (readable), boot from flash `0x0E000`, card detect on PB6, waits CF 4, UART 2, VIA 1, flash reads 1 |
 | IDE | Debug → Board → Hopper 6502 SBC v3 (3.3 V) |
 | Tests | `HopperSbcV3Tests`, `Sst39FlashTests`, `Bios.Tests/V3` (boot, flash calls, and that the v2 build keeps divisor 1 and no flash calls) |
-| Still to do | A shell command that writes a new BIOS image to flash (if wanted); the TTLSim captures of both designs |
+| Shell | `FLASH`: a BIOS sent as Intel HEX, written to flash `0x0E000` with read-back ([Shell.md](../Shell.md#flash-v3)) |
+| Still to do | The TTLSim captures of both designs |
 
 ## Open issues
 

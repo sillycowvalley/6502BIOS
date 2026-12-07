@@ -25,6 +25,7 @@ unit Slots
         EEPROM     = 0x02,   // bit 1: the 24AA512 answered at reset
         XOff       = 0x04,   // bit 2: XOFF sent, XON not yet (set by the ISR, cleared by the main line)
         Formatted  = 0x08,   // bit 3: the EEPROM holds a valid file system
+        FlashHex   = 0x40,   // bit 6: v3 FLASH is receiving a BIOS: HEX records go to the RAM staging copy
         Exiting    = 0x80,   // bit 7: EXIT typed: the shell is leaving
     }
 

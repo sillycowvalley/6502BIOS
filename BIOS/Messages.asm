@@ -19,6 +19,9 @@ unit Messages
     const string FormatEEPROM = "FORMAT EEPROM (Y/N)? ";
 #endif
     const string BadHex       = "BAD HEX\n";
+#ifdef HOPPER_V3
+    const string Flashed      = "FLASHED: PRESS RESET\n";
+#endif
     const string SendHex      = "SEND HEX:\n";
     const string Error        = "ERROR ";
 
