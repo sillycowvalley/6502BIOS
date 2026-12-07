@@ -22,13 +22,15 @@ v3) already run it.
 | File | |
 |------|---|
 | `HopperSBCv3_74LVC.ttlproj` | The board in TTLSim (Supply 3.3 V): 28 74LVC chips of glue (a CD74AC161 counter), the v3 BIOS in the flash |
-| `HopperSBCv3_74LVC.epro2` | The board, laid out (unrouted), EasyEDA Pro 4.1 |
+| `HopperSBCv3_74LVC.epro2` | The board, laid out and routed, EasyEDA Pro 4.1 |
+| `HopperSBCv3_74LVC.dsn`, `.ses`, `.rules` | Freerouting's input, its session (the route) and its rules |
 | `HopperSBCv3_74LVC.board.json` | Its description: what TTLSim's `reggie16-layout pass` lays the export out from |
 
 ## Layout
 
 Laid out by TTLSim's `reggie16-layout pass` from `HopperSBCv3_74LVC.board.json`, to TTLSim's
-`PCB_LAYOUT_GUIDELINES.md`. Not routed.
+`PCB_LAYOUT_GUIDELINES.md`; routed on Freerouting 2.5 from `HopperSBCv3_74LVC.dsn`, its session
+`HopperSBCv3_74LVC.ses` written into the board by TTLSim's `reggie16-layout session`.
 
 | | |
 |---|---|
@@ -40,7 +42,9 @@ Laid out by TTLSim's `reggie16-layout pass` from `HopperSBCv3_74LVC.board.json`,
 | **Middle and south** | the glue in three rows of up to seven SOICs; the buttons RESET (SW3), NMI (SW1), USER (SW2) on the south edge, labels below them |
 | **ICs** | every one at rotation 0, its decoupler at its supply pin, silk 1.6 mm from the IC's; every supply pad within 10 mm of a decoupler but the CPU socket's west VDD pad (below) |
 | **Checks** | `check` clean (labels, parts, holes, JLCPCB's SMD spacing, 2.5 mm from the edge but H1); the pass's records only (nets untouched, every other document byte for byte) |
-| **Routing load** | 8.79 m/dm2, signal only (the planes carry VCC and GND): spanning trees 12.5 m. Two layers would be 12.4 every net, over the guidelines' 6.5, so four layers; expect Freerouting rather than EasyEDA's router |
+| **Routing load** | 8.79 m/dm2, signal only (the planes carry VCC and GND): spanning trees 12.5 m. Two layers would be 12.4 every net, over the guidelines' 6.5, so four layers; routed on Freerouting |
+| **Route** | 3,846 track segments, 551 vias, 13.4 m of track: signal at 0.254 mm on Top and Bottom; every SMD supply pin through a via to its plane |
+| **Routed checks** | every signal net joined by its own copper (131 of 131); nothing under 0.152 mm; no stacked via; copper 5.75 mm or more from an M3 hole's centre; the GND plane (Inner1) and the VCC plane (Inner2) each one piece, 95 % of the board, every GND pin (127) and VCC pin (98) on its plane |
 
 **Decoupling at the CPU.** The CPU socket carries VDD on two pads, 17.8 mm apart. Both share C11,
 at the east one: Michael's choice, routed as it is. The RAM's two VCC pads are served by C12 at the
