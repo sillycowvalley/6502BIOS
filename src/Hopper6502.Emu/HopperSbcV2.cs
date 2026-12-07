@@ -37,7 +37,7 @@ public readonly record struct WaitCounts(int CompactFlash, int Uart, int Via, in
 /// </list>
 /// Threading rules are <see cref="HopperBoard"/>'s.
 /// </summary>
-public sealed class HopperSbcV2 : HopperBoard, ICompactFlashBoard
+public sealed class HopperSbcV2 : HopperBoard
 {
     /// <summary>The CompactFlash task file (0xE0-0xE7).</summary>
     public const ushort CompactFlashBase = 0x00E0;

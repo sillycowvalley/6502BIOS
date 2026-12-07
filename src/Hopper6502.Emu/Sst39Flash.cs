@@ -49,6 +49,21 @@ public sealed class Sst39Flash
     /// <summary>The array itself: what a programmer writes and reads, off the board.</summary>
     public byte[] Data => array;
 
+    /// <summary>Programs and erases since the chip was made or loaded (to save an image only when it changed).</summary>
+    public long Changes { get; private set; }
+
+    /// <summary>Loads the array from an image file (shorter files leave the rest erased).</summary>
+    public void Load(string path)
+    {
+        byte[] bytes = File.ReadAllBytes(path);
+        Array.Fill(array, (byte)0xFF);
+        Array.Copy(bytes, array, Math.Min(bytes.Length, Size));
+        Changes = 0;
+    }
+
+    /// <summary>Saves the array to an image file (512K).</summary>
+    public void Save(string path) => File.WriteAllBytes(path, array);
+
     /// <summary>True while a program or erase is still running.</summary>
     public bool Busy => busyCycles > 0;
 
@@ -141,6 +156,7 @@ public sealed class Sst39Flash
 
     private void Start(double seconds, byte status)
     {
+        Changes++;
         busyCycles = (long)Math.Ceiling(seconds * clockHz);
         busyStatus = status;
         toggle = false;

@@ -190,6 +190,269 @@ unit File
         STZ mode
     }
 
+#ifdef HOPPER_V3
+    // ---- v3 board: the HF3 file system in the flash (Docs/FileSystem.md) ----
+    //
+    // The file system's code is in the BIOS's bank (Disk.asm, RAM page 9, copied from the
+    // flash at boot). These doors take what must be read with the caller's window (the name
+    // at STR, the bytes of AppendStream), then switch the window to the bank and call it.
+
+    friend Disk;
+    friend Xmodem;
+
+    const byte mode        = ZP.FS4;    // FileMode
+    const byte cluster     = ZP.FS5;    // load: the cluster being read; save: the cluster being filled
+    const byte chunk       = ZP.FS6;    // the 256-byte piece of the cluster (0-15; save: 16 = none)
+    const byte length0     = ZP.FS7;    // load: bytes left; save: bytes written
+    const byte length1     = ZP.FS8;
+    const byte length2     = ZP.FS9;
+    const byte fill        = ZP.FS10;   // save: bytes in FileDataBuffer
+    const byte entry       = ZP.FS12;   // the directory entry found
+    const byte freeEntry   = 0x0B;      // the first free directory entry ...
+    const byte hasFree     = 0x0C;      // ... if this is not 0
+    const byte ptr         = ZP.M15;    // a directory entry
+    const byte ptrL        = ZP.M15;
+    const byte ptrH        = ZP.M16;
+    const byte scan        = ZP.FLENGTHL;
+    const byte type        = ZP.FLENGTHH; // DirWalkAction / file type argument
+
+    const uint SaveName    = 0x0600;    // name of the file being saved (16 bytes)
+    const uint saveEntry   = 0x0610;    // its directory entry
+    const uint saveOld     = 0x0611;    // first cluster of the file it replaces (0: none)
+    const uint first       = 0x0612;    // first cluster of the new file (0: none yet)
+    const uint pending     = 0x0613;    // the same while it is in no directory entry (0: none)
+    const uint hint        = 0x0614;    // the cluster allocated last
+    const uint freeCount   = 0x0615;    // free clusters
+    const uint bankA       = 0x0617;    // A across the bank switch
+    const uint callerBank  = 0x0618;    // the window the caller had (FileLoad's destination)
+
+    const byte biosBank    = 9;         // RAM page 9: the banked part of the BIOS
+
+    // entries of Disk.Entries (two bytes each)
+    const byte doInitialize = 0;
+    const byte doLookUp     = 2;
+    const byte doDelete     = 4;
+    const byte doDir        = 6;
+    const byte doStartSave  = 8;
+    const byte doFlush      = 10;
+    const byte doEndSave    = 12;
+    const byte doStartLoad  = 14;
+    const byte doNextStream = 16;
+    const byte doFormat     = 18;
+    const byte doLoad       = 20;
+    const byte doSize       = 22;
+    const byte doFreeSpace  = 24;
+    const byte doReceive    = 26;
+    const byte doSend       = 28;
+
+    // X = entry. Calls the bank with A, and returns its A and flags with the window as it was.
+    bank()
+    {
+        STA bankA
+        LDA callerBank
+        PHA
+        LDA ZP.BANK
+        PHA
+        STA callerBank
+        LDA # biosBank
+        STA ZP.BANK
+        LDA bankA
+        enter();
+        STA bankA
+        PHP
+        PLX
+        PLA
+        STA ZP.BANK
+        PLA
+        STA callerBank
+        PHX
+        LDA bankA
+        PLP
+    }
+
+    enter()
+    {
+        JMP [Disk.Entries, X]
+    }
+
+    // At reset: copies the banked part of the BIOS (the flash's 0x0C000-0x0DFFF) into RAM
+    // page 9, then reads the file system's metadata.
+    Initialize()
+    {
+        STZ ZP.TOP0
+        STZ ZP.TOP2
+        LDA #0xC0
+        copyBank();
+        LDA #0xD0
+        copyBank();
+        LDX # doInitialize
+        bank();
+    }
+
+    // A = 0xC0 or 0xD0: 4K of the flash's 0x0C000-0x0DFFF to the same place in RAM page 9
+    copyBank()
+    {
+        STA ZP.TOP1
+        STA ZP.IDXH
+        STZ ZP.IDXL
+        STZ ZP.ACCL
+        LDA #0x10
+        STA ZP.ACCH
+        LDA # biosBank
+        STA Flash.toBank
+        Flash.read();
+    }
+
+    // STR = filename (for Exists, type set). Out: C clear on error; else A = 1 / NZ if found,
+    // A = 0 / Z if not.
+    lookUp()
+    {
+        checkName();
+        if (NC) { return; }
+        LDX # doLookUp
+        bank();
+    }
+
+    // STR = filename
+    Delete()
+    {
+        STZ mode
+        checkName();
+        if (NC) { return; }
+        LDX # doDelete
+        bank();
+    }
+
+    // Prints the directory: name, size, '*' for executables, then the free space.
+    Dir()
+    {
+        LDX # doDir
+        bank();
+    }
+
+    // STR = filename. Starts saving it (replacing a file of that name at EndSave).
+    StartSave()
+    {
+        STZ mode
+        checkName();
+        if (NC) { return; }
+        LDX # doStartSave
+        bank();
+    }
+
+    // A = byte to add to the file being saved. Out: C clear on failure.
+    AppendByte()
+    {
+        LDX mode
+        CPX # FileMode.Saving
+        if (NZ)
+        {
+            CLC
+            return;
+        }
+        LDX fill
+        STA Buffers.FileDataBuffer, X
+        INC length0
+        if (Z)
+        {
+            INC length1
+            if (Z) { INC length2 }
+        }
+        INC fill
+        if (Z)
+        {
+            LDX # doFlush               // 256 bytes: to the flash
+            bank();
+            if (NC) { failSave(); }
+            return;
+        }
+        SEC
+    }
+
+    // A = 0x80 executable / 0x00 data. Finishes the file started by StartSave.
+    EndSave()
+    {
+        STA type
+        LDX # doEndSave
+        bank();
+    }
+
+    // STR = filename, A = DirWalkAction. Opens the file for NextStream.
+    StartLoad()
+    {
+        STA type
+        STZ mode
+        checkName();
+        if (NC) { return; }
+        LDX # doStartLoad
+        bank();
+    }
+
+    // Out: C set and up to 256 bytes in FileDataBuffer (count in TransferLength);
+    // C clear at the end of the file (or on an error, with LastError set).
+    NextStream()
+    {
+        LDX # doNextStream
+        bank();
+    }
+
+    // Erases every file.
+    Format()
+    {
+        STZ mode
+        LDX # doFormat
+        bank();
+    }
+
+    // STR = filename, IDX = where to load, ACC = the most bytes that may be loaded,
+    // A = DirWalkAction. Loads the whole file. Out: C set and ACC = bytes loaded.
+    Load()
+    {
+        STA type
+        STZ mode
+        checkName();
+        if (NC) { return; }
+        LDX # doLoad
+        bank();
+    }
+
+    // STR = filename, A = DirWalkAction. Out: C set and TOP = the file's length.
+    Size()
+    {
+        STA type
+        checkName();
+        if (NC) { return; }
+        LDX # doSize
+        bank();
+    }
+
+    // Out: TOP = free bytes, C set; C clear on error.
+    FreeSpace()
+    {
+        LDX # doFreeSpace
+        bank();
+    }
+
+    // RX name: receives a file by XMODEM and saves it.
+    Receive()
+    {
+        STZ mode
+        checkName();
+        if (NC) { return; }
+        LDX # doReceive
+        bank();
+    }
+
+    // TX name: sends a file by XMODEM.
+    Send()
+    {
+        STZ mode
+        checkName();
+        if (NC) { return; }
+        LDX # doSend
+        bank();
+    }
+#else
 #ifdef CFDISK
     // ---- v2 board: CompactFlash ----
     //
@@ -2297,5 +2560,6 @@ unit File
         SMB3 ZP.FLAGS                   // Flag.Formatted
         SEC
     }
+#endif
 #endif
 }

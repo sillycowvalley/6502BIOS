@@ -3,7 +3,7 @@ using Hopper6502.Emu;
 
 namespace Hopper6502.Emu.Tests;
 
-/// <summary>The v3 board (3.3 V): decode, the BIOS copied from flash and switched off by PB7, write protection, banking, flash, wait states, IRQ, card detect.</summary>
+/// <summary>The v3 board (3.3 V): decode, the BIOS copied from flash and switched off by PB7, write protection, banking, flash, wait states, IRQ, the expansion select.</summary>
 public class HopperSbcV3Tests
 {
     /// <summary>An 8K ROM with code at 0xE000 and the given vectors.</summary>
@@ -20,7 +20,7 @@ public class HopperSbcV3Tests
 
     private static HopperSbcV3 Boot(byte[] code, long clockHz = 8_000_000, ushort irq = 0xE000)
     {
-        var sbc = new HopperSbcV3(clockHz, cardSectors: 64);
+        var sbc = new HopperSbcV3(clockHz);
         sbc.LoadRom(Rom(code, irq), 0xE000);
         sbc.Reset();
         return sbc;
@@ -39,10 +39,16 @@ public class HopperSbcV3Tests
     }
 
     [Fact]
-    public void RomMustSitAtTheTop()
+    public void TheBiosLiesIn0xC000To0xFFFF()
     {
         var sbc = new HopperSbcV3();
-        Assert.Throws<ArgumentException>(() => sbc.LoadRom(new byte[0x4000], 0xC000));
+        Assert.Throws<ArgumentException>(() => sbc.LoadRom(new byte[0x4000], 0xA000));
+        var image = new byte[0x4000];
+        image[0] = 0x11;
+        image[0x3FFF] = 0x22;
+        sbc.LoadRom(image, 0xC000);                                   // the banked part and the fixed 8K
+        Assert.Equal(0x11, sbc.Flash.Data[0x0C000]);
+        Assert.Equal(0x22, sbc.Flash.Data[0x0FFFF]);
     }
 
     [Fact]
@@ -56,8 +62,8 @@ public class HopperSbcV3Tests
             sbc.Write(a, 0x5A);
             Assert.Equal(0x5A, sbc.Read(a));
         }
-        sbc.Write(0x00E5, 0x77);                                     // the CF's LBA 2 register, not RAM
-        Assert.Equal(0x77, sbc.Card.Lba2);
+        sbc.Write(0x00E5, 0x77);                                     // the expansion select, not RAM
+        Assert.Equal(0xFF, sbc.Read(0x00E5));
         Assert.Equal(0, sbc.PeekRam(0x00E5));
     }
 
@@ -134,7 +140,7 @@ public class HopperSbcV3Tests
     public void BackToBackFlashCyclesEachWaitTheFullCount()
     {
         // NOP from the flash: its fetch follows the reset vector's read, its second cycle the fetch
-        var sbc = new HopperSbcV3(cardSectors: 64);
+        var sbc = new HopperSbcV3();
         sbc.LoadRom(Rom(new byte[] { 0xEA, 0xDB }), 0xE000);
         sbc.Reset();
         long before = sbc.Cycles;
@@ -158,7 +164,7 @@ public class HopperSbcV3Tests
     public void WaitsAreCountedInTheCyclesAndTheDevicesSeeThem()
     {
         var sbc = new HopperSbcV3();
-        sbc.LoadRam(new byte[] { 0xA5, 0xE7, 0xA5, 0xE7 }, 0x0200);  // LDA CF status, twice
+        sbc.LoadRam(new byte[] { 0xA5, 0xE7, 0xA5, 0xE7 }, 0x0200);  // LDA expansion register 7, twice
         sbc.Reset();
         sbc.Cpu.PC = 0x0200;
         long start = sbc.Cycles, waits = sbc.WaitCycles;
@@ -177,7 +183,7 @@ public class HopperSbcV3Tests
     [Fact]
     public void BootTestRomRuns()
     {
-        var sbc = new HopperSbcV3(cardSectors: 64);
+        var sbc = new HopperSbcV3();
         sbc.LoadRom(BootTestRom(), 0xE000);
         sbc.Reset();
         Assert.Equal(RunResult.Stopped, sbc.RunCycles(1_000_000));
@@ -202,14 +208,11 @@ public class HopperSbcV3Tests
     }
 
     [Fact]
-    public void CardDetectPullsPb6Low()
+    public void Pb7IsPulledDown()
     {
         var sbc = new HopperSbcV3();
         sbc.Reset();
-        Assert.Equal(0, sbc.Read(0x00F0) & HopperSbcV3.CardDetectPin);
-        sbc.CardInserted = false;
-        Assert.Equal(HopperSbcV3.CardDetectPin, sbc.Read(0x00F0) & HopperSbcV3.CardDetectPin);
-        Assert.Equal(0, sbc.Read(0x00F0) & HopperSbcV3.RomOffPin);   // the pull-down
+        Assert.Equal(0, sbc.Read(0x00F0) & HopperSbcV3.RomOffPin);
     }
 
     [Fact]
@@ -300,17 +303,49 @@ public class HopperSbcV3Tests
         Assert.Equal(0, sbc.Read(0x00EF));
     }
 
-    [Fact]
-    public void WithoutACardTheRegistersReadFF()
+    private sealed class Latch : IExpansionDevice
     {
-        var sbc = new HopperSbcV3(cardSectors: 16) { CardInserted = false };
+        public readonly byte[] Registers = new byte[8];
+        public byte Read(int register) => Registers[register];
+        public byte Peek(int register) => Registers[register];
+        public void Write(int register, byte value) => Registers[register] = value;
+    }
+
+    [Fact]
+    public void TheExpansionSelectReachesADeviceOnTheHeader()
+    {
+        var sbc = new HopperSbcV3();
         sbc.Reset();
-        Assert.Equal(0xFF, sbc.Read(0x00E7));
+        Assert.Equal(0xFF, sbc.Read(0x00E7));                        // an empty header floats high
         Assert.Equal(0xFF, sbc.Peek(0x00E7));
+        sbc.Write(0x00E3, 5);                                        // lost
+        var latch = new Latch();
+        sbc.Expansion = latch;
         sbc.Write(0x00E3, 5);
-        Assert.Equal(1, sbc.Card.Lba0);                              // the write went nowhere
-        sbc.CardInserted = true;
-        Assert.Equal(CompactFlash.StatusReady | CompactFlash.StatusSeek, sbc.Read(0x00E7));
+        Assert.Equal(5, latch.Registers[3]);
+        Assert.Equal(5, sbc.Read(0x00E3));
+        Assert.Equal(5, sbc.Peek(0x00E3));
+    }
+
+    [Fact]
+    public void FlashImagesSaveAndLoad()
+    {
+        string path = Path.Combine(Path.GetTempPath(), $"v3flash-{Guid.NewGuid():N}.bin");
+        try
+        {
+            var sbc = new HopperSbcV3();
+            sbc.Flash.Data[0x12345] = 0x42;
+            sbc.SaveFlash(path);
+            Assert.Equal(Sst39Flash.Size, new FileInfo(path).Length);
+            var other = new HopperSbcV3();
+            other.LoadFlash(path);
+            Assert.Equal(0x42, other.Flash.Data[0x12345]);
+            Assert.Equal(0, other.Flash.Changes);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
     }
 
     [Fact]
@@ -365,34 +400,15 @@ public class HopperSbcV3Tests
     }
 
     [Fact]
-    public void CardSectorThroughTheBoard()
-    {
-        var sbc = new HopperSbcV3(cardSectors: 16);
-        sbc.Reset();
-        for (int i = 0; i < 512; i++) sbc.Card.Image[3 * 512 + i] = (byte)(i * 3);
-        sbc.Write(0x00E1, 0x01);
-        sbc.Write(0x00E7, CompactFlash.CmdSetFeatures);
-        sbc.Write(0x00E2, 1);
-        sbc.Write(0x00E3, 3);
-        sbc.Write(0x00E4, 0);
-        sbc.Write(0x00E5, 0);
-        sbc.Write(0x00E6, 0xE0);
-        sbc.Write(0x00E7, CompactFlash.CmdReadSectors);
-        Assert.Equal(CompactFlash.StatusDrq, sbc.Peek(0x00E7) & CompactFlash.StatusDrq);
-        Assert.Equal(0xFF, sbc.Peek(0x00E0));                         // peeking data does not move the transfer
-        for (int i = 0; i < 512; i++) Assert.Equal((byte)(i * 3), sbc.Read(0x00E0));
-    }
-
-    [Fact]
-    public void PowerCycleClearsRamAndKeepsRomAndCard()
+    public void PowerCycleClearsRamAndKeepsTheFlash()
     {
         var sbc = Boot(new byte[] { 0xDB });
         sbc.Write(0x1234, 0x99);
-        sbc.Card.Image[100] = 0x55;
+        sbc.Flash.Data[100] = 0x55;
         sbc.PowerCycle();
         Assert.Equal(0, sbc.Read(0x1234));
         Assert.Equal(0xDB, sbc.Read(0xE000));
-        Assert.Equal(0x55, sbc.Card.Image[100]);
+        Assert.Equal(0x55, sbc.Flash.Data[100]);
     }
 
     [Fact]

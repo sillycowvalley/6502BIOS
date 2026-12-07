@@ -2,10 +2,11 @@ namespace Hopper6502.Emu;
 
 /// <summary>
 /// The Hopper 6502 SBC v3, 3.3 V (Docs/Research/Board3V3.md, Boards/HopperSBCv3): a W65C02S at 8 MHz, a 512K RAM, a
-/// 512K flash (SST39VF040), and in zero page a CompactFlash card (0xE0-0xE7, 8-bit True IDE, in a
-/// socket on the board), a TL16C550C UART (0xE8-0xEF, 7.3728 MHz crystal, to USB through an
-/// FT230XS), a W65C22S VIA (0xF0-0xFF) and the bank register (0xDF). No 24AA512: the I2C bus on
-/// PB0 / PB1 goes to a header (attach devices to <see cref="HopperBoard.I2c"/>).
+/// 512K flash (SST39VF040) that holds the BIOS and the file system, and in zero page the expansion
+/// select (0xE0-0xE7, /EXP to the 2x8 expansion header), a TL16C550C UART (0xE8-0xEF, 7.3728 MHz
+/// crystal, to USB through an FT230XS), a W65C22S VIA (0xF0-0xFF) and the bank register (0xDF).
+/// No 24AA512 and no CompactFlash: the I2C bus on PB0 / PB1 goes to a header (attach devices to
+/// <see cref="HopperBoard.I2c"/>).
 /// <list type="bullet">
 /// <item>Memory: 0x0000-0xBFFF are RAM pages 0-5. 0xC000-0xDFFF is the window: the page the bank
 /// register names (bits 0-5), RAM with bit 6 clear, flash with it set. 0xE000-0xFFFF is RAM page 7.
@@ -17,21 +18,21 @@ namespace Hopper6502.Emu;
 /// firmware drives PB7 high the RAM copy is read instead and writes there are ignored
 /// (write-protected). In the window with bit 6 set, reads come from the flash and writes are its
 /// commands (<see cref="Sst39Flash"/>).</item>
-/// <item>Card detect: the socket's CD1 / CD2 pull VIA PB6 low while a card is in. With no card the
-/// CF registers read 0xFF (nothing drives the bus) and writes to them are lost.</item>
-/// <item>IRQ: VIA OR UART (the glue combines them). The reset button resets the CPU, the VIA, the
-/// card and the bank register, not the UART (its MR is tied low); a power cycle resets it too.</item>
-/// <item>Wait states per bus cycle (dummy cycles included): a CF, UART or VIA access or a flash
-/// read waits W - 1 cycles (<see cref="Counts"/>): at 8 MHz the counter always sees the cycle's
+/// <item>Expansion: with nothing on the header, reads of 0xE0-0xE7 give 0xFF (the bus floats to the
+/// pull-ups) and writes are lost. A device can be attached with <see cref="Expansion"/>.</item>
+/// <item>IRQ: VIA OR UART (the glue combines them). The reset button resets the CPU, the VIA and
+/// the bank register, not the UART (its MR is tied low); a power cycle resets it too.</item>
+/// <item>Wait states per bus cycle (dummy cycles included): an expansion, UART or VIA access or a
+/// flash read waits W - 1 cycles (<see cref="Counts"/>): at 8 MHz the counter always sees the cycle's
 /// first PHI2 rise. A slow cycle right after another waits W: the rise that ends one count clears
 /// it, so the next starts a rise late. Flash writes, RAM and the bank register have none.</item>
 /// </list>
 /// Threading rules are <see cref="HopperBoard"/>'s.
 /// </summary>
-public sealed class HopperSbcV3 : HopperBoard, ICompactFlashBoard
+public sealed class HopperSbcV3 : HopperBoard
 {
-    /// <summary>The CompactFlash task file (0xE0-0xE7).</summary>
-    public const ushort CompactFlashBase = 0x00E0;
+    /// <summary>The expansion select's 8 addresses (0xE0-0xE7).</summary>
+    public const ushort ExpansionBase = 0x00E0;
 
     /// <summary>The UART's registers (0xE8-0xEF).</summary>
     public const ushort UartBase = 0x00E8;
@@ -69,18 +70,13 @@ public sealed class HopperSbcV3 : HopperBoard, ICompactFlashBoard
     /// <summary>VIA port B pin that switches the flash off at 0xE000 (PB7, pulled down).</summary>
     public const byte RomOffPin = 0x80;
 
-    /// <summary>VIA port B pin the CF socket's card detect pulls low (PB6).</summary>
-    public const byte CardDetectPin = 0x40;
-
     private readonly byte[] ram = new byte[RamSize];
     private bool lastCycleSlow;
-    private bool cardInserted = true;
 
-    /// <summary>A v3 board with a card of a number of sectors (the clock is for tests; the board runs at 8 MHz).</summary>
-    public HopperSbcV3(long clockHz = ClockHzRated, int cardSectors = 65536)
+    /// <summary>A v3 board (the clock is for tests; the board runs at 8 MHz).</summary>
+    public HopperSbcV3(long clockHz = ClockHzRated)
         : base(clockHz, new Uart16C550(clockHz, UartCrystalHz))
     {
-        Card = new CompactFlash(cardSectors);
         Flash = new Sst39Flash(clockHz);
         UpdatePortB();
     }
@@ -91,13 +87,16 @@ public sealed class HopperSbcV3 : HopperBoard, ICompactFlashBoard
     /// <summary>The serial port.</summary>
     public Uart16C550 Uart => (Uart16C550)Serial;
 
-    /// <summary>The CompactFlash card.</summary>
-    public CompactFlash Card { get; }
-
-    /// <summary>The flash chip (the BIOS lives at its 0x0E000).</summary>
+    /// <summary>The flash chip (the BIOS at its 0x0C000-0x0FFFF, the file system around it).</summary>
     public Sst39Flash Flash { get; }
 
-    /// <summary>The rises the wait counter counts per device (CF, UART, VIA, flash reads).</summary>
+    /// <summary>
+    /// A device on the expansion header (register 0-7 for 0xE0-0xE7): read and write. Null (the
+    /// default) is an empty header.
+    /// </summary>
+    public IExpansionDevice? Expansion { get; set; }
+
+    /// <summary>The rises the wait counter counts per device (expansion, UART, VIA, flash reads).</summary>
     public WaitCounts Counts => new(5, 3, 2, 2);
 
     /// <summary>The bank register (7 bits).</summary>
@@ -109,22 +108,16 @@ public sealed class HopperSbcV3 : HopperBoard, ICompactFlashBoard
     /// <summary>True while the flash is mapped for reads at 0xE000 (PB7 low: after reset, until the firmware switches it off).</summary>
     public bool RomEnabled => (Via.B.Pins & RomOffPin) == 0;
 
-    /// <summary>True while a card is in the socket (the default). No card: its registers read 0xFF and PB6 is high.</summary>
-    public bool CardInserted
-    {
-        get => cardInserted;
-        set { cardInserted = value; UpdatePortB(); }
-    }
-
     /// <summary>
     /// Programs the flash (as a TL866 would, off the board) with a BIOS image that lies within
-    /// 0xE000-0xFFFF: it goes to the flash at the same address (0x0E000-0x0FFFF).
+    /// 0xC000-0xFFFF: it goes to the flash at the same address (0x0C000-0x0FFFF). The BIOS's
+    /// banked part is at 0xC000-0xDFFF, its fixed 8K at 0xE000.
     /// </summary>
     public override void LoadRom(byte[] image, ushort origin)
     {
-        if (origin < RomBase || origin + image.Length > 0x10000)
+        if (origin < WindowBase || origin + image.Length > 0x10000)
         {
-            throw new ArgumentException($"The v3 board boots from the flash at 0xE000-0xFFFF; this image starts at 0x{origin:X4}.", nameof(image));
+            throw new ArgumentException($"The v3 BIOS lies in 0xC000-0xFFFF of the flash; this image starts at 0x{origin:X4}.", nameof(image));
         }
         image.CopyTo(Flash.Data, origin);
     }
@@ -142,17 +135,16 @@ public sealed class HopperSbcV3 : HopperBoard, ICompactFlashBoard
     /// <summary>Reads the RAM itself at a physical address (0-0x7FFFF).</summary>
     public byte PeekPhysical(int address) => ram[address];
 
-    /// <summary>Loads the card's image from a file.</summary>
-    public void LoadCard(string path) => Card.Load(path);
+    /// <summary>Loads the flash's image (the BIOS and the files) from a file.</summary>
+    public void LoadFlash(string path) => Flash.Load(path);
 
-    /// <summary>Saves the card's image to a file.</summary>
-    public void SaveCard(string path) => Card.Save(path);
+    /// <summary>Saves the flash's image to a file.</summary>
+    public void SaveFlash(string path) => Flash.Save(path);
 
     /// <inheritdoc/>
     protected override void ResetDevices()
     {
         Via.Reset();
-        Card.Reset();
         Bank = 0;
         lastCycleSlow = false;
         UpdatePortB();
@@ -173,7 +165,6 @@ public sealed class HopperSbcV3 : HopperBoard, ICompactFlashBoard
     {
         Via.Tick(cycles);
         Uart.Tick(cycles);
-        Card.Tick(cycles);
         Flash.Tick(cycles);
     }
 
@@ -196,7 +187,7 @@ public sealed class HopperSbcV3 : HopperBoard, ICompactFlashBoard
         lastCycleSlow = true;
     }
 
-    private static bool IsIo(ushort address) => address >= CompactFlashBase && address <= 0x00FF;
+    private static bool IsIo(ushort address) => address >= ExpansionBase && address <= 0x00FF;
 
     /// <summary>The rises counted for a read, or 0 for a cycle with no wait.</summary>
     private int ReadCount(ushort address)
@@ -204,7 +195,7 @@ public sealed class HopperSbcV3 : HopperBoard, ICompactFlashBoard
         if (IsIo(address))
         {
             WaitCounts counts = Counts;
-            return address >= ViaBase ? counts.Via : address >= UartBase ? counts.Uart : counts.CompactFlash;
+            return address >= ViaBase ? counts.Via : address >= UartBase ? counts.Uart : counts.CompactFlash;   // the expansion select
         }
         if (address >= RomBase) return RomEnabled ? Counts.Rom : 0;
         return address >= WindowBase && (Bank & FlashBank) != 0 ? Counts.Rom : 0;
@@ -223,9 +214,9 @@ public sealed class HopperSbcV3 : HopperBoard, ICompactFlashBoard
         Slow(counted);
         if (address >= ViaBase && address <= 0x00FF) return Via.Read(address - ViaBase);
         if (address >= UartBase && address < ViaBase) return Uart.Read(address - UartBase);
-        if (address >= CompactFlashBase && address < UartBase)
+        if (address >= ExpansionBase && address < UartBase)
         {
-            return CardInserted ? Card.Read(address - CompactFlashBase) : (byte)0xFF;   // no card: nothing drives the bus
+            return Expansion?.Read(address - ExpansionBase) ?? 0xFF;    // empty header: the bus floats high
         }
         return Flash.Read(Physical(address, out _));
     }
@@ -257,7 +248,7 @@ public sealed class HopperSbcV3 : HopperBoard, ICompactFlashBoard
             else
             {
                 Slow(counts.CompactFlash);
-                if (CardInserted) Card.Write(address - CompactFlashBase, value);
+                Expansion?.Write(address - ExpansionBase, value);
             }
             UpdateIrq();
             return;
@@ -281,7 +272,7 @@ public sealed class HopperSbcV3 : HopperBoard, ICompactFlashBoard
         {
             if (address >= ViaBase) return Via.Peek(address - ViaBase);
             if (address >= UartBase) return Uart.Peek(address - UartBase);
-            return CardInserted ? PeekCard(address - CompactFlashBase) : (byte)0xFF;
+            return Expansion?.Peek(address - ExpansionBase) ?? 0xFF;
         }
         if (address == BankRegister) return Bank;
         if (address >= RomBase && RomEnabled) return Flash.Peek(address);
@@ -299,25 +290,25 @@ public sealed class HopperSbcV3 : HopperBoard, ICompactFlashBoard
         else ram[physical] = value;
     }
 
-    private byte PeekCard(int register) => register switch
-    {
-        CompactFlash.RegData => 0xFF,                               // reading data would move the transfer on
-        CompactFlash.RegError => Card.Error,
-        CompactFlash.RegCount => Card.Count,
-        CompactFlash.RegLba0 => Card.Lba0,
-        CompactFlash.RegLba1 => Card.Lba1,
-        CompactFlash.RegLba2 => Card.Lba2,
-        CompactFlash.RegDevice => Card.Device,
-        _ => Card.Status,
-    };
-
     /// <inheritdoc/>
     protected override void UpdatePortB()
     {
         base.UpdatePortB();
-        byte external = (byte)(Via.B.ExternalLow & ~(RomOffPin | CardDetectPin));
+        byte external = (byte)(Via.B.ExternalLow & ~RomOffPin);
         if ((Via.B.Direction & RomOffPin) == 0) external |= RomOffPin;      // the pull-down wins only while PB7 is an input
-        if (cardInserted) external |= CardDetectPin;                         // the card grounds CD1 / CD2
         Via.B.ExternalLow = external;
     }
+}
+
+/// <summary>A device on the v3 expansion header: 8 registers selected by /EXP (0xE0-0xE7).</summary>
+public interface IExpansionDevice
+{
+    /// <summary>A read cycle of register 0-7.</summary>
+    byte Read(int register);
+
+    /// <summary>What a read would give, without side effects (for the debugger).</summary>
+    byte Peek(int register);
+
+    /// <summary>A write cycle to register 0-7.</summary>
+    void Write(int register, byte value);
 }

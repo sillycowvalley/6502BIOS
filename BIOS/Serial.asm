@@ -52,8 +52,16 @@ unit Serial
             CMP # ctrlC
             if (Z)
             {
+#ifdef HOPPER_V3
+                if (BBR5, ZP.FLAGS)     // Flag.Raw (XMODEM): Ctrl-C is data
+                {
+                    SMB0 ZP.FLAGS       // Flag.Break
+                    continue;
+                }
+#else
                 SMB0 ZP.FLAGS           // Flag.Break
                 continue;
+#endif
             }
             LDX ZP.SerialInWritePointer
             STA Address.SerialInBuffer, X

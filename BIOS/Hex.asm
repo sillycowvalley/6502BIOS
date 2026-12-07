@@ -171,11 +171,11 @@ unit Hex
 
 #ifdef HOPPER_V3
     // v3 FLASH: copies the record (S0 bytes at S2/S3, in HexBuffer) to the staging copy of
-    // 0xE000-0xFFFF at 0x2000-0x3FFF. C clear: the record is not inside 0xE000-0xFFFF.
+    // 0xC000-0xFFFF at 0x2000-0x5FFF. C clear: the record is not inside 0xC000-0xFFFF.
     stageRecord()
     {
         LDA Slots.S2
-        CMP #0xE0
+        CMP #0xC0
         if (NC) { return; }
         CLC
         LDA Slots.S3
@@ -192,7 +192,7 @@ unit Hex
         STA ZP.IDYL
         LDA Slots.S2
         SEC
-        SBC #0xC0
+        SBC #0xA0
         STA ZP.IDYH
         LDY #0
         loop

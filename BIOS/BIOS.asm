@@ -5,7 +5,10 @@ program BIOS
     // and runs from an 8K ROM at 0xE000.
     // The board symbols pick the board: ACIA_6850 = v1 (24AA512 EEPROM file system),
     // UART_16C550 = v2 (CompactFlash file system, ROM copied into the RAM under it);
-    // with HOPPER_V3 too = v3 (3.3 V: banked RAM, the BIOS in flash, FlashErase and FlashWrite).
+    // with HOPPER_V3 too = v3 (3.3 V: banked RAM, the BIOS and the HF3 file system in flash,
+    // FlashErase and FlashWrite, XMODEM). v3 has no CompactFlash: CFDISK here means the
+    // v2-style board (RAM copy of the BIOS, DISK messages, FileLoad and FileSize), and the
+    // file system's code is banked (Disk.asm, Xmodem.asm).
 
     #define CPU_65C02S
     #define ROM_8K
@@ -29,9 +32,12 @@ program BIOS
     uses "GPIO"
     uses "Heap"
 #ifdef CFDISK
-    uses "CompactFlash"
 #ifdef HOPPER_V3
     uses "Flash"
+    uses "Disk"
+    uses "Xmodem"
+#else
+    uses "CompactFlash"
 #endif
 #else
     uses "EEPROM"
