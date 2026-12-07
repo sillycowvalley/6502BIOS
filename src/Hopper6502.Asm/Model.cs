@@ -12,6 +12,12 @@ public sealed class UnitInfo
     /// <summary>The file it is in.</summary>
     public required SourceFile File { get; init; }
 
+    /// <summary>
+    /// True for a <c>unit Name bank</c>: its code and data are placed in the banking window at
+    /// 0xC000-0xDFFF (the v3 BIOS's banked part), and code outside the bank may not call it.
+    /// </summary>
+    public bool IsBanked { get; init; }
+
     /// <summary>Units named in <c>friend</c> declarations.</summary>
     public List<string> Friends { get; } = new();
 }

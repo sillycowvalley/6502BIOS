@@ -52,6 +52,15 @@ public sealed class AssemblyResult
     /// <summary>One past the last byte of code and data (vectors excluded).</summary>
     public int End { get; set; }
 
+    /// <summary>
+    /// The first address of the code outside the bank: <see cref="Origin"/>, except for a program
+    /// with banked units, whose <see cref="Origin"/> is the bank's 0xC000.
+    /// </summary>
+    public int FixedOrigin { get; set; }
+
+    /// <summary>One past the last byte of the banked units (0xC000 up), or 0 when there are none.</summary>
+    public int BankEnd { get; set; }
+
     /// <summary>True for a BIOS applet (loads at 0x0B00, no vectors).</summary>
     public bool IsApplet { get; set; }
 
@@ -204,7 +213,15 @@ public sealed class AssemblyResult
     public string ToIntelHex()
     {
         var sb = new StringBuilder();
-        WriteHex(sb, Origin, End);
+        if (BankEnd > 0)
+        {
+            WriteHex(sb, Origin, BankEnd);
+            WriteHex(sb, FixedOrigin, End);
+        }
+        else
+        {
+            WriteHex(sb, Origin, End);
+        }
         if (HasVectors && !IsApplet) WriteHex(sb, 0xFFFA, 0x10000);
         sb.Append(":00000001FF\r\n");
         return sb.ToString();
