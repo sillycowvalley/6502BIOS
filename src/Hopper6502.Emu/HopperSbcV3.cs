@@ -78,6 +78,7 @@ public sealed class HopperSbcV3 : HopperBoard
         : base(clockHz, new Uart16C550(clockHz, UartCrystalHz))
     {
         Flash = new Sst39Flash(clockHz);
+        Uart.SoftwareFlowControl = false;                               // RTS/CTS only: binary transfers (XMODEM) send 0x11 and 0x13
         UpdatePortB();
     }
 
