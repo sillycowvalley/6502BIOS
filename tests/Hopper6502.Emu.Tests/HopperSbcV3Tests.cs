@@ -172,7 +172,7 @@ public class HopperSbcV3Tests
         sbc.Step();
         Assert.Equal(8, sbc.WaitCycles - waits);
         Assert.Equal(14, sbc.Cycles - start);
-        Assert.Equal(TimeSpan.FromSeconds(sbc.Cycles / 8e6), sbc.ElapsedTime);
+        Assert.Equal(TimeSpan.FromSeconds(sbc.Cycles / 6e6), sbc.ElapsedTime);
     }
 
     [Fact]

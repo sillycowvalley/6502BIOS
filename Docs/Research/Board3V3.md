@@ -20,7 +20,7 @@ FIFO timing are read from WDC's and FTDI's datasheets.
 |---|---|
 | **Speed** | **6 MHz**, not 14. WDC rates the W65C02S at 8 MHz at 3.3 V (VIA: 10 MHz); 6 MHz leaves margin everywhere. |
 | **What it buys** | Current, cheap, well-stocked parts; no ZIF and no oscillator socket; a soldered flash that holds the BIOS and 480K of files; one USB cable for power and serial. |
-| **Glue** | Possible without a CPLD: **28 small 74LVC chips** (as captured). Or **one ATF1504ASV-15** (`HSBC3_CPLD.PLD`): 15 ns is ample at 6 MHz. |
+| **Glue** | Possible without a CPLD: **30 small 74LVC chips** (as captured). Or **one ATF1504ASV-15** (`HSBC3_CPLD.PLD`): 15 ns is ample at 6 MHz. |
 | **Teensy** | Can go: the external-clock parts (H12, J3, U10, R14, C15) leave the board. |
 | **Files** | In the flash: **HF3**, 120 clusters of 4K (480K), 64 files. No CF socket. |
 | **Expansion** | `/EXP` (`0xE0`-`0xE7`) on a 2 x 8 header with D0-D7, A0-A2, `/IORD`, `/IOWR`. |
@@ -136,7 +136,7 @@ buffers, runs from 3.3 V alone).
 
 ### Glue without a CPLD
 
-Yes: Design 2 below, 28 small 74LVC chips as captured; Design 1 is one CPLD. Michael asked for both.
+Yes: Design 2 below, 30 small 74LVC chips as captured; Design 1 is one CPLD. Michael asked for both.
 
 ## Banking (both designs)
 
@@ -199,7 +199,7 @@ JLC's Global Sourcing buys it there ($20 for the part type).
 
 ## Design 2: discrete 74LVC
 
-The same behaviour as Design 1 (so one emulator and one BIOS fit both), in 28 small chips (the TTLSim capture).
+The same behaviour as Design 1 (so one emulator and one BIOS fit both), in 30 small chips (the TTLSim capture).
 The gate-by-gate wiring is made in the TTLSim capture; this is what each part does.
 
 **Decode**
@@ -219,7 +219,7 @@ The gate-by-gate wiring is made in the TTLSim capture; this is what each part do
 |------|------|
 | 74LVC273 | D0-D6 in, D7 tied low; clocked by `NAND(PHI2, BK, write)`, which rises at the end of a write to `0xDF`; `/MR` = `/RES`. Outputs BANK0-BANK6 |
 | 74LVC244 | BANK0-BANK6 and a low onto D0-D7 while `BK` and RWB are high (a read of `0xDF`) |
-| 74LVC74 (half) | The FIFO's interrupt enable: D = D0, clocked at the end of a write to `0xE9`, cleared by `/RES` |
+| 74LVC74 | Half: the FIFO's interrupt enable (D = D0, clocked at the end of a write to `0xE9`, cleared by `/RES`). Half: `/VIACS` (D = VIA and Q = 1, clocked at PHI2's fall, cleared by `/RES`), through one NAND for the VIA's 10 ns hold |
 | 74LVC244 #2 | RXF# and TXE# (inverted by a 74LVC04), the enable and lows onto D7, D6, D0 and D1-D5 for a read of `0xE9` |
 | 74LVC157 x 2 | Select = window. Not in the window: A13, A14, A15, low, low, low. In it: BANK0-BANK5. Out: PA13-PA18 |
 
@@ -248,9 +248,9 @@ rise late (one more wait), as in Design 1.
 | RDY | low while `/SLOW` is low and not DONE: a 74LVC1G07 (open drain, the 3k3 pull-up keeps WAI working) |
 | `/IORD` | expansion, read, Q of 2 or more (Q1 or Q2), and not (DONE and PHI2 low) |
 | `/IOWR` | expansion, write, Q of 2 or more, and not DONE |
-| FIFO RD# | `0xE8`, read, Q of 1 or more, and not (DONE and PHI2 low) |
+| FIFO RD# | `0xE8`, read, (Q of 1 or more, or PHI2 high), and not (DONE and PHI2 low). PHI2 covers the count's 1-to-2 step, where Q0 falls as Q1 rises |
 | FIFO WR | `0xE8`, write, Q = 1 and PHI2 low (falls at the next PHI2 rise) |
-| `/VIACS` | VIA, Q of 1 or more, and not (DONE and PHI2 low) |
+| `/VIACS` | The 74LVC74 above: on from the stalled cycle's PHI2 fall to the completing fall, never changing while PHI2 is high |
 | `/FLOE` | flash read, and not (DONE and PHI2 low) |
 
 That gives the same waits as Design 1: expansion 4, FIFO 1, VIA 1, flash reads 1.

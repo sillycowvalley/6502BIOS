@@ -23,4 +23,4 @@ v3) already run it.
 |------|---|
 | `CPLD/HSBC3_CPLD.PLD` | Design 1 (rev D): the glue in one ATF1504ASV-15 (TQFP-100), CUPL; `/EXP` on pin 84; the FIFO's RD# (17), WR (19), TXE# (16), RXF# (90) and its status / control register at `0xE9` |
 | `HopperSBCv3_CPLD.ttlproj` | Design 1 in TTLSim (Supply 3.3 V): the CPLD running `HSBC3_CPLD.PLD`, the v3 BIOS in the flash |
-| `HopperSBCv3_74LVC.ttlproj` | Design 2 in TTLSim (Supply 3.3 V): 28 74LVC chips (a CD74AC161 counter), the same BIOS |
+| `HopperSBCv3_74LVC.ttlproj` | Design 2 in TTLSim (Supply 3.3 V): 30 74LVC chips (a CD74AC161 counter), the same BIOS |

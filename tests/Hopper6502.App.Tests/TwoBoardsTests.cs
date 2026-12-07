@@ -70,7 +70,7 @@ public class TwoBoardsTests
         Assert.Equal(BoardModel.V3, back.Board);
         using var v3 = new EmulatorSession(BoardModel.V3);
         Assert.Equal("Hopper 6502 SBC v3", v3.BoardName);
-        Assert.Equal(8_000_000, v3.ClockHz);
+        Assert.Equal(6_000_000, v3.ClockHz);
         Assert.False(v3.HasCard);                                    // no CompactFlash: the files are in the flash
         Assert.True(v3.HasFlash);
         Assert.False(v3.HasEeprom);
