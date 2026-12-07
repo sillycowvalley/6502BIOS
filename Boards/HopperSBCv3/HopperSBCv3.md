@@ -23,7 +23,7 @@ v3) already run it.
 |------|---|
 | `HopperSBCv3_74LVC.ttlproj` | The board in TTLSim (Supply 3.3 V): 28 74LVC chips of glue (a CD74AC161 counter), the v3 BIOS in the flash |
 | `HopperSBCv3_74LVC.epro2` | The board, laid out and routed, EasyEDA Pro 4.1 |
-| `HopperSBCv3_74LVC.dsn`, `.ses` | Freerouting's input (TTLSim's `reggie16-layout dsn`) and its session, the route |
+| `HopperSBCv3_74LVC.dsn`, `.ses`, `.rules` | Freerouting's input (TTLSim's `reggie16-layout dsn`), its session (the route) and its rules |
 | `HopperSBCv3_74LVC.board.json` | Its description: what TTLSim's `reggie16-layout pass` lays the export out from |
 
 ## Layout
