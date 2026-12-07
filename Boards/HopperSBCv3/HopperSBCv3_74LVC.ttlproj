@@ -290,7 +290,7 @@
         "id": "622f9986331044b99d3b1b951bd0a360",
         "designator": "H1",
         "partKind": "header",
-        "partIdentifier": "usb-b",
+        "partIdentifier": "usb-c",
         "family": null,
         "value": null,
         "program": null,
@@ -373,7 +373,7 @@
         "id": "84d1e8436cc94c2ba00a841cafb323c1",
         "designator": "H2",
         "partKind": "header",
-        "partIdentifier": "hdr-idc-40",
+        "partIdentifier": "hdr-male-40",
         "family": null,
         "value": null,
         "program": null,
@@ -427,6 +427,7 @@
         "program": null,
         "socket": null,
         "grade": null,
+        "package": "Soic",
         "propagationDelayNs": null,
         "function1": null,
         "function2": null,
@@ -459,6 +460,7 @@
         "program": null,
         "socket": null,
         "grade": null,
+        "package": "Soic",
         "propagationDelayNs": null,
         "function1": null,
         "function2": null,
@@ -475,6 +477,7 @@
         "program": null,
         "socket": null,
         "grade": null,
+        "package": "Soic",
         "propagationDelayNs": null,
         "function1": null,
         "function2": null,
@@ -491,6 +494,7 @@
         "program": null,
         "socket": null,
         "grade": null,
+        "package": "Soic",
         "propagationDelayNs": null,
         "function1": null,
         "function2": null,
@@ -507,6 +511,7 @@
         "program": null,
         "socket": null,
         "grade": null,
+        "package": "Soic",
         "propagationDelayNs": null,
         "function1": null,
         "function2": null,
@@ -523,6 +528,7 @@
         "program": null,
         "socket": null,
         "grade": null,
+        "package": "Soic",
         "propagationDelayNs": null,
         "function1": null,
         "function2": null,
@@ -539,6 +545,7 @@
         "program": null,
         "socket": null,
         "grade": null,
+        "package": "Soic",
         "propagationDelayNs": null,
         "function1": null,
         "function2": null,
@@ -555,6 +562,7 @@
         "program": null,
         "socket": null,
         "grade": null,
+        "package": "Soic",
         "propagationDelayNs": null,
         "function1": null,
         "function2": null,
@@ -571,6 +579,7 @@
         "program": null,
         "socket": null,
         "grade": null,
+        "package": "Soic",
         "propagationDelayNs": null,
         "function1": null,
         "function2": null,
@@ -587,6 +596,7 @@
         "program": null,
         "socket": null,
         "grade": null,
+        "package": "Soic",
         "propagationDelayNs": null,
         "function1": null,
         "function2": null,
@@ -603,6 +613,7 @@
         "program": null,
         "socket": null,
         "grade": null,
+        "package": "Soic",
         "propagationDelayNs": null,
         "function1": null,
         "function2": null,
@@ -619,6 +630,7 @@
         "program": null,
         "socket": null,
         "grade": null,
+        "package": "Soic",
         "propagationDelayNs": null,
         "function1": null,
         "function2": null,
@@ -635,6 +647,7 @@
         "program": null,
         "socket": null,
         "grade": null,
+        "package": "Soic",
         "propagationDelayNs": null,
         "function1": null,
         "function2": null,
@@ -651,6 +664,7 @@
         "program": null,
         "socket": null,
         "grade": null,
+        "package": "Soic",
         "propagationDelayNs": null,
         "function1": null,
         "function2": null,
@@ -667,6 +681,7 @@
         "program": null,
         "socket": null,
         "grade": null,
+        "package": "Tssop",
         "propagationDelayNs": null,
         "function1": null,
         "function2": null,
@@ -683,6 +698,7 @@
         "program": null,
         "socket": null,
         "grade": null,
+        "package": "Soic",
         "propagationDelayNs": null,
         "function1": null,
         "function2": null,
@@ -699,6 +715,7 @@
         "program": null,
         "socket": null,
         "grade": null,
+        "package": "Soic",
         "propagationDelayNs": null,
         "function1": null,
         "function2": null,
@@ -715,6 +732,7 @@
         "program": null,
         "socket": null,
         "grade": null,
+        "package": "Soic",
         "propagationDelayNs": null,
         "function1": null,
         "function2": null,
@@ -731,6 +749,7 @@
         "program": null,
         "socket": null,
         "grade": null,
+        "package": "Soic",
         "propagationDelayNs": null,
         "function1": null,
         "function2": null,
@@ -747,6 +766,7 @@
         "program": null,
         "socket": null,
         "grade": null,
+        "package": "Soic",
         "propagationDelayNs": null,
         "function1": null,
         "function2": null,
@@ -763,6 +783,7 @@
         "program": null,
         "socket": null,
         "grade": null,
+        "package": "Soic",
         "propagationDelayNs": null,
         "function1": null,
         "function2": null,
@@ -779,6 +800,7 @@
         "program": null,
         "socket": null,
         "grade": null,
+        "package": "Soic",
         "propagationDelayNs": null,
         "function1": null,
         "function2": null,
@@ -795,6 +817,7 @@
         "program": null,
         "socket": null,
         "grade": null,
+        "package": "Soic",
         "propagationDelayNs": null,
         "function1": null,
         "function2": null,
@@ -811,6 +834,7 @@
         "program": null,
         "socket": null,
         "grade": null,
+        "package": "Soic",
         "propagationDelayNs": null,
         "function1": null,
         "function2": null,
@@ -843,6 +867,7 @@
         "program": null,
         "socket": null,
         "grade": null,
+        "package": "Soic",
         "propagationDelayNs": null,
         "function1": null,
         "function2": null,
@@ -859,6 +884,41 @@
         "program": null,
         "socket": null,
         "grade": null,
+        "package": "Soic",
+        "propagationDelayNs": null,
+        "function1": null,
+        "function2": null,
+        "frequencyHz1": null,
+        "frequencyHz2": null
+      },
+      {
+        "id": "f6021d04a6f04a86ac6882b3aa9ac927",
+        "designator": "R9",
+        "partKind": "passive",
+        "partIdentifier": "resistor",
+        "family": null,
+        "value": "5k1",
+        "program": null,
+        "socket": null,
+        "grade": null,
+        "package": "Smd0805",
+        "propagationDelayNs": null,
+        "function1": null,
+        "function2": null,
+        "frequencyHz1": null,
+        "frequencyHz2": null
+      },
+      {
+        "id": "6aabdd61a8f143a7a117921100127586",
+        "designator": "R10",
+        "partKind": "passive",
+        "partIdentifier": "resistor",
+        "family": null,
+        "value": "5k1",
+        "program": null,
+        "socket": null,
+        "grade": null,
+        "package": "Smd0805",
         "propagationDelayNs": null,
         "function1": null,
         "function2": null,
@@ -1708,6 +1768,38 @@
           "y": 211
         },
         "label": "AND4",
+        "rotation": 0,
+        "layer": 0,
+        "switchClosed": null,
+        "jumperOpen": null,
+        "switchPositions": null,
+        "mirrored": null
+      },
+      {
+        "id": "9093c24964b748b68cea4072e06c0c32",
+        "deviceId": "f6021d04a6f04a86ac6882b3aa9ac927",
+        "unitLetter": "",
+        "position": {
+          "x": 176,
+          "y": 58
+        },
+        "label": "",
+        "rotation": 0,
+        "layer": 0,
+        "switchClosed": null,
+        "jumperOpen": null,
+        "switchPositions": null,
+        "mirrored": null
+      },
+      {
+        "id": "385d63b8a6a84d5096a5b5177ac24662",
+        "deviceId": "6aabdd61a8f143a7a117921100127586",
+        "unitLetter": "",
+        "position": {
+          "x": 176,
+          "y": 70
+        },
+        "label": "",
         "rotation": 0,
         "layer": 0,
         "switchClosed": null,
@@ -17754,6 +17846,168 @@
         "textColor": null,
         "program": null,
         "pinMap": null
+      },
+      {
+        "type": "netlabel",
+        "id": "d8c402e4529d40c2bacb00c144608c7a",
+        "label": "CC1",
+        "position": {
+          "x": 158,
+          "y": 60
+        },
+        "rotation": 0,
+        "layer": 0,
+        "frequencyHz": null,
+        "dutyCycle": null,
+        "startHigh": null,
+        "designator": null,
+        "width": 1,
+        "height": null,
+        "filled": null,
+        "fillColor": null,
+        "borderColor": null,
+        "startBit": 0,
+        "mirrored": true,
+        "color": "Yellow",
+        "fontSize": null,
+        "textColor": null,
+        "program": null,
+        "pinMap": null
+      },
+      {
+        "type": "netlabel",
+        "id": "1c5e902cee6545f7bea243759975ae32",
+        "label": "CC1",
+        "position": {
+          "x": 171,
+          "y": 58
+        },
+        "rotation": 0,
+        "layer": 0,
+        "frequencyHz": null,
+        "dutyCycle": null,
+        "startHigh": null,
+        "designator": null,
+        "width": 1,
+        "height": null,
+        "filled": null,
+        "fillColor": null,
+        "borderColor": null,
+        "startBit": 0,
+        "mirrored": true,
+        "color": "Yellow",
+        "fontSize": null,
+        "textColor": null,
+        "program": null,
+        "pinMap": null
+      },
+      {
+        "type": "gnd",
+        "id": "b95c4e9e7f4e449c9d29ed8ad26f80cf",
+        "label": "",
+        "position": {
+          "x": 184,
+          "y": 64
+        },
+        "rotation": 0,
+        "layer": 0,
+        "frequencyHz": null,
+        "dutyCycle": null,
+        "startHigh": null,
+        "designator": null,
+        "width": null,
+        "height": null,
+        "filled": null,
+        "fillColor": null,
+        "borderColor": null,
+        "startBit": null,
+        "mirrored": null,
+        "color": null,
+        "fontSize": null,
+        "textColor": null,
+        "program": null,
+        "pinMap": null
+      },
+      {
+        "type": "netlabel",
+        "id": "8c6901d225d243b6ba49c04a59c21fb8",
+        "label": "CC2",
+        "position": {
+          "x": 158,
+          "y": 61
+        },
+        "rotation": 0,
+        "layer": 0,
+        "frequencyHz": null,
+        "dutyCycle": null,
+        "startHigh": null,
+        "designator": null,
+        "width": 1,
+        "height": null,
+        "filled": null,
+        "fillColor": null,
+        "borderColor": null,
+        "startBit": 0,
+        "mirrored": true,
+        "color": "Yellow",
+        "fontSize": null,
+        "textColor": null,
+        "program": null,
+        "pinMap": null
+      },
+      {
+        "type": "netlabel",
+        "id": "8b0f944b7b4b4f929fa6e3ee56b52020",
+        "label": "CC2",
+        "position": {
+          "x": 171,
+          "y": 70
+        },
+        "rotation": 0,
+        "layer": 0,
+        "frequencyHz": null,
+        "dutyCycle": null,
+        "startHigh": null,
+        "designator": null,
+        "width": 1,
+        "height": null,
+        "filled": null,
+        "fillColor": null,
+        "borderColor": null,
+        "startBit": 0,
+        "mirrored": true,
+        "color": "Yellow",
+        "fontSize": null,
+        "textColor": null,
+        "program": null,
+        "pinMap": null
+      },
+      {
+        "type": "gnd",
+        "id": "912c47a901e64f7d8e6cb75d6b52fabc",
+        "label": "",
+        "position": {
+          "x": 184,
+          "y": 76
+        },
+        "rotation": 0,
+        "layer": 0,
+        "frequencyHz": null,
+        "dutyCycle": null,
+        "startHigh": null,
+        "designator": null,
+        "width": null,
+        "height": null,
+        "filled": null,
+        "fillColor": null,
+        "borderColor": null,
+        "startBit": null,
+        "mirrored": null,
+        "color": null,
+        "fontSize": null,
+        "textColor": null,
+        "program": null,
+        "pinMap": null
       }
     ],
     "connections": [
@@ -20520,34 +20774,6 @@
         "a": {
           "itemId": "b22e9d129c4a491f84e821455e0ca234",
           "pinNumber": 4,
-          "external": false
-        },
-        "b": {
-          "itemId": "fb8888fb477b4b91a2c4f43379df4091",
-          "pinNumber": 0,
-          "external": false
-        },
-        "color": "Navy"
-      },
-      {
-        "id": "9edd57f7f15940ffb4548683bf67ae12",
-        "a": {
-          "itemId": "b22e9d129c4a491f84e821455e0ca234",
-          "pinNumber": 5,
-          "external": false
-        },
-        "b": {
-          "itemId": "fb8888fb477b4b91a2c4f43379df4091",
-          "pinNumber": 0,
-          "external": false
-        },
-        "color": "Navy"
-      },
-      {
-        "id": "bb058fa1e8354daab4475cef5a531f44",
-        "a": {
-          "itemId": "b22e9d129c4a491f84e821455e0ca234",
-          "pinNumber": 6,
           "external": false
         },
         "b": {
@@ -26786,6 +27012,104 @@
           "external": false
         },
         "color": null
+      },
+      {
+        "id": "235322a66a0c497b8875d26c35fe8a4c",
+        "a": {
+          "itemId": "b22e9d129c4a491f84e821455e0ca234",
+          "pinNumber": 7,
+          "external": false
+        },
+        "b": {
+          "itemId": "fb8888fb477b4b91a2c4f43379df4091",
+          "pinNumber": 0,
+          "external": false
+        },
+        "color": "Navy"
+      },
+      {
+        "id": "f6e81d5db8f04f2284753621aee89a48",
+        "a": {
+          "itemId": "b22e9d129c4a491f84e821455e0ca234",
+          "pinNumber": 5,
+          "external": false
+        },
+        "b": {
+          "itemId": "d8c402e4529d40c2bacb00c144608c7a",
+          "pinNumber": 1,
+          "external": false
+        },
+        "color": "Yellow"
+      },
+      {
+        "id": "ce3a81955a9d4b30b46d7cc4b89cf522",
+        "a": {
+          "itemId": "9093c24964b748b68cea4072e06c0c32",
+          "pinNumber": 1,
+          "external": false
+        },
+        "b": {
+          "itemId": "1c5e902cee6545f7bea243759975ae32",
+          "pinNumber": 1,
+          "external": false
+        },
+        "color": "Yellow"
+      },
+      {
+        "id": "cd92e6083aa34f1b94949f20ad274614",
+        "a": {
+          "itemId": "9093c24964b748b68cea4072e06c0c32",
+          "pinNumber": 2,
+          "external": false
+        },
+        "b": {
+          "itemId": "b95c4e9e7f4e449c9d29ed8ad26f80cf",
+          "pinNumber": 0,
+          "external": false
+        },
+        "color": "Navy"
+      },
+      {
+        "id": "5051f5d607e04c8fa6135477760c6442",
+        "a": {
+          "itemId": "b22e9d129c4a491f84e821455e0ca234",
+          "pinNumber": 6,
+          "external": false
+        },
+        "b": {
+          "itemId": "8c6901d225d243b6ba49c04a59c21fb8",
+          "pinNumber": 1,
+          "external": false
+        },
+        "color": "Yellow"
+      },
+      {
+        "id": "56556aaf97164d06a0e759281e03395e",
+        "a": {
+          "itemId": "385d63b8a6a84d5096a5b5177ac24662",
+          "pinNumber": 1,
+          "external": false
+        },
+        "b": {
+          "itemId": "8b0f944b7b4b4f929fa6e3ee56b52020",
+          "pinNumber": 1,
+          "external": false
+        },
+        "color": "Yellow"
+      },
+      {
+        "id": "7e974521c5064d1fa5478de71c440f0d",
+        "a": {
+          "itemId": "385d63b8a6a84d5096a5b5177ac24662",
+          "pinNumber": 2,
+          "external": false
+        },
+        "b": {
+          "itemId": "912c47a901e64f7d8e6cb75d6b52fabc",
+          "pinNumber": 0,
+          "external": false
+        },
+        "color": "Navy"
       }
     ],
     "links": [],

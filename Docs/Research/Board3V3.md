@@ -7,7 +7,7 @@ stays as it is. Its glue is in `Boards/HopperSBCv3`. Set against the 5 V SMD ide
 
 **Decided (Michael):** the 3.3 V board, 6 MHz (under the 8 MHz rating, for margin). Banking with an 8K window over the 512K RAM, the
 flash banked too. **Two designs captured:** one with an ATF1504ASV-15 CPLD (TQFP-100), one with
-discrete 74LVC chips. The bus monitor stays, as a 2 x 20 header. Teensy parts dropped. USB through an
+discrete 74LVC chips. The bus monitor stays, as a 2 x 20 male pin header. Teensy parts dropped. USB through an
 **FT245RL FIFO** (Q6, FT240XS the alternate) for power and serial: no UART. **No CompactFlash:** the files live in the flash (HF3), and `0xE0`-`0xE7`
 becomes an expansion select on a 2 x 8 header. Files move by XMODEM (RX / TX).
 
@@ -62,7 +62,7 @@ leaves 102 ns for the decode: anything works. The others:
 | Glue | ATF1502AS-7 | **ATF1504ASV-15** (TQFP-100, banking), or ~14 x 74LVC | C1521110 | TQFP-100 | **0 at LCSC**; DigiKey 281 (Global Sourcing) |
 | UART | TL16C550CFNR | **gone**: the FIFO is the serial port | | | |
 | USB serial | FTDI cable on a header | **FT245RL** parallel FIFO on the USB socket (FT240XS the alternate) | C12633 (FT240XS: C2651872) | SSOP-28 (SSOP-24) | ~1,200-1,500, $3.4-5.9 |
-| Power | 5 V from FTDI or USB-B | USB 5 V to an **AMS1117-3.3** | C6186 (**Basic**) | SOT-223 | plenty |
+| Power | 5 V from FTDI or USB-B | USB-C 5 V to an **AMS1117-3.3** | C6186 (**Basic**) | SOT-223 | plenty |
 | Reset | DS1813R-15 | **DS1818R-10** (3.3 V, push button, 150 ms) | C143297 | SOT-23 | ~1,200, $1.20 |
 | Clock | DIP socket, 14 MHz can | **YXC OT32256MJBA4SL**: 6 MHz, 1.8-3.3 V, CMOS out, ±20 ppm, soldered | C2831399 (Extended: no 6 MHz 3225 is Basic or Preferred) | SMD3225-4P | 3,053, $0.52 |
 | UART crystal | 7.3728 MHz | **gone** | | | |
@@ -94,8 +94,9 @@ buffers, runs from 3.3 V alone).
   D0 = the receive interrupt enable; write D0 sets the enable. `/IRQ` = VIA, or RXF# low with the
   enable set. A0 is the only address bit decoded, so `0xE8`-`0xEF` mirror the two. One wait.
 - **Buffers:** FT245R receive 128, transmit 256 (FT240X 512 and 512).
-- One USB cable gives power and serial. The USB-B socket stays (USB-C is an option: two 5.1k
-  resistors on CC).
+- One USB cable gives power and serial, through a **USB-C socket** (TYPE-C-31-M-12, SMD). CC1 and
+  CC2 each have their own 5.1k to GND (R9, R10 on the 74LVC board; R12, R13 on the CPLD board), so
+  a C-to-C cable turns VBUS on.
 
 ### The flash: BIOS and files, updated by the BIOS
 
@@ -223,7 +224,7 @@ The gate-by-gate wiring is made in the TTLSim capture; this is what each part do
 
 | Chip | Does |
 |------|------|
-| 74LVC273 | D0-D6 in, D7 tied low; clocked by `NAND(PHI2, BK, write)`, which rises at the end of a write to `0xDF`; `/MR` = `/RES`. Outputs BANK0-BANK6 |
+| 74AHC273 | D0-D6 in, D7 tied low; clocked by `NAND(PHI2, BK, write)`, which rises at the end of a write to `0xDF`; `/MR` = `/RES`. Outputs BANK0-BANK6 |
 | 74LVC244 | BANK0-BANK6 and a low onto D0-D7 while `BK` and RWB are high (a read of `0xDF`) |
 | 74LVC74 | Half: the FIFO's interrupt enable (D = D0, clocked at the end of a write to `0xE9`, cleared by `/RES`). Half: `/VIACS` (D = not (VIA and Q0) from a 74LVC10 gate, clocked at PHI2's fall, cleared by `/RES`; `/Q` through one spare 74LVC00 gate for the VIA's 10 ns hold) |
 | 74LVC244 #2 | RXF# and TXE# (inverted by a 74LVC04), the enable and lows onto D7, D6, D0 and D1-D5 for a read of `0xE9` |
@@ -268,13 +269,37 @@ Both designs are captured in TTLSim at Supply 3.3 V, 6 MHz, with the v3 BIOS in 
 delay at its maximum. Run headless: reset, the banner, then `MEM` typed at the prompt. The
 layout is Michael's; design changes go into it in place (labels and parts), not by redrawing.
 
+**Packages (what JLC places).** Every SMD part in both captures has its package set and exports
+with its LCSC number:
+
+| Part | Package | LCSC |
+|---|---|---|
+| 74LVC glue (138, 04, 32, 00, 08, 10, 74, 157), 74LV21, CD74AC161 | SOIC-14 / SOIC-16 | each chip's own |
+| 74LVC244 x 2 | SOIC-20 wide | C507250 |
+| 74AHC273 | **TSSOP-20** (TTLSim has no LCSC number for a SOIC-20 one) | C554347 |
+| 74LVC1G332 | SOT-23-6 (its only package in TTLSim) | C51939612 |
+| 74LVC1G07 | **SOT-353** (SC-70-5; TTLSim offers no SOT-23-5 for it) | C19829628 |
+| IS61WV5128 RAM | TSOP-II-44 (its only package) | C1349067 |
+| SST39VF040 flash | the PLCC-32 socket JLC solders (the default); the flash is pushed in by hand | C72280 |
+| FT245RL | SSOP-28 (its only package) | C12633 |
+| AMS1117-3.3 | SOT-223 (its only package) | C6186 |
+| ATF1504ASV (CPLD board) | TQFP-100 | C1521110 |
+| USB-C socket (H1), TYPE-C-31-M-12 | SMD | C165948 |
+| CC pull-downs, 5.1k | 0805 | C27834 |
+| Bus header (H2), 2 x 20 straight male, 2.54 mm | through-hole | C19190512 |
+
+The CPU and VIA (PLCC-44) come by Global Sourcing and have no LCSC number. The other headers are
+through-hole, fitted by hand. TTLSim's EasyEDA export checks every part's
+package and LCSC number first, and that check passes on both captures. The rest of the export
+(the `.epro2` itself) runs only on Windows, because TTLSim measures label text with GDI+.
+
 | | CPLD (rev E) | 74LVC |
 |---|---|---|
 | Build | 0 errors | 0 errors |
 | Banner and `MEM` | full | full |
 | PHI2 cycles, reset to the prompt | 744,546 | 744,543 |
 | The emulator, same flash | 744,533 | 744,533 |
-| SIM001 / SIM002 / SIM003 | 0 / 0 / 0 | 0 / 0 / 8,459 (all false: open issue 7) |
+| SIM001 / SIM002 / SIM003 | 0 / 0 / 0 | 0 / 0 / 3 (all false: open issue 7) |
 
 **The read cycle** (6 MHz: 167 ns a cycle, PHI2 high 83 ns; from the PHI2 fall that starts the
 cycle; the CPU samples at the fall that ends it and needs tDSR 15 ns before it):
@@ -354,7 +379,7 @@ v3 is its own board everywhere; v1 and v2 are unchanged.
    6 MHz that still leaves RDY 22.6 ns of set-up and flash reads keep their 1 wait.
 6. **Faster waits.** At 6 MHz the VIA and flash reads would fit in 0 waits. They stay at 1 (one
    emulator, clean selects); dropping them is a later speed choice.
-7. **A false TTLSim warning on the 74LVC board:** 8,459 set-up warnings on the CD74AC161's `/LD`.
+7. **A false TTLSim warning on the 74LVC board:** 3 set-up warnings (-6.8 ns) on the CD74AC161's `/LD`.
    Each comes when the counter's clear is already on (the slow cycle has ended), so `/DONE` drops
    just before a PHI2 rise; the clear overrides the load at that rise. TTLSim's check does not yet
    allow for the clear.

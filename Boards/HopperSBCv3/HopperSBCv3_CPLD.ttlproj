@@ -290,7 +290,7 @@
         "id": "d59de6c527114ae495dd094219089855",
         "designator": "H1",
         "partKind": "header",
-        "partIdentifier": "usb-b",
+        "partIdentifier": "usb-c",
         "family": null,
         "value": null,
         "program": null,
@@ -373,7 +373,7 @@
         "id": "ee4e2fe39dc347b5a6dd5ee623a928f6",
         "designator": "H2",
         "partKind": "header",
-        "partIdentifier": "hdr-idc-40",
+        "partIdentifier": "hdr-male-40",
         "family": null,
         "value": null,
         "program": null,
@@ -490,6 +490,40 @@
         "partIdentifier": "resistor",
         "family": null,
         "value": "10k",
+        "program": null,
+        "socket": null,
+        "grade": null,
+        "package": "Smd0805",
+        "propagationDelayNs": null,
+        "function1": null,
+        "function2": null,
+        "frequencyHz1": null,
+        "frequencyHz2": null
+      },
+      {
+        "id": "5ca99b346a604e3fa53616266fb4879b",
+        "designator": "R12",
+        "partKind": "passive",
+        "partIdentifier": "resistor",
+        "family": null,
+        "value": "5k1",
+        "program": null,
+        "socket": null,
+        "grade": null,
+        "package": "Smd0805",
+        "propagationDelayNs": null,
+        "function1": null,
+        "function2": null,
+        "frequencyHz1": null,
+        "frequencyHz2": null
+      },
+      {
+        "id": "6a02fe03b8084ba79f159b74e5608675",
+        "designator": "R13",
+        "partKind": "passive",
+        "partIdentifier": "resistor",
+        "family": null,
+        "value": "5k1",
         "program": null,
         "socket": null,
         "grade": null,
@@ -973,6 +1007,38 @@
         "position": {
           "x": 232,
           "y": 163
+        },
+        "label": "",
+        "rotation": 0,
+        "layer": 0,
+        "switchClosed": null,
+        "jumperOpen": null,
+        "switchPositions": null,
+        "mirrored": null
+      },
+      {
+        "id": "ebf6d88587244d8c8300886fc61df18a",
+        "deviceId": "5ca99b346a604e3fa53616266fb4879b",
+        "unitLetter": "",
+        "position": {
+          "x": 176,
+          "y": 58
+        },
+        "label": "",
+        "rotation": 0,
+        "layer": 0,
+        "switchClosed": null,
+        "jumperOpen": null,
+        "switchPositions": null,
+        "mirrored": null
+      },
+      {
+        "id": "6973c0d87ce64afea6170de95404faab",
+        "deviceId": "6a02fe03b8084ba79f159b74e5608675",
+        "unitLetter": "",
+        "position": {
+          "x": 176,
+          "y": 70
         },
         "label": "",
         "rotation": 0,
@@ -9866,6 +9932,168 @@
         "textColor": null,
         "program": null,
         "pinMap": null
+      },
+      {
+        "type": "netlabel",
+        "id": "bd66b1ae0297403a9d1caf4264a16800",
+        "label": "CC1",
+        "position": {
+          "x": 158,
+          "y": 60
+        },
+        "rotation": 0,
+        "layer": 0,
+        "frequencyHz": null,
+        "dutyCycle": null,
+        "startHigh": null,
+        "designator": null,
+        "width": 1,
+        "height": null,
+        "filled": null,
+        "fillColor": null,
+        "borderColor": null,
+        "startBit": 0,
+        "mirrored": true,
+        "color": "Yellow",
+        "fontSize": null,
+        "textColor": null,
+        "program": null,
+        "pinMap": null
+      },
+      {
+        "type": "netlabel",
+        "id": "a36480e3242043bf9bcd3782c518244a",
+        "label": "CC1",
+        "position": {
+          "x": 171,
+          "y": 58
+        },
+        "rotation": 0,
+        "layer": 0,
+        "frequencyHz": null,
+        "dutyCycle": null,
+        "startHigh": null,
+        "designator": null,
+        "width": 1,
+        "height": null,
+        "filled": null,
+        "fillColor": null,
+        "borderColor": null,
+        "startBit": 0,
+        "mirrored": true,
+        "color": "Yellow",
+        "fontSize": null,
+        "textColor": null,
+        "program": null,
+        "pinMap": null
+      },
+      {
+        "type": "gnd",
+        "id": "701c1eadde7e41c688e35e3e67027887",
+        "label": "",
+        "position": {
+          "x": 184,
+          "y": 64
+        },
+        "rotation": 0,
+        "layer": 0,
+        "frequencyHz": null,
+        "dutyCycle": null,
+        "startHigh": null,
+        "designator": null,
+        "width": null,
+        "height": null,
+        "filled": null,
+        "fillColor": null,
+        "borderColor": null,
+        "startBit": null,
+        "mirrored": null,
+        "color": null,
+        "fontSize": null,
+        "textColor": null,
+        "program": null,
+        "pinMap": null
+      },
+      {
+        "type": "netlabel",
+        "id": "ea970a7755964c10b910ee6dc0eff260",
+        "label": "CC2",
+        "position": {
+          "x": 158,
+          "y": 61
+        },
+        "rotation": 0,
+        "layer": 0,
+        "frequencyHz": null,
+        "dutyCycle": null,
+        "startHigh": null,
+        "designator": null,
+        "width": 1,
+        "height": null,
+        "filled": null,
+        "fillColor": null,
+        "borderColor": null,
+        "startBit": 0,
+        "mirrored": true,
+        "color": "Yellow",
+        "fontSize": null,
+        "textColor": null,
+        "program": null,
+        "pinMap": null
+      },
+      {
+        "type": "netlabel",
+        "id": "4d2f0eda38f44d5ba21aa605a0c24b04",
+        "label": "CC2",
+        "position": {
+          "x": 171,
+          "y": 70
+        },
+        "rotation": 0,
+        "layer": 0,
+        "frequencyHz": null,
+        "dutyCycle": null,
+        "startHigh": null,
+        "designator": null,
+        "width": 1,
+        "height": null,
+        "filled": null,
+        "fillColor": null,
+        "borderColor": null,
+        "startBit": 0,
+        "mirrored": true,
+        "color": "Yellow",
+        "fontSize": null,
+        "textColor": null,
+        "program": null,
+        "pinMap": null
+      },
+      {
+        "type": "gnd",
+        "id": "d6104abd26744c1cad5bfc72ef1a2b41",
+        "label": "",
+        "position": {
+          "x": 184,
+          "y": 76
+        },
+        "rotation": 0,
+        "layer": 0,
+        "frequencyHz": null,
+        "dutyCycle": null,
+        "startHigh": null,
+        "designator": null,
+        "width": null,
+        "height": null,
+        "filled": null,
+        "fillColor": null,
+        "borderColor": null,
+        "startBit": null,
+        "mirrored": null,
+        "color": null,
+        "fontSize": null,
+        "textColor": null,
+        "program": null,
+        "pinMap": null
       }
     ],
     "connections": [
@@ -12642,34 +12870,6 @@
         "color": "Navy"
       },
       {
-        "id": "691010d9714248b3ad009201468795a8",
-        "a": {
-          "itemId": "2437d6bcd7b94a2fb47e4fe50a65e23b",
-          "pinNumber": 5,
-          "external": false
-        },
-        "b": {
-          "itemId": "042610a5a43647dc8a6a58bb6847f046",
-          "pinNumber": 0,
-          "external": false
-        },
-        "color": "Navy"
-      },
-      {
-        "id": "a7190640131148d18ff0c52d0e32d286",
-        "a": {
-          "itemId": "2437d6bcd7b94a2fb47e4fe50a65e23b",
-          "pinNumber": 6,
-          "external": false
-        },
-        "b": {
-          "itemId": "042610a5a43647dc8a6a58bb6847f046",
-          "pinNumber": 0,
-          "external": false
-        },
-        "color": "Navy"
-      },
-      {
         "id": "f380092f75de4f18bd69c5ba7d2a3809",
         "a": {
           "itemId": "0a2e7aa835d0484ba93a5819cddbdd45",
@@ -14876,6 +15076,104 @@
         },
         "b": {
           "itemId": "fdae56992a0945e692a980532346da66",
+          "pinNumber": 0,
+          "external": false
+        },
+        "color": "Navy"
+      },
+      {
+        "id": "b9477fd4d2fa493c836c79b5e489315f",
+        "a": {
+          "itemId": "2437d6bcd7b94a2fb47e4fe50a65e23b",
+          "pinNumber": 7,
+          "external": false
+        },
+        "b": {
+          "itemId": "042610a5a43647dc8a6a58bb6847f046",
+          "pinNumber": 0,
+          "external": false
+        },
+        "color": "Navy"
+      },
+      {
+        "id": "6d6f9fb6581d486c9d70b432c0ff4973",
+        "a": {
+          "itemId": "2437d6bcd7b94a2fb47e4fe50a65e23b",
+          "pinNumber": 5,
+          "external": false
+        },
+        "b": {
+          "itemId": "bd66b1ae0297403a9d1caf4264a16800",
+          "pinNumber": 1,
+          "external": false
+        },
+        "color": "Yellow"
+      },
+      {
+        "id": "89f7fb68f1a64cadb251d6e7044c478f",
+        "a": {
+          "itemId": "ebf6d88587244d8c8300886fc61df18a",
+          "pinNumber": 1,
+          "external": false
+        },
+        "b": {
+          "itemId": "a36480e3242043bf9bcd3782c518244a",
+          "pinNumber": 1,
+          "external": false
+        },
+        "color": "Yellow"
+      },
+      {
+        "id": "8e76572be3c444a997be9c468eeafcc6",
+        "a": {
+          "itemId": "ebf6d88587244d8c8300886fc61df18a",
+          "pinNumber": 2,
+          "external": false
+        },
+        "b": {
+          "itemId": "701c1eadde7e41c688e35e3e67027887",
+          "pinNumber": 0,
+          "external": false
+        },
+        "color": "Navy"
+      },
+      {
+        "id": "25e9525a91644f97a54492c37ef1b02d",
+        "a": {
+          "itemId": "2437d6bcd7b94a2fb47e4fe50a65e23b",
+          "pinNumber": 6,
+          "external": false
+        },
+        "b": {
+          "itemId": "ea970a7755964c10b910ee6dc0eff260",
+          "pinNumber": 1,
+          "external": false
+        },
+        "color": "Yellow"
+      },
+      {
+        "id": "238886514f6646c5b493865a7781d67f",
+        "a": {
+          "itemId": "6973c0d87ce64afea6170de95404faab",
+          "pinNumber": 1,
+          "external": false
+        },
+        "b": {
+          "itemId": "4d2f0eda38f44d5ba21aa605a0c24b04",
+          "pinNumber": 1,
+          "external": false
+        },
+        "color": "Yellow"
+      },
+      {
+        "id": "426468af184143808eff36414d19c1b2",
+        "a": {
+          "itemId": "6973c0d87ce64afea6170de95404faab",
+          "pinNumber": 2,
+          "external": false
+        },
+        "b": {
+          "itemId": "d6104abd26744c1cad5bfc72ef1a2b41",
           "pinNumber": 0,
           "external": false
         },
