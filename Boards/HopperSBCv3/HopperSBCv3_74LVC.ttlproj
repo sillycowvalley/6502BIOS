@@ -8008,7 +8008,7 @@
         "id": "476a03fbccac4fa9a95bdff653f7f990",
         "label": "VBUS",
         "position": {
-          "x": 158,
+          "x": 153,
           "y": 56
         },
         "rotation": 0,
@@ -8035,7 +8035,7 @@
         "id": "48082638f7a64e88a56fbce46f29a7e1",
         "label": "USBDM",
         "position": {
-          "x": 158,
+          "x": 153,
           "y": 57
         },
         "rotation": 0,
@@ -8062,7 +8062,7 @@
         "id": "4a40cf02b20f4ca8b04ceea834730e3f",
         "label": "USBDP",
         "position": {
-          "x": 158,
+          "x": 153,
           "y": 58
         },
         "rotation": 0,
@@ -8089,8 +8089,8 @@
         "id": "fb8888fb477b4b91a2c4f43379df4091",
         "label": "",
         "position": {
-          "x": 156,
-          "y": 66
+          "x": 158,
+          "y": 68
         },
         "rotation": 0,
         "layer": 0,
@@ -9817,8 +9817,8 @@
         "id": "5f2ffef585c640bda9980dae407440be",
         "label": "VCC",
         "position": {
-          "x": 160,
-          "y": 185
+          "x": 159,
+          "y": 184
         },
         "rotation": 180,
         "layer": 0,
@@ -19024,7 +19024,7 @@
         "id": "d8c402e4529d40c2bacb00c144608c7a",
         "label": "CC1",
         "position": {
-          "x": 158,
+          "x": 153,
           "y": 60
         },
         "rotation": 0,
@@ -19105,7 +19105,7 @@
         "id": "8c6901d225d243b6ba49c04a59c21fb8",
         "label": "CC2",
         "position": {
-          "x": 158,
+          "x": 153,
           "y": 61
         },
         "rotation": 0,
@@ -21104,7 +21104,7 @@
         "label": "",
         "position": {
           "x": 398,
-          "y": 179
+          "y": 177
         },
         "rotation": 0,
         "layer": 0,
@@ -21131,7 +21131,7 @@
         "label": "VCC",
         "position": {
           "x": 399,
-          "y": 175
+          "y": 183
         },
         "rotation": 0,
         "layer": 0,
@@ -31451,10 +31451,10 @@
     "wires": []
   },
   "view": {
-    "zoom": 0.7561445,
+    "zoom": 0.90337735,
     "pan": {
-      "x": 557,
-      "y": 368
+      "x": 299,
+      "y": 250
     }
   }
 }
