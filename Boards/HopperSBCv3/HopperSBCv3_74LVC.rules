@@ -1,0 +1,97 @@
+
+(rules PCB HopperSBCv3_74LVC.dsn
+  (snapAngle 
+    fortyfive_degree
+  )
+  (rule
+    (width 254.0)
+    (clearance 152.0)
+    (clearance 127.0 (type smd_to_turn_gap))
+    (clearance 152.0 (type sig))
+    (clearance 152.0 (type plane))
+    (clearance 250.0 (type "board_edge"))
+  )
+  (padstack Via610
+    (shape
+      (circle F.Cu 610.0 0.0 0.0)
+    )
+    (shape
+      (circle In1.Cu 610.0 0.0 0.0)
+    )
+    (shape
+      (circle In2.Cu 610.0 0.0 0.0)
+    )
+    (shape
+      (circle B.Cu 610.0 0.0 0.0)
+    )
+    (attach off)
+  )
+  (via 
+    Via610 Via610 default
+  )
+  (via 
+    "Via610-sig" Via610 sig
+  )
+  (via 
+    "Via610-plane" Via610 plane
+  )
+  (viaRule
+    default Via610
+  )
+  (viaRule
+    sig "Via610-sig"
+  )
+  (viaRule
+    plane "Via610-plane"
+  )
+  (class default
+    (clearance_class default)
+    (via_rule default)
+    (rule
+      (width 254.0)
+    )
+    (circuit 
+      (use_layer F.Cu B.Cu)
+    )
+  )
+  (class sig
+    /BK /BKRD /BKW /DONE /EXP /FDAT /FLCE /FLOE
+    /FLWE /FRD /FRDA /FRDP /FRDW /FST /FSTRD /FSTW
+    /IOBLK /IOLO /IORD /IOWR /IRQ /MRD /MWR /NMI
+    /PG0 /PROT /PW /RAMCE /RES /ROMT /RXF /RXI
+    /SLOW /TOP /TXE /UA /VIA /VIACS /VIAIRQ /WFL
+    /WIN /ZC0 "3V3OUT" A0 A0N A1 A10 "A10_8"
+    A11 A12 A13 A14 A15 A2 A3 A3N
+    A4 A41 A4N A5 A6 A7 A8 A9
+    BANK0 BANK1 BANK2 BANK3 BANK4 BANK5 BANK6 BK
+    CA1 CA2 CB1 CB2 CC1 CC2 CNT0 CNT01
+    CNT1 CNT12 CNT2 D0 D1 D2 D3 D4
+    D5 D6 D7 DONE DPN EXH FDATH FEN
+    FRDH FRDQ FST FWR NA NB PA13 PA14
+    PA15 PA16 PA17 PA18 PHI2 PHI2N PORTA0 PORTA1
+    PORTA2 PORTA3 PORTA4 PORTA5 PORTA6 PORTA7 PORTB2 PORTB3
+    PORTB4 PORTB5 PORTB6 RDY RDYA ROMOFF ROMOFFN RWB
+    RXFH SCL SDA SLOW SYNC TOP TXEH USBDM
+    USBDP VBUS VIAH VSDN VSQ WIN WRH XRD
+    XWR ZC0
+    (clearance_class sig)
+    (via_rule sig)
+    (rule
+      (width 254.0)
+    )
+    (circuit 
+      (use_layer F.Cu B.Cu)
+    )
+  )
+  (class plane
+    GND VCC
+    (clearance_class plane)
+    (via_rule plane)
+    (rule
+      (width 300.0)
+    )
+    (circuit 
+      (use_layer F.Cu B.Cu)
+    )
+  )
+)
