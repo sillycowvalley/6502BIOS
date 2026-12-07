@@ -10,7 +10,7 @@ into an **8K ROM at `0xE000`** (`ROM_8K`) for either board; a test fails if it s
 |-------|---------|------|---------|------:|------:|
 | **v1** (today's board) | `CPU_8MHZ`, `W65C22_VIA`, `ACIA_6850` | 24AA512 EEPROM (I2C) | 6850 ACIA, 57600 baud, XON/XOFF | 6,744 bytes | 1,442 bytes |
 | **v2** ([NextBoard.md](Research/NextBoard.md)) | `CPU_14MHZ` (or `CPU_8MHZ` at bring-up), `W65C22_VIA`, `UART_16C550` | CompactFlash | TL16C550C, 115200 baud, RTS/CTS | 7,568 bytes | 618 bytes |
-| **v3** ([Board3V3.md](Research/Board3V3.md)) | `CPU_8MHZ`, `W65C22_VIA`, `USB_FT245`, `HOPPER_V3` | The flash (HF3) | FT245R USB FIFO | 16K: fixed 6,203 bytes + bank 2,605 | 1,983 bytes |
+| **v3** ([Board3V3.md](Research/Board3V3.md)) | `CPU_6MHZ`, `W65C22_VIA`, `USB_FT245`, `HOPPER_V3` | The flash (HF3) | FT245R USB FIFO | 16K: fixed 6,203 bytes + bank 2,605 | 1,983 bytes |
 
 `AssemblerOptions.HopperSbcDefinesFor(board, clock)` gives each board's symbols. One source
 tree serves both: `UART_16C550` makes `BIOS.asm` define `CFDISK` and pick the v2 units; the
@@ -67,7 +67,7 @@ The reset code runs `CLD`, sets the stack and points `ZP.BIOSDISPATCH` at the di
 2. resets the serial port and the receive buffer: v1 the ACIA (57600 baud, 8-N-1, receive
    interrupt); v2 the 16550 (divisor 1 = 115200 baud, 8-N-1, FIFOs, automatic RTS/CTS,
    receive interrupt); v3 the FT245R's receive interrupt;
-3. starts VIA timer 1 in free-run mode (1 ms: 8000 cycles at 8 MHz, 14000 at 14 MHz) and clears the ticks;
+3. starts VIA timer 1 in free-run mode (1 ms: 8000 cycles at 8 MHz, 14000 at 14 MHz, 6000 at 6 MHz on v3) and clears the ticks;
 4. probes RAM (`0xC000`, then `0x8000`) to find the top: `0xE000`, `0xC000` or `0x8000` (always `0xE000` on v2);
 5. makes the heap (`0x0B00` to the top of RAM);
 6. v1: looks for the EEPROM and reads its FAT; v2: looks for the card (the board has no card

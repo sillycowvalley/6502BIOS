@@ -65,12 +65,12 @@ public class TwoBoardsTests
     [Fact]
     public void TheV3BoardHasItsDefinesAndSession()
     {
-        Assert.Equal(new[] { "CPU_8MHZ", "W65C22_VIA", "USB_FT245", "HOPPER_V3" }, new AppSettings { Board = BoardModel.V3 }.BoardDefines);
+        Assert.Equal(new[] { "CPU_6MHZ", "W65C22_VIA", "USB_FT245", "HOPPER_V3" }, new AppSettings { Board = BoardModel.V3 }.BoardDefines);
         var back = AppSettings.FromJson(new AppSettings { Board = BoardModel.V3 }.ToJson());
         Assert.Equal(BoardModel.V3, back.Board);
         using var v3 = new EmulatorSession(BoardModel.V3);
         Assert.Equal("Hopper 6502 SBC v3", v3.BoardName);
-        Assert.Equal(8_000_000, v3.ClockHz);
+        Assert.Equal(6_000_000, v3.ClockHz);
         Assert.False(v3.HasCard);                                    // no CompactFlash: the files are in the flash
         Assert.True(v3.HasFlash);
         Assert.False(v3.HasEeprom);

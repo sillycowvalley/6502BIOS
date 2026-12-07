@@ -1,7 +1,7 @@
 namespace Hopper6502.Emu;
 
 /// <summary>
-/// The Hopper 6502 SBC v3, 3.3 V (Docs/Research/Board3V3.md, Boards/HopperSBCv3): a W65C02S at 8 MHz, a 512K RAM, a
+/// The Hopper 6502 SBC v3, 3.3 V (Docs/Research/Board3V3.md, Boards/HopperSBCv3): a W65C02S at 6 MHz, a 512K RAM, a
 /// 512K flash (SST39VF040) that holds the BIOS and the file system, and in zero page the expansion
 /// select (0xE0-0xE7, /EXP to the 2x8 expansion header), an FT245R USB FIFO (0xE8 data, 0xE9
 /// status and control, mirrored to 0xEF; <see cref="Ft245Fifo"/>), a W65C22S VIA (0xF0-0xFF) and the bank register (0xDF).
@@ -24,7 +24,7 @@ namespace Hopper6502.Emu;
 /// button resets the CPU, the VIA, the bank register and the FIFO's interrupt enable; the FIFO
 /// keeps its bytes (USB powers it); a power cycle empties it.</item>
 /// <item>Wait states per bus cycle (dummy cycles included): an expansion, FIFO or VIA access or a
-/// flash read waits W - 1 cycles (<see cref="Counts"/>): at 8 MHz the counter always sees the cycle's
+/// flash read waits W - 1 cycles (<see cref="Counts"/>): at 6 MHz the counter always sees the cycle's
 /// first PHI2 rise. A slow cycle right after another waits W: the rise that ends one count clears
 /// it, so the next starts a rise late. Flash writes, RAM and the bank register have none.</item>
 /// </list>
@@ -59,8 +59,8 @@ public sealed class HopperSbcV3 : HopperBoard
     /// <summary>The RAM's size (an IS61WV5128).</summary>
     public const int RamSize = 0x80000;
 
-    /// <summary>The CPU clock (8 MHz: the W65C02S's rating at 3.3 V).</summary>
-    public const long ClockHzRated = 8_000_000;
+    /// <summary>The CPU clock (6 MHz: under the W65C02S's 8 MHz rating at 3.3 V, for margin).</summary>
+    public const long ClockHzRated = 6_000_000;
 
     /// <summary>The speed the IDE's terminal is said to run at (the FIFO has no baud rate: USB sets the pace).</summary>
     public const int BaudRate = 115200;
@@ -71,7 +71,7 @@ public sealed class HopperSbcV3 : HopperBoard
     private readonly byte[] ram = new byte[RamSize];
     private bool lastCycleSlow;
 
-    /// <summary>A v3 board (the clock is for tests; the board runs at 8 MHz).</summary>
+    /// <summary>A v3 board (the clock is for tests; the board runs at 6 MHz).</summary>
     public HopperSbcV3(long clockHz = ClockHzRated)
         : base(clockHz, new Ft245Fifo((int)(clockHz / 100_000)))
     {

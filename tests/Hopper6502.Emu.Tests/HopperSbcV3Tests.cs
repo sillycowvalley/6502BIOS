@@ -18,7 +18,7 @@ public class HopperSbcV3Tests
         return rom;
     }
 
-    private static HopperSbcV3 Boot(byte[] code, long clockHz = 8_000_000, ushort irq = 0xE000)
+    private static HopperSbcV3 Boot(byte[] code, long clockHz = HopperSbcV3.ClockHzRated, ushort irq = 0xE000)
     {
         var sbc = new HopperSbcV3(clockHz);
         sbc.LoadRom(Rom(code, irq), 0xE000);
@@ -33,7 +33,7 @@ public class HopperSbcV3Tests
         Assert.Equal(BoardModel.V3, sbc.Model);
         Assert.Equal("Hopper 6502 SBC v3", sbc.Name);
         Assert.Equal(0xE000, sbc.RomStart);
-        Assert.Equal(8_000_000, sbc.ClockHz);
+        Assert.Equal(6_000_000, sbc.ClockHz);
         Assert.Equal(new WaitCounts(5, 2, 2, 2), sbc.Counts);
         Assert.Equal("Hopper 6502 SBC v1", new HopperSbc().Name);
     }
@@ -172,7 +172,7 @@ public class HopperSbcV3Tests
         sbc.Step();
         Assert.Equal(8, sbc.WaitCycles - waits);
         Assert.Equal(14, sbc.Cycles - start);
-        Assert.Equal(TimeSpan.FromSeconds(sbc.Cycles / 8e6), sbc.ElapsedTime);
+        Assert.Equal(TimeSpan.FromSeconds(sbc.Cycles / 6e6), sbc.ElapsedTime);
     }
 
     [Fact]

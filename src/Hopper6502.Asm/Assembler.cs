@@ -13,10 +13,10 @@ public sealed class AssemblerOptions
     public static readonly string[] HopperSbcV2Defines = { "CPU_14MHZ", "W65C22_VIA", "UART_16C550" };
 
     /// <summary>
-    /// The symbols for the Hopper 6502 SBC v3: 3.3 V, 8 MHz, 512K RAM banked, 512K flash, the
-    /// UART on a 7.3728 MHz crystal (Docs/Research/Board3V3.md). <c>HOPPER_V3</c> marks what differs from v2.
+    /// The symbols for the Hopper 6502 SBC v3: 3.3 V, 6 MHz, 512K RAM banked, 512K flash, the
+    /// FT245R USB FIFO (Docs/Research/Board3V3.md). <c>HOPPER_V3</c> marks what differs from v2.
     /// </summary>
-    public static readonly string[] HopperSbcV3Defines = { "CPU_8MHZ", "W65C22_VIA", "USB_FT245", "HOPPER_V3" };
+    public static readonly string[] HopperSbcV3Defines = { "CPU_6MHZ", "W65C22_VIA", "USB_FT245", "HOPPER_V3" };
 
     /// <summary>
     /// The original Hopper BIOS's symbol for I/O in zero page. Every Hopper 6502 SBC has its I/O in
@@ -41,7 +41,7 @@ public sealed class AssemblerOptions
     /// <summary>
     /// The symbols for a board: version 1 (today's board, 8 MHz) gives <see cref="HopperSbcDefines"/>;
     /// version 2 gives <see cref="HopperSbcV2Defines"/>, with <c>CPU_8MHZ</c> instead of <c>CPU_14MHZ</c>
-    /// at the 8 MHz bring-up clock; version 3 gives <see cref="HopperSbcV3Defines"/> (its clock is 8 MHz).
+    /// at the 8 MHz bring-up clock; version 3 gives <see cref="HopperSbcV3Defines"/> (its clock is 6 MHz).
     /// </summary>
     public static string[] HopperSbcDefinesFor(int boardVersion, long clockHz = 14_000_000)
     {

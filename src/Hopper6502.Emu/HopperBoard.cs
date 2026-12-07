@@ -30,7 +30,7 @@ public enum BoardModel
     /// <summary>The next board: 14 MHz (8 for bring-up), TL16C550C UART, CompactFlash (<see cref="HopperSbcV2"/>).</summary>
     V2,
 
-    /// <summary>The 3.3 V board: 8 MHz, 512K RAM banked, 512K flash, CompactFlash (<see cref="HopperSbcV3"/>).</summary>
+    /// <summary>The 3.3 V board: 6 MHz, 512K RAM banked, 512K flash, USB FIFO (<see cref="HopperSbcV3"/>).</summary>
     V3,
 }
 

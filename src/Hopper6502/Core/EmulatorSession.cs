@@ -44,7 +44,7 @@ public sealed class EmulatorSession : IDisposable
     /// <summary>
     /// A new machine, held in reset until loaded and started: v1 with 32, 48 or 56 KB of RAM at 8 MHz,
     /// or v2 at <paramref name="clockHz"/> (14 MHz when 0) with a blank 32 MB card and the FAST jumper
-    /// fitted or open; or v3 (3.3 V, 8 MHz) with an erased flash.
+    /// fitted or open; or v3 (3.3 V, 6 MHz) with an erased flash.
     /// </summary>
     public EmulatorSession(BoardModel model, int ramKilobytes = 32, long clockHz = 0, bool fastJumper = true)
     {
@@ -60,7 +60,7 @@ public sealed class EmulatorSession : IDisposable
         clock.Start();
     }
 
-    /// <summary>The CPU clock the board runs at in real time (8 MHz on v1; 14 or 8 MHz on v2).</summary>
+    /// <summary>The CPU clock the board runs at in real time (8 MHz on v1; 14 or 8 MHz on v2; 6 MHz on v3).</summary>
     public long ClockHz => board.ClockHz;
 
     /// <summary>Which board this is.</summary>

@@ -808,7 +808,7 @@ public partial class MainWindow
         foreach (var item in new[] { RamAutoMenu, Ram32Menu, Ram48Menu, Ram56Menu }) item.IsEnabled = Settings.Board == BoardModel.V1;
         // what runs now, else what will run next
         var model = session?.Model ?? Settings.Board;
-        long clock = session?.ClockHz ?? (model == BoardModel.V2 ? Settings.V2ClockHz : 8_000_000);
+        long clock = session?.ClockHz ?? (model == BoardModel.V2 ? Settings.V2ClockHz : model == BoardModel.V3 ? HopperSbcV3.ClockHzRated : 8_000_000);
         bool fast = session?.Model == BoardModel.V2 ? session.FastJumper : Settings.V2FastJumperFitted;
         string jumper = model == BoardModel.V2 && clock < HopperSbcV2.FastClockHz ? (fast ? ", FAST fitted" : ", FAST open") : "";
         BoardModelText.Text = $"{HopperBoard.NameOf(model)}, {clock / 1_000_000} MHz{jumper}";
@@ -1242,7 +1242,7 @@ public partial class MainWindow
             return;
         }
         var cpu = session.Snapshot();
-        RegistersText.Text = RegistersDescription(cpu);
+        RegistersText.Text = RegistersDescription(cpu, session?.ClockHz ?? 8_000_000);
         if (debugMap != null)
             CallStackList.ItemsSource = session.CallStack(debugMap).Select(f => new StackItem(f)).ToList();
         MemoryText.Text = HexDump(memoryAddress, 256);
@@ -1250,7 +1250,7 @@ public partial class MainWindow
     }
 
     /// <summary>The registers and flags as text (flags set in capitals).</summary>
-    internal static string RegistersDescription(CpuSnapshot c)
+    internal static string RegistersDescription(CpuSnapshot c, long clockHz = 8_000_000)
     {
         const string names = "NV-BDIZC";
         var flags = new StringBuilder();
@@ -1269,7 +1269,7 @@ public partial class MainWindow
         sb.AppendLine($"    {flags}");
         sb.AppendLine();
         sb.AppendLine($"Cycles {c.Cycles:N0}");
-        sb.Append($"Time   {c.Cycles / 8_000_000.0:0.000} s");
+        sb.Append($"Time   {c.Cycles / (double)clockHz:0.000} s");
         if (c.Stopped) sb.Append("\nSTOPPED (STP)");
         else if (c.Waiting) sb.Append("\nWAITING (WAI)");
         return sb.ToString();

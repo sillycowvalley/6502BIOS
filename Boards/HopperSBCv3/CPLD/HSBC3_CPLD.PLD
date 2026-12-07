@@ -1,7 +1,7 @@
 Name     HSBC3_CPLD;
 PartNo   HSBC3-1;
 Date     2026-12-07;
-Revision D;
+Revision E;
 Designer Hopper SBC v3;
 Company  Hopper 6502;
 Assembly Hopper SBC v3, 3.3 V (Docs/Research/Board3V3.md);
@@ -9,7 +9,7 @@ Location U5;
 Device   f1504isptqfp100;
 
 /*  The glue logic of the Hopper SBC v3 (3.3 V) in one ATF1504ASV-15 (TQFP-100),
- *  at 8 MHz.  The v2 GALs' decode, wait counter and strobes (Boards/HopperSBCv2/GAL), with
+ *  at 6 MHz.  The v2 GALs' decode, wait counter and strobes (Boards/HopperSBCv2/GAL), with
  *  the CompactFlash's place (0xE0-0xE7) given to the expansion select, plus:
  *
  *  BANKING.  An 8K window at 0xC000-0xDFFF shows the page a 7-bit bank
@@ -42,16 +42,16 @@ Device   f1504isptqfp100;
  *  from D0 (a latch like the bank register's, cleared by /RES).
  *  /IRQ = the VIA's IRQB, or RXF# low with the enable set.  One wait (the
  *  VIA's count).  RD# is low from the first counted PHI2 rise to the
- *  completing PHI2 fall (about 180 ns; T1 50 ns min, data T3 50 ns max); it
+ *  completing PHI2 fall (about 250 ns; T1 50 ns min, data T3 50 ns max); it
  *  must not stay low until the address moves, or a passing decode of 0xE8
- *  pops a byte.  WR is high for the stalled cycle's PHI2 low (62.5 ns; T7
+ *  pops a byte.  WR is high for the stalled cycle's PHI2 low (83 ns; T7
  *  50 min) and falls at the next PHI2 rise, so nothing re-arms it at that
  *  rise; the CPU drives the write data through the stall (T10 +120 ns in
  *  TTLSim).
  *
- *  WAIT COUNTS (8 MHz; the v2 GAL 2 counts with FAST open).  The address is
+ *  WAIT COUNTS (6 MHz; the v2 GAL 2 counts with FAST open).  The address is
  *  valid 40 ns after PHI2 falls; with tSU 11 ns the counter always sees the
- *  first rise (62.5 ns), so W - 1 waits, fixed:
+ *  first rise (83 ns), so W - 1 waits, fixed:
  *      expansion 4, FIFO 1, VIA 1, flash reads 1 (writes 0)
  *
  *  THE BANK REGISTER is seven D latches, open while PHI2 is high during a
@@ -132,6 +132,7 @@ PINNODE = Q0;
 PINNODE = Q1;
 PINNODE = Q2;
 PINNODE = PHI2D;
+PINNODE = VSEL;
 PINNODE = BANK0;
 PINNODE = BANK1;
 PINNODE = BANK2;
@@ -272,8 +273,11 @@ FWR = fdat & !RWB & Q2 & !Q1 & Q0 & !PHI2;   /* the stalled cycle's PHI2 low; fa
 
 FLOE = frd & !Q2 # frd & Q1 # frd & Q0 # frd & PHI2;
 
-VIACS = via & Q2 & !Q1 & Q0
-      # via & Q2 & !Q1 & PHI2D
-      # via & Q2 & !Q1 & PHI2;
+/* /VIACS is a register clocked on PHI2's fall: on at the stalled cycle's fall (count 1),
+   off at the completing fall (count 2), so it never changes while PHI2 is high */
+VSEL.d  = via & Q2 & !Q1 & Q0;
+VSEL.ck = !PHI2;
+VSEL.ar = !RES_N;
+VIACS   = VSEL;          /* one array pass more: the VIA wants the select 10 ns past the fall */
 
 IRQ = VIAIRQ # RXF & FEN;

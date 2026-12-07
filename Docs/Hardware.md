@@ -198,7 +198,7 @@ data pins are not connected. There is no fuse on the socket's input.
 
 # Hopper 6502 SBC v3
 
-The board after v2: **3.3 V, 8 MHz, all SMD, assembled by JLCPCB**, decided in
+The board after v2: **3.3 V, 6 MHz, all SMD, assembled by JLCPCB**, decided in
 [Board3V3.md](Research/Board3V3.md) (the parts, the timing at 3.3 V, the banking and the two glue
 designs). It keeps v2's BIOS copy; its serial port is an **FT245RL USB FIFO** (no UART), and it has **no CompactFlash**: the files live in the
 flash (HF3), and `0xE0`-`0xE7` is an expansion select on a 2 x 8 header. v2 itself is unchanged.
@@ -209,7 +209,7 @@ included, and the BIOS built with `USB_FT245` and `HOPPER_V3` runs on it.
 
 | Part | Function | Notes |
 |------|----------|-------|
-| W65C02S6TPLG-14 (PLCC-44) | CPU | 8 MHz: WDC's rating at 3.3 V. |
+| W65C02S6TPLG-14 (PLCC-44) | CPU | Run at 6 MHz (WDC rates it 8 MHz at 3.3 V). |
 | IS61WV5128EDBLL-10 (512K, 10 ns, TSOP-II-44) | SRAM | 64K at a time; an 8K window at `0xC000` banks the rest. No wait states. |
 | SST39VF040-70 (512K flash, PLCC-32 in a socket) | ROM and disk | The BIOS at its `0x0C000`-`0x0FFFF` (the fixed 8K read at `0xE000` at reset and copied to RAM, the bank copied to RAM page 9); the files everywhere else (480K, [FileSystem.md](FileSystem.md#v3-flash)). The BIOS can rewrite it. The socket is for the first program (a TL866) and for recovery. |
 | ATF1504ASV-15 (CPLD, TQFP-100), or about 15 74LVC chips | Glue | Decode, bank register, strobes, wait states (RDY) and the combined IRQ. Two designs; the CPLD is programmed on the board through JTAG. |
@@ -218,7 +218,7 @@ included, and the BIOS built with `USB_FT245` and `HOPPER_V3` runs on it.
 | 2 x 8 header | Expansion | D0-D7, A0-A2, `/EXP`, `/IORD`, `/IOWR`, 3.3 V, GND ([Board3V3.md](Research/Board3V3.md#the-expansion-header-2-x-8)). |
 | DS1818R-10 (SOT-23) | Reset supervisor | 3.3 V; also resets the bank register. |
 | AMS1117-3.3 (SOT-223) | Regulator | 3.3 V from the USB 5 V. |
-| 8 MHz 3.3 V oscillator (3225) | Clock | Soldered. |
+| 6 MHz 3.3 V oscillator (3225) | Clock | Soldered. |
 
 No 24AA512 and no card: the file system is in the flash. The I2C header stays (RTC, OLED; both
 run at 3.3 V).
@@ -248,8 +248,8 @@ glue blocks writes to it. It then copies its bank (flash `0x0C000`-`0x0DFFF`) in
 
 ## Clock and wait states
 
-An 8 MHz oscillator, soldered. A 2 x 20 header carries the whole CPU bus and the wait-state
-strobes for monitoring. The glue holds RDY low for slow devices; at 8 MHz its counter always sees a
+A 6 MHz oscillator, soldered. A 2 x 20 header carries the whole CPU bus and the wait-state
+strobes for monitoring. The glue holds RDY low for slow devices; at 6 MHz its counter always sees a
 slow cycle's first PHI2 rise, so the counts are fixed (one more for a slow cycle right after
 another):
 
@@ -261,7 +261,7 @@ another):
 | VIA | 1 |
 | Flash (reads) | 1 |
 
-A v3 BIOS is built with `CPU_8MHZ`, `W65C22_VIA`, `USB_FT245` and `HOPPER_V3`.
+A v3 BIOS is built with `CPU_6MHZ`, `W65C22_VIA`, `USB_FT245` and `HOPPER_V3`.
 
 ## Serial port
 
