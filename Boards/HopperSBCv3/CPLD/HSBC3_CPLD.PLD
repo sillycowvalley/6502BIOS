@@ -132,6 +132,7 @@ PINNODE = Q0;
 PINNODE = Q1;
 PINNODE = Q2;
 PINNODE = PHI2D;
+PINNODE = VSEL;
 PINNODE = BANK0;
 PINNODE = BANK1;
 PINNODE = BANK2;
@@ -274,8 +275,9 @@ FLOE = frd & !Q2 # frd & Q1 # frd & Q0 # frd & PHI2;
 
 /* /VIACS is a register clocked on PHI2's fall: on at the stalled cycle's fall (count 1),
    off at the completing fall (count 2), so it never changes while PHI2 is high */
-VIACS.d  = via & Q2 & !Q1 & Q0;
-VIACS.ck = !PHI2;
-VIACS.ar = !RES_N;
+VSEL.d  = via & Q2 & !Q1 & Q0;
+VSEL.ck = !PHI2;
+VSEL.ar = !RES_N;
+VIACS   = VSEL;          /* one array pass more: the VIA wants the select 10 ns past the fall */
 
 IRQ = VIAIRQ # RXF & FEN;

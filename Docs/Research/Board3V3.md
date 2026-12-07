@@ -344,16 +344,13 @@ v3 is its own board everywhere; v1 and v2 are unchanged.
 2. **ATF1502ASV stock** is 0 at LCSC; the ATF1504ASV-15 has the same pins and runs the same file.
 3. **TL866II and the SST39VF040** in PLCC-32: not confirmed in XGPro's device list.
 4. **Live stock** for every line, and a 6 MHz 3.3 V oscillator in 3225 to pick at LCSC (the 8 MHz one was C1669936).
-5. **VIA select in PHI2 high.** On the first stalled cycle `/VIACS` comes up while PHI2 is
-   high (30 times in the CPLD run, 1,651 in the 74LVC run). TTLSim ignores that phase; a real
-   W65C22 might treat it as an access and clear an interrupt flag on a read. Not yet fixed.
-6. **The 74LVC board's counter.** No 74LVC161 is stocked; the CD74AC161 (21 ns at 3.3 V) leaves
-   RDY 1.8 ns of set-up and gives flash reads 2 waits instead of 1.
-7. **The 74LVC board's FIFO reads fail in TTLSim:** RD# pulses of 46.5 ns (T1 50) back to back,
-   and reads with no byte waiting, so typed input is lost. Not yet traced.
-8. **TTLSim model faults** (reported to the TTLSim maintainers, not patched here): the CPLD model
+5. **The 74LVC board's counter.** No 74LVC161 is stocked; the CD74AC161 is 21 ns at 3.3 V. At
+   6 MHz that still leaves RDY 22.6 ns of set-up and flash reads keep their 1 wait.
+6. **Faster waits.** At 6 MHz the VIA and flash reads would fit in 0 waits. They stay at 1 (one
+   emulator, clean selects); dropping them is a later speed choice.
+7. **TTLSim model faults** (being fixed in TTLSim, not patched here): the CPLD model
    makes zero-width output pulses as address bits change in one instant, the flash model drives
-   D for a zero-width select, and the CPU counts that as data moving (the 0 ns above); ATF1504AS
+   D for a zero-width select, and the CPU counts that as data moving (the CPLD RAM figure above); ATF1504AS
    pad 100 collides with its feedback nets (A9 reads as PA13), so the capture runs with a local
    fix; TTL020 wrongly says the ATF1504AS and the 10-pin header have no model; the AMS1117 on
    the VCC rail stops the build (TTL004); set-up and hold checks use 5 V rows on a 3.3 V board.
