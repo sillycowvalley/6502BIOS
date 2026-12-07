@@ -218,7 +218,7 @@ included, and the BIOS built with `USB_FT245` and `HOPPER_V3` runs on it.
 | 2 x 8 header | Expansion | D0-D7, A0-A2, `/EXP`, `/IORD`, `/IOWR`, 3.3 V, GND ([Board3V3.md](Research/Board3V3.md#the-expansion-header-2-x-8)). |
 | DS1818R-10 (SOT-23) | Reset supervisor | 3.3 V; also resets the bank register. |
 | AMS1117-3.3 (SOT-223) | Regulator | 3.3 V from the USB 5 V. |
-| 6 MHz 3.3 V oscillator (3225) | Clock | Soldered. |
+| YXC OT32256MJBA4SL, 6 MHz 3.3 V oscillator (3225, LCSC C2831399) | Clock | Soldered. |
 
 No 24AA512 and no card: the file system is in the flash. The I2C header stays (RTC, OLED; both
 run at 3.3 V).
