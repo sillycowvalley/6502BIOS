@@ -245,9 +245,14 @@ The gate-by-gate wiring is made in the TTLSim capture; this is what each part do
 
 **Wait counter and strobes**
 
-A 74LVC161 counts PHI2 rises (Q = the rises counted so far). It is held clear while `/SLOW` is
-high, and loads 0 at the rise where DONE is true, so a slow cycle right after another starts a
-rise late (one more wait), as in Design 1.
+A 74LVC161 counts PHI2 rises (Q = the rises counted so far). It is cleared while `/SLOW` is high
+**and PHI2 is high**: its `/CLR` is a 74LVC00 NAND of `/IOBLK` and `/FRDP`, where `/FRDP` is
+`/FRDA` AND PHI2 (the 74LV21's second gate, its other two inputs tied high). It loads 0 at the
+rise where DONE is true. So the clear never acts while PHI2 is low, when the next cycle's address
+and decode are settling. A slow cycle right after another always finds DONE at its first rise and
+loads 0: one more wait, as in Design 1. Without the PHI2 gate, a decode glitch or the next
+cycle's late `/SLOW` could clear the counter just before that rise, and `/LD` then changed inside
+its set-up time, so the wait came out 1 or 2 depending on the race.
 
 | Signal | Equation |
 |--------|----------|
@@ -260,7 +265,7 @@ rise late (one more wait), as in Design 1.
 | `/VIACS` | The 74LVC74 above: on from the stalled cycle's PHI2 fall to the completing fall, never changing while PHI2 is high |
 | `/FLOE` | flash read, and not (DONE and PHI2 low) |
 
-That gives the same waits as Design 1: expansion 4, FIFO 1, VIA 1, flash reads 1.
+That gives the same waits as Design 1: expansion 4, FIFO 1, VIA 1, flash reads 1, and one more for a slow cycle right after another (both boards, as captured: isolated 1, back-to-back 2 for FIFO, VIA and flash).
 
 ## TTLSim captures
 
@@ -297,9 +302,9 @@ package and LCSC number first, and that check passes on both captures. The rest 
 |---|---|---|
 | Build | 0 errors | 0 errors |
 | Banner and `MEM` | full | full |
-| PHI2 cycles, reset to the prompt | 744,546 | 744,543 |
+| PHI2 cycles, reset to the prompt | 744,546 | 744,546 |
 | The emulator, same flash | 744,533 | 744,533 |
-| SIM001 / SIM002 / SIM003 | 0 / 0 / 0 | 0 / 0 / 3 (all false: open issue 7) |
+| SIM001 / SIM002 / SIM003 | 0 / 0 / 0 | 0 / 0 / 0 |
 
 **The read cycle** (6 MHz: 167 ns a cycle, PHI2 high 83 ns; from the PHI2 fall that starts the
 cycle; the CPU samples at the fall that ends it and needs tDSR 15 ns before it):
@@ -326,6 +331,7 @@ The tightest read on both boards is the VIA (+43.3 ns, set by its own data delay
 |---|---:|---:|
 | RAM write: data set-up / hold / `/WE` width | +50.7 / +45 / +75.3 | +41.6 / +5.7 / +75.3 |
 | RDY set-up (tPCS) | +47.3 | +22.6 |
+| Wait counter `/LD` set-up | (in the CPLD) | +14.1 |
 | Bank register hold at PHI2's fall | +46 (CPLD latch) | +0.9 ('273) |
 | FT245 WR width T7 / data set-up T9 / hold T10 | +33.3 / +121.7 / +78.3 | +33.3 / +123.2 / +76.8 |
 | FT245 RD# width T1 | +206 | +205 |
@@ -379,7 +385,3 @@ v3 is its own board everywhere; v1 and v2 are unchanged.
    6 MHz that still leaves RDY 22.6 ns of set-up and flash reads keep their 1 wait.
 6. **Faster waits.** At 6 MHz the VIA and flash reads would fit in 0 waits. They stay at 1 (one
    emulator, clean selects); dropping them is a later speed choice.
-7. **A false TTLSim warning on the 74LVC board:** 3 set-up warnings (-6.8 ns) on the CD74AC161's `/LD`.
-   Each comes when the counter's clear is already on (the slow cycle has ended), so `/DONE` drops
-   just before a PHI2 rise; the clear overrides the load at that rise. TTLSim's check does not yet
-   allow for the clear.

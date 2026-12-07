@@ -12342,7 +12342,7 @@
       {
         "type": "netlabel",
         "id": "4dce5c809c724d739b268f2da8098839",
-        "label": "/FRDA",
+        "label": "/FRDP",
         "position": {
           "x": 311,
           "y": 33
@@ -18004,6 +18004,87 @@
         "startBit": null,
         "mirrored": null,
         "color": null,
+        "fontSize": null,
+        "textColor": null,
+        "program": null,
+        "pinMap": null
+      },
+      {
+        "type": "netlabel",
+        "id": "2380598316674dc88d672a981282d751",
+        "label": "/FRDP",
+        "position": {
+          "x": 381,
+          "y": 223
+        },
+        "rotation": 0,
+        "layer": 0,
+        "frequencyHz": null,
+        "dutyCycle": null,
+        "startHigh": null,
+        "designator": null,
+        "width": 1,
+        "height": null,
+        "filled": null,
+        "fillColor": null,
+        "borderColor": null,
+        "startBit": 0,
+        "mirrored": false,
+        "color": "Yellow",
+        "fontSize": null,
+        "textColor": null,
+        "program": null,
+        "pinMap": null
+      },
+      {
+        "type": "netlabel",
+        "id": "acc4398b1e754864b3c841bbbcc24eb4",
+        "label": "/FRDA",
+        "position": {
+          "x": 381,
+          "y": 221
+        },
+        "rotation": 0,
+        "layer": 0,
+        "frequencyHz": null,
+        "dutyCycle": null,
+        "startHigh": null,
+        "designator": null,
+        "width": 1,
+        "height": null,
+        "filled": null,
+        "fillColor": null,
+        "borderColor": null,
+        "startBit": 0,
+        "mirrored": false,
+        "color": "Yellow",
+        "fontSize": null,
+        "textColor": null,
+        "program": null,
+        "pinMap": null
+      },
+      {
+        "type": "netlabel",
+        "id": "83a39c38a2cb4ef388a593c2ca3edd4a",
+        "label": "PHI2",
+        "position": {
+          "x": 381,
+          "y": 219
+        },
+        "rotation": 0,
+        "layer": 0,
+        "frequencyHz": null,
+        "dutyCycle": null,
+        "startHigh": null,
+        "designator": null,
+        "width": 1,
+        "height": null,
+        "filled": null,
+        "fillColor": null,
+        "borderColor": null,
+        "startBit": 0,
+        "mirrored": false,
+        "color": "Yellow",
         "fontSize": null,
         "textColor": null,
         "program": null,
@@ -26860,62 +26941,6 @@
         "color": "Yellow"
       },
       {
-        "id": "17357386a22d4d51a7a19bf730cffb1d",
-        "a": {
-          "itemId": "7638c223cc7c402c821954b4ecc21413",
-          "pinNumber": 9,
-          "external": false
-        },
-        "b": {
-          "itemId": "44398b7f7af04168972dd91eb0c1a65d",
-          "pinNumber": 0,
-          "external": false
-        },
-        "color": "Navy"
-      },
-      {
-        "id": "a5dc0447904b4c3796cb9bbf46d8dca9",
-        "a": {
-          "itemId": "7638c223cc7c402c821954b4ecc21413",
-          "pinNumber": 10,
-          "external": false
-        },
-        "b": {
-          "itemId": "44398b7f7af04168972dd91eb0c1a65d",
-          "pinNumber": 0,
-          "external": false
-        },
-        "color": "Navy"
-      },
-      {
-        "id": "0ce62d7f28be4b0c95c5ffa10b9127ff",
-        "a": {
-          "itemId": "7638c223cc7c402c821954b4ecc21413",
-          "pinNumber": 12,
-          "external": false
-        },
-        "b": {
-          "itemId": "44398b7f7af04168972dd91eb0c1a65d",
-          "pinNumber": 0,
-          "external": false
-        },
-        "color": "Navy"
-      },
-      {
-        "id": "d992fbeb634c4350a23172030a36ec9b",
-        "a": {
-          "itemId": "7638c223cc7c402c821954b4ecc21413",
-          "pinNumber": 13,
-          "external": false
-        },
-        "b": {
-          "itemId": "44398b7f7af04168972dd91eb0c1a65d",
-          "pinNumber": 0,
-          "external": false
-        },
-        "color": "Navy"
-      },
-      {
         "id": "e1209737864240c08a884caa1e1537f4",
         "a": {
           "itemId": "15ff9f0d5651433aba2f8954e61f913c",
@@ -27110,6 +27135,76 @@
           "external": false
         },
         "color": "Navy"
+      },
+      {
+        "id": "94f15c39d41d4f38a1b09e86f08df321",
+        "a": {
+          "itemId": "7638c223cc7c402c821954b4ecc21413",
+          "pinNumber": 8,
+          "external": false
+        },
+        "b": {
+          "itemId": "2380598316674dc88d672a981282d751",
+          "pinNumber": 1,
+          "external": false
+        },
+        "color": "Yellow"
+      },
+      {
+        "id": "b8a92224414244e082dfcfba346b6d93",
+        "a": {
+          "itemId": "7638c223cc7c402c821954b4ecc21413",
+          "pinNumber": 9,
+          "external": false
+        },
+        "b": {
+          "itemId": "acc4398b1e754864b3c841bbbcc24eb4",
+          "pinNumber": 1,
+          "external": false
+        },
+        "color": "Yellow"
+      },
+      {
+        "id": "2ff5b94569cb45179874b1417174624e",
+        "a": {
+          "itemId": "7638c223cc7c402c821954b4ecc21413",
+          "pinNumber": 10,
+          "external": false
+        },
+        "b": {
+          "itemId": "83a39c38a2cb4ef388a593c2ca3edd4a",
+          "pinNumber": 1,
+          "external": false
+        },
+        "color": "Yellow"
+      },
+      {
+        "id": "e05e4a572c974366957e6dc50033ae14",
+        "a": {
+          "itemId": "7638c223cc7c402c821954b4ecc21413",
+          "pinNumber": 12,
+          "external": false
+        },
+        "b": {
+          "itemId": "28f7caa9f7254197ace3ac030f31bf11",
+          "pinNumber": 0,
+          "external": false
+        },
+        "color": "Red"
+      },
+      {
+        "id": "dc58446e42294580b3e1e0eac6fdbc88",
+        "a": {
+          "itemId": "7638c223cc7c402c821954b4ecc21413",
+          "pinNumber": 13,
+          "external": false
+        },
+        "b": {
+          "itemId": "28f7caa9f7254197ace3ac030f31bf11",
+          "pinNumber": 0,
+          "external": false
+        },
+        "color": "Red"
       }
     ],
     "links": [],
