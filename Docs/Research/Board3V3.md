@@ -223,7 +223,7 @@ The gate-by-gate wiring is made in the TTLSim capture; this is what each part do
 
 | Chip | Does |
 |------|------|
-| 74LVC273 | D0-D6 in, D7 tied low; clocked by `NAND(PHI2, BK, write)`, which rises at the end of a write to `0xDF`; `/MR` = `/RES`. Outputs BANK0-BANK6 |
+| 74AHC273 | D0-D6 in, D7 tied low; clocked by `NAND(PHI2, BK, write)`, which rises at the end of a write to `0xDF`; `/MR` = `/RES`. Outputs BANK0-BANK6 |
 | 74LVC244 | BANK0-BANK6 and a low onto D0-D7 while `BK` and RWB are high (a read of `0xDF`) |
 | 74LVC74 | Half: the FIFO's interrupt enable (D = D0, clocked at the end of a write to `0xE9`, cleared by `/RES`). Half: `/VIACS` (D = not (VIA and Q0) from a 74LVC10 gate, clocked at PHI2's fall, cleared by `/RES`; `/Q` through one spare 74LVC00 gate for the VIA's 10 ns hold) |
 | 74LVC244 #2 | RXF# and TXE# (inverted by a 74LVC04), the enable and lows onto D7, D6, D0 and D1-D5 for a read of `0xE9` |
@@ -267,6 +267,27 @@ Both designs are captured in TTLSim at Supply 3.3 V, 6 MHz, with the v3 BIOS in 
 (`Boards/HopperSBCv3/HopperSBCv3_CPLD.ttlproj`, `HopperSBCv3_74LVC.ttlproj`). TTLSim takes every
 delay at its maximum. Run headless: reset, the banner, then `MEM` typed at the prompt. The
 layout is Michael's; design changes go into it in place (labels and parts), not by redrawing.
+
+**Packages (what JLC places).** Every SMD part in both captures has its package set and exports
+with its LCSC number:
+
+| Part | Package | LCSC |
+|---|---|---|
+| 74LVC glue (138, 04, 32, 00, 08, 10, 74, 157), 74LV21, CD74AC161 | SOIC-14 / SOIC-16 | each chip's own |
+| 74LVC244 x 2 | SOIC-20 wide | C507250 |
+| 74AHC273 | **TSSOP-20** (TTLSim has no LCSC number for a SOIC-20 one) | C554347 |
+| 74LVC1G332 | SOT-23-6 (its only package in TTLSim) | C51939612 |
+| 74LVC1G07 | **SOT-353** (SC-70-5; TTLSim offers no SOT-23-5 for it) | C19829628 |
+| IS61WV5128 RAM | TSOP-II-44 (its only package) | C1349067 |
+| SST39VF040 flash | the PLCC-32 socket JLC solders (the default); the flash is pushed in by hand | C72280 |
+| FT245RL | SSOP-28 (its only package) | C12633 |
+| AMS1117-3.3 | SOT-223 (its only package) | C6186 |
+| ATF1504ASV (CPLD board) | TQFP-100 | C1521110 |
+
+The CPU and VIA (PLCC-44) come by Global Sourcing and have no LCSC number. The headers and the
+USB-B socket are through-hole, fitted by hand. TTLSim's EasyEDA export checks every part's
+package and LCSC number first, and that check passes on both captures. The rest of the export
+(the `.epro2` itself) runs only on Windows, because TTLSim measures label text with GDI+.
 
 | | CPLD (rev E) | 74LVC |
 |---|---|---|
