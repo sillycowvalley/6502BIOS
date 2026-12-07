@@ -24,6 +24,7 @@ v3) already run it.
 | `HopperSBCv3_74LVC.ttlproj` | The board in TTLSim (Supply 3.3 V): 28 74LVC chips of glue (a CD74AC161 counter), the v3 BIOS in the flash |
 | `HopperSBCv3_74LVC.epro2` | The board, laid out and routed, EasyEDA Pro 4.1 |
 | `HopperSBCv3_74LVC.dsn`, `.ses`, `.rules` | Freerouting's input (TTLSim's `reggie16-layout dsn`), its session (the route) and its rules |
+| `HopperSBCv3_74LVC.zip`, `_BOM.csv`, `_CPL.csv` | The Gerbers and drill files (EasyEDA), the BOM and the pick-and-place file for JLCPCB; order with Add Edge Rails |
 | `HopperSBCv3_74LVC.board.json` | Its description: what TTLSim's `reggie16-layout pass` lays the export out from |
 
 ## Layout
@@ -44,7 +45,7 @@ Laid out by TTLSim's `reggie16-layout pass` from `HopperSBCv3_74LVC.board.json`,
 | **Checks** | `check` clean (labels, parts, holes, JLCPCB's SMD spacing, 2.5 mm from the edge but H1); the pass's records only (nets untouched, every other document byte for byte) |
 | **Routing load** | 7.96 m/dm2, signal only (the planes carry VCC and GND): spanning trees 14.5 m. Two layers would be 11.0 every net, over the guidelines' 6.5, so four layers; routed on Freerouting |
 | **Route** | 3,922 track segments, 624 vias, 15.0 m of track: signal at 0.254 mm on Top and Bottom; every SMD supply pin through a via, or a through-hole pad, to its plane |
-| **Routed checks** | every signal net joined by its own copper (146 of 146); nothing under 0.152 mm; no stacked via; copper 6.00 mm or more from an M3 hole's centre; nothing within 0.3 mm of the USB-C's two peg holes; the GND plane (Inner1) and the VCC plane (Inner2) each one piece, 95 % of the board; every VCC pin (99) on its plane, and every GND pin (128) but H1's two pin-4 pads and R10.2, which reach it through H1's through-hole shell pads (pin 7) on Top, a join TTLSim's `routed` does not yet count |
+| **Routed checks** | TTLSim's `routed`: clean. Every signal net joined by its own copper (146 of 146); nothing under 0.152 mm; no stacked via; copper 6.00 mm or more from an M3 hole's centre; nothing within 0.3 mm of the USB-C's two peg holes; the GND plane (Inner1) and the VCC plane (Inner2) each one piece, 95 % of the board, every GND pin (128) and VCC pin (99) on its plane |
 
 **Decoupling at the CPU.** The CPU socket carries VDD on two pads, 17.8 mm apart. Both share C11,
 at the east one: Michael's choice, routed as it is. The RAM's two VCC pads are served by C12 at the
