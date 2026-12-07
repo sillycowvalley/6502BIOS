@@ -298,6 +298,8 @@ with its LCSC number:
 | Regulator output (C8), 10 uF | 0805 | C15850 |
 | Bus header (H2), 2 x 20 straight male, 2.54 mm | through-hole | C19190512 |
 
+**Order the board with JLCPCB's edge rails** (Add Edge Rails: yes): the USB-C socket's face sits at the board's edge, closer than the 2.5 mm JLCPCB needs without rails.
+
 The CPU and VIA (PLCC-44) come by Global Sourcing and have no LCSC number. The other headers are
 through-hole, fitted by hand. TTLSim's EasyEDA export checks every part's
 package and LCSC number first, and that check passes on both captures. The rest of the export
