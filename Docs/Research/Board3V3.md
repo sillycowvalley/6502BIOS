@@ -274,16 +274,16 @@ layout is Michael's; design changes go into it in place (labels and parts), not 
 | Banner and `MEM` | full | full |
 | PHI2 cycles, reset to the prompt | 744,546 | 744,543 |
 | The emulator, same flash | 744,533 | 744,533 |
-| SIM001 / SIM002 / SIM003 | 0 / 0 / 0 | 0 / 0 / 0 |
+| SIM001 / SIM002 / SIM003 | 0 / 0 / 0 | 0 / 0 / 8,459 (all false: open issue 7) |
 
 **The read cycle** (6 MHz: 167 ns a cycle, PHI2 high 83 ns; from the PHI2 fall that starts the
 cycle; the CPU samples at the fall that ends it and needs tDSR 15 ns before it):
 
 | Device | Path | Hand | Capture |
 |---|---|---:|---:|
-| RAM, CPLD board | tADS 40 + CPLD tPD 15 + RAM tAA/tACE 10 = 65; needed by 152 | +87 | +26.7 (the flash artefact below) |
+| RAM, CPLD board | tADS 40 + CPLD tPD 15 + RAM tAA/tACE 10 = 65; needed by 152 | +87 | +76.7 |
 | RAM, 74LVC board | tADS 40 + 1G332 6 + '138 5.8 + '04 4.5 + LV21 12 + '04 4.5 + '10 5 + RAM 10 = 88 | +64 | +64.8 |
-| Bank register (`0xDF`), CPLD | tADS 40 + CPLD tPD 15 = 55 | +97 | +26.7 (as RAM) |
+| Bank register (`0xDF`), CPLD | driven from PHI2's rise (rev D): 83 + CPLD tPD 15 = 98 | +54 | +50.8 |
 | Bank register, 74LVC | tADS 40 + 1G332 6 + '138 5.8 + '04 4.5 + LV21 12 + '00 4.3 + '244 enable 7.6 = 80 | +72 | +70.6 |
 | Flash, 1 wait | tADS 40 + decode 15 + tACC 70 = 125; needed by 318 | +193 | +193.3 (CPLD), +189.6 (74LVC) |
 | VIA, 1 wait | data tCDR 25 after the stalled cycle's last PHI2 rise; 83 - 25 - 15 | +43 | +43.3 |
@@ -292,12 +292,7 @@ cycle; the CPU samples at the fall that ends it and needs tDSR 15 ns before it):
 The 74LVC board's RAM margin is smaller than the CPLD's because its chip select goes through six
 gates and the 74LV21 (12 ns; no 74LVC21 is stocked), against one CPLD array pass.
 
-The CPLD capture's RAM and bank-register figure is a TTLSim artefact, not the board. When the
-address changes, the CPLD model decodes one address bit at a time in the same instant, so `/FLCE`
-and `/FLOE` make a pulse of zero width. The flash model answers it 70 ns later (its access time)
-by driving D and letting go in the same instant, and the CPU's check counts that as the data
-moving. At 8 MHz that landed exactly on the PHI2 fall (0 ns); at 6 MHz it lands 41.7 ns before
-it. The real RAM data in the trace settles 65 ns after the cycle starts.
+The tightest read on both boards is the VIA (+43.3 ns, set by its own data delay).
 
 **Other margins**
 
@@ -358,9 +353,7 @@ v3 is its own board everywhere; v1 and v2 are unchanged.
    6 MHz that still leaves RDY 22.6 ns of set-up and flash reads keep their 1 wait.
 6. **Faster waits.** At 6 MHz the VIA and flash reads would fit in 0 waits. They stay at 1 (one
    emulator, clean selects); dropping them is a later speed choice.
-7. **TTLSim model faults** (being fixed in TTLSim, not patched here): the CPLD model
-   makes zero-width output pulses as address bits change in one instant, the flash model drives
-   D for a zero-width select, and the CPU counts that as data moving (the CPLD RAM figure above); ATF1504AS
-   pad 100 collides with its feedback nets (A9 reads as PA13), so the capture runs with a local
-   fix; TTL020 wrongly says the ATF1504AS and the 10-pin header have no model; the AMS1117 on
-   the VCC rail stops the build (TTL004); set-up and hold checks use 5 V rows on a 3.3 V board.
+7. **A false TTLSim warning on the 74LVC board:** 8,459 set-up warnings on the CD74AC161's `/LD`.
+   Each comes when the counter's clear is already on (the slow cycle has ended), so `/DONE` drops
+   just before a PHI2 rise; the clear overrides the load at that rise. TTLSim's check does not yet
+   allow for the clear.
