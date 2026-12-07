@@ -1,7 +1,7 @@
 Name     HSBC3_CPLD;
 PartNo   HSBC3-1;
 Date     2026-12-07;
-Revision C;
+Revision D;
 Designer Hopper SBC v3;
 Company  Hopper 6502;
 Assembly Hopper SBC v3, 3.3 V (Docs/Research/Board3V3.md);
@@ -41,12 +41,13 @@ Device   f1504isptqfp100;
  *  D0 = the receive interrupt enable, the rest 0; a write sets the enable
  *  from D0 (a latch like the bank register's, cleared by /RES).
  *  /IRQ = the VIA's IRQB, or RXF# low with the enable set.  One wait (the
- *  VIA's count).  RD# is low from the first counted PHI2 rise until the
- *  address leaves 0xE8 (about 190 ns; T1 50 ns min, data T3 50 ns max).  WR
- *  is high for the stalled cycle's PHI2 high (62.5 ns; T7 50 min) and falls
- *  with it: data set-up T9 20 ns is 22.5 ns plus the array delay; the hold
- *  (T10 0 ns) needs the CPU to keep driving write data while RDY stalls it
- *  (open issue: measured in TTLSim).
+ *  VIA's count).  RD# is low from the first counted PHI2 rise to the
+ *  completing PHI2 fall (about 180 ns; T1 50 ns min, data T3 50 ns max); it
+ *  must not stay low until the address moves, or a passing decode of 0xE8
+ *  pops a byte.  WR is high for the stalled cycle's PHI2 low (62.5 ns; T7
+ *  50 min) and falls at the next PHI2 rise, so nothing re-arms it at that
+ *  rise; the CPU drives the write data through the stall (T10 +120 ns in
+ *  TTLSim).
  *
  *  WAIT COUNTS (8 MHz; the v2 GAL 2 counts with FAST open).  The address is
  *  valid 40 ns after PHI2 falls; with tSU 11 ns the counter always sees the
@@ -55,8 +56,8 @@ Device   f1504isptqfp100;
  *
  *  THE BANK REGISTER is seven D latches, open while PHI2 is high during a
  *  write to 0x00DF and closed at PHI2's fall: the CPU holds write data 10 ns
- *  after the fall, the latch closes one array delay after it (open issue:
- *  the hold margin is measured in TTLSim).
+ *  after the fall, the latch closes one array delay after it (hold +4.5 ns
+ *  in TTLSim).
  *
  *  Pins (ATF1504ASV, 100-lead TQFP, Atmel 1409J): dedicated inputs 87
  *  (GCLK1), 88 (OE1), 89 (GCLR), 90 (OE2/GCLK2); JTAG 4 (TDI), 15 (TMS),
@@ -202,7 +203,8 @@ FEN.ar = !RES_N;
 /* Reading back: the bank register (bits 0-6, bit 7 = 0) at 0xDF; the FIFO's
    status at 0xE9 (D7 a byte waiting, D6 room to send, D0 the enable) */
 
-rd = (bk # fst) & RWB;
+rd = (bk # fst) & RWB & PHI2
+   # (bk # fst) & RWB & PHI2D;     /* driven only while PHI2 is high, plus one array delay of hold */
 
 D0 = bk & BANK0 # fst & FEN;
 D1 = bk & BANK1;
@@ -263,8 +265,10 @@ IORD = ex & RWB & Q2 & Q1
 IOWR = ex & !RWB & Q2 & Q1
      # ex & !RWB & Q2 & Q0;
 
-FRD = fdat & RWB & Q2 & !Q1;
-FWR = fdat & !RWB & Q2 & !Q1 & Q0 & PHI2;
+FRD = fdat & RWB & Q2 & !Q1 & Q0
+    # fdat & RWB & Q2 & !Q1 & PHI2
+    # fdat & RWB & Q2 & !Q1 & PHI2D;   /* ends at the completing PHI2 fall */
+FWR = fdat & !RWB & Q2 & !Q1 & Q0 & !PHI2;   /* the stalled cycle's PHI2 low; falls at the next rise */
 
 FLOE = frd & !Q2 # frd & Q1 # frd & Q0 # frd & PHI2;
 

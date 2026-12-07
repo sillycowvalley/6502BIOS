@@ -248,8 +248,8 @@ rise late (one more wait), as in Design 1.
 | RDY | low while `/SLOW` is low and not DONE: a 74LVC1G07 (open drain, the 3k3 pull-up keeps WAI working) |
 | `/IORD` | expansion, read, Q of 2 or more (Q1 or Q2), and not (DONE and PHI2 low) |
 | `/IOWR` | expansion, write, Q of 2 or more, and not DONE |
-| FIFO RD# | `0xE8`, read, Q of 1 or more |
-| FIFO WR | `0xE8`, write, Q = 1 and PHI2 high |
+| FIFO RD# | `0xE8`, read, Q of 1 or more, and not (DONE and PHI2 low) |
+| FIFO WR | `0xE8`, write, Q = 1 and PHI2 low (falls at the next PHI2 rise) |
 | `/VIACS` | VIA, Q of 1 or more, and not (DONE and PHI2 low) |
 | `/FLOE` | flash read, and not (DONE and PHI2 low) |
 
