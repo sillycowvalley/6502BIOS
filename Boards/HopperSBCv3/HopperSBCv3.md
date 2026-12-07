@@ -5,7 +5,7 @@ The 3.3 V board: 6 MHz, SMD assembled by JLCPCB (the CPU and VIA in through-hole
 header, and USB (an FT245RL FIFO, no UART) for power and serial. No CompactFlash: files move by XMODEM (`RX`, `TX`). It is a new board beside v2 (the 5 V DIP board in
 [Boards/HopperSBCv2](../HopperSBCv2/HopperSBCv2.md), which is ordered and unchanged).
 
-**Status:** designed, captured in TTLSim at 3.3 V, 6 MHz, laid out and routed (EasyEDA's copper rebuild, DRC and the Gerbers to come). It boots, prints the banner
+**Status:** designed, captured in TTLSim at 3.3 V, 6 MHz, laid out and routed; DRC clean bar the Channel ID rows of Import Changes (apply them: EasyEDA renumbers ids on open); not ordered (the open items for an order are under [Before an order](#before-an-order)). It boots, prints the banner
 and answers `MEM` with no timing violations (the
 [TTLSim results](../../Docs/Research/Board3V3.md#ttlsim-capture) and open issues are there).
 The emulator (`HopperSbcV3`), the BIOS (`HOPPER_V3`) and the IDE (Debug → Board → Hopper 6502 SBC
@@ -50,3 +50,23 @@ Laid out by TTLSim's `reggie16-layout pass` from `HopperSBCv3_74LVC.board.json`,
 **Decoupling at the CPU.** The CPU socket carries VDD on two pads, 17.8 mm apart. Both share C11,
 at the east one: Michael's choice, routed as it is. The RAM's two VCC pads are served by C12 at the
 north one and C3, 4.6 mm from the south one.
+
+## Before an order
+
+Checked on JLCPCB on 2026-12-07, for five boards.
+
+- **74LVC10 (U111, U114, U127).** C2878730 (SN74LVC10ADR, 40 in stock) has no JLC assembly data:
+  JLC's order page says it "will be completed after the order paid", one more day. EasyEDA's
+  library has its footprint and 3D model, so nothing on the board changes. The candidate
+  replacement is C2878718 (SN74ALVC10DR, TI, SOIC-14, same pinout, 250 in stock). It is faster, but
+  its inputs are not 5 V tolerant. Every input of the three gates is a 3.3 V signal here, and RWB
+  and PHI2 also reach H2, so an expansion card must not drive those at 5 V. The swap is Michael's
+  decision, and it may show the same note: JLC's assembly-data flag cannot be seen before the BOM
+  page. Swap it on JLC's BOM page; the footprint is the same, so there is no re-route and the CPL
+  stands. The source of C2878730 is TTLSim's `EasyEdaSmdParts.cs`.
+- **H6/H7 in the BOM.** Their line carries C32713274, an 8-pin header, which TTLSim uses as a
+  placeholder for 1 x 10 headers. Leave H6/H7 out of JLC's assembly, or change the line to a
+  1 x 10 such as C57369.
+- **Thin stock**: enough for five boards, but check on the day. C7664 74LVC157 (133, need 10),
+  C1523332 CD74AC161M (131, need 5), C1349067 IS61WV5128 (85, need 5), C72255 PLCC-44 socket
+  (351, need 10), C143297 DS1818R-10 (705, need 5).
