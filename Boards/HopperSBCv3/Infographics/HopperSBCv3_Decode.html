@@ -1,0 +1,184 @@
+<!doctype html>
+<!--
+  Source of HopperSBCv3_Decode.png, beside it: how the Hopper SBC v3 (74LVC) decodes its
+  addresses, traced from HopperSBCv3_74LVC.ttlproj (the capture wins over the docs).
+  Edit this file, then render it again:
+  in Edge or Chrome, open this file and press F12, then Ctrl+Shift+M for the device
+  toolbar. Set the dimensions to Responsive, 3300 x 1811; from the toolbar's menu (the three
+  dots) choose "Add device pixel ratio" and set it to 2; then choose "Capture screenshot"
+  from the same menu. The result is 6600 x 3622; save it over HopperSBCv3_Decode.png.
+  (Headless, the same: Chromium with window size 3300,1811, device scale factor 2,
+  --screenshot of this file.)
+  The PNG was rendered with Liberation Sans and DejaVu Sans Mono; on Windows, Arial and
+  Consolas stand in for them.
+-->
+<html>
+<head>
+<meta charset="utf-8">
+<title>Hopper SBC v3 Decode</title>
+<style>
+:root {
+  --ink: #1b2330;
+  --muted: #566070;
+  --bg: #eef1f5;
+  --panel: #ffffff;
+  --cpu: #6b7280;   --cpu-t: #e8eaee;
+  --dec: #1d5fbf;   --dec-t: #dbe8fb;
+  --io:  #c25a00;   --io-t:  #fde6cf;
+  --bk:  #0f7f7a;   --bk-t:  #d2f1ee;
+  --mem: #2f7d1f;   --mem-t: #ddf2d4;
+  --wt:  #6d3fb8;   --wt-t:  #e8dcfa;
+  --st:  #b4233a;   --st-t:  #fbdde2;
+  --chip: #263244;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  width: 3300px; background: var(--bg); color: var(--ink);
+  font-family: "Liberation Sans", Arial, Helvetica, sans-serif; font-size: 20px;
+  padding: 26px 30px 30px;
+}
+.mono, .s, .d, td.a { font-family: "DejaVu Sans Mono", Consolas, monospace; }
+header { display: flex; align-items: baseline; gap: 28px; margin-bottom: 18px; }
+h1 { margin: 0; font-size: 44px; letter-spacing: -0.5px; }
+header p { margin: 0; font-size: 22px; color: var(--muted); }
+.legend { margin-left: auto; display: flex; gap: 10px; }
+.legend span { padding: 5px 12px; border-radius: 8px; font-weight: bold; font-size: 19px; }
+.cols { display: grid; grid-template-columns: 840px 840px 840px 1fr; gap: 22px; align-items: start; }
+.col { display: flex; flex-direction: column; gap: 18px; }
+.band, .card { background: var(--panel); border-radius: 12px; padding: 12px 14px 8px; border-left: 10px solid; }
+.band h2, .card h2 { margin: 0 0 6px; font-size: 27px; display: flex; align-items: center; gap: 10px; }
+.num { display: inline-flex; width: 36px; height: 36px; border-radius: 50%; color: #fff; align-items: center; justify-content: center; font-size: 22px; }
+.ln { display: flex; align-items: center; padding: 7px 0; border-top: 1px dashed #d5dae2; }
+.band h2 + .ln { border-top: none; }
+.ins { width: 225px; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
+.s { display: inline-block; padding: 2px 7px; border-radius: 6px; font-weight: bold; font-size: 18px; white-space: nowrap; border: 1.5px solid; }
+.ar, .la { display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 0 2px; }
+.ar { width: 30px; }
+.ar i, .la i { display: block; position: relative; height: 3px; background: var(--ink); width: 100%; min-width: 26px; }
+.ar i::after, .la i::after { content: ""; position: absolute; right: -2px; top: -6px; border: 7.5px solid transparent; border-left: 11px solid var(--ink); border-right: 0; }
+.la { min-width: 108px; padding: 0 4px; }
+.la .s { margin-bottom: 3px; }
+.la i { width: calc(100% - 4px); }
+.g { width: 150px; border: 2.5px solid; border-radius: 9px; padding: 4px 7px; display: flex; flex-direction: column; line-height: 1.15; background: #fff; flex: none; }
+.g b { font-size: 21px; }
+.g .pt { font-size: 16px; color: var(--muted); }
+.g .fn { font-size: 17px; font-weight: bold; }
+.outs { display: flex; flex-direction: column; gap: 2px; }
+.o { display: flex; align-items: center; gap: 8px; }
+.n { font-size: 17px; color: var(--muted); white-space: nowrap; }
+.d { background: var(--chip); color: #fff; border-radius: 7px; padding: 4px 9px; font-size: 17px; font-weight: bold; white-space: nowrap; }
+/* colours by function */
+.s.cpu { background: var(--cpu-t); border-color: var(--cpu); }
+.s.dec { background: var(--dec-t); border-color: var(--dec); }
+.s.io  { background: var(--io-t);  border-color: var(--io); }
+.s.bk  { background: var(--bk-t);  border-color: var(--bk); }
+.s.mem { background: var(--mem-t); border-color: var(--mem); }
+.s.wt  { background: var(--wt-t);  border-color: var(--wt); }
+.s.st  { background: var(--st-t);  border-color: var(--st); }
+.g.cpu { border-color: var(--cpu); } .g.dec { border-color: var(--dec); } .g.io { border-color: var(--io); }
+.g.bk { border-color: var(--bk); } .g.mem { border-color: var(--mem); } .g.wt { border-color: var(--wt); } .g.st { border-color: var(--st); }
+.band.dec { border-color: var(--dec); } .band.dec .num { background: var(--dec); }
+.band.io  { border-color: var(--io); }  .band.io .num  { background: var(--io); }
+.band.bk  { border-color: var(--bk); }  .band.bk .num  { background: var(--bk); }
+.band.mem { border-color: var(--mem); } .band.mem .num { background: var(--mem); }
+.band.wt  { border-color: var(--wt); }  .band.wt .num  { background: var(--wt); }
+.band.st  { border-color: var(--st); }  .band.st .num  { background: var(--st); }
+.card { border-color: var(--chip); padding-bottom: 12px; }
+table { border-collapse: collapse; width: 100%; }
+td, th { padding: 6px 8px; text-align: left; vertical-align: top; border-top: 1px solid #dfe3ea; }
+th { font-size: 18px; color: var(--muted); border-top: none; }
+td.a { white-space: nowrap; font-weight: bold; }
+td.w { text-align: center; font-weight: bold; white-space: nowrap; }
+tr.r-ram td:first-child { box-shadow: inset 6px 0 var(--mem); }
+tr.r-io td:first-child  { box-shadow: inset 6px 0 var(--io); }
+tr.r-bk td:first-child  { box-shadow: inset 6px 0 var(--bk); }
+tr.r-fl td:first-child  { box-shadow: inset 6px 0 var(--dec); }
+.k { font-weight: bold; }
+.mut { color: var(--muted); }
+.rom { display: grid; grid-template-columns: auto 1fr 1fr; gap: 0; }
+.rom div { padding: 7px 9px; border-top: 1px solid #dfe3ea; }
+.rom .h { font-weight: bold; color: var(--muted); font-size: 18px; border-top: none; }
+/* timing */
+.tw { display: grid; grid-template-columns: 96px repeat(6, 1fr); row-gap: 8px; align-items: center; margin-top: 4px; }
+.tw .lb { font-family: "DejaVu Sans Mono", Consolas, monospace; font-weight: bold; font-size: 18px; }
+.tw .hd { font-size: 16px; color: var(--muted); text-align: center; }
+.c { height: 32px; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 18px; }
+.hi { border-top: 3px solid var(--ink); }
+.lo { border-bottom: 3px solid var(--ink); }
+.e { border-left: 3px solid var(--ink); }
+.v { border-top: 3px solid var(--wt); border-bottom: 3px solid var(--wt); }
+.v.e { border-left: 3px solid var(--wt); }
+.lo.on { background: var(--st-t); }
+.lo.wait { background: var(--wt-t); }
+ul.tn { margin: 10px 0 0; padding-left: 22px; line-height: 1.4; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Hopper SBC v3 · address decode</h1>
+  <p>74LVC glue, traced from <span class="mono">HopperSBCv3_74LVC.ttlproj</span>. / = active low.</p>
+  <div class="legend">
+    <span class="s cpu">CPU</span><span class="s dec">blocks</span><span class="s io">I/O</span><span class="s bk">bank</span><span class="s mem">memory</span><span class="s wt">wait</span><span class="s st">strobes</span><span class="d">chip pin</span>
+  </div>
+</header>
+<div class="cols">
+<div class="col"><section class="band dec"><h2><span class="num">1</span>Address blocks</h2><div class="ln"><div class="ins"><span class="s cpu">A15</span><span class="s cpu">A14</span><span class="s cpu">A13</span></div><div class="ar"><i></i></div><div class="g dec"><b>U104</b><span class="pt">74LVC138</span><span class="fn">8K blocks</span></div><div class="outs"><div class="o"><div class="la"><span class="s dec">/WIN</span><i></i></div><span class="n">$C000–DFFF</span></div><div class="o"><div class="la"><span class="s dec">/TOP</span><i></i></div><span class="n">$E000–FFFF</span></div></div></div><div class="ln"><div class="ins"><span class="s cpu">A15</span><span class="s cpu">A14</span><span class="s cpu">A13</span><span class="s cpu">A12</span><span class="s cpu">A11</span></div><div class="ar"><i></i></div><div class="g dec"><b>U101</b><span class="pt">74LVC138</span><span class="fn">page select</span></div><div class="outs"><div class="o"><div class="la"><span class="s dec">/PG0</span><i></i></div><span class="n">$0000–07FF</span></div></div></div><div class="ln"><div class="ins"><span class="s cpu">A10</span><span class="s cpu">A9</span><span class="s cpu">A8</span></div><div class="ar"><i></i></div><div class="g dec"><b>U102</b><span class="pt">74LVC1G332</span><span class="fn">3-in OR</span></div><div class="outs"><div class="o"><div class="la"><span class="s dec">A10_8</span><i></i></div><span class="n">high if any</span></div></div></div><div class="ln"><div class="ins"><span class="s dec">/PG0</span><span class="s dec">A10_8</span><span class="s cpu">A7</span><span class="s cpu">A6</span><span class="s cpu">A5</span></div><div class="ar"><i></i></div><div class="g dec"><b>U103</b><span class="pt">74LVC138</span><span class="fn">page 0</span></div><div class="outs"><div class="o"><div class="la"><span class="s dec">/IOBLK</span><i></i></div><span class="n">$00E0–FF</span></div><div class="o"><div class="la"><span class="s dec">/ZC0</span><i></i></div><span class="n">$00C0–DF</span></div></div></div><div class="ln"><div class="ins"><span class="s dec">/WIN</span><span class="s dec">/TOP</span><span class="s dec">/ZC0</span></div><div class="ar"><i></i></div><div class="g dec"><b>U105</b><span class="pt">74LVC04</span><span class="fn">invert</span></div><div class="outs"><div class="o"><div class="la"><span class="s dec">WIN</span><i></i></div><span class="n"></span></div><div class="o"><div class="la"><span class="s dec">TOP</span><i></i></div><span class="n"></span></div><div class="o"><div class="la"><span class="s dec">ZC0</span><i></i></div><span class="n">also A0N A3N A4N</span></div></div></div></section><section class="band io"><h2><span class="num">2</span>I/O selects</h2><div class="ln"><div class="ins"><span class="s dec">/IOBLK</span><span class="s cpu">A4</span><span class="s cpu">A3</span></div><div class="ar"><i></i></div><div class="g io"><b>U108</b><span class="pt">74LVC32</span><span class="fn">OR</span></div><div class="outs"><div class="o"><div class="la"><span class="s io">/IOLO</span><i></i></div><span class="n">$E0–EF</span></div><div class="o"><div class="la"><span class="s io">/EXP</span><i></i></div><span class="n">$E0–E7</span><span class="d">Expansion H3</span></div><div class="o"><div class="la"><span class="s io">/UA</span><i></i></div><span class="n">$E8–EF</span></div><div class="o"><div class="la"><span class="s io">/VIA</span><i></i></div><span class="n">$F0–FF</span></div></div></div><div class="ln"><div class="ins"><span class="s io">/UA</span><span class="s cpu">A0</span></div><div class="ar"><i></i></div><div class="g io"><b>U109</b><span class="pt">74LVC32</span><span class="fn">OR</span></div><div class="outs"><div class="o"><div class="la"><span class="s io">/FDAT</span><i></i></div><span class="n">$E8 data</span></div><div class="o"><div class="la"><span class="s io">/FST</span><i></i></div><span class="n">$E9 status</span></div></div></div><div class="ln"><div class="ins"><span class="s dec">ZC0</span><span class="s cpu">A4–A0</span></div><div class="ar"><i></i></div><div class="g io"><b>U110</b><span class="pt">74LV21</span><span class="fn">4-in AND</span></div><div class="outs"><div class="o"><div class="la"><span class="s io">BK</span><i></i></div><span class="n">$00DF</span></div></div></div><div class="ln"><div class="ins"><span class="s io">/EXP</span><span class="s io">/FDAT</span><span class="s io">/FST</span><span class="s io">/VIA</span><span class="s io">/BK</span></div><div class="ar"><i></i></div><div class="g io"><b>U106 U107</b><span class="pt">74LVC04</span><span class="fn">invert</span></div><div class="outs"><div class="o"><div class="la"><span class="s io">EXH</span><i></i></div><span class="n"></span></div><div class="o"><div class="la"><span class="s io">FDATH</span><i></i></div><span class="n"></span></div><div class="o"><div class="la"><span class="s io">FST</span><i></i></div><span class="n"></span></div><div class="o"><div class="la"><span class="s io">VIAH</span><i></i></div><span class="n"></span></div><div class="o"><div class="la"><span class="s io">/BK</span><i></i></div><span class="n">from BK</span></div></div></div></section><section class="band bk"><h2><span class="num">3</span>Bank register</h2><div class="ln"><div class="ins"><span class="s cpu">RWB</span><span class="s cpu">PHI2</span></div><div class="ar"><i></i></div><div class="g cpu"><b>U106 U107</b><span class="pt">74LVC04</span><span class="fn">invert</span></div><div class="outs"><div class="o"><div class="la"><span class="s cpu">WRH</span><i></i></div><span class="n">write</span></div><div class="o"><div class="la"><span class="s mem">/MRD</span><i></i></div><span class="n">read</span><span class="d">RAM U2 /OE</span></div><div class="o"><div class="la"><span class="s cpu">PHI2N</span><i></i></div><span class="n"></span></div></div></div><div class="ln"><div class="ins"><span class="s cpu">PHI2</span><span class="s cpu">WRH</span></div><div class="ar"><i></i></div><div class="g cpu"><b>U115</b><span class="pt">74LVC00</span><span class="fn">NAND</span></div><div class="outs"><div class="o"><div class="la"><span class="s cpu">/PW</span><i></i></div><span class="n">write pulse</span></div></div></div><div class="ln"><div class="ins"><span class="s cpu">/PW</span><span class="s io">/BK</span></div><div class="ar"><i></i></div><div class="g bk"><b>U109</b><span class="pt">74LVC32</span><span class="fn">OR</span></div><div class="outs"><div class="o"><div class="la"><span class="s bk">/BKW</span><i></i></div><span class="n">rises at end</span><span class="d">U116 '273 CLK</span></div></div></div><div class="ln"><div class="ins"><span class="s io">BK</span><span class="s cpu">RWB</span></div><div class="ar"><i></i></div><div class="g bk"><b>U115</b><span class="pt">74LVC00</span><span class="fn">NAND</span></div><div class="outs"><div class="o"><div class="la"><span class="s bk">/BKRD</span><i></i></div><span class="n">read $DF</span><span class="d">U117 '244 /OE</span></div></div></div><div class="ln"><div class="ins"><span class="s dec">WIN</span><span class="s cpu">A13–A15</span><span class="s bk">BANK0–5</span></div><div class="ar"><i></i></div><div class="g bk"><b>U121 U122</b><span class="pt">74LVC157</span><span class="fn">2-to-1 mux</span></div><div class="outs"><div class="o"><div class="la"><span class="s bk">PA13–PA18</span><i></i></div><span class="n">WIN: BANK0–5</span><span class="d">RAM U2 + Flash U3</span></div></div></div></section></div>
+<div class="col"><section class="band mem"><h2><span class="num">4</span>Memory selects</h2><div class="ln"><div class="ins"><span class="s io">ROMOFF</span></div><div class="ar"><i></i></div><div class="g mem"><b>U106</b><span class="pt">74LVC04</span><span class="fn">invert</span></div><div class="outs"><div class="o"><div class="la"><span class="s mem">ROMOFFN</span><i></i></div><span class="n">ROM on</span></div></div></div><div class="ln"><div class="ins"><span class="s dec">TOP</span><span class="s mem">ROMOFFN</span><span class="s cpu">RWB</span></div><div class="ar"><i></i></div><div class="g mem"><b>U111</b><span class="pt">74LVC10</span><span class="fn">3-in NAND</span></div><div class="outs"><div class="o"><div class="la"><span class="s mem">/ROMT</span><i></i></div><span class="n">ROM read</span></div></div></div><div class="ln"><div class="ins"><span class="s dec">WIN</span><span class="s bk">BANK6</span><span class="s cpu">RWB</span></div><div class="ar"><i></i></div><div class="g mem"><b>U111</b><span class="pt">74LVC10</span><span class="fn">3-in NAND</span></div><div class="outs"><div class="o"><div class="la"><span class="s mem">/FRDW</span><i></i></div><span class="n">window flash read</span></div></div></div><div class="ln"><div class="ins"><span class="s dec">WIN</span><span class="s bk">BANK6</span></div><div class="ar"><i></i></div><div class="g mem"><b>U112</b><span class="pt">74LVC00</span><span class="fn">NAND</span></div><div class="outs"><div class="o"><div class="la"><span class="s mem">/WFL</span><i></i></div><span class="n">window is flash</span></div></div></div><div class="ln"><div class="ins"><span class="s mem">/ROMT</span><span class="s mem">/WFL</span></div><div class="ar"><i></i></div><div class="g mem"><b>U113</b><span class="pt">74LVC08</span><span class="fn">AND</span></div><div class="outs"><div class="o"><div class="la"><span class="s mem">/FLCE</span><i></i></div><span class="n"></span><span class="d">Flash U3 /CE</span></div></div></div><div class="ln"><div class="ins"><span class="s dec">/IOBLK</span><span class="s mem">/FLCE</span><span class="s io">/BK</span></div><div class="ar"><i></i></div><div class="g mem"><b>U111</b><span class="pt">74LVC10</span><span class="fn">3-in NAND</span></div><div class="outs"><div class="o"><div class="la"><span class="s mem">/RAMCE</span><i></i></div><span class="n"></span><span class="d">RAM U2 /CE</span></div></div></div><div class="ln"><div class="ins"><span class="s dec">TOP</span><span class="s io">ROMOFF</span></div><div class="ar"><i></i></div><div class="g mem"><b>U112</b><span class="pt">74LVC00</span><span class="fn">NAND</span></div><div class="outs"><div class="o"><div class="la"><span class="s mem">/PROT</span><i></i></div><span class="n">top 8K locked</span></div></div></div><div class="ln"><div class="ins"><span class="s cpu">PHI2</span><span class="s cpu">WRH</span><span class="s mem">/PROT</span></div><div class="ar"><i></i></div><div class="g mem"><b>U114</b><span class="pt">74LVC10</span><span class="fn">3-in NAND</span></div><div class="outs"><div class="o"><div class="la"><span class="s mem">/MWR</span><i></i></div><span class="n"></span><span class="d">RAM U2 /WE</span></div></div></div><div class="ln"><div class="ins"><span class="s cpu">/PW</span><span class="s mem">/WFL</span></div><div class="ar"><i></i></div><div class="g mem"><b>U109</b><span class="pt">74LVC32</span><span class="fn">OR</span></div><div class="outs"><div class="o"><div class="la"><span class="s mem">/FLWE</span><i></i></div><span class="n"></span><span class="d">Flash U3 /WE</span></div></div></div><div class="ln"><div class="ins"><span class="s mem">/ROMT</span><span class="s mem">/FRDW</span></div><div class="ar"><i></i></div><div class="g mem"><b>U113 U112</b><span class="pt">'08 + '00</span><span class="fn">AND, NAND</span></div><div class="outs"><div class="o"><div class="la"><span class="s mem">/FRDA</span><i></i></div><span class="n">flash read</span></div><div class="o"><div class="la"><span class="s mem">FRDH</span><i></i></div><span class="n">flash read</span></div></div></div><div class="ln"><div class="ins"><span class="s mem">FRDH</span><span class="s wt">DPN</span></div><div class="ar"><i></i></div><div class="g mem"><b>U124</b><span class="pt">74LVC00</span><span class="fn">NAND</span></div><div class="outs"><div class="o"><div class="la"><span class="s mem">/FLOE</span><i></i></div><span class="n"></span><span class="d">Flash U3 /OE</span></div></div></div></section><section class="band wt"><h2><span class="num">5</span>Wait states</h2><div class="ln"><div class="ins"><span class="s dec">/IOBLK</span><span class="s mem">/FRDA</span></div><div class="ar"><i></i></div><div class="g wt"><b>U113</b><span class="pt">74LVC08</span><span class="fn">AND</span></div><div class="outs"><div class="o"><div class="la"><span class="s wt">/SLOW</span><i></i></div><span class="n">slow access</span></div></div></div><div class="ln"><div class="ins"><span class="s mem">/FRDA</span><span class="s cpu">PHI2</span></div><div class="ar"><i></i></div><div class="g wt"><b>U128</b><span class="pt">74LV21</span><span class="fn">AND</span></div><div class="outs"><div class="o"><div class="la"><span class="s wt">/FRDP</span><i></i></div><span class="n"></span></div></div></div><div class="ln"><div class="ins"><span class="s dec">/IOBLK</span><span class="s wt">/FRDP</span></div><div class="ar"><i></i></div><div class="g wt"><b>U112</b><span class="pt">74LVC00</span><span class="fn">NAND</span></div><div class="outs"><div class="o"><div class="la"><span class="s wt">SLOW</span><i></i></div><span class="n"></span><span class="d">U123 /CLR</span></div></div></div><div class="ln"><div class="ins"><span class="s cpu">PHI2</span><span class="s wt">SLOW</span><span class="s wt">/DONE</span></div><div class="ar"><i></i></div><div class="g wt"><b>U123</b><span class="pt">CD74AC161</span><span class="fn">counter</span></div><div class="outs"><div class="o"><div class="la"><span class="s wt">CNT0–2</span><i></i></div><span class="n">counts PHI2 rises</span></div></div></div><div class="ln"><div class="ins"><span class="s wt">CNT0–2</span><span class="s io">EXH</span><span class="s io">/EXP</span></div><div class="ar"><i></i></div><div class="g wt"><b>U114 U124 U125</b><span class="pt">NAND, AND</span><span class="fn">done at 2 or 5</span></div><div class="outs"><div class="o"><div class="la"><span class="s wt">/DONE</span><i></i></div><span class="n">loads 0</span></div><div class="o"><div class="la"><span class="s wt">DONE</span><i></i></div><span class="n"></span></div><div class="o"><div class="la"><span class="s wt">DPN</span><i></i></div><span class="n">not (DONE, PHI2 low)</span></div></div></div><div class="ln"><div class="ins"><span class="s wt">/SLOW</span><span class="s wt">DONE</span></div><div class="ar"><i></i></div><div class="g wt"><b>U118</b><span class="pt">74LVC32</span><span class="fn">OR</span></div><div class="la"><span class="s wt">RDYA</span><i></i></div><div class="g wt"><b>U126</b><span class="pt">74LVC1G07</span><span class="fn">open drain</span></div><div class="outs"><div class="o"><div class="la"><span class="s wt">RDY</span><i></i></div><span class="n"></span><span class="d">CPU U1 RDY</span></div></div></div></section></div>
+<div class="col"><section class="band st"><h2><span class="num">6</span>Strobes</h2><div class="ln"><div class="ins"><span class="s io">VIAH</span><span class="s wt">CNT0</span></div><div class="ar"><i></i></div><div class="g st"><b>U127</b><span class="pt">74LVC10</span><span class="fn">NAND</span></div><div class="la"><span class="s st">VSDN</span><i></i></div><div class="g st"><b>U119 U124</b><span class="pt">'74 + '00</span><span class="fn">latch at PHI2 fall</span></div><div class="outs"><div class="o"><div class="la"><span class="s st">/VIACS</span><i></i></div><span class="n"></span><span class="d">VIA U4 /CS2</span></div></div></div><div class="ln"><div class="ins"><span class="s wt">CNT0</span><span class="s cpu">PHI2</span><span class="s wt">DPN</span></div><div class="ar"><i></i></div><div class="g st"><b>U118 U125</b><span class="pt">OR, AND</span><span class="fn"></span></div><div class="outs"><div class="o"><div class="la"><span class="s st">FRDQ</span><i></i></div><span class="n"></span></div></div></div><div class="ln"><div class="ins"><span class="s io">FDATH</span><span class="s cpu">RWB</span><span class="s st">FRDQ</span></div><div class="ar"><i></i></div><div class="g st"><b>U127</b><span class="pt">74LVC10</span><span class="fn">3-in NAND</span></div><div class="outs"><div class="o"><div class="la"><span class="s st">/FRD</span><i></i></div><span class="n"></span><span class="d">FT245 U6 /RD</span></div></div></div><div class="ln"><div class="ins"><span class="s io">FDATH</span><span class="s cpu">WRH</span><span class="s wt">CNT0</span><span class="s cpu">PHI2N</span></div><div class="ar"><i></i></div><div class="g st"><b>U128</b><span class="pt">74LV21</span><span class="fn">4-in AND</span></div><div class="outs"><div class="o"><div class="la"><span class="s st">FWR</span><i></i></div><span class="n"></span><span class="d">FT245 U6 WR</span></div></div></div><div class="ln"><div class="ins"><span class="s wt">CNT1</span><span class="s wt">CNT2</span><span class="s wt">DPN</span><span class="s wt">/DONE</span></div><div class="ar"><i></i></div><div class="g st"><b>U118 U125</b><span class="pt">OR, AND</span><span class="fn"></span></div><div class="outs"><div class="o"><div class="la"><span class="s st">XRD</span><i></i></div><span class="n">count 2 to end</span></div><div class="o"><div class="la"><span class="s st">XWR</span><i></i></div><span class="n">count 2 to 4</span></div></div></div><div class="ln"><div class="ins"><span class="s io">EXH</span><span class="s cpu">RWB</span><span class="s st">XRD</span></div><div class="ar"><i></i></div><div class="g st"><b>U114</b><span class="pt">74LVC10</span><span class="fn">3-in NAND</span></div><div class="outs"><div class="o"><div class="la"><span class="s st">/IORD</span><i></i></div><span class="n"></span><span class="d">Expansion H4</span></div></div></div><div class="ln"><div class="ins"><span class="s io">EXH</span><span class="s cpu">WRH</span><span class="s st">XWR</span></div><div class="ar"><i></i></div><div class="g st"><b>U127</b><span class="pt">74LVC10</span><span class="fn">3-in NAND</span></div><div class="outs"><div class="o"><div class="la"><span class="s st">/IOWR</span><i></i></div><span class="n"></span><span class="d">Expansion H3</span></div></div></div><div class="ln"><div class="ins"><span class="s cpu">/PW</span><span class="s io">/FST</span></div><div class="ar"><i></i></div><div class="g st"><b>U118</b><span class="pt">74LVC32</span><span class="fn">OR</span></div><div class="outs"><div class="o"><div class="la"><span class="s st">/FSTW</span><i></i></div><span class="n">D0 → FEN</span><span class="d">U119 '74 CLK</span></div></div></div><div class="ln"><div class="ins"><span class="s io">FST</span><span class="s cpu">RWB</span></div><div class="ar"><i></i></div><div class="g st"><b>U115</b><span class="pt">74LVC00</span><span class="fn">NAND</span></div><div class="outs"><div class="o"><div class="la"><span class="s st">/FSTRD</span><i></i></div><span class="n">read $E9</span><span class="d">U120 '244 /OE</span></div></div></div><div class="ln"><div class="ins"><span class="s st">RXFH</span><span class="s st">FEN</span></div><div class="ar"><i></i></div><div class="g st"><b>U115</b><span class="pt">74LVC00</span><span class="fn">NAND</span></div><div class="outs"><div class="o"><div class="la"><span class="s st">/RXI</span><i></i></div><span class="n">byte + int on</span></div></div></div><div class="ln"><div class="ins"><span class="s st">/VIAIRQ</span><span class="s st">/RXI</span></div><div class="ar"><i></i></div><div class="g st"><b>U113</b><span class="pt">74LVC08</span><span class="fn">AND</span></div><div class="outs"><div class="o"><div class="la"><span class="s st">/IRQ</span><i></i></div><span class="n"></span><span class="d">CPU U1 /IRQ</span></div></div></div></section>
+<section class="card"><h2>Chip pins</h2>
+<table>
+<tr><th>Chip</th><th>Pin ← signal</th></tr>
+<tr><td class="k">RAM U2</td><td class="mono">/CE ← /RAMCE · /OE ← /MRD · /WE ← /MWR · A13–A18 ← PA13–PA18</td></tr>
+<tr><td class="k">Flash U3</td><td class="mono">/CE ← /FLCE · /OE ← /FLOE · /WE ← /FLWE · A13–A18 ← PA13–PA18</td></tr>
+<tr><td class="k">VIA U4</td><td class="mono">/CS2 ← /VIACS · CS1 ← A4 · RS0–3 ← A0–A3 · PB7 → ROMOFF</td></tr>
+<tr><td class="k">FT245 U6</td><td class="mono">/RD ← /FRD · WR ← FWR · /RXF, /TXE → U107</td></tr>
+<tr><td class="k">CPU U1</td><td class="mono">RDY ← U126 (R1 3k3 up) · /IRQ ← U113</td></tr>
+<tr><td class="k">Expansion</td><td class="mono">/EXP · /IORD · /IOWR · A0–A2</td></tr>
+</table>
+</section>
+</div>
+<div class="col">
+<section class="card"><h2>Memory map</h2>
+<table>
+<tr><th>CPU address</th><th>Device</th><th>Waits</th></tr>
+<tr class="r-ram"><td class="a">$0000–00DE</td><td>RAM</td><td class="w">0</td></tr>
+<tr class="r-bk"><td class="a">$00DF</td><td>Bank register U116 / U117 (bit 7 reads 0)</td><td class="w">0</td></tr>
+<tr class="r-io"><td class="a">$00E0–00E7</td><td>Expansion <span class="mono">/EXP</span></td><td class="w">4</td></tr>
+<tr class="r-io"><td class="a">$00E8–00EF</td><td>FT245 U6: even = data, odd = status</td><td class="w">1</td></tr>
+<tr class="r-io"><td class="a">$00F0–00FF</td><td>VIA U4</td><td class="w">1</td></tr>
+<tr class="r-ram"><td class="a">$0100–BFFF</td><td>RAM</td><td class="w">0</td></tr>
+<tr class="r-bk"><td class="a">$C000–DFFF</td><td>Window, page = BANK0–5<br>BANK6 = 0: RAM · BANK6 = 1: flash</td><td class="w">0<br>flash: 1</td></tr>
+<tr class="r-fl"><td class="a">$E000–FFFF</td><td>Top 8K: set by ROMOFF (below)</td><td class="w">flash: 1</td></tr>
+</table>
+<p class="mut" style="margin:8px 0 0">Outside the window: PA13–PA15 = A13–A15, PA16–PA18 = 0 (RAM's first 64K).</p>
+</section>
+<section class="card"><h2>ROMOFF (VIA PB7)</h2>
+<div class="rom">
+  <div class="h">ROMOFF</div><div class="h">Read $E000–FFFF</div><div class="h">Write $E000–FFFF</div>
+  <div class="k">0 · reset</div><div>Flash $0E000–0FFFF</div><div>RAM under it</div>
+  <div class="k">1</div><div>RAM</div><div>Blocked (<span class="mono">/PROT</span>)</div>
+</div>
+<p class="mut" style="margin:8px 0 0">R4 10k pulls PB7 low at reset: the BIOS runs from flash, copies itself to RAM, then sets PB7.</p>
+</section>
+<section class="card"><h2>Wait counter U123</h2>
+<div class="tw">
+  <div></div><div class="hd">PHI1</div><div class="hd">rise 1</div><div class="hd">PHI1</div><div class="hd">rise 2</div><div class="hd">next</div><div class="hd"></div>
+  <div class="lb">PHI2</div><div class="c lo"></div><div class="c hi e"></div><div class="c lo e"></div><div class="c hi e"></div><div class="c lo e"></div><div class="c hi e"></div>
+  <div class="lb">count</div><div class="c v">0</div><div class="c v e">1</div><div class="c v">1</div><div class="c v e">2</div><div class="c v">2</div><div class="c v e">0</div>
+  <div class="lb">RDY</div><div class="c lo wait"></div><div class="c lo wait"></div><div class="c lo wait"></div><div class="c hi e"></div><div class="c hi"></div><div class="c hi"></div>
+  <div class="lb">/VIACS</div><div class="c hi"></div><div class="c hi"></div><div class="c lo on e"></div><div class="c lo on"></div><div class="c hi e"></div><div class="c hi"></div>
+  <div class="lb">/FRD</div><div class="c hi"></div><div class="c lo on e"></div><div class="c lo on"></div><div class="c lo on"></div><div class="c hi e"></div><div class="c hi"></div>
+</div>
+<ul class="tn">
+  <li>Counts PHI2 rises. Slow = I/O block or flash read.</li>
+  <li>Fast cycle: cleared while PHI2 is high.</li>
+  <li>DONE at <b>2</b>: VIA, FT245, flash = <b>1 wait</b>.</li>
+  <li>DONE at <b>5</b>: expansion = <b>4 waits</b>.</li>
+  <li>DONE loads 0 at the next rise: back to back = +1 wait.</li>
+</ul>
+</section>
+</div>
+</div>
+</body>
+</html>

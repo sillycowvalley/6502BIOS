@@ -216,15 +216,15 @@ These are fixed figures: the wait counter is cleared only while PHI2 is high
 | 74LVC138 #1 | C B A = A13 A12 A11; `/G2A` = A15, `/G2B` = A14, G1 high | `/Y0` = page 0 (`0x0000`-`0x07FF`) |
 | 74LVC1G332 | A10, A9, A8 | high if any is high |
 | 74LVC138 #2 | C B A = A7 A6 A5; `/G2A` = #1's `/Y0`, `/G2B` = the OR, G1 high | `/Y7` = `/IOBLK` (`0x00E0`-`0x00FF`); `/Y6` = `0x00C0`-`0x00DF` |
-| 74LVC1G32 | `/IOBLK`, A4 or A3 (a 74LVC1G27 NOR of A4, A3 first) | `/EXP` (`0x00E0`-`0x00E7`) |
-| 74LVC21 (two 4-input ANDs) | A4-A1; then that, A0 and `0x00C0`-`0x00DF` | `BK`: the bank register (`0x00DF`) |
+| 74LVC32 (U108, two gates) | `/IOBLK` OR A4 = `/IOLO` (`0x00E0`-`0x00EF`); then `/IOLO` OR A3 | `/EXP` (`0x00E0`-`0x00E7`) |
+| 74LV21 (U110, two 4-input ANDs) | A4-A1; then that, A0 and `0x00C0`-`0x00DF` | `BK`: the bank register (`0x00DF`) |
 | 74LVC138 #3 | C B A = A15 A14 A13, enables on | `/Y6` = the window (`0xC000`), `/Y7` = the top 8K (`0xE000`) |
 
 **Bank register and physical address**
 
 | Chip | Does |
 |------|------|
-| 74AHC273 | D0-D6 in, D7 tied low; clocked by `NAND(PHI2, BK, write)`, which rises at the end of a write to `0xDF`; `/MR` = `/RES`. Outputs BANK0-BANK6 |
+| 74AHC273 | D0-D6 in, D7 tied low; clocked by `/BKW` = `/PW` OR `/BK` (a 74LVC32 gate), where `/PW` = NAND(PHI2, write) (a 74LVC00 gate) and `/BK` = NOT `BK`; it rises at the end of a write to `0xDF`; `/MR` = `/RES`. Outputs BANK0-BANK6 |
 | 74LVC244 | BANK0-BANK6 and a low onto D0-D7 while `BK` and RWB are high (a read of `0xDF`) |
 | 74LVC74 | Half: the FIFO's interrupt enable (D = D0, clocked at the end of a write to `0xE9`, cleared by `/RES`). Half: `/VIACS` (D = not (VIA and Q0) from a 74LVC10 gate, clocked at PHI2's fall, cleared by `/RES`; `/Q` through one spare 74LVC00 gate for the VIA's 10 ns hold) |
 | 74LVC244 #2 | RXF# and TXE# (inverted by a 74LVC04), the enable and lows onto D7, D6, D0 and D1-D5 for a read of `0xE9` |
@@ -244,9 +244,9 @@ These are fixed figures: the wait counter is cleared only while PHI2 is high
 
 **Wait counter and strobes**
 
-A 74LVC161 counts PHI2 rises (Q = the rises counted so far). It is cleared while `/SLOW` is high
+A CD74AC161 (U123) counts PHI2 rises (Q = the rises counted so far). It is cleared while `/SLOW` is high
 **and PHI2 is high**: its `/CLR` is a 74LVC00 NAND of `/IOBLK` and `/FRDP`, where `/FRDP` is
-`/FRDA` AND PHI2 (the 74LV21's second gate, its other two inputs tied high). It loads 0 at the
+`/FRDA` AND PHI2 (U128, a 74LV21 gate, its other two inputs tied high). It loads 0 at the
 rise where DONE is true. So the clear never acts while PHI2 is low, when the next cycle's address
 and decode are settling. A slow cycle right after another always finds DONE at its first rise and
 loads 0: one more wait. Without the PHI2 gate, a decode glitch or the next
@@ -263,6 +263,8 @@ its set-up time, so the wait came out 1 or 2 depending on the race.
 | FIFO WR | `0xE8`, write, Q = 1 and PHI2 low (falls at the next PHI2 rise) |
 | `/VIACS` | The 74LVC74 above: on from the stalled cycle's PHI2 fall to the completing fall, never changing while PHI2 is high |
 | `/FLOE` | flash read, and not (DONE and PHI2 low) |
+
+The bus header H2 carries the strobes: pin 37 `/SLOW`, 38 `/IORD`, 39 `/IOWR`, 40 `/FLOE` (with 29 PHI2, 31 RWB, 32 SYNC, 33 RDY, 34 `/RES`, 35 `/IRQ`).
 
 That gives the waits: expansion 4, FIFO 1, VIA 1, flash reads 1, and one more for a slow cycle right after another (as captured: isolated 1, back-to-back 2 for FIFO, VIA and flash).
 
@@ -347,7 +349,7 @@ tightest read is the VIA (+43.3 ns, set by its own data delay).
 **How the strobes are timed.**
 - RD# ends at the completing PHI2 fall, so a status poll passing a decode of `0xE8` takes no byte.
 - WR is high for the stalled cycle's PHI2 low, so it can't re-arm at the next rise.
-- The read-back drivers run only while PHI2 is high.
+- The read-back drivers (U117 for `0xDF`, U120 for `0xE9`) are enabled by `BK` or `FST` and RWB only (`/BKRD`, `/FSTRD`), not by PHI2: they drive the bus for the whole read cycle.
 - `/VIACS` is a register clocked on PHI2's fall, then one gate more for the VIA's 10 ns hold: it
   never changes while PHI2 is high.
 - PHI2 holds RD# low through the counter's step from 1 to 2, where Q0 falls as Q1 rises (the OR of
