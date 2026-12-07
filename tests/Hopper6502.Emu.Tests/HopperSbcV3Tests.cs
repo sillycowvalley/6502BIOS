@@ -34,7 +34,7 @@ public class HopperSbcV3Tests
         Assert.Equal("Hopper 6502 SBC v3", sbc.Name);
         Assert.Equal(0xE000, sbc.RomStart);
         Assert.Equal(8_000_000, sbc.ClockHz);
-        Assert.Equal(new WaitCounts(5, 3, 2, 2), sbc.Counts);
+        Assert.Equal(new WaitCounts(5, 2, 2, 2), sbc.Counts);
         Assert.Equal("Hopper 6502 SBC v1", new HopperSbc().Name);
     }
 
@@ -122,8 +122,8 @@ public class HopperSbcV3Tests
 
     [Theory]
     // LDA zp from RAM: the read follows a RAM cycle, and the counter sees its first rise: W - 1
-    [InlineData(0xE0, 3 + 4)]   // the CF
-    [InlineData(0xE8, 3 + 2)]   // the UART
+    [InlineData(0xE0, 3 + 4)]   // the expansion select
+    [InlineData(0xE9, 3 + 1)]   // the FIFO
     [InlineData(0xF0, 3 + 1)]   // the VIA
     [InlineData(0xDF, 3)]       // the bank register: none
     [InlineData(0x80, 3)]       // RAM: none
@@ -173,38 +173,6 @@ public class HopperSbcV3Tests
         Assert.Equal(8, sbc.WaitCycles - waits);
         Assert.Equal(14, sbc.Cycles - start);
         Assert.Equal(TimeSpan.FromSeconds(sbc.Cycles / 8e6), sbc.ElapsedTime);
-    }
-
-    /// <summary>
-    /// The boot test ROM (Boards/HopperSBCv2/BootTest.hex), from the flash: it copies itself to RAM,
-    /// switches the flash off, checks the write protection, the UART and the VIA, and stops. (Its
-    /// cycle count is compared with TTLSim's once the 3.3 V capture is simulated.)
-    /// </summary>
-    [Fact]
-    public void BootTestRomRuns()
-    {
-        var sbc = new HopperSbcV3();
-        sbc.LoadRom(BootTestRom(), 0xE000);
-        sbc.Reset();
-        Assert.Equal(RunResult.Stopped, sbc.RunCycles(1_000_000));
-        Assert.False(sbc.RomEnabled);
-        Assert.Equal(0x13, sbc.Read(0xE100));                        // the write-protected copy kept the ROM's byte
-        Assert.Equal(0xA5, sbc.PeekRam(0x0011));                     // the UART's scratch register read back
-        Assert.Equal(0x80, sbc.PeekRam(0x0012));                     // the VIA's DDRB read back
-    }
-
-    private static byte[] BootTestRom()
-    {
-        string dir = AppContext.BaseDirectory;
-        while (!File.Exists(Path.Combine(dir, "Boards", "HopperSBCv2", "BootTest.hex"))) dir = Path.GetDirectoryName(dir)!;
-        var rom = new byte[0x2000];
-        foreach (string line in File.ReadAllLines(Path.Combine(dir, "Boards", "HopperSBCv2", "BootTest.hex")))
-        {
-            if (line.Length < 11 || line[0] != ':' || line.Substring(7, 2) != "00") continue;
-            int count = Convert.ToInt32(line.Substring(1, 2), 16), address = Convert.ToInt32(line.Substring(3, 4), 16);
-            for (int i = 0; i < count; i++) rom[(address + i) & 0x1FFF] = Convert.ToByte(line.Substring(9 + 2 * i, 2), 16);
-        }
-        return rom;
     }
 
     [Fact]
@@ -292,15 +260,22 @@ public class HopperSbcV3Tests
     }
 
     [Fact]
-    public void TheResetButtonDoesNotResetTheUart()
+    public void TheResetButtonClearsTheFifoInterruptButKeepsItsBytes()
     {
         var sbc = new HopperSbcV3();
         sbc.Reset();
-        sbc.Write(0x00EF, 0x5A);                                     // the scratch register
+        sbc.Write(0x00E9, 0x01);                                     // receive interrupt on
+        sbc.Receive("ab");
+        sbc.RunCycles(1000);
+        Assert.Equal(0x81, sbc.Read(0x00E9) & 0x81);                 // a byte waiting, enabled
         sbc.Reset();
-        Assert.Equal(0x5A, sbc.Read(0x00EF));                        // MR is tied low
+        Assert.Equal(0x80, sbc.Read(0x00E9) & 0x81);                 // still waiting, disabled
+        Assert.Equal((byte)'a', sbc.Read(0x00E8));
+        Assert.Equal((byte)'b', sbc.Read(0x00EE));                   // A0 only: 0xEE is the data register too
+        sbc.Receive("c");
+        sbc.RunCycles(1000);
         sbc.PowerCycle();
-        Assert.Equal(0, sbc.Read(0x00EF));
+        Assert.Equal(0x40, sbc.Read(0x00E9));                        // empty, room to send
     }
 
     private sealed class Latch : IExpansionDevice
@@ -349,48 +324,51 @@ public class HopperSbcV3Tests
     }
 
     [Fact]
-    public void UartPrintsThroughTheBoard()
+    public void TheFifoPrintsThroughTheBoard()
     {
         byte[] code =
         {
-            0xA9, 0x80, 0x85, 0xEB, // E000 LCR = DLAB
-            0xA9, 0x04, 0x85, 0xE8, // E004 DLL = 4
-            0x64, 0xE9,             // E008 DLM = 0
-            0xA9, 0x03, 0x85, 0xEB, // E00A LCR = 8N1
-            0xA9, 0x07, 0x85, 0xEA, // E00E FCR = FIFOs on, cleared
-            0xA9, (byte)'O', 0x85, 0xE8, // E012 THR = 'O'
-            0xA9, (byte)'K', 0x85, 0xE8, // E016 THR = 'K'
-            0xA5, 0xED,             // E01A LDA LSR
-            0x29, 0x40,             // E01C AND #TEMT
-            0xF0, 0xFA,             // E01E BEQ $E01A
-            0xDB,                   // E020 STP
+            0xA9, (byte)'O', 0x85, 0xE8, // E000 'O'
+            0xA9, (byte)'K', 0x85, 0xE8, // E004 'K'
+            0x80, 0xFE,             // E008 BRA *
         };
         var sbc = Boot(code);
         var output = new StringBuilder();
         sbc.Transmitted += b => output.Append((char)b);
-        Assert.Equal(RunResult.Stopped, sbc.RunCycles(100_000));
+        sbc.RunCycles(1000);
         Assert.Equal("OK", output.ToString());
-        Assert.InRange(sbc.Cycles, 2 * 694, 4 * 694);                // two characters at 115200 (8 MHz)
     }
 
     [Fact]
-    public void UartAndViaShareTheIrqLine()
+    public void AFullFifoHoldsThePcOffAndAFullTransmitBufferSaysSo()
+    {
+        var sbc = new HopperSbcV3();
+        sbc.Reset();
+        sbc.Receive(new byte[300]);
+        sbc.RunCycles(100_000);
+        Assert.Equal(Ft245Fifo.ReceiveBufferSize, sbc.Fifo.ReceiveLevel);
+        Assert.True(sbc.Serial.InputPaused);
+        Assert.Equal(300, sbc.Serial.PendingCount);                  // nothing lost
+        for (int i = 0; i < Ft245Fifo.TransmitBufferSize; i++) sbc.Fifo.Write(0, (byte)i);
+        Assert.Equal(0, sbc.Read(0x00E9) & 0x40);                    // no room: TXE# high
+    }
+
+    [Fact]
+    public void TheFifoAndViaShareTheIrqLine()
     {
         byte[] code =
         {
-            0xA9, 0x80, 0x85, 0xEB, 0xA9, 0x04, 0x85, 0xE8, 0x64, 0xE9, 0xA9, 0x03, 0x85, 0xEB, // 115200 8N1
-            0xA9, 0x22, 0x85, 0xEC, // E00E MCR = RTS + auto flow
-            0xA9, 0x01, 0x85, 0xE9, // E012 IER = received data
-            0x58,                   // E016 CLI
-            0xCB,                   // E017 WAI
-            0x80, 0xFD,             // E018 BRA $E017
-            0x48,                   // E01A ISR: PHA
-            0xA5, 0xE8,             // E01B LDA RBR
-            0x85, 0xE8,             // E01D STA THR  echo
-            0x68,                   // E01F PLA
-            0x40,                   // E020 RTI
+            0xA9, 0x01, 0x85, 0xE9, // E000 receive interrupt on
+            0x58,                   // E004 CLI
+            0xCB,                   // E005 WAI
+            0x80, 0xFD,             // E006 BRA $E005
+            0x48,                   // E008 ISR: PHA
+            0xA5, 0xE8,             // E009 LDA data
+            0x85, 0xE8,             // E00B STA data  echo
+            0x68,                   // E00D PLA
+            0x40,                   // E00E RTI
         };
-        var sbc = Boot(code, irq: 0xE01A);
+        var sbc = Boot(code, irq: 0xE008);
         var output = new StringBuilder();
         sbc.Transmitted += b => output.Append((char)b);
         sbc.Receive("hi");

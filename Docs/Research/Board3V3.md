@@ -7,12 +7,12 @@ stays as it is. Its glue is in `Boards/HopperSBCv3`. Set against the 5 V SMD ide
 
 **Decided (Michael):** the 3.3 V board, 8 MHz. Banking with an 8K window over the 512K RAM, the
 flash banked too. **Two designs captured:** one with an ATF1504ASV-15 CPLD (TQFP-100), one with
-discrete 74LVC chips. The bus monitor stays, as a 2 x 20 header. Teensy parts dropped. USB (FT230XS)
-for power and serial. **No CompactFlash:** the files live in the flash (HF3), and `0xE0`-`0xE7`
+discrete 74LVC chips. The bus monitor stays, as a 2 x 20 header. Teensy parts dropped. USB through an
+**FT245RL FIFO** (Q6, FT240XS the alternate) for power and serial: no UART. **No CompactFlash:** the files live in the flash (HF3), and `0xE0`-`0xE7`
 becomes an expansion select on a 2 x 8 header. Files move by XMODEM (RX / TX).
 
 Stock and prices are search snapshots: check them in JLC's BOM Tool before ordering. CPU, VIA and
-UART timing are read from WDC's and TI's datasheets.
+FIFO timing are read from WDC's and FTDI's datasheets.
 
 ## Answer first
 
@@ -37,8 +37,8 @@ UART timing are read from WDC's and TI's datasheets.
 | Write data delay (tMDS) | 25 ns | 40 ns | same |
 | W65C22S rated clock | 14 MHz | 10 MHz | WDC W65C22, Table 4-3b |
 | VIA select set-up to PHI2 rise (tACR) | 10 ns | 10 ns | same |
-| TL16C550C RD / WR width; RD to data | 40; 45 ns | same table | TI SLLS177I, 5.7 |
-| TL16C550C XIN | 16 MHz | 14.9 MHz | TI, 5.2 |
+| FT245R RD# width (T1); RD# to data (T3) | | 50 min; 20-50 ns | FTDI FT_000052 |
+| FT245R WR width (T7); data set-up to WR fall (T9); hold (T10) | | 50 min; 20 min; 0 ns | same |
 
 At 8 MHz a RAM read has 125 - 40 - 15 = **70 ns** for decode and the RAM. With a 10 ns RAM that
 leaves 60 ns for the decode: anything works. The tight ones:
@@ -47,7 +47,7 @@ leaves 60 ns for the decode: anything works. The tight ones:
 |--------|-----------------|------:|
 | RAM, 10 ns | 60 ns of decode | 0 |
 | VIA | select by 52.5 ns (PHI2 rise 62.5 - 10): decode must take under 12.5 ns after the address | 0 with a CPLD or 74LVC (tight), else 1 |
-| UART | data 45 ns after RD; RD from PHI2's rise leaves 47.5 ns: 2.5 ns short | 1 |
+| FIFO (FT245R) | data 50 ns after RD#; WR 50 ns wide | 1 |
 | Expansion (as CF PIO 0 was) | 290 ns strobe, 70 ns address set-up | 4 |
 | Flash ROM, 70 ns | 40 + decode + 70 + 15 > 125 | 1 (only the boot copy) |
 
@@ -60,23 +60,34 @@ leaves 60 ns for the decode: anything works. The tight ones:
 | RAM | AS7C1024B-12 (5 V, 128K) | **IS61WV5128EDBLL-10TLI** (512K, 10 ns) | C1349067 | TSOP-II-44 | 44, $3.41 |
 | ROM | AT28C64B in a ZIF-28 | **SST39VF040-70** flash (512K), written by the BIOS | C633806 (TSOP-32), C632853 (PLCC-32) | TSOP-32 / PLCC-32 | 22, $3.02 |
 | Glue | ATF1502AS-7 | **ATF1504ASV-15** (TQFP-100, banking), or ~14 x 74LVC | C1521110 | TQFP-100 | **0 at LCSC**; DigiKey 281 (Global Sourcing) |
-| UART | TL16C550CFNR | same chip (runs at 3.3 V) | C2653186 | PLCC-44 | 19, $5.08 |
-| USB serial | FTDI cable on a header | **FT230XS** on the USB socket | C69082 | SSOP-16 | 3,166+, $2.95 |
+| UART | TL16C550CFNR | **gone**: the FIFO is the serial port | | | |
+| USB serial | FTDI cable on a header | **FT245RL** parallel FIFO on the USB socket (FT240XS the alternate) | C12633 (FT240XS: C2651872) | SSOP-28 (SSOP-24) | ~1,200-1,500, $3.4-5.9 |
 | Power | 5 V from FTDI or USB-B | USB 5 V to an **AMS1117-3.3** | C6186 (**Basic**) | SOT-223 | plenty |
 | Reset | DS1813R-15 | **DS1818R-10** (3.3 V, push button, 150 ms) | C143297 | SOT-23 | ~1,200, $1.20 |
 | Clock | DIP socket, 14 MHz can | **8 MHz 3.3 V SMD oscillator**, soldered | C1669936 (Diodes FK0800003) | 3225 | |
-| UART crystal | 7.3728 MHz | same | C295094 | HC-49S-SMD | |
+| UART crystal | 7.3728 MHz | **gone** | | | |
 | CF | IDE-44 header + adapter | **gone**: files in the flash; a 2 x 8 expansion header instead | | 2.54 mm | Basic |
 | External clock | H12, J3, 74AHCT14 | **gone** (Teensy dropped) | | | |
 | Passives, LEDs | 0805 | 0805 | Basic | | |
 
-### Why FT230XS for USB
+### Why the FT245RL (USB FIFO)
 
-- **Automatic RTS/CTS** in the chip, so the board's flow control keeps working. The CH340C's
-  RTS/CTS are software-driven (Linux kernel discussions, 2024), so it is not a safe choice; the
-  CH343P has automatic flow control but is a QFN.
-- Windows has FTDI's driver built in. The PC sees a COM port, as with the FTDI cable today.
-- The UART side is unchanged: the BIOS does not change.
+Decided (Michael, Q6): the FT245RL, with the FT240XS as the alternate (same timing, 512-byte
+buffers, runs from 3.3 V alone).
+
+- **No UART, no crystal, no baud rate.** The CPU reads and writes bytes; USB sets the pace (far
+  faster than 115200 baud). The PC still sees a COM port (FTDI's driver), so Tera Term works.
+- **Flow control for free:** a byte waits in the chip until the CPU reads it; when its 128-byte
+  receive buffer is full, USB holds the PC off. Nothing is lost.
+- **Power:** the FT245R needs VCC 4.0 V or more with its internal clock: VCC from USB 5 V,
+  **VCCIO 3.3 V** (the board rail), so its pins are 3.3 V. (The FT240X runs from 3.3 V alone.)
+- **Pins (FT245RL, SSOP-28):** D0 1, D4 2, D2 3, D1 5, D7 6, D5 9, D6 10, D3 11, RD# 13, WR 14,
+  TXE# 22, RXF# 23.
+- **The registers** (the glue makes them): `0xE8` data (a read pulses RD#, a write pulses WR);
+  `0xE9` status / control: read D7 = RXF# low (a byte waiting), D6 = TXE# low (room to send),
+  D0 = the receive interrupt enable; write D0 sets the enable. `/IRQ` = VIA, or RXF# low with the
+  enable set. A0 is the only address bit decoded, so `0xE8`-`0xEF` mirror the two. One wait.
+- **Buffers:** FT245R receive 128, transmit 256 (FT240X 512 and 512).
 - One USB cable gives power and serial. The USB-B socket stays (USB-C is an option: two 5.1k
   resistors on CC).
 
@@ -118,7 +129,7 @@ leaves 60 ns for the decode: anything works. The tight ones:
 | 15 | 3.3 V | 16 | GND |
 
 - `/EXP` is low for any access to `0xE0`-`0xE7`. `/IORD` and `/IOWR` are the strobes the CF had
-  (shared with the UART): a device answers `/EXP` with them, 8080 style, and latches written data
+  (the CF's v2 timing): a device answers `/EXP` with them, 8080 style, and latches written data
   on `/IOWR`'s rising edge. The access waits 4 cycles (as the CF did).
 - 3.3 V only. With nothing on the header a read gives whatever the bus floats to (the emulator
   gives `0xFF`).
@@ -142,7 +153,7 @@ Decided (Michael): the window at `0xC000`-`0xDFFF`, the register in zero page.
 never banks sees the same 64K as now.
 
 - **Address:** `0x00DF`, taken from the applets' zero page (they now have `0x59`-`0xDE`; none
-  used `0xDF`). The I/O block `0xE0`-`0xFF` is full (expansion 8, UART 8, VIA 16). The RAM byte
+  used `0xDF`). The I/O block `0xE0`-`0xFF` is full (expansion 8, FIFO 8, VIA 16). The RAM byte
   under it is never selected.
 - **Readable:** the CPLD drives D0-D7 when `0x00DF` is read; the discrete design does it with a
   74LVC244. So a program can read which bank is in.
@@ -161,7 +172,7 @@ never banks sees the same 64K as now.
 |--------|------:|
 | RAM, any page | 0 |
 | VIA | 1 |
-| UART | 2 |
+| FIFO (FT245R) | 1 |
 | Flash (boot copy, window reads) | 1 |
 | Expansion (`/EXP`) | 4 |
 
@@ -175,9 +186,10 @@ flash's `/CE` and `/WE`. 64 I/O; the design uses about 44.
 
 | Signals | Count |
 |---------|------:|
-| In: PHI2 (GCLK1, pin 87), `/RES` (GCLR, pin 89: clears the bank register), VIA IRQB (OE1, 88), UART INTRPT (OE2/GCLK2, 90) | 4 |
+| In: PHI2 (GCLK1, pin 87), `/RES` (GCLR, pin 89: clears the bank register), VIA IRQB (OE1, 88), FIFO RXF# (OE2/GCLK2, 90) | 4 |
+| In: FIFO TXE# (16) | 1 |
 | In: RWB, A15-A0, ROMOFF; D0-D7 both ways (the register) | 26 |
-| Out: `/SLOW`, `/IOBLK`, `/RAMCE`, `/FLCE`, `/FLOE`, `/MWR`, `/FLWE`, `/MRD`, RDY, `/IORD`, `/IOWR`, `/VIACS`, `/EXP`, `/IRQ`, PA13-PA18 | 20 |
+| Out: `/SLOW`, `/IOBLK`, `/RAMCE`, `/FLCE`, `/FLOE`, `/MWR`, `/FLWE`, `/MRD`, RDY, `/IORD`, `/IOWR`, `/VIACS`, `/EXP`, FIFO RD# (17) and WR (19), `/IRQ`, PA13-PA18 | 22 |
 
 -15 timing (Atmel 1409J ATF1504ASV sheet): tPD1 15 ns, tPD2 12, tSU 11, tH 0, tCOP 9, tIN 2,
 tLAD 6, tOD1 3, tZX1 7, tXZ 6.
@@ -207,6 +219,8 @@ The gate-by-gate wiring is made in the TTLSim capture; this is what each part do
 |------|------|
 | 74LVC273 | D0-D6 in, D7 tied low; clocked by `NAND(PHI2, BK, write)`, which rises at the end of a write to `0xDF`; `/MR` = `/RES`. Outputs BANK0-BANK6 |
 | 74LVC244 | BANK0-BANK6 and a low onto D0-D7 while `BK` and RWB are high (a read of `0xDF`) |
+| 74LVC74 (half) | The FIFO's interrupt enable: D = D0, clocked at the end of a write to `0xE9`, cleared by `/RES` |
+| 74LVC244 #2 | RXF# and TXE# (inverted by a 74LVC04), the enable and lows onto D7, D6, D0 and D1-D5 for a read of `0xE9` |
 | 74LVC157 x 2 | Select = window. Not in the window: A13, A14, A15, low, low, low. In it: BANK0-BANK5. Out: PA13-PA18 |
 
 **Selects** (the equations of `HSBC3_CPLD.PLD`; NAND, AND, OR and inverter gates from 74LVC00,
@@ -220,7 +234,7 @@ The gate-by-gate wiring is made in the TTLSim capture; this is what each part do
 | `/FLWE` | PHI2, write, window and BANK6 |
 | `/MRD` (RAM `/OE`) | read |
 | `/SLOW` | the I/O block, or a flash read |
-| `/IRQ` | VIA IRQB low or UART INTRPT high |
+| `/IRQ` | VIA IRQB low, or FIFO RXF# low with the enable set |
 
 **Wait counter and strobes**
 
@@ -230,14 +244,16 @@ rise late (one more wait), as in Design 1.
 
 | Signal | Equation |
 |--------|----------|
-| DONE | expansion: Q = 5 (Q2 and Q0); UART: Q = 3 (Q1 and Q0); VIA, flash: Q = 2 (Q1) |
+| DONE | expansion: Q = 5 (Q2 and Q0); VIA, FIFO, flash: Q = 2 (Q1) |
 | RDY | low while `/SLOW` is low and not DONE: a 74LVC1G07 (open drain, the 3k3 pull-up keeps WAI working) |
-| `/IORD` | expansion or UART, read, Q of 2 or more (Q1 or Q2), and not (DONE and PHI2 low) |
-| `/IOWR` | expansion or UART, write, Q of 2 or more, and not DONE |
+| `/IORD` | expansion, read, Q of 2 or more (Q1 or Q2), and not (DONE and PHI2 low) |
+| `/IOWR` | expansion, write, Q of 2 or more, and not DONE |
+| FIFO RD# | `0xE8`, read, Q of 1 or more |
+| FIFO WR | `0xE8`, write, Q = 1 and PHI2 high |
 | `/VIACS` | VIA, Q of 1 or more, and not (DONE and PHI2 low) |
 | `/FLOE` | flash read, and not (DONE and PHI2 low) |
 
-That gives the same waits as Design 1: expansion 4, UART 2, VIA 1, flash reads 1.
+That gives the same waits as Design 1: expansion 4, FIFO 1, VIA 1, flash reads 1.
 
 ## Cost of 5 assembled boards (estimate)
 
@@ -259,20 +275,21 @@ v3 is its own board everywhere; v1 and v2 are unchanged.
 
 | Part | v3 |
 |------|----|
-| Assembler | `HopperSbcDefinesFor(3)`: `CPU_8MHZ`, `W65C22_VIA`, `UART_16C550`, `HOPPER_V3` |
-| BIOS | 16K in the flash: the fixed 8K (`0xE000`, copied to RAM page 7) and a bank (`0xC000`, copied to RAM page 9) holding the HF3 file system and XMODEM (`unit Disk bank`, `unit Xmodem bank`). UART divisor 4; bank register 6; FlashErase (`0x3A`), FlashWrite (`0x3B`); errors `FlashError` (`0x17`), `TransferFailed` (`0x18`) |
+| Assembler | `HopperSbcDefinesFor(3)`: `CPU_8MHZ`, `W65C22_VIA`, `USB_FT245`, `HOPPER_V3` |
+| BIOS | 16K in the flash: the fixed 8K (`0xE000`, copied to RAM page 7) and a bank (`0xC000`, copied to RAM page 9) holding the HF3 file system and XMODEM (`unit Disk bank`, `unit Xmodem bank`). The FT245R's serial driver (`USB_FT245`); bank register 6; FlashErase (`0x3A`), FlashWrite (`0x3B`); errors `FlashError` (`0x17`), `TransferFailed` (`0x18`) |
 | Assembler | `unit Name bank`: a unit placed at `0xC000`-`0xDFFF`; fixed code may not call it directly ([Assembler.md](../Assembler.md#banked-units)) |
 | Interface | `ZP.BANK` = `0xDF` (v3 only); applets leave `0xDF` alone on every board; the two flash call IDs |
-| Emulator | `HopperSbcV3` (`BoardModel.V3`): 8 MHz, 512K RAM, `Sst39Flash` (512K, saved as an image), the window at `0xC000`, the register at `0xDF` (readable), boot from flash `0x0E000`, the expansion select (`IExpansionDevice`), waits expansion 4, UART 2, VIA 1, flash reads 1. `Hf3Volume` reads and writes HF3 images; `XmodemSender` / `XmodemReceiver` |
+| Emulator | `HopperSbcV3` (`BoardModel.V3`): 8 MHz, 512K RAM, `Sst39Flash` (512K, saved as an image), the window at `0xC000`, the register at `0xDF` (readable), boot from flash `0x0E000`, the expansion select (`IExpansionDevice`), the FT245R (`Ft245Fifo`), waits expansion 4, FIFO 1, VIA 1, flash reads 1. `Hf3Volume` reads and writes HF3 images; `XmodemSender` / `XmodemReceiver` |
 | IDE | Debug → Board → Hopper 6502 SBC v3 (3.3 V); the flash kept in `Flash.bin`; Board Files reads HF3; Tools → Real Board Console (COM port: Send File, Receive File, Send Program, Flash BIOS) |
 | Tests | `HopperSbcV3Tests`, `Sst39FlashTests`, `Bios.Tests/V3` (boot, flash calls, FLASH, HF3 file system, XMODEM), `V3FlashTests` in the IDE's tests |
 | Shell | `FLASH` (16K, [Shell.md](../Shell.md#flash-v3)); `RX name`, `TX name` ([Shell.md](../Shell.md#rx-and-tx-v3)) |
-| Still to do | The TTLSim captures of both designs; the serial side waits on the FIFO question (FT240X / FT245R or FT230XS + TL16C550) |
+| Still to do | The TTLSim captures of both designs |
 
 ## Open issues
 
 1. **Speed.** 8 MHz is WDC's rating at 3.3 V. Running beyond it is not planned.
 2. **ATF1502ASV stock** is 0 at LCSC; the ATF1504ASV-15 has the same pins and runs the same file.
 3. **TL866II and the SST39VF040** in PLCC-32: not confirmed in XGPro's device list.
-4. **Serial side:** a USB FIFO (FT245R / FT240X) in place of FT230XS + TL16C550 is asked (Q6).
+4. **FIFO write hold:** WR falls with PHI2 at the end of the stalled cycle; T10 (0 ns) needs the
+   CPU to keep driving the write data while RDY stalls it. Measured in TTLSim.
 5. **Live stock** for every line.

@@ -159,8 +159,8 @@ itself to RAM, switches the ROM off, prints over the UART and writes and reads a
 
 **Debug → Board → Hopper 6502 SBC v3 (3.3 V)** runs the 3.3 V board ([Board3V3.md](Research/Board3V3.md)):
 8 MHz, 512K RAM banked through an 8K window at 0xC000 (zero-page 0xDF), a 512K flash holding the BIOS
-and the files (a ROM program is programmed into it at its own address, `0xC000` up) and the UART at
-115200 baud. It has no card. Its builds use `CPU_8MHZ`, `W65C22_VIA`, `UART_16C550` and `HOPPER_V3`; the RAM and
+and the files (a ROM program is programmed into it at its own address, `0xC000` up) and the FT245R
+USB FIFO for its console. It has no card. Its builds use `CPU_8MHZ`, `W65C22_VIA`, `UART_16C550` and `HOPPER_V3`; the RAM and
 clock menus do not apply.
 
 The v1 board runs at its real 8 MHz, the v2 board at its clock. **Full Speed** runs it as fast as the PC can (uploads always go
@@ -245,7 +245,7 @@ the EEPROM.
 ### The real board (COM port)
 
 **Tools → Real Board Console…** talks to a real board through its USB serial port (115200 baud,
-RTS/CTS):
+RTS/CTS; the v3 board's FIFO ignores the baud rate):
 
 1. Plug the board in, pick its **COM port** (Refresh lists them again) and press **Connect**.
 2. Type in the console as in Tera Term. Press Enter for the `>` prompt.

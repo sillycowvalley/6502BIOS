@@ -3,8 +3,8 @@ namespace Hopper6502.Emu;
 /// <summary>
 /// The Hopper 6502 SBC v3, 3.3 V (Docs/Research/Board3V3.md, Boards/HopperSBCv3): a W65C02S at 8 MHz, a 512K RAM, a
 /// 512K flash (SST39VF040) that holds the BIOS and the file system, and in zero page the expansion
-/// select (0xE0-0xE7, /EXP to the 2x8 expansion header), a TL16C550C UART (0xE8-0xEF, 7.3728 MHz
-/// crystal, to USB through an FT230XS), a W65C22S VIA (0xF0-0xFF) and the bank register (0xDF).
+/// select (0xE0-0xE7, /EXP to the 2x8 expansion header), an FT245R USB FIFO (0xE8 data, 0xE9
+/// status and control, mirrored to 0xEF; <see cref="Ft245Fifo"/>), a W65C22S VIA (0xF0-0xFF) and the bank register (0xDF).
 /// No 24AA512 and no CompactFlash: the I2C bus on PB0 / PB1 goes to a header (attach devices to
 /// <see cref="HopperBoard.I2c"/>).
 /// <list type="bullet">
@@ -20,9 +20,10 @@ namespace Hopper6502.Emu;
 /// commands (<see cref="Sst39Flash"/>).</item>
 /// <item>Expansion: with nothing on the header, reads of 0xE0-0xE7 give 0xFF (the bus floats to the
 /// pull-ups) and writes are lost. A device can be attached with <see cref="Expansion"/>.</item>
-/// <item>IRQ: VIA OR UART (the glue combines them). The reset button resets the CPU, the VIA and
-/// the bank register, not the UART (its MR is tied low); a power cycle resets it too.</item>
-/// <item>Wait states per bus cycle (dummy cycles included): an expansion, UART or VIA access or a
+/// <item>IRQ: VIA OR (the FIFO has a byte AND its interrupt is enabled), in the glue. The reset
+/// button resets the CPU, the VIA, the bank register and the FIFO's interrupt enable; the FIFO
+/// keeps its bytes (USB powers it); a power cycle empties it.</item>
+/// <item>Wait states per bus cycle (dummy cycles included): an expansion, FIFO or VIA access or a
 /// flash read waits W - 1 cycles (<see cref="Counts"/>): at 8 MHz the counter always sees the cycle's
 /// first PHI2 rise. A slow cycle right after another waits W: the rise that ends one count clears
 /// it, so the next starts a rise late. Flash writes, RAM and the bank register have none.</item>
@@ -34,8 +35,8 @@ public sealed class HopperSbcV3 : HopperBoard
     /// <summary>The expansion select's 8 addresses (0xE0-0xE7).</summary>
     public const ushort ExpansionBase = 0x00E0;
 
-    /// <summary>The UART's registers (0xE8-0xEF).</summary>
-    public const ushort UartBase = 0x00E8;
+    /// <summary>The FIFO's registers (0xE8 data, 0xE9 status / control; A0 decoded, so 0xE8-0xEF).</summary>
+    public const ushort FifoBase = 0x00E8;
 
     /// <summary>The bank register.</summary>
     public const ushort BankRegister = 0x00DF;
@@ -61,10 +62,7 @@ public sealed class HopperSbcV3 : HopperBoard
     /// <summary>The CPU clock (8 MHz: the W65C02S's rating at 3.3 V).</summary>
     public const long ClockHzRated = 8_000_000;
 
-    /// <summary>The UART's crystal (7.3728 MHz: 115200 baud with divisor 4).</summary>
-    public const long UartCrystalHz = 7_372_800;
-
-    /// <summary>The serial line speed the firmware sets (divisor 4 from the 7.3728 MHz crystal).</summary>
+    /// <summary>The speed the IDE's terminal is said to run at (the FIFO has no baud rate: USB sets the pace).</summary>
     public const int BaudRate = 115200;
 
     /// <summary>VIA port B pin that switches the flash off at 0xE000 (PB7, pulled down).</summary>
@@ -75,10 +73,9 @@ public sealed class HopperSbcV3 : HopperBoard
 
     /// <summary>A v3 board (the clock is for tests; the board runs at 8 MHz).</summary>
     public HopperSbcV3(long clockHz = ClockHzRated)
-        : base(clockHz, new Uart16C550(clockHz, UartCrystalHz))
+        : base(clockHz, new Ft245Fifo((int)(clockHz / 100_000)))
     {
         Flash = new Sst39Flash(clockHz);
-        Uart.SoftwareFlowControl = false;                               // RTS/CTS only: binary transfers (XMODEM) send 0x11 and 0x13
         UpdatePortB();
     }
 
@@ -86,7 +83,7 @@ public sealed class HopperSbcV3 : HopperBoard
     public override BoardModel Model => BoardModel.V3;
 
     /// <summary>The serial port.</summary>
-    public Uart16C550 Uart => (Uart16C550)Serial;
+    public Ft245Fifo Fifo => (Ft245Fifo)Serial;
 
     /// <summary>The flash chip (the BIOS at its 0x0C000-0x0FFFF, the file system around it).</summary>
     public Sst39Flash Flash { get; }
@@ -97,8 +94,8 @@ public sealed class HopperSbcV3 : HopperBoard
     /// </summary>
     public IExpansionDevice? Expansion { get; set; }
 
-    /// <summary>The rises the wait counter counts per device (expansion, UART, VIA, flash reads).</summary>
-    public WaitCounts Counts => new(5, 3, 2, 2);
+    /// <summary>The rises the wait counter counts per device (expansion, FIFO, VIA, flash reads): 4, 1, 1, 1 waits.</summary>
+    public WaitCounts Counts => new(5, 2, 2, 2);
 
     /// <summary>The bank register (7 bits).</summary>
     public byte Bank { get; private set; }
@@ -146,6 +143,7 @@ public sealed class HopperSbcV3 : HopperBoard
     protected override void ResetDevices()
     {
         Via.Reset();
+        Fifo.Reset();
         Bank = 0;
         lastCycleSlow = false;
         UpdatePortB();
@@ -154,7 +152,7 @@ public sealed class HopperSbcV3 : HopperBoard
     /// <inheritdoc/>
     protected override void PowerOnDevices()
     {
-        Uart.Reset();
+        Fifo.PowerOn();
         Flash.Reset();
     }
 
@@ -165,7 +163,7 @@ public sealed class HopperSbcV3 : HopperBoard
     protected override void TickDevices(int cycles)
     {
         Via.Tick(cycles);
-        Uart.Tick(cycles);
+        Fifo.Tick(cycles);
         Flash.Tick(cycles);
     }
 
@@ -196,7 +194,7 @@ public sealed class HopperSbcV3 : HopperBoard
         if (IsIo(address))
         {
             WaitCounts counts = Counts;
-            return address >= ViaBase ? counts.Via : address >= UartBase ? counts.Uart : counts.CompactFlash;   // the expansion select
+            return address >= ViaBase ? counts.Via : address >= FifoBase ? counts.Uart : counts.CompactFlash;   // the expansion select
         }
         if (address >= RomBase) return RomEnabled ? Counts.Rom : 0;
         return address >= WindowBase && (Bank & FlashBank) != 0 ? Counts.Rom : 0;
@@ -214,8 +212,8 @@ public sealed class HopperSbcV3 : HopperBoard
         }
         Slow(counted);
         if (address >= ViaBase && address <= 0x00FF) return Via.Read(address - ViaBase);
-        if (address >= UartBase && address < ViaBase) return Uart.Read(address - UartBase);
-        if (address >= ExpansionBase && address < UartBase)
+        if (address >= FifoBase && address < ViaBase) return Fifo.Read(address - FifoBase);
+        if (address >= ExpansionBase && address < FifoBase)
         {
             return Expansion?.Read(address - ExpansionBase) ?? 0xFF;    // empty header: the bus floats high
         }
@@ -241,10 +239,10 @@ public sealed class HopperSbcV3 : HopperBoard
                 Slow(counts.Via);
                 Via.Write(address - ViaBase, value);
             }
-            else if (address >= UartBase)
+            else if (address >= FifoBase)
             {
                 Slow(counts.Uart);
-                Uart.Write(address - UartBase, value);
+                Fifo.Write(address - FifoBase, value);
             }
             else
             {
@@ -272,7 +270,7 @@ public sealed class HopperSbcV3 : HopperBoard
         if (IsIo(address))
         {
             if (address >= ViaBase) return Via.Peek(address - ViaBase);
-            if (address >= UartBase) return Uart.Peek(address - UartBase);
+            if (address >= FifoBase) return Fifo.Peek(address - FifoBase);
             return Expansion?.Peek(address - ExpansionBase) ?? 0xFF;
         }
         if (address == BankRegister) return Bank;

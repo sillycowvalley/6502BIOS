@@ -200,10 +200,10 @@ data pins are not connected. There is no fuse on the socket's input.
 
 The board after v2: **3.3 V, 8 MHz, all SMD, assembled by JLCPCB**, decided in
 [Board3V3.md](Research/Board3V3.md) (the parts, the timing at 3.3 V, the banking and the two glue
-designs). It keeps v2's 16550 and BIOS copy; it has **no CompactFlash**: the files live in the
+designs). It keeps v2's BIOS copy; its serial port is an **FT245RL USB FIFO** (no UART), and it has **no CompactFlash**: the files live in the
 flash (HF3), and `0xE0`-`0xE7` is an expansion select on a 2 x 8 header. v2 itself is unchanged.
 Not built or captured yet; the emulator's `HopperSbcV3` models it, wait states, banking and flash
-included, and the BIOS built with `UART_16C550` and `HOPPER_V3` runs on it.
+included, and the BIOS built with `USB_FT245` and `HOPPER_V3` runs on it.
 
 ## Chips
 
@@ -214,8 +214,7 @@ included, and the BIOS built with `UART_16C550` and `HOPPER_V3` runs on it.
 | SST39VF040-70 (512K flash, PLCC-32 in a socket) | ROM and disk | The BIOS at its `0x0C000`-`0x0FFFF` (the fixed 8K read at `0xE000` at reset and copied to RAM, the bank copied to RAM page 9); the files everywhere else (480K, [FileSystem.md](FileSystem.md#v3-flash)). The BIOS can rewrite it. The socket is for the first program (a TL866) and for recovery. |
 | ATF1504ASV-15 (CPLD, TQFP-100), or about 15 74LVC chips | Glue | Decode, bank register, strobes, wait states (RDY) and the combined IRQ. Two designs; the CPLD is programmed on the board through JTAG. |
 | W65C22S6TPLG-14 (PLCC-44) | VIA | GPIO, I2C (bit-banged), 1 ms timer, ROM switch. |
-| TL16C550CFNR (PLCC-44) | UART | 7.3728 MHz crystal: 115200 baud (divisor 4), FIFOs, automatic RTS/CTS. |
-| FT230XS (SSOP-16) | USB serial | The UART's other end: one USB cable for power and serial. |
+| FT245RL (SSOP-28; FT240XS the alternate) | USB serial | A parallel FIFO on the bus: one USB cable for power and serial. VCC from USB 5 V, VCCIO 3.3 V. |
 | 2 x 8 header | Expansion | D0-D7, A0-A2, `/EXP`, `/IORD`, `/IOWR`, 3.3 V, GND ([Board3V3.md](Research/Board3V3.md#the-expansion-header-2-x-8)). |
 | DS1818R-10 (SOT-23) | Reset supervisor | 3.3 V; also resets the bank register. |
 | AMS1117-3.3 (SOT-223) | Regulator | 3.3 V from the USB 5 V. |
@@ -231,7 +230,7 @@ run at 3.3 V).
 | `0x0000`-`0x00DE` | RAM (BIOS zero page `0x00`-`0x58`, applets above) |
 | `0x00DF` | The bank register (read and write) |
 | `0x00E0`-`0x00E7` | The expansion select (`/EXP`): 8 registers of a device on the header (with none, reads give what the bus floats to) |
-| `0x00E8`-`0x00EF` | TL16C550C registers |
+| `0x00E8`, `0x00E9` | The FIFO: data, and status / control (A0 decoded: mirrored to `0xEF`) |
 | `0x00F0`-`0x00FF` | VIA |
 | `0x0100`-`0xBFFF` | RAM |
 | `0xC000`-`0xDFFF` | The window: the RAM or flash page the bank register names (bank 6 = the RAM there) |
@@ -258,18 +257,25 @@ another):
 |--------|------:|
 | RAM, the bank register | 0 |
 | Expansion (`/EXP`) | 4 |
-| UART | 2 |
+| FIFO | 1 |
 | VIA | 1 |
 | Flash (reads) | 1 |
 
-A v3 BIOS is built with `CPU_8MHZ`, `W65C22_VIA`, `UART_16C550` and `HOPPER_V3`.
+A v3 BIOS is built with `CPU_8MHZ`, `W65C22_VIA`, `USB_FT245` and `HOPPER_V3`.
 
 ## Serial port
 
-115200 baud, 8N1 (divisor 4 from the 7.3728 MHz crystal; divisors 2 and 1 would give 230400 and
-460800), RTS/CTS flow control by the 16550 itself (MCR bit 5), XON/XOFF kept as an option. The
-FT230XS turns it into USB: the PC sees a COM port (Windows has FTDI's driver). The UART's interrupt
-is active high; the glue combines it with the VIA's into `/IRQ`.
+The FT245RL is a FIFO between the CPU and USB: the PC sees a COM port (FTDI's driver), and the
+baud rate set there does not matter. The glue gives it two registers:
+
+| Address | Read | Write |
+|---------|------|-------|
+| `0xE8` | The next byte from the PC (RD#) | A byte to send (WR) |
+| `0xE9` | Bit 7: a byte is waiting (RXF# low). Bit 6: room to send (TXE# low). Bit 0: the receive interrupt is on | Bit 0: the receive interrupt on (1) or off |
+
+The interrupt (RXF# low with bit 0 set) joins the VIA's on `/IRQ`. Reset turns it off. Flow
+control: bytes wait in the chip (128 to the CPU, 256 to the PC); when the chip is full USB holds
+the PC, so nothing is lost. The BIOS turns the interrupt off while its own buffer is nearly full.
 
 ## GPIO
 

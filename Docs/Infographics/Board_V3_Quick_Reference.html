@@ -133,16 +133,13 @@ li::marker { color: var(--accent); }
         <text class="t" x="105" y="42">USB-B socket</text>
         <text class="s" x="105" y="62">one cable to the PC</text>
 
-        <rect class="bx" x="300" y="14" width="190" height="64" fill="#e0f2fe"/>
-        <text class="t" x="395" y="42">FT230XS</text>
-        <text class="s" x="395" y="62">USB ↔ serial</text>
 
 
         <rect class="bx" x="820" y="14" width="200" height="64" fill="#fef9c3"/>
         <text class="t" x="920" y="42">AMS1117-3.3</text>
         <text class="s" x="920" y="62">5 V → 3.3 V, every chip</text>
 
-        <line class="w" x1="190" y1="46" x2="296" y2="46" marker-end="url(#ar)"/>
+        <path class="w" d="M190,46 L395,46 L395,146" marker-end="url(#ar)"/>
         <text class="lab" x="205" y="38">D+ D−</text>
         <path class="w" d="M105,78 L105,96 L920,96 L920,82" marker-end="url(#ar)"/>
         <text class="lab" x="600" y="90">USB 5 V</text>
@@ -171,12 +168,10 @@ li::marker { color: var(--accent); }
 
         <!-- devices above the bus -->
         <rect class="bx" x="300" y="150" width="190" height="96" fill="#e0f2fe"/>
-        <text class="t" x="395" y="180">TL16C550</text>
-        <text class="s" x="395" y="200">UART, 0xE8-0xEF</text>
-        <text class="s" x="395" y="220">7.3728 MHz crystal</text>
+        <text class="t" x="395" y="180">FT245RL</text>
+        <text class="s" x="395" y="200">USB FIFO, 0xE8 / 0xE9</text>
+        <text class="s" x="395" y="220">VCC 5 V, I/O 3.3 V</text>
         <line class="w" x1="395" y1="246" x2="395" y2="290"/>
-        <line class="w" x1="395" y1="82" x2="395" y2="146" marker-start="url(#ar)" marker-end="url(#ar)"/>
-        <text class="lab" x="403" y="120">TX RX RTS CTS</text>
 
         <rect class="bx" x="520" y="150" width="170" height="96" fill="#ede9fe"/>
         <text class="t" x="605" y="180">W65C22S</text>
@@ -238,7 +233,7 @@ li::marker { color: var(--accent); }
           <tr class="ram"><td class="k">0000-00DE</td><td>RAM, zero page</td></tr>
           <tr class="win"><td class="k">00DF</td><td>bank register</td></tr>
           <tr class="io"><td class="k">00E0-00E7</td><td>expansion (/EXP)</td></tr>
-          <tr class="io"><td class="k">00E8-00EF</td><td>UART</td></tr>
+          <tr class="io"><td class="k">00E8-00E9</td><td>USB FIFO</td></tr>
           <tr class="io"><td class="k">00F0-00FF</td><td>VIA</td></tr>
           <tr class="ram"><td class="k">0100-BFFF</td><td>RAM</td></tr>
           <tr class="win"><td class="k">C000-DFFF</td><td>the window</td></tr>
@@ -269,7 +264,7 @@ li::marker { color: var(--accent); }
         </div>
         <div style="margin-bottom:4px"><b>Wait states</b> (same in both)</div>
         <div class="wait">
-          <div><b>0</b>RAM</div><div><b>1</b>VIA</div><div><b>1</b>flash</div><div><b>2</b>UART</div><div><b>4</b>EXP</div>
+          <div><b>0</b>RAM</div><div><b>1</b>VIA</div><div><b>1</b>flash</div><div><b>1</b>FIFO</div><div><b>4</b>EXP</div>
         </div>
       </section>
     </div>
@@ -297,12 +292,12 @@ li::marker { color: var(--accent); }
     </section>
 
     <section class="panel">
-      <h2>Serial and USB</h2>
+      <h2>USB serial</h2>
       <ul>
-        <li><b>FT230XS</b>: the PC sees a COM port</li>
-        <li><b>TL16C550</b> UART, 7.3728 MHz ÷ 4</li>
-        <li><b>115200</b> baud, 8-N-1</li>
-        <li>RTS/CTS in hardware: nothing lost</li>
+        <li><b>FT245RL</b> FIFO: the PC sees a COM port</li>
+        <li><code>E8</code> data · <code>E9</code> status, IRQ on</li>
+        <li>No UART, no baud rate: USB sets the pace</li>
+        <li>A full FIFO holds the PC: nothing lost</li>
       </ul>
     </section>
 

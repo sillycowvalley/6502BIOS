@@ -1,7 +1,7 @@
 Name     HSBC3_CPLD;
 PartNo   HSBC3-1;
 Date     2026-12-07;
-Revision B;
+Revision C;
 Designer Hopper SBC v3;
 Company  Hopper 6502;
 Assembly Hopper SBC v3, 3.3 V (Docs/Research/Board3V3.md);
@@ -30,14 +30,28 @@ Device   f1504isptqfp100;
  *
  *  EXPANSION.  /EXP (pin 84) is low for any access to 0xE0-0xE7 and goes to
  *  the 2x8 expansion header with D0-D7, A0-A2, /IORD, /IOWR, 3.3 V and GND.
- *  /IORD and /IOWR are the v2 CF strobes (shared with the UART, as on v2):
- *  a device answers /EXP with /IORD or /IOWR, 8080 style, and latches
- *  written data on /IOWR's rising edge.  The access waits 4 cycles.
+ *  /IORD and /IOWR are the v2 CF strobes: a device answers /EXP with /IORD
+ *  or /IOWR, 8080 style, and latches written data on /IOWR's rising edge.
+ *  The access waits 4 cycles.
+ *
+ *  USB FIFO (FT245RL, FT240XS the alternate) at 0xE8-0xEF, A0 decoded:
+ *  0xE8 data: a read pulses RD# (pin 17), a write pulses WR (pin 19, active
+ *  high, the chip latches on its fall).  0xE9 status / control, inside this
+ *  chip: a read gives D7 = RXF# low (a byte waiting), D6 = TXE# low (room),
+ *  D0 = the receive interrupt enable, the rest 0; a write sets the enable
+ *  from D0 (a latch like the bank register's, cleared by /RES).
+ *  /IRQ = the VIA's IRQB, or RXF# low with the enable set.  One wait (the
+ *  VIA's count).  RD# is low from the first counted PHI2 rise until the
+ *  address leaves 0xE8 (about 190 ns; T1 50 ns min, data T3 50 ns max).  WR
+ *  is high for the stalled cycle's PHI2 high (62.5 ns; T7 50 min) and falls
+ *  with it: data set-up T9 20 ns is 22.5 ns plus the array delay; the hold
+ *  (T10 0 ns) needs the CPU to keep driving write data while RDY stalls it
+ *  (open issue: measured in TTLSim).
  *
  *  WAIT COUNTS (8 MHz; the v2 GAL 2 counts with FAST open).  The address is
  *  valid 40 ns after PHI2 falls; with tSU 11 ns the counter always sees the
  *  first rise (62.5 ns), so W - 1 waits, fixed:
- *      expansion 4, UART 2, VIA 1, flash reads 1 (writes 0)
+ *      expansion 4, FIFO 1, VIA 1, flash reads 1 (writes 0)
  *
  *  THE BANK REGISTER is seven D latches, open while PHI2 is high during a
  *  write to 0x00DF and closed at PHI2's fall: the CPU holds write data 10 ns
@@ -54,7 +68,7 @@ Device   f1504isptqfp100;
 PIN 87 = PHI2;         /* GCLK1 */
 PIN 89 = RES_N;        /* GCLR: the board's /RES, clears the bank register */
 PIN 88 = !VIAIRQ;      /* OE1 used as an input: the VIA's IRQB */
-PIN 90 = UARTINT;      /* OE2/GCLK2 used as an input: the UART's INTRPT, active high */
+PIN 90 = !RXF;         /* OE2/GCLK2 used as an input: the FIFO's RXF# (a byte waiting) */
 
 /* Block A: the address and control inputs */
 PIN 14 = RWB;
@@ -106,6 +120,9 @@ PIN 75 = RDY;
 PIN 76 = !IORD;
 PIN 79 = !IOWR;
 PIN 84 = !EXP;         /* the expansion header's select (0xE0-0xE7) */
+PIN 16 = !TXE;         /* the FIFO's TXE# (room to send) */
+PIN 17 = !FRD;         /* the FIFO's RD# */
+PIN 19 = FWR;          /* the FIFO's WR, active high */
 PIN 80 = !VIACS;
 PIN 81 = !IRQ;
 PIN 83 = !FLOE;        /* the flash's /OE */
@@ -121,6 +138,7 @@ PINNODE = BANK3;
 PINNODE = BANK4;
 PINNODE = BANK5;
 PINNODE = BANK6;
+PINNODE = FEN;         /* the FIFO's receive interrupt enable */
 
 /* Decode */
 
@@ -175,30 +193,41 @@ BANK4.ar = !RES_N;
 BANK5.ar = !RES_N;
 BANK6.ar = !RES_N;
 
-/* Reading it back: bits 0-6, bit 7 = 0 */
+/* The FIFO's interrupt enable: written at 0xE9 */
 
-D0 = BANK0;
-D1 = BANK1;
-D2 = BANK2;
-D3 = BANK3;
-D4 = BANK4;
-D5 = BANK5;
-D6 = BANK6;
-D7 = 'b'0;
-D0.oe = bk & RWB;
-D1.oe = bk & RWB;
-D2.oe = bk & RWB;
-D3.oe = bk & RWB;
-D4.oe = bk & RWB;
-D5.oe = bk & RWB;
-D6.oe = bk & RWB;
-D7.oe = bk & RWB;
+FEN.l  = D0;
+FEN.le = fst & !RWB & PHI2;
+FEN.ar = !RES_N;
+
+/* Reading back: the bank register (bits 0-6, bit 7 = 0) at 0xDF; the FIFO's
+   status at 0xE9 (D7 a byte waiting, D6 room to send, D0 the enable) */
+
+rd = (bk # fst) & RWB;
+
+D0 = bk & BANK0 # fst & FEN;
+D1 = bk & BANK1;
+D2 = bk & BANK2;
+D3 = bk & BANK3;
+D4 = bk & BANK4;
+D5 = bk & BANK5;
+D6 = bk & BANK6 # fst & TXE;
+D7 = fst & RXF;
+D0.oe = rd;
+D1.oe = rd;
+D2.oe = rd;
+D3.oe = rd;
+D4.oe = rd;
+D5.oe = rd;
+D6.oe = rd;
+D7.oe = rd;
 
 /* Wait counter and strobes (the v2 GAL 2, HSBC2_STB.PLD, with FAST open;
-   its CF counts and strobes are the expansion's) */
+   its CF counts and strobes are the expansion's, its UART counts the VIA's) */
 
 ex  = io_t & !A4 & !A3;
-ua  = io_t & !A4 &  A3;
+ua  = io_t & !A4 &  A3;     /* the FIFO */
+fdat = ua & !A0;
+fst  = ua &  A0;
 via = io_t &  A4;
 z   = !Q2 & !Q1 & !Q0;
 
@@ -209,8 +238,7 @@ Q0.d = SLOW & !Q2 & !Q1 & Q0
      # SLOW & z & frd;
 Q1.d = SLOW & !Q2 & Q0
      # SLOW & Q1 & !Q0
-     # SLOW & z & ex
-     # SLOW & z & ua;
+     # SLOW & z & ex;
 Q2.d = SLOW & Q1 & !Q0
      # SLOW & Q2 & Q0
      # SLOW & z & ua
@@ -230,14 +258,13 @@ EXP  = ex;
 IORD = ex & RWB & Q2 & Q1
      # ex & RWB & Q2 & Q0
      # ex & RWB & Q2 & PHI2D
-     # ex & RWB & Q2 & PHI2
-     # ua & RWB & Q2 & !Q1 & Q0
-     # ua & RWB & Q2 & !Q1 & PHI2D
-     # ua & RWB & Q2 & !Q1 & PHI2;
+     # ex & RWB & Q2 & PHI2;
 
 IOWR = ex & !RWB & Q2 & Q1
-     # ex & !RWB & Q2 & Q0
-     # ua & !RWB & Q2 & !Q1 & Q0;
+     # ex & !RWB & Q2 & Q0;
+
+FRD = fdat & RWB & Q2 & !Q1;
+FWR = fdat & !RWB & Q2 & !Q1 & Q0 & PHI2;
 
 FLOE = frd & !Q2 # frd & Q1 # frd & Q0 # frd & PHI2;
 
@@ -245,4 +272,4 @@ VIACS = via & Q2 & !Q1 & Q0
       # via & Q2 & !Q1 & PHI2D
       # via & Q2 & !Q1 & PHI2;
 
-IRQ = VIAIRQ # UARTINT;
+IRQ = VIAIRQ # RXF & FEN;

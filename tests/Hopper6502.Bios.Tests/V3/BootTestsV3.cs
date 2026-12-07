@@ -35,8 +35,7 @@ public class BootTestsV3
         Assert.Contains("DISK 491520 BYTES FREE\n", text);    // 120 clusters of 4K
         Assert.EndsWith("> ", text);
         Assert.False(m.Sbc.RomEnabled);
-        Assert.Equal(115200, m.Sbc.Uart.BaudRate);              // divisor 4 from the 7.3728 MHz crystal
-        Assert.Equal(4, m.Sbc.Uart.Divisor);
+        Assert.True(m.Sbc.Fifo.InterruptEnabled);               // the FT245R's receive interrupt is on
     }
 
     [Fact]

@@ -16,7 +16,7 @@ public sealed class AssemblerOptions
     /// The symbols for the Hopper 6502 SBC v3: 3.3 V, 8 MHz, 512K RAM banked, 512K flash, the
     /// UART on a 7.3728 MHz crystal (Docs/Research/Board3V3.md). <c>HOPPER_V3</c> marks what differs from v2.
     /// </summary>
-    public static readonly string[] HopperSbcV3Defines = { "CPU_8MHZ", "W65C22_VIA", "UART_16C550", "HOPPER_V3" };
+    public static readonly string[] HopperSbcV3Defines = { "CPU_8MHZ", "W65C22_VIA", "USB_FT245", "HOPPER_V3" };
 
     /// <summary>
     /// The original Hopper BIOS's symbol for I/O in zero page. Every Hopper 6502 SBC has its I/O in
