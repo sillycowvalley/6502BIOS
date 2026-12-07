@@ -32,22 +32,19 @@ Laid out by TTLSim's `reggie16-layout pass` from `HopperSBCv3_74LVC.board.json`,
 
 | | |
 |---|---|
-| **Size** | 131.5 x 111 mm, four layers (JLC04161H-7628): GND plane on Inner1, VCC plane on Inner2; M3 holes 4.5 mm in from each corner |
+| **Size** | 128.5 x 111 mm, four layers (JLC04161H-7628): GND plane on Inner1, VCC plane on Inner2; M3 holes 4.5 mm in from each corner |
 | **Order** | **With JLCPCB's edge rails** (Add Edge Rails: yes): the USB-C socket's face is at the board's edge. The board's Document layer says so too |
 | **West** | the bus header H2 (2 x 20, pin 1 south), the expansion header H3 + H4 (one 2 x 8: H3 the odd pins, outboard), I2C H5; every pin named on the silk |
 | **East** | USB-C H1 (face flush with the edge), its CC resistors R9, R10, the AMS1117 U8 with C2 (input) and C8 (output), the FT245 U6 |
-| **North** | CPU U1 and VIA U4 by the bus header, RAM U2 and flash U3 east of them, the bank register U116, U117, the address muxes U121, U122, the FIFO's U119, U120 |
+| **North** | CPU U1 and VIA U4 in their through-hole PLCC-44 sockets (23.2 mm) by the bus header, their pull-ups R1, R3, R5, R8 in the band between them and R6, R7 east of the VIA; RAM U2 and flash U3 east of them, the bank register U116, U117, the address muxes U121, U122, the FIFO's U119, U120 |
 | **Middle and south** | the glue in three rows of up to seven SOICs; the buttons RESET (SW3), NMI (SW1), USER (SW2) on the south edge, labels below them |
-| **ICs** | every one at rotation 0, its decoupler at its supply pin, silk 1.6 mm from the IC's |
+| **ICs** | every one at rotation 0, its decoupler at its supply pin, silk 1.6 mm from the IC's; every supply pad within 10 mm of a decoupler but the CPU's west VDD pad (open issue 1) |
 | **Checks** | `check` clean (labels, parts, holes, JLCPCB's SMD spacing, 2.5 mm from the edge but H1); the pass's records only (nets untouched, every other document byte for byte) |
-| **Routing load** | 8.54 m/dm2, signal only (the planes carry VCC and GND): spanning trees 12.5 m. Two layers would be 12.1 every net, over the guidelines' 6.5, so four layers; expect Freerouting rather than EasyEDA's router |
+| **Routing load** | 8.79 m/dm2, signal only (the planes carry VCC and GND): spanning trees 12.5 m. Two layers would be 12.4 every net, over the guidelines' 6.5, so four layers; expect Freerouting rather than EasyEDA's router |
 
 Open issues:
 
-1. **U1 and U4 on through-hole PLCC-44 sockets.** Michael fits no SMD part by hand, and the CPU and
-   VIA have no LCSC number. The capture has them on TTLSim's PLCC socket package (23.2 mm, C72255);
-   the board file still carries the SMD PLCC-44 footprints, each in a 26 x 26 mm room, until the
-   next export is laid out.
-2. **Second supply pads.** The CPU's PLCC-44 footprint has two VDD pads (15.5 mm apart) and the
-   RAM's TSOP-II-44 two VCC pads (11 mm apart); each chip's one decoupler is at one of them.
-
+1. **The CPU's second supply pad.** The PLCC-44 socket carries VDD on two pads, 17.8 mm apart;
+   C11 is at the east one. A second 100 nF at the west pad needs a part in the capture and an
+   export. (The RAM's two VCC pads are served by C12 at the north one and C3, 4.6 mm from the
+   south one.)
