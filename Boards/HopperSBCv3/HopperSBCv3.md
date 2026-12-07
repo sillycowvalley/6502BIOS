@@ -5,7 +5,7 @@ The 3.3 V board: 6 MHz, SMD assembled by JLCPCB (the CPU and VIA in through-hole
 header, and USB (an FT245RL FIFO, no UART) for power and serial. No CompactFlash: files move by XMODEM (`RX`, `TX`). It is a new board beside v2 (the 5 V DIP board in
 [Boards/HopperSBCv2](../HopperSBCv2/HopperSBCv2.md), which is ordered and unchanged).
 
-**Status:** designed, captured in TTLSim at 3.3 V, 6 MHz, and laid out (not routed). It boots, prints the banner
+**Status:** designed, captured in TTLSim at 3.3 V, 6 MHz, laid out and routed (DRC and the Gerbers to come). It boots, prints the banner
 and answers `MEM` with no timing violations (the
 [TTLSim results](../../Docs/Research/Board3V3.md#ttlsim-capture) and open issues are there).
 The emulator (`HopperSbcV3`), the BIOS (`HOPPER_V3`) and the IDE (Debug → Board → Hopper 6502 SBC
