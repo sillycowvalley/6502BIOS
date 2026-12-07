@@ -126,14 +126,17 @@ buffers, runs from 3.3 V alone).
 
 | Pin | Signal | Pin | Signal |
 |----:|--------|----:|--------|
-| 1 | D0 | 2 | D1 |
-| 3 | D2 | 4 | D3 |
-| 5 | D4 | 6 | D5 |
-| 7 | D6 | 8 | D7 |
-| 9 | A0 | 10 | A1 |
-| 11 | A2 | 12 | `/EXP` |
-| 13 | `/IORD` | 14 | `/IOWR` |
-| 15 | 3.3 V | 16 | GND |
+| 1 | GND | 2 | D0 |
+| 3 | D1 | 4 | D2 |
+| 5 | D3 | 6 | D4 |
+| 7 | D5 | 8 | D6 |
+| 9 | D7 | 10 | A0 |
+| 11 | A1 | 12 | A2 |
+| 13 | `/EXP` | 14 | `/IORD` |
+| 15 | `/IOWR` | 16 | 3.3 V |
+
+GND is pin 1 and 3.3 V the highest pin, as on every header of the family. In the captures the
+header is two 1 x 8 strips side by side: H3 the odd pins (1, 3, ... 15), H4 the even (2, 4, ... 16).
 
 - `/EXP` is low for any access to `0xE0`-`0xE7`. `/IORD` and `/IOWR` are the strobes the CF had
   (the CF's v2 timing): a device answers `/EXP` with them, 8080 style, and latches written data
@@ -291,12 +294,23 @@ with its LCSC number:
 | ATF1504ASV (CPLD board) | TQFP-100 | C1521110 |
 | USB-C socket (H1), TYPE-C-31-M-12 | SMD | C165948 |
 | CC pull-downs, 5.1k | 0805 | C27834 |
+| Decouplers, 100 nF X7R | 0805 | C49678 |
+| Regulator output (C8), 10 uF | 0805 | C15850 |
 | Bus header (H2), 2 x 20 straight male, 2.54 mm | through-hole | C19190512 |
 
 The CPU and VIA (PLCC-44) come by Global Sourcing and have no LCSC number. The other headers are
 through-hole, fitted by hand. TTLSim's EasyEDA export checks every part's
 package and LCSC number first, and that check passes on both captures. The rest of the export
 (the `.epro2` itself) runs only on Windows, because TTLSim measures label text with GDI+.
+
+**Power and decoupling (both captures).**
+- USB VBUS (5 V) feeds the AMS1117's VIN and the FT245's VCC; the AMS1117's VOUT is the 3.3 V
+  rail (`VCC`) every other part runs from.
+- C2, 10 uF on VBUS, is the one input bulk. C8, 10 uF, is on the AMS1117's output.
+- One 100 nF beside every supply pin: each chip `Un` has its cap `Cn` (U1 and U2 have C11 and C12,
+  since C1 and C2 were taken). The FT245 has two: C6 on VCCIO and C16 on VCC (VBUS). On the CPLD
+  board the ATF1504AS has one on each of its eight VCC pins: C5, C51-C57. The oscillator's is C9.
+- C1, 100 nF, is the FT245's 3V3OUT capacitor.
 
 | | CPLD (rev E) | 74LVC |
 |---|---|---|
