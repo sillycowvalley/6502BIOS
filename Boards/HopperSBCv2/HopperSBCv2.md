@@ -4,8 +4,10 @@ The next Hopper 6502 single-board computer, captured in TTLSim (`HopperSBCv2.ttl
 TTLSim's schematic guidelines. The design and its reasons are in
 [NextBoard.md](../../Docs/Research/NextBoard.md); this document is the board as captured.
 
-**Status:** captured and simulated; booted in TTLSim at 14 MHz and 8 MHz; laid out
-([Layout](#layout)). Next step: Michael routes it in EasyEDA.
+**Status:** captured and simulated; booted in TTLSim at 14 MHz and 8 MHz; laid out and routed
+([Layout](#layout)); the PCBs are made. Next step: the bench bring-up,
+[HopperSBCv2_Bring_Up.md](HopperSBCv2_Bring_Up.md) (one page:
+`Infographics/HopperSBCv2_Bring_Up_Cheat_Sheet.png`).
 
 ## At a glance
 
@@ -445,6 +447,9 @@ jumpers' ends), to TTLSim's `PCB_LAYOUT_GUIDELINES.md`.
 | `GAL/HSBC2_DEC.PLD`, `GAL/HSBC2_DEC.jed` | GAL 1: CUPL source and fuse map |
 | `GAL/HSBC2_STB.PLD`, `GAL/HSBC2_STB.jed` | GAL 2: CUPL source and fuse map |
 | `BootTest.hex` | The boot test ROM (8K, Intel HEX) |
+| `NopLoop.hex` | The bring-up's ROM stage: NOPs and `JMP 0xE000` at `0xFFF7`; loops in the ROM with no RAM (8K, Intel HEX) |
+| `HopperSBCv2_Bring_Up.md` | The bench bring-up, stage by stage |
+| `Infographics/HopperSBCv2_Bring_Up_Cheat_Sheet.html`, `.png` | The bring-up on one page |
 
 The fuse maps are GalForge's (github.com/sillycowvalley/GalForge), compiled from the `.PLD`
 files. Their 5,828 logic fuses are the ones the capture runs, fuse for fuse; GAL 2's registers

@@ -149,4 +149,43 @@ public class AppletTestsV2
         m.Boot();
         Assert.Equal("01 [SYSTEST]0\n", Run(m, "SYSTEST"));
     }
+
+    /// <summary>
+    /// BENCH (Applets/Tools/bench.asm), the bring-up's test of the user LED, user button and I2C
+    /// header: it finds a device at 0x3C (an EEPROM model stands in for the OLED), lights PA0 while
+    /// PA1 is held low, and a key ends it with the LED off.
+    /// </summary>
+    [Theory]
+    [InlineData(14_000_000, true)]
+    [InlineData(8_000_000, true)]
+    [InlineData(8_000_000, false)]
+    public void BenchFindsTheI2cDeviceAndTheButtonLightsTheLed(long clockHz, bool withDevice)
+    {
+        var m = new BiosMachineV2(boot: false, clockHz: clockHz);
+        m.Disk.Write("BENCH.COM", Builds.Applet("Tools/bench.asm").Image, true);
+        if (withDevice) m.Sbc.I2c.Attach(new Hopper6502.Emu.Eeprom24AA512(0x3C));
+        m.Boot();
+        m.Mark();
+        m.Type("BENCH\r");
+        string text = m.WaitFor("ANY KEY ENDS.\n", 4_000_000_000);
+        log.WriteLine(text);
+        Assert.Contains(withDevice ? "I2C: 3C\n" : "I2C: NONE\n", text);
+
+        m.Run(clockHz / 100);
+        Assert.Equal(0, m.Sbc.Via.A.Pins & 0x01);                     // button up: LED off
+        m.Sbc.Via.A.ExternalLow = 0x02;                                // the button held
+        m.Run(clockHz / 100);
+        Assert.Equal(1, m.Sbc.Via.A.Pins & 0x01);                     // LED on
+        m.Sbc.Via.A.ExternalLow = 0x00;
+        m.Run(clockHz / 100);
+        Assert.Equal(0, m.Sbc.Via.A.Pins & 0x01);
+
+        m.Sbc.Via.A.ExternalLow = 0x02;
+        m.Run(clockHz / 100);
+        m.Type("X");
+        m.WaitFor("> ", 1_000_000_000);
+        m.Sbc.Via.A.ExternalLow = 0x00;
+        Assert.Equal(0, m.Sbc.Via.A.Pins & 0x01);                     // the key turned it off
+        Assert.False(m.Sbc.RomEnabled);                                // PB7 untouched
+    }
 }

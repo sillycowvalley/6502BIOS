@@ -1,0 +1,217 @@
+<!doctype html>
+<!--
+  Source of HopperSBCv2_Bring_Up_Cheat_Sheet.png, beside it: the Hopper SBC v2 bring-up on one
+  A4 page. It summarises ../HopperSBCv2_Bring_Up.md; the figures are that document's.
+  Edit this file, then render it again:
+  in Edge or Chrome, open this file and press F12, then Ctrl+Shift+M for the device toolbar.
+  Set the dimensions to Responsive, 794 x 1123; from the toolbar's menu (the three dots) choose
+  "Add device pixel ratio" and set it to 2; then choose "Capture full size screenshot" from the
+  same menu. The result is 1588 x 2246; save it over HopperSBCv2_Bring_Up_Cheat_Sheet.png.
+  (Headless, the same: Chromium, viewport 794 x 1123, device scale factor 2, a full-page
+  screenshot of this file.) To print it: Ctrl+P, A4, margins None, background graphics on.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Hopper SBC v2 Bring-Up</title>
+<style>
+  @page { size: A4; margin: 0; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: #fff; color: #111; }
+  body {
+    width: 210mm; min-height: 297mm; padding: 7mm 8mm 6mm 8mm;
+    font: 7pt/1.18 "Segoe UI", Arial, Helvetica, sans-serif;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  }
+  h1 { font-size: 15pt; color: #0b3d91; }
+  .sub { font-size: 8pt; color: #333; }
+  .top { display: flex; justify-content: space-between; align-items: flex-end;
+         border-bottom: 3px solid #0b3d91; padding-bottom: 1.4mm; margin-bottom: 2mm; }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 2mm 2.6mm; }
+  .box { border: 1.3px solid var(--c); border-radius: 1.6mm; overflow: hidden; }
+  .box h2 { background: var(--c); color: #fff; font-size: 8.6pt; padding: .7mm 2mm; }
+  .box h2 span { float: right; font-weight: 600; }
+  .box .in { padding: 1mm 1.8mm 1.1mm 1.8mm; }
+  .wide { grid-column: 1 / span 2; }
+  .pw { --c: #c0392b; } .clk { --c: #8e44ad; } .cpu { --c: #1f6fb2; }
+  .dec { --c: #0f8a6b; } .rom { --c: #b9770e; } .ser { --c: #2c3e50; } .gen { --c: #555; }
+  table { border-collapse: collapse; width: 100%; margin: .5mm 0; }
+  th, td { border: .6px solid #aaa; padding: .2mm .9mm; text-align: left; vertical-align: top; }
+  th { background: #eef1f6; font-weight: 700; }
+  ol { padding-left: 4mm; }
+  li { margin: .12mm 0; }
+  .stop { background: #fdecea; border-left: 3px solid #c0392b; padding: .6mm 1.5mm; margin-top: .8mm; font-weight: 600; }
+  .ok { background: #e8f6ef; border-left: 3px solid #0f8a6b; padding: .6mm 1.5mm; margin-top: .8mm; }
+  .big { font-size: 10pt; font-weight: 800; }
+  code, .mono { font-family: Consolas, "Courier New", monospace; font-size: 6.7pt; }
+  .k { font-weight: 800; }
+  .note { color: #444; font-size: 6.6pt; }
+  .s { display: inline-block; min-width: 4.2mm; text-align: center; border-radius: 1mm;
+       color: #fff; font-weight: 800; padding: 0 .6mm; }
+  .plan td:nth-child(4), .plan td:nth-child(5) { white-space: nowrap; }
+</style>
+</head>
+<body>
+
+<div class="top">
+  <div>
+    <h1>Hopper SBC v2 &mdash; Bring-Up Cheat Sheet</h1>
+    <div class="sub">Bench supply 5.00 V on <b>H2: pin 1 GND, pin 2 +5V</b>, current-limited, <b>J2 shunt off</b>. No reverse-polarity diode: check the leads first. Earth yourself; chips in and out with the supply off. Board on first, FTDI cable last.</div>
+  </div>
+  <div class="sub" style="text-align:right; white-space:nowrap">Full steps:<br><b>HopperSBCv2_Bring_Up.md</b></div>
+</div>
+
+<div class="cols">
+
+  <div class="box gen wide">
+    <h2>The plan <span>every part through-hole &middot; the Parts table in HopperSBCv2.md is the BOM</span></h2>
+    <div class="in">
+      <table class="plan">
+        <tr><th>Stage</th><th>Fit</th><th>Check</th><th>Limit</th><th>Should read</th><th>Stop over</th></tr>
+        <tr><td><span class="s" style="background:#c0392b">0</span></td><td>bare board</td><td>meter: H2 VCC&ndash;GND no beep</td><td>off</td><td>no beep</td><td>beeps</td></tr>
+        <tr><td><span class="s" style="background:#c0392b">1</span></td><td>all but chips and can; J3 1-2, J1 J2 off</td><td>meter: climbs past 1 k&Omega;</td><td>off</td><td></td><td>under 10 &Omega;</td></tr>
+        <tr><td><span class="s" style="background:#c0392b">2</span></td><td>nothing more</td><td>sockets, buttons; USB-B and FTDI via J2</td><td>100 mA</td><td><b>5&ndash;10 mA</b>, D1 lit</td><td>20 mA</td></tr>
+        <tr><td><span class="s" style="background:#555">3</span></td><td>program GALs, ROMs</td><td>Verify; checksums</td><td>T48</td><td>verify passed</td><td>a checksum differs</td></tr>
+        <tr><td><span class="s" style="background:#8e44ad">4</span></td><td>8 MHz can</td><td>PHI2, /RES</td><td>100 mA</td><td><b>10&ndash;40 mA</b></td><td>60 mA</td></tr>
+        <tr><td><span class="s" style="background:#0f8a6b">5</span></td><td>CPU, GALs U5 U6, NOP-loop ROM; no RAM</td><td>A12 162.91 Hz; J1 &rarr; 122.18</td><td>500 mA</td><td><b>130&ndash;350 mA</b></td><td>400 mA, hot chip</td></tr>
+        <tr><td><span class="s" style="background:#b9770e">6</span></td><td>RAMs, VIA, UART; BootTest</td><td>reset &rarr; STP 35.91 ms</td><td>750 mA</td><td><b>150&ndash;500 mA</b></td><td>550 mA</td></tr>
+        <tr><td><span class="s" style="background:#2c3e50">7</span></td><td>CfTest; FTDI cable</td><td>banner, <code>No card</code></td><td>750 mA</td><td>as 6</td><td>550 mA</td></tr>
+        <tr><td><span class="s" style="background:#2c3e50">8</span></td><td>BIOS, 8 MHz build</td><td><code>SYSTEM READY</code>, <code>MEM</code></td><td>750 mA</td><td>as 6</td><td>550 mA</td></tr>
+        <tr><td><span class="s" style="background:#2c3e50">9</span></td><td>CF card on H6</td><td><code>FORMAT</code>, <code>DIR</code></td><td>750 mA</td><td><b>170&ndash;600 mA</b></td><td>650 mA</td></tr>
+        <tr><td><span class="s" style="background:#1f6fb2">10</span></td><td>BENCH on the card; OLED on H2</td><td><code>I2C: 3C</code>; D2 follows SW3</td><td>750 mA</td><td>as 9</td><td>650 mA</td></tr>
+        <tr><td><span class="s" style="background:#8e44ad">11</span></td><td>14 MHz can, <b>J1 fitted</b>, BIOS 14 MHz</td><td>PHI2 widths &ge; 35 ns; BIOS</td><td>750 mA</td><td><b>170&ndash;620 mA</b></td><td>650 mA</td></tr>
+        <tr><td><span class="s" style="background:#c0392b">12</span></td><td>bench off</td><td>J2 2-3 USB-B, then 1-2 FTDI</td><td>port</td><td>banner</td><td></td></tr>
+      </table>
+      <div class="note">Currents are a band: the GALs (90 mA each, recalled) are most of it. U10 (74AHCT14) stays out: J3 on <b>1-2 (CAN)</b>. Every notch faces <b>west</b>; LEDs: long lead to the square pad.</div>
+    </div>
+  </div>
+
+  <div class="box pw">
+    <h2>Stage 2 &mdash; first power <span>limit 100 mA</span></h2>
+    <div class="in">
+      <ol>
+        <li>Meter on the loose leads: <b>+5.00 V</b>, no minus sign.</li>
+        <li>&minus; to H2-1, + to H2-2. On. Ammeter <b>5&ndash;10 mA</b>, D1 red lit.</li>
+      </ol>
+      <table>
+        <tr><th>Socket</th><th>U1</th><th>U2&ndash;U4</th><th>U5, U6</th><th>U7</th><th>U8</th><th>X1</th></tr>
+        <tr><td>VCC 5 V</td><td>8</td><td>28</td><td>24</td><td>20</td><td>40</td><td>14</td></tr>
+        <tr><td>GND 0 V</td><td>21</td><td>14</td><td>12</td><td>1</td><td>20</td><td>7</td></tr>
+      </table>
+      <table>
+        <tr><th>Pin</th><th>Should</th></tr>
+        <tr><td>H8-34 /RES</td><td>5 V; SW1 held 0 V</td></tr>
+        <tr><td>H8-33 RDY &middot; U1s-6 /NMI</td><td>5 V &middot; 5 V, SW2 held 0 V</td></tr>
+        <tr><td>H4-9 ROMOFF &middot; U6s-8 /FAST</td><td>0 V &middot; 5 V (J1 open)</td></tr>
+        <tr><td>H3-3 PA1</td><td>5 V; SW3 held 0 V</td></tr>
+      </table>
+      <div>Then, bench leads off: J2 <b>2-3</b> + USB-B, and J2 <b>1-2</b> + FTDI: H2-2 <b>4.75&ndash;5.25 V</b>. <b>J2 off again.</b></div>
+    </div>
+  </div>
+
+  <div class="box clk">
+    <h2>Stage 4 &mdash; clock and reset <span>limit 100 mA</span></h2>
+    <div class="in">
+      <table>
+        <tr><th>Check</th><th>Probe</th><th>Pass</th></tr>
+        <tr><td>PHI2 Freq</td><td>H8-29, spring H8-28</td><td><b>7.992&ndash;8.008 MHz</b></td></tr>
+        <tr><td>+Width, &minus;Width</td><td>same</td><td>&ge; 62 ns each</td></tr>
+        <tr><td>/RES at power-on</td><td>CH1 H8-34, CH2 C1 VCC</td><td>VCC 4.75 V &rarr; /RES rises: <b>&ge; 150 ms</b></td></tr>
+        <tr><td>/RES from SW1</td><td>H8-34</td><td>rises ~150 ms after release</td></tr>
+      </table>
+      <div class="note">Trigger CH1, Level 1.50 V, Rising, Auto, 50 ns/div. /RES: Level 2.50 V, Rising, Normal, 50 ms/div. Can pin 1 south-west; half-size in the four receptacles at the pin-1 end.</div>
+      <div class="ok"><b>Stage 11 at 14 MHz:</b> 13.986&ndash;14.014 MHz, widths <b>&ge; 35 ns</b> (20 ns/div). Under 35: the can is too lopsided.</div>
+    </div>
+  </div>
+
+  <div class="box dec">
+    <h2>Stage 5 &mdash; CPU, GALs, ROM <span>no RAM &middot; limit 500 mA</span></h2>
+    <div class="in">
+      <div>Fit U1, <b>U5 DEC</b>, <b>U6 STB</b>, the NOP-loop ROM. NOPs, <code>JMP E000</code> at <code>FFF7</code>: it loops in the ROM, every cycle waits.</div>
+      <table>
+        <tr><th>Signal</th><th>Probe</th><th>Pass</th></tr>
+        <tr><td>A12 (meter)</td><td>H8-15</td><td><b>162.91 Hz</b>, 50 %</td></tr>
+        <tr><td>A12, J1 fitted</td><td>H8-15</td><td><b>122.18 Hz</b></td></tr>
+        <tr><td>RDY (scope)</td><td>H8-33</td><td>2.667 MHz; J1 fitted 2.000</td></tr>
+        <tr><td>A13&ndash;A15, RWB, /RES</td><td>H8-16&ndash;18, 31, 34</td><td>5 V steady</td></tr>
+        <tr><td>/SLOW &middot; /IOWR</td><td>H8-37 &middot; H8-39</td><td>about 0 V &middot; 5 V</td></tr>
+      </table>
+      <div class="stop">STOP AT ONCE: over 400 mA, climbing, or a hot chip &rarr; backwards, or GALs swapped.</div>
+    </div>
+  </div>
+
+  <div class="box cpu">
+    <h2>Stage 10 &mdash; BENCH <span>user LED, button, I2C</span></h2>
+    <div class="in">
+      <ol>
+        <li>IDE: open <code>Applets\Tools\bench.asm</code>, <b>F7</b> &rarr; <code>bench.hex</code>.</li>
+        <li>OLED on H2: GND pin 1, VCC 2, SCL 3, SDA 4.</li>
+        <li><code>HEX BENCH</code> &rarr; <span class="mono">SEND HEX:</span> &rarr; paste all of bench.hex &rarr; dots, <code>&gt;</code></li>
+        <li><code>BENCH</code>:</li>
+      </ol>
+      <div class="mono" style="padding-left:4mm">I2C: 3C<br>HOLD THE USER BUTTON: THE USER LED LIGHTS. ANY KEY ENDS.</div>
+      <ol start="5">
+        <li>Hold SW3: <b>D2 green lit</b>. Let go: dark. Any key: <code>&gt;</code>, D2 dark.</li>
+      </ol>
+      <div class="note">Nothing on H2: <span class="mono">I2C: NONE</span>. Some OLEDs answer 3D.</div>
+    </div>
+  </div>
+
+  <div class="box rom">
+    <h2>Stage 3 &mdash; the chips to burn <span>XGecu T48, Verify ticked</span></h2>
+    <div class="in">
+      <table>
+        <tr><th>Chip</th><th>File</th><th>Checksum</th></tr>
+        <tr><td>U5 GAL22V10D</td><td><code>GAL\HSBC2_DEC.jed</code></td><td>verify</td></tr>
+        <tr><td>U6 GAL22V10D</td><td><code>GAL\HSBC2_STB.jed</code></td><td>verify</td></tr>
+        <tr><td>NOP loop</td><td><code>NopLoop.hex</code></td><td class="mono">001D3E6E</td></tr>
+        <tr><td>BootTest</td><td><code>BootTest.hex</code></td><td class="mono">000FF5AB</td></tr>
+        <tr><td>CfTest</td><td><code>CfTest.bin</code> (IDE, F7)</td><td class="mono">001E8D09</td></tr>
+        <tr><td>BIOS 8 / 14 MHz</td><td><code>BIOS.bin</code> (IDE, F7)</td><td>1FFC: <code>00 E0</code></td></tr>
+      </table>
+      <div class="note">IDE: Debug &rarr; Board &rarr; <b>SBC v2</b>; Debug &rarr; Clock (v2); Build &rarr; <b>Save .bin on Build</b>. Never commit the .bin files.</div>
+    </div>
+  </div>
+
+  <div class="box rom">
+    <h2>Stage 6 &mdash; RAM, VIA, UART <span>BootTest &middot; limit 750 mA</span></h2>
+    <div class="in">
+      <table>
+        <tr><th>Check</th><th>Probe</th><th>Pass</th></tr>
+        <tr><td>ROMOFF</td><td>H4-9</td><td>5 V after boot</td></tr>
+        <tr><td>/RES&uarr; &rarr; SYNC stops</td><td>CH1 H8-34, CH2 H8-32</td><td><b>35.91 ms</b> (J1 fitted 47.19)</td></tr>
+        <tr><td>/ROMOE</td><td>CH3 H8-40</td><td>pulses until ROMOFF rises</td></tr>
+        <tr><td>ROMOFF</td><td>CH4 H4-9</td><td>rises as SYNC stops</td></tr>
+      </table>
+      <div class="note">Trigger CH1, 2.50 V, Rising, Single, 5 ms/div; X cursors. BootTest prints nothing: its length is the test.</div>
+    </div>
+  </div>
+
+  <div class="box ser wide">
+    <h2>Stages 7&ndash;12 &mdash; serial, BIOS, card, 14 MHz <span>Reggie Terminal 115,200 8N1 RTS/CTS &middot; FTDI black wire on H1 pin 1 (south)</span></h2>
+    <div class="in" style="display:grid; grid-template-columns: 1fr 1fr 1fr; gap: 2.5mm;">
+      <div>
+        <b>7 CfTest</b>, SW1:
+        <div class="mono">Hopper 6502 SBC v2<br>ROM copied to RAM, ROM off<br>No card</div>
+        <b>8 BIOS 8 MHz</b>, SW1:
+        <div class="mono">SYSTEM READY<br>MEMORY 54526 BYTES FREE<br>DISK NOT FOUND<br>&gt;</div>
+        <div><code>MEM</code> repeats the last two lines.</div>
+      </div>
+      <div>
+        <b>9 Card</b> on H6, SW1: <span class="mono">DISK NOT FORMATTED</span>, D3 flickers.
+        <div><code>FORMAT</code> &rarr; <span class="mono">FORMAT DISK (Y/N)?</span> <code>Y</code></div>
+        <div><code>DIR</code> &rarr; <span class="mono">33414144 BYTES FREE</span> (32 MB or more)</div>
+        <b>11 14 MHz</b>: can swapped, <b>J1 fitted</b>, BIOS 14 MHz build; the same screens.
+        <div><b>12</b> J2 2-3 + USB-B, then J2 1-2 + FTDI: the banner each time.</div>
+      </div>
+      <div>
+        <div class="stop">No banner: black at pin 1? USB in after the board? Terminal on RTS/CTS? SW1 again. XOUT at C13: 1.843 MHz.</div>
+        <div class="stop">"RAM copy NOT write-protected": U5 (DEC), ROMOFF at H4-9.</div>
+        <div class="note" style="margin-top:.8mm">Not covered yet: the external clock, U10 and J3 on 2-3 (needs a Teensy sketch).</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>
