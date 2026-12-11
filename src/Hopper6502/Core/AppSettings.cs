@@ -58,8 +58,14 @@ public sealed class AppSettings
     /// <summary>Width of the Console column; null for the default.</summary>
     public double? ConsoleWidth { get; set; }
 
-    /// <summary>View → Dark Mode.</summary>
-    public bool DarkMode { get; set; }
+    /// <summary>View → Dark Mode (on for a new installation).</summary>
+    public bool DarkMode { get; set; } = true;
+
+    /// <summary>The smallest and largest editor font sizes Ctrl+wheel reaches.</summary>
+    public const double MinEditorFontSize = 8, MaxEditorFontSize = 32;
+
+    /// <summary>The editors' font size, changed with Ctrl+wheel.</summary>
+    public double EditorFontSize { get; set; } = 13;
 
     /// <summary>Files most recently opened, newest first.</summary>
     public List<string> RecentFiles { get; set; } = new();
@@ -176,6 +182,8 @@ public sealed class AppSettings
             if (settings.RamKilobytes is not (0 or 32 or 48 or 56)) settings.RamKilobytes = 0;
             if (!Enum.IsDefined(settings.Board)) settings.Board = BoardModel.V1;
             if (settings.V2ClockMHz is not (8 or 14)) settings.V2ClockMHz = 14;
+            settings.EditorFontSize = double.IsFinite(settings.EditorFontSize)
+                ? Math.Clamp(settings.EditorFontSize, MinEditorFontSize, MaxEditorFontSize) : 13;
             settings.RecentFiles ??= new();
             settings.OpenFiles ??= new();
             settings.AppletArguments = new Dictionary<string, string>(

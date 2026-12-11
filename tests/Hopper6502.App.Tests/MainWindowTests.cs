@@ -1,5 +1,7 @@
 using System.Diagnostics;
+using Avalonia;
 using Avalonia.Headless;
+using Avalonia.Input;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
 
@@ -446,6 +448,36 @@ public class MainWindowTests
         Assert.True(reference!.ShownBlock >= 0);
         reference.Close();
         window.Close();
+    }
+
+    [AvaloniaFact]
+    public void CtrlWheelOverTheEditorChangesTheFontSize()
+    {
+        string hello = HelloOnDisk();
+        var window = Open(RunMode.BiosApplet, hello);
+        try
+        {
+            var editor = window.ActiveDocument!.Editor;
+            Assert.Equal(13, editor.FontSize);
+            Point middle = editor.TranslatePoint(new Point(editor.Bounds.Width / 2, editor.Bounds.Height / 2), window)!.Value;
+            window.MouseWheel(middle, new Vector(0, 1), RawInputModifiers.Control);
+            window.MouseWheel(middle, new Vector(0, 1), RawInputModifiers.Control);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(15, editor.FontSize);
+            Assert.Equal(15, SavedSettings.Current.EditorFontSize);
+            window.MouseWheel(middle, new Vector(0, -1), RawInputModifiers.Control);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(14, editor.FontSize);
+            window.MouseWheel(middle, new Vector(0, -1), RawInputModifiers.None);     // no Ctrl: scrolls, size stays
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(14, editor.FontSize);
+            window.SetEditorFontSize(100);
+            Assert.Equal(AppSettings.MaxEditorFontSize, editor.FontSize);
+        }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaFact]

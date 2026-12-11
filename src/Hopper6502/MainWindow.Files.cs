@@ -41,19 +41,35 @@ public partial class MainWindow
 
     // ---- Tabs and editors ----
 
+    /// <summary>Ctrl+wheel over an editor: a point larger or smaller, in every editor.</summary>
+    private void OnEditorWheel(object? sender, PointerWheelEventArgs e)
+    {
+        if ((e.KeyModifiers & KeyModifiers.Control) == 0 || e.Delta.Y == 0) return;
+        SetEditorFontSize(Settings.EditorFontSize + (e.Delta.Y > 0 ? 1 : -1));
+        e.Handled = true;
+    }
+
+    /// <summary>Sets every editor's font size (kept in the settings), within the limits.</summary>
+    internal void SetEditorFontSize(double size)
+    {
+        Settings.EditorFontSize = Math.Clamp(Math.Round(size), AppSettings.MinEditorFontSize, AppSettings.MaxEditorFontSize);
+        foreach (var doc in documents) doc.Editor.FontSize = Settings.EditorFontSize;
+    }
+
     private SourceDocument CreateDocument()
     {
         var editor = new TextEditor
         {
             ShowLineNumbers = true,
             FontFamily = new FontFamily("Cascadia Mono, Consolas, DejaVu Sans Mono, Menlo, monospace"),
-            FontSize = 13,
+            FontSize = Settings.EditorFontSize,
             HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
             VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
             LineNumbersForeground = new SolidColorBrush(Color.Parse("#2B91AF")),
         };
         editor.Bind(TextEditor.BackgroundProperty, editor.GetResourceObservable("Win7ViewBack"));
         editor.Bind(TextEditor.ForegroundProperty, editor.GetResourceObservable("Win7Text"));
+        editor.AddHandler(PointerWheelChangedEvent, OnEditorWheel, RoutingStrategies.Tunnel);   // before the editor scrolls
         editor.Options.ConvertTabsToSpaces = true;
         editor.Options.IndentationSize = 4;
         editor.Options.EnableHyperlinks = false;
