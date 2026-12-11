@@ -37,6 +37,9 @@ public abstract class BoardConsole
     /// <summary>XON characters sent (they are not part of <see cref="Output"/>).</summary>
     public int XonCount { get; private set; }
 
+    /// <summary>The cycle count at which each character of <see cref="Output"/> was sent.</summary>
+    public IReadOnlyList<long> Stamps => stamps;
+
     /// <summary>Everything the BIOS has sent, without XON / XOFF.</summary>
     public string Output => output.ToString();
 

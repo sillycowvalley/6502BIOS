@@ -82,10 +82,14 @@ public sealed class HopperSbc : HopperBoard
     }
 
     /// <inheritdoc/>
+    protected override long CyclesToNextEvent() => Math.Min(Via.CyclesToNextEvent, Acia.CyclesToNextEvent);
+
+    /// <inheritdoc/>
     public override byte Read(ushort address)
     {
         if (address >= AciaBase && address <= 0x00FF)
         {
+            NoteSideEffect();
             if (address >= ViaBase) return Via.Read(address - ViaBase);
             return address <= AciaBase + 1 ? Acia.Read(address - AciaBase) : (byte)0xFF;
         }
@@ -95,6 +99,7 @@ public sealed class HopperSbc : HopperBoard
     /// <inheritdoc/>
     public override void Write(ushort address, byte value)
     {
+        NoteSideEffect();
         if (address >= AciaBase && address <= 0x00FF)
         {
             if (address >= ViaBase) Via.Write(address - ViaBase, value);

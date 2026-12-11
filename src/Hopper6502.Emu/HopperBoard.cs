@@ -55,6 +55,16 @@ public abstract class HopperBoard : IBus
     /// <summary>Wait cycles the current instruction's bus accesses asked for (RDY held low).</summary>
     private int pendingWaits;
 
+    // The idle loop being followed (see FastForward): where its pass starts, the registers there,
+    // the cycle count there, the lowest and highest instruction addresses in the pass, and whether
+    // the pass so far has only read memory.
+    private bool passClean;
+    private ushort passHead, passLow, passHigh;
+    private byte passA, passX, passY, passSp, passP;
+    private bool passWaiting;
+    private long passStart;
+    private bool sideEffect;
+
     /// <summary>Wires up the CPU, VIA, I2C bus and a serial port.</summary>
     protected HopperBoard(long clockHz, ISerialPort serial)
     {
@@ -102,6 +112,18 @@ public abstract class HopperBoard : IBus
 
     /// <summary>The CPU clock in Hz.</summary>
     public long ClockHz { get; }
+
+    /// <summary>
+    /// True (the default) to fast-forward idle loops in <see cref="RunCycles"/>: a loop that comes
+    /// back to where it began with the same registers, having only read memory (no write, no device
+    /// register, no wait state, no interrupt), would go round the same way until a device's next
+    /// event. Its passes up to then are counted instead of run, and the devices are clocked by the
+    /// same cycles in one go: the state is the same, to the cycle, as running them.
+    /// </summary>
+    public bool FastForward { get; set; } = true;
+
+    /// <summary>Cycles <see cref="FastForward"/> counted rather than ran, since the board was created.</summary>
+    public long FastForwardedCycles { get; private set; }
 
     /// <summary>Wait cycles added since the board was created (always 0 on v1). Included in <see cref="Cycles"/>.</summary>
     public long WaitCycles { get; private set; }
@@ -176,6 +198,19 @@ public abstract class HopperBoard : IBus
     /// <summary>True while some device pulls IRQ low.</summary>
     protected virtual bool IrqAsserted => Serial.Irq || Via.Irq;
 
+    /// <summary>
+    /// The cycles until some device does more than count (see the devices' CyclesToNextEvent); a
+    /// <c>TickDevices</c> of fewer changes nothing but counters. 0 (the default): unknown, no fast-forward.
+    /// </summary>
+    protected virtual long CyclesToNextEvent() => 0;
+
+    /// <summary>
+    /// Called by the bus for anything but a plain memory read: every write, and every read or
+    /// dummy read of a device register, of a chip that waits, or of an empty socket. A loop that
+    /// does one is not fast-forwarded.
+    /// </summary>
+    protected void NoteSideEffect() => sideEffect = true;
+
     /// <summary>Called by <see cref="Read"/> and <see cref="Write"/> for an access a device holds with RDY.</summary>
     protected void Wait(int cycles) => pendingWaits += cycles;
 
@@ -245,9 +280,60 @@ public abstract class HopperBoard : IBus
             }
             if (!first && Breakpoints.Count > 0 && Breakpoints.Contains(Cpu.PC)) return RunResult.Breakpoint;
             first = false;
+            ushort pc = Cpu.PC;
+            sideEffect = false;
             Step();
+            if (FastForward) FollowLoop(pc, end);
         }
         return Cpu.Stopped ? RunResult.Stopped : RunResult.Completed;
+    }
+
+    /// <summary>
+    /// After an instruction at <paramref name="pc"/>: keeps track of the pass of a loop, and at a
+    /// jump back to the pass's start with the registers as they were, skips the passes that would
+    /// run the same way before the next device event or <paramref name="end"/>.
+    /// </summary>
+    private void FollowLoop(ushort pc, long end)
+    {
+        if (sideEffect || Cpu.LastStepWasInterrupt || Cpu.Stopped)
+        {
+            passClean = false;
+            return;
+        }
+        if (pc < passLow) passLow = pc;
+        if (pc > passHigh) passHigh = pc;
+        if (Cpu.PC > pc) return;                                    // not a jump back (WAI stays put: it counts)
+        if (passClean && Cpu.PC == passHead && SameRegistersAsPassStart()) SkipPasses(Cpu.Cycles - passStart, end);
+        passClean = true;
+        passHead = Cpu.PC;
+        passLow = 0xFFFF;
+        passHigh = 0;
+        passA = Cpu.A;
+        passX = Cpu.X;
+        passY = Cpu.Y;
+        passSp = Cpu.SP;
+        passP = Cpu.P;
+        passWaiting = Cpu.Waiting;
+        passStart = Cpu.Cycles;
+    }
+
+    private bool SameRegistersAsPassStart() =>
+        Cpu.A == passA && Cpu.X == passX && Cpu.Y == passY && Cpu.SP == passSp && Cpu.P == passP && Cpu.Waiting == passWaiting;
+
+    private void SkipPasses(long passCycles, long end)
+    {
+        if (passCycles <= 0 || Cpu.NmiPending) return;
+        if (Cpu.IrqLine && ((Cpu.P & Cpu65C02.FlagI) == 0 || Cpu.Waiting)) return;   // an interrupt, or WAI's wake, is due now
+        if (Breakpoints.Count > 0 && Breakpoints.Any(b => b >= passLow && b <= passHigh)) return;
+        long next = CyclesToNextEvent();
+        if (next <= 1) return;
+        long passes = Math.Min(Math.Min(next - 1, end - Cpu.Cycles), int.MaxValue) / passCycles;   // a pause is still seen
+        if (passes <= 0) return;
+        int skip = (int)(passes * passCycles);
+        Cpu.AddSkippedCycles(skip);
+        FastForwardedCycles += skip;
+        TickDevices(skip);
+        UpdateIrq();
     }
 
     /// <summary>

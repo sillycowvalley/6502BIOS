@@ -142,6 +142,22 @@ public sealed class Acia6850 : ISerialPort
         Transmitted?.Invoke(value);
     }
 
+    /// <summary>
+    /// Cycles until a waiting byte is delivered. A <see cref="Tick"/> of fewer cycles only counts.
+    /// </summary>
+    public long CyclesToNextEvent
+    {
+        get
+        {
+            if (receiveFull || InMasterReset || stoppedByXoff) return long.MaxValue;
+            lock (queueLock)
+            {
+                if (hostQueue.Count == 0) return long.MaxValue;
+            }
+            return Math.Max(1, CyclesPerByte - cyclesSinceDelivery);
+        }
+    }
+
     /// <summary>Advances time: moves the next host byte into the receive register when it is due.</summary>
     public void Tick(int cycles)
     {

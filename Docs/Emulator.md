@@ -68,13 +68,26 @@ Both derive from `HopperBoard`, which holds the CPU, the VIA, the I2C bus, the s
 - **FIFO** (v3, `Ft245Fifo`): the FT245R's 128-byte receive and 256-byte transmit buffers and the
   glue's status / control register (bit 7 a byte waiting, bit 6 room to send, bit 0 the receive
   interrupt enable). Bytes move between the chip and the PC one every `CyclesPerByte` (10 us:
-  about USB full speed); a full receive buffer holds the PC off (nothing is lost). A byte written
+  about USB full speed), a byte time starting when there is a byte to move; a full receive buffer holds the PC off (nothing is lost). A byte written
   reaches the PC at once but holds its place in the transmit buffer until USB would have taken
   it. No XON / XOFF. The board's reset clears the enable; a power cycle empties the buffers.
 - **Dummy cycles**: the CPU makes every cycle a bus cycle: its index cycles, the second read of a
   read-modify-write and the other cycles that read nothing useful go to `IBus.Idle` with the
   address the W65C02S puts on the bus (no side effects), in bus order.
 - **IRQ**: serial port OR VIA on both boards (v2's GAL 2 combines the UART's active-high interrupt).
+- **Idle fast-forward** (`FastForward`, on by default): `RunCycles` follows loops. When a loop
+  comes back to where it began with the same registers (and `Waiting`), having done nothing but
+  read RAM or ROM with no wait state (no write, no device register, no empty socket, no interrupt
+  taken), every pass after it would run the same way until a device's next event (a timer running
+  out, a byte to move, a card ready). Those passes are counted instead of run: `Cycles` jumps by
+  whole passes and the devices are clocked by the same cycles at once, stopping short of the event
+  and of the end of the run. Nothing skips past an interrupt that is due, an NMI, or a breakpoint
+  inside the loop. The state afterwards is the same, to the cycle, as running the passes
+  (`FastForwardTests` checks every board on and off). The BIOS waiting at its prompt (polling its
+  receive buffer in RAM between the 1 ms ticks) and `WAI` are skipped this way: idling runs about
+  150 times faster. A delay loop that counts in a register changes it every pass and is run.
+  `FastForwardedCycles` counts the cycles skipped. `Step`, the debugger's steps and the profiler
+  never skip.
 - **Time** is counted in CPU cycles at `ClockHz` (8 MHz on v1; 14 MHz or 8 MHz on v2; 6 MHz on v3). Nothing is
   tied to wall-clock time: the caller decides how fast to run it.
 
@@ -102,6 +115,7 @@ on the emulation thread; a UI that would rather poll sets `BufferOutput` and cal
 | `RequestPause()` | Makes a running `RunCycles` or step return `Paused` before its next instruction. |
 | `Breakpoints` | `HashSet<ushort>` of addresses. A run stops *before* executing an instruction at one. |
 | `Cpu` | Registers `A`, `X`, `Y`, `SP`, `PC`, `P` (and flag constants `FlagN` ... `FlagC`), `Cycles`, `Stopped`, `Waiting`, `LastOpcode`. |
+| `FastForward`, `FastForwardedCycles` | Idle fast-forward on (default) or off, and the cycles it skipped (see Fidelity). |
 | `Cycles`, `WaitCycles`, `ElapsedTime`, `ClockHz` | Cycles since the board was created (wait states included), the wait cycles alone, the same as emulated time, and the clock. |
 | `RomStart` | The lowest address the ROM may start at. |
 | `Peek(ushort)`, `PeekMemory(ushort start, int length)` | Memory as the debugger sees it: no side effects on I/O registers. |
