@@ -106,4 +106,12 @@ public class TwoBoardsTests
         Assert.Equal(0xA5, image[512]);
         Assert.Equal(0x5A, image[512 + 256]);
     }
+
+    [Fact]
+    public void DarkModeIsTheDefaultAndALightChoiceIsKept()
+    {
+        Assert.True(new AppSettings().DarkMode);
+        Assert.True(AppSettings.FromJson("{ }").DarkMode);                                    // no setting yet
+        Assert.False(AppSettings.FromJson(new AppSettings { DarkMode = false }.ToJson()).DarkMode);
+    }
 }

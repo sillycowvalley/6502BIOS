@@ -316,7 +316,9 @@ mnemonic (the Instructions section).
 
 ## View and settings
 
-**View → Dark Mode** switches to the dark version of the look.
+The IDE starts in the dark version of the look. **View → Dark Mode** switches between it and the
+light one; the choice is kept. **Ctrl+wheel** over an editor makes the text a point larger or
+smaller (8 to 32 points) in every editor; the size is kept too.
 
 ![Dark mode](Images/ide-dark.png)
 
@@ -339,7 +341,8 @@ The tests run the IDE headless on Linux; these need a person at a Windows PC:
    and compare its milliseconds with the real board's. Tick Debug → Full Speed: the MHz figure jumps.
 5. **Clipboard**: Ctrl+Shift+C in the Console copies the screen; paste a few lines of text with
    Ctrl+Shift+V at the BIOS prompt and see them arrive at the serial port's pace.
-6. **Dark Mode**: View → Dark Mode switches every pane, the editor and the menus; it stays on after a restart.
+6. **Dark Mode**: a first start is dark. View → Dark Mode switches every pane, the editor and the
+   menus to light and back; the choice stays after a restart.
 7. **Board Files**: Save to PC writes the file where the dialog says.
 8. **Two boards**: Debug → Board → Hopper 6502 SBC v2, open `tests\TestData\BoardV2\CfTest.asm`,
    choose Run Mode → ROM program and press Ctrl+F5: the Console says `CF sector 1 write and read: OK`,
