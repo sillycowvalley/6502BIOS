@@ -281,18 +281,18 @@ Paste back: the current, the 2d volts, and any pin that was not as the tables sa
 
 **State:** two GAL22V10D-7LPs, one or more AT28C64Bs, the XGecu T48 on the PC.
 
-**The ROMs this schedule uses**, all built in the Hopper 6502 IDE (below):
+**The ROMs this schedule uses:**
 
-| ROM | For stage | Source | Checksum |
+| ROM | For stage | File | Checksum |
 |---|---|---|---|
-| Blink | 4 | `Boards\HopperSBCv2\BringUp\Blink.asm` | `001FCB2E` |
-| BlinkStack | 5 | `Boards\HopperSBCv2\BringUp\BlinkStack.asm` | `001F9114` |
-| Echo | 6 | `Boards\HopperSBCv2\BringUp\Echo.asm` | `001FA106` |
-| BIOS, 8 MHz | 7-9 | `BIOS\BIOS.asm` | (changes with the BIOS) |
-| BIOS, 14 MHz | 10, 11 | `BIOS\BIOS.asm` | (changes with the BIOS) |
+| Blink | 4 | `Boards\HopperSBCv2\BringUp\Blink.hex` | `001FCB2E` |
+| BlinkStack | 5 | `Boards\HopperSBCv2\BringUp\BlinkStack.hex` | `001F9114` |
+| Echo | 6 | `Boards\HopperSBCv2\BringUp\Echo.hex` | `001FA106` |
+| BIOS, 8 MHz | 7-9 | `BIOS.bin`, built in the IDE (below) | (changes with the BIOS) |
+| BIOS, 14 MHz | 10, 11 | `BIOS.bin`, built in the IDE (below) | (changes with the BIOS) |
 
-Each has the reset vector `00 E0` at **1FFC** and **1FFD**. The three bring-up ROMs' row **1FF0**
-reads:
+The three bring-up ROMs are ready-made Intel HEX files, all 8K: no IDE needed until stage 7.
+Each has the reset vector `00 E0` at **1FFC** and **1FFD**. Their row **1FF0** reads:
 
 ```
 FF FF FF FF FF FF FF FF FF FF 00 00 00 E0 00 00
@@ -329,21 +329,17 @@ save swapping back and forth.
 7. The log ends with the verify passed, no error.
 8. Take the chip out. Label it with the ROM's name.
 
-**The bring-up ROMs**, built in the Hopper 6502 IDE:
+**The bring-up ROMs:**
 
-1. **Debug** -> **Board** -> **Hopper 6502 SBC v2**.
-2. **Build** -> tick **Save .bin on Build**.
-3. **File** -> **Open** -> `Boards\HopperSBCv2\BringUp\Blink.asm`. Press **F7**.
-4. `Blink.bin` appears beside it (8,192 bytes). GitHub Desktop lists it as a new file: never
-   commit it (discard it when done).
-5. In Xgpro, **File** -> **Open** -> `Blink.bin`. Accept the dialog (start address 0).
-   Checksum:
+1. In Xgpro, **File** -> **Open** -> `Boards\HopperSBCv2\BringUp\Blink.hex`. Accept the Intel
+   HEX dialog.
+2. Checksum:
 
    ```
    001FCB2E
    ```
 
-6. The same for `BlinkStack.asm` (checksum `001F9114`) and `Echo.asm` (checksum `001FA106`).
+3. The same for `BlinkStack.hex` (checksum `001F9114`) and `Echo.hex` (checksum `001FA106`).
 
 **The BIOS**, built in the IDE:
 

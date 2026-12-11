@@ -3,6 +3,7 @@
 // stack, no subroutines. The delay counts in A, X and Y; INC on port A flips PA0.
 // Holding the user button (SW3, PA1) blinks it four times as fast: the VIA's inputs work too.
 // Never press NMI (SW2) on this stage: with no RAM there is no stack to return with.
+// Blink.hex beside it is this file built, all 8K, for Xgpro; BringUpRomTests checks they match.
 // Tested by tests/Hopper6502.Integration.Tests/BringUpRomTests.cs.
 program Blink
 {
