@@ -193,9 +193,13 @@ public sealed class HopperSbcV2 : HopperBoard
         Card.Tick(cycles);
     }
 
+    /// <inheritdoc/>
+    protected override long CyclesToNextEvent() => Math.Min(Via.CyclesToNextEvent, Math.Min(Uart.CyclesToNextEvent, Card.CyclesToNextEvent));
+
     /// <summary>A bus cycle GAL 2 holds for <paramref name="counted"/> rises (see the class remarks).</summary>
     private void Slow(int counted)
     {
+        NoteSideEffect();
         Wait(lastCycleSlow || !FirstRiseCounted ? counted : counted - 1);
         lastCycleSlow = true;
     }
@@ -220,7 +224,9 @@ public sealed class HopperSbcV2 : HopperBoard
         if (counted == 0)
         {
             lastCycleSlow = false;
-            return RamFitted(address) ? ram[address] : busValue;
+            if (RamFitted(address)) return ram[address];
+            NoteSideEffect();
+            return busValue;
         }
         Slow(counted);
         if (address >= ViaBase && address <= 0x00FF) return Via.Read(address - ViaBase);
@@ -243,6 +249,7 @@ public sealed class HopperSbcV2 : HopperBoard
     /// <inheritdoc/>
     public override void Write(ushort address, byte value)
     {
+        NoteSideEffect();
         busValue = value;
         if (address >= CompactFlashBase && address <= 0x00FF)
         {

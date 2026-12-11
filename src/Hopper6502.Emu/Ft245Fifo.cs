@@ -125,27 +125,56 @@ public sealed class Ft245Fifo : ISerialPort
         Transmitted?.Invoke(value);
     }
 
+    /// <summary>
+    /// Cycles until a byte time ends with a byte to move (in from the PC, or out of the transmit
+    /// buffer). A <see cref="Tick"/> of fewer cycles only counts.
+    /// </summary>
+    public long CyclesToNextEvent
+    {
+        get
+        {
+            int per = Math.Max(1, CyclesPerByte);
+            long next = transmit > 0 ? per - txCycles : long.MaxValue;
+            if (receive.Count < ReceiveBufferSize && HostWaiting) next = Math.Min(next, per - rxCycles);
+            return Math.Max(1, next);
+        }
+    }
+
+    private bool HostWaiting
+    {
+        get { lock (queueLock) return hostQueue.Count > 0; }
+    }
+
     /// <inheritdoc/>
+    /// <remarks>A byte time starts when there is a byte to move: with none, the count stays at 0.</remarks>
     public void Tick(int cycles)
     {
-        rxCycles += cycles;
-        txCycles += cycles;
         int per = Math.Max(1, CyclesPerByte);
-        while (rxCycles >= per)
+        if (receive.Count < ReceiveBufferSize && HostWaiting)
         {
-            rxCycles -= per;
-            if (receive.Count >= ReceiveBufferSize) { rxCycles = 0; break; }
-            lock (queueLock)
+            rxCycles += cycles;
+            while (rxCycles >= per)
             {
-                if (hostQueue.Count == 0) { rxCycles = 0; break; }
-                receive.Enqueue(hostQueue.Dequeue());
+                rxCycles -= per;
+                if (receive.Count >= ReceiveBufferSize) { rxCycles = 0; break; }
+                lock (queueLock)
+                {
+                    if (hostQueue.Count == 0) { rxCycles = 0; break; }
+                    receive.Enqueue(hostQueue.Dequeue());
+                }
             }
         }
-        while (txCycles >= per)
+        else rxCycles = 0;
+        if (transmit > 0)
         {
-            txCycles -= per;
-            if (transmit == 0) { txCycles = 0; break; }
-            transmit--;
+            txCycles += cycles;
+            while (txCycles >= per)
+            {
+                txCycles -= per;
+                if (transmit == 0) { txCycles = 0; break; }
+                transmit--;
+            }
         }
+        else txCycles = 0;
     }
 }

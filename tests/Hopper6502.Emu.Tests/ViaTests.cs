@@ -119,4 +119,37 @@ public class ViaTests
         Assert.Equal(2, changes);
         Assert.Equal(0xFE, via.B.Pins);
     }
+
+    [Theory]
+    [InlineData(0x40, 0x00)]    // T1 free-running, T2 one-shot
+    [InlineData(0x00, 0x00)]    // T1 one-shot
+    [InlineData(0xC0, 0x20)]    // T1 free-running on PB7, T2 counting pulses (stopped)
+    public void BulkTicksBeforeTheNextEventMatchSingleCycles(byte auxiliary, byte timer2Mode)
+    {
+        Via65C22 Make()
+        {
+            var via = new Via65C22();
+            via.Write(Via65C22.Acr, (byte)(auxiliary | timer2Mode));
+            via.Write(Via65C22.Ier, 0xE0);
+            via.Write(Via65C22.T1CL, 0x34);
+            via.Write(Via65C22.T1CH, 0x12);
+            via.Write(Via65C22.T2CL, 0x00);
+            via.Write(Via65C22.T2CH, 0x30);
+            return via;
+        }
+        Via65C22 bulk = Make(), single = Make();
+        for (int round = 0; round < 40; round++)
+        {
+            long next = bulk.CyclesToNextEvent;
+            Assert.True(next > 0);
+            int run = (int)Math.Min(next - 1, 50_000);
+            bulk.Tick(run);
+            for (int i = 0; i < run; i++) single.Tick(1);
+            Assert.Equal((single.Timer1Counter, single.Timer2Counter, single.Irq, single.Read(Via65C22.Ifr)),
+                         (bulk.Timer1Counter, bulk.Timer2Counter, bulk.Irq, bulk.Read(Via65C22.Ifr)));
+            bulk.Tick(3);                                   // across the event, the slow way
+            single.Tick(1); single.Tick(1); single.Tick(1);
+            if (round % 3 == 0) { bulk.Read(Via65C22.T1CL); single.Read(Via65C22.T1CL); }
+        }
+    }
 }

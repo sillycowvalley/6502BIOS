@@ -119,6 +119,9 @@ public sealed class CompactFlash
         return image;
     }
 
+    /// <summary>Cycles until a busy card finishes. A <see cref="Tick"/> of fewer cycles only counts.</summary>
+    public long CyclesToNextEvent => busyCycles > 0 ? busyCycles : long.MaxValue;
+
     /// <summary>Advances time, to end a busy period.</summary>
     public void Tick(int cycles)
     {

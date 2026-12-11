@@ -119,6 +119,12 @@ public sealed class Cpu65C02
     /// <summary>Adds cycles the CPU spent held by RDY: the wait states a board inserts for slow devices.</summary>
     public void AddWaitCycles(int cycles) => Cycles += cycles;
 
+    /// <summary>Counts cycles of an idle loop's passes that were not run one by one (see <see cref="HopperBoard.FastForward"/>).</summary>
+    public void AddSkippedCycles(long cycles) => Cycles += cycles;
+
+    /// <summary>True while an NMI edge waits to be taken before the next instruction.</summary>
+    public bool NmiPending => nmiPending;
+
     /// <summary>True after STP: only a reset restarts the CPU.</summary>
     public bool Stopped { get; private set; }
 

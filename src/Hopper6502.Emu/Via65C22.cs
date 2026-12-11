@@ -196,6 +196,22 @@ public sealed class Via65C22
     }
 
     /// <summary>
+    /// Cycles until a timer does more than count down: timer 1 reloads, or a timer that can still
+    /// set its flag reaches zero. A <see cref="Tick"/> of fewer cycles only moves the counters.
+    /// </summary>
+    public long CyclesToNextEvent
+    {
+        get
+        {
+            long next = long.MaxValue;
+            if (timer1Reload) next = 1;
+            else if (timer1Armed || (auxiliaryControl & 0x40) != 0) next = timer1Counter + 1L;
+            if ((auxiliaryControl & 0x20) == 0 && timer2Armed) next = Math.Min(next, timer2Counter + 1L);
+            return next;
+        }
+    }
+
+    /// <summary>
     /// Advances the timers by some clock cycles (the VIA's phase 2 is the CPU clock).
     /// Timer 1 counts N, N-1 .. 0, 0xFFFF: the flag is set as it passes zero, and in free-run
     /// mode (ACR bit 6) the counter then reloads from the latch, so the period is N + 2 cycles.
@@ -204,6 +220,13 @@ public sealed class Via65C22
     {
         bool freeRun = (auxiliaryControl & 0x40) != 0;
         bool timer2Counting = (auxiliaryControl & 0x20) == 0;
+        if (cycles < CyclesToNextEvent)
+        {
+            // nothing but counting before the next event: both counters just move down (and wrap)
+            timer1Counter = (ushort)(timer1Counter - cycles);
+            if (timer2Counting) timer2Counter = (ushort)(timer2Counter - cycles);
+            return;
+        }
         for (int i = 0; i < cycles; i++)
         {
             if (timer1Reload)

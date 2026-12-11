@@ -441,6 +441,34 @@ public sealed class Uart16C550 : ISerialPort
         TickReceiver(cycles, character);
     }
 
+    /// <summary>
+    /// Cycles until the UART does more than count: a character finishes or starts, or the receive
+    /// FIFO's timeout passes. A <see cref="Tick"/> of fewer cycles changes nothing else. A byte the
+    /// host queues later starts at the next tick, as it would.
+    /// </summary>
+    public long CyclesToNextEvent
+    {
+        get
+        {
+            long character = CyclesPerCharacter;
+            if (character == 0) return long.MaxValue;
+            long next = long.MaxValue;
+            if (shifting) next = shiftLeft;
+            else if (transmitFifo.Count > 0 && (!AutoFlow || ClearToSend)) next = 1;
+            if (arriving) next = Math.Min(next, arriveLeft);
+            else if (HostMaySend)
+            {
+                lock (queueLock)
+                {
+                    if (hostQueue.Count > 0) next = 1;
+                }
+            }
+            long timeout = 4 * character - receiveIdle;
+            if (timeout > 0) next = Math.Min(next, timeout);
+            return Math.Max(1, next);
+        }
+    }
+
     private void TickTransmitter(int cycles, long character)
     {
         long carry = 0;

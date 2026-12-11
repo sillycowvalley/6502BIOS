@@ -30,6 +30,12 @@ public interface ISerialPort
     /// <summary>A hardware reset.</summary>
     void Reset();
 
+    /// <summary>
+    /// Cycles until the port does more than count: a byte moves, or a timeout passes. A
+    /// <see cref="Tick"/> of fewer cycles changes nothing else (the board's idle fast-forward relies on it).
+    /// </summary>
+    long CyclesToNextEvent { get; }
+
     /// <summary>Advances time by CPU cycles.</summary>
     void Tick(int cycles);
 

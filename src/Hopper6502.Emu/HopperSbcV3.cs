@@ -167,6 +167,9 @@ public sealed class HopperSbcV3 : HopperBoard
         Flash.Tick(cycles);
     }
 
+    /// <inheritdoc/>
+    protected override long CyclesToNextEvent() => Math.Min(Via.CyclesToNextEvent, Fifo.CyclesToNextEvent);
+
     /// <summary>Where a CPU address goes: RAM (physical), flash (its address), or neither (-1).</summary>
     private int Physical(ushort address, out bool flash)
     {
@@ -182,6 +185,7 @@ public sealed class HopperSbcV3 : HopperBoard
     /// <summary>A bus cycle the counter holds for <paramref name="counted"/> rises (see the class remarks).</summary>
     private void Slow(int counted)
     {
+        NoteSideEffect();
         Wait(lastCycleSlow ? counted : counted - 1);
         lastCycleSlow = true;
     }
@@ -231,6 +235,7 @@ public sealed class HopperSbcV3 : HopperBoard
     /// <inheritdoc/>
     public override void Write(ushort address, byte value)
     {
+        NoteSideEffect();
         if (IsIo(address))
         {
             WaitCounts counts = Counts;
