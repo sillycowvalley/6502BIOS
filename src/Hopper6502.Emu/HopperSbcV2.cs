@@ -121,6 +121,20 @@ public sealed class HopperSbcV2 : HopperBoard
     /// <summary>True while a card is in the adapter (the default). No card: its registers read 0xFF.</summary>
     public bool CardInserted { get; set; } = true;
 
+    /// <summary>True while U2 (the RAM at 0x0000-0x7FFF) is in its socket (the default). Bring-up stages run without it.</summary>
+    public bool LowRamFitted { get; set; } = true;
+
+    /// <summary>True while U3 (the RAM at 0x8000-0xFFFF) is in its socket (the default). Bring-up stages run without it.</summary>
+    public bool HighRamFitted { get; set; } = true;
+
+    /// <summary>True while U8 (the UART) is in its socket (the default). Bring-up stages run without it.</summary>
+    public bool UartFitted { get; set; } = true;
+
+    /// <summary>The last byte on the data bus: what a read of an empty socket returns, as the bus holds it.</summary>
+    private byte busValue = 0xFF;
+
+    private bool RamFitted(ushort address) => address < 0x8000 ? LowRamFitted : HighRamFitted;
+
     /// <summary>
     /// Programs the ROM chip (as a TL866 would, off the board): the image must lie within 0xE000-0xFFFF.
     /// </summary>
@@ -198,17 +212,19 @@ public sealed class HopperSbcV2 : HopperBoard
     }
 
     /// <inheritdoc/>
-    public override byte Read(ushort address)
+    public override byte Read(ushort address) => busValue = ReadBus(address);
+
+    private byte ReadBus(ushort address)
     {
         int counted = ReadCount(address);
         if (counted == 0)
         {
             lastCycleSlow = false;
-            return ram[address];
+            return RamFitted(address) ? ram[address] : busValue;
         }
         Slow(counted);
         if (address >= ViaBase && address <= 0x00FF) return Via.Read(address - ViaBase);
-        if (address >= UartBase && address < ViaBase) return Uart.Read(address - UartBase);
+        if (address >= UartBase && address < ViaBase) return UartFitted ? Uart.Read(address - UartBase) : busValue;
         if (address >= CompactFlashBase && address < UartBase)
         {
             return CardInserted ? Card.Read(address - CompactFlashBase) : (byte)0xFF;   // no card: nothing drives the bus
@@ -227,6 +243,7 @@ public sealed class HopperSbcV2 : HopperBoard
     /// <inheritdoc/>
     public override void Write(ushort address, byte value)
     {
+        busValue = value;
         if (address >= CompactFlashBase && address <= 0x00FF)
         {
             WaitCounts counts = Counts;
@@ -238,7 +255,7 @@ public sealed class HopperSbcV2 : HopperBoard
             else if (address >= UartBase)
             {
                 Slow(counts.Uart);
-                Uart.Write(address - UartBase, value);
+                if (UartFitted) Uart.Write(address - UartBase, value);
             }
             else
             {
@@ -250,7 +267,7 @@ public sealed class HopperSbcV2 : HopperBoard
         }
         lastCycleSlow = false;                                      // RAM, also under the ROM: no wait
         if (address >= RomBase && !RomEnabled) return;              // the BIOS's RAM copy is write-protected
-        ram[address] = value;
+        if (RamFitted(address)) ram[address] = value;
     }
 
     /// <inheritdoc/>

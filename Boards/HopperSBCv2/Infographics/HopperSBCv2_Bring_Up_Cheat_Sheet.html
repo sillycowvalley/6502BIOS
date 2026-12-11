@@ -72,15 +72,14 @@
         <tr><td><span class="s" style="background:#c0392b">1</span></td><td>all but chips and can; J3 1-2, J1 J2 off</td><td>meter: climbs past 1 k&Omega;</td><td>off</td><td></td><td>under 10 &Omega;</td></tr>
         <tr><td><span class="s" style="background:#c0392b">2</span></td><td>nothing more</td><td>sockets, buttons; USB-B and FTDI via J2</td><td>100 mA</td><td><b>5&ndash;10 mA</b>, D1 lit</td><td>20 mA</td></tr>
         <tr><td><span class="s" style="background:#555">3</span></td><td>program GALs, ROMs</td><td>Verify; checksums</td><td>T48</td><td>verify passed</td><td>a checksum differs</td></tr>
-        <tr><td><span class="s" style="background:#8e44ad">4</span></td><td>8 MHz can</td><td>PHI2, /RES</td><td>100 mA</td><td><b>10&ndash;40 mA</b></td><td>60 mA</td></tr>
-        <tr><td><span class="s" style="background:#0f8a6b">5</span></td><td>CPU, GALs U5 U6, NOP-loop ROM; no RAM</td><td>A12 162.91 Hz; J1 &rarr; 122.18</td><td>500 mA</td><td><b>130&ndash;350 mA</b></td><td>400 mA, hot chip</td></tr>
-        <tr><td><span class="s" style="background:#b9770e">6</span></td><td>RAMs, VIA, UART; BootTest</td><td>reset &rarr; STP 35.91 ms</td><td>750 mA</td><td><b>150&ndash;500 mA</b></td><td>550 mA</td></tr>
-        <tr><td><span class="s" style="background:#2c3e50">7</span></td><td>CfTest; FTDI cable</td><td>banner, <code>No card</code></td><td>750 mA</td><td>as 6</td><td>550 mA</td></tr>
-        <tr><td><span class="s" style="background:#2c3e50">8</span></td><td>BIOS, 8 MHz build</td><td><code>SYSTEM READY</code>, <code>MEM</code></td><td>750 mA</td><td>as 6</td><td>550 mA</td></tr>
-        <tr><td><span class="s" style="background:#2c3e50">9</span></td><td>CF card on H6</td><td><code>FORMAT</code>, <code>DIR</code></td><td>750 mA</td><td><b>170&ndash;600 mA</b></td><td>650 mA</td></tr>
-        <tr><td><span class="s" style="background:#1f6fb2">10</span></td><td>BENCH on the card; OLED on H2</td><td><code>I2C: 3C</code>; D2 follows SW3</td><td>750 mA</td><td>as 9</td><td>650 mA</td></tr>
-        <tr><td><span class="s" style="background:#8e44ad">11</span></td><td>14 MHz can, <b>J1 fitted</b>, BIOS 14 MHz</td><td>PHI2 widths &ge; 35 ns; BIOS</td><td>750 mA</td><td><b>170&ndash;620 mA</b></td><td>650 mA</td></tr>
-        <tr><td><span class="s" style="background:#c0392b">12</span></td><td>bench off</td><td>J2 2-3 USB-B, then 1-2 FTDI</td><td>port</td><td>banner</td><td></td></tr>
+        <tr><td><span class="s" style="background:#8e44ad">4</span></td><td>8 MHz can, CPU, GALs U5 U6, VIA; <b>Blink</b>; no RAM</td><td>D2 blinks; faster with SW3</td><td>500 mA</td><td><b>150&ndash;350 mA</b></td><td>400 mA, hot chip</td></tr>
+        <tr><td><span class="s" style="background:#0f8a6b">5</span></td><td>RAMs U2 U3; <b>BlinkStack</b></td><td>4 slow, pause, fast</td><td>750 mA</td><td><b>150&ndash;500 mA</b></td><td>550 mA</td></tr>
+        <tr><td><span class="s" style="background:#b9770e">6</span></td><td>UART U8, FTDI cable; <b>Echo</b></td><td>banner, keys echoed</td><td>750 mA</td><td>as 5</td><td>550 mA</td></tr>
+        <tr><td><span class="s" style="background:#2c3e50">7</span></td><td>BIOS, 8 MHz build</td><td><code>SYSTEM READY</code>, <code>MEM</code></td><td>750 mA</td><td>as 5</td><td>550 mA</td></tr>
+        <tr><td><span class="s" style="background:#2c3e50">8</span></td><td>CF card on H6</td><td><code>FORMAT</code>, <code>DIR</code></td><td>750 mA</td><td><b>170&ndash;600 mA</b></td><td>650 mA</td></tr>
+        <tr><td><span class="s" style="background:#1f6fb2">9</span></td><td>BENCH on the card; OLED on H2</td><td><code>I2C: 3C</code>; D2 follows SW3</td><td>750 mA</td><td>as 8</td><td>650 mA</td></tr>
+        <tr><td><span class="s" style="background:#8e44ad">10</span></td><td>14 MHz can, <b>J1 fitted</b>, BIOS 14 MHz</td><td>PHI2 widths &ge; 35 ns; BIOS</td><td>750 mA</td><td><b>170&ndash;620 mA</b></td><td>650 mA</td></tr>
+        <tr><td><span class="s" style="background:#c0392b">11</span></td><td>bench off</td><td>J2 2-3 USB-B, then 1-2 FTDI</td><td>port</td><td>banner</td><td></td></tr>
       </table>
       <div class="note">Currents are a band: the GALs (90 mA each, recalled) are most of it. U10 (74AHCT14) stays out: J3 on <b>1-2 (CAN)</b>. Every notch faces <b>west</b>; LEDs: long lead to the square pad.</div>
     </div>
@@ -110,38 +109,36 @@
   </div>
 
   <div class="box clk">
-    <h2>Stage 4 &mdash; clock and reset <span>limit 100 mA</span></h2>
+    <h2>Stage 4 &mdash; Blink <span>CPU, GALs, ROM, VIA &middot; no RAM &middot; limit 500 mA</span></h2>
     <div class="in">
+      <div>Fit the <b>8 MHz can</b>, U1, <b>U5 DEC</b>, <b>U6 STB</b>, U7, the Blink ROM. Every notch <b>west</b>.</div>
       <table>
-        <tr><th>Check</th><th>Probe</th><th>Pass</th></tr>
-        <tr><td>PHI2 Freq</td><td>H8-29, spring H8-28</td><td><b>7.992&ndash;8.008 MHz</b></td></tr>
-        <tr><td>+Width, &minus;Width</td><td>same</td><td>&ge; 62 ns each</td></tr>
-        <tr><td>/RES at power-on</td><td>CH1 H8-34, CH2 C1 VCC</td><td>VCC 4.75 V &rarr; /RES rises: <b>&ge; 150 ms</b></td></tr>
-        <tr><td>/RES from SW1</td><td>H8-34</td><td>rises ~150 ms after release</td></tr>
+        <tr><th>Check</th><th>Pass</th></tr>
+        <tr><td>Current, then after 10 s</td><td><b>150&ndash;350 mA</b>, steady; chips warm at most</td></tr>
+        <tr><td>D2 green</td><td>blinks: <b>10 flashes in 9.9 s</b> (J1 fitted: 13.2 s)</td></tr>
+        <tr><td>SW3 held</td><td>four times as fast</td></tr>
       </table>
-      <div class="note">Trigger CH1, Level 1.50 V, Rising, Auto, 50 ns/div. /RES: Level 2.50 V, Rising, Normal, 50 ms/div. Can pin 1 south-west; half-size in the four receptacles at the pin-1 end.</div>
-      <div class="ok"><b>Stage 11 at 14 MHz:</b> 13.986&ndash;14.014 MHz, widths <b>&ge; 35 ns</b> (20 ns/div). Under 35: the can is too lopsided.</div>
+      <div class="stop">STOP AT ONCE: over 400 mA, climbing, or a hot chip &rarr; backwards, or GALs swapped.</div>
+      <div class="note">Never press SW2 (NMI) in stages 4 and 5. No blink: the document's <b>If D2 does not blink</b> (levels, then PHI2 on the scope).</div>
     </div>
   </div>
 
   <div class="box dec">
-    <h2>Stage 5 &mdash; CPU, GALs, ROM <span>no RAM &middot; limit 500 mA</span></h2>
+    <h2>Stage 5 &mdash; BlinkStack <span>+ RAMs U2 U3 &middot; limit 750 mA</span></h2>
     <div class="in">
-      <div>Fit U1, <b>U5 DEC</b>, <b>U6 STB</b>, the NOP-loop ROM. NOPs, <code>JMP E000</code> at <code>FFF7</code>: it loops in the ROM, every cycle waits.</div>
       <table>
-        <tr><th>Signal</th><th>Probe</th><th>Pass</th></tr>
-        <tr><td>A12 (meter)</td><td>H8-15</td><td><b>162.91 Hz</b>, 50 %</td></tr>
-        <tr><td>A12, J1 fitted</td><td>H8-15</td><td><b>122.18 Hz</b></td></tr>
-        <tr><td>RDY (scope)</td><td>H8-33</td><td>2.667 MHz; J1 fitted 2.000</td></tr>
-        <tr><td>A13&ndash;A15, RWB, /RES</td><td>H8-16&ndash;18, 31, 34</td><td>5 V steady</td></tr>
-        <tr><td>/SLOW &middot; /IOWR</td><td>H8-37 &middot; H8-39</td><td>about 0 V &middot; 5 V</td></tr>
+        <tr><th>D2</th><th>Means</th></tr>
+        <tr><td><b>4 slow blinks</b></td><td>zero page and the stack (U2)</td></tr>
+        <tr><td>off <b>~1.9 s</b></td><td>RAM test 0200&ndash;DFFF; ROM copied, ROM off, write-protected</td></tr>
+        <tr><td><b>fast blinks</b>: 10 in 3.3 s</td><td>running from the RAM copy: pass</td></tr>
+        <tr><td>on for good</td><td>RAM test or write protection failed: U2, U3, U5 /MWR</td></tr>
       </table>
-      <div class="stop">STOP AT ONCE: over 400 mA, climbing, or a hot chip &rarr; backwards, or GALs swapped.</div>
+      <div>Then H4-9 ROMOFF: <b>5 V</b>. SW1: the same again.</div>
     </div>
   </div>
 
   <div class="box cpu">
-    <h2>Stage 10 &mdash; BENCH <span>user LED, button, I2C</span></h2>
+    <h2>Stage 9 &mdash; BENCH <span>user LED, button, I2C</span></h2>
     <div class="in">
       <ol>
         <li>IDE: open <code>Applets\Tools\bench.asm</code>, <b>F7</b> &rarr; <code>bench.hex</code>.</li>
@@ -164,49 +161,36 @@
         <tr><th>Chip</th><th>File</th><th>Checksum</th></tr>
         <tr><td>U5 GAL22V10D</td><td><code>GAL\HSBC2_DEC.jed</code></td><td>verify</td></tr>
         <tr><td>U6 GAL22V10D</td><td><code>GAL\HSBC2_STB.jed</code></td><td>verify</td></tr>
-        <tr><td>NOP loop</td><td><code>NopLoop.hex</code></td><td class="mono">001D3E6E</td></tr>
-        <tr><td>BootTest</td><td><code>BootTest.hex</code></td><td class="mono">000FF5AB</td></tr>
-        <tr><td>CfTest</td><td><code>CfTest.bin</code> (IDE, F7)</td><td class="mono">001E8D09</td></tr>
+        <tr><td>Blink</td><td><code>BringUp\Blink.asm</code></td><td class="mono">001FCB2E</td></tr>
+        <tr><td>BlinkStack</td><td><code>BringUp\BlinkStack.asm</code></td><td class="mono">001F9114</td></tr>
+        <tr><td>Echo</td><td><code>BringUp\Echo.asm</code></td><td class="mono">001FA106</td></tr>
         <tr><td>BIOS 8 / 14 MHz</td><td><code>BIOS.bin</code> (IDE, F7)</td><td>1FFC: <code>00 E0</code></td></tr>
       </table>
-      <div class="note">IDE: Debug &rarr; Board &rarr; <b>SBC v2</b>; Debug &rarr; Clock (v2); Build &rarr; <b>Save .bin on Build</b>. Never commit the .bin files.</div>
-    </div>
-  </div>
-
-  <div class="box rom">
-    <h2>Stage 6 &mdash; RAM, VIA, UART <span>BootTest &middot; limit 750 mA</span></h2>
-    <div class="in">
-      <table>
-        <tr><th>Check</th><th>Probe</th><th>Pass</th></tr>
-        <tr><td>ROMOFF</td><td>H4-9</td><td>5 V after boot</td></tr>
-        <tr><td>/RES&uarr; &rarr; SYNC stops</td><td>CH1 H8-34, CH2 H8-32</td><td><b>35.91 ms</b> (J1 fitted 47.19)</td></tr>
-        <tr><td>/ROMOE</td><td>CH3 H8-40</td><td>pulses until ROMOFF rises</td></tr>
-        <tr><td>ROMOFF</td><td>CH4 H4-9</td><td>rises as SYNC stops</td></tr>
-      </table>
-      <div class="note">Trigger CH1, 2.50 V, Rising, Single, 5 ms/div; X cursors. BootTest prints nothing: its length is the test.</div>
+      <div class="note">All built in the IDE: Debug &rarr; Board &rarr; <b>SBC v2</b>; Debug &rarr; Clock (v2) for the BIOS; Build &rarr; <b>Save .bin on Build</b>; F7. Never commit the .bin files.</div>
     </div>
   </div>
 
   <div class="box ser wide">
-    <h2>Stages 7&ndash;12 &mdash; serial, BIOS, card, 14 MHz <span>Reggie Terminal 115,200 8N1 RTS/CTS &middot; FTDI black wire on H1 pin 1 (south)</span></h2>
+    <h2>Stages 6&ndash;11 &mdash; serial, BIOS, card, 14 MHz <span>Reggie Terminal 115,200 8N1 RTS/CTS &middot; FTDI black wire on H1 pin 1 (south)</span></h2>
     <div class="in" style="display:grid; grid-template-columns: 1fr 1fr 1fr; gap: 2.5mm;">
       <div>
-        <b>7 CfTest</b>, SW1:
-        <div class="mono">Hopper 6502 SBC v2<br>ROM copied to RAM, ROM off<br>No card</div>
-        <b>8 BIOS 8 MHz</b>, SW1:
+        <b>6 Echo</b> + U8, SW1:
+        <div class="mono">Hopper 6502 SBC v2: ECHO</div>
+        <div>Type: each key once, D2 flips per key.</div>
+        <b>7 BIOS 8 MHz</b>, SW1:
         <div class="mono">SYSTEM READY<br>MEMORY 54526 BYTES FREE<br>DISK NOT FOUND<br>&gt;</div>
         <div><code>MEM</code> repeats the last two lines.</div>
       </div>
       <div>
-        <b>9 Card</b> on H6, SW1: <span class="mono">DISK NOT FORMATTED</span>, D3 flickers.
+        <b>8 Card</b> on H6, SW1: <span class="mono">DISK NOT FORMATTED</span>, D3 flickers.
         <div><code>FORMAT</code> &rarr; <span class="mono">FORMAT DISK (Y/N)?</span> <code>Y</code></div>
         <div><code>DIR</code> &rarr; <span class="mono">33414144 BYTES FREE</span> (32 MB or more)</div>
-        <b>11 14 MHz</b>: can swapped, <b>J1 fitted</b>, BIOS 14 MHz build; the same screens.
-        <div><b>12</b> J2 2-3 + USB-B, then J2 1-2 + FTDI: the banner each time.</div>
+        <b>10 14 MHz</b>: can swapped, <b>J1 fitted</b>, BIOS 14 MHz build. PHI2 at H8-29: 13.986&ndash;14.014 MHz, widths <b>&ge; 35 ns</b>; then the same screens.
+        <div><b>11</b> J2 2-3 + USB-B, then J2 1-2 + FTDI: the banner each time.</div>
       </div>
       <div>
         <div class="stop">No banner: black at pin 1? USB in after the board? Terminal on RTS/CTS? SW1 again. XOUT at C13: 1.843 MHz.</div>
-        <div class="stop">"RAM copy NOT write-protected": U5 (DEC), ROMOFF at H4-9.</div>
+        <div class="stop">Garbled: terminal not 115,200; Y1 not 1.8432 MHz.</div>
         <div class="note" style="margin-top:.8mm">Not covered yet: the external clock, U10 and J3 on 2-3 (needs a Teensy sketch).</div>
       </div>
     </div>

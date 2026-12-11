@@ -447,7 +447,7 @@ jumpers' ends), to TTLSim's `PCB_LAYOUT_GUIDELINES.md`.
 | `GAL/HSBC2_DEC.PLD`, `GAL/HSBC2_DEC.jed` | GAL 1: CUPL source and fuse map |
 | `GAL/HSBC2_STB.PLD`, `GAL/HSBC2_STB.jed` | GAL 2: CUPL source and fuse map |
 | `BootTest.hex` | The boot test ROM (8K, Intel HEX) |
-| `NopLoop.hex` | The bring-up's ROM stage: NOPs and `JMP 0xE000` at `0xFFF7`; loops in the ROM with no RAM (8K, Intel HEX) |
+| `BringUp/Blink.asm`, `BlinkStack.asm`, `Echo.asm` | The bring-up's first three ROMs: the LED with no RAM, then with the RAMs, then the UART |
 | `HopperSBCv2_Bring_Up.md` | The bench bring-up, stage by stage |
 | `Infographics/HopperSBCv2_Bring_Up_Cheat_Sheet.html`, `.png` | The bring-up on one page |
 

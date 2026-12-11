@@ -55,6 +55,9 @@ Both derive from `HopperBoard`, which holds the CPU, the VIA, the I2C bus, the s
   `FirstRiseCounted`). They are added to `Cycles` (and counted in `WaitCycles`), and the devices
   see them. The boot test ROM (`Boards/HopperSBCv2/BootTest.hex`) takes the same cycles as in
   TTLSim's simulation of the board at 14 MHz and at 8 MHz with FAST fitted and open.
+- **v2 empty sockets**, for the bring-up's stages: `LowRamFitted` (U2), `HighRamFitted` (U3) and
+  `UartFitted` (U8), all true by default. A read of an empty socket returns the last byte on the
+  data bus, as the bus holds it; a write to one is lost.
 - **v3** (`HopperSbcV3`): the window `0xC000`-`0xDFFF` shows RAM page
   `Bank & 0x3F`, or the flash's page with bit 6 set; reset clears `Bank`. The flash runs SST's
   commands (byte program, sector, block and chip erase, software ID) with its status bits (DQ7, DQ6

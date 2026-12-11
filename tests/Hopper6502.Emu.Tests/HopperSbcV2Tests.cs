@@ -215,34 +215,6 @@ public class HopperSbcV2Tests
         Assert.Equal(0x80, sbc.PeekRam(0x0012));                     // the VIA's DDRB read back
     }
 
-    /// <summary>
-    /// The bring-up's ROM stage (Boards/HopperSBCv2/NopLoop.hex: NOPs and JMP 0xE000 at 0xFFF7, no
-    /// RAM needed): one loop through the ROM is 16,369 bus cycles, each waiting as GAL 2 counts a ROM
-    /// read, so A12 runs at the clock divided by these (162.91 Hz at 8 MHz, FAST open).
-    /// </summary>
-    [Theory]
-    [InlineData(8_000_000, false, 49_107)]
-    [InlineData(8_000_000, true, 65_476)]
-    [InlineData(14_000_000, true, 65_476)]
-    public void NopLoopRomLoopsInTheCyclesTheBringUpExpects(long clockHz, bool fastJumper, long expected)
-    {
-        var sbc = new HopperSbcV2(clockHz, cardSectors: 64, fastJumper);
-        byte[] rom = RomImage("NopLoop.hex");
-        sbc.LoadRom(rom, 0xE000);
-        sbc.Reset();
-        var starts = new List<long>();
-        while (starts.Count < 3)
-        {
-            if (sbc.Cpu.PC == 0xE000) starts.Add(sbc.Cycles);
-            sbc.Step();
-        }
-        Assert.Equal(expected, starts[1] - starts[0]);
-        Assert.Equal(expected, starts[2] - starts[1]);
-        uint sum = 0;
-        foreach (byte b in rom) sum += b;
-        Assert.Equal(0x001D3E6Eu, sum);                               // the checksum Xgpro shows
-    }
-
     private static byte[] BootTestRom() => RomImage("BootTest.hex");
 
     private static byte[] RomImage(string name)
