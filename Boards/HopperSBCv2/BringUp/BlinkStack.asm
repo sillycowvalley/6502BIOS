@@ -6,6 +6,7 @@
 //      checks the RAM copy is write-protected (GAL 1's /MWR).
 //   4. Blinks fast for ever, running from the RAM copy: no ROM wait states.
 // A fault in steps 2 or 3 leaves the LED on for good.
+// BlinkStack.hex beside it is this file built, all 8K, for Xgpro; BringUpRomTests checks they match.
 // Tested by tests/Hopper6502.Integration.Tests/BringUpRomTests.cs.
 program BlinkStack
 {

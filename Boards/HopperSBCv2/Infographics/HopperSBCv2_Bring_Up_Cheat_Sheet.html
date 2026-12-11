@@ -161,12 +161,12 @@
         <tr><th>Chip</th><th>File</th><th>Checksum</th></tr>
         <tr><td>U5 GAL22V10D</td><td><code>GAL\HSBC2_DEC.jed</code></td><td>verify</td></tr>
         <tr><td>U6 GAL22V10D</td><td><code>GAL\HSBC2_STB.jed</code></td><td>verify</td></tr>
-        <tr><td>Blink</td><td><code>BringUp\Blink.asm</code></td><td class="mono">001FCB2E</td></tr>
-        <tr><td>BlinkStack</td><td><code>BringUp\BlinkStack.asm</code></td><td class="mono">001F9114</td></tr>
-        <tr><td>Echo</td><td><code>BringUp\Echo.asm</code></td><td class="mono">001FA106</td></tr>
+        <tr><td>Blink</td><td><code>BringUp\Blink.hex</code></td><td class="mono">001FCB2E</td></tr>
+        <tr><td>BlinkStack</td><td><code>BringUp\BlinkStack.hex</code></td><td class="mono">001F9114</td></tr>
+        <tr><td>Echo</td><td><code>BringUp\Echo.hex</code></td><td class="mono">001FA106</td></tr>
         <tr><td>BIOS 8 / 14 MHz</td><td><code>BIOS.bin</code> (IDE, F7)</td><td>1FFC: <code>00 E0</code></td></tr>
       </table>
-      <div class="note">All built in the IDE: Debug &rarr; Board &rarr; <b>SBC v2</b>; Debug &rarr; Clock (v2) for the BIOS; Build &rarr; <b>Save .bin on Build</b>; F7. Never commit the .bin files.</div>
+      <div class="note">The bring-up ROMs are ready-made .hex. The BIOS in the IDE: Debug &rarr; Board &rarr; <b>SBC v2</b>; Debug &rarr; Clock (v2); Build &rarr; <b>Save .bin on Build</b>; F7. Never commit BIOS.bin.</div>
     </div>
   </div>
 

@@ -2,6 +2,7 @@
 // Sets up the TL16C550C (115200 baud from the 1.8432 MHz crystal, 8N1, FIFOs, automatic RTS/CTS),
 // prints a banner, then sends back every key it receives (Enter as a new line) and flips the user
 // LED (D2, PA0) on each one.
+// Echo.hex beside it is this file built, all 8K, for Xgpro; BringUpRomTests checks they match.
 // Tested by tests/Hopper6502.Integration.Tests/BringUpRomTests.cs.
 program Echo
 {

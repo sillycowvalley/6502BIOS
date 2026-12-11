@@ -81,6 +81,32 @@ public class BringUpRomTests
     }
 
     /// <summary>D2's half period (on, or off): 494 ms at 8 MHz with J1 open, a quarter of it with SW3 held.</summary>
+    /// <summary>
+    /// The Intel HEX files beside the sources (Boards/HopperSBCv2/BringUp/*.hex, all 8K) are what
+    /// the sources build: they are what Xgpro loads, with no IDE needed.
+    /// </summary>
+    [Theory]
+    [InlineData("Blink")]
+    [InlineData("BlinkStack")]
+    [InlineData("Echo")]
+    public void TheHexFilesAreWhatTheSourcesBuild(string name)
+    {
+        var image = new byte[0x2000];
+        bool[] seen = new bool[0x2000];
+        foreach (string line in File.ReadAllLines(Path.Combine(Board.Root, "Boards", "HopperSBCv2", "BringUp", name + ".hex")))
+        {
+            if (line.Length < 11 || line[0] != ':' || line.Substring(7, 2) != "00") continue;
+            int count = Convert.ToInt32(line.Substring(1, 2), 16), address = Convert.ToInt32(line.Substring(3, 4), 16);
+            for (int i = 0; i < count; i++)
+            {
+                image[address + i - 0xE000] = Convert.ToByte(line.Substring(9 + 2 * i, 2), 16);
+                seen[address + i - 0xE000] = true;
+            }
+        }
+        Assert.All(seen, Assert.True);
+        Assert.Equal(Build(name, 8_000_000).Image, image);
+    }
+
     [Theory]
     [InlineData(8_000_000, false, 3_950_727)]
     [InlineData(8_000_000, true, 5_267_632)]
