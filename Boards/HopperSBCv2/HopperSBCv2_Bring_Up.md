@@ -761,7 +761,7 @@ stop at the first check that fails.
 | H8 pin 33 (RDY) | about 3 to 4 V (a meter's average: RDY pulses) | 0 V: U6 (STB) not programmed, or U5 and U6 swapped; 5.0 V: U5 (DEC) not programmed |
 | H8 pins 16, 17, 18 (A13, A14, A15) | 5.0 V each: the CPU never leaves `0xE000`-`0xFFFF` | the ROM turned round, or not Blink (its checksum); U1 in backwards |
 | H8 pin 37 (`/SLOW`) | under 1 V: nearly every cycle is a ROM read | 5.0 V: U5 (DEC) not fitted or not programmed |
-| H3 pin 1 (PA0) | flips between 0 and 5.0 V with the blink | always 5.0 V: U7 not selected (`/VIACS`, U6 pin 15), or U7 in backwards |
+| H3 pin 2 (PA0) | flips between 0 and 5.0 V with the blink | always 5.0 V: U7 not selected (`/VIACS`, U6 pin 15), or U7 in backwards |
 
 **2. PHI2 on the scope.**
 
