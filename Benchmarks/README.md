@@ -57,11 +57,14 @@ to the count. Built on the board and run there (14 MHz, cycles from the Enter to
 
 | | Assembly | C | VM |
 |---|---:|---:|---:|
-| Seconds at 14 MHz | 0.83 | 10.81 | 12.04 |
-| Cycles | 11,638,763 | 151,309,711 | 168,502,251 |
-| Slower than assembly by | 1 x | 13 x | 14 x |
+| Seconds at 14 MHz | 0.83 | 10.81 | 8.39 |
+| Cycles | 11,638,763 | 151,309,711 | 117,415,609 |
+| Slower than assembly by | 1 x | 13 x | 10 x |
 
 The assembly figure is the board's own `asm` build, which has no optimiser (0.76 s from the IDE).
+All three run Gilbreath's algorithm. The C is his listing, with indexes. The assembly and the VM
+keep addresses (`&flags[i]`, `&flags[k]`) and test each loop at its bottom; the VM version uses
+`ADDLW` (`k += prime`) and the compare-and-branch `BLEWR` and `BGTWF`.
 
 **Blink**: the LED on pin 0 (PA0), one second on and one off, until a key, Ctrl+C or the NMI
 button (the BIOS's `SerialIsAvailable` is true for a break too); then it takes the key and prints

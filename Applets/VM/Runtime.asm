@@ -1284,7 +1284,51 @@ PUSHD2:
             TAX
             JMP [opCodeJumps, X]
             
-BNZR:       
+BLEWR:
+            // Pop TOP and NEXT (words); branch backward if NEXT <= TOP (unsigned)
+            // TOP:  SP+1=TOP1(MSB), SP+2=TOP0(LSB)
+            // NEXT: SP+3=NEXT1(MSB), SP+4=NEXT0(LSB)
+            TSX
+            LDA 0x0102, X     // TOP - NEXT: C set if TOP >= NEXT
+            CMP 0x0104, X
+            LDA 0x0101, X
+            SBC 0x0103, X
+            INX INX INX INX TXS
+            if (C)
+            {
+                TYA               // Branch backward by the offset
+                SBC [codePage], Y // C is set
+                TAY
+            }
+            INY
+
+            LDA [codePage], Y
+            INY
+            TAX
+            JMP [opCodeJumps, X]
+
+BGTWF:
+            // Pop TOP and NEXT (words); branch forward if NEXT > TOP (unsigned)
+            TSX
+            LDA 0x0102, X     // TOP - NEXT: C clear if TOP < NEXT
+            CMP 0x0104, X
+            LDA 0x0101, X
+            SBC 0x0103, X
+            INX INX INX INX TXS
+            if (NC)
+            {
+                TYA               // Branch forward by the offset
+                ADC [codePage], Y // C is clear
+                TAY
+            }
+            INY
+
+            LDA [codePage], Y
+            INY
+            TAX
+            JMP [opCodeJumps, X]
+
+BNZR:
             PLX                   // pop the boolean
             if (NZ)
             {
@@ -1535,6 +1579,29 @@ POPZQ:
             TAX
             JMP [opCodeJumps, X]            
           
+ADDLW:
+            // Pop a word and add it to the local word at BP+offset
+            CLC
+            LDA BP            // BP + offset (LSB address)
+            ADC [codePage], Y // byte offset
+            INY
+            TAX
+            PLA               // MSB
+            STA operandH
+            PLA               // LSB
+            CLC
+            ADC 0x0100, X
+            STA 0x0100, X
+            DEX               // BP + offset - 1 (MSB address)
+            LDA operandH
+            ADC 0x0100, X
+            STA 0x0100, X
+
+            LDA [codePage], Y
+            INY
+            TAX
+            JMP [opCodeJumps, X]
+
 INCLW:
             CLC
             LDA BP            // BP + offset (LSB address)
