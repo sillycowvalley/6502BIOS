@@ -31,7 +31,7 @@ public class BootTests
         Assert.StartsWith("\x1b[2J\x1b[H", text);
         Assert.Contains("SYSTEM READY\n", text);
         Assert.Contains("MEMORY 54526 BYTES FREE\n", text);   // 0x0B00-0xDFFF, one 2-byte header
-        Assert.Contains("DISK 33414144 BYTES FREE\n", text);  // 65262 data sectors of 512 bytes
+        Assert.Contains("DISK 33389568 BYTES FREE\n", text);  // 65214 data sectors of 512 bytes
         Assert.EndsWith("> ", text);
         Assert.False(m.Sbc.RomEnabled);                       // running from the RAM copy
     }
@@ -51,7 +51,7 @@ public class BootTests
     {
         var m = new BiosMachine(clockHz: 8_000_000, boot: false);
         string text = m.Boot();
-        Assert.Contains("DISK 33414144 BYTES FREE\n", text);
+        Assert.Contains("DISK 33389568 BYTES FREE\n", text);
     }
 
     [Fact]

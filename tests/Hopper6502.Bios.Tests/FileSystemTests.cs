@@ -96,21 +96,23 @@ public class FileSystemTests
     }
 
     [Fact]
-    public void DirectoryHolds256Files()
+    public void DirectoryHolds1024Entries()
     {
+        // /BIN, SYSTEST.COM and 1022 more files fill the 1024 entries
         var m = WithSysTest(d =>
         {
-            for (int i = 1; i < 256; i++) d.Write($"F{i}.TXT", new byte[] { (byte)i }, false);
+            for (int i = 1; i <= 1022; i++) d.Write($"F{i}.TXT", new byte[] { (byte)i }, false);
         });
-        Assert.Equal(" BAD 5F\nDIRECTORY FULL\n", Run(m, "SYSTEST FILL F999.TXT 1"));
-        Assert.Equal(256, m.Disk.Files().Count);
+        Assert.Equal(1024, m.Disk.DirEnd);
+        Assert.Equal(" BAD 5F\nDIRECTORY FULL\n", Run(m, "SYSTEST FILL F9999.TXT 1"));
+        Assert.Equal(1023, m.Disk.Files().Count);
         Assert.Equal("W1\n", Run(m, "SYSTEST FILL F200.TXT 3"));       // replacing still works
         Assert.Equal(768, m.Disk.Read("F200.TXT").Length);
         Assert.Equal("", Run(m, "DEL F3.TXT"));
-        Assert.Equal("W1\n", Run(m, "SYSTEST FILL F999.TXT 1"));
-        Assert.Equal(256, m.Disk.Files().Count);
+        Assert.Equal("W1\n", Run(m, "SYSTEST FILL F9999.TXT 1"));     // the freed entry
+        Assert.Equal(1023, m.Disk.Files().Count);
+        Assert.Equal(4, m.Disk.Files().Single(f => f.Name == "F9999.TXT").Entry);   // F3.TXT's entry
         m.Disk.Check();
-        Assert.Contains("F255.TXT      1\n", Run(m, "DIR"));
     }
 
     [Fact]

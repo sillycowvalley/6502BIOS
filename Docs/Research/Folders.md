@@ -1,7 +1,12 @@
 # Folders and /bin (v2)
 
 A design for folders on the v2 board's CompactFlash card, with Ken's Unix-style commands as
-applets in `/bin`. Nothing here is built yet.
+applets in `/bin`.
+
+**Built:** the disk (HF4), paths, the current folder, the folder system calls, `CD`, `/BIN` from
+FORMAT and the shell's search of `/BIN` ([FileSystem.md](../FileSystem.md), [API.md](../API.md)).
+Names are still upper case, programs still end in `.COM`, `DIR` and `DEL` are still in the ROM, and
+the prompt is still `> `: the rest of this page is not built yet.
 
 Ken is the V6-style Unix in the TTLSim repository. His manual pages are in
 `Ida/Samples/stage_g_disk/usr/man/man1`.
@@ -19,6 +24,7 @@ Ken is the V6-style Unix in the TTLSim repository. His manual pages are in
 | Prompt | The current folder, then `$`, as Ken's: `/ $`, `/bin $` |
 | Line editor | Accepts `/` and `-` too |
 | Stays in ROM | `format` and `hex` (and the shell's built-ins below) |
+| Floats | Out of the ROM, into `Applets/System/Float.asm` (no applet but SYSTEST used them): this made room for folders |
 
 ## 1. ROM today (v2)
 
@@ -118,7 +124,7 @@ A new signature, `HF4`. `FORMAT` writes it and makes `/bin`.
 | `mkdir name...` | Makes folders | No `-p` |
 | `rmdir dir...` | Removes empty folders | Same |
 | `rm name...` | Removes files and empty folders | No `-f` (no permissions), no `-r` at first |
-| `mv from to` | Renames, or moves into a folder | One `from`. Folders may move (Ken refuses); not into themselves |
+| `mv from to` | Renames a file, or moves it into a folder | One `from`. Folders are not moved or renamed, as in Ken's |
 | `cp src dst` | Copies a file, keeping its flags | One `src` |
 | `cat name...` | Prints files | No standard input (no pipes) |
 | `df` | Free disk space | Same idea |
@@ -136,11 +142,12 @@ No wildcards: Ken's shell expands them (`/etc/glob`); ours does not.
 | `FileDir` | Replaced by `FileEntry`: `A`/`ACC` = entry number in; name, flags, parent, size out. `ls` does the printing | 45 |
 | `DirChange` (new) | `STR` = path: sets the current folder | 30 |
 | `DirName` (new) | Writes the current folder's path into a buffer (`pwd`, the prompt) | 50 |
-| `FileRename` (new) | `STR` = from, `IDX` = to: new name and parent (`mv`) | 60 |
+| `FileRename` (new) | `STR` = from, `IDX` = to: new name and parent (`mv`); files only | 60 |
 | Shell | `/bin` search, `cd`, prompt, `/` and `-`, case-sensitive names | 70 |
 | **Total** | | **about 395** |
 
-These are estimates. After: 618 + 137 freed - 395 = about **360 bytes free** on v2.
+Measured: the file system grew from 2,206 to 3,133 bytes, more than these estimates. With the
+floats out of the ROM the v2 BIOS is 7,496 bytes, **690 bytes free**, with `DIR` and `DEL` still in.
 
 ## 6. Work this needs
 

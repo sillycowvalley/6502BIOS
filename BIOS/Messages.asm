@@ -20,25 +20,30 @@ unit Messages
     const string filenameTooLong   = "FILENAME TOO LONG";
     const string illegalFilename   = "ILLEGAL FILENAME";
     const string directoryFull     = "DIRECTORY FULL";
-    const string diskFull        = "DISK FULL";
-    const string diskError       = "DISK ERROR";
+    const string diskFull          = "DISK FULL";
+    const string diskError         = "DISK ERROR";
     const string outOfMemory       = "OUT OF MEMORY";
     const string heapCorrupt       = "HEAP CORRUPT";
     const string divisionByZero    = "DIVISION BY ZERO";
     const string numericOverflow   = "NUMERIC OVERFLOW";
-    const byte errorCount          = 12;
+    const string directoryNotEmpty = "DIRECTORY NOT EMPTY";
+    const string isADirectory      = "IS A DIRECTORY";
+    const string fileExists        = "FILE EXISTS";
+    const byte errorCount          = 15;
 
     const byte[] errorCodes = {
         ErrorID.InvalidSystemCall, ErrorID.FileNotFound, ErrorID.FilenameExpected,
         ErrorID.FilenameTooLong, ErrorID.IllegalFilename, ErrorID.DirectoryFull,
         ErrorID.EEPROMFull, ErrorID.EEPROMError, ErrorID.OutOfMemory,
-        ErrorID.HeapCorrupt, ErrorID.DivisionByZero, ErrorID.NumericOverflow
+        ErrorID.HeapCorrupt, ErrorID.DivisionByZero, ErrorID.NumericOverflow,
+        ErrorID.DirectoryNotEmpty, ErrorID.IsADirectory, ErrorID.FileExists
     };
     const uint[] errorTexts = {
         invalidSystemCall, fileNotFound, filenameExpected,
         filenameTooLong, illegalFilename, directoryFull,
         diskFull, diskError, outOfMemory,
-        heapCorrupt, divisionByZero, numericOverflow
+        heapCorrupt, divisionByZero, numericOverflow,
+        directoryNotEmpty, isADirectory, fileExists
     };
 
     // A = message address low, Y = high

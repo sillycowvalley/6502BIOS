@@ -203,8 +203,8 @@ program is installed, not run.
 **Tools → Board Files…** lists the files on the card (v2) or flash (v3) without typing `DIR`: the running board's,
 or the image file's when the board is stopped, refreshed every second. **Copy to Board…** does the
 same as Copy File to Board; **Save to PC…** saves the selected file on this PC (to look at what
-CC, VASM or Capture wrote, say). It reads the BIOS's file system (signature `HF2` on the v2 card,
-`HF3` in the v3 flash).
+CC, VASM or Capture wrote, say). It reads the BIOS's file system (signature `HF4` on the v2 card, listing files in folders by their
+path, `BIN/LS.COM`; `HF3` in the v3 flash).
 
 ### Using the applets
 

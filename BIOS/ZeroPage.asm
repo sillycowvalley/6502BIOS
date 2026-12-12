@@ -43,6 +43,9 @@ unit Slots
         EEPROMError       = 0x16,
         FlashError        = 0x17,   // v3: a flash byte or sector did not read back as written or erased
         TransferFailed    = 0x18,   // v3: an XMODEM transfer was cancelled or gave up
+        DirectoryNotEmpty = 0x19,   // FileDelete of a folder that holds entries (or is the current folder)
+        IsADirectory      = 0x1A,   // FileStartSave over a folder
+        FileExists        = 0x1B,   // FileRename to a path that is taken
         OutOfMemory       = 0x20,
         HeapCorrupt       = 0x21,
         DivisionByZero    = 0x30,

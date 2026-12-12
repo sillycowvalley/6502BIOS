@@ -21,7 +21,6 @@ program BIOS
     uses "Print"
     uses "Time"
     uses "Long"
-    uses "Float"
     uses "GPIO"
     uses "Heap"
     uses "CompactFlash"
@@ -63,39 +62,6 @@ program BIOS
         SMB0 ZP.FLAGS                   // Flag.Break
     }
 
-    // first page above RAM: 0xE0 (56K), 0xC0 (48K) or 0x80 (32K)
-    probeRam()
-    {
-        LDA #0xE0
-        STA Slots.RamTop
-        LDX #0xC0
-        isRam();
-        if (C) { return; }
-        LDA #0xC0
-        STA Slots.RamTop
-        LDX #0x80
-        isRam();
-        if (C) { return; }
-        LDA #0x80
-        STA Slots.RamTop
-    }
-
-    // X = page. Out: C set if its first byte holds what is written to it.
-    isRam()
-    {
-        STZ ZP.IDYL
-        STX ZP.IDYH
-        LDA #0x55
-        STA [ZP.IDY]
-        CMP [ZP.IDY]
-        if (NZ) { CLC return; }
-        LDA #0xAA
-        STA [ZP.IDY]
-        CMP [ZP.IDY]
-        if (NZ) { CLC return; }
-        SEC
-    }
-
     // v2: copies the ROM (0xE000-0xFFFF) into the RAM under it, then switches the ROM off
     // with VIA PB7. Reads come from the ROM and writes go to the RAM until then; afterwards
     // the identical RAM copy runs and the board makes it read-only.
@@ -135,7 +101,8 @@ program BIOS
         STA ZP.DDRB
         Serial.Initialize();
         Time.Initialize();
-        probeRam();
+        LDA #0xE0                       // the first page above RAM: the BIOS's copy is above it
+        STA Slots.RamTop
         LDA #(Address.UserMemory / 256)
         STA ZP.HEAPSTART
         Heap.Initialize();

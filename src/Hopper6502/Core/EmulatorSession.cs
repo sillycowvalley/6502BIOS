@@ -126,7 +126,7 @@ public sealed class EmulatorSession : IDisposable
 
     /// <summary>
     /// True when the board's disk holds no BIOS file system yet, so an upload formats it first: on v2
-    /// a card without the 'HF2' signature, on v3 an unformatted flash.
+    /// a card without the 'HF4' signature, on v3 an unformatted flash.
     /// </summary>
     public bool DiskNeedsFormat
     {
@@ -134,7 +134,7 @@ public sealed class EmulatorSession : IDisposable
         {
             lock (gate)
             {
-                if (board is HopperSbcV2 v2) return !(v2.Card.Image[0] == 'H' && v2.Card.Image[1] == 'F' && v2.Card.Image[2] == '2');
+                if (board is HopperSbcV2 v2) return !(v2.Card.Image[0] == 'H' && v2.Card.Image[1] == 'F' && v2.Card.Image[2] == '4');
                 return board is HopperSbcV3 v3 && !new Hf3Volume(v3.Flash.Data).IsFormatted;
             }
         }

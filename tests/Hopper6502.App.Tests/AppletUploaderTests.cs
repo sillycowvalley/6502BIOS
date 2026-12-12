@@ -172,8 +172,7 @@ public class CopyToBoardTests
         Assert.Contains("SAVED 0x012C BYTES", board.Uploader.ResultText);
 
         board.Session.Send("DIR\r");
-        board.RunUntil(() => board.Terminal.ScreenText().Contains("BYTES FREE"));
-        Assert.Matches(@"DATA\.BIN\s+300\b", board.Terminal.ScreenText());
+        board.RunUntil(() => System.Text.RegularExpressions.Regex.IsMatch(board.Terminal.ScreenText(), @"DATA\.BIN\s+300\b"));
 
         byte[] card = board.Session.CardSnapshot(400);
         Assert.True(Contains(card, content), "the file's bytes are on the card");

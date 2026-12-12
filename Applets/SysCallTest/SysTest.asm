@@ -20,6 +20,13 @@ program SysTest
     // SYSTEST LOAD name  : FileSize and FileLoad (v2 board): prints size, bytes loaded, 16-bit sum
     // SYSTEST FLOAT      : for each pair of floats in FLOATS.DAT prints
     //                      ADD SUB MUL DIV TOLONG(first) LT EQ
+    // Folders (v2): each prints C as 1 or 0 at the end of its line
+    // SYSTEST DMK path   : makes a folder (FileStartSave, FileEndSave with the folder flag)
+    // SYSTEST DCD path   : DirChange
+    // SYSTEST DPW [n]    : DirName into a buffer of n bytes (default 64): prints the path
+    // SYSTEST DRN a b    : FileRename
+    // SYSTEST DLS [path] : FileEntry for each entry of the folder (default the current one):
+    //                      prints "number name length flags"
 
     #define CPU_65C02
 
@@ -56,9 +63,12 @@ program SysTest
     const byte errors   = slots + 20;
     const byte temp     = slots + 21;
 
-    // heap stress slots: 16 entries of pointer (2), size (2), fill (1); also file buffers
+    // heap stress slots: 16 entries of pointer (2), size (2), fill (1); the float pair
     // (0x0400 is in the reserved extended stack pages, which the BIOS does not use)
     const uint table    = 0x0400;
+    // the C file calls' buffers: user RAM well above the program (FRead fills 1000 bytes at
+    // fileBuffer + 0x100), not the BIOS's RAM at 0x0500-0x0AFF
+    const uint fileBuffer = 0xD000;
 
     // operand pairs for MATH: NEXT then TOP, LSB first
     const byte[] pairs = {
@@ -101,6 +111,7 @@ program SysTest
     const string nameFloats = "FLOATS.DAT";
     const string nameMix    = "MIX.DAT";
     const string nameSys    = "SYSTEST.COM";
+    const string nameEmptyPath = "";
     const string msgOk      = " OK";
     const string msgBad     = " BAD ";
 
@@ -114,13 +125,13 @@ program SysTest
     callX()  { JMP [ZP.BIOSDISPATCH] }
 
     // ---- float call wrappers (the comparisons beyond LT and EQ come from System/Float) ----
-    fadd()    { LDX # SysCall.FloatAdd    JMP [ZP.BIOSDISPATCH] }
-    fsub()    { LDX # SysCall.FloatSub    JMP [ZP.BIOSDISPATCH] }
-    fmul()    { LDX # SysCall.FloatMul    JMP [ZP.BIOSDISPATCH] }
-    fdiv()    { LDX # SysCall.FloatDiv    JMP [ZP.BIOSDISPATCH] }
-    ftolong() { LDX # SysCall.FloatToLong JMP [ZP.BIOSDISPATCH] }
-    flt()     { LDX # SysCall.FloatLT     JMP [ZP.BIOSDISPATCH] }
-    feq()     { LDX # SysCall.FloatEQ     JMP [ZP.BIOSDISPATCH] }
+    fadd() { PHY Float.Add(); PLY }
+    fsub() { PHY Float.Sub(); PLY }
+    fmul() { PHY Float.Mul(); PLY }
+    fdiv() { PHY Float.Div(); PLY }
+    ftolong() { PHY Float.ToLong(); PLY }
+    flt() { PHY Float.LT(); PLY }
+    feq() { PHY Float.EQ(); PLY }
 
     // ---- helpers ----
     printAY()
@@ -792,12 +803,12 @@ program SysTest
             CMP #('Z' + 1)
             if (Z) { break; }
         }
-        // source: 0x0400.. with i & 0xFF
+        // source: fileBuffer.. with i & 0xFF
         LDX #0
         loop
         {
             TXA
-            STA table, X
+            STA fileBuffer, X
             INX
             if (Z) { break; }
         }
@@ -806,9 +817,9 @@ program SysTest
         loop
         {
             fileOne();
-            LDA #(table % 256)
+            LDA #(fileBuffer % 256)
             STA ZP.IDXL
-            LDA #(table / 256)
+            LDA #(fileBuffer / 256)
             STA ZP.IDXH
             LDA #125                    // 2 elements of 125 bytes
             STA ZP.IDYL
@@ -859,11 +870,11 @@ program SysTest
             CMP #('Z' + 1)
             if (Z) { break; }
         }
-        // fread 1000 bytes (asking for 1200) into 0x0400 + 0x100
+        // fread 1000 bytes (asking for 1200) into fileBuffer + 0x100
         fileOne();
-        LDA #((table + 256) % 256)
+        LDA #((fileBuffer + 256) % 256)
         STA ZP.IDXL
-        LDA #((table + 256) / 256)
+        LDA #((fileBuffer + 256) / 256)
         STA ZP.IDXH
         LDA #1
         STA ZP.IDYL
@@ -884,7 +895,7 @@ program SysTest
         loop
         {
             TXA
-            CMP table + 256, X
+            CMP fileBuffer + 256, X
             if (NZ) { LDA #72 bad(); break; }
             INX
             CPX #250
@@ -1259,7 +1270,7 @@ program SysTest
     {
         STZ errors
         STZ ZP.LastError
-        LDX #0x3C                   // the first ID after every board's calls (v3: FlashErase, FlashWrite)
+        LDX #0x40                   // the first ID after every board's calls (v2: the folder calls)
         callX();
         if (C) { LDA #100 bad(); }
         LDA ZP.LastError
@@ -1403,6 +1414,158 @@ program SysTest
         Print.NewLine();
     }
 
+    // ---- folders (v2) ----
+    dirChange() { LDX # SysCall.DirChange JMP [ZP.BIOSDISPATCH] }
+    dirName()   { LDX # SysCall.DirName   JMP [ZP.BIOSDISPATCH] }
+    fileRename(){ LDX # SysCall.FileRename JMP [ZP.BIOSDISPATCH] }
+    fileEntry() { LDX # SysCall.FileEntry JMP [ZP.BIOSDISPATCH] }
+
+    // A = argument index. Out: A = its decimal value (0-255), or 64 if there is none.
+    decimalArg()
+    {
+        Args.GetArg();
+        if (NC) { LDA #64 return; }
+        LDY #0
+        STZ countL
+        loop
+        {
+            LDA [ZP.STR], Y
+            if (Z) { break; }
+            SEC
+            SBC #'0'
+            STA temp
+            LDA countL
+            ASL A
+            ASL A
+            CLC
+            ADC countL
+            ASL A
+            CLC
+            ADC temp
+            STA countL
+            INY
+        }
+        LDA countL
+    }
+
+    folders()
+    {
+        LDA #1
+        Args.GetArg();
+        LDY #1
+        LDA [ZP.STR], Y
+        PHA
+        LDA #2
+        Args.GetArg();              // STR = the path (C clear: none)
+        PLA
+        switch (A)
+        {
+            case 'M':
+            {
+                File.StartSave();
+                if (C)
+                {
+                    LDA #0x40       // a folder
+                    File.EndSave();
+                }
+            }
+            case 'C':
+            {
+                dirChange();
+            }
+            case 'P':
+            {
+                LDA #2
+                decimalArg();
+                PHA
+                LDA #(fileBuffer % 256)
+                STA ZP.IDXL
+                LDA #(fileBuffer / 256)
+                STA ZP.IDXH
+                PLA
+                dirName();
+                PHP
+                LDA #(fileBuffer % 256)
+                STA ZP.STRL
+                LDA #(fileBuffer / 256)
+                STA ZP.STRH
+                Print.String();
+                Print.Space();
+                PLP
+            }
+            case 'R':
+            {
+                LDA ZP.STRL
+                PHA
+                LDA ZP.STRH
+                PHA
+                LDA #3
+                Args.GetArg();
+                LDA ZP.STRL
+                STA ZP.IDXL
+                LDA ZP.STRH
+                STA ZP.IDXH
+                PLA
+                STA ZP.STRH
+                PLA
+                STA ZP.STRL
+                fileRename();
+            }
+            case 'L':
+            {
+                if (NC)             // no path: the current folder ("")
+                {
+                    LDA #(nameEmptyPath % 256)
+                    STA ZP.STRL
+                    LDA #(nameEmptyPath / 256)
+                    STA ZP.STRH
+                }
+                LDA ZP.STRL
+                STA ptrL            // the path, for each call
+                LDA ZP.STRH
+                STA ptrH
+                STZ countL          // the entry to start at
+                STZ countH
+                loop
+                {
+                    LDA ptrL
+                    STA ZP.STRL
+                    LDA ptrH
+                    STA ZP.STRH
+                    LDA countL
+                    STA ZP.ACCL
+                    LDA countH
+                    STA ZP.ACCH
+                    fileEntry();
+                    if (NC) { break; }
+                    STA index       // the flags
+                    LDA ZP.ACCL
+                    STA countL
+                    LDA ZP.ACCH
+                    STA countH
+                    Print.Hex();
+                    LDA countL
+                    Print.Hex();
+                    Print.Space();
+                    Print.String();
+                    Print.Space();
+                    Long.Print();
+                    Print.Space();
+                    LDA index
+                    Print.Hex();
+                    Print.NewLine();
+                    INC countL
+                    if (Z) { INC countH }
+                }
+                LDA ZP.LastError
+                CMP #1              // C set if an error stopped it
+                if (C) { CLC } else { SEC }
+            }
+        }
+        printC();
+        Print.NewLine();
+    }
+
     Hopper()
     {
         Args.Count();
@@ -1433,6 +1596,7 @@ program SysTest
             case 'L': { loadTest(); }
             case 'R': { regs(); }
             case 'F': { INY LDA [ZP.STR], Y CMP #'I' if (Z) { fill(); } else { floatTest(); } }
+            case 'D': { folders(); }
             default:  { showArgs(); }
         }
     }

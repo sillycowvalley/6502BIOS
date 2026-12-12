@@ -64,8 +64,8 @@ public class HexTests
     [Fact]
     public void UploadThatFillsTheDiskIsDiscarded()
     {
-        var m = new BiosMachine(boot: false, cardSectors: 300);
-        m.Disk.Write("PAD.DAT", new byte[(300 - 273 - 2) * 512], false);   // 2 sectors free
+        var m = new BiosMachine(boot: false, cardSectors: 400);
+        m.Disk.Write("PAD.DAT", new byte[(400 - CfDisk.FirstData - 2) * 512], false);   // 2 sectors free
         m.Boot();
         string text = m.UploadHex("SYSTEST", Builds.Applet("SysCallTest/SysTest.asm").ToIntelHex());
         Assert.EndsWith("\nDISK FULL\n", text);
@@ -102,7 +102,7 @@ public class HexTests
     {
         var m = new BiosMachine();
         Assert.Equal("FILENAME EXPECTED\n", m.Command("HEX"));
-        Assert.Equal("FILENAME TOO LONG\n", m.Command("HEX ABCDEFGHIJ"));
+        Assert.Equal("FILENAME TOO LONG\n", m.Command("HEX ABCDEFGHIJKLM"));   // ABCDEFGHIJKLM.COM: 17 characters
     }
 
     [Fact]

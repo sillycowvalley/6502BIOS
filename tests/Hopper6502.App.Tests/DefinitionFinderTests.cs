@@ -45,10 +45,10 @@ public class DefinitionFinderTests
     public void BareNamesFindTheirMethodInTheCurrentFile()
     {
         var files = DefinitionFinder.Closure(TestPaths.Bios, Read);
-        var found = DefinitionFinder.Find("probeRam", TestPaths.Bios, files, Read);
+        var found = DefinitionFinder.Find("copyRom", TestPaths.Bios, files, Read);
         Assert.NotNull(found);
         Assert.Equal(TestPaths.Bios, found!.Path);
-        Assert.Matches(@"^\s*probeRam\(\)", File.ReadAllLines(TestPaths.Bios)[found.Line - 1]);
+        Assert.Matches(@"^\s*copyRom\(\)", File.ReadAllLines(TestPaths.Bios)[found.Line - 1]);
         Assert.Null(DefinitionFinder.Find("NoSuchThingAnywhere", TestPaths.Bios, files, Read));
     }
 }

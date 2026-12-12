@@ -6,7 +6,10 @@ namespace Hopper6502.Bios.Tests;
 /// <summary>The shell on the v2 board: DIR, DEL, MEM, FORMAT and program loading through FileLoad.</summary>
 public class ShellTests
 {
-    private const long Free = 65262L * 512;
+    private const long Free = (65535L - CfDisk.FirstData) * 512;
+
+    /// <summary>The folder FORMAT makes, as DIR lists it.</summary>
+    private const string Bin = "BIN/             0\n";
     private readonly ITestOutputHelper log;
 
     public ShellTests(ITestOutputHelper log) { this.log = log; }
@@ -22,7 +25,7 @@ public class ShellTests
     public void DirOnAnEmptyDiskShowsOnlyTheFreeSpace()
     {
         var m = new BiosMachine();
-        Assert.Equal($"{Free} BYTES FREE\n", Run(m, "DIR"));
+        Assert.Equal(Bin + $"{Free} BYTES FREE\n", Run(m, "DIR"));
     }
 
     [Fact]
@@ -34,7 +37,7 @@ public class ShellTests
         m.Disk.Write("E.TXT", Array.Empty<byte>(), false);
         m.Boot();
         long free = Free - (2 + 196) * 512;
-        Assert.Equal("HELLO.COM     700 *\nBIG.TXT       100000\nE.TXT         0\n" + $"{free} BYTES FREE\n", Run(m, "DIR"));
+        Assert.Equal(Bin + "HELLO.COM        700 *\nBIG.TXT          100000\nE.TXT            0\n" + $"{free} BYTES FREE\n", Run(m, "DIR"));
         m.Disk.Check();
     }
 
@@ -78,8 +81,9 @@ public class ShellTests
         m.Type("Y");
         m.WaitFor("> ", 400_000_000);
         Assert.Empty(m.Disk.Files());
+        Assert.Equal(new[] { "/BIN" }, m.Disk.Folders().Select(f => f.Path));
         m.Disk.Check();
-        Assert.Equal($"{Free} BYTES FREE\n", Run(m, "DIR"));
+        Assert.Equal(Bin + $"{Free} BYTES FREE\n", Run(m, "DIR"));
     }
 
     [Fact]
@@ -95,7 +99,7 @@ public class ShellTests
         var disk = m.Disk;
         Assert.Equal(4096, disk.Volume);
         disk.Check();
-        Assert.Equal($"{(4096 - 273) * 512} BYTES FREE\n", Run(m, "DIR"));
+        Assert.Equal(Bin + $"{(4096 - CfDisk.FirstData) * 512} BYTES FREE\n", Run(m, "DIR"));
     }
 
     [Fact]
@@ -159,7 +163,7 @@ public class ShellTests
     {
         var m = new BiosMachine();
         Assert.Equal("FILENAME TOO LONG\n", m.Command("ABCDEFGHIJKLMN"));
-        Assert.Equal("FILENAME TOO LONG\n", m.Command("ABCDEFGHIJ"));    // ABCDEFGHIJ.COM is 14 characters
+        Assert.Equal("FILENAME TOO LONG\n", m.Command("ABCDEFGHIJKL"));  // ABCDEFGHIJKL.COM is 16 characters (15 is the most)
     }
 
     [Fact]

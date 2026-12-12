@@ -8,7 +8,7 @@
 | `0x0100`-`0x01FF` | 256 | 6502 hardware stack |
 | `0x0200`-`0x04FF` | 768 | Reserved (extended stack pages 1-3) |
 | `0x0500`-`0x05FF` | 256 | Serial input ring buffer |
-| `0x0600`-`0x06FF` | 256 | Reserved; `0x0600`-`0x0625` (v3: `0x0600`-`0x0632`) holds the file system's state (the save in progress; v3 also the bank switch, flash transfers and XMODEM) |
+| `0x0600`-`0x06FF` | 256 | Reserved; `0x0600`-`0x0635` (v3: `0x0600`-`0x0632`) holds the file system's state (the save in progress, the current folder; v3 also the bank switch, flash transfers and XMODEM) |
 | `0x0700`-`0x07FF` | 256 | Workspace (below) |
 | `0x0800`-`0x0AFF` | 768 | File system buffers (always reserved, even without a disk) |
 | `0x0B00`-top of RAM | | User program, then heap |
@@ -22,7 +22,7 @@ The heap starts on the first page after the last page loaded.
 | Address | Size | Name | Use |
 |---------|------|------|-----|
 | `0x0700`-`0x073F` | 64 | `LineBuffer` | Command line; arguments separated by nulls |
-| `0x0740`-`0x07BF` | 128 | `HexBuffer` | Intel HEX record data during `HEX` |
+| `0x0740`-`0x07BF` | 128 | `HexBuffer` | Intel HEX record data during `HEX`; the folders on the way up during `DirName` |
 | `0x07C0`-`0x07DF` | 32 | `GeneralBuffer` | Program names built by the shell |
 | `0x07E0`-`0x07EF` | 16 | `NameBuffer` | The current filename, upper case, zero padded |
 | `0x07F0`-`0x07FF` | 16 | | Unused |

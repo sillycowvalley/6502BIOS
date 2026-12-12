@@ -2,19 +2,24 @@ using System.Text;
 
 namespace Hopper6502.Bios.Tests;
 
-/// <summary>A file on the card.</summary>
-public sealed record DiskFile(string Name, int Length, bool Executable, int FirstSector);
+/// <summary>
+/// A file (or folder) on the disk: its name, its path from the root ("/BIN/LS.COM"), length,
+/// executable flag, first sector, and its entry number.
+/// </summary>
+public sealed record DiskFile(string Name, int Length, bool Executable, int FirstSector, string Path = "", bool Folder = false, int Entry = 0);
 
 /// <summary>
-/// The v2 board's CompactFlash file system (Docs/FileSystem.md) read and written directly in the
-/// card's image, to set up and check tests without going through the console.
+/// The v2 board's CompactFlash file system (HF4, Docs/FileSystem.md) read and written directly in
+/// the card's image, to set up and check tests without going through the console. Paths use '/';
+/// a path without one is in the root.
 /// </summary>
 public sealed class CfDisk
 {
     public const int SectorSize = 512;
-    public const int FirstData = 273;
+    public const int FirstData = 321;
     public const int DirSector = 257;
-    public const int Entries = 256;
+    public const int DirSectors = 64;
+    public const int Entries = 1024;
     public const int EndOfChain = 0xFFFF;
 
     private readonly byte[] image;
@@ -45,46 +50,101 @@ public sealed class CfDisk
         set => SetWord(9, value);
     }
 
+    /// <summary>One past the highest directory entry ever used (header bytes 11-12).</summary>
+    public int DirEnd => Word(11);
+
     /// <summary>A sector's allocation table entry.</summary>
     public int Table(int sector) => Word(SectorSize + sector * 2);
 
     public void SetTable(int sector, int value) => SetWord(SectorSize + sector * 2, value);
 
-    /// <summary>Writes an empty file system over the whole card, as FORMAT does.</summary>
+    /// <summary>Writes an empty file system over the whole card with the folder /BIN, as FORMAT does.</summary>
     public void Format()
     {
         int volume = Math.Min(65535, image.Length / SectorSize);
-        Array.Clear(image, 0, (DirSector + 16) * SectorSize);
+        Array.Clear(image, 0, (DirSector + DirSectors) * SectorSize);
         image[0] = (byte)'H';
         image[1] = (byte)'F';
-        image[2] = (byte)'2';
+        image[2] = (byte)'4';
         SetWord(3, volume);
         SetWord(5, volume - FirstData);
         SetWord(7, FirstData);
         SetWord(9, 0);
+        SetWord(11, 0);
         for (int s = 0; s < 65536; s++)
         {
             if (s < FirstData || s >= volume) SetTable(s, EndOfChain);
         }
+        MakeFolder("BIN");
     }
 
     private int EntryAt(int index) => DirSector * SectorSize + index * 32;
 
-    /// <summary>The files in directory order.</summary>
-    public List<DiskFile> Files()
+    private string NameAt(int at)
     {
-        var files = new List<DiskFile>();
+        int nameLength = 0;
+        while (nameLength < 16 && image[at + nameLength] != 0) nameLength++;
+        return Encoding.ASCII.GetString(image, at, nameLength);
+    }
+
+    /// <summary>Every used entry, files and folders, in directory order.</summary>
+    public List<DiskFile> AllEntries()
+    {
+        var all = new List<DiskFile>();
         for (int e = 0; e < Entries; e++)
         {
             int at = EntryAt(e);
             if (image[at] == 0) continue;
-            int nameLength = 0;
-            while (nameLength < 16 && image[at + nameLength] != 0) nameLength++;
-            string name = Encoding.ASCII.GetString(image, at, nameLength);
-            int length = image[at + 19] | image[at + 20] << 8 | image[at + 21] << 16;
-            files.Add(new DiskFile(name, length, (image[at + 16] & 0x80) != 0, Word(at + 17)));
+            int length = image[at + 21] | image[at + 22] << 8 | image[at + 23] << 16;
+            all.Add(new DiskFile(NameAt(at), length, (image[at + 16] & 0x80) != 0, Word(at + 19),
+                PathOf(e), (image[at + 16] & 0x40) != 0, e));
         }
-        return files;
+        return all;
+    }
+
+    /// <summary>An entry's path from the root.</summary>
+    public string PathOf(int entry)
+    {
+        var parts = new List<string>();
+        for (int e = entry, guard = 0; guard < 64; guard++)
+        {
+            int at = EntryAt(e);
+            parts.Insert(0, NameAt(at));
+            int parent = Word(at + 17);
+            if (parent == 0) break;
+            e = parent - 1;
+        }
+        return "/" + string.Join("/", parts);
+    }
+
+    /// <summary>The files (not folders) in the root, in directory order.</summary>
+    public List<DiskFile> Files() => AllEntries().Where(f => !f.Folder && f.Path == "/" + f.Name).ToList();
+
+    /// <summary>Every file (not folder) on the disk, with its path.</summary>
+    public List<DiskFile> AllFiles() => AllEntries().Where(f => !f.Folder).ToList();
+
+    /// <summary>Every folder, with its path.</summary>
+    public List<DiskFile> Folders() => AllEntries().Where(f => f.Folder).ToList();
+
+    /// <summary>The folder number of a path's folder part ("BIN/LS.COM" gives /BIN's), and its last part.</summary>
+    private (int Parent, string Name) Resolve(string path)
+    {
+        var parts = path.Trim('/').Split('/');
+        int parent = 0;
+        for (int i = 0; i < parts.Length - 1; i++)
+        {
+            var folder = AllEntries().Single(f => f.Folder && f.Name == parts[i] && ParentOf(f.Entry) == parent);
+            parent = folder.Entry + 1;
+        }
+        return (parent, parts[^1]);
+    }
+
+    private int ParentOf(int entry) => Word(EntryAt(entry) + 17);
+
+    private DiskFile Find(string path)
+    {
+        var (parent, name) = Resolve(path);
+        return AllEntries().Single(f => f.Name == name && ParentOf(f.Entry) == parent);
     }
 
     /// <summary>Free bytes according to the table (free sectors * 512).</summary>
@@ -96,7 +156,7 @@ public sealed class CfDisk
     /// <summary>A file's contents, following its chain.</summary>
     public byte[] Read(string name)
     {
-        var file = Files().Single(f => f.Name == name);
+        var file = Find(name);
         var bytes = new List<byte>();
         int sector = file.FirstSector;
         int left = file.Length;
@@ -112,10 +172,30 @@ public sealed class CfDisk
         return bytes.ToArray();
     }
 
-    /// <summary>Adds a file (the name must be new). Sectors are taken from the hint upwards, as the BIOS does.</summary>
-    public void Write(string name, byte[] contents, bool executable)
+    /// <summary>Makes a folder (the path must be new; its folders must exist).</summary>
+    public void MakeFolder(string path)
+    {
+        var (parent, name) = Resolve(path);
+        int at = NewEntry();
+        Encoding.ASCII.GetBytes(name).CopyTo(image, at);
+        image[at + 16] = 0x40;
+        SetWord(at + 17, parent);
+    }
+
+    /// <summary>A free entry, cleared, with the directory's end moved past it. Returns its offset.</summary>
+    private int NewEntry()
     {
         int entry = Enumerable.Range(0, Entries).First(e => image[EntryAt(e)] == 0);
+        if (entry >= DirEnd) SetWord(11, entry + 1);
+        int at = EntryAt(entry);
+        Array.Clear(image, at, 32);
+        return at;
+    }
+
+    /// <summary>Adds a file (the path must be new; its folders must exist). Sectors are taken from the hint upwards, as the BIOS does.</summary>
+    public void Write(string name, byte[] contents, bool executable)
+    {
+        var (parent, last) = Resolve(name);
         int first = 0, previous = 0, hint = Hint;
         for (int offset = 0; offset < contents.Length; offset += SectorSize)
         {
@@ -130,14 +210,14 @@ public sealed class CfDisk
             SetWord(5, HeaderFree - 1);
         }
         SetWord(7, hint);
-        int at = EntryAt(entry);
-        Array.Clear(image, at, 32);
-        Encoding.ASCII.GetBytes(name).CopyTo(image, at);
+        int at = NewEntry();
+        Encoding.ASCII.GetBytes(last).CopyTo(image, at);
         image[at + 16] = (byte)(executable ? 0x80 : 0);
-        SetWord(at + 17, first);
-        image[at + 19] = (byte)contents.Length;
-        image[at + 20] = (byte)(contents.Length >> 8);
-        image[at + 21] = (byte)(contents.Length >> 16);
+        SetWord(at + 17, parent);
+        SetWord(at + 19, first);
+        image[at + 21] = (byte)contents.Length;
+        image[at + 22] = (byte)(contents.Length >> 8);
+        image[at + 23] = (byte)(contents.Length >> 16);
     }
 
     /// <summary>
@@ -147,10 +227,18 @@ public sealed class CfDisk
     /// </summary>
     public void Check()
     {
-        if (image[0] != 'H' || image[1] != 'F' || image[2] != '2') throw new InvalidDataException("no signature");
+        if (image[0] != 'H' || image[1] != 'F' || image[2] != '4') throw new InvalidDataException("no signature");
         if (Pending != 0) throw new InvalidDataException($"a save in progress is recorded (sector {Pending})");
         var owner = new Dictionary<int, string>();
-        foreach (var file in Files())
+        foreach (var entry in AllEntries())
+        {
+            if (entry.Entry >= DirEnd) throw new InvalidDataException($"{entry.Path}: entry {entry.Entry} past the directory's end {DirEnd}");
+            int parent = ParentOf(entry.Entry);
+            if (parent != 0 && (parent > Entries || (image[EntryAt(parent - 1) + 16] & 0x40) == 0 || image[EntryAt(parent - 1)] == 0))
+                throw new InvalidDataException($"{entry.Path}: its folder (entry {parent - 1}) is not a folder");
+            if (entry.Folder && (entry.Length != 0 || entry.FirstSector != 0)) throw new InvalidDataException($"{entry.Path}: a folder with data");
+        }
+        foreach (var file in AllFiles())
         {
             int sector = file.FirstSector;
             int sectors = (file.Length + SectorSize - 1) / SectorSize;

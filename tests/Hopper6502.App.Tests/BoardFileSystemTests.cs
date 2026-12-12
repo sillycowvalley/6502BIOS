@@ -68,35 +68,40 @@ public class BoardFileSystemTests
     [Fact]
     public void ReadsTheV2CardFileSystem()
     {
-        // a 400-sector card: header, table (sectors 1-256), directory (257-272), data from 273
-        var card = new byte[400 * 512];
+        // a 500-sector card: header, table (sectors 1-256), directory (257-320), data from 321
+        var card = new byte[500 * 512];
         void Word(int at, int value) { card[at] = (byte)value; card[at + 1] = (byte)(value >> 8); }
         Assert.Equal(FileSystemLayout.None, new BoardFileSystem(card).Layout);
         Assert.True(new BoardFileSystem(card).IsCard);
-        "HF2"u8.ToArray().CopyTo(card, 0);
-        Word(3, 400);
-        Word(5, 400 - 273 - 2);
-        // NOTES.TXT, 600 bytes in sectors 300 then 280
-        int entry = 257 * 512 + 5 * 32;
+        "HF4"u8.ToArray().CopyTo(card, 0);
+        Word(3, 500);
+        Word(5, 500 - 321 - 2);
+        // the folder BIN, entry 0
+        int entry = 257 * 512;
+        "BIN"u8.ToArray().CopyTo(card, entry);
+        card[entry + 16] = 0x40;
+        // NOTES.TXT, 600 bytes in sectors 400 then 380
+        entry = 257 * 512 + 5 * 32;
         "NOTES.TXT"u8.ToArray().CopyTo(card, entry);
-        Word(entry + 17, 300);
-        card[entry + 19] = 600 & 0xFF;
-        card[entry + 20] = 600 >> 8;
-        Word(512 + 300 * 2, 280);
-        Word(512 + 280 * 2, 0xFFFF);
-        for (int i = 0; i < 600; i++) card[(i < 512 ? 300 * 512 + i : 280 * 512 + i - 512)] = (byte)i;
-        // RUN.COM, an empty program
+        Word(entry + 19, 400);
+        card[entry + 21] = 600 & 0xFF;
+        card[entry + 22] = 600 >> 8;
+        Word(512 + 400 * 2, 380);
+        Word(512 + 380 * 2, 0xFFFF);
+        for (int i = 0; i < 600; i++) card[(i < 512 ? 400 * 512 + i : 380 * 512 + i - 512)] = (byte)i;
+        // RUN.COM in /BIN, an empty program
         entry = 257 * 512 + 9 * 32;
         "RUN.COM"u8.ToArray().CopyTo(card, entry);
         card[entry + 16] = 0x80;
+        Word(entry + 17, 1);                                    // in entry 0, the folder BIN
 
         var fs = new BoardFileSystem(card);
-        Assert.Equal(FileSystemLayout.HF2, fs.Layout);
-        Assert.Equal((400 - 275) * 512L, fs.FreeBytes);
-        Assert.Equal(new[] { "NOTES.TXT", "RUN.COM" }, fs.Files.Select(f => f.Name));
+        Assert.Equal(FileSystemLayout.HF4, fs.Layout);
+        Assert.Equal((500 - 323) * 512L, fs.FreeBytes);
+        Assert.Equal(new[] { "NOTES.TXT", "BIN/RUN.COM" }, fs.Files.Select(f => f.Name));
         Assert.True(fs.Files[1].IsExecutable);
         Assert.Equal(Enumerable.Range(0, 600).Select(i => (byte)i), fs.Read("notes.txt"));
-        Assert.Empty(fs.Read("RUN.COM")!);
+        Assert.Empty(fs.Read("BIN/RUN.COM")!);
 
         // the header, table and directory alone list the files
         var metadata = new BoardFileSystem(card[..(BoardFileSystem.CardMetadataSectors * 512)]);

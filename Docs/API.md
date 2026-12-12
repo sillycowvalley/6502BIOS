@@ -53,13 +53,13 @@ calls keep.
 | `0x00` | MemAllocate | `0x13` | PrintHex | `0x26` | PinMode |
 | `0x01` | MemFree | `0x14` | PrintNewLine | `0x27` | PinRead |
 | `0x02` | MemAvailable | `0x15` | PrintSpace | `0x28` | PinWrite |
-| `0x03` | MemMaximum | `0x16` | PrintSpaces | `0x29` | FloatAdd |
-| `0x04` | FileExists | `0x17` | TimeDelay | `0x2A` | FloatSub |
-| `0x05` | FileDelete | `0x18` | TimeMillis | `0x2B` | FloatMul |
-| `0x06` | FileDir | `0x19` | TimeSeconds | `0x2C` | FloatDiv |
-| `0x07` | FileStartSave | `0x1A` | LongAdd | `0x2D` | FloatToLong |
-| `0x08` | FileAppendStream | `0x1B` | LongSub | `0x2E` | FloatLT |
-| `0x09` | FileEndSave | `0x1C` | LongMul | `0x2F` | FloatEQ |
+| `0x03` | MemMaximum | `0x16` | PrintSpaces | `0x29` | (FloatAdd) |
+| `0x04` | FileExists | `0x17` | TimeDelay | `0x2A` | (FloatSub) |
+| `0x05` | FileDelete | `0x18` | TimeMillis | `0x2B` | (FloatMul) |
+| `0x06` | FileDir | `0x19` | TimeSeconds | `0x2C` | (FloatDiv) |
+| `0x07` | FileStartSave | `0x1A` | LongAdd | `0x2D` | (FloatToLong) |
+| `0x08` | FileAppendStream | `0x1B` | LongSub | `0x2E` | (FloatLT) |
+| `0x09` | FileEndSave | `0x1C` | LongMul | `0x2F` | (FloatEQ) |
 | `0x0A` | FileStartLoad | `0x1D` | LongDiv | `0x30` | FOpen |
 | `0x0B` | FileNextStream | `0x1E` | LongMod | `0x31` | FClose |
 | `0x0C` | FileFormat | `0x1F` | LongPrint | `0x32` | FGetC |
@@ -68,14 +68,21 @@ calls keep.
 | `0x0F` | SerialIsAvailable | `0x22` | LongEQ | `0x35` | FWrite |
 | `0x10` | IsBreak | `0x23` | LongNE | `0x36` | ArgCount |
 | `0x11` | PrintString | `0x24` | LongLE | `0x37` | ArgGet |
-| `0x12` | PrintChar | `0x25` | LongGE | `0x38` | FileLoad (v2) |
-| | | | | `0x39` | FileSize (v2) |
-| | | | | `0x3A` | FlashErase (v3) |
-| | | | | `0x3B` | FlashWrite (v3) |
+| `0x12` | PrintChar | `0x25` | LongGE | `0x38` | FileLoad |
+| | | | | `0x39` | FileSize |
+| | | | | `0x3A` | (FlashErase, v3) |
+| | | | | `0x3B` | (FlashWrite, v3) |
+| | | | | `0x3C` | DirChange |
+| | | | | `0x3D` | DirName |
+| | | | | `0x3E` | FileRename |
+| | | | | `0x3F` | FileEntry |
 
-Any other ID returns C clear with `ErrorID.InvalidSystemCall`. FlashErase and FlashWrite exist only
-in the v3 board's BIOS; the v2 BIOS answers them with `InvalidSystemCall`. Every other ID is the
-same on both boards.
+Any other ID returns C clear with `ErrorID.InvalidSystemCall`, and so do the IDs in brackets:
+
+- The float IDs `0x29`-`0x2F` are kept free: the code is in `Applets/System/Float.asm`, which an
+  applet that wants floats uses (it carries the code, about 1.2K). See [Floating point](#floating-point).
+- FlashErase and FlashWrite exist only in the v3 board's BIOS (`BIOS/V3/`).
+- The v3 BIOS has no folder calls (`0x3C`-`0x3F`) and still has the float calls.
 
 ---
 
@@ -113,10 +120,22 @@ multiple of 8 bytes.
 ## File system
 
 Files live in chains of sectors with an allocation table and a directory
-([FileSystem.md](FileSystem.md)): on the v2 board's CompactFlash card (512-byte sectors, a
-32 MB volume); data always moves in pieces of up to 256 bytes through `FileDataBuffer`. Filenames are 1-13 characters, `A`-`Z`, `0`-`9` and `.`;
-lower case is accepted and converted, so names are case-insensitive. One file can be open
-for saving or loading at a time.
+([FileSystem.md](FileSystem.md)) on the v2 board's CompactFlash card (512-byte sectors, a
+32 MB volume); data always moves in pieces of up to 256 bytes through `FileDataBuffer`. One file
+can be open for saving or loading at a time.
+
+**Paths.** Every call that takes a name (`STR`) takes a path:
+
+- `/` separates folders. A path that starts with `/` starts at the root; any other starts at the
+  current folder (the root after reset; `DirChange` changes it).
+- `.` is a folder itself and `..` its parent (the root's parent is the root).
+- Each part is 1-15 characters, `A`-`Z`, `0`-`9` and `.`; lower case is accepted and converted, so
+  names are case-insensitive.
+- A folder is a directory entry with the folder flag and no data. Make one with FileStartSave
+  then FileEndSave with A = `0x40`. FORMAT makes `/BIN`.
+- A part that is too long gives `FilenameTooLong`, a bad character `IllegalFilename`, an empty last
+  part (`"DOCS/"`) `FilenameExpected`, and a folder on the way that is missing (or is a file)
+  `FileNotFound`.
 
 | Name | Value | Used by |
 |------|-------|---------|
@@ -133,17 +152,21 @@ Stream buffers (from `File.asm`):
 
 | ID | Call | In | Out |
 |----|------|----|-----|
-| `0x04` | **FileExists** | `STR` = filename, A = DirWalkAction | C = found |
-| `0x05` | **FileDelete** | `STR` = filename | C = success |
-| `0x06` | **FileDir** | - | Prints the directory and the free space to serial; C = success |
-| `0x07` | **FileStartSave** | `STR` = filename | C = success. Replaces an existing file of the same name. |
+| `0x04` | **FileExists** | `STR` = path, A = DirWalkAction | C = found (`FindFile` finds folders too) |
+| `0x05` | **FileDelete** | `STR` = path | C = success. A folder must be empty and not the current folder (`DirectoryNotEmpty`) |
+| `0x06` | **FileDir** | - | Prints the current folder (a folder's name ends in `/`) and the free space to serial; C = success |
+| `0x07` | **FileStartSave** | `STR` = path | C = success. Replaces an existing file of the same name; a folder of that name gives `IsADirectory` |
 | `0x08` | **FileAppendStream** | `SectorSource` = data, `TransferLength` = bytes | C = success, clear when the disk is full |
-| `0x09` | **FileEndSave** | A = `0x80` executable, `0x00` data | C = success |
-| `0x0A` | **FileStartLoad** | `STR` = filename, A = DirWalkAction | C = success |
+| `0x09` | **FileEndSave** | A = flags: `0x80` executable, `0x20` VM program, `0x40` a folder (save no data), `0x00` data | C = success |
+| `0x0A` | **FileStartLoad** | `STR` = path, A = DirWalkAction | C = success |
 | `0x0B` | **FileNextStream** | - | C = data available; up to 256 bytes in `FileDataBuffer`, count in `TransferLength` |
-| `0x0C` | **FileFormat** | - | Erases every file. C = success |
-| `0x38` | **FileLoad** (v2) | `STR` = filename, `IDX` = where to load, `ACC` = the most bytes that may be loaded, A = DirWalkAction | C = success, `ACC` = bytes loaded |
-| `0x39` | **FileSize** (v2) | `STR` = filename, A = DirWalkAction | C = success, `TOP` = length (32-bit) |
+| `0x0C` | **FileFormat** | - | Erases every file, makes `/BIN`, the root becomes the current folder. C = success. `STR` changed |
+| `0x38` | **FileLoad** | `STR` = path, `IDX` = where to load, `ACC` = the most bytes that may be loaded, A = DirWalkAction | C = success, `ACC` = bytes loaded |
+| `0x39` | **FileSize** | `STR` = path, A = DirWalkAction | C = success, `TOP` = length (32-bit) |
+| `0x3C` | **DirChange** | `STR` = path of a folder | C = success: it is the current folder |
+| `0x3D` | **DirName** | `IDX` = buffer, A = its size (at least 2) | C = success: the current folder's path (`/` for the root, else `/BIN/SUB`), null-terminated. If it does not fit: C clear, `FilenameTooLong`, the buffer holds `?`. Uses `HexBuffer` |
+| `0x3E` | **FileRename** | `STR` = path of a file, `IDX` = its new path | C = success: renamed, or moved to another folder. The new path taken: `FileExists`; a folder: `IsADirectory` (folders are not renamed or moved, as in Ken's `mv`). `STR` changed |
+| `0x3F` | **FileEntry** | `STR` = path of a folder (`""` = the current one), `ACC` = entry number to start at | C = found: `ACC` = its entry number (pass `ACC + 1` for the next), `STR` = its name, `TOP` = its length, A = its flags. C clear when there are no more (`LastError` not set) or on an error |
 | `0x3A` | **FlashErase** (v3) | `TOP` = a flash address (19 bits, `0x00000`-`0x7FFFF`) in the 4K sector | C = success (the sector reads `0xFF`) |
 | `0x3B` | **FlashWrite** (v3) | `TOP` = flash address, `IDX` = source (anywhere: read through the caller's window), `ACC` = bytes | C = success (every byte read back), `TOP` past the last byte |
 
@@ -168,7 +191,7 @@ answer both with `InvalidSystemCall`.
 1. `FileStartLoad`
 2. Call `FileNextStream` until C is clear, consuming all of `FileDataBuffer` each time.
 
-On the v2 board `FileLoad` loads a whole file in one call, straight from the card to `IDX`
+`FileLoad` loads a whole file in one call, straight from the card to `IDX`
 (about 20 cycles a byte at 14 MHz, against about 55 through FileNextStream and a copy). A file longer
 than `ACC` gives `OutOfMemory` before anything is loaded. FileLoad closes a load or save in
 progress and does not touch `FileDataBuffer`. FileSize keeps a load or save in progress.
@@ -179,16 +202,18 @@ progress and does not touch `FileDataBuffer`. FileSize keeps a load or save in p
   is abandoned: FileEndSave returns C clear and the files are as they were before
   FileStartSave (the sectors the save took are freed by the next file call).
 - 0-byte files are fine (FileStartSave then FileEndSave).
-- The directory holds 256 files (`DirectoryFull`). Replacing a file needs room for the old
-  and the new copy until FileEndSave.
+- The directory holds 1024 entries, files and folders together, in every folder
+  (`DirectoryFull`). Replacing a file needs room for the old and the new copy until FileEndSave.
 - FileAppendStream leaves `SectorSource` and `TransferLength` unchanged.
 - FileNextStream at the end of the file returns C clear and leaves `TransferLength` as it
   was, so a reader comparing its position with `TransferLength` keeps getting C clear.
 - FileExists returns C clear for a missing file without setting `LastError`; a bad name or
   a disk problem sets `LastError`.
 - FileDir changes `STR`.
-- FileExists and FileDir may be called during a save; FileStartLoad,
-  FileStartSave, FileDelete and FileFormat abandon it.
+- FileExists, FileDir, FileEntry and DirName may be called during a save; FileStartLoad,
+  FileStartSave, FileDelete, FileRename and FileFormat abandon it.
+- An applet runs in the folder it was started in, and the folder it changes to stays current
+  when it returns.
 - A card that is missing, unformatted or stops answering gives `EEPROMError` (`DISK ERROR`).
 
 ---
@@ -316,24 +341,26 @@ Values are signed 32-bit, LSB first. Results go to `NEXT`; comparisons return C.
 
 ## Floating point
 
-IEEE 754 single precision in `NEXT` and `TOP`.
+IEEE 754 single precision in `NEXT` and `TOP`. The v2 BIOS has no float calls (to make room for
+folders in the 8K ROM): `Applets/System/Float.asm` is the code, and an applet that uses it carries
+it (about 1.2K). The calls are methods of its unit `Float`; they use `M0`-`M17` as scratch and do
+not keep Y. IDs `0x29`-`0x2F` answer `InvalidSystemCall` (the v3 BIOS still has them).
 
-| ID | Call | Result |
-|----|------|--------|
-| `0x29` | **FloatAdd** | `NEXT = NEXT + TOP` |
-| `0x2A` | **FloatSub** | `NEXT = NEXT - TOP` |
-| `0x2B` | **FloatMul** | `NEXT = NEXT * TOP` |
-| `0x2C` | **FloatDiv** | `NEXT = NEXT / TOP` (`x / 0` is infinity, `0 / 0` is NaN; no error) |
-| `0x2D` | **FloatToLong** | `NEXT = (long)NEXT` |
-| `0x2E` | **FloatLT** | C = `NEXT < TOP` |
-| `0x2F` | **FloatEQ** | C = `NEXT == TOP` |
+| Method | Result |
+|--------|--------|
+| `Float.Add` | `NEXT = NEXT + TOP` |
+| `Float.Sub` | `NEXT = NEXT - TOP` |
+| `Float.Mul` | `NEXT = NEXT * TOP` |
+| `Float.Div` | `NEXT = NEXT / TOP` (`x / 0` is infinity, `0 / 0` is NaN; no error) |
+| `Float.ToLong` | `NEXT = (long)NEXT` |
+| `Float.LT`, `Float.EQ`, `Float.NE`, `Float.GE`, `Float.LE`, `Float.GT` | C = the comparison |
 
 **Behaviour**
 - Round to nearest, ties to even; NaN and infinities as IEEE 754 (comparisons with NaN
   are false; `+0 == -0`).
 - Denormal inputs count as zero, and results too small for a normal number become zero.
-- FloatToLong truncates toward zero; NaN, infinities and values outside
-  -2147483648 .. 2147483647 return C clear with `NumericOverflow`.
+- `Float.ToLong` truncates toward zero; NaN, infinities and values outside
+  -2147483648 .. 2147483647 return C clear with `NumericOverflow` in `LastError`.
 - `TOP` is not changed.
 
 ---
