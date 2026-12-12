@@ -537,6 +537,17 @@ LDA #'x' Print.Char(); Print.Space(); Print.String(); Print.Space();
                         Library.FreeCall();
                         if (NC) { break; }
                     }
+                    case SysCall.PinMode:
+                    case SysCall.PinWrite:
+                    {
+                        Library.PinCall();
+                        if (NC) { break; }
+                    }
+                    case SysCall.TimeDelay:
+                    {
+                        Library.DelayCall();
+                        if (NC) { break; }
+                    }
                     default:
                     {
 #ifdef DEBUG

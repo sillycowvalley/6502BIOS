@@ -76,6 +76,9 @@ unit Library
         'k', 'b', 'h', 'i', 't', 0, BIOSInterface.SysCall.SerialIsAvailable,
         'm', 'a', 'l', 'l', 'o', 'c', 0, BIOSInterface.SysCall.MemAllocate,
         'f', 'r', 'e', 'e', 0, BIOSInterface.SysCall.MemFree,
+        'p', 'i', 'n', 'M', 'o', 'd', 'e', 0, BIOSInterface.SysCall.PinMode,
+        'd', 'i', 'g', 'i', 't', 'a', 'l', 'W', 'r', 'i', 't', 'e', 0, BIOSInterface.SysCall.PinWrite,
+        'd', 'e', 'l', 'a', 'y', 0, BIOSInterface.SysCall.TimeDelay,
         0
     };
     const byte[] fileFunctions = {
@@ -486,6 +489,52 @@ unit Library
     
     
     
+    
+    const byte[] PinCallRun1 = {
+        4,  // length
+        OpCode.LDA_ZP,
+        ZP.NEXT0,  // A = pin
+        OpCode.LDY_ZP,
+        ZP.TOP0    // Y = mode or value
+    };
+    
+    // Generate code for pinMode(pin, mode) and digitalWrite(pin, value)
+    // Input: A = BIOSInterface.SysCall.PinMode or PinWrite
+    // Stack out: nothing (void function)
+    PinCall()
+    {
+        PHA
+        loop
+        {
+            generateFirstArgExpression(); // pin
+            if (NC) { break; }
+            generateNextArgExpression();  // mode or value
+            if (NC) { break; }
+            VCode.PopTOP();  if (NC) { break; } // mode or value
+            VCode.PopNEXT(); if (NC) { break; } // pin
+            LDA #(PinCallRun1 % 256)
+            LDX #(PinCallRun1 / 256)
+            Gen6502.EmitRun();
+            PLA
+            EmitSysCall();
+            // "return" slot exists but is not set
+            return;
+        }
+        PLA
+        CLC
+    }
+    
+    // Generate code for delay(ms)
+    // Stack out: nothing (void function)
+    DelayCall()
+    {
+        generateFirstArgExpression(); // milliseconds
+        if (NC) { return; }
+        VCode.PopTOP(); if (NC) { return; }
+        LDA # BIOSInterface.SysCall.TimeDelay
+        EmitSysCall();
+        // "return" slot exists but is not set
+    }
     
     MillisCall()
     {
