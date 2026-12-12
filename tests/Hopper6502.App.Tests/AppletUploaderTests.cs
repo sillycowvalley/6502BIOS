@@ -20,30 +20,30 @@ public class AppletUploaderTests
     public void TypesTheUploadLikeAPerson()
     {
         var u = new AppletUploader("HELLO", ":00000001FF\r\n");
-        Assert.Null(u.OnOutput("HOPPER BIOS\nMEMORY: 1 BYTES\n"));
+        Assert.Null(u.OnOutput("SYSTEM READY\nMEMORY 54526 BYTES FREE\n"));
         Assert.Equal("DEL HELLO.COM\r", u.OnOutput("> "));
         Assert.Equal("HEX HELLO\r", u.OnOutput("DEL HELLO.COM\n> "));
         Assert.Equal("Y", u.OnOutput("HEX HELLO\nOVERWRITE (Y/N)? "));
-        Assert.Equal(":00000001FF\r\n", u.OnOutput("Y\nREADY FOR HEX:\n"));
+        Assert.Equal(":00000001FF\r\n", u.OnOutput("Y\nHEX HELLO\n"));
         Assert.Equal(UploadStage.SendingHex, u.Stage);
-        Assert.Null(u.OnOutput("....\nHEX: 45 BYTES\n"));
+        Assert.Null(u.OnOutput("....\n"));
         Assert.Equal("HELLO\r", u.OnOutput("> "));
         Assert.Equal(UploadStage.Running, u.Stage);
         Assert.Null(u.OnOutput("> "));
     }
 
     [Fact]
-    public void FormatsABlankEepromFirst()
+    public void FormatsABlankDiskFirst()
     {
         var u = new AppletUploader("HELLO", "hex", formatFirst: true);
-        Assert.Equal("FORMAT\r", u.OnOutput("EEPROM: 64K, 0 BYTES AVAILABLE\n> "));
-        Assert.Equal("Y", u.OnOutput("FORMAT\nFORMAT WILL ERASE ALL FILES (Y/N)? "));
+        Assert.Equal("FORMAT\r", u.OnOutput("DISK NOT FORMATTED\n> "));
+        Assert.Equal("Y", u.OnOutput("FORMAT\nFORMAT DISK (Y/N)? "));
         Assert.Equal("DEL HELLO.COM\r", u.OnOutput("Y\n> "));
         Assert.Equal("HEX HELLO\r", u.OnOutput("DEL HELLO.COM\nFILE NOT FOUND\n> "));
     }
 
     [Fact]
-    public void TheNewBiosSaysNothingBeforeTheHexOrAfterIt()
+    public void TheBiosSaysNothingBeforeTheHexOrAfterIt()
     {
         var u = new AppletUploader("HELLO", ":00000001FF\r\n");
         Assert.Equal("DEL HELLO.COM\r", u.OnOutput("SYSTEM READY\n> "));
@@ -105,8 +105,8 @@ public class CopyToBoardTests
         Assert.Equal("VM HELLO", u.RunCommand);
         u.OnOutput("> ");
         u.OnOutput("DEL X.COM\n> ");
-        u.OnOutput("READY FOR HEX:\n");
-        Assert.Equal("VM HELLO\r", u.OnOutput("HEX: 3 BYTES\n> "));
+        u.OnOutput("HEX VM\n");
+        Assert.Equal("VM HELLO\r", u.OnOutput(".\n> "));
         Assert.Equal(UploadStage.Running, u.Stage);
     }
 
@@ -116,8 +116,8 @@ public class CopyToBoardTests
         var u = new AppletUploader("RECEIVE", "hex", arguments: "HELLO.C", payload: "4142.");
         u.OnOutput("> ");
         u.OnOutput("DEL X.COM\n> ");
-        u.OnOutput("READY FOR HEX:\n");
-        Assert.Equal("RECEIVE HELLO.C\r", u.OnOutput("HEX: 3 BYTES\n> "));
+        u.OnOutput("HEX RECEIVE\n");
+        Assert.Equal("RECEIVE HELLO.C\r", u.OnOutput(".\n> "));
         Assert.Equal(UploadStage.WaitingForReady, u.Stage);
         Assert.Equal("4142.", u.OnOutput("RECEIVE HELLO.C\nREADY\n"));
         Assert.False(u.Finished);
@@ -132,8 +132,8 @@ public class CopyToBoardTests
         var u = new AppletUploader("RECEIVE", "hex", arguments: "X", payload: "00.");
         u.OnOutput("> ");
         u.OnOutput("DEL X.COM\n> ");
-        u.OnOutput("READY FOR HEX:\n");
-        u.OnOutput("HEX: 3 BYTES\n> ");
+        u.OnOutput("HEX RECEIVE\n");
+        u.OnOutput(".\n> ");
         u.OnOutput("READY\n");
         u.OnOutput("SAVE FAILED\n> ");
         Assert.Equal(UploadStage.Failed, u.Stage);
@@ -156,7 +156,7 @@ public class CopyToBoardTests
     }
 
     [Fact]
-    public void TheReceiveAppletSavesAFileOnTheEeprom()
+    public void TheReceiveAppletSavesAFileOnTheCard()
     {
         string receive = Path.Combine(TestPaths.Root, "Applets", "Tools", "receive.asm");
         var tool = BuildService.Build(receive, p => File.Exists(p) ? File.ReadAllText(p) : null);
@@ -172,14 +172,11 @@ public class CopyToBoardTests
         Assert.Contains("SAVED 0x012C BYTES", board.Uploader.ResultText);
 
         board.Session.Send("DIR\r");
-        board.RunUntil(() => board.Terminal.ScreenText().Contains("FILES,"));
-        Assert.Matches(@"DATA\.BIN\s+300 BYTES", board.Terminal.ScreenText());
+        board.RunUntil(() => board.Terminal.ScreenText().Contains("BYTES FREE"));
+        Assert.Matches(@"DATA\.BIN\s+300\b", board.Terminal.ScreenText());
 
-        string image = Path.Combine(TestPaths.TempFolder(), "EEPROM.bin");
-        board.Session.SaveEeprom(image);
-        byte[] eeprom = File.ReadAllBytes(image);
-        Assert.True(Contains(eeprom, content[..128]) && Contains(eeprom, content[128..256]) && Contains(eeprom, content[256..]),
-            "the file's bytes are on the EEPROM");
+        byte[] card = board.Session.CardSnapshot(400);
+        Assert.True(Contains(card, content), "the file's bytes are on the card");
     }
 
     private static bool Contains(byte[] haystack, byte[] needle)

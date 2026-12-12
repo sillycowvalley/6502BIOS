@@ -9,9 +9,9 @@ public enum UploadStage { WaitingForPrompt, Formatting, Deleting, SentHexCommand
 /// Types an applet into the BIOS the way a person would at a terminal (Docs/Shell.md): waits
 /// for the <c>&gt; </c> prompt, deletes any old <c>NAME.COM</c> (so no "overwrite?" question
 /// can be left waiting), sends <c>HEX NAME</c>, sends the Intel HEX once the BIOS has taken the
-/// command (the original BIOS says <c>READY FOR HEX</c>, the new one says nothing), waits for the
+/// command (the BIOS says nothing), waits for the
 /// prompt again (an error message there means it failed) and then
-/// runs the applet by typing its name (and any arguments). A blank EEPROM is first prepared with
+/// runs the applet by typing its name (and any arguments). An unformatted disk is first prepared with
 /// <c>FORMAT</c> (and Y). With a payload, it then waits for the applet to print <c>READY</c>, sends
 /// the payload and waits for the prompt (Copy File to Board, with the RECEIVE applet). Without
 /// running, it stops at the prompt after the upload (Copy File to Board with a .hex file).
@@ -23,10 +23,10 @@ public sealed class AppletUploader
     private readonly StringBuilder seen = new();
     private readonly string hex;
 
-    /// <summary>An upload of an applet's Intel HEX under a file name (NAME.COM on the EEPROM).</summary>
-    /// <param name="name">The applet's file name (NAME.COM on the EEPROM).</param>
+    /// <summary>An upload of an applet's Intel HEX under a file name (NAME.COM on the disk).</summary>
+    /// <param name="name">The applet's file name (NAME.COM on the disk).</param>
     /// <param name="hex">Its Intel HEX.</param>
-    /// <param name="formatFirst">Format the EEPROM first (it is blank).</param>
+    /// <param name="formatFirst">Format the disk first (it holds no file system).</param>
     /// <param name="arguments">Typed after the name to run it, such as HELLO for <c>VM HELLO</c>.</param>
     /// <param name="payload">Sent when the applet prints READY; the upload ends at the next prompt.</param>
     /// <param name="run">Run the applet after the upload (false: only install it as NAME.COM).</param>
@@ -55,7 +55,7 @@ public sealed class AppletUploader
     /// <summary>What the applet printed after the payload, before its prompt (such as SAVED 0x0010 BYTES).</summary>
     public string ResultText { get; private set; } = "";
 
-    /// <summary>True when the EEPROM is blank and is formatted before the upload.</summary>
+    /// <summary>True when the disk holds no file system and is formatted before the upload.</summary>
     public bool FormatFirst { get; }
 
     /// <summary>The applet's name, as typed at the prompt.</summary>
@@ -195,8 +195,7 @@ public sealed class AppletUploader
                     seen.Clear();
                     return "Y";
                 }
-                if (all.Contains("READY FOR HEX", StringComparison.Ordinal)
-                    || (all.Replace("\r", "").Contains($"HEX {Name}\n", StringComparison.Ordinal) && !atPrompt && !HasError(all)))
+                if (all.Replace("\r", "").Contains($"HEX {Name}\n", StringComparison.Ordinal) && !atPrompt && !HasError(all))
                 {
                     seen.Clear();
                     Stage = UploadStage.SendingHex;
@@ -240,7 +239,7 @@ public sealed class AppletUploader
         return null;
     }
 
-    /// <summary>The BIOSes' failure messages (ERROR …, BAD HEX, EEPROM FULL, DIRECTORY FULL, … NOT FOUND).</summary>
+    /// <summary>The BIOSes' failure messages (ERROR …, BAD HEX, DISK FULL, DIRECTORY FULL, … NOT FOUND).</summary>
     private static bool HasError(string text) =>
         text.Contains("ERROR", StringComparison.Ordinal) || text.Contains("BAD HEX", StringComparison.Ordinal)
         || text.Contains("FULL", StringComparison.Ordinal) || text.Contains("NOT FOUND", StringComparison.Ordinal)

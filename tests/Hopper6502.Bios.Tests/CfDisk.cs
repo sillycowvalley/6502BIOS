@@ -2,6 +2,9 @@ using System.Text;
 
 namespace Hopper6502.Bios.Tests;
 
+/// <summary>A file on the card.</summary>
+public sealed record DiskFile(string Name, int Length, bool Executable, int FirstSector);
+
 /// <summary>
 /// The v2 board's CompactFlash file system (Docs/FileSystem.md) read and written directly in the
 /// card's image, to set up and check tests without going through the console.

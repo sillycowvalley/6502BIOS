@@ -275,7 +275,7 @@ unit Prompt
 #else        
         SMB7 EditorFlags // entering a filename
 #endif
-        LDA #13  // Max filename length for EEPROM filesystem
+        LDA #13  // Max filename length for the file system
         GetString();
 #ifdef UNIVERSAL
         LDA #0b01111111

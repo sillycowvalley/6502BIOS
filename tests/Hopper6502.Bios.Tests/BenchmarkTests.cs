@@ -1,15 +1,18 @@
 using System.Text;
+using Hopper6502.Emu;
 using Xunit.Abstractions;
 
 namespace Hopper6502.Bios.Tests;
 
 /// <summary>
-/// Emulated CPU cycles for real work, from the command's Enter to the next prompt.
-/// The numbers are exact and repeatable; they are printed, and Docs/BIOS.md records them.
-/// Each test also fails if the work gets more than 10% slower than the recorded figure.
+/// Emulated CPU cycles for real work on the v2 board at 14 MHz, from the command's Enter to the
+/// next prompt, wait states included. The numbers are exact and repeatable; they are printed, and
+/// Docs/BIOS.md records them. Each test fails if the work gets more than 10% slower than the
+/// recorded figure.
 /// </summary>
 public class BenchmarkTests
 {
+    private const double V2Hz = 14_000_000;
     private readonly ITestOutputHelper log;
 
     public BenchmarkTests(ITestOutputHelper log) { this.log = log; }
@@ -31,8 +34,7 @@ public class BenchmarkTests
         return m;
     }
 
-    // cycles from the end of typing the line (Enter) to the next prompt
-    private long Measure(BiosMachine m, string line)
+    private static long Measure(BoardConsole m, string line)
     {
         m.Mark();
         m.Type(line + "\r");
@@ -44,7 +46,8 @@ public class BenchmarkTests
 
     private void Report(string what, long cycles, long recorded)
     {
-        log.WriteLine($"{what,-36} {cycles,13:N0} cycles  {cycles / 8000.0,9:F1} ms at 8 MHz");
+        double ms = cycles / V2Hz * 1000;
+        log.WriteLine($"{what,-36} {cycles,13:N0} cycles {ms,9:F1} ms");
         Assert.True(cycles <= recorded * 11 / 10, $"{what}: {cycles} cycles, recorded {recorded}");
     }
 
@@ -54,7 +57,7 @@ public class BenchmarkTests
         var m = Machine();
         Report("DIR (9 files)", Measure(m, "DIR"), Recorded.Dir);
         Report("Load CC.COM (24.9 KB), no arguments", Measure(m, "CC"), Recorded.LoadCc);
-        Report("SYSTEST FILL (save 32 sectors)", Measure(m, "SYSTEST FILL W.DAT 32"), Recorded.Save32);
+        Report("SYSTEST FILL (save 32 x 256 bytes)", Measure(m, "SYSTEST FILL W.DAT 32"), Recorded.Save32);
         Report("CC HELLO (compile hello.c)", Measure(m, "CC HELLO"), Recorded.CcHello);
         Report("HELLO (compiled hello.c)", Measure(m, "HELLO"), Recorded.RunHello);
         Report("VASM HELLO", Measure(m, "VASM HELLO"), Recorded.Vasm);
@@ -62,19 +65,19 @@ public class BenchmarkTests
         Report("SYSTEST MATH (Long maths)", Measure(m, "SYSTEST MATH"), Recorded.Math);
         Report("SYSTEST HEAP (heap stress)", Measure(m, "SYSTEST HEAP"), Recorded.Heap);
 
-        // EDIT: open a 1.6 KB file, then ^K D saves it and exits
         m.Mark();
         m.Type("EDIT TEXT.TXT\r");
         m.WaitFor("\n");
         long start = m.LastMatchCycle;
         m.WaitFor("line 20", 2_000_000_000);
         long open = m.LastMatchCycle - start;
-        m.Run(2_000_000);
+        m.Run(3_500_000);
         m.Type("\x0B" + "D");
         start = m.Cycles;
         m.WaitFor("> ", 2_000_000_000);
         Report("EDIT: open TEXT.TXT (1.6 KB)", open, Recorded.EditOpen);
         Report("EDIT: ^K D (save and exit)", m.LastMatchCycle - start, Recorded.EditSave);
+        m.Disk.Check();
     }
 
     [Fact]
@@ -89,25 +92,36 @@ public class BenchmarkTests
         m.Type(hex);
         m.WaitFor("> ", 2_000_000_000);
         long cycles = m.LastMatchCycle - start;
-        long line = (long)hex.Length * m.Sbc.Acia.CyclesPerByte;
-        log.WriteLine($"HEX upload of SYSTEST ({hex.Length} characters): {cycles:N0} cycles; the characters alone take {line:N0} at 57600 baud");
+        long line = hex.Length * m.Sbc.Uart.CyclesPerCharacter;
+        log.WriteLine($"HEX upload of SYSTEST ({hex.Length} characters): the characters alone take {line:N0} cycles at 115200 baud");
         Report("HEX SYSTEST", cycles, Recorded.Hex);
     }
 
-    /// <summary>The figures in Docs/BIOS.md.</summary>
+    [Fact]
+    public void FileLoadOfVasmIntoTheHeap()
+    {
+        // the shell loads programs with FileLoad; SYSTEST LOAD does the same into the heap
+        var m = Machine();
+        long load = Measure(m, "SYSTEST LOAD VASM.COM");
+        log.WriteLine($"SYSTEST LOAD VASM.COM (start SYSTEST, FileSize, a refused and a full FileLoad, sum): {load:N0} cycles, {load / V2Hz * 1000:F1} ms");
+        Assert.True(load <= Recorded.LoadVasm * 11 / 10, $"{load} cycles, recorded {Recorded.LoadVasm}");
+    }
+
+    /// <summary>The v2 figures in Docs/BIOS.md (14 MHz).</summary>
     internal static class Recorded
     {
-        public const long Dir = 242_596;
-        public const long LoadCc = 6_191_035;
-        public const long Save32 = 6_610_366;        // SYSTEST 4407 bytes (FileLoad test, FILL up to 255)
-        public const long CcHello = 7_291_180;
-        public const long RunHello = 252_731;
-        public const long Vasm = 2_864_933;
-        public const long Vm = 1_386_275;
-        public const long Math = 1_677_008;          // SYSTEST 4407 bytes
-        public const long Heap = 96_045_513;
-        public const long EditOpen = 5_962_309;
-        public const long EditSave = 2_924_160;
-        public const long Hex = 17_881_781;          // SYSTEST 4407 bytes (was 4014)
+        public const long Dir = 457_498;
+        public const long LoadCc = 580_854;
+        public const long Save32 = 1_754_225;
+        public const long CcHello = 1_313_006;
+        public const long RunHello = 46_819;
+        public const long Vasm = 1_031_504;
+        public const long Vm = 185_005;
+        public const long Math = 1_414_561;
+        public const long Heap = 94_798_802;
+        public const long EditOpen = 9_202_284;
+        public const long EditSave = 5_199_864;
+        public const long Hex = 15_998_540;
+        public const long LoadVasm = 827_748;
     }
 }

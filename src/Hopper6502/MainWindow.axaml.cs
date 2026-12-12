@@ -45,7 +45,6 @@ public partial class MainWindow : Window
         FullSpeedMenu.IsChecked = settings.FullSpeed;
         RomModeMenu.IsChecked = settings.RunMode == RunMode.RomProgram;
         AppletModeMenu.IsChecked = settings.RunMode == RunMode.BiosApplet;
-        ShowRamChoice();
         ShowBoardChoice();
 
         Tabs.SelectionChanged += (_, _) => OnActiveDocumentChanged();

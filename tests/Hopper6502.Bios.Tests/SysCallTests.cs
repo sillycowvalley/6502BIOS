@@ -3,25 +3,28 @@ using Xunit.Abstractions;
 
 namespace Hopper6502.Bios.Tests;
 
-/// <summary>Runs Applets/SysCallTest/SysTest.asm, which calls every system call.</summary>
+/// <summary>SYSTEST (Applets/SysCallTest/SysTest.asm), which calls every system call.</summary>
 public class SysCallTests
 {
     private readonly ITestOutputHelper log;
 
     public SysCallTests(ITestOutputHelper log) { this.log = log; }
 
-    private static BiosMachine WithSysTest()
+    private static byte[] SysTest => Builds.Applet("SysCallTest/SysTest.asm").Image;
+
+    private static BiosMachine WithSysTest(Action<CfDisk>? setup = null)
     {
         var m = new BiosMachine(boot: false);
-        m.Disk.Write("SYSTEST.COM", Builds.Applet("SysCallTest/SysTest.asm").Image, true);
+        m.Disk.Write("SYSTEST.COM", SysTest, true);
+        setup?.Invoke(m.Disk);
         m.Boot();
         return m;
     }
 
-    private string Run(BiosMachine m, string line, long maxCycles = 400_000_000)
+    private string Run(BoardConsole m, string line, long maxCycles = 2_000_000_000)
     {
         string text = m.Command(line, maxCycles);
-        log.WriteLine(text);
+        log.WriteLine($"> {line}\n{(text.Length > 400 ? text[..400] + "..." : text)}");
         return text;
     }
 
@@ -70,43 +73,18 @@ public class SysCallTests
     }
 
     [Fact]
-    public void HeapEdgeCasesAndStress()
-    {
-        var m = WithSysTest();
-        string text = Run(m, "SYSTEST HEAP", 2_000_000_000);
-        Assert.Matches(@"^H \d+ \d+ OK\n$", text);
-    }
-
-    [Fact]
     public void HeapIsResetWhenAProgramEnds()
     {
         var m = WithSysTest();
         Run(m, "SYSTEST HEAP", 2_000_000_000);
-        Assert.Equal("MEMORY 54526 BYTES FREE\nEEPROM " + m.Disk.FreeBytes + " BYTES FREE\n", m.Command("MEM"));
-    }
-
-    [Fact]
-    public void DelayOfOneSecondTakesEightMillionCycles()
-    {
-        var m = WithSysTest();
-        long start = 0, end = 0;
-        m.Sbc.Transmitted += b =>
-        {
-            if (b == '[') start = m.Cycles;
-            if (b == ']') end = m.Cycles;
-        };
-        string text = Run(m, "SYSTEST TIME");
-        long cycles = end - start;
-        log.WriteLine($"Delay(1000) took {cycles} cycles");
-        Assert.InRange(cycles, 7_992_000, 8_016_000);              // 1000 ms +1/-1 ms at 8 MHz
-        Assert.Matches(@"^\[\] 100[01] \d+\n$", text);
+        Assert.Equal("MEMORY 54526 BYTES FREE\nDISK " + m.Disk.FreeBytes + " BYTES FREE\n", m.Command("MEM"));
     }
 
     [Fact]
     public void SecondsCountsFromReset()
     {
         var m = WithSysTest();
-        m.Run(24_000_000);                                          // 3 s
+        m.Run(42_000_000);                                          // 3 s
         string text = Run(m, "SYSTEST TIME");
         int seconds = int.Parse(text.TrimEnd().Split(' ').Last());
         Assert.InRange(seconds, 4, 5);
@@ -139,36 +117,100 @@ public class SysCallTests
     }
 
     [Fact]
+    public void WaitForCharReturnsCtrlCOnceForABreak()
+    {
+        var m = WithSysTest();
+        m.Mark();
+        m.Type("SYSTEST KEYS\r");
+        m.WaitFor("\n");
+        m.Run(7_000_000);                                           // the program is loaded and waiting
+        m.Type("a\x03" + "b");
+        m.Run(3_500_000);
+        m.Sbc.PressNmi();
+        m.Run(3_500_000);
+        m.Type("Q");
+        Assert.Equal("61 03 62 03 51 \n> ", m.WaitFor("> "));
+    }
+
+    [Theory]
+    [InlineData("SYSTEST HEAP", "^H \\d+ \\d+ OK\\n$")]
+    [InlineData("SYSTEST MONO", "^M OK\\n$")]
+    [InlineData("SYSTEST GPIO", "^G OK\\n$")]
+    [InlineData("SYSTEST INVALID", "^I OK\\n$")]
+    [InlineData("SYSTEST REGS", "R OK\\n$")]
+    [InlineData("SYSTEST CFILE", "^C OK\\n$")]
+    [InlineData("SYSTEST STREAM", "^F OK\\n$")]
+    public void ChecksPass(string line, string pattern)
+    {
+        var m = WithSysTest();
+        Assert.Matches(pattern, Run(m, line, 4_000_000_000));
+        m.Disk.Check();
+    }
+
+    [Fact]
+    public void GpioLeavesTheRomSwitchAlone()
+    {
+        var m = WithSysTest();
+        Run(m, "SYSTEST GPIO");
+        Assert.False(m.Sbc.RomEnabled);
+        Assert.Equal(0x80, m.Sbc.Via.B.Direction & 0x80);          // PB7 still an output
+        Assert.Contains("BYTES FREE", Run(m, "DIR"));
+    }
+
+    [Fact]
     public void CFileCalls()
     {
         var m = WithSysTest();
-        Assert.Equal("C OK\n", Run(m, "SYSTEST CFILE", 2_000_000_000));
+        Assert.Equal("C OK\n", Run(m, "SYSTEST CFILE"));
         var files = m.Disk.Files();
-        var text = files.Single(f => f.Name == "TEST.TXT");
-        Assert.Equal(1026, text.Length);
-        Assert.False(text.Executable);
+        Assert.Equal(1026, files.Single(f => f.Name == "TEST.TXT").Length);
         Assert.True(files.Single(f => f.Name == "CPROG.COM").Executable);
         byte[] data = m.Disk.Read("TEST.TXT");
         Assert.Equal("ABCDEFGHIJKLMNOPQRSTUVWXYZ", Encoding.ASCII.GetString(data, 0, 26));
         for (int i = 0; i < 1000; i++) Assert.Equal((byte)(i % 250), data[26 + i]);
-        m.Disk.Check();
     }
 
     [Fact]
-    public void StreamCallsZeroByteFileAnd32KLimit()
+    public void StreamCallsZeroByteFileAndFilesPast32K()
     {
         var m = WithSysTest();
         Assert.Equal("F OK\n", Run(m, "SYSTEST STREAM", 4_000_000_000));
         var files = m.Disk.Files();
-        Assert.DoesNotContain(files, f => f.Name == "EMPTY.DAT");     // saved, loaded, then deleted
-        Assert.Equal(32767, files.Single(f => f.Name == "BIG.DAT").Length);
+        Assert.DoesNotContain(files, f => f.Name == "EMPTY.DAT");
+        Assert.Equal(40000, files.Single(f => f.Name == "BIG.DAT").Length);
         m.Disk.Check();
-        int sysTest = (Builds.Applet("SysCallTest/SysTest.asm").Size + 255) / 256;
-        Assert.Equal(64768 - (sysTest + 128) * 256, m.Disk.FreeBytes);
     }
 
     [Fact]
-    public void BreakFromCtrlC()
+    public void FileLoadAndFileSize()
+    {
+        byte[] data = Enumerable.Range(0, 40_000).Select(i => (byte)(i * 7 + (i >> 8))).ToArray();
+        var m = WithSysTest(d => d.Write("DATA.BIN", data, false));
+        int sum = data.Sum(b => b) & 0xFFFF;
+        Assert.Equal($"{data.Length:X8} {data.Length:X4} {sum:X4} L OK\n", Run(m, "SYSTEST LOAD DATA.BIN"));
+        byte[] sys = SysTest;
+        Assert.Equal($"{sys.Length:X8} {sys.Length:X4} {sys.Sum(b => b) & 0xFFFF:X4} L OK\n", Run(m, "SYSTEST LOAD SYSTEST.COM"));
+    }
+
+    [Fact]
+    public void DelayOfOneSecondTakesFourteenMillionCycles()
+    {
+        var m = WithSysTest();
+        long start = 0, end = 0;
+        m.Sbc.Transmitted += b =>
+        {
+            if (b == '[') start = m.Cycles;
+            if (b == ']') end = m.Cycles;
+        };
+        string text = Run(m, "SYSTEST TIME");
+        long cycles = end - start;
+        log.WriteLine($"Delay(1000) took {cycles} cycles");
+        Assert.InRange(cycles, 13_986_000, 14_028_000);            // 1000 ms +1/-1 ms at 14 MHz
+        Assert.Matches(@"^\[\] 100[01] \d+\n$", text);
+    }
+
+    [Fact]
+    public void BreakFromCtrlCAndNmi()
     {
         var m = WithSysTest();
         m.Mark();
@@ -177,12 +219,6 @@ public class SysCallTests
         m.Run(100_000);
         m.Type("\x03");
         Assert.Equal("!0\n> ", m.WaitFor("> "));
-    }
-
-    [Fact]
-    public void BreakFromNmi()
-    {
-        var m = WithSysTest();
         m.Mark();
         m.Type("SYSTEST BREAK\r");
         m.WaitFor("?");
@@ -192,42 +228,11 @@ public class SysCallTests
     }
 
     [Fact]
-    public void WaitForCharReturnsCtrlCOnceForABreak()
-    {
-        var m = WithSysTest();
-        m.Mark();
-        m.Type("SYSTEST KEYS\r");
-        m.WaitFor("\n");
-        m.Run(4_000_000);                                           // the program is loaded and waiting
-        m.Type("a\x03" + "b");
-        m.Run(2_000_000);
-        m.Sbc.PressNmi();
-        m.Run(2_000_000);
-        m.Type("Q");
-        Assert.Equal("61 03 62 03 51 \n> ", m.WaitFor("> "));
-    }
-
-    [Fact]
-    public void InvalidCallIds()
-    {
-        var m = WithSysTest();
-        Assert.Equal("I OK\n", Run(m, "SYSTEST INVALID"));
-    }
-
-    [Fact]
     public void FileFormatCall()
     {
         var m = WithSysTest();
-        Assert.Equal("1\n", Run(m, "SYSTEST ERASE"));
+        Assert.Equal("1\n", Run(m, "SYSTEST ERASE", 4_000_000_000));
         Assert.Empty(m.Disk.Files());
         m.Disk.Check();
-    }
-
-    [Fact]
-    public void EveryCallPreservesY()
-    {
-        var m = WithSysTest();
-        string text = Run(m, "SYSTEST REGS", 1_000_000_000);
-        Assert.EndsWith("R OK\n", text);
     }
 }

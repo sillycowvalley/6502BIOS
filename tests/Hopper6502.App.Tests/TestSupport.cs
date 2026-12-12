@@ -36,13 +36,14 @@ public static class TestPaths
     /// <summary>A path under tests/TestData.</summary>
     public static string TestData(string relative) => Path.GetFullPath(Path.Combine(Root, "tests", "TestData", relative));
 
-    public static string Bios => TestData("Kernel/BIOS.asm");
+    /// <summary>The BIOS (BIOS/BIOS.asm).</summary>
+    public static string Bios => Path.GetFullPath(Path.Combine(Root, "BIOS", "BIOS.asm"));
 
     /// <summary>
     /// Where the test applet pretends to live (beside the real System units, so its uses resolve).
     /// It is never written there: <see cref="ReadFile"/> supplies its text.
     /// </summary>
-    public static string HelloPath => TestData("Applets/IdeHello.asm");
+    public static string HelloPath => Path.GetFullPath(Path.Combine(Root, "Applets", "IdeHello.asm"));
 
     public const string HelloSource = """
         program IdeHello
@@ -83,28 +84,15 @@ public static class TestPaths
 
     public static AssemblyResult BuildHello() => Assembler.Assemble(HelloPath, new AssemblerOptions { ReadFile = ReadFile });
 
-    /// <summary>The new BIOS (BIOS/BIOS.asm).</summary>
-    public static string NewBios => Path.GetFullPath(Path.Combine(Root, "BIOS", "BIOS.asm"));
-
-    /// <summary>The BIOS paths tests run on: "old" (tests/TestData/Kernel) and "new" (BIOS/).</summary>
-    public static string BiosPath(string which) => which == "new" ? NewBios : Bios;
-
-    private static readonly Dictionary<string, AssemblyResult> builtBios = new();
-
-    /// <summary>A BIOS ("old", the default, or "new"), assembled once.</summary>
-    public static AssemblyResult BuildBios(string which = "old")
+    private static readonly Lazy<AssemblyResult> builtBios = new(() =>
     {
-        lock (builtBios)
-        {
-            if (!builtBios.TryGetValue(which, out var result))
-            {
-                result = Assembler.Assemble(BiosPath(which));
-                Assert.True(result.Success, string.Join("\n", result.Messages.Take(10)));
-                builtBios[which] = result;
-            }
-            return result;
-        }
-    }
+        var result = Assembler.Assemble(Bios);
+        Assert.True(result.Success, string.Join("\n", result.Messages.Take(10)));
+        return result;
+    });
+
+    /// <summary>The BIOS for the v2 board at 14 MHz, assembled once.</summary>
+    public static AssemblyResult BuildBios() => builtBios.Value;
 
     /// <summary>A temporary folder for a test.</summary>
     public static string TempFolder()

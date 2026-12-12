@@ -1,8 +1,10 @@
 # Next board: CompactFlash, 16C550 UART, faster clock
 
-Research for the next Hopper 6502 SBC (v2). The board itself is not built yet; the emulator
-models it (`HopperSbcV2`) and the BIOS runs on it (`BIOS/BIOS.asm` built with `UART_16C550`,
-[BIOS.md](../BIOS.md), section "BIOS work list" below). Figures marked *datasheet* come from
+Research for the Hopper 6502 SBC v2. The board is built and running
+([HopperSBCv2.md](../../Boards/HopperSBCv2/HopperSBCv2.md)); the emulator models it (`HopperSbcV2`)
+and the BIOS runs on it ([BIOS.md](../BIOS.md), section "BIOS work list" below). "v1" in the
+tables is the first Hopper 6502 SBC (PCB rev 12: 6850 ACIA, 24AA512 EEPROM, 8 MHz), which v2
+replaces. Figures marked *datasheet* come from
 datasheet excerpts found by search (the datasheet sites could not be opened from here);
 check them against the PDFs before the design is frozen.
 
@@ -20,7 +22,7 @@ check them against the PDFs before the design is frozen.
 | RAM | **Two CY7C199-15** (32K x 8, 15 ns, DIP) |
 | Clock in the BIOS | A `CPU_14MHZ` define (like `CPU_8MHZ`) first; measuring the clock at boot later (section 4) |
 | `FileLoad` | Added (section 5) |
-| File system | **Linked chain**: today's design extended (section 3) |
+| File system | **Linked chain**: v1's design extended (section 3) |
 | Serial | **115200 baud with RTS/CTS** (TL16C550C automatic flow control) |
 | ROM part | **AT28C64B-15** (DIP-28 parallel EEPROM, 8K x 8, 150 ns), `/WE` tied high |
 | Clock bring-up | **Socketed oscillator**: an 8 MHz can for bring-up, a 14 MHz can for use |
@@ -29,11 +31,11 @@ check them against the PDFs before the design is frozen.
 
 | | Recommendation |
 |---|---|
-| **Board** | **10 chips** (as today): W65C02S, **2 x CY7C199-15**, **AT28C64B-15** ROM, **2 x GAL22V10D-7LP**, W65C22S VIA, TL16C550CN, DS1813, oscillator |
+| **Board** | **10 chips** (as v1): W65C02S, **2 x CY7C199-15**, **AT28C64B-15** ROM, **2 x GAL22V10D-7LP**, W65C22S VIA, TL16C550CN, DS1813, oscillator |
 | **Clock** | **14 MHz**: the 15 ns RAM has about 9 ns to spare. Bring-up with an 8 MHz oscillator in the same socket |
 | **ROM** | Copied to RAM at boot, so ROM speed stops mattering; 2 waits on ROM (1 at 8 MHz), only during the copy |
-| **Speed** | Loading `CC.COM`: **803 ms today**, **about 39 ms with `FileLoad` at 14 MHz** (59 ms at 8 MHz) |
-| **File system** | Today's design extended: 512-byte sectors, 16-bit sector numbers (32 MB), 24-bit lengths, 256 files |
+| **Speed** | Loading `CC.COM`: **803 ms on v1**, **about 39 ms with `FileLoad` at 14 MHz** (59 ms at 8 MHz) |
+| **File system** | v1's design extended: 512-byte sectors, 16-bit sector numbers (32 MB), 24-bit lengths, 256 files |
 | **API** | Every existing system call stays identical; new calls after `ArgGet` |
 | **Memory** | 56K RAM for programs, BIOS in RAM at `0xE000`-`0xFFFF` (write-protected) |
 
@@ -59,7 +61,7 @@ flowchart LR
 
 ## Memory map
 
-| Address | Today (rev 12, 56K image) | Next board |
+| Address | v1 (rev 12, 56K image) | Next board |
 |---------|---------------------------|------------|
 | `0x0000`-`0x0058` | BIOS zero page | same |
 | `0x0059`-`0x00DF` | Free for applets | same |
@@ -84,7 +86,7 @@ ICs and oscillator cans. Sockets, crystals, resistors and capacitors are not cou
 
 | Configuration | Chips | List |
 |---------------|------:|------|
-| Today (rev 12) | 10 | CPU, SRAM, ROM, GAL, VIA, ACIA, 24AA512, DS1813, 2 oscillators |
+| v1 (rev 12) | 10 | CPU, SRAM, ROM, GAL, VIA, ACIA, 24AA512, DS1813, 2 oscillators |
 | **Recommended: 14 MHz board** | **10** | CPU, 2 x CY7C199-15, AT28C64B-15, 2 GALs, W65C22S, TL16C550CN, DS1813, oscillator |
 | 8 MHz board with one AS6C1008-55 | 9 | one 55 ns 128K SRAM instead of the two CY7C199 |
 | Divide-by-2 jumper for bring-up | +1 | Needs a flip-flop (74AC74): neither GAL has a free clock input and pins for it. Swapping the oscillator can for an 8 MHz one costs no chip |
@@ -292,10 +294,10 @@ fitted); the emulator takes the same cycles. Copying a
 
 ## 3. File system beyond 64K
 
-Today: 256 sectors of 256 bytes, a 1-byte allocation entry per sector (the whole table in RAM),
+v1: 256 sectors of 256 bytes, a 1-byte allocation entry per sector (the whole table in RAM),
 16-byte directory entries with a 1-byte first sector and a 15-bit length. It extends like this:
 
-| | Today (EEPROM) | Next board (CF) |
+| | v1 (EEPROM) | Next board (CF) |
 |---|---|---|
 | Sector | 256 bytes | 512 bytes (the card's own) |
 | Sector number | 8-bit | **16-bit**: 65,536 sectors = **32 MB** volume (the rest of a larger card unused) |
@@ -316,7 +318,7 @@ Today: 256 sectors of 256 bytes, a 1-byte allocation entry per sector (the whole
 
 ### Saving safely
 
-Today a save builds its new chain in RAM and writes the table only at `FileEndSave`, so a failed save
+On v1 a save builds its new chain in RAM and writes the table only at `FileEndSave`, so a failed save
 changes nothing. The 128 KB table no longer fits in RAM, so a save writes chain entries as it goes.
 To keep a failed save harmless, the header records the chain being written; `FileEndSave` writes the
 directory entry and clears that record. If power fails, the next boot frees the recorded chain.
@@ -325,13 +327,13 @@ directory entry and clears that record. If power fails, the next boot frees the 
 
 | | Linked chain (above) | Contiguous files |
 |---|---|---|
-| Idea | As today: each sector points to the next | Each file is one run of sectors: first sector + length, no allocation table |
+| Idea | As v1: each sector points to the next | Each file is one run of sectors: first sector + length, no allocation table |
 | Load | Follows the chain (runs of consecutive sectors read with one command) | **One command for the whole file** |
 | Save | Any free sectors | Needs one free run as large as the file (writes into the largest gap) |
 | Deleting | Frees the chain | Leaves a gap; a `PACK` command closes gaps |
 | ROM (estimate) | about 1.7 KB | about 1.3 KB |
 
-The linked chain behaves like today's file system and never fails on fragmentation: recommended.
+The linked chain behaves like v1's file system and never fails on fragmentation: recommended.
 
 ### System calls
 
@@ -349,14 +351,14 @@ Applets keep working unchanged: they see the same calls, the same buffer and pie
 
 ### ROM bytes
 
-| Part | Today | Next board (estimate) |
+| Part | v1 | Next board (estimate) |
 |------|------:|------:|
 | Disk driver | 434 (`EEPROM.asm`, I2C) | about 250 (CF) |
 | File system | 1,165 (`File.asm`) | about 1,700 |
 | `FileLoad` | | about 150 (the shell's copy loop, about 60, goes) |
 | Boot copy of ROM | | about 30 |
 | Serial | 173 (6850) | about 180 (16550) |
-| **BIOS total** | **6,848** | **about 7,300-7,600 of 8,192** (built: **7,568**, 618 free below the vectors; v1 is now 6,744 on the 65C02S) |
+| **BIOS total** | **6,848** | **about 7,300-7,600 of 8,192** (built: **7,568**, 618 free below the vectors) |
 
 ## 4. The BIOS clock symbol
 
@@ -381,7 +383,7 @@ wait counts for 14 MHz are safe at 8 MHz too.
 
 | Setting | Value |
 |---------|-------|
-| Next-board defines | `CPU_14MHZ`, `W65C22_VIA`, `UART_16C550` (today: `CPU_8MHZ`, `W65C22_VIA`, `ACIA_6850`) |
+| Next-board defines | `CPU_14MHZ`, `W65C22_VIA`, `UART_16C550` (v1: `CPU_8MHZ`, `W65C22_VIA`, `ACIA_6850`) |
 | VIA timer 1 period (`Time.asm`) | 14,000 − 2 cycles = 1 ms |
 | I2C | One extra `NOP` in the SCL high time (0.6 us or more) |
 | CF busy timeouts | Counted in 1 ms ticks, so they need no clock setting |
@@ -409,7 +411,7 @@ once the board runs; the define is enough for bring-up.
 | ID | After `ArgGet` (existing IDs unchanged) |
 | In | `STR` = filename, `IDX` = where to load, `ACC` = the most bytes that may be loaded (room to the top of RAM), `A` = `DirWalkAction` (find executable or any file, as `FileStartLoad`) |
 | Out | C set on success, `ACC` = bytes loaded. C clear with `LastError`: file not found, out of memory (file larger than `ACC`, checked **before** anything is loaded), disk error |
-| Side effects | Closes a load in progress (one open file, as today). Does not touch `FileDataBuffer` |
+| Side effects | Closes a load in progress (one open file, as on v1). Does not touch `FileDataBuffer` |
 
 How it differs from `FileStartLoad` / `FileNextStream`:
 
@@ -424,11 +426,11 @@ How it differs from `FileStartLoad` / `FileNextStream`:
 | Who would use it | |
 |------------------|---|
 | Shell, starting any program (`loadAndRun`) | Every `CC`, `EDIT`, `VASM`, `VM` ... |
-| `VM.COM` loading a `.BIN` | Today reads pieces from `FileDataBuffer` |
+| `VM.COM` loading a `.BIN` | On v1 reads pieces from `FileDataBuffer` |
 | `EDIT` opening a file | Could load straight into its text buffer |
 | CC, VASM reading source | Keep the stream calls |
 
-| Load at 8 MHz | Today | CF, stream calls | CF, `FileLoad` | `FileLoad` at 14 MHz |
+| Load at 8 MHz | v1 | CF, stream calls | CF, `FileLoad` | `FileLoad` at 14 MHz |
 |---------------|------:|-----------------:|---------------:|---------------------:|
 | `CC.COM` (23,106 B) | 803 ms | about 114 ms | **about 59 ms** | about 39 ms |
 | `EDIT.COM` (10,092 B) | about 350 ms | about 50 ms | **about 26 ms** | about 20 ms |
@@ -479,14 +481,14 @@ EEPROM figures are measured on the emulator (cycles inside `EEPROM.asm` counted 
 CF figures use the measured sector loop (`CompactFlashTests`) plus the wait states; the card's own
 access time is not included.
 
-| One sector | EEPROM today | CF |
+| One sector | v1 EEPROM | CF |
 |---|---:|---:|
 | Size | 256 bytes | 512 bytes |
 | Read | about 62,000 cycles | 8,731 cycles (3 waits); 7,195 without |
 | Cycles per byte | about 242 | 17 (14 without waits) |
 | Write | bound by the 5 ms write cycle per 128 bytes | 6,683 cycles + card write time |
 
-| Work at 8 MHz | Today (EEPROM) | CF, stream calls | CF, `FileLoad` |
+| Work at 8 MHz | v1 (EEPROM) | CF, stream calls | CF, `FileLoad` |
 |------|---------------:|------------------:|----------------:|
 | Load `CC.COM` (23,106 B) | 6.43 M cycles = **803 ms** | about 0.91 M = **114 ms** | about 0.47 M = **59 ms** |
 | Load `EDIT.COM` (10,092 B) | about 2.8 M = 350 ms | about 0.40 M = 50 ms | about 0.21 M = 26 ms |
@@ -494,7 +496,7 @@ access time is not included.
 | Save 8 KB (`SYSTEST FILL W.DAT 32`) | 6.76 M = 845 ms | about 1.1 M = 140 ms + card | same |
 | `DIR` | 0.28 M = 35 ms | about 0.08 M = 10 ms | same |
 
-Today 92% of a `CC.COM` load is spent in `EEPROM.asm`. After loading, EDIT's own start-up work
+On v1, 92% of a `CC.COM` load was spent in `EEPROM.asm`. After loading, EDIT's own start-up work
 (about 2.8 M cycles) is what remains.
 
 ## 8. UART: TL16C550CN
@@ -511,7 +513,7 @@ Today 92% of a `CC.COM` load is spent in `EEPROM.asm`. After loading, EDIT's own
 - **Crystal**: 1.8432 MHz on XIN/XOUT (no oscillator can), Reggie-16's Würth 830003033B with its 15 pF load caps: 115200 baud (divisor 1), the fastest it can give.
   Sharing one oscillator with the CPU saves no chip and forces a poor CPU clock.
 - **Interrupt**: active high; GAL 2 combines it with the VIA's into `/IRQ`.
-- **BIOS**: a `UART_16C550` define instead of `ACIA_6850`; new `Serial.asm` init (divisor, 8N1,
+- **BIOS**: a `UART_16C550` define; new `Serial.asm` init (divisor, 8N1,
   FIFOs, auto RTS/CTS), an ISR that drains the FIFO, transmit on "transmitter empty". XON/XOFF kept
   as an option.
 - **Why not the 6850**: its bus runs from PHI2 itself, so wait states cannot slow it down.
@@ -531,10 +533,10 @@ Today 92% of a `CC.COM` load is spent in `EEPROM.asm`. After loading, EDIT's own
 | Step | |
 |------|---|
 | `CompactFlash` | Done (prototype, 10 tests) |
-| `Uart16C550` | Beside `Acia6850`: registers with divisor latch, FIFOs, interrupt priorities, auto RTS/CTS |
-| `HopperSbc` next-board option | CF at `0xE0`, UART at `0xE8`, ROM copied to RAM via VIA PB7 with write protection, 8-14 MHz (`ClockHz` exists) |
+| `Uart16C550` | Done: registers with divisor latch, FIFOs, interrupt priorities, auto RTS/CTS |
+| `HopperSbcV2` | Done: CF at `0xE0`, UART at `0xE8`, ROM copied to RAM via VIA PB7 with write protection, 8 or 14 MHz |
 | Wait states | Done: every bus cycle (the CPU's dummy cycles too) is counted as GAL 2 counts it, W or W - 1 rises (FAST jumper, back to back, first rise); `Step` adds them |
-| IDE | A "card image" file setting; open / save images |
+| IDE | Done: a "card image" file setting; open / save images |
 | Tests | Next-board decode and wait counts; ROM copy and write protection; every BIOS file system, shell and applet test on CF and the 16550 at 8 and 14 MHz; benchmarks |
 
 Every decision is now in the Decided table at the top.
@@ -543,7 +545,7 @@ Every decision is now in the Decided table at the top.
 
 | Item | State |
 |------|-------|
-| One source tree for both boards (`UART_16C550` selects v2; the v1 image is byte for byte main's) | Done |
+| One source tree for v2 and v3 (`HOPPER_V3` selects v3) | Done |
 | ROM copy to RAM, PB7 high (write-protected copy) | Done |
 | 16550 driver: 115200, FIFOs, automatic RTS/CTS (the ISR pauses at 240 bytes instead of XOFF) | Done |
 | CompactFlash driver: finds the card without card detect (status `0xFF`, busy timeout, device register), SET FEATURES 8-bit, read / write sector, busy timeout | Done |
@@ -552,7 +554,7 @@ Every decision is now in the Decided table at the top.
 | `CPU_14MHZ` timer period (14000 cycles = 1 ms) | Done |
 | PB7 (ROM off) protected from the pin calls; PB6 free | Done |
 | CC's `vzESlots` at `0xC8` | Done |
-| Tests and benchmarks on the emulated v2 board (`Hopper6502.Bios.Tests/V2`) | Done |
+| Tests and benchmarks on the emulated v2 board (`Hopper6502.Bios.Tests`) | Done |
 | Measure the clock at boot (16550 loopback) instead of `CPU_14MHZ` / `CPU_8MHZ` | Open (about 40 bytes; 618 free) |
 | `DiskReadSector` / `DiskWriteSector` system calls | Open |
 | Keep the second half of a sector in FileNextStream (streaming reads each sector twice now) | Open: needs a second 256-byte buffer |

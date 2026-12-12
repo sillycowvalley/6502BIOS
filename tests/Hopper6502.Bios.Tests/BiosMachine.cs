@@ -2,24 +2,23 @@ using Hopper6502.Emu;
 
 namespace Hopper6502.Bios.Tests;
 
-/// <summary>The Hopper 6502 SBC v1 running the new BIOS (8 MHz, EEPROM file system).</summary>
+/// <summary>The Hopper 6502 SBC v2 running the new BIOS (CompactFlash file system, 16550 UART).</summary>
 public sealed class BiosMachine : BoardConsole
 {
-    /// <summary>Boots a 56K machine (8K ROM). The EEPROM's 5 ms write cycle is emulated.</summary>
-    /// <param name="format">Writes an empty file system to the EEPROM before reset.</param>
-    public BiosMachine(bool format = true, int ramKilobytes = 56, bool boot = true)
-        : base(new HopperSbc(ramKilobytes))
+    /// <summary>Boots a v2 board at a clock with a card of a number of sectors (default 32 MB).</summary>
+    /// <param name="format">Writes an empty file system to the card before reset.</param>
+    public BiosMachine(bool format = true, long clockHz = HopperSbcV2.FastClockHz, int cardSectors = 65536, bool boot = true)
+        : base(new HopperSbcV2(clockHz, cardSectors))
     {
-        var bios = Builds.Bios;
+        var bios = Builds.Bios(clockHz);
         Sbc.LoadRom(bios.Image, (ushort)bios.Origin);
-        Sbc.Eeprom.WriteCycleCycles = 40_000;
         if (format) Disk.Format();
         if (boot) Boot();
     }
 
     /// <summary>The emulated board.</summary>
-    public HopperSbc Sbc => (HopperSbc)Board;
+    public HopperSbcV2 Sbc => (HopperSbcV2)Board;
 
-    /// <summary>The EEPROM file system, read and written directly.</summary>
-    public BiosDisk Disk => new(Sbc.Eeprom.Data);
+    /// <summary>The card's file system, read and written directly.</summary>
+    public CfDisk Disk => new(Sbc.Card.Image);
 }

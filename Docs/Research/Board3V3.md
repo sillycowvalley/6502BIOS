@@ -371,11 +371,11 @@ tightest read is the VIA (+43.3 ns, set by its own data delay).
 
 ## In the repository
 
-v3 is its own board everywhere; v1 and v2 are unchanged.
+v3 is its own board everywhere; v2 is unchanged.
 
 | Part | v3 |
 |------|----|
-| Assembler | `HopperSbcDefinesFor(3)`: `CPU_8MHZ`, `W65C22_VIA`, `USB_FT245`, `HOPPER_V3` |
+| Assembler | `HopperSbcDefinesFor(3)`: `CPU_6MHZ`, `W65C22_VIA`, `USB_FT245`, `HOPPER_V3` |
 | BIOS | 16K in the flash: the fixed 8K (`0xE000`, copied to RAM page 7) and a bank (`0xC000`, copied to RAM page 9) holding the HF3 file system and XMODEM (`unit Disk bank`, `unit Xmodem bank`). The FT245R's serial driver (`USB_FT245`); bank register 6; FlashErase (`0x3A`), FlashWrite (`0x3B`); errors `FlashError` (`0x17`), `TransferFailed` (`0x18`) |
 | Assembler | `unit Name bank`: a unit placed at `0xC000`-`0xDFFF`; fixed code may not call it directly ([Assembler.md](../Assembler.md#banked-units)) |
 | Interface | `ZP.BANK` = `0xDF` (v3 only); applets leave `0xDF` alone on every board; the two flash call IDs |

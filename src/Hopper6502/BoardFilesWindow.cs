@@ -9,12 +9,12 @@ using Avalonia.Threading;
 namespace Hopper6502;
 
 /// <summary>
-/// Tools → Board Files: the files on the emulated EEPROM (v1) or CompactFlash card (v2): the
+/// Tools → Board Files: the files on the emulated CompactFlash card (v2) or flash (v3): the
 /// running board's, else the image file's, refreshed each second, with Copy to Board and Save to PC.
 /// </summary>
 public sealed class BoardFilesWindow : Window
 {
-    private readonly Func<byte[]?> eeprom;
+    private readonly Func<byte[]?> listing;
     private readonly Func<byte[]?>? wholeDisk;
     private readonly string disk;
     private readonly Func<string, bool> copyToBoard;
@@ -24,13 +24,13 @@ public sealed class BoardFilesWindow : Window
     private BoardFileSystem? fileSystem;
     private string shown = "";
 
-    /// <param name="eeprom">The disk's bytes now, enough to list the files (null if there is none yet).</param>
+    /// <param name="listing">The disk's bytes now, enough to list the files (null if there is none yet).</param>
     /// <param name="copyToBoard">Copies a PC file to the board (the main window's Copy File to Board).</param>
-    /// <param name="wholeDisk">All of the disk's bytes, to save a file (null: <paramref name="eeprom"/> has them all).</param>
-    /// <param name="disk">What the disk is called: "EEPROM" or "card".</param>
-    public BoardFilesWindow(Func<byte[]?> eeprom, Func<string, bool> copyToBoard, Func<byte[]?>? wholeDisk = null, string disk = "EEPROM")
+    /// <param name="wholeDisk">All of the disk's bytes, to save a file (null: <paramref name="listing"/> has them all).</param>
+    /// <param name="disk">What the disk is called: "card" or "flash".</param>
+    public BoardFilesWindow(Func<byte[]?> listing, Func<string, bool> copyToBoard, Func<byte[]?>? wholeDisk = null, string disk = "card")
     {
-        this.eeprom = eeprom;
+        this.listing = listing;
         this.wholeDisk = wholeDisk;
         this.disk = disk;
         this.copyToBoard = copyToBoard;
@@ -87,13 +87,13 @@ public sealed class BoardFilesWindow : Window
     /// <summary>Reads the disk again; the list changes only if the files did.</summary>
     internal void Refresh(bool force)
     {
-        var bytes = eeprom();
+        var bytes = listing();
         fileSystem = bytes != null ? new BoardFileSystem(bytes) : null;
         var lines = fileSystem?.Files
             .Select(f => $"{f.Name,-13}  {f.Length,6} bytes{(f.IsExecutable ? "  program" : "")}").ToList() ?? new List<string>();
         string text = fileSystem == null ? $"There is no {disk} image yet: start the board."
             : !fileSystem.IsFormatted ? $"The {disk} is not formatted: type FORMAT at the BIOS prompt (or run an applet; the IDE formats it first)."
-            : $"{fileSystem.Files.Count} file(s), {fileSystem.FreeBytes} bytes free ({(fileSystem.Layout == FileSystemLayout.Hopper ? "original BIOS" : "new BIOS")} file system).";
+            : $"{fileSystem.Files.Count} file(s), {fileSystem.FreeBytes} bytes free.";
         string key = string.Join("\n", lines) + text;
         if (!force && key == shown) return;
         shown = key;

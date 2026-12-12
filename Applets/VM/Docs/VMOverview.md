@@ -259,7 +259,7 @@ MemFree              0x01  ; In: ZP.IDX=address | Out: C=success
 MemAvailable         0x02  ; In: None | Out: ZP.ACC=free bytes
 MemMaximum           0x03  ; In: None | Out: ZP.ACC=largest block
 
-; File Operations (requires EEPROM)
+; File Operations (requires a disk)
 FileExists           0x04  ; In: ZP.STR=filename, A=type | Out: C=exists
 FileDelete           0x05  ; In: ZP.STR=filename | Out: C=success
 FileDir              0x06  ; In: None | Out: C=success (prints to serial)

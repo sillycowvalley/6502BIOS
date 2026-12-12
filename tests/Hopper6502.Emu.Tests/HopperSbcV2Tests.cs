@@ -38,7 +38,6 @@ public class HopperSbcV2Tests
         Assert.Equal(new WaitCounts(5, 3, 2, 2), new HopperSbcV2(8_000_000, fastJumper: false).Counts);
         Assert.False(sbc.FirstRiseCounted);                          // 14 MHz: the slowest corner
         Assert.True(new HopperSbcV2(8_000_000).FirstRiseCounted);
-        Assert.Equal("Hopper 6502 SBC v1", new HopperSbc().Name);
     }
 
     [Fact]

@@ -9,14 +9,12 @@ namespace Hopper6502.IdeTests;
 /// </summary>
 public sealed class Board : IDisposable
 {
-    /// <summary>A board running the old BIOS (or the new one, "new"), with 32K of RAM unless chosen.</summary>
-    public Board(int ram = 32, string bios = "old")
+    /// <summary>A v2 board (14 MHz, a blank card) running the BIOS.</summary>
+    public Board()
     {
-        var built = TestPaths.BuildBios(bios);
-        if (bios == "new") ram = BoardConfig.RamFor(built.Origin);
-        Session = new EmulatorSession(ram);
+        var built = TestPaths.BuildBios();
+        Session = new EmulatorSession();
         Session.LoadRom(built.Image, built.Origin);
-        Session.EraseEeprom();
         Session.Reset();
     }
 
@@ -54,12 +52,12 @@ public sealed class Board : IDisposable
     /// <summary>Boots to the prompt.</summary>
     public void BootToPrompt() => RunUntil(() => Terminal.ScreenText().EndsWith(">", StringComparison.Ordinal));
 
-    /// <summary>Uploads the hello applet (formatting the blank EEPROM) and stops at its first instruction if asked.</summary>
+    /// <summary>Uploads the hello applet (formatting the blank card).</summary>
     public AssemblyResult StartHello()
     {
         var hello = TestPaths.BuildHello();
         Assert.True(hello.Success, string.Join("\n", hello.Messages));
-        Uploader = new AppletUploader(AppletUploader.FileNameFor("IdeHello"), hello.ToIntelHex(), formatFirst: Session.EepromIsBlank);
+        Uploader = new AppletUploader(AppletUploader.FileNameFor("IdeHello"), hello.ToIntelHex(), formatFirst: Session.DiskNeedsFormat);
         return hello;
     }
 

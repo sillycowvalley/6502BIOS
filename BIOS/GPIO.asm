@@ -31,14 +31,13 @@ unit GPIO
         SEC
     }
 
-    // A = pin, Y = 0 input / 1 output. Pins 8 and 9 are the EEPROM's I2C bus: making either an
-    // output is refused (C clear, NumericOverflow), as it would stop the file system.
+    // A = pin, Y = 0 input / 1 output. Pins 8 and 9 are the I2C bus (open drain: a
+    // line is pulled low by making it an output): making either an output is refused
+    // (C clear, NumericOverflow), as it would hold the bus.
     PinMode()
     {
-#ifdef CFDISK
         CMP #15
         if (Z) { LDA #16 }              // PB7: the ROM switch
-#endif
         CPY #0
         if (NZ)
         {
@@ -66,10 +65,8 @@ unit GPIO
     // A = pin, Y = 0 low / other high
     PinWrite()
     {
-#ifdef CFDISK
         CMP #15
         if (Z) { LDA #16 }              // PB7: the ROM switch
-#endif
         pinSetup();
         if (NC) { return; }
         CPY #0
@@ -86,9 +83,7 @@ unit GPIO
         if (Z)
         {
             AND #0xFC                   // PB0/PB1 (I2C) inputs read high: keep their output bits 0
-#ifdef CFDISK
             ORA #0x80                   // PB7 stays high: ROM off
-#endif
         }
         STA ZP.PORTB, X
         SEC

@@ -10,7 +10,7 @@ public class V3FlashTests
 {
     private static AssemblyResult BiosV3()
     {
-        var bios = Assembler.Assemble(TestPaths.NewBios, new AssemblerOptions { Defines = new(AssemblerOptions.HopperSbcDefinesFor(3)) });
+        var bios = Assembler.Assemble(TestPaths.Bios, new AssemblerOptions { Defines = new(AssemblerOptions.HopperSbcDefinesFor(3)) });
         Assert.True(bios.Success, string.Join("\n", bios.Messages));
         return bios;
     }

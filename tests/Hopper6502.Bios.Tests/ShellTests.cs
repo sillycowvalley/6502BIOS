@@ -3,70 +3,155 @@ using Xunit.Abstractions;
 
 namespace Hopper6502.Bios.Tests;
 
+/// <summary>The shell on the v2 board: DIR, DEL, MEM, FORMAT and program loading through FileLoad.</summary>
 public class ShellTests
 {
+    private const long Free = 65262L * 512;
     private readonly ITestOutputHelper log;
 
     public ShellTests(ITestOutputHelper log) { this.log = log; }
+
+    private string Run(BoardConsole m, string line, long maxCycles = 400_000_000)
+    {
+        string text = m.Command(line, maxCycles);
+        log.WriteLine($"> {line}\n{text}");
+        return text;
+    }
 
     [Fact]
     public void DirOnAnEmptyDiskShowsOnlyTheFreeSpace()
     {
         var m = new BiosMachine();
-        Assert.Equal("64768 BYTES FREE\n", m.Command("DIR"));
+        Assert.Equal($"{Free} BYTES FREE\n", Run(m, "DIR"));
     }
 
     [Fact]
     public void DirListsNameSizeAndExecutableMark()
     {
         var m = new BiosMachine(boot: false);
-        m.Disk.Write("HELLO.TXT", Encoding.ASCII.GetBytes("Hello"), false);
-        m.Disk.Write("PROG.COM", new byte[300], true);
+        m.Disk.Write("HELLO.COM", new byte[700], true);
+        m.Disk.Write("BIG.TXT", new byte[100_000], false);
+        m.Disk.Write("E.TXT", Array.Empty<byte>(), false);
         m.Boot();
-        string dir = m.Command("DIR");
-        log.WriteLine(dir);
-        Assert.Equal("HELLO.TXT     5\nPROG.COM      300 *\n" + (64768 - 3 * 256) + " BYTES FREE\n", dir);
+        long free = Free - (2 + 196) * 512;
+        Assert.Equal("HELLO.COM     700 *\nBIG.TXT       100000\nE.TXT         0\n" + $"{free} BYTES FREE\n", Run(m, "DIR"));
+        m.Disk.Check();
     }
 
     [Fact]
-    public void MemShowsHeapAndEepromSpace()
+    public void MemShowsHeapAndDiskSpace()
     {
         var m = new BiosMachine();
-        Assert.Equal("MEMORY 54526 BYTES FREE\nEEPROM 64768 BYTES FREE\n", m.Command("MEM"));
+        Assert.Equal($"MEMORY 54526 BYTES FREE\nDISK {Free} BYTES FREE\n", Run(m, "MEM"));
     }
 
     [Fact]
-    public void UnformattedAndMissingEepromAreReported()
+    public void DelRemovesAFileAndFreesItsSectors()
     {
-        var m = new BiosMachine(format: false);
-        Assert.Contains("EEPROM NOT FORMATTED\n", m.Output);
-        Assert.Equal("EEPROM ERROR\n", m.Command("DIR"));
-        Assert.Equal("EEPROM ERROR\n", m.Command("DEL X"));
+        var m = new BiosMachine(boot: false);
+        m.Disk.Write("A.TXT", new byte[5000], false);
+        m.Disk.Write("B.TXT", new byte[10], false);
+        m.Boot();
+        Assert.Equal("", Run(m, "DEL A.TXT"));
+        Assert.Equal(new[] { "B.TXT" }, m.Disk.Files().Select(f => f.Name));
+        Assert.Equal(Free - 512, m.Disk.FreeBytes);
+        m.Disk.Check();
+        Assert.Equal("FILE NOT FOUND\n", Run(m, "DEL A.TXT"));
+        Assert.Equal("FILENAME EXPECTED\n", Run(m, "DEL"));
     }
 
     [Fact]
-    public void ClsSendsTheVt100Sequence()
+    public void FormatAsksFirstThenErasesEverything()
     {
-        var m = new BiosMachine();
-        Assert.Equal("\x1b[2J\x1b[H", m.Command("CLS"));
+        var m = new BiosMachine(boot: false);
+        m.Disk.Write("A.TXT", new byte[600], false);
+        m.Boot();
+        m.Mark();
+        m.Type("FORMAT\r");
+        m.WaitFor("FORMAT DISK (Y/N)? ");
+        m.Type("N");
+        m.WaitFor("> ");
+        Assert.Single(m.Disk.Files());
+        m.Mark();
+        m.Type("FORMAT\r");
+        m.WaitFor("FORMAT DISK (Y/N)? ");
+        m.Type("Y");
+        m.WaitFor("> ", 400_000_000);
+        Assert.Empty(m.Disk.Files());
+        m.Disk.Check();
+        Assert.Equal($"{Free} BYTES FREE\n", Run(m, "DIR"));
     }
 
     [Fact]
-    public void UnknownCommandIsFileNotFound()
+    public void FormatMakesABlankCardUsable()
     {
-        var m = new BiosMachine();
-        Assert.Equal("FILE NOT FOUND\n", m.Command("NOSUCH"));
-        Assert.Equal("FILE NOT FOUND\n", m.Command("NOSUCH.TXT"));
+        var m = new BiosMachine(format: false, cardSectors: 4096);
+        Assert.Equal("DISK ERROR\n", Run(m, "DIR"));
+        m.Mark();
+        m.Type("FORMAT\r");
+        m.WaitFor("(Y/N)? ");
+        m.Type("Y");
+        m.WaitFor("> ", 400_000_000);
+        var disk = m.Disk;
+        Assert.Equal(4096, disk.Volume);
+        disk.Check();
+        Assert.Equal($"{(4096 - 273) * 512} BYTES FREE\n", Run(m, "DIR"));
+    }
+
+    [Fact]
+    public void ProgramsLoadWithFileLoadAndRun()
+    {
+        var m = new BiosMachine(boot: false);
+        m.Disk.Write("SYSTEST.COM", Builds.Applet("SysCallTest/SysTest.asm").Image, true);
+        m.Boot();
+        Assert.Equal("01 [SYSTEST]0\n", Run(m, "SYSTEST"));
+        Assert.Equal("MEMORY 54526 BYTES FREE\nDISK " + m.Disk.FreeBytes + " BYTES FREE\n", Run(m, "MEM"));
+    }
+
+    [Fact]
+    public void AProgramTooBigForRamIsRefused()
+    {
+        var m = new BiosMachine(boot: false);
+        m.Disk.Write("HUGE.COM", new byte[0xD501], true);              // 0x0B00 + 0xD501 > 0xE000
+        m.Boot();
+        Assert.Equal("OUT OF MEMORY\n", Run(m, "HUGE"));
+        Assert.Contains("MEMORY 54526 BYTES FREE", Run(m, "MEM"));
     }
 
     [Fact]
     public void AnEmptyProgramDoesNothing()
     {
         var m = new BiosMachine(boot: false);
-        m.Disk.Write("EMPTY.COM", Array.Empty<byte>(), true);
+        m.Disk.Write("NOTHING.COM", Array.Empty<byte>(), true);
         m.Boot();
-        Assert.Equal("", m.Command("EMPTY"));
-        Assert.Equal("", m.Command("EMPTY"));
+        Assert.Equal("", Run(m, "NOTHING"));
+    }
+
+    [Fact]
+    public void UnknownCommandIsFileNotFound()
+    {
+        var m = new BiosMachine();
+        Assert.Equal("FILE NOT FOUND\n", Run(m, "NOPE"));
+        Assert.Equal("FILENAME TOO LONG\n", Run(m, "ABCDEFGHIJKLMNOP"));
+    }
+
+    [Fact]
+    public void ClsAndBackspaceWork()
+    {
+        var m = new BiosMachine();
+        Assert.Equal("\x1b[2J\x1b[H", Run(m, "CLS"));
+        m.Mark();
+        m.Type("DIX\x08R\r");
+        Assert.Contains("BYTES FREE", m.WaitFor("> "));
+    }
+
+    [Fact]
+    public void ExitStopsTheShell()
+    {
+        var m = new BiosMachine();
+        m.Type("EXIT\r");
+        m.Run(2_000_000);
+        Assert.True(m.Sbc.Cpu.Stopped);
     }
 
     [Fact]
@@ -81,61 +166,15 @@ public class ShellTests
     public void DelNeedsAnExistingFile()
     {
         var m = new BiosMachine(boot: false);
+        long free = m.Disk.FreeBytes;
         m.Disk.Write("A.TXT", new byte[600], false);
         m.Boot();
         Assert.Equal("FILENAME EXPECTED\n", m.Command("DEL"));
         Assert.Equal("FILE NOT FOUND\n", m.Command("DEL B.TXT"));
         Assert.Equal("", m.Command("DEL A.TXT"));
         Assert.Empty(m.Disk.Files());
-        Assert.Equal(64768, m.Disk.FreeBytes);
+        Assert.Equal(free, m.Disk.FreeBytes);
         m.Disk.Check();
-    }
-
-    [Fact]
-    public void FormatAsksFirst()
-    {
-        var m = new BiosMachine(boot: false);
-        m.Disk.Write("A.TXT", new byte[10], false);
-        m.Boot();
-        Assert.Equal("FORMAT EEPROM (Y/N)? N\n", Ask(m, "FORMAT", "N"));
-        Assert.Single(m.Disk.Files());
-        Assert.Equal("FORMAT EEPROM (Y/N)? Y\n", Ask(m, "FORMAT", "y"));
-        Assert.Empty(m.Disk.Files());
-        m.Disk.Check();
-    }
-
-    // types a command that asks a question, answers it and returns the output
-    private static string Ask(BiosMachine m, string command, string key)
-    {
-        m.Mark();
-        m.Type(command + "\r");
-        m.WaitFor(command + "\n");
-        m.WaitFor("? ");
-        m.Type(key);
-        m.Mark();
-        return "FORMAT EEPROM (Y/N)? " + m.WaitFor("> ")[..^2];
-    }
-
-    [Fact]
-    public void FormatMakesAnUnformattedEepromUsable()
-    {
-        var m = new BiosMachine(format: false);
-        m.Mark();
-        m.Type("FORMAT\r");
-        m.WaitFor("(Y/N)? ");
-        m.Type("Y");
-        m.WaitFor("> ");
-        m.Disk.Check();
-        Assert.Equal("64768 BYTES FREE\n", m.Command("DIR"));
-    }
-
-    [Fact]
-    public void ExitStopsTheShell()
-    {
-        var m = new BiosMachine();
-        m.Type("EXIT\r");
-        m.Run(1_000_000);
-        Assert.True(m.Sbc.Cpu.Stopped);
     }
 
     [Fact]

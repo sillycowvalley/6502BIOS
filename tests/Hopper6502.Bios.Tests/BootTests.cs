@@ -1,7 +1,9 @@
+using Hopper6502.Emu;
 using Xunit.Abstractions;
 
 namespace Hopper6502.Bios.Tests;
 
+/// <summary>The BIOS built for the v2 board, booting on the emulated v2 board.</summary>
 public class BootTests
 {
     private readonly ITestOutputHelper log;
@@ -11,14 +13,17 @@ public class BootTests
     [Fact]
     public void BiosFitsTheEightKRom()
     {
-        var bios = Builds.Bios;
-        log.WriteLine($"BIOS: 0x{bios.Origin:X4}-0x{bios.End - 1:X4}, {bios.Size} bytes");
-        Assert.Equal(0xE000, bios.Origin);
-        Assert.True(bios.End <= 0xFFFA);
+        foreach (long clock in new[] { 14_000_000L, 8_000_000L })
+        {
+            var bios = Builds.Bios(clock);
+            log.WriteLine($"v2 BIOS ({clock / 1_000_000} MHz): 0x{bios.Origin:X4}-0x{bios.End - 1:X4}, {bios.Size} bytes, {0xFFFA - bios.End} free");
+            Assert.Equal(0xE000, bios.Origin);
+            Assert.True(bios.End <= 0xFFFA);
+        }
     }
 
     [Fact]
-    public void BootShowsBannerMemoryAndPrompt()
+    public void BootShowsBannerMemoryDiskAndPrompt()
     {
         var m = new BiosMachine(boot: false);
         string text = m.Boot();
@@ -26,7 +31,44 @@ public class BootTests
         Assert.StartsWith("\x1b[2J\x1b[H", text);
         Assert.Contains("SYSTEM READY\n", text);
         Assert.Contains("MEMORY 54526 BYTES FREE\n", text);   // 0x0B00-0xDFFF, one 2-byte header
-        Assert.Contains("EEPROM 64768 BYTES FREE\n", text);   // 253 data sectors
+        Assert.Contains("DISK 33414144 BYTES FREE\n", text);  // 65262 data sectors of 512 bytes
         Assert.EndsWith("> ", text);
+        Assert.False(m.Sbc.RomEnabled);                       // running from the RAM copy
+    }
+
+    [Fact]
+    public void TheRamCopyIsWriteProtected()
+    {
+        var m = new BiosMachine();
+        byte before = m.Sbc.PeekRam(0xE000);
+        m.Sbc.Write(0xE000, (byte)~before);
+        Assert.Equal(before, m.Sbc.PeekRam(0xE000));
+        Assert.Equal(Builds.Bios().Image[0], before);
+    }
+
+    [Fact]
+    public void BootsAtTheEightMegahertzBringUpClock()
+    {
+        var m = new BiosMachine(clockHz: 8_000_000, boot: false);
+        string text = m.Boot();
+        Assert.Contains("DISK 33414144 BYTES FREE\n", text);
+    }
+
+    [Fact]
+    public void WithoutACardTheDiskIsNotFound()
+    {
+        var m = new BiosMachine(boot: false);
+        m.Sbc.CardInserted = false;
+        string text = m.Boot();
+        Assert.Contains("DISK NOT FOUND\n", text);
+        Assert.Contains("DISK ERROR", m.Command("DIR"));
+    }
+
+    [Fact]
+    public void AnUnformattedCardSaysSo()
+    {
+        var m = new BiosMachine(format: false, boot: false);
+        string text = m.Boot();
+        Assert.Contains("DISK NOT FORMATTED\n", text);
     }
 }

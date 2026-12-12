@@ -2,7 +2,7 @@ using Hopper6502.Emu;
 
 namespace Hopper6502.Emu.Tests;
 
-/// <summary>The parts of HopperSbc the IDE's debugger uses.</summary>
+/// <summary>The parts of the board the IDE's debugger uses (on the v2 board).</summary>
 public class DebuggerApiTests
 {
     // E000 JSR E010      main
@@ -17,7 +17,7 @@ public class DebuggerApiTests
     // E032 RTI
     // E040 JSR E043      endless subroutine
     // E043 BRA E043
-    private static HopperSbc Board()
+    private static HopperSbcV2 Board()
     {
         var rom = new byte[0x2000];
         Array.Fill(rom, (byte)0xEA);
@@ -28,7 +28,7 @@ public class DebuggerApiTests
         Put(0xE030, 0xE6, 0x22, 0x40);
         Put(0xE040, 0x20, 0x43, 0xE0, 0x80, 0xFE);
         Put(0xFFFA, 0x30, 0xE0, 0x00, 0xE0, 0x00, 0xE0);
-        var sbc = new HopperSbc();
+        var sbc = new HopperSbcV2();
         sbc.LoadRom(rom, 0xE000);
         sbc.Reset();
         return sbc;
@@ -133,7 +133,7 @@ public class DebuggerApiTests
     public void ElapsedTimeFollowsTheClock()
     {
         var sbc = Board();
-        sbc.RunCycles(8_000_000);
+        sbc.RunCycles(14_000_000);
         Assert.InRange(sbc.ElapsedTime.TotalMilliseconds, 1000, 1001);
     }
 
@@ -141,14 +141,19 @@ public class DebuggerApiTests
     public void PeekMemoryHasNoSideEffects()
     {
         var sbc = Board();
-        sbc.Write(HopperSbc.AciaBase, 0x95); // 8N1, receive interrupt on
+        ushort uart = HopperSbcV2.UartBase;
+        sbc.Write((ushort)(uart + Uart16C550.RegLcr), 0x80);          // divisor 1: 115200 baud
+        sbc.Write(uart, 1);
+        sbc.Write((ushort)(uart + Uart16C550.RegLcr), 0x03);          // 8N1
+        sbc.Write((ushort)(uart + Uart16C550.RegFcr), 0x07);          // FIFOs on
+        sbc.Write((ushort)(uart + Uart16C550.RegMcr), Uart16C550.McrRts);
         sbc.Receive("A");
-        sbc.Acia.Tick(1_000_000);
-        byte[] before = sbc.PeekMemory(HopperSbc.AciaBase, 2);
-        byte[] after = sbc.PeekMemory(HopperSbc.AciaBase, 2);
+        sbc.RunCycles(100_000);
+        byte[] before = sbc.PeekMemory(uart, 8);
+        byte[] after = sbc.PeekMemory(uart, 8);
         Assert.Equal(before, after);
-        Assert.Equal((byte)'A', after[1]);
-        Assert.True((after[0] & Acia6850.StatusRdrf) != 0);
+        Assert.Equal((byte)'A', after[Uart16C550.RegData]);
+        Assert.True((after[Uart16C550.RegLsr] & Uart16C550.LsrDataReady) != 0);
         Assert.Equal(new byte[] { 0xE6, 0x20 }, sbc.PeekMemory(0xE010, 2));
     }
 
@@ -157,42 +162,27 @@ public class DebuggerApiTests
     {
         var sbc = Board();
         sbc.BufferOutput = true;
-        sbc.Write(HopperSbc.AciaBase, 0x15);
-        sbc.Write(HopperSbc.AciaBase + 1, (byte)'H');
-        sbc.Write(HopperSbc.AciaBase + 1, (byte)'i');
+        ushort uart = HopperSbcV2.UartBase;
+        sbc.Write((ushort)(uart + Uart16C550.RegLcr), 0x80);          // divisor 1: 115200 baud
+        sbc.Write(uart, 1);
+        sbc.Write((ushort)(uart + Uart16C550.RegLcr), 0x03);
+        sbc.Write((ushort)(uart + Uart16C550.RegFcr), 0x07);
+        sbc.Write(uart, (byte)'H');
+        sbc.Write(uart, (byte)'i');
+        sbc.RunCycles(100_000);
         Assert.Equal("Hi"u8.ToArray(), sbc.TakeOutput());
         Assert.Empty(sbc.TakeOutput());
     }
 
     [Fact]
-    public void PowerCycleClearsRamButKeepsTheEeprom()
+    public void PowerCycleClearsRamButKeepsTheCard()
     {
         var sbc = Board();
         sbc.Write(0x0400, 0x55);
-        sbc.Eeprom.Data[0x1234] = 0x66;
+        sbc.Card.Image[0x1234] = 0x66;
         sbc.PowerCycle();
         Assert.Equal(0, sbc.Peek(0x0400));
-        Assert.Equal(0x66, sbc.Eeprom.Data[0x1234]);
+        Assert.Equal(0x66, sbc.Card.Image[0x1234]);
         Assert.Equal(0xE000, sbc.Cpu.PC);
-    }
-
-    [Fact]
-    public void EepromContentsRoundTripThroughAFile()
-    {
-        string path = Path.GetTempFileName();
-        try
-        {
-            var sbc = Board();
-            sbc.Eeprom.Data[0] = 0x12;
-            sbc.Eeprom.Data[0xFFFF] = 0x34;
-            sbc.SaveEeprom(path);
-            var other = Board();
-            other.LoadEeprom(path);
-            Assert.Equal(sbc.Eeprom.Data, other.Eeprom.Data);
-        }
-        finally
-        {
-            File.Delete(path);
-        }
     }
 }

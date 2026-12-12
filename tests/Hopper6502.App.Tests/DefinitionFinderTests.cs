@@ -36,19 +36,19 @@ public class DefinitionFinderTests
         Assert.Contains("ACCL", File.ReadAllLines(zp!.Path)[zp.Line - 1]);
         Assert.Contains("const", File.ReadAllLines(zp.Path)[zp.Line - 1]);
 
-        var member = DefinitionFinder.Find("ErrorID.OverwriteWarning", TestPaths.Bios, files, Read);
+        var member = DefinitionFinder.Find("ErrorID.DirectoryFull", TestPaths.Bios, files, Read);
         Assert.NotNull(member);
-        Assert.Matches(@"^\s*OverwriteWarning\s*=", File.ReadAllLines(member!.Path)[member.Line - 1]);
+        Assert.Matches(@"^\s*DirectoryFull\s*=", File.ReadAllLines(member!.Path)[member.Line - 1]);
     }
 
     [Fact]
     public void BareNamesFindTheirMethodInTheCurrentFile()
     {
         var files = DefinitionFinder.Closure(TestPaths.Bios, Read);
-        var found = DefinitionFinder.Find("cmdFormat", TestPaths.Bios, files, Read);
+        var found = DefinitionFinder.Find("probeRam", TestPaths.Bios, files, Read);
         Assert.NotNull(found);
         Assert.Equal(TestPaths.Bios, found!.Path);
-        Assert.Matches(@"^\s*cmdFormat\(\)", File.ReadAllLines(TestPaths.Bios)[found.Line - 1]);
+        Assert.Matches(@"^\s*probeRam\(\)", File.ReadAllLines(TestPaths.Bios)[found.Line - 1]);
         Assert.Null(DefinitionFinder.Find("NoSuchThingAnywhere", TestPaths.Bios, files, Read));
     }
 }

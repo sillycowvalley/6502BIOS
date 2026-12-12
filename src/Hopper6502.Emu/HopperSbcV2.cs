@@ -17,7 +17,7 @@ public readonly record struct WaitCounts(int CompactFlash, int Uart, int Via, in
 /// The Hopper 6502 SBC v2 (Boards/HopperSBCv2/HopperSBCv2.md): a W65C02S at 14 MHz (8 MHz for
 /// bring-up), two 32K RAMs (0x0000-0xFFFF), an AT28C64B 8K ROM at 0xE000, and in zero page a
 /// CompactFlash card (0xE0-0xE7, 8-bit True IDE through a CF-to-IDE-44 adapter), a TL16C550C UART
-/// (0xE8-0xEF, 1.8432 MHz crystal) and a W65C22S VIA (0xF0-0xFF). No 24AA512: the I2C bus on
+/// (0xE8-0xEF, 1.8432 MHz crystal) and a W65C22S VIA (0xF0-0xFF). The I2C bus on
 /// PB0 / PB1 goes to a header (attach devices to <see cref="HopperBoard.I2c"/>).
 /// <list type="bullet">
 /// <item>ROM: at reset VIA PB7 is an input and a pull-down holds it low (ROMOFF low): reads of
