@@ -224,22 +224,9 @@ unit CFile
         SEC
     }
 
-    // NEXT = 0? Out: Z set when NEXT0/1 = 0; else counts one byte (NEXT - 1, count + 1)
-    countDown()
-    {
-        LDA ZP.NEXT0
-        ORA ZP.NEXT1
-        if (Z) { return; }
-        LDA ZP.NEXT0
-        if (Z) { DEC ZP.NEXT1 }
-        DEC ZP.NEXT0
-        INC countL
-        if (Z) { INC countH }
-        LDA #1                          // NZ
-    }
-
     // IDX = buffer, IDY = element size, ACC = element count, NEXT = FILE*.
-    // Out: TOP = bytes read (fewer at the end of the file), or -1.
+    // Out: TOP = bytes read (fewer at the end of the file), or -1. Copies runs straight from
+    // FileDataBuffer.
     Read()
     {
         LDA #1
@@ -255,18 +242,89 @@ unit CFile
             LDA ZP.NEXT0
             ORA ZP.NEXT1
             if (Z) { break; }
-            getByte();
-            if (NC) { break; }
-            STA [ZP.IDX]
-            INC ZP.IDXL
-            if (Z) { INC ZP.IDXH }
-            countDown();
+            LDA cIndexL
+            CMP File.TransferLengthL
+            if (Z)
+            {
+                LDA cIndexH
+                CMP File.TransferLengthH
+                if (Z)                  // the buffer is used up: the next part of the file
+                {
+                    File.NextStream();
+                    if (NC) { break; }  // the end of the file
+                    STZ cIndexL
+                    STZ cIndexH
+                }
+            }
+            // n = the bytes left in the buffer (0 = 256), at most NEXT
+            SEC
+            LDA File.TransferLengthL
+            SBC cIndexL
+            LDX ZP.NEXT1
+            if (Z)
+            {
+                CMP #0
+                if (Z)
+                {
+                    LDA ZP.NEXT0
+                }
+                else
+                {
+                    CMP ZP.NEXT0
+                    if (C) { LDA ZP.NEXT0 }
+                }
+            }
+            STA ZP.TEMP
+            LDX cIndexL
+            LDY #0
+            loop
+            {
+                LDA Buffers.FileDataBuffer, X
+                STA [ZP.IDX], Y
+                INX
+                INY
+                CPY ZP.TEMP
+                if (Z) { break; }
+            }
+            STX cIndexL
+            LDA ZP.TEMP
+            advance();
+            CLC                         // cIndexH: 1 once the 256 bytes are used
+            LDA cIndexL
+            if (Z) { INC cIndexH }
         }
         topCount();
     }
 
+    // A = n bytes moved (0 = 256): IDX += n, NEXT -= n, count += n.
+    advance()
+    {
+        STA ZP.TEMP
+        CLC
+        ADC ZP.IDXL
+        STA ZP.IDXL
+        if (C) { INC ZP.IDXH }
+        SEC
+        LDA ZP.NEXT0
+        SBC ZP.TEMP
+        STA ZP.NEXT0
+        if (NC) { DEC ZP.NEXT1 }
+        CLC
+        LDA countL
+        ADC ZP.TEMP
+        STA countL
+        if (C) { INC countH }
+        LDA ZP.TEMP
+        if (Z)                          // 256
+        {
+            INC ZP.IDXH
+            DEC ZP.NEXT1
+            INC countH
+        }
+    }
+
     // IDX = buffer, IDY = element size, ACC = element count, NEXT = FILE*.
-    // Out: TOP = bytes written, or -1 if not all could be written.
+    // Out: TOP = bytes written, or -1 if not all could be written. One AppendStream.
     Write()
     {
         LDA #2
@@ -277,22 +335,31 @@ unit CFile
             return;
         }
         byteCount();
-        loop
+        LDA ZP.IDXL
+        STA File.SectorSourceL
+        LDA ZP.IDXH
+        STA File.SectorSourceH
+        LDA ZP.NEXT0
+        STA File.TransferLengthL
+        STA countL
+        LDA ZP.NEXT1
+        STA File.TransferLengthH
+        STA countH
+        File.AppendStream();
+        if (NC)
         {
-            LDA ZP.NEXT0
-            ORA ZP.NEXT1
-            if (Z) { break; }
-            LDA [ZP.IDX]
-            File.AppendByte();
-            if (NC)
-            {
-                topMinusOne();
-                return;
-            }
-            INC ZP.IDXL
-            if (Z) { INC ZP.IDXH }
-            countDown();
+            topMinusOne();
+            return;
         }
+        CLC                             // IDX past the bytes written, NEXT = 0
+        LDA ZP.IDXL
+        ADC countL
+        STA ZP.IDXL
+        LDA ZP.IDXH
+        ADC countH
+        STA ZP.IDXH
+        STZ ZP.NEXT0
+        STZ ZP.NEXT1
         topCount();
     }
 }

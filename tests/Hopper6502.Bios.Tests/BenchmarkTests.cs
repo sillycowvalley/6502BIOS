@@ -65,6 +65,7 @@ public class BenchmarkTests
         Report("vhello (a VM program) through vm", Measure(m, "vhello"), Recorded.Vm);
         Report("SYSTEST MATH (Long maths)", Measure(m, "systest MATH"), Recorded.Math);
         Report("SYSTEST HEAP (heap stress)", Measure(m, "systest HEAP"), Recorded.Heap);
+        Report("systest CFILE (fputc, fwrite, fgetc, fread)", Measure(m, "systest CFILE"), Recorded.CFile);
 
         m.Mark();
         m.Type("edit text.txt\r");
@@ -122,6 +123,7 @@ public class BenchmarkTests
         public const long Heap = 94_833_423;
         public const long EditOpen = 9_214_741;
         public const long EditSave = 5_192_413;
+        public const long CFile = 10_000_000;
         public const long Hex = 20_621_641;
         public const long LoadVasm = 683_582;
     }
