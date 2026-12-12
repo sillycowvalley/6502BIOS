@@ -1,0 +1,128 @@
+using Xunit.Abstractions;
+
+namespace Hopper6502.Bios.Tests;
+
+/// <summary>
+/// Blink and sieve, each in C (Applets/C/Samples), Hopper Assembly (Benchmarks) and VM assembly
+/// (Applets/VM/Samples): the same work in the three languages. The card is set up as the IDE's
+/// Install /usr leaves it (the sources in /usr/src/c, /usr/src/asm and /usr/src/vasm, the units asm
+/// uses in /usr/include), and each program is built on the emulated v2 board at 14 MHz by cc, asm or
+/// vasm in its folder and run there. The sieves print the same text, and each fails if it gets more
+/// than 10% slower than its figure in Benchmarks/README.md; the blinks toggle pin 0 the same way and
+/// stop on a key with "Stopped".
+/// </summary>
+public class SameWorkTests
+{
+    private const double Hz = 14_000_000;
+    private readonly ITestOutputHelper log;
+
+    public SameWorkTests(ITestOutputHelper log) { this.log = log; }
+
+    /// <summary>The language: its folder under /usr/src and the command that builds "name" there.</summary>
+    public enum Language { C, Asm, Vm }
+
+    /// <summary>A card with cc, asm, vasm and vm in /bin and /usr as Install /usr fills it.</summary>
+    private static BiosMachine UsrBoard()
+    {
+        var m = new BiosMachine(boot: false);
+        m.Disk.Write("bin/cc", Builds.Applet("C/CC.asm").Image, true);
+        m.Disk.Write("bin/asm", Builds.Applet("Asm/asm.asm").Image, true);
+        m.Disk.Write("bin/vasm", Builds.Applet("VM/vasm.asm").Image, true);
+        m.Disk.Write("bin/vm", Builds.Applet("VM/VM.asm").Image, true);
+        foreach (string folder in new[] { "usr", "usr/src", "usr/src/c", "usr/src/vasm", "usr/src/asm", "usr/include", "usr/include/system", "usr/include/interface" })
+            m.Disk.MakeFolder(folder);
+        Copy(m, "Applets/C/Samples", "*.c", "usr/src/c");
+        Copy(m, "Applets/VM/Samples", "*.vma", "usr/src/vasm");
+        Copy(m, "Benchmarks", "*.asm", "usr/src/asm");
+        Copy(m, "Applets/System", "*.asm", "usr/include/system");
+        Copy(m, "Interface", "*.asm", "usr/include/interface");
+        m.Boot();
+        return m;
+    }
+
+    /// <summary>Copies a repository folder's files onto the card with lower-case names, as Install /usr does.</summary>
+    private static void Copy(BiosMachine m, string repoFolder, string pattern, string diskFolder)
+    {
+        foreach (string file in Directory.GetFiles(TestPaths.Repo(repoFolder), pattern).OrderBy(f => f, StringComparer.Ordinal))
+        {
+            string name = Path.GetFileName(file).ToLowerInvariant();
+            if (name.Length > 15 && name.EndsWith(".asm")) name = name[..^4];
+            byte[] data = File.ReadAllBytes(file);
+            if (name.Length > 15 || data.Length > 0x7FFF) continue;
+            m.Disk.Write(diskFolder + "/" + name, data, false);
+        }
+    }
+
+    /// <summary>Builds "name" on the board in its language's /usr/src folder and leaves that the current folder.</summary>
+    private BiosMachine Build(Language language, string name)
+    {
+        var m = UsrBoard();
+        string folder = language switch { Language.C => "c", Language.Asm => "asm", _ => "vasm" };
+        string command = language switch { Language.C => $"cc {name}", Language.Asm => $"asm {name}.asm {name}", _ => $"vasm {name}" };
+        m.Command("cd /usr/src/" + folder);
+        string text = m.Command(command, 8_000_000_000).Replace("\r", "");
+        log.WriteLine($"$ {command}\n{text}");
+        Assert.True(m.Disk.AllFiles().Any(f => f.Path == $"/usr/src/{folder}/{name}"), text);
+        return m;
+    }
+
+    [Theory]
+    [InlineData(Language.Asm, Recorded.SieveAsm)]
+    [InlineData(Language.C, Recorded.SieveC)]
+    [InlineData(Language.Vm, Recorded.SieveVm)]
+    public void Sieve(Language language, long recorded)
+    {
+        var m = Build(language, "sieve");
+        m.Mark();
+        m.Type("sieve\r");
+        m.WaitFor("\n", 50_000_000);
+        long start = m.LastMatchCycle;
+        string text = BoardConsole.BeforePrompt(m.WaitFor("$ ", 20_000_000_000)).Replace("\r", "");
+        long cycles = m.LastMatchCycle - start;
+        log.WriteLine(text);
+        log.WriteLine($"sieve ({language}): {cycles:N0} cycles, {cycles / Hz:F2} s at 14 MHz");
+        Assert.StartsWith("10 iterations\n\n1899 primes\n", text);
+        Assert.Matches(@"^10 iterations\n\n1899 primes\n\d+ ms\n$", text);
+        Assert.True(cycles <= recorded * 11 / 10, $"sieve ({language}): {cycles} cycles, recorded {recorded}");
+        m.Disk.Check();
+    }
+
+    [Theory]
+    [InlineData(Language.Asm)]
+    [InlineData(Language.C)]
+    [InlineData(Language.Vm)]
+    public void BlinkTogglesPinZeroUntilAKey(Language language)
+    {
+        var m = Build(language, "blink");
+        var port = m.Sbc.Via.A;
+        var levels = new List<(int Level, long Cycle)>();
+        port.Changed += () =>
+        {
+            int level = (port.Direction & 1) != 0 ? port.Output & 1 : -1;
+            if (level >= 0 && (levels.Count == 0 || levels[^1].Level != level)) levels.Add((level, m.Cycles));
+        };
+        m.Mark();
+        m.Type("blink\r");
+        m.Run(14_000_000 * 9 / 2);              // 4.5 seconds at 14 MHz: on, off, on, off, on
+        Assert.Equal(new[] { 0, 1, 0, 1, 0 }, levels.Select(l => l.Level).Take(5).ToArray());
+        // a second on and a second off, as near as the BIOS clock gives
+        for (int i = 2; i < 5; i++)
+        {
+            double seconds = (levels[i].Cycle - levels[i - 1].Cycle) / Hz;
+            log.WriteLine($"blink ({language}): {(levels[i].Level == 1 ? "off" : "on")} for {seconds:F3} s");
+            Assert.InRange(seconds, 0.99, 1.02);
+        }
+        m.Type("x");
+        string text = m.WaitFor("$ ", 14_000_000 * 3).Replace("\r", "");
+        Assert.Contains("Stopped\n", text);
+        m.Disk.Check();
+    }
+
+    /// <summary>The sieve cycles in Benchmarks/README.md (14 MHz, built on the board).</summary>
+    internal static class Recorded
+    {
+        public const long SieveAsm = 11_638_763;
+        public const long SieveC = 151_309_711;
+        public const long SieveVm = 168_502_251;
+    }
+}

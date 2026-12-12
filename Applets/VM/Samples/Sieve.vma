@@ -1,0 +1,183 @@
+; The BYTE sieve: Jim Gilbreath, BYTE, September 1981. 8191 flags, 10 iterations.
+; The same work as C/Samples/sieve.c and Benchmarks/Sieve.asm: prints "1899 primes" and
+; the time in ms from the BIOS clock.
+;
+;     flags = malloc(size + 1);
+;     printf("10 iterations\n");
+;     start = millis();
+;     for (iter = 1; iter <= 10; iter++) {
+;         count = 0;
+;         for (i = 0; i <= size; i++)
+;             flags[i] = 1;
+;         for (i = 0; i <= size; i++)
+;             if (flags[i]) {
+;                 prime = i + i + 3;
+;                 k = i + prime;
+;                 while (k <= size) {
+;                     flags[k] = 0;
+;                     k += prime;
+;                 }
+;                 count++;
+;             }
+;     }
+;     printf("\n%d primes\n", count);
+;     printf("%ld ms\n", millis() - start);
+;     free(flags);
+.CONST
+    ZP.ACC          0x10
+    ZP.TOP0         0x12
+    ZP.TOP2         0x14
+    ZP.NEXT0        0x16
+    ZP.IDX          0x1A
+    ZP.STR          0x1E
+    Mem.Allocate    0x00
+    Mem.Free        0x02
+    Print.String    0x22
+    Time.Millis     0x30
+    Long.Sub        0x36
+    Long.Print      0x3E
+
+.DATA
+    ITERATIONS "10 iterations\n"
+    PRIMES " primes\n"
+    NEWLINE "\n"
+    MS " ms\n"
+    NOMEMORY "Not enough memory\n"
+
+.MAIN
+    ; locals (a word at n is BP+n and BP+n-1):
+    ; flags  0
+    ; count  -2
+    ; i      -4
+    ; k      -6
+    ; prime  -8
+    ; iter   -10 (byte)
+    ; start  -11 (long)
+    ENTER 15
+
+    ; flags = malloc(size + 1)
+    PUSHW 8191
+    POPZW ZP.ACC
+    SYSCALL Mem.Allocate
+    PUSHC
+    BNZF allocated
+    PUSHD NOMEMORY
+    POPZW ZP.STR
+    SYSCALL Print.String
+    HALT
+allocated:
+    PUSHZW ZP.IDX
+    POPLW 0
+
+    PUSHD ITERATIONS
+    POPZW ZP.STR
+    SYSCALL Print.String
+    SYSCALL Time.Millis
+    PUSHZQ ZP.TOP0
+    POPLQ -11
+
+    ; for (iter = 1; iter <= 10; iter++)
+    PUSHB1
+    POPLB -10
+iterLoop:
+    PUSHW0
+    POPLW -2            ; count = 0
+
+    ; for (i = 0; i <= size; i++) flags[i] = 1
+    PUSHW0
+    POPLW -4
+fillLoop:
+    PUSHLW 0
+    PUSHLW -4
+    ADDW
+    PUSHB1
+    WRITEB
+    INCLW -4
+    PUSHLW -4
+    PUSHW 8190
+    LEW
+    BNZR fillLoop
+
+    ; for (i = 0; i <= size; i++)
+    PUSHW0
+    POPLW -4
+scanLoop:
+    PUSHLW 0            ; if (flags[i])
+    PUSHLW -4
+    ADDW
+    READB
+    BZF nextI
+    PUSHLW -4           ; prime = i + i + 3
+    DUPW
+    ADDW
+    PUSHW 3
+    ADDW
+    POPLW -8
+    PUSHLW -4           ; k = i + prime
+    PUSHLW -8
+    ADDW
+    POPLW -6
+strikeLoop:
+    PUSHLW -6           ; while (k <= size)
+    PUSHW 8190
+    LEW
+    BZF struck
+    PUSHLW 0            ; flags[k] = 0
+    PUSHLW -6
+    ADDW
+    PUSHB0
+    WRITEB
+    PUSHLW -6           ; k += prime
+    PUSHLW -8
+    ADDW
+    POPLW -6
+    BRAR strikeLoop
+struck:
+    INCLW -2            ; count++
+nextI:
+    INCLW -4
+    PUSHLW -4
+    PUSHW 8190
+    LEW
+    BNZR scanLoop
+
+    INCLB -10
+    PUSHLB -10
+    PUSHB 10
+    LEB
+    BNZR iterLoop
+
+    ; printf("\n%d primes\n", count)
+    PUSHD NEWLINE
+    POPZW ZP.STR
+    SYSCALL Print.String
+    PUSHLW -2
+    PUSHW0
+    POPZQ ZP.TOP0
+    SYSCALL Long.Print
+    PUSHD PRIMES
+    POPZW ZP.STR
+    SYSCALL Print.String
+
+    ; printf("%ld ms\n", millis() - start)
+    SYSCALL Time.Millis
+    PUSHZQ ZP.TOP0
+    POPZQ ZP.NEXT0
+    PUSHLQ -11
+    POPZQ ZP.TOP0
+    SYSCALL Long.Sub
+    PUSHZQ ZP.NEXT0
+    POPZQ ZP.TOP0
+    SYSCALL Long.Print
+    PUSHD MS
+    POPZW ZP.STR
+    SYSCALL Print.String
+
+    ; free(flags)
+    PUSHLW 0
+    POPZW ZP.IDX
+    SYSCALL Mem.Free
+
+    DROPW DROPW DROPW DROPW DROPW DROPW DROPW DROPB
+    LEAVE
+    HALT

@@ -101,52 +101,6 @@ public class AppletTests
     }
 
     [Fact]
-    public void CcBlinkTogglesPinZeroUntilAKey()
-    {
-        var m = With(("bin/cc", "C/CC.asm"));
-        m.Disk.Write("blink.c", Sample("C/Samples/blink.c"), false);
-        m.Boot();
-        string compile = Run(m, "cc blink", 8_000_000_000);
-        Assert.True(m.Disk.Files().Any(f => f.Name == "blink" && f.Executable), compile);
-        var port = m.Sbc.Via.A;
-        var levels = new List<int>();
-        port.Changed += () =>
-        {
-            int level = (port.Direction & 1) != 0 ? port.Output & 1 : -1;
-            if (levels.Count == 0 || levels[^1] != level) levels.Add(level);
-        };
-        m.Mark();
-        m.Type("blink\r");
-        m.Run(14_000_000 * 5 / 2);              // 2.5 seconds at 14 MHz: on, off, on
-        Assert.Equal(new[] { 0, 1, 0, 1 }, levels.Where(l => l >= 0).Take(4).ToArray());
-        m.Type("x");
-        Assert.Contains("Stopped", m.WaitFor("$ ", 14_000_000 * 2));
-        m.Disk.Check();
-    }
-
-    [Fact]
-    public void NativeBlinkTogglesPinZeroUntilAKey()
-    {
-        var m = new BiosMachine(boot: false);
-        m.Disk.Write("blink", Builds.Benchmark("Blink.asm").Image, true);
-        m.Boot();
-        var port = m.Sbc.Via.A;
-        var levels = new List<int>();
-        port.Changed += () =>
-        {
-            int level = (port.Direction & 1) != 0 ? port.Output & 1 : -1;
-            if (levels.Count == 0 || levels[^1] != level) levels.Add(level);
-        };
-        m.Mark();
-        m.Type("blink\r");
-        m.Run(14_000_000 * 5 / 2);              // 2.5 seconds at 14 MHz: on, off, on
-        Assert.Equal(new[] { 0, 1, 0, 1 }, levels.Where(l => l >= 0).Take(4).ToArray());
-        m.Type("x");
-        Assert.Contains("Stopped", m.WaitFor("$ ", 14_000_000 * 3));
-        m.Disk.Check();
-    }
-
-    [Fact]
     public void CcCompilesTypeAndTheProgramRuns()
     {
         var m = With(("bin/cc", "C/CC.asm"));

@@ -1,5 +1,5 @@
 // The BYTE sieve: Jim Gilbreath, BYTE, September 1981. 8191 flags, 10 iterations.
-// The same work as Benchmarks/Sieve.asm: prints "1899 primes" and the time in ms.
+// The same work as Benchmarks/Sieve.asm and VM/Samples/Sieve.vma: prints "1899 primes" and the time in ms.
 const int size = 8190;
 
 void main() {
