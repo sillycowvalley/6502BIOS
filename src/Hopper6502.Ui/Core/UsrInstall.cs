@@ -10,8 +10,9 @@ public sealed record UsrFile(string Path, byte[] Data);
 /// <c>Applets/C/Tools</c> in <c>/usr/src/c</c>, every VM assembly file (<c>.vma</c>) in
 /// <c>Applets/VM/Samples</c> and <c>Applets/VM/Tools</c> in <c>/usr/src/vasm</c>, the benchmarks
 /// (<c>Benchmarks/*.asm</c>) in <c>/usr/src/asm</c>, and the units asm's programs use:
-/// <c>Applets/System</c> in <c>/usr/include/system</c> and <c>Interface</c> in
-/// <c>/usr/include/interface</c> (asm looks there for a unit its path does not lead to). Names are
+/// <c>Applets/System</c> in <c>/usr/include/system</c>, <c>Interface</c> in
+/// <c>/usr/include/interface</c> (asm looks there for a unit its path does not lead to) and the C
+/// runtime (<c>Applets/C/Runtime</c>, for cca's programs) in <c>/usr/include/c</c>. Names are
 /// in lower case; a file over 32767 bytes (the most a BIOS file holds) is left out. Read from the
 /// repository when asked, so new files come along. UI-free.
 /// </summary>
@@ -24,7 +25,7 @@ public static class UsrFiles
     public static readonly string[] Folders =
     {
         "/usr", "/usr/src", "/usr/src/c", "/usr/src/vasm", "/usr/src/asm",
-        "/usr/include", "/usr/include/system", "/usr/include/interface",
+        "/usr/include", "/usr/include/system", "/usr/include/interface", "/usr/include/c",
     };
 
     // folders relative to the repository's root
@@ -37,6 +38,7 @@ public static class UsrFiles
         ("Benchmarks", ".asm", "/usr/src/asm"),
         ("Applets/System", ".asm", "/usr/include/system"),
         ("Interface", ".asm", "/usr/include/interface"),
+        ("Applets/C/Runtime", ".asm", "/usr/include/c"),
     };
 
     /// <summary>The files, found above a folder (the IDE's by default); empty if Applets is not there.</summary>
