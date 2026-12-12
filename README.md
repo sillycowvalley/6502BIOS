@@ -38,6 +38,7 @@ at https://sillycowvalley.github.io/6502BIOS/. Nothing to install, no account.
 - `BIOS/`, `Interface/`, `Applets/`, `Benchmarks/` and `Docs/` are built in, read only: open
   them with File → Open, build and run them. Your own files go in `/Projects` (or folders you
   make) and are kept in this browser; save a built-in file under another name to change it.
+  Building a built-in program writes its `.hex` (and `.bin`, `.lst` if ticked) in `/Projects`.
 - **File → Open from This Computer…** takes `.asm` files, or a zip of them; **Download This
   File…** and **Download All My Files (zip)…** save to the computer. Clearing the browser's site
   data clears your files, so download a zip to keep them.

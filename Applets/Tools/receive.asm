@@ -3,7 +3,8 @@ program Receive
     // receive path: saves what arrives on the serial port as the data file NAME on the disk.
     // The bytes come as pairs of hex digits (upper case); spaces and line ends between them are
     // ignored, and a '.' ends the file. <Ctrl><C> ends it too. Prints "ready" when it is waiting
-    // for data and "saved 0xNNNN bytes" when the file is written.
+    // for data and "saved 0xNNNN bytes" when the file is written; if a write fails part way, it
+    // reads the rest of the file to its '.' and then prints "save failed".
     //
     // The IDE's Tools -> Copy File to Board uploads this applet and drives it. Hex keeps the
     // data clear of XON, XOFF and <Ctrl><C>; the BIOS's XON/XOFF paces the sender while a page
@@ -89,7 +90,7 @@ program Receive
             if (Z)
             {
                 flush();
-                if (NC) { fail(); return; }
+                if (NC) { drain(); fail(); return; }
             }
         }
         LDA fill
@@ -121,6 +122,20 @@ program Receive
         STZ File.TransferLengthH
         File.AppendStream();
         STZ fill                    // STZ leaves C alone
+    }
+
+    // A write failed part way: reads the rest of the file (to its '.', or <Ctrl><C>) and drops
+    // it, so the sender's remaining lines do not reach the shell as commands.
+    drain()
+    {
+        loop
+        {
+            Serial.WaitForChar();
+            CMP #'.'
+            if (Z) { break; }
+            CMP # Char.CtrlC
+            if (Z) { break; }
+        }
     }
 
     fail()

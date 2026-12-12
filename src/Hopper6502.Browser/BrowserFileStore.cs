@@ -306,6 +306,9 @@ public sealed class BrowserFileStore : IFileStore
 
     public string SettingsFolder => SessionFolder;
 
+    /// <summary>A built-in program's .hex (to send to the real board, say) goes in /Projects.</summary>
+    public string? ReadOnlyOutputFolder => ProjectsFolder;
+
     /// <summary>The user's own files (not the built-in ones, not the session's), by path.</summary>
     public IEnumerable<string> UserFiles() => files.Keys.Where(p => !IsSession(p)).Select(Spelled).OrderBy(p => p, StringComparer.OrdinalIgnoreCase);
 

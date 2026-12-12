@@ -92,6 +92,21 @@ public class AppletWorkflowTests
     }
 
     [Fact]
+    public void FilesGoIntoADeepFolderOneAfterAnother()
+    {
+        // as on the real board: Send File to SBC twice into /usr/src/vasm
+        using var shell = new Shell();
+        shell.Install(Path.Combine("Commands", "mkdir.asm"), "mkdir");
+        shell.Install(Path.Combine("Commands", "ls.asm"), "ls");
+        foreach (string folder in new[] { "/usr", "/usr/src", "/usr/src/vasm" }) shell.Run("mkdir " + folder);
+        shell.Copy(Path.Combine("VM", "Tools", "Type.VMA"), "/usr/src/vasm/type.vma");
+        shell.Copy(Path.Combine("VM", "Tools", "ZP.VMA"), "/usr/src/vasm/zp.vma");
+        string listing = shell.Run("ls /usr/src/vasm");
+        Assert.Contains("type.vma", listing);
+        Assert.Contains("zp.vma", listing);
+    }
+
+    [Fact]
     public void CCompilesAndRunsTheSamples()
     {
         using var shell = new Shell();
