@@ -149,6 +149,7 @@ public partial class MainView : UserControl
     {
         var m = e.KeyModifiers;
         const KeyModifiers None = KeyModifiers.None, Ctrl = KeyModifiers.Control, Shift = KeyModifiers.Shift, Alt = KeyModifiers.Alt;
+        if (e.Source is TerminalView view && view != Terminal) return;   // the real board's console: every key goes to the board
         bool toBoard = Terminal.IsFocused && session != null && session.Running;
         if (toBoard)
         {

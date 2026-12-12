@@ -23,8 +23,8 @@ public class AppletUploaderTests
         var u = new AppletUploader("hello", ":00000001FF\r\n");
         Assert.Null(u.OnOutput("system ready\nmemory 54526 bytes free\n"));
         Assert.Equal("hex hello\r", u.OnOutput("/ $ "));
-        Assert.Equal("Y", u.OnOutput("hex hello\noverwrite (y/n)? "));
-        Assert.Equal(":00000001FF\r\n", u.OnOutput("Y\nsend hex:\n"));
+        Assert.Equal("y", u.OnOutput("hex hello\noverwrite (y/n)? "));
+        Assert.Equal(":00000001FF\r\n", u.OnOutput("y\nsend hex:\n"));
         Assert.Equal(UploadStage.SendingHex, u.Stage);
         Assert.Null(u.OnOutput("....\n"));
         Assert.Equal("hello\r", u.OnOutput("/ $ "));
@@ -37,8 +37,8 @@ public class AppletUploaderTests
     {
         var u = new AppletUploader("hello", "hex", formatFirst: true);
         Assert.Equal("format\r", u.OnOutput("disk not formatted\n $ "));
-        Assert.Equal("Y", u.OnOutput("format\nformat disk (y/n)? "));
-        Assert.Equal("hex hello\r", u.OnOutput("Y\n/ $ "));
+        Assert.Equal("y", u.OnOutput("format\nformat disk (y/n)? "));
+        Assert.Equal("hex hello\r", u.OnOutput("y\n/ $ "));
     }
 
     [Fact]

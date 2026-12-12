@@ -9,19 +9,27 @@ namespace Hopper6502;
 /// <summary>
 /// Draws a <see cref="TerminalModel"/> (80 x 25 cells in a monospaced font, the ANSI colours)
 /// and turns the keyboard into what a VT100 sends: printable characters, Enter as CR, the
-/// arrows and editing keys as escape sequences, Ctrl+letter as control characters (Ctrl+C is
+/// arrows and editing keys as escape sequences, Ctrl+letter (and Ctrl+/ [ \ ] 6 2) as control characters (Ctrl+C is
 /// 0x03). Drag to select; Ctrl+Shift+C copies, Ctrl+Shift+V pastes.
 /// </summary>
 public sealed class TerminalView : Control
 {
-    /// <summary>The 16 colours, in the order ANSI numbers them (black, red, green, yellow, blue, magenta, cyan, white, then bright).</summary>
+    /// <summary>
+    /// The 16 colours, in the order ANSI numbers them (black, red, green, yellow, blue, magenta, cyan,
+    /// white, then bright). A classic green phosphor screen: white (the default text) and green are
+    /// the phosphor's green, their bright forms (bold) a lighter green; the other colours stay.
+    /// </summary>
     public static readonly Color[] Palette =
     {
-        Color.FromRgb(0x0C, 0x0C, 0x0C), Color.FromRgb(0xC5, 0x0F, 0x1F), Color.FromRgb(0x13, 0xA1, 0x0E), Color.FromRgb(0xC1, 0x9C, 0x00),
-        Color.FromRgb(0x00, 0x37, 0xDA), Color.FromRgb(0x88, 0x17, 0x98), Color.FromRgb(0x3A, 0x96, 0xDD), Color.FromRgb(0xCC, 0xCC, 0xCC),
-        Color.FromRgb(0x76, 0x76, 0x76), Color.FromRgb(0xE7, 0x48, 0x56), Color.FromRgb(0x16, 0xC6, 0x0C), Color.FromRgb(0xF9, 0xF1, 0xA5),
-        Color.FromRgb(0x3B, 0x78, 0xFF), Color.FromRgb(0xB4, 0x00, 0x9E), Color.FromRgb(0x61, 0xD6, 0xD6), Color.FromRgb(0xF2, 0xF2, 0xF2),
+        Color.FromRgb(0x0C, 0x0C, 0x0C), Color.FromRgb(0xC5, 0x0F, 0x1F), Phosphor, Color.FromRgb(0xC1, 0x9C, 0x00),
+        Color.FromRgb(0x00, 0x37, 0xDA), Color.FromRgb(0x88, 0x17, 0x98), Color.FromRgb(0x3A, 0x96, 0xDD), Phosphor,
+        Color.FromRgb(0x76, 0x76, 0x76), Color.FromRgb(0xE7, 0x48, 0x56), BrightPhosphor, Color.FromRgb(0xF9, 0xF1, 0xA5),
+        Color.FromRgb(0x3B, 0x78, 0xFF), Color.FromRgb(0xB4, 0x00, 0x9E), Color.FromRgb(0x61, 0xD6, 0xD6), BrightPhosphor,
     };
+
+    /// <summary>The green of a P1 phosphor screen, and its bright (bold) form.</summary>
+    public static Color Phosphor => Color.FromRgb(0x33, 0xFF, 0x33);
+    public static Color BrightPhosphor => Color.FromRgb(0xAA, 0xFF, 0xAA);
 
     private static readonly IBrush[] PaletteBrushes = Palette.Select(c => (IBrush)new SolidColorBrush(c)).ToArray();
     private static readonly IBrush SelectionBrush = new SolidColorBrush(Color.FromArgb(0x70, 0x33, 0x99, 0xFF));
@@ -339,6 +347,26 @@ public sealed class TerminalView : Control
             byte? b = TerminalModel.ControlByte((char)('A' + (e.Key - Key.A)));
             if (b != null) Send?.Invoke(new[] { b.Value });
             e.Handled = true;
+            return;
+        }
+        if (ctrl && !alt)
+        {
+            char key = e.Key switch
+            {
+                Key.OemQuestion => '/',
+                Key.OemMinus => '-',
+                Key.OemOpenBrackets => '[',
+                Key.OemPipe or Key.OemBackslash => '\\',
+                Key.OemCloseBrackets => ']',
+                Key.D6 => '6',
+                Key.D2 or Key.Space => '2',
+                _ => '\0',
+            };
+            if (TerminalModel.ControlPunctuation(key) is byte p)
+            {
+                Send?.Invoke(new[] { p });            // Ctrl+/ is EDIT's help (0x1F), as Ctrl+?
+                e.Handled = true;
+            }
         }
     }
 

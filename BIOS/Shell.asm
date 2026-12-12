@@ -50,6 +50,7 @@ unit Shell
         STA ZP.IDXL
         LDA #(Address.GeneralBuffer / 256)
         STA ZP.IDXH
+        STZ Address.GeneralBuffer       // no path if DirName fails (no card, not formatted)
         LDA #32
         File.DirName();
         STZ ZP.LastError
@@ -260,14 +261,14 @@ unit Shell
         SysCalls.Error();
     }
 
-    // A/Y = question. Prints it, reads a key. Out: C set for Y.
+    // A/Y = question. Prints it, reads a key and echoes it as typed. Out: C set for y or Y.
     confirm()
     {
         Print.AY();
         Serial.WaitForChar();
+        Serial.WriteChar();
         File.ToUpper();
         PHA
-        Serial.WriteChar();
         Print.NewLine();
         PLA
         CMP #'Y'

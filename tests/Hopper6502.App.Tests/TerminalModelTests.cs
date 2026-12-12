@@ -164,6 +164,13 @@ public class TerminalModelTests
         Assert.Equal("\r", TerminalModel.KeySequence(TerminalKey.Enter));
         Assert.Equal((byte)0x03, TerminalModel.ControlByte('c'));
         Assert.Null(TerminalModel.ControlByte('1'));
+        Assert.Equal((byte)0x1F, TerminalModel.ControlPunctuation('/'));   // Ctrl+/ = Ctrl+?: EDIT's help
+        Assert.Equal((byte)0x1B, TerminalModel.ControlPunctuation('['));
+        Assert.Equal((byte)0x1C, TerminalModel.ControlPunctuation('\\'));
+        Assert.Equal((byte)0x1D, TerminalModel.ControlPunctuation(']'));
+        Assert.Equal((byte)0x1E, TerminalModel.ControlPunctuation('6'));
+        Assert.Equal((byte)0x00, TerminalModel.ControlPunctuation('2'));
+        Assert.Null(TerminalModel.ControlPunctuation('a'));
         Assert.Equal("DIR\rMEM\r\tX"u8.ToArray(), TerminalModel.PasteBytes("DIR\r\nMEM\n\tX\u00e9"));
     }
 

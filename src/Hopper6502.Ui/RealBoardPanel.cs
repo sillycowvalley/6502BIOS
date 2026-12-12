@@ -25,6 +25,7 @@ public sealed class RealBoardPanel : UserControl
     private SerialTransfer? transfer;
     private HexSend? hexSend;
     private HexInstall? install;            // Install /bin
+    private bool building;                  // Install /bin: building the programs
     private string? saveTo;                 // Receive File from SBC: where the file goes
     private DateTime lastTick = DateTime.UtcNow;
 
@@ -61,7 +62,7 @@ public sealed class RealBoardPanel : UserControl
                 Make("Send File to SBC…", async (_, _) => await SendFile(), true),
                 Make("Receive File from SBC…", async (_, _) => await ReceiveFile(), true),
                 Make("Send Program to SBC…", async (_, _) => await SendProgram(), true),
-                Make("Install /bin", (_, _) => InstallBin(), true),
+                Make("Install /bin", async (_, _) => await InstallBin(), true),
                 Make("Flash SBC BIOS…", async (_, _) => await FlashBios(), true),
             },
         };
@@ -158,7 +159,7 @@ public sealed class RealBoardPanel : UserControl
 
     private void UpdateButtons()
     {
-        bool idle = link != null && (transfer == null || !transfer.Running) && (install == null || !install.Running);
+        bool idle = link != null && !building && (transfer == null || !transfer.Running) && (install == null || !install.Running);
         foreach (var b in transferButtons) b.IsEnabled = idle;
     }
 
@@ -310,10 +311,19 @@ public sealed class RealBoardPanel : UserControl
     }
 
     /// <summary>Builds the programs for /bin and installs each with hex /bin/name.</summary>
-    private void InstallBin()
+    private async Task InstallBin()
     {
         if (link == null || !AtPrompt()) return;
-        var (programs, errors) = BinPrograms.Build(HostFiles.TryReadText);
+        building = true;
+        UpdateButtons();
+        var top = TopLevel.GetTopLevel(this);
+        if (top != null) top.Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Wait);
+        status.Text = "Building the programs for /bin (a few seconds)…";
+        var (programs, errors) = await Task.Run(() => BinPrograms.Build(HostFiles.TryReadText));
+        if (top != null) top.Cursor = null;
+        building = false;
+        UpdateButtons();
+        if (link == null) return;
         if (programs.Count == 0)
         {
             status.Text = "No programs for /bin were found (Applets/Commands above the IDE's folder).";

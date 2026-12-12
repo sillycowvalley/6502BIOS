@@ -51,13 +51,13 @@ public class ShellTests
         m.Type("format\r");
         m.WaitFor("format disk (y/n)? ");
         m.Type("n");
-        m.WaitFor("$ ");
+        Assert.StartsWith("n\n", m.WaitFor("$ "));         // the key is echoed as typed
         Assert.Single(m.Disk.Files());
         m.Mark();
         m.Type("format\r");
         m.WaitFor("format disk (y/n)? ");
         m.Type("y");
-        m.WaitFor("$ ", 400_000_000);
+        Assert.StartsWith("y\n", m.WaitFor("$ ", 400_000_000));
         Assert.Empty(m.Disk.Files());
         Assert.Equal(new[] { "/bin" }, m.Disk.Folders().Select(f => f.Path));
         m.Disk.Check();

@@ -133,6 +133,22 @@ public class AppletTests
         m.WaitFor("$ ", 1_000_000_000);
     }
 
+    [Theory]
+    [InlineData("\x1B[11~")]                           // F1, as the IDE's console sends it
+    [InlineData("\x1F")]                               // Ctrl+? (the console's Ctrl+/)
+    public void EditorShowsItsHelp(string key)
+    {
+        var m = With(("edit", "Editor/edit.asm"));
+        m.Disk.Write("old.txt", Encoding.ASCII.GetBytes("line one\n"), false);
+        m.Boot();
+        m.Mark();
+        m.Type("edit old.txt\r");
+        m.Run(70_000_000);
+        m.Mark();
+        m.Type(key);
+        m.WaitFor("COMMAND REFERENCE", 200_000_000);
+    }
+
     [Fact]
     public void SysTestRunsFromTheCard()
     {
