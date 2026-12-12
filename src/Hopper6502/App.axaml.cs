@@ -20,6 +20,24 @@ public partial class App : Application
         RequestedThemeVariant = SavedSettings.Current.DarkMode ? ThemeVariant.Dark : ThemeVariant.Light;
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
+            // An error the IDE did not expect: kept in crash.log and shown in Messages, and the
+            // IDE carries on rather than closing with the work in it.
+            Dispatcher.UIThread.UnhandledException += (_, e) =>
+            {
+                string log = Path.Combine(AppSettings.Folder, "crash.log");
+                try
+                {
+                    Directory.CreateDirectory(AppSettings.Folder);
+                    File.AppendAllText(log, $"{DateTime.Now:yyyy-MM-dd HH:mm:ss}\n{e.Exception}\n\n");
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                }
+                (desktop.MainWindow as MainWindow)?.Report(
+                    $"The IDE hit an error and carried on: {e.Exception.GetType().Name}: {e.Exception.Message} (the details are in {log}; Tools → Open Settings Folder).",
+                    MessageLevel.Error);
+                e.Handled = true;
+            };
             // The splash is the main window until the real one is ready. Closing it must not
             // end the app, so shutdown is explicit until the swap is done.
             desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;

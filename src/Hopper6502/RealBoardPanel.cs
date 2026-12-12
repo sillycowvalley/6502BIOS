@@ -218,6 +218,7 @@ public sealed class RealBoardPanel : UserControl
         Write(t.Start());
         status.Text = $"Typed {t.Command.TrimEnd()}; waiting for the board…";
         UpdateButtons();
+        terminal.Focus();
     }
 
     private void Finish()
@@ -246,6 +247,7 @@ public sealed class RealBoardPanel : UserControl
         saveTo = null;
         UpdateButtons();
         terminal.Refresh();
+        terminal.Focus();                                           // ready to type at the board
     }
 
     private bool AtPrompt()
@@ -294,6 +296,7 @@ public sealed class RealBoardPanel : UserControl
         hexSend = new HexSend($"HEX {name}\r", File.ReadAllText(path));
         Write(hexSend.Start());
         status.Text = $"Typed HEX {name}; the HEX follows when the board asks for it.";
+        terminal.Focus();
     }
 
     private async Task FlashBios()
@@ -304,6 +307,7 @@ public sealed class RealBoardPanel : UserControl
         hexSend = new HexSend("FLASH\r", File.ReadAllText(path));
         Write(hexSend.Start());
         status.Text = "Typed FLASH; the BIOS follows when the board asks for it. Press the board's reset button when it says FLASHED.";
+        terminal.Focus();
     }
 
     private async Task<string?> PickHex(string title)

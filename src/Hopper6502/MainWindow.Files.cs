@@ -81,25 +81,11 @@ public partial class MainWindow
         editor.TextArea.LeftMargins.Add(new Border { Width = 6 });
         editor.TextArea.TextView.BackgroundRenderers.Add(highlighter);
 
-        // the tab's header: the file's name and a little close cross, as Visual Studio's tabs have
         var name = new TextBlock { VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
-        var close = new Button
-        {
-            Classes = { "tabclose" },
-            Content = "\u2715",
-            Focusable = false,
-            VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
-        };
-        ToolTip.SetTip(close, "Close (Ctrl+F4)");
-        var header = new StackPanel
-        {
-            Orientation = Avalonia.Layout.Orientation.Horizontal,
-            Spacing = 4,
-            Children = { name, close },
-        };
-        var tab = new TabItem { Header = header, Content = new Border { Classes = { "view" }, Child = editor } };
+        SourceDocument? made = null;
+        var tab = new TabItem { Header = TabHeader(name, () => _ = CloseDocument(made!)), Content = new Border { Classes = { "view" }, Child = editor } };
         var doc = new SourceDocument(editor, tab, margin, highlighter) { HeaderText = name };
-        close.Click += (_, e) => { e.Handled = true; _ = CloseDocument(doc); };
+        made = doc;
         margin.HasBreakpoint = line => HasBreakpoint(doc, line);
         highlighter.HasBreakpoint = margin.HasBreakpoint;
         margin.LineClicked += line => ToggleBreakpoint(doc, line);
@@ -121,6 +107,26 @@ public partial class MainWindow
         documents.Add(doc);
         Tabs.Items.Add(tab);
         return doc;
+    }
+
+    /// <summary>A tab's header: its name and a little close cross, as Visual Studio's tabs have.</summary>
+    private static StackPanel TabHeader(TextBlock name, Action close)
+    {
+        var cross = new Button
+        {
+            Classes = { "tabclose" },
+            Content = "\u2715",
+            Focusable = false,
+            VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
+        };
+        ToolTip.SetTip(cross, "Close (Ctrl+F4)");
+        cross.Click += (_, e) => { e.Handled = true; close(); };
+        return new StackPanel
+        {
+            Orientation = Avalonia.Layout.Orientation.Horizontal,
+            Spacing = 4,
+            Children = { name, cross },
+        };
     }
 
     private static void Dispatcher(Action action) => Avalonia.Threading.Dispatcher.UIThread.Post(action);

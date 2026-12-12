@@ -63,6 +63,7 @@ public partial class MainWindow
 
     private TabItem? listingTab;
     private AvaloniaEdit.TextEditor? listingEditor;
+    private TextBlock listingName = new();
 
     private void OnListing(object? sender, RoutedEventArgs e)
     {
@@ -88,7 +89,8 @@ public partial class MainWindow
             listingEditor.Bind(AvaloniaEdit.TextEditor.BackgroundProperty, listingEditor.GetResourceObservable("Win7ViewBack"));
             listingEditor.Bind(AvaloniaEdit.TextEditor.ForegroundProperty, listingEditor.GetResourceObservable("Win7Text"));
             listingEditor.TextArea.TextView.DoubleTapped += (_, _) => GoToListingSource();
-            listingTab = new TabItem { Content = new Border { Classes = { "view" }, Child = listingEditor } };
+            listingName = new TextBlock { VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
+            listingTab = new TabItem { Header = TabHeader(listingName, CloseListing), Content = new Border { Classes = { "view" }, Child = listingEditor } };
             listingTab.PointerPressed += (_, e) =>
             {
                 if (e.GetCurrentPoint(listingTab).Properties.IsMiddleButtonPressed) CloseListing();
@@ -97,7 +99,7 @@ public partial class MainWindow
             Tabs.Items.Add(listingTab);
         }
         string name = Path.GetFileNameWithoutExtension(lastProgram ?? "program");
-        listingTab.Header = $"{name}.lst";
+        listingName.Text = $"{name}.lst";
         double scroll = listingEditor!.TextArea.TextView.VerticalOffset;
         listingEditor.Text = lastBuild.ToListing();
         listingEditor.ScrollToVerticalOffset(scroll);

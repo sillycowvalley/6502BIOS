@@ -366,6 +366,8 @@ public partial class MainWindow : Window
     /// <summary>View → Listing, for tests.</summary>
     internal void ListingForTest() => OnListing(this, new RoutedEventArgs());
 
+    internal TabItem? ListingTabForTest => listingTab;
+
     /// <summary>The board's description in the status bar, for tests.</summary>
     internal string BoardDescription => BoardText.Text ?? "";
 
