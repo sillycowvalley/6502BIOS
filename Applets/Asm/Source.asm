@@ -992,17 +992,11 @@ unit Source
     // 'uses "path"' at the start of the line: reads that unit now. Out: C set if it was one.
     usesLine()
     {
-        // only a line that starts with "uses" is looked at further
+        // only a line that starts with 'u' is looked at further
         skipSpaces();
         LDX AZ.linePos
         LDA AZ.lineBuf, X
         CMP #'u'
-        if (NZ) { CLC return; }
-        LDA AZ.lineBuf+1, X
-        CMP #'s'
-        if (NZ) { CLC return; }
-        LDA AZ.lineBuf+2, X
-        CMP #'e'
         if (NZ) { CLC return; }
         word();
         if (NC) { CLC return; }
@@ -1530,20 +1524,6 @@ unit Source
     }
 
     // The symbols: two-character ones first
-    // A = a character. Out: Z set if it can end a two-character symbol (< > = & |).
-    secondChar()
-    {
-        CMP #'='
-        if (Z) { return; }
-        CMP #'<'
-        if (Z) { return; }
-        CMP #'>'
-        if (Z) { return; }
-        CMP #'&'
-        if (Z) { return; }
-        CMP #'|'
-    }
-
     const byte[] twoChars = {
         '<', '<', Store.Tk.Shl, '>', '>', Store.Tk.Shr, '=', '=', Store.Tk.Eq, '!', '=', Store.Tk.Ne,
         '<', '=', Store.Tk.Le, '>', '=', Store.Tk.Ge, '&', '&', Store.Tk.AndAnd, '|', '|', Store.Tk.OrOr,
@@ -1566,32 +1546,28 @@ unit Source
         STA AZ.t0
         LDA AZ.lineBuf+1, X
         STA AZ.t1
-        secondChar();
-        if (Z)
+        LDY #0
+        loop
         {
-            LDY #0
-            loop
+            LDA twoChars, Y
+            if (Z) { break; }
+            CMP AZ.t0
+            if (Z)
             {
-                LDA twoChars, Y
-                if (Z) { break; }
-                CMP AZ.t0
+                LDA twoChars+1, Y
+                CMP AZ.t1
                 if (Z)
                 {
-                    LDA twoChars+1, Y
-                    CMP AZ.t1
-                    if (Z)
-                    {
-                        LDA twoChars+2, Y
-                        Store.Put();
-                        INC AZ.linePos
-                        INC AZ.linePos
-                        return;
-                    }
+                    LDA twoChars+2, Y
+                    Store.Put();
+                    INC AZ.linePos
+                    INC AZ.linePos
+                    return;
                 }
-                INY
-                INY
-                INY
             }
+            INY
+            INY
+            INY
         }
         INC AZ.linePos
         LDY #0

@@ -793,8 +793,7 @@ unit Gen
             CMP # Store.Tk.Colon
             if (Z)
             {
-                Store.IdFirst();
-                userLabel();                  // A = its number
+                userLabel();                  // AZ.name (IdFirst): A = its number
                 place();
                 Store.Advance();
                 Store.Advance();              // ':'
@@ -802,7 +801,6 @@ unit Gen
             }
             // an instruction?
             PHA
-            Store.IdFirst();
             Names.Mnemonic();
             if (NZ)
             {
@@ -1362,40 +1360,18 @@ unit Gen
     // An instruction: AZ.name = its mnemonic's entry, AZ.opRec = its record (Names.Mnemonic).
     instruction()
     {
-        STZ AZ.isJmp
-        STZ AZ.isBra
-        STZ AZ.t3                             // BIT
-        LDY #1                                // the mnemonic's second letter tells
-        LDA [AZ.opRec], Y
-        CMP #'M'
-        if (Z)
-        {
-            LDA # Names.Kw.Jmp
-            Names.Is();
-            if (Z) { INC AZ.isJmp }
-        }
-        else
-        {
-            CMP #'I'
-            if (Z)
-            {
-                LDA # Names.Kw.Bit
-                Names.Is();
-                if (Z) { INC AZ.t3 }
-            }
-            else
-            {
-                CMP #'R'
-                if (Z)
-                {
-                    LDA # Names.Kw.Bra
-                    Names.Is();
-                    if (Z) { INC AZ.isBra }
-                }
-            }
-        }
-        LDA AZ.t3
+        LDA # Names.Kw.Jmp
+        Names.Is();
+        if (Z) { LDA #1 } else { LDA #0 }
+        STA AZ.isJmp
+        LDA # Names.Kw.Bit
+        Names.Is();
+        if (Z) { LDA #1 } else { LDA #0 }
         PHA
+        LDA # Names.Kw.Bra
+        Names.Is();
+        if (Z) { LDA #1 } else { LDA #0 }
+        STA AZ.isBra
         Store.Advance();
         PLA
         if (NZ)
