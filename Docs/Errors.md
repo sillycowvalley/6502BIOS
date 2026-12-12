@@ -40,10 +40,35 @@ Where they come from:
 | `IsADirectory` | FileStartSave over a folder's name; FileRename of a folder |
 | `FileExists` | FileRename to a path that is taken (`mv`); `mkdir` of a name that is taken |
 | `EEPROMFull` | FileAppendStream / FPutC / FWrite with no free sector (v3: cluster), or past 16 MB - 1 |
-| `EEPROMError` | No card, no file system on it, or the card stops answering (v3: a file's chain is broken) |
+| `EEPROMError` | No card, no file system on it, the card stays busy or reports an error, or a file's chain is broken (v2: `diskerr` says which) |
 | `OutOfMemory` | MemAllocate; FileLoad when the file is longer than `ACC`; the shell when a program does not fit in RAM |
 | `HeapCorrupt` | MemFree of something that is not an allocated block |
 | `DivisionByZero` | LongDiv, LongMod |
 | `NumericOverflow` | PinMode / PinRead / PinWrite with a pin above 15; PinMode output on pin 8 or 9; on v2 PinMode on pin 14 or 15 and PinWrite on pin 15; FloatToLong out of range |
 
 The shell prints other codes as `error xx`.
+
+## Disk errors (v2)
+
+The v2 BIOS records why the last `disk error` happened in RAM at `Address.DiskError`
+(`0x063C`, Interface/MemoryMap.asm), and `/bin/diskerr` prints it:
+
+```
+/ $ diskerr
+card error, cmd 30, sector 0142, status 51, error 40
+```
+
+| First word | Means | Then |
+|---|---|---|
+| `busy` | The card stayed busy for about 2 s after a command (or a sector's data) | the command, sector, status, error |
+| `card error` | The card set its error bit | as above; the error register says which (below) |
+| `no data request` | A read or write the card did not ask the data for | as above |
+| `no file system` | No card, or no HF4 file system on it (`format` makes one) | |
+| `bad chain` | A file's chain leads to a sector that is not data | the sector |
+| `card too small` | `format` on a card too small for a file system | |
+
+The commands are `20` read sector, `30` write sector, `EC` identify, `EF` set features. The sector
+is the LBA (hex). The status register: `80` busy, `40` ready, `10` seek done, `08` data request,
+`01` error. The error register: `04` aborted (a command the card refused), `10` sector not found,
+`40` uncorrectable data, `80` bad block. `no disk error since reset` means none since the board
+started.

@@ -295,7 +295,7 @@ unit File
     const uint otherL      = 0x0633;    // Rename: the entry being renamed; Delete: the folder
     const uint otherH      = 0x0634;
     const uint nameSize    = 0x0635;    // DirName: the buffer's size
-    // (0x0636-0x0638: unused)
+    // (0x0636-0x0638: unused; 0x063C-0x0641: CompactFlash's last disk error)
     const uint tableL      = 0x0639;    // Load: the table sector whose half is in FileDataBuffer (0: none)
     const uint tableH      = 0x063A;
     const uint tableHalf   = 0x063B;    //   which half: 0 or 0x80
@@ -345,6 +345,7 @@ unit File
         CMP #(Flag.Disk | Flag.Formatted)
         if (NZ)
         {
+            LDA # CompactFlash.Why.NoFileSystem
             diskError();
             return;
         }
@@ -370,10 +371,23 @@ unit File
         writeHeader();
     }
 
+    // A = CompactFlash.Why: the last disk error (for the shell's message), EEPROMError.
     diskError()
     {
+        STA CompactFlash.DiskWhy
         LDA # ErrorID.EEPROMError
         SysCalls.Error();
+    }
+
+    // A chain that leads to a sector that is not data (the sector in sectorL/H).
+    badChain()
+    {
+        LDA sectorL
+        STA CompactFlash.DiskLbaL
+        LDA sectorH
+        STA CompactFlash.DiskLbaH
+        LDA # CompactFlash.Why.BadChain
+        diskError();
     }
 
     notFound()
@@ -396,6 +410,7 @@ unit File
             CMP signature, X
             if (NZ)
             {
+                LDA # CompactFlash.Why.NoFileSystem
                 diskError();
                 return;
             }
@@ -1066,7 +1081,7 @@ unit File
         if (NC)
         {
             STZ mode                    // the chain ends early: corrupt
-            diskError();
+            badChain();
             return;
         }
         STA CompactFlash.lbaL
@@ -1250,7 +1265,7 @@ unit File
             isData();
             if (NC)
             {
-                diskError();
+                badChain();
                 return;
             }
             STA CompactFlash.lbaL
@@ -2145,6 +2160,7 @@ unit File
         STZ cwdH
         if (BBR1, ZP.FLAGS)             // no Flag.Disk: no card
         {
+            LDA # CompactFlash.Why.NoFileSystem
             diskError();
             return;
         }
@@ -2172,6 +2188,7 @@ unit File
         SBC #((firstData + 1) / 256)
         if (NC)
         {
+            LDA # CompactFlash.Why.TooSmall
             diskError();                // too small
             return;
         }

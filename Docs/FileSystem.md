@@ -117,6 +117,7 @@ written to it means no card, and the BIOS reports `DISK NOT FOUND`.
 | `0x0800`-`0x09FF` | `SectorBuffer`: one table or directory sector (a write-back cache of one sector) |
 | `0x0A00`-`0x0AFF` | `FileDataBuffer`: 256 bytes of data being loaded or saved (half a sector); during FileLoad, half a table sector |
 | `0x0600`-`0x063B` | The save in progress (name, entry, its folder, first sector, replaced file), the buffer's state, a copy of the header, the live free count, the current folder, FileLoad's table half |
+| `0x063C`-`0x0641` | The last disk error: why, the command, the sector, the card's status and error registers (`Address.DiskError`; `diskerr` prints it, [Errors.md](Errors.md#disk-errors-v2)) |
 | `0x06C0`-`0x06F1` | FileLoad's read loop, copied from the ROM at reset and patched per page |
 | `0x07E0`-`0x07EF` | The current name (the last part of a path) |
 | Zero page `M5`-`M7`, `M10`-`M14`, `M17` | Working values during a file call (a path walk's folder and position, a chain being allocated or freed) |

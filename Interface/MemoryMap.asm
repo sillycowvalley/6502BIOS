@@ -18,4 +18,10 @@ unit Address // MemoryMap.asm
     // always have File buffers (even if there is no disk) simply to keep the base for user programs constant
     const uint FileSystemBuffers       = WorkSpace               + 256;                          // 768 bytes - file system buffers (may be shared or smaller in future)
     const uint UserMemory              = 0x0B00;  // start of user RAM (program, then heap)
+
+    // v2: the last disk error (EEPROMError), as the BIOS recorded it (/bin/diskerr prints it):
+    // +0 why (1 busy, 2 card error, 3 no data request, 4 no file system, 5 bad chain,
+    // 6 card too small; 0 none since reset), +1 the card command, +2/+3 the sector (low, high),
+    // +4 the card's status register, +5 its error register
+    const uint DiskError               = 0x063C;
 }

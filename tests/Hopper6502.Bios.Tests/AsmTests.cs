@@ -164,6 +164,7 @@ public class AsmTests
     [InlineData("cat")]
     [InlineData("cp")]
     [InlineData("df")]
+    [InlineData("diskerr")]
     [InlineData("hd")]
     [InlineData("ls")]
     [InlineData("mkdir")]

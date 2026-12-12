@@ -91,7 +91,16 @@ public sealed class CompactFlash
     private byte status;
 
     /// <summary>The status register (without side effects).</summary>
-    public byte Status => busyCycles > 0 ? StatusBusy : status;
+    public byte Status => busyCycles > 0 || StuckBusy ? StatusBusy : status;
+
+    /// <summary>
+    /// For tests of failures: the next READ or WRITE SECTORS fails with this error register
+    /// value (and the status's error bit), then the card works again. 0: none.
+    /// </summary>
+    public byte FailNext { get; set; }
+
+    /// <summary>For tests of failures: the card reports busy for as long as this is set.</summary>
+    public bool StuckBusy { get; set; }
 
     /// <summary>Hardware reset (/RESET): registers to their power-on values, 16-bit transfers.</summary>
     public void Reset()
@@ -187,13 +196,13 @@ public sealed class CompactFlash
                 break;
             case CmdReadSectors:
             case CmdReadSectors + 1:
-                if (!InRange()) return;
+                if (!InRange() || Failed()) return;
                 if (BusyCyclesPerSector > 0) { pendingRead = true; busyCycles = BusyCyclesPerSector; }
                 else LoadSector();
                 break;
             case CmdWriteSectors:
             case CmdWriteSectors + 1:
-                if (!InRange()) return;
+                if (!InRange() || Failed()) return;
                 transfer = Transfer.Write;
                 position = 0;
                 status |= StatusDrq;
@@ -219,6 +228,15 @@ public sealed class CompactFlash
         Error = ErrorIdNotFound;                 // CHS addressing is not modelled
         status = StatusReady | StatusSeek | StatusError;
         return false;
+    }
+
+    private bool Failed()
+    {
+        if (FailNext == 0) return false;
+        Error = FailNext;
+        FailNext = 0;
+        status = StatusReady | StatusSeek | StatusError;
+        return true;
     }
 
     private void Abort()
