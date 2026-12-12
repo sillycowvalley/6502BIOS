@@ -331,11 +331,7 @@ unit AST
                 case NodeType.CharLit:
                 {
                     LDY #iData
-                    LDA [astNode], Y
-                    STA ZP.IDXL
-                    INY
-                    LDA [astNode], Y
-                    STA ZP.IDXH
+                    NodeField();
                     
                     // Check if pointer looks valid
                     LDA ZP.IDXL
@@ -349,11 +345,7 @@ unit AST
                 {
                     // Free init expression if present
                     LDY # iForInit
-                    LDA [astNode], Y
-                    STA ZP.IDXL
-                    INY
-                    LDA [astNode], Y
-                    STA ZP.IDXH
+                    NodeField();
                     
                     LDA ZP.IDXL
                     ORA ZP.IDXH
@@ -364,11 +356,7 @@ unit AST
                     
                     // Free exit condition if present
                     LDY #iForExit
-                    LDA [astNode], Y
-                    STA ZP.IDXL
-                    INY
-                    LDA [astNode], Y
-                    STA ZP.IDXH
+                    NodeField();
                     
                     LDA ZP.IDXL
                     ORA ZP.IDXH
@@ -379,11 +367,7 @@ unit AST
                     
                     // Free next/update expression if present
                     LDY #iForNext
-                    LDA [astNode], Y
-                    STA ZP.IDXL
-                    INY
-                    LDA [astNode], Y
-                    STA ZP.IDXH
+                    NodeField();
                     
                     LDA ZP.IDXL
                     ORA ZP.IDXH
@@ -397,20 +381,12 @@ unit AST
             
             // Free first child if exists
             LDY # iChild
-            LDA [astNode], Y
-            STA ZP.IDXL
-            INY
-            LDA [astNode], Y
-            STA ZP.IDXH
+            NodeField();
             FreeNode();
             
             // Free next sibling if exists
             LDY # iNext
-            LDA [astNode], Y
-            STA ZP.IDXL
-            INY
-            LDA [astNode], Y
-            STA ZP.IDXH
+            NodeField();
             FreeNode();
             
             LDA astNodeH 
@@ -511,6 +487,39 @@ unit AST
         PLY
     }
 
+    // IDX = the word at [astNode + Y]
+    // Input: astNode = node, Y = field offset
+    // Output: IDX = the field's value, A = its high byte, Y = offset + 1
+    NodeField()
+    {
+        LDA [astNode], Y
+        STA ZP.IDXL
+        INY
+        LDA [astNode], Y
+        STA ZP.IDXH
+    }
+    
+    // IDY = IDX (A = IDXH)
+    IDXToIDY()
+    {
+        LDA ZP.IDXL
+        STA ZP.IDYL
+        LDA ZP.IDXH
+        STA ZP.IDYH
+    }
+    
+    // Set data pointer of a node to STR
+    // Input: ZP.IDX = node, ZP.STR = data pointer
+    // Output: ACC = STR
+    SetDataSTR()
+    {
+        LDA ZP.STRL
+        STA ZP.ACCL
+        LDA ZP.STRH
+        STA ZP.ACCH
+        SetData();
+    }
+    
     // Follow a pointer field: IDX = the word at [IDX + Y]
     // Input: IDX = node, Y = field offset
     // Output: IDX = the field's value, X = its low byte, A = its high byte, Y = offset + 1
@@ -879,10 +888,7 @@ unit AST
                 }
                 
                 // Restore IDY for next iteration
-                LDA ZP.IDXL
-                STA ZP.IDYL
-                LDA ZP.IDXH
-                STA ZP.IDYH
+                IDXToIDY();
             }
             
             // Next sibling at root level
@@ -1047,10 +1053,7 @@ unit AST
             AST.SetData(); // IDX[iData] = ACC
             
             // Return cloned node in IDY
-            LDA ZP.IDXL
-            STA ZP.IDYL
-            LDA ZP.IDXH
-            STA ZP.IDYH
+            IDXToIDY();
         
             SEC
             break;

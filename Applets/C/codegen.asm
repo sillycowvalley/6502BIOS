@@ -244,6 +244,16 @@ LDA #'x' Print.Char(); Print.Space(); Print.String(); Print.Space();
         
     }
     
+    // ACC = the address the next emitted byte will run at (codeOffset + entry point)
+    CurrentAddress()
+    {
+        LDA Gen6502.codeOffsetL
+        STA ZP.ACCL
+        LDA Gen6502.codeOffsetH
+        STA ZP.ACCH
+        AddEntryPoint();
+    }
+    
     // Add the BIOS entry point address (0x0B00) to value in ACC
     // Input: ZP.ACC = relative offset
     // Output: ZP.ACC = absolute address (offset + 0x0B00)
@@ -817,11 +827,7 @@ Print.Hex(); LDA #'u' Print.Char();
             
             // Get the identifier (child)
             LDY #AST.iChild
-            LDA [AST.astNode], Y
-            STA ZP.IDXL
-            INY
-            LDA [AST.astNode], Y
-            STA ZP.IDXH
+            AST.NodeField();
             
             // Get identifier's name
             LDY #AST.iData
@@ -956,11 +962,7 @@ LDA #'y' Print.Char(); Print.Space(); Print.String(); Print.Space();
         {
             // Generate left operand
             LDY #AST.iChild
-            LDA [AST.astNode], Y
-            STA ZP.IDXL
-            INY
-            LDA [AST.astNode], Y
-            STA ZP.IDXH
+            AST.NodeField();
             
             generateExpression(); if (NC) { break; }
             
@@ -1004,11 +1006,7 @@ LDA #'y' Print.Char(); Print.Space(); Print.String(); Print.Space();
             
             // Evaluate right operand
             LDY #AST.iChild
-            LDA [AST.astNode], Y
-            STA ZP.IDXL
-            INY
-            LDA [AST.astNode], Y
-            STA ZP.IDXH
+            AST.NodeField();
             
             LDY #AST.iNext
             AST.FollowIDX();
@@ -1034,11 +1032,7 @@ LDA #'y' Print.Char(); Print.Space(); Print.String(); Print.Space();
             VCode.Flush(); if (NC) { break; }
             
             // Calculate current absolute position
-            LDA Gen6502.codeOffsetL
-            STA ZP.ACCL
-            LDA Gen6502.codeOffsetH
-            STA ZP.ACCH
-            AddEntryPoint();
+            CurrentAddress();
             
             // Calculate patch location (codeBuffer + shortCircuitPatch offset)
             LDA Gen6502.codeBufferL
@@ -1075,11 +1069,7 @@ LDA #'y' Print.Char(); Print.Space(); Print.String(); Print.Space();
             VCode.Flush(); if (NC) { break; }
             
             // Calculate current absolute position
-            LDA Gen6502.codeOffsetL
-            STA ZP.ACCL
-            LDA Gen6502.codeOffsetH
-            STA ZP.ACCH
-            AddEntryPoint();
+            CurrentAddress();
             
             // Calculate patch location (codeBuffer + endLogicalPatch offset)
             LDA Gen6502.codeBufferL
@@ -1295,11 +1285,7 @@ LDA #'y' Print.Char(); Print.Space(); Print.String(); Print.Space();
             
             // Generate left operand
             LDY #AST.iChild
-            LDA [AST.astNode], Y
-            STA ZP.IDXL
-            INY
-            LDA [AST.astNode], Y
-            STA ZP.IDXH
+            AST.NodeField();
             
             generateExpression(); if (NC) { break; } // AST.astNode first child
             
@@ -1307,11 +1293,7 @@ LDA #'y' Print.Char(); Print.Space(); Print.String(); Print.Space();
             
             // Generate right operand
             LDY #AST.iChild
-            LDA [AST.astNode], Y
-            STA ZP.IDXL
-            INY
-            LDA [AST.astNode], Y
-            STA ZP.IDXH
+            AST.NodeField();
             
             LDY #AST.iNext
             AST.FollowIDX();
@@ -1730,11 +1712,7 @@ LDA #'z' Print.Char(); Print.Space(); Print.String(); Print.Space();
         VCode.Flush(); if (NC) { return; }
         
         // (codeBuffer + codeOffset)
-        LDA Gen6502.codeOffsetL
-        STA ZP.ACCL
-        LDA Gen6502.codeOffsetH
-        STA ZP.ACCH
-        AddEntryPoint(); // Convert to runtime address -> ACC
+        CurrentAddress(); // Convert to runtime address -> ACC
         LDA ZP.ACCL
         STA backwardPatchL
         LDA ZP.ACCH
@@ -1749,11 +1727,7 @@ LDA #'z' Print.Char(); Print.Space(); Print.String(); Print.Space();
         VCode.Flush(); if (NC) { return; }
         
         // (codeBuffer + codeOffset)
-        LDA Gen6502.codeOffsetL
-        STA ZP.ACCL
-        LDA Gen6502.codeOffsetH
-        STA ZP.ACCH
-        AddEntryPoint(); // Convert to runtime address -> ACC
+        CurrentAddress(); // Convert to runtime address -> ACC
         LDA ZP.ACCL
         STA continuePatchL
         LDA ZP.ACCH
@@ -1775,11 +1749,7 @@ LDA #'z' Print.Char(); Print.Space(); Print.String(); Print.Space();
             if (Z) { break; }
                  
             // Calculate current absolute position
-            LDA Gen6502.codeOffsetL
-            STA ZP.ACCL
-            LDA Gen6502.codeOffsetH
-            STA ZP.ACCH
-            AddEntryPoint(); // Convert to runtime address -> ACC
+            CurrentAddress(); // Convert to runtime address -> ACC
             
             // Calculate patch location (codeBuffer + forwardPatch offset)
             
@@ -1916,11 +1886,7 @@ LDA #'z' Print.Char(); Print.Space(); Print.String(); Print.Space();
         {
             // Generate init expression if present
             LDY #AST.iForInit
-            LDA [AST.astNode], Y
-            STA ZP.IDXL
-            INY
-            LDA [AST.astNode], Y
-            STA ZP.IDXH
+            AST.NodeField();
             
             LDA ZP.IDXL
             ORA ZP.IDXH
@@ -1936,11 +1902,7 @@ LDA #'z' Print.Char(); Print.Space(); Print.String(); Print.Space();
             
             // Generate exit condition if present
             LDY #AST.iForExit
-            LDA [AST.astNode], Y
-            STA ZP.IDXL
-            INY
-            LDA [AST.astNode], Y
-            STA ZP.IDXH
+            AST.NodeField();
             
             LDA ZP.IDXL
             ORA ZP.IDXH
@@ -1969,11 +1931,7 @@ LDA #'z' Print.Char(); Print.Space(); Print.String(); Print.Space();
             
             // Generate body (child of For node)
             LDY #AST.iChild
-            LDA [AST.astNode], Y
-            STA ZP.IDXL
-            INY
-            LDA [AST.astNode], Y
-            STA ZP.IDXH
+            AST.NodeField();
             
             generateBlock(); if (NC) { break; }  
             
@@ -1981,11 +1939,7 @@ LDA #'z' Print.Char(); Print.Space(); Print.String(); Print.Space();
                       
             // Generate next expression if present
             LDY #AST.iForNext
-            LDA [AST.astNode], Y
-            STA ZP.IDXL
-            INY
-            LDA [AST.astNode], Y
-            STA ZP.IDXH
+            AST.NodeField();
             
             LDA ZP.IDXL
             ORA ZP.IDXH
@@ -2071,11 +2025,7 @@ LDA #'z' Print.Char(); Print.Space(); Print.String(); Print.Space();
             
             // Generate condition (first child of While node)
             LDY #AST.iChild
-            LDA [AST.astNode], Y
-            STA ZP.IDXL
-            INY
-            LDA [AST.astNode], Y
-            STA ZP.IDXH
+            AST.NodeField();
             
             generateExpression(); if (NC) { break; } // AST.astNode first child
             
@@ -2095,11 +2045,7 @@ LDA #'z' Print.Char(); Print.Space(); Print.String(); Print.Space();
             
             // Get body (second child - sibling of condition)
             LDY #AST.iChild
-            LDA [AST.astNode], Y
-            STA ZP.IDXL
-            INY
-            LDA [AST.astNode], Y
-            STA ZP.IDXH
+            AST.NodeField();
             
             // Move to sibling (body)
             LDY #AST.iNext
@@ -2326,11 +2272,7 @@ Print.Hex(); LDA #'s' Print.Char();
         {
             // Get condition (first child)
             LDY # AST.iChild
-            LDA [AST.astNode], Y
-            STA ZP.IDXL
-            INY
-            LDA [AST.astNode], Y
-            STA ZP.IDXH
+            AST.NodeField();
             
             // Generate condition expression
             generateExpression(); if (NC) { break; } // AST.astNode first child
@@ -2360,11 +2302,7 @@ Print.Hex(); LDA #'s' Print.Char();
             // to_then: Generate then statement
             // Get then statement (next sibling of condition)
             LDY #AST.iChild
-            LDA [AST.astNode], Y
-            STA ZP.IDXL
-            INY
-            LDA [AST.astNode], Y
-            STA ZP.IDXH
+            AST.NodeField();
             
             LDY #AST.iNext
             AST.FollowIDX();
@@ -2375,11 +2313,7 @@ Print.Hex(); LDA #'s' Print.Char();
             // Check if there's an else clause
             // Get else statement (next sibling of then)
             LDY #AST.iChild
-            LDA [AST.astNode], Y
-            STA ZP.IDXL
-            INY
-            LDA [AST.astNode], Y
-            STA ZP.IDXH
+            AST.NodeField();
             
             LDY #AST.iNext
             AST.FollowIDX();
@@ -2409,11 +2343,7 @@ Print.Hex(); LDA #'s' Print.Char();
                 
                 // Patch the elsePatch to jump here (start of else)
                 // Calculate current absolute position
-                LDA Gen6502.codeOffsetL
-                STA ZP.ACCL
-                LDA Gen6502.codeOffsetH
-                STA ZP.ACCH
-                AddEntryPoint(); // Convert to runtime address -> ACC
+                CurrentAddress(); // Convert to runtime address -> ACC
                 
                 // Calculate patch location (codeBuffer + elsePatch offset)
                 LDA Gen6502.codeBufferL
@@ -2435,11 +2365,7 @@ Print.Hex(); LDA #'s' Print.Char();
                 // Generate else statement
                 // Restore the else node pointer
                 LDY #AST.iChild
-                LDA [AST.astNode], Y
-                STA ZP.IDXL
-                INY
-                LDA [AST.astNode], Y
-                STA ZP.IDXH
+                AST.NodeField();
                 
                 LDY #AST.iNext
                 AST.FollowIDX();
@@ -2452,11 +2378,7 @@ Print.Hex(); LDA #'s' Print.Char();
                 
                 // Patch the endPatch to jump here (after else)
                 // Calculate current absolute position
-                LDA Gen6502.codeOffsetL
-                STA ZP.ACCL
-                LDA Gen6502.codeOffsetH
-                STA ZP.ACCH
-                AddEntryPoint(); // Convert to runtime address -> ACC
+                CurrentAddress(); // Convert to runtime address -> ACC
                 
                 // Calculate patch location (codeBuffer + endPatch offset)
                 LDA Gen6502.codeBufferL
@@ -2479,11 +2401,7 @@ Print.Hex(); LDA #'s' Print.Char();
             {
                 // No else clause - patch elsePatch to jump here
                 // Calculate current absolute position
-                LDA Gen6502.codeOffsetL
-                STA ZP.ACCL
-                LDA Gen6502.codeOffsetH
-                STA ZP.ACCH
-                AddEntryPoint(); // Convert to runtime address -> ACC
+                CurrentAddress(); // Convert to runtime address -> ACC
                 
                 // Calculate patch location (codeBuffer + elsePatch offset)
                 LDA Gen6502.codeBufferL

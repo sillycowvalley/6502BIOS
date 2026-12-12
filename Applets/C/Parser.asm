@@ -449,17 +449,10 @@ unit Parser
             STA [ZP.IDX], Y
             
             // Set string pointer as data
-            LDA ZP.STRL
-            STA ZP.ACCL
-            LDA ZP.STRH
-            STA ZP.ACCH
-            AST.SetData();
+            AST.SetDataSTR();
             
             // Return StringLit in IDY
-            LDA ZP.IDXL
-            STA ZP.IDYL
-            LDA ZP.IDXH
-            STA ZP.IDYH
+            AST.IDXToIDY();
             
             SEC
             break;
@@ -503,17 +496,10 @@ unit Parser
             copyTokenString(); // preserves IDX
             if (NC) { break; }
             
-            LDA ZP.STRL
-            STA ZP.ACCL
-            LDA ZP.STRH
-            STA ZP.ACCH
-            AST.SetData();
+            AST.SetDataSTR();
             
             // Add to ConstDecl
-            LDA ZP.IDXL
-            STA ZP.IDYL
-            LDA ZP.IDXH
-            STA ZP.IDYH
+            AST.IDXToIDY();
             
             LDA constantNodeH
             STA ZP.IDXH
@@ -655,10 +641,7 @@ unit Parser
             AST.SetData(); // IDX[iData] = ACC
             
             // Move identifier to IDY
-            LDA ZP.IDXL
-            STA ZP.IDYL
-            LDA ZP.IDXH
-            STA ZP.IDYH
+            AST.IDXToIDY();
             
             // Get function node back in IDX
             LDA functionNodeL
@@ -728,10 +711,7 @@ unit Parser
                     if (NC) { break; }
                     
                     // parameter as child -> IDY
-                    LDA ZP.IDXL
-                    STA ZP.IDYL
-                    LDA ZP.IDXH
-                    STA ZP.IDYH
+                    AST.IDXToIDY();
                     
                     // Store type in iVarType field
                     LDY #AST.iVarType
@@ -774,20 +754,13 @@ unit Parser
                         break;
                     }
                     
-                    LDA ZP.STRL
-                    STA ZP.ACCL
-                    LDA ZP.STRH
-                    STA ZP.ACCH
-                    AST.SetData(); // Store name in Identifier's iData
+                    AST.SetDataSTR(); // Store name in Identifier's iData
                     
                     consume();  // Move past identifier
                     if (NC) { break; }
                     
                     // Add Identifier as child of VarDecl
-                    LDA ZP.IDXL
-                    STA ZP.IDYL
-                    LDA ZP.IDXH
-                    STA ZP.IDYH
+                    AST.IDXToIDY();
                     PLA
                     STA ZP.IDXH
                     PLA
@@ -795,10 +768,7 @@ unit Parser
                     AST.AddChild(); // VarDecl gets Identifier child
                     
                     // Move VarDecl back to IDY for adding to function
-                    LDA ZP.IDXL
-                    STA ZP.IDYL
-                    LDA ZP.IDXH
-                    STA ZP.IDYH
+                    AST.IDXToIDY();
                     
                     LDA functionNodeL
                     STA ZP.IDXL
@@ -983,10 +953,7 @@ unit Parser
             AST.SetData(); // IDX[iData] = ACC
             
             // Move identifier to IDY
-            LDA ZP.IDXL
-            STA ZP.IDYL
-            LDA ZP.IDXH
-            STA ZP.IDYH
+            AST.IDXToIDY();
             
             // Get VarDecl node back
             LDA stmtNodeL
@@ -1069,10 +1036,7 @@ unit Parser
                 }
                 
                 // Move new identifier to IDY for adding to ASSIGN
-                LDA ZP.IDXL
-                STA ZP.IDYL
-                LDA ZP.IDXH
-                STA ZP.IDYH
+                AST.IDXToIDY();
                 
                 // Restore ASSIGN node to IDX
                 PLA
@@ -1097,10 +1061,7 @@ unit Parser
                 
                 // ASSIGN is now complete with both children
                 // Move it to IDY to wrap in ExprStmt
-                LDA ZP.IDXL
-                STA ZP.IDYL
-                LDA ZP.IDXH
-                STA ZP.IDYH
+                AST.IDXToIDY();
                 
                 // Create ExprStmt wrapper (assignments as statements need this)
                 LDA #AST.NodeType.ExprStmt
@@ -1111,10 +1072,7 @@ unit Parser
                 AST.AddChild();  // IDX = ExprStmt, IDY = ASSIGN
                 
                 // Move ExprStmt to IDY for adding as sibling
-                LDA ZP.IDXL
-                STA ZP.IDYL
-                LDA ZP.IDXH
-                STA ZP.IDYH
+                AST.IDXToIDY();
                 
                 // Restore VarDecl to IDX for adding sibling
                 LDA stmtNodeL
@@ -1608,10 +1566,7 @@ unit Parser
             if (NC) { break; }
             
             // Return new node in IDY
-            LDA ZP.IDXL
-            STA ZP.IDYL
-            LDA ZP.IDXH
-            STA ZP.IDYH  
+            AST.IDXToIDY();
             
             LDA simpleOp
             CMP #NodeType.Empty
@@ -1979,10 +1934,7 @@ unit Parser
             AST.AddChild(); // IDX = Assign, IDY = right side
             
             // Return Assign node in IDY
-            LDA ZP.IDXL
-            STA ZP.IDYL
-            LDA ZP.IDXH
-            STA ZP.IDYH
+            AST.IDXToIDY();
             
             // Clear our work nodes (so they don't get dispose)
             STZ rhsExprNodeL
@@ -2033,10 +1985,7 @@ unit Parser
         AST.AddChild();  // IDX = BinOp, IDY = right
         
         // Move BinOp to IDY for next iteration (left-associative)
-        LDA ZP.IDXL
-        STA ZP.IDYL
-        LDA ZP.IDXH
-        STA ZP.IDYH
+        AST.IDXToIDY();
         SEC
     }
     
@@ -2518,10 +2467,7 @@ unit Parser
             if (NC) { break; }
             
             // Move UnaryOp to IDY for return
-            LDA ZP.IDXL
-            STA ZP.IDYL
-            LDA ZP.IDXH
-            STA ZP.IDYH
+            AST.IDXToIDY();
             
             SEC
             break;
@@ -2569,10 +2515,7 @@ unit Parser
             AST.AddChild(); // IDX = PostfixOp, IDY = expression
             
             // Move PostfixOp to IDY for return
-            LDA ZP.IDXL
-            STA ZP.IDYL
-            LDA ZP.IDXH
-            STA ZP.IDYH
+            AST.IDXToIDY();
             
             consume(); // Move past ++ or --
             SEC
@@ -2651,10 +2594,7 @@ unit Parser
             AST.AddChild(); // IDX = BinOp, IDY = index
             
             // Save BinOp
-            LDA ZP.IDXL
-            STA ZP.IDYL
-            LDA ZP.IDXH
-            STA ZP.IDYH
+            AST.IDXToIDY();
             
             // Create UnaryOp(Dereference)
             LDA #AST.NodeType.UnaryOp
@@ -2673,10 +2613,7 @@ unit Parser
             AST.AddChild(); // IDX = UnaryOp, IDY = BinOp
             
             // Move result to IDY
-            LDA ZP.IDXL
-            STA ZP.IDYL
-            LDA ZP.IDXH
-            STA ZP.IDYH
+            AST.IDXToIDY();
             
             SEC
             break;
@@ -2796,10 +2733,7 @@ unit Parser
                 AST.SetData(); // IDX[iData] = ACC (pointer to 4-byte value)
                 
                 // Move to IDY for return
-                LDA ZP.IDXL
-                STA ZP.IDYL
-                LDA ZP.IDXH
-                STA ZP.IDYH
+                AST.IDXToIDY();
                 
                 consume();
                 SEC
@@ -2853,10 +2787,7 @@ unit Parser
                 AST.SetData(); // IDX[iData] = ACC (pointer to 1-byte value)
                 
                 // Move to IDY for return
-                LDA ZP.IDXL
-                STA ZP.IDYL
-                LDA ZP.IDXH
-                STA ZP.IDYH
+                AST.IDXToIDY();
                 
                 consume();  // Move past the literal
                 SEC
@@ -2919,10 +2850,7 @@ unit Parser
                 AST.SetData(); // IDX[iData] = ACC (pointer to 4-byte value)
                 
                 // Move to IDY for return
-                LDA ZP.IDXL
-                STA ZP.IDYL
-                LDA ZP.IDXH
-                STA ZP.IDYH
+                AST.IDXToIDY();
                 
                 consume();  // Move past the literal
                 SEC
@@ -2955,10 +2883,7 @@ unit Parser
                 AST.SetData(); // IDX[iData] = ACC
                 
                 // Move to IDY for return
-                LDA ZP.IDXL
-                STA ZP.IDYL
-                LDA ZP.IDXH
-                STA ZP.IDYH
+                AST.IDXToIDY();
                 
                 consume();  // Move past the literal
                 SEC
@@ -2987,10 +2912,7 @@ unit Parser
                 AST.SetData(); // IDX[iData] = ACC
                 
                 // Move to IDY for return
-                LDA ZP.IDXL
-                STA ZP.IDYL
-                LDA ZP.IDXH
-                STA ZP.IDYH
+                AST.IDXToIDY();
                 consume();  // Move past identifier
                 SEC
             }
