@@ -15,7 +15,7 @@ v3) already run it.
 
 | Document | What it holds |
 |----------|---------------|
-| [Board3V3.md](../../Docs/Research/Board3V3.md) | The design: parts, timing at 3.3 V, banking, the 74LVC glue, costs |
+| [Board3V3.md](../../Docs/Research/Board3V3.md) | The design: parts, timing at 3.3 V, banking, the 74LVC glue |
 | [SmdBoard.md](../../Docs/Research/SmdBoard.md) | The research that led to it (the 5 V SMD options, superseded) |
 | [Hardware.md](../../Docs/Hardware.md#hopper-6502-sbc-v3) | The board as the BIOS and programs see it |
 | [HopperSBCv3_Decode.png](Infographics/HopperSBCv3_Decode.png) | The address decode as a block diagram, traced from the capture ([source](Infographics/HopperSBCv3_Decode.html)) |
@@ -51,7 +51,7 @@ Laid out by TTLSim's `reggie16-layout pass` from `HopperSBCv3_74LVC.board.json`,
 | **Routed checks** | TTLSim's `routed`: clean. Every signal net joined by its own copper (146 of 146); nothing under 0.152 mm; no stacked via; copper 6.00 mm or more from an M3 hole's centre; nothing within 0.3 mm of the USB-C's two peg holes; the GND plane (Inner1) and the VCC plane (Inner2) each one piece, 95 % of the board, every GND pin (128) and VCC pin (99) on its plane |
 
 **Decoupling at the CPU.** The CPU socket carries VDD on two pads, 17.8 mm apart. Both share C11,
-at the east one: Michael's choice, routed as it is. The RAM's two VCC pads are served by C12 at the
+at the east one: the maintainer's choice, routed as it is. The RAM's two VCC pads are served by C12 at the
 north one and C3, 4.6 mm from the south one.
 
 ## Before an order
@@ -63,7 +63,7 @@ Checked on JLCPCB on 2026-12-07, for five boards.
   library has its footprint and 3D model, so nothing on the board changes. The candidate
   replacement is C2878718 (SN74ALVC10DR, TI, SOIC-14, same pinout, 250 in stock). It is faster, but
   its inputs are not 5 V tolerant. Every input of the three gates is a 3.3 V signal here, and RWB
-  and PHI2 also reach H2, so an expansion card must not drive those at 5 V. The swap is Michael's
+  and PHI2 also reach H2, so an expansion card must not drive those at 5 V. The swap is the maintainer's
   decision, and it may show the same note: JLC's assembly-data flag cannot be seen before the BOM
   page. Swap it on JLC's BOM page; the footprint is the same, so there is no re-route and the CPL
   stands. The source of C2878730 is TTLSim's `EasyEdaSmdParts.cs`.

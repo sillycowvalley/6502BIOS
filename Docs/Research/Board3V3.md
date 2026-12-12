@@ -5,12 +5,12 @@ v2 (the 5 V DIP board, ordered, [HopperSBCv2.md](../../Boards/HopperSBCv2/Hopper
 stays as it is. Its glue is in `Boards/HopperSBCv3`. Set against the 5 V SMD idea
 ([SmdBoard.md](SmdBoard.md), Option A, superseded by this).
 
-**Decided (Michael):** the 3.3 V board, 6 MHz (under the 8 MHz rating, for margin). Banking with an 8K window over the 512K RAM, the
+**Decided (the maintainer):** the 3.3 V board, 6 MHz (under the 8 MHz rating, for margin). Banking with an 8K window over the 512K RAM, the
 flash banked too. **The glue is discrete:** 28 small 74LVC chips. The bus monitor stays, as a 2 x 20 male pin header. Teensy parts dropped. USB through an
 **FT245RL FIFO** (Q6, FT240XS the alternate) for power and serial: no UART. **No CompactFlash:** the files live in the flash (HF3), and `0xE0`-`0xE7`
 becomes an expansion select on a 2 x 8 header. Files move by XMODEM (RX / TX).
 
-Stock and prices are search snapshots: check them in JLC's BOM Tool before ordering. CPU, VIA and
+Stock figures are search snapshots: check them in JLC's BOM Tool before ordering. CPU, VIA and
 FIFO timing are read from WDC's and FTDI's datasheets.
 
 ## Answer first
@@ -23,7 +23,6 @@ FIFO timing are read from WDC's and FTDI's datasheets.
 | **Teensy** | Can go: the external-clock parts (H12, J3, U10, R14, C15) leave the board. |
 | **Files** | In the flash: **HF3**, 120 clusters of 4K (480K), 64 files. No CF socket. |
 | **Expansion** | `/EXP` (`0xE0`-`0xE7`) on a 2 x 8 header with D0-D7, A0-A2, `/IORD`, `/IOWR`. |
-| **Cost** | About the same as Option A: **~$90 a board** for 5. |
 
 ## The timing at 3.3 V (datasheets)
 
@@ -52,18 +51,18 @@ leaves 102 ns for the decode: anything works. The others:
 
 ## The parts
 
-| Job | 5 V board (Option A) | 3.3 V board | LCSC | Package | Stock / price (snapshot) |
+| Job | 5 V board (Option A) | 3.3 V board | LCSC | Package | Stock (snapshot) |
 |-----|----------------------|-------------|------|---------|--------------------------|
-| CPU | W65C02S6TPLG-14 | same chip at 3.3 V, in a TH socket | socket C72255 | PLCC-44 | Mouser, $15.90 |
+| CPU | W65C02S6TPLG-14 | same chip at 3.3 V, in a TH socket | socket C72255 | PLCC-44 | Mouser |
 | VIA | W65C22S6TPLG-14 | same chip at 3.3 V, in a TH socket | socket C72255 | PLCC-44 | |
-| RAM | AS7C1024B-12 (5 V, 128K) | **IS61WV5128EDBLL-10TLI** (512K, 10 ns) | C1349067 | TSOP-II-44 | 44, $3.41 |
-| ROM | AT28C64B in a ZIF-28 | **SST39VF040-70** flash (512K), written by the BIOS | C633806 (TSOP-32), C632853 (PLCC-32) | TSOP-32 / PLCC-32 | 22, $3.02 |
+| RAM | AS7C1024B-12 (5 V, 128K) | **IS61WV5128EDBLL-10TLI** (512K, 10 ns) | C1349067 | TSOP-II-44 | 44 |
+| ROM | AT28C64B in a ZIF-28 | **SST39VF040-70** flash (512K), written by the BIOS | C633806 (TSOP-32), C632853 (PLCC-32) | TSOP-32 / PLCC-32 | 22 |
 | Glue | ATF1502AS-7 | **28 x 74LVC** (decode, banking, waits) | each chip's own ([Packages](#ttlsim-capture)) | SOIC, TSSOP-20, SOT-23-6, SOT-353 | |
 | UART | TL16C550CFNR | **gone**: the FIFO is the serial port | | | |
-| USB serial | FTDI cable on a header | **FT245RL** parallel FIFO on the USB socket (FT240XS the alternate) | C12633 (FT240XS: C2651872) | SSOP-28 (SSOP-24) | ~1,200-1,500, $3.4-5.9 |
+| USB serial | FTDI cable on a header | **FT245RL** parallel FIFO on the USB socket (FT240XS the alternate) | C12633 (FT240XS: C2651872) | SSOP-28 (SSOP-24) | ~1,200-1,500 |
 | Power | 5 V from FTDI or USB-B | USB-C 5 V to an **AMS1117-3.3** | C6186 (**Basic**) | SOT-223 | plenty |
-| Reset | DS1813R-15 | **DS1818R-10** (3.3 V, push button, 150 ms) | C143297 | SOT-23 | ~1,200, $1.20 |
-| Clock | DIP socket, 14 MHz can | **YXC OT32256MJBA4SL**: 6 MHz, 1.8-3.3 V, CMOS out, ±20 ppm, soldered | C2831399 (Extended: no 6 MHz 3225 is Basic or Preferred) | SMD3225-4P | 3,053, $0.52 |
+| Reset | DS1813R-15 | **DS1818R-10** (3.3 V, push button, 150 ms) | C143297 | SOT-23 | ~1,200 |
+| Clock | DIP socket, 14 MHz can | **YXC OT32256MJBA4SL**: 6 MHz, 1.8-3.3 V, CMOS out, ±20 ppm, soldered | C2831399 (Extended: no 6 MHz 3225 is Basic or Preferred) | SMD3225-4P | 3,053 |
 | UART crystal | 7.3728 MHz | **gone** | | | |
 | CF | IDE-44 header + adapter | **gone**: files in the flash; a 2 x 8 expansion header instead | | 2.54 mm | Basic |
 | External clock | H12, J3, 74AHCT14 | **gone** (Teensy dropped) | | | |
@@ -72,12 +71,11 @@ leaves 102 ns for the decode: anything works. The others:
 **The clock** drives the W65C02S's PHI0 directly. Its CMOS output swings rail to rail, so it meets
 the CPU's input high of 0.7 VDD. At 6 MHz even a 45 / 55 duty gives each phase 75 ns, over
 tPWH 62 and tPWL 63, and ±20 ppm does not matter to timing. Pin 1 (enable) is tied high, as in the
-captures. Other in-stock fits at JLCPCB, also Extended: SCTF SX3M6.000B10F20TNN (C7431330, 1,594,
-$0.34) and YXC OT2EL89CJI-111YLC-6M (C7434923, 1,470, $0.46).
+captures. Other in-stock fits at JLCPCB, also Extended: SCTF SX3M6.000B10F20TNN (C7431330, 1,594) and YXC OT2EL89CJI-111YLC-6M (C7434923, 1,470).
 
 ### Why the FT245RL (USB FIFO)
 
-Decided (Michael, Q6): the FT245RL, with the FT240XS as the alternate (same timing, 512-byte
+Decided (the maintainer, Q6): the FT245RL, with the FT240XS as the alternate (same timing, 512-byte
 buffers, runs from 3.3 V alone).
 
 - **No UART, no crystal, no baud rate.** The CPU reads and writes bytes; USB sets the pace (far
@@ -166,7 +164,7 @@ odd pins, H7 the even. 3.3 V only.
 
 ## Banking
 
-Decided (Michael): the window at `0xC000`-`0xDFFF`, the register in zero page.
+Decided (the maintainer): the window at `0xC000`-`0xDFFF`, the register in zero page.
 
 | CPU address | What it reaches |
 |-------------|-----------------|
@@ -273,7 +271,7 @@ That gives the waits: expansion 4, FIFO 1, VIA 1, flash reads 1, and one more fo
 The board is captured in TTLSim at Supply 3.3 V, 6 MHz, with the v3 BIOS in the flash
 (`Boards/HopperSBCv3/HopperSBCv3_74LVC.ttlproj`). TTLSim takes every
 delay at its maximum. Run headless: reset, the banner, then `MEM` typed at the prompt. The
-layout is Michael's; design changes go into it in place (labels and parts), not by redrawing.
+layout is the maintainer's; design changes go into it in place (labels and parts), not by redrawing.
 
 **Packages (what JLC places).** Every SMD part in the capture has its package set and exports
 with its LCSC number:
@@ -355,20 +353,6 @@ tightest read is the VIA (+43.3 ns, set by its own data delay).
 - PHI2 holds RD# low through the counter's step from 1 to 2, where Q0 falls as Q1 rises (the OR of
   the two alone blips RD# high, and the FT245 gives up a second byte).
 
-## Cost of 5 assembled boards (estimate)
-
-| | 5 V Option A | 3.3 V |
-|---|---:|---:|
-| PCB (smaller: no ZIF, no IDE-44, no CF) | $25 | $21 |
-| Set-up, stencil | $34 | $34 |
-| Extended part fees | ~$27 | ~$45 |
-| CPU and VIA (bought separately) | $42 | $42 |
-| Chips (5 boards) | ~$270 | ~$275 |
-| Through-hole joints | ~$18 | ~$12 |
-| Passives, connectors, shipping | ~$50 | ~$50 |
-| **Total for 5** | **~$470** | **~$480** |
-| **Per board** | **~$94** | **~$96** |
-
 ## In the repository
 
 v3 is its own board everywhere; v2 is unchanged.
@@ -387,7 +371,7 @@ v3 is its own board everywhere; v2 is unchanged.
 
 ## Open issues
 
-1. **Speed.** 6 MHz (Michael's choice), under WDC's 8 MHz rating at 3.3 V.
+1. **Speed.** 6 MHz (the maintainer's choice), under WDC's 8 MHz rating at 3.3 V.
 2. **TL866II and the SST39VF040** in PLCC-32: not confirmed in XGPro's device list.
 3. **Live stock** for every line.
 4. **The counter.** No 74LVC161 is stocked; the CD74AC161 is 21 ns at 3.3 V. At
