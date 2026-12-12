@@ -237,8 +237,9 @@ MULI         0xB8                   // Pop 2 words, push product (signed: the lo
 DIVI         0xBA                   // Pop 2 words, push quotient (signed, truncated toward zero)
 MODI         0xBC                   // Pop 2 words, push remainder (signed, the sign of the dividend)
 ```
-NEXT op TOP, where TOP is the word pushed last. The VM does these itself (16-bit shift and add,
-shift and subtract), with no BIOS call. Dividing by 0 gives the quotient 0xFFFF.
+NEXT op TOP, where TOP is the word pushed last. The VM does these itself, with no BIOS call:
+multiplying stops when the smaller operand's bits run out, and a divisor below 256 divides a byte at
+a time, so small numbers are quick. Dividing by 0 gives the quotient 0xFFFF.
 
 ### Extended Stack Operations (0xC0-0xC8)
 ```

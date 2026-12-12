@@ -263,7 +263,7 @@ repeatable) from a command's Enter to the next prompt, and fails if a figure gro
 | Run the compiled `hello` | 30,942 | 2.2 ms |
 | `vasm vhello` | 317,254 | 22.7 ms |
 | `vasm vsieve` (Sieve.vma, 172 lines) | 1,028,833 | 73.5 ms |
-| `vhello` (a VM program) through `vm` | 146,824 | 10.5 ms |
+| `vhello` (a VM program) through `vm` | 147,806 | 10.6 ms |
 | `systest MATH` (Long maths) | 1,400,947 | 100.1 ms |
 | `systest HEAP` (heap stress) | 42,343,642 | 3,025 ms |
 | `systest CFILE` (fputc, fwrite, fgetc, fread) | 476,957 | 34.1 ms |

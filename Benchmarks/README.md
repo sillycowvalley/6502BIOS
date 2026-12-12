@@ -85,12 +85,14 @@ in assembly, `CALL`/`RET` in the VM). Prints `Fibo (16) = 987` and the milliseco
 
 | | Assembly | C | VM |
 |---|---:|---:|---:|
-| Seconds at 14 MHz | 4.44 | 4.83 | 11.43 |
-| Cycles | 62,228,530 | 67,655,117 | 159,989,662 |
-| Slower than assembly by | 1 x | 1.1 x | 2.6 x |
+| Seconds at 14 MHz | 4.44 | 4.83 | 6.04 |
+| Cycles | 62,228,530 | 67,655,117 | 84,555,602 |
+| Slower than assembly by | 1 x | 1.1 x | 1.4 x |
 
 `Mandel.vma` keeps its variables as signed words in zero page and makes every multiplication
-and division with the VM's signed `MULI` and `DIVI` (truncated toward zero).
+and division with the VM's signed `MULI` and `DIVI` (truncated toward zero). These are quick for
+small numbers: the smaller operand multiplies, stopping when its bits run out, and a divisor
+below 256 (50 and 100 here) divides a byte at a time.
 
 The tests are in `tests/Hopper6502.Bios.Tests/SameWorkTests.cs`: they fill the card as Install
 /usr does, build each program on the board, check its output (the Mandelbrot picture is worked
