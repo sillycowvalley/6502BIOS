@@ -243,7 +243,8 @@ the board, to compile, assemble or read there:
 | `/usr/src/c` | every `.c` file in `Applets\C\Samples` and `Applets\C\Tools` |
 | `/usr/src/vasm` | every `.vma` file in `Applets\VM\Samples` and `Applets\VM\Tools` |
 
-It types `mkdir` for the folders, then `receive path` for each file and sends the file, so it needs
+Names are made lower case (`HexDump.VMA` becomes `hexdump.vma`). It types `mkdir` for the
+folders, then `receive path` for each file and sends the file, so it needs
 `/bin` (Install /bin first). Files already there are replaced. A new sample in those folders goes
 with the next Install /usr.
 

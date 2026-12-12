@@ -103,8 +103,8 @@ public class BinTests
         foreach (char c in "mkdir /usr\nfile not found\n/ $ ") noBin.OnReceived((byte)c);
         Assert.Contains("Install /bin first", noBin.Error);
 
-        Assert.Equal("HexDump.vma", UsrFiles.BoardName("HexDump.VMA", ".vma"));
-        Assert.Equal("", UsrFiles.BoardName("a name with spaces.c", ".c"));
+        Assert.Equal("hexdump.vma", UsrFiles.BoardName("HexDump.VMA"));
+        Assert.Equal("", UsrFiles.BoardName("a name with spaces.c"));
     }
 
     [Fact]
