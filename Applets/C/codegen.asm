@@ -1212,6 +1212,71 @@ LDA #'y' Print.Char(); Print.Space(); Print.String(); Print.Space();
     } 
     
         
+    // 32-bit comparisons, generated inline: NEXT = left, TOP = right
+    // C = NEXT == TOP
+    const byte[] compareEQ = {
+        25,  // length
+        OpCode.LDA_ZP, ZP.NEXT0, OpCode.CMP_ZP, ZP.TOP0, OpCode.BNE, 18,
+        OpCode.LDA_ZP, ZP.NEXT1, OpCode.CMP_ZP, ZP.TOP1, OpCode.BNE, 12,
+        OpCode.LDA_ZP, ZP.NEXT2, OpCode.CMP_ZP, ZP.TOP2, OpCode.BNE, 6,
+        OpCode.LDA_ZP, ZP.NEXT3, OpCode.CMP_ZP, ZP.TOP3, OpCode.BEQ, 1,   // equal: C set by the CMP
+        OpCode.CLC
+    };
+    // C = NEXT != TOP
+    const byte[] compareNE = {
+        26,  // length
+        OpCode.LDA_ZP, ZP.NEXT0, OpCode.CMP_ZP, ZP.TOP0, OpCode.BNE, 19,
+        OpCode.LDA_ZP, ZP.NEXT1, OpCode.CMP_ZP, ZP.TOP1, OpCode.BNE, 13,
+        OpCode.LDA_ZP, ZP.NEXT2, OpCode.CMP_ZP, ZP.TOP2, OpCode.BNE, 7,
+        OpCode.LDA_ZP, ZP.NEXT3, OpCode.CMP_ZP, ZP.TOP3,
+        OpCode.CLC, OpCode.BEQ, 1,
+        OpCode.SEC
+    };
+    // C = NEXT < TOP (signed): the sign of NEXT - TOP, corrected for overflow
+    const byte[] compareLT = {
+        22,  // length
+        OpCode.SEC,
+        OpCode.LDA_ZP, ZP.NEXT0, OpCode.SBC_ZP, ZP.TOP0,
+        OpCode.LDA_ZP, ZP.NEXT1, OpCode.SBC_ZP, ZP.TOP1,
+        OpCode.LDA_ZP, ZP.NEXT2, OpCode.SBC_ZP, ZP.TOP2,
+        OpCode.LDA_ZP, ZP.NEXT3, OpCode.SBC_ZP, ZP.TOP3,
+        OpCode.BVC, 2, OpCode.EOR_IMM, 0x80,   // overflow: the true sign is the opposite
+        OpCode.ASL_A                        // C = sign
+    };
+    // C = NEXT >= TOP
+    const byte[] compareGE = {
+        22,  // length
+        OpCode.SEC,
+        OpCode.LDA_ZP, ZP.NEXT0, OpCode.SBC_ZP, ZP.TOP0,
+        OpCode.LDA_ZP, ZP.NEXT1, OpCode.SBC_ZP, ZP.TOP1,
+        OpCode.LDA_ZP, ZP.NEXT2, OpCode.SBC_ZP, ZP.TOP2,
+        OpCode.LDA_ZP, ZP.NEXT3, OpCode.SBC_ZP, ZP.TOP3,
+        OpCode.BVS, 2, OpCode.EOR_IMM, 0x80,   // the inverse of the true sign
+        OpCode.ASL_A
+    };
+    // C = NEXT > TOP: TOP < NEXT
+    const byte[] compareGT = {
+        22,  // length
+        OpCode.SEC,
+        OpCode.LDA_ZP, ZP.TOP0, OpCode.SBC_ZP, ZP.NEXT0,
+        OpCode.LDA_ZP, ZP.TOP1, OpCode.SBC_ZP, ZP.NEXT1,
+        OpCode.LDA_ZP, ZP.TOP2, OpCode.SBC_ZP, ZP.NEXT2,
+        OpCode.LDA_ZP, ZP.TOP3, OpCode.SBC_ZP, ZP.NEXT3,
+        OpCode.BVC, 2, OpCode.EOR_IMM, 0x80,
+        OpCode.ASL_A
+    };
+    // C = NEXT <= TOP: TOP >= NEXT
+    const byte[] compareLE = {
+        22,  // length
+        OpCode.SEC,
+        OpCode.LDA_ZP, ZP.TOP0, OpCode.SBC_ZP, ZP.NEXT0,
+        OpCode.LDA_ZP, ZP.TOP1, OpCode.SBC_ZP, ZP.NEXT1,
+        OpCode.LDA_ZP, ZP.TOP2, OpCode.SBC_ZP, ZP.NEXT2,
+        OpCode.LDA_ZP, ZP.TOP3, OpCode.SBC_ZP, ZP.NEXT3,
+        OpCode.BVS, 2, OpCode.EOR_IMM, 0x80,
+        OpCode.ASL_A
+    };
+    
     generateBinOp()
     {
         LDA AST.astNodeL
@@ -1313,74 +1378,58 @@ LDA #'y' Print.Char(); Print.Space(); Print.String(); Print.Space();
                 }
                 case BinOpType.Mul:
                 {
-                    LDA #OpCode.LDX_IMM
-                    EmitByte();
                     LDA # BIOSInterface.SysCall.LongMul
-                    EmitByte();
+                    Library.EmitSysCall();
                 }
                 case BinOpType.Div:
                 {
-                    LDA #OpCode.LDX_IMM
-                    EmitByte();
                     LDA # BIOSInterface.SysCall.LongDiv
-                    EmitByte();
+                    Library.EmitSysCall();
                 }
                 case BinOpType.Mod:
                 {
-                    LDA #OpCode.LDX_IMM
-                    EmitByte();
                     LDA # BIOSInterface.SysCall.LongMod
-                    EmitByte();
+                    Library.EmitSysCall();
                 }
                 
-                
-                
+                // comparisons are inline (as BIOS Long.compare): C = result
                 case BinOpType.EQ:
                 {
-                    LDA #OpCode.LDX_IMM
-                    EmitByte();
-                    LDA #BIOSInterface.SysCall.LongEQ
-                    EmitByte();
+                    LDA #(compareEQ % 256)
+                    LDX #(compareEQ / 256)
+                    Gen6502.EmitRun();
                 }
                 case BinOpType.NE:
                 {
-                    LDA #OpCode.LDX_IMM
-                    EmitByte();
-                    LDA # BIOSInterface.SysCall.LongNE
-                    EmitByte();
+                    LDA #(compareNE % 256)
+                    LDX #(compareNE / 256)
+                    Gen6502.EmitRun();
                 }
                 case BinOpType.LT:
                 {
-                    LDA #OpCode.LDX_IMM
-                    EmitByte();
-                    LDA #BIOSInterface.SysCall.LongLT
-                    EmitByte();
+                    LDA #(compareLT % 256)
+                    LDX #(compareLT / 256)
+                    Gen6502.EmitRun();
                 }
                 case BinOpType.GT:
                 {
-                    LDA #OpCode.LDX_IMM
-                    EmitByte();
-                    LDA # BIOSInterface.SysCall.LongGT
-                    EmitByte();
+                    LDA #(compareGT % 256)
+                    LDX #(compareGT / 256)
+                    Gen6502.EmitRun();
                 }
                 case BinOpType.LE:
                 {
-                    LDA #OpCode.LDX_IMM
-                    EmitByte();
-                    LDA #BIOSInterface.SysCall.LongLE
-                    EmitByte();
+                    LDA #(compareLE % 256)
+                    LDX #(compareLE / 256)
+                    Gen6502.EmitRun();
                 }
                 case BinOpType.GE:
                 {
-                    LDA #OpCode.LDX_IMM
-                    EmitByte();
-                    LDA # BIOSInterface.SysCall.LongGE
-                    EmitByte();
+                    LDA #(compareGE % 256)
+                    LDX #(compareGE / 256)
+                    Gen6502.EmitRun();
                 }
             } // switch
-            
-            // Emit: JSR dispatch
-            Library.EmitDispatchCall();
             
             LDA storeOp
             switch (A)

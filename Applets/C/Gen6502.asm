@@ -58,6 +58,7 @@ unit Gen6502
     enum OpCode
     {
         ORA_ZP  = 0x05,
+        ASL_A   = 0x0A,
         RMB0_ZP = 0x07,
         BBR0_ZP = 0x0F,
         RMB1_ZP = 0x17,
@@ -70,7 +71,9 @@ unit Gen6502
         BBR2_XP = 0x2F,
         SEC     = 0x38, 
         PHA     = 0x48,
+        EOR_IMM = 0x49,
         JMP_ABS = 0x4C,
+        BVC     = 0x50,
         PHY     = 0x5A,
         RTS     = 0x60,
         STZ_ZP  = 0x64,
@@ -78,6 +81,7 @@ unit Gen6502
         PLA     = 0x68,
         ADC_IMM = 0x69,
         JMP_IND = 0x6C,
+        BVS     = 0x70,
         PLY     = 0x7A, 
         BRA     = 0x80,
         STA_ZP  = 0x85,
@@ -112,6 +116,7 @@ unit Gen6502
         TSX     = 0xBA,
         LDA_ABS_X = 0xBD,
         CPY_IMM = 0xC0,
+        CMP_ZP  = 0xC5,
         CMP_IMM = 0xC9,
         INY     = 0xC8,
         DEX     = 0xCA,
