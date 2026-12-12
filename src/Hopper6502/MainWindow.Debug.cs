@@ -88,7 +88,10 @@ public partial class MainWindow
             };
             listingEditor.Bind(AvaloniaEdit.TextEditor.BackgroundProperty, listingEditor.GetResourceObservable("Win7ViewBack"));
             listingEditor.Bind(AvaloniaEdit.TextEditor.ForegroundProperty, listingEditor.GetResourceObservable("Win7Text"));
-            listingEditor.TextArea.TextView.DoubleTapped += (_, _) => GoToListingSource();
+            // after the double-click has finished selecting its word, so the listing leaves with it
+            listingEditor.TextArea.TextView.DoubleTapped += (_, _) =>
+                Avalonia.Threading.Dispatcher.UIThread.Post(() => GoToListingSource(), Avalonia.Threading.DispatcherPriority.Background);
+            KeepSelectionWhileHidden(listingEditor);
             listingName = new TextBlock { VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
             listingTab = new TabItem { Header = TabHeader(listingName, CloseListing), Content = new Border { Classes = { "view" }, Child = listingEditor } };
             listingTab.PointerPressed += (_, e) =>
@@ -346,7 +349,7 @@ public partial class MainWindow
     /// <summary>The BIOS for applets (Tools → BIOS for Applets), assembled or read again only when its files change.</summary>
     private RomImage? LoadBios()
     {
-        string? path = string.IsNullOrWhiteSpace(Settings.BiosPath) ? RomImage.FindDefaultBios() : Settings.BiosPath;
+        string? path = string.IsNullOrWhiteSpace(Settings.BiosPath) ? RomImage.FindDefaultBios(null, Settings.Board) : Settings.BiosPath;
         if (path == null)
         {
             Report("No BIOS is set for applets: choose one with Tools → BIOS for Applets (a BIOS .asm or .hex).", MessageLevel.Error);
@@ -837,9 +840,9 @@ public partial class MainWindow
     {
         Settings.BiosPath = null;
         biosCache = null;
-        Report(RomImage.FindDefaultBios() is { } path
+        Report(RomImage.FindDefaultBios(null, Settings.Board) is { } path
             ? $"Applets will run on the repository's BIOS ({path})."
-            : "No repository BIOS (BIOS/BIOS.asm) was found above the IDE's folder.", MessageLevel.Info);
+            : "No repository BIOS for this board (BIOS/BIOS.asm, or BIOS/V3/BIOS.asm for v3) was found above the IDE's folder.", MessageLevel.Info);
     }
 
     // ---- Applet arguments and copying files to the board ----

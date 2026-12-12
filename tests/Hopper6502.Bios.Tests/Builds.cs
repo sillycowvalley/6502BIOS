@@ -12,9 +12,9 @@ public static class Builds
     public static AssemblyResult Bios(long clockHz = 14_000_000) =>
         Get(TestPaths.Repo("BIOS/BIOS.asm"), AssemblerOptions.HopperSbcDefinesFor(2, clockHz));
 
-    /// <summary>The new BIOS built for the v3 board (3.3 V, HOPPER_V3).</summary>
+    /// <summary>The v3 board's BIOS (BIOS/V3/BIOS.asm, 3.3 V, HOPPER_V3).</summary>
     public static AssemblyResult BiosV3 =>
-        Get(TestPaths.Repo("BIOS/BIOS.asm"), AssemblerOptions.HopperSbcDefinesFor(3));
+        Get(TestPaths.Repo("BIOS/V3/BIOS.asm"), AssemblerOptions.HopperSbcDefinesFor(3));
 
     /// <summary>An applet under Applets/ (the living copies, built against Interface/).</summary>
     public static AssemblyResult Applet(string relative) => Get(TestPaths.Repo(Path.Combine("Applets", relative)));

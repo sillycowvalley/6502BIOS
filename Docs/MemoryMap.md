@@ -8,7 +8,7 @@
 | `0x0100`-`0x01FF` | 256 | 6502 hardware stack |
 | `0x0200`-`0x04FF` | 768 | Reserved (extended stack pages 1-3) |
 | `0x0500`-`0x05FF` | 256 | Serial input ring buffer |
-| `0x0600`-`0x06FF` | 256 | Reserved; `0x0600`-`0x0625` (v2) or `0x0600`-`0x0632` (v3) holds the file system's state (the save in progress; v3 also the bank switch, flash transfers and XMODEM) |
+| `0x0600`-`0x06FF` | 256 | Reserved; `0x0600`-`0x0625` (v3: `0x0600`-`0x0632`) holds the file system's state (the save in progress; v3 also the bank switch, flash transfers and XMODEM) |
 | `0x0700`-`0x07FF` | 256 | Workspace (below) |
 | `0x0800`-`0x0AFF` | 768 | File system buffers (always reserved, even without a disk) |
 | `0x0B00`-top of RAM | | User program, then heap |
@@ -29,10 +29,10 @@ The heap starts on the first page after the last page loaded.
 
 ### File system buffers `0x0800`-`0x0AFF`
 
-| Address | Size | v2 (CompactFlash) |
-|---------|------|-------------------|
+| Address | Size | Use |
+|---------|------|-----|
 | `0x0800`-`0x09FF` | 512 | `SectorBuffer`: one 512-byte table, directory or header sector |
-| `0x0A00`-`0x0AFF` | 256 | `FileDataBuffer`: half a data sector, for load and save |
+| `0x0A00`-`0x0AFF` | 256 | `FileDataBuffer`: half a data sector being loaded or saved |
 
 ### ROM
 
@@ -41,7 +41,7 @@ The BIOS is an 8K ROM (`ROM_8K`) from `0xE000` to `0xFFFF`.
 - **v2:** 64K of RAM. At reset the ROM (a 28C64) is read at `0xE000`-`0xFFFF`; the BIOS's
   first instructions copy it into the RAM underneath and drive VIA PB7 high, which switches the
   ROM off and makes the RAM copy read-only. Programs get `0x0B00`-`0xDFFF`.
-- **v3:** as v2, but the BIOS is read from a 512K flash (its `0x0E000`-`0x0FFFF`) at reset, and the
+- **v3** (its own BIOS, `BIOS/V3/`): as v2, but the BIOS is read from a 512K flash (its `0x0E000`-`0x0FFFF`) at reset, and the
   BIOS sets the bank register to 6 before the copy. Its banked part (flash `0x0C000`-`0x0DFFF`:
   the file system and XMODEM) is copied into **RAM page 9**, which the BIOS keeps for itself
   (code, then the file system's metadata at `0xD6F0`-`0xDF8F` in the window). The file buffers
@@ -67,7 +67,7 @@ while the window is moved must not be in `0xC000`-`0xDFFF`.
 
 | Address | Name | Use | Applets |
 |---------|------|-----|---------|
-| `0x00` | `FLAGS` | bit 7 exiting, bit 3 file system formatted, bit 2 receiving paused, bit 1 disk present, bit 0 break | read only |
+| `0x00` | `FLAGS` | bit 7 exiting, bit 3 file system formatted, bit 2 receiving paused, bit 1 card present, bit 0 break | read only |
 | `0x01` | `LastError` | Last [error code](Errors.md) | read / clear |
 | `0x02`-`0x03` | `FREELIST` | Heap free list | do not touch |
 | `0x04` | `HEAPSTART` | Heap start page | do not touch |
@@ -88,22 +88,21 @@ while the window is moved must not be in `0xC000`-`0xDFFF`.
 | `0x24`-`0x27` | `TICK0`-`TICK3` | Millisecond counter | read only |
 | `0x28`-`0x29` | `EmulatorPCL/H` | Emulator PC capture | do not touch |
 | `0x2A` | `ArgLength` | Bytes of `LineBuffer` holding the command line | do not touch |
-| `0x2B` | `RamTop` | First page above RAM (`0xE0`) | read only |
+| `0x2B` | `RamTop` | First page above RAM (`0x80`, `0xC0` or `0xE0`) | read only |
 | `0x2C`-`0x2F` | `S4`-`S7` | Shell scratch | do not touch |
 | `0x30`-`0x41` | `M0`-`M17` | Shared BIOS scratch (heap, time, Long, Float, file calls) | changed by calls |
 | `0x42`-`0x45` | `FS0`-`FS3` | `SectorSource`, `TransferLength` (file call parameters) | parameter |
-| `0x46`-`0x52` | `FS4`-`FS16` | File system and disk state | do not touch |
+| `0x46`-`0x52` | `FS4`-`FS16` | File system and CompactFlash state | do not touch |
 | `0x53`-`0x58` | | C file state, directory scan, file type | do not touch |
 | `0x59`-`0xDE` | | **Free for applets** | yours |
 | `0xDF` | `BANK` | v3: the bank register. Applets leave it alone on every board | v3: read, write |
-| `0xE0`-`0xFF` | | v2: CompactFlash, UART and VIA; v3: expansion, FIFO and VIA | hardware |
+| `0xE0`-`0xEB` | | CompactFlash and UART | hardware |
+| `0xEC`-`0xFF` | | UART and VIA | hardware |
 
 ### Hardware registers
 
-v2 (v3 differs at `0xE0`-`0xEF`: see [Hardware.md](Hardware.md#address-map-1)):
-
-| Address | v2 |
-|---------|----|
+| Address | Register |
+|---------|----------|
 | `0xE0` | CompactFlash data |
 | `0xE1` | CF error / feature |
 | `0xE2` | CF sector count |
@@ -117,7 +116,7 @@ v2 (v3 differs at `0xE0`-`0xEF`: see [Hardware.md](Hardware.md#address-map-1)):
 | `0xEC` | UART modem control |
 | `0xED` | UART line status |
 | `0xEE`-`0xEF` | UART modem status, scratch |
-| `0xF0` / `0xF1` | VIA port B / port A (PB7 ROM off) |
+| `0xF0` / `0xF1` | VIA port B / port A (PB7: ROM off) |
 | `0xF2` / `0xF3` | VIA DDRB / DDRA |
 | `0xF4`-`0xF7` | VIA timer 1 counter and latch |
 | `0xF8`-`0xF9` | VIA timer 2 |

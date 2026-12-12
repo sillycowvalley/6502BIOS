@@ -1,7 +1,8 @@
 # File System
 
 The BIOS keeps files in chains of sectors with an allocation table and a directory. The calls
-are in [API.md](API.md#file-system) and are the same on both boards.
+are in [API.md](API.md#file-system). The BIOS (`BIOS/`) uses the v2 board's CompactFlash card;
+the v3 board's own BIOS (`BIOS/V3/`) uses its flash.
 
 | | v2 board: CompactFlash | v3 board: flash |
 |---|---|---|
@@ -14,10 +15,6 @@ are in [API.md](API.md#file-system) and are the same on both boards.
 | File size | 16 MB - 1 (24-bit length) | 480K (24-bit length) |
 | Free space when empty | 33,414,144 bytes (32 MB card) | 491,520 bytes |
 | Signature | `HF2` | `HF3` |
-
-Names are 1-13 characters from `A`-`Z`, `0`-`9` and `.`. The BIOS converts names to upper case
-before storing or looking them up, so `hello.txt` and `HELLO.TXT` are the same file. One file is
-open at a time, for loading or saving.
 
 # v2: CompactFlash
 
@@ -61,7 +58,7 @@ The entry of sector *s* is bytes `2s` and `2s + 1` of the table (sector `1 + s /
 
 | Offset | Size | Field |
 |--------|------|-------|
-| 0 | 16 | Name, upper case, zero padded (1-13 characters) |
+| 0 | 16 | Name, upper case, zero padded (1-13 characters: `A`-`Z`, `0`-`9` and `.`; names are upper-cased, so `hello.txt` and `HELLO.TXT` are the same file) |
 | 16 | 1 | Flags: bit 7 executable |
 | 17 | 2 | First sector (`0` for an empty file) |
 | 19 | 3 | Length in bytes |
@@ -71,7 +68,7 @@ An entry whose first name byte is `0` is unused.
 
 ## How the BIOS writes
 
-The allocation table does not fit in RAM, so a save links its chain into the table as it
+The allocation table no longer fits in RAM, so a save links its chain into the table as it
 goes. On its first sector it writes the header with that sector as "save in progress".
 `FileEndSave` then writes, in this order:
 
@@ -134,7 +131,7 @@ Cluster *c* is at sector *c* - 1, plus 8 for *c* of 9 or more.
 
 | Directory entry offset | Size | Field |
 |--------|------|-------|
-| 0 | 16 | Name, upper case, zero padded (1-13 characters) |
+| 0 | 16 | Name, upper case, zero padded (1-13 characters, as on v2) |
 | 16 | 1 | Flags: bit 7 executable |
 | 17 | 1 | First cluster (`0` for an empty file) |
 | 18 | 3 | Length in bytes |

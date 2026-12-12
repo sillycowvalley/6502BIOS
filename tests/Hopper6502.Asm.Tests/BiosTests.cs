@@ -2,7 +2,7 @@ using Xunit.Abstractions;
 
 namespace Hopper6502.Asm.Tests;
 
-/// <summary>The new BIOS (BIOS/BIOS.asm) for each board.</summary>
+/// <summary>The BIOS for each board: BIOS/BIOS.asm (v2) and BIOS/V3/BIOS.asm (v3).</summary>
 public class BiosTests
 {
     private readonly ITestOutputHelper output;
@@ -15,7 +15,7 @@ public class BiosTests
     public void BiosAssembles(int board)
     {
         var options = new AssemblerOptions { Defines = new List<string>(AssemblerOptions.HopperSbcDefinesFor(board)) };
-        var result = Assembler.Assemble(Path.Combine(TestPaths.Root, "BIOS/BIOS.asm"), options);
+        var result = Assembler.Assemble(Path.Combine(TestPaths.Root, board == 3 ? "BIOS/V3/BIOS.asm" : "BIOS/BIOS.asm"), options);
         foreach (var m in result.Messages.Take(40)) output.WriteLine(m.ToString());
         output.WriteLine($"origin 0x{result.Origin:X4} end 0x{result.End:X4} size {result.Size} methods {result.Methods.Count}");
         Assert.True(result.Success);

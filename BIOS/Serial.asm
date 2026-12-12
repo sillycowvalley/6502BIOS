@@ -3,70 +3,11 @@ unit Serial
     // Console: interrupt driven receive into a 256-byte ring buffer, polled transmit.
     // v2: TL16C550C (UART_16C550) with automatic RTS/CTS: when the ring buffer is nearly full
     // the ISR leaves bytes in the UART's FIFO, so the UART lowers RTS and the sender waits.
-    // v3: FT245R USB FIFO (USB_FT245), the same way: bytes wait in the chip, USB holds the PC.
 
     const byte ctrlC     = 0x03;
     const byte highWater = 240;     // pause receiving when this many bytes are waiting
     const byte lowWater  = 64;      // resume when fewer than this are waiting
 
-#ifdef USB_FT245
-    // v3: the FT245R USB FIFO. FIFOSTATUS bit 7 = a byte is waiting, bit 6 = room to send,
-    // bit 0 = the receive interrupt enable. When the ring buffer is nearly full the ISR turns
-    // the interrupt off: bytes wait in the chip, and when its 128 are full USB holds the PC off.
-
-    // Interrupts must be disabled.
-    Initialize()
-    {
-        STZ ZP.SerialInWritePointer
-        STZ ZP.SerialInReadPointer
-        LDA #0x01
-        STA ZP.FIFOSTATUS           // receive interrupt
-    }
-
-    // Receive interrupt service: called by IRQ() with A and X saved. Takes every byte the
-    // chip holds, unless receiving is paused (Flag.XOff).
-    ISR()
-    {
-        loop
-        {
-            if (BBS2, ZP.FLAGS) { return; }    // Flag.XOff: paused, the bytes wait in the chip
-            if (BBR7, ZP.FIFOSTATUS) { return; }   // nothing received
-            LDA ZP.FIFODATA
-            CMP # ctrlC
-            if (Z)
-            {
-                if (BBR5, ZP.FLAGS)     // Flag.Raw (XMODEM): Ctrl-C is data
-                {
-                    SMB0 ZP.FLAGS       // Flag.Break
-                    continue;
-                }
-            }
-            LDX ZP.SerialInWritePointer
-            STA Address.SerialInBuffer, X
-            INX
-            STX ZP.SerialInWritePointer
-            TXA
-            SEC
-            SBC ZP.SerialInReadPointer  // bytes waiting
-            CMP # highWater
-            if (C)
-            {
-                STZ ZP.FIFOSTATUS       // pause: no receive interrupt until WaitForChar resumes
-                SMB2 ZP.FLAGS           // Flag.XOff
-            }
-        }
-    }
-
-    // A = character. Preserves A, X and Y.
-    WriteChar()
-    {
-        loop
-        {
-            if (BBS6, ZP.FIFOSTATUS) { break; }    // room to send
-        }
-        STA ZP.FIFODATA
-    }
-#else
     // UART line status bits, tested with BBR / BBS: bit 0 = data ready, bit 5 = transmit
     // holding register empty.
 
@@ -131,7 +72,6 @@ unit Serial
         }
         STA ZP.UARTDATA
     }
-#endif
 
     // Out: A = next character (blocks). Returns Ctrl-C (0x03) when a break is pending,
     // and clears the break. Preserves X and Y.
@@ -169,13 +109,8 @@ unit Serial
             if (NC)
             {
                 RMB2 ZP.FLAGS       // Flag.XOff
-#ifdef USB_FT245
-                LDA #0x01
-                STA ZP.FIFOSTATUS       // resume: the ISR empties the chip
-#else
                 LDA #0x01
                 STA ZP.UARTIER          // resume: the ISR empties the FIFO, the UART raises RTS
-#endif
             }
             PLP
         }

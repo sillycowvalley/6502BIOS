@@ -22,17 +22,21 @@ public class MainWindowTests
         }
     }
 
-    private static MainWindow Open(RunMode mode, params string[] files)
+    private static MainWindow Open(RunMode mode, params string[] files) => Open(mode, Hopper6502.Emu.BoardModel.V2, files);
+
+    /// <summary>Opens the window with fresh settings on a board (v2 is the IDE's default).</summary>
+    private static MainWindow Open(RunMode mode, Hopper6502.Emu.BoardModel board, params string[] files)
     {
         SavedSettings.Detached = true;
         SavedSettings.Current = new AppSettings
         {
             RunMode = mode,
+            Board = board,
             FullSpeed = true,
             SaveHex = false,
             CardPath = Path.Combine(TestPaths.TempFolder(), "CF.img"),
             FlashPath = Path.Combine(TestPaths.TempFolder(), "Flash.bin"),
-            BiosPath = null,   // the IDE's default: the repository's BIOS (BIOS/BIOS.asm, the new one)
+            BiosPath = null,   // the IDE's default: the repository's BIOS for the board (v2: BIOS/BIOS.asm)
         };
         var window = new MainWindow(files);
         window.Show();
@@ -324,6 +328,8 @@ public class MainWindowTests
         window.StepForTest(StepKind.Over);
         Pump(window, () => window.Mode == MainWindow.DebugMode.Paused);
         Assert.Equal(TestPaths.HelloLdxLine, window.CurrentLine?.Line);
+        // paused, the v2 UART has not finished sending the last character (it paces output at 115200 baud)
+        Pump(window, () => window.Console.ScreenText().Contains("Hello from the IDE"));
 
         window.ContinueForTest();
         Pump(window, () => window.Console.ScreenText().TrimEnd().EndsWith(">", StringComparison.Ordinal)
@@ -407,6 +413,7 @@ public class MainWindowTests
             Pump(window, () => true);
             if (!unit) Assert.Equal(17, window.ActiveEditor!.TextArea.Caret.Line);   // went to the source
             else Assert.NotEqual(hello, window.ActiveDocument!.Path);              // went to the unit
+            Assert.True(editor.TextArea.Selection.IsEmpty);                         // hidden, it holds no selection
             var tab = window.ListingTabForTest!;
             Point header = tab.TranslatePoint(new Point(20, tab.Bounds.Height / 2), window)!.Value;
             window.MouseMove(header);

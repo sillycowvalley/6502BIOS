@@ -3,10 +3,8 @@ program BIOS
     // Hopper 6502 BIOS for the Hopper 6502 SBC (Docs/BIOS.md).
     // Needs a 65C02S (WDC W65C02S or Rockwell R65C02: RMB/SMB/BBR/BBS, no WAI/STP)
     // and runs from an 8K ROM at 0xE000.
-    // The board symbols pick the board: UART_16C550 = v2 (CompactFlash file system, ROM
-    // copied into the RAM under it); HOPPER_V3 = v3 (3.3 V: an FT245R USB FIFO (USB_FT245),
-    // banked RAM, the BIOS and the HF3 file system in flash, FlashErase and FlashWrite, XMODEM).
-    // v3 has no CompactFlash; its file system's code is banked (Disk.asm, Xmodem.asm).
+    // For the v2 board (UART_16C550): a TL16C550C UART, a CompactFlash file system, and the ROM
+    // copied into the RAM under it at reset. The v3 board's BIOS is BIOS/V3.
 
     #define CPU_65C02S
     #define ROM_8K
@@ -26,13 +24,7 @@ program BIOS
     uses "Float"
     uses "GPIO"
     uses "Heap"
-#ifdef HOPPER_V3
-    uses "Flash"
-    uses "Disk"
-    uses "Xmodem"
-#else
     uses "CompactFlash"
-#endif
     uses "File"
     uses "CFile"
     uses "Args"
@@ -109,10 +101,6 @@ program BIOS
     // the identical RAM copy runs and the board makes it read-only.
     copyRom()
     {
-#ifdef HOPPER_V3
-        LDA #6
-        STA ZP.BANK                     // v3: the window shows the RAM that is there without banking
-#endif
         STZ ZP.IDYL
         LDA #0xE0
         STA ZP.IDYH

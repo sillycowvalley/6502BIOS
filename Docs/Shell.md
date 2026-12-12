@@ -1,7 +1,7 @@
 # Shell
 
 After reset the BIOS clears the screen, prints `SYSTEM READY` and the free memory
-and disk space, then shows a `> ` prompt. On the v2 board the disk is the CompactFlash card (a
+and disk space, then shows a `> ` prompt. The disk is the v2 board's CompactFlash card (here a
 32 MB card):
 
 ```
@@ -11,8 +11,8 @@ DISK 33414144 BYTES FREE
 > 
 ```
 
-Without a card the last line reads `DISK NOT FOUND`; with an unformatted one,
-`DISK NOT FORMATTED`: use `FORMAT`.
+Without a card the last line reads `DISK NOT FOUND`; with an unformatted one, `DISK NOT FORMATTED`:
+use `FORMAT`. The v3 board's own BIOS (`BIOS/V3/`) has the same shell plus `FLASH`, `RX` and `TX`.
 
 ## Line editing
 
@@ -33,7 +33,7 @@ example `FILE NOT FOUND`) and clears it.
 | `DEL name` | Delete a file |
 | `HEX name` | Receive an Intel HEX file over serial and save it as executable `name.COM`. Asks before overwriting. |
 | `MEM` | Show free heap and disk space |
-| `FORMAT` | Erase the file system (asks `FORMAT DISK (Y/N)?`). On v2 it writes a new file system over the card (under a second) |
+| `FORMAT` | Erase the file system (asks Y/N). On v2 it writes a new file system over the card (under a second) |
 | `CLS` | Clear the screen (VT100) |
 | `EXIT` | Leave the shell: the BIOS disables interrupts and stops the CPU (`STP`) |
 | `FLASH` | v3 only: receive a new BIOS as Intel HEX and write it to the flash; it runs from the next reset ([below](#flash-v3)). On v2 `FLASH` is not a command (`FILE NOT FOUND`) |
@@ -46,7 +46,7 @@ Any other first word is treated as a program name:
 
 1. `NAME` becomes `NAME.COM` (a name that already contains `.` is used as given).
 2. If an executable of that name exists, and its name does not end in `.BIN`, it is loaded
-   at `0x0B00` and called (with one FileLoad, straight from the disk). A program too big
+   at `0x0B00` and called (on v2 with one FileLoad, straight from the card). A program too big
    for the RAM gives `OUT OF MEMORY` and nothing runs.
 3. Otherwise, if `NAME.BIN` exists (or the name typed is a `.BIN` file), the BIOS runs
    `VM.COM` with the command line `VM NAME ...`, so Hopper VM programs run by name.
@@ -108,5 +108,4 @@ Tools → Real Board Console (Send File to SBC, Receive File from SBC).
   long, or not where the previous one ended) abandons the upload: nothing is saved,
   `BAD HEX` is printed and the rest of the upload is discarded.
 - Ctrl-C abandons the upload.
-- A `.` is printed as each data record arrives. Pasting at full speed is fine: RTS/CTS
-  (v2) or the USB FIFO (v3) holds the terminal when the BIOS falls behind.
+- A `.` is printed as each data record arrives. Pasting at full speed is fine: RTS/CTS holds the terminal when the BIOS falls behind.

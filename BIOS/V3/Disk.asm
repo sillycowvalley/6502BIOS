@@ -73,7 +73,7 @@ unit Disk bank
     {
         STZ File.mode
         STZ File.pending
-        SMB1 ZP.FLAGS                   // Flag.Disk: the flash is always there
+        SMB1 ZP.FLAGS                   // Flag.EEPROM: the flash is always there
         RMB3 ZP.FLAGS                   // Flag.Formatted
         LDX #3
         loop
@@ -354,8 +354,8 @@ unit Disk bank
     ready()
     {
         LDA ZP.FLAGS
-        AND #(Flag.Disk | Flag.Formatted)
-        CMP #(Flag.Disk | Flag.Formatted)
+        AND #(Flag.EEPROM | Flag.Formatted)
+        CMP #(Flag.EEPROM | Flag.Formatted)
         if (NZ)
         {
             diskError();
