@@ -212,6 +212,32 @@ unit CRuntime
             STX ZP.NEXT0
             STY ZP.NEXT1
         }
+        LDA ZP.TOP1
+        ORA ZP.NEXT1
+        if (Z)
+        {
+            // both under 256: 8 x 8 bits, the product's low byte shifted into TOP0
+            LDA #0
+            LDX #8
+            LSR ZP.TOP0
+            loop
+            {
+                if (C)
+                {
+                    CLC
+                    ADC ZP.NEXT0
+                }
+                ROR A
+                ROR ZP.TOP0
+                DEX
+                if (Z) { break; }
+            }
+            STA ZP.TOP1
+            LDA crtSign
+            AND #0x01               // the signs differ
+            if (NZ) { negateTop(); }
+            return;
+        }
         STZ crtR0
         STZ crtR1
         loop
@@ -312,6 +338,46 @@ unit CRuntime
     // NEXT0-1 = NEXT0-1 / TOP0-1, crtR0-1 = the remainder (unsigned)
     divide()
     {
+        LDA ZP.TOP1
+        if (Z)
+        {
+            // a divisor under 256: the remainder fits in A (and C for its 9th bit)
+            LDX #16
+            LDA ZP.NEXT1
+            if (Z)
+            {
+                LDA ZP.NEXT0
+                STA ZP.NEXT1
+                STZ ZP.NEXT0
+                LDX #8
+            }
+            LDA #0
+            loop
+            {
+                ASL ZP.NEXT0
+                ROL ZP.NEXT1
+                ROL A
+                if (C)
+                {
+                    SBC ZP.TOP0         // (C set: no borrow in)
+                    INC ZP.NEXT0
+                }
+                else
+                {
+                    CMP ZP.TOP0
+                    if (C)
+                    {
+                        SBC ZP.TOP0
+                        INC ZP.NEXT0
+                    }
+                }
+                DEX
+                if (Z) { break; }
+            }
+            STA crtR0
+            STZ crtR1
+            return;
+        }
         STZ crtR0
         STZ crtR1
         LDX #16

@@ -112,6 +112,7 @@ unit AsmGen
         Global = 4,   // srcOffset + k
         GlobalL = 5,  // lOffset + k (a binary operation's left side)
         LocalL = 6,   // [CRuntime.FP], Y with Y = lOffset + k
+        GlobalD = 7,  // dOffset + k (where an assignment's result goes)
     }
 
     enum Cond
@@ -142,8 +143,11 @@ unit AsmGen
         Pla = 52,
         Stz = 56,
         Inc = 60,
+        Dec = 64,
+        Asl = 68,
+        Rol = 72,
     }
-    const string mnemonics = "LDA STA LDY INY CLC SEC ADC SBC CMP ORA AND EOR PHA PLA STZ INC ";
+    const string mnemonics = "LDA STA LDY INY CLC SEC ADC SBC CMP ORA AND EOR PHA PLA STZ INC DEC ASL ROL ";
 
     const byte[] widths   = { 0, 1, 2, 2, 4 };
     const byte[] condText = { 'Z', 0, 0, 'N', 'Z', 0, 'C', 0, 0, 'N', 'C', 0, 'M', 'I', 0, 'P', 'L', 0 };
@@ -314,6 +318,14 @@ unit AsmGen
         {
             CLC
             ADC lOffset
+            AsmOut.Byte();
+            return;
+        }
+        CPX #Src.GlobalD
+        if (Z)
+        {
+            CLC
+            ADC dOffset
             AsmOut.Byte();
             return;
         }
@@ -1709,6 +1721,21 @@ unit AsmGen
         TSX
         LDA 0x0102, X
         CMP #AST.BinOpType.Mul
+        if (Z)
+        {
+            PLA
+            PHA
+            shiftMul();
+            if (C)
+            {
+                PLA                 // the type
+                PLX
+                return;
+            }
+            TSX
+            LDA 0x0102, X
+        }
+        CMP #AST.BinOpType.Mul
         if (NC) { LDX #0 } else { CMP #AST.BinOpType.Mod+1 if (C) { LDX #0 } else { LDX #1 } }
         if (Z)
         {
@@ -1899,7 +1926,8 @@ unit AsmGen
             LDX #Op.Sta
             STX gOp
             LDA gK
-            opTop();
+            LDX gDst
+            opSide();
             INC gK
             LDA gK
             CMP gW
@@ -1991,13 +2019,23 @@ unit AsmGen
         if (Z)
         {
             child();
-            LDA #CType.Ptr
-            genAs();
-            LDX #Op.Lda
-            mnem();
-            LDA #(tIndTop % 256)
-            LDY #(tIndTop / 256)
-            line();
+            indexForm();
+            if (C)
+            {
+                ldyIndex();
+                LDX #Op.Lda
+                indY();
+            }
+            else
+            {
+                LDA #CType.Ptr
+                genAs();
+                LDX #Op.Lda
+                mnem();
+                LDA #(tIndTop % 256)
+                LDY #(tIndTop / 256)
+                line();
+            }
             LDX #Op.Sta
             STX gOp
             LDA #0
@@ -2246,6 +2284,8 @@ unit AsmGen
             {
                 copySimple();
                 if (C) { LDA gT return; }
+                assignOp();
+                if (C) { LDA gT return; }
             }
             LDA srcOffset
             PHA
@@ -2287,6 +2327,76 @@ unit AsmGen
         LDA ZP.IDXH
         PHA
         child();                    // the address
+        indexForm();
+        if (C)
+        {
+            // p[i] = rhs: the value in A, then LDY i, STA [p], Y
+            TSX
+            LDA 0x0101, X
+            STA ZP.IDXH
+            LDA 0x0102, X
+            STA ZP.IDXL             // the left side (*)
+            LDA pOffset
+            PHA
+            LDA iKind
+            PHA
+            LDA iOffset
+            PHA
+            LDA srcValue0
+            PHA
+            next();
+            LDA #CType.Char
+            simpleSource();
+            if (C)
+            {
+                LDA #0
+                LDX srcKind
+                prep();
+                LDX #Op.Lda
+                STX gOp
+                LDA #0
+                LDX srcKind
+                opSide();
+            }
+            else
+            {
+                LDA #CType.Char
+                genAs();
+                LDX #Op.Lda
+                STX gOp
+                LDA #0
+                opTop();
+            }
+            PLA
+            STA srcValue0
+            PLA
+            STA iOffset
+            PLA
+            STA iKind
+            PLA
+            STA pOffset
+            LDX #Op.Pha
+            opLine();
+            ldyIndex();
+            LDX #Op.Pla
+            opLine();
+            LDX #Op.Sta
+            indY();
+            PLA
+            STA ZP.IDXH
+            PLA
+            STA ZP.IDXL
+            PLA                     // value wanted
+            if (NZ)
+            {
+                LDX #Op.Sta
+                STX gOp
+                LDA #0
+                opTop();
+            }
+            LDA #CType.Char
+            return;
+        }
         LDA #CType.Ptr
         genAs();
         PLA
@@ -2339,6 +2449,459 @@ unit AsmGen
         line();
         PLA
         LDA #CType.Char
+    }
+
+    // Is the address in IDX p + i, with p a pointer variable in zero page and i a constant
+    // 0..255 or a char variable? C set: pOffset, and iKind with srcValue0 or iOffset.
+    // Preserves: IDX
+    indexForm()
+    {
+        nodeType();
+        CMP #AST.NodeType.BinOp
+        if (NZ) { CLC return; }
+        LDY #AST.iBinOp
+        LDA [ZP.IDX], Y
+        CMP #AST.BinOpType.Add
+        if (NZ) { CLC return; }
+        LDA ZP.IDXL
+        PHA
+        LDA ZP.IDXH
+        PHA
+        loop
+        {
+            child();
+            nodeType();
+            CMP #AST.NodeType.Identifier
+            if (NZ) { CLC break; }
+            typeOf();
+            CMP #CType.Ptr
+            if (NZ) { CLC break; }
+            LDA #CType.Ptr
+            simpleSource();
+            if (NC) { break; }
+            LDA srcKind
+            CMP #Src.Global
+            if (NZ) { CLC break; }
+            LDA srcOffset
+            STA pOffset
+            next();
+            typeOf();
+            CMP #CType.Char
+            if (Z)
+            {
+                LDA #CType.Char
+                simpleSource();
+                if (NC) { break; }
+                LDA srcKind
+                STA iKind
+                LDA srcOffset
+                STA iOffset
+                SEC
+                break;
+            }
+            LDA #CType.Int
+            simpleSource();
+            if (NC) { break; }
+            LDA srcKind
+            CMP #Src.Imm
+            if (NZ) { CLC break; }
+            STA iKind
+            LDA srcValue1
+            ORA srcValue2
+            ORA srcValue3
+            if (NZ) { CLC break; }
+            SEC
+            break;
+        }
+        PLA
+        STA ZP.IDXH
+        PLA
+        STA ZP.IDXL
+    }
+
+    // Y = indexForm's index
+    ldyIndex()
+    {
+        LDA iKind
+        CMP #Src.Imm
+        if (Z)
+        {
+            LDX #Op.Ldy
+            mnem();
+            LDA #'#'
+            AsmOut.Char();
+            LDA srcValue0
+            AsmOut.Byte();
+            AsmOut.NewLine();
+            return;
+        }
+        CMP #Src.Global
+        if (Z)
+        {
+            LDX #Op.Ldy
+            mnem();
+            LDA iOffset
+            AsmOut.Byte();
+            AsmOut.NewLine();
+            return;
+        }
+        // in the frame
+        LDA iOffset
+        ldy();
+        LDX #Op.Lda
+        mnem();
+        LDA #(tFrame % 256)
+        LDY #(tFrame / 256)
+        line();
+        LDA #(tTay % 256)
+        LDY #(tTay / 256)
+        line();
+    }
+    const string tTay = "TAY";
+
+    // Writes the mnemonic X with "[pOffset], Y"
+    indY()
+    {
+        mnem();
+        LDA #'['
+        AsmOut.Char();
+        LDA pOffset
+        AsmOut.Byte();
+        LDA #(tIndY % 256)
+        LDY #(tIndY / 256)
+        line();
+    }
+    const string tIndY = "], Y";
+
+    // x * 2^n (either side a constant power of 2 up to 2^15): the other side shifted left.
+    // IDX = the BinOp, A = the type. C set if done (TOP = the product); else nothing written.
+    // Preserves: IDX
+    shiftMul()
+    {
+        STA bsType
+        LDA ZP.IDXL
+        PHA
+        LDA ZP.IDXH
+        PHA
+        child();
+        LDA bsType
+        powerOfTwo();               // of the left side
+        STX shiftN
+        if (C)
+        {
+            next();                 // the other side: the right
+            SEC
+        }
+        else
+        {
+            next();
+            LDA bsType
+            powerOfTwo();
+            STX shiftN
+            if (C)
+            {
+                TSX
+                LDA 0x0101, X
+                STA ZP.IDXH
+                LDA 0x0102, X
+                STA ZP.IDXL
+                child();            // the other side: the left
+                SEC
+            }
+        }
+        if (C)
+        {
+            LDA shiftN
+            PHA
+            LDA bsType
+            PHA
+            genAs();
+            PLA
+            width();
+            STA gW
+            PLX                     // n
+            loop
+            {
+                CPX #0
+                if (Z) { break; }
+                PHX
+                LDX #Op.Asl
+                mnem();
+                LDA #0
+                topK();
+                AsmOut.NewLine();
+                LDA #1
+                STA gK
+                loop
+                {
+                    LDA gK
+                    CMP gW
+                    if (Z) { break; }
+                    LDX #Op.Rol
+                    mnem();
+                    LDA gK
+                    topK();
+                    AsmOut.NewLine();
+                    INC gK
+                }
+                PLX
+                DEX
+            }
+            SEC
+        }
+        PLA
+        STA ZP.IDXH
+        PLA
+        STA ZP.IDXL
+    }
+
+    // Is the expression in IDX a constant 2^n (n 0..15)? C set and X = n. Preserves: IDX
+    powerOfTwo()
+    {
+        simpleSource();
+        if (NC) { return; }
+        LDA srcKind
+        CMP #Src.Imm
+        if (NZ) { CLC return; }
+        LDA srcValue2
+        ORA srcValue3
+        if (NZ) { CLC return; }
+        LDA srcValue0
+        STA gTemp
+        LDA srcValue1
+        STA gTemp2
+        ORA gTemp
+        if (Z) { CLC return; }
+        LDX #0
+        loop
+        {
+            LSR gTemp2
+            ROR gTemp
+            if (C) { break; }
+            INX
+        }
+        LDA gTemp
+        ORA gTemp2
+        if (NZ) { CLC return; }     // more than one bit
+        SEC
+    }
+
+    // variable = left op right for + - & |, into the variable without TOP: x += 1 and x = x + 1
+    // are INC (x -= 1 DEC); a = b + c works where they are; a = e + c gets e in TOP. The
+    // variable is srcKind / srcOffset (zero page only), the right side in IDX, gT the type.
+    // C set if done; else nothing written. Preserves: IDX
+    assignOp()
+    {
+        LDA srcKind
+        PHA
+        LDA srcOffset
+        PHA
+        assignOpTry();
+        PLX
+        PLY
+        if (NC)
+        {
+            STX srcOffset           // as they were (simpleSource changed them)
+            STY srcKind
+        }
+    }
+    assignOpTry()
+    {
+        LDA srcKind
+        CMP #Src.Global
+        if (NZ) { CLC return; }
+        nodeType();
+        CMP #AST.NodeType.BinOp
+        if (NZ) { CLC return; }
+        LDY #AST.iBinOp
+        LDA [ZP.IDX], Y
+        CMP #AST.BinOpType.Add
+        if (Z) { STA aOp }
+        else
+        {
+            CMP #AST.BinOpType.Sub
+            if (NZ)
+            {
+                CMP #AST.BinOpType.BitwiseOr
+                if (NZ)
+                {
+                    CMP #AST.BinOpType.BitwiseAnd
+                    if (NZ) { CLC return; }
+                }
+            }
+            STA aOp
+        }
+        LDA srcOffset
+        STA dOffset
+        LDA gT
+        width();
+        STA gW
+        LDA gT
+        bothSimple();
+        if (C)
+        {
+            // x = x + 1 or x = x - 1?
+            LDA gLeft
+            CMP #Src.GlobalL
+            if (Z)
+            {
+                LDA lOffset
+                CMP dOffset
+                if (Z)
+                {
+                    LDA gRight
+                    CMP #Src.Imm
+                    if (Z)
+                    {
+                        LDA srcValue0
+                        CMP #1
+                        if (Z)
+                        {
+                            LDA srcValue1
+                            ORA srcValue2
+                            ORA srcValue3
+                            if (Z)
+                            {
+                                LDA aOp
+                                CMP #AST.BinOpType.Add
+                                if (Z)
+                                {
+                                    plusMinusOne();
+                                    if (C) { return; }
+                                }
+                                LDA aOp
+                                CMP #AST.BinOpType.Sub
+                                if (Z)
+                                {
+                                    plusMinusOne();
+                                    if (C) { return; }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            LDA #Src.GlobalD
+            STA gDst
+            LDA aOp
+            LDX gT
+            emitOp();
+            LDA #Src.Top
+            STA gDst
+            SEC
+            return;
+        }
+        // the right side simple, the left anything
+        LDA ZP.IDXL
+        PHA
+        LDA ZP.IDXH
+        PHA
+        child();
+        next();
+        LDA gT
+        simpleSource();
+        if (NC)
+        {
+            PLA
+            STA ZP.IDXH
+            PLA
+            STA ZP.IDXL
+            CLC
+            return;
+        }
+        TSX
+        LDA 0x0101, X
+        STA ZP.IDXH
+        LDA 0x0102, X
+        STA ZP.IDXL
+        LDA dOffset
+        PHA
+        LDA aOp
+        PHA
+        LDA gT
+        PHA
+        child();
+        LDA gT
+        genAs();                    // the left side
+        PLA
+        STA gT
+        PLA
+        STA aOp
+        PLA
+        STA dOffset
+        TSX
+        LDA 0x0101, X
+        STA ZP.IDXH
+        LDA 0x0102, X
+        STA ZP.IDXL
+        child();
+        next();
+        LDA gT
+        simpleSource();             // the right side again
+        LDA #Src.Top
+        STA gLeft
+        LDA srcKind
+        STA gRight
+        LDA #Src.GlobalD
+        STA gDst
+        LDA aOp
+        LDX gT
+        emitOp();
+        LDA #Src.Top
+        STA gDst
+        PLA
+        STA ZP.IDXH
+        PLA
+        STA ZP.IDXL
+        SEC
+    }
+
+    // INC (aOp Add) or DEC (aOp Sub) the variable at dOffset, gW bytes. C set.
+    plusMinusOne()
+    {
+        LDA dOffset
+        STA srcOffset
+        LDA #Src.Global
+        STA srcKind
+        LDA aOp
+        CMP #AST.BinOpType.Add
+        if (Z) { increment(); SEC return; }
+        decrementZp();
+        SEC
+    }
+
+    // The zero page variable srcOffset (gW bytes) - 1: LDA x0, if (Z) { DEC x1 .. }, DEC x0
+    decrementZp()
+    {
+        STZ gK
+        loop
+        {
+            LDA gK
+            INC A
+            CMP gW
+            if (Z) { break; }       // the last byte: just DEC it
+            LDX #Op.Lda
+            STX gOp
+            LDA gK
+            LDX #Src.Global
+            opSide();
+            LDA #Cond.IsZ
+            openIf();
+            INC gK
+        }
+        // DEC the bytes from the highest reached down to 0
+        loop
+        {
+            LDX #Op.Dec
+            STX gOp
+            LDA gK
+            LDX #Src.Global
+            opSide();
+            LDA gK
+            if (Z) { break; }
+            closeBlock();
+            DEC gK
+        }
     }
 
     // variable = simple operand, without TOP: the variable is srcKind / srcOffset, the right
@@ -3990,6 +4553,8 @@ unit AsmGen
     Generate()
     {
         STZ genFailed
+        LDA #Src.Top
+        STA gDst
         STZ strNextL
         STZ strNextH
         STZ strCount
@@ -4442,6 +5007,13 @@ unit AsmGen
     const byte lOffset = 0x6B;      // the left side's srcOffset (GlobalL, LocalL)
     const byte lKind   = 0x6C;
     const byte bsType  = 0x6D;
+    const byte dOffset = 0x6E;      // GlobalD's address
+    const byte gDst    = 0x6F;      // where emitOp stores (Src.Top or Src.GlobalD)
+    const byte aOp     = 0x7D;      // assignOp's operator
+    const byte pOffset = 0x7E;      // indexForm's pointer variable (zero page)
+    const byte iKind   = 0x7F;      // indexForm's index: Src.Imm (srcValue0), Global or Local (iOffset)
+    const byte iOffset = 0x7C;
+    const byte shiftN  = 0x7B;      // shiftMul's n
 
     // Sets bit A of rowA. Munts: Y
     setBit()

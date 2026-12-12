@@ -30,8 +30,8 @@ The same work in C, same output, measured the same way: compiled by CC on the bo
 
 | Benchmark | Assembly | C by CC | CC cycles | C by cca | cca cycles |
 |---|---:|---:|---:|---:|---:|
-| BYTE sieve | 0.76 s | 10.81 s (`sieve.c`) | 151,265,409 | 1.66 s | 23,250,782 |
-| Mandelbrot | 4.16 s | 16.52 s (`mandel.c`) | 231,294,144 | 5.64 s | 79,008,755 |
+| BYTE sieve | 0.76 s | 10.81 s (`sieve.c`) | 151,265,409 | 1.50 s | 20,984,215 |
+| Mandelbrot | 4.16 s | 16.52 s (`mandel.c`) | 231,294,144 | 4.82 s | 67,536,910 |
 
 The tests are `tests/Hopper6502.Bios.Tests/RegularBenchmarkTests.cs`. They build and run
 each benchmark (the C ones compiled by CC, and by cca and asm, on the emulated board), check what it prints (the Mandelbrot picture and the cruncher's numbers are

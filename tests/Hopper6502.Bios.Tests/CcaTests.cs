@@ -129,7 +129,13 @@ public class CcaTests
             "long neg -1\n" +
             "wrap -32768\n" +
             "compare 3\n" +
-            "percent 100%\n", text);
+            "percent 100%\n" +
+            "index pqrq qq\n" +
+            "dec 255 65535 -1\n" +
+            "shift -24 -4 -20\n" +
+            "sdiv -14 -2 -14 42\n" +
+            "wdiv 3 100\n" +
+            "smul 132 -511\n", text);
     }
 
     [Fact]
