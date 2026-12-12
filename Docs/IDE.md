@@ -415,3 +415,13 @@ The tests run the IDE headless on Linux; these need a person at a Windows PC:
 
 - Breakpoints follow lines added or deleted above them while editing; when a file is reloaded
   (Reload, or a save by another editor) they keep their line numbers.
+- In the browser, the emulator runs at about 12 MHz flat out in headless Chromium on a cloud
+  machine, a little under the board's 14 MHz; not yet measured on a PC (Debug → Full Speed, run
+  Mandelbrot, read the MHz in the status bar).
+- In the browser, at 200% screen scaling the layout came out cramped in headless Chromium
+  (125% was right); not yet checked on a real high-resolution screen.
+- In the browser, the Real Board Console's Connect, typing and Send File to SBC work on the real
+  board; Receive File from SBC, Send Program to SBC, Install /bin and Flash SBC BIOS are not yet
+  tried on real hardware.
+- In the browser, your own files are kept in local storage, about 5 MB in all; File → Download
+  All My Files (zip) is the backup.
