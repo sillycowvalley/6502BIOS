@@ -253,13 +253,13 @@
           </ListBox>
         </HeaderedContentControl>
 
-        <HeaderedContentControl Grid.Column="2" Classes="group" Header="Registers">
+        <HeaderedContentControl Name="RegistersGroup" Grid.Column="2" Classes="group" Header="Registers">
           <ScrollViewer HorizontalScrollBarVisibility="Disabled">
             <TextBlock Name="RegistersText" Classes="code" MinWidth="150" />
           </ScrollViewer>
         </HeaderedContentControl>
 
-        <HeaderedContentControl Grid.Column="4" Classes="group" Header="Call Stack">
+        <HeaderedContentControl Name="CallStackGroup" Grid.Column="4" Classes="group" Header="Call Stack">
           <ListBox Name="CallStackList" Classes="code compact" DoubleTapped="OnCallStackDoubleTapped">
             <ListBox.ItemTemplate>
               <DataTemplate x:DataType="local:StackItem">
@@ -269,7 +269,7 @@
           </ListBox>
         </HeaderedContentControl>
 
-        <HeaderedContentControl Grid.Column="6" Classes="group" Header="Memory">
+        <HeaderedContentControl Name="MemoryGroup" Grid.Column="6" Classes="group" Header="Memory">
           <TabControl Name="MemoryTabs" Classes="panes" Padding="0,4,0,0">
             <TabItem Header="Memory">
               <DockPanel>

@@ -230,8 +230,12 @@ public partial class MainWindow
     /// </summary>
     internal bool Start(bool debugging, ushort? stopAt = null, bool stopAtEntry = false)
     {
+        if (RealBoard.IsVisible)
+        {
+            Report("The console is the real board's: untick Tools → Real Board Console to run the emulator.", MessageLevel.Error);
+            return false;
+        }
         StopSession();
-        ShowRealBoard(false);
         var result = Build();
         if (result == null) return false;
         string program = lastProgram!;
@@ -987,8 +991,9 @@ public partial class MainWindow
 
     /// <summary>
     /// Tools → Real Board Console: the console area shows the real board (through a COM port) in
-    /// place of the emulator's console, while nothing is emulated. Unticking it, or starting the
-    /// emulator, closes the port and brings the emulator's console back.
+    /// place of the emulator's console, while nothing is emulated; the emulator's panes are greyed
+    /// and Debug's run and step commands are off. Unticking it closes the port and brings the
+    /// emulator's console back.
     /// </summary>
     internal void ShowRealBoard(bool show)
     {
@@ -997,6 +1002,12 @@ public partial class MainWindow
         if (show == RealBoard.IsVisible) return;
         RealBoard.IsVisible = show;
         EmulatorConsole.IsVisible = !show;
+        foreach (var pane in new Control[] { RegistersGroup, CallStackGroup, MemoryGroup })
+        {
+            pane.IsEnabled = !show;                                   // they show the emulator, not the real board
+            pane.Opacity = show ? 0.35 : 1.0;
+        }
+        UpdateDebugMenus();
         if (show)
         {
             RealBoard.Open();
@@ -1411,12 +1422,14 @@ public partial class MainWindow
         bool design = Mode == DebugMode.Design, paused = Mode == DebugMode.Paused;
         bool running = session?.Running ?? false;
         StartMenu.Header = paused ? "_Continue" : "_Start Debugging";
-        StartMenu.IsEnabled = design || paused;
+        bool real = RealBoard.IsVisible;                                // the console is the real board's: nothing to run
+        StartMenu.IsEnabled = (design || paused) && !real;
+        StartFreeMenu.IsEnabled = !real;
         StopMenu.IsEnabled = RestartMenu.IsEnabled = !design;
         BreakMenu.IsEnabled = running;
-        StepIntoMenu.IsEnabled = StepOverMenu.IsEnabled = design || paused;
+        StepIntoMenu.IsEnabled = StepOverMenu.IsEnabled = (design || paused) && !real;
         StepOutMenu.IsEnabled = paused;
-        RunToCursorMenu.IsEnabled = design || paused;
+        RunToCursorMenu.IsEnabled = (design || paused) && !real;
         ResetMenu.IsEnabled = NmiMenu.IsEnabled = PowerMenu.IsEnabled = session != null;
         CopyToBoardMenu.IsEnabled = running;
         RealBoardMenu.IsEnabled = design;

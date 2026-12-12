@@ -375,6 +375,10 @@ public partial class MainWindow : Window
     /// <summary>The console's heading (with the serial line's speed), for tests.</summary>
     internal string ConsoleHeading => ConsoleGroup.Header as string ?? "";
 
+    internal bool MemoryPaneEnabled => MemoryGroup.IsEnabled;
+
+    internal bool StartEnabled => StartMenu.IsEnabled && StartFreeMenu.IsEnabled;
+
     /// <summary>The line marked as where the program stopped, for tests.</summary>
     internal LineKey? CurrentLine => currentLine;
 

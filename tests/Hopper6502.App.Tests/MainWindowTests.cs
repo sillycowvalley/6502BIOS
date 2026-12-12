@@ -481,7 +481,7 @@ public class MainWindowTests
     }
 
     [AvaloniaFact]
-    public void TheRealBoardConsoleTakesTheConsoleAreaUntilTheEmulatorStarts()
+    public void TheRealBoardConsoleTakesTheConsoleAreaAndTheEmulatorWaits()
     {
         string hello = HelloOnDisk();
         var window = Open(RunMode.BiosApplet, hello);
@@ -489,10 +489,16 @@ public class MainWindowTests
         {
             window.ShowRealBoard(true);
             Assert.StartsWith("Real board", window.ConsoleHeading);
+            Assert.False(window.MemoryPaneEnabled);                   // the emulator's panes are greyed
+            Assert.False(window.StartEnabled);                        // and Debug's run commands are off
             Screenshot(window, "real-board");
+            Assert.False(window.Start(debugging: false));             // F5 is refused too
+            window.ShowRealBoard(false);
+            Assert.StartsWith("Console", window.ConsoleHeading);
+            Assert.True(window.MemoryPaneEnabled);
+            Assert.True(window.StartEnabled);
             Assert.True(window.Start(debugging: false));
-            Assert.StartsWith("Console", window.ConsoleHeading);   // the emulator has it back
-            window.ShowRealBoard(true);                              // refused while emulating
+            window.ShowRealBoard(true);                               // refused while emulating
             Assert.StartsWith("Console", window.ConsoleHeading);
         }
         finally
