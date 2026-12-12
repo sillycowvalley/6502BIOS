@@ -36,6 +36,12 @@ each benchmark (the C ones compiled by CC on the emulated board), check what it 
 worked out in C# from the listings), and fail if a benchmark gets more than 10% slower than the
 cycles above. When an optimisation makes one faster, update the figure here and in the test.
 
+## Blink
+
+`Blink.asm` is not a benchmark: it is the native blink, beside `Applets/C/Samples/blink.c` and
+`Applets/VM/Samples/Blink.vma`. It blinks the LED on pin 0 (PA0), one second on and one off,
+until a key, Ctrl+C or the NMI button. The test is in `tests/Hopper6502.Bios.Tests/AppletTests.cs`.
+
 ## Choices
 
 - **Mandelbrot** is integer by its definition (numbers in fiftieths), so no floating point is
@@ -54,5 +60,5 @@ cycles above. When an optimisation makes one faster, update the figure here and 
 3. Press **Ctrl+F5**. The IDE boots the BIOS, uploads the benchmark and runs it; the result and
    the time show in the Console.
 
-On the board the names are `SIEVE`, `FIBO`, `MANDELBRO`, `NRLBENCHM` and `INTERFACE` (at most
+On the board the names are `SIEVE`, `FIBO`, `MANDELBRO`, `NRLBENCHM`, `INTERFACE` and `BLINK` (at most
 9 letters).
