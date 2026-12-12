@@ -247,7 +247,7 @@ repeatable) from a command's Enter to the next prompt, and fails if a figure gro
 | Work | Cycles | Time |
 |------|-------:|-----:|
 | `ls -l /bin` (6 files) | 210,208 | 15.0 ms |
-| Load `/bin/cc` (16.2 KB) | 352,016 | 25.1 ms |
+| Load `/bin/cc` (18.0 KB) | 396,152 | 28.3 ms |
 | Save 32 x 256 bytes (`systest FILL`) | 873,501 | 62.4 ms |
 | `cc hello` (compile `hello.c`) | 536,494 | 38.3 ms |
 | Run the compiled `hello` | 30,942 | 2.2 ms |
