@@ -73,10 +73,10 @@ calls keep.
 | | | | | `0x3A` | FlashErase (v3) |
 | | | | | `0x3B` | FlashWrite (v3) |
 
-Any other ID returns C clear with `ErrorID.InvalidSystemCall`. FileLoad and FileSize exist only
-on the v2 board; the v1 BIOS answers them with `InvalidSystemCall`, so a program that wants them
-on both boards falls back to FileStartLoad / FileNextStream when they fail with that error.
-Every other ID is the same on both boards.
+Any other ID returns C clear with `ErrorID.InvalidSystemCall`. FlashErase and FlashWrite exist only
+in the v3 board's BIOS; the v2 BIOS answers them with `InvalidSystemCall`. Every other ID is the
+same on both boards. (The original BIOS on the v1 board has no FileLoad or FileSize: a program that
+wants to run there falls back to FileStartLoad / FileNextStream when they fail with that error.)
 
 ---
 
@@ -114,9 +114,8 @@ multiple of 8 bytes.
 ## File system
 
 Files live in chains of sectors with an allocation table and a directory
-([FileSystem.md](FileSystem.md)): on the v1 board on its 64K I2C EEPROM (256-byte sectors), on
-the v2 board on a CompactFlash card (512-byte sectors, a 32 MB volume). The calls are the same
-on both; data always moves in pieces of up to 256 bytes through `FileDataBuffer`. Filenames are 1-13 characters, `A`-`Z`, `0`-`9` and `.`;
+([FileSystem.md](FileSystem.md)): on the v2 board's CompactFlash card (512-byte sectors, a
+32 MB volume); data always moves in pieces of up to 256 bytes through `FileDataBuffer`. Filenames are 1-13 characters, `A`-`Z`, `0`-`9` and `.`;
 lower case is accepted and converted, so names are case-insensitive. One file can be open
 for saving or loading at a time.
 
@@ -158,7 +157,7 @@ nothing you need, or keep to the file calls.
 FlashErase empties a 4K sector (every byte `0xFF`, about 25 ms); FlashWrite programs bytes into
 erased flash (it can only turn 1s into 0s, about 20 us a byte) and checks each one. Both reach the
 flash through the banking window ([MemoryMap.md](MemoryMap.md#banking-v3)), use `IDY`, and put the
-bank register back as they found it. A byte that does not read back gives `FlashError`. v1 and v2
+bank register back as they found it. A byte that does not read back gives `FlashError`. The v2 BIOS
 answer both with `InvalidSystemCall`.
 
 ### Saving a file
@@ -176,13 +175,12 @@ than `ACC` gives `OutOfMemory` before anything is loaded. FileLoad closes a load
 progress and does not touch `FileDataBuffer`. FileSize keeps a load or save in progress.
 
 **Behaviour**
-- A file holds at most 32767 bytes on v1 (bit 15 of the stored length is the executable flag)
-  and 16 MB - 1 on v2 (24-bit length). FileAppendStream fails with `EEPROMFull` (`DISK FULL`
-  on v2) when a byte would pass that, or when no sector is free. After any failure the save
+- A file holds at most 16 MB - 1 (24-bit length). FileAppendStream fails with `EEPROMFull`
+  (`DISK FULL`) when a byte would pass that, or when no sector is free. After any failure the save
   is abandoned: FileEndSave returns C clear and the files are as they were before
-  FileStartSave (on v2 the sectors the save took are freed by the next file call).
+  FileStartSave (the sectors the save took are freed by the next file call).
 - 0-byte files are fine (FileStartSave then FileEndSave).
-- The directory holds 32 files on v1, 256 on v2 (`DirectoryFull`). Replacing a file needs room for the old
+- The directory holds 256 files (`DirectoryFull`). Replacing a file needs room for the old
   and the new copy until FileEndSave.
 - FileAppendStream leaves `SectorSource` and `TransferLength` unchanged.
 - FileNextStream at the end of the file returns C clear and leaves `TransferLength` as it
@@ -192,8 +190,7 @@ progress and does not touch `FileDataBuffer`. FileSize keeps a load or save in p
 - FileDir changes `STR`.
 - FileExists and FileDir may be called during a save; FileStartLoad,
   FileStartSave, FileDelete and FileFormat abandon it.
-- An EEPROM or card that is missing, unformatted or stops answering gives `EEPROMError`
-  (`DISK ERROR` on v2).
+- A card that is missing, unformatted or stops answering gives `EEPROMError` (`DISK ERROR`).
 
 ---
 
@@ -229,9 +226,8 @@ A filename ending in `.COM` is opened as an executable file.
 | `0x0F` | **SerialIsAvailable** | - | C = a character (or break) is waiting |
 | `0x10` | **IsBreak** | - | C = Ctrl-C or NMI break detected. Clears the break flag. |
 
-Input is interrupt driven into a 256-byte ring buffer with automatic flow control. On v1
-(6850 ACIA, 57600 baud) XOFF is sent when 240 bytes are waiting and XON when fewer than 64
-are. On v2 (TL16C550C, 115200 baud, RTS/CTS) the BIOS stops taking bytes from the UART's FIFO
+Input is interrupt driven into a 256-byte ring buffer with automatic flow control. On v2
+(TL16C550C, 115200 baud, RTS/CTS) the BIOS stops taking bytes from the UART's FIFO
 when 240 are waiting, so the UART lowers RTS and the terminal waits; it carries on when fewer
 than 64 are. Ctrl-C (`0x03`) and
 the NMI button do not enter the buffer; they set the break flag. SerialWaitForChar returns

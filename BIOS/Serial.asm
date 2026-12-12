@@ -12,65 +12,6 @@ unit Serial
     const byte highWater = 240;     // send XOFF when this many bytes are waiting
     const byte lowWater  = 64;      // send XON when fewer than this are waiting
 
-#ifdef USB_FT245
-    // v3: the FT245R USB FIFO. FIFOSTATUS bit 7 = a byte is waiting, bit 6 = room to send,
-    // bit 0 = the receive interrupt enable. When the ring buffer is nearly full the ISR turns
-    // the interrupt off: bytes wait in the chip, and when its 128 are full USB holds the PC off.
-
-    // Interrupts must be disabled.
-    Initialize()
-    {
-        STZ ZP.SerialInWritePointer
-        STZ ZP.SerialInReadPointer
-        LDA #0x01
-        STA ZP.FIFOSTATUS           // receive interrupt
-    }
-
-    // Receive interrupt service: called by IRQ() with A and X saved. Takes every byte the
-    // chip holds, unless receiving is paused (Flag.XOff).
-    ISR()
-    {
-        loop
-        {
-            if (BBS2, ZP.FLAGS) { return; }    // Flag.XOff: paused, the bytes wait in the chip
-            if (BBR7, ZP.FIFOSTATUS) { return; }   // nothing received
-            LDA ZP.FIFODATA
-            CMP # ctrlC
-            if (Z)
-            {
-                if (BBR5, ZP.FLAGS)     // Flag.Raw (XMODEM): Ctrl-C is data
-                {
-                    SMB0 ZP.FLAGS       // Flag.Break
-                    continue;
-                }
-            }
-            LDX ZP.SerialInWritePointer
-            STA Address.SerialInBuffer, X
-            INX
-            STX ZP.SerialInWritePointer
-            TXA
-            SEC
-            SBC ZP.SerialInReadPointer  // bytes waiting
-            CMP # highWater
-            if (C)
-            {
-                STZ ZP.FIFOSTATUS       // pause: no receive interrupt until WaitForChar resumes
-                SMB2 ZP.FLAGS           // Flag.XOff
-            }
-        }
-    }
-
-    // A = character. Preserves A, X and Y.
-    WriteChar()
-    {
-        loop
-        {
-            if (BBS6, ZP.FIFOSTATUS) { break; }    // room to send
-        }
-        STA ZP.FIFODATA
-    }
-#else
-#ifdef UART_16C550
     // UART line status bits, tested with BBR / BBS: bit 0 = data ready, bit 5 = transmit
     // holding register empty.
 
@@ -135,81 +76,6 @@ unit Serial
         }
         STA ZP.UARTDATA
     }
-#else
-    // ACIA status bits, tested with BBR / BBS: bit 0 = rdrf (receive data register full),
-    // bit 1 = tdre (transmit data register empty).
-
-    // Interrupts must be disabled.
-    Initialize()
-    {
-        STZ ZP.SerialInWritePointer
-        STZ ZP.SerialInReadPointer
-        LDA #0x03
-        STA ZP.ACIACONTROL          // master reset
-        LDA #0x96
-        STA ZP.ACIACONTROL          // receive interrupt, 8-N-1, clock / 64
-    }
-
-    // Receive interrupt service: called by IRQ() with A and X saved.
-    ISR()
-    {
-        if (BBR0, ZP.ACIASTATUS) { return; }   // rdrf: nothing received
-        LDA ZP.ACIADATA
-        CMP # ctrlC
-        if (Z)
-        {
-            SMB0 ZP.FLAGS           // Flag.Break
-            return;
-        }
-        LDX ZP.SerialInWritePointer
-        STA Address.SerialInBuffer, X
-        INX
-        CPX ZP.SerialInReadPointer
-        if (Z) { return; }          // full: the byte is dropped (XOFF went out at highWater)
-        STX ZP.SerialInWritePointer
-        TXA
-        SEC
-        SBC ZP.SerialInReadPointer  // bytes waiting
-        CMP # highWater
-        if (C)
-        {
-            if (BBR2, ZP.FLAGS)     // Flag.XOff: not sent yet
-            {
-                SMB2 ZP.FLAGS
-                LDA # xoff
-                transmit();
-            }
-        }
-    }
-
-    // Sends A, waiting for the transmitter. Only for code that runs with interrupts
-    // disabled (the ISR, or inside SEI / PLP).
-    transmit()
-    {
-        loop
-        {
-            if (BBS1, ZP.ACIASTATUS) { break; }    // tdre
-        }
-        STA ZP.ACIADATA
-    }
-
-    // A = character. Preserves A, X and Y.
-    // The status test and the write happen with interrupts disabled, so the ISR's XOFF
-    // can never land between them.
-    WriteChar()
-    {
-        loop
-        {
-            PHP
-            SEI
-            if (BBS1, ZP.ACIASTATUS) { break; }    // tdre
-            PLP
-        }
-        STA ZP.ACIADATA
-        PLP
-    }
-#endif
-#endif
 
     // Out: A = next character (blocks). Returns Ctrl-C (0x03) when a break is pending,
     // and clears the break. Preserves X and Y.
@@ -248,18 +114,8 @@ unit Serial
             if (NC)
             {
                 RMB2 ZP.FLAGS       // Flag.XOff
-#ifdef USB_FT245
-                LDA #0x01
-                STA ZP.FIFOSTATUS       // resume: the ISR empties the chip
-#else
-#ifdef UART_16C550
                 LDA #0x01
                 STA ZP.UARTIER          // resume: the ISR empties the FIFO, the UART raises RTS
-#else
-                LDA # xon
-                transmit();
-#endif
-#endif
             }
             PLP
         }

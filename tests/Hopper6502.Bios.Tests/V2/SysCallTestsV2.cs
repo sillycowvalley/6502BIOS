@@ -24,46 +24,11 @@ public class SysCallTestsV2
         return m;
     }
 
-    private static BiosMachine V1(Action<BiosDisk>? setup = null)
-    {
-        var m = new BiosMachine(boot: false);
-        m.Disk.Write("SYSTEST.COM", SysTest, true);
-        setup?.Invoke(m.Disk);
-        m.Boot();
-        return m;
-    }
-
     private string Run(BoardConsole m, string line, long maxCycles = 2_000_000_000)
     {
         string text = m.Command(line, maxCycles);
         log.WriteLine($"> {line}\n{(text.Length > 400 ? text[..400] + "..." : text)}");
         return text;
-    }
-
-    [Theory]
-    [InlineData("SYSTEST")]
-    [InlineData("  systest   arg1 b.c d  ")]
-    [InlineData("SYSTEST MATH")]
-    [InlineData("SYSTEST PRINT")]
-    public void OutputIsTheSameAsOnV1(string line)
-    {
-        Assert.Equal(Run(V1(), line), Run(V2(), line));
-    }
-
-    [Fact]
-    public void FloatsAreTheSameAsOnV1()
-    {
-        var data = new List<byte>();
-        foreach (var (a, b) in FloatTests.Cases())
-        {
-            data.AddRange(BitConverter.GetBytes(a));
-            data.AddRange(BitConverter.GetBytes(b));
-        }
-        byte[] floats = data.ToArray();
-        string v1 = Run(V1(d => d.Write("FLOATS.DAT", floats, false)), "SYSTEST FLOAT", 4_000_000_000);
-        string v2 = Run(V2(d => d.Write("FLOATS.DAT", floats, false)), "SYSTEST FLOAT", 4_000_000_000);
-        Assert.Equal(FloatTests.Cases().Count, v2.Split('\n', StringSplitOptions.RemoveEmptyEntries).Length);
-        Assert.Equal(v1, v2);
     }
 
     [Theory]
@@ -92,19 +57,6 @@ public class SysCallTestsV2
     }
 
     [Fact]
-    public void CFileWritesTheSameFilesAsOnV1()
-    {
-        var m = V2();
-        Assert.Equal("C OK\n", Run(m, "SYSTEST CFILE"));
-        var files = m.Disk.Files();
-        Assert.Equal(1026, files.Single(f => f.Name == "TEST.TXT").Length);
-        Assert.True(files.Single(f => f.Name == "CPROG.COM").Executable);
-        byte[] data = m.Disk.Read("TEST.TXT");
-        Assert.Equal("ABCDEFGHIJKLMNOPQRSTUVWXYZ", Encoding.ASCII.GetString(data, 0, 26));
-        for (int i = 0; i < 1000; i++) Assert.Equal((byte)(i % 250), data[26 + i]);
-    }
-
-    [Fact]
     public void StreamCallsZeroByteFileAndFilesPast32K()
     {
         var m = V2();
@@ -124,13 +76,6 @@ public class SysCallTestsV2
         Assert.Equal($"{data.Length:X8} {data.Length:X4} {sum:X4} L OK\n", Run(m, "SYSTEST LOAD DATA.BIN"));
         byte[] sys = SysTest;
         Assert.Equal($"{sys.Length:X8} {sys.Length:X4} {sys.Sum(b => b) & 0xFFFF:X4} L OK\n", Run(m, "SYSTEST LOAD SYSTEST.COM"));
-    }
-
-    [Fact]
-    public void FileLoadAndFileSizeAreInvalidOnV1()
-    {
-        var m = V1();
-        Assert.StartsWith(" BAD 6E", Run(m, "SYSTEST LOAD SYSTEST.COM"));
     }
 
     [Fact]

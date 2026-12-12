@@ -96,20 +96,14 @@ public class BoardFileSystemTests
     }
 
     /// <summary>
-    /// The new BIOS (BIOS/BIOS.asm, once it is on this branch) on the emulated board: an applet
-    /// uploaded with HEX and a file saved by RECEIVE, read back from its EEPROM. Until the new
-    /// BIOS is here this test has nothing to run and passes.
+    /// The new BIOS (BIOS/BIOS.asm) on the emulated v2 board: an applet uploaded with HEX and a file
+    /// saved by RECEIVE, read back from its CompactFlash card.
     /// </summary>
     [Fact]
     public void TheNewBiosWritesWhatTheReaderReads()
     {
-        string path = Path.Combine(TestPaths.Root, "BIOS", "BIOS.asm");
-        if (!File.Exists(path)) return;
-        var bios = Hopper6502.Asm.Assembler.Assemble(path);
-        Assert.True(bios.Success, string.Join("\n", bios.Messages.Take(10)));
-        using var session = new EmulatorSession(BoardConfig.RamFor(bios.Origin));
-        session.LoadRom(bios.Image, bios.Origin);
-        session.EraseEeprom();
+        var bios = TestPaths.BuildBios("new");
+        using var session = TestPaths.Session("new", bios);
         session.Reset();
         var tool = BuildService.Build(Path.Combine(TestPaths.Root, "Applets", "Tools", "receive.asm"), p => File.Exists(p) ? File.ReadAllText(p) : null);
         byte[] content = Enumerable.Range(0, 600).Select(i => (byte)(i * 7)).ToArray();
@@ -120,8 +114,8 @@ public class BoardFileSystemTests
             if (u.OnOutput(Encoding.ASCII.GetString(session.TakeOutput().ToArray())) is { } reply) session.Send(reply);
         }
         Assert.True(u.Stage == UploadStage.Running, u.FailureText);
-        var fs = new BoardFileSystem(session.EepromSnapshot());
-        Assert.Equal(FileSystemLayout.HF1, fs.Layout);
+        var fs = new BoardFileSystem(session.CardSnapshot());
+        Assert.Equal(FileSystemLayout.HF2, fs.Layout);
         Assert.Equal(content, fs.Read("NOTES.TXT"));
         Assert.Contains(fs.Files, f => f.Name == "RECEIVE.COM" && f.IsExecutable && f.Length == tool.Size);
     }

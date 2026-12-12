@@ -365,7 +365,7 @@ public partial class MainWindow
     /// <summary>The BIOS for applets (Tools → BIOS for Applets), assembled or read again only when its files change.</summary>
     private RomImage? LoadBios()
     {
-        string? path = string.IsNullOrWhiteSpace(Settings.BiosPath) ? RomImage.FindDefaultBios() : Settings.BiosPath;
+        string? path = string.IsNullOrWhiteSpace(Settings.BiosPath) ? RomImage.FindDefaultBios(null, Settings.Board) : Settings.BiosPath;
         if (path == null)
         {
             Report("No BIOS is set for applets: choose one with Tools → BIOS for Applets (a BIOS .asm or .hex).", MessageLevel.Error);
@@ -876,9 +876,9 @@ public partial class MainWindow
     {
         Settings.BiosPath = null;
         biosCache = null;
-        Report(RomImage.FindDefaultBios() is { } path
+        Report(RomImage.FindDefaultBios(null, Settings.Board) is { } path
             ? $"Applets will run on the repository's BIOS ({path})."
-            : "No repository BIOS (BIOS/BIOS.asm or tests/TestData/Kernel/BIOS.asm) was found above the IDE's folder.", MessageLevel.Info);
+            : "No repository BIOS for this board (BIOS/BIOS.asm, BIOS/V3/BIOS.asm or tests/TestData/Kernel/BIOS.asm) was found above the IDE's folder.", MessageLevel.Info);
     }
 
     private async void OnChooseEeprom(object? sender, RoutedEventArgs e)

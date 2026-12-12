@@ -19,10 +19,7 @@ public class BootTestsV2
             log.WriteLine($"v2 BIOS ({clock / 1_000_000} MHz): 0x{bios.Origin:X4}-0x{bios.End - 1:X4}, {bios.Size} bytes, {0xFFFA - bios.End} free");
             Assert.Equal(0xE000, bios.Origin);
             Assert.True(bios.End <= 0xFFFA);
-        }
-        var v1 = Builds.Bios;
-        log.WriteLine($"v1 BIOS: {v1.Size} bytes, {0xFFFA - v1.End} free");
-    }
+        }    }
 
     [Fact]
     public void BootShowsBannerMemoryDiskAndPrompt()

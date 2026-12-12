@@ -17,9 +17,7 @@ public class AppletWorkflowTests
         public Shell(string which)
         {
             var bios = TestPaths.BuildBios(which);
-            Session = new EmulatorSession(BoardConfig.RamFor(bios.Origin));
-            Session.LoadRom(bios.Image, bios.Origin);
-            Session.EraseEeprom();
+            Session = TestPaths.Session(which, bios, BoardConfig.RamFor(bios.Origin));
             Session.Reset();
             Pump(() => output.ToString().EndsWith("> ", StringComparison.Ordinal), 80_000_000);
         }
