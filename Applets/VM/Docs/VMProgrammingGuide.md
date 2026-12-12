@@ -764,12 +764,12 @@ DUMP     0x94       ; Diagnostic stack dump
 PUSHD    0x98 byte  ; Push data address (DATA_START + byte offset)
 PUSHD2   0x9A word  ; Push data address (DATA_START + word offset)
 STRC     0x9C       ; Pop index, pop string, push char
-STRCMP   0x9E       ; Pop 2 strings, push comparison result
+STRCMP   0x9E       ; Pop 2 strings, push 0xFF/0/1: first <, =, > second (unsigned bytes)
 
 READB    0xA0       ; Pop address word, push byte from memory
 WRITEB   0xA2       ; Pop byte, pop address, write byte to memory
 READW    0xA4       ; Pop address word, push word from memory  
-WRITEW   0xA6       ; Pop word, pop address, write word to memory
+WRITEW   0xA6       ; Pop word, pop address, write word to memory (LSB first)
 
 PUSHDAX  0xA8 word  ; Pop index from stack, push (DATA_START + word offset + index)
 PUSHDAX2 0xAA word  ; Pop index from stack, push (DATA_START + word offset + index*2)

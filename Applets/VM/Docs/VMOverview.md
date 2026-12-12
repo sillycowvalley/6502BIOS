@@ -203,15 +203,15 @@ DUMP         0x94                   // Diagnostic stack dump
 PUSHD        0x98  + byte           // Push data address (byte offset)
 PUSHD2       0x9A  + word           // Push data address (word offset)
 STRC         0x9C                   // Pop index, pop string, push char
-STRCMP       0x9E                   // Pop 2 strings, push -1/0/1
+STRCMP       0x9E                   // Pop 2 strings, push 0xFF/0/1: first <, =, > second (unsigned bytes)
 ```
 
 ### Memory Access Operations (0xA0-0xA6)
 ```
 READB        0xA0                   // Pop address word, push byte
-WRITEB       0xA2                   // Pop address word, pop byte
+WRITEB       0xA2                   // Pop byte, pop address word, write the byte
 READW        0xA4                   // Pop address word, push word
-WRITEW       0xA6                   // Pop address word, pop word
+WRITEW       0xA6                   // Pop word, pop address word, write the word (LSB first)
 ```
 
 ### Data Section Array Access (0xA8-0xAA)
