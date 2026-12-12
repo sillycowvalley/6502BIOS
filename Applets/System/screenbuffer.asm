@@ -50,21 +50,35 @@ unit ScreenBuffer
     const byte sbOffsetH       = zeroPageSlots+12;
     const byte sbLastOffsetCol = zeroPageSlots+13;
     const byte sbLastOffsetRow = zeroPageSlots+14;
-    
+
+    // More private workspace (0xD0-0xD5)
+    const byte sbMoreSlots  = 0xD0;
+    const byte sbDirtyFirst = sbMoreSlots+0;   // first row with dirty cells (0xFF and sbDirtyLast 0: none)
+    const byte sbDirtyLast  = sbMoreSlots+1;   // last row with dirty cells
+    const byte sbPrepRow    = sbMoreSlots+2;   // the row CharFastPrep() set up
+    const byte sbTermCol    = sbMoreSlots+3;   // where the terminal's cursor is (sbWidth: after the last column)
+    const byte sbTermRow    = sbMoreSlots+4;   //     unknownRow: not known
+    const byte sbRowBytes   = sbMoreSlots+5;   // sbWidth * 2 (sbWidth is at most 127)
+
+    const byte unknownRow   = 0x80;
+
     // Leaf node workspace slots
     const uint msbSize    = ZP.M0;        // Total buffer size (2 bytes)
     const uint msbSizeL   = ZP.M0;
     const uint msbSizeH   = ZP.M1;
-    
+
     const byte msbRow     = ZP.M2;
     const byte msbCol     = ZP.M3;
-    
+
     const byte msbCharacter = ZP.M4;
-    const byte msbAttribute = ZP.M5;
-    
-    const byte msbLastRow   = ZP.M6;
-    const byte msbLastCol   = ZP.M7;
-    
+    const byte msbAttribute = ZP.M5;      // CharFastPrep() to CharFast(): the packed attributes
+
+    const byte msbY         = ZP.M6;      // Update(): the cell's offset in its row
+    const byte msbTargetRow = ZP.M7;      // moveTo()
+    const byte msbGap       = ZP.M8;      // moveTo(): columns to move or rows to go down
+    const byte msbResend    = ZP.M9;      // moveTo(): nonzero if clean cells on this row may be sent again
+    const byte msbChanged   = ZP.M9;      // Clear(): nonzero if this row changed
+
     
     // Helper: calculate buffer offset for A = col, Y = row
     calculateOffset() // Returns offset in sbOffset, munts X
@@ -197,15 +211,80 @@ unit ScreenBuffer
         STA sbBufferL
         LDA ZP.IDXH
         STA sbBufferH
-        
+
+        LDA sbWidth
+        ASL A
+        STA sbRowBytes
+
+        // Clear the terminal: every cell a space in the default attributes, the cursor home
+        Screen.Reset();
+        Screen.Clear();
+        STZ sbTermCol
+        STZ sbTermRow
+
         // Set defaults
         ScreenBuffer.Reset();
         STZ sbSuspendCount
-        
-        // Clear screen
-        Clear();
-        
+
+        // The buffer matches the cleared terminal, so nothing needs sending
+        packAttributes();
+        STA ZP.TEMP
+        LDA sbBufferL
+        STA ZP.IDXL
+        LDA sbBufferH
+        STA ZP.IDXH
+        LDX sbHeight
+        loop
+        {
+            LDY #0
+            loop
+            {
+                LDA #' '
+                STA [ZP.IDX], Y
+                INY
+                LDA ZP.TEMP
+                STA [ZP.IDX], Y
+                INY
+                CPY sbRowBytes
+                if (Z) { break; }
+            }
+            nextRow();
+            DEX
+            if (Z) { break; }
+        }
+        LDA #0xFF
+        STA sbDirtyFirst
+        STZ sbDirtyLast
+
         SEC  // Success
+    }
+
+    // Helper: IDX = IDX + sbRowBytes (the next row's cells)
+    nextRow()
+    {
+        CLC
+        LDA ZP.IDXL
+        ADC sbRowBytes
+        STA ZP.IDXL
+        if (C)
+        {
+            INC ZP.IDXH
+        }
+    }
+
+    // Helper: remember that row Y has dirty cells. Preserves A, X and Y.
+    markRow()
+    {
+        CPY sbDirtyFirst
+        if (NC)
+        {
+            STY sbDirtyFirst
+        }
+        CPY sbDirtyLast
+        if (C)
+        {
+            STY sbDirtyLast
+        }
     }
     
     // Free allocated memory
@@ -365,52 +444,91 @@ unit ScreenBuffer
     // Clear buffer with current background color
     Clear()
     {
+        LDA #0
+        ClearFrom();
+    }
+    
+    // Clear the rows from row A to the end with the current background color (for a caller
+    // that redraws all the rows above), and home the cursor
+    ClearFrom()
+    {
         Suspend();
+        
+        PHA
+        TAY
+        LDA #0
+        calculateOffset(); // A = col, Y = row
         
         packAttributes(); // current background, foreground and attributes
         STA ZP.TEMP       // Save packed attributes
-        
-        // Start at beginning of buffer
-        LDA sbBufferL
+
+        // Start at the row
+        CLC
+        LDA sbOffsetL
+        ADC sbBufferL
         STA ZP.IDXL
-        LDA sbBufferH
+        LDA sbOffsetH
+        ADC sbBufferH
         STA ZP.IDXH
         
-        // Calculate total cells = width * height into IDY
-        calculateBufferSize();
-        LDA sbOffsetL
-        STA ZP.IDYL
-        LDA sbOffsetH
-        STA ZP.IDYH
-        // byte size / 2 -> cell size 
-        LSR ZP.IDYH
-        ROR ZP.IDYL
-               
-        // Loop through all cells
+        PLX // row
+        CPX sbHeight
+        if (C) // no rows
+        {
+            STZ CursorCol
+            STZ CursorRow
+            Resume();
+            return;
+        }
+
+        // Every cell becomes a space: only cells that are not one already (in these attributes)
+        // are marked dirty, so the terminal is sent only what changes
         loop
         {
-            // Store space with dirty bit
-            LDA #(' ' | dirtyBit)
-            STA [ZP.IDX]
-            
-            // Store attributes
-            LDY #1
-            LDA ZP.TEMP
-            STA [ZP.IDX], Y
-            
-            // Move to next cell (2 bytes forward)
-            Shared.IncIDX();
-            Shared.IncIDX();
-            
-            // Decrement cell counter
-            Shared.DecIDY();
-            
-            // Check if done
-            LDA ZP.IDYL
-            ORA ZP.IDYH
+            STZ msbChanged
+            LDY #0
+            loop
+            {
+                LDA [ZP.IDX], Y
+                CMP #' '
+                if (Z) // a clean space
+                {
+                    INY
+                    LDA [ZP.IDX], Y
+                    DEY
+                    CMP ZP.TEMP
+                    if (Z) // in these attributes: no change
+                    {
+                        INY
+                        INY
+                        CPY sbRowBytes
+                        if (Z) { break; }
+                        continue;
+                    }
+                }
+                LDA #(' ' | dirtyBit)
+                STA [ZP.IDX], Y
+                INY
+                LDA ZP.TEMP
+                STA [ZP.IDX], Y
+                INY
+                INC msbChanged
+                CPY sbRowBytes
+                if (Z) { break; }
+            }
+            LDA msbChanged
+            if (NZ)
+            {
+                TXA
+                TAY
+                markRow();
+            }
+            nextRow();
+            INX
+            CPX sbHeight
             if (Z) { break; }
         }
-        
+
         STZ CursorCol
         STZ CursorRow
         
@@ -422,9 +540,10 @@ unit ScreenBuffer
     {
         packAttributes();
         STA msbAttribute
-        
+
         LDA CursorCol
         LDY CursorRow
+        STY sbPrepRow
         calculateOffset();
         
         // Add base address to offset
@@ -451,6 +570,9 @@ unit ScreenBuffer
             LDA msbAttribute
             LDY #1
             STA [ZP.IDX], Y
+
+            LDY sbPrepRow
+            markRow();
         }
         else
         {
@@ -460,11 +582,14 @@ unit ScreenBuffer
             if (NZ) // attributes have changed
             {
                 STA [ZP.IDX], Y
-                
+
                 // mark cell as dirty
                 LDA [ZP.IDX]
                 ORA #dirtyBit
                 STA [ZP.IDX]
+
+                LDY sbPrepRow
+                markRow();
             }
         }
         // advance cursor
@@ -478,6 +603,56 @@ unit ScreenBuffer
         if (C)
         {
             INC ZP.IDXH
+        }
+    }
+    
+    // to be called from renderLine, instead of CharFast() for each remaining column:
+    // fills the row from column X to the end with spaces in msbAttribute
+    // Output: X = sbWidth, CursorCol = sbWidth
+    CharFastFill()
+    {
+        TXA
+        CMP sbWidth
+        if (C) { return; }
+        STZ msbChanged
+        LDY #0
+        loop
+        {
+            LDA [ZP.IDX], Y
+            CMP #' '
+            if (Z) // a clean space
+            {
+                INY
+                LDA [ZP.IDX], Y
+                DEY
+                CMP msbAttribute
+                if (Z) // in these attributes: no change
+                {
+                    INY
+                    INY
+                    INX
+                    CPX sbWidth
+                    if (Z) { break; }
+                    continue;
+                }
+            }
+            LDA #(' ' | dirtyBit)
+            STA [ZP.IDX], Y
+            INY
+            LDA msbAttribute
+            STA [ZP.IDX], Y
+            INY
+            INC msbChanged
+            INX
+            CPX sbWidth
+            if (Z) { break; }
+        }
+        STX CursorCol
+        LDA msbChanged
+        if (NZ)
+        {
+            LDY sbPrepRow
+            markRow();
         }
     }
     
@@ -521,6 +696,9 @@ unit ScreenBuffer
                     packAttributes();
                     LDY #1
                     STA [ZP.IDX], Y
+
+                    LDY CursorRow
+                    markRow();
                 }
                 else
                 {
@@ -530,11 +708,14 @@ unit ScreenBuffer
                     if (NZ) // attributes have changed
                     {
                         STA [ZP.IDX], Y
-                        
+
                         // mark cell as dirty
                         LDA ZP.TEMP
                         ORA #dirtyBit
                         STA [ZP.IDX]
+
+                        LDY CursorRow
+                        markRow();
                     }
                 }
             }
@@ -661,7 +842,7 @@ unit ScreenBuffer
     }
     
     
-    // Force redraw everything
+    // Force redraw everything (after something else drew on the terminal)
     Redraw()
     {
         // Start at beginning of buffer
@@ -670,46 +851,61 @@ unit ScreenBuffer
         LDA sbBufferH
         STA ZP.IDXH
         
-        // Calculate total cells = width * height into IDY
-        calculateBufferSize();
-        LDA sbOffsetL
-        STA ZP.IDYL
-        LDA sbOffsetH
-        STA ZP.IDYH
-        // byte size / 2 -> cell size 
-        LSR ZP.IDYH
-        ROR ZP.IDYL
-               
-        // Loop through all cells
+        // Mark every cell dirty
+        LDX sbHeight
         loop
         {
-            // Store space with dirty bit
-            LDA [ZP.IDX]
-            ORA # dirtyBit
-            STA [ZP.IDX]
-            
-            // Move to next cell (2 bytes forward)
-            Shared.IncIDX();
-            Shared.IncIDX();
-            
-            // Decrement cell counter
-            Shared.DecIDY();
-            
-            // Check if done
-            LDA ZP.IDYL
-            ORA ZP.IDYH
+            LDY #0
+            loop
+            {
+                LDA [ZP.IDX], Y
+                ORA # dirtyBit
+                STA [ZP.IDX], Y
+                INY
+                INY
+                CPY sbRowBytes
+                if (Z) { break; }
+            }
+            nextRow();
+            DEX
             if (Z) { break; }
         }
+        STZ sbDirtyFirst
+        LDX sbHeight
+        DEX
+        STX sbDirtyLast
+        
+        // the terminal's cursor and attributes are not known
+        LDA # unknownRow
+        STA sbTermRow
+        LDA #0xFF
+        STA Screen.currentAttributes
                 
         // Now update
         ScreenBuffer.Update();
     }
     
+    // Send the dirty cells to the terminal, then place its cursor
     Update()
     {
         // Check suspend count
         LDA sbSuspendCount
         if (NZ) { return; }
+        
+        LDA sbDirtyLast
+        CMP sbDirtyFirst
+        if (NC) // nothing dirty: only the cursor may have moved
+        {
+            LDA sbCursorVisible
+            if (NZ)
+            {
+                STZ msbResend
+                LDA CursorCol
+                LDY CursorRow
+                moveTo();
+            }
+            return;
+        }
         
         LDA sbCursorVisible
         if (NZ)
@@ -718,183 +914,225 @@ unit ScreenBuffer
             Screen.HideCursor();
         }
         
-        // Start at beginning of buffer
-        LDA sbBufferL
+        // attributes not known (something else changed them): set them to normal
+        LDA Screen.currentAttributes
+        CMP #0xFF
+        if (Z)
+        {
+            Screen.Reset(); 
+        }
+        
+        // Start at the first dirty row
+        LDA #0
+        LDY sbDirtyFirst
+        calculateOffset();
+        LDA sbDirtyFirst
+        STA msbRow
+        CLC
+        LDA sbOffsetL
+        ADC sbBufferL
         STA ZP.IDXL
-        LDA sbBufferH
+        LDA sbOffsetH
+        ADC sbBufferH
         STA ZP.IDXH
         
-        // Calculate total cells = width * height into IDY
-        calculateBufferSize();
-        LDA sbOffsetL
-        STA ZP.IDYL
-        LDA sbOffsetH
-        STA ZP.IDYH
-        // byte size / 2 -> cell size 
-        LSR ZP.IDYH
-        ROR ZP.IDYL
-
-        // set attributes to normal
-        Screen.Reset(); 
+        LDA #1
+        STA msbResend
         
-        LDA # Screen.Color.Black // Bits 3-5
-        ASL A ASL A ASL A
-        ORA # Screen.Color.White // Bits 0-2
-        STA msbAttribute
-                        
-        STZ msbRow
-        STZ msbCol     
-        LDA #0xFF
-        STA msbLastCol
-        STA msbLastRow
-        
-        // Loop through all cells
+        // Loop through the dirty rows
         loop
         {
-            LDA [ZP.IDX]
-            if (MI) // dirty?
+            LDY #0
+            loop
             {
-                AND # charMask
-                STA msbCharacter // current character
-                STA [ZP.IDX] // clear dirty
-                
-                LDA msbAttribute
-                STA ZP.TEMP // old attribute
-                    
-                LDY #1
-                LDA [ZP.IDX], Y  
-                CMP msbAttribute
-                if (NZ)
+                LDA [ZP.IDX], Y
+                if (MI) // dirty?
                 {
-                    STA msbAttribute // new current attribute
-                    Screen.SetAttributes();
+                    AND # charMask
+                    STA [ZP.IDX], Y // clear dirty
+                    if (NZ) // not a 0 (a terminal draws nothing for a 0, and stays where it is)
+                    {
+                        STA msbCharacter
+                        STY msbY
                     
-                    /*
-                    // Apply bold if needed
-                    if (BBS6, msbAttribute)
-                    {
-                        if (BBR6, ZP.TEMP) // was not bold
-                        {
-                            Screen.Bold(); // SysCalls : munt A, X
-                        }
-                    }
-                    else
-                    {
-                        if (BBS6, ZP.TEMP) // was bold
-                        {
-                            Screen.BoldOff(); // SysCalls : munt A, X
-                        }
-                    }
+                        // move the terminal's cursor to the cell
+                        TYA
+                        LSR A
+                        LDY msbRow
+                        moveTo();
                     
-                    // Apply inverse if needed
-                    if (BBS7, msbAttribute)
-                    {
-                        if (BBR7, ZP.TEMP) // was not inverse
+                        // its attributes
+                        LDY msbY
+                        INY
+                        LDA [ZP.IDX], Y
+                        Screen.SetAttributes();
+                    
+                        LDA msbCharacter
+                        Screen.Char(); // SysCalls : munt A, X
+                    
+                        LDA msbCharacter
+                        SEC
+                        SBC #' '
+                        CMP #(0x7F - ' ')
+                        if (C) // a control character: where the terminal's cursor went is not known
                         {
-                            Screen.Inverse(); // SysCalls : munt A, X
+                            LDA # unknownRow
+                            STA sbTermRow
                         }
-                    }
-                    else
-                    {
-                        if (BBS7, ZP.TEMP) // was inverse
+                        else
                         {
-                            Screen.InverseOff(); // SysCalls : munt A, X
+                            INC sbTermCol // drawing Char advanced column
                         }
+                        LDY msbY
                     }
-                    LDA ZP.TEMP
-                    PHA
-                    AND #0b00000111
-                    STA ZP.TEMP
-                    LDA msbAttribute
-                    AND #0b00000111
-                    CMP ZP.TEMP
-                    if (NZ)
-                    {
-                        // Extract and set foreground color
-                        LDA msbAttribute
-                        AND #0b00000111
-                        Screen.Foreground(); // SysCalls : munt A, X
-                    }
-                    PLA
-                    AND #0b00111000
-                    STA ZP.TEMP
-                    LDA msbAttribute
-                    AND #0b00111000
-                    CMP ZP.TEMP
-                    if (NZ)
-                    {
-                        // Extract and set background color
-                        LDA msbAttribute
-                        LSR A LSR A LSR A
-                        AND #0b00000111
-                        Screen.Background(); // SysCalls : munt A, X
-                    }
-                    */
-                }
-                LDA msbLastCol
-                CMP msbCol
-                if (Z)
-                {
-                    LDA msbLastRow
-                    CMP msbRow
-                }
-                if (NZ)
-                {
-                    LDA msbCol
-                    STA msbLastCol
-                    LDY msbRow
-                    STY msbLastRow
-                    Screen.GotoXY();
-                }
-                LDA msbCharacter
-                Screen.Char(); // SysCalls : munt A, X
-                
-                INC msbLastCol // drawing Char advanced column
-            } // dirty
-            
-            // Move to next cell (2 bytes forward)
-            CLC
-            LDA ZP.IDXL
-            ADC #2
-            STA ZP.IDXL
-            if (C)
-            {
-                INC ZP.IDXH
+                } // dirty
+                INY
+                INY
+                CPY sbRowBytes
+                if (Z) { break; }
             }
-            
-            // Decrement cell counter
-            LDA ZP.IDYL
-            if (Z)
-            {
-                DEC ZP.IDYH
-            }
-            DEC ZP.IDYL
-            
-            // Check if done
-            LDA ZP.IDYL
-            ORA ZP.IDYH
+            LDA msbRow
+            CMP sbDirtyLast
             if (Z) { break; }
-            
-            // Advance current position
-            INC msbCol
-            LDA msbCol
-            CMP sbWidth
-            if (Z)
-            {
-                STZ msbCol
-                INC msbRow
-            }
-        } // cell loop
+            INC msbRow
+            nextRow();
+        } // row loop
+        
+        LDA #0xFF
+        STA sbDirtyFirst
+        STZ sbDirtyLast
         
         // Position hardware cursor if visible
         LDA sbCursorVisible
         if (NZ)
         {
+            STZ msbResend
             LDA CursorCol
             LDY CursorRow
-            Screen.GotoXY();
+            moveTo();
             Screen.ShowCursor();
         }
+    }
+    
+    // Move the terminal's cursor to A = column, Y = row, with as few characters as it can:
+    // nothing if it is there, CR and LFs to the start of a row just below, ESC[nC (or the
+    // cells again) to the right on the same row, ESC[row;colH otherwise.
+    // Input: msbResend nonzero: IDX is this row's cells, and up to 3 clean cells in the way
+    //        may be sent again (when they are in the current attributes)
+    // Munts: A, X, Y, msbCol, msbTargetRow, msbGap
+    moveTo()
+    {
+        STA msbCol
+        STY msbTargetRow
+        loop
+        {
+            CMP sbWidth
+            if (NC) // a column on the screen
+            {
+                CPY sbTermRow
+                if (Z) // on this row
+                {
+                    SEC
+                    SBC sbTermCol
+                    if (Z) { break; } // already there
+                    if (C) // A = columns to the right
+                    {
+                        STA msbGap
+                        CMP #4
+                        if (NC)
+                        {
+                            LDA msbResend
+                            if (NZ)
+                            {
+                                resendGap();
+                                if (C) { break; }
+                            }
+                        }
+                        LDA msbGap
+                        Screen.Right(); // ESC[nC
+                        break;
+                    }
+                }
+                else
+                {
+                    LDA msbCol
+                    if (Z) // to the start of a row
+                    {
+                        TYA
+                        SEC
+                        SBC sbTermRow
+                        if (C) // below (an unknown row is never above)
+                        {
+                            CMP #5
+                            if (NC) // 1 to 4 rows down
+                            {
+                                STA msbGap
+                                LDA #0x0D
+                                Serial.WriteChar();
+                                loop
+                                {
+                                    LDA #0x0A
+                                    Serial.WriteChar();
+                                    DEC msbGap
+                                    if (Z) { break; }
+                                }
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+            LDA msbCol
+            LDY msbTargetRow
+            Screen.GotoXY();
+            break;
+        } // single exit
+        LDA msbCol
+        STA sbTermCol
+        LDA msbTargetRow
+        STA sbTermRow
+    }
+    
+    // Helper for moveTo(): send the msbGap cells from sbTermCol again, if they are all
+    // printable characters in the current attributes.
+    // Output: C set if sent
+    resendGap()
+    {
+        LDA sbTermCol
+        ASL A
+        TAY
+        LDX msbGap
+        loop
+        {
+            LDA [ZP.IDX], Y
+            CMP #' '
+            if (NC) { return; } // control character (C clear)
+            CMP #0x7F
+            if (C) { CLC return; }
+            INY
+            LDA [ZP.IDX], Y
+            CMP Screen.currentAttributes
+            if (NZ) { CLC return; }
+            INY
+            DEX
+            if (Z) { break; }
+        }
+        LDA sbTermCol
+        ASL A
+        TAY
+        LDX msbGap
+        loop
+        {
+            LDA [ZP.IDX], Y
+            PHX
+            Serial.WriteChar(); // munts X
+            PLX
+            INY
+            INY
+            DEX
+            if (Z) { break; }
+        }
+        SEC
     }
     
     // ScrollUp should only be called if there are no dirty bits in the buffer!

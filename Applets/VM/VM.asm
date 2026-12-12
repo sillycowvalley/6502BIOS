@@ -109,13 +109,8 @@ program VM
             }
             
             // Get character from buffer
-            LDA #(File.FileDataBuffer % 256)
-            STA ZP.IDXL
-            LDA #(File.FileDataBuffer / 256)
-            STA ZP.IDXH
-            
             LDY bufferIndexL
-            LDA [ZP.IDX], Y
+            LDA File.FileDataBuffer, Y
             
             INC bufferIndexL
             if (Z) { INC bufferIndexH }

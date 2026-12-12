@@ -572,21 +572,76 @@ program SysTest
         STA ptrL
         LDA ZP.IDXH
         STA ptrH
+        zeroCheckFill();
+    }
+
+    // Checks that the sizeH:sizeL bytes at ptr are zero, in order, and fills them with
+    // fillByte; reports the first byte that is not zero (error 32) and stops there.
+    // Whole pages (four bytes a turn), then the rest. Munts: A, X, Y, ptr, sizeL, sizeH
+    zeroCheckFill()
+    {
+        LDX fillByte
+        LDY #0
         loop
         {
-            LDA sizeL
-            ORA sizeH
+            LDA sizeH
             if (Z) { break; }
-            LDA [ptr]
-            if (NZ) { LDA #32 bad(); break; }
-            LDA fillByte
-            STA [ptr]
-            INC ptrL
-            if (Z) { INC ptrH }
-            LDA sizeL
-            if (Z) { DEC sizeH }
-            DEC sizeL
+            loop
+            {
+                LDA [ptr], Y
+                if (NZ) { LDA #32 bad(); return; }
+                TXA
+                STA [ptr], Y
+                INY
+                LDA [ptr], Y
+                if (NZ) { LDA #32 bad(); return; }
+                TXA
+                STA [ptr], Y
+                INY
+                LDA [ptr], Y
+                if (NZ) { LDA #32 bad(); return; }
+                TXA
+                STA [ptr], Y
+                INY
+                LDA [ptr], Y
+                if (NZ) { LDA #32 bad(); return; }
+                TXA
+                STA [ptr], Y
+                INY
+                if (Z) { break; }
+            }
+            INC ptrH
+            DEC sizeH
         }
+        restOfPage();
+        if (Z) { return; }
+        loop
+        {
+            LDA [ptr], Y
+            if (NZ) { LDA #32 bad(); return; }
+            TXA
+            STA [ptr], Y
+            INY
+            if (Z) { break; }
+        }
+    }
+
+    // For the last sizeL bytes at ptr: ptr = ptr - (256 - sizeL) and Y = 256 - sizeL,
+    // so that the bytes end where Y wraps to 0. Z set if sizeL is 0 (nothing left).
+    restOfPage()
+    {
+        LDA sizeL
+        if (Z) { return; }
+        EOR #0xFF
+        INC A
+        TAY
+        STA sizeL
+        LDA ptrL
+        SEC
+        SBC sizeL
+        STA ptrL
+        if (NC) { DEC ptrH }
+        LDA #1      // NZ
     }
 
     checkAndFree()
@@ -605,22 +660,50 @@ program SysTest
         STA fillByte
         LDA #0
         STA table + 1, Y
-        loop
-        {
-            LDA sizeL
-            ORA sizeH
-            if (Z) { break; }
-            LDA [ptr]
-            CMP fillByte
-            if (NZ) { LDA #33 bad(); break; }
-            INC ptrL
-            if (Z) { INC ptrH }
-            LDA sizeL
-            if (Z) { DEC sizeH }
-            DEC sizeL
-        }
+        checkFill();
         Memory.Free();
         if (NC) { LDA #34 bad(); }
+    }
+
+    // Checks that the sizeH:sizeL bytes at ptr are all fillByte, in order; reports the
+    // first that is not (error 33) and stops there. Munts: A, Y, ptr, sizeL, sizeH
+    checkFill()
+    {
+        LDY #0
+        loop
+        {
+            LDA sizeH
+            if (Z) { break; }
+            LDA fillByte
+            loop
+            {
+                CMP [ptr], Y
+                if (NZ) { LDA #33 bad(); return; }
+                INY
+                CMP [ptr], Y
+                if (NZ) { LDA #33 bad(); return; }
+                INY
+                CMP [ptr], Y
+                if (NZ) { LDA #33 bad(); return; }
+                INY
+                CMP [ptr], Y
+                if (NZ) { LDA #33 bad(); return; }
+                INY
+                if (Z) { break; }
+            }
+            INC ptrH
+            DEC sizeH
+        }
+        restOfPage();
+        if (Z) { return; }
+        LDA fillByte
+        loop
+        {
+            CMP [ptr], Y
+            if (NZ) { LDA #33 bad(); return; }
+            INY
+            if (Z) { break; }
+        }
     }
 
     // ---- TIME ----
