@@ -58,6 +58,7 @@ unit Gen6502
     enum OpCode
     {
         ORA_ZP  = 0x05,
+        BPL     = 0x10,
         ASL_A   = 0x0A,
         RMB0_ZP = 0x07,
         BBR0_ZP = 0x0F,
@@ -67,6 +68,7 @@ unit Gen6502
         BBR1_XP = 0x1F,
         JSR     = 0x20,
         AND_ZP  = 0x25,
+        AND_IMM = 0x29,
         RMB2_ZP = 0x27,
         BBR2_XP = 0x2F,
         SEC     = 0x38, 

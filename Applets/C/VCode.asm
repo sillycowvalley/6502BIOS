@@ -87,8 +87,9 @@ unit VCode
         LongADDPut      = 0x26,
         
         Void            = 0b00000000,
+        SInt            = 0b00000000,             // int: 16 bits, signed (Void ops never load or store)
         Char            = 0b01000000,
-        Int             = 0b10000000,
+        Int             = 0b10000000,             // char*, FILE*: 16 bits, unsigned
         Long            = 0b11000000,
         
         Bits            = 0b11000000,
@@ -149,6 +150,9 @@ unit VCode
                 LDA # VOpCode.Long
             }
             case Token.Int:
+            {
+                LDA # VOpCode.SInt
+            }
             case Token.CharPtr:
             case Token.FilePtr:
             {
@@ -868,12 +872,14 @@ TXA Print.Hex(); LDA #'v' Print.Char();LDA #'c' Print.Char();
                     switch (A)
                     {
                         case (VOpCode.PushNEXT | VOpCode.Int):
+                        case (VOpCode.PushNEXT | VOpCode.SInt):
                         case (VOpCode.PushNEXT | VOpCode.Long):
                         {
                             LDA peep2
                             switch (A)
                             {
                                 case (VOpCode.GetNEXT | VOpCode.Int):
+                                case (VOpCode.GetNEXT | VOpCode.SInt):
                                 case (VOpCode.GetNEXT | VOpCode.Long):
                                 {
                                     BIT vFlags if (MI) // Flushing
@@ -908,8 +914,10 @@ Print.Space(); LDA #'U' Print.Char();
                     {
                         case (VOpCode.PushNEXT | VOpCode.Long):
                         case (VOpCode.PushNEXT | VOpCode.Int):
+                        case (VOpCode.PushNEXT | VOpCode.SInt):
                         case (VOpCode.PushTOP  | VOpCode.Long):
                         case (VOpCode.PushTOP  | VOpCode.Int):
+                        case (VOpCode.PushTOP | VOpCode.SInt):
                         {
                             BIT vFlags if (MI) // Flushing
                             {
@@ -927,21 +935,25 @@ Print.Space(); LDA #'A' Print.Char();
                         }
                         
                         case (VOpCode.PutNEXT | VOpCode.Int):
+                        case (VOpCode.PutNEXT | VOpCode.SInt):
                         {
                             LDA peep2
                             switch (A)
                             {
                                 case (VOpCode.IncNEXT | VOpCode.Int):
+                                case (VOpCode.IncNEXT | VOpCode.SInt):
                                 {
                                     LDA peep3
                                     switch (A)
                                     {
                                         case (VOpCode.PushNEXT | VOpCode.Int):
+                                        case (VOpCode.PushNEXT | VOpCode.SInt):
                                         {
                                             LDA peep4
                                             switch (A)
                                             {
                                                 case (VOpCode.GetNEXT | VOpCode.Int):
+                                                case (VOpCode.GetNEXT | VOpCode.SInt):
                                                 {
                                                     BIT vFlags if (MI) // Flushing
                                                     {
@@ -1073,11 +1085,13 @@ Print.Space(); LDA #'S' Print.Char(); LDA #'1' Print.Char();
                             switch (A)
                             {
                                 case (VOpCode.PushNEXT | VOpCode.Int):
+                                case (VOpCode.PushNEXT | VOpCode.SInt):
                                 {
                                     LDA peep3
                                     switch (A)
                                     {   
                                         case (VOpCode.GetNEXT | VOpCode.Int):
+                                        case (VOpCode.GetNEXT | VOpCode.SInt):
                                         {    
                                             // GetNEXT, PushNEXT, WORDtoTOP, PopNEXT -> GetNEXT, WORDtoTOP
                                             popPeep();
@@ -1116,11 +1130,13 @@ Print.Space(); LDA #'R' Print.Char();LDA #'1' Print.Char();
                             switch (A)
                             {
                                 case (VOpCode.PushNEXT | VOpCode.Int):
+                                case (VOpCode.PushNEXT | VOpCode.SInt):
                                 {
                                     LDA peep3
                                     switch (A)
                                     {   
                                         case (VOpCode.GetNEXT | VOpCode.Int):
+                                        case (VOpCode.GetNEXT | VOpCode.SInt):
                                         {    
                                             // GetNEXT, PushNEXT, BYTEtoTOP, PopNEXT -> GetNEXT, WORDtoTOP
                                             popPeep();
@@ -1148,6 +1164,7 @@ Print.Space(); LDA #'R' Print.Char();LDA #'2' Print.Char();
                         }
                         case (VOpCode.GetTOP | VOpCode.Long):
                         case (VOpCode.GetTOP | VOpCode.Int):
+                        case (VOpCode.GetTOP | VOpCode.SInt):
                         {
                             LDA peep2
                             switch (A)
@@ -1194,11 +1211,13 @@ Print.Space(); LDA #'B' Print.Char();
                             break;
                         }
                         case (VOpCode.PushNEXT | VOpCode.Int):
+                        case (VOpCode.PushNEXT | VOpCode.SInt):
                         {
                             LDA peep2
                             switch (A)
                             {
                                 case (VOpCode.GetNEXT | VOpCode.Int):
+                                case (VOpCode.GetNEXT | VOpCode.SInt):
                                 {
                                     BIT vFlags if (MI) // Flushing
                                     {
@@ -1271,13 +1290,19 @@ Print.Space(); LDA #'E' Print.Char();
                             break;
                         }
                         case (VOpCode.NEXTtoTOP | VOpCode.Int):
+                        case (VOpCode.NEXTtoTOP | VOpCode.SInt):
                         {
                             LDA peep2
                             switch (A)
                             {
                                 case (VOpCode.GetNEXT | VOpCode.Int):
+                                case (VOpCode.GetNEXT | VOpCode.SInt):
                                 {
-                                    // GetNEXT, NEXTtoTOP, PopNEXT -> GetTOP, PopNEXT
+                                    // GetNEXT, NEXTtoTOP, PopNEXT -> GetTOP, PopNEXT (keeping Int or SInt)
+                                    LDA peep2
+                                    AND # VOpCode.Bits
+                                    ORA # VOpCode.GetTOP
+                                    PHA
                                     popPeep();
                                     popPeep();
                                     popPeep();
@@ -1288,7 +1313,7 @@ Print.Space(); LDA #'E' Print.Char();
                                     STA [vcodeBuffer], Y
                                     DEY
                                     DEY
-                                    LDA # (VOpCode.GetTOP | VOpCode.Int)
+                                    PLA
                                     STA [vcodeBuffer], Y
                                     pushPeep();
                                     LDA # (VOpCode.PopNEXT | VOpCode.Long)
@@ -1336,22 +1361,28 @@ Print.Space(); LDA #'V' Print.Char();LDA #'2' Print.Char();
                 } // case (VOpCode.PopNEXT | VOpCode.Long):
                 
                 case (VOpCode.NEXTtoTOP | VOpCode.Int):
+                case (VOpCode.NEXTtoTOP | VOpCode.SInt):
                 {
                     LDA peep1
                     switch (A)
                     {
                         case (VOpCode.GetNEXT | VOpCode.Int):
+                        case (VOpCode.GetNEXT | VOpCode.SInt):
                         {
                             BIT vFlags if (MI) // Flushing
                             {
-                                // GetNEXT, NEXTtoTOP -> GetTOP
+                                // GetNEXT, NEXTtoTOP -> GetTOP (keeping Int or SInt)
+                                LDA peep1
+                                AND # VOpCode.Bits
+                                ORA # VOpCode.GetTOP
+                                PHA
                                 popPeep();
                                 popPeep();
                                 DEC vcodeOffset
                                 LDY vcodeOffset
                                 DEY // BP argument
                                 DEY
-                                LDA # (VOpCode.GetTOP | VOpCode.Int)
+                                PLA
                                 STA [vcodeBuffer], Y
                                 pushPeep();
 #ifdef DEBUG
@@ -1392,6 +1423,7 @@ Print.Space(); LDA #'H' Print.Char();
                     }
                 }
                 case (VOpCode.PutNEXT | VOpCode.Int):
+                case (VOpCode.PutNEXT | VOpCode.SInt):
                 {
                     LDA peep1
                     switch (A)
@@ -1679,12 +1711,14 @@ Print.Space(); LDA #'I' Print.Char();LDA #'1' Print.Char();
                     }
                 }
                 case (VOpCode.PopTOP | VOpCode.Int):
+                case (VOpCode.PopTOP | VOpCode.SInt):
                 {
                     LDA peep1
                     switch (A)
                     {
                         case (VOpCode.PushOne | VOpCode.Long):
                         case (VOpCode.PushOne | VOpCode.Int):
+                        case (VOpCode.PushOne | VOpCode.SInt):
                         {
                             // PushOne, PopTOP -> OneTOP
                             popPeep();
@@ -1702,14 +1736,19 @@ Print.Space(); LDA #'S' Print.Char(); LDA #'3' Print.Char();
                             break;
                         }
                         case (VOpCode.PushNEXT | VOpCode.Int):
+                        case (VOpCode.PushNEXT | VOpCode.SInt):
                         {
-                            // PushNEXT, PopTOP -> NEXTtoTOP
+                            // PushNEXT, PopTOP -> NEXTtoTOP (keeping Int or SInt)
+                            LDA peep1
+                            AND # VOpCode.Bits
+                            ORA # VOpCode.NEXTtoTOP
+                            PHA
                             popPeep();
                             popPeep();
                             DEC vcodeOffset
                             LDY vcodeOffset
                             DEY
-                            LDA # (VOpCode.NEXTtoTOP | VOpCode.Int)
+                            PLA
                             STA [vcodeBuffer], Y
                             pushPeep();
 #ifdef DEBUG
@@ -1727,6 +1766,7 @@ Print.Space(); LDA #'N' Print.Char();
                     {
                         case (VOpCode.PushOne | VOpCode.Long):
                         case (VOpCode.PushOne | VOpCode.Int):
+                        case (VOpCode.PushOne | VOpCode.SInt):
                         {
                             // PushOne, PopTOP -> OneTOP
                             popPeep();
@@ -1765,14 +1805,19 @@ Print.Space(); LDA #'T' Print.Char();
                             break;
                         }
                         case (VOpCode.PushNEXT | VOpCode.Int):
+                        case (VOpCode.PushNEXT | VOpCode.SInt):
                         {
-                            // PushNEXT, PopTOP -> NEXTtoTOP
+                            // PushNEXT, PopTOP -> NEXTtoTOP (keeping Int or SInt)
+                            LDA peep1
+                            AND # VOpCode.Bits
+                            ORA # VOpCode.NEXTtoTOP
+                            PHA
                             popPeep();
                             popPeep();
                             DEC vcodeOffset
                             LDY vcodeOffset
                             DEY
-                            LDA # (VOpCode.NEXTtoTOP | VOpCode.Int)
+                            PLA
                             STA [vcodeBuffer], Y
                             pushPeep();
 #ifdef DEBUG
@@ -2214,19 +2259,25 @@ Print.Space(); LDA #'J' Print.Char();
         Gen6502.emitRun();
         
         LDA vOpBits
-        CMP # VOpCode.Long
-        if (Z)
+        switch (A)
         {
-            LDA #(NEXTtoTOPRun2 % 256)
-            LDX #(NEXTtoTOPRun2 / 256)
-            Gen6502.emitRun();
+            case VOpCode.Long:
+            {
+                LDA #(NEXTtoTOPRun2 % 256)
+                LDX #(NEXTtoTOPRun2 / 256)
+            }
+            case VOpCode.SInt:
+            {
+                LDA #(signTOPRun % 256)   // A = NEXT1 after NEXTtoTOPRun1
+                LDX #(signTOPRun / 256)
+            }
+            default:
+            {
+                LDA #(NEXTtoTOPRun3 % 256)
+                LDX #(NEXTtoTOPRun3 / 256)
+            }
         }
-        else
-        {
-            LDA #(NEXTtoTOPRun3 % 256)
-            LDX #(NEXTtoTOPRun3 / 256)
-            Gen6502.emitRun();
-        }
+        Gen6502.emitRun();
     }
     const byte[] TOPtoNEXTRun1 = {
         16,  // length
@@ -2716,6 +2767,21 @@ Print.Space(); LDA #'J' Print.Char();
         ZP.NEXT3
     };
     
+    // NEXT2-3 = the sign of NEXT1, which is in A (an int is signed)
+    const byte[] signNEXTRun = {
+        10,  // length
+        OpCode.AND_IMM,
+        0x80,
+        OpCode.BPL,
+        2,
+        OpCode.LDA_IMM,
+        0xFF,
+        OpCode.STA_ZP,
+        ZP.NEXT2,
+        OpCode.STA_ZP,
+        ZP.NEXT3
+    };
+    
     // Generate code to load ZP.NEXT from BP+offset
     // Input: A = signed BP offset (e.g., 0xFF for -1)
     getNEXT()
@@ -2735,21 +2801,26 @@ Print.Space(); LDA #'J' Print.Char();
             Gen6502.emitRun();
             
             LDA vOpBits
-            CMP # VOpCode.Long
-            if (Z)
+            switch (A)
             {
-                
-                // Load NEXT2 through pointer
-                LDA #(getNEXTRun2 % 256)
-                LDX #(getNEXTRun2 / 256)
-                Gen6502.emitRun();
-            }         
-            else
-            {
-                LDA #(getNEXTRun3 % 256)
-                LDX #(getNEXTRun3 / 256)
-                Gen6502.emitRun();
+                case VOpCode.Long:
+                {
+                    // Load NEXT2 through pointer
+                    LDA #(getNEXTRun2 % 256)
+                    LDX #(getNEXTRun2 / 256)
+                }
+                case VOpCode.SInt:
+                {
+                    LDA #(signNEXTRun % 256)
+                    LDX #(signNEXTRun / 256)
+                }
+                default:
+                {
+                    LDA #(getNEXTRun3 % 256)
+                    LDX #(getNEXTRun3 / 256)
+                }
             }
+            Gen6502.emitRun();
             SEC
             break;
         } // single exit
@@ -2808,6 +2879,45 @@ Print.Space(); LDA #'J' Print.Char();
         ZP.TOP3
     };
     
+    // an int: TOP0-1 through pointer, TOP2-3 = the sign of TOP1
+    const byte[] getTOPSIntRun = {
+        20,  // length
+        OpCode.LDA_ABS_X,
+        0,
+        (StackPage0 / 256),
+        OpCode.STA_ZP,
+        ZP.TOP0,
+        OpCode.LDA_ABS_X,
+        0,
+        (StackPage1 / 256),
+        OpCode.STA_ZP,
+        ZP.TOP1,
+        OpCode.AND_IMM,
+        0x80,
+        OpCode.BPL,
+        2,
+        OpCode.LDA_IMM,
+        0xFF,
+        OpCode.STA_ZP,
+        ZP.TOP2,
+        OpCode.STA_ZP,
+        ZP.TOP3
+    };
+    // TOP2-3 = the sign of TOP1, which is in A (an int is signed)
+    const byte[] signTOPRun = {
+        10,  // length
+        OpCode.AND_IMM,
+        0x80,
+        OpCode.BPL,
+        2,
+        OpCode.LDA_IMM,
+        0xFF,
+        OpCode.STA_ZP,
+        ZP.TOP2,
+        OpCode.STA_ZP,
+        ZP.TOP3
+    };
+    
     // Generate code to load ZP.TOP from BP+offset
     // Input: A = signed BP offset (e.g., 0xFF for -1)
     getTOP()
@@ -2821,10 +2931,22 @@ Print.Space(); LDA #'J' Print.Char();
                 break;
             }
                        
-            // Load TOP0 through pointer
-            LDA #(getTOPRun1 % 256)
-            LDX #(getTOPRun1 / 256)
-            Gen6502.emitRun();
+            LDA vOpBits
+            CMP # VOpCode.SInt
+            if (Z)
+            {
+                // TOP0-1 through pointer, TOP2-3 = the sign of TOP1
+                LDA #(getTOPSIntRun % 256)
+                LDX #(getTOPSIntRun / 256)
+                Gen6502.emitRun();
+            }
+            else
+            {
+                // Load TOP0 through pointer
+                LDA #(getTOPRun1 % 256)
+                LDX #(getTOPRun1 / 256)
+                Gen6502.emitRun();
+            }
             
             SEC
             break;

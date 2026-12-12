@@ -28,11 +28,8 @@ Measured the same way.
 
 | Benchmark | Assembly | C | C cycles | C is slower by |
 |---|---:|---:|---:|---:|
-| BYTE sieve | 0.76 s | 10.73 s (`sieve.c`) | 150,156,052 | 14 x |
-| Mandelbrot | 4.16 s | 16.40 s (`mandel.c`) | 229,569,426 | 4 x |
-
-`mandel.c` keeps its numbers in `long`: CC's `int` is not yet signed (an open issue in
-`Applets/C/Docs/CProject.md`).
+| BYTE sieve | 0.76 s | 10.81 s (`sieve.c`) | 151,265,409 | 14 x |
+| Mandelbrot | 4.16 s | 16.52 s (`mandel.c`) | 231,294,144 | 4 x |
 
 The tests are `tests/Hopper6502.Bios.Tests/RegularBenchmarkTests.cs`. They build and run
 each benchmark (the C ones compiled by CC on the emulated board), check what it prints (the Mandelbrot picture and the cruncher's numbers are

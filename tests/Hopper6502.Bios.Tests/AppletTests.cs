@@ -77,6 +77,30 @@ public class AppletTests
     }
 
     [Fact]
+    public void CcIntIsSignedAndPointersAreNot()
+    {
+        const string source =
+            "void main() {\n" +
+            "    int i; int x; char* p; char* q;\n" +
+            "    x = -49;\n" +
+            "    printf(\"%d %d\\n\", x * 229 / 100, x % 3);\n" +
+            "    for (i = -2; i <= 1; i++) { printf(\"%d \", i); }\n" +
+            "    if (x < 5) { printf(\"lt \"); }\n" +
+            "    i = 32767; i++; printf(\"%d\\n\", i);\n" +
+            "    p = malloc(30000); q = p + 29000;\n" +
+            "    if (p < q) { printf(\"pointers\\n\"); }\n" +
+            "}\n";
+        var m = With(("bin/cc", "C/CC.asm"));
+        m.Disk.Write("signed.c", Encoding.ASCII.GetBytes(source), false);
+        m.Boot();
+        string compile = Run(m, "cc signed", 8_000_000_000);
+        Assert.True(m.Disk.Files().Any(f => f.Name == "signed" && f.Executable), compile);
+        string text = Run(m, "signed").Replace("\r", "");
+        Assert.Contains("-112 -1\n-2 -1 0 1 lt -32768\npointers\n", text);
+        m.Disk.Check();
+    }
+
+    [Fact]
     public void CcCompilesTypeAndTheProgramRuns()
     {
         var m = With(("bin/cc", "C/CC.asm"));
