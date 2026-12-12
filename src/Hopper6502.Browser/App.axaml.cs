@@ -31,6 +31,7 @@ public partial class App : Application
             var shell = new BrowserShell(view);
             platform.Overlays.Attach(shell);
             platform.KeepSettingsSaved(view);
+            platform.Store.ImageProblem += text => view.Report(text, MessageLevel.Warning);
             if (platform.FirstVisit)
                 view.Report("Welcome. This is the IDE in your browser: the BIOS, Interface, Applets, Benchmarks and Docs folders are built in (read only); " +
                     "your own files go in /Projects and stay in this browser. Ctrl+F5 builds and boots the BIOS and runs Sieve; then click in the Console and type ls /bin.");

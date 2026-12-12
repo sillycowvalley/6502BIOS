@@ -6,16 +6,19 @@ namespace Hopper6502;
 
 /// <summary>
 /// The IDE in the browser: files and settings kept in the browser (the repository's folders
-/// carried inside, read only), its own file dialogs over those files, the other windows drawn
+/// carried inside, read only; the board's card and flash in IndexedDB), its own file dialogs over those files, the other windows drawn
 /// as panels over the page, and the emulator run from the page's timer. No COM port (a real
 /// board needs the Windows app).
 /// </summary>
 public sealed class BrowserPlatform : IHopperPlatform
 {
     private const string SettingsKey = "hopper6502.settings";
-    private readonly BrowserFileStore store = new();
+    private readonly BrowserFileStore store;
     private readonly OverlayWindows windows = new();
     private string? savedJson;
+
+    /// <param name="images">The board's images IndexedDB kept, read before the IDE starts.</param>
+    public BrowserPlatform(IReadOnlyDictionary<string, byte[]> images) => store = new BrowserFileStore(images);
 
     public IFileStore Files => store;
 
@@ -42,15 +45,20 @@ public sealed class BrowserPlatform : IHopperPlatform
     }
 
     /// <summary>
-    /// A browser tab is never closed the way a window is (Windows saves the settings then), so
-    /// the settings (and which files are open) are kept within a second of any change.
+    /// A browser tab is never closed the way a window is (Windows saves the settings, and the
+    /// card when the board stops), so the settings (and which files are open) are kept within a
+    /// second of any change, and the running board's card or flash within five.
     /// </summary>
-    public void KeepSettingsSaved(MainView view) =>
+    public void KeepSettingsSaved(MainView view)
+    {
+        int ticks = 0;
         new Avalonia.Threading.DispatcherTimer(TimeSpan.FromSeconds(1), Avalonia.Threading.DispatcherPriority.Background, (_, _) =>
         {
             view.RememberOpenFiles();
             SavedSettings.Save();
+            if (++ticks % 5 == 0) view.KeepDiskImage();
         }).Start();
+    }
 
     public IWindows Windows => windows;
 
