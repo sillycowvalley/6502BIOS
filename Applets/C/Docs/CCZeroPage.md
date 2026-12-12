@@ -22,19 +22,20 @@
 | 0x77 | 1 | Lexer | TokenType | Current token type |
 | 0x78-0x79 | 2 | Lexer | TokenValue/L/H | Token value (for numbers) |
 | 0x7A-0x7B | 2 | Lexer | bufferIndex/L/H | Index into FileDataBuffer |
+| 0x7C | 1 | Lexer | keywordEntry | Tokens.CheckKeywords' place in its table |
 | | | | | |
 | **0x80-0x85** | | | **AST** | |
 | 0x80-0x81 | 2 | AST | astRoot/L/H | Root of AST tree |
 | 0x82-0x83 | 2 | AST | astNode/L/H | Current AST node pointer |
 | 0x84-0x85 | 2 | AST | astTempNode/L/H | Temporary AST node pointer |
 | | | | | |
-| **0x90-0xA1** | | | **CodeGen** | |
+| **0x90-0xA1** | | | **Gen6502 / CodeGen** | |
 | 0x90-0x91 | 2 | CodeGen | codeBuffer/L/H | Pointer to allocated code buffer |
 | 0x92-0x93 | 2 | CodeGen | codeOffset/L/H | Relative offset in code buffer |
 | 0x94-0x95 | 2 | CodeGen | codeSize/L/H | Current allocated buffer size |
-| 0x96-0x97 | 2 | CodeGen | stringBuffer/L/H | String literals buffer pointer |
-| 0x98-0x99 | 2 | CodeGen | stringOffset/L/H | Offset in string buffer |
-| 0x9A | 1 | CodeGen | functionLocals | Count of locals in current function |
+| 0x96-0x97 | 2 | Gen6502 | runPtr/L/H | emitRun's table of constant bytes |
+| 0x98-0x99 | 2 | Gen6502 | codePtr/L/H | Absolute write position (codeBuffer + codeOffset) |
+| 0x9A | 1 | Gen6502 | emitFailed | Not zero once the code buffer could not grow |
 | 0x9B | 1 | CodeGen | storeOp | Store operation type |
 | 0x9C-0x9D | 2 | CodeGen | forwardPatch/L/H | Forward patch address (also elsePatch) |
 | 0x9E-0x9F | 2 | CodeGen | backwardPatch/L/H | Backward patch address (also endPatch) |
@@ -59,7 +60,7 @@
 - **0x60-0x68**: The CC main program slots (0x60-0x63) overlap with runtime slots since compilation and execution never happen simultaneously
 - **0x58-0x5F**: Available/unused in this compiler
 - **0x6C-0x6F**: Available/unused in this compiler  
-- **0x7C-0x7F**: Available/unused in this compiler
+- **0x7D-0x7F**: Available/unused in this compiler
 - **0x86-0x8F**: Available/unused in this compiler
 - **0xA2-0xAF**: Available/unused in this compiler
 - **0xBF**: Available/unused in this compiler
