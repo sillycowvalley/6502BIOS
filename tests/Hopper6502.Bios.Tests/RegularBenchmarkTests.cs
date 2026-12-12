@@ -4,7 +4,7 @@ using Xunit.Abstractions;
 namespace Hopper6502.Bios.Tests;
 
 /// <summary>
-/// The regular benchmarks (Benchmarks/*.asm, and sieve.c and mandel.c from Applets/C/Samples compiled by CC on
+/// The regular benchmarks (Benchmarks/*.asm, and sieve.c and mandel.c from Applets/C/Samples compiled by cc on
 /// the board) on the v2 board at 14 MHz: each is built, run by name,
 /// its printed result checked, and its emulated cycles reported (from the command's Enter to the next
 /// prompt: the program's load, its output and its exit included). The figures are in Benchmarks/README.md;
@@ -27,29 +27,15 @@ public class RegularBenchmarkTests
         return Time(m, name, build.Size, recorded);
     }
 
-    /// <summary>Compiles the C sample (Applets/C/Samples) with CC on the board, runs it and returns its output, without CRs.</summary>
+    /// <summary>
+    /// Compiles the C sample (Applets/C/Samples) with cc, which chains to asm, on the board (CcTests.Card), runs it
+    /// and returns its output, without CRs.
+    /// </summary>
     private string RunC(string sample, long recorded)
     {
         string name = Path.GetFileNameWithoutExtension(sample);
-        var m = new BiosMachine(boot: false);
-        m.Disk.Write("bin/cc", Builds.Applet("C/CC.asm").Image, true);
-        m.Disk.Write(sample, File.ReadAllBytes(TestPaths.Repo(Path.Combine("Applets", "C", "Samples", sample))), false);
-        m.Boot();
-        string compile = m.Command("cc " + name, 8_000_000_000);
-        var program = m.Disk.Files().SingleOrDefault(f => f.Name == name && f.Executable);
-        Assert.True(program != null, compile);
-        return Time(m, name, m.Disk.Read(name).Length, recorded);
-    }
-
-    /// <summary>
-    /// Compiles the C sample (Applets/C/Samples) with cca and asm on the board (CcaTests.Card), runs it
-    /// and returns its output, without CRs.
-    /// </summary>
-    private string RunCca(string sample, long recorded)
-    {
-        string name = Path.GetFileNameWithoutExtension(sample);
-        var m = CcaTests.Card(TestPaths.Repo(Path.Combine("Applets", "C", "Samples", sample)));
-        string built = CcaTests.Compile(m, name);
+        var m = CcTests.Card(TestPaths.Repo(Path.Combine("Applets", "C", "Samples", sample)));
+        string built = CcTests.Compile(m, name);
         Assert.Contains("Wrote " + name + ".asm", built);
         Assert.Contains(name + ": ", built);
         return Time(m, "/c/" + name, m.Disk.Read("c/" + name).Length, recorded);
@@ -87,14 +73,6 @@ public class RegularBenchmarkTests
     }
 
     [Fact]
-    public void SieveCca()
-    {
-        string text = RunCca("sieve.c", Recorded.SieveCca);
-        Assert.StartsWith("10 iterations\n\n1899 primes\n", text);
-        Assert.Matches(@"\n\d+ ms\n$", text);
-    }
-
-    [Fact]
     public void Fibo()
     {
         string text = Run("Fibo.asm", "FIBO", Recorded.Fibo);
@@ -114,14 +92,6 @@ public class RegularBenchmarkTests
     public void MandelbrotC()
     {
         string text = RunC("mandel.c", Recorded.MandelbrotC);
-        Assert.StartsWith(MandelbrotPicture(), text);
-        Assert.Matches(@"\n\d+ ms\n$", text);
-    }
-
-    [Fact]
-    public void MandelbrotCca()
-    {
-        string text = RunCca("mandel.c", Recorded.MandelbrotCca);
         Assert.StartsWith(MandelbrotPicture(), text);
         Assert.Matches(@"\n\d+ ms\n$", text);
     }
@@ -199,9 +169,7 @@ public class RegularBenchmarkTests
         public const long Mandelbrot = 58_297_634;
         public const long InterfaceAge = 55_528_883;
         public const long Nrl = 1_996_208;
-        public const long SieveC = 151_265_409;
-        public const long MandelbrotC = 231_294_144;
-        public const long SieveCca = 20_984_215;
-        public const long MandelbrotCca = 67_536_910;
+        public const long SieveC = 20_984_215;
+        public const long MandelbrotC = 67_536_910;
     }
 }

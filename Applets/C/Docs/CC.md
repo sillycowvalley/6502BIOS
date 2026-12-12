@@ -1,11 +1,10 @@
-# cca: C to Hopper Assembly
+# cc: C on the board
 
-`cca` (in `/bin`, source `Applets/C/CCA.asm`) compiles a C program in cc's language
-([CProject.md](CProject.md)) to Hopper Assembly, and `asm` ([Asm.md](../../../Docs/Asm.md)) makes
-the program:
+`cc` (in `/bin`, source `Applets/C/CC.asm`) compiles a C program ([CProject.md](CProject.md) is
+the language) to Hopper Assembly, and `asm` ([Asm.md](../../../Docs/Asm.md)) makes the program:
 
 ```
-/usr/src/c $ cca sieve
+/usr/src/c $ cc sieve
 Compiling sieve.c
 Wrote sieve.asm
 /usr/src/c $ asm sieve.asm
@@ -13,22 +12,26 @@ Wrote sieve.asm
 /usr/src/c $ sieve
 ```
 
-When it has written the `.asm`, cca asks the BIOS to run `asm` on it next (the `Chain` system
+When it has written the `.asm`, cc asks the BIOS to run `asm` on it next (the `Chain` system
 call, [API.md](../../../Docs/API.md)): the shell shows the line as if typed and runs it, so one
-command makes the program. It needs a BIOS that has `Chain` (burn the current `BIOS.bin`). If the line would be
-over 63 characters (a long path), the shell says `filename too long` and you type the `asm` line
-yourself.
+command makes the program. If the line would be over 63 characters (a long path), the shell says
+`filename too long`; type the `asm` line yourself.
 
-It shares cc's front end (`Lexer`, `Parser`, `AST`); its code generator is `AsmGen.asm`, which
-writes the text through `AsmOut.asm`. The `.asm` it writes can be read and changed. It needs the
-C runtime in `/usr/include/c` (`cruntime.asm` and `czp.asm`): Install /usr puts it there
-([IDE.md](../../../Docs/IDE.md#usr)). cca is 14 KB (cc is 18 KB).
+| Needs | Where it comes from |
+|---|---|
+| `cc` and `asm` in `/bin` | Install /bin ([IDE.md](../../../Docs/IDE.md#bin)) |
+| The C runtime in `/usr/include/c` (`cruntime.asm`, `czp.asm`, `coled.asm`) | Install /usr ([IDE.md](../../../Docs/IDE.md#usr)) |
+| A BIOS with `Chain` | The current `BIOS.bin` |
 
-It will replace cc's code generator once it does everything cc does (see open issues).
+The `Lexer`, `Parser` and `AST` units build the tree; `AsmGen.asm` writes the program through
+`AsmOut.asm`. The `.asm` it writes can be read and changed. cc is 17.2 KB.
 
 ## Speed
 
-| Benchmark | cc | cca | Assembly |
+The old cc compiled to a 32-bit stack machine; this one writes 8, 16 and 32-bit code.
+
+
+| Benchmark | The old cc (a stack machine) | cc | Assembly |
 |---|---:|---:|---:|
 | `sieve.c` | 10.81 s, 2,051 bytes | 1.50 s, 598 bytes | 0.76 s, 387 bytes |
 | `mandel.c` | 16.52 s | 4.82 s | 4.16 s |
@@ -57,7 +60,7 @@ Figures and tests: [Benchmarks/README.md](../../../Benchmarks/README.md).
 - Conditions become flags and `if` / `loop` blocks: `while` is `loop` with `if (not) { break; }`;
   `continue` in a `for` runs the `for`'s next expression first.
   Signed comparisons use `SBC` and the overflow flag.
-- **Variables in zero page.** cca finds which functions call which. A function that is not
+- **Variables in zero page.** cc finds which functions call which. A function that is not
   recursive (cannot call itself, directly or through others) keeps its locals and parameters at
   fixed zero page addresses after the globals. Functions that can be active at the same time get
   addresses that do not overlap; others share. A caller stores the arguments there and calls.
@@ -90,7 +93,7 @@ System and Interface units took 26 KB.
 ## COled
 
 `Applets/C/Runtime/COled.asm` (`/usr/include/c/coled.asm` on the board): the 128 x 64 SSD1306
-OLED at I2C address 0x3C, the same driver as cc's `Oled.asm`, as a unit asm builds into the
+OLED at I2C address 0x3C, as a unit asm builds into the
 program; like the runtime it uses only `CZP` and `CRuntime`, no System units. The picture is drawn in a 1 KB frame buffer from the heap; `Show` sends it.
 
 | Call | Inputs | Does |

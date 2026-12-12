@@ -3,7 +3,7 @@ using Xunit.Abstractions;
 
 namespace Hopper6502.Bios.Tests;
 
-/// <summary>The C OLED built-ins (cca and the C runtime's COled unit) and the OLED samples, with an SSD1306 on the I2C header.</summary>
+/// <summary>The C OLED built-ins (cc and the C runtime's COled unit) and the OLED samples, with an SSD1306 on the I2C header.</summary>
 public class OledTests
 {
     private const long Second = 14_000_000;
@@ -12,7 +12,7 @@ public class OledTests
     public OledTests(ITestOutputHelper log) { this.log = log; }
 
     /// <summary>
-    /// Compiles the C source with cca (which chains to asm) on the board, in /c, with an SSD1306
+    /// Compiles the C source with cc (which chains to asm) on the board, in /c, with an SSD1306
     /// attached if <paramref name="oled"/> is given.
     /// </summary>
     private BiosMachine Compile(string name, byte[] source, Ssd1306? oled)
@@ -20,8 +20,8 @@ public class OledTests
         string file = Path.Combine(Path.GetTempPath(), "hopper-oled-" + Guid.NewGuid().ToString("N"), name + ".c");
         Directory.CreateDirectory(Path.GetDirectoryName(file)!);
         File.WriteAllBytes(file, source);
-        var m = CcaTests.Card(file, oled);
-        string compile = CcaTests.Compile(m, name);
+        var m = CcTests.Card(file, oled);
+        string compile = CcTests.Compile(m, name);
         log.WriteLine(compile);
         Assert.Contains(name + ": ", compile);
         return m;

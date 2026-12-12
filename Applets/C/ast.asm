@@ -2,7 +2,7 @@ unit AST
 {
     uses "../System/Shared"
     
-    friend Parser, CodeGen, Gen6502, Library, CC, Errors, AsmGen, CCA;
+    friend Parser, CC, Errors, AsmGen;
     
     // AST zero page allocation
     const byte astSlots = 0x80;
@@ -15,7 +15,7 @@ unit AST
     const byte astNodeL     = astSlots+2;
     const byte astNodeH     = astSlots+3;
     
-    // The function the code generator (CodeGen or AsmGen) is in: FindVariable looks there first
+    // The function the code generator (AsmGen) is in: FindVariable looks there first
     const uint functionNode  = 0xA8;
     const byte functionNodeL = 0xA8;
     const byte functionNodeH = 0xA9;

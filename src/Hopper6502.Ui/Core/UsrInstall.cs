@@ -41,6 +41,13 @@ public static class UsrFiles
         ("Applets/C/Runtime", ".asm", "/usr/include/c"),
     };
 
+    /// <summary>Where the C runtime goes: every program cc makes uses it.</summary>
+    public const string CRuntimeFolder = "/usr/include/c";
+
+    /// <summary>The C runtime's files (in <see cref="CRuntimeFolder"/>), found as <see cref="Find"/> finds them.</summary>
+    public static List<UsrFile> CRuntime(string? startFolder = null) =>
+        Find(startFolder).Where(f => f.Path.StartsWith(CRuntimeFolder + "/", StringComparison.Ordinal)).ToList();
+
     /// <summary>The files, found above a folder (the IDE's by default); empty if Applets is not there.</summary>
     public static List<UsrFile> Find(string? startFolder = null)
     {

@@ -178,8 +178,7 @@ const byte[] oledDriver = embed "Oled" at 0x0B06;
 Assembles another program (the file named, relative to this one; `.asm` added if it has no
 extension) to run at the address after `at`, and keeps its image as this byte array: its length
 in two bytes (low first), then the bytes. The embedded program must be an applet
-(`#define HOPPER_BIOS_APPLET`); it gets the same predefined symbols. CC uses it to carry the OLED
-driver (`Applets/C/Oled.asm`), which it copies into a C program at 0x0B06. Start the embedded
+(`#define HOPPER_BIOS_APPLET`); it gets the same predefined symbols. Start the embedded
 program with a jump table in `Hopper() noopt` so its entries sit at known addresses. An error in
 the embedded program is reported at the `embed`.
 
