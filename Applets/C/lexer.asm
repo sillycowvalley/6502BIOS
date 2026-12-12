@@ -179,28 +179,11 @@ unit Lexer
         
         // Get character from buffer
         
-        LDA ZP.IDXL
-        PHA
-        LDA ZP.IDXH
-        PHA
-        
-        // Load FileDataBuffer address into zero page pointer
-        LDA #(File.FileDataBuffer % 256)
-        STA ZP.IDXL
-        LDA #(File.FileDataBuffer / 256)
-        STA ZP.IDXH
-        
-        // Now read via indirect indexed
         PHY
         LDY bufferIndexL // 0..255
-        LDA [ZP.IDX], Y
+        LDA File.FileDataBuffer, Y
         STA peekChar
         PLY
-        
-        PLA
-        STA ZP.IDXH
-        PLA
-        STA ZP.IDXL
         
         INC bufferIndexL
         if (Z) { INC bufferIndexH }
