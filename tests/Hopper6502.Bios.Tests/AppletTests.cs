@@ -119,6 +119,33 @@ public class AppletTests
     }
 
     [Fact]
+    public void VasmPrintsOnlyItsBannerAndResult()
+    {
+        var m = With(("bin/vasm", "VM/vasm.asm"));
+        m.Disk.Write("hello.vma", Sample("VM/Samples/Hello.vma"), false);
+        m.Boot();
+        Assert.Equal("VM Assembler v1.0\nhello Created\n", Run(m, "vasm hello", 4_000_000_000).Replace("\r", ""));
+    }
+
+    [Fact]
+    public void VasmStopsCleanlyWhenMemoryRunsOut()
+    {
+        // thousands of labels in one function: their nodes fill the heap
+        var source = new StringBuilder(".MAIN\n");
+        for (int i = 0; i < 3500; i++) source.Append($"L{i:D4}:\n");
+        source.Append("    HALT\n");
+        var m = With(("bin/vasm", "VM/vasm.asm"));
+        m.Disk.Write("big.vma", Encoding.ASCII.GetBytes(source.ToString()), false);
+        m.Boot();
+        string text = Run(m, "vasm big", 8_000_000_000).Replace("\r", "");
+        Assert.Contains("Failed to create new label", text);
+        Assert.DoesNotContain("Created", text);
+        Assert.DoesNotContain(m.Disk.AllFiles(), f => f.Name == "big");
+        Assert.Contains("memory 54526 bytes free", Run(m, "mem"));   // the heap is whole again
+        m.Disk.Check();
+    }
+
+    [Fact]
     public void VmMultiplyDivideAndModulo()
     {
         // 300 * 7 = 2100 (0x0834), 1000 / 7 = 142 (0x008E), 1000 % 7 = 6; each prints MSB then LSB
