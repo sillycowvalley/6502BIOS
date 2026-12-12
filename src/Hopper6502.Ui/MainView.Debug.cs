@@ -953,6 +953,7 @@ public partial class MainView
         UpdateDebugMenus();
         if (show)
         {
+            RealBoard.Board = Settings.Board;
             RealBoard.Open();
             ConsoleGroup.Header = "Real board (its COM port, 115200 baud)";
         }
