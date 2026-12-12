@@ -12,7 +12,7 @@ public readonly record struct CpuSnapshot(byte A, byte X, byte Y, byte SP, ushor
 /// <summary>
 /// The IDE's handle on the emulated Hopper 6502 SBC (v2 or v3): the one place the app touches
 /// the board (<see cref="HopperSbcV2"/>, <see cref="HopperSbcV3"/>), so changes to the emulator's API
-/// stay here. Runs the board on its own thread at its clock (throttled to real time) or at full speed, stops at breakpoints and at the end
+/// stay here. Runs the board at its clock (throttled to real time) or at full speed, on its own thread or (in the browser) from the UI's timer through <see cref="Advance"/>; stops at breakpoints and at the end
 /// of source-level steps, passes serial bytes both ways, and lets the UI read registers and
 /// memory. UI-free: the app polls <see cref="Running"/>, <see cref="StopCount"/> and
 /// <see cref="TakeOutput"/> from a timer.
@@ -22,7 +22,7 @@ public sealed class EmulatorSession : IDisposable
     private readonly HopperBoard board;
     private int cardSectorsWrittenAtLoad;
     private readonly object gate = new();
-    private readonly Thread thread;
+    private readonly Thread? thread;
     private readonly AutoResetEvent wake = new(false);
     private readonly HashSet<ushort> breakpoints = new();
     private readonly Stopwatch clock = new();
@@ -43,14 +43,18 @@ public sealed class EmulatorSession : IDisposable
     /// (14 MHz when 0) with a blank 32 MB card and the FAST jumper fitted or open; or v3 (3.3 V,
     /// 6 MHz) with an erased flash.
     /// </summary>
-    public EmulatorSession(BoardModel model = BoardModel.V2, long clockHz = 0, bool fastJumper = true)
+    /// <param name="ownThread">True: it runs on a thread of its own; false: the caller drives it with <see cref="Advance"/>.</param>
+    public EmulatorSession(BoardModel model = BoardModel.V2, long clockHz = 0, bool fastJumper = true, bool ownThread = true)
     {
         board = model == BoardModel.V3
             ? new HopperSbcV3(clockHz > 0 ? clockHz : HopperSbcV3.ClockHzRated)
             : new HopperSbcV2(clockHz > 0 ? clockHz : HopperSbcV2.FastClockHz, fastJumper: fastJumper);
         board.BufferOutput = true;
-        thread = new Thread(Loop) { IsBackground = true, Name = "Hopper 6502 emulator" };
-        thread.Start();
+        if (ownThread)
+        {
+            thread = new Thread(Loop) { IsBackground = true, Name = "Hopper 6502 emulator" };
+            thread.Start();
+        }
         clock.Start();
     }
 
@@ -121,7 +125,7 @@ public sealed class EmulatorSession : IDisposable
     private static void MakeFolderFor(string path)
     {
         string? folder = Path.GetDirectoryName(Path.GetFullPath(path));
-        if (!string.IsNullOrEmpty(folder)) Directory.CreateDirectory(folder);
+        if (!string.IsNullOrEmpty(folder)) HostFiles.Current.CreateFolder(folder);
     }
 
     /// <summary>
@@ -163,7 +167,7 @@ public sealed class EmulatorSession : IDisposable
         lock (gate)
         {
             if (board is not HopperSbcV3 v3) return;
-            if (File.Exists(path)) v3.LoadFlash(path);
+            if (HostFiles.Current.FileExists(path)) v3.Flash.Load(HostFiles.Current.ReadBytes(path));
             flashChangesAtLoad = v3.Flash.Changes;
         }
     }
@@ -177,9 +181,9 @@ public sealed class EmulatorSession : IDisposable
         lock (gate)
         {
             if (board is not HopperSbcV3 v3) return false;
-            if (v3.Flash.Changes == flashChangesAtLoad && File.Exists(path)) return false;
+            if (v3.Flash.Changes == flashChangesAtLoad && HostFiles.Current.FileExists(path)) return false;
             MakeFolderFor(path);
-            v3.SaveFlash(path);
+            HostFiles.Current.WriteBytes(path, v3.Flash.Data);
             flashChangesAtLoad = v3.Flash.Changes;
             return true;
         }
@@ -203,7 +207,7 @@ public sealed class EmulatorSession : IDisposable
         lock (gate)
         {
             if (board is not HopperSbcV2 v2) return;
-            if (File.Exists(path)) v2.LoadCard(path);
+            if (HostFiles.Current.FileExists(path)) v2.Card.Load(HostFiles.Current.ReadBytes(path));
             cardSectorsWrittenAtLoad = v2.Card.SectorsWritten;
         }
     }
@@ -217,9 +221,9 @@ public sealed class EmulatorSession : IDisposable
         lock (gate)
         {
             if (board is not HopperSbcV2 v2) return false;
-            if (v2.Card.SectorsWritten == cardSectorsWrittenAtLoad && File.Exists(path)) return false;
+            if (v2.Card.SectorsWritten == cardSectorsWrittenAtLoad && HostFiles.Current.FileExists(path)) return false;
             MakeFolderFor(path);
-            v2.SaveCard(path);
+            HostFiles.Current.WriteBytes(path, v2.Card.Image);
             cardSectorsWrittenAtLoad = v2.Card.SectorsWritten;
             return true;
         }
@@ -262,8 +266,7 @@ public sealed class EmulatorSession : IDisposable
     public static void CreateCardImage(string path, int sectors = 65536)
     {
         MakeFolderFor(path);
-        using var file = new FileStream(path, FileMode.Create, FileAccess.Write);
-        file.SetLength((long)sectors * CompactFlash.SectorSize);
+        HostFiles.Current.WriteBytes(path, new byte[(long)sectors * CompactFlash.SectorSize]);
     }
 
     /// <summary>Presses the reset button: CPU, serial port and VIA (and the card) reset; RAM, ROM and the disk are kept.</summary>
@@ -410,6 +413,15 @@ public sealed class EmulatorSession : IDisposable
     public void Pause()
     {
         if (!running) return;
+        if (thread == null)
+        {
+            lock (gate)
+            {
+                pauseRequested = false;
+                if (running) Stopped(StopReason.BreakAll);
+            }
+            return;
+        }
         BreakAll();
         var wait = Stopwatch.StartNew();
         while (running && wait.ElapsedMilliseconds < 1000) Thread.Sleep(1);
@@ -452,37 +464,57 @@ public sealed class EmulatorSession : IDisposable
                 wake.WaitOne(50);
                 continue;
             }
-            double ahead;
-            lock (gate)
+            if (RunSlice() > 0.002) Thread.Sleep(1);
+        }
+    }
+
+    /// <summary>
+    /// Runs one slice of the machine (a Break All asked for stops it instead). Returns how far
+    /// the emulated time is ahead of real time, in seconds (0 at full speed or once it has stopped).
+    /// </summary>
+    private double RunSlice()
+    {
+        lock (gate)
+        {
+            if (!running) return 0;
+            if (pauseRequested)
             {
-                if (!running) continue;
-                if (pauseRequested)
-                {
-                    pauseRequested = false;
-                    Stopped(StopReason.BreakAll);
-                    continue;
-                }
-                long slice = fullSpeed ? 200_000 : 8_000;
-                var reason = step != null ? RunStepping(slice) : profiler != null ? RunProfiling(slice) : RunFree(slice);
-                if (reason != StopReason.None)
-                {
-                    Stopped(reason);
-                    continue;
-                }
-                double now = clock.Elapsed.TotalSeconds;
-                UpdateRate(now);
-                if (fullSpeed)
-                {
-                    ahead = 0;
-                }
-                else
-                {
-                    double due = (board.Cpu.Cycles - baseCycles) / (double)board.ClockHz;
-                    ahead = due - (now - baseSeconds);
-                    if (ahead < -0.1) ResetThrottle(); // far behind (a slow host or a debugger): don't race to catch up
-                }
+                pauseRequested = false;
+                Stopped(StopReason.BreakAll);
+                return 0;
             }
-            if (ahead > 0.002) Thread.Sleep(1);
+            long slice = fullSpeed ? 200_000 : 8_000;
+            var reason = step != null ? RunStepping(slice) : profiler != null ? RunProfiling(slice) : RunFree(slice);
+            if (reason != StopReason.None)
+            {
+                Stopped(reason);
+                return 0;
+            }
+            double now = clock.Elapsed.TotalSeconds;
+            UpdateRate(now);
+            if (fullSpeed) return 0;
+            double due = (board.Cpu.Cycles - baseCycles) / (double)board.ClockHz;
+            double ahead = due - (now - baseSeconds);
+            if (ahead < -0.1) ResetThrottle(); // far behind (a slow host or a debugger): don't race to catch up
+            return ahead;
+        }
+    }
+
+    /// <summary>True when the machine runs on its own thread; false when the UI drives it with <see cref="Advance"/>.</summary>
+    public bool OwnThread => thread != null;
+
+    /// <summary>
+    /// Runs the machine on the caller's thread for as much emulated time as real time has passed
+    /// (at full speed, as much as fits), for at most <paramref name="budget"/> of real time: how the
+    /// browser, which has one thread, drives it from the UI's timer. Nothing when it runs on its own thread.
+    /// </summary>
+    public void Advance(TimeSpan budget)
+    {
+        if (thread != null || disposed) return;
+        var spent = Stopwatch.StartNew();
+        while (running && spent.Elapsed < budget)
+        {
+            if (RunSlice() > 0) break;     // caught up with real time
         }
     }
 
@@ -613,7 +645,7 @@ public sealed class EmulatorSession : IDisposable
         disposed = true;
         running = false;
         wake.Set();
-        thread.Join(1000);
+        thread?.Join(1000);
         wake.Dispose();
     }
 }

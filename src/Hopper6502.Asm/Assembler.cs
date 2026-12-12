@@ -33,6 +33,13 @@ public sealed class AssemblerOptions
     /// unsaved editor contents. Defaults to reading the disk.
     /// </summary>
     public Func<string, string?>? ReadFile { get; set; }
+
+    /// <summary>
+    /// Returns the files and folders in a folder (full paths), or null if it is not a folder: how
+    /// a <c>uses</c> path's letter case is matched to the files'. The IDE passes its own store
+    /// (the browser keeps no disk). Defaults to the disk.
+    /// </summary>
+    public Func<string, IEnumerable<string>?>? ListFolder { get; set; }
 }
 
 /// <summary>Assembles Hopper Assembly into 65C02 machine code.</summary>

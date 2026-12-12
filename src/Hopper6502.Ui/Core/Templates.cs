@@ -20,9 +20,9 @@ public static class Templates
     {
         if (!IsValidName(name)) throw new ArgumentException($"'{name}' is not a program name (a letter, then letters and digits).");
         string full = Path.GetFullPath(folder);
-        Directory.CreateDirectory(full);
+        HostFiles.Current.CreateFolder(full);
         string program = Path.Combine(full, name + ".asm");
-        if (File.Exists(program)) throw new IOException($"{program} is there already.");
+        if (HostFiles.Current.FileExists(program)) throw new IOException($"{program} is there already.");
 
         var copied = new List<string>();
         string? system = FindSystemAbove(full);
@@ -30,23 +30,23 @@ public static class Templates
         {
             string sourceApplets = Path.GetFullPath(appletsSource);
             string sourceInterface = Path.Combine(Path.GetDirectoryName(sourceApplets)!, "Interface");
-            if (!Directory.Exists(Path.Combine(sourceApplets, "System")) || !Directory.Exists(sourceInterface))
+            if (!HostFiles.Current.FolderExists(Path.Combine(sourceApplets, "System")) || !HostFiles.Current.FolderExists(sourceInterface))
                 throw new DirectoryNotFoundException($"The System units were not found in {sourceApplets}.");
             system = Path.Combine(full, "Applets", "System");
-            if (!Directory.Exists(system))
+            if (!HostFiles.Current.FolderExists(system))
             {
                 CopyFolder(Path.Combine(sourceApplets, "System"), system);
                 copied.Add(system);
             }
             string iface = Path.Combine(full, "Interface");
-            if (!Directory.Exists(iface))
+            if (!HostFiles.Current.FolderExists(iface))
             {
                 CopyFolder(sourceInterface, iface);
                 copied.Add(iface);
             }
         }
         string uses = Path.GetRelativePath(full, system).Replace('\\', '/');
-        File.WriteAllText(program, AppletSource(name, uses));
+        HostFiles.Current.WriteText(program, AppletSource(name, uses));
         return (program, copied);
     }
 
@@ -55,10 +55,10 @@ public static class Templates
     {
         if (!IsValidName(name)) throw new ArgumentException($"'{name}' is not a program name (a letter, then letters and digits).");
         string full = Path.GetFullPath(folder);
-        Directory.CreateDirectory(full);
+        HostFiles.Current.CreateFolder(full);
         string program = Path.Combine(full, name + ".asm");
-        if (File.Exists(program)) throw new IOException($"{program} is there already.");
-        File.WriteAllText(program, RomSource(name));
+        if (HostFiles.Current.FileExists(program)) throw new IOException($"{program} is there already.");
+        HostFiles.Current.WriteText(program, RomSource(name));
         return program;
     }
 
@@ -68,18 +68,19 @@ public static class Templates
         for (var dir = new DirectoryInfo(folder); dir != null; dir = dir.Parent)
         {
             string system = Path.Combine(dir.FullName, "System");
-            if (File.Exists(Path.Combine(system, "Definitions.asm")) && string.Equals(dir.Name, "Applets", StringComparison.OrdinalIgnoreCase))
+            if (HostFiles.Current.FileExists(Path.Combine(system, "Definitions.asm")) && string.Equals(dir.Name, "Applets", StringComparison.OrdinalIgnoreCase))
                 return system;
             string below = Path.Combine(dir.FullName, "Applets", "System");
-            if (File.Exists(Path.Combine(below, "Definitions.asm")) && dir.FullName == folder) return below;
+            if (HostFiles.Current.FileExists(Path.Combine(below, "Definitions.asm")) && dir.FullName == folder) return below;
         }
         return null;
     }
 
     private static void CopyFolder(string from, string to)
     {
-        Directory.CreateDirectory(to);
-        foreach (string file in Directory.GetFiles(from)) File.Copy(file, Path.Combine(to, Path.GetFileName(file)));
+        HostFiles.Current.CreateFolder(to);
+        foreach (string file in HostFiles.Current.Entries(from).Where(HostFiles.Current.FileExists).ToList())
+            HostFiles.Current.WriteBytes(Path.Combine(to, Path.GetFileName(file)), HostFiles.Current.ReadBytes(file));
     }
 
     public static string AppletSource(string name, string systemFolder) => $$"""

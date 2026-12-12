@@ -33,7 +33,7 @@ public sealed class ProfileItem : INotifyPropertyChanged
 }
 
 /// <summary>Debug → Profile: cycles per method while the board runs, in a table sorted by a click on a heading.</summary>
-public sealed class ProfileWindow : Window
+public sealed class ProfileView : HostedView
 {
     private readonly Func<List<ProfileRow>> rows;
     private readonly Action reset;
@@ -46,17 +46,13 @@ public sealed class ProfileWindow : Window
 
     /// <param name="rows">The profile now.</param>
     /// <param name="reset">Starts the profile again from zero.</param>
-    public ProfileWindow(Func<List<ProfileRow>> rows, Action reset)
+    public ProfileView(Func<List<ProfileRow>> rows, Action reset)
     {
         this.rows = rows;
         this.reset = reset;
         Title = "Profile";
-        Width = 720;
-        Height = 520;
-        MinWidth = 420;
-        MinHeight = 300;
-        WindowStartupLocation = WindowStartupLocation.CenterOwner;
-        ShowInTaskbar = false;
+        OpenSize = new Size(720, 520);
+        MinimumSize = new Size(420, 300);
 
         view = new DataGridCollectionView(items);
         view.SortDescriptions.Add(DataGridSortDescription.FromPath(nameof(ProfileItem.Cycles), ListSortDirection.Descending));
@@ -68,7 +64,7 @@ public sealed class ProfileWindow : Window
             CanUserResizeColumns = true,
             GridLinesVisibility = DataGridGridLinesVisibility.Horizontal,
             HeadersVisibility = DataGridHeadersVisibility.Column,
-            FontFamily = new Avalonia.Media.FontFamily("Cascadia Mono, Consolas, DejaVu Sans Mono, Menlo, monospace"),
+            FontFamily = Fonts.Code,
             FontSize = 12,
         };
         grid.Bind(DataGrid.RowBackgroundProperty, grid.GetResourceObservable("Win7ViewBack"));
@@ -93,7 +89,7 @@ public sealed class ProfileWindow : Window
             Children =
             {
                 Make("Reset", (_, _) => { reset(); byMethod.Clear(); items.Clear(); Refresh(); }),
-                Make("Copy", async (_, _) => { if (Clipboard != null) await Clipboard.SetTextAsync(Profiler.ToText(last)); }),
+                Make("Copy", async (_, _) => { if (TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard) await clipboard.SetTextAsync(Profiler.ToText(last)); }),
                 Make("Close", (_, _) => Close()),
             },
         };
@@ -108,9 +104,15 @@ public sealed class ProfileWindow : Window
         Content = panel;
 
         timer = new DispatcherTimer(TimeSpan.FromMilliseconds(500), DispatcherPriority.Background, (_, _) => Refresh());
-        Opened += (_, _) => { Refresh(); timer.Start(); };
-        Closed += (_, _) => timer.Stop();
     }
+
+    protected override void Opened()
+    {
+        Refresh();
+        timer.Start();
+    }
+
+    protected override void Closing() => timer.Stop();
 
     internal DataGrid Grid { get; }
 

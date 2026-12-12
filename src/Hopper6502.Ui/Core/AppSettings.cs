@@ -138,17 +138,9 @@ public sealed class AppSettings
     public Dictionary<string, List<int>> Breakpoints { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>The folder of the settings, the disk images and other per-user files.</summary>
-    public static string Folder
-    {
-        get
-        {
-            string folder = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
-            if (string.IsNullOrEmpty(folder)) folder = AppContext.BaseDirectory;
-            return Path.Combine(folder, "Hopper6502");
-        }
-    }
+    public static string Folder => HostFiles.Current.SettingsFolder;
 
-    /// <summary>%AppData%\Hopper6502\Settings.json.</summary>
+    /// <summary>%AppData%\Hopper6502\Settings.json on Windows.</summary>
     public static string DefaultPath => Path.Combine(Folder, "Settings.json");
 
     /// <summary>Puts a file at the top of the recent list.</summary>

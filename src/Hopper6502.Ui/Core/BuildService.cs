@@ -71,6 +71,7 @@ public static partial class BuildService
         Assembler.Assemble(programPath, new AssemblerOptions
         {
             ReadFile = textOf,
+            ListFolder = HostFiles.ListFolder,
             Defines = new List<string>(defines ?? AssemblerOptions.HopperSbcV2Defines),
         });
 
@@ -82,17 +83,17 @@ public static partial class BuildService
         string stem = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(programPath)) ?? ".", Path.GetFileNameWithoutExtension(programPath));
         if (hex)
         {
-            File.WriteAllText(stem + ".hex", result.ToIntelHex());
+            HostFiles.Current.WriteText(stem + ".hex", result.ToIntelHex());
             written.Add(stem + ".hex");
         }
         if (bin)
         {
-            File.WriteAllBytes(stem + ".bin", result.Image);
+            HostFiles.Current.WriteBytes(stem + ".bin", result.Image);
             written.Add(stem + ".bin");
         }
         if (lst)
         {
-            File.WriteAllText(stem + ".lst", result.ToListing().Replace("\n", Environment.NewLine));
+            HostFiles.Current.WriteText(stem + ".lst", result.ToListing().Replace("\n", Environment.NewLine));
             written.Add(stem + ".lst");
         }
         return written;
@@ -128,21 +129,21 @@ public static partial class BuildService
     public static string? ResolveIgnoringCase(string path)
     {
         string full = Path.GetFullPath(path);
-        if (File.Exists(full)) return full;
+        if (HostFiles.Current.FileExists(full)) return full;
         string? root = Path.GetPathRoot(full);
         if (root == null) return null;
         string current = root;
         foreach (string part in full[root.Length..].Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries))
         {
             string next = Path.Combine(current, part);
-            if (Directory.Exists(next) || File.Exists(next)) { current = next; continue; }
-            if (!Directory.Exists(current)) return null;
-            string? match = Directory.EnumerateFileSystemEntries(current)
+            if (HostFiles.Current.FolderExists(next) || HostFiles.Current.FileExists(next)) { current = next; continue; }
+            if (!HostFiles.Current.FolderExists(current)) return null;
+            string? match = HostFiles.Current.Entries(current)
                 .FirstOrDefault(e => string.Equals(Path.GetFileName(e), part, StringComparison.OrdinalIgnoreCase));
             if (match == null) return null;
             current = match;
         }
-        return File.Exists(current) ? current : null;
+        return HostFiles.Current.FileExists(current) ? current : null;
     }
 
     /// <summary>The <c>uses</c> paths in a source, in order.</summary>

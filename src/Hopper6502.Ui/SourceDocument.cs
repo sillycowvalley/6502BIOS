@@ -37,7 +37,7 @@ internal sealed class SourceDocument
     public string SavedText { get; set; } = "";
 
     /// <summary>Watches the file for saves by another editor.</summary>
-    public FileSystemWatcher? Watcher { get; set; }
+    public IDisposable? Watcher { get; set; }
 
     /// <summary>Set by the watcher (on its thread); the window's timer reloads.</summary>
     public volatile bool ReloadPending;

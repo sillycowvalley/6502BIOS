@@ -1,19 +1,16 @@
-<Window xmlns="https://github.com/avaloniaui"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:local="using:Hopper6502"
-        x:Class="Hopper6502.MainWindow"
-        x:DataType="local:MainWindow"
-        Title="Hopper 6502 IDE"
-        Icon="/Assets/hopper.ico"
-        Width="1440" Height="900" MinWidth="1150" MinHeight="680">
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:Hopper6502"
+             x:Class="Hopper6502.MainView"
+             x:DataType="local:MainView">
 
-  <Window.Styles>
+  <UserControl.Styles>
     <Style Selector="TextBlock.code">
-      <Setter Property="FontFamily" Value="Cascadia Mono, Consolas, DejaVu Sans Mono, Menlo, monospace" />
+      <Setter Property="FontFamily" Value="{DynamicResource HopperCodeFont}" />
       <Setter Property="FontSize" Value="12" />
     </Style>
     <Style Selector="ListBox.code">
-      <Setter Property="FontFamily" Value="Cascadia Mono, Consolas, DejaVu Sans Mono, Menlo, monospace" />
+      <Setter Property="FontFamily" Value="{DynamicResource HopperCodeFont}" />
       <Setter Property="FontSize" Value="12" />
     </Style>
     <Style Selector="ListBox.compact ListBoxItem">
@@ -28,12 +25,12 @@
     <Style Selector="TextBlock.warning">
       <Setter Property="Foreground" Value="{DynamicResource Win7Warning}" />
     </Style>
-  </Window.Styles>
+  </UserControl.Styles>
 
   <DockPanel>
     <!-- Menu bar -->
     <Menu DockPanel.Dock="Top">
-      <MenuItem Header="_File">
+      <MenuItem Name="FileMenu" Header="_File">
         <MenuItem Header="_New" InputGesture="Ctrl+N" Click="OnNew" />
         <MenuItem Header="New _Applet…" Click="OnNewApplet" ToolTip.Tip="A small BIOS applet that builds and runs as it is, in a folder you choose" />
         <MenuItem Header="New RO_M Program…" Click="OnNewRomProgram" ToolTip.Tip="A small ROM program (no BIOS) that builds and runs as it is" />
@@ -46,8 +43,8 @@
         <MenuItem Header="_Close" InputGesture="Ctrl+F4" Click="OnCloseTab" />
         <Separator />
         <MenuItem Name="RecentMenu" Header="Recent _Files" />
-        <Separator />
-        <MenuItem Header="E_xit" InputGesture="Alt+F4" Click="OnExit" />
+        <Separator Name="ExitSeparator" />
+        <MenuItem Name="ExitMenu" Header="E_xit" InputGesture="Alt+F4" Click="OnExit" />
       </MenuItem>
       <MenuItem Header="_Edit">
         <MenuItem Header="_Undo" InputGesture="Ctrl+Z" Click="OnUndo" />
@@ -157,11 +154,11 @@
                   ToolTip.Tip="The file the v3 board's flash (its BIOS and its files) is kept in between runs" />
         <MenuItem Header="Erase v3 Flash _Disk…" Click="OnEraseFlash"
                   ToolTip.Tip="Removes the v3 board's files: the emulated flash (Flash.bin) starts again erased" />
-        <Separator />
+        <Separator Name="RealBoardSeparator" />
         <MenuItem Name="RealBoardMenu" Header="Real Board _Console" ToggleType="CheckBox" Click="OnRealBoard"
                   ToolTip.Tip="The console area talks to the real board through a COM port: send and receive files (XMODEM), send programs, flash a new BIOS. Untick it, or start the emulator, for the emulator's console" />
-        <Separator />
-        <MenuItem Header="Open Settings _Folder" Click="OnOpenSettingsFolder" />
+        <Separator Name="SettingsFolderSeparator" />
+        <MenuItem Name="SettingsFolderMenu" Header="Open Settings _Folder" Click="OnOpenSettingsFolder" />
       </MenuItem>
       <MenuItem Header="_Help">
         <MenuItem Header="_Quick Reference" InputGesture="F1" Click="OnQuickReference"
@@ -290,4 +287,4 @@
       </Grid>
     </Grid>
   </DockPanel>
-</Window>
+</UserControl>

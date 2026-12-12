@@ -41,13 +41,14 @@ The tests run headless in Test Explorer (**Test → Run All Tests**).
 
 | Folder | Contents |
 |--------|----------|
-| `src/Hopper6502` | The IDE (Avalonia, Windows 7 look) |
+| `src/Hopper6502` | The IDE on Windows: its window, Windows' file dialogs, the COM port |
+| `src/Hopper6502.Ui` | The IDE's screens (Avalonia, Windows 7 look) and their UI-free core; what differs by platform is behind `IHopperPlatform` |
 | `src/Hopper6502.Asm` | The Hopper Assembly assembler |
 | `src/Hopper6502.Emu` | The emulator: 65C02, 65C22 VIA, 16550 UART, CompactFlash, the v2 and v3 boards |
 | `tests/` | xUnit tests for each project; `tests/TestData` holds a test applet and the v2 CompactFlash test ROM |
 | `BIOS/`, `Applets/`, `Interface/` | The BIOS, the applets, and the contract between them |
 | `Docs/` | The [BIOS](Docs/README.md): API, memory map, shell, hardware, and the [assembler language](Docs/Assembler.md) |
-| `art/` | The icon, as hand-written SVG: `hopper-icon.svg` (large sizes), `hopper-small.svg` (24-48 px), `hopper-16.svg` (hand-placed 16 x 16); the app's `hopper.ico` and `hopper.png` are in `src/Hopper6502/Assets` |
+| `art/` | The icon, as hand-written SVG: `hopper-icon.svg` (large sizes), `hopper-small.svg` (24-48 px), `hopper-16.svg` (hand-placed 16 x 16); the app's `hopper.ico` and `hopper.png` are in `src/Hopper6502.Ui/Assets` |
 
 ## Licence
 

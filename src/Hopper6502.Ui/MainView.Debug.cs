@@ -2,14 +2,13 @@ using System.Globalization;
 using System.Text;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
-using Avalonia.Platform.Storage;
 using Hopper6502.Asm;
 using Hopper6502.Emu;
 
 namespace Hopper6502;
 
 /// <summary>Building, the emulated board, the debugger and its panes, and the console.</summary>
-public partial class MainWindow
+public partial class MainView
 {
     /// <summary>
     /// Where debugging stands, as in Visual Studio: not started; running under the debugger;
@@ -81,7 +80,7 @@ public partial class MainWindow
             {
                 IsReadOnly = true,
                 ShowLineNumbers = false,
-                FontFamily = new Avalonia.Media.FontFamily("Cascadia Mono, Consolas, DejaVu Sans Mono, Menlo, monospace"),
+                FontFamily = Fonts.Code,
                 FontSize = 13,
                 HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
                 VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
@@ -285,8 +284,8 @@ public partial class MainWindow
             rom = bios;
         }
 
-        var board = v3 ? new EmulatorSession(BoardModel.V3)
-            : new EmulatorSession(BoardModel.V2, clockHz: Settings.V2ClockHz, fastJumper: Settings.V2FastJumperFitted);
+        var board = v3 ? new EmulatorSession(BoardModel.V3, ownThread: Platform.EmulatorThread)
+            : new EmulatorSession(BoardModel.V2, clockHz: Settings.V2ClockHz, fastJumper: Settings.V2FastJumperFitted, ownThread: Platform.EmulatorThread);
         try
         {
             if (v3) board.LoadFlash(Settings.FlashFile);                    // first: the BIOS goes over its part
@@ -388,7 +387,7 @@ public partial class MainWindow
     {
         var files = biosCache?.Build?.Files ?? new List<string> { path };
         if (!files.Contains(path, StringComparer.OrdinalIgnoreCase)) files = files.Append(path).ToList();
-        return files.Where(File.Exists).Select(File.GetLastWriteTimeUtc).DefaultIfEmpty().Max();
+        return files.Where(HostFiles.Current.FileExists).Select(HostFiles.Current.LastWriteUtc).DefaultIfEmpty().Max();
     }
 
     private bool BiosFilesOpenAndChanged() =>
@@ -583,7 +582,7 @@ public partial class MainWindow
     private void SetCurrentLine(LineKey? line, bool bringIntoView = false)
     {
         currentLine = line;
-        if (line is { } l && bringIntoView && File.Exists(l.Path))
+        if (line is { } l && bringIntoView && HostFiles.Current.FileExists(l.Path))
         {
             var doc = OpenFile(l.Path);
             if (doc != null) Dispatcher(() => GoToLine(doc.Editor, l.Line, 1));
@@ -703,7 +702,7 @@ public partial class MainWindow
 
     // ---- The profiler ----
 
-    private ProfileWindow? profileWindow;
+    private ProfileView? profileWindow;
     private List<ProfileRow> frozenProfile = new();
 
     /// <summary>True while Debug → Profile is ticked.</summary>
@@ -720,9 +719,9 @@ public partial class MainWindow
             StartProfiler();
             if (profileWindow == null)
             {
-                profileWindow = new ProfileWindow(CurrentProfile, () => { session?.ResetProfile(); frozenProfile.Clear(); });
-                profileWindow.Closed += (_, _) => profileWindow = null;
-                profileWindow.Show(this);
+                profileWindow = new ProfileView(CurrentProfile, () => { session?.ResetProfile(); frozenProfile.Clear(); });
+                profileWindow.Closed += () => profileWindow = null;
+                Platform.Windows.Show(profileWindow);
             }
             if (session == null) Report("Profiling: the cycles are counted when the program runs (F5 or Ctrl+F5).");
         }
@@ -743,7 +742,7 @@ public partial class MainWindow
     private List<ProfileRow> CurrentProfile() => session?.Profiler != null ? session.ProfileRows() : frozenProfile;
 
     /// <summary>The Profile window, for tests.</summary>
-    internal ProfileWindow? ProfileWindowForTest => profileWindow;
+    internal ProfileView? ProfileWindowForTest => profileWindow;
 
     // ---- Run mode, speed and the board's buttons ----
 
@@ -808,7 +807,7 @@ public partial class MainWindow
         string jumper = model == BoardModel.V2 && clock < HopperSbcV2.FastClockHz ? (fast ? ", FAST fitted" : ", FAST open") : "";
         BoardModelText.Text = $"{HopperBoard.NameOf(model)}, {clock / 1_000_000} MHz{jumper}";
         if (!RealBoard.IsVisible) ConsoleGroup.Header = $"Console (the board's serial port, {HopperSbcV2.BaudRate} baud)";
-        Title = TitleFor(ActiveDocument);
+        SetTitle(TitleFor(ActiveDocument));
     }
 
     private void OnFullSpeed(object? sender, RoutedEventArgs e)
@@ -844,17 +843,10 @@ public partial class MainWindow
 
     private async void OnChooseBios(object? sender, RoutedEventArgs e)
     {
-        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        string? chosen = await PickOne(new FilePick("The BIOS that runs applets")
         {
-            Title = "The BIOS that runs applets",
-            AllowMultiple = false,
-            FileTypeFilter = new[]
-            {
-                new FilePickerFileType("BIOS (Hopper Assembly or Intel HEX)") { Patterns = new[] { "*.asm", "*.hex" } },
-                AllFiles,
-            },
+            Kinds = new[] { ("BIOS (Hopper Assembly or Intel HEX)", new[] { "*.asm", "*.hex" }), FilePick.AllFiles },
         });
-        string? chosen = files.Count > 0 ? files[0].TryGetLocalPath() : null;
         if (chosen == null) return;
         Settings.BiosPath = chosen;
         biosCache = null;
@@ -882,7 +874,7 @@ public partial class MainWindow
             return;
         }
         Settings.AppletArguments.TryGetValue(program, out string? current);
-        string? answer = await InputDialog.Ask(this, "Applet Arguments",
+        string? answer = await InputDialog.Ask("Applet Arguments",
             $"Typed after the name when {Path.GetFileName(program)} runs (for example hello for vm hello):", current ?? "");
         if (answer == null) return;
         if (string.IsNullOrWhiteSpace(answer)) Settings.AppletArguments.Remove(program);
@@ -895,12 +887,12 @@ public partial class MainWindow
     private void OnBoardFiles(object? sender, RoutedEventArgs e) => OpenBoardFiles();
 
     /// <summary>Tools → Board Files: the v2 board's CompactFlash card, or the v3 board's flash.</summary>
-    internal BoardFilesWindow OpenBoardFiles()
+    internal BoardFilesView OpenBoardFiles()
     {
         var window = Settings.Board == BoardModel.V3
-            ? new BoardFilesWindow(CurrentFlash, path => CopyFileToBoard(path), CurrentFlash, "flash")
-            : new BoardFilesWindow(() => CurrentCard(BoardFileSystem.CardMetadataSectors), path => CopyFileToBoard(path), () => CurrentCard(int.MaxValue), "card");
-        window.Show(this);
+            ? new BoardFilesView(CurrentFlash, path => CopyFileToBoard(path), CurrentFlash, "flash")
+            : new BoardFilesView(() => CurrentCard(BoardFileSystem.CardMetadataSectors), path => CopyFileToBoard(path), () => CurrentCard(int.MaxValue), "card");
+        Platform.Windows.Show(window);
         return window;
     }
 
@@ -913,11 +905,8 @@ public partial class MainWindow
         if (session != null && session.HasCard) return session.CardSnapshot(sectors);
         try
         {
-            if (!File.Exists(Settings.CardFile)) return null;
-            using var file = new FileStream(Settings.CardFile, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-            var bytes = new byte[(int)Math.Min(file.Length, (long)sectors * CompactFlash.SectorSize)];
-            file.ReadExactly(bytes);
-            return bytes;
+            if (!HostFiles.Current.FileExists(Settings.CardFile)) return null;
+            return HostFiles.Current.ReadBytes(Settings.CardFile, (int)Math.Min(int.MaxValue, (long)sectors * CompactFlash.SectorSize));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -931,8 +920,8 @@ public partial class MainWindow
         if (session != null && session.HasFlash) return session.FlashSnapshot();
         try
         {
-            if (!File.Exists(Settings.FlashFile)) return null;
-            var bytes = File.ReadAllBytes(Settings.FlashFile);
+            if (!HostFiles.Current.FileExists(Settings.FlashFile)) return null;
+            var bytes = HostFiles.Current.ReadBytes(Settings.FlashFile);
             return bytes.Length == Sst39Flash.Size ? bytes : null;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -976,7 +965,7 @@ public partial class MainWindow
 
     private async void OnEraseFlash(object? sender, RoutedEventArgs e)
     {
-        if (await SaveChangesDialog.Ask(this, "", discardOnly: true, question:
+        if (await SaveChangesDialog.Ask("", discardOnly: true, question:
                 "Erase the emulated v3 flash disk? Every file on it is lost.") != SaveChangesAnswer.DontSave)
             return;
         if (session != null && session.HasFlash)
@@ -986,7 +975,7 @@ public partial class MainWindow
         }
         try
         {
-            if (File.Exists(Settings.FlashFile)) File.Delete(Settings.FlashFile);
+            if (HostFiles.Current.FileExists(Settings.FlashFile)) HostFiles.Current.Delete(Settings.FlashFile);
             Report($"The v3 flash ({Settings.FlashFile}) was erased: the next run formats it.");
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -997,29 +986,27 @@ public partial class MainWindow
 
     private async void OnChooseCard(object? sender, RoutedEventArgs e)
     {
-        var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        string? chosen = await Platform.PickToSaveAsync(Top, new FilePick("The file the emulated CompactFlash card is kept in")
         {
-            Title = "The file the emulated CompactFlash card is kept in",
-            SuggestedFileName = Path.GetFileName(Settings.CardFile),
+            SuggestedName = Path.GetFileName(Settings.CardFile),
+            StartFolder = Path.GetDirectoryName(Settings.CardFile),
             DefaultExtension = "img",
-            ShowOverwritePrompt = false,
-            FileTypeChoices = new[] { new FilePickerFileType("CompactFlash card image") { Patterns = new[] { "*.img" } } },
+            OverwritePrompt = false,
+            Kinds = new[] { ("CompactFlash card image", new[] { "*.img" }) },
         });
-        string? chosen = file?.TryGetLocalPath();
         if (chosen != null) UseCardImage(chosen);
     }
 
     private async void OnChooseFlash(object? sender, RoutedEventArgs e)
     {
-        var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        string? chosen = await Platform.PickToSaveAsync(Top, new FilePick("The file the emulated v3 flash (BIOS and files) is kept in")
         {
-            Title = "The file the emulated v3 flash (BIOS and files) is kept in",
-            SuggestedFileName = Path.GetFileName(Settings.FlashFile),
+            SuggestedName = Path.GetFileName(Settings.FlashFile),
+            StartFolder = Path.GetDirectoryName(Settings.FlashFile),
             DefaultExtension = "bin",
-            ShowOverwritePrompt = false,
-            FileTypeChoices = new[] { new FilePickerFileType("Flash image") { Patterns = new[] { "*.bin" } } },
+            OverwritePrompt = false,
+            Kinds = new[] { ("Flash image", new[] { "*.bin" }) },
         });
-        string? chosen = file?.TryGetLocalPath();
         if (chosen != null) UseFlashImage(chosen);
     }
 
@@ -1027,7 +1014,7 @@ public partial class MainWindow
     internal void UseFlashImage(string path)
     {
         Settings.FlashPath = path;
-        Report(File.Exists(path)
+        Report(HostFiles.Current.FileExists(path)
             ? $"The v3 flash image is {path}; it is used the next time a program starts on the v3 board."
             : $"The v3 flash image is {path}: a new, erased flash (made when the v3 board first stops).");
     }
@@ -1037,11 +1024,11 @@ public partial class MainWindow
     {
         try
         {
-            bool existed = File.Exists(path);
+            bool existed = HostFiles.Current.FileExists(path);
             if (!existed) EmulatorSession.CreateCardImage(path);
             Settings.CardPath = path;
             Report(existed
-                ? $"The CompactFlash card image is {path} ({new FileInfo(path).Length / (1024 * 1024)} MB); it is used the next time a program starts on the v2 board."
+                ? $"The CompactFlash card image is {path} ({HostFiles.Current.Length(path) / (1024 * 1024)} MB); it is used the next time a program starts on the v2 board."
                 : $"The CompactFlash card image is {path}: a new, blank 32 MB card.");
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -1052,7 +1039,7 @@ public partial class MainWindow
 
     private async void OnEraseCard(object? sender, RoutedEventArgs e)
     {
-        if (await SaveChangesDialog.Ask(this, "", discardOnly: true, question:
+        if (await SaveChangesDialog.Ask("", discardOnly: true, question:
                 "Erase the emulated CompactFlash card? Every sector is set to zero.") != SaveChangesAnswer.DontSave)
             return;
         if (session != null && session.HasCard)
@@ -1150,13 +1137,7 @@ public partial class MainWindow
 
     private async void OnCopyFileToBoard(object? sender, RoutedEventArgs e)
     {
-        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
-        {
-            Title = "Copy a file to the emulated board's disk",
-            AllowMultiple = false,
-            FileTypeFilter = new[] { AllFiles },
-        });
-        string? chosen = files.Count > 0 ? files[0].TryGetLocalPath() : null;
+        string? chosen = await PickOne(new FilePick("Copy a file to the emulated board's disk"));
         if (chosen != null) CopyFileToBoard(chosen);
     }
 
@@ -1171,7 +1152,7 @@ public partial class MainWindow
         byte[] bytes;
         try
         {
-            bytes = File.ReadAllBytes(hostPath);
+            bytes = HostFiles.Current.ReadBytes(hostPath);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

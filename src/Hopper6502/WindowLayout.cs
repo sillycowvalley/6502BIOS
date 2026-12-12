@@ -4,27 +4,6 @@ using Avalonia.Threading;
 
 namespace Hopper6502;
 
-/// <summary>The settings for this run: read once at start, written when the main window closes.</summary>
-internal static class SavedSettings
-{
-    private static AppSettings? current;
-
-    /// <summary>The settings in use (read from the user's file the first time).</summary>
-    public static AppSettings Current
-    {
-        get => current ??= Detached ? new AppSettings() : AppSettings.Load(AppSettings.DefaultPath);
-        set => current = value;
-    }
-
-    /// <summary>True in tests: settings are neither read from nor written to the user's file.</summary>
-    public static bool Detached { get; set; }
-
-    public static void Save()
-    {
-        if (!Detached) Current.Save(AppSettings.DefaultPath);
-    }
-}
-
 /// <summary>
 /// Puts a window back where it was and keeps track of its normal (not maximised) bounds, which
 /// Avalonia does not expose, so they can be saved when it closes.

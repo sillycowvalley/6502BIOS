@@ -10,6 +10,10 @@
 
   <Styles.Resources>
     <ResourceDictionary>
+    <!-- The fonts: Segoe UI for text and Consolas for code on Windows. The browser, which cannot
+         carry them, puts Selawik and Cascadia Mono in their place (its App.axaml). -->
+    <FontFamily x:Key="HopperUiFont">Segoe UI, Inter</FontFamily>
+    <FontFamily x:Key="HopperCodeFont">Cascadia Mono, Consolas, DejaVu Sans Mono, Menlo, monospace</FontFamily>
     <ResourceDictionary.ThemeDictionaries>
       <ResourceDictionary x:Key="Light">
         <LinearGradientBrush x:Key="Win7ButtonNormal" StartPoint="0%,0%" EndPoint="0%,100%">
@@ -178,7 +182,7 @@
   <!-- Windows and text -->
   <Style Selector="Window">
     <Setter Property="Background" Value="{DynamicResource Win7Window}" />
-    <Setter Property="FontFamily" Value="Segoe UI, Inter" />
+    <Setter Property="FontFamily" Value="{DynamicResource HopperUiFont}" />
     <Setter Property="FontSize" Value="12" />
     <Setter Property="Foreground" Value="{DynamicResource Win7Text}" />
   </Style>

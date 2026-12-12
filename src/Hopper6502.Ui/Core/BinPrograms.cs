@@ -21,7 +21,7 @@ public static class BinPrograms
         var sources = new List<string>();
         string? ls = RomImage.FindApplet(Path.Combine("Commands", "ls.asm"), startFolder);
         if (ls == null) return sources;
-        sources.AddRange(Directory.GetFiles(Path.GetDirectoryName(ls)!, "*.asm").OrderBy(p => p, StringComparer.Ordinal));
+        sources.AddRange(HostFiles.Current.Entries(Path.GetDirectoryName(ls)!).Where(p => p.EndsWith(".asm", StringComparison.OrdinalIgnoreCase) && HostFiles.Current.FileExists(p)).OrderBy(p => p, StringComparer.Ordinal));
         foreach (string tool in Tools)
         {
             if (RomImage.FindApplet(tool, startFolder) is { } path) sources.Add(path);

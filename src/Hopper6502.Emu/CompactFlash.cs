@@ -105,7 +105,10 @@ public sealed class CompactFlash
     }
 
     /// <summary>Loads a disk image (its length is rounded up to whole sectors).</summary>
-    public void Load(string path) => Image = Pad(File.ReadAllBytes(path));
+    public void Load(string path) => Load(File.ReadAllBytes(path));
+
+    /// <summary>Loads a disk image from its bytes (rounded up to whole sectors).</summary>
+    public void Load(byte[] bytes) => Image = Pad(bytes);
 
     /// <summary>Saves the disk image.</summary>
     public void Save(string path) => File.WriteAllBytes(path, Image);

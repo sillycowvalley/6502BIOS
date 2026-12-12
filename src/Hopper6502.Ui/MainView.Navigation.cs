@@ -11,7 +11,7 @@ namespace Hopper6502;
 /// the program in brackets while another file is shown; the word under the cursor is marked
 /// wherever it shows.
 /// </summary>
-public partial class MainWindow
+public partial class MainView
 {
     private readonly PlaceStack places = new();
 
@@ -101,7 +101,7 @@ public partial class MainWindow
     {
         SourceDocument? doc = place.File.StartsWith("untitled:", StringComparison.Ordinal)
             ? documents.FirstOrDefault(d => d.PlaceKey == place.File)
-            : File.Exists(place.File) ? OpenFile(place.File) : null;
+            : HostFiles.Current.FileExists(place.File) ? OpenFile(place.File) : null;
         if (doc == null)
         {
             places.Forget(place.File);

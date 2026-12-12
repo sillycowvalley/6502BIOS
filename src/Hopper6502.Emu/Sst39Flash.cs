@@ -53,9 +53,11 @@ public sealed class Sst39Flash
     public long Changes { get; private set; }
 
     /// <summary>Loads the array from an image file (shorter files leave the rest erased).</summary>
-    public void Load(string path)
+    public void Load(string path) => Load(File.ReadAllBytes(path));
+
+    /// <summary>Loads the array from an image's bytes (fewer leave the rest erased).</summary>
+    public void Load(byte[] bytes)
     {
-        byte[] bytes = File.ReadAllBytes(path);
         Array.Fill(array, (byte)0xFF);
         Array.Copy(bytes, array, Math.Min(bytes.Length, Size));
         Changes = 0;

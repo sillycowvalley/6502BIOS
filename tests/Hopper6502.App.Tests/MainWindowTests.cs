@@ -22,10 +22,10 @@ public class MainWindowTests
         }
     }
 
-    private static MainWindow Open(RunMode mode, params string[] files) => Open(mode, Hopper6502.Emu.BoardModel.V2, files);
+    private static MainView Open(RunMode mode, params string[] files) => Open(mode, Hopper6502.Emu.BoardModel.V2, files);
 
     /// <summary>Opens the window with fresh settings on a board (v2 is the IDE's default).</summary>
-    private static MainWindow Open(RunMode mode, Hopper6502.Emu.BoardModel board, params string[] files)
+    private static MainView Open(RunMode mode, Hopper6502.Emu.BoardModel board, params string[] files)
     {
         SavedSettings.Detached = true;
         SavedSettings.Current = new AppSettings
@@ -38,14 +38,15 @@ public class MainWindowTests
             FlashPath = Path.Combine(TestPaths.TempFolder(), "Flash.bin"),
             BiosPath = null,   // the IDE's default: the repository's BIOS for the board (v2: BIOS/BIOS.asm)
         };
-        var window = new MainWindow(files);
-        window.Show();
+        var host = new MainWindow(files);
+        host.Show();
+        var window = host.View;
         Pump(window, () => true);
         return window;
     }
 
     /// <summary>Runs the window's timer and the dispatcher until a condition holds.</summary>
-    private static void Pump(MainWindow window, Func<bool> done, int milliseconds = 30000)
+    private static void Pump(MainView window, Func<bool> done, int milliseconds = 30000)
     {
         var clock = Stopwatch.StartNew();
         do
@@ -61,7 +62,7 @@ public class MainWindowTests
             "\nMessages:\n" + string.Join("\n", window.Messages.Select(m => m.Text)));
     }
 
-    private static void Screenshot(MainWindow window, string name)
+    private static void Screenshot(MainView window, string name)
     {
         Dispatcher.UIThread.RunJobs();
         AvaloniaHeadlessPlatform.ForceRenderTimerTick();
@@ -279,7 +280,7 @@ public class MainWindowTests
     {
         var window = Open(RunMode.RomProgram, TestPaths.Bios);
         Assert.True(window.Start(debugging: false));
-        Assert.Equal(MainWindow.DebugMode.RunningFree, window.Mode);
+        Assert.Equal(MainView.DebugMode.RunningFree, window.Mode);
         Pump(window, () => window.Console.ScreenText().EndsWith("$", StringComparison.Ordinal));
         Assert.Equal("system ready", window.Console.RowText(0));
         Assert.Equal("64K RAM, ROM 0xE000-0xFFFF, CF card", window.BoardDescription);
@@ -319,7 +320,7 @@ public class MainWindowTests
         Pump(window, () => window.Console.AtPrompt());
         Assert.Contains(new BoardFileSystem(window.Session!.CardSnapshot()).Files, f => f.Name == "cc" && f.IsExecutable);
         window.StopSession();
-        Assert.Equal(MainWindow.DebugMode.Design, window.Mode);
+        Assert.Equal(MainView.DebugMode.Design, window.Mode);
         window.Close();
     }
 
@@ -330,7 +331,7 @@ public class MainWindowTests
         var window = Open(RunMode.BiosApplet, hello);
         window.ToggleBreakpointForTest(hello, TestPaths.HelloCallLine);
         Assert.True(window.Start(debugging: true), string.Join("\n", window.Messages.Select(m => m.Text)));
-        Pump(window, () => window.Mode == MainWindow.DebugMode.Paused);
+        Pump(window, () => window.Mode == MainView.DebugMode.Paused);
         Assert.Equal(TestPaths.HelloCallLine, window.CurrentLine?.Line);
         Assert.Equal(UploadStage.Running, window.Uploader?.Stage);
         // the default BIOS is the repository's
@@ -340,14 +341,14 @@ public class MainWindowTests
         Screenshot(window, "debugging");
 
         window.StepForTest(StepKind.Over);
-        Pump(window, () => window.Mode == MainWindow.DebugMode.Paused);
+        Pump(window, () => window.Mode == MainView.DebugMode.Paused);
         Assert.Equal(TestPaths.HelloLdxLine, window.CurrentLine?.Line);
         // paused, the v2 UART has not finished sending the last character (it paces output at 115200 baud)
         Pump(window, () => window.Console.ScreenText().Contains("Hello from the IDE"));
 
         window.ContinueForTest();
         Pump(window, () => window.Console.AtPrompt()
-            && window.Console.ScreenText().Contains("Hello from the IDE!") && window.Mode == MainWindow.DebugMode.Debugging);
+            && window.Console.ScreenText().Contains("Hello from the IDE!") && window.Mode == MainView.DebugMode.Debugging);
         window.StopSession();
         window.Close();
     }
@@ -420,24 +421,24 @@ public class MainWindowTests
             var visual = view.GetVisualLine(store + 1)!;
             double y = visual.VisualTop - view.VerticalOffset + 5;
             Point at = view.TranslatePoint(new Point(40, y), window)!.Value;
-            window.MouseDown(at, MouseButton.Left);
-            window.MouseUp(at, MouseButton.Left);
-            window.MouseDown(at, MouseButton.Left);
-            window.MouseUp(at, MouseButton.Left);
+            window.HostWindow().MouseDown(at, MouseButton.Left);
+            window.HostWindow().MouseUp(at, MouseButton.Left);
+            window.HostWindow().MouseDown(at, MouseButton.Left);
+            window.HostWindow().MouseUp(at, MouseButton.Left);
             Pump(window, () => true);
             if (!unit) Assert.Equal(17, window.ActiveEditor!.TextArea.Caret.Line);   // went to the source
             else Assert.NotEqual(hello, window.ActiveDocument!.Path);              // went to the unit
             Assert.True(editor.TextArea.Selection.IsEmpty);                         // hidden, it holds no selection
             var tab = window.ListingTabForTest!;
             Point header = tab.TranslatePoint(new Point(20, tab.Bounds.Height / 2), window)!.Value;
-            window.MouseMove(header);
-            window.MouseDown(header, MouseButton.Left);
-            window.MouseUp(header, MouseButton.Left);
+            window.HostWindow().MouseMove(header);
+            window.HostWindow().MouseDown(header, MouseButton.Left);
+            window.HostWindow().MouseUp(header, MouseButton.Left);
             Pump(window, () => true);
-            window.MouseMove(at);
-            window.MouseDown(at, MouseButton.Left);
-            window.MouseMove(new Point(at.X + 30, at.Y + 20));
-            window.MouseUp(new Point(at.X + 30, at.Y + 20), MouseButton.Left);
+            window.HostWindow().MouseMove(at);
+            window.HostWindow().MouseDown(at, MouseButton.Left);
+            window.HostWindow().MouseMove(new Point(at.X + 30, at.Y + 20));
+            window.HostWindow().MouseUp(new Point(at.X + 30, at.Y + 20), MouseButton.Left);
             Pump(window, () => true);
             Screenshot(window, "listing-again");
             Assert.Same(editor, window.ActiveEditor);
@@ -445,8 +446,8 @@ public class MainWindowTests
             // its close cross closes it; View → Listing brings it back
             var cross = ((Avalonia.Controls.StackPanel)tab.Header!).Children.OfType<Avalonia.Controls.Button>().Single();
             Point x = cross.TranslatePoint(new Point(cross.Bounds.Width / 2, cross.Bounds.Height / 2), window)!.Value;
-            window.MouseDown(x, MouseButton.Left);
-            window.MouseUp(x, MouseButton.Left);
+            window.HostWindow().MouseDown(x, MouseButton.Left);
+            window.HostWindow().MouseUp(x, MouseButton.Left);
             Pump(window, () => true);
             Assert.Null(window.ListingTabForTest);
             window.ListingForTest();
@@ -497,7 +498,7 @@ public class MainWindowTests
         string? rom = window.CreateProgram(folder, "HelloRom", applet: false);
         Assert.Equal(RunMode.RomProgram, SavedSettings.Current.RunMode);
         Assert.True(window.Start(debugging: true));
-        Pump(window, () => window.Console.ScreenText().Contains("Hello from HelloRom!") && window.Mode == MainWindow.DebugMode.Paused);
+        Pump(window, () => window.Console.ScreenText().Contains("Hello from HelloRom!") && window.Mode == MainView.DebugMode.Paused);
         Assert.Contains(window.Messages, m => m.Text.Contains("STP"));
         Assert.Null(window.CreateProgram(folder, "HelloRom", applet: false));   // there already
         window.StopSession();
@@ -507,7 +508,7 @@ public class MainWindowTests
     [AvaloniaFact]
     public void TheIconIsOnTheWindowsAndTheSplash()
     {
-        var splash = new SplashWindow { IsAbout = true };
+        var splash = new HostWindow(new SplashView { IsAbout = true });
         splash.Show();
         Dispatcher.UIThread.RunJobs();
         AvaloniaHeadlessPlatform.ForceRenderTimerTick();
@@ -515,7 +516,7 @@ public class MainWindowTests
         splash.CaptureRenderedFrame()?.Save(Path.Combine(ScreenshotFolder, "about.png"));
         splash.Close();
         var window = Open(RunMode.BiosApplet);
-        Assert.NotNull(window.Icon);
+        Assert.NotNull(window.HostWindow().Icon);
         window.Close();
     }
 
@@ -540,15 +541,15 @@ public class MainWindowTests
             var editor = window.ActiveDocument!.Editor;
             Assert.Equal(13, editor.FontSize);
             Point middle = editor.TranslatePoint(new Point(editor.Bounds.Width / 2, editor.Bounds.Height / 2), window)!.Value;
-            window.MouseWheel(middle, new Vector(0, 1), RawInputModifiers.Control);
-            window.MouseWheel(middle, new Vector(0, 1), RawInputModifiers.Control);
+            window.HostWindow().MouseWheel(middle, new Vector(0, 1), RawInputModifiers.Control);
+            window.HostWindow().MouseWheel(middle, new Vector(0, 1), RawInputModifiers.Control);
             Dispatcher.UIThread.RunJobs();
             Assert.Equal(15, editor.FontSize);
             Assert.Equal(15, SavedSettings.Current.EditorFontSize);
-            window.MouseWheel(middle, new Vector(0, -1), RawInputModifiers.Control);
+            window.HostWindow().MouseWheel(middle, new Vector(0, -1), RawInputModifiers.Control);
             Dispatcher.UIThread.RunJobs();
             Assert.Equal(14, editor.FontSize);
-            window.MouseWheel(middle, new Vector(0, -1), RawInputModifiers.None);     // no Ctrl: scrolls, size stays
+            window.HostWindow().MouseWheel(middle, new Vector(0, -1), RawInputModifiers.None);     // no Ctrl: scrolls, size stays
             Dispatcher.UIThread.RunJobs();
             Assert.Equal(14, editor.FontSize);
             window.SetEditorFontSize(100);
@@ -598,7 +599,7 @@ public class MainWindowTests
             window.SetDarkMode(true);
             window.ToggleBreakpointForTest(hello, TestPaths.HelloDexLine);
             Assert.True(window.Start(debugging: true));
-            Pump(window, () => window.Mode == MainWindow.DebugMode.Paused);
+            Pump(window, () => window.Mode == MainView.DebugMode.Paused);
             Assert.Equal(TestPaths.HelloDexLine, window.CurrentLine?.Line);
             Screenshot(window, "dark");
         }
