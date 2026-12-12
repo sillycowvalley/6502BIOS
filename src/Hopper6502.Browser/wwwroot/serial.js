@@ -24,10 +24,15 @@ export async function open(baudRate) {
     }
     try {
         await port.open({ baudRate: baudRate, dataBits: 8, stopBits: 1, parity: 'none', flowControl: 'hardware', bufferSize: 65536 });
-        await port.setSignals({ dataTerminalReady: true, requestToSend: true });
     } catch (e) {
         port = null;
         return e && e.message ? e.message : String(e);
+    }
+    // DTR on, as the Windows app does. RTS is the driver's with hardware flow control, and some
+    // drivers refuse control signals altogether: the port works without them.
+    try {
+        await port.setSignals({ dataTerminalReady: true });
+    } catch (e) {
     }
     received = [];
     problem = '';
