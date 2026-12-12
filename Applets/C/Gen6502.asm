@@ -580,17 +580,10 @@ unit Gen6502
     // Save generated code to an executable file
     // Input: ZP.STR = output filename
     // Output: C set on success, clear on failure
-    // Note: Deletes existing file, marks output as executable
+    // Note: Replaces an existing file, marks output as executable
     Save()
     {
-        LDA # FileType.Any // all files
-        File.Exists();
-        if (C)
-        {
-            File.Delete();
-        }
-        
-        // Open file for writing
+        // Open file for writing (EndSave replaces an existing file)
         File.StartSave();
         if (NC)
         {
