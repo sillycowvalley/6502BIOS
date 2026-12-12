@@ -171,6 +171,15 @@ internal static class Optimiser
         {
             if (n is JumpNode j && !hasBra) j.Long = true;
         }
+        do
+        {
+            RelaxOnce(nodes, newLabel);
+        }
+        while (newLabel != null && ShareExit(nodes, newLabel));
+    }
+
+    private static void RelaxOnce(List<Node> nodes, Func<int>? newLabel)
+    {
         bool changed = true;
         while (changed)
         {
@@ -258,4 +267,82 @@ internal static class Optimiser
     }
 
     private static bool Reaches(int from, int to) => to - from is >= -128 and <= 127;
+
+    /// <summary>
+    /// Bxx L; exit; L: → B!xx M, where M is an identical copy of the exit elsewhere in reach. An
+    /// exit is RTS (or RTI), a tail call, or one instruction without a label reference (CLC, SEC,
+    /// LDA #n ...) before either: error exits such as <c>if (NC) { CLC return; }</c> or
+    /// <c>LDA # ErrorID.X; Error(); return;</c> repeated in a method keep one copy. Makes one
+    /// change on the laid-out code; returns true if it did (the caller lays it out again).
+    /// </summary>
+    private static bool ShareExit(List<Node> nodes, Func<int> newLabel)
+    {
+        for (int i = 0; i + 2 < nodes.Count; i++)
+        {
+            if (nodes[i] is not BranchNode { Long: false } b) continue;
+            int s = i + 1;
+            int length = ExitLength(nodes, s);
+            if (length == 0 || !FollowsLabel(nodes, s + length, b.Target)) continue;
+            int removed = 0;
+            for (int k = s; k < s + length; k++) removed += nodes[k].Size;
+            int from = b.Address + b.ShortSize;
+            for (int m = 0; m + length <= nodes.Count; m++)
+            {
+                if (m + length > s && m < s + length) continue;          // the exit itself
+                if (ExitLength(nodes, m) != length) continue;
+                bool same = true;
+                for (int k = 0; k < length && same; k++) same = Same(nodes[s + k], nodes[m + k]);
+                if (!same) continue;
+                int at = nodes[m].Address - (m > s ? removed : 0);
+                if (!Reaches(from, at)) continue;
+                int label;
+                if (m > 0 && nodes[m - 1] is LabelNode existing) label = existing.Id;
+                else
+                {
+                    label = newLabel();
+                    nodes.Insert(m, new LabelNode { Source = nodes[m].Source, Unit = nodes[m].Unit, Id = label });
+                    if (m < s) s++;
+                }
+                b.Mnemonic = Opcodes.Invert(b.Mnemonic);
+                b.Target = label;
+                nodes.RemoveRange(s, length);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /// <summary>The number of nodes of an exit starting at <paramref name="index"/>, or 0.</summary>
+    private static int ExitLength(List<Node> nodes, int index)
+    {
+        static bool Final(Node n) => n is ReturnNode || n is CallNode { Tail: true };
+        if (index >= nodes.Count) return 0;
+        if (Final(nodes[index])) return 1;
+        if (index + 1 < nodes.Count && nodes[index] is InstructionNode
+            {
+                Mode: Mode.Implied or Mode.Accumulator or Mode.Immediate, Mnemonic: not ("RTS" or "RTI" or "STP" or "BRA" or "JMP" or "PHA" or "PHX" or "PHY" or "PHP")
+            } && Final(nodes[index + 1]))
+        {
+            return 2;
+        }
+        return 0;
+    }
+
+    private static bool Same(Node a, Node b) => (a, b) switch
+    {
+        (ReturnNode x, ReturnNode y) => x.Mnemonic == y.Mnemonic,
+        (CallNode x, CallNode y) => x.Tail && y.Tail && x.Method == y.Method,
+        (InstructionNode x, InstructionNode y) => x.Mnemonic == y.Mnemonic && x.Mode == y.Mode && x.Unit == y.Unit
+            && (x.Operand == null ? y.Operand == null : y.Operand != null && SameExpr(x.Operand, y.Operand)),
+        _ => false,
+    };
+
+    private static bool SameExpr(Expr a, Expr b) => (a, b) switch
+    {
+        (NumberExpr x, NumberExpr y) => x.Value == y.Value,
+        (NameExpr x, NameExpr y) => x.Start.Text == y.Start.Text,
+        (UnaryExpr x, UnaryExpr y) => x.Op == y.Op && SameExpr(x.Operand, y.Operand),
+        (BinaryExpr x, BinaryExpr y) => x.Op == y.Op && SameExpr(x.Left, y.Left) && SameExpr(x.Right, y.Right),
+        _ => false,
+    };
 }
