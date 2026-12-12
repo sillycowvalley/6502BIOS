@@ -43,7 +43,7 @@ The language of [Assembler.md](Assembler.md), as a BIOS applet (`HOPPER_BIOS_APP
 
 The IDE's **Install /usr** ([IDE.md](IDE.md#usr)) puts the units programs use on the card:
 `Applets/System` in `/usr/include/system` and `Interface` in `/usr/include/interface`, and the
-benchmarks in `/usr/src/asm`, all in lower case:
+benchmarks and the samples (`Applets/Asm/Samples`) in `/usr/src/asm`, all in lower case:
 
 ```
 / $ cd /usr/src/asm
@@ -51,6 +51,9 @@ benchmarks in `/usr/src/asm`, all in lower case:
 /usr/src/asm/sieve: 457 bytes
 /usr/src/asm $ sieve
 ```
+
+`mandoled.asm` draws the Mandelbrot set in floating point on a 128 x 64 OLED on the I2C header
+(Float.asm's IEEE arithmetic and the C runtime's `/usr/include/c/coled`); any key stops it.
 
 A unit that is not where its `uses` path leads is looked for in `/usr/include` by the path's last
 two parts, in lower case: `uses "../Applets/System/Print"` finds `/usr/include/system/print.asm`,

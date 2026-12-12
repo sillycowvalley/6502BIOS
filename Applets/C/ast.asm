@@ -50,6 +50,7 @@ unit AST
         ConstDecl    = 21,  // Const declaration
         Break        = 22,
         Continue     = 23,
+        FloatLit     = 24,  // Float literal (IEEE single, 4 bytes at Data)
         
         AfterLast           // see freeNode()
     }
@@ -378,6 +379,7 @@ unit AST
                     case NodeType.IntLit:
                     case NodeType.LongLit:
                     case NodeType.CharLit:
+                    case NodeType.FloatLit:
                     {
                         LDY #iData
                         NodeField();

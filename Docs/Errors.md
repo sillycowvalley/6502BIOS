@@ -30,7 +30,7 @@ Where they come from:
 
 | Code | Raised by |
 |------|-----------|
-| `InvalidSystemCall` | An ID above `0x40` (v3: `0x3B`); in the v2 BIOS also FileDir (`0x06`), the float IDs `0x29`-`0x2F` and `0x3A`-`0x3B` |
+| `InvalidSystemCall` | An ID above `0x84`; the IDs in brackets in [API.md](API.md): FileDir (`0x0C`), the Long maths IDs `0x34`-`0x4A` but LongPrint, the float IDs `0x52`-`0x5E` (v3: an ID its BIOS does not have) |
 | `FlashError` | FlashErase, FlashWrite, a save, `FLASH` (v3): a flash byte or sector did not read back as written or erased |
 | `TransferFailed` | `RX` / `TX` (v3): the other end cancelled, or 10 tries failed |
 | `FileNotFound` | FileStartLoad, FileLoad, FileSize, FileDelete, FileRename, FOpen `"r"`, the shell for an unknown command; any path call when a folder on the way is missing; DirChange (`cd`) to a folder that is not there |

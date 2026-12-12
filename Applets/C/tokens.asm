@@ -10,6 +10,7 @@ unit Tokens
         IntegerLiteral  = 2,
         StringLiteral   = 3,
         CharLiteral     = 4,
+        FloatLiteral    = 5,
         
         // Type keywords (10-19)
         Void         = 10,
@@ -19,6 +20,7 @@ unit Tokens
         Const        = 14,
         CharPtr      = 15,  // char* type
         FilePtr      = 16,  // FILE* type
+        Float        = 17,  // float (IEEE single)
         
         // Control flow keywords (20-29)
         If           = 20,
@@ -82,6 +84,7 @@ unit Tokens
         4, Token.Char,     'c', 'h', 'a', 'r',
         3, Token.Int,      'i', 'n', 't',
         4, Token.Long,     'l', 'o', 'n', 'g',
+        5, Token.Float,    'f', 'l', 'o', 'a', 't',
         5, Token.Const,    'c', 'o', 'n', 's', 't',
         8, Token.Continue, 'c', 'o', 'n', 't', 'i', 'n', 'u', 'e',
         5, Token.Break,    'b', 'r', 'e', 'a', 'k',
