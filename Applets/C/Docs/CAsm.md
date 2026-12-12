@@ -25,7 +25,7 @@ It will replace cc's code generator once it does everything cc does (see open is
 | Benchmark | cc | cca | Assembly |
 |---|---:|---:|---:|
 | `sieve.c` | 10.81 s, 2,051 bytes | 1.50 s, 598 bytes | 0.76 s, 387 bytes |
-| `mandel.c` | 16.52 s | 5.38 s | 4.16 s |
+| `mandel.c` | 16.52 s | 4.82 s | 4.16 s |
 
 Figures and tests: [Benchmarks/README.md](../../../Benchmarks/README.md).
 
@@ -67,8 +67,9 @@ Figures and tests: [Benchmarks/README.md](../../../Benchmarks/README.md).
 ## The runtime
 
 `Applets/C/Runtime/CRuntime.asm` (`/usr/include/c/cruntime.asm` on the board): the frames,
-loads and stores, 16-bit multiply (on the sizes, the smaller as the multiplier), divide and
-remainder (8 steps for a dividend under 256), 32-bit ones (by the BIOS's `Long`),
+loads and stores, 16-bit multiply (on the sizes; 8 x 8 bits when both are under 256, else the
+smaller as the multiplier), divide and remainder (a one-byte remainder in A when the divisor is
+under 256; 8 steps for a dividend under 256), 32-bit ones (by the BIOS's `Long`),
 printf's conversions (`%d %ld %u %x %X %s %c %%`, a width for `%x`), `malloc`, `free`,
 `kbhit`, `main`'s arguments. Zero page: `0x5A-0x61`.
 

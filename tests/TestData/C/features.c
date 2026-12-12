@@ -124,4 +124,13 @@ void main() {
     j = -3;
     l = -5;
     printf("shift %d %d %ld\n", j * 8, 2 * (j + 1), l * 4);
+    i = -100;
+    j = 7;
+    printf("sdiv %d %d %d %d\n", i / j, i % j, 100 / (0 - j), 300 / j);
+    i = 1000;
+    j = 300;
+    printf("wdiv %d %d\n", i / j, i % j);
+    i = -12;
+    j = -11;
+    printf("smul %d %d\n", i * j, 255 * (j + 266));
 }
