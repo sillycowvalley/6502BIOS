@@ -32,10 +32,6 @@ program VASM
     uses "Symbols"
     uses "Parser"
     
-    const string msgStart = "Memory: ";
-    const string msgCompiled = "Memory after compile: ";
-    const string msgCleaned = "Memory after cleanup: ";
-    
     const string msgBanner         = "VM Assembler v1.0\n";
     const string msgOutOfMemory    = "Out of memory\n";
     const string msgAssembled      = "Assembled\n0x";
@@ -174,16 +170,6 @@ program VASM
         STZ outFilenameL
         STZ outFilenameH
         
-        LDA #(msgStart % 256)
-        STA ZP.STRL
-        LDA #(msgStart / 256)
-        STA ZP.STRH
-        Print.String();
-        Memory.Available();  // Returns in ZP.ACC
-        Shared.MoveAccToTop();
-        Long.Print();
-        Print.NewLine();
-        
         loop
         {
             Args.HasFilename();
@@ -242,6 +228,13 @@ program VASM
             Parser.Parse();
             if (C)
             {
+                LDA Buffer.OutOfMemory
+                if (NZ)                 // the code buffer could not grow
+                {
+                    LDA #(msgOutOfMemory / 256) STA ZP.STRH LDA #(msgOutOfMemory % 256) STA ZP.STRL
+                    Error();
+                    break;
+                }
                 LDA filenameL
                 STA STRL
                 LDA filenameH
@@ -261,16 +254,6 @@ program VASM
                         Error();
                         break;
                     }
-                    
-                    LDA #(msgCompiled % 256)
-                    STA ZP.STRL
-                    LDA #(msgCompiled / 256)
-                    STA ZP.STRH
-                    Print.String();
-                    Memory.Available();
-                    Shared.MoveAccToTop();
-                    Long.Print();
-                    Print.NewLine();
                     
                     LDA outFilenameL
                     STA ZP.STRL
@@ -292,16 +275,6 @@ program VASM
             Buffer.Dispose();
             freeOutputName();
             Parser.Dispose();
-            
-            LDA #(msgCleaned % 256)
-            STA ZP.STRL
-            LDA #(msgCleaned / 256)
-            STA ZP.STRH
-            Print.String();
-            Memory.Available();
-            Shared.MoveAccToTop();
-            Long.Print();
-            Print.NewLine();
         }
     }
 }

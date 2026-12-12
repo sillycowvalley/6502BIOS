@@ -251,8 +251,8 @@ repeatable) from a command's Enter to the next prompt, and fails if a figure gro
 | Save 32 x 256 bytes (`systest FILL`) | 873,501 | 62.4 ms |
 | `cc hello` (compile `hello.c`) | 590,607 | 42.2 ms |
 | Run the compiled `hello` | 30,942 | 2.2 ms |
-| `vasm vhello` | 397,919 | 28.4 ms |
-| `vasm vsieve` (Sieve.vma, 172 lines) | 1,107,551 | 79.1 ms |
+| `vasm vhello` | 306,834 | 21.9 ms |
+| `vasm vsieve` (Sieve.vma, 172 lines) | 1,027,189 | 73.4 ms |
 | `vhello` (a VM program) through `vm` | 139,450 | 10.0 ms |
 | `systest MATH` (Long maths) | 1,400,947 | 100.1 ms |
 | `systest HEAP` (heap stress) | 42,343,642 | 3,025 ms |
