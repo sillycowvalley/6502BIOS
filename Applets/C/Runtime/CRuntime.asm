@@ -1,0 +1,480 @@
+unit CRuntime
+{
+    // The runtime of a C program that cc wrote as Hopper Assembly (Applets/C/Docs/CAsm.md).
+    // A value is worked on in ZP.TOP (char: TOP0, int and char*: TOP0-1, long: TOP0-3);
+    // a binary operation's left value waits on the 6502 stack and is pulled into ZP.NEXT.
+    // A function's locals and arguments are in its frame, [FP] + offset: locals first, then
+    // its arguments in order. The frames are in a block of the heap and grow down.
+
+    uses "../../System/Definitions"
+    uses "../../System/Print"
+    uses "../../System/Long"
+    uses "../../System/Memory"
+    uses "../../System/Time"
+    uses "../../System/Serial"
+    uses "../../System/GPIO"
+    uses "../../System/Args"
+
+    const byte crtSlots  = 0x5A;
+    const byte FP        = crtSlots+0;   // the current frame
+    const byte FPL       = crtSlots+0;
+    const byte FPH       = crtSlots+1;
+    const byte stack     = crtSlots+2;   // the frames' block
+    const byte stackL    = crtSlots+2;
+    const byte stackH    = crtSlots+3;
+    const byte crtTemp   = crtSlots+4;
+    const byte crtR0     = crtSlots+5;   // Mul16's product, divide's remainder
+    const byte crtR1     = crtSlots+6;
+    const byte crtSign   = crtSlots+7;   // Div16's and Mod16's signs
+
+    const uint stackSize = 1024;
+
+    const string noStack = "out of memory\n";
+
+    // Allocates the frames' block. Out: C set if it could, else C clear (and it said so).
+    Start()
+    {
+        LDA #(stackSize % 256)
+        STA ZP.ACCL
+        LDA #(stackSize / 256)
+        STA ZP.ACCH
+        Memory.AllocateRaw();
+        if (NC)
+        {
+            LDA #(noStack % 256)
+            STA ZP.STRL
+            LDA #(noStack / 256)
+            STA ZP.STRH
+            Print.String();
+            CLC
+            return;
+        }
+        LDA ZP.IDXL
+        STA stackL
+        CLC
+        ADC #(stackSize % 256)
+        STA FPL
+        LDA ZP.IDXH
+        STA stackH
+        ADC #(stackSize / 256)
+        STA FPH
+        SEC
+    }
+
+    // Frees the frames' block.
+    Stop()
+    {
+        LDA stackL
+        STA ZP.IDXL
+        LDA stackH
+        STA ZP.IDXH
+        Memory.Free();
+    }
+
+    // A function's start: makes room for A bytes of locals.
+    Enter()
+    {
+        STA crtTemp
+        SEC
+        LDA FPL
+        SBC crtTemp
+        STA FPL
+        if (NC) { DEC FPH }
+    }
+
+    // A function's end: drops A bytes (its locals and arguments).
+    Leave()
+    {
+        CLC
+        ADC FPL
+        STA FPL
+        if (C) { INC FPH }
+    }
+
+    // TOP0-1 = the int at [FP] + Y
+    Load16() inline
+    {
+        LDA [FP], Y
+        STA ZP.TOP0
+        INY
+        LDA [FP], Y
+        STA ZP.TOP1
+    }
+
+    // The int at [FP] + Y = TOP0-1
+    Store16() inline
+    {
+        LDA ZP.TOP0
+        STA [FP], Y
+        INY
+        LDA ZP.TOP1
+        STA [FP], Y
+    }
+
+    // TOP0-3 = the long at [FP] + Y
+    Load32()
+    {
+        LDA [FP], Y
+        STA ZP.TOP0
+        INY
+        LDA [FP], Y
+        STA ZP.TOP1
+        INY
+        LDA [FP], Y
+        STA ZP.TOP2
+        INY
+        LDA [FP], Y
+        STA ZP.TOP3
+    }
+
+    // The long at [FP] + Y = TOP0-3
+    Store32()
+    {
+        LDA ZP.TOP0
+        STA [FP], Y
+        INY
+        LDA ZP.TOP1
+        STA [FP], Y
+        INY
+        LDA ZP.TOP2
+        STA [FP], Y
+        INY
+        LDA ZP.TOP3
+        STA [FP], Y
+    }
+
+    // TOP2-3 = TOP1's sign (an int becomes a long)
+    Widen()
+    {
+        LDA ZP.TOP1
+        ASL A
+        LDA #0
+        if (C) { LDA #0xFF }
+        STA ZP.TOP2
+        STA ZP.TOP3
+    }
+
+    // NEXT2-3 = NEXT1's sign
+    WidenNext()
+    {
+        LDA ZP.NEXT1
+        ASL A
+        LDA #0
+        if (C) { LDA #0xFF }
+        STA ZP.NEXT2
+        STA ZP.NEXT3
+    }
+
+    // Pulls a long into NEXT0-3. The caller pushed TOP3, TOP2, TOP1, TOP0 (in that order).
+    // Munts: X, A
+    Pull32()
+    {
+        PLX
+        PLY
+        PLA
+        STA ZP.NEXT0
+        PLA
+        STA ZP.NEXT1
+        PLA
+        STA ZP.NEXT2
+        PLA
+        STA ZP.NEXT3
+        PHY
+        PHX
+    }
+
+    // TOP = NEXT op TOP for longs (Long's results are in NEXT)
+    Mul32() { Long.Mul(); nextToTop(); }
+    Div32() { Long.Div(); nextToTop(); }
+    Mod32() { Long.Mod(); nextToTop(); }
+
+    // TOP0-1 = NEXT0-1 * TOP0-1 (the low 16 bits, so signed or not alike)
+    Mul16()
+    {
+        STZ crtR0
+        STZ crtR1
+        loop
+        {
+            LSR ZP.TOP1
+            ROR ZP.TOP0
+            if (C)
+            {
+                CLC
+                LDA crtR0
+                ADC ZP.NEXT0
+                STA crtR0
+                LDA crtR1
+                ADC ZP.NEXT1
+                STA crtR1
+            }
+            LDA ZP.TOP0
+            ORA ZP.TOP1
+            if (Z) { break; }       // no more bits
+            ASL ZP.NEXT0
+            ROL ZP.NEXT1
+        }
+        LDA crtR0
+        STA ZP.TOP0
+        LDA crtR1
+        STA ZP.TOP1
+    }
+
+    // TOP0-1 = NEXT0-1 / TOP0-1 for ints, toward zero
+    Div16()
+    {
+        signs();
+        divide();
+        LDA ZP.NEXT0
+        STA ZP.TOP0
+        LDA ZP.NEXT1
+        STA ZP.TOP1
+        LDA crtSign
+        AND #0x01               // the signs differ
+        if (NZ) { negateTop(); }
+    }
+
+    // TOP0-1 = NEXT0-1 % TOP0-1 for ints, with the sign of NEXT
+    Mod16()
+    {
+        signs();
+        divide();
+        LDA crtR0
+        STA ZP.TOP0
+        LDA crtR1
+        STA ZP.TOP1
+        LDA crtSign
+        AND #0x80               // NEXT was negative
+        if (NZ) { negateTop(); }
+    }
+
+    // crtSign: bit 7 NEXT was negative, bit 0 the signs differ; NEXT and TOP made positive
+    signs()
+    {
+        STZ crtSign
+        LDA ZP.NEXT1
+        if (MI)
+        {
+            LDA #0x81
+            STA crtSign
+            SEC
+            LDA #0
+            SBC ZP.NEXT0
+            STA ZP.NEXT0
+            LDA #0
+            SBC ZP.NEXT1
+            STA ZP.NEXT1
+        }
+        LDA ZP.TOP1
+        if (MI)
+        {
+            LDA crtSign
+            EOR #0x01
+            STA crtSign
+            negateTop();
+        }
+    }
+
+    negateTop()
+    {
+        SEC
+        LDA #0
+        SBC ZP.TOP0
+        STA ZP.TOP0
+        LDA #0
+        SBC ZP.TOP1
+        STA ZP.TOP1
+    }
+
+    // NEXT0-1 = NEXT0-1 / TOP0-1, crtR0-1 = the remainder (unsigned)
+    divide()
+    {
+        STZ crtR0
+        STZ crtR1
+        LDX #16
+        loop
+        {
+            ASL ZP.NEXT0
+            ROL ZP.NEXT1
+            ROL crtR0
+            ROL crtR1
+            SEC
+            LDA crtR0
+            SBC ZP.TOP0
+            TAY
+            LDA crtR1
+            SBC ZP.TOP1
+            if (C)
+            {
+                STA crtR1
+                STY crtR0
+                INC ZP.NEXT0
+            }
+            DEX
+            if (Z) { break; }
+        }
+    }
+
+    nextToTop()
+    {
+        LDA ZP.NEXT0
+        STA ZP.TOP0
+        LDA ZP.NEXT1
+        STA ZP.TOP1
+        LDA ZP.NEXT2
+        STA ZP.TOP2
+        LDA ZP.NEXT3
+        STA ZP.TOP3
+    }
+
+    // printf's %d: prints the int in TOP0-1
+    PrintInt()
+    {
+        Widen();
+        Long.Print();
+    }
+
+    // printf's %ld: prints the long in TOP0-3
+    PrintLong()
+    {
+        Long.Print();
+    }
+
+    // Prints the string at A (low), Y (high)
+    Text()
+    {
+        STA ZP.STRL
+        STY ZP.STRH
+        Print.String();
+    }
+
+    // printf's %u: prints TOP0-3 (the caller cleared the bytes above its value)
+    PrintUnsigned()
+    {
+        // Long.Print takes it as signed: a 16-bit value is never negative here
+        Long.Print();
+    }
+
+    // printf's %x: prints TOP0-3 in hexadecimal, at least A digits (leading zero bytes left out)
+    PrintHex()
+    {
+        STA crtTemp
+        LDX #3
+        loop
+        {
+            // byte X is printed if it is not 0, if one above it was, or if the width needs it
+            CPX #0
+            if (Z) { break; }
+            LDA ZP.TOP0, X
+            if (NZ) { break; }
+            TXA
+            ASL A               // the width needs byte X if it is over 2X digits
+            CMP crtTemp
+            if (C) { DEX continue; }
+            break;
+        }
+        loop
+        {
+            LDA ZP.TOP0, X
+            PHX
+            Print.Hex();
+            PLX
+            DEX
+            if (MI) { break; }
+        }
+    }
+
+    // kbhit(): TOP0 = 1 if a key is waiting (or Ctrl+C or NMI broke in), else 0
+    KbHit()
+    {
+        Serial.IsAvailable();
+        LDA #0
+        ROL A
+        STA ZP.TOP0
+    }
+
+    // main(char* exe, char* arg): its arguments in a frame of 4 bytes (arg 0 if there is none)
+    MainArgs()
+    {
+        LDA #4
+        Enter();
+        LDA #0
+        Args.GetArg();
+        LDY #0
+        LDA ZP.STRL
+        STA [FP], Y
+        INY
+        LDA ZP.STRH
+        STA [FP], Y
+        INY
+        LDA #0
+        STA [FP], Y
+        INY
+        STA [FP], Y
+        Args.Count();
+        CMP #2
+        if (NC) { return; }
+        LDA #1
+        Args.GetArg();
+        LDY #2
+        LDA ZP.STRL
+        STA [FP], Y
+        INY
+        LDA ZP.STRH
+        STA [FP], Y
+    }
+
+    // printf's %s: prints the string at TOP0-1
+    PrintString()
+    {
+        LDA ZP.TOP0
+        STA ZP.STRL
+        LDA ZP.TOP1
+        STA ZP.STRH
+        Print.String();
+    }
+
+    // printf's %c: prints the char in TOP0
+    PrintChar()
+    {
+        LDA ZP.TOP0
+        Print.Char();
+    }
+
+    // malloc: TOP0-1 = a block of TOP0-1 bytes (0 if there is none)
+    Malloc()
+    {
+        LDA ZP.TOP0
+        STA ZP.ACCL
+        LDA ZP.TOP1
+        STA ZP.ACCH
+        Memory.Allocate();
+        LDA ZP.IDXL
+        STA ZP.TOP0
+        LDA ZP.IDXH
+        STA ZP.TOP1
+    }
+
+    // free: frees the block at TOP0-1 (nothing for 0)
+    Free()
+    {
+        LDA ZP.TOP0
+        STA ZP.IDXL
+        ORA ZP.TOP1
+        if (Z) { return; }
+        LDA ZP.TOP1
+        STA ZP.IDXH
+        Memory.Free();
+    }
+
+    // millis(): TOP0-3
+    Millis()
+    {
+        Time.Millis();
+    }
+
+    // seconds(): TOP0-3
+    Seconds()
+    {
+        Time.Seconds();
+    }
+}

@@ -1,0 +1,104 @@
+// cca's feature test (tests/Hopper6502.Bios.Tests/CcaTests.cs): each line prints what it checks.
+const int ten = 10;
+const long big = 100000;
+const char* greeting = "hi";
+const char* bytes = { 'o', 'k', 0x00 };
+int counter;
+char flag;
+long total;
+
+int add(int a, int b) {
+    return a + b;
+}
+
+long scale(long v, char by) {
+    return v * by;
+}
+
+char upper(char c) {
+    if (c >= 'a' && c <= 'z') {
+        return c - 32;
+    }
+    return c;
+}
+
+void count(int n) {
+    while (n > 0) {
+        counter++;
+        n--;
+    }
+}
+
+int sign(int v) {
+    if (v < 0) {
+        return -1;
+    }
+    if (v == 0) {
+        return 0;
+    }
+    return 1;
+}
+
+void main() {
+    int i;
+    int j = 7;
+    char* buffer;
+    long l;
+    char c;
+
+    printf("add %d\n", add(3, 4));
+    printf("neg %d\n", add(-5, 2));
+    printf("scale %ld\n", scale(big, 3));
+    printf("upper %c%c\n", upper('a'), upper('Z'));
+    counter = 0;
+    count(ten);
+    printf("count %d\n", counter);
+    printf("sign %d %d %d\n", sign(-9), sign(0), sign(300));
+    printf("const %s %s\n", greeting, bytes);
+    printf("hex %x %04X %lx\n", 255, 0x1F, big);
+    printf("mul %d div %d mod %d\n", j * 6, 100 / j, 100 % j);
+    printf("ldiv %ld\n", big / 7);
+
+    i = 0;
+    j = 0;
+    while (i < 10) {
+        i++;
+        if (i == 3 || i == 5) {
+            continue;
+        }
+        if (i > 8) {
+            break;
+        }
+        j += i;
+    }
+    printf("while %d %d\n", i, j);
+
+    buffer = malloc(16);
+    for (i = 0; i < 15; i++) {
+        buffer[i] = 'a' + i;
+    }
+    buffer[15] = 0;
+    printf("buffer %s\n", buffer);
+    c = buffer[2];
+    printf("char %c %d\n", c, c + 1);
+    free(buffer);
+
+    flag = 1;
+    total = 0;
+    for (i = 1; i <= 100; i++) {
+        total += i;
+    }
+    if (flag && total == 5050) {
+        printf("total %ld\n", total);
+    }
+    l = -1;
+    if (l < 0 && j != 0) {
+        printf("long neg %ld\n", l);
+    }
+    i = 32767;
+    i++;
+    printf("wrap %d\n", i);
+    j = (i < 0) + (3 > 2) + (2 >= 2) + (1 <= 0);
+    printf("compare %d\n", j);
+    printf("percent 100%%\n");
+}

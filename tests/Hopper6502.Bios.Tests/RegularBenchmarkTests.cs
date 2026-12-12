@@ -41,6 +41,19 @@ public class RegularBenchmarkTests
         return Time(m, name, m.Disk.Read(name).Length, recorded);
     }
 
+    /// <summary>
+    /// Compiles the C sample (Applets/C/Samples) with cca and asm on the board (CcaTests.Card), runs it
+    /// and returns its output, without CRs.
+    /// </summary>
+    private string RunCca(string sample, long recorded)
+    {
+        string name = Path.GetFileNameWithoutExtension(sample);
+        var m = CcaTests.Card(TestPaths.Repo(Path.Combine("Applets", "C", "Samples", sample)));
+        Assert.Contains("Wrote " + name + ".asm", m.Command("cca " + name, 8_000_000_000));
+        Assert.Contains(name + ": ", m.Command("asm " + name, 20_000_000_000));
+        return Time(m, "/c/" + name, m.Disk.Read("c/" + name).Length, recorded);
+    }
+
     /// <summary>Runs NAME, checks its cycles against the recorded figure and returns its output, without CRs.</summary>
     private string Time(BiosMachine m, string name, int size, long recorded)
     {
@@ -73,6 +86,14 @@ public class RegularBenchmarkTests
     }
 
     [Fact]
+    public void SieveCca()
+    {
+        string text = RunCca("sieve.c", Recorded.SieveCca);
+        Assert.StartsWith("10 iterations\n\n1899 primes\n", text);
+        Assert.Matches(@"\n\d+ ms\n$", text);
+    }
+
+    [Fact]
     public void Fibo()
     {
         string text = Run("Fibo.asm", "FIBO", Recorded.Fibo);
@@ -92,6 +113,14 @@ public class RegularBenchmarkTests
     public void MandelbrotC()
     {
         string text = RunC("mandel.c", Recorded.MandelbrotC);
+        Assert.StartsWith(MandelbrotPicture(), text);
+        Assert.Matches(@"\n\d+ ms\n$", text);
+    }
+
+    [Fact]
+    public void MandelbrotCca()
+    {
+        string text = RunCca("mandel.c", Recorded.MandelbrotCca);
         Assert.StartsWith(MandelbrotPicture(), text);
         Assert.Matches(@"\n\d+ ms\n$", text);
     }
@@ -171,5 +200,7 @@ public class RegularBenchmarkTests
         public const long Nrl = 1_996_208;
         public const long SieveC = 151_265_409;
         public const long MandelbrotC = 231_294_144;
+        public const long SieveCca = 48_125_289;
+        public const long MandelbrotCca = 115_494_519;
     }
 }

@@ -24,9 +24,9 @@ unit CodeGen
     const byte continuePatchL  = cgSlots+6;
     const byte continuePatchH  = cgSlots+7;
     
-    const byte functionNode    = cgSlots+8;   // Current function being compiled
-    const byte functionNodeL   = cgSlots+8;   
-    const byte functionNodeH   = cgSlots+9;
+    const byte functionNode    = AST.functionNode;    // Current function being compiled (cgSlots+8)
+    const byte functionNodeL   = AST.functionNodeL;
+    const byte functionNodeH   = AST.functionNodeH;
     
     const byte functionFlags   = cgSlots+10;
     // Bit 0 - we're in "main"

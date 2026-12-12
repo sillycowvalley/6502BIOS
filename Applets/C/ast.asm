@@ -2,7 +2,7 @@ unit AST
 {
     uses "../System/Shared"
     
-    friend Parser, CodeGen, Gen6502, Library, CC, Errors;
+    friend Parser, CodeGen, Gen6502, Library, CC, Errors, AsmGen, CCA;
     
     // AST zero page allocation
     const byte astSlots = 0x80;
@@ -14,6 +14,11 @@ unit AST
     const uint astNode      = astSlots+2;
     const byte astNodeL     = astSlots+2;
     const byte astNodeH     = astSlots+3;
+    
+    // The function the code generator (CodeGen or AsmGen) is in: FindVariable looks there first
+    const uint functionNode  = 0xA8;
+    const byte functionNodeL = 0xA8;
+    const byte functionNodeH = 0xA9;
     
     const uint astTempNode   = astSlots+4;
     const byte astTempNodeL  = astSlots+4;
@@ -284,112 +289,119 @@ unit AST
         SEC
     }
     
-    // Recursively free a node and its children
+    // Free a node, its siblings after it and everything under them
     // Input: ZP.IDX = node pointer
+    // The sibling chain is first reversed, then freed from its last node to its first, each
+    // node's children before the node: about the reverse of the order they were allocated in,
+    // so each block freed is below the ones freed before it (the BIOS walks its free list up
+    // from the bottom to free). Only the tree's depth uses the stack, not a list's length.
     FreeNode()
     {
         LDA ZP.IDXL
         ORA ZP.IDXH
         if (Z) { return; }  // Null pointer
         
-        // Save current node pointer for recursion
         LDA astNodeL
         PHA
         LDA astNodeH
         PHA
+        
+        // reverse the chain: IDY = the node before (0 for the first)
+        STZ ZP.IDYL
+        STZ ZP.IDYH
         loop
         {
             LDA ZP.IDXL
             STA astNodeL
             LDA ZP.IDXH
             STA astNodeH
-            
-            // Check node type is valid before processing
             LDY #iNodeType
             LDA [astNode], Y
             CMP # NodeType.AfterLast
-            if (C)  // >=  than max node type?
+            if (C)
             {
-                // Corrupted node - just free it without recursion
-                LDA astNodeH 
-                STA ZP.IDXH
-                LDA astNodeL
-                STA ZP.IDXL
-                Memory.Free();
-                
-                break;
+                // Corrupted node: the chain ends here
+                LDY # iNext
+                LDA #0
+                STA [astNode], Y
+                INY
+                STA [astNode], Y
             }
-        
-        
-            // Free the next sibling, then the first child, then the node's own data and the node:
-            // about the reverse of the order they were allocated in, so each block freed is below
-            // the ones freed before it (the BIOS walks its free list up from the bottom to free)
             LDY # iNext
-            NodeField();
-            FreeNode();
+            NodeField();            // IDX = the next node
+            LDY # iNext
+            LDA ZP.IDYL
+            STA [astNode], Y
+            INY
+            LDA ZP.IDYH
+            STA [astNode], Y
+            LDA astNodeL
+            STA ZP.IDYL
+            LDA astNodeH
+            STA ZP.IDYH
+            LDA ZP.IDXL
+            ORA ZP.IDXH
+            if (Z) { break; }
+        }
+        
+        // free them, the last first
+        loop
+        {
+            LDA ZP.IDYL
+            STA astNodeL
+            LDA ZP.IDYH
+            STA astNodeH
             
-            LDY # iChild
-            NodeField();
-            FreeNode();
+            LDY # iNext             // (now the node before)
+            LDA [astNode], Y
+            PHA
+            INY
+            LDA [astNode], Y
+            PHA
             
-            // Free literal data if applicable
             LDY #iNodeType
             LDA [astNode], Y
-            switch (A)
+            CMP # NodeType.AfterLast
+            if (NC)
             {
-                case NodeType.StringLit:
-                case NodeType.Identifier:
-                case NodeType.IntLit:
-                case NodeType.LongLit:
-                case NodeType.CharLit:
-                {
-                    LDY #iData
-                    NodeField();
-                    
-                    // Check if pointer looks valid
-                    LDA ZP.IDXL
-                    ORA ZP.IDXH
-                    if (NZ)
-                    {
-                        Memory.Free();
-                    }
-                }
-                case NodeType.For:
-                {
-                    // Free init expression if present
-                    LDY # iForInit
-                    NodeField();
-                    
-                    LDA ZP.IDXL
-                    ORA ZP.IDXH
-                    if (NZ)
-                    {
-                        FreeNode();  // Recursive call
-                    }
-                    
-                    // Free exit condition if present
-                    LDY #iForExit
-                    NodeField();
-                    
-                    LDA ZP.IDXL
-                    ORA ZP.IDXH
-                    if (NZ)
-                    {
-                        FreeNode();  // Recursive call
-                    }
-                    
-                    // Free next/update expression if present
-                    LDY #iForNext
-                    NodeField();
-                    
-                    LDA ZP.IDXL
-                    ORA ZP.IDXH
-                    if (NZ)
-                    {
-                        FreeNode();  // Recursive call
-                    }
-                }
+                LDY # iChild
+                NodeField();
+                FreeNode();
                 
+                // Free literal data if applicable
+                LDY #iNodeType
+                LDA [astNode], Y
+                switch (A)
+                {
+                    case NodeType.StringLit:
+                    case NodeType.Identifier:
+                    case NodeType.IntLit:
+                    case NodeType.LongLit:
+                    case NodeType.CharLit:
+                    {
+                        LDY #iData
+                        NodeField();
+                        
+                        LDA ZP.IDXL
+                        ORA ZP.IDXH
+                        if (NZ)
+                        {
+                            Memory.Free();
+                        }
+                    }
+                    case NodeType.For:
+                    {
+                        LDY # iForInit
+                        NodeField();
+                        FreeNode();
+                        LDY #iForExit
+                        NodeField();
+                        FreeNode();
+                        LDY #iForNext
+                        NodeField();
+                        FreeNode();
+                    }
+                }
             }
             
             LDA astNodeH 
@@ -397,8 +409,14 @@ unit AST
             LDA astNodeL
             STA ZP.IDXL
             Memory.Free();
-            break;
-        } // single exit
+            
+            PLA
+            STA ZP.IDYH
+            PLA
+            STA ZP.IDYL
+            ORA ZP.IDYH
+            if (Z) { break; }
+        }
         
         PLA 
         STA astNodeH
@@ -680,9 +698,9 @@ unit AST
     FindVariable()
     {
         // Start from current function node
-        LDA CodeGen.functionNodeL
+        LDA functionNodeL
         STA ZP.IDXL
-        LDA CodeGen.functionNodeH
+        LDA functionNodeH
         STA ZP.IDXH
         
         // Get first child (identifier)
