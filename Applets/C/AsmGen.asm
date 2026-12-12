@@ -187,16 +187,22 @@ unit AsmGen
     const string tPrintUns = "CRuntime.PrintUnsigned";
     const string tPrintHex = "CRuntime.PrintHex";
     const string tPrintStr = "CRuntime.PrintString";
-    const string tPrintChar= "Print.Char";
-    const string tGetCh    = "Serial.WaitForChar";
+    const string tPrintChar= "CRuntime.Char";
+    const string tGetCh    = "CRuntime.GetCh";
     const string tKbHit    = "CRuntime.KbHit";
-    const string tMillis   = "Time.Millis";
-    const string tSeconds  = "Time.Seconds";
-    const string tDelay    = "Time.Delay";
-    const string tPinMode  = "GPIO.PinMode";
-    const string tPinWrite = "GPIO.PinWrite";
+    const string tMillis   = "CRuntime.Millis";
+    const string tSeconds  = "CRuntime.Seconds";
+    const string tDelay    = "CRuntime.Delay";
+    const string tPinMode  = "CRuntime.PinMode";
+    const string tPinWrite = "CRuntime.PinWrite";
     const string tMalloc   = "CRuntime.Malloc";
     const string tFree     = "CRuntime.Free";
+    const string tFOpen    = "CRuntime.FOpen";
+    const string tFClose   = "CRuntime.FClose";
+    const string tFGetC    = "CRuntime.FGetC";
+    const string tFPutC    = "CRuntime.FPutC";
+    const string tFRead    = "CRuntime.FRead";
+    const string tFWrite   = "CRuntime.FWrite";
     const string tLdyTop0  = "LDY ZP.TOP0";
     const string tConstStr = "const string ";
     const string tProgram  = "program CProgram\n{\n    #define CPU_65C02S\n    uses \"/usr/include/c/cruntime\"\n\n";
@@ -804,6 +810,30 @@ unit AsmGen
                     case Builtin.Malloc:
                     {
                         LDA #CType.Ptr
+                    }
+                    case Builtin.Fopen:
+                    {
+                        LDA #CType.Ptr
+                    }
+                    case Builtin.Fclose:
+                    {
+                        LDA #CType.Int
+                    }
+                    case Builtin.Fgetc:
+                    {
+                        LDA #CType.Int
+                    }
+                    case Builtin.Fputc:
+                    {
+                        LDA #CType.Int
+                    }
+                    case Builtin.Fread:
+                    {
+                        LDA #CType.Int
+                    }
+                    case Builtin.Fwrite:
+                    {
+                        LDA #CType.Int
                     }
                     case Builtin.None:
                     {
@@ -3777,6 +3807,62 @@ unit AsmGen
                 LDY #(tPinWrite / 256)
                 genPin();
             }
+            case Builtin.Fopen:
+            {
+                LDA #CType.Ptr
+                argPush();          // the name
+                LDA #CType.Ptr
+                argTop();           // the mode
+                LDA #2
+                pullNext();
+                LDA #(tFOpen % 256)
+                LDY #(tFOpen / 256)
+                callLine();
+                LDA #CType.Ptr
+            }
+            case Builtin.Fclose:
+            {
+                LDA #CType.Ptr
+                argTop();
+                LDA #(tFClose % 256)
+                LDY #(tFClose / 256)
+                callLine();
+                LDA #CType.Int
+            }
+            case Builtin.Fgetc:
+            {
+                LDA #CType.Ptr
+                argTop();
+                LDA #(tFGetC % 256)
+                LDY #(tFGetC / 256)
+                callLine();
+                LDA #CType.Int
+            }
+            case Builtin.Fputc:
+            {
+                LDA #CType.Int
+                argPush();          // the character
+                LDA #CType.Ptr
+                argTop();           // the file
+                LDA #2
+                pullNext();
+                LDA #(tFPutC % 256)
+                LDY #(tFPutC / 256)
+                callLine();
+                LDA #CType.Int
+            }
+            case Builtin.Fread:
+            {
+                LDA #(tFRead % 256)
+                LDY #(tFRead / 256)
+                genReadWrite();
+            }
+            case Builtin.Fwrite:
+            {
+                LDA #(tFWrite % 256)
+                LDY #(tFWrite / 256)
+                genReadWrite();
+            }
             case Builtin.Malloc:
             {
                 LDA #CType.Int
@@ -3802,6 +3888,105 @@ unit AsmGen
                 LDA #CType.Int
             }
         }
+    }
+
+    // TOP = the argument in IDX as type A; IDX = the next argument
+    argTop()
+    {
+        PHA
+        isNull();
+        if (Z)
+        {
+            PLA
+            AST.GetRoot();
+            LDA #Error.TooFewArguments
+            fail();
+            STZ ZP.IDXL
+            STZ ZP.IDXH
+            return;
+        }
+        LDA ZP.IDXL
+        PHA
+        LDA ZP.IDXH
+        PHA
+        TSX
+        LDA 0x0103, X
+        genAs();
+        PLA
+        STA ZP.IDXH
+        PLA
+        STA ZP.IDXL
+        PLA
+        next();
+    }
+
+    // argTop, then pushed (its width in bytes)
+    argPush()
+    {
+        PHA
+        argTop();
+        PLA
+        width();
+        pushTop();
+    }
+
+    // fread or fwrite(buffer, size, count, file): calls the runtime's A (low), Y (high) with
+    // IDX = buffer, IDY = size, ACC = count, TOP = file
+    genReadWrite()
+    {
+        PHY
+        PHA
+        LDA #CType.Ptr
+        argPush();
+        LDA #CType.Int
+        argPush();
+        LDA #CType.Int
+        argPush();
+        LDA #CType.Ptr
+        argTop();
+        LDA #(tAcc % 256)
+        LDY #(tAcc / 256)
+        pullPair();
+        LDA #(tIdy % 256)
+        LDY #(tIdy / 256)
+        pullPair();
+        LDA #(tIdx % 256)
+        LDY #(tIdx / 256)
+        pullPair();
+        PLA
+        PLY
+        callLine();
+        LDA #CType.Int
+    }
+    const string tAcc = "ZP.ACC";
+    const string tIdx = "ZP.IDX";
+    const string tIdy = "ZP.IDY";
+
+    // PLA, STA nameL, PLA, STA nameH for the register named at A (low), Y (high)
+    pullPair()
+    {
+        STA gNameL
+        STY gNameH
+        LDX #Op.Pla
+        opLine();
+        LDX #Op.Sta
+        mnem();
+        LDA gNameL
+        LDY gNameH
+        AsmOut.Text();
+        LDA #'L'
+        AsmOut.Char();
+        AsmOut.NewLine();
+        LDX #Op.Pla
+        opLine();
+        LDX #Op.Sta
+        mnem();
+        LDA gNameL
+        LDY gNameH
+        AsmOut.Text();
+        LDA #'H'
+        AsmOut.Char();
+        AsmOut.NewLine();
     }
 
     // pinMode(pin, mode) or digitalWrite(pin, value): calls A (low), Y (high) with A = pin, Y = the other
@@ -4152,12 +4337,18 @@ unit AsmGen
                 {
                     LDA loopKinds
                     AND #1
-                }
-                if (NZ)
-                {
-                    LDA #Error.ContinueOutsideForLoop
-                    fail();
-                    return;
+                    if (NZ)
+                    {
+                        // in a for: its next expression, then back to its condition
+                        LDA forNodeL
+                        STA ZP.IDXL
+                        LDA forNodeH
+                        STA ZP.IDXH
+                        LDY #AST.iForNext
+                        AST.FollowIDX();
+                        isNull();
+                        if (NZ) { genEffect(); }
+                    }
                 }
                 LDA loopDepth
                 if (Z)
@@ -4292,6 +4483,23 @@ unit AsmGen
     }
 
     genFor()
+    {
+        LDA forNodeL
+        PHA
+        LDA forNodeH
+        PHA
+        LDA ZP.IDXL
+        STA forNodeL
+        LDA ZP.IDXH
+        STA forNodeH
+        genForLoop();
+        PLA
+        STA forNodeH
+        PLA
+        STA forNodeL
+    }
+
+    genForLoop()
     {
         LDA ZP.IDXL
         PHA
@@ -5014,6 +5222,8 @@ unit AsmGen
     const byte iKind   = 0x7F;      // indexForm's index: Src.Imm (srcValue0), Global or Local (iOffset)
     const byte iOffset = 0x7C;
     const byte shiftN  = 0x7B;      // shiftMul's n
+    const byte forNodeL = 0xBE;     // the innermost for loop (for continue)
+    const byte forNodeH = 0xBF;
 
     // Sets bit A of rowA. Munts: Y
     setBit()

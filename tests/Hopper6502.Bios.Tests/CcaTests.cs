@@ -19,7 +19,7 @@ public class CcaTests
     /// A board with cca and asm in /bin, /usr/include as Install /usr leaves it (System, Interface
     /// and the C runtime, in lower case) and the C file in /c, the current folder.
     /// </summary>
-    internal static BiosMachine Card(string cFile)
+    internal static BiosMachine Card(string cFile, params (string Path, string Text)[] files)
     {
         var m = new BiosMachine(boot: false);
         m.Disk.Write("bin/cca", Builds.Applet("C/CCA.asm").Image, true);
@@ -40,6 +40,8 @@ public class CcaTests
         Lower("Interface", "usr/include/interface");
         Lower("Applets/C/Runtime", "usr/include/c");
         m.Disk.Write("c/" + Path.GetFileName(cFile).ToLowerInvariant(), File.ReadAllBytes(cFile), false);
+        foreach (var (path, text) in files)
+            m.Disk.Write(path, Encoding.ASCII.GetBytes(text), false);
         m.Boot();
         m.Command("cd /c");
         return m;
@@ -123,6 +125,7 @@ public class CcaTests
             "mul 42 div 14 mod 2\n" +
             "ldiv 14285\n" +
             "while 9 28\n" +
+            "for continue 10 36\n" +
             "buffer abcdefghijklmno\n" +
             "char c 100\n" +
             "total 5050\n" +
@@ -161,8 +164,58 @@ public class CcaTests
         Assert.Contains("Stopped\n", m.WaitFor("/c $ ", 100_000_000).Replace("\r", ""));
     }
 
+    private static string Tool(string name) => TestPaths.Repo(Path.Combine("Applets", "C", "Tools", name));
+
+    [Fact]
+    public void TypePrintsAFile()
+    {
+        var m = Card(Tool("Type.c"));
+        Build(m, "type");
+        string text = Run(m, "/c/type type.c");
+        log.WriteLine(text);
+        Assert.Contains("FILE* fp = fopen(arg, \"r\");", text);
+        Assert.EndsWith("    fclose(fp);\n}", text.TrimEnd('\n'));
+    }
+
+    [Fact]
+    public void HexDumpDumpsAFile()
+    {
+        var m = Card(Tool("HexDump.c"), ("c/abc.txt", "ABCDEFGHIJKLMNOPQRS\n"));
+        Build(m, "hexdump");
+        string text = Run(m, "/c/hexdump abc.txt");
+        log.WriteLine(text);
+        Assert.Contains("0000: 41 42 43 44 45 46 47 48  49 4A 4B 4C 4D 4E 4F 50  ABCDEFGH IJKLMNOP\n", text);
+        Assert.Contains("0010: 51 52 53 0A", text);
+    }
+
+    [Fact]
+    public void ZpDumpsZeroPage()
+    {
+        var m = Card(Tool("ZP.c"));
+        Build(m, "zp");
+        string[] rows = Run(m, "/c/zp").Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        log.WriteLine(string.Join("\n", rows));
+        Assert.Equal(16, rows.Length);
+        Assert.Matches(@"^0000: ([0-9A-F]{2} ){16}$", rows[0]);
+        Assert.StartsWith("00F0: ", rows[15]);
+    }
+
+    [Fact]
+    public void CaptureSavesTypedText()
+    {
+        var m = Card(Tool("Capture.c"));
+        Build(m, "capture");
+        m.Mark();
+        m.Type("/c/capture notes\r");
+        m.WaitFor("Capturing:", 100_000_000);
+        m.Type("hello\rworld\x1A");
+        string text = m.WaitFor("/c $ ", 200_000_000).Replace("\r", "");
+        log.WriteLine(text);
+        Assert.Contains("Saved 11 bytes to notes\n", text);
+        Assert.Equal("hello\nworld", Encoding.ASCII.GetString(m.Disk.Read("c/notes")));
+    }
+
     [Theory]
-    [InlineData("Tools/HexDump.c", "hexdump")]   // files: not yet
     [InlineData("Samples/pong.c", "pong")]       // the OLED: not yet
     public void WhatItCannotDoYetLeavesNoFile(string source, string name)
     {
