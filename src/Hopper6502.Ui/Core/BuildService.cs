@@ -75,12 +75,13 @@ public static partial class BuildService
             Defines = new List<string>(defines ?? AssemblerOptions.HopperSbcV2Defines),
         });
 
-    /// <summary>Writes Name.hex, Name.bin and/or Name.lst beside the program. Returns the files written.</summary>
+    /// <summary>Writes Name.hex, Name.bin and/or Name.lst beside the program (not beside a read-only one). Returns the files written.</summary>
     public static List<string> WriteOutputs(AssemblyResult result, string programPath, bool hex, bool bin, bool lst = false)
     {
         var written = new List<string>();
         if (!result.Success) return written;
         string stem = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(programPath)) ?? ".", Path.GetFileNameWithoutExtension(programPath));
+        if (HostFiles.Current.IsReadOnly(stem + ".hex")) return written;      // the browser's built-in folders: nothing is written there
         if (hex)
         {
             HostFiles.Current.WriteText(stem + ".hex", result.ToIntelHex());

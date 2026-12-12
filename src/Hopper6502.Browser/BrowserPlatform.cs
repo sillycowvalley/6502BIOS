@@ -1,0 +1,118 @@
+using System.Runtime.InteropServices.JavaScript;
+using Avalonia.Controls;
+using Avalonia.Platform.Storage;
+
+namespace Hopper6502;
+
+/// <summary>
+/// The IDE in the browser: files and settings kept in the browser (the repository's folders
+/// carried inside, read only), its own file dialogs over those files, the other windows drawn
+/// as panels over the page, and the emulator run from the page's timer. No COM port (a real
+/// board needs the Windows app).
+/// </summary>
+public sealed class BrowserPlatform : IHopperPlatform
+{
+    private const string SettingsKey = "hopper6502.settings";
+    private readonly BrowserFileStore store = new();
+    private readonly OverlayWindows windows = new();
+    private string? savedJson;
+
+    public IFileStore Files => store;
+
+    public BrowserFileStore Store => store;
+
+    public OverlayWindows Overlays => windows;
+
+    /// <summary>True when this browser had no settings kept: the first visit.</summary>
+    public bool FirstVisit { get; private set; }
+
+    public AppSettings LoadSettings()
+    {
+        string? json = LocalStorage.Get(SettingsKey);
+        FirstVisit = json == null;
+        savedJson = json;
+        return json == null ? new AppSettings() : AppSettings.FromJson(json);
+    }
+
+    public void SaveSettings(AppSettings settings)
+    {
+        string json = settings.ToJson();
+        if (json == savedJson) return;
+        if (LocalStorage.Set(SettingsKey, json) == null) savedJson = json;
+    }
+
+    /// <summary>
+    /// A browser tab is never closed the way a window is (Windows saves the settings then), so
+    /// the settings (and which files are open) are kept within a second of any change.
+    /// </summary>
+    public void KeepSettingsSaved(MainView view) =>
+        new Avalonia.Threading.DispatcherTimer(TimeSpan.FromSeconds(1), Avalonia.Threading.DispatcherPriority.Background, (_, _) =>
+        {
+            view.RememberOpenFiles();
+            SavedSettings.Save();
+        }).Start();
+
+    public IWindows Windows => windows;
+
+    public Task<IReadOnlyList<string>> PickToOpenAsync(TopLevel from, FilePick pick) => FileDialogView.OpenAsync(store, pick);
+
+    public Task<string?> PickToSaveAsync(TopLevel from, FilePick pick) => FileDialogView.SaveAsync(store, pick);
+
+    public Task<string?> PickFolderAsync(TopLevel from, string title, string? start) => FileDialogView.FolderAsync(store, title, start);
+
+    /// <summary>Saves bytes to this computer: the browser downloads them (Chrome and Edge ask where).</summary>
+    public async Task<string?> SaveToComputerAsync(TopLevel from, string title, string name, byte[] bytes)
+    {
+        if (!from.StorageProvider.CanSave) return "This browser cannot save files to this computer: open the IDE in Chrome or Edge to download.";
+        var file = await from.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions { Title = title, SuggestedFileName = name });
+        if (file == null) return null;
+        await using (var stream = await file.OpenWriteAsync()) await stream.WriteAsync(bytes);
+        return $"Saved {file.Name} ({bytes.Length} bytes) to this computer.";
+    }
+
+    public bool EmulatorThread => false;
+
+    public bool HasSerial => false;
+
+    public string[] SerialPortNames() => Array.Empty<string>();
+
+    public ISerialLink OpenSerial(string portName, int baudRate = 115200) =>
+        throw new IOException("A real board needs the Windows app.");
+
+    public bool CanExit => false;
+
+    public bool HasSettingsFolder => false;
+
+    public void OpenSettingsFolder() { }
+
+    /// <summary>Opens the page of the Docs folder on GitHub, in a new tab.</summary>
+    public async Task<string?> OpenDocumentAsync(TopLevel from, string name)
+    {
+        var uri = new Uri($"https://github.com/sillycowvalley/6502BIOS/blob/main/Docs/{name}");
+        return await from.Launcher.LaunchUriAsync(uri) ? null : $"The browser would not open {uri}.";
+    }
+
+    public void ExtendFileMenu(MenuItem file, MainView view) => BrowserFileMenu.Extend(file, view, store);
+}
+
+/// <summary>The page itself: its title, and whether closing the tab would lose unsaved edits (main.js asks).</summary>
+public static partial class BrowserPage
+{
+    /// <summary>The view whose unsaved edits the page asks about before the tab closes.</summary>
+    public static MainView? View { get; set; }
+
+    /// <summary>True when an open file has edits not saved (main.js asks before the tab closes or reloads).</summary>
+    [JSExport]
+    public static bool HasUnsavedChanges() => View?.HasChanges == true;
+
+    public static void SetTitle(string title)
+    {
+        try
+        {
+            JSHost.GlobalThis.GetPropertyAsJSObject("document")?.SetProperty("title", title);
+        }
+        catch (JSException)
+        {
+        }
+    }
+}

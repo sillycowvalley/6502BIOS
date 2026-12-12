@@ -1,0 +1,70 @@
+# Publishes the IDE in the browser (src/Hopper6502.Browser) to GitHub Pages, at
+# https://sillycowvalley.github.io/6502BIOS/, whenever main changes something it is built from.
+# It runs the tests first, then publishes with AOT compilation (the emulator runs much faster
+# than without), which needs the wasm-tools workload. Help → About shows the version of the
+# newest release notes (Docs/ReleaseNotes).
+#
+# Once only, in the repository on github.com: Settings → Pages → Build and deployment →
+# Source: GitHub Actions.
+name: Web
+
+on:
+  push:
+    branches: [main]
+    paths: ['src/**', 'BIOS/**', 'Interface/**', 'Applets/**', 'Benchmarks/**', 'Docs/**', '.github/workflows/web.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # The runner may carry a newer SDK; Hopper6502.Browser is built with .NET 10's, as its workload is.
+      - name: Use the .NET 10 SDK
+        run: |
+          echo '{ "sdk": { "version": "10.0.100", "rollForward": "latestFeature" } }' > global.json
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+
+      - name: Test
+        run: dotnet test Hopper6502.sln -c Release
+
+      - name: Install the WebAssembly build tools
+        run: |
+          dotnet --version
+          dotnet workload install wasm-tools
+
+      - name: Publish
+        run: |
+          # The newest version; a release beats its own pre-releases (1.2.0 after 1.2.0-beta.N), as
+          # sort -V ranks a '~' below the end of a version.
+          version=$(ls Docs/ReleaseNotes/*.md | xargs -n1 basename | sed 's/^v//; s/\.md$//' | tr '-' '~' | sort -V | tail -1 | tr '~' '-')
+          dotnet publish src/Hopper6502.Browser -c Release -o publish -p:RunAOTCompilation=true -p:Version="${version:-0.1.0}"
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: publish/wwwroot
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
