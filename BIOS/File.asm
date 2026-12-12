@@ -226,9 +226,8 @@ unit File
     //
     // Table, directory and header sectors pass through SectorBuffer (0x0800-0x09FF), a
     // write-back cache of one sector. Data moves 256 bytes at a time through FileDataBuffer,
-    // so a save fills it twice per sector: the first half starts the sector's write, which the
-    // card holds open until the second half (CompactFlash.open; another command in between
-    // closes it with zeros, and the second half then rewrites the whole sector).
+    // so a save fills it twice per sector; the first half waits in SectorBuffer (and goes to
+    // the card if something else needs the buffer meanwhile).
     // A save links its chain into the table as it goes and records its first sector in the
     // header; EndSave writes the directory entry, then the header without it. A save that is
     // abandoned, fails, or is cut off by a power failure is freed by the next file call.
@@ -296,7 +295,7 @@ unit File
     const uint otherL      = 0x0633;    // Rename: the entry being renamed; Delete: the folder
     const uint otherH      = 0x0634;
     const uint nameSize    = 0x0635;    // DirName: the buffer's size
-    // (0x0636-0x0638: CompactFlash's open transfer)
+    // (0x0636-0x0638: unused)
     const uint tableL      = 0x0639;    // Load: the table sector whose half is in FileDataBuffer (0: none)
     const uint tableH      = 0x063A;
     const uint tableHalf   = 0x063B;    //   which half: 0 or 0x80
@@ -315,6 +314,7 @@ unit File
         Empty = 0,
         Clean = 1,      // a sector as it is on the card
         Dirty = 2,      // a sector changed in RAM, not yet written
+        Half  = 3,      // the first half of the save's sector
     }
 
     const string signature = "HF4";
@@ -430,9 +430,15 @@ unit File
     writeHeader()
     {
         setLba0();
-        LDA bufferTagL
-        ORA bufferTagH
-        if (Z) { STZ bufferState }
+        LDA bufferState
+        DEC A
+        CMP #2
+        if (NC)                         // Clean or Dirty: holds bufferTag
+        {
+            LDA bufferTagL
+            ORA bufferTagH
+            if (Z) { STZ bufferState }
+        }
         LDA # CompactFlash.cmdWrite
         CompactFlash.command();
         if (NC) { return; }
@@ -537,21 +543,43 @@ unit File
         STA bufferState
     }
 
-    // Writes SectorBuffer to its sector if it is dirty. lbaL/lbaH are kept.
-    // Out: C clear on a disk error.
+    // Writes SectorBuffer to the card if it must be kept: a dirty sector to its own place,
+    // the first half of the save's sector to that sector (the second half follows later).
+    // lbaL/lbaH are kept. Out: C clear on a disk error.
     evict()
     {
         LDA bufferState
         CMP # BufferState.Dirty
-        if (NZ) { SEC return; }         // empty or clean
+        if (NC) { SEC return; }         // empty or clean
+        if (NZ)                         // Half
+        {
+            LDA mode
+            CMP # FileMode.Saving
+            if (NZ)
+            {
+                STZ bufferState         // the save was abandoned: drop its data
+                SEC
+                return;
+            }
+        }
         LDA CompactFlash.lbaL
         PHA
         LDA CompactFlash.lbaH
         PHA
-        LDA bufferTagL
+        LDA bufferState
+        CMP # BufferState.Half
+        if (Z)
+        {
+            LDA sectorL
+            LDX sectorH
+        }
+        else
+        {
+            LDA bufferTagL
+            LDX bufferTagH
+        }
         STA CompactFlash.lbaL
-        LDA bufferTagH
-        STA CompactFlash.lbaH
+        STX CompactFlash.lbaH
         setBuffer();
         CompactFlash.WriteSector();
         if (C) { tag(); }               // the sector now holds exactly SectorBuffer
@@ -1110,7 +1138,9 @@ unit File
         ADC #0
         STA CompactFlash.lbaH
         LDA bufferState
-        if (NZ)                         // Clean or Dirty: SectorBuffer holds bufferTag
+        DEC A
+        CMP #2
+        if (NC)                         // Clean or Dirty: SectorBuffer holds bufferTag
         {
             LDA CompactFlash.lbaL
             CMP bufferTagL
@@ -1435,9 +1465,8 @@ unit File
         SEC
     }
 
-    // FileDataBuffer is full. The first half of a sector starts the sector's write, which the
-    // card holds open for the second half; the second half finishes it. The table sector the
-    // chain is linked in stays in SectorBuffer meanwhile.
+    // FileDataBuffer is full: the first half of a sector waits in SectorBuffer, the second
+    // is written with it.
     flushHalf()
     {
         LDA half
@@ -1445,40 +1474,41 @@ unit File
         {
             newSector();
             if (NC) { return; }
-            dataLba();
-            CompactFlash.StartWriteHalf();
+            evict();
             if (NC) { return; }
+            LDY #0
+            loop
+            {
+                LDA Buffers.FileDataBuffer, Y
+                STA Buffers.SectorBuffer, Y
+                INY
+                if (Z) { break; }
+            }
+            LDA # BufferState.Half
+            STA bufferState
             INC half
+            SEC
             return;
         }
         writeData();
         STZ half
     }
 
-    // CompactFlash.lba = the save's sector, buffer = FileDataBuffer.
-    dataLba()
+    // Writes the save's sector: the first half (in SectorBuffer, or read back from the card),
+    // then FileDataBuffer.
+    writeData()
     {
         LDA sectorL
         STA CompactFlash.lbaL
         LDA sectorH
         STA CompactFlash.lbaH
-        STZ CompactFlash.bufferL
-        LDA #(Buffers.FileDataBuffer / 256)
-        STA CompactFlash.bufferH
-    }
-
-    // Writes FileDataBuffer as the second half of the save's sector: straight into the open
-    // write, or, if another command closed it meanwhile (the card then holds the first half and
-    // zeros), by reading the sector back and writing it whole.
-    writeData()
-    {
-        dataLba();
-        CompactFlash.FinishWrite();
-        if (C) { return; }
-        LDA ZP.LastError
-        if (NZ) { CLC return; }
-        bufferSector();
-        if (NC) { return; }
+        LDA bufferState
+        CMP # BufferState.Half
+        if (NZ)
+        {
+            bufferSector();             // it went to the card meanwhile
+            if (NC) { return; }
+        }
         STZ bufferState                 // SectorBuffer is no longer a copy of any sector
         setBuffer();
         LDA #(Buffers.FileDataBuffer / 256)

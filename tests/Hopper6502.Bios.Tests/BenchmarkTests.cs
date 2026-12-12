@@ -112,19 +112,19 @@ public class BenchmarkTests
     /// <summary>The v2 figures in Docs/BIOS.md (14 MHz).</summary>
     internal static class Recorded
     {
-        public const long Ls = 210_217;
-        public const long LoadCc = 352_131;
-        public const long Save32 = 525_820;
-        public const long CcHello = 536_557;
-        public const long RunHello = 30_951;
-        public const long Vasm = 403_816;
-        public const long Vm = 142_087;
-        public const long Math = 1_403_728;
-        public const long Heap = 42_345_024;
-        public const long EditOpen = 1_295_532;
-        public const long EditSave = 3_926_042;
-        public const long CFile = 419_374;
-        public const long Hex = 15_505_117;
-        public const long LoadVasm = 584_459;
+        public const long Ls = 210_208;
+        public const long LoadCc = 352_016;
+        public const long Save32 = 873_501;
+        public const long CcHello = 536_494;
+        public const long RunHello = 30_942;
+        public const long Vasm = 409_764;
+        public const long Vm = 144_970;
+        public const long Math = 1_400_947;
+        public const long Heap = 42_343_642;
+        public const long EditOpen = 1_315_911;
+        public const long EditSave = 3_925_963;
+        public const long CFile = 476_957;
+        public const long Hex = 15_515_291;
+        public const long LoadVasm = 584_308;
     }
 }

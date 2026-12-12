@@ -16,10 +16,6 @@ unit CompactFlash
     const byte lbaH      = ZP.FS16;
     const byte buffer2H  = 0x0A;       // WriteSector: page of the second 256 bytes
 
-    // A sector left half done: 1 = a read whose second half has not been taken yet (ReadHalf),
-    // 2 = a write whose second half has not been given yet (StartWriteHalf). The card keeps
-    // the transfer open; the next command first finishes it (the rest read and dropped, or
-    // zeros written), so the card never sees a command in the middle of a transfer.
     // fastPage's loop, copied into RAM at reset (the BIOS's own copy is write-protected) so
     // its eight stores can be patched with the destination: STA abs,Y is a cycle quicker
     // than STA [zp],Y and Y steps by 8 (about 16 cycles a byte against 19).
@@ -43,10 +39,6 @@ unit CompactFlash
     };
     const byte fastLoopSize = 50;
 
-    const uint open      = 0x0636;
-    const uint openL     = 0x0637;     // its sector
-    const uint openH     = 0x0638;
-
     const byte busy      = 0x80;       // status bits
     const byte drq       = 0x08;
     const byte err       = 0x01;
@@ -61,7 +53,6 @@ unit CompactFlash
     // every other bit set, which no card shows), or the device register does not keep a write.
     Initialize()
     {
-        STZ open
         LDX #(fastLoopSize - 1)
         loop
         {
@@ -122,60 +113,10 @@ unit CompactFlash
         SysCalls.Error();
     }
 
-    // Finishes a transfer left half done (see 'open').
-    close()
-    {
-        LDA open
-        if (Z) { return; }
-        STZ open
-        CMP #1
-        if (Z)
-        {
-            LDA #0
-            readLimited();              // the second half of a read: dropped
-            return;
-        }
-        LDY #64                         // the second half of a write: zeros
-        loop
-        {
-            STZ ZP.CFDATA
-            STZ ZP.CFDATA
-            STZ ZP.CFDATA
-            STZ ZP.CFDATA
-            DEY
-            if (Z) { break; }
-        }
-        wait();
-    }
-
-    // Out: Z set if the open transfer (A = its kind) is on sector lbaL/lbaH.
-    isOpen()
-    {
-        CMP open
-        if (NZ) { return; }
-        LDA lbaL
-        CMP openL
-        if (NZ) { return; }
-        LDA lbaH
-        CMP openH
-    }
-
-    // Records the transfer on sector lbaL/lbaH as half done (A = its kind).
-    setOpen()
-    {
-        STA open
-        LDA lbaL
-        STA openL
-        LDA lbaH
-        STA openH
-        SEC
-    }
-
     // A = command for one sector at lbaL/lbaH. Out: C set when the card wants the data.
     command()
     {
         PHA
-        close();
         LDA #1
         STA ZP.CFCOUNT
         LDA lbaL
@@ -220,61 +161,26 @@ unit CompactFlash
         SEC
     }
 
-    // A = 0 or 1: reads that half of sector lbaL/lbaH (256 bytes at [buffer]). After the first
-    // half the read stays open, so the second half comes straight from the card next time,
-    // unless another command came in between.
+    // A = 0 or 1: reads sector lbaL/lbaH and keeps only that half (256 bytes at [buffer]).
     ReadHalf()
     {
-        CMP #0
-        if (NZ)
+        PHA
+        startRead();
+        PLA                             // C kept
+        if (NC) { return; }
+        if (Z)
         {
-            LDA #1
-            isOpen();
-            if (Z)
-            {
-                STZ open
-                readPage();             // the second half, still waiting in the card
-                SEC
-                return;
-            }
-            startRead();
-            if (NC) { return; }
+            readPage();
+            LDA #0
+            readLimited();              // the second half is read and dropped
+        }
+        else
+        {
             LDA #0
             readLimited();              // the first half is read and dropped
             readPage();
-            SEC
-            return;
         }
-        startRead();
-        if (NC) { return; }
-        readPage();
-        LDA #1
-        setOpen();
-    }
-
-    // Starts writing sector lbaL/lbaH with 256 bytes from [buffer]; the card then waits for
-    // the second half (FinishWrite). Out: C set on success.
-    StartWriteHalf()
-    {
-        LDA # cmdWrite
-        command();
-        if (NC) { return; }
-        writePage();
-        LDA #2
-        setOpen();
-    }
-
-    // The second half of sector lbaL/lbaH from [buffer], if its write is still open.
-    // Out: C set when written; C clear with LastError 0 if the write was closed meanwhile
-    // (the sector then holds the first half and zeros), else a disk error.
-    FinishWrite()
-    {
-        LDA #2
-        isOpen();
-        if (NZ) { CLC return; }
-        STZ open
-        writePage();
-        wait();
+        SEC
     }
 
     // Reads the card's IDENTIFY DEVICE data into [buffer] (512 bytes).
