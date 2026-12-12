@@ -269,6 +269,18 @@ unit Parser
         }
     }
     
+    // Bit 7 set: a character of an identifier (A-Z, a-z, 0-9, _ and .), for BIT charClass, X
+    const byte[] charClass = {
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,   // 0x00
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,   // 0x10
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x80, 0,   // 0x20
+        0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0, 0, 0, 0, 0, 0,   // 0x30
+        0, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80,   // 0x40
+        0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0, 0, 0, 0, 0x80,   // 0x50
+        0, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80,   // 0x60
+        0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0, 0, 0, 0, 0   // 0x70
+    };
+    
     // Read identifier or keyword into token buffer
     readIdentifier()
     {
@@ -277,20 +289,13 @@ unit Parser
         
         loop
         {
-            peek();
-            Char.IsAlphaNumeric();
-            if (NC)
-            {
-                CMP #'_'
-                if (NZ)
-                {
-                    CMP #'.'
-                    if (NZ) { break; }
-                }
-            }
+            LDA currentChar
+            TAX
+            if (MI) { break; }          // 0x80 and up: not in the table
+            BIT charClass, X
+            if (PL) { break; }          // not an identifier character
             
             // Store character in buffer
-            LDA currentChar
             STA [tokenBuffer], Y
             next();
             INY
@@ -1352,11 +1357,12 @@ unit Parser
         LDA tokenBufferH
         STA STRH
         
-        // Input: STR points to opcode name to find
+        // Input: STR points to the opcode name to find, A = its length
         // Output:
         //   C if found, NC if not
         //   OpCode in A
         //   Arguments in Y
+        LDA tokenLength
         OpCodes.FindOpCode();
         if (NC)
         {
@@ -1404,10 +1410,67 @@ unit Parser
             return;
         }
         Buffer.Emit(); // emit the opcode
-       
-        CPY # Arguments.None
+        
+        // the operands: one of a simple kind, or two or three for the combined kinds
+        switch (Y)
+        {
+            case Arguments.CharByte:
+            {
+                LDY # Arguments.Char
+                parseOperand(); if (NC) { return; }
+                LDY # Arguments.Byte
+                nextOperand(); if (NC) { return; }
+            }
+            case Arguments.CharChar:
+            {
+                LDY # Arguments.Char
+                parseOperand(); if (NC) { return; }
+                LDY # Arguments.Char
+                nextOperand(); if (NC) { return; }
+            }
+            case Arguments.CharCharByte:
+            {
+                LDY # Arguments.Char
+                parseOperand(); if (NC) { return; }
+                LDY # Arguments.Char
+                nextOperand(); if (NC) { return; }
+                LDY # Arguments.Byte
+                nextOperand(); if (NC) { return; }
+            }
+            default:
+            {
+                parseOperand(); if (NC) { return; }
+            }
+        }
+        
+        // function ID in TOP
+        LDA currentFunctionID
+        STA ZP.TOP0
+        Buffer.CheckFunctionSize();
+    }
+    
+    // A second or third operand (kind in Y), after an optional comma
+    nextOperand()
+    {
+        PHY
+        GetToken();
+        LDA tokenType
+        CMP # TokenType.Comma
         if (NZ)
         {
+            UngetToken();
+        }
+        PLY
+        parseOperand();
+    }
+    
+    // One operand of a simple kind (Y = Arguments): parse it and emit it. C on success.
+    // A label is a branch offset from the next byte, so a label must be the last operand.
+    parseOperand()
+    {
+        CPY # Arguments.None
+        if (Z) { SEC return; }
+        
             PHY
             
             GetToken();
@@ -1565,11 +1628,6 @@ unit Parser
                     Buffer.Emit();
                 }
             }
-        }
-        
-        // function ID in TOP
-        LDA currentFunctionID
-        STA ZP.TOP0
-        Buffer.CheckFunctionSize();
+        SEC
     }
 }

@@ -203,15 +203,15 @@ DUMP         0x94                   // Diagnostic stack dump
 PUSHD        0x98  + byte           // Push data address (byte offset)
 PUSHD2       0x9A  + word           // Push data address (word offset)
 STRC         0x9C                   // Pop index, pop string, push char
-STRCMP       0x9E                   // Pop 2 strings, push -1/0/1
+STRCMP       0x9E                   // Pop 2 strings, push 0xFF/0/1: first <, =, > second (unsigned bytes)
 ```
 
 ### Memory Access Operations (0xA0-0xA6)
 ```
 READB        0xA0                   // Pop address word, push byte
-WRITEB       0xA2                   // Pop address word, pop byte
+WRITEB       0xA2                   // Pop byte, pop address word, write the byte
 READW        0xA4                   // Pop address word, push word
-WRITEW       0xA6                   // Pop address word, pop word
+WRITEW       0xA6                   // Pop word, pop address word, write the word (LSB first)
 ```
 
 ### Data Section Array Access (0xA8-0xAA)
@@ -243,11 +243,21 @@ ROTB         0xC4                   // Rotate top 3 bytes (b3 b2 b1 → b1 b3 b2
 PICKW        0xC8  + byte           // Duplicate nth word from stack (n=0 is top)
 ```
 
+### Locals as Pointers and Operands (0xCC-0xD4)
+These work on local words directly, with no stack traffic. Operands are separated by spaces or commas; a label must be last.
+```
+READBL       0xCC  + char           // Push the byte at the address in local[a]
+WRITEBL      0xCE  + char + byte    // Write the byte to the address in local[a]
+ADDLL        0xD0  + char + char    // local[dst] += local[src] (words)
+BLELR        0xD2  + char + char + byte // Branch reverse if local[a] <= local[b] (unsigned words)
+BGTLF        0xD4  + char + char + byte // Branch forward if local[a] > local[b] (unsigned words)
+```
+
 ### Branch Offset Handling
 
 All branch instructions use positive byte offsets (0-255):
-- **Forward branches** (BRAF, BZF, BNZF, BGTWF): Add offset to PC of next instruction
-- **Reverse branches** (BRAR, BZR, BNZR, BLEWR): Subtract offset from PC of next instruction
+- **Forward branches** (BRAF, BZF, BNZF, BGTWF, BGTLF): Add offset to PC of next instruction
+- **Reverse branches** (BRAR, BZR, BNZR, BLEWR, BLELR): Subtract offset from PC of next instruction
 - Branches are guaranteed to stay within the current 256-byte page
 - No page crossing checks needed
 
