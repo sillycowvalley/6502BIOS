@@ -511,7 +511,23 @@ public partial class MainView
         if (bytes.Count > 0)
         {
             Terminal.Model.Feed(bytes);
-            if (uploader != null && !uploader.Finished)
+            if (usrInstall != null && usrInstall.Running)
+            {
+                foreach (byte b in bytes)
+                {
+                    var reply = usrInstall.OnReceived(b);
+                    if (reply.Length > 0) session.Send(Encoding.ASCII.GetString(reply));
+                    if (!usrInstall.Running) break;
+                }
+                if (!usrInstall.Running)
+                {
+                    session.FullSpeed = Settings.FullSpeed;
+                    if (usrInstall.Error == null) Report($"Installed {usrInstall.Installed} files in /usr/src.");
+                    else Report($"Install /usr stopped: {usrInstall.Error}", MessageLevel.Error);
+                    UpdateView();
+                }
+            }
+            else if (uploader != null && !uploader.Finished)
             {
                 string? reply = uploader.OnOutput(Encoding.ASCII.GetString(bytes.ToArray()));
                 if (reply != null) session.Send(reply);
@@ -1086,7 +1102,7 @@ public partial class MainView
             Report($"Start the board first (Ctrl+F5 runs a program on the BIOS) and wait for its prompt, then {what}.", MessageLevel.Warning);
             return false;
         }
-        if (installing || (uploader != null && !uploader.Finished))
+        if (installing || (uploader != null && !uploader.Finished) || (usrInstall != null && usrInstall.Running))
         {
             Report("Wait for the upload under way to finish.", MessageLevel.Warning);
             return false;
@@ -1101,6 +1117,37 @@ public partial class MainView
     }
 
     private void OnInstallBin(object? sender, RoutedEventArgs e) => InstallBin();
+
+    private void OnInstallUsr(object? sender, RoutedEventArgs e) => InstallUsr();
+
+    private UsrInstall? usrInstall;                                     // Install /usr under way
+
+    /// <summary>
+    /// Tools → Install /usr: puts the C and VM assembly samples (<see cref="UsrFiles"/>) in
+    /// /usr/src/c and /usr/src/vasm on the running v2 board, with mkdir and receive (Install /bin
+    /// puts those in /bin). Existing copies are replaced.
+    /// </summary>
+    internal bool InstallUsr()
+    {
+        if (!ReadyToCopy("install /usr")) return false;
+        if (!session!.HasCard)
+        {
+            Report("Install /usr is for the v2 board: the v3 BIOS keeps the old shell, without folders.", MessageLevel.Warning);
+            return false;
+        }
+        var files = UsrFiles.Find();
+        if (files.Count == 0)
+        {
+            Report("No samples were found (Applets/C/Samples and Applets/VM/Samples above the IDE's folder).", MessageLevel.Error);
+            return false;
+        }
+        usrInstall = new UsrInstall(files);
+        Report($"Installing {files.Count} files in /usr/src: {string.Join(", ", files.Select(f => f.Path[(f.Path.LastIndexOf('/') + 1)..]))}…");
+        session.FullSpeed = true;
+        session.Send(Encoding.ASCII.GetString(usrInstall.Start()));
+        UpdateView();
+        return true;
+    }
 
     /// <summary>The Install /bin under way, from its build to its last upload (for tests).</summary>
     internal Task? InstallBuild { get; private set; }
@@ -1479,7 +1526,7 @@ public partial class MainView
         RunToCursorMenu.IsEnabled = (design || paused) && !real;
         ResetMenu.IsEnabled = NmiMenu.IsEnabled = PowerMenu.IsEnabled = session != null;
         CopyToBoardMenu.IsEnabled = running;
-        InstallBinMenu.IsEnabled = running && session!.HasCard;
+        InstallBinMenu.IsEnabled = InstallUsrMenu.IsEnabled = running && session!.HasCard;
         RealBoardMenu.IsEnabled = design;
         if (design) SetStatus(lastBuild == null ? "Ready." : $"Ready. Last build: {Path.GetFileName(lastProgram)}.");
         else if (running) SetStatus(uploader != null && !uploader.Finished

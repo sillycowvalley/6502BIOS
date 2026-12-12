@@ -7,7 +7,7 @@ public class BinTests
 {
     private static string? Read(string p) => File.Exists(p) ? File.ReadAllText(p) : null;
 
-    private static readonly string[] Expected = { "cat", "cp", "df", "hd", "ls", "mkdir", "mv", "pwd", "rm", "rmdir", "cc", "vasm", "vm", "edit" };
+    private static readonly string[] Expected = { "cat", "cp", "df", "hd", "ls", "mkdir", "mv", "pwd", "rm", "rmdir", "cc", "vasm", "vm", "edit", "receive" };
 
     private static readonly Lazy<List<BinProgram>> built = new(() =>
     {
@@ -82,6 +82,29 @@ public class BinTests
         Assert.Equal(1100, fs.Read("home/Notes.txt")!.Length);
         Assert.Equal("small"u8.ToArray(), fs.Read("home/notes.txt"));
         Assert.Equal((2000 - 321 - 4) * 512L, fs.FreeBytes);                   // 3 sectors and 1
+    }
+
+    [Fact]
+    public void UsrInstallMakesTheFoldersThenReceivesEachFile()
+    {
+        var install = new UsrInstall(new[] { new UsrFile("/usr/src/c/a.c", "AB"u8.ToArray()), new UsrFile("/usr/src/vasm/b.vma", new byte[] { 0x0A }) });
+        string Feed(string text) => string.Concat(text.Select(c => Encoding.ASCII.GetString(install.OnReceived((byte)c))));
+        Assert.Equal("mkdir /usr /usr/src /usr/src/c /usr/src/vasm\r", Encoding.ASCII.GetString(install.Start()));
+        Assert.Equal("receive /usr/src/c/a.c\r", Feed("mkdir /usr\nfile exists\n/ $ "));     // a folder there already is fine
+        Assert.Equal("4142.", Feed("receive /usr/src/c/a.c\nREADY\n"));
+        Assert.Equal("receive /usr/src/vasm/b.vma\r", Feed("SAVED 0x0002 BYTES\n/ $ "));
+        Assert.Equal("0A.", Feed("READY\n"));
+        Assert.Equal("", Feed("SAVED 0x0001 BYTES\n/ $ "));
+        Assert.True(install.Done);
+        Assert.Null(install.Error);
+
+        var noBin = new UsrInstall(new[] { new UsrFile("/usr/src/c/a.c", new byte[1]) });
+        noBin.Start();
+        foreach (char c in "mkdir /usr\nfile not found\n/ $ ") noBin.OnReceived((byte)c);
+        Assert.Contains("Install /bin first", noBin.Error);
+
+        Assert.Equal("HexDump.vma", UsrFiles.BoardName("HexDump.VMA", ".vma"));
+        Assert.Equal("", UsrFiles.BoardName("a name with spaces.c", ".c"));
     }
 
     [Fact]

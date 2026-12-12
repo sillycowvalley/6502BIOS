@@ -221,7 +221,7 @@ path, `bin/ls`; `HF3` in the v3 flash).
 ### /bin
 
 The v2 shell's commands (`ls`, `pwd`, `mkdir`, `rmdir`, `rm`, `mv`, `cp`, `cat`, `df`, `hd`) and the
-tools `cc`, `vasm`, `vm` and `edit` are programs in the card's `/bin` ([Shell.md](Shell.md)). The
+tools `cc`, `vasm`, `vm`, `edit` and `receive` are programs in the card's `/bin` ([Shell.md](Shell.md)). The
 IDE builds them from `Applets\Commands` and the tools' folders:
 
 - **A blank card gets them by itself.** When a BIOS applet starts on a card with no file system,
@@ -232,6 +232,20 @@ IDE builds them from `Applets\Commands` and the tools' folders:
   `format`. You see each upload in the Console; Messages says when all are in.
 - On the real board, **Install /bin** under the Real Board Console does the same over the COM port
   (format a new card first with `format`).
+
+### /usr
+
+**Tools → Install /usr** (and **Install /usr** under the Real Board Console, v2) puts the samples on
+the board, to compile, assemble or read there:
+
+| On the board | From |
+|---|---|
+| `/usr/src/c` | every `.c` file in `Applets\C\Samples` and `Applets\C\Tools` |
+| `/usr/src/vasm` | every `.vma` file in `Applets\VM\Samples` and `Applets\VM\Tools` |
+
+It types `mkdir` for the folders, then `receive path` for each file and sends the file, so it needs
+`/bin` (Install /bin first). Files already there are replaced. A new sample in those folders goes
+with the next Install /usr.
 
 ### Using the applets
 
@@ -285,8 +299,10 @@ and the port closes and the emulator's console comes back.
      the program `name`.
    - **Install /bin** builds the programs for `/bin` and installs each with `hex /bin/name`, one
      after another ([/bin](#bin)); the status line counts them.
-   - **Flash SBC BIOS…** picks a BIOS `.hex` built for the v3 board, types `FLASH` and sends it; press
-     the board's reset button when it says `FLASHED: PRESS RESET`.
+   - **Install /usr** (v2) puts the C and VM assembly samples in `/usr/src` ([/usr](#usr)).
+   - **Flash SBC BIOS…** (v3) picks a BIOS `.hex` built for the v3 board, types `FLASH` and sends it;
+     press the board's reset button when it says `FLASHED: PRESS RESET`. The v2 board's BIOS is in
+     an EEPROM, burnt off the board.
 
 The status line shows progress and how a transfer ended. Only one program can have a COM port
 open: close Tera Term first.
