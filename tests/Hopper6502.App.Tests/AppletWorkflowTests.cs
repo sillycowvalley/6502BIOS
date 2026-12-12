@@ -65,7 +65,7 @@ public class AppletWorkflowTests
             var u = new AppletUploader("receive", receive.ToIntelHex(), formatFirst: !formatted, arguments: boardName,
                 payload: AppletUploader.ReceivePayload(bytes));
             Script(u);
-            Assert.Contains($"SAVED 0x{bytes.Length:X4} BYTES", u.ResultText);
+            Assert.Contains($"saved 0x{bytes.Length:X4} bytes", u.ResultText);
         }
 
         /// <summary>Types a command at the prompt and returns what it printed before the next prompt.</summary>

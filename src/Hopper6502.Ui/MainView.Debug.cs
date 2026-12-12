@@ -548,7 +548,7 @@ public partial class MainView
                     session.FullSpeed = Settings.FullSpeed;
                     Report(uploader.Payload == null
                         ? $"Copied {copyDescription}."
-                        : $"Copied {copyDescription}: {uploader.ResultText.Split('\n').LastOrDefault(l => l.Contains("SAVED")) ?? uploader.ResultText}");
+                        : $"Copied {copyDescription}: {uploader.ResultText.Split('\n').LastOrDefault(l => l.Contains("saved", StringComparison.OrdinalIgnoreCase)) ?? uploader.ResultText}");
                     copyDescription = null;
                     UpdateView();
                 }
