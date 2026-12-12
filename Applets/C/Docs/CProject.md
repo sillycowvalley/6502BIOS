@@ -201,7 +201,11 @@ The lexer stops with `UnexpectedCharacter` (or the parser with a syntax error) o
 
 ## Built-in Functions
 
-[Unchanged sections omitted for brevity]
+- Console: `printf`, `putchar(c)`, `getch()`, `kbhit()` (also true after Ctrl+C or the NMI button)
+- Time: `millis()`, `seconds()`, `delay(ms)`
+- Pins: `pinMode(pin, mode)` (0 input, 1 output), `digitalWrite(pin, value)` (0 or 1); pins 0-15
+- Memory: `malloc(size)`, `free(p)`
+- Files: `fopen`, `fclose`, `fgetc`, `fputc`, `fread`, `fwrite`
 
 ## Example Programs
 
