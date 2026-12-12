@@ -200,7 +200,7 @@ public class RegularBenchmarkTests
         public const long Nrl = 1_996_208;
         public const long SieveC = 151_265_409;
         public const long MandelbrotC = 231_294_144;
-        public const long SieveCca = 48_125_289;
-        public const long MandelbrotCca = 115_494_519;
+        public const long SieveCca = 23_250_782;
+        public const long MandelbrotCca = 79_008_755;
     }
 }
