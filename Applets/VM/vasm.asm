@@ -232,25 +232,7 @@ program VASM
                 break;
             }
             
-            // reserve space for the function table (256 bytes)
-            LDY #128
-            LDA #0
-            loop {
-                Buffer.Reserve();
-                Buffer.Reserve();
-                DEY
-                if (Z) { break; }
-            }
-            
-            // reserve space for the globals (256 bytes)
-            LDY #128
-            LDA #0
-            loop {
-                Buffer.Reserve();
-                Buffer.Reserve();
-                DEY
-                if (Z) { break; }
-            }
+            // (Buffer.Initialize reserved the function table and the function size table)
             LDA STRL
             STA filenameL
             LDA STRH
