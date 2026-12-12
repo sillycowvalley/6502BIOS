@@ -556,12 +556,7 @@ unit Gen6502
         
         // Recurse on first child
         LDY # AST.iChild
-        LDA [ZP.IDX], Y
-        TAX
-        INY
-        LDA [ZP.IDX], Y
-        STA ZP.IDXH
-        STX ZP.IDXL
+        AST.FollowIDX();
         EmitStrings();
         
         // Restore and recurse on sibling
@@ -572,12 +567,7 @@ unit Gen6502
         if (NC) { return; } 
         
         LDY #AST.iNext
-        LDA [ZP.IDX], Y
-        TAX
-        INY
-        LDA [ZP.IDX], Y
-        STA ZP.IDXH
-        STX ZP.IDXL
+        AST.FollowIDX();
         EmitStrings();
     }
     

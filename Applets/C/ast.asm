@@ -511,6 +511,19 @@ unit AST
         PLY
     }
 
+    // Follow a pointer field: IDX = the word at [IDX + Y]
+    // Input: IDX = node, Y = field offset
+    // Output: IDX = the field's value, X = its low byte, A = its high byte, Y = offset + 1
+    FollowIDX()
+    {
+        LDA [ZP.IDX], Y
+        TAX
+        INY
+        LDA [ZP.IDX], Y
+        STA ZP.IDXH
+        STX ZP.IDXL
+    }
+    
     // Add a child node to a parent node
     // Input:  ZP.IDX = parent node (preserved)
     //         ZP.IDY = child node to add
@@ -750,12 +763,7 @@ unit AST
         
         // Now IDX = CompoundStmt, search its children for local VarDecls
         LDY #AST.iChild
-        LDA [ZP.IDX], Y
-        TAX
-        INY
-        LDA [ZP.IDX], Y
-        STA ZP.IDXH
-        STX ZP.IDXL
+        FollowIDX();
         
         loop
         {
@@ -810,12 +818,7 @@ unit AST
             
             // Move to next sibling
             LDY #AST.iNext
-            LDA [ZP.IDX], Y
-            TAX
-            INY
-            LDA [ZP.IDX], Y
-            STA ZP.IDXH
-            STX ZP.IDXL
+            FollowIDX();
         }
         
         // Not found in locals, now search globals at root
@@ -1264,12 +1267,7 @@ unit AST
                 
                 // Print init expression if present
                 LDY #AST.iForInit
-                LDA [ZP.IDX], Y
-                TAX
-                INY
-                LDA [ZP.IDX], Y
-                STA ZP.IDXH
-                STX ZP.IDXL
+                FollowIDX();
                 
                 LDA ZP.IDXL
                 ORA ZP.IDXH
@@ -1291,12 +1289,7 @@ unit AST
                 
                 // Print exit expression if present
                 LDY #AST.iForExit
-                LDA [ZP.IDX], Y
-                TAX
-                INY
-                LDA [ZP.IDX], Y
-                STA ZP.IDXH
-                STX ZP.IDXL
+                FollowIDX();
                 
                 LDA ZP.IDXL
                 ORA ZP.IDXH
@@ -1318,12 +1311,7 @@ unit AST
                 
                 // Print next expression if present
                 LDY #AST.iForNext
-                LDA [ZP.IDX], Y
-                TAX
-                INY
-                LDA [ZP.IDX], Y
-                STA ZP.IDXH
-                STX ZP.IDXL
+                FollowIDX();
                 
                 LDA ZP.IDXL
                 ORA ZP.IDXH
@@ -1909,12 +1897,7 @@ unit AST
         
         // Process first child with increased indentation
         LDY # iChild
-        LDA [ZP.IDX], Y
-        TAX
-        INY
-        LDA [ZP.IDX], Y
-        STA ZP.IDXH
-        STX ZP.IDXL
+        FollowIDX();
         
         LDA ZP.IDXL
         ORA ZP.IDXH
@@ -1933,12 +1916,7 @@ unit AST
         
         // Process next sibling at same indentation
         LDY # iNext
-        LDA [ZP.IDX], Y
-        TAX
-        INY
-        LDA [ZP.IDX], Y
-        STA ZP.IDXH
-        STX ZP.IDXL
+        FollowIDX();
         
         LDA ZP.IDXL
         ORA ZP.IDXH

@@ -384,12 +384,7 @@ LDA #'x' Print.Char(); Print.Space(); Print.String(); Print.Space();
                 
                 // Move to next argument
                 LDY #AST.iNext
-                LDA [ZP.IDX], Y
-                TAX
-                INY
-                LDA [ZP.IDX], Y
-                STA ZP.IDXH
-                STX ZP.IDXL
+                AST.FollowIDX();
             }
             if (NC) { break; }
             
@@ -754,12 +749,7 @@ Print.Hex(); LDA #'f' Print.Char();LDA #'f' Print.Char();
        
         // Get child pointer (the operand)
         LDY #AST.iChild
-        LDA [ZP.IDX], Y
-        TAX
-        INY
-        LDA [ZP.IDX], Y
-        STA ZP.IDXH
-        STX ZP.IDXL
+        AST.FollowIDX();
 
         loop
         {
@@ -1021,12 +1011,7 @@ LDA #'y' Print.Char(); Print.Space(); Print.String(); Print.Space();
             STA ZP.IDXH
             
             LDY #AST.iNext
-            LDA [ZP.IDX], Y
-            TAX
-            INY
-            LDA [ZP.IDX], Y
-            STA ZP.IDXH
-            STX ZP.IDXL
+            AST.FollowIDX();
             
             generateExpression(); if (NC) { break; }
             
@@ -1329,12 +1314,7 @@ LDA #'y' Print.Char(); Print.Space(); Print.String(); Print.Space();
             STA ZP.IDXH
             
             LDY #AST.iNext
-            LDA [ZP.IDX], Y
-            TAX
-            INY
-            LDA [ZP.IDX], Y
-            STA ZP.IDXH
-            STX ZP.IDXL
+            AST.FollowIDX();
             
             generateExpression(); if (NC) { break; }
             
@@ -1570,12 +1550,7 @@ Print.Space();
             
             // Now get its sibling (second child -> RHS expression)
             LDY #AST.iNext
-            LDA [ZP.IDX], Y
-            TAX
-            INY
-            LDA [ZP.IDX], Y
-            STA ZP.IDXH
-            STX ZP.IDXL
+            AST.FollowIDX();
             
             // Generate code for RHS expression (puts value in ZP.TOP)
             generateExpression();
@@ -1609,12 +1584,7 @@ Print.Space();
                 
                 // Get pointer expression (child of UnaryOp)
                 LDY #AST.iChild
-                LDA [ZP.IDX], Y
-                TAX
-                INY
-                LDA [ZP.IDX], Y
-                STA ZP.IDXH
-                STX ZP.IDXL
+                AST.FollowIDX();
                 
                 // Generate code to get pointer
                 generateExpression();
@@ -2133,12 +2103,7 @@ LDA #'z' Print.Char(); Print.Space(); Print.String(); Print.Space();
             
             // Move to sibling (body)
             LDY #AST.iNext
-            LDA [ZP.IDX], Y
-            TAX
-            INY
-            LDA [ZP.IDX], Y
-            STA ZP.IDXH
-            STX ZP.IDXL
+            AST.FollowIDX();
             
             generateStatement(); if (NC) { break; }
                         
@@ -2239,12 +2204,7 @@ LDA #'z' Print.Char(); Print.Space(); Print.String(); Print.Space();
             {
                 // Get the expression (child)
                 LDY # AST.iChild
-                LDA [ZP.IDX], Y
-                TAX
-                INY
-                LDA [ZP.IDX], Y
-                STA ZP.IDXH
-                STX ZP.IDXL
+                AST.FollowIDX();
                 
                 // Generate the expression (any type)
                 generateExpression();
@@ -2407,12 +2367,7 @@ Print.Hex(); LDA #'s' Print.Char();
             STA ZP.IDXH
             
             LDY #AST.iNext
-            LDA [ZP.IDX], Y
-            TAX
-            INY
-            LDA [ZP.IDX], Y
-            STA ZP.IDXH
-            STX ZP.IDXL
+            AST.FollowIDX();
             
             generateStatement(); if (NC) { break; }
             VCode.Flush(); if (NC) { break; }
@@ -2427,20 +2382,10 @@ Print.Hex(); LDA #'s' Print.Char();
             STA ZP.IDXH
             
             LDY #AST.iNext
-            LDA [ZP.IDX], Y
-            TAX
-            INY
-            LDA [ZP.IDX], Y
-            STA ZP.IDXH
-            STX ZP.IDXL
+            AST.FollowIDX();
             
             LDY #AST.iNext
-            LDA [ZP.IDX], Y
-            TAX
-            INY
-            LDA [ZP.IDX], Y
-            STA ZP.IDXH
-            STX ZP.IDXL
+            AST.FollowIDX();
             
             LDA ZP.IDXL
             ORA ZP.IDXH
@@ -2497,20 +2442,10 @@ Print.Hex(); LDA #'s' Print.Char();
                 STA ZP.IDXH
                 
                 LDY #AST.iNext
-                LDA [ZP.IDX], Y
-                TAX
-                INY
-                LDA [ZP.IDX], Y
-                STA ZP.IDXH
-                STX ZP.IDXL
+                AST.FollowIDX();
                 
                 LDY #AST.iNext
-                LDA [ZP.IDX], Y
-                TAX
-                INY
-                LDA [ZP.IDX], Y
-                STA ZP.IDXH
-                STX ZP.IDXL
+                AST.FollowIDX();
                 
                 generateStatement(); if (NC) { break; }
                 VCode.Flush(); if (NC) { break; }
@@ -2756,12 +2691,7 @@ Print.Hex(); LDA #'s' Print.Char();
         
         // Get first child
         LDY #AST.iChild
-        LDA [ZP.IDX], Y
-        TAX
-        INY
-        LDA [ZP.IDX], Y
-        STA ZP.IDXH
-        STX ZP.IDXL
+        AST.FollowIDX();
         
         // Walk all children of Program
         loop

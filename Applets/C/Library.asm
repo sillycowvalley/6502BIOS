@@ -249,12 +249,7 @@ unit Library
     {
         // Get first argument node (skip identifier, get its sibling)
         LDY #AST.iChild
-        LDA [ZP.IDX], Y
-        TAX
-        INY
-        LDA [ZP.IDX], Y
-        STA ZP.IDXH
-        STX ZP.IDXL
+        AST.FollowIDX();
         
         LDY #AST.iNext
         LDA [ZP.IDX], Y
@@ -810,21 +805,11 @@ unit Library
         {
             // first child is identifier (which we already know is "printf")
             LDY #AST.iChild
-            LDA [ZP.IDX], Y
-            TAX
-            INY
-            LDA [ZP.IDX], Y
-            STA ZP.IDXH
-            STX ZP.IDXL
+            AST.FollowIDX();
             
             // Move to first argument (sibling of identifier)
             LDY #AST.iNext
-            LDA [ZP.IDX], Y
-            TAX
-            INY
-            LDA [ZP.IDX], Y
-            STA ZP.IDXH
-            STX ZP.IDXL
+            AST.FollowIDX();
             
             // Should be a StringLit node
             LDY #AST.iNodeType

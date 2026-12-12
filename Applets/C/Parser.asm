@@ -861,12 +861,7 @@ unit Parser
                     
                     // Move to next parameter
                     LDY #AST.iNext
-                    LDA [ZP.IDX], Y
-                    TAX
-                    INY
-                    LDA [ZP.IDX], Y
-                    STA ZP.IDXH
-                    STX ZP.IDXL
+                    AST.FollowIDX();
                 }
             }
         
