@@ -11,17 +11,17 @@
     ZP.BUF       0x80
     
     Mem.Allocate  0x00
-    Mem.Free      0x01
+    Mem.Free      0x02
     
     Print.String  0x11
-    Print.Char    0x12
-    Print.Hex     0x13
-    Print.NewLine 0x14
+    Print.Char    0x24
+    Print.Hex     0x26
+    Print.NewLine 0x28
     
-    FOpen         0x30
-    FClose        0x31
-    FGetC         0x32 
-    Arg.Get       0x37
+    FOpen         0x60
+    FClose        0x62
+    FGetC         0x64 
+    Arg.Get       0x6E
     
     fileHandle     0
     byteCount     -1

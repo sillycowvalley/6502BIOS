@@ -6,9 +6,9 @@
     ZP.IDX       0x1A
     
     Print.String  0x11
-    Print.Char    0x12
-    Print.Hex     0x13
-    Print.NewLine 0x14
+    Print.Char    0x24
+    Print.Hex     0x26
+    Print.NewLine 0x28
     
     addr          0
     rowCounter   -2

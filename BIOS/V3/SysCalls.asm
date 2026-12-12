@@ -7,9 +7,9 @@ unit SysCalls
     // N and Z reflecting A (so PinRead's "Z set when low" holds). X is destroyed.
 
 #ifdef HOPPER_V3
-    const byte callCount = 0x3C;        // v3: FileLoad, FileSize, FlashErase and FlashWrite too
+    const byte idLimit = 0x78;          // v3: 0x3C calls (FileLoad, FileSize, FlashErase and FlashWrite too); IDs 0, 2 ...
 #else
-    const byte callCount = 0x3A;        // v2: FileLoad and FileSize too
+    const byte idLimit = 0x74;          // v2: 0x3A calls (FileLoad and FileSize too); IDs 0, 2 ...
 #endif
 
     // handler for each call ID, in ID order (Docs/API.md)
@@ -49,21 +49,17 @@ unit SysCalls
     };
 #endif
 
-    // X = call ID, other inputs as the call needs
+    // X = call ID (even: twice the call's number, as the applets' Interface/ defines them),
+    // other inputs as the call needs
     SystemCallDispatcher()
     {
-        CPX # callCount
+        CPX # idLimit
         if (C)
         {
             invalid();
             return;
         }
         PHY
-        PHA
-        TXA
-        ASL A
-        TAX
-        PLA
         callHandler();
         PLY
         TAX                 // N and Z from A, C kept

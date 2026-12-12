@@ -2,7 +2,7 @@
 .CONST
     ZP.STR  0x1E
 
-    Print.String 0x11
+    Print.String 0x22
 
 .DATA
     STR0 "Hello, World!\n"

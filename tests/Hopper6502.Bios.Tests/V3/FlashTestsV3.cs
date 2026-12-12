@@ -5,7 +5,7 @@ namespace Hopper6502.Bios.Tests.V3;
 /// <summary>The v3 BIOS's bank register at reset and its flash calls (FlashErase, FlashWrite).</summary>
 public class FlashTestsV3
 {
-    private const byte FlashErase = 0x3A, FlashWrite = 0x3B;
+    private const byte FlashErase = 0x74, FlashWrite = 0x76;         // call IDs are even: twice the call's number
     private const ushort Code = 0x0B00, Source = 0x0C00, Flags = 0x70;
 
     /// <summary>Calls a system call from RAM, as an applet would, and spins. Returns the flags it returned (C = bit 0).</summary>

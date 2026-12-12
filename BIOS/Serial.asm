@@ -26,6 +26,7 @@ unit Serial
         STA ZP.UARTLCR              // 8-N-1
         LDA #0x07
         STA ZP.UARTFCR              // FIFOs on and cleared
+        STZ Slots.TxRoom            // the first character waits for an empty FIFO
         LDA #0x23
         STA ZP.UARTMCR              // DTR, RTS, automatic flow control
         LDA #0x01
@@ -63,12 +64,22 @@ unit Serial
         }
     }
 
-    // A = character. Preserves A, X and Y.
+    // A = character. Preserves A, X and Y. The 16550's transmit FIFO holds 16 characters:
+    // once it is empty (THRE) 16 can be written without waiting, so the work between
+    // characters overlaps the line. Slots.TxRoom counts the room left, less one.
     WriteChar()
     {
-        loop
+        DEC Slots.TxRoom
+        if (MI)
         {
-            if (BBS5, ZP.UARTLSR) { break; }   // transmit holding register empty
+            loop
+            {
+                if (BBS5, ZP.UARTLSR) { break; }   // transmit FIFO empty
+            }
+            PHA
+            LDA #15
+            STA Slots.TxRoom
+            PLA
         }
         STA ZP.UARTDATA
     }

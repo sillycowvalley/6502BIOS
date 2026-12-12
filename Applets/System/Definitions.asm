@@ -16,7 +16,7 @@ unit Definitions
     // 0x10-0x1F: Core registers (ACC, TOP, NEXT, IDX, IDY, STR)
     // 0x20-0x23: System vectors (JumpTable, BIOSDISPATCH)
     // 0x24-0x27: Timer ticks (TICK0-3)
-    // 0x28-0x29: Emulator support (EmulatorPCL/H)
+    // 0x28-0x29: the BIOS's (0x28: its transmit FIFO count)
     //
     // SHARED WORKSPACE (0x30-0x41) - LEAF FUNCTIONS ONLY
     // -------------------------------------------------------
