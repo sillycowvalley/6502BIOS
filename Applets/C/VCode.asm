@@ -571,6 +571,51 @@ unit VCode
         
         flush();
     }
+    // Number of argument bytes after each VCode (indexed by VOpCode)
+    const byte[] vopArguments = {
+        0,  // None
+        0,  // PushNEXT
+        0,  // PushTOP
+        0,  // PopNEXT
+        0,  // PopTOP
+        1,  // PutNEXT
+        1,  // GetNEXT
+        0,  // IncNEXT
+        0,  // DecNEXT
+        0,  // PushC
+        0,  // LongADD
+        0,  // Discard
+        1,  // Inc
+        0,  // NEXTtoTOP
+        0,  // TOPtoNEXT
+        0,  // CtoNEXT
+        1,  // PushBYTE
+        1,  // BYTEtoNEXT
+        1,  // GetTOP
+        1,  // PutTOP
+        0,  // Reserve
+        0,  // NEXTZero
+        2,  // PushWORD
+        0,  // CtoONE
+        2,  // WORDtoTOP
+        1,  // LoadNEXT
+        1,  // StoreNEXT
+        1,  // PutZERO
+        1,  // PutONE
+        1,  // BYTEtoTOP
+        0,  // LongSUB
+        0,  // PushZero
+        0,  // PushOne
+        0,  // ZeroNEXT
+        0,  // OneNEXT
+        0,  // OneTOP
+        0,  // PopBYTE
+        1,  // GetBYTE
+        1   // LongADDPut
+    };
+    
+    // Generate the 6502 code for the VCodes in the buffer, then empty it
+    // Output: C set on success, clear on failure
     flush()
     {
         IsEmpty();
@@ -592,225 +637,23 @@ Gen6502.emitByte(); SEC PLY
             LDA [vcodeBuffer], Y
             AND # VOpCode.Mask
             STA vOpCode
+            TAX
             INY
             
-            switch (A)
-            {
-                case VOpCode.PushNEXT:
-                {
-                    PHY pushNEXT(); PLY if (NC) { return; }
-                }
-                case VOpCode.PushTOP:
-                {
-                    PHY pushTOP(); PLY if (NC) { return; }
-                }
-                case VOpCode.PopNEXT:
-                {
-                    PHY popNEXT(); PLY if (NC) { return; }
-                }
-                case VOpCode.PopBYTE:
-                {
-                    PHY popBYTE(); PLY if (NC) { return; }
-                }
-                case VOpCode.PopTOP:
-                {
-                    PHY popTOP(); PLY if (NC) { return; }
-                }
-                case VOpCode.PushC:
-                {
-                    PHY pushC(); PLY if (NC) { return; }
-                }
-                case VOpCode.Discard:
-                {
-                    PHY discard(); PLY if (NC) { return; }
-                }
-                case VOpCode.Reserve:
-                {
-                    PHY reserveSlot(); PLY if (NC) { return; }
-                }
-                case VOpCode.NEXTZero:
-                {
-                    PHY nextZero(); PLY if (NC) { return; }
-                }
-                
-                case VOpCode.IncNEXT:
-                {
-                    PHY incNEXT(); PLY if (NC) { return; }
-                }
-                case VOpCode.DecNEXT:
-                {
-                    PHY decNEXT(); PLY if (NC) { return; }
-                }
-                
-                case VOpCode.LongADD:
-                {
-                    PHY longADD(); PLY if (NC) { return; }
-                }
-                case VOpCode.LongSUB:
-                {
-                    PHY longSUB(); PLY if (NC) { return; }
-                }
-                
-                case VOpCode.LongADDPut:
-                {
-                    LDA [vcodeBuffer], Y // BP offset
-                    INY
-                    PHY longADDPut(); PLY if (NC) { return; }
-                }
-                case VOpCode.GetNEXT:
-                {
-                    LDA [vcodeBuffer], Y // BP offset
-                    INY
-                    PHY getNEXT(); PLY if (NC) { return; }
-                }
-                case VOpCode.GetBYTE:
-                {
-                    LDA [vcodeBuffer], Y // BP offset
-                    INY
-                    PHY getBYTE(); PLY if (NC) { return; }
-                }
-                case VOpCode.GetTOP:
-                {
-                    LDA [vcodeBuffer], Y // BP offset
-                    INY
-                    PHY getTOP(); PLY if (NC) { return; }
-                }
-                case VOpCode.PutNEXT:
-                {
-                    LDA [vcodeBuffer], Y // BP offset
-                    INY
-                    PHY putNEXT(); PLY if (NC) { return; }
-                }
-                case VOpCode.PutZERO:
-                {
-                    LDA [vcodeBuffer], Y // BP offset
-                    INY
-                    PHY putZERO(); PLY if (NC) { return; }
-                }
-                case VOpCode.PutONE:
-                {
-                    LDA [vcodeBuffer], Y // BP offset
-                    INY
-                    PHY putONE(); PLY if (NC) { return; }
-                }
-                case VOpCode.PutTOP:
-                {
-                    LDA [vcodeBuffer], Y // BP offset
-                    INY
-                    PHY putTOP(); PLY if (NC) { return; }
-                }
-                case VOpCode.LoadNEXT:
-                {
-                    LDA [vcodeBuffer], Y // offset
-                    INY
-                    PHY loadNEXT(); PLY if (NC) { return; }
-                }
-                case VOpCode.StoreNEXT:
-                {
-                    LDA [vcodeBuffer], Y // offset
-                    INY
-                    PHY storeNEXT(); PLY if (NC) { return; }
-                }
-                
-                case VOpCode.PushBYTE:
-                {
-                    LDA [vcodeBuffer], Y // LSB argument
-                    INY
-                    PHY pushCHAR(); PLY if (NC) { return; }
-                }
-                case VOpCode.BYTEtoNEXT:
-                {
-                    LDA [vcodeBuffer], Y // LSB argument
-                    INY
-                    PHY BYTEtoNEXT(); PLY if (NC) { return; }
-                }
-                case VOpCode.BYTEtoTOP:
-                {
-                    LDA [vcodeBuffer], Y // LSB argument
-                    INY
-                    PHY BYTEtoTOP(); PLY if (NC) { return; }
-                }
-                case VOpCode.Inc:
-                {
-                    LDA [vcodeBuffer], Y // BP offset
-                    INY
-                    PHY inc(); PLY if (NC) { return; }
-                }
-                
-                case VOpCode.PushWORD:
-                {
-                    LDA [vcodeBuffer], Y // word argument LSB -> A
-                    PHA
-                    INY
-                    LDA [vcodeBuffer], Y // word argument MSB -> X                 
-                    INY
-                    TAX
-                    PLA
-                    PHY pushWORD(); PLY if (NC) { return; }
-                }
-                case VOpCode.WORDtoTOP:
-                {
-                    LDA [vcodeBuffer], Y // word argument LSB -> A
-                    PHA
-                    INY
-                    LDA [vcodeBuffer], Y // word argument MSB -> X                 
-                    INY
-                    TAX
-                    PLA
-                    PHY WORDtoTOP(); PLY if (NC) { return; }
-                }
-                
-                case VOpCode.PushZero:
-                {
-                    PHY pushZero(); PLY if (NC) { return; }
-                }
-                case VOpCode.PushOne:
-                {
-                    PHY pushOne(); PLY if (NC) { return; }
-                }
-                case VOpCode.ZeroNEXT:
-                {
-                    PHY zeroNEXT(); PLY if (NC) { return; }
-                }
-                case VOpCode.OneNEXT:
-                {
-                    PHY oneNEXT(); PLY if (NC) { return; }
-                }
-                case VOpCode.OneTOP:
-                {
-                    PHY oneTOP(); PLY if (NC) { return; }
-                }
-                
-                
-                
-                case VOpCode.NEXTtoTOP:
-                {
-                    PHY NEXTtoTOP(); PLY if (NC) { return; }
-                }
-                case VOpCode.TOPtoNEXT:
-                {
-                    PHY TOPtoNEXT(); PLY if (NC) { return; }
-                }
-                case VOpCode.CtoNEXT:
-                {
-                    PHY CtoNEXT(); PLY if (NC) { return; }
-                }
-                case VOpCode.CtoONE:
-                {
-                    PHY CtoONE(); PLY if (NC) { return; }
-                }
-                
-                default:
-                {
-#ifdef DEBUG
-Print.Hex(); LDA #'v' Print.Char();LDA #'c' Print.Char();
-#endif
-                    LDA #Error.NotImplemented
-                    Errors.ShowIDX();
-loop { }                    
-                    if (NC) { return; }
-                }
-            }
+            TYA
+            CLC
+            ADC vopArguments, X
+            PHA                    // index of the next VCode
+            
+            INY
+            LDA [vcodeBuffer], Y   // second argument byte (MSB of a word), if any
+            STA vzArgument1
+            DEY
+            LDA [vcodeBuffer], Y   // first argument byte (LSB or BP offset), if any
+            
+            flushOp();             // X = VOpCode, A = first argument
+            PLY
+            if (NC) { return; }
 #ifdef DEBUG
 PHY
 LDA #OpCode.NOP  
@@ -824,6 +667,66 @@ Gen6502.emitByte(); SEC PLY
         clearPeeps();
         SEC
     }
+    
+    // Generate the 6502 code for one VCode (a jump table)
+    // Input: X = VOpCode, A = first argument byte, vzArgument1 = second argument byte
+    // Output: C set on success, clear on failure
+    flushOp()
+    {
+        switch (X)
+        {
+            case VOpCode.PushNEXT:     { pushNEXT(); }
+            case VOpCode.PushTOP:      { pushTOP(); }
+            case VOpCode.PopNEXT:      { popNEXT(); }
+            case VOpCode.PopTOP:       { popTOP(); }
+            case VOpCode.PutNEXT:      { putNEXT(); }
+            case VOpCode.GetNEXT:      { getNEXT(); }
+            case VOpCode.IncNEXT:      { incNEXT(); }
+            case VOpCode.DecNEXT:      { decNEXT(); }
+            case VOpCode.PushC:        { pushC(); }
+            case VOpCode.LongADD:      { longADD(); }
+            case VOpCode.Discard:      { discard(); }
+            case VOpCode.Inc:          { inc(); }
+            case VOpCode.NEXTtoTOP:    { NEXTtoTOP(); }
+            case VOpCode.TOPtoNEXT:    { TOPtoNEXT(); }
+            case VOpCode.CtoNEXT:      { CtoNEXT(); }
+            case VOpCode.PushBYTE:     { pushCHAR(); }
+            case VOpCode.BYTEtoNEXT:   { BYTEtoNEXT(); }
+            case VOpCode.GetTOP:       { getTOP(); }
+            case VOpCode.PutTOP:       { putTOP(); }
+            case VOpCode.Reserve:      { reserveSlot(); }
+            case VOpCode.NEXTZero:     { nextZero(); }
+            case VOpCode.PushWORD:     { pushWORD(); }
+            case VOpCode.CtoONE:       { CtoONE(); }
+            case VOpCode.WORDtoTOP:    { WORDtoTOP(); }
+            case VOpCode.LoadNEXT:     { loadNEXT(); }
+            case VOpCode.StoreNEXT:    { storeNEXT(); }
+            case VOpCode.PutZERO:      { putZERO(); }
+            case VOpCode.PutONE:       { putONE(); }
+            case VOpCode.BYTEtoTOP:    { BYTEtoTOP(); }
+            case VOpCode.LongSUB:      { longSUB(); }
+            case VOpCode.PushZero:     { pushZero(); }
+            case VOpCode.PushOne:      { pushOne(); }
+            case VOpCode.ZeroNEXT:     { zeroNEXT(); }
+            case VOpCode.OneNEXT:      { oneNEXT(); }
+            case VOpCode.OneTOP:       { oneTOP(); }
+            case VOpCode.PopBYTE:      { popBYTE(); }
+            case VOpCode.GetBYTE:      { getBYTE(); }
+            case VOpCode.LongADDPut:   { longADDPut(); }
+            default:                 { notImplemented(); }
+        }
+    }
+    
+    notImplemented()
+    {
+#ifdef DEBUG
+TXA Print.Hex(); LDA #'v' Print.Char();LDA #'c' Print.Char();
+#endif
+        LDA #Error.NotImplemented
+        Errors.ShowIDX();
+        loop { }
+    }
+    
     clearPeeps()
     {
         STZ peep0
@@ -2431,10 +2334,9 @@ Print.Space(); LDA #'J' Print.Char();
         ZP.TOP3
     };
     
-    WORDtoTOP() // A = LSB, X = MSB, top 16 bits are zero
+    WORDtoTOP() // A = LSB, vzArgument1 = MSB, top 16 bits are zero
     {
         STA vzArgument
-        STX vzArgument1
                
         LDA vzArgument
         if (Z)
@@ -2496,10 +2398,9 @@ Print.Space(); LDA #'J' Print.Char();
         (StackPage3 / 256)
     };
     
-    pushWORD() // A = LSB, X = MSB
+    pushWORD() // A = LSB, vzArgument1 = MSB
     {
         STA vzArgument
-        STX vzArgument1
         
         // SP -> X
         LDA #OpCode.TSX  
