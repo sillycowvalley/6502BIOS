@@ -85,6 +85,65 @@ public class AppletTests
         m.Disk.Check();
     }
 
+    /// <summary>Assembles a VM program with vasm on the board and returns what it prints.</summary>
+    private string RunVm(string source, string name = "prog")
+    {
+        var m = With(("bin/vasm", "VM/vasm.asm"), ("bin/vm", "VM/VM.asm"));
+        m.Disk.Write(name + ".vma", Encoding.ASCII.GetBytes(source), false);
+        m.Boot();
+        Assert.Contains("Created", Run(m, "vasm " + name, 4_000_000_000));
+        string text = Run(m, name).Replace("\r", "");
+        m.Disk.Check();
+        return text;
+    }
+
+    [Fact]
+    public void VmWordsThroughMemory()
+    {
+        // WRITEW and READW: the value 0x1234 at a heap address, LSB first; then read back
+        const string source =
+            ".CONST\n    ZP.ACC 0x10\n    ZP.IDX 0x1A\n    Mem.Allocate 0x00\n    Print.Char 0x24\n    Print.Hex 0x26\n    Print.NewLine 0x28\n" +
+            ".MAIN\n    ENTER 2\n    PUSHW 4\n    POPZW ZP.ACC\n    SYSCALL Mem.Allocate\n    PUSHZW ZP.IDX\n    POPLW 0\n" +
+            "    PUSHLW 0\n    PUSHW 0x1234\n    WRITEW\n" +
+            "    PUSHLW 0\n    READB\n    POPA\n    SYSCALL Print.Hex\n" +
+            "    PUSHLW 0\n    PUSHW1\n    ADDW\n    READB\n    POPA\n    SYSCALL Print.Hex\n" +
+            "    PUSHB 32\n    POPA\n    SYSCALL Print.Char\n" +
+            "    PUSHLW 0\n    READW\n    POPA\n    SYSCALL Print.Hex\n    POPA\n    SYSCALL Print.Hex\n" +
+            "    SYSCALL Print.NewLine\n    DROPW\n    LEAVE\n    HALT\n";
+        Assert.Contains("3412 1234\n", RunVm(source));
+    }
+
+    [Fact]
+    public void VmStringCharacterAndCompare()
+    {
+        // STRC keeps the VM's PC (the instructions after it run); STRCMP gives -1, 0 or 1
+        const string source =
+            ".CONST\n    Print.Char 0x24\n    Print.Hex 0x26\n    Print.NewLine 0x28\n" +
+            ".DATA\n    HELLO \"HELLO\"\n    ABC \"ABC\"\n    ABD \"ABD\"\n    AB \"AB\"\n" +
+            ".MAIN\n" +
+            "    PUSHD HELLO\n    PUSHB 1\n    STRC\n    POPA\n    SYSCALL Print.Char\n" +
+            "    PUSHD HELLO\n    PUSHB 4\n    STRC\n    POPA\n    SYSCALL Print.Char\n" +
+            "    PUSHD ABC\n    PUSHD ABD\n    STRCMP\n    POPA\n    SYSCALL Print.Hex\n" +
+            "    PUSHD ABC\n    PUSHD ABC\n    STRCMP\n    POPA\n    SYSCALL Print.Hex\n" +
+            "    PUSHD ABD\n    PUSHD ABC\n    STRCMP\n    POPA\n    SYSCALL Print.Hex\n" +
+            "    PUSHD AB\n    PUSHD ABC\n    STRCMP\n    POPA\n    SYSCALL Print.Hex\n" +
+            "    PUSHD ABC\n    PUSHD AB\n    STRCMP\n    POPA\n    SYSCALL Print.Hex\n" +
+            "    SYSCALL Print.NewLine\n    HALT\n";
+        Assert.Contains("EOFF0001FF01\n", RunVm(source));
+    }
+
+    [Fact]
+    public void VmStopsOnAFileThatIsNotAVmProgram()
+    {
+        var m = With(("bin/vm", "VM/VM.asm"));
+        m.Disk.Write("notes.txt", Encoding.ASCII.GetBytes("just some text, not a VM program\n"), false);
+        m.Boot();
+        string text = Run(m, "vm notes.txt").Replace("\r", "");
+        Assert.Equal("Bad Binary\n", text);
+        Assert.Contains("memory", Run(m, "mem"));
+        m.Disk.Check();
+    }
+
     [Theory]
     [InlineData("hello.c", "", "Hello World!")]
     [InlineData("Fibo.c", "", "Fibo(10) = 55")]
