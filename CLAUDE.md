@@ -35,11 +35,13 @@ loading and saving a file, DIR, HEX upload), and optimisations must show a cycle
   terminal model, build service, Go To Definition, applet upload, debug map and stepping, and
   `EmulatorSession`, the only class that touches `HopperSbc`); the window is `MainWindow` (split
   into `.Files.cs` and `.Debug.cs`). Usage is in `Docs/IDE.md`.
-- `BIOS/`: the new BIOS (Hopper Assembly, `BIOS/BIOS.asm`), described in `Docs/BIOS.md`.
+- `BIOS/`: the new BIOS (Hopper Assembly, `BIOS/BIOS.asm`), for the v2 board only, described in
+  `Docs/BIOS.md`. `BIOS/V3/` is the v3 board's copy (with its own `Interface/`), kept as it is
+  until the v3 work starts. The v1 board runs the original BIOS (tests/TestData/Kernel).
 - `tests/Hopper6502.*.Tests`: one xUnit project per library, all headless, plus
-  `Hopper6502.Bios.Tests` (the new BIOS on the emulated board, driven through its console; `V2/`
-  runs the v2 build on the emulated v2 board) and
-  `Hopper6502.Integration.Tests` (the original BIOS, built by our assembler, on the emulated board).
+  `Hopper6502.Bios.Tests` (the new BIOS on the emulated v2 board, driven through its console;
+  `V3/` runs `BIOS/V3` on the emulated v3 board) and
+  `Hopper6502.Integration.Tests` (the original BIOS, built by our assembler, on the emulated v1 board).
   `Hopper6502.App.Tests` uses Avalonia.Headless with Skia, so its window tests also save
   screenshots (to `bin/.../screenshots`, or the folder in `HOPPER6502_SCREENSHOTS`).
 - `Applets/`: the BIOS applets (EDIT, CC, VM, VASM, ...) and their `System/` wrapper units: the
@@ -57,8 +59,9 @@ loading and saving a file, DIR, HEX upload), and optimisations must show a cycle
   Commands live in a standard menu bar with Visual Studio's keys (F7 build, F5 debug, Ctrl+F5 run,
   Shift+F5 stop, F9 breakpoint, F10/F11/Shift+F11 step), not toolbars.
 - Each library is UI-free and has its own test project, so everything but the window can be tested headless.
-- The assembler predefines the board's symbols (`AssemblerOptions.HopperSbcDefinesFor`): v1
-  CPU_8MHZ, W65C22_VIA, ACIA_6850; v2 CPU_14MHZ (CPU_8MHZ at 8 MHz), W65C22_VIA, UART_16C550.
+- The assembler predefines the board's symbols (`AssemblerOptions.HopperSbcDefinesFor`): v2
+  CPU_14MHZ (CPU_8MHZ at 8 MHz), W65C22_VIA, UART_16C550 (the BIOS's board); v1 CPU_8MHZ,
+  W65C22_VIA, ACIA_6850 (the original BIOS); v3 CPU_6MHZ, W65C22_VIA, USB_FT245, HOPPER_V3.
   I/O is always in zero page (no ZEROPAGE_IO); only the frozen copies in tests/TestData still test
   ZEROPAGE_IO, and the assembler predefines it for files there.
 

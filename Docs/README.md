@@ -1,7 +1,7 @@
 # Hopper 6502 BIOS Documentation
 
 The Hopper 6502 BIOS is a small ROM operating system for the [Hopper 6502 SBC](Hardware.md).
-It provides a command shell, a heap, an EEPROM file system, serial console I/O,
+It provides a command shell, a heap, a CompactFlash file system, serial console I/O,
 a millisecond timer, GPIO, 32-bit integer maths and IEEE 754 floats.
 User programs ("applets") are loaded into RAM at `0x0B00` and call back into the
 BIOS through a single system-call vector.
@@ -15,7 +15,7 @@ BIOS through a single system-call vector.
 | [Assembler.md](Assembler.md) | Hopper 6502 Assembly language and toolchain |
 | [Shell.md](Shell.md) | Built-in shell commands and how programs are launched |
 | [BIOS.md](BIOS.md) | How the BIOS is built: structure, interrupts, heap, serial, tests |
-| [FileSystem.md](FileSystem.md) | The EEPROM file system format |
+| [FileSystem.md](FileSystem.md) | The file system format |
 | [IDE.md](IDE.md) | The Hopper 6502 IDE: editing, building, running on the emulated board, debugging |
 | [Emulator.md](Emulator.md) | The IDE's emulator of the board: fidelity and the `HopperSbc` API |
 | [Infographics/](Infographics/README.md) | One-page quick-reference sheets: the IDE, the applets, the board, the BIOS, Hopper Assembly, memory, the 65C02 |
@@ -32,8 +32,8 @@ system call. The symbols it sets:
 | `ROM_8K` | ROM from `0xE000` |
 | `HOPPER_BIOS` | The reset code seeds the system call vector |
 
-The assembler predefines the board's symbols: `CPU_8MHZ`, `W65C22_VIA` and `ACIA_6850` for the
-Hopper 6502 SBC v1; `CPU_14MHZ` (`CPU_8MHZ` at the bring-up clock), `W65C22_VIA` and `UART_16C550`
-for v2. I/O is in zero page on every board, so there is no symbol for it. Every feature is always
-built in: the EEPROM file system, the C-style file calls and floats. An ID past the last call
+The BIOS is built for the Hopper 6502 SBC v2: the assembler predefines its symbols, `CPU_14MHZ`
+(`CPU_8MHZ` at the bring-up clock), `W65C22_VIA` and `UART_16C550`. (The v1 board runs the original
+Hopper BIOS; the v3 board has its own copy in `BIOS/V3/`.) I/O is in zero page on every board, so
+there is no symbol for it. Every feature is always built in: the file system, the C-style file calls and floats. An ID past the last call
 returns `ErrorID.InvalidSystemCall`.

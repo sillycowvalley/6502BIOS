@@ -22,16 +22,20 @@ public class MainWindowTests
         }
     }
 
-    private static MainWindow Open(RunMode mode, params string[] files)
+    private static MainWindow Open(RunMode mode, params string[] files) => Open(mode, Hopper6502.Emu.BoardModel.V2, files);
+
+    /// <summary>Opens the window with fresh settings on a board (v2 is the IDE's default; v1 runs the original BIOS).</summary>
+    private static MainWindow Open(RunMode mode, Hopper6502.Emu.BoardModel board, params string[] files)
     {
         SavedSettings.Detached = true;
         SavedSettings.Current = new AppSettings
         {
             RunMode = mode,
+            Board = board,
             FullSpeed = true,
             SaveHex = false,
             EepromPath = Path.Combine(TestPaths.TempFolder(), "EEPROM.bin"),
-            BiosPath = null,   // the IDE's default: the repository's BIOS (BIOS/BIOS.asm, the new one)
+            BiosPath = null,   // the IDE's default: the repository's BIOS for the board (v2: BIOS/BIOS.asm)
         };
         var window = new MainWindow(files);
         window.Show();
@@ -87,7 +91,7 @@ public class MainWindowTests
     public void RunsARomProgramOnTheV2Board()
     {
         string card = Path.Combine(TestPaths.TempFolder(), "CF.img");
-        var window = Open(RunMode.RomProgram, TestPaths.TestData("BoardV2/CfTest.asm"));
+        var window = Open(RunMode.RomProgram, Hopper6502.Emu.BoardModel.V1, TestPaths.TestData("BoardV2/CfTest.asm"));
         Assert.Equal("Hopper 6502 SBC v1, 8 MHz", window.BoardModelDescription);
         Assert.Contains("(SBC v1)", window.Title);
         window.UseCardImage(card);
@@ -260,7 +264,7 @@ public class MainWindowTests
     [AvaloniaFact]
     public void RunsTheBiosAsARomProgram()
     {
-        var window = Open(RunMode.RomProgram, TestPaths.Bios);
+        var window = Open(RunMode.RomProgram, Hopper6502.Emu.BoardModel.V1, TestPaths.Bios);   // the original BIOS: the v1 board
         Assert.True(window.Start(debugging: false));
         Assert.Equal(MainWindow.DebugMode.RunningFree, window.Mode);
         Pump(window, () => window.Console.ScreenText().EndsWith(">", StringComparison.Ordinal));
@@ -317,16 +321,17 @@ public class MainWindowTests
         Pump(window, () => window.Mode == MainWindow.DebugMode.Paused);
         Assert.Equal(TestPaths.HelloCallLine, window.CurrentLine?.Line);
         Assert.Equal(UploadStage.Running, window.Uploader?.Stage);
-        // the default BIOS is the new one: 8K at 0xE000, so the board has 56K of RAM
+        // the default board is v2 and its BIOS the new one
         Assert.Equal(TestPaths.NewBios, RomImage.FindDefaultBios());
-        Assert.Equal("56K RAM, ROM 0xE000-0xFFFF", window.BoardDescription);
+        Assert.Equal("64K RAM, ROM 0xE000-0xFFFF, CF card", window.BoardDescription);
         Assert.Contains("SYSTEM READY", window.Console.ScreenText());
         Screenshot(window, "debugging");
 
         window.StepForTest(StepKind.Over);
         Pump(window, () => window.Mode == MainWindow.DebugMode.Paused);
         Assert.Equal(TestPaths.HelloLdxLine, window.CurrentLine?.Line);
-        Pump(window, () => window.Console.ScreenText().Contains("Hello from the IDE!"));
+        // paused, the v2 UART has not finished sending the last character (it paces output at 115200 baud)
+        Pump(window, () => window.Console.ScreenText().Contains("Hello from the IDE"));
 
         window.ContinueForTest();
         Pump(window, () => window.Console.ScreenText().TrimEnd().EndsWith(">", StringComparison.Ordinal)

@@ -86,7 +86,7 @@ public static class TestPaths
     /// <summary>The new BIOS (BIOS/BIOS.asm).</summary>
     public static string NewBios => Path.GetFullPath(Path.Combine(Root, "BIOS", "BIOS.asm"));
 
-    /// <summary>The BIOS paths tests run on: "old" (tests/TestData/Kernel) and "new" (BIOS/).</summary>
+    /// <summary>The BIOS paths tests run on: "old" (tests/TestData/Kernel, the v1 board) and "new" (BIOS/, the v2 board).</summary>
     public static string BiosPath(string which) => which == "new" ? NewBios : Bios;
 
     private static readonly Dictionary<string, AssemblyResult> builtBios = new();
@@ -98,12 +98,29 @@ public static class TestPaths
         {
             if (!builtBios.TryGetValue(which, out var result))
             {
-                result = Assembler.Assemble(BiosPath(which));
+                result = which == "new"
+                    ? Assembler.Assemble(BiosPath(which), new AssemblerOptions { Defines = new(AssemblerOptions.HopperSbcDefinesFor(2)) })
+                    : Assembler.Assemble(BiosPath(which));
                 Assert.True(result.Success, string.Join("\n", result.Messages.Take(10)));
                 builtBios[which] = result;
             }
             return result;
         }
+    }
+
+    /// <summary>
+    /// A session for a BIOS built by <see cref="BuildBios"/>, loaded, with a blank disk, not yet reset:
+    /// the old BIOS on the v1 board (<paramref name="ram"/> KB, blank EEPROM), the new one on the v2 board
+    /// (14 MHz, blank card).
+    /// </summary>
+    public static EmulatorSession Session(string which, AssemblyResult built, int ram = 32)
+    {
+        var session = which == "new"
+            ? new EmulatorSession(Hopper6502.Emu.BoardModel.V2)
+            : new EmulatorSession(ram);
+        session.LoadRom(built.Image, built.Origin);
+        if (session.HasEeprom) session.EraseEeprom();
+        return session;
     }
 
     /// <summary>A temporary folder for a test.</summary>
