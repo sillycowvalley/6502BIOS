@@ -99,6 +99,7 @@ public class AppletWorkflowTests
         {
             Install("C/CC.asm", "cc");
             Install("Asm/asm.asm", "asm");
+            Install(Path.Combine("Commands", "mkdir.asm"), "mkdir");
             foreach (string folder in new[] { "/usr", "/usr/include", "/usr/include/c" }) Run("mkdir " + folder);
             foreach (string unit in new[] { "CRuntime.asm", "CZP.asm", "COled.asm" })
                 Copy(Path.Combine("C", "Runtime", unit), "/usr/include/c/" + unit.ToLowerInvariant());
