@@ -9,33 +9,27 @@ using Avalonia.Threading;
 namespace Hopper6502;
 
 /// <summary>
-/// Tools → Real Board Console: the real board's console through a COM port (115200 baud, RTS/CTS),
-/// with Send File (the v3 BIOS's RX, by XMODEM), Receive File (TX), Send Program (HEX) and Flash
-/// BIOS (FLASH). The transfers' logic is in <see cref="SerialTransfer"/> and <see cref="HexSend"/>.
+/// Tools → Real Board Console: the real board's console through a COM port, shown in the main
+/// window's console area in place of the emulator's (115200 baud, RTS/CTS),
+/// with Send File to SBC (the v3 BIOS's RX, by XMODEM), Receive File from SBC (TX), Send Program to
+/// SBC (HEX) and Flash SBC BIOS (FLASH). The transfers' logic is in <see cref="SerialTransfer"/> and <see cref="HexSend"/>.
 /// </summary>
-public sealed class RealBoardWindow : Window
+public sealed class RealBoardPanel : UserControl
 {
     private readonly ComboBox ports = new() { MinWidth = 110 };
     private readonly Button connect = new() { Content = "Connect", MinWidth = 90 };
     private readonly TerminalView terminal = new();
-    private readonly TextBlock status = new() { Margin = new Thickness(0, 6, 0, 0), TextWrapping = Avalonia.Media.TextWrapping.Wrap };
+    private readonly TextBlock status = new() { Margin = new Thickness(0, 6, 0, 0), TextWrapping = Avalonia.Media.TextWrapping.Wrap, MaxWidth = 650, HorizontalAlignment = HorizontalAlignment.Left };
     private readonly List<Button> transferButtons = new();
     private readonly DispatcherTimer timer;
     private ComPortLink? link;
     private SerialTransfer? transfer;
     private HexSend? hexSend;
-    private string? saveTo;                 // Receive File: where the file goes
+    private string? saveTo;                 // Receive File from SBC: where the file goes
     private DateTime lastTick = DateTime.UtcNow;
 
-    public RealBoardWindow()
+    public RealBoardPanel()
     {
-        Title = "Real Board Console";
-        Width = 760;
-        Height = 560;
-        MinWidth = 520;
-        MinHeight = 360;
-        WindowStartupLocation = WindowStartupLocation.CenterOwner;
-
         Button Make(string text, EventHandler<Avalonia.Interactivity.RoutedEventArgs> click, bool transferButton = false)
         {
             var b = new Button { Content = text, MinWidth = 90 };
@@ -64,23 +58,22 @@ public sealed class RealBoardWindow : Window
             Margin = new Thickness(0, 8, 0, 0),
             Children =
             {
-                Make("Send File…", async (_, _) => await SendFile(), true),
-                Make("Receive File…", async (_, _) => await ReceiveFile(), true),
-                Make("Send Program…", async (_, _) => await SendProgram(), true),
-                Make("Flash BIOS…", async (_, _) => await FlashBios(), true),
-                Make("Close", (_, _) => Close()),
+                Make("Send File to SBC…", async (_, _) => await SendFile(), true),
+                Make("Receive File from SBC…", async (_, _) => await ReceiveFile(), true),
+                Make("Send Program to SBC…", async (_, _) => await SendProgram(), true),
+                Make("Flash SBC BIOS…", async (_, _) => await FlashBios(), true),
             },
         };
-        var group = new HeaderedContentControl { Header = "Console", Content = terminal };
-        group.Classes.Add("group");
-        var panel = new DockPanel { Margin = new Thickness(10) };
+        var view = new Border { Child = terminal, HorizontalAlignment = HorizontalAlignment.Left };
+        view.Classes.Add("view");
+        var panel = new DockPanel();
         DockPanel.SetDock(top, Dock.Top);
         DockPanel.SetDock(status, Dock.Bottom);
         DockPanel.SetDock(bottom, Dock.Bottom);
         panel.Children.Add(top);
         panel.Children.Add(status);
         panel.Children.Add(bottom);
-        panel.Children.Add(group);
+        panel.Children.Add(view);
         Content = panel;
 
         terminal.Send += bytes =>
@@ -90,9 +83,29 @@ public sealed class RealBoardWindow : Window
         };
         terminal.Model.Reply += text => Write(Encoding.ASCII.GetBytes(text));
         timer = new DispatcherTimer(TimeSpan.FromMilliseconds(250), DispatcherPriority.Background, (_, _) => Tick());
-        Opened += (_, _) => { FillPorts(); timer.Start(); UpdateButtons(); };
-        Closed += (_, _) => { timer.Stop(); Disconnect(null); };
     }
+
+    /// <summary>Shows the panel: lists the COM ports and starts the transfer clock.</summary>
+    public void Open()
+    {
+        FillPorts();
+        timer.Start();
+        UpdateButtons();
+    }
+
+    /// <summary>Hides the panel's work: closes the COM port and stops the clock.</summary>
+    public void Shut()
+    {
+        timer.Stop();
+        Disconnect(null);
+    }
+
+    /// <summary>True while a COM port is open.</summary>
+    public bool Connected => link != null;
+
+    private Window Owner => (Window)TopLevel.GetTopLevel(this)!;
+
+    private IStorageProvider StorageProvider => Owner.StorageProvider;
 
     /// <summary>The status line, for tests.</summary>
     internal string Status => status.Text ?? "";
@@ -255,7 +268,7 @@ public sealed class RealBoardWindow : Window
             status.Text = $"Could not read {path}: {ex.Message}";
             return;
         }
-        string? name = await InputDialog.Ask(this, "Send File", "The name on the board (1-13 of A-Z, 0-9 and .):", AppletUploader.BoardFileName(path));
+        string? name = await InputDialog.Ask(Owner, "Send File to SBC", "The name on the board (1-13 of A-Z, 0-9 and .):", AppletUploader.BoardFileName(path));
         if (string.IsNullOrWhiteSpace(name)) return;
         Start(SerialTransfer.Send(name.Trim(), data));
     }
@@ -263,7 +276,7 @@ public sealed class RealBoardWindow : Window
     private async Task ReceiveFile()
     {
         if (link == null || !AtPrompt()) return;
-        string? name = await InputDialog.Ask(this, "Receive File", "The file on the board:");
+        string? name = await InputDialog.Ask(Owner, "Receive File from SBC", "The file on the board:");
         if (string.IsNullOrWhiteSpace(name)) return;
         var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions { Title = $"Save {name.Trim().ToUpperInvariant()} on this PC", SuggestedFileName = name.Trim().ToUpperInvariant() });
         string? path = file?.TryGetLocalPath();

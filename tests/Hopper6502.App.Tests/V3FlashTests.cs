@@ -142,9 +142,12 @@ public class V3FlashTests
     [AvaloniaFact]
     public void TheRealBoardConsoleOpens()
     {
-        var window = new RealBoardWindow();
+        var panel = new RealBoardPanel();
+        var window = new Avalonia.Controls.Window { Content = panel };
         window.Show();
-        Assert.Equal("Real Board Console", window.Title);
+        panel.Open();
+        Assert.False(panel.Connected);
+        panel.Shut();
         window.Close();
     }
 }

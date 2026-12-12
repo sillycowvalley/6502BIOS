@@ -91,7 +91,7 @@ pressing reset, or in a TL866 (the flash is in a PLCC-32 socket). The image is s
 
 Files go to and from the v3 board by **XMODEM-CRC**, in 128-byte (SOH) and 1K (STX) blocks. Tera
 Term does it (File → Transfer → XMODEM → Send or Receive, with CRC and 1K), and so does the IDE's
-Tools → Real Board Console (Send File, Receive File).
+Tools → Real Board Console (Send File to SBC, Receive File from SBC).
 
 - `RX name` prints `RECEIVING: SEND THE FILE BY XMODEM`, then asks for blocks with `C` every 3
   seconds for a minute. Start the send. Each good block is answered with ACK; a bad one (CRC,

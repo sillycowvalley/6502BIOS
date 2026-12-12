@@ -481,6 +481,28 @@ public class MainWindowTests
     }
 
     [AvaloniaFact]
+    public void TheRealBoardConsoleTakesTheConsoleAreaUntilTheEmulatorStarts()
+    {
+        string hello = HelloOnDisk();
+        var window = Open(RunMode.BiosApplet, hello);
+        try
+        {
+            window.ShowRealBoard(true);
+            Assert.StartsWith("Real board", window.ConsoleHeading);
+            Screenshot(window, "real-board");
+            Assert.True(window.Start(debugging: false));
+            Assert.StartsWith("Console", window.ConsoleHeading);   // the emulator has it back
+            window.ShowRealBoard(true);                              // refused while emulating
+            Assert.StartsWith("Console", window.ConsoleHeading);
+        }
+        finally
+        {
+            window.StopSession();
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
     public void DarkMode()
     {
         string hello = HelloOnDisk();
