@@ -7,6 +7,9 @@ unit OpCodes
         Char,  // 2
         Word,  // 3
         Int,   // 4
+        CharByte,      // 5: a local, then a byte (WRITEBL)
+        CharChar,      // 6: two locals (ADDLL)
+        CharCharByte,  // 7: two locals, then a byte or a label (BLELR, BGTLF)
     }
     
     enum OpCode
@@ -144,6 +147,13 @@ unit OpCodes
         PICKW    = 0xC8,  // Pick nth word from stack (takes byte immediate)
         
         PUSHBP   = 0xCA,  // push 8 bit BP
+        
+        // Locals as pointers and operands (0xCC-0xD4)
+        READBL   = 0xCC,  // Push the byte at the address in local[offset]
+        WRITEBL  = 0xCE,  // Write an immediate byte to the address in local[offset]
+        ADDLL    = 0xD0,  // local[dst] += local[src] (words)
+        BLELR    = 0xD2,  // Branch backward if local[a] <= local[b] (words, unsigned)
+        BGTLF    = 0xD4,  // Branch forward if local[a] > local[b] (words, unsigned)
     }
     
     const byte[] opCodes = {
@@ -277,6 +287,13 @@ unit OpCodes
         OpCode.ROTW,     Arguments.None, 4, 'R','O','T','W',                     // ROTW
         OpCode.ROTB,     Arguments.None, 4, 'R','O','T','B',                     // ROTB
         OpCode.PICKW,    Arguments.Byte, 5, 'P','I','C','K','W',                 // PICKW + byte
+        
+        // Locals as pointers and operands (0xCC-0xD4)
+        OpCode.READBL,   Arguments.Char,         6, 'R','E','A','D','B','L',     // READBL + char
+        OpCode.WRITEBL,  Arguments.CharByte,     7, 'W','R','I','T','E','B','L', // WRITEBL + char + byte
+        OpCode.ADDLL,    Arguments.CharChar,     5, 'A','D','D','L','L',         // ADDLL + char + char
+        OpCode.BLELR,    Arguments.CharCharByte, 5, 'B','L','E','L','R',         // BLELR + char + char + byte
+        OpCode.BGTLF,    Arguments.CharCharByte, 5, 'B','G','T','L','F',         // BGTLF + char + char + byte
         
         // End marker
         0xFF

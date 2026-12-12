@@ -98,6 +98,40 @@ public class AppletTests
     }
 
     [Fact]
+    public void VmLocalPointersAndLocalOperands()
+    {
+        // ADDLL with a carry into the high byte; BGTLF taken and not taken (operands with and
+        // without commas); a BLELR loop across a page from 0x00FE to 0x0101 (four passes);
+        // WRITEBL and READBL through a pointer held in a local
+        const string source =
+            ".CONST\n    Print.Char 0x24\n    Print.NewLine 0x28\n.DATA\n    S \"XY\"\n.MAIN\n    ENTER 6\n" +
+            "    PUSHW 0x01FF\n    POPLW 0\n    PUSHW 0x0101\n    POPLW -2\n    ADDLL 0 -2\n" +
+            "    PUSHLW 0\n    PUSHW 0x0300\n    EQW\n    BZF t1\n    PUSHB 65\n    POPA\n    SYSCALL Print.Char\nt1:\n" +
+            "    BGTLF 0, -2, t2\n    PUSHB 120\n    POPA\n    SYSCALL Print.Char\nt2:\n" +
+            "    PUSHB 66\n    POPA\n    SYSCALL Print.Char\n" +
+            "    PUSHLW 0\n    POPLW -2\n    BGTLF 0 -2 t3\n    PUSHB 67\n    POPA\n    SYSCALL Print.Char\nt3:\n" +
+            "    PUSHW 0x00FE\n    POPLW 0\n    PUSHW 0x0101\n    POPLW -2\n" +
+            "l4:\n    PUSHB 68\n    POPA\n    SYSCALL Print.Char\n    INCLW 0\n    BLELR 0 -2 l4\n" +
+            "    PUSHD S\n    POPLW -4\n    WRITEBL -4 69\n    READBL -4\n    POPA\n    SYSCALL Print.Char\n" +
+            "    PUSHB 33\n    POPA\n    SYSCALL Print.Char\n    SYSCALL Print.NewLine\n" +
+            "    DROPW\n    DROPW\n    DROPW\n    LEAVE\n    HALT\n";
+        Assert.Contains("ABCDDDDE!\n", RunVm(source));
+    }
+
+    [Fact]
+    public void VmMultiplyDivideAndModulo()
+    {
+        // 300 * 7 = 2100 (0x0834), 1000 / 7 = 142 (0x008E), 1000 % 7 = 6; each prints MSB then LSB
+        const string source =
+            ".CONST\n    Print.Hex 0x26\n    Print.NewLine 0x28\n.MAIN\n" +
+            "    PUSHW 300\n    PUSHW 7\n    MULW\n    POPA\n    SYSCALL Print.Hex\n    POPA\n    SYSCALL Print.Hex\n" +
+            "    PUSHW 1000\n    PUSHW 7\n    DIVW\n    POPA\n    SYSCALL Print.Hex\n    POPA\n    SYSCALL Print.Hex\n" +
+            "    PUSHW 1000\n    PUSHW 7\n    MODW\n    POPA\n    SYSCALL Print.Hex\n    POPA\n    SYSCALL Print.Hex\n" +
+            "    SYSCALL Print.NewLine\n    HALT\n";
+        Assert.Contains("0834008E0006\n", RunVm(source));
+    }
+
+    [Fact]
     public void VmWordsThroughMemory()
     {
         // WRITEW and READW: the value 0x1234 at a heap address, LSB first; then read back

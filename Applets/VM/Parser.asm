@@ -1404,10 +1404,67 @@ unit Parser
             return;
         }
         Buffer.Emit(); // emit the opcode
-       
-        CPY # Arguments.None
+        
+        // the operands: one of a simple kind, or two or three for the combined kinds
+        switch (Y)
+        {
+            case Arguments.CharByte:
+            {
+                LDY # Arguments.Char
+                parseOperand(); if (NC) { return; }
+                LDY # Arguments.Byte
+                nextOperand(); if (NC) { return; }
+            }
+            case Arguments.CharChar:
+            {
+                LDY # Arguments.Char
+                parseOperand(); if (NC) { return; }
+                LDY # Arguments.Char
+                nextOperand(); if (NC) { return; }
+            }
+            case Arguments.CharCharByte:
+            {
+                LDY # Arguments.Char
+                parseOperand(); if (NC) { return; }
+                LDY # Arguments.Char
+                nextOperand(); if (NC) { return; }
+                LDY # Arguments.Byte
+                nextOperand(); if (NC) { return; }
+            }
+            default:
+            {
+                parseOperand(); if (NC) { return; }
+            }
+        }
+        
+        // function ID in TOP
+        LDA currentFunctionID
+        STA ZP.TOP0
+        Buffer.CheckFunctionSize();
+    }
+    
+    // A second or third operand (kind in Y), after an optional comma
+    nextOperand()
+    {
+        PHY
+        GetToken();
+        LDA tokenType
+        CMP # TokenType.Comma
         if (NZ)
         {
+            UngetToken();
+        }
+        PLY
+        parseOperand();
+    }
+    
+    // One operand of a simple kind (Y = Arguments): parse it and emit it. C on success.
+    // A label is a branch offset from the next byte, so a label must be the last operand.
+    parseOperand()
+    {
+        CPY # Arguments.None
+        if (Z) { SEC return; }
+        
             PHY
             
             GetToken();
@@ -1565,11 +1622,6 @@ unit Parser
                     Buffer.Emit();
                 }
             }
-        }
-        
-        // function ID in TOP
-        LDA currentFunctionID
-        STA ZP.TOP0
-        Buffer.CheckFunctionSize();
+        SEC
     }
 }

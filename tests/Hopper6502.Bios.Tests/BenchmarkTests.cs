@@ -117,8 +117,8 @@ public class BenchmarkTests
         public const long Save32 = 873_501;
         public const long CcHello = 590_607;
         public const long RunHello = 30_942;
-        public const long Vasm = 409_764;
-        public const long Vm = 144_970;
+        public const long Vasm = 413_161;
+        public const long Vm = 139_450;
         public const long Math = 1_400_947;
         public const long Heap = 42_343_642;
         public const long EditOpen = 1_315_911;
