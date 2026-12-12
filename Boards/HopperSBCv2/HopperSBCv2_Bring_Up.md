@@ -669,6 +669,23 @@ it on the emulated board.
 
 Paste back: the screen from `BENCH` to `>`, and "D2 follows SW3", or what it did.
 
+**The OLED's picture** (a 64 x 32 SSD1306 module, the 0.49" kind): BENCH only finds it on the
+bus. OLED (`Applets\Tools\oled.asm`) draws on it.
+
+1. In the IDE, open `Applets\Tools\oled.asm`. Press **F7**.
+2. Real Board Console: **Send Program to SBC...**, pick `oled.hex`. Dots, then `>`.
+3. Type `OLED` and Enter. The console shows `OLED: DONE`; the module shows:
+
+   ```
+   HOPPER
+   SBC V2
+   OLED 64X32
+   6502 OK
+   ```
+
+`OLED: NONE`: nothing acknowledged at 0x3C. A 128 x 64 module shows the text squeezed into its
+middle: OLED is for the 64 x 32 one.
+
 ## Stage 10: 14 MHz
 
 **State:** stage 9 passed. Supply off. The 14 MHz can. The BIOS (14 MHz build) burnt (stage 3).
