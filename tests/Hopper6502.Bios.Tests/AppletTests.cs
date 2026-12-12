@@ -59,6 +59,32 @@ public class AppletTests
         m.Disk.Check();
     }
 
+    [Fact]
+    public void VmAddToLocalAndCompareAndBranch()
+    {
+        // ADDLW with a carry into the high byte; BGTWF taken and not taken (high bytes differ,
+        // equal, less); a BLEWR loop across a page from 0x00FE to 0x0101 (four passes)
+        const string source =
+            ".CONST\n    Print.Char 0x24\n    Print.NewLine 0x28\n.MAIN\n    ENTER 2\n" +
+            "    PUSHW 0x01FF\n    POPLW 0\n    PUSHW 0x0101\n    ADDLW 0\n" +
+            "    PUSHLW 0\n    PUSHW 0x0300\n    EQW\n    BZF t1\n    PUSHB 65\n    POPA\n    SYSCALL Print.Char\nt1:\n" +
+            "    PUSHW 0x0100\n    PUSHW 0x00FF\n    BGTWF t2\n    PUSHB 120\n    POPA\n    SYSCALL Print.Char\nt2:\n" +
+            "    PUSHB 66\n    POPA\n    SYSCALL Print.Char\n" +
+            "    PUSHW 0x1234\n    PUSHW 0x1234\n    BGTWF t3\n    PUSHB 67\n    POPA\n    SYSCALL Print.Char\nt3:\n" +
+            "    PUSHW 0x00FF\n    PUSHW 0x0100\n    BGTWF t4\n    PUSHB 68\n    POPA\n    SYSCALL Print.Char\nt4:\n" +
+            "    PUSHW 0x00FE\n    POPLW 0\nl5:\n    PUSHB 69\n    POPA\n    SYSCALL Print.Char\n    INCLW 0\n" +
+            "    PUSHLW 0\n    PUSHW 0x0101\n    BLEWR l5\n" +
+            "    PUSHW 0xFFFF\n    PUSHW 0x0001\n    BGTWF t6\n    PUSHB 120\n    POPA\n    SYSCALL Print.Char\nt6:\n" +
+            "    PUSHB 33\n    POPA\n    SYSCALL Print.Char\n    SYSCALL Print.NewLine\n" +
+            "    DROPW\n    LEAVE\n    HALT\n";
+        var m = With(("bin/vasm", "VM/vasm.asm"), ("bin/vm", "VM/VM.asm"));
+        m.Disk.Write("ops.vma", Encoding.ASCII.GetBytes(source), false);
+        m.Boot();
+        Assert.Contains("Created", Run(m, "vasm ops", 4_000_000_000));
+        Assert.Contains("ABCDEEEE!", Run(m, "ops"));
+        m.Disk.Check();
+    }
+
     [Theory]
     [InlineData("hello.c", "", "Hello World!")]
     [InlineData("Fibo.c", "", "Fibo(10) = 55")]

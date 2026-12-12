@@ -43,6 +43,7 @@ unit OpCodes
         NEGW     = 0x2E,  // Negate word (2's complement)
         INCLB    = 0x30,  // Local variable 8-bit increment
         INCLW    = 0x32,  // Local variable 16-bit increment
+        ADDLW    = 0x22,  // Pop word, add it to the local at BP+offset
         
         // Comparison Operations (0x34-0x42)
         EQB      = 0x34,  // Pop 2 bytes, push 1 if equal, 0 if not
@@ -86,6 +87,10 @@ unit OpCodes
         PUSHGW   = 0x72,  // Push word from globals+offset
         POPGB    = 0x74,  // Pop byte to globals+offset
         POPGW    = 0x76,  // Pop word to globals+offset
+        
+        // Compare and branch (0x78-0x7A): pop 2 words (NEXT, TOP), unsigned
+        BLEWR    = 0x78,  // Branch backward if NEXT <= TOP
+        BGTWF    = 0x7A,  // Branch forward if NEXT > TOP
         
         // Control Flow (0x7C-0x8A)
         BRAF     = 0x7C,  // Branch forward by byte (0-255)
@@ -175,6 +180,7 @@ unit OpCodes
         OpCode.NEGW,     Arguments.None, 4, 'N','E','G','W',                     // NEGW
         OpCode.INCLB,    Arguments.Char, 5, 'I','N','C','L','B',                 // INCLB + char
         OpCode.INCLW,    Arguments.Char, 5, 'I','N','C','L','W',                 // INCLW + char
+        OpCode.ADDLW,    Arguments.Char, 5, 'A','D','D','L','W',                 // ADDLW + char
         
         // Comparison Operations (0x34-0x42)
         OpCode.EQB,      Arguments.None, 3, 'E','Q','B',                         // EQB
@@ -226,6 +232,8 @@ unit OpCodes
         OpCode.BZR,      Arguments.Byte, 3, 'B','Z','R',                         // BZR + byte
         OpCode.BNZF,     Arguments.Byte, 4, 'B','N','Z','F',                     // BNZF + byte
         OpCode.BNZR,     Arguments.Byte, 4, 'B','N','Z','R',                     // BNZR + byte
+        OpCode.BLEWR,    Arguments.Byte, 5, 'B','L','E','W','R',                 // BLEWR + byte
+        OpCode.BGTWF,    Arguments.Byte, 5, 'B','G','T','W','F',                 // BGTWF + byte
         OpCode.CALL,     Arguments.Byte, 4, 'C','A','L','L',                     // CALL + byte
         OpCode.RET,      Arguments.None, 3, 'R','E','T',                         // RET
         

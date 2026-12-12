@@ -123,6 +123,6 @@ public class SameWorkTests
     {
         public const long SieveAsm = 11_638_763;
         public const long SieveC = 151_309_711;
-        public const long SieveVm = 168_502_251;
+        public const long SieveVm = 117_415_609;
     }
 }

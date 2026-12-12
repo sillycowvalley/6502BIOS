@@ -277,12 +277,12 @@ ul.rules li::marker { color: var(--accent); }
         <h2>VM instructions <small>B = byte · W = word</small></h2>
         <table class="grp">
           <tr><td class="k"><b>Push / pop</b></td><td><code>PUSHB</code> <code>PUSHW</code> <code>DUPB</code> <code>DROPW</code> <code>SWAPW</code> <code>POPA</code></td></tr>
-          <tr><td class="k"><b>Maths</b></td><td><code>ADDB</code> <code>SUBW</code> <code>NEGW</code> <code>INCLB</code> · <code>ANDB</code> <code>ORB</code> <code>XORW</code> <code>SHLW</code></td></tr>
+          <tr><td class="k"><b>Maths</b></td><td><code>ADDB</code> <code>SUBW</code> <code>NEGW</code> <code>INCLB</code> <code>ADDLW</code> · <code>ANDB</code> <code>ORB</code> <code>XORW</code> <code>SHLW</code></td></tr>
           <tr><td class="k"><b>Compare</b></td><td><code>EQB</code> <code>NEW</code> <code>LTW</code> <code>LEB</code> → push 1 or 0</td></tr>
           <tr><td class="k"><b>Zero page</b></td><td><code>PUSHZW</code> <code>POPZB</code> <code>POPZQ</code> (32-bit)</td></tr>
           <tr><td class="k"><b>Locals</b></td><td><code>ENTER n</code> · <code>PUSHLB</code> <code>POPLW</code> (BP offset) · <code>LEAVE</code></td></tr>
           <tr><td class="k"><b>Globals</b></td><td><code>PUSHGB</code> <code>POPGW</code>: one 256-byte page</td></tr>
-          <tr><td class="k"><b>Flow</b></td><td><code>BRAF</code> <code>BZF</code> <code>BNZR</code> · <code>CALL</code> <code>RET</code> · <code>HALT</code></td></tr>
+          <tr><td class="k"><b>Flow</b></td><td><code>BRAF</code> <code>BZF</code> <code>BNZR</code> <code>BLEWR</code> <code>BGTWF</code> · <code>CALL</code> <code>RET</code> · <code>HALT</code></td></tr>
           <tr><td class="k"><b>BIOS</b></td><td><code>SYSCALL id</code> · <code>SYSCALLX</code> (faster)</td></tr>
           <tr><td class="k"><b>Data</b></td><td><code>PUSHD</code> <code>STRC</code> <code>STRCMP</code> · <code>READB</code> <code>WRITEW</code></td></tr>
         </table>

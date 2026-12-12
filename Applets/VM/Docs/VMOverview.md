@@ -119,6 +119,7 @@ SUBW         0x2C                   // Pop 2 words, push difference
 NEGW         0x2E                   // Negate word (2's complement)
 INCLB        0x30  + char           // Local variable 8-bit increment
 INCLW        0x32  + char           // Local variable 16-bit increment
+ADDLW        0x22  + char           // Pop word, add it to the local word at BP[offset]
 ```
 
 ### Comparison Operations (0x34-0x42)
@@ -174,8 +175,10 @@ POPGB        0x74  + byte           // Pop byte to global[offset]
 POPGW        0x76  + byte           // Pop word to global[offset]
 ```
 
-### Control Flow (0x7C-0x8A)
+### Control Flow (0x78-0x8A)
 ```
+BLEWR        0x78  + byte           // Pop 2 words, branch reverse if NEXT <= TOP (unsigned)
+BGTWF        0x7A  + byte           // Pop 2 words, branch forward if NEXT > TOP (unsigned)
 BRAF         0x7C  + byte           // Branch forward by byte (0-255)
 BRAR         0x7E  + byte           // Branch reverse by byte (0-255)
 BZF          0x80  + byte           // Branch forward by byte if TOS is zero
@@ -243,8 +246,8 @@ PICKW        0xC8  + byte           // Duplicate nth word from stack (n=0 is top
 ### Branch Offset Handling
 
 All branch instructions use positive byte offsets (0-255):
-- **Forward branches** (BRAF, BZF, BNZF): Add offset to PC of next instruction
-- **Reverse branches** (BRAR, BZR, BNZR): Subtract offset from PC of next instruction
+- **Forward branches** (BRAF, BZF, BNZF, BGTWF): Add offset to PC of next instruction
+- **Reverse branches** (BRAR, BZR, BNZR, BLEWR): Subtract offset from PC of next instruction
 - Branches are guaranteed to stay within the current 256-byte page
 - No page crossing checks needed
 

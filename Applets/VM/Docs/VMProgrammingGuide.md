@@ -642,6 +642,7 @@ SUBW     0x2C       ; Pop 2 words, push difference
 NEGW     0x2E       ; Negate word (2's complement)
 INCLB    0x30 offset; Increment local byte at BP+offset
 INCLW    0x32 offset; Increment local word at BP+offset
+ADDLW    0x22 offset; Pop word, add it to the local word at BP+offset
 ```
 
 ### Comparison Operations (0x34-0x42)
@@ -735,8 +736,10 @@ POPGB    0x74 offset; Pop byte to globals+offset
 POPGW    0x76 offset; Pop word to globals+offset
 ```
 
-### Control Flow (0x7C-0x8A)
+### Control Flow (0x78-0x8A)
 ```asm
+BLEWR    0x78 byte  ; Pop 2 words, branch backward if NEXT <= TOP (unsigned)
+BGTWF    0x7A byte  ; Pop 2 words, branch forward if NEXT > TOP (unsigned)
 BRAF     0x7C byte  ; Branch forward by byte (0-255)
 BRAR     0x7E byte  ; Branch backward by byte (0-255)
 BZF      0x80 byte  ; Branch forward if Z flag set
