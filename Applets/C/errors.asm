@@ -140,19 +140,44 @@ unit Errors
     // Input: A = token that was expected
     Expected()
     {
+        LDX #(msgExpected % 256)
+        LDY #(msgExpected / 256)
+        tokenError();
+    }
+    
+    // Helper: print "Unexpected X" error
+    // Input: A = token that was expected
+    Unexpected()
+    {
+        CMP #Token.Star
+        if (Z)
+        {
+            LDA #Token.EndOfFile  // shown as '?' here
+        }
+        LDX #(msgUnexpected % 256)
+        LDY #(msgUnexpected / 256)
+        tokenError();
+    }
+    
+    // Print "Line n: ", the message at X/Y (low/high) and the token in A
+    // Output: C clear
+    tokenError()
+    {
         PHA
+        PHX
+        PHY
         
         Lexer.GetLineNumber(); // -> ACC
         printErrorLine();
-               
-        LDA #(msgExpected % 256)
-        STA ZP.STRL
-        LDA #(msgExpected / 256)
+        
+        PLA
         STA ZP.STRH
+        PLA
+        STA ZP.STRL
         Print.String();
         PLA
         
-        // A contains the token that was expected
+        // A contains the token
         loop
         {
             switch (A)
@@ -198,77 +223,6 @@ unit Errors
                 case Token.Star:
                 {
                     LDA #'*'
-                }
-                default:
-                {
-                    LDA #'?'
-                }
-            }
-            Print.Char();
-            break;
-        } // loop
-        Print.NewLine();
-        CLC
-    }
-    
-    // Helper: print "Unexpected X" error
-    // Input: A = token that was expected
-    Unexpected()
-    {
-        PHA
-        
-        Lexer.GetLineNumber(); // -> ACC
-        printErrorLine();
-               
-        LDA #(msgUnexpected % 256)
-        STA ZP.STRL
-        LDA #(msgUnexpected / 256)
-        STA ZP.STRH
-        Print.String();
-        PLA
-        
-        // A contains the token that was expected
-        loop
-        {
-            switch (A)
-            {
-                case Token.Void:
-                {
-                    LDA #(expectVoid % 256)
-                    STA ZP.STRL
-                    LDA #(expectVoid / 256)
-                    STA ZP.STRH
-                    Print.String();
-                    break;
-                }
-                case Token.Identifier:
-                {
-                    LDA #(expectIdent % 256)
-                    STA ZP.STRL
-                    LDA #(expectIdent / 256)
-                    STA ZP.STRH
-                    Print.String();
-                    break;
-                }
-                case Token.LeftParen:
-                {
-                    LDA #'('
-                }
-                case Token.RightParen:
-                {
-                    LDA #')'
-                }
-                case Token.LeftBrace:
-                {
-                    LDA #'{'
-                }
-                case Token.RightBrace:
-                {
-                    LDA #'}'
-                }
-                case Token.Semicolon:
-                {
-                    LDA #';'
                 }
                 default:
                 {
