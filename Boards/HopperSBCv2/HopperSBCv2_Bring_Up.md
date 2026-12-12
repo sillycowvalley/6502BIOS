@@ -758,7 +758,7 @@ stop at the first check that fails.
 | Red on | Should | If not |
 |---|---|---|
 | H8 pin 34 (`/RES`) | 5.0 V; SW1 held: 0 V, back to 5.0 V about 150 ms after letting go | U9 in backwards or not soldered; SW1 shorted |
-| H8 pin 33 (RDY) | about 3 to 4 V (a meter's average: RDY pulses) | 0 V: U6 (STB) not programmed, or U5 and U6 swapped; 5.0 V: U5 (DEC) not programmed |
+| H8 pin 33 (RDY) | about 1.5 to 2 V (a meter's average: high one cycle in three) | 0 V: no PHI2 (check 2 below), U6 (STB) not programmed, or U5 and U6 swapped; 5.0 V: U5 (DEC) not programmed |
 | H8 pins 16, 17, 18 (A13, A14, A15) | 5.0 V each: the CPU never leaves `0xE000`-`0xFFFF` | the ROM turned round, or not Blink (its checksum); U1 in backwards |
 | H8 pin 37 (`/SLOW`) | under 1 V: nearly every cycle is a ROM read | 5.0 V: U5 (DEC) not fitted or not programmed |
 | H3 pin 2 (PA0) | flips between 0 and 5.0 V with the blink | always 5.0 V: U7 not selected (`/VIACS`, U6 pin 15), or U7 in backwards |
@@ -782,7 +782,7 @@ stop at the first check that fails.
 | +Width, -Width | 62 ns or more each |
 | The trace | a clean square wave, 0 to about 5 V |
 
-No PHI2: the can in the wrong four receptacles, or turned round; J3's shunt not on 1-2.
+No PHI2: a bent pin on the can (it folds under instead of entering its receptacle); the can in the wrong four receptacles, or turned round; J3's shunt not on 1-2.
 
 **3. The waits on the scope.** CH1 as above. Add:
 
