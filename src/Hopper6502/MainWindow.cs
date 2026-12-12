@@ -23,6 +23,7 @@ public sealed class MainWindow : Window
         layout = new WindowLayout(this, SavedSettings.Current.MainWindow);
         View = new MainView(startFiles);
         Content = View;
+        DesktopWindows.MainView = View;
         Title = View.Title;
         View.TitleChanged += title => Title = title;
         View.ExitRequested += Close;

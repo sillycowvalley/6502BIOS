@@ -30,7 +30,6 @@ public partial class MainView : UserControl
     public MainView(IReadOnlyList<string> startFiles)
     {
         InitializeComponent();
-        AddHandler(KeyDownEvent, OnWindowKeyDown, RoutingStrategies.Tunnel);
         var settings = Settings;
 
         if (settings.BottomHeight is double bottom && double.IsFinite(bottom) && bottom >= 140)
@@ -145,8 +144,41 @@ public partial class MainView : UserControl
     /// While the console has the keyboard and the board is running, every key but Shift+F5,
     /// Ctrl+Shift+F5 and Break All goes to the board.
     /// </summary>
+    // The command keys are taken at the window (TopLevel), not the view, so they work even when
+    // nothing in the window has the focus (after a click on a tab's header or a panel's background).
+    private TopLevel? keyHost;
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        keyHost = TopLevel.GetTopLevel(this);
+        keyHost?.AddHandler(KeyDownEvent, OnWindowKeyDown, RoutingStrategies.Tunnel);
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        keyHost?.RemoveHandler(KeyDownEvent, OnWindowKeyDown);
+        keyHost = null;
+        base.OnDetachedFromVisualTree(e);
+    }
+
+    /// <summary>
+    /// A key pressed in one of the IDE's other windows (Board Files, Memory, Quick Reference,
+    /// the Real Board's buttons): the function keys (F7 builds the active tab, F5 runs it, ...)
+    /// and Ctrl+S, Ctrl+Shift+S, Ctrl+N, Ctrl+O work there as in the main window. Other keys
+    /// (typing, Ctrl+Back, Ctrl+H in a text box) stay with that window, and the Real Board's
+    /// console keeps every key.
+    /// </summary>
+    public void OnOtherWindowKeyDown(object? sender, KeyEventArgs e)
+    {
+        bool command = e.Key is >= Key.F1 and <= Key.F12 or Key.Pause or Key.Cancel
+            || (e.KeyModifiers & KeyModifiers.Control) != 0 && e.Key is Key.S or Key.N or Key.O;
+        if (command) OnWindowKeyDown(sender, e);
+    }
+
     private void OnWindowKeyDown(object? sender, KeyEventArgs e)
     {
+        if (e.Handled) return;
         var m = e.KeyModifiers;
         const KeyModifiers None = KeyModifiers.None, Ctrl = KeyModifiers.Control, Shift = KeyModifiers.Shift, Alt = KeyModifiers.Alt;
         if (e.Source is TerminalView view && view != Terminal) return;   // the real board's console: every key goes to the board

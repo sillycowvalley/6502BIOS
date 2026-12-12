@@ -97,6 +97,9 @@ purple, registers brown, `#define` and the other directives grey, types teal.
 
 **Build** (F7) assembles the program and lists errors and warnings in Messages; the first error
 is opened and its line marked. Unsaved edits are built: there is no need to save first.
+F7, F5 and the other command keys act on the active tab wherever the keyboard focus is: in the
+main window with nothing focused, and in the IDE's other windows (Board Files, Memory, Quick
+Reference, the Real Board's buttons). The Real Board's console keeps every key for the board.
 
 The program built is the file in the active tab if its first word is `program`. When the active
 tab is a unit, the IDE builds the program the unit was opened from (through F12 or a message), or
