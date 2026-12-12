@@ -2,8 +2,8 @@
 
 A Windows program for writing, building and debugging Hopper Assembly for the
 [Hopper 6502 SBC](Hardware.md): an editor, the assembler, and an emulator of the board with
-its serial console. It emulates both boards, today's **Hopper 6502 SBC v1** and the next one,
-**Hopper 6502 SBC v2** (CompactFlash, 16550 UART, 14 MHz). Its menus and keys follow Visual Studio.
+its serial console. It emulates the **Hopper 6502 SBC v2** (CompactFlash, 16550 UART, 14 MHz) and
+the 3.3 V **Hopper 6502 SBC v3**. Its menus and keys follow Visual Studio.
 
 ![The IDE stopped at a breakpoint in an applet](Images/ide-debugging.png)
 
@@ -40,7 +40,7 @@ The IDE reopens the files that were open when it last closed.
 
 The status bar shows what the board is doing, which board it is and its clock (`Hopper 6502 SBC v2, 14 MHz`; at 8 MHz also the FAST jumper, `Hopper 6502 SBC v2, 8 MHz, FAST open`),
 its RAM and ROM while it runs, its speed and the caret's line and column. The title bar names the
-board too (`(SBC v1)` or `(SBC v2)`).
+board too (`(SBC v2)` or `(SBC v3)`).
 Drag the bar above Messages to give the bottom panes more or less room.
 
 ## Files (File menu)
@@ -120,7 +120,7 @@ middle-click closes it.
   board is reset and it runs from the reset vector.
 - **BIOS applet**: the program is an applet (`#define HOPPER_BIOS_APPLET`). The IDE boots the
   BIOS, types `HEX NAME` at its prompt, sends the applet's Intel HEX, then types the name to run
-  it, as you would at a real terminal. A blank EEPROM (v1) or an unformatted card (v2) is
+  it, as you would at a real terminal. An unformatted card (v2) or flash (v3) is
   formatted first. You see it all in the Console. The applet stays on the emulated disk, so after
   it ends you can run it again by name.
   Its name on the board is the program's name, upper case, letters and digits, at most 9 of them
@@ -136,46 +136,41 @@ another: a BIOS `.asm` (assembled by the IDE, so you can debug into the BIOS too
 
 | Board | Repository BIOS |
 |-------|-----------------|
-| v2 (the default) | The new BIOS, `BIOS/BIOS.asm` (8K at 0xE000) |
-| v1 | The original Hopper BIOS, `tests/TestData/Kernel/BIOS.asm`: the new BIOS is not built for v1 |
+| v2 (the default) | `BIOS/BIOS.asm` (8K at 0xE000) |
 | v3 | Its own BIOS, `BIOS/V3/BIOS.asm` |
 
-Every applet, sample and tool is tested on the new BIOS (v2) and the original (v1).
+Every applet, sample and tool is tested on the v2 BIOS.
 
 ### The board
 
 **Debug → Board** chooses the board the next start runs on (kept in the settings; v2 at first):
 
-| | Hopper 6502 SBC v1 | Hopper 6502 SBC v2 |
-|---|---|---|
-| Clock | 8 MHz | 14 MHz, or 8 MHz for bring-up (**Debug → Clock (v2)**), with the FAST jumper fitted or open at 8 MHz (**Debug → Clock (v2) → FAST Jumper Fitted**; 14 MHz always has it) |
-| Serial port | 6850 ACIA, 57600 baud, XON/XOFF | TL16C550C UART, 115200 baud, RTS/CTS and XON/XOFF |
-| RAM, ROM | 32K, 48K or 56K RAM, ROM above it | 64K RAM; 8K ROM at 0xE000, copied to RAM at reset and switched off by VIA PB7 |
-| Disk | 24AA512 EEPROM (64K) | CompactFlash card (a 32 MB image file) |
-| Wait states | none | As GAL 2 counts them, per bus cycle: CF 7, UART 3, VIA 2, ROM reads 3 at 14 MHz; one fewer at 8 MHz when the cycle before was not slow; CF 5 and ROM 2 with FAST open. Counted in the cycles |
-| Assembler symbols | `CPU_8MHZ`, `W65C22_VIA`, `ACIA_6850` | `CPU_14MHZ` (`CPU_8MHZ` at 8 MHz), `W65C22_VIA`, `UART_16C550` |
-| Runs | ROM programs and BIOS applets | ROM programs and BIOS applets (the BIOS built with the v2 symbols) |
+| | Hopper 6502 SBC v2 |
+|---|---|
+| Clock | 14 MHz, or 8 MHz for bring-up (**Debug → Clock (v2)**), with the FAST jumper fitted or open at 8 MHz (**Debug → Clock (v2) → FAST Jumper Fitted**; 14 MHz always has it) |
+| Serial port | TL16C550C UART, 115200 baud, RTS/CTS and XON/XOFF |
+| RAM, ROM | 64K RAM; 8K ROM at 0xE000, copied to RAM at reset and switched off by VIA PB7 |
+| Disk | CompactFlash card (a 32 MB image file) |
+| Wait states | As GAL 2 counts them, per bus cycle: CF 7, UART 3, VIA 2, ROM reads 3 at 14 MHz; one fewer at 8 MHz when the cycle before was not slow; CF 5 and ROM 2 with FAST open. Counted in the cycles |
+| Assembler symbols | `CPU_14MHZ` (`CPU_8MHZ` at 8 MHz), `W65C22_VIA`, `UART_16C550` |
+| Runs | ROM programs and BIOS applets |
 
-Builds use the chosen board's symbols, so one source can serve both boards with `#ifdef UART_16C550`
-(**File → New ROM Program** writes one that does). The BIOS for applets is built with them too, so
-on v2 **BIOS applet** mode boots the BIOS built for v2 (`UART_16C550`, `CPU_14MHZ` or `CPU_8MHZ`).
-ROM programs on v2 are built with `#define ROM_8K`, as the v2 ROM is 8K at 0xE000.
+Builds use the chosen board's symbols, so one source can serve both boards with `#ifdef HOPPER_V3`.
+The BIOS for applets is built with them too, so **BIOS applet** mode boots the BIOS for the chosen
+board and clock. ROM programs are built with `#define ROM_8K`, as the ROM is 8K at 0xE000.
 `tests/TestData/BoardV2/CfTest.asm` is a v2 ROM program to try: it copies
 itself to RAM, switches the ROM off, prints over the UART and writes and reads a card sector.
 
 **Debug → Board → Hopper 6502 SBC v3 (3.3 V)** runs the 3.3 V board ([Board3V3.md](Research/Board3V3.md)):
-8 MHz, 512K RAM banked through an 8K window at 0xC000 (zero-page 0xDF), a 512K flash holding the BIOS
+6 MHz, 512K RAM banked through an 8K window at 0xC000 (zero-page 0xDF), a 512K flash holding the BIOS
 and the files (a ROM program is programmed into it at its own address, `0xC000` up) and the FT245R
-USB FIFO for its console. It has no card. Its builds use `CPU_6MHZ`, `W65C22_VIA`, `USB_FT245` and `HOPPER_V3`; the RAM and
-clock menus do not apply.
+USB FIFO for its console. It has no card. Its builds use `CPU_6MHZ`, `W65C22_VIA`, `USB_FT245` and `HOPPER_V3`; the clock
+menu does not apply.
 
-The v1 board runs at its real 8 MHz, the v2 board at its clock. **Full Speed** runs it as fast as the PC can (uploads always go
-at full speed). **RAM** is **Automatic** unless you choose otherwise: as the board's CPLD
-images do it, a ROM at 0xE000 (the 8K BIOS) gets 56K of RAM, one at 0xC000 (the 16K Universal BIOS)
-48K, anything else 32K. Choosing 32K, 48K or 56K overrides that (the IDE uses less if the ROM would
-not fit above it). **RAM** applies to v1; v2 always has 64K. The status bar shows the board's RAM and ROM while it runs. **Press Reset** and **Press NMI** are the board's buttons (the
-BIOS takes NMI as a break, like Ctrl+C); **Power Cycle** switches it off and on (RAM cleared, ROM
-and the EEPROM or card kept).
+The board runs at its clock. **Full Speed** runs it as fast as the PC can (uploads always go
+at full speed). The status bar shows the board's RAM and ROM while it runs. **Press Reset** and
+**Press NMI** are the board's buttons (the BIOS takes NMI as a break, like Ctrl+C); **Power Cycle**
+switches it off and on (RAM cleared, ROM and the card or flash kept).
 
 ### Profiling
 
@@ -190,27 +185,26 @@ the table on the clipboard, ready to paste into a spreadsheet. Untick Profile to
 the window keeps the last figures. Profiling slows the emulator a little, not the emulated board:
 the cycle counts are exact.
 
-### The EEPROM or card
+### Files on the board
 
-**Tools → Copy File to Board…** saves a file from the PC on the emulated EEPROM (v1) or card (v2), so applets have
+**Tools → Copy File to Board…** saves a file from the PC on the emulated card (v2) or flash (v3), so applets have
 input: a C source for CC, a source for VASM, a program for VM. Start the board first and let the
 BIOS reach its `>` prompt; the IDE checks, and while a program is running or a command is half
 typed it says so and copies nothing. The IDE then uploads the small `RECEIVE` applet
 (`Applets/Tools/receive.asm`), types `RECEIVE NAME` and sends the file, all of which you see in the
 Console. The name on the board is the file's own, upper case, letters and digits, with one `.` and
-at most 13 characters (`hello.c` becomes `HELLO.C`), and at most 32,767 bytes long. `DIR` at the
+at most 13 characters (`hello.c` becomes `HELLO.C`). `DIR` at the
 prompt lists it.
 
 A program's **`.hex` file** (Intel HEX, as Build writes it) is installed instead: the IDE types
 `HEX NAME` and sends it, so the board gets the program `NAME.COM` (`CC.hex` becomes `CC.COM`). The
-32,767-byte limit applies to the program, not to the HEX text, which is nearly three times bigger
-(CC's program is 23,106 bytes; its `.hex` about 65,000). The program is installed, not run.
+program is installed, not run.
 
-**Tools → Board Files…** lists the files on the EEPROM (v1), card (v2) or flash (v3) without typing `DIR`: the running board's,
+**Tools → Board Files…** lists the files on the card (v2) or flash (v3) without typing `DIR`: the running board's,
 or the image file's when the board is stopped, refreshed every second. **Copy to Board…** does the
 same as Copy File to Board; **Save to PC…** saves the selected file on this PC (to look at what
-CC, VASM or Capture wrote, say). It reads both the original BIOS's file system and the new
-BIOS's (which starts with the signature `HF1`; on the v2 card `HF2`; in the v3 flash `HF3`), and says which it found.
+CC, VASM or Capture wrote, say). It reads the BIOS's file system (signature `HF2` on the v2 card,
+`HF3` in the v3 flash).
 
 ### Using the applets
 
@@ -223,21 +217,17 @@ With Copy File to Board, the applet toolchains run on the emulated board as on t
 | Edit a file | any text file | `EDIT NAME.TXT` (Ctrl+K D saves and exits) |
 
 CC, VASM and VM must be on the board first: open `Applets\C\CC.asm` (or `vasm.asm`, `VM.asm`) and
-press Ctrl+F5 once; the IDE uploads it, and it stays on the EEPROM or card. Each sample and tool in
+press Ctrl+F5 once; the IDE uploads it, and it stays on the card or flash. Each sample and tool in
 `Applets\C` and `Applets\VM` is checked this way by the tests.
-
-The emulated 24AA512 is kept in a file between runs (`%AppData%\Hopper6502\EEPROM.bin` unless
-**Tools → EEPROM Image File…** chooses another), so files saved by the BIOS or by applets are
-there next time. **Erase EEPROM…** wipes it.
 
 ### The CompactFlash card (v2)
 
 The v2 board's card is kept in a file between runs (`%AppData%\Hopper6502\CF.img` unless
 **Tools → CompactFlash Card Image File…** chooses another; a new name creates a blank 32 MB card,
 an existing file of any size is used as it is). The card is saved when the program stops, if it was
-written. **Erase CompactFlash Card…** sets every sector to zero; the next BIOS applet formats it
-again. Board Files and Copy File to Board work on the card's file system (Docs/FileSystem.md) as
-they do on the EEPROM.
+written, so files saved by the BIOS or by applets are there next time. **Erase CompactFlash
+Card…** sets every sector to zero; the next BIOS applet formats it again. Board Files and Copy File
+to Board work on the card's file system ([FileSystem.md](FileSystem.md)).
 
 ### The flash (v3)
 
@@ -246,7 +236,7 @@ The v3 board's flash, BIOS and files together, is kept in a file between runs
 start programs the BIOS being run over its part (`0xC000`-`0xFFFF`) and leaves the files. The
 flash is saved when the program stops, if it was written. **Erase v3 Flash Disk…** removes the file:
 the next BIOS applet formats the flash again. Board Files and Copy File to Board work on it as on
-the EEPROM.
+the card.
 
 ### The real board (COM port)
 
@@ -296,7 +286,7 @@ open: close Tera Term first.
 
 ## The console
 
-Click in the Console and type: keys go to the board's serial port (57600 baud on v1, 115200 on v2;
+Click in the Console and type: keys go to the board's serial port (115200 baud on v2;
 the Console's heading says which). Enter sends CR,
 the arrows, Home, End, Insert, Delete, Page Up, Page Down and F1 to F12 send the VT100 sequences
 the EDIT applet reads, and Ctrl+letter sends the control character (Ctrl+C breaks).
@@ -310,7 +300,7 @@ are, and typing returns to the live screen.
 
 Drag to select; **Ctrl+Shift+C** copies the selection (or the whole screen when nothing is
 selected) and **Ctrl+Shift+V** pastes. Pasted text goes at the serial port's pace and waits while
-the BIOS has sent XOFF. The right-click menu has Copy, Paste and Clear.
+the BIOS holds RTS off. The right-click menu has Copy, Paste and Clear.
 
 ![The EDIT applet in the console](Images/ide-edit-applet.png)
 
@@ -331,7 +321,7 @@ smaller (8 to 32 points) in every editor; the size is kept too.
 
 ![Dark mode](Images/ide-dark.png)
 
-The window's place and size, the open files, recent files, breakpoints, the BIOS, EEPROM and card
+The window's place and size, the open files, recent files, breakpoints, the BIOS, card and flash
 files, the board, the v2 clock and the menu choices are saved in `%AppData%\Hopper6502\Settings.json`
 (**Tools → Open Settings Folder**). If the IDE hits an unexpected error it says so in Messages,
 carries on, and adds the details to `crash.log` in the same folder.
@@ -347,25 +337,22 @@ The tests run the IDE headless on Linux; these need a person at a Windows PC:
 3. **Keys**: F5, Ctrl+F5, Shift+F5, F7, F9, F10, F11, Shift+F11, Ctrl+F10, F12 and Ctrl+Alt+Break
    do what the Debug menu says. Click in the Console while a program runs and press the arrows and
    F1: they go to the board, not the IDE.
-4. **Speed**: run the BIOS (Ctrl+F5) and watch the status bar: about 8.00 MHz. Run NRL (Applets\NRL.asm)
+4. **Speed**: run the BIOS (Ctrl+F5) and watch the status bar: about 14.00 MHz. Run NRL (Applets\NRL.asm)
    and compare its milliseconds with the real board's. Tick Debug → Full Speed: the MHz figure jumps.
 5. **Clipboard**: Ctrl+Shift+C in the Console copies the screen; paste a few lines of text with
    Ctrl+Shift+V at the BIOS prompt and see them arrive at the serial port's pace.
 6. **Dark Mode**: a first start is dark. View → Dark Mode switches every pane, the editor and the
    menus to light and back; the choice stays after a restart.
 7. **Board Files**: Save to PC writes the file where the dialog says.
-8. **Two boards**: Debug → Board → Hopper 6502 SBC v2, open `tests\TestData\BoardV2\CfTest.asm`,
+8. **A ROM program**: Debug → Board → Hopper 6502 SBC v2, open `tests\TestData\BoardV2\CfTest.asm`,
    choose Run Mode → ROM program and press Ctrl+F5: the Console says `CF sector 1 write and read: OK`,
    the status bar `Hopper 6502 SBC v2, 14 MHz` and about 14.00 MHz. Tools → CompactFlash Card Image
    File… with a new name creates the file.
 9. **A release zip**: extract it to a folder without the repository, run Hopper6502.exe, open
    Applets\Editor\edit.asm and press Ctrl+F5: EDIT appears in the Console (the IDE found the BIOS in
-   the zip's Kernel folder).
+   the zip's BIOS folder).
 
 ## Open issues
 
 - Breakpoints follow lines added or deleted above them while editing; when a file is reloaded
   (Reload, or a save by another editor) they keep their line numbers.
-- With the original BIOS (`tests/TestData/Kernel/BIOS.asm`, chosen in Tools → BIOS for Applets or
-  run as a ROM program), `DIR` on a never-formatted (all 0xFF) EEPROM does not come back; `FORMAT`
-  it first. The new BIOS reports `EEPROM NOT FORMATTED`.
