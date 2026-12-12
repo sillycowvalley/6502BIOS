@@ -353,6 +353,9 @@ Drag to select; **Ctrl+Shift+C** copies the selection (or the whole screen when 
 selected) and **Ctrl+Shift+V** pastes. Pasted text goes at the serial port's pace and waits while
 the BIOS holds RTS off. The right-click menu has Copy, Paste and Clear, in the emulator's console and the Real Board Console.
 
+Both consoles carry the UI Automation id `RecorderConsole`: TTLSim's video Recorder finds the one
+on screen by it, to zoom its copy of the IDE's window to the console ([ + ] in its controls).
+
 ![The EDIT applet in the console](Images/ide-edit-applet.png)
 
 ## Quick Reference
