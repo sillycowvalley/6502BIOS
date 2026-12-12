@@ -94,9 +94,20 @@ unit Lexer
         STA ZP.ACCH
     }
     
-    // Refill buffer from file
+    // Refill buffer from file. A token can end anywhere, so the BIOS call must not change
+    // what the parser holds: IDX, IDY, ACC, STR and TEMP (a parameter's type) are kept.
     refillBuffer()
     {
+        LDA ZP.TEMP
+        PHA
+        LDA ZP.ACCL
+        PHA
+        LDA ZP.ACCH
+        PHA
+        LDA ZP.STRL
+        PHA
+        LDA ZP.STRH
+        PHA
         // Save IDY before File call
         LDA ZP.IDYL
         PHA
@@ -120,6 +131,16 @@ unit Lexer
         STA ZP.IDYH
         PLA
         STA ZP.IDYL
+        PLA
+        STA ZP.STRH
+        PLA
+        STA ZP.STRL
+        PLA
+        STA ZP.ACCH
+        PLA
+        STA ZP.ACCL
+        PLA
+        STA ZP.TEMP
         
         if (NC)
         {

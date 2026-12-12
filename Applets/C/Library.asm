@@ -27,6 +27,18 @@ unit Library
         FWrite  = 0xF5,
     }
     
+    // The OLED driver's entries, in the order of its jump table (Oled.asm)
+    enum OledFunction
+    {
+        Begin = 0,
+        Clear = 1,
+        Show  = 2,
+        Pixel = 3,
+        Rect  = 4,
+        Char  = 5,
+        Text  = 6,
+    }
+    
     // Emit LDX #id and a JSR to the BIOS dispatch function
     // Input: A = system call ID
     // Output: C set
@@ -101,6 +113,31 @@ unit Library
         LDA #(systemFunctions % 256)
         STA ZP.IDYL
         LDA #(systemFunctions / 256)
+        STA ZP.IDYH
+        lookupName();
+    }
+    
+    // The OLED functions: the ID is the driver's entry (Oled.asm: 0x0B06 + 3 * ID)
+    const byte[] oledFunctions = {
+        'o', 'l', 'e', 'd', 'B', 'e', 'g', 'i', 'n', 0, OledFunction.Begin,
+        'o', 'l', 'e', 'd', 'C', 'l', 'e', 'a', 'r', 0, OledFunction.Clear,
+        'o', 'l', 'e', 'd', 'S', 'h', 'o', 'w', 0, OledFunction.Show,
+        'o', 'l', 'e', 'd', 'P', 'i', 'x', 'e', 'l', 0, OledFunction.Pixel,
+        'o', 'l', 'e', 'd', 'R', 'e', 'c', 't', 0, OledFunction.Rect,
+        'o', 'l', 'e', 'd', 'C', 'h', 'a', 'r', 0, OledFunction.Char,
+        'o', 'l', 'e', 'd', 'T', 'e', 'x', 't', 0, OledFunction.Text,
+        0
+    };
+    
+    // Check if a function name is an OLED function
+    // Input: ZP.STR = function name to check
+    // Output: A = OledFunction if it is (C set), C clear if not
+    // Munts: Y, IDY
+    IsOledFunction()
+    {
+        LDA #(oledFunctions % 256)
+        STA ZP.IDYL
+        LDA #(oledFunctions / 256)
         STA ZP.IDYH
         lookupName();
     }
@@ -534,6 +571,138 @@ unit Library
         LDA # BIOSInterface.SysCall.TimeDelay
         EmitSysCall();
         // "return" slot exists but is not set
+    }
+    
+    // Emit: pop an argument and keep its low 16 bits in zero page A, A+1
+    popArgTo()
+    {
+        PHA
+        VCode.PopTOP(); if (NC) { PLA return; }
+        LDA # OpCode.LDA_ZP
+        EmitByte();
+        LDA # ZP.TOP0
+        EmitByte();
+        LDA # OpCode.STA_ZP
+        EmitByte();
+        PLA
+        PHA
+        EmitByte();
+        LDA # OpCode.LDA_ZP
+        EmitByte();
+        LDA # ZP.TOP1
+        EmitByte();
+        LDA # OpCode.STA_ZP
+        EmitByte();
+        PLA
+        INC A
+        EmitByte();
+    }
+    
+    // Generate code for the OLED functions (Oled.asm has what each takes in zero page):
+    //     int oledBegin(), oledClear(), oledShow(), oledPixel(x, y, on),
+    //     oledRect(x, y, w, h, on), oledChar(x, y, c), oledText(x, y, s)
+    // Input: A = OledFunction
+    OledCall()
+    {
+        PHA
+        loop
+        {
+            CMP # OledFunction.Pixel
+            if (C) // the ones with arguments: x and y first
+            {
+                generateFirstArgExpression(); // x
+                if (NC) { break; }
+                generateNextArgExpression();  // y
+                if (NC) { break; }
+                PLA
+                PHA
+                switch (A)
+                {
+                    case OledFunction.Pixel:
+                    {
+                        generateNextArgExpression(); // on
+                        if (NC) { break; }
+                        LDA # ZP.M8
+                        popArgTo(); if (NC) { break; }
+                    }
+                    case OledFunction.Rect:
+                    {
+                        generateNextArgExpression(); // w
+                        if (NC) { break; }
+                        generateNextArgExpression(); // h
+                        if (NC) { break; }
+                        generateNextArgExpression(); // on
+                        if (NC) { break; }
+                        LDA # ZP.M8
+                        popArgTo(); if (NC) { break; }
+                        LDA # ZP.M6
+                        popArgTo(); if (NC) { break; }
+                        LDA # ZP.M4
+                        popArgTo(); if (NC) { break; }
+                    }
+                    case OledFunction.Char:
+                    {
+                        generateNextArgExpression(); // c
+                        if (NC) { break; }
+                        LDA # ZP.M9
+                        popArgTo(); if (NC) { break; }
+                    }
+                    default: // Text
+                    {
+                        generateNextArgExpression(); // s
+                        if (NC) { break; }
+                        LDA # ZP.STRL
+                        popArgTo(); if (NC) { break; }
+                    }
+                }
+                if (NC) { break; }
+                LDA # ZP.M2
+                popArgTo(); if (NC) { break; } // y
+                LDA # ZP.M0
+                popArgTo(); if (NC) { break; } // x
+                PLA
+                PHA
+                CMP # OledFunction.Char
+                if (Z)
+                {
+                    LDA # OpCode.LDA_ZP
+                    EmitByte();
+                    LDA # ZP.M9
+                    EmitByte();
+                }
+            }
+            
+            // JSR 0x0B06 + 3 * ID
+            LDA # OpCode.JSR
+            EmitByte();
+            PLA
+            PHA
+            STA ZP.TEMP
+            ASL A
+            CLC
+            ADC ZP.TEMP
+            ADC #0x06
+            Gen6502.emitByte();
+            LDA #0x0B
+            Gen6502.emitByte();
+            
+            PLA
+            PHA
+            CMP # OledFunction.Begin
+            if (Z)
+            {
+                // A = 1 if the OLED answered, 0 if not: the return value
+                LDA #(GetChCallRun1 % 256)
+                LDX #(GetChCallRun1 / 256)
+                Gen6502.EmitRun();
+                VCode.Discard(); if (NC) { break; }
+                VCode.PushNEXT(); if (NC) { break; }
+            }
+            // the others: "return" slot exists but is not set
+            SEC
+            break;
+        }
+        PLA
     }
     
     MillisCall()

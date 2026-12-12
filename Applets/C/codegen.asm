@@ -609,8 +609,17 @@ Print.Hex(); LDA #'f' Print.Char();LDA #'f' Print.Char();
                 }
                 else
                 {
-                    generateUserFunctionCall();  // Future: JSR to user function
-                    if (NC) { break; }
+                    IsOledFunction();
+                    if (C)
+                    {
+                        Library.OledCall();
+                        if (NC) { break; }
+                    }
+                    else
+                    {
+                        generateUserFunctionCall();  // Future: JSR to user function
+                        if (NC) { break; }
+                    }
                 }
             }
             SEC
@@ -2607,7 +2616,54 @@ Print.Hex(); LDA #'s' Print.Char();
             generateBlock();  // Process all statements in block
             if (NC) { break; }
             Gen6502.Epilogue();
+            freeFunctionBody();
+            SEC
             break;
+        }
+    }
+    
+    // The function's body (its CompoundStmt) is not needed once its code is generated: free it,
+    // so that the code buffer can grow into the room (Gen6502.growBuffer). The Function node,
+    // its name and its parameters stay: calls need them.
+    // Input: functionNode
+    freeFunctionBody()
+    {
+        VCode.Flush();                  // nothing may refer to the AST after this
+        LDY #AST.iChild
+        LDA [functionNode], Y
+        STA ZP.IDYL
+        INY
+        LDA [functionNode], Y
+        STA ZP.IDYH
+        loop
+        {
+            // IDX = the next sibling of IDY
+            LDY #AST.iNext
+            LDA [ZP.IDY], Y
+            STA ZP.IDXL
+            INY
+            LDA [ZP.IDY], Y
+            STA ZP.IDXH
+            ORA ZP.IDXL
+            if (Z) { break; }
+            LDY #AST.iNodeType
+            LDA [ZP.IDX], Y
+            CMP #AST.NodeType.CompoundStmt
+            if (Z)
+            {
+                LDA #0
+                LDY #AST.iNext
+                STA [ZP.IDY], Y         // detach it
+                INY
+                STA [ZP.IDY], Y
+                AST.FreeNode();         // it and everything in it
+                Gen6502.SpillCode();    // and its code goes to a block of its own
+                break;
+            }
+            LDA ZP.IDXL
+            STA ZP.IDYL
+            LDA ZP.IDXH
+            STA ZP.IDYH
         }
     }
     
@@ -2747,6 +2803,16 @@ Print.Hex(); LDA #'s' Print.Char();
         LDA #(CompileRun1 % 256)
         LDX #(CompileRun1 / 256)
         Gen6502.EmitRun();
+        
+        // 2. The OLED driver, at 0x0B06, if the program calls an oled function
+        STZ Gen6502.oledUsed
+        AST.GetRoot();  // -> IDX
+        Gen6502.FindOled();
+        LDA Gen6502.oledUsed
+        if (NZ)
+        {
+            Gen6502.EmitOledDriver();
+        }
         
         // 3. Walk AST and emit all string literals
         AST.GetRoot();  // -> IDX

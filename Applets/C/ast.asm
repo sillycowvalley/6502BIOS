@@ -670,7 +670,7 @@ unit AST
         PLA
         STA astNodeH
         PLA
-        LDA astNodeL
+        STA astNodeL
     }
     
     

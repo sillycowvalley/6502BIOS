@@ -13,6 +13,9 @@ public sealed class DeclarationParser
     private readonly Model model;
     private readonly List<AsmMessage> messages;
 
+    /// <summary>Assembles an <c>embed</c>: the token naming it, the file, the origin; returns the bytes.</summary>
+    public Func<Token, string, int, byte[]>? Embed { get; init; }
+
     /// <summary>Creates a parser filling <paramref name="model"/>.</summary>
     public DeclarationParser(Model model, List<AsmMessage> messages)
     {
@@ -167,6 +170,22 @@ public sealed class DeclarationParser
             {
                 // enum-typed array without initialiser: a table of label addresses
                 info = new ConstInfo { FullName = fullName, Unit = unit, Type = type, Token = name, IsData = true, LabelTableType = typeToken, ElementSize = 2 };
+            }
+            else if (cursor.Current.Is("=") && cursor.Next.IsWord("embed"))
+            {
+                // const byte[] name = embed "File" at 0x0B06;
+                cursor.Advance();
+                Token embed = cursor.Advance();
+                if (type != "byte") throw new AsmException(embed, "embed makes a byte[]");
+                if (cursor.Current.Kind != TokenKind.String) throw new AsmException(cursor.Current, "embed: file name in quotes expected");
+                string file = cursor.Advance().Text;
+                if (!cursor.Current.IsWord("at")) throw new AsmException(cursor.Current, "embed: 'at' and the address it runs at expected");
+                cursor.Advance();
+                Expr at = new ExpressionParser(cursor).Parse();
+                cursor.Expect(";");
+                if (at is not NumberExpr number) throw new AsmException(embed, "embed: the address after 'at' must be a number");
+                if (Embed == null) throw new AsmException(embed, "embed is not available here");
+                info = new ConstInfo { FullName = fullName, Unit = unit, Type = type, Token = name, IsData = true, StringBytes = Embed(embed, file, (int)number.Value) };
             }
             else
             {

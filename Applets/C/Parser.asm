@@ -920,7 +920,7 @@ unit Parser
             // Set scope to Local by default
             LDY #AST.iVarScope
             LDA #VarScope.Local
-            STA [ZP.IDY], Y
+            STA [ZP.IDX], Y
             
             // Expect identifier
             LDA #Token.Identifier

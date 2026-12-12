@@ -57,7 +57,7 @@ public class BenchmarkTests
     {
         var m = Machine();
         Report("ls -l /bin (6 files)", Measure(m, "ls -l /bin"), Recorded.Ls);
-        Report("Load /bin/cc (16.2 KB), no arguments", Measure(m, "cc"), Recorded.LoadCc);
+        Report("Load /bin/cc (18.0 KB), no arguments", Measure(m, "cc"), Recorded.LoadCc);
         Report("systest FILL (save 32 x 256 bytes)", Measure(m, "systest FILL W.DAT 32"), Recorded.Save32);
         Report("cc hello (compile hello.c)", Measure(m, "cc hello"), Recorded.CcHello);
         Report("hello (compiled hello.c)", Measure(m, "hello"), Recorded.RunHello);
@@ -113,7 +113,7 @@ public class BenchmarkTests
     internal static class Recorded
     {
         public const long Ls = 210_208;
-        public const long LoadCc = 352_016;
+        public const long LoadCc = 396_152;
         public const long Save32 = 873_501;
         public const long CcHello = 536_494;
         public const long RunHello = 30_942;
