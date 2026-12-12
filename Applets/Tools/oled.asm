@@ -1,15 +1,14 @@
 program Oled
 {
-    // OLED: writes four lines of text on a 64 x 32 SSD1306 OLED on the I2C header (address 0x3C),
-    // the bring-up's check that the module shows what it is sent.
+    // OLED: fills a 128 x 64 SSD1306 OLED on the I2C header (address 0x3C) with eight lines of
+    // text, the bring-up's check that the module shows what it is sent.
     //
-    //     HOPPER
-    //     SBC V2
-    //     OLED 64X32
+    //     HOPPER SBC V2
+    //     OLED 128X64
     //     6502 OK
     //
-    // The 64 x 32 module is the SSD1306's 128 x 64 memory seen through a window: columns 32 to 95
-    // and pages 0 to 3 (multiplex 32). Characters are 5 x 7 in 6-column cells: 10 to a line.
+    // Characters are 5 x 7 in 6-column cells: 21 to a line, then two blank columns. Every byte of
+    // the display's memory is written, so nothing left from power-up shows.
     // I2C is bit-banged as BENCH does it (PB0 = SCL, PB1 = SDA). Prints "OLED: NONE" if nothing
     // acknowledges at 0x3C.
 
@@ -21,8 +20,8 @@ program Oled
     const byte outByte  = 0x60;   // the byte being sent
     const byte bitCount = 0x61;
     const byte acked    = 0x62;   // the last byte's acknowledge: 0 = acknowledged
-    const byte page     = 0x63;   // the line being drawn, 0 to 3
-    const byte column   = 0x64;   // the character in the line, 0 to 9
+    const byte page     = 0x63;   // the line being drawn, 0 to 7
+    const byte column   = 0x64;   // the character in the line, 0 to 20
     const uint glyph    = 0x65;   // 0x65-0x66: the character's 5 bytes in the font
     const byte textAt   = 0x67;   // the character's offset in lines
 
@@ -31,20 +30,19 @@ program Oled
     const string noneText = "OLED: NONE\n";
     const string doneText = "OLED: DONE\n";
 
-    // Display off; clock; multiplex 32; offset 0; start line 0; charge pump on; horizontal
-    // addressing; segments and COMs not flipped (the right way up with the module's pins
-    // below the glass, as it sits on H2); COM pins alternative;
-    // contrast; precharge; VCOMH; RAM shown; not inverted; display on. Then the window:
-    // columns 32-95, pages 0-3.
-    const byte[] setup = { 0xAE, 0xD5, 0x80, 0xA8, 0x1F, 0xD3, 0x00, 0x40, 0x8D, 0x14,
+    // Display off; clock; multiplex 64; offset 0; start line 0; charge pump on; horizontal
+    // addressing; segments and COMs not flipped; COM pins alternative; contrast; precharge;
+    // VCOMH; RAM shown; not inverted; display on. Then the whole display: columns 0-127,
+    // pages 0-7.
+    const byte[] setup = { 0xAE, 0xD5, 0x80, 0xA8, 0x3F, 0xD3, 0x00, 0x40, 0x8D, 0x14,
                            0x20, 0x00, 0xA0, 0xC0, 0xDA, 0x12, 0x81, 0xCF, 0xD9, 0xF1,
                            0xDB, 0x40, 0xA4, 0xA6, 0xAF,
-                           0x21, 32, 95, 0x22, 0, 3 };
+                           0x21, 0, 127, 0x22, 0, 7 };
     const byte setupLength = 31;
 
-    // Four lines of ten characters (space to Z only).
-    const string lines = "HOPPER    SBC V2    OLED 64X326502 OK   ";
-
+    // Eight lines of 21 characters, space to Z only: blank, HOPPER SBC V2, blank, OLED 128X64,
+    // blank, 6502 OK, blank, blank.
+    const string lines = "                      HOPPER SBC V2                             OLED 128X64                               6502 OK                                                       ";
     // 5 x 7 characters from space (0x20) to Z (0x5A), five columns each, bit 0 at the top.
     const byte[] font = {
         0x00, 0x00, 0x00, 0x00, 0x00,   0x00, 0x00, 0x5F, 0x00, 0x00,   0x00, 0x07, 0x00, 0x07, 0x00,
@@ -95,7 +93,7 @@ program Oled
         }
         stop();
 
-        // the pixels: control byte 0x40, then 4 pages of 64 columns
+        // the pixels: control byte 0x40, then 8 pages of 128 columns
         LDA #0x40
         begin();
         STZ page
@@ -142,20 +140,16 @@ program Oled
                 INC textAt
                 INC column
                 LDA column
-                CMP #10
+                CMP #21
                 if (Z) { break; }
             }
-            LDA #0                      // columns 60-63
-            send();
-            LDA #0
-            send();
-            LDA #0
+            LDA #0                      // columns 126-127
             send();
             LDA #0
             send();
             INC page
             LDA page
-            CMP #4
+            CMP #8
             if (Z) { break; }
         }
         stop();

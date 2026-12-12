@@ -190,28 +190,30 @@ public class AppletTestsV2
     }
 
     /// <summary>
-    /// OLED (Applets/Tools/oled.asm) sets up a 64 x 32 SSD1306 and writes four lines of text in
-    /// its window (columns 32-95, pages 0-3).
+    /// OLED (Applets/Tools/oled.asm) sets up a 128 x 64 SSD1306 and fills all of it: eight lines
+    /// of 21 characters, the text on lines 1, 3 and 5 one cell in.
     /// </summary>
     [Fact]
-    public void OledWritesFourLinesOnA64By32Display()
+    public void OledFillsA128By64Display()
     {
         var m = new BiosMachineV2(boot: false);
         m.Disk.Write("OLED.COM", Builds.Applet("Tools/oled.asm").Image, true);
         var oled = new Ssd1306();
+        oled.Scribble();
         m.Sbc.I2c.Attach(oled);
         m.Boot();
         Assert.Equal("OLED: DONE\n", Run(m, "OLED"));
-        log.WriteLine(oled.Picture(32, 64, 4));
+        log.WriteLine(oled.Picture(0, 128, 8));
 
-        Assert.Equal(new byte[] { 0x7F, 0x08, 0x08, 0x08, 0x7F, 0x00 }, oled.Column(0, 32, 6));     // H
-        Assert.Equal(new byte[] { 0x46, 0x49, 0x49, 0x49, 0x31, 0x00 }, oled.Column(1, 32, 6));     // S
-        Assert.Equal(new byte[] { 0x3E, 0x41, 0x41, 0x41, 0x3E, 0x00 }, oled.Column(2, 32, 6));     // O
-        Assert.Equal(new byte[] { 0x3C, 0x4A, 0x49, 0x49, 0x30, 0x00 }, oled.Column(3, 32, 6));     // 6
-        Assert.Equal(new byte[] { 0x7F, 0x49, 0x49, 0x49, 0x36 }, oled.Column(1, 32 + 6 * 1, 5));  // B of SBC
-        Assert.Equal(new byte[] { 0x42, 0x61, 0x51, 0x49, 0x46 }, oled.Column(2, 32 + 6 * 9, 5));  // the 2 of 64X32
+        Assert.Equal(new byte[] { 0x7F, 0x08, 0x08, 0x08, 0x7F, 0x00 }, oled.Column(1, 6, 6));     // H
+        Assert.Equal(new byte[] { 0x46, 0x49, 0x49, 0x49, 0x31, 0x00 }, oled.Column(1, 6 * 8, 6)); // S
+        Assert.Equal(new byte[] { 0x3E, 0x41, 0x41, 0x41, 0x3E, 0x00 }, oled.Column(3, 6, 6));     // O
+        Assert.Equal(new byte[] { 0x3C, 0x4A, 0x49, 0x49, 0x30, 0x00 }, oled.Column(5, 6, 6));     // 6
+        Assert.Equal(new byte[] { 0x42, 0x61, 0x51, 0x49, 0x46 }, oled.Column(1, 6 * 13, 5));      // the 2 of V2
+        foreach (int page in new[] { 0, 2, 4, 6, 7 }) Assert.All(oled.Column(page, 0, 128), b => Assert.Equal(0, b));
+        foreach (int page in Enumerable.Range(0, 8)) Assert.All(oled.Column(page, 126, 2), b => Assert.Equal(0, b));
         Assert.True(oled.On);
-        Assert.Equal(0x1F, oled.Multiplex);
+        Assert.Equal(0x3F, oled.Multiplex);
     }
 
     [Fact]
@@ -273,6 +275,9 @@ public class AppletTestsV2
 
         public byte Read() => 0xFF;
         public void Stop() { }
+
+        /// <summary>Power-up noise: the memory holds what it likes until it is written.</summary>
+        public void Scribble() => new Random(1).NextBytes(ram);
 
         public byte[] Column(int page, int column, int count) => ram.Skip(page * 128 + column).Take(count).ToArray();
 
