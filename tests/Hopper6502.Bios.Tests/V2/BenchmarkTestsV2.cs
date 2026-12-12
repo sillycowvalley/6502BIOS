@@ -5,13 +5,12 @@ using Xunit.Abstractions;
 namespace Hopper6502.Bios.Tests.V2;
 
 /// <summary>
-/// The v1 benchmarks (BenchmarkTests) on the v2 board at 14 MHz: the same work, cycles from the
-/// command's Enter to the next prompt, wait states included. Printed next to the v1 figures
-/// (8 MHz); each test fails if the work gets more than 10% slower than the recorded figure.
+/// Benchmarks on the v2 board at 14 MHz: cycles from the command's Enter to the next prompt, wait
+/// states included. Each test fails if the work gets more than 10% slower than the recorded figure.
 /// </summary>
 public class BenchmarkTestsV2
 {
-    private const double V1Hz = 8_000_000, V2Hz = 14_000_000;
+    private const double V2Hz = 14_000_000;
     private readonly ITestOutputHelper log;
 
     public BenchmarkTestsV2(ITestOutputHelper log) { this.log = log; }
@@ -43,10 +42,9 @@ public class BenchmarkTestsV2
         return m.LastMatchCycle - start;
     }
 
-    private void Report(string what, long cycles, long recorded, long v1)
+    private void Report(string what, long cycles, long recorded)
     {
-        double ms = cycles / V2Hz * 1000, v1ms = v1 / V1Hz * 1000;
-        log.WriteLine($"{what,-36} {cycles,13:N0} cycles {ms,9:F1} ms | v1 {v1,13:N0} cycles {v1ms,9:F1} ms | {v1ms / ms,5:F1}x");
+        log.WriteLine($"{what,-36} {cycles,13:N0} cycles {cycles / V2Hz * 1000,9:F1} ms");
         Assert.True(cycles <= recorded * 11 / 10, $"{what}: {cycles} cycles, recorded {recorded}");
     }
 
@@ -54,16 +52,15 @@ public class BenchmarkTestsV2
     public void Benchmarks()
     {
         var m = Machine();
-        log.WriteLine($"{"v2 at 14 MHz vs v1 at 8 MHz",-36} {"",13} {"",6} {"",9}");
-        Report("DIR (9 files)", Measure(m, "DIR"), Recorded.Dir, BenchmarkTests.Recorded.Dir);
-        Report("Load CC.COM (24.9 KB), no arguments", Measure(m, "CC"), Recorded.LoadCc, BenchmarkTests.Recorded.LoadCc);
-        Report("SYSTEST FILL (save 32 x 256 bytes)", Measure(m, "SYSTEST FILL W.DAT 32"), Recorded.Save32, BenchmarkTests.Recorded.Save32);
-        Report("CC HELLO (compile hello.c)", Measure(m, "CC HELLO"), Recorded.CcHello, BenchmarkTests.Recorded.CcHello);
-        Report("HELLO (compiled hello.c)", Measure(m, "HELLO"), Recorded.RunHello, BenchmarkTests.Recorded.RunHello);
-        Report("VASM HELLO", Measure(m, "VASM HELLO"), Recorded.Vasm, BenchmarkTests.Recorded.Vasm);
-        Report("HELLO.BIN through VM.COM", Measure(m, "HELLO.BIN"), Recorded.Vm, BenchmarkTests.Recorded.Vm);
-        Report("SYSTEST MATH (Long maths)", Measure(m, "SYSTEST MATH"), Recorded.Math, BenchmarkTests.Recorded.Math);
-        Report("SYSTEST HEAP (heap stress)", Measure(m, "SYSTEST HEAP"), Recorded.Heap, BenchmarkTests.Recorded.Heap);
+        Report("DIR (9 files)", Measure(m, "DIR"), Recorded.Dir);
+        Report("Load CC.COM (24.9 KB), no arguments", Measure(m, "CC"), Recorded.LoadCc);
+        Report("SYSTEST FILL (save 32 x 256 bytes)", Measure(m, "SYSTEST FILL W.DAT 32"), Recorded.Save32);
+        Report("CC HELLO (compile hello.c)", Measure(m, "CC HELLO"), Recorded.CcHello);
+        Report("HELLO (compiled hello.c)", Measure(m, "HELLO"), Recorded.RunHello);
+        Report("VASM HELLO", Measure(m, "VASM HELLO"), Recorded.Vasm);
+        Report("HELLO.BIN through VM.COM", Measure(m, "HELLO.BIN"), Recorded.Vm);
+        Report("SYSTEST MATH (Long maths)", Measure(m, "SYSTEST MATH"), Recorded.Math);
+        Report("SYSTEST HEAP (heap stress)", Measure(m, "SYSTEST HEAP"), Recorded.Heap);
 
         m.Mark();
         m.Type("EDIT TEXT.TXT\r");
@@ -75,8 +72,8 @@ public class BenchmarkTestsV2
         m.Type("\x0B" + "D");
         start = m.Cycles;
         m.WaitFor("> ", 2_000_000_000);
-        Report("EDIT: open TEXT.TXT (1.6 KB)", open, Recorded.EditOpen, BenchmarkTests.Recorded.EditOpen);
-        Report("EDIT: ^K D (save and exit)", m.LastMatchCycle - start, Recorded.EditSave, BenchmarkTests.Recorded.EditSave);
+        Report("EDIT: open TEXT.TXT (1.6 KB)", open, Recorded.EditOpen);
+        Report("EDIT: ^K D (save and exit)", m.LastMatchCycle - start, Recorded.EditSave);
         m.Disk.Check();
     }
 
@@ -94,7 +91,7 @@ public class BenchmarkTestsV2
         long cycles = m.LastMatchCycle - start;
         long line = hex.Length * m.Sbc.Uart.CyclesPerCharacter;
         log.WriteLine($"HEX upload of SYSTEST ({hex.Length} characters): the characters alone take {line:N0} cycles at 115200 baud");
-        Report("HEX SYSTEST", cycles, Recorded.Hex, BenchmarkTests.Recorded.Hex);
+        Report("HEX SYSTEST", cycles, Recorded.Hex);
     }
 
     [Fact]

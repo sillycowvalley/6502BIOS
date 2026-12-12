@@ -3,7 +3,8 @@ using Xunit.Abstractions;
 namespace Hopper6502.Integration.Tests;
 
 /// <summary>
-/// Cycle benchmarks of real work on the emulated board. They print their numbers (Test Explorer:
+/// Cycle benchmarks of real work on the emulated v1 board with the original BIOS (the new BIOS is
+/// v2 only: its benchmarks are in Hopper6502.Bios.Tests/V2). They print their numbers (Test Explorer:
 /// the test's output) and fail only if a step takes far longer than it does today. To measure
 /// another BIOS, pass its path to <see cref="BenchmarkRunner"/>.
 /// </summary>
@@ -15,12 +16,8 @@ public class BenchmarkTests
 
     private const long Second = 8_000_000; // emulated cycles in one second at 8 MHz
 
-    /// <summary>The new BIOS (BIOS/BIOS.asm).</summary>
-    public const string NewBios = "BIOS/BIOS.asm";
-
     [Theory]
     [InlineData(Board.OriginalBios)]
-    [InlineData(NewBios)]
     public void ShellCommandsAndUploads(string bios)
     {
         var bench = new BenchmarkRunner(bios, output);
@@ -35,7 +32,6 @@ public class BenchmarkTests
 
     [Theory]
     [InlineData(Board.OriginalBios)]
-    [InlineData(NewBios)]
     public void VasmAssemblesAndVmRunsNoel(string bios)
     {
         var bench = new BenchmarkRunner(bios, output);
@@ -52,7 +48,6 @@ public class BenchmarkTests
 
     [Theory]
     [InlineData(Board.OriginalBios)]
-    [InlineData(NewBios)]
     public void CCompilesAndRunsHello(string bios)
     {
         var bench = new BenchmarkRunner(bios, output);

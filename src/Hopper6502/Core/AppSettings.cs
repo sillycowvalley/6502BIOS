@@ -81,8 +81,8 @@ public sealed class AppSettings
     /// <summary>Debug → Full Speed: the emulator runs as fast as it can instead of at 8 MHz.</summary>
     public bool FullSpeed { get; set; }
 
-    /// <summary>Debug → Board: the Hopper 6502 SBC v1 (today's board) or v2 (CompactFlash, 16550 UART).</summary>
-    public BoardModel Board { get; set; } = BoardModel.V1;
+    /// <summary>Debug → Board: the Hopper 6502 SBC v2 (CompactFlash, 16550 UART; the default), v1 (the original BIOS) or v3.</summary>
+    public BoardModel Board { get; set; } = BoardModel.V2;
 
     /// <summary>Debug → Clock (v2): 14 (the board's clock) or 8 (the bring-up oscillator) MHz.</summary>
     public int V2ClockMHz { get; set; } = 14;
@@ -180,7 +180,7 @@ public sealed class AppSettings
             var settings = JsonSerializer.Deserialize<AppSettings>(json, Options) ?? new AppSettings();
             if (!Enum.IsDefined(settings.RunMode)) settings.RunMode = RunMode.BiosApplet;
             if (settings.RamKilobytes is not (0 or 32 or 48 or 56)) settings.RamKilobytes = 0;
-            if (!Enum.IsDefined(settings.Board)) settings.Board = BoardModel.V1;
+            if (!Enum.IsDefined(settings.Board)) settings.Board = BoardModel.V2;
             if (settings.V2ClockMHz is not (8 or 14)) settings.V2ClockMHz = 14;
             settings.EditorFontSize = double.IsFinite(settings.EditorFontSize)
                 ? Math.Clamp(settings.EditorFontSize, MinEditorFontSize, MaxEditorFontSize) : 13;

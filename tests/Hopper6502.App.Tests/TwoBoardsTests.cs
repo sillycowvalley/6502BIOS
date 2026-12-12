@@ -21,7 +21,7 @@ public class TwoBoardsTests
         Assert.Contains("\"Board\": \"V2\"", settings.ToJson());
 
         var defaults = AppSettings.FromJson("{ \"V2ClockMHz\": 11 }");
-        Assert.Equal(BoardModel.V1, defaults.Board);
+        Assert.Equal(BoardModel.V2, defaults.Board);
         Assert.Equal(14, defaults.V2ClockMHz);
         Assert.EndsWith("CF.img", defaults.CardFile);
     }
@@ -29,7 +29,8 @@ public class TwoBoardsTests
     [Fact]
     public void EachBoardHasItsDefines()
     {
-        Assert.Equal(AssemblerOptions.HopperSbcDefines, new AppSettings().BoardDefines);
+        Assert.Equal(AssemblerOptions.HopperSbcDefinesFor(2), new AppSettings().BoardDefines);        // v2 is the default
+        Assert.Equal(AssemblerOptions.HopperSbcDefines, new AppSettings { Board = BoardModel.V1 }.BoardDefines);
         Assert.Equal(new[] { "CPU_14MHZ", "W65C22_VIA", "UART_16C550" }, new AppSettings { Board = BoardModel.V2 }.BoardDefines);
         Assert.Equal(new[] { "CPU_8MHZ", "W65C22_VIA", "UART_16C550" }, new AppSettings { Board = BoardModel.V2, V2ClockMHz = 8 }.BoardDefines);
     }

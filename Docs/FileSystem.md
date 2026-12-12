@@ -1,106 +1,20 @@
 # File System
 
 The BIOS keeps files in chains of sectors with an allocation table and a directory. The calls
-are in [API.md](API.md#file-system) and are the same on both boards.
+are in [API.md](API.md#file-system). The BIOS (`BIOS/`) uses the v2 board's CompactFlash card;
+the v3 board's own BIOS (`BIOS/V3/`) uses its flash.
 
-| | v1 board: 24AA512 EEPROM | v2 board: CompactFlash | v3 board: flash |
-|---|---|---|---|
-| Sector | 256 bytes | 512 bytes (the card's own) | 4K clusters (the flash's erase sectors) |
-| Volume | 64 KB (256 sectors) | up to 65535 sectors (32 MB); the rest of a larger card is unused | 120 clusters (480K) |
-| Sector numbers | 8-bit | 16-bit | 8-bit (1-120) |
-| Allocation table | 256 bytes, read into RAM | 128 KB on the card, read a sector at a time | 128 bytes, in RAM |
-| Directory entry | 16 bytes | 32 bytes | 32 bytes |
-| Files | 32 | 256 | 64 |
-| File size | 32767 bytes | 16 MB - 1 (24-bit length) | 480K (24-bit length) |
-| Free space when empty | 64768 bytes | 33,414,144 bytes (32 MB card) | 491,520 bytes |
-| Signature | `HF1` | `HF2` | `HF3` |
-
-# v1: EEPROM
-
-The 24AA512 serial EEPROM: 64 KB, I2C address `0x50`, 128-byte write pages.
-
-## Layout
-
-The chip is treated as 256 **sectors** of 256 bytes. Sector *s* is EEPROM bytes
-`s * 256` to `s * 256 + 255` and is written as two 128-byte page writes.
-
-| Sector | Use |
-|--------|-----|
-| 0 | Allocation table (FAT) |
-| 1-2 | Directory (32 entries) |
-| 3-255 | File data (253 sectors = 64768 bytes) |
-
-### Allocation table (sector 0)
-
-One byte per sector:
-
-| Value | Meaning |
-|-------|---------|
-| `0` | Free |
-| `1` | Last sector of its file |
-| `3`-`255` | The next sector of the file |
-
-Bytes 0-2 (the entries for the FAT and directory sectors, which are never free) hold the
-signature `'H' 'F' '1'` (`0x48 0x46 0x31`). A chip without it is reported as
-`EEPROM NOT FORMATTED` at boot, and file calls fail with `EEPROM ERROR` until `FORMAT`.
-
-### Directory (sectors 1 and 2)
-
-Each sector holds 16 entries of 16 bytes:
-
-| Offset | Size | Field |
-|--------|------|-------|
-| 0 | 13 | Name, upper case, padded with zeros (no terminator when 13 characters long) |
-| 13 | 1 | First sector (`0` for an empty file) |
-| 14 | 2 | Length in bytes, LSB first. Bit 15 set = executable |
-
-An entry whose first name byte is `0` is unused. Names are 1-13 characters from
-`A`-`Z`, `0`-`9` and `.`; the BIOS converts names to upper case before storing or looking
-them up, so `hello.txt` and `HELLO.TXT` are the same file.
-
-## Limits
-
-| Limit | Value |
-|-------|-------|
-| Files | 32 |
-| File size | 32767 bytes (bit 15 of the length is the executable flag) |
-| Free space when empty | 64768 bytes |
-| Open files | One, for loading or saving |
-
-## How the BIOS writes
-
-A save keeps its data in `FileDataBuffer` and writes a sector each time 256 bytes have
-collected, always into a sector that is free in the FAT. Nothing else on the chip changes
-until `FileEndSave`, which then writes, in this order:
-
-1. the FAT, with the new file's chain allocated (a file being replaced keeps its chain);
-2. the directory sector holding the entry;
-3. the FAT again, with the replaced file's chain freed (only when a file was replaced).
-
-So a save that fails part way (EEPROM full, the 32767-byte limit, an EEPROM error) or is
-abandoned leaves the file system exactly as it was: the sectors it wrote were free and
-stay free. A power cut between steps can at worst leave sectors allocated to no file;
-`FORMAT` recovers them. Replacing a file needs room for the old and the new copy at once.
-
-`FileDelete` clears the directory entry first and then frees the chain in the FAT.
-
-During a save, FileExists, FileDir and the free-space count may be called: the save's
-directory entry and allocation table are kept apart from what those calls use.
-FileStartLoad, FileStartSave, FileDelete and FileFormat abandon a save in progress.
-
-Every transfer starts by polling the chip until it acknowledges its address (up to 256
-attempts, about 14 ms at 8 MHz), which waits out the previous 5 ms write cycle. A chip that
-never answers, or that does not acknowledge a byte, gives `EEPROM ERROR`.
-
-## RAM used
-
-| Address | Use |
-|---------|-----|
-| `0x0800`-`0x08FF` | FAT copy (re-read from the chip at the start of each load, save and delete) |
-| `0x0900`-`0x09FF` | One directory sector |
-| `0x0A00`-`0x0AFF` | `FileDataBuffer`: the data sector being loaded or saved |
-| `0x0600`-`0x0612` | The save in progress: its name, directory entry and the first sector of the file it replaces |
-| `0x07E0`-`0x07EF` | The current filename in upper case |
+| | v2 board: CompactFlash | v3 board: flash |
+|---|---|---|
+| Sector | 512 bytes (the card's own) | 4K clusters (the flash's erase sectors) |
+| Volume | up to 65535 sectors (32 MB); the rest of a larger card is unused | 120 clusters (480K) |
+| Sector numbers | 16-bit | 8-bit (1-120) |
+| Allocation table | 128 KB on the card, read a sector at a time | 128 bytes, in RAM |
+| Directory entry | 32 bytes | 32 bytes |
+| Files | 256 | 64 |
+| File size | 16 MB - 1 (24-bit length) | 480K (24-bit length) |
+| Free space when empty | 33,414,144 bytes (32 MB card) | 491,520 bytes |
+| Signature | `HF2` | `HF3` |
 
 # v2: CompactFlash
 
@@ -144,7 +58,7 @@ The entry of sector *s* is bytes `2s` and `2s + 1` of the table (sector `1 + s /
 
 | Offset | Size | Field |
 |--------|------|-------|
-| 0 | 16 | Name, upper case, zero padded (1-13 characters, as on v1) |
+| 0 | 16 | Name, upper case, zero padded (1-13 characters: `A`-`Z`, `0`-`9` and `.`; names are upper-cased, so `hello.txt` and `HELLO.TXT` are the same file) |
 | 16 | 1 | Flags: bit 7 executable |
 | 17 | 2 | First sector (`0` for an empty file) |
 | 19 | 3 | Length in bytes |
@@ -217,7 +131,7 @@ Cluster *c* is at sector *c* - 1, plus 8 for *c* of 9 or more.
 
 | Directory entry offset | Size | Field |
 |--------|------|-------|
-| 0 | 16 | Name, upper case, zero padded (1-13 characters, as on v1) |
+| 0 | 16 | Name, upper case, zero padded (1-13 characters, as on v2) |
 | 16 | 1 | Flags: bit 7 executable |
 | 17 | 1 | First cluster (`0` for an empty file) |
 | 18 | 3 | Length in bytes |

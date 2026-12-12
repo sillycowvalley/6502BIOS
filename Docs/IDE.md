@@ -130,15 +130,21 @@ middle-click closes it.
 **Applet Arguments…** sets what is typed after the applet's name when the IDE runs it, kept for
 each program: `HELLO` makes the IDE type `VM HELLO`, `HELLO.C` makes it type `CC HELLO.C`.
 
-Applets run on the repository's new BIOS (`BIOS/BIOS.asm`, 8K at 0xE000, so the board has 56K of
-RAM) unless **Tools → BIOS for Applets…** chooses another: a BIOS `.asm` (assembled by
-the IDE, so you can debug into the BIOS too) or a `.hex`. **Use the Repository BIOS** goes back to
-the repository's own: `BIOS/BIOS.asm` (or, in a checkout without it, the original Hopper BIOS in
-`tests/TestData/Kernel`). Every applet, sample and tool is tested on both BIOSes.
+Applets run on the repository's BIOS for the board unless **Tools → BIOS for Applets…** chooses
+another: a BIOS `.asm` (assembled by the IDE, so you can debug into the BIOS too) or a `.hex`.
+**Use the Repository BIOS** goes back to the repository's own:
+
+| Board | Repository BIOS |
+|-------|-----------------|
+| v2 (the default) | The new BIOS, `BIOS/BIOS.asm` (8K at 0xE000) |
+| v1 | The original Hopper BIOS, `tests/TestData/Kernel/BIOS.asm`: the new BIOS is not built for v1 |
+| v3 | Its own BIOS, `BIOS/V3/BIOS.asm` |
+
+Every applet, sample and tool is tested on the new BIOS (v2) and the original (v1).
 
 ### The board
 
-**Debug → Board** chooses the board the next start runs on (kept in the settings):
+**Debug → Board** chooses the board the next start runs on (kept in the settings; v2 at first):
 
 | | Hopper 6502 SBC v1 | Hopper 6502 SBC v2 |
 |---|---|---|

@@ -3,22 +3,22 @@ using Xunit.Abstractions;
 
 namespace Hopper6502.Bios.Tests;
 
-/// <summary>Runs Applets/SysCallTest/SysTest.asm, which calls every system call.</summary>
+/// <summary>Runs Applets/SysCallTest/SysTest.asm, which calls every system call, on the v2 board, and checks the results against .NET.</summary>
 public class SysCallTests
 {
     private readonly ITestOutputHelper log;
 
     public SysCallTests(ITestOutputHelper log) { this.log = log; }
 
-    private static BiosMachine WithSysTest()
+    private static BiosMachineV2 WithSysTest()
     {
-        var m = new BiosMachine(boot: false);
+        var m = new BiosMachineV2(boot: false);
         m.Disk.Write("SYSTEST.COM", Builds.Applet("SysCallTest/SysTest.asm").Image, true);
         m.Boot();
         return m;
     }
 
-    private string Run(BiosMachine m, string line, long maxCycles = 400_000_000)
+    private string Run(BoardConsole m, string line, long maxCycles = 2_000_000_000)
     {
         string text = m.Command(line, maxCycles);
         log.WriteLine(text);
@@ -82,31 +82,14 @@ public class SysCallTests
     {
         var m = WithSysTest();
         Run(m, "SYSTEST HEAP", 2_000_000_000);
-        Assert.Equal("MEMORY 54526 BYTES FREE\nEEPROM " + m.Disk.FreeBytes + " BYTES FREE\n", m.Command("MEM"));
-    }
-
-    [Fact]
-    public void DelayOfOneSecondTakesEightMillionCycles()
-    {
-        var m = WithSysTest();
-        long start = 0, end = 0;
-        m.Sbc.Transmitted += b =>
-        {
-            if (b == '[') start = m.Cycles;
-            if (b == ']') end = m.Cycles;
-        };
-        string text = Run(m, "SYSTEST TIME");
-        long cycles = end - start;
-        log.WriteLine($"Delay(1000) took {cycles} cycles");
-        Assert.InRange(cycles, 7_992_000, 8_016_000);              // 1000 ms +1/-1 ms at 8 MHz
-        Assert.Matches(@"^\[\] 100[01] \d+\n$", text);
+        Assert.Equal("MEMORY 54526 BYTES FREE\nDISK " + m.Disk.FreeBytes + " BYTES FREE\n", m.Command("MEM"));
     }
 
     [Fact]
     public void SecondsCountsFromReset()
     {
         var m = WithSysTest();
-        m.Run(24_000_000);                                          // 3 s
+        m.Run(42_000_000);                                          // 3 s at 14 MHz
         string text = Run(m, "SYSTEST TIME");
         int seconds = int.Parse(text.TrimEnd().Split(' ').Last());
         Assert.InRange(seconds, 4, 5);
@@ -155,43 +138,6 @@ public class SysCallTests
     }
 
     [Fact]
-    public void StreamCallsZeroByteFileAnd32KLimit()
-    {
-        var m = WithSysTest();
-        Assert.Equal("F OK\n", Run(m, "SYSTEST STREAM", 4_000_000_000));
-        var files = m.Disk.Files();
-        Assert.DoesNotContain(files, f => f.Name == "EMPTY.DAT");     // saved, loaded, then deleted
-        Assert.Equal(32767, files.Single(f => f.Name == "BIG.DAT").Length);
-        m.Disk.Check();
-        int sysTest = (Builds.Applet("SysCallTest/SysTest.asm").Size + 255) / 256;
-        Assert.Equal(64768 - (sysTest + 128) * 256, m.Disk.FreeBytes);
-    }
-
-    [Fact]
-    public void BreakFromCtrlC()
-    {
-        var m = WithSysTest();
-        m.Mark();
-        m.Type("SYSTEST BREAK\r");
-        m.WaitFor("?");
-        m.Run(100_000);
-        m.Type("\x03");
-        Assert.Equal("!0\n> ", m.WaitFor("> "));
-    }
-
-    [Fact]
-    public void BreakFromNmi()
-    {
-        var m = WithSysTest();
-        m.Mark();
-        m.Type("SYSTEST BREAK\r");
-        m.WaitFor("?");
-        m.Run(100_000);
-        m.Sbc.PressNmi();
-        Assert.Equal("!0\n> ", m.WaitFor("> "));
-    }
-
-    [Fact]
     public void WaitForCharReturnsCtrlCOnceForABreak()
     {
         var m = WithSysTest();
@@ -212,15 +158,6 @@ public class SysCallTests
     {
         var m = WithSysTest();
         Assert.Equal("I OK\n", Run(m, "SYSTEST INVALID"));
-    }
-
-    [Fact]
-    public void FileFormatCall()
-    {
-        var m = WithSysTest();
-        Assert.Equal("1\n", Run(m, "SYSTEST ERASE"));
-        Assert.Empty(m.Disk.Files());
-        m.Disk.Check();
     }
 
     [Fact]
