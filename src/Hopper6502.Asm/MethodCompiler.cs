@@ -624,6 +624,9 @@ internal sealed class CompileContext
     public required CpuKind Cpu { get; init; }
     public required HashSet<string> Defines { get; init; }
     public required bool IsApplet { get; init; }
+
+    /// <summary>An applet's origin, when it is not <see cref="Assembler.AppletOrigin"/> (an embedded program).</summary>
+    public int? Origin { get; init; }
     public int NextLabelId { get; set; }
     public List<MethodInfo> InlineStack { get; } = new();
 

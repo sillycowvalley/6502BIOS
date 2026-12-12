@@ -211,6 +211,7 @@ ul.rules li::marker { color: var(--accent); }
           <tr><td class="k"><b>Time</b></td><td><code>millis</code> <code>seconds</code> <code>delay(ms)</code></td></tr>
           <tr><td class="k"><b>Pins</b></td><td><code>pinMode(pin, 1)</code> 1 out, 0 in · <code>digitalWrite(pin, 1)</code> · pins 0-15</td></tr>
           <tr><td class="k"><b>Memory</b></td><td><code>malloc</code> <code>free</code></td></tr>
+          <tr><td class="k"><b>OLED</b></td><td>128 x 64 at 0x3C: <code>oledBegin</code> <code>oledClear</code> <code>oledShow</code> · <code>oledPixel(x, y, on)</code> <code>oledRect(x, y, w, h, on)</code> <code>oledChar(x, y, c)</code> <code>oledText(x, y, s)</code></td></tr>
           <tr><td class="k"><b>Files</b></td><td><code>fopen</code> (<code>"r"</code>, <code>"w"</code>, <code>"wx"</code>) <code>fclose</code> <code>fgetc</code> (−1 at end) <code>fputc</code> <code>fread</code> <code>fwrite</code></td></tr>
         </table>
 <pre class="crt" style="margin-top:6px"><b>void</b> main(<b>char</b>* exe, <b>char</b>* arg) {   <i>// type.c</i>
@@ -236,7 +237,7 @@ ul.rules li::marker { color: var(--accent); }
       <section class="panel" style="flex:1">
         <h2>Samples <small>each checked by the tests</small></h2>
         <table >
-          <tr><td class="k"><b>C\Samples</b></td><td><span class="mono">hello.c Args.c Fibo.c Func.c Loop.c Noel.c Test.c if.c sieve.c mandel.c blink.c</span></td></tr>
+          <tr><td class="k"><b>C\Samples</b></td><td><span class="mono">hello.c Args.c Fibo.c Func.c Loop.c Noel.c Test.c if.c sieve.c mandel.c blink.c pong.c snake.c</span></td></tr>
           <tr><td class="k"><b>VM\Samples</b></td><td><span class="mono">Hello.vma Blink.vma noel.vma test.vma</span></td></tr>
         </table>
       </section>

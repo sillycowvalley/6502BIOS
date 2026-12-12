@@ -206,6 +206,13 @@ The lexer stops with `UnexpectedCharacter` (or the parser with a syntax error) o
 - Pins: `pinMode(pin, mode)` (0 input, 1 output), `digitalWrite(pin, value)` (0 or 1); pins 0-15
 - Memory: `malloc(size)`, `free(p)`
 - Files: `fopen`, `fclose`, `fgetc`, `fputc`, `fread`, `fwrite`
+- OLED (a 128 x 64 SSD1306 at I2C address 0x3C on the I2C header): `oledBegin()` (1 if it
+  answered, 0 if not; call it once, first), `oledClear()`, `oledPixel(x, y, on)`,
+  `oledRect(x, y, w, h, on)` (filled), `oledChar(x, y, c)`, `oledText(x, y, s)` (5 x 7 characters,
+  6 pixels apart, a to z shown as A to Z), `oledShow()` (sends the picture, about 30 ms at 14 MHz).
+  They draw in a frame buffer; nothing off the screen is drawn. `on` is 0 to clear, else set.
+  The driver is `Oled.asm`: CC copies it (about 1.1 KB) into a program that calls an `oled`
+  function, at 0x0B06. It uses zero page 0x68-0x6F and M0-M16.
 
 ## Example Programs
 
@@ -414,6 +421,11 @@ void set_flags() {
 - Global constants must be initialized with literals only
 - Continue statement only works in while loops, not for loops
 - Array initializers for const char* are converted to string literals at parse time
+- Global variables start with whatever was in their zero page bytes: set them before use
+- A function must be defined before it is called
+- Memory while compiling: the whole program's syntax tree, plus the code of the function being
+  compiled (each finished function's code moves out to a block of its own, and its tree is
+  freed). A very long function may not fit beside the tree of a large program: split it
 
 ## Target Benchmark Programs
 

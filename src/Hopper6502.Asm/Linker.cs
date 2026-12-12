@@ -13,7 +13,7 @@ internal static class Linker
     {
         var defines = context.Defines;
         int origin;
-        if (context.IsApplet) origin = Assembler.AppletOrigin;
+        if (context.IsApplet) origin = context.Origin ?? Assembler.AppletOrigin;
         else if (defines.Contains("ROM_1K")) origin = 0xFC00;
         else if (defines.Contains("ROM_4K")) origin = 0xF000;
         else if (defines.Contains("ROM_8K")) origin = 0xE000;

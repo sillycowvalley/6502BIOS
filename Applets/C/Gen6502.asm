@@ -26,8 +26,33 @@ unit Gen6502
     const byte codePtrL       = g65Slots+8;
     const byte codePtrH       = g65Slots+9;
     const byte emitFailed     = g65Slots+10; // not zero once the code buffer could not grow
+    const byte oledUsed       = g65Slots+11; // not zero if the program calls an oled function
+    
+    // The OLED driver (Oled.asm), assembled to run at 0x0B06, after its length (2 bytes).
+    // A program that calls an oled function gets it just after its 6-byte header.
+    const byte[] oledDriver = embed "Oled" at 0x0B06;
     
     const byte codeSlack      = 8;           // bytes allocated past codeSize
+    
+    // The code of the functions already generated is moved out of the buffer into blocks of
+    // its own (SpillCode), so the buffer holds one function and need not hold the program.
+    // codeBuffer is then realBuffer less the offset of the buffer's first byte, so that
+    // codeBuffer + an offset is still where that offset's byte is (while it is in the buffer).
+    const byte realBuffer     = 0x86;        // 0x86-0x87: the buffer's block
+    const byte realBufferL    = 0x86;
+    const byte realBufferH    = 0x87;
+    const byte used           = 0x88;        // 0x88-0x89: bytes in the buffer
+    const byte usedL          = 0x88;
+    const byte usedH          = 0x89;
+    const byte chunkHead      = 0x8A;        // 0x8A-0x8B: the first block of moved code (0: none)
+    const byte chunkHeadL     = 0x8A;
+    const byte chunkHeadH     = 0x8B;
+    const byte chunkTail      = 0x8C;        // 0x8C-0x8D: the last
+    const byte chunkTailL     = 0x8C;
+    const byte chunkTailH     = 0x8D;
+    const byte saveChunk      = 0x8E;        // 0x8E-0x8F: Save's place in the blocks
+    const byte saveChunkL     = 0x8E;
+    const byte saveChunkH     = 0x8F;
     
     // 0x90 + 14..15 used by CodeGen:
     const byte usedSlot14  = g65Slots+14;
@@ -135,13 +160,19 @@ unit Gen6502
     
     
     // Initialize code generation buffers and state
-    // Allocates the initial 1 KB code buffer (it doubles when full)
+    // Allocates the initial 1 KB code buffer (it grows by 2 KB when full)
     // Output: C set on success, clear on failure
     Initialize()
     {
         STZ codeOffsetL   // Start at offset 0
         STZ codeOffsetH
+        STZ usedL
+        STZ usedH
         STZ emitFailed
+        STZ chunkHeadL
+        STZ chunkHeadH
+        STZ chunkTailL
+        STZ chunkTailH
         
         LDA #4
         STA codeSizeH     // 1 KB (codeSize is always whole pages)
@@ -149,13 +180,128 @@ unit Gen6502
         if (NC) { return; }
         
         LDA ZP.IDXL
+        STA realBufferL
         STA codeBufferL
         STA codePtrL
         LDA ZP.IDXH
+        STA realBufferH
         STA codeBufferH
         STA codePtrH
         
         VCode.Initialize();
+    }
+    
+    // codeBuffer = realBuffer - (codeOffset - used): codeBuffer + offset is that offset's byte
+    setVirtual()
+    {
+        SEC
+        LDA realBufferL
+        SBC codeOffsetL
+        STA codeBufferL
+        LDA realBufferH
+        SBC codeOffsetH
+        STA codeBufferH
+        CLC
+        LDA codeBufferL
+        ADC usedL
+        STA codeBufferL
+        LDA codeBufferH
+        ADC usedH
+        STA codeBufferH
+    }
+    
+    // At the end of a function: move the code in the buffer to a block of its own (next, length,
+    // then the bytes), the last in the chain from chunkHead. Nothing patches it after this but
+    // PatchEntryJump. If there is no room for the block, the code stays in the buffer.
+    // Munts: A, Y, IDX, IDY, ACC
+    SpillCode()
+    {
+        LDA usedL
+        ORA usedH
+        if (Z) { SEC return; }
+        CLC
+        LDA usedL
+        ADC #4
+        STA ZP.ACCL
+        LDA usedH
+        ADC #0
+        STA ZP.ACCH
+        Memory.AllocateRaw();   // -> IDX
+        if (NC) { SEC return; }
+        
+        LDA #0
+        LDY #0
+        STA [ZP.IDX], Y         // next: none
+        INY
+        STA [ZP.IDX], Y
+        INY
+        LDA usedL
+        STA [ZP.IDX], Y         // length
+        INY
+        LDA usedH
+        STA [ZP.IDX], Y
+        
+        LDA chunkTailL
+        ORA chunkTailH
+        if (Z)
+        {
+            LDA ZP.IDXL
+            STA chunkHeadL
+            LDA ZP.IDXH
+            STA chunkHeadH
+        }
+        else
+        {
+            LDY #0
+            LDA ZP.IDXL
+            STA [chunkTail], Y
+            INY
+            LDA ZP.IDXH
+            STA [chunkTail], Y
+        }
+        LDA ZP.IDXL
+        STA chunkTailL
+        LDA ZP.IDXH
+        STA chunkTailH
+        
+        // copy: IDY = the buffer, IDX = the block's bytes, ACC = how many
+        CLC
+        LDA ZP.IDXL
+        ADC #4
+        STA ZP.IDXL
+        if (C) { INC ZP.IDXH }
+        LDA realBufferL
+        STA ZP.IDYL
+        LDA realBufferH
+        STA ZP.IDYH
+        LDA usedL
+        STA ZP.ACCL
+        LDA usedH
+        STA ZP.ACCH
+        loop
+        {
+            LDA ZP.ACCL
+            ORA ZP.ACCH
+            if (Z) { break; }
+            LDA [ZP.IDY]
+            STA [ZP.IDX]
+            INC ZP.IDYL
+            if (Z) { INC ZP.IDYH }
+            INC ZP.IDXL
+            if (Z) { INC ZP.IDXH }
+            LDA ZP.ACCL
+            if (Z) { DEC ZP.ACCH }
+            DEC ZP.ACCL
+        }
+        
+        STZ usedL
+        STZ usedH
+        LDA realBufferL
+        STA codePtrL
+        LDA realBufferH
+        STA codePtrH
+        setVirtual();
+        SEC
     }
     
     // Allocate a code buffer of codeSizeH pages, not cleared (the code is written before it is read),
@@ -174,19 +320,41 @@ unit Gen6502
     Dispose()
     {
         // Free code buffer
-        LDA codeBufferL
-        ORA codeBufferH
+        LDA realBufferL
+        ORA realBufferH
         if (NZ)
         {
-            LDA codeBufferL
+            LDA realBufferL
             STA ZP.IDXL
-            LDA codeBufferH
+            LDA realBufferH
             STA ZP.IDXH
             Memory.Free();
             
+            STZ realBufferL
+            STZ realBufferH
             STZ codeBufferL
             STZ codeBufferH
         }
+        // and the blocks of moved code
+        loop
+        {
+            LDA chunkHeadL
+            ORA chunkHeadH
+            if (Z) { break; }
+            LDA chunkHeadL
+            STA ZP.IDXL
+            LDA chunkHeadH
+            STA ZP.IDXH
+            LDY #0
+            LDA [ZP.IDX], Y
+            STA chunkHeadL
+            INY
+            LDA [ZP.IDX], Y
+            STA chunkHeadH
+            Memory.Free();
+        }
+        STZ chunkTailL
+        STZ chunkTailH
         VCode.Dispose();
     }
     
@@ -216,15 +384,17 @@ unit Gen6502
         INC codePtrL
         if (Z) { INC codePtrH }
         INC codeOffsetL
+        if (Z) { INC codeOffsetH }
+        INC usedL
         if (Z)
         {
-            INC codeOffsetH
+            INC usedH
             PHA
-            LDA codeOffsetH
+            LDA usedH
             CMP codeSizeH
             if (Z)
             {
-                growBuffer();  // Double the size
+                growBuffer();  // a bigger buffer
             }
             PLA
         }
@@ -284,8 +454,8 @@ unit Gen6502
         SEC
     }
     
-    // Double the size of the code buffer when it fills up
-    // Internal helper for emitByte: codeOffset = codeSize
+    // Move the code buffer to a block 2 KB bigger when it fills up
+    // Internal helper for emitByte: used = codeSize
     // Preserves: X, Y, ACC, IDX, TEMP (munts IDY)
     growBuffer()
     {
@@ -295,8 +465,6 @@ unit Gen6502
         LDA emitFailed
         if (Z)
         {
-            LDA ZP.TEMP
-            PHA
             LDA ZP.IDXL
             PHA
             LDA ZP.IDXH
@@ -306,27 +474,31 @@ unit Gen6502
             LDA ZP.ACCH
             PHA
             
-            // new size: double (up to 32 KB)
+            // new size: 2 KB more (up to 32 KB)
             LDA codeSizeH
-            ASL A
+            CLC
+            ADC #8
             if (PL)
             {
                 STA codeSizeH
                 allocateCode();  // New buffer in IDX
                 if (C)
                 {
-                    // Copy the old buffer, whole pages: IDY = old (source), IDX = new (dest)
-                    LDA codeBufferL
+                    // Copy the old buffer, whole pages (it is full): IDY = old, IDX = new
+                    LDA realBufferL
                     STA ZP.IDYL
-                    LDA codeBufferH
+                    LDA realBufferH
                     STA ZP.IDYH
                     LDA ZP.IDXL
-                    STA codeBufferL
+                    STA realBufferL
+                    STA codePtrL
                     LDA ZP.IDXH
-                    STA codeBufferH
-                    PHA
+                    STA realBufferH
+                    CLC
+                    ADC usedH
+                    STA codePtrH        // codePtr = new buffer + used
                     
-                    LDX codeOffsetH   // pages to copy
+                    LDX usedH           // pages to copy
                     LDY #0
                     loop
                     {
@@ -341,26 +513,23 @@ unit Gen6502
                             if (Z) { break; }
                         }
                     }
-                    // codePtr = new buffer + codeOffset
-                    PLA
-                    CLC
-                    ADC codeOffsetH
-                    STA codePtrH
-                    LDA codeBufferL
-                    STA codePtrL
                     
                     // Free old buffer
                     LDA ZP.IDYL
                     STA ZP.IDXL
                     SEC
                     LDA ZP.IDYH
-                    SBC codeOffsetH
+                    SBC usedH
                     STA ZP.IDXH
                     Memory.Free();
+                    setVirtual();
                 }
                 else
                 {
-                    LSR codeSizeH
+                    SEC
+                    LDA codeSizeH
+                    SBC #8
+                    STA codeSizeH
                     INC emitFailed
                 }
             }
@@ -377,13 +546,12 @@ unit Gen6502
             STA ZP.IDXH
             PLA
             STA ZP.IDXL
-            PLA
-            STA ZP.TEMP
         }
         LDA emitFailed
         if (NZ)
         {
             // keep writing over the last page: the code is not saved
+            DEC usedH
             DEC codeOffsetH
             DEC codePtrH
         }
@@ -403,13 +571,27 @@ unit Gen6502
         STA ZP.ACCH
         AddEntryPoint();
         
-        // Write to offset 1-2
-        LDY #1
-        LDA ZP.ACCL
-        STA [codeBuffer], Y
-        INY
-        LDA ZP.ACCH
-        STA [codeBuffer], Y
+        // Write to offset 1-2: in the buffer, or in the first block of moved code
+        LDA chunkHeadL
+        ORA chunkHeadH
+        if (Z)
+        {
+            LDY #1
+            LDA ZP.ACCL
+            STA [codeBuffer], Y
+            INY
+            LDA ZP.ACCH
+            STA [codeBuffer], Y
+        }
+        else
+        {
+            LDY #5              // after the block's next and length
+            LDA ZP.ACCL
+            STA [chunkHead], Y
+            INY
+            LDA ZP.ACCH
+            STA [chunkHead], Y
+        }
         SEC
     }
     
@@ -506,6 +688,97 @@ unit Gen6502
         VCode.Flush();
     }
     
+    // Walk the AST from IDX: oledUsed is not 0 if a call names a function starting "oled"
+    // Munts: A, Y, IDX, IDY, STR
+    FindOled()
+    {
+        loop
+        {
+            LDA ZP.IDXL
+            ORA ZP.IDXH
+            if (Z) { break; }
+            
+            LDY # AST.iNodeType
+            LDA [ZP.IDX], Y
+            CMP # AST.NodeType.CallExpr
+            if (Z)
+            {
+                // the name of the function: the first child's data
+                LDY # AST.iChild
+                LDA [ZP.IDX], Y
+                STA ZP.IDYL
+                INY
+                LDA [ZP.IDX], Y
+                STA ZP.IDYH
+                LDY # AST.iData
+                LDA [ZP.IDY], Y
+                STA ZP.STRL
+                INY
+                LDA [ZP.IDY], Y
+                STA ZP.STRH
+                LDY #0
+                loop
+                {
+                    LDA [ZP.STR], Y
+                    CMP oledPrefix, Y
+                    if (NZ) { break; }
+                    INY
+                    CPY #4
+                    if (Z) { INC oledUsed break; }
+                }
+            }
+            
+            // the children, then the next sibling
+            LDA ZP.IDXL
+            PHA
+            LDA ZP.IDXH
+            PHA
+            LDY # AST.iChild
+            AST.FollowIDX();
+            FindOled();
+            PLA
+            STA ZP.IDXH
+            PLA
+            STA ZP.IDXL
+            LDY # AST.iNext
+            AST.FollowIDX();
+        }
+    }
+    const string oledPrefix = "oled";
+    
+    // Emit the OLED driver (at 0x0B06: just after the header)
+    EmitOledDriver()
+    {
+        LDA #(oledDriver % 256)
+        STA ZP.IDXL
+        LDA #(oledDriver / 256)
+        STA ZP.IDXH
+        LDA [ZP.IDX]
+        STA ZP.ACCL
+        LDY #1
+        LDA [ZP.IDX], Y
+        STA ZP.ACCH
+        CLC
+        LDA ZP.IDXL
+        ADC #2
+        STA ZP.IDXL
+        if (C) { INC ZP.IDXH }
+        loop
+        {
+            LDA ZP.ACCL
+            ORA ZP.ACCH
+            if (Z) { break; }
+            LDA [ZP.IDX]
+            emitByte();                 // keeps ACC and IDX
+            INC ZP.IDXL
+            if (Z) { INC ZP.IDXH }
+            LDA ZP.ACCL
+            if (Z) { DEC ZP.ACCH }
+            DEC ZP.ACCL
+        }
+        SEC
+    }
+    
     // Recursively walk AST and emit all string literals
     // Input: IDX = AST node to start from
     // Output: C set on success, clear on failure
@@ -589,25 +862,65 @@ unit Gen6502
             return;
         }
         
-        // Set source to our code buffer
-        LDA codeBufferL
-        STA File.SectorSourceL
-        LDA codeBufferH
-        STA File.SectorSourceH
-        
-        // Set transfer length to amount of code generated
-        LDA codeOffsetL
-        STA File.TransferLengthL
-        LDA codeOffsetH
-        STA File.TransferLengthH
-        
-        // Write the code buffer
-        File.AppendStream();
-        if (NC)
+        // The blocks of moved code, in order
+        LDA chunkHeadL
+        STA saveChunkL
+        LDA chunkHeadH
+        STA saveChunkH
+        loop
         {
-            LDA # Error.FileSaveError
-            Errors.Show();
-            return;
+            LDA saveChunkL
+            ORA saveChunkH
+            if (Z) { break; }
+            CLC
+            LDA saveChunkL
+            ADC #4
+            STA File.SectorSourceL
+            LDA saveChunkH
+            ADC #0
+            STA File.SectorSourceH
+            LDY #2
+            LDA [saveChunk], Y
+            STA File.TransferLengthL
+            INY
+            LDA [saveChunk], Y
+            STA File.TransferLengthH
+            File.AppendStream();
+            if (NC)
+            {
+                LDA # Error.FileSaveError
+                Errors.Show();
+                return;
+            }
+            LDY #0
+            LDA [saveChunk], Y
+            TAX
+            INY
+            LDA [saveChunk], Y
+            STA saveChunkH
+            STX saveChunkL
+        }
+        
+        // Then the buffer
+        LDA usedL
+        ORA usedH
+        if (NZ)
+        {
+            LDA realBufferL
+            STA File.SectorSourceL
+            LDA realBufferH
+            STA File.SectorSourceH
+            LDA usedL
+            STA File.TransferLengthL
+            LDA usedH
+            STA File.TransferLengthH
+            File.AppendStream();
+            if (NC)
+            {
+                LDA # Error.FileSaveError
+                Errors.Show();
+                return;
+            }
         }
         
         // Mark as executable and close

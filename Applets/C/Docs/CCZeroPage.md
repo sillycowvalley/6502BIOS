@@ -2,12 +2,12 @@
 
 | Address | Size | Unit | Symbol | Description |
 |---------|------|------|--------|-------------|
-| **0x60-0x68** | | | **Runtime Slots** | *Used during program execution* |
-| 0x60 | 1 | CodeGen | runtimeBP | Base pointer for stack frame |
-| 0x61-0x62 | 2 | CodeGen | runtimeStack0/L/H | Runtime stack pointer 0 |
-| 0x63-0x64 | 2 | CodeGen | runtimeStack1/L/H | Runtime stack pointer 1 |
-| 0x65-0x66 | 2 | CodeGen | runtimeStack2/L/H | Runtime stack pointer 2 |
-| 0x67-0x68 | 2 | CodeGen | runtimeStack3/L/H | Runtime stack pointer 3 |
+| **0x60-0x6F, 0x70-0xDF** | | | **A compiled program, while it runs** | |
+| 0x60 | 1 | CodeGen | runtimeBP | Base pointer for stack frame (the stack is the four pages 0x0100-0x04FF) |
+| 0x61 | 1 | CodeGen | runtimeFileFlags | The one FILE: open, read or write, end of file |
+| 0x62-0x64 | 3 | CodeGen | runtimeFileBufPos | The FILE's place in FileDataBuffer |
+| 0x68-0x6F | 8 | Oled.asm | fb, ptr, ... | The OLED driver (only in a program that calls an oled function) |
+| 0x70-0xDF | | CodeGen | globals | Global variables, 4 bytes each, from 0x70 |
 | | | | | |
 | **0x60-0x63** | | | **CC Main** | *Overlaps runtime - used during compilation only* |
 | 0x60-0x61 | 2 | CC | sourceName/L/H | Source filename pointer |
@@ -29,17 +29,34 @@
 | 0x82-0x83 | 2 | AST | astNode/L/H | Current AST node pointer |
 | 0x84-0x85 | 2 | AST | astTempNode/L/H | Temporary AST node pointer |
 | | | | | |
-| **0x90-0xA1** | | | **Gen6502 / CodeGen** | |
-| 0x90-0x91 | 2 | CodeGen | codeBuffer/L/H | Pointer to allocated code buffer |
-| 0x92-0x93 | 2 | CodeGen | codeOffset/L/H | Relative offset in code buffer |
-| 0x94-0x95 | 2 | CodeGen | codeSize/L/H | Current allocated buffer size |
+| **0x86-0x8F** | | | **Gen6502: moved code** | |
+| 0x86-0x87 | 2 | Gen6502 | realBuffer/L/H | The code buffer's block |
+| 0x88-0x89 | 2 | Gen6502 | used/L/H | Bytes in the buffer (the function being compiled) |
+| 0x8A-0x8B | 2 | Gen6502 | chunkHead/L/H | First block of finished functions' code (next, length, bytes) |
+| 0x8C-0x8D | 2 | Gen6502 | chunkTail/L/H | Last such block |
+| 0x8E-0x8F | 2 | Gen6502 | saveChunk/L/H | Save's place in the blocks |
+| | | | | |
+| **0x90-0x9F** | | | **Gen6502** | |
+| 0x90-0x91 | 2 | Gen6502 | codeBuffer/L/H | realBuffer less the offset of its first byte: codeBuffer + offset is that byte |
+| 0x92-0x93 | 2 | Gen6502 | codeOffset/L/H | Offset of the next byte in the program |
+| 0x94-0x95 | 2 | Gen6502 | codeSize/L/H | The buffer's size (whole pages) |
 | 0x96-0x97 | 2 | Gen6502 | runPtr/L/H | emitRun's table of constant bytes |
-| 0x98-0x99 | 2 | Gen6502 | codePtr/L/H | Absolute write position (codeBuffer + codeOffset) |
+| 0x98-0x99 | 2 | Gen6502 | codePtr/L/H | Where the next byte goes |
 | 0x9A | 1 | Gen6502 | emitFailed | Not zero once the code buffer could not grow |
-| 0x9B | 1 | CodeGen | storeOp | Store operation type |
-| 0x9C-0x9D | 2 | CodeGen | forwardPatch/L/H | Forward patch address (also elsePatch) |
-| 0x9E-0x9F | 2 | CodeGen | backwardPatch/L/H | Backward patch address (also endPatch) |
-| 0xA0-0xA1 | 2 | CodeGen | functionNode/L/H | Current function being compiled |
+| 0x9B | 1 | Gen6502 | oledUsed | Not zero if the program calls an oled function |
+| 0x9E-0x9F | 2 | CodeGen | elsePatch/L/H | |
+| | | | | |
+| **0xA0-0xAE** | | | **CodeGen** | |
+| 0xA0 | 1 | CodeGen | functionLocals | Locals in the current function |
+| 0xA1 | 1 | CodeGen | storeOp | Operator being generated |
+| 0xA2-0xA3 | 2 | CodeGen | forwardPatchList/L/H | |
+| 0xA4-0xA5 | 2 | CodeGen | backwardPatch/L/H | |
+| 0xA6-0xA7 | 2 | CodeGen | continuePatch/L/H | |
+| 0xA8-0xA9 | 2 | CodeGen | functionNode/L/H | Current function being compiled |
+| 0xAA | 1 | CodeGen | functionFlags | In main, main has arguments, no more locals |
+| 0xAB | 1 | CodeGen | globalOffset | Next global's zero page address |
+| 0xAC | 1 | CodeGen | forwardPatchCount | |
+| 0xAD-0xAE | 2 | CodeGen | endPatch/L/H | |
 | | | | | |
 | **0xB0-0xBE** | | | **Parser** | |
 | 0xB0 | 1 | Parser | currentToken | Current token type |
@@ -55,15 +72,10 @@
 | **0xC0-0xC3** | | | **Library** | |
 | 0xC0-0xC1 | 2 | Library | libArg/L/H | Library argument pointer |
 | 0xC2-0xC3 | 2 | Library | libStr/L/H | Library string pointer |
+| | | | | |
+| **0xC8-0xDF** | | | **VCode** | The peephole buffer and its state (VCode.asm) |
 
 ### Notes:
-- **0x60-0x68**: The CC main program slots (0x60-0x63) overlap with runtime slots since compilation and execution never happen simultaneously
-- **0x58-0x5F**: Available/unused in this compiler
-- **0x6C-0x6F**: Available/unused in this compiler  
-- **0x7D-0x7F**: Available/unused in this compiler
-- **0x86-0x8F**: Available/unused in this compiler
-- **0xA2-0xAF**: Available/unused in this compiler
-- **0xBF**: Available/unused in this compiler
-- **0xC4-0xEB**: Available/unused in this compiler
-
-The compiler uses zero page slots from 0x60 to 0xC3, with gaps that could be utilized if more storage is needed. The allocation shows good separation between different compilation phases, with no conflicts between units that operate simultaneously.
+- **0x60-0x63**: CC's own slots while compiling share 0x60-0x6F with a compiled program's, since
+  compiling and running never happen at once.
+- Free while compiling: 0x64-0x6F, 0x7D-0x7F, 0x9C-0x9D, 0xAF, 0xBF, 0xC4-0xC7.

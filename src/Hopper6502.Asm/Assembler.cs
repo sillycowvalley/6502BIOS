@@ -40,6 +40,15 @@ public sealed class AssemblerOptions
     /// (the browser keeps no disk). Defaults to the disk.
     /// </summary>
     public Func<string, IEnumerable<string>?>? ListFolder { get; set; }
+
+    /// <summary>
+    /// An applet's origin when it is not <see cref="Assembler.AppletOrigin"/>: set for a program
+    /// assembled by <c>embed</c>, which runs where its <c>at</c> says.
+    /// </summary>
+    public int? Origin { get; set; }
+
+    /// <summary>How deep this assembly is inside <c>embed</c>s (0 for the program itself).</summary>
+    public int EmbedDepth { get; set; }
 }
 
 /// <summary>Assembles Hopper Assembly into 65C02 machine code.</summary>
@@ -66,7 +75,7 @@ public static class Assembler
         if (!result.Success) return result;
 
         var model = new Model();
-        var parser = new DeclarationParser(model, messages);
+        var parser = new DeclarationParser(model, messages) { Embed = (from, relative, origin) => Embed(options, from, relative, origin) };
         foreach (var file in pre.Files)
         {
             var tokens = Lexer.Tokenise(file, messages);
@@ -95,7 +104,7 @@ public static class Assembler
         bool isApplet = defines.Contains("HOPPER_BIOS_APPLET");
         result.IsApplet = isApplet;
 
-        var context = new CompileContext { Model = model, Cpu = cpu, Defines = defines, IsApplet = isApplet };
+        var context = new CompileContext { Model = model, Cpu = cpu, Defines = defines, IsApplet = isApplet, Origin = options.Origin };
         var entries = new List<MethodInfo> { hopper };
         foreach (string handler in new[] { "IRQ", "NMI" })
         {
@@ -149,6 +158,37 @@ public static class Assembler
             Report(messages, e);
         }
         return result;
+    }
+
+    /// <summary>
+    /// <c>const byte[] name = embed "File" at origin;</c>: assembles File (relative to the file
+    /// that embeds it, <c>.asm</c> added if it has no extension) as an applet that runs at
+    /// <paramref name="origin"/>, and returns its image after its length (two bytes, low first).
+    /// The embedded program gets this assembly's defines and files.
+    /// </summary>
+    private static byte[] Embed(AssemblerOptions options, Token from, string relative, int origin)
+    {
+        if (options.EmbedDepth >= 4) throw new AsmException(from, "embed: too deep (does a file embed itself?)");
+        string dir = Path.GetDirectoryName(from.File.Path) ?? ".";
+        string path = Path.Combine(dir, relative.Replace('\\', Path.DirectorySeparatorChar).Replace('/', Path.DirectorySeparatorChar));
+        if (Path.GetExtension(path).Length == 0) path += ".asm";
+        var inner = Assemble(path, new AssemblerOptions
+        {
+            Defines = new List<string>(options.Defines),
+            ReadFile = options.ReadFile,
+            ListFolder = options.ListFolder,
+            Origin = origin,
+            EmbedDepth = options.EmbedDepth + 1,
+        });
+        var error = inner.Messages.FirstOrDefault(m => !m.IsWarning);
+        if (error != null) throw new AsmException(from, $"embed \"{relative}\": {error}");
+        if (!inner.IsApplet) throw new AsmException(from, $"embed \"{relative}\": the embedded program must #define HOPPER_BIOS_APPLET");
+        byte[] image = inner.Image;
+        var bytes = new byte[image.Length + 2];
+        bytes[0] = (byte)(image.Length & 0xFF);
+        bytes[1] = (byte)(image.Length >> 8);
+        image.CopyTo(bytes, 2);
+        return bytes;
     }
 
     internal static void Report(List<AsmMessage> messages, AsmException e)
