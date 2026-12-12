@@ -66,14 +66,41 @@ unit Float
         STA aGuard, Y
     }
 
+    // a = NEXT, b = TOP (unpack written out for each: the arithmetic's most frequent step)
     unpackBoth()
     {
-        LDX # ZP.NEXT0
-        LDY #0
-        unpack();
-        LDX # ZP.TOP0
-        LDY #6
-        unpack();
+        LDA ZP.NEXT3
+        AND #0x80
+        STA aSign
+        LDA ZP.NEXT2
+        ASL A                           // C = exponent bit 0
+        LDA ZP.NEXT3
+        ROL A
+        STA aExp
+        LDA ZP.NEXT0
+        STA aMant0
+        LDA ZP.NEXT1
+        STA aMant1
+        LDA ZP.NEXT2
+        ORA #0x80                       // the hidden bit
+        STA aMant2
+        STZ aGuard
+        LDA ZP.TOP3
+        AND #0x80
+        STA bSign
+        LDA ZP.TOP2
+        ASL A
+        LDA ZP.TOP3
+        ROL A
+        STA bExp
+        LDA ZP.TOP0
+        STA bMant0
+        LDA ZP.TOP1
+        STA bMant1
+        LDA ZP.TOP2
+        ORA #0x80
+        STA bMant2
+        STZ bGuard
     }
 
     // Y = 0 (a) or 6 (b). Out: A = Kind
@@ -102,6 +129,27 @@ unit Float
     // Out: r0 = kind of a, r1 = kind of b, A = the larger of the two, C set if either is NaN
     kinds()
     {
+        LDA aExp                        // both normal (the usual case): no more to look at
+        if (NZ)
+        {
+            INC A                       // 0xFF (inf or NaN) -> 0
+            if (NZ)
+            {
+                LDA bExp
+                if (NZ)
+                {
+                    INC A
+                    if (NZ)
+                    {
+                        LDA # Kind.Normal
+                        STA r0
+                        STA r1
+                        CLC
+                        return;
+                    }
+                }
+            }
+        }
         LDY #0
         kind();
         STA r0
@@ -237,16 +285,30 @@ unit Float
     // exchanges a and b (6 bytes each)
     swap()
     {
-        LDX #5
-        loop
-        {
-            LDA aSign, X
-            LDY bSign, X
-            STA bSign, X
-            STY aSign, X
-            DEX
-            if (MI) { break; }
-        }
+        LDA aSign
+        LDY bSign
+        STA bSign
+        STY aSign
+        LDA aExp
+        LDY bExp
+        STA bExp
+        STY aExp
+        LDA aMant0
+        LDY bMant0
+        STA bMant0
+        STY aMant0
+        LDA aMant1
+        LDY bMant1
+        STA bMant1
+        STY aMant1
+        LDA aMant2
+        LDY bMant2
+        STA bMant2
+        STY aMant2
+        LDA aGuard
+        LDY bGuard
+        STA bGuard
+        STY aGuard
     }
 
     // NEXT = NEXT - TOP
@@ -341,6 +403,23 @@ unit Float
             return;
         }
         TAX
+        loop                            // whole bytes first: guard = mant0, sticky kept in bit 0
+        {
+            CPX #8
+            if (NC) { break; }
+            LDA bGuard
+            if (NZ) { LDA #1 }          // what falls off the guard is only sticky
+            ORA bMant0
+            STA bGuard
+            LDA bMant1
+            STA bMant0
+            LDA bMant2
+            STA bMant1
+            STZ bMant2
+            TXA
+            SBC #8                      // C is set (X >= 8)
+            TAX
+        }
         loop
         {
             CPX #0
@@ -351,11 +430,9 @@ unit Float
             ROR bGuard
             if (C)
             {
-                PHA
-                LDA bGuard
+                LDA bGuard              // the sticky bit
                 ORA #1
                 STA bGuard
-                PLA
             }
             DEX
         }
@@ -486,38 +563,39 @@ unit Float
         LDA expH
         SBC #0
         STA expH
-        // 48-bit product in NEXT2..NEXT0 (high) and r2..r0 (low)
+        // 48-bit product in NEXT2..NEXT0 (high) and r2..r0 (low), a multiplier byte at a time,
+        // low byte first; a zero byte is a shift by 8. The one with more zero low bytes
+        // (a constant such as 2.0 or 0.25) is made the multiplier.
+        LDA bMant0
+        if (NZ)
+        {
+            LDA aMant0
+            if (Z)
+            {
+                LDX #2
+                loop
+                {
+                    LDA aMant0, X
+                    LDY bMant0, X
+                    STA bMant0, X
+                    STY aMant0, X
+                    DEX
+                    if (MI) { break; }
+                }
+            }
+        }
         STZ ZP.NEXT0
         STZ ZP.NEXT1
         STZ ZP.NEXT2
-        LDX #24
-        loop
-        {
-            LSR bMant2
-            ROR bMant1
-            ROR bMant0
-            if (C)
-            {
-                CLC
-                LDA ZP.NEXT0
-                ADC aMant0
-                STA ZP.NEXT0
-                LDA ZP.NEXT1
-                ADC aMant1
-                STA ZP.NEXT1
-                LDA ZP.NEXT2
-                ADC aMant2
-                STA ZP.NEXT2
-            }
-            ROR ZP.NEXT2
-            ROR ZP.NEXT1
-            ROR ZP.NEXT0
-            ROR r2
-            ROR r1
-            ROR r0
-            DEX
-            if (Z) { break; }
-        }
+        LDA bMant0
+        mulByte();
+        STA r0
+        LDA bMant1
+        mulByte();
+        STA r1
+        LDA bMant2
+        mulByte();
+        STA r2
         LDA ZP.NEXT2
         if (MI)
         {
@@ -552,6 +630,48 @@ unit Float
             PLA
         }
         roundPack();
+    }
+
+    // A = a multiplier byte (Z set if 0): NEXT2..NEXT0 = (NEXT2..NEXT0 + a's mantissa x A) / 256,
+    // A = the byte shifted out (the product's next low byte). Uses X and bExp.
+    mulByte()
+    {
+        if (Z)
+        {
+            LDA ZP.NEXT0                // x 0: a shift by a byte
+            LDX ZP.NEXT1
+            STX ZP.NEXT0
+            LDX ZP.NEXT2
+            STX ZP.NEXT1
+            STZ ZP.NEXT2
+            return;
+        }
+        STA bExp
+        LDX #8
+        LSR bExp                        // C = the first bit
+        loop
+        {
+            if (C)
+            {
+                CLC
+                LDA ZP.NEXT0
+                ADC aMant0
+                STA ZP.NEXT0
+                LDA ZP.NEXT1
+                ADC aMant1
+                STA ZP.NEXT1
+                LDA ZP.NEXT2
+                ADC aMant2
+                STA ZP.NEXT2
+            }
+            ROR ZP.NEXT2
+            ROR ZP.NEXT1
+            ROR ZP.NEXT0
+            ROR bExp                    // a product bit in at the top, the next multiplier bit out
+            DEX
+            if (Z) { break; }
+        }
+        LDA bExp
     }
 
     // NEXT = NEXT / TOP (x / 0 is infinity, 0 / 0 is NaN; no error is set)

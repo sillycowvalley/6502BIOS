@@ -48,46 +48,40 @@ program MandOled
     // NEXT = the float at zero page X
     loadNext()
     {
-        LDY #0
-        loop
-        {
-            LDA 0x00, X
-            STA ZP.NEXT0, Y
-            INX
-            INY
-            CPY #4
-            if (Z) { break; }
-        }
+        LDA 0x00, X
+        STA ZP.NEXT0
+        LDA 0x01, X
+        STA ZP.NEXT1
+        LDA 0x02, X
+        STA ZP.NEXT2
+        LDA 0x03, X
+        STA ZP.NEXT3
     }
 
     // TOP = the float at zero page X
     loadTop()
     {
-        LDY #0
-        loop
-        {
-            LDA 0x00, X
-            STA ZP.TOP0, Y
-            INX
-            INY
-            CPY #4
-            if (Z) { break; }
-        }
+        LDA 0x00, X
+        STA ZP.TOP0
+        LDA 0x01, X
+        STA ZP.TOP1
+        LDA 0x02, X
+        STA ZP.TOP2
+        LDA 0x03, X
+        STA ZP.TOP3
     }
 
     // the float at zero page X = NEXT
     storeNext()
     {
-        LDY #0
-        loop
-        {
-            LDA ZP.NEXT0, Y
-            STA 0x00, X
-            INX
-            INY
-            CPY #4
-            if (Z) { break; }
-        }
+        LDA ZP.NEXT0
+        STA 0x00, X
+        LDA ZP.NEXT1
+        STA 0x01, X
+        LDA ZP.NEXT2
+        STA 0x02, X
+        LDA ZP.NEXT3
+        STA 0x03, X
     }
 
     // TOP = the constant at A (low), Y (high)
@@ -287,17 +281,19 @@ program MandOled
         }
         // the time: millis() - start
         CIo.Millis();
-        SEC
-        LDX #0
-        loop
-        {
-            LDA ZP.TOP0, X
-            SBC start, X
-            STA ZP.TOP0, X
-            INX
-            CPX #4
-            if (Z) { break; }
-        }
+        SEC                             // (no loop: CPX would change the borrow)
+        LDA ZP.TOP0
+        SBC start
+        STA ZP.TOP0
+        LDA ZP.TOP1
+        SBC start + 1
+        STA ZP.TOP1
+        LDA ZP.TOP2
+        SBC start + 2
+        STA ZP.TOP2
+        LDA ZP.TOP3
+        SBC start + 3
+        STA ZP.TOP3
         CPrint.PrintLong();
         LDA #(ms % 256)
         LDY #(ms / 256)
