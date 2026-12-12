@@ -153,7 +153,7 @@ public sealed class AppletUploader
                 if (all.Contains("Y/N", StringComparison.OrdinalIgnoreCase))
                 {
                     seen.Clear();
-                    return "Y";
+                    return Shell.Yes;
                 }
                 if (!atPrompt) return null;
                 seen.Clear();
@@ -169,7 +169,7 @@ public sealed class AppletUploader
                 if (all.Contains("Y/N", StringComparison.OrdinalIgnoreCase))
                 {
                     seen.Clear();
-                    return "Y";
+                    return Shell.Yes;
                 }
                 // the BIOS took the command: its echo, or (after "overwrite?") "send hex:"
                 bool taken = all.Replace("\r", "").Contains(Shell.Hex(Name) + "\n", StringComparison.Ordinal)

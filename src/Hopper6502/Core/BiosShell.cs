@@ -32,6 +32,9 @@ public sealed class BiosShell
     public bool EndsWithPrompt(string text) =>
         IsUnix ? unixPrompt.IsMatch(text) : text.EndsWith("> ", StringComparison.Ordinal);
 
+    /// <summary>The answer to a y/n question (format, overwrite).</summary>
+    public string Yes => IsUnix ? "y" : "Y";
+
     /// <summary>The command that formats the disk.</summary>
     public string Format => IsUnix ? "format" : "FORMAT";
 

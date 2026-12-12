@@ -70,5 +70,12 @@ public class BootTests
         var m = new BiosMachine(format: false, boot: false);
         string text = m.Boot();
         Assert.Contains("disk not formatted\n", text);
+        Assert.EndsWith("\n $ ", text);                     // no folder: nothing before the $
+
+        // a program name typed meanwhile (it goes through the shell's name buffer) leaves no trace
+        m.Mark();
+        m.Type("abc\r");
+        string after = m.WaitFor("$ ");
+        Assert.EndsWith("\n $ ", after);
     }
 }

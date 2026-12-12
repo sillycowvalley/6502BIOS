@@ -1080,7 +1080,7 @@ public partial class MainWindow
             Report($"Start the board first (Ctrl+F5 runs a program on the BIOS) and wait for its prompt, then {what}.", MessageLevel.Warning);
             return false;
         }
-        if (uploader != null && !uploader.Finished)
+        if (installing || (uploader != null && !uploader.Finished))
         {
             Report("Wait for the upload under way to finish.", MessageLevel.Warning);
             return false;
@@ -1096,6 +1096,9 @@ public partial class MainWindow
 
     private void OnInstallBin(object? sender, RoutedEventArgs e) => InstallBin();
 
+    /// <summary>The Install /bin under way, from its build to its last upload (for tests).</summary>
+    internal Task? InstallBuild { get; private set; }
+
     /// <summary>
     /// Tools → Install /bin: builds the programs for /bin (<see cref="BinPrograms"/>) and installs
     /// each on the running v2 board with the BIOS's <c>hex /bin/name</c>, one after another, as a
@@ -1109,21 +1112,39 @@ public partial class MainWindow
             Report("Install /bin is for the v2 board: the v3 BIOS keeps the old shell, without /bin.", MessageLevel.Warning);
             return false;
         }
-        var (programs, errors) = BinPrograms.Build(TextOf);
+        installing = true;
+        Report("Building the programs for /bin (a few seconds)…");
+        SetStatus("Building the programs for /bin…");
+        Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Wait);
+        // the build runs off the UI thread: open editors' text is taken now, the rest read from disk
+        var open = OpenPaths.OfType<string>().Distinct().ToDictionary(p => p, p => TextOf(p));
+        string? Read(string p) => open.TryGetValue(p, out string? t) ? t : File.Exists(p) ? File.ReadAllText(p) : null;
+        InstallBuild = InstallBuilt(Task.Run(() => BinPrograms.Build(Read)));
+        return true;
+    }
+
+    private async Task InstallBuilt(Task<(List<BinProgram> Programs, List<string> Errors)> build)
+    {
+        var (programs, errors) = await build;
+        Cursor = null;
+        if (session == null || !session.Running)
+        {
+            StopInstall();
+            return;
+        }
         foreach (string error in errors) Report($"Not installed: {error}", MessageLevel.Warning);
         if (programs.Count == 0)
         {
+            StopInstall();
             Report("No programs for /bin were found (Applets/Commands above the IDE's folder).", MessageLevel.Error);
-            return false;
+            return;
         }
         installQueue.Clear();
         foreach (var program in programs)
             installQueue.Enqueue(new AppletUploader("/bin/" + program.Name, program.Result.ToIntelHex(), formatFirst: session.DiskNeedsFormat && installQueue.Count == 0, run: false));
         installedCount = 0;
-        installing = true;
         Report($"Installing {programs.Count} programs in /bin with the BIOS hex command: {string.Join(", ", programs.Select(p => p.Name))}…");
         NextInstall();
-        return true;
     }
 
     /// <summary>Starts the next /bin upload, if any.</summary>
