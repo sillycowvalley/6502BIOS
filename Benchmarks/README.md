@@ -1,6 +1,6 @@
 # Benchmarks
 
-Michael's regular benchmarks: the five he runs on all his machines, here as BIOS applets in
+The five regular benchmarks the maintainer runs on every machine, here as BIOS applets in
 Hopper Assembly. Each file is one benchmark. The C versions of two of them
 are samples for the board's own C compiler: `Applets/C/Samples/sieve.c` and `mandel.c`. Three
 are also in VM assembly: `Applets/VM/Samples/Sieve.vma`, `Fibo.vma` and `Mandel.vma`

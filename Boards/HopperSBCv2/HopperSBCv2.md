@@ -251,10 +251,10 @@ flowchart LR
 | 2-3 | The USB-B socket (a USB charger or PC, A-to-B cable) |
 
 H7: 1 VBUS to J2 pin 3; 4 GND and the shell's two lugs (5, 6) to GND; 2 D- and 3 D+ open. No
-fuse: Michael's decision.
+fuse: the maintainer's decision.
 
 **I2C (H2):** 1 GND, 2 +5V, 3 SCL, 4 SDA: today's board order, so an SSD1306 module plugs straight
-in. This departs from TTLSim's house rule (VCC on the highest pin) on Michael's decision.
+in. This departs from TTLSim's house rule (VCC on the highest pin) on the maintainer's decision.
 
 **CompactFlash (H6, IDE-44, standard IDE numbering):**
 
