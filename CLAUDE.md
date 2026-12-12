@@ -21,7 +21,7 @@ loading and saving a file, ls, hex upload), and optimisations must show a cycle 
 - The maintainer works on Windows: Visual Studio, Test Explorer, GitHub Desktop. Steps written
   for him are GUI steps, never command lines.
 - Work on a branch and open a pull request; never push to main directly. Merge the pull request
-  as soon as Windows CI (`.github/workflows/ci.yml`) passes on it (the maintainer's standing
+  as soon as CI (`.github/workflows/ci.yml`, Linux) passes on it (the maintainer's standing
   instruction); if CI fails, fix the branch first.
 - Decisions of substance are his: ask with AskUserQuestion, recommendation first.
 - Documents state current truth and open issues, never a change log.
