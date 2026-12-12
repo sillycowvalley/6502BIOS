@@ -84,7 +84,7 @@ whether a function keeps a frame) and writes the `uses` lines at the top, so asm
 |---|---|---|
 | `CZP` | The zero page names (`unit ZP`) | Always (the others use it) |
 | `CRuntime` | The frames (`FP`, `Enter`, `Leave`, loads and stores), `main`'s arguments, `Allocate` | A function keeps a frame, or `main` has parameters |
-| `CMath` | 16-bit `*`, `/`, `%` (8 x 8 bits when both are under 256; a one-byte remainder in A when the divisor is under 256), 32-bit ones by the BIOS | It has `*`, `/` or `%` |
+| `CMath` | 16-bit `*`, `/`, `%` (8 x 8 bits when both are under 256; a one-byte remainder in A when the divisor is under 256); 32-bit ones of its own (shift and add, 32 steps of shift and subtract; the BIOS has no long maths, and `System/Long` would cost asm too much memory to read), using `M0`-`M8` | It has `*`, `/` or `%` |
 | `CPrint` | `putchar` and printf's text and conversions (`%d %ld %u %x %X %s %c %%`, a width for `%x`) | It calls `printf` or `putchar` |
 | `CIo` | `getch`, `kbhit`, `millis`, `seconds`, `delay`, `pinMode`, `digitalWrite`, `malloc`, `free` | It calls one of them |
 | `CFile` | `fopen`, `fclose`, `fgetc`, `fputc`, `fread`, `fwrite` (the BIOS's one `FILE*`, [API.md](../../../Docs/API.md#c-style-file-io)) | It calls one of them |

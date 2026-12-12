@@ -5,7 +5,7 @@ from source files on the card:
 
 ```
 / $ asm /h/Benchmarks/Sieve.asm
-/h/Benchmarks/Sieve: 436 bytes
+/h/Benchmarks/Sieve: 457 bytes
 / $ /h/Benchmarks/Sieve
 10 iterations
 ...
@@ -20,7 +20,7 @@ The program is exactly what the IDE's assembler makes **without its optimiser**
 (`AssemblerOptions.Optimise = false`, [Assembler.md](Assembler.md#optimiser)), byte for byte:
 every method that is used, in the order it is first used from `Hopper()`, each with its own `RTS`,
 then the strings and arrays. It is a little larger and slower than the IDE's optimised build
-(Sieve: 436 bytes against 387).
+(Sieve: 457 bytes against 405).
 
 ## The language it takes
 
@@ -48,7 +48,7 @@ benchmarks in `/usr/src/asm`, all in lower case:
 ```
 / $ cd /usr/src/asm
 /usr/src/asm $ asm sieve.asm
-/usr/src/asm/sieve: 436 bytes
+/usr/src/asm/sieve: 457 bytes
 /usr/src/asm $ sieve
 ```
 

@@ -469,8 +469,9 @@ These are **shared leaf function workspace** locations (0x30-0x41) that can be r
 From ZeroPage.asm documentation:
 - **Memory.Allocate()** and **Memory.Free()** - Never call these if using M0-M17!
 - **Time.Delay()** - Uses M0-M3 as TARGET0-3
-- **Time.Seconds()** - Uses M0-M7 as RESULT0-7
-- **Long math operations** - Use M0-M7 for RESULT
+- **Time.Seconds()** - Uses M0-M4
+- **Long** (`System/Long`, native code) - Uses M0-M14 and TEMP
+- **Float** (`System/Float`, native code) - Uses M0-M17
 - **Debug functions** - Use M0-M15 as DB0-DB15
 - **ScreenBuffer.Update()** - Major leaf API using M0-M9
 
@@ -971,7 +972,7 @@ Memory.Allocate();    // ZP.ACC = size → returns ZP.IDX
 Time.Delay();         // ZP.TOP = milliseconds (32-bit)
 GPIO.PinMode();       // A = pin, Y = mode
 Serial.WriteChar();   // A = character
-Long.Add();          // ZP.NEXT + ZP.TOP → ZP.NEXT
+Long.Add();          // ZP.NEXT + ZP.TOP → ZP.NEXT (native code in System/Long, not a BIOS call)
 ```
 
 ## String Handling - Do It Right

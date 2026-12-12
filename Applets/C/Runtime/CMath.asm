@@ -3,20 +3,184 @@ unit CMath
     // The C runtime's multiply, divide and remainder (Applets/C/Docs/CC.md): TOP = NEXT op TOP.
     uses "CZP"
 
-    const byte sysLongMul = 0x38;
-    const byte sysLongDiv = 0x3A;
-    const byte sysLongMod = 0x3C;
-
     const byte crtR0   = 0x5F;           // Mul16's product, divide's remainder
     const byte crtR1   = 0x60;
     const byte crtSign = 0x61;           // the signs
 
-    // TOP = NEXT op TOP for longs (Long's results are in NEXT)
-    Mul32() { LDX #sysLongMul bios(); nextToTop(); }
+    // TOP = NEXT * TOP for longs (the low 32 bits, the same signed or not): shift and add
+    // while the multiplier (TOP) has bits left. Uses M0..M3.
+    Mul32()
+    {
+        LDX #3
+        loop
+        {
+            LDA ZP.NEXT0, X
+            STA ZP.M0, X
+            STZ ZP.NEXT0, X             // NEXT = the product
+            DEX
+            if (MI) { break; }
+        }
+        loop
+        {
+            LDA ZP.TOP0
+            ORA ZP.TOP1
+            ORA ZP.TOP2
+            ORA ZP.TOP3
+            if (Z) { break; }
+            LSR ZP.TOP3
+            ROR ZP.TOP2
+            ROR ZP.TOP1
+            ROR ZP.TOP0
+            if (C)
+            {
+                CLC
+                LDX #0                  // NEXT += M0..M3 (TXA EOR keeps the carry)
+                loop
+                {
+                    LDA ZP.NEXT0, X
+                    ADC ZP.M0, X
+                    STA ZP.NEXT0, X
+                    INX
+                    TXA
+                    EOR #4
+                    if (Z) { break; }
+                }
+            }
+            ASL ZP.M0
+            ROL ZP.M1
+            ROL ZP.M2
+            ROL ZP.M3
+        }
+        nextToTop();
+    }
 
-    Div32() { LDX #sysLongDiv bios(); nextToTop(); }
+    // TOP = NEXT / TOP for longs, toward zero. By 0: C clear (DivisionByZero), TOP = NEXT.
+    Div32()
+    {
+        divide32();
+        if (C)
+        {
+            LDA crtSign
+            AND #0x01                   // the signs differ
+            if (NZ) { LDX #ZP.NEXT0 negate32(); }
+        }
+        nextToTop();
+    }
 
-    Mod32() { LDX #sysLongMod bios(); nextToTop(); }
+    // TOP = NEXT % TOP for longs, with the sign of NEXT. By 0: C clear (DivisionByZero), TOP = NEXT.
+    Mod32()
+    {
+        divide32();
+        if (C)
+        {
+            LDX #3
+            loop
+            {
+                LDA ZP.M0, X
+                STA ZP.NEXT0, X
+                DEX
+                if (MI) { break; }
+            }
+            LDA crtSign                 // NEXT was negative
+            if (MI) { LDX #ZP.NEXT0 negate32(); }
+        }
+        nextToTop();
+    }
+
+    // NEXT = |NEXT| / |TOP|, M0..M3 = the remainder, crtSign as signs() sets it. Uses M0..M8.
+    // C clear (DivisionByZero) if TOP = 0.
+    divide32()
+    {
+        LDA ZP.TOP0
+        ORA ZP.TOP1
+        ORA ZP.TOP2
+        ORA ZP.TOP3
+        if (Z)
+        {
+            LDA #0x30                   // ErrorID.DivisionByZero
+            STA ZP.LastError
+            CLC
+            return;
+        }
+        STZ crtSign
+        LDA ZP.NEXT3
+        if (MI)
+        {
+            LDA #0x81
+            STA crtSign
+            LDX #ZP.NEXT0
+            negate32();
+        }
+        LDA ZP.TOP3
+        if (MI)
+        {
+            LDA crtSign
+            EOR #0x01
+            STA crtSign
+            LDX #ZP.TOP0
+            negate32();
+        }
+        STZ ZP.M0
+        STZ ZP.M1
+        STZ ZP.M2
+        STZ ZP.M3
+        LDA #32
+        STA ZP.M8
+        loop
+        {
+            ASL ZP.NEXT0
+            ROL ZP.NEXT1
+            ROL ZP.NEXT2
+            ROL ZP.NEXT3
+            ROL ZP.M0
+            ROL ZP.M1
+            ROL ZP.M2
+            ROL ZP.M3
+            LDX #0                      // M4..M7 = the remainder - TOP
+            SEC
+            loop
+            {
+                LDA ZP.M0, X
+                SBC ZP.TOP0, X
+                STA ZP.M4, X
+                INX
+                TXA
+                EOR #4
+                if (Z) { break; }
+            }
+            if (C)
+            {
+                LDX #3
+                loop
+                {
+                    LDA ZP.M4, X
+                    STA ZP.M0, X
+                    DEX
+                    if (MI) { break; }
+                }
+                INC ZP.NEXT0
+            }
+            DEC ZP.M8
+            if (Z) { break; }
+        }
+        SEC
+    }
+
+    // negates the long at zero page address X. Uses Y.
+    negate32()
+    {
+        SEC
+        LDY #4
+        loop
+        {
+            LDA #0
+            SBC 0x00, X
+            STA 0x00, X
+            INX
+            DEY
+            if (Z) { break; }
+        }
+    }
 
     // TOP0-1 = NEXT0-1 * TOP0-1 for ints (the low 16 bits). Works on the sizes, the smaller
     // one as the multiplier, so its loop runs once for each of that one's bits.
@@ -253,11 +417,5 @@ unit CMath
         STA ZP.TOP2
         LDA ZP.NEXT3
         STA ZP.TOP3
-    }
-
-    // the BIOS call X
-    bios()
-    {
-        JMP [ZP.BIOSDISPATCH]
     }
 }
