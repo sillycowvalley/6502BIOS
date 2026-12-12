@@ -156,7 +156,7 @@ table { font-size: 13.5px; } .note { font-size: 12.5px; }
     <div class="chip"><b>C</b> set = success</div>
     <div class="chip"><b>Y</b> always kept</div>
     <div class="chip">error &rarr; <b>ZP.LastError</b> (0x01)</div>
-    <div class="chip">55 calls: <b>0x00 - 0x40</b></div>
+    <div class="chip">56 calls: <b>0x00 - 0x82</b>, even</div>
   </div>
 </header>
 <main>
@@ -213,7 +213,7 @@ LDA #'A' Serial.WriteChar(); <span class="c">// JSR to the wrapper</span></pre>
     <h2>Error codes <small>in ZP.LastError</small></h2>
     <table class="tight">
       <tr><th>Code</th><th>Name</th><th>Raised by</th></tr>
-      <tr><td class="id">0x01</td><td class="n">InvalidSystemCall</td><td>ID above 0x40, or 06, 29-2F, 3A-3B</td></tr>
+      <tr><td class="id">0x01</td><td class="n">InvalidSystemCall</td><td>ID above 0x82, or 0C, 52-5E, 74-76</td></tr>
       <tr><td class="id">0x10</td><td class="n">FileNotFound</td><td>StartLoad, Delete, FOpen "r", shell</td></tr>
       <tr><td class="id">0x11</td><td class="n">FilenameExpected</td><td>empty name</td></tr>
       <tr><td class="id">0x12</td><td class="n">FilenameTooLong</td><td>a part over 15 chars; DirName</td></tr>
@@ -239,9 +239,10 @@ LDA #'A' Serial.WriteChar(); <span class="c">// JSR to the wrapper</span></pre>
     <table class="tight">
       <tr><th>ID</th><th>Call</th><th>In</th><th>Out</th></tr>
       <tr><td class="id">00</td><td class="n">MemAllocate</td><td>ACC = size</td><td>IDX = pointer (0 = failed), C</td></tr>
-      <tr><td class="id">01</td><td class="n">MemFree</td><td>IDX = pointer</td><td>C (IDX = 0: no-op, C set)</td></tr>
-      <tr><td class="id">02</td><td class="n">MemAvailable</td><td>-</td><td>ACC = total free bytes</td></tr>
-      <tr><td class="id">03</td><td class="n">MemMaximum</td><td>-</td><td>ACC = largest block</td></tr>
+      <tr><td class="id">02</td><td class="n">MemFree</td><td>IDX = pointer</td><td>C (IDX = 0: no-op, C set)</td></tr>
+      <tr><td class="id">04</td><td class="n">MemAvailable</td><td>-</td><td>ACC = total free bytes</td></tr>
+      <tr><td class="id">06</td><td class="n">MemMaximum</td><td>-</td><td>ACC = largest block</td></tr>
+      <tr><td class="id">82</td><td class="n">MemAllocateRaw</td><td>ACC = size</td><td>as MemAllocate, not cleared</td></tr>
     </table>
     <div class="note">Cleared to 0 &middot; first fit &middot; 2-byte header, rounded up to 8 &middot;
       Allocate keeps ACC, IDY &middot; Free keeps IDX, IDY &middot; heap re-made after every command.</div>
@@ -251,21 +252,21 @@ LDA #'A' Serial.WriteChar(); <span class="c">// JSR to the wrapper</span></pre>
     <h2>File system <small>CompactFlash card</small></h2>
     <table class="tight">
       <tr><th>ID</th><th>Call</th><th>In</th><th>Out</th></tr>
-      <tr><td class="id">04</td><td class="n">FileExists</td><td>STR = path, A = 2 / 3</td><td>C = found</td></tr>
-      <tr><td class="id">05</td><td class="n">FileDelete</td><td>STR = path</td><td>C (a folder: empty)</td></tr>
-      <tr><td class="id">07</td><td class="n">FileStartSave</td><td>STR = path</td><td>C (replaces same name)</td></tr>
-      <tr><td class="id">08</td><td class="n">FileAppendStream</td><td>SectorSource, TransferLength</td><td>C (clear = full)</td></tr>
-      <tr><td class="id">09</td><td class="n">FileEndSave</td><td>A = flags (below)</td><td>C</td></tr>
-      <tr><td class="id">0A</td><td class="n">FileStartLoad</td><td>STR = path, A = 2 / 3</td><td>C</td></tr>
-      <tr><td class="id">0B</td><td class="n">FileNextStream</td><td>-</td><td>C = data in FileDataBuffer</td></tr>
-      <tr><td class="id">0C</td><td class="n">FileFormat</td><td>-</td><td>erases every file, makes /bin; C</td></tr>
-      <tr><td class="id">38</td><td class="n">FileLoad</td><td>STR, IDX = to, ACC = max, A</td><td>C, ACC = bytes</td></tr>
-      <tr><td class="id">39</td><td class="n">FileSize</td><td>STR = path, A</td><td>C, TOP = length</td></tr>
-      <tr><td class="id">3C</td><td class="n">DirChange</td><td>STR = folder path</td><td>C: now the current folder</td></tr>
-      <tr><td class="id">3D</td><td class="n">DirName</td><td>IDX = buffer, A = size</td><td>C: the current folder's path</td></tr>
-      <tr><td class="id">3E</td><td class="n">FileRename</td><td>STR = file, IDX = new path</td><td>C: renamed or moved</td></tr>
-      <tr><td class="id">3F</td><td class="n">FileEntry</td><td>STR = folder, ACC = from</td><td>C, STR name, TOP length, A flags</td></tr>
-      <tr><td class="id">40</td><td class="n">DiskFree</td><td>-</td><td>C, TOP = free bytes</td></tr>
+      <tr><td class="id">08</td><td class="n">FileExists</td><td>STR = path, A = 2 / 3</td><td>C = found</td></tr>
+      <tr><td class="id">0A</td><td class="n">FileDelete</td><td>STR = path</td><td>C (a folder: empty)</td></tr>
+      <tr><td class="id">0E</td><td class="n">FileStartSave</td><td>STR = path</td><td>C (replaces same name)</td></tr>
+      <tr><td class="id">10</td><td class="n">FileAppendStream</td><td>SectorSource, TransferLength</td><td>C (clear = full)</td></tr>
+      <tr><td class="id">12</td><td class="n">FileEndSave</td><td>A = flags (below)</td><td>C</td></tr>
+      <tr><td class="id">14</td><td class="n">FileStartLoad</td><td>STR = path, A = 2 / 3</td><td>C</td></tr>
+      <tr><td class="id">16</td><td class="n">FileNextStream</td><td>-</td><td>C = data in FileDataBuffer</td></tr>
+      <tr><td class="id">18</td><td class="n">FileFormat</td><td>-</td><td>erases every file, makes /bin; C</td></tr>
+      <tr><td class="id">70</td><td class="n">FileLoad</td><td>STR, IDX = to, ACC = max, A</td><td>C, ACC = bytes</td></tr>
+      <tr><td class="id">72</td><td class="n">FileSize</td><td>STR = path, A</td><td>C, TOP = length</td></tr>
+      <tr><td class="id">78</td><td class="n">DirChange</td><td>STR = folder path</td><td>C: now the current folder</td></tr>
+      <tr><td class="id">7A</td><td class="n">DirName</td><td>IDX = buffer, A = size</td><td>C: the current folder's path</td></tr>
+      <tr><td class="id">7C</td><td class="n">FileRename</td><td>STR = file, IDX = new path</td><td>C: renamed or moved</td></tr>
+      <tr><td class="id">7E</td><td class="n">FileEntry</td><td>STR = folder, ACC = from</td><td>C, STR name, TOP length, A flags</td></tr>
+      <tr><td class="id">80</td><td class="n">DiskFree</td><td>-</td><td>C, TOP = free bytes</td></tr>
     </table>
     <div class="note"><b>A = 2</b> FindFile &middot; <b>A = 3</b> FindExecutable &middot; <b>flags</b> 0x80 exec, 0x20 VM, 0x40 folder, 0x00 data</div>
     <div class="note"><b>Save:</b> StartSave &rarr; AppendStream &times; n &rarr; EndSave &nbsp; <b>Load:</b> StartLoad &rarr; NextStream until C clear</div>
@@ -276,10 +277,10 @@ LDA #'A' Serial.WriteChar(); <span class="c">// JSR to the wrapper</span></pre>
     <h2>Serial console</h2>
     <table class="tight">
       <tr><th>ID</th><th>Call</th><th>In</th><th>Out</th></tr>
-      <tr><td class="id">0D</td><td class="n">SerialWriteChar</td><td>A = char</td><td>keeps A</td></tr>
-      <tr><td class="id">0E</td><td class="n">SerialWaitForChar</td><td>-</td><td>A = char (waits); 0x03 = break</td></tr>
-      <tr><td class="id">0F</td><td class="n">SerialIsAvailable</td><td>-</td><td>C = char or break waiting</td></tr>
-      <tr><td class="id">10</td><td class="n">IsBreak</td><td>-</td><td>C = Ctrl+C / NMI seen; clears it</td></tr>
+      <tr><td class="id">1A</td><td class="n">SerialWriteChar</td><td>A = char</td><td>keeps A</td></tr>
+      <tr><td class="id">1C</td><td class="n">SerialWaitForChar</td><td>-</td><td>A = char (waits); 0x03 = break</td></tr>
+      <tr><td class="id">1E</td><td class="n">SerialIsAvailable</td><td>-</td><td>C = char or break waiting</td></tr>
+      <tr><td class="id">20</td><td class="n">IsBreak</td><td>-</td><td>C = Ctrl+C / NMI seen; clears it</td></tr>
     </table>
     <div class="note">256-byte receive ring &middot; RTS/CTS: paused at 240 waiting, on again below 64 &middot; Ctrl+C and NMI set the break flag, never the buffer.</div>
   </section>
@@ -288,12 +289,12 @@ LDA #'A' Serial.WriteChar(); <span class="c">// JSR to the wrapper</span></pre>
     <h2>Console output</h2>
     <table class="tight">
       <tr><th>ID</th><th>Call</th><th>In</th><th>Out</th></tr>
-      <tr><td class="id">11</td><td class="n">PrintString</td><td>STR (max 255 chars)</td><td>-</td></tr>
-      <tr><td class="id">12</td><td class="n">PrintChar</td><td>A = char</td><td>keeps A</td></tr>
-      <tr><td class="id">13</td><td class="n">PrintHex</td><td>A = byte</td><td>2 hex digits; keeps A</td></tr>
-      <tr><td class="id">14</td><td class="n">PrintNewLine</td><td>-</td><td>-</td></tr>
-      <tr><td class="id">15</td><td class="n">PrintSpace</td><td>-</td><td>-</td></tr>
-      <tr><td class="id">16</td><td class="n">PrintSpaces</td><td>Y = count</td><td>-</td></tr>
+      <tr><td class="id">22</td><td class="n">PrintString</td><td>STR (max 255 chars)</td><td>-</td></tr>
+      <tr><td class="id">24</td><td class="n">PrintChar</td><td>A = char</td><td>keeps A</td></tr>
+      <tr><td class="id">26</td><td class="n">PrintHex</td><td>A = byte</td><td>2 hex digits; keeps A</td></tr>
+      <tr><td class="id">28</td><td class="n">PrintNewLine</td><td>-</td><td>-</td></tr>
+      <tr><td class="id">2A</td><td class="n">PrintSpace</td><td>-</td><td>-</td></tr>
+      <tr><td class="id">2C</td><td class="n">PrintSpaces</td><td>Y = count</td><td>-</td></tr>
     </table>
   </section>
 
@@ -301,9 +302,9 @@ LDA #'A' Serial.WriteChar(); <span class="c">// JSR to the wrapper</span></pre>
     <h2>Time <small>TICK0-TICK3 at 0x24-0x27, 1 ms</small></h2>
     <table class="tight">
       <tr><th>ID</th><th>Call</th><th>In</th><th>Out</th></tr>
-      <tr><td class="id">17</td><td class="n">TimeDelay</td><td>TOP = ms (32-bit)</td><td>returns after it; keeps TOP</td></tr>
-      <tr><td class="id">18</td><td class="n">TimeMillis</td><td>-</td><td>TOP = ms since reset</td></tr>
-      <tr><td class="id">19</td><td class="n">TimeSeconds</td><td>-</td><td>TOP = s since reset; keeps NEXT</td></tr>
+      <tr><td class="id">2E</td><td class="n">TimeDelay</td><td>TOP = ms (32-bit)</td><td>returns after it; keeps TOP</td></tr>
+      <tr><td class="id">30</td><td class="n">TimeMillis</td><td>-</td><td>TOP = ms since reset</td></tr>
+      <tr><td class="id">32</td><td class="n">TimeSeconds</td><td>-</td><td>TOP = s since reset; keeps NEXT</td></tr>
     </table>
   </section>
 </div>
@@ -313,28 +314,28 @@ LDA #'A' Serial.WriteChar(); <span class="c">// JSR to the wrapper</span></pre>
     <h2>32-bit integers <small>signed, LSB first; TOP never changed</small></h2>
     <table class="tight">
       <tr><th>ID</th><th>Call</th><th>Result</th><th>ID</th><th>Call</th><th>Result</th></tr>
-      <tr><td class="id">1A</td><td class="n">LongAdd</td><td>NEXT += TOP</td><td class="id">20</td><td class="n">LongLT</td><td>C = NEXT &lt; TOP</td></tr>
-      <tr><td class="id">1B</td><td class="n">LongSub</td><td>NEXT -= TOP</td><td class="id">21</td><td class="n">LongGT</td><td>C = NEXT &gt; TOP</td></tr>
-      <tr><td class="id">1C</td><td class="n">LongMul</td><td>NEXT *= TOP</td><td class="id">22</td><td class="n">LongEQ</td><td>C = NEXT == TOP</td></tr>
-      <tr><td class="id">1D</td><td class="n">LongDiv</td><td>NEXT /= TOP</td><td class="id">23</td><td class="n">LongNE</td><td>C = NEXT != TOP</td></tr>
-      <tr><td class="id">1E</td><td class="n">LongMod</td><td>NEXT %= TOP</td><td class="id">24</td><td class="n">LongLE</td><td>C = NEXT &lt;= TOP</td></tr>
-      <tr><td class="id">1F</td><td class="n">LongPrint</td><td>prints TOP</td><td class="id">25</td><td class="n">LongGE</td><td>C = NEXT &gt;= TOP</td></tr>
+      <tr><td class="id">34</td><td class="n">LongAdd</td><td>NEXT += TOP</td><td class="id">40</td><td class="n">LongLT</td><td>C = NEXT &lt; TOP</td></tr>
+      <tr><td class="id">36</td><td class="n">LongSub</td><td>NEXT -= TOP</td><td class="id">42</td><td class="n">LongGT</td><td>C = NEXT &gt; TOP</td></tr>
+      <tr><td class="id">38</td><td class="n">LongMul</td><td>NEXT *= TOP</td><td class="id">44</td><td class="n">LongEQ</td><td>C = NEXT == TOP</td></tr>
+      <tr><td class="id">3A</td><td class="n">LongDiv</td><td>NEXT /= TOP</td><td class="id">46</td><td class="n">LongNE</td><td>C = NEXT != TOP</td></tr>
+      <tr><td class="id">3C</td><td class="n">LongMod</td><td>NEXT %= TOP</td><td class="id">48</td><td class="n">LongLE</td><td>C = NEXT &lt;= TOP</td></tr>
+      <tr><td class="id">3E</td><td class="n">LongPrint</td><td>prints TOP</td><td class="id">4A</td><td class="n">LongGE</td><td>C = NEXT &gt;= TOP</td></tr>
     </table>
     <div class="note">Div truncates toward 0; TOP = 0 &rarr; DivisionByZero &middot; Mod: sign of NEXT.</div>
   </section>
 
   <section class="panel">
     <h2>Floats <small>not in the ROM</small></h2>
-    <div class="note" style="margin-top:0"><code>uses "../System/Float"</code>: IEEE 754 single in NEXT, TOP, carried by the applet (about 1.2K). Add Sub Mul Div ToLong, LT EQ NE GE LE GT. IDs 29-2F answer InvalidSystemCall.</div>
+    <div class="note" style="margin-top:0"><code>uses "../System/Float"</code>: IEEE 754 single in NEXT, TOP, carried by the applet (about 1.2K). Add Sub Mul Div ToLong, LT EQ NE GE LE GT. IDs 52-5E answer InvalidSystemCall.</div>
   </section>
 
   <section class="panel">
     <h2>GPIO <small>VIA 65C22</small></h2>
     <table class="tight">
       <tr><th>ID</th><th>Call</th><th>In</th><th>Out</th></tr>
-      <tr><td class="id">26</td><td class="n">PinMode</td><td>A = pin, Y = 0 in / 1 out (8, 9: in only)</td><td>C</td></tr>
-      <tr><td class="id">27</td><td class="n">PinRead</td><td>A = pin</td><td>A = 0 / 1, Z set = low</td></tr>
-      <tr><td class="id">28</td><td class="n">PinWrite</td><td>A = pin, Y = 0 low / 1 high</td><td>C</td></tr>
+      <tr><td class="id">4C</td><td class="n">PinMode</td><td>A = pin, Y = 0 in / 1 out (8, 9: in only)</td><td>C</td></tr>
+      <tr><td class="id">4E</td><td class="n">PinRead</td><td>A = pin</td><td>A = 0 / 1, Z set = low</td></tr>
+      <tr><td class="id">50</td><td class="n">PinWrite</td><td>A = pin, Y = 0 low / 1 high</td><td>C</td></tr>
     </table>
     <div class="note">Pins 0-7 = port A, 8-15 = port B &middot; 8 = SCL, 9 = SDA (I2C) &middot; 15 = PB7 (ROM off), refused &middot; pin above 15 &rarr; NumericOverflow.</div>
   </section>
@@ -343,12 +344,12 @@ LDA #'A' Serial.WriteChar(); <span class="c">// JSR to the wrapper</span></pre>
     <h2>C-style files <small>one FILE* = 1</small></h2>
     <table class="tight">
       <tr><th>ID</th><th>Call</th><th>In</th><th>Out (TOP)</th></tr>
-      <tr><td class="id">30</td><td class="n">FOpen</td><td>STR = path, NEXT &rarr; "r" / "w" / "wx"</td><td>1, or 0 = NULL</td></tr>
-      <tr><td class="id">31</td><td class="n">FClose</td><td>NEXT = FILE*</td><td>0, or -1</td></tr>
-      <tr><td class="id">32</td><td class="n">FGetC</td><td>NEXT = FILE*</td><td>0-255, or -1 = EOF</td></tr>
-      <tr><td class="id">33</td><td class="n">FRead</td><td>IDX buf, IDY size, ACC count, NEXT</td><td>bytes, or -1</td></tr>
-      <tr><td class="id">34</td><td class="n">FPutC</td><td>ACC = byte, NEXT = FILE*</td><td>byte, or -1</td></tr>
-      <tr><td class="id">35</td><td class="n">FWrite</td><td>IDX buf, IDY size, ACC count, NEXT</td><td>bytes, or -1</td></tr>
+      <tr><td class="id">60</td><td class="n">FOpen</td><td>STR = path, NEXT &rarr; "r" / "w" / "wx"</td><td>1, or 0 = NULL</td></tr>
+      <tr><td class="id">62</td><td class="n">FClose</td><td>NEXT = FILE*</td><td>0, or -1</td></tr>
+      <tr><td class="id">64</td><td class="n">FGetC</td><td>NEXT = FILE*</td><td>0-255, or -1 = EOF</td></tr>
+      <tr><td class="id">66</td><td class="n">FRead</td><td>IDX buf, IDY size, ACC count, NEXT</td><td>bytes, or -1</td></tr>
+      <tr><td class="id">68</td><td class="n">FPutC</td><td>ACC = byte, NEXT = FILE*</td><td>byte, or -1</td></tr>
+      <tr><td class="id">6A</td><td class="n">FWrite</td><td>IDX buf, IDY size, ACC count, NEXT</td><td>bytes, or -1</td></tr>
     </table>
     <div class="note">Mode <code>"wx"</code> writes an executable &middot; names case-sensitive &middot; no System wrapper: CC's <code>C/Library.asm</code> emits these calls.</div>
   </section>
@@ -357,8 +358,8 @@ LDA #'A' Serial.WriteChar(); <span class="c">// JSR to the wrapper</span></pre>
     <h2>Arguments <small>LineBuffer 0x0700</small></h2>
     <table class="tight">
       <tr><th>ID</th><th>Call</th><th>In</th><th>Out</th></tr>
-      <tr><td class="id">36</td><td class="n">ArgCount</td><td>-</td><td>A = count incl. command; C set</td></tr>
-      <tr><td class="id">37</td><td class="n">ArgGet</td><td>A = index (0 = command)</td><td>STR = argument; C clear if none</td></tr>
+      <tr><td class="id">6C</td><td class="n">ArgCount</td><td>-</td><td>A = count incl. command; C set</td></tr>
+      <tr><td class="id">6E</td><td class="n">ArgGet</td><td>A = index (0 = command)</td><td>STR = argument; C clear if none</td></tr>
     </table>
   </section>
 
