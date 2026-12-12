@@ -164,12 +164,12 @@ td:first-child code { white-space: nowrap; }
   <section class="panel">
     <h2>Memory map <small>high addresses at the top</small></h2>
     <div class="map">
-      <div class="blk"><div class="a">0xE000-0xFFFF</div><div class="b rom"><b>BIOS, 8K</b> (ROM_8K)<small>the ROM copied to RAM at reset, then write-protected &middot; 7568 B, 618 B free &middot; vectors at 0xFFFA</small></div></div>
+      <div class="blk"><div class="a">0xE000-0xFFFF</div><div class="b rom"><b>BIOS, 8K</b> (ROM_8K)<small>the ROM copied to RAM at reset, then write-protected &middot; 7778 B, 408 B free &middot; vectors at 0xFFFA</small></div></div>
       <div class="blk"><div class="a">&uarr; 0xE000</div><div class="b heap"><b>Heap</b> &uarr;<small>from the page after the program to 0xE000</small></div></div>
-      <div class="blk"><div class="a">0x0B00</div><div class="b prog"><b>Program</b> (.COM loaded here, entered with JMP)</div></div>
+      <div class="blk"><div class="a">0x0B00</div><div class="b prog"><b>Program</b> (loaded here, entered with JMP)</div></div>
       <div class="blk"><div class="a">0x0800-0x0AFF</div><div class="b fsb"><b>File system buffers</b> 768 B<small>always reserved, even without a card</small></div></div>
       <div class="blk"><div class="a">0x0700-0x07FF</div><div class="b ws"><b>Workspace</b> 256 B (LineBuffer, HexBuffer ...)</div></div>
-      <div class="blk"><div class="a">0x0600-0x06FF</div><div class="b sv"><b>Reserved</b>; 0x0600-0x0625 = save in progress</div></div>
+      <div class="blk"><div class="a">0x0600-0x06FF</div><div class="b sv"><b>Reserved</b>; 0x0600-0x063B file state, 0x06C0 read loop</div></div>
       <div class="blk"><div class="a">0x0500-0x05FF</div><div class="b ser"><b>Serial receive ring</b> 256 B</div></div>
       <div class="blk"><div class="a">0x0200-0x04FF</div><div class="b stk"><b>Reserved</b>: extended stack pages 1-3</div></div>
       <div class="blk"><div class="a">0x0100-0x01FF</div><div class="b stk"><b>6502 stack</b></div></div>
@@ -184,7 +184,7 @@ td:first-child code { white-space: nowrap; }
       <tr><td><code>0x0700-0x073F</code></td><td>64</td><td class="n">LineBuffer</td><td>command line, words split by nulls</td></tr>
       <tr><td><code>0x0740-0x07BF</code></td><td>128</td><td class="n">HexBuffer</td><td>HEX record data</td></tr>
       <tr><td><code>0x07C0-0x07DF</code></td><td>32</td><td class="n">GeneralBuffer</td><td>program names built by the shell</td></tr>
-      <tr><td><code>0x07E0-0x07EF</code></td><td>16</td><td class="n">NameBuffer</td><td>current filename, upper case</td></tr>
+      <tr><td><code>0x07E0-0x07EF</code></td><td>16</td><td class="n">NameBuffer</td><td>current filename</td></tr>
       <tr><td><code>0x07F0-0x07FF</code></td><td>16</td><td></td><td>unused</td></tr>
     </table>
   </section>
@@ -195,7 +195,8 @@ td:first-child code { white-space: nowrap; }
       <tr><th>Address</th><th>Name</th><th>Use</th></tr>
       <tr><td><code>0x0800-0x09FF</code></td><td class="n">SectorBuffer</td><td>one table, directory or header sector (512 B)</td></tr>
       <tr><td><code>0x0A00-0x0AFF</code></td><td class="n">FileDataBuffer</td><td>256 bytes being loaded / saved (half a sector)</td></tr>
-      <tr><td><code>0x0600-0x0625</code></td><td class="n">save state</td><td>the save in progress, the buffer's state, the header copy, the free count</td></tr>
+      <tr><td><code>0x0600-0x063B</code></td><td class="n">file state</td><td>the save in progress, the buffer's state, the header copy, the free count, the current folder, open transfer</td></tr>
+      <tr><td><code>0x06C0-0x06F1</code></td><td class="n">read loop</td><td>FileLoad's page loop, copied from ROM at reset</td></tr>
     </table>
   </section>
 
@@ -235,7 +236,7 @@ td:first-child code { white-space: nowrap; }
       <tr><td><code>0x20-0x21</code></td><td class="n">JumpTable</td><td>assembler switch jump tables</td><td>toolchain</td></tr>
       <tr><td><code>0x22-0x23</code></td><td class="n">BIOSDISPATCH</td><td>system call vector</td><td>read</td></tr>
       <tr><td><code>0x24-0x27</code></td><td class="n">TICK0-TICK3</td><td>millisecond counter</td><td>read</td></tr>
-      <tr><td><code>0x28-0x29</code></td><td class="n">EmulatorPCL/H</td><td>emulator PC capture (BIT it)</td><td>no</td></tr>
+      <tr><td><code>0x28</code></td><td class="n">TxRoom</td><td>room left in the UART's transmit FIFO</td><td>no</td></tr>
       <tr><td><code>0x2A</code></td><td class="n">ArgLength</td><td>bytes of LineBuffer in use</td><td>no</td></tr>
       <tr><td><code>0x2B</code></td><td class="n">RamTop</td><td>first page above RAM (0xE0)</td><td>read</td></tr>
       <tr><td><code>0x2C-0x2F</code></td><td class="n">S4-S7</td><td>shell scratch</td><td>no</td></tr>
@@ -268,7 +269,7 @@ td:first-child code { white-space: nowrap; }
     <table class="zp"><tr><th></th><th>0</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th><th>7</th><th>8</th><th>9</th><th>A</th><th>B</th><th>C</th><th>D</th><th>E</th><th>F</th></tr>
 <tr><th>00</th><td class="bios">Flags</td><td class="bios">Last<br>Err</td><td class="bios" colspan="2">FREELIST</td><td class="bios">Heap<br>Start</td><td class="bios">Heap<br>Size</td><td class="bios">SerW</td><td class="bios">SerR</td><td class="bios">S0</td><td class="bios">S1</td><td class="bios">OutB</td><td class="bios">InB</td><td class="bios">Last<br>Ack</td><td class="scr">TEMP</td><td class="bios">S2</td><td class="bios">S3</td></tr>
 <tr><th>10</th><td class="par" colspan="2">ACC</td><td class="par" colspan="4">TOP</td><td class="par" colspan="4">NEXT</td><td class="par" colspan="2">IDX</td><td class="par" colspan="2">IDY</td><td class="par" colspan="2">STR</td></tr>
-<tr><th>20</th><td class="sys" colspan="2">JumpTbl</td><td class="sys" colspan="2">DISPATCH</td><td class="sys" colspan="4">TICK</td><td class="sys" colspan="2">EmuPC</td><td class="bios">Arg<br>Len</td><td class="bios">Ram<br>Top</td><td class="bios" colspan="4">S4-S7</td></tr>
+<tr><th>20</th><td class="sys" colspan="2">JumpTbl</td><td class="sys" colspan="2">DISPATCH</td><td class="sys" colspan="4">TICK</td><td class="bios">Tx<br>Room</td><td class="sys"></td><td class="bios">Arg<br>Len</td><td class="bios">Ram<br>Top</td><td class="bios" colspan="4">S4-S7</td></tr>
 <tr><th>30</th><td class="m" colspan="16">M0-M17</td></tr>
 <tr><th>40</th><td class="m" colspan="2">M16-17</td><td class="fsp" colspan="4">FS0-FS3</td><td class="fs" colspan="10">FS4-FS16</td></tr>
 <tr><th>50</th><td class="fs" colspan="3">FS14-16</td><td class="fs" colspan="6">C file</td><td class="free" colspan="7">free from 0x59</td></tr>
@@ -310,7 +311,7 @@ td:first-child code { white-space: nowrap; }
       <tr><td><code>0x0E-0x0F</code></td><td>STR2 (DEBUG only)</td><td>S2, S3</td></tr>
       <tr><td><code>0x2A-0x2F</code></td><td>not named</td><td>ArgLength, RamTop, S4-S7</td></tr>
       <tr><td>FLAGS bit 3</td><td>not named</td><td>file system formatted</td></tr>
-      <tr><td><code>0x0600</code> page</td><td>I2CInBuffer</td><td>save state (0x0600-0x0612)</td></tr>
+      <tr><td><code>0x0600</code> page</td><td>I2CInBuffer</td><td>file state (0x0600-0x063B), read loop (0x06C0)</td></tr>
       <tr><td><code>0x07E0</code></td><td>in GeneralBuffer (64 B)</td><td>NameBuffer; GeneralBuffer = 32 B</td></tr>
     </table>
     <div class="note">Applet-facing names and addresses are unchanged.</div>
