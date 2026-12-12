@@ -1993,6 +1993,53 @@ unit Parser
         } // single exit
     }
     
+    // Start a binary operation: consume the operator, create its BinOp node, left operand as first child
+    // Input: A = BinOpType, IDY = left operand
+    // Output: C set and IDX = the BinOp node, C clear on an error (shown)
+    binaryLeft()
+    {
+        PHA
+        consume();  // Consume the operator
+        if (NC) { PLA return; }
+        
+        // Create BinOp node
+        LDA # AST.NodeType.BinOp
+        AST.CreateNode();  // -> IDX
+        PLA
+        if (NC) { return; }
+        
+        // Set operator type
+        LDY #AST.iBinOp
+        STA [ZP.IDX], Y
+        
+        // Add left operand as first child
+        AST.AddChild();  // IDX = BinOp, IDY = left
+        SEC
+    }
+    
+    // Finish a binary operation after its right operand was parsed
+    // Input: C = the right operand's result, IDX = the BinOp node, IDY = right operand
+    // Output: C set and IDY = the BinOp node (for the next, left-associative, operator);
+    //         C clear with the BinOp node freed on an error
+    binaryRight()
+    {
+        if (NC)
+        {
+            AST.FreeNode();
+            CLC
+            return;
+        }
+        // Add right operand as second child
+        AST.AddChild();  // IDX = BinOp, IDY = right
+        
+        // Move BinOp to IDY for next iteration (left-associative)
+        LDA ZP.IDXL
+        STA ZP.IDYL
+        LDA ZP.IDXH
+        STA ZP.IDYH
+        SEC
+    }
+    
     // Parse logical OR expressions (||)
     parseLogicalOr() // -> IDY
     {
@@ -2009,85 +2056,23 @@ unit Parser
                 break;  // Not ||, return what we have
             }
             
-            LDX binOp
-            PHX
-            
-            LDA # BinOpType.LogicalOr
-            STA binOp
-            
-            LDA binNodeL
+            LDA #BinOpType.LogicalOr
+            binaryLeft();          // consume the operator; IDX = a BinOp node with left child IDY
+            if (NC) { break; }
+            LDA ZP.IDXL
             PHA
-            LDA binNodeH
+            LDA ZP.IDXH
             PHA
-            
-            loop
-            {
-                consume();  // Consume ||
-                if (NC) { break; }
-                
-                // Create BinOp node
-                LDA #AST.NodeType.BinOp
-                AST.CreateNode();  // -> IDX
-                if (NC) { break; }
-                LDA ZP.IDXH
-                STA binNodeH
-                LDA ZP.IDXL
-                STA binNodeL
-                
-                // Set operator type
-                LDA binOp
-                LDY #AST.iBinOp
-                STA [ZP.IDX], Y
-                
-                // Add left operand as first child
-                AST.AddChild();  // IDX = BinOp, IDY = left
-                
-                // Parse right operand
-                parseLogicalAnd();  // -> IDY
-                if (NC) { break; }
-                
-                LDA binNodeH
-                STA ZP.IDXH
-                LDA binNodeL
-                STA ZP.IDXL
-                
-                // Add right operand as second child
-                AST.AddChild();  // IDX = BinOp, IDY = right
-                
-                // Move BinOp to IDY for next iteration (left-associative)
-                LDA ZP.IDXL
-                STA ZP.IDYL
-                LDA ZP.IDXH
-                STA ZP.IDYH
-                
-                STZ binNodeH
-                STZ binNodeL
-                
-                SEC
-                break;
-                
-            } // single exit
-            
-            LDA binNodeH
-            ORA binNodeL
-            if (NZ)
-            {
-                LDA binNodeH
-                STA ZP.IDXH
-                LDA binNodeL
-                STA ZP.IDXL
-                AST.FreeNode();
-            }
-            
+            parseLogicalAnd();  // right operand -> IDY
             PLA
-            STA binNodeH
+            STA ZP.IDXH
             PLA
-            STA binNodeL
-            PLA
-            STA binOp
+            STA ZP.IDXL
+            binaryRight();         // IDY = the BinOp node (left-associative), or it is freed (NC)
             if (NC) { break; }
         } // loop
     }
+    
     parseBitwiseOr()  // -> IDY
     {
         parseBitwiseAnd();  // Parse left side -> IDY
@@ -2102,82 +2087,19 @@ unit Parser
                 break;  // Not |, return what we have
             }
             
-            LDX binOp
-            PHX
-            
             LDA #BinOpType.BitwiseOr
-            STA binOp
-            
-            LDA binNodeL
+            binaryLeft();          // consume the operator; IDX = a BinOp node with left child IDY
+            if (NC) { break; }
+            LDA ZP.IDXL
             PHA
-            LDA binNodeH
+            LDA ZP.IDXH
             PHA
-            
-            loop
-            {
-                consume();  // Consume the operator
-                if (NC) { break; }
-                
-                // Create BinOp node
-                LDA # AST.NodeType.BinOp
-                AST.CreateNode();  // -> IDX
-                if (NC) { break; }
-                LDA ZP.IDXH
-                STA binNodeH
-                LDA ZP.IDXL
-                STA binNodeL
-                
-                // Set operator type
-                LDA binOp
-                LDY #AST.iBinOp
-                STA [ZP.IDX], Y
-                
-                // Add left operand as first child
-                AST.AddChild();  // IDX = BinOp, IDY = left
-                
-                // Parse right operand
-                parseBitwiseAnd();  // -> IDY
-                if (NC) { break; }
-                
-                LDA binNodeH
-                STA ZP.IDXH
-                LDA binNodeL
-                STA ZP.IDXL
-                
-                // Add right operand as second child
-                AST.AddChild();  // IDX = BinOp, IDY = right
-                
-                // Move BinOp to IDY for next iteration (left-associative)
-                LDA ZP.IDXL
-                STA ZP.IDYL
-                LDA ZP.IDXH
-                STA ZP.IDYH
-                
-                STZ binNodeH
-                STZ binNodeL
-                
-                SEC
-                break;
-                
-            } // single exit
-            
-            LDA binNodeH
-            ORA binNodeL
-            if (NZ)
-            {
-                LDA binNodeH
-                STA ZP.IDXH
-                LDA binNodeL
-                STA ZP.IDXL
-                AST.FreeNode();
-            }
-            
+            parseBitwiseAnd();  // right operand -> IDY
             PLA
-            STA binNodeH
+            STA ZP.IDXH
             PLA
-            STA binNodeL
-            PLA
-            STA binOp
+            STA ZP.IDXL
+            binaryRight();         // IDY = the BinOp node (left-associative), or it is freed (NC)
             if (NC) { break; }
         } // loop
     }
@@ -2196,82 +2118,19 @@ unit Parser
                 break;  // Not &, return what we have
             }
             
-            LDX binOp
-            PHX
-            
             LDA #BinOpType.BitwiseAnd
-            STA binOp
-            
-            LDA binNodeL
+            binaryLeft();          // consume the operator; IDX = a BinOp node with left child IDY
+            if (NC) { break; }
+            LDA ZP.IDXL
             PHA
-            LDA binNodeH
+            LDA ZP.IDXH
             PHA
-            
-            loop
-            {
-                consume();  // Consume the operator
-                if (NC) { break; }
-                
-                // Create BinOp node
-                LDA # AST.NodeType.BinOp
-                AST.CreateNode();  // -> IDX
-                if (NC) { break; }
-                LDA ZP.IDXH
-                STA binNodeH
-                LDA ZP.IDXL
-                STA binNodeL
-                
-                // Set operator type
-                LDA binOp
-                LDY #AST.iBinOp
-                STA [ZP.IDX], Y
-                
-                // Add left operand as first child
-                AST.AddChild();  // IDX = BinOp, IDY = left
-                
-                // Parse right operand
-                parseEquality();  // -> IDY
-                if (NC) { break; }
-                
-                LDA binNodeH
-                STA ZP.IDXH
-                LDA binNodeL
-                STA ZP.IDXL
-                
-                // Add right operand as second child
-                AST.AddChild();  // IDX = BinOp, IDY = right
-                
-                // Move BinOp to IDY for next iteration (left-associative)
-                LDA ZP.IDXL
-                STA ZP.IDYL
-                LDA ZP.IDXH
-                STA ZP.IDYH
-                
-                STZ binNodeH
-                STZ binNodeL
-                
-                SEC
-                break;
-                
-            } // single exit
-            
-            LDA binNodeH
-            ORA binNodeL
-            if (NZ)
-            {
-                LDA binNodeH
-                STA ZP.IDXH
-                LDA binNodeL
-                STA ZP.IDXL
-                AST.FreeNode();
-            }
-            
+            parseEquality();  // right operand -> IDY
             PLA
-            STA binNodeH
+            STA ZP.IDXH
             PLA
-            STA binNodeL
-            PLA
-            STA binOp
+            STA ZP.IDXL
+            binaryRight();         // IDY = the BinOp node (left-associative), or it is freed (NC)
             if (NC) { break; }
         } // loop
     }
@@ -2292,82 +2151,19 @@ unit Parser
                 break;  // Not &&, return what we have
             }
             
-            LDX binOp
-            PHX
-            
             LDA #BinOpType.LogicalAnd
-            STA binOp
-            
-            LDA binNodeL
+            binaryLeft();          // consume the operator; IDX = a BinOp node with left child IDY
+            if (NC) { break; }
+            LDA ZP.IDXL
             PHA
-            LDA binNodeH
+            LDA ZP.IDXH
             PHA
-            
-            loop
-            {
-                consume();  // Consume &&
-                if (NC) { break; }
-                
-                // Create BinOp node
-                LDA #AST.NodeType.BinOp
-                AST.CreateNode();  // -> IDX
-                if (NC) { break; }
-                LDA ZP.IDXH
-                STA binNodeH
-                LDA ZP.IDXL
-                STA binNodeL
-                
-                // Set operator type
-                LDA binOp
-                LDY #AST.iBinOp
-                STA [ZP.IDX], Y
-                
-                // Add left operand as first child
-                AST.AddChild();  // IDX = BinOp, IDY = left
-                
-                // Parse right operand
-                parseBitwiseOr();  // -> IDY
-                if (NC) { break; }
-                
-                LDA binNodeH
-                STA ZP.IDXH
-                LDA binNodeL
-                STA ZP.IDXL
-                
-                // Add right operand as second child
-                AST.AddChild();  // IDX = BinOp, IDY = right
-                
-                // Move BinOp to IDY for next iteration (left-associative)
-                LDA ZP.IDXL
-                STA ZP.IDYL
-                LDA ZP.IDXH
-                STA ZP.IDYH
-                
-                STZ binNodeH
-                STZ binNodeL
-                
-                SEC
-                break;
-                
-            } // single exit
-            
-            LDA binNodeH
-            ORA binNodeL
-            if (NZ)
-            {
-                LDA binNodeH
-                STA ZP.IDXH
-                LDA binNodeL
-                STA ZP.IDXL
-                AST.FreeNode();
-            }
-            
+            parseBitwiseOr();  // right operand -> IDY
             PLA
-            STA binNodeH
+            STA ZP.IDXH
             PLA
-            STA binNodeL
-            PLA
-            STA binOp
+            STA ZP.IDXL
+            binaryRight();         // IDY = the BinOp node (left-associative), or it is freed (NC)
             if (NC) { break; }
         } // loop
     }
@@ -2482,81 +2278,18 @@ unit Parser
                 }
             }
             
-            LDX binOp
-            PHX
-            
-            STA binOp
-            
-            LDA binNodeL
+            binaryLeft();          // consume the operator; IDX = a BinOp node with left child IDY
+            if (NC) { break; }
+            LDA ZP.IDXL
             PHA
-            LDA binNodeH
+            LDA ZP.IDXH
             PHA
-            
-            loop
-            {
-                consume();  // Consume the operator
-                if (NC) { break; }
-                
-                // Create BinOp node
-                LDA # AST.NodeType.BinOp
-                AST.CreateNode();  // -> IDX
-                if (NC) { break; }
-                LDA ZP.IDXH
-                STA binNodeH
-                LDA ZP.IDXL
-                STA binNodeL
-                
-                // Set operator type
-                LDA binOp
-                LDY #AST.iBinOp
-                STA [ZP.IDX], Y
-                
-                // Add left operand as first child
-                AST.AddChild();  // IDX = BinOp, IDY = left
-                
-                // Parse right operand
-                parseRelational();  // -> IDY
-                if (NC) { break; }
-                
-                LDA binNodeH
-                STA ZP.IDXH
-                LDA binNodeL
-                STA ZP.IDXL
-                
-                // Add right operand as second child
-                AST.AddChild();  // IDX = BinOp, IDY = right
-                
-                // Move BinOp to IDY for next iteration (left-associative)
-                LDA ZP.IDXL
-                STA ZP.IDYL
-                LDA ZP.IDXH
-                STA ZP.IDYH
-                
-                STZ binNodeH
-                STZ binNodeL
-                
-                SEC
-                break;
-                
-            } // single exit
-            
-            LDA binNodeH
-            ORA binNodeL
-            if (NZ)
-            {
-                LDA binNodeH
-                STA ZP.IDXH
-                LDA binNodeL
-                STA ZP.IDXL
-                AST.FreeNode();
-            }
-            
+            parseRelational();  // right operand -> IDY
             PLA
-            STA binNodeH
+            STA ZP.IDXH
             PLA
-            STA binNodeL
-            PLA
-            STA binOp
+            STA ZP.IDXL
+            binaryRight();         // IDY = the BinOp node (left-associative), or it is freed (NC)
             if (NC) { break; }
         } // loop
     }
@@ -2596,81 +2329,18 @@ unit Parser
                 }
             }
             
-            LDX binOp
-            PHX
-            
-            STA binOp
-            
-            LDA binNodeL
+            binaryLeft();          // consume the operator; IDX = a BinOp node with left child IDY
+            if (NC) { break; }
+            LDA ZP.IDXL
             PHA
-            LDA binNodeH
+            LDA ZP.IDXH
             PHA
-            
-            loop
-            {
-                consume();  // Consume the operator
-                if (NC) { break; }
-                
-                // Create BinOp node
-                LDA # AST.NodeType.BinOp
-                AST.CreateNode();  // -> IDX
-                if (NC) { break; }
-                LDA ZP.IDXH
-                STA binNodeH
-                LDA ZP.IDXL
-                STA binNodeL
-                
-                // Set operator type
-                LDA binOp
-                LDY #AST.iBinOp
-                STA [ZP.IDX], Y
-                
-                // Add left operand as first child
-                AST.AddChild();  // IDX = BinOp, IDY = left
-                
-                // Parse right operand
-                parseAdditive();  // -> IDY
-                if (NC) { break; }
-                
-                LDA binNodeH
-                STA ZP.IDXH
-                LDA binNodeL
-                STA ZP.IDXL
-                
-                // Add right operand as second child
-                AST.AddChild();  // IDX = BinOp, IDY = right
-                
-                // Move BinOp to IDY for next iteration (left-associative)
-                LDA ZP.IDXL
-                STA ZP.IDYL
-                LDA ZP.IDXH
-                STA ZP.IDYH
-                
-                STZ binNodeH
-                STZ binNodeL
-                
-                SEC
-                break;
-                
-            } // single exit
-            
-            LDA binNodeH
-            ORA binNodeL
-            if (NZ)
-            {
-                LDA binNodeH
-                STA ZP.IDXH
-                LDA binNodeL
-                STA ZP.IDXL
-                AST.FreeNode();
-            }
-            
+            parseAdditive();  // right operand -> IDY
             PLA
-            STA binNodeH
+            STA ZP.IDXH
             PLA
-            STA binNodeL
-            PLA
-            STA binOp
+            STA ZP.IDXL
+            binaryRight();         // IDY = the BinOp node (left-associative), or it is freed (NC)
             if (NC) { break; }
         } // loop
     }
@@ -2698,81 +2368,18 @@ unit Parser
                     break;  // Not +/-, return what we have
                 }
             }
-            LDX binOp
-            PHX
-            
-            STA binOp
-            
-            LDA binNodeL
+            binaryLeft();          // consume the operator; IDX = a BinOp node with left child IDY
+            if (NC) { break; }
+            LDA ZP.IDXL
             PHA
-            LDA binNodeH
+            LDA ZP.IDXH
             PHA
-            
-            loop
-            {
-                consume();  // Consume the operator
-                if (NC) { break; }
-                
-                // Create BinOp node
-                LDA # AST.NodeType.BinOp
-                AST.CreateNode();  // -> IDX
-                if (NC) { break; }
-                LDA ZP.IDXH
-                STA binNodeH
-                LDA ZP.IDXL
-                STA binNodeL
-                
-                // Set operator type
-                LDA binOp
-                LDY #AST.iBinOp
-                STA [ZP.IDX], Y
-                
-                // Add left operand as first child
-                AST.AddChild();  // IDX = BinOp, IDY = left
-                
-                // Parse right operand
-                parseMultiplicative();  // -> IDY
-                if (NC) { break; }
-                
-                LDA binNodeH
-                STA ZP.IDXH
-                LDA binNodeL
-                STA ZP.IDXL
-                
-                // Add right operand as second child
-                AST.AddChild();  // IDX = BinOp, IDY = right
-                
-                // Move BinOp to IDY for next iteration (left-associative)
-                LDA ZP.IDXL
-                STA ZP.IDYL
-                LDA ZP.IDXH
-                STA ZP.IDYH
-                
-                STZ binNodeH
-                STZ binNodeL
-                
-                SEC
-                break;
-                
-            } // single exit
-            
-            LDA binNodeH
-            ORA binNodeL
-            if (NZ)
-            {
-                LDA binNodeH
-                STA ZP.IDXH
-                LDA binNodeL
-                STA ZP.IDXL
-                AST.FreeNode();
-            }
-            
+            parseMultiplicative();  // right operand -> IDY
             PLA
-            STA binNodeH
+            STA ZP.IDXH
             PLA
-            STA binNodeL
-            PLA
-            STA binOp
+            STA ZP.IDXL
+            binaryRight();         // IDY = the BinOp node (left-associative), or it is freed (NC)
             if (NC) { break; }
         } // loop
     }
@@ -2805,81 +2412,18 @@ unit Parser
                     break;  // Not * / %, return what we have
                 }
             }
-            LDX binOp
-            PHX
-            
-            STA binOp
-            
-            LDA binNodeL
+            binaryLeft();          // consume the operator; IDX = a BinOp node with left child IDY
+            if (NC) { break; }
+            LDA ZP.IDXL
             PHA
-            LDA binNodeH
+            LDA ZP.IDXH
             PHA
-            
-            loop
-            {
-                consume();  // Consume the operator
-                if (NC) { break; }
-                
-                // Create BinOp node
-                LDA # AST.NodeType.BinOp
-                AST.CreateNode();  // -> IDX
-                if (NC) { break; }
-                LDA ZP.IDXH
-                STA binNodeH
-                LDA ZP.IDXL
-                STA binNodeL
-                
-                // Set operator type
-                LDA binOp
-                LDY #AST.iBinOp
-                STA [ZP.IDX], Y
-                
-                // Add left operand as first child
-                AST.AddChild();  // IDX = BinOp, IDY = left
-                
-                // Parse right operand
-                parseUnary();  // -> IDY
-                if (NC) { break; }
-                
-                LDA binNodeH
-                STA ZP.IDXH
-                LDA binNodeL
-                STA ZP.IDXL
-                
-                // Add right operand as second child
-                AST.AddChild();  // IDX = BinOp, IDY = right
-                
-                // Move BinOp to IDY for next iteration (left-associative)
-                LDA ZP.IDXL
-                STA ZP.IDYL
-                LDA ZP.IDXH
-                STA ZP.IDYH
-                
-                STZ binNodeH
-                STZ binNodeL
-                
-                SEC
-                break;
-                
-            } // single exit
-            
-            LDA binNodeH
-            ORA binNodeL
-            if (NZ)
-            {
-                LDA binNodeH
-                STA ZP.IDXH
-                LDA binNodeL
-                STA ZP.IDXL
-                AST.FreeNode();
-            }
-            
+            parseUnary();  // right operand -> IDY
             PLA
-            STA binNodeH
+            STA ZP.IDXH
             PLA
-            STA binNodeL
-            PLA
-            STA binOp
+            STA ZP.IDXL
+            binaryRight();         // IDY = the BinOp node (left-associative), or it is freed (NC)
             if (NC) { break; }
         } // loop
     }
