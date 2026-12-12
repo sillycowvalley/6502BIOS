@@ -676,6 +676,9 @@ MULW     0xB0       ; Pop 2 words, push product (unsigned multiply)
 DIVW     0xB2       ; Pop 2 words, push quotient (unsigned divide)
 MODW     0xB4       ; Pop 2 words, push remainder (unsigned modulo)
 NOTW     0xB6       ; Pop word, push bitwise NOT
+MULI     0xB8       ; Pop 2 words, push product (signed; the low 16 bits, as MULW)
+DIVI     0xBA       ; Pop 2 words, push quotient (signed, truncated toward zero, as C)
+MODI     0xBC       ; Pop 2 words, push remainder (signed, the sign of the dividend, as C)
 ```
 
 **Note:** These are 16-bit operations. For signed multiply/divide, use Long math SYSCALLs.

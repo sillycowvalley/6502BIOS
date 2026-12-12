@@ -27,12 +27,10 @@
 ;         putchar('\n');
 ;     }
 ;
-; The VM's own word maths is unsigned, so the variables are signed 32-bit longs in zero page
-; (0x80-0xAB, the program's own: applets have 0x59-0xDF and the VM uses 0x60-0x6F), and
-; every multiplication and division the listing writes goes through the BIOS's signed Long
-; calls (quotients truncated toward zero, as TinyBasic's / is). 2 * is an add. A function
-; is at most 256 bytes, so one pass of the while loop is Step1 (q, s, t) and Step2 (b, a, p,
-; q and the test), and Point sets c, d, a and b.
+; The variables are signed words (int) in zero page, the program's own (applets have
+; 0x59-0xDF and the VM uses 0x60-0x6F). Every multiplication and division the listing
+; writes is a MULI or DIVI (signed, truncated toward zero, as TinyBasic's / is); 2 * is an
+; add. The loops end on x == 30 and y == 13, which needs no signed compare.
 .CONST
     ZP.TOP0         0x12
     ZP.NEXT0        0x16
@@ -41,172 +39,24 @@
     Print.Char      0x24
     Print.NewLine   0x28
     Time.Millis     0x30
-    Long.Add        0x34
     Long.Sub        0x36
-    Long.Mul        0x38
-    Long.Div        0x3A
     Long.Print      0x3E
-    Long.LT         0x40
-    Long.LE         0x48
     
-    ; the listing's variables, signed 32-bit, LSB first
+    ; the listing's variables, signed words
     VA              0x80
-    VB              0x84
-    VC              0x88
-    VD              0x8C
-    VP              0x90
-    VQ              0x94
-    VS              0x98
-    VT              0x9C
-    VX              0xA0
-    VY              0xA4
-    VU              0xA8    ; a partial result
+    VB              0x82
+    VC              0x84
+    VD              0x86
+    VP              0x88
+    VQ              0x8A
+    VS              0x8C
+    VT              0x8E
+    VX              0x90
+    VY              0x92
 
 .DATA
     byte GLYPHS 46, 44, 39, 126, 61, 43, 58, 59, 42, 37, 38, 36, 79, 88, 66, 35
     MS " ms\n"
-
-; c = x * 229 / 100; d = y * 416 / 100; a = c; b = d
-.FUNC Point
-    PUSHZQ VX
-    POPZQ ZP.NEXT0
-    PUSHW 229
-    PUSHW0
-    POPZQ ZP.TOP0
-    SYSCALLX Long.Mul
-    PUSHW 100
-    PUSHW0
-    POPZQ ZP.TOP0
-    SYSCALLX Long.Div
-    PUSHZQ ZP.NEXT0
-    POPZQ VC
-    PUSHZQ VC
-    POPZQ VA
-    
-    PUSHZQ VY
-    POPZQ ZP.NEXT0
-    PUSHW 416
-    PUSHW0
-    POPZQ ZP.TOP0
-    SYSCALLX Long.Mul
-    PUSHW 100
-    PUSHW0
-    POPZQ ZP.TOP0
-    SYSCALLX Long.Div
-    PUSHZQ ZP.NEXT0
-    POPZQ VD
-    PUSHZQ VD
-    POPZQ VB
-    RET
-
-; q = b / 50; s = b - q * 50; t = (a * a - b * b) / 50 + c
-.FUNC Step1
-    PUSHZQ VB           ; q = b / 50
-    POPZQ ZP.NEXT0
-    PUSHW 50
-    PUSHW0
-    POPZQ ZP.TOP0
-    SYSCALLX Long.Div
-    PUSHZQ ZP.NEXT0
-    POPZQ VQ
-    PUSHW 50            ; s = b - q * 50
-    PUSHW0
-    POPZQ ZP.TOP0
-    SYSCALLX Long.Mul
-    PUSHZQ ZP.NEXT0
-    POPZQ ZP.TOP0
-    PUSHZQ VB
-    POPZQ ZP.NEXT0
-    SYSCALLX Long.Sub
-    PUSHZQ ZP.NEXT0
-    POPZQ VS
-    PUSHZQ VB           ; t = (a * a - b * b) / 50 + c
-    POPZQ ZP.NEXT0
-    PUSHZQ VB
-    POPZQ ZP.TOP0
-    SYSCALLX Long.Mul
-    PUSHZQ ZP.NEXT0
-    POPZQ VU
-    PUSHZQ VA
-    POPZQ ZP.NEXT0
-    PUSHZQ VA
-    POPZQ ZP.TOP0
-    SYSCALLX Long.Mul
-    PUSHZQ VU
-    POPZQ ZP.TOP0
-    SYSCALLX Long.Sub
-    PUSHW 50
-    PUSHW0
-    POPZQ ZP.TOP0
-    SYSCALLX Long.Div
-    PUSHZQ VC
-    POPZQ ZP.TOP0
-    SYSCALLX Long.Add
-    PUSHZQ ZP.NEXT0
-    POPZQ VT
-    RET
-
-; b = 2 * (a * q + a * s / 50) + d; a = t; p = a / 50; q = b / 50;
-; C = (p * p + q * q < 5): still inside
-.FUNC Step2
-    PUSHZQ VA           ; b = 2 * (a * q + a * s / 50) + d
-    POPZQ ZP.NEXT0
-    PUSHZQ VS
-    POPZQ ZP.TOP0
-    SYSCALLX Long.Mul
-    PUSHW 50
-    PUSHW0
-    POPZQ ZP.TOP0
-    SYSCALLX Long.Div
-    PUSHZQ ZP.NEXT0
-    POPZQ VU
-    PUSHZQ VA
-    POPZQ ZP.NEXT0
-    PUSHZQ VQ
-    POPZQ ZP.TOP0
-    SYSCALLX Long.Mul
-    PUSHZQ VU
-    POPZQ ZP.TOP0
-    SYSCALLX Long.Add
-    PUSHZQ ZP.NEXT0
-    POPZQ ZP.TOP0
-    SYSCALLX Long.Add
-    PUSHZQ VD
-    POPZQ ZP.TOP0
-    SYSCALLX Long.Add
-    PUSHZQ ZP.NEXT0
-    POPZQ VB
-    PUSHZQ VT           ; a = t
-    POPZQ VA
-    PUSHZQ VA           ; p = a / 50
-    POPZQ ZP.NEXT0
-    PUSHW 50
-    PUSHW0
-    POPZQ ZP.TOP0
-    SYSCALLX Long.Div
-    PUSHZQ ZP.NEXT0
-    POPZQ VP
-    PUSHZQ VB           ; q = b / 50
-    POPZQ ZP.NEXT0
-    SYSCALLX Long.Div   ; TOP is still 50
-    PUSHZQ ZP.NEXT0
-    POPZQ ZP.TOP0       ; p * p + q * q < 5
-    SYSCALLX Long.Mul
-    PUSHZQ ZP.NEXT0
-    POPZQ VU
-    PUSHZQ VP
-    POPZQ ZP.NEXT0
-    PUSHZQ VP
-    POPZQ ZP.TOP0
-    SYSCALLX Long.Mul
-    PUSHZQ VU
-    POPZQ ZP.TOP0
-    SYSCALLX Long.Add
-    PUSHW 5
-    PUSHW0
-    POPZQ ZP.TOP0
-    SYSCALL Long.LT
-    RET
 
 .MAIN
     ; locals: n, a byte at 0; start, a long at -1 (BP-1 to BP-4)
@@ -216,14 +66,27 @@
     POPLQ -1
 
     PUSHW 0xFFF4        ; y = -12
-    PUSHW 0xFFFF
-    POPZQ VY
+    POPZW VY
 yLoop:
     PUSHW 0xFFCF        ; x = -49
-    PUSHW 0xFFFF
-    POPZQ VX
+    POPZW VX
 xLoop:
-    CALL Point
+    PUSHZW VX           ; a = c = x * 229 / 100
+    PUSHW 229
+    MULI
+    PUSHW 100
+    DIVI
+    DUPW
+    POPZW VC
+    POPZW VA
+    PUSHZW VY           ; b = d = y * 416 / 100
+    PUSHW 416
+    MULI
+    PUSHW 100
+    DIVI
+    DUPW
+    POPZW VD
+    POPZW VB
     PUSHB0              ; n = 0
     POPLB 0
 iterate:
@@ -231,11 +94,63 @@ iterate:
     PUSHB 16
     LTB
     BZF plot
-    CALL Step1
-    CALL Step2
-    PUSHC               ; outside: stop
+    PUSHZW VB           ; q = b / 50
+    PUSHW 50
+    DIVI
+    POPZW VQ
+    PUSHZW VB           ; s = b - q * 50
+    PUSHZW VQ
+    PUSHW 50
+    MULI
+    SUBW
+    POPZW VS
+    PUSHZW VA           ; t = (a * a - b * b) / 50 + c
+    DUPW
+    MULI
+    PUSHZW VB
+    DUPW
+    MULI
+    SUBW
+    PUSHW 50
+    DIVI
+    PUSHZW VC
+    ADDW
+    POPZW VT
+    PUSHZW VA           ; b = 2 * (a * q + a * s / 50) + d
+    PUSHZW VQ
+    MULI
+    PUSHZW VA
+    PUSHZW VS
+    MULI
+    PUSHW 50
+    DIVI
+    ADDW
+    DUPW
+    ADDW
+    PUSHZW VD
+    ADDW
+    POPZW VB
+    PUSHZW VT           ; a = t
+    DUPW
+    POPZW VA
+    PUSHW 50            ; p = a / 50
+    DIVI
+    POPZW VP
+    PUSHZW VB           ; q = b / 50
+    PUSHW 50
+    DIVI
+    POPZW VQ
+    PUSHZW VP           ; if (p * p + q * q >= 5) break
+    DUPW
+    MULI
+    PUSHZW VQ
+    DUPW
+    MULI
+    ADDW
+    PUSHW 5
+    LTW
     BZF plot
-    INCLB 0
+    INCLB 0             ; n++
     BRAR iterate
 plot:
     PUSHLB 0            ; putchar(n < 16 ? glyphs[n] : ' ')
@@ -253,35 +168,23 @@ show:
     POPA
     SYSCALL Print.Char
 
-    PUSHZQ VX           ; x++, while (x <= 29)
-    POPZQ ZP.NEXT0
+    PUSHZW VX           ; x++, while (x <= 29)
     PUSHW1
-    PUSHW0
-    POPZQ ZP.TOP0
-    SYSCALLX Long.Add
-    PUSHZQ ZP.NEXT0
-    POPZQ VX
-    PUSHW 29
-    PUSHW0
-    POPZQ ZP.TOP0
-    SYSCALL Long.LE
-    PUSHC
+    ADDW
+    DUPW
+    POPZW VX
+    PUSHW 30
+    NEW
     BNZR xLoop
     SYSCALL Print.NewLine
 
-    PUSHZQ VY           ; y++, while (y <= 12)
-    POPZQ ZP.NEXT0
+    PUSHZW VY           ; y++, while (y <= 12)
     PUSHW1
-    PUSHW0
-    POPZQ ZP.TOP0
-    SYSCALLX Long.Add
-    PUSHZQ ZP.NEXT0
-    POPZQ VY
-    PUSHW 12
-    PUSHW0
-    POPZQ ZP.TOP0
-    SYSCALL Long.LE
-    PUSHC
+    ADDW
+    DUPW
+    POPZW VY
+    PUSHW 13
+    NEW
     BNZR yLoop
 
     SYSCALL Time.Millis ; printf("%ld ms\n", millis() - start)
