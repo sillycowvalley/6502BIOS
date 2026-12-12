@@ -156,7 +156,10 @@ public class CcTests
             "shift -24 -4 -20\n" +
             "sdiv -14 -2 -14 42\n" +
             "wdiv 3 100\n" +
-            "smul 132 -511\n", text);
+            "smul 132 -511\n" +
+            "lmul 123456000 -864192 1000000000\n" +
+            "ldiv -142857 -1 -3\n" +
+            "lbig -5 -16935\n", text);
     }
 
     [Fact]
