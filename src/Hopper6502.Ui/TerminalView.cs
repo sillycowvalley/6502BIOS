@@ -49,6 +49,14 @@ public sealed class TerminalView : Control
         ClipToBounds = true;
         Cursor = new Cursor(StandardCursorType.Ibeam);
         Measure();
+        // right-click: Copy (the selection, or the whole screen) and Paste (typed into the board)
+        var copy = new MenuItem { Header = "_Copy", InputGesture = new KeyGesture(Key.C, KeyModifiers.Control | KeyModifiers.Shift) };
+        copy.Click += (_, _) => CopyRequested?.Invoke();
+        var paste = new MenuItem { Header = "_Paste", InputGesture = new KeyGesture(Key.V, KeyModifiers.Control | KeyModifiers.Shift) };
+        paste.Click += (_, _) => PasteRequested?.Invoke();
+        var clear = new MenuItem { Header = "C_lear" };
+        clear.Click += (_, _) => { Model.Clear(); Refresh(); };
+        ContextMenu = new ContextMenu { ItemsSource = new object[] { copy, paste, new Separator(), clear } };
     }
 
     /// <summary>The screen shown.</summary>

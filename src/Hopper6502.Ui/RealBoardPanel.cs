@@ -85,6 +85,22 @@ public sealed class RealBoardPanel : UserControl
             Write(bytes);
         };
         terminal.Model.Reply += text => Write(Encoding.ASCII.GetBytes(text));
+        terminal.CopyRequested += async () =>
+        {
+            var clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
+            if (clipboard != null) await clipboard.SetTextAsync(terminal.SelectedText);
+            terminal.ClearSelection();
+        };
+        terminal.PasteRequested += async () =>
+        {
+            var clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
+            string? text = clipboard == null ? null : await clipboard.GetTextAsync();
+            if (string.IsNullOrEmpty(text) || link == null) return;
+            if (transfer != null && transfer.Running) return;      // keys would break the transfer
+            var bytes = TerminalModel.PasteBytes(text);
+            Write(bytes);                                           // RTS/CTS holds the PC when the board falls behind
+            status.Text = $"Pasted {bytes.Length} characters.";
+        };
         timer = new DispatcherTimer(TimeSpan.FromMilliseconds(250), DispatcherPriority.Background, (_, _) => Tick());
     }
 

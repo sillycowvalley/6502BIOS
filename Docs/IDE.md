@@ -326,7 +326,7 @@ are, and typing returns to the live screen.
 
 Drag to select; **Ctrl+Shift+C** copies the selection (or the whole screen when nothing is
 selected) and **Ctrl+Shift+V** pastes. Pasted text goes at the serial port's pace and waits while
-the BIOS holds RTS off. The right-click menu has Copy, Paste and Clear.
+the BIOS holds RTS off. The right-click menu has Copy, Paste and Clear, in the emulator's console and the Real Board Console.
 
 ![The EDIT applet in the console](Images/ide-edit-applet.png)
 
