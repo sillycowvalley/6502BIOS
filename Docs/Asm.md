@@ -73,7 +73,9 @@ turn, `BIOSInterface.asm`, `BIOSInterface`, then both with the last part in lowe
 - Memory: the source's tokens, names and declarations share about 40K. A program the size of the
   benchmarks with the System units it uses (12 files) needs about 17K; CC or EDIT do not fit.
 - At most 32 files, 255 labels and 255 branches in a method, 128 methods and 128 strings or arrays.
-- `uses` paths are relative to the file, or start at `/`.
+- `uses` paths are relative to the file, or start at `/`. A unit found in neither place is
+  reported with both paths: `file not found: /usr/Interface/ZeroPage.asm or
+  /usr/include/interface/zeropage.asm`.
 
 `tests/Hopper6502.Bios.Tests/AsmTests.cs` runs asm on the emulated board for small programs (every
 statement, data, inline methods, long branches, switches, labels), the five benchmarks and the

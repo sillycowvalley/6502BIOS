@@ -132,6 +132,16 @@ public class AsmTests
     }
 
     [Fact]
+    public void AMissingUnitSaysWhereItLooked()
+    {
+        string program = Head + "uses \"../Lib/Missing\"\nHopper()\n{\n}\n}\n";
+        var m = Board(("miss.asm", program));
+        var (text, output) = Assemble(m, "/h/t/miss.asm");
+        Assert.Null(output);
+        Assert.Equal("file not found: /h/Lib/Missing.asm or /usr/include/lib/missing.asm\n", text);
+    }
+
+    [Fact]
     public void FindsUnitsInUsrInclude()
     {
         // the card as the IDE's Install /usr leaves it: lower-case names, the units in /usr/include
