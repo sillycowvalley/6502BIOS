@@ -61,7 +61,7 @@ program VM
         LDA #(256-2)
         STA ZP.ACCL
         STZ ZP.ACCH
-        Memory.Allocate();
+        Memory.AllocateRaw();          // written before it is read: no need to clear it
         LDA ZP.IDXL
         STA binNameL
         LDA ZP.IDXH
@@ -254,13 +254,13 @@ program VM
             
             ReadByte(); if (NC) { break; }
             CMP #'V'
-            if (NZ) { break; }
+            if (NZ) { CLC break; }
             ReadByte(); if (NC) { break; }
             CMP #'M'
-            if (NZ) { break; }
+            if (NZ) { CLC break; }
             ReadByte(); if (NC) { break; }
             CMP #'B'
-            if (NZ) { break; }
+            if (NZ) { CLC break; }
             ReadByte(); if (NC) { break; }
             STA functionCount
             ReadByte(); if (NC) { break; }
@@ -274,7 +274,10 @@ program VM
         {
             LDA #(msgBadBinary / 256) STA ZP.STRH LDA #(msgBadBinary % 256) STA ZP.STRL
             Print.String();
+            Print.NewLine();
+            CLC
         }
+        PHP                          // C: a good header
         
         // done with the file name
         LDA binNameL
@@ -287,6 +290,8 @@ program VM
             STA ZP.IDXH
             Memory.Free();
         }
+        PLP
+        if (NC) { return; }          // not a VM program: stop here
         
         // Allocate 2K (including the 2 byte size field = 0x800 - 2 = 0x7FE)
         // - 256 bytes for function table
@@ -319,7 +324,7 @@ program VM
         SBC #0
         STA ZP.ACCH
 
-        Memory.Allocate();
+        Memory.AllocateRaw();          // written before it is read: no need to clear it
         if (NC)
         {
             LDA #(msgOutOfMemory / 256) STA ZP.STRH LDA #(msgOutOfMemory % 256) STA ZP.STRL
@@ -337,7 +342,7 @@ program VM
         LDA #0xFE
         STA ZP.ACCL
         
-        Memory.Allocate();
+        Memory.AllocateRaw();          // written before it is read: no need to clear it
         if (NC)
         {
             LDA #(msgOutOfMemory / 256) STA ZP.STRH LDA #(msgOutOfMemory % 256) STA ZP.STRL

@@ -8,7 +8,7 @@
 | `0x0100`-`0x01FF` | 256 | 6502 hardware stack |
 | `0x0200`-`0x04FF` | 768 | Reserved (extended stack pages 1-3) |
 | `0x0500`-`0x05FF` | 256 | Serial input ring buffer |
-| `0x0600`-`0x06FF` | 256 | Reserved; `0x0600`-`0x063B` (v3: `0x0600`-`0x0632`) holds the file system's state (the save in progress, the current folder; v3 also the bank switch, flash transfers and XMODEM); `0x063C`-`0x0641` (v2) the last disk error (`Address.DiskError`); `0x06C0`-`0x06F1` (v2) FileLoad's read loop |
+| `0x0600`-`0x06FF` | 256 | Reserved; `0x0600`-`0x063B` (v3: `0x0600`-`0x0632`) holds the file system's state (the save in progress, the current folder; v3 also the bank switch, flash transfers and XMODEM); `0x063C`-`0x0641` (v2) the last disk error (`Address.DiskError`); `0x0680`-`0x06BF` (v2) the chained command line (`ChainBuffer`, [Shell.md](Shell.md#chained-commands)); `0x06C0`-`0x06F1` (v2) FileLoad's read loop |
 | `0x0700`-`0x07FF` | 256 | Workspace (below) |
 | `0x0800`-`0x0AFF` | 768 | File system buffers (always reserved, even without a disk) |
 | `0x0B00`-top of RAM | | User program, then heap |
@@ -86,7 +86,7 @@ while the window is moved must not be in `0xC000`-`0xDFFF`.
 | `0x20`-`0x21` | `JumpTable` | Hopper assembler `switch` jump tables | toolchain |
 | `0x22`-`0x23` | `BIOSDISPATCH` | System call vector | read only |
 | `0x24`-`0x27` | `TICK0`-`TICK3` | Millisecond counter | read only |
-| `0x28`-`0x29` | | 0x28: the BIOS's count of room in the UART's transmit FIFO; 0x29 unused | do not touch |
+| `0x28`-`0x29` | | 0x28: the BIOS's count of room in the UART's transmit FIFO; 0x29: `ChainAt`, the chained line (0 none) | do not touch |
 | `0x2A` | `ArgLength` | Bytes of `LineBuffer` holding the command line | do not touch |
 | `0x2B` | `RamTop` | First page above RAM (`0xE0`) | read only |
 | `0x2C`-`0x2F` | `S4`-`S7` | Shell scratch | do not touch |

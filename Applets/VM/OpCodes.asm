@@ -7,6 +7,9 @@ unit OpCodes
         Char,  // 2
         Word,  // 3
         Int,   // 4
+        CharByte,      // 5: a local, then a byte (WRITEBL)
+        CharChar,      // 6: two locals (ADDLL)
+        CharCharByte,  // 7: two locals, then a byte or a label (BLELR, BGTLF)
     }
     
     enum OpCode
@@ -113,13 +116,13 @@ unit OpCodes
         PUSHD    = 0x98,  // Push string address (byte offset)
         PUSHD2   = 0x9A,  // Push string address (word offset)
         STRC     = 0x9C,  // Pop index, pop string, push char
-        STRCMP   = 0x9E,  // Pop 2 strings, push -1/0/1
+        STRCMP   = 0x9E,  // Pop 2 strings, push 0xFF/0/1 (first < = > second)
         
         // Memory Operations (0xA0-0xA2)
         READB    = 0xA0,  // Pop address word, push byte
-        WRITEB   = 0xA2,  // Pop address word, pop byte
+        WRITEB   = 0xA2,  // Pop byte, pop address word, write the byte
         READW    = 0xA4,  // Pop address word, push word
-        WRITEW   = 0xA6,  // Pop address word, pop word
+        WRITEW   = 0xA6,  // Pop word, pop address word, write the word (LSB first)
         
         // Data Section Array Access (0xA8-0xAA)
         PUSHDAX  = 0xA8,  // Push Data section Address + indeX (word index on stack)
@@ -144,19 +147,54 @@ unit OpCodes
         PICKW    = 0xC8,  // Pick nth word from stack (takes byte immediate)
         
         PUSHBP   = 0xCA,  // push 8 bit BP
+        
+        // Locals as pointers and operands (0xCC-0xD4)
+        READBL   = 0xCC,  // Push the byte at the address in local[offset]
+        WRITEBL  = 0xCE,  // Write an immediate byte to the address in local[offset]
+        ADDLL    = 0xD0,  // local[dst] += local[src] (words)
+        BLELR    = 0xD2,  // Branch backward if local[a] <= local[b] (words, unsigned)
+        BGTLF    = 0xD4,  // Branch forward if local[a] > local[b] (words, unsigned)
     }
     
     const byte[] opCodes = {
+        // The most used first (counted over Samples and Tools): FindOpCode searches in this order
+        OpCode.SYSCALL,  Arguments.Byte, 7, 'S','Y','S','C','A','L','L',         // SYSCALL + byte
+        OpCode.POPZW,    Arguments.Byte, 5, 'P','O','P','Z','W',                 // POPZW + byte
+        OpCode.PUSHB,    Arguments.Byte, 5, 'P','U','S','H','B',                 // PUSHB + byte
+        OpCode.POPA,     Arguments.None, 4, 'P','O','P','A',                     // POPA
+        OpCode.PUSHLB,   Arguments.Char, 6, 'P','U','S','H','L','B',             // PUSHLB + char
+        OpCode.PUSHD,    Arguments.Byte, 5, 'P','U','S','H','D',                 // PUSHD + byte
+        OpCode.PUSHLW,   Arguments.Char, 6, 'P','U','S','H','L','W',             // PUSHLW + char
+        OpCode.PUSHW0,   Arguments.None, 6, 'P','U','S','H','W','0',             // PUSHW0
+        OpCode.PUSHB0,   Arguments.None, 6, 'P','U','S','H','B','0',             // PUSHB0
+        OpCode.PUSHZW,   Arguments.Byte, 6, 'P','U','S','H','Z','W',             // PUSHZW + byte
+        OpCode.POPZQ,    Arguments.Byte, 5, 'P','O','P','Z','Q',                 // POPZQ + byte
+        OpCode.POPLW,    Arguments.Char, 5, 'P','O','P','L','W',                 // POPLW + char
+        OpCode.PUSHW,    Arguments.Word, 5, 'P','U','S','H','W',                 // PUSHW + word
+        OpCode.POPLB,    Arguments.Char, 5, 'P','O','P','L','B',                 // POPLB + char
+        OpCode.BZF,      Arguments.Byte, 3, 'B','Z','F',                         // BZF + byte
+        OpCode.ADDW,     Arguments.None, 4, 'A','D','D','W',                     // ADDW
+        OpCode.SYSCALLX, Arguments.Byte, 8, 'S','Y','S','C','A','L','L','X',     // SYSCALLX + byte
+        OpCode.HALT,     Arguments.None, 4, 'H','A','L','T',                     // HALT
+        OpCode.BNZF,     Arguments.Byte, 4, 'B','N','Z','F',                     // BNZF + byte
+        OpCode.PUSHZQ,   Arguments.Byte, 6, 'P','U','S','H','Z','Q',             // PUSHZQ + byte
+        OpCode.LEAVE,    Arguments.None, 5, 'L','E','A','V','E',                 // LEAVE
+        OpCode.ENTER,    Arguments.Byte, 5, 'E','N','T','E','R',                 // ENTER + byte
+        OpCode.CALL,     Arguments.Byte, 4, 'C','A','L','L',                     // CALL + byte
+        OpCode.BRAR,     Arguments.Byte, 4, 'B','R','A','R',                     // BRAR + byte
+        OpCode.POPZB,    Arguments.Byte, 5, 'P','O','P','Z','B',                 // POPZB + byte
+        OpCode.DROPW,    Arguments.None, 5, 'D','R','O','P','W',                 // DROPW
+        OpCode.PUSHB1,   Arguments.None, 6, 'P','U','S','H','B','1',             // PUSHB1
+        OpCode.EQB,      Arguments.None, 3, 'E','Q','B',                         // EQB
+        OpCode.RET,      Arguments.None, 3, 'R','E','T',                         // RET
+        OpCode.INCLB,    Arguments.Char, 5, 'I','N','C','L','B',                 // INCLB + char
+        OpCode.INCLW,    Arguments.Char, 5, 'I','N','C','L','W',                 // INCLW + char
+        
+        // The rest
         // System Operations (0x00-0x02)
         OpCode.NOP,      Arguments.None, 3, 'N','O','P',                         // NOP
-        OpCode.HALT,     Arguments.None, 4, 'H','A','L','T',                     // HALT
         
         // Stack Operations - Immediates (0x04-0x12)
-        OpCode.PUSHB,    Arguments.Byte, 5, 'P','U','S','H','B',                 // PUSHB + byte
-        OpCode.PUSHB0,   Arguments.None, 6, 'P','U','S','H','B','0',             // PUSHB0
-        OpCode.PUSHB1,   Arguments.None, 6, 'P','U','S','H','B','1',             // PUSHB1
-        OpCode.PUSHW,    Arguments.Word, 5, 'P','U','S','H','W',                 // PUSHW + word
-        OpCode.PUSHW0,   Arguments.None, 6, 'P','U','S','H','W','0',             // PUSHW0
         OpCode.PUSHW1,   Arguments.None, 6, 'P','U','S','H','W','1',             // PUSHW1
         OpCode.PUSHA,    Arguments.None, 5, 'P','U','S','H','A',                 // PUSHA
         OpCode.PUSHC,    Arguments.None, 5, 'P','U','S','H','C',                 // PUSHC
@@ -167,7 +205,6 @@ unit OpCodes
         OpCode.DUPB,     Arguments.None, 4, 'D','U','P','B',                     // DUPB
         OpCode.DUPW,     Arguments.None, 4, 'D','U','P','W',                     // DUPW
         OpCode.DROPB,    Arguments.None, 5, 'D','R','O','P','B',                 // DROPB
-        OpCode.DROPW,    Arguments.None, 5, 'D','R','O','P','W',                 // DROPW
         OpCode.SWAPB,    Arguments.None, 5, 'S','W','A','P','B',                 // SWAPB
         OpCode.SWAPW,    Arguments.None, 5, 'S','W','A','P','W',                 // SWAPW
         
@@ -175,15 +212,11 @@ unit OpCodes
         OpCode.ADDB,     Arguments.None, 4, 'A','D','D','B',                     // ADDB
         OpCode.SUBB,     Arguments.None, 4, 'S','U','B','B',                     // SUBB
         OpCode.NEGB,     Arguments.None, 4, 'N','E','G','B',                     // NEGB
-        OpCode.ADDW,     Arguments.None, 4, 'A','D','D','W',                     // ADDW
         OpCode.SUBW,     Arguments.None, 4, 'S','U','B','W',                     // SUBW
         OpCode.NEGW,     Arguments.None, 4, 'N','E','G','W',                     // NEGW
-        OpCode.INCLB,    Arguments.Char, 5, 'I','N','C','L','B',                 // INCLB + char
-        OpCode.INCLW,    Arguments.Char, 5, 'I','N','C','L','W',                 // INCLW + char
         OpCode.ADDLW,    Arguments.Char, 5, 'A','D','D','L','W',                 // ADDLW + char
         
         // Comparison Operations (0x34-0x42)
-        OpCode.EQB,      Arguments.None, 3, 'E','Q','B',                         // EQB
         OpCode.NEB,      Arguments.None, 3, 'N','E','B',                         // NEB
         OpCode.LTB,      Arguments.None, 3, 'L','T','B',                         // LTB
         OpCode.LEB,      Arguments.None, 3, 'L','E','B',                         // LEB
@@ -203,20 +236,10 @@ unit OpCodes
         
         // Zero Page Operations (0x54-0x62)
         OpCode.PUSHZB,   Arguments.Byte, 6, 'P','U','S','H','Z','B',             // PUSHZB + byte
-        OpCode.PUSHZW,   Arguments.Byte, 6, 'P','U','S','H','Z','W',             // PUSHZW + byte
-        OpCode.PUSHZQ,   Arguments.Byte, 6, 'P','U','S','H','Z','Q',             // PUSHZQ + byte
-        OpCode.POPZB,    Arguments.Byte, 5, 'P','O','P','Z','B',                 // POPZB + byte
-        OpCode.POPZW,    Arguments.Byte, 5, 'P','O','P','Z','W',                 // POPZW + byte
-        OpCode.POPZQ,    Arguments.Byte, 5, 'P','O','P','Z','Q',                 // POPZQ + byte
-        OpCode.POPA,     Arguments.None, 4, 'P','O','P','A',                     // POPA
         OpCode.POPY,     Arguments.None, 4, 'P','O','P','Y',                     // POPY
         
         // Local Operations (0x64-0x6E)
-        OpCode.PUSHLB,   Arguments.Char, 6, 'P','U','S','H','L','B',             // PUSHLB + char
-        OpCode.PUSHLW,   Arguments.Char, 6, 'P','U','S','H','L','W',             // PUSHLW + char
         OpCode.PUSHLQ,   Arguments.Char, 6, 'P','U','S','H','L','Q',             // PUSHLQ + char
-        OpCode.POPLB,    Arguments.Char, 5, 'P','O','P','L','B',                 // POPLB + char
-        OpCode.POPLW,    Arguments.Char, 5, 'P','O','P','L','W',                 // POPLW + char
         OpCode.POPLQ,    Arguments.Char, 5, 'P','O','P','L','Q',                 // POPLQ + char
         
         // Global Operations (0x70-0x76)
@@ -227,25 +250,15 @@ unit OpCodes
         
         // Control Flow (0x7C-0x8A)
         OpCode.BRAF,     Arguments.Byte, 4, 'B','R','A','F',                     // BRAF + byte
-        OpCode.BRAR,     Arguments.Byte, 4, 'B','R','A','R',                     // BRAR + byte
-        OpCode.BZF,      Arguments.Byte, 3, 'B','Z','F',                         // BZF + byte
         OpCode.BZR,      Arguments.Byte, 3, 'B','Z','R',                         // BZR + byte
-        OpCode.BNZF,     Arguments.Byte, 4, 'B','N','Z','F',                     // BNZF + byte
         OpCode.BNZR,     Arguments.Byte, 4, 'B','N','Z','R',                     // BNZR + byte
         OpCode.BLEWR,    Arguments.Byte, 5, 'B','L','E','W','R',                 // BLEWR + byte
         OpCode.BGTWF,    Arguments.Byte, 5, 'B','G','T','W','F',                 // BGTWF + byte
-        OpCode.CALL,     Arguments.Byte, 4, 'C','A','L','L',                     // CALL + byte
-        OpCode.RET,      Arguments.None, 3, 'R','E','T',                         // RET
         
         // System Calls & Stack Frame (0x8C-0x94)
-        OpCode.SYSCALL,  Arguments.Byte, 7, 'S','Y','S','C','A','L','L',         // SYSCALL + byte
-        OpCode.SYSCALLX, Arguments.Byte, 8, 'S','Y','S','C','A','L','L','X',     // SYSCALLX + byte
-        OpCode.ENTER,    Arguments.Byte, 5, 'E','N','T','E','R',                 // ENTER + byte
-        OpCode.LEAVE,    Arguments.None, 5, 'L','E','A','V','E',                 // LEAVE
         OpCode.DUMP,     Arguments.None, 4, 'D','U','M','P',                     // DUMP
         
         // String/Data Operations (0x98-0x9E)
-        OpCode.PUSHD,    Arguments.Byte, 5, 'P','U','S','H','D',                 // PUSHD + byte
         OpCode.PUSHD2,   Arguments.Word, 6, 'P','U','S','H','D','2',             // PUSHD2 + word
         OpCode.STRC,     Arguments.None, 4, 'S','T','R','C',                     // STRC
         OpCode.STRCMP,   Arguments.None, 6, 'S','T','R','C','M','P',             // STRCMP
@@ -278,25 +291,43 @@ unit OpCodes
         OpCode.ROTB,     Arguments.None, 4, 'R','O','T','B',                     // ROTB
         OpCode.PICKW,    Arguments.Byte, 5, 'P','I','C','K','W',                 // PICKW + byte
         
+        // Locals as pointers and operands (0xCC-0xD4)
+        OpCode.READBL,   Arguments.Char,         6, 'R','E','A','D','B','L',     // READBL + char
+        OpCode.WRITEBL,  Arguments.CharByte,     7, 'W','R','I','T','E','B','L', // WRITEBL + char + byte
+        OpCode.ADDLL,    Arguments.CharChar,     5, 'A','D','D','L','L',         // ADDLL + char + char
+        OpCode.BLELR,    Arguments.CharCharByte, 5, 'B','L','E','L','R',         // BLELR + char + char + byte
+        OpCode.BGTLF,    Arguments.CharCharByte, 5, 'B','G','T','L','F',         // BGTLF + char + char + byte
+        
         // End marker
         0xFF
     };
     
-    // Input: STR points to opcode name to find
+    // Input: STR points to the opcode name to find, A = its length
     // Output:
     //   C if found, NC if not
     //   OpCode in A
     //   Arguments in Y
+    // Uses ACC, IDX, IDY. An entry's name starts at offset 3, so with IDY = STR - 3 one index Y
+    // walks both names.
     FindOpCode()
     {
+        STA ZP.ACCL          // the length
+        CLC
+        ADC #3
+        STA ZP.ACCH          // Y at the end of the name
+        SEC
+        LDA ZP.STRL
+        SBC #3
+        STA ZP.IDYL
+        LDA ZP.STRH
+        SBC #0
+        STA ZP.IDYH
+        
         // Point IDX to start of opcode table
         LDA #(opCodes % 256)
         STA ZP.IDXL
         LDA #(opCodes / 256)
         STA ZP.IDXH
-        
-        String.Length();
-        STA ZP.ACCL
         
         loop
         {
@@ -309,63 +340,38 @@ unit OpCodes
                 break;
             }
             
-            // Get name length from table
             LDY #2
             LDA [ZP.IDX], Y  // Name length
-            
-            // Compare with tokenLength
             CMP ZP.ACCL
-            if (Z)  // Lengths match, compare strings
+            if (Z)  // Lengths match, compare the names
             {
-                TAX  // X = length
-
-                // Start of name in table                
-                CLC
-                LDA ZP.IDXL
-                ADC #3
-                STA ZP.IDYL
-                LDA ZP.IDXH
-                ADC #0
-                STA ZP.IDYH
-                
-                LDY #0 // offset in STR
+                INY
                 loop
                 {
-                    LDA [ZP.IDY]
-                    CMP [ZP.STR], Y
-                    if (NZ) { CLC break; }  // Mismatch
-                    
-                    DEX
-                    if (Z)  // Matched all characters
-                    {
-                        // Found it!
-                        LDA [ZP.IDX]      // Get opcode
-                        PHA
-                        INY
-                        LDY #1
-                        LDA [ZP.IDX], Y  // Get argument type
-                        TAY
-                        PLA
-                        
-                        SEC
-                        break;
-                    }
-                    IncIDY();
-                    INY  // Next char in table
-                } // loop
-                
-                if (C) { break; }  // Found
+                    LDA [ZP.IDX], Y
+                    CMP [ZP.IDY], Y
+                    if (NZ) { break; }  // Mismatch
+                    INY
+                    CPY ZP.ACCH
+                    if (Z) { break; }   // Matched all characters
+                }
+                if (Z)
+                {
+                    LDY #1
+                    LDA [ZP.IDX], Y  // Arguments
+                    TAY
+                    LDA [ZP.IDX]     // OpCode
+                    SEC
+                    break;
+                }
+                LDY #2
+                LDA [ZP.IDX], Y  // Name length again
             }
             
-            // Skip to next entry: add 3 + name_length to IDX
-            LDY #2
-            LDA [ZP.IDX], Y  // Name length
-            CLC
-            ADC #3  // Header size
-            
-            // Add to IDX
-            CLC
-            ADC ZP.IDXL
+            // Skip to the next entry: IDX += 3 + name length
+            SEC
+            ADC #2
+            ADC ZP.IDXL          // C is clear: the length is small
             STA ZP.IDXL
             if (C)
             {

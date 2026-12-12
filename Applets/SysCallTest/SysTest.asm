@@ -1359,7 +1359,7 @@ program SysTest
     {
         STZ errors
         STZ ZP.LastError
-        LDX #0x84                   // the first ID after every board's calls (v2: MemAllocateRaw is 0x82)
+        LDX #0x86                   // the first ID after every board's calls (v2: Chain is 0x84)
         callX();
         if (C) { LDA #100 bad(); }
         LDA ZP.LastError

@@ -30,6 +30,7 @@ public class BenchmarkTests
         m.Disk.Write("bin/ls", Builds.Applet("Commands/ls.asm").Image, true);
         m.Disk.Write("hello.c", Sample("C/Samples/hello.c"), false);
         m.Disk.Write("vhello.vma", Sample("VM/Samples/Hello.vma"), false);
+        m.Disk.Write("vsieve.vma", Sample("VM/Samples/Sieve.vma"), false);
         m.Disk.Write("text.txt", Encoding.ASCII.GetBytes(string.Concat(Enumerable.Range(0, 200).Select(i => $"line {i}\n"))), false);
         m.Boot();
         return m;
@@ -62,6 +63,7 @@ public class BenchmarkTests
         Report("cc hello (compile hello.c)", Measure(m, "cc hello"), Recorded.CcHello);
         Report("hello (compiled hello.c)", Measure(m, "hello"), Recorded.RunHello);
         Report("vasm vhello", Measure(m, "vasm vhello"), Recorded.Vasm);
+        Report("vasm vsieve (Sieve.vma, 172 lines)", Measure(m, "vasm vsieve"), Recorded.VasmSieve);
         Report("vhello (a VM program) through vm", Measure(m, "vhello"), Recorded.Vm);
         Report("SYSTEST MATH (Long maths)", Measure(m, "systest MATH"), Recorded.Math);
         Report("SYSTEST HEAP (heap stress)", Measure(m, "systest HEAP"), Recorded.Heap);
@@ -117,8 +119,9 @@ public class BenchmarkTests
         public const long Save32 = 873_501;
         public const long CcHello = 590_607;
         public const long RunHello = 30_942;
-        public const long Vasm = 409_764;
-        public const long Vm = 144_970;
+        public const long Vasm = 397_919;
+        public const long VasmSieve = 1_107_551;
+        public const long Vm = 139_450;
         public const long Math = 1_400_947;
         public const long Heap = 42_343_642;
         public const long EditOpen = 1_315_911;

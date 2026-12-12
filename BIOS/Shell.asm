@@ -62,13 +62,33 @@ unit Shell
         Print.AY();
     }
 
-    // Reads a command line into LineBuffer (words separated by one null).
+    // Out: A = the next character typed, or of the chained line (Args.Chain) while one is
+    // pending: its characters, then Enter. A break drops the chained line (WaitForChar then
+    // returns the Ctrl-C, which abandons the line).
+    nextChar()
+    {
+        if (BBS0, ZP.FLAGS) { STZ Slots.ChainAt }   // Flag.Break (the ISR also drops it)
+        LDY Slots.ChainAt
+        if (NZ)
+        {
+            INC Slots.ChainAt
+            LDA Buffers.ChainBuffer - 1, Y
+            if (NZ) { return; }
+            STZ Slots.ChainAt
+            LDA #0x0D
+            return;
+        }
+        Serial.WaitForChar();
+    }
+
+    // Reads a command line into LineBuffer (words separated by one null), from the console or
+    // the chained line, echoing it.
     readLine()
     {
         LDX #0
         loop
         {
-            Serial.WaitForChar();
+            nextChar();
             switch (A)
             {
                 case 0x0D:
@@ -99,7 +119,7 @@ unit Shell
                 case 0x1B:
                 {
                     // escape sequence (arrow keys ...): ESC [ ... final, or ESC O final
-                    Serial.WaitForChar();
+                    nextChar();
                     CMP #'['
                     if (Z)
                     {
@@ -156,7 +176,7 @@ unit Shell
     {
         loop
         {
-            Serial.WaitForChar();
+            nextChar();
             CMP #0x40
             if (C) { break; }
         }
