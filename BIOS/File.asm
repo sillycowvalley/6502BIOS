@@ -357,6 +357,8 @@ unit File
         if (NC) { return; }
         STZ pendingL
         STZ pendingH
+        evict();                        // the freed chain in the table first, then the header
+        if (NC) { return; }
         writeHeader();
     }
 
@@ -414,21 +416,54 @@ unit File
         STZ CompactFlash.lbaH
     }
 
-    // Writes the RAM copy of the header to sector 0.
+    // Writes sector 0 straight from the RAM copy of the header: the signature, the header
+    // bytes, then zeros (all the sector holds). SectorBuffer is not used, so a table sector
+    // waiting there stays there; a copy of sector 0 in it is dropped.
     writeHeader()
     {
         setLba0();
-        bufferSector();
+        LDA bufferTagL
+        ORA bufferTagH
+        if (Z) { STZ bufferState }
+        LDA # CompactFlash.cmdWrite
+        CompactFlash.command();
         if (NC) { return; }
-        LDX #(headerSize - 1)
+        LDX #0
+        loop
+        {
+            LDA signature, X
+            STA ZP.CFDATA
+            INX
+            CPX #3
+            if (Z) { break; }
+        }
+        LDX #0
         loop
         {
             LDA header, X
-            STA Buffers.SectorBuffer + 3, X
-            DEX
-            if (MI) { break; }
+            STA ZP.CFDATA
+            INX
+            CPX # headerSize
+            if (Z) { break; }
         }
-        writeBuffer();
+        LDY #(256 - 3 - headerSize)
+        loop
+        {
+            STZ ZP.CFDATA
+            DEY
+            if (Z) { break; }
+        }
+        LDY #64
+        loop
+        {
+            STZ ZP.CFDATA
+            STZ ZP.CFDATA
+            STZ ZP.CFDATA
+            STZ ZP.CFDATA
+            DEY
+            if (Z) { break; }
+        }
+        CompactFlash.wait();
     }
 
     // Writes SectorBuffer to sector lbaL/lbaH.
@@ -2106,16 +2141,6 @@ unit File
         STZ pendingH
         STZ dirEndL
         STZ dirEndH
-        LDX #2
-        loop
-        {
-            LDA signature, X
-            STA Buffers.SectorBuffer, X
-            DEX
-            if (MI) { break; }
-        }
-        setLba0();
-        tag();                          // SectorBuffer is sector 0: the zeros and the signature
         writeHeader();
         if (NC) { return; }
         SMB3 ZP.FLAGS                   // Flag.Formatted
