@@ -10,7 +10,7 @@ if it stops fitting.
 
 | Board | Symbols | Disk | Console | Image | Free below the vectors |
 |-------|---------|------|---------|------:|------:|
-| **v2** | `CPU_14MHZ` (or `CPU_8MHZ` at bring-up), `W65C22_VIA`, `UART_16C550` | CompactFlash, with folders | TL16C550C, 115200 baud, RTS/CTS | 7,406 bytes | 780 bytes |
+| **v2** | `CPU_14MHZ` (or `CPU_8MHZ` at bring-up), `W65C22_VIA`, `UART_16C550` | CompactFlash, with folders | TL16C550C, 115200 baud, RTS/CTS | 7,404 bytes | 782 bytes |
 
 The v3 board ([Board3V3.md](Research/Board3V3.md)) has its
 own copy of the BIOS in `BIOS/V3/`, with its own copy of `Interface/`, kept as it is until the v3
@@ -31,12 +31,12 @@ What the ROM holds (bytes, code and data):
 | `Heap` | 746 |
 | `CFile` | 496 |
 | `Messages` | 421 |
-| `CompactFlash` (with FileLoad's read loop, copied to RAM) | 374 |
+| `CompactFlash` (with its read loop, copied to RAM) | 372 |
 | `Shell` (its own methods and data) | 228 |
 | `SysCalls` | 160 |
 | `Time`, `GPIO`, `Serial`, `Hex`, `Print`, `Args` | 604 |
 | `Long` (LongPrint, its divide by a byte, CFile's 16 x 16 multiply) | 112 |
-| **Total** | **7,406** |
+| **Total** | **7,404** |
 
 ## Source
 
@@ -264,20 +264,20 @@ repeatable) from a command's Enter to the next prompt, and fails if a figure gro
 
 | Work | Cycles | Time |
 |------|-------:|-----:|
-| `ls -l /bin` (6 files) | 210,208 | 15.0 ms |
-| Load `/bin/cc` (17.8 KB) | 376,029 | 26.9 ms |
-| Save 32 x 256 bytes (`systest FILL`) | 912,595 | 65.2 ms |
-| `cc hello` (compile `hello.c`, then `asm` it) | 2,648,270 | 189.2 ms |
-| Run the compiled `hello` | 30,942 | 2.2 ms |
-| `vasm vhello` | 317,254 | 22.7 ms |
-| `vasm vsieve` (Sieve.vma, 172 lines) | 1,028,833 | 73.5 ms |
-| `vhello` (a VM program) through `vm` | 149,541 | 10.7 ms |
-| `systest MATH` (Long maths) | 1,427,485 | 102.0 ms |
-| `systest HEAP` (heap stress) | 42,343,642 | 3,025 ms |
-| `systest CFILE` (fputc, fwrite, fgetc, fread) | 510,976 | 36.5 ms |
-| `edit`: open a 1.6 KB file | 1,315,911 | 94.0 ms |
-| `edit`: `^K D` save and exit (255 ms of it is EDIT's pause showing the key) | 3,925,963 | 280.4 ms |
-| `hex` upload of SYSTEST (15,280 characters) | 19,358,780 | 1,383 ms |
+| `ls -l /bin` (6 files) | 209,784 | 15.0 ms |
+| Load `/bin/cc` (17.2 KB) | 412,288 | 29.4 ms |
+| Save 32 x 256 bytes (`systest FILL`) | 900,914 | 64.4 ms |
+| `cc hello` (compile `hello.c`, then `asm` it) | 2,603,800 | 186.0 ms |
+| Run the compiled `hello` | 54,409 | 3.9 ms |
+| `vasm vhello` | 320,615 | 22.9 ms |
+| `vasm vsieve` (Sieve.vma, 172 lines) | 1,019,933 | 72.9 ms |
+| `vhello` (a VM program) through `vm` | 140,428 | 10.0 ms |
+| `systest MATH` (Long maths) | 1,427,237 | 101.9 ms |
+| `systest HEAP` (heap stress) | 42,352,862 | 3,025 ms |
+| `systest CFILE` (fputc, fwrite, fgetc, fread) | 501,872 | 35.8 ms |
+| `edit`: open a 1.6 KB file | 1,301,215 | 92.9 ms |
+| `edit`: `^K D` save and exit (255 ms of it is EDIT's pause showing the key) | 3,910,051 | 279.3 ms |
+| `hex` upload of SYSTEST (15,242 characters) | 19,310,527 | 1,379 ms |
 
 Lookups read the directory only up to its end (the highest entry ever used), not all 64 sectors,
 so a card with few files is quick to search. Programs typed without a `/` are looked for in the
@@ -286,9 +286,10 @@ Where the time goes, and what keeps it down:
 
 - **The card.** Before a command the BIOS waits until the card is ready (not busy), and after it
   until the card asks for the data (a card may be late to show it is busy). Every access to its
-  data register has 7 wait states. Reads and writes move four
-  bytes a loop; FileLoad moves whole pages through a loop in RAM whose stores are patched per
-  page (about 17 cycles a byte). Every transfer ends within the system call that starts it (the
+  data register has 7 wait states. Reads go through a loop in RAM whose eight stores are patched
+  for the page (not again when the page is the one before, as FileNextStream's always is): about
+  16 cycles a byte. Writes move four bytes a loop; the half of a sector FileNextStream does not
+  want is read and dropped eight bytes a loop. Every transfer ends within the system call that starts it (the
   real card corrupts a write held open between calls: it took the first byte of the second half
   twice); a save's first half waits in SectorBuffer. The header is written straight from RAM,
   and FileLoad reads the chain through

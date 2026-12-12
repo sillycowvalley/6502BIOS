@@ -250,34 +250,24 @@ unit CompactFlash
         readBoth();
     }
 
-    // 256 bytes from the card to [buffer] (four a loop: the card's wait states make each
-    // read slow, so the loop's own cost is kept small)
+    // 256 bytes from the card to [buffer]: fastPage's loop in RAM
     readPage()
     {
-        LDY #0
-        loop
-        {
-            LDA ZP.CFDATA
-            STA [buffer], Y
-            INY
-            LDA ZP.CFDATA
-            STA [buffer], Y
-            INY
-            LDA ZP.CFDATA
-            STA [buffer], Y
-            INY
-            LDA ZP.CFDATA
-            STA [buffer], Y
-            INY
-            if (Z) { break; }
-        }
+        fastPage();
     }
 
     // 256 bytes from the card to bufferL/bufferH, through the loop in RAM: patches its eight
-    // stores with buffer + 0 ... buffer + 7, then runs it.
+    // stores with buffer + 0 ... buffer + 7 (unless they already point there), then runs it.
     fastPage()
     {
         LDA bufferL
+        CMP fastLoop + 6
+        if (Z)
+        {
+            LDY bufferH
+            CPY fastLoop + 7
+            if (Z) { JMP fastLoop }     // the same page as last time
+        }
         LDY bufferH
         LDX #0
         loop
@@ -323,9 +313,13 @@ unit CompactFlash
                 if (Z) { return; }
             }
         }
-        LDX #64                         // 256 bytes read and dropped
+        LDX #32                         // 256 bytes read and dropped, eight a loop
         loop
         {
+            LDA ZP.CFDATA
+            LDA ZP.CFDATA
+            LDA ZP.CFDATA
+            LDA ZP.CFDATA
             LDA ZP.CFDATA
             LDA ZP.CFDATA
             LDA ZP.CFDATA
