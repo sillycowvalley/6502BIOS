@@ -98,6 +98,35 @@ public class HexTests
         Assert.True(m.Sbc.Uart.Rts);
     }
 
+    /// <summary>
+    /// receive (Install /usr's way of copying a file) takes the largest file Install /usr sends,
+    /// Applets/System/Float.asm (about 60,000 hex characters), with the flow control pausing the
+    /// sender while each page is written.
+    /// </summary>
+    [Fact]
+    public void ReceiveTakesTheLargestUsrFile()
+    {
+        var m = new BiosMachine(boot: false);
+        m.Disk.Write("bin/receive", Builds.Applet("Tools/receive.asm").Image, true);
+        m.Boot();
+        byte[] data = File.ReadAllBytes(TestPaths.Repo(Path.Combine("Applets", "System", "Float.asm")));
+        var hex = new StringBuilder();
+        for (int i = 0; i < data.Length; i++)
+        {
+            hex.Append(data[i].ToString("X2"));
+            if (i % 32 == 31) hex.Append('\r');
+        }
+        hex.Append('.');
+        m.Mark();
+        m.Type("receive float.asm\r");
+        m.WaitFor("ready\n");
+        m.Mark();
+        m.Type(hex.ToString());
+        Assert.Equal($"saved 0x{data.Length:X4} bytes\n/ $ ", m.WaitFor("$ ", 4_000_000_000));
+        Assert.Equal(data, m.Disk.Read("float.asm"));
+        m.Disk.Check();
+    }
+
     [Fact]
     public void HexNeedsAName()
     {
