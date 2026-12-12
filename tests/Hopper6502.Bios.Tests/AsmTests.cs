@@ -1,0 +1,213 @@
+using System.Text;
+using Hopper6502.Asm;
+using Xunit.Abstractions;
+
+namespace Hopper6502.Bios.Tests;
+
+/// <summary>
+/// The board's own assembler (Applets/Asm, /bin/asm) on the emulated v2 board: it assembles
+/// programs from the card, and each program it writes must be byte for byte what the IDE's
+/// assembler makes without its optimiser (AssemblerOptions.Optimise = false).
+/// </summary>
+public class AsmTests
+{
+    private readonly ITestOutputHelper log;
+
+    public AsmTests(ITestOutputHelper log) { this.log = log; }
+
+    /// <summary>A board with /bin/asm and the repository's sources under /h (Applets/System, Interface, Benchmarks).</summary>
+    private static BiosMachine Board(params (string path, string text)[] extra)
+    {
+        var m = new BiosMachine(boot: false);
+        m.Disk.Write("bin/asm", Builds.Applet("Asm/asm.asm").Image, true);
+        m.Disk.MakeFolder("h");
+        m.Disk.MakeFolder("h/Applets");
+        Tree(m.Disk, "Applets/System", "h/Applets/System");
+        Tree(m.Disk, "Applets/Commands", "h/Applets/Commands");
+        Tree(m.Disk, "Interface", "h/Interface");
+        Tree(m.Disk, "Benchmarks", "h/Benchmarks");
+        m.Disk.MakeFolder("h/t");
+        foreach (var (path, text) in extra) m.Disk.Write("h/t/" + path, Encoding.ASCII.GetBytes(text.Replace("\r\n", "\n")), false);
+        m.Boot();
+        return m;
+    }
+
+    /// <summary>Copies a repository folder's .asm files onto the card (a name over 15 characters loses its ".asm").</summary>
+    private static void Tree(CfDisk disk, string repoFolder, string diskFolder)
+    {
+        disk.MakeFolder(diskFolder);
+        foreach (string file in Directory.GetFiles(TestPaths.Repo(repoFolder), "*.asm").OrderBy(f => f, StringComparer.Ordinal))
+        {
+            string name = Path.GetFileName(file);
+            if (name.Length > 15) name = Path.GetFileNameWithoutExtension(file);
+            if (name.Length > 15) continue;
+            disk.Write(diskFolder + "/" + name, File.ReadAllBytes(file), false);
+        }
+    }
+
+    /// <summary>Runs asm on the board and returns what it printed and the program it wrote (null if none).</summary>
+    private (string text, byte[]? program) Assemble(BiosMachine m, string source, string output = "out")
+    {
+        long start = m.Cycles;
+        string text = m.Command($"asm {source} /{output}", 4_000_000_000).Replace("\r", "");
+        log.WriteLine(text);
+        log.WriteLine($"asm {source}: {m.Cycles - start:N0} cycles ({(m.Cycles - start) / 14_000_000.0:F2} s at 14 MHz)");
+        var file = m.Disk.AllFiles().FirstOrDefault(f => f.Path == "/" + output);
+        return (text, file == null ? null : m.Disk.Read(output));
+    }
+
+    private static string Hex(byte[] bytes) => string.Join(" ", bytes.Select(b => b.ToString("X2")));
+
+    /// <summary>The IDE's plain build of a program held in memory.</summary>
+    private static byte[] PlainOf(string program)
+    {
+        string path = Path.Combine(Path.GetTempPath(), "AsmTests", "Main.asm");
+        var result = Assembler.Assemble(path, new AssemblerOptions
+        {
+            ReadFile = p => p == path ? program : null,
+            Optimise = false,
+        });
+        Assert.True(result.Success, string.Join("\n", result.Messages));
+        return result.Image;
+    }
+
+    private const string Head = "program T\n{\n#define CPU_65C02S\n#define HOPPER_BIOS_APPLET\n";
+
+    [Theory]
+    [InlineData("LDA #1")]
+    [InlineData("LDA #1 STA 0x60 LDX 0x61 INX\nSTX 0x1234")]
+    [InlineData("if (Z) { INX } else { DEX }")]
+    [InlineData("loop { DEX if (Z) { break; } INY }")]
+    [InlineData("if (C) { INX } else if (NC) { DEX } else { INY }")]
+    [InlineData("if (BBS7, 0x12) { INX } LDA [0x60], Y STA [0x62] JMP [0x0300] LDA 0x60, X")]
+    [InlineData("ASL A LSR ROL 0x60 INC A DEC")]
+    [InlineData("BNE -5 BEQ +3 BBR0 0x12, +2")]
+    public void SmallPrograms(string body)
+    {
+        string program = Head + "Hopper()\n{\n" + body + "\n}\n}\n";
+        var m = Board(("small.asm", program));
+        var (text, output) = Assemble(m, "/h/t/small.asm");
+        Assert.True(output != null, text);
+        Assert.Equal(Hex(PlainOf(program)), Hex(output!));
+    }
+
+    [Fact]
+    public void ConstantsStringsMethodsAndData()
+    {
+        string program = Head +
+            "const byte zp = 0x60;\nconst uint buffer = 0x0700 + 16 * 2;\nconst string msg = \"hi\" + \"!\\n\";\n" +
+            "const byte[] table = { 1, 2, zp, 'A', \"xy\" };\nconst uint[] words = { buffer, msg, 0x1234 };\n" +
+            "enum Colour { Red, Green = 5, Blue }\nflags Bits { One = 0x01, Two = 0x02 }\n" +
+            "Hopper()\n{\nLDA #(msg % 256) STA zp LDA #(msg / 256) STA zp+1\nLDA table, X LDY words+2, X\n" +
+            "LDA # Colour.Blue ORA #(Bits.One | Bits.Two) STA buffer\nhelper(); other(); helper();\n}\n" +
+            "other() { LDA #(1 << 4) LDX # (0x100 >> 4) - 1 }\nhelper() { two(); }\ntwo() inline { INX INX }\n}\n";
+        var m = Board(("data.asm", program));
+        var (text, output) = Assemble(m, "/h/t/data.asm");
+        Assert.True(output != null, text);
+        Assert.Equal(Hex(PlainOf(program)), Hex(output!));
+    }
+
+    [Fact]
+    public void LongBranchesGrow()
+    {
+        string filler = string.Concat(Enumerable.Repeat("STA 0x1234\n", 50));   // 150 bytes
+        string program = Head + "Hopper()\n{\nloop\n{\nif (Z) { " + filler + " }\nDEX\nif (Z) { break; }\n" + filler + "}\n}\n}\n";
+        var m = Board(("long.asm", program));
+        var (text, output) = Assemble(m, "/h/t/long.asm");
+        Assert.True(output != null, text);
+        Assert.Equal(Hex(PlainOf(program)), Hex(output!));
+    }
+
+    [Fact]
+    public void SwitchesAndLabels()
+    {
+        string program = Head +
+            "Hopper()\n{\nswitch (A)\n{\ncase 1:\ncase 2: { INX }\ncase 'x': { DEX }\ndefault: { INY }\n}\n" +
+            "switch (X) { case 0: { a(); } case 1: { a(); } }\n" +
+            "again:\nDEX\nBNE again\nBRA done\nJMP again\ndone:\nNOP\n}\na() { INX }\n}\n";
+        var m = Board(("sw.asm", program));
+        var (text, output) = Assemble(m, "/h/t/sw.asm");
+        Assert.True(output != null, text);
+        Assert.Equal(Hex(PlainOf(program)), Hex(output!));
+    }
+
+    [Fact]
+    public void FindsUnitsInUsrInclude()
+    {
+        // the card as the IDE's Install /usr leaves it: lower-case names, the units in /usr/include
+        var m = new BiosMachine(boot: false);
+        m.Disk.Write("bin/asm", Builds.Applet("Asm/asm.asm").Image, true);
+        foreach (string folder in new[] { "usr", "usr/src", "usr/src/asm", "usr/include", "usr/include/system", "usr/include/interface" })
+            m.Disk.MakeFolder(folder);
+        void Lower(string repoFolder, string diskFolder)
+        {
+            foreach (string file in Directory.GetFiles(TestPaths.Repo(repoFolder), "*.asm"))
+            {
+                string name = Path.GetFileName(file).ToLowerInvariant();
+                if (name.Length > 15) name = name[..^4];
+                if (name.Length > 15) continue;
+                m.Disk.Write(diskFolder + "/" + name, File.ReadAllBytes(file), false);
+            }
+        }
+        Lower("Applets/System", "usr/include/system");
+        Lower("Interface", "usr/include/interface");
+        Lower("Benchmarks", "usr/src/asm");
+        m.Boot();
+        m.Command("cd /usr/src/asm");
+        var (text, _) = Assemble(m, "sieve.asm", "sieve");
+        Assert.Contains("436 bytes", text);
+        Assert.Equal(Hex(Builds.Plain("Benchmarks/Sieve.asm").Image), Hex(m.Disk.Read("sieve")));
+        Assert.Contains("1899 primes", m.Command("/sieve", 20_000_000_000));
+    }
+
+    [Theory]
+    [InlineData("cat")]
+    [InlineData("cp")]
+    [InlineData("df")]
+    [InlineData("hd")]
+    [InlineData("ls")]
+    [InlineData("mkdir")]
+    [InlineData("mv")]
+    [InlineData("pwd")]
+    [InlineData("rm")]
+    [InlineData("rmdir")]
+    public void Commands(string name)
+    {
+        var m = Board();
+        var (text, output) = Assemble(m, $"/h/Applets/Commands/{name}.asm", "prog");
+        Assert.True(output != null, text);
+        Assert.Equal(Hex(Builds.Plain($"Applets/Commands/{name}.asm").Image), Hex(output!));
+    }
+
+    [Fact]
+    public void UsesAUnit()
+    {
+        string program = Head + "uses \"u\"\nHopper()\n{\nU.Foo(); LDA # U.K\n}\n}\n";
+        string unit = "unit U\n{\nconst byte K = 7;\nFoo() { INX }\n}\n";
+        var m = Board(("main.asm", program), ("u.asm", unit));
+        var (text, output) = Assemble(m, "/h/t/main.asm");
+        Assert.True(output != null, text);
+        var files = new Dictionary<string, string> { ["/v/main.asm"] = program, ["/v/u.asm"] = unit };
+        var plain = Assembler.Assemble("/v/main.asm", new AssemblerOptions { ReadFile = p => files.GetValueOrDefault(p), Optimise = false });
+        Assert.True(plain.Success, string.Join("\n", plain.Messages));
+        Assert.Equal(Hex(plain.Image), Hex(output!));
+    }
+
+    [Theory]
+    [InlineData("Sieve")]
+    [InlineData("Fibo")]
+    [InlineData("NRL")]
+    [InlineData("InterfaceAge")]
+    [InlineData("Mandelbrot")]
+    public void Benchmarks(string name)
+    {
+        var m = Board();
+        var (text, output) = Assemble(m, $"/h/Benchmarks/{name}.asm", "prog");
+        Assert.True(output != null, text);
+        var plain = Builds.Plain($"Benchmarks/{name}.asm");
+        Assert.Equal(Hex(plain.Image), Hex(output!));
+        // and it runs
+        string run = m.Command("/prog", 20_000_000_000);
+        Assert.Matches(@"\d+ ms", run);
+    }
+}

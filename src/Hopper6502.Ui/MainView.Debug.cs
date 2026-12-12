@@ -522,7 +522,7 @@ public partial class MainView
                 if (!usrInstall.Running)
                 {
                     session.FullSpeed = Settings.FullSpeed;
-                    if (usrInstall.Error == null) Report($"Installed {usrInstall.Installed} files in /usr/src.");
+                    if (usrInstall.Error == null) Report($"Installed {usrInstall.Installed} files in /usr.");
                     else Report($"Install /usr stopped: {usrInstall.Error}", MessageLevel.Error);
                     UpdateView();
                 }
@@ -1123,9 +1123,9 @@ public partial class MainView
     private UsrInstall? usrInstall;                                     // Install /usr under way
 
     /// <summary>
-    /// Tools → Install /usr: puts the C and VM assembly samples (<see cref="UsrFiles"/>) in
-    /// /usr/src/c and /usr/src/vasm on the running v2 board, with mkdir and receive (Install /bin
-    /// puts those in /bin). Existing copies are replaced.
+    /// Tools → Install /usr: puts the sources (<see cref="UsrFiles"/>) in /usr/src and the units
+    /// asm uses in /usr/include on the running v2 board, with mkdir and receive (Install /bin puts
+    /// those in /bin). Existing copies are replaced.
     /// </summary>
     internal bool InstallUsr()
     {
@@ -1142,7 +1142,7 @@ public partial class MainView
             return false;
         }
         usrInstall = new UsrInstall(files);
-        Report($"Installing {files.Count} files in /usr/src: {string.Join(", ", files.Select(f => f.Path[(f.Path.LastIndexOf('/') + 1)..]))}…");
+        Report($"Installing {files.Count} files in /usr: {string.Join(", ", files.Select(f => f.Path[(f.Path.LastIndexOf('/') + 1)..]))}…");
         session.FullSpeed = true;
         session.Send(Encoding.ASCII.GetString(usrInstall.Start()));
         UpdateView();

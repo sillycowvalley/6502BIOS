@@ -221,7 +221,7 @@ path, `bin/ls`; `HF3` in the v3 flash).
 ### /bin
 
 The v2 shell's commands (`ls`, `pwd`, `mkdir`, `rmdir`, `rm`, `mv`, `cp`, `cat`, `df`, `hd`) and the
-tools `cc`, `vasm`, `vm`, `edit` and `receive` are programs in the card's `/bin` ([Shell.md](Shell.md)). The
+tools `cc`, `vasm`, `vm`, `edit`, `receive` and `asm` are programs in the card's `/bin` ([Shell.md](Shell.md)). The
 IDE builds them from `Applets\Commands` and the tools' folders:
 
 - **A blank card gets them by itself.** When a BIOS applet starts on a card with no file system,
@@ -235,16 +235,19 @@ IDE builds them from `Applets\Commands` and the tools' folders:
 
 ### /usr
 
-**Tools → Install /usr** (and **Install /usr** under the Real Board Console, v2) puts the samples on
+**Tools → Install /usr** (and **Install /usr** under the Real Board Console, v2) puts sources on
 the board, to compile, assemble or read there:
 
 | On the board | From |
 |---|---|
 | `/usr/src/c` | every `.c` file in `Applets\C\Samples` and `Applets\C\Tools` |
 | `/usr/src/vasm` | every `.vma` file in `Applets\VM\Samples` and `Applets\VM\Tools` |
+| `/usr/src/asm` | the benchmarks (`Benchmarks\*.asm`), for `asm` ([Asm.md](Asm.md)) |
+| `/usr/include/system` | the System units (`Applets\System\*.asm`), which `asm` finds for `uses` |
+| `/usr/include/interface` | the Interface files (`Interface\*.asm`) |
 
-Names are made lower case (`HexDump.VMA` becomes `hexdump.vma`). It types `mkdir` for the
-folders, then `receive path` for each file and sends the file, so it needs
+Names are made lower case (`HexDump.VMA` becomes `hexdump.vma`; a `.asm` name too long for the
+card loses its `.asm`: `biosinterface`). It types `mkdir` for each folder, then `receive path` for each file and sends the file, so it needs
 `/bin` (Install /bin first). Files already there are replaced. A new sample in those folders goes
 with the next Install /usr.
 
@@ -300,7 +303,7 @@ and the port closes and the emulator's console comes back.
      the program `name`.
    - **Install /bin** builds the programs for `/bin` and installs each with `hex /bin/name`, one
      after another ([/bin](#bin)); the status line counts them.
-   - **Install /usr** (v2) puts the C and VM assembly samples in `/usr/src` ([/usr](#usr)).
+   - **Install /usr** (v2) puts the C, VM assembly and asm sources in `/usr/src` and the units `asm` uses in `/usr/include` ([/usr](#usr)).
    - **Flash SBC BIOS…** (v3) picks a BIOS `.hex` built for the v3 board, types `FLASH` and sends it;
      press the board's reset button when it says `FLASHED: PRESS RESET`. The v2 board's BIOS is in
      an EEPROM, burnt off the board.

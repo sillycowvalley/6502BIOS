@@ -1,0 +1,416 @@
+unit Names
+{
+    friend Asm, AZ, Names, Store, OpTable, Source, Decls, Expr, Gen;
+
+    // Names and declarations, in the arena's upper part (growing down from AZ.ramStart).
+    //
+    // A name entry (one per distinct identifier part, "ZP.ACCL" is two):
+    //   +0 next (2)    the next entry in its hash bucket
+    //   +2 decls (2)   its first declaration (0: none)
+    //   +4 mnem (2)    its opcode record when it is a mnemonic (0: not one)
+    //   +6 flags (1)   bit 0: #define'd
+    //   +7 len (1)
+    //   +8 the characters
+    //
+    // A declaration (20 bytes), chained from its name entry in the order they were declared:
+    //   +0 next (2)    the next declaration of the same name
+    //   +2 kind (1)    Kind
+    //   +3 unit (2)    the unit it belongs to (a Unit declaration; a unit points at itself)
+    //   +5 tok (2)     Const, Member: its expression (0: a member without one); Method: its
+    //                  body's '{'; String: its first string; Array: its '{'
+    //   +7 value (4)   Const, Member: the value once known; Method, String, Array: the address (2)
+    //                  then the size (2)
+    //   +11 state (1)  Const, Member: State; Method: Flag; String, Array: Flag
+    //   +12 name (2)   its name entry (Member: its enum's name entry)
+    //   +14 extra (2)  Member: the member before it (0: the first); Method: its line;
+    //                  Unit: 1 for the program
+    //   +16 file (1)   the file it is in
+    //   +17 line (2)   Const, Member, data: its line
+    //   +19 own (2)    Member: its own name entry
+
+    enum Kind
+    {
+        Unit   = 1,
+        Const  = 2,
+        Member = 3,
+        Method = 4,
+        String = 5,
+        Array  = 6,
+    }
+
+    enum State
+    {
+        New        = 0,
+        Evaluating = 1,
+        Known      = 2,
+    }
+
+    flags Flag
+    {
+        Inline  = 0x01,     // Method: copied into its callers
+        Used    = 0x02,     // Method, data: in the used lists
+        NoOpt   = 0x04,     // Method
+        Words   = 0x08,     // Array: 2-byte elements
+    }
+
+    const byte oNext  = 0;
+    const byte oDecls = 2;
+    const byte oMnem  = 4;
+    const byte oFlags = 6;
+    const byte oLen   = 7;
+    const byte oChars = 8;
+
+    const byte dNext  = 0;
+    const byte dKind  = 2;
+    const byte dUnit  = 3;
+    const byte dTok   = 5;
+    const byte dValue = 7;
+    const byte dState = 11;
+    const byte dName  = 12;
+    const byte dExtra = 14;
+    const byte dFile  = 16;
+    const byte dLine  = 17;
+    const byte dOwn   = 19;
+    const byte declSize = 21;
+
+    // Keyword numbers: Names.Is(k) compares the name entry in AZ.name with keyword k.
+    enum Kw
+    {
+        Program = 0, Unit, Const, Enum, Flags, Friend, Uses, Reserve, Bank, Inline, NoOpt,
+        If, Else, Loop, Switch, Case, Default, Return, Break, Continue,
+        A, X, Y, Z, NZ, C, NC, MI, PL, V, NV,
+        String, Uint, Int, Word, Hopper, Defined, True, False,
+        Define, Undef, Ifdef, Ifndef, Endif, Error, Applet, Release, EmulatorPCL, ZP,
+        Jmp, Bit, Bra,
+    }
+
+    // the keywords, in Kw order: length, characters
+    const byte[] keywordText = {
+        7, "program", 4, "unit", 5, "const", 4, "enum", 5, "flags", 6, "friend", 4, "uses",
+        7, "reserve", 4, "bank", 6, "inline", 5, "noopt",
+        2, "if", 4, "else", 4, "loop", 6, "switch", 4, "case", 7, "default", 6, "return",
+        5, "break", 8, "continue",
+        1, "A", 1, "X", 1, "Y", 1, "Z", 2, "NZ", 1, "C", 2, "NC", 2, "MI", 2, "PL", 1, "V", 2, "NV",
+        6, "string", 4, "uint", 3, "int", 4, "word", 6, "Hopper", 7, "defined", 4, "true", 5, "false",
+        6, "define", 5, "undef", 5, "ifdef", 6, "ifndef", 5, "endif", 5, "error",
+        18, "HOPPER_BIOS_APPLET", 7, "RELEASE", 11, "EmulatorPCL", 2, "ZP",
+        3, "JMP", 3, "BIT", 3, "BRA",
+        0
+    };
+
+    // The board's symbols, as the IDE defines them for the v2 board at 14 MHz.
+    const byte[] boardDefines = {
+        9, "CPU_14MHZ", 10, "W65C22_VIA", 11, "UART_16C550", 0
+    };
+
+    // Clears the hash buckets and makes the keyword entries and the board's #defines.
+    Initialize()
+    {
+        LDX #0
+        loop
+        {
+            STZ AZ.bucketLo, X
+            STZ AZ.bucketHi, X
+            INX
+            if (Z) { break; }
+        }
+        LDA #(keywordText % 256)
+        STA AZ.qL
+        LDA #(keywordText / 256)
+        STA AZ.qH
+        LDX #0
+        loop
+        {
+            LDA [AZ.q]
+            if (Z) { break; }
+            PHX
+            internCounted();
+            PLX
+            LDA AZ.nameL
+            STA AZ.keywords, X
+            LDA AZ.nameH
+            STA AZ.keywords+1, X
+            INX
+            INX
+        }
+        LDA #(boardDefines % 256)
+        STA AZ.qL
+        LDA #(boardDefines / 256)
+        STA AZ.qH
+        loop
+        {
+            LDA [AZ.q]
+            if (Z) { break; }
+            internCounted();
+            LDY # oFlags
+            LDA #1
+            STA [AZ.name], Y
+        }
+    }
+
+    // AZ.q points at a length byte and the characters: interns them, leaving AZ.q after them.
+    internCounted()
+    {
+        LDA [AZ.q]
+        STA AZ.len
+        Store.IncQ();
+        Intern();
+        CLC
+        LDA AZ.qL
+        ADC AZ.len
+        STA AZ.qL
+        if (C) { INC AZ.qH }
+    }
+
+    // A = keyword (Kw). Out: Z set if AZ.name is that keyword's entry.
+    Is()
+    {
+        ASL A
+        TAX
+        LDA AZ.nameL
+        CMP AZ.keywords, X
+        if (NZ) { return; }
+        LDA AZ.nameH
+        CMP AZ.keywords+1, X
+    }
+
+    // AZ.q = the characters, AZ.len = how many (1-255). Out: AZ.name = its entry (made if new).
+    // Munts: A, X, Y, AZ.p, AZ.hash
+    Intern()
+    {
+        // hash: rotate and add each character
+        STZ AZ.hash
+        LDY #0
+        loop
+        {
+            CPY AZ.len
+            if (Z) { break; }
+            LDA AZ.hash
+            ASL A
+            ADC #0
+            CLC
+            ADC [AZ.q], Y
+            STA AZ.hash
+            INY
+        }
+        LDX AZ.hash
+        LDA AZ.bucketLo, X
+        STA AZ.pL
+        LDA AZ.bucketHi, X
+        STA AZ.pH
+        loop
+        {
+            LDA AZ.pH
+            if (Z) { break; }               // not there
+            LDY # oLen
+            LDA [AZ.p], Y
+            CMP AZ.len
+            if (Z)
+            {
+                // compare the characters: entry chars at p+8, source at q
+                LDA AZ.pL
+                STA AZ.rL
+                LDA AZ.pH
+                STA AZ.rH
+                CLC
+                LDA AZ.rL
+                ADC # oChars
+                STA AZ.rL
+                if (C) { INC AZ.rH }
+                LDY #0
+                loop
+                {
+                    CPY AZ.len
+                    if (Z) { break; }
+                    LDA [AZ.q], Y
+                    CMP [AZ.r], Y
+                    if (NZ) { break; }
+                    INY
+                }
+                CPY AZ.len
+                if (Z)
+                {
+                    LDA AZ.pL
+                    STA AZ.nameL
+                    LDA AZ.pH
+                    STA AZ.nameH
+                    return;
+                }
+            }
+            LDY # oNext
+            LDA [AZ.p], Y
+            TAX
+            INY
+            LDA [AZ.p], Y
+            STA AZ.pH
+            STX AZ.pL
+        }
+        // a new entry: 8 + len bytes below symTop
+        CLC
+        LDA AZ.len
+        ADC # oChars
+        Store.AllocSym();                    // AZ.p = the new bytes
+        LDX AZ.hash
+        LDY # oNext
+        LDA AZ.bucketLo, X
+        STA [AZ.p], Y
+        INY
+        LDA AZ.bucketHi, X
+        STA [AZ.p], Y
+        LDA AZ.pL
+        STA AZ.bucketLo, X
+        STA AZ.nameL
+        LDA AZ.pH
+        STA AZ.bucketHi, X
+        STA AZ.nameH
+        LDA #0
+        LDY # oDecls
+        STA [AZ.name], Y
+        INY
+        STA [AZ.name], Y
+        INY
+        STA [AZ.name], Y                     // mnem
+        INY
+        STA [AZ.name], Y
+        INY
+        STA [AZ.name], Y                     // flags
+        INY
+        LDA AZ.len
+        STA [AZ.name], Y                     // len
+        // the characters
+        CLC
+        LDA AZ.nameL
+        ADC # oChars
+        STA AZ.rL
+        LDA AZ.nameH
+        ADC #0
+        STA AZ.rH
+        LDY #0
+        loop
+        {
+            CPY AZ.len
+            if (Z) { break; }
+            LDA [AZ.q], Y
+            STA [AZ.r], Y
+            INY
+        }
+        // a mnemonic? (3 or 4 characters)
+        OpTable.Find();                       // AZ.r = the characters, AZ.len
+        if (C)
+        {
+            LDY # oMnem
+            LDA AZ.opRecL
+            STA [AZ.name], Y
+            INY
+            LDA AZ.opRecH
+            STA [AZ.name], Y
+        }
+    }
+
+    // Makes a declaration of kind A for the name entry AZ.name, in unit AZ.unit, at the end of
+    // the name's chain. Out: AZ.decl = it (zeroed but for kind, unit, name, file and line).
+    NewDecl()
+    {
+        STA AZ.kind
+        LDA # declSize
+        Store.AllocSym();
+        LDA AZ.pL
+        STA AZ.declL
+        LDA AZ.pH
+        STA AZ.declH
+        LDY # (declSize - 1)
+        LDA #0
+        loop
+        {
+            STA [AZ.decl], Y
+            DEY
+            if (MI) { break; }
+        }
+        LDY # dKind
+        LDA AZ.kind
+        STA [AZ.decl], Y
+        LDY # dUnit
+        LDA AZ.unitL
+        STA [AZ.decl], Y
+        INY
+        LDA AZ.unitH
+        STA [AZ.decl], Y
+        LDY # dName
+        LDA AZ.nameL
+        STA [AZ.decl], Y
+        INY
+        LDA AZ.nameH
+        STA [AZ.decl], Y
+        LDY # dFile
+        LDA AZ.file
+        STA [AZ.decl], Y
+        INY
+        LDA AZ.lineL
+        STA [AZ.decl], Y
+        INY
+        LDA AZ.lineH
+        STA [AZ.decl], Y
+        // append to the name's chain
+        LDY # oDecls
+        LDA [AZ.name], Y
+        INY
+        ORA [AZ.name], Y
+        if (Z)
+        {
+            DEY
+            LDA AZ.declL
+            STA [AZ.name], Y
+            INY
+            LDA AZ.declH
+            STA [AZ.name], Y
+            return;
+        }
+        LDY # oDecls
+        LDA [AZ.name], Y
+        STA AZ.pL
+        INY
+        LDA [AZ.name], Y
+        STA AZ.pH
+        loop
+        {
+            LDY # dNext
+            LDA [AZ.p], Y
+            INY
+            ORA [AZ.p], Y
+            if (Z) { break; }
+            LDY # dNext
+            LDA [AZ.p], Y
+            TAX
+            INY
+            LDA [AZ.p], Y
+            STA AZ.pH
+            STX AZ.pL
+        }
+        LDY # dNext
+        LDA AZ.declL
+        STA [AZ.p], Y
+        INY
+        LDA AZ.declH
+        STA [AZ.p], Y
+    }
+
+    // Prints the name entry AZ.name's characters.
+    PrintName()
+    {
+        LDY # oLen
+        LDA [AZ.name], Y
+        STA AZ.t0
+        LDY # oChars
+        loop
+        {
+            LDA AZ.t0
+            if (Z) { break; }
+            LDA [AZ.name], Y
+            PHY
+            Print.Char();
+            PLY
+            INY
+            DEC AZ.t0
+        }
+    }
+}

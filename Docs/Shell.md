@@ -70,10 +70,12 @@ The commands Ken's shell has as programs are programs here too, in `Applets/Comm
 | `df` | The free space on the disk, in bytes |
 | `hd path` | Print the file in hex, 16 bytes to a line after the offset (`0180: 4C 23 0B ...`) |
 
-The tools `cc`, `vasm`, `vm` and `edit` are in `/bin` too, and `receive path`, which saves what
+The tools `cc`, `vasm`, `vm`, `edit` and `asm` (Hopper Assembly on the board: [Asm.md](Asm.md)) are in
+`/bin` too, and `receive path`, which saves what
 arrives on the serial port as hex digit pairs (ended by `.`) as the file `path`: the IDE sends files
-with it. The IDE's Install /usr puts the C samples in `/usr/src/c` and the VM assembly samples in
-`/usr/src/vasm` ([IDE.md](IDE.md#usr)).
+with it. The IDE's Install /usr puts the C samples in `/usr/src/c`, the VM assembly samples in
+`/usr/src/vasm`, the benchmarks in `/usr/src/asm` and the units asm uses in `/usr/include`
+([IDE.md](IDE.md#usr)).
 
 ## Running programs
 

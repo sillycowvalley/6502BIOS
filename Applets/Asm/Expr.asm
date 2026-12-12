@@ -1,0 +1,1029 @@
+unit Expr
+{
+    friend Asm, AZ, Names, Store, OpTable, Source, Decls, Expr, Gen;
+
+    // Constant expressions (32-bit, signed), as the IDE's ExpressionParser and NameResolver:
+    // + - * / % << >> & | ^ && || == != < > <= >=, unary - ~ ! +, parentheses, numbers and names.
+    // Values go through a stack (AZ.vstack0-3, AZ.vsp). A name of a method or of data (a string
+    // or array) is an address: it marks the method or data used, and sets bit 0 of AZ.vflags
+    // (such a value is not known while sizing, and an operand that uses one is always absolute).
+
+    const string msgUnknown = "unknown name: ";
+    const string msgNotValue = "not a value: ";
+    const string msgItself  = "a constant refers to itself\n";
+
+    // The operators' precedence levels (0 lowest), by token (Store.Tk.OrOr ... Percent)
+    const byte[] levels = {
+        0,  // OrOr
+        1,  // AndAnd
+        2,  // Or
+        3,  // Xor
+        4,  // And
+        5, 5,  // Eq Ne
+        6, 6, 6, 6,  // Lt Gt Le Ge
+        7, 7,  // Shl Shr
+        8, 8,  // Plus Minus
+        9, 9, 9,  // Star Slash Percent
+    };
+
+    // Evaluates the expression at AZ.tok. Out: AZ.val, AZ.vflags; AZ.tok after it.
+    Eval()
+    {
+        STZ AZ.eval
+        STZ AZ.vflags
+        level0();
+        pop();
+    }
+
+    // Moves past the expression at AZ.tok without evaluating it.
+    Skip()
+    {
+        LDA #1
+        STA AZ.eval
+        level0();
+        STZ AZ.eval
+        pop();
+    }
+
+    level0()
+    {
+        LDA #0
+        level();
+    }
+
+    // A = level: parses that level (and the ones above it), leaving the value on the stack.
+    level()
+    {
+        CMP #10
+        if (Z) { unary(); return; }
+        PHA
+        INC A
+        level();
+        loop
+        {
+            // an operator of this level?
+            LDA [AZ.tok]
+            CMP # Store.Tk.OrOr
+            if (NC) { break; }
+            CMP #(Store.Tk.Percent + 1)
+            if (C) { break; }
+            SEC
+            SBC # Store.Tk.OrOr
+            TAX
+            LDA levels, X
+            STA AZ.t0
+            PLA
+            PHA
+            CMP AZ.t0
+            if (NZ) { break; }
+            LDA [AZ.tok]
+            PHA                              // the operator
+            Store.Advance();
+            TSX
+            LDA 0x0102, X                    // this level
+            INC A
+            level();
+            PLA
+            apply();
+        }
+        PLA
+    }
+
+    unary()
+    {
+        LDA [AZ.tok]
+        CMP # Store.Tk.Minus
+        if (Z)
+        {
+            Store.Advance();
+            unary();
+            pop();
+            negate();
+            push();
+            return;
+        }
+        CMP # Store.Tk.Plus
+        if (Z)
+        {
+            Store.Advance();
+            unary();
+            return;
+        }
+        CMP # Store.Tk.Tilde
+        if (Z)
+        {
+            Store.Advance();
+            unary();
+            pop();
+            LDA AZ.val0
+            EOR #0xFF
+            STA AZ.val0
+            LDA AZ.val1
+            EOR #0xFF
+            STA AZ.val1
+            LDA AZ.val2
+            EOR #0xFF
+            STA AZ.val2
+            LDA AZ.val3
+            EOR #0xFF
+            STA AZ.val3
+            push();
+            return;
+        }
+        CMP # Store.Tk.Bang
+        if (Z)
+        {
+            Store.Advance();
+            unary();
+            pop();
+            isZero();                        // A = 1 if zero
+            setBool();
+            push();
+            return;
+        }
+        CMP # Store.Tk.LParen
+        if (Z)
+        {
+            Store.Advance();
+            level0();
+            LDA # Store.Tk.RParen
+            Store.Expect();
+            return;
+        }
+        CMP # Store.Tk.Byte
+        if (Z)
+        {
+            LDY #1
+            LDA [AZ.tok], Y
+            STA AZ.val0
+            STZ AZ.val1
+            STZ AZ.val2
+            STZ AZ.val3
+            Store.Advance();
+            push();
+            return;
+        }
+        CMP # Store.Tk.Num
+        if (Z)
+        {
+            LDY #1
+            LDA [AZ.tok], Y
+            STA AZ.val0
+            INY
+            LDA [AZ.tok], Y
+            STA AZ.val1
+            INY
+            LDA [AZ.tok], Y
+            STA AZ.val2
+            INY
+            LDA [AZ.tok], Y
+            STA AZ.val3
+            Store.Advance();
+            push();
+            return;
+        }
+        CMP # Store.Tk.Id
+        if (Z)
+        {
+            LDA AZ.eval
+            if (Z)
+            {
+                Resolve();                   // AZ.val
+            }
+            Store.Advance();
+            push();
+            return;
+        }
+        Asm.Syntax();
+    }
+
+    // ---- the value stack ----
+
+    push()
+    {
+        LDX AZ.vsp
+        LDA AZ.val0
+        STA AZ.vstack0, X
+        LDA AZ.val1
+        STA AZ.vstack1, X
+        LDA AZ.val2
+        STA AZ.vstack2, X
+        LDA AZ.val3
+        STA AZ.vstack3, X
+        INC AZ.vsp
+    }
+
+    pop()
+    {
+        DEC AZ.vsp
+        LDX AZ.vsp
+        LDA AZ.vstack0, X
+        STA AZ.val0
+        LDA AZ.vstack1, X
+        STA AZ.val1
+        LDA AZ.vstack2, X
+        STA AZ.val2
+        LDA AZ.vstack3, X
+        STA AZ.val3
+    }
+
+    // AZ.val = -AZ.val
+    negate()
+    {
+        SEC
+        LDA #0
+        SBC AZ.val0
+        STA AZ.val0
+        LDA #0
+        SBC AZ.val1
+        STA AZ.val1
+        LDA #0
+        SBC AZ.val2
+        STA AZ.val2
+        LDA #0
+        SBC AZ.val3
+        STA AZ.val3
+    }
+
+    // Out: A = 1 if AZ.val is 0, else 0.
+    isZero()
+    {
+        LDA AZ.val0
+        ORA AZ.val1
+        ORA AZ.val2
+        ORA AZ.val3
+        if (Z) { LDA #1 return; }
+        LDA #0
+    }
+
+    // AZ.val = A (0 or 1)
+    setBool()
+    {
+        STA AZ.val0
+        STZ AZ.val1
+        STZ AZ.val2
+        STZ AZ.val3
+    }
+
+    // A = the operator: the top two values become one.
+    apply()
+    {
+        STA AZ.t0
+        LDA AZ.eval
+        if (NZ) { pop(); return; }           // skipping: drop one, keep one
+        pop();                               // the right operand -> ZP.TOP
+        LDA AZ.val0
+        STA ZP.TOP0
+        LDA AZ.val1
+        STA ZP.TOP1
+        LDA AZ.val2
+        STA ZP.TOP2
+        LDA AZ.val3
+        STA ZP.TOP3
+        pop();                               // the left -> ZP.NEXT
+        LDA AZ.val0
+        STA ZP.NEXT0
+        LDA AZ.val1
+        STA ZP.NEXT1
+        LDA AZ.val2
+        STA ZP.NEXT2
+        LDA AZ.val3
+        STA ZP.NEXT3
+        LDA AZ.t0
+        CMP # Store.Tk.Plus
+        if (Z) { Long.Add(); result(); return; }
+        CMP # Store.Tk.Minus
+        if (Z) { Long.Sub(); result(); return; }
+        CMP # Store.Tk.Star
+        if (Z) { Long.Mul(); result(); return; }
+        CMP # Store.Tk.Slash
+        if (Z) { Long.Div(); result(); return; }
+        CMP # Store.Tk.Percent
+        if (Z) { Long.Mod(); result(); return; }
+        CMP # Store.Tk.And
+        if (Z)
+        {
+            LDX #3
+            loop
+            {
+                LDA ZP.NEXT0, X
+                AND ZP.TOP0, X
+                STA ZP.NEXT0, X
+                DEX
+                if (MI) { break; }
+            }
+            result();
+            return;
+        }
+        CMP # Store.Tk.Or
+        if (Z)
+        {
+            LDX #3
+            loop
+            {
+                LDA ZP.NEXT0, X
+                ORA ZP.TOP0, X
+                STA ZP.NEXT0, X
+                DEX
+                if (MI) { break; }
+            }
+            result();
+            return;
+        }
+        CMP # Store.Tk.Xor
+        if (Z)
+        {
+            LDX #3
+            loop
+            {
+                LDA ZP.NEXT0, X
+                EOR ZP.TOP0, X
+                STA ZP.NEXT0, X
+                DEX
+                if (MI) { break; }
+            }
+            result();
+            return;
+        }
+        CMP # Store.Tk.Shl
+        if (Z)
+        {
+            LDX ZP.TOP0
+            loop
+            {
+                CPX #0
+                if (Z) { break; }
+                ASL ZP.NEXT0
+                ROL ZP.NEXT1
+                ROL ZP.NEXT2
+                ROL ZP.NEXT3
+                DEX
+            }
+            result();
+            return;
+        }
+        CMP # Store.Tk.Shr
+        if (Z)
+        {
+            LDX ZP.TOP0
+            loop
+            {
+                CPX #0
+                if (Z) { break; }
+                LDA ZP.NEXT3
+                ASL A                        // the sign into C: an arithmetic shift
+                ROR ZP.NEXT3
+                ROR ZP.NEXT2
+                ROR ZP.NEXT1
+                ROR ZP.NEXT0
+                DEX
+            }
+            result();
+            return;
+        }
+        CMP # Store.Tk.AndAnd
+        if (Z)
+        {
+            nextNonZero();
+            PHA
+            topNonZero();
+            STA AZ.t1
+            PLA
+            AND AZ.t1
+            setBool();
+            push();
+            return;
+        }
+        CMP # Store.Tk.OrOr
+        if (Z)
+        {
+            nextNonZero();
+            PHA
+            topNonZero();
+            STA AZ.t1
+            PLA
+            ORA AZ.t1
+            setBool();
+            push();
+            return;
+        }
+        CMP # Store.Tk.Eq
+        if (Z) { Long.EQ(); compared(); return; }
+        CMP # Store.Tk.Ne
+        if (Z) { Long.NE(); compared(); return; }
+        CMP # Store.Tk.Lt
+        if (Z) { Long.LT(); compared(); return; }
+        CMP # Store.Tk.Gt
+        if (Z) { Long.GT(); compared(); return; }
+        CMP # Store.Tk.Le
+        if (Z) { Long.LE(); compared(); return; }
+        Long.GE();
+        compared();
+    }
+
+    // ZP.NEXT is the result
+    result()
+    {
+        LDA ZP.NEXT0
+        STA AZ.val0
+        LDA ZP.NEXT1
+        STA AZ.val1
+        LDA ZP.NEXT2
+        STA AZ.val2
+        LDA ZP.NEXT3
+        STA AZ.val3
+        push();
+    }
+
+    // C is the result
+    compared()
+    {
+        LDA #0
+        ROL A
+        setBool();
+        push();
+    }
+
+    nextNonZero()
+    {
+        LDA ZP.NEXT0
+        ORA ZP.NEXT1
+        ORA ZP.NEXT2
+        ORA ZP.NEXT3
+        if (NZ) { LDA #1 }
+    }
+
+    topNonZero()
+    {
+        LDA ZP.TOP0
+        ORA ZP.TOP1
+        ORA ZP.TOP2
+        ORA ZP.TOP3
+        if (NZ) { LDA #1 }
+    }
+
+    // ---- names ----
+
+    // The current token is an Id: Out: AZ.val = its value (AZ.vflags bit 0 set for an address).
+    Resolve()
+    {
+        Find();
+        if (NC) { unknown(); }
+        ValueOf();
+    }
+
+    // AZ.decl = a declaration: Out: AZ.val = its value.
+    ValueOf()
+    {
+        LDY # Names.dKind
+        LDA [AZ.decl], Y
+        CMP # Names.Kind.Const
+        if (Z) { constant(); return; }
+        CMP # Names.Kind.Member
+        if (Z) { member(); return; }
+        CMP # Names.Kind.Method
+        if (Z)
+        {
+            Gen.MethodUsed();
+            address();
+            return;
+        }
+        CMP # Names.Kind.String
+        if (Z)
+        {
+            Gen.DataUsed();
+            address();
+            return;
+        }
+        CMP # Names.Kind.Array
+        if (Z)
+        {
+            Gen.DataUsed();
+            address();
+            return;
+        }
+        LDA #(msgNotValue % 256)
+        STA ZP.STRL
+        LDA #(msgNotValue / 256)
+        STA ZP.STRH
+        Print.String();
+        LDY # Names.dName
+        LDA [AZ.decl], Y
+        STA AZ.nameL
+        INY
+        LDA [AZ.decl], Y
+        STA AZ.nameH
+        Names.PrintName();
+        Print.NewLine();
+        Asm.Stop();
+    }
+
+    // a method's or data's address (0 until it is laid out)
+    address()
+    {
+        LDY # Names.dValue
+        LDA [AZ.decl], Y
+        STA AZ.val0
+        INY
+        LDA [AZ.decl], Y
+        STA AZ.val1
+        STZ AZ.val2
+        STZ AZ.val3
+        LDA AZ.vflags
+        ORA #1
+        STA AZ.vflags
+    }
+
+    // the cached value
+    known()
+    {
+        LDY # Names.dValue
+        LDA [AZ.decl], Y
+        STA AZ.val0
+        INY
+        LDA [AZ.decl], Y
+        STA AZ.val1
+        INY
+        LDA [AZ.decl], Y
+        STA AZ.val2
+        INY
+        LDA [AZ.decl], Y
+        STA AZ.val3
+    }
+
+    remember()
+    {
+        LDY # Names.dValue
+        LDA AZ.val0
+        STA [AZ.decl], Y
+        INY
+        LDA AZ.val1
+        STA [AZ.decl], Y
+        INY
+        LDA AZ.val2
+        STA [AZ.decl], Y
+        INY
+        LDA AZ.val3
+        STA [AZ.decl], Y
+    }
+
+    // a constant: its expression evaluated in its own unit (and kept unless it uses an address)
+    constant()
+    {
+        LDY # Names.dState
+        LDA [AZ.decl], Y
+        CMP # Names.State.Known
+        if (Z) { known(); return; }
+        CMP # Names.State.Evaluating
+        if (Z) { itself(); }
+        LDA # Names.State.Evaluating
+        STA [AZ.decl], Y
+        evaluateAt();                         // AZ.val, and A = its own address flag
+        LDY # Names.dState
+        CMP #0
+        if (Z)
+        {
+            LDA # Names.State.Known
+            STA [AZ.decl], Y
+            remember();
+        }
+        else
+        {
+            LDA # Names.State.New
+            STA [AZ.decl], Y
+        }
+    }
+
+    // an enum member: its expression, or the member before it plus one (the first: 0). Walks
+    // back (not recursively: an enum can have many members) to a member whose value is known or
+    // has an expression, and counts the steps.
+    member()
+    {
+        LDY # Names.dState
+        LDA [AZ.decl], Y
+        CMP # Names.State.Known
+        if (Z) { known(); return; }
+        CMP # Names.State.Evaluating
+        if (Z) { itself(); }
+        LDA # Names.State.Evaluating
+        STA [AZ.decl], Y
+        LDA AZ.declL
+        PHA
+        LDA AZ.declH
+        PHA
+        STZ AZ.t2                             // steps back
+        STZ AZ.t3
+        loop
+        {
+            LDA AZ.t2
+            ORA AZ.t3
+            if (NZ)
+            {
+                LDY # Names.dState
+                LDA [AZ.decl], Y
+                CMP # Names.State.Known
+                if (Z) { known(); break; }
+            }
+            LDY # Names.dTok
+            LDA [AZ.decl], Y
+            INY
+            ORA [AZ.decl], Y
+            if (NZ)
+            {
+                LDA AZ.t2
+                PHA
+                LDA AZ.t3
+                PHA
+                evaluateAt();
+                PLA
+                STA AZ.t3
+                PLA
+                STA AZ.t2
+                break;
+            }
+            LDY # Names.dExtra
+            LDA [AZ.decl], Y
+            INY
+            ORA [AZ.decl], Y
+            if (Z)
+            {
+                LDA #0
+                setBool();
+                break;
+            }
+            LDY # Names.dExtra
+            LDA [AZ.decl], Y
+            TAX
+            INY
+            LDA [AZ.decl], Y
+            STA AZ.declH
+            STX AZ.declL
+            INC AZ.t2
+            if (Z) { INC AZ.t3 }
+        }
+        PLA
+        STA AZ.declH
+        PLA
+        STA AZ.declL
+        // + the steps
+        CLC
+        LDA AZ.val0
+        ADC AZ.t2
+        STA AZ.val0
+        LDA AZ.val1
+        ADC AZ.t3
+        STA AZ.val1
+        LDA AZ.val2
+        ADC #0
+        STA AZ.val2
+        LDA AZ.val3
+        ADC #0
+        STA AZ.val3
+        LDY # Names.dState
+        LDA # Names.State.Known
+        STA [AZ.decl], Y
+        remember();
+    }
+
+    itself()
+    {
+        LDA #(msgItself % 256)
+        STA ZP.STRL
+        LDA #(msgItself / 256)
+        STA ZP.STRH
+        Asm.Fail();
+    }
+
+    // Evaluates AZ.decl's expression in its own unit, keeping the cursor, unit, line, file and
+    // the value stack. Out: AZ.val, A = 1 if it used an address (AZ.vflags gets that too).
+    evaluateAt()
+    {
+        LDA AZ.tokL
+        PHA
+        LDA AZ.tokH
+        PHA
+        LDA AZ.unitL
+        PHA
+        LDA AZ.unitH
+        PHA
+        LDA AZ.lineL
+        PHA
+        LDA AZ.lineH
+        PHA
+        LDA AZ.file
+        PHA
+        LDA AZ.vflags
+        PHA
+        LDA AZ.declL
+        PHA
+        LDA AZ.declH
+        PHA
+        LDY # Names.dTok
+        LDA [AZ.decl], Y
+        STA AZ.tokL
+        INY
+        LDA [AZ.decl], Y
+        STA AZ.tokH
+        LDY # Names.dUnit
+        LDA [AZ.decl], Y
+        STA AZ.unitL
+        INY
+        LDA [AZ.decl], Y
+        STA AZ.unitH
+        LDY # Names.dFile
+        LDA [AZ.decl], Y
+        STA AZ.file
+        INY
+        LDA [AZ.decl], Y
+        STA AZ.lineL
+        INY
+        LDA [AZ.decl], Y
+        STA AZ.lineH
+        STZ AZ.vflags
+        Store.Skip();
+        level0();
+        pop();
+        PLA
+        STA AZ.declH
+        PLA
+        STA AZ.declL
+        PLA
+        STA AZ.t1                             // the caller's flags
+        LDA AZ.vflags
+        AND #1
+        STA AZ.t0
+        ORA AZ.t1
+        STA AZ.vflags
+        PLA
+        STA AZ.file
+        PLA
+        STA AZ.lineH
+        PLA
+        STA AZ.lineL
+        PLA
+        STA AZ.unitH
+        PLA
+        STA AZ.unitL
+        PLA
+        STA AZ.tokH
+        PLA
+        STA AZ.tokL
+        LDA AZ.t0
+    }
+
+    unknown()
+    {
+        LDA #(msgUnknown % 256)
+        STA ZP.STRL
+        LDA #(msgUnknown / 256)
+        STA ZP.STRH
+        Asm.Where();
+        Print.String();
+        printId();
+        Print.NewLine();
+        Asm.Stop();
+    }
+
+    // Prints the current Id token (its parts joined by '.').
+    printId()
+    {
+        LDY #1
+        LDA [AZ.tok], Y
+        STA AZ.t2
+        STZ AZ.t3
+        loop
+        {
+            LDA AZ.t3
+            Store.IdPart();
+            Names.PrintName();
+            INC AZ.t3
+            LDA AZ.t3
+            CMP AZ.t2
+            if (Z) { break; }
+            LDA #'.'
+            Print.Char();
+        }
+    }
+
+    // The current token is an Id: finds its declaration the way the IDE's NameResolver does
+    // (in the current unit first; Unit.Name; Enum.Member; Unit.Enum.Member).
+    // Out: C set and AZ.decl, or C clear.
+    Find()
+    {
+        Store.IdFirst();                     // A = parts
+        CMP #1
+        if (Z)
+        {
+            // this unit's own, then any unit's (not members, not units)
+            firstDecl();
+            loop
+            {
+                LDA AZ.declH
+                if (Z) { break; }
+                plainKind();
+                if (C)
+                {
+                    sameUnit();
+                    if (Z) { SEC return; }
+                }
+                nextDecl();
+            }
+            firstDecl();
+            loop
+            {
+                LDA AZ.declH
+                if (Z) { CLC return; }
+                plainKind();
+                if (C) { return; }
+                nextDecl();
+            }
+        }
+        CMP #2
+        if (Z)
+        {
+            // Unit.Name
+            unitOf();                         // AZ.r = the unit named by the first part, or 0
+            LDA AZ.rH
+            if (NZ)
+            {
+                LDA #1
+                Store.IdPart();
+                firstDecl();
+                loop
+                {
+                    LDA AZ.declH
+                    if (Z) { break; }
+                    plainKind();
+                    if (C)
+                    {
+                        unitIsR();
+                        if (Z) { SEC return; }
+                    }
+                    nextDecl();
+                }
+            }
+            // Enum.Member: this unit's enum first
+            LDA #0
+            Store.IdPart();
+            LDA AZ.nameL
+            STA AZ.sL
+            LDA AZ.nameH
+            STA AZ.sH
+            LDA #1
+            Store.IdPart();
+            firstDecl();
+            loop
+            {
+                LDA AZ.declH
+                if (Z) { break; }
+                memberOfS();
+                if (Z)
+                {
+                    sameUnit();
+                    if (Z) { SEC return; }
+                }
+                nextDecl();
+            }
+            firstDecl();
+            loop
+            {
+                LDA AZ.declH
+                if (Z) { CLC return; }
+                memberOfS();
+                if (Z) { SEC return; }
+                nextDecl();
+            }
+        }
+        CMP #3
+        if (Z)
+        {
+            unitOf();
+            LDA AZ.rH
+            if (Z) { CLC return; }
+            LDA #1
+            Store.IdPart();
+            LDA AZ.nameL
+            STA AZ.sL
+            LDA AZ.nameH
+            STA AZ.sH
+            LDA #2
+            Store.IdPart();
+            firstDecl();
+            loop
+            {
+                LDA AZ.declH
+                if (Z) { CLC return; }
+                memberOfS();
+                if (Z)
+                {
+                    unitIsR();
+                    if (Z) { SEC return; }
+                }
+                nextDecl();
+            }
+        }
+        CLC
+    }
+
+    // AZ.decl = AZ.name's first declaration
+    firstDecl()
+    {
+        LDY # Names.oDecls
+        LDA [AZ.name], Y
+        STA AZ.declL
+        INY
+        LDA [AZ.name], Y
+        STA AZ.declH
+    }
+
+    nextDecl()
+    {
+        LDY # Names.dNext
+        LDA [AZ.decl], Y
+        TAX
+        INY
+        LDA [AZ.decl], Y
+        STA AZ.declH
+        STX AZ.declL
+    }
+
+    // Out: C set if AZ.decl is a constant, method, string or array.
+    plainKind()
+    {
+        LDY # Names.dKind
+        LDA [AZ.decl], Y
+        CMP # Names.Kind.Const
+        if (Z) { SEC return; }
+        CMP # Names.Kind.Method
+        if (C) { SEC return; }                // Method, String, Array
+        CLC
+    }
+
+    // Out: Z set if AZ.decl belongs to the current unit.
+    sameUnit()
+    {
+        LDY # Names.dUnit
+        LDA [AZ.decl], Y
+        CMP AZ.unitL
+        if (NZ) { return; }
+        INY
+        LDA [AZ.decl], Y
+        CMP AZ.unitH
+    }
+
+    // Out: Z set if AZ.decl belongs to the unit AZ.r.
+    unitIsR()
+    {
+        LDY # Names.dUnit
+        LDA [AZ.decl], Y
+        CMP AZ.rL
+        if (NZ) { return; }
+        INY
+        LDA [AZ.decl], Y
+        CMP AZ.rH
+    }
+
+    // Out: Z set if AZ.decl is a member of an enum named by the name entry AZ.s.
+    memberOfS()
+    {
+        LDY # Names.dKind
+        LDA [AZ.decl], Y
+        CMP # Names.Kind.Member
+        if (NZ) { return; }
+        LDY # Names.dName
+        LDA [AZ.decl], Y
+        CMP AZ.sL
+        if (NZ) { return; }
+        INY
+        LDA [AZ.decl], Y
+        CMP AZ.sH
+    }
+
+    // The current Id's first part names a unit: Out: AZ.r = its declaration (0 if it is not one).
+    // AZ.name is left at the first part.
+    unitOf()
+    {
+        STZ AZ.rL
+        STZ AZ.rH
+        LDA #0
+        Store.IdPart();
+        firstDecl();
+        loop
+        {
+            LDA AZ.declH
+            if (Z) { return; }
+            LDY # Names.dKind
+            LDA [AZ.decl], Y
+            CMP # Names.Kind.Unit
+            if (Z)
+            {
+                LDA AZ.declL
+                STA AZ.rL
+                LDA AZ.declH
+                STA AZ.rH
+                return;
+            }
+            nextDecl();
+        }
+    }
+}
