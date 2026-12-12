@@ -1,0 +1,48 @@
+# Benchmarks
+
+Michael's regular benchmarks: the five he runs on all his machines, here as BIOS applets in
+Hopper Assembly. Each file is one benchmark, named so a version in another language can sit
+beside it (`Sieve.asm`, later `Sieve.c`).
+
+Each one does exactly the work of the listing that defines it (the definitions are in the TTLSim
+repository, `Ida/Documentation`), prints its result so it can be checked, then prints its time
+in milliseconds from the BIOS clock (`TimeMillis`). `Stopwatch.asm` is the timing they share.
+
+## Results
+
+The Hopper SBC v2 at 14 MHz, emulated, under the new BIOS. Cycles run from the Enter after the
+name to the next prompt, so loading the program, its output and its exit are included.
+
+| Benchmark | File | What it does and prints | Cycles | Seconds at 14 MHz |
+|---|---|---|---:|---:|
+| BYTE sieve | `Sieve.asm` | Gilbreath's sieve (BYTE, September 1981): 8191 flags, 10 iterations. Prints `1899 primes` | 10,632,354 | 0.76 |
+| Fibo | `Fibo.asm` | Fibonacci by recursion, `Fibo(16)`: 3193 calls. Prints `Fibo (16) = 987` | 142,481 | 0.01 |
+| Mandelbrot | `Mandelbrot.asm` | The integer Mandelbrot of Gordon's TinyBasic: 79 x 25 characters, 13,396 steps, every multiply and divide made. Prints the picture | 58,337,925 | 4.17 |
+| NRL | `NRL.asm` | Noel's Retro Lab's loop test: 10 passes, each summing 1 to 1000 (32-bit sum through the BIOS `LongAdd`). Prints ten dots and `500500` | 2,147,006 | 0.15 |
+| Interface Age | `InterfaceAge.asm` | The Prime Number Cruncher (Interface Age, June 1980): N to 1000, K to 500, 60,195 trials. Prints `Starting:`, 1 and the 168 primes to 997, `Finished.` | 56,268,766 | 4.02 |
+
+The tests are `tests/Hopper6502.Bios.Tests/V2/RegularBenchmarkTestsV2.cs`. They build and run
+each benchmark, check what it prints (the Mandelbrot picture and the cruncher's numbers are
+worked out in C# from the listings), and fail if a benchmark gets more than 10% slower than the
+cycles above. When an optimisation makes one faster, update the figure here and in the test.
+
+## Choices
+
+- **Mandelbrot** is integer by its definition (numbers in fiftieths), so no floating point is
+  needed. Quotients are truncated toward zero, as TinyBasic's `/` is.
+- **Interface Age** uses whole numbers, which the magazine allowed ("integer variables"):
+  `L = N / K`, and "M > L" becomes "L times K is short of N". This is the form every compiled
+  language uses in the definition. The listing as printed uses floating point.
+- **Fibo** keeps every call: each of the 3193 is a `JSR` and returns with `RTS`. The leaves add
+  their value to one sum, so a call keeps nothing on the stack but its return address.
+
+## Running one in the IDE
+
+1. File → Open, and pick a file in this folder (for example `Sieve.asm`).
+2. Choose **Debug → Board → Hopper 6502 SBC v2**, **Debug → Clock (v2) → 14 MHz** and
+   **Debug → Run Mode → BIOS applet**.
+3. Press **Ctrl+F5**. The IDE boots the BIOS, uploads the benchmark and runs it; the result and
+   the time show in the Console.
+
+On the board the names are `SIEVE`, `FIBO`, `MANDELBRO`, `NRLBENCHM` and `INTERFACE` (at most
+9 letters).

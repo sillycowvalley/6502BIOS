@@ -88,7 +88,10 @@ public partial class MainWindow
             };
             listingEditor.Bind(AvaloniaEdit.TextEditor.BackgroundProperty, listingEditor.GetResourceObservable("Win7ViewBack"));
             listingEditor.Bind(AvaloniaEdit.TextEditor.ForegroundProperty, listingEditor.GetResourceObservable("Win7Text"));
-            listingEditor.TextArea.TextView.DoubleTapped += (_, _) => GoToListingSource();
+            // after the double-click has finished selecting its word, so the listing leaves with it
+            listingEditor.TextArea.TextView.DoubleTapped += (_, _) =>
+                Avalonia.Threading.Dispatcher.UIThread.Post(() => GoToListingSource(), Avalonia.Threading.DispatcherPriority.Background);
+            KeepSelectionWhileHidden(listingEditor);
             listingName = new TextBlock { VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
             listingTab = new TabItem { Header = TabHeader(listingName, CloseListing), Content = new Border { Classes = { "view" }, Child = listingEditor } };
             listingTab.PointerPressed += (_, e) =>

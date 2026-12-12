@@ -619,8 +619,8 @@ those that answer, then lights the user LED (D2, PA0) while the user button (SW3
 Any key ends it, with the LED off. The test `BenchFindsTheI2cDeviceAndTheButtonLightsTheLed` runs
 it on the emulated board.
 
-**State:** stage 8 passed. Supply off. The card formatted. An SSD1306 OLED module, if you have one
-(any I2C module will do).
+**State:** stage 8 passed. Supply off. The card formatted. A 128 x 64 SSD1306 OLED module (the
+0.96" kind), if you have one (any I2C module will do for the scan).
 
 **Build BENCH**, in the Hopper 6502 IDE:
 
@@ -651,30 +651,12 @@ it on the emulated board.
 
    ```
    I2C: 3C
+   OLED: DONE
    HOLD THE USER BUTTON: THE USER LED LIGHTS. ANY KEY ENDS.
    ```
 
-   With nothing on H2, the first line is `I2C: NONE`.
-2. D2 (green) is dark.
-3. Hold SW3: D2 lights. Let go: D2 goes dark.
-4. Press any key: `>`, and D2 is dark.
-
-| Read | Should |
-|---|---|
-| The I2C line | the module's address (`3C` for most SSD1306 modules; some are `3D`) |
-| SW3 held | D2 lit |
-| SW3 released | D2 dark |
-
-5. Unplug the cable's USB end. Supply off.
-
-Paste back: the screen from `BENCH` to `>`, and "D2 follows SW3", or what it did.
-
-**The OLED's picture** (a 128 x 64 SSD1306 module, the 0.96" kind): BENCH only finds it on the
-bus. OLED (`Applets\Tools\oled.asm`) draws on it.
-
-1. In the IDE, open `Applets\Tools\oled.asm`. Press **F7**.
-2. Real Board Console: **Send Program to SBC...**, pick `oled.hex`. Dots, then `>`.
-3. Type `OLED` and Enter. The console shows `OLED: DONE`; the module shows, with nothing else lit:
+   With nothing on H2, the first line is `I2C: NONE` and there is no `OLED` line.
+2. The OLED shows, with nothing else lit:
 
    ```
    HOPPER SBC V2
@@ -684,7 +666,21 @@ bus. OLED (`Applets\Tools\oled.asm`) draws on it.
    6502 OK
    ```
 
-`OLED: NONE`: nothing acknowledged at 0x3C.
+3. D2 (green) is dark.
+4. Hold SW3: D2 lights. Let go: D2 goes dark.
+5. Press any key: `>`, and D2 is dark.
+
+| Read | Should |
+|---|---|
+| The I2C line | the module's address (`3C` for most SSD1306 modules; some are `3D`) |
+| The OLED | the three lines above (only at `3C`) |
+| SW3 held | D2 lit |
+| SW3 released | D2 dark |
+
+6. Unplug the cable's USB end. Supply off.
+
+Paste back: the screen from `BENCH` to `>`, what the OLED shows, and "D2 follows SW3", or what
+it did.
 
 ## Stage 10: 14 MHz
 

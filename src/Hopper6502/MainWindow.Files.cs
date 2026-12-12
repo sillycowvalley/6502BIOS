@@ -70,6 +70,7 @@ public partial class MainWindow
         editor.Bind(TextEditor.BackgroundProperty, editor.GetResourceObservable("Win7ViewBack"));
         editor.Bind(TextEditor.ForegroundProperty, editor.GetResourceObservable("Win7Text"));
         editor.AddHandler(PointerWheelChangedEvent, OnEditorWheel, RoutingStrategies.Tunnel);   // before the editor scrolls
+        KeepSelectionWhileHidden(editor);
         editor.Options.ConvertTabsToSpaces = true;
         editor.Options.IndentationSize = 4;
         editor.Options.EnableHyperlinks = false;
@@ -107,6 +108,37 @@ public partial class MainWindow
         documents.Add(doc);
         Tabs.Items.Add(tab);
         return doc;
+    }
+
+    /// <summary>
+    /// An editor in a tab that is not shown loses its laid-out lines. When its tab comes back, a
+    /// render can come before the layout (closing a tooltip renders at once), and AvaloniaEdit's
+    /// selection layer then throws VisualLinesInvalidException. So a hidden editor holds no
+    /// selection: it is put away when the editor leaves the window and put back once the editor
+    /// is laid out again.
+    /// </summary>
+    internal static void KeepSelectionWhileHidden(TextEditor editor)
+    {
+        var area = editor.TextArea;
+        AvaloniaEdit.Editing.Selection? saved = null;
+        area.DetachedFromVisualTree += (_, _) =>
+        {
+            if (area.Selection.IsEmpty) return;
+            saved = area.Selection;
+            area.ClearSelection();
+        };
+        area.AttachedToVisualTree += (_, _) =>
+        {
+            if (saved == null) return;
+            var selection = saved;
+            saved = null;
+            Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+            {
+                if (area.Selection.IsEmpty && area.Document != null &&
+                    selection.SurroundingSegment.EndOffset <= area.Document.TextLength)
+                    area.Selection = selection;
+            }, Avalonia.Threading.DispatcherPriority.Loaded);
+        };
     }
 
     /// <summary>A tab's header: its name and a little close cross, as Visual Studio's tabs have.</summary>
