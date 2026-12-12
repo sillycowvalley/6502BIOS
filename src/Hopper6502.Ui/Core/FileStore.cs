@@ -44,6 +44,9 @@ public interface IFileStore
 
     /// <summary>The folder of the settings, the card and flash images and other per-user files.</summary>
     string SettingsFolder { get; }
+
+    /// <summary>Where a read-only program's build outputs (.hex, .bin, .lst) go; null where every program's folder can be written.</summary>
+    string? ReadOnlyOutputFolder { get; }
 }
 
 /// <summary>The store in use: the disk, unless the app's platform sets another.</summary>
@@ -117,6 +120,8 @@ public sealed class LocalFileStore : IFileStore
     }
 
     public string AppFolder => AppContext.BaseDirectory;
+
+    public string? ReadOnlyOutputFolder => null;
 
     public string SettingsFolder
     {
