@@ -16,8 +16,9 @@ unit COled
     // low by making it an output; port B's output bits stay 0. A bit is about 37 cycles (about
     // 380 kHz at 14 MHz), so Show takes about 25 ms.
 
-    uses "../../System/Definitions"
-    uses "../../System/Memory"
+    // Self-contained as the C runtime is: no System or Interface units.
+    uses "CZP"
+    uses "CRuntime"
 
     // zero page: a cca program's runtime keeps 0x5A-0x61, its variables 0x70-0xDF
     const byte fb       = 0x68;   // 0x68-0x69: the frame buffer (from Begin)
@@ -49,6 +50,8 @@ unit COled
     const byte topL   = ZP.M15;   // y of the character's top
     const byte topH   = ZP.M16;
 
+    const byte portB = 0xF0;      // the VIA's port B and its data direction (ZP.PORTB, ZP.DDRB)
+    const byte ddrB  = 0xF2;
     const byte oledAddress = 0x3C;
 
     // Display off; clock; multiplex 64; offset 0; start line 0; charge pump on; horizontal
@@ -87,23 +90,21 @@ unit COled
         0x1F, 0x20, 0x40, 0x20, 0x1F,   0x7F, 0x20, 0x18, 0x20, 0x7F,   0x63, 0x14, 0x08, 0x14, 0x63,
         0x03, 0x04, 0x78, 0x04, 0x03,   0x61, 0x51, 0x49, 0x45, 0x43 };
 
-    // Allocates and clears the frame buffer and sets the OLED up.
+    // Allocates the frame buffer (cleared) and sets the OLED up.
     // Out: TOP0 (and A) = 1 if the OLED answered, 0 if not (or no memory for the frame buffer); TOP1 = 0.
     Begin()
     {
         STZ ZP.TOP0
         STZ ZP.TOP1
-        LDA #0
-        STA ZP.ACCL
-        LDA #4                          // 1024 bytes
+        STZ ZP.ACCL
+        LDA #4                          // 1024 bytes, cleared
         STA ZP.ACCH
-        Memory.AllocateRaw();
+        CRuntime.Allocate();
         if (NC) { LDA #0 return; }
         LDA ZP.IDXL
         STA fb
         LDA ZP.IDXH
         STA fbH
-        Clear();
 
         // the commands: control byte 0x00, then the setup
         LDA #0x00
@@ -384,24 +385,24 @@ unit COled
     // start: SDA falls while SCL is high
     i2cStart()
     {
-        RMB1 ZP.DDRB                    // SDA high
+        RMB1 ddrB                    // SDA high
         NOP NOP
-        RMB0 ZP.DDRB                    // SCL high
+        RMB0 ddrB                    // SCL high
         NOP NOP NOP NOP NOP
-        SMB1 ZP.DDRB                    // SDA low
+        SMB1 ddrB                    // SDA low
         NOP NOP NOP NOP NOP
-        SMB0 ZP.DDRB                    // SCL low
+        SMB0 ddrB                    // SCL low
         NOP NOP
     }
 
     // stop: SDA rises while SCL is high
     i2cStop()
     {
-        SMB1 ZP.DDRB                    // SDA low
+        SMB1 ddrB                    // SDA low
         NOP NOP
-        RMB0 ZP.DDRB                    // SCL high
+        RMB0 ddrB                    // SCL high
         NOP NOP NOP NOP NOP
-        RMB1 ZP.DDRB                    // SDA high
+        RMB1 ddrB                    // SDA high
         NOP NOP NOP NOP NOP
     }
 
@@ -430,21 +431,21 @@ unit COled
         loop
         {
             ASL outByte
-            if (C) { RMB1 ZP.DDRB } else { SMB1 ZP.DDRB }   // SDA = the bit
-            RMB0 ZP.DDRB                // SCL high
+            if (C) { RMB1 ddrB } else { SMB1 ddrB }   // SDA = the bit
+            RMB0 ddrB                // SCL high
             NOP NOP NOP
-            SMB0 ZP.DDRB                // SCL low
+            SMB0 ddrB                // SCL low
             DEY
             if (Z) { break; }
         }
-        RMB1 ZP.DDRB                    // the device pulls SDA low during the ninth clock
+        RMB1 ddrB                    // the device pulls SDA low during the ninth clock
         NOP NOP
-        RMB0 ZP.DDRB                    // SCL high
+        RMB0 ddrB                    // SCL high
         NOP NOP NOP
-        LDA ZP.PORTB
+        LDA portB
         AND #0x02
         STA acked
-        SMB0 ZP.DDRB                    // SCL low
+        SMB0 ddrB                    // SCL low
         PLY
     }
 }

@@ -5,9 +5,7 @@ program OledTest
 
     #define CPU_65C02S
 
-    uses "../../../Applets/System/Definitions"
-    uses "../../../Applets/System/Print"
-    uses "../../../Applets/C/Runtime/COled"
+    uses "../../../Applets/C/Runtime/COled"     // with CZP and CRuntime: no System units
 
     const string hi = "Hi";
 
@@ -18,8 +16,9 @@ program OledTest
         ORA ZP.TOP1
         CLC
         ADC #'0'
-        Print.Char();
-        Print.NewLine();
+        printChar();
+        LDA #0x0A
+        printChar();
 
         LDA #64                         // the pixel at 64, 32
         STA ZP.M0
@@ -83,5 +82,11 @@ program OledTest
         COled.Char();
 
         COled.Show();
+    }
+
+    printChar()
+    {
+        LDX #0x24                       // PrintChar
+        JMP [ZP.BIOSDISPATCH]
     }
 }

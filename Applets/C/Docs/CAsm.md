@@ -85,11 +85,11 @@ System and Interface units took 26 KB.
 
 `Applets/C/Runtime/COled.asm` (`/usr/include/c/coled.asm` on the board): the 128 x 64 SSD1306
 OLED at I2C address 0x3C, the same driver as cc's `Oled.asm`, as a unit asm builds into the
-program. The picture is drawn in a 1 KB frame buffer from the heap; `Show` sends it.
+program; like the runtime it uses only `CZP` and `CRuntime`, no System units. The picture is drawn in a 1 KB frame buffer from the heap; `Show` sends it.
 
 | Call | Inputs | Does |
 |---|---|---|
-| `COled.Begin()` | | Allocates and clears the frame buffer, sets the OLED up. `TOP0` (and A) = 1 if it answered, else 0; `TOP1` = 0 |
+| `COled.Begin()` | | Allocates the frame buffer (`CRuntime.Allocate`), sets the OLED up. `TOP0` (and A) = 1 if it answered, else 0; `TOP1` = 0 |
 | `COled.Clear()` | | Clears the frame buffer |
 | `COled.Show()` | | Sends the frame buffer to the OLED |
 | `COled.Pixel()` | x, y, on | Sets (on not 0) or clears the pixel; nothing off the screen |
