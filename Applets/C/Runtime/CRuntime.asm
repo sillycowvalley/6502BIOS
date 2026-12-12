@@ -1,6 +1,6 @@
 unit CRuntime
 {
-    // The runtime of a C program that cc wrote as Hopper Assembly (Applets/C/Docs/CAsm.md).
+    // The runtime of a C program that cc wrote as Hopper Assembly (Applets/C/Docs/CC.md).
     // A value is worked on in ZP.TOP (char: TOP0, int and char*: TOP0-1, long: TOP0-3);
     // a binary operation's left value waits on the 6502 stack and is pulled into ZP.NEXT.
     // A function's locals and arguments are in its frame, [FP] + offset: locals first, then

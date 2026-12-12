@@ -4,25 +4,28 @@ using Xunit.Abstractions;
 namespace Hopper6502.Bios.Tests;
 
 /// <summary>
-/// cca (Applets/C/CCA.asm) on the v2 board: it compiles a C program to Hopper Assembly, asm
+/// cc (Applets/C/CC.asm) on the v2 board: it compiles a C program to Hopper Assembly, asm
 /// assembles that with the C runtime (Applets/C/Runtime, in /usr/include/c as Install /usr puts
 /// it) and the program runs. The C samples and tests/TestData/C/features.c, each checked by what
 /// it prints.
 /// </summary>
-public class CcaTests
+public class CcTests
 {
     private readonly ITestOutputHelper log;
 
-    public CcaTests(ITestOutputHelper log) { this.log = log; }
+    public CcTests(ITestOutputHelper log) { this.log = log; }
 
     /// <summary>
-    /// A board with cca and asm in /bin, /usr/include as Install /usr leaves it (System, Interface
+    /// A board with cc and asm in /bin, /usr/include as Install /usr leaves it (System, Interface
     /// and the C runtime, in lower case) and the C file in /c, the current folder.
     /// </summary>
-    internal static BiosMachine Card(string cFile, params (string Path, string Text)[] files)
+    internal static BiosMachine Card(string cFile, params (string Path, string Text)[] files) => Card(cFile, null, files);
+
+    /// <summary>As <see cref="Card(string, (string, string)[])"/>, with an SSD1306 on the I2C header if given.</summary>
+    internal static BiosMachine Card(string cFile, Ssd1306? oled, params (string Path, string Text)[] files)
     {
         var m = new BiosMachine(boot: false);
-        m.Disk.Write("bin/cca", Builds.Applet("C/CCA.asm").Image, true);
+        m.Disk.Write("bin/cc", Builds.Applet("C/CC.asm").Image, true);
         m.Disk.Write("bin/asm", Builds.Applet("Asm/asm.asm").Image, true);
         foreach (string folder in new[] { "usr", "usr/include", "usr/include/system", "usr/include/interface", "usr/include/c", "c" })
             m.Disk.MakeFolder(folder);
@@ -42,6 +45,7 @@ public class CcaTests
         m.Disk.Write("c/" + Path.GetFileName(cFile).ToLowerInvariant(), File.ReadAllBytes(cFile), false);
         foreach (var (path, text) in files)
             m.Disk.Write(path, Encoding.ASCII.GetBytes(text), false);
+        if (oled != null) m.Sbc.I2c.Attach(oled);
         m.Boot();
         m.Command("cd /c");
         return m;
@@ -59,17 +63,31 @@ public class CcaTests
         return text[..^"/c $ ".Length].Replace("\r", "");
     }
 
-    /// <summary>cca, then asm: the program NAME in /c. Returns cca's and asm's output.</summary>
+    /// <summary>
+    /// Types "cc NAME" in /c: cc writes NAME.asm and chains to "asm NAME.asm", which the shell
+    /// runs as if typed. Returns everything both printed (without CRs).
+    /// </summary>
+    internal static string Compile(BiosMachine m, string name)
+    {
+        m.Mark();
+        m.Type("cc " + name + "\r");
+        m.WaitFor("\n", 50_000_000);
+        string text = m.WaitFor("/c $ ", 8_000_000_000);
+        if (text.Contains("Wrote "))
+            text += m.WaitFor("/c $ ", 20_000_000_000);  // the chained asm
+        return text.Replace("\r", "");
+    }
+
+    /// <summary>cc, which chains to asm: the program NAME in /c. Returns their output.</summary>
     private string Build(BiosMachine m, string name)
     {
-        string cca = Run(m, "cca " + name, 8_000_000_000);
-        log.WriteLine(cca);
-        Assert.Contains("Wrote " + name + ".asm", cca);
-        string asm = Run(m, "asm " + name);
-        log.WriteLine(asm);
-        Assert.Contains(name + ": ", asm);
-        Assert.Contains(" bytes", asm);
-        return cca + asm;
+        string text = Compile(m, name);
+        log.WriteLine(text);
+        Assert.Contains("Wrote " + name + ".asm", text);
+        Assert.Contains("asm " + name + ".asm\n", text);
+        Assert.Contains(name + ": ", text);
+        Assert.Contains(" bytes", text);
+        return text;
     }
 
     [Theory]
@@ -215,15 +233,26 @@ public class CcaTests
         Assert.Equal("hello\nworld", Encoding.ASCII.GetString(m.Disk.Read("c/notes")));
     }
 
-    [Theory]
-    [InlineData("Samples/pong.c", "pong")]       // the OLED: not yet
-    public void WhatItCannotDoYetLeavesNoFile(string source, string name)
+    [Fact]
+    public void IntIsSignedAndPointersAreNot()
     {
-        var m = Card(TestPaths.Repo(Path.Combine("Applets", "C", source)));
-        string text = Run(m, "cca " + name, 8_000_000_000);
-        log.WriteLine(text);
-        Assert.Contains("Error: 0x0C", text);       // NotImplemented
-        Assert.Contains("No output: " + name + ".asm", text);
-        Assert.DoesNotContain(m.Disk.AllFiles(), f => f.Name == name + ".asm");
+        const string source =
+            "void main() {\n" +
+            "    int i; int x; char* p; char* q;\n" +
+            "    x = -49;\n" +
+            "    printf(\"%d %d\\n\", x * 229 / 100, x % 3);\n" +
+            "    for (i = -2; i <= 1; i++) { printf(\"%d \", i); }\n" +
+            "    if (x < 5) { printf(\"lt \"); }\n" +
+            "    i = 32767; i++; printf(\"%d\\n\", i);\n" +
+            "    p = malloc(30000); q = p + 29000;\n" +
+            "    if (p < q) { printf(\"pointers\\n\"); }\n" +
+            "}\n";
+        string file = Path.Combine(Path.GetTempPath(), "hopper-cc-" + Guid.NewGuid().ToString("N"), "signed.c");
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        File.WriteAllText(file, source);
+        var m = Card(file);
+        Build(m, "signed");
+        Assert.Contains("-112 -1\n-2 -1 0 1 lt -32768\npointers\n", Run(m, "/c/signed"));
+        m.Disk.Check();
     }
 }

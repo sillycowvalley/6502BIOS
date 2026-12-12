@@ -221,12 +221,12 @@ path, `bin/ls`; `HF3` in the v3 flash).
 ### /bin
 
 The v2 shell's commands (`ls`, `pwd`, `mkdir`, `rmdir`, `rm`, `mv`, `cp`, `cat`, `df`, `diskerr`, `hd`) and the
-tools `cc`, `cca`, `vasm`, `vm`, `edit`, `receive` and `asm` are programs in the card's `/bin` ([Shell.md](Shell.md)). The
+tools `cc`, `vasm`, `vm`, `edit`, `receive` and `asm` are programs in the card's `/bin` ([Shell.md](Shell.md)). The
 IDE builds them from `Applets\Commands` and the tools' folders:
 
 - **A blank card gets them by itself.** When a BIOS applet starts on a card with no file system,
-  the IDE writes the file system with `/bin` filled straight into the card before the BIOS boots.
-  Messages lists what went in.
+  the IDE writes the file system with `/bin` filled straight into the card before the BIOS boots,
+  and the C runtime in `/usr/include/c`, so `cc` works at once. Messages lists what went in.
 - **Tools → Install /bin** puts them there again on the running v2 board, at the BIOS prompt, with
   `hex /bin/name` for each (replacing older copies): use it after changing one of them, or after
   `format`. You see each upload in the Console; Messages says when all are in.
@@ -245,7 +245,7 @@ the board, to compile, assemble or read there:
 | `/usr/src/asm` | the benchmarks (`Benchmarks\*.asm`), for `asm` ([Asm.md](Asm.md)) |
 | `/usr/include/system` | the System units (`Applets\System\*.asm`), which `asm` finds for `uses` |
 | `/usr/include/interface` | the Interface files (`Interface\*.asm`) |
-| `/usr/include/c` | the C runtime (`Applets\C\Runtime\*.asm`), all the programs `cca` writes need ([CAsm.md](../Applets/C/Docs/CAsm.md)) |
+| `/usr/include/c` | the C runtime (`Applets\C\Runtime\*.asm`), which every program `cc` makes needs ([CC.md](../Applets/C/Docs/CC.md)) |
 
 Names are made lower case (`HexDump.VMA` becomes `hexdump.vma`; a `.asm` name too long for the
 card loses its `.asm`: `biosinterface`; a file over 32767 bytes, the most a BIOS file holds, is left

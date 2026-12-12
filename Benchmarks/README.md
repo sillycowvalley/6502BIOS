@@ -25,17 +25,16 @@ name to the next prompt, so loading the program, its output and its exit are inc
 
 ### C beside assembly
 
-The same work in C, same output, measured the same way: compiled by CC on the board (`cc sieve`,
-`cc mandel`), and by cca and asm on the board (`cca sieve`, then `asm sieve`:
-[CAsm.md](../Applets/C/Docs/CAsm.md)).
+The same work in C, same output, measured the same way: compiled by cc on the board (`cc sieve`,
+which writes `sieve.asm` and chains to `asm`: [CC.md](../Applets/C/Docs/CC.md)).
 
-| Benchmark | Assembly | C by CC | CC cycles | C by cca | cca cycles |
-|---|---:|---:|---:|---:|---:|
-| BYTE sieve | 0.76 s | 10.81 s (`sieve.c`) | 151,265,409 | 1.50 s | 20,984,215 |
-| Mandelbrot | 4.16 s | 16.52 s (`mandel.c`) | 231,294,144 | 4.82 s | 67,536,910 |
+| Benchmark | Assembly | C | C cycles | C is slower by |
+|---|---:|---:|---:|---:|
+| BYTE sieve | 0.76 s | 1.50 s (`sieve.c`) | 20,984,215 | 2.0 x |
+| Mandelbrot | 4.16 s | 4.82 s (`mandel.c`) | 67,536,910 | 1.16 x |
 
 The tests are `tests/Hopper6502.Bios.Tests/RegularBenchmarkTests.cs`. They build and run
-each benchmark (the C ones compiled by CC, and by cca and asm, on the emulated board), check what it prints (the Mandelbrot picture and the cruncher's numbers are
+each benchmark (the C ones compiled by cc and asm on the emulated board), check what it prints (the Mandelbrot picture and the cruncher's numbers are
 worked out in C# from the listings), and fail if a benchmark gets more than 10% slower than the
 cycles above. When an optimisation makes one faster, update the figure here and in the test.
 

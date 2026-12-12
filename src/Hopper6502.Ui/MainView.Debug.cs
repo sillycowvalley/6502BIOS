@@ -1297,8 +1297,8 @@ public partial class MainView
     }
 
     /// <summary>
-    /// A blank v2 card gets a file system with /bin already filled (ls, cc, edit ...), so the
-    /// shell's commands are there from the first run. If they do not build, the BIOS formats the
+    /// A blank v2 card gets a file system with /bin already filled (ls, cc, edit ...) and the C
+    /// runtime in /usr/include/c, so the shell's commands and cc work from the first run. If they do not build, the BIOS formats the
     /// card as before and /bin starts empty.
     /// </summary>
     private void FillBlankCard(EmulatorSession board)
@@ -1308,8 +1308,10 @@ public partial class MainView
         if (programs.Count == 0) return;
         try
         {
-            board.FillCard(programs);
-            Report($"The emulated CompactFlash card was blank: it now has a file system, with {string.Join(", ", programs.Select(p => p.Name))} in /bin.");
+            var cRuntime = UsrFiles.CRuntime();
+            board.FillCard(programs, cRuntime);
+            Report($"The emulated CompactFlash card was blank: it now has a file system, with {string.Join(", ", programs.Select(p => p.Name))} in /bin"
+                + (cRuntime.Count > 0 ? $" and the C runtime in {UsrFiles.CRuntimeFolder}." : "."));
         }
         catch (Exception ex) when (ex is InvalidOperationException or ArgumentException)
         {

@@ -205,59 +205,6 @@ public class AppletTests
         m.Disk.Check();
     }
 
-    [Theory]
-    [InlineData("hello.c", "", "Hello World!")]
-    [InlineData("Fibo.c", "", "Fibo(10) = 55")]
-    [InlineData("Loop.c", "", "10000")]
-    [InlineData("Args.c", " ONE", "Argument:   ONE")]
-    public void CcCompilesSamplesAndTheyRun(string sample, string args, string expected)
-    {
-        var m = With(("bin/cc", "C/CC.asm"));
-        string name = Path.GetFileNameWithoutExtension(sample);
-        m.Disk.Write(name + ".c", Sample("C/Samples/" + sample), false);
-        m.Boot();
-        string compile = Run(m, "cc " + name, 8_000_000_000);
-        Assert.True(m.Disk.Files().Any(f => f.Name == name && f.Executable), compile);
-        Assert.Contains(expected, Run(m, name + args, 8_000_000_000));
-        m.Disk.Check();
-    }
-
-    [Fact]
-    public void CcIntIsSignedAndPointersAreNot()
-    {
-        const string source =
-            "void main() {\n" +
-            "    int i; int x; char* p; char* q;\n" +
-            "    x = -49;\n" +
-            "    printf(\"%d %d\\n\", x * 229 / 100, x % 3);\n" +
-            "    for (i = -2; i <= 1; i++) { printf(\"%d \", i); }\n" +
-            "    if (x < 5) { printf(\"lt \"); }\n" +
-            "    i = 32767; i++; printf(\"%d\\n\", i);\n" +
-            "    p = malloc(30000); q = p + 29000;\n" +
-            "    if (p < q) { printf(\"pointers\\n\"); }\n" +
-            "}\n";
-        var m = With(("bin/cc", "C/CC.asm"));
-        m.Disk.Write("signed.c", Encoding.ASCII.GetBytes(source), false);
-        m.Boot();
-        string compile = Run(m, "cc signed", 8_000_000_000);
-        Assert.True(m.Disk.Files().Any(f => f.Name == "signed" && f.Executable), compile);
-        string text = Run(m, "signed").Replace("\r", "");
-        Assert.Contains("-112 -1\n-2 -1 0 1 lt -32768\npointers\n", text);
-        m.Disk.Check();
-    }
-
-    [Fact]
-    public void CcCompilesTypeAndTheProgramRuns()
-    {
-        var m = With(("bin/cc", "C/CC.asm"));
-        m.Disk.Write("type.c", Sample("C/Tools/Type.c"), false);
-        m.Boot();
-        string text = Run(m, "cc type.c", 4_000_000_000);
-        Assert.True(m.Disk.Files().Any(f => f.Name == "type" && f.Executable), text);
-        Assert.Contains("FILE* fp = fopen(arg, \"r\");", Run(m, "type type.c").Replace("\r", ""));
-        m.Disk.Check();
-    }
-
     [Fact]
     public void DotRunsAndQuitsWithEscape()
     {

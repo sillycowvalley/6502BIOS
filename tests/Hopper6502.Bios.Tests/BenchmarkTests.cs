@@ -46,6 +46,18 @@ public class BenchmarkTests
         return m.LastMatchCycle - start;
     }
 
+    /// <summary>As Measure, to the prompt after the line the command chained to (cc chains to asm).</summary>
+    private static long MeasureChained(BoardConsole m, string line)
+    {
+        m.Mark();
+        m.Type(line + "\r");
+        m.WaitFor("\n", 50_000_000);
+        long start = m.LastMatchCycle;
+        m.WaitFor("$ ", 20_000_000_000);
+        m.WaitFor("$ ", 20_000_000_000);
+        return m.LastMatchCycle - start;
+    }
+
     private void Report(string what, long cycles, long recorded)
     {
         double ms = cycles / V2Hz * 1000;
@@ -58,10 +70,13 @@ public class BenchmarkTests
     {
         var m = Machine();
         Report("ls -l /bin (6 files)", Measure(m, "ls -l /bin"), Recorded.Ls);
-        Report("Load /bin/cc (18.0 KB), no arguments", Measure(m, "cc"), Recorded.LoadCc);
+        Report("Load /bin/cc (17.2 KB), no arguments", Measure(m, "cc"), Recorded.LoadCc);
         Report("systest FILL (save 32 x 256 bytes)", Measure(m, "systest FILL W.DAT 32"), Recorded.Save32);
-        Report("cc hello (compile hello.c)", Measure(m, "cc hello"), Recorded.CcHello);
-        Report("hello (compiled hello.c)", Measure(m, "hello"), Recorded.RunHello);
+        // cc on a card of its own (CcTests.Card: cc, asm, the C runtime and hello.c in /c), so the
+        // others keep the card they were recorded on (ls and loads walk the whole directory)
+        var c = CcTests.Card(TestPaths.Repo(Path.Combine("Applets", "C", "Samples", "hello.c")));
+        Report("cc hello (compile hello.c, then asm)", MeasureChained(c, "cc hello"), Recorded.CcHello);
+        Report("hello (compiled hello.c)", Measure(c, "hello"), Recorded.RunHello);
         Report("vasm vhello", Measure(m, "vasm vhello"), Recorded.Vasm);
         Report("vasm vsieve (Sieve.vma, 172 lines)", Measure(m, "vasm vsieve"), Recorded.VasmSieve);
         Report("vhello (a VM program) through vm", Measure(m, "vhello"), Recorded.Vm);
@@ -117,8 +132,8 @@ public class BenchmarkTests
         public const long Ls = 210_208;
         public const long LoadCc = 396_152;
         public const long Save32 = 873_501;
-        public const long CcHello = 590_607;
-        public const long RunHello = 30_942;
+        public const long CcHello = 7_356_865;
+        public const long RunHello = 55_308;
         public const long Vasm = 306_834;
         public const long VasmSieve = 1_027_189;
         public const long Vm = 139_450;

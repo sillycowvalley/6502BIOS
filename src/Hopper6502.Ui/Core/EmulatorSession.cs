@@ -230,15 +230,16 @@ public sealed class EmulatorSession : IDisposable
     }
 
     /// <summary>
-    /// Gives the v2 card a new file system with the programs in /bin (<see cref="BinPrograms.FillCard"/>),
+    /// Gives the v2 card a new file system with the programs in /bin and the C runtime, if given, in
+    /// /usr/include/c (<see cref="BinPrograms.FillCard"/>),
     /// before the board is started; the card is saved when the program stops. Nothing on v3.
     /// </summary>
-    public void FillCard(IEnumerable<BinProgram> programs)
+    public void FillCard(IEnumerable<BinProgram> programs, IEnumerable<UsrFile>? cRuntime = null)
     {
         lock (gate)
         {
             if (board is not HopperSbcV2 v2) return;
-            BinPrograms.FillCard(v2.Card.Image, programs);
+            BinPrograms.FillCard(v2.Card.Image, programs, cRuntime);
             cardSectorsWrittenAtLoad = -1;                              // written: save it
         }
     }

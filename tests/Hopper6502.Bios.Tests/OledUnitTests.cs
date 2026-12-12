@@ -3,8 +3,8 @@ using Xunit.Abstractions;
 namespace Hopper6502.Bios.Tests;
 
 /// <summary>
-/// COled (Applets/C/Runtime/COled.asm), the OLED unit of cca's programs: tests/TestData/C/OledTest.asm
-/// uses it, assembled by asm on the board from /usr/include/c (as CcaTests.Card lays the card out)
+/// COled (Applets/C/Runtime/COled.asm), the OLED unit of C programs: tests/TestData/C/OledTest.asm
+/// uses it, assembled by asm on the board from /usr/include/c (as CcTests.Card lays the card out)
 /// and by the IDE's assembler, each drawing on an emulated SSD1306.
 /// </summary>
 public class OledUnitTests
@@ -44,9 +44,9 @@ public class OledUnitTests
     [Fact]
     public void AsmOnTheBoardBuildsIt()
     {
-        // a copy that finds the unit where cca's programs do, in /usr/include/c
+        // a copy that finds the unit where C programs do, in /usr/include/c
         string text = File.ReadAllText(Source).Replace("\"../../../Applets/C/Runtime/COled\"", "\"/usr/include/c/coled\"");
-        var m = CcaTests.Card(Source, ("c/oledcard.asm", text));
+        var m = CcTests.Card(Source, ("c/oledcard.asm", text));
         var oled = new Ssd1306();
         oled.Scribble();
         m.Sbc.I2c.Attach(oled);

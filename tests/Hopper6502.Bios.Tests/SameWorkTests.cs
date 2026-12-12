@@ -29,13 +29,14 @@ public class SameWorkTests
         m.Disk.Write("bin/asm", Builds.Applet("Asm/asm.asm").Image, true);
         m.Disk.Write("bin/vasm", Builds.Applet("VM/vasm.asm").Image, true);
         m.Disk.Write("bin/vm", Builds.Applet("VM/VM.asm").Image, true);
-        foreach (string folder in new[] { "usr", "usr/src", "usr/src/c", "usr/src/vasm", "usr/src/asm", "usr/include", "usr/include/system", "usr/include/interface" })
+        foreach (string folder in new[] { "usr", "usr/src", "usr/src/c", "usr/src/vasm", "usr/src/asm", "usr/include", "usr/include/system", "usr/include/interface", "usr/include/c" })
             m.Disk.MakeFolder(folder);
         Copy(m, "Applets/C/Samples", "*.c", "usr/src/c");
         Copy(m, "Applets/VM/Samples", "*.vma", "usr/src/vasm");
         Copy(m, "Benchmarks", "*.asm", "usr/src/asm");
         Copy(m, "Applets/System", "*.asm", "usr/include/system");
         Copy(m, "Interface", "*.asm", "usr/include/interface");
+        Copy(m, "Applets/C/Runtime", "*.asm", "usr/include/c");
         m.Boot();
         return m;
     }
@@ -61,6 +62,8 @@ public class SameWorkTests
         string command = language switch { Language.C => $"cc {name}", Language.Asm => $"asm {name}.asm {name}", _ => $"vasm {name}" };
         m.Command("cd /usr/src/" + folder);
         string text = m.Command(command, 8_000_000_000).Replace("\r", "");
+        if (language == Language.C)
+            text += BoardConsole.BeforePrompt(m.WaitFor("$ ", 20_000_000_000)).Replace("\r", "");   // the asm cc chained to
         log.WriteLine($"$ {command}\n{text}");
         Assert.True(m.Disk.AllFiles().Any(f => f.Path == $"/usr/src/{folder}/{name}"), text);
         return m;
