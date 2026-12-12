@@ -368,15 +368,12 @@ unit Shell
                 Args.Get();
                 BuildName();
                 if (NC) { return; }
-                LDA # File.DirWalkAction.FindExecutable
-                File.Exists();
-                if (C)
-                {
-                    loadAndRun();
-                    return;
-                }
+                loadAndRun();           // one lookup: Load finds the program or says it is not there
+                if (C) { return; }
                 LDA ZP.LastError
-                if (NZ) { return; }     // a bad name
+                CMP # ErrorID.FileNotFound
+                if (NZ) { return; }     // a bad name, too big, a disk error
+                STZ ZP.LastError
                 LDA Slots.S4
                 if (Z)
                 {
@@ -467,7 +464,7 @@ unit Shell
     }
 
     // STR = executable name: loads it at UserMemory (v2: with FileLoad), starts the heap
-    // after it and calls it.
+    // after it and calls it. Out: C clear if it was not loaded (LastError says why).
     loadAndRun()
     {
         LDA #(Address.UserMemory % 256)
@@ -484,7 +481,7 @@ unit Shell
         if (NC) { return; }
         LDA ZP.ACCL
         ORA ZP.ACCH
-        if (Z) { return; }              // an empty file: nothing to run
+        if (Z) { SEC return; }          // an empty file: nothing to run
         LDA ZP.ACCL
         CMP #1                          // C set if the last page is partly used
         LDA ZP.ACCH
@@ -495,6 +492,7 @@ unit Shell
         callProgram();
         CLD
         CLI
+        SEC
     }
 
     callProgram()

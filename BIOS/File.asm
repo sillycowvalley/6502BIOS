@@ -646,6 +646,17 @@ unit File
         if (Z) { INC entryH }
     }
 
+    // ptr = the next entry in SectorBuffer (meaningless once the scan moves to the next sector,
+    // which loads it again)
+    nextPtr()
+    {
+        CLC
+        LDA ptrL
+        ADC #32
+        STA ptrL
+        if (C) { INC ptrH }
+    }
+
     // Looks for NameBuffer in the folder folderL/folderH.
     // Out: C clear on a disk error. Else A = 1 (and NZ) if found: entry and ptr give the entry;
     // or A = 0 (and Z) if not: hasFree / freeEntry give the first free entry (if any).
@@ -657,8 +668,13 @@ unit File
         {
             belowEnd();
             if (NC) { break; }
-            loadFound();
-            if (NC) { return; }
+            LDA entry
+            AND #0x0F
+            if (Z)                      // a new directory sector (16 entries each)
+            {
+                loadFound();
+                if (NC) { return; }
+            }
             LDA [ptr]
             if (Z)
             {
@@ -674,6 +690,7 @@ unit File
                 }
             }
             nextEntry();
+            nextPtr();
         }
         LDA entryH                      // none free below the end: the end itself, if there is room
         CMP #(1024 / 256)
@@ -1957,12 +1974,12 @@ unit File
     // Out: C set, entry and ptr = it; C clear at the directory's end (or on a disk error).
     nextInFolder()
     {
+        belowEnd();
+        if (NC) { return; }
+        loadFound();
+        if (NC) { return; }
         loop
         {
-            belowEnd();
-            if (NC) { return; }
-            loadFound();
-            if (NC) { return; }
             LDA [ptr]
             if (NZ)
             {
@@ -1970,6 +1987,16 @@ unit File
                 if (C) { return; }
             }
             nextEntry();
+            nextPtr();
+            belowEnd();
+            if (NC) { return; }
+            LDA entry
+            AND #0x0F
+            if (Z)                      // a new directory sector
+            {
+                loadFound();
+                if (NC) { return; }
+            }
         }
     }
 
