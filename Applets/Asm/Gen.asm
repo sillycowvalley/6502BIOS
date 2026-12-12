@@ -763,6 +763,63 @@ unit Gen
         if (Z) { Store.Advance(); return; }
         CMP # Store.Tk.Id
         if (NZ) { Asm.Syntax(); }
+        Store.IsStatementKw();
+        if (NZ) { keywordStatement(); return; }
+        plainStatement();
+    }
+
+    // A statement that is a label, an instruction or a call.
+    plainStatement()
+    {
+        Store.IdFirst();
+        STA AZ.t3                             // its parts
+        LDA #1
+        Store.PeekKind();
+        CMP # Store.Tk.LParen
+        if (Z)
+        {
+            // "Name ( )" is a call, even of a mnemonic's name
+            LDA #1
+            Store.PeekMore();
+            CMP # Store.Tk.RParen
+            if (Z) { call(); return; }
+            LDA # Store.Tk.LParen
+        }
+        LDX AZ.t3
+        CPX #1
+        if (Z)
+        {
+            // a label?
+            CMP # Store.Tk.Colon
+            if (Z)
+            {
+                Store.IdFirst();
+                userLabel();                  // A = its number
+                place();
+                Store.Advance();
+                Store.Advance();              // ':'
+                return;
+            }
+            // an instruction?
+            PHA
+            Store.IdFirst();
+            Names.Mnemonic();
+            if (NZ)
+            {
+                PLA
+                instruction();
+                return;
+            }
+            PLA
+        }
+        CMP # Store.Tk.LParen
+        if (Z) { call(); return; }
+        Asm.Syntax();
+    }
+
+    // A statement that starts with a keyword (if ... continue).
+    keywordStatement()
+    {
         LDA # Names.Kw.If
         Store.IsKw();
         if (Z) { ifStatement(); return; }
@@ -799,62 +856,7 @@ unit Gen
             breakOrContinue();
             return;
         }
-        // a label?
-        Store.IdFirst();
-        CMP #1
-        if (Z)
-        {
-            LDA #1
-            Store.PeekKind();
-            CMP # Store.Tk.Colon
-            if (Z)
-            {
-                Store.IdFirst();
-                userLabel();                  // A = its number
-                place();
-                Store.Advance();
-                Store.Advance();              // ':'
-                return;
-            }
-        }
-        // an instruction (unless it is "Name();")
-        Store.IdFirst();
-        CMP #1
-        if (Z)
-        {
-            LDY # Names.oMnem
-            LDA [AZ.name], Y
-            INY
-            ORA [AZ.name], Y
-            if (NZ)
-            {
-                emptyCall();
-                if (NC)
-                {
-                    instruction();
-                    return;
-                }
-            }
-        }
-        LDA #1
-        Store.PeekKind();
-        CMP # Store.Tk.LParen
-        if (Z) { call(); return; }
-        Asm.Syntax();
-    }
-
-    // Out: C set if the tokens are "Name ( )".
-    emptyCall()
-    {
-        LDA #1
-        Store.PeekKind();
-        CMP # Store.Tk.LParen
-        if (NZ) { CLC return; }
-        LDA #2
-        Store.PeekKind();
-        CMP # Store.Tk.RParen
-        if (NZ) { CLC return; }
-        SEC
+        plainStatement();                     // else, case, default: not here
     }
 
     // X = 1 for break, 0 for continue
@@ -1058,13 +1060,7 @@ unit Gen
         STZ AZ.bitBr                          // 1: a bit branch
         Store.IdFirst();
         // BBSn / BBRn zp?
-        LDY # Names.oMnem
-        LDA [AZ.name], Y
-        STA AZ.opRecL
-        INY
-        LDA [AZ.name], Y
-        STA AZ.opRecH
-        ORA AZ.opRecL
+        Names.Mnemonic();
         if (NZ)
         {
             LDA # OpTable.Mode.ZeroPageRelative
@@ -1363,27 +1359,43 @@ unit Gen
 
     // ---- instructions ----
 
+    // An instruction: AZ.name = its mnemonic's entry, AZ.opRec = its record (Names.Mnemonic).
     instruction()
     {
-        Store.IdFirst();
-        LDY # Names.oMnem
-        LDA [AZ.name], Y
-        STA AZ.opRecL
-        INY
-        LDA [AZ.name], Y
-        STA AZ.opRecH
-        LDA # Names.Kw.Jmp
-        Names.Is();
-        if (Z) { LDA #1 } else { LDA #0 }
-        STA AZ.isJmp
-        LDA # Names.Kw.Bit
-        Names.Is();
-        if (Z) { LDA #1 } else { LDA #0 }
+        STZ AZ.isJmp
+        STZ AZ.isBra
+        STZ AZ.t3                             // BIT
+        LDY #1                                // the mnemonic's second letter tells
+        LDA [AZ.opRec], Y
+        CMP #'M'
+        if (Z)
+        {
+            LDA # Names.Kw.Jmp
+            Names.Is();
+            if (Z) { INC AZ.isJmp }
+        }
+        else
+        {
+            CMP #'I'
+            if (Z)
+            {
+                LDA # Names.Kw.Bit
+                Names.Is();
+                if (Z) { INC AZ.t3 }
+            }
+            else
+            {
+                CMP #'R'
+                if (Z)
+                {
+                    LDA # Names.Kw.Bra
+                    Names.Is();
+                    if (Z) { INC AZ.isBra }
+                }
+            }
+        }
+        LDA AZ.t3
         PHA
-        LDA # Names.Kw.Bra
-        Names.Is();
-        if (Z) { LDA #1 } else { LDA #0 }
-        STA AZ.isBra
         Store.Advance();
         PLA
         if (NZ)
@@ -1392,45 +1404,64 @@ unit Gen
             releaseTrace();
             if (C) { return; }
         }
-        LDA # OpTable.Mode.Relative
-        OpTable.Lookup();
-        if (C)
+        // a mnemonic with one mode: relative, bit branch or implied are decided by it
+        LDY #4
+        LDA [AZ.opRec], Y                     // how many modes
+        CMP #1
+        if (Z)
         {
-            STZ AZ.bitBr
-            branchOperand();
-            return;
-        }
-        LDA # OpTable.Mode.ZeroPageRelative
-        OpTable.Lookup();
-        if (C)
-        {
-            PHA
-            Expr.Eval();
-            LDA AZ.val0
-            STA AZ.zpv
-            LDA # Store.Tk.Comma
-            Store.Expect();
-            LDA #1
-            STA AZ.bitBr
-            PLA
-            branchOperand();
-            return;
-        }
-        LDA # OpTable.Mode.Implied
-        OpTable.Lookup();
-        if (C) { node(); return; }
-        LDA # OpTable.Mode.Accumulator
-        OpTable.Lookup();
-        if (C)
-        {
-            LDA # Names.Kw.A
-            Store.IsKw();
+            INY
+            LDA [AZ.opRec], Y                 // the mode
+            INY
+            CMP # OpTable.Mode.Relative
             if (Z)
             {
-                Store.Advance();
-                LDA # OpTable.Mode.Accumulator
-                emit();
+                LDA [AZ.opRec], Y             // the opcode
+                STZ AZ.bitBr
+                branchOperand();
                 return;
+            }
+            CMP # OpTable.Mode.ZeroPageRelative
+            if (Z)
+            {
+                LDA [AZ.opRec], Y
+                PHA
+                Expr.Eval();
+                LDA AZ.val0
+                STA AZ.zpv
+                LDA # Store.Tk.Comma
+                Store.Expect();
+                LDA #1
+                STA AZ.bitBr
+                PLA
+                branchOperand();
+                return;
+            }
+            CMP # OpTable.Mode.Implied
+            if (Z)
+            {
+                LDA [AZ.opRec], Y
+                node();
+                return;
+            }
+        }
+        else
+        {
+            // modes are in increasing order: Accumulator, if there, is the first
+            INY
+            LDA [AZ.opRec], Y
+            CMP # OpTable.Mode.Accumulator
+            if (Z)
+            {
+                LDA # Names.Kw.A
+                Store.IsKw();
+                if (Z)
+                {
+                    Store.Advance();
+                    LDA # OpTable.Mode.Accumulator
+                    emit();
+                    return;
+                }
             }
         }
         Store.Kind();
@@ -1639,34 +1670,29 @@ unit Gen
         CMP # Store.Tk.Id
         if (NZ) { CLC return; }
         // not a keyword that starts a statement
-        LDX # Names.Kw.If
-        loop
-        {
-            STX AZ.kwi
-            TXA
-            Store.IsKw();
-            if (Z) { CLC return; }
-            LDX AZ.kwi
-            INX
-            CPX #(Names.Kw.Continue + 1)
-            if (Z) { break; }
-        }
+        Store.IsStatementKw();
+        if (NZ) { CLC return; }
         // not a call or a label
-        emptyCall();
-        if (C) { CLC return; }
         LDA #1
         Store.PeekKind();
         CMP # Store.Tk.Colon
         if (Z) { CLC return; }
+        CMP # Store.Tk.LParen
+        if (Z)
+        {
+            LDA #1
+            Store.PeekMore();
+            CMP # Store.Tk.RParen
+            if (Z) { CLC return; }
+        }
         // a mnemonic that is not also a declared name starts the next instruction
         Store.IdFirst();
         CMP #1
         if (Z)
         {
-            LDY # Names.oMnem
+            LDY # Names.oFlags                // a mnemonic (AZ.opRec is kept)
             LDA [AZ.name], Y
-            INY
-            ORA [AZ.name], Y
+            AND # Names.IsMnemonic
             if (NZ)
             {
                 Expr.Find();

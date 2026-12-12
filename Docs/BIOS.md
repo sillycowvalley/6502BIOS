@@ -259,7 +259,7 @@ repeatable) from a command's Enter to the next prompt, and fails if a figure gro
 | `ls -l /bin` (6 files) | 210,208 | 15.0 ms |
 | Load `/bin/cc` (18.0 KB) | 396,152 | 28.3 ms |
 | Save 32 x 256 bytes (`systest FILL`) | 873,501 | 62.4 ms |
-| `cc hello` (compile `hello.c`) | 590,607 | 42.2 ms |
+| `cc hello` (compile `hello.c`, then `asm` it) | 4,961,799 | 354.4 ms |
 | Run the compiled `hello` | 30,942 | 2.2 ms |
 | `vasm vhello` | 306,834 | 21.9 ms |
 | `vasm vsieve` (Sieve.vma, 172 lines) | 1,027,189 | 73.4 ms |

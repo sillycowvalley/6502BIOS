@@ -51,38 +51,35 @@ unit Expr
         level();
     }
 
-    // A = level: parses that level (and the ones above it), leaving the value on the stack.
+    // A = the lowest level to take: parses an operand and the operators of that level or
+    // higher after it (precedence climbing), leaving the value on the stack.
     level()
     {
-        CMP #10
-        if (Z) { unary(); return; }
-        PHA
-        INC A
-        level();
+        PHA                                  // the lowest level
+        unary();
         loop
         {
-            // an operator of this level?
+            // an operator at or above the lowest level?
             LDA [AZ.tok]
             CMP # Store.Tk.OrOr
             if (NC) { break; }
             CMP #(Store.Tk.Percent + 1)
             if (C) { break; }
-            SEC
-            SBC # Store.Tk.OrOr
+            PHA                              // the operator
             TAX
-            LDA levels, X
+            LDA levels - Store.Tk.OrOr, X
+            TSX
+            CMP 0x0102, X                    // the lowest level
+            if (NC) { PLA break; }
+            INC A
             STA AZ.t0
             PLA
             PHA
-            CMP AZ.t0
-            if (NZ) { break; }
-            LDA [AZ.tok]
-            PHA                              // the operator
+            LDA AZ.t0
+            PHA                              // its level + 1
             Store.Advance();
-            TSX
-            LDA 0x0102, X                    // this level
-            INC A
-            level();
+            PLA
+            level();                         // the right operand: the levels above it
             PLA
             apply();
         }

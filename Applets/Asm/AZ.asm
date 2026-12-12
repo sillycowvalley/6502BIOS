@@ -44,13 +44,12 @@ unit AZ
     const byte changed  = 0x76;     // a branch grew in this pass
     const byte vflags   = 0x77;     // the last value: bit 0 = it uses an address (method or data)
     const byte vsp      = 0x78;     // value stack: entries in use
-    const byte rdLeft   = 0x79;     // bytes left in FileDataBuffer
-    const byte rdLeftL  = 0x79;
-    const byte rdLeftH  = 0x7A;
+    const byte rdEnd    = 0x79;     // the end of the chunk in FileDataBuffer (0: 256 bytes)
+    const byte rdEmpty  = 0x7A;     // not 0 once the chunk is used up
     const byte rdPos    = 0x7B;     // next byte in FileDataBuffer
-    const byte rdOff    = 0x7C;     // bytes read from the file so far
-    const byte rdOffL   = 0x7C;
-    const byte rdOffH   = 0x7D;
+    const byte rdChunks = 0x7C;     // chunks read from the file so far
+    const byte rdChunksL= 0x7C;
+    const byte rdChunksH= 0x7D;
     const byte lineLen  = 0x7E;     // characters in lineBuf
     const byte linePos  = 0x7F;     // next character in lineBuf
     const byte inComment= 0x80;     // inside /* */
@@ -133,6 +132,9 @@ unit AZ
     const byte index    = 0xC0;     // an operand's index register: 0, 1 X, 2 Y
     const byte neg      = 0xC1;     // a written branch offset is negative
     const byte bitBr    = 0xC2;     // the branch is BBR/BBS (its zero page byte in zpv)
+    const byte pk       = 0xC3;     // Store.PeekKind's token cursor
+    const byte pkL      = 0xC3;
+    const byte pkH      = 0xC4;
 
     // ---- fixed RAM ----
     const uint ramStart   = 0xD000;
