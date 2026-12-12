@@ -110,6 +110,7 @@ unit BIOSInterface
         FileEntry = 0x7E,        // In: ZP.STR = path of a folder, ZP.ACC = entry to start at | Out: C = found, ACC = entry, STR = name, TOP = length, A = flags
         DiskFree = 0x80,         // In: None | Out: C = success, ZP.TOP = free bytes on the disk (32-bit)
         MemAllocateRaw = 0x82,   // In: ZP.ACC = size (16-bit) | Out: ZP.IDX = address, C = success | As MemAllocate, but not cleared
+        Chain = 0x84,            // In: ZP.STR = command line (at most 63 characters) | Out: C = accepted | The shell runs it when the program returns
 
         // TODO:
         // - I2C
