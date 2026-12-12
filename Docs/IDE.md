@@ -242,7 +242,7 @@ the board, to compile, assemble or read there:
 |---|---|
 | `/usr/src/c` | every `.c` file in `Applets\C\Samples` and `Applets\C\Tools` |
 | `/usr/src/vasm` | every `.vma` file in `Applets\VM\Samples` and `Applets\VM\Tools` |
-| `/usr/src/asm` | the benchmarks (`Benchmarks\*.asm`), for `asm` ([Asm.md](Asm.md)) |
+| `/usr/src/asm` | the benchmarks (`Benchmarks\*.asm`) and samples (`Applets\Asm\Samples`), for `asm` ([Asm.md](Asm.md)) |
 | `/usr/include/system` | the System units (`Applets\System\*.asm`), which `asm` finds for `uses` |
 | `/usr/include/interface` | the Interface files (`Interface\*.asm`) |
 | `/usr/include/c` | the C runtime (`Applets\C\Runtime\*.asm`), which every program `cc` makes needs ([CC.md](../Applets/C/Docs/CC.md)) |

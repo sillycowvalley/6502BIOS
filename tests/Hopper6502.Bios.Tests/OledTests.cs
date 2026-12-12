@@ -100,6 +100,38 @@ public class OledTests
         log.WriteLine(text);
         log.WriteLine(oled.Picture(0, 128, 4));
         Assert.Contains("Stopped", text);
+        AssertTopHalf(oled);
+    }
+
+    /// <summary>
+    /// Applets/Asm/Samples/MandOled.asm: the same picture in Hopper Assembly, built by asm on the
+    /// board with Float.asm and the C runtime's COled.
+    /// </summary>
+    [Fact]
+    public void AssemblyFloatMandelbrotDrawsTheSet()
+    {
+        var oled = new Ssd1306();
+        var m = CcTests.Card(TestPaths.Repo(Path.Combine("Applets", "Asm", "Samples", "MandOled.asm")), oled);
+        string built = m.Command("asm mandoled.asm", 14_000_000L * 60);
+        log.WriteLine(built);
+        Assert.DoesNotContain("rror", built);
+        int frames = oled.Frames;
+        m.Mark();
+        m.Type("/c/mandoled\r");
+        long limit = m.Cycles + 14_000_000L * 120;
+        while (oled.Frames < frames + 5 && m.Cycles < limit)     // the clear, then 4 bands
+            m.Run(1_000_000);
+        m.Type("x");
+        string text = m.WaitFor("/c $ ", 14_000_000L * 20).Replace("\r", "");
+        log.WriteLine(text);
+        log.WriteLine(oled.Picture(0, 128, 4));
+        Assert.Contains("Stopped", text);
+        AssertTopHalf(oled);
+    }
+
+    // rows 0-31 of the set, as .NET's floats draw it
+    private static void AssertTopHalf(Ssd1306 oled)
+    {
         for (int py = 0; py < 32; py++)
         {
             float cy = (py - 32) * 0.0390625f;
