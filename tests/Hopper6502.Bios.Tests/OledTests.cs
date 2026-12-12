@@ -79,6 +79,7 @@ public class OledTests
     [Theory]
     [InlineData("pong.c", "Pong: any key ends it")]
     [InlineData("snake.c", "Snake: any key ends it")]
+    [InlineData("bounce.c", "Bounce: any key ends it")]
     public void TheGamesPlayUntilAKey(string sample, string banner)
     {
         var oled = new Ssd1306();
