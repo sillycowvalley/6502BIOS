@@ -227,11 +227,14 @@ public sealed class AssemblyResult
         return sb.ToString();
     }
 
+    /// <summary>Data bytes per Intel HEX record: the BIOS's hex takes up to 128 (Interface/Limits.asm); longer records mean fewer characters on the serial line.</summary>
+    public const int HexRecordSize = 128;
+
     private void WriteHex(StringBuilder sb, int start, int end)
     {
-        for (int address = start; address < end; address += 16)
+        for (int address = start; address < end; address += HexRecordSize)
         {
-            int count = Math.Min(16, end - address);
+            int count = Math.Min(HexRecordSize, end - address);
             int sum = count + (address >> 8) + (address & 0xFF);
             sb.Append(':').Append(count.ToString("X2")).Append(address.ToString("X4")).Append("00");
             for (int i = 0; i < count; i++)

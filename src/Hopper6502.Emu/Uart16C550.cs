@@ -469,6 +469,22 @@ public sealed class Uart16C550 : ISerialPort
         }
     }
 
+    /// <summary>
+    /// Sends at once the character being shifted out and those waiting in the transmit FIFO (as
+    /// far as CTS allows). A debugger calls it when the CPU stops: the real chip keeps sending
+    /// while the CPU is halted, so what the program wrote appears.
+    /// </summary>
+    public void FinishTransmit()
+    {
+        if (shifting)
+        {
+            shifting = false;
+            Sent(shiftByte);
+        }
+        while (transmitFifo.Count > 0 && (!AutoFlow || ClearToSend)) Sent(transmitFifo.Dequeue());
+        if (transmitFifo.Count == 0) thrInterrupt = true;
+    }
+
     private void TickTransmitter(int cycles, long character)
     {
         long carry = 0;

@@ -100,6 +100,20 @@ public class UartTests
     }
 
     [Fact]
+    public void FinishTransmitSendsWhatIsWaiting()
+    {
+        var uart = Configured(fcr: 0x07);
+        var sent = new List<byte>();
+        uart.Transmitted += sent.Add;
+        for (int i = 0; i < 10; i++) uart.Write(Uart16C550.RegData, (byte)i);
+        Run(uart, 100);                                         // the first byte is shifting
+        uart.FinishTransmit();                                  // a debugger stops the CPU
+        Assert.Equal(Enumerable.Range(0, 10).Select(i => (byte)i), sent);
+        Assert.Equal(0, uart.TransmitLevel);
+        Assert.NotEqual(0, uart.Read(Uart16C550.RegLsr) & 0x20);  // THRE: room for 16 again
+    }
+
+    [Fact]
     public void DivisorZeroStopsTheLine()
     {
         var uart = new Uart16C550();
