@@ -1,8 +1,11 @@
 unit Float
 {
-    uses "Shared"     // Shared.SwapNextTop
-    
+    // Uses no other unit: outside itself it names only ZP's TOP, NEXT, M0-M17, LastError and
+    // BIOSDISPATCH (Interface/ZeroPage.asm for an applet, Applets/C/Runtime/CZP.asm for C), and
+    // makes its one BIOS call (PrintChar) by number.
+
     const byte numericOverflow = 0x31;   // ErrorID.NumericOverflow
+    const byte sysPrintChar    = 0x24;   // SysCall.PrintChar
 
     // IEEE 754 single precision in NEXT and TOP (results in NEXT). The BIOS has no float
     // calls: this unit is the implementation (an applet that uses it carries it).
@@ -794,6 +797,391 @@ unit Float
         SEC
     }
 
+    // NEXT = (float)NEXT, the long in NEXT rounded to nearest (ties to even). C set.
+    FromLong()
+    {
+        LDA ZP.NEXT3
+        AND #0x80
+        STA aSign
+        if (NZ)
+        {
+            LDX # ZP.NEXT0              // |NEXT| (-2^31 stays 0x80000000, right unsigned)
+            negate();
+        }
+        LDA ZP.NEXT0
+        ORA ZP.NEXT1
+        ORA ZP.NEXT2
+        ORA ZP.NEXT3
+        if (Z)
+        {
+            resultZero();               // A = 0: +0
+            return;
+        }
+        LDA #(127 + 31)                 // bit 31 set is 1.x * 2^31
+        STA expL
+        STZ expH
+        loop
+        {
+            LDA ZP.NEXT3
+            if (NZ) { break; }
+            LDA ZP.NEXT2                // a zero top byte: up 8 bits
+            STA ZP.NEXT3
+            LDA ZP.NEXT1
+            STA ZP.NEXT2
+            LDA ZP.NEXT0
+            STA ZP.NEXT1
+            STZ ZP.NEXT0
+            LDA expL
+            SEC
+            SBC #8
+            STA expL
+        }
+        loop
+        {
+            LDA ZP.NEXT3
+            if (MI) { break; }
+            ASL ZP.NEXT0
+            ROL ZP.NEXT1
+            ROL ZP.NEXT2
+            ROL ZP.NEXT3
+            DEC expL
+        }
+        LDA ZP.NEXT3
+        STA aMant2
+        LDA ZP.NEXT2
+        STA aMant1
+        LDA ZP.NEXT1
+        STA aMant0
+        LDA ZP.NEXT0                    // the 8 bits below the mantissa, exact
+        STA aGuard
+        roundPack();
+    }
+
+    // Prints the float in TOP in decimal: '-' if its sign is set, the integer part, and with
+    // A = 1..9 a '.' and A fraction digits (A = 0: none; more than 9 counts as 9), rounded to
+    // the last digit printed, halves away from zero. NaN prints "nan", infinities "inf"
+    // and "-inf". TOP and NEXT are kept. Uses M0..M17 and up to 50 bytes of the stack.
+    //
+    // The digits are those of N, a whole number in M0..M15 (LSB first): for |x| = m * 2^e
+    // (m the 24-bit mantissa), N = m * 2^e when e >= 0 (no fraction: A zeros follow), else
+    // N = m * 10^A / 2^-e rounded.
+    Print()
+    {
+        CMP #10
+        if (C) { LDA #9 }
+        STA r3                          // M17 = the fraction digits
+        LDX # ZP.TOP0
+        LDY #0
+        unpack();
+        LDY #0
+        kind();
+        STA r2                          // M16 = the kind, for now
+        CMP # Kind.NaN
+        if (Z)
+        {
+            LDA #'n' printChar();
+            LDA #'a' printChar();
+            LDA #'n' printChar();
+            return;
+        }
+        LDA aSign
+        if (MI)
+        {
+            LDA #'-' printChar();
+        }
+        LDA r2
+        CMP # Kind.Inf
+        if (Z)
+        {
+            LDA #'i' printChar();
+            LDA #'n' printChar();
+            LDA #'f' printChar();
+            return;
+        }
+        CMP # Kind.Zero
+        if (Z)
+        {
+            STZ aMant0                  // zero (denormals too): m = 0
+            STZ aMant1
+            STZ aMant2
+        }
+        LDA aExp
+        STA r2                          // M16 = the exponent
+        LDA aMant0                      // N = m
+        STA ZP.M0
+        LDA aMant1
+        STA ZP.M1
+        LDA aMant2
+        STA ZP.M2
+        LDX #3
+        clearFrom();
+        LDA r2
+        CMP #150
+        if (C)
+        {
+            SBC #150                    // e >= 0: N = m << e, then A zeros
+            STA r2
+            loop
+            {
+                LDA r2
+                CMP #8
+                if (NC) { break; }
+                LDX #15                 // up a byte
+                loop
+                {
+                    LDA ZP.M0 - 1, X
+                    STA ZP.M0, X
+                    DEX
+                    if (Z) { break; }
+                }
+                STZ ZP.M0
+                LDA r2
+                SBC #8                  // C is set
+                STA r2
+            }
+            loop
+            {
+                LDA r2
+                if (Z) { break; }
+                ASL ZP.M0
+                LDX #1
+                loop
+                {
+                    ROL ZP.M0, X
+                    INX
+                    TXA                 // keeps C
+                    EOR #16
+                    if (Z) { break; }
+                }
+                DEC r2
+            }
+            LDX r3                      // the fraction's zeros are N's lowest digits
+            STX r2                      // M16 = the digits pushed
+            loop
+            {
+                CPX #0
+                if (Z) { break; }
+                LDA #'0'
+                PHA
+                DEX
+            }
+        }
+        else
+        {
+            LDX r3                      // e < 0: N = m * 10^A (below 2^54)
+            loop
+            {
+                CPX #0
+                if (Z) { break; }
+                times10();
+                DEX
+            }
+            LDX #8
+            clearFrom();
+            LDA #150                    // s = -e = 150 - exponent: N = (N >> (s - 1) + 1) >> 1
+            SEC
+            SBC r2
+            TAX
+            loop
+            {
+                DEX
+                if (Z) { break; }
+                halve();
+            }
+            INC ZP.M0
+            if (Z)
+            {
+                INC ZP.M1
+                if (Z)
+                {
+                    INC ZP.M2
+                    if (Z)
+                    {
+                        INC ZP.M3
+                        if (Z)
+                        {
+                            INC ZP.M4
+                            if (Z)
+                            {
+                                INC ZP.M5
+                                if (Z) { INC ZP.M6 }
+                            }
+                        }
+                    }
+                }
+            }
+            halve();
+            STZ r2
+        }
+        loop                            // the digits, lowest first, at least A + 1 of them
+        {
+            divide10();
+            ORA #'0'
+            PHA
+            INC r2
+            LDA r2
+            CMP r3
+            if (Z) { continue; }        // not more than A yet
+            if (NC) { continue; }
+            LDX #15
+            loop
+            {
+                LDA ZP.M0, X
+                if (NZ) { break; }
+                DEX
+                if (MI) { break; }
+            }
+            CPX #0xFF
+            if (Z) { break; }           // N = 0
+        }
+        loop
+        {
+            LDA r2
+            CMP r3
+            if (Z)
+            {
+                LDA r3
+                if (NZ)
+                {
+                    LDA #'.' printChar();
+                }
+            }
+            PLA
+            printChar();
+            DEC r2
+            if (Z) { break; }
+        }
+        SEC
+    }
+
+    // M0..M7 = M0..M7 * 10 (as (N * 4 + N) * 2), with M8..M15 as scratch. Keeps X.
+    times10()
+    {
+        PHX
+        LDX #7
+        loop
+        {
+            LDA ZP.M0, X
+            STA ZP.M8, X
+            DEX
+            if (MI) { break; }
+        }
+        twice();
+        twice();
+        CLC
+        LDX #0
+        loop
+        {
+            LDA ZP.M0, X
+            ADC ZP.M8, X
+            STA ZP.M0, X
+            INX
+            TXA
+            EOR #8
+            if (Z) { break; }
+        }
+        twice();
+        PLX
+    }
+
+    // M0+X..M15 = 0
+    clearFrom()
+    {
+        loop
+        {
+            STZ ZP.M0, X
+            INX
+            CPX #16
+            if (Z) { break; }
+        }
+    }
+
+    // M0..M7 = M0..M7 * 2
+    twice()
+    {
+        ASL ZP.M0
+        ROL ZP.M1
+        ROL ZP.M2
+        ROL ZP.M3
+        ROL ZP.M4
+        ROL ZP.M5
+        ROL ZP.M6
+        ROL ZP.M7
+    }
+
+    // M0..M7 = M0..M7 / 2
+    halve()
+    {
+        LSR ZP.M7
+        ROR ZP.M6
+        ROR ZP.M5
+        ROR ZP.M4
+        ROR ZP.M3
+        ROR ZP.M2
+        ROR ZP.M1
+        ROR ZP.M0
+    }
+
+    // M0..M15 = M0..M15 / 10, A = the remainder. A zero byte with a zero remainder so far
+    // gives a zero quotient byte at once.
+    divide10()
+    {
+        LDA #0
+        LDX #15
+        loop
+        {
+            CMP #0
+            if (Z)
+            {
+                LDY ZP.M0, X
+                if (Z)
+                {
+                    DEX
+                    if (MI) { break; }
+                    continue;
+                }
+            }
+            LDY #8
+            loop
+            {
+                ASL ZP.M0, X
+                ROL A                   // below 20: no carry out
+                CMP #10
+                if (C)
+                {
+                    SBC #10
+                    INC ZP.M0, X
+                }
+                DEY
+                if (Z) { break; }
+            }
+            DEX
+            if (MI) { break; }
+        }
+    }
+
+    // exchanges NEXT and TOP (keeps C)
+    swapNextTop()
+    {
+        LDX #3
+        loop
+        {
+            LDY ZP.TOP0, X
+            LDA ZP.NEXT0, X
+            STA ZP.TOP0, X
+            STY ZP.NEXT0, X
+            DEX
+            if (MI) { break; }
+        }
+    }
+
+    // A = the character
+    printChar()
+    {
+        LDX # sysPrintChar
+        JMP [ZP.BIOSDISPATCH]
+    }
+
     // Out: C set if NEXT or TOP is NaN
     eitherNaN()
     {
@@ -917,9 +1305,9 @@ unit Float
     // Note:   (TOP < NEXT) or (NEXT == TOP), so a NaN gives clear, per IEEE 754
     GE()
     {
-        Shared.SwapNextTop();
+        swapNextTop();
         LT();                   // TOP < NEXT
-        Shared.SwapNextTop();   // NEXT and TOP back (C is kept)
+        swapNextTop();   // NEXT and TOP back (C is kept)
         if (NC) { EQ(); }
     }
     
@@ -938,8 +1326,8 @@ unit Float
     // Output: C set if NEXT > TOP, clear otherwise; NEXT and TOP are kept
     GT()
     {
-        Shared.SwapNextTop();
+        swapNextTop();
         LT();                   // TOP < NEXT
-        Shared.SwapNextTop();   // NEXT and TOP back (C is kept)
+        swapNextTop();   // NEXT and TOP back (C is kept)
     }
 }

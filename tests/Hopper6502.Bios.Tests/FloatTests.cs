@@ -1,3 +1,4 @@
+using System.Numerics;
 using Xunit.Abstractions;
 
 namespace Hopper6502.Bios.Tests;
@@ -92,6 +93,98 @@ public class FloatTests
                 log.WriteLine($"{a:R} ({Bits(a):X8}), {b:R} ({Bits(b):X8}): " + string.Join(", ", problems));
             }
         }
+        Assert.Equal(0, failures);
+    }
+
+    [Fact]
+    public void FromLongMatchesDotNet()
+    {
+        var values = new List<int> { 0, 1, -1, 2, 3, 255, 256, -256, 16777215, 16777216, 16777217, 16777218, 16777219,
+            33554431, 33554433, 33554435, 123456789, -123456789, int.MaxValue, int.MinValue, int.MinValue + 1, 0x7FFFFFC0, 0x7FFFFF7F };
+        var random = new Random(1802);
+        for (int i = 0; i < 200; i++) values.Add(unchecked((int)random.NextInt64(int.MinValue, 1L + int.MaxValue)) >> random.Next(0, 31));
+        var m = new BiosMachine(boot: false);
+        m.Disk.Write("systest", Builds.Applet("SysCallTest/SysTest.asm").Image, true);
+        m.Disk.Write("FROMLONG.DAT", values.SelectMany(BitConverter.GetBytes).ToArray(), false);
+        m.Boot();
+        string[] lines = m.Command("systest FROMLONG", 2_000_000_000).Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        Assert.Equal(values.Count, lines.Length);
+        for (int i = 0; i < values.Count; i++)
+        {
+            string expected = Bits((float)values[i]).ToString("X8");
+            Assert.True(expected == lines[i], $"{values[i]}: expected {expected}, got {lines[i]}");
+        }
+    }
+
+    /// <summary>
+    /// What Float.Print prints: the exact value of the float (denormals as zero), rounded to
+    /// the given number of fraction digits (at most 9), halves away from zero.
+    /// </summary>
+    internal static string Printed(float f, int digits)
+    {
+        if (float.IsNaN(f)) return "nan";
+        string sign = float.IsNegative(f) ? "-" : "";
+        if (float.IsInfinity(f)) return sign + "inf";
+        if (digits > 9) digits = 9;
+        uint bits = Bits(f);
+        int exponent = (int)(bits >> 23) & 0xFF;
+        BigInteger mantissa = exponent == 0 ? 0 : (bits & 0x7FFFFF) | 0x800000;
+        int e = exponent - 150;
+        BigInteger scale = BigInteger.Pow(10, digits);
+        BigInteger n;
+        if (e >= 0) n = (mantissa << e) * scale;
+        else
+        {
+            BigInteger divisor = BigInteger.One << -e;
+            n = (mantissa * scale * 2 + divisor) / (divisor * 2);        // halves up
+        }
+        string text = n.ToString().PadLeft(digits + 1, '0');
+        if (digits > 0) text = text[..^digits] + "." + text[^digits..];
+        return sign + text;
+    }
+
+    [Fact]
+    public void PrintMatchesDotNet()
+    {
+        var cases = new List<(float F, int Digits)>
+        {
+            (0, 6), (-0.0f, 6), (0, 0), (1, 6), (-1, 6), (1, 0), (0.5f, 0), (1.5f, 0), (2.5f, 0), (-2.5f, 0),
+            (0.125f, 2), (0.375f, 2), (123.456f, 3), (123.456f, 6), (1e-7f, 6), (5e-7f, 6), (4.9e-7f, 6), (1e-7f, 9),
+            (9.9999999f, 6), (9.99999f, 4), (99.5f, 0), (0.05f, 1), (3.14159265f, 9), (3.14159265f, 12),
+            (float.MaxValue, 6), (-float.MaxValue, 0), (float.Epsilon, 6), (1e-38f, 9), (1.17549435e-38f, 9),
+            (1e30f, 2), (16777216, 6), (16777217, 1), (8388608, 3), (8388607.5f, 0), (8388607.5f, 1),
+            (2147483648f, 6), (-2147483648f, 0), (0.1f, 9), (0.2f, 9), (0.3f, 9), (1e9f, 9),
+            (float.NaN, 6), (float.PositiveInfinity, 6), (float.NegativeInfinity, 2), (-1e-10f, 3),
+        };
+        var random = new Random(2026);
+        for (int i = 0; i < 200; i++)
+        {
+            float f = (float)((random.NextDouble() * 2 - 1) * Math.Pow(2, random.Next(-40, 40)));
+            cases.Add((f, random.Next(0, 11)));
+        }
+        var data = new List<byte>();
+        foreach (var (f, digits) in cases) { data.AddRange(BitConverter.GetBytes(f)); data.Add((byte)digits); }
+        var m = new BiosMachine(boot: false);
+        m.Disk.Write("systest", Builds.Applet("SysCallTest/SysTest.asm").Image, true);
+        m.Disk.Write("FPRINT.DAT", data.ToArray(), false);
+        m.Boot();
+        string[] lines = m.Command("systest FPRINT", 4_000_000_000).Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        Assert.Equal(cases.Count, lines.Length);
+        for (int i = 0; i < 12; i++) log.WriteLine($"{cases[i].F:R} with {cases[i].Digits}: {lines[i]}");
+        int failures = 0;
+        for (int i = 0; i < cases.Count; i++)
+        {
+            var (f, digits) = cases[i];
+            string expected = Printed(f, digits);
+            if (expected != lines[i])
+            {
+                failures++;
+                log.WriteLine($"{f:R} ({Bits(f):X8}), {digits} digits: expected {expected}, got {lines[i]}");
+            }
+        }
+        // .NET's own formatting agrees where it is exact (a sample)
+        Assert.Equal("123.456", Printed(123.456f, 3));
+        Assert.Equal(((double)3.14159265f).ToString("F9", System.Globalization.CultureInfo.InvariantCulture), Printed(3.14159265f, 9));
         Assert.Equal(0, failures);
     }
 }

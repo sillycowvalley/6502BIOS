@@ -17,8 +17,10 @@ unit SysCalls
         Print.String, Serial.WriteChar, Print.Hex, Print.NewLine, Print.Space,      // 0x22
         Print.Spaces,                                                               // 0x2C
         Time.Delay, Time.Millis, Time.Seconds,                                      // 0x2E
-        Long.Add, Long.Sub, Long.Mul, Long.Div, Long.Mod, Long.Print,               // 0x34
-        Long.LT, Long.GT, Long.EQ, Long.NE, Long.LE, Long.GE,                       // 0x40
+        SysCalls.invalid, SysCalls.invalid, SysCalls.invalid, SysCalls.invalid,     // 0x34: integer maths
+        SysCalls.invalid, Long.Print,                                               // is Applets/System/Long.asm
+        SysCalls.invalid, SysCalls.invalid, SysCalls.invalid, SysCalls.invalid,     // 0x40
+        SysCalls.invalid, SysCalls.invalid,
         GPIO.PinMode, GPIO.PinRead, GPIO.PinWrite,                                  // 0x4C
         SysCalls.invalid, SysCalls.invalid, SysCalls.invalid, SysCalls.invalid,     // 0x52: floats are
         SysCalls.invalid, SysCalls.invalid, SysCalls.invalid,                       // Applets/System/Float.asm

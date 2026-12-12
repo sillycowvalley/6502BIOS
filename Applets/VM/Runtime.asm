@@ -357,8 +357,40 @@ unit Runtime
         }
     }
     
+    // The BIOS has no integer maths calls but LongPrint: SYSCALL LongAdd, LongSub and the
+    // comparisons (LongLT .. LongGE) run System/Long's native code here, so VM programs call
+    // them as before. LongMul, LongDiv and LongMod go to the BIOS (InvalidSystemCall): a VM
+    // program multiplies and divides with MULW, DIVW and MODW.
+    const uint[] longCalls = {
+        Long.Add, Long.Sub, Runtime.toBIOS, Runtime.toBIOS, Runtime.toBIOS, Runtime.toBIOS, // 0x34
+        Long.LT, Long.GT, Long.EQ, Long.NE, Long.LE, Long.GE                                // 0x40
+    };
+
     dispatchBIOS() noopt
     {
+        CPX # SysCall.LongAdd
+        if (C)
+        {
+            CPX # SysCall.PinMode       // the first ID after the Long calls
+            if (NC)
+            {
+                TXA
+                SEC
+                SBC # SysCall.LongAdd
+                TAX
+                JMP [longCalls, X]
+            }
+        }
+        JMP [ZP.BIOSDISPATCH]
+    }
+
+    // X = the call's ID less LongAdd: the BIOS call
+    toBIOS() noopt
+    {
+        TXA
+        CLC
+        ADC # SysCall.LongAdd
+        TAX
         JMP [ZP.BIOSDISPATCH]
     }
     
