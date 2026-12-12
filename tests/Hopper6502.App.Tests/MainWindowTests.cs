@@ -24,7 +24,7 @@ public class MainWindowTests
 
     private static MainWindow Open(RunMode mode, params string[] files) => Open(mode, Hopper6502.Emu.BoardModel.V2, files);
 
-    /// <summary>Opens the window with fresh settings on a board (v2 is the IDE's default; v1 runs the original BIOS).</summary>
+    /// <summary>Opens the window with fresh settings on a board (v2 is the IDE's default).</summary>
     private static MainWindow Open(RunMode mode, Hopper6502.Emu.BoardModel board, params string[] files)
     {
         SavedSettings.Detached = true;
@@ -34,7 +34,8 @@ public class MainWindowTests
             Board = board,
             FullSpeed = true,
             SaveHex = false,
-            EepromPath = Path.Combine(TestPaths.TempFolder(), "EEPROM.bin"),
+            CardPath = Path.Combine(TestPaths.TempFolder(), "CF.img"),
+            FlashPath = Path.Combine(TestPaths.TempFolder(), "Flash.bin"),
             BiosPath = null,   // the IDE's default: the repository's BIOS for the board (v2: BIOS/BIOS.asm)
         };
         var window = new MainWindow(files);
@@ -69,8 +70,8 @@ public class MainWindowTests
     }
 
     /// <summary>
-    /// The hello applet in a folder of its own, with copies of the System units and the Kernel
-    /// definitions they use (as TestData lays them out), so the IDE can open and save it.
+    /// The hello applet in a folder of its own, with copies of the System units and the Interface
+    /// files they use (as the repository lays them out), so the IDE can open and save it.
     /// </summary>
     private static string HelloOnDisk()
     {
@@ -80,8 +81,8 @@ public class MainWindowTests
             Directory.CreateDirectory(to);
             foreach (string f in Directory.GetFiles(from, "*.asm")) File.Copy(f, Path.Combine(to, Path.GetFileName(f)));
         }
-        Copy(TestPaths.TestData("Applets/System"), Path.Combine(root, "Applets", "System"));
-        Copy(TestPaths.TestData("Kernel/Definitions"), Path.Combine(root, "Kernel", "Definitions"));
+        Copy(Path.Combine(TestPaths.Root, "Applets", "System"), Path.Combine(root, "Applets", "System"));
+        Copy(Path.Combine(TestPaths.Root, "Interface"), Path.Combine(root, "Interface"));
         string path = Path.Combine(root, "Applets", "IdeHello.asm");
         File.WriteAllText(path, TestPaths.HelloSource);
         return path;
@@ -91,9 +92,9 @@ public class MainWindowTests
     public void RunsARomProgramOnTheV2Board()
     {
         string card = Path.Combine(TestPaths.TempFolder(), "CF.img");
-        var window = Open(RunMode.RomProgram, Hopper6502.Emu.BoardModel.V1, TestPaths.TestData("BoardV2/CfTest.asm"));
-        Assert.Equal("Hopper 6502 SBC v1, 8 MHz", window.BoardModelDescription);
-        Assert.Contains("(SBC v1)", window.Title);
+        var window = Open(RunMode.RomProgram, TestPaths.TestData("BoardV2/CfTest.asm"));
+        Assert.Equal("Hopper 6502 SBC v2, 14 MHz", window.BoardModelDescription);
+        Assert.Contains("(SBC v2)", window.Title);
         window.UseCardImage(card);
         Assert.Equal(32L * 1024 * 1024, new FileInfo(card).Length);
         window.ChooseBoard(Hopper6502.Emu.BoardModel.V2);
@@ -134,8 +135,6 @@ public class MainWindowTests
         Assert.Equal("Hopper 6502 SBC v2, 14 MHz", window.BoardModelDescription);
         window.ChooseFastJumper(true);
 
-        window.ChooseBoard(Hopper6502.Emu.BoardModel.V1);
-        Assert.Equal("Console (the board's serial port, 57600 baud)", window.ConsoleHeading);
         window.Close();
     }
 
@@ -168,7 +167,7 @@ public class MainWindowTests
         Dispatcher.UIThread.RunJobs();
         Assert.Contains(files.Lines, l => l.StartsWith("HELLO.C", StringComparison.Ordinal) && l.Contains("27 bytes"));
         Assert.Contains(files.Lines, l => l.StartsWith("IDEHELLO.COM", StringComparison.Ordinal) && l.EndsWith("program", StringComparison.Ordinal));
-        Assert.Contains("new BIOS file system", files.Summary);
+        Assert.Contains("bytes free", files.Summary);
         Assert.Equal(File.ReadAllBytes(source), files.ReadFile("HELLO.C"));
         files.Close();
 
@@ -233,7 +232,7 @@ public class MainWindowTests
     [AvaloniaFact]
     public void OpensAndBuildsAnApplet()
     {
-        string edit = TestPaths.TestData("Applets/Editor/edit.asm");
+        string edit = Path.Combine(TestPaths.Root, "Applets", "Editor", "edit.asm");
         var window = Open(RunMode.BiosApplet, edit);
         Assert.Equal(edit, Assert.Single(window.OpenPaths));
         Assert.Contains("edit.asm", window.Title);
@@ -264,13 +263,12 @@ public class MainWindowTests
     [AvaloniaFact]
     public void RunsTheBiosAsARomProgram()
     {
-        var window = Open(RunMode.RomProgram, Hopper6502.Emu.BoardModel.V1, TestPaths.Bios);   // the original BIOS: the v1 board
+        var window = Open(RunMode.RomProgram, TestPaths.Bios);
         Assert.True(window.Start(debugging: false));
         Assert.Equal(MainWindow.DebugMode.RunningFree, window.Mode);
         Pump(window, () => window.Console.ScreenText().EndsWith(">", StringComparison.Ordinal));
-        Assert.Equal("HOPPER BIOS", window.Console.RowText(0));
-        // the 16K BIOS at 0xC000 gets the 48K board, and the BIOS finds the extra RAM
-        Assert.Equal("48K RAM, ROM 0xC000-0xFFFF", window.BoardDescription);
+        Assert.Equal("SYSTEM READY", window.Console.RowText(0));
+        Assert.Equal("64K RAM, ROM 0xE000-0xFFFF, CF card", window.BoardDescription);
         int free = int.Parse(System.Text.RegularExpressions.Regex.Match(window.Console.RowText(1), @"\d+").Value);
         Assert.True(free > 40000, window.Console.RowText(1));
 
@@ -321,8 +319,8 @@ public class MainWindowTests
         Pump(window, () => window.Mode == MainWindow.DebugMode.Paused);
         Assert.Equal(TestPaths.HelloCallLine, window.CurrentLine?.Line);
         Assert.Equal(UploadStage.Running, window.Uploader?.Stage);
-        // the default board is v2 and its BIOS the new one
-        Assert.Equal(TestPaths.NewBios, RomImage.FindDefaultBios());
+        // the default BIOS is the repository's
+        Assert.Equal(TestPaths.Bios, RomImage.FindDefaultBios());
         Assert.Equal("64K RAM, ROM 0xE000-0xFFFF, CF card", window.BoardDescription);
         Assert.Contains("SYSTEM READY", window.Console.ScreenText());
         Screenshot(window, "debugging");
@@ -601,7 +599,7 @@ public class MainWindowTests
     [AvaloniaFact]
     public void TheEditAppletDrawsInTheConsole()
     {
-        var window = Open(RunMode.BiosApplet, TestPaths.TestData("Applets/Editor/edit.asm"));
+        var window = Open(RunMode.BiosApplet, Path.Combine(TestPaths.Root, "Applets", "Editor", "edit.asm"));
         Assert.True(window.Start(debugging: false));
         Pump(window, () => window.Uploader?.Stage == UploadStage.Running, 60000);
         var clock = Stopwatch.StartNew();

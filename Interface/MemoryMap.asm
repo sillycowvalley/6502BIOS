@@ -15,7 +15,7 @@ unit Address // MemoryMap.asm
     const uint HexBuffer            = WorkSpace + Limits.LineBufferSize; // Intel HEX data buffer (128 bytes)
     const uint GeneralBuffer        = HexBuffer + Limits.HexBufferSize;  // temporary workspace (64 bytes
     
-    // always have File buffers (even if there is no EEPROM) simply to keep the base for user programs constant
+    // always have File buffers (even if there is no disk) simply to keep the base for user programs constant
     const uint FileSystemBuffers       = WorkSpace               + 256;                          // 768 bytes - file system buffers (may be shared or smaller in future)
     const uint UserMemory              = 0x0B00;  // start of user RAM (program, then heap)
 }

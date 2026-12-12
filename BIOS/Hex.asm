@@ -2,7 +2,7 @@ unit Hex
 {
     // HEX name: receives an Intel HEX file on the console and saves it as the executable
     // name.COM. Data records must be contiguous from 0x0B00 and hold at most 128 bytes;
-    // every record's checksum is checked. A bad record abandons the file (the EEPROM is
+    // every record's checksum is checked. A bad record abandons the file (the disk is
     // unchanged) and the rest of the upload is discarded.
     //
     // State: S0 = record length, S1 = checksum, S2/S3 = record address (high, low),
@@ -52,7 +52,7 @@ unit Hex
         CMP #0
         if (Z) { return; }              // Ctrl-C
         LDA ZP.LastError
-        if (Z)                          // else the EEPROM is full or failed: the shell says so
+        if (Z)                          // else the disk is full or failed: the shell says so
         {
             LDA #(Messages.BadHex % 256)
             LDY #(Messages.BadHex / 256)

@@ -432,7 +432,9 @@ before the end of the method it opened in.
 | `RELEASE` | Every `BIT ZP.EmulatorPCL` (emulator trace hook) is dropped |
 | `SMALLCODE` | Prefer size: no `switch` jump tables |
 
-Other symbols (`UNIVERSAL`, `CPU_8MHZ`, ...) are the programs' own.
+Other symbols are the programs' own. The assembler predefines the board's symbols
+(`AssemblerOptions.HopperSbcDefinesFor`): v2 `CPU_14MHZ` (`CPU_8MHZ` at 8 MHz), `W65C22_VIA`,
+`UART_16C550` (the default); v3 `CPU_6MHZ`, `W65C22_VIA`, `USB_FT245`, `HOPPER_V3`.
 
 ### Reset code
 
@@ -471,9 +473,8 @@ A method whose address is used (in data or an operand) is always kept. `noopt` m
 left exactly as written, and are never copied into their callers. 65opt's rewrites of the
 programmer's own instructions (`LDA #0` + `STA` into `STZ`, `LDA`/`ORA`/`STA` into `SMB`,
 dropping a `CMP #0`) are not done: they depend on which registers and flags are used later.
-Even so, the IDE's images are a little smaller than Hopper's: the original BIOS
-(`tests/TestData/Kernel/BIOS.asm`) is 7,951 bytes against the Hopper toolchain's 8,111. (The new
-BIOS in `BIOS/` is a different program: see `Docs/BIOS.md` for its size.)
+Even so, the IDE's images are a little smaller than Hopper's: the original Hopper BIOS is 7,951
+bytes against the Hopper toolchain's 8,111.
 
 Timing-critical code that counts cycles (bit-banged I/O, delay loops) should be `noopt`:
 the optimiser makes code faster, and where it lands decides whether a branch crosses a

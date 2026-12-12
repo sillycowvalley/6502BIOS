@@ -4,12 +4,12 @@ unit Messages
     const string SystemReady  = "SYSTEM READY\n";
     const string Memory       = "MEMORY ";
     const string BytesFree    = " BYTES FREE\n";
-    const string EEPROM       = "DISK ";
+    const string Disk         = "DISK ";
     const string NotFound     = "NOT FOUND\n";
     const string NotFormatted = "NOT FORMATTED\n";
     const string Prompt       = "> ";
     const string Overwrite    = "OVERWRITE (Y/N)? ";
-    const string FormatEEPROM = "FORMAT DISK (Y/N)? ";
+    const string FormatDisk   = "FORMAT DISK (Y/N)? ";
     const string BadHex       = "BAD HEX\n";
     const string SendHex      = "SEND HEX:\n";
     const string Error        = "ERROR ";
@@ -20,8 +20,8 @@ unit Messages
     const string filenameTooLong   = "FILENAME TOO LONG";
     const string illegalFilename   = "ILLEGAL FILENAME";
     const string directoryFull     = "DIRECTORY FULL";
-    const string eepromFull        = "DISK FULL";
-    const string eepromError       = "DISK ERROR";
+    const string diskFull        = "DISK FULL";
+    const string diskError       = "DISK ERROR";
     const string outOfMemory       = "OUT OF MEMORY";
     const string heapCorrupt       = "HEAP CORRUPT";
     const string divisionByZero    = "DIVISION BY ZERO";
@@ -37,7 +37,7 @@ unit Messages
     const uint[] errorTexts = {
         invalidSystemCall, fileNotFound, filenameExpected,
         filenameTooLong, illegalFilename, directoryFull,
-        eepromFull, eepromError, outOfMemory,
+        diskFull, diskError, outOfMemory,
         heapCorrupt, divisionByZero, numericOverflow
     };
 

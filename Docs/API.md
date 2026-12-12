@@ -75,8 +75,7 @@ calls keep.
 
 Any other ID returns C clear with `ErrorID.InvalidSystemCall`. FlashErase and FlashWrite exist only
 in the v3 board's BIOS; the v2 BIOS answers them with `InvalidSystemCall`. Every other ID is the
-same on both boards. (The original BIOS on the v1 board has no FileLoad or FileSize: a program that
-wants to run there falls back to FileStartLoad / FileNextStream when they fail with that error.)
+same on both boards.
 
 ---
 

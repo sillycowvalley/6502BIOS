@@ -52,9 +52,9 @@ public class BootTestsV3
     public void TheV2BuildIsUnchanged()
     {
         // the ordered v2 board's BIOS: divisor 1 (1.8432 MHz crystal), no bank register, no flash calls
-        var v2 = new BiosMachineV2();
+        var v2 = new BiosMachine();
         Assert.Equal(1, v2.Sbc.Uart.Divisor);
         Assert.Equal(115200, v2.Sbc.Uart.BaudRate);
-        Assert.DoesNotContain(Builds.BiosV2().Symbols.Keys, k => k.StartsWith("Flash.", StringComparison.Ordinal));
+        Assert.DoesNotContain(Builds.Bios().Symbols.Keys, k => k.StartsWith("Flash.", StringComparison.Ordinal));
     }
 }

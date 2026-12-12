@@ -33,7 +33,7 @@ public class EditRoundTripTests
         board.Session.Send("\x0B" + "D");
         board.RunUntil(() => board.Terminal.ScreenText().TrimEnd().EndsWith(">", StringComparison.Ordinal));
         board.Session.Send("DIR\r");
-        board.RunUntil(() => board.Terminal.ScreenText().Contains("FILES,"));
-        Assert.Matches($@"NOTES\.TXT\s+{text.Length + 4} BYTES", board.Terminal.ScreenText());
+        board.RunUntil(() => System.Text.RegularExpressions.Regex.IsMatch(board.Terminal.ScreenText(), @"NOTES\.TXT[\s\S]*BYTES FREE"));
+        Assert.Matches($@"NOTES\.TXT\s+{text.Length + 4}\b", board.Terminal.ScreenText());
     }
 }

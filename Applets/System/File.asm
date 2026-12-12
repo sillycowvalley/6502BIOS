@@ -78,7 +78,7 @@ unit File
     // Input:  A = 0x80 for executable, 0x00 for data file
     // Output: C set on success, clear on error
     // Note:   Must be called after StartSave()/AppendStream()
-    //         Writes FAT and directory to EEPROM
+    //         Writes FAT and directory to the disk
     EndSave()
     {
         LDX # SysCall.FileEndSave
@@ -108,7 +108,7 @@ unit File
         JMP [ZP.BIOSDISPATCH]
     }
     
-    // Load a whole file (v2 board only; the v1 BIOS answers InvalidSystemCall)
+    // Load a whole file (v2 and v3 boards)
     // Input:  ZP.STR = filename, ZP.IDX = destination, ZP.ACC = most bytes,
     //         A = FileType.Any or FileType.Executable
     // Output: C set on success, ZP.ACC = bytes loaded; C clear with LastError
@@ -119,7 +119,7 @@ unit File
         JMP [ZP.BIOSDISPATCH]
     }
     
-    // Length of a file (v2 board only; the v1 BIOS answers InvalidSystemCall)
+    // Length of a file (v2 and v3 boards)
     // Input:  ZP.STR = filename, A = FileType.Any or FileType.Executable
     // Output: C set on success, ZP.TOP = length (32-bit)
     Size()
@@ -128,7 +128,7 @@ unit File
         JMP [ZP.BIOSDISPATCH]
     }
     
-    // Format EEPROM filesystem
+    // Format the disk's file system
     // Input:  None
     // Output: C set on success, clear on error
     // Warning: Erases all files! User confirmation recommended

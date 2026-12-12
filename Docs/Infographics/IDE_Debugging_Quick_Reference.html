@@ -131,12 +131,12 @@ ul.rules li::marker { color: var(--accent); }
           <tr><td class="k"><b>Needs</b></td><td>no BIOS</td><td>the BIOS for Applets</td></tr>
         </table>
         <div class="flow">
-          <div>boot the BIOS<br><span class="note">blank EEPROM: formatted</span></div><i>→</i>
+          <div>boot the BIOS<br><span class="note">blank card: formatted</span></div><i>→</i>
           <div>types<br><code>HEX NAME</code></div><i>→</i>
           <div>sends the Intel HEX</div><i>→</i>
           <div>types<br><code>NAME args</code></div>
         </div>
-        <div class="note">All of it shows in the Console. The applet stays on the EEPROM: type its name to run it again.</div>
+        <div class="note">All of it shows in the Console. The applet stays on the card: type its name to run it again.</div>
       </section>
 
       <section class="panel">
@@ -176,9 +176,9 @@ ul.rules li::marker { color: var(--accent); }
       <section class="panel">
         <h2>Which BIOS runs applets <small>Tools</small></h2>
         <table class="tight">
-          <tr><td class="k"><b>Default</b></td><td><code>BIOS/BIOS.asm</code>: 8K at 0xE000 → 56K RAM</td></tr>
+          <tr><td class="k"><b>Default</b></td><td><code>BIOS/BIOS.asm</code>: 8K at 0xE000, built for the chosen board</td></tr>
           <tr><td class="k"><b>BIOS for Applets…</b></td><td>a <code>.asm</code> (assembled: you can debug into the BIOS) or a <code>.hex</code></td></tr>
-          <tr><td class="k"><b>Use the Repository BIOS</b></td><td>back to <code>BIOS/BIOS.asm</code> (else the original in <code>tests/TestData/Kernel</code>)</td></tr>
+          <tr><td class="k"><b>Use the Repository BIOS</b></td><td>back to <code>BIOS/BIOS.asm</code></td></tr>
         </table>
       </section>
 
@@ -283,7 +283,7 @@ ul.rules li::marker { color: var(--accent); }
       </section>
 
       <section class="panel">
-        <h2>Console <small>the board's serial port · 57600 baud (v1) · 115200 (v2)</small></h2>
+        <h2>Console <small>the board's serial port · 115200 baud (v2)</small></h2>
         <table class="tight">
           <tr><td class="k"><b>Screen</b></td><td>80 x 25 VT100 · click in it and type</td></tr>
           <tr><td class="k"><b>Keys sent</b></td><td><span class="kbd">Enter</span>=CR · arrows, Home, End, Ins, Del, PgUp, PgDn, <span class="kbd">F1</span>–<span class="kbd">F12</span> as VT100 · <span class="kbd">Ctrl</span>+letter = control char</td></tr>
@@ -291,7 +291,7 @@ ul.rules li::marker { color: var(--accent); }
           <tr><td class="k"><b>IDE keeps</b></td><td>only <span class="kbd">Shift+F5</span> <span class="kbd">Ctrl+Shift+F5</span> <span class="kbd">Ctrl+Alt+Break</span> while it runs</td></tr>
           <tr><td class="k"><b>Scrollback</b></td><td>last 1000 lines: wheel or <span class="kbd">Shift+PgUp</span>/<span class="kbd">PgDn</span>; typing returns</td></tr>
           <tr><td class="k"><b>Copy</b></td><td>drag to select · <span class="kbd">Ctrl+Shift+C</span> (nothing selected: whole screen)</td></tr>
-          <tr><td class="k"><b>Paste</b></td><td><span class="kbd">Ctrl+Shift+V</span> at the serial port's pace; waits while the BIOS sends XOFF</td></tr>
+          <tr><td class="k"><b>Paste</b></td><td><span class="kbd">Ctrl+Shift+V</span> at the serial port's pace; waits while the BIOS holds RTS off</td></tr>
           <tr><td class="k"><b>Right-click</b></td><td>Copy · Paste · Clear</td></tr>
         </table>
       </section>
@@ -299,19 +299,12 @@ ul.rules li::marker { color: var(--accent); }
       <section class="panel">
         <h2>The board <small>Debug menu</small></h2>
         <table class="tight">
-          <tr><td class="k"><b>Board</b></td><td><b>SBC v1</b>: 8 MHz, ACIA, EEPROM · <b>SBC v2</b>: 14 or 8 MHz (<b>Clock (v2)</b>), 16550, CF card; ROM programs and BIOS applets</td></tr>
+          <tr><td class="k"><b>Board</b></td><td><b>SBC v2</b> (default): 14 or 8 MHz (<b>Clock (v2)</b>), 16550, CF card, 64K RAM · <b>SBC v3</b>: 6 MHz, USB FIFO, flash; ROM programs and BIOS applets</td></tr>
         </table>
-        <table class="tight" style="margin-top:3px">
-          <tr><th>RAM (v1)</th><th>ROM from</th><th>Automatic picks it for</th></tr>
-          <tr><td>56K</td><td>0xE000</td><td>an 8K ROM (the new BIOS)</td></tr>
-          <tr><td>48K</td><td>0xC000</td><td>a 16K ROM (Universal BIOS)</td></tr>
-          <tr><td>32K</td><td>0x8000</td><td>anything else</td></tr>
-        </table>
-        <div class="note" style="margin:3px 0 5px">A chosen size the ROM would not fit above drops to the largest that fits.</div>
-        <table class="tight">
-          <tr><td class="k"><b>Press Reset</b></td><td>reset button: RAM, ROM, EEPROM or card kept</td></tr>
+        <table class="tight" style="margin-top:5px">
+          <tr><td class="k"><b>Press Reset</b></td><td>reset button: RAM, ROM, card or flash kept</td></tr>
           <tr><td class="k"><b>Press NMI</b></td><td>BIOS takes it as a break, like Ctrl+C</td></tr>
-          <tr><td class="k"><b>Power Cycle</b></td><td>off and on: RAM cleared; ROM, EEPROM or card kept</td></tr>
+          <tr><td class="k"><b>Power Cycle</b></td><td>off and on: RAM cleared; ROM, card or flash kept</td></tr>
           <tr><td class="k"><b>Full Speed</b></td><td>as fast as the PC can; off = the board's real clock (uploads always full speed)</td></tr>
           <tr><td class="k"><b>Status bar</b></td><td>board and clock, RAM and ROM, MHz</td></tr>
         </table>
@@ -330,11 +323,11 @@ ul.rules li::marker { color: var(--accent); }
       </section>
 
       <section class="panel" style="flex:1">
-        <h2>The EEPROM <small>emulated 24AA512</small></h2>
+        <h2>The card <small>emulated CompactFlash (v2)</small></h2>
         <ul class="rules">
-          <li>Kept between runs in <span class="mono">%AppData%\Hopper6502\EEPROM.bin</span> (Tools → EEPROM Image File…).</li>
-          <li><b>Erase EEPROM…</b> wipes it. A blank one is formatted before an applet upload.</li>
-          <li>Never formatted: the new BIOS says <span class="mono">EEPROM NOT FORMATTED</span>; <span class="mono">FORMAT</span> it.</li>
+          <li>Kept between runs in <span class="mono">%AppData%\Hopper6502\CF.img</span> (Tools → CompactFlash Card Image File…).</li>
+          <li><b>Erase CompactFlash Card…</b> wipes it. A blank one is formatted before an applet upload.</li>
+          <li>Never formatted: the BIOS says <span class="mono">DISK NOT FORMATTED</span>; <span class="mono">FORMAT</span> it.</li>
           <li>Tools → <b>Board Files…</b> lists it, running or stopped.</li>
         </ul>
       </section>

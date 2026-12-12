@@ -150,8 +150,8 @@ pre + ul.rules, pre + ol.rules, table + ul.rules, table + ol.rules { margin-top:
     <div class="sub">Hopper 6502 SBC &middot; the new BIOS from the console</div>
   </div>
   <div class="chips">
-    <div class="chip"><b>57600</b> baud, 8-N-1</div>
-    <div class="chip"><b>XON / XOFF</b> flow control</div>
+    <div class="chip"><b>115200</b> baud, 8-N-1</div>
+    <div class="chip"><b>RTS / CTS</b> flow control</div>
     <div class="chip">prompt <b>&gt;</b></div>
     <div class="chip"><b>NAME</b> runs NAME.COM</div>
     <div class="chip">programs load at <b>0x0B00</b></div>
@@ -162,40 +162,40 @@ pre + ul.rules, pre + ol.rules, table + ul.rules, table + ol.rules { margin-top:
 <main>
 <div class="col">
   <section class="panel">
-    <h2>Boot <small>after reset (56K RAM)</small></h2>
+    <h2>Boot <small>after reset (v2, a 32 MB card)</small></h2>
     <pre class="crt">SYSTEM READY
 MEMORY 54526 BYTES FREE
-EEPROM 64768 BYTES FREE
+DISK 33414144 BYTES FREE
 &gt; _</pre>
     <table class="tight" style="margin-top:6px">
       <tr><th>Last line</th><th>Means</th></tr>
-      <tr><td class="k">EEPROM NOT FOUND</td><td>no EEPROM answered</td></tr>
-      <tr><td class="k">EEPROM NOT FORMATTED</td><td>no file system: type <b>FORMAT</b></td></tr>
+      <tr><td class="k">DISK NOT FOUND</td><td>no card in the adapter</td></tr>
+      <tr><td class="k">DISK NOT FORMATTED</td><td>no file system: type <b>FORMAT</b></td></tr>
     </table>
     <div class="note"><b>Start-up order</b> (interrupts off until the end):</div>
     <ol class="rules">
+      <li>copy the ROM into the RAM under it; PB7 high: ROM off</li>
       <li>clear FLAGS, LastError, command line; release I2C</li>
-      <li>reset the ACIA and the receive buffer</li>
-      <li>VIA timer 1: 1 ms tick (8000 cycles at 8 MHz)</li>
-      <li>probe RAM: top is 0x8000, 0xC000 or 0xE000</li>
-      <li>make the heap (0x0B00 to the top of RAM)</li>
-      <li>find the EEPROM, read its FAT</li>
+      <li>reset the 16550 and the receive buffer</li>
+      <li>VIA timer 1: 1 ms tick (14000 cycles at 14 MHz)</li>
+      <li>make the heap (0x0B00 to 0xE000)</li>
+      <li>find the card, read its header</li>
       <li><code>CLI</code>, clear screen, banner, prompt</li>
     </ol>
   </section>
 
   <section class="panel">
-    <h2>Serial settings <small>6850 ACIA</small></h2>
+    <h2>Serial settings <small>TL16C550C UART</small></h2>
     <table class="tight">
-      <tr><td class="n">Speed</td><td>57600 baud (ACIA clock / 64)</td></tr>
+      <tr><td class="n">Speed</td><td>115200 baud (1.8432 MHz crystal, divisor 1)</td></tr>
       <tr><td class="n">Format</td><td>8 data bits, no parity, 1 stop bit</td></tr>
-      <tr><td class="n">Flow</td><td>XON / XOFF (software)</td></tr>
+      <tr><td class="n">Flow</td><td>RTS / CTS (the UART's own)</td></tr>
       <tr><td class="n">Receive</td><td>interrupt driven, 256-byte ring at 0x0500</td></tr>
-      <tr><td class="n">XOFF sent</td><td>when 240 bytes are waiting</td></tr>
-      <tr><td class="n">XON sent</td><td>when fewer than 64 are waiting</td></tr>
+      <tr><td class="n">Paused</td><td>when 240 bytes are waiting (RTS drops)</td></tr>
+      <tr><td class="n">Resumed</td><td>when fewer than 64 are waiting</td></tr>
       <tr><td class="n">Terminal</td><td>VT100 (CLS sends <code>ESC[2J ESC[H</code>)</td></tr>
     </table>
-    <div class="note">Received XON / XOFF reach programs as keys (EDIT uses Ctrl+Q, Ctrl+S).</div>
+    <div class="note">XON / XOFF reach programs as keys (EDIT uses Ctrl+Q, Ctrl+S).</div>
   </section>
 
   <section class="panel">
@@ -213,14 +213,13 @@ EEPROM 64768 BYTES FREE
     <div class="note">A line holds up to <b>63</b> characters. After each command the shell prints the message for any error, then clears it.</div>
   </section>
   <section class="panel" style="flex:1">
-    <h2>RAM <small>set by the CPLD image, found at reset</small></h2>
+    <h2>RAM <small>64K: the BIOS's copy at the top</small></h2>
     <table class="tight">
-      <tr><th>CPLD image</th><th>RAM</th><th>Top</th><th>Free at boot</th></tr>
-      <tr><td class="n">6502SBC (32K)</td><td>0x0000-0x7FFF</td><td>0x8000</td><td>29950 B</td></tr>
-      <tr><td class="n">48K</td><td>0x0000-0xBFFF</td><td>0xC000</td><td>46334 B</td></tr>
-      <tr><td class="n">56K</td><td>0x0000-0xDFFF</td><td>0xE000</td><td>54526 B</td></tr>
+      <tr><th>Part</th><th>Address</th><th>Free at boot</th></tr>
+      <tr><td class="n">Programs, heap</td><td>0x0B00-0xDFFF</td><td>54526 B</td></tr>
+      <tr><td class="n">BIOS (RAM copy)</td><td>0xE000-0xFFFF</td><td>write-protected</td></tr>
     </table>
-    <div class="note">Program at 0x0B00, heap from the next page to the top of RAM. BIOS ROM: 0xE000-0xFFFF.</div>
+    <div class="note">Program at 0x0B00, heap from the next page to 0xE000.</div>
   </section>
 </div>
 
@@ -232,8 +231,8 @@ EEPROM 64768 BYTES FREE
       <tr><td class="k">DIR</td><td>list files: name, size, <b>*</b> = executable; then free space</td></tr>
       <tr><td class="k">DEL name</td><td>delete a file</td></tr>
       <tr><td class="k">HEX name</td><td>receive Intel HEX, save as executable <b>name.COM</b>; asks <code>OVERWRITE (Y/N)?</code></td></tr>
-      <tr><td class="k">MEM</td><td>free heap and EEPROM space</td></tr>
-      <tr><td class="k">FORMAT</td><td>erase the file system; asks <code>FORMAT EEPROM (Y/N)?</code></td></tr>
+      <tr><td class="k">MEM</td><td>free heap and disk space</td></tr>
+      <tr><td class="k">FORMAT</td><td>erase the file system; asks <code>FORMAT DISK (Y/N)?</code></td></tr>
       <tr><td class="k">CLS</td><td>clear the screen</td></tr>
       <tr><td class="k">EXIT</td><td>leave the shell: interrupts off, CPU stops (<code>STP</code>)</td></tr>
       <tr><td class="k">anything else</td><td>run a program (below)</td></tr>
@@ -262,7 +261,7 @@ EEPROM 64768 BYTES FREE
       <tr><td class="n">ArgGet, A = 1</td><td>STR &rarr; "HELLO.TXT"</td></tr>
       <tr><td class="n">ArgGet, A = 2</td><td>C clear: no such argument</td></tr>
     </table>
-    <div class="note">Typed <code>NOEL</code> with only NOEL.BIN on the EEPROM &rarr; VM sees <code>VM NOEL</code>, so argument 1 is the program.</div>
+    <div class="note">Typed <code>NOEL</code> with only NOEL.BIN on the card &rarr; VM sees <code>VM NOEL</code>, so argument 1 is the program.</div>
   </section>
 
   <section class="panel">
@@ -276,8 +275,8 @@ EEPROM 64768 BYTES FREE
   </section>
   <section class="panel" style="flex:1">
     <h2>A first session</h2>
-    <pre class="crt">&gt; FORMAT                <span class="c">once, for a new EEPROM</span>
-FORMAT EEPROM (Y/N)? Y
+    <pre class="crt">&gt; FORMAT                <span class="c">once, for a new card</span>
+FORMAT DISK (Y/N)? Y
 &gt; HEX HELLO             <span class="c">then paste HELLO.hex</span>
 SEND HEX:
 .....
@@ -301,7 +300,7 @@ SEND HEX:
       <tr><td class="n">Digits</td><td>upper or lower case hex</td></tr>
       <tr><td class="n">Checked</td><td>checksum, digits, length, address</td></tr>
       <tr><td class="n">Bad record</td><td><code>BAD HEX</code>; nothing saved; rest discarded (until 250 ms quiet)</td></tr>
-      <tr><td class="n">Speed</td><td>paste at full speed: XON / XOFF holds the terminal</td></tr>
+      <tr><td class="n">Speed</td><td>paste at full speed: RTS / CTS holds the terminal</td></tr>
     </table>
   </section>
 
@@ -317,25 +316,26 @@ SEND HEX:
   </section>
 
   <section class="panel">
-    <h2>File system <small>24AA512 EEPROM, 64 KB, I2C 0x50</small></h2>
+    <h2>File system <small>CompactFlash card, HF2</small></h2>
     <div class="strip">
-      <div style="flex:1;background:#b5443c">FAT</div>
+      <div style="flex:1;background:#8a5a9e">HDR</div>
+      <div style="flex:3;background:#b5443c">TABLE</div>
       <div style="flex:2;background:#c9702a">DIR</div>
-      <div style="flex:21;background:#3a6ea5">sectors 3-255: file data (253 x 256 B)</div>
+      <div style="flex:18;background:#3a6ea5">sectors 273 on: file data</div>
     </div>
-    <div class="note" style="margin-top:0">256 sectors of 256 bytes &middot; sector 0 = FAT &middot; 1-2 = directory</div>
+    <div class="note" style="margin-top:0">512-byte sectors &middot; 0 = header &middot; 1-256 = table &middot; 257-272 = directory</div>
     <table class="tight" style="margin-top:4px">
       <tr><th>Limit</th><th>Value</th></tr>
-      <tr><td class="n">Files</td><td>32</td></tr>
-      <tr><td class="n">File size</td><td>32767 bytes</td></tr>
-      <tr><td class="n">Free when empty</td><td>64768 bytes</td></tr>
+      <tr><td class="n">Files</td><td>256</td></tr>
+      <tr><td class="n">File size</td><td>16 MB - 1</td></tr>
+      <tr><td class="n">Free when empty</td><td>33,414,144 bytes (32 MB card)</td></tr>
       <tr><td class="n">Open files</td><td>one, for loading or saving</td></tr>
       <tr><td class="n">0-byte files</td><td>allowed</td></tr>
       <tr><td class="n">Replacing a file</td><td>needs room for old + new copy</td></tr>
     </table>
     <ul class="rules">
-      <li>A failed or abandoned save leaves the EEPROM exactly as it was.</li>
-      <li><b>FORMAT</b> writes an empty FAT (signature <code>HF1</code>) and directory; it also recovers lost sectors.</li>
+      <li>A failed or abandoned save never leaves a half-saved file; its sectors are freed at the next file call.</li>
+      <li><b>FORMAT</b> writes an empty table (signature <code>HF2</code>) and directory; it also recovers lost sectors.</li>
     </ul>
   </section>
   <section class="panel" style="flex:1">
@@ -345,9 +345,9 @@ SEND HEX:
       <tr><td class="k">FILENAME EXPECTED</td><td>DEL or HEX without a name</td></tr>
       <tr><td class="k">ILLEGAL FILENAME</td><td>a bad name given to a file call</td></tr>
       <tr><td class="k">OUT OF MEMORY</td><td>program too big for the RAM</td></tr>
-      <tr><td class="k">EEPROM FULL</td><td>no free sector, or file past 32767 B</td></tr>
-      <tr><td class="k">DIRECTORY FULL</td><td>32 files already</td></tr>
-      <tr><td class="k">EEPROM ERROR</td><td>no chip, not formatted, or no answer</td></tr>
+      <tr><td class="k">DISK FULL</td><td>no free sector</td></tr>
+      <tr><td class="k">DIRECTORY FULL</td><td>256 files already</td></tr>
+      <tr><td class="k">DISK ERROR</td><td>no card, not formatted, or no answer</td></tr>
       <tr><td class="k">BAD HEX</td><td>a HEX record failed a check</td></tr>
       <tr><td class="k">ERROR xx</td><td>any other error code (hex)</td></tr>
     </table>

@@ -1,16 +1,12 @@
 unit Serial
 {
     // Console: interrupt driven receive into a 256-byte ring buffer, polled transmit.
-    // v1: 6850 ACIA with XON/XOFF flow control.
     // v2: TL16C550C (UART_16C550) with automatic RTS/CTS: when the ring buffer is nearly full
     // the ISR leaves bytes in the UART's FIFO, so the UART lowers RTS and the sender waits.
-    // v3: FT245R USB FIFO (USB_FT245), the same way: bytes wait in the chip, USB holds the PC.
 
-    const byte xon       = 0x11;
-    const byte xoff      = 0x13;
     const byte ctrlC     = 0x03;
-    const byte highWater = 240;     // send XOFF when this many bytes are waiting
-    const byte lowWater  = 64;      // send XON when fewer than this are waiting
+    const byte highWater = 240;     // pause receiving when this many bytes are waiting
+    const byte lowWater  = 64;      // resume when fewer than this are waiting
 
     // UART line status bits, tested with BBR / BBS: bit 0 = data ready, bit 5 = transmit
     // holding register empty.
@@ -102,9 +98,8 @@ unit Serial
         PHA
         if (BBS2, ZP.FLAGS)         // Flag.XOff
         {
-            // XOFF is out (v2: receiving is paused): send XON (v2: resume) once the buffer has
-            // drained. Interrupts stay off from the test until then, so the ISR cannot pause
-            // in between.
+            // Receiving is paused: resume once the buffer has drained. Interrupts stay off
+            // from the test until then, so the ISR cannot pause in between.
             PHP
             SEI
             LDA ZP.SerialInWritePointer

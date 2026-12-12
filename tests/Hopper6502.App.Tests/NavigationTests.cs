@@ -88,8 +88,8 @@ public class NavigationTests
             Directory.CreateDirectory(to);
             foreach (string f in Directory.GetFiles(from, "*.asm")) File.Copy(f, Path.Combine(to, Path.GetFileName(f)));
         }
-        Copy(TestPaths.TestData("Applets/System"), Path.Combine(root, "Applets", "System"));
-        Copy(TestPaths.TestData("Kernel/Definitions"), Path.Combine(root, "Kernel", "Definitions"));
+        Copy(Path.Combine(TestPaths.Root, "Applets", "System"), Path.Combine(root, "Applets", "System"));
+        Copy(Path.Combine(TestPaths.Root, "Interface"), Path.Combine(root, "Interface"));
         string path = Path.Combine(root, "Applets", "IdeHello.asm");
         File.WriteAllText(path, TestPaths.HelloSource);
         return path;

@@ -55,7 +55,7 @@ public class FloatTests
     public void FloatCallsMatchDotNet()
     {
         var cases = Cases();
-        var m = new BiosMachineV2(boot: false);
+        var m = new BiosMachine(boot: false);
         m.Disk.Write("SYSTEST.COM", Builds.Applet("SysCallTest/SysTest.asm").Image, true);
         var data = new List<byte>();
         foreach (var (a, b) in cases)

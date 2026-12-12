@@ -75,9 +75,9 @@ public class BuildServiceTests
     public void ResolvesUsesIgnoringCase()
     {
         string from = TestPaths.Bios;
-        string? found = BuildService.ResolveUses(from, "debugging/DEBUG");
+        string? found = BuildService.ResolveUses(from, "../interface/ZEROPAGE");
         Assert.NotNull(found);
         Assert.True(File.Exists(found));
-        Assert.Contains("Definitions/ZeroPage", BuildService.UsesOf(File.ReadAllText(from)));
+        Assert.Contains("../Interface/ZeroPage", BuildService.UsesOf(File.ReadAllText(from)));
     }
 }

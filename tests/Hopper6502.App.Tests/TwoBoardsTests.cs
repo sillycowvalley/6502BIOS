@@ -29,8 +29,7 @@ public class TwoBoardsTests
     [Fact]
     public void EachBoardHasItsDefines()
     {
-        Assert.Equal(AssemblerOptions.HopperSbcDefinesFor(2), new AppSettings().BoardDefines);        // v2 is the default
-        Assert.Equal(AssemblerOptions.HopperSbcDefines, new AppSettings { Board = BoardModel.V1 }.BoardDefines);
+        Assert.Equal(AssemblerOptions.HopperSbcV2Defines, new AppSettings().BoardDefines);
         Assert.Equal(new[] { "CPU_14MHZ", "W65C22_VIA", "UART_16C550" }, new AppSettings { Board = BoardModel.V2 }.BoardDefines);
         Assert.Equal(new[] { "CPU_8MHZ", "W65C22_VIA", "UART_16C550" }, new AppSettings { Board = BoardModel.V2, V2ClockMHz = 8 }.BoardDefines);
     }
@@ -38,26 +37,16 @@ public class TwoBoardsTests
     [Fact]
     public void TheV2SessionDescribesItself()
     {
-        using var v1 = new EmulatorSession(48);
-        Assert.Equal(BoardModel.V1, v1.Model);
-        Assert.Equal("Hopper 6502 SBC v1", v1.BoardName);
-        Assert.True(v1.HasEeprom);
-        Assert.False(v1.HasCard);
-        Assert.Equal(57600, v1.BaudRate);
-        Assert.Equal(0, v1.CardSectors);
-
-        using var v2 = new EmulatorSession(BoardModel.V2);
+        using var v2 = new EmulatorSession();
+        Assert.Equal(BoardModel.V2, v2.Model);
         Assert.Equal("Hopper 6502 SBC v2", v2.BoardName);
         Assert.Equal(14_000_000, v2.ClockHz);
-        Assert.False(v2.HasEeprom);
         Assert.True(v2.HasCard);
         Assert.Equal(115200, v2.BaudRate);
         Assert.Equal(65536, v2.CardSectors);
         Assert.Equal(0xE000, v2.RomStart);
-        Assert.False(v2.EepromIsBlank);
-        Assert.Throws<InvalidOperationException>(() => v2.EepromSnapshot());
+        Assert.True(v2.DiskNeedsFormat);                             // a blank card
         Assert.True(v2.FastJumper);
-        Assert.False(v1.FastJumper);
         using var open = new EmulatorSession(BoardModel.V2, clockHz: 8_000_000, fastJumper: false);
         Assert.Equal(8_000_000, open.ClockHz);
         Assert.False(open.FastJumper);
@@ -74,7 +63,7 @@ public class TwoBoardsTests
         Assert.Equal(6_000_000, v3.ClockHz);
         Assert.False(v3.HasCard);                                    // no CompactFlash: the files are in the flash
         Assert.True(v3.HasFlash);
-        Assert.False(v3.HasEeprom);
+        Assert.Equal(0, v3.CardSectors);
         Assert.True(v3.DiskNeedsFormat);                             // an erased flash
         Assert.Equal(115200, v3.BaudRate);
         Assert.Equal(0xE000, v3.RomStart);

@@ -125,12 +125,7 @@ public partial class MainWindow
     /// <summary>The title: the file shown and, while it is not the program, the program in brackets.</summary>
     private string TitleFor(SourceDocument? doc)
     {
-        string board = Settings.Board switch
-        {
-            Hopper6502.Emu.BoardModel.V2 => " (SBC v2)",
-            Hopper6502.Emu.BoardModel.V3 => " (SBC v3)",
-            _ => " (SBC v1)",
-        };
+        string board = Settings.Board == Hopper6502.Emu.BoardModel.V3 ? " (SBC v3)" : " (SBC v2)";
         if (doc == null) return "Hopper 6502 IDE" + board;
         string title = $"{doc.FileName}{(doc.Changed ? " *" : "")}";
         string? program = ProgramFor(doc);

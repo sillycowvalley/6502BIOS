@@ -1,7 +1,8 @@
 # Error Codes
 
 A failing call clears C and stores one of these codes in `ZP.LastError` (`0x01`).
-The shell prints the message and clears `LastError` after each command.
+The shell prints the message and clears `LastError` after each command. `EEPROMFull` and
+`EEPROMError` are the disk errors (the names are kept so applets stay binary compatible).
 
 | Code | Name | Message |
 |------|------|---------|
@@ -12,8 +13,8 @@ The shell prints the message and clears `LastError` after each command.
 | `0x12` | `FilenameTooLong` | FILENAME TOO LONG |
 | `0x13` | `IllegalFilename` | ILLEGAL FILENAME |
 | `0x14` | `DirectoryFull` | DIRECTORY FULL |
-| `0x15` | `EEPROMFull` | DISK FULL (the name is the original BIOS's) |
-| `0x16` | `EEPROMError` | DISK ERROR (the name is the original BIOS's) |
+| `0x15` | `EEPROMFull` | DISK FULL |
+| `0x16` | `EEPROMError` | DISK ERROR |
 | `0x17` | `FlashError` | FLASH ERROR (v3 only) |
 | `0x18` | `TransferFailed` | TRANSFER FAILED (v3 only) |
 | `0x20` | `OutOfMemory` | OUT OF MEMORY |

@@ -1,9 +1,8 @@
 unit File
 {
     // The file system (Docs/FileSystem.md): files in chains of sectors, an allocation table
-    // and a directory. The v1 board keeps it on its 24AA512 EEPROM (256-byte sectors), the
-    // v2 board (CFDISK) on a CompactFlash card (512-byte sectors). The calls, their registers
-    // and FileDataBuffer (256-byte pieces) are the same on both.
+    // and a directory, on the v2 board's CompactFlash card (512-byte sectors). The calls work in
+    // 256-byte pieces (FileDataBuffer).
 
     const byte SectorSource    = ZP.FS0;    // AppendStream source (API)
     const byte SectorSourceL   = ZP.FS0;
@@ -277,7 +276,7 @@ unit File
         CompactFlash.Initialize();
         if (C)
         {
-            SMB1 ZP.FLAGS               // Flag.EEPROM
+            SMB1 ZP.FLAGS               // Flag.Disk
             loadHeader();
         }
         STZ ZP.LastError
@@ -288,8 +287,8 @@ unit File
     ready()
     {
         LDA ZP.FLAGS
-        AND #(Flag.EEPROM | Flag.Formatted)
-        CMP #(Flag.EEPROM | Flag.Formatted)
+        AND #(Flag.Disk | Flag.Formatted)
+        CMP #(Flag.Disk | Flag.Formatted)
         if (NZ)
         {
             diskError();
@@ -1436,7 +1435,7 @@ unit File
     Format()
     {
         STZ mode
-        if (BBR1, ZP.FLAGS)             // no Flag.EEPROM: no card
+        if (BBR1, ZP.FLAGS)             // no Flag.Disk: no card
         {
             diskError();
             return;

@@ -716,7 +716,7 @@ program SysTest
         LDA #16 GPIO.PinRead();
         if (C) { LDA #57 bad(); }
         STZ ZP.LastError
-        // pins 8 and 9 are the EEPROM bus: output is refused, input (released) is fine
+        // pins 8 and 9 are the I2C bus: output is refused, input (released) is fine
         LDA #8 LDY #1  GPIO.PinMode();
         if (C) { LDA #60 bad(); }
         LDA #9 LDY #1  GPIO.PinMode();
@@ -977,15 +977,7 @@ program SysTest
         CMP #0x10
         if (NZ) { LDA #79 bad(); }
         STZ ZP.LastError
-        isV2();
-        if (C)
-        {
-            bigV2();
-        }
-        else
-        {
-            big32K();
-        }
+        bigFile();
         // bad names
         STZ ZP.LastError
         LDA #(msgBad % 256) LDY #(msgBad / 256) setName();     // " BAD " has spaces
@@ -1001,22 +993,8 @@ program SysTest
         if (Z) { ok(); }
     }
 
-    // Out: C set on a BIOS with FileSize (the v2 board)
-    isV2()
-    {
-        LDA #(nameMissing % 256) LDY #(nameMissing / 256) setName();
-        STZ ZP.LastError
-        LDA # FileType.Any
-        File.Size();
-        LDA ZP.LastError
-        STZ ZP.LastError
-        CMP #0x01                   // InvalidSystemCall: v1
-        CLC
-        if (NZ) { SEC }
-    }
-
-    // v2: a file past 32 KB (40000 bytes) saves and FileSize reports it
-    bigV2()
+    // a file past 32 KB (40000 bytes) saves and FileSize reports it
+    bigFile()
     {
         LDA #(nameBig % 256) LDY #(nameBig / 256) setName();
         File.StartSave();
@@ -1045,52 +1023,6 @@ program SysTest
         LDA ZP.TOP2
         ORA ZP.TOP3
         if (NZ) { LDA #88 bad(); }
-    }
-
-    // v1: the 32 KB limit
-    big32K()
-    {
-        // 32768 bytes are refused: 32767 go in, the next byte fails, nothing is saved
-        LDA #(nameBig % 256) LDY #(nameBig / 256) setName();
-        File.StartSave();
-        STZ File.SectorSourceL
-        LDA #0x10
-        STA File.SectorSourceH
-        LDA #0xFF
-        STA File.TransferLengthL
-        LDA #0x7F
-        STA File.TransferLengthH
-        File.AppendStream();
-        if (NC) { LDA #86 bad(); }
-        LDA #1
-        STA File.TransferLengthL
-        STZ File.TransferLengthH
-        STZ ZP.LastError
-        File.AppendStream();
-        if (C) { LDA #87 bad(); }
-        LDA ZP.LastError
-        CMP #0x15
-        if (NZ) { LDA #88 bad(); }
-        STZ ZP.LastError
-        LDA #0
-        File.EndSave();
-        if (C) { LDA #89 bad(); }
-        LDA #(nameBig % 256) LDY #(nameBig / 256) setName();
-        LDA # FileType.Any
-        File.Exists();
-        if (C) { LDA #90 bad(); }
-        STZ ZP.LastError
-        // exactly 32767 bytes is fine
-        File.StartSave();
-        LDA #0xFF
-        STA File.TransferLengthL
-        LDA #0x7F
-        STA File.TransferLengthH
-        File.AppendStream();
-        if (NC) { LDA #91 bad(); }
-        LDA #0
-        File.EndSave();
-        if (NC) { LDA #92 bad(); }
     }
 
     // ---- LOAD (v2) ----

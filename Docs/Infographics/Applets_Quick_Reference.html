@@ -126,7 +126,7 @@ ul.rules li::marker { color: var(--accent); }
           <tr><td>Assemble, run VM</td><td><code>VM\Samples\Hello.vma</code></td><td><code>VASM HELLO</code> · <code>VM HELLO</code> or <code>HELLO</code></td></tr>
           <tr><td>Edit a file</td><td>any text file</td><td><code>EDIT NAME.TXT</code></td></tr>
         </table>
-        <div class="note" style="margin-top:5px"><b>First</b> put CC, VASM, VM on the board: open <code>C\CC.asm</code> (or <code>vasm.asm</code>, <code>VM.asm</code>), press <span class="kbd">Ctrl+F5</span> once. It stays on the EEPROM. Copy with <b>Tools → Copy File to Board…</b></div>
+        <div class="note" style="margin-top:5px"><b>First</b> put CC, VASM, VM on the board: open <code>C\CC.asm</code> (or <code>vasm.asm</code>, <code>VM.asm</code>), press <span class="kbd">Ctrl+F5</span> once. It stays on the card. Copy with <b>Tools → Copy File to Board…</b></div>
         <table  style="margin-top:6px">
           <tr><th>You type</th><th>The BIOS runs</th></tr>
           <tr><td><code>NAME</code></td><td><code>NAME.COM</code>, loaded at <code>0x0B00</code></td></tr>
@@ -174,7 +174,7 @@ ul.rules li::marker { color: var(--accent); }
           <tr><td class="k"><span class="mono">DIR</span></td><td>files, sizes (<span class="mono">*</span> = executable), free space</td></tr>
           <tr><td class="k"><span class="mono">DEL name</span></td><td>delete a file</td></tr>
           <tr><td class="k"><span class="mono">HEX name</span></td><td>receive Intel HEX → <span class="mono">name.COM</span></td></tr>
-          <tr><td class="k"><span class="mono">MEM</span></td><td>free heap and EEPROM space</td></tr>
+          <tr><td class="k"><span class="mono">MEM</span></td><td>free heap and disk space</td></tr>
           <tr><td class="k"><span class="mono">FORMAT</span></td><td>erase the file system (asks Y/N)</td></tr>
           <tr><td class="k"><span class="mono">CLS</span> · <span class="mono">EXIT</span></td><td>clear the screen · stop the CPU</td></tr>
         </table>

@@ -46,7 +46,7 @@ public class FastForwardTests
 
     [Fact]
     public void V2IsTheSameWithAndWithoutFastForward() =>
-        Same(new BiosMachineV2(boot: false), Off(new BiosMachineV2(boot: false)));
+        Same(new BiosMachine(boot: false), Off(new BiosMachine(boot: false)));
 
     [Fact]
     public void V3IsTheSameWithAndWithoutFastForward() =>

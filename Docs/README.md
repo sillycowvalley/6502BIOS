@@ -17,7 +17,7 @@ BIOS through a single system-call vector.
 | [BIOS.md](BIOS.md) | How the BIOS is built: structure, interrupts, heap, serial, tests |
 | [FileSystem.md](FileSystem.md) | The file system format |
 | [IDE.md](IDE.md) | The Hopper 6502 IDE: editing, building, running on the emulated board, debugging |
-| [Emulator.md](Emulator.md) | The IDE's emulator of the board: fidelity and the `HopperSbc` API |
+| [Emulator.md](Emulator.md) | The IDE's emulator of the board: fidelity and the `HopperSbcV2` / `HopperSbcV3` API |
 | [Infographics/](Infographics/README.md) | One-page quick-reference sheets: the IDE, the applets, the board, the BIOS, Hopper Assembly, memory, the 65C02 |
 
 ## Building
@@ -33,7 +33,7 @@ system call. The symbols it sets:
 | `HOPPER_BIOS` | The reset code seeds the system call vector |
 
 The BIOS is built for the Hopper 6502 SBC v2: the assembler predefines its symbols, `CPU_14MHZ`
-(`CPU_8MHZ` at the bring-up clock), `W65C22_VIA` and `UART_16C550`. (The v1 board runs the original
-Hopper BIOS; the v3 board has its own copy in `BIOS/V3/`.) I/O is in zero page on every board, so
+(`CPU_8MHZ` at the bring-up clock), `W65C22_VIA` and `UART_16C550`. (The v3 board has its own copy in
+`BIOS/V3/`, built with `CPU_6MHZ`, `W65C22_VIA`, `USB_FT245` and `HOPPER_V3`.) I/O is in zero page on every board, so
 there is no symbol for it. Every feature is always built in: the file system, the C-style file calls and floats. An ID past the last call
 returns `ErrorID.InvalidSystemCall`.

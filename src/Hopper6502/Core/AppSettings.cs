@@ -78,10 +78,10 @@ public sealed class AppSettings
     /// <summary>Debug → Run Mode.</summary>
     public RunMode RunMode { get; set; } = RunMode.BiosApplet;
 
-    /// <summary>Debug → Full Speed: the emulator runs as fast as it can instead of at 8 MHz.</summary>
+    /// <summary>Debug → Full Speed: the emulator runs as fast as it can instead of at the board's clock.</summary>
     public bool FullSpeed { get; set; }
 
-    /// <summary>Debug → Board: the Hopper 6502 SBC v2 (CompactFlash, 16550 UART; the default), v1 (the original BIOS) or v3.</summary>
+    /// <summary>Debug → Board: the Hopper 6502 SBC v2 (CompactFlash, 16550 UART) or v3 (3.3 V, flash).</summary>
     public BoardModel Board { get; set; } = BoardModel.V2;
 
     /// <summary>Debug → Clock (v2): 14 (the board's clock) or 8 (the bring-up oscillator) MHz.</summary>
@@ -114,19 +114,13 @@ public sealed class AppSettings
 
     /// <summary>The assembler's symbols for the chosen board (and, on v2, its clock).</summary>
     [JsonIgnore]
-    public string[] BoardDefines => Hopper6502.Asm.AssemblerOptions.HopperSbcDefinesFor(Board switch { BoardModel.V2 => 2, BoardModel.V3 => 3, _ => 1 }, V2ClockHz);
-
-    /// <summary>Debug → RAM: 0 for automatic (from where the ROM starts), or 32, 48 or 56 KB.</summary>
-    public int RamKilobytes { get; set; }
+    public string[] BoardDefines => Hopper6502.Asm.AssemblerOptions.HopperSbcDefinesFor(Board == BoardModel.V3 ? 3 : 2, V2ClockHz);
 
     /// <summary>
     /// The BIOS that runs applets: a Hopper Assembly program (.asm, assembled when needed) or an
-    /// Intel HEX image (.hex). Null for the BIOS in the repository's tests/TestData/Kernel.
+    /// Intel HEX image (.hex). Null for the repository's BIOS (BIOS/BIOS.asm).
     /// </summary>
     public string? BiosPath { get; set; }
-
-    /// <summary>The file the emulated 24AA512 is kept in between runs; null for %AppData%\Hopper6502\EEPROM.bin.</summary>
-    public string? EepromPath { get; set; }
 
     /// <summary>Build → Save .hex: each build writes Name.hex beside the program.</summary>
     public bool SaveHex { get; set; } = true;
@@ -143,7 +137,7 @@ public sealed class AppSettings
     /// <summary>Breakpoints by file (full path) and line.</summary>
     public Dictionary<string, List<int>> Breakpoints { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>The folder of the settings, the EEPROM image and other per-user files.</summary>
+    /// <summary>The folder of the settings, the disk images and other per-user files.</summary>
     public static string Folder
     {
         get
@@ -156,10 +150,6 @@ public sealed class AppSettings
 
     /// <summary>%AppData%\Hopper6502\Settings.json.</summary>
     public static string DefaultPath => Path.Combine(Folder, "Settings.json");
-
-    /// <summary>The EEPROM image file in use.</summary>
-    [JsonIgnore]
-    public string EepromFile => string.IsNullOrWhiteSpace(EepromPath) ? Path.Combine(Folder, "EEPROM.bin") : EepromPath;
 
     /// <summary>Puts a file at the top of the recent list.</summary>
     public void AddRecent(string path)
@@ -179,7 +169,6 @@ public sealed class AppSettings
         {
             var settings = JsonSerializer.Deserialize<AppSettings>(json, Options) ?? new AppSettings();
             if (!Enum.IsDefined(settings.RunMode)) settings.RunMode = RunMode.BiosApplet;
-            if (settings.RamKilobytes is not (0 or 32 or 48 or 56)) settings.RamKilobytes = 0;
             if (!Enum.IsDefined(settings.Board)) settings.Board = BoardModel.V2;
             if (settings.V2ClockMHz is not (8 or 14)) settings.V2ClockMHz = 14;
             settings.EditorFontSize = double.IsFinite(settings.EditorFontSize)

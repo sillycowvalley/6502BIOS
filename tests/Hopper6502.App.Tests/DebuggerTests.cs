@@ -13,10 +13,10 @@ public class DebuggerTests
         Assert.Equal(TestPaths.HelloDexLine, moved?.Line);
         // a line inside the BIOS
         var bios = TestPaths.BuildBios();
-        var format = bios.Methods.Single(m => m.Name == "BIOS.cmdFormat");
+        var format = bios.Methods.Single(m => m.Name == "Shell.showMemory");
         var spot = map.BreakpointAddress(format.Path, format.Line);
         Assert.NotNull(spot);
-        Assert.Equal("BIOS.cmdFormat", map.MethodAt(spot!.Value.Address)?.Name);
+        Assert.Equal("Shell.showMemory", map.MethodAt(spot!.Value.Address)?.Name);
         Assert.Null(map.BreakpointAddress(TestPaths.HelloPath, 1000));
     }
 
@@ -69,8 +69,6 @@ public class DebuggerTests
         Assert.Equal(sp, cpu.SP);
         Assert.Equal("IdeHello.Hopper", map.MethodAt(cpu.PC)?.Name);
         Assert.Equal(TestPaths.HelloLdxLine, map.LineAt(cpu.PC)?.Line); // just after the call
-        board.Pump();
-        Assert.Contains("Hello from the IDE!", board.Terminal.ScreenText());
 
         // F10 round the loop: DEX, the test (whose branch goes back to the top), DEX again
         var lines = new List<int>();
@@ -81,6 +79,11 @@ public class DebuggerTests
         }
         Assert.Equal(TestPaths.HelloDexLine, lines[0]);
         Assert.True(lines.Count(l => l == TestPaths.HelloDexLine) >= 2, string.Join(",", lines));
+
+        // the string was printed: the UART sends the last characters on its own
+        board.Session.RunForCycles(200_000);
+        board.Pump();
+        Assert.Contains("Hello from the IDE!", board.Terminal.ScreenText());
     }
 
     [Fact]
@@ -97,6 +100,7 @@ public class DebuggerTests
         var cpu = board.Session.Snapshot();
         Assert.Equal(TestPaths.HelloLdxLine, map.LineAt(cpu.PC)?.Line);
         Assert.Equal(sp, cpu.SP);
+        board.Session.RunForCycles(200_000);                        // the UART sends the last characters
         board.Pump();
         Assert.Contains("Hello from the IDE!", board.Terminal.ScreenText());
     }
@@ -108,7 +112,7 @@ public class DebuggerTests
         var bios = TestPaths.BuildBios();
         var map = new DebugMap(bios);
         // the shell's input loop runs with the 1 ms timer interrupt firing all the time
-        ushort readLine = (ushort)bios.Symbols["BIOS.readLine"];
+        ushort readLine = (ushort)bios.Symbols["Shell.readLine"];
         board.Session.SetBreakpoints(new[] { readLine });
         Assert.Equal(StopReason.Breakpoint, board.RunUntil(() => false));
         board.Session.SetBreakpoints(Array.Empty<ushort>());
@@ -121,7 +125,7 @@ public class DebuggerTests
             Assert.DoesNotContain(method, handlers);
         }
         // enough time went by for the timer to have interrupted many times
-        Assert.True(board.Session.Snapshot().Cycles - start > 3 * 8000, $"{board.Session.Snapshot().Cycles - start} cycles");
+        Assert.True(board.Session.Snapshot().Cycles - start > 3 * 14000, $"{board.Session.Snapshot().Cycles - start} cycles");
     }
 
     [Fact]
@@ -129,7 +133,7 @@ public class DebuggerTests
     {
         var bios = TestPaths.BuildBios();
         var map = new DebugMap(bios);
-        var method = bios.Methods.Single(m => m.Name == "BIOS.cmdFormat");
+        var method = bios.Methods.Single(m => m.Name == "Shell.showMemory");
         var lines = bios.Lines.Where(l => l.Address >= method.Address && l.Address < method.Address + method.Size).ToList();
         ushort first = (ushort)lines[0].Address;
         var other = lines.First(l => l.Line != lines[0].Line);

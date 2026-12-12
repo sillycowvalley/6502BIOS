@@ -4,7 +4,7 @@ using Hopper6502.Emu;
 namespace Hopper6502.Bios.Tests;
 
 /// <summary>
-/// A Hopper 6502 SBC (v1 or v2) running the new BIOS, driven through its serial console.
+/// A Hopper 6502 SBC (v2 or v3) running the BIOS, driven through its serial console.
 /// Output is collected as text; <see cref="Mark"/> and <see cref="WaitFor"/> read it in order.
 /// </summary>
 public abstract class BoardConsole
@@ -18,29 +18,18 @@ public abstract class BoardConsole
         Board = board;
         board.Transmitted += b =>
         {
-            if (b == 0x13) XoffCount++;
-            else if (b == 0x11) XonCount++;
-            else
-            {
-                output.Append((char)b);
-                stamps.Add(board.Cpu.Cycles);
-            }
+            output.Append((char)b);
+            stamps.Add(board.Cpu.Cycles);
         };
     }
 
     /// <summary>The emulated board.</summary>
     public HopperBoard Board { get; }
 
-    /// <summary>XOFF characters sent (they are not part of <see cref="Output"/>).</summary>
-    public int XoffCount { get; private set; }
-
-    /// <summary>XON characters sent (they are not part of <see cref="Output"/>).</summary>
-    public int XonCount { get; private set; }
-
     /// <summary>The cycle count at which each character of <see cref="Output"/> was sent.</summary>
     public IReadOnlyList<long> Stamps => stamps;
 
-    /// <summary>Everything the BIOS has sent, without XON / XOFF.</summary>
+    /// <summary>Everything the BIOS has sent.</summary>
     public string Output => output.ToString();
 
     /// <summary>Total cycles run.</summary>

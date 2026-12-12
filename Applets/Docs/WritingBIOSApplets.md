@@ -363,19 +363,20 @@ unit Application  // Not a friend
 ```hopper
 // BIOS RESERVED - NEVER TOUCH:
 0x00-0x05   System flags, error, heap management
-0x06-0x0D   Serial, I2C, file system  
+0x06-0x0D   Serial, file system
 0x0E-0x0F   Debug only
 0x10-0x1F   Core registers (ACC, TOP, NEXT, IDX, IDY, STR)
 0x20-0x29   System slots (jump table, BIOS dispatch, emulator)
 0x24-0x27   Timer ticks
 0x30-0x41   M0-M17 workspace (SPECIAL - see below!)
-0x42-0x57   File system workspace
+0x42-0x58   File system workspace
 
 // FREE FOR APPLETS:
-0x58-0xEB   YOUR SPACE (148 bytes available)
+0x59-0xDE   YOUR SPACE (134 bytes available)
+0xDF        v3 bank register (leave it alone)
 
 // HARDWARE I/O (immovable):
-0xEC-0xFF   ACIA, VIA ports
+0xE0-0xFF   CompactFlash, UART, VIA (v2)
 ```
 
 ## 🎯 Zero Page Best Practices

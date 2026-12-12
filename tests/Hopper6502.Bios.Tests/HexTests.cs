@@ -1,0 +1,208 @@
+using System.Text;
+using Xunit.Abstractions;
+
+namespace Hopper6502.Bios.Tests;
+
+/// <summary>HEX uploads on the v2 board (115200 baud, RTS/CTS) and the receive flow control.</summary>
+public class HexTests
+{
+    private readonly ITestOutputHelper log;
+
+    public HexTests(ITestOutputHelper log) { this.log = log; }
+
+    private static string SysTestHex => Builds.Applet("SysCallTest/SysTest.asm").ToIntelHex();
+
+    private static string Record(int address, int type, params byte[] data)
+    {
+        var sb = new StringBuilder();
+        int sum = data.Length + (address >> 8) + (address & 0xFF) + type;
+        sb.Append(':').Append(data.Length.ToString("X2")).Append(address.ToString("X4")).Append(type.ToString("X2"));
+        foreach (byte b in data) { sb.Append(b.ToString("X2")); sum += b; }
+        sb.Append(((-sum) & 0xFF).ToString("X2")).Append("\r\n");
+        return sb.ToString();
+    }
+
+    [Fact]
+    public void UploadSavesTheImageAndItRuns()
+    {
+        var m = new BiosMachine();
+        var applet = Builds.Applet("SysCallTest/SysTest.asm");
+        string text = m.UploadHex("SYSTEST", applet.ToIntelHex());
+        Assert.Equal(new string('.', (applet.Size + 15) / 16) + "\n", text);
+        var file = m.Disk.Files().Single();
+        Assert.Equal("SYSTEST.COM", file.Name);
+        Assert.True(file.Executable);
+        Assert.Equal(applet.Image, m.Disk.Read("SYSTEST.COM"));
+        m.Disk.Check();
+        Assert.Equal("01 [SYSTEST]0\n", m.Command("SYSTEST"));
+    }
+
+    [Fact]
+    public void UploadOfCcLargerThan32K()
+    {
+        var m = new BiosMachine();
+        var cc = Builds.Applet("C/CC.asm");
+        Assert.DoesNotContain("BAD", m.UploadHex("CC", cc.ToIntelHex()));
+        Assert.Equal(cc.Image, m.Disk.Read("CC.COM"));
+        m.Disk.Check();
+    }
+
+    [Fact]
+    public void BadRecordsAbandonTheUpload()
+    {
+        var m = new BiosMachine(boot: false);
+        m.Disk.Write("KEEP.TXT", new byte[700], false);
+        m.Boot();
+        long free = m.Disk.FreeBytes;
+        string text = m.UploadHex("T", Record(0x0B00, 0, new byte[16]) + Record(0x0B20, 0, new byte[16]) + Record(0, 1));
+        Assert.EndsWith("BAD HEX\n", text);
+        Assert.Contains($"{free} BYTES FREE", m.Command("DIR"));
+        Assert.Equal(new[] { "KEEP.TXT" }, m.Disk.Files().Select(f => f.Name));
+        m.Disk.Check();
+    }
+
+    [Fact]
+    public void UploadThatFillsTheDiskIsDiscarded()
+    {
+        var m = new BiosMachine(boot: false, cardSectors: 300);
+        m.Disk.Write("PAD.DAT", new byte[(300 - 273 - 2) * 512], false);   // 2 sectors free
+        m.Boot();
+        string text = m.UploadHex("SYSTEST", Builds.Applet("SysCallTest/SysTest.asm").ToIntelHex());
+        Assert.EndsWith("\nDISK FULL\n", text);
+        Assert.Equal("MEMORY 54526 BYTES FREE\nDISK 1024 BYTES FREE\n", m.Command("MEM"));
+        m.Disk.Check();
+    }
+
+    [Fact]
+    public void ReceiveFlowControlPausesTheSenderAndLosesNothing()
+    {
+        // SYSTEST TIME ignores the console for a second while 300 more bytes arrive: the ring
+        // buffer fills to its high-water mark, the BIOS stops emptying the UART's FIFO and the
+        // UART drops RTS; the host waits, and every byte reaches SYSTEST KEYS afterwards
+        var m = new BiosMachine(boot: false);
+        m.Disk.Write("SYSTEST.COM", Builds.Applet("SysCallTest/SysTest.asm").Image, true);
+        m.Boot();
+        bool paused = false;
+        m.Mark();
+        m.Type("SYSTEST TIME\r" + "SYSTEST KEYS\r" + new string('a', 300) + "Q");
+        long end = m.Cycles + 2_000_000_000;
+        while (!m.Output.Contains("51 \n> ") && m.Cycles < end)
+        {
+            m.Run(10_000);
+            paused |= !m.Sbc.Uart.Rts;
+        }
+        string text = m.WaitFor("51 \n> ");
+        Assert.True(paused);
+        Assert.Contains(string.Concat(Enumerable.Repeat("61 ", 300)) + "51 \n", text);
+        Assert.True(m.Sbc.Uart.Rts);
+    }
+
+    [Fact]
+    public void HexNeedsAName()
+    {
+        var m = new BiosMachine();
+        Assert.Equal("FILENAME EXPECTED\n", m.Command("HEX"));
+        Assert.Equal("FILENAME TOO LONG\n", m.Command("HEX ABCDEFGHIJ"));
+    }
+
+    [Fact]
+    public void OverwriteAsksFirst()
+    {
+        var m = new BiosMachine();
+        m.UploadHex("SYSTEST", Record(0x0B00, 0, 1, 2, 3) + Record(0, 1));
+        m.Mark();
+        m.Type("HEX SYSTEST\r");
+        Assert.Contains("OVERWRITE (Y/N)? ", m.WaitFor("? "));
+        m.Type("N");
+        Assert.Equal("N\n> ", m.WaitFor("> "));
+        m.Mark();
+        m.Type("HEX SYSTEST.COM\r");
+        m.WaitFor("? ");
+        m.Type("Y");
+        m.WaitFor("SEND HEX:\n");
+        m.Type(SysTestHex);
+        m.WaitFor("> ", 2_000_000_000);
+        Assert.Single(m.Disk.Files());
+        Assert.Equal(Builds.Applet("SysCallTest/SysTest.asm").Image, m.Disk.Read("SYSTEST.COM"));
+        m.Disk.Check();
+    }
+
+    private string Upload(BiosMachine m, string hex)
+    {
+        string text = m.UploadHex("T", hex);
+        log.WriteLine(text);
+        return text;
+    }
+
+    [Fact]
+    public void RecordsUpTo128BytesAreAccepted()
+    {
+        var m = new BiosMachine();
+        byte[] data = Enumerable.Range(0, 128).Select(i => (byte)i).ToArray();
+        Assert.Equal("..\n", Upload(m, Record(0x0B00, 0, data) + Record(0x0B80, 0, data) + Record(0, 1)));
+        Assert.Equal(data.Concat(data).ToArray(), m.Disk.Read("T.COM"));
+    }
+
+    [Fact]
+    public void LowerCaseHexAndOtherRecordTypesAreFine()
+    {
+        var m = new BiosMachine();
+        string hex = Record(0x0B00, 0, 1, 2, 3).ToLowerInvariant() + Record(0, 3, 0, 0, 0x0B, 0) + Record(0, 1);
+        Assert.Equal(".\n", Upload(m, hex));
+        Assert.Equal(new byte[] { 1, 2, 3 }, m.Disk.Read("T.COM"));
+    }
+
+    [Theory]
+    [InlineData("checksum")]
+    [InlineData("long record")]
+    [InlineData("gap")]
+    [InlineData("wrong start")]
+    [InlineData("bad digit")]
+    public void BadRecordsOfEachKindAbandonTheUpload(string fault)
+    {
+        var m = new BiosMachine(boot: false);
+        m.Disk.Write("KEEP.TXT", new byte[700], false);
+        long free = m.Disk.FreeBytes;
+        m.Boot();
+        byte[] data = new byte[16];
+        string good = Record(0x0B00, 0, data);
+        string bad = fault switch
+        {
+            "checksum" => Record(0x0B10, 0, data).Replace("\r", "").Insert(43, "0").Remove(44, 1).Replace("\n", "") + "\r\n",
+            "long record" => Record(0x0B10, 0, new byte[129]),
+            "gap" => Record(0x0B20, 0, data),
+            "wrong start" => "",
+            "bad digit" => Record(0x0B10, 0, data).Replace(":10", ":1G"),
+            _ => throw new ArgumentException(fault),
+        };
+        if (fault == "checksum")
+        {
+            // flip one data digit so the checksum no longer matches
+            string r = Record(0x0B10, 0, data);
+            bad = r.Substring(0, 9) + "1" + r.Substring(10);
+        }
+        string hex = fault == "wrong start" ? Record(0x0C00, 0, data) + Record(0, 1)
+                                            : good + bad + Record(0x0B10, 0, data) + Record(0, 1);
+        string text = Upload(m, hex);
+        Assert.EndsWith("BAD HEX\n", text);
+        Assert.Equal(new[] { "KEEP.TXT" }, m.Disk.Files().Select(f => f.Name));
+        Assert.Equal(free, m.Disk.FreeBytes);
+        m.Disk.Check();
+        // the rest of the upload was discarded, the shell still works
+        Assert.Equal($"MEMORY 54526 BYTES FREE\nDISK {free} BYTES FREE\n", m.Command("MEM"));
+    }
+
+    [Fact]
+    public void CtrlCAbandonsTheUpload()
+    {
+        var m = new BiosMachine();
+        m.Mark();
+        m.Type("HEX T\r");
+        m.WaitFor("SEND HEX:\n");
+        m.Type(Record(0x0B00, 0, new byte[16]));
+        m.WaitFor(".");
+        m.Type("\x03");
+        Assert.Equal("\n> ", m.WaitFor("> ").Replace("\n\n", "\n"));
+        Assert.Empty(m.Disk.Files());
+    }
+}

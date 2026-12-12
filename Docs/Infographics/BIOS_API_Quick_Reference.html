@@ -215,14 +215,14 @@ Serial.WriteChar();          <span class="c">// JSR to the wrapper</span></pre>
     <h2>Error codes <small>in ZP.LastError</small></h2>
     <table class="tight">
       <tr><th>Code</th><th>Name</th><th>Raised by</th></tr>
-      <tr><td class="id">0x01</td><td class="n">InvalidSystemCall</td><td>ID above 0x37</td></tr>
+      <tr><td class="id">0x01</td><td class="n">InvalidSystemCall</td><td>ID above 0x39 (v3: 0x3B)</td></tr>
       <tr><td class="id">0x10</td><td class="n">FileNotFound</td><td>StartLoad, Delete, FOpen "r", shell</td></tr>
       <tr><td class="id">0x11</td><td class="n">FilenameExpected</td><td>empty name; DEL, HEX</td></tr>
       <tr><td class="id">0x12</td><td class="n">FilenameTooLong</td><td>name over 13 chars</td></tr>
       <tr><td class="id">0x13</td><td class="n">IllegalFilename</td><td>char not A-Z 0-9 .</td></tr>
-      <tr><td class="id">0x14</td><td class="n">DirectoryFull</td><td>new file, 32 in use</td></tr>
-      <tr><td class="id">0x15</td><td class="n">EEPROMFull</td><td>no free sector, or past 32767 B</td></tr>
-      <tr><td class="id">0x16</td><td class="n">EEPROMError</td><td>no chip, not formatted, no ACK</td></tr>
+      <tr><td class="id">0x14</td><td class="n">DirectoryFull</td><td>new file, 256 in use</td></tr>
+      <tr><td class="id">0x15</td><td class="n">EEPROMFull</td><td>DISK FULL: no free sector</td></tr>
+      <tr><td class="id">0x16</td><td class="n">EEPROMError</td><td>DISK ERROR: no card, not formatted</td></tr>
       <tr><td class="id">0x20</td><td class="n">OutOfMemory</td><td>MemAllocate; program too big</td></tr>
       <tr><td class="id">0x21</td><td class="n">HeapCorrupt</td><td>MemFree of a non-block</td></tr>
       <tr><td class="id">0x30</td><td class="n">DivisionByZero</td><td>LongDiv, LongMod</td></tr>
@@ -247,7 +247,7 @@ Serial.WriteChar();          <span class="c">// JSR to the wrapper</span></pre>
   </section>
 
   <section class="panel">
-    <h2>File system <small>EEPROM</small></h2>
+    <h2>File system <small>CompactFlash card</small></h2>
     <table class="tight">
       <tr><th>ID</th><th>Call</th><th>In</th><th>Out</th></tr>
       <tr><td class="id">04</td><td class="n">FileExists</td><td>STR = name, A = 2 / 3</td><td>C = found</td></tr>
@@ -262,7 +262,7 @@ Serial.WriteChar();          <span class="c">// JSR to the wrapper</span></pre>
     </table>
     <div class="note"><b>A = 2</b> FindFile (data) &middot; <b>A = 3</b> FindExecutable</div>
     <div class="note"><b>Save:</b> StartSave &rarr; AppendStream &times; n &rarr; EndSave &nbsp; <b>Load:</b> StartLoad &rarr; NextStream until C clear</div>
-    <div class="note">Names 1-13 of A-Z 0-9 . (case-insensitive) &middot; 32 files &middot; max 32767 B &middot; one open file &middot; a failed save leaves the EEPROM as it was.</div>
+    <div class="note">Names 1-13 of A-Z 0-9 . (case-insensitive) &middot; 256 files &middot; max 16 MB &middot; one open file &middot; a failed save leaves no half-saved file &middot; 38 FileLoad, 39 FileSize: a whole file in one call.</div>
   </section>
 
   <section class="panel">
@@ -274,7 +274,7 @@ Serial.WriteChar();          <span class="c">// JSR to the wrapper</span></pre>
       <tr><td class="id">0F</td><td class="n">SerialIsAvailable</td><td>-</td><td>C = char or break waiting</td></tr>
       <tr><td class="id">10</td><td class="n">IsBreak</td><td>-</td><td>C = Ctrl+C / NMI seen; clears it</td></tr>
     </table>
-    <div class="note">256-byte receive ring &middot; XOFF at 240 waiting, XON below 64 &middot; Ctrl+C and NMI set the break flag, never the buffer.</div>
+    <div class="note">256-byte receive ring &middot; RTS/CTS: paused at 240 waiting, on again below 64 &middot; Ctrl+C and NMI set the break flag, never the buffer.</div>
   </section>
 
   <section class="panel">
@@ -336,7 +336,7 @@ Serial.WriteChar();          <span class="c">// JSR to the wrapper</span></pre>
       <tr><td class="id">27</td><td class="n">PinRead</td><td>A = pin</td><td>A = 0 / 1, Z set = low</td></tr>
       <tr><td class="id">28</td><td class="n">PinWrite</td><td>A = pin, Y = 0 low / 1 high</td><td>C</td></tr>
     </table>
-    <div class="note">Pins 0-7 = port A, 8-15 = port B &middot; 8 = SCL, 9 = SDA (EEPROM) &middot; pin above 15 &rarr; NumericOverflow.</div>
+    <div class="note">Pins 0-7 = port A, 8-15 = port B &middot; 8 = SCL, 9 = SDA (I2C) &middot; 15 = PB7 (ROM off), refused &middot; pin above 15 &rarr; NumericOverflow.</div>
   </section>
 
   <section class="panel">

@@ -301,11 +301,7 @@ unit Shell
             Print.AY();
             return;
         }
-#ifdef CFDISK
         Long.Print();
-#else
-        Print.Word();
-#endif
         LDA #(Messages.BytesFree % 256)
         LDY #(Messages.BytesFree / 256)
         Print.AY();
@@ -453,7 +449,6 @@ unit Shell
     // after it and calls it.
     loadAndRun()
     {
-#ifdef CFDISK
         LDA #(Address.UserMemory % 256)
         STA ZP.IDXL
         LDA #(Address.UserMemory / 256)
@@ -473,71 +468,6 @@ unit Shell
         CMP #1                          // C set if the last page is partly used
         LDA ZP.ACCH
         ADC #(Address.UserMemory / 256)
-#else
-        LDA # File.DirWalkAction.FindExecutable
-        File.StartLoad();
-        if (NC) { return; }
-        LDA #(Address.UserMemory % 256)
-        STA Slots.S4
-        LDA #(Address.UserMemory / 256)
-        STA Slots.S5
-        loop
-        {
-            File.NextStream();
-            if (NC) { break; }
-            // S6/S7 = end of this piece, which must not pass the top of RAM
-            CLC
-            LDA Slots.S4
-            ADC File.TransferLengthL
-            STA Slots.S6
-            LDA Slots.S5
-            ADC File.TransferLengthH
-            STA Slots.S7
-            CMP Slots.RamTop
-            if (Z)
-            {
-                LDA Slots.S6
-            }
-            else
-            {
-                LDA #0
-                if (C) { INC A }        // past the top
-            }
-            if (NZ)
-            {
-                File.Close();
-                LDA # ErrorID.OutOfMemory
-                SysCalls.Error();
-                return;
-            }
-            LDY #0
-            loop
-            {
-                LDA Buffers.FileDataBuffer, Y
-                STA [Slots.S4], Y
-                INY
-                CPY File.TransferLengthL
-                if (Z) { break; }
-            }
-            LDA Slots.S6
-            STA Slots.S4
-            LDA Slots.S7
-            STA Slots.S5
-        }
-        LDA ZP.LastError
-        if (NZ) { return; }             // the load failed
-        LDA Slots.S5
-        CMP #(Address.UserMemory / 256)
-        if (Z)
-        {
-            LDA Slots.S4
-            if (Z) { return; }          // an empty file: nothing to run
-        }
-        LDA Slots.S4
-        CMP #1                          // C set if the last page is partly used
-        LDA Slots.S5
-        ADC #0
-#endif
         STA ZP.HEAPSTART
         Heap.Initialize();
         RMB0 ZP.FLAGS                   // Flag.Break

@@ -404,7 +404,7 @@ void set_flags() {
 - Only one file can be open at a time (requires buffering for file operations)
 - No floating-point support
 - Stack-based architecture limits recursion depth
-- Maximum 32,767 bytes per file (the BIOS's file size limit)
+- Maximum file size: the BIOS's ([FileSystem.md](../../../Docs/FileSystem.md))
 - Filenames limited to 13 characters (uppercase)
 - Global variables limited to ~29 (119 bytes of zero page)
 - Global constants must be initialized with literals only

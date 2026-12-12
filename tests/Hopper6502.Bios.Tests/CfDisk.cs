@@ -2,7 +2,7 @@ using System.Text;
 
 namespace Hopper6502.Bios.Tests;
 
-/// <summary>A file on the disk.</summary>
+/// <summary>A file on the card.</summary>
 public sealed record DiskFile(string Name, int Length, bool Executable, int FirstSector);
 
 /// <summary>

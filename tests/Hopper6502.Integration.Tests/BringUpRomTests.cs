@@ -19,7 +19,7 @@ public class BringUpRomTests
     private static AssemblyResult Build(string name, long clockHz)
     {
         var options = new AssemblerOptions { Defines = new(AssemblerOptions.HopperSbcDefinesFor(2, clockHz)) };
-        var rom = Assembler.Assemble(Path.Combine(Board.Root, "Boards", "HopperSBCv2", "BringUp", name + ".asm"), options);
+        var rom = Assembler.Assemble(Path.Combine(TestPaths.Root, "Boards", "HopperSBCv2", "BringUp", name + ".asm"), options);
         Assert.True(rom.Success, string.Join(Environment.NewLine, rom.Messages.Take(20)));
         Assert.Equal(0xE000, rom.Origin);
         Assert.Equal(0x2000, rom.Image.Length);
@@ -93,7 +93,7 @@ public class BringUpRomTests
     {
         var image = new byte[0x2000];
         bool[] seen = new bool[0x2000];
-        foreach (string line in File.ReadAllLines(Path.Combine(Board.Root, "Boards", "HopperSBCv2", "BringUp", name + ".hex")))
+        foreach (string line in File.ReadAllLines(Path.Combine(TestPaths.Root, "Boards", "HopperSBCv2", "BringUp", name + ".hex")))
         {
             if (line.Length < 11 || line[0] != ':' || line.Substring(7, 2) != "00") continue;
             int count = Convert.ToInt32(line.Substring(1, 2), 16), address = Convert.ToInt32(line.Substring(3, 4), 16);
