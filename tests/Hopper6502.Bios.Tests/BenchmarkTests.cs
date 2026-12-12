@@ -57,7 +57,7 @@ public class BenchmarkTests
     {
         var m = Machine();
         Report("ls -l /bin (6 files)", Measure(m, "ls -l /bin"), Recorded.Ls);
-        Report("Load /bin/cc (24.9 KB), no arguments", Measure(m, "cc"), Recorded.LoadCc);
+        Report("Load /bin/cc (16.2 KB), no arguments", Measure(m, "cc"), Recorded.LoadCc);
         Report("systest FILL (save 32 x 256 bytes)", Measure(m, "systest FILL W.DAT 32"), Recorded.Save32);
         Report("cc hello (compile hello.c)", Measure(m, "cc hello"), Recorded.CcHello);
         Report("hello (compiled hello.c)", Measure(m, "hello"), Recorded.RunHello);
@@ -112,19 +112,19 @@ public class BenchmarkTests
     /// <summary>The v2 figures in Docs/BIOS.md (14 MHz).</summary>
     internal static class Recorded
     {
-        public const long Ls = 210_219;
-        public const long LoadCc = 475_095;
-        public const long Save32 = 524_606;
-        public const long CcHello = 704_979;
-        public const long RunHello = 30_956;
-        public const long Vasm = 505_150;
-        public const long Vm = 142_536;
-        public const long Math = 1_402_721;
-        public const long Heap = 93_019_984;
-        public const long EditOpen = 9_056_980;
-        public const long EditSave = 5_109_766;
-        public const long CFile = 418_223;
-        public const long Hex = 15_148_145;
-        public const long LoadVasm = 585_390;
+        public const long Ls = 210_217;
+        public const long LoadCc = 352_131;
+        public const long Save32 = 525_820;
+        public const long CcHello = 536_557;
+        public const long RunHello = 30_951;
+        public const long Vasm = 403_816;
+        public const long Vm = 142_087;
+        public const long Math = 1_403_728;
+        public const long Heap = 42_345_024;
+        public const long EditOpen = 1_295_532;
+        public const long EditSave = 3_926_042;
+        public const long CFile = 419_374;
+        public const long Hex = 15_505_117;
+        public const long LoadVasm = 584_459;
     }
 }

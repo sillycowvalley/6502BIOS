@@ -470,3 +470,7 @@ void main() {
     benchmark("Fibo", 10, 5);
 }
 ```
+## Open issues
+
+- After a syntax error such as `a = 1 + ;` cc reports the error (`Line 4: Error: 0x09`) but leaves
+  26 bytes of heap allocated; the path that drops the half-built expression does not free all of it.
