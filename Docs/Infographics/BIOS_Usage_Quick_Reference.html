@@ -252,7 +252,7 @@ disk 33389568 bytes free
       <tr><td class="k">cat path...</td><td>print files</td></tr>
       <tr><td class="k">df</td><td>free disk space in bytes</td></tr>
     </table>
-    <div class="note">Put each there with <code>hex /bin/ls</code>, or the IDE's <b>Send Program to SBC&hellip;</b></div>
+    <div class="note">Also in /bin: <b>cc vasm vm edit</b>. The IDE's <b>Tools &rarr; Install /bin</b> (or the Real Board Console's <b>Install /bin</b>) puts them all there; one at a time: <code>hex /bin/ls</code>.</div>
   </section>
 
   <section class="panel">
@@ -293,9 +293,7 @@ disk 33389568 bytes free
     <h2>A first session</h2>
     <pre class="crt">/ $ format              <span class="c">once, for a new card</span>
 format disk (y/n)? y
-/ $ hex /bin/ls         <span class="c">then paste ls.hex</span>
-send hex:
-.....
+<span class="c">IDE: Tools &rarr; Install /bin</span>
 / $ mkdir notes
 / $ cd notes
 /notes $ ls -l</pre>
