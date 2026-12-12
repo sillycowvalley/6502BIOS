@@ -114,13 +114,19 @@ written to it means no card, and the BIOS reports `DISK NOT FOUND`.
 
 | Address | Use |
 |---------|-----|
-| `0x0800`-`0x09FF` | `SectorBuffer`: one table, directory or header sector (a write-back cache of one sector); during a save also the first half of the sector being filled |
-| `0x0A00`-`0x0AFF` | `FileDataBuffer`: 256 bytes of data being loaded or saved (half a sector) |
-| `0x0600`-`0x0635` | The save in progress (name, entry, folder, replaced file, first sector), the buffer's state, a copy of the header, the live free count, the current folder and a path walk's state |
+| `0x0800`-`0x09FF` | `SectorBuffer`: one table or directory sector (a write-back cache of one sector) |
+| `0x0A00`-`0x0AFF` | `FileDataBuffer`: 256 bytes of data being loaded or saved (half a sector); during FileLoad, half a table sector |
+| `0x0600`-`0x063B` | The save in progress (name, entry, its folder, first sector, replaced file), the buffer's state, a copy of the header, the live free count, the current folder, the card's half-done transfer, FileLoad's table half |
+| `0x06C0`-`0x06F1` | FileLoad's read loop, copied from the ROM at reset and patched per page |
 | `0x07E0`-`0x07EF` | The current name (the last part of a path) |
+| Zero page `M5`-`M7`, `M10`-`M14`, `M17` | Working values during a file call (a path walk's folder and position, a chain being allocated or freed) |
 
-FileNextStream reads the whole sector each time and keeps the half it needs, so streaming
-reads each sector twice; FileLoad reads each sector once, straight into place.
+A sector is read or written 256 bytes at a time, and the card keeps a transfer open between its
+halves: FileNextStream reads the second half of a sector straight from the card on its next call,
+and a save starts each sector's write with its first 256 bytes and finishes it with the second.
+Any other card command in between first finishes the open transfer (the rest read and dropped,
+or zeros written; the save then rewrites that sector whole). The header (sector 0) is written
+straight from its RAM copy. FileLoad reads each sector once, straight into place.
 
 # v3: flash
 
