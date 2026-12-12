@@ -2233,150 +2233,135 @@ Print.Space(); LDA #'J' Print.Char();
         LDX # (VOpCode.PushWORD | VOpCode.Long)
         addVCode(); // A = LSB, Y = MSB
     }
+    const byte[] CtoONERun1 = {
+        4,  // length
+        OpCode.LDA_IMM,
+        0,
+        OpCode.ADC_IMM,  // ADC #0 - adds carry flag to 0, giving 0 or 1
+        0
+    };
+    
     CtoONE()
     {
         // Convert carry flag to 0 or 1
         // LDA #0
-        LDA #OpCode.LDA_IMM
-        Gen6502.emitByte();
-        LDA #0
-        Gen6502.emitByte();
-        
-        // ADC #0 - adds carry flag to 0, giving 0 or 1
-        LDA #OpCode.ADC_IMM
-        Gen6502.emitByte();
-        LDA #0
-        Gen6502.emitByte();
+        LDA #(CtoONERun1 % 256)
+        LDX #(CtoONERun1 / 256)
+        Gen6502.emitRun();
     }
+    const byte[] CtoNEXTRun1 = {
+        12,  // length
+        OpCode.LDA_IMM,
+        0,
+        OpCode.ADC_IMM,  // ADC #0 - adds carry flag to 0, giving 0 or 1
+        0,
+        OpCode.STA_ZP,
+        ZP.NEXT0,
+        OpCode.STZ_ZP,
+        ZP.NEXT1,
+        OpCode.STZ_ZP,
+        ZP.NEXT2,
+        OpCode.STZ_ZP,
+        ZP.NEXT3
+    };
+    
     CtoNEXT()
     {
         // Convert carry flag to 0 or 1
         // LDA #0
-        LDA #OpCode.LDA_IMM
-        Gen6502.emitByte();
-        LDA #0
-        Gen6502.emitByte();
-        
-        // ADC #0 - adds carry flag to 0, giving 0 or 1
-        LDA #OpCode.ADC_IMM
-        Gen6502.emitByte();
-        LDA #0
-        Gen6502.emitByte();
-        LDA #OpCode.STA_ZP
-        Gen6502.emitByte();
-        LDA #ZP.NEXT0
-        Gen6502.emitByte();
-        
-        LDA #OpCode.STZ_ZP
-        Gen6502.emitByte();
-        LDA #ZP.NEXT1
-        Gen6502.emitByte();
-        
-        LDA #OpCode.STZ_ZP
-        Gen6502.emitByte();
-        LDA #ZP.NEXT2
-        Gen6502.emitByte();
-        
-        LDA #OpCode.STZ_ZP
-        Gen6502.emitByte();
-        LDA #ZP.NEXT3
-        Gen6502.emitByte();
+        LDA #(CtoNEXTRun1 % 256)
+        LDX #(CtoNEXTRun1 / 256)
+        Gen6502.emitRun();
     }
+    
+    const byte[] NEXTtoTOPRun1 = {
+        8,  // length
+        OpCode.LDA_ZP,
+        ZP.NEXT0,
+        OpCode.STA_ZP,
+        ZP.TOP0,
+        OpCode.LDA_ZP,
+        ZP.NEXT1,
+        OpCode.STA_ZP,
+        ZP.TOP1
+    };
+    const byte[] NEXTtoTOPRun2 = {
+        8,  // length
+        OpCode.LDA_ZP,
+        ZP.NEXT2,
+        OpCode.STA_ZP,
+        ZP.TOP2,
+        OpCode.LDA_ZP,
+        ZP.NEXT3,
+        OpCode.STA_ZP,
+        ZP.TOP3
+    };
+    const byte[] NEXTtoTOPRun3 = {
+        4,  // length
+        OpCode.STZ_ZP,
+        ZP.TOP2,
+        OpCode.STZ_ZP,
+        ZP.TOP3
+    };
     
     NEXTtoTOP()
     {
-        LDA #OpCode.LDA_ZP
-        Gen6502.emitByte();
-        LDA #ZP.NEXT0
-        Gen6502.emitByte();
-        LDA #OpCode.STA_ZP
-        Gen6502.emitByte();
-        LDA #ZP.TOP0
-        Gen6502.emitByte();
-        
-        LDA #OpCode.LDA_ZP
-        Gen6502.emitByte();
-        LDA #ZP.NEXT1
-        Gen6502.emitByte();
-        LDA #OpCode.STA_ZP
-        Gen6502.emitByte();
-        LDA #ZP.TOP1
-        Gen6502.emitByte();
+        LDA #(NEXTtoTOPRun1 % 256)
+        LDX #(NEXTtoTOPRun1 / 256)
+        Gen6502.emitRun();
         
         LDA vOpBits
         CMP # VOpCode.Long
         if (Z)
         {
-            LDA #OpCode.LDA_ZP
-            Gen6502.emitByte();
-            LDA #ZP.NEXT2
-            Gen6502.emitByte();
-            LDA #OpCode.STA_ZP
-            Gen6502.emitByte();
-            LDA #ZP.TOP2
-            Gen6502.emitByte();
-            
-            LDA #OpCode.LDA_ZP
-            Gen6502.emitByte();
-            LDA #ZP.NEXT3
-            Gen6502.emitByte();
-            LDA #OpCode.STA_ZP
-            Gen6502.emitByte();
-            LDA #ZP.TOP3
-            Gen6502.emitByte();
+            LDA #(NEXTtoTOPRun2 % 256)
+            LDX #(NEXTtoTOPRun2 / 256)
+            Gen6502.emitRun();
         }
         else
         {
-            LDA #OpCode.STZ_ZP
-            Gen6502.emitByte();
-            LDA #ZP.TOP2
-            Gen6502.emitByte();
-            
-            LDA #OpCode.STZ_ZP
-            Gen6502.emitByte();
-            LDA #ZP.TOP3
-            Gen6502.emitByte();
+            LDA #(NEXTtoTOPRun3 % 256)
+            LDX #(NEXTtoTOPRun3 / 256)
+            Gen6502.emitRun();
         }
     }
+    const byte[] TOPtoNEXTRun1 = {
+        16,  // length
+        OpCode.LDA_ZP,
+        ZP.TOP0,
+        OpCode.STA_ZP,
+        ZP.NEXT0,
+        OpCode.LDA_ZP,
+        ZP.TOP1,
+        OpCode.STA_ZP,
+        ZP.NEXT1,
+        OpCode.LDA_ZP,
+        ZP.TOP2,
+        OpCode.STA_ZP,
+        ZP.NEXT2,
+        OpCode.LDA_ZP,
+        ZP.TOP3,
+        OpCode.STA_ZP,
+        ZP.NEXT3
+    };
+    
     TOPtoNEXT()
     {
-        LDA #OpCode.LDA_ZP
-        Gen6502.emitByte();
-        LDA #ZP.TOP0
-        Gen6502.emitByte();
-        LDA #OpCode.STA_ZP
-        Gen6502.emitByte();
-        LDA #ZP.NEXT0
-        Gen6502.emitByte();
-        
-        LDA #OpCode.LDA_ZP
-        Gen6502.emitByte();
-        LDA #ZP.TOP1
-        Gen6502.emitByte();
-        LDA #OpCode.STA_ZP
-        Gen6502.emitByte();
-        LDA #ZP.NEXT1
-        Gen6502.emitByte();
-        
-        LDA #OpCode.LDA_ZP
-        Gen6502.emitByte();
-        LDA #ZP.TOP2
-        Gen6502.emitByte();
-        
-        LDA #OpCode.STA_ZP
-        Gen6502.emitByte();
-        LDA #ZP.NEXT2
-        Gen6502.emitByte();
-        
-        LDA #OpCode.LDA_ZP
-        Gen6502.emitByte();
-        LDA #ZP.TOP3
-        Gen6502.emitByte();
-        LDA #OpCode.STA_ZP
-        Gen6502.emitByte();
-        LDA #ZP.NEXT3
-        Gen6502.emitByte();
+        LDA #(TOPtoNEXTRun1 % 256)
+        LDX #(TOPtoNEXTRun1 / 256)
+        Gen6502.emitRun();
     }
+    
+    const byte[] BYTEtoNEXTRun1 = {
+        7,  // length
+        ZP.NEXT0,
+        OpCode.STZ_ZP,
+        ZP.NEXT1,
+        OpCode.STZ_ZP,
+        ZP.NEXT2,
+        OpCode.STZ_ZP,
+        ZP.NEXT3
+    };
     
     BYTEtoNEXT() // A = char argument, top 24 bits are zero
     {
@@ -2397,24 +2382,21 @@ Print.Space(); LDA #'J' Print.Char();
             LDA #OpCode.STA_ZP
             Gen6502.emitByte();
         }
-        LDA # ZP.NEXT0
-        Gen6502.emitByte();
-        
-        LDA #OpCode.STZ_ZP
-        Gen6502.emitByte();
-        LDA # ZP.NEXT1
-        Gen6502.emitByte();
-        
-        LDA #OpCode.STZ_ZP
-        Gen6502.emitByte();
-        LDA # ZP.NEXT2
-        Gen6502.emitByte();
-        
-        LDA #OpCode.STZ_ZP
-        Gen6502.emitByte();
-        LDA # ZP.NEXT3
-        Gen6502.emitByte();
+        LDA #(BYTEtoNEXTRun1 % 256)
+        LDX #(BYTEtoNEXTRun1 / 256)
+        Gen6502.emitRun();
     }
+    
+    const byte[] BYTEtoTOPRun1 = {
+        7,  // length
+        ZP.TOP0,
+        OpCode.STZ_ZP,
+        ZP.TOP1,
+        OpCode.STZ_ZP,
+        ZP.TOP2,
+        OpCode.STZ_ZP,
+        ZP.TOP3
+    };
     
     BYTEtoTOP() // A = char argument, top 24 bits are zero
     {
@@ -2435,24 +2417,19 @@ Print.Space(); LDA #'J' Print.Char();
             LDA #OpCode.STA_ZP
             Gen6502.emitByte();
         }
-        LDA # ZP.TOP0
-        Gen6502.emitByte();
-        
-        LDA #OpCode.STZ_ZP
-        Gen6502.emitByte();
-        LDA # ZP.TOP1
-        Gen6502.emitByte();
-        
-        LDA #OpCode.STZ_ZP
-        Gen6502.emitByte();
-        LDA # ZP.TOP2
-        Gen6502.emitByte();
-        
-        LDA #OpCode.STZ_ZP
-        Gen6502.emitByte();
-        LDA # ZP.TOP3
-        Gen6502.emitByte();
+        LDA #(BYTEtoTOPRun1 % 256)
+        LDX #(BYTEtoTOPRun1 / 256)
+        Gen6502.emitRun();
     }
+    
+    const byte[] WORDtoTOPRun1 = {
+        5,  // length
+        ZP.TOP1,
+        OpCode.STZ_ZP,
+        ZP.TOP2,
+        OpCode.STZ_ZP,
+        ZP.TOP3
+    };
     
     WORDtoTOP() // A = LSB, X = MSB, top 16 bits are zero
     {
@@ -2492,19 +2469,32 @@ Print.Space(); LDA #'J' Print.Char();
             LDA #OpCode.STA_ZP
             Gen6502.emitByte();
         }
-        LDA # ZP.TOP1
-        Gen6502.emitByte();
-        
-        LDA #OpCode.STZ_ZP
-        Gen6502.emitByte();
-        LDA # ZP.TOP2
-        Gen6502.emitByte();
-        
-        LDA #OpCode.STZ_ZP
-        Gen6502.emitByte();
-        LDA # ZP.TOP3
-        Gen6502.emitByte();
+        LDA #(WORDtoTOPRun1 % 256)
+        LDX #(WORDtoTOPRun1 / 256)
+        Gen6502.emitRun();
     }
+    
+    const byte[] pushWORDRun1 = {
+        3,  // length
+        OpCode.STA_ABS_X,
+        0,
+        (StackPage1 / 256)
+    };
+    const byte[] pushWORDRun2 = {
+        3,  // length
+        OpCode.STZ_ABS_X,
+        0,
+        (StackPage1 / 256)
+    };
+    const byte[] pushWORDRun3 = {
+        6,  // length
+        OpCode.STZ_ABS_X,
+        0,
+        (StackPage2 / 256),
+        OpCode.STZ_ABS_X,
+        0,
+        (StackPage3 / 256)
+    };
     
     pushWORD() // A = LSB, X = MSB
     {
@@ -2535,39 +2525,37 @@ Print.Space(); LDA #'J' Print.Char();
                 Gen6502.emitByte();
             }
             
-            LDA #OpCode.STA_ABS_X
-            Gen6502.emitByte();
-            LDA # 0
-            Gen6502.emitByte();
-            LDA # (StackPage1 / 256)
-            Gen6502.emitByte();
+            LDA #(pushWORDRun1 % 256)
+            LDX #(pushWORDRun1 / 256)
+            Gen6502.emitRun();
         }
         else
         {
-            LDA #OpCode.STZ_ABS_X
-            Gen6502.emitByte();
-            LDA # 0
-            Gen6502.emitByte();
-            LDA # (StackPage1 / 256)
-            Gen6502.emitByte();
+            LDA #(pushWORDRun2 % 256)
+            LDX #(pushWORDRun2 / 256)
+            Gen6502.emitRun();
         }
         
-        LDA #OpCode.STZ_ABS_X
-        Gen6502.emitByte();
-        LDA # 0
-        Gen6502.emitByte();
-        LDA # (StackPage2 / 256)
-        Gen6502.emitByte();
-        
-        LDA #OpCode.STZ_ABS_X
-        Gen6502.emitByte();
-        LDA # 0
-        Gen6502.emitByte();
-        LDA # (StackPage3 / 256)
-        Gen6502.emitByte();
+        LDA #(pushWORDRun3 % 256)
+        LDX #(pushWORDRun3 / 256)
+        Gen6502.emitRun();
         
         SEC
     }
+    
+    const byte[] pushCHARRun1 = {
+        10,  // length
+        OpCode.PHA,
+        OpCode.STZ_ABS_X,
+        0,
+        (StackPage1 / 256),
+        OpCode.STZ_ABS_X,
+        0,
+        (StackPage2 / 256),
+        OpCode.STZ_ABS_X,
+        0,
+        (StackPage3 / 256)
+    };
     
     pushCHAR() // A = char argument
     {
@@ -2581,161 +2569,119 @@ Print.Space(); LDA #'J' Print.Char();
         Gen6502.emitByte();
         LDA vzArgument
         Gen6502.emitByte();
-        LDA #OpCode.PHA
-        Gen6502.emitByte();
-
-        LDA #OpCode.STZ_ABS_X
-        Gen6502.emitByte();
-        LDA # 0
-        Gen6502.emitByte();
-        LDA # (StackPage1 / 256)
-        Gen6502.emitByte();
-        
-        LDA #OpCode.STZ_ABS_X
-        Gen6502.emitByte();
-        LDA # 0
-        Gen6502.emitByte();
-        LDA # (StackPage2 / 256)
-        Gen6502.emitByte();
-        
-        LDA #OpCode.STZ_ABS_X
-        Gen6502.emitByte();
-        LDA # 0
-        Gen6502.emitByte();
-        LDA # (StackPage3 / 256)
-        Gen6502.emitByte();
+        LDA #(pushCHARRun1 % 256)
+        LDX #(pushCHARRun1 / 256)
+        Gen6502.emitRun();
 
         SEC
     }
+    
+    const byte[] pushZeroRun1 = {
+        13,  // length
+        OpCode.TSX,
+        OpCode.LDA_IMM,
+        0,
+        OpCode.PHA,
+        OpCode.STZ_ABS_X,
+        0,
+        (StackPage1 / 256),
+        OpCode.STZ_ABS_X,
+        0,
+        (StackPage2 / 256),
+        OpCode.STZ_ABS_X,
+        0,
+        (StackPage3 / 256)
+    };
     
     pushZero()
     {
         // SP -> X
-        LDA #OpCode.TSX  
-        Gen6502.emitByte();
-        
-        LDA #OpCode.LDA_IMM
-        Gen6502.emitByte();
-        LDA #0
-        Gen6502.emitByte();
-        LDA #OpCode.PHA
-        Gen6502.emitByte();
-        
-        LDA #OpCode.STZ_ABS_X
-        Gen6502.emitByte();
-        LDA # 0
-        Gen6502.emitByte();
-        LDA # (StackPage1 / 256)
-        Gen6502.emitByte();
-        
-        LDA #OpCode.STZ_ABS_X
-        Gen6502.emitByte();
-        LDA # 0
-        Gen6502.emitByte();
-        LDA # (StackPage2 / 256)
-        Gen6502.emitByte();
-        
-        LDA #OpCode.STZ_ABS_X
-        Gen6502.emitByte();
-        LDA # 0
-        Gen6502.emitByte();
-        LDA # (StackPage3 / 256)
-        Gen6502.emitByte();
+        LDA #(pushZeroRun1 % 256)
+        LDX #(pushZeroRun1 / 256)
+        Gen6502.emitRun();
         SEC
     }
+    
+    const byte[] pushOneRun1 = {
+        13,  // length
+        OpCode.TSX,
+        OpCode.LDA_IMM,
+        1,
+        OpCode.PHA,
+        OpCode.STZ_ABS_X,
+        0,
+        (StackPage1 / 256),
+        OpCode.STZ_ABS_X,
+        0,
+        (StackPage2 / 256),
+        OpCode.STZ_ABS_X,
+        0,
+        (StackPage3 / 256)
+    };
     
     pushOne()
     {
         // SP -> X
-        LDA #OpCode.TSX  
-        Gen6502.emitByte();
-        
-        LDA #OpCode.LDA_IMM
-        Gen6502.emitByte();
-        LDA #1
-        Gen6502.emitByte();
-        LDA #OpCode.PHA
-        Gen6502.emitByte();
-        
-        LDA #OpCode.STZ_ABS_X
-        Gen6502.emitByte();
-        LDA # 0
-        Gen6502.emitByte();
-        LDA # (StackPage1 / 256)
-        Gen6502.emitByte();
-        
-        LDA #OpCode.STZ_ABS_X
-        Gen6502.emitByte();
-        LDA # 0
-        Gen6502.emitByte();
-        LDA # (StackPage2 / 256)
-        Gen6502.emitByte();
-        
-        LDA #OpCode.STZ_ABS_X
-        Gen6502.emitByte();
-        LDA # 0
-        Gen6502.emitByte();
-        LDA # (StackPage3 / 256)
-        Gen6502.emitByte();
+        LDA #(pushOneRun1 % 256)
+        LDX #(pushOneRun1 / 256)
+        Gen6502.emitRun();
         SEC
     }
     
+    
+    const byte[] pushNEXTRun1 = {
+        19,  // length
+        OpCode.TSX,
+        OpCode.LDA_ZP,
+        ZP.NEXT0,
+        OpCode.PHA,
+        OpCode.LDA_ZP,  // Store NEXT1 to stack via pointer
+        ZP.NEXT1,
+        OpCode.STA_ABS_X,
+        0,
+        (StackPage1 / 256),
+        OpCode.LDA_ZP,  // Store NEXT2 to stack via pointer
+        ZP.NEXT2,
+        OpCode.STA_ABS_X,
+        0,
+        (StackPage2 / 256),
+        OpCode.LDA_ZP,  // Store NEXT3 to stack via pointer
+        ZP.NEXT3,
+        OpCode.STA_ABS_X,
+        0,
+        (StackPage3 / 256)
+    };
     
     // Generate code to push 32-bit value from ZP.NEXT onto runtime stack
     pushNEXT()
     {
         // SP -> X
-        LDA #OpCode.TSX  
-        Gen6502.emitByte();
-        
-        LDA #OpCode.LDA_ZP
-        Gen6502.emitByte();
-        LDA #ZP.NEXT0
-        Gen6502.emitByte();
-        LDA #OpCode.PHA
-        Gen6502.emitByte();
-
-        // Store NEXT1 to stack via pointer
-        LDA #OpCode.LDA_ZP
-        Gen6502.emitByte();
-        LDA #ZP.NEXT1
-        Gen6502.emitByte();
-        
-        LDA # OpCode.STA_ABS_X
-        Gen6502.emitByte();
-        LDA # 0
-        Gen6502.emitByte();
-        LDA # (StackPage1 / 256)
-        Gen6502.emitByte();
-        
-        // Store NEXT2 to stack via pointer
-        LDA #OpCode.LDA_ZP
-        Gen6502.emitByte();
-        LDA #ZP.NEXT2
-        Gen6502.emitByte();
-        
-        LDA # OpCode.STA_ABS_X
-        Gen6502.emitByte();
-        LDA # 0
-        Gen6502.emitByte();
-        LDA # (StackPage2 / 256)
-        Gen6502.emitByte();
-        
-        // Store NEXT3 to stack via pointer
-        LDA #OpCode.LDA_ZP
-        Gen6502.emitByte();
-        LDA #ZP.NEXT3
-        Gen6502.emitByte();
-        
-        LDA # OpCode.STA_ABS_X
-        Gen6502.emitByte();
-        LDA # 0
-        Gen6502.emitByte();
-        LDA # (StackPage3 / 256)
-        Gen6502.emitByte();
+        LDA #(pushNEXTRun1 % 256)
+        LDX #(pushNEXTRun1 / 256)
+        Gen6502.emitRun();
         
         SEC
     }
+    
+    const byte[] calculateBPOffsetRun1 = {
+        3,  // length
+        OpCode.LDX_ZP,
+        Gen6502.runtimeBP,
+        OpCode.INX
+    };
+    const byte[] calculateBPOffsetRun2 = {
+        3,  // length
+        OpCode.LDX_ZP,
+        Gen6502.runtimeBP,
+        OpCode.DEX
+    };
+    const byte[] calculateBPOffsetRun3 = {
+        4,  // length
+        OpCode.LDA_ZP,
+        Gen6502.runtimeBP,
+        OpCode.CLC,  // Add the offset
+        OpCode.ADC_IMM
+    };
     
     // Generate code to calculate effective X offset from BP
     // Input: A = logical offset (signed)
@@ -2767,66 +2713,48 @@ Print.Space(); LDA #'J' Print.Char();
             case 0x01:
             {
                 // 3 bytes, 5 cycles
-                LDA #OpCode.LDX_ZP
-                Gen6502.emitByte();
-                LDA # Gen6502.runtimeBP
-                Gen6502.emitByte();
-                LDA #OpCode.INX
-                Gen6502.emitByte();
+                LDA #(calculateBPOffsetRun1 % 256)
+                LDX #(calculateBPOffsetRun1 / 256)
+                Gen6502.emitRun();
             }
             case 0x02:
             {
                 // 4 bytes, 7 cycles
-                LDA #OpCode.LDX_ZP
-                Gen6502.emitByte();
-                LDA # Gen6502.runtimeBP
-                Gen6502.emitByte();
-                LDA #OpCode.INX
-                Gen6502.emitByte();
+                LDA #(calculateBPOffsetRun1 % 256)
+                LDX #(calculateBPOffsetRun1 / 256)
+                Gen6502.emitRun();
                 Gen6502.emitByte();
             }
             case 0x03:
             {
                 // 5 bytes, 9 cycles
-                LDA #OpCode.LDX_ZP
-                Gen6502.emitByte();
-                LDA # Gen6502.runtimeBP
-                Gen6502.emitByte();
-                LDA #OpCode.INX
-                Gen6502.emitByte();
+                LDA #(calculateBPOffsetRun1 % 256)
+                LDX #(calculateBPOffsetRun1 / 256)
+                Gen6502.emitRun();
                 Gen6502.emitByte();
                 Gen6502.emitByte();
             }
             case 0xFF:
             {
                 // 3 bytes, 5 cycles
-                LDA #OpCode.LDX_ZP
-                Gen6502.emitByte();
-                LDA # Gen6502.runtimeBP
-                Gen6502.emitByte();
-                LDA #OpCode.DEX
-                Gen6502.emitByte();
+                LDA #(calculateBPOffsetRun2 % 256)
+                LDX #(calculateBPOffsetRun2 / 256)
+                Gen6502.emitRun();
             }
             case 0xFE:
             {
                 // 4 bytes, 7 cycles
-                LDA #OpCode.LDX_ZP
-                Gen6502.emitByte();
-                LDA # Gen6502.runtimeBP
-                Gen6502.emitByte();
-                LDA #OpCode.DEX
-                Gen6502.emitByte();
+                LDA #(calculateBPOffsetRun2 % 256)
+                LDX #(calculateBPOffsetRun2 / 256)
+                Gen6502.emitRun();
                 Gen6502.emitByte();
             }
             case 0xFD:
             {
                 // 5 bytes, 9 cycles
-                LDA #OpCode.LDX_ZP
-                Gen6502.emitByte();
-                LDA # Gen6502.runtimeBP
-                Gen6502.emitByte();
-                LDA #OpCode.DEX
-                Gen6502.emitByte();
+                LDA #(calculateBPOffsetRun2 % 256)
+                LDX #(calculateBPOffsetRun2 / 256)
+                Gen6502.emitRun();
                 Gen6502.emitByte();
                 Gen6502.emitByte();
             }
@@ -2835,16 +2763,9 @@ Print.Space(); LDA #'J' Print.Char();
                 // 6 bytes, 9 cycles
                 
                 // Load BP into A
-                LDA # OpCode.LDA_ZP
-                Gen6502.emitByte();
-                LDA # Gen6502.runtimeBP
-                Gen6502.emitByte();
-                
-                // Add the offset
-                LDA #OpCode.CLC
-                Gen6502.emitByte();
-                LDA #OpCode.ADC_IMM
-                Gen6502.emitByte();
+                LDA #(calculateBPOffsetRun3 % 256)
+                LDX #(calculateBPOffsetRun3 / 256)
+                Gen6502.emitRun();
                 
                 // Calculate and emit the adjusted offset value
                 LDA vzOffset
@@ -2860,6 +2781,40 @@ Print.Space(); LDA #'J' Print.Char();
         SEC
     }
     
+    const byte[] getNEXTRun1 = {
+        10,  // length
+        OpCode.LDA_ABS_X,
+        0,
+        (StackPage0 / 256),
+        OpCode.STA_ZP,
+        ZP.NEXT0,
+        OpCode.LDA_ABS_X,  // Load NEXT1 through pointer
+        0,
+        (StackPage1 / 256),
+        OpCode.STA_ZP,
+        ZP.NEXT1
+    };
+    const byte[] getNEXTRun2 = {
+        10,  // length
+        OpCode.LDA_ABS_X,
+        0,
+        (StackPage2 / 256),
+        OpCode.STA_ZP,
+        ZP.NEXT2,
+        OpCode.LDA_ABS_X,  // Load NEXT3 through pointer
+        0,
+        (StackPage3 / 256),
+        OpCode.STA_ZP,
+        ZP.NEXT3
+    };
+    const byte[] getNEXTRun3 = {
+        4,  // length
+        OpCode.STZ_ZP,
+        ZP.NEXT2,
+        OpCode.STZ_ZP,
+        ZP.NEXT3
+    };
+    
     // Generate code to load ZP.NEXT from BP+offset
     // Input: A = signed BP offset (e.g., 0xFF for -1)
     getNEXT()
@@ -2874,28 +2829,9 @@ Print.Space(); LDA #'J' Print.Char();
             }
                        
             // Load NEXT0 through pointer
-            LDA #OpCode.LDA_ABS_X
-            Gen6502.emitByte();
-            LDA # 0
-            Gen6502.emitByte();
-            LDA # (StackPage0 / 256)
-            Gen6502.emitByte();
-            LDA #OpCode.STA_ZP
-            Gen6502.emitByte();
-            LDA #ZP.NEXT0
-            Gen6502.emitByte();
-            
-            // Load NEXT1 through pointer
-            LDA #OpCode.LDA_ABS_X
-            Gen6502.emitByte();
-            LDA # 0
-            Gen6502.emitByte();
-            LDA # (StackPage1 / 256)
-            Gen6502.emitByte();
-            LDA #OpCode.STA_ZP
-            Gen6502.emitByte();
-            LDA #ZP.NEXT1
-            Gen6502.emitByte();
+            LDA #(getNEXTRun1 % 256)
+            LDX #(getNEXTRun1 / 256)
+            Gen6502.emitRun();
             
             LDA vOpBits
             CMP # VOpCode.Long
@@ -2903,45 +2839,27 @@ Print.Space(); LDA #'J' Print.Char();
             {
                 
                 // Load NEXT2 through pointer
-                LDA #OpCode.LDA_ABS_X
-                Gen6502.emitByte();
-                LDA # 0
-                Gen6502.emitByte();
-                LDA # (StackPage2 / 256)
-                Gen6502.emitByte();
-                LDA #OpCode.STA_ZP
-                Gen6502.emitByte();
-                LDA #ZP.NEXT2
-                Gen6502.emitByte();
-                
-                // Load NEXT3 through pointer
-                LDA #OpCode.LDA_ABS_X
-                Gen6502.emitByte();
-                LDA # 0
-                Gen6502.emitByte();
-                LDA # (StackPage3 / 256)
-                Gen6502.emitByte();
-                LDA #OpCode.STA_ZP
-                Gen6502.emitByte();
-                LDA #ZP.NEXT3
-                Gen6502.emitByte();   
+                LDA #(getNEXTRun2 % 256)
+                LDX #(getNEXTRun2 / 256)
+                Gen6502.emitRun();
             }         
             else
             {
-                LDA #OpCode.STZ_ZP
-                Gen6502.emitByte();
-                LDA #ZP.NEXT2
-                Gen6502.emitByte();
-                
-                LDA #OpCode.STZ_ZP
-                Gen6502.emitByte();
-                LDA #ZP.NEXT3
-                Gen6502.emitByte(); 
+                LDA #(getNEXTRun3 % 256)
+                LDX #(getNEXTRun3 / 256)
+                Gen6502.emitRun();
             }
             SEC
             break;
         } // single exit
     }
+    
+    const byte[] getBYTERun1 = {
+        3,  // length
+        OpCode.LDA_ABS_X,
+        0,
+        (StackPage0 / 256)
+    };
     
     // Generate code to load A from BP+offset
     // Input: A = signed BP offset (e.g., 0xFF for -1)
@@ -2957,16 +2875,37 @@ Print.Space(); LDA #'J' Print.Char();
             }
                        
             // Load NEXT0 through pointer
-            LDA #OpCode.LDA_ABS_X
-            Gen6502.emitByte();
-            LDA # 0
-            Gen6502.emitByte();
-            LDA # (StackPage0 / 256)
-            Gen6502.emitByte();
+            LDA #(getBYTERun1 % 256)
+            LDX #(getBYTERun1 / 256)
+            Gen6502.emitRun();
             SEC
             break;
         } // single exit
     }
+    
+    const byte[] getTOPRun1 = {
+        20,  // length
+        OpCode.LDA_ABS_X,
+        0,
+        (StackPage0 / 256),
+        OpCode.STA_ZP,
+        ZP.TOP0,
+        OpCode.LDA_ABS_X,  // Load TOP1 through pointer
+        0,
+        (StackPage1 / 256),
+        OpCode.STA_ZP,
+        ZP.TOP1,
+        OpCode.LDA_ABS_X,  // Load TOP2 through pointer
+        0,
+        (StackPage2 / 256),
+        OpCode.STA_ZP,
+        ZP.TOP2,
+        OpCode.LDA_ABS_X,  // Load TOP3 through pointer
+        0,
+        (StackPage3 / 256),
+        OpCode.STA_ZP,
+        ZP.TOP3
+    };
     
     // Generate code to load ZP.TOP from BP+offset
     // Input: A = signed BP offset (e.g., 0xFF for -1)
@@ -2982,52 +2921,9 @@ Print.Space(); LDA #'J' Print.Char();
             }
                        
             // Load TOP0 through pointer
-            LDA #OpCode.LDA_ABS_X
-            Gen6502.emitByte();
-            LDA # 0
-            Gen6502.emitByte();
-            LDA # (StackPage0 / 256)
-            Gen6502.emitByte();
-            LDA #OpCode.STA_ZP
-            Gen6502.emitByte();
-            LDA #ZP.TOP0
-            Gen6502.emitByte();
-            
-            // Load TOP1 through pointer
-            LDA #OpCode.LDA_ABS_X
-            Gen6502.emitByte();
-            LDA # 0
-            Gen6502.emitByte();
-            LDA # (StackPage1 / 256)
-            Gen6502.emitByte();
-            LDA #OpCode.STA_ZP
-            Gen6502.emitByte();
-            LDA #ZP.TOP1
-            Gen6502.emitByte();
-            
-            // Load TOP2 through pointer
-            LDA #OpCode.LDA_ABS_X
-            Gen6502.emitByte();
-            LDA # 0
-            Gen6502.emitByte();
-            LDA # (StackPage2 / 256)
-            Gen6502.emitByte();
-            LDA #OpCode.STA_ZP
-            Gen6502.emitByte();
-            LDA #ZP.TOP2
-            Gen6502.emitByte();
-            
-            // Load TOP3 through pointer
-            LDA #OpCode.LDA_ABS_X
-            Gen6502.emitByte();
-            LDA # 0
-            Gen6502.emitByte();
-            LDA # (StackPage3 / 256)
-            Gen6502.emitByte();
-            LDA #OpCode.STA_ZP
-            Gen6502.emitByte();
-            LDA #ZP.TOP3
-            Gen6502.emitByte();
+            LDA #(getTOPRun1 % 256)
+            LDX #(getTOPRun1 / 256)
+            Gen6502.emitRun();
             
             SEC
             break;
@@ -3036,6 +2932,32 @@ Print.Space(); LDA #'J' Print.Char();
     
     
     
+    
+    const byte[] putNEXTRun1 = {
+        9,  // length
+        OpCode.LDA_ZP,
+        ZP.NEXT0,
+        OpCode.STA_ABS_X,
+        0,
+        (StackPage0 / 256),
+        OpCode.LDA_ZP,  // Store NEXT1 through pointer
+        ZP.NEXT1,
+        OpCode.STA_ABS_X,
+        0
+    };
+    const byte[] putNEXTRun2 = {
+        10,  // length
+        OpCode.LDA_ZP,
+        ZP.NEXT2,
+        OpCode.STA_ABS_X,
+        0,
+        (StackPage2 / 256),
+        OpCode.LDA_ZP,  // Store NEXT3 through pointer
+        ZP.NEXT3,
+        OpCode.STA_ABS_X,
+        0,
+        (StackPage3 / 256)
+    };
     
     // Generate code to store ZP.NEXT at BP+offset
     // Input: A = signed BP offset (e.g., 0xFF for -1)
@@ -3051,28 +2973,9 @@ Print.Space(); LDA #'J' Print.Char();
             }
             
             // Store NEXT0 through pointer
-            LDA #OpCode.LDA_ZP
-            Gen6502.emitByte();
-            LDA #ZP.NEXT0
-            Gen6502.emitByte();
-            
-            LDA #OpCode.STA_ABS_X
-            Gen6502.emitByte();
-            LDA # 0
-            Gen6502.emitByte();
-            LDA # (StackPage0 / 256)
-            Gen6502.emitByte();
-            
-            // Store NEXT1 through pointer
-            LDA #OpCode.LDA_ZP
-            Gen6502.emitByte();
-            LDA #ZP.NEXT1
-            Gen6502.emitByte();
-            
-            LDA #OpCode.STA_ABS_X
-            Gen6502.emitByte();
-            LDA # 0
-            Gen6502.emitByte();
+            LDA #(putNEXTRun1 % 256)
+            LDX #(putNEXTRun1 / 256)
+            Gen6502.emitRun();
             LDA # (StackPage1/ 256)
             Gen6502.emitByte();
             
@@ -3082,52 +2985,37 @@ Print.Space(); LDA #'J' Print.Char();
             {
             
                 // Store NEXT2 through pointer
-                LDA #OpCode.LDA_ZP
-                Gen6502.emitByte();
-                LDA #ZP.NEXT2
-                Gen6502.emitByte();
-                
-                LDA #OpCode.STA_ABS_X
-                Gen6502.emitByte();
-                LDA # 0
-                Gen6502.emitByte();
-                LDA # (StackPage2 / 256)
-                Gen6502.emitByte();
-                
-                // Store NEXT3 through pointer
-                LDA #OpCode.LDA_ZP
-                Gen6502.emitByte();
-                LDA #ZP.NEXT3
-                Gen6502.emitByte();
-                
-                LDA #OpCode.STA_ABS_X
-                Gen6502.emitByte();
-                LDA # 0
-                Gen6502.emitByte();
-                LDA # (StackPage3 / 256)
-                Gen6502.emitByte();
+                LDA #(putNEXTRun2 % 256)
+                LDX #(putNEXTRun2 / 256)
+                Gen6502.emitRun();
             }
             else
             {
-                LDA # OpCode.STZ_ABS_X
-                Gen6502.emitByte();
-                LDA # 0
-                Gen6502.emitByte();
-                LDA # (StackPage2 / 256)
-                Gen6502.emitByte();
-                
-                LDA #OpCode.STZ_ABS_X
-                Gen6502.emitByte();
-                LDA # 0
-                Gen6502.emitByte();
-                LDA # (StackPage3 / 256)
-                Gen6502.emitByte();
+                LDA #(pushWORDRun3 % 256)
+                LDX #(pushWORDRun3 / 256)
+                Gen6502.emitRun();
             }
             
             SEC
             break;
         } // single exit
     }
+    
+    const byte[] putZERORun1 = {
+        12,  // length
+        OpCode.STZ_ABS_X,
+        0,
+        (StackPage0 / 256),
+        OpCode.STZ_ABS_X,
+        0,
+        (StackPage1 / 256),
+        OpCode.STZ_ABS_X,
+        0,
+        (StackPage2 / 256),
+        OpCode.STZ_ABS_X,
+        0,
+        (StackPage3 / 256)
+    };
     
     // Generate code to store 0 at BP+offset
     // Input: A = signed BP offset (e.g., 0xFF for -1)
@@ -3142,38 +3030,32 @@ Print.Space(); LDA #'J' Print.Char();
                 break;
             }
             
-            LDA #OpCode.STZ_ABS_X
-            Gen6502.emitByte();
-            LDA # 0
-            Gen6502.emitByte();
-            LDA # (StackPage0 / 256)
-            Gen6502.emitByte();
-            
-            LDA #OpCode.STZ_ABS_X
-            Gen6502.emitByte();
-            LDA # 0
-            Gen6502.emitByte();
-            LDA # (StackPage1 / 256)
-            Gen6502.emitByte();
-            
-            LDA #OpCode.STZ_ABS_X
-            Gen6502.emitByte();
-            LDA # 0
-            Gen6502.emitByte();
-            LDA # (StackPage2 / 256)
-            Gen6502.emitByte();
-            
-            LDA #OpCode.STZ_ABS_X
-            Gen6502.emitByte();
-            LDA # 0
-            Gen6502.emitByte();
-            LDA # (StackPage3 / 256)
-            Gen6502.emitByte();
+            LDA #(putZERORun1 % 256)
+            LDX #(putZERORun1 / 256)
+            Gen6502.emitRun();
             
             SEC
             break;
         } // single exit
     }
+    
+    const byte[] putONERun1 = {
+        14,  // length
+        OpCode.LDA_IMM,
+        1,
+        OpCode.STA_ABS_X,
+        0,
+        (StackPage0 / 256),
+        OpCode.STZ_ABS_X,
+        0,
+        (StackPage1 / 256),
+        OpCode.STZ_ABS_X,
+        0,
+        (StackPage2 / 256),
+        OpCode.STZ_ABS_X,
+        0,
+        (StackPage3 / 256)
+    };
     
     // Generate code to store 1 at BP+offset
     // Input: A = signed BP offset (e.g., 0xFF for -1)
@@ -3188,43 +3070,38 @@ Print.Space(); LDA #'J' Print.Char();
                 break;
             }
             
-            LDA #OpCode.LDA_IMM
-            Gen6502.emitByte();
-            LDA # 1
-            Gen6502.emitByte();
-            
-            LDA #OpCode.STA_ABS_X
-            Gen6502.emitByte();
-            LDA # 0
-            Gen6502.emitByte();
-            LDA # (StackPage0 / 256)
-            Gen6502.emitByte();
-            
-            LDA #OpCode.STZ_ABS_X
-            Gen6502.emitByte();
-            LDA # 0
-            Gen6502.emitByte();
-            LDA # (StackPage1 / 256)
-            Gen6502.emitByte();
-            
-            LDA #OpCode.STZ_ABS_X
-            Gen6502.emitByte();
-            LDA # 0
-            Gen6502.emitByte();
-            LDA # (StackPage2 / 256)
-            Gen6502.emitByte();
-            
-            LDA #OpCode.STZ_ABS_X
-            Gen6502.emitByte();
-            LDA # 0
-            Gen6502.emitByte();
-            LDA # (StackPage3 / 256)
-            Gen6502.emitByte();
+            LDA #(putONERun1 % 256)
+            LDX #(putONERun1 / 256)
+            Gen6502.emitRun();
             
             SEC
             break;
         } // single exit
     }
+    
+    const byte[] putTOPRun1 = {
+        20,  // length
+        OpCode.LDA_ZP,
+        ZP.TOP0,
+        OpCode.STA_ABS_X,
+        0,
+        (StackPage0 / 256),
+        OpCode.LDA_ZP,  // Store TOP1 through pointer
+        ZP.TOP1,
+        OpCode.STA_ABS_X,
+        0,
+        (StackPage1 / 256),
+        OpCode.LDA_ZP,  // Store TOP2 through pointer
+        ZP.TOP2,
+        OpCode.STA_ABS_X,
+        0,
+        (StackPage2 / 256),
+        OpCode.LDA_ZP,  // Store TOP3 through pointer
+        ZP.TOP3,
+        OpCode.STA_ABS_X,
+        0,
+        (StackPage3 / 256)
+    };
     
     // Generate code to store ZP.TOP at BP+offset
     // Input: A = signed BP offset (e.g., 0xFF for -1)
@@ -3240,235 +3117,113 @@ Print.Space(); LDA #'J' Print.Char();
             }
             
             // Store TOP0 through pointer
-            LDA #OpCode.LDA_ZP
-            Gen6502.emitByte();
-            LDA #ZP.TOP0
-            Gen6502.emitByte();
-            
-            LDA #OpCode.STA_ABS_X
-            Gen6502.emitByte();
-            LDA # 0
-            Gen6502.emitByte();
-            LDA # (StackPage0 / 256)
-            Gen6502.emitByte();
-            
-            // Store TOP1 through pointer
-            LDA #OpCode.LDA_ZP
-            Gen6502.emitByte();
-            LDA #ZP.TOP1
-            Gen6502.emitByte();
-            
-            LDA #OpCode.STA_ABS_X
-            Gen6502.emitByte();
-            LDA # 0
-            Gen6502.emitByte();
-            LDA # (StackPage1 / 256)
-            Gen6502.emitByte();
-            
-            // Store TOP2 through pointer
-            LDA #OpCode.LDA_ZP
-            Gen6502.emitByte();
-            LDA #ZP.TOP2
-            Gen6502.emitByte();
-            
-            LDA # OpCode.STA_ABS_X
-            Gen6502.emitByte();
-            LDA # 0
-            Gen6502.emitByte();
-            LDA # (StackPage2 / 256)
-            Gen6502.emitByte();
-            
-            // Store TOP3 through pointer
-            LDA #OpCode.LDA_ZP
-            Gen6502.emitByte();
-            LDA #ZP.TOP3
-            Gen6502.emitByte();
-            
-            LDA #OpCode.STA_ABS_X
-            Gen6502.emitByte();
-            LDA # 0
-            Gen6502.emitByte();
-            LDA # (StackPage3 / 256)
-            Gen6502.emitByte();
+            LDA #(putTOPRun1 % 256)
+            LDX #(putTOPRun1 / 256)
+            Gen6502.emitRun();
             
             SEC
             break;
         } // single exit
     }
     
+    const byte[] popTOPRun1 = {
+        19,  // length
+        OpCode.PLA,
+        OpCode.TSX,  // SP points one past to the slot we are interested in // SP -> X
+        OpCode.STA_ZP,  // STA ZP.TOP0
+        ZP.TOP0,
+        OpCode.LDA_ABS_X,  // Load TOP1 from stack via pointer
+        0,
+        (StackPage1 / 256),
+        OpCode.STA_ZP,  // STA ZP.TOP1
+        ZP.TOP1,
+        OpCode.LDA_ABS_X,  // Load TOP2 from stack via pointer
+        0,
+        (StackPage2 / 256),
+        OpCode.STA_ZP,  // STA ZP.TOP2
+        ZP.TOP2,
+        OpCode.LDA_ABS_X,  // Load TOP3 from stack via pointer
+        0,
+        (StackPage3 / 256),
+        OpCode.STA_ZP,  // STA ZP.TOP3
+        ZP.TOP3
+    };
+    
     // Generate code to pop 32-bit value from stack into ZP.TOP
     popTOP()
     {
-        LDA #OpCode.PLA
-        Gen6502.emitByte();
-        
-        // SP points one past to the slot we are interested in
-        
-        // SP -> X
-        LDA #OpCode.TSX  
-        Gen6502.emitByte();
-        
-        // STA ZP.TOP0
-        LDA #OpCode.STA_ZP
-        Gen6502.emitByte();
-        LDA #ZP.TOP0 
-        Gen6502.emitByte();       
-
-        // Load TOP1 from stack via pointer
-        LDA #OpCode.LDA_ABS_X
-        Gen6502.emitByte();
-        LDA # 0
-        Gen6502.emitByte();
-        LDA # (StackPage1 / 256)
-        Gen6502.emitByte();
-        // STA ZP.TOP1
-        LDA #OpCode.STA_ZP
-        Gen6502.emitByte();
-        LDA #ZP.TOP1
-        Gen6502.emitByte();
-                
-        // Load TOP2 from stack via pointer
-        LDA #OpCode.LDA_ABS_X
-        Gen6502.emitByte();
-        LDA # 0
-        Gen6502.emitByte();
-        LDA # (StackPage2 / 256)
-        Gen6502.emitByte();
-        // STA ZP.TOP2
-        LDA #OpCode.STA_ZP
-        Gen6502.emitByte();
-        LDA #ZP.TOP2
-        Gen6502.emitByte();
-        
-        // Load TOP3 from stack via pointer
-        LDA #OpCode.LDA_ABS_X
-        Gen6502.emitByte();
-        LDA # 0
-        Gen6502.emitByte();
-        LDA # (StackPage3 / 256)
-        Gen6502.emitByte();
-        // STA ZP.TOP3
-        LDA #OpCode.STA_ZP
-        Gen6502.emitByte();
-        LDA #ZP.TOP3
-        Gen6502.emitByte();
+        LDA #(popTOPRun1 % 256)
+        LDX #(popTOPRun1 / 256)
+        Gen6502.emitRun();
         
         SEC
     }
     
+    
+    const byte[] pushTOPRun1 = {
+        19,  // length
+        OpCode.TSX,
+        OpCode.LDA_ZP,  // Store TOP0 to stack via pointer
+        ZP.TOP0,
+        OpCode.PHA,
+        OpCode.LDA_ZP,
+        ZP.TOP1,
+        OpCode.STA_ABS_X,
+        0,
+        (StackPage1 / 256),
+        OpCode.LDA_ZP,  // Store TOP2 to stack via pointer
+        ZP.TOP2,
+        OpCode.STA_ABS_X,
+        0,
+        (StackPage2 / 256),
+        OpCode.LDA_ZP,  // Store TOP3 to stack via pointer
+        ZP.TOP3,
+        OpCode.STA_ABS_X,
+        0,
+        (StackPage3 / 256)
+    };
     
     // Generate code to push 32-bit value from ZP.TOP onto runtime stack
     pushTOP()
     {
         // SP -> X
-        LDA #OpCode.TSX  
-        Gen6502.emitByte();
-        
-        // Store TOP0 to stack via pointer
-        LDA #OpCode.LDA_ZP
-        Gen6502.emitByte();
-        LDA #ZP.TOP0
-        Gen6502.emitByte();
-        LDA #OpCode.PHA
-        Gen6502.emitByte();
-
-        LDA #OpCode.LDA_ZP
-        Gen6502.emitByte();
-        LDA #ZP.TOP1
-        Gen6502.emitByte();
-        
-        LDA #OpCode.STA_ABS_X
-        Gen6502.emitByte();
-        LDA # 0
-        Gen6502.emitByte();
-        LDA # (StackPage1 / 256)
-        Gen6502.emitByte();
-        
-        // Store TOP2 to stack via pointer
-        LDA #OpCode.LDA_ZP
-        Gen6502.emitByte();
-        LDA #ZP.TOP2
-        Gen6502.emitByte();
-        
-        LDA #OpCode.STA_ABS_X
-        Gen6502.emitByte();
-        LDA # 0
-        Gen6502.emitByte();
-        LDA # (StackPage2 / 256)
-        Gen6502.emitByte();
-        
-        // Store TOP3 to stack via pointer
-        LDA #OpCode.LDA_ZP
-        Gen6502.emitByte();
-        LDA #ZP.TOP3
-        Gen6502.emitByte();
-        
-        LDA #OpCode.STA_ABS_X
-        Gen6502.emitByte();
-        LDA # 0
-        Gen6502.emitByte();
-        LDA # (StackPage3 / 256)
-        Gen6502.emitByte();
+        LDA #(pushTOPRun1 % 256)
+        LDX #(pushTOPRun1 / 256)
+        Gen6502.emitRun();
         
         SEC
     }
+    
+    const byte[] popNEXTRun1 = {
+        19,  // length
+        OpCode.PLA,
+        OpCode.TSX,  // SP points one past to the slot we are interested in // SP -> X
+        OpCode.STA_ZP,
+        ZP.NEXT0,
+        OpCode.LDA_ABS_X,  // Load NEXT1 from stack via pointer
+        0,
+        (StackPage1 / 256),
+        OpCode.STA_ZP,  // STA ZP.NEXT1
+        ZP.NEXT1,
+        OpCode.LDA_ABS_X,  // Load NEXT2 from stack via pointer
+        0,
+        (StackPage2 / 256),
+        OpCode.STA_ZP,  // STA ZP.NEXT2
+        ZP.NEXT2,
+        OpCode.LDA_ABS_X,  // Load NEXT3 from stack via pointer
+        0,
+        (StackPage3 / 256),
+        OpCode.STA_ZP,  // STA ZP.NEXT3
+        ZP.NEXT3
+    };
     
     // Generate code to pop 32-bit value from stack into ZP.NEXT
     popNEXT()
     {
         
-        LDA #OpCode.PLA
-        Gen6502.emitByte(); 
-        
-        // SP points one past to the slot we are interested in
-        
-        // SP -> X
-        LDA #OpCode.TSX  
-        Gen6502.emitByte();
-
-        LDA #OpCode.STA_ZP
-        Gen6502.emitByte();
-        LDA #ZP.NEXT0 
-        Gen6502.emitByte();
-
-        // Load NEXT1 from stack via pointer
-        LDA #OpCode.LDA_ABS_X
-        Gen6502.emitByte();
-        LDA # 0
-        Gen6502.emitByte();
-        LDA # (StackPage1 / 256)
-        Gen6502.emitByte();
-        // STA ZP.NEXT1
-        LDA #OpCode.STA_ZP
-        Gen6502.emitByte();
-        LDA #ZP.NEXT1
-        Gen6502.emitByte();
-                
-        // Load NEXT2 from stack via pointer
-        LDA #OpCode.LDA_ABS_X
-        Gen6502.emitByte();
-        LDA # 0
-        Gen6502.emitByte();
-        LDA # (StackPage2 / 256)
-        Gen6502.emitByte();
-        // STA ZP.NEXT2
-        LDA #OpCode.STA_ZP
-        Gen6502.emitByte();
-        LDA #ZP.NEXT2
-        Gen6502.emitByte();
-        
-        // Load NEXT3 from stack via pointer
-        LDA #OpCode.LDA_ABS_X
-        Gen6502.emitByte();
-        LDA # 0
-        Gen6502.emitByte();
-        LDA # (StackPage3 / 256)
-        Gen6502.emitByte();
-        // STA ZP.NEXT3
-        LDA #OpCode.STA_ZP
-        Gen6502.emitByte();
-        LDA #ZP.NEXT3
-        Gen6502.emitByte();
+        LDA #(popNEXTRun1 % 256)
+        LDX #(popNEXTRun1 / 256)
+        Gen6502.emitRun();
         
         SEC
     }
@@ -3483,166 +3238,82 @@ Print.Space(); LDA #'J' Print.Char();
         SEC
     }
     
+    const byte[] incNEXTRun1 = {
+        25,  // length
+        OpCode.CLC,
+        OpCode.LDA_ZP,  // LDA ZP.NEXT0
+        ZP.NEXT0,
+        OpCode.ADC_IMM,  // ADC #1
+        1,
+        OpCode.STA_ZP,  // STA ZP.NEXT0
+        ZP.NEXT0,
+        OpCode.LDA_ZP,  // LDA ZP.NEXT1
+        ZP.NEXT1,
+        OpCode.ADC_IMM,  // ADC #0 (adds carry if any)
+        0,
+        OpCode.STA_ZP,  // STA ZP.NEXT1
+        ZP.NEXT1,
+        OpCode.LDA_ZP,  // LDA ZP.NEXT2
+        ZP.NEXT2,
+        OpCode.ADC_IMM,  // ADC #0
+        0,
+        OpCode.STA_ZP,  // STA ZP.NEXT2
+        ZP.NEXT2,
+        OpCode.LDA_ZP,  // LDA ZP.NEXT3
+        ZP.NEXT3,
+        OpCode.ADC_IMM,  // ADC #0
+        0,
+        OpCode.STA_ZP,  // STA ZP.NEXT3
+        ZP.NEXT3
+    };
+    
     // Generate code to increment 32-bit value in NEXT0-3
     incNEXT()
     {
         // CLC (clear carry)
-        LDA #OpCode.CLC
-        Gen6502.emitByte();
-        
-        // LDA ZP.NEXT0
-        LDA #OpCode.LDA_ZP
-        Gen6502.emitByte();
-        LDA #ZP.NEXT0
-        Gen6502.emitByte();
-        
-        // ADC #1
-        LDA #OpCode.ADC_IMM
-        Gen6502.emitByte();
-        LDA #1
-        Gen6502.emitByte();
-        
-        // STA ZP.NEXT0
-        LDA #OpCode.STA_ZP
-        Gen6502.emitByte();
-        LDA #ZP.NEXT0
-        Gen6502.emitByte();
-        
-        // LDA ZP.NEXT1
-        LDA #OpCode.LDA_ZP
-        Gen6502.emitByte();
-        LDA #ZP.NEXT1
-        Gen6502.emitByte();
-        
-        // ADC #0 (adds carry if any)
-        LDA #OpCode.ADC_IMM
-        Gen6502.emitByte();
-        LDA #0
-        Gen6502.emitByte();
-        
-        // STA ZP.NEXT1
-        LDA #OpCode.STA_ZP
-        Gen6502.emitByte();
-        LDA #ZP.NEXT1
-        Gen6502.emitByte();
-        
-        // LDA ZP.NEXT2
-        LDA #OpCode.LDA_ZP
-        Gen6502.emitByte();
-        LDA #ZP.NEXT2
-        Gen6502.emitByte();
-        
-        // ADC #0
-        LDA #OpCode.ADC_IMM
-        Gen6502.emitByte();
-        LDA #0
-        Gen6502.emitByte();
-        
-        // STA ZP.NEXT2
-        LDA #OpCode.STA_ZP
-        Gen6502.emitByte();
-        LDA #ZP.NEXT2
-        Gen6502.emitByte();
-        
-        // LDA ZP.NEXT3
-        LDA #OpCode.LDA_ZP
-        Gen6502.emitByte();
-        LDA #ZP.NEXT3
-        Gen6502.emitByte();
-        
-        // ADC #0
-        LDA #OpCode.ADC_IMM
-        Gen6502.emitByte();
-        LDA #0
-        Gen6502.emitByte();
-        
-        // STA ZP.NEXT3
-        LDA #OpCode.STA_ZP
-        Gen6502.emitByte();
-        LDA #ZP.NEXT3
-        Gen6502.emitByte();
+        LDA #(incNEXTRun1 % 256)
+        LDX #(incNEXTRun1 / 256)
+        Gen6502.emitRun();
         
         SEC
     }
+    
+    const byte[] decNEXTRun1 = {
+        25,  // length
+        OpCode.SEC,
+        OpCode.LDA_ZP,  // LDA ZP.NEXT0
+        ZP.NEXT0,
+        OpCode.SBC_IMM,  // SBC #1
+        1,
+        OpCode.STA_ZP,  // STA ZP.NEXT0
+        ZP.NEXT0,
+        OpCode.LDA_ZP,  // LDA ZP.NEXT1
+        ZP.NEXT1,
+        OpCode.SBC_IMM,  // SBC #0 (subtracts borrow if any)
+        0,
+        OpCode.STA_ZP,  // STA ZP.NEXT1
+        ZP.NEXT1,
+        OpCode.LDA_ZP,  // LDA ZP.NEXT2
+        ZP.NEXT2,
+        OpCode.SBC_IMM,  // SBC #0
+        0,
+        OpCode.STA_ZP,  // STA ZP.NEXT2
+        ZP.NEXT2,
+        OpCode.LDA_ZP,  // LDA ZP.NEXT3
+        ZP.NEXT3,
+        OpCode.SBC_IMM,  // SBC #0
+        0,
+        OpCode.STA_ZP,  // STA ZP.NEXT3
+        ZP.NEXT3
+    };
     
     // Generate code to decrement 32-bit value in NEXT0-3
     decNEXT()
     {
         // SEC (set carry for subtraction)
-        LDA # OpCode.SEC
-        Gen6502.emitByte();
-        
-        // LDA ZP.NEXT0
-        LDA # OpCode.LDA_ZP
-        Gen6502.emitByte();
-        LDA #ZP.NEXT0
-        Gen6502.emitByte();
-        
-        // SBC #1
-        LDA # OpCode.SBC_IMM
-        Gen6502.emitByte();
-        LDA #1
-        Gen6502.emitByte();
-        
-        // STA ZP.NEXT0
-        LDA # OpCode.STA_ZP
-        Gen6502.emitByte();
-        LDA #ZP.NEXT0
-        Gen6502.emitByte();
-        
-        // LDA ZP.NEXT1
-        LDA # OpCode.LDA_ZP
-        Gen6502.emitByte();
-        LDA #ZP.NEXT1
-        Gen6502.emitByte();
-        
-        // SBC #0 (subtracts borrow if any)
-        LDA #OpCode.SBC_IMM
-        Gen6502.emitByte();
-        LDA #0
-        Gen6502.emitByte();
-        
-        // STA ZP.NEXT1
-        LDA #OpCode.STA_ZP
-        Gen6502.emitByte();
-        LDA #ZP.NEXT1
-        Gen6502.emitByte();
-        
-        // LDA ZP.NEXT2
-        LDA #OpCode.LDA_ZP
-        Gen6502.emitByte();
-        LDA #ZP.NEXT2
-        Gen6502.emitByte();
-        
-        // SBC #0
-        LDA #OpCode.SBC_IMM
-        Gen6502.emitByte();
-        LDA #0
-        Gen6502.emitByte();
-        
-        // STA ZP.NEXT2
-        LDA #OpCode.STA_ZP
-        Gen6502.emitByte();
-        LDA #ZP.NEXT2
-        Gen6502.emitByte();
-        
-        // LDA ZP.NEXT3
-        LDA #OpCode.LDA_ZP
-        Gen6502.emitByte();
-        LDA #ZP.NEXT3
-        Gen6502.emitByte();
-        
-        // SBC #0
-        LDA #OpCode.SBC_IMM
-        Gen6502.emitByte();
-        LDA #0
-        Gen6502.emitByte();
-        
-        // STA ZP.NEXT3
-        LDA #OpCode.STA_ZP
-        Gen6502.emitByte();
-        LDA #ZP.NEXT3
-        Gen6502.emitByte();
+        LDA #(decNEXTRun1 % 256)
+        LDX #(decNEXTRun1 / 256)
+        Gen6502.emitRun();
         
         SEC
     }
@@ -3661,92 +3332,109 @@ Print.Space(); LDA #'J' Print.Char();
         SEC
     }
     
+    const byte[] pushCRun1 = {
+        17,  // length
+        OpCode.TSX,
+        OpCode.LDA_IMM,  // Convert carry flag to 0 or 1 // LDA #0
+        0,
+        OpCode.ADC_IMM,  // ADC #0 - adds carry flag to 0, giving 0 or 1
+        0,
+        OpCode.PHA,
+        OpCode.LDA_IMM,
+        0,
+        OpCode.STA_ABS_X,  // Store 0 to stack via pointer
+        0,
+        (StackPage1 / 256),
+        OpCode.STA_ABS_X,  // Store 0 to stack via pointer
+        0,
+        (StackPage2 / 256),
+        OpCode.STA_ABS_X,  // Store 0 to stack via pointer
+        0,
+        (StackPage3 / 256)
+    };
+    
     pushC()
     {
         // SP -> X
-        LDA #OpCode.TSX  
-        Gen6502.emitByte();
-        
-        // Convert carry flag to 0 or 1
-        // LDA #0
-        LDA #OpCode.LDA_IMM
-        Gen6502.emitByte();
-        LDA #0
-        Gen6502.emitByte();
-        
-        // ADC #0 - adds carry flag to 0, giving 0 or 1
-        LDA #OpCode.ADC_IMM
-        Gen6502.emitByte();
-        LDA #0
-        Gen6502.emitByte();
-        
-        LDA #OpCode.PHA
-        Gen6502.emitByte();
-        
-        LDA #OpCode.LDA_IMM
-        Gen6502.emitByte();
-        LDA #0
-        Gen6502.emitByte();
-        
-        // Store 0 to stack via pointer
-        LDA #OpCode.STA_ABS_X
-        Gen6502.emitByte();
-        LDA # 0
-        Gen6502.emitByte();
-        LDA # (StackPage1 / 256)
-        Gen6502.emitByte();
-        
-        // Store 0 to stack via pointer
-        LDA #OpCode.STA_ABS_X
-        Gen6502.emitByte();
-        LDA # 0
-        Gen6502.emitByte();
-        LDA # (StackPage2 / 256)
-        Gen6502.emitByte();
-        
-        // Store 0 to stack via pointer
-        LDA #OpCode.STA_ABS_X
-        Gen6502.emitByte();
-        LDA # 0
-        Gen6502.emitByte();
-        LDA # (StackPage3 / 256)
-        Gen6502.emitByte();
+        LDA #(pushCRun1 % 256)
+        LDX #(pushCRun1 / 256)
+        Gen6502.emitRun();
         
         SEC
     }
+    
+    const byte[] longADDRun1 = {
+        25,  // length
+        OpCode.CLC,
+        OpCode.LDA_ZP,
+        ZP.NEXT0,
+        OpCode.ADC_ZP,
+        ZP.TOP0,
+        OpCode.STA_ZP,
+        ZP.NEXT0,
+        OpCode.LDA_ZP,
+        ZP.NEXT1,
+        OpCode.ADC_ZP,
+        ZP.TOP1,
+        OpCode.STA_ZP,
+        ZP.NEXT1,
+        OpCode.LDA_ZP,
+        ZP.NEXT2,
+        OpCode.ADC_ZP,
+        ZP.TOP2,
+        OpCode.STA_ZP,
+        ZP.NEXT2,
+        OpCode.LDA_ZP,
+        ZP.NEXT3,
+        OpCode.ADC_ZP,
+        ZP.TOP3,
+        OpCode.STA_ZP,
+        ZP.NEXT3
+    };
     
     longADD()
     {
         
         // NEXT = NEXT + TOP
-        LDA # OpCode.CLC    Gen6502.emitByte();
-        LDA # OpCode.LDA_ZP Gen6502.emitByte();
-        LDA # ZP.NEXT0      Gen6502.emitByte();
-        LDA # OpCode.ADC_ZP  Gen6502.emitByte();
-        LDA # ZP.TOP0       Gen6502.emitByte();
-        LDA #OpCode.STA_ZP  Gen6502.emitByte();
-        LDA # ZP.NEXT0      Gen6502.emitByte();
-        LDA # OpCode.LDA_ZP Gen6502.emitByte();
-        LDA # ZP.NEXT1      Gen6502.emitByte();
-        LDA #OpCode.ADC_ZP  Gen6502.emitByte();
-        LDA # ZP.TOP1       Gen6502.emitByte();
-        LDA #OpCode.STA_ZP  Gen6502.emitByte();
-        LDA # ZP.NEXT1      Gen6502.emitByte();
-        LDA #OpCode.LDA_ZP  Gen6502.emitByte();
-        LDA # ZP.NEXT2      Gen6502.emitByte();
-        LDA #OpCode.ADC_ZP  Gen6502.emitByte();
-        LDA # ZP.TOP2       Gen6502.emitByte();
-        LDA #OpCode.STA_ZP  Gen6502.emitByte();
-        LDA # ZP.NEXT2      Gen6502.emitByte();
-        LDA #OpCode.LDA_ZP  Gen6502.emitByte();
-        LDA # ZP.NEXT3      Gen6502.emitByte();
-        LDA #OpCode.ADC_ZP  Gen6502.emitByte();
-        LDA # ZP.TOP3       Gen6502.emitByte();
-        LDA #OpCode.STA_ZP  Gen6502.emitByte();
-        LDA # ZP.NEXT3      Gen6502.emitByte();
+        LDA #(longADDRun1 % 256)
+        LDX #(longADDRun1 / 256)
+        Gen6502.emitRun();
         
         SEC
     }
+    
+    const byte[] longADDPutRun1 = {
+        29,  // length
+        OpCode.CLC,
+        OpCode.LDA_ZP,
+        ZP.NEXT0,
+        OpCode.ADC_ZP,
+        ZP.TOP0,
+        OpCode.STA_ABS_X,
+        0,
+        (StackPage0 / 256),
+        OpCode.LDA_ZP,
+        ZP.NEXT1,
+        OpCode.ADC_ZP,
+        ZP.TOP1,
+        OpCode.STA_ABS_X,
+        0,
+        (StackPage1 / 256),
+        OpCode.LDA_ZP,
+        ZP.NEXT2,
+        OpCode.ADC_ZP,
+        ZP.TOP2,
+        OpCode.STA_ABS_X,
+        0,
+        (StackPage2 / 256),
+        OpCode.LDA_ZP,
+        ZP.NEXT3,
+        OpCode.ADC_ZP,
+        ZP.TOP3,
+        OpCode.STA_ABS_X,
+        0,
+        (StackPage3 / 256)
+    };
     
     // Input: A = signed BP offset (e.g., 0xFF for -1)
     longADDPut()
@@ -3755,86 +3443,92 @@ Print.Space(); LDA #'J' Print.Char();
         calculateBPOffset(); if (NC) { return; }
         
         // [X] = NEXT + TOP
-        LDA # OpCode.CLC    Gen6502.emitByte();
-        LDA # OpCode.LDA_ZP Gen6502.emitByte();
-        LDA # ZP.NEXT0      Gen6502.emitByte();
-        LDA # OpCode.ADC_ZP Gen6502.emitByte();
-        LDA # ZP.TOP0       Gen6502.emitByte();
-        LDA #OpCode.STA_ABS_X
-        Gen6502.emitByte();
-        LDA # 0
-        Gen6502.emitByte();
-        LDA # (StackPage0 / 256)
-        Gen6502.emitByte();
-        
-        LDA # OpCode.LDA_ZP Gen6502.emitByte();
-        LDA # ZP.NEXT1      Gen6502.emitByte();
-        LDA #OpCode.ADC_ZP  Gen6502.emitByte();
-        LDA # ZP.TOP1       Gen6502.emitByte();
-        LDA #OpCode.STA_ABS_X
-        Gen6502.emitByte();
-        LDA # 0
-        Gen6502.emitByte();
-        LDA # (StackPage1 / 256)
-        Gen6502.emitByte();
-        
-        LDA #OpCode.LDA_ZP  Gen6502.emitByte();
-        LDA # ZP.NEXT2      Gen6502.emitByte();
-        LDA #OpCode.ADC_ZP  Gen6502.emitByte();
-        LDA # ZP.TOP2       Gen6502.emitByte();
-        LDA #OpCode.STA_ABS_X
-        Gen6502.emitByte();
-        LDA # 0
-        Gen6502.emitByte();
-        LDA # (StackPage2 / 256)
-        Gen6502.emitByte();
-        
-        LDA #OpCode.LDA_ZP  Gen6502.emitByte();
-        LDA # ZP.NEXT3      Gen6502.emitByte();
-        LDA #OpCode.ADC_ZP  Gen6502.emitByte();
-        LDA # ZP.TOP3       Gen6502.emitByte();
-        LDA #OpCode.STA_ABS_X
-        Gen6502.emitByte();
-        LDA # 0
-        Gen6502.emitByte();
-        LDA # (StackPage3 / 256)
-        Gen6502.emitByte();
+        LDA #(longADDPutRun1 % 256)
+        LDX #(longADDPutRun1 / 256)
+        Gen6502.emitRun();
         
         SEC
     }
+    
+    const byte[] longSUBRun1 = {
+        25,  // length
+        OpCode.SEC,
+        OpCode.LDA_ZP,
+        ZP.NEXT0,
+        OpCode.SBC_ZP,
+        ZP.TOP0,
+        OpCode.STA_ZP,
+        ZP.NEXT0,
+        OpCode.LDA_ZP,
+        ZP.NEXT1,
+        OpCode.SBC_ZP,
+        ZP.TOP1,
+        OpCode.STA_ZP,
+        ZP.NEXT1,
+        OpCode.LDA_ZP,
+        ZP.NEXT2,
+        OpCode.SBC_ZP,
+        ZP.TOP2,
+        OpCode.STA_ZP,
+        ZP.NEXT2,
+        OpCode.LDA_ZP,
+        ZP.NEXT3,
+        OpCode.SBC_ZP,
+        ZP.TOP3,
+        OpCode.STA_ZP,
+        ZP.NEXT3
+    };
     
     longSUB()
     {
         
         // NEXT = NEXT - TOP
-        LDA # OpCode.SEC    Gen6502.emitByte();
-        LDA # OpCode.LDA_ZP Gen6502.emitByte();
-        LDA # ZP.NEXT0      Gen6502.emitByte();
-        LDA #OpCode.SBC_ZP  Gen6502.emitByte();
-        LDA # ZP.TOP0       Gen6502.emitByte();
-        LDA #OpCode.STA_ZP  Gen6502.emitByte();
-        LDA # ZP.NEXT0      Gen6502.emitByte();
-        LDA # OpCode.LDA_ZP Gen6502.emitByte();
-        LDA # ZP.NEXT1      Gen6502.emitByte();
-        LDA #OpCode.SBC_ZP  Gen6502.emitByte();
-        LDA # ZP.TOP1       Gen6502.emitByte();
-        LDA #OpCode.STA_ZP  Gen6502.emitByte();
-        LDA # ZP.NEXT1      Gen6502.emitByte();
-        LDA #OpCode.LDA_ZP  Gen6502.emitByte();
-        LDA # ZP.NEXT2      Gen6502.emitByte();
-        LDA #OpCode.SBC_ZP  Gen6502.emitByte();
-        LDA # ZP.TOP2       Gen6502.emitByte();
-        LDA #OpCode.STA_ZP  Gen6502.emitByte();
-        LDA # ZP.NEXT2      Gen6502.emitByte();
-        LDA #OpCode.LDA_ZP  Gen6502.emitByte();
-        LDA # ZP.NEXT3      Gen6502.emitByte();
-        LDA #OpCode.SBC_ZP  Gen6502.emitByte();
-        LDA # ZP.TOP3       Gen6502.emitByte();
-        LDA #OpCode.STA_ZP  Gen6502.emitByte();
-        LDA # ZP.NEXT3      Gen6502.emitByte();
+        LDA #(longSUBRun1 % 256)
+        LDX #(longSUBRun1 / 256)
+        Gen6502.emitRun();
         
         SEC
     }
+    
+    const byte[] incRun1 = {
+        17,  // length
+        OpCode.CLC,
+        OpCode.LDA_ABS_X,
+        0,
+        (StackPage0 / 256),
+        OpCode.ADC_IMM,
+        1,
+        OpCode.STA_ABS_X,
+        0,
+        (StackPage0 / 256),
+        OpCode.LDA_ABS_X,
+        0,
+        (StackPage1 / 256),
+        OpCode.ADC_IMM,
+        0,
+        OpCode.STA_ABS_X,
+        0,
+        (StackPage1 / 256)
+    };
+    const byte[] incRun2 = {
+        16,  // length
+        OpCode.LDA_ABS_X,
+        0,
+        (StackPage2 / 256),
+        OpCode.ADC_IMM,
+        0,
+        OpCode.STA_ABS_X,
+        0,
+        (StackPage2 / 256),
+        OpCode.LDA_ABS_X,
+        0,
+        (StackPage3 / 256),
+        OpCode.ADC_IMM,
+        0,
+        OpCode.STA_ABS_X,
+        0,
+        (StackPage3 / 256)
+    };
     
     // Generate code to increment 32 bit value at BP+offset
     // Input: A = signed BP offset (e.g., 0xFF for -1)
@@ -3846,84 +3540,17 @@ Print.Space(); LDA #'J' Print.Char();
             calculateBPOffset(); if (NC) { break; }
             
             // CLC (clear carry)
-            LDA #OpCode.CLC
-            Gen6502.emitByte();
-            
-            LDA # OpCode.LDA_ABS_X
-            Gen6502.emitByte();
-            LDA # 0
-            Gen6502.emitByte();
-            LDA # (StackPage0 / 256)
-            Gen6502.emitByte();
-            LDA #OpCode.ADC_IMM
-            Gen6502.emitByte();
-            LDA #1
-            Gen6502.emitByte();
-            
-            LDA # OpCode.STA_ABS_X
-            Gen6502.emitByte();
-            LDA # 0
-            Gen6502.emitByte();
-            LDA # (StackPage0 / 256)
-            Gen6502.emitByte();
-            
-            LDA # OpCode.LDA_ABS_X
-            Gen6502.emitByte();
-            LDA # 0
-            Gen6502.emitByte();
-            LDA # (StackPage1 / 256)
-            Gen6502.emitByte();
-            LDA #OpCode.ADC_IMM
-            Gen6502.emitByte();
-            LDA #0
-            Gen6502.emitByte();
-            
-            LDA # OpCode.STA_ABS_X
-            Gen6502.emitByte();
-            LDA # 0
-            Gen6502.emitByte();
-            LDA # (StackPage1 / 256)
-            Gen6502.emitByte();
+            LDA #(incRun1 % 256)
+            LDX #(incRun1 / 256)
+            Gen6502.emitRun();
             
             LDA vOpBits
             CMP # VOpCode.Long
             if (Z)
             {
-                LDA # OpCode.LDA_ABS_X
-                Gen6502.emitByte();
-                LDA # 0
-                Gen6502.emitByte();
-                LDA # (StackPage2 / 256)
-                Gen6502.emitByte();
-                LDA #OpCode.ADC_IMM
-                Gen6502.emitByte();
-                LDA #0
-                Gen6502.emitByte();
-                
-                LDA # OpCode.STA_ABS_X
-                Gen6502.emitByte();
-                LDA # 0
-                Gen6502.emitByte();
-                LDA # (StackPage2 / 256)
-                Gen6502.emitByte();
-                
-                LDA # OpCode.LDA_ABS_X
-                Gen6502.emitByte();
-                LDA # 0
-                Gen6502.emitByte();
-                LDA # (StackPage3 / 256)
-                Gen6502.emitByte();
-                LDA #OpCode.ADC_IMM
-                Gen6502.emitByte();
-                LDA #0
-                Gen6502.emitByte();
-                
-                LDA # OpCode.STA_ABS_X
-                Gen6502.emitByte();
-                LDA # 0
-                Gen6502.emitByte();
-                LDA # (StackPage3 / 256)
-                Gen6502.emitByte();
+                LDA #(incRun2 % 256)
+                LDX #(incRun2 / 256)
+                Gen6502.emitRun();
             }
                      
             SEC
@@ -3931,31 +3558,27 @@ Print.Space(); LDA #'J' Print.Char();
         } // single exit
     }
     
+    const byte[] nextZeroRun1 = {
+        8,  // length
+        OpCode.LDA_ZP,
+        ZP.NEXT0,
+        OpCode.ORA_ZP,
+        ZP.NEXT1,
+        OpCode.ORA_ZP,
+        ZP.NEXT2,
+        OpCode.ORA_ZP,
+        ZP.NEXT3
+    };
+    
     // Test if NEXT is zero (false)
     nextZero()
     {
         loop
         {
             // Test if NEXT is zero (false)
-            LDA #OpCode.LDA_ZP
-            Gen6502.emitByte();
-            LDA #ZP.NEXT0
-            Gen6502.emitByte();
-            
-            LDA #OpCode.ORA_ZP
-            Gen6502.emitByte();
-            LDA #ZP.NEXT1
-            Gen6502.emitByte();
-            
-            LDA #OpCode.ORA_ZP
-            Gen6502.emitByte();
-            LDA #ZP.NEXT2
-            Gen6502.emitByte();
-            
-            LDA #OpCode.ORA_ZP
-            Gen6502.emitByte();
-            LDA #ZP.NEXT3
-            Gen6502.emitByte();
+            LDA #(nextZeroRun1 % 256)
+            LDX #(nextZeroRun1 / 256)
+            Gen6502.emitRun();
             
             SEC
             break;
@@ -4011,102 +3634,109 @@ Print.Space(); LDA #'J' Print.Char();
         } // single exit
     }
     
+    const byte[] zeroNEXTRun1 = {
+        8,  // length
+        OpCode.STZ_ZP,
+        ZP.NEXT0,
+        OpCode.STZ_ZP,
+        ZP.NEXT1,
+        OpCode.STZ_ZP,
+        ZP.NEXT2,
+        OpCode.STZ_ZP,
+        ZP.NEXT3
+    };
+    
     zeroNEXT()
     {
         STA ZP.TEMP
         loop
         {
-            LDA #OpCode.STZ_ZP
-            Gen6502.emitByte();
-            LDA #ZP.NEXT0
-            Gen6502.emitByte();
-            
-            LDA #OpCode.STZ_ZP
-            Gen6502.emitByte();
-            LDA #ZP.NEXT1
-            Gen6502.emitByte();
-            
-            LDA #OpCode.STZ_ZP
-            Gen6502.emitByte();
-            LDA #ZP.NEXT2
-            Gen6502.emitByte();
-            
-            LDA #OpCode.STZ_ZP
-            Gen6502.emitByte();
-            LDA #ZP.NEXT3
-            Gen6502.emitByte();
+            LDA #(zeroNEXTRun1 % 256)
+            LDX #(zeroNEXTRun1 / 256)
+            Gen6502.emitRun();
             
             break;
         } // single exit
     }
+    
+    const byte[] oneNEXTRun1 = {
+        10,  // length
+        OpCode.LDA_IMM,
+        1,
+        OpCode.STA_ZP,
+        ZP.NEXT0,
+        OpCode.STZ_ZP,
+        ZP.NEXT1,
+        OpCode.STZ_ZP,
+        ZP.NEXT2,
+        OpCode.STZ_ZP,
+        ZP.NEXT3
+    };
     
     oneNEXT()
     {
         STA ZP.TEMP
         loop
         {
-            LDA #OpCode.LDA_IMM
-            Gen6502.emitByte();
-            LDA # 1
-            Gen6502.emitByte();
-            
-            LDA #OpCode.STA_ZP
-            Gen6502.emitByte();
-            LDA #ZP.NEXT0
-            Gen6502.emitByte();
-            
-            LDA #OpCode.STZ_ZP
-            Gen6502.emitByte();
-            LDA #ZP.NEXT1
-            Gen6502.emitByte();
-            
-            LDA #OpCode.STZ_ZP
-            Gen6502.emitByte();
-            LDA #ZP.NEXT2
-            Gen6502.emitByte();
-            
-            LDA #OpCode.STZ_ZP
-            Gen6502.emitByte();
-            LDA #ZP.NEXT3
-            Gen6502.emitByte();
+            LDA #(oneNEXTRun1 % 256)
+            LDX #(oneNEXTRun1 / 256)
+            Gen6502.emitRun();
             
             break;
         } // single exit
     }
+    
+    const byte[] oneTOPRun1 = {
+        10,  // length
+        OpCode.LDA_IMM,
+        1,
+        OpCode.STA_ZP,
+        ZP.TOP0,
+        OpCode.STZ_ZP,
+        ZP.TOP1,
+        OpCode.STZ_ZP,
+        ZP.TOP2,
+        OpCode.STZ_ZP,
+        ZP.TOP3
+    };
     
     oneTOP()
     {
         STA ZP.TEMP
         loop
         {
-            LDA #OpCode.LDA_IMM
-            Gen6502.emitByte();
-            LDA # 1
-            Gen6502.emitByte();
-            
-            LDA #OpCode.STA_ZP
-            Gen6502.emitByte();
-            LDA #ZP.TOP0
-            Gen6502.emitByte();
-            
-            LDA #OpCode.STZ_ZP
-            Gen6502.emitByte();
-            LDA #ZP.TOP1
-            Gen6502.emitByte();
-            
-            LDA #OpCode.STZ_ZP
-            Gen6502.emitByte();
-            LDA #ZP.TOP2
-            Gen6502.emitByte();
-            
-            LDA #OpCode.STZ_ZP
-            Gen6502.emitByte();
-            LDA #ZP.TOP3
-            Gen6502.emitByte();
+            LDA #(oneTOPRun1 % 256)
+            LDX #(oneTOPRun1 / 256)
+            Gen6502.emitRun();
             
             break;
         } // single exit
     }
+    
+    const byte[] storeNEXTRun1 = {
+        3,  // length
+        OpCode.LDA_ZP,
+        ZP.NEXT0,
+        OpCode.STA_ZP
+    };
+    const byte[] storeNEXTRun2 = {
+        3,  // length
+        OpCode.LDA_ZP,
+        ZP.NEXT1,
+        OpCode.STA_ZP
+    };
+    const byte[] storeNEXTRun3 = {
+        3,  // length
+        OpCode.LDA_ZP,
+        ZP.NEXT2,
+        OpCode.STA_ZP
+    };
+    const byte[] storeNEXTRun4 = {
+        3,  // length
+        OpCode.LDA_ZP,
+        ZP.NEXT3,
+        OpCode.STA_ZP
+    };
     
     // Generate code to store from ZP.NEXT to zero page
     storeNEXT()  // Input: A = ZP base address
@@ -4115,42 +3745,30 @@ Print.Space(); LDA #'J' Print.Char();
         
         loop
         {
-            LDA #OpCode.LDA_ZP
-            Gen6502.emitByte();
-            LDA #ZP.NEXT0
-            Gen6502.emitByte();
-            LDA #OpCode.STA_ZP
-            Gen6502.emitByte();
+            LDA #(storeNEXTRun1 % 256)
+            LDX #(storeNEXTRun1 / 256)
+            Gen6502.emitRun();
             LDA ZP.TEMP
             Gen6502.emitByte();
             
             INC ZP.TEMP
-            LDA #OpCode.LDA_ZP
-            Gen6502.emitByte();
-            LDA #ZP.NEXT1
-            Gen6502.emitByte();
-            LDA #OpCode.STA_ZP
-            Gen6502.emitByte();
+            LDA #(storeNEXTRun2 % 256)
+            LDX #(storeNEXTRun2 / 256)
+            Gen6502.emitRun();
             LDA ZP.TEMP
             Gen6502.emitByte();
             
             INC ZP.TEMP
-            LDA #OpCode.LDA_ZP
-            Gen6502.emitByte();
-            LDA #ZP.NEXT2
-            Gen6502.emitByte();
-            LDA #OpCode.STA_ZP
-            Gen6502.emitByte();
+            LDA #(storeNEXTRun3 % 256)
+            LDX #(storeNEXTRun3 / 256)
+            Gen6502.emitRun();
             LDA ZP.TEMP
             Gen6502.emitByte();
             
             INC ZP.TEMP
-            LDA #OpCode.LDA_ZP
-            Gen6502.emitByte();
-            LDA #ZP.NEXT3
-            Gen6502.emitByte();
-            LDA #OpCode.STA_ZP
-            Gen6502.emitByte();
+            LDA #(storeNEXTRun4 % 256)
+            LDX #(storeNEXTRun4 / 256)
+            Gen6502.emitRun();
             LDA ZP.TEMP
             Gen6502.emitByte();
             

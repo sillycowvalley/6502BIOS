@@ -242,8 +242,8 @@ unit Gen6502
     }
     
     // Emit a run of constant bytes from a table (no VCode flush)
-    // Input: A = low, X = high byte of a length-prefixed constant byte array
-    // Output: C set; Y preserved, A and X munted
+    // Input: A = low, X = high byte of a length-prefixed constant byte array (length 1..255)
+    // Output: C set; A = the run's last byte; Y preserved, X munted
     emitRun()
     {
         STA runPtrL
@@ -406,6 +406,52 @@ unit Gen6502
         SEC
     }
     
+    const byte[] CreateCLIArgumentsRun1 = {
+        12,  // length
+        OpCode.LDA_ZP,
+        ZP.STRL,
+        OpCode.STA_ZP,
+        ZP.NEXT0,
+        OpCode.LDA_ZP,
+        ZP.STRH,
+        OpCode.STA_ZP,
+        ZP.NEXT1,
+        OpCode.STZ_ZP,  // Clear upper bytes
+        ZP.NEXT2,
+        OpCode.STZ_ZP,
+        ZP.NEXT3
+    };
+    const byte[] CreateCLIArgumentsRun2 = {
+        6,  // length
+        OpCode.CMP_IMM,
+        2,
+        OpCode.BCC,  // Generate: BCC no_arg (branch if < 2 arguments)
+        9,  // Skip ahead to no_arg section
+        OpCode.LDA_IMM,  // Generate: Get argument 1
+        1  // Argument index 1 = first arg
+    };
+    const byte[] CreateCLIArgumentsRun3 = {
+        18,  // length
+        OpCode.BRA,
+        4,  // Skip no_arg section
+        OpCode.STZ_ZP,  // no_arg: set null pointer
+        ZP.STRL,
+        OpCode.STZ_ZP,
+        ZP.STRH,
+        OpCode.LDA_ZP,  // done: Generate: Push STR contents (arg pointer) // Generate: Move ZP.STR to ZP.NEXT again
+        ZP.STRL,
+        OpCode.STA_ZP,
+        ZP.NEXT0,
+        OpCode.LDA_ZP,
+        ZP.STRH,
+        OpCode.STA_ZP,
+        ZP.NEXT1,
+        OpCode.STZ_ZP,
+        ZP.NEXT2,
+        OpCode.STZ_ZP,
+        ZP.NEXT3
+    };
+    
     CreateCLIArguments()
     {
         // Generate: Get exe name (argument 0)
@@ -414,128 +460,33 @@ unit Gen6502
         LDA #0              // Argument index 0 = exe name
         EmitByte();
         
-        LDA # OpCode.LDX_IMM
-        EmitByte();
         LDA # SysCall.ArgGet
-        EmitByte();
-        
-        EmitDispatchCall(); if (NC) { return; }
+        Library.EmitSysCall();
         
         // Generate: Move ZP.STR to ZP.NEXT
-        LDA #OpCode.LDA_ZP
-        EmitByte();
-        LDA #ZP.STRL
-        EmitByte();
-        
-        LDA #OpCode.STA_ZP
-        EmitByte();
-        LDA #ZP.NEXT0
-        EmitByte();
-        
-        LDA #OpCode.LDA_ZP
-        EmitByte();
-        LDA #ZP.STRH
-        EmitByte();
-        
-        LDA #OpCode.STA_ZP
-        EmitByte();
-        LDA #ZP.NEXT1
-        EmitByte();
-        
-        // Clear upper bytes
-        LDA #OpCode.STZ_ZP
-        EmitByte();
-        LDA #ZP.NEXT2
-        EmitByte();
-        
-        LDA #OpCode.STZ_ZP
-        EmitByte();
-        LDA #ZP.NEXT3
-        EmitByte();
+        LDA #(CreateCLIArgumentsRun1 % 256)
+        LDX #(CreateCLIArgumentsRun1 / 256)
+        EmitRun();
         
         // Push exe pointer using VCode.PushNEXT()
         VCode.PushNEXT(); if (NC) { return; }
         
         // Generate: Check if we have argument 1
-        LDA #OpCode.LDX_IMM
-        EmitByte();
-        LDA #SysCall.ArgCount
-        EmitByte();
-        
-        EmitDispatchCall(); if (NC) { return; }
+        LDA # SysCall.ArgCount
+        Library.EmitSysCall();
         
         // Generate: CMP #2 (do we have at least 2 arguments?)
-        LDA #OpCode.CMP_IMM
-        EmitByte();
-        LDA #2
-        EmitByte();
+        LDA #(CreateCLIArgumentsRun2 % 256)
+        LDX #(CreateCLIArgumentsRun2 / 256)
+        EmitRun();
         
-        // Generate: BCC no_arg (branch if < 2 arguments)
-        LDA #OpCode.BCC
-        EmitByte();
-        LDA #9  // Skip ahead to no_arg section
-        EmitByte();
-        
-        // Generate: Get argument 1
-        LDA #OpCode.LDA_IMM
-        EmitByte();
-        LDA #1              // Argument index 1 = first arg
-        EmitByte();
-        
-        LDA #OpCode.LDX_IMM
-        EmitByte();
-        LDA #SysCall.ArgGet
-        EmitByte();
-        
-        EmitDispatchCall(); if (NC) { return; }
+        LDA # SysCall.ArgGet
+        Library.EmitSysCall();
         
         // Generate: BRA done
-        LDA #OpCode.BRA
-        EmitByte();
-        LDA #4  // Skip no_arg section
-        EmitByte();
-        
-    // no_arg: set null pointer
-        LDA #OpCode.STZ_ZP
-        EmitByte();
-        LDA #ZP.STRL
-        EmitByte();
-        LDA #OpCode.STZ_ZP
-        EmitByte();
-        LDA #ZP.STRH
-        EmitByte();
-        
-    // done: Generate: Push STR contents (arg pointer)
-        // Generate: Move ZP.STR to ZP.NEXT again
-        LDA #OpCode.LDA_ZP
-        EmitByte();
-        LDA #ZP.STRL
-        EmitByte();
-        
-        LDA #OpCode.STA_ZP
-        EmitByte();
-        LDA #ZP.NEXT0
-        EmitByte();
-        
-        LDA #OpCode.LDA_ZP
-        EmitByte();
-        LDA #ZP.STRH
-        EmitByte();
-        
-        LDA #OpCode.STA_ZP
-        EmitByte();
-        LDA #ZP.NEXT1
-        EmitByte();
-        
-        LDA #OpCode.STZ_ZP
-        EmitByte();
-        LDA #ZP.NEXT2
-        EmitByte();
-        
-        LDA #OpCode.STZ_ZP
-        EmitByte();
-        LDA #ZP.NEXT3
-        EmitByte();
+        LDA #(CreateCLIArgumentsRun3 % 256)
+        LDX #(CreateCLIArgumentsRun3 / 256)
+        EmitRun();
         
         // Push arg pointer using VCode.PushNEXT()
         VCode.PushNEXT(); if (NC) { return; }
@@ -815,6 +766,16 @@ unit Gen6502
     }   
     
     
+    const byte[] PrologueRun1 = {
+        6,  // length
+        OpCode.LDA_ZP,
+        runtimeBP,
+        OpCode.PHA,
+        OpCode.TSX,  // BP = SP
+        OpCode.STX_ZP,
+        runtimeBP
+    };
+    
     // Generate function prologue
     //    LDA #runtimeBP
     //    PHA
@@ -825,25 +786,24 @@ unit Gen6502
         loop
         {
             // push BP
-            LDA # OpCode.LDA_ZP
-            EmitByte();
-            LDA # runtimeBP
-            EmitByte();
-            LDA #OpCode.PHA
-            EmitByte();
-            
-            // BP = SP
-            LDA # OpCode.TSX
-            EmitByte();
-            LDA # OpCode.STX_ZP
-            EmitByte();
-            LDA # runtimeBP
-            EmitByte();
+            LDA #(PrologueRun1 % 256)
+            LDX #(PrologueRun1 / 256)
+            EmitRun();
             
             SEC
             break;
         }
     }
+    
+    const byte[] EpilogueRun1 = {
+        6,  // length
+        OpCode.LDX_ZP,
+        runtimeBP,
+        OpCode.TXS,
+        OpCode.PLA,  // pop BP
+        OpCode.STA_ZP,
+        runtimeBP
+    };
     
     // Generate function epilogue
     // Restore stack pointer
@@ -858,20 +818,9 @@ unit Gen6502
         loop
         {
             // SP = BP     
-            LDA # OpCode.LDX_ZP
-            EmitByte();
-            LDA # runtimeBP
-            EmitByte();
-            LDA #OpCode.TXS
-            EmitByte();
-            
-            // pop BP
-            LDA # OpCode.PLA
-            EmitByte();
-            LDA # OpCode.STA_ZP
-            EmitByte();
-            LDA # runtimeBP
-            EmitByte();
+            LDA #(EpilogueRun1 % 256)
+            LDX #(EpilogueRun1 / 256)
+            EmitRun();
             
 #ifdef UNIVERSAL
             LDA #0b00000001

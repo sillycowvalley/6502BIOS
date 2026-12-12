@@ -671,6 +671,20 @@ Print.Hex(); LDA #'f' Print.Char();LDA #'f' Print.Char();
         SEC
     }
     
+    const byte[] generateDereferenceReadRun1 = {
+        10,  // length
+        OpCode.LDA_IND,
+        ZP.TOP,
+        OpCode.STA_ZP,  // Put value in NEXT and zero-extend
+        ZP.NEXT0,  // generateDereferenceRead()
+        OpCode.STZ_ZP,
+        ZP.NEXT1,
+        OpCode.STZ_ZP,
+        ZP.NEXT2,
+        OpCode.STZ_ZP,
+        ZP.NEXT3
+    };
+    
     // Generate code for reading through a pointer: value = *ptr
     // Stack IN:  pointer address (32-bit)
     // Stack OUT: value that was at that address (32-bit)
@@ -684,35 +698,21 @@ Print.Hex(); LDA #'f' Print.Char();LDA #'f' Print.Char();
         if (NC) { return; }
         
         // Read byte FROM memory at [TOP]
-        LDA #OpCode.LDA_IND
-        EmitByte();
-        LDA #ZP.TOP
-        EmitByte();
-        
-        // Put value in NEXT and zero-extend
-        LDA #OpCode.STA_ZP
-        EmitByte();
-        LDA # ZP.NEXT0 // generateDereferenceRead()
-        EmitByte();
-        
-        LDA #OpCode.STZ_ZP
-        EmitByte();
-        LDA # ZP.NEXT1
-        EmitByte();
-        
-        LDA #OpCode.STZ_ZP
-        EmitByte();
-        LDA # ZP.NEXT2
-        EmitByte();
-        
-        LDA # OpCode.STZ_ZP
-        EmitByte();
-        LDA # ZP.NEXT3
-        EmitByte();
+        LDA #(generateDereferenceReadRun1 % 256)
+        LDX #(generateDereferenceReadRun1 / 256)
+        Gen6502.EmitRun();
         
         // Push value onto stack
         VCode.PushNEXT();
     }
+    
+    const byte[] generateDereferenceWriteRun1 = {
+        4,  // length
+        OpCode.LDA_ZP,
+        ZP.NEXT0,  // generateDereferenceWrite()
+        OpCode.STA_IND,
+        ZP.TOP
+    };
     
     // Generate code for writing through a pointer: *ptr = value
     // Stack IN:  pointer address (32-bit)
@@ -730,15 +730,9 @@ Print.Hex(); LDA #'f' Print.Char();LDA #'f' Print.Char();
         if (NC) { return; }
         
         // Write byte TO memory at [IDY]
-        LDA #OpCode.LDA_ZP
-        EmitByte();
-        LDA # ZP.NEXT0 // generateDereferenceWrite()
-        EmitByte();
-        
-        LDA #OpCode.STA_IND
-        EmitByte();
-        LDA #ZP.TOP
-        EmitByte();
+        LDA #(generateDereferenceWriteRun1 % 256)
+        LDX #(generateDereferenceWriteRun1 / 256)
+        Gen6502.EmitRun();
         
         SEC
     }
@@ -1133,6 +1127,34 @@ LDA #'y' Print.Char(); Print.Space(); Print.String(); Print.Space();
         STA shortCircuitPatchL
     }
      
+    const byte[] generateBitwiseAndRun1 = {
+        24,  // length
+        OpCode.LDA_ZP,
+        ZP.NEXT0,  // generateBitwiseAnd()
+        OpCode.AND_ZP,
+        ZP.TOP0,
+        OpCode.STA_ZP,
+        ZP.NEXT0,  // generateBitwiseAnd()
+        OpCode.LDA_ZP,  // Byte 1
+        ZP.NEXT1,
+        OpCode.AND_ZP,
+        ZP.TOP1,
+        OpCode.STA_ZP,
+        ZP.NEXT1,
+        OpCode.LDA_ZP,  // Byte 2
+        ZP.NEXT2,
+        OpCode.AND_ZP,
+        ZP.TOP2,
+        OpCode.STA_ZP,
+        ZP.NEXT2,
+        OpCode.LDA_ZP,  // Byte 3
+        ZP.NEXT3,
+        OpCode.AND_ZP,
+        ZP.TOP3,
+        OpCode.STA_ZP,
+        ZP.NEXT3
+    };
+    
     generateBitwiseAnd()
     {
         // TODO: VOp - generateBitwiseAnd()
@@ -1140,71 +1162,40 @@ LDA #'y' Print.Char(); Print.Space(); Print.String(); Print.Space();
         // NEXT = NEXT & TOP
         
         // Byte 0
-        LDA # OpCode.LDA_ZP
-        EmitByte();
-        LDA # ZP.NEXT0 // generateBitwiseAnd()
-        EmitByte();
-        
-        LDA # OpCode.AND_ZP
-        EmitByte();
-        LDA # ZP.TOP0
-        EmitByte();
-        
-        LDA #OpCode.STA_ZP
-        EmitByte();
-        LDA # ZP.NEXT0 // generateBitwiseAnd()
-        EmitByte();
-        
-        // Byte 1
-        LDA #OpCode.LDA_ZP
-        EmitByte();
-        LDA #ZP.NEXT1
-        EmitByte();
-        
-        LDA #OpCode.AND_ZP
-        EmitByte();
-        LDA #ZP.TOP1
-        EmitByte();
-        
-        LDA #OpCode.STA_ZP
-        EmitByte();
-        LDA #ZP.NEXT1
-        EmitByte();
-        
-        // Byte 2
-        LDA #OpCode.LDA_ZP
-        EmitByte();
-        LDA #ZP.NEXT2
-        EmitByte();
-        
-        LDA #OpCode.AND_ZP
-        EmitByte();
-        LDA #ZP.TOP2
-        EmitByte();
-        
-        LDA #OpCode.STA_ZP
-        EmitByte();
-        LDA #ZP.NEXT2
-        EmitByte();
-        
-        // Byte 3
-        LDA #OpCode.LDA_ZP
-        EmitByte();
-        LDA #ZP.NEXT3
-        EmitByte();
-        
-        LDA #OpCode.AND_ZP
-        EmitByte();
-        LDA #ZP.TOP3
-        EmitByte();
-        
-        LDA #OpCode.STA_ZP
-        EmitByte();
-        LDA #ZP.NEXT3
-        EmitByte();
+        LDA #(generateBitwiseAndRun1 % 256)
+        LDX #(generateBitwiseAndRun1 / 256)
+        Gen6502.EmitRun();
         
         SEC
     }
+    
+    const byte[] generateBitwiseOrRun1 = {
+        24,  // length
+        OpCode.LDA_ZP,
+        ZP.NEXT0,  // generateBitwiseOr()
+        OpCode.ORA_ZP,
+        ZP.TOP0,
+        OpCode.STA_ZP,
+        ZP.NEXT0,  // generateBitwiseOr()
+        OpCode.LDA_ZP,  // Byte 1
+        ZP.NEXT1,
+        OpCode.ORA_ZP,
+        ZP.TOP1,
+        OpCode.STA_ZP,
+        ZP.NEXT1,
+        OpCode.LDA_ZP,  // Byte 2
+        ZP.NEXT2,
+        OpCode.ORA_ZP,
+        ZP.TOP2,
+        OpCode.STA_ZP,
+        ZP.NEXT2,
+        OpCode.LDA_ZP,  // Byte 3
+        ZP.NEXT3,
+        OpCode.ORA_ZP,
+        ZP.TOP3,
+        OpCode.STA_ZP,
+        ZP.NEXT3
+    };
     
     generateBitwiseOr()
     {
@@ -1213,68 +1204,9 @@ LDA #'y' Print.Char(); Print.Space(); Print.String(); Print.Space();
         // NEXT = NEXT | TOP
         
         // Byte 0
-        LDA #OpCode.LDA_ZP
-        EmitByte();
-        LDA # ZP.NEXT0 // generateBitwiseOr()
-        EmitByte();
-        
-        LDA #OpCode.ORA_ZP
-        EmitByte();
-        LDA # ZP.TOP0
-        EmitByte();
-        
-        LDA #OpCode.STA_ZP
-        EmitByte();
-        LDA # ZP.NEXT0 // generateBitwiseOr()
-        EmitByte();
-        
-        // Byte 1
-        LDA #OpCode.LDA_ZP
-        EmitByte();
-        LDA #ZP.NEXT1
-        EmitByte();
-        
-        LDA #OpCode.ORA_ZP
-        EmitByte();
-        LDA #ZP.TOP1
-        EmitByte();
-        
-        LDA #OpCode.STA_ZP
-        EmitByte();
-        LDA #ZP.NEXT1
-        EmitByte();
-        
-        // Byte 2
-        LDA #OpCode.LDA_ZP
-        EmitByte();
-        LDA #ZP.NEXT2
-        EmitByte();
-        
-        LDA #OpCode.ORA_ZP
-        EmitByte();
-        LDA #ZP.TOP2
-        EmitByte();
-        
-        LDA #OpCode.STA_ZP
-        EmitByte();
-        LDA #ZP.NEXT2
-        EmitByte();
-        
-        // Byte 3
-        LDA #OpCode.LDA_ZP
-        EmitByte();
-        LDA #ZP.NEXT3
-        EmitByte();
-        
-        LDA #OpCode.ORA_ZP
-        EmitByte();
-        LDA #ZP.TOP3
-        EmitByte();
-        
-        LDA #OpCode.STA_ZP
-        EmitByte();
-        LDA #ZP.NEXT3
-        EmitByte();
+        LDA #(generateBitwiseOrRun1 % 256)
+        LDX #(generateBitwiseOrRun1 / 256)
+        Gen6502.EmitRun();
         
         SEC
     } 
@@ -1448,7 +1380,7 @@ LDA #'y' Print.Char(); Print.Space(); Print.String(); Print.Space();
             } // switch
             
             // Emit: JSR dispatch
-            Library.EmitDispatchCall(); if (NC) { break; }
+            Library.EmitDispatchCall();
             
             LDA storeOp
             switch (A)
@@ -2347,6 +2279,13 @@ Print.Hex(); LDA #'s' Print.Char();
         STA AST.astNodeL
     }
     
+    const byte[] generateIfRun1 = {
+        3,  // length
+        OpCode.BNE,
+        3,  // Skip over JMP instruction (3 bytes)
+        OpCode.JMP_ABS  // JMP to else/end (will patch address later)
+    };
+    
     // Generate code for if statement
     // Input: IDX = If node
     // Output: C set on success, clear on failure
@@ -2394,14 +2333,9 @@ Print.Hex(); LDA #'s' Print.Char();
             VCode.NEXTZero(); if (NC) { break; }
 
             // BNE to_then (if true, execute then clause)
-            LDA #OpCode.BNE
-            EmitByte();
-            LDA #3  // Skip over JMP instruction (3 bytes)
-            EmitByte();
-            
-            // JMP to else/end (will patch address later)
-            LDA #OpCode.JMP_ABS
-            EmitByte();
+            LDA #(generateIfRun1 % 256)
+            LDX #(generateIfRun1 / 256)
+            Gen6502.EmitRun();
             
             // Save patch location for jump to else/end
             LDA Gen6502.codeOffsetL
@@ -2885,6 +2819,16 @@ Print.Hex(); LDA #'s' Print.Char();
     
     
     
+    const byte[] CompileRun1 = {
+        6,  // length
+        OpCode.JMP_ABS,  // JMP absolute
+        0,  // Placeholder low
+        0,  // Placeholder high
+        OpCode.JMP_IND,  // 2. Emit our generic BIOS dispatch function (needs to be callable with JSR)
+        ZP.BIOSDISPATCH,
+        0x00
+    };
+    
     // Main compile function
     // Output: C set on success, clear on failure
     // Note: Coordinates all code generation phases
@@ -2892,20 +2836,9 @@ Print.Hex(); LDA #'s' Print.Char();
     {
 
         // 1. Reserve 3 bytes for JMP to main
-        LDA # OpCode.JMP_ABS
-        EmitByte(); // JMP absolute
-        LDA #0
-        EmitByte(); // Placeholder low
-        LDA #0
-        EmitByte(); // Placeholder high
-        
-        // 2. Emit our generic BIOS dispatch function (needs to be callable with JSR)
-        LDA # OpCode.JMP_IND
-        EmitByte();
-        LDA # ZP.BIOSDISPATCH
-        EmitByte();
-        LDA #0x00
-        EmitByte();
+        LDA #(CompileRun1 % 256)
+        LDX #(CompileRun1 / 256)
+        Gen6502.EmitRun();
         
         // 3. Walk AST and emit all string literals
         AST.GetRoot();  // -> IDX
