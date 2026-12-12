@@ -80,7 +80,7 @@ The reset code runs `CLD`, sets the stack and points `ZP.BIOSDISPATCH` at the di
    device register does not keep `0xE0`), sets it to 8-bit transfers (SET FEATURES `0x01`) and
    reads the header; the root is the current folder;
 
-and only then enables interrupts (`CLI`) and starts the shell. `EXIT` returns from the
+and only then enables interrupts (`CLI`) and starts the shell. `exit` returns from the
 shell; the BIOS then disables interrupts and stops (`STP`).
 
 ## System calls
@@ -173,7 +173,7 @@ RAM; the heap then starts on the next page.
 
 `hex` checks every record: hex digits, record length (at most 128 bytes, the size of
 `HexBuffer`), checksum, and that data records continue exactly where the previous one ended,
-starting at `0x0B00`. A bad record abandons the file, prints `BAD HEX` and discards the
+starting at `0x0B00`. A bad record abandons the file, prints `bad hex` and discards the
 rest of the upload (until the line is quiet for 250 ms). The data goes straight to the
 file system through `FileAppendStream`, so the 255-byte receive buffer and RTS/CTS carry the
 upload through card writes at full line speed.

@@ -26,8 +26,8 @@ Windows builds are on the repository's **Releases** page: a zip to extract and r
 to install. A release is made when its notes, `Docs/ReleaseNotes/<version>.md` (such as
 `v0.1.0-alpha.1.md`), reach main: `.github/workflows/release.yml` runs the tests, publishes the IDE
 self-contained for 64-bit Windows, checks it starts, and creates the release and its tag with the
-zip. A version with a suffix makes a pre-release. `.github/workflows/ci.yml` runs all the tests on
-every push and pull request.
+zip. A version with a suffix makes a pre-release. `.github/workflows/ci.yml` runs all the tests on Linux
+for pull requests to main and pushes to main.
 
 ## Building and running
 

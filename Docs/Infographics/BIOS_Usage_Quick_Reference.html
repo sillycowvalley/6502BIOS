@@ -152,34 +152,35 @@ pre + ul.rules, pre + ol.rules, table + ul.rules, table + ol.rules { margin-top:
   <div class="chips">
     <div class="chip"><b>115200</b> baud, 8-N-1</div>
     <div class="chip"><b>RTS / CTS</b> flow control</div>
-    <div class="chip">prompt <b>&gt;</b></div>
-    <div class="chip"><b>NAME</b> runs NAME.COM</div>
+    <div class="chip">prompt <b>/ $</b></div>
+    <div class="chip">programs in <b>/bin</b></div>
+    <div class="chip">names are <b>case-sensitive</b></div>
     <div class="chip">programs load at <b>0x0B00</b></div>
     <div class="chip"><b>Ctrl+C</b> / NMI = break</div>
-    <div class="chip">8K ROM at <b>0xE000</b></div>
   </div>
 </header>
 <main>
 <div class="col">
   <section class="panel">
     <h2>Boot <small>after reset (v2, a 32 MB card)</small></h2>
-    <pre class="crt">SYSTEM READY
-MEMORY 54526 BYTES FREE
-DISK 33414144 BYTES FREE
-&gt; _</pre>
+    <pre class="crt">system ready
+memory 54526 bytes free
+disk 33389568 bytes free
+/ $ _</pre>
     <table class="tight" style="margin-top:6px">
-      <tr><th>Last line</th><th>Means</th></tr>
-      <tr><td class="k">DISK NOT FOUND</td><td>no card in the adapter</td></tr>
-      <tr><td class="k">DISK NOT FORMATTED</td><td>no file system: type <b>FORMAT</b></td></tr>
+      <tr><th>Instead</th><th>Means</th></tr>
+      <tr><td class="k">disk not found</td><td>no card in the adapter</td></tr>
+      <tr><td class="k">disk not formatted</td><td>no file system (prompt is a bare <code> $ </code>): type <b>format</b></td></tr>
+      <tr><td class="k">? $</td><td>the folder's path is too long for the prompt</td></tr>
     </table>
     <div class="note"><b>Start-up order</b> (interrupts off until the end):</div>
     <ol class="rules">
       <li>copy the ROM into the RAM under it; PB7 high: ROM off</li>
-      <li>clear FLAGS, LastError, command line; release I2C</li>
+      <li>clear FLAGS, LastError, command line</li>
       <li>reset the 16550 and the receive buffer</li>
       <li>VIA timer 1: 1 ms tick (14000 cycles at 14 MHz)</li>
       <li>make the heap (0x0B00 to 0xE000)</li>
-      <li>find the card, read its header</li>
+      <li>find the card, read its header; the root is the current folder</li>
       <li><code>CLI</code>, clear screen, banner, prompt</li>
     </ol>
   </section>
@@ -193,17 +194,17 @@ DISK 33414144 BYTES FREE
       <tr><td class="n">Receive</td><td>interrupt driven, 256-byte ring at 0x0500</td></tr>
       <tr><td class="n">Paused</td><td>when 240 bytes are waiting (RTS drops)</td></tr>
       <tr><td class="n">Resumed</td><td>when fewer than 64 are waiting</td></tr>
-      <tr><td class="n">Terminal</td><td>VT100 (CLS sends <code>ESC[2J ESC[H</code>)</td></tr>
+      <tr><td class="n">Line ends</td><td>LF only: tick "implicit CR in every LF"</td></tr>
+      <tr><td class="n">Terminal</td><td>VT100 (<b>clear</b> sends <code>ESC[2J ESC[H</code>)</td></tr>
     </table>
-    <div class="note">XON / XOFF reach programs as keys (EDIT uses Ctrl+Q, Ctrl+S).</div>
   </section>
 
   <section class="panel">
     <h2>Line editing</h2>
     <table class="tight">
       <tr><th>Key</th><th>Does</th></tr>
-      <tr><td class="k"><span class="kbd">a-z</span></td><td>shown and stored in upper case</td></tr>
-      <tr><td class="k"><span class="kbd">A-Z 0-9 .</span></td><td>accepted; other characters are dropped</td></tr>
+      <tr><td class="k"><span class="kbd">a-z A-Z 0-9</span></td><td>kept as typed (case matters)</td></tr>
+      <tr><td class="k"><span class="kbd">. - /</span></td><td>accepted; other characters are dropped</td></tr>
       <tr><td class="k"><span class="kbd">Space</span></td><td>separates words; leading and repeated spaces dropped</td></tr>
       <tr><td class="k"><span class="kbd">Backspace</span> / <span class="kbd">Del</span></td><td>removes the last character</td></tr>
       <tr><td class="k"><span class="kbd">Arrow keys</span></td><td>escape sequences are ignored</td></tr>
@@ -225,137 +226,141 @@ DISK 33414144 BYTES FREE
 
 <div class="col">
   <section class="panel">
-    <h2>Shell commands</h2>
+    <h2>Built in <small>only what must be in the ROM</small></h2>
     <table class="tight">
       <tr><th>Command</th><th>Does</th></tr>
-      <tr><td class="k">DIR</td><td>list files: name, size, <b>*</b> = executable; then free space</td></tr>
-      <tr><td class="k">DEL name</td><td>delete a file</td></tr>
-      <tr><td class="k">HEX name</td><td>receive Intel HEX, save as executable <b>name.COM</b>; asks <code>OVERWRITE (Y/N)?</code></td></tr>
-      <tr><td class="k">MEM</td><td>free heap and disk space</td></tr>
-      <tr><td class="k">FORMAT</td><td>erase the file system; asks <code>FORMAT DISK (Y/N)?</code></td></tr>
-      <tr><td class="k">CLS</td><td>clear the screen</td></tr>
-      <tr><td class="k">EXIT</td><td>leave the shell: interrupts off, CPU stops (<code>STP</code>)</td></tr>
-      <tr><td class="k">anything else</td><td>run a program (below)</td></tr>
+      <tr><td class="k">cd path</td><td>change folder; <b>cd</b> alone: the root</td></tr>
+      <tr><td class="k">hex path</td><td>receive Intel HEX, save as executable <b>path</b> (<code>hex /bin/ls</code>); asks <code>overwrite (y/n)?</code></td></tr>
+      <tr><td class="k">mem</td><td>free heap and disk space</td></tr>
+      <tr><td class="k">format</td><td>new file system with <b>/bin</b>; asks <code>format disk (y/n)?</code></td></tr>
+      <tr><td class="k">clear</td><td>clear the screen</td></tr>
+      <tr><td class="k">exit</td><td>leave the shell: interrupts off, CPU stops (<code>STP</code>)</td></tr>
     </table>
   </section>
 
   <section class="panel">
-    <h2>Running programs <small>first word = program name</small></h2>
+    <h2>Programs in /bin <small>Applets/Commands, as Ken's</small></h2>
+    <table class="tight">
+      <tr><th>Program</th><th>Does</th></tr>
+      <tr><td class="k">ls [-l] [path]</td><td>list a folder; folders end in <b>/</b>. <b>-l</b>: length, <b>x</b> program, <b>v</b> VM program</td></tr>
+      <tr><td class="k">pwd</td><td>print the current folder</td></tr>
+      <tr><td class="k">mkdir path...</td><td>make folders</td></tr>
+      <tr><td class="k">rmdir path...</td><td>remove empty folders</td></tr>
+      <tr><td class="k">rm path...</td><td>remove files (or empty folders)</td></tr>
+      <tr><td class="k">mv from to</td><td>rename, or move into folder <b>to</b></td></tr>
+      <tr><td class="k">cp from to</td><td>copy (up to about 50K), keeps flags</td></tr>
+      <tr><td class="k">cat path...</td><td>print files</td></tr>
+      <tr><td class="k">df</td><td>free disk space in bytes</td></tr>
+    </table>
+    <div class="note">Also in /bin: <b>cc vasm vm edit</b>. The IDE's <b>Tools &rarr; Install /bin</b> (or the Real Board Console's <b>Install /bin</b>) puts them all there; one at a time: <code>hex /bin/ls</code>.</div>
+  </section>
+
+  <section class="panel">
+    <h2>Running programs <small>first word = program</small></h2>
     <div class="steps">
-      <div class="step"><div class="num">1</div><div class="txt"><b>NAME</b> becomes <b>NAME.COM</b> (a name with <b>.</b> is used as typed).</div></div>
-      <div class="step"><div class="num">2</div><div class="txt">Executable of that name, not ending <b>.BIN</b>? Load at <b>0x0B00</b> and call it. Too big for RAM &rarr; <code>OUT OF MEMORY</code>.</div></div>
-      <div class="step"><div class="num">3</div><div class="txt">Else <b>NAME.BIN</b> exists (or a .BIN was typed)? Run <b>VM.COM</b> with the line <b>VM NAME ...</b></div></div>
-      <div class="step"><div class="num">4</div><div class="txt">Else <code>FILE NOT FOUND</code>.</div></div>
+      <div class="step"><div class="num">1</div><div class="txt">No <b>/</b> in the name? Look in the current folder, then <b>/bin</b>. With a <b>/</b>: as written.</div></div>
+      <div class="step"><div class="num">2</div><div class="txt">Executable flag? Load at <b>0x0B00</b> and call it. Too big &rarr; <code>error out of memory</code>.</div></div>
+      <div class="step"><div class="num">3</div><div class="txt">VM flag (written by <b>vasm</b>)? Run <b>vm</b> with the line <b>vm path ...</b></div></div>
+      <div class="step"><div class="num">4</div><div class="txt">Else <code>error file not found</code>.</div></div>
     </div>
-    <div class="note"><b>When it returns</b> (<code>RTS</code>): the heap is made again and any open C file is closed.</div>
+    <div class="note"><b>When it returns</b> (<code>RTS</code>): the heap is made again and any open file is closed.</div>
   </section>
 
   <section class="panel">
     <h2>Arguments <small>LineBuffer 0x0700, 64 bytes</small></h2>
-    <div class="note" style="margin-top:0">Typed: <code>EDIT HELLO.TXT</code> &rarr; stored as words split by nulls:</div>
-    <div class="cells"><span>E</span><span>D</span><span>I</span><span>T</span><span class="z">0</span><span>H</span><span>E</span><span>L</span><span>L</span><span>O</span><span>.</span><span>T</span><span>X</span><span>T</span><span class="z">0</span></div>
+    <div class="note" style="margin-top:0">Typed: <code>edit notes.txt</code> &rarr; stored as words split by nulls:</div>
+    <div class="cells"><span>e</span><span>d</span><span>i</span><span>t</span><span class="z">0</span><span>n</span><span>o</span><span>t</span><span>e</span><span>s</span><span>.</span><span>t</span><span>x</span><span>t</span><span class="z">0</span></div>
     <table class="tight">
       <tr><th>Call</th><th>Gives</th></tr>
       <tr><td class="n">ArgCount</td><td>A = 2 (the command counts)</td></tr>
-      <tr><td class="n">ArgGet, A = 0</td><td>STR &rarr; "EDIT"</td></tr>
-      <tr><td class="n">ArgGet, A = 1</td><td>STR &rarr; "HELLO.TXT"</td></tr>
+      <tr><td class="n">ArgGet, A = 0</td><td>STR &rarr; "edit"</td></tr>
+      <tr><td class="n">ArgGet, A = 1</td><td>STR &rarr; "notes.txt"</td></tr>
       <tr><td class="n">ArgGet, A = 2</td><td>C clear: no such argument</td></tr>
     </table>
-    <div class="note">Typed <code>NOEL</code> with only NOEL.BIN on the card &rarr; VM sees <code>VM NOEL</code>, so argument 1 is the program.</div>
   </section>
-
-  <section class="panel">
+  <section class="panel" style="flex:1">
     <h2>Break: Ctrl+C and NMI</h2>
     <ul class="rules">
       <li>Ctrl+C (0x03) or the NMI button sets the <b>break flag</b>; it never enters the buffer.</li>
       <li>Programs poll it with <b>IsBreak</b> (C set, flag cleared).</li>
-      <li><b>SerialWaitForChar</b> returns 0x03 once per break.</li>
-      <li>At the prompt: abandons the line. During HEX: abandons the upload.</li>
+      <li>At the prompt: abandons the line. During <b>hex</b>: abandons the upload.</li>
     </ul>
-  </section>
-  <section class="panel" style="flex:1">
-    <h2>A first session</h2>
-    <pre class="crt">&gt; FORMAT                <span class="c">once, for a new card</span>
-FORMAT DISK (Y/N)? Y
-&gt; HEX HELLO             <span class="c">then paste HELLO.hex</span>
-SEND HEX:
-.....
-&gt; HELLO                 <span class="c">runs HELLO.COM</span></pre>
   </section>
 </div>
 
 <div class="col">
   <section class="panel">
-    <h2>HEX upload <small>HEX name</small></h2>
-    <ol class="rules">
-      <li>Type <code>HEX NAME</code>; the shell prints <code>SEND HEX:</code></li>
-      <li>Paste the .hex file; a <b>.</b> appears per data record.</li>
-      <li>End record saves <b>NAME.COM</b>.</li>
-    </ol>
-    <table class="tight" style="margin-top:4px">
+    <h2>A first session</h2>
+    <pre class="crt">/ $ format              <span class="c">once, for a new card</span>
+format disk (y/n)? y
+<span class="c">IDE: Tools &rarr; Install /bin</span>
+/ $ mkdir notes
+/ $ cd notes
+/notes $ ls -l</pre>
+  </section>
+
+  <section class="panel">
+    <h2>Names and paths</h2>
+    <table class="tight">
+      <tr><td class="n">Name</td><td>1 to 15 of <b>a-z A-Z 0-9 . -</b></td></tr>
+      <tr><td class="n">Case</td><td>matters: <code>Notes.txt</code> and <code>notes.txt</code> are two files</td></tr>
+      <tr><td class="n">Path</td><td>names split by <b>/</b>; from the root if it starts with <b>/</b></td></tr>
+      <tr><td class="n">. and ..</td><td>this folder, and its parent</td></tr>
+      <tr><td class="n">Extensions</td><td>none added: a program is a file with the <b>executable</b> flag</td></tr>
+    </table>
+  </section>
+
+  <section class="panel">
+    <h2>HEX upload <small>hex path</small></h2>
+    <table class="tight">
       <tr><th>Rule</th><th>Value</th></tr>
       <tr><td class="n">Saved</td><td>type 00 data; type 01 ends; others ignored</td></tr>
       <tr><td class="n">Addresses</td><td>start at 0x0B00, each record where the last ended</td></tr>
       <tr><td class="n">Record size</td><td>up to 128 data bytes (16 or 32 normal)</td></tr>
-      <tr><td class="n">Digits</td><td>upper or lower case hex</td></tr>
       <tr><td class="n">Checked</td><td>checksum, digits, length, address</td></tr>
-      <tr><td class="n">Bad record</td><td><code>BAD HEX</code>; nothing saved; rest discarded (until 250 ms quiet)</td></tr>
+      <tr><td class="n">Bad record</td><td><code>bad hex</code>; nothing saved; rest discarded</td></tr>
       <tr><td class="n">Speed</td><td>paste at full speed: RTS / CTS holds the terminal</td></tr>
     </table>
   </section>
 
   <section class="panel">
-    <h2>File names</h2>
-    <table class="tight">
-      <tr><td class="n">Length</td><td>1 to 13 characters</td></tr>
-      <tr><td class="n">Characters</td><td>A-Z, 0-9 and <b>.</b></td></tr>
-      <tr><td class="n">Case</td><td>lower case is converted: <code>hello.txt</code> = <code>HELLO.TXT</code></td></tr>
-      <tr><td class="n">.COM</td><td>executable program (HEX saves these)</td></tr>
-      <tr><td class="n">.BIN</td><td>Hopper VM program, run through VM.COM</td></tr>
-    </table>
-  </section>
-
-  <section class="panel">
-    <h2>File system <small>CompactFlash card, HF2</small></h2>
+    <h2>File system <small>CompactFlash card, HF4</small></h2>
     <div class="strip">
       <div style="flex:1;background:#8a5a9e">HDR</div>
       <div style="flex:3;background:#b5443c">TABLE</div>
       <div style="flex:2;background:#c9702a">DIR</div>
-      <div style="flex:18;background:#3a6ea5">sectors 273 on: file data</div>
+      <div style="flex:18;background:#3a6ea5">sectors 321 on: file data</div>
     </div>
-    <div class="note" style="margin-top:0">512-byte sectors &middot; 0 = header &middot; 1-256 = table &middot; 257-272 = directory</div>
+    <div class="note" style="margin-top:0">512-byte sectors &middot; 0 = header &middot; 1-256 = table &middot; 257-320 = directory</div>
     <table class="tight" style="margin-top:4px">
       <tr><th>Limit</th><th>Value</th></tr>
-      <tr><td class="n">Files</td><td>256</td></tr>
+      <tr><td class="n">Entries</td><td>1024, files and folders together</td></tr>
       <tr><td class="n">File size</td><td>16 MB - 1</td></tr>
-      <tr><td class="n">Free when empty</td><td>33,414,144 bytes (32 MB card)</td></tr>
+      <tr><td class="n">Free when empty</td><td>33,389,568 bytes (32 MB card)</td></tr>
       <tr><td class="n">Open files</td><td>one, for loading or saving</td></tr>
-      <tr><td class="n">0-byte files</td><td>allowed</td></tr>
-      <tr><td class="n">Replacing a file</td><td>needs room for old + new copy</td></tr>
     </table>
-    <ul class="rules">
-      <li>A failed or abandoned save never leaves a half-saved file; its sectors are freed at the next file call.</li>
-      <li><b>FORMAT</b> writes an empty table (signature <code>HF2</code>) and directory; it also recovers lost sectors.</li>
-    </ul>
+    <div class="note">A failed save never leaves a half-saved file. A card from an older BIOS needs <b>format</b>.</div>
   </section>
   <section class="panel" style="flex:1">
-    <h2>Messages you may see</h2>
+    <h2>Messages you may see <small>after "error "</small></h2>
     <table class="tight">
-      <tr><td class="k">FILE NOT FOUND</td><td>no such program or file</td></tr>
-      <tr><td class="k">FILENAME EXPECTED</td><td>DEL or HEX without a name</td></tr>
-      <tr><td class="k">ILLEGAL FILENAME</td><td>a bad name given to a file call</td></tr>
-      <tr><td class="k">OUT OF MEMORY</td><td>program too big for the RAM</td></tr>
-      <tr><td class="k">DISK FULL</td><td>no free sector</td></tr>
-      <tr><td class="k">DIRECTORY FULL</td><td>256 files already</td></tr>
-      <tr><td class="k">DISK ERROR</td><td>no card, not formatted, or no answer</td></tr>
-      <tr><td class="k">BAD HEX</td><td>a HEX record failed a check</td></tr>
-      <tr><td class="k">ERROR xx</td><td>any other error code (hex)</td></tr>
+      <tr><td class="k">file not found</td><td>no such program, file or folder</td></tr>
+      <tr><td class="k">filename expected</td><td>a command without its name</td></tr>
+      <tr><td class="k">illegal filename</td><td>a character a name cannot hold</td></tr>
+      <tr><td class="k">filename too long</td><td>a part longer than 15</td></tr>
+      <tr><td class="k">file exists</td><td>the name is taken</td></tr>
+      <tr><td class="k">is a directory</td><td>a folder where a file was wanted</td></tr>
+      <tr><td class="k">directory not empty</td><td>rmdir of a folder with files</td></tr>
+      <tr><td class="k">out of memory</td><td>program too big for the RAM</td></tr>
+      <tr><td class="k">disk full</td><td>no free sector</td></tr>
+      <tr><td class="k">directory full</td><td>1024 entries already</td></tr>
+      <tr><td class="k">disk error</td><td>no card, not formatted, or no answer</td></tr>
     </table>
   </section>
 </div>
 </main>
 <footer>
-  <span>The design: <span class="mono">Docs/Shell.md</span>, <span class="mono">Docs/BIOS.md</span>, <span class="mono">Docs/FileSystem.md</span>, <span class="mono">Docs/Hardware.md</span> · the code: <span class="mono">BIOS/Shell.asm</span>, <span class="mono">BIOS/Hex.asm</span>, <span class="mono">BIOS/File.asm</span></span>
+  <span>The design: <span class="mono">Docs/Shell.md</span>, <span class="mono">Docs/BIOS.md</span>, <span class="mono">Docs/FileSystem.md</span>, <span class="mono">Docs/Hardware.md</span> · the code: <span class="mono">BIOS/Shell.asm</span>, <span class="mono">BIOS/Hex.asm</span>, <span class="mono">BIOS/File.asm</span>, <span class="mono">Applets/Commands</span></span>
   <span>Messages as <span class="mono">BIOS/Messages.asm</span> spells them</span>
 </footer>
 </body>

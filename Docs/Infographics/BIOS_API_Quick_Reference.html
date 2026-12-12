@@ -156,7 +156,7 @@ table { font-size: 13.5px; } .note { font-size: 12.5px; }
     <div class="chip"><b>C</b> set = success</div>
     <div class="chip"><b>Y</b> always kept</div>
     <div class="chip">error &rarr; <b>ZP.LastError</b> (0x01)</div>
-    <div class="chip">56 calls: <b>0x00 - 0x37</b></div>
+    <div class="chip">55 calls: <b>0x00 - 0x40</b></div>
   </div>
 </header>
 <main>
@@ -171,9 +171,7 @@ table { font-size: 13.5px; } .note { font-size: 12.5px; }
         JMP [ZP.BIOSDISPATCH] <span class="c">// BIOS RTS returns</span>
     }                        <span class="c">// to WriteChar's caller</span>
 }
-
-LDA #'A'
-Serial.WriteChar();          <span class="c">// JSR to the wrapper</span></pre>
+LDA #'A' Serial.WriteChar(); <span class="c">// JSR to the wrapper</span></pre>
     <div class="flow">
       <div>your code</div><i>JSR&rarr;</i><div>wrapper<br><code>LDX # id</code></div><i>JMP [0x22]&rarr;</i><div>dispatcher</div><i>&rarr;</i><div>handler</div><i>RTS&rarr;</i><div>your code</div>
     </div>
@@ -190,7 +188,7 @@ Serial.WriteChar();          <span class="c">// JSR to the wrapper</span></pre>
       <tr><td class="n">N, Z</td><td>Reflect A on return.</td></tr>
       <tr><td class="n">C</td><td>Set = success / true. Clear = failure / false.</td></tr>
       <tr><td class="n">LastError</td><td>Error code on failure; left alone on success.</td></tr>
-      <tr><td class="n">bad ID</td><td>Above 0x37: C clear, <code>InvalidSystemCall</code>.</td></tr>
+      <tr><td class="n">bad ID</td><td>Not a call: C clear, <code>InvalidSystemCall</code>.</td></tr>
     </table>
   </section>
 
@@ -208,27 +206,30 @@ Serial.WriteChar();          <span class="c">// JSR to the wrapper</span></pre>
       <tr><td class="n">TransferLength</td><td><code>0x44-0x45</code></td><td>FS2-FS3: byte count in / out</td></tr>
       <tr><td class="n">FileDataBuffer</td><td><code>0x0A00</code></td><td>256 bytes from NextStream</td></tr>
     </table>
-    <div class="note">ACC, TOP, NEXT, IDX, IDY and <b>M0-M17</b> (0x30-0x41) may change in any call that does not say it keeps them.</div>
+    <div class="note">These and <b>M0-M17</b> (0x30-0x41) may change unless a call says it keeps them.</div>
   </section>
 
   <section class="panel" style="flex:1">
     <h2>Error codes <small>in ZP.LastError</small></h2>
     <table class="tight">
       <tr><th>Code</th><th>Name</th><th>Raised by</th></tr>
-      <tr><td class="id">0x01</td><td class="n">InvalidSystemCall</td><td>ID above 0x39 (v3: 0x3B)</td></tr>
+      <tr><td class="id">0x01</td><td class="n">InvalidSystemCall</td><td>ID above 0x40, or 06, 29-2F, 3A-3B</td></tr>
       <tr><td class="id">0x10</td><td class="n">FileNotFound</td><td>StartLoad, Delete, FOpen "r", shell</td></tr>
-      <tr><td class="id">0x11</td><td class="n">FilenameExpected</td><td>empty name; DEL, HEX</td></tr>
-      <tr><td class="id">0x12</td><td class="n">FilenameTooLong</td><td>name over 13 chars</td></tr>
-      <tr><td class="id">0x13</td><td class="n">IllegalFilename</td><td>char not A-Z 0-9 .</td></tr>
-      <tr><td class="id">0x14</td><td class="n">DirectoryFull</td><td>new file, 256 in use</td></tr>
-      <tr><td class="id">0x15</td><td class="n">EEPROMFull</td><td>DISK FULL: no free sector</td></tr>
-      <tr><td class="id">0x16</td><td class="n">EEPROMError</td><td>DISK ERROR: no card, not formatted</td></tr>
+      <tr><td class="id">0x11</td><td class="n">FilenameExpected</td><td>empty name</td></tr>
+      <tr><td class="id">0x12</td><td class="n">FilenameTooLong</td><td>a part over 15 chars; DirName</td></tr>
+      <tr><td class="id">0x13</td><td class="n">IllegalFilename</td><td>char not a-z A-Z 0-9 . -</td></tr>
+      <tr><td class="id">0x14</td><td class="n">DirectoryFull</td><td>new entry, 1024 in use</td></tr>
+      <tr><td class="id">0x15</td><td class="n">EEPROMFull</td><td>disk full: no free sector</td></tr>
+      <tr><td class="id">0x16</td><td class="n">EEPROMError</td><td>disk error: no card, not formatted</td></tr>
+      <tr><td class="id">0x19</td><td class="n">DirectoryNotEmpty</td><td>Delete of a folder with entries</td></tr>
+      <tr><td class="id">0x1A</td><td class="n">IsADirectory</td><td>StartSave or Rename on a folder</td></tr>
+      <tr><td class="id">0x1B</td><td class="n">FileExists</td><td>Rename to a path that is taken</td></tr>
       <tr><td class="id">0x20</td><td class="n">OutOfMemory</td><td>MemAllocate; program too big</td></tr>
       <tr><td class="id">0x21</td><td class="n">HeapCorrupt</td><td>MemFree of a non-block</td></tr>
       <tr><td class="id">0x30</td><td class="n">DivisionByZero</td><td>LongDiv, LongMod</td></tr>
-      <tr><td class="id">0x31</td><td class="n">NumericOverflow</td><td>pin above 15; output on pin 8/9; FloatToLong</td></tr>
+      <tr><td class="id">0x31</td><td class="n">NumericOverflow</td><td>pin above 15; output on pin 8/9</td></tr>
     </table>
-    <div class="note">The shell prints the message after each command, then clears LastError. Other codes print as <code>ERROR xx</code>.</div>
+    <div class="note">The shell prints and clears it after each command.</div>
   </section>
 </div>
 
@@ -250,19 +251,25 @@ Serial.WriteChar();          <span class="c">// JSR to the wrapper</span></pre>
     <h2>File system <small>CompactFlash card</small></h2>
     <table class="tight">
       <tr><th>ID</th><th>Call</th><th>In</th><th>Out</th></tr>
-      <tr><td class="id">04</td><td class="n">FileExists</td><td>STR = name, A = 2 / 3</td><td>C = found</td></tr>
-      <tr><td class="id">05</td><td class="n">FileDelete</td><td>STR = name</td><td>C</td></tr>
-      <tr><td class="id">06</td><td class="n">FileDir</td><td>-</td><td>prints files + free space; C</td></tr>
-      <tr><td class="id">07</td><td class="n">FileStartSave</td><td>STR = name</td><td>C (replaces same name)</td></tr>
+      <tr><td class="id">04</td><td class="n">FileExists</td><td>STR = path, A = 2 / 3</td><td>C = found</td></tr>
+      <tr><td class="id">05</td><td class="n">FileDelete</td><td>STR = path</td><td>C (a folder: empty)</td></tr>
+      <tr><td class="id">07</td><td class="n">FileStartSave</td><td>STR = path</td><td>C (replaces same name)</td></tr>
       <tr><td class="id">08</td><td class="n">FileAppendStream</td><td>SectorSource, TransferLength</td><td>C (clear = full)</td></tr>
-      <tr><td class="id">09</td><td class="n">FileEndSave</td><td>A = 0x80 exec / 0x00 data</td><td>C</td></tr>
-      <tr><td class="id">0A</td><td class="n">FileStartLoad</td><td>STR = name, A = 2 / 3</td><td>C</td></tr>
-      <tr><td class="id">0B</td><td class="n">FileNextStream</td><td>-</td><td>C = data: up to 256 B in FileDataBuffer, count in TransferLength</td></tr>
-      <tr><td class="id">0C</td><td class="n">FileFormat</td><td>-</td><td>erases every file; C</td></tr>
+      <tr><td class="id">09</td><td class="n">FileEndSave</td><td>A = flags (below)</td><td>C</td></tr>
+      <tr><td class="id">0A</td><td class="n">FileStartLoad</td><td>STR = path, A = 2 / 3</td><td>C</td></tr>
+      <tr><td class="id">0B</td><td class="n">FileNextStream</td><td>-</td><td>C = data in FileDataBuffer</td></tr>
+      <tr><td class="id">0C</td><td class="n">FileFormat</td><td>-</td><td>erases every file, makes /bin; C</td></tr>
+      <tr><td class="id">38</td><td class="n">FileLoad</td><td>STR, IDX = to, ACC = max, A</td><td>C, ACC = bytes</td></tr>
+      <tr><td class="id">39</td><td class="n">FileSize</td><td>STR = path, A</td><td>C, TOP = length</td></tr>
+      <tr><td class="id">3C</td><td class="n">DirChange</td><td>STR = folder path</td><td>C: now the current folder</td></tr>
+      <tr><td class="id">3D</td><td class="n">DirName</td><td>IDX = buffer, A = size</td><td>C: the current folder's path</td></tr>
+      <tr><td class="id">3E</td><td class="n">FileRename</td><td>STR = file, IDX = new path</td><td>C: renamed or moved</td></tr>
+      <tr><td class="id">3F</td><td class="n">FileEntry</td><td>STR = folder, ACC = from</td><td>C, STR name, TOP length, A flags</td></tr>
+      <tr><td class="id">40</td><td class="n">DiskFree</td><td>-</td><td>C, TOP = free bytes</td></tr>
     </table>
-    <div class="note"><b>A = 2</b> FindFile (data) &middot; <b>A = 3</b> FindExecutable</div>
+    <div class="note"><b>A = 2</b> FindFile &middot; <b>A = 3</b> FindExecutable &middot; <b>flags</b> 0x80 exec, 0x20 VM, 0x40 folder, 0x00 data</div>
     <div class="note"><b>Save:</b> StartSave &rarr; AppendStream &times; n &rarr; EndSave &nbsp; <b>Load:</b> StartLoad &rarr; NextStream until C clear</div>
-    <div class="note">Names 1-13 of A-Z 0-9 . (case-insensitive) &middot; 256 files &middot; max 16 MB &middot; one open file &middot; a failed save leaves no half-saved file &middot; 38 FileLoad, 39 FileSize: a whole file in one call.</div>
+    <div class="note">Paths: 1-15 char names split by / (case-sensitive) &middot; 1024 entries &middot; one open file.</div>
   </section>
 
   <section class="panel">
@@ -317,15 +324,8 @@ Serial.WriteChar();          <span class="c">// JSR to the wrapper</span></pre>
   </section>
 
   <section class="panel">
-    <h2>Floats <small>IEEE 754 single in NEXT, TOP</small></h2>
-    <table class="tight">
-      <tr><th>ID</th><th>Call</th><th>Result</th><th>ID</th><th>Call</th><th>Result</th></tr>
-      <tr><td class="id">29</td><td class="n">FloatAdd</td><td>NEXT += TOP</td><td class="id">2D</td><td class="n">FloatToLong</td><td>NEXT = (long)NEXT</td></tr>
-      <tr><td class="id">2A</td><td class="n">FloatSub</td><td>NEXT -= TOP</td><td class="id">2E</td><td class="n">FloatLT</td><td>C = NEXT &lt; TOP</td></tr>
-      <tr><td class="id">2B</td><td class="n">FloatMul</td><td>NEXT *= TOP</td><td class="id">2F</td><td class="n">FloatEQ</td><td>C = NEXT == TOP</td></tr>
-      <tr><td class="id">2C</td><td class="n">FloatDiv</td><td>NEXT /= TOP</td><td></td><td></td><td></td></tr>
-    </table>
-    <div class="note">x / 0 = infinity, 0 / 0 = NaN &middot; ToLong out of range &rarr; NumericOverflow.</div>
+    <h2>Floats <small>not in the ROM</small></h2>
+    <div class="note" style="margin-top:0"><code>uses "../System/Float"</code>: IEEE 754 single in NEXT, TOP, carried by the applet (about 1.2K). Add Sub Mul Div ToLong, LT EQ NE GE LE GT. IDs 29-2F answer InvalidSystemCall.</div>
   </section>
 
   <section class="panel">
@@ -343,14 +343,14 @@ Serial.WriteChar();          <span class="c">// JSR to the wrapper</span></pre>
     <h2>C-style files <small>one FILE* = 1</small></h2>
     <table class="tight">
       <tr><th>ID</th><th>Call</th><th>In</th><th>Out (TOP)</th></tr>
-      <tr><td class="id">30</td><td class="n">FOpen</td><td>STR = name, NEXT &rarr; "r" / "w"</td><td>1, or 0 = NULL</td></tr>
+      <tr><td class="id">30</td><td class="n">FOpen</td><td>STR = path, NEXT &rarr; "r" / "w" / "wx"</td><td>1, or 0 = NULL</td></tr>
       <tr><td class="id">31</td><td class="n">FClose</td><td>NEXT = FILE*</td><td>0, or -1</td></tr>
       <tr><td class="id">32</td><td class="n">FGetC</td><td>NEXT = FILE*</td><td>0-255, or -1 = EOF</td></tr>
       <tr><td class="id">33</td><td class="n">FRead</td><td>IDX buf, IDY size, ACC count, NEXT</td><td>bytes, or -1</td></tr>
       <tr><td class="id">34</td><td class="n">FPutC</td><td>ACC = byte, NEXT = FILE*</td><td>byte, or -1</td></tr>
       <tr><td class="id">35</td><td class="n">FWrite</td><td>IDX buf, IDY size, ACC count, NEXT</td><td>bytes, or -1</td></tr>
     </table>
-    <div class="note">A name ending <code>.COM</code> opens as executable &middot; no System wrapper: CC's <code>C/Library.asm</code> emits these calls.</div>
+    <div class="note">Mode <code>"wx"</code> writes an executable &middot; names case-sensitive &middot; no System wrapper: CC's <code>C/Library.asm</code> emits these calls.</div>
   </section>
 
   <section class="panel">
@@ -367,7 +367,7 @@ Serial.WriteChar();          <span class="c">// JSR to the wrapper</span></pre>
     <table class="tight">
       <tr><th>Unit</th><th>Methods (call = Unit + Method unless shown)</th></tr>
       <tr><td class="n">Memory</td><td>Allocate Free Available Maximum <span class="c">(Mem...)</span></td></tr>
-      <tr><td class="n">File</td><td>Exists Delete Dir StartSave AppendStream EndSave StartLoad NextStream Format</td></tr>
+      <tr><td class="n">File</td><td>Exists Delete StartSave AppendStream EndSave StartLoad NextStream Load Size Format DirChange DirName Rename Entry Free</td></tr>
       <tr><td class="n">Serial</td><td>WriteChar WaitForChar IsAvailable IsBreak <span class="c">(Serial.IsBreak = IsBreak)</span></td></tr>
       <tr><td class="n">Print</td><td>String Char Hex NewLine Space Spaces</td></tr>
       <tr><td class="n">Time</td><td>Delay Millis Seconds</td></tr>

@@ -106,13 +106,14 @@ ul.rules li::marker { color: var(--accent); }
 <header>
   <div>
     <h1>BIOS applets <span>· quick reference</span></h1>
-    <div class="sub">EDIT, CC, VASM, VM and the tools: typed at the BIOS &gt; prompt, on the board or in the IDE's Console</div>
+    <div class="sub">edit, cc, vasm, vm and the tools: typed at the BIOS <b>/ $</b> prompt, on the board or in the IDE's Console</div>
   </div>
   <div class="chips">
-    <div class="chip"><b>EDIT</b> NAME.TXT</div>
-    <div class="chip"><b>CC</b> HELLO</div>
-    <div class="chip"><b>VASM</b> HELLO</div>
-    <div class="chip"><b>VM</b> HELLO</div>
+    <div class="chip"><b>edit</b> notes.txt</div>
+    <div class="chip"><b>cc</b> hello</div>
+    <div class="chip"><b>vasm</b> Hello</div>
+    <div class="chip"><b>vm</b> Hello</div>
+    <div class="chip">all four in <b>/bin</b></div>
   </div>
 </header>
 <main>
@@ -122,21 +123,21 @@ ul.rules li::marker { color: var(--accent); }
         <h2>What to copy, what to type</h2>
         <table >
           <tr><th>To</th><th>Copy to the board</th><th>Then type</th></tr>
-          <tr><td>Compile, run C</td><td><code>C\Samples\hello.c</code></td><td><code>CC HELLO</code> · <code>HELLO</code></td></tr>
-          <tr><td>Assemble, run VM</td><td><code>VM\Samples\Hello.vma</code></td><td><code>VASM HELLO</code> · <code>VM HELLO</code> or <code>HELLO</code></td></tr>
-          <tr><td>Edit a file</td><td>any text file</td><td><code>EDIT NAME.TXT</code></td></tr>
+          <tr><td>Compile, run C</td><td><code>C\Samples\hello.c</code></td><td><code>cc hello</code> · <code>hello</code></td></tr>
+          <tr><td>Assemble, run VM</td><td><code>VM\Samples\Hello.vma</code></td><td><code>vasm Hello</code> · <code>vm Hello</code> or <code>Hello</code></td></tr>
+          <tr><td>Edit a file</td><td>any text file</td><td><code>edit notes.txt</code></td></tr>
         </table>
-        <div class="note" style="margin-top:5px"><b>First</b> put CC, VASM, VM on the board: open <code>C\CC.asm</code> (or <code>vasm.asm</code>, <code>VM.asm</code>), press <span class="kbd">Ctrl+F5</span> once. It stays on the card. Copy with <b>Tools → Copy File to Board…</b></div>
+        <div class="note" style="margin-top:5px"><b>cc vasm vm edit</b> are in <b>/bin</b>: a blank emulated card gets them; <b>Tools → Install /bin</b> puts them there again (real board: the Real Board Console's <b>Install /bin</b>). Copy a file with <b>Tools → Copy File to Board…</b>. Names are case-sensitive.</div>
         <table  style="margin-top:6px">
           <tr><th>You type</th><th>The BIOS runs</th></tr>
-          <tr><td><code>NAME</code></td><td><code>NAME.COM</code>, loaded at <code>0x0B00</code></td></tr>
-          <tr><td><code>NAME</code>, only <code>NAME.BIN</code> there</td><td><code>VM NAME …</code> (VM program)</td></tr>
-          <tr><td>neither</td><td><code>FILE NOT FOUND</code></td></tr>
+          <tr><td><code>name</code>, executable</td><td><code>name</code>, loaded at <code>0x0B00</code></td></tr>
+          <tr><td><code>name</code>, a VM program</td><td><code>vm name …</code></td></tr>
+          <tr><td>neither</td><td><code>error file not found</code></td></tr>
         </table>
       </section>
 
       <section class="panel">
-        <h2>EDIT <small><code>EDIT</code> · <code>EDIT NAME.TXT</code> · help: F1 or Ctrl+?</small></h2>
+        <h2>edit <small><code>edit</code> · <code>edit notes.txt</code> · help: F1 or Ctrl+?</small></h2>
         <div class="sub2">Moving</div>
         <table class="ed">
           <tr><td class="k">Arrows</td><td>move</td><td class="k"><span class="kbd">Home</span> <span class="kbd">End</span></td><td>line start · end</td></tr>
@@ -169,14 +170,14 @@ ul.rules li::marker { color: var(--accent); }
       </section>
 
       <section class="panel" style="flex:1">
-        <h2>Typed at the prompt <small>the BIOS shell</small></h2>
+        <h2>Typed at the prompt <small>the shell, and /bin</small></h2>
         <table >
-          <tr><td class="k"><span class="mono">DIR</span></td><td>files, sizes (<span class="mono">*</span> = executable), free space</td></tr>
-          <tr><td class="k"><span class="mono">DEL name</span></td><td>delete a file</td></tr>
-          <tr><td class="k"><span class="mono">HEX name</span></td><td>receive Intel HEX → <span class="mono">name.COM</span></td></tr>
-          <tr><td class="k"><span class="mono">MEM</span></td><td>free heap and disk space</td></tr>
-          <tr><td class="k"><span class="mono">FORMAT</span></td><td>erase the file system (asks Y/N)</td></tr>
-          <tr><td class="k"><span class="mono">CLS</span> · <span class="mono">EXIT</span></td><td>clear the screen · stop the CPU</td></tr>
+          <tr><td class="k"><span class="mono">ls [-l]</span> · <span class="mono">pwd</span></td><td>list a folder · print the current one</td></tr>
+          <tr><td class="k"><span class="mono">cd</span> · <span class="mono">mkdir</span> · <span class="mono">rmdir</span></td><td>change, make, remove folders</td></tr>
+          <tr><td class="k"><span class="mono">rm</span> · <span class="mono">mv</span> · <span class="mono">cp</span> · <span class="mono">cat</span></td><td>remove, rename or move, copy, print files</td></tr>
+          <tr><td class="k"><span class="mono">hex path</span></td><td>receive Intel HEX &rarr; the program <span class="mono">path</span></td></tr>
+          <tr><td class="k"><span class="mono">mem</span> · <span class="mono">df</span></td><td>free heap and disk · free disk</td></tr>
+          <tr><td class="k"><span class="mono">format</span> · <span class="mono">clear</span> · <span class="mono">exit</span></td><td>new file system (asks y/n) · clear the screen · stop</td></tr>
         </table>
       </section>
     </div>
@@ -186,8 +187,8 @@ ul.rules li::marker { color: var(--accent); }
       <section class="panel">
         <h2>CC <small>a C compiler on the board</small></h2>
         <table >
-          <tr><td class="k"><b>Type</b></td><td><code>CC HELLO</code> or <code>CC HELLO.C</code> (<code>.C</code> added if no dot)</td></tr>
-          <tr><td class="k"><b>Writes</b></td><td><code>HELLO.COM</code> · then type <code>HELLO</code></td></tr>
+          <tr><td class="k"><b>Type</b></td><td><code>cc hello</code> or <code>cc hello.c</code> (<code>.c</code> added if no dot)</td></tr>
+          <tr><td class="k"><b>Writes</b></td><td>the program <code>hello</code> · then type <code>hello</code></td></tr>
           <tr><td class="k"><b>Entry</b></td><td><code>void main()</code> or <code>void main(char* exe, char* arg)</code></td></tr>
         </table>
         <table class="grp" style="margin-top:6px">
@@ -209,9 +210,9 @@ ul.rules li::marker { color: var(--accent); }
           <tr><td class="k"><b>printf</b></td><td><code>%d</code> <code>%x</code> <code>%s</code> <code>%c</code> <code>%ld</code> <code>%lx</code> · width <code>%04x</code></td></tr>
           <tr><td class="k"><b>Time</b></td><td><code>millis</code> <code>seconds</code></td></tr>
           <tr><td class="k"><b>Memory</b></td><td><code>malloc</code> <code>free</code></td></tr>
-          <tr><td class="k"><b>Files</b></td><td><code>fopen</code> (<code>"r"</code>, <code>"w"</code>) <code>fclose</code> <code>fgetc</code> (−1 at end) <code>fputc</code> <code>fread</code> <code>fwrite</code></td></tr>
+          <tr><td class="k"><b>Files</b></td><td><code>fopen</code> (<code>"r"</code>, <code>"w"</code>, <code>"wx"</code>) <code>fclose</code> <code>fgetc</code> (−1 at end) <code>fputc</code> <code>fread</code> <code>fwrite</code></td></tr>
         </table>
-<pre class="crt" style="margin-top:6px"><b>void</b> main(<b>char</b>* exe, <b>char</b>* arg) {   <i>// TYPE.C</i>
+<pre class="crt" style="margin-top:6px"><b>void</b> main(<b>char</b>* exe, <b>char</b>* arg) {   <i>// type.c</i>
     <b>int</b> c = 0;
     <b>FILE</b>* fp = fopen(arg, "r");
     <b>while</b> ((c = fgetc(fp)) != -1) { putchar(c); }
@@ -223,12 +224,12 @@ ul.rules li::marker { color: var(--accent); }
         <h2>The tools <small>C in <code>C\Tools</code> · VM in <code>VM\Tools</code></small></h2>
         <table >
           <tr><th>Type</th><th>Does</th></tr>
-          <tr><td><code>TYPE FILE</code></td><td>prints a file</td></tr>
-          <tr><td><code>HEXDUMP FILE</code></td><td>hex and ASCII, 16 bytes a row</td></tr>
-          <tr><td><code>CAPTURE FILE</code></td><td>console text to a file: <span class="kbd">Ctrl+Z</span> saves (C: <span class="kbd">Ctrl+C</span> aborts)</td></tr>
-          <tr><td><code>ZP</code></td><td>dumps the zero page</td></tr>
+          <tr><td><code>type file</code></td><td>prints a file</td></tr>
+          <tr><td><code>hexdump file</code></td><td>hex and ASCII, 16 bytes a row</td></tr>
+          <tr><td><code>capture file</code></td><td>console text to a file: <span class="kbd">Ctrl+Z</span> saves (C: <span class="kbd">Ctrl+C</span> aborts)</td></tr>
+          <tr><td><code>zp</code></td><td>dumps the zero page</td></tr>
         </table>
-        <div class="note" style="margin-top:3px">C version: <code>CC TYPE</code> → <code>TYPE.COM</code>. VM version: <code>VASM TYPE</code> → <code>TYPE.BIN</code>. Both run as <code>TYPE FILE</code>.</div>
+        <div class="note" style="margin-top:3px">Copy as lower case (<code>type.c</code>, <code>type.vma</code>). C: <code>cc type</code> &rarr; the program <code>type</code>. VM: <code>vasm type</code> &rarr; the VM program <code>type</code>. Both run as <code>type file</code>.</div>
       </section>
 
       <section class="panel" style="flex:1">
@@ -245,9 +246,9 @@ ul.rules li::marker { color: var(--accent); }
       <section class="panel">
         <h2>VASM · VM <small>a stack VM for the 6502</small></h2>
         <table >
-          <tr><td class="k"><b><code>VASM HELLO</code></b></td><td>assembles <code>HELLO.VMA</code> → <code>HELLO.BIN</code> (<code>.VMA</code> added if no dot)</td></tr>
-          <tr><td class="k"><b><code>VM HELLO</code></b></td><td>runs <code>HELLO.BIN</code> (<code>.BIN</code> added) · or just <code>HELLO</code></td></tr>
-          <tr><td class="k"><b>Arguments</b></td><td>arg 0 = <code>VM</code>, 1 = program, 2 = first argument</td></tr>
+          <tr><td class="k"><b><code>vasm Hello</code></b></td><td>assembles <code>Hello.vma</code> &rarr; the VM program <code>Hello</code> (<code>.vma</code> added if no dot)</td></tr>
+          <tr><td class="k"><b><code>vm Hello</code></b></td><td>runs it · or just type <code>Hello</code></td></tr>
+          <tr><td class="k"><b>Arguments</b></td><td>arg 0 = <code>vm</code>, 1 = program, 2 = first argument</td></tr>
         </table>
 <pre class="crt" style="margin-top:6px"><i>; Hello.vma</i>
 <b>.CONST</b>
@@ -287,9 +288,9 @@ ul.rules li::marker { color: var(--accent); }
       <section class="panel">
         <h2>Small applets</h2>
         <table >
-          <tr><td class="k"><b><code>DOT</code></b></td><td>arrows move a star · <span class="kbd">Esc</span> ends (<code>dot.asm</code>)</td></tr>
-          <tr><td class="k"><b><code>NRL</code></b></td><td>Noel's RetroLab Benchmark: prints the time in ms (<code>NRL.asm</code>)</td></tr>
-          <tr><td class="k"><b><code>RECEIVE NAME</code></b></td><td>saves hex digit pairs as file <code>NAME</code>; <code>.</code> or <span class="kbd">Ctrl+C</span> ends. Driven by the IDE's Copy File to Board</td></tr>
+          <tr><td class="k"><b><code>dot</code></b></td><td>arrows move a star · <span class="kbd">Esc</span> ends (<code>dot.asm</code>)</td></tr>
+          <tr><td class="k"><b><code>receive name</code></b></td><td>saves hex digit pairs as file <code>name</code>; <code>.</code> or <span class="kbd">Ctrl+C</span> ends. Driven by the IDE's Copy File to Board</td></tr>
+          <tr><td class="k"><b>Benchmarks</b></td><td>Sieve, Fibo, Mandelbrot, NRL, InterfaceAge: in <code>Benchmarks/</code>, run with <span class="kbd">Ctrl+F5</span></td></tr>
         </table>
       </section>
 
