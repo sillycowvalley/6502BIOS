@@ -16,26 +16,6 @@ unit Library
     
     
     
-    const string sysprintf  = "printf";
-    const string sysmillis  = "millis";
-    const string sysseconds = "seconds";
-    const string sysputchar = "putchar";
-    
-    const string sysgetch   = "getch";
-    const string syskbhit   = "kbhit";
-    
-    // Memory management
-    const string sysmalloc  = "malloc";
-    const string sysfree    = "free";
-    
-    // File I/O
-    const string sysfopen   = "fopen";
-    const string sysfclose  = "fclose";
-    const string sysfgetc   = "fgetc";
-    const string sysfputc   = "fputc";
-    const string sysfread   = "fread";
-    const string sysfwrite  = "fwrite";
-    
     enum FileFunction
     {
         // starting at 0xF0 so they don't collide with BIOS calls
@@ -47,241 +27,146 @@ unit Library
         FWrite  = 0xF5,
     }
     
+    // Emit LDX #id and a JSR to the BIOS dispatch function
+    // Input: A = system call ID
+    // Output: C set
+    EmitSysCall()
+    {
+        PHA
+        LDA # OpCode.LDX_IMM
+        EmitByte();
+        PLA
+        EmitByte();
+        EmitDispatchCall();
+    }
+    
+    const byte[] EmitDispatchCallRun1 = {
+        3,  // length
+        OpCode.JSR,
+        ((BIOSInterface.EntryPoint + 3) % 256),
+        ((BIOSInterface.EntryPoint + 3) / 256)
+    };
+    
     // Emit a JSR to the BIOS dispatch function
-    // Output: C set on success, clear on failure
+    // (the JMP [ZP.BIOSDISPATCH] 3 bytes into our code, after the entry point JMP)
+    // Output: C set
     // Note: Assumes X register contains syscall number
     EmitDispatchCall()
     {
-        LDA # OpCode.JSR
-        EmitByte(); if (NC) { return; }
-        
-        // Add base to offset to get absolute address (4th byte into our code after the entrypoint JMP)
-        CLC
-        LDA # (BIOSInterface.EntryPoint % 256)
-        ADC # 3
-        EmitByte(); if (NC) { return; }
-        LDA # (BIOSInterface.EntryPoint / 256)
-        EmitByte(); 
+        LDA #(EmitDispatchCallRun1 % 256)
+        LDX #(EmitDispatchCallRun1 / 256)
+        Gen6502.EmitRun();
     }
     
     // Emit JSR Print.Char
     EmitPrintChar()
     {
         // LDX #SysCall.PrintChar
-        LDA # OpCode.LDX_IMM
-        EmitByte(); if (NC) { return; }
         LDA # BIOSInterface.SysCall.PrintChar
-        EmitByte(); if (NC) { return; }
-        
-        // JSR to dispatcher (will RTS back here)
-        EmitDispatchCall();
+        EmitSysCall();
     }
+    
+    // Library function names: the name, 0, its ID; an empty name ends the table
+    const byte[] systemFunctions = {
+        'p', 'r', 'i', 'n', 't', 'f', 0, BIOSInterface.SysCall.PrintString,
+        'm', 'i', 'l', 'l', 'i', 's', 0, BIOSInterface.SysCall.TimeMillis,
+        's', 'e', 'c', 'o', 'n', 'd', 's', 0, BIOSInterface.SysCall.TimeSeconds,
+        'p', 'u', 't', 'c', 'h', 'a', 'r', 0, BIOSInterface.SysCall.PrintChar,
+        'g', 'e', 't', 'c', 'h', 0, BIOSInterface.SysCall.SerialWaitForChar,
+        'k', 'b', 'h', 'i', 't', 0, BIOSInterface.SysCall.SerialIsAvailable,
+        'm', 'a', 'l', 'l', 'o', 'c', 0, BIOSInterface.SysCall.MemAllocate,
+        'f', 'r', 'e', 'e', 0, BIOSInterface.SysCall.MemFree,
+        0
+    };
+    const byte[] fileFunctions = {
+        'f', 'o', 'p', 'e', 'n', 0, FileFunction.FOpen,
+        'f', 'c', 'l', 'o', 's', 'e', 0, FileFunction.FClose,
+        'f', 'g', 'e', 't', 'c', 0, FileFunction.FGetC,
+        'f', 'p', 'u', 't', 'c', 0, FileFunction.FPutC,
+        'f', 'r', 'e', 'a', 'd', 0, FileFunction.FRead,
+        'f', 'w', 'r', 'i', 't', 'e', 0, FileFunction.FWrite,
+        0
+    };
     
     // Check if a function name corresponds to a system function
     // Input: ZP.STR = function name to check
     // Output: A = syscall number if system function
     //         C set if system function, clear if user function
+    // Munts: Y, IDY
     IsSystemFunction()
     {
-        // Check for "printf"
-        LDA #(sysprintf % 256)
+        LDA #(systemFunctions % 256)
         STA ZP.IDYL
-        LDA #(sysprintf / 256)
+        LDA #(systemFunctions / 256)
         STA ZP.IDYH
-        CompareStrings();  // Compare [STR] with [IDY]
-        if (C)
-        {
-            LDA # BIOSInterface.SysCall.PrintString
-            SEC
-            return;
-        }
-         
-        // Check for "millis"
-        LDA #(sysmillis % 256)
-        STA ZP.IDYL
-        LDA #(sysmillis / 256)
-        STA ZP.IDYH
-        CompareStrings();  // Compare [STR] with [IDY]
-        if (C)
-        {
-            LDA # BIOSInterface.SysCall.TimeMillis
-            SEC
-            return;
-        }    
-        
-        // Check for "seconds"
-        LDA #(sysseconds % 256)
-        STA ZP.IDYL
-        LDA #(sysseconds / 256)
-        STA ZP.IDYH
-        CompareStrings();  // Compare [STR] with [IDY]
-        if (C)
-        {
-            LDA # BIOSInterface.SysCall.TimeSeconds
-            SEC
-            return;
-        }   
-        
-        // Check for "putchar"
-        LDA #(sysputchar % 256)
-        STA ZP.IDYL
-        LDA #(sysputchar / 256)
-        STA ZP.IDYH
-        CompareStrings();  // Compare [STR] with [IDY]
-        if (C)
-        {
-            LDA # BIOSInterface.SysCall.PrintChar
-            SEC
-            return;
-        } 
-        
-        // Check for "getch"
-        LDA #(sysgetch % 256)
-        STA ZP.IDYL
-        LDA #(sysgetch / 256)
-        STA ZP.IDYH
-        CompareStrings();  // Compare [STR] with [IDY]
-        if (C)
-        {
-            LDA # BIOSInterface.SysCall.SerialWaitForChar
-            SEC
-            return;
-        } 
-        
-        // Check for "kbhit"
-        LDA #(syskbhit % 256)
-        STA ZP.IDYL
-        LDA #(syskbhit / 256)
-        STA ZP.IDYH
-        CompareStrings();  // Compare [STR] with [IDY]
-        if (C)
-        {
-            LDA # BIOSInterface.SysCall.SerialIsAvailable
-            SEC
-            return;
-        } 
-        
-        // Check for "malloc"
-        LDA #(sysmalloc % 256)
-        STA ZP.IDYL
-        LDA #(sysmalloc / 256)
-        STA ZP.IDYH
-        CompareStrings();  // Compare [STR] with [IDY]
-        if (C)
-        {
-            LDA # BIOSInterface.SysCall.MemAllocate
-            SEC
-            return;
-        } 
-        
-         // Check for "free"
-        LDA #(sysfree % 256)
-        STA ZP.IDYL
-        LDA #(sysfree / 256)
-        STA ZP.IDYH
-        CompareStrings();  // Compare [STR] with [IDY]
-        if (C)
-        {
-            LDA # BIOSInterface.SysCall.MemFree
-            SEC
-            return;
-        }  
-        
-        
-        // TODO: add more system functions here...
-        
-        CLC  // Not a system function
+        lookupName();
     }
-    
     
     // Check if a function name is a file function
     // Input: ZP.STR = function name to check
     // Output: A = FileFunction enum value if file function
     //         C set if file function, clear if not
+    // Munts: Y, IDY
     IsFileFunction()
     {
-        // Check for "fopen"
-        LDA #(sysfopen % 256)
+        LDA #(fileFunctions % 256)
         STA ZP.IDYL
-        LDA #(sysfopen / 256)
+        LDA #(fileFunctions / 256)
         STA ZP.IDYH
-        CompareStrings();  // Compare [STR] with [IDY]
-        if (C)
+        lookupName();
+    }
+    
+    // Look a name up in a table of names (see systemFunctions)
+    // Input: ZP.STR = name, ZP.IDY = table
+    // Output: C set and A = the name's ID if found, C clear if not
+    // Munts: Y, IDY
+    lookupName()
+    {
+        loop
         {
-            LDA #FileFunction.FOpen
-            SEC
-            return;
+            LDA [ZP.IDY]
+            if (Z) { CLC return; }   // end of the table
+            
+            LDY #0
+            loop
+            {
+                LDA [ZP.IDY], Y
+                CMP [ZP.STR], Y
+                if (NZ) { break; }
+                INY
+                CMP #0
+                if (Z)
+                {
+                    LDA [ZP.IDY], Y  // the ID
+                    SEC
+                    return;
+                }
+            }
+            // skip the rest of the name, its 0 and its ID
+            loop
+            {
+                LDA [ZP.IDY], Y
+                INY
+                CMP #0
+                if (Z) { break; }
+            }
+            INY
+            TYA
+            CLC
+            ADC ZP.IDYL
+            STA ZP.IDYL
+            if (C) { INC ZP.IDYH }
         }
-        
-        // Check for "fclose"
-        LDA #(sysfclose % 256)
-        STA ZP.IDYL
-        LDA #(sysfclose / 256)
-        STA ZP.IDYH
-        CompareStrings();
-        if (C)
-        {
-            LDA #FileFunction.FClose
-            SEC
-            return;
-        }
-        
-        // Check for "fgetc"
-        LDA #(sysfgetc % 256)
-        STA ZP.IDYL
-        LDA #(sysfgetc / 256)
-        STA ZP.IDYH
-        CompareStrings();
-        if (C)
-        {
-            LDA #FileFunction.FGetC
-            SEC
-            return;
-        }
-        
-        // Check for "fputc"
-        LDA #(sysfputc % 256)
-        STA ZP.IDYL
-        LDA #(sysfputc / 256)
-        STA ZP.IDYH
-        CompareStrings();
-        if (C)
-        {
-            LDA #FileFunction.FPutC
-            SEC
-            return;
-        }
-        
-        // Check for "fread"
-        LDA #(sysfread % 256)
-        STA ZP.IDYL
-        LDA #(sysfread / 256)
-        STA ZP.IDYH
-        CompareStrings();
-        if (C)
-        {
-            LDA #FileFunction.FRead
-            SEC
-            return;
-        }
-        
-        // Check for "fwrite"
-        LDA #(sysfwrite % 256)
-        STA ZP.IDYL
-        LDA #(sysfwrite / 256)
-        STA ZP.IDYH
-        CompareStrings();
-        if (C)
-        {
-            LDA #FileFunction.FWrite
-            SEC
-            return;
-        }
-        
-        CLC  // Not a file function
     }
     
     
+    
+    const byte[] emitLiteralRunRun1 = {
+        3,  // length
+        OpCode.INY,
+        OpCode.BRA,  // Emit: BRA loop
+        0xF2  // CPY(2) + BEQ(2) + LDX(2) + JSR(3) + INY(1) + LDA(2) + 2 more = 14
+    };
     
     // Emit runtime loop to print literal characters until % or \0
     // Input:  Y = current position in format string
@@ -305,16 +190,16 @@ unit Library
         
         // Emit: LDY #offset
         LDA # OpCode.LDY_IMM
-        EmitByte(); if (NC) { return; }
+        EmitByte();
         TYA  // Current offset into string
-        EmitByte(); if (NC) { return; }
+        EmitByte();
         
 // loopStart:
         // Emit: LDA [ZP.STR],Y
         LDA # OpCode.LDA_IND_Y
-        EmitByte(); if (NC) { return; }
+        EmitByte();
         LDA # ZP.STR
-        EmitByte(); if (NC) { return; }
+        EmitByte();
         
         // find the Y value for the end of this run
         loop
@@ -338,28 +223,23 @@ unit Library
         
         // Emit: CMP #end_offset
         LDA # OpCode.CPY_IMM
-        EmitByte(); if (NC) { return; }
+        EmitByte();
         TYA  // End offset
-        EmitByte(); if (NC) { return; }
+        EmitByte();
         
         // Emit: BEQ done
         LDA # OpCode.BEQ
-        EmitByte(); if (NC) { return; }
+        EmitByte();
         LDA # 8  // Skip next 8 bytes
-        EmitByte(); if (NC) { return; }
+        EmitByte();
         
         // Generate: Call Print.Char() (expects character in A)
         EmitPrintChar(); if (NC) { return; }
         
         // Emit: INY
-        LDA # OpCode.INY
-        EmitByte(); if (NC) { return; }
-        
-        // Emit: BRA loop
-        LDA # OpCode.BRA
-        EmitByte(); if (NC) { return; }
-        LDA # 0xF2  // CPY(2) + BEQ(2) + LDX(2) + JSR(3) + INY(1) + LDA(2) + 2 more = 14
-        EmitByte(); if (NC) { return; }
+        LDA #(emitLiteralRunRun1 % 256)
+        LDX #(emitLiteralRunRun1 / 256)
+        Gen6502.EmitRun();
         
         // done:
         SEC
@@ -369,12 +249,7 @@ unit Library
     {
         // Get first argument node (skip identifier, get its sibling)
         LDY #AST.iChild
-        LDA [ZP.IDX], Y
-        TAX
-        INY
-        LDA [ZP.IDX], Y
-        STA ZP.IDXH
-        STX ZP.IDXL
+        AST.FollowIDX();
         
         LDY #AST.iNext
         LDA [ZP.IDX], Y
@@ -432,87 +307,100 @@ unit Library
         // Push character back as return value (already in NEXT0, rest is zero)
         VCode.PushNEXT();
     }
+    const byte[] GetChCallRun1 = {
+        8,  // length
+        OpCode.STA_ZP,
+        ZP.NEXT0,  // GetChCall()
+        OpCode.STZ_ZP,
+        ZP.NEXT1,
+        OpCode.STZ_ZP,
+        ZP.NEXT2,
+        OpCode.STZ_ZP,
+        ZP.NEXT3
+    };
+    
     GetChCall()
     {
         // TODO: VOp - GetChCall()
     
-        LDA #OpCode.LDX_IMM
-        EmitByte(); if (NC) { return; }
-        LDA #BIOSInterface.SysCall.SerialWaitForChar
-        EmitByte(); if (NC) { return; }
+        LDA # BIOSInterface.SysCall.SerialWaitForChar
+        EmitSysCall();
         
-        EmitDispatchCall(); if (NC) { return; }
-        
-        LDA #OpCode.STA_ZP
-        EmitByte(); if (NC) { return; }
-        LDA # ZP.NEXT0 // GetChCall()
-        EmitByte(); if (NC) { return; }
-        
-        LDA #OpCode.STZ_ZP
-        EmitByte(); if (NC) { return; }
-        LDA # ZP.NEXT1
-        EmitByte(); if (NC) { return; }
-        
-        LDA #OpCode.STZ_ZP
-        EmitByte(); if (NC) { return; }
-        LDA # ZP.NEXT2
-        EmitByte(); if (NC) { return; }
-        
-        LDA #OpCode.STZ_ZP
-        EmitByte(); if (NC) { return; }
-        LDA # ZP.NEXT3
-        EmitByte(); if (NC) { return; }
+        LDA #(GetChCallRun1 % 256)
+        LDX #(GetChCallRun1 / 256)
+        Gen6502.EmitRun();
         
         // replace the slot reserved for "return"
         VCode.Discard();  if (NC) { return; }
         VCode.PushNEXT();
     }
+    const byte[] KbHitCallRun1 = {
+        12,  // length
+        OpCode.LDA_IMM,
+        0,
+        OpCode.ADC_IMM,
+        0,
+        OpCode.STA_ZP,
+        ZP.NEXT0,  // KbHitCall()
+        OpCode.STZ_ZP,
+        ZP.NEXT1,
+        OpCode.STZ_ZP,
+        ZP.NEXT2,
+        OpCode.STZ_ZP,
+        ZP.NEXT3
+    };
+    
     KbHitCall()
     {
         // TODO: VOp - KbHitCall()
         
-        LDA #OpCode.LDX_IMM
-        EmitByte(); if (NC) { return; }
-        LDA #BIOSInterface.SysCall.SerialIsAvailable
-        EmitByte(); if (NC) { return; }
+        LDA # BIOSInterface.SysCall.SerialIsAvailable
+        EmitSysCall();
         
-        EmitDispatchCall(); if (NC) { return; }
-        
-        LDA #OpCode.LDA_IMM
-        EmitByte(); if (NC) { return; }
-        LDA # 0
-        EmitByte(); if (NC) { return; }
-        
-        LDA #OpCode.ADC_IMM
-        EmitByte(); if (NC) { return; }
-        LDA # 0
-        EmitByte(); if (NC) { return; }
-        
-        LDA #OpCode.STA_ZP
-        EmitByte(); if (NC) { return; }
-        LDA # ZP.NEXT0 // KbHitCall()
-        EmitByte(); if (NC) { return; }
-        
-        LDA #OpCode.STZ_ZP
-        EmitByte(); if (NC) { return; }
-        LDA # ZP.NEXT1
-        EmitByte(); if (NC) { return; }
-        
-        LDA #OpCode.STZ_ZP
-        EmitByte(); if (NC) { return; }
-        LDA # ZP.NEXT2
-        EmitByte(); if (NC) { return; }
-        
-        LDA #OpCode.STZ_ZP
-        EmitByte(); if (NC) { return; }
-        LDA # ZP.NEXT3
-        EmitByte(); if (NC) { return; }
+        LDA #(KbHitCallRun1 % 256)
+        LDX #(KbHitCallRun1 / 256)
+        Gen6502.EmitRun();
         
         // replace the slot reserved for "return"
         VCode.Discard();  if (NC) { return; }
         VCode.PushNEXT();
     }
     
+    
+    const byte[] AllocCallRun1 = {
+        8,  // length
+        OpCode.LDA_ZP,
+        ZP.NEXT0,  // AllocCall()
+        OpCode.STA_ZP,
+        ZP.ACCL,
+        OpCode.LDA_ZP,
+        ZP.NEXT1,
+        OpCode.STA_ZP,
+        ZP.ACCH
+    };
+    const byte[] AllocCallRun2 = {
+        20,  // length
+        OpCode.BCC,
+        10,  // Skip ahead to null return
+        OpCode.LDA_ZP,  // Success: Move result from ZP.IDX to ZP.NEXT // Result is 16-bit pointer, extend to 32-bit
+        ZP.IDXL,
+        OpCode.STA_ZP,
+        ZP.NEXT0,  // AllocCall()
+        OpCode.LDA_ZP,
+        ZP.IDXH,
+        OpCode.STA_ZP,
+        ZP.NEXT1,
+        OpCode.BRA,  // BRA skip_null (skip the null return)
+        4,  // Skip null assignment
+        OpCode.STZ_ZP,  // Failed: Return NULL (0x0000)
+        ZP.NEXT0,  // AllocCall()
+        OpCode.STZ_ZP,
+        ZP.NEXT1,
+        OpCode.STZ_ZP,
+        ZP.NEXT2,
+        OpCode.STZ_ZP,
+        ZP.NEXT3
+    };
     
     // Generate code for malloc() call
     // Stack in: size (32-bit, but only low 16 bits used)
@@ -528,97 +416,44 @@ unit Library
         
         // Move low 16 bits to ZP.ACC for BIOS call
         // malloc takes size_t which is 16-bit on 6502
-        LDA # OpCode.LDA_ZP
-        EmitByte(); if (NC) { return; }
-        LDA # ZP.NEXT0 // AllocCall()
-        EmitByte(); if (NC) { return; }
-        
-        LDA # OpCode.STA_ZP
-        EmitByte(); if (NC) { return; }
-        LDA # ZP.ACCL
-        EmitByte(); if (NC) { return; }
-        
-        LDA # OpCode.LDA_ZP
-        EmitByte(); if (NC) { return; }
-        LDA # ZP.NEXT1
-        EmitByte(); if (NC) { return; }
-        
-        LDA # OpCode.STA_ZP
-        EmitByte(); if (NC) { return; }
-        LDA # ZP.ACCH
-        EmitByte(); if (NC) { return; }
+        LDA #(AllocCallRun1 % 256)
+        LDX #(AllocCallRun1 / 256)
+        Gen6502.EmitRun();
         
         // LDX #SysCall.MemAllocate
-        LDA # OpCode.LDX_IMM
-        EmitByte(); if (NC) { return; }
         LDA # BIOSInterface.SysCall.MemAllocate
-        EmitByte(); if (NC) { return; }
-        
-        // JSR [ZP.BIOSDISPATCH]
-        EmitDispatchCall();
+        EmitSysCall();
         if (NC) { return; }
         
         // Check success and handle result
         // BCC failed (jump to return null)
-        LDA # OpCode.BCC
-        EmitByte(); if (NC) { return; }
-        LDA # 10  // Skip ahead to null return
-        EmitByte(); if (NC) { return; }
-        
-        // Success: Move result from ZP.IDX to ZP.NEXT
-        // Result is 16-bit pointer, extend to 32-bit
-        LDA # OpCode.LDA_ZP
-        EmitByte(); if (NC) { return; }
-        LDA # ZP.IDXL
-        EmitByte(); if (NC) { return; }
-        
-        LDA # OpCode.STA_ZP
-        EmitByte(); if (NC) { return; }
-        LDA # ZP.NEXT0 // AllocCall()
-        EmitByte(); if (NC) { return; }
-        
-        LDA # OpCode.LDA_ZP
-        EmitByte(); if (NC) { return; }
-        LDA # ZP.IDXH
-        EmitByte(); if (NC) { return; }
-        
-        LDA # OpCode.STA_ZP
-        EmitByte(); if (NC) { return; }
-        LDA # ZP.NEXT1
-        EmitByte(); if (NC) { return; }
-        
-        // BRA skip_null (skip the null return)
-        LDA # OpCode.BRA
-        EmitByte(); if (NC) { return; }
-        LDA # 4  // Skip null assignment
-        EmitByte(); if (NC) { return; }
-        
-        // Failed: Return NULL (0x0000)
-        LDA # OpCode.STZ_ZP
-        EmitByte(); if (NC) { return; }
-        LDA # ZP.NEXT0 // AllocCall()
-        EmitByte(); if (NC) { return; }
-        
-        LDA # OpCode.STZ_ZP
-        EmitByte(); if (NC) { return; }
-        LDA # ZP.NEXT1
-        EmitByte(); if (NC) { return; }
-        
-        LDA # OpCode.STZ_ZP
-        EmitByte(); if (NC) { return; }
-        LDA # ZP.NEXT2
-        EmitByte(); if (NC) { return; }
-        
-        LDA # OpCode.STZ_ZP
-        EmitByte(); if (NC) { return; }
-        LDA # ZP.NEXT3
-        EmitByte(); if (NC) { return; }
+        LDA #(AllocCallRun2 % 256)
+        LDX #(AllocCallRun2 / 256)
+        Gen6502.EmitRun();
         
         // replace the slot reserved for "return"
         VCode.Discard(); if (NC) { return; }
         // Push result back on stack
         VCode.PushNEXT();
     }
+    
+    const byte[] FreeCallRun1 = {
+        14,  // length
+        OpCode.LDA_ZP,
+        ZP.NEXT0,  // FreeCall()
+        OpCode.ORA_ZP,
+        ZP.NEXT1,
+        OpCode.BEQ,  // BEQ skip_free (if NULL, skip the free call)
+        13,  // Skip the free call
+        OpCode.LDA_ZP,  // Move pointer to ZP.IDX for BIOS call
+        ZP.NEXT0,  // FreeCall()
+        OpCode.STA_ZP,
+        ZP.IDXL,
+        OpCode.LDA_ZP,
+        ZP.NEXT1,
+        OpCode.STA_ZP,
+        ZP.IDXH
+    };
     
     // Generate code for free() call
     // Stack in: pointer (32-bit, but only low 16 bits used)
@@ -634,51 +469,13 @@ unit Library
         
         // Check for NULL pointer (free(NULL) is a no-op in C)
         // LDA ZP.NEXT0 | ORA ZP.NEXT1
-        LDA # OpCode.LDA_ZP
-        EmitByte(); if (NC) { return; }
-        LDA # ZP.NEXT0 // FreeCall()
-        EmitByte(); if (NC) { return; }
-        
-        LDA # OpCode.ORA_ZP
-        EmitByte(); if (NC) { return; }
-        LDA # ZP.NEXT1
-        EmitByte(); if (NC) { return; }
-        
-        // BEQ skip_free (if NULL, skip the free call)
-        LDA # OpCode.BEQ
-        EmitByte(); if (NC) { return; }
-        LDA # 13  // Skip the free call
-        EmitByte(); if (NC) { return; }
-        
-        // Move pointer to ZP.IDX for BIOS call
-        LDA # OpCode.LDA_ZP
-        EmitByte(); if (NC) { return; }
-        LDA # ZP.NEXT0 // FreeCall()
-        EmitByte(); if (NC) { return; }
-        
-        LDA # OpCode.STA_ZP
-        EmitByte(); if (NC) { return; }
-        LDA # ZP.IDXL
-        EmitByte(); if (NC) { return; }
-        
-        LDA # OpCode.LDA_ZP
-        EmitByte(); if (NC) { return; }
-        LDA # ZP.NEXT1
-        EmitByte(); if (NC) { return; }
-        
-        LDA # OpCode.STA_ZP
-        EmitByte(); if (NC) { return; }
-        LDA # ZP.IDXH
-        EmitByte(); if (NC) { return; }
+        LDA #(FreeCallRun1 % 256)
+        LDX #(FreeCallRun1 / 256)
+        Gen6502.EmitRun();
         
         // LDX #SysCall.MemFree
-        LDA # OpCode.LDX_IMM
-        EmitByte(); if (NC) { return; }
         LDA # BIOSInterface.SysCall.MemFree
-        EmitByte(); if (NC) { return; }
-        
-        // JSR [ZP.BIOSDISPATCH]
-        EmitDispatchCall();
+        EmitSysCall();
         if (NC) { return; }
         
 // skip_free:
@@ -692,12 +489,8 @@ unit Library
     
     MillisCall()
     {
-        LDA # OpCode.LDX_IMM
-        EmitByte(); if (NC) { return; }
         LDA # BIOSInterface.SysCall.TimeMillis
-        EmitByte(); if (NC) { return; }
-        
-        EmitDispatchCall(); if (NC) { return; }
+        EmitSysCall();
         
         // replace the slot reserved for "return"
         VCode.Discard(); if (NC) { return; }
@@ -706,12 +499,8 @@ unit Library
     
     SecondsCall()
     {
-        LDA # OpCode.LDX_IMM
-        EmitByte(); if (NC) { return; }
         LDA # BIOSInterface.SysCall.TimeSeconds
-        EmitByte(); if (NC) { return; }
-        
-        EmitDispatchCall(); if (NC) { return; }
+        EmitSysCall();
         
         // replace the slot reserved for "return"
         VCode.Discard(); if (NC) { return; }
@@ -790,88 +579,72 @@ unit Library
         PopTOP(); if (NC) { return; }
         
         LDA # OpCode.LDA_ZP
-        EmitByte(); if (NC) { return; }
+        EmitByte();
         LDA # ZP.TOP3
-        EmitByte(); if (NC) { return; }
+        EmitByte();
         
         LDA libPadding
         CMP #8
         if (NC) // < 8
         {
             LDA # OpCode.BEQ // -> TOP3 == 0
-            EmitByte(); if (NC) { return; }
+            EmitByte();
             LDA # 5
-            EmitByte(); if (NC) { return; }
+            EmitByte();
         }
         // Call Print.Hex
-        LDA # OpCode.LDX_IMM
-        EmitByte(); if (NC) { return; }
         LDA # BIOSInterface.SysCall.PrintHex
-        EmitByte(); if (NC) { return; }
-        
-        EmitDispatchCall(); if (NC) { return; }
+        EmitSysCall();
 // TOP3 == 0: 
         
         LDA # OpCode.LDA_ZP
-        EmitByte(); if (NC) { return; }
+        EmitByte();
         LDA # ZP.TOP2
-        EmitByte(); if (NC) { return; }
+        EmitByte();
         
         LDA libPadding
         CMP #6
         if (NC) // < 6
         {
             LDA # OpCode.BEQ // -> TOP2 == 0
-            EmitByte(); if (NC) { return; }
+            EmitByte();
             LDA # 5
-            EmitByte(); if (NC) { return; }
+            EmitByte();
         }
         // Call Print.Hex
-        LDA # OpCode.LDX_IMM
-        EmitByte(); if (NC) { return; }
         LDA # BIOSInterface.SysCall.PrintHex
-        EmitByte(); if (NC) { return; }
-        
-        EmitDispatchCall(); if (NC) { return; }
+        EmitSysCall();
 // TOP2 == 0:      
       
         LDA # OpCode.LDA_ZP
-        EmitByte(); if (NC) { return; }
+        EmitByte();
         LDA # ZP.TOP1
-        EmitByte(); if (NC) { return; }
+        EmitByte();
         
         LDA libPadding
         CMP #4
         if (NC) // < 4
         {
             LDA # OpCode.BEQ // -> TOP1 == 0
-            EmitByte(); if (NC) { return; }
+            EmitByte();
             LDA # 5
-            EmitByte(); if (NC) { return; }
+            EmitByte();
         }
 
         // Call Print.Hex
-        LDA # OpCode.LDX_IMM
-        EmitByte(); if (NC) { return; }
         LDA # BIOSInterface.SysCall.PrintHex
-        EmitByte(); if (NC) { return; }
-        
-        EmitDispatchCall(); if (NC) { return; }
+        EmitSysCall();
 // TOP1 == 0:
 
                     
         LDA # OpCode.LDA_ZP
-        EmitByte(); if (NC) { return; }
+        EmitByte();
         LDA # ZP.TOP0 // emitHexFormatter()
-        EmitByte(); if (NC) { return; }
+        EmitByte();
         
         // Call Print.Hex
-        LDA # OpCode.LDX_IMM
-        EmitByte(); if (NC) { return; }
         LDA # BIOSInterface.SysCall.PrintHex
-        EmitByte(); if (NC) { return; }
-        
-        EmitDispatchCall(); if (NC) { return; }
+        EmitSysCall();
         
         // Move to next argument
         LDY #AST.iNext
@@ -913,12 +686,8 @@ unit Library
         PopTOP(); if (NC) { return; }
         
         // Call Long.Print
-        LDA # OpCode.LDX_IMM
-        EmitByte(); if (NC) { return; }
         LDA # BIOSInterface.SysCall.LongPrint
-        EmitByte(); if (NC) { return; }
-        
-        EmitDispatchCall(); if (NC) { return; }
+        EmitSysCall();
         
         // Move to next argument
         LDY #AST.iNext
@@ -936,6 +705,33 @@ unit Library
     
     
     
+    
+    const byte[] emitStringFormatterRun1 = {
+        14,  // length
+        OpCode.LDA_ZP,
+        ZP.STRL,
+        OpCode.PHA,
+        OpCode.LDA_ZP,  // Generate: LDA ZP.STRH PHA
+        ZP.STRH,
+        OpCode.PHA,
+        OpCode.LDA_ZP,  // TODO: VCode.NEXTtoSTR() // Generate: LDA NEXT0
+        ZP.NEXT0,  // emitStringFormatter()
+        OpCode.STA_ZP,  // Generate: STA STRL
+        ZP.STRL,
+        OpCode.LDA_ZP,  // Generate: LDA NEXT1
+        ZP.NEXT1,
+        OpCode.STA_ZP,  // Generate: STA STRH
+        ZP.STRH
+    };
+    const byte[] emitStringFormatterRun2 = {
+        6,  // length
+        OpCode.PLA,
+        OpCode.STA_ZP,
+        ZP.STRH,
+        OpCode.PLA,  // Generate: PLA STA ZP.STRL
+        OpCode.STA_ZP,
+        ZP.STRL
+    };
     
     // Generate code to print string argument (char* pointer)
     // Uses current argument node in libArgL/H
@@ -968,70 +764,18 @@ unit Library
         // Generate call to a runtime string print function
         
         // Generate: LDA ZP.STRL PHA
-        LDA #OpCode.LDA_ZP
-        EmitByte();if (NC) { return;}
-        LDA #ZP.STRL
-        EmitByte();if (NC) { return;}
-        LDA #OpCode.PHA
-        EmitByte();if (NC) { return;}
-        
-        // Generate: LDA ZP.STRH PHA
-        LDA #OpCode.LDA_ZP
-        EmitByte();if (NC) { return;}
-        LDA #ZP.STRH
-        EmitByte();if (NC) { return;}
-        LDA #OpCode.PHA
-        EmitByte();if (NC) { return;}
-        
-        // TODO: VCode.NEXTtoSTR()
-        
-        // Generate: LDA NEXT0
-        LDA #OpCode.LDA_ZP
-        EmitByte(); if (NC) { return; }
-        LDA # ZP.NEXT0 // emitStringFormatter()
-        EmitByte(); if (NC) { return; }
-        
-        // Generate: STA STRL
-        LDA #OpCode.STA_ZP
-        EmitByte(); if (NC) { return; }
-        LDA # ZP.STRL
-        EmitByte(); if (NC) { return; }
-        
-        // Generate: LDA NEXT1  
-        LDA #OpCode.LDA_ZP
-        EmitByte(); if (NC) { return; }
-        LDA #ZP.NEXT1
-        EmitByte(); if (NC) { return; }
-    
-        // Generate: STA STRH
-        LDA #OpCode.STA_ZP
-        EmitByte(); if (NC) { return; }
-        LDA #ZP.STRH
-        EmitByte(); if (NC) { return; }
+        LDA #(emitStringFormatterRun1 % 256)
+        LDX #(emitStringFormatterRun1 / 256)
+        Gen6502.EmitRun();
         
         // Generate: Call Print.String()
-        LDA #OpCode.LDX_IMM
-        EmitByte(); if (NC) { return; }
-        LDA #BIOSInterface.SysCall.PrintString
-        EmitByte(); if (NC) { return; }
-        
-        EmitDispatchCall(); if (NC) { return; }
+        LDA # BIOSInterface.SysCall.PrintString
+        EmitSysCall();
         
         // Generate: PLA STA ZP.STRH
-        LDA #OpCode.PLA
-        EmitByte();if(NC) { return;}
-        LDA #OpCode.STA_ZP
-        EmitByte();if (NC) { return;}
-        LDA #ZP.STRH
-        EmitByte();if (NC) { return;}
-        
-        // Generate: PLA STA ZP.STRL
-        LDA #OpCode.PLA
-        EmitByte();if (NC) { return;}
-        LDA #OpCode.STA_ZP
-        EmitByte();if (NC) { return;}
-        LDA #ZP.STRL
-        EmitByte();if (NC) { return;}
+        LDA #(emitStringFormatterRun2 % 256)
+        LDX #(emitStringFormatterRun2 / 256)
+        Gen6502.EmitRun();
     
         // Move to next argument
         LDY #AST.iNext
@@ -1044,6 +788,13 @@ unit Library
         SEC
     }
     
+    const byte[] PrintfCallRun1 = {
+        3,  // length
+        OpCode.STA_ZP,
+        ZP.STRL,
+        OpCode.LDA_IMM  // Generate: LDA #high(string)
+    };
+    
     // Generate code for a printf system call
     // Input: IDX = CallExpr node for printf
     // Output: C set on success, clear on failure
@@ -1054,21 +805,11 @@ unit Library
         {
             // first child is identifier (which we already know is "printf")
             LDY #AST.iChild
-            LDA [ZP.IDX], Y
-            TAX
-            INY
-            LDA [ZP.IDX], Y
-            STA ZP.IDXH
-            STX ZP.IDXL
+            AST.FollowIDX();
             
             // Move to first argument (sibling of identifier)
             LDY #AST.iNext
-            LDA [ZP.IDX], Y
-            TAX
-            INY
-            LDA [ZP.IDX], Y
-            STA ZP.IDXH
-            STX ZP.IDXL
+            AST.FollowIDX();
             
             // Should be a StringLit node
             LDY #AST.iNodeType
@@ -1093,27 +834,22 @@ unit Library
             
             // Generate: LDA #low(string)
             LDA # OpCode.LDA_IMM
-            EmitByte(); if (NC) { break;}
+            EmitByte();
             LDA ZP.ACCL
-            EmitByte();if (NC) { break;}
+            EmitByte();
             
             // Generate: STA ZP.STRL
-            LDA #OpCode.STA_ZP
-            EmitByte();if (NC) { break;}
-            LDA #ZP.STRL
-            EmitByte();if (NC) { break;}
-            
-            // Generate: LDA #high(string)
-            LDA #OpCode.LDA_IMM
-            EmitByte();if (NC) { break;}
+            LDA #(PrintfCallRun1 % 256)
+            LDX #(PrintfCallRun1 / 256)
+            Gen6502.EmitRun();
             LDA ZP.ACCH
-            EmitByte();if (NC) { break;}
+            EmitByte();
             
             // Generate: STA ZP.STRH
             LDA # OpCode.STA_ZP
-            EmitByte();if (NC) { break;}
+            EmitByte();
             LDA # ZP.STRH
-            EmitByte();if (NC) { break;}
+            EmitByte();
             
             // Get pointer to actual string data in heap
             LDY #AST.iData
@@ -1262,6 +998,18 @@ unit Library
         } // single exit
     }
     
+    const byte[] FOpenCallRun1 = {
+        8,  // length
+        OpCode.LDA_ZP,
+        ZP.TOP0,  // FOpenCall()
+        OpCode.STA_ZP,
+        ZP.STRL,
+        OpCode.LDA_ZP,
+        ZP.TOP1,
+        OpCode.STA_ZP,
+        ZP.STRH
+    };
+    
     FOpenCall()
     {
         // FILE* fopen(char* filename, char* mode)
@@ -1278,33 +1026,13 @@ unit Library
         VCode.PopTOP();  if (NC) { return; } // filename
         if (NC) { return; }
         
-        LDA # OpCode.LDA_ZP
-        EmitByte(); if (NC) { return; }
-        LDA # ZP.TOP0 // FOpenCall()
-        EmitByte(); if (NC) { return; }
-        
-        LDA # OpCode.STA_ZP
-        EmitByte(); if (NC) { return; }
-        LDA # ZP.STRL
-        EmitByte(); if (NC) { return; }
-        
-        LDA # OpCode.LDA_ZP
-        EmitByte(); if (NC) { return; }
-        LDA # ZP.TOP1
-        EmitByte(); if (NC) { return; }
-        
-        LDA # OpCode.STA_ZP
-        EmitByte(); if (NC) { return; }
-        LDA # ZP.STRH
-        EmitByte(); if (NC) { return; }
+        LDA #(FOpenCallRun1 % 256)
+        LDX #(FOpenCallRun1 / 256)
+        Gen6502.EmitRun();
         
         // LDX #SysCall.FOpen
-        LDA # OpCode.LDX_IMM
-        EmitByte(); if (NC) { return; }
         LDA # SysCall.FOpen
-        EmitByte(); if (NC) { return; }
-        
-        EmitDispatchCall();
+        EmitSysCall();
         if (NC) { return; }
         
         // replace the slot reserved for "return"
@@ -1325,12 +1053,8 @@ unit Library
         VCode.PopNEXT(); if (NC) { return; }
         
         // LDX #SysCall.FGetC
-        LDA #OpCode.LDX_IMM
-        EmitByte(); if (NC) { return; }
-        LDA #SysCall.FGetC
-        EmitByte(); if (NC) { return; }
-        
-        EmitDispatchCall();
+        LDA # SysCall.FGetC
+        EmitSysCall();
         if (NC) { return; }
         
         // replace the slot reserved for "return"
@@ -1338,6 +1062,14 @@ unit Library
         // Result is in TOP, push it
         VCode.PushTOP();
     }
+    
+    const byte[] FPutCCallRun1 = {
+        4,  // length
+        OpCode.LDA_ZP,
+        ZP.TOP0,  // FPutCCall()
+        OpCode.STA_ZP,
+        ZP.ACCL
+    };
     
     FPutCCall()
     {
@@ -1351,22 +1083,13 @@ unit Library
         
         VCode.PopNEXT(); if (NC) { return; } // FILE*
         VCode.PopTOP();  if (NC) { return; } // char
-        LDA #OpCode.LDA_ZP
-        EmitByte(); if (NC) { return; }
-        LDA # ZP.TOP0 // FPutCCall()
-        EmitByte(); if (NC) { return; }
-        LDA #OpCode.STA_ZP
-        EmitByte(); if (NC) { return; }
-        LDA # ZP.ACCL
-        EmitByte(); if (NC) { return; }
+        LDA #(FPutCCallRun1 % 256)
+        LDX #(FPutCCallRun1 / 256)
+        Gen6502.EmitRun();
         
         // LDX #SysCall.FPutC
-        LDA #OpCode.LDX_IMM
-        EmitByte(); if (NC) { return; }
-        LDA #SysCall.FPutC
-        EmitByte(); if (NC) { return; }
-        
-        EmitDispatchCall();
+        LDA # SysCall.FPutC
+        EmitSysCall();
         if (NC) { return; }
         
         // replace the slot reserved for "return"
@@ -1374,6 +1097,40 @@ unit Library
         // Result is in TOP, push it
         VCode.PushTOP();
     }
+    
+    const byte[] FReadCallRun1 = {
+        8,  // length
+        OpCode.LDA_ZP,
+        ZP.TOP0,  // FReadCall()
+        OpCode.STA_ZP,
+        ZP.ACCL,
+        OpCode.LDA_ZP,
+        ZP.TOP1,
+        OpCode.STA_ZP,
+        ZP.ACCH
+    };
+    const byte[] FReadCallRun2 = {
+        8,  // length
+        OpCode.LDA_ZP,
+        ZP.TOP0,  // FReadCall()
+        OpCode.STA_ZP,
+        ZP.IDYL,
+        OpCode.LDA_ZP,
+        ZP.TOP1,
+        OpCode.STA_ZP,
+        ZP.IDYH
+    };
+    const byte[] FReadCallRun3 = {
+        8,  // length
+        OpCode.LDA_ZP,
+        ZP.TOP0,  // FReadCall()
+        OpCode.STA_ZP,
+        ZP.IDXL,
+        OpCode.LDA_ZP,
+        ZP.TOP1,
+        OpCode.STA_ZP,
+        ZP.IDXH
+    };
     
     FReadCall()
     {
@@ -1395,69 +1152,26 @@ unit Library
         
         // number of elements -> ACC
         VCode.PopTOP(); if (NC) { return; }
-        LDA #OpCode.LDA_ZP
-        EmitByte(); if (NC) { return; }
-        LDA # ZP.TOP0 // FReadCall()
-        EmitByte(); if (NC) { return; }
-        LDA #OpCode.STA_ZP
-        EmitByte(); if (NC) { return; }
-        LDA # ZP.ACCL
-        EmitByte(); if (NC) { return; }
-        LDA #OpCode.LDA_ZP
-        EmitByte(); if (NC) { return; }
-        LDA # ZP.TOP1
-        EmitByte(); if (NC) { return; }
-        LDA #OpCode.STA_ZP
-        EmitByte(); if (NC) { return; }
-        LDA # ZP.ACCH
-        EmitByte(); if (NC) { return; }
+        LDA #(FReadCallRun1 % 256)
+        LDX #(FReadCallRun1 / 256)
+        Gen6502.EmitRun();
         
         // size of each element -> IDY
         VCode.PopTOP(); if (NC) { return; }
-        LDA #OpCode.LDA_ZP
-        EmitByte(); if (NC) { return; }
-        LDA # ZP.TOP0 // FReadCall()
-        EmitByte(); if (NC) { return; }
-        LDA #OpCode.STA_ZP
-        EmitByte(); if (NC) { return; }
-        LDA # ZP.IDYL
-        EmitByte(); if (NC) { return; }
-        LDA #OpCode.LDA_ZP
-        EmitByte(); if (NC) { return; }
-        LDA # ZP.TOP1
-        EmitByte(); if (NC) { return; }
-        LDA #OpCode.STA_ZP
-        EmitByte(); if (NC) { return; }
-        LDA # ZP.IDYH
-        EmitByte(); if (NC) { return; }
+        LDA #(FReadCallRun2 % 256)
+        LDX #(FReadCallRun2 / 256)
+        Gen6502.EmitRun();
              
         // buffer -> IDX
         VCode.PopTOP(); if (NC) { return; }
-        LDA #OpCode.LDA_ZP
-        EmitByte(); if (NC) { return; }
-        LDA # ZP.TOP0 // FReadCall()
-        EmitByte(); if (NC) { return; }
-        LDA #OpCode.STA_ZP
-        EmitByte(); if (NC) { return; }
-        LDA # ZP.IDXL
-        EmitByte(); if (NC) { return; }
-        LDA #OpCode.LDA_ZP
-        EmitByte(); if (NC) { return; }
-        LDA # ZP.TOP1
-        EmitByte(); if (NC) { return; }
-        LDA #OpCode.STA_ZP
-        EmitByte(); if (NC) { return; }
-        LDA # ZP.IDXH
-        EmitByte(); if (NC) { return; }
+        LDA #(FReadCallRun3 % 256)
+        LDX #(FReadCallRun3 / 256)
+        Gen6502.EmitRun();
         
                 
         // LDX #SysCall.FRead
-        LDA #OpCode.LDX_IMM
-        EmitByte(); if (NC) { return; }
         LDA # SysCall.FRead
-        EmitByte(); if (NC) { return; }
-        
-        EmitDispatchCall();
+        EmitSysCall();
         if (NC) { return; }
         
         // replace the slot reserved for "return"
@@ -1486,69 +1200,26 @@ unit Library
         
         // number of elements -> ACC
         VCode.PopTOP(); if (NC) { return; }
-        LDA #OpCode.LDA_ZP
-        EmitByte(); if (NC) { return; }
-        LDA # ZP.TOP0 // FWriteCall()
-        EmitByte(); if (NC) { return; }
-        LDA #OpCode.STA_ZP
-        EmitByte(); if (NC) { return; }
-        LDA # ZP.ACCL
-        EmitByte(); if (NC) { return; }
-        LDA #OpCode.LDA_ZP
-        EmitByte(); if (NC) { return; }
-        LDA # ZP.TOP1
-        EmitByte(); if (NC) { return; }
-        LDA #OpCode.STA_ZP
-        EmitByte(); if (NC) { return; }
-        LDA # ZP.ACCH
-        EmitByte(); if (NC) { return; }
+        LDA #(FReadCallRun1 % 256)
+        LDX #(FReadCallRun1 / 256)
+        Gen6502.EmitRun();
         
         // size of each element -> IDY
         VCode.PopTOP(); if (NC) { return; }
-        LDA #OpCode.LDA_ZP
-        EmitByte(); if (NC) { return; }
-        LDA # ZP.TOP0 // FWriteCall()
-        EmitByte(); if (NC) { return; }
-        LDA #OpCode.STA_ZP
-        EmitByte(); if (NC) { return; }
-        LDA # ZP.IDYL
-        EmitByte(); if (NC) { return; }
-        LDA #OpCode.LDA_ZP
-        EmitByte(); if (NC) { return; }
-        LDA # ZP.TOP1
-        EmitByte(); if (NC) { return; }
-        LDA #OpCode.STA_ZP
-        EmitByte(); if (NC) { return; }
-        LDA # ZP.IDYH
-        EmitByte(); if (NC) { return; }
+        LDA #(FReadCallRun2 % 256)
+        LDX #(FReadCallRun2 / 256)
+        Gen6502.EmitRun();
              
         // buffer -> IDX
         VCode.PopTOP(); if (NC) { return; }
-        LDA #OpCode.LDA_ZP
-        EmitByte(); if (NC) { return; }
-        LDA # ZP.TOP0 // FWriteCall()
-        EmitByte(); if (NC) { return; }
-        LDA #OpCode.STA_ZP
-        EmitByte(); if (NC) { return; }
-        LDA # ZP.IDXL
-        EmitByte(); if (NC) { return; }
-        LDA #OpCode.LDA_ZP
-        EmitByte(); if (NC) { return; }
-        LDA # ZP.TOP1
-        EmitByte(); if (NC) { return; }
-        LDA #OpCode.STA_ZP
-        EmitByte(); if (NC) { return; }
-        LDA # ZP.IDXH
-        EmitByte(); if (NC) { return; }
+        LDA #(FReadCallRun3 % 256)
+        LDX #(FReadCallRun3 / 256)
+        Gen6502.EmitRun();
         
                 
         // LDX #SysCall.FWrite
-        LDA #OpCode.LDX_IMM
-        EmitByte(); if (NC) { return; }
         LDA # SysCall.FWrite
-        EmitByte(); if (NC) { return; }
-        
-        EmitDispatchCall();
+        EmitSysCall();
         if (NC) { return; }
         
         // replace the slot reserved for "return"
@@ -1569,12 +1240,8 @@ unit Library
         VCode.PopNEXT(); if (NC) { return; }
         
         // LDX #SysCall.FClose
-        LDA #OpCode.LDX_IMM
-        EmitByte(); if (NC) { return; }
-        LDA #SysCall.FClose
-        EmitByte(); if (NC) { return; }
-        
-        EmitDispatchCall();
+        LDA # SysCall.FClose
+        EmitSysCall();
         if (NC) { return; }
         
         // replace the slot reserved for "return"

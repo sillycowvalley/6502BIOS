@@ -246,19 +246,19 @@ repeatable) from a command's Enter to the next prompt, and fails if a figure gro
 
 | Work | Cycles | Time |
 |------|-------:|-----:|
-| `ls -l /bin` (6 files) | 210,219 | 15.0 ms |
-| Load `/bin/cc` (24.9 KB) | 475,095 | 33.9 ms |
-| Save 32 x 256 bytes (`systest FILL`) | 524,606 | 37.5 ms |
-| `cc hello` (compile `hello.c`) | 704,979 | 50.4 ms |
-| Run the compiled `hello` | 30,956 | 2.2 ms |
-| `vasm vhello` | 505,150 | 36.1 ms |
-| `vhello` (a VM program) through `vm` | 142,536 | 10.2 ms |
-| `systest MATH` (Long maths) | 1,402,721 | 100.2 ms |
-| `systest HEAP` (heap stress) | 93,019,984 | 6,644 ms |
-| `systest CFILE` (fputc, fwrite, fgetc, fread) | 418,223 | 29.9 ms |
-| `edit`: open a 1.6 KB file | 9,056,980 | 646.9 ms |
-| `edit`: `^K D` save and exit | 5,109,766 | 365.0 ms |
-| `hex` upload of SYSTEST (11,950 characters) | 15,148,145 | 1,082 ms |
+| `ls -l /bin` (6 files) | 210,217 | 15.0 ms |
+| Load `/bin/cc` (16.2 KB) | 352,131 | 25.2 ms |
+| Save 32 x 256 bytes (`systest FILL`) | 525,820 | 37.6 ms |
+| `cc hello` (compile `hello.c`) | 536,557 | 38.3 ms |
+| Run the compiled `hello` | 30,951 | 2.2 ms |
+| `vasm vhello` | 403,816 | 28.8 ms |
+| `vhello` (a VM program) through `vm` | 142,087 | 10.1 ms |
+| `systest MATH` (Long maths) | 1,403,728 | 100.3 ms |
+| `systest HEAP` (heap stress) | 42,345,024 | 3,025 ms |
+| `systest CFILE` (fputc, fwrite, fgetc, fread) | 419,374 | 30.0 ms |
+| `edit`: open a 1.6 KB file | 1,295,532 | 92.5 ms |
+| `edit`: `^K D` save and exit (255 ms of it is EDIT's pause showing the key) | 3,926,042 | 280.4 ms |
+| `hex` upload of SYSTEST (12,233 characters) | 15,505,117 | 1,108 ms |
 
 Lookups read the directory only up to its end (the highest entry ever used), not all 64 sectors,
 so a card with few files is quick to search. Programs typed without a `/` are looked for in the
@@ -277,7 +277,7 @@ Where the time goes, and what keeps it down:
 - **The serial line.** The UART paces output at 115200 baud (1,215 cycles a character at
   14 MHz). WriteChar fills the 16550's 16-byte FIFO, so work overlaps the line, but `ls`, MATH and
   EDIT's screen drawing stay bound by it. `hex` sends 128-byte records (the characters alone take
-  14.5 million of its cycles) and ends at the last line's LF.
+  14.9 million of its cycles) and ends at the last line's LF.
 
 ## v3
 

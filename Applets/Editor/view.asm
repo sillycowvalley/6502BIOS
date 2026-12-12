@@ -88,9 +88,11 @@ unit View
         // Count lines in the loaded text
         CountLines();
         
-        // Initial render
+        // Initial render: Render() draws every cell of the text rows, so only the
+        // status row needs clearing (cells that do not change are not sent again)
         ScreenBuffer.Suspend();
-        ScreenBuffer.Clear();
+        LDA vwScreenRows
+        ScreenBuffer.ClearFrom();
         Render();
         ScreenBuffer.Resume();
     }
@@ -856,15 +858,7 @@ unit View
         STA ScreenBuffer.msbAttribute
         
         // Fill the remainder of the line with spaces
-        loop
-        {
-            CPX vwScreenCols
-            if (C) { break; }  // col >= screenCols
-            
-            LDA #' '
-            ScreenBuffer.CharFast();
-            INX
-        }
+        ScreenBuffer.CharFastFill();
     }
     
     // Render one line from current vwPos
@@ -920,19 +914,7 @@ unit View
         }
         
         // fill the remainder of the line with ' '
-        loop
-        {
-            // Check if at right edge
-            CPX vwScreenCols
-            if (C) 
-            {
-                break;  // col >= screenCols
-            }
-            
-            LDA #' '
-            ScreenBuffer.CharFast();
-            INX
-        }
+        ScreenBuffer.CharFastFill();
     }
     
     // Helper: Constrain cursor column to current line length

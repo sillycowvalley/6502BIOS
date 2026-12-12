@@ -83,6 +83,7 @@ unit Definitions
     //
     // 0x7F: Keyboard (1 byte)
     //   - kbEscState (escape sequence state machine)
+    //   - and kbEscStart (0xD6, when the ESC arrived)
     //
     // 0x80-0x9F: GapBuffer (32 bytes)
     //   - gbBuffer (0x80-0x81, uint), gbGapStart (0x82-0x83, uint)
@@ -119,15 +120,21 @@ unit Definitions
     //   - editStore (0xC5-0xC6, uint)
     //   - DEBUG: crPos (0xC7-0xC8, uint), crCol (0xC9) [conditional]
     //
-    // 0xD0-0xDF: Available (16 bytes)
+    // 0xD0-0xD5: ScreenBuffer (6 more bytes)
+    //   - sbDirtyFirst, sbDirtyLast (0xD0-0xD1, the rows with dirty cells)
+    //   - sbPrepRow (0xD2), sbTermCol, sbTermRow (0xD3-0xD4), sbRowBytes (0xD5)
+    //
+    // 0xD6: Keyboard (kbEscStart)
+    //
+    // 0xD7-0xDF: Available (9 bytes)
     //   - Free for additional application modules
     //
     // =====================================================
     // SUMMARY:
-    // Used: 115 bytes (Debug:6, Screen:6, ScreenBuffer:15,
-    //                  Keyboard:1, GapBuffer:16, View:16, 
+    // Used: 122 bytes (Debug:6, Screen:6, ScreenBuffer:21,
+    //                  Keyboard:2, GapBuffer:16, View:16, 
     //                  Prompt:6, Edit:21 [+4 in DEBUG])
-    // Available: 21 bytes (in various blocks)
+    // Available: 14 bytes (in various blocks)
     // =====================================================
     
     

@@ -32,9 +32,9 @@ unit Buffer
     const byte headerBlockL   = bufferSlots+10;
     const byte headerBlockH   = bufferSlots+11;
     
-    const byte indexBlock     = headerBlock;
-    const byte indexBlockL    = headerBlockL;
-    const byte indexBlockH    = headerBlockH;
+    const byte codeBase       = bufferSlots+12; // codeBuffer - 2: where codeOffset 0 is
+    const byte codeBaseL      = bufferSlots+12;
+    const byte codeBaseH      = bufferSlots+13;
     
     // Pages:
     // 0 - function offsets
@@ -209,13 +209,15 @@ PLP
         STA dataSizeH
     }
     
-    // Create initial 2K buffer
+    // Create initial 8K buffer, with the function table and function size table
+    // (pages 0 and 1, from codeOffset 2) cleared and reserved: codeOffset = 0x0200
     // C if success, NC if not
     Initialize()
     {
         // Clear our slots
         STZ codeOffsetL
-        STZ codeOffsetH
+        LDA #2
+        STA codeOffsetH
         
         STZ dataSizeL
         STZ dataSizeH
@@ -224,12 +226,13 @@ PLP
         LDA #4 // multiples of 2, .MAIN is 2
         STA nextFunctionID
         
-        // Allocate 8K initial buffer
+        // Allocate 8K initial buffer: not cleared, since every byte after the two tables
+        // is emitted before it is read
         LDA #0x00
         STA ZP.ACCL
         LDA #0x20
         STA ZP.ACCH
-        Memory.Allocate();
+        Memory.AllocateRaw();
         if (NC)
         {
             // Failed to allocate
@@ -244,6 +247,26 @@ PLP
         STA codeBufferL
         LDA ZP.IDXH
         STA codeBufferH
+        setCodeBase();
+        
+        // clear the function table and the function size table (codeOffset 2 to 0x01FF:
+        // codeOffset 0 and 1 are the Memory size word)
+        LDA #0
+        LDY #0
+        loop
+        {
+            STA [ZP.IDX], Y
+            INY
+            if (Z) { break; }
+        }
+        INC ZP.IDXH
+        LDY #(256 - 2)
+        loop
+        {
+            DEY
+            STA [ZP.IDX], Y
+            if (Z) { break; }
+        }
         
         // Store capacity (8K)
         LDA #0x00
@@ -270,6 +293,18 @@ PLP
         
         SEC  // Success
     }
+    // codeBase = codeBuffer - 2 (the Memory size word is codeOffset 0 and 1)
+    setCodeBase()
+    {
+        SEC
+        LDA codeBufferL
+        SBC #2
+        STA codeBaseL
+        LDA codeBufferH
+        SBC #0
+        STA codeBaseH
+    }
+    
     Dispose()
     {
         LDA headerBlockH
@@ -358,99 +393,48 @@ PLP
         STA codeBufferH
         PLA
         STA codeBufferL
+        setCodeBase();
         SEC
-    }
-    
-    Reserve() // same as Emit but without writing
-    {
-        PHY
-        
-        loop
-        {
-            // Check if we need to grow
-            LDA codeOffsetH
-            CMP codeCapacityH
-            if (Z)
-            {
-                LDA codeOffsetL
-                CMP codeCapacityL
-            }
-            if (C) // codeOffset >= codeCapacity
-            {
-                // Low bytes not equal, we have space
-                Grow();
-                if (NC) { break; }
-            }
-            // Now we have space
-            
-            // Increment codeSize
-            INC codeOffsetL if (Z) { INC codeOffsetH }
-            
-            SEC
-            
-            break;
-        } // single exit
-        
-        PLY
     }
     
     // A -> buffer, expand if needed
     // C if success, NC if not
     Emit() 
     {
-        PHY
-        
         STA codeByte  // Save byte to emit
         
-        loop
+        // Check if we need to grow
+        LDA codeOffsetH
+        CMP codeCapacityH
+        if (Z)
         {
-            // Check if we need to grow
-            LDA codeOffsetH
-            CMP codeCapacityH
-            if (Z)
-            {
-                LDA codeOffsetL
-                CMP codeCapacityL
-            }
-            if (C) // codeOffset >= codeCapacity
-            {
-                // Low bytes not equal, we have space
-                Grow();
-                if (NC) { break; }
-            }
-            // Now we have space
-            
-            // Calculate address: codeBuffer + codeSize
-            CLC
             LDA codeOffsetL
-            ADC codeBufferL
-            STA ZP.IDXL
-            LDA codeOffsetH
-            ADC codeBufferH
-            STA ZP.IDXH
-            
-            
-            // pretend the Memory size word isn't there
-            SEC
-            LDA ZP.IDXL
-            SBC #2
-            STA ZP.IDXL
-            LDA ZP.IDXH
-            SBC #0
-            STA ZP.IDXH
-            
-            LDA codeByte
-            STA [ZP.IDX]
-            
-            // Increment codeSize
-            INC codeOffsetL if (Z) { INC codeOffsetH }
-            
-            SEC
-            
-            break;
-        } // single exit
+            CMP codeCapacityL
+        }
+        if (C) // codeOffset >= codeCapacity
+        {
+            PHY
+            Grow();
+            PLY
+            if (NC) { return; }
+        }
         
-        PLY
+        // Address: codeBase + codeOffset
+        CLC
+        LDA codeOffsetL
+        ADC codeBaseL
+        STA ZP.IDXL
+        LDA codeOffsetH
+        ADC codeBaseH
+        STA ZP.IDXH
+        
+        LDA codeByte
+        STA [ZP.IDX]
+        
+        // Increment codeSize
+        INC codeOffsetL if (Z) { INC codeOffsetH }
+        
+        SEC
     }
     
     // Dump 256-byte page in hex/ASCII format
@@ -614,44 +598,19 @@ PLP
             // Write the code buffer
             AppendStreamPreserved();  if (NC) { break; }
 
+            // the function size table (after the first unused word), in one piece:
+            // 2 bytes for each function, nextFunctionID - 2 bytes
             LDA #2
-            STA ZP.IDYL
+            STA File.SectorSourceL
             LDA codeBufferH
-            STA ZP.IDYH
-            INC ZP.IDYH
-            
-            // IDY = function size table   (after first unused word)
-                        
+            INC
+            STA File.SectorSourceH
+            SEC
             LDA nextFunctionID
-            LSR A // /= 2
-            TAX
-            DEX
-            loop
-            {
-                LDY #0
-                LDA [ZP.IDY]
-                STA [indexBlock], Y  // size LSB
-                INY
-                IncIDY();
-                LDA [ZP.IDY]
-                STA [indexBlock], Y  // size MSB
-                INY
-                IncIDY();
-            
-                LDA indexBlockL
-                STA File.SectorSourceL
-                LDA indexBlockH
-                STA File.SectorSourceH
-            
-                LDA #2
-                STA File.TransferLengthL
-                STZ File.TransferLengthH
-            
-                AppendStreamPreserved(); if (NC) { break; }
-                
-                DEX
-                if (Z) { break; }
-            }
+            SBC #2
+            STA File.TransferLengthL
+            STZ File.TransferLengthH
+            AppendStreamPreserved();  if (NC) { break; }
             
             // Set source to our code buffer
             STZ File.SectorSourceL

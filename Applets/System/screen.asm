@@ -1,10 +1,12 @@
 unit Screen
 {
+    friend ScreenBuffer;
+    
     // Zero page allocation - shares block with Debug
     const byte screenSlots       = 0x67;
     const byte screenStrL        = screenSlots+0;  // Temporary string pointer low
     const byte screenStrH        = screenSlots+1;  // Temporary string pointer high
-    const byte currentAttributes = screenSlots+2;
+    const byte currentAttributes = screenSlots+2;  // what the terminal draws with (0xFF: not known)
     const byte workingAttributes = screenSlots+3;
     const byte workingStatus     = screenSlots+4;
     const byte workingColour     = screenSlots+5;
@@ -174,9 +176,15 @@ unit Screen
         LDA #(defaults % 256)
         LDY #(defaults / 256)
         printString();
-        LDA # 0b00000111
-        STA currentAttributes
+        invalidate();
         PLY
+    }
+    
+    // The terminal's attributes were changed without SetAttributes(): not known any more
+    invalidate()
+    {
+        LDA #0xFF
+        STA currentAttributes
     }
     
     setWorkingStatus()
@@ -440,6 +448,7 @@ unit Screen
         LDY #(boldOn / 256)
         printString();
         PLY
+        invalidate();
     }
     
     BoldOff()
@@ -449,6 +458,7 @@ unit Screen
         LDY #(boldOff / 256)
         printString();
         PLY
+        invalidate();
     }
     
     // Enable dim text
@@ -459,6 +469,7 @@ unit Screen
         LDY #(dim / 256)
         printString();
         PLY
+        invalidate();
     }
     
     // Enable underline
@@ -469,6 +480,7 @@ unit Screen
         LDY #(underline / 256)
         printString();
         PLY
+        invalidate();
     }
     
     // Enable blink
@@ -479,6 +491,7 @@ unit Screen
         LDY #(blink / 256)
         printString();
         PLY
+        invalidate();
     }
     
     // Enable inverse video
@@ -489,6 +502,7 @@ unit Screen
         LDY #(inverseOn / 256)
         printString();
         PLY
+        invalidate();
     }
     
     InverseOff()
@@ -498,6 +512,7 @@ unit Screen
         LDY #(inverseOff / 256)
         printString();
         PLY
+        invalidate();
     }
     
     // Return to normal text
@@ -508,6 +523,7 @@ unit Screen
         LDY #(normal / 256)
         printString();
         PLY
+        invalidate();
     }
     
     // Helper: send ESC[ sequence (preserves A internally)
@@ -589,6 +605,7 @@ unit Screen
         sendDecimal();// munts X
         LDA #'m'
         Serial.WriteChar();// munts X
+        invalidate();
     }
     
     // Set background color
@@ -600,6 +617,7 @@ unit Screen
         sendDecimal();// munts X
         LDA #'m'
         Serial.WriteChar();// munts X
+        invalidate();
     }
     
     // Move cursor up

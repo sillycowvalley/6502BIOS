@@ -9,6 +9,7 @@ unit Keyboard
     
     // Escape sequence state machine
     const byte kbEscState = kbSlots+0;  // 0=normal, 1=got ESC, 2=got ESC[, 3=got ESC O
+    const byte kbEscStart = 0xD6;       // low byte of Time.Millis() when the ESC arrived
     
     // Key codes for special keys
     enum Key
@@ -163,11 +164,26 @@ unit Keyboard
     // Output: C set if result ready in A, clear to continue
     processEscState()
     {
-        // Short delay to see if this is part of an escape sequence
+        // Wait up to 10 ms to see if this is part of an escape sequence
         // Escape sequences arrive quickly (<5ms), human typing is slower
-        LDA #10         // 10ms timeout
-        Shared.LoadTopByte();
-        Time.Delay();
+        Serial.IsAvailable();
+        if (NC)
+        {
+            Time.Millis();
+            LDA ZP.TOP0
+            STA kbEscStart
+            loop
+            {
+                Serial.IsAvailable();
+                if (C) { break; }
+                Time.Millis();
+                LDA ZP.TOP0
+                SEC
+                SBC kbEscStart
+                CMP #11     // 11 ticks: at least 10 ms
+                if (C) { break; }
+            }
+        }
         
         // Check if another character arrived
         Serial.IsAvailable();
