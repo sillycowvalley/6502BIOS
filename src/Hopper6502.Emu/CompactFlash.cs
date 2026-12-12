@@ -36,6 +36,7 @@ public sealed class CompactFlash
     private int sectorsLeft;
     private uint lba;
     private long busyCycles;
+    private long lateCycles;
     private bool pendingRead;
 
     /// <summary>Creates a card of a number of sectors (default 32 MB), erased to zero.</summary>
@@ -91,7 +92,14 @@ public sealed class CompactFlash
     private byte status;
 
     /// <summary>The status register (without side effects).</summary>
-    public byte Status => busyCycles > 0 || StuckBusy ? StatusBusy : status;
+    public byte Status => lateCycles > 0 ? (byte)(StatusReady | StatusSeek) : busyCycles > 0 || StuckBusy ? StatusBusy : status;
+
+    /// <summary>
+    /// For tests of timing: after a read, write or identify command, and after a written sector,
+    /// the card goes on showing a plain "ready" status (no BSY, no DRQ) for this many cycles
+    /// before it shows what it does, as a real card may (ATA allows 400 ns). 0: at once.
+    /// </summary>
+    public long LateCycles { get; set; }
 
     /// <summary>
     /// For tests of failures: the next READ or WRITE SECTORS fails with this error register
@@ -108,6 +116,7 @@ public sealed class CompactFlash
         transfer = Transfer.None;
         pendingRead = false;
         busyCycles = 0;
+        lateCycles = 0;
         EightBit = false;
         Feature = 0; Count = 1; Lba0 = 1; Lba1 = 0; Lba2 = 0; Device = 0; Error = 1;
         status = StatusReady | StatusSeek;
@@ -132,11 +141,18 @@ public sealed class CompactFlash
     }
 
     /// <summary>Cycles until a busy card finishes. A <see cref="Tick"/> of fewer cycles only counts.</summary>
-    public long CyclesToNextEvent => busyCycles > 0 ? busyCycles : long.MaxValue;
+    public long CyclesToNextEvent => lateCycles > 0 ? lateCycles : busyCycles > 0 ? busyCycles : long.MaxValue;
 
     /// <summary>Advances time, to end a busy period.</summary>
     public void Tick(int cycles)
     {
+        if (lateCycles > 0)
+        {
+            lateCycles -= cycles;
+            if (lateCycles >= 0) return;
+            cycles = (int)-lateCycles;
+            lateCycles = 0;
+        }
         if (busyCycles <= 0) return;
         busyCycles -= cycles;
         if (busyCycles > 0) return;
@@ -182,8 +198,10 @@ public sealed class CompactFlash
 
     private void Command(byte command)
     {
-        if (busyCycles > 0) return;              // ignored while busy, as on a real drive
+        if (busyCycles > 0 || lateCycles > 0) return;   // ignored while busy, as on a real drive
         transfer = Transfer.None;
+        if (command is CmdReadSectors or CmdReadSectors + 1 or CmdWriteSectors or CmdWriteSectors + 1 or CmdIdentify)
+            lateCycles = LateCycles;
         Error = 0;
         status = StatusReady | StatusSeek;
         lba = (uint)(Lba0 | Lba1 << 8 | Lba2 << 16 | (Device & 0x0F) << 24);
@@ -297,6 +315,7 @@ public sealed class CompactFlash
             status = StatusReady | StatusSeek;
         }
         busyCycles = BusyCyclesPerSector;
+        lateCycles = LateCycles;
     }
 
     private void Identify()

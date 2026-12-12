@@ -62,7 +62,7 @@ card error, cmd 30, sector 0142, status 51, error 40
 |---|---|---|
 | `busy` | The card stayed busy for about 2 s after a command (or a sector's data) | the command, sector, status, error |
 | `card error` | The card set its error bit | as above; the error register says which (below) |
-| `no data request` | A read or write the card did not ask the data for | as above |
+| `no data request` | A read or write the card did not ask the data for within about 2 s | as above |
 | `no file system` | No card, or no HF4 file system on it (`format` makes one) | |
 | `bad chain` | A file's chain leads to a sector that is not data | the sector |
 | `card too small` | `format` on a card too small for a file system | |
