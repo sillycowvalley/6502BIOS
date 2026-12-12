@@ -321,7 +321,20 @@ unit AST
             }
         
         
+            // Free the next sibling, then the first child, then the node's own data and the node:
+            // about the reverse of the order they were allocated in, so each block freed is below
+            // the ones freed before it (the BIOS walks its free list up from the bottom to free)
+            LDY # iNext
+            NodeField();
+            FreeNode();
+            
+            LDY # iChild
+            NodeField();
+            FreeNode();
+            
             // Free literal data if applicable
+            LDY #iNodeType
+            LDA [astNode], Y
             switch (A)
             {
                 case NodeType.StringLit:
@@ -378,16 +391,6 @@ unit AST
                 }
                 
             }
-            
-            // Free first child if exists
-            LDY # iChild
-            NodeField();
-            FreeNode();
-            
-            // Free next sibling if exists
-            LDY # iNext
-            NodeField();
-            FreeNode();
             
             LDA astNodeH 
             STA ZP.IDXH
