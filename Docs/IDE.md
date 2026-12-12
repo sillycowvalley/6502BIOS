@@ -252,6 +252,11 @@ out: `screenbuffer.asm`). It types `mkdir` for each folder, then `receive path` 
 `/bin` (Install /bin first). Files already there are replaced. A new sample in those folders goes
 with the next Install /usr.
 
+Blink and the sieve are there in all three languages, doing the same work: `blink.c` and
+`sieve.c` in `/usr/src/c` (`cc sieve`), `blink.asm` and `sieve.asm` in `/usr/src/asm`
+(`asm sieve.asm sieve`), `blink.vma` and `sieve.vma` in `/usr/src/vasm` (`vasm sieve`); then type
+`sieve` or `blink` in that folder. Their times are in `Benchmarks\README.md`.
+
 ### Using the applets
 
 With Copy File to Board, the applet toolchains run on the emulated board as on the real one:

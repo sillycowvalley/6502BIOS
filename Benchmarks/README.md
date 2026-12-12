@@ -2,7 +2,8 @@
 
 Michael's regular benchmarks: the five he runs on all his machines, here as BIOS applets in
 Hopper Assembly. Each file is one benchmark. The C versions of two of them
-are samples for the board's own C compiler: `Applets/C/Samples/sieve.c` and `mandel.c`.
+are samples for the board's own C compiler: `Applets/C/Samples/sieve.c` and `mandel.c`; the
+sieve is also in VM assembly (`Applets/VM/Samples/Sieve.vma`, [below](#blink-and-sieve-in-three-languages)).
 
 Each one does exactly the work of the listing that defines it (the definitions are in the TTLSim
 repository, `Ida/Documentation`), prints its result so it can be checked, then prints its time
@@ -36,11 +37,38 @@ each benchmark (the C ones compiled by CC on the emulated board), check what it 
 worked out in C# from the listings), and fail if a benchmark gets more than 10% slower than the
 cycles above. When an optimisation makes one faster, update the figure here and in the test.
 
-## Blink
+## Blink and sieve in three languages
 
-`Blink.asm` is not a benchmark: it is the native blink, beside `Applets/C/Samples/blink.c` and
-`Applets/VM/Samples/Blink.vma`. It blinks the LED on pin 0 (PA0), one second on and one off,
-until a key, Ctrl+C or the NMI button. The test is in `tests/Hopper6502.Bios.Tests/AppletTests.cs`.
+Blink and the sieve are each written three times, doing the same work: in Hopper Assembly
+(`Blink.asm`, `Sieve.asm` here), in C (`Applets/C/Samples/blink.c`, `sieve.c`) and in VM
+assembly (`Applets/VM/Samples/Blink.vma`, `Sieve.vma`). Install /usr puts them on the board in
+`/usr/src/asm`, `/usr/src/c` and `/usr/src/vasm` (names in lower case), and each builds there:
+
+| Language | Build in its folder | Then type |
+|---|---|---|
+| Hopper Assembly | `asm sieve.asm sieve` | `sieve` |
+| C | `cc sieve` | `sieve` |
+| VM assembly | `vasm sieve` | `sieve` (runs through `vm`) |
+
+**Sieve**: 8191 flags, 10 iterations, the flags from the heap. Each prints `10 iterations`, a
+blank line, `1899 primes` and the milliseconds from the BIOS clock, timed from `10 iterations`
+to the count. Built on the board and run there (14 MHz, cycles from the Enter to the prompt):
+
+| | Assembly | C | VM |
+|---|---:|---:|---:|
+| Seconds at 14 MHz | 0.83 | 10.81 | 12.04 |
+| Cycles | 11,638,763 | 151,309,711 | 168,502,251 |
+| Slower than assembly by | 1 x | 13 x | 14 x |
+
+The assembly figure is the board's own `asm` build, which has no optimiser (0.76 s from the IDE).
+
+**Blink**: the LED on pin 0 (PA0), one second on and one off, until a key, Ctrl+C or the NMI
+button (the BIOS's `SerialIsAvailable` is true for a break too); then it takes the key and prints
+`Stopped`.
+
+The tests are in `tests/Hopper6502.Bios.Tests/SameWorkTests.cs`: they fill the card as Install
+/usr does, build each of the six on the board, check the sieve's output and cycles (10% guard) and
+the blink's pin and timing.
 
 ## Choices
 
