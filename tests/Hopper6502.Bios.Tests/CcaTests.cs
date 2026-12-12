@@ -112,6 +112,8 @@ public class CcaTests
         Assert.Equal(
             "add 7\n" +
             "neg -3\n" +
+            "nest 15\n" +
+            "fold 17 18\n" +
             "scale 300000\n" +
             "upper AZ\n" +
             "count 10\n" +

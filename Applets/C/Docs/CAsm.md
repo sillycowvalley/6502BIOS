@@ -9,7 +9,7 @@ the program:
 Compiling sieve.c
 Wrote sieve.asm
 /usr/src/c $ asm sieve
-/usr/src/c/sieve: 921 bytes
+/usr/src/c/sieve: 623 bytes
 /usr/src/c $ sieve
 ```
 
@@ -24,8 +24,8 @@ It will replace cc's code generator once it does everything cc does (see open is
 
 | Benchmark | cc | cca | Assembly |
 |---|---:|---:|---:|
-| `sieve.c` | 10.81 s | 3.44 s | 0.76 s |
-| `mandel.c` | 16.52 s | 8.25 s | 4.16 s |
+| `sieve.c` | 10.81 s, 2,051 bytes | 1.66 s, 623 bytes | 0.76 s, 387 bytes |
+| `mandel.c` | 16.52 s | 5.64 s | 4.16 s |
 
 Figures and tests: [Benchmarks/README.md](../../../Benchmarks/README.md).
 
@@ -36,22 +36,33 @@ Figures and tests: [Benchmarks/README.md](../../../Benchmarks/README.md).
 - Types keep their width: `char` 8 bits (unsigned), `int` 16 bits (signed), `char*` 16 bits
   (unsigned), `long` 32 bits (signed). An operation works in the wider type of its operands
   (`char` with `char` gives `int`, except in comparisons).
-- A value is worked on in `ZP.TOP`. A binary operation whose right side is a literal or a variable
-  uses it directly; otherwise the left value waits on the 6502 stack and comes back in `ZP.NEXT`.
+- A value is worked on in `ZP.TOP`. A binary operation or comparison on two simple operands
+  (variables and constants, not two frame variables) works on them where they are; one whose right
+  side is simple uses it directly; otherwise the left value waits on the 6502 stack and comes back
+  in `ZP.NEXT`. `variable = simple operand` copies it straight across.
+- Constant expressions (`+ - * & |`, and `/ %` on 0..32767) are worked out when compiling:
+  `malloc(size + 1)` loads 8191.
 - Conditions become flags and `if` / `loop` blocks: `while` is `loop` with `if (not) { break; }`.
   Signed comparisons use `SBC` and the overflow flag.
-- Locals and arguments are in a frame: `[CRuntime.FP], Y`, locals first, then the arguments. A
-  function moves `FP` down by its locals' size (`CRuntime.Enter`) and back by its frame's size
-  when it returns (`CRuntime.Leave`). A call puts its arguments below the caller's frame. Frames are
-  in a 1 KB block of the heap, so recursion is not limited by the 6502 stack.
-- Globals are in zero page from `0x70` (as wide as their type), up to `0xDF`.
+- **Variables in zero page.** cca finds which functions call which. A function that is not
+  recursive (cannot call itself, directly or through others) keeps its locals and parameters at
+  fixed zero page addresses after the globals. Functions that can be active at the same time get
+  addresses that do not overlap; others share. A caller stores the arguments there and calls.
+- **Frames for the rest.** A recursive function (and a `main` with parameters, or one that would
+  not fit below `0xE0`) keeps them in a frame: `[CRuntime.FP], Y`, locals first, then the
+  arguments. It moves `FP` down by its locals' size (`CRuntime.Enter`) and back by its frame's
+  size when it returns (`CRuntime.Leave`); a call puts its arguments below the caller's frame.
+  Frames are in a 1 KB block of the heap, so recursion is not limited by the 6502 stack.
+- Globals are in zero page from `0x70` (as wide as their type), then the functions' variables, up to
+  `0xDF`.
 - `const` numbers are written where they are used; a `const char*` is a `const string cname`.
 - `printf` is taken apart when compiling: its text in strings, each conversion a runtime call.
 
 ## The runtime
 
 `Applets/C/Runtime/CRuntime.asm` (`/usr/include/c/cruntime.asm` on the board): the frames,
-loads and stores, 16-bit multiply, divide and remainder, 32-bit ones (by the BIOS's `Long`),
+loads and stores, 16-bit multiply (on the sizes, the smaller as the multiplier), divide and
+remainder (8 steps for a dividend under 256), 32-bit ones (by the BIOS's `Long`),
 printf's conversions (`%d %ld %u %x %X %s %c %%`, a width for `%x`), `malloc`, `free`,
 `kbhit`, `main`'s arguments. Zero page: `0x5A-0x61`.
 
@@ -59,9 +70,10 @@ printf's conversions (`%d %ld %u %x %X %s %c %%`, a width for `%x`), `malloc`, `
 
 - Not yet: the file functions (`fopen` ...) and the OLED ones (cca says `Error: 0x0C` and
   writes nothing); `continue` in a `for` loop (as cc).
-- Every local is reached through `FP` (`LDY #n`, `LDA [CRuntime.FP], Y`): locals of functions
-  that are not recursive could be in zero page.
-- No constant folding (`size + 1` is worked out at run time) and no use of `INC`/`DEC` for `+ 1`.
+- A value that goes to a variable still passes through `ZP.TOP` when it is not simple
+  (`k = i + prime` adds into `TOP`, then copies). No `INC`/`DEC` for `+= 1`, no shifts for `* 2`.
+- The pointer for `p[i]` is made in `ZP.TOP` each time (`LDA [ZP.TOP]`), not `LDA (p), Y`.
+- Programs with more than 64 functions are not taken.
 - `&&` and `||` always give 0 or 1 before they are tested.
 - `%x` prints whole bytes in upper case (`%lx` of 100000 is `0186A0`).
 - A large program's `.asm` may not fit in asm's memory ([Asm.md](../../../Docs/Asm.md#open-issues)).
