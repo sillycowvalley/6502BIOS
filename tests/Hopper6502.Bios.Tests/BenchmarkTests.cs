@@ -130,19 +130,19 @@ public class BenchmarkTests
     internal static class Recorded
     {
         public const long Ls = 210_208;
-        public const long LoadCc = 396_152;
-        public const long Save32 = 873_501;
+        public const long LoadCc = 376_029;
+        public const long Save32 = 912_595;
         public const long CcHello = 3_122_897;
         public const long RunHello = 55_308;
         public const long Vasm = 317_254;
         public const long VasmSieve = 1_028_833;
-        public const long Vm = 147_806;
-        public const long Math = 1_400_947;
+        public const long Vm = 149_541;
+        public const long Math = 1_427_485;
         public const long Heap = 42_343_642;
         public const long EditOpen = 1_315_911;
         public const long EditSave = 3_925_963;
-        public const long CFile = 476_957;
-        public const long Hex = 15_515_291;
-        public const long LoadVasm = 595_367;
+        public const long CFile = 510_976;
+        public const long Hex = 19_358_780;
+        public const long LoadVasm = 613_764;
     }
 }

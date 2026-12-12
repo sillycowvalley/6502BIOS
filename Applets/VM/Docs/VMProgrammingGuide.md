@@ -1128,7 +1128,11 @@ SYSCALL TimeSeconds
 
 ### 32-bit Integer Math
 
-All long math operations use ZP.NEXT and ZP.TOP as 32-bit operands.
+All long math operations use ZP.NEXT and ZP.TOP as 32-bit operands. The v2 BIOS has no Long
+maths calls but LongPrint: `vm` runs LongAdd, LongSub and the comparisons itself (native code from
+`Applets/System/Long.asm`), so `SYSCALL` takes them as before. LongMul (0x38), LongDiv (0x3A) and
+LongMod (0x3C) answer InvalidSystemCall: multiply and divide with `MULW`, `DIVW` and `MODW`
+(or the signed `MULI`, `DIVI` and `MODI`).
 
 #### LongAdd (0x34)
 ```asm
@@ -1142,27 +1146,6 @@ All long math operations use ZP.NEXT and ZP.TOP as 32-bit operands.
 ; 32-bit subtraction
 ; Input:  ZP.NEXT, ZP.TOP
 ; Output: ZP.NEXT = NEXT - TOP
-```
-
-#### LongMul (0x38)
-```asm
-; 32-bit multiplication
-; Input:  ZP.NEXT, ZP.TOP
-; Output: ZP.NEXT = NEXT * TOP
-```
-
-#### LongDiv (0x3A)
-```asm
-; 32-bit division
-; Input:  ZP.NEXT, ZP.TOP
-; Output: ZP.NEXT = NEXT / TOP
-```
-
-#### LongMod (0x3C)
-```asm
-; 32-bit modulo
-; Input:  ZP.NEXT, ZP.TOP
-; Output: ZP.NEXT = NEXT % TOP
 ```
 
 #### LongPrint (0x3E)

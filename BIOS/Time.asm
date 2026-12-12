@@ -120,7 +120,7 @@ unit Time
         SEC
     }
 
-    // Out: TOP = seconds since reset (Millis / 1000).
+    // Out: TOP = seconds since reset (Millis / 1000, as Millis / 8 / 125).
     Seconds()
     {
         Millis();
@@ -129,15 +129,22 @@ unit Time
         {
             LDA ZP.TOP0, X
             STA ZP.M0, X
-            STZ ZP.M4, X
             DEX
             if (MI) { break; }
         }
-        LDA #(1000 % 256)
+        LDX #3
+        loop
+        {
+            LSR ZP.M3
+            ROR ZP.M2
+            ROR ZP.M1
+            ROR ZP.M0
+            DEX
+            if (Z) { break; }
+        }
+        LDA #125
         STA ZP.M4
-        LDA #(1000 / 256)
-        STA ZP.M5
-        Long.DivideUnsigned();
+        Long.DivideByByte();
         LDX #3
         loop
         {

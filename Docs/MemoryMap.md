@@ -90,7 +90,7 @@ while the window is moved must not be in `0xC000`-`0xDFFF`.
 | `0x2A` | `ArgLength` | Bytes of `LineBuffer` holding the command line | do not touch |
 | `0x2B` | `RamTop` | First page above RAM (`0xE0`) | read only |
 | `0x2C`-`0x2F` | `S4`-`S7` | Shell scratch | do not touch |
-| `0x30`-`0x41` | `M0`-`M17` | Shared BIOS scratch (heap, time, Long, Float, file calls) | changed by calls |
+| `0x30`-`0x41` | `M0`-`M17` | Shared scratch (the BIOS's heap, time and file calls; `System/Long`, `System/Float`) | changed by calls |
 | `0x42`-`0x45` | `FS0`-`FS3` | `SectorSource`, `TransferLength` (file call parameters) | parameter |
 | `0x46`-`0x52` | `FS4`-`FS16` | File system and CompactFlash state | do not touch |
 | `0x53`-`0x58` | | C file state, directory scan, file type | do not touch |
