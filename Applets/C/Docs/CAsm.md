@@ -1,17 +1,23 @@
 # cca: C to Hopper Assembly
 
 `cca` (in `/bin`, source `Applets/C/CCA.asm`) compiles a C program in cc's language
-([CProject.md](CProject.md)) to Hopper Assembly. `asm` ([Asm.md](../../../Docs/Asm.md)) then makes
+([CProject.md](CProject.md)) to Hopper Assembly, and `asm` ([Asm.md](../../../Docs/Asm.md)) makes
 the program:
 
 ```
 /usr/src/c $ cca sieve
 Compiling sieve.c
 Wrote sieve.asm
-/usr/src/c $ asm sieve
+/usr/src/c $ asm sieve.asm
 /usr/src/c/sieve: 598 bytes
 /usr/src/c $ sieve
 ```
+
+When it has written the `.asm`, cca asks the BIOS to run `asm` on it next (the `Chain` system
+call, [API.md](../../../Docs/API.md)): the shell shows the line as if typed and runs it, so one
+command makes the program. It needs a BIOS that has `Chain` (burn the current `BIOS.bin`). If the line would be
+over 63 characters (a long path), the shell says `filename too long` and you type the `asm` line
+yourself.
 
 It shares cc's front end (`Lexer`, `Parser`, `AST`); its code generator is `AsmGen.asm`, which
 writes the text through `AsmOut.asm`. The `.asm` it writes can be read and changed. It needs the

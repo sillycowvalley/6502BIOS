@@ -150,6 +150,54 @@ program CCA
         Print.NewLine();
     }
 
+    // Asks the shell to run "asm <output>" when cca exits, so one command makes the program.
+    // The line is built over the start of the output name's block (its 68 bytes hold
+    // "asm " and a name of up to 63 characters; the BIOS copies the line).
+    chainAsm()
+    {
+        // move the name 4 bytes up, then put "asm " in front
+        LDY #0
+        loop
+        {
+            LDA [outputName], Y
+            if (Z) { break; }
+            INY
+        }
+        loop
+        {
+            LDA [outputName], Y
+            INY
+            INY
+            INY
+            INY
+            STA [outputName], Y
+            DEY
+            DEY
+            DEY
+            DEY
+            CPY #0
+            if (Z) { break; }
+            DEY
+        }
+        LDY #0
+        LDA #'a'
+        STA [outputName], Y
+        INY
+        LDA #'s'
+        STA [outputName], Y
+        INY
+        LDA #'m'
+        STA [outputName], Y
+        INY
+        LDA #' '
+        STA [outputName], Y
+        LDA outputNameL
+        STA ZP.STRL
+        LDA outputNameH
+        STA ZP.STRH
+        Args.Chain();
+    }
+
     // Parses the source and writes the output
     compile()
     {
@@ -182,6 +230,7 @@ program CCA
             STA ZP.STRH
             Print.String();
             printOutputName();
+            chainAsm();
             return;
         }
         // unfinished: delete it

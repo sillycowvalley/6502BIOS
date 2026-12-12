@@ -49,8 +49,9 @@ public class RegularBenchmarkTests
     {
         string name = Path.GetFileNameWithoutExtension(sample);
         var m = CcaTests.Card(TestPaths.Repo(Path.Combine("Applets", "C", "Samples", sample)));
-        Assert.Contains("Wrote " + name + ".asm", m.Command("cca " + name, 8_000_000_000));
-        Assert.Contains(name + ": ", m.Command("asm " + name, 20_000_000_000));
+        string built = CcaTests.Compile(m, name);
+        Assert.Contains("Wrote " + name + ".asm", built);
+        Assert.Contains(name + ": ", built);
         return Time(m, "/c/" + name, m.Disk.Read("c/" + name).Length, recorded);
     }
 

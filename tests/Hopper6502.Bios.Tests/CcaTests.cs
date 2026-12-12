@@ -60,16 +60,31 @@ public class CcaTests
     }
 
     /// <summary>cca, then asm: the program NAME in /c. Returns cca's and asm's output.</summary>
+    /// <summary>
+    /// Types "cca NAME" in /c: cca writes NAME.asm and chains to "asm NAME.asm", which the shell
+    /// runs as if typed. Returns everything both printed (without CRs).
+    /// </summary>
+    internal static string Compile(BiosMachine m, string name)
+    {
+        m.Mark();
+        m.Type("cca " + name + "\r");
+        m.WaitFor("\n", 50_000_000);
+        string text = m.WaitFor("/c $ ", 8_000_000_000);
+        if (text.Contains("Wrote "))
+            text += m.WaitFor("/c $ ", 20_000_000_000);  // the chained asm
+        return text.Replace("\r", "");
+    }
+
+    /// <summary>cca, which chains to asm: the program NAME in /c. Returns their output.</summary>
     private string Build(BiosMachine m, string name)
     {
-        string cca = Run(m, "cca " + name, 8_000_000_000);
-        log.WriteLine(cca);
-        Assert.Contains("Wrote " + name + ".asm", cca);
-        string asm = Run(m, "asm " + name);
-        log.WriteLine(asm);
-        Assert.Contains(name + ": ", asm);
-        Assert.Contains(" bytes", asm);
-        return cca + asm;
+        string text = Compile(m, name);
+        log.WriteLine(text);
+        Assert.Contains("Wrote " + name + ".asm", text);
+        Assert.Contains("asm " + name + ".asm\n", text);
+        Assert.Contains(name + ": ", text);
+        Assert.Contains(" bytes", text);
+        return text;
     }
 
     [Theory]
