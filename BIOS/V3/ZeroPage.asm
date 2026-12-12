@@ -2,7 +2,7 @@ unit Slots
 {
     // The BIOS's own zero page slots and enums. The names and addresses applets compile
     // against are in Interface/ZeroPage.asm (unit ZP); the slots below are ones the
-    // interface leaves to the BIOS (applets use 0x59-0xDF; 0x59-0xEB on the v1 board).
+    // interface leaves to the BIOS (applets use 0x59-0xDF).
 
     const byte S0        = 0x08;  // shell scratch (0x08-0x09: the old I2C buffer indexes)
     const byte S1        = 0x09;
@@ -22,9 +22,9 @@ unit Slots
     flags Flag
     {
         Break      = 0x01,   // bit 0: Ctrl-C or NMI seen (set by the ISRs)
-        EEPROM     = 0x02,   // bit 1: the 24AA512 answered at reset
-        XOff       = 0x04,   // bit 2: XOFF sent, XON not yet (set by the ISR, cleared by the main line)
-        Formatted  = 0x08,   // bit 3: the EEPROM holds a valid file system
+        EEPROM     = 0x02,   // bit 1: the disk answered at reset
+        XOff       = 0x04,   // bit 2: receiving paused (set by the ISR, cleared by the main line)
+        Formatted  = 0x08,   // bit 3: the disk holds a valid file system
         Raw        = 0x20,   // bit 5: v3 XMODEM is running: Ctrl-C is data, not a break
         FlashHex   = 0x40,   // bit 6: v3 FLASH is receiving a BIOS: HEX records go to the RAM staging copy
         Exiting    = 0x80,   // bit 7: EXIT typed: the shell is leaving
