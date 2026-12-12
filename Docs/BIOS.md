@@ -10,7 +10,7 @@ if it stops fitting.
 
 | Board | Symbols | Disk | Console | Image | Free below the vectors |
 |-------|---------|------|---------|------:|------:|
-| **v2** | `CPU_14MHZ` (or `CPU_8MHZ` at bring-up), `W65C22_VIA`, `UART_16C550` | CompactFlash, with folders | TL16C550C, 115200 baud, RTS/CTS | 7,852 bytes | 334 bytes |
+| **v2** | `CPU_14MHZ` (or `CPU_8MHZ` at bring-up), `W65C22_VIA`, `UART_16C550` | CompactFlash, with folders | TL16C550C, 115200 baud, RTS/CTS | 7,915 bytes | 271 bytes |
 
 The v3 board ([Board3V3.md](Research/Board3V3.md)) has its
 own copy of the BIOS in `BIOS/V3/`, with its own copy of `Interface/`, kept as it is until the v3
@@ -25,17 +25,17 @@ What the ROM holds (bytes, code and data):
 
 | Unit | Bytes |
 |------|------:|
-| `File` (the file system, folders and paths) | 3,171 |
-| `BIOS` (reset, IRQ, and the shell, which is inlined here) | 1,136 |
+| `File` (the file system, folders and paths) | 3,197 |
+| `BIOS` (reset, IRQ, and the shell, which is inlined here) | 1,142 |
 | `Heap` | 777 |
 | `Long` | 584 |
 | `CFile` | 499 |
 | `Messages` | 421 |
-| `CompactFlash` (with FileLoad's read loop, copied to RAM) | 320 |
+| `CompactFlash` (with FileLoad's read loop, copied to RAM) | 351 |
 | `Shell` (its own methods and data) | 204 |
 | `SysCalls` | 158 |
 | `Time`, `GPIO`, `Serial`, `Hex`, `Print`, `Args` | 582 |
-| **Total** | **7,852** |
+| **Total** | **7,915** |
 
 ## Source
 
@@ -249,7 +249,7 @@ repeatable) from a command's Enter to the next prompt, and fails if a figure gro
 | `ls -l /bin` (6 files) | 210,208 | 15.0 ms |
 | Load `/bin/cc` (18.0 KB) | 396,152 | 28.3 ms |
 | Save 32 x 256 bytes (`systest FILL`) | 873,501 | 62.4 ms |
-| `cc hello` (compile `hello.c`) | 536,494 | 38.3 ms |
+| `cc hello` (compile `hello.c`) | 590,607 | 42.2 ms |
 | Run the compiled `hello` | 30,942 | 2.2 ms |
 | `vasm vhello` | 409,764 | 29.3 ms |
 | `vhello` (a VM program) through `vm` | 144,970 | 10.4 ms |

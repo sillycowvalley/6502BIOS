@@ -39,6 +39,26 @@ unit CompactFlash
     };
     const byte fastLoopSize = 50;
 
+    // The last disk error: why (DiskWhy), the command and sector it was for, and the card's
+    // status and error registers then.
+    // (Address.DiskError, which /bin/diskerr prints.)
+    const uint DiskWhy    = Address.DiskError;     // Why
+    const uint DiskCmd    = Address.DiskError + 1;
+    const uint DiskLbaL   = Address.DiskError + 2;
+    const uint DiskLbaH   = Address.DiskError + 3;
+    const uint DiskStatus = Address.DiskError + 4;
+    const uint DiskErr    = Address.DiskError + 5;
+
+    enum Why
+    {
+        Busy        = 1,               // still busy after about 2 s
+        CardError   = 2,               // the card set its error bit (DiskErr says which)
+        NoData      = 3,               // a read or write the card did not ask data for
+        NoFileSystem = 4,              // no card, or no HF4 file system on it
+        BadChain    = 5,               // a file's chain leads to a sector that is not data
+        TooSmall    = 6,               // the card is too small for a file system
+    }
+
     const byte busy      = 0x80;       // status bits
     const byte drq       = 0x08;
     const byte err       = 0x01;
@@ -53,6 +73,7 @@ unit CompactFlash
     // every other bit set, which no card shows), or the device register does not keep a write.
     Initialize()
     {
+        STZ DiskWhy                     // no disk error yet
         LDX #(fastLoopSize - 1)
         loop
         {
@@ -74,6 +95,7 @@ unit CompactFlash
         STA ZP.CFFEATURE                // SET FEATURES 0x01: 8-bit transfers
         LDA # cmdFeatures
         STA ZP.CFCOMMAND
+        STA DiskCmd
         wait();
     }
 
@@ -91,7 +113,9 @@ unit CompactFlash
             {
                 AND # err
                 if (Z) { SEC return; }
-                break;
+                LDA # Why.CardError
+                Failed();
+                return;
             }
             DEX
             if (Z)
@@ -104,11 +128,18 @@ unit CompactFlash
                 }
             }
         }
-        failed();
+        LDA # Why.Busy
+        Failed();
     }
 
-    failed()
+    // A = Why: records the last disk error (with the card's registers) and sets EEPROMError.
+    Failed()
     {
+        STA DiskWhy
+        LDA ZP.CFSTATUS
+        STA DiskStatus
+        LDA ZP.CFERROR
+        STA DiskErr
         LDA # ErrorID.EEPROMError
         SysCalls.Error();
     }
@@ -117,12 +148,15 @@ unit CompactFlash
     command()
     {
         PHA
+        STA DiskCmd
         LDA #1
         STA ZP.CFCOUNT
         LDA lbaL
         STA ZP.CFLBA0
+        STA DiskLbaL
         LDA lbaH
         STA ZP.CFLBA1
+        STA DiskLbaH
         STZ ZP.CFLBA2
         LDA #0xE0
         STA ZP.CFDEVICE
@@ -133,7 +167,8 @@ unit CompactFlash
         LDA ZP.CFSTATUS
         AND # drq
         if (NZ) { SEC return; }
-        failed();
+        LDA # Why.NoData
+        Failed();
     }
 
     // Starts reading sector lbaL/lbaH; the caller then reads 512 bytes with readPage / readLimited.
