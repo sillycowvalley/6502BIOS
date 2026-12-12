@@ -29,10 +29,10 @@ public class BootTests
         string text = m.Boot();
         log.WriteLine(text);
         Assert.StartsWith("\x1b[2J\x1b[H", text);
-        Assert.Contains("SYSTEM READY\n", text);
-        Assert.Contains("MEMORY 54526 BYTES FREE\n", text);   // 0x0B00-0xDFFF, one 2-byte header
-        Assert.Contains("DISK 33389568 BYTES FREE\n", text);  // 65214 data sectors of 512 bytes
-        Assert.EndsWith("> ", text);
+        Assert.Contains("system ready\n", text);
+        Assert.Contains("memory 54526 bytes free\n", text);   // 0x0B00-0xDFFF, one 2-byte header
+        Assert.Contains("disk 33389568 bytes free\n", text);  // 65214 data sectors of 512 bytes
+        Assert.EndsWith("\n/ $ ", text);                    // the root, then Ken's "$"
         Assert.False(m.Sbc.RomEnabled);                       // running from the RAM copy
     }
 
@@ -51,7 +51,7 @@ public class BootTests
     {
         var m = new BiosMachine(clockHz: 8_000_000, boot: false);
         string text = m.Boot();
-        Assert.Contains("DISK 33389568 BYTES FREE\n", text);
+        Assert.Contains("disk 33389568 bytes free\n", text);
     }
 
     [Fact]
@@ -60,8 +60,8 @@ public class BootTests
         var m = new BiosMachine(boot: false);
         m.Sbc.CardInserted = false;
         string text = m.Boot();
-        Assert.Contains("DISK NOT FOUND\n", text);
-        Assert.Contains("DISK ERROR", m.Command("DIR"));
+        Assert.Contains("disk not found\n", text);
+        Assert.Contains("disk not found", m.Command("mem"));
     }
 
     [Fact]
@@ -69,6 +69,6 @@ public class BootTests
     {
         var m = new BiosMachine(format: false, boot: false);
         string text = m.Boot();
-        Assert.Contains("DISK NOT FORMATTED\n", text);
+        Assert.Contains("disk not formatted\n", text);
     }
 }

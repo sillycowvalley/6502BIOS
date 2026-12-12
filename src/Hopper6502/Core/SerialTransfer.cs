@@ -104,8 +104,8 @@ public sealed class SerialTransfer
 }
 
 /// <summary>
-/// A shell command that asks for text and then gets it: HEX NAME or FLASH, answered with Intel HEX
-/// once the board says "SEND HEX:". Board text passes through. UI-free.
+/// A shell command that asks for text and then gets it: hex name or FLASH, answered with Intel HEX
+/// once the board says "send hex:" (either case). Board text passes through. UI-free.
 /// </summary>
 public sealed class HexSend
 {
@@ -134,7 +134,7 @@ public sealed class HexSend
         if (Sent) return Array.Empty<byte>();
         seen.Append((char)b);
         if (seen.Length > 64) seen.Remove(0, seen.Length - 64);
-        if (!seen.ToString().EndsWith(Ready, StringComparison.Ordinal)) return Array.Empty<byte>();
+        if (!seen.ToString().EndsWith(Ready, StringComparison.OrdinalIgnoreCase)) return Array.Empty<byte>();
         Sent = true;
         return payload;
     }

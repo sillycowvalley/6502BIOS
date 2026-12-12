@@ -319,17 +319,18 @@ public partial class MainWindow
         if (mode == RunMode.BiosApplet)
         {
             string declared = BuildService.DeclaredName(TextOf(program) ?? "") ?? Path.GetFileNameWithoutExtension(program);
-            string name = AppletUploader.FileNameFor(declared);
-            if (AppletUploader.IsShortened(declared))
-                Report($"The program {declared} goes on the board as {name}.COM: BIOS file names hold 13 characters, so a program name keeps {AppletUploader.MaxProgramName}.", MessageLevel.Warning);
+            var shell = BoardShell;
+            string name = shell.ProgramName(declared);
+            if (shell.IsShortened(declared))
+                Report($"The program {declared} goes on the board as {shell.ProgramFile(name)}: a program name keeps {shell.MaxProgramName} characters.", MessageLevel.Warning);
             Settings.AppletArguments.TryGetValue(program, out string? arguments);
-            uploader = new AppletUploader(name, result.ToIntelHex(), formatFirst: board.DiskNeedsFormat, arguments: arguments);
+            uploader = new AppletUploader(name, result.ToIntelHex(), formatFirst: board.DiskNeedsFormat, arguments: arguments, shell: shell);
             copyDescription = null;
             if (uploader.FormatFirst) Report(v3 ? "The emulated flash holds no file system: it is formatted first." : "The emulated CompactFlash card is not formatted: it is formatted first.");
             board.FullSpeed = true; // the upload goes at the host's pace; the applet then runs at the chosen speed
             string where = v3 ? $"the {board.BoardName}, flash {Path.GetFileName(Settings.FlashFile)}"
                 : $"the {board.BoardName} at {board.ClockHz / 1_000_000} MHz, card {Path.GetFileName(Settings.CardFile)}";
-            Report($"Booting the BIOS ({Path.GetFileName(rom.Source)}, {where}), then uploading {name}.COM ({result.Size} bytes) with HEX {name}…");
+            Report($"Booting the BIOS ({Path.GetFileName(rom.Source)}, {where}), then uploading {shell.ProgramFile(name)} ({result.Size} bytes) with {shell.Hex(name)}…");
         }
         else
         {
@@ -506,13 +507,13 @@ public partial class MainWindow
                 else if (uploader.Stage == UploadStage.Running)
                 {
                     session.FullSpeed = Settings.FullSpeed;
-                    Report($"Uploaded {uploader.Name}.COM to the emulated {(session.HasCard ? "card" : "flash")} and started it ({uploader.RunCommand}).");
+                    Report($"Uploaded {uploader.FileName} to the emulated {(session.HasCard ? "card" : "flash")} and started it ({uploader.RunCommand}).");
                     UpdateView();
                 }
                 else if (uploader.Stage == UploadStage.Failed)
                 {
                     session.FullSpeed = Settings.FullSpeed;
-                    Report($"The upload of {uploader.Name}.COM failed: {uploader.FailureText}", MessageLevel.Error);
+                    Report($"The upload of {uploader.FileName} failed: {uploader.FailureText}", MessageLevel.Error);
                     UpdateView();
                 }
             }
@@ -858,13 +859,13 @@ public partial class MainWindow
         }
         Settings.AppletArguments.TryGetValue(program, out string? current);
         string? answer = await InputDialog.Ask(this, "Applet Arguments",
-            $"Typed after the name when {Path.GetFileName(program)} runs (for example HELLO for VM HELLO):", current ?? "");
+            $"Typed after the name when {Path.GetFileName(program)} runs (for example hello for vm hello):", current ?? "");
         if (answer == null) return;
         if (string.IsNullOrWhiteSpace(answer)) Settings.AppletArguments.Remove(program);
         else Settings.AppletArguments[program] = answer.Trim();
         Report(string.IsNullOrWhiteSpace(answer)
             ? $"{Path.GetFileName(program)} runs with no arguments."
-            : $"{Path.GetFileName(program)} runs as: {AppletUploader.FileNameFor(BuildService.DeclaredName(TextOf(program) ?? "") ?? "X")} {answer.Trim().ToUpperInvariant()}");
+            : $"{Path.GetFileName(program)} runs as: {BoardShell.ProgramName(BuildService.DeclaredName(TextOf(program) ?? "") ?? "X")} {BoardShell.Arguments(answer)}");
     }
 
     private void OnBoardFiles(object? sender, RoutedEventArgs e) => OpenBoardFiles();
@@ -1078,7 +1079,7 @@ public partial class MainWindow
         }
         if (!Terminal.Model.AtPrompt())
         {
-            Report("The board is not at the BIOS's > prompt (a program is running, or a command is half typed): " +
+            Report("The board is not at the BIOS prompt (a program is running, or a command is half typed): " +
                 "end the program (Ctrl+C in the Console) or finish the line, then copy the file.", MessageLevel.Warning);
             return false;
         }
@@ -1094,9 +1095,10 @@ public partial class MainWindow
         }
         if (AppletUploader.IsIntelHex(hostPath, bytes))
         {
-            // a program: install it with the BIOS HEX command as NAME.COM (its HEX text may be far
-            // bigger than the program, and bigger than a file can be)
-            string program = boardName ?? AppletUploader.FileNameFor(Path.GetFileNameWithoutExtension(hostPath));
+            // a program: install it with the BIOS hex command (its HEX text may be far bigger than
+            // the program, and bigger than a file can be)
+            var shell = BoardShell;
+            string program = boardName ?? shell.ProgramName(Path.GetFileNameWithoutExtension(hostPath));
             string hexText = Encoding.ASCII.GetString(bytes);
             int size = AppletUploader.HexProgramSize(hexText);
             if (size > 0x7FFF)
@@ -1104,18 +1106,18 @@ public partial class MainWindow
                 Report($"{Path.GetFileName(hostPath)} holds a program of {size} bytes: a BIOS file holds at most 32767.", MessageLevel.Error);
                 return false;
             }
-            uploader = new AppletUploader(program, hexText, formatFirst: session.DiskNeedsFormat, run: false);
-            copyDescription = $"{Path.GetFileName(hostPath)} to the board as the program {program}.COM";
+            uploader = new AppletUploader(program, hexText, formatFirst: session.DiskNeedsFormat, run: false, shell: shell);
+            copyDescription = $"{Path.GetFileName(hostPath)} to the board as the program {shell.ProgramFile(program)}";
             session.FullSpeed = true;
             session.Send("\r");
-            Report($"Installing {Path.GetFileName(hostPath)} ({size} bytes of program) on the board as {program}.COM with the BIOS HEX command…");
+            Report($"Installing {Path.GetFileName(hostPath)} ({size} bytes of program) on the board as {shell.ProgramFile(program)} with the BIOS hex command…");
             UpdateView();
             return true;
         }
         if (bytes.Length > 0x7FFF)
         {
             Report($"{Path.GetFileName(hostPath)} is {bytes.Length} bytes: a BIOS file holds at most 32767. " +
-                "To put a program on the board, copy its .hex file (it is installed as NAME.COM) or run it with Ctrl+F5.", MessageLevel.Error);
+                "To put a program on the board, copy its .hex file (hex installs it) or run it with Ctrl+F5.", MessageLevel.Error);
             return false;
         }
         string? receive = RomImage.FindApplet(Path.Combine("Tools", "receive.asm"));
@@ -1130,9 +1132,9 @@ public partial class MainWindow
             Report($"Applets/Tools/receive.asm does not build: {tool.Messages.First(m => !m.IsWarning)}", MessageLevel.Error);
             return false;
         }
-        string name = boardName ?? AppletUploader.BoardFileName(hostPath);
-        uploader = new AppletUploader("RECEIVE", tool.ToIntelHex(), formatFirst: session.DiskNeedsFormat,
-            arguments: name, payload: AppletUploader.ReceivePayload(bytes));
+        string name = boardName ?? BoardShell.DataFileName(hostPath);
+        uploader = new AppletUploader(BoardShell.ReceiveName, tool.ToIntelHex(), formatFirst: session.DiskNeedsFormat,
+            arguments: name, payload: AppletUploader.ReceivePayload(bytes), shell: BoardShell);
         copyDescription = $"{Path.GetFileName(hostPath)} to the board as {name}";
         session.FullSpeed = true;
         session.Send("\r"); // a fresh prompt to start from
@@ -1140,6 +1142,9 @@ public partial class MainWindow
         UpdateView();
         return true;
     }
+
+    /// <summary>The shell of the board in the settings: v3's BIOS keeps the old one.</summary>
+    private BiosShell BoardShell => Settings.Board == BoardModel.V3 ? BiosShell.Classic : BiosShell.Unix;
 
     // ---- The console ----
 
@@ -1350,7 +1355,7 @@ public partial class MainWindow
         RealBoardMenu.IsEnabled = design;
         if (design) SetStatus(lastBuild == null ? "Ready." : $"Ready. Last build: {Path.GetFileName(lastProgram)}.");
         else if (running) SetStatus(uploader != null && !uploader.Finished
-            ? (copyDescription != null ? $"Copying {copyDescription}…" : $"Uploading {uploader.Name}.COM to the BIOS…")
+            ? (copyDescription != null ? $"Copying {copyDescription}…" : $"Uploading {uploader.FileName} to the BIOS…")
             : Mode == DebugMode.RunningFree ? "Running (without debugging). Shift+F5 stops." : "Running. Ctrl+Alt+Break breaks, Shift+F5 stops.");
     }
 }

@@ -24,7 +24,7 @@ The heap starts on the first page after the last page loaded.
 | `0x0700`-`0x073F` | 64 | `LineBuffer` | Command line; arguments separated by nulls |
 | `0x0740`-`0x07BF` | 128 | `HexBuffer` | Intel HEX record data during `HEX`; the folders on the way up during `DirName` |
 | `0x07C0`-`0x07DF` | 32 | `GeneralBuffer` | Program names built by the shell |
-| `0x07E0`-`0x07EF` | 16 | `NameBuffer` | The current filename, upper case, zero padded |
+| `0x07E0`-`0x07EF` | 16 | `NameBuffer` | The current filename (v3: upper case), zero padded |
 | `0x07F0`-`0x07FF` | 16 | | Unused |
 
 ### File system buffers `0x0800`-`0x0AFF`

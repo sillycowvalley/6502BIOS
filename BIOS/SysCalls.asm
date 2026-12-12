@@ -6,12 +6,12 @@ unit SysCalls
     // Every call returns with Y as it was on entry (the dispatcher saves it) and with
     // N and Z reflecting A (so PinRead's "Z set when low" holds). X is destroyed.
 
-    const byte callCount = 0x40;
+    const byte callCount = 0x41;
 
     // handler for each call ID, in ID order (Docs/API.md)
     const uint[] handlers = {
         Heap.Allocate, Heap.Free, Heap.Available, Heap.Maximum,                     // 0x00
-        File.Exists, File.Delete, File.Dir, File.StartSave, File.AppendStream,      // 0x04
+        File.Exists, File.Delete, SysCalls.invalid, File.StartSave, File.AppendStream, // 0x04 (0x06: no FileDir)
         File.EndSave, File.StartLoad, File.NextStream, File.Format,                 // 0x09
         Serial.WriteChar, Serial.WaitForChar, Serial.IsAvailable, Serial.IsBreak,   // 0x0D
         Print.String, Serial.WriteChar, Print.Hex, Print.NewLine, Print.Space,      // 0x11
@@ -25,7 +25,8 @@ unit SysCalls
         CFile.Open, CFile.Close, CFile.GetC, CFile.Read, CFile.PutC, CFile.Write,   // 0x30
         Args.Count, Args.Get,                                                       // 0x36
         File.Load, File.Size, SysCalls.invalid, SysCalls.invalid,                   // 0x38 (0x3A, 0x3B: v3's flash calls)
-        File.DirChange, File.DirName, File.Rename, File.Entry                       // 0x3C
+        File.DirChange, File.DirName, File.Rename, File.Entry,                      // 0x3C
+        File.FreeSpace                                                              // 0x40
     };
 
     // X = call ID, other inputs as the call needs

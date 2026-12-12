@@ -3,7 +3,7 @@ using System.Text;
 namespace Hopper6502.Bios.Tests;
 
 /// <summary>
-/// A file (or folder) on the disk: its name, its path from the root ("/BIN/LS.COM"), length,
+/// A file (or folder) on the disk: its name, its path from the root ("/bin/ls"), length,
 /// executable flag, first sector, and its entry number.
 /// </summary>
 public sealed record DiskFile(string Name, int Length, bool Executable, int FirstSector, string Path = "", bool Folder = false, int Entry = 0);
@@ -58,7 +58,7 @@ public sealed class CfDisk
 
     public void SetTable(int sector, int value) => SetWord(SectorSize + sector * 2, value);
 
-    /// <summary>Writes an empty file system over the whole card with the folder /BIN, as FORMAT does.</summary>
+    /// <summary>Writes an empty file system over the whole card with the folder /bin, as FORMAT does.</summary>
     public void Format()
     {
         int volume = Math.Min(65535, image.Length / SectorSize);
@@ -75,7 +75,7 @@ public sealed class CfDisk
         {
             if (s < FirstData || s >= volume) SetTable(s, EndOfChain);
         }
-        MakeFolder("BIN");
+        MakeFolder("bin");
     }
 
     private int EntryAt(int index) => DirSector * SectorSize + index * 32;
@@ -126,7 +126,7 @@ public sealed class CfDisk
     /// <summary>Every folder, with its path.</summary>
     public List<DiskFile> Folders() => AllEntries().Where(f => f.Folder).ToList();
 
-    /// <summary>The folder number of a path's folder part ("BIN/LS.COM" gives /BIN's), and its last part.</summary>
+    /// <summary>The folder number of a path's folder part ("bin/ls" gives /bin's), and its last part.</summary>
     private (int Parent, string Name) Resolve(string path)
     {
         var parts = path.Trim('/').Split('/');
@@ -193,7 +193,10 @@ public sealed class CfDisk
     }
 
     /// <summary>Adds a file (the path must be new; its folders must exist). Sectors are taken from the hint upwards, as the BIOS does.</summary>
-    public void Write(string name, byte[] contents, bool executable)
+    public void Write(string name, byte[] contents, bool executable) => Write(name, contents, (byte)(executable ? 0x80 : 0));
+
+    /// <summary>Adds a file with its flags (0x80 a program, 0x20 a VM program).</summary>
+    public void Write(string name, byte[] contents, byte flags)
     {
         var (parent, last) = Resolve(name);
         int first = 0, previous = 0, hint = Hint;
@@ -212,7 +215,7 @@ public sealed class CfDisk
         SetWord(7, hint);
         int at = NewEntry();
         Encoding.ASCII.GetBytes(last).CopyTo(image, at);
-        image[at + 16] = (byte)(executable ? 0x80 : 0);
+        image[at + 16] = flags;
         SetWord(at + 17, parent);
         SetWord(at + 19, first);
         image[at + 21] = (byte)contents.Length;

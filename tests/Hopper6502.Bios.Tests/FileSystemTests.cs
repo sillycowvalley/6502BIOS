@@ -15,7 +15,7 @@ public class FileSystemTests
     private static BiosMachine WithSysTest(Action<CfDisk>? setup = null, int cardSectors = 65536)
     {
         var m = new BiosMachine(boot: false, cardSectors: cardSectors);
-        m.Disk.Write("SYSTEST.COM", Builds.Applet("SysCallTest/SysTest.asm").Image, true);
+        m.Disk.Write("systest", Builds.Applet("SysCallTest/SysTest.asm").Image, true);
         setup?.Invoke(m.Disk);
         m.Boot();
         return m;
@@ -24,7 +24,7 @@ public class FileSystemTests
     private string Run(BoardConsole m, string line)
     {
         string text = m.Command(line, 4_000_000_000);
-        log.WriteLine($"> {line}\n{text}");
+        log.WriteLine($"$ {line}\n{text}");
         return text;
     }
 
@@ -38,14 +38,14 @@ public class FileSystemTests
     {
         // SYSTEST FILL saves n pieces of 256 bytes: odd counts end in the first half of a sector
         var m = WithSysTest();
-        Assert.Equal("W1\n", Run(m, $"SYSTEST FILL F.DAT {pieces}"));
+        Assert.Equal("W1\n", Run(m, $"systest FILL F.DAT {pieces}"));
         byte[] data = m.Disk.Read("F.DAT");
         Assert.Equal(pieces * 256, data.Length);
         m.Disk.Check();
         if (pieces > 0)
         {
             int sum = data.Sum(b => b) & 0xFFFF;
-            Assert.Equal($"{data.Length:X8} {data.Length:X4} {sum:X4} L OK\n", Run(m, "SYSTEST LOAD F.DAT"));
+            Assert.Equal($"{data.Length:X8} {data.Length:X4} {sum:X4} L OK\n", Run(m, "systest LOAD F.DAT"));
         }
     }
 
@@ -59,18 +59,18 @@ public class FileSystemTests
             d.Write("BIG1.DAT", new byte[(free - 10) * 512], false);
         }, cardSectors: 400);
         var filesBefore = m.Disk.Files();
-        string text = Run(m, "SYSTEST FILL NEW.DAT 24");
-        Assert.Equal(" BAD 60\nW0\nDISK FULL\n", text);
+        string text = Run(m, "systest FILL NEW.DAT 24");
+        Assert.Equal(" BAD 60\nW0\ndisk full\n", text);
         Assert.Equal(filesBefore, m.Disk.Files());
         // the failed save's sectors come back at the next file call
-        Assert.Contains($"{10 * 512} BYTES FREE", Run(m, "DIR"));
+        Assert.Contains($"disk {10 * 512} bytes free", Run(m, "mem"));
         Assert.Equal(10 * 512, m.Disk.FreeBytes);
         m.Disk.Check();
         // exactly the free space fits
-        Assert.Equal("W1\n", Run(m, "SYSTEST FILL NEW.DAT 20"));
+        Assert.Equal("W1\n", Run(m, "systest FILL NEW.DAT 20"));
         Assert.Equal(0, m.Disk.FreeBytes);
         m.Disk.Check();
-        Assert.EndsWith("\n0 BYTES FREE\n", "\n" + Run(m, "DIR"));
+        Assert.EndsWith("\ndisk 0 bytes free\n", "\n" + Run(m, "mem"));
     }
 
     [Fact]
@@ -83,13 +83,13 @@ public class FileSystemTests
             d.Write("PAD.DAT", new byte[(free - 30) * 512], false);
         }, cardSectors: 600);
         // 30 sectors free: replacing OLD.DAT (40) with 35 sectors fails and keeps the old file
-        Assert.Equal(" BAD 60\nW0\nDISK FULL\n", Run(m, "SYSTEST FILL OLD.DAT 70"));
+        Assert.Equal(" BAD 60\nW0\ndisk full\n", Run(m, "systest FILL OLD.DAT 70"));
         Assert.Equal(40 * 512, m.Disk.Read("OLD.DAT").Length);
         Assert.Equal((byte)'x', m.Disk.Read("OLD.DAT")[0]);
-        Run(m, "DIR");
+        Run(m, "mem");                                              // a file call frees the failed save
         m.Disk.Check();
         // 25 sectors fit; afterwards the old 40 are free again
-        Assert.Equal("W1\n", Run(m, "SYSTEST FILL OLD.DAT 50"));
+        Assert.Equal("W1\n", Run(m, "systest FILL OLD.DAT 50"));
         Assert.Equal(25 * 512, m.Disk.Read("OLD.DAT").Length);
         Assert.Equal((30 + 40 - 25) * 512, m.Disk.FreeBytes);
         m.Disk.Check();
@@ -98,20 +98,21 @@ public class FileSystemTests
     [Fact]
     public void DirectoryHolds1024Entries()
     {
-        // /BIN, SYSTEST.COM and 1022 more files fill the 1024 entries
+        // /bin, systest, /bin/rm and 1021 more files fill the 1024 entries
         var m = WithSysTest(d =>
         {
-            for (int i = 1; i <= 1022; i++) d.Write($"F{i}.TXT", new byte[] { (byte)i }, false);
+            d.Write("bin/rm", Builds.Applet("Commands/rm.asm").Image, true);
+            for (int i = 1; i <= 1021; i++) d.Write($"F{i}.TXT", new byte[] { (byte)i }, false);
         });
         Assert.Equal(1024, m.Disk.DirEnd);
-        Assert.Equal(" BAD 5F\nDIRECTORY FULL\n", Run(m, "SYSTEST FILL F9999.TXT 1"));
-        Assert.Equal(1023, m.Disk.Files().Count);
-        Assert.Equal("W1\n", Run(m, "SYSTEST FILL F200.TXT 3"));       // replacing still works
+        Assert.Equal(" BAD 5F\ndirectory full\n", Run(m, "systest FILL F9999.TXT 1"));
+        Assert.Equal(1022, m.Disk.Files().Count);
+        Assert.Equal("W1\n", Run(m, "systest FILL F200.TXT 3"));       // replacing still works
         Assert.Equal(768, m.Disk.Read("F200.TXT").Length);
-        Assert.Equal("", Run(m, "DEL F3.TXT"));
-        Assert.Equal("W1\n", Run(m, "SYSTEST FILL F9999.TXT 1"));     // the freed entry
-        Assert.Equal(1023, m.Disk.Files().Count);
-        Assert.Equal(4, m.Disk.Files().Single(f => f.Name == "F9999.TXT").Entry);   // F3.TXT's entry
+        Assert.Equal("", Run(m, "rm F3.TXT"));
+        Assert.Equal("W1\n", Run(m, "systest FILL F9999.TXT 1"));     // the freed entry
+        Assert.Equal(1022, m.Disk.Files().Count);
+        Assert.Equal(5, m.Disk.Files().Single(f => f.Name == "F9999.TXT").Entry);   // F3.TXT's entry
         m.Disk.Check();
     }
 
@@ -123,7 +124,7 @@ public class FileSystemTests
             d.Write("A.TXT", new byte[300], false);
             for (int i = 0; i < 20; i++) d.Write($"P{i}.TXT", new byte[1], false);
         });
-        string text = Run(m, "SYSTEST XSAVE");
+        string text = Run(m, "systest XSAVE");
         Assert.EndsWith("X1\n", text);
         Assert.Equal(1200, m.Disk.Read("MIX.DAT").Length);
         Assert.Equal(300, m.Disk.Read("A.TXT").Length);
@@ -152,13 +153,13 @@ public class FileSystemTests
         var m = new BiosMachine();
         string hex = Builds.Applet("SysCallTest/SysTest.asm").ToIntelHex();
         m.Mark();
-        m.Type("HEX SYSTEST\r");
-        m.WaitFor("SEND HEX:\n");
+        m.Type("hex systest\r");
+        m.WaitFor("send hex:\n");
         m.Type(hex[..(hex.Length / 2)]);
         m.Run(14_000_000);
         m.Type("\x03");
-        m.WaitFor("> ", 400_000_000);
-        Run(m, "DIR");
+        m.WaitFor("$ ", 400_000_000);
+        Run(m, "mem");                                              // a file call frees what it took
         Assert.Empty(m.Disk.Files());
         m.Disk.Check();
     }
@@ -166,7 +167,7 @@ public class FileSystemTests
     [Fact]
     public void ManySavesAndDeletesKeepTheDiskConsistent()
     {
-        var m = WithSysTest();
+        var m = WithSysTest(d => d.Write("bin/rm", Builds.Applet("Commands/rm.asm").Image, true));
         var random = new Random(1);
         var present = new HashSet<string>();
         for (int i = 0; i < 40; i++)
@@ -174,13 +175,13 @@ public class FileSystemTests
             string name = $"R{random.Next(8)}.DAT";
             if (present.Contains(name) && random.Next(3) == 0)
             {
-                Assert.Equal("", Run(m, "DEL " + name));
+                Assert.Equal("", Run(m, "rm " + name));
                 present.Remove(name);
             }
             else
             {
                 int pieces = random.Next(0, 256);
-                Assert.Equal("W1\n", Run(m, $"SYSTEST FILL {name} {pieces}"));
+                Assert.Equal("W1\n", Run(m, $"systest FILL {name} {pieces}"));
                 present.Add(name);
                 Assert.Equal(pieces * 256, m.Disk.Read(name).Length);
             }
@@ -194,24 +195,30 @@ public class FileSystemTests
     {
         var m = WithSysTest();
         m.Sbc.Card.BusyCyclesPerSector = long.MaxValue / 4;
-        string text = Run(m, "SYSTEST FILL X.DAT 4");
-        Assert.Contains("DISK ERROR", text);
+        string text = Run(m, "systest FILL X.DAT 4");
+        Assert.Contains("disk error", text);
     }
 
     [Fact]
-    public void NamesAreCaseInsensitive()
+    public void NamesAreCaseSensitive()
     {
-        var m = WithSysTest(d => d.Write("NOTE.TXT", new byte[3], false));
-        Assert.Equal("", Run(m, "del note.txt"));
-        Assert.DoesNotContain(m.Disk.Files(), f => f.Name == "NOTE.TXT");
+        var m = WithSysTest(d =>
+        {
+            d.Write("bin/rm", Builds.Applet("Commands/rm.asm").Image, true);
+            d.Write("NOTE.TXT", new byte[3], false);
+            d.Write("note.txt", new byte[5], false);
+        });
+        Assert.Equal("", Run(m, "rm note.txt"));
+        Assert.Equal(new[] { "NOTE.TXT" }, m.Disk.Files().Where(f => f.Name.ToLowerInvariant() == "note.txt").Select(f => f.Name));
+        Assert.Equal("file not found\n", Run(m, "rm Note.txt"));
     }
 
     [Fact]
     public void FileCallsWorkAfterDrivingPortBPins()
     {
         var m = WithSysTest(d => d.Write("A.TXT", new byte[300], false));
-        Assert.Equal("G OK\n", Run(m, "SYSTEST GPIO"));
+        Assert.Equal("G OK\n", Run(m, "systest GPIO"));
         Assert.Equal(0x04, m.Sbc.Via.B.Output & 0x07);                // pin 10 high, SCL/SDA output bits 0
-        Assert.Contains("A.TXT", Run(m, "DIR"));
+        Assert.StartsWith("0000012C 012C", Run(m, "systest LOAD A.TXT"));   // 300 bytes
     }
 }

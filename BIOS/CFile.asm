@@ -4,13 +4,12 @@ unit CFile
     // A name ending in ".COM" is saved as an executable.
 
     const byte cMode   = ZP.FSOURCEADDRESSL;      // 0 closed, 1 reading, 2 writing
-    const byte cType   = ZP.FSOURCEADDRESSH;      // 0x80 if writing a .COM file
+    const byte cType   = ZP.FSOURCEADDRESSH;      // 0x80 if writing an executable ("wx")
     const byte cIndexL = ZP.FDESTINATIONADDRESSL; // read position in FileDataBuffer
     const byte cIndexH = ZP.FDESTINATIONADDRESSH;
     const byte countL  = ZP.M8;                   // FRead / FWrite byte counter
     const byte countH  = ZP.M9;
 
-    const string comExtension = ".COM";
 
     // At reset and when a program ends
     Initialize()
@@ -54,7 +53,7 @@ unit CFile
         SEC
     }
 
-    // STR = filename, NEXT = pointer to "r" or "w". Out: TOP = 1 (FILE*) or 0.
+    // STR = path, NEXT = pointer to "r", "w" or "wx" (write an executable). Out: TOP = 1 (FILE*) or 0.
     Open()
     {
         topZero();
@@ -80,11 +79,12 @@ unit CFile
             if (NZ) { CLC return; }
             File.StartSave();
             if (NC) { return; }
-            LDA #(comExtension % 256)
-            LDY #(comExtension / 256)
-            File.EndsWith();
+            LDY #1
+            LDA [ZP.NEXT], Y            // "wx": an executable
+            File.ToUpper();
+            CMP #'X'
             LDA #0
-            ROR A                       // 0x80 if .COM
+            if (Z) { LDA # File.EntryFlag.Executable }
             STA cType
             LDA #2
         }

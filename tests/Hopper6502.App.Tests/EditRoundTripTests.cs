@@ -15,12 +15,12 @@ public class EditRoundTripTests
 
         using var board = new Board();
         byte[] text = "FIRST LINE OF THE FILE\nSECOND LINE\n"u8.ToArray();
-        board.Uploader = new AppletUploader("RECEIVE", tool.ToIntelHex(), formatFirst: true,
-            arguments: "NOTES.TXT", payload: AppletUploader.ReceivePayload(text));
+        board.Uploader = new AppletUploader("receive", tool.ToIntelHex(), formatFirst: true,
+            arguments: "notes.txt", payload: AppletUploader.ReceivePayload(text));
         board.RunUntil(() => board.Uploader.Finished);
         Assert.Equal(UploadStage.Running, board.Uploader.Stage);
 
-        board.Uploader = new AppletUploader("EDIT", editor.ToIntelHex(), arguments: "NOTES.TXT");
+        board.Uploader = new AppletUploader("edit", editor.ToIntelHex(), arguments: "notes.txt");
         board.Session.Send("\r");
         board.RunUntil(() => board.Uploader.Finished);
         Assert.Equal(UploadStage.Running, board.Uploader.Stage);
@@ -31,9 +31,8 @@ public class EditRoundTripTests
         board.Session.Send("NEW ");
         board.RunUntil(() => board.Terminal.ScreenText().Contains("NEW FIRST LINE"));
         board.Session.Send("\x0B" + "D");
-        board.RunUntil(() => board.Terminal.ScreenText().TrimEnd().EndsWith(">", StringComparison.Ordinal));
-        board.Session.Send("DIR\r");
-        board.RunUntil(() => System.Text.RegularExpressions.Regex.IsMatch(board.Terminal.ScreenText(), @"NOTES\.TXT[\s\S]*BYTES FREE"));
-        Assert.Matches($@"NOTES\.TXT\s+{text.Length + 4}\b", board.Terminal.ScreenText());
+        board.RunUntil(() => board.Terminal.AtPrompt());
+        byte[]? saved = new BoardFileSystem(board.Session.CardSnapshot()).Read("notes.txt");
+        Assert.Equal("NEW FIRST LINE OF THE FILE\nSECOND LINE\n", System.Text.Encoding.ASCII.GetString(saved!));
     }
 }

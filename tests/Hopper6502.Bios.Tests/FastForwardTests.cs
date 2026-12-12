@@ -13,11 +13,11 @@ public class FastForwardTests
     {
         console.Boot();
         console.Run(3_000_000);                         // idle at the prompt: the VIA tick interrupts the wait
-        console.Command("MEM");
-        console.Command("DIR");
+        console.Command("mem");
+        console.Command("ls");
         console.Mark();
-        console.Type("DIR XYZ\b\b\b\b\r");             // typed at the line speed, a key at a time
-        console.WaitFor("> ");
+        console.Type("ls XYZ\b\b\b\b\r");             // typed at the line speed, a key at a time
+        console.WaitFor(console.Prompt);
         console.Run(1_234_567);
         console.Command("NOSUCH");
         console.Run(2_000_000);

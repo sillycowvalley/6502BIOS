@@ -10,7 +10,7 @@ if it stops fitting.
 
 | Board | Symbols | Disk | Console | Image | Free below the vectors |
 |-------|---------|------|---------|------:|------:|
-| **v2** | `CPU_14MHZ` (or `CPU_8MHZ` at bring-up), `W65C22_VIA`, `UART_16C550` | CompactFlash, with folders | TL16C550C, 115200 baud, RTS/CTS | 7,496 bytes | 690 bytes |
+| **v2** | `CPU_14MHZ` (or `CPU_8MHZ` at bring-up), `W65C22_VIA`, `UART_16C550` | CompactFlash, with folders | TL16C550C, 115200 baud, RTS/CTS | 7,242 bytes | 944 bytes |
 
 The v3 board ([Board3V3.md](Research/Board3V3.md)) has its
 own copy of the BIOS in `BIOS/V3/`, with its own copy of `Interface/`, kept as it is until the v3
@@ -25,17 +25,17 @@ What the ROM holds (bytes, code and data):
 
 | Unit | Bytes |
 |------|------:|
-| `File` (the file system, folders and paths) | 3,133 |
-| `BIOS` (reset, IRQ, and the shell, which is inlined here) | 1,087 |
+| `File` (the file system, folders and paths) | 2,986 |
+| `BIOS` (reset, IRQ, and the shell, which is inlined here) | 1,103 |
 | `Heap` | 746 |
 | `Long` | 494 |
-| `Messages` | 420 |
+| `Messages` | 421 |
 | `CFile` | 411 |
-| `Shell` (its own methods and data) | 330 |
-| `SysCalls` | 159 |
+| `Shell` (its own methods and data) | 204 |
+| `SysCalls` | 161 |
 | `CompactFlash` | 143 |
 | `Time`, `GPIO`, `Hex`, `Serial`, `Print`, `Args` | 573 |
-| **Total** | **7,496** |
+| **Total** | **7,242** |
 
 ## Source
 
@@ -151,7 +151,7 @@ a program leaves behind, or a load that fails part way, survives into the next c
 `CompactFlash.asm` drives the card in 8-bit True IDE mode on ZP `0xE0`-`0xE7` (`/CS0` only),
 one sector per command, 16-bit LBA (`LBA2` = 0, device `0xE0`). Every command waits for BSY to
 clear (a poll count of about 2 s at 14 MHz, as interrupts may be off at boot) and checks ERR and
-DRQ; a failure is `EEPROMError` (`DISK ERROR`). Reading a sector costs about 21 cycles a byte at
+DRQ; a failure is `EEPROMError` (`disk error`). Reading a sector costs about 21 cycles a byte at
 14 MHz with the board's 7 wait states per CF access. The file system above it keeps one
 512-byte `SectorBuffer` (`0x0800`) as a write-back cache for table, directory and header sectors
 and moves data through `FileDataBuffer` 256 bytes at a time ([FileSystem.md](FileSystem.md)).
@@ -164,15 +164,14 @@ space is stored as a single null, leading and repeated spaces are dropped, and
 `ArgCount` and `ArgGet` never look past `ArgLength`, so text from an earlier, longer line
 cannot appear as an argument.
 
-`NAME` runs `NAME.COM` if it is an executable that does not end in `.BIN`; otherwise if
-`NAME.BIN` exists (or `NAME` is a `.BIN` file) the shell inserts `VM` in front of the
-command line and runs `VM.COM`. A name without a `/` is looked for in the current folder, then
-in `/BIN` (`GeneralBuffer` holds `/BIN/` and the name). `CD` changes the current folder; `/` is
-accepted in the command line. Programs are loaded at `0x0B00` with one `FileLoad` (straight
+A program name runs the file of that name if it has the executable flag; if it has the VM flag
+the shell rebuilds the command line as `vm path ...` (in `HexBuffer`) and runs `vm`. A name
+without a `/` is looked for in the current folder, then in `/bin` (`GeneralBuffer` holds `/bin/`
+and the name). `cd` changes the current folder. Programs are loaded at `0x0B00` with one `FileLoad` (straight
 from the card, the size checked before anything is loaded) only if they fit below the top of
 RAM; the heap then starts on the next page.
 
-`HEX` checks every record: hex digits, record length (at most 128 bytes, the size of
+`hex` checks every record: hex digits, record length (at most 128 bytes, the size of
 `HexBuffer`), checksum, and that data records continue exactly where the previous one ended,
 starting at `0x0B00`. A bad record abandons the file, prints `BAD HEX` and discards the
 rest of the upload (until the line is quiet for 250 ms). The data goes straight to the
@@ -222,13 +221,15 @@ It differs in these ways:
   `Applets/SysCallTest/SysTest.asm` and check the results against .NET: Long maths edge cases,
   printing, heap stress, the timer, GPIO, C files, Ctrl-C and NMI, invalid IDs, Y preserved, and
   the floats of `Applets/System/Float.asm`.
-- `FolderTests` covers folders: `/BIN` from FORMAT, programs found in `/BIN` from any folder
-  and the current folder first, paths with `.` and `..` in every file call, `CD` and DirName
+- `FolderTests` covers folders: `/bin` from `format`, programs found in `/bin` from any folder
+  and the current folder first, paths with `.` and `..` in every file call, `cd` and DirName
   (also a buffer too small), FileEntry, deleting folders (not empty, the current one), a folder
-  not overwritten, FileRename (files moved and renamed, folders refused), HEX into a folder, and
+  not overwritten, FileRename (files moved and renamed, folders refused), `hex` into a folder, and
   the directory's end.
+- `CommandTests` runs the programs of `Applets/Commands` (`ls`, `pwd`, `mkdir`, `rmdir`, `rm`,
+  `mv`, `cp`, `cat`, `df`) from `/bin`.
 - `BootTests`, `ShellTests`, `HexTests`, `FileSystemTests`, `AppletTests` and `BenchmarkTests` cover boot (also at 8 MHz, without a card, unformatted), the RAM copy's write protection,
-  every shell command, FORMAT, HEX uploads (including CC, larger than 32 KB, and the RTS/CTS pause
+  every shell command, `format`, `hex` uploads (including CC, larger than 32 KB, and the RTS/CTS pause
   with nothing lost), the file system's limits and failures (disk full, 1024 entries, half-sector
   saves, a save cut off by a power failure and an abandoned upload freed at the next call, a card
   that stays busy), every applet in `Applets/` end to end (EDIT edits and saves, VASM assembles the
@@ -245,25 +246,26 @@ repeatable) from a command's Enter to the next prompt, and fails if a figure gro
 
 | Work | Cycles | Time |
 |------|-------:|-----:|
-| `DIR` (9 files) | 313,897 | 22.4 ms |
-| Load `CC.COM` (24.9 KB) | 570,829 | 40.8 ms |
-| Save 32 x 256 bytes (`SYSTEST FILL`) | 1,582,774 | 113.1 ms |
-| `CC HELLO` (compile `hello.c`) | 912,508 | 65.2 ms |
-| Run the compiled `HELLO` | 49,165 | 3.5 ms |
-| `VASM HELLO` | 632,517 | 45.2 ms |
-| `HELLO.BIN` through `VM.COM` | 192,756 | 13.8 ms |
-| `SYSTEST MATH` (Long maths) | 1,439,061 | 102.8 ms |
-| `SYSTEST HEAP` (heap stress) | 94,813,512 | 6,772 ms |
-| `EDIT`: open a 1.6 KB file | 9,205,865 | 657.6 ms |
-| `EDIT`: `^K D` save and exit | 5,182,287 | 370.2 ms |
-| `HEX` upload of SYSTEST (15,649 characters) | 20,086,053 | 1,435 ms |
+| `ls -l /bin` (6 files) | 238,554 | 17.0 ms |
+| Load `/bin/cc` (24.9 KB) | 580,806 | 41.5 ms |
+| Save 32 x 256 bytes (`systest FILL`) | 1,612,708 | 115.2 ms |
+| `cc hello` (compile `hello.c`) | 923,689 | 66.0 ms |
+| Run the compiled `hello` | 50,629 | 3.6 ms |
+| `vasm vhello` | 641,201 | 45.8 ms |
+| `vhello` (a VM program) through `vm` | 199,522 | 14.3 ms |
+| `systest MATH` (Long maths) | 1,461,381 | 104.4 ms |
+| `systest HEAP` (heap stress) | 94,833,423 | 6,774 ms |
+| `edit`: open a 1.6 KB file | 9,214,741 | 658.2 ms |
+| `edit`: `^K D` save and exit | 5,192,413 | 370.9 ms |
+| `hex` upload of SYSTEST (16,052 characters) | 20,621,641 | 1,473 ms |
 
 Lookups read the directory only up to its end (the highest entry ever used), not all 64 sectors,
-so a card with few files is quick to search. `HEX` is paced by the line (the characters alone take 19.0 million cycles); SYSTEST is
-larger now that it carries the float code. Loading programs costs about 20 cycles a byte
+so a card with few files is quick to search. Programs typed without a `/` are looked for in the
+current folder first, then in `/bin`, which costs a few thousand cycles. `hex` is paced by the line
+(the characters alone take 19.5 million cycles). Loading programs costs about 20 cycles a byte
 (FileLoad straight from the card). What is left
 is the serial line: the emulator's UART paces output at 115200 baud (1,215 cycles a character
-at 14 MHz), so `DIR` and EDIT's screen drawing are bound by the line.
+at 14 MHz), so `ls` and EDIT's screen drawing are bound by the line.
 
 ## v3
 
@@ -291,6 +293,5 @@ wear spread); and `RX` / `TX` with the IDE's XMODEM sender and receiver.
   being filled needs `SectorBuffer`).
 - The BIOS keeps the free count in RAM: a card changed behind its back (another computer) needs a
   reset before the next save.
-- Unix-style commands in `/bin`, lower-case names and the `$` prompt
-  ([Research/Folders.md](Research/Folders.md)) are not built yet; `DIR` and `DEL` are still in the
-  ROM. Programs still end in `.COM` (VM programs in `.BIN`).
+- The IDE cannot yet put all of `Applets/Commands` in `/bin` in one step, and the emulated card
+  starts blank ([Research/Folders.md](Research/Folders.md)).

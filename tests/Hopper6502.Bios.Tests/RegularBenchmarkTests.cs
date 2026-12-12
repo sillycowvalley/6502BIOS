@@ -21,13 +21,13 @@ public class RegularBenchmarkTests
     {
         var build = Builds.Benchmark(file);
         var m = new BiosMachine(boot: false);
-        m.Disk.Write(name + ".COM", build.Image, true);
+        m.Disk.Write(name, build.Image, true);
         m.Boot();
         m.Mark();
         m.Type(name + "\r");
         m.WaitFor("\n", 50_000_000);
         long start = m.LastMatchCycle;
-        string text = m.WaitFor("> ", 20_000_000_000)[..^2].Replace("\r", "");
+        string text = BoardConsole.BeforePrompt(m.WaitFor("$ ", 20_000_000_000)).Replace("\r", "");
         long cycles = m.LastMatchCycle - start;
         log.WriteLine(text);
         log.WriteLine($"{name}: {build.Size} bytes, {cycles:N0} cycles, {cycles / Hz:F3} s at 14 MHz");

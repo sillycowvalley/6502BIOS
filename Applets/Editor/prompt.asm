@@ -192,13 +192,20 @@ unit Prompt
                         Char.IsAlphaNumeric();
                         if (NC) 
                         {
-                            CMP #'.'
+                            CMP #'.'            // a path: '.', '-' and '/' too
                             if (NZ)
                             {
-                                continue;
+                                CMP #'-'
+                                if (NZ)
+                                {
+                                    CMP #'/'
+                                    if (NZ)
+                                    {
+                                        continue;
+                                    }
+                                }
                             }
                         }
-                        Char.ToUpper();
                         STA promptLastChar
                         SEC
                     }
@@ -213,13 +220,20 @@ unit Prompt
                         Char.IsAlphaNumeric();
                         if (NC) 
                         {
-                            CMP #'.'
+                            CMP #'.'            // a path: '.', '-' and '/' too
                             if (NZ)
                             {
-                                continue;
+                                CMP #'-'
+                                if (NZ)
+                                {
+                                    CMP #'/'
+                                    if (NZ)
+                                    {
+                                        continue;
+                                    }
+                                }
                             }
                         }
-                        Char.ToUpper();
                         STA promptLastChar
                         SEC
                     }
@@ -275,7 +289,7 @@ unit Prompt
 #else        
         SMB7 EditorFlags // entering a filename
 #endif
-        LDA #13  // Max filename length for the file system
+        LDA #63  // the longest path (the buffer holds 80)
         GetString();
 #ifdef UNIVERSAL
         LDA #0b01111111

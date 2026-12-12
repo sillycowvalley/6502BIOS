@@ -63,7 +63,7 @@ public class TemplatesTests
         var (path, _) = Templates.CreateApplet(folder, "Greeter", Applets);
         var result = BuildService.Build(path, Read);
         using var board = new Board();
-        board.Uploader = new AppletUploader("GREETER", result.ToIntelHex(), formatFirst: true);
+        board.Uploader = new AppletUploader("greeter", result.ToIntelHex(), formatFirst: true);
         board.RunUntil(() => board.Output.ToString().Contains("Hello from Greeter!"));
     }
 
@@ -139,11 +139,11 @@ public class QuickReferenceTests
     {
         var blocks = Docs();
         Assert.Contains(blocks, b => b.Kind == DocBlockKind.Heading2 && b.Text == "Built-in commands");
-        int dir = QuickReference.Find(blocks, "DIR");
-        Assert.True(dir >= 0);
-        Assert.Contains(blocks[dir].Rows!, r => r[0] == "`DIR`" && r[1].StartsWith("List the current folder", StringComparison.Ordinal));
-        foreach (string command in new[] { "DEL path", "CD path", "HEX path", "MEM", "FORMAT", "CLS", "EXIT" })
-            Assert.Contains(blocks[dir].Rows!, r => r[0] == $"`{command}`");
+        int cd = QuickReference.Find(blocks, "cd");
+        Assert.True(cd >= 0);
+        Assert.Contains(blocks[cd].Rows!, r => r[0] == "`cd path`" && r[1].StartsWith("Change the current folder", StringComparison.Ordinal));
+        foreach (string command in new[] { "cd path", "hex path", "mem", "format", "clear", "exit" })
+            Assert.Contains(blocks[cd].Rows!, r => r[0] == $"`{command}`");
     }
 
     [AvaloniaFact]
@@ -154,7 +154,7 @@ public class QuickReferenceTests
         window.Show();
         Dispatcher.UIThread.RunJobs();
         Assert.True(window.Find("FOpen"));
-        Assert.True(window.Find("FORMAT"));
+        Assert.True(window.Find("format"));
         Assert.True(window.ShownBlock >= 0);
         Assert.False(window.Find("NoSuchThingAtAll"));
         window.Find("if");

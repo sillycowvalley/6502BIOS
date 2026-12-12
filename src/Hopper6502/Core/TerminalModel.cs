@@ -351,10 +351,18 @@ public sealed class TerminalModel
     }
 
     /// <summary>
-    /// True if the cursor waits just after a prompt alone on its line, such as the BIOS's
-    /// <c>&gt; </c>: the shell is ready for a command (no program is running).
+    /// True if the cursor waits just after a prompt alone on its line: the v2 BIOS's
+    /// <c>/path $ </c> or v3's <c>&gt; </c>. The shell is ready for a command (no program is running).
     /// </summary>
-    public bool AtPrompt(string prompt = "> ") =>
+    public bool AtPrompt()
+    {
+        string row = RowText(CursorRow);
+        if (CursorCol != row.Length + 1) return false;
+        return row == ">" || row == " $" || (row.EndsWith(" $", StringComparison.Ordinal) && (row.StartsWith('/') || row == "? $"));
+    }
+
+    /// <summary>True if the cursor waits just after the given prompt alone on its line.</summary>
+    public bool AtPrompt(string prompt) =>
         CursorCol == prompt.Length && RowText(CursorRow) == prompt.TrimEnd();
 
     /// <summary>The whole screen as text, one line per row, trailing blank lines removed.</summary>

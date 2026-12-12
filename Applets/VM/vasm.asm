@@ -1,4 +1,4 @@
-// Assembles VM bytecode from .VMA files to .BIN files
+// Assembles VM bytecode from .vma files to VM programs (the VM flag, no extension)
 program VASM
 {
     //#define UNIVERSAL
@@ -45,46 +45,48 @@ program VASM
     const string msgFailedSaving   = "Failed Writing Output\n";
     const string msgSuccess        = " Created\n";
     
-    getFilename() // appends .VMA if missing
+    getFilename() // appends ".vma" when the last part of the path has no '.'
     {
         LDA #1
         Args.GetArg();  // ZP.STR points to filename
         
-        // Scan for dot in filename
+        LDX #0          // not 0 once a '.' is seen in the last part
         LDY #0
         loop
         {
             LDA [ZP.STR], Y
-            if (Z) { break; }    // End of string - no dot found
+            if (Z) { break; }
             CMP #'.'
-            if (Z) { return; }   // Found dot - extension exists, done
+            if (Z) { LDX #1 }
+            CMP #'/'
+            if (Z) { LDX #0 }
             INY
         }
+        CPX #0
+        if (NZ) { return; }  // it has an extension
         
-        // No dot found, Y points to null terminator
-        // Append ".VMA" 
+        // Y points to the null terminator: append ".vma"
         LDA #'.'
         STA [ZP.STR], Y
         INY
-        LDA #'V'
+        LDA #'v'
         STA [ZP.STR], Y
         INY
-        LDA #'M'
+        LDA #'m'
         STA [ZP.STR], Y
         INY
-        LDA #'A'
+        LDA #'a'
         STA [ZP.STR], Y
         INY
         LDA #0               // New null terminator
         STA [ZP.STR], Y
     }
     
-    // Create output filename: "HELLO" | "HELLO.VMA" -> "HELLO.BIN"
-    // STR -> STR
+    // The program's name: the source's path without its ".vma" ("hello.vma" -> "hello").
+    // STR -> STR; C clear if there is no memory or the path is too long.
     makeOutputName()
     {
-        // Allocate buffer for output name (14 bytes max + ".BIN" + null)
-        LDA #20
+        LDA #64
         STA ZP.ACCL
         STZ ZP.ACCH
         Memory.Allocate();
@@ -93,42 +95,54 @@ program VASM
             return;
         }
         
-        // Copy source name
+        // copy the source's path
         LDY #0
         loop
         {
             LDA [ZP.STR], Y
-            if (Z) { break; }  // Found null
-            CMP #'.'
-            if (Z) { break; }  // Found "." (like ".VMA")
-            
             STA [ZP.IDX], Y
+            if (Z) { break; }
             INY
-            CPY #13  // Max filename length
+            CPY #63
             if (Z)
             {
                 CLC
                 return;
             }
         }
-        
-        // Append ".BIN"
-        LDA #'.'
-        STA [ZP.IDX], Y
-        INY
-        LDA #'B'
-        STA [ZP.IDX], Y
-        INY
-        LDA #'I'
-        STA [ZP.IDX], Y
-        INY
-        LDA #'N'
-        STA [ZP.IDX], Y
-        INY
-        
-        // Null terminate
-        LDA #0
-        STA [ZP.IDX], Y
+        // drop a ".vma" at its end
+        CPY #5
+        if (C)
+        {
+            PHY
+            DEY
+            LDA [ZP.IDX], Y
+            CMP #'a'
+            if (Z)
+            {
+                DEY
+                LDA [ZP.IDX], Y
+                CMP #'m'
+                if (Z)
+                {
+                    DEY
+                    LDA [ZP.IDX], Y
+                    CMP #'v'
+                    if (Z)
+                    {
+                        DEY
+                        LDA [ZP.IDX], Y
+                        CMP #'.'
+                        if (Z)
+                        {
+                            LDA #0
+                            STA [ZP.IDX], Y
+                        }
+                    }
+                }
+            }
+            PLY
+        }
         
         LDA ZP.IDXL
         STA ZP.STRL
@@ -179,7 +193,7 @@ program VASM
                 Error();
                 break;
             }
-            // "<source>.VMA" -> STR
+            // "<source>.vma" -> STR
             getFilename();
             
             Buffer.Initialize();

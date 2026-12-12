@@ -48,11 +48,11 @@ program CC
     const byte outputNameL = ccSlots+2;
     const byte outputNameH = ccSlots+3;
     
-    // Create output filename: "HELLO" -> "HELLO.COM"
+    // The program's name: the source's path without its ".c" ("hello.c" -> "hello",
+    // "src/fibo.c" -> "src/fibo"). Out: C set, STR = it; C clear on an error (shown).
     makeOutputName()
     {
-        // Allocate buffer for output name (14 bytes max + ".COM" + null)
-        LDA #20
+        LDA #64
         STA ZP.ACCL
         STZ ZP.ACCH
         Memory.Allocate();
@@ -67,18 +67,15 @@ program CC
         LDA ZP.IDXH
         STA outputNameH
         
-        // Copy source name
+        // copy the source's path
         LDY #0
         loop
         {
             LDA [sourceName], Y
-            if (Z) { break; }  // Found null
-            CMP #'.'
-            if (Z) { break; }  // Found "." (like ".C")
-            
             STA [ZP.IDX], Y
+            if (Z) { break; }
             INY
-            CPY #13  // Max filename length
+            CPY #63
             if (Z)
             {
                 LDA # Error.FilenameTooLong
@@ -87,24 +84,25 @@ program CC
                 return;
             }
         }
-        
-        // Append ".COM"
-        LDA #'.'
-        STA [ZP.IDX], Y
-        INY
-        LDA #'C'
-        STA [ZP.IDX], Y
-        INY
-        LDA #'O'
-        STA [ZP.IDX], Y
-        INY
-        LDA #'M'
-        STA [ZP.IDX], Y
-        INY
-        
-        // Null terminate
-        LDA #0
-        STA [ZP.IDX], Y
+        // drop a ".c" at its end
+        CPY #3
+        if (C)
+        {
+            DEY
+            LDA [ZP.IDX], Y
+            CMP #'c'
+            if (Z)
+            {
+                DEY
+                LDA [ZP.IDX], Y
+                CMP #'.'
+                if (Z)
+                {
+                    LDA #0
+                    STA [ZP.IDX], Y
+                }
+            }
+        }
         
         LDA outputNameL
         STA STRL
@@ -114,68 +112,32 @@ program CC
         SEC
     }
     
-    // Get filename argument from command line
-    // Input:  None (reads from command line buffer at Address.LineBuffer)
-    // Output: C set if filename found, clear if none
-    //         ZP.STR = pointer to filename (null-terminated, uppercase)
-    //         A = filename length
-    // Note:   Returns first argument after program name
-    //         BIOS has already uppercased the input
-    GetFilename()
-    {
-        PHY
-        PHX
-        
-        Args.GetArgument(); // filename length -> A, X != 0 means "." seen
-        
-        // append ".C" if there is no "."
-        CPX #0
-        if (Z)
-        {
-            // getArgument gives us a STR that is pointing into Address.LineBuffer so we can extend the filename safely
-            LDY #0
-            loop
-            {
-                LDA [ZP.STR], Y
-                if (Z) { break; } 
-                INY
-            }
-            LDA #'.'
-            STA [ZP.STR], Y
-            INY
-            LDA #'C'
-            STA [ZP.STR], Y
-            INY
-            LDA #0
-            STA [ZP.STR], Y
-            TYA // length -> A
-        }
-        PLX
-        PLY
-    }
 
-    getFilename() // appends .C if missing
+    getFilename() // appends ".c" when the last part of the path has no '.'
     {
         LDA #1
         Args.GetArg();  // ZP.STR points to filename
         
-        // Scan for dot in filename
+        LDX #0          // not 0 once a '.' is seen in the last part
         LDY #0
         loop
         {
             LDA [ZP.STR], Y
-            if (Z) { break; }    // End of string - no dot found
+            if (Z) { break; }
             CMP #'.'
-            if (Z) { return; }   // Found dot - extension exists, done
+            if (Z) { LDX #1 }
+            CMP #'/'
+            if (Z) { LDX #0 }
             INY
         }
+        CPX #0
+        if (NZ) { return; }  // it has an extension
         
-        // No dot found, Y points to null terminator
-        // Append ".C" 
+        // Y points to the null terminator: append ".c"
         LDA #'.'
         STA [ZP.STR], Y
         INY
-        LDA #'C'
+        LDA #'c'
         STA [ZP.STR], Y
         INY
         LDA #0               // New null terminator
@@ -202,7 +164,7 @@ program CC
             Errors.Show();
             return;
         }
-        getFilename(); // appends .C if missing
+        getFilename(); // appends .c if missing
         LDA ZP.STRL
         STA sourceNameL
         LDA ZP.STRH
@@ -281,7 +243,7 @@ if (NC)
             CodeGen.Compile();
             if (C)
             {
-                // Create output filename by adding ".COM"
+                // the program's name: the source's without ".c"
                 makeOutputName(); // -> STR
                 if (C)
                 {

@@ -15,7 +15,7 @@ public class AppletTests
     private string Run(BoardConsole m, string line, long maxCycles = 2_000_000_000)
     {
         string text = m.Command(line, maxCycles);
-        log.WriteLine($"> {line}\n{text}");
+        log.WriteLine($"$ {line}\n{text}");
         return text;
     }
 
@@ -30,16 +30,17 @@ public class AppletTests
     public void VasmAssemblesASampleAndTheVmRunsItByName()
     {
         var m = new BiosMachine(boot: false);
-        m.Disk.Write("HELLO.VMA", Sample("VM/Samples/Hello.vma"), false);   // before boot: the BIOS keeps the free count
+        m.Disk.Write("hello.vma", Sample("VM/Samples/Hello.vma"), false);   // before boot: the BIOS keeps the free count
         m.Boot();
-        Assert.DoesNotContain("BAD", m.UploadHex("VASM", Builds.Applet("VM/vasm.asm").ToIntelHex()));
-        Assert.DoesNotContain("BAD", m.UploadHex("VM", Builds.Applet("VM/VM.asm").ToIntelHex()));
-        Assert.Contains("Created", Run(m, "VASM HELLO"));
-        Assert.Contains("Hello, World!", Run(m, "HELLO"));
-        Assert.Contains("Hello, World!", Run(m, "VM HELLO"));
-        Assert.Contains("Hello, World!", Run(m, "HELLO.BIN"));
+        Assert.DoesNotContain("bad", m.UploadHex("/bin/vasm", Builds.Applet("VM/vasm.asm").ToIntelHex()));
+        Assert.DoesNotContain("bad", m.UploadHex("/bin/vm", Builds.Applet("VM/VM.asm").ToIntelHex()));
+        Assert.Contains("Created", Run(m, "vasm hello"));
+        var program = m.Disk.Files().Single(f => f.Name == "hello");          // a VM program: the VM flag, no extension
+        Assert.False(program.Executable);
+        Assert.Contains("Hello, World!", Run(m, "hello"));                    // the shell runs it through vm
+        Assert.Contains("Hello, World!", Run(m, "vm hello"));
         m.Disk.Check();
-        Assert.Contains("MEMORY 54526 BYTES FREE", Run(m, "MEM"));
+        Assert.Contains("memory 54526 bytes free", Run(m, "mem"));
     }
 
     [Theory]
@@ -47,11 +48,11 @@ public class AppletTests
     [InlineData("noel.vma")]
     public void VasmAndVmRunTheOtherSamples(string sample)
     {
-        var m = With(("VASM.COM", "VM/vasm.asm"), ("VM.COM", "VM/VM.asm"));
-        string name = Path.GetFileNameWithoutExtension(sample).ToUpperInvariant();
-        m.Disk.Write(name + ".VMA", Sample("VM/Samples/" + sample), false);
+        var m = With(("bin/vasm", "VM/vasm.asm"), ("bin/vm", "VM/VM.asm"));
+        string name = Path.GetFileNameWithoutExtension(sample);
+        m.Disk.Write(name + ".vma", Sample("VM/Samples/" + sample), false);
         m.Boot();
-        Assert.Contains("Created", Run(m, "VASM " + name, 4_000_000_000));
+        Assert.Contains("Created", Run(m, "vasm " + name, 4_000_000_000));
         string text = Run(m, name, 8_000_000_000);
         Assert.DoesNotContain("Bad Binary", text);
         Assert.DoesNotContain("not found", text);
@@ -65,12 +66,12 @@ public class AppletTests
     [InlineData("Args.c", " ONE", "Argument:   ONE")]
     public void CcCompilesSamplesAndTheyRun(string sample, string args, string expected)
     {
-        var m = With(("CC.COM", "C/CC.asm"));
-        string name = Path.GetFileNameWithoutExtension(sample).ToUpperInvariant();
-        m.Disk.Write(name + ".C", Sample("C/Samples/" + sample), false);
+        var m = With(("bin/cc", "C/CC.asm"));
+        string name = Path.GetFileNameWithoutExtension(sample);
+        m.Disk.Write(name + ".c", Sample("C/Samples/" + sample), false);
         m.Boot();
-        string compile = Run(m, "CC " + name, 8_000_000_000);
-        Assert.True(m.Disk.Files().Any(f => f.Name == name + ".COM"), compile);
+        string compile = Run(m, "cc " + name, 8_000_000_000);
+        Assert.True(m.Disk.Files().Any(f => f.Name == name && f.Executable), compile);
         Assert.Contains(expected, Run(m, name + args, 8_000_000_000));
         m.Disk.Check();
     }
@@ -78,66 +79,66 @@ public class AppletTests
     [Fact]
     public void CcCompilesTypeAndTheProgramRuns()
     {
-        var m = With(("CC.COM", "C/CC.asm"));
-        m.Disk.Write("TYPE.C", Sample("C/Tools/Type.c"), false);
+        var m = With(("bin/cc", "C/CC.asm"));
+        m.Disk.Write("type.c", Sample("C/Tools/Type.c"), false);
         m.Boot();
-        string text = Run(m, "CC TYPE", 4_000_000_000);
-        Assert.True(m.Disk.Files().Any(f => f.Name == "TYPE.COM" && f.Executable), text);
-        Assert.Contains("FILE* fp = fopen(arg, \"r\");", Run(m, "TYPE TYPE.C").Replace("\r", ""));
+        string text = Run(m, "cc type.c", 4_000_000_000);
+        Assert.True(m.Disk.Files().Any(f => f.Name == "type" && f.Executable), text);
+        Assert.Contains("FILE* fp = fopen(arg, \"r\");", Run(m, "type type.c").Replace("\r", ""));
         m.Disk.Check();
     }
 
     [Fact]
     public void DotRunsAndQuitsWithEscape()
     {
-        var m = With(("DOT.COM", "dot.asm"));
+        var m = With(("dot", "dot.asm"));
         m.Boot();
         m.Mark();
-        m.Type("DOT\r");
+        m.Type("dot\r");
         m.Run(35_000_000);
         m.Type("\x1b[A\x1b[C");
         m.Run(35_000_000);
         m.Type("\x1b");
         m.Run(35_000_000);
-        Assert.Contains("Goodbye!", m.WaitFor("> ", 1_000_000_000));
+        Assert.Contains("Goodbye!", m.WaitFor("$ ", 1_000_000_000));
     }
 
     [Fact]
     public void EditorSavesTypedText()
     {
-        var m = With(("EDIT.COM", "Editor/edit.asm"));
+        var m = With(("edit", "Editor/edit.asm"));
         m.Boot();
         m.Mark();
-        m.Type("EDIT NOTE.TXT\r");
+        m.Type("edit note.txt\r");
         m.Run(35_000_000);
         m.Type("Hello from EDIT");
         m.Run(35_000_000);
         m.Type("\x0B" + "D");
-        m.WaitFor("> ", 1_000_000_000);
-        Assert.StartsWith("Hello from EDIT", Encoding.ASCII.GetString(m.Disk.Read("NOTE.TXT")));
+        m.WaitFor("$ ", 1_000_000_000);
+        Assert.StartsWith("Hello from EDIT", Encoding.ASCII.GetString(m.Disk.Read("note.txt")));
         m.Disk.Check();
     }
 
     [Fact]
     public void EditorOpensAnExistingFile()
     {
-        var m = With(("EDIT.COM", "Editor/edit.asm"));
-        m.Disk.Write("OLD.TXT", Encoding.ASCII.GetBytes("line one\nline two\n"), false);
+        var m = With(("edit", "Editor/edit.asm"));
+        m.Disk.Write("old.txt", Encoding.ASCII.GetBytes("line one\nline two\n"), false);
         m.Boot();
         m.Mark();
-        m.Type("EDIT OLD.TXT\r");
+        m.Type("edit old.txt\r");
         m.Run(70_000_000);
         Assert.Contains("line two", m.Output);
         m.Type("\x0B" + "Q");
-        m.WaitFor("> ", 1_000_000_000);
+        m.WaitFor("$ ", 1_000_000_000);
     }
 
     [Fact]
     public void SysTestRunsFromTheCard()
     {
-        var m = With(("SYSTEST.COM", "SysCallTest/SysTest.asm"));
+        var m = With(("systest", "SysCallTest/SysTest.asm"));
         m.Boot();
-        Assert.Equal("01 [SYSTEST]0\n", Run(m, "SYSTEST"));
+        Assert.Equal("01 [systest]0\n", Run(m, "systest"));
     }
 
     /// <summary>
@@ -152,11 +153,11 @@ public class AppletTests
     public void BenchFindsTheI2cDeviceAndTheButtonLightsTheLed(long clockHz, bool withDevice)
     {
         var m = new BiosMachine(boot: false, clockHz: clockHz);
-        m.Disk.Write("BENCH.COM", Builds.Applet("Tools/bench.asm").Image, true);
+        m.Disk.Write("bench", Builds.Applet("Tools/bench.asm").Image, true);
         if (withDevice) m.Sbc.I2c.Attach(new Ssd1306());
         m.Boot();
         m.Mark();
-        m.Type("BENCH\r");
+        m.Type("bench\r");
         string text = m.WaitFor("ANY KEY ENDS.\n", 4_000_000_000);
         log.WriteLine(text);
         Assert.Contains(withDevice ? "I2C: 3C\nOLED: DONE\n" : "I2C: NONE\nHOLD", text);
@@ -172,8 +173,8 @@ public class AppletTests
 
         m.Sbc.Via.A.ExternalLow = 0x02;
         m.Run(clockHz / 100);
-        m.Type("X");
-        m.WaitFor("> ", 1_000_000_000);
+        m.Type("x");
+        m.WaitFor("$ ", 1_000_000_000);
         m.Sbc.Via.A.ExternalLow = 0x00;
         Assert.Equal(0, m.Sbc.Via.A.Pins & 0x01);                     // the key turned it off
         Assert.False(m.Sbc.RomEnabled);                                // PB7 untouched
@@ -187,16 +188,16 @@ public class AppletTests
     public void BenchFillsA128By64Oled()
     {
         var m = new BiosMachine(boot: false);
-        m.Disk.Write("BENCH.COM", Builds.Applet("Tools/bench.asm").Image, true);
+        m.Disk.Write("bench", Builds.Applet("Tools/bench.asm").Image, true);
         var oled = new Ssd1306();
         oled.Scribble();
         m.Sbc.I2c.Attach(oled);
         m.Boot();
         m.Mark();
-        m.Type("BENCH\r");
+        m.Type("bench\r");
         string text = m.WaitFor("ANY KEY ENDS.\n", 4_000_000_000);
-        m.Type("X");
-        m.WaitFor("> ", 1_000_000_000);
+        m.Type("x");
+        m.WaitFor("$ ", 1_000_000_000);
         Assert.Contains("I2C: 3C\nOLED: DONE\n", text);
         log.WriteLine(oled.Picture(0, 128, 8));
 
@@ -280,11 +281,11 @@ public class AppletTests
     }
 
     [Fact]
-    public void VmWithoutVmComIsFileNotFound()
+    public void AVmProgramWithoutVmIsFileNotFound()
     {
         var m = new BiosMachine(boot: false);
-        m.Disk.Write("HELLO.BIN", new byte[] { (byte)'V', (byte)'M', (byte)'B', 0, 0, 0 }, false);
+        m.Disk.Write("hello", new byte[] { (byte)'V', (byte)'M', (byte)'B', 0, 0, 0 }, 0x20);
         m.Boot();
-        Assert.Equal("FILE NOT FOUND\n", Run(m, "HELLO"));
+        Assert.Equal("file not found\n", Run(m, "hello"));
     }
 }

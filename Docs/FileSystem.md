@@ -20,8 +20,8 @@ the v3 board's own BIOS (`BIOS/V3/`) uses its flash.
 # v2: CompactFlash
 
 A CompactFlash card in 8-bit True IDE mode (ZP `0xE0`-`0xE7`), sectors of 512 bytes
-addressed by 16-bit LBA. `FORMAT` reads the card's size (IDENTIFY DEVICE), uses at most
-65535 sectors, writes an empty file system and makes the folder `/BIN`.
+addressed by 16-bit LBA. `format` reads the card's size (IDENTIFY DEVICE), uses at most
+65535 sectors, writes an empty file system and makes the folder `/bin`.
 
 ## Layout
 
@@ -41,10 +41,10 @@ addressed by 16-bit LBA. `FORMAT` reads the card's size (IDENTIFY DEVICE), uses 
 | 5 | 2 | Free sectors (not counting a save in progress) |
 | 7 | 2 | Where to start looking for a free sector |
 | 9 | 2 | First sector of the save in progress (`0`: none) |
-| 11 | 2 | The directory's end: one past the highest entry ever used (it never goes down until `FORMAT`) |
+| 11 | 2 | The directory's end: one past the highest entry ever used (it never goes down until `format`) |
 | 13-511 | | Zero |
 
-Numbers are LSB first. A card without the signature is reported as `DISK NOT FORMATTED`.
+Numbers are LSB first. A card without the signature is reported as `disk not formatted`.
 
 ### Allocation table (sectors 1-256)
 
@@ -62,7 +62,7 @@ One directory for the whole card. Each entry names the folder it is in.
 
 | Offset | Size | Field |
 |--------|------|-------|
-| 0 | 16 | Name, upper case, zero padded (1-15 characters: `A`-`Z`, `0`-`9` and `.`; names are upper-cased, so `hello.txt` and `HELLO.TXT` are the same file) |
+| 0 | 16 | Name, zero padded (1-15 characters: `a`-`z`, `A`-`Z`, `0`-`9`, `.` and `-`; case-sensitive, so `notes` and `Notes` are two files) |
 | 16 | 1 | Flags: bit 7 executable, bit 6 folder, bit 5 VM program |
 | 17 | 2 | Its folder: that folder's entry number + 1; `0` = the root |
 | 19 | 2 | First sector (`0` for an empty file or a folder) |
@@ -83,7 +83,7 @@ quick to search. A new file takes the first free entry below the end, else the e
   `0x40`). It is deleted only when no entry names it and it is not the current folder.
 - FileRename changes an entry's name and folder in place: no data moves. Folders are not renamed
   or moved, so no folder can end up inside itself.
-- Programs are looked for in the current folder, then in `/BIN` ([Shell.md](Shell.md#running-programs)).
+- Programs are looked for in the current folder, then in `/bin` ([Shell.md](Shell.md#running-programs)).
 
 ## How the BIOS writes
 
@@ -100,7 +100,7 @@ A save that fails (disk full, the 16 MB limit, a card error), is abandoned (anot
 FileStartLoad, FileStartSave, FileLoad, FileDelete, Close) or is cut off by a power failure
 leaves its sectors allocated and recorded in the header; the next file call (at boot, the
 `MEM` line) frees them and clears the record. The directory never points to a half-saved file.
-A power cut between steps 3 and 4 can leave sectors allocated to no file; `FORMAT` recovers
+A power cut between steps 3 and 4 can leave sectors allocated to no file; `format` recovers
 them. Replacing a file needs room for the old and the new copy at once.
 
 `FileDelete` clears the directory entry, frees the chain, then writes the header.
@@ -117,7 +117,7 @@ written to it means no card, and the BIOS reports `DISK NOT FOUND`.
 | `0x0800`-`0x09FF` | `SectorBuffer`: one table, directory or header sector (a write-back cache of one sector); during a save also the first half of the sector being filled |
 | `0x0A00`-`0x0AFF` | `FileDataBuffer`: 256 bytes of data being loaded or saved (half a sector) |
 | `0x0600`-`0x0635` | The save in progress (name, entry, folder, replaced file, first sector), the buffer's state, a copy of the header, the live free count, the current folder and a path walk's state |
-| `0x07E0`-`0x07EF` | The current name (the last part of a path) in upper case |
+| `0x07E0`-`0x07EF` | The current name (the last part of a path) |
 
 FileNextStream reads the whole sector each time and keeps the half it needs, so streaming
 reads each sector twice; FileLoad reads each sector once, straight into place.
@@ -178,7 +178,7 @@ A power cut before step 3 ends leaves that slot without a good checksum, and the
 the slot before it: the file system as it was before the save. A save that fails (disk full, a
 flash error), is abandoned or is cut off never reaches the flash's metadata; its clusters are
 freed in RAM at the next file call. Replacing a file needs room for the old and the new copy at
-once. `FileDelete` and `FORMAT` commit too.
+once. `FileDelete` and `format` commit too.
 
 Endurance: the SST39VF040 takes 100,000 erases per sector. The four slots share the commits and
 the clusters are taken in turn.

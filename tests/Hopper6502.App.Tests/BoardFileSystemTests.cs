@@ -10,7 +10,7 @@ public class BoardFileSystemTests
     private static byte[] Receive(Board board, string name, byte[] content, bool format)
     {
         var tool = BuildService.Build(Path.Combine(TestPaths.Root, "Applets", "Tools", "receive.asm"), p => File.Exists(p) ? File.ReadAllText(p) : null);
-        board.Uploader = new AppletUploader("RECEIVE", tool.ToIntelHex(), formatFirst: format, arguments: name,
+        board.Uploader = new AppletUploader("receive", tool.ToIntelHex(), formatFirst: format, arguments: name,
             payload: AppletUploader.ReceivePayload(content));
         board.Session.Send("\r");
         board.RunUntil(() => board.Uploader.Finished);
@@ -24,18 +24,19 @@ public class BoardFileSystemTests
         using var board = new Board();
         byte[] small = "HELLO\n"u8.ToArray();
         byte[] large = Enumerable.Range(0, 700).Select(i => (byte)(i * 13)).ToArray();   // three sectors
-        Receive(board, "SMALL.TXT", small, format: true);
-        Receive(board, "LARGE.BIN", large, format: false);
+        Receive(board, "small.txt", small, format: true);
+        Receive(board, "large.bin", large, format: false);
 
         var fs = new BoardFileSystem(board.Session.CardSnapshot());
         Assert.True(fs.IsFormatted);
-        Assert.Contains(fs.Files, f => f.Name == "RECEIVE.COM" && f.IsExecutable);
-        var file = Assert.Single(fs.Files, f => f.Name == "LARGE.BIN");
+        Assert.Contains(fs.Files, f => f.Name == "receive" && f.IsExecutable);
+        var file = Assert.Single(fs.Files, f => f.Name == "large.bin");
         Assert.Equal(700, file.Length);
         Assert.False(file.IsExecutable);
         Assert.Equal(small, fs.Read("small.txt"));
-        Assert.Equal(large, fs.Read("LARGE.BIN"));
-        Assert.Null(fs.Read("NOPE.TXT"));
+        Assert.Equal(large, fs.Read("large.bin"));
+        Assert.Null(fs.Read("LARGE.BIN"));                                  // names are case-sensitive
+        Assert.Null(fs.Read("nope.txt"));
         Assert.True(fs.FreeBytes > 0 && fs.FreeBytes % 512 == 0);
         Assert.Throws<ArgumentException>(() => new BoardFileSystem(new byte[10]));
     }
@@ -44,14 +45,14 @@ public class BoardFileSystemTests
     public void TheBoardFilesWindowListsThem()
     {
         using var board = new Board();
-        Receive(board, "NOTES.TXT", "SOME NOTES\n"u8.ToArray(), format: true);
+        Receive(board, "notes.txt", "SOME NOTES\n"u8.ToArray(), format: true);
         byte[] card = board.Session.CardSnapshot(BoardFileSystem.CardMetadataSectors);
         byte[] whole = board.Session.CardSnapshot();
         var window = new BoardFilesWindow(() => card, _ => true, () => whole);
         window.Show();
         Dispatcher.UIThread.RunJobs();
-        Assert.Contains(window.Lines, l => l.StartsWith("NOTES.TXT", StringComparison.Ordinal) && l.Contains("11 bytes"));
-        Assert.Contains(window.Lines, l => l.StartsWith("RECEIVE.COM", StringComparison.Ordinal) && l.EndsWith("program", StringComparison.Ordinal));
+        Assert.Contains(window.Lines, l => l.StartsWith("notes.txt", StringComparison.Ordinal) && l.Contains("11 bytes"));
+        Assert.Contains(window.Lines, l => l.StartsWith("receive", StringComparison.Ordinal) && l.EndsWith("program", StringComparison.Ordinal));
         Assert.StartsWith("2 file(s)", window.Summary);
         AvaloniaHeadlessPlatform.ForceRenderTimerTick();
         string folder = Environment.GetEnvironmentVariable("HOPPER6502_SCREENSHOTS") ?? Path.Combine(AppContext.BaseDirectory, "screenshots");
@@ -76,32 +77,32 @@ public class BoardFileSystemTests
         "HF4"u8.ToArray().CopyTo(card, 0);
         Word(3, 500);
         Word(5, 500 - 321 - 2);
-        // the folder BIN, entry 0
+        // the folder bin, entry 0
         int entry = 257 * 512;
-        "BIN"u8.ToArray().CopyTo(card, entry);
+        "bin"u8.ToArray().CopyTo(card, entry);
         card[entry + 16] = 0x40;
-        // NOTES.TXT, 600 bytes in sectors 400 then 380
+        // notes.txt, 600 bytes in sectors 400 then 380
         entry = 257 * 512 + 5 * 32;
-        "NOTES.TXT"u8.ToArray().CopyTo(card, entry);
+        "notes.txt"u8.ToArray().CopyTo(card, entry);
         Word(entry + 19, 400);
         card[entry + 21] = 600 & 0xFF;
         card[entry + 22] = 600 >> 8;
         Word(512 + 400 * 2, 380);
         Word(512 + 380 * 2, 0xFFFF);
         for (int i = 0; i < 600; i++) card[(i < 512 ? 400 * 512 + i : 380 * 512 + i - 512)] = (byte)i;
-        // RUN.COM in /BIN, an empty program
+        // run in /bin, an empty program
         entry = 257 * 512 + 9 * 32;
-        "RUN.COM"u8.ToArray().CopyTo(card, entry);
+        "run"u8.ToArray().CopyTo(card, entry);
         card[entry + 16] = 0x80;
-        Word(entry + 17, 1);                                    // in entry 0, the folder BIN
+        Word(entry + 17, 1);                                    // in entry 0, the folder bin
 
         var fs = new BoardFileSystem(card);
         Assert.Equal(FileSystemLayout.HF4, fs.Layout);
         Assert.Equal((500 - 323) * 512L, fs.FreeBytes);
-        Assert.Equal(new[] { "NOTES.TXT", "BIN/RUN.COM" }, fs.Files.Select(f => f.Name));
+        Assert.Equal(new[] { "notes.txt", "bin/run" }, fs.Files.Select(f => f.Name));
         Assert.True(fs.Files[1].IsExecutable);
         Assert.Equal(Enumerable.Range(0, 600).Select(i => (byte)i), fs.Read("notes.txt"));
-        Assert.Empty(fs.Read("BIN/RUN.COM")!);
+        Assert.Empty(fs.Read("bin/run")!);
 
         // the header, table and directory alone list the files
         var metadata = new BoardFileSystem(card[..(BoardFileSystem.CardMetadataSectors * 512)]);

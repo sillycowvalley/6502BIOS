@@ -26,6 +26,18 @@ public abstract class BoardConsole
     /// <summary>The emulated board.</summary>
     public HopperBoard Board { get; }
 
+    /// <summary>
+    /// The end of the shell's prompt: "$ " for the v2 BIOS (after the current folder's path, as
+    /// Ken's "/bin $ "), "> " for the v3 BIOS.
+    /// </summary>
+    public virtual string Prompt => "> ";
+
+    /// <summary>The shell's HEX command and its answer: "hex NAME" and "send hex:" on v2.</summary>
+    protected virtual string HexCommand(string name) => $"HEX {name}";
+
+    /// <summary>What the shell prints when it is ready for the Intel HEX.</summary>
+    protected virtual string SendHex => "SEND HEX:\n";
+
     /// <summary>The cycle count at which each character of <see cref="Output"/> was sent.</summary>
     public IReadOnlyList<long> Stamps => stamps;
 
@@ -39,7 +51,7 @@ public abstract class BoardConsole
     public string Boot()
     {
         Board.Reset();
-        return WaitFor("> ");
+        return WaitFor(Prompt);
     }
 
     /// <summary>The cycle count when the last character matched by <see cref="WaitFor"/> was sent.</summary>
@@ -74,25 +86,30 @@ public abstract class BoardConsole
     /// <summary>Runs for a number of cycles.</summary>
     public void Run(long cycles) => Board.RunCycles(cycles);
 
-    /// <summary>Types a command line and returns what it printed before the next prompt (without the echo).</summary>
+    /// <summary>
+    /// Types a command line and returns what it printed before the next prompt (without the echo
+    /// and without the prompt's line, which on v2 starts with the current folder).
+    /// </summary>
     public string Command(string line, long maxCycles = 200_000_000)
     {
         Mark();
         Type(line + "\r");
         WaitFor("\n", maxCycles);           // the end of the echoed line
-        string text = WaitFor("> ", maxCycles);
-        return text[..^2];
+        return BeforePrompt(WaitFor(Prompt, maxCycles));
     }
 
-    /// <summary>Uploads an assembled applet with the HEX command as NAME.COM.</summary>
+    /// <summary>Text that ends with the prompt, without the prompt's line.</summary>
+    public static string BeforePrompt(string text) => text[..(text.LastIndexOf('\n') + 1)];
+
+    /// <summary>Uploads an assembled applet with the HEX command (v2: as the program NAME, v3: as NAME.COM).</summary>
     public string UploadHex(string name, string hex)
     {
         Mark();
-        Type($"HEX {name}\r");
-        WaitFor($"HEX {name}\n");
-        WaitFor("SEND HEX:\n");
+        Type(HexCommand(name) + "\r");
+        WaitFor(HexCommand(name) + "\n");
+        WaitFor(SendHex);
         Type(hex);
-        return WaitFor("> ", 2_000_000_000)[..^2];
+        return BeforePrompt(WaitFor(Prompt, 2_000_000_000));
     }
 
     private static string Escape(string s) => s.Replace("\n", "\\n").Replace("\r", "\\r");

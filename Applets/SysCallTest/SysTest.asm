@@ -15,7 +15,7 @@ program SysTest
     // SYSTEST INVALID    : invalid call IDs
     // SYSTEST REGS       : Y is preserved by every call
     // SYSTEST ERASE      : FileFormat
-    // SYSTEST XSAVE      : FileExists and FileDir in the middle of a save
+    // SYSTEST XSAVE      : FileExists and FileEntry in the middle of a save
     // SYSTEST FILL name n: saves n pieces of 256 bytes (n = 0-255) as name with AppendStream
     // SYSTEST LOAD name  : FileSize and FileLoad (v2 board): prints size, bytes loaded, 16-bit sum
     // SYSTEST FLOAT      : for each pair of floats in FLOATS.DAT prints
@@ -102,15 +102,17 @@ program SysTest
     const byte printCount = 8;
 
     const string modeW      = "w";
+    const string modeWX     = "wx";     // write an executable
     const string modeR      = "r";
     const string nameText   = "test.txt";
-    const string nameCom    = "CPROG.COM";
+    const string nameCom    = "cprog";
     const string nameMissing = "MISSING.TXT";
     const string nameEmpty  = "EMPTY.DAT";
     const string nameBig    = "BIG.DAT";
     const string nameFloats = "FLOATS.DAT";
     const string nameMix    = "MIX.DAT";
-    const string nameSys    = "SYSTEST.COM";
+    const string nameSys    = "systest";
+    const string nameA      = "A.TXT";
     const string nameEmptyPath = "";
     const string msgOk      = " OK";
     const string msgBad     = " BAD ";
@@ -847,7 +849,7 @@ program SysTest
         CMP #0xFF
         if (NZ) { LDA #66 bad(); }
 
-        // read it back (upper case name: case does not matter)
+        // read it back
         LDA #(nameText % 256) LDY #(nameText / 256) setName();
         LDA #(modeR % 256) LDY #(modeR / 256) setMode();
         fopen();
@@ -914,9 +916,9 @@ program SysTest
         LDA ZP.TOP0
         if (NZ) { LDA #74 bad(); }
 
-        // a .COM file is executable
+        // "wx" writes an executable
         LDA #(nameCom % 256) LDY #(nameCom / 256) setName();
-        LDA #(modeW % 256) LDY #(modeW / 256) setMode();
+        LDA #(modeWX % 256) LDY #(modeWX / 256) setMode();
         fopen();
         fileOne();
         LDA #0x60                   // RTS
@@ -1144,20 +1146,24 @@ program SysTest
         File.Load();
     }
 
-    // saves MIX.DAT (2 * 600 bytes) with FileExists and FileDir called half way
+    // saves MIX.DAT (2 * 600 bytes) with FileExists and FileEntry called half way
     crossSave()
     {
         LDA #(nameMix % 256) LDY #(nameMix / 256) setName();
         File.StartSave();
         mixChunk();
-        LDA #(nameSys % 256) LDY #(nameSys / 256) setName();
-        LDA # FileType.Executable
-        File.Exists();
+        LDA #(nameA % 256) LDY #(nameA / 256) setName();
+        LDA # FileType.Any
+        File.Exists();              // A.TXT, which the tests write
         if (NC) { LDA #131 bad(); }
         LDA #(nameMissing % 256) LDY #(nameMissing / 256) setName();
         LDA # FileType.Any
         File.Exists();
-        File.Dir();
+        LDA #(nameEmptyPath % 256) LDY #(nameEmptyPath / 256) setName();
+        STZ ZP.ACCL
+        STZ ZP.ACCH
+        File.Entry();               // the current folder's first entry (v3: an invalid call)
+        STZ ZP.LastError
         mixChunk();
         LDA #0
         File.EndSave();
@@ -1270,7 +1276,7 @@ program SysTest
     {
         STZ errors
         STZ ZP.LastError
-        LDX #0x40                   // the first ID after every board's calls (v2: the folder calls)
+        LDX #0x41                   // the first ID after every board's calls (v2: DiskFree is 0x40)
         callX();
         if (C) { LDA #100 bad(); }
         LDA ZP.LastError
@@ -1378,7 +1384,7 @@ program SysTest
         LDY #0xA5  Args.Count();           CPY #0xA5 if (NZ) { LDA #125 bad(); }
         LDA #1
         LDY #0xA5  Args.GetArg();          CPY #0xA5 if (NZ) { LDA #126 bad(); }
-        LDY #0xA5  File.Dir();             CPY #0xA5 if (NZ) { LDA #127 bad(); }
+        LDY #0xA5  File.Free();            CPY #0xA5 if (NZ) { LDA #127 bad(); }
         LDA #3
         LDY #0xA5  Print.Spaces();         CPY #0xA5 if (NZ) { LDA #128 bad(); }
         LDA #'R' Print.Char();

@@ -722,7 +722,7 @@ PLP
                 
             
             
-            LDA # 0x80  // executable flag
+            LDA # File.Flags.VM  // a Hopper VM program: the shell runs it through vm
             File.EndSave(); if (NC) { break; }
             
 #ifdef DEBUG

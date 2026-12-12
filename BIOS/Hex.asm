@@ -1,7 +1,7 @@
 unit Hex
 {
-    // HEX name: receives an Intel HEX file on the console and saves it as the executable
-    // name.COM. Data records must be contiguous from 0x0B00 and hold at most 128 bytes;
+    // hex path: receives an Intel HEX file on the console and saves it as the executable
+    // path. Data records must be contiguous from 0x0B00 and hold at most 128 bytes;
     // every record's checksum is checked. A bad record abandons the file (the disk is
     // unchanged) and the rest of the upload is discarded.
     //
@@ -12,10 +12,7 @@ unit Hex
     {
         Shell.nameArgument();
         if (NC) { return; }
-        LDA #(Shell.comSuffix % 256)
-        LDY #(Shell.comSuffix / 256)
-        Shell.setIDY();
-        STZ Slots.S2                    // no "/BIN/" in front
+        STZ Slots.S2                    // no "/bin/" in front
         Shell.BuildName();
         if (NC) { return; }
         LDA # File.DirWalkAction.FindFile

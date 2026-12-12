@@ -50,7 +50,7 @@ public sealed class Board : IDisposable
     }
 
     /// <summary>Boots to the prompt.</summary>
-    public void BootToPrompt() => RunUntil(() => Terminal.ScreenText().EndsWith(">", StringComparison.Ordinal));
+    public void BootToPrompt() => RunUntil(() => Terminal.ScreenText().EndsWith("$", StringComparison.Ordinal));
 
     /// <summary>Uploads the hello applet (formatting the blank card).</summary>
     public AssemblyResult StartHello()
