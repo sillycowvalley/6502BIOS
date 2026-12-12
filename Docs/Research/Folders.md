@@ -156,12 +156,27 @@ These are estimates. After: 618 + 137 freed - 395 = about **360 bytes free** on 
 
 v3 shares `Shell.asm` and `File.asm`. Until v3 work starts it keeps today's shell and HF3 under `HOPPER_V3`, and its tests stay green.
 
-## Open points
+## Setting up a new card
 
-1. **VM programs.** Without `.BIN`, a flag bit (bit 5) marks VM code. Ken's shell reads a
-   magic word from the file instead. Recommended: the flag (no extra read).
-2. **Messages.** Ken's are lower case (`name: not found`). Recommended: lower case too
-   (`file not found`), `system ready` at boot. Same size.
-3. **`clear` or `cls`.** Recommended: `clear` (Unix). Ken has neither.
-4. **`/bin` or `/bin` and `/usr/bin`.** Recommended: everything in `/bin` for now.
-5. **v3.** Recommended: v3 keeps today's shell under `HOPPER_V3` until its work starts, then takes this design.
+On the board, with the IDE's Tools → Real Board Console:
+
+1. Type `format` and answer `y`. The card gets HF4 and an empty `/bin`.
+2. Use the Tools command "Install /bin". It types `hex /bin/ls`, sends `ls`'s Intel HEX, waits for
+   the prompt, and does the same for every applet.
+3. Each upload goes at the line speed (115200 baud, about 11,500 characters a second). Intel HEX
+   is about 2.8 characters per byte, so all the applets take well under a minute.
+
+In the emulator the card can start with `/bin` already filled, so there is nothing to do.
+
+A PC cannot write HF4 to a card in a USB reader: Windows does not know the format, and writing a
+raw card needs administrator rights. The console is the way.
+
+## Further decisions
+
+| Topic | Decision |
+|-------|----------|
+| VM programs | A flag bit in the entry (bit 5), not a magic word in the file |
+| Messages | Lower case, as Ken's: `file not found`, `system ready` |
+| Clear screen | `clear` (today's `CLS`) |
+| Folders for programs | `/bin` only, no `/usr/bin` for now |
+| v3 | Keeps today's shell and HF3 under `HOPPER_V3`, tests green, until its work starts |
