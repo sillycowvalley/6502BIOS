@@ -327,6 +327,6 @@ wear spread); and `RX` / `TX` with the IDE's XMODEM sender and receiver.
   other calls (old TimeMillis 0x18 is now FileFormat). Rebuild every program for this BIOS.
 - The BIOS keeps the free count in RAM: a card changed behind its back (another computer) needs a
   reset before the next save.
-- v3: a reset at some moments of `SYSTEST FILL` (for example 3.5 or 6 million cycles after the
-  Enter) does not boot; `FileSystemTestsV3` cuts its save at a moment that does. The v3 BIOS is
-  kept as it is until the v3 work starts.
+- v3: a reset at some moments of `SYSTEST FILL` (for example 5 or 6 million cycles after the
+  Enter) does not boot. `FileSystemTestsV3` cuts its save at seven moments and checks each one
+  that boots (at least one must). The v3 BIOS is kept as it is until the v3 work starts.
