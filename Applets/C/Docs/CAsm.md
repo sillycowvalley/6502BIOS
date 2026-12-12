@@ -81,6 +81,26 @@ unit is `CZP.asm` (`unit ZP`, the zero page names it and the programs use). Ever
 costs asm's memory on the board: an empty program takes about 12 KB of its 39 KB, where the
 System and Interface units took 26 KB.
 
+## COled
+
+`Applets/C/Runtime/COled.asm` (`/usr/include/c/coled.asm` on the board): the 128 x 64 SSD1306
+OLED at I2C address 0x3C, the same driver as cc's `Oled.asm`, as a unit asm builds into the
+program; like the runtime it uses only `CZP` and `CRuntime`, no System units. The picture is drawn in a 1 KB frame buffer from the heap; `Show` sends it.
+
+| Call | Inputs | Does |
+|---|---|---|
+| `COled.Begin()` | | Allocates the frame buffer (`CRuntime.Allocate`), sets the OLED up. `TOP0` (and A) = 1 if it answered, else 0; `TOP1` = 0 |
+| `COled.Clear()` | | Clears the frame buffer |
+| `COled.Show()` | | Sends the frame buffer to the OLED |
+| `COled.Pixel()` | x, y, on | Sets (on not 0) or clears the pixel; nothing off the screen |
+| `COled.Rect()` | x, y, w, h, on | Fills w x h (1 to 255 each) from its top left at x, y |
+| `COled.Char()` | x, y, A | Draws the character's lit pixels (5 x 7, a to z as A to Z), then x += 6; sets on = 1 |
+| `COled.Text()` | x, y, `ZP.STR` | Draws the text, as `Char` |
+
+x = `M0-M1`, y = `M2-M3` (signed), w = `M4-M5`, h = `M6-M7`, on = `M8`. It works in `M9-M16`
+and keeps the frame buffer and I2C state in zero page `0x68-0x6F`.
+Tests: `tests/Hopper6502.Bios.Tests/OledUnitTests.cs`.
+
 ## Open issues
 
 - Not yet: the OLED functions (cca says `Error: 0x0C` and writes nothing).
