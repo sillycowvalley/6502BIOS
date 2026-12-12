@@ -61,7 +61,7 @@ program VM
         LDA #(256-2)
         STA ZP.ACCL
         STZ ZP.ACCH
-        Memory.Allocate();
+        Memory.AllocateRaw();          // written before it is read: no need to clear it
         LDA ZP.IDXL
         STA binNameL
         LDA ZP.IDXH
@@ -324,7 +324,7 @@ program VM
         SBC #0
         STA ZP.ACCH
 
-        Memory.Allocate();
+        Memory.AllocateRaw();          // written before it is read: no need to clear it
         if (NC)
         {
             LDA #(msgOutOfMemory / 256) STA ZP.STRH LDA #(msgOutOfMemory % 256) STA ZP.STRL
@@ -342,7 +342,7 @@ program VM
         LDA #0xFE
         STA ZP.ACCL
         
-        Memory.Allocate();
+        Memory.AllocateRaw();          // written before it is read: no need to clear it
         if (NC)
         {
             LDA #(msgOutOfMemory / 256) STA ZP.STRH LDA #(msgOutOfMemory % 256) STA ZP.STRL

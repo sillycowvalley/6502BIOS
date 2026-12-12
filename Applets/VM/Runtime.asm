@@ -147,6 +147,22 @@ unit Runtime
         INC A
         STA constantsH
         
+        // the globals page starts at zero (vm allocates the program block without clearing it)
+        LDA #0
+        TAY
+        loop
+        {
+            STA [globals], Y
+            INY
+            STA [globals], Y
+            INY
+            STA [globals], Y
+            INY
+            STA [globals], Y
+            INY
+            if (Z) { break; }
+        }
+        
         LDY #2 // slot of .MAIN in function table
         LDA [functionTable], Y
         STA codePageL
@@ -580,94 +596,19 @@ SUBW:
             JMP [opCodeJumps, X]  
             
 DIVW:
-            TSX               // Get stack pointer to X
-            
-            // Load operands from stack to zero page
-            // TOP:  SP+1=TOP1(MSB), SP+2=TOP0(LSB)
-            // NEXT: SP+3=NEXT1(MSB), SP+4=NEXT0(LSB)
-            
-            // Load NEXT (second operand)
-            LDA 0x0104, X     // Load NEXT0 (LSB at SP+4)
-            STA ZP.NEXT0
-            LDA 0x0103, X     // Load NEXT1 (MSB at SP+3)
-            STA ZP.NEXT1
-                        
-            // Load TOP (first operand)
-            LDA 0x0102, X     // Load TOP0 (LSB at SP+2)
-            STA ZP.TOP0
-            LDA 0x0101, X     // Load TOP1 (MSB at SP+1)
-            STA ZP.TOP1
-            
-            STZ ZP.NEXT2      // Zero high word
-            STZ ZP.NEXT3
-            STZ ZP.TOP2       // Zero high word
-            STZ ZP.TOP3
-            
-            INX INX TXS       // Remove top word (net: pop 4, push 2)
-            
-            // Call divide syscall (munts X)
-            LDX # SysCall.LongDiv
-            PHY
-            dispatchBIOS();
-            PLY
-            
-            // Store result back to stack (now at SP+1, SP+2)
-            TSX
-            LDA ZP.NEXT0      // Get result LSB
-            STA 0x0102, X
-            LDA ZP.NEXT1      // Get result MSB
-            STA 0x0101, X
-            
-            LDA [codePage], Y
-            INY
-            TAX
-            JMP [opCodeJumps, X] 
+            LDA # SysCall.LongDiv
+            BRA longOp
             
 MODW:
-            TSX               // Get stack pointer to X
-            
-            // Load operands from stack to zero page
-            // TOP:  SP+1=TOP1(MSB), SP+2=TOP0(LSB)
-            // NEXT: SP+3=NEXT1(MSB), SP+4=NEXT0(LSB)
-            
-            // Load NEXT (second operand)
-            LDA 0x0104, X     // Load NEXT0 (LSB at SP+4)
-            STA ZP.NEXT0
-            LDA 0x0103, X     // Load NEXT1 (MSB at SP+3)
-            STA ZP.NEXT1
-                        
-            // Load TOP (first operand)
-            LDA 0x0102, X     // Load TOP0 (LSB at SP+2)
-            STA ZP.TOP0
-            LDA 0x0101, X     // Load TOP1 (MSB at SP+1)
-            STA ZP.TOP1
-            
-            STZ ZP.NEXT2      // Zero high word
-            STZ ZP.NEXT3
-            STZ ZP.TOP2       // Zero high word
-            STZ ZP.TOP3
-            
-            INX INX TXS       // Remove top word (net: pop 4, push 2)
-            
-            // Call divide syscall (munts X)
-            LDX # SysCall.LongMod
-            PHY
-            dispatchBIOS();
-            PLY
-            
-            // Store result back to stack (now at SP+1, SP+2)
-            TSX
-            LDA ZP.NEXT0      // Get result LSB
-            STA 0x0102, X
-            LDA ZP.NEXT1      // Get result MSB
-            STA 0x0101, X
-            
-            LDA [codePage], Y
-            INY
-            TAX
-            JMP [opCodeJumps, X]   
+            LDA # SysCall.LongMod
+            BRA longOp
             
 MULW:
+            LDA # SysCall.LongMul
+            // fall through
+longOp:
+            // NEXT op TOP on the words at SP+3/SP+4 and SP+1/SP+2 (A = the BIOS call): pop 4, push 2
+            STA operandL      // the BIOS call
             TSX               // Get stack pointer to X
             
             // Load operands from stack to zero page
@@ -693,8 +634,8 @@ MULW:
             
             INX INX TXS       // Remove top word (net: pop 4, push 2)
             
-            // Call multiply syscall (munts X)
-            LDX # SysCall.LongMul
+            // Call the BIOS (it munts X)
+            LDX operandL
             PHY
             dispatchBIOS();
             PLY
@@ -1634,6 +1575,149 @@ ADDLW:
             LDA operandH
             ADC 0x0100, X
             STA 0x0100, X
+
+            LDA [codePage], Y
+            INY
+            TAX
+            JMP [opCodeJumps, X]
+
+READBL:
+            // Push the byte at the address held in the local word at BP+offset
+            CLC
+            LDA BP
+            ADC [codePage], Y // offset
+            INY
+            TAX
+            LDA 0x0100, X     // address LSB
+            STA operandL
+            DEX
+            LDA 0x0100, X     // address MSB
+            STA operandH
+            LDA [operand]
+            PHA
+
+            LDA [codePage], Y
+            INY
+            TAX
+            JMP [opCodeJumps, X]
+
+WRITEBL:
+            // Write the immediate byte to the address held in the local word at BP+offset
+            CLC
+            LDA BP
+            ADC [codePage], Y // offset
+            INY
+            TAX
+            LDA 0x0100, X     // address LSB
+            STA operandL
+            DEX
+            LDA 0x0100, X     // address MSB
+            STA operandH
+            LDA [codePage], Y // the byte
+            INY
+            STA [operand]
+
+            LDA [codePage], Y
+            INY
+            TAX
+            JMP [opCodeJumps, X]
+
+ADDLL:
+            // local[dst] += local[src] (words); operands dst, src
+            CLC
+            LDA BP
+            ADC [codePage], Y // dst
+            INY
+            STA operandL      // dst LSB slot
+            CLC
+            LDA BP
+            ADC [codePage], Y // src
+            INY
+            TAX
+            LDA 0x0100, X     // src LSB
+            STA operandH
+            DEX
+            LDA 0x0100, X     // src MSB
+            PHA
+            LDX operandL
+            CLC
+            LDA 0x0100, X
+            ADC operandH
+            STA 0x0100, X
+            DEX
+            PLA               // keeps C
+            ADC 0x0100, X
+            STA 0x0100, X
+
+            LDA [codePage], Y
+            INY
+            TAX
+            JMP [opCodeJumps, X]
+
+BLELR:
+            // Branch backward if local[a] <= local[b] (words, unsigned); operands a, b, offset
+            CLC
+            LDA BP
+            ADC [codePage], Y // a
+            INY
+            TAX
+            LDA 0x0100, X     // a LSB
+            STA operandL
+            DEX
+            LDA 0x0100, X     // a MSB
+            STA operandH
+            CLC
+            LDA BP
+            ADC [codePage], Y // b
+            INY
+            TAX
+            LDA 0x0100, X     // b - a: C set if b >= a
+            CMP operandL
+            DEX
+            LDA 0x0100, X
+            SBC operandH
+            if (C)
+            {
+                TYA               // Branch backward by the offset
+                SBC [codePage], Y // C is set
+                TAY
+            }
+            INY
+
+            LDA [codePage], Y
+            INY
+            TAX
+            JMP [opCodeJumps, X]
+
+BGTLF:
+            // Branch forward if local[a] > local[b] (words, unsigned); operands a, b, offset
+            CLC
+            LDA BP
+            ADC [codePage], Y // a
+            INY
+            TAX
+            LDA 0x0100, X     // a LSB
+            STA operandL
+            DEX
+            LDA 0x0100, X     // a MSB
+            STA operandH
+            CLC
+            LDA BP
+            ADC [codePage], Y // b
+            INY
+            TAX
+            LDA 0x0100, X     // b - a: C clear if b < a
+            CMP operandL
+            DEX
+            LDA 0x0100, X
+            SBC operandH
+            if (NC)
+            {
+                TYA               // Branch forward by the offset
+                ADC [codePage], Y // C is clear
+                TAY
+            }
+            INY
 
             LDA [codePage], Y
             INY

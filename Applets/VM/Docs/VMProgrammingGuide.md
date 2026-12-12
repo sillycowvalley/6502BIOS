@@ -706,6 +706,23 @@ ROTB     0xC4       ; Rotate top 3 bytes (b3 b2 b1 → b1 b3 b2)
 PICKW    0xC8 byte  ; Duplicate nth word from stack (n=0 is top)
 ```
 
+### Locals as Pointers and Operands (0xCC-0xD4)
+Operands are separated by spaces or commas; a label must be the last operand.
+```asm
+READBL   0xCC a          ; Push the byte at the address in local a
+WRITEBL  0xCE a byte     ; Write byte to the address in local a
+ADDLL    0xD0 dst src    ; local dst += local src (words)
+BLELR    0xD2 a b label  ; Branch backward if local a <= local b (unsigned words)
+BGTLF    0xD4 a b label  ; Branch forward if local a > local b (unsigned words)
+```
+Example (a loop over a buffer, p and last are word locals):
+```asm
+fill:
+    WRITEBL -4 1         ; *p = 1
+    INCLW -4             ; p++
+    BLELR -4 -15 fill    ; while (p <= last)
+```
+
 ### Zero Page Operations (0x54-0x62)
 ```asm
 PUSHZB   0x54 addr  ; Push byte from ZP[addr]
