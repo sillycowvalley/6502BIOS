@@ -277,7 +277,9 @@ internal static class Optimiser
     /// </summary>
     private static bool ShareExit(List<Node> nodes, Func<int> newLabel)
     {
-        for (int i = 0; i + 2 < nodes.Count; i++)
+        // from the end, and to the last copy in reach: later exits go first, so the copies left
+        // are the ones the others share
+        for (int i = nodes.Count - 3; i >= 0; i--)
         {
             if (nodes[i] is not BranchNode { Long: false } b) continue;
             int s = i + 1;
@@ -286,7 +288,7 @@ internal static class Optimiser
             int removed = 0;
             for (int k = s; k < s + length; k++) removed += nodes[k].Size;
             int from = b.Address + b.ShortSize;
-            for (int m = 0; m + length <= nodes.Count; m++)
+            for (int m = nodes.Count - length; m >= 0; m--)
             {
                 if (m + length > s && m < s + length) continue;          // the exit itself
                 if (ExitLength(nodes, m) != length) continue;

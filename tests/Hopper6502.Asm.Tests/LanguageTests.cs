@@ -80,7 +80,16 @@ public class StatementTests
     public void Return()
     {
         Assert.Equal("EA", Source.AppletHex("NOP return;"));
-        Assert.Equal("D0 01 60 E8", Source.AppletHex("if (Z) { return; } INX"));
+        // the early return branches to the method's own RTS (an identical exit in reach)
+        Assert.Equal("F0 01 E8", Source.AppletHex("if (Z) { return; } INX"));
+    }
+
+    [Fact]
+    public void RepeatedExitsShareOneCopy()
+    {
+        // two 'CLC return' exits and the final one: the early ones branch to the last copy
+        string hex = Source.AppletHex("if (Z) { CLC return; } INX if (C) { CLC return; } INY CLC");
+        Assert.Equal("F0 04 E8 B0 01 C8 18", hex);
     }
 
     [Fact]
@@ -535,7 +544,7 @@ public class ProgramTests
     {
         var result = Rom("", "Hopper() { NOP } IRQ() { if (Z) { return; } INX }");
         int irq = result.Symbols["P.IRQ"];
-        Assert.Equal("D0 01 40 E8 40", Source.Hex(result.Memory[irq..(irq + 5)]));
+        Assert.Equal("F0 01 E8 40", Source.Hex(result.Memory[irq..(irq + 4)]));   // the early return goes to the final RTI
     }
 
     [Fact]
