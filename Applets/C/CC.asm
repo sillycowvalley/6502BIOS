@@ -144,6 +144,16 @@ program CC
         STA [ZP.STR], Y
     }
     
+    // Print the message at STR and the free memory
+    printMemory()
+    {
+        Print.String();
+        Memory.Available();  // Returns in ZP.ACC
+        Shared.MoveAccToTop();
+        Long.Print();
+        Print.NewLine();
+    }
+    
     Hopper()
     {
 //#if defined(DEBUG) 
@@ -151,11 +161,7 @@ program CC
         STA ZP.STRL
         LDA #(msgStart / 256)
         STA ZP.STRH
-        Print.String();
-        Memory.Available();  // Returns in ZP.ACC
-        Shared.MoveAccToTop();
-        Long.Print();
-        Print.NewLine();
+        printMemory();
 //#endif        
         Args.HasFilename();
         if (NC)
@@ -256,11 +262,7 @@ if (NC)
             STA ZP.STRL
             LDA #(msgCompiled / 256)
             STA ZP.STRH
-            Print.String();
-            Memory.Available();
-            Shared.MoveAccToTop();
-            Long.Print();
-            Print.NewLine();
+            printMemory();
 //#endif      
         }  
         
@@ -284,11 +286,7 @@ if (NC)
         STA ZP.STRL
         LDA #(msgCleaned / 256)
         STA ZP.STRH
-        Print.String();
-        Memory.Available();
-        Shared.MoveAccToTop();
-        Long.Print();
-        Print.NewLine();
+        printMemory();
 //#endif        
     }
 }

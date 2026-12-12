@@ -19,12 +19,15 @@ unit Gen6502
     const byte codeSize       = g65Slots+4;   // Current allocated size
     const byte codeSizeL      = g65Slots+4;   
     const byte codeSizeH      = g65Slots+5;   
-    const byte stringBuffer   = g65Slots+6;  // String literals
-    const byte stringBufferL  = g65Slots+6;  // String literals
-    const byte stringBufferH  = g65Slots+7;  // String literals
-    const byte stringOffset   = g65Slots+8;  // RELATIVE offset in string buffer
-    const byte stringOffsetL  = g65Slots+8;
-    const byte stringOffsetH  = g65Slots+9;
+    const byte runPtr         = g65Slots+6;  // emitRun's table
+    const byte runPtrL        = g65Slots+6;
+    const byte runPtrH        = g65Slots+7;
+    const byte codePtr        = g65Slots+8;  // ABSOLUTE write position: codeBuffer + codeOffset
+    const byte codePtrL       = g65Slots+8;
+    const byte codePtrH       = g65Slots+9;
+    const byte emitFailed     = g65Slots+10; // not zero once the code buffer could not grow
+    
+    const byte codeSlack      = 8;           // bytes allocated past codeSize
     
     // 0x90 + 14..15 used by CodeGen:
     const byte usedSlot14  = g65Slots+14;
@@ -55,6 +58,7 @@ unit Gen6502
     enum OpCode
     {
         ORA_ZP  = 0x05,
+        ASL_A   = 0x0A,
         RMB0_ZP = 0x07,
         BBR0_ZP = 0x0F,
         RMB1_ZP = 0x17,
@@ -67,7 +71,9 @@ unit Gen6502
         BBR2_XP = 0x2F,
         SEC     = 0x38, 
         PHA     = 0x48,
+        EOR_IMM = 0x49,
         JMP_ABS = 0x4C,
+        BVC     = 0x50,
         PHY     = 0x5A,
         RTS     = 0x60,
         STZ_ZP  = 0x64,
@@ -75,6 +81,7 @@ unit Gen6502
         PLA     = 0x68,
         ADC_IMM = 0x69,
         JMP_IND = 0x6C,
+        BVS     = 0x70,
         PLY     = 0x7A, 
         BRA     = 0x80,
         STA_ZP  = 0x85,
@@ -109,6 +116,7 @@ unit Gen6502
         TSX     = 0xBA,
         LDA_ABS_X = 0xBD,
         CPY_IMM = 0xC0,
+        CMP_ZP  = 0xC5,
         CMP_IMM = 0xC9,
         INY     = 0xC8,
         DEX     = 0xCA,
@@ -125,30 +133,39 @@ unit Gen6502
     
     
     // Initialize code generation buffers and state
-    // Allocates initial 4KB code buffer
+    // Allocates the initial 1 KB code buffer (it doubles when full)
     // Output: C set on success, clear on failure
     Initialize()
     {
-        // Start with 4KB
-        LDA #0x00
-        STA ZP.ACCL
-        LDA #0x10  // 4KB = 0x1000
-        STA ZP.ACCH
-        Memory.Allocate();
+        STZ codeOffsetL   // Start at offset 0
+        STZ codeOffsetH
+        STZ emitFailed
+        
+        LDA #4
+        STA codeSizeH     // 1 KB (codeSize is always whole pages)
+        allocateCode();   // -> IDX
+        if (NC) { return; }
         
         LDA ZP.IDXL
         STA codeBufferL
+        STA codePtrL
         LDA ZP.IDXH
         STA codeBufferH
-        
-        STZ codeOffsetL   // Start at offset 0
-        STZ codeOffsetH
-        
-        LDA #0x10
-        STA codeSizeH     // 4KB size
-        STZ codeSizeL
+        STA codePtrH
         
         VCode.Initialize();
+    }
+    
+    // Allocate a code buffer of codeSizeH pages, not cleared (the code is written before it is read),
+    // plus a few bytes of slack: after a failed grow, a patch at the last offset stays in the block
+    // Output: IDX = buffer, C set on success
+    allocateCode()
+    {
+        LDA #codeSlack
+        STA ZP.ACCL
+        LDA codeSizeH
+        STA ZP.ACCH
+        Memory.AllocateRaw();
     }
     
     // Clean up and free allocated code generation buffers
@@ -171,14 +188,13 @@ unit Gen6502
         VCode.Dispose();
     }
     
-    // Emit a single byte to the code buffer
+    // Emit a single byte to the code buffer, flushing pending VCode first
     // Input: A = byte to emit
-    // Output: C set on success, clear on failure
-    // Note: Automatically grows buffer if needed
+    // Output: C set; A preserved (X and Y are munted by a flush)
     EmitByte()  // A = byte to emit
     {
-        VCode.IsEmpty();
-        if (NC)
+        LDX VCode.vcodeOffset
+        if (NZ)
         {
             PHA
             VCode.Flush();
@@ -187,149 +203,191 @@ unit Gen6502
         emitByte();
     }
     
+    // Emit a single byte to the code buffer (no VCode flush)
+    // Input: A = byte to emit
+    // Output: C set; A, X and Y preserved
+    // Note: grows the buffer when it fills up. If it cannot grow, emitFailed is set and later
+    //       bytes are dropped onto the last page; CheckEmitted reports it at the end.
     emitByte()
-    {    
-        
-        PHA
-        
-        TAX
-        
-        LDA ZP.ACCL
-        PHA
-        LDA ZP.ACCH
-        PHA
-        
-        loop
+    {
+        STA [codePtr]
+        INC codePtrL
+        if (Z) { INC codePtrH }
+        INC codeOffsetL
+        if (Z)
         {
-            // Check if we need to grow buffer
+            INC codeOffsetH
+            PHA
             LDA codeOffsetH
             CMP codeSizeH
             if (Z)
             {
-                LDA codeOffsetL
-                CMP codeSizeL
-                if (Z)
-                {
-                    PHX
-                    growBuffer();  // Double the size
-                    PLX
-                    if (NC) { break; }
-                }
+                growBuffer();  // Double the size
             }
-            
-            // Add base to offset to get absolute address
-            CLC
-            LDA codeBufferL
-            ADC codeOffsetL
-            STA ZP.ACCL
-            LDA codeBufferH
-            ADC codeOffsetH
-            STA ZP.ACCH
-            
-            // Store byte
-            TXA
-            STA [ZP.ACC]
-            
-            // Increment offset (relative!)
-            INC codeOffsetL
-            if (Z){ INC codeOffsetH}
-            
-            SEC
-            break;
-        } // single exit
-        
+            PLA
+        }
+        SEC
+    }
+    
+    // Emit a run of constant bytes from a table
+    // Input: A = low, X = high byte of a length-prefixed constant byte array
+    // Output: C set; A and X munted (and Y by a VCode flush)
+    EmitRun()
+    {
+        PHA
+        LDA VCode.vcodeOffset
+        if (NZ)
+        {
+            PHX
+            VCode.Flush();
+            PLX
+        }
         PLA
-        STA ZP.ACCH
-        PLA
-        STA ZP.ACCL
-        
-        PLA
-        
+        emitRun();
+    }
+    
+    // Emit a run of constant bytes from a table (no VCode flush)
+    // Input: A = low, X = high byte of a length-prefixed constant byte array (length 1..255)
+    // Output: C set; A = the run's last byte; Y preserved, X munted
+    emitRun()
+    {
+        STA runPtrL
+        STX runPtrH
+        PHY
+        LDA [runPtr]
+        TAX
+        LDY #1
+        loop
+        {
+            LDA [runPtr], Y
+            emitByte();
+            INY
+            DEX
+            if (Z) { break; }
+        }
+        PLY
+        SEC
+    }
+    
+    // Report a code buffer that could not grow (Errors.OutOfMemory)
+    // Output: C set if every byte was emitted, clear (error shown) if not
+    CheckEmitted()
+    {
+        LDA emitFailed
+        if (NZ)
+        {
+            Errors.OutOfMemory();
+            return;
+        }
+        SEC
     }
     
     // Double the size of the code buffer when it fills up
-    // Internal helper for EmitByte
-    // Output: C set on success, clear on failure
+    // Internal helper for emitByte: codeOffset = codeSize
+    // Preserves: X, Y, ACC, IDX, TEMP (munts IDY)
     growBuffer()
     {
+        PHX
         PHY
         
-        LDA ZP.TEMP
-        PHA
-        LDA ZP.IDXL
-        PHA
-        LDA ZP.IDXH
-        PHA
-        
-        // new size
-        ASL codeSizeL
-        ROL codeSizeH
-        
-        // Allocate new buffer (double size)
-        LDA codeSizeL
-        STA ZP.ACCL
-        LDA codeSizeH
-        STA ZP.ACCH
-        
-        Memory.Allocate();  // New buffer in IDX
-        if (NC) 
-        { 
-            // Failed to allocate
-            Errors.OutOfMemory();
-            PLY
-            return; 
-        }  
-        
-        // Copy old buffer to new
-        LDA ZP.IDXL
-        PHA
-        LDA ZP.IDXH
-        PHA
-        
-        // Setup for copy: IDY = old (source), IDX = new (dest)
-        LDA codeBufferL
-        STA ZP.IDYL
-        LDA codeBufferH
-        STA ZP.IDYH
-        
-        LDA codeOffsetL
-        STA ZP.ACCL
-        LDA codeOffsetH
-        STA ZP.ACCH
-        loop
+        LDA emitFailed
+        if (Z)
         {
-            LDA [ZP.IDY]
-            STA [ZP.IDX]
-            Shared.IncIDY();
-            Shared.IncIDX();
-            Shared.DecACC();
+            LDA ZP.TEMP
+            PHA
+            LDA ZP.IDXL
+            PHA
+            LDA ZP.IDXH
+            PHA
             LDA ZP.ACCL
-            ORA ZP.ACCH
-            if (Z) { break; }
+            PHA
+            LDA ZP.ACCH
+            PHA
+            
+            // new size: double (up to 32 KB)
+            LDA codeSizeH
+            ASL A
+            if (PL)
+            {
+                STA codeSizeH
+                allocateCode();  // New buffer in IDX
+                if (C)
+                {
+                    // Copy the old buffer, whole pages: IDY = old (source), IDX = new (dest)
+                    LDA codeBufferL
+                    STA ZP.IDYL
+                    LDA codeBufferH
+                    STA ZP.IDYH
+                    LDA ZP.IDXL
+                    STA codeBufferL
+                    LDA ZP.IDXH
+                    STA codeBufferH
+                    PHA
+                    
+                    LDX codeOffsetH   // pages to copy
+                    LDY #0
+                    loop
+                    {
+                        LDA [ZP.IDY], Y
+                        STA [ZP.IDX], Y
+                        INY
+                        if (Z)
+                        {
+                            INC ZP.IDYH
+                            INC ZP.IDXH
+                            DEX
+                            if (Z) { break; }
+                        }
+                    }
+                    // codePtr = new buffer + codeOffset
+                    PLA
+                    CLC
+                    ADC codeOffsetH
+                    STA codePtrH
+                    LDA codeBufferL
+                    STA codePtrL
+                    
+                    // Free old buffer
+                    LDA ZP.IDYL
+                    STA ZP.IDXL
+                    SEC
+                    LDA ZP.IDYH
+                    SBC codeOffsetH
+                    STA ZP.IDXH
+                    Memory.Free();
+                }
+                else
+                {
+                    LSR codeSizeH
+                    INC emitFailed
+                }
+            }
+            else
+            {
+                INC emitFailed
+            }
+            
+            PLA
+            STA ZP.ACCH
+            PLA
+            STA ZP.ACCL
+            PLA
+            STA ZP.IDXH
+            PLA
+            STA ZP.IDXL
+            PLA
+            STA ZP.TEMP
+        }
+        LDA emitFailed
+        if (NZ)
+        {
+            // keep writing over the last page: the code is not saved
+            DEC codeOffsetH
+            DEC codePtrH
         }
         
-        // Free old buffer
-        LDA codeBufferL
-        STA ZP.IDXL
-        LDA codeBufferH
-        STA ZP.IDXH
-        Memory.Free();
-        
-        // Update pointer to new buffer        
-        PLA
-        STA codeBufferH
-        PLA
-        STA codeBufferL
-        SEC
-        
-        PLA
-        STA ZP.IDXH
-        PLA
-        STA ZP.IDXL
-        PLA
-        STA ZP.TEMP
-        
         PLY
+        PLX
     }
     
     // Patch the initial JMP instruction to point to main
@@ -353,136 +411,87 @@ unit Gen6502
         SEC
     }
     
+    const byte[] CreateCLIArgumentsRun1 = {
+        12,  // length
+        OpCode.LDA_ZP,
+        ZP.STRL,
+        OpCode.STA_ZP,
+        ZP.NEXT0,
+        OpCode.LDA_ZP,
+        ZP.STRH,
+        OpCode.STA_ZP,
+        ZP.NEXT1,
+        OpCode.STZ_ZP,  // Clear upper bytes
+        ZP.NEXT2,
+        OpCode.STZ_ZP,
+        ZP.NEXT3
+    };
+    const byte[] CreateCLIArgumentsRun2 = {
+        6,  // length
+        OpCode.CMP_IMM,
+        2,
+        OpCode.BCC,  // Generate: BCC no_arg (branch if < 2 arguments)
+        9,  // Skip ahead to no_arg section
+        OpCode.LDA_IMM,  // Generate: Get argument 1
+        1  // Argument index 1 = first arg
+    };
+    const byte[] CreateCLIArgumentsRun3 = {
+        18,  // length
+        OpCode.BRA,
+        4,  // Skip no_arg section
+        OpCode.STZ_ZP,  // no_arg: set null pointer
+        ZP.STRL,
+        OpCode.STZ_ZP,
+        ZP.STRH,
+        OpCode.LDA_ZP,  // done: Generate: Push STR contents (arg pointer) // Generate: Move ZP.STR to ZP.NEXT again
+        ZP.STRL,
+        OpCode.STA_ZP,
+        ZP.NEXT0,
+        OpCode.LDA_ZP,
+        ZP.STRH,
+        OpCode.STA_ZP,
+        ZP.NEXT1,
+        OpCode.STZ_ZP,
+        ZP.NEXT2,
+        OpCode.STZ_ZP,
+        ZP.NEXT3
+    };
+    
     CreateCLIArguments()
     {
         // Generate: Get exe name (argument 0)
         LDA #OpCode.LDA_IMM
-        EmitByte(); if (NC) { return; }
+        EmitByte();
         LDA #0              // Argument index 0 = exe name
-        EmitByte(); if (NC) { return; }
+        EmitByte();
         
-        LDA # OpCode.LDX_IMM
-        EmitByte(); if (NC) { return; }
         LDA # SysCall.ArgGet
-        EmitByte(); if (NC) { return; }
-        
-        EmitDispatchCall(); if (NC) { return; }
+        Library.EmitSysCall();
         
         // Generate: Move ZP.STR to ZP.NEXT
-        LDA #OpCode.LDA_ZP
-        EmitByte(); if (NC) { return; }
-        LDA #ZP.STRL
-        EmitByte(); if (NC) { return; }
-        
-        LDA #OpCode.STA_ZP
-        EmitByte(); if (NC) { return; }
-        LDA #ZP.NEXT0
-        EmitByte(); if (NC) { return; }
-        
-        LDA #OpCode.LDA_ZP
-        EmitByte(); if (NC) { return; }
-        LDA #ZP.STRH
-        EmitByte(); if (NC) { return; }
-        
-        LDA #OpCode.STA_ZP
-        EmitByte(); if (NC) { return; }
-        LDA #ZP.NEXT1
-        EmitByte(); if (NC) { return; }
-        
-        // Clear upper bytes
-        LDA #OpCode.STZ_ZP
-        EmitByte(); if (NC) { return; }
-        LDA #ZP.NEXT2
-        EmitByte(); if (NC) { return; }
-        
-        LDA #OpCode.STZ_ZP
-        EmitByte(); if (NC) { return; }
-        LDA #ZP.NEXT3
-        EmitByte(); if (NC) { return; }
+        LDA #(CreateCLIArgumentsRun1 % 256)
+        LDX #(CreateCLIArgumentsRun1 / 256)
+        EmitRun();
         
         // Push exe pointer using VCode.PushNEXT()
         VCode.PushNEXT(); if (NC) { return; }
         
         // Generate: Check if we have argument 1
-        LDA #OpCode.LDX_IMM
-        EmitByte(); if (NC) { return; }
-        LDA #SysCall.ArgCount
-        EmitByte(); if (NC) { return; }
-        
-        EmitDispatchCall(); if (NC) { return; }
+        LDA # SysCall.ArgCount
+        Library.EmitSysCall();
         
         // Generate: CMP #2 (do we have at least 2 arguments?)
-        LDA #OpCode.CMP_IMM
-        EmitByte(); if (NC) { return; }
-        LDA #2
-        EmitByte(); if (NC) { return; }
+        LDA #(CreateCLIArgumentsRun2 % 256)
+        LDX #(CreateCLIArgumentsRun2 / 256)
+        EmitRun();
         
-        // Generate: BCC no_arg (branch if < 2 arguments)
-        LDA #OpCode.BCC
-        EmitByte(); if (NC) { return; }
-        LDA #9  // Skip ahead to no_arg section
-        EmitByte(); if (NC) { return; }
-        
-        // Generate: Get argument 1
-        LDA #OpCode.LDA_IMM
-        EmitByte(); if (NC) { return; }
-        LDA #1              // Argument index 1 = first arg
-        EmitByte(); if (NC) { return; }
-        
-        LDA #OpCode.LDX_IMM
-        EmitByte(); if (NC) { return; }
-        LDA #SysCall.ArgGet
-        EmitByte(); if (NC) { return; }
-        
-        EmitDispatchCall(); if (NC) { return; }
+        LDA # SysCall.ArgGet
+        Library.EmitSysCall();
         
         // Generate: BRA done
-        LDA #OpCode.BRA
-        EmitByte(); if (NC) { return; }
-        LDA #4  // Skip no_arg section
-        EmitByte(); if (NC) { return; }
-        
-    // no_arg: set null pointer
-        LDA #OpCode.STZ_ZP
-        EmitByte(); if (NC) { return; }
-        LDA #ZP.STRL
-        EmitByte(); if (NC) { return; }
-        LDA #OpCode.STZ_ZP
-        EmitByte(); if (NC) { return; }
-        LDA #ZP.STRH
-        EmitByte(); if (NC) { return; }
-        
-    // done: Generate: Push STR contents (arg pointer)
-        // Generate: Move ZP.STR to ZP.NEXT again
-        LDA #OpCode.LDA_ZP
-        EmitByte(); if (NC) { return; }
-        LDA #ZP.STRL
-        EmitByte(); if (NC) { return; }
-        
-        LDA #OpCode.STA_ZP
-        EmitByte(); if (NC) { return; }
-        LDA #ZP.NEXT0
-        EmitByte(); if (NC) { return; }
-        
-        LDA #OpCode.LDA_ZP
-        EmitByte(); if (NC) { return; }
-        LDA #ZP.STRH
-        EmitByte(); if (NC) { return; }
-        
-        LDA #OpCode.STA_ZP
-        EmitByte(); if (NC) { return; }
-        LDA #ZP.NEXT1
-        EmitByte(); if (NC) { return; }
-        
-        LDA #OpCode.STZ_ZP
-        EmitByte(); if (NC) { return; }
-        LDA #ZP.NEXT2
-        EmitByte(); if (NC) { return; }
-        
-        LDA #OpCode.STZ_ZP
-        EmitByte(); if (NC) { return; }
-        LDA #ZP.NEXT3
-        EmitByte(); if (NC) { return; }
+        LDA #(CreateCLIArgumentsRun3 % 256)
+        LDX #(CreateCLIArgumentsRun3 / 256)
+        EmitRun();
         
         // Push arg pointer using VCode.PushNEXT()
         VCode.PushNEXT(); if (NC) { return; }
@@ -532,8 +541,8 @@ unit Gen6502
             loop
             {
                 LDA [ZP.STR], Y
-                EmitByte();
-                if (NC) { return; }
+                emitByte();        // (no VCode is pending here)
+                CMP #0
                 if (Z) { break; }  // Including null
                 INY
             }
@@ -547,12 +556,7 @@ unit Gen6502
         
         // Recurse on first child
         LDY # AST.iChild
-        LDA [ZP.IDX], Y
-        TAX
-        INY
-        LDA [ZP.IDX], Y
-        STA ZP.IDXH
-        STX ZP.IDXL
+        AST.FollowIDX();
         EmitStrings();
         
         // Restore and recurse on sibling
@@ -563,12 +567,7 @@ unit Gen6502
         if (NC) { return; } 
         
         LDY #AST.iNext
-        LDA [ZP.IDX], Y
-        TAX
-        INY
-        LDA [ZP.IDX], Y
-        STA ZP.IDXH
-        STX ZP.IDXL
+        AST.FollowIDX();
         EmitStrings();
     }
     
@@ -576,17 +575,10 @@ unit Gen6502
     // Save generated code to an executable file
     // Input: ZP.STR = output filename
     // Output: C set on success, clear on failure
-    // Note: Deletes existing file, marks output as executable
+    // Note: Replaces an existing file, marks output as executable
     Save()
     {
-        LDA # FileType.Any // all files
-        File.Exists();
-        if (C)
-        {
-            File.Delete();
-        }
-        
-        // Open file for writing
+        // Open file for writing (EndSave replaces an existing file)
         File.StartSave();
         if (NC)
         {
@@ -762,6 +754,16 @@ unit Gen6502
     }   
     
     
+    const byte[] PrologueRun1 = {
+        6,  // length
+        OpCode.LDA_ZP,
+        runtimeBP,
+        OpCode.PHA,
+        OpCode.TSX,  // BP = SP
+        OpCode.STX_ZP,
+        runtimeBP
+    };
+    
     // Generate function prologue
     //    LDA #runtimeBP
     //    PHA
@@ -772,25 +774,24 @@ unit Gen6502
         loop
         {
             // push BP
-            LDA # OpCode.LDA_ZP
-            EmitByte(); if (NC) { break; }
-            LDA # runtimeBP
-            EmitByte(); if (NC) { break; }
-            LDA #OpCode.PHA
-            EmitByte(); if (NC) { break; }
-            
-            // BP = SP
-            LDA # OpCode.TSX
-            EmitByte(); if (NC) { break; }
-            LDA # OpCode.STX_ZP
-            EmitByte(); if (NC) { break; }
-            LDA # runtimeBP
-            EmitByte(); if (NC) { break; }
+            LDA #(PrologueRun1 % 256)
+            LDX #(PrologueRun1 / 256)
+            EmitRun();
             
             SEC
             break;
         }
     }
+    
+    const byte[] EpilogueRun1 = {
+        6,  // length
+        OpCode.LDX_ZP,
+        runtimeBP,
+        OpCode.TXS,
+        OpCode.PLA,  // pop BP
+        OpCode.STA_ZP,
+        runtimeBP
+    };
     
     // Generate function epilogue
     // Restore stack pointer
@@ -805,20 +806,9 @@ unit Gen6502
         loop
         {
             // SP = BP     
-            LDA # OpCode.LDX_ZP
-            EmitByte(); if (NC) { break; }
-            LDA # runtimeBP
-            EmitByte(); if (NC) { break; }
-            LDA #OpCode.TXS
-            EmitByte(); if (NC) { break; }
-            
-            // pop BP
-            LDA # OpCode.PLA
-            EmitByte(); if (NC) { break; }
-            LDA # OpCode.STA_ZP
-            EmitByte(); if (NC) { break; }
-            LDA # runtimeBP
-            EmitByte(); if (NC) { break; }
+            LDA #(EpilogueRun1 % 256)
+            LDX #(EpilogueRun1 / 256)
+            EmitRun();
             
 #ifdef UNIVERSAL
             LDA #0b00000001
@@ -849,7 +839,7 @@ unit Gen6502
 #endif
             
             LDA # OpCode.RTS
-            EmitByte(); if (NC) { break; }
+            EmitByte();
             
             SEC
             break;
@@ -914,20 +904,20 @@ unit Gen6502
         if (Z)  // Optimize: use STZ for zero
         {
             LDA #OpCode.STZ_ZP
-            EmitByte(); if (NC) { return; }
+            EmitByte();
             LDA # ZP.NEXT0 // LongPushNEXT()
-            EmitByte(); if (NC) { return; }
+            EmitByte();
         }
         else
         {
             LDA #OpCode.LDA_IMM
-            EmitByte(); if (NC) { return; }
+            EmitByte();
             LDA ZP.NEXT0
-            EmitByte(); if (NC) { return; }
+            EmitByte();
             LDA #OpCode.STA_ZP
-            EmitByte(); if (NC) { return; }
+            EmitByte();
             LDA # ZP.NEXT0 // LongPushNEXT()
-            EmitByte(); if (NC) { return; }
+            EmitByte();
         }
         
         // Emit code for NEXT1
@@ -935,20 +925,20 @@ unit Gen6502
         if (Z)
         {
             LDA #OpCode.STZ_ZP
-            EmitByte(); if (NC) { return; }
+            EmitByte();
             LDA #ZP.NEXT1
-            EmitByte(); if (NC) { return; }
+            EmitByte();
         }
         else
         {
             LDA #OpCode.LDA_IMM
-            EmitByte(); if (NC) { return; }
+            EmitByte();
             LDA ZP.NEXT1
-            EmitByte(); if (NC) { return; }
+            EmitByte();
             LDA #OpCode.STA_ZP
-            EmitByte(); if (NC) { return; }
+            EmitByte();
             LDA #ZP.NEXT1
-            EmitByte(); if (NC) { return; }
+            EmitByte();
         }
         
         // Emit code for NEXT2
@@ -956,20 +946,20 @@ unit Gen6502
         if (Z)
         {
             LDA #OpCode.STZ_ZP
-            EmitByte(); if (NC) { return; }
+            EmitByte();
             LDA #ZP.NEXT2
-            EmitByte(); if (NC) { return; }
+            EmitByte();
         }
         else
         {
             LDA #OpCode.LDA_IMM
-            EmitByte(); if (NC) { return; }
+            EmitByte();
             LDA ZP.NEXT2
-            EmitByte(); if (NC) { return; }
+            EmitByte();
             LDA #OpCode.STA_ZP
-            EmitByte(); if (NC) { return; }
+            EmitByte();
             LDA #ZP.NEXT2
-            EmitByte(); if (NC) { return; }
+            EmitByte();
         }
         
         // Emit code for NEXT3
@@ -977,20 +967,20 @@ unit Gen6502
         if (Z)
         {
             LDA #OpCode.STZ_ZP
-            EmitByte(); if (NC) { return; }
+            EmitByte();
             LDA #ZP.NEXT3
-            EmitByte(); if (NC) { return; }
+            EmitByte();
         }
         else
         {
             LDA #OpCode.LDA_IMM
-            EmitByte(); if (NC) { return; }
+            EmitByte();
             LDA ZP.NEXT3
-            EmitByte(); if (NC) { return; }
+            EmitByte();
             LDA #OpCode.STA_ZP
-            EmitByte(); if (NC) { return; }
+            EmitByte();
             LDA #ZP.NEXT3
-            EmitByte(); if (NC) { return; }
+            EmitByte();
         }
         PushNEXT();
         SEC

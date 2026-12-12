@@ -75,266 +75,105 @@ unit Tokens
         Ternary      = 89,  // ?
     }
     
-    // Keyword table for recognition
-    const string kwVoid     = "void";
-    const string kwChar     = "char";
-    const string kwInt      = "int";
-    const string kwLong     = "long";
-    const string kwIf       = "if";
-    const string kwElse     = "else";
-    const string kwFor      = "for";
-    const string kwWhile    = "while";
-    const string kwReturn   = "return";
-    const string kwNull     = "null";
-    const string kwFILE     = "FILE";
-    const string kwConst    = "const";
-    const string kwBreak    = "break";
-    const string kwContinue = "continue";
-    
-    
-    
-    // Check if string at [tokenBuffer] matches keyword
-    // Input: ZP.STR points to keyword string to check
-    // Output: C set if match, clear if no match
-    matchKeyword()
-    {
-        PHY
-        
-        LDY #0
-        loop
-        {
-            LDA [ZP.STR], Y
-            if (Z)  // End of keyword
-            {
-                LDA [Lexer.TokenBuffer], Y
-                if (Z)  // Also end of token
-                {
-                    SEC  // Match!
-                    PLY
-                    return;
-                }
-                else
-                {
-                    CLC  // Token is longer
-                    PLY
-                    return;
-                }
-            }
-            
-            CMP [Lexer.TokenBuffer], Y
-            if (NZ)
-            {
-                CLC  // No match
-                PLY
-                return;
-            }
-            
-            INY
-        }
-    }
+    // Keyword table for recognition: length, token, the keyword's characters; 0 ends it
+    // ("FILE" is FILE*: CheckKeywords expects the '*')
+    const byte[] keywords = {
+        4, Token.Void,     'v', 'o', 'i', 'd',
+        4, Token.Char,     'c', 'h', 'a', 'r',
+        3, Token.Int,      'i', 'n', 't',
+        4, Token.Long,     'l', 'o', 'n', 'g',
+        5, Token.Const,    'c', 'o', 'n', 's', 't',
+        8, Token.Continue, 'c', 'o', 'n', 't', 'i', 'n', 'u', 'e',
+        5, Token.Break,    'b', 'r', 'e', 'a', 'k',
+        2, Token.If,       'i', 'f',
+        4, Token.Else,     'e', 'l', 's', 'e',
+        3, Token.For,      'f', 'o', 'r',
+        5, Token.While,    'w', 'h', 'i', 'l', 'e',
+        6, Token.Return,   'r', 'e', 't', 'u', 'r', 'n',
+        4, Token.Null,     'n', 'u', 'l', 'l',
+        4, Token.FilePtr,  'F', 'I', 'L', 'E',
+        0
+    };
     
     // Check token buffer against all keywords
+    // Input: TokenBuffer = the identifier, tokenLength = its length
+    // Output: TokenType = the keyword's token or Token.Identifier, C set (clear on an error)
     CheckKeywords()
     {
-        // Check "void"
-        LDA #(kwVoid % 256)
-        STA ZP.STRL
-        LDA #(kwVoid / 256)
-        STA ZP.STRH
-        matchKeyword();
-        if (C)
+        LDX #0
+        loop
         {
-            LDA #Token.Void
-            STA Lexer.TokenType
-            return;
+            LDA keywords, X              // keyword length (0: end of the table)
+            if (Z) { break; }
+            CMP Lexer.tokenLength
+            if (Z)
+            {
+                LDA keywords+1, X        // its token
+                STA Lexer.TokenType
+                STX Lexer.keywordEntry
+                LDY #0
+                loop
+                {
+                    LDA keywords+2, X
+                    CMP [Lexer.TokenBuffer], Y
+                    if (NZ) { break; }
+                    INX
+                    INY
+                    CPY Lexer.tokenLength
+                    if (Z)
+                    {
+                        matchedKeyword();
+                        return;
+                    }
+                }
+                LDX Lexer.keywordEntry
+                LDA Lexer.tokenLength
+            }
+            // next entry: X += length + 2
+            STX Lexer.keywordEntry
+            SEC
+            ADC #1
+            ADC Lexer.keywordEntry
+            TAX
         }
         
-        // Check "char"
-        LDA #(kwChar % 256)
-        STA ZP.STRL
-        LDA #(kwChar / 256)
-        STA ZP.STRH
-        matchKeyword();
-        if (C)
+        // Not a keyword, must be identifier
+        LDA #Token.Identifier
+        STA Lexer.TokenType
+        SEC
+    }
+    
+    // A keyword: TokenType is its token; "FILE" must be "FILE*"
+    // Output: C set, clear on an error (shown)
+    matchedKeyword()
+    {
+        LDA Lexer.TokenType
+        CMP #Token.FilePtr
+        if (Z)
         {
-            LDA #Token.Char
-            STA Lexer.TokenType
-            return;
-        }
-        
-        // Check "int"
-        LDA #(kwInt % 256)
-        STA ZP.STRL
-        LDA #(kwInt / 256)
-        STA ZP.STRH
-        matchKeyword();
-        if (C)
-        {
-            LDA #Token.Int
-            STA Lexer.TokenType
-            return;
-        }
-        
-        // Check "long"
-        LDA #(kwLong % 256)
-        STA ZP.STRL
-        LDA #(kwLong / 256)
-        STA ZP.STRH
-        matchKeyword();
-        if (C)
-        {
-            LDA #Token.Long
-            STA Lexer.TokenType
-            return;
-        }
-        
-        // Check "const"
-        LDA #(kwConst % 256)
-        STA ZP.STRL
-        LDA #(kwConst / 256)
-        STA ZP.STRH
-        matchKeyword();
-        if (C)
-        {
-            LDA #Token.Const
-            STA Lexer.TokenType
-            return;
-        }
-        
-        // Check "continue"
-        LDA #(kwContinue % 256)
-        STA ZP.STRL
-        LDA #(kwContinue / 256)
-        STA ZP.STRH
-        matchKeyword();
-        if (C)
-        {
-            LDA #Token.Continue
-            STA Lexer.TokenType
-            return;
-        }
-        
-        // Check "break"
-        LDA #(kwBreak % 256)
-        STA ZP.STRL
-        LDA #(kwBreak / 256)
-        STA ZP.STRH
-        matchKeyword();
-        if (C)
-        {
-            LDA #Token.Break
-            STA Lexer.TokenType
-            return;
-        }
-        
-        // Check "if"
-        LDA #(kwIf % 256)
-        STA ZP.STRL
-        LDA #(kwIf / 256)
-        STA ZP.STRH
-        matchKeyword();
-        if (C)
-        {
-            LDA #Token.If
-            STA Lexer.TokenType
-            return;
-        }
-        
-        // Check "else"
-        LDA #(kwElse % 256)
-        STA ZP.STRL
-        LDA #(kwElse / 256)
-        STA ZP.STRH
-        matchKeyword();
-        if (C)
-        {
-            LDA #Token.Else
-            STA Lexer.TokenType
-            return;
-        }
-        
-        // Check "for"
-        LDA #(kwFor % 256)
-        STA ZP.STRL
-        LDA #(kwFor / 256)
-        STA ZP.STRH
-        matchKeyword();
-        if (C)
-        {
-            LDA #Token.For
-            STA Lexer.TokenType
-            return;
-        }
-        
-        // Check "while"
-        LDA #(kwWhile % 256)
-        STA ZP.STRL
-        LDA #(kwWhile / 256)
-        STA ZP.STRH
-        matchKeyword();
-        if (C)
-        {
-            LDA #Token.While
-            STA Lexer.TokenType
-            return;
-        }
-        
-        // Check "return"
-        LDA #(kwReturn % 256)
-        STA ZP.STRL
-        LDA #(kwReturn / 256)
-        STA ZP.STRH
-        matchKeyword();
-        if (C)
-        {
-            LDA #Token.Return
-            STA Lexer.TokenType
-            return;
-        }
-        
-        // Check "null"
-        LDA #(kwNull % 256)
-        STA ZP.STRL
-        LDA #(kwNull / 256)
-        STA ZP.STRH
-        matchKeyword();
-        if (C)
-        {
-            LDA #Token.Null
-            STA Lexer.TokenType
-            return;
-        }
-        
-        // Check "FILE"
-        LDA #(kwFILE % 256)
-        STA ZP.STRL
-        LDA #(kwFILE / 256)
-        STA ZP.STRH
-        matchKeyword();
-        if (C)
-        {
+            LDA ZP.STRL
+            PHA
+            LDA ZP.STRH
+            PHA
             // we're on a '*'?
             Lexer.CurrentChar();
             CMP #'*'
             if (Z)
             {
                 Lexer.advance();  // Consume the *
-                LDA #Token.FilePtr
-                STA Lexer.TokenType
                 SEC
-                return;
             }
             else
             {
                 LDA #Token.Star
                 Errors.Expected();
-                return;
             }
+            PLA
+            STA ZP.STRH
+            PLA
+            STA ZP.STRL
+            return;
         }
-        
-        // Not a keyword, must be identifier
-        LDA #Token.Identifier
-        STA Lexer.TokenType
         SEC
     }
     

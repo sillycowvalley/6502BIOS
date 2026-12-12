@@ -244,6 +244,16 @@ LDA #'x' Print.Char(); Print.Space(); Print.String(); Print.Space();
         
     }
     
+    // ACC = the address the next emitted byte will run at (codeOffset + entry point)
+    CurrentAddress()
+    {
+        LDA Gen6502.codeOffsetL
+        STA ZP.ACCL
+        LDA Gen6502.codeOffsetH
+        STA ZP.ACCH
+        AddEntryPoint();
+    }
+    
     // Add the BIOS entry point address (0x0B00) to value in ACC
     // Input: ZP.ACC = relative offset
     // Output: ZP.ACC = absolute address (offset + 0x0B00)
@@ -384,12 +394,7 @@ LDA #'x' Print.Char(); Print.Space(); Print.String(); Print.Space();
                 
                 // Move to next argument
                 LDY #AST.iNext
-                LDA [ZP.IDX], Y
-                TAX
-                INY
-                LDA [ZP.IDX], Y
-                STA ZP.IDXH
-                STX ZP.IDXL
+                AST.FollowIDX();
             }
             if (NC) { break; }
             
@@ -404,7 +409,7 @@ LDA #'x' Print.Char(); Print.Space(); Print.String(); Print.Space();
             
             // Generate JSR to function
             LDA #OpCode.JSR
-            EmitByte(); if (NC) { break; }
+            EmitByte();
             
             // Get function offset again and convert to absolute
             LDY #AST.iOffset
@@ -417,9 +422,9 @@ LDA #'x' Print.Char(); Print.Space(); Print.String(); Print.Space();
             AddEntryPoint(); // Convert offset to absolute address
             
             LDA ZP.ACCL
-            EmitByte(); if (NC) { break; }
+            EmitByte();
             LDA ZP.ACCH
-            EmitByte(); if (NC) { break; }
+            EmitByte();
             
             // Clean up arguments from stack
             AST.CountFunctionParameters(); // [AST.astNode] -> A = count
@@ -429,7 +434,7 @@ LDA #'x' Print.Char(); Print.Space(); Print.String(); Print.Space();
                 loop
                 {
                     LDA #OpCode.PLA
-                    EmitByte(); if (NC) { break; }
+                    EmitByte();
                     
                     DEC ZP.TEMP
                     if (Z) { break; }
@@ -671,6 +676,20 @@ Print.Hex(); LDA #'f' Print.Char();LDA #'f' Print.Char();
         SEC
     }
     
+    const byte[] generateDereferenceReadRun1 = {
+        10,  // length
+        OpCode.LDA_IND,
+        ZP.TOP,
+        OpCode.STA_ZP,  // Put value in NEXT and zero-extend
+        ZP.NEXT0,  // generateDereferenceRead()
+        OpCode.STZ_ZP,
+        ZP.NEXT1,
+        OpCode.STZ_ZP,
+        ZP.NEXT2,
+        OpCode.STZ_ZP,
+        ZP.NEXT3
+    };
+    
     // Generate code for reading through a pointer: value = *ptr
     // Stack IN:  pointer address (32-bit)
     // Stack OUT: value that was at that address (32-bit)
@@ -684,35 +703,21 @@ Print.Hex(); LDA #'f' Print.Char();LDA #'f' Print.Char();
         if (NC) { return; }
         
         // Read byte FROM memory at [TOP]
-        LDA #OpCode.LDA_IND
-        EmitByte(); if (NC) { return; }
-        LDA #ZP.TOP
-        EmitByte(); if (NC) { return; }
-        
-        // Put value in NEXT and zero-extend
-        LDA #OpCode.STA_ZP
-        EmitByte(); if (NC) { return; }
-        LDA # ZP.NEXT0 // generateDereferenceRead()
-        EmitByte(); if (NC) { return; }
-        
-        LDA #OpCode.STZ_ZP
-        EmitByte(); if (NC) { return; }
-        LDA # ZP.NEXT1
-        EmitByte(); if (NC) { return; }
-        
-        LDA #OpCode.STZ_ZP
-        EmitByte(); if (NC) { return; }
-        LDA # ZP.NEXT2
-        EmitByte(); if (NC) { return; }
-        
-        LDA # OpCode.STZ_ZP
-        EmitByte(); if (NC) { return; }
-        LDA # ZP.NEXT3
-        EmitByte(); if (NC) { return; }
+        LDA #(generateDereferenceReadRun1 % 256)
+        LDX #(generateDereferenceReadRun1 / 256)
+        Gen6502.EmitRun();
         
         // Push value onto stack
         VCode.PushNEXT();
     }
+    
+    const byte[] generateDereferenceWriteRun1 = {
+        4,  // length
+        OpCode.LDA_ZP,
+        ZP.NEXT0,  // generateDereferenceWrite()
+        OpCode.STA_IND,
+        ZP.TOP
+    };
     
     // Generate code for writing through a pointer: *ptr = value
     // Stack IN:  pointer address (32-bit)
@@ -730,15 +735,9 @@ Print.Hex(); LDA #'f' Print.Char();LDA #'f' Print.Char();
         if (NC) { return; }
         
         // Write byte TO memory at [IDY]
-        LDA #OpCode.LDA_ZP
-        EmitByte(); if (NC) { return; }
-        LDA # ZP.NEXT0 // generateDereferenceWrite()
-        EmitByte(); if (NC) { return; }
-        
-        LDA #OpCode.STA_IND
-        EmitByte(); if (NC) { return; }
-        LDA #ZP.TOP
-        EmitByte(); if (NC) { return; }
+        LDA #(generateDereferenceWriteRun1 % 256)
+        LDX #(generateDereferenceWriteRun1 / 256)
+        Gen6502.EmitRun();
         
         SEC
     }
@@ -760,12 +759,7 @@ Print.Hex(); LDA #'f' Print.Char();LDA #'f' Print.Char();
        
         // Get child pointer (the operand)
         LDY #AST.iChild
-        LDA [ZP.IDX], Y
-        TAX
-        INY
-        LDA [ZP.IDX], Y
-        STA ZP.IDXH
-        STX ZP.IDXL
+        AST.FollowIDX();
 
         loop
         {
@@ -833,11 +827,7 @@ Print.Hex(); LDA #'u' Print.Char();
             
             // Get the identifier (child)
             LDY #AST.iChild
-            LDA [AST.astNode], Y
-            STA ZP.IDXL
-            INY
-            LDA [AST.astNode], Y
-            STA ZP.IDXH
+            AST.NodeField();
             
             // Get identifier's name
             LDY #AST.iData
@@ -972,11 +962,7 @@ LDA #'y' Print.Char(); Print.Space(); Print.String(); Print.Space();
         {
             // Generate left operand
             LDY #AST.iChild
-            LDA [AST.astNode], Y
-            STA ZP.IDXL
-            INY
-            LDA [AST.astNode], Y
-            STA ZP.IDXH
+            AST.NodeField();
             
             generateExpression(); if (NC) { break; }
             
@@ -990,22 +976,22 @@ LDA #'y' Print.Char(); Print.Space(); Print.String(); Print.Space();
             {
                 // && - if left is false (Z set), short-circuit
                 LDA # OpCode.BNE
-                EmitByte(); if (NC) { break; }
+                EmitByte();
                 LDA #3  // Skip the JMP
-                EmitByte(); if (NC) { break; }
+                EmitByte();
             }
             else  // LogicalOr
             {
                 // || - if left is true (Z clear), short-circuit
                 LDA # OpCode.BEQ
-                EmitByte(); if (NC) { break; }
+                EmitByte();
                 LDA #3  // Skip the JMP
-                EmitByte(); if (NC) { break; }
+                EmitByte();
             }
             
             // JMP to short-circuit (will patch address later)
             LDA #OpCode.JMP_ABS
-            EmitByte(); if (NC) { break; }
+            EmitByte();
             
             // Save offset for short-circuit patch
             LDA Gen6502.codeOffsetL
@@ -1015,30 +1001,21 @@ LDA #'y' Print.Char(); Print.Space(); Print.String(); Print.Space();
             
             // Emit placeholder address
             LDA #0
-            EmitByte(); if (NC) { break; }
-            EmitByte(); if (NC) { break; }
+            EmitByte();
+            EmitByte();
             
             // Evaluate right operand
             LDY #AST.iChild
-            LDA [AST.astNode], Y
-            STA ZP.IDXL
-            INY
-            LDA [AST.astNode], Y
-            STA ZP.IDXH
+            AST.NodeField();
             
             LDY #AST.iNext
-            LDA [ZP.IDX], Y
-            TAX
-            INY
-            LDA [ZP.IDX], Y
-            STA ZP.IDXH
-            STX ZP.IDXL
+            AST.FollowIDX();
             
             generateExpression(); if (NC) { break; }
             
             // Result of right is on stack, jump over short-circuit value
             LDA #OpCode.JMP_ABS
-            EmitByte(); if (NC) { break; }
+            EmitByte();
             
             // Save offset for end patch
             LDA Gen6502.codeOffsetL
@@ -1048,18 +1025,14 @@ LDA #'y' Print.Char(); Print.Space(); Print.String(); Print.Space();
             
             // Emit placeholder address
             LDA #0
-            EmitByte(); if (NC) { break; }
-            EmitByte(); if (NC) { break; }
+            EmitByte();
+            EmitByte();
             
             // Patch short-circuit jump to here
             VCode.Flush(); if (NC) { break; }
             
             // Calculate current absolute position
-            LDA Gen6502.codeOffsetL
-            STA ZP.ACCL
-            LDA Gen6502.codeOffsetH
-            STA ZP.ACCH
-            AddEntryPoint();
+            CurrentAddress();
             
             // Calculate patch location (codeBuffer + shortCircuitPatch offset)
             LDA Gen6502.codeBufferL
@@ -1096,11 +1069,7 @@ LDA #'y' Print.Char(); Print.Space(); Print.String(); Print.Space();
             VCode.Flush(); if (NC) { break; }
             
             // Calculate current absolute position
-            LDA Gen6502.codeOffsetL
-            STA ZP.ACCL
-            LDA Gen6502.codeOffsetH
-            STA ZP.ACCH
-            AddEntryPoint();
+            CurrentAddress();
             
             // Calculate patch location (codeBuffer + endLogicalPatch offset)
             LDA Gen6502.codeBufferL
@@ -1133,6 +1102,34 @@ LDA #'y' Print.Char(); Print.Space(); Print.String(); Print.Space();
         STA shortCircuitPatchL
     }
      
+    const byte[] generateBitwiseAndRun1 = {
+        24,  // length
+        OpCode.LDA_ZP,
+        ZP.NEXT0,  // generateBitwiseAnd()
+        OpCode.AND_ZP,
+        ZP.TOP0,
+        OpCode.STA_ZP,
+        ZP.NEXT0,  // generateBitwiseAnd()
+        OpCode.LDA_ZP,  // Byte 1
+        ZP.NEXT1,
+        OpCode.AND_ZP,
+        ZP.TOP1,
+        OpCode.STA_ZP,
+        ZP.NEXT1,
+        OpCode.LDA_ZP,  // Byte 2
+        ZP.NEXT2,
+        OpCode.AND_ZP,
+        ZP.TOP2,
+        OpCode.STA_ZP,
+        ZP.NEXT2,
+        OpCode.LDA_ZP,  // Byte 3
+        ZP.NEXT3,
+        OpCode.AND_ZP,
+        ZP.TOP3,
+        OpCode.STA_ZP,
+        ZP.NEXT3
+    };
+    
     generateBitwiseAnd()
     {
         // TODO: VOp - generateBitwiseAnd()
@@ -1140,71 +1137,40 @@ LDA #'y' Print.Char(); Print.Space(); Print.String(); Print.Space();
         // NEXT = NEXT & TOP
         
         // Byte 0
-        LDA # OpCode.LDA_ZP
-        EmitByte(); if (NC) { return; }
-        LDA # ZP.NEXT0 // generateBitwiseAnd()
-        EmitByte(); if (NC) { return; }
-        
-        LDA # OpCode.AND_ZP
-        EmitByte(); if (NC) { return; }
-        LDA # ZP.TOP0
-        EmitByte(); if (NC) { return; }
-        
-        LDA #OpCode.STA_ZP
-        EmitByte(); if (NC) { return; }
-        LDA # ZP.NEXT0 // generateBitwiseAnd()
-        EmitByte(); if (NC) { return; }
-        
-        // Byte 1
-        LDA #OpCode.LDA_ZP
-        EmitByte(); if (NC) { return; }
-        LDA #ZP.NEXT1
-        EmitByte(); if (NC) { return; }
-        
-        LDA #OpCode.AND_ZP
-        EmitByte(); if (NC) { return; }
-        LDA #ZP.TOP1
-        EmitByte(); if (NC) { return; }
-        
-        LDA #OpCode.STA_ZP
-        EmitByte(); if (NC) { return; }
-        LDA #ZP.NEXT1
-        EmitByte(); if (NC) { return; }
-        
-        // Byte 2
-        LDA #OpCode.LDA_ZP
-        EmitByte(); if (NC) { return; }
-        LDA #ZP.NEXT2
-        EmitByte(); if (NC) { return; }
-        
-        LDA #OpCode.AND_ZP
-        EmitByte(); if (NC) { return; }
-        LDA #ZP.TOP2
-        EmitByte(); if (NC) { return; }
-        
-        LDA #OpCode.STA_ZP
-        EmitByte(); if (NC) { return; }
-        LDA #ZP.NEXT2
-        EmitByte(); if (NC) { return; }
-        
-        // Byte 3
-        LDA #OpCode.LDA_ZP
-        EmitByte(); if (NC) { return; }
-        LDA #ZP.NEXT3
-        EmitByte(); if (NC) { return; }
-        
-        LDA #OpCode.AND_ZP
-        EmitByte(); if (NC) { return; }
-        LDA #ZP.TOP3
-        EmitByte(); if (NC) { return; }
-        
-        LDA #OpCode.STA_ZP
-        EmitByte(); if (NC) { return; }
-        LDA #ZP.NEXT3
-        EmitByte(); if (NC) { return; }
+        LDA #(generateBitwiseAndRun1 % 256)
+        LDX #(generateBitwiseAndRun1 / 256)
+        Gen6502.EmitRun();
         
         SEC
     }
+    
+    const byte[] generateBitwiseOrRun1 = {
+        24,  // length
+        OpCode.LDA_ZP,
+        ZP.NEXT0,  // generateBitwiseOr()
+        OpCode.ORA_ZP,
+        ZP.TOP0,
+        OpCode.STA_ZP,
+        ZP.NEXT0,  // generateBitwiseOr()
+        OpCode.LDA_ZP,  // Byte 1
+        ZP.NEXT1,
+        OpCode.ORA_ZP,
+        ZP.TOP1,
+        OpCode.STA_ZP,
+        ZP.NEXT1,
+        OpCode.LDA_ZP,  // Byte 2
+        ZP.NEXT2,
+        OpCode.ORA_ZP,
+        ZP.TOP2,
+        OpCode.STA_ZP,
+        ZP.NEXT2,
+        OpCode.LDA_ZP,  // Byte 3
+        ZP.NEXT3,
+        OpCode.ORA_ZP,
+        ZP.TOP3,
+        OpCode.STA_ZP,
+        ZP.NEXT3
+    };
     
     generateBitwiseOr()
     {
@@ -1213,73 +1179,79 @@ LDA #'y' Print.Char(); Print.Space(); Print.String(); Print.Space();
         // NEXT = NEXT | TOP
         
         // Byte 0
-        LDA #OpCode.LDA_ZP
-        EmitByte(); if (NC) { return; }
-        LDA # ZP.NEXT0 // generateBitwiseOr()
-        EmitByte(); if (NC) { return; }
-        
-        LDA #OpCode.ORA_ZP
-        EmitByte(); if (NC) { return; }
-        LDA # ZP.TOP0
-        EmitByte(); if (NC) { return; }
-        
-        LDA #OpCode.STA_ZP
-        EmitByte(); if (NC) { return; }
-        LDA # ZP.NEXT0 // generateBitwiseOr()
-        EmitByte(); if (NC) { return; }
-        
-        // Byte 1
-        LDA #OpCode.LDA_ZP
-        EmitByte(); if (NC) { return; }
-        LDA #ZP.NEXT1
-        EmitByte(); if (NC) { return; }
-        
-        LDA #OpCode.ORA_ZP
-        EmitByte(); if (NC) { return; }
-        LDA #ZP.TOP1
-        EmitByte(); if (NC) { return; }
-        
-        LDA #OpCode.STA_ZP
-        EmitByte(); if (NC) { return; }
-        LDA #ZP.NEXT1
-        EmitByte(); if (NC) { return; }
-        
-        // Byte 2
-        LDA #OpCode.LDA_ZP
-        EmitByte(); if (NC) { return; }
-        LDA #ZP.NEXT2
-        EmitByte(); if (NC) { return; }
-        
-        LDA #OpCode.ORA_ZP
-        EmitByte(); if (NC) { return; }
-        LDA #ZP.TOP2
-        EmitByte(); if (NC) { return; }
-        
-        LDA #OpCode.STA_ZP
-        EmitByte(); if (NC) { return; }
-        LDA #ZP.NEXT2
-        EmitByte(); if (NC) { return; }
-        
-        // Byte 3
-        LDA #OpCode.LDA_ZP
-        EmitByte(); if (NC) { return; }
-        LDA #ZP.NEXT3
-        EmitByte(); if (NC) { return; }
-        
-        LDA #OpCode.ORA_ZP
-        EmitByte(); if (NC) { return; }
-        LDA #ZP.TOP3
-        EmitByte(); if (NC) { return; }
-        
-        LDA #OpCode.STA_ZP
-        EmitByte(); if (NC) { return; }
-        LDA #ZP.NEXT3
-        EmitByte(); if (NC) { return; }
+        LDA #(generateBitwiseOrRun1 % 256)
+        LDX #(generateBitwiseOrRun1 / 256)
+        Gen6502.EmitRun();
         
         SEC
     } 
     
         
+    // 32-bit comparisons, generated inline: NEXT = left, TOP = right
+    // C = NEXT == TOP
+    const byte[] compareEQ = {
+        25,  // length
+        OpCode.LDA_ZP, ZP.NEXT0, OpCode.CMP_ZP, ZP.TOP0, OpCode.BNE, 18,
+        OpCode.LDA_ZP, ZP.NEXT1, OpCode.CMP_ZP, ZP.TOP1, OpCode.BNE, 12,
+        OpCode.LDA_ZP, ZP.NEXT2, OpCode.CMP_ZP, ZP.TOP2, OpCode.BNE, 6,
+        OpCode.LDA_ZP, ZP.NEXT3, OpCode.CMP_ZP, ZP.TOP3, OpCode.BEQ, 1,   // equal: C set by the CMP
+        OpCode.CLC
+    };
+    // C = NEXT != TOP
+    const byte[] compareNE = {
+        26,  // length
+        OpCode.LDA_ZP, ZP.NEXT0, OpCode.CMP_ZP, ZP.TOP0, OpCode.BNE, 19,
+        OpCode.LDA_ZP, ZP.NEXT1, OpCode.CMP_ZP, ZP.TOP1, OpCode.BNE, 13,
+        OpCode.LDA_ZP, ZP.NEXT2, OpCode.CMP_ZP, ZP.TOP2, OpCode.BNE, 7,
+        OpCode.LDA_ZP, ZP.NEXT3, OpCode.CMP_ZP, ZP.TOP3,
+        OpCode.CLC, OpCode.BEQ, 1,
+        OpCode.SEC
+    };
+    // C = NEXT < TOP (signed): the sign of NEXT - TOP, corrected for overflow
+    const byte[] compareLT = {
+        22,  // length
+        OpCode.SEC,
+        OpCode.LDA_ZP, ZP.NEXT0, OpCode.SBC_ZP, ZP.TOP0,
+        OpCode.LDA_ZP, ZP.NEXT1, OpCode.SBC_ZP, ZP.TOP1,
+        OpCode.LDA_ZP, ZP.NEXT2, OpCode.SBC_ZP, ZP.TOP2,
+        OpCode.LDA_ZP, ZP.NEXT3, OpCode.SBC_ZP, ZP.TOP3,
+        OpCode.BVC, 2, OpCode.EOR_IMM, 0x80,   // overflow: the true sign is the opposite
+        OpCode.ASL_A                        // C = sign
+    };
+    // C = NEXT >= TOP
+    const byte[] compareGE = {
+        22,  // length
+        OpCode.SEC,
+        OpCode.LDA_ZP, ZP.NEXT0, OpCode.SBC_ZP, ZP.TOP0,
+        OpCode.LDA_ZP, ZP.NEXT1, OpCode.SBC_ZP, ZP.TOP1,
+        OpCode.LDA_ZP, ZP.NEXT2, OpCode.SBC_ZP, ZP.TOP2,
+        OpCode.LDA_ZP, ZP.NEXT3, OpCode.SBC_ZP, ZP.TOP3,
+        OpCode.BVS, 2, OpCode.EOR_IMM, 0x80,   // the inverse of the true sign
+        OpCode.ASL_A
+    };
+    // C = NEXT > TOP: TOP < NEXT
+    const byte[] compareGT = {
+        22,  // length
+        OpCode.SEC,
+        OpCode.LDA_ZP, ZP.TOP0, OpCode.SBC_ZP, ZP.NEXT0,
+        OpCode.LDA_ZP, ZP.TOP1, OpCode.SBC_ZP, ZP.NEXT1,
+        OpCode.LDA_ZP, ZP.TOP2, OpCode.SBC_ZP, ZP.NEXT2,
+        OpCode.LDA_ZP, ZP.TOP3, OpCode.SBC_ZP, ZP.NEXT3,
+        OpCode.BVC, 2, OpCode.EOR_IMM, 0x80,
+        OpCode.ASL_A
+    };
+    // C = NEXT <= TOP: TOP >= NEXT
+    const byte[] compareLE = {
+        22,  // length
+        OpCode.SEC,
+        OpCode.LDA_ZP, ZP.TOP0, OpCode.SBC_ZP, ZP.NEXT0,
+        OpCode.LDA_ZP, ZP.TOP1, OpCode.SBC_ZP, ZP.NEXT1,
+        OpCode.LDA_ZP, ZP.TOP2, OpCode.SBC_ZP, ZP.NEXT2,
+        OpCode.LDA_ZP, ZP.TOP3, OpCode.SBC_ZP, ZP.NEXT3,
+        OpCode.BVS, 2, OpCode.EOR_IMM, 0x80,
+        OpCode.ASL_A
+    };
+    
     generateBinOp()
     {
         LDA AST.astNodeL
@@ -1313,11 +1285,7 @@ LDA #'y' Print.Char(); Print.Space(); Print.String(); Print.Space();
             
             // Generate left operand
             LDY #AST.iChild
-            LDA [AST.astNode], Y
-            STA ZP.IDXL
-            INY
-            LDA [AST.astNode], Y
-            STA ZP.IDXH
+            AST.NodeField();
             
             generateExpression(); if (NC) { break; } // AST.astNode first child
             
@@ -1325,19 +1293,10 @@ LDA #'y' Print.Char(); Print.Space(); Print.String(); Print.Space();
             
             // Generate right operand
             LDY #AST.iChild
-            LDA [AST.astNode], Y
-            STA ZP.IDXL
-            INY
-            LDA [AST.astNode], Y
-            STA ZP.IDXH
+            AST.NodeField();
             
             LDY #AST.iNext
-            LDA [ZP.IDX], Y
-            TAX
-            INY
-            LDA [ZP.IDX], Y
-            STA ZP.IDXH
-            STX ZP.IDXL
+            AST.FollowIDX();
             
             generateExpression(); if (NC) { break; }
             
@@ -1381,74 +1340,58 @@ LDA #'y' Print.Char(); Print.Space(); Print.String(); Print.Space();
                 }
                 case BinOpType.Mul:
                 {
-                    LDA #OpCode.LDX_IMM
-                    EmitByte(); if (NC) { break; }
                     LDA # BIOSInterface.SysCall.LongMul
-                    EmitByte(); if (NC) { break; }
+                    Library.EmitSysCall();
                 }
                 case BinOpType.Div:
                 {
-                    LDA #OpCode.LDX_IMM
-                    EmitByte(); if (NC) { break; }
                     LDA # BIOSInterface.SysCall.LongDiv
-                    EmitByte(); if (NC) { break; }
+                    Library.EmitSysCall();
                 }
                 case BinOpType.Mod:
                 {
-                    LDA #OpCode.LDX_IMM
-                    EmitByte(); if (NC) { break; }
                     LDA # BIOSInterface.SysCall.LongMod
-                    EmitByte(); if (NC) { break; }
+                    Library.EmitSysCall();
                 }
                 
-                
-                
+                // comparisons are inline (as BIOS Long.compare): C = result
                 case BinOpType.EQ:
                 {
-                    LDA #OpCode.LDX_IMM
-                    EmitByte(); if (NC) { break; }
-                    LDA #BIOSInterface.SysCall.LongEQ
-                    EmitByte(); if (NC) { break; }
+                    LDA #(compareEQ % 256)
+                    LDX #(compareEQ / 256)
+                    Gen6502.EmitRun();
                 }
                 case BinOpType.NE:
                 {
-                    LDA #OpCode.LDX_IMM
-                    EmitByte(); if (NC) { break; }
-                    LDA # BIOSInterface.SysCall.LongNE
-                    EmitByte(); if (NC) { break; }
+                    LDA #(compareNE % 256)
+                    LDX #(compareNE / 256)
+                    Gen6502.EmitRun();
                 }
                 case BinOpType.LT:
                 {
-                    LDA #OpCode.LDX_IMM
-                    EmitByte(); if (NC) { break; }
-                    LDA #BIOSInterface.SysCall.LongLT
-                    EmitByte(); if (NC) { break; }
+                    LDA #(compareLT % 256)
+                    LDX #(compareLT / 256)
+                    Gen6502.EmitRun();
                 }
                 case BinOpType.GT:
                 {
-                    LDA #OpCode.LDX_IMM
-                    EmitByte(); if (NC) { break; }
-                    LDA # BIOSInterface.SysCall.LongGT
-                    EmitByte(); if (NC) { break; }
+                    LDA #(compareGT % 256)
+                    LDX #(compareGT / 256)
+                    Gen6502.EmitRun();
                 }
                 case BinOpType.LE:
                 {
-                    LDA #OpCode.LDX_IMM
-                    EmitByte(); if (NC) { break; }
-                    LDA #BIOSInterface.SysCall.LongLE
-                    EmitByte(); if (NC) { break; }
+                    LDA #(compareLE % 256)
+                    LDX #(compareLE / 256)
+                    Gen6502.EmitRun();
                 }
                 case BinOpType.GE:
                 {
-                    LDA #OpCode.LDX_IMM
-                    EmitByte(); if (NC) { break; }
-                    LDA # BIOSInterface.SysCall.LongGE
-                    EmitByte(); if (NC) { break; }
+                    LDA #(compareGE % 256)
+                    LDX #(compareGE / 256)
+                    Gen6502.EmitRun();
                 }
             } // switch
-            
-            // Emit: JSR dispatch
-            Library.EmitDispatchCall(); if (NC) { break; }
             
             LDA storeOp
             switch (A)
@@ -1589,12 +1532,7 @@ Print.Space();
             
             // Now get its sibling (second child -> RHS expression)
             LDY #AST.iNext
-            LDA [ZP.IDX], Y
-            TAX
-            INY
-            LDA [ZP.IDX], Y
-            STA ZP.IDXH
-            STX ZP.IDXL
+            AST.FollowIDX();
             
             // Generate code for RHS expression (puts value in ZP.TOP)
             generateExpression();
@@ -1628,12 +1566,7 @@ Print.Space();
                 
                 // Get pointer expression (child of UnaryOp)
                 LDY #AST.iChild
-                LDA [ZP.IDX], Y
-                TAX
-                INY
-                LDA [ZP.IDX], Y
-                STA ZP.IDXH
-                STX ZP.IDXL
+                AST.FollowIDX();
                 
                 // Generate code to get pointer
                 generateExpression();
@@ -1779,11 +1712,7 @@ LDA #'z' Print.Char(); Print.Space(); Print.String(); Print.Space();
         VCode.Flush(); if (NC) { return; }
         
         // (codeBuffer + codeOffset)
-        LDA Gen6502.codeOffsetL
-        STA ZP.ACCL
-        LDA Gen6502.codeOffsetH
-        STA ZP.ACCH
-        AddEntryPoint(); // Convert to runtime address -> ACC
+        CurrentAddress(); // Convert to runtime address -> ACC
         LDA ZP.ACCL
         STA backwardPatchL
         LDA ZP.ACCH
@@ -1798,11 +1727,7 @@ LDA #'z' Print.Char(); Print.Space(); Print.String(); Print.Space();
         VCode.Flush(); if (NC) { return; }
         
         // (codeBuffer + codeOffset)
-        LDA Gen6502.codeOffsetL
-        STA ZP.ACCL
-        LDA Gen6502.codeOffsetH
-        STA ZP.ACCH
-        AddEntryPoint(); // Convert to runtime address -> ACC
+        CurrentAddress(); // Convert to runtime address -> ACC
         LDA ZP.ACCL
         STA continuePatchL
         LDA ZP.ACCH
@@ -1824,11 +1749,7 @@ LDA #'z' Print.Char(); Print.Space(); Print.String(); Print.Space();
             if (Z) { break; }
                  
             // Calculate current absolute position
-            LDA Gen6502.codeOffsetL
-            STA ZP.ACCL
-            LDA Gen6502.codeOffsetH
-            STA ZP.ACCH
-            AddEntryPoint(); // Convert to runtime address -> ACC
+            CurrentAddress(); // Convert to runtime address -> ACC
             
             // Calculate patch location (codeBuffer + forwardPatch offset)
             
@@ -1871,14 +1792,14 @@ LDA #'z' Print.Char(); Print.Space(); Print.String(); Print.Space();
         
         // Just emit JMP and add to forward patch list
         LDA #OpCode.JMP_ABS
-        EmitByte(); if (NC) { return; }
+        EmitByte();
         
         appendForwardPatch();
         
         // Emit placeholder
         LDA #0
-        EmitByte(); if (NC) { return; }
-        EmitByte(); if (NC) { return; }
+        EmitByte();
+        EmitByte();
         
         SEC
     }
@@ -1900,12 +1821,12 @@ LDA #'z' Print.Char(); Print.Space(); Print.String(); Print.Space();
         
         // Simple JMP to known backward address
         LDA #OpCode.JMP_ABS
-        EmitByte(); if (NC) { return; }
+        EmitByte();
         
         LDA continuePatchL
-        EmitByte(); if (NC) { return; }
+        EmitByte();
         LDA continuePatchH
-        EmitByte(); if (NC) { return; }
+        EmitByte();
         
         SEC
     }
@@ -1917,12 +1838,12 @@ LDA #'z' Print.Char(); Print.Space(); Print.String(); Print.Space();
         
         // Simple JMP to known backward address
         LDA #OpCode.JMP_ABS
-        EmitByte(); if (NC) { return; }
+        EmitByte();
         
         LDA backwardPatchL
-        EmitByte(); if (NC) { return; }
+        EmitByte();
         LDA backwardPatchH
-        EmitByte(); if (NC) { return; }
+        EmitByte();
         
         SEC
     }
@@ -1965,11 +1886,7 @@ LDA #'z' Print.Char(); Print.Space(); Print.String(); Print.Space();
         {
             // Generate init expression if present
             LDY #AST.iForInit
-            LDA [AST.astNode], Y
-            STA ZP.IDXL
-            INY
-            LDA [AST.astNode], Y
-            STA ZP.IDXH
+            AST.NodeField();
             
             LDA ZP.IDXL
             ORA ZP.IDXH
@@ -1985,11 +1902,7 @@ LDA #'z' Print.Char(); Print.Space(); Print.String(); Print.Space();
             
             // Generate exit condition if present
             LDY #AST.iForExit
-            LDA [AST.astNode], Y
-            STA ZP.IDXL
-            INY
-            LDA [AST.astNode], Y
-            STA ZP.IDXH
+            AST.NodeField();
             
             LDA ZP.IDXL
             ORA ZP.IDXH
@@ -2004,9 +1917,9 @@ LDA #'z' Print.Char(); Print.Space(); Print.String(); Print.Space();
                 
                 // BNE skip_exit (if true, continue loop)
                 LDA # OpCode.BNE
-                EmitByte(); if (NC) { break; }
+                EmitByte();
                 LDA #3  // Skip over JMP instruction (3 bytes)
-                EmitByte(); if (NC) { break; }
+                EmitByte();
                 
                 // JMP to exit
                 generateBreak(); if (NC) { break; }
@@ -2018,11 +1931,7 @@ LDA #'z' Print.Char(); Print.Space(); Print.String(); Print.Space();
             
             // Generate body (child of For node)
             LDY #AST.iChild
-            LDA [AST.astNode], Y
-            STA ZP.IDXL
-            INY
-            LDA [AST.astNode], Y
-            STA ZP.IDXH
+            AST.NodeField();
             
             generateBlock(); if (NC) { break; }  
             
@@ -2030,11 +1939,7 @@ LDA #'z' Print.Char(); Print.Space(); Print.String(); Print.Space();
                       
             // Generate next expression if present
             LDY #AST.iForNext
-            LDA [AST.astNode], Y
-            STA ZP.IDXL
-            INY
-            LDA [AST.astNode], Y
-            STA ZP.IDXH
+            AST.NodeField();
             
             LDA ZP.IDXL
             ORA ZP.IDXH
@@ -2120,11 +2025,7 @@ LDA #'z' Print.Char(); Print.Space(); Print.String(); Print.Space();
             
             // Generate condition (first child of While node)
             LDY #AST.iChild
-            LDA [AST.astNode], Y
-            STA ZP.IDXL
-            INY
-            LDA [AST.astNode], Y
-            STA ZP.IDXH
+            AST.NodeField();
             
             generateExpression(); if (NC) { break; } // AST.astNode first child
             
@@ -2135,29 +2036,20 @@ LDA #'z' Print.Char(); Print.Space(); Print.String(); Print.Space();
             
             // BNE skip_exit (if true, continue loop)
             LDA #OpCode.BNE
-            EmitByte(); if (NC) { break; }
+            EmitByte();
             LDA #3  // Skip over JMP instruction (3 bytes)
-            EmitByte(); if (NC) { break; }
+            EmitByte();
             
             // JMP to exit
             generateBreak(); if (NC) { break; }
             
             // Get body (second child - sibling of condition)
             LDY #AST.iChild
-            LDA [AST.astNode], Y
-            STA ZP.IDXL
-            INY
-            LDA [AST.astNode], Y
-            STA ZP.IDXH
+            AST.NodeField();
             
             // Move to sibling (body)
             LDY #AST.iNext
-            LDA [ZP.IDX], Y
-            TAX
-            INY
-            LDA [ZP.IDX], Y
-            STA ZP.IDXH
-            STX ZP.IDXL
+            AST.FollowIDX();
             
             generateStatement(); if (NC) { break; }
                         
@@ -2258,12 +2150,7 @@ LDA #'z' Print.Char(); Print.Space(); Print.String(); Print.Space();
             {
                 // Get the expression (child)
                 LDY # AST.iChild
-                LDA [ZP.IDX], Y
-                TAX
-                INY
-                LDA [ZP.IDX], Y
-                STA ZP.IDXH
-                STX ZP.IDXL
+                AST.FollowIDX();
                 
                 // Generate the expression (any type)
                 generateExpression();
@@ -2347,6 +2234,13 @@ Print.Hex(); LDA #'s' Print.Char();
         STA AST.astNodeL
     }
     
+    const byte[] generateIfRun1 = {
+        3,  // length
+        OpCode.BNE,
+        3,  // Skip over JMP instruction (3 bytes)
+        OpCode.JMP_ABS  // JMP to else/end (will patch address later)
+    };
+    
     // Generate code for if statement
     // Input: IDX = If node
     // Output: C set on success, clear on failure
@@ -2378,11 +2272,7 @@ Print.Hex(); LDA #'s' Print.Char();
         {
             // Get condition (first child)
             LDY # AST.iChild
-            LDA [AST.astNode], Y
-            STA ZP.IDXL
-            INY
-            LDA [AST.astNode], Y
-            STA ZP.IDXH
+            AST.NodeField();
             
             // Generate condition expression
             generateExpression(); if (NC) { break; } // AST.astNode first child
@@ -2394,14 +2284,9 @@ Print.Hex(); LDA #'s' Print.Char();
             VCode.NEXTZero(); if (NC) { break; }
 
             // BNE to_then (if true, execute then clause)
-            LDA #OpCode.BNE
-            EmitByte(); if (NC) { break; }
-            LDA #3  // Skip over JMP instruction (3 bytes)
-            EmitByte(); if (NC) { break; }
-            
-            // JMP to else/end (will patch address later)
-            LDA #OpCode.JMP_ABS
-            EmitByte(); if (NC) { break; }
+            LDA #(generateIfRun1 % 256)
+            LDX #(generateIfRun1 / 256)
+            Gen6502.EmitRun();
             
             // Save patch location for jump to else/end
             LDA Gen6502.codeOffsetL
@@ -2411,25 +2296,16 @@ Print.Hex(); LDA #'s' Print.Char();
             
             // Emit placeholder address
             LDA #0
-            EmitByte(); if (NC) { break; }
-            EmitByte(); if (NC) { break; }
+            EmitByte();
+            EmitByte();
             
             // to_then: Generate then statement
             // Get then statement (next sibling of condition)
             LDY #AST.iChild
-            LDA [AST.astNode], Y
-            STA ZP.IDXL
-            INY
-            LDA [AST.astNode], Y
-            STA ZP.IDXH
+            AST.NodeField();
             
             LDY #AST.iNext
-            LDA [ZP.IDX], Y
-            TAX
-            INY
-            LDA [ZP.IDX], Y
-            STA ZP.IDXH
-            STX ZP.IDXL
+            AST.FollowIDX();
             
             generateStatement(); if (NC) { break; }
             VCode.Flush(); if (NC) { break; }
@@ -2437,27 +2313,13 @@ Print.Hex(); LDA #'s' Print.Char();
             // Check if there's an else clause
             // Get else statement (next sibling of then)
             LDY #AST.iChild
-            LDA [AST.astNode], Y
-            STA ZP.IDXL
-            INY
-            LDA [AST.astNode], Y
-            STA ZP.IDXH
+            AST.NodeField();
             
             LDY #AST.iNext
-            LDA [ZP.IDX], Y
-            TAX
-            INY
-            LDA [ZP.IDX], Y
-            STA ZP.IDXH
-            STX ZP.IDXL
+            AST.FollowIDX();
             
             LDY #AST.iNext
-            LDA [ZP.IDX], Y
-            TAX
-            INY
-            LDA [ZP.IDX], Y
-            STA ZP.IDXH
-            STX ZP.IDXL
+            AST.FollowIDX();
             
             LDA ZP.IDXL
             ORA ZP.IDXH
@@ -2466,7 +2328,7 @@ Print.Hex(); LDA #'s' Print.Char();
                 // There's an else clause - need to jump over it
                 // JMP to end (skip else)
                 LDA #OpCode.JMP_ABS
-                EmitByte(); if (NC) { break; }
+                EmitByte();
                 
                 // Save patch location for jump to end
                 LDA Gen6502.codeOffsetL
@@ -2476,16 +2338,12 @@ Print.Hex(); LDA #'s' Print.Char();
                 
                 // Emit placeholder address
                 LDA #0
-                EmitByte(); if (NC) { break; }
-                EmitByte(); if (NC) { break; }
+                EmitByte();
+                EmitByte();
                 
                 // Patch the elsePatch to jump here (start of else)
                 // Calculate current absolute position
-                LDA Gen6502.codeOffsetL
-                STA ZP.ACCL
-                LDA Gen6502.codeOffsetH
-                STA ZP.ACCH
-                AddEntryPoint(); // Convert to runtime address -> ACC
+                CurrentAddress(); // Convert to runtime address -> ACC
                 
                 // Calculate patch location (codeBuffer + elsePatch offset)
                 LDA Gen6502.codeBufferL
@@ -2507,38 +2365,20 @@ Print.Hex(); LDA #'s' Print.Char();
                 // Generate else statement
                 // Restore the else node pointer
                 LDY #AST.iChild
-                LDA [AST.astNode], Y
-                STA ZP.IDXL
-                INY
-                LDA [AST.astNode], Y
-                STA ZP.IDXH
+                AST.NodeField();
                 
                 LDY #AST.iNext
-                LDA [ZP.IDX], Y
-                TAX
-                INY
-                LDA [ZP.IDX], Y
-                STA ZP.IDXH
-                STX ZP.IDXL
+                AST.FollowIDX();
                 
                 LDY #AST.iNext
-                LDA [ZP.IDX], Y
-                TAX
-                INY
-                LDA [ZP.IDX], Y
-                STA ZP.IDXH
-                STX ZP.IDXL
+                AST.FollowIDX();
                 
                 generateStatement(); if (NC) { break; }
                 VCode.Flush(); if (NC) { break; }
                 
                 // Patch the endPatch to jump here (after else)
                 // Calculate current absolute position
-                LDA Gen6502.codeOffsetL
-                STA ZP.ACCL
-                LDA Gen6502.codeOffsetH
-                STA ZP.ACCH
-                AddEntryPoint(); // Convert to runtime address -> ACC
+                CurrentAddress(); // Convert to runtime address -> ACC
                 
                 // Calculate patch location (codeBuffer + endPatch offset)
                 LDA Gen6502.codeBufferL
@@ -2561,11 +2401,7 @@ Print.Hex(); LDA #'s' Print.Char();
             {
                 // No else clause - patch elsePatch to jump here
                 // Calculate current absolute position
-                LDA Gen6502.codeOffsetL
-                STA ZP.ACCL
-                LDA Gen6502.codeOffsetH
-                STA ZP.ACCH
-                AddEntryPoint(); // Convert to runtime address -> ACC
+                CurrentAddress(); // Convert to runtime address -> ACC
                 
                 // Calculate patch location (codeBuffer + elsePatch offset)
                 LDA Gen6502.codeBufferL
@@ -2773,12 +2609,7 @@ Print.Hex(); LDA #'s' Print.Char();
         
         // Get first child
         LDY #AST.iChild
-        LDA [ZP.IDX], Y
-        TAX
-        INY
-        LDA [ZP.IDX], Y
-        STA ZP.IDXH
-        STX ZP.IDXL
+        AST.FollowIDX();
         
         // Walk all children of Program
         loop
@@ -2885,6 +2716,16 @@ Print.Hex(); LDA #'s' Print.Char();
     
     
     
+    const byte[] CompileRun1 = {
+        6,  // length
+        OpCode.JMP_ABS,  // JMP absolute
+        0,  // Placeholder low
+        0,  // Placeholder high
+        OpCode.JMP_IND,  // 2. Emit our generic BIOS dispatch function (needs to be callable with JSR)
+        ZP.BIOSDISPATCH,
+        0x00
+    };
+    
     // Main compile function
     // Output: C set on success, clear on failure
     // Note: Coordinates all code generation phases
@@ -2892,20 +2733,9 @@ Print.Hex(); LDA #'s' Print.Char();
     {
 
         // 1. Reserve 3 bytes for JMP to main
-        LDA # OpCode.JMP_ABS
-        EmitByte(); if (NC) { return; } // JMP absolute
-        LDA #0
-        EmitByte(); if (NC) { return; } // Placeholder low
-        LDA #0
-        EmitByte(); if (NC) { return; } // Placeholder high
-        
-        // 2. Emit our generic BIOS dispatch function (needs to be callable with JSR)
-        LDA # OpCode.JMP_IND
-        EmitByte(); if (NC) { return; }
-        LDA # ZP.BIOSDISPATCH
-        EmitByte(); if (NC) { return; }
-        LDA #0x00
-        EmitByte(); if (NC) { return; }
+        LDA #(CompileRun1 % 256)
+        LDX #(CompileRun1 / 256)
+        Gen6502.EmitRun();
         
         // 3. Walk AST and emit all string literals
         AST.GetRoot();  // -> IDX
@@ -2916,7 +2746,7 @@ Print.Hex(); LDA #'s' Print.Char();
         emitAllFunctions();
         if (NC) { return; }
 
-        SEC
+        Gen6502.CheckEmitted();
     }
 
 }

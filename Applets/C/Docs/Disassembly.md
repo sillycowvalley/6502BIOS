@@ -173,7 +173,7 @@ Let's analyze a simple expression evaluation `(0 != 1)`:
 2. **PUSH 1** - Stores 32-bit one, allocates with PHA  
 3. **POP to ZP.TOP** - PLA first (SP--), then reads value
 4. **POP to ZP.NEXT** - PLA first (SP--), then reads value
-5. **Call Long.NE** - Compares values, returns in carry
+5. **Compare NEXT != TOP** - inline code (as BIOS Long.compare), result in carry
 6. **PUSH result** - Converts carry to 32-bit value
 7. **POP discard** - Simple PLA since result unused
 

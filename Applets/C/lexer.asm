@@ -35,6 +35,8 @@ unit Lexer
     const byte bufferIndexL  = lexSlots+10; // Index into current FileDataBuffer
     const byte bufferIndexH  = lexSlots+11;
     
+    const byte keywordEntry  = lexSlots+12; // Tokens.CheckKeywords' place in its table
+    
     const byte maxTokenLength = 64;
     
     // Initialize lexer
@@ -177,28 +179,11 @@ unit Lexer
         
         // Get character from buffer
         
-        LDA ZP.IDXL
-        PHA
-        LDA ZP.IDXH
-        PHA
-        
-        // Load FileDataBuffer address into zero page pointer
-        LDA #(File.FileDataBuffer % 256)
-        STA ZP.IDXL
-        LDA #(File.FileDataBuffer / 256)
-        STA ZP.IDXH
-        
-        // Now read via indirect indexed
         PHY
         LDY bufferIndexL // 0..255
-        LDA [ZP.IDX], Y
+        LDA File.FileDataBuffer, Y
         STA peekChar
         PLY
-        
-        PLA
-        STA ZP.IDXH
-        PLA
-        STA ZP.IDXL
         
         INC bufferIndexL
         if (Z) { INC bufferIndexH }
@@ -333,20 +318,14 @@ unit Lexer
             LDA #0
             STA [TokenBuffer], Y
         }
-        PLY
         if (C)
         {
             // Check for keywords
-            LDA ZP.STRL
-            PHA
-            LDA ZP.STRH
-            PHA
+            PHX
             Tokens.CheckKeywords();
-            PLA
-            STA ZP.STRH
-            PLA
-            STA ZP.STRL
+            PLX
         }
+        PLY
     }
     
     // Helper to store the 32-bit value and set token type
@@ -374,6 +353,35 @@ unit Lexer
         SEC
     }
     
+    // NEXT = NEXT * 2 (32 bits, wraps)
+    shiftNEXT()
+    {
+        ASL ZP.NEXT0
+        ROL ZP.NEXT1
+        ROL ZP.NEXT2
+        ROL ZP.NEXT3
+    }
+    
+    // NEXT = NEXT + A (32 bits, wraps)
+    addDigit()
+    {
+        CLC
+        ADC ZP.NEXT0
+        STA ZP.NEXT0
+        if (C)
+        {
+            INC ZP.NEXT1
+            if (Z)
+            {
+                INC ZP.NEXT2
+                if (Z)
+                {
+                    INC ZP.NEXT3
+                }
+            }
+        }
+    }
+    
     // Helper to scan hex digits and build value
     scanHexValue()
     {
@@ -386,10 +394,10 @@ unit Lexer
             if (NC) { break; }  // Not a hex digit
             
             // NEXT = NEXT * 16 (shift left 4 bits)
-            LDA # 16
-            LDX # ZP.TOP
-            Shared.LoadByte();
-            Long.Mul();  // NEXT = NEXT * 16
+            shiftNEXT();
+            shiftNEXT();
+            shiftNEXT();
+            shiftNEXT();
             
             // Convert hex digit to value and add
             LDA currentChar
@@ -414,9 +422,7 @@ unit Lexer
                 SBC #'0'
             }
             
-            LDX # ZP.TOP
-            Shared.LoadByte();
-            Long.Add();  // NEXT = NEXT + digit_value
+            addDigit();  // NEXT = NEXT + digit_value
             
             advance();
         }
@@ -466,20 +472,37 @@ unit Lexer
             Char.IsDigit();
             if (NC) { break; }
             
-            // NEXT = NEXT * 10
-            LDA # 10
-            LDX # ZP.TOP
-            Shared.LoadByte();
-            
-            Long.Mul();  // NEXT = NEXT * TOP
+            // NEXT = NEXT * 10: NEXT * 2 + NEXT * 8
+            shiftNEXT();
+            LDA ZP.NEXT0
+            STA ZP.TOP0
+            LDA ZP.NEXT1
+            STA ZP.TOP1
+            LDA ZP.NEXT2
+            STA ZP.TOP2
+            LDA ZP.NEXT3
+            STA ZP.TOP3
+            shiftNEXT();
+            shiftNEXT();
+            CLC
+            LDA ZP.NEXT0
+            ADC ZP.TOP0
+            STA ZP.NEXT0
+            LDA ZP.NEXT1
+            ADC ZP.TOP1
+            STA ZP.NEXT1
+            LDA ZP.NEXT2
+            ADC ZP.TOP2
+            STA ZP.NEXT2
+            LDA ZP.NEXT3
+            ADC ZP.TOP3
+            STA ZP.NEXT3
             
             // Add current digit to NEXT
             LDA currentChar
             SEC
             SBC #'0'
-            LDX # ZP.TOP
-            Shared.LoadByte();
-            Long.Add();  // NEXT = NEXT + TOP
+            addDigit();  // NEXT = NEXT + digit
             
             advance();
         } // loop

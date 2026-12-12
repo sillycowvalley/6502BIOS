@@ -321,7 +321,20 @@ unit AST
             }
         
         
+            // Free the next sibling, then the first child, then the node's own data and the node:
+            // about the reverse of the order they were allocated in, so each block freed is below
+            // the ones freed before it (the BIOS walks its free list up from the bottom to free)
+            LDY # iNext
+            NodeField();
+            FreeNode();
+            
+            LDY # iChild
+            NodeField();
+            FreeNode();
+            
             // Free literal data if applicable
+            LDY #iNodeType
+            LDA [astNode], Y
             switch (A)
             {
                 case NodeType.StringLit:
@@ -331,11 +344,7 @@ unit AST
                 case NodeType.CharLit:
                 {
                     LDY #iData
-                    LDA [astNode], Y
-                    STA ZP.IDXL
-                    INY
-                    LDA [astNode], Y
-                    STA ZP.IDXH
+                    NodeField();
                     
                     // Check if pointer looks valid
                     LDA ZP.IDXL
@@ -349,11 +358,7 @@ unit AST
                 {
                     // Free init expression if present
                     LDY # iForInit
-                    LDA [astNode], Y
-                    STA ZP.IDXL
-                    INY
-                    LDA [astNode], Y
-                    STA ZP.IDXH
+                    NodeField();
                     
                     LDA ZP.IDXL
                     ORA ZP.IDXH
@@ -364,11 +369,7 @@ unit AST
                     
                     // Free exit condition if present
                     LDY #iForExit
-                    LDA [astNode], Y
-                    STA ZP.IDXL
-                    INY
-                    LDA [astNode], Y
-                    STA ZP.IDXH
+                    NodeField();
                     
                     LDA ZP.IDXL
                     ORA ZP.IDXH
@@ -379,11 +380,7 @@ unit AST
                     
                     // Free next/update expression if present
                     LDY #iForNext
-                    LDA [astNode], Y
-                    STA ZP.IDXL
-                    INY
-                    LDA [astNode], Y
-                    STA ZP.IDXH
+                    NodeField();
                     
                     LDA ZP.IDXL
                     ORA ZP.IDXH
@@ -394,24 +391,6 @@ unit AST
                 }
                 
             }
-            
-            // Free first child if exists
-            LDY # iChild
-            LDA [astNode], Y
-            STA ZP.IDXL
-            INY
-            LDA [astNode], Y
-            STA ZP.IDXH
-            FreeNode();
-            
-            // Free next sibling if exists
-            LDY # iNext
-            LDA [astNode], Y
-            STA ZP.IDXL
-            INY
-            LDA [astNode], Y
-            STA ZP.IDXH
-            FreeNode();
             
             LDA astNodeH 
             STA ZP.IDXH
@@ -511,6 +490,52 @@ unit AST
         PLY
     }
 
+    // IDX = the word at [astNode + Y]
+    // Input: astNode = node, Y = field offset
+    // Output: IDX = the field's value, A = its high byte, Y = offset + 1
+    NodeField()
+    {
+        LDA [astNode], Y
+        STA ZP.IDXL
+        INY
+        LDA [astNode], Y
+        STA ZP.IDXH
+    }
+    
+    // IDY = IDX (A = IDXH)
+    IDXToIDY()
+    {
+        LDA ZP.IDXL
+        STA ZP.IDYL
+        LDA ZP.IDXH
+        STA ZP.IDYH
+    }
+    
+    // Set data pointer of a node to STR
+    // Input: ZP.IDX = node, ZP.STR = data pointer
+    // Output: ACC = STR
+    SetDataSTR()
+    {
+        LDA ZP.STRL
+        STA ZP.ACCL
+        LDA ZP.STRH
+        STA ZP.ACCH
+        SetData();
+    }
+    
+    // Follow a pointer field: IDX = the word at [IDX + Y]
+    // Input: IDX = node, Y = field offset
+    // Output: IDX = the field's value, X = its low byte, A = its high byte, Y = offset + 1
+    FollowIDX()
+    {
+        LDA [ZP.IDX], Y
+        TAX
+        INY
+        LDA [ZP.IDX], Y
+        STA ZP.IDXH
+        STX ZP.IDXL
+    }
+    
     // Add a child node to a parent node
     // Input:  ZP.IDX = parent node (preserved)
     //         ZP.IDY = child node to add
@@ -750,12 +775,7 @@ unit AST
         
         // Now IDX = CompoundStmt, search its children for local VarDecls
         LDY #AST.iChild
-        LDA [ZP.IDX], Y
-        TAX
-        INY
-        LDA [ZP.IDX], Y
-        STA ZP.IDXH
-        STX ZP.IDXL
+        FollowIDX();
         
         loop
         {
@@ -810,12 +830,7 @@ unit AST
             
             // Move to next sibling
             LDY #AST.iNext
-            LDA [ZP.IDX], Y
-            TAX
-            INY
-            LDA [ZP.IDX], Y
-            STA ZP.IDXH
-            STX ZP.IDXL
+            FollowIDX();
         }
         
         // Not found in locals, now search globals at root
@@ -876,10 +891,7 @@ unit AST
                 }
                 
                 // Restore IDY for next iteration
-                LDA ZP.IDXL
-                STA ZP.IDYL
-                LDA ZP.IDXH
-                STA ZP.IDYH
+                IDXToIDY();
             }
             
             // Next sibling at root level
@@ -1044,10 +1056,7 @@ unit AST
             AST.SetData(); // IDX[iData] = ACC
             
             // Return cloned node in IDY
-            LDA ZP.IDXL
-            STA ZP.IDYL
-            LDA ZP.IDXH
-            STA ZP.IDYH
+            IDXToIDY();
         
             SEC
             break;
@@ -1264,12 +1273,7 @@ unit AST
                 
                 // Print init expression if present
                 LDY #AST.iForInit
-                LDA [ZP.IDX], Y
-                TAX
-                INY
-                LDA [ZP.IDX], Y
-                STA ZP.IDXH
-                STX ZP.IDXL
+                FollowIDX();
                 
                 LDA ZP.IDXL
                 ORA ZP.IDXH
@@ -1291,12 +1295,7 @@ unit AST
                 
                 // Print exit expression if present
                 LDY #AST.iForExit
-                LDA [ZP.IDX], Y
-                TAX
-                INY
-                LDA [ZP.IDX], Y
-                STA ZP.IDXH
-                STX ZP.IDXL
+                FollowIDX();
                 
                 LDA ZP.IDXL
                 ORA ZP.IDXH
@@ -1318,12 +1317,7 @@ unit AST
                 
                 // Print next expression if present
                 LDY #AST.iForNext
-                LDA [ZP.IDX], Y
-                TAX
-                INY
-                LDA [ZP.IDX], Y
-                STA ZP.IDXH
-                STX ZP.IDXL
+                FollowIDX();
                 
                 LDA ZP.IDXL
                 ORA ZP.IDXH
@@ -1909,12 +1903,7 @@ unit AST
         
         // Process first child with increased indentation
         LDY # iChild
-        LDA [ZP.IDX], Y
-        TAX
-        INY
-        LDA [ZP.IDX], Y
-        STA ZP.IDXH
-        STX ZP.IDXL
+        FollowIDX();
         
         LDA ZP.IDXL
         ORA ZP.IDXH
@@ -1933,12 +1922,7 @@ unit AST
         
         // Process next sibling at same indentation
         LDY # iNext
-        LDA [ZP.IDX], Y
-        TAX
-        INY
-        LDA [ZP.IDX], Y
-        STA ZP.IDXH
-        STX ZP.IDXL
+        FollowIDX();
         
         LDA ZP.IDXL
         ORA ZP.IDXH
