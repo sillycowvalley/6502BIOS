@@ -40,6 +40,13 @@ public sealed class AssemblerOptions
     /// (the browser keeps no disk). Defaults to the disk.
     /// </summary>
     public Func<string, IEnumerable<string>?>? ListFolder { get; set; }
+
+    /// <summary>
+    /// False assembles without the optimiser (Docs/Assembler.md#optimiser): every used method is
+    /// placed as written, in the order it is first used, and only branches that are out of reach
+    /// grow. This is the layout the board's own assembler (Applets/Asm) produces, byte for byte.
+    /// </summary>
+    public bool Optimise { get; set; } = true;
 }
 
 /// <summary>Assembles Hopper Assembly into 65C02 machine code.</summary>
@@ -114,7 +121,7 @@ public static class Assembler
                 try
                 {
                     method.Code = MethodCompiler.Compile(context, method);
-                    if (!method.NoOptimise) Optimiser.Optimise(method.Code);
+                    if (!method.NoOptimise && options.Optimise) Optimiser.Optimise(method.Code);
                 }
                 catch (AsmException e)
                 {
@@ -137,8 +144,9 @@ public static class Assembler
         }
         if (!result.Success) return result;
 
-        ProgramOptimiser.Optimise(context, entries);
-        foreach (var method in context.Used) Optimiser.Relax(method.Code!, cpu != CpuKind.Nmos6502, method.NoOptimise ? null : () => context.NextLabelId++);
+        if (options.Optimise) ProgramOptimiser.Optimise(context, entries);
+        foreach (var method in context.Used)
+            Optimiser.Relax(method.Code!, cpu != CpuKind.Nmos6502, method.NoOptimise || !options.Optimise ? null : () => context.NextLabelId++);
 
         try
         {

@@ -476,6 +476,12 @@ dropping a `CMP #0`) are not done: they depend on which registers and flags are 
 Even so, the IDE's images are a little smaller than Hopper's: the original Hopper BIOS is 7,951
 bytes against the Hopper toolchain's 8,111.
 
+`AssemblerOptions.Optimise = false` assembles without any of this: every used method is placed as
+written, in the order it is first used (from `Hopper()`), each ending with its own `RTS`, then the
+data in the order it is first used; only branches and jumps that are out of reach grow, and
+`inline` methods are still copied in. The board's own assembler (`Applets/Asm`) produces this
+layout, byte for byte.
+
 Timing-critical code that counts cycles (bit-banged I/O, delay loops) should be `noopt`:
 the optimiser makes code faster, and where it lands decides whether a branch crosses a
 256-byte page (one cycle more each time it is taken).
