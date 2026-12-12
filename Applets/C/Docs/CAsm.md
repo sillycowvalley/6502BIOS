@@ -9,7 +9,7 @@ the program:
 Compiling sieve.c
 Wrote sieve.asm
 /usr/src/c $ asm sieve
-/usr/src/c/sieve: 623 bytes
+/usr/src/c/sieve: 598 bytes
 /usr/src/c $ sieve
 ```
 
@@ -24,8 +24,8 @@ It will replace cc's code generator once it does everything cc does (see open is
 
 | Benchmark | cc | cca | Assembly |
 |---|---:|---:|---:|
-| `sieve.c` | 10.81 s, 2,051 bytes | 1.66 s, 623 bytes | 0.76 s, 387 bytes |
-| `mandel.c` | 16.52 s | 5.64 s | 4.16 s |
+| `sieve.c` | 10.81 s, 2,051 bytes | 1.50 s, 598 bytes | 0.76 s, 387 bytes |
+| `mandel.c` | 16.52 s | 5.38 s | 4.16 s |
 
 Figures and tests: [Benchmarks/README.md](../../../Benchmarks/README.md).
 
@@ -39,7 +39,13 @@ Figures and tests: [Benchmarks/README.md](../../../Benchmarks/README.md).
 - A value is worked on in `ZP.TOP`. A binary operation or comparison on two simple operands
   (variables and constants, not two frame variables) works on them where they are; one whose right
   side is simple uses it directly; otherwise the left value waits on the 6502 stack and comes back
-  in `ZP.NEXT`. `variable = simple operand` copies it straight across.
+  in `ZP.NEXT`. `variable = simple operand` copies it straight across, and `variable = a + b`
+  (`- & |`, a zero page variable) puts the result straight into the variable when `b` is simple:
+  `k += prime` is `LDA k, ADC prime, STA k`.
+- `x = x + 1`, `x += 1` and `x++` are `INC` (`- 1`: `DEC`) on a zero page variable.
+- A multiply by a constant power of 2 is shifts (`2 * e`: `ASL`, `ROL`).
+- `p[i]` with `p` a zero page pointer and `i` a `char` variable or a constant 0..255 is
+  `LDY i`, `LDA [p], Y` (and `STA [p], Y`); other indexes add into `ZP.TOP`.
 - Constant expressions (`+ - * & |`, and `/ %` on 0..32767) are worked out when compiling:
   `malloc(size + 1)` loads 8191.
 - Conditions become flags and `if` / `loop` blocks: `while` is `loop` with `if (not) { break; }`.
@@ -70,9 +76,9 @@ printf's conversions (`%d %ld %u %x %X %s %c %%`, a width for `%x`), `malloc`, `
 
 - Not yet: the file functions (`fopen` ...) and the OLED ones (cca says `Error: 0x0C` and
   writes nothing); `continue` in a `for` loop (as cc).
-- A value that goes to a variable still passes through `ZP.TOP` when it is not simple
-  (`k = i + prime` adds into `TOP`, then copies). No `INC`/`DEC` for `+= 1`, no shifts for `* 2`.
-- The pointer for `p[i]` is made in `ZP.TOP` each time (`LDA [ZP.TOP]`), not `LDA (p), Y`.
+- `*`, `/` and `%` load their left side into `ZP.TOP` and then move it to `ZP.NEXT`.
+- `p[i]` with an `int` index adds `p + i` into `ZP.TOP` each time.
+- A value that goes to a frame variable (a recursive function's) always passes through `ZP.TOP`.
 - Programs with more than 64 functions are not taken.
 - `&&` and `||` always give 0 or 1 before they are tested.
 - `%x` prints whole bytes in upper case (`%lx` of 100000 is `0186A0`).

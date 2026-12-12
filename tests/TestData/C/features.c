@@ -103,4 +103,25 @@ void main() {
     j = (i < 0) + (3 > 2) + (2 >= 2) + (1 <= 0);
     printf("compare %d\n", j);
     printf("percent 100%%\n");
+
+    buffer = malloc(8);
+    c = 3;
+    buffer[0] = 'p';
+    buffer[c] = 'q';
+    buffer[1] = buffer[0] + 1;
+    buffer[2] = 'r';
+    buffer[4] = 0;
+    printf("index %s %c%c\n", buffer, buffer[c], buffer[1]);
+    free(buffer);
+
+    i = 256;
+    i -= 1;
+    l = 65536;
+    l = l - 1;
+    j = 0;
+    j = j - 1;
+    printf("dec %d %ld %d\n", i, l, j);
+    j = -3;
+    l = -5;
+    printf("shift %d %d %ld\n", j * 8, 2 * (j + 1), l * 4);
 }
