@@ -423,6 +423,22 @@ public sealed class TerminalModel
         _ => "",
     };
 
+    /// <summary>
+    /// The byte Ctrl and a punctuation key send, as on a VT100: Ctrl+/ or Ctrl+? (and Ctrl+_)
+    /// 0x1F, Ctrl+[ 0x1B, Ctrl+\ 0x1C, Ctrl+] 0x1D, Ctrl+^ (Ctrl+6) 0x1E, Ctrl+@ (Ctrl+2, Ctrl+Space)
+    /// 0x00; null for other keys. The key is given as its unshifted character.
+    /// </summary>
+    public static byte? ControlPunctuation(char key) => key switch
+    {
+        '/' or '?' or '-' or '_' => 0x1F,
+        '[' => 0x1B,
+        '\\' => 0x1C,
+        ']' => 0x1D,
+        '6' or '^' => 0x1E,
+        '2' or '@' or ' ' => 0x00,
+        _ => null,
+    };
+
     /// <summary>The byte Ctrl and a letter send (Ctrl+C is 0x03), or null for anything but a letter.</summary>
     public static byte? ControlByte(char letter) =>
         char.IsAsciiLetter(letter) ? (byte)(char.ToUpperInvariant(letter) - '@') : null;

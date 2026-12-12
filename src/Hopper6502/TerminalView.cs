@@ -9,7 +9,7 @@ namespace Hopper6502;
 /// <summary>
 /// Draws a <see cref="TerminalModel"/> (80 x 25 cells in a monospaced font, the ANSI colours)
 /// and turns the keyboard into what a VT100 sends: printable characters, Enter as CR, the
-/// arrows and editing keys as escape sequences, Ctrl+letter as control characters (Ctrl+C is
+/// arrows and editing keys as escape sequences, Ctrl+letter (and Ctrl+/ [ \ ] 6 2) as control characters (Ctrl+C is
 /// 0x03). Drag to select; Ctrl+Shift+C copies, Ctrl+Shift+V pastes.
 /// </summary>
 public sealed class TerminalView : Control
@@ -339,6 +339,26 @@ public sealed class TerminalView : Control
             byte? b = TerminalModel.ControlByte((char)('A' + (e.Key - Key.A)));
             if (b != null) Send?.Invoke(new[] { b.Value });
             e.Handled = true;
+            return;
+        }
+        if (ctrl && !alt)
+        {
+            char key = e.Key switch
+            {
+                Key.OemQuestion => '/',
+                Key.OemMinus => '-',
+                Key.OemOpenBrackets => '[',
+                Key.OemPipe or Key.OemBackslash => '\\',
+                Key.OemCloseBrackets => ']',
+                Key.D6 => '6',
+                Key.D2 or Key.Space => '2',
+                _ => '\0',
+            };
+            if (TerminalModel.ControlPunctuation(key) is byte p)
+            {
+                Send?.Invoke(new[] { p });            // Ctrl+/ is EDIT's help (0x1F), as Ctrl+?
+                e.Handled = true;
+            }
         }
     }
 
