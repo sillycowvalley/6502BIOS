@@ -137,6 +137,11 @@ unit OpCodes
         DIVW     = 0xB2,  // Pop 2 words, push quotient (unsigned)
         MODW     = 0xB4,  // Pop 2 words, push remainder (unsigned)
         
+        // Signed word arithmetic (0xB8-0xBC): int, truncated toward zero
+        MULI     = 0xB8,  // Pop 2 words, push product (the low 16 bits, as MULW)
+        DIVI     = 0xBA,  // Pop 2 words, push quotient (signed)
+        MODI     = 0xBC,  // Pop 2 words, push remainder (signed, the sign of the dividend)
+        
         // Word Bitwise (0xB6)
         NOTW     = 0xB6,  // Pop word, push bitwise NOT
         
@@ -297,6 +302,11 @@ unit OpCodes
         OpCode.ADDLL,    Arguments.CharChar,     5, 'A','D','D','L','L',         // ADDLL + char + char
         OpCode.BLELR,    Arguments.CharCharByte, 5, 'B','L','E','L','R',         // BLELR + char + char + byte
         OpCode.BGTLF,    Arguments.CharCharByte, 5, 'B','G','T','L','F',         // BGTLF + char + char + byte
+        
+        // Signed word arithmetic (0xB8-0xBC)
+        OpCode.MULI,     Arguments.None,         4, 'M','U','L','I',             // MULI
+        OpCode.DIVI,     Arguments.None,         4, 'D','I','V','I',             // DIVI
+        OpCode.MODI,     Arguments.None,         4, 'M','O','D','I',             // MODI
         
         // End marker
         0xFF

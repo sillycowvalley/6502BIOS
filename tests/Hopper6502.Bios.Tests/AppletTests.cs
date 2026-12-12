@@ -145,17 +145,30 @@ public class AppletTests
         m.Disk.Check();
     }
 
-    [Fact]
-    public void VmMultiplyDivideAndModulo()
+    [Theory]
+    [InlineData("300 7 MULW", "0834")]
+    [InlineData("1000 7 DIVW", "008E")]
+    [InlineData("1000 7 MODW", "0006")]
+    [InlineData("0xFFFF 2 DIVW", "7FFF")]
+    [InlineData("0xFFFF 0x8001 MODW", "7FFE")]      // a divisor above 0x8000
+    [InlineData("0xFFFF 0xFFFF MULW", "0001")]      // the low 16 bits
+    [InlineData("0xFFCF 229 MULI", "D42B")]         // -49 * 229 = -11221
+    [InlineData("0xD42B 100 DIVI", "FF90")]         // -11221 / 100 = -112
+    [InlineData("0xD42B 100 MODI", "FFEB")]         // -11221 % 100 = -21
+    [InlineData("1000 0xFFF9 DIVI", "FF72")]        // 1000 / -7 = -142
+    [InlineData("0xFC18 7 MODI", "FFFA")]           // -1000 % 7 = -6
+    [InlineData("0xFC18 0xFFF9 DIVI", "008E")]      // -1000 / -7 = 142
+    [InlineData("7 0xFFFD MODI", "0001")]           // 7 % -3 = 1
+    [InlineData("0x8000 1 DIVI", "8000")]           // -32768 / 1
+    public void VmMultiplyDivideAndModulo(string operation, string expected)
     {
-        // 300 * 7 = 2100 (0x0834), 1000 / 7 = 142 (0x008E), 1000 % 7 = 6; each prints MSB then LSB
-        const string source =
+        // NEXT TOP op: each prints the result MSB then LSB
+        string[] parts = operation.Split(' ');
+        string source =
             ".CONST\n    Print.Hex 0x26\n    Print.NewLine 0x28\n.MAIN\n" +
-            "    PUSHW 300\n    PUSHW 7\n    MULW\n    POPA\n    SYSCALL Print.Hex\n    POPA\n    SYSCALL Print.Hex\n" +
-            "    PUSHW 1000\n    PUSHW 7\n    DIVW\n    POPA\n    SYSCALL Print.Hex\n    POPA\n    SYSCALL Print.Hex\n" +
-            "    PUSHW 1000\n    PUSHW 7\n    MODW\n    POPA\n    SYSCALL Print.Hex\n    POPA\n    SYSCALL Print.Hex\n" +
-            "    SYSCALL Print.NewLine\n    HALT\n";
-        Assert.Contains("0834008E0006\n", RunVm(source));
+            $"    PUSHW {parts[0]}\n    PUSHW {parts[1]}\n    {parts[2]}\n" +
+            "    POPA\n    SYSCALL Print.Hex\n    POPA\n    SYSCALL Print.Hex\n    SYSCALL Print.NewLine\n    HALT\n";
+        Assert.Contains(expected + "\n", RunVm(source));
     }
 
     [Fact]
