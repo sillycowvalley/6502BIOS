@@ -12,7 +12,7 @@ namespace Hopper6502;
 /// Tools → Real Board Console: the real board's console through a COM port, shown in the main
 /// window's console area in place of the emulator's (115200 baud, RTS/CTS),
 /// with Send File to SBC (the v3 BIOS's RX, by XMODEM), Receive File from SBC (TX), Send Program to
-/// SBC (HEX) and Flash SBC BIOS (FLASH). The transfers' logic is in <see cref="SerialTransfer"/> and <see cref="HexSend"/>.
+/// SBC (hex), Install /bin (hex for each program) and Flash SBC BIOS (FLASH). The transfers' logic is in <see cref="SerialTransfer"/> and <see cref="HexSend"/>.
 /// </summary>
 public sealed class RealBoardPanel : UserControl
 {
@@ -25,6 +25,7 @@ public sealed class RealBoardPanel : UserControl
     private ComPortLink? link;
     private SerialTransfer? transfer;
     private HexSend? hexSend;
+    private HexInstall? install;            // Install /bin
     private string? saveTo;                 // Receive File from SBC: where the file goes
     private DateTime lastTick = DateTime.UtcNow;
 
@@ -61,6 +62,7 @@ public sealed class RealBoardPanel : UserControl
                 Make("Send File to SBC…", async (_, _) => await SendFile(), true),
                 Make("Receive File from SBC…", async (_, _) => await ReceiveFile(), true),
                 Make("Send Program to SBC…", async (_, _) => await SendProgram(), true),
+                Make("Install /bin", (_, _) => InstallBin(), true),
                 Make("Flash SBC BIOS…", async (_, _) => await FlashBios(), true),
             },
         };
@@ -148,6 +150,7 @@ public sealed class RealBoardPanel : UserControl
     {
         transfer = null;
         hexSend = null;
+        install = null;
         link?.Dispose();
         link = null;
         connect.Content = "Connect";
@@ -158,7 +161,7 @@ public sealed class RealBoardPanel : UserControl
 
     private void UpdateButtons()
     {
-        bool idle = link != null && (transfer == null || !transfer.Running);
+        bool idle = link != null && (transfer == null || !transfer.Running) && (install == null || !install.Running);
         foreach (var b in transferButtons) b.IsEnabled = idle;
     }
 
@@ -187,6 +190,17 @@ public sealed class RealBoardPanel : UserControl
                 continue;
             }
             terminal.Model.Feed(b);
+            if (install != null && install.Running)
+            {
+                Write(install.OnReceived(b));
+                if (install.Running) status.Text = install.Progress + "…";
+                else
+                {
+                    status.Text = install.Error == null ? $"Installed {install.Installed} programs in /bin." : $"Install /bin stopped: {install.Error}";
+                    UpdateButtons();
+                }
+                continue;
+            }
             if (hexSend != null && !hexSend.Sent)
             {
                 var hex = hexSend.OnReceived(b);
@@ -253,7 +267,7 @@ public sealed class RealBoardPanel : UserControl
     private bool AtPrompt()
     {
         if (terminal.Model.AtPrompt()) return true;
-        status.Text = "The board is not at its > prompt: press Enter in the console (or end the program running), then try again.";
+        status.Text = "The board is not at its prompt: press Enter in the console (or end the program running), then try again.";
         return false;
     }
 
@@ -296,6 +310,23 @@ public sealed class RealBoardPanel : UserControl
         hexSend = new HexSend(BiosShell.Unix.Hex(name) + "\r", File.ReadAllText(path));
         Write(hexSend.Start());
         status.Text = $"Typed hex {name}; the HEX follows when the board asks for it.";
+        terminal.Focus();
+    }
+
+    /// <summary>Builds the programs for /bin and installs each with hex /bin/name.</summary>
+    private void InstallBin()
+    {
+        if (link == null || !AtPrompt()) return;
+        var (programs, errors) = BinPrograms.Build(p => File.Exists(p) ? File.ReadAllText(p) : null);
+        if (programs.Count == 0)
+        {
+            status.Text = "No programs for /bin were found (Applets/Commands above the IDE's folder).";
+            return;
+        }
+        install = new HexInstall(programs.Select(p => ("/bin/" + p.Name, p.Result.ToIntelHex())).ToList());
+        Write(install.Start());
+        status.Text = install.Progress + "…" + (errors.Count > 0 ? $" Not built: {string.Join("; ", errors)}" : "");
+        UpdateButtons();
         terminal.Focus();
     }
 
