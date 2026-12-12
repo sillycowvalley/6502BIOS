@@ -101,8 +101,8 @@ two are off.
 
 **View → Listing** (Ctrl+L) shows the last build's listing in a read-only tab: each method with
 its addresses, bytes and source lines, then the data, the vectors and the symbols. Each build
-refreshes it. Double-click a line of code to go to its source line; Ctrl+F4 or a middle-click on
-the tab closes it.
+refreshes it. Double-click a line of code to go to its source line; the × on the tab, Ctrl+F4 or a
+middle-click closes it.
 
 ## Running (Debug menu)
 
@@ -326,7 +326,8 @@ smaller (8 to 32 points) in every editor; the size is kept too.
 
 The window's place and size, the open files, recent files, breakpoints, the BIOS, EEPROM and card
 files, the board, the v2 clock and the menu choices are saved in `%AppData%\Hopper6502\Settings.json`
-(**Tools → Open Settings Folder**).
+(**Tools → Open Settings Folder**). If the IDE hits an unexpected error it says so in Messages,
+carries on, and adds the details to `crash.log` in the same folder.
 
 ## Things to check on Windows
 

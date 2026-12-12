@@ -380,6 +380,68 @@ public class MainWindowTests
         window.Close();
     }
 
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TheListingTabComesBackAfterADoubleClickToTheSource(bool unit)
+    {
+        string hello = HelloOnDisk();
+        var window = Open(RunMode.BiosApplet, hello);
+        try
+        {
+            window.ListingForTest();
+            Pump(window, () => true);
+            var editor = window.ActiveEditor!;
+            var lines = window.ListingText!.Split('\n');
+            int store = Array.FindIndex(lines, l => l.Contains("STA ZP.STRH", StringComparison.Ordinal));
+            if (unit) store = Array.FindIndex(lines, l => l.Contains("SysCall.PrintString", StringComparison.Ordinal));
+            editor.ScrollToLine(store + 1);
+            Pump(window, () => true);
+            var view = editor.TextArea.TextView;
+            window.UpdateLayout();
+            view.EnsureVisualLines();
+            var visual = view.GetVisualLine(store + 1)!;
+            double y = visual.VisualTop - view.VerticalOffset + 5;
+            Point at = view.TranslatePoint(new Point(40, y), window)!.Value;
+            window.MouseDown(at, MouseButton.Left);
+            window.MouseUp(at, MouseButton.Left);
+            window.MouseDown(at, MouseButton.Left);
+            window.MouseUp(at, MouseButton.Left);
+            Pump(window, () => true);
+            if (!unit) Assert.Equal(17, window.ActiveEditor!.TextArea.Caret.Line);   // went to the source
+            else Assert.NotEqual(hello, window.ActiveDocument!.Path);              // went to the unit
+            var tab = window.ListingTabForTest!;
+            Point header = tab.TranslatePoint(new Point(20, tab.Bounds.Height / 2), window)!.Value;
+            window.MouseMove(header);
+            window.MouseDown(header, MouseButton.Left);
+            window.MouseUp(header, MouseButton.Left);
+            Pump(window, () => true);
+            window.MouseMove(at);
+            window.MouseDown(at, MouseButton.Left);
+            window.MouseMove(new Point(at.X + 30, at.Y + 20));
+            window.MouseUp(new Point(at.X + 30, at.Y + 20), MouseButton.Left);
+            Pump(window, () => true);
+            Screenshot(window, "listing-again");
+            Assert.Same(editor, window.ActiveEditor);
+
+            // its close cross closes it; View → Listing brings it back
+            var cross = ((Avalonia.Controls.StackPanel)tab.Header!).Children.OfType<Avalonia.Controls.Button>().Single();
+            Point x = cross.TranslatePoint(new Point(cross.Bounds.Width / 2, cross.Bounds.Height / 2), window)!.Value;
+            window.MouseDown(x, MouseButton.Left);
+            window.MouseUp(x, MouseButton.Left);
+            Pump(window, () => true);
+            Assert.Null(window.ListingTabForTest);
+            window.ListingForTest();
+            Pump(window, () => true);
+            Assert.NotNull(window.ListingTabForTest);
+            Assert.Contains("IdeHello.Hopper()", window.ListingText);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
     [AvaloniaFact]
     public void ProfilesTheNrlBenchmark()
     {

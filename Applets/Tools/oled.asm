@@ -32,11 +32,12 @@ program Oled
     const string doneText = "OLED: DONE\n";
 
     // Display off; clock; multiplex 32; offset 0; start line 0; charge pump on; horizontal
-    // addressing; segments and COMs flipped (text the right way up); COM pins alternative;
+    // addressing; segments and COMs not flipped (the right way up with the module's pins
+    // below the glass, as it sits on H2); COM pins alternative;
     // contrast; precharge; VCOMH; RAM shown; not inverted; display on. Then the window:
     // columns 32-95, pages 0-3.
     const byte[] setup = { 0xAE, 0xD5, 0x80, 0xA8, 0x1F, 0xD3, 0x00, 0x40, 0x8D, 0x14,
-                           0x20, 0x00, 0xA1, 0xC8, 0xDA, 0x12, 0x81, 0xCF, 0xD9, 0xF1,
+                           0x20, 0x00, 0xA0, 0xC0, 0xDA, 0x12, 0x81, 0xCF, 0xD9, 0xF1,
                            0xDB, 0x40, 0xA4, 0xA6, 0xAF,
                            0x21, 32, 95, 0x22, 0, 3 };
     const byte setupLength = 31;
