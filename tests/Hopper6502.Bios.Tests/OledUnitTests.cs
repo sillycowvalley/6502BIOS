@@ -44,25 +44,21 @@ public class OledUnitTests
     [Fact]
     public void AsmOnTheBoardBuildsIt()
     {
-        // on the card the program finds the unit where cca's programs do
+        // a copy that finds the unit where cca's programs do, in /usr/include/c
         string text = File.ReadAllText(Source).Replace("\"../../../Applets/C/Runtime/COled\"", "\"/usr/include/c/coled\"");
-        string file = Path.Combine(Path.GetTempPath(), "oledtest-" + Guid.NewGuid().ToString("N"), "oledtest.asm");
-        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-        File.WriteAllText(file, text);
-        var m = CcaTests.Card(file);
-        Directory.Delete(Path.GetDirectoryName(file)!, true);
+        var m = CcaTests.Card(Source, ("c/oledcard.asm", text));
         var oled = new Ssd1306();
         oled.Scribble();
         m.Sbc.I2c.Attach(oled);
 
         m.Mark();
-        m.Type("asm oledtest\r");
+        m.Type("asm oledcard\r");
         string asm = m.WaitFor("/c $ ", 20_000_000_000).Replace("\r", "");
         log.WriteLine(asm);
-        Assert.Contains("oledtest: ", asm);
+        Assert.Contains("oledcard: ", asm);
         Assert.Contains(" bytes", asm);
 
-        Assert.Contains("1\n", Run(m, "/c/oledtest"));
+        Assert.Contains("1\n", Run(m, "/c/oledcard"));
         log.WriteLine(oled.Picture(0, 128, 8));
         Check(oled);
     }

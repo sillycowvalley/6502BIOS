@@ -38,4 +38,11 @@ unit ZP
     const byte M7           = 0x37;
     const byte M8           = 0x38;
     const byte M9           = 0x39;
+    const byte M10          = 0x3A;
+    const byte M11          = 0x3B;
+    const byte M12          = 0x3C;
+    const byte M13          = 0x3D;
+    const byte M14          = 0x3E;
+    const byte M15          = 0x3F;
+    const byte M16          = 0x40;
 }
