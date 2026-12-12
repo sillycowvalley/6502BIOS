@@ -194,7 +194,7 @@ public class FileSystemTestsV3
         long free = m.Disk.FreeBytes;
         m.Mark();
         m.Type("SYSTEST FILL CUT.DAT 200\r");
-        m.Run(4_500_000);                                           // part way through the save (the whole save takes about 1.5 s; see Docs/BIOS.md, v3)
+        m.Run(4_250_000);                                           // part way through the save (the whole save takes about 1.5 s; see Docs/BIOS.md, v3)
         m.Mark();
         m.Boot();
         Assert.DoesNotContain("CUT.DAT", Run(m, "DIR"));

@@ -391,6 +391,11 @@ not keep Y. IDs `0x52`-`0x5E` answer `InvalidSystemCall` (the v3 BIOS still has 
   zero (`2.5` with A = 0 prints `3`; `float.MaxValue` prints all 39 digits). NaN prints `nan`,
   the infinities `inf` and `-inf`. It keeps `NEXT` and uses up to 50 bytes of the stack.
 - `TOP` is not changed.
+- Speed: Mul multiplies by the multiplier a byte at a time, skips its zero bytes (and takes as
+  the multiplier the operand whose low mantissa byte is zero, such as `2.0` or `0.75`); Add lines
+  up the smaller operand a byte at a time, then a bit; operands that are both ordinary numbers
+  skip the checks for zero, infinity and NaN. The Mandelbrot samples (`fmandel.c`,
+  `mandoled.asm`) draw the whole set in 49 s and 44 s at 14 MHz.
 
 `Long.asm` and `Float.asm` use no other unit: outside themselves they name only `ZP`'s `TOP`,
 `NEXT`, `M0`-`M17`, `LastError` and `BIOSDISPATCH`, and make their BIOS calls (LongPrint,

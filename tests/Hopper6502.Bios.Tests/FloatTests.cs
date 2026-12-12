@@ -49,6 +49,21 @@ public class FloatTests
             if (i % 5 == 0) b = a * (1 + (float)random.NextDouble() * 1e-6f);   // close values
             cases.Add((a, b));
         }
+        // exponents 1 to 26 apart (Add's alignment, a byte at a time then a bit), either sign
+        for (int i = 0; i < 160; i++)
+        {
+            float a = (float)((random.NextDouble() + 0.5) * Math.Pow(2, random.Next(-20, 20)));
+            float b = (float)((random.NextDouble() + 0.5) * a * Math.Pow(2, -(1 + i % 26)));
+            if (random.Next(2) == 0) b = -b;
+            cases.Add(i % 2 == 0 ? (a, b) : (b, a));
+        }
+        // multipliers with zero low bytes (Mul skips them and makes them the multiplier)
+        foreach (float c in new[] { 2.0f, 0.75f, 0.0234375f, 3f, -0.5f, 1.5f, 1.0f })
+            for (int i = 0; i < 6; i++)
+            {
+                float x = (float)((random.NextDouble() * 2 - 1) * Math.Pow(2, random.Next(-30, 30)));
+                cases.Add(i % 2 == 0 ? (x, c) : (c, x));
+            }
         return cases;
     }
 
