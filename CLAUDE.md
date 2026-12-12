@@ -32,10 +32,21 @@ loading and saving a file, ls, hex upload), and optimisations must show a cycle 
   returns an `AssemblyResult` (memory image, messages, line map, methods, symbols, Intel HEX).
 - `src/Hopper6502.Emu`: the emulator (UI-free): `Cpu65C02`, `Via65C22`, `I2cBus`, `Uart16C550`,
   `CompactFlash`, `Sst39Flash`, `Ft245Fifo`, and the whole boards `HopperSbcV2` and `HopperSbcV3`.
-- `src/Hopper6502`: the Avalonia app. UI-free parts in `Core/` (settings, highlighting classifier,
-  terminal model, build service, Go To Definition, applet upload, debug map and stepping, and
-  `EmulatorSession`, the only class that touches the board); the window is `MainWindow` (split
-  into `.Files.cs` and `.Debug.cs`). Usage is in `Docs/IDE.md`.
+- `src/Hopper6502.Ui`: the IDE's screens (Avalonia) and `Core/`, its UI-free parts (settings,
+  highlighting classifier, terminal model, build service, Go To Definition, applet upload, debug
+  map and stepping, and `EmulatorSession`, the only class that touches the board). The main
+  screen is `MainView` (split into `.Files.cs` and `.Debug.cs`); the other windows and the
+  dialogs are `HostedView`s. Everything that differs between Windows and the browser (files,
+  settings, file dialogs, windows, the COM port, Exit) goes through `IHopperPlatform`
+  (`Platform.cs`); files through `HostFiles.Current` (`IFileStore`), never System.IO directly.
+  `EmulatorSession` runs on its own thread (Windows) or from the view's timer (`Advance`).
+- `src/Hopper6502`: the Windows app: `MainWindow` hosting `MainView`, `DesktopPlatform`
+  (the disk, Windows' dialogs, real windows, `ComPortLink`). Usage is in `Docs/IDE.md`.
+- `src/Hopper6502.Browser`: the IDE in the browser (net10.0-browser, Avalonia.Browser; its own
+  solution `Hopper6502.Browser.sln`), published to GitHub Pages by `.github/workflows/web.yml`:
+  `BrowserPlatform`, `BrowserFileStore` (BIOS/, Interface/, Applets/, Benchmarks/, Docs/ embedded
+  read only; the user's files in local storage; /.hopper in memory), overlay windows and file
+  dialogs. `wwwroot/main.js` is the one JavaScript file (the browser starts .NET from it).
 - `BIOS/`: the BIOS (Hopper Assembly, `BIOS/BIOS.asm`), for the v2 board (the default), described
   in `Docs/BIOS.md`. `BIOS/V3/` is the v3 board's copy (with its own `Interface/`), kept as it is
   until the v3 work starts.
@@ -69,5 +80,9 @@ loading and saving a file, ls, hex upload), and optimisations must show a cycle 
 
 ## Building in a cloud session
 - `apt-get install -y dotnet-sdk-8.0` gives the .NET 8 SDK; Avalonia builds with it.
+- `apt-get install -y dotnet-sdk-10.0`, then `dotnet workload install wasm-tools` (in a folder
+  whose global.json names SDK 10.0.x), builds `Hopper6502.Browser.sln`; Playwright's Chromium
+  can load the published `wwwroot` from any static web server. Never commit a global.json: CI
+  builds with .NET 8 only.
 - `dotnet test` runs everything. Klaus Dormann's 6502/65C02 functional tests can be cloned
   (public GitHub) to /tmp for local checks, never committed; set `KLAUS_TESTS_DIR` to run them.

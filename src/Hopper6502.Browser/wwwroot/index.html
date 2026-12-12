@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Hopper 6502 IDE</title>
+    <link rel="icon" type="image/png" href="hopper.png" />
+    <!-- Chrome and Edge offer to install the IDE as an app (its own window) from this. -->
+    <link rel="manifest" href="manifest.webmanifest" />
+    <style>
+        html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: #DCE8F6; }
+        #out { height: 100%; }
+        .loading { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+                   font: 14px "Segoe UI", Tahoma, sans-serif; color: #1E3287; }
+        .track { width: 260px; height: 14px; border: 1px solid #7A96BC; border-radius: 3px; background: #FFFFFF; overflow: hidden; }
+        #bar { width: 0; height: 100%; background: linear-gradient(#9FE07F, #4CB82E); transition: width 0.2s; }
+    </style>
+</head>
+<body>
+    <div id="out"><div class="loading"><img src="hopper.png" alt="" width="96" /><div class="track"><div id="bar"></div></div><div id="note">Loading the Hopper 6502 IDE…</div></div></div>
+    <script type="module" src="./main.js"></script>
+</body>
+</html>

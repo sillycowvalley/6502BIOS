@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The IDE's screens, the same on Windows (src/Hopper6502) and in the browser
+    (src/Hopper6502.Browser): the main view, the other windows' content, the dialogs, the
+    Windows 7 look and the pictures, and the UI-free Core. What differs between the two comes
+    through IHopperPlatform (Platform.cs).
+  -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+    <RootNamespace>Hopper6502</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="11.2.3" />
+    <PackageReference Include="Avalonia.Themes.Simple" Version="11.2.3" />
+    <PackageReference Include="Avalonia.AvaloniaEdit" Version="11.2.0" />
+    <PackageReference Include="Avalonia.Controls.DataGrid" Version="11.2.3" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <AvaloniaResource Include="Assets\**" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Hopper6502" />
+    <InternalsVisibleTo Include="Hopper6502.Browser" />
+    <InternalsVisibleTo Include="Hopper6502.App.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Hopper6502.Asm\Hopper6502.Asm.csproj" />
+    <ProjectReference Include="..\Hopper6502.Emu\Hopper6502.Emu.csproj" />
+  </ItemGroup>
+
+</Project>

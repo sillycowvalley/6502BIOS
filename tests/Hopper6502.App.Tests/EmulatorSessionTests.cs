@@ -72,6 +72,38 @@ public class EmulatorSessionTests
     }
 
     [Fact]
+    public void WithoutAThreadItRunsAsMuchAsRealTimeWhenAdvancedAndBreaks()
+    {
+        // the browser has one thread: the UI's timer advances the board by the time that has passed
+        using var board = new Board(ownThread: false);
+        Assert.False(board.Session.OwnThread);
+        long before = board.Session.Snapshot().Cycles;
+        board.Session.Run();
+        Thread.Sleep(200);
+        Assert.Equal(before, board.Session.Snapshot().Cycles);         // nothing runs by itself
+        var clock = Stopwatch.StartNew();
+        while (clock.ElapsedMilliseconds < 400)
+        {
+            board.Session.Advance(TimeSpan.FromMilliseconds(12));
+            Thread.Sleep(15);
+        }
+        double seconds = clock.Elapsed.TotalSeconds;
+        long cycles = board.Session.Snapshot().Cycles - before;
+        Assert.InRange(cycles, 50_000, (long)(seconds * 14_000_000 * 1.1) + 100_000); // throttled to 14 MHz
+        board.Pump();
+        Assert.Equal("system ready", board.Terminal.RowText(0));
+
+        // Break All is taken on the next advance; Pause stops at once
+        board.Session.BreakAll();
+        board.Session.Advance(TimeSpan.FromMilliseconds(12));
+        Assert.False(board.Session.Running);
+        Assert.Equal(StopReason.BreakAll, board.Session.LastStop);
+        board.Session.Run();
+        board.Session.Pause();
+        Assert.False(board.Session.Running);
+    }
+
+    [Fact]
     public void FullSpeedIsNotHeldToTheBoardsClock()
     {
         using var board = new Board();

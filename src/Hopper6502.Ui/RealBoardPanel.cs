@@ -1,0 +1,355 @@
+using System.Text;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Layout;
+using Avalonia.Threading;
+
+namespace Hopper6502;
+
+/// <summary>
+/// Tools → Real Board Console: the real board's console through a COM port, shown in the main
+/// window's console area in place of the emulator's (115200 baud, RTS/CTS),
+/// with Send File to SBC (the v3 BIOS's RX, by XMODEM), Receive File from SBC (TX), Send Program to
+/// SBC (hex), Install /bin (hex for each program) and Flash SBC BIOS (FLASH). The transfers' logic is in <see cref="SerialTransfer"/> and <see cref="HexSend"/>.
+/// </summary>
+public sealed class RealBoardPanel : UserControl
+{
+    private readonly ComboBox ports = new() { MinWidth = 110 };
+    private readonly Button connect = new() { Content = "Connect", MinWidth = 90 };
+    private readonly TerminalView terminal = new();
+    private readonly TextBlock status = new() { Margin = new Thickness(0, 6, 0, 0), TextWrapping = Avalonia.Media.TextWrapping.Wrap, MaxWidth = 650, HorizontalAlignment = HorizontalAlignment.Left };
+    private readonly List<Button> transferButtons = new();
+    private readonly DispatcherTimer timer;
+    private ISerialLink? link;
+    private SerialTransfer? transfer;
+    private HexSend? hexSend;
+    private HexInstall? install;            // Install /bin
+    private bool building;                  // Install /bin: building the programs
+    private string? saveTo;                 // Receive File from SBC: where the file goes
+    private DateTime lastTick = DateTime.UtcNow;
+
+    public RealBoardPanel()
+    {
+        Button Make(string text, EventHandler<Avalonia.Interactivity.RoutedEventArgs> click, bool transferButton = false)
+        {
+            var b = new Button { Content = text, MinWidth = 90 };
+            b.Click += click;
+            if (transferButton) transferButtons.Add(b);
+            return b;
+        }
+        connect.Click += (_, _) => { if (link == null) Connect(); else Disconnect("Disconnected."); };
+        var top = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 6,
+            Margin = new Thickness(0, 0, 0, 8),
+            Children =
+            {
+                new TextBlock { Text = "COM port:", VerticalAlignment = VerticalAlignment.Center },
+                ports,
+                Make("Refresh", (_, _) => FillPorts()),
+                connect,
+            },
+        };
+        var bottom = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 6,
+            Margin = new Thickness(0, 8, 0, 0),
+            Children =
+            {
+                Make("Send File to SBC…", async (_, _) => await SendFile(), true),
+                Make("Receive File from SBC…", async (_, _) => await ReceiveFile(), true),
+                Make("Send Program to SBC…", async (_, _) => await SendProgram(), true),
+                Make("Install /bin", async (_, _) => await InstallBin(), true),
+                Make("Flash SBC BIOS…", async (_, _) => await FlashBios(), true),
+            },
+        };
+        var view = new Border { Child = terminal, HorizontalAlignment = HorizontalAlignment.Left };
+        view.Classes.Add("view");
+        var panel = new DockPanel();
+        DockPanel.SetDock(top, Dock.Top);
+        DockPanel.SetDock(status, Dock.Bottom);
+        DockPanel.SetDock(bottom, Dock.Bottom);
+        panel.Children.Add(top);
+        panel.Children.Add(status);
+        panel.Children.Add(bottom);
+        panel.Children.Add(view);
+        Content = panel;
+
+        terminal.Send += bytes =>
+        {
+            if (transfer != null && transfer.Running) return;      // keys would break the transfer
+            Write(bytes);
+        };
+        terminal.Model.Reply += text => Write(Encoding.ASCII.GetBytes(text));
+        timer = new DispatcherTimer(TimeSpan.FromMilliseconds(250), DispatcherPriority.Background, (_, _) => Tick());
+    }
+
+    /// <summary>Shows the panel: lists the COM ports and starts the transfer clock.</summary>
+    public void Open()
+    {
+        FillPorts();
+        timer.Start();
+        UpdateButtons();
+    }
+
+    /// <summary>Hides the panel's work: closes the COM port and stops the clock.</summary>
+    public void Shut()
+    {
+        timer.Stop();
+        Disconnect(null);
+    }
+
+    /// <summary>True while a COM port is open.</summary>
+    public bool Connected => link != null;
+
+    private TopLevel Top => TopLevel.GetTopLevel(this)!;
+
+    /// <summary>The status line, for tests.</summary>
+    internal string Status => status.Text ?? "";
+
+    private void FillPorts()
+    {
+        string? chosen = ports.SelectedItem as string;
+        var names = Host.Platform.SerialPortNames();
+        ports.ItemsSource = names;
+        if (chosen != null && names.Contains(chosen)) ports.SelectedItem = chosen;
+        else if (names.Length > 0) ports.SelectedIndex = names.Length - 1;  // a USB adapter is usually the last
+        status.Text = names.Length == 0 ? "No COM port found: plug the board's USB cable in, then Refresh." : status.Text;
+    }
+
+    private void Connect()
+    {
+        if (ports.SelectedItem is not string name)
+        {
+            status.Text = "Choose the board's COM port first (Refresh lists them).";
+            return;
+        }
+        try
+        {
+            link = Host.Platform.OpenSerial(name);
+            link.Received += bytes => Dispatcher.UIThread.Post(() => OnReceived(bytes));
+            connect.Content = "Disconnect";
+            ports.IsEnabled = false;
+            status.Text = $"Connected to {name} at 115200 baud (RTS/CTS). Press Enter for the prompt.";
+            terminal.Focus();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException)
+        {
+            link = null;
+            status.Text = $"Could not open {name}: {ex.Message} (another program, a terminal perhaps, may have it open).";
+        }
+        UpdateButtons();
+    }
+
+    private void Disconnect(string? message)
+    {
+        transfer = null;
+        hexSend = null;
+        install = null;
+        link?.Dispose();
+        link = null;
+        connect.Content = "Connect";
+        ports.IsEnabled = true;
+        if (message != null) status.Text = message;
+        UpdateButtons();
+    }
+
+    private void UpdateButtons()
+    {
+        bool idle = link != null && !building && (transfer == null || !transfer.Running) && (install == null || !install.Running);
+        foreach (var b in transferButtons) b.IsEnabled = idle;
+    }
+
+    private void Write(byte[] bytes)
+    {
+        if (link == null || bytes.Length == 0) return;
+        try
+        {
+            link.Write(bytes);
+        }
+        catch (Exception ex) when (ex is IOException or InvalidOperationException or TimeoutException or UnauthorizedAccessException)
+        {
+            Disconnect($"The COM port stopped working: {ex.Message}");
+        }
+    }
+
+    private void OnReceived(byte[] bytes)
+    {
+        if (link == null) return;
+        foreach (byte b in bytes)
+        {
+            if (transfer != null && transfer.Running)
+            {
+                Write(transfer.OnReceived(b));                      // board text comes back through transfer.Text
+                if (!transfer.Running) Finish();
+                continue;
+            }
+            terminal.Model.Feed(b);
+            if (install != null && install.Running)
+            {
+                Write(install.OnReceived(b));
+                if (install.Running) status.Text = install.Progress + "…";
+                else
+                {
+                    status.Text = install.Error == null ? $"Installed {install.Installed} programs in /bin." : $"Install /bin stopped: {install.Error}";
+                    UpdateButtons();
+                }
+                continue;
+            }
+            if (hexSend != null && !hexSend.Sent)
+            {
+                var hex = hexSend.OnReceived(b);
+                if (hex.Length > 0)
+                {
+                    status.Text = $"Sending {hex.Length} bytes of HEX…";
+                    Write(hex);
+                }
+            }
+        }
+        terminal.Refresh();
+    }
+
+    private void Tick()
+    {
+        var now = DateTime.UtcNow;
+        var elapsed = now - lastTick;
+        lastTick = now;
+        if (transfer == null || !transfer.Running) return;
+        Write(transfer.OnTick(elapsed));
+        if (!transfer.Running) Finish();
+        else status.Text = transfer.Progress;
+    }
+
+    private void Start(SerialTransfer t)
+    {
+        transfer = t;
+        t.Text += b => terminal.Model.Feed(b);
+        Write(t.Start());
+        status.Text = $"Typed {t.Command.TrimEnd()}; waiting for the board…";
+        UpdateButtons();
+        terminal.Focus();
+    }
+
+    private void Finish()
+    {
+        var t = transfer!;
+        if (t.Done && t.Data is byte[] data && saveTo != null)
+        {
+            try
+            {
+                HostFiles.Current.WriteBytes(saveTo, data);
+                status.Text = $"Received {data.Length} bytes into {saveTo}.";
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                status.Text = $"Received {data.Length} bytes, but could not save {saveTo}: {ex.Message}";
+            }
+        }
+        else if (t.Done)
+        {
+            status.Text = $"Sent. {t.Progress}.";
+        }
+        else
+        {
+            status.Text = $"The transfer stopped: {t.Error}";
+        }
+        saveTo = null;
+        UpdateButtons();
+        terminal.Refresh();
+        terminal.Focus();                                           // ready to type at the board
+    }
+
+    private bool AtPrompt()
+    {
+        if (terminal.Model.AtPrompt()) return true;
+        status.Text = "The board is not at its prompt: press Enter in the console (or end the program running), then try again.";
+        return false;
+    }
+
+    private async Task SendFile()
+    {
+        if (link == null || !AtPrompt()) return;
+        var files = await Host.Platform.PickToOpenAsync(Top, new FilePick("Send a file to the board (XMODEM)"));
+        string? path = files.Count > 0 ? files[0] : null;
+        if (path == null) return;
+        byte[] data;
+        try { data = HostFiles.Current.ReadBytes(path); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            status.Text = $"Could not read {path}: {ex.Message}";
+            return;
+        }
+        string? name = await InputDialog.Ask("Send File to SBC", "The name on the board (1-15 of a-z, A-Z, 0-9, '.' and '-'):", AppletUploader.BoardFileName(path));
+        if (string.IsNullOrWhiteSpace(name)) return;
+        Start(SerialTransfer.Send(name.Trim(), data));
+    }
+
+    private async Task ReceiveFile()
+    {
+        if (link == null || !AtPrompt()) return;
+        string? name = await InputDialog.Ask("Receive File from SBC", "The file on the board:");
+        if (string.IsNullOrWhiteSpace(name)) return;
+        string? path = await Host.Platform.PickToSaveAsync(Top, new FilePick($"Save {name.Trim()} on this PC") { SuggestedName = name.Trim() });
+        if (path == null) return;
+        saveTo = path;
+        Start(SerialTransfer.Receive(name.Trim()));
+    }
+
+    private async Task SendProgram()
+    {
+        if (link == null || !AtPrompt()) return;
+        string? path = await PickHex("Send a program to the board (its .hex: hex installs it)");
+        if (path == null) return;
+        string name = AppletUploader.FileNameFor(Path.GetFileNameWithoutExtension(path));
+        hexSend = new HexSend(BiosShell.Unix.Hex(name) + "\r", HostFiles.Current.ReadText(path));
+        Write(hexSend.Start());
+        status.Text = $"Typed hex {name}; the HEX follows when the board asks for it.";
+        terminal.Focus();
+    }
+
+    /// <summary>Builds the programs for /bin and installs each with hex /bin/name.</summary>
+    private async Task InstallBin()
+    {
+        if (link == null || !AtPrompt()) return;
+        building = true;
+        UpdateButtons();
+        var top = TopLevel.GetTopLevel(this);
+        if (top != null) top.Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Wait);
+        status.Text = "Building the programs for /bin (a few seconds)…";
+        var (programs, errors) = await Task.Run(() => BinPrograms.Build(HostFiles.TryReadText));
+        if (top != null) top.Cursor = null;
+        building = false;
+        UpdateButtons();
+        if (link == null) return;
+        if (programs.Count == 0)
+        {
+            status.Text = "No programs for /bin were found (Applets/Commands above the IDE's folder).";
+            return;
+        }
+        install = new HexInstall(programs.Select(p => ("/bin/" + p.Name, p.Result.ToIntelHex())).ToList());
+        Write(install.Start());
+        status.Text = install.Progress + "…" + (errors.Count > 0 ? $" Not built: {string.Join("; ", errors)}" : "");
+        UpdateButtons();
+        terminal.Focus();
+    }
+
+    private async Task FlashBios()
+    {
+        if (link == null || !AtPrompt()) return;
+        string? path = await PickHex("Flash a new BIOS (the v3 board's BIOS.hex, built for the v3 board)");
+        if (path == null) return;
+        hexSend = new HexSend("FLASH\r", HostFiles.Current.ReadText(path));
+        Write(hexSend.Start());
+        status.Text = "Typed FLASH; the BIOS follows when the board asks for it. Press the board's reset button when it says FLASHED.";
+        terminal.Focus();
+    }
+
+    private async Task<string?> PickHex(string title)
+    {
+        var files = await Host.Platform.PickToOpenAsync(Top, new FilePick(title) { Kinds = new[] { ("Intel HEX", new[] { "*.hex" }) } });
+        return files.Count > 0 ? files[0] : null;
+    }
+}

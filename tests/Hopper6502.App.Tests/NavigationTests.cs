@@ -56,23 +56,23 @@ public class NavigationTests
     {
         Assert.Equal(new[] { 7, 17 }, WordHighlighter.WordColumns("LDA ZP.STRL ; ZP STRL", "STRL").ToArray());
         Assert.Equal(new[] { 10 }, WordHighlighter.WordColumns("LDA STRLX STRL", "STRL").ToArray());
-        Assert.Equal("STRL", MainWindow.IdentifierAt("STA ZP.STRL", 8));
-        Assert.Equal("", MainWindow.IdentifierAt("LDA #123", 6));
-        Assert.True(MainWindow.IsReservedWord("LDA"));
-        Assert.False(MainWindow.IsReservedWord("greeting"));
+        Assert.Equal("STRL", MainView.IdentifierAt("STA ZP.STRL", 8));
+        Assert.Equal("", MainView.IdentifierAt("LDA #123", 6));
+        Assert.True(MainView.IsReservedWord("LDA"));
+        Assert.False(MainView.IsReservedWord("greeting"));
     }
 
-    private static MainWindow Open(string path)
+    private static MainView Open(string path)
     {
         SavedSettings.Detached = true;
         SavedSettings.Current = new AppSettings { RunMode = RunMode.BiosApplet, FullSpeed = true, SaveHex = false };
-        var window = new MainWindow(new[] { path });
-        window.Show();
+        var host = new MainWindow(new[] { path });
+        host.Show();
         Dispatcher.UIThread.RunJobs();
-        return window;
+        return host.View;
     }
 
-    private static void Caret(MainWindow window, int line, int column)
+    private static void Caret(MainView window, int line, int column)
     {
         var editor = window.ActiveEditor!;
         var docLine = editor.Document.GetLineByNumber(line);

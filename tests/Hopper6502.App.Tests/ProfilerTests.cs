@@ -94,7 +94,7 @@ public class ProfilerTests
     public void TheProfileWindowShowsAndSorts()
     {
         var made = new List<ProfileRow> { new("A.Slow", 1, 900, 90), new("B.Fast", 5, 100, 10) };
-        var window = new ProfileWindow(() => made, () => made.Clear());
+        var window = new ProfileView(() => made, () => made.Clear());
         window.Show();
         Dispatcher.UIThread.RunJobs();
         Assert.Equal(new[] { "A.Slow", "B.Fast" }, window.Shown.Select(i => i.Method));

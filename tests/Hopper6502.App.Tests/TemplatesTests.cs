@@ -150,7 +150,7 @@ public class QuickReferenceTests
     public void TheWindowShowsTheDocs()
     {
         var pages = QuickReference.Pages.Select(n => (n, File.ReadAllText(Path.Combine(TestPaths.Root, "Docs", n))));
-        var window = new QuickReferenceWindow(pages);
+        var window = new QuickReferenceView(pages);
         window.Show();
         Dispatcher.UIThread.RunJobs();
         Assert.True(window.Find("FOpen"));
