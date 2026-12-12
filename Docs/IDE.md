@@ -246,8 +246,9 @@ the EEPROM.
 
 **Tools → Real Board Console** turns the console area over to a real board, through its USB
 serial port (115200 baud, RTS/CTS; the v3 board's FIFO ignores the baud rate). It is offered while
-nothing is emulated; untick it, or start the emulator (F5, Ctrl+F5), and the port closes and the
-emulator's console comes back.
+nothing is emulated. While it is ticked, Registers, Call Stack and Memory are greyed and Debug's
+run and step commands are off (Board, Clock and Run Mode stay: they set what F7 builds); untick it
+and the port closes and the emulator's console comes back.
 
 1. Plug the board in, pick its **COM port** (Refresh lists them again) and press **Connect**.
 2. Type in the console as in Tera Term. Press Enter for the `>` prompt.
