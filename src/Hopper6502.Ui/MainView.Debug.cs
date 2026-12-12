@@ -393,6 +393,24 @@ public partial class MainView
     private bool BiosFilesOpenAndChanged() =>
         biosCache?.Build?.Files.Any(f => FindDocument(f) is { Changed: true }) ?? false;
 
+    /// <summary>
+    /// Keeps the running board's card or flash in its image file if it changed (the browser calls
+    /// this every few seconds: a tab closes without the board being stopped).
+    /// </summary>
+    internal void KeepDiskImage()
+    {
+        if (session == null) return;
+        try
+        {
+            if (session.HasFlash) session.SaveFlash(Settings.FlashFile);
+            else session.SaveCard(Settings.CardFile);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Report($"Could not save the {(session.HasFlash ? "flash" : "CompactFlash card")} image: {ex.Message}", MessageLevel.Warning);
+        }
+    }
+
     /// <summary>Stops the board, keeps its card or flash in the image file, and leaves debugging.</summary>
     internal void StopSession()
     {

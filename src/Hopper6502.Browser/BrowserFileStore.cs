@@ -71,8 +71,9 @@ public static partial class LocalStorage
 /// The IDE's files in the browser, shaped like the repository: /BIOS, /Interface, /Applets,
 /// /Benchmarks and /Docs are carried inside the IDE and read only; the user's own files and
 /// folders (anywhere else, /Projects to start with) are kept in this browser's local storage,
-/// so they are there on the next visit. The board's card and flash images (in /.hopper) live in
-/// memory only, for this visit. Letter case is ignored, as on Windows.
+/// so they are there on the next visit. The board's card and flash images (in /.hopper) are kept
+/// in the browser's IndexedDB (<see cref="ImageStore"/>), being too big for local storage.
+/// Letter case is ignored, as on Windows.
 /// </summary>
 public sealed class BrowserFileStore : IFileStore
 {
@@ -85,7 +86,7 @@ public sealed class BrowserFileStore : IFileStore
     /// <summary>Where the user's files start.</summary>
     public const string ProjectsFolder = "/Projects";
 
-    /// <summary>The board's images and other files kept for this visit only.</summary>
+    /// <summary>The board's images, kept in IndexedDB.</summary>
     public const string SessionFolder = "/.hopper";
 
     private static readonly Assembly Me = typeof(BrowserFileStore).Assembly;
@@ -97,7 +98,11 @@ public sealed class BrowserFileStore : IFileStore
     private readonly HashSet<string> folders = new(StringComparer.OrdinalIgnoreCase) { "/" };
     private readonly Dictionary<string, string> spelling = new(StringComparer.OrdinalIgnoreCase);    // path → as first written
 
-    public BrowserFileStore()
+    private readonly HashSet<string> saving = new(StringComparer.OrdinalIgnoreCase);     // images being written to IndexedDB
+    private readonly HashSet<string> saveAgain = new(StringComparer.OrdinalIgnoreCase);  // changed again meanwhile
+
+    /// <param name="images">The images IndexedDB kept (path → bytes), read before the IDE starts.</param>
+    public BrowserFileStore(IReadOnlyDictionary<string, byte[]>? images = null)
     {
         foreach (string resource in Me.GetManifestResourceNames())
         {
@@ -129,6 +134,15 @@ public sealed class BrowserFileStore : IFileStore
         Remember(ProjectsFolder);
         folders.Add(SessionFolder);
         Remember(SessionFolder);
+        foreach (var (path, bytes) in images ?? new Dictionary<string, byte[]>())
+        {
+            string p = Normal(path);
+            if (!IsSession(p)) continue;
+            files[p] = bytes;
+            written[p] = DateTime.UtcNow;
+            Remember(p);
+            AddFolders(p);
+        }
     }
 
     /// <summary>A path of this store: absolute, with / between names and no . or .. in it.</summary>
@@ -215,10 +229,43 @@ public sealed class BrowserFileStore : IFileStore
         if (folder != null && !folders.Contains(folder)) throw new DirectoryNotFoundException($"There is no folder {folder}.");
         if (!IsSession(p) && LocalStorage.Set(FilePrefix + Spelled(p), Encode(bytes)) is { } problem)
             throw new IOException($"this browser would not keep it ({problem}). Download your files with File → Download All My Files, then delete some.");
+        if (IsSession(p)) bytes = (byte[])bytes.Clone();   // the board's live image: keep it as it is now
         files[p] = bytes;
         written[p] = DateTime.UtcNow;
         Remember(p);
+        if (IsSession(p)) Keep(p);
     }
+
+    /// <summary>Writes an image to IndexedDB in the background, once at a time; a change meanwhile is written after.</summary>
+    private async void Keep(string path)
+    {
+        if (!saving.Add(path))
+        {
+            saveAgain.Add(path);
+            return;
+        }
+        try
+        {
+            do
+            {
+                saveAgain.Remove(path);
+                if (!files.TryGetValue(path, out var bytes)) break;
+                if (await ImageStore.SaveAsync(path, bytes) is { } problem)
+                {
+                    ImageProblem?.Invoke($"The browser would not keep {Path.GetFileName(path)}: {problem}. It is kept for this visit only.");
+                    break;
+                }
+            }
+            while (saveAgain.Contains(path));
+        }
+        finally
+        {
+            saving.Remove(path);
+        }
+    }
+
+    /// <summary>Raised when an image could not be kept between visits.</summary>
+    public event Action<string>? ImageProblem;
 
     /// <summary>The path as first written (the key it is kept under).</summary>
     private string Spelled(string path) => spelling.TryGetValue(path, out var s) ? s : path;
@@ -229,7 +276,8 @@ public sealed class BrowserFileStore : IFileStore
         if (IsReadOnly(p)) throw new UnauthorizedAccessException($"{p} is one of the IDE's own files, which stay as they are.");
         if (files.Remove(p))
         {
-            LocalStorage.Remove(FilePrefix + Spelled(p));
+            if (IsSession(p)) _ = ImageStore.RemoveAsync(p);
+            else LocalStorage.Remove(FilePrefix + Spelled(p));
             written.Remove(p);
         }
     }

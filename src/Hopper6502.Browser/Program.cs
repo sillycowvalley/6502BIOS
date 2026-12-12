@@ -11,7 +11,8 @@ internal static class Program
 {
     private static async Task Main(string[] args)
     {
-        Host.Platform = new BrowserPlatform();
+        // The board's card and flash from IndexedDB first: the IDE's file store holds them from the start.
+        Host.Platform = new BrowserPlatform(await ImageStore.LoadAllAsync());
         SplashView.Version = SplashView.VersionOf(typeof(Program).Assembly);
         await AppBuilder.Configure<App>()
             .WithInterFont()

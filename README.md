@@ -41,8 +41,10 @@ at https://sillycowvalley.github.io/6502BIOS/. Nothing to install, no account.
 - **File → Open from This Computer…** takes `.asm` files, or a zip of them; **Download This
   File…** and **Download All My Files (zip)…** save to the computer. Clearing the browser's site
   data clears your files, so download a zip to keep them.
-- The emulated CompactFlash card lives in memory for the visit only (a blank card, with `/bin`
-  filled when an applet runs, as on Windows).
+- The emulated CompactFlash card (and the v3 flash) is kept in the browser's IndexedDB between
+  visits, packed to the sectors in use: a new card gets `/bin` filled when an applet runs, as on
+  Windows, and what you put on it is there next time. It is kept when the board stops and every
+  few seconds while it runs. Tools → Erase CompactFlash Card starts it again.
 - No real board (Tools → Real Board Console) and no Exit: those need the Windows app.
 - The other windows (Board Files, Profile, Quick Reference, the dialogs) are panels over the
   page. Help's documents open on GitHub in a new tab.
@@ -53,7 +55,8 @@ at https://sillycowvalley.github.io/6502BIOS/. Nothing to install, no account.
   headless Chromium on a 4-core cloud machine, a little under the board's 14 MHz; a PC with a
   graphics card draws the page faster and leaves the emulator more time.
 - JavaScript: `src/Hopper6502.Browser/wwwroot/main.js` starts .NET and asks before a tab with
-  unsaved edits closes, as only JavaScript can. Everything else is C#.
+  unsaved edits closes, and `cardstore.js` reads and writes IndexedDB for the card, as only
+  JavaScript can. Everything else is C#.
 
 `.github/workflows/web.yml` runs the tests and publishes it to GitHub Pages whenever main
 changes what it is built from. It is a separate solution, `Hopper6502.Browser.sln`, as it needs
