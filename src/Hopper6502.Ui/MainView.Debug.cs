@@ -1135,7 +1135,9 @@ public partial class MainView
             Report("Install /usr is for the v2 board: the v3 BIOS keeps the old shell, without folders.", MessageLevel.Warning);
             return false;
         }
-        var files = UsrFiles.Find();
+        var leftOut = new List<string>();
+        var files = UsrFiles.Find(null, leftOut);
+        if (UsrFiles.LeftOutMessage(leftOut) is { } skipped) Report(skipped, MessageLevel.Warning);
         if (files.Count == 0)
         {
             Report("No samples were found (Applets/C/Samples and Applets/VM/Samples above the IDE's folder).", MessageLevel.Error);

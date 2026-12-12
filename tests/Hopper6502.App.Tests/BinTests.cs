@@ -115,6 +115,22 @@ public class BinTests
         Assert.Equal("biosinterface", UsrFiles.BoardName("BIOSInterface.asm"));
     }
 
+    /// <summary>
+    /// Install /usr leaves out a source over the BIOS's file size and says so; only
+    /// screenbuffer.asm is that big (float.asm must stay under it: asm and cc programs use it).
+    /// </summary>
+    [Fact]
+    public void OnlyScreenbufferIsTooBigForUsr()
+    {
+        var leftOut = new List<string>();
+        var files = UsrFiles.Find(null, leftOut);
+        Assert.Single(leftOut);
+        Assert.StartsWith("Applets/System/screenbuffer.asm (", leftOut[0]);
+        Assert.Contains(files, f => f.Path == "/usr/include/system/float.asm");
+        Assert.Contains("screenbuffer.asm", UsrFiles.LeftOutMessage(leftOut));
+        Assert.Null(UsrFiles.LeftOutMessage(new List<string>()));
+    }
+
     [Fact]
     public void HexInstallTypesEachCommandInTurn()
     {
