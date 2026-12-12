@@ -89,8 +89,11 @@ public class BinTests
     {
         var install = new UsrInstall(new[] { new UsrFile("/usr/src/c/a.c", "AB"u8.ToArray()), new UsrFile("/usr/src/vasm/b.vma", new byte[] { 0x0A }) });
         string Feed(string text) => string.Concat(text.Select(c => Encoding.ASCII.GetString(install.OnReceived((byte)c))));
-        Assert.Equal("mkdir /usr /usr/src /usr/src/c /usr/src/vasm\r", Encoding.ASCII.GetString(install.Start()));
-        Assert.Equal("receive /usr/src/c/a.c\r", Feed("mkdir /usr\nfile exists\n/ $ "));     // a folder there already is fine
+        Assert.Equal("mkdir /usr\r", Encoding.ASCII.GetString(install.Start()));
+        Assert.Equal("mkdir /usr/src\r", Feed("mkdir /usr\nfile exists\n/ $ "));     // a folder there already is fine
+        for (int i = 2; i < UsrFiles.Folders.Length; i++)
+            Assert.Equal($"mkdir {UsrFiles.Folders[i]}\r", Feed($"mkdir {UsrFiles.Folders[i - 1]}\n/ $ "));
+        Assert.Equal("receive /usr/src/c/a.c\r", Feed("mkdir /usr/include/interface\n/ $ "));
         Assert.Equal("4142.", Feed("receive /usr/src/c/a.c\nready\n"));
         Assert.Equal("receive /usr/src/vasm/b.vma\r", Feed("saved 0x0002 bytes\n/ $ "));
         Assert.Equal("0A.", Feed("ready\n"));
@@ -105,6 +108,7 @@ public class BinTests
 
         Assert.Equal("hexdump.vma", UsrFiles.BoardName("HexDump.VMA"));
         Assert.Equal("", UsrFiles.BoardName("a name with spaces.c"));
+        Assert.Equal("biosinterface", UsrFiles.BoardName("BIOSInterface.asm"));
     }
 
     [Fact]

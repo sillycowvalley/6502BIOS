@@ -256,7 +256,7 @@ public sealed class RealBoardPanel : UserControl
                 if (usrInstall.Running) status.Text = usrInstall.Progress + "…";
                 else
                 {
-                    status.Text = usrInstall.Error == null ? $"Installed {usrInstall.Installed} files in /usr/src." : $"Install /usr stopped: {usrInstall.Error}";
+                    status.Text = usrInstall.Error == null ? $"Installed {usrInstall.Installed} files in /usr." : $"Install /usr stopped: {usrInstall.Error}";
                     UpdateButtons();
                 }
                 continue;

@@ -190,8 +190,11 @@ public class MainWindowTests
         var samples = UsrFiles.Find();
         Assert.Contains(samples, f => f.Path == "/usr/src/c/hello.c");
         Assert.Contains(samples, f => f.Path == "/usr/src/vasm/blink.vma");
+        Assert.Contains(samples, f => f.Path == "/usr/src/asm/sieve.asm");
+        Assert.Contains(samples, f => f.Path == "/usr/include/system/definitions.asm");
+        Assert.Contains(samples, f => f.Path == "/usr/include/interface/biosinterface");
         Assert.True(window.InstallUsr());
-        Pump(window, () => window.Messages.Any(m => m.Text.StartsWith("Installed " + samples.Count + " files in /usr/src", StringComparison.Ordinal)
+        Pump(window, () => window.Messages.Any(m => m.Text.StartsWith("Installed " + samples.Count + " files in /usr", StringComparison.Ordinal)
             || m.Level == MessageLevel.Error), 120000);
         Assert.DoesNotContain(window.Messages, m => m.Level == MessageLevel.Error);
         Pump(window, () => window.Console.AtPrompt());
@@ -199,6 +202,12 @@ public class MainWindowTests
         string helloSource = File.ReadAllText(Path.Combine(TestPaths.Root, "Applets", "C", "Samples", "hello.c")).Replace("\r", "");
         string firstLine = helloSource.Split('\n')[0];
         Pump(window, () => window.Console.ScreenText().Contains(firstLine) && window.Console.AtPrompt());
+
+        // asm on the board assembles a benchmark from /usr/src/asm with the units in /usr/include
+        window.Session!.Send("asm /usr/src/asm/fibo.asm\r");
+        Pump(window, () => window.Console.ScreenText().Contains("/usr/src/asm/fibo:") && window.Console.AtPrompt(), 120000);
+        window.Session!.Send("/usr/src/asm/fibo\r");
+        Pump(window, () => window.Console.ScreenText().Contains("Fibo (16) = 987") && window.Console.AtPrompt(), 120000);
 
         // stopped, Board Files reads the card image file
         window.StopSession();

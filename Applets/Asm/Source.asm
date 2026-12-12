@@ -176,10 +176,42 @@ unit Source
     }
 
     // Reads the file whose full path is in pathBuf (once: a file read before is skipped),
-    // with every unit it uses, into the token store as File i ... Eof.
+    // with every unit it uses, into the token store as File i ... Eof. A unit that is not where
+    // its path leads is looked for in /usr/include by the path's last two parts, in lower case
+    // (uses "../Applets/System/Print" finds /usr/include/system/print.asm).
     processFile()
     {
-        // its name entry: interned path
+        LDX #0
+        loop
+        {
+            LDA AZ.pathBuf, X
+            STA AZ.pathBuf2, X
+            if (Z) { break; }
+            INX
+        }
+        openAny();
+        if (NC)
+        {
+            includePath();
+            openAny();
+            if (NC)
+            {
+                LDA #(msgNotFound % 256)
+                STA ZP.STRL
+                LDA #(msgNotFound / 256)
+                STA ZP.STRH
+                Print.String();
+                LDA #(AZ.pathBuf2 % 256)
+                STA ZP.STRL
+                LDA #(AZ.pathBuf2 / 256)
+                STA ZP.STRH
+                Print.String();
+                Print.NewLine();
+                Asm.Stop();
+            }
+        }
+        STZ ZP.LastError                     // a name tried before the one found sets it
+        // its name entry: the path that opened
         LDX #0
         loop
         {
@@ -216,25 +248,6 @@ unit Source
         STA AZ.fileHi, X
         INC AZ.nFiles
         STX AZ.file
-        openAny();
-        STZ ZP.LastError                     // a name tried before the one found sets it
-        if (NC)
-        {
-            {
-                LDA #(msgNotFound % 256)
-                STA ZP.STRL
-                LDA #(msgNotFound / 256)
-                STA ZP.STRH
-                Print.String();
-                LDA #(AZ.pathBuf % 256)
-                STA ZP.STRL
-                LDA #(AZ.pathBuf / 256)
-                STA ZP.STRH
-                Print.String();
-                Print.NewLine();
-                Asm.Stop();
-            }
-        }
         STZ AZ.lineH
         LDA #1
         STA AZ.lineL
@@ -296,6 +309,62 @@ unit Source
                     STA AZ.pathBuf, X
                 }
             }
+        }
+    }
+
+    const string includeRoot = "/usr/include/";
+
+    // pathBuf = /usr/include/ and the last two parts of pathBuf2, in lower case
+    includePath()
+    {
+        // X = the start of the second-last part
+        LDX #0
+        loop
+        {
+            LDA AZ.pathBuf2, X
+            if (Z) { break; }
+            INX
+        }
+        LDY #2                               // two '/' back
+        loop
+        {
+            DEX
+            if (MI) { LDX #0 break; }
+            LDA AZ.pathBuf2, X
+            CMP #'/'
+            if (Z)
+            {
+                DEY
+                if (Z) { INX break; }
+            }
+        }
+        STX AZ.t0
+        LDY #0
+        loop
+        {
+            LDA includeRoot, Y
+            if (Z) { break; }
+            STA AZ.pathBuf, Y
+            INY
+        }
+        LDX AZ.t0
+        loop
+        {
+            LDA AZ.pathBuf2, X
+            STA AZ.pathBuf, Y
+            if (Z) { break; }
+            CMP #'A'
+            if (C)
+            {
+                CMP #('Z' + 1)
+                if (NC)
+                {
+                    ORA #0x20
+                    STA AZ.pathBuf, Y
+                }
+            }
+            INX
+            INY
         }
     }
 
@@ -905,6 +974,9 @@ unit Source
         }
         INX
         LDY AZ.t3
+        LDA AZ.lineBuf, Y
+        CMP #'/'
+        if (Z) { LDX #0 }                    // an absolute path
         loop
         {
             LDA AZ.lineBuf, Y

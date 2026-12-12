@@ -41,6 +41,22 @@ The language of [Assembler.md](Assembler.md), as a BIOS applet (`HOPPER_BIOS_APP
 
 ## Files on the card
 
+The IDE's **Install /usr** ([IDE.md](IDE.md#usr)) puts the units programs use on the card:
+`Applets/System` in `/usr/include/system` and `Interface` in `/usr/include/interface`, and the
+benchmarks in `/usr/src/asm`, all in lower case:
+
+```
+/ $ cd /usr/src/asm
+/usr/src/asm $ asm sieve.asm
+/usr/src/asm/sieve: 436 bytes
+/usr/src/asm $ sieve
+```
+
+A unit that is not where its `uses` path leads is looked for in `/usr/include` by the path's last
+two parts, in lower case: `uses "../Applets/System/Print"` finds `/usr/include/system/print.asm`,
+and `System/Definitions`' `uses "../../Interface/BIOSInterface"` finds
+`/usr/include/interface/biosinterface`. The IDE's assembler does not look there.
+
 A card name has at most 15 characters. For `uses "../../Interface/BIOSInterface"` asm tries, in
 turn, `BIOSInterface.asm`, `BIOSInterface`, then both with the last part in lower case
 (`uses "Buffer"` finds `buffer.asm`). Paths may hold `.` and `..`.
@@ -57,7 +73,7 @@ turn, `BIOSInterface.asm`, `BIOSInterface`, then both with the last part in lowe
 - Memory: the source's tokens, names and declarations share about 40K. A program the size of the
   benchmarks with the System units it uses (12 files) needs about 17K; CC or EDIT do not fit.
 - At most 32 files, 255 labels and 255 branches in a method, 128 methods and 128 strings or arrays.
-- The System units must be on the card where the program's `uses` paths lead.
+- `uses` paths are relative to the file, or start at `/`.
 
 `tests/Hopper6502.Bios.Tests/AsmTests.cs` runs asm on the emulated board for small programs (every
 statement, data, inline methods, long branches, switches, labels), the five benchmarks and the

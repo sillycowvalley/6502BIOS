@@ -131,6 +131,35 @@ public class AsmTests
         Assert.Equal(Hex(PlainOf(program)), Hex(output!));
     }
 
+    [Fact]
+    public void FindsUnitsInUsrInclude()
+    {
+        // the card as the IDE's Install /usr leaves it: lower-case names, the units in /usr/include
+        var m = new BiosMachine(boot: false);
+        m.Disk.Write("bin/asm", Builds.Applet("Asm/asm.asm").Image, true);
+        foreach (string folder in new[] { "usr", "usr/src", "usr/src/asm", "usr/include", "usr/include/system", "usr/include/interface" })
+            m.Disk.MakeFolder(folder);
+        void Lower(string repoFolder, string diskFolder)
+        {
+            foreach (string file in Directory.GetFiles(TestPaths.Repo(repoFolder), "*.asm"))
+            {
+                string name = Path.GetFileName(file).ToLowerInvariant();
+                if (name.Length > 15) name = name[..^4];
+                if (name.Length > 15) continue;
+                m.Disk.Write(diskFolder + "/" + name, File.ReadAllBytes(file), false);
+            }
+        }
+        Lower("Applets/System", "usr/include/system");
+        Lower("Interface", "usr/include/interface");
+        Lower("Benchmarks", "usr/src/asm");
+        m.Boot();
+        m.Command("cd /usr/src/asm");
+        var (text, _) = Assemble(m, "sieve.asm", "sieve");
+        Assert.Contains("436 bytes", text);
+        Assert.Equal(Hex(Builds.Plain("Benchmarks/Sieve.asm").Image), Hex(m.Disk.Read("sieve")));
+        Assert.Contains("1899 primes", m.Command("/sieve", 20_000_000_000));
+    }
+
     [Theory]
     [InlineData("cat")]
     [InlineData("cp")]
