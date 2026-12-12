@@ -99,6 +99,22 @@ public class BenchmarkTests
         m.Disk.Check();
     }
 
+    /// <summary>
+    /// asm (Applets/Asm) on the .asm cc writes for a C sample: cc compiles it (and chains to asm)
+    /// on a card of its own (CcTests.Card), then "asm NAME.asm" alone is timed. Docs/Asm.md has the figures.
+    /// </summary>
+    [Theory]
+    [InlineData("sieve.c", Recorded.AsmSieveC)]
+    [InlineData("snake.c", Recorded.AsmSnakeC)]
+    public void Asm(string sample, long recorded)
+    {
+        string name = Path.GetFileNameWithoutExtension(sample);
+        var c = CcTests.Card(TestPaths.Repo(Path.Combine("Applets", "C", "Samples", sample)));
+        Assert.Contains(name + ": ", CcTests.Compile(c, name));
+        int size = c.Disk.Read("c/" + name + ".asm").Length;
+        Report($"asm {name}.asm ({size / 1024.0:F1} KB)", Measure(c, "asm " + name + ".asm"), recorded);
+    }
+
     [Fact]
     public void HexUpload()
     {
@@ -132,7 +148,7 @@ public class BenchmarkTests
         public const long Ls = 210_208;
         public const long LoadCc = 376_029;
         public const long Save32 = 912_595;
-        public const long CcHello = 3_122_897;
+        public const long CcHello = 2_648_270;
         public const long RunHello = 55_308;
         public const long Vasm = 317_254;
         public const long VasmSieve = 1_028_833;
@@ -144,5 +160,7 @@ public class BenchmarkTests
         public const long CFile = 510_976;
         public const long Hex = 19_358_780;
         public const long LoadVasm = 613_764;
+        public const long AsmSieveC = 4_847_027;
+        public const long AsmSnakeC = 29_130_382;
     }
 }

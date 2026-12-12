@@ -175,28 +175,32 @@ unit OpTable
     }
 
     // AZ.opRec = a mnemonic's record, A = a mode. Out: C set and A = the opcode if it has the mode.
+    // A record's modes are in increasing order, so the scan stops at the first larger one.
     Lookup()
     {
         STA AZ.t0
         LDY #4
         LDA [AZ.opRec], Y
-        STA AZ.t1
-        INY
+        ASL A
+        ADC #5                                // C clear: the count is small
+        STA AZ.t1                             // Y past the last mode
+        LDY #5
         loop
         {
-            LDA AZ.t1
-            if (Z) { CLC return; }
             LDA [AZ.opRec], Y
-            INY
             CMP AZ.t0
             if (Z)
             {
+                INY
                 LDA [AZ.opRec], Y
                 SEC
                 return;
             }
+            if (C) { CLC return; }            // past it
             INY
-            DEC AZ.t1
+            INY
+            CPY AZ.t1
+            if (Z) { CLC return; }
         }
     }
 
