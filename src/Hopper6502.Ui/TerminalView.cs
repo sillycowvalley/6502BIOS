@@ -1,5 +1,7 @@
 using System.Globalization;
 using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
@@ -43,8 +45,16 @@ public sealed class TerminalView : Control
     private int scrollOffset;
     private int seenScrollback;
 
+    /// <summary>
+    /// The terminal's UI Automation id. TTLSim's video Recorder looks for it to zoom its copy of the
+    /// IDE's window to the console; both terminals (the emulator's and the Real Board Console's)
+    /// carry it, and the Recorder takes the one on screen.
+    /// </summary>
+    public const string RecorderConsoleId = "RecorderConsole";
+
     public TerminalView()
     {
+        AutomationProperties.SetAutomationId(this, RecorderConsoleId);
         Focusable = true;
         ClipToBounds = true;
         Cursor = new Cursor(StandardCursorType.Ibeam);
@@ -154,6 +164,12 @@ public sealed class TerminalView : Control
         selectStart = selectEnd = null;
         InvalidateVisual();
     }
+
+    /// <summary>
+    /// Published to UI Automation, which a plain Control is not, so its <see cref="RecorderConsoleId"/>
+    /// and its place on screen can be found.
+    /// </summary>
+    protected override AutomationPeer OnCreateAutomationPeer() => new ControlAutomationPeer(this);
 
     protected override Size MeasureOverride(Size availableSize) =>
         new(Model.Columns * cellWidth + Pad * 2, Model.Rows * cellHeight + Pad * 2);
