@@ -188,4 +188,103 @@ public class AppletTestsV2
         Assert.Equal(0, m.Sbc.Via.A.Pins & 0x01);                     // the key turned it off
         Assert.False(m.Sbc.RomEnabled);                                // PB7 untouched
     }
+
+    /// <summary>
+    /// OLED (Applets/Tools/oled.asm) sets up a 64 x 32 SSD1306 and writes four lines of text in
+    /// its window (columns 32-95, pages 0-3).
+    /// </summary>
+    [Fact]
+    public void OledWritesFourLinesOnA64By32Display()
+    {
+        var m = new BiosMachineV2(boot: false);
+        m.Disk.Write("OLED.COM", Builds.Applet("Tools/oled.asm").Image, true);
+        var oled = new Ssd1306();
+        m.Sbc.I2c.Attach(oled);
+        m.Boot();
+        Assert.Equal("OLED: DONE\n", Run(m, "OLED"));
+        log.WriteLine(oled.Picture(32, 64, 4));
+
+        Assert.Equal(new byte[] { 0x7F, 0x08, 0x08, 0x08, 0x7F, 0x00 }, oled.Column(0, 32, 6));     // H
+        Assert.Equal(new byte[] { 0x46, 0x49, 0x49, 0x49, 0x31, 0x00 }, oled.Column(1, 32, 6));     // S
+        Assert.Equal(new byte[] { 0x3E, 0x41, 0x41, 0x41, 0x3E, 0x00 }, oled.Column(2, 32, 6));     // O
+        Assert.Equal(new byte[] { 0x3C, 0x4A, 0x49, 0x49, 0x30, 0x00 }, oled.Column(3, 32, 6));     // 6
+        Assert.Equal(new byte[] { 0x7F, 0x49, 0x49, 0x49, 0x36 }, oled.Column(1, 32 + 6 * 1, 5));  // B of SBC
+        Assert.Equal(new byte[] { 0x42, 0x61, 0x51, 0x49, 0x46 }, oled.Column(2, 32 + 6 * 9, 5));  // the 2 of 64X32
+        Assert.True(oled.On);
+        Assert.Equal(0x1F, oled.Multiplex);
+    }
+
+    [Fact]
+    public void OledSaysNoneWithNothingOnTheHeader()
+    {
+        var m = new BiosMachineV2(boot: false);
+        m.Disk.Write("OLED.COM", Builds.Applet("Tools/oled.asm").Image, true);
+        m.Boot();
+        Assert.Equal("OLED: NONE\n", Run(m, "OLED"));
+    }
+
+    /// <summary>An SSD1306's commands and memory, as far as OLED uses them (horizontal addressing).</summary>
+    private sealed class Ssd1306 : Hopper6502.Emu.II2cDevice
+    {
+        private readonly byte[] ram = new byte[8 * 128];
+        private int first = -1, control, pending, command;
+        private readonly List<byte> args = new();
+        private int columnStart, columnEnd = 127, pageStart, pageEnd = 7, col, pg;
+
+        public byte Address => 0x3C;
+        public bool On { get; private set; }
+        public int Multiplex { get; private set; } = 0x3F;
+
+        public bool Start(bool read) { first = -1; return true; }
+
+        public bool Write(byte value)
+        {
+            if (first < 0) { first = value; control = value; return true; }
+            if ((control & 0x40) != 0)
+            {
+                ram[pg * 128 + col] = value;
+                if (++col > columnEnd) { col = columnStart; if (++pg > pageEnd) pg = pageStart; }
+                return true;
+            }
+            if (pending > 0)
+            {
+                args.Add(value);
+                if (--pending == 0) Apply();
+                return true;
+            }
+            command = value;
+            args.Clear();
+            pending = value switch { 0x21 or 0x22 => 2, 0xD5 or 0xA8 or 0xD3 or 0x8D or 0x20 or 0xDA or 0x81 or 0xD9 or 0xDB => 1, _ => 0 };
+            if (pending == 0) Apply();
+            return true;
+        }
+
+        private void Apply()
+        {
+            switch (command)
+            {
+                case 0xAE: On = false; break;
+                case 0xAF: On = true; break;
+                case 0xA8: Multiplex = args[0]; break;
+                case 0x21: columnStart = col = args[0]; columnEnd = args[1]; break;
+                case 0x22: pageStart = pg = args[0]; pageEnd = args[1]; break;
+            }
+        }
+
+        public byte Read() => 0xFF;
+        public void Stop() { }
+
+        public byte[] Column(int page, int column, int count) => ram.Skip(page * 128 + column).Take(count).ToArray();
+
+        public string Picture(int column, int width, int pages)
+        {
+            var text = new System.Text.StringBuilder();
+            for (int row = 0; row < pages * 8; row++)
+            {
+                for (int c = column; c < column + width; c++) text.Append((ram[row / 8 * 128 + c] >> (row % 8) & 1) != 0 ? '#' : '.');
+                text.Append('\n');
+            }
+            return text.ToString();
+        }
+    }
 }
