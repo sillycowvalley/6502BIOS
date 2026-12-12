@@ -207,6 +207,21 @@ same as Copy File to Board; **Save to PC…** saves the selected file on this PC
 CC, VASM or Capture wrote, say). It reads the BIOS's file system (signature `HF4` on the v2 card, listing files in folders by their
 path, `bin/ls`; `HF3` in the v3 flash).
 
+### /bin
+
+The v2 shell's commands (`ls`, `pwd`, `mkdir`, `rmdir`, `rm`, `mv`, `cp`, `cat`, `df`) and the
+tools `cc`, `vasm`, `vm` and `edit` are programs in the card's `/bin` ([Shell.md](Shell.md)). The
+IDE builds them from `Applets\Commands` and the tools' folders:
+
+- **A blank card gets them by itself.** When a BIOS applet starts on a card with no file system,
+  the IDE writes the file system with `/bin` filled straight into the card before the BIOS boots.
+  Messages lists what went in.
+- **Tools → Install /bin** puts them there again on the running v2 board, at the BIOS prompt, with
+  `hex /bin/name` for each (replacing older copies): use it after changing one of them, or after
+  `format`. You see each upload in the Console; Messages says when all are in.
+- On the real board, **Install /bin** under the Real Board Console does the same over the COM port
+  (format a new card first with `format`).
+
 ### Using the applets
 
 With Copy File to Board, the applet toolchains run on the emulated board as on the real one:
@@ -217,8 +232,8 @@ With Copy File to Board, the applet toolchains run on the emulated board as on t
 | Assemble and run a VM program | `Applets\VM\Samples\Hello.vma` (stays `Hello.vma`) | `vasm Hello`, then `vm Hello` (or just `Hello`) |
 | Edit a file | any text file | `edit notes.txt` (Ctrl+K D saves and exits) |
 
-CC, VASM and VM must be on the board first: open `Applets\C\CC.asm` (or `vasm.asm`, `VM.asm`) and
-press Ctrl+F5 once; the IDE uploads it, and it stays on the card or flash. Each sample and tool in
+`cc`, `vasm` and `vm` are in `/bin` ([above](#bin)). On v3 they must be on the flash first: open
+`Applets\C\CC.asm` (or `vasm.asm`, `VM.asm`) and press Ctrl+F5 once. Each sample and tool in
 `Applets\C` and `Applets\VM` is checked this way by the tests.
 
 ### The CompactFlash card (v2)
@@ -227,7 +242,7 @@ The v2 board's card is kept in a file between runs (`%AppData%\Hopper6502\CF.img
 **Tools → CompactFlash Card Image File…** chooses another; a new name creates a blank 32 MB card,
 an existing file of any size is used as it is). The card is saved when the program stops, if it was
 written, so files saved by the BIOS or by applets are there next time. **Erase CompactFlash
-Card…** sets every sector to zero; the next BIOS applet formats it again. Board Files and Copy File
+Card…** sets every sector to zero; the next BIOS applet gives it a file system with `/bin` again. Board Files and Copy File
 to Board work on the card's file system ([FileSystem.md](FileSystem.md)).
 
 ### The flash (v3)
@@ -256,6 +271,8 @@ and the port closes and the emulator's console comes back.
      receives it by XMODEM (v3).
    - **Send Program to SBC…** picks a program's `.hex`, types `hex name` and sends it: the board gets
      the program `name`.
+   - **Install /bin** builds the programs for `/bin` and installs each with `hex /bin/name`, one
+     after another ([/bin](#bin)); the status line counts them.
    - **Flash SBC BIOS…** picks a BIOS `.hex` built for the v3 board, types `FLASH` and sends it; press
      the board's reset button when it says `FLASHED: PRESS RESET`.
 

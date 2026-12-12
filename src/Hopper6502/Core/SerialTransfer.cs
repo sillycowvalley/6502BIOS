@@ -139,3 +139,85 @@ public sealed class HexSend
         return payload;
     }
 }
+
+/// <summary>
+/// Installs programs one after another with the BIOS's <c>hex path</c> (Install /bin on the real
+/// board): types the command, answers y if it asks to overwrite, sends the HEX when the board
+/// says "send hex:", waits for the prompt, then does the next. Stops at the first error message.
+/// Board text passes through. UI-free.
+/// </summary>
+public sealed class HexInstall
+{
+    private readonly IReadOnlyList<(string Path, string Hex)> programs;
+    private readonly BiosShell shell;
+    private readonly StringBuilder seen = new();
+    private int index;
+    private bool sent;
+
+    public HexInstall(IReadOnlyList<(string Path, string Hex)> programs, BiosShell? shell = null)
+    {
+        this.programs = programs;
+        this.shell = shell ?? BiosShell.Unix;
+    }
+
+    /// <summary>True once every program is installed.</summary>
+    public bool Done => index >= programs.Count;
+
+    /// <summary>Why it stopped, or null.</summary>
+    public string? Error { get; private set; }
+
+    /// <summary>True while it is still installing.</summary>
+    public bool Running => !Done && Error == null;
+
+    /// <summary>Programs installed so far.</summary>
+    public int Installed => index;
+
+    /// <summary>For the status line: "Installing /bin/ls (1 of 13)".</summary>
+    public string Progress => Done ? $"Installed {programs.Count} programs." : $"Installing {programs[index].Path} ({index + 1} of {programs.Count})";
+
+    /// <summary>The bytes that start it: the first command.</summary>
+    public byte[] Start() => Command();
+
+    private byte[] Command()
+    {
+        seen.Clear();
+        sent = false;
+        return Encoding.ASCII.GetBytes(shell.Hex(programs[index].Path) + "\r");
+    }
+
+    /// <summary>A byte from the board (show it). Returns what to send back, if anything.</summary>
+    public byte[] OnReceived(byte b)
+    {
+        if (!Running) return Array.Empty<byte>();
+        seen.Append((char)b);
+        string text = seen.ToString().Replace("\r", "");
+        if (!sent)
+        {
+            if (text.EndsWith("(y/n)? ", StringComparison.OrdinalIgnoreCase))
+            {
+                seen.Clear();
+                return "y"u8.ToArray();
+            }
+            if (text.EndsWith("send hex:\n", StringComparison.OrdinalIgnoreCase))
+            {
+                sent = true;
+                seen.Clear();
+                return Encoding.ASCII.GetBytes(programs[index].Hex);
+            }
+            if (text.Contains('\n') && shell.EndsWithPrompt(text))
+            {
+                Error = $"hex {programs[index].Path}: {text.Trim()}";      // refused before the HEX
+                return Array.Empty<byte>();
+            }
+            return Array.Empty<byte>();
+        }
+        if (!shell.EndsWithPrompt(text)) return Array.Empty<byte>();
+        if (BiosShell.HasError(text))
+        {
+            Error = $"hex {programs[index].Path}: {text.Trim()}";
+            return Array.Empty<byte>();
+        }
+        index++;
+        return Done ? Array.Empty<byte>() : Command();
+    }
+}

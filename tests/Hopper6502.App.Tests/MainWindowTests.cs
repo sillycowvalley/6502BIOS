@@ -149,10 +149,12 @@ public class MainWindowTests
         window.ChooseBoard(Hopper6502.Emu.BoardModel.V2);
         Assert.DoesNotContain(window.Messages, m => m.Level != MessageLevel.Info);
 
-        // the BIOS built for v2 boots, the card is formatted, the applet is uploaded with HEX and runs
+        // the BIOS built for v2 boots on the blank card, which the IDE gave a file system with /bin
+        // filled; the applet is uploaded with hex and runs
         Assert.True(window.Start(debugging: false), string.Join("\n", window.Messages.Select(m => m.Text)));
         Pump(window, () => window.Console.ScreenText().Contains("Hello from the IDE!") && window.Console.AtPrompt(), 120000);
-        Assert.Contains(window.Messages, m => m.Text.Contains("CompactFlash card is not formatted: it is formatted first"));
+        Assert.Contains(window.Messages, m => m.Text.StartsWith("The emulated CompactFlash card was blank: it now has a file system, with cat, cp, df, ls", StringComparison.Ordinal));
+        Assert.False(window.Uploader!.FormatFirst);
         Assert.Equal(UploadStage.Running, window.Uploader?.Stage);
         Assert.Equal("64K RAM, ROM 0xE000-0xFFFF, CF card", window.BoardDescription);
         Assert.Equal(14_000_000, window.Session!.ClockHz);
@@ -167,9 +169,21 @@ public class MainWindowTests
         Dispatcher.UIThread.RunJobs();
         Assert.Contains(files.Lines, l => l.StartsWith("hello.c", StringComparison.Ordinal) && l.Contains("27 bytes"));
         Assert.Contains(files.Lines, l => l.StartsWith("idehello", StringComparison.Ordinal) && l.EndsWith("program", StringComparison.Ordinal));
+        Assert.Contains(files.Lines, l => l.StartsWith("bin/ls ", StringComparison.Ordinal) && l.EndsWith("program", StringComparison.Ordinal));
         Assert.Contains("bytes free", files.Summary);
         Assert.Equal(File.ReadAllBytes(source), files.ReadFile("hello.c"));
         files.Close();
+
+        // Tools -> Install /bin puts every program there again with hex, replacing the copies
+        Pump(window, () => window.Console.AtPrompt());
+        Assert.True(window.InstallBin());
+        Pump(window, () => window.Messages.Any(m => m.Text.StartsWith("Installed 13 programs in /bin", StringComparison.Ordinal)
+            || m.Level == MessageLevel.Error), 120000);
+        Assert.DoesNotContain(window.Messages, m => m.Level == MessageLevel.Error);
+        Assert.Contains("hex /bin/edit", window.Console.ScreenText());
+        Pump(window, () => window.Console.AtPrompt());
+        window.Session!.Send("ls /bin\r");
+        Pump(window, () => window.Console.ScreenText().Contains("rmdir") && window.Console.AtPrompt());
 
         // stopped, Board Files reads the card image file
         window.StopSession();

@@ -299,6 +299,7 @@ public partial class MainWindow
             Report($"Could not set up the board: {ex.Message}", MessageLevel.Error);
             return false;
         }
+        if (!v3 && mode == RunMode.BiosApplet && board.DiskNeedsFormat) FillBlankCard(board);
         board.Reset();
         session = board;
         BoardText.Text = v3 ? BoardConfig.DescribeV3() : BoardConfig.DescribeV2();
@@ -335,6 +336,7 @@ public partial class MainWindow
         else
         {
             uploader = null;
+            StopInstall();
             board.FullSpeed = Settings.FullSpeed;
             Report(v3
                 ? $"Running {Path.GetFileName(program)} as a ROM at 0x{rom.Origin:X4} on the {board.BoardName} (flash {Path.GetFileName(Settings.FlashFile)}){(debugging ? " under the debugger" : "")}."
@@ -412,6 +414,7 @@ public partial class MainWindow
             session = null;
         }
         uploader = null;
+        StopInstall();
         Mode = DebugMode.Design;
         BoardText.Text = "";
         ShowBoardChoice();
@@ -495,7 +498,19 @@ public partial class MainWindow
             {
                 string? reply = uploader.OnOutput(Encoding.ASCII.GetString(bytes.ToArray()));
                 if (reply != null) session.Send(reply);
-                if (uploader.Stage == UploadStage.Running && copyDescription != null)
+                if (uploader.Stage == UploadStage.Running && installing)
+                {
+                    installedCount++;
+                    copyDescription = null;
+                    if (!NextInstall())
+                    {
+                        installing = false;
+                        session.FullSpeed = Settings.FullSpeed;
+                        Report($"Installed {installedCount} programs in /bin.");
+                        UpdateView();
+                    }
+                }
+                else if (uploader.Stage == UploadStage.Running && copyDescription != null)
                 {
                     session.FullSpeed = Settings.FullSpeed;
                     Report(uploader.Payload == null
@@ -512,6 +527,13 @@ public partial class MainWindow
                 }
                 else if (uploader.Stage == UploadStage.Failed)
                 {
+                    if (installing)
+                    {
+                        installing = false;
+                        installQueue.Clear();
+                        copyDescription = null;
+                        Report($"Install /bin stopped after {installedCount} programs.", MessageLevel.Error);
+                    }
                     session.FullSpeed = Settings.FullSpeed;
                     Report($"The upload of {uploader.FileName} failed: {uploader.FailureText}", MessageLevel.Error);
                     UpdateView();
@@ -799,6 +821,7 @@ public partial class MainWindow
     {
         if (session == null) return;
         uploader = null;
+        StopInstall();
         session.Reset();
         if (!session.Running && Mode == DebugMode.Paused) Continue();
         Report("Reset.");
@@ -810,6 +833,7 @@ public partial class MainWindow
     {
         if (session == null) return;
         uploader = null;
+        StopInstall();
         session.PowerCycle();
         Terminal.Model.Clear();
         if (!session.Running && Mode == DebugMode.Paused) Continue();
@@ -1048,6 +1072,82 @@ public partial class MainWindow
     }
 
 
+    /// <summary>True when the board runs with the BIOS at its prompt and no upload is under way; else says why.</summary>
+    private bool ReadyToCopy(string what)
+    {
+        if (session == null || !session.Running)
+        {
+            Report($"Start the board first (Ctrl+F5 runs a program on the BIOS) and wait for its prompt, then {what}.", MessageLevel.Warning);
+            return false;
+        }
+        if (uploader != null && !uploader.Finished)
+        {
+            Report("Wait for the upload under way to finish.", MessageLevel.Warning);
+            return false;
+        }
+        if (!Terminal.Model.AtPrompt())
+        {
+            Report("The board is not at the BIOS prompt (a program is running, or a command is half typed): " +
+                $"end the program (Ctrl+C in the Console) or finish the line, then {what}.", MessageLevel.Warning);
+            return false;
+        }
+        return true;
+    }
+
+    private void OnInstallBin(object? sender, RoutedEventArgs e) => InstallBin();
+
+    /// <summary>
+    /// Tools → Install /bin: builds the programs for /bin (<see cref="BinPrograms"/>) and installs
+    /// each on the running v2 board with the BIOS's <c>hex /bin/name</c>, one after another, as a
+    /// person would at a terminal. Existing copies are replaced.
+    /// </summary>
+    internal bool InstallBin()
+    {
+        if (!ReadyToCopy("install /bin")) return false;
+        if (!session!.HasCard)
+        {
+            Report("Install /bin is for the v2 board: the v3 BIOS keeps the old shell, without /bin.", MessageLevel.Warning);
+            return false;
+        }
+        var (programs, errors) = BinPrograms.Build(TextOf);
+        foreach (string error in errors) Report($"Not installed: {error}", MessageLevel.Warning);
+        if (programs.Count == 0)
+        {
+            Report("No programs for /bin were found (Applets/Commands above the IDE's folder).", MessageLevel.Error);
+            return false;
+        }
+        installQueue.Clear();
+        foreach (var program in programs)
+            installQueue.Enqueue(new AppletUploader("/bin/" + program.Name, program.Result.ToIntelHex(), formatFirst: session.DiskNeedsFormat && installQueue.Count == 0, run: false));
+        installedCount = 0;
+        installing = true;
+        Report($"Installing {programs.Count} programs in /bin with the BIOS hex command: {string.Join(", ", programs.Select(p => p.Name))}…");
+        NextInstall();
+        return true;
+    }
+
+    /// <summary>Starts the next /bin upload, if any.</summary>
+    private bool NextInstall()
+    {
+        if (session == null || installQueue.Count == 0) return false;
+        uploader = installQueue.Dequeue();
+        copyDescription = $"{uploader.Name} ({installedCount + 1} of {installedCount + installQueue.Count + 1})";
+        session.FullSpeed = true;
+        session.Send("\r");                                            // a fresh prompt to start from
+        UpdateView();
+        return true;
+    }
+
+    private void StopInstall()
+    {
+        installing = false;
+        installQueue.Clear();
+    }
+
+    private readonly Queue<AppletUploader> installQueue = new();
+    private int installedCount;
+    private bool installing;                                            // Install /bin under way
+
     private async void OnCopyFileToBoard(object? sender, RoutedEventArgs e)
     {
         var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
@@ -1067,22 +1167,7 @@ public partial class MainWindow
     /// </summary>
     internal bool CopyFileToBoard(string hostPath, string? boardName = null)
     {
-        if (session == null || !session.Running)
-        {
-            Report("Start the board first (Ctrl+F5 runs a program on the BIOS) and wait for its prompt, then copy the file.", MessageLevel.Warning);
-            return false;
-        }
-        if (uploader != null && !uploader.Finished)
-        {
-            Report("Wait for the upload under way to finish.", MessageLevel.Warning);
-            return false;
-        }
-        if (!Terminal.Model.AtPrompt())
-        {
-            Report("The board is not at the BIOS prompt (a program is running, or a command is half typed): " +
-                "end the program (Ctrl+C in the Console) or finish the line, then copy the file.", MessageLevel.Warning);
-            return false;
-        }
+        if (!ReadyToCopy("copy the file")) return false;
         byte[] bytes;
         try
         {
@@ -1141,6 +1226,27 @@ public partial class MainWindow
         Report($"Copying {Path.GetFileName(hostPath)} ({bytes.Length} bytes) to the board as {name}…");
         UpdateView();
         return true;
+    }
+
+    /// <summary>
+    /// A blank v2 card gets a file system with /bin already filled (ls, cc, edit ...), so the
+    /// shell's commands are there from the first run. If they do not build, the BIOS formats the
+    /// card as before and /bin starts empty.
+    /// </summary>
+    private void FillBlankCard(EmulatorSession board)
+    {
+        var (programs, errors) = BinPrograms.Build(TextOf);
+        foreach (string error in errors) Report($"Not put in /bin: {error}", MessageLevel.Warning);
+        if (programs.Count == 0) return;
+        try
+        {
+            board.FillCard(programs);
+            Report($"The emulated CompactFlash card was blank: it now has a file system, with {string.Join(", ", programs.Select(p => p.Name))} in /bin.");
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException)
+        {
+            Report($"Could not fill /bin on the card: {ex.Message}", MessageLevel.Warning);
+        }
     }
 
     /// <summary>The shell of the board in the settings: v3's BIOS keeps the old one.</summary>
@@ -1352,10 +1458,11 @@ public partial class MainWindow
         RunToCursorMenu.IsEnabled = (design || paused) && !real;
         ResetMenu.IsEnabled = NmiMenu.IsEnabled = PowerMenu.IsEnabled = session != null;
         CopyToBoardMenu.IsEnabled = running;
+        InstallBinMenu.IsEnabled = running && session!.HasCard;
         RealBoardMenu.IsEnabled = design;
         if (design) SetStatus(lastBuild == null ? "Ready." : $"Ready. Last build: {Path.GetFileName(lastProgram)}.");
         else if (running) SetStatus(uploader != null && !uploader.Finished
-            ? (copyDescription != null ? $"Copying {copyDescription}…" : $"Uploading {uploader.FileName} to the BIOS…")
+            ? (installing ? $"Installing {copyDescription}…" : copyDescription != null ? $"Copying {copyDescription}…" : $"Uploading {uploader.FileName} to the BIOS…")
             : Mode == DebugMode.RunningFree ? "Running (without debugging). Shift+F5 stops." : "Running. Ctrl+Alt+Break breaks, Shift+F5 stops.");
     }
 }
