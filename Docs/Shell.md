@@ -68,6 +68,7 @@ The commands Ken's shell has as programs are programs here too, in `Applets/Comm
 | `cp from to` | Copy a file (up to about 50K), or into the folder `to`. The copy keeps its flags |
 | `cat path...` | Print each file |
 | `df` | The free space on the disk, in bytes |
+| `hd path` | Print the file in hex, 16 bytes to a line after the offset (`0180: 4C 23 0B ...`) |
 
 ## Running programs
 

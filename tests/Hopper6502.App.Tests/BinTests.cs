@@ -7,7 +7,7 @@ public class BinTests
 {
     private static string? Read(string p) => File.Exists(p) ? File.ReadAllText(p) : null;
 
-    private static readonly string[] Expected = { "cat", "cp", "df", "ls", "mkdir", "mv", "pwd", "rm", "rmdir", "cc", "vasm", "vm", "edit" };
+    private static readonly string[] Expected = { "cat", "cp", "df", "hd", "ls", "mkdir", "mv", "pwd", "rm", "rmdir", "cc", "vasm", "vm", "edit" };
 
     private static readonly Lazy<List<BinProgram>> built = new(() =>
     {
@@ -49,6 +49,16 @@ public class BinTests
         }
         string listing = Run("ls -l /bin");
         foreach (string name in Expected) Assert.Contains(name, listing);
+        // hd shows a file byte for byte
+        var cat = built.Value.Single(p => p.Name == "cat").Result.Image;
+        var dump = new StringBuilder();
+        for (int i = 0; i < cat.Length; i++)
+        {
+            if (i % 16 == 0) dump.Append($"{i:X4}:");
+            dump.Append($" {cat[i]:X2}");
+            if (i % 16 == 15 || i == cat.Length - 1) dump.Append('\n');
+        }
+        Assert.Contains(dump.ToString(), Run("hd /bin/cat").Replace("\r", ""));
         Run("mkdir work");
         Run("cd work");
         Assert.Contains("/work", Run("pwd"));
