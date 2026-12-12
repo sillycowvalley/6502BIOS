@@ -1,13 +1,20 @@
-# Builds everything and runs every test on each push and pull request.
+# Builds everything and runs every test on Linux, for pull requests to main and pushes to main.
+# A new push to a pull request cancels the run still going for it.
 name: CI
 
 on:
   push:
+    branches: [main]
   pull_request:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   test:
-    runs-on: windows-latest
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
