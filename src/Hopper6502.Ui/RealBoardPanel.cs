@@ -25,6 +25,7 @@ public sealed class RealBoardPanel : UserControl
     private SerialTransfer? transfer;
     private HexSend? hexSend;
     private HexInstall? install;            // Install /bin
+    private AppletUploader? upload;         // Send File to SBC on v2: the receive applet
     private bool building;                  // Install /bin: building the programs
     private string? saveTo;                 // Receive File from SBC: where the file goes
     private DateTime lastTick = DateTime.UtcNow;
@@ -148,6 +149,7 @@ public sealed class RealBoardPanel : UserControl
     {
         transfer = null;
         hexSend = null;
+        upload = null;
         install = null;
         link?.Dispose();
         link = null;
@@ -159,7 +161,7 @@ public sealed class RealBoardPanel : UserControl
 
     private void UpdateButtons()
     {
-        bool idle = link != null && !building && (transfer == null || !transfer.Running) && (install == null || !install.Running);
+        bool idle = link != null && !building && (transfer == null || !transfer.Running) && (install == null || !install.Running) && upload == null;
         foreach (var b in transferButtons) b.IsEnabled = idle;
     }
 
@@ -188,6 +190,20 @@ public sealed class RealBoardPanel : UserControl
                 continue;
             }
             terminal.Model.Feed(b);
+            if (upload != null && !upload.Finished)
+            {
+                string? reply = upload.OnOutput(((char)b).ToString());
+                if (reply != null) Write(Encoding.ASCII.GetBytes(reply));
+                if (upload.Finished)
+                {
+                    status.Text = upload.Stage == UploadStage.Running
+                        ? $"Sent: {upload.ResultText.Split('\n').LastOrDefault(l => l.Contains("SAVED")) ?? upload.ResultText}"
+                        : $"The file was not sent: {upload.FailureText}";
+                    upload = null;
+                    UpdateButtons();
+                }
+                continue;
+            }
             if (install != null && install.Running)
             {
                 Write(install.OnReceived(b));
@@ -269,10 +285,15 @@ public sealed class RealBoardPanel : UserControl
         return false;
     }
 
+    /// <summary>The board the IDE is set to (Debug → Board): v2 sends files with the receive applet, v3 by XMODEM.</summary>
+    public Hopper6502.Emu.BoardModel Board { get; set; } = Hopper6502.Emu.BoardModel.V2;
+
+    private bool V3 => Board == Hopper6502.Emu.BoardModel.V3;
+
     private async Task SendFile()
     {
         if (link == null || !AtPrompt()) return;
-        var files = await Host.Platform.PickToOpenAsync(Top, new FilePick("Send a file to the board (XMODEM)"));
+        var files = await Host.Platform.PickToOpenAsync(Top, new FilePick(V3 ? "Send a file to the board (XMODEM)" : "Send a file to the board"));
         string? path = files.Count > 0 ? files[0] : null;
         if (path == null) return;
         byte[] data;
@@ -284,12 +305,46 @@ public sealed class RealBoardPanel : UserControl
         }
         string? name = await InputDialog.Ask("Send File to SBC", "The name on the board (1-15 of a-z, A-Z, 0-9, '.' and '-'):", AppletUploader.BoardFileName(path));
         if (string.IsNullOrWhiteSpace(name)) return;
-        Start(SerialTransfer.Send(name.Trim(), data));
+        if (V3)
+        {
+            Start(SerialTransfer.Send(name.Trim(), data));
+            return;
+        }
+        // v2 has no XMODEM: as Copy File to Board does in the emulator, upload the small receive
+        // applet (Applets/Tools/receive.asm) with hex, run "receive name" and send the file as hex
+        string? source = RomImage.FindApplet(Path.Combine("Tools", "receive.asm"));
+        if (source == null)
+        {
+            status.Text = "Applets/Tools/receive.asm was not found above the IDE's folder; it receives files on the board.";
+            return;
+        }
+        building = true;
+        UpdateButtons();
+        status.Text = "Building the receive applet…";
+        var tool = await Task.Run(() => BuildService.Build(source, HostFiles.TryReadText));
+        building = false;
+        if (link == null) return;
+        if (!tool.Success)
+        {
+            status.Text = $"Applets/Tools/receive.asm does not build: {tool.Messages.FirstOrDefault(m => !m.IsWarning)}";
+            UpdateButtons();
+            return;
+        }
+        upload = new AppletUploader("receive", tool.ToIntelHex(), arguments: name.Trim(), payload: AppletUploader.ReceivePayload(data));
+        status.Text = $"Sending {Path.GetFileName(path)} ({data.Length} bytes) as {name.Trim()}: the receive applet first, then the file…";
+        UpdateButtons();
+        Write(Encoding.ASCII.GetBytes("\r"));                     // a fresh prompt to start from
+        terminal.Focus();
     }
 
     private async Task ReceiveFile()
     {
         if (link == null || !AtPrompt()) return;
+        if (!V3)
+        {
+            status.Text = "Receive File from SBC uses the v3 BIOS's TX (XMODEM); the v2 BIOS has no way to send a file back yet. To look at a text file, type cat name.";
+            return;
+        }
         string? name = await InputDialog.Ask("Receive File from SBC", "The file on the board:");
         if (string.IsNullOrWhiteSpace(name)) return;
         string? path = await Host.Platform.PickToSaveAsync(Top, new FilePick($"Save {name.Trim()} on this PC") { SuggestedName = name.Trim() });

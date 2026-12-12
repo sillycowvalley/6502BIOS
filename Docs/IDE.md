@@ -272,10 +272,11 @@ and the port closes and the emulator's console comes back.
 1. Plug the board in, pick its **COM port** (Refresh lists them again) and press **Connect**.
 2. Type in the console as in Tera Term. Press Enter for the prompt (`/ $ `; v3: `>`).
 3. With the board at its prompt:
-   - **Send File to SBC…** picks a file on this PC and a name for the board, types `RX NAME` and sends
-     the file by XMODEM (v3).
-   - **Receive File from SBC…** asks for the board's file and where to save it, types `TX NAME` and
-     receives it by XMODEM (v3).
+   - **Send File to SBC…** picks a file on this PC and a name for the board. On v2 it sends the
+     small `receive` applet with `hex`, types `receive name` and sends the file, as Copy File to
+     Board does in the emulator. On v3 it types `RX NAME` and sends the file by XMODEM.
+   - **Receive File from SBC…** (v3) asks for the board's file and where to save it, types `TX NAME`
+     and receives it by XMODEM. The v2 BIOS cannot send a file back yet; `cat name` shows a text file.
    - **Send Program to SBC…** picks a program's `.hex`, types `hex name` and sends it: the board gets
      the program `name`.
    - **Install /bin** builds the programs for `/bin` and installs each with `hex /bin/name`, one
