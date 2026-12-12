@@ -54,7 +54,8 @@ unit BIOSInterface
         TimeMillis = 0x30,       // In: None | Out: ZP.TOP = ms since boot (32-bit) | Returns millisecond counter
         TimeSeconds = 0x32,      // In: None | Out: ZP.TOP = seconds (32-bit) | Returns seconds since boot
         
-        // Long Math (32-bit integer operations)
+        // Long Math (32-bit integer operations): only LongPrint is in the v2 BIOS. The others answer
+        // InvalidSystemCall; applets use Applets/System/Long.asm, which carries the code. The IDs stay reserved.
         LongAdd = 0x34,          // In: ZP.NEXT, ZP.TOP | Out: ZP.NEXT = NEXT + TOP | 32-bit addition
         LongSub = 0x36,          // In: ZP.NEXT, ZP.TOP | Out: ZP.NEXT = NEXT - TOP | 32-bit subtraction
         LongMul = 0x38,          // In: ZP.NEXT, ZP.TOP | Out: ZP.NEXT = NEXT * TOP | 32-bit multiplication

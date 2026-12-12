@@ -20,7 +20,7 @@ name to the next prompt, so loading the program, its output and its exit are inc
 | BYTE sieve | `Sieve.asm` | Gilbreath's sieve (BYTE, September 1981): 8191 flags, 10 iterations. Prints `1899 primes` | 10,592,259 | 0.76 |
 | Fibo | `Fibo.asm` | Fibonacci by recursion, `Fibo(16)`: 3193 calls. Prints `Fibo (16) = 987` | 137,159 | 0.01 |
 | Mandelbrot | `Mandelbrot.asm` | The integer Mandelbrot of Gordon's TinyBasic: 79 x 25 characters, 13,396 steps, every multiply and divide made. Prints the picture | 58,297,634 | 4.16 |
-| NRL | `NRL.asm` | Noel's Retro Lab's loop test: 10 passes, each summing 1 to 1000 (32-bit sum through the BIOS `LongAdd`). Prints ten dots and `500500` | 1,996,208 | 0.14 |
+| NRL | `NRL.asm` | Noel's Retro Lab's loop test: 10 passes, each summing 1 to 1000 (32-bit sum through `Long.Add`, native code from `Applets/System/Long.asm`). Prints ten dots and `500500` | 1,472,222 | 0.11 |
 | Interface Age | `InterfaceAge.asm` | The Prime Number Cruncher (Interface Age, June 1980): N to 1000, K to 500, 60,195 trials. Prints `Starting:`, 1 and the 168 primes to 997, `Finished.` | 55,528,883 | 3.97 |
 
 ### C beside assembly
@@ -58,9 +58,9 @@ to the count. Built on the board and run there (14 MHz, cycles from the Enter to
 
 | | Assembly | C | VM |
 |---|---:|---:|---:|
-| Seconds at 14 MHz | 0.83 | 10.81 | 5.84 |
-| Cycles | 11,638,763 | 151,309,711 | 81,722,171 |
-| Slower than assembly by | 1 x | 13 x | 7 x |
+| Seconds at 14 MHz | 0.83 | 1.51 | 5.84 |
+| Cycles | 11,649,587 | 21,172,305 | 81,780,781 |
+| Slower than assembly by | 1 x | 1.8 x | 7 x |
 
 The assembly figure is the board's own `asm` build, which has no optimiser (0.76 s from the IDE).
 All three run Gilbreath's algorithm. The C is his listing, with indexes. The assembly and the VM
@@ -78,20 +78,21 @@ in assembly, `CALL`/`RET` in the VM). Prints `Fibo (16) = 987` and the milliseco
 | | Assembly | C | VM |
 |---|---:|---:|---:|
 | Seconds at 14 MHz | 0.01 | none yet | 0.15 |
-| Cycles | 186,247 | | 2,031,275 |
+| Cycles | 196,957 | | 2,091,438 |
 | Slower than assembly by | 1 x | | 11 x |
 
 **Mandelbrot**: the picture of the listing above (79 x 25 characters), then the milliseconds.
 
 | | Assembly | C | VM |
 |---|---:|---:|---:|
-| Seconds at 14 MHz | 4.44 | 16.52 | 20.30 |
-| Cycles | 62,217,916 | 231,236,860 | 284,222,204 |
-| Slower than assembly by | 1 x | 4 x | 5 x |
+| Seconds at 14 MHz | 4.44 | 4.83 | 6.04 |
+| Cycles | 62,228,530 | 67,655,117 | 84,555,602 |
+| Slower than assembly by | 1 x | 1.1 x | 1.4 x |
 
-The VM's own word maths is unsigned, so `Mandel.vma` keeps its variables as signed 32-bit longs
-in zero page and makes every multiplication and division through the BIOS's signed Long calls
-(the assembly and the C use 16-bit routines). Most of its time is in those calls.
+`Mandel.vma` keeps its variables as signed words in zero page and makes every multiplication
+and division with the VM's signed `MULI` and `DIVI` (truncated toward zero). These are quick for
+small numbers: the smaller operand multiplies, stopping when its bits run out, and a divisor
+below 256 (50 and 100 here) divides a byte at a time.
 
 The tests are in `tests/Hopper6502.Bios.Tests/SameWorkTests.cs`: they fill the card as Install
 /usr does, build each program on the board, check its output (the Mandelbrot picture is worked

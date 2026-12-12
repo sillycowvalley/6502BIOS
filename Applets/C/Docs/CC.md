@@ -8,7 +8,7 @@ the language) to Hopper Assembly, and `asm` ([Asm.md](../../../Docs/Asm.md)) mak
 Compiling sieve.c
 Wrote sieve.asm
 /usr/src/c $ asm sieve.asm
-/usr/src/c/sieve: 598 bytes
+/usr/src/c/sieve: 502 bytes
 /usr/src/c $ sieve
 ```
 
@@ -20,7 +20,7 @@ command makes the program. If the line would be over 63 characters (a long path)
 | Needs | Where it comes from |
 |---|---|
 | `cc` and `asm` in `/bin` | Install /bin ([IDE.md](../../../Docs/IDE.md#bin)) |
-| The C runtime in `/usr/include/c` (`cruntime.asm`, `czp.asm`, `coled.asm`) | Install /usr ([IDE.md](../../../Docs/IDE.md#usr)) |
+| The C runtime in `/usr/include/c` (below) | Install /usr ([IDE.md](../../../Docs/IDE.md#usr)) |
 | A BIOS with `Chain` | The current `BIOS.bin` |
 
 The `Lexer`, `Parser` and `AST` units build the tree; `AsmGen.asm` writes the program through
@@ -33,7 +33,7 @@ The old cc compiled to a 32-bit stack machine; this one writes 8, 16 and 32-bit 
 
 | Benchmark | The old cc (a stack machine) | cc | Assembly |
 |---|---:|---:|---:|
-| `sieve.c` | 10.81 s, 2,051 bytes | 1.50 s, 598 bytes | 0.76 s, 387 bytes |
+| `sieve.c` | 10.81 s, 2,051 bytes | 1.51 s, 502 bytes | 0.76 s, 387 bytes |
 | `mandel.c` | 16.52 s | 4.82 s | 4.16 s |
 
 Figures and tests: [Benchmarks/README.md](../../../Benchmarks/README.md).
@@ -76,19 +76,25 @@ Figures and tests: [Benchmarks/README.md](../../../Benchmarks/README.md).
 
 ## The runtime
 
-`Applets/C/Runtime/CRuntime.asm` (`/usr/include/c/cruntime.asm` on the board): the frames,
-loads and stores, 16-bit multiply (on the sizes; 8 x 8 bits when both are under 256, else the
-smaller as the multiplier), divide and remainder (a one-byte remainder in A when the divisor is
-under 256; 8 steps for a dividend under 256), 32-bit ones (by the BIOS), printf's conversions
-(`%d %ld %u %x %X %s %c %%`, a width for `%x`), `putchar`, `getch`, `kbhit`, `millis`,
-`seconds`, `delay`, `pinMode`, `digitalWrite`, `malloc`, `free`, the file functions (`fopen`,
-`fclose`, `fgetc`, `fputc`, `fread`, `fwrite`: the BIOS's one `FILE*`, [API.md](../../../Docs/API.md#c-style-file-io))
-and `main`'s arguments. Zero page: `0x5A-0x61`.
+`Applets/C/Runtime` (`/usr/include/c` on the board). A program `uses` only the units it calls: cc
+works them out from the tree before it writes any code (the built-ins called, any `*`, `/` or `%`,
+whether a function keeps a frame) and writes the `uses` lines at the top, so asm reads only those.
 
-It uses no System or Interface unit: it makes the BIOS calls by their numbers, and its only other
-unit is `CZP.asm` (`unit ZP`, the zero page names it and the programs use). Every name and token
-costs asm's memory on the board: an empty program takes about 12 KB of its 39 KB, where the
-System and Interface units took 26 KB.
+| Unit | Has | A program uses it if |
+|---|---|---|
+| `CZP` | The zero page names (`unit ZP`) | Always (the others use it) |
+| `CRuntime` | The frames (`FP`, `Enter`, `Leave`, loads and stores), `main`'s arguments, `Allocate` | A function keeps a frame, or `main` has parameters |
+| `CMath` | `*`, `/`, `%` in 16 and 32 bits, native: on the sizes, the smaller as the multiplier (8 x 8 bits when both are under 256), a one-byte remainder in A when the divisor is under 256, leading zero bytes of a dividend skipped | It has `*`, `/` or `%` |
+| `CPrint` | `putchar` and printf's text and conversions (`%d %ld %u %x %X %s %c %%`, a width for `%x`) | It calls `printf` or `putchar` |
+| `CIo` | `getch`, `kbhit`, `millis`, `seconds`, `delay`, `pinMode`, `digitalWrite`, `malloc`, `free` | It calls one of them |
+| `CFile` | `fopen`, `fclose`, `fgetc`, `fputc`, `fread`, `fwrite` (the BIOS's one `FILE*`, [API.md](../../../Docs/API.md#c-style-file-io)) | It calls one of them |
+| `COled` | The OLED (below) | It calls an `oled` function |
+
+Zero page: `0x5A-0x65` (`CRuntime` 0x5A-0x5E, `CMath` 0x5F-0x65, `CPrint` 0x5E).
+
+None uses a System or Interface unit: the BIOS calls are made by their numbers. Every name and
+token costs asm's time and memory on the board: `hello` needs only `CZP` and `CPrint`, and cc and
+asm make it in 0.22 s.
 
 ## COled
 
@@ -120,6 +126,8 @@ Tests: `tests/Hopper6502.Bios.Tests/OledUnitTests.cs`.
 - `%x` prints whole bytes in upper case (`%lx` of 100000 is `0186A0`).
 - A large program's `.asm` may not fit in asm's memory ([Asm.md](../../../Docs/Asm.md#open-issues)).
 
-Tests: `tests/Hopper6502.Bios.Tests/CcaTests.cs` (the samples, the tools Type, HexDump, ZP and
-Capture, `tests/TestData/C/features.c`, blink, main's arguments, what it cannot do yet) and the
-benchmarks.
+- Compiling: asm takes most of the time (snake.c: cc 0.9 s, asm 3.9 s).
+
+Tests: `tests/Hopper6502.Bios.Tests/CcTests.cs` (the samples, the tools Type, HexDump, ZP and
+Capture, `tests/TestData/C/features.c`, signed ints, blink, main's arguments), `OledTests.cs`,
+and the benchmarks.

@@ -20,7 +20,7 @@ unit COled
     uses "CZP"
     uses "CRuntime"
 
-    // zero page: a C program's runtime keeps 0x5A-0x61, its variables 0x70-0xDF
+    // zero page: a C program's runtime keeps 0x5A-0x65, its variables 0x70-0xDF
     const byte fb       = 0x68;   // 0x68-0x69: the frame buffer (from Begin)
     const byte fbH      = 0x69;
     const byte ptr      = 0x6A;   // 0x6A-0x6B: a byte in the frame buffer

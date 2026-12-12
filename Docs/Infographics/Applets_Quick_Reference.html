@@ -277,7 +277,7 @@ ul.rules li::marker { color: var(--accent); }
         <h2>VM instructions <small>B = byte · W = word</small></h2>
         <table class="grp">
           <tr><td class="k"><b>Push / pop</b></td><td><code>PUSHB</code> <code>PUSHW</code> <code>DUPB</code> <code>DROPW</code> <code>SWAPW</code> <code>POPA</code></td></tr>
-          <tr><td class="k"><b>Maths</b></td><td><code>ADDB</code> <code>SUBW</code> <code>NEGW</code> <code>INCLB</code> <code>ADDLW</code> · <code>ANDB</code> <code>ORB</code> <code>XORW</code> <code>SHLW</code></td></tr>
+          <tr><td class="k"><b>Maths</b></td><td><code>ADDB</code> <code>SUBW</code> <code>NEGW</code> <code>INCLB</code> <code>ADDLW</code> <code>MULI</code> <code>DIVI</code> · <code>ANDB</code> <code>ORB</code> <code>XORW</code> <code>SHLW</code></td></tr>
           <tr><td class="k"><b>Compare</b></td><td><code>EQB</code> <code>NEW</code> <code>LTW</code> <code>LEB</code> → push 1 or 0</td></tr>
           <tr><td class="k"><b>Zero page</b></td><td><code>PUSHZW</code> <code>POPZB</code> <code>POPZQ</code> (32-bit)</td></tr>
           <tr><td class="k"><b>Locals</b></td><td><code>ENTER n</code> · <code>PUSHLB</code> <code>POPLW</code> (BP offset) · <code>LEAVE</code> · <code>READBL</code> <code>WRITEBL</code> <code>ADDLL</code> <code>BLELR</code> <code>BGTLF</code></td></tr>

@@ -676,6 +676,9 @@ MULW     0xB0       ; Pop 2 words, push product (unsigned multiply)
 DIVW     0xB2       ; Pop 2 words, push quotient (unsigned divide)
 MODW     0xB4       ; Pop 2 words, push remainder (unsigned modulo)
 NOTW     0xB6       ; Pop word, push bitwise NOT
+MULI     0xB8       ; Pop 2 words, push product (signed; the low 16 bits, as MULW)
+DIVI     0xBA       ; Pop 2 words, push quotient (signed, truncated toward zero, as C)
+MODI     0xBC       ; Pop 2 words, push remainder (signed, the sign of the dividend, as C)
 ```
 
 **Note:** These are 16-bit operations. For signed multiply/divide, use Long math SYSCALLs.
@@ -1125,7 +1128,11 @@ SYSCALL TimeSeconds
 
 ### 32-bit Integer Math
 
-All long math operations use ZP.NEXT and ZP.TOP as 32-bit operands.
+All long math operations use ZP.NEXT and ZP.TOP as 32-bit operands. The v2 BIOS has no Long
+maths calls but LongPrint: `vm` runs LongAdd, LongSub and the comparisons itself (native code from
+`Applets/System/Long.asm`), so `SYSCALL` takes them as before. LongMul (0x38), LongDiv (0x3A) and
+LongMod (0x3C) answer InvalidSystemCall: multiply and divide with `MULW`, `DIVW` and `MODW`
+(or the signed `MULI`, `DIVI` and `MODI`).
 
 #### LongAdd (0x34)
 ```asm
@@ -1139,27 +1146,6 @@ All long math operations use ZP.NEXT and ZP.TOP as 32-bit operands.
 ; 32-bit subtraction
 ; Input:  ZP.NEXT, ZP.TOP
 ; Output: ZP.NEXT = NEXT - TOP
-```
-
-#### LongMul (0x38)
-```asm
-; 32-bit multiplication
-; Input:  ZP.NEXT, ZP.TOP
-; Output: ZP.NEXT = NEXT * TOP
-```
-
-#### LongDiv (0x3A)
-```asm
-; 32-bit division
-; Input:  ZP.NEXT, ZP.TOP
-; Output: ZP.NEXT = NEXT / TOP
-```
-
-#### LongMod (0x3C)
-```asm
-; 32-bit modulo
-; Input:  ZP.NEXT, ZP.TOP
-; Output: ZP.NEXT = NEXT % TOP
 ```
 
 #### LongPrint (0x3E)
