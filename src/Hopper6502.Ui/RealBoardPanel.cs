@@ -25,6 +25,9 @@ public sealed class RealBoardPanel : UserControl
     private SerialTransfer? transfer;
     private HexSend? hexSend;
     private HexInstall? install;            // Install /bin
+    private UsrInstall? usrInstall;         // Install /usr
+    private Button? installUsr;             // v2: Install /usr
+    private Button? flashBios;              // v3: Flash SBC BIOS
     private AppletUploader? upload;         // Send File to SBC on v2: the receive applet
     private bool building;                  // Install /bin: building the programs
     private string? saveTo;                 // Receive File from SBC: where the file goes
@@ -64,7 +67,8 @@ public sealed class RealBoardPanel : UserControl
                 Make("Receive File from SBC…", async (_, _) => await ReceiveFile(), true),
                 Make("Send Program to SBC…", async (_, _) => await SendProgram(), true),
                 Make("Install /bin", async (_, _) => await InstallBin(), true),
-                Make("Flash SBC BIOS…", async (_, _) => await FlashBios(), true),
+                (installUsr = Make("Install /usr", (_, _) => InstallUsr(), true)),
+                (flashBios = Make("Flash SBC BIOS…", async (_, _) => await FlashBios(), true)),
             },
         };
         var view = new Border { Child = terminal, HorizontalAlignment = HorizontalAlignment.Left };
@@ -177,6 +181,7 @@ public sealed class RealBoardPanel : UserControl
         hexSend = null;
         upload = null;
         install = null;
+        usrInstall = null;
         link?.Dispose();
         link = null;
         connect.Content = "Connect";
@@ -187,8 +192,12 @@ public sealed class RealBoardPanel : UserControl
 
     private void UpdateButtons()
     {
-        bool idle = link != null && !building && (transfer == null || !transfer.Running) && (install == null || !install.Running) && upload == null;
+        bool idle = link != null && !building && (transfer == null || !transfer.Running) && (install == null || !install.Running)
+            && (usrInstall == null || !usrInstall.Running) && upload == null;
         foreach (var b in transferButtons) b.IsEnabled = idle;
+        // the v2 board's BIOS is in an EEPROM (burnt off the board): it gets /usr instead
+        if (installUsr != null) installUsr.IsVisible = !V3;
+        if (flashBios != null) flashBios.IsVisible = V3;
     }
 
     private void Write(byte[] bytes)
@@ -237,6 +246,17 @@ public sealed class RealBoardPanel : UserControl
                 else
                 {
                     status.Text = install.Error == null ? $"Installed {install.Installed} programs in /bin." : $"Install /bin stopped: {install.Error}";
+                    UpdateButtons();
+                }
+                continue;
+            }
+            if (usrInstall != null && usrInstall.Running)
+            {
+                Write(usrInstall.OnReceived(b));
+                if (usrInstall.Running) status.Text = usrInstall.Progress + "…";
+                else
+                {
+                    status.Text = usrInstall.Error == null ? $"Installed {usrInstall.Installed} files in /usr/src." : $"Install /usr stopped: {usrInstall.Error}";
                     UpdateButtons();
                 }
                 continue;
@@ -317,7 +337,17 @@ public sealed class RealBoardPanel : UserControl
     }
 
     /// <summary>The board the IDE is set to (Debug → Board): v2 sends files with the receive applet, v3 by XMODEM.</summary>
-    public Hopper6502.Emu.BoardModel Board { get; set; } = Hopper6502.Emu.BoardModel.V2;
+    public Hopper6502.Emu.BoardModel Board
+    {
+        get => board;
+        set
+        {
+            board = value;
+            UpdateButtons();
+        }
+    }
+
+    private Hopper6502.Emu.BoardModel board = Hopper6502.Emu.BoardModel.V2;
 
     private bool V3 => Board == Hopper6502.Emu.BoardModel.V3;
 
@@ -393,6 +423,26 @@ public sealed class RealBoardPanel : UserControl
         hexSend = new HexSend(BiosShell.Unix.Hex(name) + "\r", HostFiles.Current.ReadText(path));
         Write(hexSend.Start());
         status.Text = $"Typed hex {name}; the HEX follows when the board asks for it.";
+        terminal.Focus();
+    }
+
+    /// <summary>
+    /// Puts the sample sources in /usr/src/c and /usr/src/vasm with mkdir and receive (both in /bin:
+    /// Install /bin first).
+    /// </summary>
+    private void InstallUsr()
+    {
+        if (link == null || !AtPrompt()) return;
+        var files = UsrFiles.Find();
+        if (files.Count == 0)
+        {
+            status.Text = "No samples were found (Applets/C/Samples and Applets/VM/Samples above the IDE's folder).";
+            return;
+        }
+        usrInstall = new UsrInstall(files);
+        Write(usrInstall.Start());
+        status.Text = usrInstall.Progress + "…";
+        UpdateButtons();
         terminal.Focus();
     }
 

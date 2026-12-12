@@ -178,13 +178,27 @@ public class MainWindowTests
         // Tools -> Install /bin puts every program there again with hex, replacing the copies
         Pump(window, () => window.Console.AtPrompt());
         Assert.True(window.InstallBin());
-        Pump(window, () => window.Messages.Any(m => m.Text.StartsWith("Installed 14 programs in /bin", StringComparison.Ordinal)
+        Pump(window, () => window.Messages.Any(m => m.Text.StartsWith("Installed 15 programs in /bin", StringComparison.Ordinal)
             || m.Level == MessageLevel.Error), 120000);
         Assert.DoesNotContain(window.Messages, m => m.Level == MessageLevel.Error);
         Assert.Contains("hex /bin/edit", window.Console.ScreenText());
         Pump(window, () => window.Console.AtPrompt());
         window.Session!.Send("ls /bin\r");
         Pump(window, () => window.Console.ScreenText().Contains("rmdir") && window.Console.AtPrompt());
+
+        // Tools -> Install /usr puts the samples in /usr/src/c and /usr/src/vasm with mkdir and receive
+        var samples = UsrFiles.Find();
+        Assert.Contains(samples, f => f.Path == "/usr/src/c/hello.c");
+        Assert.Contains(samples, f => f.Path == "/usr/src/vasm/Blink.vma");
+        Assert.True(window.InstallUsr());
+        Pump(window, () => window.Messages.Any(m => m.Text.StartsWith("Installed " + samples.Count + " files in /usr/src", StringComparison.Ordinal)
+            || m.Level == MessageLevel.Error), 120000);
+        Assert.DoesNotContain(window.Messages, m => m.Level == MessageLevel.Error);
+        Pump(window, () => window.Console.AtPrompt());
+        window.Session!.Send("cat /usr/src/c/hello.c\r");
+        string helloSource = File.ReadAllText(Path.Combine(TestPaths.Root, "Applets", "C", "Samples", "hello.c")).Replace("\r", "");
+        string firstLine = helloSource.Split('\n')[0];
+        Pump(window, () => window.Console.ScreenText().Contains(firstLine) && window.Console.AtPrompt());
 
         // stopped, Board Files reads the card image file
         window.StopSession();
