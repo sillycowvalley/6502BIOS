@@ -109,7 +109,6 @@ Tests: `tests/Hopper6502.Bios.Tests/OledUnitTests.cs`.
 
 ## Open issues
 
-- Not yet: the OLED functions (cca says `Error: 0x0C` and writes nothing).
 - `*`, `/` and `%` load their left side into `ZP.TOP` and then move it to `ZP.NEXT`.
 - `p[i]` with an `int` index adds `p + i` into `ZP.TOP` each time.
 - A value that goes to a frame variable (a recursive function's) always passes through `ZP.TOP`.

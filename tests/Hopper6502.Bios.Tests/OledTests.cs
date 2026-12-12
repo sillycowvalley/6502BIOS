@@ -3,7 +3,7 @@ using Xunit.Abstractions;
 
 namespace Hopper6502.Bios.Tests;
 
-/// <summary>CC's OLED built-ins (Applets/C/Oled.asm) and the OLED samples, with an SSD1306 on the I2C header.</summary>
+/// <summary>The C OLED built-ins (cca and the C runtime's COled unit) and the OLED samples, with an SSD1306 on the I2C header.</summary>
 public class OledTests
 {
     private const long Second = 14_000_000;
@@ -11,17 +11,19 @@ public class OledTests
 
     public OledTests(ITestOutputHelper log) { this.log = log; }
 
-    /// <summary>Compiles the C source on the board (with an SSD1306 attached if <paramref name="oled"/> is given).</summary>
+    /// <summary>
+    /// Compiles the C source with cca (which chains to asm) on the board, in /c, with an SSD1306
+    /// attached if <paramref name="oled"/> is given.
+    /// </summary>
     private BiosMachine Compile(string name, byte[] source, Ssd1306? oled)
     {
-        var m = new BiosMachine(boot: false);
-        m.Disk.Write("bin/cc", Builds.Applet("C/CC.asm").Image, true);
-        m.Disk.Write(name + ".c", source, false);
-        if (oled != null) m.Sbc.I2c.Attach(oled);
-        m.Boot();
-        string compile = m.Command("cc " + name, 8_000_000_000);
+        string file = Path.Combine(Path.GetTempPath(), "hopper-oled-" + Guid.NewGuid().ToString("N"), name + ".c");
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        File.WriteAllBytes(file, source);
+        var m = CcaTests.Card(file, oled);
+        string compile = CcaTests.Compile(m, name);
         log.WriteLine(compile);
-        Assert.True(m.Disk.Files().Any(f => f.Name == name && f.Executable), compile);
+        Assert.Contains(name + ": ", compile);
         return m;
     }
 
@@ -45,7 +47,7 @@ public class OledTests
         var oled = new Ssd1306();
         oled.Scribble();
         var m = Compile("draw", Encoding.ASCII.GetBytes(source), oled);
-        Assert.Contains("begin 1", m.Command("draw", 2_000_000_000));
+        Assert.Contains("begin 1", m.Command("/c/draw", 2_000_000_000));
         log.WriteLine(oled.Picture(0, 128, 8));
 
         Assert.True(oled.On);
@@ -66,14 +68,15 @@ public class OledTests
     public void WithoutAnOledBeginIsZero()
     {
         var m = Compile("none", Encoding.ASCII.GetBytes("void main() { printf(\"begin %d\\n\", oledBegin()); }\n"), null);
-        Assert.Contains("begin 0", m.Command("none", 2_000_000_000));
+        Assert.Contains("begin 0", m.Command("/c/none", 2_000_000_000));
     }
 
     [Fact]
     public void AProgramWithoutOledCallsHasNoDriver()
     {
         var m = Compile("hello", Sample("hello.c"), null);
-        Assert.True(m.Disk.Read("hello").Length < 100);
+        Assert.DoesNotContain("coled", System.Text.Encoding.ASCII.GetString(m.Disk.Read("c/hello.asm")));
+        Assert.True(m.Disk.Read("c/hello").Length < 200);
     }
 
     [Theory]
@@ -86,7 +89,7 @@ public class OledTests
         string name = Path.GetFileNameWithoutExtension(sample);
         var m = Compile(name, Sample(sample), oled);
         m.Mark();
-        m.Type(name + "\r");
+        m.Type("/c/" + name + "\r");
         m.Run(Second * 2);
         string first = oled.Picture(0, 128, 8);
         int frames = oled.Frames;

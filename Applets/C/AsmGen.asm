@@ -198,6 +198,14 @@ unit AsmGen
     const string tMalloc   = "CRuntime.Malloc";
     const string tFree     = "CRuntime.Free";
     const string tFOpen    = "CRuntime.FOpen";
+    const string tOBegin   = "COled.Begin";
+    const string tOClear   = "COled.Clear";
+    const string tOShow    = "COled.Show";
+    const string tOPixel   = "COled.Pixel";
+    const string tORect    = "COled.Rect";
+    const string tOChar    = "COled.Char";
+    const string tOText    = "COled.Text";
+    const string tUsesOled = "uses \"/usr/include/c/coled\"\n";
     const string tFClose   = "CRuntime.FClose";
     const string tFGetC    = "CRuntime.FGetC";
     const string tFPutC    = "CRuntime.FPutC";
@@ -834,6 +842,10 @@ unit AsmGen
                     case Builtin.Fwrite:
                     {
                         LDA #CType.Int
+                    }
+                    case Builtin.OledBegin:
+                    {
+                        LDA #CType.Char
                     }
                     case Builtin.None:
                     {
@@ -3863,6 +3875,90 @@ unit AsmGen
                 LDY #(tFWrite / 256)
                 genReadWrite();
             }
+            case Builtin.OledBegin:
+            {
+                LDA #(tOBegin % 256)
+                LDY #(tOBegin / 256)
+                callLine();
+                LDA #CType.Char
+            }
+            case Builtin.OledClear:
+            {
+                LDA #(tOClear % 256)
+                LDY #(tOClear / 256)
+                callLine();
+                LDA #CType.Void
+            }
+            case Builtin.OledShow:
+            {
+                LDA #(tOShow % 256)
+                LDY #(tOShow / 256)
+                callLine();
+                LDA #CType.Void
+            }
+            case Builtin.OledPixel:
+            {
+                oledXY();
+                LDA #CType.Char
+                argTop();           // on
+                LDA #8
+                topToM();
+                oledPullXY();
+                LDA #(tOPixel % 256)
+                LDY #(tOPixel / 256)
+                callLine();
+                LDA #CType.Void
+            }
+            case Builtin.OledRect:
+            {
+                oledXY();
+                LDA #CType.Int
+                argPush();          // w
+                LDA #CType.Int
+                argPush();          // h
+                LDA #CType.Char
+                argTop();           // on
+                LDA #8
+                topToM();
+                LDA #6
+                pullM();            // h
+                LDA #4
+                pullM();            // w
+                oledPullXY();
+                LDA #(tORect % 256)
+                LDY #(tORect / 256)
+                callLine();
+                LDA #CType.Void
+            }
+            case Builtin.OledChar:
+            {
+                oledXY();
+                LDA #CType.Char
+                argTop();           // c
+                oledPullXY();
+                LDX #Op.Lda
+                STX gOp
+                LDA #0
+                opTop();
+                LDA #(tOChar % 256)
+                LDY #(tOChar / 256)
+                callLine();
+                LDA #CType.Void
+            }
+            case Builtin.OledText:
+            {
+                oledXY();
+                LDA #CType.Ptr
+                argTop();           // s
+                LDA #(tTopToStr % 256)
+                LDY #(tTopToStr / 256)
+                AsmOut.Text();
+                oledPullXY();
+                LDA #(tOText % 256)
+                LDY #(tOText / 256)
+                callLine();
+                LDA #CType.Void
+            }
             case Builtin.Malloc:
             {
                 LDA #CType.Int
@@ -3988,6 +4084,68 @@ unit AsmGen
         AsmOut.Char();
         AsmOut.NewLine();
     }
+
+    // The OLED calls' x and y: pushed (ints)
+    oledXY()
+    {
+        LDA #CType.Int
+        argPush();
+        LDA #CType.Int
+        argPush();
+    }
+
+    // y then x from the stack into M2-M3 and M0-M1
+    oledPullXY()
+    {
+        LDA #2
+        pullM();
+        LDA #0
+        pullM();
+    }
+
+    // PLA, STA ZP.Mn, PLA, STA ZP.Mn+1 for n = A
+    pullM()
+    {
+        PHA
+        LDX #Op.Pla
+        opLine();
+        PLA
+        PHA
+        staM();
+        LDX #Op.Pla
+        opLine();
+        PLA
+        INC A
+        staM();
+    }
+
+    // LDA ZP.TOP0, STA ZP.Mn for n = A
+    topToM()
+    {
+        PHA
+        LDX #Op.Lda
+        STX gOp
+        LDA #0
+        opTop();
+        PLA
+        staM();
+    }
+
+    // STA ZP.Mn for n = A
+    staM()
+    {
+        PHA
+        LDX #Op.Sta
+        mnem();
+        LDA #(tZpM % 256)
+        LDY #(tZpM / 256)
+        AsmOut.Text();
+        PLA
+        AsmOut.Decimal();
+        AsmOut.NewLine();
+    }
+    const string tZpM      = "ZP.M";
+    const string tTopToStr = "LDA ZP.TOP0\nSTA ZP.STRL\nLDA ZP.TOP1\nSTA ZP.STRH\n";
 
     // pinMode(pin, mode) or digitalWrite(pin, value): calls A (low), Y (high) with A = pin, Y = the other
     genPin()
@@ -4818,7 +4976,16 @@ unit AsmGen
         }
         AsmOut.NewLine();
 
+        STZ oledUsed
         planFrames();
+        LDA oledUsed
+        if (NZ)
+        {
+            LDA #(tUsesOled % 256)
+            LDY #(tUsesOled / 256)
+            AsmOut.Text();
+            AsmOut.NewLine();
+        }
 
         // the functions
         STZ mainSeen
@@ -5222,6 +5389,7 @@ unit AsmGen
     const byte iKind   = 0x7F;      // indexForm's index: Src.Imm (srcValue0), Global or Local (iOffset)
     const byte iOffset = 0x7C;
     const byte shiftN  = 0x7B;      // shiftMul's n
+    const byte oledUsed = 0xBD;     // not zero if the program calls an oled function
     const byte forNodeL = 0xBE;     // the innermost for loop (for continue)
     const byte forNodeH = 0xBF;
 
@@ -5261,6 +5429,12 @@ unit AsmGen
                 child();
                 idName();
                 builtinId();
+                CMP #Builtin.OledBegin
+                if (C)
+                {
+                    CMP #Builtin.None
+                    if (NC) { STA oledUsed }
+                }
                 CMP #Builtin.None
                 if (Z)
                 {

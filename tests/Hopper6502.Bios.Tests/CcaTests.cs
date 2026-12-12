@@ -19,7 +19,10 @@ public class CcaTests
     /// A board with cca and asm in /bin, /usr/include as Install /usr leaves it (System, Interface
     /// and the C runtime, in lower case) and the C file in /c, the current folder.
     /// </summary>
-    internal static BiosMachine Card(string cFile, params (string Path, string Text)[] files)
+    internal static BiosMachine Card(string cFile, params (string Path, string Text)[] files) => Card(cFile, null, files);
+
+    /// <summary>As <see cref="Card(string, (string, string)[])"/>, with an SSD1306 on the I2C header if given.</summary>
+    internal static BiosMachine Card(string cFile, Ssd1306? oled, params (string Path, string Text)[] files)
     {
         var m = new BiosMachine(boot: false);
         m.Disk.Write("bin/cca", Builds.Applet("C/CCA.asm").Image, true);
@@ -42,6 +45,7 @@ public class CcaTests
         m.Disk.Write("c/" + Path.GetFileName(cFile).ToLowerInvariant(), File.ReadAllBytes(cFile), false);
         foreach (var (path, text) in files)
             m.Disk.Write(path, Encoding.ASCII.GetBytes(text), false);
+        if (oled != null) m.Sbc.I2c.Attach(oled);
         m.Boot();
         m.Command("cd /c");
         return m;
@@ -228,17 +232,5 @@ public class CcaTests
         log.WriteLine(text);
         Assert.Contains("Saved 11 bytes to notes\n", text);
         Assert.Equal("hello\nworld", Encoding.ASCII.GetString(m.Disk.Read("c/notes")));
-    }
-
-    [Theory]
-    [InlineData("Samples/pong.c", "pong")]       // the OLED: not yet
-    public void WhatItCannotDoYetLeavesNoFile(string source, string name)
-    {
-        var m = Card(TestPaths.Repo(Path.Combine("Applets", "C", source)));
-        string text = Run(m, "cca " + name, 8_000_000_000);
-        log.WriteLine(text);
-        Assert.Contains("Error: 0x0C", text);       // NotImplemented
-        Assert.Contains("No output: " + name + ".asm", text);
-        Assert.DoesNotContain(m.Disk.AllFiles(), f => f.Name == name + ".asm");
     }
 }
