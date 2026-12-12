@@ -292,6 +292,10 @@ unit File
     const uint otherL      = 0x0633;    // Rename: the entry being renamed; Delete: the folder
     const uint otherH      = 0x0634;
     const uint nameSize    = 0x0635;    // DirName: the buffer's size
+    // (0x0636-0x0638: CompactFlash's open transfer)
+    const uint tableL      = 0x0639;    // Load: the table sector whose half is in FileDataBuffer (0: none)
+    const uint tableH      = 0x063A;
+    const uint tableHalf   = 0x063B;    //   which half: 0 or 0x80
 
     const uint firstData   = 321;
     const uint dirSector   = 257;       // the first directory sector (0x0101)
@@ -1088,6 +1092,82 @@ unit File
         SEC
     }
 
+    // Load: sector = the next sector of its chain. The table is read a half sector at a time
+    // into FileDataBuffer (free during a Load), so SectorBuffer keeps the directory sector the
+    // program will look in next. A table sector already in SectorBuffer is used from there.
+    // Out: C clear on a disk error.
+    loadNext()
+    {
+        LDA sectorH                     // its table sector: sector / 256 + 1
+        CLC
+        ADC #1
+        STA CompactFlash.lbaL
+        LDA #0
+        ADC #0
+        STA CompactFlash.lbaH
+        LDA bufferState
+        if (NZ)                         // Clean or Dirty: SectorBuffer holds bufferTag
+        {
+            LDA CompactFlash.lbaL
+            CMP bufferTagL
+            if (Z)
+            {
+                LDA CompactFlash.lbaH
+                CMP bufferTagH
+                if (Z)
+                {
+                    nextSector();
+                    return;
+                }
+            }
+        }
+        LDA sectorL
+        AND #0x80                       // which half: entries 0-127 or 128-255
+        STA ZP.TEMP
+        LDA CompactFlash.lbaL
+        CMP tableL
+        if (Z)
+        {
+            LDA CompactFlash.lbaH
+            CMP tableH
+            if (Z)
+            {
+                LDA ZP.TEMP
+                CMP tableHalf
+                if (Z) { tableWord(); return; }
+            }
+        }
+        LDA ZP.TEMP
+        STA tableHalf
+        STZ CompactFlash.bufferL
+        LDA #(Buffers.FileDataBuffer / 256)
+        STA CompactFlash.bufferH
+        LDA ZP.TEMP
+        ROL A
+        ROL A
+        AND #1                          // 0 or 1
+        CompactFlash.ReadHalf();
+        if (NC) { return; }
+        LDA CompactFlash.lbaL
+        STA tableL
+        LDA CompactFlash.lbaH
+        STA tableH
+        tableWord();
+    }
+
+    // sector = its table entry in FileDataBuffer.
+    tableWord()
+    {
+        LDA sectorL
+        ASL A                           // (sector % 128) * 2
+        TAY
+        LDA Buffers.FileDataBuffer, Y
+        STA sectorL
+        LDA Buffers.FileDataBuffer + 1, Y
+        STA sectorH
+        SEC
+    }
+
     // STR = path, IDX = where to load, ACC = the most bytes that may be loaded,
     // A = DirWalkAction. Loads the whole file straight from the card.
     // Out: C set and ACC = bytes loaded; C clear with FileNotFound, OutOfMemory (the file is
@@ -1096,6 +1176,8 @@ unit File
     {
         STA type
         STZ mode
+        STZ tableL                      // FileDataBuffer holds no table half yet
+        STZ tableH
         open();
         if (NC) { return; }
         LDA length2
@@ -1179,7 +1261,7 @@ unit File
             LDA length0
             ORA length1
             if (Z) { break; }
-            nextSector();
+            loadNext();
             if (NC) { return; }
         }
         SEC
