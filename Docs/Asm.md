@@ -1,0 +1,65 @@
+# asm: Hopper Assembly on the board
+
+`asm` (in `/bin`, source `Applets/Asm/`) assembles a Hopper Assembly BIOS applet on the v2 board,
+from source files on the card:
+
+```
+/ $ asm /h/Benchmarks/Sieve.asm
+/h/Benchmarks/Sieve: 436 bytes
+/ $ /h/Benchmarks/Sieve
+10 iterations
+...
+```
+
+| Command | Does |
+|---|---|
+| `asm source` | Assembles `source` (`.asm` may be left off) and writes the program beside it, named without `.asm` |
+| `asm source program` | Writes the program as `program` |
+
+The program is exactly what the IDE's assembler makes **without its optimiser**
+(`AssemblerOptions.Optimise = false`, [Assembler.md](Assembler.md#optimiser)), byte for byte:
+every method that is used, in the order it is first used from `Hopper()`, each with its own `RTS`,
+then the strings and arrays. It is a little larger and slower than the IDE's optimised build
+(Sieve: 436 bytes against 387).
+
+## The language it takes
+
+The language of [Assembler.md](Assembler.md), as a BIOS applet (`HOPPER_BIOS_APPLET`, which
+`System/Definitions` defines), for the 65C02S:
+
+- `program`, `unit`, `uses "path"` (relative to the file, `.asm` added), `friend`;
+- `const` of every type, `string` (with `+`), arrays (`byte[]`, `uint[]` ...; strings inside give
+  their characters), `enum` and `flags`;
+- methods, calls, `inline` methods (`noopt` is accepted; there is no optimiser);
+- `if` / `else if` / `else` on a flag or `BBSn`/`BBRn, zp`; `loop`, `break`, `continue`, `return`;
+  `switch` on A, X or Y (compares and branches); labels, `Bxx label`, `BRA label`, `JMP label`;
+- every 65C02S instruction and addressing mode, `Bxx +n`/`-n`;
+- constant expressions: `+ - * / % << >> & | ^ && || == != < > <= >=`, unary `- ~ ! +`, parentheses;
+- `#define`, `#undef`, `#ifdef`, `#ifndef`, `#if` (`defined()`, `!`, `&&`, `||`), `#else`,
+  `#endif`, `#error`. The board's symbols are defined as the IDE defines them for v2 at 14 MHz
+  (`CPU_14MHZ`, `W65C22_VIA`, `UART_16C550`); `RELEASE` drops `BIT ZP.EmulatorPCL`.
+
+## Files on the card
+
+A card name has at most 15 characters. For `uses "../../Interface/BIOSInterface"` asm tries, in
+turn, `BIOSInterface.asm`, `BIOSInterface`, then both with the last part in lower case
+(`uses "Buffer"` finds `buffer.asm`). Paths may hold `.` and `..`.
+
+## Open issues
+
+- Not taken: switches the IDE would make a jump table (more than 8 cases on X or Y that each
+  call a method, a default that does, nothing after; asm says so), label tables (an enum-typed
+  array without `= { }`), `bank` units, `reserve` (read and ignored), ROM programs (only applets),
+  `IRQ()`/`NMI()`.
+- Not checked: private names used from another unit, names that mean different things in
+  different units (the current unit's, else the first declared, is taken), instructions the CPU
+  define does not have, immediate values over a byte.
+- Memory: the source's tokens, names and declarations share about 40K. A program the size of the
+  benchmarks with the System units it uses (12 files) needs about 17K; CC or EDIT do not fit.
+- At most 32 files, 255 labels and 255 branches in a method, 128 methods and 128 strings or arrays.
+- The System units must be on the card where the program's `uses` paths lead.
+
+`tests/Hopper6502.Bios.Tests/AsmTests.cs` runs asm on the emulated board for small programs (every
+statement, data, inline methods, long branches, switches, labels), the five benchmarks and the
+`/bin` commands, and compares each program with the IDE's build without the optimiser.
+Sieve takes 1.4 s on the board at 14 MHz.

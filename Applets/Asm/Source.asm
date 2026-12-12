@@ -1,0 +1,1441 @@
+unit Source
+{
+    friend Asm, AZ, Names, Store, OpTable, Source, Decls, Expr, Gen;
+
+    // Reads the program and every unit it uses into the token store, a line at a time, doing
+    // conditional assembly (#define, #undef, #ifdef, #ifndef, #if, #else, #endif, #error) as
+    // the IDE's Preprocessor does. A unit is read at its 'uses' line (one file can be open at a
+    // time: the including file is closed, the unit read, then the file opened again and read
+    // up to where it was), so a #define before the 'uses' is seen inside the unit.
+
+    const string msgNotFound = "file not found: ";
+    const string msgTooMany  = "too many files\n";
+    const string msgEndif    = "#endif expected\n";
+    const string msgBadIf    = "bad #if\n";
+    const string asmExt      = ".asm";
+
+    // Reads the program: AZ.argPath = its path (relative to the current folder or from /).
+    // Out: C set when every file is in the token store.
+    ReadProgram()
+    {
+        STZ AZ.nFiles
+        STZ AZ.inComment
+        STZ AZ.condSP
+        LDA #1
+        STA AZ.active
+        // pathBuf = the full path: the current folder, '/', the argument (unless it starts with '/')
+        STZ AZ.t0                            // length so far
+        LDA [AZ.argPath]
+        CMP #'/'
+        if (NZ)
+        {
+            LDA #(AZ.pathBuf % 256)
+            STA ZP.IDXL
+            LDA #(AZ.pathBuf / 256)
+            STA ZP.IDXH
+            LDA #120
+            File.DirName();
+            LDX #0
+            loop
+            {
+                LDA AZ.pathBuf, X
+                if (Z) { break; }
+                INX
+            }
+            LDA #'/'
+            STA AZ.pathBuf, X
+            INX
+            STX AZ.t0
+        }
+        LDX AZ.t0
+        LDY #0
+        loop
+        {
+            LDA [AZ.argPath], Y
+            STA AZ.pathBuf, X
+            if (Z) { break; }
+            INX
+            INY
+            CPX #126
+            if (Z) { LDA #0 STA AZ.pathBuf, X break; }
+        }
+        addExtension();
+        normalise();
+        processFile();
+        LDA # Store.Tk.Eof
+        Store.Put();
+        SEC
+    }
+
+    // pathBuf ends in ".asm" (any case), or gets it.
+    addExtension()
+    {
+        LDX #0
+        loop
+        {
+            LDA AZ.pathBuf, X
+            if (Z) { break; }
+            INX
+        }
+        CPX #4
+        if (C)
+        {
+            LDA AZ.pathBuf-4, X
+            CMP #'.'
+            if (Z)
+            {
+                LDA AZ.pathBuf-3, X
+                ORA #0x20
+                CMP #'a'
+                if (Z)
+                {
+                    LDA AZ.pathBuf-2, X
+                    ORA #0x20
+                    CMP #'s'
+                    if (Z)
+                    {
+                        LDA AZ.pathBuf-1, X
+                        ORA #0x20
+                        CMP #'m'
+                        if (Z) { return; }
+                    }
+                }
+            }
+        }
+        LDY #0
+        loop
+        {
+            LDA asmExt, Y
+            STA AZ.pathBuf, X
+            if (Z) { break; }
+            INX
+            INY
+        }
+    }
+
+    // pathBuf (from '/') without "." and ".." parts or doubled '/'.
+    normalise()
+    {
+        LDX #0                               // read
+        LDY #0                               // write
+        loop
+        {
+            LDA AZ.pathBuf, X
+            if (Z) { break; }
+            CMP #'/'
+            if (NZ)
+            {
+                STA AZ.pathBuf, Y
+                INX
+                INY
+                continue;
+            }
+            // a '/': look at the part after it
+            LDA AZ.pathBuf+1, X
+            CMP #'/'
+            if (Z) { INX continue; }          // "//"
+            CMP #'.'
+            if (Z)
+            {
+                LDA AZ.pathBuf+2, X
+                if (Z) { INX INX continue; }  // "/." at the end
+                CMP #'/'
+                if (Z) { INX INX continue; }  // "/./"
+                CMP #'.'
+                if (Z)
+                {
+                    LDA AZ.pathBuf+3, X
+                    if (Z) { up(); INX INX INX continue; }
+                    CMP #'/'
+                    if (Z) { up(); INX INX INX continue; }
+                }
+            }
+            LDA #'/'
+            STA AZ.pathBuf, Y
+            INX
+            INY
+        }
+        CPY #0
+        if (Z) { LDA #'/' STA AZ.pathBuf INY }
+        LDA #0
+        STA AZ.pathBuf, Y
+    }
+
+    // ".." while normalising: Y back to the '/' before the last part written
+    up()
+    {
+        loop
+        {
+            CPY #0
+            if (Z) { return; }
+            DEY
+            LDA AZ.pathBuf, Y
+            CMP #'/'
+            if (Z) { return; }
+        }
+    }
+
+    // Reads the file whose full path is in pathBuf (once: a file read before is skipped),
+    // with every unit it uses, into the token store as File i ... Eof.
+    processFile()
+    {
+        // its name entry: interned path
+        LDX #0
+        loop
+        {
+            LDA AZ.pathBuf, X
+            if (Z) { break; }
+            INX
+        }
+        STX AZ.len
+        LDA #(AZ.pathBuf % 256)
+        STA AZ.qL
+        LDA #(AZ.pathBuf / 256)
+        STA AZ.qH
+        Names.Intern();
+        LDY # Names.oFlags
+        LDA [AZ.name], Y
+        AND #0x02
+        if (NZ) { return; }                  // read already
+        LDA [AZ.name], Y
+        ORA #0x02
+        STA [AZ.name], Y
+        LDX AZ.nFiles
+        CPX #32
+        if (Z)
+        {
+            LDA #(msgTooMany % 256)
+            STA ZP.STRL
+            LDA #(msgTooMany / 256)
+            STA ZP.STRH
+            Asm.Fail();
+        }
+        LDA AZ.nameL
+        STA AZ.fileLo, X
+        LDA AZ.nameH
+        STA AZ.fileHi, X
+        INC AZ.nFiles
+        STX AZ.file
+        openAny();
+        STZ ZP.LastError                     // a name tried before the one found sets it
+        if (NC)
+        {
+            {
+                LDA #(msgNotFound % 256)
+                STA ZP.STRL
+                LDA #(msgNotFound / 256)
+                STA ZP.STRH
+                Print.String();
+                LDA #(AZ.pathBuf % 256)
+                STA ZP.STRL
+                LDA #(AZ.pathBuf / 256)
+                STA ZP.STRH
+                Print.String();
+                Print.NewLine();
+                Asm.Stop();
+            }
+        }
+        STZ AZ.lineH
+        LDA #1
+        STA AZ.lineL
+        STZ AZ.pendNL
+        LDA # Store.Tk.File
+        Store.Put();
+        LDA AZ.file
+        Store.Put();
+        LDA AZ.condSP
+        PHA                                  // its #if levels must all be closed at its end
+        loop
+        {
+            readLine();
+            if (NC) { break; }
+            processLine();
+            // the end of the line
+            INC AZ.pendNL
+            INC AZ.lineL
+            if (Z) { INC AZ.lineH }
+        }
+        PLA
+        CMP AZ.condSP
+        if (NZ)
+        {
+            LDA #(msgEndif % 256)
+            STA ZP.STRL
+            LDA #(msgEndif / 256)
+            STA ZP.STRH
+            Asm.Fail();
+        }
+        LDA # Store.Tk.Eof
+        Store.Put();
+    }
+
+    // pathBuf's last part in lower case
+    lowerLast()
+    {
+        LDX #0
+        loop
+        {
+            LDA AZ.pathBuf, X
+            if (Z) { break; }
+            INX
+        }
+        loop
+        {
+            DEX
+            if (MI) { return; }
+            LDA AZ.pathBuf, X
+            CMP #'/'
+            if (Z) { return; }
+            CMP #'A'
+            if (C)
+            {
+                CMP #('Z' + 1)
+                if (NC)
+                {
+                    ORA #0x20
+                    STA AZ.pathBuf, X
+                }
+            }
+        }
+    }
+
+    // Opens the file named in pathBuf, which ends in ".asm": as it is, then without ".asm" (a
+    // card name has at most 15 characters: "BIOSInterface" for BIOSInterface.asm), then with
+    // its last part in lower case (sources write "Buffer" for buffer.asm), then both.
+    // Out: C set if one is there.
+    openAny()
+    {
+        open();
+        if (C) { return; }
+        stripExtension();
+        open();
+        if (C) { return; }
+        addExtension();
+        lowerLast();
+        open();
+        if (C) { return; }
+        stripExtension();
+        open();
+    }
+
+    // pathBuf without its last 4 characters (".asm")
+    stripExtension()
+    {
+        LDX #0
+        loop
+        {
+            LDA AZ.pathBuf, X
+            if (Z) { break; }
+            INX
+        }
+        CPX #5
+        if (NC) { return; }
+        LDA #0
+        STA AZ.pathBuf-4, X
+    }
+
+    // Opens pathBuf for reading. Out: C set if it is there.
+    open()
+    {
+        LDA #(AZ.pathBuf % 256)
+        STA ZP.STRL
+        LDA #(AZ.pathBuf / 256)
+        STA ZP.STRH
+        LDA # File.FileType.Any
+        File.StartLoad();
+        STZ AZ.rdLeftL
+        STZ AZ.rdLeftH
+        STZ AZ.rdOffL
+        STZ AZ.rdOffH
+    }
+
+    // Out: C set and A = the next byte of the file; C clear at its end.
+    readByte()
+    {
+        LDA AZ.rdLeftL
+        ORA AZ.rdLeftH
+        if (Z)
+        {
+            File.NextStream();
+            if (NC) { return; }
+            LDA File.TransferLengthL
+            STA AZ.rdLeftL
+            LDA File.TransferLengthH
+            STA AZ.rdLeftH
+            STZ AZ.rdPos
+            ORA AZ.rdLeftL
+            if (Z) { CLC return; }
+        }
+        LDX AZ.rdPos
+        LDA File.FileDataBuffer, X
+        INC AZ.rdPos
+        PHA
+        LDA AZ.rdLeftL
+        if (Z) { DEC AZ.rdLeftH }
+        DEC AZ.rdLeftL
+        INC AZ.rdOffL
+        if (Z) { INC AZ.rdOffH }
+        PLA
+        SEC
+    }
+
+    // Reads a line into lineBuf (no CR or LF). Out: C clear at the end of the file.
+    readLine()
+    {
+        STZ AZ.lineLen
+        loop
+        {
+            readByte();
+            if (NC)
+            {
+                LDA AZ.lineLen
+                if (NZ) { SEC }
+                return;
+            }
+            CMP #0x0A
+            if (Z) { SEC return; }
+            CMP #0x0D
+            if (Z) { continue; }
+            LDX AZ.lineLen
+            CPX #255
+            if (Z) { continue; }             // too long: the rest is dropped
+            STA AZ.lineBuf, X
+            INC AZ.lineLen
+        }
+    }
+
+    // ---- one line ----
+
+    processLine()
+    {
+        LDX AZ.lineLen
+        LDA #0
+        STA AZ.lineBuf, X                    // a 0 after the line ends every scan
+        LDA AZ.inComment
+        if (Z)
+        {
+            STZ AZ.linePos
+            skipSpaces();
+            LDX AZ.linePos
+            LDA AZ.lineBuf, X
+            CMP #'#'
+            if (Z)
+            {
+                directive();
+                if (C)
+                {
+                    commentScan();
+                    return;
+                }
+            }
+        }
+        LDA AZ.active
+        if (Z)
+        {
+            commentScan();
+            return;
+        }
+        LDA AZ.inComment
+        if (Z)
+        {
+            STZ AZ.linePos
+            usesLine();
+            if (C) { return; }
+        }
+        STZ AZ.linePos
+        tokenise();
+    }
+
+    skipSpaces()
+    {
+        loop
+        {
+            LDX AZ.linePos
+            LDA AZ.lineBuf, X
+            if (Z) { return; }
+            CMP #0x21
+            if (C) { return; }
+            INC AZ.linePos
+        }
+    }
+
+    // AZ.inComment after the line, for a line that is not tokenised
+    commentScan()
+    {
+        LDX #0
+        STZ AZ.t1                            // in a string
+        loop
+        {
+            LDA AZ.lineBuf, X
+            if (Z) { return; }
+            LDY AZ.inComment
+            if (NZ)
+            {
+                CMP #'*'
+                if (Z)
+                {
+                    LDA AZ.lineBuf+1, X
+                    CMP #'/'
+                    if (Z) { STZ AZ.inComment INX }
+                }
+                INX
+                continue;
+            }
+            CMP #'"'
+            if (Z)
+            {
+                LDA AZ.t1
+                EOR #1
+                STA AZ.t1
+                INX
+                continue;
+            }
+            LDY AZ.t1
+            if (Z)
+            {
+                CMP #'/'
+                if (Z)
+                {
+                    LDA AZ.lineBuf+1, X
+                    CMP #'/'
+                    if (Z) { return; }
+                    CMP #'*'
+                    if (Z) { LDA #1 STA AZ.inComment INX }
+                }
+            }
+            INX
+        }
+    }
+
+    // Reads a word (letters, digits, '_') at linePos into a name entry. Out: C set and
+    // AZ.name, or C clear if there is no word there.
+    word()
+    {
+        skipSpaces();
+        LDX AZ.linePos
+        STX AZ.t0
+        loop
+        {
+            LDA AZ.lineBuf, X
+            isWordChar();
+            if (NC) { break; }
+            INX
+        }
+        STX AZ.linePos
+        TXA
+        SEC
+        SBC AZ.t0
+        if (Z) { CLC return; }
+        STA AZ.len
+        CLC
+        LDA AZ.t0
+        ADC #(AZ.lineBuf % 256)
+        STA AZ.qL
+        LDA #(AZ.lineBuf / 256)
+        ADC #0
+        STA AZ.qH
+        Names.Intern();
+        SEC
+    }
+
+    // A = a character. Out: C set for a letter, digit or '_'.
+    isWordChar()
+    {
+        CMP #'_'
+        if (Z) { SEC return; }
+        isLetter();
+        if (C) { return; }
+        CMP #'0'
+        if (NC) { return; }
+        CMP #('9' + 1)
+        if (C) { CLC return; }
+        SEC
+    }
+
+    // A = a character. Out: C set for a letter.
+    isLetter()
+    {
+        CMP #'A'
+        if (NC) { return; }
+        CMP #('Z' + 1)
+        if (NC) { SEC return; }
+        CMP #'a'
+        if (NC) { return; }
+        CMP #('z' + 1)
+        if (NC) { SEC return; }
+        CLC
+    }
+
+    // A directive at linePos ('#'). Out: C set if the line was one (nothing more to do with it).
+    directive()
+    {
+        INC AZ.linePos
+        word();
+        if (NC) { CLC return; }
+        LDA # Names.Kw.Define
+        Names.Is();
+        if (Z)
+        {
+            LDA AZ.active
+            if (NZ)
+            {
+                word();
+                if (C)
+                {
+                    LDY # Names.oFlags
+                    LDA [AZ.name], Y
+                    ORA #1
+                    STA [AZ.name], Y
+                }
+            }
+            SEC
+            return;
+        }
+        LDA # Names.Kw.Undef
+        Names.Is();
+        if (Z)
+        {
+            LDA AZ.active
+            if (NZ)
+            {
+                word();
+                if (C)
+                {
+                    LDY # Names.oFlags
+                    LDA [AZ.name], Y
+                    AND #0xFE
+                    STA [AZ.name], Y
+                }
+            }
+            SEC
+            return;
+        }
+        LDA # Names.Kw.Ifdef
+        Names.Is();
+        if (Z)
+        {
+            defined();
+            pushIf();
+            SEC
+            return;
+        }
+        LDA # Names.Kw.Ifndef
+        Names.Is();
+        if (Z)
+        {
+            defined();
+            EOR #1
+            pushIf();
+            SEC
+            return;
+        }
+        LDA # Names.Kw.If
+        Names.Is();
+        if (Z)
+        {
+            orExpr();
+            pushIf();
+            SEC
+            return;
+        }
+        LDA # Names.Kw.Else
+        Names.Is();
+        if (Z)
+        {
+            LDX AZ.condSP
+            if (Z) { SEC return; }
+            LDA AZ.condStack-1, X
+            // active = parent && !taken; taken = true
+            STA AZ.t0
+            LDA #0
+            STA AZ.active
+            LDA AZ.t0
+            AND #0x04
+            if (NZ)
+            {
+                LDA AZ.t0
+                AND #0x02
+                if (Z) { LDA #1 STA AZ.active }
+            }
+            LDA AZ.t0
+            AND #0x04
+            ORA #0x02
+            ORA AZ.active
+            STA AZ.condStack-1, X
+            SEC
+            return;
+        }
+        LDA # Names.Kw.Endif
+        Names.Is();
+        if (Z)
+        {
+            LDX AZ.condSP
+            if (Z) { SEC return; }
+            DEC AZ.condSP
+            LDA AZ.condStack-1, X
+            AND #0x04
+            if (NZ) { LDA #1 }
+            STA AZ.active
+            SEC
+            return;
+        }
+        LDA # Names.Kw.Error
+        Names.Is();
+        if (Z)
+        {
+            LDA AZ.active
+            if (NZ)
+            {
+                // the message, without its quotes
+                skipSpaces();
+                LDX AZ.linePos
+                LDA AZ.lineBuf, X
+                CMP #'"'
+                if (Z) { INX }
+                loop
+                {
+                    LDA AZ.lineBuf, X
+                    if (Z) { break; }
+                    CMP #'"'
+                    if (Z) { break; }
+                    PHX
+                    Print.Char();
+                    PLX
+                    INX
+                }
+                Print.NewLine();
+                Asm.Stop();
+            }
+            SEC
+            return;
+        }
+        SEC                                  // another directive: the line is dropped
+    }
+
+    // A = the condition (0 or 1): opens an #if level.
+    pushIf()
+    {
+        STA AZ.t0                            // taken = the condition
+        AND AZ.active                        // active = parent && condition
+        STA AZ.t1
+        LDA AZ.active
+        if (NZ) { LDA #0x04 }
+        ORA AZ.t1
+        LDX AZ.t0
+        if (NZ) { ORA #0x02 }
+        LDX AZ.condSP
+        STA AZ.condStack, X
+        INC AZ.condSP
+        LDA AZ.t1
+        STA AZ.active
+    }
+
+    // The word at linePos: Out: A = 1 if it is #define'd, else 0.
+    defined()
+    {
+        word();
+        if (NC) { LDA #0 return; }
+        LDY # Names.oFlags
+        LDA [AZ.name], Y
+        AND #1
+    }
+
+    // ---- #if expressions: Out: A = 0 or 1 ----
+
+    orExpr()
+    {
+        andExpr();
+        loop
+        {
+            PHA
+            skipSpaces();
+            LDX AZ.linePos
+            LDA AZ.lineBuf, X
+            CMP #'|'
+            if (NZ) { PLA return; }
+            LDA AZ.lineBuf+1, X
+            CMP #'|'
+            if (NZ) { PLA return; }
+            INC AZ.linePos
+            INC AZ.linePos
+            andExpr();
+            STA AZ.t2
+            PLA
+            ORA AZ.t2
+        }
+    }
+
+    andExpr()
+    {
+        unaryExpr();
+        loop
+        {
+            PHA
+            skipSpaces();
+            LDX AZ.linePos
+            LDA AZ.lineBuf, X
+            CMP #'&'
+            if (NZ) { PLA return; }
+            LDA AZ.lineBuf+1, X
+            CMP #'&'
+            if (NZ) { PLA return; }
+            INC AZ.linePos
+            INC AZ.linePos
+            unaryExpr();
+            STA AZ.t2
+            PLA
+            AND AZ.t2
+        }
+    }
+
+    unaryExpr()
+    {
+        skipSpaces();
+        LDX AZ.linePos
+        LDA AZ.lineBuf, X
+        CMP #'!'
+        if (Z)
+        {
+            INC AZ.linePos
+            unaryExpr();
+            EOR #1
+            return;
+        }
+        CMP #'('
+        if (Z)
+        {
+            INC AZ.linePos
+            orExpr();
+            PHA
+            skipSpaces();
+            LDX AZ.linePos
+            LDA AZ.lineBuf, X
+            CMP #')'
+            if (NZ) { badIf(); }
+            INC AZ.linePos
+            PLA
+            return;
+        }
+        word();
+        if (NC) { badIf(); }
+        LDA # Names.Kw.Defined
+        Names.Is();
+        if (Z)
+        {
+            skipSpaces();
+            LDX AZ.linePos
+            LDA AZ.lineBuf, X
+            CMP #'('
+            if (NZ) { badIf(); }
+            INC AZ.linePos
+            defined();
+            PHA
+            skipSpaces();
+            LDX AZ.linePos
+            LDA AZ.lineBuf, X
+            CMP #')'
+            if (NZ) { badIf(); }
+            INC AZ.linePos
+            PLA
+            return;
+        }
+        LDA # Names.Kw.True
+        Names.Is();
+        if (Z) { LDA #1 return; }
+        LDA # Names.Kw.False
+        Names.Is();
+        if (Z) { LDA #0 return; }
+        LDY # Names.oFlags
+        LDA [AZ.name], Y
+        AND #1
+    }
+
+    badIf()
+    {
+        LDA #(msgBadIf % 256)
+        STA ZP.STRL
+        LDA #(msgBadIf / 256)
+        STA ZP.STRH
+        Asm.Fail();
+    }
+
+    // 'uses "path"' at the start of the line: reads that unit now. Out: C set if it was one.
+    usesLine()
+    {
+        word();
+        if (NC) { CLC return; }
+        LDA # Names.Kw.Uses
+        Names.Is();
+        if (NZ) { CLC return; }
+        skipSpaces();
+        LDX AZ.linePos
+        LDA AZ.lineBuf, X
+        CMP #'"'
+        if (NZ) { CLC return; }
+        INX
+        STX AZ.t3                            // where the path starts in lineBuf
+        // pathBuf = this file's folder, then the path
+        LDX AZ.file
+        LDA AZ.fileLo, X
+        STA AZ.pL
+        LDA AZ.fileHi, X
+        STA AZ.pH
+        LDY # Names.oLen
+        LDA [AZ.p], Y
+        STA AZ.t0
+        LDX #0
+        LDY # Names.oChars
+        loop
+        {
+            LDA AZ.t0
+            if (Z) { break; }
+            LDA [AZ.p], Y
+            STA AZ.pathBuf, X
+            INX
+            INY
+            DEC AZ.t0
+        }
+        // back to the last '/'
+        loop
+        {
+            DEX
+            LDA AZ.pathBuf, X
+            CMP #'/'
+            if (Z) { break; }
+        }
+        INX
+        LDY AZ.t3
+        loop
+        {
+            LDA AZ.lineBuf, Y
+            if (Z) { break; }
+            CMP #'"'
+            if (Z) { break; }
+            CMP #'\\'
+            if (Z) { LDA #'/' }
+            STA AZ.pathBuf, X
+            INX
+            INY
+            CPX #124
+            if (Z) { break; }
+        }
+        LDA #0
+        STA AZ.pathBuf, X
+        addExtension();
+        normalise();
+        // this file's state, kept while the unit is read
+        LDA AZ.file
+        PHA
+        LDA AZ.lineL
+        PHA
+        LDA AZ.lineH
+        PHA
+        LDA AZ.rdOffL
+        PHA
+        LDA AZ.rdOffH
+        PHA
+        LDA AZ.inComment
+        PHA
+        STZ AZ.inComment
+        processFile();
+        PLA
+        STA AZ.inComment
+        PLA
+        STA AZ.t1                            // where it was: rdOff
+        PLA
+        STA AZ.t0
+        PLA
+        STA AZ.lineH
+        PLA
+        STA AZ.lineL
+        PLA
+        STA AZ.file
+        // back in this file: Resume file line
+        STZ AZ.pendNL
+        LDA # Store.Tk.Resume
+        Store.Put();
+        LDA AZ.file
+        Store.Put();
+        LDA AZ.lineL
+        Store.Put();
+        LDA AZ.lineH
+        Store.Put();
+        // open it again and read up to where it was
+        LDX AZ.file
+        LDA AZ.fileLo, X
+        STA AZ.pL
+        LDA AZ.fileHi, X
+        STA AZ.pH
+        LDY # Names.oLen
+        LDA [AZ.p], Y
+        STA AZ.t2
+        LDX #0
+        LDY # Names.oChars
+        loop
+        {
+            LDA AZ.t2
+            if (Z) { break; }
+            LDA [AZ.p], Y
+            STA AZ.pathBuf, X
+            INX
+            INY
+            DEC AZ.t2
+        }
+        LDA #0
+        STA AZ.pathBuf, X
+        openAny();
+        STZ ZP.LastError
+        loop
+        {
+            LDA AZ.rdOffL
+            CMP AZ.t0
+            if (Z)
+            {
+                LDA AZ.rdOffH
+                CMP AZ.t1
+                if (Z) { break; }
+            }
+            readByte();
+            if (NC) { break; }
+        }
+        SEC
+    }
+
+    // ---- tokens ----
+
+    // Writes the lines counted since the last token.
+    flushLines()
+    {
+        LDA AZ.pendNL
+        if (Z) { return; }
+        CMP #1
+        if (Z)
+        {
+            LDA # Store.Tk.NL
+            Store.Put();
+            STZ AZ.pendNL
+            return;
+        }
+        LDA # Store.Tk.NLs
+        Store.Put();
+        LDA AZ.pendNL
+        Store.Put();
+        STZ AZ.pendNL
+    }
+
+    // Tokenises lineBuf from linePos.
+    tokenise()
+    {
+        loop
+        {
+            LDX AZ.linePos
+            LDA AZ.lineBuf, X
+            if (Z) { return; }
+            LDY AZ.inComment
+            if (NZ)
+            {
+                CMP #'*'
+                if (Z)
+                {
+                    LDA AZ.lineBuf+1, X
+                    CMP #'/'
+                    if (Z) { STZ AZ.inComment INC AZ.linePos }
+                }
+                INC AZ.linePos
+                continue;
+            }
+            CMP #0x21
+            if (NC) { INC AZ.linePos continue; }
+            CMP #'/'
+            if (Z)
+            {
+                LDA AZ.lineBuf+1, X
+                CMP #'/'
+                if (Z) { return; }
+                CMP #'*'
+                if (Z)
+                {
+                    LDA #1
+                    STA AZ.inComment
+                    INC AZ.linePos
+                    INC AZ.linePos
+                    continue;
+                }
+                LDA #'/'
+            }
+            PHA
+            flushLines();
+            PLA
+            CMP #'_'
+            if (Z) { identifier(); continue; }
+            isLetter();
+            if (C) { identifier(); continue; }
+            CMP #'0'
+            if (C)
+            {
+                CMP #('9' + 1)
+                if (NC) { number(); continue; }
+            }
+            CMP #0x27                         // '
+            if (Z) { character(); continue; }
+            CMP #'"'
+            if (Z) { stringToken(); continue; }
+            symbol();
+        }
+    }
+
+    // A dotted name: Id n parts
+    identifier()
+    {
+        // remember where its count goes
+        LDA # Store.Tk.Id
+        Store.Put();
+        LDA AZ.tokWL
+        STA AZ.sL
+        LDA AZ.tokWH
+        STA AZ.sH
+        LDA #0
+        Store.Put();                         // the count, filled in below
+        loop
+        {
+            word();                          // one part
+            Store.PutName();
+            LDA [AZ.s]
+            INC A
+            STA [AZ.s]
+            LDX AZ.linePos
+            LDA AZ.lineBuf, X
+            CMP #'.'
+            if (NZ) { return; }
+            LDA AZ.lineBuf+1, X
+            CMP #'_'
+            if (NZ)
+            {
+                isLetter();
+                if (NC) { return; }
+            }
+            INC AZ.linePos                   // past the '.'
+        }
+    }
+
+    // A number: decimal, 0x hex or 0b binary, '_' allowed.
+    number()
+    {
+        STZ AZ.val0
+        STZ AZ.val1
+        STZ AZ.val2
+        STZ AZ.val3
+        LDA #10
+        STA AZ.t1                            // base
+        LDX AZ.linePos
+        LDA AZ.lineBuf, X
+        CMP #'0'
+        if (Z)
+        {
+            LDA AZ.lineBuf+1, X
+            ORA #0x20
+            CMP #'x'
+            if (Z) { LDA #16 STA AZ.t1 INX INX }
+            else
+            {
+                CMP #'b'
+                if (Z) { LDA #2 STA AZ.t1 INX INX }
+            }
+        }
+        loop
+        {
+            LDA AZ.lineBuf, X
+            CMP #'_'
+            if (Z) { INX continue; }
+            digitValue();                    // A = 0-35, C clear if not a digit or letter
+            if (NC) { break; }
+            CMP AZ.t1
+            if (C) { break; }                // not a digit of this base
+            PHX
+            PHA
+            timesBase();
+            PLA
+            CLC
+            ADC AZ.val0
+            STA AZ.val0
+            if (C)
+            {
+                INC AZ.val1
+                if (Z)
+                {
+                    INC AZ.val2
+                    if (Z) { INC AZ.val3 }
+                }
+            }
+            PLX
+            INX
+        }
+        // anything else that would continue the word is skipped
+        loop
+        {
+            LDA AZ.lineBuf, X
+            isWordChar();
+            if (NC) { break; }
+            INX
+        }
+        STX AZ.linePos
+        putValue();
+    }
+
+    // Writes AZ.val as Byte or Num.
+    putValue()
+    {
+        LDA AZ.val1
+        ORA AZ.val2
+        ORA AZ.val3
+        if (Z)
+        {
+            LDA # Store.Tk.Byte
+            Store.Put();
+            LDA AZ.val0
+            Store.Put();
+            return;
+        }
+        LDA # Store.Tk.Num
+        Store.Put();
+        LDA AZ.val0
+        Store.Put();
+        LDA AZ.val1
+        Store.Put();
+        LDA AZ.val2
+        Store.Put();
+        LDA AZ.val3
+        Store.Put();
+    }
+
+    // A = a character. Out: C set and A = its value as a digit (0-9, a-z/A-Z = 10-35).
+    digitValue()
+    {
+        CMP #'0'
+        if (NC) { return; }
+        CMP #('9' + 1)
+        if (NC) { SEC SBC #'0' SEC return; }
+        ORA #0x20
+        CMP #'a'
+        if (NC) { CLC return; }
+        CMP #('z' + 1)
+        if (C) { CLC return; }
+        SEC
+        SBC #('a' - 10)
+        SEC
+    }
+
+    // AZ.val *= AZ.t1 (2, 10 or 16)
+    timesBase()
+    {
+        LDA AZ.t1
+        CMP #2
+        if (Z) { shiftVal(); return; }
+        CMP #16
+        if (Z) { shiftVal(); shiftVal(); shiftVal(); shiftVal(); return; }
+        // x10 = x8 + x2
+        shiftVal();
+        LDA AZ.val0
+        PHA
+        LDA AZ.val1
+        PHA
+        LDA AZ.val2
+        PHA
+        LDA AZ.val3
+        PHA
+        shiftVal();
+        shiftVal();
+        PLA
+        STA AZ.t3
+        PLA
+        STA AZ.t2
+        PLA
+        TAY
+        PLA
+        CLC
+        ADC AZ.val0
+        STA AZ.val0
+        TYA
+        ADC AZ.val1
+        STA AZ.val1
+        LDA AZ.t2
+        ADC AZ.val2
+        STA AZ.val2
+        LDA AZ.t3
+        ADC AZ.val3
+        STA AZ.val3
+    }
+
+    shiftVal()
+    {
+        ASL AZ.val0
+        ROL AZ.val1
+        ROL AZ.val2
+        ROL AZ.val3
+    }
+
+    // 'c' or '\n' ...
+    character()
+    {
+        INC AZ.linePos
+        LDX AZ.linePos
+        LDA AZ.lineBuf, X
+        CMP #'\\'
+        if (Z) { escape(); }
+        else { INC AZ.linePos }
+        STA AZ.val0
+        LDX AZ.linePos
+        LDA AZ.lineBuf, X
+        CMP #0x27
+        if (Z) { INC AZ.linePos }
+        LDA # Store.Tk.Byte
+        Store.Put();
+        LDA AZ.val0
+        Store.Put();
+    }
+
+    // At a backslash in lineBuf (linePos): Out: A = the character it stands for, linePos after it.
+    escape()
+    {
+        LDX AZ.linePos
+        LDA AZ.lineBuf+1, X
+        INX
+        INX
+        STX AZ.linePos
+        CMP #'n'
+        if (Z) { LDA #0x0A return; }
+        CMP #'r'
+        if (Z) { LDA #0x0D return; }
+        CMP #'t'
+        if (Z) { LDA #0x09 return; }
+        CMP #'0'
+        if (Z) { LDA #0 return; }
+        CMP #'e'
+        if (Z) { LDA #0x1B return; }
+        CMP #'x'
+        if (NZ) { return; }
+        // \x: one or two hex digits
+        LDA AZ.lineBuf, X
+        hexDigit();
+        if (NC) { LDA #'x' return; }
+        STA AZ.t2
+        INC AZ.linePos
+        LDX AZ.linePos
+        LDA AZ.lineBuf, X
+        hexDigit();
+        if (NC) { LDA AZ.t2 return; }
+        INC AZ.linePos
+        STA AZ.t3
+        LDA AZ.t2
+        ASL A
+        ASL A
+        ASL A
+        ASL A
+        ORA AZ.t3
+    }
+
+    // A = a character. Out: C set and A = 0-15 if it is a hex digit.
+    hexDigit()
+    {
+        digitValue();
+        if (NC) { return; }
+        CMP #16
+        if (C) { CLC return; }
+        SEC
+    }
+
+    // "...": Str n characters
+    stringToken()
+    {
+        LDA # Store.Tk.Str
+        Store.Put();
+        LDA AZ.tokWL
+        STA AZ.sL
+        LDA AZ.tokWH
+        STA AZ.sH
+        LDA #0
+        Store.Put();
+        INC AZ.linePos
+        loop
+        {
+            LDX AZ.linePos
+            LDA AZ.lineBuf, X
+            if (Z) { break; }
+            CMP #'"'
+            if (Z) { INC AZ.linePos break; }
+            CMP #'\\'
+            if (Z) { escape(); }
+            else { INC AZ.linePos }
+            Store.Put();
+            LDA [AZ.s]
+            INC A
+            STA [AZ.s]
+        }
+    }
+
+    // The symbols: two-character ones first
+    const byte[] twoChars = {
+        '<', '<', Store.Tk.Shl, '>', '>', Store.Tk.Shr, '=', '=', Store.Tk.Eq, '!', '=', Store.Tk.Ne,
+        '<', '=', Store.Tk.Le, '>', '=', Store.Tk.Ge, '&', '&', Store.Tk.AndAnd, '|', '|', Store.Tk.OrOr,
+        0
+    };
+    const byte[] oneChar = {
+        '{', Store.Tk.LBrace, '}', Store.Tk.RBrace, '(', Store.Tk.LParen, ')', Store.Tk.RParen,
+        '[', Store.Tk.LBracket, ']', Store.Tk.RBracket, ';', Store.Tk.Semi, ',', Store.Tk.Comma,
+        ':', Store.Tk.Colon, '#', Store.Tk.Hash, '=', Store.Tk.Assign, '.', Store.Tk.Dot,
+        '|', Store.Tk.Or, '^', Store.Tk.Xor, '&', Store.Tk.And, '<', Store.Tk.Lt, '>', Store.Tk.Gt,
+        '+', Store.Tk.Plus, '-', Store.Tk.Minus, '*', Store.Tk.Star, '/', Store.Tk.Slash,
+        '%', Store.Tk.Percent, '~', Store.Tk.Tilde, '!', Store.Tk.Bang,
+        0
+    };
+
+    symbol()
+    {
+        LDX AZ.linePos
+        LDA AZ.lineBuf, X
+        STA AZ.t0
+        LDA AZ.lineBuf+1, X
+        STA AZ.t1
+        LDY #0
+        loop
+        {
+            LDA twoChars, Y
+            if (Z) { break; }
+            CMP AZ.t0
+            if (Z)
+            {
+                LDA twoChars+1, Y
+                CMP AZ.t1
+                if (Z)
+                {
+                    LDA twoChars+2, Y
+                    Store.Put();
+                    INC AZ.linePos
+                    INC AZ.linePos
+                    return;
+                }
+            }
+            INY
+            INY
+            INY
+        }
+        INC AZ.linePos
+        LDY #0
+        loop
+        {
+            LDA oneChar, Y
+            if (Z) { break; }
+            CMP AZ.t0
+            if (Z)
+            {
+                LDA oneChar+1, Y
+                Store.Put();
+                return;
+            }
+            INY
+            INY
+        }
+        LDA # Store.Tk.Other
+        Store.Put();
+    }
+}
