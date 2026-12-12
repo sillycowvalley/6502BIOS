@@ -9,7 +9,7 @@ then shows the prompt: the current folder, then ` $ `. The disk is the v2 board'
 ```
 system ready
 memory 54526 bytes free
-disk 33389056 bytes free
+disk 33389568 bytes free
 / $ cd bin
 /bin $ 
 ```
