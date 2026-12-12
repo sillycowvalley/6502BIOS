@@ -132,7 +132,7 @@ public class BenchmarkTests
         public const long Ls = 210_208;
         public const long LoadCc = 396_152;
         public const long Save32 = 873_501;
-        public const long CcHello = 7_356_865;
+        public const long CcHello = 3_122_897;
         public const long RunHello = 55_308;
         public const long Vasm = 306_834;
         public const long VasmSieve = 1_027_189;

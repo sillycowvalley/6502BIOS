@@ -174,30 +174,30 @@ unit AsmGen
     const string tLoad32   = "CRuntime.Load32";
     const string tStore16  = "CRuntime.Store16";
     const string tStore32  = "CRuntime.Store32";
-    const string tWiden    = "CRuntime.Widen";
-    const string tMul16    = "CRuntime.Mul16";
-    const string tDiv16    = "CRuntime.Div16";
-    const string tMod16    = "CRuntime.Mod16";
-    const string tMul32    = "CRuntime.Mul32";
-    const string tDiv32    = "CRuntime.Div32";
-    const string tMod32    = "CRuntime.Mod32";
-    const string tText     = "CRuntime.Text";
-    const string tPrintInt = "CRuntime.PrintInt";
-    const string tPrintLong= "CRuntime.PrintLong";
-    const string tPrintUns = "CRuntime.PrintUnsigned";
-    const string tPrintHex = "CRuntime.PrintHex";
-    const string tPrintStr = "CRuntime.PrintString";
-    const string tPrintChar= "CRuntime.Char";
-    const string tGetCh    = "CRuntime.GetCh";
-    const string tKbHit    = "CRuntime.KbHit";
-    const string tMillis   = "CRuntime.Millis";
-    const string tSeconds  = "CRuntime.Seconds";
-    const string tDelay    = "CRuntime.Delay";
-    const string tPinMode  = "CRuntime.PinMode";
-    const string tPinWrite = "CRuntime.PinWrite";
-    const string tMalloc   = "CRuntime.Malloc";
-    const string tFree     = "CRuntime.Free";
-    const string tFOpen    = "CRuntime.FOpen";
+    const string tWiden    = "LDA ZP.TOP1\nASL A\nLDA #0\nif (C) { LDA #0xFF }\nSTA ZP.TOP2\nSTA ZP.TOP3\n";
+    const string tMul16    = "CMath.Mul16";
+    const string tDiv16    = "CMath.Div16";
+    const string tMod16    = "CMath.Mod16";
+    const string tMul32    = "CMath.Mul32";
+    const string tDiv32    = "CMath.Div32";
+    const string tMod32    = "CMath.Mod32";
+    const string tText     = "CPrint.Text";
+    const string tPrintInt = "CPrint.PrintInt";
+    const string tPrintLong= "CPrint.PrintLong";
+    const string tPrintUns = "CPrint.PrintUnsigned";
+    const string tPrintHex = "CPrint.PrintHex";
+    const string tPrintStr = "CPrint.PrintString";
+    const string tPrintChar= "CPrint.Char";
+    const string tGetCh    = "CIo.GetCh";
+    const string tKbHit    = "CIo.KbHit";
+    const string tMillis   = "CIo.Millis";
+    const string tSeconds  = "CIo.Seconds";
+    const string tDelay    = "CIo.Delay";
+    const string tPinMode  = "CIo.PinMode";
+    const string tPinWrite = "CIo.PinWrite";
+    const string tMalloc   = "CIo.Malloc";
+    const string tFree     = "CIo.Free";
+    const string tFOpen    = "CFile.FOpen";
     const string tOBegin   = "COled.Begin";
     const string tOClear   = "COled.Clear";
     const string tOShow    = "COled.Show";
@@ -205,15 +205,14 @@ unit AsmGen
     const string tORect    = "COled.Rect";
     const string tOChar    = "COled.Char";
     const string tOText    = "COled.Text";
-    const string tUsesOled = "uses \"/usr/include/c/coled\"\n";
-    const string tFClose   = "CRuntime.FClose";
-    const string tFGetC    = "CRuntime.FGetC";
-    const string tFPutC    = "CRuntime.FPutC";
-    const string tFRead    = "CRuntime.FRead";
-    const string tFWrite   = "CRuntime.FWrite";
+    const string tFClose   = "CFile.FClose";
+    const string tFGetC    = "CFile.FGetC";
+    const string tFPutC    = "CFile.FPutC";
+    const string tFRead    = "CFile.FRead";
+    const string tFWrite   = "CFile.FWrite";
     const string tLdyTop0  = "LDY ZP.TOP0";
     const string tConstStr = "const string ";
-    const string tProgram  = "program CProgram\n{\n    #define CPU_65C02S\n    uses \"/usr/include/c/cruntime\"\n\n";
+    const string tProgram  = "program CProgram\n{\n    #define CPU_65C02S\n\n";
     const string tHopper   = "Hopper()\n{\n    CRuntime.Start();\n    if (C)\n    {\n";
     const string tHopperNoFrames = "Hopper()\n{\n    cmain();\n}\n}\n";
     const string tMainArgs = "        CRuntime.MainArgs();\n";
@@ -286,6 +285,60 @@ unit AsmGen
         LDA #(tCall % 256)
         LDY #(tCall / 256)
         line();
+    }
+
+    const byte[] unitBits    = { 0x01, 0x02, 0x04, 0x08, 0x10, 0x20 };
+    // each Builtin's unit (in Builtin's order; None: none)
+    const byte[] builtinUnits = {
+        0x04, 0x04,                                     // printf, putchar: CPrint
+        0x08, 0x08, 0x08, 0x08, 0x08, 0x08, 0x08, 0x08, 0x08,   // getch .. free: CIo
+        0x10, 0x10, 0x10, 0x10, 0x10, 0x10,             // fopen .. fwrite: CFile
+        0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20,       // oled ..: COled
+        0x00 };
+    const string tUnitPaths  = "cruntime\0cmath\0cprint\0cio\0cfile\0coled\0";
+    const string tUsesPrefix = "uses \"/usr/include/c/";
+
+    // Writes the uses lines for the runtime units the program called (unitsUsed).
+    writeUses()
+    {
+        LDA #(tUnitPaths % 256)
+        STA gNameL
+        LDA #(tUnitPaths / 256)
+        STA gNameH
+        LDX #0
+        loop
+        {
+            LDA unitBits, X
+            AND unitsUsed
+            if (NZ)
+            {
+                PHX
+                LDA #(tUsesPrefix % 256)
+                LDY #(tUsesPrefix / 256)
+                AsmOut.Text();
+                LDA gNameL
+                LDY gNameH
+                AsmOut.Text();
+                LDA #'"'
+                AsmOut.Char();
+                AsmOut.NewLine();
+                PLX
+            }
+            // past this name
+            loop
+            {
+                LDA [gNameL]
+                PHA
+                INC gNameL
+                if (Z) { INC gNameH }
+                PLA
+                if (Z) { break; }
+            }
+            INX
+            CPX #6
+            if (Z) { break; }
+        }
+        AsmOut.NewLine();
     }
 
     // Writes "ZP.TOP" and the digit A.
@@ -1463,7 +1516,7 @@ unit AsmGen
         {
             LDA #(tWiden % 256)
             LDY #(tWiden / 256)
-            callLine();
+            AsmOut.Text();          // TOP2-3 = TOP1's sign
             return;
         }
         stzHigh();
@@ -4977,17 +5030,17 @@ unit AsmGen
         }
         AsmOut.NewLine();
 
-        STZ oledUsed
         STZ needFrames
+        STZ unitsUsed
         planFrames();
-        LDA oledUsed
+        LDA needFrames
         if (NZ)
         {
-            LDA #(tUsesOled % 256)
-            LDY #(tUsesOled / 256)
-            AsmOut.Text();
-            AsmOut.NewLine();
+            LDA #0x01
+            ORA unitsUsed
+            STA unitsUsed
         }
+        writeUses();
 
         // the functions
         STZ mainSeen
@@ -5410,7 +5463,7 @@ unit AsmGen
     const byte iOffset = 0x7C;
     const byte shiftN  = 0x7B;      // shiftMul's n
     const byte needFrames = 0xC7;   // not zero if a function keeps its variables in a frame
-    const byte oledUsed = 0xBD;     // not zero if the program calls an oled function
+    const byte unitsUsed = 0xBD;    // the runtime units the program calls: bit 0 CRuntime, 1 CMath, 2 CPrint, 3 CIo, 4 CFile, 5 COled
     const byte forNodeL = 0xBE;     // the innermost for loop (for continue)
     const byte forNodeH = 0xBF;
 
@@ -5450,12 +5503,12 @@ unit AsmGen
                 child();
                 idName();
                 builtinId();
-                CMP #Builtin.OledBegin
-                if (C)
-                {
-                    CMP #Builtin.None
-                    if (NC) { STA oledUsed }
-                }
+                PHA
+                TAX
+                LDA builtinUnits, X
+                ORA unitsUsed
+                STA unitsUsed
+                PLA
                 CMP #Builtin.None
                 if (Z)
                 {
@@ -5472,6 +5525,25 @@ unit AsmGen
                 STA ZP.IDXH
                 LDA 0x0102, X
                 STA ZP.IDXL
+            }
+            nodeType();
+            CMP #AST.NodeType.BinOp
+            if (Z)
+            {
+                // * / %: CMath (a multiply by a power of 2 may not need it: a little over)
+                LDY #AST.iBinOp
+                LDA [ZP.IDX], Y
+                CMP #AST.BinOpType.Mul
+                if (C)
+                {
+                    CMP #(AST.BinOpType.Mod+1)
+                    if (NC)
+                    {
+                        LDA #0x02
+                        ORA unitsUsed
+                        STA unitsUsed
+                    }
+                }
             }
             nodeType();
             CMP #AST.NodeType.For
