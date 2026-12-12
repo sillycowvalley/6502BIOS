@@ -11,10 +11,14 @@ The C that `cc` compiles on the board: pointer operations, file I/O, dynamic mem
 - `int` - 16-bit signed integer (widened to 32 bits with its sign)
 - `long` - 32-bit signed integer
 - `char*` - 16-bit pointer to char (strings and buffers), unsigned
+- `float` - 32-bit IEEE 754 single precision (`Applets/System/Float.asm`: round to nearest,
+  denormals flushed to zero)
 
 ### Type Conversion Rules
 - **Implicit promotion**: Narrower types promote to wider in binary operations
 - **Assignment truncation**: Wide to narrow assignments truncate without warning
+- **Floats**: an operation with a `float` on either side is done in `float`; an integer becomes
+  a float exactly (or rounded to nearest above 2^24) and a float becomes an integer toward zero
 - **Function arguments**: Promote to match parameter type
 - **Return values**: Convert to declared return type
 
@@ -24,6 +28,10 @@ The C that `cc` compiles on the board: pointer operations, file I/O, dynamic mem
 Integer literals can be specified in decimal or hexadecimal format:
 - **Decimal**: `42`, `100`, `65535`
 - **Hexadecimal**: `0x2A`, `0xFF`, `0x1000` (case-insensitive: `0X2a` also valid)
+
+#### Float Literals
+Digits, a `.` and more digits: `1.5`, `0.0234375`, `2.`. cc works out the nearest float when it
+compiles (up to 9 significant digits; no exponent, no leading `.`).
 
 #### Character Literals
 Single characters in single quotes: `'A'`, `'\n'`, `'\0'`
@@ -201,7 +209,9 @@ The lexer stops with `UnexpectedCharacter` (or the parser with a syntax error) o
 
 ## Built-in Functions
 
-- Console: `printf`, `putchar(c)`, `getch()`, `kbhit()` (also true after Ctrl+C or the NMI button)
+- Console: `printf` (`%d %ld %u %x %X %s %c %f %%`; `%x` takes a width, `%f` digits after the
+  point: `%.2f`, 6 if not given, rounded), `putchar(c)`, `getch()`, `kbhit()` (also true after
+  Ctrl+C or the NMI button)
 - Time: `millis()`, `seconds()`, `delay(ms)`
 - Pins: `pinMode(pin, mode)` (0 input, 1 output), `digitalWrite(pin, value)` (0 or 1); pins 0-15
 - Memory: `malloc(size)`, `free(p)`
@@ -372,6 +382,7 @@ void set_flags() {
 
 ## Not supported
 
+- `%`, `&`, `|`, `++` and `--` on floats; `double`
 - Bitwise XOR (`^`) and NOT (`~`), shifts (`<<`, `>>`)
 - Initialising a global variable where it is declared
 - Arrays other than through a `char*` (no multi-dimensional arrays)

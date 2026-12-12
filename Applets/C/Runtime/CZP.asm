@@ -6,6 +6,7 @@ unit ZP
 
     #define HOPPER_BIOS_APPLET
 
+    const byte LastError    = 0x01;
     const byte TEMP         = 0x0D;
     const byte ACCL         = 0x10;
     const byte ACCH         = 0x11;
@@ -45,4 +46,5 @@ unit ZP
     const byte M14          = 0x3E;
     const byte M15          = 0x3F;
     const byte M16          = 0x40;
+    const byte M17          = 0x41;
 }

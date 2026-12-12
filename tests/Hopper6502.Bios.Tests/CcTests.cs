@@ -163,6 +163,27 @@ public class CcTests
     }
 
     [Fact]
+    public void Floats()
+    {
+        var m = Card(TestPaths.Repo(Path.Combine("tests", "TestData", "C", "floats.c")));
+        Build(m, "floats");
+        string text = Run(m, "/c/floats");
+        log.WriteLine(text);
+        Assert.Equal(
+            "add 3.75 sub -0.75 mul 3.3750 div 1.5000\n" +
+            "neg -1.5 -2.5\n" +
+            "const 0.500 square 9.00\n" +
+            "avg 2.167\n" +
+            "from 7.0 100000.0 3.0\n" +
+            "to 9 -9990 A\n" +
+            "mixed 9.25 19.98\n" +
+            "sum 1.0000\n" +
+            "compare ok\n" +
+            "equal ok\n" +
+            "3.141593 3\n", text);
+    }
+
+    [Fact]
     public void ArgumentsGoToMain()
     {
         var m = Card(Sample("Args.c"));
