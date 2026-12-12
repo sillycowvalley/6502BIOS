@@ -9,6 +9,7 @@ unit Source
     // up to where it was), so a #define before the 'uses' is seen inside the unit.
 
     const string msgNotFound = "file not found: ";
+    const string msgOr       = " or ";
     const string msgTooMany  = "too many files\n";
     const string msgEndif    = "#endif expected\n";
     const string msgBadIf    = "bad #if\n";
@@ -196,6 +197,7 @@ unit Source
             openAny();
             if (NC)
             {
+                // "file not found: <path> or <the /usr/include path>"
                 LDA #(msgNotFound % 256)
                 STA ZP.STRL
                 LDA #(msgNotFound / 256)
@@ -206,7 +208,19 @@ unit Source
                 LDA #(AZ.pathBuf2 / 256)
                 STA ZP.STRH
                 Print.String();
+                LDA #(msgOr % 256)
+                STA ZP.STRL
+                LDA #(msgOr / 256)
+                STA ZP.STRH
+                Print.String();
+                includePath();
+                LDA #(AZ.pathBuf % 256)
+                STA ZP.STRL
+                LDA #(AZ.pathBuf / 256)
+                STA ZP.STRH
+                Print.String();
                 Print.NewLine();
+                STZ ZP.LastError              // said already: not again by the shell
                 Asm.Stop();
             }
         }
