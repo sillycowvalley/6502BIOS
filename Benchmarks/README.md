@@ -2,8 +2,9 @@
 
 Michael's regular benchmarks: the five he runs on all his machines, here as BIOS applets in
 Hopper Assembly. Each file is one benchmark. The C versions of two of them
-are samples for the board's own C compiler: `Applets/C/Samples/sieve.c` and `mandel.c`; the
-sieve is also in VM assembly (`Applets/VM/Samples/Sieve.vma`, [below](#blink-and-sieve-in-three-languages)).
+are samples for the board's own C compiler: `Applets/C/Samples/sieve.c` and `mandel.c`. Three
+are also in VM assembly: `Applets/VM/Samples/Sieve.vma`, `Fibo.vma` and `Mandel.vma`
+([below](#the-same-work-in-three-languages)).
 
 Each one does exactly the work of the listing that defines it (the definitions are in the TTLSim
 repository, `Ida/Documentation`), prints its result so it can be checked, then prints its time
@@ -38,11 +39,12 @@ each benchmark (the C ones compiled by CC, and by cca and asm, on the emulated b
 worked out in C# from the listings), and fail if a benchmark gets more than 10% slower than the
 cycles above. When an optimisation makes one faster, update the figure here and in the test.
 
-## Blink and sieve in three languages
+## The same work in three languages
 
-Blink and the sieve are each written three times, doing the same work: in Hopper Assembly
-(`Blink.asm`, `Sieve.asm` here), in C (`Applets/C/Samples/blink.c`, `sieve.c`) and in VM
-assembly (`Applets/VM/Samples/Blink.vma`, `Sieve.vma`). Install /usr puts them on the board in
+Blink, the sieve, Fibo and Mandelbrot are written in Hopper Assembly (`Blink.asm`, `Sieve.asm`,
+`Fibo.asm`, `Mandelbrot.asm` here), in C (`Applets/C/Samples/blink.c`, `sieve.c`, `mandel.c`; Fibo
+has no C version yet) and in VM assembly (`Applets/VM/Samples/Blink.vma`, `Sieve.vma`, `Fibo.vma`,
+`Mandel.vma`), each doing the same work. Install /usr puts them on the board in
 `/usr/src/asm`, `/usr/src/c` and `/usr/src/vasm` (names in lower case), and each builds there:
 
 | Language | Build in its folder | Then type |
@@ -71,9 +73,30 @@ and the compare-and-branch `BLELR` and `BGTLF`.
 button (the BIOS's `SerialIsAvailable` is true for a break too); then it takes the key and prints
 `Stopped`.
 
+**Fibo**: `Fibo(16) = 987` by its recursion, 3193 calls, each a real call and return (`JSR`/`RTS`
+in assembly, `CALL`/`RET` in the VM). Prints `Fibo (16) = 987` and the milliseconds.
+
+| | Assembly | C | VM |
+|---|---:|---:|---:|
+| Seconds at 14 MHz | 0.01 | none yet | 0.15 |
+| Cycles | 186,247 | | 2,031,275 |
+| Slower than assembly by | 1 x | | 11 x |
+
+**Mandelbrot**: the picture of the listing above (79 x 25 characters), then the milliseconds.
+
+| | Assembly | C | VM |
+|---|---:|---:|---:|
+| Seconds at 14 MHz | 4.44 | 16.52 | 20.30 |
+| Cycles | 62,217,916 | 231,236,860 | 284,222,204 |
+| Slower than assembly by | 1 x | 4 x | 5 x |
+
+The VM's own word maths is unsigned, so `Mandel.vma` keeps its variables as signed 32-bit longs
+in zero page and makes every multiplication and division through the BIOS's signed Long calls
+(the assembly and the C use 16-bit routines). Most of its time is in those calls.
+
 The tests are in `tests/Hopper6502.Bios.Tests/SameWorkTests.cs`: they fill the card as Install
-/usr does, build each of the six on the board, check the sieve's output and cycles (10% guard) and
-the blink's pin and timing.
+/usr does, build each program on the board, check its output (the Mandelbrot picture is worked
+out in C#) and its cycles (10% guard), and the blink's pin and timing.
 
 ## Choices
 
