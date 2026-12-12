@@ -7,8 +7,8 @@ namespace Hopper6502;
 /// <summary>
 /// The IDE in the browser: files and settings kept in the browser (the repository's folders
 /// carried inside, read only; the board's card and flash in IndexedDB), its own file dialogs over those files, the other windows drawn
-/// as panels over the page, and the emulator run from the page's timer. No COM port (a real
-/// board needs the Windows app).
+/// as panels over the page, the emulator run from the page's timer, and the real board through
+/// Web Serial (Chrome and Edge).
 /// </summary>
 public sealed class BrowserPlatform : IHopperPlatform
 {
@@ -80,12 +80,12 @@ public sealed class BrowserPlatform : IHopperPlatform
 
     public bool EmulatorThread => false;
 
-    public bool HasSerial => false;
+    /// <summary>A real board through Web Serial: Chrome and Edge have it, Firefox and Safari do not.</summary>
+    public bool HasSerial => WebSerialLink.Available;
 
-    public string[] SerialPortNames() => Array.Empty<string>();
+    public string[] SerialPortNames() => HasSerial ? new[] { WebSerialLink.Name } : Array.Empty<string>();
 
-    public ISerialLink OpenSerial(string portName, int baudRate = 115200) =>
-        throw new IOException("A real board needs the Windows app.");
+    public Task<ISerialLink> OpenSerialAsync(string portName, int baudRate = 115200) => WebSerialLink.OpenAsync(baudRate);
 
     public bool CanExit => false;
 

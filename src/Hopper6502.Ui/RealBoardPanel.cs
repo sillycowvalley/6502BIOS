@@ -39,7 +39,7 @@ public sealed class RealBoardPanel : UserControl
             if (transferButton) transferButtons.Add(b);
             return b;
         }
-        connect.Click += (_, _) => { if (link == null) Connect(); else Disconnect("Disconnected."); };
+        connect.Click += async (_, _) => { if (link == null) await Connect(); else Disconnect("Disconnected."); };
         var top = new StackPanel
         {
             Orientation = Orientation.Horizontal,
@@ -47,7 +47,7 @@ public sealed class RealBoardPanel : UserControl
             Margin = new Thickness(0, 0, 0, 8),
             Children =
             {
-                new TextBlock { Text = "COM port:", VerticalAlignment = VerticalAlignment.Center },
+                new TextBlock { Text = "Port:", VerticalAlignment = VerticalAlignment.Center },
                 ports,
                 Make("Refresh", (_, _) => FillPorts()),
                 connect,
@@ -121,7 +121,7 @@ public sealed class RealBoardPanel : UserControl
         status.Text = names.Length == 0 ? "No COM port found: plug the board's USB cable in, then Refresh." : status.Text;
     }
 
-    private void Connect()
+    private async Task Connect()
     {
         if (ports.SelectedItem is not string name)
         {
@@ -130,17 +130,27 @@ public sealed class RealBoardPanel : UserControl
         }
         try
         {
-            link = Host.Platform.OpenSerial(name);
+            connect.IsEnabled = false;
+            link = await Host.Platform.OpenSerialAsync(name);
             link.Received += bytes => Dispatcher.UIThread.Post(() => OnReceived(bytes));
             connect.Content = "Disconnect";
             ports.IsEnabled = false;
-            status.Text = $"Connected to {name} at 115200 baud (RTS/CTS). Press Enter for the prompt.";
+            status.Text = $"Connected to {link.PortName} at 115200 baud (RTS/CTS). Press Enter for the prompt.";
             terminal.Focus();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException)
         {
             link = null;
             status.Text = $"Could not open {name}: {ex.Message} (another program, a terminal perhaps, may have it open).";
+        }
+        catch (OperationCanceledException)
+        {
+            link = null;
+            status.Text = "No port was chosen.";
+        }
+        finally
+        {
+            connect.IsEnabled = true;
         }
         UpdateButtons();
     }
@@ -233,6 +243,11 @@ public sealed class RealBoardPanel : UserControl
         var now = DateTime.UtcNow;
         var elapsed = now - lastTick;
         lastTick = now;
+        if (link is { IsOpen: false })
+        {
+            Disconnect("The port stopped working (the board's USB cable unplugged?).");
+            return;
+        }
         if (transfer == null || !transfer.Running) return;
         Write(transfer.OnTick(elapsed));
         if (!transfer.Running) Finish();

@@ -82,7 +82,7 @@ public sealed class DesktopPlatform : IHopperPlatform
 
     public string[] SerialPortNames() => ComPortLink.PortNames();
 
-    public ISerialLink OpenSerial(string portName, int baudRate = 115200) => new ComPortLink(portName, baudRate);
+    public Task<ISerialLink> OpenSerialAsync(string portName, int baudRate = 115200) => Task.FromResult<ISerialLink>(new ComPortLink(portName, baudRate));
 
     public bool CanExit => true;
 

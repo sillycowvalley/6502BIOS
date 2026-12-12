@@ -47,7 +47,8 @@ loading and saving a file, ls, hex upload), and optimisations must show a cycle 
   `BrowserPlatform`, `BrowserFileStore` (BIOS/, Interface/, Applets/, Benchmarks/, Docs/ embedded
   read only; the user's files in local storage; /.hopper, the card and flash images, in IndexedDB
   through `ImageStore`, packed by `ImagePacking`), overlay windows and file dialogs. The only
-  JavaScript: `wwwroot/main.js` (starts .NET) and `wwwroot/cardstore.js` (IndexedDB).
+  JavaScript: `wwwroot/main.js` (starts .NET), `wwwroot/cardstore.js` (IndexedDB) and
+  `wwwroot/serial.js` (Web Serial, behind `WebSerialLink`, the browser's `ISerialLink`).
 - `BIOS/`: the BIOS (Hopper Assembly, `BIOS/BIOS.asm`), for the v2 board (the default), described
   in `Docs/BIOS.md`. `BIOS/V3/` is the v3 board's copy (with its own `Interface/`), kept as it is
   until the v3 work starts.
