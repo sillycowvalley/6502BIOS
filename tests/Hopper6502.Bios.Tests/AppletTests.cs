@@ -103,7 +103,7 @@ public class AppletTests
     public void NrlBenchmarkRuns()
     {
         var m = new BiosMachine();
-        Upload(m, "NRL", "NRL.asm");
+        Upload(m, "NRL", "../Benchmarks/NRL.asm");
         string text = Run(m, "NRL", 8_000_000_000);
         Assert.Contains("Noel's RetroLab Benchmark", text);
         Assert.Contains(" ms", text);

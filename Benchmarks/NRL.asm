@@ -2,12 +2,12 @@ program NRLBenchmark
 {
     #define CPU_65C02S
     
-    uses "System/Definitions"
-    uses "System/Print"
-    uses "System/Time"
-    uses "System/Long"
-    uses "System/Serial"
-    uses "System/Shared"
+    uses "../Applets/System/Definitions"
+    uses "../Applets/System/Print"
+    uses "../Applets/System/Time"
+    uses "../Applets/System/Long"
+    uses "../Applets/System/Serial"
+    uses "../Applets/System/Shared"
     
     // Document our zero page usage clearly
     const byte iCounter        = 0x80;  // Outer loop counter (1-10)

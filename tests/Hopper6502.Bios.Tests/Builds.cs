@@ -22,6 +22,9 @@ public static class Builds
     /// <summary>An applet under Applets/ (the living copies, built against Interface/).</summary>
     public static AssemblyResult Applet(string relative) => Get(TestPaths.Repo(Path.Combine("Applets", relative)));
 
+    /// <summary>A benchmark under Benchmarks/ (the regular benchmarks, built as applets).</summary>
+    public static AssemblyResult Benchmark(string relative) => Get(TestPaths.Repo(Path.Combine("Benchmarks", relative)));
+
     private static AssemblyResult Get(string path, string[]? defines = null)
     {
         string key = defines == null ? path : path + "|" + string.Join(",", defines);
