@@ -209,7 +209,7 @@ The lexer stops with `UnexpectedCharacter` (or the parser with a syntax error) o
 - OLED (a 128 x 64 SSD1306 at I2C address 0x3C on the I2C header): `oledBegin()` (1 if it
   answered, 0 if not; call it once, first), `oledClear()`, `oledPixel(x, y, on)`,
   `oledRect(x, y, w, h, on)` (filled), `oledChar(x, y, c)`, `oledText(x, y, s)` (5 x 7 characters,
-  6 pixels apart, a to z shown as A to Z), `oledShow()` (sends the picture, about 30 ms at 14 MHz).
+  6 pixels apart, a to z shown as A to Z), `oledShow()` (sends the picture: I2C fast mode, about 25 ms at 14 MHz).
   They draw in a frame buffer; nothing off the screen is drawn. `on` is 0 to clear, else set.
   The driver is `Oled.asm`: CC copies it (about 1.1 KB) into a program that calls an `oled`
   function, at 0x0B06. It uses zero page 0x68-0x6F and M0-M16.

@@ -14,8 +14,8 @@ program Oled
     // Characters are 5 x 7 from the font below (space to Z; a to z show as A to Z), 6 pixels apart.
     //
     // I2C is bit-banged as BENCH does it: a line is released (pulled high) by making its pin an
-    // input and driven low by making it an output; port B's output bits stay 0. A clock is about
-    // 50 cycles (3.6 us at 14 MHz, about 280 kHz), so Show takes about 30 ms.
+    // input and driven low by making it an output; port B's output bits stay 0. A bit is about
+    // 37 cycles (I2C fast mode: about 380 kHz at 14 MHz), so Show takes about 25 ms.
 
     #define CPU_65C02S
     #define HOPPER_BIOS_APPLET
@@ -395,15 +395,6 @@ program Oled
 
     // ---- I2C ----
 
-    // SCL high for about 16 cycles
-    clock()
-    {
-        RMB0 ZP.DDRB                    // SCL released: high
-        NOP NOP NOP NOP NOP
-        SMB0 ZP.DDRB                    // SCL low
-        NOP NOP
-    }
-
     // start: SDA falls while SCL is high
     start()
     {
@@ -442,6 +433,8 @@ program Oled
     }
 
     // A = the byte. Sends it and reads the acknowledge into acked (0 = acknowledged).
+    // A bit is about 37 cycles: SCL high about 11 (0.8 us at 14 MHz), low about 26 (1.9 us),
+    // inside I2C fast mode's 0.6 us and 1.3 us; about 380 kHz at 14 MHz.
     // Munts: A. Keeps X and Y.
     send()
     {
@@ -452,20 +445,20 @@ program Oled
         {
             ASL outByte
             if (C) { RMB1 ZP.DDRB } else { SMB1 ZP.DDRB }   // SDA = the bit
-            NOP NOP
-            clock();
+            RMB0 ZP.DDRB                // SCL high
+            NOP NOP NOP
+            SMB0 ZP.DDRB                // SCL low
             DEY
             if (Z) { break; }
         }
         RMB1 ZP.DDRB                    // the device pulls SDA low during the ninth clock
         NOP NOP
         RMB0 ZP.DDRB                    // SCL high
-        NOP NOP NOP NOP NOP
+        NOP NOP NOP
         LDA ZP.PORTB
         AND #0x02
         STA acked
         SMB0 ZP.DDRB                    // SCL low
-        NOP NOP
         PLY
     }
 }
