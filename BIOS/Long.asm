@@ -41,46 +41,76 @@ unit Long
         SEC
     }
 
-    // NEXT = NEXT * TOP (low 32 bits; the same for signed and unsigned)
+    // NEXT = NEXT * TOP (low 32 bits; the same for signed and unsigned). Shift and add from
+    // the multiplier's lowest bit, stopping when no bits are left: a small multiplier is
+    // quick. The operand with the smaller top half is the multiplier.
     Mul()
     {
-        LDX #3
-        loop
+        LDA ZP.TOP2
+        ORA ZP.TOP3
+        if (NZ)
         {
-            LDA ZP.NEXT0, X
-            STA ZP.M0, X                // M0..M3 = multiplicand
-            LDA ZP.TOP0, X
-            STA ZP.M4, X                // M4..M7 = multiplier
-            STZ ZP.NEXT0, X             // NEXT = product
-            DEX
-            if (MI) { break; }
+            LDA ZP.NEXT2
+            ORA ZP.NEXT3
         }
-        LDY #32
+        LDX #3
+        if (Z)                          // TOP is small (or NEXT is not): TOP multiplies
+        {
+            loop
+            {
+                LDA ZP.NEXT0, X
+                STA ZP.M0, X            // M0..M3 = multiplicand
+                LDA ZP.TOP0, X
+                STA ZP.M4, X            // M4..M7 = multiplier
+                STZ ZP.NEXT0, X         // NEXT = product
+                DEX
+                if (MI) { break; }
+            }
+        }
+        else                            // NEXT is small: NEXT multiplies
+        {
+            loop
+            {
+                LDA ZP.TOP0, X
+                STA ZP.M0, X
+                LDA ZP.NEXT0, X
+                STA ZP.M4, X
+                STZ ZP.NEXT0, X
+                DEX
+                if (MI) { break; }
+            }
+        }
         loop
         {
-            ASL ZP.NEXT0
-            ROL ZP.NEXT1
-            ROL ZP.NEXT2
-            ROL ZP.NEXT3
-            ASL ZP.M4
-            ROL ZP.M5
-            ROL ZP.M6
-            ROL ZP.M7
+            LDA ZP.M4
+            ORA ZP.M5
+            ORA ZP.M6
+            ORA ZP.M7
+            if (Z) { break; }           // no multiplier bits left
+            LSR ZP.M7
+            ROR ZP.M6
+            ROR ZP.M5
+            ROR ZP.M4
             if (C)
             {
                 CLC
-                LDX #0xFC
-                loop
-                {
-                    LDA ZP.NEXT0+4, X
-                    ADC ZP.M0+4, X
-                    STA ZP.NEXT0+4, X
-                    INX
-                    if (Z) { break; }
-                }
+                LDA ZP.NEXT0
+                ADC ZP.M0
+                STA ZP.NEXT0
+                LDA ZP.NEXT1
+                ADC ZP.M1
+                STA ZP.NEXT1
+                LDA ZP.NEXT2
+                ADC ZP.M2
+                STA ZP.NEXT2
+                LDA ZP.NEXT3
+                ADC ZP.M3
+                STA ZP.NEXT3
             }
-            DEY
-            if (Z) { break; }
+            ASL ZP.M0
+            ROL ZP.M1
+            ROL ZP.M2
+            ROL ZP.M3
         }
         SEC
     }
@@ -101,6 +131,24 @@ unit Long
         STZ ZP.M10
         STZ ZP.M11
         LDX #32
+        loop                            // leading zero bytes of the dividend: 8 steps each that
+        {                               // leave the remainder 0, so move the bytes up instead
+            LDA ZP.M3
+            if (NZ) { break; }
+            CPX #8
+            if (Z) { break; }
+            LDA ZP.M2
+            STA ZP.M3
+            LDA ZP.M1
+            STA ZP.M2
+            LDA ZP.M0
+            STA ZP.M1
+            STZ ZP.M0
+            TXA
+            SEC
+            SBC #8
+            TAX
+        }
         loop
         {
             ASL ZP.M0
@@ -144,39 +192,57 @@ unit Long
         }
     }
 
-    // DivideUnsigned when the divisor is below 256: the remainder fits in A (plus C).
+    // DivideUnsigned when the divisor is below 256: the remainder fits in A (plus C). The
+    // dividend is divided a byte at a time from the top; a zero byte with a zero remainder
+    // gives a zero quotient byte at once (numbers with leading zero bytes are quick).
     divideByByte()
     {
+        PHY
         LDA #0
-        LDX #32
+        LDX #3
         loop
         {
-            ASL ZP.M0
-            ROL ZP.M1
-            ROL ZP.M2
-            ROL ZP.M3
-            ROL A
-            if (C)
+            CMP #0
+            if (Z)
             {
-                SBC ZP.M4               // 9-bit remainder: always >= the divisor (C is set)
-                INC ZP.M0
-            }
-            else
-            {
-                CMP ZP.M4
-                if (C)
+                LDY ZP.M0, X
+                if (Z)                  // 0 remainder, 0 byte: quotient byte 0, remainder 0
                 {
-                    SBC ZP.M4
-                    INC ZP.M0
+                    DEX
+                    if (MI) { break; }
+                    continue;
                 }
             }
+            LDY #8
+            loop
+            {
+                ASL ZP.M0, X
+                ROL A
+                if (C)
+                {
+                    SBC ZP.M4           // 9-bit remainder: always >= the divisor (C is set)
+                    INC ZP.M0, X
+                }
+                else
+                {
+                    CMP ZP.M4
+                    if (C)
+                    {
+                        SBC ZP.M4
+                        INC ZP.M0, X
+                    }
+                }
+                DEY
+                if (Z) { break; }
+            }
             DEX
-            if (Z) { break; }
+            if (MI) { break; }
         }
         STA ZP.M8
         STZ ZP.M9
         STZ ZP.M10
         STZ ZP.M11
+        PLY
     }
 
     // M0..M3 = |NEXT|, M4..M7 = |TOP|, divide. M13 bit 7 = sign of NEXT,

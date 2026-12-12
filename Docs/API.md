@@ -7,6 +7,8 @@ The loader sets this vector before your program starts; never overwrite it.
 
 Load the call ID into **X**, set up the inputs, then jump through the vector from inside
 a subroutine of your own. The BIOS returns directly to whoever called that subroutine.
+Call IDs are even: twice the call's number, so the BIOS indexes its handler table with X
+directly. Use the names in `Interface/BIOSInterface.asm` (`SysCall.X`); an odd ID is not a call.
 
 ```hopper
 unit Serial
@@ -50,41 +52,42 @@ calls keep.
 
 | ID | Name | ID | Name | ID | Name |
 |----|------|----|------|----|------|
-| `0x00` | MemAllocate | `0x13` | PrintHex | `0x26` | PinMode |
-| `0x01` | MemFree | `0x14` | PrintNewLine | `0x27` | PinRead |
-| `0x02` | MemAvailable | `0x15` | PrintSpace | `0x28` | PinWrite |
-| `0x03` | MemMaximum | `0x16` | PrintSpaces | `0x29` | (FloatAdd) |
-| `0x04` | FileExists | `0x17` | TimeDelay | `0x2A` | (FloatSub) |
-| `0x05` | FileDelete | `0x18` | TimeMillis | `0x2B` | (FloatMul) |
-| `0x06` | (FileDir) | `0x19` | TimeSeconds | `0x2C` | (FloatDiv) |
-| `0x07` | FileStartSave | `0x1A` | LongAdd | `0x2D` | (FloatToLong) |
-| `0x08` | FileAppendStream | `0x1B` | LongSub | `0x2E` | (FloatLT) |
-| `0x09` | FileEndSave | `0x1C` | LongMul | `0x2F` | (FloatEQ) |
-| `0x0A` | FileStartLoad | `0x1D` | LongDiv | `0x30` | FOpen |
-| `0x0B` | FileNextStream | `0x1E` | LongMod | `0x31` | FClose |
-| `0x0C` | FileFormat | `0x1F` | LongPrint | `0x32` | FGetC |
-| `0x0D` | SerialWriteChar | `0x20` | LongLT | `0x33` | FRead |
-| `0x0E` | SerialWaitForChar | `0x21` | LongGT | `0x34` | FPutC |
-| `0x0F` | SerialIsAvailable | `0x22` | LongEQ | `0x35` | FWrite |
-| `0x10` | IsBreak | `0x23` | LongNE | `0x36` | ArgCount |
-| `0x11` | PrintString | `0x24` | LongLE | `0x37` | ArgGet |
-| `0x12` | PrintChar | `0x25` | LongGE | `0x38` | FileLoad |
-| | | | | `0x39` | FileSize |
-| | | | | `0x3A` | (FlashErase, v3) |
-| | | | | `0x3B` | (FlashWrite, v3) |
-| | | | | `0x3C` | DirChange |
-| | | | | `0x3D` | DirName |
-| | | | | `0x3E` | FileRename |
-| | | | | `0x3F` | FileEntry |
-| | | | | `0x40` | DiskFree |
+| `0x00` | MemAllocate | `0x26` | PrintHex | `0x4C` | PinMode |
+| `0x02` | MemFree | `0x28` | PrintNewLine | `0x4E` | PinRead |
+| `0x04` | MemAvailable | `0x2A` | PrintSpace | `0x50` | PinWrite |
+| `0x06` | MemMaximum | `0x2C` | PrintSpaces | `0x52` | (FloatAdd) |
+| `0x08` | FileExists | `0x2E` | TimeDelay | `0x54` | (FloatSub) |
+| `0x0A` | FileDelete | `0x30` | TimeMillis | `0x56` | (FloatMul) |
+| `0x0C` | (FileDir) | `0x32` | TimeSeconds | `0x58` | (FloatDiv) |
+| `0x0E` | FileStartSave | `0x34` | LongAdd | `0x5A` | (FloatToLong) |
+| `0x10` | FileAppendStream | `0x36` | LongSub | `0x5C` | (FloatLT) |
+| `0x12` | FileEndSave | `0x38` | LongMul | `0x5E` | (FloatEQ) |
+| `0x14` | FileStartLoad | `0x3A` | LongDiv | `0x60` | FOpen |
+| `0x16` | FileNextStream | `0x3C` | LongMod | `0x62` | FClose |
+| `0x18` | FileFormat | `0x3E` | LongPrint | `0x64` | FGetC |
+| `0x1A` | SerialWriteChar | `0x40` | LongLT | `0x66` | FRead |
+| `0x1C` | SerialWaitForChar | `0x42` | LongGT | `0x68` | FPutC |
+| `0x1E` | SerialIsAvailable | `0x44` | LongEQ | `0x6A` | FWrite |
+| `0x20` | IsBreak | `0x46` | LongNE | `0x6C` | ArgCount |
+| `0x22` | PrintString | `0x48` | LongLE | `0x6E` | ArgGet |
+| `0x24` | PrintChar | `0x4A` | LongGE | `0x70` | FileLoad |
+| | | | | `0x72` | FileSize |
+| | | | | `0x74` | (FlashErase, v3) |
+| | | | | `0x76` | (FlashWrite, v3) |
+| | | | | `0x78` | DirChange |
+| | | | | `0x7A` | DirName |
+| | | | | `0x7C` | FileRename |
+| | | | | `0x7E` | FileEntry |
+| | | | | `0x80` | DiskFree |
+| | | | | `0x82` | MemAllocateRaw |
 
 Any other ID returns C clear with `ErrorID.InvalidSystemCall`, and so do the IDs in brackets:
 
-- The float IDs `0x29`-`0x2F` are kept free: the code is in `Applets/System/Float.asm`, which an
+- The float IDs `0x52`-`0x5E` are kept free: the code is in `Applets/System/Float.asm`, which an
   applet that wants floats uses (it carries the code, about 1.2K). See [Floating point](#floating-point).
-- FileDir (`0x06`) is gone: `ls` (in `/bin`) lists a folder with FileEntry.
+- FileDir (`0x0C`) is gone: `ls` (in `/bin`) lists a folder with FileEntry.
 - FlashErase and FlashWrite exist only in the v3 board's BIOS (`BIOS/V3/`).
-- The v3 BIOS has no folder calls (`0x3C`-`0x40`), and still has FileDir and the float calls.
+- The v3 BIOS has no folder calls (`0x78`-`0x80`) or MemAllocateRaw, and still has FileDir and the float calls.
 
 ---
 
@@ -97,14 +100,15 @@ multiple of 8 bytes.
 | ID | Call | In | Out |
 |----|------|----|-----|
 | `0x00` | **MemAllocate** | `ACC` = size in bytes | `IDX` = pointer (`0x0000` on failure), C = success |
-| `0x01` | **MemFree** | `IDX` = pointer returned by MemAllocate | C set |
-| `0x02` | **MemAvailable** | - | `ACC` = total free bytes |
-| `0x03` | **MemMaximum** | - | `ACC` = largest single free block |
+| `0x02` | **MemFree** | `IDX` = pointer returned by MemAllocate | C set |
+| `0x04` | **MemAvailable** | - | `ACC` = total free bytes |
+| `0x06` | **MemMaximum** | - | `ACC` = largest single free block |
+| `0x82` | **MemAllocateRaw** | `ACC` = size in bytes | As MemAllocate, but the memory is **not** cleared: for buffers written before they are read |
 
 **Behaviour**
 - When a request cannot be met MemAllocate returns C clear, `IDX = 0` and `OutOfMemory`.
   Requests above `0xFFF6` (size plus header past 16 bits) fail the same way.
-- Allocated memory is cleared to zero.
+- Allocated memory is cleared to zero (not by MemAllocateRaw).
 - First fit, cut from the start of the lowest free block that is big enough. A request of
   `n * 256 - 2` bytes from an empty heap returns `IDX` with low byte `2` (the block header
   on a page boundary).
@@ -156,23 +160,23 @@ Stream buffers (from `File.asm`):
 
 | ID | Call | In | Out |
 |----|------|----|-----|
-| `0x04` | **FileExists** | `STR` = path, A = DirWalkAction | C = found (`FindFile` finds folders too) |
-| `0x05` | **FileDelete** | `STR` = path | C = success. A folder must be empty and not the current folder (`DirectoryNotEmpty`) |
-| `0x07` | **FileStartSave** | `STR` = path | C = success. Replaces an existing file of the same name; a folder of that name gives `IsADirectory` |
-| `0x08` | **FileAppendStream** | `SectorSource` = data, `TransferLength` = bytes | C = success, clear when the disk is full |
-| `0x09` | **FileEndSave** | A = flags: `0x80` executable, `0x20` VM program, `0x40` a folder (save no data), `0x00` data | C = success |
-| `0x0A` | **FileStartLoad** | `STR` = path, A = DirWalkAction | C = success |
-| `0x0B` | **FileNextStream** | - | C = data available; up to 256 bytes in `FileDataBuffer`, count in `TransferLength` |
-| `0x0C` | **FileFormat** | - | Erases every file, makes `/bin`, the root becomes the current folder. C = success. `STR` changed |
-| `0x38` | **FileLoad** | `STR` = path, `IDX` = where to load, `ACC` = the most bytes that may be loaded, A = DirWalkAction | C = success, `ACC` = bytes loaded |
-| `0x39` | **FileSize** | `STR` = path, A = DirWalkAction | C = success, `TOP` = length (32-bit) |
-| `0x3C` | **DirChange** | `STR` = path of a folder | C = success: it is the current folder |
-| `0x3D` | **DirName** | `IDX` = buffer, A = its size (at least 2) | C = success: the current folder's path (`/` for the root, else `/bin/sub`), null-terminated. If it does not fit: C clear, `FilenameTooLong`, the buffer holds `?`. Uses `HexBuffer` |
-| `0x3E` | **FileRename** | `STR` = path of a file, `IDX` = its new path | C = success: renamed, or moved to another folder. The new path taken: `FileExists`; a folder: `IsADirectory` (folders are not renamed or moved, as in Ken's `mv`). `STR` changed |
-| `0x3F` | **FileEntry** | `STR` = path of a folder (`""` = the current one), `ACC` = entry number to start at | C = found: `ACC` = its entry number (pass `ACC + 1` for the next), `STR` = its name, `TOP` = its length, A = its flags. C clear when there are no more (`LastError` not set) or on an error |
-| `0x40` | **DiskFree** | - | C = success, `TOP` = free bytes on the disk (32-bit) |
-| `0x3A` | **FlashErase** (v3) | `TOP` = a flash address (19 bits, `0x00000`-`0x7FFFF`) in the 4K sector | C = success (the sector reads `0xFF`) |
-| `0x3B` | **FlashWrite** (v3) | `TOP` = flash address, `IDX` = source (anywhere: read through the caller's window), `ACC` = bytes | C = success (every byte read back), `TOP` past the last byte |
+| `0x08` | **FileExists** | `STR` = path, A = DirWalkAction | C = found (`FindFile` finds folders too) |
+| `0x0A` | **FileDelete** | `STR` = path | C = success. A folder must be empty and not the current folder (`DirectoryNotEmpty`) |
+| `0x0E` | **FileStartSave** | `STR` = path | C = success. Replaces an existing file of the same name; a folder of that name gives `IsADirectory` |
+| `0x10` | **FileAppendStream** | `SectorSource` = data, `TransferLength` = bytes | C = success, clear when the disk is full |
+| `0x12` | **FileEndSave** | A = flags: `0x80` executable, `0x20` VM program, `0x40` a folder (save no data), `0x00` data | C = success |
+| `0x14` | **FileStartLoad** | `STR` = path, A = DirWalkAction | C = success |
+| `0x16` | **FileNextStream** | - | C = data available; up to 256 bytes in `FileDataBuffer`, count in `TransferLength` |
+| `0x18` | **FileFormat** | - | Erases every file, makes `/bin`, the root becomes the current folder. C = success. `STR` changed |
+| `0x70` | **FileLoad** | `STR` = path, `IDX` = where to load, `ACC` = the most bytes that may be loaded, A = DirWalkAction | C = success, `ACC` = bytes loaded |
+| `0x72` | **FileSize** | `STR` = path, A = DirWalkAction | C = success, `TOP` = length (32-bit) |
+| `0x78` | **DirChange** | `STR` = path of a folder | C = success: it is the current folder |
+| `0x7A` | **DirName** | `IDX` = buffer, A = its size (at least 2) | C = success: the current folder's path (`/` for the root, else `/bin/sub`), null-terminated. If it does not fit: C clear, `FilenameTooLong`, the buffer holds `?`. Uses `HexBuffer` |
+| `0x7C` | **FileRename** | `STR` = path of a file, `IDX` = its new path | C = success: renamed, or moved to another folder. The new path taken: `FileExists`; a folder: `IsADirectory` (folders are not renamed or moved, as in Ken's `mv`). `STR` changed |
+| `0x7E` | **FileEntry** | `STR` = path of a folder (`""` = the current one), `ACC` = entry number to start at | C = found: `ACC` = its entry number (pass `ACC + 1` for the next), `STR` = its name, `TOP` = its length, A = its flags. C clear when there are no more (`LastError` not set) or on an error |
+| `0x80` | **DiskFree** | - | C = success, `TOP` = free bytes on the disk (32-bit) |
+| `0x74` | **FlashErase** (v3) | `TOP` = a flash address (19 bits, `0x00000`-`0x7FFFF`) in the 4K sector | C = success (the sector reads `0xFF`) |
+| `0x76` | **FlashWrite** (v3) | `TOP` = flash address, `IDX` = source (anywhere: read through the caller's window), `ACC` = bytes | C = success (every byte read back), `TOP` past the last byte |
 
 ### Flash (v3)
 
@@ -196,9 +200,10 @@ answer both with `InvalidSystemCall`.
 2. Call `FileNextStream` until C is clear, consuming all of `FileDataBuffer` each time.
 
 `FileLoad` loads a whole file in one call, straight from the card to `IDX`
-(about 20 cycles a byte at 14 MHz, against about 55 through FileNextStream and a copy). A file longer
+(about 17 cycles a byte at 14 MHz, against about 55 through FileNextStream and a copy). A file longer
 than `ACC` gives `OutOfMemory` before anything is loaded. FileLoad closes a load or save in
-progress and does not touch `FileDataBuffer`. FileSize keeps a load or save in progress.
+progress and may change `FileDataBuffer` (it reads the file's chain through it). FileSize keeps a
+load or save in progress.
 
 **Behaviour**
 - A file holds at most 16 MB - 1 (24-bit length). FileAppendStream fails with `EEPROMFull`
@@ -227,12 +232,12 @@ There is a single `FILE*` with value `1`; only one file may be open.
 
 | ID | Call | In | Out |
 |----|------|----|-----|
-| `0x30` | **FOpen** | `STR` = filename, `NEXT` = pointer to `"r"` or `"w"` | `TOP` = `1` (FILE*) or `0` (NULL) |
-| `0x31` | **FClose** | `NEXT` = FILE* | `TOP` = `0` or `-1` |
-| `0x32` | **FGetC** | `NEXT` = FILE* | `TOP` = byte `0`-`255`, or `-1` at EOF / error |
-| `0x33` | **FRead** | `IDX` = buffer, `IDY` = element size, `ACC` = element count, `NEXT` = FILE* | `TOP` = **bytes** read, or `-1` |
-| `0x34` | **FPutC** | `ACC` = byte, `NEXT` = FILE* | `TOP` = byte written, or `-1` |
-| `0x35` | **FWrite** | `IDX` = buffer, `IDY` = element size, `ACC` = element count, `NEXT` = FILE* | `TOP` = **bytes** written, or `-1` |
+| `0x60` | **FOpen** | `STR` = filename, `NEXT` = pointer to `"r"` or `"w"` | `TOP` = `1` (FILE*) or `0` (NULL) |
+| `0x62` | **FClose** | `NEXT` = FILE* | `TOP` = `0` or `-1` |
+| `0x64` | **FGetC** | `NEXT` = FILE* | `TOP` = byte `0`-`255`, or `-1` at EOF / error |
+| `0x66` | **FRead** | `IDX` = buffer, `IDY` = element size, `ACC` = element count, `NEXT` = FILE* | `TOP` = **bytes** read, or `-1` |
+| `0x68` | **FPutC** | `ACC` = byte, `NEXT` = FILE* | `TOP` = byte written, or `-1` |
+| `0x6A` | **FWrite** | `IDX` = buffer, `IDY` = element size, `ACC` = element count, `NEXT` = FILE* | `TOP` = **bytes** written, or `-1` |
 
 The mode `"wx"` writes an executable file (a program), as CC does.
 
@@ -248,10 +253,10 @@ The mode `"wx"` writes an executable file (a program), as CC does.
 
 | ID | Call | In | Out |
 |----|------|----|-----|
-| `0x0D` | **SerialWriteChar** | A = character | - |
-| `0x0E` | **SerialWaitForChar** | - | A = character (blocks). Returns `0x03` if a break is pending. |
-| `0x0F` | **SerialIsAvailable** | - | C = a character (or break) is waiting |
-| `0x10` | **IsBreak** | - | C = Ctrl-C or NMI break detected. Clears the break flag. |
+| `0x1A` | **SerialWriteChar** | A = character | - |
+| `0x1C` | **SerialWaitForChar** | - | A = character (blocks). Returns `0x03` if a break is pending. |
+| `0x1E` | **SerialIsAvailable** | - | C = a character (or break) is waiting |
+| `0x20` | **IsBreak** | - | C = Ctrl-C or NMI break detected. Clears the break flag. |
 
 Input is interrupt driven into a 256-byte ring buffer with automatic flow control. On v2
 (TL16C550C, 115200 baud, RTS/CTS) the BIOS stops taking bytes from the UART's FIFO
@@ -268,12 +273,12 @@ SerialWriteChar preserves A.
 
 | ID | Call | In | Out / preserves |
 |----|------|----|-----------------|
-| `0x11` | **PrintString** | `STR` = null-terminated string (max 255 chars) | - |
-| `0x12` | **PrintChar** | A = character | Preserves A |
-| `0x13` | **PrintHex** | A = byte | Prints 2 hex digits. Preserves A |
-| `0x14` | **PrintNewLine** | - | - |
-| `0x15` | **PrintSpace** | - | - |
-| `0x16` | **PrintSpaces** | Y = count | - |
+| `0x22` | **PrintString** | `STR` = null-terminated string (max 255 chars) | - |
+| `0x24` | **PrintChar** | A = character | Preserves A |
+| `0x26` | **PrintHex** | A = byte | Prints 2 hex digits. Preserves A |
+| `0x28` | **PrintNewLine** | - | - |
+| `0x2A` | **PrintSpace** | - | - |
+| `0x2C` | **PrintSpaces** | Y = count | - |
 
 ---
 
@@ -283,9 +288,9 @@ A 32-bit millisecond counter (`ZP.TICK0`-`TICK3`, `0x24`-`0x27`) is driven by a 
 
 | ID | Call | In | Out |
 |----|------|----|-----|
-| `0x17` | **TimeDelay** | `TOP` = milliseconds (32-bit) | Returns after the delay |
-| `0x18` | **TimeMillis** | - | `TOP` = ms since reset |
-| `0x19` | **TimeSeconds** | - | `TOP` = seconds since reset |
+| `0x2E` | **TimeDelay** | `TOP` = milliseconds (32-bit) | Returns after the delay |
+| `0x30` | **TimeMillis** | - | `TOP` = ms since reset |
+| `0x32` | **TimeSeconds** | - | `TOP` = seconds since reset |
 
 **Behaviour**
 - The counter is read with interrupts disabled, so a reading is never torn by a carry.
@@ -301,9 +306,9 @@ Pins `0`-`7` are VIA port A, pins `8`-`15` are VIA port B. Pins 8 and 9 are the 
 
 | ID | Call | In | Out |
 |----|------|----|-----|
-| `0x26` | **PinMode** | A = pin, Y = `0` input / `1` output | - |
-| `0x27` | **PinRead** | A = pin | A = `0` or `1`; Z set when low |
-| `0x28` | **PinWrite** | A = pin, Y = `0` low / `1` high | - |
+| `0x4C` | **PinMode** | A = pin, Y = `0` input / `1` output | - |
+| `0x4E` | **PinRead** | A = pin | A = `0` or `1`; Z set when low |
+| `0x50` | **PinWrite** | A = pin, Y = `0` low / `1` high | - |
 
 Pin numbers above 15 return C clear with `NumericOverflow` and change nothing.
 Pins 8 and 9 stay the I2C bus's: PinMode refuses to make either an output (C clear,
@@ -320,18 +325,18 @@ Values are signed 32-bit, LSB first. Results go to `NEXT`; comparisons return C.
 
 | ID | Call | Result |
 |----|------|--------|
-| `0x1A` | **LongAdd** | `NEXT = NEXT + TOP` |
-| `0x1B` | **LongSub** | `NEXT = NEXT - TOP` |
-| `0x1C` | **LongMul** | `NEXT = NEXT * TOP` |
-| `0x1D` | **LongDiv** | `NEXT = NEXT / TOP` (C clear and `DivisionByZero` if `TOP = 0`) |
-| `0x1E` | **LongMod** | `NEXT = NEXT % TOP` |
-| `0x1F` | **LongPrint** | Prints `TOP` in decimal |
-| `0x20` | **LongLT** | C = `NEXT < TOP` |
-| `0x21` | **LongGT** | C = `NEXT > TOP` |
-| `0x22` | **LongEQ** | C = `NEXT == TOP` |
-| `0x23` | **LongNE** | C = `NEXT != TOP` |
-| `0x24` | **LongLE** | C = `NEXT <= TOP` |
-| `0x25` | **LongGE** | C = `NEXT >= TOP` |
+| `0x34` | **LongAdd** | `NEXT = NEXT + TOP` |
+| `0x36` | **LongSub** | `NEXT = NEXT - TOP` |
+| `0x38` | **LongMul** | `NEXT = NEXT * TOP` |
+| `0x3A` | **LongDiv** | `NEXT = NEXT / TOP` (C clear and `DivisionByZero` if `TOP = 0`) |
+| `0x3C` | **LongMod** | `NEXT = NEXT % TOP` |
+| `0x3E` | **LongPrint** | Prints `TOP` in decimal |
+| `0x40` | **LongLT** | C = `NEXT < TOP` |
+| `0x42` | **LongGT** | C = `NEXT > TOP` |
+| `0x44` | **LongEQ** | C = `NEXT == TOP` |
+| `0x46` | **LongNE** | C = `NEXT != TOP` |
+| `0x48` | **LongLE** | C = `NEXT <= TOP` |
+| `0x4A` | **LongGE** | C = `NEXT >= TOP` |
 
 **Behaviour**
 - No call changes `TOP`; comparisons change neither `NEXT` nor `TOP`.
@@ -376,8 +381,8 @@ runs through `vm` the line reads `vm path ...`.
 
 | ID | Call | In | Out |
 |----|------|----|-----|
-| `0x36` | **ArgCount** | - | A = number of arguments including the command. C set |
-| `0x37` | **ArgGet** | A = index (`0` = command) | `STR` = pointer to the argument; C clear if out of range |
+| `0x6C` | **ArgCount** | - | A = number of arguments including the command. C set |
+| `0x6E` | **ArgGet** | A = index (`0` = command) | `STR` = pointer to the argument; C clear if out of range |
 
 Arguments are as typed: letters (either case), digits, `.`, `-` and `/` (the shell drops other characters).
 

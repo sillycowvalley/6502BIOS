@@ -28,7 +28,8 @@ public class HexTests
         var m = new BiosMachine();
         var applet = Builds.Applet("SysCallTest/SysTest.asm");
         string text = m.UploadHex("systest", applet.ToIntelHex());
-        Assert.Equal(new string('.', (applet.Size + 15) / 16) + "\n", text);
+        int records = (applet.Size + Hopper6502.Asm.AssemblyResult.HexRecordSize - 1) / Hopper6502.Asm.AssemblyResult.HexRecordSize;
+        Assert.Equal(new string('.', records) + "\n", text);   // a dot per record
         var file = m.Disk.Files().Single();
         Assert.Equal("systest", file.Name);
         Assert.True(file.Executable);

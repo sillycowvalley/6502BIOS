@@ -1,7 +1,7 @@
 .CONST
-    Print.NewLine 0x14
-    Print.String  0x11
-    ArgGet        0x37
+    Print.NewLine 0x28
+    Print.String  0x22
+    ArgGet        0x6E
 
 .DATA
     STR0 "r"

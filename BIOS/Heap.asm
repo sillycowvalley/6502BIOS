@@ -10,7 +10,7 @@ unit Heap
     // whose block header sits on a page boundary (the VM applet relies on this).
     // Allocated memory is cleared to zero.
     //
-    // Scratch: M0..M11 (p and q are private pointers). IDX and IDY are preserved,
+    // Scratch: M0..M12 (p and q are private pointers). IDX and IDY are preserved,
     // except that Allocate returns its result in IDX.
 
     const byte p  = ZP.M10;            // the free block being looked at
@@ -52,9 +52,25 @@ unit Heap
         STA [q], Y
     }
 
+    // As Allocate, but the memory is not cleared (MemAllocateRaw): for buffers the caller
+    // writes before it reads.
+    AllocateRaw()
+    {
+        LDA #1
+        STA ZP.M12
+        allocate();
+    }
+
     // ACC = bytes wanted. Out: IDX = memory (cleared), C set; or IDX = 0, C clear and
     // LastError = OutOfMemory. ACC is preserved.
     Allocate()
+    {
+        STZ ZP.M12                      // clear it
+        allocate();
+    }
+
+    // M12 = 0 to clear the memory.
+    allocate()
     {
         CLC
         LDA ZP.ACCL
@@ -150,7 +166,17 @@ unit Heap
         LDA ZP.M6
         LDX ZP.M7
         setNextOfM2();
-        // clear the block after its header: M4/M5 = size - 2 bytes from IDX + 2
+        // IDX = the block after its header
+        CLC
+        LDA pL
+        ADC #2
+        STA ZP.IDXL
+        LDA pH
+        ADC #0
+        STA ZP.IDXH
+        LDA ZP.M12
+        if (NZ) { SEC return; }         // AllocateRaw: not cleared
+        // clear it: M4/M5 = size - 2 bytes from IDX
         LDY #0
         SEC
         LDA [p], Y
@@ -160,14 +186,9 @@ unit Heap
         LDA [p], Y
         SBC #0
         STA ZP.M5
-        CLC
-        LDA pL
-        ADC #2
-        STA ZP.IDXL
+        LDA ZP.IDXL
         STA qL
-        LDA pH
-        ADC #0
-        STA ZP.IDXH
+        LDA ZP.IDXH
         STA qH
         // whole pages, then the rest
         LDA #0
@@ -179,6 +200,12 @@ unit Heap
             if (Z) { break; }
             loop
             {
+                STA [q], Y
+                INY
+                STA [q], Y
+                INY
+                STA [q], Y
+                INY
                 STA [q], Y
                 INY
                 if (Z) { break; }

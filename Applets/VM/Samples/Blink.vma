@@ -1,10 +1,10 @@
 ; LED Blink program - blink LED on pin 0 every second
 ; Exit on NMI button press
 .CONST
-    GPIO.PinMode    0x26
-    GPIO.PinWrite   0x28
-    Time.Delay      0x17
-    IsBreak         0x10
+    GPIO.PinMode    0x4C
+    GPIO.PinWrite   0x50
+    Time.Delay      0x2E
+    IsBreak         0x20
     ZP.TOP          0x12
     
 .DATA

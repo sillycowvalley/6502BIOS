@@ -4,12 +4,12 @@
     ZP.NEXT0     0x16
     ZP.NEXT2     0x18
     ZP.STR       0x1E
-    Time.Millis  0x18
-    Time.Seconds 0x19
-    Long.Add     0x1A
-    Long.Sub     0x1B
-    Long.Print   0x1F
-    Print.String 0x11
+    Time.Millis  0x30
+    Time.Seconds 0x32
+    Long.Add     0x34
+    Long.Sub     0x36
+    Long.Print   0x3E
+    Print.String 0x22
     
 .DATA
     STR0 "Noel's RetroLab Benchmark\n"

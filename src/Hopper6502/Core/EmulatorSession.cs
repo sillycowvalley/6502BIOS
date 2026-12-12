@@ -432,6 +432,7 @@ public sealed class EmulatorSession : IDisposable
             runTo = null;
             SyncBreakpoints();
         }
+        if (board.Serial is Uart16C550 uart) uart.FinishTransmit();   // the chip keeps sending while the CPU waits
         LastStop = reason;
         StopCount++;
     }

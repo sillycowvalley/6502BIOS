@@ -13,12 +13,12 @@
     ZP.TOP2      0x14
     ZP.TOP3      0x15
     
-    Print.NewLine 0x14
-    Print.Char    0x12
-    FOpen         0x30
-    FClose        0x31
-    FGetC         0x32
-    ArgGet        0x37
+    Print.NewLine 0x28
+    Print.Char    0x24
+    FOpen         0x60
+    FClose        0x62
+    FGetC         0x64
+    ArgGet        0x6E
 
 .DATA
     STR0 "r"

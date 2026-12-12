@@ -90,9 +90,8 @@ unit ZP // ZeroPage.asm
     const byte TICK2                = 0x26;  // Timer tick byte 2
     const byte TICK3                = 0x27;  // Timer tick byte 3 (MSB)
     
-    // DON'T MOVE THESE WITHOUT UPDATING EMULATOR:
-    const byte EmulatorPCL          = 0x28;  // BIT this to capture PC
-    const byte EmulatorPCH          = 0x29;  // Captured PC high byte
+    // 0x28: the BIOS's (its transmit FIFO count); 0x29: unused. (The old emulator's
+    // EmulatorPCL/H; this IDE's emulator does not use them.)
     
     // SHARED LEAF FUNCTION WORKSPACE
     // Complex leaf methods that never call each other can share this space:

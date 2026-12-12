@@ -44,8 +44,14 @@ unit Hex
         if (C)
         {
             LDA #20
-            drainFor();                 // the end of the last line
-            return;
+            STA Slots.S6
+            loop                        // the end of the last line: up to its LF, or 20 ms quiet
+            {
+                waitFor();
+                if (NC) { SEC return; } // quiet
+                CMP #0x0A
+                if (Z) { SEC return; }
+            }
         }
         File.Close();                   // nothing is written to the directory
         CMP #0
@@ -210,22 +216,30 @@ unit Hex
         STA Slots.S6
         loop
         {
-            LDA ZP.TICK0
-            STA Slots.S7
-            loop
+            waitFor();
+            if (NC) { return; }
+        }
+    }
+
+    // Waits up to S6 ms for a character. Out: C set and A = the character, or C clear.
+    waitFor()
+    {
+        LDA ZP.TICK0
+        STA Slots.S7
+        loop
+        {
+            Serial.IsAvailable();
+            if (C)
             {
-                Serial.IsAvailable();
-                if (C)
-                {
-                    Serial.WaitForChar();
-                    break;
-                }
+                Serial.WaitForChar();
                 SEC
-                LDA ZP.TICK0
-                SBC Slots.S7
-                CMP Slots.S6
-                if (C) { return; }
+                return;
             }
+            SEC
+            LDA ZP.TICK0
+            SBC Slots.S7
+            CMP Slots.S6
+            if (C) { CLC return; }
         }
     }
 }
