@@ -247,7 +247,8 @@ the board, to compile, assemble or read there:
 | `/usr/include/interface` | the Interface files (`Interface\*.asm`) |
 
 Names are made lower case (`HexDump.VMA` becomes `hexdump.vma`; a `.asm` name too long for the
-card loses its `.asm`: `biosinterface`). It types `mkdir` for each folder, then `receive path` for each file and sends the file, so it needs
+card loses its `.asm`: `biosinterface`; a file over 32767 bytes, the most a BIOS file holds, is left
+out: `screenbuffer.asm`). It types `mkdir` for each folder, then `receive path` for each file and sends the file, so it needs
 `/bin` (Install /bin first). Files already there are replaced. A new sample in those folders goes
 with the next Install /usr.
 

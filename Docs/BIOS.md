@@ -10,7 +10,7 @@ if it stops fitting.
 
 | Board | Symbols | Disk | Console | Image | Free below the vectors |
 |-------|---------|------|---------|------:|------:|
-| **v2** | `CPU_14MHZ` (or `CPU_8MHZ` at bring-up), `W65C22_VIA`, `UART_16C550` | CompactFlash, with folders | TL16C550C, 115200 baud, RTS/CTS | 7,915 bytes | 271 bytes |
+| **v2** | `CPU_14MHZ` (or `CPU_8MHZ` at bring-up), `W65C22_VIA`, `UART_16C550` | CompactFlash, with folders | TL16C550C, 115200 baud, RTS/CTS | 7,940 bytes | 246 bytes |
 
 The v3 board ([Board3V3.md](Research/Board3V3.md)) has its
 own copy of the BIOS in `BIOS/V3/`, with its own copy of `Interface/`, kept as it is until the v3
@@ -31,11 +31,11 @@ What the ROM holds (bytes, code and data):
 | `Long` | 584 |
 | `CFile` | 499 |
 | `Messages` | 421 |
-| `CompactFlash` (with FileLoad's read loop, copied to RAM) | 351 |
+| `CompactFlash` (with FileLoad's read loop, copied to RAM) | 376 |
 | `Shell` (its own methods and data) | 204 |
 | `SysCalls` | 158 |
 | `Time`, `GPIO`, `Serial`, `Hex`, `Print`, `Args` | 582 |
-| **Total** | **7,915** |
+| **Total** | **7,940** |
 
 ## Source
 
@@ -265,7 +265,9 @@ so a card with few files is quick to search. Programs typed without a `/` are lo
 current folder first, then in `/bin`; the shell looks a program up once, with FileLoad itself.
 Where the time goes, and what keeps it down:
 
-- **The card.** Every access to its data register has 7 wait states. Reads and writes move four
+- **The card.** Before a command the BIOS waits until the card is ready (not busy), and after it
+  until the card asks for the data (a card may be late to show it is busy). Every access to its
+  data register has 7 wait states. Reads and writes move four
   bytes a loop; FileLoad moves whole pages through a loop in RAM whose stores are patched per
   page (about 17 cycles a byte). Every transfer ends within the system call that starts it (the
   real card corrupts a write held open between calls: it took the first byte of the second half

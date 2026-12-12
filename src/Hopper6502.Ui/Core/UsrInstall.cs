@@ -12,11 +12,15 @@ public sealed record UsrFile(string Path, byte[] Data);
 /// (<c>Benchmarks/*.asm</c>) in <c>/usr/src/asm</c>, and the units asm's programs use:
 /// <c>Applets/System</c> in <c>/usr/include/system</c> and <c>Interface</c> in
 /// <c>/usr/include/interface</c> (asm looks there for a unit its path does not lead to). Names are
-/// in lower case. Read from the repository when asked, so new files come along. UI-free.
+/// in lower case; a file over 32767 bytes (the most a BIOS file holds) is left out. Read from the
+/// repository when asked, so new files come along. UI-free.
 /// </summary>
 public static class UsrFiles
 {
     /// <summary>The folders, each after the one it goes in.</summary>
+    /// <summary>The largest file the BIOS takes (larger ones are left out).</summary>
+    public const int MaxFileSize = 0x7FFF;
+
     public static readonly string[] Folders =
     {
         "/usr", "/usr/src", "/usr/src/c", "/usr/src/vasm", "/usr/src/asm",
@@ -53,7 +57,9 @@ public static class UsrFiles
             {
                 string name = BoardName(Path.GetFileName(path));
                 if (name.Length == 0 || files.Any(f => f.Path == to + "/" + name)) continue;
-                files.Add(new UsrFile(to + "/" + name, store.ReadBytes(path)));
+                byte[] data = store.ReadBytes(path);
+                if (data.Length > MaxFileSize) continue;          // screenbuffer.asm: too big for a BIOS file
+                files.Add(new UsrFile(to + "/" + name, data));
             }
         }
         return files;

@@ -49,6 +49,8 @@ unit CompactFlash
     const uint DiskStatus = Address.DiskError + 4;
     const uint DiskErr    = Address.DiskError + 5;
 
+    const uint waitBits   = 0x0636;    // waitFor: the status bits it waits for
+
     enum Why
     {
         Busy        = 1,               // still busy after about 2 s
@@ -61,6 +63,7 @@ unit CompactFlash
 
     const byte busy      = 0x80;       // status bits
     const byte drq       = 0x08;
+    const byte ready     = 0x40;
     const byte err       = 0x01;
 
     const byte cmdRead     = 0x20;
@@ -102,6 +105,17 @@ unit CompactFlash
     // Waits while the card is busy. Out: C set if it then reports no error.
     wait()
     {
+        LDA #0
+        waitFor();
+    }
+
+    // A = status bits that must be set (drq, or 0): waits until the card is not busy and has
+    // them. A card may raise BSY a moment after a command (ATA allows 400 ns), so a status
+    // read straight after it can show neither BSY nor DRQ: the bits are waited for, not
+    // looked at once. Out: C set; C clear after about 2 s (Busy or NoData) or on CardError.
+    waitFor()
+    {
+        STA waitBits
         LDA #40                         // 40 x 65536 polls: about 2 s at 14 MHz
         STA ZP.TEMP
         LDX #0
@@ -111,11 +125,21 @@ unit CompactFlash
             LDA ZP.CFSTATUS
             if (PL)
             {
-                AND # err
+                BIT waitBits            // V = waiting for ready, before a command: the error
+                if (NV)                 //     bit is then the last command's
+                {
+                    LSR A               // err (bit 0) into C
+                    if (C)
+                    {
+                        LDA # Why.CardError
+                        Failed();
+                        return;
+                    }
+                }
+                LDA ZP.CFSTATUS
+                AND waitBits
+                CMP waitBits
                 if (Z) { SEC return; }
-                LDA # Why.CardError
-                Failed();
-                return;
             }
             DEX
             if (Z)
@@ -128,7 +152,9 @@ unit CompactFlash
                 }
             }
         }
-        LDA # Why.Busy
+        LDA ZP.CFSTATUS
+        if (MI) { LDA # Why.Busy }
+        else    { LDA # Why.NoData }
         Failed();
     }
 
@@ -149,6 +175,9 @@ unit CompactFlash
     {
         PHA
         STA DiskCmd
+        LDA # ready                     // not busy (a write before may still be going on) and ready
+        waitFor();
+        if (NC) { PLA return; }
         LDA #1
         STA ZP.CFCOUNT
         LDA lbaL
@@ -162,13 +191,8 @@ unit CompactFlash
         STA ZP.CFDEVICE
         PLA
         STA ZP.CFCOMMAND
-        wait();
-        if (NC) { return; }
-        LDA ZP.CFSTATUS
-        AND # drq
-        if (NZ) { SEC return; }
-        LDA # Why.NoData
-        Failed();
+        LDA # drq
+        waitFor();
     }
 
     // Starts reading sector lbaL/lbaH; the caller then reads 512 bytes with readPage / readLimited.

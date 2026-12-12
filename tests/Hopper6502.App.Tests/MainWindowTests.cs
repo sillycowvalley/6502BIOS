@@ -193,6 +193,8 @@ public class MainWindowTests
         Assert.Contains(samples, f => f.Path == "/usr/src/asm/sieve.asm");
         Assert.Contains(samples, f => f.Path == "/usr/include/system/definitions.asm");
         Assert.Contains(samples, f => f.Path == "/usr/include/interface/biosinterface");
+        Assert.All(samples, f => Assert.True(f.Data.Length <= UsrFiles.MaxFileSize, f.Path));
+        Assert.DoesNotContain(samples, f => f.Path == "/usr/include/system/screenbuffer");
         Assert.True(window.InstallUsr());
         Pump(window, () => window.Messages.Any(m => m.Text.StartsWith("Installed " + samples.Count + " files in /usr", StringComparison.Ordinal)
             || m.Level == MessageLevel.Error), 120000);

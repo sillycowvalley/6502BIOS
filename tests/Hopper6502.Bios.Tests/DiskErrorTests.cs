@@ -22,6 +22,23 @@ public class DiskErrorTests
     }
 
     [Fact]
+    public void ACardThatIsLateToShowBusyWorks()
+    {
+        // a real card may go on showing "ready" for a moment after a command or a written
+        // sector before it shows BSY or DRQ: the BIOS must wait for DRQ, not look once
+        var m = Board();
+        m.Sbc.Card.LateCycles = 20;                       // then busy for a while, as the real card was
+        m.Sbc.Card.BusyCyclesPerSector = 3000;
+        string ls = m.Command("ls /bin");
+        Assert.DoesNotContain("disk error", ls);
+        Assert.Contains("diskerr", ls);
+        Assert.DoesNotContain("disk error", m.Command("cp /bin/ls copy"));
+        Assert.DoesNotContain("disk error", m.Command("cp copy copy2"));
+        Assert.Equal(m.Disk.Read("bin/ls"), m.Disk.Read("copy2"));
+        Assert.Equal("no disk error since reset\n", m.Command("diskerr").Replace("\r", ""));
+    }
+
+    [Fact]
     public void ACardErrorIsRecorded()
     {
         var m = Board();
