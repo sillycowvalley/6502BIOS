@@ -296,8 +296,10 @@ wear spread); and `RX` / `TX` with the IDE's XMODEM sender and receiver.
 
 ## Open issues
 
-- The 14 MHz build on the real board, and a range of real CF cards (busy times, SET FEATURES 0x01
-  support), still need testing. So do the transfers left open between a sector's halves (a write
-  paused between system calls; ATA sets no timeout for PIO, but it is unproven on real cards).
+- One real board and card run the shell, Install /bin, edit, cc and the benchmarks, with
+  transfers left open between a sector's halves. The 14 MHz build and other CF cards (busy times, SET
+  FEATURES 0x01 support) still need testing.
+- A program built before the system call IDs were doubled is not refused: its old IDs reach
+  other calls (old TimeMillis 0x18 is now FileFormat). Rebuild every program for this BIOS.
 - The BIOS keeps the free count in RAM: a card changed behind its back (another computer) needs a
   reset before the next save.
