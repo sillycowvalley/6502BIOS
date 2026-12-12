@@ -25,6 +25,13 @@ the tests there (the **CI** workflow).
 **From the source**: open `Hopper6502.sln` in Visual Studio, right-click **Hopper6502** in
 Solution Explorer, choose **Set as Startup Project** and press F5.
 
+**In the browser**: https://sillycowvalley.github.io/6502BIOS/ runs the same IDE with nothing
+to install. The repository's BIOS, Interface, Applets, Benchmarks and Docs folders are built in
+(read only); your files go in `/Projects` and stay in the browser. File → Open from This
+Computer and Download All My Files move files in and out. The card is kept for the visit only,
+and there is no real-board console. More in the README's
+[Hopper 6502 on the web](../README.md#hopper-6502-on-the-web).
+
 The IDE reopens the files that were open when it last closed.
 
 ## The window

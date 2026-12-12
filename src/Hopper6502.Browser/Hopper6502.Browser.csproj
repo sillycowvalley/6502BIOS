@@ -1,0 +1,51 @@
+<Project Sdk="Microsoft.NET.Sdk.WebAssembly">
+
+  <!--
+    The Hopper 6502 IDE in the browser: the same screens as the Windows app (src/Hopper6502.Ui,
+    in Avalonia, drawn by WebAssembly), with the user's files kept in the browser and the
+    repository's BIOS, Interface, Applets, Benchmarks and Docs carried inside it, read only.
+    The GitHub Pages workflow (web.yml) publishes it with AOT compilation.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-browser</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+    <RootNamespace>Hopper6502</RootNamespace>
+    <!-- The settings are kept as JSON through reflection, as on Windows. -->
+    <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia.Browser" Version="11.2.3" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="11.2.3" />
+  </ItemGroup>
+
+  <!-- Selawik (made to match Segoe UI) and Cascadia Mono (for code), both Microsoft's, under
+       the SIL Open Font License (their licences are beside them). -->
+  <ItemGroup>
+    <AvaloniaResource Include="Assets\Fonts\*.ttf" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Hopper6502.Ui\Hopper6502.Ui.csproj" />
+  </ItemGroup>
+
+  <!-- The page's icon, published beside it. -->
+  <ItemGroup>
+    <Content Include="..\Hopper6502.Ui\Assets\hopper.png" Link="wwwroot\hopper.png" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <!-- The repository's folders the IDE builds from, by their paths (read only in the browser). -->
+  <ItemGroup>
+    <EmbeddedResource Include="..\..\BIOS\**\*.asm;..\..\BIOS\**\*.md" LogicalName="files/BIOS/%(RecursiveDir)%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\..\Interface\**\*.asm;..\..\Interface\**\*.md" LogicalName="files/Interface/%(RecursiveDir)%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\..\Applets\**\*.*" Exclude="..\..\Applets\**\*.hex;..\..\Applets\**\*.bin;..\..\Applets\**\*.lst" LogicalName="files/Applets/%(RecursiveDir)%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\..\Benchmarks\**\*.*" LogicalName="files/Benchmarks/%(RecursiveDir)%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\..\Docs\*.md" LogicalName="files/Docs/%(Filename)%(Extension)" />
+  </ItemGroup>
+
+</Project>

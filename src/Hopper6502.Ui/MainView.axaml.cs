@@ -355,9 +355,10 @@ public partial class MainView : UserControl
 
     /// <summary>
     /// The longest the timer's tick runs the board where it has no thread of its own (the browser),
-    /// so the page still draws and takes keys between ticks.
+    /// so the page still draws and takes keys between ticks. Measured in headless Chromium: 12 ms
+    /// gave the board 9 MHz flat out, 40 ms 12 MHz (drawing the page takes the rest of the time).
     /// </summary>
-    private static readonly TimeSpan EmulatorBudget = TimeSpan.FromMilliseconds(12);
+    private static readonly TimeSpan EmulatorBudget = TimeSpan.FromMilliseconds(40);
 
     /// <summary>One tick of the timer, for tests.</summary>
     internal void Tick() => OnTick(null, EventArgs.Empty);

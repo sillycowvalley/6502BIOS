@@ -1,0 +1,13 @@
+{
+  "name": "Hopper 6502 IDE",
+  "short_name": "Hopper 6502",
+  "description": "Hopper Assembly for the Hopper 6502 SBC: edit, build, emulate and debug.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#DCE8F6",
+  "theme_color": "#1E3287",
+  "icons": [
+    { "src": "hopper.png", "sizes": "256x256", "type": "image/png" }
+  ]
+}

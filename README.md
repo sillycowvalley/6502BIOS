@@ -1,8 +1,9 @@
 # Hopper 6502 BIOS and IDE
 
 The BIOS for the [Hopper 6502 SBC](Docs/Hardware.md) (a 65C02 board with a 16550 serial port, a
-65C22 VIA and a CompactFlash card), its documentation, and a Windows IDE for writing, building and
-debugging Hopper Assembly for it.
+65C22 VIA and a CompactFlash card), its documentation, and an IDE for writing, building and
+debugging Hopper Assembly for it, on Windows or in the browser at
+**https://sillycowvalley.github.io/6502BIOS/** (see [Hopper 6502 on the web](#hopper-6502-on-the-web)).
 
 ![The Hopper 6502 IDE debugging an applet](Docs/Images/ide-debugging.png)
 
@@ -29,6 +30,43 @@ self-contained for 64-bit Windows, checks it starts, and creates the release and
 zip. A version with a suffix makes a pre-release. `.github/workflows/ci.yml` runs all the tests on Linux
 for pull requests to main and pushes to main.
 
+## Hopper 6502 on the web
+
+The same IDE, menus and dialogs as on Windows, in the browser (Avalonia drawn by WebAssembly),
+at https://sillycowvalley.github.io/6502BIOS/. Nothing to install, no account.
+
+- `BIOS/`, `Interface/`, `Applets/`, `Benchmarks/` and `Docs/` are built in, read only: open
+  them with File → Open, build and run them. Your own files go in `/Projects` (or folders you
+  make) and are kept in this browser; save a built-in file under another name to change it.
+- **File → Open from This Computer…** takes `.asm` files, or a zip of them; **Download This
+  File…** and **Download All My Files (zip)…** save to the computer. Clearing the browser's site
+  data clears your files, so download a zip to keep them.
+- The emulated CompactFlash card lives in memory for the visit only (a blank card, with `/bin`
+  filled when an applet runs, as on Windows).
+- No real board (Tools → Real Board Console) and no Exit: those need the Windows app.
+- The other windows (Board Files, Profile, Quick Reference, the dialogs) are panels over the
+  page. Help's documents open on GitHub in a new tab.
+- Text is in Selawik and code in Cascadia Mono, Microsoft's open fonts made to match Segoe UI
+  and Consolas, which a browser cannot carry (`src/Hopper6502.Browser/Assets/Fonts`, with their
+  licences).
+- The emulator runs from the page's timer (a browser has one thread): about 12 MHz flat out in
+  headless Chromium on a 4-core cloud machine, a little under the board's 14 MHz; a PC with a
+  graphics card draws the page faster and leaves the emulator more time.
+- JavaScript: `src/Hopper6502.Browser/wwwroot/main.js` starts .NET and asks before a tab with
+  unsaved edits closes, as only JavaScript can. Everything else is C#.
+
+`.github/workflows/web.yml` runs the tests and publishes it to GitHub Pages whenever main
+changes what it is built from. It is a separate solution, `Hopper6502.Browser.sln`, as it needs
+the .NET 10 SDK.
+
+**Once only, on github.com**: the repository's **Settings → Pages → Build and deployment →
+Source: GitHub Actions**.
+
+**To run it in Visual Studio**: open `Hopper6502.Browser.sln` in Visual Studio 2026 (with the
+.NET 10 SDK and, from the Visual Studio Installer's **Individual components**, ".NET WebAssembly
+build tools"). **Hopper6502.Browser** is the startup project; press F5 and Visual Studio opens
+it in the browser.
+
 ## Building and running
 
 1. Open `Hopper6502.sln` in Visual Studio 2022 (with the .NET 8 SDK).
@@ -42,6 +80,7 @@ The tests run headless in Test Explorer (**Test → Run All Tests**).
 | Folder | Contents |
 |--------|----------|
 | `src/Hopper6502` | The IDE on Windows: its window, Windows' file dialogs, the COM port |
+| `src/Hopper6502.Browser` | The IDE in the browser (WebAssembly; its own solution, `Hopper6502.Browser.sln`) |
 | `src/Hopper6502.Ui` | The IDE's screens (Avalonia, Windows 7 look) and their UI-free core; what differs by platform is behind `IHopperPlatform` |
 | `src/Hopper6502.Asm` | The Hopper Assembly assembler |
 | `src/Hopper6502.Emu` | The emulator: 65C02, 65C22 VIA, 16550 UART, CompactFlash, the v2 and v3 boards |
