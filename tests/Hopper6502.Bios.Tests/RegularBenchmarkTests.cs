@@ -143,7 +143,7 @@ public class RegularBenchmarkTests
     }
 
     /// <summary>The picture the Mandelbrot listing draws, computed here in C#, the listing's C line for line.</summary>
-    private static string MandelbrotPicture()
+    internal static string MandelbrotPicture()
     {
         const string glyphs = ".,'~=+:;*%&$OXB#";
         var sb = new StringBuilder();
