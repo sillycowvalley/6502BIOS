@@ -22,11 +22,18 @@ public static class Builds
     /// <summary>A benchmark under Benchmarks/ (the regular benchmarks, built as applets).</summary>
     public static AssemblyResult Benchmark(string relative) => Get(TestPaths.Repo(Path.Combine("Benchmarks", relative)));
 
-    private static AssemblyResult Get(string path, string[]? defines = null)
+    /// <summary>A program built without the optimiser: the layout the board's own assembler (Applets/Asm) produces.</summary>
+    public static AssemblyResult Plain(string repoRelative) => Get(TestPaths.Repo(repoRelative), null, optimise: false);
+
+    internal static AssemblyResult Get(string path, string[]? defines = null, bool optimise = true)
     {
-        string key = defines == null ? path : path + "|" + string.Join(",", defines);
+        string key = (defines == null ? path : path + "|" + string.Join(",", defines)) + (optimise ? "" : "|plain");
         var result = cache.GetOrAdd(key, _ => new Lazy<AssemblyResult>(() =>
-            Assembler.Assemble(path, defines == null ? null : new AssemblerOptions { Defines = new(defines) }))).Value;
+        {
+            var options = defines == null ? new AssemblerOptions() : new AssemblerOptions { Defines = new(defines) };
+            options.Optimise = optimise;
+            return Assembler.Assemble(path, options);
+        })).Value;
         if (!result.Success)
             throw new InvalidOperationException($"{path} does not assemble:\n" + string.Join("\n", result.Messages.Take(20)));
         return result;
