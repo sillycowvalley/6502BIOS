@@ -4,7 +4,8 @@ using Xunit.Abstractions;
 namespace Hopper6502.Bios.Tests;
 
 /// <summary>
-/// The regular benchmarks (Benchmarks/*.asm) on the v2 board at 14 MHz: each is built, run by name,
+/// The regular benchmarks (Benchmarks/*.asm, and sieve.c and mandel.c from Applets/C/Samples compiled by CC on
+/// the board) on the v2 board at 14 MHz: each is built, run by name,
 /// its printed result checked, and its emulated cycles reported (from the command's Enter to the next
 /// prompt: the program's load, its output and its exit included). The figures are in Benchmarks/README.md;
 /// each test fails if its benchmark gets more than 10% slower than the recorded figure.
@@ -23,6 +24,26 @@ public class RegularBenchmarkTests
         var m = new BiosMachine(boot: false);
         m.Disk.Write(name, build.Image, true);
         m.Boot();
+        return Time(m, name, build.Size, recorded);
+    }
+
+    /// <summary>Compiles the C sample (Applets/C/Samples) with CC on the board, runs it and returns its output, without CRs.</summary>
+    private string RunC(string sample, long recorded)
+    {
+        string name = Path.GetFileNameWithoutExtension(sample);
+        var m = new BiosMachine(boot: false);
+        m.Disk.Write("bin/cc", Builds.Applet("C/CC.asm").Image, true);
+        m.Disk.Write(sample, File.ReadAllBytes(TestPaths.Repo(Path.Combine("Applets", "C", "Samples", sample))), false);
+        m.Boot();
+        string compile = m.Command("cc " + name, 8_000_000_000);
+        var program = m.Disk.Files().SingleOrDefault(f => f.Name == name && f.Executable);
+        Assert.True(program != null, compile);
+        return Time(m, name, m.Disk.Read(name).Length, recorded);
+    }
+
+    /// <summary>Runs NAME, checks its cycles against the recorded figure and returns its output, without CRs.</summary>
+    private string Time(BiosMachine m, string name, int size, long recorded)
+    {
         m.Mark();
         m.Type(name + "\r");
         m.WaitFor("\n", 50_000_000);
@@ -30,7 +51,7 @@ public class RegularBenchmarkTests
         string text = BoardConsole.BeforePrompt(m.WaitFor("$ ", 20_000_000_000)).Replace("\r", "");
         long cycles = m.LastMatchCycle - start;
         log.WriteLine(text);
-        log.WriteLine($"{name}: {build.Size} bytes, {cycles:N0} cycles, {cycles / Hz:F3} s at 14 MHz");
+        log.WriteLine($"{name}: {size} bytes, {cycles:N0} cycles, {cycles / Hz:F3} s at 14 MHz");
         Assert.True(cycles <= recorded * 11 / 10, $"{name}: {cycles} cycles, recorded {recorded}");
         return text;
     }
@@ -39,6 +60,14 @@ public class RegularBenchmarkTests
     public void Sieve()
     {
         string text = Run("Sieve.asm", "SIEVE", Recorded.Sieve);
+        Assert.StartsWith("10 iterations\n\n1899 primes\n", text);
+        Assert.Matches(@"\n\d+ ms\n$", text);
+    }
+
+    [Fact]
+    public void SieveC()
+    {
+        string text = RunC("sieve.c", Recorded.SieveC);
         Assert.StartsWith("10 iterations\n\n1899 primes\n", text);
         Assert.Matches(@"\n\d+ ms\n$", text);
     }
@@ -55,6 +84,14 @@ public class RegularBenchmarkTests
     public void Mandelbrot()
     {
         string text = Run("Mandelbrot.asm", "MANDELBRO", Recorded.Mandelbrot);
+        Assert.StartsWith(MandelbrotPicture(), text);
+        Assert.Matches(@"\n\d+ ms\n$", text);
+    }
+
+    [Fact]
+    public void MandelbrotC()
+    {
+        string text = RunC("mandel.c", Recorded.MandelbrotC);
         Assert.StartsWith(MandelbrotPicture(), text);
         Assert.Matches(@"\n\d+ ms\n$", text);
     }
@@ -132,5 +169,7 @@ public class RegularBenchmarkTests
         public const long Mandelbrot = 58_297_634;
         public const long InterfaceAge = 55_528_883;
         public const long Nrl = 1_996_208;
+        public const long SieveC = 150_156_052;
+        public const long MandelbrotC = 229_569_426;
     }
 }

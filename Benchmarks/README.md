@@ -1,8 +1,8 @@
 # Benchmarks
 
 Michael's regular benchmarks: the five he runs on all his machines, here as BIOS applets in
-Hopper Assembly. Each file is one benchmark, named so a version in another language can sit
-beside it (`Sieve.asm`, later `Sieve.c`).
+Hopper Assembly. Each file is one benchmark. The C versions of two of them
+are samples for the board's own C compiler: `Applets/C/Samples/sieve.c` and `mandel.c`.
 
 Each one does exactly the work of the listing that defines it (the definitions are in the TTLSim
 repository, `Ida/Documentation`), prints its result so it can be checked, then prints its time
@@ -21,8 +21,21 @@ name to the next prompt, so loading the program, its output and its exit are inc
 | NRL | `NRL.asm` | Noel's Retro Lab's loop test: 10 passes, each summing 1 to 1000 (32-bit sum through the BIOS `LongAdd`). Prints ten dots and `500500` | 1,996,208 | 0.14 |
 | Interface Age | `InterfaceAge.asm` | The Prime Number Cruncher (Interface Age, June 1980): N to 1000, K to 500, 60,195 trials. Prints `Starting:`, 1 and the 168 primes to 997, `Finished.` | 55,528,883 | 3.97 |
 
+### C beside assembly
+
+The same work in C, compiled by CC on the board (`cc sieve`, `cc mandel`), same output.
+Measured the same way.
+
+| Benchmark | Assembly | C | C cycles | C is slower by |
+|---|---:|---:|---:|---:|
+| BYTE sieve | 0.76 s | 10.73 s (`sieve.c`) | 150,156,052 | 14 x |
+| Mandelbrot | 4.16 s | 16.40 s (`mandel.c`) | 229,569,426 | 4 x |
+
+`mandel.c` keeps its numbers in `long`: CC's `int` is not yet signed (an open issue in
+`Applets/C/Docs/CProject.md`).
+
 The tests are `tests/Hopper6502.Bios.Tests/RegularBenchmarkTests.cs`. They build and run
-each benchmark, check what it prints (the Mandelbrot picture and the cruncher's numbers are
+each benchmark (the C ones compiled by CC on the emulated board), check what it prints (the Mandelbrot picture and the cruncher's numbers are
 worked out in C# from the listings), and fail if a benchmark gets more than 10% slower than the
 cycles above. When an optimisation makes one faster, update the figure here and in the test.
 
