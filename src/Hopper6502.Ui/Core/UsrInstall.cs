@@ -40,7 +40,7 @@ public static class UsrFiles
                 .Where(p => store.FileExists(p) && p.EndsWith(extension, StringComparison.OrdinalIgnoreCase))
                 .OrderBy(p => p, StringComparer.Ordinal))
             {
-                string name = BoardName(Path.GetFileName(path), extension);
+                string name = BoardName(Path.GetFileName(path));
                 if (name.Length == 0 || files.Any(f => f.Path == to + "/" + name)) continue;
                 files.Add(new UsrFile(to + "/" + name, store.ReadBytes(path)));
             }
@@ -48,12 +48,11 @@ public static class UsrFiles
         return files;
     }
 
-    /// <summary>The name on the board: the extension in lower case, at most 15 of a-z, A-Z, 0-9, '.' and '-'; "" if it cannot be.</summary>
-    public static string BoardName(string fileName, string extension)
+    /// <summary>The name on the board: in lower case, at most 15 of a-z, 0-9, '.' and '-'; "" if it cannot be.</summary>
+    public static string BoardName(string fileName)
     {
-        string stem = fileName[..^extension.Length];
-        string name = stem + extension.ToLowerInvariant();
-        bool ok = name.Length <= 15 && name.All(c => c is >= 'a' and <= 'z' or >= 'A' and <= 'Z' or >= '0' and <= '9' or '.' or '-');
+        string name = fileName.ToLowerInvariant();
+        bool ok = name.Length <= 15 && name.All(c => c is >= 'a' and <= 'z' or >= '0' and <= '9' or '.' or '-');
         return ok ? name : "";
     }
 }

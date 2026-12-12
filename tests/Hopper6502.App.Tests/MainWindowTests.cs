@@ -189,7 +189,7 @@ public class MainWindowTests
         // Tools -> Install /usr puts the samples in /usr/src/c and /usr/src/vasm with mkdir and receive
         var samples = UsrFiles.Find();
         Assert.Contains(samples, f => f.Path == "/usr/src/c/hello.c");
-        Assert.Contains(samples, f => f.Path == "/usr/src/vasm/Blink.vma");
+        Assert.Contains(samples, f => f.Path == "/usr/src/vasm/blink.vma");
         Assert.True(window.InstallUsr());
         Pump(window, () => window.Messages.Any(m => m.Text.StartsWith("Installed " + samples.Count + " files in /usr/src", StringComparison.Ordinal)
             || m.Level == MessageLevel.Error), 120000);
