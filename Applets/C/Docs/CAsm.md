@@ -15,8 +15,8 @@ Wrote sieve.asm
 
 It shares cc's front end (`Lexer`, `Parser`, `AST`); its code generator is `AsmGen.asm`, which
 writes the text through `AsmOut.asm`. The `.asm` it writes can be read and changed. It needs the
-C runtime in `/usr/include/c` and the System and Interface units in `/usr/include`: Install /usr
-puts them there ([IDE.md](../../../Docs/IDE.md#usr)). cca is 14 KB (cc is 18 KB).
+C runtime in `/usr/include/c` (`cruntime.asm` and `czp.asm`): Install /usr puts it there
+([IDE.md](../../../Docs/IDE.md#usr)). cca is 14 KB (cc is 18 KB).
 
 It will replace cc's code generator once it does everything cc does (see open issues).
 
@@ -48,7 +48,8 @@ Figures and tests: [Benchmarks/README.md](../../../Benchmarks/README.md).
   `LDY i`, `LDA [p], Y` (and `STA [p], Y`); other indexes add into `ZP.TOP`.
 - Constant expressions (`+ - * & |`, and `/ %` on 0..32767) are worked out when compiling:
   `malloc(size + 1)` loads 8191.
-- Conditions become flags and `if` / `loop` blocks: `while` is `loop` with `if (not) { break; }`.
+- Conditions become flags and `if` / `loop` blocks: `while` is `loop` with `if (not) { break; }`;
+  `continue` in a `for` runs the `for`'s next expression first.
   Signed comparisons use `SBC` and the overflow flag.
 - **Variables in zero page.** cca finds which functions call which. A function that is not
   recursive (cannot call itself, directly or through others) keeps its locals and parameters at
@@ -69,14 +70,20 @@ Figures and tests: [Benchmarks/README.md](../../../Benchmarks/README.md).
 `Applets/C/Runtime/CRuntime.asm` (`/usr/include/c/cruntime.asm` on the board): the frames,
 loads and stores, 16-bit multiply (on the sizes; 8 x 8 bits when both are under 256, else the
 smaller as the multiplier), divide and remainder (a one-byte remainder in A when the divisor is
-under 256; 8 steps for a dividend under 256), 32-bit ones (by the BIOS's `Long`),
-printf's conversions (`%d %ld %u %x %X %s %c %%`, a width for `%x`), `malloc`, `free`,
-`kbhit`, `main`'s arguments. Zero page: `0x5A-0x61`.
+under 256; 8 steps for a dividend under 256), 32-bit ones (by the BIOS), printf's conversions
+(`%d %ld %u %x %X %s %c %%`, a width for `%x`), `putchar`, `getch`, `kbhit`, `millis`,
+`seconds`, `delay`, `pinMode`, `digitalWrite`, `malloc`, `free`, the file functions (`fopen`,
+`fclose`, `fgetc`, `fputc`, `fread`, `fwrite`: the BIOS's one `FILE*`, [API.md](../../../Docs/API.md#c-style-file-io))
+and `main`'s arguments. Zero page: `0x5A-0x61`.
+
+It uses no System or Interface unit: it makes the BIOS calls by their numbers, and its only other
+unit is `CZP.asm` (`unit ZP`, the zero page names it and the programs use). Every name and token
+costs asm's memory on the board: an empty program takes about 12 KB of its 39 KB, where the
+System and Interface units took 26 KB.
 
 ## Open issues
 
-- Not yet: the file functions (`fopen` ...) and the OLED ones (cca says `Error: 0x0C` and
-  writes nothing); `continue` in a `for` loop (as cc).
+- Not yet: the OLED functions (cca says `Error: 0x0C` and writes nothing).
 - `*`, `/` and `%` load their left side into `ZP.TOP` and then move it to `ZP.NEXT`.
 - `p[i]` with an `int` index adds `p + i` into `ZP.TOP` each time.
 - A value that goes to a frame variable (a recursive function's) always passes through `ZP.TOP`.
@@ -85,5 +92,6 @@ printf's conversions (`%d %ld %u %x %X %s %c %%`, a width for `%x`), `malloc`, `
 - `%x` prints whole bytes in upper case (`%lx` of 100000 is `0186A0`).
 - A large program's `.asm` may not fit in asm's memory ([Asm.md](../../../Docs/Asm.md#open-issues)).
 
-Tests: `tests/Hopper6502.Bios.Tests/CcaTests.cs` (the samples, `tests/TestData/C/features.c`,
-blink, main's arguments, what it cannot do yet) and the benchmarks.
+Tests: `tests/Hopper6502.Bios.Tests/CcaTests.cs` (the samples, the tools Type, HexDump, ZP and
+Capture, `tests/TestData/C/features.c`, blink, main's arguments, what it cannot do yet) and the
+benchmarks.

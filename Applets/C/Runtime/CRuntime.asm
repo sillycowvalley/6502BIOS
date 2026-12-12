@@ -6,14 +6,36 @@ unit CRuntime
     // A function's locals and arguments are in its frame, [FP] + offset: locals first, then
     // its arguments in order. The frames are in a block of the heap and grow down.
 
-    uses "../../System/Definitions"
-    uses "../../System/Print"
-    uses "../../System/Long"
-    uses "../../System/Memory"
-    uses "../../System/Time"
-    uses "../../System/Serial"
-    uses "../../System/GPIO"
-    uses "../../System/Args"
+    // It uses no System or Interface unit (only CZP's zero page names): asm on the board then
+    // has room for bigger programs. The BIOS calls are made here by their numbers
+    // (Interface/BIOSInterface.asm).
+    uses "CZP"
+
+    const byte sysMemAllocate    = 0x00;
+    const byte sysMemFree        = 0x02;
+    const byte sysWaitForChar    = 0x1C;
+    const byte sysIsAvailable    = 0x1E;
+    const byte sysPrintString    = 0x22;
+    const byte sysPrintChar      = 0x24;
+    const byte sysPrintHex       = 0x26;
+    const byte sysTimeDelay      = 0x2E;
+    const byte sysTimeMillis     = 0x30;
+    const byte sysTimeSeconds    = 0x32;
+    const byte sysLongMul        = 0x38;
+    const byte sysLongDiv        = 0x3A;
+    const byte sysLongMod        = 0x3C;
+    const byte sysLongPrint      = 0x3E;
+    const byte sysPinMode        = 0x4C;
+    const byte sysPinWrite       = 0x50;
+    const byte sysFOpen          = 0x60;
+    const byte sysFClose         = 0x62;
+    const byte sysFGetC          = 0x64;
+    const byte sysFRead          = 0x66;
+    const byte sysFPutC          = 0x68;
+    const byte sysFWrite         = 0x6A;
+    const byte sysArgCount       = 0x6C;
+    const byte sysArgGet         = 0x6E;
+    const byte sysMemAllocateRaw = 0x82;
 
     const byte crtSlots  = 0x5A;
     const byte FP        = crtSlots+0;   // the current frame
@@ -38,14 +60,14 @@ unit CRuntime
         STA ZP.ACCL
         LDA #(stackSize / 256)
         STA ZP.ACCH
-        Memory.AllocateRaw();
+        LDX #sysMemAllocateRaw bios();
         if (NC)
         {
             LDA #(noStack % 256)
             STA ZP.STRL
             LDA #(noStack / 256)
             STA ZP.STRH
-            Print.String();
+            LDX #sysPrintString bios();
             CLC
             return;
         }
@@ -68,7 +90,7 @@ unit CRuntime
         STA ZP.IDXL
         LDA stackH
         STA ZP.IDXH
-        Memory.Free();
+        LDX #sysMemFree bios();
     }
 
     // A function's start: makes room for A bytes of locals.
@@ -184,9 +206,9 @@ unit CRuntime
     }
 
     // TOP = NEXT op TOP for longs (Long's results are in NEXT)
-    Mul32() { Long.Mul(); nextToTop(); }
-    Div32() { Long.Div(); nextToTop(); }
-    Mod32() { Long.Mod(); nextToTop(); }
+    Mul32() { LDX #sysLongMul bios(); nextToTop(); }
+    Div32() { LDX #sysLongDiv bios(); nextToTop(); }
+    Mod32() { LDX #sysLongMod bios(); nextToTop(); }
 
     // TOP0-1 = NEXT0-1 * TOP0-1 for ints (the low 16 bits). Works on the sizes, the smaller
     // one as the multiplier, so its loop runs once for each of that one's bits.
@@ -429,13 +451,13 @@ unit CRuntime
     PrintInt()
     {
         Widen();
-        Long.Print();
+        LDX #sysLongPrint bios();
     }
 
     // printf's %ld: prints the long in TOP0-3
     PrintLong()
     {
-        Long.Print();
+        LDX #sysLongPrint bios();
     }
 
     // Prints the string at A (low), Y (high)
@@ -443,14 +465,14 @@ unit CRuntime
     {
         STA ZP.STRL
         STY ZP.STRH
-        Print.String();
+        LDX #sysPrintString bios();
     }
 
     // printf's %u: prints TOP0-3 (the caller cleared the bytes above its value)
     PrintUnsigned()
     {
         // Long.Print takes it as signed: a 16-bit value is never negative here
-        Long.Print();
+        LDX #sysLongPrint bios();
     }
 
     // printf's %x: prints TOP0-3 in hexadecimal, at least A digits (leading zero bytes left out)
@@ -475,7 +497,7 @@ unit CRuntime
         {
             LDA ZP.TOP0, X
             PHX
-            Print.Hex();
+            LDX #sysPrintHex bios();
             PLX
             DEX
             if (MI) { break; }
@@ -485,7 +507,7 @@ unit CRuntime
     // kbhit(): TOP0 = 1 if a key is waiting (or Ctrl+C or NMI broke in), else 0
     KbHit()
     {
-        Serial.IsAvailable();
+        LDX #sysIsAvailable bios();
         LDA #0
         ROL A
         STA ZP.TOP0
@@ -497,7 +519,7 @@ unit CRuntime
         LDA #4
         Enter();
         LDA #0
-        Args.GetArg();
+        LDX #sysArgGet bios();
         LDY #0
         LDA ZP.STRL
         STA [FP], Y
@@ -509,11 +531,11 @@ unit CRuntime
         STA [FP], Y
         INY
         STA [FP], Y
-        Args.Count();
+        LDX #sysArgCount bios();
         CMP #2
         if (NC) { return; }
         LDA #1
-        Args.GetArg();
+        LDX #sysArgGet bios();
         LDY #2
         LDA ZP.STRL
         STA [FP], Y
@@ -529,14 +551,14 @@ unit CRuntime
         STA ZP.STRL
         LDA ZP.TOP1
         STA ZP.STRH
-        Print.String();
+        LDX #sysPrintString bios();
     }
 
     // printf's %c: prints the char in TOP0
     PrintChar()
     {
         LDA ZP.TOP0
-        Print.Char();
+        Char();
     }
 
     // malloc: TOP0-1 = a block of TOP0-1 bytes (0 if there is none)
@@ -546,7 +568,7 @@ unit CRuntime
         STA ZP.ACCL
         LDA ZP.TOP1
         STA ZP.ACCH
-        Memory.Allocate();
+        Allocate();
         LDA ZP.IDXL
         STA ZP.TOP0
         LDA ZP.IDXH
@@ -562,18 +584,136 @@ unit CRuntime
         if (Z) { return; }
         LDA ZP.TOP1
         STA ZP.IDXH
-        Memory.Free();
+        LDX #sysMemFree bios();
+    }
+
+    // fopen(name, mode): NEXT = the name, TOP = the mode -> TOP = the FILE* (1) or 0
+    FOpen()
+    {
+        LDA ZP.NEXT0
+        STA ZP.STRL
+        LDA ZP.NEXT1
+        STA ZP.STRH
+        fileToNext();
+        LDX # sysFOpen
+        JMP [ZP.BIOSDISPATCH]
+    }
+
+    // fclose(file): TOP = the file -> TOP = 0 or -1
+    FClose()
+    {
+        fileToNext();
+        LDX # sysFClose
+        JMP [ZP.BIOSDISPATCH]
+    }
+
+    // fgetc(file): TOP = the file -> TOP = the byte, or -1
+    FGetC()
+    {
+        fileToNext();
+        LDX # sysFGetC
+        JMP [ZP.BIOSDISPATCH]
+    }
+
+    // fputc(c, file): NEXT = c, TOP = the file -> TOP = c, or -1
+    FPutC()
+    {
+        LDA ZP.NEXT0
+        STA ZP.ACCL
+        LDA ZP.NEXT1
+        STA ZP.ACCH
+        fileToNext();
+        LDX # sysFPutC
+        JMP [ZP.BIOSDISPATCH]
+    }
+
+    // fread(buffer, size, count, file): IDX, IDY, ACC as the BIOS takes them, TOP = the file
+    // -> TOP = the bytes read, or -1
+    FRead()
+    {
+        fileToNext();
+        LDX # sysFRead
+        JMP [ZP.BIOSDISPATCH]
+    }
+
+    // fwrite: as fread -> TOP = the bytes written, or -1
+    FWrite()
+    {
+        fileToNext();
+        LDX # sysFWrite
+        JMP [ZP.BIOSDISPATCH]
+    }
+
+    // NEXT = the FILE* in TOP0-1
+    fileToNext()
+    {
+        LDA ZP.TOP0
+        STA ZP.NEXT0
+        LDA ZP.TOP1
+        STA ZP.NEXT1
+        STZ ZP.NEXT2
+        STZ ZP.NEXT3
     }
 
     // millis(): TOP0-3
     Millis()
     {
-        Time.Millis();
+        LDX #sysTimeMillis
+        JMP [ZP.BIOSDISPATCH]
     }
 
     // seconds(): TOP0-3
     Seconds()
     {
-        Time.Seconds();
+        LDX #sysTimeSeconds
+        JMP [ZP.BIOSDISPATCH]
+    }
+
+    // delay(ms): TOP0-3
+    Delay()
+    {
+        LDX #sysTimeDelay
+        JMP [ZP.BIOSDISPATCH]
+    }
+
+    // putchar and printf's text: prints A
+    Char()
+    {
+        LDX #sysPrintChar
+        JMP [ZP.BIOSDISPATCH]
+    }
+
+    // getch(): A = the next key (waits)
+    GetCh()
+    {
+        LDX #sysWaitForChar
+        JMP [ZP.BIOSDISPATCH]
+    }
+
+    // pinMode: A = pin, Y = mode
+    PinMode()
+    {
+        LDX #sysPinMode
+        JMP [ZP.BIOSDISPATCH]
+    }
+
+    // digitalWrite: A = pin, Y = value
+    PinWrite()
+    {
+        LDX #sysPinWrite
+        JMP [ZP.BIOSDISPATCH]
+    }
+
+    // ACC = size -> IDX = a cleared block, C set if there was one
+    Allocate()
+    {
+        LDX #sysMemAllocate
+        JMP [ZP.BIOSDISPATCH]
+    }
+
+    // the BIOS call X
+    bios()
+    {
+        JMP [ZP.BIOSDISPATCH]
     }
 }

@@ -74,6 +74,14 @@ void main() {
         j += i;
     }
     printf("while %d %d\n", i, j);
+    j = 0;
+    for (i = 0; i < 10; i++) {
+        if (i == 2 || i == 7) {
+            continue;
+        }
+        j += i;
+    }
+    printf("for continue %d %d\n", i, j);
 
     buffer = malloc(16);
     for (i = 0; i < 15; i++) {

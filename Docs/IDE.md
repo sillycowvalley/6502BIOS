@@ -245,7 +245,7 @@ the board, to compile, assemble or read there:
 | `/usr/src/asm` | the benchmarks (`Benchmarks\*.asm`), for `asm` ([Asm.md](Asm.md)) |
 | `/usr/include/system` | the System units (`Applets\System\*.asm`), which `asm` finds for `uses` |
 | `/usr/include/interface` | the Interface files (`Interface\*.asm`) |
-| `/usr/include/c` | the C runtime (`Applets\C\Runtime\*.asm`), for the programs `cca` writes ([CAsm.md](../Applets/C/Docs/CAsm.md)) |
+| `/usr/include/c` | the C runtime (`Applets\C\Runtime\*.asm`), all the programs `cca` writes need ([CAsm.md](../Applets/C/Docs/CAsm.md)) |
 
 Names are made lower case (`HexDump.VMA` becomes `hexdump.vma`; a `.asm` name too long for the
 card loses its `.asm`: `biosinterface`; a file over 32767 bytes, the most a BIOS file holds, is left
