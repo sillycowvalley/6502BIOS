@@ -60,7 +60,7 @@ public static class UsrFiles
 /// <summary>
 /// Puts the sample sources in /usr on the v2 board (Install /usr), as a person would at a terminal:
 /// <c>mkdir</c> the folders (one that exists is fine), then for each file <c>receive path</c> and
-/// the file as hex when the board says READY. Needs <c>/bin/mkdir</c> and <c>/bin/receive</c>
+/// the file as hex when the board says ready. Needs <c>/bin/mkdir</c> and <c>/bin/receive</c>
 /// (Install /bin). Stops at the first error. Board text passes through. UI-free.
 /// </summary>
 public sealed class UsrInstall
@@ -122,7 +122,7 @@ public sealed class UsrInstall
                 }
                 return files.Count == 0 ? Array.Empty<byte>() : Command();     // "file exists" is fine
             case Step.Command:
-                if (text.EndsWith("READY\n", StringComparison.Ordinal))
+                if (text.EndsWith("ready\n", StringComparison.OrdinalIgnoreCase))
                 {
                     step = Step.Payload;
                     seen.Clear();
@@ -138,7 +138,7 @@ public sealed class UsrInstall
                 return Array.Empty<byte>();
             default:
                 if (!BiosShell.Unix.EndsWithPrompt(text)) return Array.Empty<byte>();
-                if (!text.Contains("SAVED", StringComparison.Ordinal) || BiosShell.HasError(text))
+                if (!text.Contains("saved", StringComparison.OrdinalIgnoreCase) || BiosShell.HasError(text))
                 {
                     Error = $"receive {files[index].Path}: {text.Trim()}";
                     return Array.Empty<byte>();
