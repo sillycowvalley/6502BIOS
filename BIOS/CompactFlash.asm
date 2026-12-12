@@ -159,12 +159,22 @@ unit CompactFlash
         SEC
     }
 
-    // 256 bytes from the card to [buffer]
+    // 256 bytes from the card to [buffer] (four a loop: the card's wait states make each
+    // read slow, so the loop's own cost is kept small)
     readPage()
     {
         LDY #0
         loop
         {
+            LDA ZP.CFDATA
+            STA [buffer], Y
+            INY
+            LDA ZP.CFDATA
+            STA [buffer], Y
+            INY
+            LDA ZP.CFDATA
+            STA [buffer], Y
+            INY
             LDA ZP.CFDATA
             STA [buffer], Y
             INY
@@ -175,17 +185,34 @@ unit CompactFlash
     // A = n: reads 256 bytes from the card, keeping the first n at [buffer] (n = 0 keeps none)
     readLimited()
     {
-        STA ZP.TEMP
         LDY #0
+        CMP #0
+        if (NZ)
+        {
+            STA ZP.TEMP
+            loop
+            {
+                LDA ZP.CFDATA
+                STA [buffer], Y
+                INY
+                CPY ZP.TEMP
+                if (Z) { break; }
+            }
+            loop                        // the rest is read and dropped
+            {
+                LDA ZP.CFDATA
+                INY
+                if (Z) { return; }
+            }
+        }
+        LDX #64                         // 256 bytes read and dropped
         loop
         {
             LDA ZP.CFDATA
-            CPY ZP.TEMP
-            if (NC)
-            {
-                STA [buffer], Y
-            }
-            INY
+            LDA ZP.CFDATA
+            LDA ZP.CFDATA
+            LDA ZP.CFDATA
+            DEX
             if (Z) { break; }
         }
     }
@@ -213,6 +240,15 @@ unit CompactFlash
         LDY #0
         loop
         {
+            LDA [buffer], Y
+            STA ZP.CFDATA
+            INY
+            LDA [buffer], Y
+            STA ZP.CFDATA
+            INY
+            LDA [buffer], Y
+            STA ZP.CFDATA
+            INY
             LDA [buffer], Y
             STA ZP.CFDATA
             INY

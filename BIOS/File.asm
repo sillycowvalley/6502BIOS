@@ -108,14 +108,91 @@ unit File
             LDA ZP.M0
             ORA ZP.M1
             if (Z) { break; }
-            LDA [ZP.M2]
-            AppendByte();
-            if (NC) { return; }
-            INC ZP.M2
+            LDA mode
+            CMP # FileMode.Saving
+            if (NZ) { CLC return; }
+            LDA length2
+            CMP #0xFF
+            if (Z)                      // near 16 MB: a byte at a time, AppendByte checks the limit
+            {
+                LDA [ZP.M2]
+                AppendByte();
+                if (NC) { return; }
+                LDA #1
+            }
+            else
+            {
+                // as many bytes as fit in FileDataBuffer: 256 - fill, at most what is left
+                SEC
+                LDA #0
+                SBC fill                // room: 0 means 256
+                LDX ZP.M1
+                if (Z)                  // under 256 left: at most M0
+                {
+                    CMP #0
+                    if (Z)
+                    {
+                        LDA ZP.M0
+                    }
+                    else
+                    {
+                        CMP ZP.M0
+                        if (C) { LDA ZP.M0 }
+                    }
+                }
+                STA ZP.M4               // bytes this time (0 = 256)
+                LDY #0
+                LDX fill
+                loop
+                {
+                    LDA [ZP.M2], Y
+                    STA Buffers.FileDataBuffer, X
+                    INX
+                    INY
+                    CPY ZP.M4
+                    if (Z) { break; }
+                }
+                STX fill
+                LDA ZP.M4               // length += bytes this time
+                if (Z)
+                {
+                    INC length1
+                    if (Z) { INC length2 }
+                }
+                else
+                {
+                    CLC
+                    ADC length0
+                    STA length0
+                    if (C)
+                    {
+                        INC length1
+                        if (Z) { INC length2 }
+                    }
+                }
+                LDA fill
+                if (Z)
+                {
+                    flushHalf();
+                    if (NC) { failSave(); return; }
+                }
+                LDA ZP.M4
+            }
+            // source += A, left -= A (A = 0: 256)
+            STA ZP.M4
+            CLC
+            ADC ZP.M2
+            STA ZP.M2
+            if (C) { INC ZP.M3 }
+            LDA ZP.M4
             if (Z) { INC ZP.M3 }
+            SEC
             LDA ZP.M0
+            SBC ZP.M4
+            STA ZP.M0
+            if (NC) { DEC ZP.M1 }
+            LDA ZP.M4
             if (Z) { DEC ZP.M1 }
-            DEC ZP.M0
         }
         SEC
     }

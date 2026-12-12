@@ -181,6 +181,12 @@ unit Heap
             {
                 STA [q], Y
                 INY
+                STA [q], Y
+                INY
+                STA [q], Y
+                INY
+                STA [q], Y
+                INY
                 if (Z) { break; }
             }
             INC qH
