@@ -152,8 +152,8 @@ public class AppletTestsV2
 
     /// <summary>
     /// BENCH (Applets/Tools/bench.asm), the bring-up's test of the user LED, user button and I2C
-    /// header: it finds a device at 0x3C (an EEPROM model stands in for the OLED), lights PA0 while
-    /// PA1 is held low, and a key ends it with the LED off.
+    /// header: it finds a device at 0x3C (an EEPROM model stands in for the OLED, and takes its
+    /// picture), lights PA0 while PA1 is held low, and a key ends it with the LED off.
     /// </summary>
     [Theory]
     [InlineData(14_000_000, true)]
@@ -169,7 +169,7 @@ public class AppletTestsV2
         m.Type("BENCH\r");
         string text = m.WaitFor("ANY KEY ENDS.\n", 4_000_000_000);
         log.WriteLine(text);
-        Assert.Contains(withDevice ? "I2C: 3C\n" : "I2C: NONE\n", text);
+        Assert.Contains(withDevice ? "I2C: 3C\nOLED: DONE\n" : "I2C: NONE\nHOLD", text);
 
         m.Run(clockHz / 100);
         Assert.Equal(0, m.Sbc.Via.A.Pins & 0x01);                     // button up: LED off
@@ -190,19 +190,24 @@ public class AppletTestsV2
     }
 
     /// <summary>
-    /// OLED (Applets/Tools/oled.asm) sets up a 128 x 64 SSD1306 and fills all of it: eight lines
-    /// of 21 characters, the text on lines 1, 3 and 5 one cell in.
+    /// BENCH (Applets/Tools/bench.asm) with an SSD1306 at 0x3C sets it up as 128 x 64 and fills all
+    /// of it: eight lines of 21 characters, the text on lines 1, 3 and 5 one cell in.
     /// </summary>
     [Fact]
-    public void OledFillsA128By64Display()
+    public void BenchFillsA128By64Oled()
     {
         var m = new BiosMachineV2(boot: false);
-        m.Disk.Write("OLED.COM", Builds.Applet("Tools/oled.asm").Image, true);
+        m.Disk.Write("BENCH.COM", Builds.Applet("Tools/bench.asm").Image, true);
         var oled = new Ssd1306();
         oled.Scribble();
         m.Sbc.I2c.Attach(oled);
         m.Boot();
-        Assert.Equal("OLED: DONE\n", Run(m, "OLED"));
+        m.Mark();
+        m.Type("BENCH\r");
+        string text = m.WaitFor("ANY KEY ENDS.\n", 4_000_000_000);
+        m.Type("X");
+        m.WaitFor("> ", 1_000_000_000);
+        Assert.Contains("I2C: 3C\nOLED: DONE\n", text);
         log.WriteLine(oled.Picture(0, 128, 8));
 
         Assert.Equal(new byte[] { 0x7F, 0x08, 0x08, 0x08, 0x7F, 0x00 }, oled.Column(1, 6, 6));     // H
@@ -216,16 +221,7 @@ public class AppletTestsV2
         Assert.Equal(0x3F, oled.Multiplex);
     }
 
-    [Fact]
-    public void OledSaysNoneWithNothingOnTheHeader()
-    {
-        var m = new BiosMachineV2(boot: false);
-        m.Disk.Write("OLED.COM", Builds.Applet("Tools/oled.asm").Image, true);
-        m.Boot();
-        Assert.Equal("OLED: NONE\n", Run(m, "OLED"));
-    }
-
-    /// <summary>An SSD1306's commands and memory, as far as OLED uses them (horizontal addressing).</summary>
+    /// <summary>An SSD1306's commands and memory, as far as BENCH uses them (horizontal addressing).</summary>
     private sealed class Ssd1306 : Hopper6502.Emu.II2cDevice
     {
         private readonly byte[] ram = new byte[8 * 128];
