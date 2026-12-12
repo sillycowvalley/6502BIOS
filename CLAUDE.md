@@ -50,7 +50,7 @@ loading and saving a file, DIR, HEX upload), and optimisations must show a cycle
   living copies, maintained here from now on. They build against `Interface/`.
 - `Benchmarks/`: Michael's regular benchmarks (Sieve, Fibo, Mandelbrot, NRL, InterfaceAge) as BIOS
   applets, one file each, named so versions in other languages can sit beside them. Results and
-  definitions in `Benchmarks/README.md`; tests in `tests/Hopper6502.Bios.Tests/V2/RegularBenchmarkTestsV2.cs`.
+  definitions in `Benchmarks/README.md`; tests in `tests/Hopper6502.Bios.Tests/RegularBenchmarkTests.cs`.
 - `Interface/`: the binary contract between the BIOS and applets (system call IDs, zero page,
   memory map, limits). Both the BIOS and the applets use these files; change them only with care.
 - `tests/TestData`: test inputs only: `Applets/Hello` (a small test applet) and `BoardV2` (the v2

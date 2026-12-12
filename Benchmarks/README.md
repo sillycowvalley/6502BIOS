@@ -21,7 +21,7 @@ name to the next prompt, so loading the program, its output and its exit are inc
 | NRL | `NRL.asm` | Noel's Retro Lab's loop test: 10 passes, each summing 1 to 1000 (32-bit sum through the BIOS `LongAdd`). Prints ten dots and `500500` | 2,147,006 | 0.15 |
 | Interface Age | `InterfaceAge.asm` | The Prime Number Cruncher (Interface Age, June 1980): N to 1000, K to 500, 60,195 trials. Prints `Starting:`, 1 and the 168 primes to 997, `Finished.` | 56,268,766 | 4.02 |
 
-The tests are `tests/Hopper6502.Bios.Tests/V2/RegularBenchmarkTestsV2.cs`. They build and run
+The tests are `tests/Hopper6502.Bios.Tests/RegularBenchmarkTests.cs`. They build and run
 each benchmark, check what it prints (the Mandelbrot picture and the cruncher's numbers are
 worked out in C# from the listings), and fail if a benchmark gets more than 10% slower than the
 cycles above. When an optimisation makes one faster, update the figure here and in the test.
