@@ -22,6 +22,17 @@ unit Args
         JMP [ZP.BIOSDISPATCH]
     }
     
+    // Ask the shell to run a command line once this program returns (as if typed:
+    // the current folder, then /bin). One line is pending at a time; a new call replaces it,
+    // an empty line cancels it, and a break (Ctrl+C) drops it.
+    // Input:  ZP.STR = command line, at most 63 characters (for example "asm sieve")
+    // Output: C = set if accepted, NC (FilenameTooLong) if too long: nothing pending
+    Chain()
+    {
+        LDX # SysCall.Chain
+        JMP [ZP.BIOSDISPATCH]
+    }
+    
     // Check if filename argument exists (without retrieving it)
     // Input:  None
     // Output: C set if argument exists, clear if none

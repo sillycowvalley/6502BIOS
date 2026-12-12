@@ -10,7 +10,7 @@ if it stops fitting.
 
 | Board | Symbols | Disk | Console | Image | Free below the vectors |
 |-------|---------|------|---------|------:|------:|
-| **v2** | `CPU_14MHZ` (or `CPU_8MHZ` at bring-up), `W65C22_VIA`, `UART_16C550` | CompactFlash, with folders | TL16C550C, 115200 baud, RTS/CTS | 7,940 bytes | 246 bytes |
+| **v2** | `CPU_14MHZ` (or `CPU_8MHZ` at bring-up), `W65C22_VIA`, `UART_16C550` | CompactFlash, with folders | TL16C550C, 115200 baud, RTS/CTS | 7,852 bytes | 334 bytes |
 
 The v3 board ([Board3V3.md](Research/Board3V3.md)) has its
 own copy of the BIOS in `BIOS/V3/`, with its own copy of `Interface/`, kept as it is until the v3
@@ -25,17 +25,17 @@ What the ROM holds (bytes, code and data):
 
 | Unit | Bytes |
 |------|------:|
-| `File` (the file system, folders and paths) | 3,197 |
-| `BIOS` (reset, IRQ, and the shell, which is inlined here) | 1,142 |
-| `Heap` | 777 |
-| `Long` | 584 |
-| `CFile` | 499 |
+| `File` (the file system, folders and paths) | 3,117 |
+| `BIOS` (reset, IRQ, and the shell, which is inlined here) | 1,148 |
+| `Heap` | 746 |
+| `Long` | 582 |
+| `CFile` | 479 |
 | `Messages` | 421 |
-| `CompactFlash` (with FileLoad's read loop, copied to RAM) | 376 |
-| `Shell` (its own methods and data) | 204 |
-| `SysCalls` | 158 |
-| `Time`, `GPIO`, `Serial`, `Hex`, `Print`, `Args` | 582 |
-| **Total** | **7,940** |
+| `CompactFlash` (with FileLoad's read loop, copied to RAM) | 374 |
+| `Shell` (its own methods and data) | 228 |
+| `SysCalls` | 160 |
+| `Time`, `GPIO`, `Serial`, `Hex`, `Print`, `Args` | 597 |
+| **Total** | **7,852** |
 
 ## Source
 
@@ -55,7 +55,7 @@ What the ROM holds (bytes, code and data):
 | `CompactFlash.asm` | `CompactFlash` | The CF card in 8-bit True IDE mode |
 | `File.asm` | `File` | The file system: paths, folders, the current folder |
 | `CFile.asm` | `CFile` | `fopen` and friends |
-| `Args.asm` | `Args` | Command-line arguments |
+| `Args.asm` | `Args` | Command-line arguments, `Chain` |
 | `Shell.asm`, `Hex.asm`, `Messages.asm` | `Shell`, `Hex`, `Messages` | The shell, HEX upload, texts |
 
 Build symbols set in `BIOS.asm`: `CPU_65C02S`, `ROM_8K` and `HOPPER_BIOS` (the reset code seeds
@@ -164,6 +164,13 @@ space is stored as a single null, leading and repeated spaces are dropped, and
 `ArgCount` and `ArgGet` never look past `ArgLength`, so text from an earlier, longer line
 cannot appear as an argument.
 
+`Chain` copies the program's line into `ChainBuffer` (`0x0680`, 64 bytes, in the reserved page
+`0x0600`) and sets zero page `0x29` (`Slots.ChainAt`) to 1. While it is not 0 the line editor
+takes its characters from `ChainBuffer` instead of the console (`ChainAt` is 1 + the next one),
+then an Enter, so the chained line goes through the same editing, echo and lookup as a typed
+one. The serial ISR and the NMI clear `ChainAt` on a break, and so does the line editor when it
+finds the break flag set, so a Ctrl-C at any moment drops the line.
+
 A program name runs the file of that name if it has the executable flag; if it has the VM flag
 the shell rebuilds the command line as `vm path ...` (in `HexBuffer`) and runs `vm`. A name
 without a `/` is looked for in the current folder, then in `/bin` (`GeneralBuffer` holds `/bin/`
@@ -226,6 +233,9 @@ It differs in these ways:
   (also a buffer too small), FileEntry, deleting folders (not empty, the current one), a folder
   not overwritten, FileRename (files moved and renamed, folders refused), `hex` into a folder, and
   the directory's end.
+- `ChainTests` runs the test applet `Applets/SysCallTest/Chain.asm` to check `Chain`: the line
+  runs after the program as if typed, a chained program chains again, a new call replaces the
+  line, an empty line cancels it, Ctrl-C drops it, and a line that is too long is refused.
 - `CommandTests` runs the programs of `Applets/Commands` (`ls`, `pwd`, `mkdir`, `rmdir`, `rm`,
   `mv`, `cp`, `cat`, `df`) from `/bin`.
 - `BootTests`, `ShellTests`, `HexTests`, `FileSystemTests`, `AppletTests` and `BenchmarkTests` cover boot (also at 8 MHz, without a card, unformatted), the RAM copy's write protection,
@@ -251,8 +261,8 @@ repeatable) from a command's Enter to the next prompt, and fails if a figure gro
 | Save 32 x 256 bytes (`systest FILL`) | 873,501 | 62.4 ms |
 | `cc hello` (compile `hello.c`) | 590,607 | 42.2 ms |
 | Run the compiled `hello` | 30,942 | 2.2 ms |
-| `vasm vhello` | 397,919 | 28.4 ms |
-| `vasm vsieve` (Sieve.vma, 172 lines) | 1,107,551 | 79.1 ms |
+| `vasm vhello` | 306,834 | 21.9 ms |
+| `vasm vsieve` (Sieve.vma, 172 lines) | 1,027,189 | 73.4 ms |
 | `vhello` (a VM program) through `vm` | 139,450 | 10.0 ms |
 | `systest MATH` (Long maths) | 1,400,947 | 100.1 ms |
 | `systest HEAP` (heap stress) | 42,343,642 | 3,025 ms |

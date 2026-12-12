@@ -50,4 +50,30 @@ unit Args
         STA ZP.STRH
         SEC
     }
+
+    // Chain: STR = a command line for the shell to run when the program returns (Docs/Shell.md).
+    // Out: C set, the line copied to ChainBuffer and pending (none if it is empty); C clear with
+    // FilenameTooLong, and none pending, if it is longer than 63 characters.
+    Chain()
+    {
+        STZ Slots.ChainAt
+        LDY #0
+        loop
+        {
+            LDA [ZP.STR], Y
+            STA Buffers.ChainBuffer, Y
+            if (Z) { break; }
+            INY
+            CPY # Limits.LineBufferSize
+            if (Z)
+            {
+                LDA # ErrorID.FilenameTooLong
+                SysCalls.Error();
+                return;
+            }
+        }
+        TYA
+        if (NZ) { INC Slots.ChainAt }  // 1: the shell reads from the line's first character
+        SEC
+    }
 }

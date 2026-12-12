@@ -60,6 +60,7 @@ program BIOS
     NMI()
     {
         SMB0 ZP.FLAGS                   // Flag.Break
+        STZ Slots.ChainAt               // a break drops the chained line
     }
 
     // v2: copies the ROM (0xE000-0xFFFF) into the RAM under it, then switches the ROM off
@@ -96,6 +97,7 @@ program BIOS
         STZ ZP.FLAGS
         STZ ZP.LastError
         STZ Slots.ArgLength
+        STZ Slots.ChainAt
         LDA #0x80                       // PB7 high: the ROM stays off; I2C lines released
         STA ZP.PORTB
         STA ZP.DDRB

@@ -36,6 +36,8 @@ unit Buffer
     const byte codeBaseL      = bufferSlots+12;
     const byte codeBaseH      = bufferSlots+13;
     
+    const byte OutOfMemory    = bufferSlots+14; // not 0 once the code buffer could not grow (Emit dropped a byte)
+    
     // Pages:
     // 0 - function offsets
     // 1 - function sizes // reserved for globals
@@ -222,6 +224,8 @@ PLP
         STZ dataSizeL
         STZ dataSizeH
         
+        STZ OutOfMemory
+        
         // assume there is always at least 1 (.MAIN)
         LDA #4 // multiples of 2, .MAIN is 2
         STA nextFunctionID
@@ -347,7 +351,9 @@ PLP
         Memory.Allocate();
         if (NC)
         {
-            // Out of memory
+            // Out of memory: vasm reports it after the parse
+            LDA #1
+            STA OutOfMemory
             CLC
             return;
         }
