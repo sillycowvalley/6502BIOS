@@ -20,6 +20,29 @@ unit CompactFlash
     // 2 = a write whose second half has not been given yet (StartWriteHalf). The card keeps
     // the transfer open; the next command first finishes it (the rest read and dropped, or
     // zeros written), so the card never sees a command in the middle of a transfer.
+    // fastPage's loop, copied into RAM at reset (the BIOS's own copy is write-protected) so
+    // its eight stores can be patched with the destination: STA abs,Y is a cycle quicker
+    // than STA [zp],Y and Y steps by 8 (about 16 cycles a byte against 19).
+    const uint fastLoop  = 0x06C0;     // 0x06C0-0x06F1
+    const byte[] fastLoopCode = {
+        0x18,                           // CLC (stays clear until Y wraps)
+        0xA0, 0x00,                     // LDY #0
+        0xA5, 0xE0, 0x99, 0x00, 0x00,   // loop: LDA CFDATA, STA dest+0,Y
+        0xA5, 0xE0, 0x99, 0x00, 0x00,   //       ... dest+1,Y
+        0xA5, 0xE0, 0x99, 0x00, 0x00,
+        0xA5, 0xE0, 0x99, 0x00, 0x00,
+        0xA5, 0xE0, 0x99, 0x00, 0x00,
+        0xA5, 0xE0, 0x99, 0x00, 0x00,
+        0xA5, 0xE0, 0x99, 0x00, 0x00,
+        0xA5, 0xE0, 0x99, 0x00, 0x00,   //       ... dest+7,Y
+        0x98,                           // TYA
+        0x69, 0x08,                     // ADC #8
+        0xA8,                           // TAY
+        0xD0, 0xD2,                     // BNE loop
+        0x60                            // RTS
+    };
+    const byte fastLoopSize = 50;
+
     const uint open      = 0x0636;
     const uint openL     = 0x0637;     // its sector
     const uint openH     = 0x0638;
@@ -39,6 +62,14 @@ unit CompactFlash
     Initialize()
     {
         STZ open
+        LDX #(fastLoopSize - 1)
+        loop
+        {
+            LDA fastLoopCode, X
+            STA fastLoop, X
+            DEX
+            if (MI) { break; }
+        }
         LDA ZP.CFSTATUS
         INC
         if (Z) { CLC return; }          // 0xFF: no card
@@ -274,6 +305,33 @@ unit CompactFlash
             INY
             if (Z) { break; }
         }
+    }
+
+    // 256 bytes from the card to bufferL/bufferH, through the loop in RAM: patches its eight
+    // stores with buffer + 0 ... buffer + 7, then runs it.
+    fastPage()
+    {
+        LDA bufferL
+        LDY bufferH
+        LDX #0
+        loop
+        {
+            STA fastLoop + 6, X
+            PHA
+            TYA
+            STA fastLoop + 7, X
+            PLA
+            INC A
+            if (Z) { INY }
+            INX
+            INX
+            INX
+            INX
+            INX
+            CPX #40
+            if (Z) { break; }
+        }
+        JMP fastLoop
     }
 
     // A = n: reads 256 bytes from the card, keeping the first n at [buffer] (n = 0 keeps none)

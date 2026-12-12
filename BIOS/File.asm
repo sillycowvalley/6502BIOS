@@ -1231,9 +1231,9 @@ unit File
             CMP #2
             if (C)                      // a whole sector
             {
-                CompactFlash.readPage();
+                CompactFlash.fastPage();
                 INC CompactFlash.bufferH
-                CompactFlash.readPage();
+                CompactFlash.fastPage();
                 INC chainH
                 INC chainH
                 DEC length1
