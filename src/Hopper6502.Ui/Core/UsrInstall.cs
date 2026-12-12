@@ -49,8 +49,12 @@ public static class UsrFiles
     public static List<UsrFile> CRuntime(string? startFolder = null) =>
         Find(startFolder).Where(f => f.Path.StartsWith(CRuntimeFolder + "/", StringComparison.Ordinal)).ToList();
 
-    /// <summary>The files, found above a folder (the IDE's by default); empty if Applets is not there.</summary>
-    public static List<UsrFile> Find(string? startFolder = null)
+    /// <summary>
+    /// The files, found above a folder (the IDE's by default); empty if Applets is not there.
+    /// A source over <see cref="MaxFileSize"/> is left out, and named (from the repository's
+    /// root) in <paramref name="leftOut"/> if given, for the IDE to say so.
+    /// </summary>
+    public static List<UsrFile> Find(string? startFolder = null, List<string>? leftOut = null)
     {
         var files = new List<UsrFile>();
         var store = HostFiles.Current;
@@ -68,12 +72,20 @@ public static class UsrFiles
                 string name = BoardName(Path.GetFileName(path));
                 if (name.Length == 0 || files.Any(f => f.Path == to + "/" + name)) continue;
                 byte[] data = store.ReadBytes(path);
-                if (data.Length > MaxFileSize) continue;          // screenbuffer.asm: too big for a BIOS file
+                if (data.Length > MaxFileSize)                    // too big for a BIOS file (screenbuffer.asm)
+                {
+                    leftOut?.Add($"{from}/{Path.GetFileName(path)} ({data.Length:N0} bytes)");
+                    continue;
+                }
                 files.Add(new UsrFile(to + "/" + name, data));
             }
         }
         return files;
     }
+
+    /// <summary>The message for files <see cref="Find"/> left out, or null if none were.</summary>
+    public static string? LeftOutMessage(IReadOnlyList<string> leftOut) => leftOut.Count == 0 ? null
+        : $"Left out of /usr, larger than {MaxFileSize:N0} bytes (the most a BIOS file holds): {string.Join(", ", leftOut)}.";
 
     /// <summary>
     /// The name on the board: in lower case, at most 15 of a-z, 0-9, '.' and '-' ("" if it cannot
