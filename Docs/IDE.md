@@ -337,7 +337,7 @@ The tests run the IDE headless on Linux; these need a person at a Windows PC:
 3. **Keys**: F5, Ctrl+F5, Shift+F5, F7, F9, F10, F11, Shift+F11, Ctrl+F10, F12 and Ctrl+Alt+Break
    do what the Debug menu says. Click in the Console while a program runs and press the arrows and
    F1: they go to the board, not the IDE.
-4. **Speed**: run the BIOS (Ctrl+F5) and watch the status bar: about 14.00 MHz. Run NRL (Applets\NRL.asm)
+4. **Speed**: run the BIOS (Ctrl+F5) and watch the status bar: about 14.00 MHz. Run NRL (Benchmarks\NRL.asm)
    and compare its milliseconds with the real board's. Tick Debug → Full Speed: the MHz figure jumps.
 5. **Clipboard**: Ctrl+Shift+C in the Console copies the screen; paste a few lines of text with
    Ctrl+Shift+V at the BIOS prompt and see them arrive at the serial port's pace.

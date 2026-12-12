@@ -5,7 +5,8 @@ an editor for Hopper Assembly, an assembler, and a built-in emulator of the boar
 serial console. It follows the design of the maintainer's Wren IDE (github.com/sillycowvalley/wren).
 
 ## Goal
-Every applet in `Applets/` (EDIT, CC, VM, VASM, dot, NRL, and new ones) builds in this IDE and
+Every applet in `Applets/` (EDIT, CC, VM, VASM, dot, and new ones) and every benchmark in
+`Benchmarks/` builds in this IDE and
 runs on its emulated Hopper 6502 SBC under the new BIOS. Applets may be modified where needed
 (they are maintained here now); record why in the commit.
 
@@ -47,6 +48,9 @@ loading and saving a file, DIR, HEX upload), and optimisations must show a cycle
   screenshots (to `bin/.../screenshots`, or the folder in `HOPPER6502_SCREENSHOTS`).
 - `Applets/`: the BIOS applets (EDIT, CC, VM, VASM, ...) and their `System/` wrapper units: the
   living copies, maintained here from now on. They build against `Interface/`.
+- `Benchmarks/`: Michael's regular benchmarks (Sieve, Fibo, Mandelbrot, NRL, InterfaceAge) as BIOS
+  applets, one file each, named so versions in other languages can sit beside them. Results and
+  definitions in `Benchmarks/README.md`; tests in `tests/Hopper6502.Bios.Tests/V2/RegularBenchmarkTestsV2.cs`.
 - `Interface/`: the binary contract between the BIOS and applets (system call IDs, zero page,
   memory map, limits). Both the BIOS and the applets use these files; change them only with care.
 - `tests/TestData`: test inputs only: `Applets/Hello` (a small test applet) and `BoardV2` (the v2

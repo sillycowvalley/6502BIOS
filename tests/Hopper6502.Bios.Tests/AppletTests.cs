@@ -103,16 +103,6 @@ public class AppletTests
     }
 
     [Fact]
-    public void NrlBenchmarkRuns()
-    {
-        var m = With(("NRL.COM", "NRL.asm"));
-        m.Boot();
-        string text = Run(m, "NRL", 8_000_000_000);
-        Assert.Contains("Noel's RetroLab Benchmark", text);
-        Assert.Contains(" ms", text);
-    }
-
-    [Fact]
     public void EditorSavesTypedText()
     {
         var m = With(("EDIT.COM", "Editor/edit.asm"));

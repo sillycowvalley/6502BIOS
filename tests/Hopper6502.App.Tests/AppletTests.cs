@@ -4,7 +4,7 @@ namespace Hopper6502.IdeTests;
 public class AppletTests
 {
     public static IEnumerable<object[]> Cases() =>
-        from applet in new[] { ("Editor/edit.asm", "EDIT"), ("C/CC.asm", "CC"), ("VM/VM.asm", "VM"), ("VM/vasm.asm", "VASM"), ("dot.asm", "DOT"), ("NRL.asm", "NRLBENCHM") }
+        from applet in new[] { ("Editor/edit.asm", "EDIT"), ("C/CC.asm", "CC"), ("VM/VM.asm", "VM"), ("VM/vasm.asm", "VASM"), ("dot.asm", "DOT"), ("../Benchmarks/NRL.asm", "NRLBENCHM") }
         select new object[] { applet.Item1, applet.Item2 };
 
     [Theory]

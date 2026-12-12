@@ -35,7 +35,11 @@ public class RepoAppletTests
     [InlineData("Applets/VM/vasm.asm")]
     [InlineData("Applets/C/CC.asm")]
     [InlineData("Applets/dot.asm")]
-    [InlineData("Applets/NRL.asm")]
+    [InlineData("Benchmarks/NRL.asm")]
+    [InlineData("Benchmarks/Sieve.asm")]
+    [InlineData("Benchmarks/Fibo.asm")]
+    [InlineData("Benchmarks/Mandelbrot.asm")]
+    [InlineData("Benchmarks/InterfaceAge.asm")]
     public void AppletAssembles(string path)
     {
         var result = Assembler.Assemble(Path.Combine(TestPaths.Root, path));

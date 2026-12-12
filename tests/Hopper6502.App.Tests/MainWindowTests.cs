@@ -449,7 +449,7 @@ public class MainWindowTests
     [AvaloniaFact]
     public void ProfilesTheNrlBenchmark()
     {
-        var window = Open(RunMode.BiosApplet, Path.Combine(TestPaths.Root, "Applets", "NRL.asm"));
+        var window = Open(RunMode.BiosApplet, Path.Combine(TestPaths.Root, "Benchmarks", "NRL.asm"));
         window.SetProfiling(true);
         Assert.True(window.Start(debugging: false));
         Pump(window, () => window.Console.ScreenText().Contains("seconds"), 120000);
