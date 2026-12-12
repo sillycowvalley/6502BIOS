@@ -197,7 +197,7 @@ public sealed class AppletUploader
                 return $"{RunCommand}\r";
 
             case UploadStage.WaitingForReady:
-                if (all.Contains("READY", StringComparison.Ordinal))
+                if (all.Contains("ready", StringComparison.OrdinalIgnoreCase))
                 {
                     seen.Clear();
                     Stage = UploadStage.SendingPayload;
@@ -210,7 +210,7 @@ public sealed class AppletUploader
             case UploadStage.SendingPayload:
                 if (!atPrompt) return null;
                 ResultText = PromptRemoved(all.Replace("\r", "")).Trim('\n', ' ', '>').Trim();
-                if (ResultText.Contains("FAIL", StringComparison.Ordinal) || ResultText.Contains("ERROR", StringComparison.Ordinal))
+                if (ResultText.Contains("fail", StringComparison.OrdinalIgnoreCase) || ResultText.Contains("error", StringComparison.OrdinalIgnoreCase))
                     return Fail(all);
                 Stage = UploadStage.Running;
                 return null;

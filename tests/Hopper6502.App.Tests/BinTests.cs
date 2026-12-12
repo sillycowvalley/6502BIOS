@@ -91,10 +91,10 @@ public class BinTests
         string Feed(string text) => string.Concat(text.Select(c => Encoding.ASCII.GetString(install.OnReceived((byte)c))));
         Assert.Equal("mkdir /usr /usr/src /usr/src/c /usr/src/vasm\r", Encoding.ASCII.GetString(install.Start()));
         Assert.Equal("receive /usr/src/c/a.c\r", Feed("mkdir /usr\nfile exists\n/ $ "));     // a folder there already is fine
-        Assert.Equal("4142.", Feed("receive /usr/src/c/a.c\nREADY\n"));
-        Assert.Equal("receive /usr/src/vasm/b.vma\r", Feed("SAVED 0x0002 BYTES\n/ $ "));
-        Assert.Equal("0A.", Feed("READY\n"));
-        Assert.Equal("", Feed("SAVED 0x0001 BYTES\n/ $ "));
+        Assert.Equal("4142.", Feed("receive /usr/src/c/a.c\nready\n"));
+        Assert.Equal("receive /usr/src/vasm/b.vma\r", Feed("saved 0x0002 bytes\n/ $ "));
+        Assert.Equal("0A.", Feed("ready\n"));
+        Assert.Equal("", Feed("saved 0x0001 bytes\n/ $ "));
         Assert.True(install.Done);
         Assert.Null(install.Error);
 

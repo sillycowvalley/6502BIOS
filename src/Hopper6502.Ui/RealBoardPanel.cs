@@ -232,7 +232,7 @@ public sealed class RealBoardPanel : UserControl
                 if (upload.Finished)
                 {
                     status.Text = upload.Stage == UploadStage.Running
-                        ? $"Sent: {upload.ResultText.Split('\n').LastOrDefault(l => l.Contains("SAVED")) ?? upload.ResultText}"
+                        ? $"Sent: {upload.ResultText.Split('\n').LastOrDefault(l => l.Contains("saved", StringComparison.OrdinalIgnoreCase)) ?? upload.ResultText}"
                         : $"The file was not sent: {upload.FailureText}";
                     upload = null;
                     UpdateButtons();

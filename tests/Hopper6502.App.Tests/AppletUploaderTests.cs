@@ -135,11 +135,11 @@ public class CopyToBoardTests
         u.OnOutput("hex receive\n");
         Assert.Equal("receive hello.c\r", u.OnOutput(".\n/ $ "));
         Assert.Equal(UploadStage.WaitingForReady, u.Stage);
-        Assert.Equal("4142.", u.OnOutput("receive hello.c\nREADY\n"));
+        Assert.Equal("4142.", u.OnOutput("receive hello.c\nready\n"));
         Assert.False(u.Finished);
-        Assert.Null(u.OnOutput("SAVED 0x0002 BYTES\n/ $ "));
+        Assert.Null(u.OnOutput("saved 0x0002 bytes\n/ $ "));
         Assert.Equal(UploadStage.Running, u.Stage);
-        Assert.Equal("SAVED 0x0002 BYTES", u.ResultText);
+        Assert.Equal("saved 0x0002 bytes", u.ResultText);
     }
 
     [Fact]
@@ -149,8 +149,8 @@ public class CopyToBoardTests
         u.OnOutput("/ $ ");
         u.OnOutput("hex receive\n");
         u.OnOutput(".\n/ $ ");
-        u.OnOutput("READY\n");
-        u.OnOutput("SAVE FAILED\n/ $ ");
+        u.OnOutput("ready\n");
+        u.OnOutput("save failed\n/ $ ");
         Assert.Equal(UploadStage.Failed, u.Stage);
     }
 
@@ -184,7 +184,7 @@ public class CopyToBoardTests
             arguments: "data.bin", payload: AppletUploader.ReceivePayload(content));
         board.RunUntil(() => board.Uploader.Finished);
         Assert.Equal(UploadStage.Running, board.Uploader.Stage);
-        Assert.Contains("SAVED 0x012C BYTES", board.Uploader.ResultText);
+        Assert.Contains("saved 0x012C bytes", board.Uploader.ResultText);
 
         byte[] card = board.Session.CardSnapshot(400);
         var fs = new BoardFileSystem(card);

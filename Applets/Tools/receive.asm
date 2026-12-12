@@ -1,9 +1,9 @@
 program Receive
 {
-    // RECEIVE NAME: saves what arrives on the serial port as the data file NAME on the disk.
+    // receive path: saves what arrives on the serial port as the data file NAME on the disk.
     // The bytes come as pairs of hex digits (upper case); spaces and line ends between them are
-    // ignored, and a '.' ends the file. <Ctrl><C> ends it too. Prints READY when it is waiting
-    // for data and SAVED 0xNNNN BYTES when the file is written.
+    // ignored, and a '.' ends the file. <Ctrl><C> ends it too. Prints "ready" when it is waiting
+    // for data and "saved 0xNNNN bytes" when the file is written.
     //
     // The IDE's Tools -> Copy File to Board uploads this applet and drives it. Hex keeps the
     // data clear of XON, XOFF and <Ctrl><C>; the BIOS's XON/XOFF paces the sender while a page
@@ -27,11 +27,11 @@ program Receive
 
     const byte pageSize = 128;    // Address.HexBuffer holds 128 bytes (HEX is not running)
 
-    const string usage     = "USAGE: RECEIVE NAME\n";
-    const string ready     = "READY\n";
-    const string savedText = "SAVED 0x";
-    const string bytesText = " BYTES\n";
-    const string failed    = "SAVE FAILED\n";
+    const string usage     = "usage: receive path\n";
+    const string ready     = "ready\n";
+    const string savedText = "saved 0x";
+    const string bytesText = " bytes\n";
+    const string failed    = "save failed\n";
 
     Hopper()
     {
