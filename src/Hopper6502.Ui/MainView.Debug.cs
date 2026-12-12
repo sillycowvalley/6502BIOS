@@ -973,7 +973,7 @@ public partial class MainView
         {
             RealBoard.Board = Settings.Board;
             RealBoard.Open();
-            ConsoleGroup.Header = "Real board (its COM port, 115200 baud)";
+            ConsoleGroup.Header = "Real board (its serial port, 115200 baud)";
         }
         else
         {

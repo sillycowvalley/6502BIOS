@@ -44,14 +44,17 @@ public interface IHopperPlatform
     /// </summary>
     bool EmulatorThread { get; }
 
-    /// <summary>True when a real board can be reached through a serial port (Tools → Real Board Console).</summary>
+    /// <summary>True when a real board can be reached through a serial port (Tools → Real Board Console): a COM port on Windows, Web Serial in Chrome and Edge.</summary>
     bool HasSerial { get; }
 
     /// <summary>The serial ports present now, sorted (none where there is no serial).</summary>
     string[] SerialPortNames();
 
-    /// <summary>Opens a serial port. Throws IOException or UnauthorizedAccessException (in use) if it cannot.</summary>
-    ISerialLink OpenSerial(string portName, int baudRate = 115200);
+    /// <summary>
+    /// Opens a serial port (in the browser, the browser asks which). Throws IOException or
+    /// UnauthorizedAccessException (in use) if it cannot, OperationCanceledException if none was chosen.
+    /// </summary>
+    Task<ISerialLink> OpenSerialAsync(string portName, int baudRate = 115200);
 
     /// <summary>File → Exit is offered (Windows); a browser tab is closed by the browser.</summary>
     bool CanExit { get; }

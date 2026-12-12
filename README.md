@@ -45,7 +45,11 @@ at https://sillycowvalley.github.io/6502BIOS/. Nothing to install, no account.
   visits, packed to the sectors in use: a new card gets `/bin` filled when an applet runs, as on
   Windows, and what you put on it is there next time. It is kept when the board stops and every
   few seconds while it runs. Tools → Erase CompactFlash Card starts it again.
-- No real board (Tools → Real Board Console) and no Exit: those need the Windows app.
+- **Tools → Real Board Console** reaches the real board over its USB serial port through Web
+  Serial, in Chrome or Edge (Firefox and Safari have none, so the menu item is not there):
+  Connect, and the browser asks which port. Close the Windows app first if it has the port.
+  The same buttons as on Windows: send and receive files, send programs, Install /bin, flash the
+  BIOS. No Exit (the browser closes the tab).
 - The other windows (Board Files, Profile, Quick Reference, the dialogs) are panels over the
   page. Help's documents open on GitHub in a new tab.
 - Text is in Selawik and code in Cascadia Mono, Microsoft's open fonts made to match Segoe UI
@@ -55,8 +59,8 @@ at https://sillycowvalley.github.io/6502BIOS/. Nothing to install, no account.
   headless Chromium on a 4-core cloud machine, a little under the board's 14 MHz; a PC with a
   graphics card draws the page faster and leaves the emulator more time.
 - JavaScript: `src/Hopper6502.Browser/wwwroot/main.js` starts .NET and asks before a tab with
-  unsaved edits closes, and `cardstore.js` reads and writes IndexedDB for the card, as only
-  JavaScript can. Everything else is C#.
+  unsaved edits closes, `cardstore.js` reads and writes IndexedDB for the card, and `serial.js`
+  passes the real board's bytes through Web Serial, as only JavaScript can. Everything else is C#.
 
 `.github/workflows/web.yml` runs the tests and publishes it to GitHub Pages whenever main
 changes what it is built from. It is a separate solution, `Hopper6502.Browser.sln`, as it needs
