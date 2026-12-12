@@ -63,6 +63,37 @@ unit AsmGen
 
     const byte maxParams   = 8;
 
+    // The frame planner (planFrames): a function that can never be active twice at once (it is
+    // not recursive) keeps its locals and parameters at fixed zero page addresses after the
+    // globals; functions that can be active together get places that do not overlap.
+    const byte planL       = 0xD8;          // its block: reach bits (64 x 8), functions (64 x 2), places (64)
+    const byte planH       = 0xD9;
+    const byte fnCount     = 0xDA;
+    const byte fI          = 0xDB;
+    const byte fJ          = 0xDC;
+    const byte changed     = 0xDD;
+    const byte pBase       = 0xDE;          // placeFunction's zero page base (0: the frame)
+    const byte pNeed       = 0xDF;
+    const byte rowA        = 0x64;          // a function's reach bits
+    const byte rowAL       = 0x64;
+    const byte rowAH       = 0x65;
+    const byte rowB        = 0x66;
+    const byte rowBL       = 0x66;
+    const byte rowBH       = 0x67;
+    const byte maxFunctions = 64;
+    const uint planSize    = 704;
+    const uint planTable   = 512;           // the functions' nodes
+    const uint planPlaces  = 640;           // their zero page places
+    const byte zpEnd       = 0xE0;          // 0xE0-0xFF: the board's I/O
+
+    // a Function node's bytes (cc's CodeGen uses 9-10 differently)
+    const byte fnIndex     = 8;             // its number
+    const byte fnBase      = 9;             // its zero page base, 0 if it uses the frame
+    const byte fnSize      = 10;            // its locals' and parameters' bytes
+    const byte fnLocals    = 11;            // its locals' bytes
+
+    const byte[] bitMasks  = { 0x01, 0x02, 0x04, 0x08, 0x10, 0x20, 0x40, 0x80 };
+
     enum CType
     {
         Void = 0,
@@ -79,6 +110,8 @@ unit AsmGen
         Imm    = 2,   // #srcValuek
         Local  = 3,   // [CRuntime.FP], Y with Y = srcOffset + k
         Global = 4,   // srcOffset + k
+        GlobalL = 5,  // lOffset + k (a binary operation's left side)
+        LocalL = 6,   // [CRuntime.FP], Y with Y = lOffset + k
     }
 
     enum Cond
@@ -268,11 +301,20 @@ unit AsmGen
         CPX #Src.Next
         if (Z) { nextK(); return; }
         CPX #Src.Local
+        if (NZ) { CPX #Src.LocalL }
         if (Z)
         {
             LDA #(tFrame % 256)
             LDY #(tFrame / 256)
             AsmOut.Text();
+            return;
+        }
+        CPX #Src.GlobalL
+        if (Z)
+        {
+            CLC
+            ADC lOffset
+            AsmOut.Byte();
             return;
         }
         CPX #Src.Imm
@@ -294,14 +336,28 @@ unit AsmGen
     // Before byte A of Src X: Y for a Local ("LDY #offset" for byte 0, else "INY").
     prep()
     {
-        CPX #Src.Local
-        if (NZ) { return; }
-        CMP #0
+        CPX #Src.LocalL
         if (Z)
         {
-            LDA srcOffset
-            ldy();
-            return;
+            CMP #0
+            if (Z)
+            {
+                LDA lOffset
+                ldy();
+                return;
+            }
+        }
+        else
+        {
+            CPX #Src.Local
+            if (NZ) { return; }
+            CMP #0
+            if (Z)
+            {
+                LDA srcOffset
+                ldy();
+                return;
+            }
         }
         LDX #Op.Iny
         opLine();
@@ -890,6 +946,10 @@ unit AsmGen
                 STA srcKind
                 SEC
             }
+            case AST.NodeType.BinOp:
+            {
+                foldBinOp();
+            }
             case AST.NodeType.Identifier:
             {
                 findName();
@@ -922,6 +982,167 @@ unit AsmGen
                 CLC
             }
         }
+    }
+
+    // A BinOp of + - * / % & | on constants: C set, srcKind Imm and srcValue its value (32 bits).
+    // / and % only on 0..32767 (an int's sign is not known here) and not by 0.
+    foldBinOp()
+    {
+        LDY #AST.iBinOp
+        LDA [ZP.IDX], Y
+        CMP #AST.BinOpType.Add
+        if (NC) { CLC return; }
+        CMP #(AST.BinOpType.Mod+1)
+        if (C)
+        {
+            CMP #AST.BinOpType.BitwiseOr
+            if (NC) { CLC return; }
+            CMP #(AST.BinOpType.BitwiseAnd+1)
+            if (C) { CLC return; }
+        }
+        PHA                         // the operator
+        LDA ZP.IDXL
+        PHA
+        LDA ZP.IDXH
+        PHA
+        child();
+        immediate();
+        if (NC)
+        {
+            PLA
+            PLA
+            PLA
+            CLC
+            return;
+        }
+        LDA srcValue3
+        PHA
+        LDA srcValue2
+        PHA
+        LDA srcValue1
+        PHA
+        LDA srcValue0
+        PHA
+        TSX
+        LDA 0x0105, X
+        STA ZP.IDXH
+        LDA 0x0106, X
+        STA ZP.IDXL
+        child();
+        next();
+        immediate();
+        PLA
+        STA ZP.NEXT0
+        PLA
+        STA ZP.NEXT1
+        PLA
+        STA ZP.NEXT2
+        PLA
+        STA ZP.NEXT3
+        PLA
+        STA ZP.IDXH
+        PLA
+        STA ZP.IDXL
+        PLA                         // the operator
+        if (NC) { return; }
+        TAY
+        LDA srcValue0
+        STA ZP.TOP0
+        LDA srcValue1
+        STA ZP.TOP1
+        LDA srcValue2
+        STA ZP.TOP2
+        LDA srcValue3
+        STA ZP.TOP3
+        TYA
+        switch (A)
+        {
+            case AST.BinOpType.Add:
+            {
+                Long.Add();
+            }
+            case AST.BinOpType.Sub:
+            {
+                Long.Sub();
+            }
+            case AST.BinOpType.Mul:
+            {
+                Long.Mul();
+            }
+            case AST.BinOpType.BitwiseAnd:
+            {
+                LDX #3
+                loop
+                {
+                    LDA ZP.NEXT0, X
+                    AND ZP.TOP0, X
+                    STA ZP.NEXT0, X
+                    DEX
+                    if (MI) { break; }
+                }
+            }
+            case AST.BinOpType.BitwiseOr:
+            {
+                LDX #3
+                loop
+                {
+                    LDA ZP.NEXT0, X
+                    ORA ZP.TOP0, X
+                    STA ZP.NEXT0, X
+                    DEX
+                    if (MI) { break; }
+                }
+            }
+            default:
+            {
+                // / or %: both 0..32767, not by 0
+                PHY
+                LDA ZP.NEXT3
+                ORA ZP.NEXT2
+                ORA ZP.TOP3
+                ORA ZP.TOP2
+                if (NZ) { PLY CLC return; }
+                LDA ZP.NEXT1
+                ORA ZP.TOP1
+                if (MI) { PLY CLC return; }
+                LDA ZP.TOP0
+                ORA ZP.TOP1
+                if (Z) { PLY CLC return; }
+                PLA
+                CMP #AST.BinOpType.Div
+                if (Z) { Long.Div(); } else { Long.Mod(); }
+            }
+        }
+        LDA ZP.NEXT0
+        STA srcValue0
+        LDA ZP.NEXT1
+        STA srcValue1
+        LDA ZP.NEXT2
+        STA srcValue2
+        LDA ZP.NEXT3
+        STA srcValue3
+        LDA #Src.Imm
+        STA srcKind
+        SEC
+    }
+
+    // The expression in IDX is a constant: C set and srcValue its value. Preserves: IDX
+    immediate()
+    {
+        LDA ZP.IDXL
+        PHA
+        LDA ZP.IDXH
+        PHA
+        simpleNode();
+        PLA
+        STA ZP.IDXH
+        PLA
+        STA ZP.IDXL
+        if (NC) { return; }
+        LDA srcKind
+        CMP #Src.Imm
+        if (Z) { SEC return; }
+        CLC
     }
 
     // srcValue0-3 = the IntLit or CharLit node's value (a CharLit's: srcValue0)
@@ -1485,6 +1706,26 @@ unit AsmGen
         PHA                         // the operator
         typeOf();
         PHA                         // the type
+        TSX
+        LDA 0x0102, X
+        CMP #AST.BinOpType.Mul
+        if (NC) { LDX #0 } else { CMP #AST.BinOpType.Mod+1 if (C) { LDX #0 } else { LDX #1 } }
+        if (Z)
+        {
+            // + - & | on two simple operands: no need to load the left one first
+            PLA
+            PHA
+            bothSimple();
+            if (C)
+            {
+                PLX                 // the type
+                PLA                 // the operator
+                PHX
+                emitOp();
+                PLA
+                return;
+            }
+        }
         LDA ZP.IDXL
         PHA
         LDA ZP.IDXH
@@ -1600,6 +1841,13 @@ unit AsmGen
         PLA                         // the operator
         PLX                         // the type
         PHX
+        emitOp();
+        PLA                         // the type
+    }
+
+    // TOP = gLeft op gRight: A = the operator (+ - & |), X = the type
+    emitOp()
+    {
         PHA
         TXA
         width();
@@ -1633,13 +1881,16 @@ unit AsmGen
         loop
         {
             LDA gK
-            LDX gRight
+            LDX gLeft
             prep();
             LDX #Op.Lda
             STX gOp
             LDA gK
             LDX gLeft
             opSide();
+            LDA gK
+            LDX gRight
+            prep();
             LDA gTemp2
             STA gOp
             LDA gK
@@ -1654,7 +1905,61 @@ unit AsmGen
             CMP gW
             if (Z) { break; }
         }
-        PLA                         // the type
+    }
+
+    // Are both sides of the binary operation in IDX simple operands of type A, so that it can
+    // work on them where they are? C set: gLeft and gRight are their kinds. Not two in the frame
+    // (they would share Y), not two constants. Preserves: IDX
+    bothSimple()
+    {
+        STA bsType
+        LDA ZP.IDXL
+        PHA
+        LDA ZP.IDXH
+        PHA
+        loop
+        {
+            child();
+            LDA bsType
+            simpleSource();
+            if (NC) { break; }
+            LDA srcOffset
+            STA lOffset
+            LDX srcKind
+            CPX #Src.Global
+            if (Z) { LDX #Src.GlobalL }
+            CPX #Src.Local
+            if (Z) { LDX #Src.LocalL }
+            STX lKind
+            next();
+            LDA bsType
+            simpleSource();
+            if (NC) { break; }
+            LDA srcKind
+            CMP #Src.Imm
+            if (Z)
+            {
+                LDX lKind
+                CPX #Src.Imm
+                if (Z) { CLC break; }
+            }
+            CMP #Src.Local
+            if (Z)
+            {
+                LDX lKind
+                CPX #Src.LocalL
+                if (Z) { CLC break; }
+            }
+            STA gRight
+            LDA lKind
+            STA gLeft
+            SEC
+            break;
+        }
+        PLA
+        STA ZP.IDXH
+        PLA
+        STA ZP.IDXL
     }
 
     // TOP = 1 if condition A holds, else 0 (an int)
@@ -1935,14 +2240,19 @@ unit AsmGen
             STA ZP.IDXH
             PLA
             STA ZP.IDXL
-            PLA                     // (value wanted: TOP has it anyway)
+            next();                 // the right side
+            PLA                     // value wanted
+            if (Z)
+            {
+                copySimple();
+                if (C) { LDA gT return; }
+            }
             LDA srcOffset
             PHA
             LDA srcKind
             PHA
             LDA gT
             PHA
-            next();                 // the right side
             LDA gT
             genAs();
             PLA
@@ -2029,6 +2339,100 @@ unit AsmGen
         line();
         PLA
         LDA #CType.Char
+    }
+
+    // variable = simple operand, without TOP: the variable is srcKind / srcOffset, the right
+    // side is in IDX, gT the type. C set if done; else C clear and srcKind / srcOffset as they were.
+    // Preserves: IDX
+    copySimple()
+    {
+        LDA srcOffset
+        STA lOffset
+        LDX srcKind
+        CPX #Src.Global
+        if (Z) { LDX #Src.GlobalL } else { LDX #Src.LocalL }
+        STX lKind
+        LDA gT
+        simpleSource();
+        if (C)
+        {
+            LDA srcKind
+            CMP #Src.Local
+            if (Z)
+            {
+                LDX lKind
+                CPX #Src.LocalL
+                if (Z) { CLC } else { SEC }
+            }
+            else
+            {
+                SEC
+            }
+        }
+        if (NC)
+        {
+            LDA lOffset
+            STA srcOffset
+            LDX lKind
+            CPX #Src.GlobalL
+            if (Z) { LDX #Src.Global } else { LDX #Src.Local }
+            STX srcKind
+            CLC
+            return;
+        }
+        LDA gT
+        width();
+        STA gW
+        STZ gK
+        loop
+        {
+            LDX srcKind
+            CPX #Src.Imm
+            if (Z)
+            {
+                LDX gK
+                LDA srcValue0, X
+                if (Z)
+                {
+                    LDX lKind
+                    CPX #Src.GlobalL
+                    if (Z)
+                    {
+                        LDX #Op.Stz
+                        STX gOp
+                        LDA gK
+                        LDX #Src.GlobalL
+                        opSide();
+                        INC gK
+                        LDA gK
+                        CMP gW
+                        if (Z) { break; }
+                        continue;
+                    }
+                }
+            }
+            LDA gK
+            LDX srcKind
+            prep();
+            LDX #Op.Lda
+            STX gOp
+            LDA gK
+            LDX srcKind
+            opSide();
+            LDA gK
+            LDX lKind
+            prep();
+            LDX #Op.Sta
+            STX gOp
+            LDA gK
+            LDX lKind
+            opSide();
+            INC gK
+            LDA gK
+            CMP gW
+            if (Z) { break; }
+        }
+        SEC
     }
 
     // ---------------------------------------------------------------- conditions
@@ -2208,6 +2612,12 @@ unit AsmGen
         CMP #AST.BinOpType.NE
         if (Z) { zeroTest(); if (C) { return; } }
 
+        // both simple: compared where they are
+        TSX
+        LDA 0x0101, X               // the type
+        bothSimple();
+        if (NC)
+        {
         // left
         LDA ZP.IDXL
         PHA
@@ -2248,6 +2658,7 @@ unit AsmGen
             STA gLeft
             LDA #Src.Top
             STA gRight
+        }
         }
         PLA                         // the type
         STA gT
@@ -2575,7 +2986,7 @@ unit AsmGen
         }
         PLA
         PLA
-        // the parameters' offsets and widths
+        // the parameters' places and widths
         PLA
         STA ZP.IDXH
         PLA
@@ -2584,10 +2995,16 @@ unit AsmGen
         PHA
         LDA ZP.IDXH
         PHA
+        LDY #fnLocals
+        LDA [ZP.IDX], Y
+        STA pNeed                   // its locals' bytes (the frame's parameters follow them)
+        LDY #fnBase
+        LDA [ZP.IDX], Y
+        STA pBase                   // not 0: its parameters are in zero page
         child();
         next();
         LDX #0
-        STZ gTemp                   // the offset
+        STZ gTemp                   // P: the parameters' bytes
         loop
         {
             nodeType();
@@ -2595,7 +3012,14 @@ unit AsmGen
             if (NZ) { break; }
             CPX #maxParams
             if (Z) { LDA #Error.NotImplemented fail(); break; }
-            LDA gTemp
+            LDY #AST.iOffset
+            LDA [ZP.IDX], Y
+            LDY pBase
+            if (Z)
+            {
+                SEC
+                SBC pNeed           // its place in the frame the caller makes
+            }
             STA parOffsets, X
             LDY #AST.iVarType
             LDA [ZP.IDX], Y
@@ -2611,19 +3035,30 @@ unit AsmGen
             PLX
         }
         STX gTemp2                  // the count
-        LDA gTemp                   // P
+        CPX #0
         if (NZ)
         {
-            ldaDec();
-            LDA #(tEnter % 256)
-            LDY #(tEnter / 256)
-            callLine();
+            LDA pBase
+            if (Z)
+            {
+                LDA gTemp
+                ldaDec();
+                LDA #(tEnter % 256)
+                LDY #(tEnter / 256)
+                callLine();
+                LDA #Src.Local
+            }
+            else
+            {
+                LDA #Src.Global
+            }
+            STA gRight              // where the parameters go
             // the last argument, from TOP
             LDX gTemp2
             DEX
             LDA parOffsets, X
             STA srcOffset
-            LDA #Src.Local
+            LDA gRight
             STA srcKind
             LDA parWidths, X
             CMP #1
@@ -2641,27 +3076,39 @@ unit AsmGen
                 LDX gTemp2
                 if (Z) { break; }
                 DEX
-                PHX
                 LDA parOffsets, X
-                ldy();
-                PLX
+                STA srcOffset
                 LDA parWidths, X
                 STA gW
+                LDA gRight
+                CMP #Src.Local
+                if (Z)
+                {
+                    LDA srcOffset
+                    ldy();
+                }
                 STZ gK
                 loop
                 {
-                    LDA gK
-                    if (NZ)
+                    LDA gRight
+                    CMP #Src.Local
+                    if (Z)
                     {
-                        LDX #Op.Iny
-                        opLine();
+                        LDA gK
+                        if (NZ)
+                        {
+                            LDX #Op.Iny
+                            opLine();
+                        }
                     }
                     LDX #Op.Pla
                     opLine();
                     LDX #Op.Sta
                     STX gOp
-                    LDA #0
-                    LDX #Src.Local
+                    LDA gRight
+                    CMP #Src.Local
+                    if (Z) { LDA #0 } else { LDA gK }
+                    LDX gRight
                     opSide();
                     INC gK
                     LDA gK
@@ -3362,48 +3809,25 @@ unit AsmGen
         STZ loopKinds
         STZ loopDepth
 
-        // the locals: the VarDecls at the start of the body, from offset 0
-        child();
-        loop
+        // the frame (planFrames placed the variables)
+        STZ frameLocals
+        STZ frameAll
+        LDY #fnBase
+        LDA [ZP.IDX], Y
+        if (Z)
         {
-            next();
-            nodeType();
-            CMP #AST.NodeType.CompoundStmt
-            if (Z) { break; }
+            LDY #fnLocals
+            LDA [ZP.IDX], Y
+            STA frameLocals
+            LDY #fnSize
+            LDA [ZP.IDX], Y
+            STA frameAll
         }
+        bodyOf();
         LDA ZP.IDXL
         PHA
         LDA ZP.IDXH
         PHA                         // the body
-        child();
-        STZ gTemp
-        loop
-        {
-            isNull();
-            if (Z) { break; }
-            nodeType();
-            CMP #AST.NodeType.VarDecl
-            if (Z) { placeVar(); }
-            next();
-        }
-        LDA gTemp
-        STA frameLocals
-        // the parameters, after them
-        LDA functionNodeL
-        STA ZP.IDXL
-        LDA functionNodeH
-        STA ZP.IDXH
-        child();
-        loop
-        {
-            next();
-            nodeType();
-            CMP #AST.NodeType.VarDecl
-            if (NZ) { break; }
-            placeVar();
-        }
-        LDA gTemp
-        STA frameAll
 
         // cname()
         LDA functionNodeL
@@ -3461,11 +3885,90 @@ unit AsmGen
         AsmOut.NewLine();
     }
 
-    // The VarDecl in IDX goes at frame offset gTemp (and gTemp moves past it).
+    // IDX = the body (CompoundStmt) of the Function node in IDX
+    bodyOf()
+    {
+        child();
+        loop
+        {
+            next();
+            nodeType();
+            CMP #AST.NodeType.CompoundStmt
+            if (Z) { break; }
+        }
+    }
+
+    // Places the variables of the Function node in IDX: locals first, then parameters, at frame
+    // offsets from 0 (pBase 0) or at zero page addresses from pBase (they are then global to
+    // the code). Sets its fnBase, fnSize and fnLocals. Preserves: IDX
+    placeFunction()
+    {
+        LDA ZP.IDXL
+        PHA
+        LDA ZP.IDXH
+        PHA
+        bodyOf();
+        child();
+        STZ gTemp
+        loop
+        {
+            isNull();
+            if (Z) { break; }
+            nodeType();
+            CMP #AST.NodeType.VarDecl
+            if (Z) { placeVar(); }
+            next();
+        }
+        TSX
+        LDA 0x0101, X
+        STA ZP.IDXH
+        LDA 0x0102, X
+        STA ZP.IDXL
+        LDA gTemp
+        LDY #fnLocals
+        STA [ZP.IDX], Y
+        child();
+        loop
+        {
+            next();
+            nodeType();
+            CMP #AST.NodeType.VarDecl
+            if (NZ) { break; }
+            placeVar();
+        }
+        PLA
+        STA ZP.IDXH
+        PLA
+        STA ZP.IDXL
+        LDA gTemp
+        LDY #fnSize
+        STA [ZP.IDX], Y
+        LDA pBase
+        LDY #fnBase
+        STA [ZP.IDX], Y
+    }
+
+    // The VarDecl in IDX goes at frame offset gTemp, or at pBase + gTemp in zero page (and gTemp
+    // moves past it).
     placeVar()
     {
-        LDA gTemp
-        LDY #AST.iOffset
+        LDA pBase
+        if (Z)
+        {
+            LDA gTemp
+            LDY #AST.iOffset
+            STA [ZP.IDX], Y
+            LDA #AST.VarScope.Local
+        }
+        else
+        {
+            CLC
+            ADC gTemp
+            LDY #AST.iOffset
+            STA [ZP.IDX], Y
+            LDA #AST.VarScope.Global
+        }
+        LDY #AST.iVarScope
         STA [ZP.IDX], Y
         LDY #AST.iVarType
         LDA [ZP.IDX], Y
@@ -3542,6 +4045,8 @@ unit AsmGen
         }
         AsmOut.NewLine();
 
+        planFrames();
+
         // the functions
         STZ mainSeen
         AST.GetRoot();
@@ -3608,12 +4113,427 @@ unit AsmGen
         LDA strListH
         STA ZP.IDXH
         Memory.Free();
+        LDA planL
+        ORA planH
+        if (NZ)
+        {
+            LDA planL
+            STA ZP.IDXL
+            LDA planH
+            STA ZP.IDXH
+            Memory.Free();
+        }
 
         LDA genFailed
         if (NZ) { CLC return; }
         SEC
     }
 
+
+    // ---------------------------------------------------------------- frames
+
+    // Decides where each function's variables go (placeFunction): in zero page from globalNext
+    // for a function that is not recursive (and is not a main with parameters), each at a place
+    // that does not overlap those of the functions that can be active with it; in the frame
+    // ([CRuntime.FP], Y) for the others and for any that would not fit below zpEnd.
+    planFrames()
+    {
+        STZ planL
+        STZ planH
+        LDA #(planSize % 256)
+        STA ZP.ACCL
+        LDA #(planSize / 256)
+        STA ZP.ACCH
+        Memory.Allocate();          // zeroed
+        if (NC)
+        {
+            AST.GetRoot();
+            LDA #Error.OutOfMemory
+            fail();
+            return;
+        }
+        LDA ZP.IDXL
+        STA planL
+        LDA ZP.IDXH
+        STA planH
+
+        // number the functions, each placed in the frame for now
+        STZ fnCount
+        STZ pBase
+        AST.GetRoot();
+        child();
+        loop
+        {
+            isNull();
+            if (Z) { break; }
+            nodeType();
+            CMP #AST.NodeType.Function
+            if (Z)
+            {
+                LDA fnCount
+                CMP #maxFunctions
+                if (Z)
+                {
+                    LDA #Error.NotImplemented   // too many functions
+                    fail();
+                    return;
+                }
+                LDY #fnIndex
+                STA [ZP.IDX], Y
+                tableEntry();
+                LDA ZP.IDXL
+                STA [rowB]
+                LDY #1
+                LDA ZP.IDXH
+                STA [rowB], Y
+                placeFunction();
+                INC fnCount
+            }
+            next();
+        }
+
+        // each one's calls
+        STZ fI
+        loop
+        {
+            LDA fI
+            CMP fnCount
+            if (Z) { break; }
+            fnNode();
+            LDA fI
+            reachRow();
+            child();
+            scanCalls();
+            INC fI
+        }
+
+        // what each can reach (Warshall): if i reaches k, i reaches what k reaches
+        STZ fJ                      // k
+        loop
+        {
+            LDA fJ
+            CMP fnCount
+            if (Z) { break; }
+            LDA fJ
+            reachRow();             // rowA = k's
+            LDA rowAL
+            STA rowBL
+            LDA rowAH
+            STA rowBH
+            STZ fI
+            loop
+            {
+                LDA fI
+                CMP fnCount
+                if (Z) { break; }
+                LDA fI
+                reachRow();
+                LDA fJ
+                testBit();
+                if (NZ)
+                {
+                    LDY #7
+                    loop
+                    {
+                        LDA [rowA], Y
+                        ORA [rowB], Y
+                        STA [rowA], Y
+                        DEY
+                        if (MI) { break; }
+                    }
+                }
+                INC fI
+            }
+            INC fJ
+        }
+
+        // candidates for zero page (fnBase 1 for now): not recursive, not main with parameters
+        STZ fI
+        loop
+        {
+            LDA fI
+            CMP fnCount
+            if (Z) { break; }
+            fnNode();
+            LDA fI
+            reachRow();
+            LDA fI
+            testBit();
+            if (Z)
+            {
+                LDA #1
+                isMain();
+                if (C)
+                {
+                    LDY #fnSize
+                    LDA [ZP.IDX], Y
+                    LDY #fnLocals
+                    CMP [ZP.IDX], Y
+                    if (NZ) { LDA #0 } else { LDA #1 }
+                }
+                else
+                {
+                    LDA #1
+                }
+            }
+            else
+            {
+                LDA #0
+            }
+            LDY #fnBase
+            STA [ZP.IDX], Y
+            // its place: after the globals for now
+            LDA fI
+            TAY
+            LDA globalNext
+            STA [placesPtr], Y
+            INC fI
+        }
+
+        // places: a function a candidate reaches goes after the candidate's variables
+        loop
+        {
+            STZ changed
+            STZ fI
+            loop
+            {
+                LDA fI
+                CMP fnCount
+                if (Z) { break; }
+                fnNode();
+                LDY fI
+                LDA [placesPtr], Y
+                STA pNeed
+                LDY #fnBase
+                LDA [ZP.IDX], Y
+                if (NZ)
+                {
+                    LDY #fnSize
+                    LDA [ZP.IDX], Y
+                    CLC
+                    ADC pNeed
+                    if (C) { LDA #0xFF }
+                    STA pNeed
+                }
+                LDA fI
+                reachRow();
+                STZ fJ
+                loop
+                {
+                    LDA fJ
+                    CMP fnCount
+                    if (Z) { break; }
+                    testBit();      // A = fJ
+                    if (NZ)
+                    {
+                        LDY fJ
+                        LDA [placesPtr], Y
+                        CMP pNeed
+                        if (NC)
+                        {
+                            LDA pNeed
+                            STA [placesPtr], Y
+                            INC changed
+                        }
+                    }
+                    INC fJ
+                    LDA fJ
+                }
+                INC fI
+            }
+            LDA changed
+            if (Z) { break; }
+        }
+
+        // place the candidates that fit
+        STZ fI
+        loop
+        {
+            LDA fI
+            CMP fnCount
+            if (Z) { break; }
+            fnNode();
+            LDY #fnBase
+            LDA [ZP.IDX], Y
+            if (NZ)
+            {
+                LDY fI
+                LDA [placesPtr], Y
+                STA pBase
+                LDY #fnSize
+                CLC
+                ADC [ZP.IDX], Y
+                if (C) { STZ pBase }
+                CMP #(zpEnd+1)
+                if (C) { STZ pBase }
+                placeFunction();    // fnBase = pBase: 0 back to the frame
+            }
+            INC fI
+        }
+        STZ pBase
+    }
+    const byte placesPtr = 0x68;    // 0x68-0x69: the places (planL/H + planPlaces)
+
+    // rowB = the table entry for function A
+    tableEntry()
+    {
+        ASL A
+        CLC
+        ADC planL
+        STA rowBL
+        LDA planH
+        ADC #(planTable / 256)
+        STA rowBH
+        // placesPtr too
+        CLC
+        LDA planL
+        ADC #(planPlaces % 256)
+        STA placesPtr
+        LDA planH
+        ADC #(planPlaces / 256)
+        STA placesPtr+1
+    }
+
+    // IDX = function fI's node
+    fnNode()
+    {
+        LDA fI
+        tableEntry();
+        LDA [rowB]
+        STA ZP.IDXL
+        LDY #1
+        LDA [rowB], Y
+        STA ZP.IDXH
+    }
+
+    // rowA = function A's reach bits. Preserves: X
+    reachRow()
+    {
+        STZ rowAH
+        ASL A
+        ASL A
+        ASL A
+        ROL rowAH                   // A * 8 (A < 64: one bit over)
+        CLC
+        ADC planL
+        STA rowAL
+        LDA rowAH
+        ADC planH
+        STA rowAH
+    }
+
+    // Z clear if bit A of rowA is set. Preserves: X
+    testBit()
+    {
+        PHA
+        AND #7
+        TAY
+        LDA bitMasks, Y
+        STA bitMask
+        PLA
+        LSR A
+        LSR A
+        LSR A
+        TAY
+        LDA [rowA], Y
+        AND bitMask
+    }
+    const byte bitMask = 0x6A;
+    const byte lOffset = 0x6B;      // the left side's srcOffset (GlobalL, LocalL)
+    const byte lKind   = 0x6C;
+    const byte bsType  = 0x6D;
+
+    // Sets bit A of rowA. Munts: Y
+    setBit()
+    {
+        PHA
+        AND #7
+        TAY
+        LDA bitMasks, Y
+        STA bitMask
+        PLA
+        LSR A
+        LSR A
+        LSR A
+        TAY
+        LDA [rowA], Y
+        ORA bitMask
+        STA [rowA], Y
+    }
+
+    // The calls to user functions in the node list at IDX (and under it) set their bits in rowA.
+    scanCalls()
+    {
+        loop
+        {
+            isNull();
+            if (Z) { break; }
+            LDA ZP.IDXL
+            PHA
+            LDA ZP.IDXH
+            PHA
+            nodeType();
+            CMP #AST.NodeType.CallExpr
+            if (Z)
+            {
+                child();
+                idName();
+                builtinId();
+                CMP #Builtin.None
+                if (Z)
+                {
+                    AST.FindFunction();
+                    if (C)
+                    {
+                        LDY #fnIndex
+                        LDA [ZP.IDX], Y
+                        setBit();
+                    }
+                }
+                TSX
+                LDA 0x0101, X
+                STA ZP.IDXH
+                LDA 0x0102, X
+                STA ZP.IDXL
+            }
+            nodeType();
+            CMP #AST.NodeType.For
+            if (Z)
+            {
+                LDY #AST.iForInit
+                AST.FollowIDX();
+                scanCalls();
+                TSX
+                LDA 0x0101, X
+                STA ZP.IDXH
+                LDA 0x0102, X
+                STA ZP.IDXL
+                LDY #AST.iForExit
+                AST.FollowIDX();
+                scanCalls();
+                TSX
+                LDA 0x0101, X
+                STA ZP.IDXH
+                LDA 0x0102, X
+                STA ZP.IDXL
+                LDY #AST.iForNext
+                AST.FollowIDX();
+                scanCalls();
+                TSX
+                LDA 0x0101, X
+                STA ZP.IDXH
+                LDA 0x0102, X
+                STA ZP.IDXL
+            }
+            child();
+            scanCalls();
+            PLA
+            STA ZP.IDXH
+            PLA
+            STA ZP.IDXL
+            next();
+        }
+    }
 
     // C set if the Function node in IDX is main. Preserves: IDX
     isMain()

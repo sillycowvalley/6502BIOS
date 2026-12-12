@@ -188,13 +188,37 @@ unit CRuntime
     Div32() { Long.Div(); nextToTop(); }
     Mod32() { Long.Mod(); nextToTop(); }
 
-    // TOP0-1 = NEXT0-1 * TOP0-1 (the low 16 bits, so signed or not alike)
+    // TOP0-1 = NEXT0-1 * TOP0-1 for ints (the low 16 bits). Works on the sizes, the smaller
+    // one as the multiplier, so its loop runs once for each of that one's bits.
     Mul16()
     {
+        signs();
+        LDA ZP.TOP1
+        CMP ZP.NEXT1
+        if (Z)
+        {
+            LDA ZP.TOP0
+            CMP ZP.NEXT0
+        }
+        if (C)
+        {
+            // TOP >= NEXT: swap them
+            LDX ZP.TOP0
+            LDY ZP.TOP1
+            LDA ZP.NEXT0
+            STA ZP.TOP0
+            LDA ZP.NEXT1
+            STA ZP.TOP1
+            STX ZP.NEXT0
+            STY ZP.NEXT1
+        }
         STZ crtR0
         STZ crtR1
         loop
         {
+            LDA ZP.TOP0
+            ORA ZP.TOP1
+            if (Z) { break; }       // no more bits
             LSR ZP.TOP1
             ROR ZP.TOP0
             if (C)
@@ -207,9 +231,6 @@ unit CRuntime
                 ADC ZP.NEXT1
                 STA crtR1
             }
-            LDA ZP.TOP0
-            ORA ZP.TOP1
-            if (Z) { break; }       // no more bits
             ASL ZP.NEXT0
             ROL ZP.NEXT1
         }
@@ -217,6 +238,9 @@ unit CRuntime
         STA ZP.TOP0
         LDA crtR1
         STA ZP.TOP1
+        LDA crtSign
+        AND #0x01               // the signs differ
+        if (NZ) { negateTop(); }
     }
 
     // TOP0-1 = NEXT0-1 / TOP0-1 for ints, toward zero
@@ -291,6 +315,15 @@ unit CRuntime
         STZ crtR0
         STZ crtR1
         LDX #16
+        LDA ZP.NEXT1
+        if (Z)
+        {
+            // under 256: its high byte's 8 steps would only shift zeros
+            LDA ZP.NEXT0
+            STA ZP.NEXT1
+            STZ ZP.NEXT0
+            LDX #8
+        }
         loop
         {
             ASL ZP.NEXT0

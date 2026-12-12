@@ -48,6 +48,8 @@ void main() {
 
     printf("add %d\n", add(3, 4));
     printf("neg %d\n", add(-5, 2));
+    printf("nest %d\n", add(add(1, 2), add(3, add(4, 5))));
+    printf("fold %d %d\n", (2 + 3) * 4 - 6 / 2, 100 % 7 | 0x10 & 0xFF);
     printf("scale %ld\n", scale(big, 3));
     printf("upper %c%c\n", upper('a'), upper('Z'));
     counter = 0;
