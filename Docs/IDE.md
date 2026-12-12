@@ -244,19 +244,21 @@ the EEPROM.
 
 ### The real board (COM port)
 
-**Tools → Real Board Console…** talks to a real board through its USB serial port (115200 baud,
-RTS/CTS; the v3 board's FIFO ignores the baud rate):
+**Tools → Real Board Console** turns the console area over to a real board, through its USB
+serial port (115200 baud, RTS/CTS; the v3 board's FIFO ignores the baud rate). It is offered while
+nothing is emulated; untick it, or start the emulator (F5, Ctrl+F5), and the port closes and the
+emulator's console comes back.
 
 1. Plug the board in, pick its **COM port** (Refresh lists them again) and press **Connect**.
 2. Type in the console as in Tera Term. Press Enter for the `>` prompt.
 3. With the board at its prompt:
-   - **Send File…** picks a file on this PC and a name for the board, types `RX NAME` and sends
+   - **Send File to SBC…** picks a file on this PC and a name for the board, types `RX NAME` and sends
      the file by XMODEM (v3).
-   - **Receive File…** asks for the board's file and where to save it, types `TX NAME` and
+   - **Receive File from SBC…** asks for the board's file and where to save it, types `TX NAME` and
      receives it by XMODEM (v3).
-   - **Send Program…** picks a program's `.hex`, types `HEX NAME` and sends it: the board gets
+   - **Send Program to SBC…** picks a program's `.hex`, types `HEX NAME` and sends it: the board gets
      `NAME.COM`.
-   - **Flash BIOS…** picks a BIOS `.hex` built for the v3 board, types `FLASH` and sends it; press
+   - **Flash SBC BIOS…** picks a BIOS `.hex` built for the v3 board, types `FLASH` and sends it; press
      the board's reset button when it says `FLASHED: PRESS RESET`.
 
 The status line shows progress and how a transfer ended. Only one program can have a COM port

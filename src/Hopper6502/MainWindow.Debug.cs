@@ -231,6 +231,7 @@ public partial class MainWindow
     internal bool Start(bool debugging, ushort? stopAt = null, bool stopAtEntry = false)
     {
         StopSession();
+        ShowRealBoard(false);
         var result = Build();
         if (result == null) return false;
         string program = lastProgram!;
@@ -813,7 +814,7 @@ public partial class MainWindow
         string jumper = model == BoardModel.V2 && clock < HopperSbcV2.FastClockHz ? (fast ? ", FAST fitted" : ", FAST open") : "";
         BoardModelText.Text = $"{HopperBoard.NameOf(model)}, {clock / 1_000_000} MHz{jumper}";
         int baud = model == BoardModel.V1 ? HopperSbc.BaudRate : HopperSbcV2.BaudRate;
-        ConsoleGroup.Header = $"Console (the board's serial port, {baud} baud)";
+        if (!RealBoard.IsVisible) ConsoleGroup.Header = $"Console (the board's serial port, {baud} baud)";
         Title = TitleFor(ActiveDocument);
     }
 
@@ -982,7 +983,31 @@ public partial class MainWindow
         }
     }
 
-    private void OnRealBoard(object? sender, RoutedEventArgs e) => new RealBoardWindow().Show(this);
+    private void OnRealBoard(object? sender, RoutedEventArgs e) => ShowRealBoard(RealBoardMenu.IsChecked);
+
+    /// <summary>
+    /// Tools → Real Board Console: the console area shows the real board (through a COM port) in
+    /// place of the emulator's console, while nothing is emulated. Unticking it, or starting the
+    /// emulator, closes the port and brings the emulator's console back.
+    /// </summary>
+    internal void ShowRealBoard(bool show)
+    {
+        if (show && session != null) show = false;                  // the emulator has the console
+        RealBoardMenu.IsChecked = show;
+        if (show == RealBoard.IsVisible) return;
+        RealBoard.IsVisible = show;
+        EmulatorConsole.IsVisible = !show;
+        if (show)
+        {
+            RealBoard.Open();
+            ConsoleGroup.Header = "Real board (its COM port, 115200 baud)";
+        }
+        else
+        {
+            RealBoard.Shut();
+            ShowBoardChoice();
+        }
+    }
 
     private async void OnEraseFlash(object? sender, RoutedEventArgs e)
     {
@@ -1394,6 +1419,7 @@ public partial class MainWindow
         RunToCursorMenu.IsEnabled = design || paused;
         ResetMenu.IsEnabled = NmiMenu.IsEnabled = PowerMenu.IsEnabled = session != null;
         CopyToBoardMenu.IsEnabled = running;
+        RealBoardMenu.IsEnabled = design;
         if (design) SetStatus(lastBuild == null ? "Ready." : $"Ready. Last build: {Path.GetFileName(lastProgram)}.");
         else if (running) SetStatus(uploader != null && !uploader.Finished
             ? (copyDescription != null ? $"Copying {copyDescription}…" : $"Uploading {uploader.Name}.COM to the BIOS…")

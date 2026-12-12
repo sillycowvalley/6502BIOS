@@ -635,7 +635,7 @@ it on the emulated board.
    silk names them). The bench supply's leads share H2 pins 1 and 2: put the module's leads on
    the same pins, or power the board through H3 pins 1 (GND) and 10 (VCC) instead.
 2. Supply on (750 mA limit). Cable in, **Connect**. SW1: the banner.
-3. In the Real Board Console, **Send Program...**. Pick `bench.hex`. It types `HEX BENCH` and
+3. In the Real Board Console, **Send Program to SBC...**. Pick `bench.hex`. It types `HEX BENCH` and
    sends the file.
 4. A row of dots, then `>`.
 
@@ -814,7 +814,7 @@ Paste back: the first check that failed, and its reading.
 | 7 | Echo works, the BIOS shows nothing | the BIOS built for v1 (**Debug** -> **Board** must be v2); the wrong chip in the ZIF |
 | 8 | `DISK NOT FOUND` with the card on | the adapter turned round on H6; the card not pushed home |
 | 8 | `DISK ERROR` | a card that does not do 8-bit True IDE; try another card |
-| 9 | `HEX BENCH` ends in `BAD HEX` | the cable or its RTS/CTS wires; **Send Program...** again |
+| 9 | `HEX BENCH` ends in `BAD HEX` | the cable or its RTS/CTS wires; **Send Program to SBC...** again |
 | 9 | `I2C: NONE` with the module on | its SDA and SCL swapped; its VCC not on H2 pin 2; R3, R4 not soldered |
 | 9 | D2 never lights | D2 in backwards (long lead to the square pad); R7 |
 | 9 | D2 lit all the time | SW3 shorted; PA1 at H3 pin 3 should read 5 V with SW3 up |

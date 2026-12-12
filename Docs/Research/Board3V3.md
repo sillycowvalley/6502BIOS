@@ -380,7 +380,7 @@ v3 is its own board everywhere; v1 and v2 are unchanged.
 | Assembler | `unit Name bank`: a unit placed at `0xC000`-`0xDFFF`; fixed code may not call it directly ([Assembler.md](../Assembler.md#banked-units)) |
 | Interface | `ZP.BANK` = `0xDF` (v3 only); applets leave `0xDF` alone on every board; the two flash call IDs |
 | Emulator | `HopperSbcV3` (`BoardModel.V3`): 6 MHz, 512K RAM, `Sst39Flash` (512K, saved as an image), the window at `0xC000`, the register at `0xDF` (readable), boot from flash `0x0E000`, the expansion select (`IExpansionDevice`), the FT245R (`Ft245Fifo`), waits expansion 4, FIFO 1, VIA 1, flash reads 1. `Hf3Volume` reads and writes HF3 images; `XmodemSender` / `XmodemReceiver` |
-| IDE | Debug → Board → Hopper 6502 SBC v3 (3.3 V); the flash kept in `Flash.bin`; Board Files reads HF3; Tools → Real Board Console (COM port: Send File, Receive File, Send Program, Flash BIOS) |
+| IDE | Debug → Board → Hopper 6502 SBC v3 (3.3 V); the flash kept in `Flash.bin`; Board Files reads HF3; Tools → Real Board Console (COM port: Send File to SBC, Receive File from SBC, Send Program to SBC, Flash SBC BIOS) |
 | Tests | `HopperSbcV3Tests`, `Sst39FlashTests`, `Bios.Tests/V3` (boot, flash calls, FLASH, HF3 file system, XMODEM), `V3FlashTests` in the IDE's tests |
 | Shell | `FLASH` (16K, [Shell.md](../Shell.md#flash-v3)); `RX name`, `TX name` ([Shell.md](../Shell.md#rx-and-tx-v3)) |
 | Capture | `Boards/HopperSBCv3/HopperSBCv3_74LVC.ttlproj` (TTLSim, 3.3 V); results in [TTLSim capture](#ttlsim-capture) |

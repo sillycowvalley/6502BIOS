@@ -85,6 +85,7 @@ public partial class MainWindow : Window
             return;
         }
         StopSession();
+        RealBoard.Shut();
         timer.Stop();
         foreach (var d in documents) d.Watcher?.Dispose();
         var settings = Settings;

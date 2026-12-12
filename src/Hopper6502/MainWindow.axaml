@@ -168,8 +168,8 @@
         <MenuItem Header="Erase v3 Flash _Disk…" Click="OnEraseFlash"
                   ToolTip.Tip="Removes the v3 board's files: the emulated flash (Flash.bin) starts again erased" />
         <Separator />
-        <MenuItem Header="Real Board _Console…" Click="OnRealBoard"
-                  ToolTip.Tip="The real board's console through a COM port: send and receive files (XMODEM), send programs, flash a new BIOS" />
+        <MenuItem Name="RealBoardMenu" Header="Real Board _Console" ToggleType="CheckBox" Click="OnRealBoard"
+                  ToolTip.Tip="The console area talks to the real board through a COM port: send and receive files (XMODEM), send programs, flash a new BIOS. Untick it, or start the emulator, for the emulator's console" />
         <Separator />
         <MenuItem Header="Open Settings _Folder" Click="OnOpenSettingsFolder" />
       </MenuItem>
@@ -210,7 +210,9 @@
         </HeaderedContentControl>
 
         <HeaderedContentControl Name="ConsoleGroup" Grid.Column="2" Classes="group" Header="Console (the board's serial port, 57600 baud)">
-          <StackPanel>
+          <Panel>
+          <local:RealBoardPanel Name="RealBoard" IsVisible="False" />
+          <StackPanel Name="EmulatorConsole">
             <Border Classes="view" HorizontalAlignment="Left">
               <local:TerminalView Name="Terminal">
                 <local:TerminalView.ContextMenu>
@@ -226,6 +228,7 @@
             <TextBlock Name="ConsoleNote" Classes="note" Margin="0,5,0,0" TextWrapping="Wrap" MaxWidth="650" HorizontalAlignment="Left"
                        Text="Click in the console and type: the keys go to the board. Ctrl+C breaks a running applet, Ctrl+Shift+C copies, Ctrl+Shift+V pastes at the serial port's pace." />
           </StackPanel>
+          </Panel>
         </HeaderedContentControl>
       </Grid>
 
