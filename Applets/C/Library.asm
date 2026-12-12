@@ -16,26 +16,6 @@ unit Library
     
     
     
-    const string sysprintf  = "printf";
-    const string sysmillis  = "millis";
-    const string sysseconds = "seconds";
-    const string sysputchar = "putchar";
-    
-    const string sysgetch   = "getch";
-    const string syskbhit   = "kbhit";
-    
-    // Memory management
-    const string sysmalloc  = "malloc";
-    const string sysfree    = "free";
-    
-    // File I/O
-    const string sysfopen   = "fopen";
-    const string sysfclose  = "fclose";
-    const string sysfgetc   = "fgetc";
-    const string sysfputc   = "fputc";
-    const string sysfread   = "fread";
-    const string sysfwrite  = "fwrite";
-    
     enum FileFunction
     {
         // starting at 0xF0 so they don't collide with BIOS calls
@@ -86,208 +66,97 @@ unit Library
         EmitSysCall();
     }
     
+    // Library function names: the name, 0, its ID; an empty name ends the table
+    const byte[] systemFunctions = {
+        'p', 'r', 'i', 'n', 't', 'f', 0, BIOSInterface.SysCall.PrintString,
+        'm', 'i', 'l', 'l', 'i', 's', 0, BIOSInterface.SysCall.TimeMillis,
+        's', 'e', 'c', 'o', 'n', 'd', 's', 0, BIOSInterface.SysCall.TimeSeconds,
+        'p', 'u', 't', 'c', 'h', 'a', 'r', 0, BIOSInterface.SysCall.PrintChar,
+        'g', 'e', 't', 'c', 'h', 0, BIOSInterface.SysCall.SerialWaitForChar,
+        'k', 'b', 'h', 'i', 't', 0, BIOSInterface.SysCall.SerialIsAvailable,
+        'm', 'a', 'l', 'l', 'o', 'c', 0, BIOSInterface.SysCall.MemAllocate,
+        'f', 'r', 'e', 'e', 0, BIOSInterface.SysCall.MemFree,
+        0
+    };
+    const byte[] fileFunctions = {
+        'f', 'o', 'p', 'e', 'n', 0, FileFunction.FOpen,
+        'f', 'c', 'l', 'o', 's', 'e', 0, FileFunction.FClose,
+        'f', 'g', 'e', 't', 'c', 0, FileFunction.FGetC,
+        'f', 'p', 'u', 't', 'c', 0, FileFunction.FPutC,
+        'f', 'r', 'e', 'a', 'd', 0, FileFunction.FRead,
+        'f', 'w', 'r', 'i', 't', 'e', 0, FileFunction.FWrite,
+        0
+    };
+    
     // Check if a function name corresponds to a system function
     // Input: ZP.STR = function name to check
     // Output: A = syscall number if system function
     //         C set if system function, clear if user function
+    // Munts: Y, IDY
     IsSystemFunction()
     {
-        // Check for "printf"
-        LDA #(sysprintf % 256)
+        LDA #(systemFunctions % 256)
         STA ZP.IDYL
-        LDA #(sysprintf / 256)
+        LDA #(systemFunctions / 256)
         STA ZP.IDYH
-        CompareStrings();  // Compare [STR] with [IDY]
-        if (C)
-        {
-            LDA # BIOSInterface.SysCall.PrintString
-            SEC
-            return;
-        }
-         
-        // Check for "millis"
-        LDA #(sysmillis % 256)
-        STA ZP.IDYL
-        LDA #(sysmillis / 256)
-        STA ZP.IDYH
-        CompareStrings();  // Compare [STR] with [IDY]
-        if (C)
-        {
-            LDA # BIOSInterface.SysCall.TimeMillis
-            SEC
-            return;
-        }    
-        
-        // Check for "seconds"
-        LDA #(sysseconds % 256)
-        STA ZP.IDYL
-        LDA #(sysseconds / 256)
-        STA ZP.IDYH
-        CompareStrings();  // Compare [STR] with [IDY]
-        if (C)
-        {
-            LDA # BIOSInterface.SysCall.TimeSeconds
-            SEC
-            return;
-        }   
-        
-        // Check for "putchar"
-        LDA #(sysputchar % 256)
-        STA ZP.IDYL
-        LDA #(sysputchar / 256)
-        STA ZP.IDYH
-        CompareStrings();  // Compare [STR] with [IDY]
-        if (C)
-        {
-            LDA # BIOSInterface.SysCall.PrintChar
-            SEC
-            return;
-        } 
-        
-        // Check for "getch"
-        LDA #(sysgetch % 256)
-        STA ZP.IDYL
-        LDA #(sysgetch / 256)
-        STA ZP.IDYH
-        CompareStrings();  // Compare [STR] with [IDY]
-        if (C)
-        {
-            LDA # BIOSInterface.SysCall.SerialWaitForChar
-            SEC
-            return;
-        } 
-        
-        // Check for "kbhit"
-        LDA #(syskbhit % 256)
-        STA ZP.IDYL
-        LDA #(syskbhit / 256)
-        STA ZP.IDYH
-        CompareStrings();  // Compare [STR] with [IDY]
-        if (C)
-        {
-            LDA # BIOSInterface.SysCall.SerialIsAvailable
-            SEC
-            return;
-        } 
-        
-        // Check for "malloc"
-        LDA #(sysmalloc % 256)
-        STA ZP.IDYL
-        LDA #(sysmalloc / 256)
-        STA ZP.IDYH
-        CompareStrings();  // Compare [STR] with [IDY]
-        if (C)
-        {
-            LDA # BIOSInterface.SysCall.MemAllocate
-            SEC
-            return;
-        } 
-        
-         // Check for "free"
-        LDA #(sysfree % 256)
-        STA ZP.IDYL
-        LDA #(sysfree / 256)
-        STA ZP.IDYH
-        CompareStrings();  // Compare [STR] with [IDY]
-        if (C)
-        {
-            LDA # BIOSInterface.SysCall.MemFree
-            SEC
-            return;
-        }  
-        
-        
-        // TODO: add more system functions here...
-        
-        CLC  // Not a system function
+        lookupName();
     }
-    
     
     // Check if a function name is a file function
     // Input: ZP.STR = function name to check
     // Output: A = FileFunction enum value if file function
     //         C set if file function, clear if not
+    // Munts: Y, IDY
     IsFileFunction()
     {
-        // Check for "fopen"
-        LDA #(sysfopen % 256)
+        LDA #(fileFunctions % 256)
         STA ZP.IDYL
-        LDA #(sysfopen / 256)
+        LDA #(fileFunctions / 256)
         STA ZP.IDYH
-        CompareStrings();  // Compare [STR] with [IDY]
-        if (C)
+        lookupName();
+    }
+    
+    // Look a name up in a table of names (see systemFunctions)
+    // Input: ZP.STR = name, ZP.IDY = table
+    // Output: C set and A = the name's ID if found, C clear if not
+    // Munts: Y, IDY
+    lookupName()
+    {
+        loop
         {
-            LDA #FileFunction.FOpen
-            SEC
-            return;
+            LDA [ZP.IDY]
+            if (Z) { CLC return; }   // end of the table
+            
+            LDY #0
+            loop
+            {
+                LDA [ZP.IDY], Y
+                CMP [ZP.STR], Y
+                if (NZ) { break; }
+                INY
+                CMP #0
+                if (Z)
+                {
+                    LDA [ZP.IDY], Y  // the ID
+                    SEC
+                    return;
+                }
+            }
+            // skip the rest of the name, its 0 and its ID
+            loop
+            {
+                LDA [ZP.IDY], Y
+                INY
+                CMP #0
+                if (Z) { break; }
+            }
+            INY
+            TYA
+            CLC
+            ADC ZP.IDYL
+            STA ZP.IDYL
+            if (C) { INC ZP.IDYH }
         }
-        
-        // Check for "fclose"
-        LDA #(sysfclose % 256)
-        STA ZP.IDYL
-        LDA #(sysfclose / 256)
-        STA ZP.IDYH
-        CompareStrings();
-        if (C)
-        {
-            LDA #FileFunction.FClose
-            SEC
-            return;
-        }
-        
-        // Check for "fgetc"
-        LDA #(sysfgetc % 256)
-        STA ZP.IDYL
-        LDA #(sysfgetc / 256)
-        STA ZP.IDYH
-        CompareStrings();
-        if (C)
-        {
-            LDA #FileFunction.FGetC
-            SEC
-            return;
-        }
-        
-        // Check for "fputc"
-        LDA #(sysfputc % 256)
-        STA ZP.IDYL
-        LDA #(sysfputc / 256)
-        STA ZP.IDYH
-        CompareStrings();
-        if (C)
-        {
-            LDA #FileFunction.FPutC
-            SEC
-            return;
-        }
-        
-        // Check for "fread"
-        LDA #(sysfread % 256)
-        STA ZP.IDYL
-        LDA #(sysfread / 256)
-        STA ZP.IDYH
-        CompareStrings();
-        if (C)
-        {
-            LDA #FileFunction.FRead
-            SEC
-            return;
-        }
-        
-        // Check for "fwrite"
-        LDA #(sysfwrite % 256)
-        STA ZP.IDYL
-        LDA #(sysfwrite / 256)
-        STA ZP.IDYH
-        CompareStrings();
-        if (C)
-        {
-            LDA #FileFunction.FWrite
-            SEC
-            return;
-        }
-        
-        CLC  // Not a file function
     }
     
     

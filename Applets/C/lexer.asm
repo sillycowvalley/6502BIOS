@@ -35,6 +35,8 @@ unit Lexer
     const byte bufferIndexL  = lexSlots+10; // Index into current FileDataBuffer
     const byte bufferIndexH  = lexSlots+11;
     
+    const byte keywordEntry  = lexSlots+12; // Tokens.CheckKeywords' place in its table
+    
     const byte maxTokenLength = 64;
     
     // Initialize lexer
@@ -333,20 +335,14 @@ unit Lexer
             LDA #0
             STA [TokenBuffer], Y
         }
-        PLY
         if (C)
         {
             // Check for keywords
-            LDA ZP.STRL
-            PHA
-            LDA ZP.STRH
-            PHA
+            PHX
             Tokens.CheckKeywords();
-            PLA
-            STA ZP.STRH
-            PLA
-            STA ZP.STRL
+            PLX
         }
+        PLY
     }
     
     // Helper to store the 32-bit value and set token type
