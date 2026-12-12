@@ -410,6 +410,7 @@ public class MainWindowTests
             Pump(window, () => true);
             if (!unit) Assert.Equal(17, window.ActiveEditor!.TextArea.Caret.Line);   // went to the source
             else Assert.NotEqual(hello, window.ActiveDocument!.Path);              // went to the unit
+            Assert.True(editor.TextArea.Selection.IsEmpty);                         // hidden, it holds no selection
             var tab = window.ListingTabForTest!;
             Point header = tab.TranslatePoint(new Point(20, tab.Bounds.Height / 2), window)!.Value;
             window.MouseMove(header);
