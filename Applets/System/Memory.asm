@@ -11,6 +11,16 @@ unit Memory
         JMP [ZP.BIOSDISPATCH]
     }
     
+    // Allocate memory block without clearing it (for a buffer written before it is read)
+    // Input:  ZP.ACC = requested size in bytes (16-bit)
+    // Output: ZP.IDX = allocated address (0x0000 if failed)
+    //         C set on success, clear on failure
+    AllocateRaw()
+    {
+        LDX # SysCall.MemAllocateRaw
+        JMP [ZP.BIOSDISPATCH]
+    }
+    
     // Free memory block
     // Input:  ZP.IDX = address to free (must not be 0x0000)
     // Output: C set on success, clear on error

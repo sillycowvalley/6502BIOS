@@ -1,5 +1,7 @@
 unit VCode
 {
+    friend Gen6502;
+    
     const byte vzSlots  = 0xD0;
     const byte vzESlots = 0xC8;      // 0xC8-0xCF: 0xE0-0xEF is the CompactFlash and UART on the v2 board
     
@@ -2236,144 +2238,144 @@ Print.Space(); LDA #'J' Print.Char();
         // Convert carry flag to 0 or 1
         // LDA #0
         LDA #OpCode.LDA_IMM
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA #0
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         
         // ADC #0 - adds carry flag to 0, giving 0 or 1
         LDA #OpCode.ADC_IMM
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA #0
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
     }
     CtoNEXT()
     {
         // Convert carry flag to 0 or 1
         // LDA #0
         LDA #OpCode.LDA_IMM
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA #0
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         
         // ADC #0 - adds carry flag to 0, giving 0 or 1
         LDA #OpCode.ADC_IMM
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA #0
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA #OpCode.STA_ZP
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA #ZP.NEXT0
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         
         LDA #OpCode.STZ_ZP
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA #ZP.NEXT1
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         
         LDA #OpCode.STZ_ZP
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA #ZP.NEXT2
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         
         LDA #OpCode.STZ_ZP
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA #ZP.NEXT3
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
     }
     
     NEXTtoTOP()
     {
         LDA #OpCode.LDA_ZP
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA #ZP.NEXT0
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA #OpCode.STA_ZP
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA #ZP.TOP0
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         
         LDA #OpCode.LDA_ZP
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA #ZP.NEXT1
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA #OpCode.STA_ZP
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA #ZP.TOP1
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         
         LDA vOpBits
         CMP # VOpCode.Long
         if (Z)
         {
             LDA #OpCode.LDA_ZP
-            Gen6502.emitByte(); if (NC) { return; }
+            Gen6502.emitByte();
             LDA #ZP.NEXT2
-            Gen6502.emitByte(); if (NC) { return; }
+            Gen6502.emitByte();
             LDA #OpCode.STA_ZP
-            Gen6502.emitByte(); if (NC) { return; }
+            Gen6502.emitByte();
             LDA #ZP.TOP2
-            Gen6502.emitByte(); if (NC) { return; }
+            Gen6502.emitByte();
             
             LDA #OpCode.LDA_ZP
-            Gen6502.emitByte(); if (NC) { return; }
+            Gen6502.emitByte();
             LDA #ZP.NEXT3
-            Gen6502.emitByte(); if (NC) { return; }
+            Gen6502.emitByte();
             LDA #OpCode.STA_ZP
-            Gen6502.emitByte(); if (NC) { return; }
+            Gen6502.emitByte();
             LDA #ZP.TOP3
-            Gen6502.emitByte(); if (NC) { return; }
+            Gen6502.emitByte();
         }
         else
         {
             LDA #OpCode.STZ_ZP
-            Gen6502.emitByte(); if (NC) { return; }
+            Gen6502.emitByte();
             LDA #ZP.TOP2
-            Gen6502.emitByte(); if (NC) { return; }
+            Gen6502.emitByte();
             
             LDA #OpCode.STZ_ZP
-            Gen6502.emitByte(); if (NC) { return; }
+            Gen6502.emitByte();
             LDA #ZP.TOP3
-            Gen6502.emitByte(); if (NC) { return; }
+            Gen6502.emitByte();
         }
     }
     TOPtoNEXT()
     {
         LDA #OpCode.LDA_ZP
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA #ZP.TOP0
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA #OpCode.STA_ZP
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA #ZP.NEXT0
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         
         LDA #OpCode.LDA_ZP
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA #ZP.TOP1
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA #OpCode.STA_ZP
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA #ZP.NEXT1
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         
         LDA #OpCode.LDA_ZP
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA #ZP.TOP2
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         
         LDA #OpCode.STA_ZP
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA #ZP.NEXT2
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         
         LDA #OpCode.LDA_ZP
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA #ZP.TOP3
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA #OpCode.STA_ZP
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA #ZP.NEXT3
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
     }
     
     BYTEtoNEXT() // A = char argument, top 24 bits are zero
@@ -2384,34 +2386,34 @@ Print.Space(); LDA #'J' Print.Char();
         if (Z)
         {
             LDA #OpCode.STZ_ZP
-            Gen6502.emitByte(); if (NC) { return; }    
+            Gen6502.emitByte();    
         }
         else
         {
             LDA #OpCode.LDA_IMM
-            Gen6502.emitByte(); if (NC) { return; }
+            Gen6502.emitByte();
             LDA vzArgument
-            Gen6502.emitByte(); if (NC) { return; }
+            Gen6502.emitByte();
             LDA #OpCode.STA_ZP
-            Gen6502.emitByte(); if (NC) { return; }
+            Gen6502.emitByte();
         }
         LDA # ZP.NEXT0
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         
         LDA #OpCode.STZ_ZP
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA # ZP.NEXT1
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         
         LDA #OpCode.STZ_ZP
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA # ZP.NEXT2
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         
         LDA #OpCode.STZ_ZP
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA # ZP.NEXT3
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
     }
     
     BYTEtoTOP() // A = char argument, top 24 bits are zero
@@ -2422,34 +2424,34 @@ Print.Space(); LDA #'J' Print.Char();
         if (Z)
         {
             LDA #OpCode.STZ_ZP
-            Gen6502.emitByte(); if (NC) { return; }    
+            Gen6502.emitByte();    
         }
         else
         {
             LDA #OpCode.LDA_IMM
-            Gen6502.emitByte(); if (NC) { return; }
+            Gen6502.emitByte();
             LDA vzArgument
-            Gen6502.emitByte(); if (NC) { return; }
+            Gen6502.emitByte();
             LDA #OpCode.STA_ZP
-            Gen6502.emitByte(); if (NC) { return; }
+            Gen6502.emitByte();
         }
         LDA # ZP.TOP0
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         
         LDA #OpCode.STZ_ZP
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA # ZP.TOP1
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         
         LDA #OpCode.STZ_ZP
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA # ZP.TOP2
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         
         LDA #OpCode.STZ_ZP
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA # ZP.TOP3
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
     }
     
     WORDtoTOP() // A = LSB, X = MSB, top 16 bits are zero
@@ -2461,47 +2463,47 @@ Print.Space(); LDA #'J' Print.Char();
         if (Z)
         {
             LDA #OpCode.STZ_ZP
-            Gen6502.emitByte(); if (NC) { return; }    
+            Gen6502.emitByte();    
         }
         else
         {
             LDA #OpCode.LDA_IMM
-            Gen6502.emitByte(); if (NC) { return; }
+            Gen6502.emitByte();
             LDA vzArgument
-            Gen6502.emitByte(); if (NC) { return; }
+            Gen6502.emitByte();
             LDA #OpCode.STA_ZP
-            Gen6502.emitByte(); if (NC) { return; }
+            Gen6502.emitByte();
         }
         LDA # ZP.TOP0
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         
         LDA vzArgument1
         if (Z)
         {
             LDA #OpCode.STZ_ZP
-            Gen6502.emitByte(); if (NC) { return; }    
+            Gen6502.emitByte();    
         }
         else
         {
             LDA #OpCode.LDA_IMM
-            Gen6502.emitByte(); if (NC) { return; }
+            Gen6502.emitByte();
             LDA vzArgument1
-            Gen6502.emitByte(); if (NC) { return; }
+            Gen6502.emitByte();
             LDA #OpCode.STA_ZP
-            Gen6502.emitByte(); if (NC) { return; }
+            Gen6502.emitByte();
         }
         LDA # ZP.TOP1
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         
         LDA #OpCode.STZ_ZP
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA # ZP.TOP2
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         
         LDA #OpCode.STZ_ZP
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA # ZP.TOP3
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
     }
     
     pushWORD() // A = LSB, X = MSB
@@ -2511,14 +2513,14 @@ Print.Space(); LDA #'J' Print.Char();
         
         // SP -> X
         LDA #OpCode.TSX  
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         
         LDA #OpCode.LDA_IMM
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA vzArgument
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA #OpCode.PHA
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
 
         LDA vzArgument1
         if (NZ)
@@ -2528,41 +2530,41 @@ Print.Space(); LDA #'J' Print.Char();
             if (NZ)
             {
                 LDA #OpCode.LDA_IMM
-                Gen6502.emitByte(); if (NC) { return; }
+                Gen6502.emitByte();
                 LDA vzArgument1
-                Gen6502.emitByte(); if (NC) { return; }
+                Gen6502.emitByte();
             }
             
             LDA #OpCode.STA_ABS_X
-            Gen6502.emitByte(); if (NC) { return; }
+            Gen6502.emitByte();
             LDA # 0
-            Gen6502.emitByte(); if (NC) { return; }
+            Gen6502.emitByte();
             LDA # (StackPage1 / 256)
-            Gen6502.emitByte(); if (NC) { return; }
+            Gen6502.emitByte();
         }
         else
         {
             LDA #OpCode.STZ_ABS_X
-            Gen6502.emitByte(); if (NC) { return; }
+            Gen6502.emitByte();
             LDA # 0
-            Gen6502.emitByte(); if (NC) { return; }
+            Gen6502.emitByte();
             LDA # (StackPage1 / 256)
-            Gen6502.emitByte(); if (NC) { return; }
+            Gen6502.emitByte();
         }
         
         LDA #OpCode.STZ_ABS_X
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA # 0
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA # (StackPage2 / 256)
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         
         LDA #OpCode.STZ_ABS_X
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA # 0
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA # (StackPage3 / 256)
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         
         SEC
     }
@@ -2573,35 +2575,35 @@ Print.Space(); LDA #'J' Print.Char();
         
         // SP -> X
         LDA #OpCode.TSX  
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         
         LDA #OpCode.LDA_IMM
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA vzArgument
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA #OpCode.PHA
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
 
         LDA #OpCode.STZ_ABS_X
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA # 0
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA # (StackPage1 / 256)
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         
         LDA #OpCode.STZ_ABS_X
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA # 0
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA # (StackPage2 / 256)
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         
         LDA #OpCode.STZ_ABS_X
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA # 0
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA # (StackPage3 / 256)
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
 
         SEC
     }
@@ -2610,35 +2612,35 @@ Print.Space(); LDA #'J' Print.Char();
     {
         // SP -> X
         LDA #OpCode.TSX  
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         
         LDA #OpCode.LDA_IMM
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA #0
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA #OpCode.PHA
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         
         LDA #OpCode.STZ_ABS_X
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA # 0
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA # (StackPage1 / 256)
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         
         LDA #OpCode.STZ_ABS_X
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA # 0
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA # (StackPage2 / 256)
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         
         LDA #OpCode.STZ_ABS_X
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA # 0
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA # (StackPage3 / 256)
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         SEC
     }
     
@@ -2646,35 +2648,35 @@ Print.Space(); LDA #'J' Print.Char();
     {
         // SP -> X
         LDA #OpCode.TSX  
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         
         LDA #OpCode.LDA_IMM
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA #1
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA #OpCode.PHA
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         
         LDA #OpCode.STZ_ABS_X
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA # 0
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA # (StackPage1 / 256)
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         
         LDA #OpCode.STZ_ABS_X
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA # 0
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA # (StackPage2 / 256)
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         
         LDA #OpCode.STZ_ABS_X
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA # 0
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA # (StackPage3 / 256)
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         SEC
     }
     
@@ -2684,53 +2686,53 @@ Print.Space(); LDA #'J' Print.Char();
     {
         // SP -> X
         LDA #OpCode.TSX  
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         
         LDA #OpCode.LDA_ZP
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA #ZP.NEXT0
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA #OpCode.PHA
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
 
         // Store NEXT1 to stack via pointer
         LDA #OpCode.LDA_ZP
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA #ZP.NEXT1
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         
         LDA # OpCode.STA_ABS_X
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA # 0
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA # (StackPage1 / 256)
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         
         // Store NEXT2 to stack via pointer
         LDA #OpCode.LDA_ZP
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA #ZP.NEXT2
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         
         LDA # OpCode.STA_ABS_X
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA # 0
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA # (StackPage2 / 256)
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         
         // Store NEXT3 to stack via pointer
         LDA #OpCode.LDA_ZP
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA #ZP.NEXT3
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         
         LDA # OpCode.STA_ABS_X
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA # 0
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA # (StackPage3 / 256)
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         
         SEC
     }
@@ -2758,75 +2760,75 @@ Print.Space(); LDA #'J' Print.Char();
             {
                 // 2 bytes, 3 cycles
                 LDA #OpCode.LDX_ZP
-                Gen6502.emitByte(); if (NC) { return; }
+                Gen6502.emitByte();
                 LDA # Gen6502.runtimeBP
-                Gen6502.emitByte(); if (NC) { return; }
+                Gen6502.emitByte();
             }
             case 0x01:
             {
                 // 3 bytes, 5 cycles
                 LDA #OpCode.LDX_ZP
-                Gen6502.emitByte(); if (NC) { return; }
+                Gen6502.emitByte();
                 LDA # Gen6502.runtimeBP
-                Gen6502.emitByte(); if (NC) { return; }
+                Gen6502.emitByte();
                 LDA #OpCode.INX
-                Gen6502.emitByte(); if (NC) { return; }
+                Gen6502.emitByte();
             }
             case 0x02:
             {
                 // 4 bytes, 7 cycles
                 LDA #OpCode.LDX_ZP
-                Gen6502.emitByte(); if (NC) { return; }
+                Gen6502.emitByte();
                 LDA # Gen6502.runtimeBP
-                Gen6502.emitByte(); if (NC) { return; }
+                Gen6502.emitByte();
                 LDA #OpCode.INX
-                Gen6502.emitByte(); if (NC) { return; }
-                Gen6502.emitByte(); if (NC) { return; }
+                Gen6502.emitByte();
+                Gen6502.emitByte();
             }
             case 0x03:
             {
                 // 5 bytes, 9 cycles
                 LDA #OpCode.LDX_ZP
-                Gen6502.emitByte(); if (NC) { return; }
+                Gen6502.emitByte();
                 LDA # Gen6502.runtimeBP
-                Gen6502.emitByte(); if (NC) { return; }
+                Gen6502.emitByte();
                 LDA #OpCode.INX
-                Gen6502.emitByte(); if (NC) { return; }
-                Gen6502.emitByte(); if (NC) { return; }
-                Gen6502.emitByte(); if (NC) { return; }
+                Gen6502.emitByte();
+                Gen6502.emitByte();
+                Gen6502.emitByte();
             }
             case 0xFF:
             {
                 // 3 bytes, 5 cycles
                 LDA #OpCode.LDX_ZP
-                Gen6502.emitByte(); if (NC) { return; }
+                Gen6502.emitByte();
                 LDA # Gen6502.runtimeBP
-                Gen6502.emitByte(); if (NC) { return; }
+                Gen6502.emitByte();
                 LDA #OpCode.DEX
-                Gen6502.emitByte(); if (NC) { return; }
+                Gen6502.emitByte();
             }
             case 0xFE:
             {
                 // 4 bytes, 7 cycles
                 LDA #OpCode.LDX_ZP
-                Gen6502.emitByte(); if (NC) { return; }
+                Gen6502.emitByte();
                 LDA # Gen6502.runtimeBP
-                Gen6502.emitByte(); if (NC) { return; }
+                Gen6502.emitByte();
                 LDA #OpCode.DEX
-                Gen6502.emitByte(); if (NC) { return; }
-                Gen6502.emitByte(); if (NC) { return; }
+                Gen6502.emitByte();
+                Gen6502.emitByte();
             }
             case 0xFD:
             {
                 // 5 bytes, 9 cycles
                 LDA #OpCode.LDX_ZP
-                Gen6502.emitByte(); if (NC) { return; }
+                Gen6502.emitByte();
                 LDA # Gen6502.runtimeBP
-                Gen6502.emitByte(); if (NC) { return; }
+                Gen6502.emitByte();
                 LDA #OpCode.DEX
-                Gen6502.emitByte(); if (NC) { return; }
-                Gen6502.emitByte(); if (NC) { return; }
-                Gen6502.emitByte(); if (NC) { return; }
+                Gen6502.emitByte();
+                Gen6502.emitByte();
+                Gen6502.emitByte();
             }
             default:
             {
@@ -2834,24 +2836,24 @@ Print.Space(); LDA #'J' Print.Char();
                 
                 // Load BP into A
                 LDA # OpCode.LDA_ZP
-                Gen6502.emitByte(); if (NC) { return; }
+                Gen6502.emitByte();
                 LDA # Gen6502.runtimeBP
-                Gen6502.emitByte(); if (NC) { return; }
+                Gen6502.emitByte();
                 
                 // Add the offset
                 LDA #OpCode.CLC
-                Gen6502.emitByte(); if (NC) { return; }
+                Gen6502.emitByte();
                 LDA #OpCode.ADC_IMM
-                Gen6502.emitByte(); if (NC) { return; }
+                Gen6502.emitByte();
                 
                 // Calculate and emit the adjusted offset value
                 LDA vzOffset
                 // Now A contains either the original negative offset OR the adjusted positive offset
-                Gen6502.emitByte(); if (NC) { return; }
+                Gen6502.emitByte();
                 
                 // Transfer result to X
                 LDA # OpCode.TAX
-                Gen6502.emitByte(); if (NC) { return; }
+                Gen6502.emitByte();
             }
         }
         
@@ -2873,27 +2875,27 @@ Print.Space(); LDA #'J' Print.Char();
                        
             // Load NEXT0 through pointer
             LDA #OpCode.LDA_ABS_X
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA # 0
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA # (StackPage0 / 256)
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA #OpCode.STA_ZP
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA #ZP.NEXT0
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             
             // Load NEXT1 through pointer
             LDA #OpCode.LDA_ABS_X
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA # 0
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA # (StackPage1 / 256)
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA #OpCode.STA_ZP
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA #ZP.NEXT1
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             
             LDA vOpBits
             CMP # VOpCode.Long
@@ -2902,39 +2904,39 @@ Print.Space(); LDA #'J' Print.Char();
                 
                 // Load NEXT2 through pointer
                 LDA #OpCode.LDA_ABS_X
-                Gen6502.emitByte(); if (NC) { break; }
+                Gen6502.emitByte();
                 LDA # 0
-                Gen6502.emitByte(); if (NC) { break; }
+                Gen6502.emitByte();
                 LDA # (StackPage2 / 256)
-                Gen6502.emitByte(); if (NC) { break; }
+                Gen6502.emitByte();
                 LDA #OpCode.STA_ZP
-                Gen6502.emitByte(); if (NC) { break; }
+                Gen6502.emitByte();
                 LDA #ZP.NEXT2
-                Gen6502.emitByte(); if (NC) { break; }
+                Gen6502.emitByte();
                 
                 // Load NEXT3 through pointer
                 LDA #OpCode.LDA_ABS_X
-                Gen6502.emitByte(); if (NC) { break; }
+                Gen6502.emitByte();
                 LDA # 0
-                Gen6502.emitByte(); if (NC) { break; }
+                Gen6502.emitByte();
                 LDA # (StackPage3 / 256)
-                Gen6502.emitByte(); if (NC) { break; }
+                Gen6502.emitByte();
                 LDA #OpCode.STA_ZP
-                Gen6502.emitByte(); if (NC) { break; }
+                Gen6502.emitByte();
                 LDA #ZP.NEXT3
-                Gen6502.emitByte(); if (NC) { break; }   
+                Gen6502.emitByte();   
             }         
             else
             {
                 LDA #OpCode.STZ_ZP
-                Gen6502.emitByte(); if (NC) { break; }
+                Gen6502.emitByte();
                 LDA #ZP.NEXT2
-                Gen6502.emitByte(); if (NC) { break; }
+                Gen6502.emitByte();
                 
                 LDA #OpCode.STZ_ZP
-                Gen6502.emitByte(); if (NC) { break; }
+                Gen6502.emitByte();
                 LDA #ZP.NEXT3
-                Gen6502.emitByte(); if (NC) { break; } 
+                Gen6502.emitByte(); 
             }
             SEC
             break;
@@ -2956,11 +2958,11 @@ Print.Space(); LDA #'J' Print.Char();
                        
             // Load NEXT0 through pointer
             LDA #OpCode.LDA_ABS_X
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA # 0
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA # (StackPage0 / 256)
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             SEC
             break;
         } // single exit
@@ -2981,51 +2983,51 @@ Print.Space(); LDA #'J' Print.Char();
                        
             // Load TOP0 through pointer
             LDA #OpCode.LDA_ABS_X
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA # 0
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA # (StackPage0 / 256)
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA #OpCode.STA_ZP
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA #ZP.TOP0
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             
             // Load TOP1 through pointer
             LDA #OpCode.LDA_ABS_X
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA # 0
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA # (StackPage1 / 256)
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA #OpCode.STA_ZP
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA #ZP.TOP1
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             
             // Load TOP2 through pointer
             LDA #OpCode.LDA_ABS_X
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA # 0
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA # (StackPage2 / 256)
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA #OpCode.STA_ZP
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA #ZP.TOP2
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             
             // Load TOP3 through pointer
             LDA #OpCode.LDA_ABS_X
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA # 0
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA # (StackPage3 / 256)
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA #OpCode.STA_ZP
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA #ZP.TOP3
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             
             SEC
             break;
@@ -3050,29 +3052,29 @@ Print.Space(); LDA #'J' Print.Char();
             
             // Store NEXT0 through pointer
             LDA #OpCode.LDA_ZP
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA #ZP.NEXT0
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             
             LDA #OpCode.STA_ABS_X
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA # 0
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA # (StackPage0 / 256)
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             
             // Store NEXT1 through pointer
             LDA #OpCode.LDA_ZP
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA #ZP.NEXT1
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             
             LDA #OpCode.STA_ABS_X
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA # 0
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA # (StackPage1/ 256)
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             
             LDA vOpBits
             CMP # VOpCode.Long
@@ -3081,45 +3083,45 @@ Print.Space(); LDA #'J' Print.Char();
             
                 // Store NEXT2 through pointer
                 LDA #OpCode.LDA_ZP
-                Gen6502.emitByte(); if (NC) { break; }
+                Gen6502.emitByte();
                 LDA #ZP.NEXT2
-                Gen6502.emitByte(); if (NC) { break; }
+                Gen6502.emitByte();
                 
                 LDA #OpCode.STA_ABS_X
-                Gen6502.emitByte(); if (NC) { break; }
+                Gen6502.emitByte();
                 LDA # 0
-                Gen6502.emitByte(); if (NC) { break; }
+                Gen6502.emitByte();
                 LDA # (StackPage2 / 256)
-                Gen6502.emitByte(); if (NC) { break; }
+                Gen6502.emitByte();
                 
                 // Store NEXT3 through pointer
                 LDA #OpCode.LDA_ZP
-                Gen6502.emitByte(); if (NC) { break; }
+                Gen6502.emitByte();
                 LDA #ZP.NEXT3
-                Gen6502.emitByte(); if (NC) { break; }
+                Gen6502.emitByte();
                 
                 LDA #OpCode.STA_ABS_X
-                Gen6502.emitByte(); if (NC) { break; }
+                Gen6502.emitByte();
                 LDA # 0
-                Gen6502.emitByte(); if (NC) { break; }
+                Gen6502.emitByte();
                 LDA # (StackPage3 / 256)
-                Gen6502.emitByte(); if (NC) { break; }
+                Gen6502.emitByte();
             }
             else
             {
                 LDA # OpCode.STZ_ABS_X
-                Gen6502.emitByte(); if (NC) { break; }
+                Gen6502.emitByte();
                 LDA # 0
-                Gen6502.emitByte(); if (NC) { break; }
+                Gen6502.emitByte();
                 LDA # (StackPage2 / 256)
-                Gen6502.emitByte(); if (NC) { break; }
+                Gen6502.emitByte();
                 
                 LDA #OpCode.STZ_ABS_X
-                Gen6502.emitByte(); if (NC) { break; }
+                Gen6502.emitByte();
                 LDA # 0
-                Gen6502.emitByte(); if (NC) { break; }
+                Gen6502.emitByte();
                 LDA # (StackPage3 / 256)
-                Gen6502.emitByte(); if (NC) { break; }
+                Gen6502.emitByte();
             }
             
             SEC
@@ -3141,32 +3143,32 @@ Print.Space(); LDA #'J' Print.Char();
             }
             
             LDA #OpCode.STZ_ABS_X
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA # 0
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA # (StackPage0 / 256)
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             
             LDA #OpCode.STZ_ABS_X
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA # 0
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA # (StackPage1 / 256)
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             
             LDA #OpCode.STZ_ABS_X
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA # 0
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA # (StackPage2 / 256)
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             
             LDA #OpCode.STZ_ABS_X
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA # 0
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA # (StackPage3 / 256)
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             
             SEC
             break;
@@ -3187,37 +3189,37 @@ Print.Space(); LDA #'J' Print.Char();
             }
             
             LDA #OpCode.LDA_IMM
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA # 1
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             
             LDA #OpCode.STA_ABS_X
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA # 0
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA # (StackPage0 / 256)
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             
             LDA #OpCode.STZ_ABS_X
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA # 0
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA # (StackPage1 / 256)
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             
             LDA #OpCode.STZ_ABS_X
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA # 0
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA # (StackPage2 / 256)
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             
             LDA #OpCode.STZ_ABS_X
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA # 0
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA # (StackPage3 / 256)
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             
             SEC
             break;
@@ -3239,55 +3241,55 @@ Print.Space(); LDA #'J' Print.Char();
             
             // Store TOP0 through pointer
             LDA #OpCode.LDA_ZP
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA #ZP.TOP0
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             
             LDA #OpCode.STA_ABS_X
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA # 0
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA # (StackPage0 / 256)
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             
             // Store TOP1 through pointer
             LDA #OpCode.LDA_ZP
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA #ZP.TOP1
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             
             LDA #OpCode.STA_ABS_X
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA # 0
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA # (StackPage1 / 256)
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             
             // Store TOP2 through pointer
             LDA #OpCode.LDA_ZP
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA #ZP.TOP2
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             
             LDA # OpCode.STA_ABS_X
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA # 0
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA # (StackPage2 / 256)
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             
             // Store TOP3 through pointer
             LDA #OpCode.LDA_ZP
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA #ZP.TOP3
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             
             LDA #OpCode.STA_ABS_X
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA # 0
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA # (StackPage3 / 256)
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             
             SEC
             break;
@@ -3298,58 +3300,58 @@ Print.Space(); LDA #'J' Print.Char();
     popTOP()
     {
         LDA #OpCode.PLA
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         
         // SP points one past to the slot we are interested in
         
         // SP -> X
         LDA #OpCode.TSX  
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         
         // STA ZP.TOP0
         LDA #OpCode.STA_ZP
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA #ZP.TOP0 
-        Gen6502.emitByte(); if (NC) { return; }       
+        Gen6502.emitByte();       
 
         // Load TOP1 from stack via pointer
         LDA #OpCode.LDA_ABS_X
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA # 0
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA # (StackPage1 / 256)
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         // STA ZP.TOP1
         LDA #OpCode.STA_ZP
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA #ZP.TOP1
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
                 
         // Load TOP2 from stack via pointer
         LDA #OpCode.LDA_ABS_X
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA # 0
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA # (StackPage2 / 256)
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         // STA ZP.TOP2
         LDA #OpCode.STA_ZP
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA #ZP.TOP2
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         
         // Load TOP3 from stack via pointer
         LDA #OpCode.LDA_ABS_X
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA # 0
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA # (StackPage3 / 256)
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         // STA ZP.TOP3
         LDA #OpCode.STA_ZP
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA #ZP.TOP3
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         
         SEC
     }
@@ -3360,53 +3362,53 @@ Print.Space(); LDA #'J' Print.Char();
     {
         // SP -> X
         LDA #OpCode.TSX  
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         
         // Store TOP0 to stack via pointer
         LDA #OpCode.LDA_ZP
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA #ZP.TOP0
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA #OpCode.PHA
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
 
         LDA #OpCode.LDA_ZP
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA #ZP.TOP1
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         
         LDA #OpCode.STA_ABS_X
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA # 0
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA # (StackPage1 / 256)
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         
         // Store TOP2 to stack via pointer
         LDA #OpCode.LDA_ZP
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA #ZP.TOP2
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         
         LDA #OpCode.STA_ABS_X
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA # 0
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA # (StackPage2 / 256)
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         
         // Store TOP3 to stack via pointer
         LDA #OpCode.LDA_ZP
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA #ZP.TOP3
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         
         LDA #OpCode.STA_ABS_X
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA # 0
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA # (StackPage3 / 256)
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         
         SEC
     }
@@ -3416,57 +3418,57 @@ Print.Space(); LDA #'J' Print.Char();
     {
         
         LDA #OpCode.PLA
-        Gen6502.emitByte(); if (NC) { return; } 
+        Gen6502.emitByte(); 
         
         // SP points one past to the slot we are interested in
         
         // SP -> X
         LDA #OpCode.TSX  
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
 
         LDA #OpCode.STA_ZP
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA #ZP.NEXT0 
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
 
         // Load NEXT1 from stack via pointer
         LDA #OpCode.LDA_ABS_X
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA # 0
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA # (StackPage1 / 256)
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         // STA ZP.NEXT1
         LDA #OpCode.STA_ZP
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA #ZP.NEXT1
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
                 
         // Load NEXT2 from stack via pointer
         LDA #OpCode.LDA_ABS_X
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA # 0
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA # (StackPage2 / 256)
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         // STA ZP.NEXT2
         LDA #OpCode.STA_ZP
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA #ZP.NEXT2
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         
         // Load NEXT3 from stack via pointer
         LDA #OpCode.LDA_ABS_X
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA # 0
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA # (StackPage3 / 256)
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         // STA ZP.NEXT3
         LDA #OpCode.STA_ZP
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA #ZP.NEXT3
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         
         SEC
     }
@@ -3476,7 +3478,7 @@ Print.Space(); LDA #'J' Print.Char();
     {
         
         LDA #OpCode.PLA
-        Gen6502.emitByte(); if (NC) { return; } 
+        Gen6502.emitByte(); 
                 
         SEC
     }
@@ -3486,79 +3488,79 @@ Print.Space(); LDA #'J' Print.Char();
     {
         // CLC (clear carry)
         LDA #OpCode.CLC
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         
         // LDA ZP.NEXT0
         LDA #OpCode.LDA_ZP
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA #ZP.NEXT0
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         
         // ADC #1
         LDA #OpCode.ADC_IMM
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA #1
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         
         // STA ZP.NEXT0
         LDA #OpCode.STA_ZP
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA #ZP.NEXT0
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         
         // LDA ZP.NEXT1
         LDA #OpCode.LDA_ZP
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA #ZP.NEXT1
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         
         // ADC #0 (adds carry if any)
         LDA #OpCode.ADC_IMM
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA #0
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         
         // STA ZP.NEXT1
         LDA #OpCode.STA_ZP
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA #ZP.NEXT1
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         
         // LDA ZP.NEXT2
         LDA #OpCode.LDA_ZP
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA #ZP.NEXT2
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         
         // ADC #0
         LDA #OpCode.ADC_IMM
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA #0
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         
         // STA ZP.NEXT2
         LDA #OpCode.STA_ZP
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA #ZP.NEXT2
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         
         // LDA ZP.NEXT3
         LDA #OpCode.LDA_ZP
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA #ZP.NEXT3
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         
         // ADC #0
         LDA #OpCode.ADC_IMM
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA #0
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         
         // STA ZP.NEXT3
         LDA #OpCode.STA_ZP
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA #ZP.NEXT3
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         
         SEC
     }
@@ -3568,79 +3570,79 @@ Print.Space(); LDA #'J' Print.Char();
     {
         // SEC (set carry for subtraction)
         LDA # OpCode.SEC
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         
         // LDA ZP.NEXT0
         LDA # OpCode.LDA_ZP
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA #ZP.NEXT0
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         
         // SBC #1
         LDA # OpCode.SBC_IMM
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA #1
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         
         // STA ZP.NEXT0
         LDA # OpCode.STA_ZP
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA #ZP.NEXT0
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         
         // LDA ZP.NEXT1
         LDA # OpCode.LDA_ZP
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA #ZP.NEXT1
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         
         // SBC #0 (subtracts borrow if any)
         LDA #OpCode.SBC_IMM
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA #0
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         
         // STA ZP.NEXT1
         LDA #OpCode.STA_ZP
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA #ZP.NEXT1
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         
         // LDA ZP.NEXT2
         LDA #OpCode.LDA_ZP
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA #ZP.NEXT2
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         
         // SBC #0
         LDA #OpCode.SBC_IMM
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA #0
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         
         // STA ZP.NEXT2
         LDA #OpCode.STA_ZP
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA #ZP.NEXT2
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         
         // LDA ZP.NEXT3
         LDA #OpCode.LDA_ZP
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA #ZP.NEXT3
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         
         // SBC #0
         LDA #OpCode.SBC_IMM
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA #0
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         
         // STA ZP.NEXT3
         LDA #OpCode.STA_ZP
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA #ZP.NEXT3
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         
         SEC
     }
@@ -3648,14 +3650,14 @@ Print.Space(); LDA #'J' Print.Char();
     discard()
     {
         LDA #OpCode.PLA  
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         SEC
     }
     reserveSlot()
     {
         // Allocate stack space for the variable - just push a dummy value
         LDA #OpCode.PHA  
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         SEC
     }
     
@@ -3663,52 +3665,52 @@ Print.Space(); LDA #'J' Print.Char();
     {
         // SP -> X
         LDA #OpCode.TSX  
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         
         // Convert carry flag to 0 or 1
         // LDA #0
         LDA #OpCode.LDA_IMM
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA #0
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         
         // ADC #0 - adds carry flag to 0, giving 0 or 1
         LDA #OpCode.ADC_IMM
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA #0
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         
         LDA #OpCode.PHA
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         
         LDA #OpCode.LDA_IMM
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA #0
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         
         // Store 0 to stack via pointer
         LDA #OpCode.STA_ABS_X
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA # 0
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA # (StackPage1 / 256)
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         
         // Store 0 to stack via pointer
         LDA #OpCode.STA_ABS_X
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA # 0
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA # (StackPage2 / 256)
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         
         // Store 0 to stack via pointer
         LDA #OpCode.STA_ABS_X
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA # 0
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA # (StackPage3 / 256)
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         
         SEC
     }
@@ -3717,31 +3719,31 @@ Print.Space(); LDA #'J' Print.Char();
     {
         
         // NEXT = NEXT + TOP
-        LDA # OpCode.CLC    Gen6502.emitByte(); if (NC) { return; }
-        LDA # OpCode.LDA_ZP Gen6502.emitByte(); if (NC) { return; }
-        LDA # ZP.NEXT0      Gen6502.emitByte(); if (NC) { return; }
-        LDA # OpCode.ADC_ZP  Gen6502.emitByte(); if (NC) { return; }
-        LDA # ZP.TOP0       Gen6502.emitByte(); if (NC) { return; }
-        LDA #OpCode.STA_ZP  Gen6502.emitByte(); if (NC) { return; }
-        LDA # ZP.NEXT0      Gen6502.emitByte(); if (NC) { return; }
-        LDA # OpCode.LDA_ZP Gen6502.emitByte(); if (NC) { return; }
-        LDA # ZP.NEXT1      Gen6502.emitByte(); if (NC) { return; }
-        LDA #OpCode.ADC_ZP  Gen6502.emitByte(); if (NC) { return; }
-        LDA # ZP.TOP1       Gen6502.emitByte(); if (NC) { return; }
-        LDA #OpCode.STA_ZP  Gen6502.emitByte(); if (NC) { return; }
-        LDA # ZP.NEXT1      Gen6502.emitByte(); if (NC) { return; }
-        LDA #OpCode.LDA_ZP  Gen6502.emitByte(); if (NC) { return; }
-        LDA # ZP.NEXT2      Gen6502.emitByte(); if (NC) { return; }
-        LDA #OpCode.ADC_ZP  Gen6502.emitByte(); if (NC) { return; }
-        LDA # ZP.TOP2       Gen6502.emitByte(); if (NC) { return; }
-        LDA #OpCode.STA_ZP  Gen6502.emitByte(); if (NC) { return; }
-        LDA # ZP.NEXT2      Gen6502.emitByte(); if (NC) { return; }
-        LDA #OpCode.LDA_ZP  Gen6502.emitByte(); if (NC) { return; }
-        LDA # ZP.NEXT3      Gen6502.emitByte(); if (NC) { return; }
-        LDA #OpCode.ADC_ZP  Gen6502.emitByte(); if (NC) { return; }
-        LDA # ZP.TOP3       Gen6502.emitByte(); if (NC) { return; }
-        LDA #OpCode.STA_ZP  Gen6502.emitByte(); if (NC) { return; }
-        LDA # ZP.NEXT3      Gen6502.emitByte(); if (NC) { return; }
+        LDA # OpCode.CLC    Gen6502.emitByte();
+        LDA # OpCode.LDA_ZP Gen6502.emitByte();
+        LDA # ZP.NEXT0      Gen6502.emitByte();
+        LDA # OpCode.ADC_ZP  Gen6502.emitByte();
+        LDA # ZP.TOP0       Gen6502.emitByte();
+        LDA #OpCode.STA_ZP  Gen6502.emitByte();
+        LDA # ZP.NEXT0      Gen6502.emitByte();
+        LDA # OpCode.LDA_ZP Gen6502.emitByte();
+        LDA # ZP.NEXT1      Gen6502.emitByte();
+        LDA #OpCode.ADC_ZP  Gen6502.emitByte();
+        LDA # ZP.TOP1       Gen6502.emitByte();
+        LDA #OpCode.STA_ZP  Gen6502.emitByte();
+        LDA # ZP.NEXT1      Gen6502.emitByte();
+        LDA #OpCode.LDA_ZP  Gen6502.emitByte();
+        LDA # ZP.NEXT2      Gen6502.emitByte();
+        LDA #OpCode.ADC_ZP  Gen6502.emitByte();
+        LDA # ZP.TOP2       Gen6502.emitByte();
+        LDA #OpCode.STA_ZP  Gen6502.emitByte();
+        LDA # ZP.NEXT2      Gen6502.emitByte();
+        LDA #OpCode.LDA_ZP  Gen6502.emitByte();
+        LDA # ZP.NEXT3      Gen6502.emitByte();
+        LDA #OpCode.ADC_ZP  Gen6502.emitByte();
+        LDA # ZP.TOP3       Gen6502.emitByte();
+        LDA #OpCode.STA_ZP  Gen6502.emitByte();
+        LDA # ZP.NEXT3      Gen6502.emitByte();
         
         SEC
     }
@@ -3753,50 +3755,50 @@ Print.Space(); LDA #'J' Print.Char();
         calculateBPOffset(); if (NC) { return; }
         
         // [X] = NEXT + TOP
-        LDA # OpCode.CLC    Gen6502.emitByte(); if (NC) { return; }
-        LDA # OpCode.LDA_ZP Gen6502.emitByte(); if (NC) { return; }
-        LDA # ZP.NEXT0      Gen6502.emitByte(); if (NC) { return; }
-        LDA # OpCode.ADC_ZP Gen6502.emitByte(); if (NC) { return; }
-        LDA # ZP.TOP0       Gen6502.emitByte(); if (NC) { return; }
+        LDA # OpCode.CLC    Gen6502.emitByte();
+        LDA # OpCode.LDA_ZP Gen6502.emitByte();
+        LDA # ZP.NEXT0      Gen6502.emitByte();
+        LDA # OpCode.ADC_ZP Gen6502.emitByte();
+        LDA # ZP.TOP0       Gen6502.emitByte();
         LDA #OpCode.STA_ABS_X
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA # 0
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA # (StackPage0 / 256)
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         
-        LDA # OpCode.LDA_ZP Gen6502.emitByte(); if (NC) { return; }
-        LDA # ZP.NEXT1      Gen6502.emitByte(); if (NC) { return; }
-        LDA #OpCode.ADC_ZP  Gen6502.emitByte(); if (NC) { return; }
-        LDA # ZP.TOP1       Gen6502.emitByte(); if (NC) { return; }
+        LDA # OpCode.LDA_ZP Gen6502.emitByte();
+        LDA # ZP.NEXT1      Gen6502.emitByte();
+        LDA #OpCode.ADC_ZP  Gen6502.emitByte();
+        LDA # ZP.TOP1       Gen6502.emitByte();
         LDA #OpCode.STA_ABS_X
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA # 0
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA # (StackPage1 / 256)
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         
-        LDA #OpCode.LDA_ZP  Gen6502.emitByte(); if (NC) { return; }
-        LDA # ZP.NEXT2      Gen6502.emitByte(); if (NC) { return; }
-        LDA #OpCode.ADC_ZP  Gen6502.emitByte(); if (NC) { return; }
-        LDA # ZP.TOP2       Gen6502.emitByte(); if (NC) { return; }
+        LDA #OpCode.LDA_ZP  Gen6502.emitByte();
+        LDA # ZP.NEXT2      Gen6502.emitByte();
+        LDA #OpCode.ADC_ZP  Gen6502.emitByte();
+        LDA # ZP.TOP2       Gen6502.emitByte();
         LDA #OpCode.STA_ABS_X
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA # 0
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA # (StackPage2 / 256)
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         
-        LDA #OpCode.LDA_ZP  Gen6502.emitByte(); if (NC) { return; }
-        LDA # ZP.NEXT3      Gen6502.emitByte(); if (NC) { return; }
-        LDA #OpCode.ADC_ZP  Gen6502.emitByte(); if (NC) { return; }
-        LDA # ZP.TOP3       Gen6502.emitByte(); if (NC) { return; }
+        LDA #OpCode.LDA_ZP  Gen6502.emitByte();
+        LDA # ZP.NEXT3      Gen6502.emitByte();
+        LDA #OpCode.ADC_ZP  Gen6502.emitByte();
+        LDA # ZP.TOP3       Gen6502.emitByte();
         LDA #OpCode.STA_ABS_X
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA # 0
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         LDA # (StackPage3 / 256)
-        Gen6502.emitByte(); if (NC) { return; }
+        Gen6502.emitByte();
         
         SEC
     }
@@ -3805,31 +3807,31 @@ Print.Space(); LDA #'J' Print.Char();
     {
         
         // NEXT = NEXT - TOP
-        LDA # OpCode.SEC    Gen6502.emitByte(); if (NC) { return; }
-        LDA # OpCode.LDA_ZP Gen6502.emitByte(); if (NC) { return; }
-        LDA # ZP.NEXT0      Gen6502.emitByte(); if (NC) { return; }
-        LDA #OpCode.SBC_ZP  Gen6502.emitByte(); if (NC) { return; }
-        LDA # ZP.TOP0       Gen6502.emitByte(); if (NC) { return; }
-        LDA #OpCode.STA_ZP  Gen6502.emitByte(); if (NC) { return; }
-        LDA # ZP.NEXT0      Gen6502.emitByte(); if (NC) { return; }
-        LDA # OpCode.LDA_ZP Gen6502.emitByte(); if (NC) { return; }
-        LDA # ZP.NEXT1      Gen6502.emitByte(); if (NC) { return; }
-        LDA #OpCode.SBC_ZP  Gen6502.emitByte(); if (NC) { return; }
-        LDA # ZP.TOP1       Gen6502.emitByte(); if (NC) { return; }
-        LDA #OpCode.STA_ZP  Gen6502.emitByte(); if (NC) { return; }
-        LDA # ZP.NEXT1      Gen6502.emitByte(); if (NC) { return; }
-        LDA #OpCode.LDA_ZP  Gen6502.emitByte(); if (NC) { return; }
-        LDA # ZP.NEXT2      Gen6502.emitByte(); if (NC) { return; }
-        LDA #OpCode.SBC_ZP  Gen6502.emitByte(); if (NC) { return; }
-        LDA # ZP.TOP2       Gen6502.emitByte(); if (NC) { return; }
-        LDA #OpCode.STA_ZP  Gen6502.emitByte(); if (NC) { return; }
-        LDA # ZP.NEXT2      Gen6502.emitByte(); if (NC) { return; }
-        LDA #OpCode.LDA_ZP  Gen6502.emitByte(); if (NC) { return; }
-        LDA # ZP.NEXT3      Gen6502.emitByte(); if (NC) { return; }
-        LDA #OpCode.SBC_ZP  Gen6502.emitByte(); if (NC) { return; }
-        LDA # ZP.TOP3       Gen6502.emitByte(); if (NC) { return; }
-        LDA #OpCode.STA_ZP  Gen6502.emitByte(); if (NC) { return; }
-        LDA # ZP.NEXT3      Gen6502.emitByte(); if (NC) { return; }
+        LDA # OpCode.SEC    Gen6502.emitByte();
+        LDA # OpCode.LDA_ZP Gen6502.emitByte();
+        LDA # ZP.NEXT0      Gen6502.emitByte();
+        LDA #OpCode.SBC_ZP  Gen6502.emitByte();
+        LDA # ZP.TOP0       Gen6502.emitByte();
+        LDA #OpCode.STA_ZP  Gen6502.emitByte();
+        LDA # ZP.NEXT0      Gen6502.emitByte();
+        LDA # OpCode.LDA_ZP Gen6502.emitByte();
+        LDA # ZP.NEXT1      Gen6502.emitByte();
+        LDA #OpCode.SBC_ZP  Gen6502.emitByte();
+        LDA # ZP.TOP1       Gen6502.emitByte();
+        LDA #OpCode.STA_ZP  Gen6502.emitByte();
+        LDA # ZP.NEXT1      Gen6502.emitByte();
+        LDA #OpCode.LDA_ZP  Gen6502.emitByte();
+        LDA # ZP.NEXT2      Gen6502.emitByte();
+        LDA #OpCode.SBC_ZP  Gen6502.emitByte();
+        LDA # ZP.TOP2       Gen6502.emitByte();
+        LDA #OpCode.STA_ZP  Gen6502.emitByte();
+        LDA # ZP.NEXT2      Gen6502.emitByte();
+        LDA #OpCode.LDA_ZP  Gen6502.emitByte();
+        LDA # ZP.NEXT3      Gen6502.emitByte();
+        LDA #OpCode.SBC_ZP  Gen6502.emitByte();
+        LDA # ZP.TOP3       Gen6502.emitByte();
+        LDA #OpCode.STA_ZP  Gen6502.emitByte();
+        LDA # ZP.NEXT3      Gen6502.emitByte();
         
         SEC
     }
@@ -3845,83 +3847,83 @@ Print.Space(); LDA #'J' Print.Char();
             
             // CLC (clear carry)
             LDA #OpCode.CLC
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             
             LDA # OpCode.LDA_ABS_X
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA # 0
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA # (StackPage0 / 256)
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA #OpCode.ADC_IMM
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA #1
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             
             LDA # OpCode.STA_ABS_X
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA # 0
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA # (StackPage0 / 256)
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             
             LDA # OpCode.LDA_ABS_X
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA # 0
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA # (StackPage1 / 256)
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA #OpCode.ADC_IMM
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA #0
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             
             LDA # OpCode.STA_ABS_X
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA # 0
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA # (StackPage1 / 256)
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             
             LDA vOpBits
             CMP # VOpCode.Long
             if (Z)
             {
                 LDA # OpCode.LDA_ABS_X
-                Gen6502.emitByte(); if (NC) { break; }
+                Gen6502.emitByte();
                 LDA # 0
-                Gen6502.emitByte(); if (NC) { break; }
+                Gen6502.emitByte();
                 LDA # (StackPage2 / 256)
-                Gen6502.emitByte(); if (NC) { break; }
+                Gen6502.emitByte();
                 LDA #OpCode.ADC_IMM
-                Gen6502.emitByte(); if (NC) { break; }
+                Gen6502.emitByte();
                 LDA #0
-                Gen6502.emitByte(); if (NC) { break; }
+                Gen6502.emitByte();
                 
                 LDA # OpCode.STA_ABS_X
-                Gen6502.emitByte(); if (NC) { break; }
+                Gen6502.emitByte();
                 LDA # 0
-                Gen6502.emitByte(); if (NC) { break; }
+                Gen6502.emitByte();
                 LDA # (StackPage2 / 256)
-                Gen6502.emitByte(); if (NC) { break; }
+                Gen6502.emitByte();
                 
                 LDA # OpCode.LDA_ABS_X
-                Gen6502.emitByte(); if (NC) { break; }
+                Gen6502.emitByte();
                 LDA # 0
-                Gen6502.emitByte(); if (NC) { break; }
+                Gen6502.emitByte();
                 LDA # (StackPage3 / 256)
-                Gen6502.emitByte(); if (NC) { break; }
+                Gen6502.emitByte();
                 LDA #OpCode.ADC_IMM
-                Gen6502.emitByte(); if (NC) { break; }
+                Gen6502.emitByte();
                 LDA #0
-                Gen6502.emitByte(); if (NC) { break; }
+                Gen6502.emitByte();
                 
                 LDA # OpCode.STA_ABS_X
-                Gen6502.emitByte(); if (NC) { break; }
+                Gen6502.emitByte();
                 LDA # 0
-                Gen6502.emitByte(); if (NC) { break; }
+                Gen6502.emitByte();
                 LDA # (StackPage3 / 256)
-                Gen6502.emitByte(); if (NC) { break; }
+                Gen6502.emitByte();
             }
                      
             SEC
@@ -3936,24 +3938,24 @@ Print.Space(); LDA #'J' Print.Char();
         {
             // Test if NEXT is zero (false)
             LDA #OpCode.LDA_ZP
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA #ZP.NEXT0
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             
             LDA #OpCode.ORA_ZP
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA #ZP.NEXT1
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             
             LDA #OpCode.ORA_ZP
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA #ZP.NEXT2
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             
             LDA #OpCode.ORA_ZP
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA #ZP.NEXT3
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             
             SEC
             break;
@@ -3967,43 +3969,43 @@ Print.Space(); LDA #'J' Print.Char();
         loop
         {
             LDA #OpCode.LDA_ZP
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA ZP.TEMP
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA #OpCode.STA_ZP
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA #ZP.NEXT0
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             
             INC ZP.TEMP
             LDA #OpCode.LDA_ZP
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA ZP.TEMP
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA #OpCode.STA_ZP
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA #ZP.NEXT1
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             
             INC ZP.TEMP
             LDA #OpCode.LDA_ZP
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA ZP.TEMP
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA #OpCode.STA_ZP
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA #ZP.NEXT2
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             
             INC ZP.TEMP
             LDA #OpCode.LDA_ZP
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA ZP.TEMP
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA #OpCode.STA_ZP
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA #ZP.NEXT3
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             
             break;
         } // single exit
@@ -4015,24 +4017,24 @@ Print.Space(); LDA #'J' Print.Char();
         loop
         {
             LDA #OpCode.STZ_ZP
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA #ZP.NEXT0
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             
             LDA #OpCode.STZ_ZP
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA #ZP.NEXT1
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             
             LDA #OpCode.STZ_ZP
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA #ZP.NEXT2
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             
             LDA #OpCode.STZ_ZP
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA #ZP.NEXT3
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             
             break;
         } // single exit
@@ -4044,29 +4046,29 @@ Print.Space(); LDA #'J' Print.Char();
         loop
         {
             LDA #OpCode.LDA_IMM
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA # 1
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             
             LDA #OpCode.STA_ZP
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA #ZP.NEXT0
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             
             LDA #OpCode.STZ_ZP
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA #ZP.NEXT1
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             
             LDA #OpCode.STZ_ZP
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA #ZP.NEXT2
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             
             LDA #OpCode.STZ_ZP
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA #ZP.NEXT3
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             
             break;
         } // single exit
@@ -4078,29 +4080,29 @@ Print.Space(); LDA #'J' Print.Char();
         loop
         {
             LDA #OpCode.LDA_IMM
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA # 1
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             
             LDA #OpCode.STA_ZP
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA #ZP.TOP0
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             
             LDA #OpCode.STZ_ZP
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA #ZP.TOP1
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             
             LDA #OpCode.STZ_ZP
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA #ZP.TOP2
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             
             LDA #OpCode.STZ_ZP
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA #ZP.TOP3
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             
             break;
         } // single exit
@@ -4114,43 +4116,43 @@ Print.Space(); LDA #'J' Print.Char();
         loop
         {
             LDA #OpCode.LDA_ZP
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA #ZP.NEXT0
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA #OpCode.STA_ZP
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA ZP.TEMP
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             
             INC ZP.TEMP
             LDA #OpCode.LDA_ZP
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA #ZP.NEXT1
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA #OpCode.STA_ZP
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA ZP.TEMP
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             
             INC ZP.TEMP
             LDA #OpCode.LDA_ZP
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA #ZP.NEXT2
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA #OpCode.STA_ZP
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA ZP.TEMP
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             
             INC ZP.TEMP
             LDA #OpCode.LDA_ZP
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA #ZP.NEXT3
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA #OpCode.STA_ZP
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             LDA ZP.TEMP
-            Gen6502.emitByte(); if (NC) { break; }
+            Gen6502.emitByte();
             
             break;
         } // single exit
