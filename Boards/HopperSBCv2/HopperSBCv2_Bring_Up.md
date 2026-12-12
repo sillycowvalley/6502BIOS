@@ -475,12 +475,13 @@ banner, then sends back every key (Enter as a new line) and flips D2 on each one
 
 **State:** stage 5 passed. Supply off. Echo burnt (stage 3). No card on H6. J2 off.
 
-**The Reggie Terminal, set up once:**
+**The terminal, set up once:** the Hopper 6502 IDE's own, **Tools** -> **Real Board Console**
+(115,200 baud, 8N1, RTS/CTS, nothing to set). The BIOS ends a line with LF alone, as the IDE's
+console expects; a terminal that wants CR LF (the Reggie Terminal) shows a staircase.
 
 1. Plug the FTDI cable's USB end into the PC (its 6-pin end loose).
-2. Open the Reggie Terminal. Click **Refresh** in the port bar.
-3. Pick the cable's port. Click **Connect**. The line is 115,200 baud, 8N1, RTS/CTS: the
-   terminal's own, nothing to set.
+2. In the IDE, **Tools** -> **Real Board Console**. Click **Refresh**.
+3. Pick the cable's port. Click **Connect**.
 4. Unplug the cable's USB end.
 
 **First words:**
@@ -489,7 +490,7 @@ banner, then sends back every key (Enter as a new line) and flips D2 on each one
 2. The **ECHO** AT28C64B in the ZIF.
 3. Supply on (750 mA limit).
 4. The FTDI cable on H1, **black at pin 1** (south end).
-5. Its USB end into the PC. In the Reggie Terminal, **Connect**.
+5. Its USB end into the PC. In the Real Board Console, **Connect**.
 6. Press SW1. The screen shows:
 
    ```
@@ -509,7 +510,7 @@ banner, then sends back every key (Enter as a new line) and flips D2 on each one
 
 The test `EchoPrintsItsBannerAndSendsBackEachKey` runs it on the emulated board.
 
-Paste back: the Reggie Terminal's screen, and the current.
+Paste back: the console's screen, and the current.
 ## Stage 7: the BIOS at 8 MHz
 
 **State:** stage 6 passed. Supply off. The BIOS (8 MHz build) burnt (stage 3). No card.
@@ -634,20 +635,9 @@ it on the emulated board.
    silk names them). The bench supply's leads share H2 pins 1 and 2: put the module's leads on
    the same pins, or power the board through H3 pins 1 (GND) and 10 (VCC) instead.
 2. Supply on (750 mA limit). Cable in, **Connect**. SW1: the banner.
-3. Type:
-
-   ```
-   HEX BENCH
-   ```
-
-   Enter. The screen shows:
-
-   ```
-   SEND HEX:
-   ```
-
-4. Open `bench.hex` in Notepad. **Ctrl+A**, **Ctrl+C**. Click in the Reggie Terminal. Paste.
-5. A row of dots, then `>`.
+3. In the Real Board Console, **Send Program...**. Pick `bench.hex`. It types `HEX BENCH` and
+   sends the file.
+4. A row of dots, then `>`.
 
 **Run it:**
 
@@ -824,7 +814,7 @@ Paste back: the first check that failed, and its reading.
 | 7 | Echo works, the BIOS shows nothing | the BIOS built for v1 (**Debug** -> **Board** must be v2); the wrong chip in the ZIF |
 | 8 | `DISK NOT FOUND` with the card on | the adapter turned round on H6; the card not pushed home |
 | 8 | `DISK ERROR` | a card that does not do 8-bit True IDE; try another card |
-| 9 | `HEX BENCH` ends in `BAD HEX` | the file not pasted whole (Ctrl+A before Ctrl+C); type `HEX BENCH` again and paste again |
+| 9 | `HEX BENCH` ends in `BAD HEX` | the cable or its RTS/CTS wires; **Send Program...** again |
 | 9 | `I2C: NONE` with the module on | its SDA and SCL swapped; its VCC not on H2 pin 2; R3, R4 not soldered |
 | 9 | D2 never lights | D2 in backwards (long lead to the square pad); R7 |
 | 9 | D2 lit all the time | SW3 shorted; PA1 at H3 pin 3 should read 5 V with SW3 up |
