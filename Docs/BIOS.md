@@ -3,7 +3,7 @@
 The BIOS in `BIOS/` is written in Hopper Assembly for the 65C02S instruction set
 (`CPU_65C02S`: the 65C02 plus the bit instructions `RMB`/`SMB`/`BBR`/`BBS`, but not the
 WDC-only `WAI`/`STP`), so it needs a WDC W65C02S or a Rockwell R65C02.
-It is built for the **Hopper 6502 SBC v2** ([NextBoard.md](Research/NextBoard.md)) with this
+It is built for the **Hopper 6502 SBC v2** ([Hardware.md](Hardware.md#hopper-6502-sbc-v2)) with this
 repository's assembler (`Assembler.Assemble("BIOS/BIOS.asm")` with
 `AssemblerOptions.HopperSbcDefinesFor(2)`) into an **8K ROM at `0xE000`** (`ROM_8K`); a test fails
 if it stops fitting.
@@ -12,8 +12,7 @@ if it stops fitting.
 |-------|---------|------|---------|------:|------:|
 | **v2** | `CPU_14MHZ` (or `CPU_8MHZ` at bring-up), `W65C22_VIA`, `UART_16C550` | CompactFlash, with folders | TL16C550C, 115200 baud, RTS/CTS | 7,496 bytes | 690 bytes |
 
-The v1 board (6850 ACIA, 24AA512 EEPROM) is not a target of this BIOS: it runs the original
-Hopper BIOS (`tests/TestData/Kernel`). The v3 board ([Board3V3.md](Research/Board3V3.md)) has its
+The v3 board ([Board3V3.md](Research/Board3V3.md)) has its
 own copy of the BIOS in `BIOS/V3/`, with its own copy of `Interface/`, kept as it is until the v3
 work starts; it is described below under [v3](#v3).
 
@@ -217,18 +216,18 @@ It differs in these ways:
 
 `tests/Hopper6502.Bios.Tests` assembles the BIOS for v2, boots it on the emulated v2 board
 (`HopperSbcV2`, 14 MHz with its wait states, a 32 MB card) and drives the serial console
-(`BoardConsole`, `BiosMachineV2`). `CfDisk` reads and writes the CompactFlash format directly.
+(`BoardConsole`, `BiosMachine`). `CfDisk` reads and writes the CompactFlash format directly.
 
 - `SysCallTests` and `FloatTests` run every system call through the test applet
   `Applets/SysCallTest/SysTest.asm` and check the results against .NET: Long maths edge cases,
   printing, heap stress, the timer, GPIO, C files, Ctrl-C and NMI, invalid IDs, Y preserved, and
   the floats of `Applets/System/Float.asm`.
-- `V2/FolderTestsV2` covers folders: `/BIN` from FORMAT, programs found in `/BIN` from any folder
+- `FolderTests` covers folders: `/BIN` from FORMAT, programs found in `/BIN` from any folder
   and the current folder first, paths with `.` and `..` in every file call, `CD` and DirName
   (also a buffer too small), FileEntry, deleting folders (not empty, the current one), a folder
   not overwritten, FileRename (files moved and renamed, folders refused), HEX into a folder, and
   the directory's end.
-- `V2/` covers boot (also at 8 MHz, without a card, unformatted), the RAM copy's write protection,
+- `BootTests`, `ShellTests`, `HexTests`, `FileSystemTests`, `AppletTests` and `BenchmarkTests` cover boot (also at 8 MHz, without a card, unformatted), the RAM copy's write protection,
   every shell command, FORMAT, HEX uploads (including CC, larger than 32 KB, and the RTS/CTS pause
   with nothing lost), the file system's limits and failures (disk full, 1024 entries, half-sector
   saves, a save cut off by a power failure and an abandoned upload freed at the next call, a card
@@ -241,7 +240,7 @@ It differs in these ways:
 
 ## Speed
 
-`V2/BenchmarkTestsV2` measures emulated CPU cycles (14 MHz, wait states included, exact and
+`BenchmarkTests` measures emulated CPU cycles (14 MHz, wait states included, exact and
 repeatable) from a command's Enter to the next prompt, and fails if a figure grows by more than 10%.
 
 | Work | Cycles | Time |
@@ -283,9 +282,8 @@ wear spread); and `RX` / `TX` with the IDE's XMODEM sender and receiver.
 
 ## Open issues
 
-- Run only on the emulated v2 board. Real CF cards (busy times, SET FEATURES 0x01 support), the
-  16550's automatic RTS/CTS with a real FTDI cable and the ROM copy at power-up need a
-  breadboard test.
+- The 14 MHz build on the real board, and a range of real CF cards (busy times, SET FEATURES 0x01
+  support), still need testing.
 - FileNextStream reads each 512-byte sector twice (once per 256-byte half); streaming readers
   (CC and VASM reading source, EDIT opening a file) could gain from keeping the second half, if a
   second 256-byte buffer can be found.

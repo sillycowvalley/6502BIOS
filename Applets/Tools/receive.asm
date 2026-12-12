@@ -1,13 +1,13 @@
 program Receive
 {
-    // RECEIVE NAME: saves what arrives on the serial port as the data file NAME on the EEPROM.
+    // RECEIVE NAME: saves what arrives on the serial port as the data file NAME on the disk.
     // The bytes come as pairs of hex digits (upper case); spaces and line ends between them are
     // ignored, and a '.' ends the file. <Ctrl><C> ends it too. Prints READY when it is waiting
     // for data and SAVED 0xNNNN BYTES when the file is written.
     //
     // The IDE's Tools -> Copy File to Board uploads this applet and drives it. Hex keeps the
     // data clear of XON, XOFF and <Ctrl><C>; the BIOS's XON/XOFF paces the sender while a page
-    // is written to the EEPROM.
+    // is written to the disk.
 
     #define CPU_65C02
 

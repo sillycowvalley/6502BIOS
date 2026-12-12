@@ -5,7 +5,7 @@ namespace Hopper6502.Emu;
 /// 512K flash (SST39VF040) that holds the BIOS and the file system, and in zero page the expansion
 /// select (0xE0-0xE7, /EXP to the 2x8 expansion header), an FT245R USB FIFO (0xE8 data, 0xE9
 /// status and control, mirrored to 0xEF; <see cref="Ft245Fifo"/>), a W65C22S VIA (0xF0-0xFF) and the bank register (0xDF).
-/// No 24AA512 and no CompactFlash: the I2C bus on PB0 / PB1 goes to a header (attach devices to
+/// No CompactFlash: the I2C bus on PB0 / PB1 goes to a header (attach devices to
 /// <see cref="HopperBoard.I2c"/>).
 /// <list type="bullet">
 /// <item>Memory: 0x0000-0xBFFF are RAM pages 0-5. 0xC000-0xDFFF is the window: the page the bank

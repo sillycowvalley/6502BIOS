@@ -266,7 +266,7 @@ unit File
         CompactFlash.Initialize();
         if (C)
         {
-            SMB1 ZP.FLAGS               // Flag.EEPROM (the card)
+            SMB1 ZP.FLAGS               // Flag.Disk (the card)
             loadHeader();
         }
         STZ ZP.LastError
@@ -277,8 +277,8 @@ unit File
     ready()
     {
         LDA ZP.FLAGS
-        AND #(Flag.EEPROM | Flag.Formatted)
-        CMP #(Flag.EEPROM | Flag.Formatted)
+        AND #(Flag.Disk | Flag.Formatted)
+        CMP #(Flag.Disk | Flag.Formatted)
         if (NZ)
         {
             diskError();
@@ -2013,7 +2013,7 @@ unit File
         STZ mode
         STZ cwdL
         STZ cwdH
-        if (BBR1, ZP.FLAGS)             // no Flag.EEPROM: no card
+        if (BBR1, ZP.FLAGS)             // no Flag.Disk: no card
         {
             diskError();
             return;

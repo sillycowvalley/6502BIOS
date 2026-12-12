@@ -10,7 +10,7 @@ namespace Hopper6502.Emu;
 /// <para>The host side: bytes from the PC enter the 128-byte receive buffer one every
 /// <see cref="CyclesPerByte"/> while there is room (a full buffer holds the PC off: USB flow
 /// control, nothing is lost). A byte written reaches the PC (<see cref="Transmitted"/>) at once, as
-/// with the ACIA, but takes room in the 256-byte transmit buffer until USB would have taken it, at
+/// with the UART, but takes room in the 256-byte transmit buffer until USB would have taken it, at
 /// the same rate: so TXE# (status bit 6) behaves as on the chip.</para>
 /// </summary>
 public sealed class Ft245Fifo : ISerialPort

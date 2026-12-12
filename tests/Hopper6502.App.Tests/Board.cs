@@ -9,11 +9,12 @@ namespace Hopper6502.IdeTests;
 /// </summary>
 public sealed class Board : IDisposable
 {
-    /// <summary>A v1 board running the old BIOS with 32K of RAM unless chosen, or ("new") a v2 board running the new one.</summary>
-    public Board(int ram = 32, string bios = "old")
+    /// <summary>A v2 board (14 MHz, a blank card) running the BIOS.</summary>
+    public Board()
     {
-        var built = TestPaths.BuildBios(bios);
-        Session = TestPaths.Session(bios, built, ram);
+        var built = TestPaths.BuildBios();
+        Session = new EmulatorSession();
+        Session.LoadRom(built.Image, built.Origin);
         Session.Reset();
     }
 
@@ -51,12 +52,12 @@ public sealed class Board : IDisposable
     /// <summary>Boots to the prompt.</summary>
     public void BootToPrompt() => RunUntil(() => Terminal.ScreenText().EndsWith(">", StringComparison.Ordinal));
 
-    /// <summary>Uploads the hello applet (formatting the blank EEPROM) and stops at its first instruction if asked.</summary>
+    /// <summary>Uploads the hello applet (formatting the blank card).</summary>
     public AssemblyResult StartHello()
     {
         var hello = TestPaths.BuildHello();
         Assert.True(hello.Success, string.Join("\n", hello.Messages));
-        Uploader = new AppletUploader(AppletUploader.FileNameFor("IdeHello"), hello.ToIntelHex(), formatFirst: Session.EepromIsBlank);
+        Uploader = new AppletUploader(AppletUploader.FileNameFor("IdeHello"), hello.ToIntelHex(), formatFirst: Session.DiskNeedsFormat);
         return hello;
     }
 

@@ -65,12 +65,12 @@ public class ProfilerTests
         var rows = board.Session.ProfileRows();
         Assert.Equal(ran, rows.Sum(r => r.Cycles));
         Assert.DoesNotContain(rows, r => r.Method == Profiler.OtherCode);   // the BIOS is all the code there is
-        // the shell's methods, calls to them (the boot prints each character through SerialDevice), and
+        // the shell's methods, calls to them (the boot prints each character through Serial), and
         // the optimiser's inlined copies as rows of their own
-        Assert.Contains(rows, r => r.Method.StartsWith("BIOS.", StringComparison.Ordinal));
+        Assert.Contains(rows, r => r.Method.StartsWith("Shell.", StringComparison.Ordinal));
         Assert.Contains(rows, r => r.Calls > 0 && r.Method.StartsWith("Serial", StringComparison.Ordinal));
         Assert.Contains(rows, r => r.Method.Contains("(inlined in ", StringComparison.Ordinal));
-        Assert.Equal("HOPPER BIOS", board.Terminal.RowText(0));                // and it booted as without profiling
+        Assert.Equal("SYSTEM READY", board.Terminal.RowText(0));               // and it booted as without profiling
 
         board.Session.ResetProfile();
         Assert.Empty(board.Session.ProfileRows());
@@ -84,7 +84,7 @@ public class ProfilerTests
         var bios = TestPaths.BuildBios();
         using var board = new Board();
         board.Session.Profiler = new Profiler(new[] { bios });
-        ushort prompt = (ushort)bios.Symbols["BIOS.printPrompt"];
+        ushort prompt = (ushort)bios.Symbols["Shell.showMemory"];
         board.Session.SetBreakpoints(new[] { prompt });
         Assert.Equal(StopReason.Breakpoint, board.RunUntil(() => false));
         Assert.Equal(prompt, board.Session.Snapshot().PC);

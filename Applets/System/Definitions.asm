@@ -39,17 +39,17 @@ unit Definitions
     // 0x52-0x57: File operation parameters
     //
     // =====================================================
-    // HARDWARE I/O (0xEC-0xFF) - PLATFORM DEPENDENT
+    // HARDWARE I/O (0xE0-0xFF) - PLATFORM DEPENDENT
     // -------------------------------------------------------
-    // 0xEC-0xED: ACIA (status/control, data)
-    // 0xEE-0xEF: Reserved for hardware expansion
+    // 0xE0-0xE7: CompactFlash (v2), expansion select (v3)
+    // 0xE8-0xEF: 16C550 UART (v2), USB FIFO (v3)
     // 0xF0-0xFF: VIA 65C22 registers
     //   - PORTB/A, DDRB/A, timers, shift register
     //   - ACR, PCR, IFR, IER, ORA
     //
     // =====================================================
-    // APPLICATION ZERO PAGE (0x58-0xEB)
-    // Available for application use - 148 bytes total
+    // APPLICATION ZERO PAGE (0x59-0xDF)
+    // Available for application use - 135 bytes total
     // =====================================================
     //
     // APPLICATION MODULE ALLOCATIONS:
@@ -119,7 +119,7 @@ unit Definitions
     //   - editStore (0xC5-0xC6, uint)
     //   - DEBUG: crPos (0xC7-0xC8, uint), crCol (0xC9) [conditional]
     //
-    // 0xD0-0xEB: Available (33 bytes, 29 if Edit DEBUG mode)
+    // 0xD0-0xDF: Available (16 bytes)
     //   - Free for additional application modules
     //
     // =====================================================
@@ -127,7 +127,7 @@ unit Definitions
     // Used: 115 bytes (Debug:6, Screen:6, ScreenBuffer:15,
     //                  Keyboard:1, GapBuffer:16, View:16, 
     //                  Prompt:6, Edit:21 [+4 in DEBUG])
-    // Available: 33 bytes (in various blocks)
+    // Available: 21 bytes (in various blocks)
     // =====================================================
     
     

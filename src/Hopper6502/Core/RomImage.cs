@@ -52,19 +52,14 @@ public sealed class RomImage
     }
 
     /// <summary>
-    /// The repository's BIOS for a board, found above a folder: v2 the new BIOS (BIOS/BIOS.asm); v3 its
-    /// own (BIOS/V3/BIOS.asm); v1 the original (Kernel/BIOS.asm in a release zip,
-    /// tests/TestData/Kernel/BIOS.asm in the repository), as the new BIOS is not built for v1.
-    /// Null if none is found.
+    /// The repository's BIOS for a board, found above a folder (in the repository or a release
+    /// zip): v2 BIOS/BIOS.asm, v3 BIOS/V3/BIOS.asm. Null if none is found.
     /// </summary>
     public static string? FindDefaultBios(string? startFolder = null, Hopper6502.Emu.BoardModel board = Hopper6502.Emu.BoardModel.V2)
     {
-        string[] candidates = board switch
-        {
-            Hopper6502.Emu.BoardModel.V1 => new[] { Path.Combine("Kernel", "BIOS.asm"), Path.Combine("tests", "TestData", "Kernel", "BIOS.asm") },
-            Hopper6502.Emu.BoardModel.V3 => new[] { Path.Combine("BIOS", "V3", "BIOS.asm") },
-            _ => new[] { Path.Combine("BIOS", "BIOS.asm") },
-        };
+        string[] candidates = board == Hopper6502.Emu.BoardModel.V3
+            ? new[] { Path.Combine("BIOS", "V3", "BIOS.asm") }
+            : new[] { Path.Combine("BIOS", "BIOS.asm") };
         var dir = new DirectoryInfo(startFolder ?? AppContext.BaseDirectory);
         while (dir != null)
         {

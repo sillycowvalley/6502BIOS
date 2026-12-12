@@ -79,9 +79,8 @@ jobs:
           Copy-Item LICENSE publish/
           Copy-Item -Recurse Docs, Applets, Interface publish/
           Remove-Item -Recurse -Force publish/Docs/ReleaseNotes
-          # The BIOS that runs applets: the new one when it is in the repository, else the original.
-          if (Test-Path BIOS/BIOS.asm) { Copy-Item -Recurse BIOS publish/ }
-          else { Copy-Item -Recurse tests/TestData/Kernel publish/Kernel }
+          # The BIOS that runs applets.
+          Copy-Item -Recurse BIOS publish/
 
       - name: The IDE starts
         if: steps.which.outputs.tag != ''

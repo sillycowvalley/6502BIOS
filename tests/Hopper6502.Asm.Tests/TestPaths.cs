@@ -13,7 +13,4 @@ public static class TestPaths
             return dir ?? throw new InvalidOperationException("repository root not found");
         }
     }
-
-    /// <summary>A path under tests/TestData.</summary>
-    public static string TestData(string relative) => Path.Combine(Root, "tests", "TestData", relative);
 }

@@ -2,14 +2,14 @@ unit ZP // ZeroPage.asm
 {
     // The BIOS owns 0x00-0x58 and the shared scratch M0-M17: applets use only the parameter
     // registers (ACC, TOP, NEXT, IDX, IDY, STR), read FLAGS, LastError and the TICKs, and keep
-    // their own variables in 0x59-0xDF (0x59-0xEB on the v1 board). The names below for the other BIOS bytes are the original
+    // their own variables in 0x59-0xDF. The names below for the other BIOS bytes are the original
     // BIOS's; the new BIOS (BIOS/ZeroPage.asm) uses some of them differently (Docs/BIOS.md).
     
     const byte FLAGS                = 0x00;  // System flags register
     // FLAGS bits:
     // Bit 7 - exiting ..
-    // Bit 2 - serial XON / XOFF : set if stopped
-    // Bit 1 - EEPROM exists
+    // Bit 2 - serial receive paused (flow control)
+    // Bit 1 - disk exists
     // Bit 0 - NMI break flag    : break detected
     
     const byte LastError            = 0x01;
@@ -30,7 +30,7 @@ unit ZP // ZeroPage.asm
     const byte I2CInWritePtr        = 0x08;  // I2C buffer write pointer
     const byte I2CInReadPtr         = 0x09;  // I2C buffer read pointer
     
-    // File System: I2C for EEPROM:
+    // I2C (the original BIOS's EEPROM bytes):
     const byte OutB                 = 0x0A;
     const byte InB                  = 0x0B;
     const byte LastAck              = 0x0C;
@@ -203,8 +203,7 @@ unit ZP // ZeroPage.asm
     
     
     // HARDWARE I/O (zero page on every Hopper 6502 SBC)
-    // (IMMOVABLE - Platform Hardware Addresses). Applets keep out of 0xE0-0xFF on the v2
-    // board (0xEC-0xFF on v1).
+    // (IMMOVABLE - Platform Hardware Addresses). Applets keep out of 0xE0-0xFF.
   #if defined(HOPPER_V3)
     // Hopper 6502 SBC v3: the bank register at 0xDF. Bits 0-5 pick the 8K page the window at
     // 0xC000-0xDFFF shows; bit 6 set picks a flash page instead of a RAM page. Bank 6 is the RAM
@@ -219,7 +218,6 @@ unit ZP // ZeroPage.asm
     const byte FIFOSTATUS           = 0xE9;  // read: bit 7 a byte waiting, bit 6 room to send, bit 0 the
                                              // receive interrupt enable; write: bit 0 enables it
   #else
-  #if defined(UART_16C550)
     // Hopper 6502 SBC v2: CompactFlash (8-bit True IDE) at 0xE0-0xE7
     const byte CFDATA               = 0xE0;  // data
     const byte CFERROR              = 0xE1;  // error (read)
@@ -242,14 +240,6 @@ unit ZP // ZeroPage.asm
     const byte UARTLSR              = 0xED;  // line status
     const byte UARTMSR              = 0xEE;  // modem status
     const byte UARTSCR              = 0xEF;  // scratch
-  #else
-    // Hopper 6502 SBC v1: 6850 ACIA
-    const byte ACIACONTROL          = 0xEC;  // 6850 ACIA control register
-    const byte ACIASTATUS           = 0xEC;  // 6850 ACIA status (same address)
-    const byte ACIADATA             = 0xED;  // 6850 ACIA data register
-
-    // 0xEE-0xEF: Reserved for hardware expansion
-  #endif
   #endif
 
     const byte PORTB                = 0xF0;  // VIA Port B data

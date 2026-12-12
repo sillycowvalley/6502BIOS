@@ -13,7 +13,7 @@
 <html>
 <head>
 <meta charset="utf-8">
-<title>Hopper 6502 SBC — Quick Reference</title>
+<title>Hopper 6502 SBC v2 — Quick Reference</title>
 <style>
 :root {
   --ink: #1e2633;
@@ -117,14 +117,14 @@ ul.rules li::marker { color: var(--accent); }
 <body>
 <header>
   <div>
-    <h1>Hopper 6502 SBC <span>· quick reference</span></h1>
-    <div class="sub">PCB rev 12: a 65C02 with its serial port and VIA mapped into zero page, the board the BIOS targets</div>
+    <h1>Hopper 6502 SBC v2 <span>· quick reference</span></h1>
+    <div class="sub">A 65C02 with its CompactFlash card, UART and VIA mapped into zero page, the board the BIOS targets</div>
   </div>
   <div class="chips">
-    <div class="chip"><b>8 MHz</b> CPU</div>
-    <div class="chip"><b>57600</b> baud, XON/XOFF</div>
-    <div class="chip"><b>56K</b> RAM, 8K ROM</div>
-    <div class="chip"><b>24AA512</b> file system</div>
+    <div class="chip"><b>14 MHz</b> CPU (8 MHz bring-up)</div>
+    <div class="chip"><b>115200</b> baud, RTS/CTS</div>
+    <div class="chip"><b>64K</b> RAM, 8K ROM copied</div>
+    <div class="chip"><b>CompactFlash</b> file system</div>
   </div>
 </header>
 <main>
@@ -134,35 +134,33 @@ ul.rules li::marker { color: var(--accent); }
         <h2>Chips</h2>
         <table >
           <tr><th>Part</th><th>Does</th><th>Notes</th></tr>
-          <tr><td class="k"><b>WDC 65C02S</b></td><td>CPU</td><td>BIOS needs RMB/SMB/BBR/BBS: W65C02S or R65C02</td></tr>
-          <tr><td class="k"><b>AS6C1008 · 62256</b></td><td>SRAM</td><td>128K · 32K, ≤ 70 ns; 128K for 48K or 56K RAM</td></tr>
-          <tr><td class="k"><b>AT28C256</b></td><td>EEPROM</td><td>holds the BIOS, ≤ 150 ns</td></tr>
-          <tr><td class="k"><b>GAL20V8B-25LP</b></td><td>CPLD</td><td>address decoding; best at 8 MHz</td></tr>
-          <tr><td class="k"><b>ATF22V10C</b></td><td>CPLD</td><td>alternative; unreliable above 4 MHz</td></tr>
-          <tr><td class="k"><b>W65C22</b></td><td>VIA</td><td>16 GPIO, I2C (bit-banged), 1 ms timer IRQ</td></tr>
-          <tr><td class="k"><b>MC6850</b></td><td>ACIA</td><td>serial console</td></tr>
-          <tr><td class="k"><b>24AA512</b></td><td>I2C EEPROM</td><td>64K file system, address <code>0x50</code></td></tr>
-          <tr><td class="k"><b>DS1813-5</b></td><td>reset</td><td>150 ms power-on / reset delay</td></tr>
+          <tr><td class="k"><b>W65C02S6TPG-14</b></td><td>CPU</td><td>BIOS needs RMB/SMB/BBR/BBS: W65C02S or R65C02</td></tr>
+          <tr><td class="k"><b>2 x CY7C199-15</b></td><td>SRAM</td><td>32K each, 15 ns: no wait states at 14 MHz</td></tr>
+          <tr><td class="k"><b>AT28C64B-15</b></td><td>ROM</td><td>8K at <code>0xE000</code>, copied to RAM at reset</td></tr>
+          <tr><td class="k"><b>2 x GAL22V10D-7LP</b></td><td>glue</td><td>GAL 1 decodes; GAL 2: strobes, wait states, IRQ</td></tr>
+          <tr><td class="k"><b>W65C22S</b></td><td>VIA</td><td>GPIO, I2C (bit-banged), 1 ms timer, ROM switch</td></tr>
+          <tr><td class="k"><b>TL16C550CN</b></td><td>UART</td><td>1.8432 MHz crystal, FIFOs, automatic RTS/CTS</td></tr>
+          <tr><td class="k"><b>CompactFlash</b></td><td>disk</td><td>8-bit True IDE, 5 V, CF-to-IDE-44 adapter</td></tr>
+          <tr><td class="k"><b>DS1813-15</b></td><td>reset</td><td>power-on / reset delay; also resets the card</td></tr>
         </table>
       </section>
 
       <section class="panel">
-        <h2>Clocks and baud</h2>
+        <h2>Clock</h2>
         <table >
-          <tr><th>Oscillator</th><th>Fitted</th><th>Gives</th></tr>
-          <tr><td class="k"><b>X1 full can, DIP-14</b></td><td><b>8 MHz</b></td><td>CPU clock (1, 2, 4 MHz also work)</td></tr>
-          <tr><td class="k"><b>X2 half can, DIP-8</b></td><td><b>3.6864 MHz</b></td><td>ACIA ÷ 64 → <b>57600</b> baud</td></tr>
-          <tr><td class="k"><b>X2 at ≤ 4 MHz CPU</b></td><td>1.8432 MHz</td><td><b>28800</b> baud</td></tr>
+          <tr><th>Can</th><th>Build with</th><th>Timer, 1 ms</th></tr>
+          <tr><td class="k"><b>14 MHz</b> (J1 FAST fitted)</td><td><code>CPU_14MHZ</code></td><td>14000 cycles</td></tr>
+          <tr><td class="k"><b>8 MHz</b> (bring-up)</td><td><code>CPU_8MHZ</code></td><td>8000 cycles</td></tr>
         </table>
-        <div class="note" style="margin-top:5px">BIOS is built for 8 MHz (<code>CPU_8MHZ</code>): timer = 8000 cycles = 1 ms. Slower clock? Rebuild with <code>CPU_1MHZ</code> / <code>2MHZ</code> / <code>4MHZ</code>, or <code>Time.Delay</code>, <code>Millis</code>, <code>Seconds</code> run slow.</div>
+        <div class="note" style="margin-top:5px">Same socket for both cans. A jumper can take the clock from the Teensy adapter instead.</div>
       </section>
 
       <section class="panel">
         <h2>Power</h2>
         <table >
-          <tr><td class="k"><b>From</b></td><td>USB through the FTDI cable, about <b>600 mA</b></td></tr>
-          <tr><td class="k"><b>Header</b></td><td>GPIO header has GND and +5V for peripherals</td></tr>
-          <tr><td class="k"><b>Limit</b></td><td>keep the total within the USB limit</td></tr>
+          <tr><td class="k"><b>From</b></td><td>5 V: the FTDI cable, or the USB-B socket (charger or PC)</td></tr>
+          <tr><td class="k"><b>Jumper</b></td><td>shunt on 1-2: FTDI cable · 2-3: USB-B socket</td></tr>
+          <tr><td class="k"><b>Note</b></td><td>no fuse on the socket's input; its data pins are not connected</td></tr>
         </table>
       </section>
       <section class="panel">
@@ -170,21 +168,21 @@ ul.rules li::marker { color: var(--accent); }
         <table >
           <tr><th>Real board</th><th>Emulated as</th></tr>
           <tr><td class="k"><b>65C02S</b></td><td>WDC 65C02 (also Rockwell bit ops, <code>WAI</code>, <code>STP</code>), exact cycle counts</td></tr>
-          <tr><td class="k"><b>CPLD image</b></td><td>Debug → RAM: Automatic from the ROM's start, or 32K · 48K · 56K</td></tr>
-          <tr><td class="k"><b>MC6850</b></td><td><code>0xEC</code>–<code>0xED</code> · input paced at 57600 baud · honours XOFF</td></tr>
+          <tr><td class="k"><b>TL16C550C</b></td><td><code>0xE8</code>–<code>0xEF</code> · paced at 115200 baud · auto RTS/CTS</td></tr>
           <tr><td class="k"><b>W65C22</b></td><td><code>0xF0</code>–<code>0xFF</code> · ports, both timers, IRQ flags</td></tr>
-          <tr><td class="k"><b>24AA512</b></td><td>64K, 128-byte pages, kept in <code>EEPROM.bin</code></td></tr>
-          <tr><td class="k"><b>8 MHz X1</b></td><td>8 MHz, or Debug → Full Speed</td></tr>
+          <tr><td class="k"><b>CompactFlash</b></td><td>32 MB image, kept in <code>CF.img</code></td></tr>
+          <tr><td class="k"><b>Wait states</b></td><td>as GAL 2 counts them, in the cycle count</td></tr>
+          <tr><td class="k"><b>Clock</b></td><td>Debug → Clock (v2): 14 or 8 MHz, or Debug → Full Speed</td></tr>
         </table>
       </section>
 
       <section class="panel" style="flex:1">
         <h2>At reset <small>the BIOS, interrupts off</small></h2>
         <ul class="rules">
-          <li>Resets the ACIA: 57600, 8-N-1, receive interrupt.</li>
-          <li>Starts VIA timer 1: 8000 cycles = 1 ms at 8 MHz.</li>
-          <li>Probes RAM (<span class="mono">0xC000</span>, then <span class="mono">0x8000</span>): top is <span class="mono">0xE000</span>, <span class="mono">0xC000</span> or <span class="mono">0x8000</span>.</li>
-          <li>Heap from <span class="mono">0x0B00</span> to the top; finds the EEPROM, reads its FAT.</li>
+          <li>Copies the ROM onto the RAM under it, then PB7 high: ROM off, the RAM copy write-protected.</li>
+          <li>Resets the 16550: 115200, 8-N-1, FIFOs, RTS/CTS, receive interrupt.</li>
+          <li>Starts VIA timer 1: 1 ms.</li>
+          <li>Heap from <span class="mono">0x0B00</span> to <span class="mono">0xE000</span>; finds the card, reads its header.</li>
           <li>Then <span class="mono">CLI</span> and the shell.</li>
         </ul>
       </section>
@@ -193,62 +191,50 @@ ul.rules li::marker { color: var(--accent); }
     <!-- Column 2 -->
     <div class="col">
       <section class="panel">
-        <h2>Address map <small>one per CPLD image</small></h2>
+        <h2>Address map</h2>
         <div class="map">
           <div class="axis">
             <div style="height:40px"></div>
             <div style="position:relative;height:576px">
               <span style="top:0">FFFF</span>
               <span style="top:72px">E000</span>
-              <span style="top:144px">C000</span>
-              <span style="top:288px">8000</span>
               <span style="top:576px">0000</span>
             </div>
           </div>
-          <div class="bar"><div class="t">6502SBC.jed<small>default · 32K RAM</small></div>
+          <div class="bar"><div class="t">Hopper 6502 SBC v2<small>64K RAM</small></div>
             <div class="stack">
-              <div class="seg rom" style="height:288px">ROM<br>32K window<br>0x8000–0xFFFF</div>
-              <div class="seg ram" style="height:268px">RAM<br>0x0100–0x7FFF</div>
-              <div class="seg io" style="height:20px">ZP: RAM · ACIA · VIA</div>
-            </div>
-          </div>
-          <div class="bar"><div class="t">6502SBC48K.jed<small>48K RAM</small></div>
-            <div class="stack">
-              <div class="seg rom" style="height:144px">ROM<br>16K window<br>0xC000–0xFFFF</div>
-              <div class="seg ram" style="height:412px">RAM<br>0x0100–0xBFFF</div>
-              <div class="seg io" style="height:20px">ZP: RAM · ACIA · VIA</div>
-            </div>
-          </div>
-          <div class="bar"><div class="t">6502SBC56K.jed<small>56K RAM</small></div>
-            <div class="stack">
-              <div class="seg rom" style="height:72px">ROM 8K<br>0xE000–0xFFFF</div>
+              <div class="seg rom" style="height:72px">ROM 8K at reset, then<br>the BIOS's RAM copy<br>0xE000–0xFFFF</div>
               <div class="seg ram" style="height:484px">RAM<br>0x0100–0xDFFF</div>
-              <div class="seg io" style="height:20px">ZP: RAM · ACIA · VIA</div>
+              <div class="seg io" style="height:20px">ZP: RAM · CF · UART · VIA</div>
             </div>
           </div>
         </div>
-        <div class="key"><span><span class="sw rom"></span>ROM (AT28C256)</span><span><span class="sw ram"></span>RAM</span><span><span class="sw io"></span>page 0: I/O mapped in</span></div>
+        <div class="key"><span><span class="sw rom"></span>ROM (AT28C64B), then write-protected RAM</span><span><span class="sw ram"></span>RAM</span><span><span class="sw io"></span>page 0: I/O mapped in</span></div>
         <table  style="margin-top:8px">
           <tr><th>Zero page</th><th>Is</th></tr>
-          <tr><td><code>0x00</code>–<code>0xEB</code></td><td>RAM</td></tr>
-          <tr><td><code>0xEC</code>–<code>0xEF</code></td><td><b>ACIA</b> (MC6850)</td></tr>
-          <tr><td><code>0xF0</code>–<code>0xFF</code></td><td><b>VIA</b> (W65C22)</td></tr>
+          <tr><td><code>0x00</code>–<code>0xDF</code></td><td>RAM</td></tr>
+          <tr><td><code>0xE0</code>–<code>0xE7</code></td><td><b>CompactFlash</b> task file</td></tr>
+          <tr><td><code>0xE8</code>–<code>0xEF</code></td><td><b>UART</b> (TL16C550C)</td></tr>
+          <tr><td><code>0xF0</code>–<code>0xFF</code></td><td><b>VIA</b> (W65C22S)</td></tr>
         </table>
-        <div class="note" style="margin-top:4px">48K and 56K images need the 128K SRAM. The BIOS probes RAM at reset.</div>
+        <div class="note" style="margin-top:4px">The reset button brings the ROM back.</div>
       </section>
 
       <section class="panel" style="flex:1">
-        <h2>Which BIOS fits which</h2>
+        <h2>Wait states <small>GAL 2 holds RDY low</small></h2>
         <table >
-          <tr><th>ROM image</th><th>32K</th><th>48K</th><th>56K</th></tr>
-          <tr><td class="k"><b>New BIOS, 8K at 0xE000 <span class="note">(<code>BIOS/BIOS.asm</code>)</span></b></td><td class="yes">✓</td><td class="yes">✓</td><td class="yes">✓ best</td></tr>
-          <tr><td class="k"><b>Universal BIOS, 16K at 0xC000 <span class="note">(original)</span></b></td><td class="yes">✓</td><td class="yes">✓</td><td class="no">✗</td></tr>
+          <tr><th>Device</th><th>14 MHz (FAST fitted)</th><th>8 MHz (FAST open)</th></tr>
+          <tr><td class="k"><b>RAM</b></td><td>0</td><td>0</td></tr>
+          <tr><td class="k"><b>CompactFlash</b></td><td>6 or 7</td><td>4 or 5</td></tr>
+          <tr><td class="k"><b>UART</b></td><td>2 or 3</td><td>2 or 3</td></tr>
+          <tr><td class="k"><b>VIA</b></td><td>1 or 2</td><td>1 or 2</td></tr>
+          <tr><td class="k"><b>ROM reads</b> (the copy)</td><td>2 or 3</td><td>1 or 2</td></tr>
         </table>
-        <div class="note" style="margin:4px 0 6px">A BIOS fits when it sits at the top of memory inside the ROM window.</div>
+        <div class="note" style="margin:4px 0 6px">The higher count for a slow cycle right after another.</div>
         <div class="stat">
-          <div>Free at boot<br>32K RAM<br><span class="big">29950</span></div>
-          <div>Free at boot<br>48K RAM<br><span class="big">46334</span></div>
-          <div>Free at boot<br>56K RAM<br><span class="big">54526</span></div>
+          <div>Free at boot<br>user memory<br><span class="big">54526</span></div>
+          <div>BIOS image<br>bytes<br><span class="big">7568</span></div>
+          <div>Free below<br>the vectors<br><span class="big">618</span></div>
         </div>
         <div class="note">bytes, user memory from <code>0x0B00</code></div>
       </section>
@@ -259,62 +245,63 @@ ul.rules li::marker { color: var(--accent); }
       <section class="panel">
         <h2>Serial port</h2>
         <table >
-          <tr><td class="k"><b>Speed</b></td><td><b>57600</b> baud (3.6864 MHz X2)</td></tr>
+          <tr><td class="k"><b>Speed</b></td><td><b>115200</b> baud (1.8432 MHz crystal, divisor 1)</td></tr>
           <tr><td class="k"><b>Format</b></td><td>8 data bits, no parity, 1 stop bit</td></tr>
-          <tr><td class="k"><b>Flow</b></td><td><b>XON/XOFF</b>: needed to paste HEX files and source</td></tr>
+          <tr><td class="k"><b>Flow</b></td><td><b>RTS/CTS</b>, done by the 16550 itself</td></tr>
           <tr><td class="k"><b>Terminal</b></td><td>VT100 · tick "implicit CR in every LF" · 80 x 25 or more for EDIT</td></tr>
-          <tr><td class="k"><b>Connector</b></td><td>FTDI 6-pin (5 V TTL-232R-5V); Velleman and Waveshare FTDI-board headers</td></tr>
+          <tr><td class="k"><b>Connector</b></td><td>FTDI 6-pin (5 V TTL-232R-5V)</td></tr>
           <tr><td class="k"><b>Receive</b></td><td>interrupt driven, 256-byte buffer</td></tr>
-          <tr><td class="k"><b>XOFF · XON</b></td><td>sent at 240 bytes full · below 64</td></tr>
+          <tr><td class="k"><b>Paused · resumed</b></td><td>at 240 bytes waiting · below 64</td></tr>
         </table>
-        <div class="note" style="margin-top:4px"><code>TERATERM.INI</code> with these settings: <code>Kernel/Binaries</code> in the Hopper repository.</div>
       </section>
 
       <section class="panel">
         <h2>GPIO and I2C <small>VIA ports A and B</small></h2>
         <table >
           <tr><th>GPIO</th><th>VIA</th><th>Use on the board</th></tr>
-          <tr><td>0</td><td>PA0</td><td>built-in user <b>LED</b></td></tr>
-          <tr><td>1–7</td><td>PA1–PA7</td><td>free</td></tr>
+          <tr><td>0</td><td>PA0</td><td>user <b>LED</b></td></tr>
+          <tr><td>1</td><td>PA1</td><td>user <b>button</b> (pulled up)</td></tr>
+          <tr><td>2–7</td><td>PA2–PA7</td><td>free</td></tr>
           <tr><td>8</td><td>PB0</td><td><b>I2C SCL</b> (4k7 pull-up)</td></tr>
           <tr><td>9</td><td>PB1</td><td><b>I2C SDA</b> (4k7 pull-up)</td></tr>
-          <tr><td>10–15</td><td>PB2–PB7</td><td>free</td></tr>
+          <tr><td>10–14</td><td>PB2–PB6</td><td>free</td></tr>
+          <tr><td>15</td><td>PB7</td><td><b>ROM off</b> (pulled down)</td></tr>
         </table>
-        <div class="note hw" style="margin-top:5px">Pins 8 and 9 carry the file system's I2C bus: the BIOS will not make them outputs.</div>
+        <div class="note hw" style="margin-top:5px">The BIOS will not make pins 8 and 9 outputs, and refuses pin 15.</div>
         <table  style="margin-top:6px">
           <tr><td class="k"><b>I2C header</b></td><td>4-pin: GND · +5V · SCL · SDA</td></tr>
-          <tr><td class="k"><b>Fits</b></td><td>SSD1306 OLED module (address <code>0x3C</code>)</td></tr>
-          <tr><td class="k"><b>On the bus</b></td><td>24AA512 at <code>0x50</code></td></tr>
+          <tr><td class="k"><b>Fits</b></td><td>SSD1306 OLED module (address <code>0x3C</code>), an RTC</td></tr>
         </table>
       </section>
 
       <section class="panel">
         <h2>Buttons and LEDs</h2>
         <table >
-          <tr><td class="k"><b><span class="sw" style="background:#d23b3b"></span>Reset</b></td><td>red · resets the CPU through the DS1813 (150 ms)</td></tr>
-          <tr><td class="k"><b><span class="sw" style="background:#222"></span>NMI</b></td><td>black · debounced · BIOS takes it as <span class="kbd">Ctrl+C</span> (<code>IsBreak</code>)</td></tr>
-          <tr><td class="k"><b><span class="sw" style="background:#222"></span>User</b></td><td>black · not used by the BIOS</td></tr>
-          <tr><td class="k"><b>PWR LED</b></td><td>power</td></tr>
-          <tr><td class="k"><b>LED</b></td><td>GPIO pin 0 (PA0)</td></tr>
+          <tr><td class="k"><b>Reset</b> (SW1)</td><td>resets the CPU and the card through the DS1813</td></tr>
+          <tr><td class="k"><b>NMI</b> (SW2)</td><td>BIOS takes it as <span class="kbd">Ctrl+C</span> (<code>IsBreak</code>)</td></tr>
+          <tr><td class="k"><b>User</b> (SW3)</td><td>on PA1 · not used by the BIOS</td></tr>
+          <tr><td class="k"><b><span class="sw" style="background:#d23b3b"></span>Power LED</b></td><td>red</td></tr>
+          <tr><td class="k"><b><span class="sw" style="background:#2e9e44"></span>User LED</b></td><td>green · GPIO pin 0 (PA0)</td></tr>
+          <tr><td class="k"><b><span class="sw" style="background:#e0b020"></span>CF LED</b></td><td>yellow · card activity</td></tr>
         </table>
         <div class="note" style="margin-top:4px">In the IDE: Debug → Press Reset · Press NMI · Power Cycle.</div>
       </section>
 
       <section class="panel" style="flex:1">
-        <h2>Build symbols <small>the new BIOS</small></h2>
+        <h2>Build symbols <small>the BIOS</small></h2>
         <table >
           <tr><td class="k"><span class="mono">CPU_65C02S</span></td><td>65C02 + bit ops (no WAI/STP)</td></tr>
           <tr><td class="k"><span class="mono">ROM_8K</span></td><td>ROM from <span class="mono">0xE000</span></td></tr>
           <tr><td class="k"><span class="mono">HOPPER_BIOS</span></td><td>reset code sets the system call vector</td></tr>
           <tr><td class="k"><b>Always built in</b></td><td>file system, C-style files, floats</td></tr>
-          <tr><td class="k"><b>Board, predefined</b></td><td><span class="mono">CPU_8MHZ W65C22_VIA ACIA_6850</span></td></tr>
+          <tr><td class="k"><b>Board, predefined</b></td><td><span class="mono">CPU_14MHZ W65C22_VIA UART_16C550</span></td></tr>
         </table>
       </section>
     </div>
 </main>
 <footer>
-  <span>The design: <span class="mono">Docs/Hardware.md</span> · the code: <span class="mono">src/Hopper6502.Emu/HopperSbc.cs</span> and <span class="mono">src/Hopper6502/Core/BoardConfig.cs</span></span>
-  <span>From the board's ReadMe, bill of materials and CPLD equations (Hopper repository, rev 12)</span>
+  <span>The design: <span class="mono">Docs/Hardware.md</span>, <span class="mono">Boards/HopperSBCv2/HopperSBCv2.md</span> · the code: <span class="mono">src/Hopper6502.Emu/HopperSbcV2.cs</span></span>
+  <span>Wait-state counts from GAL 2's equations</span>
 </footer>
 </body>
 </html>

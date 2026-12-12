@@ -2,7 +2,7 @@ namespace Hopper6502.Emu;
 
 /// <summary>
 /// A board's serial port as the board and the host terminal see it: the CPU's registers on one
-/// side, the host's bytes on the other. <see cref="Acia6850"/> (v1) and <see cref="Uart16C550"/> (v2).
+/// side, the host's bytes on the other. <see cref="Uart16C550"/> (v2) and <see cref="Ft245Fifo"/> (v3).
 /// </summary>
 public interface ISerialPort
 {

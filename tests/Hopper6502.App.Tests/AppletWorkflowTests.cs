@@ -4,7 +4,7 @@ namespace Hopper6502.IdeTests;
 
 /// <summary>
 /// The applet toolchains end to end on the emulated board, as the IDE drives them: the tools are
-/// uploaded with HEX, the samples copied to the EEPROM with RECEIVE (Copy File to Board), then
+/// uploaded with HEX, the samples copied to the card with RECEIVE (Copy File to Board), then
 /// compiled or assembled on the board and run.
 /// </summary>
 public class AppletWorkflowTests
@@ -14,10 +14,11 @@ public class AppletWorkflowTests
         private readonly StringBuilder output = new();
         private bool formatted;
 
-        public Shell(string which)
+        public Shell()
         {
-            var bios = TestPaths.BuildBios(which);
-            Session = TestPaths.Session(which, bios, BoardConfig.RamFor(bios.Origin));
+            var bios = TestPaths.BuildBios();
+            Session = new EmulatorSession();
+            Session.LoadRom(bios.Image, bios.Origin);
             Session.Reset();
             Pump(() => output.ToString().EndsWith("> ", StringComparison.Ordinal), 80_000_000);
         }
@@ -34,7 +35,7 @@ public class AppletWorkflowTests
                 if (uploader?.OnOutput(text) is { } reply) Session.Send(reply);
                 if (done()) return;
             }
-            throw new TimeoutException($"Not done after {maxCycles / 8e6:0} emulated seconds. Output:\n{Tail()}");
+            throw new TimeoutException($"Not done after {maxCycles / 14e6:0} emulated seconds. Output:\n{Tail()}");
         }
 
         private string Tail() { string all = output.ToString(); return all.Length > 1500 ? all[^1500..] : all; }
@@ -56,7 +57,7 @@ public class AppletWorkflowTests
             Pump(() => output.ToString().EndsWith("> ", StringComparison.Ordinal), 400_000_000);
         }
 
-        /// <summary>Copies a file from Applets/ to the EEPROM, as Tools → Copy File to Board does.</summary>
+        /// <summary>Copies a file from Applets/ to the card, as Tools → Copy File to Board does.</summary>
         public void Copy(string relative, string boardName)
         {
             var receive = BuildService.Build(Path.Combine(TestPaths.Root, "Applets", "Tools", "receive.asm"), p => File.Exists(p) ? File.ReadAllText(p) : null);
@@ -90,12 +91,10 @@ public class AppletWorkflowTests
         public void Dispose() => Session.Dispose();
     }
 
-    [Theory]
-    [InlineData("old")]
-    [InlineData("new")]
-    public void CCompilesAndRunsTheSamples(string bios)
+    [Fact]
+    public void CCompilesAndRunsTheSamples()
     {
-        using var shell = new Shell(bios);
+        using var shell = new Shell();
         shell.Install("C/CC.asm", "CC");
         var samples = new (string File, string Run, string Expected)[]
         {
@@ -121,12 +120,10 @@ public class AppletWorkflowTests
         Assert.True(failures.Count == 0, string.Join("\n\n", failures));
     }
 
-    [Theory]
-    [InlineData("old")]
-    [InlineData("new")]
-    public void VasmAssemblesAndVmRunsTheSamples(string bios)
+    [Fact]
+    public void VasmAssemblesAndVmRunsTheSamples()
     {
-        using var shell = new Shell(bios);
+        using var shell = new Shell();
         shell.Install("VM/vasm.asm", "VASM");
         shell.Install("VM/VM.asm", "VM");
         var samples = new (string File, string Run, string Expected)[]
@@ -155,12 +152,10 @@ public class AppletWorkflowTests
         if (!got.Contains(expected, StringComparison.Ordinal)) failures.Add($"{what}: expected '{expected}', got: {got.Trim()}");
     }
 
-    [Theory]
-    [InlineData("old")]
-    [InlineData("new")]
-    public void TheCToolsCompileAndRun(string bios)
+    [Fact]
+    public void TheCToolsCompileAndRun()
     {
-        using var shell = new Shell(bios);
+        using var shell = new Shell();
         shell.Install("C/CC.asm", "CC");
         foreach (string tool in new[] { "Type.c", "HexDump.c", "Capture.c", "ZP.c" })
         {
@@ -179,12 +174,10 @@ public class AppletWorkflowTests
         Assert.True(failures.Count == 0, string.Join("\n\n", failures));
     }
 
-    [Theory]
-    [InlineData("old")]
-    [InlineData("new")]
-    public void TheVmToolsAssembleAndRun(string bios)
+    [Fact]
+    public void TheVmToolsAssembleAndRun()
     {
-        using var shell = new Shell(bios);
+        using var shell = new Shell();
         shell.Install("VM/vasm.asm", "VASM");
         shell.Install("VM/VM.asm", "VM");
         foreach (string tool in new[] { "Type.VMA", "HexDump.VMA", "Capture.VMA", "ZP.VMA" })

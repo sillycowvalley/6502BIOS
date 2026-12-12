@@ -22,16 +22,16 @@ unit BIOSInterface
         MemAvailable,     // In: None | Out: ZP.ACC = free bytes | Returns available memory
         MemMaximum,       // In: None | Out: ZP.ACC = largest block size | Returns largest contiguous block
         
-        // File Operations (requires EEPROM)
+        // File Operations (requires a disk)
         FileExists,       // In: ZP.STR = filename, A = DirWalkAction | Out: C = exists | Checks if file exists
-        FileDelete,       // In: ZP.STR = filename | Out: C = success | Deletes file from EEPROM
+        FileDelete,       // In: ZP.STR = filename | Out: C = success | Deletes file from the disk
         FileDir,          // In: None | Out: C = success (prints to serial) | Lists directory contents
         FileStartSave,    // In: ZP.STR = filename | Out: C = success | Opens file for writing
         FileAppendStream, // In: SectorSource = data ptr, TransferLength = bytes | Out: C = success | Writes data chunk
         FileEndSave,      // In: A = 0x80 (executable) or 0x00 (data) | Out: C = success | Closes and finalizes file
         FileStartLoad,    // In: ZP.STR = filename, A = DirWalkAction | Out: C = success | Opens file for reading
         FileNextStream,   // In: None | Out: C = data available, TransferLength = bytes, data in FileDataBuffer | Reads next chunk
-        FileFormat,       // In: None | Out: C = success | Formats EEPROM filesystem
+        FileFormat,       // In: None | Out: C = success | Formats the disk's file system
         
         // Serial I/O
         SerialWriteChar,  // In: A = character | Out: None | Writes character to serial port
@@ -94,11 +94,11 @@ unit BIOSInterface
         ArgCount,         // Out: A = number of arguments (including command name)
         ArgGet,           // In:  A = argument index | Out: ZP.STR argument pointer
 
-        // v2 board (CompactFlash); the original BIOS answers InvalidSystemCall
+        // v2 board (CompactFlash) and v3
         FileLoad,         // In: ZP.STR = filename, ZP.IDX = destination, ZP.ACC = most bytes, A = DirWalkAction | Out: ZP.ACC = bytes loaded, C = success
         FileSize,         // In: ZP.STR = filename, A = DirWalkAction | Out: ZP.TOP = length (32-bit), C = success
 
-        // v3 board (flash) only; v1 and v2 answer InvalidSystemCall
+        // v3 board (flash) only; v2 answers InvalidSystemCall
         FlashErase,       // In: ZP.TOP = flash address (19 bits) in a 4K sector | Out: C = success | Erases the sector
         FlashWrite,       // In: ZP.TOP = flash address, ZP.IDX = source (not 0xC000-0xDFFF), ZP.ACC = bytes | Out: C = success, ZP.TOP past the last byte
 

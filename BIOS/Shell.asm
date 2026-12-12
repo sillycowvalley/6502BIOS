@@ -210,8 +210,8 @@ unit Shell
             }
             case 4:
             {
-                LDA #(Messages.FormatEEPROM % 256)
-                LDY #(Messages.FormatEEPROM / 256)
+                LDA #(Messages.FormatDisk % 256)
+                LDY #(Messages.FormatDisk / 256)
                 confirm();
                 if (C) { File.Format(); }
             }
@@ -280,10 +280,10 @@ unit Shell
         LDA #(Messages.BytesFree % 256)
         LDY #(Messages.BytesFree / 256)
         Print.AY();
-        LDA #(Messages.EEPROM % 256)
-        LDY #(Messages.EEPROM / 256)
+        LDA #(Messages.Disk % 256)
+        LDY #(Messages.Disk / 256)
         Print.AY();
-        if (BBR1, ZP.FLAGS)             // no Flag.EEPROM
+        if (BBR1, ZP.FLAGS)             // no Flag.Disk
         {
             LDA #(Messages.NotFound % 256)
             LDY #(Messages.NotFound / 256)

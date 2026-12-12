@@ -1,124 +1,23 @@
 # Hopper 6502 SBC Hardware
 
-Two boards. The BIOS targets the **Hopper 6502 SBC v1** (PCB rev 12, today's board): a
-single-board 65C02 computer with its serial port and VIA mapped into zero page (as on every
-Hopper 6502 SBC). The **Hopper 6502 SBC v2** is the next board ([below](#hopper-6502-sbc-v2)): designed and
-emulated, not yet built; the BIOS builds for it too ([BIOS.md](BIOS.md)). The IDE emulates both
-(Debug → Board).
-
-# Hopper 6502 SBC v1
-
-Source material: the board's ReadMe, bill of materials and CPLD equations in the Hopper
-repository (`Source/Projects/6502SBC/rev12` and `.../CPLD`).
-
-## Chips
-
-| Part | Function | Notes |
-|------|----------|-------|
-| WDC 65C02S | CPU | The BIOS uses the 65C02S bit instructions (`RMB`/`SMB`/`BBR`/`BBS`), so it needs a W65C02S or an R65C02; it never uses `WAI`/`STP`. |
-| AS6C1008 (128K) or 62256 (32K) | SRAM | 70 ns or faster. Use the 128K part for 48K or 56K of RAM (32-pin socket). |
-| AT28C256 | Parallel EEPROM | Holds the BIOS. 150 ns or faster. |
-| GAL20V8B-25LP or ATF22V10C | Address decoding | GAL20V8 recommended for 8 MHz (the ATF22V10C has been unreliable above 4 MHz). |
-| W65C22 | VIA | 16 GPIO pins, I2C (bit-banged), 1 ms timer interrupt. |
-| MC6850 | ACIA | Serial console. |
-| 24AA512 | I2C EEPROM (64K) | File system storage, I2C address `0x50`. |
-| DS1813-5 | Reset supervisor | 150 ms power-on / reset delay. |
-
-## Clocks
-
-| Oscillator | Fitted | Gives |
-|------------|--------|-------|
-| X1 (full can, DIP-14) | **8 MHz** | CPU clock. 1, 2 or 4 MHz also work. |
-| X2 (half can, DIP-8) | **3.6864 MHz** | ACIA clock. With the 6850 set to divide by 64: **57600 baud**. |
-
-The BIOS is built for an **8 MHz** CPU (`CPU_8MHZ`): the VIA timer interrupt is set
-for 8000 cycles = 1 ms. At other clocks `Time.Delay`, `Time.Millis` and `Time.Seconds`
-run proportionally slow unless the BIOS is rebuilt with `CPU_1MHZ`, `CPU_2MHZ` or `CPU_4MHZ`.
-
-At 4 MHz or below fit a 1.8432 MHz X2 instead, which gives **28800 baud**.
-
-## Address map
-
-The CPLD decodes the address bus. Three CPLD images are provided; RAM size is probed
-by the BIOS at reset, so the same BIOS works with any of them as long as the ROM image
-sits at the top of memory.
-
-| Address | `6502SBC.jed` (default) | `6502SBC48K.jed` | `6502SBC56K.jed` |
-|---------|-------------------------|------------------|------------------|
-| `0x0000`-`0x00EB` | RAM | RAM | RAM |
-| `0x00EC`-`0x00EF` | ACIA | ACIA | ACIA |
-| `0x00F0`-`0x00FF` | VIA | VIA | VIA |
-| `0x0100`-`0x7FFF` | RAM | RAM | RAM |
-| `0x8000`-`0xBFFF` | ROM | RAM | RAM |
-| `0xC000`-`0xDFFF` | ROM | ROM | RAM |
-| `0xE000`-`0xFFFF` | ROM | ROM | ROM |
-| **RAM** | 32K | 48K | 56K |
-| **ROM window** | 32K | 16K | 8K |
-
-The BIOS (`BIOS/BIOS.asm`) is an 8K image at `0xE000`, so it works with all three images;
-56K gives the most heap.
-
-The 48K and 56K images need the 128K SRAM. Free memory at boot (user memory starts at
-`0x0B00`): 29950 bytes with 32K, 46334 with 48K, 54526 with 56K.
-
-## Serial port
-
-| Setting | Value |
-|---------|-------|
-| Speed | **57600** baud (3.6864 MHz X2) |
-| Format | 8 data bits, no parity, 1 stop bit |
-| Flow control | **XON/XOFF** (required for pasting HEX files and source) |
-| Terminal | VT100; enable "implicit CR in every LF"; 80x25 or larger for the editor |
-| Connector | FTDI 6-pin header (5 V TTL-232R-5V), plus Velleman and Waveshare FTDI-board headers |
-
-Receive is interrupt driven. The BIOS sends XOFF when 240 of its 256 buffer bytes are full
-and XON when fewer than 64 are.
-A `TERATERM.INI` with these settings is in `Kernel/Binaries` in the Hopper repository.
-
-## GPIO and I2C
-
-| GPIO pin | VIA pin | Use on the board |
-|----------|---------|------------------|
-| 0 | PA0 | Built-in user LED |
-| 1 | PA1 | User button (pulled up): low while pressed. HopperBASIC skips `AUTOEXEC` when it is held at boot |
-| 2-7 | PA2-PA7 | Free |
-| 8 | PB0 | **I2C SCL** (4k7 pull-up) |
-| 9 | PB1 | **I2C SDA** (4k7 pull-up) |
-| 10-15 | PB2-PB7 | Free |
-
-Pins 8 and 9 carry the I2C bus to the file system EEPROM. The BIOS keeps them: `PinMode` will not
-make them outputs, and `PinWrite` leaves them alone.
-
-The 4-pin I2C header (GND, +5V, SCL, SDA) accepts an SSD1306 OLED module (address `0x3C`)
-directly.
-
-## Buttons and LEDs
-
-| Control | Function |
-|---------|----------|
-| **Reset** (red) | Resets the CPU through the DS1813 (150 ms). |
-| **NMI** (black) | Debounced. The BIOS treats it as Ctrl-C (sets the break flag read by `IsBreak`). |
-| **User** (black) | On PA1 (GPIO pin 1), pulled up. The BIOS does not read it; HopperBASIC skips `AUTOEXEC` when it is held at boot. |
-| **PWR** LED | Power. |
-| **LED** | GPIO pin 0 (PA0). |
-
-## Power
-
-Powered from USB through the FTDI cable, about 600 mA available. The GPIO header has
-GND and +5V pins for peripherals; keep the total within the USB limit.
+The BIOS targets the **Hopper 6502 SBC v2**: a single-board 65C02 computer with its CompactFlash
+card, UART and VIA mapped into zero page. The **Hopper 6502 SBC v3** is the next board
+([below](#hopper-6502-sbc-v3)): designed and emulated, not yet built; the BIOS builds for it too
+([BIOS.md](BIOS.md)). The IDE emulates both (Debug → Board).
 
 # Hopper 6502 SBC v2
 
-The next board, decided in [NextBoard.md](Research/NextBoard.md) (the design, its timing and the
-reasons) and captured in [Boards/HopperSBCv2](../Boards/HopperSBCv2/HopperSBCv2.md) (the schematic,
-both GALs' equations and fuse maps, simulated at 14 MHz). Not built yet; the emulator's
-`HopperSbcV2` models it, wait states and all, and the BIOS built with `UART_16C550` runs on it.
+Decided in [NextBoard.md](Research/NextBoard.md) (the design, its timing and the reasons) and
+captured in [Boards/HopperSBCv2](../Boards/HopperSBCv2/HopperSBCv2.md) (the schematic, both GALs'
+equations and fuse maps). Built and running; the bench steps are in
+[HopperSBCv2_Bring_Up.md](../Boards/HopperSBCv2/HopperSBCv2_Bring_Up.md). The emulator's
+`HopperSbcV2` models it, wait states and all.
 
 ## Chips
 
 | Part | Function | Notes |
 |------|----------|-------|
-| W65C02S6TPG-14 | CPU | 14 MHz; 8 MHz with the bring-up oscillator. |
+| W65C02S6TPG-14 | CPU | 14 MHz; 8 MHz with the bring-up oscillator. The BIOS uses the 65C02S bit instructions (`RMB`/`SMB`/`BBR`/`BBS`), so it needs a W65C02S or an R65C02; it never uses `WAI`/`STP`. |
 | 2 x CY7C199-15 (32K, 15 ns) | SRAM | `0x0000`-`0x7FFF` and `0x8000`-`0xFFFF`: no wait states at 14 MHz. |
 | AT28C64B-15 (8K) | ROM | At `0xE000`, copied to RAM at reset; `/WE` tied high. |
 | 2 x GAL22V10D-7LP | Glue | GAL 1 decodes; GAL 2 makes the strobes, wait states (RDY) and the combined IRQ. |
@@ -127,7 +26,8 @@ both GALs' equations and fuse maps, simulated at 14 MHz). Not built yet; the emu
 | CompactFlash | Disk | 8-bit True IDE mode, 5 V, through a CF-to-IDE-44 adapter on a 2 mm 2 x 22 header. |
 | DS1813-15 | Reset supervisor | Also resets the card. |
 
-No 24AA512: the file system moves to the card. The I2C header stays (RTC, OLED).
+The file system is on the card ([FileSystem.md](FileSystem.md)). The 4-pin I2C header (GND, +5V,
+SCL, SDA) takes an SSD1306 OLED module (address `0x3C`) or an RTC directly.
 
 ## Address map
 
@@ -167,34 +67,57 @@ which always gets the higher one. Both are safe ([HopperSBCv2.md](../Boards/Hopp
 | ROM (reads, during the copy) | 2 or 3 | 1 or 2 |
 
 A v2 BIOS is built with `CPU_14MHZ` (or `CPU_8MHZ` for bring-up), `W65C22_VIA` and
-`UART_16C550`; v1 with `CPU_8MHZ`, `W65C22_VIA` and `ACIA_6850`.
+`UART_16C550`. The VIA timer interrupt is 1 ms: 14000 cycles at 14 MHz, 8000 at 8 MHz.
 
 ## Serial port
 
-115200 baud, 8N1 (divisor 1 from the 1.8432 MHz crystal, so 115200 is the fastest it can go), RTS/CTS flow control by the 16550
-itself (MCR bit 5), XON/XOFF kept as an option. Same FTDI header as v1. The UART's interrupt is
-active high; GAL 2 combines it with the VIA's into `/IRQ`.
+| Setting | Value |
+|---------|-------|
+| Speed | **115200** baud (divisor 1 from the 1.8432 MHz crystal, so 115200 is the fastest it can go) |
+| Format | 8 data bits, no parity, 1 stop bit |
+| Flow control | **RTS/CTS**, done by the 16550 itself (MCR bit 5) |
+| Terminal | VT100; enable "implicit CR in every LF"; 80x25 or larger for the editor |
+| Connector | FTDI 6-pin header (5 V TTL-232R-5V) |
+
+Receive is interrupt driven. The UART's interrupt is active high; GAL 2 combines it with the
+VIA's into `/IRQ`.
 
 ## GPIO
 
-| VIA pin | Use on the board |
-|---------|------------------|
-| PA0 | User LED |
-| PA1 | User button (10k pull-up): low while pressed. HopperBASIC skips `AUTOEXEC` when it is held at boot |
-| PA2-PA7 | Free |
-| PB0, PB1 | I2C SCL, SDA (header) |
-| PB2-PB6 | Free (the IDE-44 adapter carries no card-detect line, so PB6 is free too) |
-| PB7 | ROM off (pulled down): high switches the ROM out |
+| GPIO pin | VIA pin | Use on the board |
+|----------|---------|------------------|
+| 0 | PA0 | User LED |
+| 1 | PA1 | User button (10k pull-up): low while pressed. HopperBASIC skips `AUTOEXEC` when it is held at boot |
+| 2-7 | PA2-PA7 | Free |
+| 8 | PB0 | **I2C SCL** (4k7 pull-up, header) |
+| 9 | PB1 | **I2C SDA** (4k7 pull-up, header) |
+| 10-14 | PB2-PB6 | Free (the IDE-44 adapter carries no card-detect line, so PB6 is free too) |
+| 15 | PB7 | ROM off (pulled down): high switches the ROM out |
+
+The BIOS keeps pins 8 and 9 for I2C: `PinMode` will not make them outputs, and `PinWrite` leaves
+them alone. It refuses pin 15, which keeps the ROM off.
+
+## Buttons and LEDs
+
+| Control | Function |
+|---------|----------|
+| **Reset** (SW1) | Resets the CPU and the card through the DS1813. |
+| **NMI** (SW2) | The BIOS treats it as Ctrl-C (sets the break flag read by `IsBreak`). |
+| **User** (SW3) | On PA1 (GPIO pin 1), pulled up. The BIOS does not read it. |
+| **Power** LED (red) | Power. |
+| **User** LED (green) | GPIO pin 0 (PA0). |
+| **CF** LED (yellow) | Card activity (`/DASP`). |
 
 ## Power
 
-5 V from the FTDI cable, as v1, or from a USB-B socket (a USB charger or PC, A-to-B cable).
+5 V from the FTDI cable, or from a USB-B socket (a USB charger or PC, A-to-B cable).
 A 3-pin jumper picks one: shunt on 1-2 for the FTDI cable, 2-3 for the socket. The socket's
 data pins are not connected. There is no fuse on the socket's input.
 
 ## Open issues
 
-- Timing figures and the GAL equations need a breadboard test (see NextBoard.md).
+- The 14 MHz timing (PHI2 widths, the UART's address hold) needs a scope check on the board
+  ([HopperSBCv2.md](../Boards/HopperSBCv2/HopperSBCv2.md), Open issues).
 
 # Hopper 6502 SBC v3
 
@@ -221,7 +144,7 @@ included, and the BIOS built with `USB_FT245` and `HOPPER_V3` runs on it.
 | AMS1117-3.3 (SOT-223) | Regulator | 3.3 V from the USB 5 V. |
 | YXC OT32256MJBA4SL, 6 MHz 3.3 V oscillator (3225, LCSC C2831399) | Clock | Soldered. |
 
-No 24AA512 and no card: the file system is in the flash. The I2C header stays (RTC, OLED; both
+No card: the file system is in the flash. The I2C header stays (RTC, OLED; both
 run at 3.3 V).
 
 ## Address map

@@ -115,19 +115,10 @@
         <MenuItem Header="Applet Ar_guments…" Click="OnAppletArguments"
                   ToolTip.Tip="What is typed after the applet's name to run it, such as HELLO for VM HELLO" />
         <MenuItem Header="Boar_d">
-          <MenuItem Name="BoardV1Menu" Header="Hopper 6502 SBC v_1" ToggleType="Radio" GroupName="board" Click="OnBoardChanged"
-                    ToolTip.Tip="Today's board (PCB rev 12): 8 MHz, 6850 ACIA at 57600 baud, 24AA512 EEPROM for files" />
           <MenuItem Name="BoardV2Menu" Header="Hopper 6502 SBC v_2" ToggleType="Radio" GroupName="board" Click="OnBoardChanged"
-                    ToolTip.Tip="The next board: 14 MHz, 16550 UART at 115200 baud, CompactFlash card, ROM copied to RAM at reset; runs ROM programs and BIOS applets (the BIOS built for v2)" />
+                    ToolTip.Tip="The 5 V board: 14 MHz, 16550 UART at 115200 baud, CompactFlash card, ROM copied to RAM at reset; runs ROM programs and BIOS applets (the BIOS built for v2)" />
           <MenuItem Name="BoardV3Menu" Header="Hopper 6502 SBC v_3 (3.3 V)" ToggleType="Radio" GroupName="board" Click="OnBoardChanged"
-                    ToolTip.Tip="The 3.3 V board: 8 MHz, 512K RAM banked through an 8K window at 0xC000, 512K flash for the BIOS, CompactFlash card, 16550 UART at 115200 baud over USB" />
-        </MenuItem>
-        <MenuItem Header="RA_M">
-          <MenuItem Name="RamAutoMenu" Header="_Automatic (from where the ROM starts)" ToggleType="Radio" GroupName="ram" Click="OnRamChanged"
-                    ToolTip.Tip="As the board's CPLD images: ROM at 0xE000 gives 56K, at 0xC000 48K, else 32K" />
-          <MenuItem Name="Ram32Menu" Header="_32K (ROM from 0x8000)" ToggleType="Radio" GroupName="ram" Click="OnRamChanged" />
-          <MenuItem Name="Ram48Menu" Header="_48K (ROM from 0xC000)" ToggleType="Radio" GroupName="ram" Click="OnRamChanged" />
-          <MenuItem Name="Ram56Menu" Header="_56K (ROM from 0xE000)" ToggleType="Radio" GroupName="ram" Click="OnRamChanged" />
+                    ToolTip.Tip="The 3.3 V board: 6 MHz, 512K RAM banked through an 8K window at 0xC000, 512K flash for the BIOS and files, FT245R USB FIFO" />
         </MenuItem>
         <MenuItem Name="ProfileMenu" Header="Pro_file" ToggleType="CheckBox" Click="OnProfile"
                   ToolTip.Tip="Counts the emulated cycles spent in each method while the program runs, and shows them in a table" />
@@ -143,23 +134,20 @@
                     ToolTip.Tip="J1: fitted, the 14 MHz wait states (CF 7, UART 3, VIA 2, ROM 3 PHI2 rises); open, the 8 MHz ones (CF 5, ROM 2). Always fitted at 14 MHz" />
         </MenuItem>
         <Separator />
-        <MenuItem Name="ResetMenu" Header="Press Rese_t" Click="OnResetBoard" ToolTip.Tip="The board's reset button: RAM, ROM and the EEPROM or card are kept" />
-        <MenuItem Name="PowerMenu" Header="_Power Cycle" Click="OnPowerCycle" ToolTip.Tip="Switches the board off and on: RAM cleared; ROM and the EEPROM or card kept" />
+        <MenuItem Name="ResetMenu" Header="Press Rese_t" Click="OnResetBoard" ToolTip.Tip="The board's reset button: RAM, ROM and the card or flash are kept" />
+        <MenuItem Name="PowerMenu" Header="_Power Cycle" Click="OnPowerCycle" ToolTip.Tip="Switches the board off and on: RAM cleared; ROM and the card or flash kept" />
         <MenuItem Name="NmiMenu" Header="Press _NMI" Click="OnNmi" ToolTip.Tip="The board's NMI button: the BIOS treats it as a break, like Ctrl+C" />
       </MenuItem>
       <MenuItem Header="_Tools">
         <MenuItem Header="_BIOS for Applets…" Click="OnChooseBios"
                   ToolTip.Tip="The BIOS that runs applets: a Hopper Assembly program (.asm) or an Intel HEX image (.hex)" />
-        <MenuItem Header="Use the _Repository BIOS" Click="OnDefaultBios" ToolTip.Tip="BIOS/BIOS.asm when it is there, else tests/TestData/Kernel/BIOS.asm" />
+        <MenuItem Header="Use the _Repository BIOS" Click="OnDefaultBios" ToolTip.Tip="The repository's BIOS for the board: BIOS/BIOS.asm (v2) or BIOS/V3/BIOS.asm (v3)" />
         <Separator />
         <MenuItem Header="Board _Files…" Click="OnBoardFiles"
-                  ToolTip.Tip="Lists the files on the emulated EEPROM (v1), CompactFlash card (v2) or flash (v3); copies files to the board and saves them on this PC" />
+                  ToolTip.Tip="Lists the files on the emulated CompactFlash card (v2) or flash (v3); copies files to the board and saves them on this PC" />
         <MenuItem Name="CopyToBoardMenu" Header="_Copy File to Board…" Click="OnCopyFileToBoard"
-                  ToolTip.Tip="Saves a file from this PC on the emulated EEPROM or card (a C source for CC, a VM program …), through the BIOS" />
+                  ToolTip.Tip="Saves a file from this PC on the emulated card or flash (a C source for CC, a VM program …), through the BIOS" />
         <Separator />
-        <MenuItem Header="_EEPROM Image File…" Click="OnChooseEeprom"
-                  ToolTip.Tip="The file the emulated 24AA512 is kept in between runs, so its files persist" />
-        <MenuItem Header="E_rase EEPROM…" Click="OnEraseEeprom" />
         <MenuItem Header="Compact_Flash Card Image File…" Click="OnChooseCard"
                   ToolTip.Tip="The file the v2 board's CompactFlash card is kept in between runs; a new name creates a blank 32 MB card" />
         <MenuItem Header="Erase CompactFlash Card…" Click="OnEraseCard" />
@@ -209,7 +197,7 @@
           <TabControl Name="Tabs" Classes="docs" Padding="0" />
         </HeaderedContentControl>
 
-        <HeaderedContentControl Name="ConsoleGroup" Grid.Column="2" Classes="group" Header="Console (the board's serial port, 57600 baud)">
+        <HeaderedContentControl Name="ConsoleGroup" Grid.Column="2" Classes="group" Header="Console (the board's serial port, 115200 baud)">
           <Panel>
           <local:RealBoardPanel Name="RealBoard" IsVisible="False" />
           <StackPanel Name="EmulatorConsole">

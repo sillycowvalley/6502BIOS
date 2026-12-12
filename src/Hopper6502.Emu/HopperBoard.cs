@@ -24,11 +24,8 @@ public enum RunResult
 /// <summary>The Hopper 6502 SBC boards the emulator models.</summary>
 public enum BoardModel
 {
-    /// <summary>Today's board (PCB rev 12): 8 MHz, 6850 ACIA, 24AA512 EEPROM (<see cref="HopperSbc"/>).</summary>
-    V1,
-
-    /// <summary>The next board: 14 MHz (8 for bring-up), TL16C550C UART, CompactFlash (<see cref="HopperSbcV2"/>).</summary>
-    V2,
+    /// <summary>The 5 V board: 14 MHz (8 for bring-up), TL16C550C UART, CompactFlash (<see cref="HopperSbcV2"/>).</summary>
+    V2 = 1,
 
     /// <summary>The 3.3 V board: 6 MHz, 512K RAM banked, 512K flash, USB FIFO (<see cref="HopperSbcV3"/>).</summary>
     V3,
@@ -37,14 +34,14 @@ public enum BoardModel
 /// <summary>
 /// What every Hopper 6502 SBC has: a 65C02, a 65C22 VIA at 0xF0-0xFF with an I2C bus on port B
 /// (SCL = PB0, SDA = PB1, with pull-ups), a serial port, a ROM, and the debugger's run and step
-/// controls. <see cref="HopperSbc"/> is v1, <see cref="HopperSbcV2"/> v2.
+/// controls. <see cref="HopperSbcV2"/> is v2, <see cref="HopperSbcV3"/> v3.
 /// Run it on one thread. <see cref="Receive(byte)"/>, <see cref="Receive(string)"/>, <see cref="PressNmi"/>,
 /// <see cref="RequestPause"/> and <see cref="TakeOutput"/> may be called from any thread; everything else
 /// (including changing <see cref="Breakpoints"/>) belongs on the emulation thread or between runs.
 /// </summary>
 public abstract class HopperBoard : IBus
 {
-    /// <summary>Address of the first VIA register (port B), on both boards.</summary>
+    /// <summary>Address of the first VIA register (port B), on every board.</summary>
     public const ushort ViaBase = 0x00F0;
 
     private const byte OpJsr = 0x20, OpRts = 0x60, OpRti = 0x40;
@@ -84,15 +81,14 @@ public abstract class HopperBoard : IBus
     /// <summary>Which board this is.</summary>
     public abstract BoardModel Model { get; }
 
-    /// <summary>The board's name: "Hopper 6502 SBC v1" or "Hopper 6502 SBC v2".</summary>
+    /// <summary>The board's name: "Hopper 6502 SBC v2" or "Hopper 6502 SBC v3".</summary>
     public string Name => NameOf(Model);
 
     /// <summary>A board's name.</summary>
     public static string NameOf(BoardModel model) => model switch
     {
-        BoardModel.V2 => "Hopper 6502 SBC v2",
         BoardModel.V3 => "Hopper 6502 SBC v3",
-        _ => "Hopper 6502 SBC v1",
+        _ => "Hopper 6502 SBC v2",
     };
 
     /// <summary>The CPU.</summary>
@@ -104,7 +100,7 @@ public abstract class HopperBoard : IBus
     /// <summary>The I2C bus on VIA port B.</summary>
     public I2cBus I2c { get; }
 
-    /// <summary>The serial port (the ACIA on v1, the 16550 on v2).</summary>
+    /// <summary>The serial port (the 16550 on v2, the USB FIFO on v3).</summary>
     public ISerialPort Serial { get; }
 
     /// <summary>The first address of the ROM (the lowest the ROM image may start at).</summary>
@@ -125,7 +121,7 @@ public abstract class HopperBoard : IBus
     /// <summary>Cycles <see cref="FastForward"/> counted rather than ran, since the board was created.</summary>
     public long FastForwardedCycles { get; private set; }
 
-    /// <summary>Wait cycles added since the board was created (always 0 on v1). Included in <see cref="Cycles"/>.</summary>
+    /// <summary>Wait cycles added since the board was created. Included in <see cref="Cycles"/>.</summary>
     public long WaitCycles { get; private set; }
 
     /// <summary>Addresses to stop at: <see cref="RunCycles"/> returns before executing an instruction at one.</summary>

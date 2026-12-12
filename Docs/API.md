@@ -84,8 +84,6 @@ Any other ID returns C clear with `ErrorID.InvalidSystemCall`, and so do the IDs
 - FlashErase and FlashWrite exist only in the v3 board's BIOS (`BIOS/V3/`).
 - The v3 BIOS has no folder calls (`0x3C`-`0x3F`) and still has the float calls.
 
-(The original BIOS on the v1 board has no FileLoad, FileSize or folder calls.)
-
 ---
 
 ## Memory management

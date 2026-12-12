@@ -4,12 +4,11 @@
 
 | Board | Class | What it has |
 |-------|-------|-------------|
-| **Hopper 6502 SBC v1** ([Hardware.md](Hardware.md), PCB rev 12) | `HopperSbc` | 65C02 at 8 MHz, RAM from `0x0000` (32K, 48K or 56K), ROM above it, 6850 ACIA at `0xEC`-`0xED`, 65C22 VIA at `0xF0`-`0xFF`, 24AA512 EEPROM on the VIA's bit-banged I2C (port B: SCL = PB0, SDA = PB1). No wait states. |
-| **Hopper 6502 SBC v2** ([Hardware.md](Hardware.md#hopper-6502-sbc-v2), [NextBoard.md](Research/NextBoard.md)) | `HopperSbcV2` | W65C02S at 14 MHz (8 MHz for bring-up), 64K RAM, 28C64 8K ROM at `0xE000` (switched off by VIA PB7), CompactFlash at `0xE0`-`0xE7`, TL16C550C UART at `0xE8`-`0xEF`, VIA at `0xF0`-`0xFF`, I2C header (no EEPROM), wait states. |
+| **Hopper 6502 SBC v2** ([Hardware.md](Hardware.md#hopper-6502-sbc-v2), [NextBoard.md](Research/NextBoard.md)) | `HopperSbcV2` | W65C02S at 14 MHz (8 MHz for bring-up), 64K RAM, 28C64 8K ROM at `0xE000` (switched off by VIA PB7), CompactFlash at `0xE0`-`0xE7`, TL16C550C UART at `0xE8`-`0xEF`, VIA at `0xF0`-`0xFF`, I2C header on the VIA's port B (SCL = PB0, SDA = PB1), wait states. |
 | **Hopper 6502 SBC v3** ([Hardware.md](Hardware.md#hopper-6502-sbc-v3), [Board3V3.md](Research/Board3V3.md)) | `HopperSbcV3` | 3.3 V: W65C02S at 6 MHz, 512K RAM banked through an 8K window at `0xC000` (bank register at `0xDF`, readable), 512K flash (`Sst39Flash`, SST39VF040: the BIOS at `0x0C000`-`0x0FFFF`, its fixed 8K read at `0xE000` until VIA PB7 switches it off; the HF3 files around it), the expansion select at `0xE0`-`0xE7` (`IExpansionDevice`), FT245R USB FIFO at `0xE8` / `0xE9` (`Ft245Fifo`), VIA at `0xF0`-`0xFF`, wait states expansion 4, FIFO 1, VIA 1, flash reads 1 (one more back to back). No CompactFlash. |
 
 Both derive from `HopperBoard`, which holds the CPU, the VIA, the I2C bus, the serial port
-(`ISerialPort`: `Acia6850`, `Uart16C550` or `Ft245Fifo`) and the debugger's run and step controls.
+(`ISerialPort`: `Uart16C550` or `Ft245Fifo`) and the debugger's run and step controls.
 
 ## Fidelity
 
@@ -17,9 +16,6 @@ Both derive from `HopperBoard`, which holds the CPU, the VIA, the I2C bus, the s
   decimal mode with valid N/Z flags, cycle counts including the page-crossing and decimal penalties.
   It passes Klaus Dormann's 6502 functional test and 65C02 extended opcodes test
   (`tests/Hopper6502.Emu.Tests/KlausFunctionalTests.cs`, run when `KLAUS_TESTS_DIR` is set).
-- **ACIA** (v1): transmission is immediate (TDRE is always set). Received bytes queue on the host side and
-  reach the data register no faster than one per byte time at 57600 baud, and never overrun: the
-  next byte waits until the CPU has read the last one. A transmitted XOFF holds input until XON.
 - **UART** (v2, `Uart16C550`): all eight registers with the divisor latch (LCR bit 7); 16-byte
   receive and transmit FIFOs with trigger levels 1, 4, 8 and 14; the interrupts in the chip's
   priority order (overrun, received data at the trigger level, character timeout after four
@@ -29,12 +25,10 @@ Both derive from `HopperBoard`, which holds the CPU, the VIA, the I2C bus, the s
   host sends no faster than the line allows. Automatic flow control (MCR bit 5): auto-CTS holds the
   transmitter while the host's CTS is off; auto-RTS turns RTS off at the trigger level (15 bytes for
   trigger 14) and the host stops sending, so pasting never overruns. A byte that arrives at a full
-  FIFO is lost with the overrun bit set. XON/XOFF is honoured as on v1. Loopback (MCR bit 4) is
+  FIFO is lost with the overrun bit set. A transmitted XOFF holds the host's input until XON. Loopback (MCR bit 4) is
   modelled. A divisor of 0 stops the line until the firmware sets one. Not modelled: parity,
   framing and break errors.
 - **VIA**: ports, both timers and the interrupt flags; enough for the BIOS's 1 ms tick, GPIO and I2C.
-- **EEPROM** (v1): 64 KB, 128-byte pages, starts erased (`0xFF`). `Eeprom.WriteCycleCycles` sets the
-  write-cycle time (0 = instant, the default); during a write cycle the chip does not acknowledge.
 - **CompactFlash** (v2, `CompactFlash`): the eight True IDE task-file registers over a disk image of
   512-byte sectors (32 MB by default); IDENTIFY, READ / WRITE SECTORS (LBA), SET FEATURES 8-bit
   mode. Until SET FEATURES `0x01` the data register moves 16-bit words of which the 8-bit bus sees
@@ -88,7 +82,7 @@ Both derive from `HopperBoard`, which holds the CPU, the VIA, the I2C bus, the s
   150 times faster. A delay loop that counts in a register changes it every pass and is run.
   `FastForwardedCycles` counts the cycles skipped. `Step`, the debugger's steps and the profiler
   never skip.
-- **Time** is counted in CPU cycles at `ClockHz` (8 MHz on v1; 14 MHz or 8 MHz on v2; 6 MHz on v3). Nothing is
+- **Time** is counted in CPU cycles at `ClockHz` (14 MHz or 8 MHz on v2; 6 MHz on v3). Nothing is
   tied to wall-clock time: the caller decides how fast to run it.
 
 ## Threading
@@ -102,8 +96,8 @@ on the emulation thread; a UI that would rather poll sets `BufferOutput` and cal
 
 | Member | Purpose |
 |--------|---------|
-| `Model`, `Name` | `BoardModel.V1` or `V2`; "Hopper 6502 SBC v1" or "Hopper 6502 SBC v2". |
-| `LoadRom(byte[] image, ushort origin)` | Puts an image in the ROM, normally `AssemblyResult.Image` at `AssemblyResult.Origin`. On v2 it must lie within `0xE000`-`0xFFFF`. |
+| `Model`, `Name` | `BoardModel.V2` or `V3`; "Hopper 6502 SBC v2" or "Hopper 6502 SBC v3". |
+| `LoadRom(byte[] image, ushort origin)` | Puts an image in the ROM, normally `AssemblyResult.Image` at `AssemblyResult.Origin`. On v2 it must lie within `0xE000`-`0xFFFF`; v3 below. |
 | `Reset()` | The reset button: CPU and devices reset; RAM, ROM and the disk kept. |
 | `PowerCycle()` | Clears RAM and pending input, then resets. ROM and the disk kept. |
 | `PressNmi()` | The NMI button (the BIOS treats it as `<Ctrl><C>`). |
@@ -125,15 +119,6 @@ on the emulation thread; a UI that would rather poll sets `BufferOutput` and cal
 | `Transmitted` | Event: each byte the firmware sends to the terminal. |
 | `BufferOutput`, `TakeOutput()` | Opt-in queue of transmitted bytes, drained by `TakeOutput`. |
 | `Serial`, `Via`, `I2c` | The devices (`Serial.PendingCount`, `Serial.InputPaused`, `Via.A.Pins` for the LED on PA0). |
-
-## HopperSbc (v1)
-
-| Member | Purpose |
-|--------|---------|
-| `HopperSbc(int ramKilobytes = 32, long clockHz = 8_000_000)` | 32, 48 or 56 KB of RAM; ROM is everything above (`RomStart`). A 16K ROM at 0xC000 fits with 32 or 48 (not 56, whose ROM starts at 0xE000), as on the real board (Docs/Hardware.md); the IDE picks 48 for it. |
-| `RamSize` | Bytes of RAM. |
-| `LoadEeprom(string)`, `SaveEeprom(string)` | EEPROM contents to and from a 64 KB file (keeps files between sessions). |
-| `Acia`, `Eeprom` | The ACIA (`PendingCount`, `StoppedByXoff`) and the EEPROM (`Data`). |
 
 ## HopperSbcV2 (v2)
 
@@ -181,25 +166,24 @@ including inside a stepped-over subroutine or an interrupt handler.
 ## Typical use
 
 ```csharp
-AssemblyResult bios = Assembler.Assemble(@"Kernel\BIOS.asm");
-var board = new HopperSbc(48);
+AssemblyResult bios = Assembler.Assemble(@"BIOS\BIOS.asm");   // v2 symbols by default
+var board = new HopperSbcV2();
 board.LoadRom(bios.Image, (ushort)bios.Origin);
-board.LoadEeprom(eepromPath);               // if one was saved last time
+board.LoadCard(cardPath);                   // if one was saved last time
 board.Transmitted += b => terminal.Write(b);
 board.Reset();
 
 // emulation thread: run in slices, about 10 ms of emulated time each
 while (running)
 {
-    RunResult result = board.RunCycles(80_000);
+    RunResult result = board.RunCycles(140_000);
     if (result != RunResult.Completed) { ShowStopped(result, board.Cpu.PC); break; }
     PaceToWallClock(board.ElapsedTime);
 }
-board.SaveEeprom(eepromPath);
+board.SaveCard(cardPath);
 ```
 
-On v2 the ROM is the BIOS built with the v2 symbols (`HopperSbcDefinesFor(2, clockHz)`) and the disk
-is the card (`LoadCard`, `SaveCard`); ROM programs can also set up the UART and the card themselves
+ROM programs can also set up the UART and the card themselves
 (`tests/TestData/BoardV2/CfTest.asm` is an example, run by `BoardV2Tests` in the integration tests).
 
 To upload an applet, type `HEX NAME` and then `Receive(applet.ToIntelHex())`. The BIOS reads one
@@ -207,11 +191,6 @@ character after the end record, so the rest of its CR/LF arrives at the prompt a
 
 ## Open issues
 
-- The original BIOS (`tests/TestData/Kernel`) waits `Time.Delay(5)` after each EEPROM page write,
-  with no ACK polling: 4-5 ms, as the count starts part-way through a 1 ms tick, while the
-  24AA512's write cycle may take up to 5 ms. With `WriteCycleCycles` above about 34000 (4.25 ms at
-  8 MHz) its large uploads lose pages, so the integration tests use 32000 (4 ms). The new BIOS
-  polls the chip for its ACK and is not affected.
 - v2: the CF card answers at once unless `BusyCyclesPerSector` is set; real card access times are
-  not known until a card is measured on the breadboard. The v2 wait-state counts come from GAL 2's
-  design (NextBoard.md) and are unproven on hardware.
+  not known until a card is measured on the board. The v2 wait-state counts come from GAL 2's
+  design (NextBoard.md) and are not yet measured on the board.

@@ -15,7 +15,7 @@ Ken is the V6-style Unix in the TTLSim repository. His manual pages are in
 
 | Topic | Decision |
 |-------|----------|
-| Boards | v2 only. v1 is removed from the BIOS. v3 is for later |
+| Boards | v2 only. v3 is for later |
 | Old disks | Not kept. A new format, `FORMAT` once |
 | Layout | One flat directory table with 1024 entries. Each entry names its folder |
 | Names | Lower case and case-sensitive, as Ken's: `ls` and `LS` are different files |
@@ -153,12 +153,12 @@ floats out of the ROM the v2 BIOS is 7,496 bytes, **690 bytes free**, with `DIR`
 
 | Area | Work |
 |------|------|
-| BIOS | HF4, paths, the calls above, the shell. Remove the v1 (EEPROM) half and `EEPROM.asm` |
-| `Interface/` | The new call IDs, `FileDir` → `FileEntry`, flag bits. v1-only notes go |
+| BIOS | HF4, paths, the calls above, the shell |
+| `Interface/` | The new call IDs, `FileDir` → `FileEntry`, flag bits |
 | Applets | `cc`, `vasm`, `edit` and `vm` take paths and lower case, and write no `.COM` / `.BIN` (they set the flags). `Applets/System/File.asm` follows the calls. New: `ls`, `pwd`, `mkdir`, `rmdir`, `rm`, `mv`, `cp`, `cat`, `df` |
-| Tests | The v1 BIOS tests move to the v2 board. `Integration.Tests` keeps the original BIOS on the emulated v1 board (frozen, unchanged) |
-| IDE | Default board v2. A Tools command to send every `/bin` applet by `hex`. The emulator can start with a card that already has `/bin` |
-| Docs | `BIOS.md`, `FileSystem.md`, `Shell.md`, `API.md`, `MemoryMap.md` lose v1 and describe HF4 |
+| Tests | The v2 BIOS tests (`Hopper6502.Bios.Tests`) move to HF4, paths and the new commands |
+| IDE | A Tools command to send every `/bin` applet by `hex`. The emulator can start with a card that already has `/bin` |
+| Docs | `BIOS.md`, `FileSystem.md`, `Shell.md`, `API.md`, `MemoryMap.md` describe HF4 |
 | Benchmarks | Measured again on v2: one extra folder search when a program is not in the current folder |
 
 v3 shares `Shell.asm` and `File.asm`. Until v3 work starts it keeps today's shell and HF3 under `HOPPER_V3`, and its tests stay green.

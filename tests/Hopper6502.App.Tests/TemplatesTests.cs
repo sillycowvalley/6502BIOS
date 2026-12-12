@@ -56,32 +56,15 @@ public class TemplatesTests
         }
     }
 
-    [Theory]
-    [InlineData("old")]
-    [InlineData("new")]
-    public void TheAppletRunsOnTheBios(string bios)
+    [Fact]
+    public void TheAppletRunsOnTheBios()
     {
         string folder = TestPaths.TempFolder();
         var (path, _) = Templates.CreateApplet(folder, "Greeter", Applets);
         var result = BuildService.Build(path, Read);
-        using var board = new Board(bios: bios);
+        using var board = new Board();
         board.Uploader = new AppletUploader("GREETER", result.ToIntelHex(), formatFirst: true);
         board.RunUntil(() => board.Output.ToString().Contains("Hello from Greeter!"));
-    }
-
-    [Fact]
-    public void TheRomProgramRunsWithoutABios()
-    {
-        string path = Templates.CreateRomProgram(TestPaths.TempFolder(), "HelloRom");
-        var result = BuildService.Build(path, Read);
-        Assert.True(result.Success, string.Join("\n", result.Messages));
-        Assert.False(result.IsApplet);
-        Assert.Equal(0xE000, result.Origin);
-        using var session = new EmulatorSession(BoardConfig.RamFor(result.Origin));
-        session.LoadRom(result.Image, result.Origin);
-        session.Reset();
-        Assert.Equal(StopReason.Halted, session.RunForCycles(1_000_000));
-        Assert.Equal("Hello from HelloRom!\n", Encoding.ASCII.GetString(session.TakeOutput().ToArray()));
     }
 
     [Fact]

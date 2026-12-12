@@ -35,7 +35,6 @@ public class HopperSbcV3Tests
         Assert.Equal(0xE000, sbc.RomStart);
         Assert.Equal(6_000_000, sbc.ClockHz);
         Assert.Equal(new WaitCounts(5, 2, 2, 2), sbc.Counts);
-        Assert.Equal("Hopper 6502 SBC v1", new HopperSbc().Name);
     }
 
     [Fact]
