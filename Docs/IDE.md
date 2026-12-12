@@ -119,16 +119,16 @@ middle-click closes it.
 - **ROM program**: the program is a ROM, such as the BIOS itself. Its image is put in ROM, the
   board is reset and it runs from the reset vector.
 - **BIOS applet**: the program is an applet (`#define HOPPER_BIOS_APPLET`). The IDE boots the
-  BIOS, types `HEX NAME` at its prompt, sends the applet's Intel HEX, then types the name to run
+  BIOS, types `hex name` at its prompt, sends the applet's Intel HEX, then types the name to run
   it, as you would at a real terminal. An unformatted card (v2) or flash (v3) is
-  formatted first. You see it all in the Console. The applet stays on the emulated disk, so after
-  it ends you can run it again by name.
-  Its name on the board is the program's name, upper case, letters and digits, at most 9 of them
-  (`NAME.COM` must fit the BIOS's 13-character file names); Messages says so when a longer name
-  is shortened.
+  formatted first. You see it all in the Console. The applet stays on the emulated disk, in the
+  current folder, so after it ends you can run it again by name.
+  Its name on the board is the program's name in lower case, letters and digits, at most 15 of
+  them (`NRLBenchmark` becomes `nrlbenchmark`); Messages says so when a longer name is shortened.
+  On v3 it is upper case and at most 9, as `NAME.COM` (13 characters), with `HEX NAME`.
 
 **Applet Arguments…** sets what is typed after the applet's name when the IDE runs it, kept for
-each program: `HELLO` makes the IDE type `VM HELLO`, `HELLO.C` makes it type `CC HELLO.C`.
+each program: `hello` makes the IDE type `vm hello`, `hello.c` makes it type `cc hello.c`.
 
 Applets run on the repository's BIOS for the board unless **Tools → BIOS for Applets…** chooses
 another: a BIOS `.asm` (assembled by the IDE, so you can debug into the BIOS too) or a `.hex`.
@@ -189,22 +189,23 @@ the cycle counts are exact.
 
 **Tools → Copy File to Board…** saves a file from the PC on the emulated card (v2) or flash (v3), so applets have
 input: a C source for CC, a source for VASM, a program for VM. Start the board first and let the
-BIOS reach its `>` prompt; the IDE checks, and while a program is running or a command is half
-typed it says so and copies nothing. The IDE then uploads the small `RECEIVE` applet
-(`Applets/Tools/receive.asm`), types `RECEIVE NAME` and sends the file, all of which you see in the
-Console. The name on the board is the file's own, upper case, letters and digits, with one `.` and
-at most 13 characters (`hello.c` becomes `HELLO.C`). `DIR` at the
+BIOS reach its prompt (`/ $ `); the IDE checks, and while a program is running or a command is
+half typed it says so and copies nothing. The IDE then uploads the small `receive` applet
+(`Applets/Tools/receive.asm`), types `receive name` and sends the file, all of which you see in the
+Console. Both go in the current folder. The name on the board is the file's own: letters, digits,
+`.` and `-`, case kept, at most 15 characters (`my_notes.txt` becomes `mynotes.txt`; a longer name
+keeps its extension). On v3 it is upper case with at most 13 characters (`HELLO.C`). `ls` at the
 prompt lists it.
 
 A program's **`.hex` file** (Intel HEX, as Build writes it) is installed instead: the IDE types
-`HEX NAME` and sends it, so the board gets the program `NAME.COM` (`CC.hex` becomes `CC.COM`). The
-program is installed, not run.
+`hex name` and sends it, so the board gets the program `name` (`CC.hex` becomes `cc`; v3:
+`CC.COM`). The program is installed, not run.
 
-**Tools → Board Files…** lists the files on the card (v2) or flash (v3) without typing `DIR`: the running board's,
+**Tools → Board Files…** lists the files on the card (v2) or flash (v3) without typing `ls`: the running board's,
 or the image file's when the board is stopped, refreshed every second. **Copy to Board…** does the
 same as Copy File to Board; **Save to PC…** saves the selected file on this PC (to look at what
 CC, VASM or Capture wrote, say). It reads the BIOS's file system (signature `HF4` on the v2 card, listing files in folders by their
-path, `BIN/LS.COM`; `HF3` in the v3 flash).
+path, `bin/ls`; `HF3` in the v3 flash).
 
 ### Using the applets
 
@@ -212,9 +213,9 @@ With Copy File to Board, the applet toolchains run on the emulated board as on t
 
 | To | Copy to the board | Then type at the prompt |
 |----|-------------------|-------------------------|
-| Compile and run C | `Applets\C\Samples\hello.c` (becomes `HELLO.C`) | `CC HELLO`, then `HELLO` |
-| Assemble and run a VM program | `Applets\VM\Samples\Hello.vma` | `VASM HELLO`, then `VM HELLO` (or just `HELLO`) |
-| Edit a file | any text file | `EDIT NAME.TXT` (Ctrl+K D saves and exits) |
+| Compile and run C | `Applets\C\Samples\hello.c` | `cc hello`, then `hello` |
+| Assemble and run a VM program | `Applets\VM\Samples\Hello.vma` (stays `Hello.vma`) | `vasm Hello`, then `vm Hello` (or just `Hello`) |
+| Edit a file | any text file | `edit notes.txt` (Ctrl+K D saves and exits) |
 
 CC, VASM and VM must be on the board first: open `Applets\C\CC.asm` (or `vasm.asm`, `VM.asm`) and
 press Ctrl+F5 once; the IDE uploads it, and it stays on the card or flash. Each sample and tool in
@@ -247,14 +248,14 @@ run and step commands are off (Board, Clock and Run Mode stay: they set what F7 
 and the port closes and the emulator's console comes back.
 
 1. Plug the board in, pick its **COM port** (Refresh lists them again) and press **Connect**.
-2. Type in the console as in Tera Term. Press Enter for the `>` prompt.
+2. Type in the console as in Tera Term. Press Enter for the prompt (`/ $ `; v3: `>`).
 3. With the board at its prompt:
    - **Send File to SBC…** picks a file on this PC and a name for the board, types `RX NAME` and sends
      the file by XMODEM (v3).
    - **Receive File from SBC…** asks for the board's file and where to save it, types `TX NAME` and
      receives it by XMODEM (v3).
-   - **Send Program to SBC…** picks a program's `.hex`, types `HEX NAME` and sends it: the board gets
-     `NAME.COM`.
+   - **Send Program to SBC…** picks a program's `.hex`, types `hex name` and sends it: the board gets
+     the program `name`.
    - **Flash SBC BIOS…** picks a BIOS `.hex` built for the v3 board, types `FLASH` and sends it; press
      the board's reset button when it says `FLASHED: PRESS RESET`.
 
@@ -307,8 +308,8 @@ the BIOS holds RTS off. The right-click menu has Copy, Paste and Clear.
 ## Quick Reference
 
 **Help → Quick Reference** (F1) shows the Hopper Assembly language (`Docs\Assembler.md`), the
-BIOS system calls (`Docs\API.md`) and the console's shell commands (`Docs\Shell.md`: `DIR`, `DEL`,
-`HEX`, `MEM`, `FORMAT`, `CLS`, `EXIT` and running programs) in a window: contents on the left, the
+BIOS system calls (`Docs\API.md`) and the console's shell (`Docs\Shell.md`: `cd`, `hex`, `mem`,
+`format`, `clear`, `exit`, the programs in `/bin` and running programs) in a window: contents on the left, the
 pages on the right, and a Find box. F1 in the editor opens it at the word under the cursor: a
 system call (`PrintString`, or the applet's `Print.String`), a keyword (`switch`, `loop`), or a
 mnemonic (the Instructions section).

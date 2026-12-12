@@ -270,7 +270,7 @@ public sealed class RealBoardPanel : UserControl
             status.Text = $"Could not read {path}: {ex.Message}";
             return;
         }
-        string? name = await InputDialog.Ask(Owner, "Send File to SBC", "The name on the board (1-13 of A-Z, 0-9 and .):", AppletUploader.BoardFileName(path));
+        string? name = await InputDialog.Ask(Owner, "Send File to SBC", "The name on the board (1-15 of a-z, A-Z, 0-9, '.' and '-'):", AppletUploader.BoardFileName(path));
         if (string.IsNullOrWhiteSpace(name)) return;
         Start(SerialTransfer.Send(name.Trim(), data));
     }
@@ -280,7 +280,7 @@ public sealed class RealBoardPanel : UserControl
         if (link == null || !AtPrompt()) return;
         string? name = await InputDialog.Ask(Owner, "Receive File from SBC", "The file on the board:");
         if (string.IsNullOrWhiteSpace(name)) return;
-        var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions { Title = $"Save {name.Trim().ToUpperInvariant()} on this PC", SuggestedFileName = name.Trim().ToUpperInvariant() });
+        var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions { Title = $"Save {name.Trim()} on this PC", SuggestedFileName = name.Trim() });
         string? path = file?.TryGetLocalPath();
         if (path == null) return;
         saveTo = path;
@@ -290,12 +290,12 @@ public sealed class RealBoardPanel : UserControl
     private async Task SendProgram()
     {
         if (link == null || !AtPrompt()) return;
-        string? path = await PickHex("Send a program to the board (its .hex: HEX installs it as NAME.COM)");
+        string? path = await PickHex("Send a program to the board (its .hex: hex installs it)");
         if (path == null) return;
         string name = AppletUploader.FileNameFor(Path.GetFileNameWithoutExtension(path));
-        hexSend = new HexSend($"HEX {name}\r", File.ReadAllText(path));
+        hexSend = new HexSend(BiosShell.Unix.Hex(name) + "\r", File.ReadAllText(path));
         Write(hexSend.Start());
-        status.Text = $"Typed HEX {name}; the HEX follows when the board asks for it.";
+        status.Text = $"Typed hex {name}; the HEX follows when the board asks for it.";
         terminal.Focus();
     }
 

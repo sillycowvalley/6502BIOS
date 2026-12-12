@@ -56,7 +56,7 @@ calls keep.
 | `0x03` | MemMaximum | `0x16` | PrintSpaces | `0x29` | (FloatAdd) |
 | `0x04` | FileExists | `0x17` | TimeDelay | `0x2A` | (FloatSub) |
 | `0x05` | FileDelete | `0x18` | TimeMillis | `0x2B` | (FloatMul) |
-| `0x06` | FileDir | `0x19` | TimeSeconds | `0x2C` | (FloatDiv) |
+| `0x06` | (FileDir) | `0x19` | TimeSeconds | `0x2C` | (FloatDiv) |
 | `0x07` | FileStartSave | `0x1A` | LongAdd | `0x2D` | (FloatToLong) |
 | `0x08` | FileAppendStream | `0x1B` | LongSub | `0x2E` | (FloatLT) |
 | `0x09` | FileEndSave | `0x1C` | LongMul | `0x2F` | (FloatEQ) |
@@ -76,13 +76,15 @@ calls keep.
 | | | | | `0x3D` | DirName |
 | | | | | `0x3E` | FileRename |
 | | | | | `0x3F` | FileEntry |
+| | | | | `0x40` | DiskFree |
 
 Any other ID returns C clear with `ErrorID.InvalidSystemCall`, and so do the IDs in brackets:
 
 - The float IDs `0x29`-`0x2F` are kept free: the code is in `Applets/System/Float.asm`, which an
   applet that wants floats uses (it carries the code, about 1.2K). See [Floating point](#floating-point).
+- FileDir (`0x06`) is gone: `ls` (in `/bin`) lists a folder with FileEntry.
 - FlashErase and FlashWrite exist only in the v3 board's BIOS (`BIOS/V3/`).
-- The v3 BIOS has no folder calls (`0x3C`-`0x3F`) and still has the float calls.
+- The v3 BIOS has no folder calls (`0x3C`-`0x40`), and still has FileDir and the float calls.
 
 ---
 
@@ -129,10 +131,10 @@ can be open for saving or loading at a time.
 - `/` separates folders. A path that starts with `/` starts at the root; any other starts at the
   current folder (the root after reset; `DirChange` changes it).
 - `.` is a folder itself and `..` its parent (the root's parent is the root).
-- Each part is 1-15 characters, `A`-`Z`, `0`-`9` and `.`; lower case is accepted and converted, so
-  names are case-insensitive.
+- Each part is 1-15 characters: `a`-`z`, `A`-`Z`, `0`-`9`, `.` and `-`. Names are
+  case-sensitive (`Notes` and `notes` are two files), as on Unix.
 - A folder is a directory entry with the folder flag and no data. Make one with FileStartSave
-  then FileEndSave with A = `0x40`. FORMAT makes `/BIN`.
+  then FileEndSave with A = `0x40`. `format` makes `/bin`.
 - A part that is too long gives `FilenameTooLong`, a bad character `IllegalFilename`, an empty last
   part (`"DOCS/"`) `FilenameExpected`, and a folder on the way that is missing (or is a file)
   `FileNotFound`.
@@ -141,6 +143,8 @@ can be open for saving or loading at a time.
 |------|-------|---------|
 | `DirWalkAction.FindFile` | `2` | FileExists / FileStartLoad / FileLoad / FileSize: any file |
 | `DirWalkAction.FindExecutable` | `3` | The same calls: executable files only |
+| `DirWalkAction.FindVM` | `4` | The same calls: VM programs only |
+| `DirWalkAction.FindFolder` | `5` | The same calls: folders only |
 
 Stream buffers (from `File.asm`):
 
@@ -154,19 +158,19 @@ Stream buffers (from `File.asm`):
 |----|------|----|-----|
 | `0x04` | **FileExists** | `STR` = path, A = DirWalkAction | C = found (`FindFile` finds folders too) |
 | `0x05` | **FileDelete** | `STR` = path | C = success. A folder must be empty and not the current folder (`DirectoryNotEmpty`) |
-| `0x06` | **FileDir** | - | Prints the current folder (a folder's name ends in `/`) and the free space to serial; C = success |
 | `0x07` | **FileStartSave** | `STR` = path | C = success. Replaces an existing file of the same name; a folder of that name gives `IsADirectory` |
 | `0x08` | **FileAppendStream** | `SectorSource` = data, `TransferLength` = bytes | C = success, clear when the disk is full |
 | `0x09` | **FileEndSave** | A = flags: `0x80` executable, `0x20` VM program, `0x40` a folder (save no data), `0x00` data | C = success |
 | `0x0A` | **FileStartLoad** | `STR` = path, A = DirWalkAction | C = success |
 | `0x0B` | **FileNextStream** | - | C = data available; up to 256 bytes in `FileDataBuffer`, count in `TransferLength` |
-| `0x0C` | **FileFormat** | - | Erases every file, makes `/BIN`, the root becomes the current folder. C = success. `STR` changed |
+| `0x0C` | **FileFormat** | - | Erases every file, makes `/bin`, the root becomes the current folder. C = success. `STR` changed |
 | `0x38` | **FileLoad** | `STR` = path, `IDX` = where to load, `ACC` = the most bytes that may be loaded, A = DirWalkAction | C = success, `ACC` = bytes loaded |
 | `0x39` | **FileSize** | `STR` = path, A = DirWalkAction | C = success, `TOP` = length (32-bit) |
 | `0x3C` | **DirChange** | `STR` = path of a folder | C = success: it is the current folder |
-| `0x3D` | **DirName** | `IDX` = buffer, A = its size (at least 2) | C = success: the current folder's path (`/` for the root, else `/BIN/SUB`), null-terminated. If it does not fit: C clear, `FilenameTooLong`, the buffer holds `?`. Uses `HexBuffer` |
+| `0x3D` | **DirName** | `IDX` = buffer, A = its size (at least 2) | C = success: the current folder's path (`/` for the root, else `/bin/sub`), null-terminated. If it does not fit: C clear, `FilenameTooLong`, the buffer holds `?`. Uses `HexBuffer` |
 | `0x3E` | **FileRename** | `STR` = path of a file, `IDX` = its new path | C = success: renamed, or moved to another folder. The new path taken: `FileExists`; a folder: `IsADirectory` (folders are not renamed or moved, as in Ken's `mv`). `STR` changed |
 | `0x3F` | **FileEntry** | `STR` = path of a folder (`""` = the current one), `ACC` = entry number to start at | C = found: `ACC` = its entry number (pass `ACC + 1` for the next), `STR` = its name, `TOP` = its length, A = its flags. C clear when there are no more (`LastError` not set) or on an error |
+| `0x40` | **DiskFree** | - | C = success, `TOP` = free bytes on the disk (32-bit) |
 | `0x3A` | **FlashErase** (v3) | `TOP` = a flash address (19 bits, `0x00000`-`0x7FFFF`) in the 4K sector | C = success (the sector reads `0xFF`) |
 | `0x3B` | **FlashWrite** (v3) | `TOP` = flash address, `IDX` = source (anywhere: read through the caller's window), `ACC` = bytes | C = success (every byte read back), `TOP` past the last byte |
 
@@ -198,7 +202,7 @@ progress and does not touch `FileDataBuffer`. FileSize keeps a load or save in p
 
 **Behaviour**
 - A file holds at most 16 MB - 1 (24-bit length). FileAppendStream fails with `EEPROMFull`
-  (`DISK FULL`) when a byte would pass that, or when no sector is free. After any failure the save
+  (`disk full`) when a byte would pass that, or when no sector is free. After any failure the save
   is abandoned: FileEndSave returns C clear and the files are as they were before
   FileStartSave (the sectors the save took are freed by the next file call).
 - 0-byte files are fine (FileStartSave then FileEndSave).
@@ -209,12 +213,11 @@ progress and does not touch `FileDataBuffer`. FileSize keeps a load or save in p
   was, so a reader comparing its position with `TransferLength` keeps getting C clear.
 - FileExists returns C clear for a missing file without setting `LastError`; a bad name or
   a disk problem sets `LastError`.
-- FileDir changes `STR`.
-- FileExists, FileDir, FileEntry and DirName may be called during a save; FileStartLoad,
+- FileExists, FileEntry, DirName and DiskFree may be called during a save; FileStartLoad,
   FileStartSave, FileDelete, FileRename and FileFormat abandon it.
 - An applet runs in the folder it was started in, and the folder it changes to stays current
   when it returns.
-- A card that is missing, unformatted or stops answering gives `EEPROMError` (`DISK ERROR`).
+- A card that is missing, unformatted or stops answering gives `EEPROMError` (`disk error`).
 
 ---
 
@@ -231,10 +234,10 @@ There is a single `FILE*` with value `1`; only one file may be open.
 | `0x34` | **FPutC** | `ACC` = byte, `NEXT` = FILE* | `TOP` = byte written, or `-1` |
 | `0x35` | **FWrite** | `IDX` = buffer, `IDY` = element size, `ACC` = element count, `NEXT` = FILE* | `TOP` = **bytes** written, or `-1` |
 
-A filename ending in `.COM` is opened as an executable file.
+The mode `"wx"` writes an executable file (a program), as CC does.
 
 **Behaviour**
-- Names are case-insensitive. The mode string may be `"r"`/`"R"` or `"w"`/`"W"`.
+- Names are case-sensitive. The mode string may be `"r"`/`"R"`, `"w"`/`"W"` or `"wx"`.
 - FOpen while a file is open returns `TOP = 0`. FClose without an open file returns `-1`.
 - FRead and FWrite change `NEXT` and advance `IDX` past the bytes transferred.
 - FGetC keeps returning `-1` once the end of the file is reached.
@@ -368,15 +371,15 @@ not keep Y. IDs `0x29`-`0x2F` answer `InvalidSystemCall` (the v3 BIOS still has 
 ## Command-line arguments
 
 The shell splits the command line on spaces into `LineBuffer` (`0x0700`, 64 bytes),
-replacing each space with a null. Argument 0 is the command name. When a `.BIN` program
-runs through the VM the line reads `VM NAME ...`.
+replacing each space with a null. Argument 0 is the command name. When a VM program
+runs through `vm` the line reads `vm path ...`.
 
 | ID | Call | In | Out |
 |----|------|----|-----|
 | `0x36` | **ArgCount** | - | A = number of arguments including the command. C set |
 | `0x37` | **ArgGet** | A = index (`0` = command) | `STR` = pointer to the argument; C clear if out of range |
 
-Arguments are upper case, alphanumeric and `.` only (the shell drops other characters).
+Arguments are as typed: letters (either case), digits, `.`, `-` and `/` (the shell drops other characters).
 
 ---
 

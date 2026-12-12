@@ -9,10 +9,11 @@ public class EmulatorSessionTests
     {
         using var board = new Board();
         board.BootToPrompt();
-        Assert.Equal("SYSTEM READY", board.Terminal.RowText(0));
-        Assert.StartsWith("MEMORY ", board.Terminal.RowText(1));
-        Assert.Equal("DISK NOT FORMATTED", board.Terminal.RowText(2));
-        Assert.Equal(">", board.Terminal.RowText(3));
+        Assert.Equal("system ready", board.Terminal.RowText(0));
+        Assert.StartsWith("memory ", board.Terminal.RowText(1));
+        Assert.Equal("disk not formatted", board.Terminal.RowText(2));
+        Assert.Equal(" $", board.Terminal.RowText(3));                  // no folder: the disk is not formatted
+        Assert.True(board.Terminal.AtPrompt());
     }
 
     [Fact]
@@ -20,10 +21,10 @@ public class EmulatorSessionTests
     {
         using var board = new Board();
         board.BootToPrompt();
-        board.Session.Send("MEM\r");
-        board.RunUntil(() => board.Terminal.ScreenText().Split('\n').Count(l => l.StartsWith('>')) == 2);
-        Assert.Equal("> MEM", board.Terminal.RowText(3));
-        Assert.StartsWith("MEMORY ", board.Terminal.RowText(4));
+        board.Session.Send("mem\r");
+        board.RunUntil(() => board.Terminal.ScreenText().Split('\n').Count(l => l.StartsWith(" $")) == 2);
+        Assert.Equal(" $ mem", board.Terminal.RowText(3));
+        Assert.StartsWith("memory ", board.Terminal.RowText(4));
     }
 
     [Fact]
@@ -34,18 +35,19 @@ public class EmulatorSessionTests
         board.RunUntil(() => board.Terminal.ScreenText().Contains("Hello from the IDE!"));
         Assert.Equal(UploadStage.Running, board.Uploader!.Stage);
         Assert.True(board.Uploader.FormatFirst);
-        Assert.Contains("HEX IDEHELLO", board.Output.ToString());
+        Assert.Contains("hex idehello", board.Output.ToString());
 
-        // the card keeps the file: save it, boot a new board with it, and list it
+        // the card keeps the file: save it, boot a new board with it, and run it again
         string image = Path.Combine(TestPaths.TempFolder(), "CF.img");
         board.Session.SaveCard(image);
         using var again = new Board();
         again.Session.LoadCard(image);
         again.Session.Reset();
         again.BootToPrompt();
-        again.Session.Send("DIR\r");
-        again.RunUntil(() => again.Terminal.ScreenText().Contains("BYTES FREE\n"));
-        Assert.Contains("IDEHELLO.COM", again.Terminal.ScreenText());
+        Assert.Equal("/ $", again.Terminal.RowText(3));
+        again.Session.Send("idehello\r");
+        again.RunUntil(() => again.Terminal.ScreenText().Contains("Hello from the IDE!"));
+        Assert.Contains(new BoardFileSystem(again.Session.CardSnapshot(400)).Files, f => f.Name == "idehello" && f.IsExecutable);
     }
 
     [Fact]
@@ -66,7 +68,7 @@ public class EmulatorSessionTests
         long cycles = board.Session.Snapshot().Cycles - before;
         Assert.InRange(cycles, 50_000, (long)(seconds * 14_000_000 * 1.1) + 100_000); // throttled to 14 MHz
         board.Pump();
-        Assert.Equal("SYSTEM READY", board.Terminal.RowText(0));
+        Assert.Equal("system ready", board.Terminal.RowText(0));
     }
 
     [Fact]

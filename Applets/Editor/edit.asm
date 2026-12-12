@@ -895,8 +895,7 @@ program Edit
         LDY #0
         loop
         {
-            LDA [STR], Y
-            Char.ToUpper();
+            LDA [STR], Y                // names are case-sensitive
             STA [currentFilename], Y
             if (Z) { break; }
             INY

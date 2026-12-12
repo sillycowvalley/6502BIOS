@@ -55,7 +55,7 @@ program VM
     const string msgOutOfMemory  = "Out of memory";
     const string msgBadBinary    = "Bad Binary";
     
-    getFilename() // appends .BIN if missing
+    getFilename() // the program's path, as typed (the shell gives "vm path ...")
     {
         // must be 256 bytes
         LDA #(256-2)
@@ -70,37 +70,14 @@ program VM
         LDA #1
         Args.GetArg();  // ZP.STR points to filename
         
-        // Scan for dot in filename
         LDY #0
         loop
         {
             LDA [ZP.STR], Y
             STA [binName], Y
-            if (Z) { break; }    // End of string - no dot found
-            CMP #'.'
-            if (Z)
-            {
-                return; // Found dot - extension exists, done
-            }   
+            if (Z) { break; }
             INY
         }
-        
-        // No dot found, Y points to null terminator
-        // Append ".BIN" 
-        LDA #'.'
-        STA [binName], Y
-        INY
-        LDA #'B'
-        STA [binName], Y
-        INY
-        LDA #'I'
-        STA [binName], Y
-        INY
-        LDA #'N'
-        STA [binName], Y
-        INY
-        LDA #0               // New null terminator
-        STA [binName], Y
         
         LDA binNameL
         STA ZP.STRL
@@ -249,7 +226,7 @@ program VM
             Print.String();
             return;
         }
-        // "<source>.BIN" -> STR
+        // "<program>" -> STR
         getFilename();
         
         // open source

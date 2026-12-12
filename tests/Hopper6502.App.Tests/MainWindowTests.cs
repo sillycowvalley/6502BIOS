@@ -165,18 +165,18 @@ public class MainWindowTests
         Pump(window, () => window.Messages.Any(m => m.Text.StartsWith("Copied hello.c", StringComparison.Ordinal)), 60000);
         var files = window.OpenBoardFiles();
         Dispatcher.UIThread.RunJobs();
-        Assert.Contains(files.Lines, l => l.StartsWith("HELLO.C", StringComparison.Ordinal) && l.Contains("27 bytes"));
-        Assert.Contains(files.Lines, l => l.StartsWith("IDEHELLO.COM", StringComparison.Ordinal) && l.EndsWith("program", StringComparison.Ordinal));
+        Assert.Contains(files.Lines, l => l.StartsWith("hello.c", StringComparison.Ordinal) && l.Contains("27 bytes"));
+        Assert.Contains(files.Lines, l => l.StartsWith("idehello", StringComparison.Ordinal) && l.EndsWith("program", StringComparison.Ordinal));
         Assert.Contains("bytes free", files.Summary);
-        Assert.Equal(File.ReadAllBytes(source), files.ReadFile("HELLO.C"));
+        Assert.Equal(File.ReadAllBytes(source), files.ReadFile("hello.c"));
         files.Close();
 
         // stopped, Board Files reads the card image file
         window.StopSession();
         files = window.OpenBoardFiles();
         Dispatcher.UIThread.RunJobs();
-        Assert.Contains(files.Lines, l => l.StartsWith("HELLO.C", StringComparison.Ordinal));
-        Assert.Equal(File.ReadAllBytes(source), files.ReadFile("HELLO.C"));
+        Assert.Contains(files.Lines, l => l.StartsWith("hello.c", StringComparison.Ordinal));
+        Assert.Equal(File.ReadAllBytes(source), files.ReadFile("hello.c"));
         files.Close();
 
         // a ROM program must sit in the 8K ROM at 0xE000
@@ -266,33 +266,33 @@ public class MainWindowTests
         var window = Open(RunMode.RomProgram, TestPaths.Bios);
         Assert.True(window.Start(debugging: false));
         Assert.Equal(MainWindow.DebugMode.RunningFree, window.Mode);
-        Pump(window, () => window.Console.ScreenText().EndsWith(">", StringComparison.Ordinal));
-        Assert.Equal("SYSTEM READY", window.Console.RowText(0));
+        Pump(window, () => window.Console.ScreenText().EndsWith("$", StringComparison.Ordinal));
+        Assert.Equal("system ready", window.Console.RowText(0));
         Assert.Equal("64K RAM, ROM 0xE000-0xFFFF, CF card", window.BoardDescription);
         int free = int.Parse(System.Text.RegularExpressions.Regex.Match(window.Console.RowText(1), @"\d+").Value);
         Assert.True(free > 40000, window.Console.RowText(1));
 
         // type at the console
-        window.Session!.Send("MEM\r");
-        Pump(window, () => window.Console.ScreenText().Split('\n').Count(l => l.StartsWith('>')) == 2);
+        window.Session!.Send("mem\r");
+        Pump(window, () => window.Console.ScreenText().Split('\n').Count(l => l.Contains(" $")) == 2);
         Screenshot(window, "bios-rom");
 
         // Tools -> Copy File to Board, at the BIOS prompt (and refused with a command half typed)
         string source = Path.Combine(TestPaths.TempFolder(), "hello.c");
         File.WriteAllText(source, "void main() { putc('A'); }\n");
-        window.Session!.Send("DI");
-        Pump(window, () => window.Console.ScreenText().EndsWith("> DI", StringComparison.Ordinal));
+        window.Session!.Send("me");
+        Pump(window, () => window.Console.ScreenText().EndsWith("$ me", StringComparison.Ordinal));
         Assert.False(window.CopyFileToBoard(source));
-        Assert.Contains(window.Messages, m => m.Text.StartsWith("The board is not at the BIOS's > prompt", StringComparison.Ordinal));
+        Assert.Contains(window.Messages, m => m.Text.StartsWith("The board is not at the BIOS prompt", StringComparison.Ordinal));
         window.Session!.Send("\b\b");
         Pump(window, () => window.Console.AtPrompt());
         Assert.True(window.CopyFileToBoard(source));
         Pump(window, () => window.Messages.Any(m => m.Text.StartsWith("Copied hello.c", StringComparison.Ordinal)), 60000);
-        window.Session!.Send("DIR\r");
-        Pump(window, () => window.Console.ScreenText().Contains("HELLO.C") && window.Console.AtPrompt());
+        Pump(window, () => window.Console.AtPrompt());
+        Assert.Contains(new BoardFileSystem(window.Session!.CardSnapshot()).Files, f => f.Name == "hello.c");
 
-        // a program's .hex is installed as NAME.COM with the BIOS HEX command, even when its HEX
-        // text is bigger than a file can be (CC.hex is about 65,000 bytes; CC.COM about 23,000)
+        // a program's .hex is installed with the BIOS hex command, even when its HEX text is
+        // bigger than a file can be (CC.hex is about 65,000 bytes; cc about 23,000)
         var cc = Hopper6502.Asm.Assembler.Assemble(Path.Combine(TestPaths.Root, "Applets", "C", "CC.asm"));
         Assert.True(cc.Success);
         string ccHex = Path.Combine(TestPaths.TempFolder(), "CC.hex");
@@ -301,9 +301,9 @@ public class MainWindowTests
         Assert.True(window.CopyFileToBoard(ccHex));
         Pump(window, () => window.Messages.Any(m => m.Text.StartsWith("Copied CC.hex", StringComparison.Ordinal)
             || m.Text.Contains("failed", StringComparison.Ordinal)), 120000);
-        Assert.Contains(window.Messages, m => m.Text.StartsWith("Copied CC.hex to the board as the program CC.COM", StringComparison.Ordinal));
-        window.Session!.Send("DIR\r");
-        Pump(window, () => window.Console.ScreenText().Contains("CC.COM"));
+        Assert.Contains(window.Messages, m => m.Text.StartsWith("Copied CC.hex to the board as the program cc", StringComparison.Ordinal));
+        Pump(window, () => window.Console.AtPrompt());
+        Assert.Contains(new BoardFileSystem(window.Session!.CardSnapshot()).Files, f => f.Name == "cc" && f.IsExecutable);
         window.StopSession();
         Assert.Equal(MainWindow.DebugMode.Design, window.Mode);
         window.Close();
@@ -322,7 +322,7 @@ public class MainWindowTests
         // the default BIOS is the repository's
         Assert.Equal(TestPaths.Bios, RomImage.FindDefaultBios());
         Assert.Equal("64K RAM, ROM 0xE000-0xFFFF, CF card", window.BoardDescription);
-        Assert.Contains("SYSTEM READY", window.Console.ScreenText());
+        Assert.Contains("system ready", window.Console.ScreenText());
         Screenshot(window, "debugging");
 
         window.StepForTest(StepKind.Over);
@@ -332,7 +332,7 @@ public class MainWindowTests
         Pump(window, () => window.Console.ScreenText().Contains("Hello from the IDE"));
 
         window.ContinueForTest();
-        Pump(window, () => window.Console.ScreenText().TrimEnd().EndsWith(">", StringComparison.Ordinal)
+        Pump(window, () => window.Console.AtPrompt()
             && window.Console.ScreenText().Contains("Hello from the IDE!") && window.Mode == MainWindow.DebugMode.Debugging);
         window.StopSession();
         window.Close();
@@ -605,7 +605,7 @@ public class MainWindowTests
         var clock = Stopwatch.StartNew();
         Pump(window, () => clock.ElapsedMilliseconds > 1500);
         string screen = window.Console.ScreenText();
-        Assert.DoesNotContain("NOT FOUND", screen);
+        Assert.DoesNotContain("not found", screen, StringComparison.OrdinalIgnoreCase);
         Screenshot(window, "edit-applet");
         window.StopSession();
         window.Close();

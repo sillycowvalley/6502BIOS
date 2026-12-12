@@ -56,7 +56,7 @@ public class FloatTests
     {
         var cases = Cases();
         var m = new BiosMachine(boot: false);
-        m.Disk.Write("SYSTEST.COM", Builds.Applet("SysCallTest/SysTest.asm").Image, true);
+        m.Disk.Write("systest", Builds.Applet("SysCallTest/SysTest.asm").Image, true);
         var data = new List<byte>();
         foreach (var (a, b) in cases)
         {
@@ -65,7 +65,7 @@ public class FloatTests
         }
         m.Disk.Write("FLOATS.DAT", data.ToArray(), false);
         m.Boot();
-        string[] lines = m.Command("SYSTEST FLOAT", 4_000_000_000).Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        string[] lines = m.Command("systest FLOAT", 4_000_000_000).Split('\n', StringSplitOptions.RemoveEmptyEntries);
         Assert.Equal(cases.Count, lines.Length);
         for (int i = 0; i < 4; i++) log.WriteLine($"{cases[i].A} {cases[i].B}: {lines[i]}");
         int failures = 0;

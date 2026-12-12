@@ -3,13 +3,14 @@ using Xunit.Abstractions;
 
 namespace Hopper6502.Bios.Tests;
 
-/// <summary>The shell on the v2 board: DIR, DEL, MEM, FORMAT and program loading through FileLoad.</summary>
+/// <summary>
+/// The shell on the v2 board: the prompt, the built-in commands (cd, hex, mem, format, clear,
+/// exit), the line editor, and running programs (from the current folder, then /bin; VM programs
+/// through vm). ls, rm and the rest are programs in /bin (CommandTests).
+/// </summary>
 public class ShellTests
 {
     private const long Free = (65535L - CfDisk.FirstData) * 512;
-
-    /// <summary>The folder FORMAT makes, as DIR lists it.</summary>
-    private const string Bin = "BIN/             0\n";
     private readonly ITestOutputHelper log;
 
     public ShellTests(ITestOutputHelper log) { this.log = log; }
@@ -17,188 +18,198 @@ public class ShellTests
     private string Run(BoardConsole m, string line, long maxCycles = 400_000_000)
     {
         string text = m.Command(line, maxCycles);
-        log.WriteLine($"> {line}\n{text}");
+        log.WriteLine($"$ {line}\n{text}");
         return text;
     }
 
-    [Fact]
-    public void DirOnAnEmptyDiskShowsOnlyTheFreeSpace()
-    {
-        var m = new BiosMachine();
-        Assert.Equal(Bin + $"{Free} BYTES FREE\n", Run(m, "DIR"));
-    }
+    private static byte[] SysTest => Builds.Applet("SysCallTest/SysTest.asm").Image;
 
     [Fact]
-    public void DirListsNameSizeAndExecutableMark()
+    public void ThePromptIsTheCurrentFolderAndADollar()
     {
         var m = new BiosMachine(boot: false);
-        m.Disk.Write("HELLO.COM", new byte[700], true);
-        m.Disk.Write("BIG.TXT", new byte[100_000], false);
-        m.Disk.Write("E.TXT", Array.Empty<byte>(), false);
-        m.Boot();
-        long free = Free - (2 + 196) * 512;
-        Assert.Equal(Bin + "HELLO.COM        700 *\nBIG.TXT          100000\nE.TXT            0\n" + $"{free} BYTES FREE\n", Run(m, "DIR"));
-        m.Disk.Check();
+        Assert.EndsWith("\n/ $ ", m.Boot());
+        m.Mark();
+        m.Type("cd bin\r");
+        Assert.Equal("cd bin\n/bin $ ", m.WaitFor("$ "));
     }
 
     [Fact]
     public void MemShowsHeapAndDiskSpace()
     {
         var m = new BiosMachine();
-        Assert.Equal($"MEMORY 54526 BYTES FREE\nDISK {Free} BYTES FREE\n", Run(m, "MEM"));
-    }
-
-    [Fact]
-    public void DelRemovesAFileAndFreesItsSectors()
-    {
-        var m = new BiosMachine(boot: false);
-        m.Disk.Write("A.TXT", new byte[5000], false);
-        m.Disk.Write("B.TXT", new byte[10], false);
-        m.Boot();
-        Assert.Equal("", Run(m, "DEL A.TXT"));
-        Assert.Equal(new[] { "B.TXT" }, m.Disk.Files().Select(f => f.Name));
-        Assert.Equal(Free - 512, m.Disk.FreeBytes);
-        m.Disk.Check();
-        Assert.Equal("FILE NOT FOUND\n", Run(m, "DEL A.TXT"));
-        Assert.Equal("FILENAME EXPECTED\n", Run(m, "DEL"));
+        Assert.Equal($"memory 54526 bytes free\ndisk {Free} bytes free\n", Run(m, "mem"));
     }
 
     [Fact]
     public void FormatAsksFirstThenErasesEverything()
     {
         var m = new BiosMachine(boot: false);
-        m.Disk.Write("A.TXT", new byte[600], false);
+        m.Disk.Write("a.txt", new byte[600], false);
         m.Boot();
         m.Mark();
-        m.Type("FORMAT\r");
-        m.WaitFor("FORMAT DISK (Y/N)? ");
-        m.Type("N");
-        m.WaitFor("> ");
+        m.Type("format\r");
+        m.WaitFor("format disk (y/n)? ");
+        m.Type("n");
+        m.WaitFor("$ ");
         Assert.Single(m.Disk.Files());
         m.Mark();
-        m.Type("FORMAT\r");
-        m.WaitFor("FORMAT DISK (Y/N)? ");
-        m.Type("Y");
-        m.WaitFor("> ", 400_000_000);
+        m.Type("format\r");
+        m.WaitFor("format disk (y/n)? ");
+        m.Type("y");
+        m.WaitFor("$ ", 400_000_000);
         Assert.Empty(m.Disk.Files());
-        Assert.Equal(new[] { "/BIN" }, m.Disk.Folders().Select(f => f.Path));
+        Assert.Equal(new[] { "/bin" }, m.Disk.Folders().Select(f => f.Path));
         m.Disk.Check();
-        Assert.Equal(Bin + $"{Free} BYTES FREE\n", Run(m, "DIR"));
+        Assert.Equal($"memory 54526 bytes free\ndisk {Free} bytes free\n", Run(m, "mem"));
     }
 
     [Fact]
     public void FormatMakesABlankCardUsable()
     {
         var m = new BiosMachine(format: false, cardSectors: 4096);
-        Assert.Equal("DISK ERROR\n", Run(m, "DIR"));
+        Assert.Equal("memory 54526 bytes free\ndisk not formatted\n", Run(m, "mem"));
         m.Mark();
-        m.Type("FORMAT\r");
-        m.WaitFor("(Y/N)? ");
-        m.Type("Y");
-        m.WaitFor("> ", 400_000_000);
+        m.Type("format\r");
+        m.WaitFor("(y/n)? ");
+        m.Type("Y");                                                      // either case
+        m.WaitFor("$ ", 400_000_000);
         var disk = m.Disk;
         Assert.Equal(4096, disk.Volume);
         disk.Check();
-        Assert.Equal(Bin + $"{(4096 - CfDisk.FirstData) * 512} BYTES FREE\n", Run(m, "DIR"));
+        Assert.Equal($"memory 54526 bytes free\ndisk {(4096 - CfDisk.FirstData) * 512} bytes free\n", Run(m, "mem"));
     }
 
     [Fact]
     public void ProgramsLoadWithFileLoadAndRun()
     {
         var m = new BiosMachine(boot: false);
-        m.Disk.Write("SYSTEST.COM", Builds.Applet("SysCallTest/SysTest.asm").Image, true);
+        m.Disk.Write("systest", SysTest, true);
         m.Boot();
-        Assert.Equal("01 [SYSTEST]0\n", Run(m, "SYSTEST"));
-        Assert.Equal("MEMORY 54526 BYTES FREE\nDISK " + m.Disk.FreeBytes + " BYTES FREE\n", Run(m, "MEM"));
+        Assert.Equal("01 [systest]0\n", Run(m, "systest"));
+        Assert.Equal("memory 54526 bytes free\ndisk " + m.Disk.FreeBytes + " bytes free\n", Run(m, "mem"));
+    }
+
+    [Fact]
+    public void NamesAreCaseSensitive()
+    {
+        var m = new BiosMachine(boot: false);
+        m.Disk.Write("systest", SysTest, true);
+        m.Boot();
+        Assert.Equal("file not found\n", Run(m, "SYSTEST"));
+        Assert.Equal("file not found\n", Run(m, "MEM"));                  // not the built-in mem
+    }
+
+    [Fact]
+    public void AProgramIsFoundInTheCurrentFolderThenInBin()
+    {
+        var m = new BiosMachine(boot: false);
+        m.Disk.Write("bin/systest", SysTest, true);
+        m.Disk.Write("bin/x", SysTest, true);
+        m.Disk.Write("x", new byte[] { 0x60 }, true);                     // RTS: prints nothing
+        m.Disk.MakeFolder("w");
+        m.Boot();
+        Assert.Equal("01 [systest]0\n", Run(m, "systest"));
+        Assert.Equal("", Run(m, "x"));                                    // the current folder's
+        Assert.Equal("", Run(m, "cd w"));
+        Assert.Equal("01 [x]0\n", Run(m, "x"));                           // /bin's
+        Assert.Equal("01 [/bin/x]0\n", Run(m, "/bin/x"));                 // a path runs as written
+        Assert.Equal("file not found\n", Run(m, "bin/x"));                // not in /w/bin
+    }
+
+    [Fact]
+    public void ADataFileIsNotRun()
+    {
+        var m = new BiosMachine(boot: false);
+        m.Disk.Write("notes", new byte[] { 0x60 }, false);
+        m.Boot();
+        Assert.Equal("file not found\n", Run(m, "notes"));
+    }
+
+    [Fact]
+    public void AVmProgramRunsThroughVm()
+    {
+        // VM programs carry the VM flag; the shell runs "vm path args" (vm from the current folder or /bin)
+        var m = new BiosMachine(boot: false);
+        m.Disk.Write("bin/vm", SysTest, true);                            // a stand-in vm that prints its arguments
+        m.Disk.Write("prog", new byte[] { 1, 2, 3 }, 0x20);
+        m.Disk.Write("bin/tool", new byte[] { 1, 2, 3 }, 0x20);
+        m.Boot();
+        Assert.Equal("03 [vm] [prog] [a1]0\n", Run(m, "prog a1"));
+        Assert.Equal("04 [vm] [/bin/tool] [x] [y]0\n", Run(m, "tool x y"));
+        Assert.Equal("02 [vm] [./prog]0\n", Run(m, "./prog"));
     }
 
     [Fact]
     public void AProgramTooBigForRamIsRefused()
     {
         var m = new BiosMachine(boot: false);
-        m.Disk.Write("HUGE.COM", new byte[0xD501], true);              // 0x0B00 + 0xD501 > 0xE000
+        m.Disk.Write("huge", new byte[0xD501], true);                    // 0x0B00 + 0xD501 > 0xE000
         m.Boot();
-        Assert.Equal("OUT OF MEMORY\n", Run(m, "HUGE"));
-        Assert.Contains("MEMORY 54526 BYTES FREE", Run(m, "MEM"));
+        Assert.Equal("out of memory\n", Run(m, "huge"));
+        Assert.Contains("memory 54526 bytes free", Run(m, "mem"));
     }
 
     [Fact]
     public void AnEmptyProgramDoesNothing()
     {
         var m = new BiosMachine(boot: false);
-        m.Disk.Write("NOTHING.COM", Array.Empty<byte>(), true);
+        m.Disk.Write("nothing", Array.Empty<byte>(), true);
         m.Boot();
-        Assert.Equal("", Run(m, "NOTHING"));
-    }
-
-    [Fact]
-    public void UnknownCommandIsFileNotFound()
-    {
-        var m = new BiosMachine();
-        Assert.Equal("FILE NOT FOUND\n", Run(m, "NOPE"));
-        Assert.Equal("FILENAME TOO LONG\n", Run(m, "ABCDEFGHIJKLMNOP"));
-    }
-
-    [Fact]
-    public void ClsAndBackspaceWork()
-    {
-        var m = new BiosMachine();
-        Assert.Equal("\x1b[2J\x1b[H", Run(m, "CLS"));
-        m.Mark();
-        m.Type("DIX\x08R\r");
-        Assert.Contains("BYTES FREE", m.WaitFor("> "));
-    }
-
-    [Fact]
-    public void ExitStopsTheShell()
-    {
-        var m = new BiosMachine();
-        m.Type("EXIT\r");
-        m.Run(2_000_000);
-        Assert.True(m.Sbc.Cpu.Stopped);
+        Assert.Equal("", Run(m, "nothing"));
     }
 
     [Fact]
     public void BadProgramNamesAreReported()
     {
         var m = new BiosMachine();
-        Assert.Equal("FILENAME TOO LONG\n", m.Command("ABCDEFGHIJKLMN"));
-        Assert.Equal("FILENAME TOO LONG\n", m.Command("ABCDEFGHIJKL"));  // ABCDEFGHIJKL.COM is 16 characters (15 is the most)
+        Assert.Equal("file not found\n", Run(m, "nope"));
+        Assert.Equal("filename too long\n", Run(m, "abcdefghijklmnop"));       // 16 characters (15 is the most)
+        Assert.Equal("file not found\n", Run(m, "abcdefghijklmno"));
     }
 
     [Fact]
-    public void DelNeedsAnExistingFile()
+    public void ClearAndBackspaceWork()
     {
-        var m = new BiosMachine(boot: false);
-        long free = m.Disk.FreeBytes;
-        m.Disk.Write("A.TXT", new byte[600], false);
-        m.Boot();
-        Assert.Equal("FILENAME EXPECTED\n", m.Command("DEL"));
-        Assert.Equal("FILE NOT FOUND\n", m.Command("DEL B.TXT"));
-        Assert.Equal("", m.Command("DEL A.TXT"));
-        Assert.Empty(m.Disk.Files());
-        Assert.Equal(free, m.Disk.FreeBytes);
-        m.Disk.Check();
+        var m = new BiosMachine();
+        m.Mark();
+        m.Type("clear\r");
+        Assert.Equal("clear\n\x1b[2J\x1b[H/ $ ", m.WaitFor("$ "));     // the prompt follows on the cleared screen
+        m.Mark();
+        m.Type("mex\x08m\r");
+        Assert.Contains("bytes free", m.WaitFor("$ "));
+    }
+
+    [Fact]
+    public void ExitStopsTheShell()
+    {
+        var m = new BiosMachine();
+        m.Type("exit\r");
+        m.Run(2_000_000);
+        Assert.True(m.Sbc.Cpu.Stopped);
     }
 
     [Fact]
     public void LineEditing()
     {
         var m = new BiosMachine();
-        // leading spaces and other characters are dropped, lower case becomes upper case,
-        // backspace rubs out
+        // leading spaces and characters that cannot be in a path are dropped; case is kept;
+        // '/', '-' and '.' are kept; backspace rubs out
         m.Mark();
-        m.Type("  me!m\bx\bm\r");
-        string echo = m.WaitFor("> ");
-        Assert.StartsWith("MEM\b \bX\b \bM\nMEMORY", echo);
+        m.Type("  ls -a/b.c!\r");
+        Assert.StartsWith("ls -a/b.c\n", m.WaitFor("$ "));
+        m.Mark();
+        m.Type("me!m\bx\bm\r");
+        string echo = m.WaitFor("$ ");
+        Assert.StartsWith("mem\b \bx\b \bm\nmemory", echo);
     }
 
     [Fact]
     public void BackspaceClearsTheLineBuffer()
     {
         var m = new BiosMachine();
-        // "DIR XYZ" rubbed out to "DIR": the old argument must not survive in LineBuffer
-        m.Command("DIR XYZ\b\b\b\b");
+        // "mem xyz" rubbed out to "mem": the old argument must not survive in LineBuffer
+        m.Command("mem xyz\b\b\b\b");
         Assert.Equal(3, m.Sbc.Peek(0x2A));                    // ArgLength
         for (int i = 3; i < 8; i++) Assert.Equal(0, m.Sbc.Peek((ushort)(0x0700 + i)));
     }
@@ -208,8 +219,8 @@ public class ShellTests
     {
         var m = new BiosMachine();
         m.Mark();
-        m.Type("MEM\x03");
-        Assert.Equal("MEM\n> ", m.WaitFor("> "));
+        m.Type("mem\x03");
+        Assert.Equal("mem\n/ $ ", m.WaitFor("$ "));
     }
 
     [Fact]
@@ -217,15 +228,15 @@ public class ShellTests
     {
         var m = new BiosMachine();
         m.Mark();
-        m.Type("M\x1b[AE\x1b[1;5CM\x1bOD\r");
-        Assert.StartsWith("MEM\nMEMORY", m.WaitFor("> "));
+        m.Type("m\x1b[Ae\x1b[1;5Cm\x1bOD\r");
+        Assert.StartsWith("mem\nmemory", m.WaitFor("$ "));
     }
 
     [Fact]
     public void LongLinesStopAt63Characters()
     {
         var m = new BiosMachine();
-        m.Command("A " + new string('B', 70));
+        m.Command("a " + new string('b', 70));
         Assert.Equal(63, m.Sbc.Peek(0x2A));
     }
 }

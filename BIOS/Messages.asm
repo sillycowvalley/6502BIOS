@@ -1,34 +1,34 @@
 unit Messages
 {
     const string ClearScreen  = "\e[2J\e[H";
-    const string SystemReady  = "SYSTEM READY\n";
-    const string Memory       = "MEMORY ";
-    const string BytesFree    = " BYTES FREE\n";
-    const string Disk         = "DISK ";
-    const string NotFound     = "NOT FOUND\n";
-    const string NotFormatted = "NOT FORMATTED\n";
-    const string Prompt       = "> ";
-    const string Overwrite    = "OVERWRITE (Y/N)? ";
-    const string FormatDisk   = "FORMAT DISK (Y/N)? ";
-    const string BadHex       = "BAD HEX\n";
-    const string SendHex      = "SEND HEX:\n";
-    const string Error        = "ERROR ";
+    const string SystemReady  = "system ready\n";
+    const string Memory       = "memory ";
+    const string BytesFree    = " bytes free\n";
+    const string Disk         = "disk ";
+    const string NotFound     = "not found\n";
+    const string NotFormatted = "not formatted\n";
+    const string Prompt       = " $ ";
+    const string Overwrite    = "overwrite (y/n)? ";
+    const string FormatDisk   = "format disk (y/n)? ";
+    const string BadHex       = "bad hex\n";
+    const string SendHex      = "send hex:\n";
+    const string Error        = "error ";
 
-    const string invalidSystemCall = "INVALID SYSTEM CALL";
-    const string fileNotFound      = "FILE NOT FOUND";
-    const string filenameExpected  = "FILENAME EXPECTED";
-    const string filenameTooLong   = "FILENAME TOO LONG";
-    const string illegalFilename   = "ILLEGAL FILENAME";
-    const string directoryFull     = "DIRECTORY FULL";
-    const string diskFull          = "DISK FULL";
-    const string diskError         = "DISK ERROR";
-    const string outOfMemory       = "OUT OF MEMORY";
-    const string heapCorrupt       = "HEAP CORRUPT";
-    const string divisionByZero    = "DIVISION BY ZERO";
-    const string numericOverflow   = "NUMERIC OVERFLOW";
-    const string directoryNotEmpty = "DIRECTORY NOT EMPTY";
-    const string isADirectory      = "IS A DIRECTORY";
-    const string fileExists        = "FILE EXISTS";
+    const string invalidSystemCall = "invalid system call";
+    const string fileNotFound      = "file not found";
+    const string filenameExpected  = "filename expected";
+    const string filenameTooLong   = "filename too long";
+    const string illegalFilename   = "illegal filename";
+    const string directoryFull     = "directory full";
+    const string diskFull          = "disk full";
+    const string diskError         = "disk error";
+    const string outOfMemory       = "out of memory";
+    const string heapCorrupt       = "heap corrupt";
+    const string divisionByZero    = "division by zero";
+    const string numericOverflow   = "numeric overflow";
+    const string directoryNotEmpty = "directory not empty";
+    const string isADirectory      = "is a directory";
+    const string fileExists        = "file exists";
     const byte errorCount          = 15;
 
     const byte[] errorCodes = {
@@ -52,7 +52,7 @@ unit Messages
         Print.AY();
     }
 
-    // Prints the message for the error code in A (or "ERROR xx"), then a new line.
+    // Prints the message for the error code in A (or "error xx"), then a new line.
     ShowError()
     {
         LDX #0

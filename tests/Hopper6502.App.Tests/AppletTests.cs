@@ -4,7 +4,7 @@ namespace Hopper6502.IdeTests;
 public class AppletTests
 {
     public static IEnumerable<object[]> Cases() =>
-        from applet in new[] { ("Editor/edit.asm", "EDIT"), ("C/CC.asm", "CC"), ("VM/VM.asm", "VM"), ("VM/vasm.asm", "VASM"), ("dot.asm", "DOT"), ("../Benchmarks/NRL.asm", "NRLBENCHM") }
+        from applet in new[] { ("Editor/edit.asm", "edit"), ("C/CC.asm", "cc"), ("VM/VM.asm", "vm"), ("VM/vasm.asm", "vasm"), ("dot.asm", "dot"), ("../Benchmarks/NRL.asm", "nrlbenchmark") }
         select new object[] { applet.Item1, applet.Item2 };
 
     [Theory]
@@ -21,9 +21,9 @@ public class AppletTests
         board.Uploader = new AppletUploader(name, result.ToIntelHex(), formatFirst: true);
         board.RunUntil(() => board.Uploader.Finished);
         Assert.Equal(UploadStage.Running, board.Uploader.Stage);
-        board.RunUntil(() => board.Output.ToString().Contains($"> {name}"));
-        // what follows the run command (the DEL before the upload may say FILE NOT FOUND: that is fine)
-        string afterRun = board.Output.ToString()[board.Output.ToString().LastIndexOf($"> {name}", StringComparison.Ordinal)..];
-        Assert.DoesNotContain("FILE NOT FOUND", afterRun);
+        board.RunUntil(() => board.Output.ToString().Contains($"$ {name}"));
+        // what follows the run command
+        string afterRun = board.Output.ToString()[board.Output.ToString().LastIndexOf($"$ {name}", StringComparison.Ordinal)..];
+        Assert.DoesNotContain("not found", afterRun);
     }
 }

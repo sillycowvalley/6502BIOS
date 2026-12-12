@@ -1,66 +1,102 @@
 # Shell
 
-After reset the BIOS clears the screen, prints `SYSTEM READY` and the free memory
-and disk space, then shows a `> ` prompt. The disk is the v2 board's CompactFlash card (here a
-32 MB card):
+The v2 BIOS's shell is Unix-style, like Ken's (TTLSim's V6-Unix): lower-case commands,
+case-sensitive names, programs without an extension, and the current folder in the prompt.
+After reset the BIOS clears the screen, prints `system ready` and the free memory and disk space,
+then shows the prompt: the current folder, then ` $ `. The disk is the v2 board's CompactFlash card
+(here a 32 MB card):
 
 ```
-SYSTEM READY
-MEMORY 54526 BYTES FREE
-DISK 33389568 BYTES FREE
-> 
+system ready
+memory 54526 bytes free
+disk 33389056 bytes free
+/ $ cd bin
+/bin $ 
 ```
 
-Without a card the last line reads `DISK NOT FOUND`; with an unformatted one, `DISK NOT FORMATTED`:
-use `FORMAT`. The v3 board's own BIOS (`BIOS/V3/`) has the same shell plus `FLASH`, `RX` and `TX`.
+Without a card the last line reads `disk not found`; with an unformatted one, `disk not formatted`
+and the prompt is a bare ` $ `: use `format`. A path too long for the prompt shows as `? $ `.
+
+The v3 board's BIOS (`BIOS/V3/`) keeps the earlier shell: upper case, programs as `NAME.COM`, the
+prompt `> `, `DIR` and `DEL` built in, plus `FLASH`, `RX` and `TX` ([below](#flash-v3)).
 
 ## Line editing
 
-- Input is converted to upper case. Only letters, digits, `.`, `/` and space are accepted.
+- Letters (either case, kept as typed), digits, `.`, `-`, `/` and space are accepted.
 - Leading spaces are ignored; spaces separate arguments.
 - Backspace (or Delete) removes the last character. Escape sequences (arrow keys etc.) are ignored.
 - Ctrl-C abandons the line.
 - A line can be up to 63 characters.
 
 After a command the shell prints the message for any error left in `LastError` (for
-example `FILE NOT FOUND`) and clears it.
+example `error file not found`) and clears it.
+
+## Names and paths
+
+- A name is 1-15 of `a-z`, `A-Z`, `0-9`, `.` and `-`. `Notes.txt` and `notes.txt` are two files.
+- A path is names separated by `/`. It starts at the root when it starts with `/`, else at the
+  current folder. `.` is the folder itself and `..` its parent.
+- No extensions are added: a program is a file with the executable flag, as on Unix.
 
 ## Built-in commands
 
+Only what must be in the ROM is built in; everything else is a program in `/bin`.
+
 | Command | Action |
 |---------|--------|
-| `DIR` | List the current folder (name, `/` after a folder's name, size, `*` for executables) and the free space |
-| `DEL path` | Delete a file, or an empty folder that is not the current folder |
-| `CD path` | Make a folder the current one. `CD` alone: the root |
-| `HEX path` | Receive an Intel HEX file over serial and save it as executable `path.COM` (`HEX /BIN/LS` saves `/BIN/LS.COM`). Asks before overwriting. |
-| `MEM` | Show free heap and disk space |
-| `FORMAT` | Erase the file system (asks Y/N): writes a new file system over the card (under a second) with the folder `/BIN` |
-| `CLS` | Clear the screen (VT100) |
-| `EXIT` | Leave the shell: the BIOS disables interrupts and stops the CPU (`STP`) |
-| `FLASH` | v3 only: receive a new BIOS as Intel HEX and write it to the flash; it runs from the next reset ([below](#flash-v3)). On v2 `FLASH` is not a command (`FILE NOT FOUND`) |
-| `RX name` | v3 only: receive a file by XMODEM and save it as `name` (`.COM` names are saved as executable) ([below](#rx-and-tx-v3)) |
-| `TX name` | v3 only: send the file `name` by XMODEM |
+| `cd path` | Change the current folder. `cd` alone: the root |
+| `hex path` | Receive a program as Intel HEX over serial and save it as the executable `path` (`hex /bin/ls`). Asks before overwriting |
+| `mem` | Show free heap and disk space |
+| `format` | Erase the file system (asks y/n): writes a new file system over the card (under a second) with the folder `/bin` |
+| `clear` | Clear the screen (VT100) |
+| `exit` | Leave the shell: the BIOS disables interrupts and stops the CPU (`STP`) |
+
+## Programs in /bin
+
+The commands Ken's shell has as programs are programs here too, in `Applets/Commands/`. They go in
+`/bin`: put each there with `hex /bin/ls` (or copy its `.hex` with the IDE).
+
+| Program | Action |
+|---------|--------|
+| `ls [-l] [path]` | List a folder: a folder's name has `/` after it. `-l`: also the length, and `x` for a program or `v` for a VM program. Not sorted, no dates (the board has no clock) |
+| `pwd` | Print the current folder's path |
+| `mkdir path...` | Make each folder (the folder it goes in must exist) |
+| `rmdir path...` | Remove each folder: it must be empty and not the current folder |
+| `rm path...` | Remove each file, or empty folder |
+| `mv from to` | Rename a file, or move it into the folder `to`. Folders are not moved |
+| `cp from to` | Copy a file (up to about 50K), or into the folder `to`. The copy keeps its flags |
+| `cat path...` | Print each file |
+| `df` | The free space on the disk, in bytes |
 
 ## Running programs
 
-Any other first word is treated as a program name:
+Any other first word is a program:
 
-1. `NAME` becomes `NAME.COM` (a name whose last part already contains `.` is used as given).
-2. If an executable of that name exists, and its name does not end in `.BIN`, it is loaded
-   at `0x0B00` and called (with one FileLoad, straight from the card). A program too big
-   for the RAM gives `OUT OF MEMORY` and nothing runs.
-3. Otherwise, if `NAME.BIN` exists (or the name typed is a `.BIN` file), the BIOS runs
-   `VM.COM` (from the current folder, else `/BIN/VM.COM`) with the command line `VM NAME ...`, so
-   Hopper VM programs run by name.
-4. A name without a `/` is looked for in the current folder first, then in `/BIN` (steps 1-3
-   again with `/BIN/` in front), as Ken's shell does with `/bin`. A name with a `/` is used as
-   written.
-5. Otherwise `FILE NOT FOUND` is printed.
+1. A name without a `/` is looked for in the current folder, then in `/bin` (as Ken's shell does).
+   A name with a `/` is used as written.
+2. A file with the executable flag is loaded at `0x0B00` and called (with one FileLoad, straight
+   from the card). A program too big for the RAM gives `error out of memory` and nothing runs.
+3. A file with the VM flag (written by `vasm`) runs through `vm`: the command line becomes
+   `vm path ...`, and `vm` is found the same way (current folder, then `/bin`).
+4. Otherwise `error file not found` is printed.
 
 When the program returns the shell re-creates the heap and closes any open file.
 
 The program reads its arguments with the `ArgCount` / `ArgGet` system calls.
 Ctrl-C or the NMI button sets the break flag, which programs poll with `IsBreak`.
+
+## HEX upload notes
+
+- When it is ready the shell prints `send hex:`; then paste the file.
+- Data records (type `00`) are saved; the end record (type `01`) finishes the file;
+  other record types are ignored.
+- Data records must be contiguous and start at `0x0B00` (as the assembler writes them).
+- Records can hold up to 128 data bytes (16 or 32 is normal). Upper or lower case hex.
+- Every record's checksum is checked. A bad record (wrong checksum, bad digit, too
+  long, or not where the previous one ended) abandons the upload: nothing is saved,
+  `bad hex` is printed and the rest of the upload is discarded.
+- Ctrl-C abandons the upload.
+- A `.` is printed as each data record arrives. Pasting at full speed is fine: RTS/CTS holds the terminal when the BIOS falls behind.
 
 ## FLASH (v3)
 
@@ -101,16 +137,3 @@ Tools → Real Board Console (Send File to SBC, Receive File from SBC).
 - During a transfer Ctrl-C is data, not a break. Cancel from the other end (CAN). A cancelled or
   failed transfer prints `TRANSFER FAILED` and saves nothing.
 - Blocks pass through user memory (`0x0B00`-`0x12FF`), which is free while the shell runs.
-
-## HEX upload notes
-
-- When it is ready the shell prints `SEND HEX:`; then paste the file.
-- Data records (type `00`) are saved; the end record (type `01`) finishes the file;
-  other record types are ignored.
-- Data records must be contiguous and start at `0x0B00` (as the assembler writes them).
-- Records can hold up to 128 data bytes (16 or 32 is normal). Upper or lower case hex.
-- Every record's checksum is checked. A bad record (wrong checksum, bad digit, too
-  long, or not where the previous one ended) abandons the upload: nothing is saved,
-  `BAD HEX` is printed and the rest of the upload is discarded.
-- Ctrl-C abandons the upload.
-- A `.` is printed as each data record arrives. Pasting at full speed is fine: RTS/CTS holds the terminal when the BIOS falls behind.

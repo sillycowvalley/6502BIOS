@@ -25,9 +25,14 @@ unit File
 
     enum DirWalkAction
     {
-        FindFile       = 2,
-        FindExecutable = 3,
+        FindFile       = 2,             // any file or folder
+        FindExecutable = 3,             // a program (EntryFlag.Executable)
+        FindVM         = 4,             // a Hopper VM program (EntryFlag.VM)
+        FindFolder     = 5,             // a folder (EntryFlag.Folder)
     }
+
+    // the flag each DirWalkAction from FindExecutable on looks for
+    const byte[] actionFlags = { EntryFlag.Executable, EntryFlag.VM, EntryFlag.Folder };
 
     // Directory entry flags (byte 16)
     flags EntryFlag
@@ -37,19 +42,29 @@ unit File
         Executable = 0x80,
     }
 
-    // A = character. Out: C set for 'A'-'Z', '0'-'9' or '.'. A is kept.
+    // A = character. Out: C set for 'a'-'z', 'A'-'Z', '0'-'9', '.' or '-'. A is kept.
     IsNameChar()
     {
+        CMP #'-'
+        if (Z) { SEC return; }
         CMP #'.'
         if (Z) { SEC return; }
         CMP #'0'
         if (NC) { return; }
         CMP #('9' + 1)
         if (NC) { SEC return; }
-        CMP #'A'
-        if (NC) { return; }
-        CMP #('Z' + 1)
-        if (NC) { SEC return; }
+        PHA
+        ORA #0x20                       // 'A'-'Z' as 'a'-'z'
+        CMP #'a'
+        if (C)
+        {
+            CMP #('z' + 1)
+            PLA
+            if (NC) { SEC return; }
+            CLC
+            return;
+        }
+        PLA
         CLC
     }
 
@@ -65,42 +80,6 @@ unit File
                 AND #0xDF
             }
         }
-    }
-
-    // A/Y = 4-character extension (".COM"). Out: C set if the name in NameBuffer ends with it.
-    EndsWith()
-    {
-        STA ZP.M0
-        STY ZP.M1
-        LDX #0
-        loop
-        {
-            LDA Buffers.NameBuffer, X
-            if (Z) { break; }
-            INX
-        }
-        CPX #5
-        if (NC) { return; }             // too short for a name and an extension
-        DEX
-        DEX
-        DEX
-        DEX
-        LDY #0
-        loop
-        {
-            LDA Buffers.NameBuffer, X
-            CMP [ZP.M0], Y
-            if (NZ)
-            {
-                CLC
-                return;
-            }
-            INX
-            INY
-            CPY #4
-            if (Z) { break; }
-        }
-        SEC
     }
 
     // STR = path, A = DirWalkAction. Out: C set if the file (or, for FindFile, folder) exists.
@@ -254,7 +233,7 @@ unit File
     }
 
     const string signature = "HF4";
-    const string binFolder = "/BIN";
+    const string binFolder = "/bin";
 
     // At reset: finds the card and reads the header.
     Initialize()
@@ -684,8 +663,8 @@ unit File
         CMP #1                          // C set if not 0
     }
 
-    // Copies the part of the path at STR + pathPos up to '/' or the end into NameBuffer (upper
-    // case, zero padded). Out: C set and X = its length, A = the character after it (0 or '/'),
+    // Copies the part of the path at STR + pathPos up to '/' or the end into NameBuffer (zero
+    // padded; names are case-sensitive). Out: C set and X = its length, A = the character after it (0 or '/'),
     // pathPos at that character; else FilenameTooLong / IllegalFilename.
     component()
     {
@@ -704,7 +683,6 @@ unit File
                 SysCalls.Error();
                 return;
             }
-            ToUpper();
             IsNameChar();
             if (NC)
             {
@@ -852,8 +830,8 @@ unit File
         }
     }
 
-    // STR = path (the last part a name). ready, walk, findEntry, and the executable test when
-    // type = FindExecutable. Out: C clear on error; else A = 1 / NZ if found, A = 0 / Z if not.
+    // STR = path (the last part a name). ready, walk, findEntry, and the flag test when
+    // type = FindExecutable, FindVM or FindFolder. Out: C clear on error; else A = 1 / NZ if found, A = 0 / Z if not.
     lookUp()
     {
         ready();
@@ -864,16 +842,16 @@ unit File
         findEntry();
         if (NC) { return; }
         if (Z) { return; }
-        LDA type
-        CMP # DirWalkAction.FindExecutable
-        if (Z)
+        LDX type
+        CPX # DirWalkAction.FindExecutable
+        if (C)                          // a program, a VM program or a folder: its flag must be set
         {
+            LDA actionFlags - DirWalkAction.FindExecutable, X
             LDY # flagsAt
-            LDA [ptr], Y
-            if (PL)
+            AND [ptr], Y
+            if (Z)
             {
-                LDA #0                  // not a program: not what was asked for
-                SEC
+                SEC                     // not what was asked for (A = 0)
                 return;
             }
         }
@@ -1692,7 +1670,7 @@ unit File
     }
 
     // IDX = buffer, A = its size (at least 2). Writes the current folder's path there ("/" for
-    // the root, else "/BIN/SUB"). Out: C set; C clear with FilenameTooLong if it does not fit
+    // the root, else "/bin/sub"). Out: C set; C clear with FilenameTooLong if it does not fit
     // (the buffer then holds "?"). Uses HexBuffer for the folders on the way up.
     DirName()
     {
@@ -1918,77 +1896,6 @@ unit File
         }
     }
 
-    // Prints the current folder: name ('/' after a folder's), size, '*' for executables, then
-    // the free space.
-    Dir()
-    {
-        ready();
-        if (NC) { return; }
-        LDA cwdL
-        STA folderL
-        LDA cwdH
-        STA folderH
-        firstEntry();
-        loop
-        {
-            nextInFolder();
-            if (NC) { break; }
-            printEntry();
-            nextEntry();
-        }
-        LDA ZP.LastError
-        if (NZ) { CLC return; }
-        FreeSpace();
-        if (NC) { return; }
-        Long.Print();
-        LDA #(Messages.BytesFree % 256)
-        LDY #(Messages.BytesFree / 256)
-        Print.AY();
-        SEC
-    }
-
-    // the entry at ptr
-    printEntry()
-    {
-        LDY #0
-        loop
-        {
-            LDA [ptr], Y
-            if (Z) { break; }
-            Serial.WriteChar();
-            INY
-            CPY #16
-            if (Z) { break; }
-        }
-        PHY                             // the name's length
-        isFolder();
-        PLY
-        if (C)
-        {
-            LDA #'/'
-            Serial.WriteChar();
-            INY
-        }
-        STY ZP.TEMP
-        SEC
-        LDA #(nameLength + 2)
-        SBC ZP.TEMP
-        TAY
-        Print.Spaces();
-        LDY # lengthAt
-        copyLength();
-        Long.Print();
-        LDY # flagsAt
-        LDA [ptr], Y
-        if (MI)
-        {
-            Print.Space();
-            LDA #'*'
-            Serial.WriteChar();
-        }
-        Print.NewLine();
-    }
-
     // Out: TOP = free bytes on the card, C set; C clear on error.
     FreeSpace()
     {
@@ -2007,7 +1914,7 @@ unit File
     }
 
     // Erases every file: writes an empty table, directory and header over the volume, then
-    // makes the folder /BIN.
+    // makes the folder /bin.
     Format()
     {
         STZ mode
@@ -2130,7 +2037,7 @@ unit File
         writeHeader();
         if (NC) { return; }
         SMB3 ZP.FLAGS                   // Flag.Formatted
-        // the folder /BIN (STR is changed)
+        // the folder /bin (STR is changed)
         LDA #(binFolder % 256)
         STA ZP.STRL
         LDA #(binFolder / 256)

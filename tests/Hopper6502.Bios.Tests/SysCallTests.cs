@@ -15,7 +15,7 @@ public class SysCallTests
     private static BiosMachine WithSysTest(Action<CfDisk>? setup = null)
     {
         var m = new BiosMachine(boot: false);
-        m.Disk.Write("SYSTEST.COM", SysTest, true);
+        m.Disk.Write("systest", SysTest, true);
         setup?.Invoke(m.Disk);
         m.Boot();
         return m;
@@ -24,7 +24,7 @@ public class SysCallTests
     private string Run(BoardConsole m, string line, long maxCycles = 2_000_000_000)
     {
         string text = m.Command(line, maxCycles);
-        log.WriteLine($"> {line}\n{(text.Length > 400 ? text[..400] + "..." : text)}");
+        log.WriteLine($"$ {line}\n{(text.Length > 400 ? text[..400] + "..." : text)}");
         return text;
     }
 
@@ -32,8 +32,8 @@ public class SysCallTests
     public void ArgumentsAreSplitOnSpaces()
     {
         var m = WithSysTest();
-        Assert.Equal("01 [SYSTEST]0\n", Run(m, "SYSTEST"));
-        Assert.Equal("04 [SYSTEST] [ARG1] [B.C] [D]0\n", Run(m, "  systest   arg1 b.c d  "));
+        Assert.Equal("01 [systest]0\n", Run(m, "systest"));
+        Assert.Equal("04 [systest] [arg1] [b.c] [d]0\n", Run(m, "  systest   arg1 b.c d  "));
     }
 
     private static readonly (int Next, int Top)[] pairs =
@@ -50,7 +50,7 @@ public class SysCallTests
     public void LongMathsMatchesCSharp()
     {
         var m = WithSysTest();
-        string[] lines = Run(m, "SYSTEST MATH").Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        string[] lines = Run(m, "systest MATH").Split('\n', StringSplitOptions.RemoveEmptyEntries);
         Assert.Equal(pairs.Length, lines.Length);
         for (int i = 0; i < pairs.Length; i++)
         {
@@ -69,15 +69,15 @@ public class SysCallTests
     public void LongPrintEdgeValues()
     {
         var m = WithSysTest();
-        Assert.Equal("0 -1 2147483647 -2147483648 1000000 10 -10 9 \n", Run(m, "SYSTEST PRINT"));
+        Assert.Equal("0 -1 2147483647 -2147483648 1000000 10 -10 9 \n", Run(m, "systest PRINT"));
     }
 
     [Fact]
     public void HeapIsResetWhenAProgramEnds()
     {
         var m = WithSysTest();
-        Run(m, "SYSTEST HEAP", 2_000_000_000);
-        Assert.Equal("MEMORY 54526 BYTES FREE\nDISK " + m.Disk.FreeBytes + " BYTES FREE\n", m.Command("MEM"));
+        Run(m, "systest HEAP", 2_000_000_000);
+        Assert.Equal("memory 54526 bytes free\ndisk " + m.Disk.FreeBytes + " bytes free\n", m.Command("mem"));
     }
 
     [Fact]
@@ -85,7 +85,7 @@ public class SysCallTests
     {
         var m = WithSysTest();
         m.Run(42_000_000);                                          // 3 s
-        string text = Run(m, "SYSTEST TIME");
+        string text = Run(m, "systest TIME");
         int seconds = int.Parse(text.TrimEnd().Split(' ').Last());
         Assert.InRange(seconds, 4, 5);
     }
@@ -96,7 +96,7 @@ public class SysCallTests
         var m = WithSysTest();
         // 200 ms before the 32-bit millisecond counter wraps
         m.Sbc.Poke(0x24, 0x38); m.Sbc.Poke(0x25, 0xFF); m.Sbc.Poke(0x26, 0xFF); m.Sbc.Poke(0x27, 0xFF);
-        string text = Run(m, "SYSTEST TIME");
+        string text = Run(m, "systest TIME");
         Assert.Matches(@"^\[\] 100[01] \d+\n$", text);
     }
 
@@ -105,14 +105,14 @@ public class SysCallTests
     {
         var m = WithSysTest();
         m.Sbc.Poke(0x24, 0x00); m.Sbc.Poke(0x25, 0xFF); m.Sbc.Poke(0x26, 0xFF); m.Sbc.Poke(0x27, 0x00);
-        Assert.Equal("M OK\n", Run(m, "SYSTEST MONO", 2_000_000_000));
+        Assert.Equal("M OK\n", Run(m, "systest MONO", 2_000_000_000));
     }
 
     [Fact]
     public void GpioPinsAndRangeChecks()
     {
         var m = WithSysTest();
-        Assert.Equal("G OK\n", Run(m, "SYSTEST GPIO"));
+        Assert.Equal("G OK\n", Run(m, "systest GPIO"));
         Assert.Equal(0x01, m.Sbc.Via.A.Pins & 0x03);                // pin 0 high, pin 1 low
     }
 
@@ -121,7 +121,7 @@ public class SysCallTests
     {
         var m = WithSysTest();
         m.Mark();
-        m.Type("SYSTEST KEYS\r");
+        m.Type("systest KEYS\r");
         m.WaitFor("\n");
         m.Run(7_000_000);                                           // the program is loaded and waiting
         m.Type("a\x03" + "b");
@@ -129,17 +129,17 @@ public class SysCallTests
         m.Sbc.PressNmi();
         m.Run(3_500_000);
         m.Type("Q");
-        Assert.Equal("61 03 62 03 51 \n> ", m.WaitFor("> "));
+        Assert.Equal("61 03 62 03 51 \n/ $ ", m.WaitFor("$ "));
     }
 
     [Theory]
-    [InlineData("SYSTEST HEAP", "^H \\d+ \\d+ OK\\n$")]
-    [InlineData("SYSTEST MONO", "^M OK\\n$")]
-    [InlineData("SYSTEST GPIO", "^G OK\\n$")]
-    [InlineData("SYSTEST INVALID", "^I OK\\n$")]
-    [InlineData("SYSTEST REGS", "R OK\\n$")]
-    [InlineData("SYSTEST CFILE", "^C OK\\n$")]
-    [InlineData("SYSTEST STREAM", "^F OK\\n$")]
+    [InlineData("systest HEAP", "^H \\d+ \\d+ OK\\n$")]
+    [InlineData("systest MONO", "^M OK\\n$")]
+    [InlineData("systest GPIO", "^G OK\\n$")]
+    [InlineData("systest INVALID", "^I OK\\n$")]
+    [InlineData("systest REGS", "R OK\\n$")]
+    [InlineData("systest CFILE", "^C OK\\n$")]
+    [InlineData("systest STREAM", "^F OK\\n$")]
     public void ChecksPass(string line, string pattern)
     {
         var m = WithSysTest();
@@ -151,21 +151,21 @@ public class SysCallTests
     public void GpioLeavesTheRomSwitchAlone()
     {
         var m = WithSysTest();
-        Run(m, "SYSTEST GPIO");
+        Run(m, "systest GPIO");
         Assert.False(m.Sbc.RomEnabled);
         Assert.Equal(0x80, m.Sbc.Via.B.Direction & 0x80);          // PB7 still an output
-        Assert.Contains("BYTES FREE", Run(m, "DIR"));
+        Assert.Contains("bytes free", Run(m, "mem"));               // the card still answers
     }
 
     [Fact]
     public void CFileCalls()
     {
         var m = WithSysTest();
-        Assert.Equal("C OK\n", Run(m, "SYSTEST CFILE"));
+        Assert.Equal("C OK\n", Run(m, "systest CFILE"));
         var files = m.Disk.Files();
-        Assert.Equal(1026, files.Single(f => f.Name == "TEST.TXT").Length);
-        Assert.True(files.Single(f => f.Name == "CPROG.COM").Executable);
-        byte[] data = m.Disk.Read("TEST.TXT");
+        Assert.Equal(1026, files.Single(f => f.Name == "test.txt").Length);
+        Assert.True(files.Single(f => f.Name == "cprog").Executable);
+        byte[] data = m.Disk.Read("test.txt");
         Assert.Equal("ABCDEFGHIJKLMNOPQRSTUVWXYZ", Encoding.ASCII.GetString(data, 0, 26));
         for (int i = 0; i < 1000; i++) Assert.Equal((byte)(i % 250), data[26 + i]);
     }
@@ -174,7 +174,7 @@ public class SysCallTests
     public void StreamCallsZeroByteFileAndFilesPast32K()
     {
         var m = WithSysTest();
-        Assert.Equal("F OK\n", Run(m, "SYSTEST STREAM", 4_000_000_000));
+        Assert.Equal("F OK\n", Run(m, "systest STREAM", 4_000_000_000));
         var files = m.Disk.Files();
         Assert.DoesNotContain(files, f => f.Name == "EMPTY.DAT");
         Assert.Equal(40000, files.Single(f => f.Name == "BIG.DAT").Length);
@@ -187,9 +187,9 @@ public class SysCallTests
         byte[] data = Enumerable.Range(0, 40_000).Select(i => (byte)(i * 7 + (i >> 8))).ToArray();
         var m = WithSysTest(d => d.Write("DATA.BIN", data, false));
         int sum = data.Sum(b => b) & 0xFFFF;
-        Assert.Equal($"{data.Length:X8} {data.Length:X4} {sum:X4} L OK\n", Run(m, "SYSTEST LOAD DATA.BIN"));
+        Assert.Equal($"{data.Length:X8} {data.Length:X4} {sum:X4} L OK\n", Run(m, "systest LOAD DATA.BIN"));
         byte[] sys = SysTest;
-        Assert.Equal($"{sys.Length:X8} {sys.Length:X4} {sys.Sum(b => b) & 0xFFFF:X4} L OK\n", Run(m, "SYSTEST LOAD SYSTEST.COM"));
+        Assert.Equal($"{sys.Length:X8} {sys.Length:X4} {sys.Sum(b => b) & 0xFFFF:X4} L OK\n", Run(m, "systest LOAD systest"));
     }
 
     [Fact]
@@ -202,7 +202,7 @@ public class SysCallTests
             if (b == '[') start = m.Cycles;
             if (b == ']') end = m.Cycles;
         };
-        string text = Run(m, "SYSTEST TIME");
+        string text = Run(m, "systest TIME");
         long cycles = end - start;
         log.WriteLine($"Delay(1000) took {cycles} cycles");
         Assert.InRange(cycles, 13_986_000, 14_028_000);            // 1000 ms +1/-1 ms at 14 MHz
@@ -214,24 +214,24 @@ public class SysCallTests
     {
         var m = WithSysTest();
         m.Mark();
-        m.Type("SYSTEST BREAK\r");
+        m.Type("systest BREAK\r");
         m.WaitFor("?");
         m.Run(100_000);
         m.Type("\x03");
-        Assert.Equal("!0\n> ", m.WaitFor("> "));
+        Assert.Equal("!0\n/ $ ", m.WaitFor("$ "));
         m.Mark();
-        m.Type("SYSTEST BREAK\r");
+        m.Type("systest BREAK\r");
         m.WaitFor("?");
         m.Run(100_000);
         m.Sbc.PressNmi();
-        Assert.Equal("!0\n> ", m.WaitFor("> "));
+        Assert.Equal("!0\n/ $ ", m.WaitFor("$ "));
     }
 
     [Fact]
     public void FileFormatCall()
     {
         var m = WithSysTest();
-        Assert.Equal("1\n", Run(m, "SYSTEST ERASE", 4_000_000_000));
+        Assert.Equal("1\n", Run(m, "systest ERASE", 4_000_000_000));
         Assert.Empty(m.Disk.Files());
         m.Disk.Check();
     }

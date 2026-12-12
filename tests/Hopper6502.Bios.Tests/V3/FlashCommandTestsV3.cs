@@ -68,6 +68,6 @@ public class FlashCommandTestsV3
     public void TheV2ShellHasNoFlashCommand()
     {
         var m = new BiosMachine();
-        Assert.Contains("FILE NOT FOUND", m.Command("FLASH"));
+        Assert.Contains("file not found", m.Command("FLASH"));
     }
 }

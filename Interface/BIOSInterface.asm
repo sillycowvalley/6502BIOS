@@ -25,7 +25,7 @@ unit BIOSInterface
         // File Operations (requires a disk)
         FileExists,       // In: ZP.STR = filename, A = DirWalkAction | Out: C = exists | Checks if file exists
         FileDelete,       // In: ZP.STR = filename | Out: C = success | Deletes file from the disk
-        FileDir,          // In: None | Out: C = success (prints to serial) | Lists directory contents
+        FileDir,          // v2: not in the BIOS (InvalidSystemCall): /bin/ls lists folders with FileEntry
         FileStartSave,    // In: ZP.STR = filename | Out: C = success | Opens file for writing
         FileAppendStream, // In: SectorSource = data ptr, TransferLength = bytes | Out: C = success | Writes data chunk
         FileEndSave,      // In: A = 0x80 (executable) or 0x00 (data) | Out: C = success | Closes and finalizes file
@@ -94,11 +94,11 @@ unit BIOSInterface
         ArgCount,         // Out: A = number of arguments (including command name)
         ArgGet,           // In:  A = argument index | Out: ZP.STR argument pointer
 
-        // v2 board (CompactFlash) and v3
+        // v2 board (CompactFlash); the original BIOS answers InvalidSystemCall
         FileLoad,         // In: ZP.STR = filename, ZP.IDX = destination, ZP.ACC = most bytes, A = DirWalkAction | Out: ZP.ACC = bytes loaded, C = success
         FileSize,         // In: ZP.STR = filename, A = DirWalkAction | Out: ZP.TOP = length (32-bit), C = success
 
-        // v3 board (flash) only; v2 answers InvalidSystemCall
+        // v3 board (flash) only; v1 and v2 answer InvalidSystemCall
         FlashErase,       // In: ZP.TOP = flash address (19 bits) in a 4K sector | Out: C = success | Erases the sector
         FlashWrite,       // In: ZP.TOP = flash address, ZP.IDX = source (not 0xC000-0xDFFF), ZP.ACC = bytes | Out: C = success, ZP.TOP past the last byte
 
@@ -107,6 +107,7 @@ unit BIOSInterface
         DirName,          // In: ZP.IDX = buffer, A = its size | Out: C = success | The current folder's path ("/" for the root)
         FileRename,       // In: ZP.STR = path, ZP.IDX = new path | Out: C = success | Renames or moves a file or folder (STR changed)
         FileEntry,        // In: ZP.STR = path of a folder, ZP.ACC = entry to start at | Out: C = found, ACC = entry, STR = name, TOP = length, A = flags
+        DiskFree,         // In: None | Out: C = success, ZP.TOP = free bytes on the disk (32-bit)
 
         // TODO:
         // - I2C

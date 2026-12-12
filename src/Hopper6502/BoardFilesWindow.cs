@@ -90,7 +90,7 @@ public sealed class BoardFilesWindow : Window
         var bytes = listing();
         fileSystem = bytes != null ? new BoardFileSystem(bytes) : null;
         var lines = fileSystem?.Files
-            .Select(f => $"{f.Name,-13}  {f.Length,6} bytes{(f.IsExecutable ? "  program" : "")}").ToList() ?? new List<string>();
+            .Select(f => $"{f.Name,-20}  {f.Length,6} bytes{(f.IsExecutable ? "  program" : "")}").ToList() ?? new List<string>();
         string text = fileSystem == null ? $"There is no {disk} image yet: start the board."
             : !fileSystem.IsFormatted ? $"The {disk} is not formatted: type FORMAT at the BIOS prompt (or run an applet; the IDE formats it first)."
             : $"{fileSystem.Files.Count} file(s), {fileSystem.FreeBytes} bytes free.";

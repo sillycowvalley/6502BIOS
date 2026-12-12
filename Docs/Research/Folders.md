@@ -3,10 +3,9 @@
 A design for folders on the v2 board's CompactFlash card, with Ken's Unix-style commands as
 applets in `/bin`.
 
-**Built:** the disk (HF4), paths, the current folder, the folder system calls, `CD`, `/BIN` from
-FORMAT and the shell's search of `/BIN` ([FileSystem.md](../FileSystem.md), [API.md](../API.md)).
-Names are still upper case, programs still end in `.COM`, `DIR` and `DEL` are still in the ROM, and
-the prompt is still `> `: the rest of this page is not built yet.
+**Built:** everything on this page but the IDE's "Install /bin" command and an emulated card that
+starts with `/bin` filled ([Shell.md](../Shell.md), [FileSystem.md](../FileSystem.md),
+[API.md](../API.md)). The applets in `/bin` are in `Applets/Commands`.
 
 Ken is the V6-style Unix in the TTLSim repository. His manual pages are in
 `Ida/Samples/stage_g_disk/usr/man/man1`.
@@ -146,8 +145,8 @@ No wildcards: Ken's shell expands them (`/etc/glob`); ours does not.
 | Shell | `/bin` search, `cd`, prompt, `/` and `-`, case-sensitive names | 70 |
 | **Total** | | **about 395** |
 
-Measured: the file system grew from 2,206 to 3,133 bytes, more than these estimates. With the
-floats out of the ROM the v2 BIOS is 7,496 bytes, **690 bytes free**, with `DIR` and `DEL` still in.
+Measured: the file system grew from 2,206 to 2,986 bytes, more than these estimates. With the
+floats out of the ROM and `DIR` and `DEL` gone the v2 BIOS is 7,242 bytes, **944 bytes free**.
 
 ## 6. Work this needs
 

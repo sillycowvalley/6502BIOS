@@ -22,14 +22,15 @@ public class BenchmarkTests
     private static BiosMachine Machine()
     {
         var m = new BiosMachine(boot: false);
-        m.Disk.Write("SYSTEST.COM", Builds.Applet("SysCallTest/SysTest.asm").Image, true);
-        m.Disk.Write("CC.COM", Builds.Applet("C/CC.asm").Image, true);
-        m.Disk.Write("VASM.COM", Builds.Applet("VM/vasm.asm").Image, true);
-        m.Disk.Write("VM.COM", Builds.Applet("VM/VM.asm").Image, true);
-        m.Disk.Write("EDIT.COM", Builds.Applet("Editor/edit.asm").Image, true);
-        m.Disk.Write("HELLO.C", Sample("C/Samples/hello.c"), false);
-        m.Disk.Write("HELLO.VMA", Sample("VM/Samples/Hello.vma"), false);
-        m.Disk.Write("TEXT.TXT", Encoding.ASCII.GetBytes(string.Concat(Enumerable.Range(0, 200).Select(i => $"line {i}\n"))), false);
+        m.Disk.Write("bin/systest", Builds.Applet("SysCallTest/SysTest.asm").Image, true);
+        m.Disk.Write("bin/cc", Builds.Applet("C/CC.asm").Image, true);
+        m.Disk.Write("bin/vasm", Builds.Applet("VM/vasm.asm").Image, true);
+        m.Disk.Write("bin/vm", Builds.Applet("VM/VM.asm").Image, true);
+        m.Disk.Write("bin/edit", Builds.Applet("Editor/edit.asm").Image, true);
+        m.Disk.Write("bin/ls", Builds.Applet("Commands/ls.asm").Image, true);
+        m.Disk.Write("hello.c", Sample("C/Samples/hello.c"), false);
+        m.Disk.Write("vhello.vma", Sample("VM/Samples/Hello.vma"), false);
+        m.Disk.Write("text.txt", Encoding.ASCII.GetBytes(string.Concat(Enumerable.Range(0, 200).Select(i => $"line {i}\n"))), false);
         m.Boot();
         return m;
     }
@@ -40,7 +41,7 @@ public class BenchmarkTests
         m.Type(line + "\r");
         m.WaitFor("\n", 50_000_000);
         long start = m.LastMatchCycle;
-        m.WaitFor("> ", 20_000_000_000);
+        m.WaitFor("$ ", 20_000_000_000);
         return m.LastMatchCycle - start;
     }
 
@@ -55,18 +56,18 @@ public class BenchmarkTests
     public void Benchmarks()
     {
         var m = Machine();
-        Report("DIR (9 files)", Measure(m, "DIR"), Recorded.Dir);
-        Report("Load CC.COM (24.9 KB), no arguments", Measure(m, "CC"), Recorded.LoadCc);
-        Report("SYSTEST FILL (save 32 x 256 bytes)", Measure(m, "SYSTEST FILL W.DAT 32"), Recorded.Save32);
-        Report("CC HELLO (compile hello.c)", Measure(m, "CC HELLO"), Recorded.CcHello);
-        Report("HELLO (compiled hello.c)", Measure(m, "HELLO"), Recorded.RunHello);
-        Report("VASM HELLO", Measure(m, "VASM HELLO"), Recorded.Vasm);
-        Report("HELLO.BIN through VM.COM", Measure(m, "HELLO.BIN"), Recorded.Vm);
-        Report("SYSTEST MATH (Long maths)", Measure(m, "SYSTEST MATH"), Recorded.Math);
-        Report("SYSTEST HEAP (heap stress)", Measure(m, "SYSTEST HEAP"), Recorded.Heap);
+        Report("ls -l /bin (6 files)", Measure(m, "ls -l /bin"), Recorded.Ls);
+        Report("Load /bin/cc (24.9 KB), no arguments", Measure(m, "cc"), Recorded.LoadCc);
+        Report("systest FILL (save 32 x 256 bytes)", Measure(m, "systest FILL W.DAT 32"), Recorded.Save32);
+        Report("cc hello (compile hello.c)", Measure(m, "cc hello"), Recorded.CcHello);
+        Report("hello (compiled hello.c)", Measure(m, "hello"), Recorded.RunHello);
+        Report("vasm vhello", Measure(m, "vasm vhello"), Recorded.Vasm);
+        Report("vhello (a VM program) through vm", Measure(m, "vhello"), Recorded.Vm);
+        Report("SYSTEST MATH (Long maths)", Measure(m, "systest MATH"), Recorded.Math);
+        Report("SYSTEST HEAP (heap stress)", Measure(m, "systest HEAP"), Recorded.Heap);
 
         m.Mark();
-        m.Type("EDIT TEXT.TXT\r");
+        m.Type("edit text.txt\r");
         m.WaitFor("\n");
         long start = m.LastMatchCycle;
         m.WaitFor("line 20", 2_000_000_000);
@@ -74,9 +75,9 @@ public class BenchmarkTests
         m.Run(3_500_000);
         m.Type("\x0B" + "D");
         start = m.Cycles;
-        m.WaitFor("> ", 2_000_000_000);
-        Report("EDIT: open TEXT.TXT (1.6 KB)", open, Recorded.EditOpen);
-        Report("EDIT: ^K D (save and exit)", m.LastMatchCycle - start, Recorded.EditSave);
+        m.WaitFor("$ ", 2_000_000_000);
+        Report("edit: open text.txt (1.6 KB)", open, Recorded.EditOpen);
+        Report("edit: ^K D (save and exit)", m.LastMatchCycle - start, Recorded.EditSave);
         m.Disk.Check();
     }
 
@@ -86,15 +87,15 @@ public class BenchmarkTests
         var m = new BiosMachine();
         string hex = Builds.Applet("SysCallTest/SysTest.asm").ToIntelHex();
         m.Mark();
-        m.Type("HEX SYSTEST\r");
-        m.WaitFor("SEND HEX:\n");
+        m.Type("hex systest\r");
+        m.WaitFor("send hex:\n");
         long start = m.LastMatchCycle;
         m.Type(hex);
-        m.WaitFor("> ", 2_000_000_000);
+        m.WaitFor("$ ", 2_000_000_000);
         long cycles = m.LastMatchCycle - start;
         long line = hex.Length * m.Sbc.Uart.CyclesPerCharacter;
-        log.WriteLine($"HEX upload of SYSTEST ({hex.Length} characters): the characters alone take {line:N0} cycles at 115200 baud");
-        Report("HEX SYSTEST", cycles, Recorded.Hex);
+        log.WriteLine($"hex upload of SYSTEST ({hex.Length} characters): the characters alone take {line:N0} cycles at 115200 baud");
+        Report("hex systest", cycles, Recorded.Hex);
     }
 
     [Fact]
@@ -102,26 +103,26 @@ public class BenchmarkTests
     {
         // the shell loads programs with FileLoad; SYSTEST LOAD does the same into the heap
         var m = Machine();
-        long load = Measure(m, "SYSTEST LOAD VASM.COM");
-        log.WriteLine($"SYSTEST LOAD VASM.COM (start SYSTEST, FileSize, a refused and a full FileLoad, sum): {load:N0} cycles, {load / V2Hz * 1000:F1} ms");
+        long load = Measure(m, "systest LOAD /bin/vasm");
+        log.WriteLine($"systest LOAD /bin/vasm (start SYSTEST, FileSize, a refused and a full FileLoad, sum): {load:N0} cycles, {load / V2Hz * 1000:F1} ms");
         Assert.True(load <= Recorded.LoadVasm * 11 / 10, $"{load} cycles, recorded {Recorded.LoadVasm}");
     }
 
     /// <summary>The v2 figures in Docs/BIOS.md (14 MHz).</summary>
     internal static class Recorded
     {
-        public const long Dir = 313_897;
-        public const long LoadCc = 570_829;
-        public const long Save32 = 1_582_774;
-        public const long CcHello = 912_508;
-        public const long RunHello = 49_165;
-        public const long Vasm = 632_517;
-        public const long Vm = 192_756;
-        public const long Math = 1_439_061;
-        public const long Heap = 94_813_512;
-        public const long EditOpen = 9_205_865;
-        public const long EditSave = 5_182_287;
-        public const long Hex = 20_086_053;
-        public const long LoadVasm = 658_017;
+        public const long Ls = 238_554;
+        public const long LoadCc = 580_806;
+        public const long Save32 = 1_612_708;
+        public const long CcHello = 923_689;
+        public const long RunHello = 50_629;
+        public const long Vasm = 641_201;
+        public const long Vm = 199_522;
+        public const long Math = 1_461_381;
+        public const long Heap = 94_833_423;
+        public const long EditOpen = 9_214_741;
+        public const long EditSave = 5_192_413;
+        public const long Hex = 20_621_641;
+        public const long LoadVasm = 683_582;
     }
 }

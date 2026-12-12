@@ -137,10 +137,14 @@ public sealed class BoardFileSystem
         return bytes.ToArray();
     }
 
-    /// <summary>A file's bytes, following its sector chain, or null if there is no such file.</summary>
+    /// <summary>
+    /// A file's bytes, following its sector chain, or null if there is no such file. Card names are
+    /// case-sensitive (bin/ls); the v3 flash's are not.
+    /// </summary>
     public byte[]? Read(string name)
     {
-        var file = Files.FirstOrDefault(f => string.Equals(f.Name, name, StringComparison.OrdinalIgnoreCase));
+        var compare = flash != null ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        var file = Files.FirstOrDefault(f => string.Equals(f.Name, name, compare));
         if (file == null) return null;
         return flash != null ? flash.Read(name) : ReadHf4(file);
     }

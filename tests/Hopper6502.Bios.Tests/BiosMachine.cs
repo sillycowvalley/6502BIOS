@@ -19,6 +19,26 @@ public sealed class BiosMachine : BoardConsole
     /// <summary>The emulated board.</summary>
     public HopperSbcV2 Sbc => (HopperSbcV2)Board;
 
+    /// <inheritdoc/>
+    public override string Prompt => "$ ";
+
+    /// <inheritdoc/>
+    protected override string HexCommand(string name) => $"hex {name}";
+
+    /// <inheritdoc/>
+    protected override string SendHex => "send hex:\n";
+
+    /// <summary>The commands for /bin (Applets/Commands): ls, pwd, mkdir, rmdir, rm, mv, cp, cat, df.</summary>
+    public static readonly string[] CommandNames = { "ls", "pwd", "mkdir", "rmdir", "rm", "mv", "cp", "cat", "df" };
+
+    /// <summary>Writes the commands into /bin on the card (before boot), as "Install /bin" would.</summary>
+    public BiosMachine WithCommands()
+    {
+        var disk = Disk;
+        foreach (string name in CommandNames) disk.Write("bin/" + name, Builds.Applet($"Commands/{name}.asm").Image, true);
+        return this;
+    }
+
     /// <summary>The card's file system, read and written directly.</summary>
     public CfDisk Disk => new(Sbc.Card.Image);
 }
