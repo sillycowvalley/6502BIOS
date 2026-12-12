@@ -1,12 +1,8 @@
-<Window xmlns="https://github.com/avaloniaui"
+<local:HostedView xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        x:Class="Hopper6502.SplashWindow"
-        Title="Hopper 6502 IDE"
-        Icon="/Assets/hopper.ico"
+        xmlns:local="using:Hopper6502"
+        x:Class="Hopper6502.SplashView"
         Width="560" Height="300"
-        CanResize="False"
-        SystemDecorations="None"
-        WindowStartupLocation="CenterScreen"
         Background="#EEF4FB">
 
   <Border BorderBrush="#1E3287" BorderThickness="1">
@@ -23,4 +19,4 @@
       </StackPanel>
     </Grid>
   </Border>
-</Window>
+</local:HostedView>

@@ -27,8 +27,8 @@ public sealed class TerminalView : Control
     private static readonly IBrush SelectionBrush = new SolidColorBrush(Color.FromArgb(0x70, 0x33, 0x99, 0xFF));
     private const double Pad = 4;
 
-    private readonly Typeface typeface = new(new FontFamily("Cascadia Mono, Consolas, DejaVu Sans Mono, Menlo, monospace"));
-    private readonly Typeface boldTypeface = new(new FontFamily("Cascadia Mono, Consolas, DejaVu Sans Mono, Menlo, monospace"), FontStyle.Normal, FontWeight.Bold);
+    private readonly Typeface typeface = new(Fonts.Code);
+    private readonly Typeface boldTypeface = new(Fonts.Code, FontStyle.Normal, FontWeight.Bold);
     private double cellWidth = 8, cellHeight = 16;
     private (int Row, int Col)? selectStart, selectEnd;
     private long drawnVersion = -1;

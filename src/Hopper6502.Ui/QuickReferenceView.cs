@@ -12,9 +12,9 @@ namespace Hopper6502;
 /// (Docs/API.md), drawn from their Markdown, with a contents list and Find; F1 in the editor
 /// opens it at the word under the caret.
 /// </summary>
-public sealed class QuickReferenceWindow : Window
+public sealed class QuickReferenceView : HostedView
 {
-    private static readonly FontFamily Mono = new("Cascadia Mono, Consolas, DejaVu Sans Mono, Menlo, monospace");
+    private static FontFamily Mono => Fonts.Code;
     private readonly List<DocBlock> blocks = new();
     private readonly List<Control> rendered = new();
     private readonly ListBox contents = new() { Width = 230 };
@@ -23,14 +23,11 @@ public sealed class QuickReferenceWindow : Window
     private readonly TextBlock note = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
 
     /// <param name="pages">(title, Markdown) of each page, in order.</param>
-    public QuickReferenceWindow(IEnumerable<(string Title, string Markdown)> pages)
+    public QuickReferenceView(IEnumerable<(string Title, string Markdown)> pages)
     {
         Title = "Quick Reference";
-        Width = 1000;
-        Height = 720;
-        MinWidth = 640;
-        MinHeight = 400;
-        WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        OpenSize = new Size(1000, 720);
+        MinimumSize = new Size(640, 400);
 
         var stack = new StackPanel { Margin = new Thickness(14, 8, 14, 14), Spacing = 6 };
         var entries = new List<(string Text, int Block)>();

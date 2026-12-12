@@ -3,7 +3,6 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
-using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 
 namespace Hopper6502;
@@ -22,7 +21,7 @@ public sealed class RealBoardPanel : UserControl
     private readonly TextBlock status = new() { Margin = new Thickness(0, 6, 0, 0), TextWrapping = Avalonia.Media.TextWrapping.Wrap, MaxWidth = 650, HorizontalAlignment = HorizontalAlignment.Left };
     private readonly List<Button> transferButtons = new();
     private readonly DispatcherTimer timer;
-    private ComPortLink? link;
+    private ISerialLink? link;
     private SerialTransfer? transfer;
     private HexSend? hexSend;
     private HexInstall? install;            // Install /bin
@@ -105,9 +104,7 @@ public sealed class RealBoardPanel : UserControl
     /// <summary>True while a COM port is open.</summary>
     public bool Connected => link != null;
 
-    private Window Owner => (Window)TopLevel.GetTopLevel(this)!;
-
-    private IStorageProvider StorageProvider => Owner.StorageProvider;
+    private TopLevel Top => TopLevel.GetTopLevel(this)!;
 
     /// <summary>The status line, for tests.</summary>
     internal string Status => status.Text ?? "";
@@ -115,7 +112,7 @@ public sealed class RealBoardPanel : UserControl
     private void FillPorts()
     {
         string? chosen = ports.SelectedItem as string;
-        var names = ComPortLink.PortNames();
+        var names = Host.Platform.SerialPortNames();
         ports.ItemsSource = names;
         if (chosen != null && names.Contains(chosen)) ports.SelectedItem = chosen;
         else if (names.Length > 0) ports.SelectedIndex = names.Length - 1;  // a USB adapter is usually the last
@@ -131,7 +128,7 @@ public sealed class RealBoardPanel : UserControl
         }
         try
         {
-            link = new ComPortLink(name);
+            link = Host.Platform.OpenSerial(name);
             link.Received += bytes => Dispatcher.UIThread.Post(() => OnReceived(bytes));
             connect.Content = "Disconnect";
             ports.IsEnabled = false;
@@ -242,7 +239,7 @@ public sealed class RealBoardPanel : UserControl
         {
             try
             {
-                File.WriteAllBytes(saveTo, data);
+                HostFiles.Current.WriteBytes(saveTo, data);
                 status.Text = $"Received {data.Length} bytes into {saveTo}.";
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -274,17 +271,17 @@ public sealed class RealBoardPanel : UserControl
     private async Task SendFile()
     {
         if (link == null || !AtPrompt()) return;
-        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions { Title = "Send a file to the board (XMODEM)", AllowMultiple = false });
-        string? path = files.Count > 0 ? files[0].TryGetLocalPath() : null;
+        var files = await Host.Platform.PickToOpenAsync(Top, new FilePick("Send a file to the board (XMODEM)"));
+        string? path = files.Count > 0 ? files[0] : null;
         if (path == null) return;
         byte[] data;
-        try { data = File.ReadAllBytes(path); }
+        try { data = HostFiles.Current.ReadBytes(path); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             status.Text = $"Could not read {path}: {ex.Message}";
             return;
         }
-        string? name = await InputDialog.Ask(Owner, "Send File to SBC", "The name on the board (1-15 of a-z, A-Z, 0-9, '.' and '-'):", AppletUploader.BoardFileName(path));
+        string? name = await InputDialog.Ask("Send File to SBC", "The name on the board (1-15 of a-z, A-Z, 0-9, '.' and '-'):", AppletUploader.BoardFileName(path));
         if (string.IsNullOrWhiteSpace(name)) return;
         Start(SerialTransfer.Send(name.Trim(), data));
     }
@@ -292,10 +289,9 @@ public sealed class RealBoardPanel : UserControl
     private async Task ReceiveFile()
     {
         if (link == null || !AtPrompt()) return;
-        string? name = await InputDialog.Ask(Owner, "Receive File from SBC", "The file on the board:");
+        string? name = await InputDialog.Ask("Receive File from SBC", "The file on the board:");
         if (string.IsNullOrWhiteSpace(name)) return;
-        var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions { Title = $"Save {name.Trim()} on this PC", SuggestedFileName = name.Trim() });
-        string? path = file?.TryGetLocalPath();
+        string? path = await Host.Platform.PickToSaveAsync(Top, new FilePick($"Save {name.Trim()} on this PC") { SuggestedName = name.Trim() });
         if (path == null) return;
         saveTo = path;
         Start(SerialTransfer.Receive(name.Trim()));
@@ -307,7 +303,7 @@ public sealed class RealBoardPanel : UserControl
         string? path = await PickHex("Send a program to the board (its .hex: hex installs it)");
         if (path == null) return;
         string name = AppletUploader.FileNameFor(Path.GetFileNameWithoutExtension(path));
-        hexSend = new HexSend(BiosShell.Unix.Hex(name) + "\r", File.ReadAllText(path));
+        hexSend = new HexSend(BiosShell.Unix.Hex(name) + "\r", HostFiles.Current.ReadText(path));
         Write(hexSend.Start());
         status.Text = $"Typed hex {name}; the HEX follows when the board asks for it.";
         terminal.Focus();
@@ -317,7 +313,7 @@ public sealed class RealBoardPanel : UserControl
     private void InstallBin()
     {
         if (link == null || !AtPrompt()) return;
-        var (programs, errors) = BinPrograms.Build(p => File.Exists(p) ? File.ReadAllText(p) : null);
+        var (programs, errors) = BinPrograms.Build(HostFiles.TryReadText);
         if (programs.Count == 0)
         {
             status.Text = "No programs for /bin were found (Applets/Commands above the IDE's folder).";
@@ -335,7 +331,7 @@ public sealed class RealBoardPanel : UserControl
         if (link == null || !AtPrompt()) return;
         string? path = await PickHex("Flash a new BIOS (the v3 board's BIOS.hex, built for the v3 board)");
         if (path == null) return;
-        hexSend = new HexSend("FLASH\r", File.ReadAllText(path));
+        hexSend = new HexSend("FLASH\r", HostFiles.Current.ReadText(path));
         Write(hexSend.Start());
         status.Text = "Typed FLASH; the BIOS follows when the board asks for it. Press the board's reset button when it says FLASHED.";
         terminal.Focus();
@@ -343,12 +339,7 @@ public sealed class RealBoardPanel : UserControl
 
     private async Task<string?> PickHex(string title)
     {
-        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
-        {
-            Title = title,
-            AllowMultiple = false,
-            FileTypeFilter = new[] { new FilePickerFileType("Intel HEX") { Patterns = new[] { "*.hex" } } },
-        });
-        return files.Count > 0 ? files[0].TryGetLocalPath() : null;
+        var files = await Host.Platform.PickToOpenAsync(Top, new FilePick(title) { Kinds = new[] { ("Intel HEX", new[] { "*.hex" }) } });
+        return files.Count > 0 ? files[0] : null;
     }
 }

@@ -6,7 +6,7 @@ namespace Hopper6502;
 /// The real board's serial line through a COM port (the v2 / v3 board's USB serial adapter):
 /// 115200 baud, 8-N-1, RTS/CTS. Bytes that arrive are raised on a background thread. UI-free.
 /// </summary>
-public sealed class ComPortLink : IDisposable
+public sealed class ComPortLink : ISerialLink
 {
     private readonly SerialPort port;
 

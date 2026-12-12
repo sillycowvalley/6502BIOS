@@ -17,13 +17,17 @@ public sealed class Preprocessor
     private readonly List<AsmMessage> messages;
     private readonly HashSet<string> visited = new(StringComparer.OrdinalIgnoreCase);
     private readonly Func<string, string?> readFile;
+    private readonly Func<string, IEnumerable<string>?> listFolder;
 
     /// <summary>Creates a preprocessor.</summary>
     /// <param name="defines">Symbols defined before the program starts (board and command-line symbols).</param>
     /// <param name="messages">Where errors go.</param>
     /// <param name="readFile">Returns a file's text, or null if it does not exist (lets the IDE supply unsaved editor text).</param>
-    public Preprocessor(IEnumerable<string> defines, List<AsmMessage> messages, Func<string, string?>? readFile = null)
+    /// <param name="listFolder">Returns a folder's entries (full paths), or null if it is not a folder; defaults to the disk.</param>
+    public Preprocessor(IEnumerable<string> defines, List<AsmMessage> messages, Func<string, string?>? readFile = null,
+        Func<string, IEnumerable<string>?>? listFolder = null)
     {
+        this.listFolder = listFolder ?? (folder => Directory.Exists(folder) ? Directory.EnumerateFileSystemEntries(folder) : null);
         Defines = new HashSet<string>(defines, StringComparer.Ordinal);
         this.messages = messages;
         this.readFile = readFile ?? (path => File.Exists(path) ? File.ReadAllText(path) : null);
@@ -286,11 +290,9 @@ public sealed class Preprocessor
             bool onDisk = true;
             foreach (string part in full[root.Length..].Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries))
             {
-                string? match = onDisk && Directory.Exists(current)
-                    ? Directory.EnumerateFileSystemEntries(current).FirstOrDefault(e => Path.GetFileName(e) == part)
-                      ?? Directory.EnumerateFileSystemEntries(current)
-                          .FirstOrDefault(e => string.Equals(Path.GetFileName(e), part, StringComparison.OrdinalIgnoreCase))
-                    : null;
+                var entries = onDisk ? listFolder(current)?.ToList() : null;
+                string? match = entries?.FirstOrDefault(e => Path.GetFileName(e) == part)
+                    ?? entries?.FirstOrDefault(e => string.Equals(Path.GetFileName(e), part, StringComparison.OrdinalIgnoreCase));
                 if (match == null) onDisk = false;
                 current = match ?? Path.Combine(current, part);
             }

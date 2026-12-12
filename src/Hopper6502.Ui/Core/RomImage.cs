@@ -33,13 +33,13 @@ public sealed class RomImage
     /// </summary>
     public static RomImage Load(string path, Func<string, string?>? textOf = null, IEnumerable<string>? defines = null)
     {
-        if (!File.Exists(path)) throw new InvalidDataException($"{path} was not found.");
+        if (!HostFiles.Current.FileExists(path)) throw new InvalidDataException($"{path} was not found.");
         if (path.EndsWith(".hex", StringComparison.OrdinalIgnoreCase))
         {
-            var (image, origin) = ParseIntelHex(File.ReadAllText(path));
+            var (image, origin) = ParseIntelHex(HostFiles.Current.ReadText(path));
             return new RomImage(image, origin, null, path);
         }
-        var options = new AssemblerOptions { ReadFile = textOf };
+        var options = new AssemblerOptions { ReadFile = textOf ?? HostFiles.TryReadText, ListFolder = HostFiles.ListFolder };
         if (defines != null) options.Defines = new(defines);
         var result = Assembler.Assemble(path, options);
         if (!result.Success)
@@ -60,13 +60,13 @@ public sealed class RomImage
         string[] candidates = board == Hopper6502.Emu.BoardModel.V3
             ? new[] { Path.Combine("BIOS", "V3", "BIOS.asm") }
             : new[] { Path.Combine("BIOS", "BIOS.asm") };
-        var dir = new DirectoryInfo(startFolder ?? AppContext.BaseDirectory);
+        var dir = new DirectoryInfo(startFolder ?? HostFiles.Current.AppFolder);
         while (dir != null)
         {
             foreach (string relative in candidates)
             {
                 string candidate = Path.Combine(dir.FullName, relative);
-                if (File.Exists(candidate)) return candidate;
+                if (HostFiles.Current.FileExists(candidate)) return candidate;
             }
             dir = dir.Parent;
         }
@@ -76,11 +76,11 @@ public sealed class RomImage
     /// <summary>A file of the repository's Applets folder (Applets/Tools/receive.asm, say) found above a folder, or null.</summary>
     public static string? FindApplet(string relative, string? startFolder = null)
     {
-        var dir = new DirectoryInfo(startFolder ?? AppContext.BaseDirectory);
+        var dir = new DirectoryInfo(startFolder ?? HostFiles.Current.AppFolder);
         while (dir != null)
         {
             string candidate = Path.Combine(dir.FullName, "Applets", relative);
-            if (File.Exists(candidate)) return candidate;
+            if (HostFiles.Current.FileExists(candidate)) return candidate;
             dir = dir.Parent;
         }
         return null;

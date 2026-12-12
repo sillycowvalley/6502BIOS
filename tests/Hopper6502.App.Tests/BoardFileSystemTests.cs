@@ -48,7 +48,7 @@ public class BoardFileSystemTests
         Receive(board, "notes.txt", "SOME NOTES\n"u8.ToArray(), format: true);
         byte[] card = board.Session.CardSnapshot(BoardFileSystem.CardMetadataSectors);
         byte[] whole = board.Session.CardSnapshot();
-        var window = new BoardFilesWindow(() => card, _ => true, () => whole);
+        var window = new BoardFilesView(() => card, _ => true, () => whole);
         window.Show();
         Dispatcher.UIThread.RunJobs();
         Assert.Contains(window.Lines, l => l.StartsWith("notes.txt", StringComparison.Ordinal) && l.Contains("11 bytes"));
@@ -60,7 +60,7 @@ public class BoardFileSystemTests
         window.CaptureRenderedFrame()?.Save(Path.Combine(folder, "board-files.png"));
         window.Close();
 
-        var blank = new BoardFilesWindow(() => new byte[BoardFileSystem.CardMetadataSectors * 512], _ => true);
+        var blank = new BoardFilesView(() => new byte[BoardFileSystem.CardMetadataSectors * 512], _ => true);
         blank.Show();
         Dispatcher.UIThread.RunJobs();
         Assert.Contains("not formatted", blank.Summary);

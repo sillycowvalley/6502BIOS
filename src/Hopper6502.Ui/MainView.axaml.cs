@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -9,31 +8,30 @@ using Avalonia.Threading;
 namespace Hopper6502;
 
 /// <summary>
-/// The IDE's window: the sources in tabs, the board's console, Messages and the debugger's
-/// panes, under a menu bar with Visual Studio's keys. This part holds the set-up, the menus and
-/// the keys; MainWindow.Files.cs the files and editors; MainWindow.Debug.cs building, running and
-/// debugging.
+/// The IDE's main screen: the sources in tabs, the board's console, Messages and the debugger's
+/// panes, under a menu bar with Visual Studio's keys. A window hosts it on Windows (MainWindow),
+/// the page in the browser. This part holds the set-up, the menus and the keys;
+/// MainView.Files.cs the files and editors; MainView.Debug.cs building, running and debugging.
 /// </summary>
-public partial class MainWindow : Window
+public partial class MainView : UserControl
 {
     private readonly DispatcherTimer timer;
-    private readonly WindowLayout layout;
     private readonly List<MessageItem> messages = new();
-    private bool closeConfirmed;
 
     private AppSettings Settings => SavedSettings.Current;
 
+    private static IHopperPlatform Platform => Host.Platform;
+
     private bool Dark => Application.Current?.ActualThemeVariant == ThemeVariant.Dark;
 
-    public MainWindow() : this(Array.Empty<string>()) { }
+    public MainView() : this(Array.Empty<string>()) { }
 
     /// <summary>Opens the files given (or those open last time).</summary>
-    public MainWindow(IReadOnlyList<string> startFiles)
+    public MainView(IReadOnlyList<string> startFiles)
     {
         InitializeComponent();
         AddHandler(KeyDownEvent, OnWindowKeyDown, RoutingStrategies.Tunnel);
         var settings = Settings;
-        layout = new WindowLayout(this, settings.MainWindow);
 
         if (settings.BottomHeight is double bottom && double.IsFinite(bottom) && bottom >= 140)
             MainGrid.RowDefinitions[2].Height = new GridLength(bottom);
@@ -47,21 +45,26 @@ public partial class MainWindow : Window
         AppletModeMenu.IsChecked = settings.RunMode == RunMode.BiosApplet;
         ShowBoardChoice();
 
+        // What only some platforms have: Exit and the settings folder on Windows, the real board over a COM port.
+        ExitSeparator.IsVisible = ExitMenu.IsVisible = Platform.CanExit;
+        SettingsFolderSeparator.IsVisible = SettingsFolderMenu.IsVisible = Platform.HasSettingsFolder;
+        RealBoardSeparator.IsVisible = RealBoardMenu.IsVisible = Platform.HasSerial;
+        Platform.ExtendFileMenu(FileMenu, this);
+
         Tabs.SelectionChanged += (_, _) => OnActiveDocumentChanged();
         Terminal.Send += OnTerminalSend;
         Terminal.CopyRequested += () => OnConsoleCopy(this, new RoutedEventArgs());
         Terminal.PasteRequested += () => OnConsolePaste(this, new RoutedEventArgs());
         Terminal.Model.Reply += text => session?.Send(text);
 
-        Closing += OnClosing;
-
-        timer = new DispatcherTimer(TimeSpan.FromMilliseconds(30), DispatcherPriority.Background, OnTick);
+        timer = new DispatcherTimer(TimeSpan.FromMilliseconds(Platform.EmulatorThread ? 30 : 15), DispatcherPriority.Background, OnTick);
         timer.Start();
 
-        var files = startFiles.Where(File.Exists).ToList();
-        if (files.Count == 0) files = settings.OpenFiles.Where(File.Exists).ToList();
+        var store = HostFiles.Current;
+        var files = startFiles.Where(store.FileExists).ToList();
+        if (files.Count == 0) files = settings.OpenFiles.Where(store.FileExists).ToList();
         foreach (string file in files) OpenFile(file, activate: false);
-        string? active = startFiles.FirstOrDefault(File.Exists) ?? settings.ActiveFile;
+        string? active = startFiles.FirstOrDefault(store.FileExists) ?? settings.ActiveFile;
         var activeDoc = documents.FirstOrDefault(d => SamePath(d.Path, active)) ?? documents.FirstOrDefault();
         if (activeDoc != null) Tabs.SelectedItem = activeDoc.Tab;
         if (documents.Count == 0) NewDocument();
@@ -73,38 +76,63 @@ public partial class MainWindow : Window
         UpdateView();
     }
 
-    // ---- Closing ----
+    // ---- The host: title, closing ----
 
-    private void OnClosing(object? sender, WindowClosingEventArgs e)
+    /// <summary>The title for the window or the browser tab.</summary>
+    public string Title { get; private set; } = "Hopper 6502 IDE";
+
+    /// <summary>The title changed.</summary>
+    public event Action<string>? TitleChanged;
+
+    /// <summary>File → Exit: the host closes (Windows).</summary>
+    public event Action? ExitRequested;
+
+    private void SetTitle(string title)
     {
-        if (!closeConfirmed && documents.Any(d => d.Changed))
+        if (title == Title) return;
+        Title = title;
+        TitleChanged?.Invoke(title);
+    }
+
+    /// <summary>True when an open file has edits not saved.</summary>
+    public bool HasChanges => documents.Any(d => d.Changed);
+
+    /// <summary>Asks about each file with unsaved edits; true when the view may close.</summary>
+    public async Task<bool> MayCloseAsync()
+    {
+        foreach (var doc in documents.Where(d => d.Changed).ToList())
         {
-            e.Cancel = true;
-            CloseAfterAsking();
-            return;
+            Tabs.SelectedItem = doc.Tab;
+            if (!await MayDiscard(doc)) return false;
         }
+        return true;
+    }
+
+    /// <summary>The host is closing: stops the board and the real board's port, keeps the settings.</summary>
+    public void Shutdown()
+    {
         StopSession();
         RealBoard.Shut();
         timer.Stop();
         foreach (var d in documents) d.Watcher?.Dispose();
         var settings = Settings;
-        settings.MainWindow = layout.Placement;
         settings.BottomHeight = MainGrid.RowDefinitions[2].ActualHeight > 0 ? MainGrid.RowDefinitions[2].ActualHeight : settings.BottomHeight;
         settings.OpenFiles = documents.Where(d => d.Path != null).Select(d => d.Path!).ToList();
         settings.ActiveFile = ActiveDocument?.Path;
         SavedSettings.Save();
     }
 
-    private async void CloseAfterAsking()
+    /// <summary>Keeps which files are open in the settings (the browser keeps them as it goes: a tab just closes).</summary>
+    internal void RememberOpenFiles()
     {
-        foreach (var doc in documents.Where(d => d.Changed).ToList())
-        {
-            Tabs.SelectedItem = doc.Tab;
-            if (!await MayDiscard(doc)) return;
-        }
-        closeConfirmed = true;
-        Close();
+        Settings.OpenFiles = documents.Where(d => d.Path != null).Select(d => d.Path!).ToList();
+        Settings.ActiveFile = ActiveDocument?.Path;
     }
+
+    /// <summary>The clipboard of the window or page the view is in.</summary>
+    private Avalonia.Input.Platform.IClipboard? Clipboard => TopLevel.GetTopLevel(this)?.Clipboard;
+
+    private TopLevel Top => TopLevel.GetTopLevel(this) ?? throw new InvalidOperationException("The view is not shown");
 
     // ---- Keys ----
 
@@ -168,7 +196,7 @@ public partial class MainWindow : Window
 
     // ---- View and Help menus ----
 
-    private void OnExit(object? sender, RoutedEventArgs e) => Close();
+    private void OnExit(object? sender, RoutedEventArgs e) => ExitRequested?.Invoke();
 
     private void OnDarkMode(object? sender, RoutedEventArgs e) => SetDarkMode(DarkModeMenu.IsChecked);
 
@@ -182,10 +210,10 @@ public partial class MainWindow : Window
         foreach (var doc in documents) ApplyColours(doc);
     }
 
-    private void OnAbout(object? sender, RoutedEventArgs e) =>
-        new SplashWindow { IsAbout = true, WindowStartupLocation = WindowStartupLocation.CenterOwner }.ShowDialog(this);
+    private async void OnAbout(object? sender, RoutedEventArgs e) =>
+        await Platform.Windows.ShowDialogAsync(new SplashView { IsAbout = true });
 
-    private QuickReferenceWindow? quickReference;
+    private QuickReferenceView? quickReference;
 
     /// <summary>Help → Quick Reference (F1): opens it at the word under the editor's caret, if there is an entry for it.</summary>
     private void OnQuickReference(object? sender, RoutedEventArgs e)
@@ -200,7 +228,7 @@ public partial class MainWindow : Window
     }
 
     /// <summary>Opens (or brings forward) the Quick Reference, at a word's entry if it has one.</summary>
-    internal QuickReferenceWindow? OpenQuickReference(string word)
+    internal QuickReferenceView? OpenQuickReference(string word)
     {
         if (quickReference == null)
         {
@@ -208,16 +236,16 @@ public partial class MainWindow : Window
             foreach (string name in QuickReference.Pages)
             {
                 string? path = FindDoc(name);
-                if (path != null) pages.Add((name, File.ReadAllText(path)));
+                if (path != null) pages.Add((name, HostFiles.Current.ReadText(path)));
             }
             if (pages.Count == 0)
             {
                 Report("The Quick Reference pages (Docs/Assembler.md, API.md, Shell.md) were not found above the IDE's folder.", MessageLevel.Warning);
                 return null;
             }
-            quickReference = new QuickReferenceWindow(pages);
-            quickReference.Closed += (_, _) => quickReference = null;
-            quickReference.Show(this);
+            quickReference = new QuickReferenceView(pages);
+            quickReference.Closed += () => quickReference = null;
+            Platform.Windows.Show(quickReference);
         }
         else
         {
@@ -229,10 +257,10 @@ public partial class MainWindow : Window
 
     private static string? FindDoc(string name)
     {
-        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir != null; dir = dir.Parent)
+        for (var dir = new DirectoryInfo(HostFiles.Current.AppFolder); dir != null; dir = dir.Parent)
         {
             string path = Path.Combine(dir.FullName, "Docs", name);
-            if (File.Exists(path)) return path;
+            if (HostFiles.Current.FileExists(path)) return path;
         }
         return null;
     }
@@ -241,36 +269,13 @@ public partial class MainWindow : Window
     private void OnHelpAssembler(object? sender, RoutedEventArgs e) => OpenDoc("Assembler.md");
     private void OnHelpApi(object? sender, RoutedEventArgs e) => OpenDoc("API.md");
 
-    /// <summary>Opens a page of the repository's Docs folder in the program Windows has for it.</summary>
-    private void OpenDoc(string name)
+    /// <summary>Opens a page of the repository's Docs folder (Windows: in the program Windows has for it).</summary>
+    private async void OpenDoc(string name)
     {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir != null && !File.Exists(Path.Combine(dir.FullName, "Docs", name))) dir = dir.Parent;
-        if (dir == null)
-        {
-            Report($"Docs/{name} was not found above the IDE's folder.");
-            return;
-        }
-        Shell(Path.Combine(dir.FullName, "Docs", name));
+        if (await Platform.OpenDocumentAsync(Top, name) is { } problem) Report(problem);
     }
 
-    private void OnOpenSettingsFolder(object? sender, RoutedEventArgs e)
-    {
-        Directory.CreateDirectory(AppSettings.Folder);
-        Shell(AppSettings.Folder);
-    }
-
-    private void Shell(string target)
-    {
-        try
-        {
-            Process.Start(new ProcessStartInfo(target) { UseShellExecute = true });
-        }
-        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
-        {
-            Report($"Could not open {target}: {ex.Message}");
-        }
-    }
+    private void OnOpenSettingsFolder(object? sender, RoutedEventArgs e) => Platform.OpenSettingsFolder();
 
     // ---- Messages ----
 
@@ -331,7 +336,7 @@ public partial class MainWindow : Window
     // ---- The timer ----
 
     /// <summary>
-    /// Thirty times a second: files changed on disk are reloaded, the board's serial output goes
+    /// Every 30 ms (15 ms in the browser, where the tick also runs the board): files changed on disk are reloaded, the board's serial output goes
     /// to the console (and to an applet upload in progress), a stop of the board is noticed, and
     /// the panes are refreshed.
     /// </summary>
@@ -343,9 +348,16 @@ public partial class MainWindow : Window
             doc.ReloadPending = false;
             ReloadFromDisk(doc);
         }
+        session?.Advance(EmulatorBudget);       // the browser: the board runs here, between frames
         PumpSession();
         Terminal.Refresh();
     }
+
+    /// <summary>
+    /// The longest the timer's tick runs the board where it has no thread of its own (the browser),
+    /// so the page still draws and takes keys between ticks.
+    /// </summary>
+    private static readonly TimeSpan EmulatorBudget = TimeSpan.FromMilliseconds(12);
 
     /// <summary>One tick of the timer, for tests.</summary>
     internal void Tick() => OnTick(null, EventArgs.Empty);
@@ -393,7 +405,7 @@ public partial class MainWindow : Window
     private void UpdateView()
     {
         var doc = ActiveDocument;
-        Title = TitleFor(doc);
+        SetTitle(TitleFor(doc));
         foreach (var d in documents) d.HeaderText.Text = d.FileName + (d.Changed ? " *" : "");
         UpdateDebugMenus();
         UpdateCaret();

@@ -3,7 +3,6 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.Media;
-using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 
 namespace Hopper6502;
@@ -12,7 +11,7 @@ namespace Hopper6502;
 /// Tools → Board Files: the files on the emulated CompactFlash card (v2) or flash (v3): the
 /// running board's, else the image file's, refreshed each second, with Copy to Board and Save to PC.
 /// </summary>
-public sealed class BoardFilesWindow : Window
+public sealed class BoardFilesView : HostedView
 {
     private readonly Func<byte[]?> listing;
     private readonly Func<byte[]?>? wholeDisk;
@@ -28,20 +27,16 @@ public sealed class BoardFilesWindow : Window
     /// <param name="copyToBoard">Copies a PC file to the board (the main window's Copy File to Board).</param>
     /// <param name="wholeDisk">All of the disk's bytes, to save a file (null: <paramref name="listing"/> has them all).</param>
     /// <param name="disk">What the disk is called: "card" or "flash".</param>
-    public BoardFilesWindow(Func<byte[]?> listing, Func<string, bool> copyToBoard, Func<byte[]?>? wholeDisk = null, string disk = "card")
+    public BoardFilesView(Func<byte[]?> listing, Func<string, bool> copyToBoard, Func<byte[]?>? wholeDisk = null, string disk = "card")
     {
         this.listing = listing;
         this.wholeDisk = wholeDisk;
         this.disk = disk;
         this.copyToBoard = copyToBoard;
         Title = "Board Files";
-        Width = 430;
-        Height = 420;
-        MinWidth = 340;
-        MinHeight = 260;
-        WindowStartupLocation = WindowStartupLocation.CenterOwner;
-        ShowInTaskbar = false;
-        list.FontFamily = new FontFamily("Cascadia Mono, Consolas, DejaVu Sans Mono, Menlo, monospace");
+        OpenSize = new Size(430, 420);
+        MinimumSize = new Size(340, 260);
+        list.FontFamily = Fonts.Code;
         list.FontSize = 12;
 
         Button Make(string text, EventHandler<Avalonia.Interactivity.RoutedEventArgs> click)
@@ -74,9 +69,15 @@ public sealed class BoardFilesWindow : Window
         Content = panel;
 
         timer = new DispatcherTimer(TimeSpan.FromSeconds(1), DispatcherPriority.Background, (_, _) => Refresh(force: false));
-        Opened += (_, _) => { Refresh(force: true); timer.Start(); };
-        Closed += (_, _) => timer.Stop();
     }
+
+    protected override void Opened()
+    {
+        Refresh(force: true);
+        timer.Start();
+    }
+
+    protected override void Closing() => timer.Stop();
 
     /// <summary>The lines in the list, for tests.</summary>
     internal IReadOnlyList<string> Lines => list.ItemsSource as IReadOnlyList<string> ?? Array.Empty<string>();
@@ -105,12 +106,10 @@ public sealed class BoardFilesWindow : Window
 
     private async Task CopyToBoard()
     {
-        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
-        {
-            Title = $"Copy a file to the emulated board's {disk}",
-            AllowMultiple = false,
-        });
-        string? chosen = files.Count > 0 ? files[0].TryGetLocalPath() : null;
+        var top = TopLevel.GetTopLevel(this);
+        if (top == null) return;
+        var files = await Host.Platform.PickToOpenAsync(top, new FilePick($"Copy a file to the emulated board's {disk}"));
+        string? chosen = files.Count > 0 ? files[0] : null;
         if (chosen != null) copyToBoard(chosen);
     }
 
@@ -128,21 +127,8 @@ public sealed class BoardFilesWindow : Window
         string name = line.Split(' ', StringSplitOptions.RemoveEmptyEntries)[0];
         byte[]? bytes = ReadFile(name);
         if (bytes == null) return;
-        var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
-        {
-            Title = $"Save {name} on this PC",
-            SuggestedFileName = name,
-        });
-        string? path = file?.TryGetLocalPath();
-        if (path == null) return;
-        try
-        {
-            File.WriteAllBytes(path, bytes);
-            summary.Text = $"Saved {name} ({bytes.Length} bytes) to {path}.";
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            summary.Text = $"Could not save {name}: {ex.Message}";
-        }
+        var top = TopLevel.GetTopLevel(this);
+        if (top == null) return;
+        if (await Host.Platform.SaveToComputerAsync(top, $"Save {name} on this computer", name, bytes) is { } said) summary.Text = said;
     }
 }

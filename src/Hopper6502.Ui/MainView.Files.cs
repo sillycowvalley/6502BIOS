@@ -3,7 +3,6 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
-using Avalonia.Platform.Storage;
 using AvaloniaEdit;
 using AvaloniaEdit.Document;
 using AvaloniaEdit.Search;
@@ -11,13 +10,11 @@ using AvaloniaEdit.Search;
 namespace Hopper6502;
 
 /// <summary>The files: tabs, editors, opening and saving, reloading what another editor saved, and the Edit menu.</summary>
-public partial class MainWindow
+public partial class MainView
 {
     private readonly List<SourceDocument> documents = new();
     private int untitledCount;
 
-    private static readonly FilePickerFileType AsmFiles = new("Hopper Assembly") { Patterns = new[] { "*.asm" } };
-    private static readonly FilePickerFileType AllFiles = new("All files") { Patterns = new[] { "*" } };
 
     /// <summary>The document in the selected tab.</summary>
     internal SourceDocument? ActiveDocument => documents.FirstOrDefault(d => ReferenceEquals(d.Tab, Tabs.SelectedItem));
@@ -36,7 +33,7 @@ public partial class MainWindow
     {
         var doc = FindDocument(path);
         if (doc != null) return doc.Text;
-        return File.Exists(path) ? File.ReadAllText(path) : null;
+        return HostFiles.TryReadText(path);
     }
 
     // ---- Tabs and editors ----
@@ -61,7 +58,7 @@ public partial class MainWindow
         var editor = new TextEditor
         {
             ShowLineNumbers = true,
-            FontFamily = new FontFamily("Cascadia Mono, Consolas, DejaVu Sans Mono, Menlo, monospace"),
+            FontFamily = Fonts.Code,
             FontSize = Settings.EditorFontSize,
             HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
             VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
@@ -193,7 +190,7 @@ public partial class MainWindow
             string text;
             try
             {
-                text = File.ReadAllText(full);
+                text = HostFiles.Current.ReadText(full);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
@@ -256,15 +253,10 @@ public partial class MainWindow
     /// <summary>File → New Applet / New ROM Program: asks for a folder and a name, writes the program, opens it.</summary>
     private async Task NewProgram(bool applet)
     {
-        var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
-        {
-            Title = applet ? "The folder for the new applet" : "The folder for the new ROM program",
-            SuggestedStartLocation = await SourceFolder(),
-            AllowMultiple = false,
-        });
-        string? folder = folders.Count > 0 ? folders[0].TryGetLocalPath() : null;
+        string? folder = await Platform.PickFolderAsync(Top,
+            applet ? "The folder for the new applet" : "The folder for the new ROM program", SourceFolder());
         if (folder == null) return;
-        string? name = await InputDialog.Ask(this, applet ? "New Applet" : "New ROM Program",
+        string? name = await InputDialog.Ask(applet ? "New Applet" : "New ROM Program",
             "Its name (a letter, then letters and digits):", applet ? "Hello" : "HelloRom");
         if (name == null) return;
         CreateProgram(folder, name.Trim(), applet);
@@ -280,7 +272,7 @@ public partial class MainWindow
             {
                 string? applets = RomImage.FindApplet(Path.Combine("System", "Definitions.asm")) is { } definitions
                     ? Path.GetDirectoryName(Path.GetDirectoryName(definitions)) : null;
-                var (program, copied) = Templates.CreateApplet(folder, name, applets ?? Path.Combine(AppContext.BaseDirectory, "Applets"));
+                var (program, copied) = Templates.CreateApplet(folder, name, applets ?? Path.Combine(HostFiles.Current.AppFolder, "Applets"));
                 path = program;
                 foreach (string c in copied) Report($"Copied {c} (the System units and the BIOS interface the applet uses).");
             }
@@ -304,27 +296,29 @@ public partial class MainWindow
 
     private async void OnOpen(object? sender, RoutedEventArgs e)
     {
-        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        var files = await Platform.PickToOpenAsync(Top, new FilePick("Open Hopper Assembly")
         {
-            Title = "Open Hopper Assembly",
-            SuggestedStartLocation = await SourceFolder(),
+            StartFolder = SourceFolder(),
             AllowMultiple = true,
-            FileTypeFilter = new[] { AsmFiles, AllFiles },
+            Kinds = new[] { FilePick.AsmFiles, FilePick.AllFiles },
         });
         if (files.Count > 0) LeavingPlace();
-        foreach (var file in files)
-        {
-            string? chosen = file.TryGetLocalPath();
-            if (chosen != null) OpenFile(chosen);
-        }
+        foreach (string chosen in files) OpenFile(chosen);
+    }
+
+    /// <summary>Asks for one file to open (starting in the active file's folder); its path, or null.</summary>
+    private async Task<string?> PickOne(FilePick pick)
+    {
+        var files = await Platform.PickToOpenAsync(Top, pick with { StartFolder = pick.StartFolder ?? SourceFolder() });
+        return files.Count > 0 ? files[0] : null;
     }
 
     /// <summary>Where Open and Save As start: the active file's folder, else the last file's.</summary>
-    private async Task<IStorageFolder?> SourceFolder()
+    private string? SourceFolder()
     {
         string? file = ActiveDocument?.Path ?? Settings.RecentFiles.FirstOrDefault();
         string? folder = file != null ? Path.GetDirectoryName(Path.GetFullPath(file)) : null;
-        return folder != null && Directory.Exists(folder) ? await StorageProvider.TryGetFolderFromPathAsync(folder) : null;
+        return folder != null && HostFiles.Current.FolderExists(folder) ? folder : null;
     }
 
     private async void OnSave(object? sender, RoutedEventArgs e)
@@ -347,20 +341,24 @@ public partial class MainWindow
     private async Task<bool> Save(SourceDocument doc)
     {
         if (doc.Path == null) return await SaveAs(doc);
+        if (HostFiles.Current.IsReadOnly(doc.Path))
+        {
+            Report($"{doc.FileName} is one of the built-in files, which stay as they are: save your version under another name.", MessageLevel.Warning);
+            return await SaveAs(doc);
+        }
         string text = doc.Text;
+        string before = doc.SavedText;
         try
         {
-            if (doc.Watcher != null) doc.Watcher.EnableRaisingEvents = false;
-            File.WriteAllText(doc.Path, text);
+            doc.SavedText = text;           // before the write, so the watcher's notice of it is not taken for another program's
+            HostFiles.Current.WriteText(doc.Path, text);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
+            doc.SavedText = before;         // not saved
             Report($"Could not save {doc.FileName}: {ex.Message}", MessageLevel.Error);
+            UpdateView();
             return false;
-        }
-        finally
-        {
-            if (doc.Watcher != null) doc.Watcher.EnableRaisingEvents = true;
         }
         doc.SavedText = text;
         UpdateView();
@@ -369,15 +367,13 @@ public partial class MainWindow
 
     private async Task<bool> SaveAs(SourceDocument doc)
     {
-        var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        string? chosen = await Platform.PickToSaveAsync(Top, new FilePick("Save Hopper Assembly")
         {
-            Title = "Save Hopper Assembly",
-            SuggestedStartLocation = await SourceFolder(),
-            SuggestedFileName = doc.FileName,
+            StartFolder = SourceFolder(),
+            SuggestedName = doc.FileName,
             DefaultExtension = "asm",
-            FileTypeChoices = new[] { AsmFiles },
+            Kinds = new[] { FilePick.AsmFiles },
         });
-        string? chosen = file?.TryGetLocalPath();
         if (chosen == null) return false;
         doc.Path = Path.GetFullPath(chosen);
         Settings.AddRecent(doc.Path);
@@ -390,7 +386,7 @@ public partial class MainWindow
     private async void OnReload(object? sender, RoutedEventArgs e)
     {
         if (ActiveDocument is not { Path: not null } doc) return;
-        if (doc.Changed && await SaveChangesDialog.Ask(this, doc.FileName, discardOnly: true) != SaveChangesAnswer.DontSave) return;
+        if (doc.Changed && await SaveChangesDialog.Ask(doc.FileName, discardOnly: true) != SaveChangesAnswer.DontSave) return;
         LoadFromDisk(doc);
     }
 
@@ -404,7 +400,7 @@ public partial class MainWindow
     private async Task<bool> MayDiscard(SourceDocument doc)
     {
         if (!doc.Changed) return true;
-        return await SaveChangesDialog.Ask(this, doc.FileName) switch
+        return await SaveChangesDialog.Ask(doc.FileName) switch
         {
             SaveChangesAnswer.Save => await Save(doc),
             SaveChangesAnswer.DontSave => true,
@@ -423,7 +419,7 @@ public partial class MainWindow
             string target = path;
             item.Click += (_, _) =>
             {
-                if (File.Exists(target)) { LeavingPlace(); OpenFile(target); }
+                if (HostFiles.Current.FileExists(target)) { LeavingPlace(); OpenFile(target); }
                 else Report($"{target} is no longer there.", MessageLevel.Warning);
             };
             items.Add(item);
@@ -439,36 +435,17 @@ public partial class MainWindow
     private void Watch(SourceDocument doc)
     {
         doc.Watcher?.Dispose();
-        doc.Watcher = null;
-        if (doc.Path == null) return;
-        string? directory = Path.GetDirectoryName(doc.Path);
-        if (directory == null || !Directory.Exists(directory)) return;
-        try
-        {
-            var watcher = new FileSystemWatcher(directory, Path.GetFileName(doc.Path))
-            {
-                NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.FileName | NotifyFilters.Size,
-            };
-            watcher.Changed += (_, _) => doc.ReloadPending = true;
-            watcher.Created += (_, _) => doc.ReloadPending = true;
-            watcher.Renamed += (_, _) => doc.ReloadPending = true;
-            watcher.EnableRaisingEvents = true;
-            doc.Watcher = watcher;
-        }
-        catch (Exception ex) when (ex is IOException or ArgumentException or PlatformNotSupportedException)
-        {
-            // no watching on this file system: Reload still works
-        }
+        doc.Watcher = doc.Path == null ? null : HostFiles.Current.Watch(doc.Path, () => doc.ReloadPending = true);
     }
 
     /// <summary>The file changed on disk: our own save is ignored; anything else replaces the text unless it has unsaved edits.</summary>
     private void ReloadFromDisk(SourceDocument doc)
     {
-        if (doc.Path == null || !File.Exists(doc.Path)) return;
+        if (doc.Path == null || !HostFiles.Current.FileExists(doc.Path)) return;
         string disk;
         try
         {
-            disk = File.ReadAllText(doc.Path);
+            disk = HostFiles.Current.ReadText(doc.Path);
         }
         catch (IOException)
         {
@@ -490,7 +467,7 @@ public partial class MainWindow
         if (doc.Path == null) return;
         try
         {
-            text ??= File.ReadAllText(doc.Path);
+            text ??= HostFiles.Current.ReadText(doc.Path);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -555,7 +532,7 @@ public partial class MainWindow
     {
         var editor = ActiveEditor;
         if (editor == null) return;
-        string? answer = await InputDialog.Ask(this, "Go To Line",
+        string? answer = await InputDialog.Ask("Go To Line",
             $"Line number (1 - {editor.Document.LineCount}):", editor.TextArea.Caret.Line.ToString());
         if (int.TryParse(answer, out int line)) GoToLine(editor, line, 1);
     }

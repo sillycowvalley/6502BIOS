@@ -10,10 +10,11 @@ namespace Hopper6502.IdeTests;
 public sealed class Board : IDisposable
 {
     /// <summary>A v2 board (14 MHz, a blank card) running the BIOS.</summary>
-    public Board()
+    /// <param name="ownThread">False: the session runs only when the test calls Advance, as in the browser.</param>
+    public Board(bool ownThread = true)
     {
         var built = TestPaths.BuildBios();
-        Session = new EmulatorSession();
+        Session = new EmulatorSession(ownThread: ownThread);
         Session.LoadRom(built.Image, built.Origin);
         Session.Reset();
     }
