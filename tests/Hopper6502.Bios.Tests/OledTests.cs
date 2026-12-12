@@ -79,6 +79,80 @@ public class OledTests
         Assert.True(m.Disk.Read("c/hello").Length < 200);
     }
 
+    /// <summary>
+    /// fmandel.c (floats and the OLED): its top half, 4 bands of 8 rows, then a key stops it.
+    /// Every pixel is checked against the same sums in .NET single precision, so the C floats
+    /// (cc's literals and conversions, Float.asm's IEEE arithmetic) must round as IEEE 754 does.
+    /// </summary>
+    [Fact]
+    public void FloatMandelbrotDrawsTheSet()
+    {
+        var oled = new Ssd1306();
+        var m = Compile("fmandel", Sample("fmandel.c"), oled);
+        int frames = oled.Frames;
+        m.Mark();
+        m.Type("/c/fmandel\r");
+        long limit = m.Cycles + 14_000_000L * 120;
+        while (oled.Frames < frames + 5 && m.Cycles < limit)     // the clear, then 4 bands
+            m.Run(1_000_000);
+        m.Type("x");
+        string text = m.WaitFor("/c $ ", 14_000_000L * 20).Replace("\r", "");
+        log.WriteLine(text);
+        log.WriteLine(oled.Picture(0, 128, 4));
+        Assert.Contains("Stopped", text);
+        AssertTopHalf(oled);
+    }
+
+    /// <summary>
+    /// Applets/Asm/Samples/MandOled.asm: the same picture in Hopper Assembly, built by asm on the
+    /// board with Float.asm and the C runtime's COled.
+    /// </summary>
+    [Fact]
+    public void AssemblyFloatMandelbrotDrawsTheSet()
+    {
+        var oled = new Ssd1306();
+        var m = CcTests.Card(TestPaths.Repo(Path.Combine("Applets", "Asm", "Samples", "MandOled.asm")), oled);
+        string built = m.Command("asm mandoled.asm", 14_000_000L * 60);
+        log.WriteLine(built);
+        Assert.DoesNotContain("rror", built);
+        int frames = oled.Frames;
+        m.Mark();
+        m.Type("/c/mandoled\r");
+        long limit = m.Cycles + 14_000_000L * 120;
+        while (oled.Frames < frames + 5 && m.Cycles < limit)     // the clear, then 4 bands
+            m.Run(1_000_000);
+        m.Type("x");
+        string text = m.WaitFor("/c $ ", 14_000_000L * 20).Replace("\r", "");
+        log.WriteLine(text);
+        log.WriteLine(oled.Picture(0, 128, 4));
+        Assert.Contains("Stopped", text);
+        AssertTopHalf(oled);
+    }
+
+    // rows 0-31 of the set, as .NET's floats draw it
+    private static void AssertTopHalf(Ssd1306 oled)
+    {
+        for (int py = 0; py < 32; py++)
+        {
+            float cy = (py - 32) * 0.0390625f;
+            for (int px = 0; px < 128; px++)
+            {
+                float cx = px * 0.0234375f - 2.1f;
+                float zx = 0, zy = 0;
+                int n = 0;
+                while (n < 24)
+                {
+                    float xx = zx * zx, yy = zy * zy;
+                    if (xx + yy > 4.0f) break;
+                    zy = 2.0f * zx * zy + cy;
+                    zx = xx - yy + cx;
+                    n++;
+                }
+                Assert.True(oled.Lit(px, py) == (n == 24), $"({px}, {py})");
+            }
+        }
+    }
+
     [Theory]
     [InlineData("pong.c", "Pong: any key ends it")]
     [InlineData("snake.c", "Snake: any key ends it")]

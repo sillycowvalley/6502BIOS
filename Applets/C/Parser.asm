@@ -185,6 +185,11 @@ unit Parser
                     consume();
                     LDA #Token.Long
                 }
+                case Token.Float:
+                {
+                    consume();
+                    LDA #Token.Float
+                }
                 default:
                 {
                     // Not a type
@@ -692,6 +697,7 @@ unit Parser
                         case Token.FilePtr:
                         case Token.Int:
                         case Token.Long:
+                        case Token.Float:
                         {
                             STA ZP.TEMP
                             consume();
@@ -1631,6 +1637,7 @@ unit Parser
                parseVariableDeclaration(); // A = type
             }
             case Token.Long:
+            case Token.Float:
             case Token.FilePtr:
             case Token.Int:
             {
@@ -2674,6 +2681,70 @@ unit Parser
     }
     
     // Parse primary expressions (literals, identifiers, parenthesized)
+    // An integer or float literal (A = AST.NodeType.IntLit or FloatLit): its 4 bytes from the
+    // token. -> IDY
+    literal32()
+    {
+        AST.CreateNode(); // -> IDX (A = the node type)
+        if (NC) { return; }
+        
+        // Save the node
+        LDA ZP.IDXL
+        PHA
+        LDA ZP.IDXH
+        PHA
+        
+        // Allocate 4 bytes for the 32-bit value
+        LDA # 4
+        STA ZP.ACCL
+        STZ ZP.ACCH
+        Memory.Allocate(); // -> IDX
+        if (NC)
+        {
+            PLA
+            STA ZP.IDXH
+            PLA
+            STA ZP.IDXL
+            AST.FreeNode();
+            LDA # Error.OutOfMemory
+            Errors.ShowLine();
+            return;
+        }
+        
+        // Copy the 32-bit value from TokenBuffer to allocated memory
+        LDY #0
+        LDA [Lexer.TokenBuffer], Y
+        STA [ZP.IDX], Y
+        INY
+        LDA [Lexer.TokenBuffer], Y
+        STA [ZP.IDX], Y
+        INY
+        LDA [Lexer.TokenBuffer], Y
+        STA [ZP.IDX], Y
+        INY
+        LDA [Lexer.TokenBuffer], Y
+        STA [ZP.IDX], Y
+        
+        // Store pointer in ACC for SetData
+        LDA ZP.IDXL
+        STA ZP.ACCL
+        LDA ZP.IDXH
+        STA ZP.ACCH
+        
+        // Restore node and set data pointer
+        PLA
+        STA ZP.IDXH
+        PLA
+        STA ZP.IDXL
+        AST.SetData(); // IDX[iData] = ACC (pointer to 4-byte value)
+        
+        // Move to IDY for return
+        AST.IDXToIDY();
+        
+        consume();  // Move past the literal
+        SEC
+    }
+
     parsePrimary() // -> IDY
     {
         LDA currentToken
@@ -2794,66 +2865,13 @@ unit Parser
             }
             case Token.IntegerLiteral:
             {
-                // Create IntLit node
                 LDA #AST.NodeType.IntLit
-                AST.CreateNode(); // -> IDX
-                if (NC) { return; }
-                
-                // Save the node
-                LDA ZP.IDXL
-                PHA
-                LDA ZP.IDXH
-                PHA
-                
-                // Allocate 4 bytes for the 32-bit value
-                LDA # 4
-                STA ZP.ACCL
-                STZ ZP.ACCH
-                Memory.Allocate(); // -> IDX
-                if (NC)
-                {
-                    PLA
-                    STA ZP.IDXH
-                    PLA
-                    STA ZP.IDXL
-                    AST.FreeNode();
-                    LDA # Error.OutOfMemory
-                    Errors.ShowLine();
-                    return;
-                }
-                
-                // Copy the 32-bit value from TokenBuffer to allocated memory
-                LDY #0
-                LDA [Lexer.TokenBuffer], Y
-                STA [ZP.IDX], Y
-                INY
-                LDA [Lexer.TokenBuffer], Y
-                STA [ZP.IDX], Y
-                INY
-                LDA [Lexer.TokenBuffer], Y
-                STA [ZP.IDX], Y
-                INY
-                LDA [Lexer.TokenBuffer], Y
-                STA [ZP.IDX], Y
-                
-                // Store pointer in ACC for SetData
-                LDA ZP.IDXL
-                STA ZP.ACCL
-                LDA ZP.IDXH
-                STA ZP.ACCH
-                
-                // Restore node and set data pointer
-                PLA
-                STA ZP.IDXH
-                PLA
-                STA ZP.IDXL
-                AST.SetData(); // IDX[iData] = ACC (pointer to 4-byte value)
-                
-                // Move to IDY for return
-                AST.IDXToIDY();
-                
-                consume();  // Move past the literal
-                SEC
+                literal32();
+            }
+            case Token.FloatLiteral:
+            {
+                LDA #AST.NodeType.FloatLit
+                literal32();
             }
             
             case Token.StringLiteral:
@@ -3104,6 +3122,7 @@ LDA #'x' Print.Char();
                 }
                 case Token.Char:
                 case Token.Long:
+                case Token.Float:
                 case Token.FilePtr:
                 case Token.Int:
                 case Token.Void:

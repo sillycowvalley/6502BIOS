@@ -101,6 +101,7 @@ unit AsmGen
         Int  = 2,     // 16 bits, signed
         Ptr  = 3,     // 16 bits, unsigned (char*, FILE*)
         Long = 4,     // 32 bits, signed
+        Float = 5,    // 32 bits, IEEE single (System/Float.asm)
     }
 
     enum Src
@@ -149,7 +150,7 @@ unit AsmGen
     }
     const string mnemonics = "LDA STA LDY INY CLC SEC ADC SBC CMP ORA AND EOR PHA PLA STZ INC DEC ASL ROL ";
 
-    const byte[] widths   = { 0, 1, 2, 2, 4 };
+    const byte[] widths   = { 0, 1, 2, 2, 4, 4 };
     const byte[] condText = { 'Z', 0, 0, 'N', 'Z', 0, 'C', 0, 0, 'N', 'C', 0, 'M', 'I', 0, 'P', 'L', 0 };
 
     const string tTop      = "ZP.TOP";
@@ -198,6 +199,19 @@ unit AsmGen
     const string tMalloc   = "CIo.Malloc";
     const string tFree     = "CIo.Free";
     const string tFOpen    = "CFile.FOpen";
+    const string tFromLong = "CFloat.FromLong";
+    const string tToLong   = "CFloat.ToLong";
+    const string tFAdd     = "CFloat.Add";
+    const string tFSub     = "CFloat.Sub";
+    const string tFMul     = "CFloat.Mul";
+    const string tFDiv     = "CFloat.Div";
+    const string tFPrint   = "CFloat.Print";
+    const string tFLT      = "Float.LT";
+    const string tFGT      = "Float.GT";
+    const string tFLE      = "Float.LE";
+    const string tFGE      = "Float.GE";
+    const string tFEQ      = "Float.EQ";
+    const string tFNE      = "Float.NE";
     const string tOBegin   = "COled.Begin";
     const string tOClear   = "COled.Clear";
     const string tOShow    = "COled.Show";
@@ -287,7 +301,8 @@ unit AsmGen
         line();
     }
 
-    const byte[] unitBits    = { 0x01, 0x02, 0x04, 0x08, 0x10, 0x20 };
+    const byte[] unitBits    = { 0x01, 0x02, 0x04, 0x08, 0x10, 0x20, 0x40 };
+    const byte unitFloat     = 0x40;
     // each Builtin's unit (in Builtin's order; None: none)
     const byte[] builtinUnits = {
         0x04, 0x04,                                     // printf, putchar: CPrint
@@ -295,7 +310,7 @@ unit AsmGen
         0x10, 0x10, 0x10, 0x10, 0x10, 0x10,             // fopen .. fwrite: CFile
         0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20,       // oled ..: COled
         0x00 };
-    const string tUnitPaths  = "cruntime\0cmath\0cprint\0cio\0cfile\0coled\0";
+    const string tUnitPaths  = "cruntime\0cmath\0cprint\0cio\0cfile\0coled\0cfloat\0";
     const string tUsesPrefix = "uses \"/usr/include/c/";
 
     // Writes the uses lines for the runtime units the program called (unitsUsed).
@@ -335,7 +350,7 @@ unit AsmGen
                 if (Z) { break; }
             }
             INX
-            CPX #6
+            CPX #7
             if (Z) { break; }
         }
         AsmOut.NewLine();
@@ -719,6 +734,8 @@ unit AsmGen
         if (Z) { LDA #CType.Ptr return; }
         CMP #Token.FilePtr
         if (Z) { LDA #CType.Ptr return; }
+        CMP #Token.Float
+        if (Z) { LDA #CType.Float return; }
         LDA #CType.Void
     }
 
@@ -779,6 +796,10 @@ unit AsmGen
             case AST.NodeType.CharLit:
             {
                 LDA #CType.Char
+            }
+            case AST.NodeType.FloatLit:
+            {
+                LDA #CType.Float
             }
             case AST.NodeType.StringLit:
             {
@@ -1011,6 +1032,7 @@ unit AsmGen
             case AST.NodeType.IntLit:
             {
                 literalValue();
+                asWanted();
                 LDA #Src.Imm
                 STA srcKind
                 SEC
@@ -1021,6 +1043,23 @@ unit AsmGen
                 STZ srcValue1
                 STZ srcValue2
                 STZ srcValue3
+                asWanted();
+                LDA #Src.Imm
+                STA srcKind
+                SEC
+            }
+            case AST.NodeType.FloatLit:
+            {
+                literalValue();
+                LDA gT
+                CMP #CType.Float
+                if (NZ)
+                {
+                    // a float where an integer is wanted: made one now
+                    srcToNext();
+                    Float.ToLong();
+                    nextToSrc();
+                }
                 LDA #Src.Imm
                 STA srcKind
                 SEC
@@ -1034,9 +1073,42 @@ unit AsmGen
                 if (NZ) { CLC return; }
                 child();
                 nodeType();
+                CMP #AST.NodeType.FloatLit
+                if (Z)
+                {
+                    literalValue();
+                    LDA srcValue3
+                    EOR #0x80           // -x: the sign bit
+                    STA srcValue3
+                    LDA gT
+                    CMP #CType.Float
+                    if (NZ)
+                    {
+                        srcToNext();
+                        Float.ToLong();
+                        nextToSrc();
+                    }
+                    LDA #Src.Imm
+                    STA srcKind
+                    SEC
+                    return;
+                }
                 CMP #AST.NodeType.IntLit
                 if (NZ) { CLC return; }
                 literalValue();
+                LDA gT
+                CMP #CType.Float
+                if (Z)
+                {
+                    asWanted();
+                    LDA srcValue3
+                    EOR #0x80
+                    STA srcValue3
+                    LDA #Src.Imm
+                    STA srcKind
+                    SEC
+                    return;
+                }
                 SEC
                 LDA #0
                 SBC srcValue0
@@ -1072,10 +1144,23 @@ unit AsmGen
                 }
                 CMP #1
                 if (NZ) { CLC return; }
-                // a variable as wide as gT, or wider
+                // a variable as wide as gT, or wider (and a float only as a float)
                 LDY #AST.iVarType
                 LDA [ZP.IDX], Y
                 tokenType();
+                CMP #CType.Float
+                if (Z)
+                {
+                    LDX gT
+                    CPX #CType.Float
+                    if (NZ) { CLC return; }
+                }
+                else
+                {
+                    LDX gT
+                    CPX #CType.Float
+                    if (Z) { CLC return; }
+                }
                 width();
                 STA gTemp
                 LDA gT
@@ -1096,6 +1181,12 @@ unit AsmGen
     // / and % only on 0..32767 (an int's sign is not known here) and not by 0.
     foldBinOp()
     {
+        LDA gT
+        CMP #CType.Float
+        if (Z) { CLC return; }
+        typeOf();
+        CMP #CType.Float
+        if (Z) { CLC return; }
         LDY #AST.iBinOp
         LDA [ZP.IDX], Y
         CMP #AST.BinOpType.Add
@@ -1277,6 +1368,41 @@ unit AsmGen
         INY
         LDA [ZP.IDY], Y
         STA srcValue3
+    }
+
+    // An integer literal's srcValue as a float when gT is Float (made now, by Float.FromLong)
+    asWanted()
+    {
+        LDA gT
+        CMP #CType.Float
+        if (NZ) { return; }
+        srcToNext();
+        Float.FromLong();
+        nextToSrc();
+    }
+
+    srcToNext()
+    {
+        LDX #3
+        loop
+        {
+            LDA srcValue0, X
+            STA ZP.NEXT0, X
+            DEX
+            if (MI) { break; }
+        }
+    }
+
+    nextToSrc()
+    {
+        LDX #3
+        loop
+        {
+            LDA ZP.NEXT0, X
+            STA srcValue0, X
+            DEX
+            if (MI) { break; }
+        }
     }
 
     // srcKind and srcOffset = the VarDecl in IDX's place
@@ -1490,6 +1616,28 @@ unit AsmGen
         STA gTemp
         CPX gTemp
         if (Z) { return; }
+        CMP #CType.Void
+        if (Z) { return; }
+        CMP #CType.Float
+        if (Z)
+        {
+            // to a float: to a long first, then CFloat.FromLong
+            LDA #CType.Long
+            convert();
+            LDA #(tFromLong % 256)
+            LDY #(tFromLong / 256)
+            callLine();
+            return;
+        }
+        CPX #CType.Float
+        if (Z)
+        {
+            // from a float: CFloat.ToLong (toward zero), then its low bytes
+            LDA #(tToLong % 256)
+            LDY #(tToLong / 256)
+            callLine();
+            return;
+        }
         CMP #CType.Char
         if (Z) { return; }
         CMP #CType.Void
@@ -1814,6 +1962,15 @@ unit AsmGen
         PHA                         // the operator
         typeOf();
         PHA                         // the type
+        CMP #CType.Float
+        if (Z)
+        {
+            PLA
+            PLA
+            genFloatOp();
+            LDA #CType.Float
+            return;
+        }
         TSX
         LDA 0x0102, X
         CMP #AST.BinOpType.Mul
@@ -2086,6 +2243,72 @@ unit AsmGen
         STA ZP.IDXL
     }
 
+    // A float + - * / (the BinOp in IDX): NEXT = the left side, TOP = the right, then CFloat's
+    // call leaves the result in TOP.
+    genFloatOp()
+    {
+        LDY #AST.iBinOp
+        LDA [ZP.IDX], Y
+        LDX #0
+        CMP #AST.BinOpType.Add
+        if (Z) { LDX #1 }
+        CMP #AST.BinOpType.Sub
+        if (Z) { LDX #2 }
+        CMP #AST.BinOpType.Mul
+        if (Z) { LDX #3 }
+        CMP #AST.BinOpType.Div
+        if (Z) { LDX #4 }
+        CPX #0
+        if (Z)
+        {
+            LDA #Error.NotImplemented   // % & | on floats
+            fail();
+            return;
+        }
+        PHX
+        floatOperands();
+        PLX
+        LDA floatOpsL-1, X
+        LDY floatOpsH-1, X
+        callLine();
+    }
+    const byte[] floatOpsL = { tFAdd % 256, tFSub % 256, tFMul % 256, tFDiv % 256 };
+    const byte[] floatOpsH = { tFAdd / 256, tFSub / 256, tFMul / 256, tFDiv / 256 };
+
+    // NEXT = the BinOp in IDX's left side as a float, TOP = its right side as a float
+    floatOperands()
+    {
+        LDA ZP.IDXL
+        PHA
+        LDA ZP.IDXH
+        PHA
+        child();
+        LDA #CType.Float
+        genAs();
+        PLA
+        STA ZP.IDXH
+        PLA
+        STA ZP.IDXL
+        child();
+        next();
+        LDA #CType.Float
+        simpleSource();
+        if (C)
+        {
+            LDA #4
+            topToNext();
+            LDA #CType.Float
+            loadTop();
+            return;
+        }
+        LDA #4
+        pushTop();
+        LDA #CType.Float
+        genAs();
+        LDA #4
+        pullNext();
+    }
+
     // TOP = 1 if condition A holds, else 0 (an int)
     materialise()
     {
@@ -2162,6 +2385,28 @@ unit AsmGen
         PLA
         PHA
         genAs();
+        CMP #CType.Float
+        if (Z)
+        {
+            // -x: flip the sign bit
+            LDX #Op.Lda
+            STX gOp
+            LDA #3
+            opTop();
+            LDX #Op.Eor
+            mnem();
+            LDA #'#'
+            AsmOut.Char();
+            LDA #0x80
+            AsmOut.Byte();
+            AsmOut.NewLine();
+            LDX #Op.Sta
+            STX gOp
+            LDA #3
+            opTop();
+            PLA
+            return;
+        }
         width();
         STA gW
         LDX #Op.Sec
@@ -2216,6 +2461,16 @@ unit AsmGen
         LDA [ZP.IDX], Y
         tokenType();
         STA gT
+        CMP #CType.Float
+        if (Z)
+        {
+            PLA
+            PLA
+            LDA #Error.NotImplemented   // ++ / -- on a float
+            fail();
+            LDA #CType.Float
+            return;
+        }
         PLA
         STA gTemp2              // the operator
         PLA
@@ -2803,6 +3058,9 @@ unit AsmGen
     }
     assignOpTry()
     {
+        LDA gT
+        CMP #CType.Float
+        if (Z) { CLC return; }
         LDA srcKind
         CMP #Src.Global
         if (NZ) { CLC return; }
@@ -3261,6 +3519,23 @@ unit AsmGen
         PLA
         STA ZP.IDXL
         PLA                         // the operator
+        LDX gT
+        CPX #CType.Float
+        if (Z)
+        {
+            // floats: NEXT op TOP by Float's compare, C set if it holds
+            SEC
+            SBC #AST.BinOpType.LT
+            TAX
+            PHX
+            floatOperands();
+            PLX
+            LDA floatCmpL, X
+            LDY floatCmpH, X
+            callLine();
+            LDA #Cond.IsC
+            return;
+        }
         PHA
         LDX gT
         PHX                         // the type
@@ -3385,6 +3660,10 @@ unit AsmGen
         LDA compareConds, X
     }
     const byte[] compareConds = { Cond.IsNC, Cond.IsC, Cond.IsMI, Cond.IsPL };
+
+    // Float's compares, in BinOpType order from LT: LT GT LE GE EQ NE
+    const byte[] floatCmpL = { tFLT % 256, tFGT % 256, tFLE % 256, tFGE % 256, tFEQ % 256, tFNE % 256 };
+    const byte[] floatCmpH = { tFLT / 256, tFGT / 256, tFLE / 256, tFGE / 256, tFEQ / 256, tFNE / 256 };
 
     // BVC +2, EOR #0x80: N = (a < b) for signed values
     signFix()
@@ -4328,6 +4607,27 @@ unit AsmGen
                 STA gWidth
                 nextChar();
             }
+            // %.nf: n digits after the point (6 if not given)
+            LDA #6
+            STA gPrec
+            LDA [gPtr]
+            CMP #'.'
+            if (Z)
+            {
+                nextChar();
+                STZ gPrec
+                loop
+                {
+                    LDA [gPtr]
+                    CMP #'0'
+                    if (NC) { break; }
+                    CMP #('9'+1)
+                    if (C) { break; }
+                    SBC #('0'-1)    // C was clear: - '0'
+                    STA gPrec
+                    nextChar();
+                }
+            }
             STZ gLong
             LDA [gPtr]
             CMP #'l'
@@ -4426,6 +4726,18 @@ unit AsmGen
             genAs();
             LDA #(tPrintUns % 256)
             LDY #(tPrintUns / 256)
+            callLine();
+            return;
+        }
+        CMP #'f'
+        if (Z)
+        {
+            LDA #CType.Float
+            genAs();
+            LDA gPrec
+            ldaDec();
+            LDA #(tFPrint % 256)
+            LDY #(tFPrint / 256)
             callLine();
             return;
         }
@@ -4973,6 +5285,7 @@ unit AsmGen
     Generate()
     {
         STZ genFailed
+        STZ unitsUsed
         LDA #Src.Top
         STA gDst
         STZ strNextL
@@ -5016,7 +5329,14 @@ unit AsmGen
             PHA
             nodeType();
             CMP #AST.NodeType.VarDecl
-            if (Z) { placeGlobal(); }
+            if (Z)
+            {
+                LDY #AST.iVarType
+                LDA [ZP.IDX], Y
+                CMP #Token.Float
+                if (Z) { useFloat(); }
+                placeGlobal();
+            }
             else
             {
                 CMP #AST.NodeType.ConstDecl
@@ -5031,7 +5351,6 @@ unit AsmGen
         AsmOut.NewLine();
 
         STZ needFrames
-        STZ unitsUsed
         planFrames();
         LDA needFrames
         if (NZ)
@@ -5205,6 +5524,10 @@ unit AsmGen
             CMP fnCount
             if (Z) { break; }
             fnNode();
+            LDY #AST.iReturnType
+            LDA [ZP.IDX], Y
+            CMP #Token.Float
+            if (Z) { useFloat(); }
             LDA fI
             reachRow();
             child();
@@ -5463,6 +5786,7 @@ unit AsmGen
     const byte iOffset = 0x7C;
     const byte shiftN  = 0x7B;      // shiftMul's n
     const byte needFrames = 0xC7;   // not zero if a function keeps its variables in a frame
+    const byte gPrec     = 0xBC;    // printf's %.nf digits
     const byte unitsUsed = 0xBD;    // the runtime units the program calls: bit 0 CRuntime, 1 CMath, 2 CPrint, 3 CIo, 4 CFile, 5 COled
     const byte forNodeL = 0xBE;     // the innermost for loop (for continue)
     const byte forNodeH = 0xBF;
@@ -5483,6 +5807,77 @@ unit AsmGen
         LDA [rowA], Y
         ORA bitMask
         STA [rowA], Y
+    }
+
+    // The program uses floats: CFloat (and so System/Float)
+    useFloat()
+    {
+        LDA #unitFloat
+        ORA unitsUsed
+        STA unitsUsed
+    }
+
+    // A printf (IDX = its name's Identifier) with %f in its format needs CFloat
+    printfFloats()
+    {
+        LDA ZP.IDXL
+        PHA
+        LDA ZP.IDXH
+        PHA
+        next();
+        nodeType();
+        CMP #AST.NodeType.StringLit
+        if (Z)
+        {
+            LDY #AST.iData
+            LDA [ZP.IDX], Y
+            STA ZP.IDYL
+            INY
+            LDA [ZP.IDX], Y
+            STA ZP.IDYH
+            LDY #0
+            LDX #0                  // in a conversion
+            loop
+            {
+                LDA [ZP.IDY], Y
+                if (Z) { break; }
+                CPX #0
+                if (Z)
+                {
+                    CMP #'%'
+                    if (Z) { LDX #1 }
+                }
+                else
+                {
+                    CMP #'f'
+                    if (Z) { useFloat(); LDX #0 }
+                    else
+                    {
+                        // digits, '.' and 'l' go on; anything else ends it
+                        CMP #'.'
+                        if (NZ)
+                        {
+                            CMP #'l'
+                            if (NZ)
+                            {
+                                CMP #'0'
+                                if (NC) { LDX #0 }
+                                else
+                                {
+                                    CMP #('9'+1)
+                                    if (C) { LDX #0 }
+                                }
+                            }
+                        }
+                    }
+                }
+                INY
+            }
+        }
+        PLA
+        STA ZP.IDXH
+        PLA
+        STA ZP.IDXL
     }
 
     // The calls to user functions in the node list at IDX (and under it) set their bits in rowA.
@@ -5509,6 +5904,10 @@ unit AsmGen
                 ORA unitsUsed
                 STA unitsUsed
                 PLA
+                PHA
+                CMP #Builtin.Printf
+                if (Z) { printfFloats(); }
+                PLA
                 CMP #Builtin.None
                 if (Z)
                 {
@@ -5525,6 +5924,18 @@ unit AsmGen
                 STA ZP.IDXH
                 LDA 0x0102, X
                 STA ZP.IDXL
+            }
+            nodeType();
+            CMP #AST.NodeType.FloatLit
+            if (Z) { useFloat(); }
+            nodeType();
+            CMP #AST.NodeType.VarDecl
+            if (Z)
+            {
+                LDY #AST.iVarType
+                LDA [ZP.IDX], Y
+                CMP #Token.Float
+                if (Z) { useFloat(); }
             }
             nodeType();
             CMP #AST.NodeType.BinOp
