@@ -444,20 +444,45 @@ unit ScreenBuffer
     // Clear buffer with current background color
     Clear()
     {
+        LDA #0
+        ClearFrom();
+    }
+    
+    // Clear the rows from row A to the end with the current background color (for a caller
+    // that redraws all the rows above), and home the cursor
+    ClearFrom()
+    {
         Suspend();
+        
+        PHA
+        TAY
+        LDA #0
+        calculateOffset(); // A = col, Y = row
         
         packAttributes(); // current background, foreground and attributes
         STA ZP.TEMP       // Save packed attributes
 
-        // Start at beginning of buffer
-        LDA sbBufferL
+        // Start at the row
+        CLC
+        LDA sbOffsetL
+        ADC sbBufferL
         STA ZP.IDXL
-        LDA sbBufferH
+        LDA sbOffsetH
+        ADC sbBufferH
         STA ZP.IDXH
+        
+        PLX // row
+        CPX sbHeight
+        if (C) // no rows
+        {
+            STZ CursorCol
+            STZ CursorRow
+            Resume();
+            return;
+        }
 
         // Every cell becomes a space: only cells that are not one already (in these attributes)
         // are marked dirty, so the terminal is sent only what changes
-        LDX #0 // row
         loop
         {
             STZ msbChanged
@@ -578,6 +603,56 @@ unit ScreenBuffer
         if (C)
         {
             INC ZP.IDXH
+        }
+    }
+    
+    // to be called from renderLine, instead of CharFast() for each remaining column:
+    // fills the row from column X to the end with spaces in msbAttribute
+    // Output: X = sbWidth, CursorCol = sbWidth
+    CharFastFill()
+    {
+        TXA
+        CMP sbWidth
+        if (C) { return; }
+        STZ msbChanged
+        LDY #0
+        loop
+        {
+            LDA [ZP.IDX], Y
+            CMP #' '
+            if (Z) // a clean space
+            {
+                INY
+                LDA [ZP.IDX], Y
+                DEY
+                CMP msbAttribute
+                if (Z) // in these attributes: no change
+                {
+                    INY
+                    INY
+                    INX
+                    CPX sbWidth
+                    if (Z) { break; }
+                    continue;
+                }
+            }
+            LDA #(' ' | dirtyBit)
+            STA [ZP.IDX], Y
+            INY
+            LDA msbAttribute
+            STA [ZP.IDX], Y
+            INY
+            INC msbChanged
+            INX
+            CPX sbWidth
+            if (Z) { break; }
+        }
+        STX CursorCol
+        LDA msbChanged
+        if (NZ)
+        {
+            LDY sbPrepRow
+            markRow();
         }
     }
     
@@ -875,38 +950,41 @@ unit ScreenBuffer
                 {
                     AND # charMask
                     STA [ZP.IDX], Y // clear dirty
-                    STA msbCharacter
-                    STY msbY
-                    
-                    // move the terminal's cursor to the cell
-                    TYA
-                    LSR A
-                    LDY msbRow
-                    moveTo();
-                    
-                    // its attributes
-                    LDY msbY
-                    INY
-                    LDA [ZP.IDX], Y
-                    Screen.SetAttributes();
-                    
-                    LDA msbCharacter
-                    Screen.Char(); // SysCalls : munt A, X
-                    
-                    LDA msbCharacter
-                    SEC
-                    SBC #' '
-                    CMP #(0x7F - ' ')
-                    if (C) // a control character: where the terminal's cursor went is not known
+                    if (NZ) // not a 0 (a terminal draws nothing for a 0, and stays where it is)
                     {
-                        LDA # unknownRow
-                        STA sbTermRow
+                        STA msbCharacter
+                        STY msbY
+                    
+                        // move the terminal's cursor to the cell
+                        TYA
+                        LSR A
+                        LDY msbRow
+                        moveTo();
+                    
+                        // its attributes
+                        LDY msbY
+                        INY
+                        LDA [ZP.IDX], Y
+                        Screen.SetAttributes();
+                    
+                        LDA msbCharacter
+                        Screen.Char(); // SysCalls : munt A, X
+                    
+                        LDA msbCharacter
+                        SEC
+                        SBC #' '
+                        CMP #(0x7F - ' ')
+                        if (C) // a control character: where the terminal's cursor went is not known
+                        {
+                            LDA # unknownRow
+                            STA sbTermRow
+                        }
+                        else
+                        {
+                            INC sbTermCol // drawing Char advanced column
+                        }
+                        LDY msbY
                     }
-                    else
-                    {
-                        INC sbTermCol // drawing Char advanced column
-                    }
-                    LDY msbY
                 } // dirty
                 INY
                 INY
