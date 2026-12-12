@@ -245,46 +245,91 @@ unit Runtime
             }
         }
         
-        // unsigned: shift NEXT into the remainder, subtract TOP where it fits, 16 steps
-        STZ ZP.ACCL
-        STZ ZP.ACCH
-        LDX #16
-        loop
+        LDA ZP.TOP1
+        if (Z)
         {
-            ASL ZP.NEXT0
-            ROL ZP.NEXT1
-            ROL ZP.ACCL
-            ROL ZP.ACCH
-            if (C)
+            // a divisor below 256: the remainder fits in A (and C), a byte of NEXT at a
+            // time, from the top; a zero high byte is skipped (its quotient byte is 0)
+            LDX #1
+            LDA ZP.NEXT1
+            if (Z) { DEX }
+            LDA #0            // the remainder
+            loop
             {
-                // a 17-bit remainder is always at least TOP
-                SEC
-                LDA ZP.ACCL
-                SBC ZP.TOP0
-                STA ZP.ACCL
-                LDA ZP.ACCH
-                SBC ZP.TOP1
-                STA ZP.ACCH
-                INC ZP.NEXT0
-            }
-            else
-            {
-                SEC
-                LDA ZP.ACCL
-                SBC ZP.TOP0
-                STA operandL
-                LDA ZP.ACCH
-                SBC ZP.TOP1
-                if (C)            // it fits
+                PHA
+                LDA #8
+                STA ZP.ACCH   // the bit count
+                PLA
+                loop
                 {
-                    STA ZP.ACCH
-                    LDA operandL
+                    ASL ZP.NEXT0, X
+                    ROL A
+                    if (C)
+                    {
+                        SBC ZP.TOP0   // a 9-bit remainder is always at least TOP (C is set)
+                        INC ZP.NEXT0, X
+                    }
+                    else
+                    {
+                        CMP ZP.TOP0
+                        if (C)
+                        {
+                            SBC ZP.TOP0
+                            INC ZP.NEXT0, X
+                        }
+                    }
+                    DEC ZP.ACCH
+                    if (Z) { break; }
+                }
+                DEX
+                if (MI) { break; }
+            }
+            STA ZP.ACCL
+            STZ ZP.ACCH
+        }
+        else
+        {
+            // unsigned: shift NEXT into the remainder, subtract TOP where it fits, 16 steps
+            STZ ZP.ACCL
+            STZ ZP.ACCH
+            LDX #16
+            loop
+            {
+                ASL ZP.NEXT0
+                ROL ZP.NEXT1
+                ROL ZP.ACCL
+                ROL ZP.ACCH
+                if (C)
+                {
+                    // a 17-bit remainder is always at least TOP
+                    SEC
+                    LDA ZP.ACCL
+                    SBC ZP.TOP0
                     STA ZP.ACCL
+                    LDA ZP.ACCH
+                    SBC ZP.TOP1
+                    STA ZP.ACCH
                     INC ZP.NEXT0
                 }
+                else
+                {
+                    SEC
+                    LDA ZP.ACCL
+                    SBC ZP.TOP0
+                    STA operandL
+                    LDA ZP.ACCH
+                    SBC ZP.TOP1
+                    if (C)            // it fits
+                    {
+                        STA ZP.ACCH
+                        LDA operandL
+                        STA ZP.ACCL
+                        INC ZP.NEXT0
+                    }
+                }
+                DEX
+                if (Z) { break; }
             }
-            DEX
-            if (Z) { break; }
         }
         
         LDA operandH
@@ -701,9 +746,9 @@ SUBW:
             TAX
             JMP [opCodeJumps, X]  
             
-MULI:                         // the low 16 bits of a product are the same signed or unsigned
-MULW:
-            // NEXT * TOP (low 16 bits): pop 4, push 2. Shift and add, 16 steps.
+MULI:
+            // NEXT * TOP, signed: the product of the sizes, negated if the signs differ (the
+            // low 16 bits, as MULW gives, but a small negative number is a small multiplier)
             PLA
             STA ZP.TOP1
             PLA
@@ -712,11 +757,73 @@ MULW:
             STA ZP.NEXT1
             PLA
             STA ZP.NEXT0
+            STZ operandH      // bit 7: negate the product
+            LDA ZP.NEXT1
+            if (MI)
+            {
+                SEC           // NEXT = -NEXT
+                LDA #0
+                SBC ZP.NEXT0
+                STA ZP.NEXT0
+                LDA #0
+                SBC ZP.NEXT1
+                STA ZP.NEXT1
+                LDA #0b10000000
+                STA operandH
+            }
+            LDA ZP.TOP1
+            if (MI)
+            {
+                SEC           // TOP = -TOP
+                LDA #0
+                SBC ZP.TOP0
+                STA ZP.TOP0
+                LDA #0
+                SBC ZP.TOP1
+                STA ZP.TOP1
+                LDA operandH
+                EOR #0b10000000
+                STA operandH
+            }
+            BRA multiply
+MULW:
+            // NEXT * TOP (low 16 bits): pop 4, push 2
+            PLA
+            STA ZP.TOP1
+            PLA
+            STA ZP.TOP0
+            PLA
+            STA ZP.NEXT1
+            PLA
+            STA ZP.NEXT0
+            STZ operandH
+multiply:
+            // the smaller one multiplies: TOP = min, NEXT = max
+            LDA ZP.NEXT1
+            CMP ZP.TOP1
+            if (Z)
+            {
+                LDA ZP.NEXT0
+                CMP ZP.TOP0
+            }
+            if (NC)           // NEXT < TOP: swap them
+            {
+                LDX ZP.TOP0
+                LDA ZP.NEXT0
+                STA ZP.TOP0
+                STX ZP.NEXT0
+                LDX ZP.TOP1
+                LDA ZP.NEXT1
+                STA ZP.TOP1
+                STX ZP.NEXT1
+            }
             STZ ZP.ACCL       // the product
             STZ ZP.ACCH
-            LDX #16
             loop
             {
+                LDA ZP.TOP0   // no multiplier bits left: done
+                ORA ZP.TOP1
+                if (Z) { break; }
                 LSR ZP.TOP1   // the next bit of the multiplier
                 ROR ZP.TOP0
                 if (C)
@@ -731,8 +838,17 @@ MULW:
                 }
                 ASL ZP.NEXT0
                 ROL ZP.NEXT1
-                DEX
-                if (Z) { break; }
+            }
+            LDA operandH
+            if (MI)
+            {
+                SEC           // product = -product
+                LDA #0
+                SBC ZP.ACCL
+                STA ZP.ACCL
+                LDA #0
+                SBC ZP.ACCH
+                STA ZP.ACCH
             }
             LDA ZP.ACCL
             PHA
