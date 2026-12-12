@@ -250,12 +250,16 @@ unit File
     const byte scan        = ZP.FLENGTHL;
     const byte type        = ZP.FLENGTHH; // DirWalkAction / file type argument
 
+    // Per-call working values in BIOS zero page scratch (one byte shorter and a cycle quicker
+    // than RAM): M5-M7, M10-M14 and M17 are free while File runs (AppendStream uses M0-M4,
+    // ptr is M15/M16, CFile keeps M8/M9 across its File calls, and File calls no Heap or Time).
+
     // State kept apart from the calls that may run during a save (FileExists, FileDir, ...)
     const uint SaveName    = 0x0600;    // name of the file being saved (16 bytes)
     const uint saveEntryL  = 0x0610;    // its directory entry
     const uint saveEntryH  = 0x0611;
-    const uint saveOldL    = 0x0612;    // first sector of the file it replaces (0: none)
-    const uint saveOldH    = 0x0613;
+    const uint saveParentL = 0x0612;    // the folder of the file being saved (just before
+    const uint saveParentH = 0x0613;    //   firstL/H: EndSave copies the four together)
     const uint firstL      = 0x0614;    // first sector of the new file (0: none yet)
     const uint firstH      = 0x0615;
     const uint bufferState = 0x0616;    // what SectorBuffer holds (BufferState)
@@ -275,20 +279,20 @@ unit File
     const byte headerSize  = 10;
     const uint liveFreeL   = 0x0623;    // free sectors now
     const uint liveFreeH   = 0x0624;
-    const uint chainL      = 0x0625;    // a sector being allocated or freed
-    const uint chainH      = 0x0626;
-    const uint counting    = 0x0627;    // freeChain: not 0 to add the freed sectors to liveFree
-    const uint wrapped     = 0x0628;    // allocSector: the search has wrapped round
+    const byte chainL      = ZP.M10;    // a sector being allocated or freed
+    const byte chainH      = ZP.M11;
+    const byte counting    = ZP.M14;    // freeChain: not 0 to add the freed sectors to liveFree
+    const byte wrapped     = ZP.M17;    // allocSector: the search has wrapped round
     const uint cwdL        = 0x0629;    // the current folder (its entry + 1; 0 = the root)
     const uint cwdH        = 0x062A;
-    const uint folderL     = 0x062B;    // the folder a path walk has reached
-    const uint folderH     = 0x062C;
-    const uint entryH      = 0x062D;    // the directory entry found (high byte)
+    const byte folderL     = ZP.M5;    // the folder a path walk has reached
+    const byte folderH     = ZP.M6;
+    const byte entryH      = ZP.M7;    // the directory entry found (high byte)
     const uint freeEntryH  = 0x062E;    // the first free entry (high byte)
-    const uint pathPos     = 0x062F;    // walk: the position in the path at STR
-    const uint walkAll     = 0x0630;    // walk: not 0 to walk the last part of the path too
-    const uint saveParentL = 0x0631;    // the folder of the file being saved
-    const uint saveParentH = 0x0632;
+    const byte pathPos     = ZP.M12;    // walk: the position in the path at STR
+    const byte walkAll     = ZP.M13;    // walk: not 0 to walk the last part of the path too
+    const uint saveOldL    = 0x0631;    // first sector of the file it replaces (0: none)
+    const uint saveOldH    = 0x0632;
     const uint otherL      = 0x0633;    // Rename: the entry being renamed; Delete: the folder
     const uint otherH      = 0x0634;
     const uint nameSize    = 0x0635;    // DirName: the buffer's size
@@ -1659,21 +1663,11 @@ unit File
         LDX #0
         loop
         {
-            LDA saveParentL, X          // saveParentL, saveParentH
+            LDA saveParentL, X          // saveParentL/H (17), then firstL/H (19)
             STA [ptr], Y
             INY
             INX
-            CPX #2
-            if (Z) { break; }
-        }
-        LDX #0
-        loop
-        {
-            LDA firstL, X               // firstL, firstH
-            STA [ptr], Y
-            INY
-            INX
-            CPX #2
+            CPX #4
             if (Z) { break; }
         }
         LDX #0

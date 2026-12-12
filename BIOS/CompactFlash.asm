@@ -206,6 +206,12 @@ unit CompactFlash
     ReadSector()
     {
         startRead();
+        readBoth();
+    }
+
+    // After a command (C clear: it failed): 512 bytes from the card to [buffer].
+    readBoth()
+    {
         if (NC) { return; }
         readPage();
         INC bufferH
@@ -276,12 +282,7 @@ unit CompactFlash
     {
         LDA # cmdIdentify
         command();
-        if (NC) { return; }
-        readPage();
-        INC bufferH
-        readPage();
-        DEC bufferH
-        SEC
+        readBoth();
     }
 
     // 256 bytes from the card to [buffer] (four a loop: the card's wait states make each
