@@ -145,22 +145,22 @@ public class BenchmarkTests
     /// <summary>The v2 figures in Docs/BIOS.md (14 MHz).</summary>
     internal static class Recorded
     {
-        public const long Ls = 210_208;
-        public const long LoadCc = 376_029;
-        public const long Save32 = 912_595;
-        public const long CcHello = 2_648_270;
-        public const long RunHello = 55_308;
-        public const long Vasm = 317_254;
-        public const long VasmSieve = 1_028_833;
-        public const long Vm = 149_541;
-        public const long Math = 1_427_485;
-        public const long Heap = 42_343_642;
-        public const long EditOpen = 1_315_911;
-        public const long EditSave = 3_925_963;
-        public const long CFile = 510_976;
-        public const long Hex = 19_358_780;
-        public const long LoadVasm = 613_764;
-        public const long AsmSieveC = 4_847_027;
-        public const long AsmSnakeC = 29_130_382;
+        public const long Ls = 209_784;
+        public const long LoadCc = 412_288;
+        public const long Save32 = 900_914;
+        public const long CcHello = 2_603_800;
+        public const long RunHello = 54_409;
+        public const long Vasm = 320_615;
+        public const long VasmSieve = 1_019_933;
+        public const long Vm = 140_428;
+        public const long Math = 1_427_237;
+        public const long Heap = 42_352_862;
+        public const long EditOpen = 1_301_215;
+        public const long EditSave = 3_910_051;
+        public const long CFile = 501_872;
+        public const long Hex = 19_310_527;
+        public const long LoadVasm = 619_703;
+        public const long AsmSieveC = 4_776_369;
+        public const long AsmSnakeC = 28_803_771;
     }
 }

@@ -190,7 +190,8 @@ and opens the **Profile** window: a table of each method's calls, cycles and sha
 refreshed twice a second. Click a heading to sort by it (cycles, most first, to begin with).
 Code the optimiser copied into a caller in place of a call has a row of its own, such as
 `Shared.IncIDX (inlined in Edit.Hopper)`. The BIOS's methods are counted too when the BIOS was
-built from source (Tools → BIOS for Applets is an `.asm`); cycles in code no build knows go to
+built from source (Tools → BIOS for Applets is an `.asm`), with the card's read loop the BIOS
+copies into RAM as `CompactFlash.fastLoop (in RAM)`; cycles in code no build knows go to
 `(other code)`. **Reset** starts the count again (to measure one command, say), and **Copy** puts
 the table on the clipboard, ready to paste into a spreadsheet. Untick Profile to stop counting;
 the window keeps the last figures. Profiling slows the emulator a little, not the emulated board:
