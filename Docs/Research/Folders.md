@@ -3,9 +3,8 @@
 A design for folders on the v2 board's CompactFlash card, with Ken's Unix-style commands as
 applets in `/bin`.
 
-**Built:** everything on this page but the IDE's "Install /bin" command and an emulated card that
-starts with `/bin` filled ([Shell.md](../Shell.md), [FileSystem.md](../FileSystem.md),
-[API.md](../API.md)). The applets in `/bin` are in `Applets/Commands`.
+**Built:** everything on this page ([Shell.md](../Shell.md), [FileSystem.md](../FileSystem.md),
+[API.md](../API.md), [IDE.md](../IDE.md#bin)). The applets in `/bin` are in `Applets/Commands`.
 
 Ken is the V6-style Unix in the TTLSim repository. His manual pages are in
 `Ida/Samples/stage_g_disk/usr/man/man1`.
@@ -167,12 +166,13 @@ v3 shares `Shell.asm` and `File.asm`. Until v3 work starts it keeps today's shel
 On the board, with the IDE's Tools → Real Board Console:
 
 1. Type `format` and answer `y`. The card gets HF4 and an empty `/bin`.
-2. Use the Tools command "Install /bin". It types `hex /bin/ls`, sends `ls`'s Intel HEX, waits for
-   the prompt, and does the same for every applet.
+2. Press **Install /bin** under the console. It types `hex /bin/ls`, sends `ls`'s Intel HEX, waits
+   for the prompt, and does the same for every applet.
 3. Each upload goes at the line speed (115200 baud, about 11,500 characters a second). Intel HEX
    is about 2.8 characters per byte, so all the applets take well under a minute.
 
-In the emulator the card can start with `/bin` already filled, so there is nothing to do.
+In the emulator a blank card gets the file system with `/bin` already filled, so there is
+nothing to do.
 
 A PC cannot write HF4 to a card in a USB reader: Windows does not know the format, and writing a
 raw card needs administrator rights. The console is the way.

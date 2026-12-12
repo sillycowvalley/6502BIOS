@@ -293,5 +293,3 @@ wear spread); and `RX` / `TX` with the IDE's XMODEM sender and receiver.
   being filled needs `SectorBuffer`).
 - The BIOS keeps the free count in RAM: a card changed behind its back (another computer) needs a
   reset before the next save.
-- The IDE cannot yet put all of `Applets/Commands` in `/bin` in one step, and the emulated card
-  starts blank ([Research/Folders.md](Research/Folders.md)).

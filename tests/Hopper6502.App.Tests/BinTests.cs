@@ -1,0 +1,122 @@
+using System.Text;
+
+namespace Hopper6502.IdeTests;
+
+/// <summary>The programs for /bin: built, written straight onto a blank card, and installed with hex.</summary>
+public class BinTests
+{
+    private static string? Read(string p) => File.Exists(p) ? File.ReadAllText(p) : null;
+
+    private static readonly string[] Expected = { "cat", "cp", "df", "ls", "mkdir", "mv", "pwd", "rm", "rmdir", "cc", "vasm", "vm", "edit" };
+
+    private static readonly Lazy<List<BinProgram>> built = new(() =>
+    {
+        var (programs, errors) = BinPrograms.Build(Read);
+        Assert.Empty(errors);
+        return programs;
+    });
+
+    [Fact]
+    public void EveryProgramBuilds()
+    {
+        Assert.Equal(Expected, built.Value.Select(p => p.Name));
+        Assert.All(built.Value, p => Assert.True(p.Result.IsApplet));
+    }
+
+    [Fact]
+    public void ABlankCardGetsAFileSystemWithBinFilled()
+    {
+        using var board = new Board();
+        Assert.True(board.Session.DiskNeedsFormat);
+        board.Session.FillCard(built.Value);
+        Assert.False(board.Session.DiskNeedsFormat);
+
+        var fs = new BoardFileSystem(board.Session.CardSnapshot());
+        Assert.Equal(Expected.Select(n => "bin/" + n), fs.Files.Select(f => f.Name));
+        Assert.All(fs.Files, f => Assert.True(f.IsExecutable));
+        var cc = built.Value.Single(p => p.Name == "cc");
+        Assert.Equal(cc.Result.Image, fs.Read("bin/cc"));
+
+        // the BIOS boots on it and runs the programs from any folder
+        board.BootToPrompt();
+        Assert.Equal("/ $", board.Terminal.RowText(3));
+        string Run(string line)
+        {
+            int start = board.Output.Length;
+            board.Session.Send(line + "\r");
+            board.RunUntil(() => board.Output.Length > start + line.Length + 2 && board.Terminal.AtPrompt());
+            return board.Output.ToString()[start..];
+        }
+        string listing = Run("ls -l /bin");
+        foreach (string name in Expected) Assert.Contains(name, listing);
+        Run("mkdir work");
+        Run("cd work");
+        Assert.Contains("/work", Run("pwd"));
+        long free = long.Parse(System.Text.RegularExpressions.Regex.Match(Run("df"), @"\d+").Value);
+        Assert.Equal(fs.FreeBytes, free);
+    }
+
+    [Fact]
+    public void CardWriterKeepsNamesAndFolders()
+    {
+        var card = new byte[2000 * 512];
+        var writer = new CardWriter(card);
+        writer.Format();
+        writer.MakeFolder("/home");
+        writer.Write("/home/Notes.txt", Encoding.ASCII.GetBytes(new string('x', 1100)), 0);
+        writer.Write("/home/notes.txt", "small"u8.ToArray(), 0);              // case-sensitive: another file
+        Assert.Throws<InvalidOperationException>(() => writer.Write("/home/notes.txt", new byte[1], 0));
+        Assert.Throws<InvalidOperationException>(() => writer.Write("/nope/x", new byte[1], 0));
+        var fs = new BoardFileSystem(card);
+        Assert.Equal(new[] { "home/Notes.txt", "home/notes.txt" }, fs.Files.Select(f => f.Name));
+        Assert.Equal(1100, fs.Read("home/Notes.txt")!.Length);
+        Assert.Equal("small"u8.ToArray(), fs.Read("home/notes.txt"));
+        Assert.Equal((2000 - 321 - 4) * 512L, fs.FreeBytes);                   // 3 sectors and 1
+    }
+
+    [Fact]
+    public void HexInstallTypesEachCommandInTurn()
+    {
+        var install = new HexInstall(new[] { ("/bin/ls", ":LS\r\n"), ("/bin/pwd", ":PWD\r\n") });
+        byte[] Feed(string text) => text.Select(c => install.OnReceived((byte)c)).Where(r => r.Length > 0).SelectMany(r => r).ToArray();
+        Assert.Equal("hex /bin/ls\r", Encoding.ASCII.GetString(install.Start()));
+        Assert.Equal("y", Encoding.ASCII.GetString(Feed("hex /bin/ls\noverwrite (y/n)? ")));
+        Assert.Equal(":LS\r\n", Encoding.ASCII.GetString(Feed("y\nsend hex:\n")));
+        Assert.Equal("Installing /bin/ls (1 of 2)", install.Progress);
+        Assert.Equal("hex /bin/pwd\r", Encoding.ASCII.GetString(Feed(".\n/ $ ")));
+        Assert.Equal(":PWD\r\n", Encoding.ASCII.GetString(Feed("hex /bin/pwd\nsend hex:\n")));
+        Assert.Empty(Feed(".\n/ $ "));
+        Assert.True(install.Done);
+        Assert.Null(install.Error);
+
+        var refused = new HexInstall(new[] { ("/bin/ls", ":LS\r\n") });
+        refused.Start();
+        foreach (char c in "hex /bin/ls\nfile not found\n/ $ ") refused.OnReceived((byte)c);
+        Assert.False(refused.Running);
+        Assert.Contains("file not found", refused.Error);
+    }
+
+    [Fact]
+    public void HexInstallPutsTheProgramsOnTheEmulatedBoard()
+    {
+        using var board = new Board();
+        board.Session.FillCard(Array.Empty<BinProgram>());                   // formatted, /bin empty
+        board.BootToPrompt();
+        var programs = built.Value.Where(p => p.Name is "ls" or "pwd" or "df").ToList();
+        var install = new HexInstall(programs.Select(p => ("/bin/" + p.Name, p.Result.ToIntelHex())).ToList());
+        board.Session.Send(install.Start());
+        for (long ran = 0; install.Running && ran < 2_000_000_000; ran += 80_000)
+        {
+            board.Session.RunForCycles(80_000);
+            foreach (byte b in board.Session.TakeOutput())
+            {
+                byte[] reply = install.OnReceived(b);
+                if (reply.Length > 0) board.Session.Send(reply);
+            }
+        }
+        Assert.True(install.Done, install.Error);
+        var fs = new BoardFileSystem(board.Session.CardSnapshot());
+        Assert.Equal(new[] { "bin/df", "bin/ls", "bin/pwd" }, fs.Files.Select(f => f.Name).Order());
+        Assert.All(programs, p => Assert.Equal(p.Result.Image, fs.Read("bin/" + p.Name)));
+    }
+}

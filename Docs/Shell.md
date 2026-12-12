@@ -54,7 +54,8 @@ Only what must be in the ROM is built in; everything else is a program in `/bin`
 ## Programs in /bin
 
 The commands Ken's shell has as programs are programs here too, in `Applets/Commands/`. They go in
-`/bin`: put each there with `hex /bin/ls` (or copy its `.hex` with the IDE).
+`/bin`: the IDE's Install /bin puts them all there, on the real board and in the emulator
+([IDE.md](IDE.md#bin)); one at a time, `hex /bin/ls`.
 
 | Program | Action |
 |---------|--------|

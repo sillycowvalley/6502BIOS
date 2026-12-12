@@ -225,6 +225,20 @@ public sealed class EmulatorSession : IDisposable
         }
     }
 
+    /// <summary>
+    /// Gives the v2 card a new file system with the programs in /bin (<see cref="BinPrograms.FillCard"/>),
+    /// before the board is started; the card is saved when the program stops. Nothing on v3.
+    /// </summary>
+    public void FillCard(IEnumerable<BinProgram> programs)
+    {
+        lock (gate)
+        {
+            if (board is not HopperSbcV2 v2) return;
+            BinPrograms.FillCard(v2.Card.Image, programs);
+            cardSectorsWrittenAtLoad = -1;                              // written: save it
+        }
+    }
+
     /// <summary>The card's size in sectors of 512 bytes (0 on v3).</summary>
     public int CardSectors
     {
