@@ -1,4 +1,6 @@
 using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Controls.ApplicationLifetimes;
 
 namespace Hopper6502;
@@ -46,6 +48,9 @@ public sealed class DesktopWindows : IWindows
     /// <summary>The owner when there is no desktop lifetime (the tests' headless windows).</summary>
     public static Window? Fallback { get; set; }
 
+    /// <summary>The IDE's main screen, which takes the command keys pressed in the other windows.</summary>
+    public static MainView? MainView { get; set; }
+
     public async Task ShowDialogAsync(HostedView content)
     {
         var window = new HostWindow(content);
@@ -62,7 +67,11 @@ public sealed class DesktopWindows : IWindows
     public void Show(HostedView content)
     {
         var window = new HostWindow(content);
-        if ((Desktop?.MainWindow ?? Fallback) is { } owner) window.Show(owner);
+        var owner = Desktop?.MainWindow ?? Fallback;
+        // F7, F5 and the other command keys work in this window too (the main view decides)
+        if (MainView is { } main)
+            window.AddHandler(InputElement.KeyDownEvent, main.OnOtherWindowKeyDown, RoutingStrategies.Tunnel);
+        if (owner != null) window.Show(owner);
         else window.Show();
     }
 }

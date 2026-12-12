@@ -245,6 +245,33 @@ public class MainWindowTests
     }
 
     [AvaloniaFact]
+    public void CommandKeysWorkWhereverTheFocusIs()
+    {
+        string edit = Path.Combine(TestPaths.Root, "Applets", "Editor", "edit.asm");
+        var window = Open(RunMode.BiosApplet, edit);
+        var host = (Avalonia.Controls.Window)Avalonia.Controls.TopLevel.GetTopLevel(window)!;
+        Assert.Null(window.LastBuild);
+
+        // nothing in the main window has the focus (a click on a tab's header or a panel): F7 builds
+        host.FocusManager!.ClearFocus();
+        host.KeyPressQwerty(PhysicalKey.F7, RawInputModifiers.None);
+        Pump(window, () => window.LastBuild != null, 60000);
+        var first = window.LastBuild;
+
+        // the focus in another of the IDE's windows: F7 still builds the active tab
+        var reference = window.OpenQuickReference("")!;
+        Dispatcher.UIThread.RunJobs();
+        var other = (Avalonia.Controls.Window)Avalonia.Controls.TopLevel.GetTopLevel(reference)!;
+        Assert.NotSame(host, other);
+        other.Activate();
+        Dispatcher.UIThread.RunJobs();
+        other.KeyPressQwerty(PhysicalKey.F7, RawInputModifiers.None);
+        Pump(window, () => window.LastBuild != null && !ReferenceEquals(window.LastBuild, first), 60000);
+        Assert.Contains(window.Messages, m => m.Text.StartsWith("Built edit.asm", StringComparison.Ordinal));
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public void OpensAndBuildsAnApplet()
     {
         string edit = Path.Combine(TestPaths.Root, "Applets", "Editor", "edit.asm");
