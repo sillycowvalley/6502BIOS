@@ -1,9 +1,10 @@
 unit File
 {
-    // The file system (Docs/FileSystem.md): files in chains of sectors, an allocation table
-    // and a directory. The v1 board keeps it on its 24AA512 EEPROM (256-byte sectors), the
-    // v2 board (CFDISK) on a CompactFlash card (512-byte sectors). The calls, their registers
-    // and FileDataBuffer (256-byte pieces) are the same on both.
+    // The file system (Docs/FileSystem.md) on the v2 board's CompactFlash card: files in chains
+    // of 512-byte sectors, an allocation table, and one directory of 1024 entries in which each
+    // entry names the folder it is in. Names are paths: "/" separates folders, "." is this
+    // folder and ".." the parent; a path that does not start with "/" starts at the current
+    // folder. Data moves through FileDataBuffer 256 bytes at a time.
 
     const byte SectorSource    = ZP.FS0;    // AppendStream source (API)
     const byte SectorSourceL   = ZP.FS0;
@@ -12,7 +13,7 @@ unit File
     const byte TransferLengthL = ZP.FS2;
     const byte TransferLengthH = ZP.FS3;
 
-    const byte nameLength      = 13;
+    const byte nameLength      = 15;        // characters in a name (one part of a path)
 
     enum FileMode
     {
@@ -26,6 +27,14 @@ unit File
     {
         FindFile       = 2,
         FindExecutable = 3,
+    }
+
+    // Directory entry flags (byte 16)
+    flags EntryFlag
+    {
+        VM         = 0x20,  // a Hopper VM program (run through vm)
+        Folder     = 0x40,  // a folder: no data, other entries name it as their parent
+        Executable = 0x80,
     }
 
     // A = character. Out: C set for 'A'-'Z', '0'-'9' or '.'. A is kept.
@@ -56,50 +65,6 @@ unit File
                 AND #0xDF
             }
         }
-    }
-
-    // STR = filename: upper case copy, zero padded, into Buffers.NameBuffer.
-    // Out: C set if valid, else FilenameExpected / FilenameTooLong / IllegalFilename.
-    checkName()
-    {
-        LDY #0
-        loop
-        {
-            LDA [ZP.STR], Y
-            if (Z) { break; }
-            CPY # nameLength
-            if (C)
-            {
-                LDA # ErrorID.FilenameTooLong
-                SysCalls.Error();
-                return;
-            }
-            ToUpper();
-            IsNameChar();
-            if (NC)
-            {
-                LDA # ErrorID.IllegalFilename
-                SysCalls.Error();
-                return;
-            }
-            STA Buffers.NameBuffer, Y
-            INY
-        }
-        CPY #0
-        if (Z)
-        {
-            LDA # ErrorID.FilenameExpected
-            SysCalls.Error();
-            return;
-        }
-        loop
-        {
-            STA Buffers.NameBuffer, Y   // A = 0
-            INY
-            CPY #16
-            if (Z) { break; }
-        }
-        SEC
     }
 
     // A/Y = 4-character extension (".COM"). Out: C set if the name in NameBuffer ends with it.
@@ -138,7 +103,7 @@ unit File
         SEC
     }
 
-    // STR = filename, A = DirWalkAction. Out: C set if the file exists.
+    // STR = path, A = DirWalkAction. Out: C set if the file (or, for FindFile, folder) exists.
     Exists()
     {
         STA type
@@ -146,7 +111,6 @@ unit File
         if (NC) { return; }
         CMP #1
     }
-
 
     // SectorSource = data, TransferLength = bytes. Out: C clear when the disk is full
     // or the file would pass its size limit (EEPROMFull). SectorSource and TransferLength are kept.
@@ -190,19 +154,19 @@ unit File
         STZ mode
     }
 
-    // ---- v2 board: CompactFlash ----
-    //
     // The volume is up to 65535 sectors of 512 bytes (32 MB):
-    //   sector 0        header: 'H' 'F' '2', then (2 bytes each, LSB first) the volume size in
-    //                   sectors, free sectors, where to look for a free sector, and the first
-    //                   sector of a save in progress (0: none)
+    //   sector 0        header: 'H' 'F' '4', then (2 bytes each, LSB first) the volume size in
+    //                   sectors, free sectors, where to look for a free sector, the first
+    //                   sector of a save in progress (0: none), and the directory's end (one
+    //                   past the highest entry ever used)
     //   sectors 1-256   allocation table: 2 bytes per sector, 0 = free, 0xFFFF = last sector
-    //                   of its file, otherwise the next sector (the entries of sectors 0-272
+    //                   of its file, otherwise the next sector (the entries of sectors 0-320
     //                   and of sectors past the volume hold 0xFFFF)
-    //   sectors 257-272 directory: 16 entries of 32 bytes per sector (name[16] zero padded,
-    //                   flags (bit 7 executable), first sector (2), length (3), 10 spare).
+    //   sectors 257-320 directory: 16 entries of 32 bytes per sector, 1024 entries: name[16]
+    //                   zero padded, flags (EntryFlag), parent (2: its folder's entry + 1,
+    //                   0 = the root), first sector (2), length (3), 8 spare.
     //                   name[0] = 0: entry unused
-    //   sectors 273-    file data
+    //   sectors 321-    file data
     //
     // Table, directory and header sectors pass through SectorBuffer (0x0800-0x09FF), a
     // write-back cache of one sector. Data moves 256 bytes at a time through FileDataBuffer,
@@ -220,8 +184,8 @@ unit File
     const byte length2     = ZP.FS9;
     const byte fill        = ZP.FS10;   // save: bytes in FileDataBuffer
     const byte half        = ZP.FS11;   // which half of the sector FileDataBuffer is (0 or 1)
-    const byte entry       = ZP.FS12;   // the directory entry found
-    const byte freeEntry   = 0x0B;      // the first free directory entry ...
+    const byte entry       = ZP.FS12;   // the directory entry found (low byte)
+    const byte freeEntry   = 0x0B;      // the first free directory entry (low byte) ...
     const byte hasFree     = 0x0C;      // ... if this is not 0
     const byte ptr         = ZP.M15;    // a directory or table entry in SectorBuffer
     const byte ptrL        = ZP.M15;
@@ -231,33 +195,55 @@ unit File
 
     // State kept apart from the calls that may run during a save (FileExists, FileDir, ...)
     const uint SaveName    = 0x0600;    // name of the file being saved (16 bytes)
-    const uint saveEntry   = 0x0610;    // its directory entry
-    const uint saveOldL    = 0x0611;    // first sector of the file it replaces (0: none)
-    const uint saveOldH    = 0x0612;
-    const uint firstL      = 0x0613;    // first sector of the new file (0: none yet)
-    const uint firstH      = 0x0614;
-    const uint bufferState = 0x0615;    // what SectorBuffer holds (BufferState)
-    const uint bufferTagL  = 0x0616;    // the sector it holds
-    const uint bufferTagH  = 0x0617;
-    const uint header      = 0x0618;    // header bytes 3-10, as on the card:
-    const uint volumeL     = 0x0618;    //   sectors in the volume
-    const uint volumeH     = 0x0619;
-    const uint freeL       = 0x061A;    //   free sectors, not counting a save in progress
-    const uint freeH       = 0x061B;
-    const uint hintL       = 0x061C;    //   where to look for a free sector
-    const uint hintH       = 0x061D;
-    const uint pendingL    = 0x061E;    //   first sector of the save in progress
-    const uint pendingH    = 0x061F;
-    const uint liveFreeL   = 0x0620;    // free sectors now
-    const uint liveFreeH   = 0x0621;
-    const uint chainL      = 0x0622;    // a sector being allocated or freed
-    const uint chainH      = 0x0623;
-    const uint counting    = 0x0624;    // freeChain: not 0 to add the freed sectors to liveFree
-    const uint wrapped     = 0x0625;    // allocSector: the search has wrapped round
+    const uint saveEntryL  = 0x0610;    // its directory entry
+    const uint saveEntryH  = 0x0611;
+    const uint saveOldL    = 0x0612;    // first sector of the file it replaces (0: none)
+    const uint saveOldH    = 0x0613;
+    const uint firstL      = 0x0614;    // first sector of the new file (0: none yet)
+    const uint firstH      = 0x0615;
+    const uint bufferState = 0x0616;    // what SectorBuffer holds (BufferState)
+    const uint bufferTagL  = 0x0617;    // the sector it holds
+    const uint bufferTagH  = 0x0618;
+    const uint header      = 0x0619;    // header bytes 3-12, as on the card:
+    const uint volumeL     = 0x0619;    //   sectors in the volume
+    const uint volumeH     = 0x061A;
+    const uint freeL       = 0x061B;    //   free sectors, not counting a save in progress
+    const uint freeH       = 0x061C;
+    const uint hintL       = 0x061D;    //   where to look for a free sector
+    const uint hintH       = 0x061E;
+    const uint pendingL    = 0x061F;    //   first sector of the save in progress
+    const uint pendingH    = 0x0620;
+    const uint dirEndL     = 0x0621;    //   one past the highest directory entry ever used
+    const uint dirEndH     = 0x0622;
+    const byte headerSize  = 10;
+    const uint liveFreeL   = 0x0623;    // free sectors now
+    const uint liveFreeH   = 0x0624;
+    const uint chainL      = 0x0625;    // a sector being allocated or freed
+    const uint chainH      = 0x0626;
+    const uint counting    = 0x0627;    // freeChain: not 0 to add the freed sectors to liveFree
+    const uint wrapped     = 0x0628;    // allocSector: the search has wrapped round
+    const uint cwdL        = 0x0629;    // the current folder (its entry + 1; 0 = the root)
+    const uint cwdH        = 0x062A;
+    const uint folderL     = 0x062B;    // the folder a path walk has reached
+    const uint folderH     = 0x062C;
+    const uint entryH      = 0x062D;    // the directory entry found (high byte)
+    const uint freeEntryH  = 0x062E;    // the first free entry (high byte)
+    const uint pathPos     = 0x062F;    // walk: the position in the path at STR
+    const uint walkAll     = 0x0630;    // walk: not 0 to walk the last part of the path too
+    const uint saveParentL = 0x0631;    // the folder of the file being saved
+    const uint saveParentH = 0x0632;
+    const uint otherL      = 0x0633;    // Rename: the entry being renamed; Delete: the folder
+    const uint otherH      = 0x0634;
+    const uint nameSize    = 0x0635;    // DirName: the buffer's size
 
-    const uint firstData   = 273;
+    const uint firstData   = 321;
     const uint dirSector   = 257;       // the first directory sector (0x0101)
+    const byte dirSectors  = 64;
     const byte entrySize   = 32;
+    const byte flagsAt     = 16;        // offsets in a directory entry
+    const byte parentAt    = 17;
+    const byte firstAt     = 19;
+    const byte lengthAt    = 21;
 
     enum BufferState
     {
@@ -267,17 +253,20 @@ unit File
         Half  = 3,      // the first half of the save's sector
     }
 
-    const string signature = "HF2";
+    const string signature = "HF4";
+    const string binFolder = "/BIN";
 
     // At reset: finds the card and reads the header.
     Initialize()
     {
         STZ mode
         STZ bufferState
+        STZ cwdL
+        STZ cwdH
         CompactFlash.Initialize();
         if (C)
         {
-            SMB1 ZP.FLAGS               // Flag.EEPROM
+            SMB1 ZP.FLAGS               // Flag.EEPROM (the card)
             loadHeader();
         }
         STZ ZP.LastError
@@ -347,7 +336,7 @@ unit File
             DEX
             if (MI) { break; }
         }
-        LDX #7
+        LDX #(headerSize - 1)
         loop
         {
             LDA Buffers.SectorBuffer + 3, X
@@ -375,7 +364,7 @@ unit File
         setLba0();
         bufferSector();
         if (NC) { return; }
-        LDX #7
+        LDX #(headerSize - 1)
         loop
         {
             LDA header, X
@@ -515,14 +504,23 @@ unit File
         bufferSector();
     }
 
-    // A = entry number (0-255). Out: its directory sector in SectorBuffer, ptr = the entry.
+    // A = entry number low, X = high (0-1023). Out: its directory sector in SectorBuffer,
+    // ptr = the entry.
     loadEntry()
     {
         PHA
+        STX ZP.TEMP
         LSR A
         LSR A
         LSR A
         LSR A
+        STA CompactFlash.lbaL
+        LDA ZP.TEMP
+        ASL A
+        ASL A
+        ASL A
+        ASL A
+        ORA CompactFlash.lbaL           // entry / 16: 0-63
         CLC
         ADC #(dirSector % 256)
         STA CompactFlash.lbaL
@@ -540,6 +538,14 @@ unit File
         ADC #0
         STA ptrH
         bufferSector();
+    }
+
+    // The entry found (entry, entryH) into SectorBuffer, ptr = it.
+    loadFound()
+    {
+        LDA entry
+        LDX entryH
+        loadEntry();
     }
 
     // A = sector low, X = high. Out: C set if it is a data sector of the volume. A and X kept.
@@ -560,28 +566,47 @@ unit File
         SEC
     }
 
-    // Looks for NameBuffer in the directory.
+    // Out: C set if entry (entry, entryH) is below the directory's end.
+    belowEnd()
+    {
+        LDA entry
+        CMP dirEndL
+        LDA entryH
+        SBC dirEndH
+        if (C) { CLC return; }
+        SEC
+    }
+
+    // Starts a scan of the directory at entry 0.
+    firstEntry()
+    {
+        STZ entry
+        STZ entryH
+    }
+
+    nextEntry()
+    {
+        INC entry
+        if (Z) { INC entryH }
+    }
+
+    // Looks for NameBuffer in the folder folderL/folderH.
     // Out: C clear on a disk error. Else A = 1 (and NZ) if found: entry and ptr give the entry;
-    // or A = 0 (and Z) if not: hasFree / freeEntry give the first free entry.
+    // or A = 0 (and Z) if not: hasFree / freeEntry give the first free entry (if any).
     findEntry()
     {
         STZ hasFree
-        STZ entry
+        firstEntry();
         loop
         {
-            LDA entry
-            loadEntry();
+            belowEnd();
+            if (NC) { break; }
+            loadFound();
             if (NC) { return; }
             LDA [ptr]
             if (Z)
             {
-                LDA hasFree
-                if (Z)
-                {
-                    INC hasFree
-                    LDA entry
-                    STA freeEntry
-                }
+                noteFree();
             }
             else
             {
@@ -592,14 +617,30 @@ unit File
                     return;
                 }
             }
-            INC entry
-            if (Z) { break; }
+            nextEntry();
         }
+        LDA entryH                      // none free below the end: the end itself, if there is room
+        CMP #(1024 / 256)
+        if (NC) { noteFree(); }
         LDA #0
         SEC
     }
 
-    // Out: C set if the entry at ptr is named NameBuffer.
+    // entry is free: the first free entry, unless one was found before.
+    noteFree()
+    {
+        LDA hasFree
+        if (Z)
+        {
+            INC hasFree
+            LDA entry
+            STA freeEntry
+            LDA entryH
+            STA freeEntryH
+        }
+    }
+
+    // Out: C set if the entry at ptr is named NameBuffer and is in folderL/folderH.
     matchEntry()
     {
         LDY #0
@@ -614,17 +655,211 @@ unit File
             }
             INY
             CPY #16
-            if (Z) { return; }          // C is set
+            if (Z) { break; }
+        }
+        // Y = 16; fall into inFolder for the parent
+        inFolder();
+    }
+
+    // Out: C set if the entry at ptr is in folderL/folderH.
+    inFolder()
+    {
+        LDY # parentAt
+        LDA [ptr], Y
+        CMP folderL
+        if (NZ) { CLC return; }
+        INY
+        LDA [ptr], Y
+        CMP folderH
+        if (NZ) { CLC return; }
+        SEC
+    }
+
+    // Out: C set if the entry at ptr is a folder.
+    isFolder()
+    {
+        LDY # flagsAt
+        LDA [ptr], Y
+        AND # EntryFlag.Folder
+        CMP #1                          // C set if not 0
+    }
+
+    // Copies the part of the path at STR + pathPos up to '/' or the end into NameBuffer (upper
+    // case, zero padded). Out: C set and X = its length, A = the character after it (0 or '/'),
+    // pathPos at that character; else FilenameTooLong / IllegalFilename.
+    component()
+    {
+        LDX #0
+        LDY pathPos
+        loop
+        {
+            LDA [ZP.STR], Y
+            if (Z) { break; }
+            CMP #'/'
+            if (Z) { break; }
+            CPX # nameLength
+            if (C)
+            {
+                LDA # ErrorID.FilenameTooLong
+                SysCalls.Error();
+                return;
+            }
+            ToUpper();
+            IsNameChar();
+            if (NC)
+            {
+                LDA # ErrorID.IllegalFilename
+                SysCalls.Error();
+                return;
+            }
+            STA Buffers.NameBuffer, X
+            INX
+            INY
+        }
+        STY pathPos
+        PHA
+        PHX
+        LDA #0
+        loop
+        {
+            STA Buffers.NameBuffer, X   // zero padded to 16 bytes
+            INX
+            CPX #16
+            if (Z) { break; }
+        }
+        PLX
+        PLA
+        SEC
+    }
+
+    // NameBuffer holds a folder's name, ".", or "..": moves folderL/folderH into it.
+    // Out: C clear with FileNotFound if there is no such folder (or EEPROMError).
+    enter()
+    {
+        LDA Buffers.NameBuffer
+        CMP #'.'
+        if (Z)
+        {
+            LDA Buffers.NameBuffer + 1
+            if (Z) { SEC return; }      // "."
+            CMP #'.'
+            if (Z)
+            {
+                LDA Buffers.NameBuffer + 2
+                if (Z)                  // "..": the parent (the root's is the root)
+                {
+                    LDA folderL
+                    ORA folderH
+                    if (Z) { SEC return; }
+                    parentOf();
+                    return;
+                }
+            }
+        }
+        findEntry();
+        if (NC) { return; }
+        if (Z)
+        {
+            notFound();
+            return;
+        }
+        isFolder();
+        if (NC)
+        {
+            notFound();
+            return;
+        }
+        // folder = entry + 1
+        CLC
+        LDA entry
+        ADC #1
+        STA folderL
+        LDA entryH
+        ADC #0
+        STA folderH
+        SEC
+    }
+
+    // folderL/folderH (not the root) becomes its own parent. Out: C clear on a disk error.
+    parentOf()
+    {
+        SEC
+        LDA folderL
+        SBC #1
+        PHA
+        LDA folderH
+        SBC #0
+        TAX
+        PLA
+        loadEntry();
+        if (NC) { return; }
+        LDY # parentAt
+        LDA [ptr], Y
+        STA folderL
+        INY
+        LDA [ptr], Y
+        STA folderH
+        SEC
+    }
+
+    // STR = a path. Walks its folders from the root ("/...") or the current folder: folder is
+    // the folder holding its last part, NameBuffer that part. With walkAll set the last part
+    // is walked too (folder is the folder the path names; NameBuffer is not used).
+    // Out: C set; else FilenameExpected (no last part), FileNotFound (a folder on the way is
+    // missing), FilenameTooLong, IllegalFilename or EEPROMError.
+    walk()
+    {
+        LDA cwdL
+        STA folderL
+        LDA cwdH
+        STA folderH
+        STZ pathPos
+        LDA [ZP.STR]
+        CMP #'/'
+        if (Z)
+        {
+            STZ folderL
+            STZ folderH
+            INC pathPos
+        }
+        loop
+        {
+            component();
+            if (NC) { return; }
+            PHA                         // the character after the part (flags kept)
+            if (Z)                      // A = 0: the last part
+            {
+                LDA walkAll
+                if (Z)
+                {
+                    PLA
+                    CPX #0
+                    if (NZ) { SEC return; }
+                    LDA # ErrorID.FilenameExpected
+                    SysCalls.Error();
+                    return;
+                }
+            }
+            CPX #0
+            if (NZ)
+            {
+                enter();
+                if (NC) { PLA return; }
+            }
+            PLA
+            if (Z) { SEC return; }      // walkAll: the whole path walked
+            INC pathPos                 // past the '/'
         }
     }
 
-    // checkName, ready, findEntry, and the executable test when type = FindExecutable.
-    // Out: C clear on error; else A = 1 / NZ if found, A = 0 / Z if not.
+    // STR = path (the last part a name). ready, walk, findEntry, and the executable test when
+    // type = FindExecutable. Out: C clear on error; else A = 1 / NZ if found, A = 0 / Z if not.
     lookUp()
     {
-        checkName();
-        if (NC) { return; }
         ready();
+        if (NC) { return; }
+        STZ walkAll
+        walk();
         if (NC) { return; }
         findEntry();
         if (NC) { return; }
@@ -633,11 +868,11 @@ unit File
         CMP # DirWalkAction.FindExecutable
         if (Z)
         {
-            LDY #16
+            LDY # flagsAt
             LDA [ptr], Y
             if (PL)
             {
-                LDA #0                  // a data file: not what was asked for
+                LDA #0                  // not a program: not what was asked for
                 SEC
                 return;
             }
@@ -656,7 +891,7 @@ unit File
             notFound();
             return;
         }
-        LDY #17
+        LDY # firstAt
         LDX #0
         loop
         {
@@ -670,7 +905,7 @@ unit File
         SEC
     }
 
-    // STR = filename, A = DirWalkAction. Opens the file for NextStream.
+    // STR = path, A = DirWalkAction. Opens the file for NextStream.
     StartLoad()
     {
         STA type
@@ -768,7 +1003,7 @@ unit File
         SEC
     }
 
-    // STR = filename, IDX = where to load, ACC = the most bytes that may be loaded,
+    // STR = path, IDX = where to load, ACC = the most bytes that may be loaded,
     // A = DirWalkAction. Loads the whole file straight from the card.
     // Out: C set and ACC = bytes loaded; C clear with FileNotFound, OutOfMemory (the file is
     // larger than ACC: nothing is loaded) or EEPROMError. Closes a load in progress.
@@ -865,7 +1100,7 @@ unit File
         SEC
     }
 
-    // STR = filename, A = DirWalkAction. Out: C set and TOP = the file's length.
+    // STR = path, A = DirWalkAction. Out: C set and TOP = the file's length.
     // Load and save state are kept.
     Size()
     {
@@ -877,7 +1112,14 @@ unit File
             notFound();
             return;
         }
-        LDY #19
+        LDY # lengthAt
+        copyLength();
+        SEC
+    }
+
+    // Y = lengthAt: the entry's 3-byte length at ptr into TOP.
+    copyLength()
+    {
         LDX #0
         loop
         {
@@ -889,16 +1131,17 @@ unit File
             if (Z) { break; }
         }
         STZ ZP.TOP3
-        SEC
     }
 
-    // STR = filename. Starts saving it (replacing a file of that name at EndSave).
+    // STR = path. Starts saving it (replacing a file of that name at EndSave). A folder of
+    // that name is not replaced (IsADirectory).
     StartSave()
     {
         STZ mode
-        checkName();
-        if (NC) { return; }
         ready();
+        if (NC) { return; }
+        STZ walkAll
+        walk();
         if (NC) { return; }
         findEntry();
         if (NC) { return; }
@@ -906,13 +1149,21 @@ unit File
         STZ saveOldH
         if (NZ)
         {
-            LDY #17
+            isFolder();
+            if (C)
+            {
+                LDA # ErrorID.IsADirectory
+                SysCalls.Error();
+                return;
+            }
+            LDY # firstAt
             LDA [ptr], Y
             STA saveOldL
             INY
             LDA [ptr], Y
             STA saveOldH
             LDA entry
+            LDX entryH
         }
         else
         {
@@ -924,8 +1175,24 @@ unit File
                 return;
             }
             LDA freeEntry
+            LDX freeEntryH
         }
-        STA saveEntry
+        STA saveEntryL
+        STX saveEntryH
+        // an entry at the directory's end moves the end (written with the header before the entry)
+        CMP dirEndL
+        TXA
+        SBC dirEndH
+        if (C)
+        {
+            CLC
+            LDA saveEntryL
+            ADC #1
+            STA dirEndL
+            LDA saveEntryH
+            ADC #0
+            STA dirEndH
+        }
         LDX #15
         loop
         {
@@ -934,6 +1201,10 @@ unit File
             DEX
             if (MI) { break; }
         }
+        LDA folderL
+        STA saveParentL
+        LDA folderH
+        STA saveParentH
         STZ firstL
         STZ firstH
         STZ length0
@@ -1152,7 +1423,8 @@ unit File
         SysCalls.Error();
     }
 
-    // A = 0x80 executable / 0x00 data. Finishes the file started by StartSave.
+    // A = flags: EntryFlag.Executable, EntryFlag.VM, or EntryFlag.Folder (a folder: StartSave,
+    // no data, EndSave). Finishes the file started by StartSave.
     EndSave()
     {
         STA type
@@ -1190,8 +1462,18 @@ unit File
                 if (NC) { return; }
             }
         }
-        // 1. the directory entry (writing it also writes the table, if it is waiting)
-        LDA saveEntry
+        // 1. with no data, the header with the directory's end, in case the entry moved it (the
+        //    first sector of a file wrote the header with it already)
+        LDA firstL
+        ORA firstH
+        if (Z)
+        {
+            writeHeader();
+            if (NC) { return; }
+        }
+        // 2. the directory entry (writing it also writes the table, if it is waiting)
+        LDA saveEntryL
+        LDX saveEntryH
         loadEntry();
         if (NC) { return; }
         LDY #0
@@ -1204,9 +1486,19 @@ unit File
             if (Z) { break; }
         }
         LDA type
-        AND #0x80
+        AND #(EntryFlag.Executable | EntryFlag.Folder | EntryFlag.VM)
         STA [ptr], Y                    // 16: flags
         INY
+        LDX #0
+        loop
+        {
+            LDA saveParentL, X          // saveParentL, saveParentH
+            STA [ptr], Y
+            INY
+            INX
+            CPX #2
+            if (Z) { break; }
+        }
         LDX #0
         loop
         {
@@ -1230,19 +1522,19 @@ unit File
         LDA #0
         loop
         {
-            STA [ptr], Y                // 22-31: spare
+            STA [ptr], Y                // 24-31: spare
             INY
             CPY # entrySize
             if (Z) { break; }
         }
         writeBuffer();
         if (NC) { return; }
-        // 2. the header: no save in progress
+        // 3. the header: no save in progress
         STZ pendingL
         STZ pendingH
         commit();
         if (NC) { return; }
-        // 3. free the replaced file's chain, then the header with the new free count
+        // 4. free the replaced file's chain, then the header with the new free count
         LDA saveOldL
         STA chainL
         LDA saveOldH
@@ -1310,23 +1602,54 @@ unit File
         SEC
     }
 
-    // STR = filename
+    // STR = path. Deletes a file, or a folder that is empty and is not the current folder
+    // (else DirectoryNotEmpty).
     Delete()
     {
         STZ mode
-        checkName();
-        if (NC) { return; }
-        ready();
-        if (NC) { return; }
-        findEntry();
+        STZ type
+        lookUp();
         if (NC) { return; }
         if (Z)
         {
-            LDA # ErrorID.FileNotFound
-            SysCalls.Error();
+            notFound();
             return;
         }
-        LDY #17
+        isFolder();
+        if (C)
+        {
+            // the folder's number as a parent: entry + 1
+            CLC
+            LDA entry
+            ADC #1
+            STA folderL
+            LDA entryH
+            ADC #0
+            STA folderH
+            CMP cwdH
+            if (Z)
+            {
+                LDA folderL
+                CMP cwdL
+                if (Z) { notEmpty(); return; }
+            }
+            LDA entry
+            PHA
+            LDA entryH
+            PHA
+            firstEntry();
+            nextInFolder();
+            PLA
+            STA entryH
+            PLA
+            STA entry
+            if (C) { notEmpty(); return; }
+            LDA ZP.LastError
+            if (NZ) { CLC return; }
+            loadFound();
+            if (NC) { return; }
+        }
+        LDY # firstAt
         LDA [ptr], Y
         STA chainL
         INY
@@ -1346,25 +1669,275 @@ unit File
         freeAndCommit();                // ... then its sectors are free
     }
 
-    // Prints the directory: name, size, '*' for executables, then the free space.
-    Dir()
+    notEmpty()
+    {
+        LDA # ErrorID.DirectoryNotEmpty
+        SysCalls.Error();
+    }
+
+    // STR = path of a folder. Makes it the current folder.
+    DirChange()
     {
         ready();
         if (NC) { return; }
-        STZ scan
+        LDA #1
+        STA walkAll
+        walk();
+        if (NC) { return; }
+        LDA folderL
+        STA cwdL
+        LDA folderH
+        STA cwdH
+        SEC
+    }
+
+    // IDX = buffer, A = its size (at least 2). Writes the current folder's path there ("/" for
+    // the root, else "/BIN/SUB"). Out: C set; C clear with FilenameTooLong if it does not fit
+    // (the buffer then holds "?"). Uses HexBuffer for the folders on the way up.
+    DirName()
+    {
+        STA nameSize
+        ready();
+        if (NC) { return; }
+        LDA cwdL
+        STA folderL
+        LDA cwdH
+        STA folderH
+        LDX #0
         loop
         {
-            LDA scan
+            LDA folderL
+            ORA folderH
+            if (Z) { break; }
+            CPX # Limits.HexBufferSize
+            if (Z) { tooLong(); return; }
+            LDA folderL
+            STA Address.HexBuffer, X
+            LDA folderH
+            STA Address.HexBuffer + 1, X
+            INX
+            INX
+            PHX
+            parentOf();
+            PLX
+            if (NC) { return; }
+        }
+        // from the root down: "/name" for each
+        STZ pathPos
+        loop
+        {
+            CPX #0
+            if (Z) { break; }
+            DEX
+            DEX
+            PHX
+            SEC
+            LDA Address.HexBuffer, X
+            SBC #1
+            PHA
+            LDA Address.HexBuffer + 1, X
+            SBC #0
+            TAX
+            PLA
             loadEntry();
+            if (NC) { PLX return; }
+            LDA #'/'
+            LDY #0
+            loop
+            {
+                PHY
+                putChar();
+                PLY
+                if (NC) { PLX tooLong(); return; }
+                LDA [ptr], Y
+                if (Z) { break; }
+                INY
+                CPY #17
+                if (Z) { break; }
+            }
+            PLX
+        }
+        LDA pathPos
+        if (Z)
+        {
+            LDA #'/'                    // the root
+            putChar();
+            if (NC) { tooLong(); return; }
+        }
+        LDA #0
+        LDY pathPos
+        STA [ZP.IDX], Y
+        SEC
+    }
+
+    // A = a character for DirName's buffer. Out: C clear if it is full (one byte is kept
+    // for the terminator).
+    putChar()
+    {
+        LDY pathPos
+        INY
+        CPY nameSize
+        if (C) { CLC return; }
+        DEY
+        STA [ZP.IDX], Y
+        INC pathPos
+        SEC
+    }
+
+    tooLong()
+    {
+        LDA #'?'
+        STA [ZP.IDX]
+        LDY #1
+        LDA #0
+        STA [ZP.IDX], Y
+        LDA # ErrorID.FilenameTooLong
+        SysCalls.Error();
+    }
+
+    // STR = path of a file, IDX = its new path. Renames it, or moves it to another folder.
+    // A folder is not renamed or moved (IsADirectory), as in Ken's mv. Out: C set; else
+    // FileNotFound, FileExists (the new path is taken) or EEPROMError. STR is changed.
+    Rename()
+    {
+        STZ mode
+        STZ type
+        lookUp();
+        if (NC) { return; }
+        if (Z)
+        {
+            notFound();
+            return;
+        }
+        isFolder();
+        if (C)
+        {
+            LDA # ErrorID.IsADirectory
+            SysCalls.Error();
+            return;
+        }
+        LDA entry
+        STA otherL
+        LDA entryH
+        STA otherH
+        LDA ZP.IDXL
+        STA ZP.STRL
+        LDA ZP.IDXH
+        STA ZP.STRH
+        walk();                         // walkAll is clear
+        if (NC) { return; }
+        findEntry();
+        if (NC) { return; }
+        if (NZ)
+        {
+            LDA # ErrorID.FileExists
+            SysCalls.Error();
+            return;
+        }
+        LDA otherL
+        LDX otherH
+        loadEntry();
+        if (NC) { return; }
+        LDY #0
+        loop
+        {
+            LDA Buffers.NameBuffer, Y
+            STA [ptr], Y
+            INY
+            CPY #16
+            if (Z) { break; }
+        }
+        LDA folderL                     // Y = 16: the parent is at 17
+        INY
+        STA [ptr], Y
+        LDA folderH
+        INY
+        STA [ptr], Y
+        writeBuffer();
+    }
+
+    // STR = path of a folder, ACC = an entry number to start at. Finds the next entry in that
+    // folder. Out: C set, ACC = its number (pass ACC + 1 for the next), STR = its name
+    // (NameBuffer), TOP = its length, A = its flags (EntryFlag); C clear when there are no more
+    // (LastError not set), or on an error.
+    Entry()
+    {
+        ready();
+        if (NC) { return; }
+        LDA #1
+        STA walkAll
+        walk();
+        if (NC) { return; }
+        LDA ZP.ACCL
+        STA entry
+        LDA ZP.ACCH
+        STA entryH
+        nextInFolder();
+        if (NC) { return; }
+        LDA entry
+        STA ZP.ACCL
+        LDA entryH
+        STA ZP.ACCH
+        LDY #0
+        loop
+        {
+            LDA [ptr], Y
+            STA Buffers.NameBuffer, Y
+            INY
+            CPY #16
+            if (Z) { break; }
+        }
+        LDA #(Buffers.NameBuffer % 256)
+        STA ZP.STRL
+        LDA #(Buffers.NameBuffer / 256)
+        STA ZP.STRH
+        LDY # lengthAt
+        copyLength();
+        LDY # flagsAt
+        LDA [ptr], Y
+        SEC
+    }
+
+    // From entry (entry, entryH) on, finds the next used entry in folderL/folderH.
+    // Out: C set, entry and ptr = it; C clear at the directory's end (or on a disk error).
+    nextInFolder()
+    {
+        loop
+        {
+            belowEnd();
+            if (NC) { return; }
+            loadFound();
             if (NC) { return; }
             LDA [ptr]
             if (NZ)
             {
-                printEntry();
+                inFolder();
+                if (C) { return; }
             }
-            INC scan
-            if (Z) { break; }
+            nextEntry();
         }
+    }
+
+    // Prints the current folder: name ('/' after a folder's), size, '*' for executables, then
+    // the free space.
+    Dir()
+    {
+        ready();
+        if (NC) { return; }
+        LDA cwdL
+        STA folderL
+        LDA cwdH
+        STA folderH
+        firstEntry();
+        loop
+        {
+            nextInFolder();
+            if (NC) { break; }
+            printEntry();
+            nextEntry();
+        }
+        LDA ZP.LastError
+        if (NZ) { CLC return; }
         FreeSpace();
         if (NC) { return; }
         Long.Print();
@@ -1387,24 +1960,25 @@ unit File
             CPY #16
             if (Z) { break; }
         }
+        PHY                             // the name's length
+        isFolder();
+        PLY
+        if (C)
+        {
+            LDA #'/'
+            Serial.WriteChar();
+            INY
+        }
         STY ZP.TEMP
         SEC
-        LDA #(nameLength + 1)
+        LDA #(nameLength + 2)
         SBC ZP.TEMP
         TAY
         Print.Spaces();
-        LDY #19
-        LDA [ptr], Y
-        STA ZP.TOP0
-        INY
-        LDA [ptr], Y
-        STA ZP.TOP1
-        INY
-        LDA [ptr], Y
-        STA ZP.TOP2
-        STZ ZP.TOP3
+        LDY # lengthAt
+        copyLength();
         Long.Print();
-        LDY #16
+        LDY # flagsAt
         LDA [ptr], Y
         if (MI)
         {
@@ -1432,10 +2006,13 @@ unit File
         SEC
     }
 
-    // Erases every file: writes an empty table, directory and header over the volume.
+    // Erases every file: writes an empty table, directory and header over the volume, then
+    // makes the folder /BIN.
     Format()
     {
         STZ mode
+        STZ cwdL
+        STZ cwdH
         if (BBR1, ZP.FLAGS)             // no Flag.EEPROM: no card
         {
             diskError();
@@ -1519,7 +2096,7 @@ unit File
             if (NC) { return; }
             INC scan
             LDA scan
-            CMP #((dirSector + 16) % 256)
+            CMP #((dirSector + dirSectors) % 256)
             if (Z) { break; }
         }
         // the header
@@ -1538,6 +2115,8 @@ unit File
         STA hintH
         STZ pendingL
         STZ pendingH
+        STZ dirEndL
+        STZ dirEndH
         LDX #2
         loop
         {
@@ -1551,7 +2130,15 @@ unit File
         writeHeader();
         if (NC) { return; }
         SMB3 ZP.FLAGS                   // Flag.Formatted
-        SEC
+        // the folder /BIN (STR is changed)
+        LDA #(binFolder % 256)
+        STA ZP.STRL
+        LDA #(binFolder / 256)
+        STA ZP.STRH
+        StartSave();
+        if (NC) { return; }
+        LDA # EntryFlag.Folder
+        EndSave();
     }
 
     // SectorBuffer = zeros, holding no sector

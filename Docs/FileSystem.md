@@ -11,16 +11,17 @@ the v3 board's own BIOS (`BIOS/V3/`) uses its flash.
 | Sector numbers | 16-bit | 8-bit (1-120) |
 | Allocation table | 128 KB on the card, read a sector at a time | 128 bytes, in RAM |
 | Directory entry | 32 bytes | 32 bytes |
-| Files | 256 | 64 |
+| Entries | 1024, files and folders | 64 files, no folders |
+| Names | Paths of 1-15 character parts | 1-13 characters |
 | File size | 16 MB - 1 (24-bit length) | 480K (24-bit length) |
-| Free space when empty | 33,414,144 bytes (32 MB card) | 491,520 bytes |
-| Signature | `HF2` | `HF3` |
+| Free space when empty | 33,389,568 bytes (32 MB card) | 491,520 bytes |
+| Signature | `HF4` | `HF3` |
 
 # v2: CompactFlash
 
 A CompactFlash card in 8-bit True IDE mode (ZP `0xE0`-`0xE7`), sectors of 512 bytes
-addressed by 16-bit LBA. `FORMAT` reads the card's size (IDENTIFY DEVICE) and uses at most
-65535 sectors.
+addressed by 16-bit LBA. `FORMAT` reads the card's size (IDENTIFY DEVICE), uses at most
+65535 sectors, writes an empty file system and makes the folder `/BIN`.
 
 ## Layout
 
@@ -28,19 +29,20 @@ addressed by 16-bit LBA. `FORMAT` reads the card's size (IDENTIFY DEVICE) and us
 |--------|-----|
 | 0 | Header |
 | 1-256 | Allocation table: 2 bytes per sector, 256 entries per table sector |
-| 257-272 | Directory: 16 entries of 32 bytes per sector, 256 entries |
-| 273-volume end | File data |
+| 257-320 | Directory: 16 entries of 32 bytes per sector, 1024 entries |
+| 321-volume end | File data |
 
 ### Header (sector 0)
 
 | Offset | Size | Field |
 |--------|------|-------|
-| 0 | 3 | Signature `'H' 'F' '2'` |
+| 0 | 3 | Signature `'H' 'F' '4'` |
 | 3 | 2 | Sectors in the volume (at most 65535) |
 | 5 | 2 | Free sectors (not counting a save in progress) |
 | 7 | 2 | Where to start looking for a free sector |
 | 9 | 2 | First sector of the save in progress (`0`: none) |
-| 11-511 | | Zero |
+| 11 | 2 | The directory's end: one past the highest entry ever used (it never goes down until `FORMAT`) |
+| 13-511 | | Zero |
 
 Numbers are LSB first. A card without the signature is reported as `DISK NOT FORMATTED`.
 
@@ -51,36 +53,54 @@ The entry of sector *s* is bytes `2s` and `2s + 1` of the table (sector `1 + s /
 | Value | Meaning |
 |-------|---------|
 | `0x0000` | Free |
-| `0xFFFF` | Last sector of its file; also every sector that is not a data sector (0-272 and past the volume) |
+| `0xFFFF` | Last sector of its file; also every sector that is not a data sector (0-320 and past the volume) |
 | other | The next sector of the file |
 
-### Directory (sectors 257-272)
+### Directory (sectors 257-320)
+
+One directory for the whole card. Each entry names the folder it is in.
 
 | Offset | Size | Field |
 |--------|------|-------|
-| 0 | 16 | Name, upper case, zero padded (1-13 characters: `A`-`Z`, `0`-`9` and `.`; names are upper-cased, so `hello.txt` and `HELLO.TXT` are the same file) |
-| 16 | 1 | Flags: bit 7 executable |
-| 17 | 2 | First sector (`0` for an empty file) |
-| 19 | 3 | Length in bytes |
-| 22 | 10 | Zero (spare) |
+| 0 | 16 | Name, upper case, zero padded (1-15 characters: `A`-`Z`, `0`-`9` and `.`; names are upper-cased, so `hello.txt` and `HELLO.TXT` are the same file) |
+| 16 | 1 | Flags: bit 7 executable, bit 6 folder, bit 5 VM program |
+| 17 | 2 | Its folder: that folder's entry number + 1; `0` = the root |
+| 19 | 2 | First sector (`0` for an empty file or a folder) |
+| 21 | 3 | Length in bytes (`0` for a folder) |
+| 24 | 8 | Zero (spare) |
 
-An entry whose first name byte is `0` is unused.
+An entry whose first name byte is `0` is unused. The root has no entry. `.` and `..` are not
+stored: a path walk does them. A file's path is found by following the folder numbers to the root.
+
+Lookups read the directory only up to its end (header offset 11), so a card with few files is
+quick to search. A new file takes the first free entry below the end, else the end itself.
+
+## Folders and paths
+
+- `/` separates the parts of a path; a path that starts with `/` starts at the root, any other at
+  the current folder (BIOS RAM, `0x0629`; the root after reset).
+- A folder is an entry with the folder flag and no data (FileStartSave, then FileEndSave with
+  `0x40`). It is deleted only when no entry names it and it is not the current folder.
+- FileRename changes an entry's name and folder in place: no data moves. Folders are not renamed
+  or moved, so no folder can end up inside itself.
+- Programs are looked for in the current folder, then in `/BIN` ([Shell.md](Shell.md#running-programs)).
 
 ## How the BIOS writes
 
-The allocation table no longer fits in RAM, so a save links its chain into the table as it
-goes. On its first sector it writes the header with that sector as "save in progress".
-`FileEndSave` then writes, in this order:
+The allocation table does not fit in RAM, so a save links its chain into the table as it
+goes. On its first sector it writes the header with that sector as "save in progress" (and the
+directory's end, if the new entry moves it). `FileEndSave` then writes, in this order:
 
-1. the directory entry;
-2. the header, with the new free count and no save in progress;
-3. the replaced file's chain freed in the table, then the header again (only when a file was replaced).
+1. for a save with no data (an empty file or a folder), the header with the directory's end;
+2. the directory entry;
+3. the header, with the new free count and no save in progress;
+4. the replaced file's chain freed in the table, then the header again (only when a file was replaced).
 
 A save that fails (disk full, the 16 MB limit, a card error), is abandoned (another
 FileStartLoad, FileStartSave, FileLoad, FileDelete, Close) or is cut off by a power failure
 leaves its sectors allocated and recorded in the header; the next file call (at boot, the
 `MEM` line) frees them and clears the record. The directory never points to a half-saved file.
-A power cut between steps 2 and 3 can leave sectors allocated to no file; `FORMAT` recovers
+A power cut between steps 3 and 4 can leave sectors allocated to no file; `FORMAT` recovers
 them. Replacing a file needs room for the old and the new copy at once.
 
 `FileDelete` clears the directory entry, frees the chain, then writes the header.
@@ -96,8 +116,8 @@ written to it means no card, and the BIOS reports `DISK NOT FOUND`.
 |---------|-----|
 | `0x0800`-`0x09FF` | `SectorBuffer`: one table, directory or header sector (a write-back cache of one sector); during a save also the first half of the sector being filled |
 | `0x0A00`-`0x0AFF` | `FileDataBuffer`: 256 bytes of data being loaded or saved (half a sector) |
-| `0x0600`-`0x0625` | The save in progress (name, directory entry, replaced file, first sector), the buffer's state, a copy of the header and the live free count |
-| `0x07E0`-`0x07EF` | The current filename in upper case |
+| `0x0600`-`0x0635` | The save in progress (name, entry, folder, replaced file, first sector), the buffer's state, a copy of the header, the live free count, the current folder and a path walk's state |
+| `0x07E0`-`0x07EF` | The current name (the last part of a path) in upper case |
 
 FileNextStream reads the whole sector each time and keeps the half it needs, so streaming
 reads each sector twice; FileLoad reads each sector once, straight into place.
@@ -131,7 +151,7 @@ Cluster *c* is at sector *c* - 1, plus 8 for *c* of 9 or more.
 
 | Directory entry offset | Size | Field |
 |--------|------|-------|
-| 0 | 16 | Name, upper case, zero padded (1-13 characters, as on v2) |
+| 0 | 16 | Name, upper case, zero padded (1-13 characters: `A`-`Z`, `0`-`9` and `.`) |
 | 16 | 1 | Flags: bit 7 executable |
 | 17 | 1 | First cluster (`0` for an empty file) |
 | 18 | 3 | Length in bytes |

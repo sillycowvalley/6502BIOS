@@ -74,7 +74,8 @@ unit BIOSInterface
         
         // Optionals last:
         
-        // Float Math (IEEE 754 single precision)
+        // Float Math (IEEE 754 single precision): not in the v2 BIOS (InvalidSystemCall); applets use
+        // Applets/System/Float.asm, which carries the code. The IDs stay reserved.
         FloatAdd,         // In: ZP.NEXT, ZP.TOP (IEEE floats) | Out: ZP.NEXT = NEXT + TOP | Float addition
         FloatSub,         // In: ZP.NEXT, ZP.TOP (IEEE floats) | Out: ZP.NEXT = NEXT - TOP | Float subtraction
         FloatMul,         // In: ZP.NEXT, ZP.TOP (IEEE floats) | Out: ZP.NEXT = NEXT * TOP | Float multiplication
@@ -93,13 +94,19 @@ unit BIOSInterface
         ArgCount,         // Out: A = number of arguments (including command name)
         ArgGet,           // In:  A = argument index | Out: ZP.STR argument pointer
 
-        // v2 board (CompactFlash) only; the v1 BIOS answers InvalidSystemCall
+        // v2 board (CompactFlash); the original BIOS answers InvalidSystemCall
         FileLoad,         // In: ZP.STR = filename, ZP.IDX = destination, ZP.ACC = most bytes, A = DirWalkAction | Out: ZP.ACC = bytes loaded, C = success
         FileSize,         // In: ZP.STR = filename, A = DirWalkAction | Out: ZP.TOP = length (32-bit), C = success
 
         // v3 board (flash) only; v1 and v2 answer InvalidSystemCall
         FlashErase,       // In: ZP.TOP = flash address (19 bits) in a 4K sector | Out: C = success | Erases the sector
         FlashWrite,       // In: ZP.TOP = flash address, ZP.IDX = source (not 0xC000-0xDFFF), ZP.ACC = bytes | Out: C = success, ZP.TOP past the last byte
+
+        // v2 board: folders (paths use '/'; Docs/API.md)
+        DirChange,        // In: ZP.STR = path of a folder | Out: C = success | Makes it the current folder
+        DirName,          // In: ZP.IDX = buffer, A = its size | Out: C = success | The current folder's path ("/" for the root)
+        FileRename,       // In: ZP.STR = path, ZP.IDX = new path | Out: C = success | Renames or moves a file or folder (STR changed)
+        FileEntry,        // In: ZP.STR = path of a folder, ZP.ACC = entry to start at | Out: C = found, ACC = entry, STR = name, TOP = length, A = flags
 
         // TODO:
         // - I2C

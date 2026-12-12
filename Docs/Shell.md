@@ -7,7 +7,7 @@ and disk space, then shows a `> ` prompt. The disk is the v2 board's CompactFlas
 ```
 SYSTEM READY
 MEMORY 54526 BYTES FREE
-DISK 33414144 BYTES FREE
+DISK 33389568 BYTES FREE
 > 
 ```
 
@@ -16,7 +16,7 @@ use `FORMAT`. The v3 board's own BIOS (`BIOS/V3/`) has the same shell plus `FLAS
 
 ## Line editing
 
-- Input is converted to upper case. Only letters, digits, `.` and space are accepted.
+- Input is converted to upper case. Only letters, digits, `.`, `/` and space are accepted.
 - Leading spaces are ignored; spaces separate arguments.
 - Backspace (or Delete) removes the last character. Escape sequences (arrow keys etc.) are ignored.
 - Ctrl-C abandons the line.
@@ -29,11 +29,12 @@ example `FILE NOT FOUND`) and clears it.
 
 | Command | Action |
 |---------|--------|
-| `DIR` | List files on the disk (name, size, `*` for executables) and the free space |
-| `DEL name` | Delete a file |
-| `HEX name` | Receive an Intel HEX file over serial and save it as executable `name.COM`. Asks before overwriting. |
+| `DIR` | List the current folder (name, `/` after a folder's name, size, `*` for executables) and the free space |
+| `DEL path` | Delete a file, or an empty folder that is not the current folder |
+| `CD path` | Make a folder the current one. `CD` alone: the root |
+| `HEX path` | Receive an Intel HEX file over serial and save it as executable `path.COM` (`HEX /BIN/LS` saves `/BIN/LS.COM`). Asks before overwriting. |
 | `MEM` | Show free heap and disk space |
-| `FORMAT` | Erase the file system (asks Y/N). On v2 it writes a new file system over the card (under a second) |
+| `FORMAT` | Erase the file system (asks Y/N): writes a new file system over the card (under a second) with the folder `/BIN` |
 | `CLS` | Clear the screen (VT100) |
 | `EXIT` | Leave the shell: the BIOS disables interrupts and stops the CPU (`STP`) |
 | `FLASH` | v3 only: receive a new BIOS as Intel HEX and write it to the flash; it runs from the next reset ([below](#flash-v3)). On v2 `FLASH` is not a command (`FILE NOT FOUND`) |
@@ -44,13 +45,17 @@ example `FILE NOT FOUND`) and clears it.
 
 Any other first word is treated as a program name:
 
-1. `NAME` becomes `NAME.COM` (a name that already contains `.` is used as given).
+1. `NAME` becomes `NAME.COM` (a name whose last part already contains `.` is used as given).
 2. If an executable of that name exists, and its name does not end in `.BIN`, it is loaded
-   at `0x0B00` and called (on v2 with one FileLoad, straight from the card). A program too big
+   at `0x0B00` and called (with one FileLoad, straight from the card). A program too big
    for the RAM gives `OUT OF MEMORY` and nothing runs.
 3. Otherwise, if `NAME.BIN` exists (or the name typed is a `.BIN` file), the BIOS runs
-   `VM.COM` with the command line `VM NAME ...`, so Hopper VM programs run by name.
-4. Otherwise `FILE NOT FOUND` is printed.
+   `VM.COM` (from the current folder, else `/BIN/VM.COM`) with the command line `VM NAME ...`, so
+   Hopper VM programs run by name.
+4. A name without a `/` is looked for in the current folder first, then in `/BIN` (steps 1-3
+   again with `/BIN/` in front), as Ken's shell does with `/bin`. A name with a `/` is used as
+   written.
+5. Otherwise `FILE NOT FOUND` is printed.
 
 When the program returns the shell re-creates the heap and closes any open file.
 

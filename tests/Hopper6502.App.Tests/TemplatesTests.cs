@@ -158,8 +158,8 @@ public class QuickReferenceTests
         Assert.Contains(blocks, b => b.Kind == DocBlockKind.Heading2 && b.Text == "Built-in commands");
         int dir = QuickReference.Find(blocks, "DIR");
         Assert.True(dir >= 0);
-        Assert.Contains(blocks[dir].Rows!, r => r[0] == "`DIR`" && r[1].StartsWith("List files", StringComparison.Ordinal));
-        foreach (string command in new[] { "DEL name", "HEX name", "MEM", "FORMAT", "CLS", "EXIT" })
+        Assert.Contains(blocks[dir].Rows!, r => r[0] == "`DIR`" && r[1].StartsWith("List the current folder", StringComparison.Ordinal));
+        foreach (string command in new[] { "DEL path", "CD path", "HEX path", "MEM", "FORMAT", "CLS", "EXIT" })
             Assert.Contains(blocks[dir].Rows!, r => r[0] == $"`{command}`");
     }
 

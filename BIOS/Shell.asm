@@ -5,8 +5,9 @@ unit Shell
     // The command shell (Docs/Shell.md): line editor, built-in commands, HEX upload
     // and program launching. State: S0..S7 (ZP 0x08, 0x09, 0x0E, 0x0F, 0x2C-0x2F).
 
-    const string commands  = "DIR\0DEL\0HEX\0MEM\0FORMAT\0CLS\0EXIT\0";
-    const string vmCom     = "VM.COM";
+    const string commands  = "DIR\0DEL\0HEX\0MEM\0FORMAT\0CLS\0EXIT\0CD\0";
+    const string vmCom     = "/BIN/VM.COM";   // also "/BIN/" (its first 5) and "VM.COM" (from 5)
+    const string rootPath  = "/";
     const string comSuffix = ".COM";
     const string binSuffix = ".BIN";
 
@@ -108,8 +109,12 @@ unit Shell
                     }
                     else
                     {
-                        File.IsNameChar();
-                        if (NC) { continue; }
+                        CMP #'/'
+                        if (NZ)
+                        {
+                            File.IsNameChar();
+                            if (NC) { continue; }
+                        }
                     }
                     CPX # maxLine
                     if (C) { continue; }        // line full
@@ -220,6 +225,19 @@ unit Shell
             {
                 SMB7 ZP.FLAGS           // Flag.Exiting
             }
+            case 7:
+            {
+                LDA #1                  // CD folder; CD alone: the root
+                Args.Get();
+                if (NC)
+                {
+                    LDA #(rootPath % 256)
+                    STA ZP.STRL
+                    LDA #(rootPath / 256)
+                    STA ZP.STRH
+                }
+                File.DirChange();
+            }
             default:
             {
                 runProgram();
@@ -287,26 +305,51 @@ unit Shell
         Print.AY();
     }
 
-    // STR = a name, IDY = a 4-character extension. Copies the name into GeneralBuffer and
-    // adds the extension when the name has no '.'. Out: STR = GeneralBuffer, X = length
-    // of the name as typed, S1 = 0 if the extension was added.
+    // STR = a path, IDY = a 4-character extension, S2 = 0, or not 0 to put "/BIN/" in front.
+    // Copies the path into GeneralBuffer and adds the extension when its last part has no '.'.
+    // Out: C set, STR = GeneralBuffer, X = the length of the path, S1 = 0 if the extension was
+    // added, S3 not 0 if the path has a '/'; C clear with FilenameTooLong if it does not fit.
     BuildName()
     {
+        LDX #0
+        STX Slots.S3
+        LDA Slots.S2
+        if (NZ)
+        {
+            loop
+            {
+                LDA vmCom, X            // "/BIN/"
+                STA Address.GeneralBuffer, X
+                INX
+                CPX #5
+                if (Z) { break; }
+            }
+        }
         LDY #0
         STY Slots.S1
         loop
         {
             LDA [ZP.STR], Y
-            STA Address.GeneralBuffer, Y
+            STA Address.GeneralBuffer, X
             if (Z) { break; }
             CMP #'.'
             if (Z) { STA Slots.S1 }
+            CMP #'/'
+            if (Z)
+            {
+                STZ Slots.S1            // only a '.' in the last part counts
+                STA Slots.S3
+            }
+            INX
             INY
-            CPY #16
-            if (Z) { break; }           // longer than any filename: checkName says so
+            CPX #(32 - 5)
+            if (Z)                      // no room for an extension
+            {
+                LDA # ErrorID.FilenameTooLong
+                SysCalls.Error();
+                return;
+            }
         }
-        TYA
-        TAX
         LDA Slots.S1
         if (Z)
         {
@@ -316,6 +359,7 @@ unit Shell
         STA ZP.STRL
         LDA #(Address.GeneralBuffer / 256)
         STA ZP.STRH
+        SEC
     }
 
     // X = position in GeneralBuffer: writes the extension at IDY and a null there
@@ -342,16 +386,38 @@ unit Shell
         STY ZP.IDYH
     }
 
-    // Runs argument 0 as a program: NAME.COM, or NAME.BIN through VM.COM.
+    // Runs argument 0 as a program: NAME.COM, or NAME.BIN through VM.COM. A name without a '/'
+    // is looked for in the current folder, then in /BIN.
     runProgram()
     {
-        LDA #0
-        Args.Get();
+        STZ Slots.S2
+        loop
+        {
+            LDA #0
+            Args.Get();
+            tryProgram();
+            if (C) { return; }          // run (or it failed: LastError says why)
+            LDA ZP.LastError
+            if (NZ) { return; }         // a bad name
+            LDA Slots.S2
+            ORA Slots.S3
+            if (NZ) { break; }          // looked in /BIN, or a path: not searched for
+            INC Slots.S2
+        }
+        LDA # ErrorID.FileNotFound
+        SysCalls.Error();
+    }
+
+    // STR = argument 0, S2 = 0 or not 0 for "/BIN/" in front. Out: C set if it was found and
+    // run (or failed to load); C clear if it is not there (or with LastError set).
+    tryProgram()
+    {
         LDA #(comSuffix % 256)
         LDY #(comSuffix / 256)
         setIDY();
         BuildName();
-        STX Slots.S0                       // length as typed
+        if (NC) { return; }
+        STX Slots.S0                    // the path's length
         LDA # File.DirWalkAction.FindExecutable
         File.Exists();
         if (C)
@@ -363,11 +429,12 @@ unit Shell
             if (NC)
             {
                 loadAndRun();
+                SEC
                 return;
             }
         }
         LDA ZP.LastError
-        if (NZ) { return; }             // a bad name
+        if (NZ) { CLC return; }         // a bad name
         // NAME.BIN through the VM
         LDA Slots.S1
         if (Z)
@@ -386,12 +453,7 @@ unit Shell
             LDY #(binSuffix / 256)
             File.EndsWith();
         }
-        if (NC)
-        {
-            LDA # ErrorID.FileNotFound
-            SysCalls.Error();
-            return;
-        }
+        if (NC) { return; }
         // the command line becomes "VM NAME ..."
         LDA Slots.ArgLength
         CMP #(maxLine - 3)
@@ -399,6 +461,7 @@ unit Shell
         {
             LDA # ErrorID.FilenameTooLong
             SysCalls.Error();
+            SEC
             return;
         }
         LDX Slots.ArgLength
@@ -418,11 +481,23 @@ unit Shell
         LDA Slots.ArgLength
         ADC #3
         STA Slots.ArgLength
-        LDA #(vmCom % 256)
+        // VM.COM in the current folder, else /BIN/VM.COM
+        LDA #((vmCom + 5) % 256)
         STA ZP.STRL
-        LDA #(vmCom / 256)
+        LDA #((vmCom + 5) / 256)
         STA ZP.STRH
+        LDA # File.DirWalkAction.FindExecutable
+        File.Exists();
+        if (NC)
+        {
+            LDA #(vmCom % 256)
+            STA ZP.STRL
+            LDA #(vmCom / 256)
+            STA ZP.STRH
+        }
+        STZ ZP.LastError
         loadAndRun();
+        SEC
     }
 
     // STR = executable name: loads it at UserMemory (v2: with FileLoad), starts the heap

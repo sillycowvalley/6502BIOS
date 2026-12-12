@@ -210,7 +210,7 @@ A program's **`.hex` file** (Intel HEX, as Build writes it) is installed instead
 or the image file's when the board is stopped, refreshed every second. **Copy to Board…** does the
 same as Copy File to Board; **Save to PC…** saves the selected file on this PC (to look at what
 CC, VASM or Capture wrote, say). It reads both the original BIOS's file system and the new
-BIOS's (which starts with the signature `HF1`; on the v2 card `HF2`; in the v3 flash `HF3`), and says which it found.
+BIOS's (which starts with the signature `HF1`; on the v2 card `HF4`, listing files in folders by their path, `BIN/LS.COM`; in the v3 flash `HF3`), and says which it found.
 
 ### Using the applets
 

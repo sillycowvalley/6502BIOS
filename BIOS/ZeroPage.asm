@@ -22,9 +22,9 @@ unit Slots
     flags Flag
     {
         Break      = 0x01,   // bit 0: Ctrl-C or NMI seen (set by the ISRs)
-        EEPROM     = 0x02,   // bit 1: the 24AA512 answered at reset
+        EEPROM     = 0x02,   // bit 1: the card answered at reset (the name is the original BIOS's)
         XOff       = 0x04,   // bit 2: XOFF sent, XON not yet (set by the ISR, cleared by the main line)
-        Formatted  = 0x08,   // bit 3: the EEPROM holds a valid file system
+        Formatted  = 0x08,   // bit 3: the card holds a valid file system
         Raw        = 0x20,   // bit 5: v3 XMODEM is running: Ctrl-C is data, not a break
         FlashHex   = 0x40,   // bit 6: v3 FLASH is receiving a BIOS: HEX records go to the RAM staging copy
         Exiting    = 0x80,   // bit 7: EXIT typed: the shell is leaving
@@ -43,6 +43,9 @@ unit Slots
         EEPROMError       = 0x16,
         FlashError        = 0x17,   // v3: a flash byte or sector did not read back as written or erased
         TransferFailed    = 0x18,   // v3: an XMODEM transfer was cancelled or gave up
+        DirectoryNotEmpty = 0x19,   // FileDelete of a folder that holds entries (or is the current folder)
+        IsADirectory      = 0x1A,   // FileStartSave over a folder
+        FileExists        = 0x1B,   // FileRename to a path that is taken
         OutOfMemory       = 0x20,
         HeapCorrupt       = 0x21,
         DivisionByZero    = 0x30,

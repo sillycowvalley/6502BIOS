@@ -15,7 +15,9 @@ unit Hex
         LDA #(Shell.comSuffix % 256)
         LDY #(Shell.comSuffix / 256)
         Shell.setIDY();
+        STZ Slots.S2                    // no "/BIN/" in front
         Shell.BuildName();
+        if (NC) { return; }
         LDA # File.DirWalkAction.FindFile
         File.Exists();
         if (C)

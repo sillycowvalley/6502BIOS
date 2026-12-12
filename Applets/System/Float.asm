@@ -2,6 +2,870 @@ unit Float
 {
     uses "Shared"     // Shared.SwapNextTop
     
+    const byte numericOverflow = 0x31;   // ErrorID.NumericOverflow
+
+    // IEEE 754 single precision in NEXT and TOP (results in NEXT). The BIOS has no float
+    // calls: this unit is the implementation (an applet that uses it carries it).
+    // Rounding is to nearest, ties to even. NaN and infinity follow IEEE 754.
+    // Denormal inputs count as zero and results too small for a normal number become
+    // zero (flush to zero). TOP is not changed. Scratch: M0..M17.
+    //
+    // Unpacked operands: a = NEXT, b = TOP
+    //   sign (bit 7), exponent (biased), mantissa (3 bytes, LSB first, hidden bit set),
+    //   guard byte (bits below the mantissa; bit 0 is sticky).
+
+    const byte aSign  = ZP.M0;
+    const byte aExp   = ZP.M1;
+    const byte aMant0 = ZP.M2;
+    const byte aMant1 = ZP.M3;
+    const byte aMant2 = ZP.M4;
+    const byte aGuard = ZP.M5;
+    const byte bSign  = ZP.M6;          // b is a + 6
+    const byte bExp   = ZP.M7;
+    const byte bMant0 = ZP.M8;
+    const byte bMant1 = ZP.M9;
+    const byte bMant2 = ZP.M10;
+    const byte bGuard = ZP.M11;
+    const byte expL   = ZP.M12;         // result exponent, signed 16-bit
+    const byte expH   = ZP.M13;
+    const byte r0     = ZP.M14;         // product low bytes / division remainder
+    const byte r1     = ZP.M15;
+    const byte r2     = ZP.M16;
+    const byte r3     = ZP.M17;
+
+    enum Kind
+    {
+        Zero   = 0,
+        Normal = 1,
+        Inf    = 2,
+        NaN    = 3,
+    }
+
+    // X = zero page address of a float, Y = 0 (into a) or 6 (into b)
+    unpack()
+    {
+        LDA 3, X
+        AND #0x80
+        STA aSign, Y
+        LDA 2, X
+        ASL A                           // C = exponent bit 0
+        LDA 3, X
+        ROL A
+        STA aExp, Y
+        LDA 0, X
+        STA aMant0, Y
+        LDA 1, X
+        STA aMant1, Y
+        LDA 2, X
+        ORA #0x80                       // the hidden bit
+        STA aMant2, Y
+        LDA #0
+        STA aGuard, Y
+    }
+
+    unpackBoth()
+    {
+        LDX # ZP.NEXT0
+        LDY #0
+        unpack();
+        LDX # ZP.TOP0
+        LDY #6
+        unpack();
+    }
+
+    // Y = 0 (a) or 6 (b). Out: A = Kind
+    kind()
+    {
+        LDA aExp, Y
+        if (Z) { return; }              // Kind.Zero (denormals too)
+        CMP #0xFF
+        if (NZ)
+        {
+            LDA # Kind.Normal
+            return;
+        }
+        LDA aMant2, Y
+        AND #0x7F
+        ORA aMant1, Y
+        ORA aMant0, Y
+        if (Z)
+        {
+            LDA # Kind.Inf
+            return;
+        }
+        LDA # Kind.NaN
+    }
+
+    // Out: r0 = kind of a, r1 = kind of b, A = the larger of the two, C set if either is NaN
+    kinds()
+    {
+        LDY #0
+        kind();
+        STA r0
+        LDY #6
+        kind();
+        STA r1
+        CMP r0
+        if (NC) { LDA r0 }
+        CMP # Kind.NaN
+    }
+
+    resultNaN()
+    {
+        LDA #0x00
+        STA ZP.NEXT0
+        STA ZP.NEXT1
+        LDA #0xC0
+        STA ZP.NEXT2
+        LDA #0x7F
+        STA ZP.NEXT3
+        SEC
+    }
+
+    // infinity with the sign in A
+    resultInf()
+    {
+        ORA #0x7F
+        STA ZP.NEXT3
+        LDA #0x80
+        STA ZP.NEXT2
+        STZ ZP.NEXT1
+        STZ ZP.NEXT0
+        SEC
+    }
+
+    // zero with the sign in A
+    resultZero()
+    {
+        STA ZP.NEXT3
+        STZ ZP.NEXT2
+        STZ ZP.NEXT1
+        STZ ZP.NEXT0
+        SEC
+    }
+
+    // shifts a's mantissa and guard right one bit (C in at the top), keeping the sticky bit
+    shiftRightA()
+    {
+        ROR aMant2
+        ROR aMant1
+        ROR aMant0
+        ROR aGuard
+        if (C)
+        {
+            PHA
+            LDA aGuard
+            ORA #1
+            STA aGuard
+            PLA
+        }
+    }
+
+    // Rounds a (sign, exponent in expL/H, normalised mantissa, guard) to NEXT
+    roundPack()
+    {
+        LDA aGuard
+        CMP #0x80
+        if (Z)
+        {
+            LDA aMant0                  // a tie: round to even
+            LSR A
+        }
+        if (C)
+        {
+            INC aMant0
+            if (Z)
+            {
+                INC aMant1
+                if (Z)
+                {
+                    INC aMant2
+                    if (Z)
+                    {
+                        LDA #0x80       // 0xFFFFFF + 1: one more bit
+                        STA aMant2
+                        INC expL
+                        if (Z) { INC expH }
+                    }
+                }
+            }
+        }
+        LDA expH
+        if (MI)
+        {
+            LDA aSign                   // too small: zero
+            resultZero();
+            return;
+        }
+        if (NZ)
+        {
+            LDA aSign                   // too big: infinity
+            resultInf();
+            return;
+        }
+        LDA expL
+        if (Z)
+        {
+            LDA aSign
+            resultZero();
+            return;
+        }
+        CMP #0xFF
+        if (Z)
+        {
+            LDA aSign
+            resultInf();
+            return;
+        }
+        LSR A                           // C = exponent bit 0
+        ORA aSign
+        STA ZP.NEXT3
+        LDA aMant2
+        AND #0x7F                       // exponent bit 0 replaces the hidden bit
+        if (C) { ORA #0x80 }
+        STA ZP.NEXT2
+        LDA aMant1
+        STA ZP.NEXT1
+        LDA aMant0
+        STA ZP.NEXT0
+        SEC
+    }
+
+    // exchanges a and b (6 bytes each)
+    swap()
+    {
+        LDX #5
+        loop
+        {
+            LDA aSign, X
+            LDY bSign, X
+            STA bSign, X
+            STY aSign, X
+            DEX
+            if (MI) { break; }
+        }
+    }
+
+    // NEXT = NEXT - TOP
+    Sub()
+    {
+        unpackBoth();
+        LDA bSign
+        EOR #0x80
+        STA bSign
+        addUnpacked();
+    }
+
+    // NEXT = NEXT + TOP
+    Add()
+    {
+        unpackBoth();
+        addUnpacked();
+    }
+
+    addUnpacked()
+    {
+        kinds();
+        if (C)
+        {
+            resultNaN();
+            return;
+        }
+        CMP # Kind.Inf
+        if (Z)
+        {
+            LDA r0
+            CMP # Kind.Inf
+            if (Z)
+            {
+                LDA r1
+                CMP # Kind.Inf
+                if (Z)
+                {
+                    LDA aSign
+                    CMP bSign
+                    if (NZ)
+                    {
+                        resultNaN();    // inf - inf
+                        return;
+                    }
+                }
+                LDA aSign
+                resultInf();
+                return;
+            }
+            LDA bSign
+            resultInf();
+            return;
+        }
+        LDA r1
+        if (Z)
+        {
+            LDA r0
+            if (Z)
+            {
+                LDA aSign               // 0 + 0: -0 only if both are -0
+                AND bSign
+                resultZero();
+                return;
+            }
+            SEC                         // x + 0 = x
+            return;
+        }
+        LDA r0
+        if (Z)
+        {
+            swap();                     // 0 + y = y (with y's sign)
+            STZ expH
+            LDA aExp
+            STA expL
+            roundPack();
+            return;
+        }
+        // both normal: make a the one with the larger exponent
+        LDA aExp
+        CMP bExp
+        if (NC) { swap(); }
+        STZ expH
+        LDA aExp
+        STA expL
+        SEC
+        SBC bExp                        // exponent difference
+        CMP #26
+        if (C)
+        {
+            roundPack();                // b is too small to matter
+            return;
+        }
+        TAX
+        loop
+        {
+            CPX #0
+            if (Z) { break; }
+            LSR bMant2
+            ROR bMant1
+            ROR bMant0
+            ROR bGuard
+            if (C)
+            {
+                PHA
+                LDA bGuard
+                ORA #1
+                STA bGuard
+                PLA
+            }
+            DEX
+        }
+        LDA aSign
+        CMP bSign
+        if (Z)
+        {
+            CLC
+            LDA aGuard
+            ADC bGuard
+            STA aGuard
+            LDA aMant0
+            ADC bMant0
+            STA aMant0
+            LDA aMant1
+            ADC bMant1
+            STA aMant1
+            LDA aMant2
+            ADC bMant2
+            STA aMant2
+            if (C)
+            {
+                shiftRightA();          // C is set: the carry becomes the top bit
+                INC expL
+            }
+            roundPack();
+            return;
+        }
+        // different signs: subtract the smaller magnitude from the larger
+        LDA aGuard
+        CMP bGuard
+        LDA aMant0
+        SBC bMant0
+        LDA aMant1
+        SBC bMant1
+        LDA aMant2
+        SBC bMant2
+        if (NC) { swap(); }             // |a| < |b|
+        SEC
+        LDA aGuard
+        SBC bGuard
+        STA aGuard
+        LDA aMant0
+        SBC bMant0
+        STA aMant0
+        LDA aMant1
+        SBC bMant1
+        STA aMant1
+        LDA aMant2
+        SBC bMant2
+        STA aMant2
+        ORA aMant1
+        ORA aMant0
+        ORA aGuard
+        if (Z)
+        {
+            resultZero();               // x - x = +0 (A = 0)
+            return;
+        }
+        loop
+        {
+            LDA aMant2
+            if (MI) { break; }
+            ASL aGuard
+            ROL aMant0
+            ROL aMant1
+            ROL aMant2
+            LDA expL
+            if (Z) { DEC expH }
+            DEC expL
+        }
+        roundPack();
+    }
+
+    // sign of a = sign of a XOR sign of b
+    productSign()
+    {
+        LDA aSign
+        EOR bSign
+        STA aSign
+    }
+
+    // NEXT = NEXT * TOP
+    Mul()
+    {
+        unpackBoth();
+        productSign();
+        kinds();
+        if (C)
+        {
+            resultNaN();
+            return;
+        }
+        CMP # Kind.Inf
+        if (Z)
+        {
+            LDA r0
+            if (NZ) { LDA r1 }
+            if (Z)
+            {
+                resultNaN();            // inf * 0
+                return;
+            }
+            LDA aSign
+            resultInf();
+            return;
+        }
+        LDA r0
+        AND r1
+        if (Z)
+        {
+            LDA aSign
+            resultZero();
+            return;
+        }
+        // exponent = aExp + bExp - 127
+        CLC
+        LDA aExp
+        ADC bExp
+        STA expL
+        LDA #0
+        ADC #0
+        STA expH
+        SEC
+        LDA expL
+        SBC #127
+        STA expL
+        LDA expH
+        SBC #0
+        STA expH
+        // 48-bit product in NEXT2..NEXT0 (high) and r2..r0 (low)
+        STZ ZP.NEXT0
+        STZ ZP.NEXT1
+        STZ ZP.NEXT2
+        LDX #24
+        loop
+        {
+            LSR bMant2
+            ROR bMant1
+            ROR bMant0
+            if (C)
+            {
+                CLC
+                LDA ZP.NEXT0
+                ADC aMant0
+                STA ZP.NEXT0
+                LDA ZP.NEXT1
+                ADC aMant1
+                STA ZP.NEXT1
+                LDA ZP.NEXT2
+                ADC aMant2
+                STA ZP.NEXT2
+            }
+            ROR ZP.NEXT2
+            ROR ZP.NEXT1
+            ROR ZP.NEXT0
+            ROR r2
+            ROR r1
+            ROR r0
+            DEX
+            if (Z) { break; }
+        }
+        LDA ZP.NEXT2
+        if (MI)
+        {
+            INC expL                    // product in [2, 4)
+            if (Z) { INC expH }
+        }
+        else
+        {
+            ASL r0
+            ROL r1
+            ROL r2
+            ROL ZP.NEXT0
+            ROL ZP.NEXT1
+            ROL ZP.NEXT2
+        }
+        LDA ZP.NEXT2
+        STA aMant2
+        LDA ZP.NEXT1
+        STA aMant1
+        LDA ZP.NEXT0
+        STA aMant0
+        LDA r2
+        STA aGuard
+        LDA r1
+        ORA r0
+        if (NZ)
+        {
+            PHA                 // sticky
+            LDA aGuard
+            ORA #1
+            STA aGuard
+            PLA
+        }
+        roundPack();
+    }
+
+    // NEXT = NEXT / TOP (x / 0 is infinity, 0 / 0 is NaN; no error is set)
+    Div()
+    {
+        unpackBoth();
+        productSign();
+        kinds();
+        if (C)
+        {
+            resultNaN();
+            return;
+        }
+        LDA r0
+        CMP # Kind.Inf
+        if (Z)
+        {
+            LDA r1
+            CMP # Kind.Inf
+            if (Z)
+            {
+                resultNaN();            // inf / inf
+                return;
+            }
+            LDA aSign
+            resultInf();
+            return;
+        }
+        LDA r1
+        CMP # Kind.Inf
+        if (Z)
+        {
+            LDA aSign                   // x / inf = 0
+            resultZero();
+            return;
+        }
+        LDA r1
+        if (Z)
+        {
+            LDA r0
+            if (Z)
+            {
+                resultNaN();            // 0 / 0
+                return;
+            }
+            LDA aSign
+            resultInf();
+            return;
+        }
+        LDA r0
+        if (Z)
+        {
+            LDA aSign
+            resultZero();
+            return;
+        }
+        // exponent = aExp - bExp + 127
+        SEC
+        LDA aExp
+        SBC bExp
+        STA expL
+        LDA #0
+        SBC #0
+        STA expH
+        CLC
+        LDA expL
+        ADC #127
+        STA expL
+        LDA expH
+        ADC #0
+        STA expH
+        // remainder r = a's mantissa (doubled if smaller than b's, so the quotient is in [1, 2))
+        LDA aMant0
+        STA r0
+        LDA aMant1
+        STA r1
+        LDA aMant2
+        STA r2
+        STZ r3
+        LDA aMant0
+        CMP bMant0
+        LDA aMant1
+        SBC bMant1
+        LDA aMant2
+        SBC bMant2
+        if (NC)
+        {
+            ASL r0
+            ROL r1
+            ROL r2
+            ROL r3
+            LDA expL
+            if (Z) { DEC expH }
+            DEC expL
+        }
+        // 32 quotient bits into NEXT3..NEXT0
+        LDX #32
+        loop
+        {
+            SEC
+            LDA r0
+            SBC bMant0
+            PHA
+            LDA r1
+            SBC bMant1
+            PHA
+            LDA r2
+            SBC bMant2
+            TAY
+            LDA r3
+            SBC #0
+            if (C)
+            {
+                STA r3
+                STY r2
+                PLA
+                STA r1
+                PLA
+                STA r0
+            }
+            else
+            {
+                PLA
+                PLA
+            }
+            ROL ZP.NEXT0
+            ROL ZP.NEXT1
+            ROL ZP.NEXT2
+            ROL ZP.NEXT3
+            ASL r0
+            ROL r1
+            ROL r2
+            ROL r3
+            DEX
+            if (Z) { break; }
+        }
+        LDA ZP.NEXT3
+        STA aMant2
+        LDA ZP.NEXT2
+        STA aMant1
+        LDA ZP.NEXT1
+        STA aMant0
+        LDA ZP.NEXT0
+        STA aGuard
+        LDA r0
+        ORA r1
+        ORA r2
+        ORA r3
+        if (NZ)
+        {
+            PHA                 // sticky
+            LDA aGuard
+            ORA #1
+            STA aGuard
+            PLA
+        }
+        roundPack();
+    }
+
+    // NEXT = (long)NEXT, truncated toward zero. C clear (NumericOverflow) for NaN,
+    // infinity or values outside the 32-bit range (-2147483648 itself fits).
+    ToLong()
+    {
+        LDX # ZP.NEXT0
+        LDY #0
+        unpack();
+        LDA aExp
+        CMP #127
+        if (NC)
+        {
+            LDA #0                      // |x| < 1 (and zero, denormals)
+            resultZero();
+            return;
+        }
+        SBC #127                        // C is set: A = unbiased exponent
+        CMP #31
+        if (C)
+        {
+            if (Z)                      // 2^31 exactly: only -2^31 fits in 32 bits
+            {
+                LDA aSign
+                if (MI)
+                {
+                    LDA aMant2
+                    CMP #0x80
+                    if (Z)
+                    {
+                        LDA aMant1
+                        ORA aMant0
+                        if (Z)
+                        {
+                            STZ ZP.NEXT0
+                            STZ ZP.NEXT1
+                            STZ ZP.NEXT2
+                            LDA #0x80
+                            STA ZP.NEXT3
+                            SEC
+                            return;
+                        }
+                    }
+                }
+            }
+            LDA # numericOverflow       // ErrorID.NumericOverflow
+            STA ZP.LastError
+            CLC
+            return;
+        }
+        TAX
+        LDA aMant0
+        STA ZP.NEXT0
+        LDA aMant1
+        STA ZP.NEXT1
+        LDA aMant2
+        STA ZP.NEXT2
+        STZ ZP.NEXT3
+        loop
+        {
+            CPX #23
+            if (Z) { break; }
+            if (C)
+            {
+                ASL ZP.NEXT0            // exponent > 23
+                ROL ZP.NEXT1
+                ROL ZP.NEXT2
+                ROL ZP.NEXT3
+                DEX
+            }
+            else
+            {
+                LSR ZP.NEXT3            // exponent < 23
+                ROR ZP.NEXT2
+                ROR ZP.NEXT1
+                ROR ZP.NEXT0
+                INX
+            }
+        }
+        LDA aSign
+        if (MI)
+        {
+            LDX # ZP.NEXT0
+            negate();
+        }
+        SEC
+    }
+
+    // Out: C set if NEXT or TOP is NaN
+    eitherNaN()
+    {
+        unpackBoth();
+        kinds();
+    }
+
+    // Out: Z set if NEXT and TOP are both zeros (of either sign)
+    bothZero()
+    {
+        LDA ZP.NEXT3
+        ORA ZP.TOP3
+        ASL A                           // drop the signs
+        ORA ZP.NEXT2
+        ORA ZP.NEXT1
+        ORA ZP.NEXT0
+        ORA ZP.TOP2
+        ORA ZP.TOP1
+        ORA ZP.TOP0
+    }
+
+    // C = NEXT == TOP
+    EQ()
+    {
+        eitherNaN();
+        if (C) { CLC return; }
+        bothZero();
+        if (Z) { SEC return; }
+        LDX #3
+        loop
+        {
+            LDA ZP.NEXT0, X
+            CMP ZP.TOP0, X
+            if (NZ) { CLC return; }
+            DEX
+            if (MI) { break; }
+        }
+        SEC
+    }
+
+    // C = NEXT < TOP
+    LT()
+    {
+        eitherNaN();
+        if (C) { CLC return; }
+        bothZero();
+        if (Z) { CLC return; }
+        LDA ZP.NEXT3
+        EOR ZP.TOP3
+        if (MI)
+        {
+            LDA ZP.NEXT3                // different signs: NEXT < TOP if NEXT is negative
+            ASL A
+            return;
+        }
+        // same sign: equal patterns are not less; else compare the patterns from the top
+        LDX #3
+        loop
+        {
+            LDA ZP.NEXT0, X
+            CMP ZP.TOP0, X
+            if (NZ) { break; }          // C = NEXT's pattern is the larger
+            DEX
+            if (MI) { CLC return; }
+        }
+        BIT ZP.NEXT3
+        if (MI) { return; }             // negative: the larger pattern is the smaller number
+        ROL A
+        EOR #0x01
+        LSR A
+    }
+
     // X = #ZP.NEXT0 or #ZP.TOP0
     IsZero()
     {
@@ -20,83 +884,23 @@ unit Float
         }
         CLC
     }
-    
-    // IEEE 754 single-precision addition
-    // Input:  ZP.NEXT = first operand (IEEE float)
-    //         ZP.TOP = second operand (IEEE float)
-    // Output: ZP.NEXT = NEXT + TOP
-    // Note:   Handles special values (NaN, Inf) per IEEE 754
-    Add()
+
+    // negates the 32-bit value at zero page address X. Uses Y.
+    negate()
     {
-        LDX # SysCall.FloatAdd
-        JMP [ZP.BIOSDISPATCH]
+        SEC
+        LDY #4
+        loop
+        {
+            LDA #0
+            SBC 0x00, X
+            STA 0x00, X
+            INX
+            DEY                         // keeps C
+            if (Z) { break; }
+        }
     }
-    
-    // IEEE 754 single-precision subtraction
-    // Input:  ZP.NEXT = minuend (IEEE float)
-    //         ZP.TOP = subtrahend (IEEE float)
-    // Output: ZP.NEXT = NEXT - TOP
-    // Note:   Handles special values (NaN, Inf) per IEEE 754
-    Sub()
-    {
-        LDX # SysCall.FloatSub
-        JMP [ZP.BIOSDISPATCH]
-    }
-    
-    // IEEE 754 single-precision multiplication
-    // Input:  ZP.NEXT = multiplicand (IEEE float)
-    //         ZP.TOP = multiplier (IEEE float)
-    // Output: ZP.NEXT = NEXT * TOP
-    // Note:   Handles special values (NaN, Inf) per IEEE 754
-    Mul()
-    {
-        LDX # SysCall.FloatMul
-        JMP [ZP.BIOSDISPATCH]
-    }
-    
-    // IEEE 754 single-precision division
-    // Input:  ZP.NEXT = dividend (IEEE float)
-    //         ZP.TOP = divisor (IEEE float)
-    // Output: ZP.NEXT = NEXT / TOP
-    // Note:   Division by zero returns Inf per IEEE 754
-    Div()
-    {
-        LDX # SysCall.FloatDiv
-        JMP [ZP.BIOSDISPATCH]
-    }
-    
-    // Convert IEEE 754 float to 32-bit signed integer
-    // Input:  ZP.NEXT = float value (IEEE float)
-    // Output: ZP.NEXT = truncated integer value (32-bit)
-    // Note:   Truncates toward zero
-    //         Out of range values saturate to INT32_MIN/MAX
-    ToLong()
-    {
-        LDX # SysCall.FloatToLong
-        JMP [ZP.BIOSDISPATCH]
-    }
-    
-    // Less than comparison
-    // Input:  ZP.NEXT, ZP.TOP = values to compare (IEEE floats)
-    // Output: C set if NEXT < TOP, clear otherwise
-    // Note:   NaN comparisons always return false (C clear)
-    LT()
-    {
-        LDX # SysCall.FloatLT
-        JMP [ZP.BIOSDISPATCH]
-    }
-    
-    // Equality comparison
-    // Input:  ZP.NEXT, ZP.TOP = values to compare (IEEE floats)
-    // Output: C set if NEXT == TOP, clear otherwise
-    // Note:   NaN != NaN per IEEE 754
-    //         -0.0 == +0.0 per IEEE 754
-    EQ()
-    {
-        LDX # SysCall.FloatEQ
-        JMP [ZP.BIOSDISPATCH]
-    }
-    
+
     // Not equal comparison
     // Input:  ZP.NEXT, ZP.TOP = values to compare (IEEE floats)
     // Output: C set if NEXT != TOP, clear otherwise
