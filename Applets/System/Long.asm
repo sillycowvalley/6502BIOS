@@ -3,9 +3,11 @@ unit Long
     // Signed 32-bit integers, LSB first, in ZP.NEXT and ZP.TOP. Results go to NEXT.
     // The BIOS has no integer maths calls but LongPrint: this unit is the implementation
     // (an applet carries only the methods it calls). TOP is never changed, Y is kept,
-    // X is not. Scratch: M0..M14 and TEMP.
+    // X is not. Scratch: M0..M15. Uses no other unit: outside itself it names only ZP's TOP,
+    // NEXT, M0-M15, LastError and BIOSDISPATCH, and makes its one BIOS call by number.
 
     const byte divisionByZero = 0x30;   // ErrorID.DivisionByZero
+    const byte sysLongPrint   = 0x3E;   // SysCall.LongPrint
 
     // NEXT = NEXT + TOP (wraps modulo 2^32). C set.
     Add()
@@ -407,12 +409,12 @@ unit Long
         STZ ZP.M9
         STZ ZP.M10
         STZ ZP.M11
-        LDA #1                          // TEMP = the divisor's bytes above its lowest
+        LDA #1                          // M15 = the divisor's bytes above its lowest
         LDX ZP.M6
         if (NZ) { LDA #2 }
         LDX ZP.M7
         if (NZ) { LDA #3 }
-        STA ZP.TEMP
+        STA ZP.M15
         LDX #32
         loop
         {
@@ -425,7 +427,7 @@ unit Long
         {
             shiftByte();
             if (Z) { return; }          // the dividend is smaller than the divisor
-            DEC ZP.TEMP
+            DEC ZP.M15
             if (Z) { break; }
         }
         loop
@@ -500,7 +502,7 @@ unit Long
     // Prints TOP in decimal (with '-' if negative). The BIOS call LongPrint.
     Print()
     {
-        LDX # SysCall.LongPrint
+        LDX # sysLongPrint
         JMP [ZP.BIOSDISPATCH]
     }
 
@@ -510,25 +512,25 @@ unit Long
         SEC
         LDA ZP.NEXT0
         SBC ZP.TOP0
-        STA ZP.TEMP
+        STA ZP.M15
         LDA ZP.NEXT1
         SBC ZP.TOP1
-        TSB ZP.TEMP
+        TSB ZP.M15
         LDA ZP.NEXT2
         SBC ZP.TOP2
-        TSB ZP.TEMP
+        TSB ZP.M15
         LDA ZP.NEXT3
         SBC ZP.TOP3                     // N and V of the full subtraction
         TAX
-        ORA ZP.TEMP                     // ORA keeps V
-        STA ZP.TEMP
+        ORA ZP.M15                     // ORA keeps V
+        STA ZP.M15
         TXA                             // N = sign of the difference, V kept
         if (V)
         {
             EOR #0x80                   // overflow: the true sign is the opposite
         }
         ASL A                           // C = NEXT < TOP
-        LDA ZP.TEMP                     // Z = equal
+        LDA ZP.M15                     // Z = equal
     }
 
     // Out: Z = NEXT == TOP

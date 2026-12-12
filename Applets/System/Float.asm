@@ -1,8 +1,11 @@
 unit Float
 {
-    uses "Shared"     // Shared.SwapNextTop
-    
+    // Uses no other unit: outside itself it names only ZP's TOP, NEXT, M0-M17, LastError and
+    // BIOSDISPATCH (Interface/ZeroPage.asm for an applet, Applets/C/Runtime/CZP.asm for C), and
+    // makes its one BIOS call (PrintChar) by number.
+
     const byte numericOverflow = 0x31;   // ErrorID.NumericOverflow
+    const byte sysPrintChar    = 0x24;   // SysCall.PrintChar
 
     // IEEE 754 single precision in NEXT and TOP (results in NEXT). The BIOS has no float
     // calls: this unit is the implementation (an applet that uses it carries it).
@@ -1157,10 +1160,25 @@ unit Float
         }
     }
 
+    // exchanges NEXT and TOP (keeps C)
+    swapNextTop()
+    {
+        LDX #3
+        loop
+        {
+            LDY ZP.TOP0, X
+            LDA ZP.NEXT0, X
+            STA ZP.TOP0, X
+            STY ZP.NEXT0, X
+            DEX
+            if (MI) { break; }
+        }
+    }
+
     // A = the character
     printChar()
     {
-        LDX # SysCall.PrintChar
+        LDX # sysPrintChar
         JMP [ZP.BIOSDISPATCH]
     }
 
@@ -1287,9 +1305,9 @@ unit Float
     // Note:   (TOP < NEXT) or (NEXT == TOP), so a NaN gives clear, per IEEE 754
     GE()
     {
-        Shared.SwapNextTop();
+        swapNextTop();
         LT();                   // TOP < NEXT
-        Shared.SwapNextTop();   // NEXT and TOP back (C is kept)
+        swapNextTop();   // NEXT and TOP back (C is kept)
         if (NC) { EQ(); }
     }
     
@@ -1308,8 +1326,8 @@ unit Float
     // Output: C set if NEXT > TOP, clear otherwise; NEXT and TOP are kept
     GT()
     {
-        Shared.SwapNextTop();
+        swapNextTop();
         LT();                   // TOP < NEXT
-        Shared.SwapNextTop();   // NEXT and TOP back (C is kept)
+        swapNextTop();   // NEXT and TOP back (C is kept)
     }
 }

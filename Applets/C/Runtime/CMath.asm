@@ -6,27 +6,47 @@ unit CMath
     const byte crtR0   = 0x5F;           // Mul16's product, divide's remainder
     const byte crtR1   = 0x60;
     const byte crtSign = 0x61;           // the signs
+    const byte r32     = 0x62;           // 0x62-0x65: Mul32's product, Div32's remainder
 
-    // TOP = NEXT * TOP for longs (the low 32 bits, the same signed or not): shift and add
-    // while the multiplier (TOP) has bits left. Uses M0..M3.
+    // TOP0-3 = NEXT0-3 * TOP0-3 for longs (the low 32 bits). On the sizes, the smaller one
+    // as the multiplier, so its loop runs once for each of that one's bits.
     Mul32()
     {
+        signs32();
         LDX #3
         loop
         {
-            LDA ZP.NEXT0, X
-            STA ZP.M0, X
-            STZ ZP.NEXT0, X             // NEXT = the product
+            LDA ZP.TOP0, X
+            CMP ZP.NEXT0, X
+            if (NZ) { break; }
             DEX
             if (MI) { break; }
         }
+        if (C)
+        {
+            // TOP >= NEXT: swap them
+            LDX #3
+            loop
+            {
+                LDA ZP.TOP0, X
+                LDY ZP.NEXT0, X
+                STA ZP.NEXT0, X
+                STY ZP.TOP0, X
+                DEX
+                if (MI) { break; }
+            }
+        }
+        STZ r32
+        STZ r32+1
+        STZ r32+2
+        STZ r32+3
         loop
         {
             LDA ZP.TOP0
             ORA ZP.TOP1
             ORA ZP.TOP2
             ORA ZP.TOP3
-            if (Z) { break; }
+            if (Z) { break; }       // no more bits
             LSR ZP.TOP3
             ROR ZP.TOP2
             ROR ZP.TOP1
@@ -34,82 +54,91 @@ unit CMath
             if (C)
             {
                 CLC
-                LDX #0                  // NEXT += M0..M3 (TXA EOR keeps the carry)
-                loop
-                {
-                    LDA ZP.NEXT0, X
-                    ADC ZP.M0, X
-                    STA ZP.NEXT0, X
-                    INX
-                    TXA
-                    EOR #4
-                    if (Z) { break; }
-                }
+                LDA r32
+                ADC ZP.NEXT0
+                STA r32
+                LDA r32+1
+                ADC ZP.NEXT1
+                STA r32+1
+                LDA r32+2
+                ADC ZP.NEXT2
+                STA r32+2
+                LDA r32+3
+                ADC ZP.NEXT3
+                STA r32+3
             }
-            ASL ZP.M0
-            ROL ZP.M1
-            ROL ZP.M2
-            ROL ZP.M3
+            ASL ZP.NEXT0
+            ROL ZP.NEXT1
+            ROL ZP.NEXT2
+            ROL ZP.NEXT3
         }
-        nextToTop();
+        r32ToTop();
+        LDA crtSign
+        AND #0x01                   // the signs differ
+        if (NZ) { negateTop32(); }
     }
 
-    // TOP = NEXT / TOP for longs, toward zero. By 0: C clear (DivisionByZero), TOP = NEXT.
+    // TOP0-3 = NEXT0-3 / TOP0-3 for longs, toward zero
     Div32()
     {
+        signs32();
         divide32();
-        if (C)
+        LDX #3
+        loop
         {
-            LDA crtSign
-            AND #0x01                   // the signs differ
-            if (NZ) { LDX #ZP.NEXT0 negate32(); }
+            LDA ZP.NEXT0, X
+            STA ZP.TOP0, X
+            DEX
+            if (MI) { break; }
         }
-        nextToTop();
+        LDA crtSign
+        AND #0x01
+        if (NZ) { negateTop32(); }
     }
 
-    // TOP = NEXT % TOP for longs, with the sign of NEXT. By 0: C clear (DivisionByZero), TOP = NEXT.
+    // TOP0-3 = NEXT0-3 % TOP0-3 for longs, with the sign of NEXT
     Mod32()
     {
+        signs32();
         divide32();
-        if (C)
-        {
-            LDX #3
-            loop
-            {
-                LDA ZP.M0, X
-                STA ZP.NEXT0, X
-                DEX
-                if (MI) { break; }
-            }
-            LDA crtSign                 // NEXT was negative
-            if (MI) { LDX #ZP.NEXT0 negate32(); }
-        }
-        nextToTop();
+        r32ToTop();
+        LDA crtSign
+        AND #0x80
+        if (NZ) { negateTop32(); }
     }
 
-    // NEXT = |NEXT| / |TOP|, M0..M3 = the remainder, crtSign as signs() sets it. Uses M0..M8.
-    // C clear (DivisionByZero) if TOP = 0.
-    divide32()
+    r32ToTop()
     {
-        LDA ZP.TOP0
-        ORA ZP.TOP1
-        ORA ZP.TOP2
-        ORA ZP.TOP3
-        if (Z)
+        LDX #3
+        loop
         {
-            LDA #0x30                   // ErrorID.DivisionByZero
-            STA ZP.LastError
-            CLC
-            return;
+            LDA r32, X
+            STA ZP.TOP0, X
+            DEX
+            if (MI) { break; }
         }
+    }
+
+    // crtSign: bit 7 NEXT was negative, bit 0 the signs differ; NEXT and TOP made positive
+    signs32()
+    {
         STZ crtSign
         LDA ZP.NEXT3
         if (MI)
         {
             LDA #0x81
             STA crtSign
-            LDX #ZP.NEXT0
-            negate32();
+            SEC
+            LDX #0
+            loop
+            {
+                LDA #0
+                SBC ZP.NEXT0, X
+                STA ZP.NEXT0, X
+                INX
+                CPX #4
+                if (Z) { break; }
+            }
         }
         LDA ZP.TOP3
         if (MI)
@@ -117,67 +146,125 @@ unit CMath
             LDA crtSign
             EOR #0x01
             STA crtSign
-            LDX #ZP.TOP0
-            negate32();
+            negateTop32();
         }
-        STZ ZP.M0
-        STZ ZP.M1
-        STZ ZP.M2
-        STZ ZP.M3
-        LDA #32
-        STA ZP.M8
+    }
+
+    negateTop32()
+    {
+        SEC
+        LDX #0
+        loop
+        {
+            LDA #0
+            SBC ZP.TOP0, X
+            STA ZP.TOP0, X
+            INX
+            CPX #4
+            if (Z) { break; }
+        }
+    }
+
+    // NEXT0-3 = NEXT0-3 / TOP0-3, r32 = the remainder (unsigned). Leading zero bytes of the
+    // dividend are skipped; a divisor under 256 keeps the remainder in A.
+    divide32()
+    {
+        STZ r32
+        STZ r32+1
+        STZ r32+2
+        STZ r32+3
+        LDX #32
+        loop
+        {
+            LDA ZP.NEXT3
+            if (NZ) { break; }
+            CPX #8
+            if (Z) { break; }
+            LDA ZP.NEXT2
+            STA ZP.NEXT3
+            LDA ZP.NEXT1
+            STA ZP.NEXT2
+            LDA ZP.NEXT0
+            STA ZP.NEXT1
+            STZ ZP.NEXT0
+            TXA
+            SEC
+            SBC #8
+            TAX
+        }
+        LDA ZP.TOP1
+        ORA ZP.TOP2
+        ORA ZP.TOP3
+        if (Z)
+        {
+            LDA #0
+            loop
+            {
+                ASL ZP.NEXT0
+                ROL ZP.NEXT1
+                ROL ZP.NEXT2
+                ROL ZP.NEXT3
+                ROL A
+                if (C)
+                {
+                    SBC ZP.TOP0         // (C set: no borrow in)
+                    INC ZP.NEXT0
+                }
+                else
+                {
+                    CMP ZP.TOP0
+                    if (C)
+                    {
+                        SBC ZP.TOP0
+                        INC ZP.NEXT0
+                    }
+                }
+                DEX
+                if (Z) { break; }
+            }
+            STA r32
+            return;
+        }
         loop
         {
             ASL ZP.NEXT0
             ROL ZP.NEXT1
             ROL ZP.NEXT2
             ROL ZP.NEXT3
-            ROL ZP.M0
-            ROL ZP.M1
-            ROL ZP.M2
-            ROL ZP.M3
-            LDX #0                      // M4..M7 = the remainder - TOP
+            ROL r32
+            ROL r32+1
+            ROL r32+2
+            ROL r32+3
             SEC
-            loop
-            {
-                LDA ZP.M0, X
-                SBC ZP.TOP0, X
-                STA ZP.M4, X
-                INX
-                TXA
-                EOR #4
-                if (Z) { break; }
-            }
+            LDA r32
+            SBC ZP.TOP0
+            PHA
+            LDA r32+1
+            SBC ZP.TOP1
+            PHA
+            LDA r32+2
+            SBC ZP.TOP2
+            PHA
+            LDA r32+3
+            SBC ZP.TOP3
             if (C)
             {
-                LDX #3
-                loop
-                {
-                    LDA ZP.M4, X
-                    STA ZP.M0, X
-                    DEX
-                    if (MI) { break; }
-                }
+                STA r32+3
+                PLA
+                STA r32+2
+                PLA
+                STA r32+1
+                PLA
+                STA r32
                 INC ZP.NEXT0
             }
-            DEC ZP.M8
-            if (Z) { break; }
-        }
-        SEC
-    }
-
-    // negates the long at zero page address X. Uses Y.
-    negate32()
-    {
-        SEC
-        LDY #4
-        loop
-        {
-            LDA #0
-            SBC 0x00, X
-            STA 0x00, X
-            INX
-            DEY
+            else
+            {
+                PLA
+                PLA
+                PLA
+            }
+            DEX
             if (Z) { break; }
         }
     }
@@ -407,15 +494,5 @@ unit CMath
         }
     }
 
-    nextToTop()
-    {
-        LDA ZP.NEXT0
-        STA ZP.TOP0
-        LDA ZP.NEXT1
-        STA ZP.TOP1
-        LDA ZP.NEXT2
-        STA ZP.TOP2
-        LDA ZP.NEXT3
-        STA ZP.TOP3
-    }
+
 }

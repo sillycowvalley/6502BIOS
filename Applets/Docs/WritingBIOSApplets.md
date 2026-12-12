@@ -470,7 +470,7 @@ From ZeroPage.asm documentation:
 - **Memory.Allocate()** and **Memory.Free()** - Never call these if using M0-M17!
 - **Time.Delay()** - Uses M0-M3 as TARGET0-3
 - **Time.Seconds()** - Uses M0-M4
-- **Long** (`System/Long`, native code) - Uses M0-M14 and TEMP
+- **Long** (`System/Long`, native code) - Uses M0-M15
 - **Float** (`System/Float`, native code) - Uses M0-M17
 - **Debug functions** - Use M0-M15 as DB0-DB15
 - **ScreenBuffer.Update()** - Major leaf API using M0-M9

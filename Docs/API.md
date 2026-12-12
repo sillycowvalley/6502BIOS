@@ -346,7 +346,7 @@ calls (Long.Mul alone does not bring Div), and a call is a `JSR`, not a trip thr
 
 **Behaviour**
 - No method changes `TOP`; comparisons change neither `NEXT` nor `TOP`. Y is kept, X is not.
-  Scratch: `M0`-`M14` and `TEMP`.
+  Scratch: `M0`-`M15`.
 - Add, Sub and Mul return C set (results wrap modulo 2^32).
 - Div truncates toward zero; Mod has the sign of `NEXT`. `-2147483648 / -1` gives
   `-2147483648`. On division by zero `NEXT` is unchanged.
@@ -391,6 +391,11 @@ not keep Y. IDs `0x52`-`0x5E` answer `InvalidSystemCall` (the v3 BIOS still has 
   zero (`2.5` with A = 0 prints `3`; `float.MaxValue` prints all 39 digits). NaN prints `nan`,
   the infinities `inf` and `-inf`. It keeps `NEXT` and uses up to 50 bytes of the stack.
 - `TOP` is not changed.
+
+`Long.asm` and `Float.asm` use no other unit: outside themselves they name only `ZP`'s `TOP`,
+`NEXT`, `M0`-`M17`, `LastError` and `BIOSDISPATCH`, and make their BIOS calls (LongPrint,
+PrintChar) by number. An applet gets those names from `Interface/ZeroPage.asm`, a C program from
+`Applets/C/Runtime/CZP.asm`.
 
 ---
 

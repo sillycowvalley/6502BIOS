@@ -141,4 +141,12 @@ void main() {
     i = -12;
     j = -11;
     printf("smul %d %d\n", i * j, 255 * (j + 266));
+    l = 123456;
+    total = 1000;
+    printf("lmul %ld %ld %ld\n", l * total, l * -7, total * total * total);
+    l = -1000000;
+    total = 7;
+    printf("ldiv %ld %ld %ld\n", l / total, l % total, l / 300000);
+    total = 65536 * 3 + 5;
+    printf("lbig %ld %ld\n", l / total, l % total);
 }
