@@ -7,10 +7,10 @@ A native C compiler that runs on 6502 under Hopper BIOS, capable of compiling C 
 
 ### Supported Types
 - `void` - No value
-- `char` - 8-bit value  
-- `int` - 16-bit signed integer
+- `char` - 8-bit value (unsigned)
+- `int` - 16-bit signed integer (widened to 32 bits with its sign)
 - `long` - 32-bit signed integer
-- `char*` - 16-bit pointer to char (strings and buffers)
+- `char*` - 16-bit pointer to char (strings and buffers), unsigned
 
 ### Type Conversion Rules
 - **Implicit promotion**: Narrower types promote to wider in binary operations
@@ -472,10 +472,6 @@ void main() {
 ```
 ## Open issues
 
-- `int` is not yet signed: an `int` value is widened to 32 bits with zeros, so a negative `int`
-  compares, divides and prints as a large positive number (`-3 >= 5` is true, `-7 % 3` is 0,
-  `printf("%d", -23)` prints 65513). `long` is signed and correct. `char*` shares the `int`
-  code, so a fix must keep pointers unsigned. `Samples/mandel.c` uses `long` for this reason.
 - Indexing a global `const char*` (`glyphs[n]` with `const char* glyphs = "...";` at file
   scope) stops with `Error: 0x0C` (not implemented). A local `char*` set to the string works.
 

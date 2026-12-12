@@ -1,18 +1,18 @@
 // The integer Mandelbrot of Gordon's TinyBasic: 79 x 25 characters, numbers in fiftieths
 // (fixed point, 50 = 1). The same work as Benchmarks/Mandelbrot.asm: prints the picture
-// and the time in ms. The numbers are long: CC's int is not yet signed (see CProject.md).
+// and the time in ms.
 void main() {
     char* glyphs;
-    long x;
-    long y;
-    long a;
-    long b;
-    long c;
-    long d;
-    long p;
-    long q;
-    long s;
-    long t;
+    int x;
+    int y;
+    int a;
+    int b;
+    int c;
+    int d;
+    int p;
+    int q;
+    int s;
+    int t;
     int n;
     long start;
 
