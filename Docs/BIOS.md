@@ -10,7 +10,7 @@ if it stops fitting.
 
 | Board | Symbols | Disk | Console | Image | Free below the vectors |
 |-------|---------|------|---------|------:|------:|
-| **v2** | `CPU_14MHZ` (or `CPU_8MHZ` at bring-up), `W65C22_VIA`, `UART_16C550` | CompactFlash, with folders | TL16C550C, 115200 baud, RTS/CTS | 7,242 bytes | 944 bytes |
+| **v2** | `CPU_14MHZ` (or `CPU_8MHZ` at bring-up), `W65C22_VIA`, `UART_16C550` | CompactFlash, with folders | TL16C550C, 115200 baud, RTS/CTS | 7,778 bytes | 408 bytes |
 
 The v3 board ([Board3V3.md](Research/Board3V3.md)) has its
 own copy of the BIOS in `BIOS/V3/`, with its own copy of `Interface/`, kept as it is until the v3
@@ -25,17 +25,17 @@ What the ROM holds (bytes, code and data):
 
 | Unit | Bytes |
 |------|------:|
-| `File` (the file system, folders and paths) | 2,986 |
-| `BIOS` (reset, IRQ, and the shell, which is inlined here) | 1,103 |
+| `File` (the file system, folders and paths) | 3,080 |
+| `BIOS` (reset, IRQ, and the shell, which is inlined here) | 1,136 |
 | `Heap` | 746 |
-| `Long` | 494 |
+| `Long` | 582 |
+| `CFile` | 479 |
 | `Messages` | 421 |
-| `CFile` | 411 |
+| `CompactFlash` (with FileLoad's read loop, copied to RAM) | 403 |
 | `Shell` (its own methods and data) | 204 |
-| `SysCalls` | 161 |
-| `CompactFlash` | 143 |
-| `Time`, `GPIO`, `Hex`, `Serial`, `Print`, `Args` | 573 |
-| **Total** | **7,242** |
+| `SysCalls` | 158 |
+| `Time`, `GPIO`, `Serial`, `Hex`, `Print`, `Args` | 569 |
+| **Total** | **7,778** |
 
 ## Source
 
@@ -246,26 +246,38 @@ repeatable) from a command's Enter to the next prompt, and fails if a figure gro
 
 | Work | Cycles | Time |
 |------|-------:|-----:|
-| `ls -l /bin` (6 files) | 238,554 | 17.0 ms |
-| Load `/bin/cc` (24.9 KB) | 580,806 | 41.5 ms |
-| Save 32 x 256 bytes (`systest FILL`) | 1,612,708 | 115.2 ms |
-| `cc hello` (compile `hello.c`) | 923,689 | 66.0 ms |
-| Run the compiled `hello` | 50,629 | 3.6 ms |
-| `vasm vhello` | 641,201 | 45.8 ms |
-| `vhello` (a VM program) through `vm` | 199,522 | 14.3 ms |
-| `systest MATH` (Long maths) | 1,461,381 | 104.4 ms |
-| `systest HEAP` (heap stress) | 94,833,423 | 6,774 ms |
-| `edit`: open a 1.6 KB file | 9,214,741 | 658.2 ms |
-| `edit`: `^K D` save and exit | 5,192,413 | 370.9 ms |
-| `hex` upload of SYSTEST (16,052 characters) | 20,621,641 | 1,473 ms |
+| `ls -l /bin` (6 files) | 210,219 | 15.0 ms |
+| Load `/bin/cc` (24.9 KB) | 475,095 | 33.9 ms |
+| Save 32 x 256 bytes (`systest FILL`) | 524,606 | 37.5 ms |
+| `cc hello` (compile `hello.c`) | 704,979 | 50.4 ms |
+| Run the compiled `hello` | 30,956 | 2.2 ms |
+| `vasm vhello` | 505,150 | 36.1 ms |
+| `vhello` (a VM program) through `vm` | 142,536 | 10.2 ms |
+| `systest MATH` (Long maths) | 1,402,721 | 100.2 ms |
+| `systest HEAP` (heap stress) | 93,019,984 | 6,644 ms |
+| `systest CFILE` (fputc, fwrite, fgetc, fread) | 418,223 | 29.9 ms |
+| `edit`: open a 1.6 KB file | 9,056,980 | 646.9 ms |
+| `edit`: `^K D` save and exit | 5,109,766 | 365.0 ms |
+| `hex` upload of SYSTEST (11,950 characters) | 15,148,145 | 1,082 ms |
 
 Lookups read the directory only up to its end (the highest entry ever used), not all 64 sectors,
 so a card with few files is quick to search. Programs typed without a `/` are looked for in the
-current folder first, then in `/bin`, which costs a few thousand cycles. `hex` is paced by the line
-(the characters alone take 19.5 million cycles). Loading programs costs about 20 cycles a byte
-(FileLoad straight from the card). What is left
-is the serial line: the emulator's UART paces output at 115200 baud (1,215 cycles a character
-at 14 MHz), so `ls` and EDIT's screen drawing are bound by the line.
+current folder first, then in `/bin`; the shell looks a program up once, with FileLoad itself.
+Where the time goes, and what keeps it down:
+
+- **The card.** Every access to its data register has 7 wait states. Reads and writes move four
+  bytes a loop; FileLoad moves whole pages through a loop in RAM whose stores are patched per
+  page (about 17 cycles a byte). The card keeps a transfer open between a sector's halves
+  (streams read the second half on the next call; a save starts a sector's write with its first
+  half), the header is written straight from RAM, and FileLoad reads the chain through
+  FileDataBuffer so the directory sector stays cached for the program's own lookups.
+- **System calls.** IDs are even, so the dispatcher indexes its table with X directly.
+- **Maths.** Division by a byte works a byte at a time and skips leading zero bytes; Mul shifts
+  and adds from the multiplier's low bit and stops when it runs out.
+- **The serial line.** The UART paces output at 115200 baud (1,215 cycles a character at
+  14 MHz). WriteChar fills the 16550's 16-byte FIFO, so work overlaps the line, but `ls`, MATH and
+  EDIT's screen drawing stay bound by it. `hex` sends 128-byte records (the characters alone take
+  14.5 million of its cycles) and ends at the last line's LF.
 
 ## v3
 
@@ -285,11 +297,7 @@ wear spread); and `RX` / `TX` with the IDE's XMODEM sender and receiver.
 ## Open issues
 
 - The 14 MHz build on the real board, and a range of real CF cards (busy times, SET FEATURES 0x01
-  support), still need testing.
-- FileNextStream reads each 512-byte sector twice (once per 256-byte half); streaming readers
-  (CC and VASM reading source, EDIT opening a file) could gain from keeping the second half, if a
-  second 256-byte buffer can be found.
-- A save writes the allocation table sector once per data sector (the first half of the sector
-  being filled needs `SectorBuffer`).
+  support), still need testing. So do the transfers left open between a sector's halves (a write
+  paused between system calls; ATA sets no timeout for PIO, but it is unproven on real cards).
 - The BIOS keeps the free count in RAM: a card changed behind its back (another computer) needs a
   reset before the next save.
