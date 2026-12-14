@@ -11,6 +11,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Hopper6502.Asm", "src\Hoppe
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Hopper6502.Emu", "src\Hopper6502.Emu\Hopper6502.Emu.csproj", "{1D469AD6-2881-441D-B3F2-C5E7443A350C}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Hopper6502.Board.Browser", "src\Hopper6502.Board.Browser\Hopper6502.Board.Browser.csproj", "{6C3B2A91-5E4D-4F7A-8B21-9D0E3C4F5A62}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -36,5 +38,9 @@ Global
 		{1D469AD6-2881-441D-B3F2-C5E7443A350C}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{1D469AD6-2881-441D-B3F2-C5E7443A350C}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{1D469AD6-2881-441D-B3F2-C5E7443A350C}.Release|Any CPU.Build.0 = Release|Any CPU
+		{6C3B2A91-5E4D-4F7A-8B21-9D0E3C4F5A62}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{6C3B2A91-5E4D-4F7A-8B21-9D0E3C4F5A62}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{6C3B2A91-5E4D-4F7A-8B21-9D0E3C4F5A62}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{6C3B2A91-5E4D-4F7A-8B21-9D0E3C4F5A62}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal
