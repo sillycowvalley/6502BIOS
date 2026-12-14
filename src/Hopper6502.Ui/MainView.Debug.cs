@@ -511,19 +511,23 @@ public partial class MainView
         if (bytes.Count > 0)
         {
             Terminal.Model.Feed(bytes);
-            if (usrInstall != null && usrInstall.Running)
+            if (cardInstall != null && cardInstall.Running)
             {
                 foreach (byte b in bytes)
                 {
-                    var reply = usrInstall.OnReceived(b);
-                    if (reply.Length > 0) session.Send(Encoding.ASCII.GetString(reply));
-                    if (!usrInstall.Running) break;
+                    var reply = cardInstall.OnReceived(b);
+                    if (reply.Length > 0) session.Send(reply);
+                    if (!cardInstall.Running) break;
                 }
-                if (!usrInstall.Running)
+                if (!cardInstall.Running)
                 {
                     session.FullSpeed = Settings.FullSpeed;
-                    if (usrInstall.Error == null) Report($"Installed {usrInstall.Installed} files in /usr.");
-                    else Report($"Install /usr stopped: {usrInstall.Error}", MessageLevel.Error);
+                    bool bin = cardInstallFolder == "/bin";
+                    int count = cardInstall.Installed + (bin ? 1 : 0);    // /bin: receive went first, with hex
+                    if (cardInstall.Error == null) Report(bin ? $"Installed {count} programs in /bin." : $"Installed {count} files in /usr.");
+                    else Report($"Install {cardInstallFolder} stopped: {cardInstall.Error}", MessageLevel.Error);
+                    cardInstall = null;
+                    installing = false;
                     UpdateView();
                 }
             }
@@ -531,19 +535,7 @@ public partial class MainView
             {
                 string? reply = uploader.OnOutput(Encoding.ASCII.GetString(bytes.ToArray()));
                 if (reply != null) session.Send(reply);
-                if (uploader.Stage == UploadStage.Running && installing)
-                {
-                    installedCount++;
-                    copyDescription = null;
-                    if (!NextInstall())
-                    {
-                        installing = false;
-                        session.FullSpeed = Settings.FullSpeed;
-                        Report($"Installed {installedCount} programs in /bin.");
-                        UpdateView();
-                    }
-                }
-                else if (uploader.Stage == UploadStage.Running && copyDescription != null)
+                if (uploader.Stage == UploadStage.Running && copyDescription != null)
                 {
                     session.FullSpeed = Settings.FullSpeed;
                     Report(uploader.Payload == null
@@ -560,13 +552,6 @@ public partial class MainView
                 }
                 else if (uploader.Stage == UploadStage.Failed)
                 {
-                    if (installing)
-                    {
-                        installing = false;
-                        installQueue.Clear();
-                        copyDescription = null;
-                        Report($"Install /bin stopped after {installedCount} programs.", MessageLevel.Error);
-                    }
                     session.FullSpeed = Settings.FullSpeed;
                     Report($"The upload of {uploader.FileName} failed: {uploader.FailureText}", MessageLevel.Error);
                     UpdateView();
@@ -1102,7 +1087,7 @@ public partial class MainView
             Report($"Start the board first (Ctrl+F5 runs a program on the BIOS) and wait for its prompt, then {what}.", MessageLevel.Warning);
             return false;
         }
-        if (installing || (uploader != null && !uploader.Finished) || (usrInstall != null && usrInstall.Running))
+        if (installing || (uploader != null && !uploader.Finished))
         {
             Report("Wait for the upload under way to finish.", MessageLevel.Warning);
             return false;
@@ -1120,7 +1105,8 @@ public partial class MainView
 
     private void OnInstallUsr(object? sender, RoutedEventArgs e) => InstallUsr();
 
-    private UsrInstall? usrInstall;                                     // Install /usr under way
+    private ReceiveInstall? cardInstall;                                // Install /bin or /usr under way
+    private string cardInstallFolder = "";                              // which: "/bin" or "/usr"
 
     /// <summary>
     /// Tools → Install /usr: puts the sources (<see cref="UsrFiles"/>) in /usr/src and the units
@@ -1143,10 +1129,12 @@ public partial class MainView
             Report("No samples were found (Applets/C/Samples and Applets/VM/Samples above the IDE's folder).", MessageLevel.Error);
             return false;
         }
-        usrInstall = new UsrInstall(files);
-        Report($"Installing {files.Count} files in /usr: {string.Join(", ", files.Select(f => f.Path[(f.Path.LastIndexOf('/') + 1)..]))}…");
+        installing = true;
+        cardInstall = ReceiveInstall.Usr(files);
+        cardInstallFolder = "/usr";
+        Report($"Installing {files.Count} files in /usr ({files.Sum(f => f.Data.Length):N0} bytes, packed to {cardInstall.StreamLength:N0} for the line) with receive: {string.Join(", ", files.Select(f => f.Path[(f.Path.LastIndexOf('/') + 1)..]))}…");
         session.FullSpeed = true;
-        session.Send(Encoding.ASCII.GetString(usrInstall.Start()));
+        session.Send(cardInstall.Start());
         UpdateView();
         return true;
     }
@@ -1194,35 +1182,29 @@ public partial class MainView
             Report("No programs for /bin were found (Applets/Commands above the IDE's folder).", MessageLevel.Error);
             return;
         }
-        installQueue.Clear();
-        foreach (var program in programs)
-            installQueue.Enqueue(new AppletUploader("/bin/" + program.Name, program.Result.ToIntelHex(), formatFirst: session.DiskNeedsFormat && installQueue.Count == 0, run: false));
-        installedCount = 0;
-        Report($"Installing {programs.Count} programs in /bin with the BIOS hex command: {string.Join(", ", programs.Select(p => p.Name))}…");
-        NextInstall();
-    }
-
-    /// <summary>Starts the next /bin upload, if any.</summary>
-    private bool NextInstall()
-    {
-        if (session == null || installQueue.Count == 0) return false;
-        uploader = installQueue.Dequeue();
-        copyDescription = $"{uploader.Name} ({installedCount + 1} of {installedCount + installQueue.Count + 1})";
+        var install = ReceiveInstall.Bin(programs, formatFirst: session.DiskNeedsFormat);
+        if (install == null)
+        {
+            StopInstall();
+            Report("Install /bin needs receive (Applets/Tools/receive.asm), which did not build.", MessageLevel.Error);
+            return;
+        }
+        cardInstall = install;
+        cardInstallFolder = "/bin";
+        Report($"Installing {programs.Count} programs in /bin: receive with the BIOS hex command, then the rest through it " +
+            $"({install.Files.Sum(f => f.Data.Length):N0} bytes, packed to {install.StreamLength:N0} for the line): {string.Join(", ", programs.Select(p => p.Name))}…");
         session.FullSpeed = true;
-        session.Send("\r");                                            // a fresh prompt to start from
+        session.Send(install.Start());
         UpdateView();
-        return true;
     }
 
     private void StopInstall()
     {
         installing = false;
-        installQueue.Clear();
+        cardInstall = null;
     }
 
-    private readonly Queue<AppletUploader> installQueue = new();
-    private int installedCount;
-    private bool installing;                                            // Install /bin under way
+    private bool installing;                                            // Install /bin or /usr under way, from its build
 
     private async void OnCopyFileToBoard(object? sender, RoutedEventArgs e)
     {
@@ -1533,8 +1515,9 @@ public partial class MainView
         InstallBinMenu.IsEnabled = InstallUsrMenu.IsEnabled = running && session!.HasCard;
         RealBoardMenu.IsEnabled = design;
         if (design) SetStatus(lastBuild == null ? "Ready." : $"Ready. Last build: {Path.GetFileName(lastProgram)}.");
-        else if (running) SetStatus(uploader != null && !uploader.Finished
-            ? (installing ? $"Installing {copyDescription}…" : copyDescription != null ? $"Copying {copyDescription}…" : $"Uploading {uploader.FileName} to the BIOS…")
+        else if (running) SetStatus(cardInstall != null && cardInstall.Running ? cardInstall.Progress + "…"
+            : uploader != null && !uploader.Finished
+            ? (copyDescription != null ? $"Copying {copyDescription}…" : $"Uploading {uploader.FileName} to the BIOS…")
             : Mode == DebugMode.RunningFree ? "Running (without debugging). Shift+F5 stops." : "Running. Ctrl+Alt+Break breaks, Shift+F5 stops.");
     }
 }
