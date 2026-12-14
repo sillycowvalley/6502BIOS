@@ -99,7 +99,7 @@ the fuller of the two passes when they are used:
 | `hello.c` | 35,326 | 35,558 |
 | `sieve.c` | 32,634 | 32,937 |
 | `snake.c` (and the OLED unit: 19.1K of tokens, 285 names, 190 declarations) | 11,813 | 12,965 |
-| `fmandel.c` (and Float and the OLED unit) | 11,276 | 17,314 |
+| `fmandel.c` (and Float and the OLED unit) | 11,502 | 17,589 |
 
 The C programs asm builds are now limited by `cc` first. `fmandel.c` with up to 63 small
 functions added (330 lines) builds; at 64, `cc` runs out of memory, while asm (in two passes)
@@ -135,7 +135,7 @@ more than 10%.
 | Source | Cycles | Time |
 |---|---:|---:|
 | `sieve.asm` (5.6 KB, from `sieve.c`) | 4,872,617 | 0.35 s |
-| `snake.asm` (38.3 KB, from `snake.c`) | 28,648,957 | 2.05 s |
+| `snake.asm` (38.3 KB, from `snake.c`) | 28,639,349 | 2.05 s |
 
 `Benchmarks/Sieve.asm` (with the System units it uses) takes 0.86 s.
 
