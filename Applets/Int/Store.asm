@@ -411,35 +411,19 @@ unit Store
     // Input: A = a keyword's token
     listKeyword()
     {
-        STA Basic.temp
-        LDX #0
-        loop                                // find its entry
+        Tokens.FindKeyword();               // Basic.kw = its entry
+        if (NC)
         {
-            LDA Basic.Keywords, X
-            if (Z)
-            {
-                LDA #'?'                    // not a keyword: never in a record
-                Console.Char();
-                return;
-            }
-            CMP Basic.temp
-            if (Z) { break; }
-            LDA Basic.Keywords + 1, X
-            AND # Basic.KeywordLength
-            CLC
-            ADC #2
-            STA Basic.recLen
-            TXA
-            CLC
-            ADC Basic.recLen
-            TAX
+            LDA #'?'                        // not a keyword: never in a record
+            Console.Char();
+            return;
         }
-        LDA Basic.Keywords + 1, X
+        LDY #1
+        LDA [Basic.kw], Y
         AND # Basic.KeywordLength
         STA Basic.recLen
-        INX
-        INX
-        LDA Basic.Keywords, X
+        INY
+        LDA [Basic.kw], Y
         Tokens.IsLetter();
         if (C)                              // starts with a letter: a blank before it,
         {
@@ -451,16 +435,17 @@ unit Store
             }
         }
         flushPending();
+        LDY #2
         loop
         {
-            LDA Basic.Keywords, X
+            LDA [Basic.kw], Y
             Console.Char();
-            INX
+            INY
             DEC Basic.recLen
             if (Z) { break; }
         }
-        DEX
-        LDA Basic.Keywords, X
+        DEY
+        LDA [Basic.kw], Y
         Tokens.IsLetter();
         if (C)                              // ends with a letter: a blank after it
         {

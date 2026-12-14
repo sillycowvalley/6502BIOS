@@ -19,6 +19,8 @@ unit Console
     // Leaves whatever is running and returns from Console.Protect.
     Stop() noopt
     {
+        STZ Basic.vsp                       // the evaluator's stacks: empty
+        STZ Basic.osp
         LDA Basic.flags
         AND #(~(Basic.Flags.Running | Basic.Flags.ToFile | Basic.Flags.Loading) & 0xFF)
         STA Basic.flags
@@ -327,6 +329,9 @@ unit Console
     ReadLine()
     {
         STZ Basic.inLen
+        LDA Basic.flags
+        AND #(~Basic.Flags.Break & 0xFF)
+        STA Basic.flags
         loop
         {
             Serial.WaitForChar();
@@ -348,6 +353,9 @@ unit Console
                 }
                 case 0x03:
                 {
+                    LDA Basic.flags
+                    ORA # Basic.Flags.Break
+                    STA Basic.flags
                     STZ Basic.inLen             // Ctrl+C: abandon the line
                     NewLine();
                     break;
