@@ -1,56 +1,118 @@
 using System.Runtime.InteropServices.JavaScript;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Shapes;
 using Avalonia.Input;
-using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
+using Avalonia.Platform;
 using Avalonia.Threading;
 using Hopper6502.Emu;
 
 namespace Hopper6502;
 
 /// <summary>
-/// The board page: the infosheets on the left (a list to pick one, the sheet fitted to its pane
-/// and zoomed with the buttons or Ctrl+wheel), the emulated board's console on the right with
-/// Refresh and Pave over above it. The board runs here, from the page's timer, at its own 14 MHz.
+/// The board page, three columns: the contents on the left (the infosheets in groups, a link to
+/// the IDE, the YouTube playlist), the chosen sheet in the middle (<see cref="SheetView"/>), and
+/// the machine on the right: its controls, the console and a monitor panel. The board runs here,
+/// from the page's timer, at its own 14 MHz unless Flat out is chosen.
 /// </summary>
 public sealed class BoardView : UserControl
 {
-    /// <summary>The infosheets the page shows (Docs/Infographics), in the list's order.</summary>
-    public static readonly (string Title, string File)[] Sheets =
+    /// <summary>
+    /// The contents, by group: an infosheet (Docs/Infographics, a .png, shown in the middle), a
+    /// file to download (files/, served beside the page), or a page elsewhere (https).
+    /// </summary>
+    public static readonly (string Group, (string Title, string Target)[] Entries)[] Groups =
     {
-        ("Using the BIOS", "BIOS_Usage_Quick_Reference.png"),
-        ("Applets", "Applets_Quick_Reference.png"),
-        ("BIOS system calls", "BIOS_API_Quick_Reference.png"),
-        ("Hopper Assembly", "Hopper_Assembly_Quick_Reference.png"),
-        ("Memory map", "Memory_Quick_Reference.png"),
-        ("The board", "Board_Quick_Reference.png"),
-        ("65C02", "65C02_Quick_Reference.png"),
-        ("Sieve history", "Sieve_History.png"),
-        ("Interface Age history", "InterfaceAge_History.png"),
+        ("Hopper 6502 SBC", new[]
+        {
+            ("The board", "Board_Quick_Reference.png"),
+            ("Memory map", "Memory_Quick_Reference.png"),
+            ("65C02", "65C02_Quick_Reference.png"),
+        }),
+        ("Build your own board", new[]
+        {
+            ("Kitchen sink (zip)", KitchenSink),
+            ("Bring-up", "HopperSBCv2_Bring_Up_Cheat_Sheet.png"),
+            ("Bring-up guide", Repository + "HopperSBCv2_Bring_Up.md"),
+            ("Parts list", Repository + "HopperSBCv2.md#parts"),
+            ("Schematic (PDF)", "files/HopperSBCv2.pdf"),
+            ("Gerbers (zip)", "files/HopperSBCv2.zip"),
+            ("GAL files (zip)", "files/hopper-gal.zip"),
+            ("Bring-up ROMs (zip)", "files/hopper-bringup-roms.zip"),
+            ("BIOS, 14 MHz (.bin)", "files/hopper-bios-14mhz.bin"),
+            ("BIOS, 8 MHz (.bin)", "files/hopper-bios-8mhz.bin"),
+            ("CF card image (zip)", "files/hopper-card.zip"),
+            ("EasyEDA source", "files/HopperSBCv2.epro2"),
+        }),
+        ("BIOS", new[]
+        {
+            ("Using the BIOS", "BIOS_Usage_Quick_Reference.png"),
+            ("System calls", "BIOS_API_Quick_Reference.png"),
+        }),
+        ("Programming", new[]
+        {
+            ("Applets", "Applets_Quick_Reference.png"),
+            ("Hopper Assembly", "Hopper_Assembly_Quick_Reference.png"),
+        }),
+        ("The IDE", new[]
+        {
+            ("Editing", "IDE_Editing_Quick_Reference.png"),
+            ("Debugging", "IDE_Debugging_Quick_Reference.png"),
+            ("Open the IDE", "ide/"),
+        }),
+        ("Benchmarks", new[]
+        {
+            ("Sieve", "Sieve_History.png"),
+            ("Interface Age", "InterfaceAge_History.png"),
+        }),
     };
+
+    /// <summary>Everything in Build your own board, in one zip.</summary>
+    private const string KitchenSink = "files/hopper-kitchen-sink.zip";
+
+    /// <summary>The board's folder in the repository, on github.com.</summary>
+    private const string Repository = "https://github.com/sillycowvalley/6502BIOS/blob/main/Boards/HopperSBCv2/";
+
+    /// <summary>The sheet a first visit opens.</summary>
+    public const string FirstSheet = "BIOS_Usage_Quick_Reference.png";
+
+    /// <summary>The Hopper 6502 videos.</summary>
+    public const string Playlist = "https://www.youtube.com/playlist?list=PLBRFIcZ88VKU";
+
+    // the page's colours (Reggie-16's)
+    private static readonly IBrush Paper = Brush("#F4F2EE"), Contents = Brush("#2B2F36"), ContentsText = Brush("#D8DCE2"),
+        Muted = Brush("#8C96A3"), Hover = Brush("#3A404A"), Chosen = Brush("#4A6FA5"), MachineBack = Brush("#1F2227"),
+        ButtonBorder = Brush("#B8B4AC"), Panel = Brush("#2E333B"), PanelBorder = Brush("#3A4049"), Changed = Brush("#FFD54F"),
+        Danger = Brush("#C62828"), Navy = Brush("#0F1B2D"), NavyBorder = Brush("#34507A"), Gold = Brush("#FDE68A");
 
     // the longest a tick runs the board, so the page still draws and takes keys (as the IDE in the browser)
     private static readonly TimeSpan EmulatorBudget = TimeSpan.FromMilliseconds(40);
 
     private readonly BoardDrive drive;
     private readonly EmulatorSession session;
-    private readonly TerminalView terminal = new() { Margin = new Thickness(6) };
-    private readonly TextBlock status = new() { Margin = new Thickness(8, 3), VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
-    private readonly TextBlock speed = new() { Margin = new Thickness(8, 3), VerticalAlignment = VerticalAlignment.Center };
-    private readonly ListBox sheetList = new();
-    private readonly ScrollViewer sheetScroller = new() { HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto, VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto };
-    private readonly Image sheetImage = new() { Stretch = Stretch.Uniform, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
-    private readonly TextBlock sheetNote = new() { Margin = new Thickness(12), Foreground = Brushes.DimGray };
+    private readonly TerminalView terminal = new() { TerminalFontSize = 14, Margin = new Thickness(6) };
+    private readonly SheetView sheetView = new();
+    private readonly TextBlock zoomText = new() { Width = 46, VerticalAlignment = VerticalAlignment.Center, Foreground = Brush("#55524C") };
     private readonly Dictionary<string, Bitmap> bitmaps = new();
-    private readonly Border confirm;
+    private readonly Dictionary<string, Border> sheetItems = new();
     private readonly HttpClient http = new();
-    private double zoom = 1;
+    private readonly Border confirm;
+    private readonly TextBlock status = Text("", 13, Muted);
+    private readonly TextBlock rate = Text("", 14, ContentsText), times = Text("", 14, ContentsText), core = Text("", 14, ContentsText);
+    private readonly TextBlock clocks = Mono(""), machineTime = Mono(""), cardWrites = Mono(""), driveFree = Mono("");
+    private readonly Dictionary<string, TextBlock> registers = new();
+    private readonly Dictionary<char, Border> flags = new();
+    private readonly Border pauseChip, runChip, clockChip, flatChip;
+    private string? currentSheet;
+    private CpuSnapshot lastShown;
     private int savedWrites;
     private bool saving;
-    private DateTime lastSaveCheck;
+    private DateTime lastSaveCheck, lastMonitor;
+    private long monitorCycles;
+    private double busyMs, monitorBusy;
 
     public BoardView(BoardDrive drive)
     {
@@ -76,73 +138,367 @@ public sealed class BoardView : UserControl
                 session.Send(TerminalModel.PasteBytes(text));
         };
 
-        // ---- the infosheets (left) ----
-        sheetList.ItemsSource = Sheets.Select(s => s.Title).ToList();
-        sheetList.SelectionChanged += (_, _) => ShowSheet();
-        var sheetsHeader = new TextBlock { Text = "Infosheets", FontWeight = FontWeight.SemiBold, Margin = new Thickness(8, 6) };
-        var list = new DockPanel { Width = 170 };
-        DockPanel.SetDock(sheetsHeader, Dock.Top);
-        list.Children.Add(sheetsHeader);
-        list.Children.Add(sheetList);
-
-        var fit = Button("Fit", () => SetZoom(1));
-        var smaller = Button("−", () => SetZoom(zoom / 1.25));
-        var larger = Button("+", () => SetZoom(zoom * 1.25));
-        var open = Button("Open in a new tab", OpenSheet);
-        var sheetBar = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Margin = new Thickness(6, 4), Children = { fit, smaller, larger, open } };
-        sheetScroller.Content = new Panel { Children = { sheetImage, sheetNote } };
-        sheetScroller.SizeChanged += (_, _) => FitImage();
-        sheetScroller.AddHandler(PointerWheelChangedEvent, OnSheetWheel, RoutingStrategies.Tunnel);
-        sheetScroller.DoubleTapped += (_, _) => SetZoom(1);
-        var sheetPane = new DockPanel { ClipToBounds = true, MinWidth = 120 };
-        DockPanel.SetDock(sheetBar, Dock.Top);
-        sheetPane.Children.Add(sheetBar);
-        sheetPane.Children.Add(new Border { BorderBrush = Brushes.SteelBlue, BorderThickness = new Thickness(1, 1, 1, 0), Background = Brushes.White, Child = sheetScroller });
-
-        // ---- the board (right) ----
-        var refresh = Button("Refresh", OnRefresh);
-        ToolTip.SetTip(refresh, "Puts this release's /bin and /usr on the drive. Your own files stay.");
-        var pave = Button("Pave over", () => ShowConfirm(true));
-        ToolTip.SetTip(pave, "Wipes the drive back to a fresh one: your own files are lost.");
-        var title = new TextBlock { Text = "Hopper 6502 SBC v2", FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0, 12, 0) };
-        var boardBar = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Margin = new Thickness(6, 4), Children = { title, refresh, pave } };
-        var statusBar = new DockPanel { Background = new SolidColorBrush(Color.FromRgb(0xDC, 0xE8, 0xF6)) };
-        DockPanel.SetDock(speed, Dock.Right);
-        statusBar.Children.Add(speed);
-        statusBar.Children.Add(status);
-        var screen = new Border { Background = Brushes.Black, Child = terminal };
-
+        (pauseChip, runChip) = (Chip("Pause", TogglePause), Chip("Reset", OnReset));
+        (clockChip, flatChip) = (Chip("14 MHz", () => SetFlatOut(false)), Chip("Flat out", () => SetFlatOut(true)));
         confirm = ConfirmPanel();
-        var boardPane = new DockPanel { ClipToBounds = true };
-        DockPanel.SetDock(boardBar, Dock.Top);
-        DockPanel.SetDock(statusBar, Dock.Bottom);
-        boardPane.Children.Add(boardBar);
-        boardPane.Children.Add(statusBar);
-        boardPane.Children.Add(new Panel { Children = { screen, confirm } });
 
-        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto") };
-        Grid.SetColumn(sheetPane, 1);
-        Grid.SetColumn(boardPane, 2);
-        grid.Children.Add(list);
-        grid.Children.Add(sheetPane);
-        grid.Children.Add(boardPane);
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("230,*,Auto") };
+        var contents = ContentsPane();
+        var sheets = SheetPane();
+        var machine = MachinePane();
+        Grid.SetColumn(sheets, 1);
+        Grid.SetColumn(machine, 2);
+        grid.Children.Add(contents);
+        grid.Children.Add(sheets);
+        grid.Children.Add(machine);
         Content = grid;
-        Background = new SolidColorBrush(Color.FromRgb(0xDC, 0xE8, 0xF6));
+        Background = Paper;
 
         status.Text = !drive.Kept ? "This browser keeps nothing: your files last until the page closes."
-            : drive.FirstVisit ? "A fresh drive, with /bin and /usr. It is kept in this browser."
+            : drive.FirstVisit ? "A fresh drive, kept in this browser."
             : "Your drive, kept in this browser.";
-        sheetList.SelectedIndex = 0;
+        ShowSheet(FirstSheet);
+        UpdateChips();
         var timer = new DispatcherTimer(TimeSpan.FromMilliseconds(15), DispatcherPriority.Background, OnTick);
         timer.Start();
         AttachedToVisualTree += (_, _) => terminal.Focus();
     }
 
-    private static Button Button(string text, Action click)
+    // ---- Building the page ----
+
+    private static IBrush Brush(string colour) => new SolidColorBrush(Color.Parse(colour));
+
+    private static TextBlock Text(string text, double size, IBrush colour, FontWeight weight = FontWeight.Normal) =>
+        new() { Text = text, FontSize = size, Foreground = colour, FontWeight = weight, VerticalAlignment = VerticalAlignment.Center };
+
+    private static TextBlock Mono(string text) =>
+        new() { Text = text, FontFamily = Fonts.Code, FontSize = 14, Foreground = ContentsText, VerticalAlignment = VerticalAlignment.Center };
+
+    /// <summary>A flat button as Reggie-16's: white with a grey border, blue when chosen.</summary>
+    private static Border Chip(string text, Action click, double size = 14)
     {
-        var button = new Button { Content = text, Padding = new Thickness(10, 2), VerticalAlignment = VerticalAlignment.Center };
-        button.Click += (_, _) => click();
-        return button;
+        var label = new TextBlock { Text = text, FontSize = size, Foreground = Brushes.Black, VerticalAlignment = VerticalAlignment.Center };
+        var chip = new Border
+        {
+            Child = label,
+            Background = Brushes.White,
+            BorderBrush = ButtonBorder,
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(4),
+            Padding = new Thickness(11, 4),
+            Cursor = new Cursor(StandardCursorType.Hand),
+        };
+        chip.PointerPressed += (_, e) => { click(); e.Handled = true; };
+        return chip;
+    }
+
+    private static void SetChosen(Border chip, bool chosen)
+    {
+        chip.Background = chosen ? Chosen : Brushes.White;
+        chip.BorderBrush = chosen ? Chosen : ButtonBorder;
+        if (chip.Child is TextBlock label) label.Foreground = chosen ? Brushes.White : Brushes.Black;
+    }
+
+    /// <summary>Chips joined into one row, as a segmented button.</summary>
+    private static StackPanel Joined(params Border[] chips)
+    {
+        for (int i = 0; i < chips.Length; i++)
+        {
+            chips[i].CornerRadius = new CornerRadius(i == 0 ? 4 : 0, i == chips.Length - 1 ? 4 : 0, i == chips.Length - 1 ? 4 : 0, i == 0 ? 4 : 0);
+            if (i > 0) chips[i].Margin = new Thickness(-1, 0, 0, 0);
+        }
+        var row = new StackPanel { Orientation = Orientation.Horizontal };
+        foreach (var chip in chips) row.Children.Add(chip);
+        return row;
+    }
+
+    private Control ContentsPane()
+    {
+        var list = new StackPanel { Margin = new Thickness(10, 0, 10, 12) };
+        list.Children.Add(new TextBlock
+        {
+            Text = "Hopper 6502 SBC, BIOS and applets",
+            FontSize = 19, FontWeight = FontWeight.Bold, Foreground = Brushes.White, TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 14, 0, 4),
+        });
+        foreach (var (group, entries) in Groups)
+        {
+            list.Children.Add(Heading(group));
+            if (entries[0].Target == KitchenSink)
+            {
+                list.Children.Add(Tree(entries[0].Title, entries.Skip(1).Select(EntryItem).ToList()));
+                continue;
+            }
+            foreach (var entry in entries) list.Children.Add(EntryItem(entry));
+        }
+        list.Children.Add(PlaylistTile());
+        return new Border
+        {
+            Background = Contents,
+            Child = new ScrollViewer { Content = list, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled },
+        };
+    }
+
+    /// <summary>An entry of the contents: a sheet shows in the middle; a file downloads; a page opens in a tab of its own.</summary>
+    private Border EntryItem((string Title, string Target) entry)
+    {
+        var (title, target) = entry;
+        if (target.EndsWith(".png", StringComparison.Ordinal))
+        {
+            var sheet = Item(title, () => ShowSheet(target));
+            sheetItems[target] = sheet;
+            return sheet;
+        }
+        bool download = target.StartsWith("files/", StringComparison.Ordinal);
+        var item = Item(title + (download ? "  ↓" : "  ↗"), () => Open(new Uri(http.BaseAddress!, target)));
+        ToolTip.SetTip(item, download ? "Download" : "Opens in a tab of its own");
+        return item;
+    }
+
+    /// <summary>
+    /// The kitchen sink as the root of a tree: its name downloads everything in one zip, the
+    /// arrow folds and unfolds its branches (the same files one at a time), with a line down
+    /// their left as a tree's.
+    /// </summary>
+    private Control Tree(string title, List<Border> branches)
+    {
+        var arrow = new Avalonia.Controls.Shapes.Path
+        {
+            Data = Geometry.Parse("M0,0 L9,0 L4.5,6 Z"), Fill = Muted, Width = 9, Height = 6, Margin = new Thickness(0, 0, 9, 0),
+            VerticalAlignment = VerticalAlignment.Center, RenderTransform = new RotateTransform(0),
+        };
+        var fold = new Border { Child = arrow, Background = Brushes.Transparent, Cursor = new Cursor(StandardCursorType.Hand), Padding = new Thickness(4, 4, 0, 4) };
+        var root = Item(title + "  ↓", () => Open(new Uri(http.BaseAddress!, KitchenSink)));
+        ToolTip.SetTip(root, "Everything below in one download");
+        var children = new StackPanel();
+        foreach (var branch in branches) children.Children.Add(branch);
+        var under = new Border
+        {
+            Child = children, BorderBrush = PanelBorder, BorderThickness = new Thickness(1, 0, 0, 0),
+            Margin = new Thickness(13, 0, 0, 4), Padding = new Thickness(6, 0, 0, 0),
+        };
+        fold.PointerPressed += (_, e) =>
+        {
+            under.IsVisible = !under.IsVisible;
+            arrow.RenderTransform = new RotateTransform(under.IsVisible ? 0 : -90);
+            e.Handled = true;
+        };
+        var top = new DockPanel();
+        DockPanel.SetDock(fold, Dock.Left);
+        top.Children.Add(fold);
+        top.Children.Add(root);
+        return new StackPanel { Children = { top, under } };
+    }
+
+    private static TextBlock Heading(string text) =>
+        new() { Text = text.ToUpperInvariant(), FontSize = 12.5, FontWeight = FontWeight.SemiBold, Foreground = Muted, LetterSpacing = 0.8, Margin = new Thickness(0, 18, 0, 4) };
+
+    private static Border Item(string text, Action click)
+    {
+        var item = new Border
+        {
+            Child = new TextBlock { Text = text, FontSize = 15, Foreground = ContentsText },
+            Padding = new Thickness(8, 4),
+            CornerRadius = new CornerRadius(3),
+            Background = Brushes.Transparent,
+            Cursor = new Cursor(StandardCursorType.Hand),
+        };
+        item.PointerEntered += (_, _) => { if (item.Tag == null) item.Background = Hover; };
+        item.PointerExited += (_, _) => { if (item.Tag == null) item.Background = Brushes.Transparent; };
+        item.PointerPressed += (_, e) => { click(); e.Handled = true; };
+        return item;
+    }
+
+    /// <summary>The tile at the foot of the contents that opens the YouTube playlist.</summary>
+    private Control PlaylistTile()
+    {
+        var chip = new Border
+        {
+            Background = Brush("#1D2D47"), BorderBrush = NavyBorder, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(12),
+            Padding = new Thickness(9, 2), HorizontalAlignment = HorizontalAlignment.Left,
+            Child = ChipText(),
+        };
+        Bitmap? photo = null;
+        try { photo = new Bitmap(AssetLoader.Open(new Uri("avares://Hopper6502.Board.Browser/Assets/board-photo.jpg"))); } catch (Exception) { }
+        var play = new Border
+        {
+            Width = 48, Height = 34, CornerRadius = new CornerRadius(9), Background = Brush("#FF4B3A"),
+            HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+            Child = new Avalonia.Controls.Shapes.Path { Data = Geometry.Parse("M0,0 L13,7.5 L0,15 Z"), Fill = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(3, 0, 0, 0) },
+        };
+        var picture = new Border
+        {
+            Height = 140, CornerRadius = new CornerRadius(6), ClipToBounds = true, Margin = new Thickness(0, 8, 0, 0), Background = Navy,
+            Child = new Panel { Children = { new Image { Source = photo, Stretch = Stretch.UniformToFill }, play } },
+        };
+        var caption = new StackPanel
+        {
+            Margin = new Thickness(0, 7, 0, 0),
+            Children = { Text("Watch on YouTube", 14, Gold, FontWeight.Bold), Text("The Hopper 6502 playlist", 12, Brush("#B9C6DC")) },
+        };
+        var tile = new Border
+        {
+            Margin = new Thickness(0, 22, 0, 0), Padding = new Thickness(10), Background = Navy, BorderBrush = NavyBorder,
+            BorderThickness = new Thickness(2), CornerRadius = new CornerRadius(8), Cursor = new Cursor(StandardCursorType.Hand),
+            Child = new StackPanel { Children = { chip, picture, caption } },
+        };
+        tile.PointerEntered += (_, _) => tile.BorderBrush = Brush("#FF4B3A");
+        tile.PointerExited += (_, _) => tile.BorderBrush = NavyBorder;
+        tile.PointerPressed += (_, e) => { Open(new Uri(Playlist)); e.Handled = true; };
+        ToolTip.SetTip(tile, "The Hopper 6502 videos on YouTube, in a tab of their own");
+        return tile;
+    }
+
+    private static TextBlock ChipText()
+    {
+        var text = new TextBlock { FontSize = 11.5, FontWeight = FontWeight.Bold };
+        text.Inlines!.Add(new Avalonia.Controls.Documents.Run("HOPPER 6502") { Foreground = Brushes.White });
+        text.Inlines.Add(new Avalonia.Controls.Documents.Run(" + ") { Foreground = Gold });
+        text.Inlines.Add(new Avalonia.Controls.Documents.Run("BIOS") { Foreground = Brushes.White });
+        return text;
+    }
+
+    private Control SheetPane()
+    {
+        var fit = Chip("Fit", () => sheetView.Fit());
+        var hint = Text("wheel or pinch to zoom · drag to move · double-click to fit", 13, Brush("#8A8780"));
+        var newTab = new Border
+        {
+            Padding = new Thickness(5), CornerRadius = new CornerRadius(4), Background = Brushes.Transparent, Cursor = new Cursor(StandardCursorType.Hand),
+            HorizontalAlignment = HorizontalAlignment.Right,
+            Child = new Avalonia.Controls.Shapes.Path
+            {
+                Data = Geometry.Parse("M10,2 H16 V8 M16,2 L8,10 M14,11 V16 H2 V4 H7"),
+                Stroke = Chosen, StrokeThickness = 1.8, StrokeLineCap = PenLineCap.Round, StrokeJoin = PenLineJoin.Round, Width = 18, Height = 18,
+            },
+        };
+        newTab.PointerEntered += (_, _) => newTab.Background = Brush("#E2DDD3");
+        newTab.PointerExited += (_, _) => newTab.Background = Brushes.Transparent;
+        newTab.PointerPressed += (_, e) => { if (currentSheet != null) Open(new Uri(http.BaseAddress!, "sheets/" + currentSheet)); e.Handled = true; };
+        ToolTip.SetTip(newTab, "Open the sheet in a tab of its own");
+        var bar = new DockPanel { Margin = new Thickness(12, 8), LastChildFill = false };
+        var left = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, Children = { fit, zoomText, hint } };
+        DockPanel.SetDock(left, Dock.Left);
+        DockPanel.SetDock(newTab, Dock.Right);
+        bar.Children.Add(left);
+        bar.Children.Add(newTab);
+        sheetView.ZoomChanged += () => zoomText.Text = $"{Math.Round(sheetView.Zoom * 100)}%";
+        var pane = new DockPanel { ClipToBounds = true, MinWidth = 160, Background = Paper };
+        DockPanel.SetDock(bar, Dock.Top);
+        pane.Children.Add(bar);
+        pane.Children.Add(sheetView);
+        return pane;
+    }
+
+    private Control MachinePane()
+    {
+        var refresh = Chip("Refresh", OnRefresh);
+        ToolTip.SetTip(refresh, "Puts this release's /bin and /usr on the drive. Your own files stay.");
+        var pave = Chip("Pave over", () => ShowConfirm(true));
+        ToolTip.SetTip(pave, "Wipes the drive back to a fresh one: your own files are lost.");
+        var controls = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Children = { Joined(pauseChip, runChip), Joined(clockChip, flatChip) } };
+        var driveRow = new StackPanel
+        {
+            Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 10, 0, 0),
+            Children = { Text("Drive: kept in this browser", 14, Muted), refresh, pave },
+        };
+        var screen = new Border
+        {
+            Background = Brush("#0C0C0C"), BorderBrush = Chosen, BorderThickness = new Thickness(2), CornerRadius = new CornerRadius(4),
+            Margin = new Thickness(0, 12, 0, 0), Child = terminal, HorizontalAlignment = HorizontalAlignment.Left,
+        };
+        var termBar = new DockPanel { Margin = new Thickness(0, 5, 0, 0), LastChildFill = false };
+        var vt = new Border
+        {
+            Background = Panel, BorderBrush = PanelBorder, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(3), Padding = new Thickness(8, 1),
+            Child = Text("VT100", 12, Muted),
+        };
+        DockPanel.SetDock(vt, Dock.Right);
+        DockPanel.SetDock(status, Dock.Left);
+        termBar.Children.Add(status);
+        termBar.Children.Add(vt);
+
+        var stack = new StackPanel { Margin = new Thickness(14, 12, 14, 12), Children = { controls, driveRow, screen, termBar, MonitorPanel() } };
+        return new Border
+        {
+            Background = MachineBack,
+            ClipToBounds = true,
+            Child = new Panel { Children = { new ScrollViewer { Content = stack, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled }, confirm } },
+        };
+    }
+
+    /// <summary>The monitor: the board's speed, its time, the drive, and the CPU's registers and flags.</summary>
+    private Control MonitorPanel()
+    {
+        var speedRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 26, Children = { rate, times, core } };
+        var counts = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,Auto,40,Auto,Auto"), RowDefinitions = new RowDefinitions("Auto,Auto"), Margin = new Thickness(0, 12, 0, 0) };
+        void Cell(Control c, int row, int col)
+        {
+            Grid.SetRow(c, row);
+            Grid.SetColumn(c, col);
+            c.Margin = new Thickness(0, 1, 14, 1);
+            counts.Children.Add(c);
+        }
+        Cell(Text("Clocks", 14, Muted), 0, 0); Cell(clocks, 0, 1);
+        Cell(Text("Machine time", 14, Muted), 1, 0); Cell(machineTime, 1, 1);
+        Cell(Text("Card writes", 14, Muted), 0, 3); Cell(cardWrites, 0, 3 + 1);
+        Cell(Text("Drive free", 14, Muted), 1, 3); Cell(driveFree, 1, 4);
+
+        var flagRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5, Margin = new Thickness(0, 14, 0, 0) };
+        foreach (char f in "NV-BDIZC")
+        {
+            if (f == '-') continue;
+            var chip = new Border
+            {
+                CornerRadius = new CornerRadius(3), Padding = new Thickness(7, 1), Background = Panel,
+                Child = new TextBlock { Text = f.ToString(), FontFamily = Fonts.Code, FontSize = 13, Foreground = Brush("#6F7883") },
+            };
+            flags[f] = chip;
+            flagRow.Children.Add(chip);
+        }
+        var regRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 22, Margin = new Thickness(0, 10, 0, 0) };
+        foreach (string name in new[] { "A", "X", "Y", "SP", "PC" })
+        {
+            var value = Mono("");
+            registers[name] = value;
+            regRow.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { Text(name, 14, Muted), value } });
+        }
+        return new Border
+        {
+            Margin = new Thickness(0, 16, 0, 0), Padding = new Thickness(14, 12), Background = Brush("#262A31"),
+            BorderBrush = PanelBorder, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(4),
+            Child = new StackPanel { Children = { speedRow, counts, flagRow, regRow } },
+        };
+    }
+
+    private Border ConfirmPanel()
+    {
+        var yes = Chip("Pave over", OnPaveOver);
+        yes.Background = Danger;
+        yes.BorderBrush = Danger;
+        ((TextBlock)yes.Child!).Foreground = Brushes.White;
+        var no = Chip("Cancel", () => ShowConfirm(false));
+        var box = new StackPanel
+        {
+            Spacing = 10,
+            Margin = new Thickness(18),
+            Children =
+            {
+                Text("Pave over the drive?", 16, Brushes.White, FontWeight.SemiBold),
+                new TextBlock { Text = "Your own files are lost. The drive goes back to a fresh one, with /bin and /usr.", TextWrapping = TextWrapping.Wrap, MaxWidth = 300, FontSize = 14, Foreground = ContentsText },
+                new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right, Children = { no, yes } },
+            },
+        };
+        return new Border
+        {
+            IsVisible = false,
+            Background = new SolidColorBrush(Color.FromArgb(0xA0, 0, 0, 0)),
+            Child = new Border
+            {
+                Background = Panel, BorderBrush = Chosen, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(4),
+                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Child = box,
+            },
+        };
     }
 
     private static Uri PageAddress()
@@ -158,20 +514,90 @@ public sealed class BoardView : UserControl
         return new Uri("http://localhost/");
     }
 
+    private async void Open(Uri uri)
+    {
+        if (TopLevel.GetTopLevel(this)?.Launcher is { } launcher) await launcher.LaunchUriAsync(uri);
+    }
+
     // ---- The board ----
 
-    /// <summary>Runs the board, moves its output to the console, and keeps the card once it has changed (checked each second).</summary>
+    /// <summary>Runs the board, moves its output to the console, refreshes the monitor, and keeps the card once it has changed.</summary>
     private void OnTick(object? sender, EventArgs e)
     {
+        var started = DateTime.UtcNow;
         session.Advance(EmulatorBudget);
+        busyMs += (DateTime.UtcNow - started).TotalMilliseconds;
         var bytes = session.TakeOutput();
         if (bytes.Count > 0) terminal.Model.Feed(bytes);
         terminal.Refresh();
         var now = DateTime.UtcNow;
+        if (now - lastMonitor >= TimeSpan.FromMilliseconds(100)) UpdateMonitor(now);
         if (now - lastSaveCheck < TimeSpan.FromSeconds(1)) return;
         lastSaveCheck = now;
-        speed.Text = $"{session.MegaHertz:0.0} MHz";
         if (!saving && session.CardSectorsWritten != savedWrites) _ = SaveCard();
+    }
+
+    private void UpdateMonitor(DateTime now)
+    {
+        var cpu = session.Snapshot();
+        double seconds = (now - lastMonitor).TotalSeconds;
+        if (lastMonitor != default && seconds < 5)
+        {
+            // smoothed over about a second
+            double mhz = (cpu.Cycles - monitorCycles) / seconds / 1e6;
+            monitorBusy = 0.9 * monitorBusy + 0.1 * Math.Min(1, busyMs / 1000 / seconds);
+            SetRate(mhz);
+        }
+        lastMonitor = now;
+        monitorCycles = cpu.Cycles;
+        busyMs = 0;
+        clocks.Text = $"{cpu.Cycles,14:N0}";
+        machineTime.Text = $"{cpu.Cycles / (double)session.ClockHz,12:N2} s";
+        cardWrites.Text = $"{session.CardSectorsWritten,8:N0}";
+        var header = session.ReadCardSector(0);
+        driveFree.Text = header[0] == 'H' && header[1] == 'F' && header[2] == '4' ? $"{(header[5] | header[6] << 8) * 512 / 1048576.0,6:0.0} MB" : "unformatted";
+        Show("A", $"{cpu.A:X2}", cpu.A != lastShown.A);
+        Show("X", $"{cpu.X:X2}", cpu.X != lastShown.X);
+        Show("Y", $"{cpu.Y:X2}", cpu.Y != lastShown.Y);
+        Show("SP", $"{cpu.SP:X2}", cpu.SP != lastShown.SP);
+        Show("PC", $"{cpu.PC:X4}", false);
+        string names = "NV-BDIZC";
+        for (int bit = 7; bit >= 0; bit--)
+        {
+            char f = names[7 - bit];
+            if (!flags.TryGetValue(f, out var chip)) continue;
+            bool on = (cpu.P & (1 << bit)) != 0;
+            chip.Background = on ? Chosen : Panel;
+            ((TextBlock)chip.Child!).Foreground = on ? Brushes.White : Brush("#6F7883");
+        }
+        lastShown = cpu;
+    }
+
+    private double shownMhz;
+
+    private void SetRate(double mhz)
+    {
+        shownMhz = shownMhz == 0 ? mhz : 0.8 * shownMhz + 0.2 * mhz;
+        double board = session.ClockHz / 1e6;
+        SetBold(rate, $"{shownMhz:0.00}", " MHz");
+        SetBold(times, $"{shownMhz / board:0.00}×", $" a {board:0} MHz board");
+        SetBold(core, "core ", $"{monitorBusy * 100:0}%", " of the time");
+    }
+
+    private static void SetBold(TextBlock block, params string[] parts)
+    {
+        block.Inlines!.Clear();
+        for (int i = 0; i < parts.Length; i++)
+        {
+            bool bold = parts.Length == 3 ? i == 1 : i == 0;
+            block.Inlines.Add(new Avalonia.Controls.Documents.Run(parts[i]) { FontWeight = bold ? FontWeight.Bold : FontWeight.Normal, Foreground = bold ? Brushes.White : ContentsText });
+        }
+    }
+
+    private void Show(string name, string value, bool changed)
+    {
+        registers[name].Text = value;
+        registers[name].Foreground = changed ? Changed : ContentsText;
     }
 
     private async Task SaveCard()
@@ -190,6 +616,36 @@ public sealed class BoardView : UserControl
         }
     }
 
+    private void UpdateChips()
+    {
+        SetChosen(pauseChip, !session.Running);
+        SetChosen(runChip, false);
+        SetChosen(clockChip, !session.FullSpeed);
+        SetChosen(flatChip, session.FullSpeed);
+    }
+
+    private void TogglePause()
+    {
+        if (session.Running) session.Pause(); else session.Run();
+        UpdateChips();
+        terminal.Focus();
+    }
+
+    private void OnReset()
+    {
+        session.Reset();
+        if (!session.Running) session.Run();
+        UpdateChips();
+        terminal.Focus();
+    }
+
+    private void SetFlatOut(bool flatOut)
+    {
+        session.FullSpeed = flatOut;
+        UpdateChips();
+        terminal.Focus();
+    }
+
     /// <summary>Starts the board again on a card (after Refresh or Pave over) and keeps the card.</summary>
     private void Restart(byte[] card)
     {
@@ -199,6 +655,7 @@ public sealed class BoardView : UserControl
         terminal.Model.Clear();
         session.Run();
         savedWrites = -1;                                                // keep it at the next check
+        UpdateChips();
         terminal.Focus();
     }
 
@@ -206,7 +663,7 @@ public sealed class BoardView : UserControl
     {
         var (card, leftOut) = drive.Refresh(session.CardSnapshot());
         Restart(card);
-        status.Text = leftOut.Count == 0 ? "Refreshed: /bin and /usr are this release's; your own files are kept."
+        status.Text = leftOut.Count == 0 ? "Refreshed: /bin and /usr are this release's; your files are kept."
             : $"Refreshed, but these did not fit and are gone: {string.Join(", ", leftOut)}";
     }
 
@@ -217,38 +674,6 @@ public sealed class BoardView : UserControl
         status.Text = "Paved over: a fresh drive, with /bin and /usr.";
     }
 
-    private Border ConfirmPanel()
-    {
-        var yes = Button("Pave over", OnPaveOver);
-        var no = Button("Cancel", () => ShowConfirm(false));
-        var box = new StackPanel
-        {
-            Spacing = 10,
-            Margin = new Thickness(16),
-            Children =
-            {
-                new TextBlock { Text = "Pave over the drive?", FontWeight = FontWeight.SemiBold, FontSize = 15 },
-                new TextBlock { Text = "Your own files are lost.\nThe drive goes back to a fresh one,\nwith /bin and /usr.", TextWrapping = TextWrapping.Wrap },
-                new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right, Children = { yes, no } },
-            },
-        };
-        return new Border
-        {
-            IsVisible = false,
-            Background = new SolidColorBrush(Color.FromArgb(0x99, 0, 0, 0)),
-            Child = new Border
-            {
-                Background = Brushes.White,
-                BorderBrush = Brushes.SteelBlue,
-                BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(4),
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center,
-                Child = box,
-            },
-        };
-    }
-
     private void ShowConfirm(bool show)
     {
         confirm.IsVisible = show;
@@ -257,16 +682,25 @@ public sealed class BoardView : UserControl
 
     // ---- The infosheets ----
 
-    private async void ShowSheet()
+    private async void ShowSheet(string file)
     {
-        int index = sheetList.SelectedIndex;
-        if (index < 0) return;
-        string file = Sheets[index].File;
-        zoom = 1;
+        if (currentSheet != null && sheetItems.TryGetValue(currentSheet, out var before))
+        {
+            before.Tag = null;
+            before.Background = Brushes.Transparent;
+            ((TextBlock)before.Child!).Foreground = ContentsText;
+        }
+        currentSheet = file;
+        if (sheetItems.TryGetValue(file, out var item))
+        {
+            item.Tag = "chosen";
+            item.Background = Chosen;
+            ((TextBlock)item.Child!).Foreground = Brushes.White;
+        }
         if (!bitmaps.TryGetValue(file, out var bitmap))
         {
-            sheetImage.Source = null;
-            sheetNote.Text = "Loading…";
+            sheetView.Note = "Loading…";
+            sheetView.Sheet = null;
             try
             {
                 await using var stream = await http.GetStreamAsync("sheets/" + file);
@@ -278,48 +712,13 @@ public sealed class BoardView : UserControl
             }
             catch (Exception ex) when (ex is HttpRequestException or ArgumentException or InvalidOperationException)
             {
-                sheetNote.Text = $"The sheet could not be loaded: {ex.Message}";
+                sheetView.Note = $"The sheet could not be loaded: {ex.Message}";
+                sheetView.InvalidateVisual();
                 return;
             }
-            if (sheetList.SelectedIndex != index) return;
+            if (currentSheet != file) return;
         }
-        sheetNote.Text = "";
-        sheetImage.Source = bitmap;
-        FitImage();
-        sheetScroller.Offset = default;
+        sheetView.Sheet = bitmap;
         terminal.Focus();
-    }
-
-    private void SetZoom(double value)
-    {
-        zoom = Math.Clamp(value, 1, 6);
-        FitImage();
-    }
-
-    private void FitImage()
-    {
-        double width = sheetScroller.Bounds.Width - 2;
-        if (width <= 0) return;
-        sheetImage.Width = width * zoom;
-    }
-
-    private void OnSheetWheel(object? sender, PointerWheelEventArgs e)
-    {
-        if ((e.KeyModifiers & (KeyModifiers.Control | KeyModifiers.Meta)) == 0) return;
-        var point = e.GetPosition(sheetImage);
-        double before = zoom;
-        SetZoom(zoom * (e.Delta.Y > 0 ? 1.15 : 1 / 1.15));
-        double ratio = zoom / before;
-        // zoom about the pointer: the point under it stays under it
-        var inView = e.GetPosition(sheetScroller);
-        sheetScroller.Offset = new Vector(Math.Max(0, point.X * ratio - inView.X), Math.Max(0, point.Y * ratio - inView.Y));
-        e.Handled = true;
-    }
-
-    private async void OpenSheet()
-    {
-        int index = sheetList.SelectedIndex;
-        if (index < 0 || TopLevel.GetTopLevel(this)?.Launcher is not { } launcher) return;
-        await launcher.LaunchUriAsync(new Uri(http.BaseAddress!, "sheets/" + Sheets[index].File));
     }
 }
