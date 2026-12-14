@@ -242,7 +242,7 @@ disk 33389568 bytes free
     <h2>Programs in /bin <small>Applets/Commands, as Ken's</small></h2>
     <table class="tight">
       <tr><th>Program</th><th>Does</th></tr>
-      <tr><td class="k">ls [-l] [path]</td><td>list a folder; folders end in <b>/</b>. <b>-l</b>: length, <b>x</b> program, <b>v</b> VM program</td></tr>
+      <tr><td class="k">ls [-l] [path]</td><td>list a folder, sorted, in columns; folders end in <b>/</b>. <b>-l</b>: one a line, length, <b>x</b> program, <b>v</b> VM program</td></tr>
       <tr><td class="k">pwd</td><td>print the current folder</td></tr>
       <tr><td class="k">mkdir [-p] path...</td><td>make folders; <b>-p</b>: and those on the way</td></tr>
       <tr><td class="k">rmdir path...</td><td>remove empty folders</td></tr>
@@ -252,8 +252,9 @@ disk 33389568 bytes free
       <tr><td class="k">cat path...</td><td>print files</td></tr>
       <tr><td class="k">df</td><td>free disk space in bytes</td></tr>
       <tr><td class="k">time command...</td><td>run it, then <b>real 1.23</b> (seconds)</td></tr>
+      <tr><td class="k">man [section] name...</td><td>the manual's page; <b>man sh</b>: the shell's own commands</td></tr>
     </table>
-    <div class="note">Also in /bin: <b>cc vasm vm edit</b>. The IDE's <b>Tools &rarr; Install /bin</b> (or the Real Board Console's <b>Install /bin</b>) puts them all there; one at a time: <code>hex /bin/ls</code>.</div>
+    <div class="note">Also in /bin: <b>cc vasm vm edit asm int</b>; each has a page (<b>man cc</b>). The IDE's <b>Tools &rarr; Install /bin</b> (or the Real Board Console's <b>Install /bin</b>) puts them all there; one at a time: <code>hex /bin/ls</code>.</div>
   </section>
 
   <section class="panel">

@@ -221,7 +221,7 @@ path, `bin/ls`; `HF3` in the v3 flash).
 
 ### /bin
 
-The v2 shell's commands (`ls`, `pwd`, `mkdir`, `rmdir`, `rm`, `mv`, `cp`, `cat`, `df`, `diskerr`, `hd`, `time`) and the
+The v2 shell's commands (`ls`, `pwd`, `mkdir`, `rmdir`, `rm`, `mv`, `cp`, `cat`, `df`, `diskerr`, `hd`, `time`, `man`) and the
 tools `cc` (and `cc2`, its second half, which `cc` runs), `vasm`, `vm`, `edit`, `receive`, `asm` and `int` are programs
 in the card's `/bin` ([Shell.md](Shell.md)). The
 IDE builds them from `Applets\Commands` and the tools' folders:
@@ -229,9 +229,12 @@ IDE builds them from `Applets\Commands` and the tools' folders:
 - **A blank card gets them by itself.** When a BIOS applet starts on a card with no file system,
   the IDE writes the file system with `/bin` filled straight into the card before the BIOS boots,
   and the C runtime in `/usr/include/c`, so `cc` works at once. Messages lists what went in.
-- **Tools → Install /bin** puts them there again on the running v2 board, at the BIOS prompt, with
-  `hex /bin/name` for each (replacing older copies): use it after changing one of them, or after
-  `format`. You see each upload in the Console; Messages says when all are in.
+- **Tools → Install /bin** puts them there again on the running v2 board, at the BIOS prompt
+  (replacing older copies; a card with no file system is formatted first): use it after changing
+  one of them, or after `format`. It installs `receive` with `hex /bin/receive`, then types
+  `receive` and sends every other program through it in one packed stream
+  ([the transfer format](#the-transfer-format)). You see each `saved /bin/name` in the Console;
+  Messages says when all are in. It takes about 6 s of the board's time (hex for each program took 14 s).
 - On the real board, **Install /bin** under the Real Board Console does the same over the COM port
   (format a new card first with `format`).
 
@@ -249,6 +252,7 @@ the board, to compile, assemble or read there:
 | `/usr/include/system` | the System units (`Applets\System\*.asm`), which `asm` finds for `uses` |
 | `/usr/include/interface` | the Interface files (`Interface\*.asm`) |
 | `/usr/include/c` | the C runtime (`Applets\C\Runtime\*.asm`), which every program `cc` makes needs ([CC.md](../Applets/C/Docs/CC.md)) |
+| `/usr/man/man1` | the manual's pages (`Docs\Man\man1\*.1`), for `man` ([Shell.md](Shell.md#the-manual)) |
 
 Each large unit in `/usr/include` (at least 10,000 bytes: Float, Long, screen, ZeroPage, CMath,
 COled) gets a pre-built image beside it (`float.asm` gets `float.u`), built here with the IDE's
@@ -261,9 +265,41 @@ their list too.
 Line ends go as LF alone (a Windows checkout's CR LF loses its CR). Names are made lower case (`HexDump.VMA` becomes `hexdump.vma`; a `.asm` name too long for the
 card loses its `.asm`: `biosinterface`). A file (source or image) over 32767 bytes, the most a BIOS file holds, is left
 out, and the IDE says which (a warning in Messages, or on the Real Board Console's status line);
-none is now (`screenbuffer.asm`, the largest, is about 31 KB). It types `mkdir` for each folder, then `receive path` for each file and sends the file, so it needs
-`/bin` (Install /bin first). Files already there are replaced. A new sample in those folders goes
-with the next Install /usr.
+none is now (`screenbuffer.asm`, the largest, is about 31 KB). It types `mkdir` for each folder, then
+`receive`, and sends every file in one packed stream ([the transfer format](#the-transfer-format)),
+so it needs `/bin` (Install /bin first: an older `receive`, which takes only hex, answers with its
+usage, and the IDE says so). Files already there are replaced. A new sample in those folders goes
+with the next Install /usr. It takes about 13 s of the board's time for some 310 KB (sent as hex,
+file by file, it took 59 s).
+
+### The transfer format
+
+`receive` with no argument (`Applets/Tools/receive.asm`) takes a stream of files, which Install /bin
+and Install /usr send (`PackedTransfer` in `src/Hopper6502.Ui/Core`):
+
+- Each file is its flags (`0x80` a program, `0` a data file), its path and a null, its size and
+  its CRC-16 (XMODEM: polynomial `0x1021`, starting at 0; both low byte first), then its bytes
+  packed with LZSS: a flag byte before every 8 items (bit 0 first; 1 = a match); a literal is the
+  byte itself, a match two bytes: the distance back less one (1-4096), its low 8 bits, then its
+  high 4 bits over the length less 3 (3-18). Source text packs to about 40% of its size, programs
+  to about 75%.
+- On the line, `0x03` (Ctrl+C), `0x04`, `0x10`, `0x11` (XON) and `0x13` (XOFF) never go raw: each
+  is sent as `0x10` and the byte XOR `0x20`. A raw `0x04` ends the stream.
+- The board puts each file together in RAM and checks its size and CRC before it saves it, and
+  prints `saved path`. A file that does not check out (`bad data path`), a stream that ends part
+  way (`cut short`) or Ctrl+C (`stopped`) saves nothing of that file (an older copy stays as it
+  was); after an error `receive` reads the rest of the stream to its end and drops it, so none of
+  it reaches the shell. RTS/CTS paces the sender while the board writes to the card.
+
+Where the time goes, in the board's cycles at 14 MHz (the tests' `InstallBinAndUsrPutEveryFileOnTheCard`
+prints them): the line at 115200 baud carries about 11,500 bytes a second, and that is most of it
+(80% to 90%); the pauses while the board writes each file to the card are 10% to 17%; typing
+commands and waiting for prompts is about 1%. Hex doubled every byte, so packing and sending bytes as they are gives 2.4 times
+(/bin) and 4.5 times (/usr) the speed.
+
+`receive path` takes one file as hex digit pairs ended by `.`, as a person can type or paste it;
+it too holds the file in RAM and saves it only once the `.` arrives. Copy File to Board and Send
+File to SBC use it.
 
 Blink, the sieve, Fibo, Mandelbrot and Interface Age (`crunch`) are there in the three languages,
 doing the same work: `blink.c`, `sieve.c`, `mandel.c` and `crunch.c` in `/usr/src/c` (`cc sieve`),
@@ -324,8 +360,9 @@ and the port closes and the emulator's console comes back.
      and receives it by XMODEM. The v2 BIOS cannot send a file back yet; `cat name` shows a text file.
    - **Send Program to SBC…** picks a program's `.hex`, types `hex name` and sends it: the board gets
      the program `name`.
-   - **Install /bin** builds the programs for `/bin` and installs each with `hex /bin/name`, one
-     after another ([/bin](#bin)); the status line counts them.
+   - **Install /bin** builds the programs for `/bin` and installs them as Tools → Install /bin does
+     on v2: `receive` with `hex`, then the rest packed through it ([/bin](#bin)); on v3 each with
+     `hex`. The status line counts them.
    - **Install /usr** (v2) puts the C, VM assembly, asm and Integer BASIC sources in `/usr/src` and the units `asm` uses in `/usr/include` ([/usr](#usr)).
    - **Flash SBC BIOS…** (v3) picks a BIOS `.hex` built for the v3 board, types `FLASH` and sends it;
      press the board's reset button when it says `FLASHED: PRESS RESET`. The v2 board's BIOS is in
@@ -363,6 +400,13 @@ Click in the Console and type: keys go to the board's serial port (115200 baud o
 the Console's heading says which). Enter sends CR,
 the arrows, Home, End, Insert, Delete, Page Up, Page Down and F1 to F12 send the VT100 sequences
 the EDIT applet reads, and Ctrl+letter sends the control character (Ctrl+C breaks).
+
+What the board sends is drawn as on a VT100: cursor movement (`ESC[H`, `ESC[row;colH`,
+`ESC[nA/B/C/D`, `ESC[nG`, `ESC[nd`), erasing (`ESC[J`, `ESC[K`), inserting and deleting lines
+(`ESC[nL`, `ESC[nM`; the whole screen scrolls) and characters (`ESC[n@`, `ESC[nP`), colours,
+bold, underline and inverse (`ESC[...m`; `38;5;n` and `48;5;n` with n of 0 to 15 set the
+foreground and background, other 256-colour and true-colour forms are ignored), save and
+restore cursor, show and hide cursor, and the cursor position report (`ESC[6n`).
 
 While the Console has the keyboard and the board is running, the only keys the IDE keeps are
 Shift+F5 (stop), Ctrl+Shift+F5 (restart) and Ctrl+Alt+Break (Break All).
