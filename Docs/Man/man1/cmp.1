@@ -1,0 +1,33 @@
+.TH CMP 1
+.SH NAME
+cmp \- compare two files
+.SH SYNOPSIS
+.B cmp
+.I a b
+.SH DESCRIPTION
+.B cmp
+compares two files byte by byte. It prints nothing when they are the same, and otherwise the
+first place they differ, counted from 1:
+.PP
+.nf
+a b differ: char 5, line 2
+.fi
+.PP
+When one file is the start of the other it prints
+.B "EOF on"
+and the shorter one's name.
+Only one file can be open at a time, so
+.I a
+is read into RAM: it can be up to about 50K.
+.SH "SEE ALSO"
+.BR cp (1)
+.SH DIAGNOSTICS
+.IB path ": " message
+for a file that cannot be read, such as
+.BR "nothing: file not found" ;
+.IB a ": out of memory"
+when
+.I a
+does not fit in RAM.
+.B "filename expected"
+with fewer than two paths.
