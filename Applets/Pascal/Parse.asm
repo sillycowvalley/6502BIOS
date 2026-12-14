@@ -6,7 +6,7 @@ unit Parse
     // taken when the program starts); a routine's parameters, locals and result are in a frame
     // (CRuntime: [FP] + offset), so routines may recurse.
 
-    friend Expr, Pas, Gen, Symbols;
+    friend Expr, Pas, Gen, Symbols, Loops;
 
     const byte Level     = 0x62;          // the routine being compiled: 0 the program, 1 a routine in it ...
     const byte CurFunc   = 0x63;          // its entry (0xFF: none)
@@ -645,7 +645,7 @@ unit Parse
     }
 
     const string tMethod   = "%m()|{|";
-    const string tLeave    = "LDA #%n|CRuntime.Leave();|";
+    const string tLeave    = "CLC|LDA CRuntime.FPL|ADC #%n|STA CRuntime.FPL|BCC +2|INC CRuntime.FPH|";
 
     // procedure name [(parameters)]; block;   function name [(parameters)] : type; block;
     routine()
@@ -1014,6 +1014,8 @@ unit Parse
             Expr.variable();                // D: the variable (past its name)
             LDA #Scanner.tAssign
             Expect();
+            Loops.Step();                   // a while's pointer stands for it: p moves
+            if (C) { return; }
             increment();
             if (C) { return; }
             Gen.PushD();
@@ -1122,6 +1124,18 @@ unit Parse
         Gen.PullD();                        // the index
         PLA
         Symbols.At();
+        Loops.Tracked();
+        if (C)
+        {
+            // a pointer loop's a[v]: [p]
+            PHA
+            elementT();
+            PLA
+            STA Gen.tVal0
+            Gen.LToD();
+            storeD();
+            return;
+        }
         // an element wider than a byte: its index is scaled in TOP, so a value there waits
         Expr.ElementType();
         Gen.Width();
@@ -1145,6 +1159,7 @@ unit Parse
         STA Gen.tType
         LDA #Gen.kInd
         STA Gen.tKind
+        STZ Gen.tVal0
     }
 
     // variable := variable + 1 (or - 1), a zero page int, char or byte: INC (DEC). D is the
@@ -1303,6 +1318,8 @@ unit Parse
     whileStatement()
     {
         Scanner.Next();
+        Loops.WhilePointer();
+        if (C) { return; }
         Gen.NewLabel();                     // T: the test
         Gen.PlaceLabel();
         Gen.PushLabel();
@@ -1414,6 +1431,9 @@ unit Parse
         LDA Gen.dType
         CMP #Gen.tLong
         if (C) { Pas.ErrorFor(); }
+        STA fType                           // (for Loops.ForPointer; forOperands sets both again)
+        LDA Gen.dVal0
+        STA fVar
         LDA Gen.dVal0
         PHA                                 // the variable
         LDA Gen.dType
@@ -1497,6 +1517,7 @@ unit Parse
         PHA
         LDA #Scanner.kDo
         Expect();
+        Loops.ForPointer();                 // a pointer for a[v], if the loop may keep one
         // the stack: the variable, its type, the direction, the limit's kind and value (2)
         forOperands();
         Gen.NewLabel();                     // E: the end
@@ -1535,6 +1556,8 @@ unit Parse
         PLA
         PLA
         PLA
+        forBottom();
+        if (C) { return; }
         // the variable at the limit: to E; else it steps, and back to T
         LDA fType
         Gen.Width();
@@ -1603,6 +1626,8 @@ unit Parse
                 Gen.Fmt();
             }
         }
+        LDA fDir
+        Loops.ForStep();                    // its pointer steps too, if it has one
         LDA fT
         STA Gen.FmtLabelL
         LDA fT+1
@@ -1613,6 +1638,197 @@ unit Parse
         LDA fE+1
         STA Gen.FmtLabelH
         Gen.PlaceLabel();                   // E:
+    }
+
+    const string tForNe = "LDA %a|CMP #%n|BNE %l|";
+
+    // A constant limit that is not the type's last value (MAXINT for to, -32768 for downto; 255
+    // or 0 for a byte): the variable steps first, and the loop goes back to T while it is not
+    // the limit + 1 (- 1): one compare of the low byte in most passes, and no jump. C set if done
+    // (E placed).
+    forBottom()
+    {
+        LDA fLk
+        CMP #Gen.kConst
+        if (NZ) { CLC return; }
+        // limit + 1 (to) or - 1 (downto) into fL0, fL1, unless it wraps past the type
+        LDA fType
+        Gen.Width();
+        STA pTemp
+        LDA fDir
+        CMP #Scanner.kTo
+        if (Z)
+        {
+            CLC
+            LDA fL0
+            ADC #1
+            STA fL0
+            LDA fL1
+            ADC #0
+            STA fL1
+            LDX pTemp
+            CPX #1
+            if (Z)
+            {
+                LDA fL0
+                if (Z) { CLC return; }      // 255 + 1
+            }
+            else
+            {
+                LDA fL1
+                CMP #0x80
+                if (Z)
+                {
+                    LDA fL0
+                    if (Z) { CLC return; }  // 32767 + 1
+                }
+            }
+        }
+        else
+        {
+            SEC
+            LDA fL0
+            SBC #1
+            STA fL0
+            LDA fL1
+            SBC #0
+            STA fL1
+            LDX pTemp
+            CPX #1
+            if (Z)
+            {
+                LDA fL0
+                CMP #0xFF
+                if (Z) { CLC return; }      // 0 - 1
+            }
+            else
+            {
+                LDA fL1
+                CMP #0x7F
+                if (Z)
+                {
+                    LDA fL0
+                    CMP #0xFF
+                    if (Z) { CLC return; }  // -32768 - 1
+                }
+            }
+        }
+        // the step
+        STZ Gen.fmtK
+        LDA pTemp
+        CMP #1
+        if (Z)
+        {
+            LDA fDir
+            CMP #Scanner.kTo
+            if (Z)
+            {
+                LDA #(tForInc % 256)
+                LDY #(tForInc / 256)
+            }
+            else
+            {
+                LDA #(tForDec % 256)
+                LDY #(tForDec / 256)
+            }
+            Gen.Fmt();
+        }
+        else
+        {
+            LDA fDir
+            CMP #Scanner.kTo
+            if (Z)
+            {
+                LDA #(tForInc2 % 256)
+                LDY #(tForInc2 / 256)
+                Gen.Fmt();
+                INC Gen.fmtK
+                LDA #(tForHi % 256)
+                LDY #(tForHi / 256)
+                Gen.Fmt();
+            }
+            else
+            {
+                LDA #(tForDec2 % 256)
+                LDY #(tForDec2 / 256)
+                Gen.Fmt();
+                INC Gen.fmtK
+                LDA #(tForHi % 256)
+                LDY #(tForHi / 256)
+                Gen.Fmt();
+                DEC Gen.fmtK
+                LDA #(tForDec % 256)
+                LDY #(tForDec / 256)
+                Gen.Fmt();
+            }
+        }
+        LDA fDir
+        Loops.ForStep();                    // its pointer steps too, if it has one
+        // back to T while the variable is not past the limit: low byte first
+        LDA fT
+        STA Gen.FmtLabelL
+        LDA fT+1
+        STA Gen.FmtLabelH
+        STZ Gen.fmtK
+        LDA fL0
+        STA Gen.FmtNumL
+        LDA #(tForNe % 256)
+        LDY #(tForNe / 256)
+        Gen.Fmt();
+        LDA pTemp
+        CMP #1
+        if (NZ)
+        {
+            INC Gen.fmtK
+            LDA fL1
+            STA Gen.FmtNumL
+            LDA #(tForNe % 256)
+            LDY #(tForNe / 256)
+            Gen.Fmt();
+        }
+        // done: the variable is the limit, as Turbo Pascal leaves it
+        LDA fDir
+        CMP #Scanner.kTo
+        if (Z)
+        {
+            LDA fL0
+            BNE +2
+            DEC fL1
+            DEC fL0
+        }
+        else
+        {
+            INC fL0
+            BNE +2
+            INC fL1
+        }
+        LDA #Gen.kConst
+        STA Gen.dKind
+        LDA fL0
+        STA Gen.dVal0
+        LDA fL1
+        STA Gen.dVal1
+        LDA #0
+        STA Gen.dVal2
+        STA Gen.dVal3
+        LDA fType
+        STA Gen.dType
+        LDX #5
+        loop
+        {
+            LDA Gen.L, X
+            STA Gen.T, X
+            DEX
+            if (MI) { break; }
+        }
+        LDX #Gen.D
+        Gen.Store();
+        LDA fE
+        STA Gen.FmtLabelL
+        LDA fE+1
+        STA Gen.FmtLabelH
+        Gen.PlaceLabel();                   // E:
+        SEC
     }
 
     // "LDA var|CMP limit|BEQ E" for byte fmtK

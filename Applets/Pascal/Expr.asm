@@ -8,7 +8,7 @@ unit Expr
     // `and`, `or` and `not` branch on each side in turn (left to right, as Turbo Pascal's
     // short-circuit code does).
 
-    friend Parse, Pas, Gen, Symbols;
+    friend Parse, Pas, Gen, Symbols, Loops;
 
     const byte StopAndOr = 0x66;          // not 0: `and` and `or` end a simple expression (a condition's leaf)
     const byte exOp      = 0x67;
@@ -489,9 +489,21 @@ unit Expr
         Scanner.Next();
         PLA
         Symbols.At();
+        Loops.Tracked();
+        if (C)
+        {
+            // a pointer loop's a[v]: [p]
+            STA Gen.dVal0
+            ElementType();
+            STA Gen.dType
+            LDA #Gen.kInd
+            STA Gen.dKind
+            return;
+        }
         IndexToIdy();
         ElementType();
         STA Gen.dType
+        STZ Gen.dVal0
         Gen.Width();
         CMP #1
         if (Z)
@@ -656,7 +668,7 @@ unit Expr
 
     // ---- calls and builtins ---------------------------------------
 
-    const string tEnter = "LDA #%n|CRuntime.Enter();|";
+    const string tEnter = "SEC|LDA CRuntime.FPL|SBC #%n|STA CRuntime.FPL|BCS +2|DEC CRuntime.FPH|";
     const string tCall  = "%m();|";
 
     // A call of the routine at SymPtr (Tok is its name): its arguments go in the frame below

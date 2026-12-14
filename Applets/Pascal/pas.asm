@@ -22,8 +22,9 @@ program Pas
     uses "Gen"
     uses "Expr"
     uses "Parse"
+    uses "Loops"
 
-    friend Scanner, Symbols, Gen, Expr, Parse;
+    friend Scanner, Symbols, Gen, Expr, Parse, Loops;
 
     const byte run     = 0x5B;            // 1 with -r: compile, assemble and run
     const byte savedSP = 0x5C;            // the stack as Hopper() found it: an error goes back to it

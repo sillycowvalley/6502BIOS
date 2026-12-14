@@ -6,7 +6,7 @@ unit Symbols
     // their length), for its calls. The standard names (INTEGER, TRUE, WRITELN ...) are the first
     // entries, so a program may declare its own.
 
-    friend Expr, Parse, Gen, Pas;
+    friend Expr, Parse, Gen, Pas, Loops;
 
     const byte symSlots   = 0xA0;
     const byte SymBase    = symSlots+0;   // the table

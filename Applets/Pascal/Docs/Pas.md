@@ -71,9 +71,9 @@ method that uses them as `const string sNNNN`, and a typed constant is a `const 
   width) in `ZP.IDY`: `[ZP.IDYL]` for a byte, `[ZP.IDYL], Y` for a wider element.
 - **Frames for routines** (`CRuntime`'s: a 1 KB block of the heap, growing down): a function's
   result first, then the locals, then the parameters, at `[CRuntime.FP], Y`. A call moves `FP`
-  down by the arguments' size (`CRuntime.Enter`), stores each argument there, and calls; the
-  routine moves it down by its locals and back up by both (`CRuntime.Leave`). Recursion is not
-  limited by the 6502 stack.
+  down by the arguments' size, stores each argument there, and calls; the routine moves it down
+  by its locals and back up by both (each move inline: `SEC`, `LDA CRuntime.FPL`, `SBC #n` ...).
+  Recursion is not limited by the 6502 stack.
 - **Operands where they are.** A constant, a global and a frame variable are not loaded until an
   operation needs them: `k + prime` is `LDA k, ADC prime` straight from zero page. A value is
   worked on in `ZP.TOP`; an operation the runtime does (`* div mod` on integers and longints,
@@ -86,10 +86,23 @@ method that uses them as `const string sNNNN`, and a typed constant is a `const 
   integers use `SBC` and the overflow flag; chars and booleans compare unsigned). `and`, `or` and
   `not` in a condition branch on each side in turn, left to right (short-circuit, as Turbo Pascal 4's
   default); as a value a condition is 1 or 0 in `ZP.TOP0`.
-- **`for`** works its limit out once (a constant stays one); the variable is compared with the
-  limit before it steps, so it never steps past it (a loop to `MAXINT` ends). The first test is
-  left out when the start and the limit are constants that meet it. The variable must be a global
-  integer, char or boolean.
+- **`for`** works its limit out once (a constant stays one). With a constant limit (not the
+  type's last value) the variable steps first and the loop goes back while it is not the limit
+  plus one: a compare of the low byte and one branch in most passes; after the loop the variable
+  is the limit, as Turbo Pascal leaves it. With another limit the variable is compared with it
+  before it steps, so it never steps past it (a loop to `MAXINT` ends). The first test is left out
+  when the start and the limit are constants that meet it. The variable must be a global integer,
+  char or boolean.
+- **Pointer loops** (`Loops.asm`). pas reads a loop ahead and, where it may, keeps a pointer to
+  `a[v]` (a global array of bytes, `v` a global integer) in zero page, so the element is `[p]`
+  and costs no addition:
+
+  | The loop | When | Then |
+  |---|---|---|
+  | `for v := ... do S` | `S` uses `a[v]`, assigns no `v` and calls no routine | `p = a + v` before the loop, and `p` steps with `v` |
+  | `while v < b do S`, `v <= b` | `S` uses `v` only as `a[v]` and in `v := v + s` or `v - s` (`b` and `s` constants or globals `S` does not assign), and calls no routine | `p` stands for `v`: the test is `p` against `a + b` (worked out before the loop), a step moves `p`, the loop is tested at its bottom, and `v = p - a` after it |
+
+  In the sieve the two `for` loops over `FLAGS` and the `while` are pointer loops.
 - A multiply by a power of two is shifts; constants are worked out when compiling.
 
 ## The runtime
@@ -120,8 +133,9 @@ after it), then opens the `.asm` and writes it as it compiles, through cc's `Asm
 | `Gen` | The operands (a descriptor of 6 bytes: kind, type, value) and `Fmt`, which writes a template (`"LDA %a|ADC %b|STA ZP.TOP%k|"`) for each byte of them; the strings' pool |
 | `Expr` | Expressions, calls, builtins, comparisons and conditions |
 | `Parse` | The program, declarations, routines and statements, `Write` and `WriteLn` |
+| `Loops` | Pointer loops: reads a loop ahead, and keeps the pointers of the loops being compiled |
 
-pas is 17.0 KB (16,991 bytes, 0x0B00-0x4D5E); its tables (5 KB of names, a 2 KB string pool, AsmOut's buffers)
+pas is 18.6 KB (19,096 bytes, 0x0B00-0x5597); its tables (5 KB of names, a 2 KB string pool, AsmOut's buffers)
 and the source are in the heap. Its zero page: `0x59`-`0x5E`, `0x62`-`0x85` (AsmOut `0x60`-`0x61`,
 `0x86`-`0x8E`), `0x90`-`0xAB`, `0xB0`-`0xD9`.
 
@@ -132,18 +146,22 @@ The benchmarks, Ken's listings unchanged, against assembly and C
 
 | Benchmark | Pascal | Assembly | C |
 |---|---:|---:|---:|
-| BYTE sieve | 1.37 s | 0.76 s | 0.89 s |
-| Fibo | 0.07 s | 0.01 s | |
-| Mandelbrot | 4.68 s | 4.17 s | 4.55 s |
+| BYTE sieve | 1.04 s | 0.76 s | 0.89 s |
+| Fibo | 0.06 s | 0.01 s | |
+| Mandelbrot | 4.66 s | 4.17 s | 4.55 s |
 | NRL (longint) | 0.09 s | 0.10 s | |
-| Interface Age | 4.10 s | 3.96 s | 4.0 s |
+| Interface Age | 4.01 s | 3.96 s | 4.0 s |
 
 ## Open issues
 
-- The sieve's arrays: each `a[i]` adds `i` to the array's address (cc keeps a pointer in such
-  loops, [CC.md](../../C/Docs/CC.md#pointer-loops)).
-- A call costs `CRuntime.Enter` and `Leave` and loads its parameters through `[FP], Y`: Fibo is
-  7.6 times assembly.
+- Pointer loops take arrays of bytes only, and one array a loop; outside them each `a[i]` adds
+  `i` to the array's address. A `while` pointer loop works `e = a + b` and `p = a + v` out each
+  time it starts (the sieve's inner loop starts 18,990 times), and `v = p - a` after it even when
+  nothing reads `v`.
+- A call moves `FP` twice and loads its parameters through `[FP], Y`, and a function's result
+  goes through its frame: Fibo is 6.3 times assembly.
+- A multiply by a constant that is not a power of two calls `CMath.Mul16` (cc makes it shifts
+  and adds); Mandelbrot is 1.03 times C.
 - A `for` variable must be a global; routines' arrays are not taken.
 - Real literals are not taken, and `Write(r)` without `:w:d` writes 6 decimals rather than Turbo
   Pascal's E notation.
