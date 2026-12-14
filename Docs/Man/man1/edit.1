@@ -1,0 +1,50 @@
+.TH EDIT 1
+.SH NAME
+edit \- screen editor
+.SH SYNOPSIS
+.B edit
+.RI [ file ]
+.SH DESCRIPTION
+.B edit
+is a full-screen editor for the VT100 console, with the keys of the Turbo Pascal editor
+(WordStar's) and some of today's.
+With a
+.I file
+it opens it; without one it starts with an empty text.
+F1 shows the keys.
+The main ones:
+.TP 14
+Arrows, Home, End, PgUp, PgDn
+move;
+.TP
+Ctrl+K B, Ctrl+K K
+mark the start and the end of a block;
+.TP
+Ctrl+K C, Ctrl+K V, Ctrl+K Y
+copy, move and delete the block;
+.TP
+Ctrl+K S, Ctrl+S
+save;
+.TP
+Ctrl+K D
+save and leave;
+.TP
+Ctrl+K Q
+leave without saving (asks when there are changes);
+.TP
+Ctrl+Q F, Ctrl+L
+find, and find again;
+.TP
+Ctrl+Y
+delete the line;
+.TP
+Ctrl+Z
+undo.
+.SH "SEE ALSO"
+.BR cat (1)
+.SH DIAGNOSTICS
+.BR "Error loading file!" ,
+.B "Error saving file!"
+and
+.B "Out of memory"
+on the status line.

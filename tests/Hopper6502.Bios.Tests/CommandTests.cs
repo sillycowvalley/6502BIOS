@@ -39,18 +39,95 @@ public class CommandTests
             d.Write("prog", new byte[] { 0x60 }, true);
             d.Write("vmprog", new byte[3], 0x20);
         });
-        Assert.Equal("bin/\nnotes.txt\ndocs/\nprog\nvmprog\n", Run(m, "ls"));
+        Assert.Equal("bin/       docs/      notes.txt  prog       vmprog\n", Run(m, "ls"));
         Assert.Equal("a\n", Run(m, "ls docs"));
+        Assert.Equal("/\n", Run(m, "pwd"));                         // ls went into docs and back
         Assert.Equal("a\n", Run(m, "ls /docs/"));
         Assert.Equal(
             "bin/             0\n" +
-            "notes.txt        123\n" +
             "docs/            0\n" +
+            "notes.txt        123\n" +
             "prog             1 x\n" +
             "vmprog           3 v\n", Run(m, "ls -l"));
         Assert.Equal("", Run(m, "cd docs"));
         Assert.Equal("a\n", Run(m, "ls"));
         Assert.Equal("file not found\n", Run(m, "ls nowhere"));
+    }
+
+    /// <summary>What ls prints without -l: sorted byte by byte, down columns that fit 79 characters.</summary>
+    internal static string Columns(IEnumerable<(string Name, bool Folder)> entries)
+    {
+        var names = entries.OrderBy(e => e.Name, StringComparer.Ordinal).Select(e => e.Folder ? e.Name + "/" : e.Name).ToList();
+        if (names.Count == 0) return "";
+        int width = names.Max(n => n.Length) + 2;
+        int columns = Math.Max(1, 79 / width);
+        int rows = (names.Count + columns - 1) / columns;
+        var text = new StringBuilder();
+        for (int r = 0; r < rows; r++)
+        {
+            for (int i = r; i < names.Count; i += rows)
+            {
+                text.Append(names[i]);
+                if (i + rows < names.Count) text.Append(' ', width - names[i].Length);
+            }
+            text.Append('\n');
+        }
+        return text.ToString();
+    }
+
+    [Fact]
+    public void LsSortsIntoColumns()
+    {
+        var entries = new List<(string Name, bool Folder)>();
+        var m = Machine(d =>
+        {
+            foreach (int count in new[] { 20, 100 })
+            {
+                BenchmarkTests.Fill(d, "f" + count, count);
+            }
+            d.MakeFolder("long");
+            d.Write("long/abcdefghijklmno", new byte[1], false);           // 15 characters: one column
+            d.MakeFolder("long/ABCDEFGHIJKLMNO");                          // and a folder of 15
+            d.Write("long/Zz", new byte[2], false);
+            d.Write("long/-x.1", new byte[3], true);
+        });
+        foreach (string folder in new[] { "f20", "f100", "long" })
+        {
+            var expected = Columns(m.Disk.AllEntries().Where(e => e.Path.StartsWith("/" + folder + "/", StringComparison.Ordinal))
+                .Select(e => (e.Name, e.Folder)));
+            Assert.Equal(expected, Run(m, "ls " + folder));
+        }
+        Assert.Equal($"{"-x.1",-18}{"ABCDEFGHIJKLMNO/",-18}{"Zz",-18}abcdefghijklmno\n", Run(m, "ls long"));
+        Assert.Equal(
+            "-x.1             3 x\n" +
+            "ABCDEFGHIJKLMNO/ 0\n" +
+            "Zz               2\n" +
+            "abcdefghijklmno  1\n", Run(m, "ls -l long"));
+        Assert.Equal("", Run(m, "cd f20"));
+        Assert.Equal(Run(m, "ls /f20"), Run(m, "ls"));
+        Assert.Equal("/f20\n", Run(m, "pwd"));
+    }
+
+    [Fact]
+    public void LsAFullFolder()
+    {
+        var m = Machine(d => BenchmarkTests.Fill(d, "big", 1000));
+        var expected = Columns(m.Disk.AllEntries().Where(e => e.Path.StartsWith("/big/", StringComparison.Ordinal)).Select(e => (e.Name, e.Folder)));
+        Assert.Equal(expected, m.Command("ls big", 4_000_000_000));
+    }
+
+    [Fact]
+    public void LsShortOfHeapListsOneALine()
+    {
+        var m = Machine(d => BenchmarkTests.Fill(d, "f20", 20));
+        byte top = m.Sbc.Read(0x2B);                                      // RamTop: the heap ends there
+        m.Sbc.Write(0x2B, 0x10);                                          // room for a few entries only
+        string unsorted = string.Concat(m.Disk.AllEntries().Where(e => e.Path.StartsWith("/f20/", StringComparison.Ordinal))
+            .Select(e => e.Folder ? e.Name + "/\n" : e.Name + "\n"));
+        Assert.Equal(unsorted, Run(m, "ls f20"));
+        Assert.Equal("/\n", Run(m, "pwd"));
+        m.Sbc.Write(0x2B, top);
+        Assert.NotEqual(unsorted, Run(m, "ls f20"));
     }
 
     [Fact]
@@ -77,7 +154,7 @@ public class CommandTests
         Assert.Equal("f: file not found\n", Run(m, "rmdir f"));               // not a folder
         Assert.Equal("", Run(m, "rmdir x/z y"));
         Assert.Equal(new[] { "/bin", "/x" }, m.Disk.Folders().Select(f => f.Path));
-        Assert.Equal("bin/\nf\nx/\n", Run(m, "ls"));
+        Assert.Equal("bin/  f     x/\n", Run(m, "ls"));
         m.Disk.Check();
     }
 

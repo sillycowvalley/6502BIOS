@@ -1,0 +1,58 @@
+.TH INT 1
+.SH NAME
+int \- Integer BASIC
+.SH SYNOPSIS
+.B int
+.RI [ name ]
+.SH DESCRIPTION
+.B int
+is Integer BASIC, after Steve Wozniak's for the Apple II.
+Without a
+.I name
+it shows its
+.B >
+prompt; with one it loads
+.I name
+.RI ( name .int
+when it has no dot), runs it and returns to the shell.
+.PP
+At the prompt a line that starts with a number is stored as a program line, and the
+number alone deletes that line; any other line runs at once.
+Lines are checked as they are typed.
+Keywords may be typed in either case and are listed in upper case.
+Backspace takes back a character, Ctrl-C abandons the line, and Ctrl-D on an empty line,
+or
+.BR SYSTEM ,
+leaves.
+Ctrl-C stops a running program;
+.B CON
+carries on.
+.PP
+The statements are those of the Apple II's Integer BASIC
+.RB ( PRINT ,
+.BR INPUT ,
+.BR IF ,
+.BR FOR ,
+.BR GOSUB ,
+.BR DIM ,
+.BR PEEK ,
+.B POKE
+and the rest), with
+.BR LIST ,
+.BR RUN ,
+.BR SAVE ,
+.B LOAD
+and Ken's
+.BR PINS ,
+.B PINMODE
+and
+.BR SLEEP .
+Numbers are 16-bit integers, from \-32767 to 32767.
+The benchmarks are in
+.BR /usr/src/int .
+.SH DIAGNOSTICS
+.BI *** " message " ERR
+and a bell, such as
+.B "*** SYNTAX ERR"
+or
+.BR "*** NO FILE ERR" .

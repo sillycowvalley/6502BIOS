@@ -1,0 +1,36 @@
+.TH VASM 1
+.SH NAME
+vasm \- VM assembler
+.SH SYNOPSIS
+.B vasm
+.I name
+.SH DESCRIPTION
+.B vasm
+assembles the VM program
+.IR name .vma
+(the
+.B .vma
+is added when the name has no dot) into the program
+.IR name ,
+which has the VM flag:
+.BR vm (1)
+runs it, and the shell runs it through
+.B vm
+when it is typed by its name.
+It prints its size when done.
+The VM samples are in
+.BR /usr/src/vasm .
+.SH EXAMPLE
+.nf
+/usr/src/vasm $ vasm sieve
+/usr/src/vasm $ sieve
+.fi
+.SH "SEE ALSO"
+.BR vm (1),
+.BR asm (1)
+.SH DIAGNOSTICS
+.BR "Source Not Found" ,
+.BR "Failed Loading Source" ,
+.BR "Failed Writing Output" ,
+.BR "Out of memory" ,
+and errors in the source with their line.

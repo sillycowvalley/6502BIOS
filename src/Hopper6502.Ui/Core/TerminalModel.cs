@@ -35,9 +35,13 @@ public enum TerminalKey
 /// serial port sends it: printable characters, CR, LF (also a carriage return, as the BIOS sends
 /// LF alone), backspace, tab, and the escape sequences the BIOS shell and the EDIT applet use:
 /// cursor movement (ESC[H, ESC[row;colH, ESC[nA/B/C/D, ESC[nG, ESC[nd), erasing (ESC[J, ESC[K
-/// with 0/1/2), SGR colours, bold, underline and inverse (ESC[...m), save/restore cursor (ESC[s,
-/// ESC[u, ESC 7, ESC 8), show/hide cursor (ESC[?25h/l) and the cursor position report
-/// (ESC[6n, answered through <see cref="Reply"/>). UI-free; call it from one thread.
+/// with 0/1/2), inserting and deleting lines (ESC[nL, ESC[nM: the whole screen scrolls, the
+/// cursor goes to column 0) and characters (ESC[n@, ESC[nP: the rest of the row shifts, the
+/// cursor stays), SGR colours, bold, underline and inverse (ESC[...m; 38;5;n and 48;5;n set the
+/// colour for n of 0-15, other 38/48 forms, 2;r;g;b included, are consumed with no effect),
+/// save/restore cursor (ESC[s, ESC[u, ESC 7, ESC 8), show/hide cursor (ESC[?25h/l) and the
+/// cursor position report (ESC[6n, answered through <see cref="Reply"/>). UI-free; call it
+/// from one thread.
 /// </summary>
 public sealed class TerminalModel
 {
@@ -265,6 +269,10 @@ public sealed class TerminalModel
                 break;
             case 'J': EraseDisplay(p.Length > 0 ? p[0] : 0); break;
             case 'K': EraseLine(p.Length > 0 ? p[0] : 0); break;
+            case 'L': InsertLines(First(1)); break;
+            case 'M': DeleteLines(First(1)); break;
+            case '@': InsertChars(First(1)); break;
+            case 'P': DeleteChars(First(1)); break;
             case 'm': Sgr(p); break;
             case 's': savedRow = CursorRow; savedCol = CursorCol; break;
             case 'u': CursorRow = savedRow; CursorCol = Math.Min(savedCol, Columns - 1); break;
@@ -308,6 +316,55 @@ public sealed class TerminalModel
         }
     }
 
+    /// <summary>
+    /// IL: n blank rows at the cursor's row; it and the rows below move down, rows pushed past the
+    /// bottom are lost. The whole screen is the scrolling region; the cursor goes to column 0.
+    /// </summary>
+    private void InsertLines(int n)
+    {
+        n = Math.Min(n, Rows - CursorRow);
+        for (int r = Rows - 1; r >= CursorRow + n; r--) CopyRow(r - n, r);
+        for (int r = CursorRow; r < CursorRow + n; r++) BlankCells(r, 0, Columns);
+        CursorCol = 0;
+    }
+
+    /// <summary>DL: n rows deleted at the cursor's row; the rows below move up, blank rows fill the bottom. The cursor goes to column 0.</summary>
+    private void DeleteLines(int n)
+    {
+        n = Math.Min(n, Rows - CursorRow);
+        for (int r = CursorRow; r < Rows - n; r++) CopyRow(r + n, r);
+        for (int r = Rows - n; r < Rows; r++) BlankCells(r, 0, Columns);
+        CursorCol = 0;
+    }
+
+    /// <summary>ICH: n blanks at the cursor; the rest of the row moves right, cells pushed past the edge are lost. The cursor stays.</summary>
+    private void InsertChars(int n)
+    {
+        n = Math.Min(n, Columns - CursorCol);
+        for (int c = Columns - 1; c >= CursorCol + n; c--) cells[CursorRow, c] = cells[CursorRow, c - n];
+        BlankCells(CursorRow, CursorCol, n);
+    }
+
+    /// <summary>DCH: n characters deleted at the cursor; the rest of the row moves left, blanks fill its end. The cursor stays.</summary>
+    private void DeleteChars(int n)
+    {
+        n = Math.Min(n, Columns - CursorCol);
+        for (int c = CursorCol; c < Columns - n; c++) cells[CursorRow, c] = cells[CursorRow, c + n];
+        BlankCells(CursorRow, Columns - n, n);
+    }
+
+    private void CopyRow(int from, int to)
+    {
+        for (int c = 0; c < Columns; c++) cells[to, c] = cells[from, c];
+    }
+
+    /// <summary>Plain spaces in the default colours (what IL, DL, ICH and DCH leave behind).</summary>
+    private void BlankCells(int row, int col, int count)
+    {
+        for (int c = col; c < col + count && c < Columns; c++)
+            cells[row, c] = new TerminalCell { Char = ' ', Foreground = DefaultForeground, Background = DefaultBackground };
+    }
+
     private void ClearCells(int row, int col, int count)
     {
         for (int c = col; c < col + count && c < Columns; c++)
@@ -317,8 +374,9 @@ public sealed class TerminalModel
     private void Sgr(int[] p)
     {
         if (p.Length == 0) p = new[] { 0 };
-        foreach (int v in p)
+        for (int i = 0; i < p.Length; i++)
         {
+            int v = p[i];
             switch (v)
             {
                 case 0:
@@ -338,6 +396,24 @@ public sealed class TerminalModel
                 case 49: background = DefaultBackground; break;
                 case >= 90 and <= 97: foreground = (byte)(v - 90 + 8); break;
                 case >= 100 and <= 107: background = (byte)(v - 100 + 8); break;
+                case 38:
+                case 48:
+                    // 5;n names an xterm colour, 2;r;g;b a true one: consumed whole, so their
+                    // numbers are not read as codes of their own. Only n of 0-15 has an effect.
+                    if (i + 1 < p.Length && p[i + 1] == 5)
+                    {
+                        if (i + 2 < p.Length && p[i + 2] < 16)
+                        {
+                            if (v == 38) foreground = (byte)p[i + 2];
+                            else background = (byte)p[i + 2];
+                        }
+                        i += 2;
+                    }
+                    else if (i + 1 < p.Length && p[i + 1] == 2)
+                    {
+                        i += 4;
+                    }
+                    break;
             }
         }
     }

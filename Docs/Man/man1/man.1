@@ -1,0 +1,92 @@
+.TH MAN 1
+.SH NAME
+man \- print sections of this manual
+.SH SYNOPSIS
+.B man
+.RI [ section ]
+.I name ...
+.SH DESCRIPTION
+.B man
+finds the page for each
+.I name
+in the manual and runs it off on the console.
+With a
+.IR section ,
+a digit from 1 to 9, it looks in that section alone;
+without one it looks in each section in turn and takes the first page it finds.
+Section 1 holds the commands, the programs in
+.B /bin
+and the shell's own commands in
+.BR sh (1).
+.PP
+The page is paged, 23 lines to a screen.
+After each screen but the last,
+.B \-\-More\-\-
+in reverse video waits on the 24th line for a key:
+space shows the next screen, Enter one more line, and
+.B q
+or Ctrl-C stops.
+Literals, and a command's name wherever it stands, are set in bold,
+arguments underlined, and headings in bold.
+.PP
+A page is source, written in a subset of the Seventh Edition's
+.B \-man
+macros, and
+.B man
+is its formatter:
+it fills each line to 78 columns, with the body indented 5 under each heading.
+The macros are
+.BR .TH ,
+.BR .SH ,
+.BR .SS ,
+.BR .PP ,
+.BR .LP ,
+.BR .P ,
+.BR .TP ,
+.BR .IP ,
+.BR .RS ,
+.BR .RE ,
+.BR .B ,
+.BR .I ,
+.BR .BR ,
+.BR .RB ,
+.BR .BI ,
+.BR .IB ,
+.BR .IR ,
+.BR .RI ,
+.BR .nf ,
+.BR .fi ,
+.B .br
+and
+.BR .sp ;
+any other line that starts with a dot is passed over.
+In the text,
+.BR \efB ,
+.B \efI
+and
+.B \efR
+change the font and
+.B \efP
+goes back to the one before,
+.B \e\-
+is a hyphen,
+.B \ee
+a backslash and
+.B \e&
+nothing.
+.SH FILES
+.TP 22
+/usr/man/man\fIs\fP/\fIname\fP.\fIs\fP
+the page for
+.I name
+in section
+.I s
+.SH DIAGNOSTICS
+"No manual entry for \fIname\fR." when no section has the page.
+.B "filename expected"
+with no
+.IR name .
+.SH BUGS
+No hyphenation, no justification and no tables.
+A page larger than 12K is not shown
+.RB ( "out of memory" ).
