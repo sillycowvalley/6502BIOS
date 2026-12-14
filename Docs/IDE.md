@@ -232,9 +232,9 @@ IDE builds them from `Applets\Commands` and the tools' folders:
 - **Tools → Install /bin** puts them there again on the running v2 board, at the BIOS prompt
   (replacing older copies; a card with no file system is formatted first): use it after changing
   one of them, or after `format`. It installs `receive` with `hex /bin/receive`, then types
-  `receive` and sends every other program through it in one packed stream
+  `receive` and sends every other program through it, packed
   ([the transfer format](#the-transfer-format)). You see each `saved /bin/name` in the Console;
-  Messages says when all are in. It takes about 6 s of the board's time (hex for each program took 14 s).
+  Messages says when all are in. It takes about 7 s of the board's time (hex for each program took 14 s).
 - On the real board, **Install /bin** under the Real Board Console does the same over the COM port
   (format a new card first with `format`).
 
@@ -265,10 +265,10 @@ Line ends go as LF alone (a Windows checkout's CR LF loses its CR). Names are ma
 card loses its `.asm`: `biosinterface`). A file (source or image) over 32767 bytes, the most a BIOS file holds, is left
 out, and the IDE says which (a warning in Messages, or on the Real Board Console's status line);
 none is now (`screenbuffer.asm`, the largest, is about 31 KB). It types `mkdir` for each folder, then
-`receive`, and sends every file in one packed stream ([the transfer format](#the-transfer-format)),
+`receive`, and sends every file packed ([the transfer format](#the-transfer-format)),
 so it needs `/bin` (Install /bin first: an older `receive`, which takes only hex, answers with its
 usage, and the IDE says so). Files already there are replaced. A new sample in those folders goes
-with the next Install /usr. It takes about 13 s of the board's time for some 310 KB (sent as hex,
+with the next Install /usr. It takes about 14.5 s of the board's time for some 310 KB (sent as hex,
 file by file, it took 59 s).
 
 ### The transfer format
@@ -287,12 +287,18 @@ and Install /usr send (`PackedTransfer` in `src/Hopper6502.Ui/Core`):
 - The board puts each file together in RAM and checks its size and CRC before it saves it, and
   prints `saved path`. A file that does not check out (`bad data path`), a stream that ends part
   way (`cut short`) or Ctrl+C (`stopped`) saves nothing of that file (an older copy stays as it
-  was); after an error `receive` reads the rest of the stream to its end and drops it, so none of
-  it reaches the shell. RTS/CTS paces the sender while the board writes to the card.
+  was); after an error `receive` reads the rest of the stream to its end (a raw `0x04`; a `.` is
+  data here) and drops it, so none of it reaches the shell.
+- The IDE sends one file at a time: the next only once the board prints `saved path`, then the
+  `0x04` after the last. So nothing arrives while the board writes the card, and the transfer works
+  even when the USB serial adapter ignores CTS (RTS/CTS is set up on both sides, but not every
+  adapter honours it fast enough). After `bad data` or `save failed` the IDE sends only the `0x04`
+  and stops. The line is idle while each file is saved, which costs about 8% of the time (on the
+  real board add the USB round trip, a few ms, per file).
 
 Where the time goes, in the board's cycles at 14 MHz (the tests' `InstallBinAndUsrPutEveryFileOnTheCard`
 prints them): the line at 115200 baud carries about 11,500 bytes a second, and that is most of it
-(80% to 90%); the pauses while the board writes each file to the card are 10% to 17%; typing
+(75% to 80%); the pauses while the board writes each file to the card are 20% to 25%; typing
 commands and waiting for prompts is about 1%. Hex doubled every byte, so packing and sending bytes as they are gives 2.4 times
 (/bin) and 4.5 times (/usr) the speed.
 

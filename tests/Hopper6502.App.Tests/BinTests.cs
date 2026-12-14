@@ -89,7 +89,7 @@ public class BinTests
     }
 
     [Fact]
-    public void UsrInstallMakesTheFoldersThenSendsTheFilesInOneStream()
+    public void UsrInstallMakesTheFoldersThenSendsTheFilesOneAtATime()
     {
         var files = new[] { new UsrFile("/usr/src/c/a.c", "AB"u8.ToArray()), new UsrFile("/usr/src/vasm/b.vma", new byte[] { 0x0A }) };
         var install = ReceiveInstall.Usr(files);
@@ -101,15 +101,18 @@ public class BinTests
         for (int i = 2; i < UsrFiles.Folders.Length; i++)
             Assert.Equal($"mkdir {UsrFiles.Folders[i]}\r", FeedText($"mkdir {UsrFiles.Folders[i - 1]}\n/ $ "));
         Assert.Equal("receive\r", FeedText($"mkdir {UsrFiles.Folders[^1]}\n/ $ "));
-        byte[] stream = Feed("receive\nready\n");
-        var sent = PackedTransfer.Read(stream);
+        // one file at a time: the next only after "saved", then the end
+        byte[] first = Feed("receive\nready\n");
+        Assert.Equal(PackedTransfer.Escaped(PackedTransfer.Record(new PackedFile(files[0].Path, 0, files[0].Data))), first);
+        byte[] second = Feed("saved /usr/src/c/a.c\n");
+        Assert.Equal(1, install.Installed);
+        Assert.Contains("b.vma (2 of 2)", install.Progress);
+        var sent = PackedTransfer.Read(first.Concat(second).Append(PackedTransfer.End).ToArray());
         Assert.Equal(files.Select(f => f.Path), sent.Select(f => f.Path));
         Assert.All(sent, f => Assert.Equal(0, f.Flags));
         Assert.Equal(files.Select(f => f.Data), sent.Select(f => f.Data));
-        Assert.Empty(Feed("saved /usr/src/c/a.c\n"));
-        Assert.Equal(1, install.Installed);
-        Assert.Contains("b.vma (2 of 2)", install.Progress);
-        Assert.Empty(Feed("saved /usr/src/vasm/b.vma\n/ $ "));
+        Assert.Equal(new[] { PackedTransfer.End }, Feed("saved /usr/src/vasm/b.vma\n"));
+        Assert.Empty(Feed("/ $ "));
         Assert.True(install.Done);
         Assert.Null(install.Error);
 
@@ -117,7 +120,9 @@ public class BinTests
         var bad = ReceiveInstall.Usr(files);
         bad.Start();
         foreach (string folder in UsrFiles.Folders) foreach (char c in $"mkdir {folder}\n/ $ ") bad.OnReceived((byte)c);
-        foreach (char c in "receive\nready\nsaved /usr/src/c/a.c\nbad data /usr/src/vasm/b.vma\n/ $ ") bad.OnReceived((byte)c);
+        var after = "receive\nready\nsaved /usr/src/c/a.c\nbad data /usr/src/vasm/b.vma\n".SelectMany(c => bad.OnReceived((byte)c)).ToArray();
+        Assert.Equal(PackedTransfer.End, after[^1]);                                              // only the end after "bad data"
+        foreach (char c in "/ $ ") bad.OnReceived((byte)c);
         Assert.False(bad.Running);
         Assert.Contains("after 1 of 2 files: bad data /usr/src/vasm/b.vma", bad.Error);
 

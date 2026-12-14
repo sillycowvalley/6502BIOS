@@ -17,8 +17,10 @@ program Receive
     // Either way a file is held in RAM until it is complete (and its size and CRC match), and
     // only then saved, so a transfer that is cut off or goes wrong never leaves a part of a
     // file behind. <Ctrl><C> stops it: nothing more is saved. After an error it reads the
-    // rest of what is sent (to the stream's 0x04 or the hex's '.') and drops it, so it cannot
-    // reach the shell as commands.
+    // rest of what is sent (to the stream's 0x04, or the hex's '.') and drops it, so it cannot
+    // reach the shell as commands. The IDE sends the stream a file at a time, the next once it
+    // sees "saved", so nothing arrives while the card is written; after "bad data" or "save
+    // failed" it sends only the 0x04.
 
     #define CPU_65C02
 
@@ -312,8 +314,8 @@ program Receive
         Print.NewLine();
     }
 
-    // Reads and drops the rest of what is sent: to the stream's end (a raw 0x04), or for hex
-    // to its '.'; <Ctrl><C> ends it too.
+    // Reads and drops the rest of the stream, to its end (a raw 0x04) or <Ctrl><C>. A '.' is
+    // data here: the stream carries every byte value but its five escaped ones.
     drain()
     {
         loop
@@ -321,6 +323,17 @@ program Receive
             Serial.WaitForChar();
             CMP # endByte
             if (Z) { break; }
+            CMP # Char.CtrlC
+            if (Z) { break; }
+        }
+    }
+
+    // Reads and drops the rest of a hex file, to its '.' or <Ctrl><C>.
+    drainHex()
+    {
+        loop
+        {
+            Serial.WaitForChar();
             CMP #'.'
             if (Z) { break; }
             CMP # Char.CtrlC
@@ -451,7 +464,7 @@ program Receive
                 LDA #(noRoom % 256) STA ZP.STRL
                 LDA #(noRoom / 256) STA ZP.STRH
                 Print.String();
-                drain();
+                drainHex();
                 return;
             }
             PLA
