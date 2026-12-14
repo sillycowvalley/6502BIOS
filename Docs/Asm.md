@@ -86,7 +86,7 @@ passes, which keep only the methods `Hopper()` reaches:
 2. Pass 2 forgets pass 1's tokens and declarations (the names stay) and reads everything again.
    It keeps the bodies of reached methods, and only the braces of the others.
 
-This adds pass 1's reading (about 60% more time), and only when one pass would not fit. The
+This adds pass 1's reading (about 65% more time), and only when one pass would not fit. The
 program is the same either way (`AsmTests.KeepsOnlyWhatIsReached`): the IDE's plain build also
 emits only the methods used, and every one of them is among those reached.
 
@@ -98,12 +98,11 @@ the fuller of the two passes when they are used:
 |---|---:|---:|
 | `hello.c` | 35,326 | 35,558 |
 | `sieve.c` | 32,634 | 32,937 |
-| `snake.c` (and the OLED unit: 19.1K of tokens, 285 names, 190 declarations) | 11,813 | 12,965 |
-| `fmandel.c` (and Float and the OLED unit) | 11,502 | 17,589 |
+| `snake.c` (and the OLED unit) | 13,256 | 14,408 |
+| `fmandel.c` (and Float and the OLED unit) | 11,648 | 17,735 |
 
-The C programs asm builds are now limited by `cc` first. `fmandel.c` with up to 63 small
-functions added (330 lines) builds; at 64, `cc` runs out of memory, while asm (in two passes)
-still had 3.8K left.
+C programs are limited by `cc` first: `fmandel.c` with up to 59 small functions added (314
+lines) builds, and at 60 `cc` runs out of memory.
 
 ## Open issues
 
@@ -134,8 +133,8 @@ more than 10%.
 
 | Source | Cycles | Time |
 |---|---:|---:|
-| `sieve.asm` (5.6 KB, from `sieve.c`) | 4,872,617 | 0.35 s |
-| `snake.asm` (38.3 KB, from `snake.c`) | 28,639,349 | 2.05 s |
+| `sieve.asm` (5.6 KB, from `sieve.c`) | 4,872,627 | 0.35 s |
+| `snake.asm` (34.3 KB, from `snake.c`) | 26,106,932 | 1.86 s |
 
 `Benchmarks/Sieve.asm` (with the System units it uses) takes 0.86 s.
 
