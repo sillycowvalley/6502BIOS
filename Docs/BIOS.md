@@ -281,7 +281,10 @@ repeatable) from a command's Enter to the next prompt, and fails if a figure gro
 
 | Work | Cycles | Time |
 |------|-------:|-----:|
-| `ls -l /bin` (6 files) | 197,638 | 14.1 ms |
+| `ls -l /bin` (6 files) | 227,092 | 16.2 ms |
+| `ls` of a folder of 20 entries (sorted, in columns) | 449,655 | 32.1 ms |
+| `ls` of a folder of 100 entries | 2,087,872 | 149.1 ms |
+| `ls -l` of a folder of 100 entries | 2,981,586 | 213.0 ms |
 | Load `/bin/cc` (7.4 KB) | 178,121 | 12.7 ms |
 | Save 32 x 256 bytes (`systest FILL`) | 900,914 | 64.4 ms |
 | `cc hello` (`cc` parses `hello.c`, `cc2` writes `hello.asm`, then `asm`) | 2,712,014 | 193.7 ms |

@@ -59,7 +59,7 @@ The commands Ken's shell has as programs are programs here too, in `Applets/Comm
 
 | Program | Action |
 |---------|--------|
-| `ls [-l] [path]` | List a folder: a folder's name has `/` after it. `-l`: also the length, and `x` for a program or `v` for a VM program. Not sorted, no dates (the board has no clock) |
+| `ls [-l] [path]` | List a folder, sorted by name byte by byte (capitals before small letters); a folder's name has `/` after it. The names run down columns, as many as fit 79 characters, each as wide as the longest name plus two spaces. `-l`: one a line, with the length, and `x` for a program or `v` for a VM program. No dates (the board has no clock). If the heap cannot hold the folder, one a line, unsorted |
 | `pwd` | Print the current folder's path |
 | `mkdir path...` | Make each folder (the folder it goes in must exist) |
 | `rmdir path...` | Remove each folder: it must be empty and not the current folder |

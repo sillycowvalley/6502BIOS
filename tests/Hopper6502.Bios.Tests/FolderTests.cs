@@ -192,7 +192,7 @@ public class FolderTests
         var m = WithSysTest();
         Assert.Equal("", Run(m, "cd bin"));
         string dir = Run(m, "ls");
-        Assert.StartsWith("systest\n", dir);
+        Assert.Contains("systest", dir);
         Assert.DoesNotContain("bin/", dir);
     }
 
