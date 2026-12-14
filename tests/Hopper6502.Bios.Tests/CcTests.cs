@@ -162,6 +162,37 @@ public class CcTests
             "lbig -5 -16935\n", text);
     }
 
+    /// <summary>
+    /// tests/TestData/C/loops.c: loops cc keeps a pointer for (up and down, steps of 1, of a
+    /// constant and of a variable, <, <=, >, >= and !=, a while, the variable read in the loop and
+    /// after it, continue, break, return, one in another, loops that never run, an end past 0xFFFF)
+    /// and loops it must not (a char index, a bound a called function changes).
+    /// </summary>
+    [Fact]
+    public void Loops()
+    {
+        var m = Card(TestPaths.Repo(Path.Combine("tests", "TestData", "C", "loops.c")));
+        Build(m, "loops");
+        string text = Run(m, "/c/loops");
+        log.WriteLine(text);
+        Assert.Equal(
+            "le 10 10\n" +
+            "step 21 69\n" +
+            "down -1 abcdefghij\n" +
+            "odd 1 abcXeXgXiX\n" +
+            "while 22\n" +
+            "ne 13 0\n" +
+            "never 0 8 30\n" +
+            "char ABCDEFGHIJKLMNOPQRSTUVWXYZ 9 10\n" +
+            "find 16 -1\n" +
+            "nest 1 3 10 7 0123\n" +
+            "call 2 1\n" +
+            "var 31 12\n" +
+            "wcont 8 10 4\n" +
+            "noinit 64 103\n" +
+            "top 4 300\n", text);
+    }
+
     [Fact]
     public void Floats()
     {

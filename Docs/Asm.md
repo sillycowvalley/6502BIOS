@@ -94,7 +94,7 @@ more than 10%.
 
 | Source | Cycles | Time |
 |---|---:|---:|
-| `sieve.asm` (5.0 KB, from `sieve.c`) | 4,776,369 | 0.34 s |
+| `sieve.asm` (5.6 KB, from `sieve.c`) | 5,026,373 | 0.36 s |
 | `snake.asm` (38.3 KB, from `snake.c`) | 28,803,771 | 2.06 s |
 
 `Benchmarks/Sieve.asm` (with the System units it uses) takes 0.95 s.
