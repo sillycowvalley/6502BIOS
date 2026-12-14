@@ -1,7 +1,8 @@
 program Touch
 {
-    // touch path...: makes each file that is not there, empty, as Ken's touch. One that is there
-    // (a file or a folder) is left as it is: the board has no clock, so there is no time to set.
+    // touch path...: makes each file that is not there, empty, as Ken's touch. A file that is there
+    // is left as it is: the board has no clock, so there is no time to set. A folder is refused
+    // ("is a directory").
     // A path that cannot be made is reported ("path: message") and touch goes on with the next.
 
     #define CPU_65C02
@@ -29,6 +30,17 @@ program Touch
             STA argL
             LDA ZP.STRH
             STA argH
+            LDA # File.FileType.Folder
+            File.Exists();
+            if (C)                      // a folder cannot be touched
+            {
+                setArg();
+                LDA #0x1A               // ErrorID.IsADirectory
+                Report.Error();
+                INC index
+                continue;
+            }
+            setArg();
             LDA # File.FileType.Any
             File.Exists();
             if (NC)
