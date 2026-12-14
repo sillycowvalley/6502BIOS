@@ -364,6 +364,13 @@ the Console's heading says which). Enter sends CR,
 the arrows, Home, End, Insert, Delete, Page Up, Page Down and F1 to F12 send the VT100 sequences
 the EDIT applet reads, and Ctrl+letter sends the control character (Ctrl+C breaks).
 
+What the board sends is drawn as on a VT100: cursor movement (`ESC[H`, `ESC[row;colH`,
+`ESC[nA/B/C/D`, `ESC[nG`, `ESC[nd`), erasing (`ESC[J`, `ESC[K`), inserting and deleting lines
+(`ESC[nL`, `ESC[nM`; the whole screen scrolls) and characters (`ESC[n@`, `ESC[nP`), colours,
+bold, underline and inverse (`ESC[...m`; `38;5;n` and `48;5;n` with n of 0 to 15 set the
+foreground and background, other 256-colour and true-colour forms are ignored), save and
+restore cursor, show and hide cursor, and the cursor position report (`ESC[6n`).
+
 While the Console has the keyboard and the board is running, the only keys the IDE keeps are
 Shift+F5 (stop), Ctrl+Shift+F5 (restart) and Ctrl+Alt+Break (Break All).
 
