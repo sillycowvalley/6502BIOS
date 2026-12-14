@@ -115,7 +115,7 @@ more than 10%.
 | `sieve.asm` (5.0 KB, from `sieve.c`) | 4,726,302 | 0.34 s |
 | `snake.asm` (38.3 KB, from `snake.c`) | 28,625,085 | 2.04 s |
 
-`Benchmarks/Sieve.asm` (with the System units it uses) takes 0.87 s.
+`Benchmarks/Sieve.asm` (with the System units it uses) takes 0.85 s.
 
 Where the time goes, for `snake.asm`: reading the files (the BIOS's `FileNextStream`, 256 bytes
 a call) is about 12%, turning lines into tokens about 25%, and sizing and writing the methods
