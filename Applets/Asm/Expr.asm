@@ -831,6 +831,52 @@ unit Expr
         Asm.FailAY();
     }
 
+    // Pushes the cursor (AZ.tok, unit, line, file) under the caller's return address.
+    // RestoreCursor takes it back; it must not be a tail call (an instruction must follow it).
+    SaveCursor() noopt
+    {
+        PLX
+        PLY
+        LDA AZ.tokL
+        PHA
+        LDA AZ.tokH
+        PHA
+        LDA AZ.unitL
+        PHA
+        LDA AZ.unitH
+        PHA
+        LDA AZ.lineL
+        PHA
+        LDA AZ.lineH
+        PHA
+        LDA AZ.file
+        PHA
+        PHY
+        PHX
+    }
+
+    RestoreCursor() noopt
+    {
+        PLX
+        PLY
+        PLA
+        STA AZ.file
+        PLA
+        STA AZ.lineH
+        PLA
+        STA AZ.lineL
+        PLA
+        STA AZ.unitH
+        PLA
+        STA AZ.unitL
+        PLA
+        STA AZ.tokH
+        PLA
+        STA AZ.tokL
+        PHY
+        PHX
+    }
+
     // AZ.decl = a declaration: the cursor goes to its tokens, in its unit, file and line.
     Enter()
     {
@@ -861,20 +907,7 @@ unit Expr
     // the value stack. Out: AZ.val, A = 1 if it used an address (AZ.vflags gets that too).
     evaluateAt()
     {
-        LDA AZ.tokL
-        PHA
-        LDA AZ.tokH
-        PHA
-        LDA AZ.unitL
-        PHA
-        LDA AZ.unitH
-        PHA
-        LDA AZ.lineL
-        PHA
-        LDA AZ.lineH
-        PHA
-        LDA AZ.file
-        PHA
+        SaveCursor();
         LDA AZ.vflags
         PHA
         LDA AZ.declL
@@ -897,20 +930,7 @@ unit Expr
         STA AZ.t0
         ORA AZ.t1
         STA AZ.vflags
-        PLA
-        STA AZ.file
-        PLA
-        STA AZ.lineH
-        PLA
-        STA AZ.lineL
-        PLA
-        STA AZ.unitH
-        PLA
-        STA AZ.unitL
-        PLA
-        STA AZ.tokH
-        PLA
-        STA AZ.tokL
+        RestoreCursor();
         LDA AZ.t0
     }
 
@@ -951,19 +971,10 @@ unit Expr
         if (Z)
         {
             // this unit's own, then any unit's (not members, not units)
-            firstDecl();
-            loop
-            {
-                LDA AZ.declH
-                if (Z) { break; }
-                plainKind();
-                if (C)
-                {
-                    sameUnit();
-                    if (Z) { SEC return; }
-                }
-                nextDecl();
-            }
+            unitToR();
+            LDA #0
+            inR();
+            if (C) { return; }
             firstDecl();
             loop
             {
@@ -984,49 +995,24 @@ unit Expr
             {
                 LDA #1
                 Store.IdPart();
-                firstDecl();
-                loop
-                {
-                    LDA AZ.declH
-                    if (Z) { break; }
-                    plainKind();
-                    if (C)
-                    {
-                        unitIsR();
-                        if (Z) { SEC return; }
-                    }
-                    nextDecl();
-                }
+                LDA #0
+                inR();
+                if (C) { return; }
             }
             // Enum.Member: this unit's enum first
             LDA #0
-            Store.IdPart();
-            LDA AZ.nameL
-            STA AZ.sL
-            LDA AZ.nameH
-            STA AZ.sH
+            enumMember();
+            unitToR();
             LDA #1
-            Store.IdPart();
-            firstDecl();
-            loop
-            {
-                LDA AZ.declH
-                if (Z) { break; }
-                memberOfS();
-                if (Z)
-                {
-                    sameUnit();
-                    if (Z) { SEC return; }
-                }
-                nextDecl();
-            }
+            inR();
+            if (C) { return; }
             firstDecl();
             loop
             {
                 LDA AZ.declH
                 if (Z) { CLC return; }
                 memberOfS();
-                if (Z) { SEC return; }
+                if (C) { return; }
                 nextDecl();
             }
         }
@@ -1037,28 +1023,56 @@ unit Expr
             LDA AZ.rH
             if (Z) { CLC return; }
             LDA #1
-            Store.IdPart();
-            LDA AZ.nameL
-            STA AZ.sL
-            LDA AZ.nameH
-            STA AZ.sH
-            LDA #2
-            Store.IdPart();
-            firstDecl();
-            loop
-            {
-                LDA AZ.declH
-                if (Z) { CLC return; }
-                memberOfS();
-                if (Z)
-                {
-                    unitIsR();
-                    if (Z) { SEC return; }
-                }
-                nextDecl();
-            }
+            enumMember();
+            LDA #1
+            inR();
+            return;
         }
         CLC
+    }
+
+    // A = the enum's part: AZ.s = its name entry, AZ.name = the member's (the part after it).
+    enumMember()
+    {
+        PHA
+        Store.IdPart();
+        LDA AZ.nameL
+        STA AZ.sL
+        LDA AZ.nameH
+        STA AZ.sH
+        PLA
+        INC A
+        Store.IdPart();
+    }
+
+    // AZ.r = the current unit
+    unitToR()
+    {
+        LDA AZ.unitL
+        STA AZ.rL
+        LDA AZ.unitH
+        STA AZ.rH
+    }
+
+    // A = 0: AZ.name's first constant, method, string or array in unit AZ.r; A = 1: its first
+    // member of enum AZ.s there. Out: C set and AZ.decl, or C clear.
+    inR()
+    {
+        STA AZ.kind
+        firstDecl();
+        loop
+        {
+            LDA AZ.declH
+            if (Z) { CLC return; }
+            LDA AZ.kind
+            if (Z) { plainKind(); } else { memberOfS(); }
+            if (C)
+            {
+                unitIsR();
+                if (Z) { SEC return; }
+            }
+            nextDecl();
+        }
     }
 
     // AZ.decl = AZ.name's first declaration
@@ -1095,18 +1109,6 @@ unit Expr
         CLC
     }
 
-    // Out: Z set if AZ.decl belongs to the current unit.
-    sameUnit()
-    {
-        LDY # Names.dUnit
-        LDA [AZ.decl], Y
-        CMP AZ.unitL
-        if (NZ) { return; }
-        INY
-        LDA [AZ.decl], Y
-        CMP AZ.unitH
-    }
-
     // Out: Z set if AZ.decl belongs to the unit AZ.r.
     unitIsR()
     {
@@ -1119,20 +1121,22 @@ unit Expr
         CMP AZ.rH
     }
 
-    // Out: Z set if AZ.decl is a member of an enum named by the name entry AZ.s.
+    // Out: C set if AZ.decl is a member of an enum named by the name entry AZ.s.
     memberOfS()
     {
         LDY # Names.dKind
         LDA [AZ.decl], Y
         CMP # Names.Kind.Member
-        if (NZ) { return; }
+        if (NZ) { CLC return; }
         LDY # Names.dName
         LDA [AZ.decl], Y
         CMP AZ.sL
-        if (NZ) { return; }
+        if (NZ) { CLC return; }
         INY
         LDA [AZ.decl], Y
         CMP AZ.sH
+        if (NZ) { CLC return; }
+        SEC
     }
 
     // The current Id's first part names a unit: Out: AZ.r = its declaration (0 if it is not one).
