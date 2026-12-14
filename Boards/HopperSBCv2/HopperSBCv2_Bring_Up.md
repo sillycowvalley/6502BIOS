@@ -775,6 +775,25 @@ puts Blink10Hz in for the run only:
    then flips every 50 ms.
 5. Close without saving, so U4 keeps `BootTest.hex`.
 
+## Demo in TTLSim: BlinkSlowClock, X1 at 10 Hz
+
+For watching the board run cycle by cycle, X1 goes down to **10 Hz** and BlinkSlowClock
+(`BringUp\BlinkSlowClock.asm`) goes in U4: it does nothing but flip D2 (PA0), one INC on port A
+after another. That is 29 cycles a flip with J1 fitted (the ROM and VIA wait states included), so
+at 10 Hz D2 is on **2.9 s** and off 2.9 s. `BlinkSlowClock.hex` is all 8K, addressed from 0.
+
+TTLSim, headless on the capture with X1 at 10 Hz, measures a flip every **2.900 s**, with no
+electrical faults. D2 first lights at 7.4 s: the DS1813 holds reset for 150 ms, then the CPU's
+reset sequence and the start-up code take about 70 cycles. At 10 Hz TTLSim has far less to do
+than at 14 MHz: it keeps up with real time easily.
+
+1. In TTLSim, **File** -> **Open** -> `Boards\HopperSBCv2\HopperSBCv2.ttlproj`.
+2. Click **U4**. **File** -> **Import HEX into U4...** -> `Boards\HopperSBCv2\BringUp\BlinkSlowClock.hex`.
+3. Click **X1** (the can). In the property grid, **Frequency**: type `10` and press Enter.
+4. Press **F5** (Run). Watch **D2**: on at about 7 s, then flipping every 2.9 s. PHI2, the address
+   bus and the data bus change slowly enough to follow.
+5. Close without saving, so the capture keeps `BootTest.hex` and 14 MHz.
+
 ## If D2 does not blink
 
 Stage 4 dark, or D2 on for good. Supply on, the stage 4 chips fitted, Blink in the ZIF. Work down;
