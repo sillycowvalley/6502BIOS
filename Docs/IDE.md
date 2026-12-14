@@ -256,10 +256,11 @@ none is now (`float.asm` and `screenbuffer.asm`, the largest, are about 31 KB). 
 `/bin` (Install /bin first). Files already there are replaced. A new sample in those folders goes
 with the next Install /usr.
 
-Blink, the sieve, Fibo and Mandelbrot are there in the three languages, doing the same work:
-`blink.c`, `sieve.c` and `mandel.c` in `/usr/src/c` (`cc sieve`), `blink.asm`, `sieve.asm`,
-`fibo.asm` and `mandelbrot.asm` in `/usr/src/asm` (`asm sieve.asm sieve`), `blink.vma`,
-`sieve.vma`, `fibo.vma` and `mandel.vma` in `/usr/src/vasm` (`vasm sieve`); then type the name
+Blink, the sieve, Fibo, Mandelbrot and Interface Age (`crunch`) are there in the three languages,
+doing the same work: `blink.c`, `sieve.c`, `mandel.c` and `crunch.c` in `/usr/src/c` (`cc sieve`),
+`blink.asm`, `sieve.asm`, `fibo.asm`, `mandelbrot.asm` and `crunch.asm` in `/usr/src/asm`
+(`asm sieve.asm sieve`), `blink.vma`, `sieve.vma`, `fibo.vma`, `mandel.vma` and `crunch.vma` in
+`/usr/src/vasm` (`vasm sieve`); then type the name
 in that folder. Their times are in `Benchmarks\README.md`.
 
 ### Using the applets
