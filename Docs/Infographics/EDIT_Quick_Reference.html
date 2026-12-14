@@ -213,7 +213,7 @@ td.k { width: 1%; }
           <tr><td class="k"><span class="kbd">Ctrl+K W</span></td><td>write the block to a file: <span class="msg">Export as:</span></td></tr>
           <tr><td class="k"><span class="kbd">Ctrl+K R</span></td><td>read a file in at the cursor: <span class="msg">Open file:</span></td></tr>
         </table>
-        <div class="note" style="margin-top:4px"><span class="kbd">Ctrl+K K</span> with no begin: <span class="msg">No block begin! Use ^K B first.</span> · C, V, Y, W with no block: nothing.</div>
+        <div class="note" style="margin-top:4px">With no block marked, C, V, Y and W do nothing.</div>
       </section>
 
       <section class="panel">
@@ -233,8 +233,7 @@ td.k { width: 1%; }
           <tr><td class="k"><span class="kbd">Ctrl+L</span></td><td>find the same text again (asks if there was no find yet)</td></tr>
         </table>
         <ul class="rules" style="margin-top:4px">
-          <li>Searches forward from the character after the cursor to the end; no wrap.</li>
-          <li>Exact match: upper and lower case differ.</li>
+          <li>Forward from the character after the cursor; no wrap; case counts.</li>
           <li>Found: the cursor goes to the match's first character, <span class="msg">Found</span>.</li>
           <li>Else <span class="msg">Not found.</span> · <span class="kbd">Esc</span> or an empty text cancels.</li>
         </ul>
