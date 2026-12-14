@@ -99,8 +99,8 @@ and the line after a branch is never changed (`BVC +2` skips it).
 Together they move values without the round trip through `ZP.TOP`: pushing `x` was
 `LDA x`, `STA ZP.TOP0`, `LDA x+1`, `STA ZP.TOP1`, `LDA ZP.TOP1`, `PHA`, `LDA ZP.TOP0`, `PHA`
 and is now `LDA x+1`, `PHA`, `LDA x`, `PHA` when the next value overwrites `ZP.TOP`. Programs are
-4 to 9% smaller (`mandel.c` 1,199 to 1,089 bytes, `snake.c` 5,456 to 5,073) and `mandel.c` is
-3% faster. Tests: `CcTests.PeepholeRules` runs AsmOut alone on each rule and on the cases it
+up to 9% smaller (`features.c` 3%, `snake.c` 7%: 5,456 to 5,073 bytes, `mandel.c` 9%: 1,199 to
+1,089; `sieve.c` and `hello.c` do not change) and `mandel.c` is 3% faster. Tests: `CcTests.PeepholeRules` runs AsmOut alone on each rule and on the cases it
 must leave (`tests/TestData/C/PeepTest.asm`).
 
 ## Pointer loops
