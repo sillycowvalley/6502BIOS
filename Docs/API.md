@@ -355,7 +355,7 @@ calls (Long.Mul alone does not bring Div), and a call is a `JSR`, not a trip thr
   65536, else shifts and adds a byte of the narrower magnitude at a time and stops when its bits
   run out; Div and Mod by a divisor below 256 divide a byte at a time, and wider divisions skip
   the dividend's leading zero bytes and as many bytes as the divisor has. The source is kept
-  short (about 400 lines of code), because `asm` on the board reads all of it for any program
+  short (about 410 lines of code), because `asm` on the board reads all of it for any program
   that uses the unit.
 - The IDs in brackets answer `InvalidSystemCall` (the v3 BIOS still has them). In a VM program,
   `SYSCALL` with any of them runs this code inside `vm`
