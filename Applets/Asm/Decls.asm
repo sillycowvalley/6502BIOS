@@ -135,7 +135,7 @@ unit Decls
     {
         Store.Kind();
         CMP # Store.Tk.Id
-        if (NZ) { Asm.Syntax(); }
+        if (NC) { Asm.Syntax(); }
         Store.IdFirst();
     }
 
@@ -143,7 +143,7 @@ unit Decls
     {
         Store.Kind();
         CMP # Store.Tk.Id
-        if (NZ) { badMember(); }
+        if (NC) { badMember(); }
         LDA # Names.Kw.Const
         Store.IsKw();
         if (Z) { Store.Advance(); constant(); return; }

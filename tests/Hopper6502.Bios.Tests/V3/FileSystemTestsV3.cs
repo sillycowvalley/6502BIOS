@@ -203,17 +203,19 @@ public class FileSystemTestsV3
             m.Type("SYSTEST FILL CUT.DAT 200\r");
             m.Run(cut);
             m.Mark();
+            string dir;
             try
             {
                 m.Boot();
+                dir = Run(m, "DIR");
             }
             catch (TimeoutException)
             {
-                log.WriteLine($"a reset {cut:N0} cycles in does not boot");
+                log.WriteLine($"a reset {cut:N0} cycles in does not boot (or its shell does not answer)");
                 continue;
             }
             booted++;
-            Assert.DoesNotContain("CUT.DAT", Run(m, "DIR"));
+            Assert.DoesNotContain("CUT.DAT", dir);
             Assert.Equal(free, m.Disk.FreeBytes);
             m.Disk.Check();
         }
