@@ -186,7 +186,8 @@ run now; the sieve, fibo and mandelbrot need arrays or strings.
 `tests/Hopper6502.Bios.Tests/IntTests.cs` drives `int` on the emulated board through its
 console. Its sessions follow Ken's `int_` sessions (TTLSim, `Ida/Samples`), written as Ken
 writes them: the console as it should read, every line after a `>` being typed. Stage 1 has
-`int_i0a` and `int_i0b`, plus the syntax check, Ctrl+C, file names and the size (at most 8K).
+`int_i0a` and `int_i0b`, plus the syntax check, Ctrl+C, file names and the size (at most 12K;
+6,175 bytes after stage 3).
 Stage 2 has `int_i1`, `int_i1err` (its first board without the `FOR`), `int_i2b`, and the parts
 of `int_fn` and `int_i6c` that need nothing later, plus PRINT and LIST ranges. Stage 3 has
 `int_i2b2`, `int_i2b3`, `int_i2c`, `int_i3a`, `int_i3b`, `int_tok`, `int_o25`, `int_goto_err`,

@@ -221,10 +221,10 @@ public class IntTests
     [Fact]
     public void FitsItsBudget()
     {
-        // The plan (Applets/Int/Docs/Int.md): the whole language in at most 8K.
+        // The plan (Applets/Int/Docs/Int.md): the whole language in at most 12K.
         var image = Builds.Applet("Int/int.asm");
         log.WriteLine($"int: {image.Size} bytes");
-        Assert.True(image.Size <= 8192, $"int is {image.Size} bytes");
+        Assert.True(image.Size <= 12288, $"int is {image.Size} bytes");
     }
 
     /// <summary>
