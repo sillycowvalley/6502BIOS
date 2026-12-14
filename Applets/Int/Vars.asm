@@ -169,5 +169,6 @@ unit Vars
         STA Basic.varEndH
         STZ Basic.rndXL
         STZ Basic.rndXH
+        Flow.ClearStacks();
     }
 }

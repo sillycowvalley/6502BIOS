@@ -242,7 +242,8 @@ public class IntTests
         WaitForPrompt(m, start);
         foreach (string line in expected.Split('\n'))
         {
-            string typed = line.StartsWith('>') ? line[1..] : line.StartsWith("\a>", StringComparison.Ordinal) ? line[2..] : null!;
+            string? typed = line.StartsWith('>') ? line[1..] : line.StartsWith("\a>", StringComparison.Ordinal) ? line[2..]
+                : line.StartsWith('#') && line.Contains(" >", StringComparison.Ordinal) && !line.Contains("*** ", StringComparison.Ordinal) ? line[(line.LastIndexOf(" >", StringComparison.Ordinal) + 2)..] : null;
             if (typed == null) continue;
             int before = m.Output.Length;
             m.Type(typed + "\r");
@@ -261,7 +262,7 @@ public class IntTests
         {
             m.Run(50_000);
             string text = m.Output;
-            if (text.Length > from && (text.EndsWith("\n>", StringComparison.Ordinal) || text.EndsWith("\n\a>", StringComparison.Ordinal) || text == ">" || text.EndsWith("int\n>", StringComparison.Ordinal)))
+            if (text.Length > from && text.EndsWith('>'))
             {
                 int length = text.Length;
                 m.Run(200_000);
@@ -446,6 +447,7 @@ public class IntTests
         // is a prefix, so LETB is LET B.
         Transcript(
             ">10 A1=1\n" +
+            ">20 IF A1<=2 THEN 40\n" +
             ">30 PRINT 1MOD2\n" +
             ">40 REM  TWO SPACES\n" +
             ">50 PRINTX=3\n" +
@@ -453,13 +455,13 @@ public class IntTests
             ">70 END\n" +
             ">LIST\n" +
             "   10 A1=1\n" +
+            "   20 IF A1<=2 THEN 40\n" +
             "   30 PRINT 1 MOD 2\n" +
             "   40 REM  TWO SPACES\n" +
             "   50 PRINTX=3\n" +
             "   60 LET B=4\n" +
             "   70 END\n" +
             ">RUN\n" +
-            "1\n" +
             ">PRINT A1;PRINTX;B\n" +
             "134\n" +
             ">PRINT ORANGE\n" +
@@ -497,5 +499,375 @@ public class IntTests
             ">CLR\n" +
             ">PRINT A\n" +
             "0\n");
+    }
+
+    [Fact]
+    public void IfAndGoto()
+    {
+        // int_i2b2: IF ... THEN line, IF ... THEN statement, GOTO; a missing line is BAD BRANCH and the variables stay.
+        Transcript(
+            ">10 I = 1\n" +
+            ">20 PRINT I\n" +
+            ">30 I = I+1\n" +
+            ">40 IF I<=3 THEN 20\n" +
+            ">50 IF I=4 THEN PRINT 99\n" +
+            ">60 GOTO 999\n" +
+            ">LIST\n" +
+            "   10 I=1\n" +
+            "   20 PRINT I\n" +
+            "   30 I=I+1\n" +
+            "   40 IF I<=3 THEN 20\n" +
+            "   50 IF I=4 THEN PRINT 99\n" +
+            "   60 GOTO 999\n" +
+            ">RUN\n" +
+            "1\n" +
+            "2\n" +
+            "3\n" +
+            "99\n" +
+            "*** BAD BRANCH ERR\n" +
+            "\a>PRINT I\n" +
+            "4\n");
+    }
+
+    [Fact]
+    public void TraceAndImmediateGoto()
+    {
+        // int_i2b3: TRACE shows "#line " where the run comes to a line; GOTO at the prompt runs from there.
+        Transcript(
+            ">10 I = 1\n" +
+            ">20 I = I+1\n" +
+            ">30 IF I<=3 THEN 20\n" +
+            ">40 PRINT I\n" +
+            ">50 END\n" +
+            ">TRACE\n" +
+            ">RUN\n" +
+            "#10 #20 #30 #20 #30 #20 #30 #40 4\n" +
+            "#50 >NOTRACE\n" +
+            ">RUN\n" +
+            "4\n" +
+            ">GOTO 40\n" +
+            "4\n");
+    }
+
+    [Fact]
+    public void ForNext()
+    {
+        // int_i3a: FOR, TO, STEP, NEXT; a FOR entered again and again is 16 FORS; a NEXT with no FOR is BAD NEXT.
+        Transcript(
+            ">10 FOR I = 1 TO 3\n" +
+            ">20 FOR J = 1 TO 2\n" +
+            ">30 PRINT I*10+J\n" +
+            ">40 NEXT J\n" +
+            ">50 NEXT I\n" +
+            ">60 END\n" +
+            ">RUN\n" +
+            "11\n" +
+            "12\n" +
+            "21\n" +
+            "22\n" +
+            "31\n" +
+            "32\n" +
+            ">NEW\n" +
+            ">10 FOR K = 5 TO 1 STEP -2\n" +
+            ">20 PRINT K\n" +
+            ">30 NEXT K\n" +
+            ">40 END\n" +
+            ">RUN\n" +
+            "5\n" +
+            "3\n" +
+            "1\n" +
+            ">NEW\n" +
+            ">10 FOR I = 1 TO 1\n" +
+            ">20 GOTO 10\n" +
+            ">RUN\n" +
+            "*** 16 FORS ERR\n" +
+            "\a>NEW\n" +
+            ">10 NEXT Z\n" +
+            ">20 END\n" +
+            ">RUN\n" +
+            "*** BAD NEXT ERR\n\a");
+    }
+
+    [Fact]
+    public void GosubReturnPop()
+    {
+        // int_i3b: GOSUB, RETURN, POP; RETURN with no GOSUB is BAD RETURN; 16 GOSUBS deep is an error.
+        Transcript(
+            ">10 GOSUB 100\n" +
+            ">20 GOSUB 100\n" +
+            ">30 GOTO 200\n" +
+            ">100 PRINT 7\n" +
+            ">110 RETURN\n" +
+            ">200 END\n" +
+            ">RUN\n" +
+            "7\n" +
+            "7\n" +
+            ">NEW\n" +
+            ">10 GOSUB 100\n" +
+            ">20 PRINT 8\n" +
+            ">30 END\n" +
+            ">100 POP\n" +
+            ">110 GOTO 20\n" +
+            ">RUN\n" +
+            "8\n" +
+            ">NEW\n" +
+            ">10 RETURN\n" +
+            ">20 END\n" +
+            ">RUN\n" +
+            "*** BAD RETURN ERR\n" +
+            "\a>NEW\n" +
+            ">10 GOSUB 10\n" +
+            ">RUN\n" +
+            "*** 16 GOSUBS ERR\n\a");
+    }
+
+    [Fact]
+    public void StatementsTypedAtThePrompt()
+    {
+        // From int_imm: IF, FOR, NEXT, GOSUB, RETURN, POP and END typed with no line number run as a line of the program does; a FOR typed earlier is forgotten by the next line.
+        Transcript(
+            ">10 PRINT \"IN\"\n" +
+            ">20 RETURN\n" +
+            ">30 PRINT \"THIRTY\": END\n" +
+            ">40 X = 7: END\n" +
+            ">FOR I = 1 TO 3: PRINT I;: NEXT I: PRINT\n" +
+            "123\n" +
+            ">GOSUB 10: PRINT \"BACK\"\n" +
+            "IN\n" +
+            "BACK\n" +
+            ">IF 1 THEN PRINT \"YES\"\n" +
+            "YES\n" +
+            ">IF 0 THEN PRINT \"NO\": PRINT \"AFTER\"\n" +
+            "AFTER\n" +
+            ">IF 1 THEN 30\n" +
+            "THIRTY\n" +
+            ">PRINT 1: END: PRINT 2\n" +
+            "1\n" +
+            ">RETURN\n" +
+            "*** BAD RETURN ERR\n" +
+            "\a>POP\n" +
+            "*** BAD RETURN ERR\n" +
+            "\a>NEXT J\n" +
+            "*** BAD NEXT ERR\n" +
+            "\a>FOR K = 1 TO 2\n" +
+            ">NEXT K\n" +
+            "*** BAD NEXT ERR\n" +
+            "\a>TRACE\n" +
+            ">FOR I = 1 TO 2: NEXT I: GOSUB 10: PRINT I\n" +
+            "#10 IN\n" +
+            "#20 3\n" +
+            ">NOTRACE\n");
+    }
+
+    [Fact]
+    public void ColonsBetweenStatements()
+    {
+        // int_o25: ":" between statements, a failed IF skipping only the statement after THEN, TRACE never after a colon, SAVE and LOAD keeping the colons.
+        Transcript(
+            ">10 A = 1: B = 2: PRINT A + B\n" +
+            ">20 IF 0 THEN PRINT \"NO\": PRINT \"YES\"\n" +
+            ">30 IF 1 THEN PRINT \"T\": PRINT \"U\"\n" +
+            ">40 FOR I = 1 TO 3: PRINT I;: NEXT I: PRINT\n" +
+            ">50 FOR J = 1 TO 3: GOSUB 100: NEXT J: PRINT \"BACK\"\n" +
+            ">60 PRINT \"A:B\": REM X:Y\n" +
+            ">70 C = 58: PRINT C::\n" +
+            ">80 IF C = 58 THEN 90: PRINT \"SKIPPED\"\n" +
+            ">90 GOTO 95: PRINT \"NOT\"\n" +
+            ">95 END\n" +
+            ">100 PRINT \"SUB\";: RETURN\n" +
+            ">LIST\n" +
+            "   10 A=1:B=2:PRINT A+B\n" +
+            "   20 IF 0 THEN PRINT \"NO\":PRINT \"YES\"\n" +
+            "   30 IF 1 THEN PRINT \"T\":PRINT \"U\"\n" +
+            "   40 FOR I=1 TO 3:PRINT I;:NEXT I:PRINT\n" +
+            "   50 FOR J=1 TO 3:GOSUB 100:NEXT J:PRINT \"BACK\"\n" +
+            "   60 PRINT \"A:B\":REM X:Y\n" +
+            "   70 C=58:PRINT C::\n" +
+            "   80 IF C=58 THEN 90:PRINT \"SKIPPED\"\n" +
+            "   90 GOTO 95:PRINT \"NOT\"\n" +
+            "   95 END\n" +
+            "  100 PRINT \"SUB\";:RETURN\n" +
+            ">RUN\n" +
+            "3\n" +
+            "YES\n" +
+            "T\n" +
+            "U\n" +
+            "123\n" +
+            "SUBSUBSUBBACK\n" +
+            "A:B\n" +
+            "58\n" +
+            ">TRACE\n" +
+            ">RUN\n" +
+            "#10 3\n" +
+            "#20 YES\n" +
+            "#30 T\n" +
+            "U\n" +
+            "#40 1#40 2#40 3\n" +
+            "#50 #100 SUB#50 #50 #100 SUB#50 #50 #100 SUB#50 BACK\n" +
+            "#60 A:B\n" +
+            "#70 58\n" +
+            "#80 #90 #95 >NOTRACE\n" +
+            ">10 PRINT \"ONE\"\n" +
+            ">100 PRINT \"Z\";: RETURN: REM END\n" +
+            ">LIST\n" +
+            "   10 PRINT \"ONE\"\n" +
+            "   20 IF 0 THEN PRINT \"NO\":PRINT \"YES\"\n" +
+            "   30 IF 1 THEN PRINT \"T\":PRINT \"U\"\n" +
+            "   40 FOR I=1 TO 3:PRINT I;:NEXT I:PRINT\n" +
+            "   50 FOR J=1 TO 3:GOSUB 100:NEXT J:PRINT \"BACK\"\n" +
+            "   60 PRINT \"A:B\":REM X:Y\n" +
+            "   70 C=58:PRINT C::\n" +
+            "   80 IF C=58 THEN 90:PRINT \"SKIPPED\"\n" +
+            "   90 GOTO 95:PRINT \"NOT\"\n" +
+            "   95 END\n" +
+            "  100 PRINT \"Z\";:RETURN:REM END\n" +
+            ">PRINT 1: PRINT 2\n" +
+            "1\n" +
+            "2\n" +
+            ">X = 5: PRINT X * 2\n" +
+            "10\n" +
+            ">PRINT 1 / 0: PRINT 3\n" +
+            "*** >32767 ERR\n" +
+            "\a>SAVE O25\n" +
+            ">NEW\n" +
+            ">LOAD O25\n" +
+            ">LIST\n" +
+            "   10 PRINT \"ONE\"\n" +
+            "   20 IF 0 THEN PRINT \"NO\":PRINT \"YES\"\n" +
+            "   30 IF 1 THEN PRINT \"T\":PRINT \"U\"\n" +
+            "   40 FOR I=1 TO 3:PRINT I;:NEXT I:PRINT\n" +
+            "   50 FOR J=1 TO 3:GOSUB 100:NEXT J:PRINT \"BACK\"\n" +
+            "   60 PRINT \"A:B\":REM X:Y\n" +
+            "   70 C=58:PRINT C::\n" +
+            "   80 IF C=58 THEN 90:PRINT \"SKIPPED\"\n" +
+            "   90 GOTO 95:PRINT \"NOT\"\n" +
+            "   95 END\n" +
+            "  100 PRINT \"Z\";:RETURN:REM END\n");
+    }
+
+
+    [Fact]
+    public void CtrlCAndCon()
+    {
+        // int_i2c: Ctrl+C stops a run with STOPPED AT and the line; CON carries on from there.
+        var m = Machine();
+        Session(m,
+            ("int\r", "int\n>"),
+            ("10 PRINT 1\r", "1\n>"),
+            ("20 J = 1\r", "1\n>"),
+            ("30 J = J+1\r", "+1\n>"),
+            ("40 IF J<=3000 THEN 30\r", "30\n>"),
+            ("50 PRINT 2\r", "2\n>"),
+            ("60 END\r", "END\n>"),
+            ("RUN\r", "RUN\n1\n"));
+        m.Run(200_000);
+        string text = Session(m,
+            ("\x03", "\n>"),
+            ("CON\r", "CON\n2\n>"),
+            ("SYSTEM\r", "$ "));
+        Assert.Matches(@"^\nSTOPPED AT (30|40)\n>CON\n2\n>SYSTEM\n/ \$ $", text);
+    }
+
+    [Fact]
+    public void AnErrorIsReportedOnceHoweverTheRunStarted()
+    {
+        // int_goto_err: RUN, GOTO at the prompt and TRACE all report an error the run stops on
+        // once; GOTO and RUN to a missing line are BAD BRANCH. RUN 210 forgets I, so its NEXT
+        // has no loop.
+        Transcript(
+            ">10 PRINT 32767+1\n" +
+            ">RUN\n" +
+            "*** >32767 ERR\n" +
+            "\a>GOTO 10\n" +
+            "*** >32767 ERR\n" +
+            "\a>NEW\n" +
+            ">100 PRINT 1\n" +
+            ">110 PRINT 32767+1\n" +
+            ">120 PRINT 2\n" +
+            ">130 END\n" +
+            ">GOTO 100\n" +
+            "1\n" +
+            "*** >32767 ERR\n" +
+            "\a>GOTO 130\n" +
+            ">GOTO 999\n" +
+            "*** BAD BRANCH ERR\n" +
+            "\a>RUN 999\n" +
+            "*** BAD BRANCH ERR\n" +
+            "\a>NEW\n" +
+            ">200 FOR I = 1 TO 3\n" +
+            ">210 PRINT 32766+I\n" +
+            ">220 NEXT I\n" +
+            ">230 END\n" +
+            ">GOTO 200\n" +
+            "32767\n" +
+            "*** >32767 ERR\n" +
+            "\a>TRACE\n" +
+            ">GOTO 210\n" +
+            "#210 *** >32767 ERR\n" +
+            "\a>NOTRACE\n" +
+            ">RUN 210\n" +
+            "32766\n" +
+            "*** BAD NEXT ERR\n" +
+            "\a");
+    }
+
+    [Fact]
+    public void CtrlCInALineTypedAtThePrompt()
+    {
+        // int_imm_break: a loop typed with no line number stops with STOPPED; a program line
+        // typed after it does not lose it, and CON finishes the loop.
+        var m = Machine();
+        Session(m,
+            ("int\r", "int\n>"),
+            ("PRINT \"GO\": FOR I = 1 TO 3000: J = I: NEXT I: PRINT \"DONE \";I\r", "GO\n"));
+        m.Run(200_000);
+        string text = Session(m,
+            ("\x03", "STOPPED\n>"),
+            ("10 END\r", "END\n>"),
+            ("CON\r", "CON\nDONE 3001\n>"),
+            ("SYSTEM\r", "$ "));
+        Assert.Equal("\nSTOPPED\n>10 END\n>CON\nDONE 3001\n>SYSTEM\n/ $ ", text);
+    }
+
+    [Fact]
+    public void RunFromALine()
+    {
+        // int_i6c: RUN line clears the variables and starts there.
+        Transcript(
+            ">10 PRINT 1\n" +
+            ">20 PRINT 2\n" +
+            ">30 END\n" +
+            ">RUN 20\n" +
+            "2\n" +
+            ">A = 5\n" +
+            ">RUN 30\n" +
+            ">PRINT A\n" +
+            "0\n" +
+            ">RUN\n" +
+            "1\n" +
+            "2\n");
+    }
+
+    [Theory]
+    [InlineData("nrl.int", "..........500500\n", 65_044_381)]
+    [InlineData("crunch.int", null, 529_636_782)]
+    public void BenchmarksThatNeedNoArrays(string file, string? expected, long recorded)
+    {
+        // The regular benchmarks in Integer BASIC (Applets/Int/Samples) that need nothing past
+        // stage 3, run from the shell as "int file": their output, and no more than 10% slower
+        // than the cycles in Benchmarks/README.md.
+        var m = Machine(d => d.Write(file, File.ReadAllBytes(TestPaths.Repo("Applets/Int/Samples/" + file)), false));
+        long start = m.Cycles;
+        string text = m.Command("int " + file, 4_000_000_000);
+        log.WriteLine($"{file}: {m.Cycles - start:N0} cycles, {(m.Cycles - start) / 14e6:F2} s at 14 MHz");
+        log.WriteLine(text);
+        if (expected != null) Assert.Equal(expected, text);
+        else
+        {
+            Assert.StartsWith("STARTING:\n1 2 3 5 7 11 13 ", text);
+            Assert.EndsWith(" 983 991 997 \nFINISHED.\n", text);
+            Assert.Equal(168 + 1, text.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length - 1);
+        }
+        Assert.True(m.Cycles - start <= recorded * 11 / 10, $"{file}: {m.Cycles - start:N0} cycles, recorded {recorded:N0}");
     }
 }

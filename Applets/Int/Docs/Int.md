@@ -5,9 +5,9 @@ the rules of Ken's `/usr/bin/int` in TTLSim (`Ida/Documentation/Ken_Int_Project.
 written fresh in Hopper Assembly from Apple's manual and Ken's notes: nothing of the Apple ROM
 or its disassembly is copied.
 
-It is built in stages. **Stages 1 and 2 are done**: the prompt, the program store, LIST, RUN,
-NEW, SAVE, LOAD, SYSTEM, expressions, variables, assignment, PRINT and CLR. Branches and loops
-come next ([Plan](#plan)).
+It is built in stages. **Stages 1 to 3 are done**: the prompt, the program store, LIST, RUN,
+NEW, SAVE, LOAD, SYSTEM, expressions, variables, assignment, PRINT, CLR, GOTO, IF, FOR, GOSUB,
+CON and TRACE. Strings and arrays come next ([Plan](#plan)).
 
 ## Using it
 
@@ -26,7 +26,10 @@ At the `>` prompt:
   Apple II showed it. File names keep their case (names on the disk are case-sensitive).
 - Backspace or Delete takes back a character; Ctrl+C abandons the line; Ctrl+D on an empty
   line leaves. A line holds up to 127 characters.
-- Ctrl+C stops a running program: `STOPPED AT <line>`.
+- Ctrl+C stops a running program: `STOPPED AT <line>` (`STOPPED` in a line typed at the
+  prompt); `CON` carries on from there.
+- Every statement may be typed at the prompt: `FOR I = 1 TO 3: PRINT I;: NEXT I` runs there. A
+  loop or GOSUB a typed line opened is forgotten when the next line is typed.
 
 ## Statements so far
 
@@ -35,9 +38,19 @@ At the `>` prompt:
 | `REM text` | A remark: the rest of the line, colons too |
 | `[LET] name = expr` | Assignment; `LET` may be left out |
 | `PRINT items` | Numbers and `"strings"`; `;` joins, `,` tabs to the next column of 8; a `;` or `,` at the end keeps the line going |
+| `GOTO expr` | Goes to that line (from the prompt: runs from there, keeping the variables) |
+| `GOSUB expr` | Goes to that line until a `RETURN` (16 deep) |
+| `RETURN` | Back to after the last `GOSUB` |
+| `POP` | Forgets the last `GOSUB` |
+| `IF expr THEN line` | Goes to the line if `expr` is not 0 |
+| `IF expr THEN statement` | Runs the statement if `expr` is not 0; a `:` after it ends the IF, so what follows runs either way |
+| `FOR v = a TO b [STEP s]` | A loop (16 deep); the body runs at least once |
+| `NEXT v` | Adds the step; goes round while `v` has not passed `b`. Loops opened inside v's are forgotten |
 | `END` | Ends the program |
+| `CON` | Carries on after Ctrl+C |
+| `TRACE`, `NOTRACE` | Shows `#line ` wherever the run comes to a line |
 | `LIST [n[,m]]` | Lists the program, line `n`, or lines `n` to `m`: numbers right-aligned in five columns |
-| `RUN` | Forgets the variables and runs the program from its first line |
+| `RUN [line]` | Forgets the variables and runs the program from its first line (or that line) |
 | `CLR` | Forgets the variables |
 | `NEW` | Empties the program |
 | `SAVE name` | Writes the program to a text file, as LIST shows it |
@@ -46,6 +59,7 @@ At the `>` prompt:
 
 Statements may be joined with `:`. `REM`, `END` and `LET` are matched as prefixes (`REMARK` is
 `REM ARK`, `LETB=4` is `LET B=4`); the others must be whole words (`PRINTX=3` sets `PRINTX`).
+LIST puts no blank after a `:`.
 
 ## Numbers and expressions
 
@@ -79,13 +93,18 @@ The priorities are Integer BASIC's, so some answers differ from Microsoft BASIC'
 
 ## Errors
 
-`*** <message> ERR`, a new line and a bell, then the prompt. The message names no line.
+`*** <message> ERR`, a new line and a bell, then the prompt. The message names no line, and
+it follows whatever is on the line already (`#210 *** >32767 ERR` under TRACE).
 
 | Message | When |
 |---|---|
 | `SYNTAX` | A line that is not BASIC |
 | `>32767` | A number outside -32767 to 32767, a division by 0, a line number above 32767 |
 | `NO END` | The program ran off its last line: Integer BASIC wants an `END` |
+| `BAD BRANCH` | GOTO, GOSUB, THEN or RUN to a line that is not there |
+| `BAD RETURN` | RETURN or POP with no GOSUB |
+| `BAD NEXT` | NEXT with no FOR for its variable |
+| `16 GOSUBS`, `16 FORS` | One too many |
 | `MEM FULL` | A line that does not fit |
 | `TOO LONG` | A line of more than 255 bytes once tokenized; more than 12 parentheses; a name over 100 characters; a path too long |
 | `NO FILE` | LOAD of a file that is not there (Ken's message) |
@@ -96,17 +115,19 @@ The priorities are Integer BASIC's, so some answers differ from Microsoft BASIC'
 | Part | File | What it does |
 |---|---|---|
 | Program | `int.asm` | Start, the command line, the prompt loop |
-| State | `Basic.asm` | Zero page `0x60`-`0xB2`, the tokens, the keyword table, the priorities, the evaluator's stacks, the messages |
+| State | `Basic.asm` | Zero page `0x60`-`0xC4`, the tokens, the keyword table, the priorities, the evaluator's stacks, the messages |
 | Console | `Console.asm` | The line reader, output, numbers, errors and the unwinding |
 | Tokenizer | `Tokens.asm` | Typed line to line record, checking the syntax |
 | Store | `Store.asm` | Finding, inserting and deleting lines; LIST |
 | Variables | `Vars.asm` | Finding and making variables |
 | Evaluator | `Eval.asm` | Expressions and the arithmetic |
 | Run loop | `Interp.asm` | RUN and the statements |
+| Flow | `Flow.asm` | GOTO, GOSUB, IF, FOR, NEXT, CON: places in the program and their stacks |
 | Files | `Disk.asm` | SAVE and LOAD |
 
-**Memory.** Two heap blocks: 704 bytes of buffers (the typed line, the tokenized line, SAVE's
-output, a path), then all the rest as the workspace. As on the Apple II, variables grow up from
+**Memory.** Two heap blocks: 1,184 bytes of buffers (the typed line, the tokenized line, SAVE's
+output, a path, the FOR and GOSUB frames, and a copy of a typed line Ctrl+C stopped, for CON),
+then all the rest as the workspace. As on the Apple II, variables grow up from
 LOMEM and the program grows down from HIMEM, its lines in order with no links: entering a line
 is a memory move.
 
@@ -122,6 +143,11 @@ them, as on the Apple II.
 **Expressions** are evaluated as Integer BASIC evaluated them: in one pass, with a stack of
 values and a stack of operators, an arriving operator reducing what is stacked at or above its
 priority. A `(` and the functions are markers that `)` reduces back to. Each stack holds 32.
+
+**Places.** A FOR frame is the variable's address, the limit, the step and the place after the
+FOR; a GOSUB frame the place after the GOSUB. A place is a record, a token in it and whether it
+is the program or the typed line, so RETURN and NEXT come back after a `:` too. GOTO walks the
+lines from the first, as Integer BASIC did.
 
 **Errors unwind.** The prompt runs each line through `Console.Protect`, which keeps the stack
 pointer; an error or a stop resets it and returns there, as Integer BASIC did.
@@ -144,8 +170,8 @@ lines as if they were typed (a line without a number is `*** SYNTAX ERR`).
 The five regular benchmarks ([Benchmarks/README.md](../../../Benchmarks/README.md)) in Integer
 BASIC are in `Applets/Int/Samples`; Install /usr puts them in `/usr/src/int`
 (`int /usr/src/int/sieve.int`). They are Ken's listings from TTLSim (`/usr/src/int` there),
-except the sieve, which does this repository's 10 iterations (Ken's does one). They need the
-whole language, so they run from stage 5 on.
+except the sieve, which does this repository's 10 iterations (Ken's does one). NRL and crunch
+run now; the sieve, fibo and mandelbrot need arrays or strings.
 
 | File | Benchmark |
 |---|---|
@@ -162,7 +188,11 @@ console. Its sessions follow Ken's `int_` sessions (TTLSim, `Ida/Samples`), writ
 writes them: the console as it should read, every line after a `>` being typed. Stage 1 has
 `int_i0a` and `int_i0b`, plus the syntax check, Ctrl+C, file names and the size (at most 8K).
 Stage 2 has `int_i1`, `int_i1err` (its first board without the `FOR`), `int_i2b`, and the parts
-of `int_fn`, `int_tok` and `int_i6c` that need nothing later, plus PRINT and LIST ranges.
+of `int_fn` and `int_i6c` that need nothing later, plus PRINT and LIST ranges. Stage 3 has
+`int_i2b2`, `int_i2b3`, `int_i2c`, `int_i3a`, `int_i3b`, `int_tok`, `int_o25`, `int_goto_err`,
+`int_imm_break`, `int_i6c`, and `int_imm` without its DSP legs. Ken's that are left out:
+`int_o25`'s `PRINT 4: SAVE X` and `int_imm`'s `NEXT I: LIST` (Ken refuses SAVE and LIST after a
+`:`; here they run). The NRL and Interface Age benchmarks run, with a 10% cycle guard.
 
 ## Plan
 
@@ -170,7 +200,7 @@ of `int_fn`, `int_tok` and `int_i6c` that need nothing later, plus PRINT and LIS
 |---|---|---|
 | 1 (done) | The prompt, the store, LIST, RUN, NEW, SAVE, LOAD, SYSTEM | `int_i0a`, `int_i0b` |
 | 2 (done) | Expressions, `PRINT`, `LET`, variables, `CLR`, `ABS`, `SGN`, `RND` | `int_i1`, `int_i1err`, `int_i2b` |
-| 3 | `GOTO`, `IF`, `FOR`/`NEXT`, `GOSUB`/`RETURN`/`POP`, `CON`, `RUN n` | `int_i2b2` to `int_i3b`, `int_tok`, `int_i6c` |
+| 3 (done) | `GOTO`, `IF`, `FOR`/`NEXT`, `GOSUB`/`RETURN`/`POP`, `CON`, `TRACE`, `RUN n` | `int_i2b2` to `int_i3b`, `int_tok`, `int_o25`, `int_goto_err` |
 | 4 | Strings, arrays, `INPUT`, `PEEK`/`POKE`/`CALL`, `PINS`/`PINMODE` | `int_i5`, `int_i6`, `int_input`, `int_pins` |
 | 5 | The BYTE sieve as a benchmark | `int_i7` |
 | 6 | Ken's caches for variables and branch targets, kept only if they save cycles | |

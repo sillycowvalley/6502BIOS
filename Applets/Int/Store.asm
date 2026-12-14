@@ -7,6 +7,8 @@ unit Store
     // Empties the program and forgets the variables.
     New()
     {
+        STZ Basic.contValid
+        Flow.ClearStacks();
         LDA Basic.himemL
         STA Basic.ppL
         LDA Basic.himemH
@@ -80,6 +82,12 @@ unit Store
     // *** MEM FULL ERR (and nothing changed) if it does not fit.
     Enter()
     {
+        LDA Basic.contLpL                   // a changed program: CON cannot carry on in it
+        CMP Basic.contBufL
+        if (NZ) { STZ Basic.contValid }
+        LDA Basic.contLpH
+        CMP Basic.contBufH
+        if (NZ) { STZ Basic.contValid }
         LDA [Basic.tokBuf]
         CMP #4
         if (Z)                              // the number alone

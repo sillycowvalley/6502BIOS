@@ -26,7 +26,8 @@ unit Console
         TXS
     }
 
-    // Reports "*** <message> ERR" and a bell, then Console.Stop.
+    // Reports "*** <message> ERR" and a bell, then Console.Stop. Where the line is: after
+    // TRACE's "#210 " it reads "#210 *** >32767 ERR".
     // Input:  A = message low, Y = message high
     Error()
     {
@@ -36,8 +37,6 @@ unit Console
         AND #(~Basic.Flags.ToFile & 0xFF)       // an error during SAVE goes to the console
         STA Basic.flags
         STZ ZP.LastError
-        LDA Basic.column
-        if (NZ) { NewLine(); }
         LDA #(Basic.msgStars % 256)
         LDY #(Basic.msgStars / 256)
         String();

@@ -1,6 +1,6 @@
 unit Basic
 {
-    friend Console, Tokens, Store, Vars, Eval, Interp, Disk, Int;
+    friend Console, Tokens, Store, Vars, Eval, Interp, Flow, Disk, Int;
     // Integer BASIC's state: its zero page, its tokens and its messages (Applets/Int/Docs/Int.md).
 
     // ---- Zero page (0x60-0x8F) ----------------------------------------------------------------
@@ -123,10 +123,41 @@ unit Basic
     const byte letPtrL      = 0xB1;
     const byte letPtrH      = 0xB2;
 
+    // Stage 3: FOR, GOSUB, CON, TRACE
+    const byte forSp        = 0xB3;     // open FOR loops (frames in forBase)
+    const byte gosubSp      = 0xB4;     // open GOSUBs (frames in gosubBase)
+    const byte traceOn      = 0xB5;     // TRACE
+    const byte contValid    = 0xB6;     // CON has somewhere to go on
+    const uint contLp       = 0xB7;     // where: the record, the token, Flags.Running
+    const byte contLpL      = 0xB7;
+    const byte contLpH      = 0xB8;
+    const byte contTp       = 0xB9;
+    const byte contFlags    = 0xBA;
+    const uint fp           = 0xBB;     // a FOR or GOSUB frame
+    const byte fpL          = 0xBB;
+    const byte fpH          = 0xBC;
+    const uint forBase      = 0xBD;     // 16 FOR frames of 10 bytes (in the buffers)
+    const byte forBaseL     = 0xBD;
+    const byte forBaseH     = 0xBE;
+    const uint gosubBase    = 0xBF;     // 16 GOSUB frames of 4 bytes
+    const byte gosubBaseL   = 0xBF;
+    const byte gosubBaseH   = 0xC0;
+    const uint contBuf      = 0xC1;     // 256: a typed line stopped by Ctrl+C, for CON
+    const byte contBufL     = 0xC1;
+    const byte contBufH     = 0xC2;
+    const uint forLimit     = 0xC3;     // FOR's limit while its step is worked out
+    const byte forLimitL    = 0xC3;
+    const byte forLimitH    = 0xC4;
+
     // ---- Sizes ---------------------------------------------------------------------------------
 
     const byte maxLine      = 127;      // characters in a typed line
-    const uint buffersSize  = 704;      // inBuf 128 + tokBuf 256 + outBuf 256 + nameBuf 64
+    const uint buffersSize  = 1184;     // inBuf 128 + tokBuf 256 + outBuf 256 + nameBuf 64
+                                        // + FOR frames 160 + GOSUB frames 64 + contBuf 256
+    const byte maxFors      = 16;
+    const byte forFrame     = 10;       // [variable][limit][step][record][token][flags]
+    const byte maxGosubs    = 16;
+    const byte gosubFrame   = 4;        // [record][token][flags]
     const byte maxName      = 59;       // characters of a path, leaving room for ".INT"
     const byte maxVarName   = 100;      // characters of a variable's name
     const byte maxDepth     = 12;       // parentheses in an expression
@@ -157,17 +188,27 @@ unit Basic
         Num     = 0x03,
         Quote   = 0x04,
 
-        Rem     = 0x10,     // statements
-        End     = 0x11,
-        List    = 0x12,
-        Run     = 0x13,
-        New     = 0x14,
-        Save    = 0x15,
-        Load    = 0x16,
-        System  = 0x17,
-        Let     = 0x18,
-        Print   = 0x19,
-        Clr     = 0x1A,
+        Rem     = 0x40,     // statements: 0x40 and up
+        End     = 0x41,
+        List    = 0x42,
+        Run     = 0x43,
+        New     = 0x44,
+        Save    = 0x45,
+        Load    = 0x46,
+        System  = 0x47,
+        Let     = 0x48,
+        Print   = 0x49,
+        Clr     = 0x4A,
+        Goto    = 0x4B,
+        Gosub   = 0x4C,
+        Return  = 0x4D,
+        Pop     = 0x4E,
+        If      = 0x4F,
+        For     = 0x50,
+        Next    = 0x51,
+        Con     = 0x52,
+        Trace   = 0x53,
+        NoTrace = 0x54,
 
         Or      = 0x20,     // binary operators, lowest priority first
         And     = 0x21,
@@ -195,6 +236,10 @@ unit Basic
         LetEq   = 0x37,     // an assignment's '='
         Semi    = 0x38,     // PRINT's separators
         Comma   = 0x39,
+        Then    = 0x3A,     // IF ... THEN statement
+        ThenLine = 0x3B,    // IF ... THEN line
+        To      = 0x3C,
+        Step    = 0x3D,
     }
 
     // Each operator's priority (token - Token.Or), from Integer BASIC's table: the higher binds
@@ -219,6 +264,8 @@ unit Basic
         Token.And,    3 + 0x40, 'A', 'N', 'D',
         Token.Mod,    3 + 0x40, 'M', 'O', 'D',
         Token.Or,     2 + 0x40, 'O', 'R',
+        Token.Step,   4 + 0x40, 'S', 'T', 'E', 'P',
+        Token.Then,   4 + 0x40, 'T', 'H', 'E', 'N',
         Token.Rem,    3, 'R', 'E', 'M',
         Token.End,    3, 'E', 'N', 'D',
         Token.Let,    3, 'L', 'E', 'T',
@@ -230,6 +277,18 @@ unit Basic
         Token.System, 6 + 0x80, 'S', 'Y', 'S', 'T', 'E', 'M',
         Token.Print,  5 + 0x80, 'P', 'R', 'I', 'N', 'T',
         Token.Clr,    3 + 0x80, 'C', 'L', 'R',
+        Token.Goto,   4 + 0x80, 'G', 'O', 'T', 'O',
+        Token.Gosub,  5 + 0x80, 'G', 'O', 'S', 'U', 'B',
+        Token.Return, 6 + 0x80, 'R', 'E', 'T', 'U', 'R', 'N',
+        Token.Pop,    3 + 0x80, 'P', 'O', 'P',
+        Token.If,     2 + 0x80, 'I', 'F',
+        Token.For,    3 + 0x80, 'F', 'O', 'R',
+        Token.Next,   4 + 0x80, 'N', 'E', 'X', 'T',
+        Token.Con,    3 + 0x80, 'C', 'O', 'N',
+        Token.Trace,  5 + 0x80, 'T', 'R', 'A', 'C', 'E',
+        Token.NoTrace, 7 + 0x80, 'N', 'O', 'T', 'R', 'A', 'C', 'E',
+        Token.To,     2 + 0x80, 'T', 'O',
+        Token.ThenLine, 4, 'T', 'H', 'E', 'N',
         Token.Not,    3 + 0x80, 'N', 'O', 'T',
         Token.Abs,    4, 'A', 'B', 'S', '(',
         Token.Sgn,    4, 'S', 'G', 'N', '(',
@@ -266,6 +325,11 @@ unit Basic
     const string msgTooLong = "TOO LONG";
     const string msgNoFile  = "NO FILE";
     const string msgDisk    = "DISK";
+    const string msgBadBranch = "BAD BRANCH";
+    const string msgBadReturn = "BAD RETURN";
+    const string msgBadNext = "BAD NEXT";
+    const string msgGosubs  = "16 GOSUBS";
+    const string msgFors    = "16 FORS";
     const string msgStars   = "*** ";
     const string msgErr     = " ERR";
     const string msgStopped = "STOPPED";
