@@ -57,6 +57,29 @@ The sieve took 1850 s in Integer BASIC on the 1 MHz Apple II (BYTE, September 19
 longer. `int` has Ken's two caches, which Integer BASIC did not: where each variable and each
 line is ([Int.md](../Applets/Int/Docs/Int.md#how-it-is-built)). The tests are in `tests/Hopper6502.Bios.Tests/IntTests.cs` (10% guard, as for the others).
 
+## Pascal
+
+All five are also Ken's Pascal listings (TTLSim's `Ida/Documentation/TurboPascal`, and his
+`nrl.pas` with a longint sum), unchanged, for `pas` ([Pas.md](../Applets/Pascal/Docs/Pas.md)):
+`Applets/Pascal/Samples/*.PAS`, which Install /usr puts in `/usr/src/pas`. Each is compiled there
+by `pas`, which chains to `asm` (`pas sieve` makes `sieve`), and measured as above. The listings
+print no time of their own:
+
+| Benchmark | File | Cycles | Seconds at 14 MHz | Against assembly | Against C |
+|---|---|---:|---:|---:|---:|
+| BYTE sieve | `sieve.pas` | 19,199,274 | 1.37 | 1.81 x | 1.54 x |
+| Fibo | `fibo.pas` | 969,100 | 0.07 | 7.6 x | |
+| Mandelbrot | `mandel.pas` | 65,455,335 | 4.68 | 1.12 x | 1.03 x |
+| NRL | `nrl.pas` (a longint sum) | 1,325,942 | 0.09 | 0.91 x | |
+| Interface Age | `crunch.pas` | 57,368,241 | 4.10 | 1.03 x | 1.02 x |
+
+Two more versions of NRL, as Turbo Pascal 3 (which has no longint) would have it: `nrlw.pas`,
+the sum in two integers, 674,778 cycles (0.05 s), and `nrlr.pas`, the sum a real,
+12,397,206 cycles (0.89 s). "Against C" compares with `sieve.c`, `mandel.c` and `crunch.c` above
+and [below](#the-same-work-in-three-languages). The assembly is the IDE's optimised build; `pas`'s programs are
+built by the board's `asm`, which has no optimiser. The tests are
+`tests/Hopper6502.Bios.Tests/PasTests.cs` (10% guard).
+
 ## The same work in three languages
 
 Blink, the sieve, Fibo, Mandelbrot and Interface Age are written in Hopper Assembly (`Blink.asm`,
