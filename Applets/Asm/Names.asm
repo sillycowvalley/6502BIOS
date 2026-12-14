@@ -9,7 +9,8 @@ unit Names
     //   +0 next (2)    the next entry in its hash bucket
     //   +2 decls (2)   its first declaration (0: none)
     //   +4 flags (1)   bit 0: #define'd, bit 1: a file read already, bit 2: Statement,
-    //                  bit 3: IsMnemonic, bits 4-6: BBRn ... SMBn's n
+    //                  bit 3: IsMnemonic, bits 4-6: BBRn ... SMBn's n,
+    //                  bit 7: Reached
     //   +5 len (1)
     //   +6 the characters
     //   then, for a mnemonic, its opcode record (2)
@@ -64,6 +65,8 @@ unit Names
     const byte Statement = 0x04;
     // and one that is a mnemonic (its opcode record follows its characters)
     const byte IsMnemonic = 0x08;
+    // and one reached from Hopper() (Decls.Reach: pass 2 keeps the bodies of methods so named)
+    const byte Reached = 0x80;
 
     const byte dNext  = 0;
     const byte dKind  = 2;
@@ -149,6 +152,12 @@ unit Names
             INX
             INX
         }
+        defineBoard();
+    }
+
+    // #defines the board's symbols.
+    defineBoard()
+    {
         LDA #(boardDefines % 256)
         STA AZ.qL
         LDA #(boardDefines / 256)
@@ -159,8 +168,67 @@ unit Names
             if (Z) { break; }
             internCounted();
             LDY # oFlags
-            LDA #1
+            LDA [AZ.name], Y
+            ORA #1
             STA [AZ.name], Y
+        }
+    }
+
+    // For pass 2: every name loses its declarations, #define and 'read already' (the board's
+    // symbols are #defined again); what Reach found is kept.
+    Restart()
+    {
+        LDA #0
+        EachName();
+        defineBoard();
+    }
+
+    // For each name entry (AZ.r): A = 0 clears its declarations, #define and 'read already'
+    // (Restart); A = 1 looks at a reached one's declarations (Decls.Reach).
+    EachName()
+    {
+        STA AZ.kind
+        LDX #0
+        loop
+        {
+            PHX
+            LDA AZ.bucketLo, X
+            STA AZ.rL
+            LDA AZ.bucketHi, X
+            STA AZ.rH
+            loop
+            {
+                LDA AZ.rH
+                if (Z) { break; }
+                LDA AZ.kind
+                if (Z)
+                {
+                    LDY # oDecls
+                    STA [AZ.r], Y
+                    INY
+                    STA [AZ.r], Y
+                    INY                       // oFlags
+                    LDA [AZ.r], Y
+                    AND #0xFC
+                    STA [AZ.r], Y
+                }
+                else
+                {
+                    LDY # oFlags
+                    LDA [AZ.r], Y
+                    if (MI) { Decls.scanDecls(); }
+                }
+                LDY #1                        // oNext
+                LDA [AZ.r], Y
+                PHA
+                LDA [AZ.r]
+                STA AZ.rL
+                PLA
+                STA AZ.rH
+            }
+            PLX
+            INX
+            if (Z) { break; }
         }
     }
 
@@ -176,6 +244,17 @@ unit Names
         ADC AZ.len
         STA AZ.qL
         if (C) { INC AZ.qH }
+    }
+
+    // A = keyword (Kw). Out: AZ.name = its entry.
+    KwName()
+    {
+        ASL A
+        TAX
+        LDA AZ.keywords, X
+        STA AZ.nameL
+        LDA AZ.keywords+1, X
+        STA AZ.nameH
     }
 
     // A = keyword (Kw). Out: Z set if AZ.name is that keyword's entry.

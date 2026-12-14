@@ -70,12 +70,7 @@ unit Gen
     {
         // an applet only
         LDA # Names.Kw.Applet
-        ASL A
-        TAX
-        LDA AZ.keywords, X
-        STA AZ.nameL
-        LDA AZ.keywords+1, X
-        STA AZ.nameH
+        Names.KwName();
         LDY # Names.oFlags
         LDA [AZ.name], Y
         AND #1
@@ -87,35 +82,25 @@ unit Gen
         }
         // Hopper() in the program
         LDA # Names.Kw.Hopper
-        ASL A
-        TAX
-        LDA AZ.keywords, X
-        STA AZ.nameL
-        LDA AZ.keywords+1, X
-        STA AZ.nameH
-        Expr.firstDecl();
-        loop
+        Names.KwName();
+        LDA AZ.progUnitL
+        STA AZ.rL
+        LDA AZ.progUnitH
+        STA AZ.rH
+        LDA #0
+        Expr.inR();
+        LDA #0
+        if (C)
         {
-            LDA AZ.declH
-            if (Z)
-            {
-                LDA #(msgNoHopper % 256)
-                LDY #(msgNoHopper / 256)
-                Asm.FailAY();
-            }
             LDY # Names.dKind
             LDA [AZ.decl], Y
-            CMP # Names.Kind.Method
-            if (Z)
-            {
-                LDA AZ.progUnitL
-                STA AZ.rL
-                LDA AZ.progUnitH
-                STA AZ.rH
-                Expr.unitIsR();
-                if (Z) { break; }
-            }
-            Expr.nextDecl();
+        }
+        CMP # Names.Kind.Method
+        if (NZ)
+        {
+            LDA #(msgNoHopper % 256)
+            LDY #(msgNoHopper / 256)
+            Asm.FailAY();
         }
         STZ AZ.nUsedM
         STZ AZ.nUsedD
@@ -877,11 +862,7 @@ unit Gen
         LDA [AZ.decl], Y
         CMP # Names.Kind.Method
         if (NZ) { notMethod(); }
-        Store.Advance();
-        LDA # Store.Tk.LParen
-        Store.Expect();
-        LDA # Store.Tk.RParen
-        Store.Expect();
+        Store.Parens();
         LDA # Store.Tk.Semi
         Store.Expect();
         LDY # Names.dState
@@ -920,20 +901,7 @@ unit Gen
     // AZ.decl = an inline method: its body here, in its own unit, outside any loop
     inlineBody()
     {
-        LDA AZ.tokL
-        PHA
-        LDA AZ.tokH
-        PHA
-        LDA AZ.unitL
-        PHA
-        LDA AZ.unitH
-        PHA
-        LDA AZ.lineL
-        PHA
-        LDA AZ.lineH
-        PHA
-        LDA AZ.file
-        PHA
+        Expr.SaveCursor();
         LDA AZ.loopSP
         PHA
         LDA AZ.depth
@@ -942,26 +910,13 @@ unit Gen
         Expr.Enter();
         INC AZ.inlineD
         block();
-        DEC AZ.inlineD
-        STZ AZ.lastCall
         PLA
         STA AZ.depth
         PLA
         STA AZ.loopSP
-        PLA
-        STA AZ.file
-        PLA
-        STA AZ.lineH
-        PLA
-        STA AZ.lineL
-        PLA
-        STA AZ.unitH
-        PLA
-        STA AZ.unitL
-        PLA
-        STA AZ.tokH
-        PLA
-        STA AZ.tokL
+        Expr.RestoreCursor();
+        DEC AZ.inlineD                        // (not last: RestoreCursor must not be a tail call)
+        STZ AZ.lastCall
     }
 
     // the condition codes (Names.Kw.Z .. NV order) and the branch taken when each holds
@@ -1520,12 +1475,7 @@ unit Gen
     releaseTrace()
     {
         LDA # Names.Kw.Release
-        ASL A
-        TAX
-        LDA AZ.keywords, X
-        STA AZ.nameL
-        LDA AZ.keywords+1, X
-        STA AZ.nameH
+        Names.KwName();
         LDY # Names.oFlags
         LDA [AZ.name], Y
         AND #1

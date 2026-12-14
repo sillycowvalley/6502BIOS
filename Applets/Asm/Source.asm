@@ -19,6 +19,10 @@ unit Source
     // Out: C set when every file is in the token store.
     ReadProgram()
     {
+        STZ AZ.fDepth
+        STZ AZ.fBody
+        STZ AZ.fDrop
+        STZ AZ.fParen
         STZ AZ.nFiles
         STZ AZ.inComment
         STZ AZ.condSP
@@ -571,11 +575,11 @@ lineEnd:
             PLA
             if (C) { return; }
             STA AZ.linePos
-            tokenise();
+            tokeniseLine();
             return;
         }
         STZ AZ.linePos
-        tokenise();
+        tokeniseLine();
     }
 
     // Out: X = linePos, past the spaces; A = the character there.
@@ -945,12 +949,7 @@ lineEnd:
         {
             INC AZ.linePos
             orExpr();
-            PHA
-            skipSpaces();
-            CMP #')'
-            if (NZ) { badIf(); }
-            INC AZ.linePos
-            PLA
+            closeIf();
             return;
         }
         word();
@@ -964,12 +963,7 @@ lineEnd:
             if (NZ) { badIf(); }
             INC AZ.linePos
             defined();
-            PHA
-            skipSpaces();
-            CMP #')'
-            if (NZ) { badIf(); }
-            INC AZ.linePos
-            PLA
+            closeIf();
             return;
         }
         LDA # Names.Kw.True
@@ -981,6 +975,17 @@ lineEnd:
         LDY # Names.oFlags
         LDA [AZ.name], Y
         AND #1
+    }
+
+    // A = a value: a ')' must follow (else bad #if); A is kept.
+    closeIf()
+    {
+        PHA
+        skipSpaces();
+        CMP #')'
+        if (NZ) { badIf(); }
+        INC AZ.linePos
+        PLA
     }
 
     badIf()
@@ -1058,7 +1063,13 @@ lineEnd:
         LDA AZ.inComment
         PHA
         STZ AZ.inComment
+        LDA AZ.fDepth
+        PHA
+        STZ AZ.fDepth
         processFile();
+        PLA
+        STA AZ.fDepth
+        STZ AZ.fParen
         PLA
         STA AZ.inComment
         PLA
@@ -1137,6 +1148,166 @@ lineEnd:
         STZ AZ.pathBuf, X
     }
 
+    // ---- keeping only what is reached (Docs/Asm.md, "Memory") ----
+    //
+    // Pass 1 (AZ.fMode 1) keeps a method body's braces and the names in it that may refer to
+    // something (not mnemonics, not statement keywords); Decls.Reach then marks the names
+    // reached from Hopper(). Pass 2 (fMode 2) keeps the bodies of methods whose name is reached,
+    // and only the braces of the others. A body is a '{' in a unit after a method's ')' (and
+    // 'inline' or 'noopt'). Lines inside a body that is cut are counted on (flushLines).
+
+    // Tokenises lineBuf from linePos, then keeps what the read keeps.
+    tokeniseLine()
+    {
+        LDA AZ.fMode
+        if (Z) { tokenise(); return; }        // one pass: all of it
+        LDA AZ.tokWL
+        STA AZ.tokL
+        LDA AZ.tokWH
+        STA AZ.tokH
+        tokenise();
+        LDA AZ.tokL                          // AZ.q writes what is kept
+        STA AZ.qL
+        LDA AZ.tokH
+        STA AZ.qH
+        loop
+        {
+            LDA AZ.tokL
+            CMP AZ.tokWL
+            LDA AZ.tokH
+            SBC AZ.tokWH
+            if (C) { break; }                // all looked at
+            Store.Size();
+            STA AZ.t3
+            keep();
+            if (C)
+            {
+                LDY #0                       // down to AZ.q (it may be where it is)
+                loop
+                {
+                    LDA [AZ.tok], Y
+                    STA [AZ.q], Y
+                    INY
+                    CPY AZ.t3
+                    if (Z) { break; }
+                }
+                CLC
+                LDA AZ.qL
+                ADC AZ.t3
+                STA AZ.qL
+                if (C) { INC AZ.qH }
+            }
+            LDA AZ.t3
+            Store.addTok();
+        }
+        LDA AZ.qL
+        STA AZ.tokWL
+        LDA AZ.qH
+        STA AZ.tokWH
+    }
+
+    // The token at AZ.tok. Out: C set to keep it.
+    keep()
+    {
+        LDA [AZ.tok]
+        CMP # Store.Tk.LBrace
+        if (Z)
+        {
+            LDX AZ.fDepth
+            INC AZ.fDepth
+            LDA AZ.fBody
+            if (NZ) { keepBrace(); return; }
+            CPX #1
+            if (NZ) { SEC return; }
+            LDX AZ.fParen
+            if (Z) { SEC return; }           // an enum's or an array's
+            STZ AZ.fParen
+            STA AZ.fBody                     // A = 0: a method's body starts
+            LDA #1
+            LDX AZ.fMode
+            CPX #2
+            if (Z)
+            {
+                LDY # Names.oFlags
+                LDA [AZ.owner], Y
+                AND # Names.Reached
+                if (NZ) { LDA #0 } else { LDA #2 }
+            }
+            STA AZ.fDrop
+            INC AZ.fBody
+            SEC
+            return;
+        }
+        CMP # Store.Tk.RBrace
+        if (Z)
+        {
+            DEC AZ.fDepth
+            LDA AZ.fBody
+            if (Z) { SEC return; }
+            LDX AZ.fDepth
+            CPX #1
+            if (NZ) { keepBrace(); return; }
+            STZ AZ.fBody                     // the body's end
+            STZ AZ.fDrop
+            SEC
+            return;
+        }
+        LDX AZ.fBody
+        if (NZ)
+        {
+            // in a method's body
+            LDX AZ.fDrop
+            if (Z) { SEC return; }
+            CMP #(Store.Tk.NLs + 1)          // line marks (a long body's) are kept
+            if (NC) { SEC return; }
+            CPX #2
+            if (Z) { CLC return; }
+            CMP # Store.Tk.Id                // pass 1: names that may refer to something
+            if (NC) { return; }
+            Store.IdFirst();
+            CMP #1
+            if (NZ) { SEC return; }
+            LDY # Names.oFlags
+            LDA [AZ.name], Y
+            AND #(Names.IsMnemonic | Names.Statement)
+            if (Z) { SEC return; }
+            CLC
+            return;
+        }
+        LDX AZ.fDepth
+        CPX #1
+        if (NZ) { SEC return; }
+        CMP # Store.Tk.LBrace                // line marks (and values) change nothing
+        if (NC) { SEC return; }
+        CMP # Store.Tk.RParen
+        if (Z)
+        {
+            STA AZ.fParen
+            SEC
+            return;
+        }
+        CMP # Store.Tk.Id
+        if (C)
+        {
+            LDX AZ.fParen
+            if (NZ) { SEC return; }           // after a method's ')': 'inline' or 'noopt'
+            Store.IdFirst();
+            LDA AZ.nameL
+            STA AZ.ownerL
+            LDA AZ.nameH
+            STA AZ.ownerH
+        }
+        STZ AZ.fParen
+        SEC
+    }
+
+    // A brace inside a body: Out: C set unless the body is cut.
+    keepBrace()
+    {
+        LDA #1
+        CMP AZ.fDrop
+    }
+
     // ---- tokens ----
 
     // Writes the lines counted since the last token.
@@ -1144,6 +1315,12 @@ lineEnd:
     {
         LDA AZ.pendNL
         if (Z) { return; }
+        LDX AZ.fDrop                         // not in a body being cut (up to 250 lines)
+        if (NZ)
+        {
+            CMP #250
+            if (NC) { return; }
+        }
         CMP #1
         if (Z)
         {

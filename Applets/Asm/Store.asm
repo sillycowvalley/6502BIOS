@@ -53,15 +53,9 @@ unit Store
         CMP #(AZ.ramStart / 256 + 0x0F)       // to 0xDFxx: the fixed RAM ends at 0xDF67
         if (NC) { CLC return; }
         LDA ZP.IDXL
-        STA AZ.tokWL
         STA AZ.baseL
         LDA ZP.IDXH
-        STA AZ.tokWH
         STA AZ.baseH
-        LDA #(AZ.ramStart % 256)
-        STA AZ.symTopL
-        LDA #(AZ.ramStart / 256)
-        STA AZ.symTopH
         SEC
     }
 
@@ -108,6 +102,8 @@ unit Store
 
     noRoom()
     {
+        LDA AZ.fMode
+        if (Z) { Asm.Retry(); }               // one pass did not fit: two
         LDA #(msgNoRoom % 256)
         LDY #(msgNoRoom / 256)
         Asm.FailAY();
@@ -385,6 +381,16 @@ unit Store
             Asm.Syntax();
         }
         Advance();
+    }
+
+    // Past the current token, then "( )".
+    Parens()
+    {
+        Advance();
+        LDA # Tk.LParen
+        Expect();
+        LDA # Tk.RParen
+        Expect();
     }
 
     // Moves past symbol A if it is the current token. Out: C set if it was.

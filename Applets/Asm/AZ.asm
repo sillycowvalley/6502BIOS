@@ -2,7 +2,7 @@ unit AZ
 {
     friend Asm, AZ, Names, Store, OpTable, Source, Decls, Expr, Gen;
 
-    // The board assembler's zero page (0x60-0xD8) and fixed RAM (0xD000-0xDFFF).
+    // The board assembler's zero page (0x5E-0xDF) and fixed RAM (0xD000-0xDFFF).
     //
     // Memory: the program at 0x0B00; then the arena, one block from the heap: tokens grow up
     // from its start (tokW), names and declarations grow down from 0xD000 (symTop). The fixed
@@ -10,6 +10,7 @@ unit AZ
     // up to the BIOS at 0xE000 when it starts).
 
     // ---- zero page ----
+    const byte symTop1  = 0x5E;     // symTop before pass 1's declarations (2)
     const byte tok      = 0x60;     // token cursor (read)
     const byte tokL     = 0x60;
     const byte tokH     = 0x61;
@@ -143,6 +144,14 @@ unit AZ
     const byte w12      = 0xD3;     // scratch (4)
     const byte wSign    = 0xD7;     // bit 7: the dividend's sign
     const byte wQSign   = 0xD8;     // bit 7: the quotient's sign
+    const byte fMode    = 0xD9;     // the read: 0 the one pass, 1 pass 1, 2 pass 2 (Asm.build)
+    const byte fDepth   = 0xDA;     // braces open in the file
+    const byte fBody    = 0xDB;     // braces open in a method's body (0: not in one)
+    const byte fDrop    = 0xDC;     // in the body: 0 keep, 1 names only (pass 1), 2 nothing
+    const byte fParen   = 0xDD;     // a ')' (a method's) came last in the unit
+    const byte owner    = 0xDE;     // the last name in the unit (the method's, at its body)
+    const byte ownerL   = 0xDE;
+    const byte ownerH   = 0xDF;
 
     // ---- fixed RAM ----
     const uint ramStart   = 0xD000;
