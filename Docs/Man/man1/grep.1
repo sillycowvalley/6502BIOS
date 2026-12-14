@@ -3,7 +3,7 @@
 grep \- print the lines that hold a text
 .SH SYNOPSIS
 .B grep
-.RB [ \-vcnil ]
+.RB [ \-vcnilq ]
 .I text path ...
 .SH DESCRIPTION
 .B grep
@@ -37,8 +37,16 @@ Case does not matter.
 .TP
 .B \-l
 Print only the names of the files that have such a line, one a line.
+.TP
+.B \-q
+Print nothing: only the exit status tells.
+.PP
+The exit status is 0 when a line was selected, and
+.B Failed
+(2) when none was or a file could not be read.
 .SH "SEE ALSO"
-.BR wc (1)
+.BR wc (1),
+.BR sh (1)
 .SH DIAGNOSTICS
 A file that cannot be read is reported as
 .IB path ": " message
