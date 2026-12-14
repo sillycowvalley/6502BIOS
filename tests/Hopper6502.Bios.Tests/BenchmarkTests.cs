@@ -70,7 +70,7 @@ public class BenchmarkTests
     {
         var m = Machine();
         Report("ls -l /bin (6 files)", Measure(m, "ls -l /bin"), Recorded.Ls);
-        Report("Load /bin/cc (17.2 KB), no arguments", Measure(m, "cc"), Recorded.LoadCc);
+        Report("Load /bin/cc (23.4 KB), no arguments", Measure(m, "cc"), Recorded.LoadCc);
         Report("systest FILL (save 32 x 256 bytes)", Measure(m, "systest FILL W.DAT 32"), Recorded.Save32);
         // cc on a card of its own (CcTests.Card: cc, asm, the C runtime and hello.c in /c), so the
         // others keep the card they were recorded on (ls and loads walk the whole directory)
@@ -146,9 +146,9 @@ public class BenchmarkTests
     internal static class Recorded
     {
         public const long Ls = 209_784;
-        public const long LoadCc = 412_288;
+        public const long LoadCc = 480_837;
         public const long Save32 = 900_914;
-        public const long CcHello = 2_580_626;
+        public const long CcHello = 2_662_897;
         public const long RunHello = 54_409;
         public const long Vasm = 320_615;
         public const long VasmSieve = 1_019_933;
@@ -160,7 +160,7 @@ public class BenchmarkTests
         public const long CFile = 501_872;
         public const long Hex = 19_310_527;
         public const long LoadVasm = 619_703;
-        public const long AsmSieveC = 4_726_302;
+        public const long AsmSieveC = 4_987_194;
         public const long AsmSnakeC = 28_625_085;
     }
 }

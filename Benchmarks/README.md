@@ -30,7 +30,7 @@ which writes `sieve.asm` and chains to `asm`: [CC.md](../Applets/C/Docs/CC.md)).
 
 | Benchmark | Assembly | C | C cycles | C is slower by |
 |---|---:|---:|---:|---:|
-| BYTE sieve | 0.76 s | 1.50 s (`sieve.c`) | 20,984,215 | 2.0 x |
+| BYTE sieve | 0.76 s | 0.89 s (`sieve.c`) | 12,448,778 | 1.17 x |
 | Mandelbrot | 4.16 s | 4.82 s (`mandel.c`) | 67,536,910 | 1.16 x |
 
 The tests are `tests/Hopper6502.Bios.Tests/RegularBenchmarkTests.cs`. They build and run
@@ -72,12 +72,13 @@ to the count. Built on the board and run there (14 MHz, cycles from the Enter to
 
 | | Assembly | C | VM |
 |---|---:|---:|---:|
-| Seconds at 14 MHz | 0.83 | 1.51 | 5.84 |
-| Cycles | 11,649,587 | 21,172,305 | 81,780,781 |
-| Slower than assembly by | 1 x | 1.8 x | 7 x |
+| Seconds at 14 MHz | 0.83 | 0.89 | 5.84 |
+| Cycles | 11,649,587 | 12,448,778 | 81,780,781 |
+| Slower than assembly by | 1 x | 1.07 x | 7 x |
 
 The assembly figure is the board's own `asm` build, which has no optimiser (0.76 s from the IDE).
-All three run Gilbreath's algorithm. The C is his listing, with indexes. The assembly and the VM
+All three run Gilbreath's algorithm. The C is his listing, with indexes; cc turns its three loops
+into pointer loops ([CC.md](../Applets/C/Docs/CC.md#pointer-loops)). The assembly and the VM
 keep addresses (`&flags[i]`, `&flags[k]`) and test each loop at its bottom; the VM version works
 on its locals directly: `READBL` and `WRITEBL` (through a local pointer), `ADDLL` (`k += prime`)
 and the compare-and-branch `BLELR` and `BGTLF`.
