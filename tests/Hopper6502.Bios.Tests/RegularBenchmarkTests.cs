@@ -99,7 +99,7 @@ public class RegularBenchmarkTests
     [Fact]
     public void InterfaceAge()
     {
-        string text = Run("InterfaceAge.asm", "INTERFACE", Recorded.InterfaceAge);
+        string text = Run("Crunch.asm", "CRUNCH", Recorded.InterfaceAge);
         Assert.StartsWith("Starting:\n" + CruncherNumbers() + "\x07\nFinished.\n", text);
         Assert.Equal(169, CruncherNumbers().Split(' ', StringSplitOptions.RemoveEmptyEntries).Length);
         Assert.Matches(@"\n\d+ ms\n$", text);
@@ -144,7 +144,7 @@ public class RegularBenchmarkTests
     }
 
     /// <summary>The numbers the Prime Number Cruncher prints, each followed by a space.</summary>
-    private static string CruncherNumbers()
+    internal static string CruncherNumbers()
     {
         var sb = new StringBuilder();
         for (int n = 1; n <= 1000; n++)
@@ -169,7 +169,7 @@ public class RegularBenchmarkTests
         public const long Mandelbrot = 58_297_634;
         public const long InterfaceAge = 55_528_883;
         public const long Nrl = 1_472_222;
-        public const long SieveC = 20_984_215;
+        public const long SieveC = 12_448_778;
         public const long MandelbrotC = 67_536_910;
     }
 }

@@ -1,0 +1,157 @@
+<!doctype html>
+<!--
+  Source of InterfaceAge_History.png, beside it. Edit this file, then render it again:
+  in Edge or Chrome, open this file and press F12, then Ctrl+Shift+M for
+  the device toolbar. Set the dimensions to Responsive, 1920 x 1358; from
+  the toolbar's menu (the three dots) choose "Add device pixel ratio" and
+  set it to 2; then choose "Capture screenshot" from the same menu. The
+  result is 3840 x 2716; save it over InterfaceAge_History.png.
+  The PNG was rendered with Liberation Sans and DejaVu Sans Mono.
+  The rows are Interface Age's Table 1 (June 1980) and the Turbo Pascal 3 Z80 run, both from
+  TTLSim, Ida/Documentation/Reggie16_Interface_Age.md ("Beside the article", "Turbo Pascal 3
+  on the Z80"), and this repository's (Benchmarks/README.md); the bars are drawn to a log scale
+  by hand: width = (log10(scaled seconds) - log10(30)) / (log10(10000) - log10(30)) x 470 px.
+-->
+<html>
+<head>
+<meta charset="utf-8">
+<title>The Interface Age cruncher — where the Hopper 6502 fits</title>
+<style>
+:root { --ink:#1e2633; --muted:#5b6577; --line:#d9dee7; --bg:#e9edf3; --panel:#fff;
+        --hop:#257de0; --s65:#f47230; --z80:#00b894; }
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { width:1920px; height:1358px; overflow:hidden; background:var(--bg); color:var(--ink);
+  font-family:"Liberation Sans", Arial, "DejaVu Sans", sans-serif; font-size:15px; line-height:1.32; }
+code, .mono { font-family:"DejaVu Sans Mono", Consolas, monospace; font-size:14px; }
+header { height:92px; background:#0f1b2d; color:#fff; display:flex; align-items:center;
+  justify-content:space-between; padding:0 28px; }
+header h1 { margin:0; font-size:34px; letter-spacing:0.3px; }
+header h1 span { color:#fde68a; font-weight:normal; }
+header .sub { font-size:15px; color:#b9c6dc; margin-top:4px; }
+.chips { display:flex; gap:10px; }
+.chip { background:#1d2d47; border:1px solid #34507a; border-radius:18px; padding:7px 14px;
+  font-size:15px; color:#e6eefc; white-space:nowrap; }
+.chip b { color:#fde68a; }
+main { display:grid; grid-template-columns:1290px 570px; gap:20px; padding:16px 20px 0 20px; height:1220px; }
+.col { display:flex; flex-direction:column; gap:14px; min-height:0; }
+.panel { background:var(--panel); border-radius:10px; padding:12px 16px 14px 16px;
+  box-shadow:0 1px 2px rgba(15,27,45,0.08), 0 2px 8px rgba(15,27,45,0.05); }
+.panel h2 { margin:0 0 10px 0; font-size:16px; text-transform:uppercase; letter-spacing:1.2px;
+  color:#0f1b2d; display:flex; align-items:baseline; gap:10px; }
+.panel h2::before { content:""; width:5px; height:18px; background:var(--hop); border-radius:2px; align-self:center; }
+.panel h2 small { text-transform:none; letter-spacing:0; font-weight:normal; color:var(--muted); font-size:14px; }
+table { border-collapse:collapse; width:100%; }
+th { text-align:left; font-size:11.5px; text-transform:uppercase; letter-spacing:0.7px; color:var(--muted);
+  padding:2px 10px 6px 0; border-bottom:1.5px solid var(--line); white-space:nowrap; vertical-align:bottom; }
+td { padding:0 10px 0 0; height:58px; border-bottom:1px solid #eef0f4; white-space:nowrap; }
+tr:last-child td { border-bottom:none; }
+th.n { text-align:right; }
+td.n { text-align:right; font-family:"DejaVu Sans Mono", Consolas, monospace; font-size:15px; }
+td.b { font-weight:bold; }
+td.m { font-weight:bold; }
+tr.h td { background:#eaf3fd; }
+tr.h td:first-child { box-shadow: inset 5px 0 0 var(--hop); padding-left:12px; }
+td:first-child, th:first-child { padding-left:12px; }
+td.bar { width:490px; padding-right:0; }
+td.bar span { display:block; height:18px; border-radius:0 4px 4px 0; }
+span.h { background:var(--hop); } span.s { background:var(--s65); } span.z { background:var(--z80); }
+.axis { position:relative; height:18px; width:470px; margin-left:auto; margin-right:20px; color:var(--muted); font-size:12px; }
+.axis span { position:absolute; transform:translateX(-50%); }
+.key { display:flex; gap:22px; font-size:14px; color:var(--ink); margin:8px 0 0 12px; }
+.key i { display:inline-block; width:14px; height:14px; border-radius:3px; vertical-align:-2px; margin-right:6px; }
+.big { display:flex; gap:14px; }
+.big div { flex:1; background:#f4f7fb; border-radius:8px; padding:10px 12px; }
+.big b { display:block; font-size:30px; color:#0f1b2d; }
+.big span { font-size:13.5px; color:var(--muted); }
+ul { margin:0; padding-left:18px; } li { margin:0 0 7px 0; }
+.note { font-size:13.5px; color:var(--muted); }
+footer { margin:10px 20px 0 20px; font-size:12.5px; color:var(--muted); display:flex; justify-content:space-between; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>The Interface Age Cruncher <span>· where the Hopper 6502 fits</span></h1>
+    <div class="sub">The Prime Number Cruncher, June 1980: N to 1000, K to 500, 60,195 trials, 1 and the 168 primes. Fastest first, by time scaled to a 1 MHz clock</div>
+  </div>
+  <div class="chips">
+    <div class="chip">Hopper SBC v2 <b>14 MHz</b></div>
+    <div class="chip">assembly <b>3.97 s</b></div>
+    <div class="chip">C <b>4.10 s</b></div>
+    <div class="chip">VM <b>6.70 s</b></div>
+  </div>
+</header>
+<main>
+  <div class="col">
+    <section class="panel" style="flex:1">
+      <h2>One run <small>wall clock as run or as printed in Interface Age; scaled = wall clock × MHz (seconds at 1 MHz)</small></h2>
+      <table>
+        <tr><th>Machine</th><th class="n">MHz</th><th>Language</th><th class="n">Wall clock s</th><th class="n">Scaled to 1 MHz s</th><th><div class="axis"><span style="left:0px">30</span><span style="left:97px">100</span><span style="left:186px">300</span><span style="left:284px">1,000</span><span style="left:373px">3,000</span><span style="left:470px">10,000</span></div></th></tr>
+<tr class="h"><td class="m">Hopper 6502 SBC v2</td><td class="n">14</td><td>Assembly (IDE build)</td><td class="n">3.97</td><td class="n b">55.5</td><td class="bar"><span class="h" style="width:50px"></span></td></tr>
+<tr class="h"><td class="m">Hopper 6502 SBC v2</td><td class="n">14</td><td>C (<code>cc</code>, on the board)</td><td class="n">4.10</td><td class="n b">57.4</td><td class="bar"><span class="h" style="width:52px"></span></td></tr>
+<tr class="h"><td class="m">Hopper 6502 SBC v2</td><td class="n">14</td><td>Assembly (built on the board)</td><td class="n">4.28</td><td class="n b">60.0</td><td class="bar"><span class="h" style="width:56px"></span></td></tr>
+<tr class="h"><td class="m">Hopper 6502 SBC v2</td><td class="n">14</td><td>VM (<code>vasm</code>, on the board)</td><td class="n">6.70</td><td class="n b">93.8</td><td class="bar"><span class="h" style="width:92px"></span></td></tr>
+<tr class="z"><td class="m">Z80 (CP/M)</td><td class="n">4</td><td>Turbo Pascal 3.01A</td><td class="n">49.0</td><td class="n b">196</td><td class="bar"><span class="z" style="width:152px"></span></td></tr>
+<tr class="z"><td class="m">Digital Micro HEX29 (AMD 2900)</td><td class="n">6</td><td>HBASIC+</td><td class="n">143</td><td class="n b">858</td><td class="bar"><span class="z" style="width:271px"></span></td></tr>
+<tr class="z"><td class="m">Alpha Micro AM-100/T (WD16)</td><td class="n">3</td><td>AlphaBASIC</td><td class="n">317</td><td class="n b">951</td><td class="bar"><span class="z" style="width:280px"></span></td></tr>
+<tr class="s"><td class="m">Apple II PLUS</td><td class="n">1.02*</td><td>Applesoft II BASIC</td><td class="n">960</td><td class="n b">979</td><td class="bar"><span class="s" style="width:282px"></span></td></tr>
+<tr class="z"><td class="m">Alpha Micro AM-100 (WD16)</td><td class="n">2</td><td>AlphaBASIC</td><td class="n">573</td><td class="n b">1,146</td><td class="bar"><span class="z" style="width:295px"></span></td></tr>
+<tr class="s"><td class="m">Ohio Scientific C3-C</td><td class="n">1</td><td>Level I BASIC</td><td class="n">1,346</td><td class="n b">1,346</td><td class="bar"><span class="s" style="width:308px"></span></td></tr>
+<tr class="s"><td class="m">Ohio Scientific C4-P</td><td class="n">2</td><td>Level I BASIC</td><td class="n">680</td><td class="n b">1,360</td><td class="bar"><span class="s" style="width:309px"></span></td></tr>
+<tr class="z"><td class="m">Technico SS-16 (TMS9900)</td><td class="n">3</td><td>Super BASIC 3.0</td><td class="n">585</td><td class="n b">1,755</td><td class="bar"><span class="z" style="width:329px"></span></td></tr>
+<tr class="z"><td class="m">TRS-80 Model II (Z80)</td><td class="n">4</td><td>Level III BASIC</td><td class="n">955</td><td class="n b">3,820</td><td class="bar"><span class="z" style="width:392px"></span></td></tr>
+<tr class="z"><td class="m">TRS-80 Model I (Z80)</td><td class="n">2</td><td>Level II BASIC</td><td class="n">1,928</td><td class="n b">3,856</td><td class="bar"><span class="z" style="width:393px"></span></td></tr>
+<tr class="z"><td class="m">Micro V Microstar I (8085)</td><td class="n">3</td><td>StarDOS BASIC</td><td class="n">1,438</td><td class="n b">4,314</td><td class="bar"><span class="z" style="width:402px"></span></td></tr>
+<tr class="z"><td class="m">Rexon RX30 (8086)</td><td class="n">5</td><td>Business BASIC</td><td class="n">1,020</td><td class="n b">5,100</td><td class="bar"><span class="z" style="width:416px"></span></td></tr>
+<tr class="z"><td class="m">Zilog MCZ-1/70 (Z80)</td><td class="n">4</td><td>Zilog BASIC</td><td class="n">1,864</td><td class="n b">7,456</td><td class="bar"><span class="z" style="width:446px"></span></td></tr>
+      </table>
+      <div class="key"><span><i style="background:var(--hop)"></i>Hopper 6502 SBC v2 (2026)</span><span><i style="background:var(--s65)"></i>6502 machines (Interface Age, 1980)</span><span><i style="background:var(--z80)"></i>Other CPUs (Interface Age, 1980; Turbo Pascal measured in TTLSim)</span><span class="note">Bars on a log scale · * printed “2 MHz”</span></div>
+    </section>
+  </div>
+  <div class="col">
+    <section class="panel">
+      <h2>Where we fit</h2>
+      <div class="big">
+        <div><b>15×</b><span>Our assembly beats the fastest machine in the magazine, a PDP-10, by wall clock (4.28 s v 65 s)</span></div>
+        <div><b>3.4×</b><span>Our C beats Turbo Pascal 3 on a Z80, clock for clock (57 s v 196 s at 1 MHz)</span></div>
+      </div>
+      <ul style="margin-top:12px">
+        <li><b>Assembly and C</b> are level: 55 to 60 s at 1 MHz. Every trial is a 16-bit divide, and cc's runtime divides as quickly as our hand-written one.</li>
+        <li><b>VM:</b> 94 s at 1 MHz, ten times quicker clock for clock than Applesoft on the Apple II PLUS (979 s).</li>
+        <li><b>All 1980 rows are BASIC</b>, mostly floating point. Ours uses whole numbers, which the magazine allowed (“integer variables”).</li>
+      </ul>
+    </section>
+    <section class="panel">
+      <h2>No clock printed <small>wall clock only, left out of the chart</small></h2>
+      <table>
+        <tr><th>Machine</th><th>Language</th><th class="n">Wall clock s</th></tr>
+        <tr><td class="m" style="height:34px">DEC PDP-10</td><td>TOPS-10 BASIC</td><td class="n">65</td></tr>
+        <tr><td class="m" style="height:34px">ISC Compucolor 8051 (8080)</td><td>BASIC 8001</td><td class="n">1,375</td></tr>
+        <tr><td class="m" style="height:34px">Hewlett-Packard HP-85</td><td>BASIC</td><td class="n">1,380</td></tr>
+        <tr><td class="m" style="height:34px">Basic/Four 600 (8080)</td><td>BASIC</td><td class="n">1,404</td></tr>
+      </table>
+    </section>
+    <section class="panel">
+      <h2>How to read it</h2>
+      <ul>
+        <li><b>Wall clock</b> is what a stopwatch reads on that machine at its own clock.</li>
+        <li><b>Scaled to 1 MHz</b> is wall clock × MHz: ours are emulated cycles ÷ 1,000,000.</li>
+        <li>Scaling is fair between 6502s. Other CPUs do more or less per clock, so theirs only roughly compare.</li>
+        <li>The magazine timed by hand from <code>RUN</code> to <code>Finished.</code>; ours run from the Enter to the prompt, loading and printing included.</li>
+        <li>* The Apple II PLUS is printed “2 MHz”; it runs at 1.02 MHz.</li>
+      </ul>
+    </section>
+    <section class="panel" style="flex:1">
+      <h2>Sources</h2>
+      <ul>
+        <li><i>Assignment: Benchmark</i>, Interface Age, June 1980: Table 1, sixteen machines, timed by the magazine.</li>
+        <li>Transcribed in TTLSim, <span class="mono">Ida/Documentation/Reggie16_Interface_Age.md</span>, with Turbo Pascal 3.01A on an instrumented Z80 at 4 MHz.</li>
+        <li>Ours: <span class="mono">Benchmarks/README.md</span>, measured by <span class="mono">RegularBenchmarkTests</span> and <span class="mono">SameWorkTests</span> on the emulated board.</li>
+      </ul>
+    </section>
+  </div>
+</main>
+<footer><span>Hopper 6502 SBC v2 at 14 MHz under BIOS 1.0 · <span class="mono">Benchmarks/Crunch.asm</span>, <span class="mono">Applets/C/Samples/crunch.c</span>, <span class="mono">Applets/VM/Samples/Crunch.vma</span></span><span>Figures as printed; Interface Age's are seconds for one run</span></footer>
+</body>
+</html>

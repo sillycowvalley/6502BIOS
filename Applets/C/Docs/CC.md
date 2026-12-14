@@ -8,7 +8,7 @@ the language) to Hopper Assembly, and `asm` ([Asm.md](../../../Docs/Asm.md)) mak
 Compiling sieve.c
 Wrote sieve.asm
 /usr/src/c $ asm sieve.asm
-/usr/src/c/sieve: 502 bytes
+/usr/src/c/sieve: 539 bytes
 /usr/src/c $ sieve
 ```
 
@@ -24,7 +24,7 @@ command makes the program. If the line would be over 63 characters (a long path)
 | A BIOS with `Chain` | The current `BIOS.bin` |
 
 The `Lexer`, `Parser` and `AST` units build the tree; `AsmGen.asm` writes the program through
-`AsmOut.asm`. The `.asm` it writes can be read and changed. cc is 17.2 KB.
+`AsmOut.asm`. The `.asm` it writes can be read and changed. cc is 23.4 KB.
 
 ## Speed
 
@@ -33,7 +33,7 @@ The old cc compiled to a 32-bit stack machine; this one writes 8, 16 and 32-bit 
 
 | Benchmark | The old cc (a stack machine) | cc | Assembly |
 |---|---:|---:|---:|
-| `sieve.c` | 10.81 s, 2,051 bytes | 1.51 s, 502 bytes | 0.76 s, 387 bytes |
+| `sieve.c` | 10.81 s, 2,051 bytes | 0.89 s, 539 bytes | 0.76 s, 387 bytes |
 | `mandel.c` | 16.52 s | 4.82 s | 4.16 s |
 
 Figures and tests: [Benchmarks/README.md](../../../Benchmarks/README.md).
@@ -54,7 +54,8 @@ Figures and tests: [Benchmarks/README.md](../../../Benchmarks/README.md).
 - `x = x + 1`, `x += 1` and `x++` are `INC` (`- 1`: `DEC`) on a zero page variable.
 - A multiply by a constant power of 2 is shifts (`2 * e`: `ASL`, `ROL`).
 - `p[i]` with `p` a zero page pointer and `i` a `char` variable or a constant 0..255 is
-  `LDY i`, `LDA [p], Y` (and `STA [p], Y`); other indexes add into `ZP.TOP`.
+  `LDY i`, `LDA [p], Y` (and `STA [p], Y`); in a pointer loop (below) `a[v]` is `[p]`; other
+  indexes add into `ZP.TOP`.
 - Constant expressions (`+ - * & |`, and `/ %` on 0..32767) are worked out when compiling:
   `malloc(size + 1)` loads 8191.
 - Conditions become flags and `if` / `loop` blocks: `while` is `loop` with `if (not) { break; }`;
@@ -77,6 +78,59 @@ Figures and tests: [Benchmarks/README.md](../../../Benchmarks/README.md).
   becomes its IEEE bytes when cc compiles (an integer where a float is wanted too), and `-x`
   flips the sign bit.
 - `printf` is taken apart when compiling: its text in strings, each conversion a runtime call.
+
+## Pointer loops
+
+A `for` or `while` loop keeps a pointer instead of an index when all of these hold (in a
+function whose variables are in zero page):
+
+- Its condition is `v < b`, `v <= b`, `v > b`, `v >= b` or `v != b`: `v` an `int` variable, `b` a
+  constant 0..32767 or an `int` or `char` variable.
+- The loop changes `v` only by steps at its top (its `for`'s next, or statements of its body,
+  not inside an `if` or another loop): `v++`, `v--`, `v += s`, `v -= s`, `s` a constant or a
+  variable.
+- It indexes a `char*` `a` with `v` (`a[v]`), and changes neither `a`, `b` nor `s`.
+- If it calls one of the program's functions, none of those four variables is a global.
+
+Then `p = a + v` and the end (`a + b`) are worked out before the loop, `a[v]` is `[p]` (other
+uses of `v` see `v = p - a`, worked out before the statement that reads it), a step moves `p`,
+and the loop is tested at its bottom, jumping back to its top (`Lnn:`; `break` goes to `Lnn+1:`):
+
+| The loop | Its test | Before the loop |
+|---|---|---|
+| One step, of 1 or -1 | `p != end` (the end one past the bound for `<=` and `>=`) | The condition, unless the `for` starts `v` at a constant that meets it |
+| Steps up (`<`, `<=`) | `p < end`, `p <= end`; a step that carries ends the loop; an end past 0xFFFF is 0xFFFF | The condition |
+| Steps down to a constant (`>`, `>=`) | `p > end`, `p >= end`; a step that borrows ends the loop | The condition |
+
+A loop tested in order must index `a[v]` in its first statement, so that `p` stays in memory
+while the loop runs. A loop stepping up by 1 and tested with `!=` keeps `p`'s low byte in `Y`
+(`[p], Y`, `INY`, `CPY`) when nothing in it uses `Y` (no calls, `*`, `/`, `%`, floats, or other
+`p[i]` with a `char` or constant `i`), and it is in no other such loop. `v` is worked out after
+the loop only if code after it may read it (a later `for` that sets `v` first does not).
+
+planFrames counts the pointer loops nested in each function and gives the function 4 zero page
+bytes after its variables for each level (at most 4 levels). In `sieve.c` all three loops are
+pointer loops; the fill loop is
+
+```
+    LDY 0x70        // Y = flags' low byte, p = its page
+    STZ 0x80
+    LDA 0x71
+    STA 0x81
+    {
+        L00:
+        LDA #0x01
+        STA [0x80], Y
+        INY
+        if (Z) { INC 0x81 }
+        CPY 0x82        // the end: flags + 8191
+        BNE L00
+        LDA 0x81
+        CMP 0x83
+        BNE L00
+    }
+    L01:
+```
 
 ## The runtime
 
@@ -124,7 +178,11 @@ Tests: `tests/Hopper6502.Bios.Tests/OledUnitTests.cs`.
 ## Open issues
 
 - `*`, `/` and `%` load their left side into `ZP.TOP` and then move it to `ZP.NEXT`.
-- `p[i]` with an `int` index adds `p + i` into `ZP.TOP` each time.
+- `p[i]` with an `int` index outside a pointer loop adds `p + i` into `ZP.TOP` each time.
+- A pointer loop keeps one array: `b[v]` beside `a[v]` uses `v = p - a`. Loops over `int`
+  pointers or `char` variables, and loops whose bound changes, keep their index.
+- Pointer loops make cc 3.8 KB larger, and a loop's set-up (the end and `p`) a little larger
+  than the index code it replaces: `sieve.c` is 539 bytes against 502.
 - A value that goes to a frame variable (a recursive function's) always passes through `ZP.TOP`.
 - Programs with more than 64 functions are not taken.
 - `&&` and `||` always give 0 or 1 before they are tested.
@@ -134,5 +192,5 @@ Tests: `tests/Hopper6502.Bios.Tests/OledUnitTests.cs`.
 - Compiling: asm takes most of the time (snake.c: cc 0.9 s, asm 3.9 s).
 
 Tests: `tests/Hopper6502.Bios.Tests/CcTests.cs` (the samples, the tools Type, HexDump, ZP and
-Capture, `tests/TestData/C/features.c`, signed ints, blink, main's arguments), `OledTests.cs`,
-and the benchmarks.
+Capture, `tests/TestData/C/features.c`, `loops.c` (pointer loops and the loops beside them),
+signed ints, blink, main's arguments), `OledTests.cs`, and the benchmarks.

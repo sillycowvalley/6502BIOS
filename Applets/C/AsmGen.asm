@@ -147,8 +147,15 @@ unit AsmGen
         Dec = 64,
         Asl = 68,
         Rol = 72,
+        Bne = 76,
+        Beq = 80,
+        Bcs = 84,
+        Bcc = 88,
+        Cpy = 92,
+        Jmp = 96,
+        Tya = 100,
     }
-    const string mnemonics = "LDA STA LDY INY CLC SEC ADC SBC CMP ORA AND EOR PHA PLA STZ INC DEC ASL ROL ";
+    const string mnemonics = "LDA STA LDY INY CLC SEC ADC SBC CMP ORA AND EOR PHA PLA STZ INC DEC ASL ROL BNE BEQ BCS BCC CPY JMP TYA ";
 
     const byte[] widths   = { 0, 1, 2, 2, 4, 4 };
     const byte[] condText = { 'Z', 0, 0, 'N', 'Z', 0, 'C', 0, 0, 'N', 'C', 0, 'M', 'I', 0, 'P', 'L', 0 };
@@ -2338,23 +2345,7 @@ unit AsmGen
         if (Z)
         {
             child();
-            indexForm();
-            if (C)
-            {
-                ldyIndex();
-                LDX #Op.Lda
-                indY();
-            }
-            else
-            {
-                LDA #CType.Ptr
-                genAs();
-                LDX #Op.Lda
-                mnem();
-                LDA #(tIndTop % 256)
-                LDY #(tIndTop / 256)
-                line();
-            }
+            genLoad();
             LDX #Op.Sta
             STX gOp
             LDA #0
@@ -2430,6 +2421,26 @@ unit AsmGen
             if (Z) { break; }
         }
         PLA
+    }
+
+    // A = the byte at the address in IDX (LDA)
+    genLoad()
+    {
+        indexForm();
+        if (C)
+        {
+            ldyIndex();
+            LDX #Op.Lda
+            indY();
+            return;
+        }
+        LDA #CType.Ptr
+        genAs();
+        LDX #Op.Lda
+        mnem();
+        LDA #(tIndTop % 256)
+        LDY #(tIndTop / 256)
+        line();
     }
 
     // x++ or x--, its value (the old one) in TOP if A is not 0. Out: A = the type
@@ -2726,11 +2737,16 @@ unit AsmGen
             STA iKind
             PLA
             STA pOffset
-            LDX #Op.Pha
-            opLine();
-            ldyIndex();
-            LDX #Op.Pla
-            opLine();
+            LDA iKind
+            CMP #(Src.Next + 1)
+            if (C)
+            {
+                LDX #Op.Pha
+                opLine();
+                ldyIndex();
+                LDX #Op.Pla
+                opLine();
+            }
             LDX #Op.Sta
             indY();
             PLA
@@ -2807,6 +2823,12 @@ unit AsmGen
     // Preserves: IDX
     indexForm()
     {
+        LDA piDepth
+        if (NZ)
+        {
+            piIndexForm();
+            if (C) { return; }
+        }
         nodeType();
         CMP #AST.NodeType.BinOp
         if (NZ) { CLC return; }
@@ -2874,6 +2896,8 @@ unit AsmGen
     ldyIndex()
     {
         LDA iKind
+        CMP #(Src.Next + 1)
+        if (NC) { return; }         // a pointer loop's [p] or [p], Y
         CMP #Src.Imm
         if (Z)
         {
@@ -2918,6 +2942,15 @@ unit AsmGen
         AsmOut.Char();
         LDA pOffset
         AsmOut.Byte();
+        LDA iKind
+        CMP #Src.Top
+        if (Z)
+        {
+            LDA #']'
+            AsmOut.Char();
+            AsmOut.NewLine();
+            return;
+        }
         LDA #(tIndY % 256)
         LDY #(tIndY / 256)
         line();
@@ -3384,7 +3417,8 @@ unit AsmGen
             CMP #AST.UnaryOpType.Dereference
             if (Z)
             {
-                genExpr();             // ends LDA [ZP.TOP], STA ZP.TOP0
+                child();
+                genLoad();             // LDA: Z if it is 0
                 LDA #Cond.IsNZ
                 return;
             }
@@ -4797,6 +4831,7 @@ unit AsmGen
 
     genStatement()
     {
+        piBefore();
         nodeType();
         switch (A)
         {
@@ -4850,6 +4885,13 @@ unit AsmGen
                     fail();
                     return;
                 }
+                piInnermost();
+                if (C)
+                {
+                    LDX #Op.Jmp
+                    piExit();
+                    return;
+                }
                 LDA #(tBreak % 256)
                 LDY #(tBreak / 256)
                 line();
@@ -4881,6 +4923,15 @@ unit AsmGen
                     fail();
                     return;
                 }
+                // in a pointer loop: its test at the bottom
+                piInnermost();
+                if (C)
+                {
+                    piBottom();
+                    LDX #Op.Jmp
+                    piExit();
+                    return;
+                }
                 LDA #(tContinue % 256)
                 LDY #(tContinue / 256)
                 line();
@@ -4902,6 +4953,12 @@ unit AsmGen
     // An expression whose value is not used
     genEffect()
     {
+        LDA piDepth
+        if (NZ)
+        {
+            piStepOf();
+            if (C) { return; }
+        }
         nodeType();
         CMP #AST.NodeType.Assign
         if (Z) { LDA #0 genAssign(); return; }
@@ -4912,6 +4969,8 @@ unit AsmGen
 
     genIf()
     {
+        LDA piValid                 // what the branches start from
+        PHA
         LDA ZP.IDXL
         PHA
         LDA ZP.IDXH
@@ -4938,23 +4997,33 @@ unit AsmGen
         isNull();
         if (NZ)
         {
+            PLA
+            PHA
+            STA piValid
             elseBlock();
             genStatement();
         }
         closeBlock();
+        PLA
+        STA piValid
     }
 
     // Opens a loop: A = 1 for a for loop
     enterLoop()
     {
-        ASL loopKinds
-        ORA loopKinds
-        STA loopKinds
-        INC loopDepth
+        loopKind();
         LDA #(tLoop % 256)
         LDY #(tLoop / 256)
         line();
         openBlock();
+    }
+    // A loop's bookkeeping: A = 1 for a for loop
+    loopKind()
+    {
+        ASL loopKinds
+        ORA loopKinds
+        STA loopKinds
+        INC loopDepth
     }
     exitLoop()
     {
@@ -4988,6 +5057,10 @@ unit AsmGen
 
     genWhile()
     {
+        piTry();
+        if (C) { return; }
+        LDA piValid
+        PHA
         LDA ZP.IDXL
         PHA
         LDA ZP.IDXH
@@ -5004,6 +5077,8 @@ unit AsmGen
         next();
         genStatement();
         exitLoop();
+        PLA
+        STA piValid
     }
 
     genFor()
@@ -5025,10 +5100,21 @@ unit AsmGen
 
     genForLoop()
     {
+        LDA piValid
+        PHA
         LDA ZP.IDXL
         PHA
         LDA ZP.IDXH
         PHA
+        piTry();
+        if (C)
+        {
+            PLA
+            PLA
+            PLA
+            STA piValid
+            return;
+        }
         LDY #AST.iForInit
         AST.FollowIDX();
         isNull();
@@ -5060,6 +5146,8 @@ unit AsmGen
         isNull();
         if (NZ) { genEffect(); }
         exitLoop();
+        PLA
+        STA piValid
     }
 
     genReturn()
@@ -5088,6 +5176,2304 @@ unit AsmGen
         callLine();
     }
 
+    // ---------------------------------------------------------------- pointer loops
+    //
+    // A for or while loop whose condition is v < <= > >= or != a bound (a constant 0..32767, or
+    // an int or char variable the loop does not change), where v is an int the loop changes
+    // only by steps at its top (its for's next, or statements of its body: v++, v--, v += s,
+    // v -= s, s a constant or a variable the loop does not change) and uses as an index a[v]
+    // (a a char* the loop does not change), keeps p = a + v and the end (a + the bound) in four
+    // zero page bytes after the function's variables. a[v] is [p], a step moves p, and the loop
+    // is tested at its bottom: p != end when its one step is 1 or -1 (the start tested before
+    // the loop, unless a for's start is a constant that meets the condition), else p against
+    // the end in order (then the loop's first statement must index a[v], so that p cannot pass
+    // 0xFFFF inside the loop, and a step that carries ends it). v itself is worked out
+    // (v = p - a) before a statement that reads it, and after the loop if code after it may.
+    //
+    // planFrames counts the pointer loops that nest in each function (piPlanFn) and gives the
+    // function 4 bytes for each level (fnPiNeed), at fnPiBase.
+
+    const byte vNode     = 0xB0;    // the loop's variable (its VarDecl)
+    const byte vNodeL    = 0xB0;
+    const byte vNodeH    = 0xB1;
+    const byte aNode     = 0xB2;    // the array (its VarDecl)
+    const byte aNodeL    = 0xB2;
+    const byte aNodeH    = 0xB3;
+    const byte bNode     = 0xB4;    // the bound, if it is a variable
+    const byte bNodeL    = 0xB4;
+    const byte bNodeH    = 0xB5;
+    const byte sNode     = 0xB6;    // the step, if it is a variable
+    const byte sNodeL    = 0xB6;
+    const byte sNodeH    = 0xB7;
+    const byte piFlags   = 0xB8;
+    const byte piSteps   = 0xB9;    // bits 0-3: the steps; sUp, sDn, sNotUnit
+    const byte piDepth   = 0xBA;    // the pointer loops the code is in (0x80 while planning)
+    const byte piValid   = 0xBB;    // bit n: level n's variable holds p - a
+    const byte piLabel   = 0x76;    // the next label (Lnn)
+    const byte loopNode  = 0x77;    // the loop piCheck looks at; piLive: the loop
+    const byte loopNodeL = 0x77;
+    const byte loopNodeH = 0x78;
+    const byte walkMode  = 0x79;
+    const byte walkStop  = 0x7A;
+    const byte piCur     = 0xC5;    // the level worked on (gWidth: printf's only)
+    const byte piTmp     = 0xC6;    // (gLong: printf's only)
+    const byte planDepth = 0xC6;    // while planning
+    const byte planMax   = 0xC8;    // while planning (parOffsets: calls' only)
+    const byte xNodeL    = 0xA2;    // piAddForm's array (gLeft, gRight)
+    const byte xNodeH    = 0xA3;
+
+    const byte fStrict   = 0x01;    // < or >
+    const byte fDown     = 0x02;    // > or >=, or a step down for !=
+    const byte fNe       = 0x04;    // !=
+    const byte fEq       = 0x08;    // tested p != end
+    const byte fGlobal   = 0x10;    // a C global is one of the loop's variables
+    const byte fCall     = 0x20;    // the loop calls one of the program's functions
+    const byte fAccess   = 0x40;    // the body's first statement indexes a[v]
+    const byte fY        = 0x80;    // p's low byte is in Y (p != end, up by 1; nothing in the loop uses Y)
+    const byte[] opFlags = { 0x01, 0x03, 0x00, 0x02, 0xFF, 0x04 };    // LT GT LE GE EQ NE
+    const byte sUp       = 0x10;
+    const byte sDn       = 0x20;
+    const byte sNotUnit  = 0x40;
+
+    const byte wIndex    = 0;       // walk modes
+    const byte wWrites   = 1;
+    const byte wReads    = 2;
+    const byte wLive     = 3;
+    const byte wPlan     = 4;
+    const byte wFind     = 5;
+    const byte wSteps    = 6;
+    const byte wYSafe    = 7;
+    const byte arTya     = 0x72;    // ar16: TYA for its first LDA (the lexer's, free now)
+
+    const byte fnPiNeed  = 12;      // a Function node's bytes: its pointer loops' bytes
+    const byte fnPiBase  = 13;      // and where they start
+
+    // the levels: byte n of each field is level n's
+    const byte maxLevels = 4;
+    const byte rV        = 0;       // v's address
+    const byte rA        = 4;       // a's address
+    const byte rSlot     = 8;       // p's address (the end's is + 2)
+    const byte rFlags    = 12;
+    const byte rLabel    = 16;      // the loop's top is Lnn, the place after it Lnn+1
+    const byte rVNodeL   = 20;
+    const byte rVNodeH   = 24;
+    const byte rANodeL   = 28;
+    const byte rANodeH   = 32;
+    const byte rDepth    = 36;      // its loopDepth
+    const byte rPre      = 40;      // not zero if there is a test before it
+    const byte rNodeL    = 44;      // the loop
+    const byte rNodeH    = 48;
+    const byte[] piRec   = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                             0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+
+    // ---- what a loop is
+
+    // Can the loop in IDX (For or While) keep a pointer? C set if so: vNode, aNode, piFlags.
+    // Preserves: IDX
+    piCheck()
+    {
+        LDA ZP.IDXL
+        PHA
+        LDA ZP.IDXH
+        PHA
+        piCheckTry();
+        PLA
+        STA ZP.IDXH
+        PLA
+        STA ZP.IDXL
+    }
+    piCheckTry()
+    {
+        LDA ZP.IDXL
+        STA loopNodeL
+        LDA ZP.IDXH
+        STA loopNodeH
+        LDX #7
+        loop
+        {
+            STZ vNode, X
+            DEX
+            if (MI) { break; }
+        }
+        STZ piFlags
+        STZ piSteps
+        // the condition: v op bound
+        piCond();
+        isNull();
+        if (Z) { CLC return; }
+        nodeType();
+        CMP #AST.NodeType.BinOp
+        if (NZ) { CLC return; }
+        LDY #AST.iBinOp
+        LDA [ZP.IDX], Y
+        SEC
+        SBC #AST.BinOpType.LT
+        CMP #6
+        if (C) { CLC return; }
+        TAX
+        LDA opFlags, X
+        if (MI) { CLC return; }
+        STA piFlags
+        child();
+        LDA ZP.IDXL
+        PHA
+        LDA ZP.IDXH
+        PHA
+        piVarOf();
+        if (C)
+        {
+            CMP #CType.Int
+            if (NZ) { CLC }
+        }
+        if (NC)
+        {
+            PLA
+            PLA
+            CLC
+            return;
+        }
+        LDA ZP.IDXL
+        STA vNodeL
+        LDA ZP.IDXH
+        STA vNodeH
+        piGlobal();
+        PLA
+        STA ZP.IDXH
+        PLA
+        STA ZP.IDXL
+        next();
+        piBound();
+        if (NC) { return; }
+
+        // the steps
+        LDA loopNodeL
+        STA ZP.IDXL
+        LDA loopNodeH
+        STA ZP.IDXH
+        nodeType();
+        CMP #AST.NodeType.For
+        if (Z)
+        {
+            LDY #AST.iForNext
+            AST.FollowIDX();
+            isNull();
+            if (NZ)
+            {
+                piIsWrite();
+                if (NC) { return; }
+                piStep();
+                if (NC) { return; }
+            }
+        }
+        LDA #wSteps
+        piBody();
+        if (NC) { return; }
+        LDA piSteps
+        AND #0x0F
+        if (Z) { CLC return; }
+        CMP #1
+        if (Z)
+        {
+            LDA piSteps
+            AND #sNotUnit
+            if (Z)
+            {
+                LDA piFlags
+                ORA #fEq
+                STA piFlags
+            }
+        }
+        LDA piSteps
+        AND #(sUp | sDn)
+        CMP #(sUp | sDn)
+        if (Z) { CLC return; }          // both ways
+        LDX #0
+        AND #sDn
+        if (NZ) { LDX #fDown }
+        LDA piFlags
+        AND #fNe
+        if (NZ)
+        {
+            // != only with p != end, the way of its step
+            LDA piFlags
+            AND #fEq
+            if (Z) { CLC return; }
+            TXA
+            ORA piFlags
+            STA piFlags
+        }
+        else
+        {
+            TXA
+            EOR piFlags
+            AND #fDown
+            if (NZ) { CLC return; }     // the steps go the other way
+        }
+
+        // the array, then nothing writes v, a, the bound or the step
+        LDA #wIndex
+        piBody();
+        LDA aNodeL
+        ORA aNodeH
+        if (Z) { CLC return; }
+        LDA aNodeL
+        STA ZP.IDXL
+        LDA aNodeH
+        STA ZP.IDXH
+        piGlobal();
+        LDA #wWrites
+        piBody();
+        LDA walkStop
+        if (NZ) { CLC return; }
+        LDA piFlags
+        AND #(fCall | fGlobal)
+        CMP #(fCall | fGlobal)
+        if (Z) { CLC return; }          // a function it calls could change one
+        LDA piFlags
+        AND #fEq
+        if (Z)
+        {
+            // in order: the first statement indexes a[v]; down only to a constant
+            LDA piFlags
+            AND #fAccess
+            if (Z) { CLC return; }
+            LDA piFlags
+            AND #fDown
+            if (NZ)
+            {
+                LDA bNodeL
+                ORA bNodeH
+                if (NZ) { CLC return; }
+            }
+        }
+        SEC
+    }
+
+    // IDX = the condition of the loop in IDX (For or While; it may be 0)
+    piCond()
+    {
+        nodeType();
+        CMP #AST.NodeType.For
+        if (Z)
+        {
+            LDY #AST.iForExit
+            AST.FollowIDX();
+            return;
+        }
+        child();
+    }
+
+    // The bound in IDX: an int or char variable (bNode) or a constant 0..32767. C set if so.
+    piBound()
+    {
+        nodeType();
+        CMP #AST.NodeType.Identifier
+        if (Z)
+        {
+            LDA ZP.IDXL
+            PHA
+            LDA ZP.IDXH
+            PHA
+            findName();
+            TAX
+            PLA
+            STA ZP.IDXH
+            PLA
+            STA ZP.IDXL
+            CPX #1
+            if (Z)
+            {
+                piVarOf();
+                if (NC) { return; }
+                CMP #CType.Char
+                if (NZ)
+                {
+                    CMP #CType.Int
+                    if (NZ) { CLC return; }
+                }
+                LDA ZP.IDXL
+                STA bNodeL
+                LDA ZP.IDXH
+                STA bNodeH
+                piGlobal();
+                SEC
+                return;
+            }
+        }
+        LDA #CType.Int
+        simpleSource();
+        if (NC) { return; }
+        LDA srcKind
+        CMP #Src.Imm
+        if (NZ) { CLC return; }
+        LDA srcValue2
+        ORA srcValue3
+        if (NZ) { CLC return; }
+        LDA srcValue1
+        if (MI) { CLC return; }
+        SEC
+    }
+
+    // The expression in IDX names a variable the loop code can use (in zero page; while
+    // planning, in the frame too): C set, IDX = its VarDecl and A = its CType.
+    piVarOf()
+    {
+        nodeType();
+        CMP #AST.NodeType.Identifier
+        if (NZ) { CLC return; }
+        findName();
+        CMP #1
+        if (NZ) { CLC return; }
+        BIT piDepth
+        if (PL)
+        {
+            LDY #AST.iVarScope
+            LDA [ZP.IDX], Y
+            CMP #AST.VarScope.Global
+            if (NZ) { CLC return; }
+        }
+        LDY #AST.iVarType
+        LDA [ZP.IDX], Y
+        tokenType();
+        SEC
+    }
+
+    // The VarDecl in IDX is a C global: fGlobal. (A function's own zero page variables are at
+    // its fnBase or above; while planning they are in the frame.) Preserves: IDX
+    piGlobal()
+    {
+        LDY #AST.iVarScope
+        LDA [ZP.IDX], Y
+        CMP #AST.VarScope.Global
+        if (NZ) { return; }
+        BIT piDepth
+        if (PL)
+        {
+            LDA functionNodeL
+            STA ZP.IDYL
+            LDA functionNodeH
+            STA ZP.IDYH
+            LDY #AST.iOffset
+            LDA [ZP.IDX], Y
+            LDY #fnBase
+            CMP [ZP.IDY], Y
+            if (C) { return; }
+        }
+        LDA piFlags
+        ORA #fGlobal
+        STA piFlags
+    }
+
+    // Z set if IDX is the node at zero page X, X+1
+    piSame()
+    {
+        LDA ZP.IDXL
+        CMP 0x00, X
+        if (NZ) { return; }
+        LDA ZP.IDXH
+        CMP 0x01, X
+    }
+
+    // Is the expression in IDX the variable vNode? C set if so. Munts: IDX
+    piIsV()
+    {
+        piVarOf();
+        if (NC) { return; }
+        LDX #vNode
+        piSame();
+        if (Z) { SEC return; }
+        CLC
+    }
+
+    // Is the expression in IDX an assignment to v or v++ / v--? C set if so. Preserves: IDX
+    piIsWrite()
+    {
+        nodeType();
+        CMP #AST.NodeType.Assign
+        if (NZ)
+        {
+            CMP #AST.NodeType.PostfixOp
+            if (NZ) { CLC return; }
+        }
+        LDA ZP.IDXL
+        PHA
+        LDA ZP.IDXH
+        PHA
+        child();
+        piIsV();
+        PLA
+        STA ZP.IDXH
+        PLA
+        STA ZP.IDXL
+    }
+
+    // The step in IDX (v++, v--, v = v + s, v = v - s): C set, A = sUp or sDn and gW = what s
+    // is: 0 an int variable at gRight, 1 the constant srcValue0-1 (its size), 2 a char variable
+    // at gRight (IDX = its VarDecl).
+    piStepKind()
+    {
+        nodeType();
+        CMP #AST.NodeType.PostfixOp
+        if (Z)
+        {
+            LDA #1
+            STA srcValue0
+            STA gW
+            STZ srcValue1
+            LDY #AST.iPostfixOp
+            LDA [ZP.IDX], Y
+            CMP #AST.PostfixOpType.Increment
+            if (Z) { LDA #sUp } else { LDA #sDn }
+            SEC
+            return;
+        }
+        child();
+        next();                         // v + s or v - s
+        nodeType();
+        CMP #AST.NodeType.BinOp
+        if (NZ) { CLC return; }
+        LDY #AST.iBinOp
+        LDA [ZP.IDX], Y
+        LDX #sUp
+        CMP #AST.BinOpType.Add
+        if (NZ)
+        {
+            LDX #sDn
+            CMP #AST.BinOpType.Sub
+            if (NZ) { CLC return; }
+        }
+        PHX
+        child();
+        LDA ZP.IDXL
+        PHA
+        LDA ZP.IDXH
+        PHA
+        piIsV();
+        PLA
+        STA ZP.IDXH
+        PLA
+        STA ZP.IDXL
+        if (NC) { PLA return; }
+        next();                         // s
+        LDA ZP.IDXL
+        PHA
+        LDA ZP.IDXH
+        PHA
+        piVarOf();
+        if (C)
+        {
+            PLX
+            PLX
+            LDX #0
+            CMP #CType.Int
+            if (NZ)
+            {
+                LDX #2
+                CMP #CType.Char
+                if (NZ) { PLA CLC return; }
+            }
+            STX gW
+            LDY #AST.iOffset
+            LDA [ZP.IDX], Y
+            STA gRight
+            PLA
+            SEC
+            return;
+        }
+        PLA
+        STA ZP.IDXH
+        PLA
+        STA ZP.IDXL
+        LDA #CType.Int
+        simpleSource();
+        if (NC) { PLA return; }
+        LDA srcKind
+        CMP #Src.Imm
+        if (NZ) { PLA CLC return; }
+        LDA #1
+        STA gW
+        LDA srcValue1
+        if (MI)
+        {
+            // a negative constant: its size, the other way
+            LDA srcValue2
+            AND srcValue3
+            CMP #0xFF
+            if (NZ) { PLA CLC return; }
+            SEC
+            LDA #0
+            SBC srcValue0
+            STA srcValue0
+            LDA #0
+            SBC srcValue1
+            STA srcValue1
+            if (MI) { PLA CLC return; }
+            PLA
+            EOR #(sUp | sDn)
+            PHA
+        }
+        else
+        {
+            LDA srcValue2
+            ORA srcValue3
+            if (NZ) { PLA CLC return; }
+        }
+        LDA srcValue0
+        ORA srcValue1
+        if (Z) { PLA CLC return; }
+        PLA
+        SEC
+    }
+
+    // A step of v (IDX) while checking a loop: counted, its way and size noted. C clear if it
+    // is not one the loop can take.
+    piStep()
+    {
+        LDA piSteps
+        AND #0x0F
+        CMP #0x0F
+        if (Z) { CLC return; }
+        INC piSteps
+        piStepKind();
+        if (NC) { return; }
+        ORA piSteps
+        STA piSteps
+        LDA gW
+        CMP #1
+        if (Z)
+        {
+            LDA srcValue1
+            if (Z)
+            {
+                LDA srcValue0
+                CMP #1
+                if (Z) { SEC return; }
+            }
+        }
+        else
+        {
+            // a variable: the loop's one step variable
+            LDA sNodeL
+            ORA sNodeH
+            if (NZ)
+            {
+                LDX #sNode
+                piSame();
+                if (NZ) { CLC return; }
+            }
+            LDA ZP.IDXL
+            STA sNodeL
+            LDA ZP.IDXH
+            STA sNodeH
+            piGlobal();
+        }
+        LDA piSteps
+        ORA #sNotUnit
+        STA piSteps
+        SEC
+    }
+
+    // The statements at the top of the loopNode's body, in walk mode A: steps of v (wSteps:
+    // piStep; else passed over), the others walked (not for wSteps). wIndex: fAccess if the
+    // first indexes a[v]. C clear if a step is not one the loop can take.
+    piBody()
+    {
+        STA walkMode
+        STZ walkStop
+        LDA loopNodeL
+        STA ZP.IDXL
+        LDA loopNodeH
+        STA ZP.IDXH
+        nodeType();
+        PHA
+        child();
+        PLA
+        CMP #AST.NodeType.For
+        if (NZ) { next(); }             // a while's: after its condition
+        nodeType();
+        CMP #AST.NodeType.CompoundStmt
+        if (NZ)
+        {
+            piTop();
+            if (NC) { return; }
+            piAccess();
+            return;
+        }
+        child();
+        isNull();
+        if (Z) { SEC return; }
+        piTop();
+        if (NC) { return; }
+        piAccess();
+        loop
+        {
+            next();
+            isNull();
+            if (Z) { SEC break; }
+            piTop();
+            if (NC) { break; }
+        }
+    }
+
+    // after the first statement: fAccess if it indexed a[v] (wIndex). C set
+    piAccess()
+    {
+        LDA walkMode
+        CMP #wIndex
+        if (Z)
+        {
+            LDA aNodeL
+            ORA aNodeH
+            if (NZ)
+            {
+                LDA piFlags
+                ORA #fAccess
+                STA piFlags
+            }
+        }
+        SEC
+    }
+
+    // One statement at the top of the body (IDX). Preserves: IDX
+    piTop()
+    {
+        LDA ZP.IDXL
+        PHA
+        LDA ZP.IDXH
+        PHA
+        piTopTry();
+        PLA
+        STA ZP.IDXH
+        PLA
+        STA ZP.IDXL
+    }
+    piTopTry()
+    {
+        nodeType();
+        CMP #AST.NodeType.ExprStmt
+        if (Z)
+        {
+            child();
+            piIsWrite();
+            if (C)
+            {
+                LDA walkMode
+                CMP #wSteps
+                if (Z) { piStep(); return; }
+                SEC
+                return;
+            }
+        }
+        LDA walkMode
+        CMP #wSteps
+        if (NZ) { walk(); }
+        SEC
+    }
+
+    // ---- walking the tree
+
+    // Visits the node in IDX and what is under it (visit() decides), until walkStop.
+    // Preserves: IDX
+    walk()
+    {
+        LDA ZP.IDXL
+        PHA
+        LDA ZP.IDXH
+        PHA
+        nodeType();
+        CMP #AST.NodeType.VarDecl
+        if (NZ)
+        {
+            visit();                    // C set: not what is under it
+            if (NC) { walkUnder(); }
+        }
+        PLA
+        STA ZP.IDXH
+        PLA
+        STA ZP.IDXL
+    }
+
+    // Walks what is under the node in IDX: a for's init, condition and next, then its children.
+    walkUnder()
+    {
+        nodeType();
+        CMP #AST.NodeType.For
+        if (Z)
+        {
+            LDY #AST.iForInit
+            walkField();
+            LDY #AST.iForExit
+            walkField();
+            LDY #AST.iForNext
+            walkField();
+        }
+        child();
+        loop
+        {
+            isNull();
+            if (Z) { break; }
+            LDA walkStop
+            if (NZ) { break; }
+            walk();
+            next();
+        }
+    }
+
+    // Walks the node that byte Y of IDX points to. Preserves: IDX
+    walkField()
+    {
+        LDA ZP.IDXL
+        PHA
+        LDA ZP.IDXH
+        PHA
+        AST.FollowIDX();
+        isNull();
+        if (NZ) { walk(); }
+        PLA
+        STA ZP.IDXH
+        PLA
+        STA ZP.IDXL
+    }
+
+    // The node in IDX, for walkMode. C set: not what is under it.
+    visit()
+    {
+        LDA walkMode
+        switch (A)
+        {
+            case wIndex:  { visitIndex(); }
+            case wWrites: { visitWrites(); }
+            case wReads:  { visitReads(); }
+            case wLive:   { visitLive(); }
+            case wPlan:   { visitPlan(); }
+            case wYSafe:  { visitYSafe(); }
+            default:      { visitFind(); }
+        }
+    }
+
+    // the array (aNode: the first a in a[v]); calls to the program's functions (fCall)
+    visitIndex()
+    {
+        nodeType();
+        CMP #AST.NodeType.CallExpr
+        if (Z)
+        {
+            LDA ZP.IDXL
+            PHA
+            LDA ZP.IDXH
+            PHA
+            child();
+            idName();
+            builtinId();
+            CMP #Builtin.None
+            if (Z)
+            {
+                LDA piFlags
+                ORA #fCall
+                STA piFlags
+            }
+            PLA
+            STA ZP.IDXH
+            PLA
+            STA ZP.IDXL
+            CLC
+            return;
+        }
+        piDeref();
+        if (NC) { return; }
+        LDA aNodeL
+        ORA aNodeH
+        if (Z)
+        {
+            LDA xNodeL
+            STA aNodeL
+            LDA xNodeH
+            STA aNodeH
+        }
+        SEC
+    }
+
+    // a write to v, a, the bound or the step: walkStop
+    visitWrites()
+    {
+        nodeType();
+        CMP #AST.NodeType.Assign
+        if (NZ)
+        {
+            CMP #AST.NodeType.PostfixOp
+            if (NZ) { CLC return; }
+        }
+        LDA ZP.IDXL
+        PHA
+        LDA ZP.IDXH
+        PHA
+        child();
+        piVarOf();
+        if (C)
+        {
+            LDX #vNode
+            piSame();
+            if (NZ)
+            {
+                LDX #aNode
+                piSame();
+                if (NZ)
+                {
+                    LDX #bNode
+                    piSame();
+                    if (NZ)
+                    {
+                        LDX #sNode
+                        piSame();
+                    }
+                }
+            }
+            if (Z) { INC walkStop }
+        }
+        PLA
+        STA ZP.IDXH
+        PLA
+        STA ZP.IDXL
+        CLC
+    }
+
+    // a read of v, other than in aNode[v]: walkStop
+    visitReads()
+    {
+        piDeref();
+        if (C)
+        {
+            LDA xNodeL
+            CMP aNodeL
+            if (Z)
+            {
+                LDA xNodeH
+                CMP aNodeH
+                if (Z) { SEC return; }
+            }
+            CLC
+            return;
+        }
+        nodeType();
+        CMP #AST.NodeType.Identifier
+        if (NZ) { CLC return; }
+        piIsV();
+        if (C) { INC walkStop }
+        SEC
+    }
+
+    // a read of v outside the loop (loopNode) that is not after a for that sets it first: walkStop
+    visitLive()
+    {
+        LDX #loopNode
+        piSame();
+        if (Z) { SEC return; }
+        nodeType();
+        CMP #AST.NodeType.For
+        if (Z)
+        {
+            LDA ZP.IDXL
+            PHA
+            LDA ZP.IDXH
+            PHA
+            LDY #AST.iForInit
+            AST.FollowIDX();
+            piSetsV();
+            PLA
+            STA ZP.IDXH
+            PLA
+            STA ZP.IDXL
+            if (NC) { return; }
+            // passed over if the loop is not in it
+            LDA #wFind
+            STA walkMode
+            LDA ZP.IDXL
+            PHA
+            LDA ZP.IDXH
+            PHA
+            walkUnder();
+            PLA
+            STA ZP.IDXH
+            PLA
+            STA ZP.IDXL
+            LDA #wLive
+            STA walkMode
+            LDA walkStop
+            STZ walkStop
+            CMP #1
+            if (C) { CLC return; }      // it holds the loop: its reads are after it
+            SEC
+            return;
+        }
+        CMP #AST.NodeType.Assign
+        if (Z)
+        {
+            // v = e: only e reads
+            LDA ZP.IDXL
+            PHA
+            LDA ZP.IDXH
+            PHA
+            child();
+            piIsV();
+            PLA
+            STA ZP.IDXH
+            PLA
+            STA ZP.IDXL
+            if (NC) { return; }
+            child();
+            next();
+            walk();
+            SEC
+            return;
+        }
+        CMP #AST.NodeType.Identifier
+        if (NZ) { CLC return; }
+        piIsV();
+        if (C) { INC walkStop }
+        SEC
+    }
+
+    // the loop (loopNode): walkStop
+    visitFind()
+    {
+        LDX #loopNode
+        piSame();
+        if (Z) { INC walkStop }
+        CLC
+    }
+
+    // what would use Y: calls (the program's, the runtime's: * / %, floats), p[i] with i a char
+    // or a constant: walkStop
+    visitYSafe()
+    {
+        nodeType();
+        CMP #AST.NodeType.CallExpr
+        if (Z) { INC walkStop SEC return; }
+        CMP #AST.NodeType.FloatLit
+        if (Z) { INC walkStop SEC return; }
+        CMP #AST.NodeType.BinOp
+        if (Z)
+        {
+            LDY #AST.iBinOp
+            LDA [ZP.IDX], Y
+            CMP #AST.BinOpType.Mul
+            if (C)
+            {
+                CMP #AST.BinOpType.Mod+1
+                if (NC) { INC walkStop SEC return; }
+            }
+            CLC
+            return;
+        }
+        CMP #AST.NodeType.Identifier
+        if (Z)
+        {
+            piVarOf();
+            if (C)
+            {
+                CMP #CType.Float
+                if (Z) { INC walkStop }
+            }
+            SEC
+            return;
+        }
+        piDeref();
+        if (NC) { return; }
+        LDA xNodeL
+        CMP aNodeL
+        if (Z)
+        {
+            LDA xNodeH
+            CMP aNodeH
+            if (Z) { SEC return; }      // this loop's a[v]
+        }
+        // LDY i?
+        LDA vNodeL
+        PHA
+        LDA vNodeH
+        PHA
+        child();
+        indexForm();
+        PLA
+        STA vNodeH
+        PLA
+        STA vNodeL
+        if (C)
+        {
+            LDA iKind
+            CMP #(Src.Next + 1)
+            if (C) { INC walkStop }     // not Top or Next: LDY
+        }
+        SEC
+    }
+
+    // pointer loops in pointer loops: planMax
+    visitPlan()
+    {
+        nodeType();
+        CMP #AST.NodeType.For
+        if (NZ)
+        {
+            CMP #AST.NodeType.While
+            if (NZ) { CLC return; }
+        }
+        piCheck();
+        LDA #wPlan
+        STA walkMode
+        STZ walkStop
+        if (NC) { return; }
+        INC planDepth
+        LDA planDepth
+        CMP planMax
+        if (C) { STA planMax }
+        walkUnder();
+        DEC planDepth
+        SEC
+    }
+
+    // Is the expression in IDX (or 0) v = a constant or another variable? C set if so.
+    piSetsV()
+    {
+        isNull();
+        if (Z) { CLC return; }
+        nodeType();
+        CMP #AST.NodeType.Assign
+        if (NZ) { CLC return; }
+        child();
+        LDA ZP.IDXL
+        PHA
+        LDA ZP.IDXH
+        PHA
+        piIsV();
+        PLA
+        STA ZP.IDXH
+        PLA
+        STA ZP.IDXL
+        if (NC) { return; }
+        next();
+        nodeType();
+        CMP #AST.NodeType.IntLit
+        if (Z) { SEC return; }
+        CMP #AST.NodeType.CharLit
+        if (Z) { SEC return; }
+        CMP #AST.NodeType.Identifier
+        if (NZ) { CLC return; }
+        piIsV();
+        if (C) { CLC return; }
+        SEC
+    }
+
+    // Is IDX *(a + v)? C set and xNode = a. Preserves: IDX
+    piDeref()
+    {
+        nodeType();
+        CMP #AST.NodeType.UnaryOp
+        if (NZ) { CLC return; }
+        LDY #AST.iUnaryOp
+        LDA [ZP.IDX], Y
+        CMP #AST.UnaryOpType.Dereference
+        if (NZ) { CLC return; }
+        LDA ZP.IDXL
+        PHA
+        LDA ZP.IDXH
+        PHA
+        child();
+        piAddForm();
+        PLA
+        STA ZP.IDXH
+        PLA
+        STA ZP.IDXL
+    }
+
+    // Is IDX a + v, a a char* variable? C set and xNode = a. Preserves: IDX
+    piAddForm()
+    {
+        LDA ZP.IDXL
+        PHA
+        LDA ZP.IDXH
+        PHA
+        piAddTry();
+        PLA
+        STA ZP.IDXH
+        PLA
+        STA ZP.IDXL
+    }
+    piAddTry()
+    {
+        nodeType();
+        CMP #AST.NodeType.BinOp
+        if (NZ) { CLC return; }
+        LDY #AST.iBinOp
+        LDA [ZP.IDX], Y
+        CMP #AST.BinOpType.Add
+        if (NZ) { CLC return; }
+        child();
+        LDA ZP.IDXL
+        PHA
+        LDA ZP.IDXH
+        PHA
+        next();
+        piIsV();
+        PLA
+        STA ZP.IDXH
+        PLA
+        STA ZP.IDXL
+        if (NC) { return; }
+        piVarOf();
+        if (NC) { return; }
+        CMP #CType.Ptr
+        if (NZ) { CLC return; }
+        LDA ZP.IDXL
+        STA xNodeL
+        LDA ZP.IDXH
+        STA xNodeH
+        SEC
+    }
+
+    // ---- planning
+
+    // The Function node in IDX: fnPiNeed = 4 bytes for each level of pointer loops in it.
+    // Preserves: IDX
+    piPlanFn()
+    {
+        LDA ZP.IDXL
+        STA functionNodeL
+        PHA
+        LDA ZP.IDXH
+        STA functionNodeH
+        PHA
+        STZ planDepth
+        STZ planMax
+        STZ walkStop
+        LDA #wPlan
+        STA walkMode
+        bodyOf();
+        walk();
+        PLA
+        STA ZP.IDXH
+        PLA
+        STA ZP.IDXL
+        LDA planMax
+        CMP #(maxLevels + 1)
+        if (C) { LDA #maxLevels }
+        ASL A
+        ASL A
+        LDY #fnPiNeed
+        STA [ZP.IDX], Y
+        STZ functionNodeL
+        STZ functionNodeH
+    }
+
+    // ---- writing
+
+    // Writes the instruction X with the zero page operand A
+    opZp()
+    {
+        PHA
+        mnem();
+        PLA
+        AsmOut.Byte();
+        AsmOut.NewLine();
+    }
+
+    // Writes the instruction X with the operand #A
+    opImm()
+    {
+        PHA
+        mnem();
+        LDA #'#'
+        AsmOut.Char();
+        PLA
+        AsmOut.Byte();
+        AsmOut.NewLine();
+    }
+
+    // Writes the branch X to the label A
+    opLabel()
+    {
+        PHA
+        mnem();
+        PLA
+        labelName();
+        AsmOut.NewLine();
+    }
+
+    // Writes "Lnn" for A
+    labelName()
+    {
+        PHA
+        LDA #'L'
+        AsmOut.Char();
+        PLA
+        AsmOut.Hex();
+    }
+
+    // Writes the label A: "Lnn:"
+    labelLine()
+    {
+        labelName();
+        LDA #':'
+        AsmOut.Char();
+        AsmOut.NewLine();
+    }
+
+    // gK (CLC or SEC), then gTemp = gLeft gOp the right side, 16 bits: gW 0 the variable at
+    // gRight, 1 #srcValue0-1, 2 the char variable at gRight
+    ar16()
+    {
+        LDX gK
+        opLine();
+        LDA arTya
+        if (NZ)
+        {
+            LDX #Op.Tya
+            opLine();
+            STZ arTya
+            LDA #0
+            ar16Rest();
+        }
+        else
+        {
+            LDA #0
+            ar16Byte();
+        }
+        LDA #1
+        ar16Byte();
+    }
+    ar16Byte()
+    {
+        PHA
+        CLC
+        ADC gLeft
+        LDX #Op.Lda
+        opZp();
+        PLA
+        ar16Rest();
+    }
+    ar16Rest()
+    {
+        PHA
+        LDX gW
+        CPX #1
+        if (Z)
+        {
+            TAX
+            LDA srcValue0, X
+            LDX gOp
+            opImm();
+        }
+        else
+        {
+            CPX #2
+            if (Z)
+            {
+                CMP #0
+                if (NZ)
+                {
+                    LDA #0
+                    LDX gOp
+                    opImm();
+                }
+                else
+                {
+                    LDA gRight
+                    LDX gOp
+                    opZp();
+                }
+            }
+            else
+            {
+                CLC
+                ADC gRight
+                LDX gOp
+                opZp();
+            }
+        }
+        PLA
+        CLC
+        ADC gTemp
+        LDX #Op.Sta
+        opZp();
+    }
+
+    // IDX = level piCur's loop
+    piNode()
+    {
+        LDX piCur
+        LDA piRec+rNodeL, X
+        STA ZP.IDXL
+        LDA piRec+rNodeH, X
+        STA ZP.IDXH
+    }
+
+    // v = p - a for level X; it holds it now
+    piMaterialize()
+    {
+        LDA piRec+rSlot, X
+        STA gLeft
+        LDA piRec+rA, X
+        STA gRight
+        LDA piRec+rV, X
+        STA gTemp
+        LDA bitMasks, X
+        ORA piValid
+        STA piValid
+        STZ gW
+        LDA piRec+rFlags, X
+        AND #fY
+        if (NZ) { INC arTya }           // p's low byte is Y
+        LDA #Op.Sec
+        STA gK
+        LDA #Op.Sbc
+        STA gOp
+        ar16();
+    }
+
+    // ---- the loop
+
+    // The loop in IDX (For or While) as a pointer loop, if it can be one.
+    // C set if it was written.
+    piTry()
+    {
+        LDA functionNodeL
+        STA ZP.IDYL
+        LDA functionNodeH
+        STA ZP.IDYH
+        LDY #fnBase
+        LDA [ZP.IDY], Y
+        if (Z) { CLC return; }          // in the frame
+        LDA piDepth
+        ASL A
+        ASL A
+        LDY #fnPiNeed
+        CMP [ZP.IDY], Y
+        if (C) { CLC return; }          // no room
+        piCheck();
+        if (NC) { return; }
+        genPiLoop();
+        SEC
+    }
+
+    // The loop in IDX, piCheck's: its record (level piDepth), the test before it (or the for's
+    // init), the end and p, Lnn: the body, the for's next, the test at the bottom, Lnn+1: v if
+    // code after it may read it.
+    genPiLoop()
+    {
+        LDA piValid
+        PHA
+        LDX piDepth
+        STX piCur
+        LDA ZP.IDXL
+        STA piRec+rNodeL, X
+        STA loopNodeL
+        LDA ZP.IDXH
+        STA piRec+rNodeH, X
+        STA loopNodeH
+        LDA piFlags
+        STA piRec+rFlags, X
+        LDA vNodeL
+        STA piRec+rVNodeL, X
+        STA ZP.IDXL
+        LDA vNodeH
+        STA piRec+rVNodeH, X
+        STA ZP.IDXH
+        LDY #AST.iOffset
+        LDA [ZP.IDX], Y
+        STA piRec+rV, X
+        LDA aNodeL
+        STA piRec+rANodeL, X
+        STA ZP.IDXL
+        LDA aNodeH
+        STA piRec+rANodeH, X
+        STA ZP.IDXH
+        LDA [ZP.IDX], Y
+        STA piRec+rA, X
+        LDA functionNodeL
+        STA ZP.IDYL
+        LDA functionNodeH
+        STA ZP.IDYH
+        TXA
+        ASL A
+        ASL A
+        LDY #fnPiBase
+        CLC
+        ADC [ZP.IDY], Y
+        STA piRec+rSlot, X
+        LDA piLabel
+        STA piRec+rLabel, X
+        INC piLabel
+        INC piLabel
+        LDA loopDepth
+        INC A
+        STA piRec+rDepth, X
+        LDA bitMasks, X
+        EOR #0xFF
+        AND piValid
+        STA piValid
+
+        // Y for p's low byte: up by 1 tested with !=, in no other such loop, nothing using Y
+        LDA piFlags
+        AND #(fEq | fDown)
+        CMP #fEq
+        if (Z)
+        {
+            LDX piDepth
+            loop
+            {
+                DEX
+                if (MI) { SEC break; }
+                LDA piRec+rFlags, X
+                AND #fY
+                if (NZ) { CLC break; }
+            }
+            if (C)
+            {
+                piNode();
+                LDA #wYSafe
+                STA walkMode
+                STZ walkStop
+                walk();
+                LDA walkStop
+                if (Z)
+                {
+                    LDX piCur
+                    LDA piRec+rFlags, X
+                    ORA #fY
+                    STA piRec+rFlags, X
+                }
+            }
+        }
+
+        // may code after it read v? (rPre bit 1)
+        piLive();
+        LDA #0
+        ROL A
+        ASL A
+        LDX piCur
+        STA piRec+rPre, X
+        STZ walkStop
+
+        // a for's start that meets the condition (rPre bit 7): its init only if v is read
+        // after; else the init and the test before it (rPre bit 0)
+        piNode();
+        piFold();
+        if (C)
+        {
+            LDX piCur
+            LDA piRec+rPre, X
+            ORA #0x80
+            STA piRec+rPre, X
+            AND #2
+            if (NZ) { piInit(); }
+        }
+        else
+        {
+            piInit();
+            piNode();
+            piCond();
+            genCond();
+            openIf();
+            LDX piCur
+            LDA piRec+rPre, X
+            ORA #1
+            STA piRec+rPre, X
+        }
+        LDX piDepth
+        STX piCur
+        piNode();
+        piSetup();
+        INC piDepth
+
+        // Lnn: the body, the for's next, the test
+        piNode();
+        nodeType();
+        LDX #0
+        CMP #AST.NodeType.For
+        if (Z) { INX }
+        TXA
+        loopKind();
+        openBlock();
+        LDX piCur
+        LDA piRec+rLabel, X
+        labelLine();
+        piNode();
+        nodeType();
+        PHA
+        child();
+        PLA
+        CMP #AST.NodeType.For
+        if (NZ) { next(); }
+        genStatement();
+        LDX piDepth
+        DEX
+        STX piCur
+        piNode();
+        nodeType();
+        CMP #AST.NodeType.For
+        if (Z)
+        {
+            LDY #AST.iForNext
+            AST.FollowIDX();
+            isNull();
+            if (NZ) { genEffect(); }
+        }
+        piBottom();
+        exitLoop();
+        DEC piDepth
+        LDX piDepth
+        STX piCur
+        LDA piRec+rLabel, X
+        INC A
+        labelLine();                    // where break and a step that carries go
+
+        // v, if code after the loop may read it
+        LDX piCur
+        LDA piRec+rPre, X
+        AND #2
+        if (NZ) { piMaterialize(); }
+        LDX piCur
+        LDA piRec+rPre, X
+        AND #1
+        if (NZ) { closeBlock(); }
+        PLA
+        STA piValid
+    }
+
+    // A for's init (level piCur), if it has one
+    piInit()
+    {
+        piNode();
+        nodeType();
+        CMP #AST.NodeType.For
+        if (NZ) { return; }
+        LDY #AST.iForInit
+        AST.FollowIDX();
+        isNull();
+        if (NZ) { genEffect(); }
+    }
+
+    // A for (IDX) whose init sets v to a constant that meets the condition (a constant bound)
+    // needs no test before the loop: C set.
+    piFold()
+    {
+        nodeType();
+        CMP #AST.NodeType.For
+        if (NZ) { CLC return; }
+        LDA bNodeL
+        ORA bNodeH
+        if (NZ) { CLC return; }
+        LDA ZP.IDXL
+        PHA
+        LDA ZP.IDXH
+        PHA
+        LDY #AST.iForInit
+        AST.FollowIDX();
+        piSetsConst();
+        PLA
+        STA ZP.IDXH
+        PLA
+        STA ZP.IDXL
+        if (NC) { return; }
+        LDA srcValue1
+        PHA
+        LDA srcValue0
+        PHA
+        piCond();
+        child();
+        next();
+        LDA #CType.Int
+        simpleSource();                 // the bound
+        PLA
+        STA gTemp
+        PLA
+        STA gTemp2                      // the start
+        LDX #0
+        LDA gTemp
+        CMP srcValue0
+        LDA gTemp2
+        SBC srcValue1
+        BVC +2
+        EOR #0x80
+        if (MI) { INX }                 // start < bound
+        LDY #0
+        LDA gTemp
+        CMP srcValue0
+        if (Z)
+        {
+            LDA gTemp2
+            CMP srcValue1
+            if (Z) { INY }              // start == bound
+        }
+        LDA piFlags
+        AND #fNe
+        if (NZ)
+        {
+            TYA
+            EOR #1
+            LSR A
+            return;
+        }
+        STX gTemp
+        STY gTemp2
+        LDA piFlags
+        LSR A                           // C = strict
+        AND #1                          // down
+        ADC #0
+        CMP #1
+        if (Z) { LDA gTemp } else { LDA gTemp ORA gTemp2 }
+        TAX                             // < (<= for > >=)
+        LDA piFlags
+        AND #fDown
+        if (NZ)
+        {
+            TXA
+            EOR #1
+            TAX
+        }
+        TXA
+        LSR A
+    }
+
+    // The for init in IDX (or 0) is v = a constant: C set, srcValue0-1 = it.
+    piSetsConst()
+    {
+        isNull();
+        if (Z) { CLC return; }
+        nodeType();
+        CMP #AST.NodeType.Assign
+        if (NZ) { CLC return; }
+        child();
+        LDA ZP.IDXL
+        PHA
+        LDA ZP.IDXH
+        PHA
+        piIsV();
+        PLA
+        STA ZP.IDXH
+        PLA
+        STA ZP.IDXL
+        if (NC) { return; }
+        next();
+        LDA #CType.Int
+        simpleSource();
+        if (NC) { return; }
+        LDA srcKind
+        CMP #Src.Imm
+        if (NZ) { CLC return; }
+        SEC
+    }
+
+    // The end = a + the bound (+ 1 for <= and - 1 for >= tested with !=; in order upwards
+    // 0xFFFF if it passed it), then p = a + v: level piCur, IDX = its loop.
+    piSetup()
+    {
+        piCond();
+        child();
+        next();                         // the bound
+        piVarOf();
+        if (C)
+        {
+            LDX #0
+            CMP #CType.Char
+            if (Z) { LDX #2 }
+            STX gW
+            LDY #AST.iOffset
+            LDA [ZP.IDX], Y
+            STA gRight
+        }
+        else
+        {
+            LDA #CType.Int
+            simpleSource();
+            LDA #1
+            STA gW
+        }
+        LDA #Op.Clc
+        STA gK
+        STZ piTmp
+        LDX piCur
+        LDA piRec+rFlags, X
+        AND #(fEq | fStrict | fNe)
+        CMP #fEq
+        if (Z)
+        {
+            LDA piRec+rFlags, X
+            AND #fDown
+            if (Z)
+            {
+                // <= tested with !=: + 1
+                LDA gW
+                CMP #1
+                if (Z)
+                {
+                    INC srcValue0
+                    if (Z) { INC srcValue1 }
+                }
+                else
+                {
+                    LDA #Op.Sec
+                    STA gK
+                }
+            }
+            else
+            {
+                // >=: - 1
+                LDA gW
+                CMP #1
+                if (Z)
+                {
+                    LDA srcValue0
+                    if (Z) { DEC srcValue1 }
+                    DEC srcValue0
+                }
+                else
+                {
+                    INC piTmp
+                }
+            }
+        }
+        LDA piRec+rA, X
+        STA gLeft
+        LDA piRec+rSlot, X
+        INC A
+        INC A
+        STA gTemp
+        LDA #Op.Adc
+        STA gOp
+        ar16();
+        LDA piTmp
+        if (NZ)
+        {
+            LDX #Op.Lda
+            LDA #2
+            piSlotOp();
+            LDA #Cond.IsZ
+            openIf();
+            LDX #Op.Dec
+            LDA #3
+            piSlotOp();
+            closeBlock();
+            LDX #Op.Dec
+            LDA #2
+            piSlotOp();
+        }
+        LDX piCur
+        LDA piRec+rFlags, X
+        AND #(fEq | fDown)
+        if (Z)
+        {
+            // past 0xFFFF (a bound that is not negative): 0xFFFF
+            LDA #Cond.IsC
+            openIf();
+            LDA gW
+            if (Z)
+            {
+                LDX #Op.Lda
+                LDA gRight
+                INC A
+                opZp();
+                LDA #Cond.IsPL
+                openIf();
+            }
+            LDA #0xFF
+            ldaImm();
+            LDX #Op.Sta
+            LDA #2
+            piSlotOp();
+            LDX #Op.Sta
+            LDA #3
+            piSlotOp();
+            LDA gW
+            if (Z) { closeBlock(); }
+            closeBlock();
+        }
+        // p = a + v, or a + the for's start
+        LDX piCur
+        LDA piRec+rA, X
+        STA gLeft
+        LDA piRec+rV, X
+        STA gRight
+        LDA piRec+rSlot, X
+        STA gTemp
+        STZ gW
+        LDA #Op.Clc
+        STA gK
+        LDA piRec+rPre, X
+        if (MI)
+        {
+            LDA piRec+rVNodeL, X
+            STA vNodeL
+            LDA piRec+rVNodeH, X
+            STA vNodeH
+            piNode();
+            LDY #AST.iForInit
+            AST.FollowIDX();
+            piSetsConst();
+            LDA srcValue0
+            ORA srcValue1
+            if (Z)
+            {
+                // a + 0: p = a (Y = a's low byte)
+                piYFlag();
+                if (NZ)
+                {
+                    LDX #Op.Ldy
+                    LDA gLeft
+                    opZp();
+                    LDX #Op.Stz
+                    LDA gTemp
+                    opZp();
+                }
+                else
+                {
+                    LDX #Op.Lda
+                    LDA gLeft
+                    opZp();
+                    LDX #Op.Sta
+                    LDA gTemp
+                    opZp();
+                }
+                LDX #Op.Lda
+                LDA gLeft
+                INC A
+                opZp();
+                LDX #Op.Sta
+                LDA gTemp
+                INC A
+                opZp();
+                return;
+            }
+            LDA #1
+            STA gW
+        }
+        ar16();
+        piYFlag();
+        if (NZ)
+        {
+            // Y = p's low byte, which is 0 in p
+            LDX #Op.Ldy
+            LDA gTemp
+            opZp();
+            LDX #Op.Stz
+            LDA gTemp
+            opZp();
+        }
+    }
+
+    // Z clear if level piCur keeps p's low byte in Y
+    piYFlag()
+    {
+        LDX piCur
+        LDA piRec+rFlags, X
+        AND #fY
+    }
+
+    // C set if the innermost loop is a pointer loop (piCur)
+    piInnermost()
+    {
+        LDX piDepth
+        if (Z) { CLC return; }
+        DEX
+        STX piCur
+        LDA piRec+rDepth, X
+        CMP loopDepth
+        if (Z) { SEC return; }
+        CLC
+    }
+
+    // The test at the bottom of the innermost pointer loop
+    piBottom()
+    {
+        LDX piDepth
+        DEX
+        STX piCur
+        LDA piRec+rFlags, X
+        AND #fEq
+        if (NZ)
+        {
+            // p != end
+            LDA #0
+            piEqByte();
+            LDA #1
+            piEqByte();
+        }
+        else
+        {
+            // in order: p - end (p >= end, p < end) or end - p (end >= p, end < p)
+            LDA piRec+rSlot, X
+            STA gLeft
+            INC A
+            INC A
+            STA gRight
+            LDA piRec+rFlags, X
+            AND #(fDown | fStrict)
+            if (NZ) { CMP #(fDown | fStrict) }
+            if (Z)
+            {
+                LDA gLeft
+                LDX gRight
+                STA gRight
+                STX gLeft
+            }
+            LDX #Op.Lda
+            LDA gLeft
+            opZp();
+            LDX #Op.Cmp
+            LDA gRight
+            opZp();
+            LDX #Op.Lda
+            LDA gLeft
+            INC A
+            opZp();
+            LDX #Op.Sbc
+            LDA gRight
+            INC A
+            opZp();
+            LDY piCur
+            LDX #Op.Bcs
+            LDA piRec+rFlags, Y
+            AND #fStrict
+            if (NZ) { LDX #Op.Bcc }
+            LDA piRec+rLabel, Y
+            opLabel();
+        }
+    }
+    // LDA p+A, CMP end+A, BNE Lnn (CPY end for the low byte in Y)
+    piEqByte()
+    {
+        LDX piCur
+        CLC
+        ADC piRec+rSlot, X
+        STA gTemp
+        LDA piRec+rFlags, X
+        AND #fY
+        if (NZ)
+        {
+            LDA gTemp
+            CMP piRec+rSlot, X
+            if (Z)
+            {
+                INC A
+                INC A
+                LDX #Op.Cpy
+                opZp();
+                piEqBne();
+                return;
+            }
+        }
+        LDX #Op.Lda
+        LDA gTemp
+        opZp();
+        LDA gTemp
+        INC A
+        INC A
+        LDX #Op.Cmp
+        opZp();
+        piEqBne();
+    }
+    piEqBne()
+    {
+        LDX piCur
+        LDA piRec+rLabel, X
+        LDX #Op.Bne
+        opLabel();
+    }
+
+    // The expression in IDX steps a pointer loop's variable? Writes the step of p: C set.
+    piStepOf()
+    {
+        nodeType();
+        CMP #AST.NodeType.Assign
+        if (NZ)
+        {
+            CMP #AST.NodeType.PostfixOp
+            if (NZ) { CLC return; }
+        }
+        LDX piDepth
+        loop
+        {
+            DEX
+            if (MI) { CLC return; }
+            STX piCur
+            LDA piRec+rVNodeL, X
+            STA vNodeL
+            LDA piRec+rVNodeH, X
+            STA vNodeH
+            piIsWrite();
+            if (C) { break; }
+            LDX piCur
+        }
+        piStepKind();
+        STA piTmp                       // its way
+        LDX piCur
+        LDA bitMasks, X
+        EOR #0xFF
+        AND piValid
+        STA piValid
+        LDA piRec+rSlot, X
+        STA gTemp
+        STA gLeft
+        LDA piRec+rFlags, X
+        AND #fEq
+        STA gK                          // 0: in order (a carry ends the loop)
+        LDA gW
+        CMP #1
+        if (Z)
+        {
+            LDA srcValue1
+            if (Z)
+            {
+                LDA srcValue0
+                CMP #1
+                if (Z)
+                {
+                    piUnitStep();
+                    SEC
+                    return;
+                }
+            }
+        }
+        LDA piTmp
+        CMP #sUp
+        if (Z)
+        {
+            LDA #Op.Clc
+            STA gK
+            LDA #Op.Adc
+            LDX #Op.Bcs
+        }
+        else
+        {
+            LDA #Op.Sec
+            STA gK
+            LDA #Op.Sbc
+            LDX #Op.Bcc
+        }
+        STA gOp
+        PHX
+        ar16();
+        PLX
+        piExit();
+        SEC
+    }
+
+    // p + 1 or p - 1 (piTmp the way, level piCur; gK 0: a carry ends the loop)
+    piUnitStep()
+    {
+        LDA piTmp
+        CMP #sUp
+        if (Z)
+        {
+            LDX piCur
+            LDA piRec+rFlags, X
+            AND #fY
+            if (NZ)
+            {
+                LDX #Op.Iny
+                opLine();
+            }
+            else
+            {
+                LDX #Op.Inc
+                LDA #0
+                piSlotOp();
+            }
+            LDA #Cond.IsZ
+            openIf();
+            LDX #Op.Inc
+            LDA #1
+            piSlotOp();
+            LDA gK
+            if (Z)
+            {
+                LDX #Op.Beq
+                piExit();
+            }
+            closeBlock();
+            return;
+        }
+        LDX #Op.Lda
+        LDA #0
+        piSlotOp();
+        LDA #Cond.IsZ
+        openIf();
+        LDA gK
+        if (Z)
+        {
+            LDX #Op.Lda
+            LDA #1
+            piSlotOp();
+            LDX #Op.Beq
+            piExit();
+        }
+        LDX #Op.Dec
+        LDA #1
+        piSlotOp();
+        closeBlock();
+        LDX #Op.Dec
+        LDA #0
+        piSlotOp();
+    }
+
+    // Writes the instruction X with level piCur's p + A (0..3: 2 and 3 are the end's)
+    piSlotOp()
+    {
+        LDY piCur
+        CLC
+        ADC piRec+rSlot, Y
+        opZp();
+    }
+
+    // The branch X to the place after level piCur's loop (Lnn+1)
+    piExit()
+    {
+        LDY piCur
+        LDA piRec+rLabel, Y
+        INC A
+        opLabel();
+    }
+
+    // The address in IDX is a[v] of a pointer loop: C set, pOffset = p, iKind = Src.Top.
+    // Preserves: IDX
+    piIndexForm()
+    {
+        LDX piDepth
+        loop
+        {
+            DEX
+            if (MI) { CLC return; }
+            STX piCur
+            LDA piRec+rVNodeL, X
+            STA vNodeL
+            LDA piRec+rVNodeH, X
+            STA vNodeH
+            piAddForm();
+            if (C)
+            {
+                LDX piCur
+                LDA xNodeL
+                CMP piRec+rANodeL, X
+                if (Z)
+                {
+                    LDA xNodeH
+                    CMP piRec+rANodeH, X
+                    if (Z)
+                    {
+                        LDA piRec+rSlot, X
+                        STA pOffset
+                        LDA piRec+rFlags, X
+                        AND #fY
+                        if (Z) { LDA #Src.Top } else { LDA #Src.Next }
+                        STA iKind       // [p] or [p], Y
+                        SEC
+                        return;
+                    }
+                }
+            }
+            LDX piCur
+        }
+    }
+
+    // Before the statement in IDX: v = p - a for each pointer loop whose v it reads and that
+    // does not hold it. Preserves: IDX
+    piBefore()
+    {
+        LDA piDepth
+        if (Z) { return; }
+        LDX #0
+        loop
+        {
+            STX piCur
+            LDA piValid
+            AND bitMasks, X
+            if (Z)
+            {
+                LDA piRec+rVNodeL, X
+                STA vNodeL
+                LDA piRec+rVNodeH, X
+                STA vNodeH
+                LDA piRec+rANodeL, X
+                STA aNodeL
+                LDA piRec+rANodeH, X
+                STA aNodeH
+                piReads();
+                if (C)
+                {
+                    LDX piCur
+                    piMaterialize();
+                }
+            }
+            LDX piCur
+            INX
+            CPX piDepth
+            if (Z) { break; }
+        }
+    }
+
+    // Does the statement in IDX read vNode (other than in aNode[v], and not as its step)?
+    // C set if so. Preserves: IDX
+    piReads()
+    {
+        LDA ZP.IDXL
+        PHA
+        LDA ZP.IDXH
+        PHA
+        LDA #wReads
+        STA walkMode
+        STZ walkStop
+        nodeType();
+        switch (A)
+        {
+            case AST.NodeType.ExprStmt:
+            {
+                child();
+                piIsWrite();
+                if (NC) { walk(); }
+            }
+            case AST.NodeType.If:
+            {
+                child();
+                walk();                 // its condition
+            }
+            case AST.NodeType.Return:
+            {
+                child();
+                isNull();
+                if (NZ) { walk(); }
+            }
+            case AST.NodeType.While:
+            {
+                walk();
+            }
+            case AST.NodeType.For:
+            {
+                walk();
+            }
+        }
+        PLA
+        STA ZP.IDXH
+        PLA
+        STA ZP.IDXL
+        LDA walkStop
+        CMP #1
+    }
+
+    // May code after the loop (loopNode) read vNode? C set if so.
+    piLive()
+    {
+        LDA functionNodeL
+        STA ZP.IDXL
+        LDA functionNodeH
+        STA ZP.IDXH
+        bodyOf();
+        LDA #wLive
+        STA walkMode
+        STZ walkStop
+        walk();
+        LDA walkStop
+        CMP #1
+    }
+
     // ---------------------------------------------------------------- functions
 
     // The Function node in IDX
@@ -5103,6 +7489,8 @@ unit AsmGen
         STA retType
         STZ loopKinds
         STZ loopDepth
+        STZ piDepth
+        STZ piValid
 
         // the frame (planFrames placed the variables)
         STZ frameLocals
@@ -5235,6 +7623,20 @@ unit AsmGen
         STA ZP.IDXH
         PLA
         STA ZP.IDXL
+        LDA pBase
+        if (NZ)
+        {
+            // in zero page: its pointer loops' bytes after its variables
+            CLC
+            ADC gTemp
+            LDY #fnPiBase
+            STA [ZP.IDX], Y
+            LDY #fnPiNeed
+            LDA [ZP.IDX], Y
+            CLC
+            ADC gTemp
+            STA gTemp
+        }
         LDA gTemp
         LDY #fnSize
         STA [ZP.IDX], Y
@@ -5351,7 +7753,12 @@ unit AsmGen
         AsmOut.NewLine();
 
         STZ needFrames
+        STZ piLabel
+        STZ arTya
+        LDA #0x80                   // planning
+        STA piDepth
         planFrames();
+        STZ piDepth
         LDA needFrames
         if (NZ)
         {
@@ -5511,6 +7918,7 @@ unit AsmGen
                 LDA ZP.IDXH
                 STA [rowB], Y
                 placeFunction();
+                piPlanFn();
                 INC fnCount
             }
             next();
@@ -5610,6 +8018,17 @@ unit AsmGen
             }
             LDY #fnBase
             STA [ZP.IDX], Y
+            if (NZ)
+            {
+                // a candidate: its pointer loops' bytes too
+                LDY #fnPiNeed
+                LDA [ZP.IDX], Y
+                CLC
+                LDY #fnSize
+                ADC [ZP.IDX], Y
+                if (C) { LDA #0xFF }
+                STA [ZP.IDX], Y
+            }
             // its place: after the globals for now
             LDA fI
             TAY

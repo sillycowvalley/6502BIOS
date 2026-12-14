@@ -1,0 +1,125 @@
+; The Prime Number Cruncher: Interface Age, June 1980. N to 1000, K to 500, 60,195 trials.
+; The same work as C/Samples/crunch.c and Benchmarks/Crunch.asm: prints "Starting:", 1 and
+; the 168 primes to 997, "Finished." and the time in ms from the BIOS clock.
+;
+;     start = millis();
+;     printf("Starting:\n");
+;     for (n = 1; n <= 1000; n++) {
+;         composite = 0;
+;         for (k = 2; k <= 500; k++) {
+;             l = n / k;
+;             if (l == 0) break;
+;             if (l != 1) {
+;                 if (l * k == n) { composite = 1; break; }
+;             }
+;         }
+;         if (composite == 0) printf("%d ", n);
+;     }
+;     printf("%c\nFinished.\n", 7);
+;     printf("%ld ms\n", millis() - start);
+;
+; Whole numbers, which the magazine allowed; every operand is positive, so the divide and
+; multiply are the VM's unsigned DIVW and MULW. l stays on the stack for its three tests;
+; composite is where the code goes (a composite N skips its print).
+.CONST
+    ZP.TOP0         0x12
+    ZP.NEXT0        0x16
+    ZP.STR          0x1E
+    Print.String    0x22
+    Print.Char      0x24
+    Time.Millis     0x30
+    Long.Sub        0x36
+    Long.Print      0x3E
+
+.DATA
+    STARTING "Starting:\n"
+    FINISHED "\nFinished.\n"
+    MS " ms\n"
+
+.MAIN
+    ; locals (a word at n is BP+n and BP+n-1):
+    ; n      0
+    ; k      -2
+    ; start  -4     (long)
+    ENTER 8
+
+    SYSCALL Time.Millis ; start = millis()
+    PUSHZQ ZP.TOP0
+    POPLQ -4
+    PUSHD STARTING
+    POPZW ZP.STR
+    SYSCALL Print.String
+
+    PUSHW1              ; for (n = 1; n <= 1000; n++)
+    POPLW 0
+nLoop:
+    PUSHW 2             ; for (k = 2; k <= 500; k++)
+    POPLW -2
+kLoop:
+    PUSHLW 0            ; l = n / k
+    PUSHLW -2
+    DIVW
+    DUPW                ; if (l == 0) break: printed
+    PUSHW0
+    EQW
+    BNZF lZero
+    DUPW                ; if (l != 1)
+    PUSHW1
+    EQW
+    BNZF lOne
+    PUSHLW -2           ; if (l * k == n): composite
+    MULW
+    PUSHLW 0
+    EQW
+    BNZF nextN
+    BRAF nextK
+lOne:
+    DROPW
+nextK:
+    INCLW -2            ; k++, while (k <= 500)
+    PUSHLW -2
+    PUSHW 500
+    BLEWR kLoop
+    BRAF printN
+lZero:
+    DROPW
+printN:
+    PUSHLW 0            ; printf("%d ", n)
+    PUSHW0
+    POPZQ ZP.TOP0
+    SYSCALL Long.Print
+    PUSHB 32
+    POPA
+    SYSCALL Print.Char
+nextN:
+    INCLW 0             ; n++, while (n <= 1000)
+    PUSHLW 0
+    PUSHW 1000
+    BLEWR nLoop
+
+    PUSHB 7             ; printf("%c\nFinished.\n", 7)
+    POPA
+    SYSCALL Print.Char
+    PUSHD FINISHED
+    POPZW ZP.STR
+    SYSCALL Print.String
+
+    SYSCALL Time.Millis ; printf("%ld ms\n", millis() - start)
+    PUSHZQ ZP.TOP0
+    POPZQ ZP.NEXT0
+    PUSHLQ -4
+    POPZQ ZP.TOP0
+    SYSCALL Long.Sub
+    PUSHZQ ZP.NEXT0
+    POPZQ ZP.TOP0
+    SYSCALL Long.Print
+    PUSHD MS
+    POPZW ZP.STR
+    SYSCALL Print.String
+
+    DROPW
+    DROPW
+    DROPW
+    DROPW
+    LEAVE
+    HALT

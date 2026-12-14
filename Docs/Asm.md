@@ -82,8 +82,8 @@ free; it fails if a figure shrinks by more than 10%.
 | Program (with the C runtime and System units) | Free |
 |---|---:|
 | `hello.c` | 35,838 |
-| `sieve.c` | 33,353 |
-| `snake.c` (and the OLED unit: 19.3K of tokens, 285 names, 190 declarations) | 12,349 |
+| `sieve.c` | 33,146 |
+| `snake.c` (and the OLED unit: 19.3K of tokens, 285 names, 190 declarations) | 12,325 |
 
 ## Open issues
 
@@ -114,10 +114,10 @@ more than 10%.
 
 | Source | Cycles | Time |
 |---|---:|---:|
-| `sieve.asm` (5.0 KB, from `sieve.c`) | 4,609,259 | 0.33 s |
-| `snake.asm` (38.3 KB, from `snake.c`) | 28,496,263 | 2.04 s |
+| `sieve.asm` (5.6 KB, from `sieve.c`) | 4,847,824 | 0.35 s |
+| `snake.asm` (38.3 KB, from `snake.c`) | 28,499,710 | 2.04 s |
 
-`Benchmarks/Sieve.asm` (with the System units it uses) takes 0.93 s.
+`Benchmarks/Sieve.asm` (with the System units it uses) takes 0.86 s.
 
 Where the time goes, for `snake.asm`: reading the files (the BIOS's `FileNextStream`, 256 bytes
 a call) is about 12%, turning lines into tokens about 25%, and sizing and writing the methods

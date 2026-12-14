@@ -233,7 +233,7 @@ public class AsmTests
     [InlineData("Sieve")]
     [InlineData("Fibo")]
     [InlineData("NRL")]
-    [InlineData("InterfaceAge")]
+    [InlineData("Crunch")]
     [InlineData("Mandelbrot")]
     public void Benchmarks(string name)
     {
@@ -272,8 +272,8 @@ public class AsmTests
     /// </summary>
     [Theory]
     [InlineData("hello.c", 35_838)]
-    [InlineData("sieve.c", 33_353)]
-    [InlineData("snake.c", 12_349)]
+    [InlineData("sieve.c", 33_146)]
+    [InlineData("snake.c", 12_325)]
     public void ArenaLeft(string sample, int recorded)
     {
         string name = Path.GetFileNameWithoutExtension(sample);

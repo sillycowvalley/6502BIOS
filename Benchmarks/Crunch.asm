@@ -1,4 +1,4 @@
-program InterfaceAge
+program Crunch
 {
     // Interface Age, June 1980, "Assignment: Benchmark": the Prime Number Cruncher. For each
     // N to 1000 the K from 2 to 500, L = INT(N / K): L of 0 prints N; L of 1 goes on; N/K
@@ -30,7 +30,8 @@ program InterfaceAge
     //     printf("%c\nFinished.\n", 7);
     //
     // Every division and multiplication is made, unsigned (every operand is positive).
-    // Timed over the whole run, as the magazine timed it.
+    // Timed over the whole run, as the magazine timed it. The same work in C and VM assembly:
+    // Applets/C/Samples/crunch.c and Applets/VM/Samples/Crunch.vma.
 
     #define CPU_65C02S
 

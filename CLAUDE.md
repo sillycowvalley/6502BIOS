@@ -61,7 +61,7 @@ loading and saving a file, ls, hex upload), and optimisations must show a cycle 
   screenshots (to `bin/.../screenshots`, or the folder in `HOPPER6502_SCREENSHOTS`).
 - `Applets/`: the BIOS applets (EDIT, CC, VM, VASM, ...) and their `System/` wrapper units: the
   living copies, maintained here from now on. They build against `Interface/`.
-- `Benchmarks/`: the maintainer's regular benchmarks (Sieve, Fibo, Mandelbrot, NRL, InterfaceAge) as BIOS
+- `Benchmarks/`: the maintainer's regular benchmarks (Sieve, Fibo, Mandelbrot, NRL, Crunch for Interface Age) as BIOS
   applets, one file each, named so versions in other languages can sit beside them. Results and
   definitions in `Benchmarks/README.md`; tests in `tests/Hopper6502.Bios.Tests/RegularBenchmarkTests.cs`.
 - `Interface/`: the binary contract between the BIOS and applets (system call IDs, zero page,
