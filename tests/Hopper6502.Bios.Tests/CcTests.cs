@@ -29,6 +29,7 @@ public class CcTests
     {
         var m = new BiosMachine(boot: false);
         m.Disk.Write("bin/cc", Builds.Applet("C/CC.asm").Image, true);
+        m.Disk.Write("bin/cc2", Builds.Applet("C/CC2.asm").Image, true);
         m.Disk.Write("bin/asm", Builds.Applet("Asm/asm.asm").Image, true);
         foreach (string folder in new[] { "usr", "usr/include", "usr/include/system", "usr/include/interface", "usr/include/c", "c" })
             m.Disk.MakeFolder(folder);
@@ -77,8 +78,7 @@ public class CcTests
         m.Type("cc " + name + "\r");
         m.WaitFor("\n", 50_000_000);
         string text = m.WaitFor("/c $ ", 8_000_000_000);
-        if (text.Contains("Wrote "))
-            text += m.WaitFor("/c $ ", 20_000_000_000);  // the chained asm
+        text += m.FollowChain();            // cc2 (and the asm it chains to)
         return text.Replace("\r", "");
     }
 
@@ -230,15 +230,17 @@ public class CcTests
     /// <summary>
     /// AST.PushIdx, PopIdx and PeekIdx (Applets/C/ast.asm) move the return address on the stack, so
     /// none may be reached by a jump or branch: in cc's optimised build a call that ends a method
-    /// becomes a JMP (a tail call). Every reference to them in /bin/cc must be a JSR.
+    /// becomes a JMP (a tail call). Every reference to them in /bin/cc and /bin/cc2 must be a JSR.
     /// </summary>
     [Fact]
     public void IdxHelpersAreNotTailCalls()
     {
-        var r = Builds.Applet("C/CC.asm");
+        foreach (var r in new[] { Builds.Applet("C/CC.asm"), Builds.Applet("C/CC2.asm") })
         foreach (string name in new[] { "AST.PushIdx", "AST.PopIdx", "AST.PeekIdx" })
         {
-            int target = r.Methods.Single(x => x.Name == name && !x.IsInlined).Address;
+            var helper = r.Methods.SingleOrDefault(x => x.Name == name && !x.IsInlined);
+            if (helper == null) continue;       // not in this half
+            int target = helper.Address;
             for (int a = r.Origin; a < r.End - 2; a++)
             {
                 byte op = r.Memory[a];
@@ -248,6 +250,65 @@ public class CcTests
                 Assert.False(jump || branch, $"{name} reached by 0x{op:X2} at 0x{a:X4} ({at?.Path}:{at?.Line})");
             }
         }
+    }
+
+    /// <summary>
+    /// cc and cc2 meet at Tree.treePage (Applets/C/Tree.asm): the tree is built from there and
+    /// loaded back there, so both programs must end below it. It is the page after the larger,
+    /// which leaves the tree as much room as can be.
+    /// </summary>
+    [Fact]
+    public void TreePage()
+    {
+        int page = (int)Builds.Applet("C/CC.asm").Constants["Tree.treePage"];
+        int end = Math.Max(Builds.Applet("C/CC.asm").End, Builds.Applet("C/CC2.asm").End);
+        Assert.True(end <= page * 256, $"the programs end at 0x{end:X4}: Tree.treePage must be 0x{(end + 255) / 256:X2}");
+        Assert.True(page * 256 - end < 256, $"the programs end at 0x{end:X4}: Tree.treePage can be 0x{(end + 255) / 256:X2}");
+    }
+
+    /// <summary>An error in the source stops the chain: cc shows it and cc2 and asm do not run.</summary>
+    [Fact]
+    public void AnErrorStopsTheChain()
+    {
+        var m = Card(Sample("hello.c"), ("c/bad.c", "void main() {\n    int x;\n    x = ;\n}\n"));
+        string text = Compile(m, "bad");
+        log.WriteLine(text);
+        Assert.Contains("Error: 0x09", text);   // a syntax error, as cc has always shown it
+        Assert.DoesNotContain("cc2", text);
+        Assert.DoesNotContain("Wrote", text);
+        Assert.DoesNotContain(m.Disk.AllFiles(), f => f.Path.StartsWith("/c/bad.a", StringComparison.Ordinal));
+    }
+
+    /// <summary>An error cc2 finds (a break outside a loop) stops the chain too: no .asm, no asm, and the tree is gone.</summary>
+    [Fact]
+    public void AGenerationErrorStopsTheChain()
+    {
+        var m = Card(Sample("hello.c"), ("c/bad.c", "void main() {\n    break;\n}\n"));
+        string text = Compile(m, "bad");
+        log.WriteLine(text);
+        Assert.Contains("cc2 bad.c", text);
+        Assert.Contains("No output: bad.asm", text);
+        Assert.DoesNotContain("asm bad", text);
+        Assert.DoesNotContain(m.Disk.AllFiles(), f => f.Path.StartsWith("/c/bad.a", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// fmandel.c with 50 more functions of 8 lines each (about 530 lines): cc's tree and cc2's
+    /// tables fit (Docs/CC.md, "Two programs": 51 fit, 52 do not; one program took 40).
+    /// </summary>
+    [Fact]
+    public void ALargeProgramFits()
+    {
+        string src = File.ReadAllText(Sample("fmandel.c"));
+        var sb = new StringBuilder();
+        for (int i = 0; i < 50; i++)
+            sb.Append($"int f{i}(int a, int b) {{\n    int c;\n    c = a * b + {i};\n    if (c > 100) {{\n        c = c - a;\n    }}\n    return c;\n}}\n\n");
+        int at = src.IndexOf("void main(", StringComparison.Ordinal);
+        var m = Card(Sample("hello.c"), ("c/big.c", src[..at] + sb + src[at..]));
+        string text = Compile(m, "big");
+        log.WriteLine(text);
+        Assert.Contains("big: ", text);
+        Assert.DoesNotContain(m.Disk.AllFiles(), f => f.Path == "/c/big.ast");
     }
 
     [Fact]

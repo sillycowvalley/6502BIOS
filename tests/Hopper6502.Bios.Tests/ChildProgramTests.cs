@@ -5,7 +5,7 @@ namespace Hopper6502.Bios.Tests;
 /// <summary>
 /// A program that runs another and carries on afterwards, through the chain queue (Docs/Shell.md,
 /// "Chained commands"): time (Applets/Commands/time.asm) queues the command and then its own
-/// "time -r start" line; cc -r and asm -r compile, assemble and run.
+/// "time -r start" line; cc -r (through cc2 -r) and asm -r compile, assemble and run.
 /// </summary>
 public class ChildProgramTests
 {
@@ -54,10 +54,10 @@ public class ChildProgramTests
     public void TimeAroundCcWhichChainsAsm()
     {
         var m = Machine();
-        long plain = Session(m, "cc hello", 2).Cycles;
-        var (text, cycles) = Session(m, "time cc hello", 4);
-        int cc = text.IndexOf("/c $ cc hello\n"), asm = text.IndexOf("/c $ asm hello.asm\n"), resume = text.IndexOf("/c $ time -r ");
-        Assert.True(cc >= 0 && asm > cc && resume > asm, "cc, then the asm it chains, then time's own line");
+        long plain = Session(m, "cc hello", 3).Cycles;
+        var (text, cycles) = Session(m, "time cc hello", 5);
+        int cc = text.IndexOf("/c $ cc hello\n"), cc2 = text.IndexOf("/c $ cc2 hello.c\n"), asm = text.IndexOf("/c $ asm hello.asm\n"), resume = text.IndexOf("/c $ time -r ");
+        Assert.True(cc >= 0 && cc2 > cc && asm > cc2 && resume > asm, "cc, then the cc2 and asm it chains, then time's own line");
         Assert.Contains("hello: ", text);
         Assert.Matches(@"real 0\.\d\d\n/c \$ $", text);
         log.WriteLine($"time's round trip: {cycles - plain:N0} cycles more than cc hello alone");
@@ -100,7 +100,8 @@ public class ChildProgramTests
     public void CcDashRCompilesAssemblesAndRuns()
     {
         var m = Machine();
-        var (text, _) = Session(m, "cc -r hello", 3);
+        var (text, _) = Session(m, "cc -r hello", 4);
+        Assert.Contains("/c $ cc2 -r hello.c\n", text);
         Assert.Contains("/c $ asm -r hello.asm\n", text);
         Assert.Contains("hello: ", text);
         Assert.EndsWith("/c $ hello\nHello World!\n/c $ ", text);
@@ -120,7 +121,7 @@ public class ChildProgramTests
     public void TimeAroundCompileAndRun()
     {
         var m = Machine();
-        var (text, _) = Session(m, "time cc -r hello", 5);
+        var (text, _) = Session(m, "time cc -r hello", 6);
         Assert.Matches(@"/c \$ hello\nHello World!\n/c \$ time -r [0-9A-F]{8}\nreal \d+\.\d\d\n/c \$ $", text);
     }
 }

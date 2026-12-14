@@ -2,7 +2,7 @@ unit AST
 {
     uses "../System/Shared"
     
-    friend Parser, CC, Errors, AsmGen;
+    friend Parser, CC, CC2, Errors, AsmGen, Tree;
     
     // AST zero page allocation
     const byte astSlots = 0x80;

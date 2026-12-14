@@ -78,18 +78,19 @@ public class AppletWorkflowTests
         }
 
         /// <summary>
-        /// Types a command that chains to another (cc chains to asm) and returns what both printed,
-        /// up to the prompt after the second.
+        /// Types a command that chains to others (cc chains to cc2, cc2 to asm) and returns what they
+        /// printed, up to the last prompt: a prompt with a chained line after it is not the last.
         /// </summary>
         public string RunChained(string command, long maxCycles = 1_600_000_000)
         {
             int start = output.Length;
+            int quiet = 0;
             Session.Send(command + "\r");
             Pump(() =>
             {
                 string text = output.ToString()[start..];
-                return text.EndsWith("$ ", StringComparison.Ordinal)
-                    && (text.Split("$ ").Length > 2 || !text.Contains("Wrote ", StringComparison.Ordinal));
+                if (!text.EndsWith("$ ", StringComparison.Ordinal)) { quiet = 0; return false; }
+                return ++quiet > 25;            // 2M cycles with nothing after the prompt
             }, maxCycles);
             return output.ToString()[start..];
         }
@@ -98,6 +99,7 @@ public class AppletWorkflowTests
         public void InstallC()
         {
             Install("C/CC.asm", "cc");
+            Install("C/CC2.asm", "cc2");
             Install("Asm/asm.asm", "asm");
             Install(Path.Combine("Commands", "mkdir.asm"), "mkdir");
             foreach (string folder in new[] { "/usr", "/usr/include", "/usr/include/c" }) Run("mkdir " + folder);
