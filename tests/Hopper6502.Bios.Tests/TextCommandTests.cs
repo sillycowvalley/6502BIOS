@@ -28,6 +28,9 @@ public class TextCommandTests
         return text;
     }
 
+    /// <summary>The last command line's exit status (Address.ExitStatus): 0, or 0x02 Failed.</summary>
+    private static byte Status(BiosMachine m) => m.Sbc.PeekRam(0x0642);
+
     private static string Lines(int from, int to) => string.Concat(Enumerable.Range(from, to - from + 1).Select(i => $"line {i}\n"));
 
     private static byte[] Ascii(string text) => Encoding.ASCII.GetBytes(text);
@@ -156,12 +159,19 @@ public class TextCommandTests
         Assert.Equal("nothing: file not found\nb:line 299\n", Run(m, "grep 299 a nothing b"));
         Assert.Equal("13\n", Run(m, "grep -c 25 b"));                // 25, 125, 225, 250-259
         Assert.Equal("a:0\nb:300\n", Run(m, "grep -c line a b"));
+        Assert.Equal(0, Status(m));                                   // a line selected
         Assert.Equal("", Run(m, "grep Apple a"));                     // case matters
+        Assert.Equal(2, Status(m));                                   // Failed: none
+        Assert.Equal("", Run(m, "grep -q apple a b"));                // -q: only the status
+        Assert.Equal(0, Status(m));
+        Assert.Equal("", Run(m, "grep -q Apple a b"));
+        Assert.Equal(2, Status(m));
         Assert.Equal("apple pie\npineapple\napple\n", Run(m, "grep -i APPLE a"));   // -i: it does not
         Assert.Equal("1:apple pie\n", Run(m, "grep -in PIE a"));
         Assert.Equal("a\n", Run(m, "grep -l apple a b"));            // -l: the files' names
         Assert.Equal("a\nb\n", Run(m, "grep -l e a b"));
         Assert.Equal("nothing: file not found\n", Run(m, "grep x nothing"));
+        Assert.Equal(2, Status(m));
         Assert.Equal("filename expected\n", Run(m, "grep apple"));
     }
 
@@ -181,13 +191,24 @@ public class TextCommandTests
             d.Write("v", Ascii("abcdefghij\ngk"), false);
         });
         Assert.Equal("", Run(m, "cmp x y"));
+        Assert.Equal(0, Status(m));
         Assert.Equal("x z differ: char 2501, line 358\n", Run(m, "cmp x z"));
+        Assert.Equal(2, Status(m));                                   // Failed: they differ
+        Assert.Equal("", Run(m, "cmp -s x z"));                       // -s: only the status
+        Assert.Equal(2, Status(m));
+        Assert.Equal("", Run(m, "cmp -s x y"));
+        Assert.Equal(0, Status(m));
+        Assert.Equal("", Run(m, "cmp -s short x"));
+        Assert.Equal(2, Status(m));
+        Assert.Equal("", Run(m, "cmp -sl x z"));
+        Assert.Equal(2, Status(m));
         Assert.Equal("EOF on short\n", Run(m, "cmp short x"));
         Assert.Equal(" 2501 142 172\n", Run(m, "cmp -l x z"));      // 'b' and 'z' in octal
         Assert.Equal("   11 145  12\n   12  12 147\n", Run(m, "cmp -l w v"));
         Assert.Equal("EOF on short\n", Run(m, "cmp -l short x"));
         Assert.Equal("EOF on short\n", Run(m, "cmp x short"));
         Assert.Equal("nothing: file not found\n", Run(m, "cmp nothing x"));
+        Assert.Equal(2, Status(m));
         Assert.Equal("nothing: file not found\n", Run(m, "cmp x nothing"));
         Assert.Equal("filename expected\n", Run(m, "cmp x"));
     }
