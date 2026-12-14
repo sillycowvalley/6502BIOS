@@ -211,7 +211,7 @@ Meter checks, supply not connected:
 | 2 | continuity | H2 pin 2 and U8's socket pin 40 | beep |
 | 3 | continuity | H2 pin 1 and U8's socket pin 20 | beep |
 | 4 | continuity | J3 pin 2 and H8 pin 29 (PHI2) | beep |
-| 5 | continuity | J3 pin 1 and X1's pin-8 receptacles (OSC) | beep |
+| 5 | continuity | J3 pin 1 and X1's pin-8 receptacles | beep |
 
 **Stop** if step 1 stays under 10 R: a short (a solder bridge at a socket's VCC or GND pin, or a
 cap in backwards).
