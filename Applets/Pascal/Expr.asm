@@ -17,6 +17,7 @@ unit Expr
     const byte exTemp    = 0x6A;
     const byte exDepth   = 0x6B;
     const byte exCount   = 0x85;          // shiftBy's count
+    const byte exSize    = 0xAE;          // Designator: a record's size
 
     const byte lvFactor  = 1;
     const byte lvTerm    = 2;
@@ -446,10 +447,14 @@ unit Expr
             Scanner.Next();
             return;
         }
+        CMP #Symbols.stRecord
+        if (Z) { recordValue(); return; }
         CMP #Symbols.stRef
         if (Z)
         {
             LDA Gen.dType
+            CMP #Gen.tRec
+            if (Z) { recordValue(); return; }
             CMP #Gen.tStr
             if (Z)
             {
@@ -510,6 +515,16 @@ unit Expr
         }
         PLA
         Pas.ErrorIndex();
+    }
+
+    // D = a record's field (SymPtr: the record or a var record)
+    recordValue()
+    {
+        Designator();
+        if (NC) { Pas.ErrorType(); }        // a record whole is not a value
+        LDA exType
+        STA Gen.dType
+        idyValue();
     }
 
     // D = a string variable: X = its mode (Gen.smZp ...), A = its value
@@ -661,6 +676,9 @@ unit Expr
         CMP #Symbols.stRef
         if (Z)
         {
+            LDA exType
+            CMP #Gen.tRec
+            if (Z) { CheckLevel(); recordAddress(); return; }
             // the address it holds
             CheckLevel();
             LDA #Gen.kFrame
@@ -672,6 +690,20 @@ unit Expr
             STA Gen.dVal0
             Scanner.Next();
             return;
+        }
+        CMP #Symbols.stRecord
+        if (Z) { recordAddress(); return; }
+        LDY #Symbols.eStore
+        LDA [Symbols.SymPtr], Y
+        CMP #Symbols.stArray
+        if (Z)
+        {
+            LDY #Symbols.eElem
+            LDA [Symbols.SymPtr], Y
+            CMP #Gen.tRec
+            if (Z) { recordAddress(); return; }
+            LDY #Symbols.eStore
+            LDA [Symbols.SymPtr], Y
         }
         CMP #Symbols.stString
         if (Z)
@@ -751,6 +783,16 @@ unit Expr
         STA exType
     }
 
+    // A var argument that is a record, an element of records or a field: its address (D, in TOP)
+    recordAddress()
+    {
+        Designator();
+        LDA #(tIdyTop % 256)
+        LDY #(tIdyTop / 256)
+        Gen.Fmt();
+        topInt();
+    }
+
     // D = an int in TOP
     topInt()
     {
@@ -805,6 +847,19 @@ unit Expr
         }
         IndexToIdy();
         ElementType();
+        CMP #Gen.tRec
+        if (Z)
+        {
+            // an element that is a record: one of its fields
+            LDY #Symbols.eArgs
+            LDA [Symbols.SymPtr], Y
+            FieldSuffix();
+            if (NC) { Pas.ErrorType(); }    // a record whole is not a value
+            LDA exType
+            STA Gen.dType
+            idyValue();
+            return;
+        }
         STA Gen.dType
         STZ Gen.dVal0
         Gen.Width();
@@ -834,6 +889,129 @@ unit Expr
         STA Gen.dKind
     }
 
+    const string tMulSize = "LDA #%n|STA ZP.NEXT0|STZ ZP.NEXT1|CMath.Mul16();|";
+
+    // A = the size of an element of the array or string at SymPtr
+    ElemSize()
+    {
+        ElementType();
+        CMP #Gen.tRec
+        if (Z)
+        {
+            LDY #Symbols.eParams
+            LDA [Symbols.SymPtr], Y
+            return;
+        }
+        Gen.Width();
+    }
+
+    const string tPtrIdy  = "LDA %n|STA ZP.IDYL|LDA ";
+    const string tPtrIdy2 = "%n|STA ZP.IDYH|";
+    const string tAddIdy  = "CLC|LDA ZP.IDYL|ADC #%n|STA ZP.IDYL|BCC +2|INC ZP.IDYH|";
+
+    // Tok is a record's name (SymPtr: a record, a var record or an array of records): ZP.IDY =
+    // its address, then a field's if `.field` follows. exType = the field's type, or tRec and
+    // exSize = the record's size for the record whole (C clear then).
+    Designator()
+    {
+        LDY #Symbols.eStore
+        LDA [Symbols.SymPtr], Y
+        CMP #Symbols.stRecord
+        if (Z)
+        {
+            LDY #Symbols.eAddr
+            LDA [Symbols.SymPtr], Y
+            STA Gen.FmtNumL
+            LDA #(tPtrIdy % 256)
+            LDY #(tPtrIdy / 256)
+            Gen.Fmt();
+            INC Gen.FmtNumL
+            LDA #(tPtrIdy2 % 256)
+            LDY #(tPtrIdy2 / 256)
+            Gen.Fmt();
+            LDY #Symbols.eArgs
+            LDA [Symbols.SymPtr], Y
+            PHA
+            Scanner.Next();
+            PLA
+            FieldSuffix();
+            return;
+        }
+        CMP #Symbols.stRef
+        if (Z)
+        {
+            RefToIdy();
+            LDY #Symbols.eElem
+            LDA [Symbols.SymPtr], Y
+            PHA
+            Scanner.Next();
+            PLA
+            FieldSuffix();
+            return;
+        }
+        // an array of records: an element
+        LDA Symbols.SymIndex
+        PHA
+        Scanner.Next();
+        LDA Scanner.Tok
+        CMP #Scanner.tLBrack
+        if (NZ) { Pas.ErrorIndex(); }
+        Scanner.Next();
+        Inner();
+        LDA Scanner.Tok
+        CMP #Scanner.tRBrack
+        if (NZ) { Pas.ErrorExpected(); }
+        Scanner.Next();
+        PLA
+        Symbols.At();
+        IndexToIdy();
+        LDY #Symbols.eArgs
+        LDA [Symbols.SymPtr], Y
+        FieldSuffix();
+    }
+
+    // A = a record type's entry: `.field` (Tok '.') adds the field's offset to ZP.IDY: C set,
+    // exType its type. Else the record whole: C clear, exType tRec, exSize its size.
+    FieldSuffix()
+    {
+        PHA
+        LDA Scanner.Tok
+        CMP #Scanner.tDot
+        if (NZ)
+        {
+            PLA
+            Symbols.At();
+            LDY #Symbols.eCount
+            LDA [Symbols.SymPtr], Y
+            STA exSize
+            LDA #Gen.tRec
+            STA exType
+            CLC
+            return;
+        }
+        Scanner.Next();
+        LDA Scanner.Tok
+        CMP #Scanner.tIdent
+        if (NZ) { Pas.ErrorExpected(); }
+        PLA
+        Symbols.FindField();
+        if (NC) { Pas.ErrorUnknown(); }
+        LDY #Symbols.eType
+        LDA [Symbols.SymPtr], Y
+        STA exType
+        LDY #Symbols.eAddr
+        LDA [Symbols.SymPtr], Y
+        if (NZ)
+        {
+            STA Gen.FmtNumL
+            LDA #(tAddIdy % 256)
+            LDY #(tAddIdy / 256)
+            Gen.Fmt();
+        }
+        Scanner.Next();
+        SEC
+    }
+
     // A = the element type of the array or string at SymPtr
     ElementType()
     {
@@ -855,26 +1033,23 @@ unit Expr
         LDA Gen.dType
         CMP #Gen.tLong
         if (C) { Pas.ErrorType(); }
-        ElementType();
-        Gen.Width();
-        STA exTemp                          // the element's width: 1, 2 or 4
+        ElemSize();
+        STA exTemp                          // the element's size
         LDA Gen.dKind
         CMP #Gen.kConst
         if (Z)
         {
             // a constant index: its offset
             LDA Gen.dVal0
-            STA Gen.FmtNumL
+            STA ZP.ACCL
             LDA Gen.dVal1
-            STA Gen.FmtNumH
+            STA ZP.ACCH
             LDA exTemp
-            loop
-            {
-                LSR A
-                if (Z) { break; }
-                ASL Gen.FmtNumL
-                ROL Gen.FmtNumH
-            }
+            Parse.mulAcc();
+            LDA ZP.ACCL
+            STA Gen.FmtNumL
+            LDA ZP.ACCH
+            STA Gen.FmtNumH
             LDY #Symbols.eStore
             LDA [Symbols.SymPtr], Y
             CMP #Symbols.stImage
@@ -911,15 +1086,31 @@ unit Expr
         {
             indexTop();
             LDA exTemp
-            loop
+            DEC A
+            AND exTemp
+            if (Z)
             {
-                LSR A
-                if (Z) { break; }
-                PHA
-                LDA #(tShiftTop % 256)
-                LDY #(tShiftTop / 256)
-                Gen.Fmt();
-                PLA
+                // a power of two: shifts
+                LDA exTemp
+                loop
+                {
+                    LSR A
+                    if (Z) { break; }
+                    PHA
+                    LDA #(tShiftTop % 256)
+                    LDY #(tShiftTop / 256)
+                    Gen.Fmt();
+                    PLA
+                }
+            }
+            else
+            {
+                LDA exTemp
+                STA Gen.FmtNumL
+                LDA #(tMulSize % 256)
+                LDY #(tMulSize / 256)
+                LDX #Gen.uMath
+                Gen.Call();
             }
         }
         LDY #Symbols.eStore

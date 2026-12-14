@@ -25,6 +25,8 @@ unit Parse
     const byte pWidth    = 0x78;          // Write's field width
     const byte pDecimals = 0x79;          // and decimals (0xFF: none)
     const byte argOff    = 0x7A;          // a routine's parameters' bytes so far
+    const byte tyRec     = 0xAC;          // parseType's record type (or an array's element's)
+    const byte tySize    = 0xAD;          // its size (an array's element's size)
     const byte pRef      = 0x5F;          // routine: the parameters being declared are var parameters
     const byte DirAddr   = 0x59;          // an assignment's zero page variable, for its last operation
     const byte DirType   = 0x5A;          // and its type (0: none)
@@ -187,7 +189,7 @@ unit Parse
             CMP #Scanner.kBegin
             if (Z) { break; }
             CMP #Scanner.kType
-            if (Z) { Pas.ErrorUnsupported(); }
+            if (Z) { typeSection(); continue; }
             CMP #Scanner.kLabel
             if (Z) { Pas.ErrorUnsupported(); }
             Pas.ErrorExpected();
@@ -283,37 +285,85 @@ unit Parse
         Gen.Fmt();
     }
 
+    // ZP.ACC = ZP.ACC * A (16 bits, as the compiler works it out). Munts: ZP.TOP0-1, NEXT0-1
+    mulAcc()
+    {
+        STA ZP.NEXT2
+        STZ ZP.TOP0
+        STZ ZP.TOP1
+        loop
+        {
+            LDA ZP.NEXT2
+            if (Z) { break; }
+            LSR ZP.NEXT2
+            if (C)
+            {
+                CLC
+                LDA ZP.TOP0
+                ADC ZP.ACCL
+                STA ZP.TOP0
+                LDA ZP.TOP1
+                ADC ZP.ACCH
+                STA ZP.TOP1
+            }
+            ASL ZP.ACCL
+            ROL ZP.ACCH
+        }
+        LDA ZP.TOP0
+        STA ZP.ACCL
+        LDA ZP.TOP1
+        STA ZP.ACCH
+    }
+
     allocate()
     {
         LDY #Symbols.eType
         LDA [Symbols.SymPtr], Y
         CMP #Gen.tStr
         if (Z) { strAllocate(); return; }
-        LDY #Symbols.eElem
-        LDA [Symbols.SymPtr], Y
-        Gen.Width();
-        STA pTemp                           // the element's width
-        LDY #Symbols.eCount
-        LDA [Symbols.SymPtr], Y
-        STA ZP.ACCL
-        INY
-        LDA [Symbols.SymPtr], Y
-        STA ZP.ACCH
-        LDY #Symbols.eLo
-        LDA [Symbols.SymPtr], Y
-        STA ZP.IDXL
-        INY
-        LDA [Symbols.SymPtr], Y
-        STA ZP.IDXH
-        LDA pTemp
-        loop
+        CMP #Gen.tRec
+        if (Z)
         {
-            LSR A
-            if (Z) { break; }
-            ASL ZP.ACCL
-            ROL ZP.ACCH
-            ASL ZP.IDXL
-            ROL ZP.IDXH
+            // a record: its size, cleared
+            LDY #Symbols.eCount
+            LDA [Symbols.SymPtr], Y
+            STA ZP.ACCL
+            STZ ZP.ACCH
+            STZ ZP.IDXL
+            STZ ZP.IDXH
+        }
+        else
+        {
+            Expr.ElemSize();
+            STA pTemp                       // the element's size
+            LDY #Symbols.eCount
+            LDA [Symbols.SymPtr], Y
+            STA ZP.ACCL
+            INY
+            LDA [Symbols.SymPtr], Y
+            STA ZP.ACCH
+            LDA pTemp
+            mulAcc();                       // count * size
+            LDA ZP.ACCL
+            PHA
+            LDA ZP.ACCH
+            PHA
+            LDY #Symbols.eLo
+            LDA [Symbols.SymPtr], Y
+            STA ZP.ACCL
+            INY
+            LDA [Symbols.SymPtr], Y
+            STA ZP.ACCH
+            LDA pTemp
+            mulAcc();                       // the low bound's offset
+            LDA ZP.ACCL
+            STA ZP.IDXL
+            LDA ZP.ACCH
+            STA ZP.IDXH
+            PLA
+            STA ZP.ACCH
+            PLA
+            STA ZP.ACCL
         }
         LDA ZP.ACCL
         STA Gen.FmtNumL
@@ -538,6 +588,39 @@ unit Parse
         LDA #Symbols.sVar
         LDY #Symbols.eKind
         STA [Symbols.SymPtr], Y
+        LDA tyArray
+        if (Z)
+        {
+            LDA tyType
+            CMP #Gen.tRec
+            if (Z)
+            {
+                // a record: its memory in the heap, taken when the program starts
+                LDA Level
+                if (NZ) { Pas.ErrorUnsupported(); }  // a routine's record: not yet
+                LDA #Gen.tRec
+                LDY #Symbols.eType
+                STA [Symbols.SymPtr], Y
+                LDA #Symbols.stRecord
+                INY
+                STA [Symbols.SymPtr], Y
+                LDA #2
+                global();
+                LDY #Symbols.eCount
+                LDA tySize
+                STA [Symbols.SymPtr], Y
+                LDY #Symbols.eArgs
+                LDA tyRec
+                STA [Symbols.SymPtr], Y
+                LDX arrCount
+                CPX #maxArrays
+                if (C) { Pas.ErrorTooMany(); }
+                LDA Symbols.SymIndex
+                STA arrList, X
+                INC arrCount
+                return;
+            }
+        }
         LDA tyType
         CMP #Gen.tStr
         if (Z)
@@ -593,6 +676,12 @@ unit Parse
             INY
             LDA tyCount+1
             STA [Symbols.SymPtr], Y
+            LDY #Symbols.eParams
+            LDA tySize
+            STA [Symbols.SymPtr], Y     // the element's size
+            LDY #Symbols.eArgs
+            LDA tyRec
+            STA [Symbols.SymPtr], Y     // a record element's type
             LDX arrCount
             CPX #maxArrays
             if (C) { Pas.ErrorTooMany(); }
@@ -664,6 +753,8 @@ unit Parse
     {
         STZ tyArray
         LDA Scanner.Tok
+        CMP #Scanner.kRecord
+        if (Z) { anonymousRecord(); return; }
         CMP #Scanner.kArray
         if (Z)
         {
@@ -693,15 +784,66 @@ unit Parse
             Expect();
             LDA #Scanner.kOf
             Expect();
-            typeName();
+            LDA Scanner.Tok
+            CMP #Scanner.kRecord
+            if (Z)
+            {
+                // of an unnamed record type (tyLo and tyCount kept)
+                LDA tyLo
+                PHA
+                LDA tyLo+1
+                PHA
+                LDA tyCount
+                PHA
+                LDA tyCount+1
+                PHA
+                anonymousRecord();
+                PLA
+                STA tyCount+1
+                PLA
+                STA tyCount
+                PLA
+                STA tyLo+1
+                PLA
+                STA tyLo
+            }
+            else
+            {
+                typeName();
+            }
+            LDA tyArray
+            if (NZ) { Pas.ErrorUnsupported(); } // arrays of arrays: not yet
             LDA tyType
             CMP #Gen.tStr
             if (Z) { Pas.ErrorUnsupported(); }  // arrays of strings: not yet
             STA tyElem
+            CMP #Gen.tRec
+            if (NZ)
+            {
+                Gen.Width();
+                STA tySize                  // the element's size (a record's: typeName's)
+            }
             INC tyArray
             return;
         }
         typeName();
+    }
+
+    // record ... end with no name: a type entry with no name, then recordDef
+    anonymousRecord()
+    {
+        LDA pFirst
+        PHA
+        LDA pCount
+        PHA
+        STZ Scanner.IdLen
+        Symbols.Add();
+        LDA Symbols.SymIndex
+        recordDef();
+        PLA
+        STA pCount
+        PLA
+        STA pFirst
     }
 
     // an array's bound: a constant (D)
@@ -716,6 +858,7 @@ unit Parse
     // a type's name: tyType
     typeName()
     {
+        STZ tyArray
         LDA Scanner.Tok
         CMP #Scanner.kString
         if (Z)
@@ -749,10 +892,265 @@ unit Parse
         if (NC) { Pas.ErrorUnknown(); }
         CMP #Symbols.sType
         if (NZ) { Pas.ErrorType(); }
+        Scanner.Next();
+        LDY #Symbols.eStore
+        LDA [Symbols.SymPtr], Y
+        CMP #Symbols.stArray
+        if (Z)
+        {
+            // an array type
+            LDY #Symbols.eLo
+            LDA [Symbols.SymPtr], Y
+            STA tyLo
+            INY
+            LDA [Symbols.SymPtr], Y
+            STA tyLo+1
+            INY
+            LDA [Symbols.SymPtr], Y         // eElem
+            STA tyElem
+            INY
+            LDA [Symbols.SymPtr], Y         // eCount
+            STA tyCount
+            INY
+            LDA [Symbols.SymPtr], Y
+            STA tyCount+1
+            LDY #Symbols.eParams
+            LDA [Symbols.SymPtr], Y
+            STA tySize
+            LDY #Symbols.eArgs
+            LDA [Symbols.SymPtr], Y
+            STA tyRec
+            LDA #Gen.tInt
+            STA tyType
+            LDA #1
+            STA tyArray
+            return;
+        }
         LDY #Symbols.eType
         LDA [Symbols.SymPtr], Y
         STA tyType
+        CMP #Gen.tRec
+        if (Z)
+        {
+            LDA Symbols.SymIndex
+            STA tyRec
+            LDY #Symbols.eCount
+            LDA [Symbols.SymPtr], Y
+            STA tySize
+            return;
+        }
+        CMP #Gen.tStr
+        if (Z)
+        {
+            LDY #Symbols.eCount
+            LDA [Symbols.SymPtr], Y
+            STA tyCount
+            STZ tyCount+1
+        }
+    }
+
+    // type name = type; ...
+    typeSection()
+    {
         Scanner.Next();
+        loop
+        {
+            LDA Scanner.Tok
+            CMP #Scanner.tIdent
+            if (NZ) { break; }
+            Symbols.Add();
+            LDA Symbols.SymIndex
+            PHA
+            Scanner.Next();
+            LDA #Scanner.tEq
+            Expect();
+            LDA Scanner.Tok
+            CMP #Scanner.kRecord
+            if (Z)
+            {
+                PLA
+                PHA
+                recordDef();
+            }
+            else
+            {
+                STZ tyArray
+                parseType();
+            }
+            PLA
+            Symbols.At();
+            LDA #Symbols.sType
+            LDY #Symbols.eKind
+            STA [Symbols.SymPtr], Y
+            LDA tyArray
+            if (NZ)
+            {
+                LDA #Symbols.stArray
+                LDY #Symbols.eStore
+                STA [Symbols.SymPtr], Y
+                LDY #Symbols.eLo
+                LDA tyLo
+                STA [Symbols.SymPtr], Y
+                INY
+                LDA tyLo+1
+                STA [Symbols.SymPtr], Y
+                INY
+                LDA tyElem
+                STA [Symbols.SymPtr], Y
+                INY
+                LDA tyCount
+                STA [Symbols.SymPtr], Y
+                INY
+                LDA tyCount+1
+                STA [Symbols.SymPtr], Y
+                LDY #Symbols.eParams
+                LDA tySize
+                STA [Symbols.SymPtr], Y
+                LDY #Symbols.eArgs
+                LDA tyRec
+                STA [Symbols.SymPtr], Y
+            }
+            else
+            {
+                LDA tyType
+                LDY #Symbols.eType
+                STA [Symbols.SymPtr], Y
+                CMP #Gen.tRec
+                if (Z)
+                {
+                    // the same record type under another name: its size and fields
+                    LDA tyRec
+                    CMP Symbols.SymIndex
+                    if (NZ)
+                    {
+                        LDA Symbols.SymIndex
+                        STA ZP.TOP3
+                        LDA tyRec
+                        Symbols.At();
+                        LDY #Symbols.eCount
+                        LDA [Symbols.SymPtr], Y
+                        STA ZP.TOP0
+                        LDY #Symbols.eParams
+                        LDA [Symbols.SymPtr], Y
+                        STA ZP.TOP1
+                        LDY #Symbols.eArgs
+                        LDA [Symbols.SymPtr], Y
+                        STA ZP.TOP2
+                        LDA ZP.TOP3
+                        Symbols.At();
+                        LDA ZP.TOP0
+                        LDY #Symbols.eCount
+                        STA [Symbols.SymPtr], Y
+                        LDA ZP.TOP1
+                        LDY #Symbols.eParams
+                        STA [Symbols.SymPtr], Y
+                        LDA ZP.TOP2
+                        LDY #Symbols.eArgs
+                        STA [Symbols.SymPtr], Y
+                    }
+                    LDA #Gen.tRec
+                }
+                CMP #Gen.tStr
+                if (Z)
+                {
+                    LDA tyCount
+                    LDY #Symbols.eCount
+                    STA [Symbols.SymPtr], Y
+                }
+            }
+            LDA #Scanner.tSemi
+            Expect();
+        }
+    }
+
+    // record field, ...: type; ... end: the record type at entry A (its fields after the
+    // entries now). tyType = tRec, tyRec, tySize
+    recordDef()
+    {
+        PHA                                 // the type's entry
+        Scanner.Next();
+        LDA Symbols.ScopeStart
+        PHA
+        LDA Symbols.SymCount
+        STA Symbols.ScopeStart              // the fields clash only with each other
+        PHA                                 // the first field
+        STZ argOff                          // the offset
+        loop
+        {
+            LDA Scanner.Tok
+            CMP #Scanner.kEnd
+            if (Z) { break; }
+            names();
+            LDA #Scanner.tColon
+            Expect();
+            typeName();
+            LDA tyType
+            CMP #Gen.tStr
+            if (C) { Pas.ErrorUnsupported(); }  // strings, records in records: not yet
+            LDA tyArray
+            if (NZ) { Pas.ErrorUnsupported(); } // arrays in records: not yet
+            LDA pFirst
+            loop
+            {
+                PHA
+                Symbols.At();
+                LDA #Symbols.sField
+                LDY #Symbols.eKind
+                STA [Symbols.SymPtr], Y
+                LDA tyType
+                INY
+                STA [Symbols.SymPtr], Y
+                LDA argOff
+                LDY #Symbols.eAddr
+                STA [Symbols.SymPtr], Y
+                LDA tyType
+                Gen.Width();
+                CLC
+                ADC argOff
+                if (C) { Pas.ErrorTooMany(); }
+                STA argOff
+                PLA
+                INC A
+                DEC pCount
+                if (Z) { break; }
+            }
+            LDA Scanner.Tok
+            CMP #Scanner.tSemi
+            if (NZ) { break; }
+            Scanner.Next();
+        }
+        LDA #Scanner.kEnd
+        Expect();
+        PLA                                 // the first field
+        PHA
+        Symbols.Hide();
+        PLA
+        STA pTemp
+        PLA
+        STA Symbols.ScopeStart
+        PLA                                 // the type
+        STA tyRec
+        Symbols.At();
+        LDA #Symbols.sType
+        LDY #Symbols.eKind
+        STA [Symbols.SymPtr], Y
+        LDA #Gen.tRec
+        INY
+        STA [Symbols.SymPtr], Y
+        STA tyType
+        LDA argOff
+        STA tySize
+        LDY #Symbols.eCount
+        STA [Symbols.SymPtr], Y
+        LDA Symbols.SymCount
+        SEC
+        SBC pTemp
+        LDY #Symbols.eParams
+        STA [Symbols.SymPtr], Y
+        LDA tyRec
+        LDY #Symbols.eArgs
+        STA [Symbols.SymPtr], Y
+        STZ tyArray
     }
 
     const string tMethod   = "%m()|{|";
@@ -808,12 +1206,14 @@ unit Parse
                 LDA #Scanner.tColon
                 Expect();
                 typeName();
+                LDA tyArray
+                if (NZ) { Pas.ErrorUnsupported(); }     // an array parameter: not yet
                 LDA tyType
                 CMP #Gen.tStr
-                if (Z)
+                if (C)
                 {
                     LDA pRef
-                    if (Z) { Pas.ErrorUnsupported(); }  // a string by value: not yet
+                    if (Z) { Pas.ErrorUnsupported(); }  // a string or record by value: not yet
                 }
                 LDA pFirst
                 loop
@@ -838,6 +1238,9 @@ unit Parse
                     LDA argOff
                     LDY #Symbols.eLo
                     STA [Symbols.SymPtr], Y
+                    LDA tyRec
+                    LDY #Symbols.eElem
+                    STA [Symbols.SymPtr], Y     // a var record's type
                     LDA tyType
                     Gen.Width();
                     LDX pRef
@@ -1146,6 +1549,89 @@ unit Parse
         Gen.Call();
     }
 
+    // C set if the variable at SymPtr is a record, a var record or an array of records
+    isRecord()
+    {
+        LDY #Symbols.eStore
+        LDA [Symbols.SymPtr], Y
+        CMP #Symbols.stRecord
+        if (Z) { SEC return; }
+        CMP #Symbols.stRef
+        if (Z)
+        {
+            LDY #Symbols.eType
+            LDA [Symbols.SymPtr], Y
+            CMP #Gen.tRec
+            if (Z) { SEC return; }
+            CLC
+            return;
+        }
+        CMP #Symbols.stArray
+        if (NZ) { CLC return; }
+        LDY #Symbols.eElem
+        LDA [Symbols.SymPtr], Y
+        CMP #Gen.tRec
+        if (Z) { SEC return; }
+        CLC
+    }
+
+    const string tMove = "PLA|STA ZP.IDXH|PLA|STA ZP.IDXL|LDA #%n|PRuntime.Move();|";
+
+    // record := record (a copy), or record.field := expression; the target's address waits on
+    // the 6502 stack while the value is worked out
+    recordAssign()
+    {
+        Expr.Designator();
+        PHP                                 // C: a field
+        LDA Expr.exType
+        PHA
+        LDA #(tPushIdy % 256)
+        LDY #(tPushIdy / 256)
+        Gen.Fmt();
+        LDA #Scanner.tAssign
+        Expect();
+        PLA
+        PLP
+        if (NC)
+        {
+            // the whole record: from another record's address (IDY)
+            LDA Expr.exSize
+            PHA
+            LDA Scanner.Tok
+            CMP #Scanner.tIdent
+            if (NZ) { Pas.ErrorType(); }
+            Symbols.Find();
+            if (NC) { Pas.ErrorUnknown(); }
+            isRecord();
+            if (NC) { Pas.ErrorType(); }
+            Expr.Designator();
+            if (C) { Pas.ErrorType(); }     // a field is not a record
+            PLA
+            CMP Expr.exSize
+            if (NZ) { Pas.ErrorType(); }
+            STA Gen.FmtNumL
+            LDA #(tMove % 256)
+            LDY #(tMove / 256)
+            LDX #Gen.uPas
+            Gen.Call();
+            return;
+        }
+        PHA                                 // the field's type
+        Expr.Expression();
+        LDA Gen.dKind
+        CMP #Gen.kInd
+        if (Z) { LDX #Gen.D LDA Gen.dType Gen.LoadTop(); }
+        LDA #(tPullIdy % 256)
+        LDY #(tPullIdy / 256)
+        Gen.Fmt();
+        PLA
+        STA Gen.tType
+        LDA #Gen.kInd
+        STA Gen.tKind
+        STZ Gen.tVal0
+        storeD();
+    }
+
     // a var string parameter (SymPtr): whole (s := ...) or an element (s[i] := ...)
     refString()
     {
@@ -1204,6 +1690,8 @@ unit Parse
     // variable := expression (SymPtr: the variable)
     assignment()
     {
+        isRecord();
+        if (C) { recordAssign(); return; }
         LDY #Symbols.eStore
         LDA [Symbols.SymPtr], Y
         CMP #Symbols.stZp

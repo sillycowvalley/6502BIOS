@@ -45,14 +45,20 @@ unit Symbols
     const byte sFunc      = 4;
     const byte sProc      = 5;
     const byte sBuiltin   = 6;
+    const byte sField     = 7;            // a record's field (hidden): eType, eAddr = its offset
+    // a record type: sType, eType = tRec, eCount = its size, eParams = its fields (the entries after
+    // eArgs, the type that declared them)
 
     // a variable's place
     const byte stZp       = 0;            // a global in zero page at eAddr
     const byte stFrame    = 1;            // a routine's: [FP] + eAddr
     const byte stArray    = 2;            // an array in the heap: its address (less its low bound's offset) in zero page at eAddr
     const byte stImage    = 3;            // a typed constant in the program: gNAME
-    const byte stRef      = 4;
-    const byte stString   = 5;            // a global string: its address in zero page at eAddr, its n in eCount            // a var parameter: its variable's address at [FP] + eAddr
+    const byte stRef      = 4;            // a var parameter: its variable's address at [FP] + eAddr
+    const byte stString   = 5;            // a global string: its address in zero page at eAddr, its n in eCount
+    const byte stRecord   = 6;            // a global record: its address in zero page at eAddr, its type's entry in eArgs
+    // (a type that is an array type has eStore = stArray, with eLo, eCount, eElem, and for an
+    // array of records the element's size in eParams and its type's entry in eArgs)
 
     // the builtins' ids
     const byte bWrite     = 1;
@@ -227,6 +233,8 @@ unit Symbols
         LDX SymCount
         loop
         {
+            LDA symLen
+            if (Z) { break; }               // (an anonymous record type: no name to clash)
             CPX ScopeStart
             if (Z) { break; }
             DEX
@@ -258,6 +266,55 @@ unit Symbols
             LDA Pas.IdBuf - 1, Y
             STA [SymPtr], Y
             DEY
+        }
+    }
+
+    // The field in IdBuf of the record type at entry A: C set and SymPtr if found
+    FindField()
+    {
+        Symbols.At();
+        LDY #eArgs
+        LDA [SymPtr], Y                     // the type that declared the fields
+        PHA
+        Symbols.At();
+        LDY #eParams
+        LDA [SymPtr], Y
+        STA SymIndex                        // (as a count, a moment)
+        PLA
+        CLC
+        ADC SymIndex                        // the last field
+        PHA
+        LDA SymIndex
+        if (Z) { PLA CLC return; }
+        nameLen();
+        loop
+        {
+            PLA
+            PHA
+            At();
+            LDY #eKind
+            LDA [SymPtr], Y
+            CMP #sField
+            if (NZ) { PLA CLC return; }     // past the first field
+            LDA [SymPtr]
+            AND #0x7F
+            CMP symLen
+            if (Z)
+            {
+                TAY
+                loop
+                {
+                    CPY #0
+                    if (Z) { PLA SEC return; }
+                    LDA [SymPtr], Y
+                    CMP Pas.IdBuf - 1, Y
+                    if (NZ) { break; }
+                    DEY
+                }
+            }
+            PLA
+            DEC A
+            PHA
         }
     }
 

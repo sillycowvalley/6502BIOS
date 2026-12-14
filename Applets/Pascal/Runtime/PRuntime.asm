@@ -235,6 +235,20 @@ unit PRuntime
         CLC
     }
 
+    // A bytes from [ZP.IDY] to [ZP.IDX] (a record's copy)
+    Move()
+    {
+        TAY
+        loop
+        {
+            CPY #0
+            if (Z) { break; }
+            DEY
+            LDA [ZP.IDYL], Y
+            STA [ZP.IDXL], Y
+        }
+    }
+
     // the BIOS call X
     bios()
     {

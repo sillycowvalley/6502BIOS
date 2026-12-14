@@ -205,6 +205,34 @@ public class PasTests
             "3\n", text);
     }
 
+    /// <summary>
+    /// tests/TestData/Pascal/records.pas: a type section (a record, another name for it, an array
+    /// type, an alias of integer), record variables, an array of records and one of an unnamed
+    /// record type, fields of integer, char, longint, boolean and real, whole-record copies, var
+    /// record parameters, and a field passed as a var integer.
+    /// </summary>
+    [Fact]
+    public void Records()
+    {
+        var m = Board(("usr/src/pas/records.pas", File.ReadAllText(TestPaths.TestData("Pascal/records.pas")).Replace("\r", "")));
+        string built = Compile(m, "records");
+        Assert.True(m.Disk.AllFiles().Any(f => f.Path == "/usr/src/pas/records"), built);
+        string text = m.Command("records", 200_000_000).Replace("\r", "");
+        log.WriteLine(text);
+        Assert.Equal(
+            "P(3,4)\n" +
+            "Q(13,24)\n" +
+            "R(13,24)\n" +
+            "a(10,-1)\n" +
+            "P(3,4)\n" +
+            "c(30,-3)\n" +
+            "d(40,-4)\n" +
+            "c(31,-2)\n" +
+            "140 104\n" +
+            "100000 TRUE FALSE  2.5 300000\n" +
+            "14\n", text);
+    }
+
     /// <summary>An error stops the chain: pas says where and what, writes no .asm, and asm does not run.</summary>
     [Fact]
     public void AnErrorStopsTheChain()

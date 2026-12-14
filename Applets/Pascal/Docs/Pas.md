@@ -31,8 +31,9 @@ Turbo Pascal 3.0's: pas takes the part of it below, and the benchmarks' listings
 
 ## The language it takes
 
-- `program name;` (a `(input, output)` list is read and not used), then `const`, `var`,
+- `program name;` (a `(input, output)` list is read and not used), then `const`, `type`, `var`,
   `procedure` and `function` sections in any order, then `begin ... end.`
+- Types may be named (`type`): another name for a type, a record, an array type.
 - Types: `integer` (16 bits, signed), `longint` (32 bits), `real` (IEEE single precision, about
   7 digits: `System/Float.asm`), `boolean`, `char`, and `array [lo..hi] of` one of them (one
   dimension, constant bounds, a negative low bound allowed) for the program's own variables.
@@ -48,6 +49,10 @@ Turbo Pascal 3.0's: pas takes the part of it below, and the benchmarks' listings
   are constants, lists `1, 2:` and ranges `3..5:`; the selector an integer, char or boolean).
 - Expressions: `+ - * / div mod`, `and or xor not` (on booleans as conditions, on integers bit by
   bit), `= <> < <= > >=`, brackets. An integer becomes a longint or a real where one is wanted.
+- Records: `record field, ...: type; ... end` with fields of integer, longint, real, boolean and
+  char; record variables and arrays of records (the program's own), `var` record parameters;
+  `r.f` and `a[i].f` read and written (a field may be a `var` argument), and `r := s` (a copy of
+  a record of the same size).
 - Strings: `string[n]` and `string` (`string[255]`) for the program's own variables and `var`
   parameters; `:=` (a value too long keeps its first n characters), `+` (strings and chars),
   `= <> < <= > >=`, `s[i]` (a char, read and written; `s[0]` is the length), `Length`, `Copy`,
@@ -59,8 +64,9 @@ Turbo Pascal 3.0's: pas takes the part of it below, and the benchmarks' listings
   matter in a name; the first 15 letters count. A ^Z ends the source, and CR LF line ends are taken.
 
 Not taken yet (pas says `not taken yet` or `syntax error`): `type`, `record`, sets, pointers,
-strings in routines (locals, value parameters, a string function), arrays of strings, files and
-`Read`, `goto` and labels, `with`,
+strings in routines (locals, value parameters, a string function), arrays of strings, records in
+routines (locals, value parameters), strings, records or arrays inside a record, `with`, files and
+`Read`, `goto` and labels,
 `forward`, overlays, real literals (`1.5`; an integer becomes a real), arrays in routines and of
 more than one dimension, a routine's use of an outer routine's variables, `shl` and `shr`.
 
@@ -116,6 +122,16 @@ method that uses them as `const string sNNNN`, and a typed constant is a `const 
   In the sieve the two `for` loops over `FLAGS` and the `while` are pointer loops.
 - A multiply by a power of two is shifts; constants are worked out when compiling.
 
+## Records
+
+A record type's fields are entries after its own in the names' table, hidden from other names
+(`Symbols.FindField` looks them up after a `.`). A record variable is its fields one after
+another, in the heap (taken when the program starts, cleared, as an array's), with its address in
+zero page; an array of records is an array whose elements are that size (an index is scaled by
+shifts for a power of two, else by `CMath.Mul16`). `r.f` puts the record's address in `ZP.IDY`
+and adds the field's offset, then reads or writes through `[ZP.IDYL]` (`[ZP.IDYL], Y` for a wider
+field). `r := s` copies the record (`PRuntime.Move`).
+
 ## Strings
 
 A string variable is its length, then its characters, with its n (`string[n]`) in the byte
@@ -137,7 +153,7 @@ pas's programs use the C runtime's units (`/usr/include/c`, [CC.md](../../C/Docs
 
 | Unit | Has | A program uses it if |
 |---|---|---|
-| `PRuntime` | Widening an integer to a longint, writing in a field (`WriteInt`, `WriteLong`, `WriteBool`, `Spaces`), `AbsInt`, `AbsLong`, an array's memory (`Alloc`) | It has an array, a field width, a boolean written, `Abs`, or an integer that becomes a longint |
+| `PRuntime` | Widening an integer to a longint, writing in a field (`WriteInt`, `WriteLong`, `WriteBool`, `Spaces`), `AbsInt`, `AbsLong`, an array's memory (`Alloc`), a record's copy (`Move`) | It has an array, a string or a record, a field width, a boolean written, `Abs`, or an integer that becomes a longint |
 | `PReal` | A longint in `TOP` to a real (keeping `NEXT`), `Write(r:w:d)` (`Float.Print` with the field's spaces first) | It has a real |
 | `PStr` | Strings: `Sb` and `Sb2`, `Load`, `Lit`, `LoadChar`, `Append` ..., `Store`, `Compare` ..., `Write`, `Copy`, `Pos` ... | It has a string variable or a string operation |
 
@@ -161,7 +177,7 @@ after it), then opens the `.asm` and writes it as it compiles, through cc's `Asm
 | `Parse` | The program, declarations, routines and statements, `Write` and `WriteLn` |
 | `Loops` | Pointer loops: reads a loop ahead, and keeps the pointers of the loops being compiled |
 
-pas is 22.4 KB (22,927 bytes, 0x0B00-0x648E); its tables (5 KB of names, a 2 KB string pool, AsmOut's buffers)
+pas is 23.8 KB (24,377 bytes, 0x0B00-0x6A38); its tables (5 KB of names, a 2 KB string pool, AsmOut's buffers)
 and the source are in the heap. Its zero page: `0x59`-`0x5E`, `0x62`-`0x85` (AsmOut `0x60`-`0x61`,
 `0x86`-`0x8E`), `0x90`-`0xAB`, `0xB0`-`0xD9`.
 
