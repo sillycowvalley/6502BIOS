@@ -21,6 +21,12 @@ slows every lookup. Install /usr makes `/usr/lib` and its folders (`system`, `in
 after its unit. The card that the emulator fills for a blank disk gets the C runtime's images
 (in `/usr/lib/c`) and their list as well.
 
+A card filled before images were kept in `/usr/lib` can still hold them beside their sources
+(`/usr/include/system/float.u`) and their list as `/usr/include/images`. asm does not look at
+those, so Install /usr removes them: after making the folders it lists `/usr/include` and each
+folder in it with `ls`, and removes `/usr/include/images` and every `/usr/include/folder/name.u`
+it finds with `rm`, nothing else. On a card without them (the usual case) it types no `rm`.
+
 `UnitImage.Build` (`src/Hopper6502.Asm/UnitImage.cs`) builds an image with the IDE's assembler,
 assembling the unit as the plain build does (`Optimise = false`) after one unit it counts on
 without a `uses`: Definitions, or CZP for the C runtime. Anything else a unit needs, it `uses`

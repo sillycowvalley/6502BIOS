@@ -100,7 +100,14 @@ public class BinTests
         Assert.Equal($"mkdir {UsrFiles.Folders[1]}\r", FeedText("mkdir /usr\nfile exists\n/ $ "));     // a folder there already is fine
         for (int i = 2; i < UsrFiles.Folders.Length; i++)
             Assert.Equal($"mkdir {UsrFiles.Folders[i]}\r", FeedText($"mkdir {UsrFiles.Folders[i - 1]}\n/ $ "));
-        Assert.Equal("receive\r", FeedText($"mkdir {UsrFiles.Folders[^1]}\n/ $ "));
+        // the old images an earlier Install /usr left in /usr/include: none here
+        Assert.Equal("ls /usr/include\r", FeedText($"mkdir {UsrFiles.Folders[^1]}\n/ $ "));
+        Assert.Equal("ls /usr/include/c\r", FeedText("ls /usr/include\nc/          interface/  pas/        system/\n/ $ "));
+        Assert.Equal("ls /usr/include/interface\r", FeedText("ls /usr/include/c\ncmath.asm  czp.asm\n/ $ "));
+        Assert.Equal("ls /usr/include/pas\r", FeedText("ls /usr/include/interface\nzeropage.asm\n/ $ "));
+        Assert.Equal("ls /usr/include/system\r", FeedText("ls /usr/include/pas\n/ $ "));
+        Assert.Equal("receive\r", FeedText("ls /usr/include/system\nfloat.asm  long.asm\n/ $ "));
+        Assert.Empty(install.OldImages);
         // one file at a time: the next only after "saved", then the end
         byte[] first = Feed("receive\nready\n");
         Assert.Equal(PackedTransfer.Escaped(PackedTransfer.Record(new PackedFile(files[0].Path, 0, files[0].Data))), first);
@@ -120,6 +127,7 @@ public class BinTests
         var bad = ReceiveInstall.Usr(files);
         bad.Start();
         foreach (string folder in UsrFiles.Folders) foreach (char c in $"mkdir {folder}\n/ $ ") bad.OnReceived((byte)c);
+        foreach (char c in "ls /usr/include\n/ $ ") bad.OnReceived((byte)c);
         var after = "receive\nready\nsaved /usr/src/c/a.c\nbad data /usr/src/vasm/b.vma\n".SelectMany(c => bad.OnReceived((byte)c)).ToArray();
         Assert.Equal(PackedTransfer.End, after[^1]);                                              // only the end after "bad data"
         foreach (char c in "/ $ ") bad.OnReceived((byte)c);
@@ -130,6 +138,7 @@ public class BinTests
         var old = ReceiveInstall.Usr(files);
         old.Start();
         foreach (string folder in UsrFiles.Folders) foreach (char c in $"mkdir {folder}\n/ $ ") old.OnReceived((byte)c);
+        foreach (char c in "ls /usr/include\n/ $ ") old.OnReceived((byte)c);
         foreach (char c in "receive\nusage: receive path\n/ $ ") old.OnReceived((byte)c);
         Assert.Contains("Install /bin first", old.Error);
 
@@ -137,6 +146,22 @@ public class BinTests
         noBin.Start();
         foreach (char c in "mkdir /usr\nfile not found\n/ $ ") noBin.OnReceived((byte)c);
         Assert.Contains("Install /bin first", noBin.Error);
+
+        // old images: only /usr/include/images and /usr/include/*/*.u, as many to an rm as fit 63 characters
+        var clean = ReceiveInstall.Usr(files);
+        clean.Start();
+        string Clean(string text) => Encoding.ASCII.GetString(text.SelectMany(c => clean.OnReceived((byte)c)).ToArray());
+        foreach (string folder in UsrFiles.Folders.SkipLast(1)) Clean($"mkdir {folder}\n/ $ ");
+        Assert.Equal("ls /usr/include\r", Clean($"mkdir {UsrFiles.Folders[^1]}\n/ $ "));
+        Assert.Equal("ls /usr/include/c\r", Clean("ls /usr/include\nc/        images    notes.u   readme    system/\n/ $ "));
+        Assert.Equal("ls /usr/include/system\r", Clean("ls /usr/include/c\ncmath.asm  cmath.u  coled.u  old/  u\n/ $ "));
+        Assert.Equal("rm /usr/include/images /usr/include/c/cmath.u\r", Clean("ls /usr/include/system\nfloat.asm  float.u  float.uu  long.u\n/ $ "));
+        Assert.Equal(new[] { "/usr/include/images", "/usr/include/c/cmath.u", "/usr/include/c/coled.u", "/usr/include/system/float.u", "/usr/include/system/long.u" }, clean.OldImages);
+        Assert.Contains("Removing old unit images", clean.Progress);
+        Assert.Equal("rm /usr/include/c/coled.u /usr/include/system/float.u\r", Clean("rm /usr/include/images /usr/include/c/cmath.u\n/ $ "));
+        Assert.Equal("rm /usr/include/system/long.u\r", Clean("rm /usr/include/c/coled.u /usr/include/system/float.u\n/usr/include/system/float.u: file not found\n/ $ "));
+        Assert.Equal("receive\r", Clean("rm /usr/include/system/long.u\n/ $ "));     // a file not there does not stop it
+        Assert.Null(clean.Error);
 
         Assert.Equal("hexdump.vma", UsrFiles.BoardName("HexDump.VMA"));
         Assert.Equal("", UsrFiles.BoardName("a name with spaces.c"));

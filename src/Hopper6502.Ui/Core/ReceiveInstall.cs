@@ -5,7 +5,9 @@ namespace Hopper6502;
 /// <summary>
 /// Install /bin and Install /usr on the v2 board, typed as a person would at a terminal: formats a
 /// blank card first if asked, makes the folders with <c>mkdir</c> (one that exists is fine),
-/// installs <c>/bin/receive</c> with the BIOS's <c>hex</c> if given its Intel HEX, then types
+/// for Install /usr removes the unit images an older Install /usr left in <c>/usr/include</c> (found
+/// with <c>ls</c>, removed with <c>rm</c>; none is the usual case), installs <c>/bin/receive</c> with the
+/// BIOS's <c>hex</c> if given its Intel HEX, then types
 /// <c>receive</c> and, when the board says ready, sends the files packed (<see cref="PackedTransfer"/>),
 /// one at a time: the next only once the board says "saved" for the last, so nothing arrives while
 /// the board writes the card (a USB adapter may ignore CTS), and the stream's end after the last.
@@ -14,12 +16,17 @@ namespace Hopper6502;
 /// </summary>
 public sealed class ReceiveInstall
 {
-    private enum Step { Format, Folders, ReceiverCommand, ReceiverHex, Command, Stream, Finished }
+    private enum Step { Format, Folders, Listing, Removing, ReceiverCommand, ReceiverHex, Command, Stream, Finished }
 
     private readonly IReadOnlyList<PackedFile> files;
     private readonly IReadOnlyList<string> folders;
     private readonly string? receiverHex;
     private readonly bool formatFirst;
+    private readonly bool removeOldImages;
+    private readonly List<string> includeFolders = new();   // the folders ls found in /usr/include
+    private readonly List<string> oldImages = new();        // the old files found
+    private int removed;                                    // of oldImages, given to rm so far
+    private int listed;                                     // -1: /usr/include, else includeFolders[listed]
     private readonly StringBuilder seen = new();
     private Step step;
     private int folder;
@@ -31,18 +38,34 @@ public sealed class ReceiveInstall
     /// <param name="folders">Made first, each after the one it goes in.</param>
     /// <param name="receiverHex">The Intel HEX of receive, installed as /bin/receive first (null: the card has it).</param>
     /// <param name="formatFirst">The card holds no file system: format it first.</param>
-    public ReceiveInstall(IReadOnlyList<PackedFile> files, IReadOnlyList<string>? folders = null, string? receiverHex = null, bool formatFirst = false)
+    /// <param name="removeOldImages">After the folders, remove the unit images an older Install /usr
+    /// left in /usr/include (<see cref="OldImages"/>).</param>
+    public ReceiveInstall(IReadOnlyList<PackedFile> files, IReadOnlyList<string>? folders = null, string? receiverHex = null, bool formatFirst = false, bool removeOldImages = false)
     {
         this.files = files;
         this.folders = folders ?? Array.Empty<string>();
         this.receiverHex = receiverHex;
         this.formatFirst = formatFirst;
+        this.removeOldImages = removeOldImages;
         records = files.Select(f => PackedTransfer.Escaped(PackedTransfer.Record(f))).ToArray();
     }
 
-    /// <summary>Install /usr: the folders, then the files (data files).</summary>
+    /// <summary>Install /usr: the folders, the old images' removal, then the files (data files).</summary>
     public static ReceiveInstall Usr(IReadOnlyList<UsrFile> files) =>
-        new(files.Select(f => new PackedFile(f.Path, 0, f.Data)).ToList(), UsrFiles.Folders);
+        new(files.Select(f => new PackedFile(f.Path, 0, f.Data)).ToList(), UsrFiles.Folders, removeOldImages: true);
+
+    /// <summary>
+    /// The files an Install /usr before the images moved to /usr/lib (Docs/AsmUnits.md) left on
+    /// the card, found among the names <c>ls</c> printed: <c>/usr/include/images</c> and every
+    /// <c>/usr/include/folder/name.u</c>. Nothing else is ever removed.
+    /// </summary>
+    public IReadOnlyList<string> OldImages => oldImages;
+
+    /// <summary>The names ls printed (a folder's with "/" after it), without the prompt's line.</summary>
+    private static IEnumerable<string> Listed(string text) =>
+        text.Split('\n').SkipLast(1).SelectMany(l => l.Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries));
+
+    private static bool IsName(string name) => name.Length > 0 && name.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '-');
 
     /// <summary>
     /// Install /bin: receive with hex, then every other program (executable) through it. Null if
@@ -81,6 +104,7 @@ public sealed class ReceiveInstall
     {
         Step.Format => "Formatting the card",
         Step.Folders => $"Making {folders[folder]}",
+        Step.Listing or Step.Removing => "Removing old unit images from /usr/include",
         Step.ReceiverCommand or Step.ReceiverHex => "Installing /bin/receive",
         Step.Command => "Starting receive",
         Step.Stream when saved < files.Count => $"Installing {files[saved].Path} ({saved + 1} of {files.Count})",
@@ -104,7 +128,25 @@ public sealed class ReceiveInstall
         return folders.Count > 0 ? Type(Step.Folders, "mkdir " + folders[0]) : AfterFolders();
     }
 
-    private byte[] AfterFolders() => receiverHex != null ? Type(Step.ReceiverCommand, BiosShell.Unix.Hex("/bin/receive")) : AfterReceiver();
+    private byte[] AfterFolders()
+    {
+        if (!removeOldImages) return AfterRemoving();
+        listed = -1;
+        return Type(Step.Listing, "ls /usr/include");
+    }
+
+    // rm as many as fit the shell's line (63 characters) at a time
+    private byte[] NextRemove()
+    {
+        if (removed == oldImages.Count) return AfterRemoving();
+        var line = new StringBuilder("rm");
+        int first = removed;
+        while (removed < oldImages.Count && (removed == first || line.Length + 1 + oldImages[removed].Length <= BiosShell.Unix.MaxLine))
+            line.Append(' ').Append(oldImages[removed++]);
+        return Type(Step.Removing, line.ToString());
+    }
+
+    private byte[] AfterRemoving() => receiverHex != null ? Type(Step.ReceiverCommand, BiosShell.Unix.Hex("/bin/receive")) : AfterReceiver();
 
     private byte[] AfterReceiver()
     {
@@ -169,6 +211,26 @@ public sealed class ReceiveInstall
                 if (text.Contains("not found", StringComparison.OrdinalIgnoreCase)) return Fail("mkdir is not in /bin: Install /bin first.");
                 folder++;                                                       // "file exists" is fine
                 return folder < folders.Count ? Type(Step.Folders, "mkdir " + folders[folder]) : AfterFolders();
+
+            case Step.Listing:
+                if (!atPrompt) return Array.Empty<byte>();
+                var names = Listed(text).ToList();                              // an error prints no such names
+                if (listed < 0)
+                {
+                    includeFolders.AddRange(names.Where(n => n.EndsWith('/') && IsName(n[..^1])).Select(n => n[..^1]));
+                    if (names.Contains("images")) oldImages.Add("/usr/include/images");
+                }
+                else
+                {
+                    string at = "/usr/include/" + includeFolders[listed] + "/";
+                    oldImages.AddRange(names.Where(n => n.EndsWith(".u", StringComparison.Ordinal) && n.Length > 2 && IsName(n)).Select(n => at + n));
+                }
+                listed++;
+                return listed < includeFolders.Count ? Type(Step.Listing, $"ls /usr/include/{includeFolders[listed]}") : NextRemove();
+
+            case Step.Removing:
+                // rm reports a file it cannot remove and goes on: nothing here stops the install
+                return atPrompt ? NextRemove() : Array.Empty<byte>();
 
             case Step.ReceiverCommand:
                 if (text.EndsWith("(y/n)? ", StringComparison.OrdinalIgnoreCase))
