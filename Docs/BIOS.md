@@ -10,11 +10,17 @@ if it stops fitting.
 
 | Board | Symbols | Disk | Console | Image | Free below the vectors |
 |-------|---------|------|---------|------:|------:|
-| **v2** | `CPU_14MHZ` (or `CPU_8MHZ` at bring-up), `W65C22_VIA`, `UART_16C550` | CompactFlash, with folders | TL16C550C, 115200 baud, RTS/CTS | 7,404 bytes | 782 bytes |
+| **v2** | `CPU_14MHZ` (or `CPU_8MHZ` at bring-up), `W65C22_VIA`, `UART_16C550` | CompactFlash, with folders | TL16C550C, 115200 baud, RTS/CTS | 7,408 bytes | 778 bytes |
 
 The v3 board ([Board3V3.md](Research/Board3V3.md)) has its
 own copy of the BIOS in `BIOS/V3/`, with its own copy of `Interface/`, kept as it is until the v3
 work starts; it is described below under [v3](#v3).
+
+**Version.** The v2 BIOS is version **1.0**, shown at boot as `system ready 1.0`. The version is
+in one place, the `SystemReady` string in `BIOS/Messages.asm`, and is bumped by hand (the minor
+number, or the major one for a change that breaks applets) when a BIOS change lands on main.
+Programs cannot read it. The IDE's Real Board Console shows the version the repository would build
+(`Repository BIOS 1.0`), to compare with the board's banner. The v3 BIOS has no version.
 
 It provides everything in [API.md](API.md) (every call, including the C-style file calls and the
 folder calls), the shell in [Shell.md](Shell.md) and the file system with folders in

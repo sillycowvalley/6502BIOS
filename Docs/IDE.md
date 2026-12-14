@@ -302,6 +302,8 @@ run and step commands are off (Board, Clock and Run Mode stay: they set what F7 
 and the port closes and the emulator's console comes back.
 
 1. Plug the board in, pick its **COM port** (Refresh lists them again) and press **Connect**.
+   On v2 the bar also shows the version the repository's BIOS would build (`Repository BIOS 1.0`):
+   compare it with the board's `system ready` line to see whether its EEPROM is up to date.
 2. Type in the console as in Tera Term. Press Enter for the prompt (`/ $ `; v3: `>`).
 3. With the board at its prompt:
    - **Send File to SBC…** picks a file on this PC and a name for the board. On v2 it sends the

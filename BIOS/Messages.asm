@@ -1,7 +1,8 @@
 unit Messages
 {
     const string ClearScreen  = "\e[2J\e[H";
-    const string SystemReady  = "system ready\n";
+    // The BIOS version (major.minor), shown at boot. Bumped by hand when a BIOS change lands on main.
+    const string SystemReady  = "system ready 1.0\n";
     const string Memory       = "memory ";
     const string BytesFree    = " bytes free\n";
     const string Disk         = "disk ";
