@@ -381,6 +381,19 @@ unit Flow
         SEC
     }
 
+    // Empties the branch cache: the program changed.
+    ForgetBranches()
+    {
+        LDX #15
+        LDA #0xFF
+        loop
+        {
+            STA Basic.branchLineH, X
+            DEX
+            if (MI) { break; }
+        }
+    }
+
     // RUN, CLR: no loops, no GOSUBs.
     ClearStacks()
     {
@@ -395,8 +408,25 @@ unit Flow
     {
         LDA Basic.opAL
         STA Basic.lineNoL
+        AND #15                             // the branch cache first
+        TAX
         LDA Basic.opAH
         STA Basic.lineNoH
+        CMP Basic.branchLineH, X
+        if (Z)
+        {
+            LDA Basic.lineNoL
+            CMP Basic.branchLineL, X
+            if (Z)
+            {
+                LDA Basic.branchRecL, X
+                STA Basic.lpL
+                LDA Basic.branchRecH, X
+                STA Basic.lpH
+                running();
+                return;
+            }
+        }
         Store.Find();
         if (NC)
         {
@@ -404,6 +434,23 @@ unit Flow
             LDY #(Basic.msgBadBranch / 256)
             Console.Error();
         }
+        LDA Basic.lineNoL                   // remember it
+        AND #15
+        TAX
+        LDA Basic.lineNoL
+        STA Basic.branchLineL, X
+        LDA Basic.lineNoH
+        STA Basic.branchLineH, X
+        LDA Basic.lpL
+        STA Basic.branchRecL, X
+        LDA Basic.lpH
+        STA Basic.branchRecH, X
+        running();
+    }
+
+    // The program is running, from the start of the record at Basic.lp.
+    running()
+    {
         LDA Basic.flags
         ORA # Basic.Flags.Running
         STA Basic.flags

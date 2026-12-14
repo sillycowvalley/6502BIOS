@@ -85,6 +85,41 @@ unit Vars
         LDA Basic.namePtrL
         if (Z) { DEC Basic.namePtrH }
         DEC Basic.namePtrL
+        STZ Basic.cacheHit
+        LDA Basic.flags                     // a program line's name: in the cache?
+        AND # Basic.Flags.Running
+        if (NZ)
+        {
+            LDA Basic.namePtrL
+            AND #63
+            TAX
+            LDA Basic.cacheKeyL, X
+            CMP Basic.namePtrL
+            if (Z)
+            {
+                LDA Basic.cacheKeyH, X
+                CMP Basic.namePtrH
+                if (Z)
+                {
+                    INC Basic.cacheHit
+                    LDA Basic.cacheVpL, X
+                    STA Basic.vpL
+                    LDA Basic.cacheVpH, X
+                    STA Basic.vpH
+                    LDA Basic.cacheSizeL, X
+                    STA Basic.varSizeL
+                    LDA Basic.cacheSizeH, X
+                    STA Basic.varSizeH
+                    LDA Basic.cacheLen, X
+                    STA Basic.nameLen
+                    CLC
+                    ADC Basic.tp
+                    STA Basic.tp
+                    LDA Basic.cacheKind, X
+                    return;
+                }
+            }
+        }
         LDY #1
         loop                                // its length: to a token, or a '(' or '$' (A(I))
         {
@@ -109,6 +144,8 @@ unit Vars
     // Output: as Lookup
     search()
     {
+        LDA Basic.cacheHit
+        if (NZ) { SEC return; }             // Scan found it
         LDA Basic.lomemL
         STA Basic.recL
         LDA Basic.lomemH
@@ -140,11 +177,52 @@ unit Vars
                 if (Z)
                 {
                     found();
+                    remember();
                     SEC
                     return;
                 }
             }
             next();
+        }
+    }
+
+    // Puts what Scan and search found in the cache, if the name is in a program line.
+    remember()
+    {
+        LDA Basic.flags
+        AND # Basic.Flags.Running
+        if (Z) { return; }
+        LDA Basic.namePtrL
+        AND #63
+        TAX
+        LDA Basic.namePtrL
+        STA Basic.cacheKeyL, X
+        LDA Basic.namePtrH
+        STA Basic.cacheKeyH, X
+        LDA Basic.vpL
+        STA Basic.cacheVpL, X
+        LDA Basic.vpH
+        STA Basic.cacheVpH, X
+        LDA Basic.varSizeL
+        STA Basic.cacheSizeL, X
+        LDA Basic.varSizeH
+        STA Basic.cacheSizeH, X
+        LDY Basic.nameLen
+        TYA
+        STA Basic.cacheLen, X
+        LDA [Basic.namePtr], Y
+        STA Basic.cacheKind, X
+    }
+
+    // Empties the variable cache: the program or the variables changed.
+    ForgetCache()
+    {
+        LDX #63
+        loop
+        {
+            STZ Basic.cacheKeyH, X
+            DEX
+            if (MI) { break; }
         }
     }
 
@@ -225,6 +303,7 @@ unit Vars
         STA Basic.varEndL
         LDA Basic.countH
         STA Basic.varEndH
+        remember();
     }
 
     // count = vp + varSize: *** MEM FULL ERR if that passes PP (or 64K).
@@ -319,6 +398,7 @@ unit Vars
     // where it is (what still fits is kept, the rest is 0).
     Dim()
     {
+        ForgetCache();                      // a size may change
         Lookup();
         PHP
         LDA Basic.nameLen
@@ -460,6 +540,7 @@ unit Vars
         STZ Basic.rndXL
         STZ Basic.rndXH
         STZ Basic.dspAny
+        ForgetCache();
         LDX #7
         loop
         {
