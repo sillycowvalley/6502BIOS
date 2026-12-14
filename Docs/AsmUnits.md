@@ -100,10 +100,10 @@ At 14 MHz on the v2 board, from `BenchmarkTests` and `AsmTests.ArenaLeft`:
 
 | | Without | With pre-built units |
 |---|---:|---:|
-| `cc hello` (cc, cc2, then asm) | 3,172,859 cycles | 3,505,876 cycles |
-| asm `sieve.asm` | 5,231,659 (0.37 s) | 5,225,925 (0.37 s) |
-| asm `snake.asm` | 26,737,872 (1.91 s) | 21,915,717 (1.57 s) |
-| asm `fmandel.asm` | 25,382,097 (1.81 s) | 18,327,140 (1.31 s) |
+| `cc hello` (cc, cc2, then asm) | 2,836,571 cycles | 3,033,312 cycles |
+| asm `sieve.asm` | 4,932,076 (0.35 s) | 4,867,381 (0.35 s) |
+| asm `snake.asm` | 26,118,702 (1.87 s) | 21,152,054 (1.51 s) |
+| asm `fmandel.asm` | 24,436,822 (1.75 s) | 17,153,929 (1.23 s) |
 | Free after `sieve.asm` | 30,842 bytes | 30,822 |
 | Free after `snake.asm` | 11,464 | 14,481 |
 | Free after `fmandel.asm` | 9,856 | 15,380 |
