@@ -15,6 +15,8 @@ program Int
     uses "../System/Memory"
     uses "../System/Print"
     uses "../System/Serial"
+    uses "../System/GPIO"
+    uses "../System/Time"
 
     uses "Basic"
     uses "Console"
@@ -25,6 +27,7 @@ program Int
     uses "Strings"
     uses "Interp"
     uses "Flow"
+    uses "Board"
     uses "Disk"
 
     const byte loaded = 0x99;       // the command line's file was loaded
@@ -42,6 +45,7 @@ program Int
         STZ Basic.vsp
         STZ Basic.osp
         STZ Basic.dspAny
+        STZ Basic.autoOn
         setUp();
         if (NC)
         {
@@ -166,20 +170,31 @@ program Int
         if (NC) { return; }
         LDA ZP.IDXL
         STA Basic.lomemL
+        STA Basic.Claim
         CLC
         ADC ZP.ACCL
         STA Basic.himemL
+        STA Basic.Claim + 2
         LDA ZP.IDXH
         STA Basic.lomemH
+        STA Basic.Claim + 1
         ADC ZP.ACCH
         STA Basic.himemH
+        STA Basic.Claim + 3
         Store.New();
         SEC
     }
 
-    // The > prompt: reads a line, then enters it (numbered) or runs it.
+    // The > prompt: reads a line, then enters it (numbered) or runs it. Under AUTO the prompt
+    // is the next line's number, and the line typed is that line.
     promptLine()
     {
+        LDA Basic.autoOn
+        if (NZ)
+        {
+            Board.AutoLine();
+            return;
+        }
         LDA #'>'
         Console.Char();
         Console.ReadLine();
