@@ -122,6 +122,34 @@ public class BenchmarkTests
         Report($"asm {name}.asm ({size / 1024.0:F1} KB){(images ? ", pre-built units" : "")}", Measure(c, "asm " + name + ".asm"), recorded);
     }
 
+    /// <summary>Names for a folder of count entries, in no order: capitals, small letters and digits, every seventh a folder.</summary>
+    internal static void Fill(CfDisk disk, string folder, int count)
+    {
+        disk.MakeFolder(folder);
+        for (int i = 0; i < count; i++)
+        {
+            int k = (i * 37 + 11) % count;
+            string name = (k % 3 == 0 ? "File" : "file") + k + (k % 5 == 0 ? ".txt" : ".c");
+            if (i % 7 == 3) { disk.MakeFolder($"{folder}/{name}"); }
+            else { disk.Write($"{folder}/{name}", new byte[k], false); }
+        }
+    }
+
+    [Fact]
+    public void LsColumns()
+    {
+        var m = new BiosMachine(boot: false);
+        var ls = Builds.Applet("Commands/ls.asm");
+        log.WriteLine($"ls: {ls.Image.Length} bytes");
+        m.Disk.Write("bin/ls", ls.Image, true);
+        Fill(m.Disk, "f20", 20);
+        Fill(m.Disk, "f100", 100);
+        m.Boot();
+        Report("ls f20 (20 entries)", Measure(m, "ls f20"), Recorded.Ls20);
+        Report("ls f100 (100 entries)", Measure(m, "ls f100"), Recorded.Ls100);
+        Report("ls -l f100 (100 entries)", Measure(m, "ls -l f100"), Recorded.LsLong100);
+    }
+
     [Fact]
     public void HexUpload()
     {
@@ -152,7 +180,10 @@ public class BenchmarkTests
     /// <summary>The v2 figures in Docs/BIOS.md (14 MHz).</summary>
     internal static class Recorded
     {
-        public const long Ls = 197_638;
+        public const long Ls = 227_092;
+        public const long Ls20 = 449_655;
+        public const long Ls100 = 2_087_872;
+        public const long LsLong100 = 2_981_586;
         public const long LoadCc = 178_121;
         public const long Save32 = 900_914;
         public const long CcHello = 2_712_014;

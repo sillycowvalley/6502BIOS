@@ -10,29 +10,43 @@ ls \- list the contents of a folder
 lists the folder
 .IR path ,
 or the current folder when there is no
-.IR path ,
-one entry to a line, in the order they stand on the disk.
+.IR path .
+The entries are sorted by name, character by character, so capitals come
+before small letters.
 A folder's name has a
 .B /
 after it.
+.PP
+The names run down columns, as many as fit 79 characters, each as wide as
+the longest name and two spaces:
+.PP
+.nf
+/ $ ls
+bin/       docs/      notes.txt  prog       vmprog
+.fi
 .TP
 .B \-l
-Also give each entry's length in bytes, then
+List one entry to a line, with its length in bytes, then
 .B x
 for a program or
 .B v
 for a VM program (one
 .BR vasm (1)
-wrote).
+wrote):
 .PP
-The listing is not sorted and has no dates: the board has no clock.
-.SH EXAMPLE
 .nf
 / $ ls -l
 bin/             0
+docs/            0
 notes.txt        123
 prog             1 x
+vmprog           3 v
 .fi
+.PP
+There are no dates: the board has no clock.
+When the memory cannot hold the whole folder,
+.B ls
+lists it one entry to a line, in the order the entries stand on the disk.
 .SH "SEE ALSO"
 .BR pwd (1),
 .BR sh (1)
