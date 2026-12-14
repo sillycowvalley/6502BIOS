@@ -21,8 +21,8 @@ namespace Hopper6502;
 public sealed class BoardView : UserControl
 {
     /// <summary>
-    /// The contents, by group: an infosheet (Docs/Infographics, a .png, shown in the middle), a
-    /// file to download (files/, served beside the page), or a page elsewhere (https).
+    /// The contents, by group: an infosheet (a .png in sheets/, shown in the middle) or a file to
+    /// download (files/). Everything is served from the page's own site: the repository is private.
     /// </summary>
     public static readonly (string Group, (string Title, string Target)[] Entries)[] Groups =
     {
@@ -35,9 +35,8 @@ public sealed class BoardView : UserControl
         ("Build your own board", new[]
         {
             ("Kitchen sink (zip)", KitchenSink),
-            ("Bring-up", "HopperSBCv2_Bring_Up_Cheat_Sheet.png"),
-            ("Bring-up guide", Repository + "HopperSBCv2_Bring_Up.md"),
-            ("Parts list", Repository + "HopperSBCv2.md#parts"),
+            ("Bring-up guide", "HopperSBCv2_Bring_Up_Cheat_Sheet.png"),
+            ("Parts list and notes (.md)", "files/HopperSBCv2.md"),
             ("Schematic (PDF)", "files/HopperSBCv2.pdf"),
             ("Gerbers (zip)", "files/HopperSBCv2.zip"),
             ("GAL files (zip)", "files/hopper-gal.zip"),
@@ -62,13 +61,9 @@ public sealed class BoardView : UserControl
             ("VM and vasm", "VM_Quick_Reference.png"),
             ("asm on the board", "Board_Assembler_Quick_Reference.png"),
             ("Integer BASIC", "Integer_BASIC_Quick_Reference.png"),
+            ("Pascal compiler", "Pascal_Quick_Reference.png"),
+            ("turbo", "Turbo_Quick_Reference.png"),
             ("Hopper Assembly", "Hopper_Assembly_Quick_Reference.png"),
-        }),
-        ("The IDE", new[]
-        {
-            ("Editing", "IDE_Editing_Quick_Reference.png"),
-            ("Debugging", "IDE_Debugging_Quick_Reference.png"),
-            ("Open the IDE", "ide/"),
         }),
         ("Benchmarks", new[]
         {
@@ -79,9 +74,6 @@ public sealed class BoardView : UserControl
 
     /// <summary>Everything in Build your own board, in one zip.</summary>
     private const string KitchenSink = "files/hopper-kitchen-sink.zip";
-
-    /// <summary>The board's folder in the repository, on github.com.</summary>
-    private const string Repository = "https://github.com/sillycowvalley/6502BIOS/blob/main/Boards/HopperSBCv2/";
 
     /// <summary>The sheet a first visit opens.</summary>
     public const string FirstSheet = "BIOS_Usage_Quick_Reference.png";
@@ -195,7 +187,7 @@ public sealed class BoardView : UserControl
             Padding = new Thickness(11, 4),
             Cursor = new Cursor(StandardCursorType.Hand),
         };
-        chip.PointerPressed += (_, e) => { click(); e.Handled = true; };
+        OnClick(chip, click);
         return chip;
     }
 
@@ -204,6 +196,31 @@ public sealed class BoardView : UserControl
         chip.Background = chosen ? Chosen : Brushes.White;
         chip.BorderBrush = chosen ? Chosen : ButtonBorder;
         if (chip.Child is TextBlock label) label.Foreground = chosen ? Brushes.White : Brushes.Black;
+    }
+
+    /// <summary>
+    /// Runs an action on a click: a press and a release over the same control. Acting on the
+    /// press let a link open a tab before the release, so the page never saw it, kept the pointer
+    /// captured by that link, and sent the next click (on Refresh, say) to the link again.
+    /// </summary>
+    private static void OnClick(Control control, Action click)
+    {
+        bool pressed = false;
+        control.PointerPressed += (_, e) =>
+        {
+            if (!e.GetCurrentPoint(control).Properties.IsLeftButtonPressed) return;
+            pressed = true;
+            e.Handled = true;
+        };
+        control.PointerReleased += (_, e) =>
+        {
+            if (!pressed) return;
+            pressed = false;
+            e.Pointer.Capture(null);
+            e.Handled = true;
+            if (new Rect(control.Bounds.Size).Contains(e.GetPosition(control))) click();
+        };
+        control.PointerCaptureLost += (_, _) => pressed = false;
     }
 
     /// <summary>Chips joined into one row, as a segmented button.</summary>
@@ -237,8 +254,8 @@ public sealed class BoardView : UserControl
                 continue;
             }
             foreach (var entry in entries) list.Children.Add(EntryItem(entry));
+            if (group == Groups[0].Group) list.Children.Add(PlaylistTile());
         }
-        list.Children.Add(PlaylistTile());
         return new Border
         {
             Background = Contents,
@@ -246,7 +263,7 @@ public sealed class BoardView : UserControl
         };
     }
 
-    /// <summary>An entry of the contents: a sheet shows in the middle; a file downloads; a page opens in a tab of its own.</summary>
+    /// <summary>An entry of the contents: a sheet shows in the middle; a file downloads.</summary>
     private Border EntryItem((string Title, string Target) entry)
     {
         var (title, target) = entry;
@@ -256,9 +273,8 @@ public sealed class BoardView : UserControl
             sheetItems[target] = sheet;
             return sheet;
         }
-        bool download = target.StartsWith("files/", StringComparison.Ordinal);
-        var item = Item(title + (download ? "  ↓" : "  ↗"), () => Open(new Uri(http.BaseAddress!, target)));
-        ToolTip.SetTip(item, download ? "Download" : "Opens in a tab of its own");
+        var item = Item(title + "  ↓", () => Download(target));
+        ToolTip.SetTip(item, "Download");
         return item;
     }
 
@@ -275,21 +291,25 @@ public sealed class BoardView : UserControl
             VerticalAlignment = VerticalAlignment.Center, RenderTransform = new RotateTransform(0),
         };
         var fold = new Border { Child = arrow, Background = Brushes.Transparent, Cursor = new Cursor(StandardCursorType.Hand), Padding = new Thickness(4, 4, 0, 4) };
-        var root = Item(title + "  ↓", () => Open(new Uri(http.BaseAddress!, KitchenSink)));
+        var root = Item(title + "  ↓", () => Download(KitchenSink));
         ToolTip.SetTip(root, "Everything below in one download");
         var children = new StackPanel();
-        foreach (var branch in branches) children.Children.Add(branch);
+        foreach (var branch in branches)
+        {
+            if (branch.Child is TextBlock text) text.FontSize = 12.5;   // the zip's parts, a size down
+            branch.Padding = new Thickness(6, 3);
+            children.Children.Add(branch);
+        }
         var under = new Border
         {
             Child = children, BorderBrush = PanelBorder, BorderThickness = new Thickness(1, 0, 0, 0),
-            Margin = new Thickness(13, 0, 0, 4), Padding = new Thickness(6, 0, 0, 0),
+            Margin = new Thickness(13, 0, 0, 4), Padding = new Thickness(14, 0, 0, 0),
         };
-        fold.PointerPressed += (_, e) =>
+        OnClick(fold, () =>
         {
             under.IsVisible = !under.IsVisible;
             arrow.RenderTransform = new RotateTransform(under.IsVisible ? 0 : -90);
-            e.Handled = true;
-        };
+        });
         var top = new DockPanel();
         DockPanel.SetDock(fold, Dock.Left);
         top.Children.Add(fold);
@@ -298,21 +318,21 @@ public sealed class BoardView : UserControl
     }
 
     private static TextBlock Heading(string text) =>
-        new() { Text = text.ToUpperInvariant(), FontSize = 12.5, FontWeight = FontWeight.SemiBold, Foreground = Muted, LetterSpacing = 0.8, Margin = new Thickness(0, 18, 0, 4) };
+        new() { Text = text.ToUpperInvariant(), FontSize = 11.5, FontWeight = FontWeight.SemiBold, Foreground = Muted, LetterSpacing = 0.8, Margin = new Thickness(0, 16, 0, 3) };
 
     private static Border Item(string text, Action click)
     {
         var item = new Border
         {
-            Child = new TextBlock { Text = text, FontSize = 15, Foreground = ContentsText },
-            Padding = new Thickness(8, 4),
+            Child = new TextBlock { Text = text, FontSize = 13.5, Foreground = ContentsText },
+            Padding = new Thickness(8, 3),
             CornerRadius = new CornerRadius(3),
             Background = Brushes.Transparent,
             Cursor = new Cursor(StandardCursorType.Hand),
         };
         item.PointerEntered += (_, _) => { if (item.Tag == null) item.Background = Hover; };
         item.PointerExited += (_, _) => { if (item.Tag == null) item.Background = Brushes.Transparent; };
-        item.PointerPressed += (_, e) => { click(); e.Handled = true; };
+        OnClick(item, click);
         return item;
     }
 
@@ -345,13 +365,13 @@ public sealed class BoardView : UserControl
         };
         var tile = new Border
         {
-            Margin = new Thickness(0, 22, 0, 0), Padding = new Thickness(10), Background = Navy, BorderBrush = NavyBorder,
+            Margin = new Thickness(0, 16, 0, 0), Padding = new Thickness(10), Background = Navy, BorderBrush = NavyBorder,
             BorderThickness = new Thickness(2), CornerRadius = new CornerRadius(8), Cursor = new Cursor(StandardCursorType.Hand),
             Child = new StackPanel { Children = { chip, picture, caption } },
         };
         tile.PointerEntered += (_, _) => tile.BorderBrush = Brush("#FF4B3A");
         tile.PointerExited += (_, _) => tile.BorderBrush = NavyBorder;
-        tile.PointerPressed += (_, e) => { Open(new Uri(Playlist)); e.Handled = true; };
+        OnClick(tile, () => Open(new Uri(Playlist)));
         ToolTip.SetTip(tile, "The Hopper 6502 videos on YouTube, in a tab of their own");
         return tile;
     }
@@ -381,7 +401,7 @@ public sealed class BoardView : UserControl
         };
         newTab.PointerEntered += (_, _) => newTab.Background = Brush("#E2DDD3");
         newTab.PointerExited += (_, _) => newTab.Background = Brushes.Transparent;
-        newTab.PointerPressed += (_, e) => { if (currentSheet != null) Open(new Uri(http.BaseAddress!, "sheets/" + currentSheet)); e.Handled = true; };
+        OnClick(newTab, () => { if (currentSheet != null) Open(new Uri(http.BaseAddress!, "sheets/" + currentSheet)); });
         ToolTip.SetTip(newTab, "Open the sheet in a tab of its own");
         var bar = new DockPanel { Margin = new Thickness(12, 8), LastChildFill = false };
         var left = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, Children = { fit, zoomText, hint } };
@@ -519,6 +539,13 @@ public sealed class BoardView : UserControl
         {
         }
         return new Uri("http://localhost/");
+    }
+
+    /// <summary>Downloads a file the site serves (files/), as a link with the download attribute does.</summary>
+    private void Download(string target)
+    {
+        string name = target[(target.LastIndexOf('/') + 1)..];
+        if (!PageDownload.Save(new Uri(http.BaseAddress!, target).ToString(), name)) Open(new Uri(http.BaseAddress!, target));
     }
 
     private async void Open(Uri uri)
