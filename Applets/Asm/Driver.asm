@@ -27,16 +27,25 @@ unit Driver
     // methods reached from Hopper() (Docs/Asm.md, "Memory").
     Retry()
     {
+#ifdef MKU
+        LDA #(Store.msgNoRoom % 256)           // mku: no second pass (it needs every body)
+        LDY #(Store.msgNoRoom / 256)
+        FailAY();
+#else
         LDX AZ.savedSP
         TXS
         LDA #1
         STA AZ.fMode
         Build();
+#endif
     }
 
     // Assembles the program (AZ.fMode: 0 in one pass, 1 in two) and says how big it is.
     Build()
     {
+#ifdef MKU
+        Writer.Build();                       // mku: the unit's image
+#else
         STZ AZ.vsp
         STZ AZ.eval
         STZ AZ.nodes
@@ -107,6 +116,7 @@ unit Driver
             STA ZP.STRH
             Args.Chain();
         }
+#endif
     }
 
     // ---- messages ----
@@ -239,6 +249,10 @@ unit Driver
     // A = the next byte of the program
     OutByte()
     {
+#ifdef MKU
+        LDX Writer.mode                       // mku: the unit's code into the token store
+        if (NZ) { Store.Put(); return; }
+#endif
         LDX AZ.outLen
         STA AZ.outBuf, X
         INC AZ.outLen

@@ -520,6 +520,9 @@ unit Names
         STA [AZ.p], Y
         LDA AZ.declL
         STA [AZ.p]
+#ifdef MKU
+        Writer.NewDecl();                    // the unit mku builds: its declarations, in order
+#endif
     }
 
     // Prints the name entry AZ.name's characters.

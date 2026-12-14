@@ -1,0 +1,38 @@
+.TH DU 1
+.SH NAME
+du \- disk space used by folders
+.SH SYNOPSIS
+.B du
+.RB [ \-s ]
+.RI [ path " ...]"
+.SH DESCRIPTION
+.B du
+adds up the bytes a folder uses on the disk, with everything in it and in its folders.
+It prints each folder in it, after the folders in that one, and then the folder itself, one a
+line, the bytes 7 wide:
+.PP
+.nf
+      0 docs/old
+   2048 docs
+.fi
+.PP
+A file takes whole 512-byte sectors, as
+.BR df (1)
+counts them; an empty file or a folder takes none.
+A file named prints its own.
+With no
+.I path
+it adds up the current folder,
+.BR . .
+.TP
+.B \-s
+Only the folder named, not each folder in it.
+.SH "SEE ALSO"
+.BR df (1),
+.BR ls (1)
+.SH DIAGNOSTICS
+A path that cannot be read is reported as
+.IB path ": " message
+and
+.B du
+goes on with the next.

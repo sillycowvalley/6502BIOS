@@ -1,0 +1,24 @@
+.TH TOUCH 1
+.SH NAME
+touch \- make empty files
+.SH SYNOPSIS
+.B touch
+.I path ...
+.SH DESCRIPTION
+.B touch
+makes each file that is not there, empty.
+A file or folder that is there is left as it is: the board has no clock, so a file has no
+time to change.
+.SH "SEE ALSO"
+.BR mkdir (1)
+.SH DIAGNOSTICS
+A path that cannot be made is reported as
+.IB path ": " message
+and
+.B touch
+goes on with the next:
+.B "file not found"
+when a folder on the way is missing.
+.B "filename expected"
+with no
+.IR path .

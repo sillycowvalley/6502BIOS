@@ -34,6 +34,9 @@ unit Gen
         LDA [AZ.decl], Y
         AND #(Names.Flag.Used | Names.Flag.Inline)
         if (NZ) { return; }
+#ifdef MKU
+        Writer.Use();                         // what the body uses (mku assembles no program)
+#else
         LDA [AZ.decl], Y
         ORA # Names.Flag.Used
         STA [AZ.decl], Y
@@ -43,6 +46,7 @@ unit Gen
         LDA AZ.declH
         STA AZ.usedMHi, X
         INC AZ.nUsedM
+#endif
     }
 
     // AZ.decl is a string or array whose address is used: it is placed.
@@ -52,6 +56,9 @@ unit Gen
         LDA [AZ.decl], Y
         AND # Names.Flag.Used
         if (NZ) { return; }
+#ifdef MKU
+        Writer.Use();
+#else
         LDA [AZ.decl], Y
         ORA # Names.Flag.Used
         STA [AZ.decl], Y
@@ -61,6 +68,7 @@ unit Gen
         LDA AZ.declH
         STA AZ.usedDHi, X
         INC AZ.nUsedD
+#endif
     }
 
     // ---- the whole program ----
@@ -386,6 +394,9 @@ unit Gen
                 STA AZ.t3
                 LDA AZ.val0
                 element();
+#ifdef MKU
+                Writer.Element();             // a relocation, if it is an address
+#endif
             }
             LDA # Store.Tk.Comma
             Store.Accept();
@@ -519,8 +530,16 @@ unit Gen
         STZ AZ.depth
         STZ AZ.loopSP
         STZ AZ.nUser
+#ifdef MKU
+        LDA Writer.inlineBody                // mku: an inline method on its own has no RTS
+        STA AZ.inlineD
+        block();
+        LDA Writer.inlineBody
+        if (NZ) { return; }
+#else
         STZ AZ.inlineD
         block();
+#endif
         LDA #0x60                            // RTS
         node();
     }
@@ -710,6 +729,9 @@ unit Gen
             if (Z) { break; }
             DEC AZ.w12
             patch();
+#ifdef MKU
+            Writer.Patch();                   // the same relocation in the body mku compiles
+#endif
             LDA #5                            // past it
             Decls.addQ();
         }
@@ -868,6 +890,9 @@ unit Gen
         byte();
         PLA
         byte();
+#ifdef MKU
+        Writer.Jump();                        // a relocation: the method itself
+#endif
     }
 
     // the offset from the byte after this one to AZ.target
@@ -1049,6 +1074,9 @@ unit Gen
             Store.Advance();
             LDA # Store.Tk.Semi
             Store.Expect();
+#ifdef MKU
+            Writer.Return();                  // not in an inline method
+#endif
             LDA #0x60
             node();
             return;
@@ -1162,6 +1190,9 @@ unit Gen
         byte();
         PLA
         byte();
+#ifdef MKU
+        Writer.Call();                        // a relocation: the method called
+#endif
     }
 
     notMethod()
@@ -1247,6 +1278,9 @@ unit Gen
                 LDA # Store.Tk.Comma
                 Store.Expect();
                 Expr.Eval();
+#ifdef MKU
+                Writer.NoAddress();                // not an address here
+#endif
                 LDA AZ.val0
                 STA AZ.zpv
                 LDA #1
@@ -1415,6 +1449,9 @@ unit Gen
                     if (NZ) { break; }
                     Store.Advance();
                     Expr.Eval();
+#ifdef MKU
+                    Writer.NoAddress();                // not an address here
+#endif
                     LDA # Store.Tk.Colon
                     Store.Expect();
                     TSX
@@ -1566,6 +1603,9 @@ unit Gen
                 OpTable.Lookup();
                 PHA
                 Expr.Eval();
+#ifdef MKU
+                Writer.NoAddress();                // not an address here
+#endif
                 LDA AZ.val0
                 STA AZ.zpv
                 LDA # Store.Tk.Comma
@@ -1744,6 +1784,31 @@ unit Gen
         if (Z) { return; }
         LDA AZ.val0
         byte();
+#ifdef MKU
+        LDA AZ.mode
+        CMP # OpTable.Mode.Absolute
+        if (Z) { highByte(); return; }
+        CMP # OpTable.Mode.AbsoluteX
+        if (Z) { highByte(); return; }
+        CMP # OpTable.Mode.AbsoluteY
+        if (Z) { highByte(); return; }
+        CMP # OpTable.Mode.Indirect
+        if (Z) { highByte(); return; }
+        CMP # OpTable.Mode.IndirectX
+        if (Z) { highByte(); return; }
+        LDX #1
+        Writer.Operand();                     // a relocation, if it is an address's byte
+    }
+
+    // mku: the operand's high byte, then its relocation if it is an address
+    highByte()
+    {
+        LDA AZ.val1
+        byte();
+        LDX #2
+        Writer.Operand();
+    }
+#else
         LDA AZ.mode
         CMP # OpTable.Mode.Absolute
         if (Z) { LDA AZ.val1 byte(); return; }
@@ -1756,6 +1821,7 @@ unit Gen
         CMP # OpTable.Mode.IndirectX
         if (Z) { LDA AZ.val1 byte(); return; }
     }
+#endif
 
     // In a RELEASE build, "BIT ZP.EmulatorPCL" is dropped. Out: C set if it was.
     releaseTrace()

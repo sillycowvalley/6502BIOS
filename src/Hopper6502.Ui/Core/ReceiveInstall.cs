@@ -6,9 +6,11 @@ namespace Hopper6502;
 /// Install /bin and Install /usr on the v2 board, typed as a person would at a terminal: formats a
 /// blank card first if asked, makes the folders with <c>mkdir</c> (one that exists is fine),
 /// installs <c>/bin/receive</c> with the BIOS's <c>hex</c> if given its Intel HEX, then types
-/// <c>receive</c> and, when the board says ready, sends every file in one packed stream
-/// (<see cref="PackedTransfer"/>). Done when the prompt comes back with every file saved. Stops at
-/// the first error. Board text passes through. The same for the emulated board and the real one. UI-free.
+/// <c>receive</c> and, when the board says ready, sends the files packed (<see cref="PackedTransfer"/>),
+/// one at a time: the next only once the board says "saved" for the last, so nothing arrives while
+/// the board writes the card (a USB adapter may ignore CTS), and the stream's end after the last.
+/// Done when the prompt comes back with every file saved. Stops at the first error: after receive's
+/// "bad data" or "save failed" it sends only the end, which ends receive's reading of the rest. Board text passes through. The same for the emulated board and the real one. UI-free.
 /// </summary>
 public sealed class ReceiveInstall
 {
@@ -22,6 +24,7 @@ public sealed class ReceiveInstall
     private Step step;
     private int folder;
     private int saved;
+    private bool failed;            // receive reported an error: nothing more is sent
     private string? echo;           // the command typed last, until the board has echoed it
 
     /// <param name="files">The files, sent in this order.</param>
@@ -34,7 +37,7 @@ public sealed class ReceiveInstall
         this.folders = folders ?? Array.Empty<string>();
         this.receiverHex = receiverHex;
         this.formatFirst = formatFirst;
-        stream = PackedTransfer.Stream(files);
+        records = files.Select(f => PackedTransfer.Escaped(PackedTransfer.Record(f))).ToArray();
     }
 
     /// <summary>Install /usr: the folders, then the files (data files).</summary>
@@ -57,9 +60,9 @@ public sealed class ReceiveInstall
     public IReadOnlyList<PackedFile> Files => files;
 
     /// <summary>The bytes the stream puts on the line.</summary>
-    public int StreamLength => stream.Length;
+    public int StreamLength => records.Sum(r => r.Length) + 1;
 
-    private readonly byte[] stream;
+    private readonly byte[][] records;     // each file as it goes on the line
 
     /// <summary>True once every file is on the board.</summary>
     public bool Done => step == Step.Finished && Error == null;
@@ -192,7 +195,7 @@ public sealed class ReceiveInstall
                 {
                     step = Step.Stream;
                     Clear();
-                    return stream;
+                    return records[0];
                 }
                 if (!atPrompt) return Array.Empty<byte>();
                 if (text.Contains("not found", StringComparison.OrdinalIgnoreCase)) return Fail("receive is not in /bin: Install /bin first.");
@@ -204,8 +207,17 @@ public sealed class ReceiveInstall
                 {
                     int line = text.TrimEnd('\n').LastIndexOf('\n');
                     string last = text[(line + 1)..].TrimEnd('\n');
-                    if (last.StartsWith("saved ", StringComparison.Ordinal)) saved++;
-                    return Array.Empty<byte>();
+                    if (failed) return Array.Empty<byte>();
+                    if (last.StartsWith("saved ", StringComparison.Ordinal))
+                    {
+                        saved++;
+                        return saved < files.Count ? records[saved] : new[] { PackedTransfer.End };
+                    }
+                    if (last.Length == 0) return Array.Empty<byte>();
+                    // an error: send nothing more; receive reads to the end after these two
+                    failed = true;
+                    bool draining = last.StartsWith("bad data ", StringComparison.Ordinal) || last.StartsWith("save failed ", StringComparison.Ordinal);
+                    return draining ? new[] { PackedTransfer.End } : Array.Empty<byte>();
                 }
                 if (!atPrompt) return Array.Empty<byte>();
                 string said = OtherLines(text);
