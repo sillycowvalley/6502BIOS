@@ -1,8 +1,9 @@
 unit Disk
 {
     // SAVE and LOAD. A saved program is text: SAVE is LIST aimed at a file, and LOAD reads the
-    // file's lines as if they were typed. A name with no '.' in its last part gets ".INT":
-    // SAVE PROG writes PROG.INT. Names keep the case they were typed in.
+    // file's lines as if they were typed. A name with no '.' in its last part gets ".int":
+    // SAVE PROG writes prog.int (names typed in BASIC are kept in lower case). A name on the
+    // shell's command line (int name) keeps its case.
 
     const byte nameLen  = 0x94;
     const byte hasDot   = 0x95;
@@ -66,6 +67,9 @@ unit Disk
         }
         Store.New();
         STZ Basic.inLen
+        LDA Basic.flags
+        ORA # Basic.Flags.Loading
+        STA Basic.flags
         loop
         {
             File.NextStream();
@@ -100,6 +104,9 @@ unit Disk
             }
         }
         fileLine();
+        LDA Basic.flags
+        AND #(~Basic.Flags.Loading & 0xFF)
+        STA Basic.flags
         STZ ZP.LastError
     }
 

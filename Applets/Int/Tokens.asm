@@ -362,22 +362,47 @@ unit Tokens
         emit();
     }
 
-    // A file name or path, as typed: up to a blank, a colon or the end. One is required.
+    // A file name or path: up to a blank, a colon or the end, or in quotes. One is required.
+    // It is kept in lower case, the board's names: what is typed shows in upper case, as on the
+    // Apple II, so its case could not be seen. LOAD SIEVE reads sieve.int.
     fileName()
     {
         skipSpaces();
-        STZ Basic.temp
+        STZ Basic.temp                      // characters taken
+        STZ Basic.kwEnd                     // 1: in quotes
+        CMP #'"'
+        if (Z)
+        {
+            INC Basic.scan
+            INC Basic.kwEnd
+        }
         loop
         {
             LDY Basic.scan
             CPY Basic.inLen
             if (C) { break; }
             LDA [Basic.inBuf], Y
-            CMP #' '
-            if (Z) { break; }
-            CMP #':'
-            if (Z) { break; }
             INC Basic.scan
+            CMP #'"'
+            if (Z)
+            {
+                LDX Basic.kwEnd
+                if (NZ) { break; }          // the closing quote
+            }
+            LDX Basic.kwEnd
+            if (Z)
+            {
+                CMP #' '
+                if (Z) { DEC Basic.scan break; }
+                CMP #':'
+                if (Z) { DEC Basic.scan break; }
+            }
+            CMP #'A'
+            if (C)
+            {
+                CMP #('Z' + 1)
+                if (NC) { ORA #0x20 }       // lower case
+            }
             ORA #0x80
             emit();
             INC Basic.temp

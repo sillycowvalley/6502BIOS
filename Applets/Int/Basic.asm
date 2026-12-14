@@ -85,6 +85,7 @@ unit Basic
         Running   = 0x02,   // a program line is running (not the typed line)
         Exit      = 0x04,   // SYSTEM or Ctrl+D: leave
         Numbered  = 0x08,   // the typed line has a line number
+        Loading   = 0x10,   // LOAD is entering a file's lines: an error shows the line
     }
 
     // Stage 2: the evaluator, variables, PRINT
@@ -335,5 +336,5 @@ unit Basic
     const string msgStopped = "STOPPED";
     const string msgAt      = " AT ";
     const string msgNoRoom  = "not enough memory\n";
-    const string extension  = ".INT";
+    const string extension  = ".int";
 }

@@ -14,7 +14,7 @@ CON and TRACE. Strings and arrays come next ([Plan](#plan)).
 | Typed at `/ $ ` | What happens |
 |---|---|
 | `int` | The `>` prompt |
-| `int NAME` | Loads `NAME` (`NAME.INT` if it has no `.`), runs it, and returns to the shell |
+| `int name` | Loads `name` (`name.int` if it has no `.`), runs it, and returns to the shell. The name is used as typed (the shell's names are case-sensitive) |
 
 At the `>` prompt:
 
@@ -23,7 +23,9 @@ At the `>` prompt:
 - Lines are checked when they are typed, as on the Apple II: a wrong line is
   `*** SYNTAX ERR` and is not stored.
 - Keywords may be typed in either case; everything is shown and listed in upper case, as the
-  Apple II showed it. File names keep their case (names on the disk are case-sensitive).
+  Apple II showed it. So a file name typed in BASIC is kept in lower case, the board's names:
+  `LOAD SIEVE` reads `sieve.int` (`.int` is added to a name with no `.`). A name may be in
+  quotes: `LOAD "SIEVE"`.
 - Backspace or Delete takes back a character; Ctrl+C abandons the line; Ctrl+D on an empty
   line leaves. A line holds up to 127 characters.
 - Ctrl+C stops a running program: `STOPPED AT <line>` (`STOPPED` in a line typed at the
@@ -54,7 +56,7 @@ At the `>` prompt:
 | `CLR` | Forgets the variables |
 | `NEW` | Empties the program |
 | `SAVE name` | Writes the program to a text file, as LIST shows it |
-| `LOAD name` | Replaces the program with the file's lines |
+| `LOAD name` | Replaces the program with the file's lines; a line it cannot take is shown above the error |
 | `SYSTEM` | Back to the shell (Ken's addition) |
 
 Statements may be joined with `:`. `REM`, `END` and `LET` are matched as prefixes (`REMARK` is
@@ -159,7 +161,7 @@ lines as if they were typed (a line without a number is `*** SYNTAX ERR`).
 
 | Apple II | Here | Why |
 |---|---|---|
-| SAVE and LOAD to cassette, no name | A text file with a name | The board has a disk (Ken's rule) |
+| SAVE and LOAD to cassette, no name | A text file with a name, in lower case | The board has a disk (Ken's rule); its names are lower case (Ken keeps the case typed) |
 | No way out (it was the machine's system) | `SYSTEM` and Ctrl+D | The shell is there (Ken's rule) |
 | LIST wraps at 32 columns | No wrap | That was the Apple's screen (Ken's rule) |
 | A keyword's blanks set per keyword | A blank before a keyword that starts with a letter, after one that ends with one | Ken's rule |

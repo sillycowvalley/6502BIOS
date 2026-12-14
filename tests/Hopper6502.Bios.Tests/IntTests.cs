@@ -81,8 +81,8 @@ public class IntTests
     [Fact]
     public void SaveLoadAndTheCommandLine()
     {
-        // int_i0b: SAVE PROG writes the text file PROG.INT, NEW empties the program, LOAD
-        // brings it back, cat shows the text, and "int PROG.INT" loads and runs it (no END:
+        // int_i0b: SAVE PROG writes the text file prog.int, NEW empties the program, LOAD
+        // brings it back, cat shows the text, and "int prog.int" loads and runs it (no END:
         // the error is the evidence it ran). LOAD of a missing file is *** NO FILE ERR.
         var m = Machine();
         string text = Session(m,
@@ -96,8 +96,8 @@ public class IntTests
             ("LIST\r", "   20 REM TWO\n>"),
             ("LOAD NOSUCH\r", "ERR\n\a>"),
             ("\x04", "$ "),
-            ("cat PROG.INT\r", "$ "),
-            ("int PROG.INT\r", "$ "));
+            ("cat prog.int\r", "$ "),
+            ("int prog.int\r", "$ "));
         Assert.Equal(
             "int\n" +
             ">10 REM ONE\n" +
@@ -111,13 +111,13 @@ public class IntTests
             "   20 REM TWO\n" +
             ">LOAD NOSUCH\n" +
             "*** NO FILE ERR\n" +
-            "\a>/ $ cat PROG.INT\n" +
+            "\a>/ $ cat prog.int\n" +
             "   10 REM ONE\n" +
             "   20 REM TWO\n" +
-            "/ $ int PROG.INT\n" +
+            "/ $ int prog.int\n" +
             "*** NO END ERR\n" +
             "\a/ $ ", text);
-        Assert.Equal("   10 REM ONE\n   20 REM TWO\n", Encoding.ASCII.GetString(m.Disk.Read("PROG.INT")));
+        Assert.Equal("   10 REM ONE\n   20 REM TWO\n", Encoding.ASCII.GetString(m.Disk.Read("prog.int")));
     }
 
     [Fact]
@@ -197,25 +197,34 @@ public class IntTests
     }
 
     [Fact]
-    public void FileNamesKeepTheirCase()
+    public void FileNamesAreLowerCase()
     {
-        // The language is folded to upper case, a path is not: SAVE prog writes prog.INT,
-        // and a name with a '.' is used as it is. LOAD replaces the program.
+        // What is typed shows in upper case, as on the Apple II, so a name typed in BASIC is
+        // kept in lower case, the board's names: SAVE PROG writes prog.int, LOAD SIEVE reads
+        // sieve.int. A name may be in quotes. A name with a '.' gets no ".int".
         var m = Machine();
         Session(m,
             ("int\r", "int\n>"),
             ("10 REM FIRST\r", "FIRST\n>"),
-            ("SAVE prog\r", "PROG\n>"),
+            ("SAVE PROG\r", "PROG\n>"),
             ("NEW\r", "NEW\n>"),
             ("20 REM SECOND\r", "SECOND\n>"),
-            ("SAVE two.bas\r", "BAS\n>"),
-            ("LOAD prog\r", "PROG\n>"));
+            ("SAVE \"Two.Bas\"\r", "BAS\"\n>"),
+            ("LOAD \"PROG\"\r", "PROG\"\n>"));
         string text = Session(m,
             ("LIST\r", "LIST\n"),
             ("SYSTEM\r", "$ "));
         Assert.Equal("LIST\n   10 REM FIRST\n>SYSTEM\n/ $ ", text);
-        Assert.Equal("   10 REM FIRST\n", Encoding.ASCII.GetString(m.Disk.Read("prog.INT")));
+        Assert.Equal("   10 REM FIRST\n", Encoding.ASCII.GetString(m.Disk.Read("prog.int")));
         Assert.Equal("   20 REM SECOND\n", Encoding.ASCII.GetString(m.Disk.Read("two.bas")));
+    }
+
+    [Fact]
+    public void LoadShowsTheLineItCannotTake()
+    {
+        // A file line that is not BASIC: LOAD shows it, as it is in the file, above the error.
+        var m = Machine(d => d.Write("bad.int", Encoding.ASCII.GetBytes("10 PRINT 1\n20 PRINT (2\n30 END\n"), false));
+        Assert.Equal("20 PRINT (2\n*** SYNTAX ERR\n", m.Command("int bad"));
     }
 
     [Fact]
