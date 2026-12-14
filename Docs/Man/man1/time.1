@@ -1,0 +1,40 @@
+.TH TIME 1
+.SH NAME
+time \- time a command
+.SH SYNOPSIS
+.B time
+.I command
+.RI [ "args ..." ]
+.SH DESCRIPTION
+.B time
+runs
+.I command
+with its
+.IR args ,
+then prints the real time it took, in seconds to the hundredth:
+.PP
+.nf
+real 1.23
+.fi
+.PP
+The time is printed also when the command fails, but not after a Ctrl-C.
+.PP
+The BIOS runs one program at a time, so
+.B time
+does not wait for the command: it chains two lines (see
+.BR sh (1)),
+the command and then
+.BI "time \-r " start
+with the time it started, in hex; that line is
+.B time
+again, which prints the difference.
+A command that chains lines of its own, such as
+.BR "cc \-r" ,
+is timed to its end.
+.SH "SEE ALSO"
+.BR sh (1)
+.SH DIAGNOSTICS
+.B "usage: time command [args ...]"
+with no command;
+.B "filename too long"
+when the line is over 63 characters.

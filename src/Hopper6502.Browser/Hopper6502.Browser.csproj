@@ -46,6 +46,7 @@
     <EmbeddedResource Include="..\..\Applets\**\*.*" Exclude="..\..\Applets\**\*.hex;..\..\Applets\**\*.bin;..\..\Applets\**\*.lst" LogicalName="files/Applets/%(RecursiveDir)%(Filename)%(Extension)" />
     <EmbeddedResource Include="..\..\Benchmarks\**\*.*" LogicalName="files/Benchmarks/%(RecursiveDir)%(Filename)%(Extension)" />
     <EmbeddedResource Include="..\..\Docs\*.md" LogicalName="files/Docs/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\..\Docs\Man\**\*.*" LogicalName="files/Docs/Man/%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
 
 </Project>

@@ -244,7 +244,7 @@ internal static class Optimiser
                 (JumpNode e, JumpNode j) => j.Target == e.Target,
                 (JumpNode e, BranchNode { Long: true } b) => b.Target == e.Target,
                 (ReturnNode e, ReturnNode r) => r.Mnemonic == e.Mnemonic,
-                (CallNode e, CallNode { Tail: true } c) => c.Method == e.Method,
+                (CallNode { Tail: true } e, CallNode { Tail: true } c) => c.Method == e.Method,   // a call that returns here is not one
                 _ => false,
             };
             if (!same) continue;

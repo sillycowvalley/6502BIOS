@@ -1,0 +1,44 @@
+.TH DISKERR 1
+.SH NAME
+diskerr \- why the last disk error happened
+.SH SYNOPSIS
+.B diskerr
+.SH DESCRIPTION
+When a command fails with
+.BR "disk error" ,
+the BIOS keeps what the card did.
+.B diskerr
+prints it: the reason, the card command, the sector and the card's status and error
+registers,
+.PP
+.nf
+busy, cmd 30, sector 0142, status D0, error 00
+.fi
+.PP
+or
+.B "no disk error since reset"
+when there has been none.
+The reasons are:
+.TP 18
+.B busy
+the card stayed busy for about 2 seconds;
+.TP
+.B "card error"
+it set its error bit; the error register says which:
+04 aborted, 10 sector not found, 40 uncorrectable, 80 bad block;
+.TP
+.B "no data request"
+it did not ask for the sector's data;
+.TP
+.B "no file system"
+the card has none
+.RB ( format
+makes one);
+.TP
+.B "bad chain"
+a file's chain leads to a sector that is not data;
+.TP
+.B "card too small"
+the card is smaller than the file system needs.
+.SH "SEE ALSO"
+.BR sh (1)
