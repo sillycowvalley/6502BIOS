@@ -16,6 +16,7 @@ the HTML is plain HTML and CSS, and its opening comment gives the render steps
 | [Hopper_Assembly_Quick_Reference](Hopper_Assembly_Quick_Reference.png) ([html](Hopper_Assembly_Quick_Reference.html)) | The Hopper Assembly language |
 | [Memory_Quick_Reference](Memory_Quick_Reference.png) ([html](Memory_Quick_Reference.html)) | The memory map and zero page |
 | [65C02_Quick_Reference](65C02_Quick_Reference.png) ([html](65C02_Quick_Reference.html)) | The 65C02 instruction set |
+| [Sieve_History](Sieve_History.png) ([html](Sieve_History.html)) | The BYTE sieve: our assembly, C and VM beside the 6502 and Z80 figures BYTE printed in 1981 and 1983, as wall clock and scaled to 1 MHz |
 
 To render a sheet again: open its HTML in Chrome or Edge, and follow the steps in the file's
 opening comment.

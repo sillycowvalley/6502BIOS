@@ -98,6 +98,9 @@ The tests are in `tests/Hopper6502.Bios.Tests/SameWorkTests.cs`: they fill the c
 /usr does, build each program on the board, check its output (the Mandelbrot picture is worked
 out in C#) and its cycles (10% guard), and the blink's pin and timing.
 
+How the sieve compares with the machines BYTE measured in 1981 and 1983, by wall clock and scaled
+to 1 MHz: [Sieve_History](../Docs/Infographics/Sieve_History.png).
+
 ## Choices
 
 - **Mandelbrot** is integer by its definition (numbers in fiftieths), so no floating point is
