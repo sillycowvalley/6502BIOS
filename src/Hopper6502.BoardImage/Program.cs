@@ -46,10 +46,43 @@ internal static class Program
         string board = Path.Combine(root, "Boards", "HopperSBCv2");
         Zip(Path.Combine(downloads, "hopper-bringup-roms.zip"), Directory.GetFiles(Path.Combine(board, "BringUp"), "*.hex").Order().Select(f => (Path.GetFileName(f), File.ReadAllBytes(f))));
         Zip(Path.Combine(downloads, "hopper-gal.zip"), Directory.GetFiles(Path.Combine(board, "GAL")).Order().Select(f => (Path.GetFileName(f), File.ReadAllBytes(f))));
+        // the kitchen sink: everything above and the board's own files, in one download
+        var sink = new List<(string, byte[])>
+        {
+            ("README.txt", System.Text.Encoding.ASCII.GetBytes(KitchenSinkReadMe)),
+            ("hopper-bios-14mhz.bin", bios.Image),
+            ("hopper-bios-8mhz.bin", slow.Image),
+            ("hopper-card.img", card),
+        };
+        foreach (string name in new[] { "HopperSBCv2.pdf", "HopperSBCv2.zip", "HopperSBCv2.epro2", "HopperSBCv2.md", "HopperSBCv2_Bring_Up.md" })
+            sink.Add((name, File.ReadAllBytes(Path.Combine(board, name))));
+        sink.Add(("HopperSBCv2_Bring_Up_Cheat_Sheet.png", File.ReadAllBytes(Path.Combine(board, "Infographics", "HopperSBCv2_Bring_Up_Cheat_Sheet.png"))));
+        foreach (string f in Directory.GetFiles(Path.Combine(board, "GAL")).Order()) sink.Add(("GAL/" + Path.GetFileName(f), File.ReadAllBytes(f)));
+        foreach (string f in Directory.GetFiles(Path.Combine(board, "BringUp"), "*.hex").Order()) sink.Add(("BringUp/" + Path.GetFileName(f), File.ReadAllBytes(f)));
+        Zip(Path.Combine(downloads, "hopper-kitchen-sink.zip"), sink);
         var files = new CardWriter(card).Items();
         Console.WriteLine($"Board release: {files.Count(f => !f.IsFolder)} files, card packed to {packed.Length:N0} bytes, in {output}");
         return 0;
     }
+
+    private const string KitchenSinkReadMe = """
+        Hopper 6502 SBC v2: everything to build one and bring it up.
+
+        HopperSBCv2.pdf                    the schematic
+        HopperSBCv2.zip                    the Gerber and drill files: send this zip to the PCB maker as it is
+        HopperSBCv2.md                     the board: parts list, memory map, timing
+        HopperSBCv2_Bring_Up.md            the bring-up guide, stage by stage
+        HopperSBCv2_Bring_Up_Cheat_Sheet.png  the bring-up on one page
+        GAL/                               both GALs: .jed to program, .PLD the sources (stage 3)
+        BringUp/                           the bring-up ROMs: Blink, BlinkStack, Echo and the rest (stages 4-6)
+        hopper-bios-8mhz.bin               the BIOS ROM for the 8 MHz bring-up can (stage 7), 8K for 0xE000
+        hopper-bios-14mhz.bin              the BIOS ROM for the 14 MHz can with J1 fitted, 8K for 0xE000
+        hopper-card.img                    a 32 MB CompactFlash card with /bin and /usr: write it to a card with a disk imager
+        HopperSBCv2.epro2                  the board in EasyEDA, to change it
+
+        https://sillycowvalley.github.io/6502BIOS/ runs the same BIOS and card in the browser.
+
+        """;
 
     private static void Zip(string path, IEnumerable<(string Name, byte[] Bytes)> entries)
     {

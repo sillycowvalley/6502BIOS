@@ -34,6 +34,7 @@ public sealed class BoardView : UserControl
         }),
         ("Build your own board", new[]
         {
+            ("Kitchen sink (zip)", KitchenSink),
             ("Bring-up", "HopperSBCv2_Bring_Up_Cheat_Sheet.png"),
             ("Bring-up guide", Repository + "HopperSBCv2_Bring_Up.md"),
             ("Parts list", Repository + "HopperSBCv2.md#parts"),
@@ -68,6 +69,9 @@ public sealed class BoardView : UserControl
             ("Interface Age", "InterfaceAge_History.png"),
         }),
     };
+
+    /// <summary>Everything in Build your own board, in one zip.</summary>
+    private const string KitchenSink = "files/hopper-kitchen-sink.zip";
 
     /// <summary>The board's folder in the repository, on github.com.</summary>
     private const string Repository = "https://github.com/sillycowvalley/6502BIOS/blob/main/Boards/HopperSBCv2/";
@@ -220,22 +224,12 @@ public sealed class BoardView : UserControl
         foreach (var (group, entries) in Groups)
         {
             list.Children.Add(Heading(group));
-            foreach (var (title, target) in entries)
+            if (entries[0].Target == KitchenSink)
             {
-                if (target.EndsWith(".png", StringComparison.Ordinal))
-                {
-                    var item = Item(title, () => ShowSheet(target));
-                    sheetItems[target] = item;
-                    list.Children.Add(item);
-                }
-                else
-                {
-                    bool download = target.StartsWith("files/", StringComparison.Ordinal);
-                    var item = Item(title + (download ? "  ↓" : "  ↗"), () => Open(new Uri(http.BaseAddress!, target)));
-                    ToolTip.SetTip(item, download ? "Download" : "Opens in a tab of its own");
-                    list.Children.Add(item);
-                }
+                list.Children.Add(Tree(entries[0].Title, entries.Skip(1).Select(EntryItem).ToList()));
+                continue;
             }
+            foreach (var entry in entries) list.Children.Add(EntryItem(entry));
         }
         list.Children.Add(PlaylistTile());
         return new Border
@@ -243,6 +237,57 @@ public sealed class BoardView : UserControl
             Background = Contents,
             Child = new ScrollViewer { Content = list, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled },
         };
+    }
+
+    /// <summary>An entry of the contents: a sheet shows in the middle; a file downloads; a page opens in a tab of its own.</summary>
+    private Border EntryItem((string Title, string Target) entry)
+    {
+        var (title, target) = entry;
+        if (target.EndsWith(".png", StringComparison.Ordinal))
+        {
+            var sheet = Item(title, () => ShowSheet(target));
+            sheetItems[target] = sheet;
+            return sheet;
+        }
+        bool download = target.StartsWith("files/", StringComparison.Ordinal);
+        var item = Item(title + (download ? "  ↓" : "  ↗"), () => Open(new Uri(http.BaseAddress!, target)));
+        ToolTip.SetTip(item, download ? "Download" : "Opens in a tab of its own");
+        return item;
+    }
+
+    /// <summary>
+    /// The kitchen sink as the root of a tree: its name downloads everything in one zip, the
+    /// arrow folds and unfolds its branches (the same files one at a time), with a line down
+    /// their left as a tree's.
+    /// </summary>
+    private Control Tree(string title, List<Border> branches)
+    {
+        var arrow = new Avalonia.Controls.Shapes.Path
+        {
+            Data = Geometry.Parse("M0,0 L9,0 L4.5,6 Z"), Fill = Muted, Width = 9, Height = 6, Margin = new Thickness(0, 0, 9, 0),
+            VerticalAlignment = VerticalAlignment.Center, RenderTransform = new RotateTransform(0),
+        };
+        var fold = new Border { Child = arrow, Background = Brushes.Transparent, Cursor = new Cursor(StandardCursorType.Hand), Padding = new Thickness(4, 4, 0, 4) };
+        var root = Item(title + "  ↓", () => Open(new Uri(http.BaseAddress!, KitchenSink)));
+        ToolTip.SetTip(root, "Everything below in one download");
+        var children = new StackPanel();
+        foreach (var branch in branches) children.Children.Add(branch);
+        var under = new Border
+        {
+            Child = children, BorderBrush = PanelBorder, BorderThickness = new Thickness(1, 0, 0, 0),
+            Margin = new Thickness(13, 0, 0, 4), Padding = new Thickness(6, 0, 0, 0),
+        };
+        fold.PointerPressed += (_, e) =>
+        {
+            under.IsVisible = !under.IsVisible;
+            arrow.RenderTransform = new RotateTransform(under.IsVisible ? 0 : -90);
+            e.Handled = true;
+        };
+        var top = new DockPanel();
+        DockPanel.SetDock(fold, Dock.Left);
+        top.Children.Add(fold);
+        top.Children.Add(root);
+        return new StackPanel { Children = { top, under } };
     }
 
     private static TextBlock Heading(string text) =>
@@ -273,8 +318,8 @@ public sealed class BoardView : UserControl
             Padding = new Thickness(9, 2), HorizontalAlignment = HorizontalAlignment.Left,
             Child = ChipText(),
         };
-        Bitmap? logo = null;
-        try { logo = new Bitmap(AssetLoader.Open(new Uri("avares://Hopper6502.Ui/Assets/hopper.png"))); } catch (Exception) { }
+        Bitmap? photo = null;
+        try { photo = new Bitmap(AssetLoader.Open(new Uri("avares://Hopper6502.Board.Browser/Assets/board-photo.jpg"))); } catch (Exception) { }
         var play = new Border
         {
             Width = 48, Height = 34, CornerRadius = new CornerRadius(9), Background = Brush("#FF4B3A"),
@@ -283,13 +328,8 @@ public sealed class BoardView : UserControl
         };
         var picture = new Border
         {
-            Height = 112, CornerRadius = new CornerRadius(6), ClipToBounds = true, Margin = new Thickness(0, 8, 0, 0),
-            Background = new LinearGradientBrush
-            {
-                StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative), EndPoint = new RelativePoint(1, 1, RelativeUnit.Relative),
-                GradientStops = { new GradientStop(Color.Parse("#1E3287"), 0), new GradientStop(Color.Parse("#0F1B2D"), 1) },
-            },
-            Child = new Panel { Children = { new Image { Source = logo, Width = 92, Opacity = 0.55, HorizontalAlignment = HorizontalAlignment.Center }, play } },
+            Height = 140, CornerRadius = new CornerRadius(6), ClipToBounds = true, Margin = new Thickness(0, 8, 0, 0), Background = Navy,
+            Child = new Panel { Children = { new Image { Source = photo, Stretch = Stretch.UniformToFill }, play } },
         };
         var caption = new StackPanel
         {

@@ -9,7 +9,7 @@ Three columns, as the Reggie-16 page:
 
 | Part | What it is |
 |------|------------|
-| Left | The contents: the infosheets (`Docs/Infographics`) in groups (Hopper 6502 SBC, Build your own board, BIOS, Programming, The IDE, Benchmarks), a link to the IDE, and a tile that opens the Hopper 6502 playlist on YouTube. |
+| Left | The contents: the infosheets (`Docs/Infographics`) in groups (Hopper 6502 SBC, Build your own board, BIOS, Programming, The IDE, Benchmarks), a link to the IDE, and a tile with a photo of the board (from the first video's thumbnail) that opens the Hopper 6502 playlist on YouTube. |
 | Middle | The chosen sheet, fitted to the pane's width. The wheel or a pinch zooms about the pointer, a drag moves it, a double-click or **Fit** fits it again. The icon at the top right opens the sheet full size in a tab of its own. |
 | Right | The machine: **Pause** / **Reset**, **14 MHz** / **Flat out**, the drive's **Refresh** and **Pave over**, the console (80 × 25), and the monitor: the speed against a 14 MHz board, the share of the time the emulator runs, clocks, machine time, card writes, free drive space, and the CPU's registers and flags. |
 | Boot | The board boots the BIOS (`BIOS/BIOS.asm`) to the `/ $` prompt as the page loads, at 14 MHz, the real board's clock. |
@@ -20,8 +20,12 @@ Three columns, as the Reggie-16 page:
 Everything needed to make a v2 board and bring it up, served with the page (`files/`), so the
 BIOS and the card always match the ones the page runs.
 
+The section is a tree: its root, **Kitchen sink**, downloads everything in one zip (with a
+README); the arrow folds and unfolds the branches, the same files one at a time.
+
 | Entry | What it is | From |
 |-------|------------|------|
+| Kitchen sink (zip) | All of the below in one zip, with a README | built |
 | Bring-up | The bring-up infosheet | `Boards/HopperSBCv2/Infographics` |
 | Bring-up guide, Parts list | The guide and the board's parts, on github.com | `Boards/HopperSBCv2/*.md` |
 | Schematic (PDF) | The schematic | `Boards/HopperSBCv2/HopperSBCv2.pdf` |
