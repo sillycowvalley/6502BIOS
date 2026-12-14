@@ -15,6 +15,7 @@ program CC
     uses "../System/Long"
     uses "../System/File"
     uses "../System/Memory"
+    uses "../System/ErrorFile"
 
     uses "Errors"
     uses "Tokens"
