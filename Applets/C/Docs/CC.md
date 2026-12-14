@@ -25,7 +25,7 @@ command makes the program. If the line would be over 63 characters (a long path)
 
 The `Lexer`, `Parser` and `AST` units build the tree; `AsmGen.asm` writes the program through
 `AsmOut.asm`, which tidies it as it goes ([below](#the-peephole-window)). The `.asm` it writes can be
-read and changed. cc is 24.8 KB.
+read and changed. cc is 24.2 KB (24,742 bytes).
 
 ## Speed
 
@@ -206,9 +206,12 @@ Tests: `tests/Hopper6502.Bios.Tests/OledUnitTests.cs`.
 - `p[i]` with an `int` index outside a pointer loop adds `p + i` into `ZP.TOP` each time.
 - A pointer loop keeps one array: `b[v]` beside `a[v]` uses `v = p - a`. Loops over `int`
   pointers or `char` variables, and loops whose bound changes, keep their index.
-- The peephole window makes cc 1.5 KB larger, and sees only straight runs of plain
-  instructions: nothing across a block, label or call, and no `ADC #0` into `if (C) { INC }`.
-- Pointer loops make cc 3.8 KB larger, and a loop's set-up (the end and `p`) a little larger
+- The peephole window sees only straight runs of plain instructions: nothing across a block,
+  label or call, and no `ADC #0` into `if (C) { INC }`.
+- cc was 20.1 KB before pointer loops (3.8 KB) and the peephole window (1.5 KB); sharing
+  code (`AST.PushIdx` / `PopIdx` / `PeekIdx` for the 140 places that kept IDX on the stack,
+  and small writing helpers) won back 0.7 KB. Most of the rest is the new code itself.
+- A pointer loop's set-up (the end and `p`) is a little larger
   than the index code it replaces: `sieve.c` is 539 bytes against 502.
 - A value that goes to a frame variable (a recursive function's) always passes through `ZP.TOP`.
 - Programs with more than 64 functions are not taken.

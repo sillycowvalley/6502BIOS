@@ -223,6 +223,29 @@ public class CcTests
             "LDA #(sLongLabelName % 256)\nSTA ZP.TOP0\nLDA ZP.TOP0\n", text);   // a long line
     }
 
+    /// <summary>
+    /// AST.PushIdx, PopIdx and PeekIdx (Applets/C/ast.asm) move the return address on the stack, so
+    /// none may be reached by a jump or branch: in cc's optimised build a call that ends a method
+    /// becomes a JMP (a tail call). Every reference to them in /bin/cc must be a JSR.
+    /// </summary>
+    [Fact]
+    public void IdxHelpersAreNotTailCalls()
+    {
+        var r = Builds.Applet("C/CC.asm");
+        foreach (string name in new[] { "AST.PushIdx", "AST.PopIdx", "AST.PeekIdx" })
+        {
+            int target = r.Methods.Single(x => x.Name == name && !x.IsInlined).Address;
+            for (int a = r.Origin; a < r.End - 2; a++)
+            {
+                byte op = r.Memory[a];
+                bool jump = op == 0x4C && (r.Memory[a + 1] | r.Memory[a + 2] << 8) == target;
+                bool branch = (op == 0x80 || (op & 0x1F) == 0x10) && a + 2 + (sbyte)r.Memory[a + 1] == target;
+                var at = r.LineAt(a);
+                Assert.False(jump || branch, $"{name} reached by 0x{op:X2} at 0x{a:X4} ({at?.Path}:{at?.Line})");
+            }
+        }
+    }
+
     [Fact]
     public void Floats()
     {
