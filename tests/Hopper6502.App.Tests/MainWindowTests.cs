@@ -194,9 +194,9 @@ public class MainWindowTests
         Assert.Contains(samples, f => f.Path == "/usr/include/system/definitions.asm");
         Assert.Contains(samples, f => f.Path == "/usr/include/interface/biosinterface");
         Assert.All(samples, f => Assert.True(f.Data.Length <= UsrFiles.MaxFileSize, f.Path));
-        Assert.DoesNotContain(samples, f => f.Path == "/usr/include/system/screenbuffer");
+        Assert.Contains(samples, f => f.Path == "/usr/include/system/screenbuffer");
         Assert.True(window.InstallUsr());
-        Assert.Contains(window.Messages, m => m.Level == MessageLevel.Warning && m.Text.Contains("screenbuffer.asm", StringComparison.Ordinal));
+        Assert.DoesNotContain(window.Messages, m => m.Text.StartsWith("Left out of /usr", StringComparison.Ordinal));
         Pump(window, () => window.Messages.Any(m => m.Text.StartsWith("Installed " + samples.Count + " files in /usr", StringComparison.Ordinal)
             || m.Level == MessageLevel.Error), 120000);
         Assert.DoesNotContain(window.Messages, m => m.Level == MessageLevel.Error);

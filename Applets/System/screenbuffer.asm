@@ -5,9 +5,9 @@ unit ScreenBuffer
     uses "Serial"
     uses "Screen"
     uses "Shared"
-    
+
     friend View;
-    
+
     // Attribute bit flags
     enum Attribute
     {
@@ -19,33 +19,31 @@ unit ScreenBuffer
     // Bit 0-2 : foreground colour
     // Bit 3-5 : background colour
     // Bit 6-7 : Attr
-    
-        
+
     // Internal Constants:
     const byte dirtyBit = 0b10000000;
     const byte charMask = 0b01111111;
-    
+
     // Public zero page properties
     const byte zeroPageSlots = 0x70;
-    
+
     const byte CursorCol  = zeroPageSlots+0;
     const byte CursorRow  = zeroPageSlots+1;
     const byte Foreground = zeroPageSlots+2;      // Current foreground color (0-7)
     const byte Background = zeroPageSlots+3;      // Current background color (0-7)
     const byte Attributes = zeroPageSlots+4;      // Current attributes (bit 0 = bold, bit 1 = inverse)
-    
-    
+
     // Private Workspace
     const byte sbWidth  = zeroPageSlots+5;
     const byte sbHeight = zeroPageSlots+6;
-    
-    const uint sbBuffer  = zeroPageSlots+7; 
+
+    const uint sbBuffer  = zeroPageSlots+7;
     const uint sbBufferL = zeroPageSlots+7;
     const uint sbBufferH = zeroPageSlots+8;
-    
+
     const byte sbSuspendCount  = zeroPageSlots+9;
     const byte sbCursorVisible = zeroPageSlots+10;
-    
+
     const byte sbOffsetL       = zeroPageSlots+11; // most recent offset calculated by calculateOffset()
     const byte sbOffsetH       = zeroPageSlots+12;
     const byte sbLastOffsetCol = zeroPageSlots+13;
@@ -79,7 +77,6 @@ unit ScreenBuffer
     const byte msbResend    = ZP.M9;      // moveTo(): nonzero if clean cells on this row may be sent again
     const byte msbChanged   = ZP.M9;      // Clear(): nonzero if this row changed
 
-    
     // Helper: calculate buffer offset for A = col, Y = row
     calculateOffset() // Returns offset in sbOffset, munts X
     {
@@ -93,7 +90,7 @@ unit ScreenBuffer
                 if (Z)
                 {
                     break;
-                } 
+                }
                 INC sbLastOffsetCol
                 CMP sbLastOffsetCol
                 if (Z)
@@ -109,17 +106,17 @@ unit ScreenBuffer
                     break;
                 }
             }
-            
+
             // save arguments
             STA msbCol
             STA sbLastOffsetCol
             STY msbRow
             STY sbLastOffsetRow
-            
+
             // offset = (sbRow * sbWidth + sbCol) * 2
             STZ sbOffsetL
             STZ sbOffsetH
-            
+
             // Add sbWidth to offset sbRow times
             LDX msbRow
             if (NZ)
@@ -137,7 +134,7 @@ unit ScreenBuffer
                     if (Z) { break; }
                 }
             }
-            
+
             // Add sbCol
             CLC
             LDA sbOffsetL
@@ -146,56 +143,54 @@ unit ScreenBuffer
             LDA sbOffsetH
             ADC #0
             STA sbOffsetH
-            
+
             // Double for 2 bytes per cell
             ASL sbOffsetL
             ROL sbOffsetH
-            
+
             break;
         } // single exit
-        
+
         PLX
     }
-    
+
     calculateBufferSize()
     {
         LDA #0
         LDY sbHeight
         calculateOffset();
     }
-    
-    
+
     // Helper: pack current attributes into byte
     packAttributes() // Returns packed byte in A
     {
         LDA Background      // Bits 3-5
         ASL A ASL A ASL A
-        
+
         ORA Foreground      // Bits 0-2
-              
+
         ORA Attributes      // Bits 6-7
         // return A
     }
-    
-    
+
     // Initialize buffer system
     Initialize() // Input: A = width, Y = height
     {
         // Save arguments
         STA sbWidth
         STY sbHeight
-        
+
         LDA #0xFF
         STA sbLastOffsetCol
         STA sbLastOffsetRow
-        
+
         // Calculate total size = width (A) * height (Y) * 2
         calculateBufferSize();
         LDA sbOffsetL
         STA ZP.ACCL
         LDA sbOffsetH
         STA ZP.ACCH
-        
+
         // Allocate current buffer
         Memory.Allocate();
         LDA ZP.IDXL
@@ -286,7 +281,7 @@ unit ScreenBuffer
             STY sbDirtyLast
         }
     }
-    
+
     // Free allocated memory
     Dispose()
     {
@@ -300,12 +295,12 @@ unit ScreenBuffer
             LDA sbBufferH
             STA ZP.IDXH
             Memory.Free();
-            
+
             STZ sbBufferL
             STZ sbBufferH
         }
     }
-    
+
     // Reset to white on black, normal, home cursor visible
     Reset()
     {
@@ -317,27 +312,26 @@ unit ScreenBuffer
         STZ Attributes
         STZ CursorCol
         STZ CursorRow
-        
+
         LDA #0xFF
         STA sbLastOffsetCol
         STA sbLastOffsetRow
-               
+
         ScreenBuffer.ShowCursor();
     }
-    
-       
+
     // Set foreground color
     SetForeground() inline // Input: A = color (0-7)
     {
         STA Foreground
     }
-    
+
     // Set background color
     SetBackground() inline // Input: A = color (0-7)
     {
         STA Background
     }
-       
+
     // Enable bold
     SetBold() inline
     {
@@ -347,7 +341,7 @@ unit ScreenBuffer
         ORA #0b01000000
         STA Attributes
         PLA
-#else        
+#else
         SMB6 Attributes
 #endif
     }
@@ -359,11 +353,11 @@ unit ScreenBuffer
         AND #0b10111111
         STA Attributes
         PLA
-#else        
+#else
         RMB6 Attributes
-#endif        
+#endif
     }
-    
+
     // Enable inverse
     SetInverse() inline
     {
@@ -373,7 +367,7 @@ unit ScreenBuffer
         ORA #0b10000000
         STA Attributes
         PLA
-#else        
+#else
         SMB7 Attributes
 #endif
     }
@@ -385,23 +379,23 @@ unit ScreenBuffer
         AND #0b01111111
         STA Attributes
         PLA
-#else        
+#else
         RMB7 Attributes
 #endif
     }
-    
+
     // Clear all special attributes
     SetNormal() inline
     {
         STZ Attributes
     }
-    
+
     // Suspend updates
     Suspend() inline
     {
         INC sbSuspendCount
     }
-    
+
     // Resume updates
     Resume()
     {
@@ -411,7 +405,7 @@ unit ScreenBuffer
             ScreenBuffer.Update();
         }
     }
-    
+
     // Show cursor after updates
     ShowCursor()
     {
@@ -421,44 +415,44 @@ unit ScreenBuffer
         ORA sbCursorVisible
         STA sbCursorVisible
         PLA
-#else        
+#else
         SMB0 sbCursorVisible
 #endif
         Screen.ShowCursor();
     }
-    
+
     // Hide cursor after updates
     HideCursor() inline
     {
         STZ sbCursorVisible
         Screen.HideCursor();
     }
-    
+
     // Position cursor
     GotoXY() // Input: A = col, Y = row
     {
         STA CursorCol
         STY CursorRow
     }
-    
+
     // Clear buffer with current background color
     Clear()
     {
         LDA #0
         ClearFrom();
     }
-    
+
     // Clear the rows from row A to the end with the current background color (for a caller
     // that redraws all the rows above), and home the cursor
     ClearFrom()
     {
         Suspend();
-        
+
         PHA
         TAY
         LDA #0
         calculateOffset(); // A = col, Y = row
-        
+
         packAttributes(); // current background, foreground and attributes
         STA ZP.TEMP       // Save packed attributes
 
@@ -470,7 +464,7 @@ unit ScreenBuffer
         LDA sbOffsetH
         ADC sbBufferH
         STA ZP.IDXH
-        
+
         PLX // row
         CPX sbHeight
         if (C) // no rows
@@ -531,10 +525,10 @@ unit ScreenBuffer
 
         STZ CursorCol
         STZ CursorRow
-        
+
         Resume();
-    }    
-    
+    }
+
     // to be called from renderLine
     CharFastPrep()
     {
@@ -545,7 +539,7 @@ unit ScreenBuffer
         LDY CursorRow
         STY sbPrepRow
         calculateOffset();
-        
+
         // Add base address to offset
         CLC
         LDA sbOffsetL
@@ -555,7 +549,7 @@ unit ScreenBuffer
         ADC sbBufferH
         STA ZP.IDXH
     }
-    
+
     // to be called from renderLine
     CharFast() // Input: A = character
     {
@@ -565,7 +559,7 @@ unit ScreenBuffer
             // Store character with dirty bit
             ORA #dirtyBit
             STA [ZP.IDX]
-            
+
             // Store packed attributes
             LDA msbAttribute
             LDY #1
@@ -594,7 +588,7 @@ unit ScreenBuffer
         }
         // advance cursor
         INC CursorCol
-        
+
         // prepare IDXL for the next call to CharFast()
         CLC
         LDA ZP.IDXL
@@ -605,7 +599,7 @@ unit ScreenBuffer
             INC ZP.IDXH
         }
     }
-    
+
     // to be called from renderLine, instead of CharFast() for each remaining column:
     // fills the row from column X to the end with spaces in msbAttribute
     // Output: X = sbWidth, CursorCol = sbWidth
@@ -655,15 +649,15 @@ unit ScreenBuffer
             markRow();
         }
     }
-    
+
     // Write character at cursor position
     Char() // Input: A = character
     {
         PHY
         Suspend();
-        
+
         STA ZP.TEMP
-        
+
         LDA CursorRow
         CMP sbHeight
         if (NC) // CursorRow < sbHeight
@@ -674,7 +668,7 @@ unit ScreenBuffer
             {
                 LDY CursorRow
                 calculateOffset();
-                
+
                 // Add base address to offset
                 CLC
                 LDA sbOffsetL
@@ -683,7 +677,7 @@ unit ScreenBuffer
                 LDA sbOffsetH
                 ADC sbBufferH
                 STA ZP.IDXH
-                
+
                 LDA ZP.TEMP
                 CMP [ZP.IDX]
                 if (NZ) // character has changed
@@ -691,7 +685,7 @@ unit ScreenBuffer
                     // Store character with dirty bit
                     ORA #dirtyBit
                     STA [ZP.IDX]
-                    
+
                     // Store packed attributes
                     packAttributes();
                     LDY #1
@@ -720,13 +714,13 @@ unit ScreenBuffer
                 }
             }
         }
-        
+
         // Advance cursor
         INC CursorCol
         Resume();
         PLY
     }
-    
+
     // Write string at cursor position
     String() // Input : STR = string
     {
@@ -738,16 +732,15 @@ unit ScreenBuffer
             if (Z) { break; }
             Char();
             INY
-        }   
+        }
         Resume();
     }
-    
-    
+
     // Print decimal number (up to 9999)
     Decimal()  // Input: ZP.ACC = value (0-9999)
     {
         Suspend();
-        
+
         // Check for 1000s
         LDX #0          // Thousands counter
         loop
@@ -768,7 +761,7 @@ unit ScreenBuffer
             {
                 break;  // ACC < 1000
             }
-            
+
             // Subtract 1000
             SEC
             LDA ZP.ACCL
@@ -786,7 +779,7 @@ unit ScreenBuffer
             ORA #'0'
             ScreenBuffer.Char();
         }
-        
+
         // Check for 100s
         LDX #0          // Hundreds counter
         loop
@@ -796,7 +789,7 @@ unit ScreenBuffer
             LDA ZP.ACCL
             CMP #100
             if (NC) { break; }  // < 100
-            
+
             // Subtract 100
             SEC
             SBC #100
@@ -810,7 +803,7 @@ unit ScreenBuffer
             ORA #'0'
             ScreenBuffer.Char();
         }
-        
+
         // Check for 10s
         LDX #0          // Tens counter
         loop
@@ -818,7 +811,7 @@ unit ScreenBuffer
             LDA ZP.ACCL
             CMP #10
             if (NC) { break; }  // < 10
-            
+
             // Subtract 10
             SEC
             SBC #10
@@ -832,16 +825,15 @@ unit ScreenBuffer
             ORA #'0'
             ScreenBuffer.Char();
         }
-        
+
         // Always print ones digit
         LDA ZP.ACCL
         ORA #'0'
         ScreenBuffer.Char();
-        
+
         Resume();
     }
-    
-    
+
     // Force redraw everything (after something else drew on the terminal)
     Redraw()
     {
@@ -850,7 +842,7 @@ unit ScreenBuffer
         STA ZP.IDXL
         LDA sbBufferH
         STA ZP.IDXH
-        
+
         // Mark every cell dirty
         LDX sbHeight
         loop
@@ -874,24 +866,24 @@ unit ScreenBuffer
         LDX sbHeight
         DEX
         STX sbDirtyLast
-        
+
         // the terminal's cursor and attributes are not known
         LDA # unknownRow
         STA sbTermRow
         LDA #0xFF
         STA Screen.currentAttributes
-                
+
         // Now update
         ScreenBuffer.Update();
     }
-    
+
     // Send the dirty cells to the terminal, then place its cursor
     Update()
     {
         // Check suspend count
         LDA sbSuspendCount
         if (NZ) { return; }
-        
+
         LDA sbDirtyLast
         CMP sbDirtyFirst
         if (NC) // nothing dirty: only the cursor may have moved
@@ -906,22 +898,22 @@ unit ScreenBuffer
             }
             return;
         }
-        
+
         LDA sbCursorVisible
         if (NZ)
         {
             // Hide cursor during update
             Screen.HideCursor();
         }
-        
+
         // attributes not known (something else changed them): set them to normal
         LDA Screen.currentAttributes
         CMP #0xFF
         if (Z)
         {
-            Screen.Reset(); 
+            Screen.Reset();
         }
-        
+
         // Start at the first dirty row
         LDA #0
         LDY sbDirtyFirst
@@ -935,10 +927,10 @@ unit ScreenBuffer
         LDA sbOffsetH
         ADC sbBufferH
         STA ZP.IDXH
-        
+
         LDA #1
         STA msbResend
-        
+
         // Loop through the dirty rows
         loop
         {
@@ -954,22 +946,22 @@ unit ScreenBuffer
                     {
                         STA msbCharacter
                         STY msbY
-                    
+
                         // move the terminal's cursor to the cell
                         TYA
                         LSR A
                         LDY msbRow
                         moveTo();
-                    
+
                         // its attributes
                         LDY msbY
                         INY
                         LDA [ZP.IDX], Y
                         Screen.SetAttributes();
-                    
+
                         LDA msbCharacter
                         Screen.Char(); // SysCalls : munt A, X
-                    
+
                         LDA msbCharacter
                         SEC
                         SBC #' '
@@ -997,11 +989,11 @@ unit ScreenBuffer
             INC msbRow
             nextRow();
         } // row loop
-        
+
         LDA #0xFF
         STA sbDirtyFirst
         STZ sbDirtyLast
-        
+
         // Position hardware cursor if visible
         LDA sbCursorVisible
         if (NZ)
@@ -1013,7 +1005,7 @@ unit ScreenBuffer
             Screen.ShowCursor();
         }
     }
-    
+
     // Move the terminal's cursor to A = column, Y = row, with as few characters as it can:
     // nothing if it is there, CR and LFs to the start of a row just below, ESC[nC (or the
     // cells again) to the right on the same row, ESC[row;colH otherwise.
@@ -1092,7 +1084,7 @@ unit ScreenBuffer
         LDA msbTargetRow
         STA sbTermRow
     }
-    
+
     // Helper for moveTo(): send the msbGap cells from sbTermCol again, if they are all
     // printable characters in the current attributes.
     // Output: C set if sent
@@ -1134,32 +1126,32 @@ unit ScreenBuffer
         }
         SEC
     }
-    
+
     // ScrollUp should only be called if there are no dirty bits in the buffer!
     // A = background colour for last row
     ScrollUp()
     {
         ASL A ASL A ASL A
         STA ZP.TEMP
-        
+
         Suspend();
-        
+
         // Start at beginning of buffer
         LDA sbBufferL
         STA ZP.IDXL
         LDA sbBufferH
         STA ZP.IDXH
-        
+
         // Calculate total cells = width * height into IDY
         calculateBufferSize();
         LDA sbOffsetL
         STA ZP.IDYL
         LDA sbOffsetH
         STA ZP.IDYH
-        // byte size / 2 -> cell size 
+        // byte size / 2 -> cell size
         LSR ZP.IDYH
         ROR ZP.IDYL
-        
+
         // Substract last row
         SEC
         LDA ZP.IDYL
@@ -1168,21 +1160,21 @@ unit ScreenBuffer
         LDA ZP.IDYH
         SBC #0
         STA ZP.IDYH
-        
+
         loop
         {
             LDA sbWidth
             ASL // sbWidth x2
             TAY
-            
+
             // source cell
             LDA [ZP.IDX], Y
             AND # charMask
             STA sbCharacter
-            INY 
+            INY
             LDA [ZP.IDX], Y
             STA sbAttribute
-            
+
             // destination cell
             LDX #1
             LDA [ZP.IDX]
@@ -1209,7 +1201,7 @@ unit ScreenBuffer
                 LDY #1
                 STA [ZP.IDX], Y
             }
-            
+
             Shared.IncIDX();
             Shared.IncIDX();
             Shared.DecIDY();
@@ -1217,7 +1209,7 @@ unit ScreenBuffer
             ORA ZP.IDYL
             if (Z) { break; }
         } // loop
-        
+
         // last row
         LDX sbWidth
         loop
@@ -1225,30 +1217,29 @@ unit ScreenBuffer
             LDA #' '
             ORA # dirtyBit
             STA [ZP.IDX]
-            
+
             LDY #1
             LDA ZP.TEMP
             STA [ZP.IDX], Y
-        
-            
+
             Shared.IncIDX();
             Shared.IncIDX();
             DEX
             if (Z) { break; }
         }
-        
+
         Resume();
     }
-    
+
     // ScrollDown should only be called if there are no dirty bits in the buffer!
     // A = background colour for first row
     ScrollDown()
     {
         ASL A ASL A ASL A
         STA ZP.TEMP
-        
+
         Suspend();
-        
+
         LDA #0
         LDY sbHeight
         DEY
@@ -1264,31 +1255,31 @@ unit ScreenBuffer
         LDA sbBufferH
         ADC sbOffsetH
         STA ZP.IDXH
-        
+
         // Back up by 2 bytes to point to last cell(on the 2nd last row)
         Shared.DecIDX();
         Shared.DecIDX();
-        
+
         // Calculate cells to process = (height-1) * width
-        // byte size / 2 -> cell size 
+        // byte size / 2 -> cell size
         LSR ZP.IDYH
         ROR ZP.IDYL
-        
+
         loop
         {
             // source cell
             LDA [ZP.IDX]
             AND # charMask
             STA sbCharacter
-            LDY #1 
+            LDY #1
             LDA [ZP.IDX], Y
             STA sbAttribute
-            
+
             // destination cell (next row down)
             LDA sbWidth
             ASL // sbWidth x2
             TAY
-            
+
             LDX #1
             LDA [ZP.IDX], Y
             AND # charMask
@@ -1317,17 +1308,17 @@ unit ScreenBuffer
                 INY
                 STA [ZP.IDX], Y
             }
-            
+
             // Move backwards by one cell
             Shared.DecIDX();
             Shared.DecIDX();
-            
+
             Shared.DecIDY();
             LDA ZP.IDYH
             ORA ZP.IDYL
             if (Z) { break; }
         } // loop
-        
+
         // Clear first row
         LDX sbWidth
         LDY #0
@@ -1336,114 +1327,17 @@ unit ScreenBuffer
             LDA #' '
             ORA # dirtyBit
             STA [sbBuffer], Y
-            
+
             INY
             LDA ZP.TEMP
             STA [sbBuffer], Y
             INY
-            
+
             DEX
             if (Z) { break; }
         }
-        
+
         Resume();
-    }
-    
-    DumpBuffer()  // Debug routine - hex dump of buffer
-    {
-        // Save cursor position
-        LDA CursorCol
-        PHA
-        LDA CursorRow
-        PHA
-        
-        Screen.Reset();
-        // Start at screen position 0,15
-        LDA #0
-        LDY #15
-        Screen.GotoXY();
-        
-        // Start at beginning of buffer
-        LDA sbBufferL
-        STA ZP.IDXL
-        LDA sbBufferH
-        STA ZP.IDXH
-        
-        // Row counter
-        STZ sbRow
-        
-        loop
-        {
-            // Print row number
-            LDA sbRow
-            Print.Hex();
-            LDA #':'
-            Print.Char();
-            LDA ZP.IDXH
-            Print.Hex();
-            LDA ZP.IDXL
-            Print.Hex();
-            Print.Space();
-            
-            // Column counter
-            STZ sbCol
-            
-            loop
-            {
-                // Read and print character byte (with dirty bit)
-                LDA [ZP.IDX]
-                Print.Hex();
-                Print.Space();
-                
-                // Read and print attribute byte
-                LDY #1
-                LDA [ZP.IDX], Y
-                STA ZP.TEMP
-                AND #0b11000000
-                LSR A LSR A LSR A LSR A LSR A LSR A 
-                ADC #'0'
-                Print.Char();                
-                Print.Space();
-                
-                LDA ZP.TEMP
-                AND #0b00111000
-                LSR A LSR A LSR A
-                ADC #'0'
-                Print.Char();                
-                Print.Space();
-                
-                LDA ZP.TEMP
-                AND #0b00000111
-                ADC #'0'
-                Print.Char();
-                Print.Space();                
-                
-                
-                // Move to next cell
-                Shared.IncIDX();
-                Shared.IncIDX();
-                
-                // Next column
-                INC sbCol
-                LDA sbCol
-                CMP sbWidth
-                if (Z) { break; }
-            }
-            
-            // New line
-            Print.NewLine();
-            
-            // Next row
-            INC sbRow
-            LDA sbRow
-            CMP sbHeight
-            if (Z) { break; }
-        }
-        
-        // Restore cursor
-        PLY
-        PLA
-        Screen.GotoXY();
     }
 }
 
