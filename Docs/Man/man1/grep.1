@@ -1,0 +1,44 @@
+.TH GREP 1
+.SH NAME
+grep \- print the lines that hold a text
+.SH SYNOPSIS
+.B grep
+.RB [ \-v ]
+.RB [ \-c ]
+.RB [ \-n ]
+.I text path ...
+.SH DESCRIPTION
+.B grep
+prints each line of the files that holds
+.IR text .
+The text is fixed: there are no patterns, and case matters.
+With several files each line starts with
+.IB path : .
+A line is looked at up to its first 255 characters.
+There is no standard input: a file must be named.
+The options may be written together, as in
+.BR \-vn .
+.TP
+.B \-v
+Print the lines that do not hold the text.
+.TP
+.B \-c
+Print only how many lines would be printed (for each file, after
+.IB path :
+when there are several).
+.TP
+.B \-n
+Print each line's number, and a colon, before it.
+.SH "SEE ALSO"
+.BR wc (1)
+.SH DIAGNOSTICS
+A file that cannot be read is reported as
+.IB path ": " message
+and
+.B grep
+goes on with the next.
+.B "filename expected"
+with no
+.I text
+or no
+.IR path .

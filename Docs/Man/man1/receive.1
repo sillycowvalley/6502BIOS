@@ -18,6 +18,8 @@ then its bytes packed with LZSS.
 It prints
 .B saved
 and the path for each file.
+The IDE sends the next file only once it sees that line, so nothing arrives while
+the card is written, and a raw 0x04 after the last.
 .PP
 With a
 .I path
@@ -45,4 +47,7 @@ when the stream ends inside a file;
 after Ctrl-C;
 .B "out of memory"
 for a file larger than the RAM.
-After an error the rest of what is sent is read and dropped, so it cannot reach the shell.
+After an error the rest of what is sent is read and dropped (to the stream's 0x04, or the
+hex's
+.BR . ),
+so it cannot reach the shell.

@@ -1,0 +1,30 @@
+.TH WC 1
+.SH NAME
+wc \- count lines, words and bytes
+.SH SYNOPSIS
+.B wc
+.I path ...
+.SH DESCRIPTION
+.B wc
+counts the lines, words and bytes of each file and prints them, each 7 wide, before the
+file's name:
+.PP
+.nf
+      3       9      45 notes
+.fi
+.PP
+A line is counted at each line end; a word is a run of characters between spaces, tabs and
+line ends. With several files a last line gives the totals, named
+.BR total .
+There is no standard input: a file must be named.
+.SH "SEE ALSO"
+.BR grep (1)
+.SH DIAGNOSTICS
+A file that cannot be read is reported as
+.IB path ": " message
+and
+.B wc
+goes on with the next.
+.B "filename expected"
+with no
+.IR path .
