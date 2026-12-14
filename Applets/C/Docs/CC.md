@@ -31,7 +31,7 @@ only if it assembled. A compile or assembly error stops there, so an old `sieve`
 
 The `Lexer`, `Parser` and `AST` units build the tree (in `cc`); `AsmGen.asm` writes the program
 through `AsmOut.asm`, which tidies it as it goes ([below](#the-peephole-window)) (in `cc2`). The
-`.asm` it writes can be read and changed. `cc` is 7.4 KB (7,592 bytes), `cc2` 18.0 KB (18,391).
+`.asm` it writes can be read and changed. `cc` is 7.5 KB (7,642 bytes), `cc2` 17.9 KB (18,307).
 
 ## Two programs
 
@@ -39,18 +39,26 @@ Each program loads at 0x0B00 and has the RAM its code does not use, so the tree 
 tables get the room the other half's code would take. They meet at `Tree.treePage`
 (`Applets/C/Tree.asm`), the page after the larger program (0x5300):
 
-- `cc` first takes the pages below `treePage` from the heap, then a 4-byte block at its start, so
+- `cc` first takes the pages below `treePage` from the heap, then a 68-byte block at its start, so
   the whole tree is built from `treePage * 256` up. It saves that memory, from `treePage * 256` to
   the header of the heap's last free block, as `NAME.ast` beside the source (the block holds the
-  tree's root and the heap's free list), and chains to `cc2 NAME.c`.
+  tree's root, the heap's free list and the name table, below), and chains to `cc2 NAME.c`.
 - `cc2` loads `NAME.ast` back to the same address before it takes anything from the heap, so every
   pointer in the tree holds as it is, takes back the root and the free list, and gives the pages
   below `treePage` to the heap as one free block. It deletes `NAME.ast` when it is done, whether it
   wrote the `.asm` or not.
 
+A node is 16 bytes of heap. Each name is kept once, in the name table (`Tree.names`): 32 lists,
+chosen by the sum of the name's letters, of heap blocks holding the next entry's address and the
+letters. `Parser.internName` gives an identifier the entry the program already has for its name,
+or adds one, and every Identifier node points to its entry's letters. So a name costs its block
+once, not at each use, and two names are the same if their addresses are: cc2's lookups
+(`AST.FindVariable`, `FindConstant`, `FindFunction`) compare two bytes, not the letters.
+
 `CcTests.TreePage` checks that both programs end below `treePage` and that it is no higher than it
-needs to be. The largest program: `fmandel.c` with 51 more functions of 8 lines each compiles (52
-run `cc2` out of memory); as one program, cc took 40 (`CcTests.ALargeProgramFits` compiles 50).
+needs to be. The largest program: `fmandel.c` with 61 more functions of 8 lines each compiles (62
+run `cc2` out of memory); with a copy of each name at each use, 51 did, and as one program cc took
+40 (`CcTests.ALargeProgramFits` compiles 59).
 `cc hello` takes 0.21 s, 0.02 s more than as one program (the second load and the tree's file).
 
 ## Speed
@@ -236,11 +244,12 @@ Tests: `tests/Hopper6502.Bios.Tests/OledUnitTests.cs`.
   label or call, and no `ADC #0` into `if (C) { INC }`.
 - As one program cc was 20.1 KB before pointer loops (3.8 KB) and the peephole window (1.5 KB);
   sharing code (`AST.PushIdx` / `PopIdx` / `PeekIdx` for the 140 places that kept IDX on the
-  stack, and small writing helpers) won back 0.7 KB. The tree is 16 bytes a node and a copy of
-  each identifier's name: names are not shared.
+  stack, and small writing helpers) won back 0.7 KB.
 - A pointer loop's set-up (the end and `p`) is a little larger
   than the index code it replaces: `sieve.c` is 539 bytes against 502.
 - A value that goes to a frame variable (a recursive function's) always passes through `ZP.TOP`.
+- A call's name is still compared letter by letter with the built-in functions' names (`printf`
+  ...), and `main` by its letters: they are not in the name table.
 - Programs with more than 64 functions are not taken.
 - `&&` and `||` always give 0 or 1 before they are tested.
 - `%x` prints whole bytes in upper case (`%lx` of 100000 is `0186A0`).
