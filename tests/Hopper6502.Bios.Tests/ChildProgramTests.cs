@@ -3,9 +3,9 @@ using Xunit.Abstractions;
 namespace Hopper6502.Bios.Tests;
 
 /// <summary>
-/// Research prototype (Docs/Research/ChildPrograms.md): running a child program and getting
-/// control back with the chain queue. time (Applets/Commands/time.asm) queues the command and
-/// then "time -r start"; cc chains asm ahead of time's resume line.
+/// A program that runs another and carries on afterwards, through the chain queue (Docs/Shell.md,
+/// "Chained commands"): time (Applets/Commands/time.asm) queues the command and then its own
+/// "time -r start" line; cc -r and asm -r compile, assemble and run.
 /// </summary>
 public class ChildProgramTests
 {
@@ -13,18 +13,15 @@ public class ChildProgramTests
 
     public ChildProgramTests(ITestOutputHelper log) { this.log = log; }
 
-    private static BiosMachine Card()
-    {
-        var m = CcTests.Card(TestPaths.Repo("Applets/C/Samples/hello.c"));
-        return m;
-    }
+    /// <summary>cc, asm, chain and the commands (time among them) in /bin, hello.c and bad.asm (which does not assemble) in /c, the current folder.</summary>
+    private static BiosMachine Machine() =>
+        CcTests.Card(TestPaths.Repo("Applets/C/Samples/hello.c"), null, disk =>
+        {
+            disk.Write("bin/chain", Builds.Applet("SysCallTest/Chain.asm").Image, true);
+            foreach (string name in BiosMachine.CommandNames) disk.Write("bin/" + name, Builds.Applet($"Commands/{name}.asm").Image, true);
+        }, ("c/bad.asm", "program Bad\n{\n    Hopper()\n    {\n        LDA\n    }\n}\n"));
 
-    private static BiosMachine Put(BiosMachine m)
-    {
-        return m;
-    }
-
-    /// <summary>Types the line, waits for that many prompts; returns the text and the cycles from Enter to the last prompt.</summary>
+    /// <summary>Types the line, waits for that many prompts and checks nothing more comes. Returns the text and the cycles from Enter to the last prompt.</summary>
     private (string Text, long Cycles) Session(BiosMachine m, string line, int prompts)
     {
         m.Mark();
@@ -43,83 +40,87 @@ public class ChildProgramTests
         return (text, cycles);
     }
 
-    private static BiosMachine Machine()
-    {
-        var m = new BiosMachine(boot: false).WithCommands();
-        m.Disk.Write("bin/time", Builds.Applet("Commands/time.asm").Image, true);
-        m.Disk.Write("bin/cc", Builds.Applet("C/CC.asm").Image, true);
-        m.Disk.Write("bin/asm", Builds.Applet("Asm/asm.asm").Image, true);
-        foreach (string folder in new[] { "usr", "usr/include", "usr/include/system", "usr/include/interface", "usr/include/c", "c" })
-            m.Disk.MakeFolder(folder);
-        void Lower(string repoFolder, string diskFolder)
-        {
-            foreach (string file in Directory.GetFiles(TestPaths.Repo(repoFolder), "*.asm"))
-            {
-                string name = Path.GetFileName(file).ToLowerInvariant();
-                if (name.Length > 15) name = name[..^4];
-                if (name.Length > 15) continue;
-                m.Disk.Write(diskFolder + "/" + name, File.ReadAllBytes(file), false);
-            }
-        }
-        Lower("Applets/System", "usr/include/system");
-        Lower("Interface", "usr/include/interface");
-        Lower("Applets/C/Runtime", "usr/include/c");
-        m.Disk.Write("c/hello.c", File.ReadAllBytes(TestPaths.Repo("Applets/C/Samples/hello.c")), false);
-        m.Boot();
-        m.Command("cd /c");
-        return m;
-    }
-
     [Fact]
     public void TimeRunsTheCommandThenPrintsTheTime()
     {
         var m = Machine();
-        var (plain, plainCycles) = Session(m, "pwd", 1);
+        long plain = Session(m, "pwd", 1).Cycles;
         var (text, cycles) = Session(m, "time pwd", 3);
         Assert.Matches(@"^/c \$ pwd\n/c\n/c \$ time -r [0-9A-F]{8}\nreal 0\.\d\d\n/c \$ $", text);
-        log.WriteLine($"time's round trip: {cycles - plainCycles:N0} cycles more than pwd alone");
+        log.WriteLine($"time's round trip: {cycles - plain:N0} cycles more than pwd alone");
     }
 
     [Fact]
     public void TimeAroundCcWhichChainsAsm()
     {
         var m = Machine();
-        var (plain, plainCycles) = Session(m, "cc hello", 2);
+        long plain = Session(m, "cc hello", 2).Cycles;
         var (text, cycles) = Session(m, "time cc hello", 4);
-        int asm = text.IndexOf("asm hello.asm\n"), resume = text.IndexOf("time -r ");
-        Assert.True(asm > 0 && resume > asm, "asm runs before time's resume line");
-        Assert.Matches(@"real \d+\.\d\d\n/c \$ $", text);
+        int cc = text.IndexOf("/c $ cc hello\n"), asm = text.IndexOf("/c $ asm hello.asm\n"), resume = text.IndexOf("/c $ time -r ");
+        Assert.True(cc >= 0 && asm > cc && resume > asm, "cc, then the asm it chains, then time's own line");
         Assert.Contains("hello: ", text);
-        log.WriteLine($"time's round trip: {cycles - plainCycles:N0} cycles more than cc hello alone");
+        Assert.Matches(@"real 0\.\d\d\n/c \$ $", text);
+        log.WriteLine($"time's round trip: {cycles - plain:N0} cycles more than cc hello alone");
     }
 
     [Fact]
-    public void TimeAlone()
+    public void TimeWithoutACommandSaysHowToUseIt()
     {
         var m = Machine();
-        var (text, _) = Session(m, "time", 1);
-        Assert.Contains("usage: time command", text);
+        Assert.Equal("usage: time command [args ...]\n/c $ ", Session(m, "time", 1).Text);
     }
 
-    /// <summary>
-    /// Approach B's card I/O: save the parent's pages from 0x0B00 and load them back (swap N).
-    /// The figure is the cost above "swap 0" (which loads the applet and saves an empty file).
-    /// </summary>
     [Fact]
-    public void SwapCost()
+    public void TimeStillPrintsWhenTheCommandFails()
     {
-        var m = new BiosMachine(boot: false);
-        m.Disk.Write("bin/swap", Builds.Applet("SysCallTest/Swap.asm").Image, true);
-        m.Boot();
-        long baseline = Session(m, "swap 0", 1).Cycles;
-        foreach (int pages in new[] { 8, 32, 64, 128, 212 })
-        {
-            var (text, cycles) = Session(m, "swap " + pages, 1);
-            Assert.DoesNotContain("error", text);
-            Assert.DoesNotContain("not found", text);
-            long net = cycles - baseline;
-            log.WriteLine($"B: save + load {pages * 256,6} bytes: {net:N0} cycles = {net / 14_000.0:F1} ms at 14 MHz ({(double)net / (pages * 256):F1} cycles a byte)");
-        }
-        Assert.DoesNotContain(".swap", m.Disk.ToString());
+        var m = Machine();
+        var (text, _) = Session(m, "time nosuch", 3);
+        Assert.Matches(@"^/c \$ nosuch\nfile not found\n/c \$ time -r [0-9A-F]{8}\nreal 0\.\d\d\n/c \$ $", text);
+    }
+
+    [Fact]
+    public void CtrlCDropsTheCommandsLinesAndTimes()
+    {
+        var m = Machine();
+        m.Mark();
+        m.Type("time chain -w mkdir broken\r");
+        m.WaitFor("$ chain -w mkdir broken\n", 400_000_000);    // time's first line: chain runs ...
+        m.Run(40_000_000);                                      // ... queues "mkdir broken" and waits
+        m.Type("\x03");
+        Assert.Equal("/c $ ", m.WaitFor("$ ", 100_000_000));
+        int length = m.Output.Length;
+        m.Run(40_000_000);
+        log.WriteLine(m.Output);
+        Assert.Equal(length, m.Output.Length);                  // neither mkdir nor time -r
+        Assert.DoesNotContain("real ", m.Output);
+        Assert.DoesNotContain("broken", m.Command("ls"));
+    }
+
+    [Fact]
+    public void CcDashRCompilesAssemblesAndRuns()
+    {
+        var m = Machine();
+        var (text, _) = Session(m, "cc -r hello", 3);
+        Assert.Contains("/c $ asm -r hello.asm\n", text);
+        Assert.Contains("hello: ", text);
+        Assert.EndsWith("/c $ hello\nHello World!\n/c $ ", text);
+    }
+
+    [Fact]
+    public void AsmDashRDoesNotRunAProgramThatFailedToAssemble()
+    {
+        var m = Machine();
+        m.Command("cp /bin/pwd bad");                           // an old program of that name
+        var (text, _) = Session(m, "asm -r bad.asm", 1);
+        Assert.DoesNotContain("$ bad", text);
+        Assert.Matches(@"\d: .+\n/c \$ $", text);               // asm's error, then the prompt
+    }
+
+    [Fact]
+    public void TimeAroundCompileAndRun()
+    {
+        var m = Machine();
+        var (text, _) = Session(m, "time cc -r hello", 5);
+        Assert.Matches(@"/c \$ hello\nHello World!\n/c \$ time -r [0-9A-F]{8}\nreal \d+\.\d\d\n/c \$ $", text);
     }
 }

@@ -1,4 +1,4 @@
-program TimeCommand
+program Time
 {
     // time command [args ...]: runs the command and then prints the real time it took,
     // "real 1.23" (seconds to the hundredth), as Ken's time.
@@ -6,7 +6,6 @@ program TimeCommand
     // The BIOS runs one program at a time, so time cannot call the command and wait. It queues
     // two lines with Chain instead: the command, then "time -r HHHHHHHH" (its start, from
     // TimeMillis, in hex). The second line is time again, which prints the difference.
-    // (Research prototype for the chain queue: Docs/Research/ChildPrograms.md.)
 
     #define CPU_65C02
 
@@ -14,7 +13,6 @@ program TimeCommand
     uses "../System/Args"
     uses "../System/Memory"
     uses "../System/Print"
-    uses "../System/Time"
     uses "../System/Long"
 
     const string usage    = "usage: time command [args ...]";
@@ -115,7 +113,7 @@ program TimeCommand
             STA [ZP.IDX], Y
             INY
         }
-        Time.Millis();
+        millis();
         LDX #3
         loop
         {
@@ -147,7 +145,7 @@ program TimeCommand
     // "time -r start": prints "real S.HH", the time since start.
     finish()
     {
-        Time.Millis();                  // NEXT = now
+        millis();                  // NEXT = now
         LDX #3
         loop
         {
@@ -235,6 +233,13 @@ program TimeCommand
         nextToTop();
         Long.Print();
         Print.NewLine();
+    }
+
+    // TOP = milliseconds since reset (TimeMillis; the program's name keeps System/Time out)
+    millis()
+    {
+        LDX # SysCall.TimeMillis
+        JMP [ZP.BIOSDISPATCH]
     }
 
     // TOP = A

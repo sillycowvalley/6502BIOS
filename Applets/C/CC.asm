@@ -2,6 +2,7 @@ program CC
 {
     // cc: compiles a C program (Docs/CProject.md) to Hopper Assembly: "cc sieve" reads sieve.c,
     // writes sieve.asm and chains to "asm sieve.asm", which makes the program (Docs/CC.md).
+    // "cc -r sieve" chains to "asm -r sieve.asm", which also runs it if it assembles.
     // Lexer, Parser and AST build the tree; AsmGen writes the assembly through AsmOut.
 
     #define CPU_65C02S
@@ -34,12 +35,16 @@ program CC
     const byte outputName  = ccSlots+2;
     const byte outputNameL = ccSlots+2;
     const byte outputNameH = ccSlots+3;
+    const byte run         = 0x59;      // 1 with -r: compile, assemble and run
+    const byte shift       = 0x5A;      // chainAsm: the prefix's length
+
+    const string asmPrefix = "asm -r ";
 
     // The output's name: the source's path with ".asm" for its ".c" ("sieve.c" -> "sieve.asm").
     // Out: C set and STR = it; C clear on an error (shown).
     makeOutputName()
     {
-        LDA #68
+        LDA #71
         STA ZP.ACCL
         STZ ZP.ACCH
         Memory.Allocate();
@@ -112,7 +117,8 @@ program CC
 
     getFilename() // appends ".c" when the last part of the path has no '.'
     {
-        LDA #1
+        LDA run
+        INC A
         Args.GetArg();  // ZP.STR points to filename
 
         LDX #0          // not 0 once a '.' is seen in the last part
@@ -150,12 +156,15 @@ program CC
         Print.NewLine();
     }
 
-    // Asks the shell to run "asm <output>" when cc exits, so one command makes the program.
-    // The line is built over the start of the output name's block (its 68 bytes hold
-    // "asm " and a name of up to 63 characters; the BIOS copies the line).
+    // Asks the shell to run "asm <output>" ("asm -r <output>" with -r) when cc exits, so one
+    // command makes the program. The line is built over the start of the output name's block
+    // (its 71 bytes hold "asm -r " and a name of up to 63 characters; the BIOS copies the line).
     chainAsm()
     {
-        // move the name 4 bytes up, then put "asm " in front
+        LDX #4
+        LDA run
+        if (NZ) { LDX #7 }
+        STX shift
         LDY #0
         loop
         {
@@ -163,34 +172,31 @@ program CC
             if (Z) { break; }
             INY
         }
-        loop
+        loop                            // move the name up by shift, its null first
         {
             LDA [outputName], Y
-            INY
-            INY
-            INY
-            INY
+            PHA
+            TYA
+            CLC
+            ADC shift
+            TAY
+            PLA
             STA [outputName], Y
-            DEY
-            DEY
-            DEY
-            DEY
-            CPY #0
+            TYA
+            SEC
+            SBC shift
+            TAY
             if (Z) { break; }
             DEY
         }
-        LDY #0
-        LDA #'a'
-        STA [outputName], Y
-        INY
-        LDA #'s'
-        STA [outputName], Y
-        INY
-        LDA #'m'
-        STA [outputName], Y
-        INY
-        LDA #' '
-        STA [outputName], Y
+        loop                            // then the prefix in front
+        {
+            LDA asmPrefix, Y
+            STA [outputName], Y
+            INY
+            CPY shift
+            if (Z) { break; }
+        }
         LDA outputNameL
         STA ZP.STRL
         LDA outputNameH
@@ -249,7 +255,25 @@ program CC
 
     Hopper()
     {
-        Args.HasFilename();
+        STZ run
+        LDA #1
+        Args.GetArg();
+        if (C)
+        {
+            LDA [ZP.STR]
+            CMP #'-'
+            if (Z)
+            {
+                LDY #1
+                LDA [ZP.STR], Y
+                CMP #'r'
+                if (Z) { INC run }
+            }
+        }
+        Args.Count();
+        SEC
+        SBC run
+        CMP #2
         if (NC)
         {
             LDA # Error.SourceNotFound

@@ -123,7 +123,7 @@ ul.rules li::marker { color: var(--accent); }
         <h2>What to copy, what to type</h2>
         <table >
           <tr><th>To</th><th>Copy to the board</th><th>Then type</th></tr>
-          <tr><td>Compile, run C</td><td><code>C\Samples\hello.c</code></td><td><code>cc hello</code> · <code>hello</code></td></tr>
+          <tr><td>Compile, run C</td><td><code>C\Samples\hello.c</code></td><td><code>cc hello</code> · <code>hello</code>, or <code>cc -r hello</code></td></tr>
           <tr><td>Assemble, run VM</td><td><code>VM\Samples\Hello.vma</code></td><td><code>vasm Hello</code> · <code>vm Hello</code> or <code>Hello</code></td></tr>
           <tr><td>Edit a file</td><td>any text file</td><td><code>edit notes.txt</code></td></tr>
         </table>
@@ -177,6 +177,7 @@ ul.rules li::marker { color: var(--accent); }
           <tr><td class="k"><span class="mono">rm</span> · <span class="mono">mv</span> · <span class="mono">cp</span> · <span class="mono">cat</span></td><td>remove, rename or move, copy, print files</td></tr>
           <tr><td class="k"><span class="mono">hex path</span></td><td>receive Intel HEX &rarr; the program <span class="mono">path</span></td></tr>
           <tr><td class="k"><span class="mono">mem</span> · <span class="mono">df</span></td><td>free heap and disk · free disk</td></tr>
+          <tr><td class="k"><span class="mono">time cc hello</span></td><td>run a command, then <span class="mono">real 1.23</span> (seconds)</td></tr>
           <tr><td class="k"><span class="mono">format</span> · <span class="mono">clear</span> · <span class="mono">exit</span></td><td>new file system (asks y/n) · clear the screen · stop</td></tr>
         </table>
       </section>
@@ -188,7 +189,7 @@ ul.rules li::marker { color: var(--accent); }
         <h2>CC <small>a C compiler on the board</small></h2>
         <table >
           <tr><td class="k"><b>Type</b></td><td><code>cc hello</code> or <code>cc hello.c</code> (<code>.c</code> added if no dot)</td></tr>
-          <tr><td class="k"><b>Writes</b></td><td>the program <code>hello</code> · then type <code>hello</code></td></tr>
+          <tr><td class="k"><b>Writes</b></td><td>the program <code>hello</code> · then type <code>hello</code> · <code>cc -r hello</code> also runs it</td></tr>
           <tr><td class="k"><b>Entry</b></td><td><code>void main()</code> or <code>void main(char* exe, char* arg)</code></td></tr>
         </table>
         <table class="grp" style="margin-top:6px">

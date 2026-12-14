@@ -207,6 +207,7 @@ public class AsmTests
     [InlineData("pwd")]
     [InlineData("rm")]
     [InlineData("rmdir")]
+    [InlineData("time")]
     public void Commands(string name)
     {
         var m = Board();

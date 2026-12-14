@@ -420,15 +420,18 @@ runs through `vm` the line reads `vm path ...`.
 |----|------|----|-----|
 | `0x6C` | **ArgCount** | - | A = number of arguments including the command. C set |
 | `0x6E` | **ArgGet** | A = index (`0` = command) | `STR` = pointer to the argument; C clear if out of range |
-| `0x84` | **Chain** | `STR` = a command line, at most 63 characters (for example `asm sieve`) | C set: the shell runs it when the program returns. C clear with `FilenameTooLong` if it is longer: nothing waits |
+| `0x84` | **Chain** | `STR` = a command line, at most 63 characters (for example `asm sieve`) | C set: the shell runs it when the program returns, after the program's earlier lines. C clear with `FilenameTooLong` if it is longer or the queue is full: the program's lines are cancelled |
 
 Arguments are as typed: letters (either case), digits, `.`, `-` and `/` (the shell drops other characters).
 
 **Chain** ([Shell.md](Shell.md#chained-commands)). The BIOS copies the line, so it may be anywhere,
 also in the heap. When the program returns, the shell prints its prompt and the line, then runs
 it exactly as if it had been typed (built-in commands, the current folder then `/bin`, arguments
-as usual). One line waits at a time: a new call replaces it, and an empty line cancels it. A
-break (Ctrl-C or NMI) while the program runs drops it. The chained program may chain again.
+as usual). Lines wait in a queue of 120 bytes: a program's lines run in the order it chained
+them, ahead of the lines that were waiting when it started, so a program can chain `child args`
+and then a line that runs itself again to finish. An empty line cancels the program's own lines.
+A line that is too long or does not fit is refused, and cancels the program's own lines too. A
+break (Ctrl-C or NMI) while a program runs drops every line. Chained programs may chain again.
 The wrapper is `Args.Chain()` in `Applets/System/Args.asm`.
 
 ---
