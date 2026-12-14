@@ -428,6 +428,7 @@ public static class UnitImage
                 case ConstInfo c when !c.IsData:
                 {
                     CheckNames(c.Value!, c.Unit, c.FullName);
+                    if (addressed.Contains(c)) throw new Refused($"constant {c.FullName} depends on an address");
                     long v;
                     try { v = new NameResolver(model, c.Unit).Evaluate(c); }
                     catch (DeferredValueException) { throw new Refused($"constant {c.FullName} depends on an address"); }

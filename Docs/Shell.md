@@ -67,15 +67,18 @@ The commands Ken's shell has as programs are programs here too, in `Applets/Comm
 | `mv from to`, `mv from... folder` | Rename a file, or move files into a folder. Folders are not moved. With several files the last must be a folder (`not a directory`) |
 | `cp from to`, `cp from... folder` | Copy a file (up to about 50K), or files into a folder. A copy keeps its flags. With several files the last must be a folder |
 | `cat path...` | Print each file |
+| `more path...` | Print each file a screen at a time: after 23 lines `--More--`; space for the next screen, Enter for one more line, `q` (or Ctrl-C) to stop. A line wider than 80 characters counts as the lines it takes |
+| `head [-n count] path...` | Print the first lines of each file: 10, or `count` (`-5` is `-n 5`) |
+| `tail [-n count] path...` | Print the last lines of each file: 10, or `count` (`-5` is `-n 5`). Reads the file twice |
 | `df` | The free space on the disk, in bytes |
 | `diskerr` | Why the last `disk error` happened (see below) |
 | `hd path` | Print the file in hex, 16 bytes to a line after the offset (`0180: 4C 23 0B ...`) |
 | `time command [args...]` | Run the command, then print the real time it took: `real 1.23` (seconds, to the hundredth). Printed also when the command fails (time then fails too); not after a Ctrl-C |
 | `man [section] name...` | Show the manual's page for each name (below) |
 
-A program given several paths (`rm`, `rmdir`, `mkdir`, `mv`, `cp`, `cat`) reports one that fails
+A program given several paths (`rm`, `rmdir`, `mkdir`, `mv`, `cp`, `cat`, `more`, `head`, `tail`) reports one that fails
 as `path: message` (`notes: file not found`) and goes on with the next. Options come before the
-paths.
+paths. `more`, `head` and `tail` start each of several files with `==> path <==`.
 
 Ken's commands do more than the board allows. Left out here: pipes and standard input
 redirection (there are none: every program reads files named on its line and writes to the

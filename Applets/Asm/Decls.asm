@@ -67,7 +67,13 @@ unit Decls
         Store.Advance();
         LDA # Names.Kw.Bank
         Store.IsKw();
-        if (Z) { Store.Advance(); }
+        if (Z)
+        {
+#ifdef MKU
+            Writer.Bank();                    // the unit mku builds must not be one
+#endif
+            Store.Advance();
+        }
         LDA # Store.Tk.LBrace
         Store.Expect();
         loop
