@@ -1,0 +1,23 @@
+.TH CAT 1
+.SH NAME
+cat \- print files
+.SH SYNOPSIS
+.B cat
+.I path ...
+.SH DESCRIPTION
+.B cat
+prints each file in turn on the console.
+.SH "SEE ALSO"
+.BR hd (1),
+.BR man (1)
+.SH DIAGNOSTICS
+A file that cannot be read is reported as
+.IB path ": " message ,
+such as
+.BR "notes: file not found" ,
+and
+.B cat
+goes on with the next.
+.B "filename expected"
+with no
+.IR path .

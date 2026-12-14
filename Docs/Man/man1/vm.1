@@ -1,0 +1,28 @@
+.TH VM 1
+.SH NAME
+vm \- run a VM program
+.SH SYNOPSIS
+.B vm
+.I name
+.SH DESCRIPTION
+.B vm
+loads the VM program
+.IR name ,
+which
+.BR vasm (1)
+wrote, and runs it.
+A program with the VM flag runs by its name alone: the shell makes the line
+.B vm
+.I name
+and finds
+.B vm
+as any program.
+.SH "SEE ALSO"
+.BR vasm (1),
+.BR sh (1)
+.SH DIAGNOSTICS
+.BR "File not found" ,
+.BR "Out of memory" ,
+and
+.B "Bad Binary"
+for a file that is not a VM program.

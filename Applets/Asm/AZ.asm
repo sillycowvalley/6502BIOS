@@ -1,6 +1,6 @@
 unit AZ
 {
-    friend Asm, AZ, Names, Store, OpTable, Source, Decls, Expr, Gen;
+    friend Asm, Mku, Driver, Writer, AZ, Names, Store, OpTable, Source, Decls, Expr, Gen;
 
     // The board assembler's zero page (0x5C-0xDF) and fixed RAM (0xD000-0xDFFF).
     //
@@ -10,7 +10,7 @@ unit AZ
     // up to the BIOS at 0xE000 when it starts).
 
     // ---- zero page ----
-    const byte noImg    = 0x5C;     // not 0: pre-built units are not used (Asm.NoImages)
+    const byte noImg    = 0x5C;     // not 0: pre-built units are not used (Driver.NoImages)
     const byte run      = 0x5D;     // 1 with -r: run the program once it is made
     const byte symTop1  = 0x5E;     // symTop before pass 1's declarations (2)
     const byte tok      = 0x60;     // token cursor (read)
@@ -125,7 +125,7 @@ unit AZ
     const byte base     = 0xB7;     // the token store's start (the arena's start)
     const byte baseL    = 0xB7;
     const byte baseH    = 0xB8;
-    const byte savedSP  = 0xB9;     // the stack pointer when asm started (Asm.Stop)
+    const byte savedSP  = 0xB9;     // the stack pointer when asm started (Driver.Stop)
     const byte userLab  = 0xBA;     // a label's number while it is looked up
     const byte nodes    = 0xBB;     // instructions emitted in the method (counted for 'switch')
     const byte lastCall = 0xBC;     // the last one was a JSR
@@ -146,7 +146,7 @@ unit AZ
     const byte w12      = 0xD3;     // scratch (4)
     const byte wSign    = 0xD7;     // bit 7: the dividend's sign
     const byte wQSign   = 0xD8;     // bit 7: the quotient's sign
-    const byte fMode    = 0xD9;     // the read: 0 the one pass, 1 pass 1, 2 pass 2 (Asm.build)
+    const byte fMode    = 0xD9;     // the read: 0 the one pass, 1 pass 1, 2 pass 2 (Driver.Build)
     const byte fDepth   = 0xDA;     // braces open in the file
     const byte fBody    = 0xDB;     // braces open in a method's body (0: not in one)
     const byte fDrop    = 0xDC;     // in the body: 0 keep, 1 names only (pass 1), 2 nothing
@@ -157,6 +157,11 @@ unit AZ
 
     // ---- fixed RAM ----
     const uint ramStart   = 0xD000;
+#ifdef MKU
+    const uint symStart   = 0xC000; // names and declarations grow down from here (mku: Writer's RAM above)
+#else
+    const uint symStart   = 0xD000; // names and declarations grow down from here
+#endif
     const uint lineBuf    = 0xD000; // a source line (256)
     const uint outBuf     = 0xD100; // output bytes on the way to the file (256)
     const uint pathBuf    = 0xD200; // a path being built (128)

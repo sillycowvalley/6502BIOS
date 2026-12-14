@@ -70,8 +70,15 @@ loading and saving a file, ls, hex upload), and optimisations must show a cycle 
   CompactFlash test ROM, `CfTest.asm`).
 - `Docs/`: the BIOS API, memory map, hardware, shell, assembler language (`Docs/Assembler.md`) and
   emulator API (`Docs/Emulator.md`).
+- `Docs/Man/man1/`: the manual's pages, one per program in `/bin` and `sh.1` for the shell's own
+  commands, in the `-man` macros `man` formats (`Applets/Commands/man.asm`). Install /usr puts them
+  in `/usr/man/man1`.
 
 ## Code rules
+- A man page is part of its program: a change to what a command takes, prints or refuses changes
+  its page (`Docs/Man/man1/name.1`) in the same branch, and a new program in `/bin` gets a page.
+  `ManualPagesTests` checks that every program has one and that each SYNOPSIS reads as the
+  program's `usage:` message.
 - Avalonia UI for the app, in Wren's Windows 7 look (Simple theme + a Win7 style sheet, Segoe UI 9 pt).
   Commands live in a standard menu bar with Visual Studio's keys (F7 build, F5 debug, Ctrl+F5 run,
   Shift+F5 stop, F9 breakpoint, F10/F11/Shift+F11 step), not toolbars.
