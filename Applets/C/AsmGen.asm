@@ -12,7 +12,7 @@ unit AsmGen
     uses "AsmOut"
     uses "Utilities"
 
-    friend CC;
+    friend CC, CC2;
 
     const byte genSlots    = 0x90;
     const byte frameLocals = genSlots+0;    // L: the current function's locals' bytes

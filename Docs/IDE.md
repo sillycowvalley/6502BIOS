@@ -222,7 +222,8 @@ path, `bin/ls`; `HF3` in the v3 flash).
 ### /bin
 
 The v2 shell's commands (`ls`, `pwd`, `mkdir`, `rmdir`, `rm`, `mv`, `cp`, `cat`, `df`, `diskerr`, `hd`) and the
-tools `cc`, `vasm`, `vm`, `edit`, `receive`, `asm` and `int` are programs in the card's `/bin` ([Shell.md](Shell.md)). The
+tools `cc` (and `cc2`, its second half, which `cc` runs), `vasm`, `vm`, `edit`, `receive`, `asm` and `int` are programs
+in the card's `/bin` ([Shell.md](Shell.md)). The
 IDE builds them from `Applets\Commands` and the tools' folders:
 
 - **A blank card gets them by itself.** When a BIOS applet starts on a card with no file system,

@@ -96,7 +96,7 @@ public class AppletUploaderTests
     [Fact]
     public void MeasuresTheProgramNotTheHexText()
     {
-        var cc = Hopper6502.Asm.Assembler.Assemble(Path.Combine(TestPaths.Root, "Applets", "C", "CC.asm"));
+        var cc = Hopper6502.Asm.Assembler.Assemble(Path.Combine(TestPaths.Root, "Applets", "C", "CC2.asm"));
         string hex = cc.ToIntelHex();
         Assert.True(hex.Length > 0x7FFF);                            // the text is over 32K ...
         Assert.Equal(cc.Size, AppletUploader.HexProgramSize(hex));   // ... the program is not

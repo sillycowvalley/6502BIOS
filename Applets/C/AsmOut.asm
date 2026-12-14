@@ -18,7 +18,7 @@ unit AsmOut
 
     uses "../System/File"
 
-    friend AsmGen, CC;
+    friend AsmGen, CC, CC2;
 
     const byte outSlots   = 0x86;
     const byte outBuffer  = outSlots+0;   // the 256-byte buffer
