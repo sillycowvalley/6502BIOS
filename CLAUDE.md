@@ -59,7 +59,7 @@ loading and saving a file, ls, hex upload), and optimisations must show a cycle 
   CompactFlash test ROM on the v2 board).
   `Hopper6502.App.Tests` uses Avalonia.Headless with Skia, so its window tests also save
   screenshots (to `bin/.../screenshots`, or the folder in `HOPPER6502_SCREENSHOTS`).
-- `Applets/`: the BIOS applets (EDIT, CC, VM, VASM, ...) and their `System/` wrapper units: the
+- `Applets/`: the BIOS applets (EDIT, CC, VM, VASM, pas the Pascal compiler, ...) and their `System/` wrapper units: the
   living copies, maintained here from now on. They build against `Interface/`.
 - `Benchmarks/`: the maintainer's regular benchmarks (Sieve, Fibo, Mandelbrot, NRL, Crunch for Interface Age) as BIOS
   applets, one file each, named so versions in other languages can sit beside them. Results and

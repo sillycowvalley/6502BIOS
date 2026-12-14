@@ -1,0 +1,180 @@
+using Xunit.Abstractions;
+
+namespace Hopper6502.Bios.Tests;
+
+/// <summary>
+/// pas, the Pascal compiler (Applets/Pascal/Docs/Pas.md), on the emulated v2 board at 14 MHz. The
+/// card is set up as Install /bin and Install /usr leave it: pas and asm in /bin, the units asm
+/// uses in /usr/include (the C runtime's and the Pascal runtime's among them) and the Pascal
+/// benchmarks in /usr/src/pas. Each benchmark is Ken's listing unchanged (Applets/Pascal/Samples):
+/// pas compiles it there, chains to asm, and the program runs; it must print what the listing
+/// does and be no more than 10% slower than its figure in Benchmarks/README.md.
+/// </summary>
+public class PasTests
+{
+    private const double Hz = 14_000_000;
+    private readonly ITestOutputHelper log;
+
+    public PasTests(ITestOutputHelper log) { this.log = log; }
+
+    /// <summary>The cycles in Benchmarks/README.md ("Pascal"), from the Enter after the name to the next prompt.</summary>
+    internal static class Recorded
+    {
+        public const long Sieve = 19_199_274;
+        public const long Fibo = 969_100;
+        public const long Mandelbrot = 65_455_335;
+        public const long Nrl = 1_325_942;
+        public const long Crunch = 57_368_241;
+        public const long Nrlw = 674_778;
+        public const long Nrlr = 12_397_206;
+    }
+
+    /// <summary>A card with pas and asm in /bin, /usr/include as Install /usr fills it, the samples in /usr/src/pas, and these files.</summary>
+    internal static BiosMachine Board(params (string Path, string Text)[] files)
+    {
+        var m = new BiosMachine(boot: false);
+        m.Disk.Write("bin/pas", Builds.Applet("Pascal/pas.asm").Image, true);
+        m.Disk.Write("bin/asm", Builds.Applet("Asm/asm.asm").Image, true);
+        foreach (string folder in new[] { "usr", "usr/include", "usr/include/system", "usr/include/interface", "usr/include/c", "usr/include/pas", "usr/src", "usr/src/pas" })
+            m.Disk.MakeFolder(folder);
+        Copy(m, "Applets/System", "*.asm", "usr/include/system");
+        Copy(m, "Interface", "*.asm", "usr/include/interface");
+        Copy(m, "Applets/C/Runtime", "*.asm", "usr/include/c");
+        Copy(m, "Applets/Pascal/Runtime", "*.asm", "usr/include/pas");
+        Copy(m, "Applets/Pascal/Samples", "*.PAS", "usr/src/pas");
+        foreach (var (path, text) in files)
+            m.Disk.Write(path, System.Text.Encoding.ASCII.GetBytes(text), false);
+        m.Boot();
+        return m;
+    }
+
+    /// <summary>Copies a repository folder's files onto the card with lower-case names and LF line ends, as Install /usr does.</summary>
+    private static void Copy(BiosMachine m, string repoFolder, string pattern, string diskFolder)
+    {
+        foreach (string file in Directory.GetFiles(TestPaths.Repo(repoFolder), pattern).OrderBy(f => f, StringComparer.Ordinal))
+        {
+            string name = Path.GetFileName(file).ToLowerInvariant();
+            if (name.Length > 15 && name.EndsWith(".asm")) name = name[..^4];
+            byte[] data = File.ReadAllBytes(file).Where(b => b != (byte)'\r').ToArray();
+            if (name.Length > 15 || data.Length > 0x7FFF) continue;
+            m.Disk.Write(diskFolder + "/" + name, data, false);
+        }
+    }
+
+    /// <summary>Compiles "name" with pas in /usr/src/pas (pas chains to asm); returns what they printed.</summary>
+    private string Compile(BiosMachine m, string name)
+    {
+        m.Command("cd /usr/src/pas");
+        string text = (m.Command("pas " + name, 8_000_000_000) + m.FollowChain()).Replace("\r", "");
+        log.WriteLine($"$ pas {name}\n{text}");
+        return text;
+    }
+
+    /// <summary>Builds "name" with pas and asm on the board, runs it and checks its cycles; returns its output without CRs.</summary>
+    private string Run(string name, long recorded)
+    {
+        var m = Board();
+        string built = Compile(m, name);
+        Assert.True(m.Disk.AllFiles().Any(f => f.Path == $"/usr/src/pas/{name}"), built);
+        m.Mark();
+        m.Type(name + "\r");
+        m.WaitFor("\n", 50_000_000);
+        long start = m.LastMatchCycle;
+        string text = BoardConsole.BeforePrompt(m.WaitFor("$ ", 20_000_000_000)).Replace("\r", "");
+        long cycles = m.LastMatchCycle - start;
+        log.WriteLine(text);
+        log.WriteLine($"{name} (Pascal): {cycles:N0} cycles, {cycles / Hz:F2} s at 14 MHz");
+        Assert.True(cycles <= recorded * 11 / 10, $"{name}: {cycles} cycles, recorded {recorded}");
+        m.Disk.Check();
+        return text;
+    }
+
+    [Fact]
+    public void Sieve() => Assert.Equal("10 iterations\n1899 primes\n", Run("sieve", Recorded.Sieve));
+
+    [Fact]
+    public void Fibo() => Assert.Equal("Fibo (16) = 987\n", Run("fibo", Recorded.Fibo));
+
+    [Fact]
+    public void Mandelbrot() => Assert.Equal(RegularBenchmarkTests.MandelbrotPicture(), Run("mandel", Recorded.Mandelbrot));
+
+    /// <summary>Ken's NRL: the sum a longint.</summary>
+    [Fact]
+    public void Nrl() => Assert.Equal("..........500500\n", Run("nrl", Recorded.Nrl));
+
+    [Fact]
+    public void InterfaceAge() =>
+        Assert.Equal("Starting:\n" + RegularBenchmarkTests.CruncherNumbers() + "\x07\nFinished.\n", Run("crunch", Recorded.Crunch));
+
+    /// <summary>NRL as Turbo Pascal 3 would have it: the sum in two integers.</summary>
+    [Fact]
+    public void NrlWords() => Assert.Equal("..........500500\n", Run("nrlw", Recorded.Nrlw));
+
+    /// <summary>NRL as Turbo Pascal 3 would have it: the sum a real, written s:6:0.</summary>
+    [Fact]
+    public void NrlReal() => Assert.Equal("..........500500\n", Run("nrlr", Recorded.Nrlr));
+
+    /// <summary>
+    /// tests/TestData/Pascal/features.pas: constants, a typed string constant, arrays of integers
+    /// and of chars (a negative low bound), procedures and functions with parameters, recursion
+    /// into a longint, for to and downto, repeat, while, and / or / not as branches and as
+    /// values, div and mod, the builtins, longint and real arithmetic, and Write's field widths.
+    /// </summary>
+    [Fact]
+    public void Features()
+    {
+        var m = Board(("usr/src/pas/features.pas", File.ReadAllText(TestPaths.TestData("Pascal/features.pas")).Replace("\r", "")));
+        string built = Compile(m, "features");
+        Assert.True(m.Disk.AllFiles().Any(f => f.Path == "/usr/src/pas/features"), built);
+        string text = m.Command("features", 200_000_000).Replace("\r", "");
+        log.WriteLine(text);
+        Assert.Equal(
+            "Hello 10\n" +
+            "25 16 9 4 1 \n" +
+            "3,-4 42 9 -7\n" +
+            "3628800\n" +
+            "B66 C b\n" +
+            "TRUE FALSE FALSE TRUE\n" +
+            "12 3 0 -3 FALSE 5 36\n" +
+            "300007 300 7\n" +
+            "ok1\n" +
+            "ok2\n" +
+            "105\n" +
+            "    1|  x|  TRUE|  100000\n" +
+            "  1024.0 341.333\n" +
+            "klmno\n" +
+            "TRUE 22\n", text);
+    }
+
+    /// <summary>An error stops the chain: pas says where and what, writes no .asm, and asm does not run.</summary>
+    [Fact]
+    public void AnErrorStopsTheChain()
+    {
+        var m = Board(("usr/src/pas/bad.pas", "program Bad;\nbegin\n  WriteLn(1);\n  Foo := 2\nend.\n"));
+        string text = Compile(m, "bad");
+        Assert.Contains("line 4: unknown name: FOO", text);
+        Assert.DoesNotContain("asm bad", text);
+        Assert.DoesNotContain(m.Disk.AllFiles(), f => f.Path.StartsWith("/usr/src/pas/bad.a", StringComparison.Ordinal));
+        // and pas runs again after it
+        string again = Compile(m, "sieve");
+        Assert.Contains("sieve: ", again);
+    }
+
+    /// <summary>A source that is not there, and no source at all, are said so.</summary>
+    [Fact]
+    public void NoSource()
+    {
+        var m = Board();
+        Assert.Contains("file not found: none.pas", Compile(m, "none"));
+        Assert.Contains("usage: pas [-r] name", (m.Command("pas", 200_000_000)).Replace("\r", ""));
+    }
+
+    /// <summary>pas -r compiles, assembles and runs.</summary>
+    [Fact]
+    public void CompileAndRun()
+    {
+        var m = Board();
+        string text = Compile(m, "-r fibo");
+        Assert.Contains("Fibo (16) = 987", text);
+    }
+}

@@ -7,7 +7,7 @@ public class BinTests
 {
     private static string? Read(string p) => File.Exists(p) ? File.ReadAllText(p) : null;
 
-    private static readonly string[] Expected = { "cat", "cmp", "cp", "df", "diskerr", "du", "echo", "grep", "hd", "head", "ls", "man", "mkdir", "more", "mv", "pwd", "rm", "rmdir", "tail", "time", "touch", "wc", "cc", "cc2", "vasm", "vm", "edit", "receive", "asm", "mku", "int" };
+    private static readonly string[] Expected = { "cat", "cmp", "cp", "df", "diskerr", "du", "echo", "grep", "hd", "head", "ls", "man", "mkdir", "more", "mv", "pwd", "rm", "rmdir", "tail", "time", "touch", "wc", "cc", "cc2", "vasm", "vm", "edit", "receive", "asm", "mku", "int", "pas" };
 
     private static readonly Lazy<List<BinProgram>> built = new(() =>
     {
@@ -250,5 +250,21 @@ public class BinTests
         var paths = UsrFiles.Find().Select(f => f.Path).Where(p => p.StartsWith("/usr/src/int/", StringComparison.Ordinal));
         Assert.Equal(new[] { "/usr/src/int/crunch.int", "/usr/src/int/fibo.int", "/usr/src/int/mandelbrot.int", "/usr/src/int/nrl.int", "/usr/src/int/sieve.int" }, paths);
         Assert.Contains("/usr/src/int", UsrFiles.Folders);
+    }
+
+    [Fact]
+    public void UsrHasThePascalBenchmarksAndRuntime()
+    {
+        // Install /usr puts Ken's Pascal benchmarks in /usr/src/pas (lower case, LF line ends)
+        // and the Pascal runtime in /usr/include/pas
+        var files = UsrFiles.Find();
+        var sources = files.Where(f => f.Path.StartsWith("/usr/src/pas/", StringComparison.Ordinal)).ToList();
+        Assert.Equal(new[] { "/usr/src/pas/crunch.pas", "/usr/src/pas/fibo.pas", "/usr/src/pas/mandel.pas", "/usr/src/pas/nrl.pas",
+                             "/usr/src/pas/nrlr.pas", "/usr/src/pas/nrlw.pas", "/usr/src/pas/sieve.pas" }, sources.Select(f => f.Path));
+        Assert.All(sources, f => Assert.DoesNotContain((byte)'\r', f.Data));
+        Assert.Equal(new[] { "/usr/include/pas/preal.asm", "/usr/include/pas/pruntime.asm" },
+                     files.Where(f => f.Path.StartsWith("/usr/include/pas/", StringComparison.Ordinal)).Select(f => f.Path));
+        Assert.Contains("/usr/src/pas", UsrFiles.Folders);
+        Assert.Contains("/usr/include/pas", UsrFiles.Folders);
     }
 }
