@@ -163,15 +163,15 @@ public class SameWorkTests
     internal static class Recorded
     {
         public const long SieveAsm = 11_655_326;
-        public const long SieveC = 12_471_917;
+        public const long SieveC = 12_471_903;
         public const long FiboAsm = 191_496;
         public const long FiboVm = 2_053_493;
         public const long MandelbrotAsm = 62_232_783;
-        public const long MandelbrotC = 65_724_879;
+        public const long MandelbrotC = 63_743_322;
         public const long MandelbrotVm = 84_515_985;
         public const long SieveVm = 81_747_256;
         public const long CrunchAsm = 59_989_484;
-        public const long CrunchC = 56_302_090;
+        public const long CrunchC = 56_210_793;
         public const long CrunchVm = 93_796_029;
     }
 }
