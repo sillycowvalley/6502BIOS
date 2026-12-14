@@ -10,7 +10,7 @@ public class PlainBuildTests
     [InlineData("Benchmarks/Sieve.asm", "1899 primes")]
     [InlineData("Benchmarks/Fibo.asm", "Fibo (16) = 987")]
     [InlineData("Benchmarks/NRL.asm", "")]
-    [InlineData("Benchmarks/InterfaceAge.asm", "Finished.")]
+    [InlineData("Benchmarks/Crunch.asm", "Finished.")]
     [InlineData("Benchmarks/Mandelbrot.asm", "")]
     public void BenchmarksRun(string source, string expected)
     {

@@ -21,7 +21,7 @@ name to the next prompt, so loading the program, its output and its exit are inc
 | Fibo | `Fibo.asm` | Fibonacci by recursion, `Fibo(16)`: 3193 calls. Prints `Fibo (16) = 987` | 137,159 | 0.01 |
 | Mandelbrot | `Mandelbrot.asm` | The integer Mandelbrot of Gordon's TinyBasic: 79 x 25 characters, 13,396 steps, every multiply and divide made. Prints the picture | 58,297,634 | 4.16 |
 | NRL | `NRL.asm` | Noel's Retro Lab's loop test: 10 passes, each summing 1 to 1000 (32-bit sum through `Long.Add`, native code from `Applets/System/Long.asm`). Prints ten dots and `500500` | 1,472,222 | 0.11 |
-| Interface Age | `InterfaceAge.asm` | The Prime Number Cruncher (Interface Age, June 1980): N to 1000, K to 500, 60,195 trials. Prints `Starting:`, 1 and the 168 primes to 997, `Finished.` | 55,528,883 | 3.97 |
+| Interface Age | `Crunch.asm` | The Prime Number Cruncher (Interface Age, June 1980): N to 1000, K to 500, 60,195 trials. Prints `Starting:`, 1 and the 168 primes to 997, `Finished.` | 55,528,883 | 3.97 |
 
 ### C beside assembly
 
@@ -54,10 +54,11 @@ The tests are in `tests/Hopper6502.Bios.Tests/IntTests.cs` (10% guard, as for th
 
 ## The same work in three languages
 
-Blink, the sieve, Fibo and Mandelbrot are written in Hopper Assembly (`Blink.asm`, `Sieve.asm`,
-`Fibo.asm`, `Mandelbrot.asm` here), in C (`Applets/C/Samples/blink.c`, `sieve.c`, `mandel.c`; Fibo
-has no C version yet) and in VM assembly (`Applets/VM/Samples/Blink.vma`, `Sieve.vma`, `Fibo.vma`,
-`Mandel.vma`), each doing the same work. Install /usr puts them on the board in
+Blink, the sieve, Fibo, Mandelbrot and Interface Age are written in Hopper Assembly (`Blink.asm`,
+`Sieve.asm`, `Fibo.asm`, `Mandelbrot.asm`, `Crunch.asm` here), in C (`Applets/C/Samples/blink.c`,
+`sieve.c`, `mandel.c`, `crunch.c`; Fibo has no C version yet) and in VM assembly
+(`Applets/VM/Samples/Blink.vma`, `Sieve.vma`, `Fibo.vma`, `Mandel.vma`, `Crunch.vma`), each doing
+the same work. Install /usr puts them on the board in
 `/usr/src/asm`, `/usr/src/c` and `/usr/src/vasm` (names in lower case), and each builds there:
 
 | Language | Build in its folder | Then type |
@@ -109,12 +110,28 @@ and division with the VM's signed `MULI` and `DIVI` (truncated toward zero). The
 small numbers: the smaller operand multiplies, stopping when its bits run out, and a divisor
 below 256 (50 and 100 here) divides a byte at a time.
 
+**Interface Age** (`crunch`): the Prime Number Cruncher, N to 1000, K to 500, 60,195 trials, in
+whole numbers ([Choices](#choices)). Prints `Starting:`, 1 and the 168 primes to 997, `Finished.`
+and the milliseconds, timed over the whole run.
+
+| | Assembly | C | VM |
+|---|---:|---:|---:|
+| Seconds at 14 MHz | 4.28 | 4.10 | 6.70 |
+| Cycles | 59,988,876 | 57,367,571 | 93,847,833 |
+| Slower than assembly by | 1 x | 0.96 x | 1.6 x |
+
+All three make every division and multiplication: the assembly with its own shift-and-subtract
+`udivide` (16 passes) and `umultiply`, the C through cc's runtime, the VM with its unsigned `DIVW`
+and `MULW`. The C is a little quicker than the board's `asm` build (55,528,883 cycles, 3.97 s, from
+the IDE, whose assembler optimises).
+
 The tests are in `tests/Hopper6502.Bios.Tests/SameWorkTests.cs`: they fill the card as Install
-/usr does, build each program on the board, check its output (the Mandelbrot picture is worked
-out in C#) and its cycles (10% guard), and the blink's pin and timing.
+/usr does, build each program on the board, check its output (the Mandelbrot picture and the
+cruncher's numbers are worked out in C#) and its cycles (10% guard), and the blink's pin and timing.
 
 How the sieve compares with the machines BYTE measured in 1981 and 1983, by wall clock and scaled
-to 1 MHz: [Sieve_History](../Docs/Infographics/Sieve_History.png).
+to 1 MHz: [Sieve_History](../Docs/Infographics/Sieve_History.png). The same for the cruncher and
+the machines Interface Age measured in 1980: [InterfaceAge_History](../Docs/Infographics/InterfaceAge_History.png).
 
 ## Choices
 
@@ -134,5 +151,5 @@ to 1 MHz: [Sieve_History](../Docs/Infographics/Sieve_History.png).
 3. Press **Ctrl+F5**. The IDE boots the BIOS, uploads the benchmark and runs it; the result and
    the time show in the Console.
 
-On the board the names are `SIEVE`, `FIBO`, `MANDELBRO`, `NRLBENCHM`, `INTERFACE` and `BLINK` (at most
+On the board the names are `SIEVE`, `FIBO`, `MANDELBRO`, `NRLBENCHM`, `CRUNCH` and `BLINK` (at most
 9 letters).

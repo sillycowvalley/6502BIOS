@@ -3,7 +3,7 @@ using Xunit.Abstractions;
 namespace Hopper6502.Bios.Tests;
 
 /// <summary>
-/// Blink, sieve, Fibo and Mandelbrot in C (Applets/C/Samples; no Fibo yet), Hopper Assembly
+/// Blink, sieve, Fibo, Mandelbrot and the Interface Age cruncher in C (Applets/C/Samples; no Fibo yet), Hopper Assembly
 /// (Benchmarks) and VM assembly (Applets/VM/Samples): the same work in the three languages. The card is set up as the IDE's
 /// Install /usr leaves it (the sources in /usr/src/c, /usr/src/asm and /usr/src/vasm, the units asm
 /// uses in /usr/include), and each program is built on the emulated v2 board at 14 MHz by cc, asm or
@@ -99,6 +99,17 @@ public class SameWorkTests
         Assert.Matches(@"\n\d+ ms\n$", text);
     }
 
+    [Theory]
+    [InlineData(Language.Asm, Recorded.CrunchAsm)]
+    [InlineData(Language.C, Recorded.CrunchC)]
+    [InlineData(Language.Vm, Recorded.CrunchVm)]
+    public void InterfaceAge(Language language, long recorded)
+    {
+        string text = Run(language, "crunch", recorded);
+        Assert.StartsWith("Starting:\n" + RegularBenchmarkTests.CruncherNumbers() + "\x07\nFinished.\n", text);
+        Assert.Matches(@"\nFinished\.\n\d+ ms\n$", text);
+    }
+
     /// <summary>Builds "name" on the board, runs it there and checks its cycles; returns its output without CRs.</summary>
     private string Run(Language language, string name, long recorded)
     {
@@ -147,7 +158,7 @@ public class SameWorkTests
         m.Disk.Check();
     }
 
-    /// <summary>The sieve cycles in Benchmarks/README.md (14 MHz, built on the board).</summary>
+    /// <summary>The cycles in Benchmarks/README.md (14 MHz, built on the board).</summary>
     internal static class Recorded
     {
         public const long SieveAsm = 11_649_587;
@@ -158,5 +169,8 @@ public class SameWorkTests
         public const long MandelbrotC = 67_655_117;
         public const long MandelbrotVm = 84_555_602;
         public const long SieveVm = 81_780_781;
+        public const long CrunchAsm = 59_988_876;
+        public const long CrunchC = 57_367_571;
+        public const long CrunchVm = 93_847_833;
     }
 }

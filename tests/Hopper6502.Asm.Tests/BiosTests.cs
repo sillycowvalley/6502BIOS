@@ -39,7 +39,7 @@ public class RepoAppletTests
     [InlineData("Benchmarks/Sieve.asm")]
     [InlineData("Benchmarks/Fibo.asm")]
     [InlineData("Benchmarks/Mandelbrot.asm")]
-    [InlineData("Benchmarks/InterfaceAge.asm")]
+    [InlineData("Benchmarks/Crunch.asm")]
     public void AppletAssembles(string path)
     {
         var result = Assembler.Assemble(Path.Combine(TestPaths.Root, path));

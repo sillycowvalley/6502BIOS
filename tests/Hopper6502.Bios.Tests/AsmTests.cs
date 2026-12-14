@@ -208,7 +208,7 @@ public class AsmTests
     [InlineData("Sieve")]
     [InlineData("Fibo")]
     [InlineData("NRL")]
-    [InlineData("InterfaceAge")]
+    [InlineData("Crunch")]
     [InlineData("Mandelbrot")]
     public void Benchmarks(string name)
     {
