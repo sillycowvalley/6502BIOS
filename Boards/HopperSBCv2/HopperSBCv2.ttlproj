@@ -1064,7 +1064,7 @@
         "deviceId": "fb9956fd1b3691f1fef3606dd0cb7021",
         "unitLetter": "",
         "position": {
-          "x": 256,
+          "x": 268,
           "y": 20
         },
         "label": "",
@@ -1080,8 +1080,8 @@
         "deviceId": "6baf2dcb09e98c2d1b2c2825d33614a4",
         "unitLetter": "",
         "position": {
-          "x": 246,
-          "y": 27
+          "x": 265,
+          "y": 23
         },
         "label": "",
         "rotation": 90,
@@ -1096,8 +1096,8 @@
         "deviceId": "92a8aad0d77c2e0a3d99cf4f849b6807",
         "unitLetter": "",
         "position": {
-          "x": 262,
-          "y": 27
+          "x": 274,
+          "y": 23
         },
         "label": "",
         "rotation": 90,
@@ -1843,60 +1843,6 @@
         "dutyCycle": null,
         "startHigh": null,
         "designator": "X1",
-        "width": null,
-        "height": null,
-        "filled": null,
-        "fillColor": null,
-        "borderColor": null,
-        "startBit": null,
-        "mirrored": null,
-        "color": null,
-        "fontSize": null,
-        "textColor": null,
-        "program": null,
-        "pinMap": null
-      },
-      {
-        "type": "gnd",
-        "id": "7aa21105240e402faecd086f622cb6fc",
-        "label": "",
-        "position": {
-          "x": 246,
-          "y": 34
-        },
-        "rotation": 0,
-        "layer": 0,
-        "frequencyHz": null,
-        "dutyCycle": null,
-        "startHigh": null,
-        "designator": null,
-        "width": null,
-        "height": null,
-        "filled": null,
-        "fillColor": null,
-        "borderColor": null,
-        "startBit": null,
-        "mirrored": null,
-        "color": null,
-        "fontSize": null,
-        "textColor": null,
-        "program": null,
-        "pinMap": null
-      },
-      {
-        "type": "gnd",
-        "id": "5ca79734cbb944ab9040129e808a81ff",
-        "label": "",
-        "position": {
-          "x": 262,
-          "y": 32
-        },
-        "rotation": 0,
-        "layer": 0,
-        "frequencyHz": null,
-        "dutyCycle": null,
-        "startHigh": null,
-        "designator": null,
         "width": null,
         "height": null,
         "filled": null,
@@ -10065,60 +10011,6 @@
         "pinMap": null
       },
       {
-        "type": "netlabel",
-        "id": "31593e9f1bac410a8f1d2742061e699f",
-        "label": "XIN",
-        "position": {
-          "x": 244,
-          "y": 20
-        },
-        "rotation": 180,
-        "layer": 0,
-        "frequencyHz": null,
-        "dutyCycle": null,
-        "startHigh": null,
-        "designator": null,
-        "width": 1,
-        "height": null,
-        "filled": null,
-        "fillColor": null,
-        "borderColor": null,
-        "startBit": 0,
-        "mirrored": false,
-        "color": "Grey",
-        "fontSize": null,
-        "textColor": null,
-        "program": null,
-        "pinMap": null
-      },
-      {
-        "type": "netlabel",
-        "id": "e9bde9965b8443fb9a2729367f49fc99",
-        "label": "XOUT",
-        "position": {
-          "x": 266,
-          "y": 20
-        },
-        "rotation": 0,
-        "layer": 0,
-        "frequencyHz": null,
-        "dutyCycle": null,
-        "startHigh": null,
-        "designator": null,
-        "width": 1,
-        "height": null,
-        "filled": null,
-        "fillColor": null,
-        "borderColor": null,
-        "startBit": 0,
-        "mirrored": false,
-        "color": "Grey",
-        "fontSize": null,
-        "textColor": null,
-        "program": null,
-        "pinMap": null
-      },
-      {
         "type": "vcc",
         "id": "13638774096143cb9ea1a186a4ca6d03",
         "label": "VCC",
@@ -11902,34 +11794,6 @@
       }
     ],
     "connections": [
-      {
-        "id": "688d59f5dc144da4a28bfcbc5debe3d8",
-        "a": {
-          "itemId": "793eadb17e0e3a61b1aa01931a8c46ee",
-          "pinNumber": 2,
-          "external": false
-        },
-        "b": {
-          "itemId": "7aa21105240e402faecd086f622cb6fc",
-          "pinNumber": 0,
-          "external": false
-        },
-        "color": "Navy"
-      },
-      {
-        "id": "fc847eb6dd9a46479bd56c11140c1d56",
-        "a": {
-          "itemId": "8adaff24fd48e7181c3f5e882f4c2aeb",
-          "pinNumber": 2,
-          "external": false
-        },
-        "b": {
-          "itemId": "5ca79734cbb944ab9040129e808a81ff",
-          "pinNumber": 0,
-          "external": false
-        },
-        "color": "Navy"
-      },
       {
         "id": "4750c3e9f1c1498f9fb92cc155dec635",
         "a": {
@@ -16873,20 +16737,6 @@
         "color": "Cyan"
       },
       {
-        "id": "5dcae72e462a48959967571693be4ab8",
-        "a": {
-          "itemId": "4b07b6ddf553e1d9470feeed9749277e",
-          "pinNumber": 2,
-          "external": false
-        },
-        "b": {
-          "itemId": "e9bde9965b8443fb9a2729367f49fc99",
-          "pinNumber": 1,
-          "external": false
-        },
-        "color": "Grey"
-      },
-      {
         "id": "2eaccc1731ae4d19bb4399b6cfb77d33",
         "a": {
           "itemId": "449796dbd015872229709e5db9fbf6e2",
@@ -17811,20 +17661,6 @@
         "color": "Navy"
       },
       {
-        "id": "c2089fce2a2e41d0aabb7d3084d0e472",
-        "a": {
-          "itemId": "31593e9f1bac410a8f1d2742061e699f",
-          "pinNumber": 1,
-          "external": false
-        },
-        "b": {
-          "itemId": "4b07b6ddf553e1d9470feeed9749277e",
-          "pinNumber": 1,
-          "external": false
-        },
-        "color": "Grey"
-      },
-      {
         "id": "39d8e5a2c10d409a877d499b44f9644a",
         "a": {
           "itemId": "f1b1fdc698a44817be011e2174470fd7",
@@ -18005,6 +17841,34 @@
           "external": false
         },
         "color": "Teal"
+      },
+      {
+        "id": "8f65ff875e17418b958c047e83d36962",
+        "a": {
+          "itemId": "9570b047b3414b62aec0d1d92de82fc8",
+          "pinNumber": 0,
+          "external": false
+        },
+        "b": {
+          "itemId": "8adaff24fd48e7181c3f5e882f4c2aeb",
+          "pinNumber": 2,
+          "external": false
+        },
+        "color": "Navy"
+      },
+      {
+        "id": "56e63167172d49cc8ca8aeb0d11f2a33",
+        "a": {
+          "itemId": "9570b047b3414b62aec0d1d92de82fc8",
+          "pinNumber": 0,
+          "external": false
+        },
+        "b": {
+          "itemId": "793eadb17e0e3a61b1aa01931a8c46ee",
+          "pinNumber": 2,
+          "external": false
+        },
+        "color": "Navy"
       }
     ],
     "links": [],
@@ -18021,10 +17885,10 @@
     "wires": []
   },
   "view": {
-    "zoom": 0.3106972,
+    "zoom": 0.2042885,
     "pan": {
-      "x": 268,
-      "y": 401
+      "x": 181,
+      "y": 686
     }
   }
 }
