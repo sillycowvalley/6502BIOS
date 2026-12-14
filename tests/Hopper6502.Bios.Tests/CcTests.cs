@@ -40,24 +40,7 @@ public class CcTests
         m.Disk.Write("bin/cc", Builds.Applet("C/CC.asm").Image, true);
         m.Disk.Write("bin/cc2", Builds.Applet("C/CC2.asm").Image, true);
         m.Disk.Write("bin/asm", Builds.Applet("Asm/asm.asm").Image, true);
-        foreach (string folder in new[] { "usr", "usr/include", "usr/include/system", "usr/include/interface", "usr/include/c", "c" })
-            m.Disk.MakeFolder(folder);
-        void Lower(string repoFolder, string diskFolder)
-        {
-            foreach (string file in Directory.GetFiles(TestPaths.Repo(repoFolder), "*.asm"))
-            {
-                string name = Path.GetFileName(file).ToLowerInvariant();
-                if (name.Length > 15) name = name[..^4];
-                if (name.Length > 15) continue;
-                byte[] source = File.ReadAllBytes(file).Where(b => b != (byte)'\r').ToArray();
-                m.Disk.Write(diskFolder + "/" + name, source, false);
-                if (images && UnitImage.Build(file, source, UnitImage.ContextFor(file), out _) is { } image)
-                    m.Disk.Write(diskFolder + "/" + UnitImage.FileName(name), image, false);
-            }
-        }
-        Lower("Applets/System", "usr/include/system");
-        Lower("Interface", "usr/include/interface");
-        Lower("Applets/C/Runtime", "usr/include/c");
+        UsrInclude(m.Disk, images, "c");
         m.Disk.Write("c/" + Path.GetFileName(cFile).ToLowerInvariant(), File.ReadAllBytes(cFile), false);
         foreach (var (path, text) in files)
             m.Disk.Write(path, Encoding.ASCII.GetBytes(text), false);
@@ -66,6 +49,40 @@ public class CcTests
         m.Boot();
         m.Command("cd /c");
         return m;
+    }
+
+    /// <summary>
+    /// /usr/include as Install /usr leaves it: System, Interface and the C runtime in lower case,
+    /// LF line ends, and with <paramref name="images"/> each pre-built image Install /usr makes (a unit
+    /// of at least UnitImage.MinSource bytes) next to its unit, and their list (UnitImage.IndexPath).
+    /// </summary>
+    internal static void UsrInclude(CfDisk disk, bool images, params string[] moreFolders)
+    {
+        foreach (string folder in new[] { "usr", "usr/include", "usr/include/system", "usr/include/interface", "usr/include/c" }.Concat(moreFolders))
+            disk.MakeFolder(folder);
+        var listed = new List<string>();
+        var later = new List<(string, byte[])>();
+        void Lower(string repoFolder, string diskFolder)
+        {
+            foreach (string file in Directory.GetFiles(TestPaths.Repo(repoFolder), "*.asm").OrderBy(f => f, StringComparer.Ordinal))
+            {
+                string name = Path.GetFileName(file).ToLowerInvariant();
+                if (name.Length > 15) name = name[..^4];
+                if (name.Length > 15) continue;
+                byte[] source = File.ReadAllBytes(file).Where(b => b != (byte)'\r').ToArray();
+                later.Add((diskFolder + "/" + name, source));
+                if (images && source.Length >= UnitImage.MinSource && UnitImage.Build(file, source, UnitImage.ContextFor(file), out _) is { } image)
+                {
+                    later.Add((diskFolder + "/" + UnitImage.FileName(name), image));
+                    listed.Add("/" + diskFolder + "/" + UnitImage.FileName(name));
+                }
+            }
+        }
+        Lower("Applets/System", "usr/include/system");
+        Lower("Interface", "usr/include/interface");
+        Lower("Applets/C/Runtime", "usr/include/c");
+        if (listed.Count > 0) disk.Write(UnitImage.IndexPath[1..], UnitImage.Index(listed), false);   // first, as Install /usr puts it
+        foreach (var (path, data) in later) disk.Write(path, data, false);
     }
 
     private static string Sample(string name) => TestPaths.Repo(Path.Combine("Applets", "C", "Samples", name));

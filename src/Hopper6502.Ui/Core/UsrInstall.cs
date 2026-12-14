@@ -27,13 +27,17 @@ public static class UsrFiles
 
     public static readonly string[] Folders =
     {
-        "/usr", "/usr/src", "/usr/src/c", "/usr/src/vasm", "/usr/src/asm", "/usr/src/int",
-        "/usr/include", "/usr/include/system", "/usr/include/interface", "/usr/include/c",
+        "/usr", "/usr/include", "/usr/include/system", "/usr/include/interface", "/usr/include/c",
+        "/usr/src", "/usr/src/c", "/usr/src/vasm", "/usr/src/asm", "/usr/src/int",
     };
 
-    // folders relative to the repository's root
+    // folders relative to the repository's root; /usr/include first, so asm's lookups find its
+    // files early in the card's directory
     private static readonly (string From, string Extension, string To)[] Sources =
     {
+        ("Applets/System", ".asm", "/usr/include/system"),
+        ("Interface", ".asm", "/usr/include/interface"),
+        ("Applets/C/Runtime", ".asm", "/usr/include/c"),
         ("Applets/C/Samples", ".c", "/usr/src/c"),
         ("Applets/C/Tools", ".c", "/usr/src/c"),
         ("Applets/VM/Samples", ".vma", "/usr/src/vasm"),
@@ -41,17 +45,20 @@ public static class UsrFiles
         ("Benchmarks", ".asm", "/usr/src/asm"),
         ("Applets/Asm/Samples", ".asm", "/usr/src/asm"),
         ("Applets/Int/Samples", ".int", "/usr/src/int"),
-        ("Applets/System", ".asm", "/usr/include/system"),
-        ("Interface", ".asm", "/usr/include/interface"),
-        ("Applets/C/Runtime", ".asm", "/usr/include/c"),
     };
 
     /// <summary>Where the C runtime goes: every program cc makes uses it.</summary>
     public const string CRuntimeFolder = "/usr/include/c";
 
     /// <summary>The C runtime's files (in <see cref="CRuntimeFolder"/>), found as <see cref="Find"/> finds them.</summary>
-    public static List<UsrFile> CRuntime(string? startFolder = null) =>
-        Find(startFolder).Where(f => f.Path.StartsWith(CRuntimeFolder + "/", StringComparison.Ordinal)).ToList();
+    public static List<UsrFile> CRuntime(string? startFolder = null)
+    {
+        var files = Find(startFolder).Where(f => f.Path.StartsWith(CRuntimeFolder + "/", StringComparison.Ordinal)).ToList();
+        var images = files.Where(f => f.Path.EndsWith(".u", StringComparison.Ordinal)).Select(f => f.Path).ToList();
+        if (images.Count > 0) files.Insert(0, new UsrFile(UnitImage.IndexPath, UnitImage.Index(images)));
+        return files;
+    }
+
 
     /// <summary>
     /// The files, found above a folder (the IDE's by default); empty if Applets is not there.
@@ -88,8 +95,10 @@ public static class UsrFiles
         }
         // each unit's pre-built image beside it (Docs/AsmUnits.md), for a unit that can have one
         string Text(string p) => Encoding.ASCII.GetString(WithoutCarriageReturns(store.ReadBytes(p)));
+        var listed = new List<string>();
         foreach (var (unit, path) in units)
         {
+            if (unit.Data.Length < UnitImage.MinSource) continue;   // quicker read from its source
             var context = Context(root, path.Contains(Path.Combine("C", "Runtime"), StringComparison.Ordinal) ? "Applets/C/Runtime" : "Applets/System");
             byte[]? image = UnitImage.Build(path, unit.Data, context, out _, p => store.FileExists(p) ? Text(p) : null);
             if (image == null) continue;
@@ -100,7 +109,9 @@ public static class UsrFiles
                 continue;
             }
             files.Insert(files.IndexOf(unit) + 1, new UsrFile(imagePath, image));   // next to it: found soon after it
+            listed.Add(imagePath);
         }
+        if (listed.Count > 0) files.Insert(0, new UsrFile(UnitImage.IndexPath, UnitImage.Index(listed)));
         return files;
     }
 
