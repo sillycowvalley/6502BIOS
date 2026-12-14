@@ -41,16 +41,20 @@ cycles above. When an optimisation makes one faster, update the figure here and 
 ## Integer BASIC
 
 All five are also in Integer BASIC, for `int` ([Int.md](../Applets/Int/Docs/Int.md)):
-`Applets/Int/Samples/*.int`, which Install /usr puts in `/usr/src/int` (`int /usr/src/int/nrl.int`).
-Two run now; the others need arrays or strings (stage 4 of its plan). Measured as above, from the
-Enter after `int file` to the next prompt:
+`Applets/Int/Samples/*.int`, which Install /usr puts in `/usr/src/int` (`int /usr/src/int/sieve.int`).
+Measured as above, from the Enter after `int file` to the next prompt (so loading the file is
+included):
 
 | Benchmark | File | Cycles | Seconds at 14 MHz | Against assembly |
 |---|---|---:|---:|---:|
+| BYTE sieve | `sieve.int` | 2,366,051,201 | 169.00 | 222 x |
+| Fibo | `fibo.int` | 41,382,842 | 2.96 | 296 x |
+| Mandelbrot | `mandelbrot.int` | 876,742,030 | 62.62 | 15 x |
 | NRL | `nrl.int` | 65,044,381 | 4.65 | 33 x |
 | Interface Age | `crunch.int` | 529,636,782 | 37.83 | 10 x |
 
-The tests are in `tests/Hopper6502.Bios.Tests/IntTests.cs` (10% guard, as for the others).
+The sieve took 1850 s in Integer BASIC on the 1 MHz Apple II (BYTE, September 1981): 11 times
+longer. The tests are in `tests/Hopper6502.Bios.Tests/IntTests.cs` (10% guard, as for the others).
 
 ## The same work in three languages
 

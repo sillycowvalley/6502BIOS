@@ -870,9 +870,9 @@ public class IntTests
     }
 
     [Theory]
-    [InlineData("sieve.int", 999_999_999_999)]
-    [InlineData("fibo.int", 999_999_999_999)]
-    [InlineData("mandelbrot.int", 999_999_999_999)]
+    [InlineData("sieve.int", 2_366_051_201)]
+    [InlineData("fibo.int", 41_382_842)]
+    [InlineData("mandelbrot.int", 876_742_030)]
     [InlineData("nrl.int", 65_044_381)]
     [InlineData("crunch.int", 529_636_782)]
     public void Benchmarks(string file, long recorded)
