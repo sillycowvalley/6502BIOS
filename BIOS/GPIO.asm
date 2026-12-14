@@ -1,5 +1,7 @@
 unit GPIO
 {
+    friend File;              // File.filterBit uses bitMask
+
     // Pins 0-7 are VIA port A, pins 8-15 port B (8 = SCL, 9 = SDA of the I2C bus; on the v2
     // board pin 15 = PB7 keeps the ROM switched off: PinMode and PinWrite refuse it).
     // PORTB/DDRB are one byte below PORTA/DDRA, so X = 1 selects port A, X = 0 port B.

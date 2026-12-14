@@ -8,6 +8,8 @@ unit Buffers
     const uint DirBuffer        = Address.FileSystemBuffers + 256;  // 256 bytes: one directory sector
     const uint FileDataBuffer   = Address.FileSystemBuffers + 512;  // 256 bytes: one data sector (load / save)
 
+    const uint DirFilter        = Address.StackPage1;             // 512 bytes (0x0200-0x03FF): the directory filter (File.filterTest)
+
     const uint ChainBuffer      = 0x0648;                           // 120 bytes: the queue of chained lines (Args.Chain)
     const byte ChainSize        = 120;
     const uint ChainEnd         = 0x0637;                           // bytes queued in ChainBuffer (0: none)

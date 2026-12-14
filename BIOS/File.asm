@@ -282,6 +282,9 @@ unit File
     const byte chainH      = ZP.M11;
     const byte counting    = ZP.M14;    // freeChain: not 0 to add the freed sectors to liveFree
     const byte wrapped     = ZP.M17;    // allocSector: the search has wrapped round
+    const byte hashA       = ZP.M10;   // the directory filter's hash (File.hash): chainL, chainH and
+    const byte hashB       = ZP.M11;   //   counting are not in use while it runs
+    const byte hashC       = ZP.M14;
     const uint cwdL        = 0x0629;    // the current folder (its entry + 1; 0 = the root)
     const uint cwdH        = 0x062A;
     const byte folderL     = ZP.M5;    // the folder a path walk has reached
@@ -332,6 +335,7 @@ unit File
         {
             SMB1 ZP.FLAGS               // Flag.Disk (the card)
             loadHeader();
+            if (C) { filterBuild(); }
         }
         STZ ZP.LastError
     }
@@ -892,7 +896,7 @@ unit File
                 }
             }
         }
-        findEntry();
+        seekEntry();
         if (NC) { return; }
         if (Z)
         {
@@ -997,7 +1001,7 @@ unit File
         STZ walkAll
         walk();
         if (NC) { return; }
-        findEntry();
+        seekEntry();
         if (NC) { return; }
         if (Z) { return; }
         LDX type
@@ -1733,6 +1737,7 @@ unit File
             CPY # entrySize
             if (Z) { break; }
         }
+        filterAdd();                    // its bits before the entry is on the card
         writeBuffer();
         if (NC) { return; }
         // 3. the header: no save in progress
@@ -2032,7 +2037,7 @@ unit File
         STA ZP.STRH
         walk();                         // walkAll is clear
         if (NC) { return; }
-        findEntry();
+        seekEntry();
         if (NC) { return; }
         if (NZ)
         {
@@ -2059,6 +2064,7 @@ unit File
         LDA folderH
         INY
         STA [ptr], Y
+        filterAdd();
         writeBuffer();
     }
 
@@ -2164,6 +2170,8 @@ unit File
             diskError();
             return;
         }
+        LDA #0                          // an empty filter: /bin is added by EndSave
+        filterFill();
         RMB3 ZP.FLAGS                   // Flag.Formatted
         STZ bufferState
         // the volume: the card's size, at most 65535 sectors
@@ -2291,5 +2299,178 @@ unit File
             INY
             if (Z) { break; }
         }
+    }
+
+    // The directory filter (Docs/FileSystem.md): 4096 bits in Buffers.DirFilter, two for each
+    // directory entry, chosen by a hash of its name and its folder. A name whose two bits are not
+    // both set is not in that folder, and a lookup says so without reading the card. Every entry
+    // written (EndSave, Rename) sets its bits first; a delete leaves them. Built from the
+    // directory at reset, emptied by format.
+
+    // findEntry for a name that may be there: one whose bits are not both set is not looked for.
+    // Out: as findEntry, but when not found hasFree / freeEntry are not set.
+    seekEntry()
+    {
+        LDA #(Buffers.NameBuffer % 256)
+        STA ptrL
+        LDA #(Buffers.NameBuffer / 256)
+        STA ptrH
+        hash();
+        LDX #1
+        loop
+        {
+            filterBit();
+            AND [ptr], Y
+            if (Z)                      // certainly not there: no card reads
+            {
+                SEC                     // A = 0, Z
+                return;
+            }
+            DEX
+            if (MI) { break; }
+        }
+        findEntry();
+    }
+
+    // Sets the bits of the entry at ptr (its name and folder); ptr is kept, folderL/folderH
+    // become its folder.
+    filterAdd()
+    {
+        LDY # parentAt
+        LDA [ptr], Y
+        STA folderL
+        INY
+        LDA [ptr], Y
+        STA folderH
+        hash();
+        LDA ptrL
+        PHA
+        LDA ptrH
+        PHA
+        LDX #1
+        loop
+        {
+            filterBit();
+            ORA [ptr], Y
+            STA [ptr], Y
+            DEX
+            if (MI) { break; }
+        }
+        PLA
+        STA ptrH
+        PLA
+        STA ptrL
+    }
+
+    // X = 0: the hash's first bit (byte hashA; bit, page: hashC bits 0-2, 3), X = 1: its second
+    // (byte hashB; hashC bits 4-6, 7). Out: ptr = its page, Y = its byte, A = its mask. X kept.
+    filterBit()
+    {
+        LDA hashC
+        CPX #0
+        if (NZ)
+        {
+            LSR A
+            LSR A
+            LSR A
+            LSR A
+        }
+        PHA
+        AND #7
+        TAY
+        LDA GPIO.bitMask, Y
+        STA ZP.TEMP
+        PLA
+        LSR A
+        LSR A
+        LSR A
+        AND #1
+        ORA #(Buffers.DirFilter / 256)
+        STA ptrH
+        STZ ptrL
+        LDY hashA, X
+        LDA ZP.TEMP
+    }
+
+    // A = the byte every filter byte is set to (0: empty, 0xFF: every lookup reads the card).
+    filterFill()
+    {
+        LDX #0
+        loop
+        {
+            STA Buffers.DirFilter, X
+            STA Buffers.DirFilter + 256, X
+            INX
+            if (Z) { break; }
+        }
+    }
+
+    // Sets the bits of every entry below the directory's end; all of them on a disk error.
+    filterBuild()
+    {
+        LDA #0
+        filterFill();
+        firstEntry();
+        loop
+        {
+            belowEnd();
+            if (NC) { return; }
+            LDA entry
+            AND #0x0F
+            if (Z)                      // a new directory sector
+            {
+                loadFound();
+                if (NC)
+                {
+                    LDA #0xFF
+                    filterFill();
+                    return;
+                }
+            }
+            LDA [ptr]
+            if (NZ) { filterAdd(); }
+            nextEntry();
+            nextPtr();
+        }
+    }
+
+    // The hash of the name at ptr (up to its first zero, at most 16 bytes) and folderL/folderH
+    // into hashA, hashB, hashC: for each byte, a += it, b = rotate left (b xor a), c += b, a ^= c.
+    hash()
+    {
+        STZ hashA
+        STZ hashB
+        STZ hashC
+        LDY #0
+        loop
+        {
+            LDA [ptr], Y
+            if (Z) { break; }
+            hashStep();
+            INY
+            CPY #16
+            if (Z) { break; }
+        }
+        LDA folderL
+        hashStep();
+        LDA folderH
+        hashStep();
+    }
+
+    // A = a byte of the hash. Y kept.
+    hashStep()
+    {
+        CLC
+        ADC hashA
+        STA hashA
+        EOR hashB
+        ASL A
+        ADC #0
+        STA hashB
+        CLC
+        ADC hashC
+        STA hashC
+        EOR hashA
+        STA hashA
     }
 }

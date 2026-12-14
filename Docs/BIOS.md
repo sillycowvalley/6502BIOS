@@ -10,7 +10,7 @@ if it stops fitting.
 
 | Board | Symbols | Disk | Console | Image | Free below the vectors |
 |-------|---------|------|---------|------:|------:|
-| **v2** | `CPU_14MHZ` (or `CPU_8MHZ` at bring-up), `W65C22_VIA`, `UART_16C550` | CompactFlash, with folders | TL16C550C, 115200 baud, RTS/CTS | 7,408 bytes | 778 bytes |
+| **v2** | `CPU_14MHZ` (or `CPU_8MHZ` at bring-up), `W65C22_VIA`, `UART_16C550` | CompactFlash, with folders | TL16C550C, 115200 baud, RTS/CTS | 7,760 bytes | 426 bytes |
 
 The v3 board ([Board3V3.md](Research/Board3V3.md)) has its
 own copy of the BIOS in `BIOS/V3/`, with its own copy of `Interface/`, kept as it is until the v3
@@ -32,7 +32,7 @@ What the ROM holds (bytes, code and data):
 
 | Unit | Bytes |
 |------|------:|
-| `File` (the file system, folders and paths) | 3,117 |
+| `File` (the file system, folders, paths and the directory filter) | 3,343 |
 | `BIOS` (reset, IRQ, and the shell, which is inlined here) | 1,162 |
 | `Heap` | 746 |
 | `CFile` | 496 |
@@ -42,7 +42,7 @@ What the ROM holds (bytes, code and data):
 | `SysCalls` | 160 |
 | `Time`, `GPIO`, `Serial`, `Hex`, `Print`, `Args` (with the chain queue) | 712 |
 | `Long` (LongPrint, its divide by a byte, CFile's 16 x 16 multiply) | 112 |
-| **Total** | **7,534** (652 bytes left below the vectors) |
+| **Total** | **7,760** (426 bytes left below the vectors) |
 
 ## Source
 
@@ -267,6 +267,10 @@ It differs in these ways:
   VM samples and the VM runs them by name, CC compiles `Tools/Type.c` and samples from `C/Samples`
   and the results run, dot and NRL run), FileLoad and FileSize, and the timer
   (1 s = 14,000,000 cycles).
+- `DirFilterTests` fills a card as Install /bin and Install /usr do and times failed lookups
+  on it, measures the directory filter's false positives, and checks that the filter never hides
+  an entry: every entry's bits are set and FileExists finds it after boot, after saves, renames
+  in and across folders, new folders and deletes, after a reset and after `format`.
 - `FastForwardTests` checks that the emulator's idle fast-forward changes nothing but speed.
 - `V3/` runs the v3 BIOS (`BIOS/V3/BIOS.asm`, `HOPPER_V3`) on `HopperSbcV3` ([v3](#v3)).
 
@@ -277,11 +281,11 @@ repeatable) from a command's Enter to the next prompt, and fails if a figure gro
 
 | Work | Cycles | Time |
 |------|-------:|-----:|
-| `ls -l /bin` (6 files) | 209,784 | 15.0 ms |
+| `ls -l /bin` (6 files) | 197,638 | 14.1 ms |
 | Load `/bin/cc` (7.4 KB) | 178,121 | 12.7 ms |
 | Save 32 x 256 bytes (`systest FILL`) | 900,914 | 64.4 ms |
-| `cc hello` (`cc` parses `hello.c`, `cc2` writes `hello.asm`, then `asm`) | 3,172,859 | 226.6 ms |
-| `cc hello`, with pre-built units ([AsmUnits.md](AsmUnits.md)) | 3,505,876 | 250.4 ms |
+| `cc hello` (`cc` parses `hello.c`, `cc2` writes `hello.asm`, then `asm`) | 2,836,571 | 202.6 ms |
+| `cc hello`, with pre-built units ([AsmUnits.md](AsmUnits.md)) | 3,033,312 | 216.7 ms |
 | Run the compiled `hello` | 54,409 | 3.9 ms |
 | `vasm vhello` | 320,615 | 22.9 ms |
 | `vasm vsieve` (Sieve.vma, 172 lines) | 1,019,933 | 72.9 ms |
@@ -294,7 +298,11 @@ repeatable) from a command's Enter to the next prompt, and fails if a figure gro
 | `hex` upload of SYSTEST (15,242 characters) | 19,310,527 | 1,379 ms |
 
 Lookups read the directory only up to its end (the highest entry ever used), not all 64 sectors,
-so a card with few files is quick to search. Programs typed without a `/` are looked for in the
+so a card with few files is quick to search. A filter in RAM (4096 bits at `0x0200`) answers most
+lookups of a name that is not there without reading the card at all
+([FileSystem.md](FileSystem.md#directory-filter)): on a card with `/bin` and `/usr` installed, a
+command that is not there takes 41,285 cycles instead of 433,725, and a program typed in another
+folder than `/bin` (looked for there first) is found about 200,000 cycles sooner. Programs typed without a `/` are looked for in the
 current folder first, then in `/bin`; the shell looks a program up once, with FileLoad itself.
 Where the time goes, and what keeps it down:
 
