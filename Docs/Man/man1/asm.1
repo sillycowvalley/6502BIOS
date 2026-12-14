@@ -34,8 +34,11 @@ of
 "../Applets/System/Print"
 finds
 .BR /usr/include/system/print.asm .
-A large unit there may have a pre-built image beside it, which is read in its place
-while the source is unchanged.
+A large unit there may have a pre-built image in the same folder of
+.B /usr/lib
+(listed in
+.BR /usr/lib/images ),
+which is read in its place while the source is unchanged.
 .TP
 .B \-r
 Then run the program, if it assembled: asm chains its name (see
