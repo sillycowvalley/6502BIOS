@@ -84,9 +84,10 @@ dates (the board has no clock).
 
 The tools `cc` (C: [CC.md](../Applets/C/Docs/CC.md)), `vasm`, `vm`, `edit`, `asm` (Hopper Assembly on the board: [Asm.md](Asm.md)) and `int` (Integer BASIC:
 [Int.md](../Applets/Int/Docs/Int.md)) are in
-`/bin` too, and `receive path`, which saves what
-arrives on the serial port as hex digit pairs (ended by `.`) as the file `path`: the IDE sends files
-with it. The IDE's Install /usr puts the C samples in `/usr/src/c`, the VM assembly samples in
+`/bin` too, and `receive`: `receive path` saves what arrives on the serial port as hex digit
+pairs (ended by `.`) as the file `path`; `receive` alone takes the IDE's packed stream of files
+([IDE.md](IDE.md#the-transfer-format)). Either way a file is saved only once all of it has arrived
+and checks out; Ctrl+C stops it and saves nothing more. The IDE sends files with it. The IDE's Install /usr puts the C samples in `/usr/src/c`, the VM assembly samples in
 `/usr/src/vasm`, the benchmarks in `/usr/src/asm`, the units asm uses in `/usr/include` and the
 manual's pages in `/usr/man/man1` ([IDE.md](IDE.md#usr)).
 
