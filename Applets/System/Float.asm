@@ -48,6 +48,12 @@ unit Float
         LDA ZP.TOP3
         AND #0x80
         STA bSign
+        unpackMants();
+    }
+
+    // the mantissas only: a's from NEXT, b's from TOP
+    unpackMants()
+    {
         LDX # ZP.NEXT0
         mantA();
         LDX # ZP.TOP0
@@ -100,22 +106,19 @@ unit Float
     {
         LDA aExp, Y
         if (Z) { return; }      // Kind.Zero (denormals too)
-        CMP #0xFF
+        INC A
         if (NZ)
         {
             LDA # Kind.Normal
             return;
         }
         LDA aMant2, Y
-        AND #0x7F
+        ASL A                   // drop the hidden bit
         ORA aMant1, Y
         ORA aMant0, Y
-        if (Z)
-        {
-            LDA # Kind.Inf
-            return;
-        }
-        LDA # Kind.NaN
+        CMP #1                  // C set if not 0: a NaN
+        LDA #1
+        ROL A                   // Kind.Inf or Kind.NaN
     }
 
     // C set if a or b is zero, denormal, infinite or NaN (exponent 0x00 or 0xFF)
@@ -148,33 +151,33 @@ unit Float
 
     resultNaN()
     {
-        LDA #0x00
-        STA ZP.NEXT0
-        STA ZP.NEXT1
+        LDX #0x7F
         LDA #0xC0
-        STA ZP.NEXT2
-        LDA #0x7F
-        STA ZP.NEXT3
-        SEC
+        resultTop();
     }
 
     // infinity with the sign in A
     resultInf()
     {
         ORA #0x7F
-        STA ZP.NEXT3
+        TAX
         LDA #0x80
-        STA ZP.NEXT2
-        STZ ZP.NEXT1
-        STZ ZP.NEXT0
-        SEC
+        resultTop();
     }
 
     // zero with the sign in A
     resultZero()
     {
-        STA ZP.NEXT3
-        STZ ZP.NEXT2
+        TAX
+        LDA #0
+        resultTop();
+    }
+
+    // NEXT = X, A, 0, 0 (from the top byte down). C set
+    resultTop()
+    {
+        STX ZP.NEXT3
+        STA ZP.NEXT2
         STZ ZP.NEXT1
         STZ ZP.NEXT0
         SEC
@@ -210,17 +213,12 @@ unit Float
             }
         }
         LDA expH
-        if (MI)
-        {
-            LDA aSign           // too small: zero
-            resultZero();
-            return;
-        }
         if (NZ)
         {
-            LDA aSign           // too big: infinity
-            resultInf();
-            return;
+            ASL A               // C set if too small (zero), else too big (infinity)
+            LDA #0xFF
+            if (C) { LDA #0 }
+            STA expL
         }
         LDA expL
         if (Z)
@@ -250,35 +248,6 @@ unit Float
         SEC
     }
 
-    // exchanges a and b (6 bytes each)
-    swap()
-    {
-        LDA aSign
-        LDY bSign
-        STA bSign
-        STY aSign
-        LDA aExp
-        LDY bExp
-        STA bExp
-        STY aExp
-        LDA aMant0
-        LDY bMant0
-        STA bMant0
-        STY aMant0
-        LDA aMant1
-        LDY bMant1
-        STA bMant1
-        STY aMant1
-        LDA aMant2
-        LDY bMant2
-        STA bMant2
-        STY aMant2
-        LDA aGuard
-        LDY bGuard
-        STA bGuard
-        STY aGuard
-    }
-
     // NEXT = NEXT - TOP
     Sub()
     {
@@ -298,14 +267,40 @@ unit Float
     {
         STA r1
         unpackExps();
+        LDA ZP.NEXT3            // unpacked with a the one with the larger exponent
+        AND #0x80
+        STA aSign
+        LDA ZP.TOP3
+        EOR r1
+        AND #0x80
+        STA bSign
+        LDX # ZP.NEXT0
+        LDY # ZP.TOP0
+        LDA aExp
+        CMP bExp
+        if (NC)
+        {
+            LDX bExp
+            STA bExp
+            STX aExp
+            LDA aSign
+            LDX bSign
+            STA bSign
+            STX aSign
+            LDX # ZP.TOP0
+            LDY # ZP.NEXT0
+        }
+        mantA();
+        TYA
+        TAX
+        mantB();
+        STZ expH
+        LDA aExp
+        STA expL
         special();
         if (C)
         {
-            unpackBoth();
-            LDA bSign
-            EOR r1
-            STA bSign
-            kinds();
+            kinds();            // a's kind >= b's: a is the infinity or the nonzero one
             if (C)
             {
                 resultNaN();
@@ -314,88 +309,34 @@ unit Float
             CMP # Kind.Inf
             if (Z)
             {
-                LDA r0
+                LDA r1
                 CMP # Kind.Inf
                 if (Z)
                 {
-                    LDA r1
-                    CMP # Kind.Inf
-                    if (Z)
-                    {
-                        LDA aSign
-                        CMP bSign
-                        if (NZ)
-                        {
-                            resultNaN();  // inf - inf
-                            return;
-                        }
-                    }
                     LDA aSign
-                    resultInf();
-                    return;
+                    CMP bSign
+                    if (NZ)
+                    {
+                        resultNaN();  // inf - inf
+                        return;
+                    }
                 }
-                LDA bSign
+                LDA aSign
                 resultInf();
                 return;
             }
-            LDA r1
+            LDA r0
             if (Z)
             {
-                LDA r0
-                if (Z)
-                {
-                    LDA aSign       // 0 + 0: -0 only if both are -0
-                    AND bSign
-                    resultZero();
-                    return;
-                }
-                SEC                 // x + 0 = x
+                LDA aSign       // 0 + 0: -0 only if both are -0
+                AND bSign
+                resultZero();
                 return;
             }
-            swap();                 // 0 + y = y (with y's sign)
-            STZ expH
-            LDA aExp
-            STA expL
-            roundPack();
+            roundPack();        // x + 0 = x
             return;
         }
-        // both normal: unpacked with a the one with the larger exponent
         LDA aExp
-        CMP bExp
-        if (C)
-        {
-            LDA ZP.NEXT3
-            AND #0x80
-            STA aSign
-            LDA ZP.TOP3
-            EOR r1
-            AND #0x80
-            STA bSign
-            LDX # ZP.NEXT0
-            mantA();
-            LDX # ZP.TOP0
-            mantB();
-        }
-        else
-        {
-            LDY bExp
-            STA bExp
-            STY aExp
-            LDA ZP.TOP3
-            EOR r1
-            AND #0x80
-            STA aSign
-            LDA ZP.NEXT3
-            AND #0x80
-            STA bSign
-            LDX # ZP.TOP0
-            mantA();
-            LDX # ZP.NEXT0
-            mantB();
-        }
-        STZ expH
-        LDA aExp
-        STA expL
         SEC
         SBC bExp                // exponent difference
         CMP #26
@@ -471,16 +412,7 @@ unit Float
             roundPack();
             return;
         }
-        // different signs: subtract the smaller magnitude from the larger
-        LDA aGuard
-        CMP bGuard
-        LDA aMant0
-        SBC bMant0
-        LDA aMant1
-        SBC bMant1
-        LDA aMant2
-        SBC bMant2
-        if (NC) { swap(); }     // |a| < |b|
+        // different signs: a - b, negated (with b's sign) if |a| < |b|
         SEC
         LDA aGuard
         SBC bGuard
@@ -494,6 +426,28 @@ unit Float
         LDA aMant2
         SBC bMant2
         STA aMant2
+        if (NC)
+        {
+            LDX #0              // |a| < |b| (equal exponents, so the guards are 0)
+            TXA
+            SBC aMant0          // C is clear: 0 - x - 1, then + 1 below
+            STA aMant0
+            TXA
+            SBC aMant1
+            STA aMant1
+            TXA
+            SBC aMant2
+            STA aMant2
+            INC aMant0
+            if (Z)
+            {
+                INC aMant1
+                if (Z) { INC aMant2 }
+            }
+            LDA bSign
+            STA aSign
+            LDA aMant2
+        }
         ORA aMant1
         ORA aMant0
         ORA aGuard
@@ -527,13 +481,14 @@ unit Float
     Mul()
     {
         unpackExps();
+        LDA ZP.NEXT3
+        EOR ZP.TOP3
+        AND #0x80
+        STA aSign
         special();
         if (C)
         {
-            unpackBoth();
-            LDA aSign
-            EOR bSign
-            STA aSign
+            unpackMants();
             kinds();
             if (C)
             {
@@ -558,10 +513,6 @@ unit Float
             resultZero();
             return;
         }
-        LDA ZP.NEXT3
-        EOR ZP.TOP3
-        AND #0x80
-        STA aSign
         STZ expH                // exponent = aExp + bExp - 127
         LDA aExp
         CLC

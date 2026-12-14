@@ -39,6 +39,9 @@ public class FloatTests
             (16777216, 1), (16777217, 1), (0.1f, 0.2f), (123456.789f, 0.001f), (-2147483520f, 1), (2147483520f, 1),
             (2147483648f, 1), (-2147483648f, 1), (-0.99f, 1), (12345678.9f, -98765.4f), (3.14159265f, 2.71828183f),
             (1.0000001f, 0.9999999f), (8388607.5f, 0.5f), (7, 3), (-7, 3), (1e10f, 3),
+            (float.NegativeInfinity, float.PositiveInfinity), (float.NegativeInfinity, float.NegativeInfinity), (0, float.NegativeInfinity),
+            (float.PositiveInfinity, float.NaN), (float.NaN, float.NegativeInfinity), (-0.0f, 5), (5, -0.0f), (-5, -0.0f), (0, -5),
+            (1e-40f, 1), (1, -1e-40f), (-1e-40f, 2), (1.5f, -1.75f), (-1.75f, 1.5f),
         };
         var random = new Random(6502);
         for (int i = 0; i < 300; i++)
