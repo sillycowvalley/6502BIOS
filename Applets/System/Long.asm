@@ -52,12 +52,111 @@ unit Long
         SEC
     }
 
-    // NEXT = NEXT * TOP (the low 32 bits). C set.
-    // Shift and add from the multiplier's lowest bit until it has no bits left; the
-    // multiplier is the narrower magnitude, so a small one is quick.
+    // NEXT = NEXT * TOP (the low 32 bits). C set. Works on the magnitudes: both below 65536 is
+    // mulSmall, otherwise mulWide.
     Mul()
     {
         absolutes();
+        LDA ZP.M2
+        ORA ZP.M3
+        ORA ZP.M6
+        ORA ZP.M7
+        if (Z) { mulSmall(); } else { mulWide(); }
+        LDX # ZP.NEXT0
+        LDA ZP.M14
+        if (MI) { negate(); }
+        SEC
+    }
+
+    // NEXT = M5M4 * M1M0. The multiplier starts in NEXT's low half and shifts out of it as the
+    // product shifts in; mul8 when one is below 256.
+    mulSmall()
+    {
+        LDA ZP.M1
+        if (Z)
+        {
+            // |TOP| < 256 multiplies
+            LDA ZP.M0
+            mul8();
+            return;
+        }
+        LDA ZP.M5
+        if (Z)
+        {
+            // |NEXT| < 256 multiplies |TOP|
+            LDA ZP.M4
+            PHA
+            LDA ZP.M0
+            STA ZP.M4
+            LDA ZP.M1
+            STA ZP.M5
+            PLA
+            mul8();
+            return;
+        }
+        LDA ZP.M0
+        STA ZP.NEXT0
+        LDA ZP.M1
+        STA ZP.NEXT1
+        STZ ZP.NEXT2
+        STZ ZP.NEXT3
+        LDX #16
+        LSR ZP.NEXT1
+        ROR ZP.NEXT0
+        loop
+        {
+            if (C)
+            {
+                CLC
+                LDA ZP.NEXT2
+                ADC ZP.M4
+                STA ZP.NEXT2
+                LDA ZP.NEXT3
+                ADC ZP.M5
+                STA ZP.NEXT3
+            }
+            ROR ZP.NEXT3
+            ROR ZP.NEXT2
+            ROR ZP.NEXT1
+            ROR ZP.NEXT0
+            DEX
+            if (Z) { break; }
+        }
+    }
+
+    // NEXT = M5M4 * A (24 bits), as mulSmall with 8 steps
+    mul8()
+    {
+        STA ZP.NEXT0
+        STZ ZP.NEXT1
+        STZ ZP.NEXT2
+        STZ ZP.NEXT3
+        LDX #8
+        LSR ZP.NEXT0
+        loop
+        {
+            if (C)
+            {
+                CLC
+                LDA ZP.NEXT1
+                ADC ZP.M4
+                STA ZP.NEXT1
+                LDA ZP.NEXT2
+                ADC ZP.M5
+                STA ZP.NEXT2
+            }
+            ROR ZP.NEXT2
+            ROR ZP.NEXT1
+            ROR ZP.NEXT0
+            DEX
+            if (Z) { break; }
+        }
+    }
+
+    // NEXT = M4..M7 * M0..M3, a byte of the narrower one at a time from the lowest; its top
+    // byte stops when its bits run out
+    mulWide()
+    {
         LDA ZP.M2
         ORA ZP.M3
         if (NZ)
@@ -142,10 +241,6 @@ unit Long
             }
             PLY
         }
-        LDX # ZP.NEXT0
-        LDA ZP.M14
-        if (MI) { negate(); }
-        SEC
     }
 
     // M0..M3 = |TOP|, M4..M7 = |NEXT|, M13 and M14 the signs
