@@ -158,7 +158,7 @@ unit AZ
     // ---- fixed RAM ----
     const uint ramStart   = 0xD000;
 #ifdef MKU
-    const uint symStart   = 0xC000; // names and declarations grow down from here (mku: Writer's RAM above)
+    const uint symStart   = 0xBE00; // names and declarations grow down from here (mku: Writer's RAM above)
 #else
     const uint symStart   = 0xD000; // names and declarations grow down from here
 #endif
@@ -177,6 +177,8 @@ unit AZ
     const uint labelLo    = 0xD400; // each label's address (256 labels a method)
     const uint labelHi    = 0xD500;
     const uint names      = 0xD400; // while an image loads: its names' entries (2 bytes each, 512)
+    const uint depTab     = 0xD800; // while an image loads: the units it depends on (path, 0, size,
+                                    // A, B; an empty path ends them)
     const uint brFromLo   = 0xD600; // each short branch: the address it branches from
     const uint brFromHi   = 0xD700;
     const uint brLabel    = 0xD800; // its label
