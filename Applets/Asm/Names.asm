@@ -68,7 +68,7 @@ unit Names
     const byte IsMnemonic = 0x08;
     // and one reached from Hopper() (Decls.Reach: pass 2 keeps the bodies of methods so named)
     const byte Reached = 0x80;
-    // a path's: /usr/include/images lists it, its pre-built image is beside it (Source.image)
+    // a unit's path (in lower case): /usr/lib/images lists it, it has a pre-built image (Source.image)
     const byte HasImage = 0x40;
 
     const byte dNext  = 0;

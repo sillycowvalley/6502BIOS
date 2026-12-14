@@ -36,6 +36,7 @@ unit Writer
     const string msgMany     = "too many names, references or uses\n";
     const string msgTooBig   = "too big\n";
     const string msgNotFound = "file not found: ";
+    const string msgWhere    = "not a unit in /usr/include\n";
 
     // CPU_65C02S, as a program defines it
     const byte[] cpuDefine = { 10, "CPU_65C02S" };
@@ -185,6 +186,7 @@ unit Writer
         ORA #1
         STA [AZ.name], Y
         unitPath();
+        where();
         // reading, as Source.ReadProgram starts it
         STZ AZ.fDepth
         STZ AZ.fBody
@@ -295,6 +297,29 @@ unit Writer
         STA targetName
         LDA AZ.nameH
         STA targetName+1
+    }
+
+    // Refuses a unit that is not a .asm file in /usr/include (its image goes where that path
+    // leads in /usr/lib: imagePath). pathBuf = the unit's path.
+    where()
+    {
+        Source.endsAsm();
+        if (C)
+        {
+            LDX #12
+            loop
+            {
+                LDA AZ.pathBuf, X
+                Source.lower();
+                CMP Source.includeRoot, X
+                if (NZ) { break; }
+                DEX
+                if (MI) { return; }
+            }
+        }
+        LDA #(msgWhere % 256)
+        LDY #(msgWhere / 256)
+        refuse();
     }
 
     // pathBuf = the unit read first: czp.asm beside a unit in a folder named c, else
@@ -2582,6 +2607,7 @@ unit Writer
     open()
     {
         imagePath();
+        folders();
         LDA #(AZ.pathBuf2 % 256)
         STA ZP.STRL
         LDA #(AZ.pathBuf2 / 256)
@@ -2593,31 +2619,86 @@ unit Writer
         STZ total+1
     }
 
-    // pathBuf2 = the image's path: pathBuf (a unit's) in lower case, without ".asm", then ".u"
-    // (where asm looks for it).
+    // pathBuf2 = the image's path: pathBuf (a unit's in /usr/include) in lower case, in /usr/lib
+    // without ".asm", then ".u" (where asm looks for it): /usr/include/system/float.asm gives
+    // /usr/lib/system/float.u.
     imagePath()
     {
-        Source.endsAsm();                     // X = the length
-        if (C) { DEX DEX DEX DEX }
-        STX AZ.t0
-        LDY #0
+        unitLower();                          // X = the length
+        LDA #'u'
+        STA AZ.pathBuf2-3, X
+        LDA #0
+        STA AZ.pathBuf2-2, X
+        LDX #7                                // "/usr/include/..." gives "/usr/usr/lib/..."
         loop
         {
-            CPY AZ.t0
+            LDA Source.usrLib, X
+            STA AZ.pathBuf2+4, X
+            DEX
+            if (MI) { break; }
+        }
+        LDX #0                                // and then "/usr/lib/..."
+        loop
+        {
+            LDA AZ.pathBuf2+4, X
+            STA AZ.pathBuf2, X
             if (Z) { break; }
-            LDA AZ.pathBuf, Y
+            INX
+        }
+    }
+
+    // pathBuf2 = pathBuf (a unit's path) in lower case, as /usr/lib/images lists it. Out: X = its length.
+    unitLower()
+    {
+        Source.pathLen();
+        PHX
+        loop
+        {
+            LDA AZ.pathBuf, X
             Source.lower();
-            STA AZ.pathBuf2, Y
+            STA AZ.pathBuf2, X
+            DEX
+            if (MI) { break; }
+        }
+        PLX
+    }
+
+    // Makes each folder on pathBuf2's way that is not there yet (/usr/lib, /usr/lib/system).
+    folders()
+    {
+        LDY #1
+        loop
+        {
+            LDA AZ.pathBuf2, Y
+            if (Z) { break; }
+            CMP #'/'
+            if (Z)
+            {
+                PHY
+                LDA #0                        // the path up to this '/'
+                STA AZ.pathBuf2, Y
+                LDA #(AZ.pathBuf2 % 256)
+                STA ZP.STRL
+                LDA #(AZ.pathBuf2 / 256)
+                STA ZP.STRH
+                LDA # File.FileType.Folder
+                File.Exists();
+                if (NC)
+                {
+                    File.StartSave();
+                    if (C)
+                    {
+                        LDA # File.Flags.Folder
+                        File.EndSave();
+                    }
+                }
+                STZ ZP.LastError              // (if it cannot be made, the save says so)
+                PLY
+                LDA #'/'
+                STA AZ.pathBuf2, Y
+            }
             INY
         }
-        LDA #'.'
-        STA AZ.pathBuf2, Y
-        INY
-        LDA #'u'
-        STA AZ.pathBuf2, Y
-        INY
-        LDA #0
-        STA AZ.pathBuf2, Y
     }
 
     // A = the image's next byte (A, X and Y kept)
@@ -2840,11 +2921,12 @@ unit Writer
         }
     }
 
-    // ---- /usr/include/images (Source.ImageIndex reads it) ----
+    // ---- /usr/lib/images (Source.ImageIndex reads it) ----
 
-    // pathBuf2 = an image's path: /usr/include/images lists it (added if it did not).
+    // pathBuf = a unit's path: /usr/lib/images lists it (added if it did not).
     listAdd()
     {
+        unitLower();
         listRead();
         listHas();
         if (C) { return; }
@@ -2953,7 +3035,7 @@ unit Writer
         STA [AZ.base]
     }
 
-    // Writes the list (AZ.base to AZ.p) as /usr/include/images.
+    // Writes the list (AZ.base to AZ.p) as /usr/lib/images.
     listWrite()
     {
         LDX #0
@@ -2964,6 +3046,7 @@ unit Writer
             if (Z) { break; }
             INX
         }
+        folders();
         LDA #(AZ.pathBuf2 % 256)
         STA ZP.STRL
         LDA #(AZ.pathBuf2 / 256)
@@ -2995,7 +3078,7 @@ unit Writer
         close();
     }
 
-    // ---- mku with no unit: every large unit in /usr/include ----
+    // ---- mku with no unit: every large unit in /usr/include, its image in /usr/lib ----
 
     const string sysFolder = "/usr/include/system";
     const string intFolder = "/usr/include/interface";
@@ -3003,8 +3086,8 @@ unit Writer
     const string msgGood   = ": up to date\n";
 
     // Each unit of at least 10,000 bytes in /usr/include's system, interface and c folders gets
-    // an image if it has none that matches its source (one it cannot have goes, if there was
-    // one); then /usr/include/images lists the images there are.
+    // an image in /usr/lib if it has none that matches its source (one it cannot have goes, if
+    // there was one); then /usr/lib/images lists the units with images.
     Batch()
     {
         LDA #1
@@ -3103,7 +3186,7 @@ unit Writer
             if (NZ)
             {
                 candPath();
-                imagePath();
+                unitLower();
                 listAppend();
             }
             nextCand();

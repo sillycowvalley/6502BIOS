@@ -101,8 +101,8 @@ The tools `cc` (C: [CC.md](../Applets/C/Docs/CC.md)), `vasm`, `vm`, `edit`, `asm
 pairs (ended by `.`) as the file `path`; `receive` alone takes the IDE's packed stream of files
 ([IDE.md](IDE.md#the-transfer-format)). Either way a file is saved only once all of it has arrived
 and checks out; Ctrl+C stops it and saves nothing more. The IDE sends files with it. The IDE's Install /usr puts the C samples in `/usr/src/c`, the VM assembly samples in
-`/usr/src/vasm`, the benchmarks in `/usr/src/asm`, the units asm uses in `/usr/include` and the
-manual's pages in `/usr/man/man1` ([IDE.md](IDE.md#usr)).
+`/usr/src/vasm`, the benchmarks in `/usr/src/asm`, the units asm uses in `/usr/include`, their
+pre-built images in `/usr/lib` ([AsmUnits.md](AsmUnits.md)) and the manual's pages in `/usr/man/man1` ([IDE.md](IDE.md#usr)).
 
 ## The manual
 

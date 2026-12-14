@@ -254,17 +254,21 @@ the board, to compile, assemble or read there:
 | `/usr/include/interface` | the Interface files (`Interface\*.asm`) |
 | `/usr/include/c` | the C runtime (`Applets\C\Runtime\*.asm`), which every program `cc` makes needs ([CC.md](../Applets/C/Docs/CC.md)) |
 | `/usr/include/pas` | the Pascal runtime (`Applets\Pascal\Runtime\*.asm`), which programs `pas` makes use beside the C runtime ([Pas.md](../Applets/Pascal/Docs/Pas.md)) |
+| `/usr/lib/system`, `/usr/lib/interface`, `/usr/lib/c`, `/usr/lib/pas` | the pre-built images of the large units in the same folders of `/usr/include`, and `/usr/lib/images`, their list ([AsmUnits.md](AsmUnits.md)) |
 | `/usr/man/man1` | the manual's pages (`Docs\Man\man1\*.1`), for `man` ([Shell.md](Shell.md#the-manual)) |
 
 Each large unit in `/usr/include` (at least 10,000 bytes: Float, Long, screen, ZeroPage, CMath,
-COled) gets a pre-built image beside it (`float.asm` gets `float.u`), built here with the IDE's
-assembler. `/usr/include/images` lists those images. On the board, `mku` makes the same images
+COled) gets a pre-built image in the same folder of `/usr/lib` (`/usr/include/system/float.asm`
+gets `/usr/lib/system/float.u`), built here with the IDE's assembler: sources in `/usr/include`,
+compiled libraries in `/usr/lib`, as on Unix. `/usr/lib/images` lists the units that have images. On the board, `mku` makes the same images
 (and `mku` with no unit makes every missing or stale one and the list again), so a unit changed
 on the card can have its image back without the IDE. While the source is unchanged, `asm` loads
 the image in place of the source, which is faster and leaves more memory
-([AsmUnits.md](AsmUnits.md)). `/usr/include` goes first, so the board finds its files early in the
-card's directory. The card the emulator fills for a blank disk gets the C runtime's images and
-their list too.
+([AsmUnits.md](AsmUnits.md)). Install /usr makes every folder first (`mkdir`, one that is there
+already is fine), so the stream never writes into a folder that is not there. `/usr/include` and
+then `/usr/lib` go first, so the board finds their files early in the card's directory. The card
+the emulator fills for a blank disk gets the C runtime (in `/usr/include/c`), its images (in
+`/usr/lib/c`) and their list too.
 
 Line ends go as LF alone (a Windows checkout's CR LF loses its CR). Names are made lower case (`HexDump.VMA` becomes `hexdump.vma`; a `.asm` name too long for the
 card loses its `.asm`: `biosinterface`). A file (source or image) over 32767 bytes, the most a BIOS file holds, is left
@@ -273,7 +277,7 @@ none is now (`screenbuffer.asm`, the largest, is about 31 KB). It types `mkdir` 
 `receive`, and sends every file packed ([the transfer format](#the-transfer-format)),
 so it needs `/bin` (Install /bin first: an older `receive`, which takes only hex, answers with its
 usage, and the IDE says so). Files already there are replaced. A new sample in those folders goes
-with the next Install /usr. It takes about 19.0 s of the board's time for some 360 KB (sent as hex,
+with the next Install /usr. It takes about 19.2 s of the board's time for some 360 KB (sent as hex,
 file by file, it took 59 s).
 
 ### The transfer format

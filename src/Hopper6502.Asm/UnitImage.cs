@@ -52,12 +52,15 @@ public static class UnitImage
         return "/usr/include/" + to + "/" + name;
     }
 
-    /// <summary>The list of the units with images, in /usr/include (asm looks for no other image).</summary>
-    public const string IndexPath = "/usr/include/images";
+    /// <summary>The list of the units with images (asm looks for no other image).</summary>
+    public const string IndexPath = "/usr/lib/images";
+
+    /// <summary>Where units are on the board, and where their images go.</summary>
+    public const string IncludeFolder = "/usr/include", LibFolder = "/usr/lib";
 
     /// <summary>
-    /// The list asm reads from <see cref="IndexPath"/>: how many (1), then each image's path on the
-    /// board in lower case (its length, its characters).
+    /// The list asm reads from <see cref="IndexPath"/>: how many (1), then each unit's path on the
+    /// board in lower case (its length, its characters): "/usr/include/system/float.asm".
     /// </summary>
     public static byte[] Index(IEnumerable<string> boardPaths)
     {
@@ -73,9 +76,13 @@ public static class UnitImage
         return bytes.ToArray();
     }
 
-    /// <summary>The image's name on the board for a unit's board name: "print.asm" gives "print.u".</summary>
-    public static string FileName(string boardName) =>
-        (boardName.EndsWith(".asm", StringComparison.Ordinal) ? boardName[..^4] : boardName) + ".u";
+    /// <summary>
+    /// The image's path on the board for a unit's (a .asm file in /usr/include, in lower case), or
+    /// null if it cannot have one: "/usr/include/system/float.asm" gives "/usr/lib/system/float.u".
+    /// </summary>
+    public static string? ImagePath(string unitBoardPath) =>
+        unitBoardPath.StartsWith(IncludeFolder + "/", StringComparison.Ordinal) && unitBoardPath.EndsWith(".asm", StringComparison.Ordinal)
+            ? LibFolder + unitBoardPath[IncludeFolder.Length..^4] + ".u" : null;
 
     /// <summary>
     /// The unit a unit in this repository is built with (<see cref="Build"/>'s context), as the

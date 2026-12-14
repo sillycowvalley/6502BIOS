@@ -255,7 +255,7 @@ public class ReceiveTests
         double Seconds(long cycles) => cycles / 14_000_000.0;
         output.WriteLine($"Install /bin: {programs.Count} programs, {programs.Sum(p => p.Result.Image.Length):N0} bytes, {binSent:N0} bytes sent, {binCycles:N0} cycles ({Seconds(binCycles):F2} s at 14 MHz)");
         output.WriteLine($"Install /usr: {files.Count} files, {files.Sum(f => f.Data.Length):N0} bytes, {usrSent:N0} bytes sent, {usrCycles:N0} cycles ({Seconds(usrCycles):F2} s at 14 MHz)");
-        // Docs/IDE.md quotes these: about 10.5 s and 19.0 s (hex took 13.9 s and 58.8 s, with fewer files)
+        // Docs/IDE.md quotes these: about 10.5 s and 19.2 s (hex took 13.9 s and 58.8 s, with fewer files)
         Assert.True(Seconds(binCycles) < 11.5, $"Install /bin took {Seconds(binCycles):F2} s");
         Assert.True(Seconds(usrCycles) < 21, $"Install /usr took {Seconds(usrCycles):F2} s");
     }
