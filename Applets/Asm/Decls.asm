@@ -44,10 +44,8 @@ unit Decls
             if (NZ)
             {
                 LDA #(msgUnit % 256)
-                STA ZP.STRL
-                LDA #(msgUnit / 256)
-                STA ZP.STRH
-                Asm.Fail();
+                LDY #(msgUnit / 256)
+                Asm.FailAY();
             }
             STZ AZ.t0
         }
@@ -67,9 +65,6 @@ unit Decls
         STA [AZ.decl], Y
         STA AZ.unitH
         PLA
-        LDY # Names.dExtra
-        STA [AZ.decl], Y
-        CMP #0
         if (NZ)
         {
             LDA AZ.declL
@@ -89,19 +84,7 @@ unit Decls
             CMP # Store.Tk.RBrace
             if (Z) { break; }
             CMP # Store.Tk.File
-            if (Z)
-            {
-                LDA AZ.unitL
-                PHA
-                LDA AZ.unitH
-                PHA
-                parseFile();
-                PLA
-                STA AZ.unitH
-                PLA
-                STA AZ.unitL
-                continue;
-            }
+            if (Z) { usedFile(); continue; }
             member();
         }
         Store.Advance();                      // '}'
@@ -111,15 +94,7 @@ unit Decls
             Store.Kind();
             CMP # Store.Tk.File
             if (NZ) { break; }
-            LDA AZ.unitL
-            PHA
-            LDA AZ.unitH
-            PHA
-            parseFile();
-            PLA
-            STA AZ.unitH
-            PLA
-            STA AZ.unitL
+            usedFile();
         }
         Store.Kind();
         if (Z)
@@ -128,6 +103,20 @@ unit Decls
             Store.addTok();                   // past Eof
             Store.Skip();
         }
+    }
+
+    // At a File token: a unit the current one uses (the current unit is kept).
+    usedFile()
+    {
+        LDA AZ.unitL
+        PHA
+        LDA AZ.unitH
+        PHA
+        parseFile();
+        PLA
+        STA AZ.unitH
+        PLA
+        STA AZ.unitL
     }
 
     // The current token must be a one-part name: Out: AZ.name.
@@ -202,10 +191,8 @@ unit Decls
     badMember()
     {
         LDA #(msgDecl % 256)
-        STA ZP.STRL
-        LDA #(msgDecl / 256)
-        STA ZP.STRH
-        Asm.Fail();
+        LDY #(msgDecl / 256)
+        Asm.FailAY();
     }
 
     // after 'const': type ['[' ']'] name = ...;
@@ -248,10 +235,8 @@ unit Decls
             if (Z)
             {
                 LDA #(msgTable % 256)
-                STA ZP.STRL
-                LDA #(msgTable / 256)
-                STA ZP.STRH
-                Asm.Fail();
+                LDY #(msgTable / 256)
+                Asm.FailAY();
             }
             LDA # Store.Tk.Assign
             Store.Expect();
@@ -278,16 +263,7 @@ unit Decls
                 CMP # Store.Tk.RBrace
                 if (Z) { break; }
                 CMP # Store.Tk.Str
-                if (Z)
-                {
-                    LDY #1
-                    LDA [AZ.tok], Y
-                    CLC
-                    ADC AZ.val0
-                    STA AZ.val0
-                    if (C) { INC AZ.val1 }
-                    Store.Advance();
-                }
+                if (Z) { addString(); }
                 else
                 {
                     LDA AZ.val0
@@ -344,13 +320,7 @@ unit Decls
                 Store.Kind();
                 CMP # Store.Tk.Str
                 if (NZ) { Asm.Syntax(); }
-                LDY #1
-                LDA [AZ.tok], Y
-                CLC
-                ADC AZ.val0
-                STA AZ.val0
-                if (C) { INC AZ.val1 }
-                Store.Advance();
+                addString();
                 LDA # Store.Tk.Plus
                 Store.Accept();
                 if (NC) { break; }
@@ -377,6 +347,18 @@ unit Decls
         STA AZ.declL
         LDA # Store.Tk.Semi
         Store.Expect();
+    }
+
+    // At a Str token: AZ.val0/1 += its characters, and past it.
+    addString()
+    {
+        LDY #1
+        LDA [AZ.tok], Y
+        CLC
+        ADC AZ.val0
+        STA AZ.val0
+        if (C) { INC AZ.val1 }
+        Store.Advance();
     }
 
     // the declaration's token = the current token
@@ -422,12 +404,6 @@ unit Decls
             expectName();
             LDA # Names.Kind.Member
             Names.NewDecl();
-            LDY # Names.dOwn
-            LDA AZ.nameL
-            STA [AZ.decl], Y
-            INY
-            LDA AZ.nameH
-            STA [AZ.decl], Y
             LDY # Names.dName
             LDA AZ.sL
             STA [AZ.decl], Y
@@ -484,12 +460,6 @@ unit Decls
         expectName();
         LDA # Names.Kind.Method
         Names.NewDecl();
-        LDY # Names.dExtra                    // its line
-        LDA AZ.lineL
-        STA [AZ.decl], Y
-        INY
-        LDA AZ.lineH
-        STA [AZ.decl], Y
         Store.Advance();
         LDA # Store.Tk.LParen
         Store.Expect();

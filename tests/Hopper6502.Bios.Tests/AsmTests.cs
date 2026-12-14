@@ -108,6 +108,31 @@ public class AsmTests
     }
 
     [Fact]
+    public void ConstantArithmetic()
+    {
+        // the operators on signed 32-bit values (each result's four bytes), as the IDE works them out
+        var pairs = new (long a, long b)[]
+        {
+            (7, 3), (-7, 3), (7, -3), (-7, -3), (0, 5), (5, 1), (-1, 1), (255, 255), (256, 255),
+            (123456789, 1000), (-123456789, 1000), (65535, 32767), (0x12345678, 0x9ABC),
+            (-2147483647, 65536), (2147483647, -2), (1000000, -77), (40000, 40000), (-1, -1),
+        };
+        var sb = new StringBuilder(Head + "const byte[] t = {\n");
+        foreach (var (a, b) in pairs)
+            foreach (string op in new[] { "*", "/", "%", "&&", "||", "<", ">=", "==", "&", "|", "^" })
+                for (int shift = 0; shift < 32; shift += 8)
+                    sb.Append($"(({a}) {op} ({b}) >> {shift}) & 0xFF,\n");
+        foreach (var (a, _) in pairs)
+            sb.Append($"(~({a}) >> 8) & 0xFF, !({a}), -({a}) & 0xFF,\n");
+        sb.Append("0 };\nHopper()\n{\nLDA t\n}\n}\n");
+        string program = sb.ToString();
+        var m = Board(("arith.asm", program));
+        var (text, output) = Assemble(m, "/h/t/arith.asm");
+        Assert.True(output != null, text);
+        Assert.Equal(Hex(PlainOf(program)), Hex(output!));
+    }
+
+    [Fact]
     public void LongBranchesGrow()
     {
         string filler = string.Concat(Enumerable.Repeat("STA 0x1234\n", 50));   // 150 bytes
@@ -222,6 +247,23 @@ public class AsmTests
         Assert.Matches(@"\d+ ms", run);
     }
 
+    [Theory]
+    [InlineData("Hopper()\n{\nLDA #1\n}\n}\n", "")]
+    [InlineData("Hopper()\n{\nLDA # Nope.Thing\n}\n}\n", "/h/t/err.asm:6: unknown name: Nope.Thing\n")]
+    [InlineData("Hopper()\n{\nLDA #1 )\n}\n}\n", "/h/t/err.asm:6: syntax error\n")]
+    [InlineData("Hopper()\n{\nbreak;\n}\n}\n", "/h/t/err.asm:7: break or continue outside a loop\n")]
+    [InlineData("Hopper()\n{\nSTA #1\n}\n}\n", "/h/t/err.asm:7: no such addressing mode\n")]
+    [InlineData("const byte k = 1;\nHopper()\n{\nk();\n}\n}\n", "/h/t/err.asm:7: not a method: k\n")]
+    [InlineData("#if FOO &&\n#endif\nHopper()\n{\n}\n}\n", "/h/t/err.asm:5: bad #if\n")]
+    public void ReportsErrors(string rest, string expected)
+    {
+        var m = Board(("err.asm", Head + rest));
+        var (text, output) = Assemble(m, "/h/t/err.asm");
+        if (expected.Length == 0) { Assert.NotNull(output); return; }
+        Assert.Null(output);
+        Assert.Equal(expected, text);
+    }
+
     /// <summary>
     /// The arena asm leaves free after building a C sample (cc, then asm on its .asm with the C
     /// runtime and the System units): the bytes between the token store's end and the names and
@@ -229,9 +271,9 @@ public class AsmTests
     /// Docs/Asm.md, "Memory", has the figures; it fails if one shrinks by more than 10%.
     /// </summary>
     [Theory]
-    [InlineData("hello.c", 34_062)]
-    [InlineData("sieve.c", 31_485)]
-    [InlineData("snake.c", 10_053)]
+    [InlineData("hello.c", 35_838)]
+    [InlineData("sieve.c", 33_146)]
+    [InlineData("snake.c", 12_325)]
     public void ArenaLeft(string sample, int recorded)
     {
         string name = Path.GetFileNameWithoutExtension(sample);
