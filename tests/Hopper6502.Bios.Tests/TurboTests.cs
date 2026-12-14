@@ -101,8 +101,12 @@ public class TurboTests
         Show(m);
         AssertMenu(t, "hello.c", "hello.c");
         Assert.Equal("Text: 46 bytes", t.RowText(9));
-        Assert.True(t.RowCells(5)[0].Bold && t.RowCells(5)[0].Foreground == 3, "the hot key is bold yellow");
-        Assert.False(t.RowCells(5)[1].Bold, "the rest of the word is not");
+        foreach (int row in new[] { 0, 2, 3, 5, 7 })     // A, W, M; Edit and Dir
+        {
+            Assert.True(t.RowCells(row)[0].Bold && t.RowCells(row)[0].Foreground == 3, $"row {row}: the hot key is bold yellow");
+            Assert.False(t.RowCells(row)[1].Bold, $"row {row}: the rest of the word is not");
+        }
+        Assert.True(t.RowCells(2)[11].Bold, "the work file's name is highlighted");
 
         Keys(m, "Q", "$ ");
         t = Screen(m);
@@ -149,6 +153,23 @@ public class TurboTests
         Keys(m, "M", "Main file: ");
         Keys(m, "x\x1B", "Free: ");                // Escape changes nothing
         AssertMenu(Screen(m), "bad.c", "");
+    }
+
+    [Fact]
+    public void ActiveDirectory()
+    {
+        var m = Started();
+        Keys(m, "A", "Active directory: ");
+        Keys(m, "/nosuch\r", "No such directory.");
+        Assert.Equal("Active directory: /c", Screen(m).RowText(0));    // unchanged
+        Keys(m, "A", "Active directory: ");
+        Keys(m, "\r", "Free: ");                         // an empty answer changes nothing
+        Assert.Equal("Active directory: /c", Screen(m).RowText(0));
+        Keys(m, "A", "Active directory: ");
+        Keys(m, "..\r", "Free: ");                       // relative to the present one
+        Assert.Equal("Active directory: /", Screen(m).RowText(0));
+        Keys(m, "Q", "$ ");
+        Assert.Equal("/ $", Screen(m).RowText(13));      // the shell is there too
     }
 
     [Fact]
