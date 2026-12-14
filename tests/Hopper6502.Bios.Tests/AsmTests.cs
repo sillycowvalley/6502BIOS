@@ -165,7 +165,7 @@ public class AsmTests
         m.Boot();
         m.Command("cd /usr/src/asm");
         var (text, _) = Assemble(m, "sieve.asm", "sieve");
-        Assert.Contains("436 bytes", text);
+        Assert.Contains("457 bytes", text);
         Assert.Equal(Hex(Builds.Plain("Benchmarks/Sieve.asm").Image), Hex(m.Disk.Read("sieve")));
         Assert.Contains("1899 primes", m.Command("/sieve", 20_000_000_000));
     }

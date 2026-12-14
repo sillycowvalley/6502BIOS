@@ -233,7 +233,13 @@ MULW         0xB0                   // Pop 2 words, push product (unsigned)
 DIVW         0xB2                   // Pop 2 words, push quotient (unsigned)
 MODW         0xB4                   // Pop 2 words, push remainder (unsigned)
 NOTW         0xB6                   // Pop word, push bitwise NOT
+MULI         0xB8                   // Pop 2 words, push product (signed: the low 16 bits, as MULW)
+DIVI         0xBA                   // Pop 2 words, push quotient (signed, truncated toward zero)
+MODI         0xBC                   // Pop 2 words, push remainder (signed, the sign of the dividend)
 ```
+NEXT op TOP, where TOP is the word pushed last. The VM does these itself, with no BIOS call:
+multiplying stops when the smaller operand's bits run out, and a divisor below 256 divides a byte at
+a time, so small numbers are quick. Dividing by 0 gives the quotient 0xFFFF.
 
 ### Extended Stack Operations (0xC0-0xC8)
 ```
@@ -263,84 +269,84 @@ All branch instructions use positive byte offsets (0-255):
 
 ## BIOS System Call IDs
 
-These are the numeric values for BIOS system calls (from BIOSInterface.asm enum SysCall):
+These are the numeric values for BIOS system calls, from `Interface/BIOSInterface.asm` (enum SysCall): `SYSCALL` takes the BIOS's own number, which is always even. Not in the v2 BIOS (they answer InvalidSystemCall): `FileDir` (`ls` lists folders) and the Float calls. The v2 BIOS has no Long maths calls but LongPrint: `vm` runs LongAdd, LongSub and the comparisons itself (with `Applets/System/Long.asm`), so `SYSCALL` takes them as before; LongMul, LongDiv and LongMod answer InvalidSystemCall (use `MULW`/`DIVW`/`MODW` or `MULI`/`DIVI`/`MODI`).
 
 ```
 ; Memory Management
 MemAllocate          0x00  ; In: ZP.ACC=size(16b) | Out: ZP.IDX=addr, C=success
-MemFree              0x01  ; In: ZP.IDX=address | Out: C=success
-MemAvailable         0x02  ; In: None | Out: ZP.ACC=free bytes
-MemMaximum           0x03  ; In: None | Out: ZP.ACC=largest block
+MemFree              0x02  ; In: ZP.IDX=address | Out: C=success
+MemAvailable         0x04  ; In: None | Out: ZP.ACC=free bytes
+MemMaximum           0x06  ; In: None | Out: ZP.ACC=largest block
 
 ; File Operations (requires a disk)
-FileExists           0x04  ; In: ZP.STR=filename, A=type | Out: C=exists
-FileDelete           0x05  ; In: ZP.STR=filename | Out: C=success
-FileDir              0x06  ; In: None | Out: C=success (prints to serial)
-FileStartSave        0x07  ; In: ZP.STR=filename | Out: C=success
-FileAppendStream     0x08  ; In: SectorSource=data, TransferLength=bytes | Out: C=success
-FileEndSave          0x09  ; In: A=type(0x80=exec,0x00=data) | Out: C=success
-FileStartLoad        0x0A  ; In: ZP.STR=filename, A=type | Out: C=success
-FileNextStream       0x0B  ; In: None | Out: C=data available, TransferLength=bytes
-FileFormat           0x0C  ; In: None | Out: C=success
+FileExists           0x08  ; In: ZP.STR=filename, A=type | Out: C=exists
+FileDelete           0x0A  ; In: ZP.STR=filename | Out: C=success
+FileDir              0x0C  ; not in the v2 BIOS
+FileStartSave        0x0E  ; In: ZP.STR=filename | Out: C=success
+FileAppendStream     0x10  ; In: SectorSource=data, TransferLength=bytes | Out: C=success
+FileEndSave          0x12  ; In: A=type(0x80=exec,0x00=data) | Out: C=success
+FileStartLoad        0x14  ; In: ZP.STR=filename, A=type | Out: C=success
+FileNextStream       0x16  ; In: None | Out: C=data available, TransferLength=bytes
+FileFormat           0x18  ; In: None | Out: C=success
 
 ; Serial I/O
-SerialWriteChar      0x0D  ; In: A=character | Out: None
-SerialWaitForChar    0x0E  ; In: None | Out: A=character
-SerialIsAvailable    0x0F  ; In: None | Out: C=available
-IsBreak              0x10  ; In: None | Out: C=break detected
+SerialWriteChar      0x1A  ; In: A=character | Out: None
+SerialWaitForChar    0x1C  ; In: None | Out: A=character
+SerialIsAvailable    0x1E  ; In: None | Out: C=available
+IsBreak              0x20  ; In: None | Out: C=break detected
 
 ; Print/Console
-PrintString          0x11  ; In: ZP.STR=string pointer | Out: None
-PrintChar            0x12  ; In: A=character | Out: None
-PrintHex             0x13  ; In: A=byte | Out: None (prints 2 hex digits)
-PrintNewLine         0x14  ; In: None | Out: None
-PrintSpace           0x15  ; In: None | Out: None
-PrintSpaces          0x16  ; In: Y=count | Out: None
+PrintString          0x22  ; In: ZP.STR=string pointer | Out: None
+PrintChar            0x24  ; In: A=character | Out: None
+PrintHex             0x26  ; In: A=byte | Out: None (prints 2 hex digits)
+PrintNewLine         0x28  ; In: None | Out: None
+PrintSpace           0x2A  ; In: None | Out: None
+PrintSpaces          0x2C  ; In: Y=count | Out: None
 
 ; Timer Services
-TimeDelay            0x17  ; In: ZP.TOP=ms(32b) | Out: None
-TimeMillis           0x18  ; In: None | Out: ZP.TOP=ms since boot(32b)
-TimeSeconds          0x19  ; In: None | Out: ZP.TOP=seconds(32b)
+TimeDelay            0x2E  ; In: ZP.TOP=ms(32b) | Out: None
+TimeMillis           0x30  ; In: None | Out: ZP.TOP=ms since boot(32b)
+TimeSeconds          0x32  ; In: None | Out: ZP.TOP=seconds(32b)
 
-; Long Math (32-bit)
-LongAdd              0x1A  ; In: ZP.NEXT, ZP.TOP | Out: ZP.NEXT=NEXT+TOP
-LongSub              0x1B  ; In: ZP.NEXT, ZP.TOP | Out: ZP.NEXT=NEXT-TOP
-LongMul              0x1C  ; In: ZP.NEXT, ZP.TOP | Out: ZP.NEXT=NEXT*TOP
-LongDiv              0x1D  ; In: ZP.NEXT, ZP.TOP | Out: ZP.NEXT=NEXT/TOP
-LongMod              0x1E  ; In: ZP.NEXT, ZP.TOP | Out: ZP.NEXT=NEXT%TOP
-LongPrint            0x1F  ; In: ZP.TOP=value | Out: None (prints decimal)
-LongLT               0x20  ; In: ZP.NEXT, ZP.TOP | Out: C=(NEXT<TOP)
-LongGT               0x21  ; In: ZP.NEXT, ZP.TOP | Out: C=(NEXT>TOP)
-LongEQ               0x22  ; In: ZP.NEXT, ZP.TOP | Out: C=(NEXT==TOP)
-LongNE               0x23  ; In: ZP.NEXT, ZP.TOP | Out: C=(NEXT!=TOP)
-LongLE               0x24  ; In: ZP.NEXT, ZP.TOP | Out: C=(NEXT<=TOP)
-LongGE               0x25  ; In: ZP.NEXT, ZP.TOP | Out: C=(NEXT>=TOP)
+; Long Math (32-bit): run by vm itself, but LongPrint (the BIOS) and Mul, Div, Mod (none)
+LongAdd              0x34  ; In: ZP.NEXT, ZP.TOP | Out: ZP.NEXT=NEXT+TOP
+LongSub              0x36  ; In: ZP.NEXT, ZP.TOP | Out: ZP.NEXT=NEXT-TOP
+(LongMul)            0x38  ; InvalidSystemCall
+(LongDiv)            0x3A  ; InvalidSystemCall
+(LongMod)            0x3C  ; InvalidSystemCall
+LongPrint            0x3E  ; In: ZP.TOP=value | Out: None (prints decimal)
+LongLT               0x40  ; In: ZP.NEXT, ZP.TOP | Out: C=(NEXT<TOP)
+LongGT               0x42  ; In: ZP.NEXT, ZP.TOP | Out: C=(NEXT>TOP)
+LongEQ               0x44  ; In: ZP.NEXT, ZP.TOP | Out: C=(NEXT==TOP)
+LongNE               0x46  ; In: ZP.NEXT, ZP.TOP | Out: C=(NEXT!=TOP)
+LongLE               0x48  ; In: ZP.NEXT, ZP.TOP | Out: C=(NEXT<=TOP)
+LongGE               0x4A  ; In: ZP.NEXT, ZP.TOP | Out: C=(NEXT>=TOP)
 
 ; GPIO (uses VIA 65C22 ports A and B)
-PinMode              0x26  ; In: A=pin(0-15), Y=mode(0=IN,1=OUT) | Out: None
-PinRead              0x27  ; In: A=pin(0-15) | Out: A=value(0/1), Z=LOW
-PinWrite             0x28  ; In: A=pin(0-15), Y=value(0/1) | Out: None
+PinMode              0x4C  ; In: A=pin(0-15), Y=mode(0=IN,1=OUT) | Out: None
+PinRead              0x4E  ; In: A=pin(0-15) | Out: A=value(0/1), Z=LOW
+PinWrite             0x50  ; In: A=pin(0-15), Y=value(0/1) | Out: None
 
-; Float Math (IEEE 754 single precision)
-FloatAdd             0x29  ; In: ZP.NEXT, ZP.TOP(IEEE754) | Out: ZP.NEXT=NEXT+TOP
-FloatSub             0x2A  ; In: ZP.NEXT, ZP.TOP(IEEE754) | Out: ZP.NEXT=NEXT-TOP
-FloatMul             0x2B  ; In: ZP.NEXT, ZP.TOP(IEEE754) | Out: ZP.NEXT=NEXT*TOP
-FloatDiv             0x2C  ; In: ZP.NEXT, ZP.TOP(IEEE754) | Out: ZP.NEXT=NEXT/TOP
-FloatToLong          0x2D  ; In: ZP.NEXT(IEEE float) | Out: ZP.NEXT=(long)NEXT
-FloatLT              0x2E  ; In: ZP.NEXT, ZP.TOP(IEEE floats) | Out: C=(NEXT<TOP)
-FloatEQ              0x2F  ; In: ZP.NEXT, ZP.TOP(IEEE floats) | Out: C=(NEXT==TOP)
+; Float Math (IEEE 754 single precision): not in the v2 BIOS
+FloatAdd             0x52  ; In: ZP.NEXT, ZP.TOP(IEEE754) | Out: ZP.NEXT=NEXT+TOP
+FloatSub             0x54  ; In: ZP.NEXT, ZP.TOP(IEEE754) | Out: ZP.NEXT=NEXT-TOP
+FloatMul             0x56  ; In: ZP.NEXT, ZP.TOP(IEEE754) | Out: ZP.NEXT=NEXT*TOP
+FloatDiv             0x58  ; In: ZP.NEXT, ZP.TOP(IEEE754) | Out: ZP.NEXT=NEXT/TOP
+FloatToLong          0x5A  ; In: ZP.NEXT(IEEE float) | Out: ZP.NEXT=(long)NEXT
+FloatLT              0x5C  ; In: ZP.NEXT, ZP.TOP(IEEE floats) | Out: C=(NEXT<TOP)
+FloatEQ              0x5E  ; In: ZP.NEXT, ZP.TOP(IEEE floats) | Out: C=(NEXT==TOP)
 
 ; File I/O (Optional - extended file operations)
-FOpen                0x30  ; In: STR=filename, NEXT=mode("w"/"r") | Out: TOP=FILE*/NULL
-FClose               0x31  ; In: NEXT=FILE* | Out: TOP=0/-1
-FGetC                0x32  ; In: NEXT=FILE* | Out: TOP=char(0-255)/-1
-FRead                0x33  ; In: IDX=buf, IDY=size, ACC=count, NEXT=FILE* | Out: TOP=bytes/-1
-FPutC                0x34  ; In: ACC=char, NEXT=FILE* | Out: TOP=char/-1
-FWrite               0x35  ; In: IDX=buf, IDY=size, ACC=count, NEXT=FILE* | Out: TOP=bytes/-1
+FOpen                0x60  ; In: STR=filename, NEXT=mode("w"/"r") | Out: TOP=FILE*/NULL
+FClose               0x62  ; In: NEXT=FILE* | Out: TOP=0/-1
+FGetC                0x64  ; In: NEXT=FILE* | Out: TOP=char(0-255)/-1
+FRead                0x66  ; In: IDX=buf, IDY=size, ACC=count, NEXT=FILE* | Out: TOP=bytes/-1
+FPutC                0x68  ; In: ACC=char, NEXT=FILE* | Out: TOP=char/-1
+FWrite               0x6A  ; In: IDX=buf, IDY=size, ACC=count, NEXT=FILE* | Out: TOP=bytes/-1
 
 ; Command Line Arguments
-ArgCount             0x36  ; Out: A = number of arguments (including command name)
-ArgGet               0x37  ; In: A = argument index | Out: ZP.STR argument pointer
+ArgCount             0x6C  ; Out: A = number of arguments (including command name)
+ArgGet               0x6E  ; In: A = argument index | Out: ZP.STR argument pointer
 
 ; Common Zero Page Locations (from ZeroPage.asm)
 ZP.ACC               0x10
@@ -486,7 +492,7 @@ READW                ; Read the word (LSB, MSB on stack)
 ; Simple Hello World program
 .CONST
     ZP.STR       0x1E
-    PrintString  0x11
+    PrintString  0x22
     
 .DATA
 str_hello "Hello, World!", 0
@@ -504,9 +510,9 @@ str_hello "Hello, World!", 0
 ; Count from 0 to 9 using local variables
 .CONST
     ZP.STR       0x1E
-    PrintString  0x11
-    PrintChar    0x12
-    PrintNewLine 0x14
+    PrintString  0x22
+    PrintChar    0x24
+    PrintNewLine 0x28
     
 .DATA
 str_counting "Counting: ", 0
@@ -556,8 +562,8 @@ loop:
 ; Demonstrate function calls with parameters
 ; NOTE: .FUNC must be defined BEFORE .MAIN since it's called by .MAIN
 .CONST
-    PrintChar    0x12
-    PrintNewLine 0x14
+    PrintChar    0x24
+    PrintNewLine 0x28
 
 .FUNC PrintDigit
     ENTER 0              ; No local variables needed
@@ -594,7 +600,7 @@ loop:
     ZP.ACC       0x10
     ZP.IDX       0x1A
     MemAllocate  0x00
-    MemFree      0x01
+    MemFree      0x02
     
     ; Global variable offsets
     GP.BufferPtr 0x00    ; Pointer to allocated buffer (2 bytes)
@@ -664,7 +670,7 @@ alloc_failed:
 ; Demonstrate byte and word array access
 .CONST
     ZP.TOP       0x12
-    PrintHex     0x13
+    PrintHex     0x26
 
 .DATA
 byte byte_array 10, 20, 30, 40, 50

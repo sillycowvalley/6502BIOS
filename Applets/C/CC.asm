@@ -1,58 +1,45 @@
 program CC
 {
-    
-    #define UNIVERSAL
-    
-#ifdef UNIVERSAL        
-    #define CPU_65C02
-#else
+    // cc: compiles a C program (Docs/CProject.md) to Hopper Assembly: "cc sieve" reads sieve.c,
+    // writes sieve.asm and chains to "asm sieve.asm", which makes the program (Docs/CC.md).
+    // Lexer, Parser and AST build the tree; AsmGen writes the assembly through AsmOut.
+
     #define CPU_65C02S
-#endif    
-    
-    //#define DEBUG
-    #define PEEPHOLE
-    
+
     uses "../System/Definitions"
     uses "../System/Args"
     uses "../System/Shared"
     uses "../System/Print"
     uses "../System/Long"
     uses "../System/File"
-    
+    uses "../System/Memory"
+
     uses "Errors"
     uses "Tokens"
     uses "Lexer"
     uses "AST"
     uses "Parser"
-    
-    uses "VCode"
-    uses "Gen6502"
-    uses "Library"
-    uses "CodeGen"
-    
-    
-    
+
+    uses "AsmOut"
+    uses "AsmGen"
+
     const string messageCompiling = "Compiling ";
-    
-//#if defined(DEBUG)    
-    const string msgStart = "Memory: ";
-    const string msgCompiled = "Memory after compile: ";
-    const string msgCleaned = "Memory after cleanup: ";
-//#endif    
-    
-    const byte ccSlots = 0x60;
+    const string messageWrote     = "Wrote ";
+    const string messageFailed    = "No output: ";
+
+    const byte ccSlots     = 0x60;
     const byte sourceName  = ccSlots+0;
     const byte sourceNameL = ccSlots+0;
     const byte sourceNameH = ccSlots+1;
-    const uint outputName  = ccSlots+2;
+    const byte outputName  = ccSlots+2;
     const byte outputNameL = ccSlots+2;
     const byte outputNameH = ccSlots+3;
-    
-    // The program's name: the source's path without its ".c" ("hello.c" -> "hello",
-    // "src/fibo.c" -> "src/fibo"). Out: C set, STR = it; C clear on an error (shown).
+
+    // The output's name: the source's path with ".asm" for its ".c" ("sieve.c" -> "sieve.asm").
+    // Out: C set and STR = it; C clear on an error (shown).
     makeOutputName()
     {
-        LDA #64
+        LDA #68
         STA ZP.ACCL
         STZ ZP.ACCH
         Memory.Allocate();
@@ -61,13 +48,11 @@ program CC
             Errors.OutOfMemory();
             return;
         }
-        
         LDA ZP.IDXL
         STA outputNameL
         LDA ZP.IDXH
         STA outputNameH
-        
-        // copy the source's path
+
         LDY #0
         loop
         {
@@ -96,28 +81,40 @@ program CC
                 DEY
                 LDA [ZP.IDX], Y
                 CMP #'.'
-                if (Z)
-                {
-                    LDA #0
-                    STA [ZP.IDX], Y
-                }
+                if (NZ) { INY INY }
+            }
+            else
+            {
+                INY
             }
         }
-        
+        LDA #'.'
+        STA [ZP.IDX], Y
+        INY
+        LDA #'a'
+        STA [ZP.IDX], Y
+        INY
+        LDA #'s'
+        STA [ZP.IDX], Y
+        INY
+        LDA #'m'
+        STA [ZP.IDX], Y
+        INY
+        LDA #0
+        STA [ZP.IDX], Y
+
         LDA outputNameL
-        STA STRL
+        STA ZP.STRL
         LDA outputNameH
-        STA STRH
-        
+        STA ZP.STRH
         SEC
     }
-    
 
     getFilename() // appends ".c" when the last part of the path has no '.'
     {
         LDA #1
         Args.GetArg();  // ZP.STR points to filename
-        
+
         LDX #0          // not 0 once a '.' is seen in the last part
         LDY #0
         loop
@@ -132,37 +129,126 @@ program CC
         }
         CPX #0
         if (NZ) { return; }  // it has an extension
-        
-        // Y points to the null terminator: append ".c"
+
         LDA #'.'
         STA [ZP.STR], Y
         INY
         LDA #'c'
         STA [ZP.STR], Y
         INY
-        LDA #0               // New null terminator
+        LDA #0
         STA [ZP.STR], Y
     }
-    
-    // Print the message at STR and the free memory
-    printMemory()
+
+    printOutputName()
     {
+        LDA outputNameL
+        STA ZP.STRL
+        LDA outputNameH
+        STA ZP.STRH
         Print.String();
-        Memory.Available();  // Returns in ZP.ACC
-        Shared.MoveAccToTop();
-        Long.Print();
         Print.NewLine();
     }
-    
+
+    // Asks the shell to run "asm <output>" when cc exits, so one command makes the program.
+    // The line is built over the start of the output name's block (its 68 bytes hold
+    // "asm " and a name of up to 63 characters; the BIOS copies the line).
+    chainAsm()
+    {
+        // move the name 4 bytes up, then put "asm " in front
+        LDY #0
+        loop
+        {
+            LDA [outputName], Y
+            if (Z) { break; }
+            INY
+        }
+        loop
+        {
+            LDA [outputName], Y
+            INY
+            INY
+            INY
+            INY
+            STA [outputName], Y
+            DEY
+            DEY
+            DEY
+            DEY
+            CPY #0
+            if (Z) { break; }
+            DEY
+        }
+        LDY #0
+        LDA #'a'
+        STA [outputName], Y
+        INY
+        LDA #'s'
+        STA [outputName], Y
+        INY
+        LDA #'m'
+        STA [outputName], Y
+        INY
+        LDA #' '
+        STA [outputName], Y
+        LDA outputNameL
+        STA ZP.STRL
+        LDA outputNameH
+        STA ZP.STRH
+        Args.Chain();
+    }
+
+    // Parses the source and writes the output
+    compile()
+    {
+        Parser.Parse();
+        if (NC) { return; }
+        makeOutputName(); // -> STR
+        if (NC) { return; }
+        AsmOut.Open();
+        if (NC)
+        {
+            LDA #Error.FileSaveError
+            Errors.Show();
+            return;
+        }
+        AsmGen.Generate();
+        PHP
+        AsmOut.Close();
+        if (NC)
+        {
+            PLP
+            CLC
+            PHP
+        }
+        PLP
+        if (C)
+        {
+            LDA #(messageWrote % 256)
+            STA ZP.STRL
+            LDA #(messageWrote / 256)
+            STA ZP.STRH
+            Print.String();
+            printOutputName();
+            chainAsm();
+            return;
+        }
+        // unfinished: delete it
+        LDA outputNameL
+        STA ZP.STRL
+        LDA outputNameH
+        STA ZP.STRH
+        File.Delete();
+        LDA #(messageFailed % 256)
+        STA ZP.STRL
+        LDA #(messageFailed / 256)
+        STA ZP.STRH
+        Print.String();
+        printOutputName();
+    }
+
     Hopper()
     {
-//#if defined(DEBUG) 
-        LDA #(msgStart % 256)
-        STA ZP.STRL
-        LDA #(msgStart / 256)
-        STA ZP.STRH
-        printMemory();
-//#endif        
         Args.HasFilename();
         if (NC)
         {
@@ -175,39 +261,37 @@ program CC
         STA sourceNameL
         LDA ZP.STRH
         STA sourceNameH
-        
+
         LDA # FileType.Any
         File.StartLoad();
         if (NC)
         {
             LDA # Error.SourceLoadingError
             Errors.Show();
-            return;     
+            return;
         }
-        
+
         LDA # (messageCompiling % 256)
         STA ZP.STRL
         LDA # (messageCompiling / 256)
         STA ZP.STRH
         Print.String();
-        
         LDA sourceNameL
         STA ZP.STRL
         LDA sourceNameH
         STA ZP.STRH
         Print.String();
         Print.NewLine();
-        
+
         STZ outputNameL
         STZ outputNameH
-        
+
         AST.Initialize();
         if (NC)
         {
             Errors.OutOfMemory();
             return;
         }
-
         Lexer.Initialize();
         if (NC)
         {
@@ -215,57 +299,9 @@ program CC
             Errors.OutOfMemory();
             return;
         }
-        CodeGen.Initialize();
-        if (NC)
-        {
-            AST.Dispose();
-            Lexer.Dispose();
-            Errors.OutOfMemory();
-            return;
-        }
-        
-        // Parse the program
-        Parser.Parse();
 
-#if defined(DEBUG)                
-if (NC)
-{
-    LDA #'a' Print.Char();
-    CLC
-}        
-        
+        compile();
 
-        PHP
-        LDA AST.astRootL
-        ORA AST.astRootH
-        if (NZ)  // Have an AST?
-        {
-            AST.PrintTree(); 
-        }
-        PLP
-#endif        
-        if (C)
-        {
-            CodeGen.Compile();
-            if (C)
-            {
-                // the program's name: the source's without ".c"
-                makeOutputName(); // -> STR
-                if (C)
-                {
-                    Gen6502.Save();
-                }
-            }
-        
-//#if defined(DEBUG) 
-            LDA #(msgCompiled % 256)
-            STA ZP.STRL
-            LDA #(msgCompiled / 256)
-            STA ZP.STRH
-            printMemory();
-//#endif      
-        }  
-        
         LDA outputNameL
         ORA outputNameH
         if (NZ)
@@ -276,17 +312,7 @@ if (NC)
             STA ZP.IDXH
             Memory.Free();
         }
-        
-        CodeGen.Dispose();
         Lexer.Dispose();
         AST.Dispose();
-        
-//#if defined(DEBUG) 
-        LDA #(msgCleaned % 256)
-        STA ZP.STRL
-        LDA #(msgCleaned / 256)
-        STA ZP.STRH
-        printMemory();
-//#endif        
     }
 }

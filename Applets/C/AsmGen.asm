@@ -1,18 +1,18 @@
 unit AsmGen
 {
-    // cca's code generator: walks the AST that cc's parser built and writes the program as
-    // Hopper Assembly (AsmOut), for asm to assemble. Docs/CAsm.md describes what it writes.
+    // cc's code generator: walks the AST that the parser built and writes the program as
+    // Hopper Assembly (AsmOut), for asm to assemble. Docs/CC.md describes what it writes.
     //
     // Every generate method takes the node in IDX and may munt A, X, Y, IDX, IDY and STR.
     // An error is shown once (the first) and sets genFailed; generation goes on to the end
-    // so that the methods need not check, and CCA deletes the unfinished file.
+    // so that the methods need not check, and CC deletes the unfinished file.
 
     uses "AST"
     uses "Errors"
     uses "AsmOut"
     uses "Utilities"
 
-    friend CCA;
+    friend CC;
 
     const byte genSlots    = 0x90;
     const byte frameLocals = genSlots+0;    // L: the current function's locals' bytes
@@ -86,7 +86,7 @@ unit AsmGen
     const uint planPlaces  = 640;           // their zero page places
     const byte zpEnd       = 0xE0;          // 0xE0-0xFF: the board's I/O
 
-    // a Function node's bytes (cc's CodeGen uses 9-10 differently)
+    // a Function node's bytes
     const byte fnIndex     = 8;             // its number
     const byte fnBase      = 9;             // its zero page base, 0 if it uses the frame
     const byte fnSize      = 10;            // its locals' and parameters' bytes
@@ -101,6 +101,7 @@ unit AsmGen
         Int  = 2,     // 16 bits, signed
         Ptr  = 3,     // 16 bits, unsigned (char*, FILE*)
         Long = 4,     // 32 bits, signed
+        Float = 5,    // 32 bits, IEEE single (System/Float.asm)
     }
 
     enum Src
@@ -112,6 +113,7 @@ unit AsmGen
         Global = 4,   // srcOffset + k
         GlobalL = 5,  // lOffset + k (a binary operation's left side)
         LocalL = 6,   // [CRuntime.FP], Y with Y = lOffset + k
+        GlobalD = 7,  // dOffset + k (where an assignment's result goes)
     }
 
     enum Cond
@@ -142,10 +144,13 @@ unit AsmGen
         Pla = 52,
         Stz = 56,
         Inc = 60,
+        Dec = 64,
+        Asl = 68,
+        Rol = 72,
     }
-    const string mnemonics = "LDA STA LDY INY CLC SEC ADC SBC CMP ORA AND EOR PHA PLA STZ INC ";
+    const string mnemonics = "LDA STA LDY INY CLC SEC ADC SBC CMP ORA AND EOR PHA PLA STZ INC DEC ASL ROL ";
 
-    const byte[] widths   = { 0, 1, 2, 2, 4 };
+    const byte[] widths   = { 0, 1, 2, 2, 4, 4 };
     const byte[] condText = { 'Z', 0, 0, 'N', 'Z', 0, 'C', 0, 0, 'N', 'C', 0, 'M', 'I', 0, 'P', 'L', 0 };
 
     const string tTop      = "ZP.TOP";
@@ -170,33 +175,60 @@ unit AsmGen
     const string tLoad32   = "CRuntime.Load32";
     const string tStore16  = "CRuntime.Store16";
     const string tStore32  = "CRuntime.Store32";
-    const string tWiden    = "CRuntime.Widen";
-    const string tMul16    = "CRuntime.Mul16";
-    const string tDiv16    = "CRuntime.Div16";
-    const string tMod16    = "CRuntime.Mod16";
-    const string tMul32    = "CRuntime.Mul32";
-    const string tDiv32    = "CRuntime.Div32";
-    const string tMod32    = "CRuntime.Mod32";
-    const string tText     = "CRuntime.Text";
-    const string tPrintInt = "CRuntime.PrintInt";
-    const string tPrintLong= "CRuntime.PrintLong";
-    const string tPrintUns = "CRuntime.PrintUnsigned";
-    const string tPrintHex = "CRuntime.PrintHex";
-    const string tPrintStr = "CRuntime.PrintString";
-    const string tPrintChar= "Print.Char";
-    const string tGetCh    = "Serial.WaitForChar";
-    const string tKbHit    = "CRuntime.KbHit";
-    const string tMillis   = "Time.Millis";
-    const string tSeconds  = "Time.Seconds";
-    const string tDelay    = "Time.Delay";
-    const string tPinMode  = "GPIO.PinMode";
-    const string tPinWrite = "GPIO.PinWrite";
-    const string tMalloc   = "CRuntime.Malloc";
-    const string tFree     = "CRuntime.Free";
+    const string tWiden    = "LDA ZP.TOP1\nASL A\nLDA #0\nif (C) { LDA #0xFF }\nSTA ZP.TOP2\nSTA ZP.TOP3\n";
+    const string tMul16    = "CMath.Mul16";
+    const string tDiv16    = "CMath.Div16";
+    const string tMod16    = "CMath.Mod16";
+    const string tMul32    = "CMath.Mul32";
+    const string tDiv32    = "CMath.Div32";
+    const string tMod32    = "CMath.Mod32";
+    const string tText     = "CPrint.Text";
+    const string tPrintInt = "CPrint.PrintInt";
+    const string tPrintLong= "CPrint.PrintLong";
+    const string tPrintUns = "CPrint.PrintUnsigned";
+    const string tPrintHex = "CPrint.PrintHex";
+    const string tPrintStr = "CPrint.PrintString";
+    const string tPrintChar= "CPrint.Char";
+    const string tGetCh    = "CIo.GetCh";
+    const string tKbHit    = "CIo.KbHit";
+    const string tMillis   = "CIo.Millis";
+    const string tSeconds  = "CIo.Seconds";
+    const string tDelay    = "CIo.Delay";
+    const string tPinMode  = "CIo.PinMode";
+    const string tPinWrite = "CIo.PinWrite";
+    const string tMalloc   = "CIo.Malloc";
+    const string tFree     = "CIo.Free";
+    const string tFOpen    = "CFile.FOpen";
+    const string tFromLong = "CFloat.FromLong";
+    const string tToLong   = "CFloat.ToLong";
+    const string tFAdd     = "CFloat.Add";
+    const string tFSub     = "CFloat.Sub";
+    const string tFMul     = "CFloat.Mul";
+    const string tFDiv     = "CFloat.Div";
+    const string tFPrint   = "CFloat.Print";
+    const string tFLT      = "Float.LT";
+    const string tFGT      = "Float.GT";
+    const string tFLE      = "Float.LE";
+    const string tFGE      = "Float.GE";
+    const string tFEQ      = "Float.EQ";
+    const string tFNE      = "Float.NE";
+    const string tOBegin   = "COled.Begin";
+    const string tOClear   = "COled.Clear";
+    const string tOShow    = "COled.Show";
+    const string tOPixel   = "COled.Pixel";
+    const string tORect    = "COled.Rect";
+    const string tOChar    = "COled.Char";
+    const string tOText    = "COled.Text";
+    const string tFClose   = "CFile.FClose";
+    const string tFGetC    = "CFile.FGetC";
+    const string tFPutC    = "CFile.FPutC";
+    const string tFRead    = "CFile.FRead";
+    const string tFWrite   = "CFile.FWrite";
     const string tLdyTop0  = "LDY ZP.TOP0";
     const string tConstStr = "const string ";
-    const string tProgram  = "program CProgram\n{\n    #define CPU_65C02S\n    uses \"/usr/include/c/cruntime\"\n\n";
+    const string tProgram  = "program CProgram\n{\n    #define CPU_65C02S\n\n";
     const string tHopper   = "Hopper()\n{\n    CRuntime.Start();\n    if (C)\n    {\n";
+    const string tHopperNoFrames = "Hopper()\n{\n    cmain();\n}\n}\n";
     const string tMainArgs = "        CRuntime.MainArgs();\n";
     const string tMain     = "        cmain();\n        CRuntime.Stop();\n    }\n}\n}\n";
     const string msgMain   = "main";
@@ -205,7 +237,7 @@ unit AsmGen
     enum Builtin
     {
         Printf, Putchar, Getch, Kbhit, Millis, Seconds, Delay, PinMode, DigitalWrite, Malloc, Free,
-        // cc's that cca does not do yet
+        // files and the OLED
         Fopen, Fclose, Fgetc, Fputc, Fread, Fwrite,
         OledBegin, OledClear, OledPixel, OledRect, OledChar, OledText, OledShow,
         None
@@ -269,6 +301,61 @@ unit AsmGen
         line();
     }
 
+    const byte[] unitBits    = { 0x01, 0x02, 0x04, 0x08, 0x10, 0x20, 0x40 };
+    const byte unitFloat     = 0x40;
+    // each Builtin's unit (in Builtin's order; None: none)
+    const byte[] builtinUnits = {
+        0x04, 0x04,                                     // printf, putchar: CPrint
+        0x08, 0x08, 0x08, 0x08, 0x08, 0x08, 0x08, 0x08, 0x08,   // getch .. free: CIo
+        0x10, 0x10, 0x10, 0x10, 0x10, 0x10,             // fopen .. fwrite: CFile
+        0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20,       // oled ..: COled
+        0x00 };
+    const string tUnitPaths  = "cruntime\0cmath\0cprint\0cio\0cfile\0coled\0cfloat\0";
+    const string tUsesPrefix = "uses \"/usr/include/c/";
+
+    // Writes the uses lines for the runtime units the program called (unitsUsed).
+    writeUses()
+    {
+        LDA #(tUnitPaths % 256)
+        STA gNameL
+        LDA #(tUnitPaths / 256)
+        STA gNameH
+        LDX #0
+        loop
+        {
+            LDA unitBits, X
+            AND unitsUsed
+            if (NZ)
+            {
+                PHX
+                LDA #(tUsesPrefix % 256)
+                LDY #(tUsesPrefix / 256)
+                AsmOut.Text();
+                LDA gNameL
+                LDY gNameH
+                AsmOut.Text();
+                LDA #'"'
+                AsmOut.Char();
+                AsmOut.NewLine();
+                PLX
+            }
+            // past this name
+            loop
+            {
+                LDA [gNameL]
+                PHA
+                INC gNameL
+                if (Z) { INC gNameH }
+                PLA
+                if (Z) { break; }
+            }
+            INX
+            CPX #7
+            if (Z) { break; }
+        }
+        AsmOut.NewLine();
+    }
+
     // Writes "ZP.TOP" and the digit A.
     topK()
     {
@@ -314,6 +401,14 @@ unit AsmGen
         {
             CLC
             ADC lOffset
+            AsmOut.Byte();
+            return;
+        }
+        CPX #Src.GlobalD
+        if (Z)
+        {
+            CLC
+            ADC dOffset
             AsmOut.Byte();
             return;
         }
@@ -639,6 +734,8 @@ unit AsmGen
         if (Z) { LDA #CType.Ptr return; }
         CMP #Token.FilePtr
         if (Z) { LDA #CType.Ptr return; }
+        CMP #Token.Float
+        if (Z) { LDA #CType.Float return; }
         LDA #CType.Void
     }
 
@@ -699,6 +796,10 @@ unit AsmGen
             case AST.NodeType.CharLit:
             {
                 LDA #CType.Char
+            }
+            case AST.NodeType.FloatLit:
+            {
+                LDA #CType.Float
             }
             case AST.NodeType.StringLit:
             {
@@ -792,6 +893,34 @@ unit AsmGen
                     case Builtin.Malloc:
                     {
                         LDA #CType.Ptr
+                    }
+                    case Builtin.Fopen:
+                    {
+                        LDA #CType.Ptr
+                    }
+                    case Builtin.Fclose:
+                    {
+                        LDA #CType.Int
+                    }
+                    case Builtin.Fgetc:
+                    {
+                        LDA #CType.Int
+                    }
+                    case Builtin.Fputc:
+                    {
+                        LDA #CType.Int
+                    }
+                    case Builtin.Fread:
+                    {
+                        LDA #CType.Int
+                    }
+                    case Builtin.Fwrite:
+                    {
+                        LDA #CType.Int
+                    }
+                    case Builtin.OledBegin:
+                    {
+                        LDA #CType.Char
                     }
                     case Builtin.None:
                     {
@@ -903,6 +1032,7 @@ unit AsmGen
             case AST.NodeType.IntLit:
             {
                 literalValue();
+                asWanted();
                 LDA #Src.Imm
                 STA srcKind
                 SEC
@@ -913,6 +1043,23 @@ unit AsmGen
                 STZ srcValue1
                 STZ srcValue2
                 STZ srcValue3
+                asWanted();
+                LDA #Src.Imm
+                STA srcKind
+                SEC
+            }
+            case AST.NodeType.FloatLit:
+            {
+                literalValue();
+                LDA gT
+                CMP #CType.Float
+                if (NZ)
+                {
+                    // a float where an integer is wanted: made one now
+                    srcToNext();
+                    Float.ToLong();
+                    nextToSrc();
+                }
                 LDA #Src.Imm
                 STA srcKind
                 SEC
@@ -926,9 +1073,42 @@ unit AsmGen
                 if (NZ) { CLC return; }
                 child();
                 nodeType();
+                CMP #AST.NodeType.FloatLit
+                if (Z)
+                {
+                    literalValue();
+                    LDA srcValue3
+                    EOR #0x80           // -x: the sign bit
+                    STA srcValue3
+                    LDA gT
+                    CMP #CType.Float
+                    if (NZ)
+                    {
+                        srcToNext();
+                        Float.ToLong();
+                        nextToSrc();
+                    }
+                    LDA #Src.Imm
+                    STA srcKind
+                    SEC
+                    return;
+                }
                 CMP #AST.NodeType.IntLit
                 if (NZ) { CLC return; }
                 literalValue();
+                LDA gT
+                CMP #CType.Float
+                if (Z)
+                {
+                    asWanted();
+                    LDA srcValue3
+                    EOR #0x80
+                    STA srcValue3
+                    LDA #Src.Imm
+                    STA srcKind
+                    SEC
+                    return;
+                }
                 SEC
                 LDA #0
                 SBC srcValue0
@@ -964,10 +1144,23 @@ unit AsmGen
                 }
                 CMP #1
                 if (NZ) { CLC return; }
-                // a variable as wide as gT, or wider
+                // a variable as wide as gT, or wider (and a float only as a float)
                 LDY #AST.iVarType
                 LDA [ZP.IDX], Y
                 tokenType();
+                CMP #CType.Float
+                if (Z)
+                {
+                    LDX gT
+                    CPX #CType.Float
+                    if (NZ) { CLC return; }
+                }
+                else
+                {
+                    LDX gT
+                    CPX #CType.Float
+                    if (Z) { CLC return; }
+                }
                 width();
                 STA gTemp
                 LDA gT
@@ -988,6 +1181,12 @@ unit AsmGen
     // / and % only on 0..32767 (an int's sign is not known here) and not by 0.
     foldBinOp()
     {
+        LDA gT
+        CMP #CType.Float
+        if (Z) { CLC return; }
+        typeOf();
+        CMP #CType.Float
+        if (Z) { CLC return; }
         LDY #AST.iBinOp
         LDA [ZP.IDX], Y
         CMP #AST.BinOpType.Add
@@ -1169,6 +1368,41 @@ unit AsmGen
         INY
         LDA [ZP.IDY], Y
         STA srcValue3
+    }
+
+    // An integer literal's srcValue as a float when gT is Float (made now, by Float.FromLong)
+    asWanted()
+    {
+        LDA gT
+        CMP #CType.Float
+        if (NZ) { return; }
+        srcToNext();
+        Float.FromLong();
+        nextToSrc();
+    }
+
+    srcToNext()
+    {
+        LDX #3
+        loop
+        {
+            LDA srcValue0, X
+            STA ZP.NEXT0, X
+            DEX
+            if (MI) { break; }
+        }
+    }
+
+    nextToSrc()
+    {
+        LDX #3
+        loop
+        {
+            LDA ZP.NEXT0, X
+            STA srcValue0, X
+            DEX
+            if (MI) { break; }
+        }
     }
 
     // srcKind and srcOffset = the VarDecl in IDX's place
@@ -1382,6 +1616,28 @@ unit AsmGen
         STA gTemp
         CPX gTemp
         if (Z) { return; }
+        CMP #CType.Void
+        if (Z) { return; }
+        CMP #CType.Float
+        if (Z)
+        {
+            // to a float: to a long first, then CFloat.FromLong
+            LDA #CType.Long
+            convert();
+            LDA #(tFromLong % 256)
+            LDY #(tFromLong / 256)
+            callLine();
+            return;
+        }
+        CPX #CType.Float
+        if (Z)
+        {
+            // from a float: CFloat.ToLong (toward zero), then its low bytes
+            LDA #(tToLong % 256)
+            LDY #(tToLong / 256)
+            callLine();
+            return;
+        }
         CMP #CType.Char
         if (Z) { return; }
         CMP #CType.Void
@@ -1408,7 +1664,7 @@ unit AsmGen
         {
             LDA #(tWiden % 256)
             LDY #(tWiden / 256)
-            callLine();
+            AsmOut.Text();          // TOP2-3 = TOP1's sign
             return;
         }
         stzHigh();
@@ -1706,8 +1962,32 @@ unit AsmGen
         PHA                         // the operator
         typeOf();
         PHA                         // the type
+        CMP #CType.Float
+        if (Z)
+        {
+            PLA
+            PLA
+            genFloatOp();
+            LDA #CType.Float
+            return;
+        }
         TSX
         LDA 0x0102, X
+        CMP #AST.BinOpType.Mul
+        if (Z)
+        {
+            PLA
+            PHA
+            shiftMul();
+            if (C)
+            {
+                PLA                 // the type
+                PLX
+                return;
+            }
+            TSX
+            LDA 0x0102, X
+        }
         CMP #AST.BinOpType.Mul
         if (NC) { LDX #0 } else { CMP #AST.BinOpType.Mod+1 if (C) { LDX #0 } else { LDX #1 } }
         if (Z)
@@ -1899,7 +2179,8 @@ unit AsmGen
             LDX #Op.Sta
             STX gOp
             LDA gK
-            opTop();
+            LDX gDst
+            opSide();
             INC gK
             LDA gK
             CMP gW
@@ -1962,6 +2243,72 @@ unit AsmGen
         STA ZP.IDXL
     }
 
+    // A float + - * / (the BinOp in IDX): NEXT = the left side, TOP = the right, then CFloat's
+    // call leaves the result in TOP.
+    genFloatOp()
+    {
+        LDY #AST.iBinOp
+        LDA [ZP.IDX], Y
+        LDX #0
+        CMP #AST.BinOpType.Add
+        if (Z) { LDX #1 }
+        CMP #AST.BinOpType.Sub
+        if (Z) { LDX #2 }
+        CMP #AST.BinOpType.Mul
+        if (Z) { LDX #3 }
+        CMP #AST.BinOpType.Div
+        if (Z) { LDX #4 }
+        CPX #0
+        if (Z)
+        {
+            LDA #Error.NotImplemented   // % & | on floats
+            fail();
+            return;
+        }
+        PHX
+        floatOperands();
+        PLX
+        LDA floatOpsL-1, X
+        LDY floatOpsH-1, X
+        callLine();
+    }
+    const byte[] floatOpsL = { tFAdd % 256, tFSub % 256, tFMul % 256, tFDiv % 256 };
+    const byte[] floatOpsH = { tFAdd / 256, tFSub / 256, tFMul / 256, tFDiv / 256 };
+
+    // NEXT = the BinOp in IDX's left side as a float, TOP = its right side as a float
+    floatOperands()
+    {
+        LDA ZP.IDXL
+        PHA
+        LDA ZP.IDXH
+        PHA
+        child();
+        LDA #CType.Float
+        genAs();
+        PLA
+        STA ZP.IDXH
+        PLA
+        STA ZP.IDXL
+        child();
+        next();
+        LDA #CType.Float
+        simpleSource();
+        if (C)
+        {
+            LDA #4
+            topToNext();
+            LDA #CType.Float
+            loadTop();
+            return;
+        }
+        LDA #4
+        pushTop();
+        LDA #CType.Float
+        genAs();
+        LDA #4
+        pullNext();
+    }
+
     // TOP = 1 if condition A holds, else 0 (an int)
     materialise()
     {
@@ -1991,13 +2338,23 @@ unit AsmGen
         if (Z)
         {
             child();
-            LDA #CType.Ptr
-            genAs();
-            LDX #Op.Lda
-            mnem();
-            LDA #(tIndTop % 256)
-            LDY #(tIndTop / 256)
-            line();
+            indexForm();
+            if (C)
+            {
+                ldyIndex();
+                LDX #Op.Lda
+                indY();
+            }
+            else
+            {
+                LDA #CType.Ptr
+                genAs();
+                LDX #Op.Lda
+                mnem();
+                LDA #(tIndTop % 256)
+                LDY #(tIndTop / 256)
+                line();
+            }
             LDX #Op.Sta
             STX gOp
             LDA #0
@@ -2028,6 +2385,28 @@ unit AsmGen
         PLA
         PHA
         genAs();
+        CMP #CType.Float
+        if (Z)
+        {
+            // -x: flip the sign bit
+            LDX #Op.Lda
+            STX gOp
+            LDA #3
+            opTop();
+            LDX #Op.Eor
+            mnem();
+            LDA #'#'
+            AsmOut.Char();
+            LDA #0x80
+            AsmOut.Byte();
+            AsmOut.NewLine();
+            LDX #Op.Sta
+            STX gOp
+            LDA #3
+            opTop();
+            PLA
+            return;
+        }
         width();
         STA gW
         LDX #Op.Sec
@@ -2082,6 +2461,16 @@ unit AsmGen
         LDA [ZP.IDX], Y
         tokenType();
         STA gT
+        CMP #CType.Float
+        if (Z)
+        {
+            PLA
+            PLA
+            LDA #Error.NotImplemented   // ++ / -- on a float
+            fail();
+            LDA #CType.Float
+            return;
+        }
         PLA
         STA gTemp2              // the operator
         PLA
@@ -2246,6 +2635,8 @@ unit AsmGen
             {
                 copySimple();
                 if (C) { LDA gT return; }
+                assignOp();
+                if (C) { LDA gT return; }
             }
             LDA srcOffset
             PHA
@@ -2287,6 +2678,76 @@ unit AsmGen
         LDA ZP.IDXH
         PHA
         child();                    // the address
+        indexForm();
+        if (C)
+        {
+            // p[i] = rhs: the value in A, then LDY i, STA [p], Y
+            TSX
+            LDA 0x0101, X
+            STA ZP.IDXH
+            LDA 0x0102, X
+            STA ZP.IDXL             // the left side (*)
+            LDA pOffset
+            PHA
+            LDA iKind
+            PHA
+            LDA iOffset
+            PHA
+            LDA srcValue0
+            PHA
+            next();
+            LDA #CType.Char
+            simpleSource();
+            if (C)
+            {
+                LDA #0
+                LDX srcKind
+                prep();
+                LDX #Op.Lda
+                STX gOp
+                LDA #0
+                LDX srcKind
+                opSide();
+            }
+            else
+            {
+                LDA #CType.Char
+                genAs();
+                LDX #Op.Lda
+                STX gOp
+                LDA #0
+                opTop();
+            }
+            PLA
+            STA srcValue0
+            PLA
+            STA iOffset
+            PLA
+            STA iKind
+            PLA
+            STA pOffset
+            LDX #Op.Pha
+            opLine();
+            ldyIndex();
+            LDX #Op.Pla
+            opLine();
+            LDX #Op.Sta
+            indY();
+            PLA
+            STA ZP.IDXH
+            PLA
+            STA ZP.IDXL
+            PLA                     // value wanted
+            if (NZ)
+            {
+                LDX #Op.Sta
+                STX gOp
+                LDA #0
+                opTop();
+            }
+            LDA #CType.Char
+            return;
+        }
         LDA #CType.Ptr
         genAs();
         PLA
@@ -2339,6 +2800,462 @@ unit AsmGen
         line();
         PLA
         LDA #CType.Char
+    }
+
+    // Is the address in IDX p + i, with p a pointer variable in zero page and i a constant
+    // 0..255 or a char variable? C set: pOffset, and iKind with srcValue0 or iOffset.
+    // Preserves: IDX
+    indexForm()
+    {
+        nodeType();
+        CMP #AST.NodeType.BinOp
+        if (NZ) { CLC return; }
+        LDY #AST.iBinOp
+        LDA [ZP.IDX], Y
+        CMP #AST.BinOpType.Add
+        if (NZ) { CLC return; }
+        LDA ZP.IDXL
+        PHA
+        LDA ZP.IDXH
+        PHA
+        loop
+        {
+            child();
+            nodeType();
+            CMP #AST.NodeType.Identifier
+            if (NZ) { CLC break; }
+            typeOf();
+            CMP #CType.Ptr
+            if (NZ) { CLC break; }
+            LDA #CType.Ptr
+            simpleSource();
+            if (NC) { break; }
+            LDA srcKind
+            CMP #Src.Global
+            if (NZ) { CLC break; }
+            LDA srcOffset
+            STA pOffset
+            next();
+            typeOf();
+            CMP #CType.Char
+            if (Z)
+            {
+                LDA #CType.Char
+                simpleSource();
+                if (NC) { break; }
+                LDA srcKind
+                STA iKind
+                LDA srcOffset
+                STA iOffset
+                SEC
+                break;
+            }
+            LDA #CType.Int
+            simpleSource();
+            if (NC) { break; }
+            LDA srcKind
+            CMP #Src.Imm
+            if (NZ) { CLC break; }
+            STA iKind
+            LDA srcValue1
+            ORA srcValue2
+            ORA srcValue3
+            if (NZ) { CLC break; }
+            SEC
+            break;
+        }
+        PLA
+        STA ZP.IDXH
+        PLA
+        STA ZP.IDXL
+    }
+
+    // Y = indexForm's index
+    ldyIndex()
+    {
+        LDA iKind
+        CMP #Src.Imm
+        if (Z)
+        {
+            LDX #Op.Ldy
+            mnem();
+            LDA #'#'
+            AsmOut.Char();
+            LDA srcValue0
+            AsmOut.Byte();
+            AsmOut.NewLine();
+            return;
+        }
+        CMP #Src.Global
+        if (Z)
+        {
+            LDX #Op.Ldy
+            mnem();
+            LDA iOffset
+            AsmOut.Byte();
+            AsmOut.NewLine();
+            return;
+        }
+        // in the frame
+        LDA iOffset
+        ldy();
+        LDX #Op.Lda
+        mnem();
+        LDA #(tFrame % 256)
+        LDY #(tFrame / 256)
+        line();
+        LDA #(tTay % 256)
+        LDY #(tTay / 256)
+        line();
+    }
+    const string tTay = "TAY";
+
+    // Writes the mnemonic X with "[pOffset], Y"
+    indY()
+    {
+        mnem();
+        LDA #'['
+        AsmOut.Char();
+        LDA pOffset
+        AsmOut.Byte();
+        LDA #(tIndY % 256)
+        LDY #(tIndY / 256)
+        line();
+    }
+    const string tIndY = "], Y";
+
+    // x * 2^n (either side a constant power of 2 up to 2^15): the other side shifted left.
+    // IDX = the BinOp, A = the type. C set if done (TOP = the product); else nothing written.
+    // Preserves: IDX
+    shiftMul()
+    {
+        STA bsType
+        LDA ZP.IDXL
+        PHA
+        LDA ZP.IDXH
+        PHA
+        child();
+        LDA bsType
+        powerOfTwo();               // of the left side
+        STX shiftN
+        if (C)
+        {
+            next();                 // the other side: the right
+            SEC
+        }
+        else
+        {
+            next();
+            LDA bsType
+            powerOfTwo();
+            STX shiftN
+            if (C)
+            {
+                TSX
+                LDA 0x0101, X
+                STA ZP.IDXH
+                LDA 0x0102, X
+                STA ZP.IDXL
+                child();            // the other side: the left
+                SEC
+            }
+        }
+        if (C)
+        {
+            LDA shiftN
+            PHA
+            LDA bsType
+            PHA
+            genAs();
+            PLA
+            width();
+            STA gW
+            PLX                     // n
+            loop
+            {
+                CPX #0
+                if (Z) { break; }
+                PHX
+                LDX #Op.Asl
+                mnem();
+                LDA #0
+                topK();
+                AsmOut.NewLine();
+                LDA #1
+                STA gK
+                loop
+                {
+                    LDA gK
+                    CMP gW
+                    if (Z) { break; }
+                    LDX #Op.Rol
+                    mnem();
+                    LDA gK
+                    topK();
+                    AsmOut.NewLine();
+                    INC gK
+                }
+                PLX
+                DEX
+            }
+            SEC
+        }
+        PLA
+        STA ZP.IDXH
+        PLA
+        STA ZP.IDXL
+    }
+
+    // Is the expression in IDX a constant 2^n (n 0..15)? C set and X = n. Preserves: IDX
+    powerOfTwo()
+    {
+        simpleSource();
+        if (NC) { return; }
+        LDA srcKind
+        CMP #Src.Imm
+        if (NZ) { CLC return; }
+        LDA srcValue2
+        ORA srcValue3
+        if (NZ) { CLC return; }
+        LDA srcValue0
+        STA gTemp
+        LDA srcValue1
+        STA gTemp2
+        ORA gTemp
+        if (Z) { CLC return; }
+        LDX #0
+        loop
+        {
+            LSR gTemp2
+            ROR gTemp
+            if (C) { break; }
+            INX
+        }
+        LDA gTemp
+        ORA gTemp2
+        if (NZ) { CLC return; }     // more than one bit
+        SEC
+    }
+
+    // variable = left op right for + - & |, into the variable without TOP: x += 1 and x = x + 1
+    // are INC (x -= 1 DEC); a = b + c works where they are; a = e + c gets e in TOP. The
+    // variable is srcKind / srcOffset (zero page only), the right side in IDX, gT the type.
+    // C set if done; else nothing written. Preserves: IDX
+    assignOp()
+    {
+        LDA srcKind
+        PHA
+        LDA srcOffset
+        PHA
+        assignOpTry();
+        PLX
+        PLY
+        if (NC)
+        {
+            STX srcOffset           // as they were (simpleSource changed them)
+            STY srcKind
+        }
+    }
+    assignOpTry()
+    {
+        LDA gT
+        CMP #CType.Float
+        if (Z) { CLC return; }
+        LDA srcKind
+        CMP #Src.Global
+        if (NZ) { CLC return; }
+        nodeType();
+        CMP #AST.NodeType.BinOp
+        if (NZ) { CLC return; }
+        LDY #AST.iBinOp
+        LDA [ZP.IDX], Y
+        CMP #AST.BinOpType.Add
+        if (Z) { STA aOp }
+        else
+        {
+            CMP #AST.BinOpType.Sub
+            if (NZ)
+            {
+                CMP #AST.BinOpType.BitwiseOr
+                if (NZ)
+                {
+                    CMP #AST.BinOpType.BitwiseAnd
+                    if (NZ) { CLC return; }
+                }
+            }
+            STA aOp
+        }
+        LDA srcOffset
+        STA dOffset
+        LDA gT
+        width();
+        STA gW
+        LDA gT
+        bothSimple();
+        if (C)
+        {
+            // x = x + 1 or x = x - 1?
+            LDA gLeft
+            CMP #Src.GlobalL
+            if (Z)
+            {
+                LDA lOffset
+                CMP dOffset
+                if (Z)
+                {
+                    LDA gRight
+                    CMP #Src.Imm
+                    if (Z)
+                    {
+                        LDA srcValue0
+                        CMP #1
+                        if (Z)
+                        {
+                            LDA srcValue1
+                            ORA srcValue2
+                            ORA srcValue3
+                            if (Z)
+                            {
+                                LDA aOp
+                                CMP #AST.BinOpType.Add
+                                if (Z)
+                                {
+                                    plusMinusOne();
+                                    if (C) { return; }
+                                }
+                                LDA aOp
+                                CMP #AST.BinOpType.Sub
+                                if (Z)
+                                {
+                                    plusMinusOne();
+                                    if (C) { return; }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            LDA #Src.GlobalD
+            STA gDst
+            LDA aOp
+            LDX gT
+            emitOp();
+            LDA #Src.Top
+            STA gDst
+            SEC
+            return;
+        }
+        // the right side simple, the left anything
+        LDA ZP.IDXL
+        PHA
+        LDA ZP.IDXH
+        PHA
+        child();
+        next();
+        LDA gT
+        simpleSource();
+        if (NC)
+        {
+            PLA
+            STA ZP.IDXH
+            PLA
+            STA ZP.IDXL
+            CLC
+            return;
+        }
+        TSX
+        LDA 0x0101, X
+        STA ZP.IDXH
+        LDA 0x0102, X
+        STA ZP.IDXL
+        LDA dOffset
+        PHA
+        LDA aOp
+        PHA
+        LDA gT
+        PHA
+        child();
+        LDA gT
+        genAs();                    // the left side
+        PLA
+        STA gT
+        PLA
+        STA aOp
+        PLA
+        STA dOffset
+        TSX
+        LDA 0x0101, X
+        STA ZP.IDXH
+        LDA 0x0102, X
+        STA ZP.IDXL
+        child();
+        next();
+        LDA gT
+        simpleSource();             // the right side again
+        LDA #Src.Top
+        STA gLeft
+        LDA srcKind
+        STA gRight
+        LDA #Src.GlobalD
+        STA gDst
+        LDA aOp
+        LDX gT
+        emitOp();
+        LDA #Src.Top
+        STA gDst
+        PLA
+        STA ZP.IDXH
+        PLA
+        STA ZP.IDXL
+        SEC
+    }
+
+    // INC (aOp Add) or DEC (aOp Sub) the variable at dOffset, gW bytes. C set.
+    plusMinusOne()
+    {
+        LDA dOffset
+        STA srcOffset
+        LDA #Src.Global
+        STA srcKind
+        LDA aOp
+        CMP #AST.BinOpType.Add
+        if (Z) { increment(); SEC return; }
+        decrementZp();
+        SEC
+    }
+
+    // The zero page variable srcOffset (gW bytes) - 1: LDA x0, if (Z) { DEC x1 .. }, DEC x0
+    decrementZp()
+    {
+        STZ gK
+        loop
+        {
+            LDA gK
+            INC A
+            CMP gW
+            if (Z) { break; }       // the last byte: just DEC it
+            LDX #Op.Lda
+            STX gOp
+            LDA gK
+            LDX #Src.Global
+            opSide();
+            LDA #Cond.IsZ
+            openIf();
+            INC gK
+        }
+        // DEC the bytes from the highest reached down to 0
+        loop
+        {
+            LDX #Op.Dec
+            STX gOp
+            LDA gK
+            LDX #Src.Global
+            opSide();
+            LDA gK
+            if (Z) { break; }
+            closeBlock();
+            DEC gK
+        }
     }
 
     // variable = simple operand, without TOP: the variable is srcKind / srcOffset, the right
@@ -2602,6 +3519,23 @@ unit AsmGen
         PLA
         STA ZP.IDXL
         PLA                         // the operator
+        LDX gT
+        CPX #CType.Float
+        if (Z)
+        {
+            // floats: NEXT op TOP by Float's compare, C set if it holds
+            SEC
+            SBC #AST.BinOpType.LT
+            TAX
+            PHX
+            floatOperands();
+            PLX
+            LDA floatCmpL, X
+            LDY floatCmpH, X
+            callLine();
+            LDA #Cond.IsC
+            return;
+        }
         PHA
         LDX gT
         PHX                         // the type
@@ -2726,6 +3660,10 @@ unit AsmGen
         LDA compareConds, X
     }
     const byte[] compareConds = { Cond.IsNC, Cond.IsC, Cond.IsMI, Cond.IsPL };
+
+    // Float's compares, in BinOpType order from LT: LT GT LE GE EQ NE
+    const byte[] floatCmpL = { tFLT % 256, tFGT % 256, tFLE % 256, tFGE % 256, tFEQ % 256, tFNE % 256 };
+    const byte[] floatCmpH = { tFLT / 256, tFGT / 256, tFLE / 256, tFGE / 256, tFEQ / 256, tFNE / 256 };
 
     // BVC +2, EOR #0x80: N = (a < b) for signed values
     signFix()
@@ -3214,6 +4152,146 @@ unit AsmGen
                 LDY #(tPinWrite / 256)
                 genPin();
             }
+            case Builtin.Fopen:
+            {
+                LDA #CType.Ptr
+                argPush();          // the name
+                LDA #CType.Ptr
+                argTop();           // the mode
+                LDA #2
+                pullNext();
+                LDA #(tFOpen % 256)
+                LDY #(tFOpen / 256)
+                callLine();
+                LDA #CType.Ptr
+            }
+            case Builtin.Fclose:
+            {
+                LDA #CType.Ptr
+                argTop();
+                LDA #(tFClose % 256)
+                LDY #(tFClose / 256)
+                callLine();
+                LDA #CType.Int
+            }
+            case Builtin.Fgetc:
+            {
+                LDA #CType.Ptr
+                argTop();
+                LDA #(tFGetC % 256)
+                LDY #(tFGetC / 256)
+                callLine();
+                LDA #CType.Int
+            }
+            case Builtin.Fputc:
+            {
+                LDA #CType.Int
+                argPush();          // the character
+                LDA #CType.Ptr
+                argTop();           // the file
+                LDA #2
+                pullNext();
+                LDA #(tFPutC % 256)
+                LDY #(tFPutC / 256)
+                callLine();
+                LDA #CType.Int
+            }
+            case Builtin.Fread:
+            {
+                LDA #(tFRead % 256)
+                LDY #(tFRead / 256)
+                genReadWrite();
+            }
+            case Builtin.Fwrite:
+            {
+                LDA #(tFWrite % 256)
+                LDY #(tFWrite / 256)
+                genReadWrite();
+            }
+            case Builtin.OledBegin:
+            {
+                LDA #(tOBegin % 256)
+                LDY #(tOBegin / 256)
+                callLine();
+                LDA #CType.Char
+            }
+            case Builtin.OledClear:
+            {
+                LDA #(tOClear % 256)
+                LDY #(tOClear / 256)
+                callLine();
+                LDA #CType.Void
+            }
+            case Builtin.OledShow:
+            {
+                LDA #(tOShow % 256)
+                LDY #(tOShow / 256)
+                callLine();
+                LDA #CType.Void
+            }
+            case Builtin.OledPixel:
+            {
+                oledXY();
+                LDA #CType.Char
+                argTop();           // on
+                LDA #8
+                topToM();
+                oledPullXY();
+                LDA #(tOPixel % 256)
+                LDY #(tOPixel / 256)
+                callLine();
+                LDA #CType.Void
+            }
+            case Builtin.OledRect:
+            {
+                oledXY();
+                LDA #CType.Int
+                argPush();          // w
+                LDA #CType.Int
+                argPush();          // h
+                LDA #CType.Char
+                argTop();           // on
+                LDA #8
+                topToM();
+                LDA #6
+                pullM();            // h
+                LDA #4
+                pullM();            // w
+                oledPullXY();
+                LDA #(tORect % 256)
+                LDY #(tORect / 256)
+                callLine();
+                LDA #CType.Void
+            }
+            case Builtin.OledChar:
+            {
+                oledXY();
+                LDA #CType.Char
+                argTop();           // c
+                oledPullXY();
+                LDX #Op.Lda
+                STX gOp
+                LDA #0
+                opTop();
+                LDA #(tOChar % 256)
+                LDY #(tOChar / 256)
+                callLine();
+                LDA #CType.Void
+            }
+            case Builtin.OledText:
+            {
+                oledXY();
+                LDA #CType.Ptr
+                argTop();           // s
+                LDA #(tTopToStr % 256)
+                LDY #(tTopToStr / 256)
+                AsmOut.Text();
+                oledPullXY();
+                LDA #(tOText % 256)
+                LDY #(tOText / 256)
+                callLine();
+                LDA #CType.Void
+            }
             case Builtin.Malloc:
             {
                 LDA #CType.Int
@@ -3240,6 +4318,167 @@ unit AsmGen
             }
         }
     }
+
+    // TOP = the argument in IDX as type A; IDX = the next argument
+    argTop()
+    {
+        PHA
+        isNull();
+        if (Z)
+        {
+            PLA
+            AST.GetRoot();
+            LDA #Error.TooFewArguments
+            fail();
+            STZ ZP.IDXL
+            STZ ZP.IDXH
+            return;
+        }
+        LDA ZP.IDXL
+        PHA
+        LDA ZP.IDXH
+        PHA
+        TSX
+        LDA 0x0103, X
+        genAs();
+        PLA
+        STA ZP.IDXH
+        PLA
+        STA ZP.IDXL
+        PLA
+        next();
+    }
+
+    // argTop, then pushed (its width in bytes)
+    argPush()
+    {
+        PHA
+        argTop();
+        PLA
+        width();
+        pushTop();
+    }
+
+    // fread or fwrite(buffer, size, count, file): calls the runtime's A (low), Y (high) with
+    // IDX = buffer, IDY = size, ACC = count, TOP = file
+    genReadWrite()
+    {
+        PHY
+        PHA
+        LDA #CType.Ptr
+        argPush();
+        LDA #CType.Int
+        argPush();
+        LDA #CType.Int
+        argPush();
+        LDA #CType.Ptr
+        argTop();
+        LDA #(tAcc % 256)
+        LDY #(tAcc / 256)
+        pullPair();
+        LDA #(tIdy % 256)
+        LDY #(tIdy / 256)
+        pullPair();
+        LDA #(tIdx % 256)
+        LDY #(tIdx / 256)
+        pullPair();
+        PLA
+        PLY
+        callLine();
+        LDA #CType.Int
+    }
+    const string tAcc = "ZP.ACC";
+    const string tIdx = "ZP.IDX";
+    const string tIdy = "ZP.IDY";
+
+    // PLA, STA nameL, PLA, STA nameH for the register named at A (low), Y (high)
+    pullPair()
+    {
+        STA gNameL
+        STY gNameH
+        LDX #Op.Pla
+        opLine();
+        LDX #Op.Sta
+        mnem();
+        LDA gNameL
+        LDY gNameH
+        AsmOut.Text();
+        LDA #'L'
+        AsmOut.Char();
+        AsmOut.NewLine();
+        LDX #Op.Pla
+        opLine();
+        LDX #Op.Sta
+        mnem();
+        LDA gNameL
+        LDY gNameH
+        AsmOut.Text();
+        LDA #'H'
+        AsmOut.Char();
+        AsmOut.NewLine();
+    }
+
+    // The OLED calls' x and y: pushed (ints)
+    oledXY()
+    {
+        LDA #CType.Int
+        argPush();
+        LDA #CType.Int
+        argPush();
+    }
+
+    // y then x from the stack into M2-M3 and M0-M1
+    oledPullXY()
+    {
+        LDA #2
+        pullM();
+        LDA #0
+        pullM();
+    }
+
+    // PLA, STA ZP.Mn, PLA, STA ZP.Mn+1 for n = A
+    pullM()
+    {
+        PHA
+        LDX #Op.Pla
+        opLine();
+        PLA
+        PHA
+        staM();
+        LDX #Op.Pla
+        opLine();
+        PLA
+        INC A
+        staM();
+    }
+
+    // LDA ZP.TOP0, STA ZP.Mn for n = A
+    topToM()
+    {
+        PHA
+        LDX #Op.Lda
+        STX gOp
+        LDA #0
+        opTop();
+        PLA
+        staM();
+    }
+
+    // STA ZP.Mn for n = A
+    staM()
+    {
+        PHA
+        LDX #Op.Sta
+        mnem();
+        LDA #(tZpM % 256)
+        LDY #(tZpM / 256)
+        AsmOut.Text();
+        PLA
+        AsmOut.Decimal();
+        AsmOut.NewLine();
+    }
+    const string tZpM      = "ZP.M";
+    const string tTopToStr = "LDA ZP.TOP0\nSTA ZP.STRL\nLDA ZP.TOP1\nSTA ZP.STRH\n";
 
     // pinMode(pin, mode) or digitalWrite(pin, value): calls A (low), Y (high) with A = pin, Y = the other
     genPin()
@@ -3368,6 +4607,27 @@ unit AsmGen
                 STA gWidth
                 nextChar();
             }
+            // %.nf: n digits after the point (6 if not given)
+            LDA #6
+            STA gPrec
+            LDA [gPtr]
+            CMP #'.'
+            if (Z)
+            {
+                nextChar();
+                STZ gPrec
+                loop
+                {
+                    LDA [gPtr]
+                    CMP #'0'
+                    if (NC) { break; }
+                    CMP #('9'+1)
+                    if (C) { break; }
+                    SBC #('0'-1)    // C was clear: - '0'
+                    STA gPrec
+                    nextChar();
+                }
+            }
             STZ gLong
             LDA [gPtr]
             CMP #'l'
@@ -3466,6 +4726,18 @@ unit AsmGen
             genAs();
             LDA #(tPrintUns % 256)
             LDY #(tPrintUns / 256)
+            callLine();
+            return;
+        }
+        CMP #'f'
+        if (Z)
+        {
+            LDA #CType.Float
+            genAs();
+            LDA gPrec
+            ldaDec();
+            LDA #(tFPrint % 256)
+            LDY #(tFPrint / 256)
             callLine();
             return;
         }
@@ -3589,12 +4861,18 @@ unit AsmGen
                 {
                     LDA loopKinds
                     AND #1
-                }
-                if (NZ)
-                {
-                    LDA #Error.ContinueOutsideForLoop
-                    fail();
-                    return;
+                    if (NZ)
+                    {
+                        // in a for: its next expression, then back to its condition
+                        LDA forNodeL
+                        STA ZP.IDXL
+                        LDA forNodeH
+                        STA ZP.IDXH
+                        LDY #AST.iForNext
+                        AST.FollowIDX();
+                        isNull();
+                        if (NZ) { genEffect(); }
+                    }
                 }
                 LDA loopDepth
                 if (Z)
@@ -3729,6 +5007,23 @@ unit AsmGen
     }
 
     genFor()
+    {
+        LDA forNodeL
+        PHA
+        LDA forNodeH
+        PHA
+        LDA ZP.IDXL
+        STA forNodeL
+        LDA ZP.IDXH
+        STA forNodeH
+        genForLoop();
+        PLA
+        STA forNodeH
+        PLA
+        STA forNodeL
+    }
+
+    genForLoop()
     {
         LDA ZP.IDXL
         PHA
@@ -3990,6 +5285,9 @@ unit AsmGen
     Generate()
     {
         STZ genFailed
+        STZ unitsUsed
+        LDA #Src.Top
+        STA gDst
         STZ strNextL
         STZ strNextH
         STZ strCount
@@ -4031,7 +5329,14 @@ unit AsmGen
             PHA
             nodeType();
             CMP #AST.NodeType.VarDecl
-            if (Z) { placeGlobal(); }
+            if (Z)
+            {
+                LDY #AST.iVarType
+                LDA [ZP.IDX], Y
+                CMP #Token.Float
+                if (Z) { useFloat(); }
+                placeGlobal();
+            }
             else
             {
                 CMP #AST.NodeType.ConstDecl
@@ -4045,7 +5350,16 @@ unit AsmGen
         }
         AsmOut.NewLine();
 
+        STZ needFrames
         planFrames();
+        LDA needFrames
+        if (NZ)
+        {
+            LDA #0x01
+            ORA unitsUsed
+            STA unitsUsed
+        }
+        writeUses();
 
         // the functions
         STZ mainSeen
@@ -4092,8 +5406,17 @@ unit AsmGen
             fail();
         }
 
-        // Hopper()
+        // Hopper(): without the frames' block if no function uses a frame
         STZ AsmOut.depth
+        LDA needFrames
+        if (Z)
+        {
+            LDA #(tHopperNoFrames % 256)
+            LDY #(tHopperNoFrames / 256)
+            AsmOut.Text();
+        }
+        else
+        {
         LDA #(tHopper % 256)
         LDY #(tHopper / 256)
         AsmOut.Text();
@@ -4107,6 +5430,7 @@ unit AsmGen
         LDA #(tMain % 256)
         LDY #(tMain / 256)
         AsmOut.Text();
+        }
 
         LDA strListL
         STA ZP.IDXL
@@ -4200,6 +5524,10 @@ unit AsmGen
             CMP fnCount
             if (Z) { break; }
             fnNode();
+            LDY #AST.iReturnType
+            LDA [ZP.IDX], Y
+            CMP #Token.Float
+            if (Z) { useFloat(); }
             LDA fI
             reachRow();
             child();
@@ -4368,6 +5696,14 @@ unit AsmGen
                 if (C) { STZ pBase }
                 placeFunction();    // fnBase = pBase: 0 back to the frame
             }
+            LDY #fnBase
+            LDA [ZP.IDX], Y
+            if (Z)
+            {
+                LDY #fnSize
+                LDA [ZP.IDX], Y
+                if (NZ) { STA needFrames }  // a function with a frame
+            }
             INC fI
         }
         STZ pBase
@@ -4442,6 +5778,18 @@ unit AsmGen
     const byte lOffset = 0x6B;      // the left side's srcOffset (GlobalL, LocalL)
     const byte lKind   = 0x6C;
     const byte bsType  = 0x6D;
+    const byte dOffset = 0x6E;      // GlobalD's address
+    const byte gDst    = 0x6F;      // where emitOp stores (Src.Top or Src.GlobalD)
+    const byte aOp     = 0x7D;      // assignOp's operator
+    const byte pOffset = 0x7E;      // indexForm's pointer variable (zero page)
+    const byte iKind   = 0x7F;      // indexForm's index: Src.Imm (srcValue0), Global or Local (iOffset)
+    const byte iOffset = 0x7C;
+    const byte shiftN  = 0x7B;      // shiftMul's n
+    const byte needFrames = 0xC7;   // not zero if a function keeps its variables in a frame
+    const byte gPrec     = 0xBC;    // printf's %.nf digits
+    const byte unitsUsed = 0xBD;    // the runtime units the program calls: bit 0 CRuntime, 1 CMath, 2 CPrint, 3 CIo, 4 CFile, 5 COled
+    const byte forNodeL = 0xBE;     // the innermost for loop (for continue)
+    const byte forNodeH = 0xBF;
 
     // Sets bit A of rowA. Munts: Y
     setBit()
@@ -4459,6 +5807,77 @@ unit AsmGen
         LDA [rowA], Y
         ORA bitMask
         STA [rowA], Y
+    }
+
+    // The program uses floats: CFloat (and so System/Float)
+    useFloat()
+    {
+        LDA #unitFloat
+        ORA unitsUsed
+        STA unitsUsed
+    }
+
+    // A printf (IDX = its name's Identifier) with %f in its format needs CFloat
+    printfFloats()
+    {
+        LDA ZP.IDXL
+        PHA
+        LDA ZP.IDXH
+        PHA
+        next();
+        nodeType();
+        CMP #AST.NodeType.StringLit
+        if (Z)
+        {
+            LDY #AST.iData
+            LDA [ZP.IDX], Y
+            STA ZP.IDYL
+            INY
+            LDA [ZP.IDX], Y
+            STA ZP.IDYH
+            LDY #0
+            LDX #0                  // in a conversion
+            loop
+            {
+                LDA [ZP.IDY], Y
+                if (Z) { break; }
+                CPX #0
+                if (Z)
+                {
+                    CMP #'%'
+                    if (Z) { LDX #1 }
+                }
+                else
+                {
+                    CMP #'f'
+                    if (Z) { useFloat(); LDX #0 }
+                    else
+                    {
+                        // digits, '.' and 'l' go on; anything else ends it
+                        CMP #'.'
+                        if (NZ)
+                        {
+                            CMP #'l'
+                            if (NZ)
+                            {
+                                CMP #'0'
+                                if (NC) { LDX #0 }
+                                else
+                                {
+                                    CMP #('9'+1)
+                                    if (C) { LDX #0 }
+                                }
+                            }
+                        }
+                    }
+                }
+                INY
+            }
+        }
+        PLA
+        STA ZP.IDXH
+        PLA
+        STA ZP.IDXL
     }
 
     // The calls to user functions in the node list at IDX (and under it) set their bits in rowA.
@@ -4479,6 +5898,16 @@ unit AsmGen
                 child();
                 idName();
                 builtinId();
+                PHA
+                TAX
+                LDA builtinUnits, X
+                ORA unitsUsed
+                STA unitsUsed
+                PLA
+                PHA
+                CMP #Builtin.Printf
+                if (Z) { printfFloats(); }
+                PLA
                 CMP #Builtin.None
                 if (Z)
                 {
@@ -4495,6 +5924,37 @@ unit AsmGen
                 STA ZP.IDXH
                 LDA 0x0102, X
                 STA ZP.IDXL
+            }
+            nodeType();
+            CMP #AST.NodeType.FloatLit
+            if (Z) { useFloat(); }
+            nodeType();
+            CMP #AST.NodeType.VarDecl
+            if (Z)
+            {
+                LDY #AST.iVarType
+                LDA [ZP.IDX], Y
+                CMP #Token.Float
+                if (Z) { useFloat(); }
+            }
+            nodeType();
+            CMP #AST.NodeType.BinOp
+            if (Z)
+            {
+                // * / %: CMath (a multiply by a power of 2 may not need it: a little over)
+                LDY #AST.iBinOp
+                LDA [ZP.IDX], Y
+                CMP #AST.BinOpType.Mul
+                if (C)
+                {
+                    CMP #(AST.BinOpType.Mod+1)
+                    if (NC)
+                    {
+                        LDA #0x02
+                        ORA unitsUsed
+                        STA unitsUsed
+                    }
+                }
             }
             nodeType();
             CMP #AST.NodeType.For

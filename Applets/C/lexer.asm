@@ -6,6 +6,7 @@ unit Lexer
     uses "../System/File"
     uses "../System/Memory"
     uses "../System/Char"
+    uses "../System/Float"
     
     uses "Errors"
     uses "Tokens"
@@ -36,6 +37,7 @@ unit Lexer
     const byte bufferIndexH  = lexSlots+11;
     
     const byte keywordEntry  = lexSlots+12; // Tokens.CheckKeywords' place in its table
+    const byte fracDigits    = keywordEntry;  // scanFraction's digits after the '.' (not while a keyword is checked)
     
     const byte maxTokenLength = 64;
     
@@ -528,8 +530,141 @@ unit Lexer
             advance();
         } // loop
         
+        // digits, then '.': a float literal
+        LDA currentChar
+        CMP #'.'
+        if (Z)
+        {
+            scanFraction();
+            return;
+        }
         storeLongValue();
     }
+    
+    // A float literal's fraction: NEXT has its whole number; the digits after the '.' join it
+    // (up to 9 digits in all), then it becomes a float and is divided by 10 for each of them.
+    scanFraction()
+    {
+        advance();                  // the '.'
+        STZ fracDigits
+        loop
+        {
+            LDA currentChar
+            Char.IsDigit();
+            if (NC) { break; }
+            // room for another digit: NEXT < 214748364
+            LDA ZP.NEXT3
+            CMP #0x0C
+            if (NC)
+            {
+                LDA currentChar
+                PHA
+                times10();
+                PLA
+                SEC
+                SBC #'0'
+                addDigit();
+                INC fracDigits
+            }
+            advance();
+        }
+        Float.FromLong();           // NEXT = the digits as a float
+        loop
+        {
+            LDA fracDigits
+            if (Z) { break; }
+            CMP #10
+            if (C) { LDA #9 }       // at most 10^9 at a time
+            PHA
+            // save the float
+            LDA ZP.NEXT3
+            PHA
+            LDA ZP.NEXT2
+            PHA
+            LDA ZP.NEXT1
+            PHA
+            LDA ZP.NEXT0
+            PHA
+            // TOP = 10^n as a float
+            TSX
+            LDA 0x0105, X           // n
+            ASL A
+            ASL A
+            TAY
+            LDA powersOfTen, Y
+            STA ZP.NEXT0
+            LDA powersOfTen+1, Y
+            STA ZP.NEXT1
+            LDA powersOfTen+2, Y
+            STA ZP.NEXT2
+            LDA powersOfTen+3, Y
+            STA ZP.NEXT3
+            Float.FromLong();
+            LDA ZP.NEXT0
+            STA ZP.TOP0
+            LDA ZP.NEXT1
+            STA ZP.TOP1
+            LDA ZP.NEXT2
+            STA ZP.TOP2
+            LDA ZP.NEXT3
+            STA ZP.TOP3
+            PLA
+            STA ZP.NEXT0
+            PLA
+            STA ZP.NEXT1
+            PLA
+            STA ZP.NEXT2
+            PLA
+            STA ZP.NEXT3
+            Float.Div();            // NEXT = NEXT / TOP
+            PLA
+            STA ZP.TEMP
+            SEC
+            LDA fracDigits
+            SBC ZP.TEMP
+            STA fracDigits
+        }
+        storeLongValue();
+        LDA #Token.FloatLiteral
+        STA TokenType
+        SEC
+    }
+    
+    // NEXT = NEXT * 10
+    times10()
+    {
+        shiftNEXT();
+        LDA ZP.NEXT0
+        STA ZP.TOP0
+        LDA ZP.NEXT1
+        STA ZP.TOP1
+        LDA ZP.NEXT2
+        STA ZP.TOP2
+        LDA ZP.NEXT3
+        STA ZP.TOP3
+        shiftNEXT();
+        shiftNEXT();
+        CLC
+        LDA ZP.NEXT0
+        ADC ZP.TOP0
+        STA ZP.NEXT0
+        LDA ZP.NEXT1
+        ADC ZP.TOP1
+        STA ZP.NEXT1
+        LDA ZP.NEXT2
+        ADC ZP.TOP2
+        STA ZP.NEXT2
+        LDA ZP.NEXT3
+        ADC ZP.TOP3
+        STA ZP.NEXT3
+    }
+    
+    // 10^0 .. 10^9, 4 bytes each (low first)
+    const byte[] powersOfTen = {
+        0x01, 0x00, 0x00, 0x00,  0x0A, 0x00, 0x00, 0x00,  0x64, 0x00, 0x00, 0x00,
+        0xE8, 0x03, 0x00, 0x00,  0x10, 0x27, 0x00, 0x00,  0xA0, 0x86, 0x01, 0x00,
+        0x40, 0x42, 0x0F, 0x00,  0x80, 0x96, 0x98, 0x00,  0x00, 0xE1, 0xF5, 0x05,
+        0x00, 0xCA, 0x9A, 0x3B };
     
     scanCharLiteral()
     {

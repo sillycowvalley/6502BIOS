@@ -3,12 +3,12 @@ using Xunit.Abstractions;
 namespace Hopper6502.Bios.Tests;
 
 /// <summary>
-/// Blink and sieve, each in C (Applets/C/Samples), Hopper Assembly (Benchmarks) and VM assembly
-/// (Applets/VM/Samples): the same work in the three languages. The card is set up as the IDE's
+/// Blink, sieve, Fibo and Mandelbrot in C (Applets/C/Samples; no Fibo yet), Hopper Assembly
+/// (Benchmarks) and VM assembly (Applets/VM/Samples): the same work in the three languages. The card is set up as the IDE's
 /// Install /usr leaves it (the sources in /usr/src/c, /usr/src/asm and /usr/src/vasm, the units asm
 /// uses in /usr/include), and each program is built on the emulated v2 board at 14 MHz by cc, asm or
-/// vasm in its folder and run there. The sieves print the same text, and each fails if it gets more
-/// than 10% slower than its figure in Benchmarks/README.md; the blinks toggle pin 0 the same way and
+/// vasm in its folder and run there. Each version prints the same text, and each fails if it gets
+/// more than 10% slower than its figure in Benchmarks/README.md; the blinks toggle pin 0 the same way and
 /// stop on a key with "Stopped".
 /// </summary>
 public class SameWorkTests
@@ -29,13 +29,14 @@ public class SameWorkTests
         m.Disk.Write("bin/asm", Builds.Applet("Asm/asm.asm").Image, true);
         m.Disk.Write("bin/vasm", Builds.Applet("VM/vasm.asm").Image, true);
         m.Disk.Write("bin/vm", Builds.Applet("VM/VM.asm").Image, true);
-        foreach (string folder in new[] { "usr", "usr/src", "usr/src/c", "usr/src/vasm", "usr/src/asm", "usr/include", "usr/include/system", "usr/include/interface" })
+        foreach (string folder in new[] { "usr", "usr/src", "usr/src/c", "usr/src/vasm", "usr/src/asm", "usr/include", "usr/include/system", "usr/include/interface", "usr/include/c" })
             m.Disk.MakeFolder(folder);
         Copy(m, "Applets/C/Samples", "*.c", "usr/src/c");
         Copy(m, "Applets/VM/Samples", "*.vma", "usr/src/vasm");
         Copy(m, "Benchmarks", "*.asm", "usr/src/asm");
         Copy(m, "Applets/System", "*.asm", "usr/include/system");
         Copy(m, "Interface", "*.asm", "usr/include/interface");
+        Copy(m, "Applets/C/Runtime", "*.asm", "usr/include/c");
         m.Boot();
         return m;
     }
@@ -61,6 +62,8 @@ public class SameWorkTests
         string command = language switch { Language.C => $"cc {name}", Language.Asm => $"asm {name}.asm {name}", _ => $"vasm {name}" };
         m.Command("cd /usr/src/" + folder);
         string text = m.Command(command, 8_000_000_000).Replace("\r", "");
+        if (language == Language.C)
+            text += BoardConsole.BeforePrompt(m.WaitFor("$ ", 20_000_000_000)).Replace("\r", "");   // the asm cc chained to
         log.WriteLine($"$ {command}\n{text}");
         Assert.True(m.Disk.AllFiles().Any(f => f.Path == $"/usr/src/{folder}/{name}"), text);
         return m;
@@ -72,19 +75,45 @@ public class SameWorkTests
     [InlineData(Language.Vm, Recorded.SieveVm)]
     public void Sieve(Language language, long recorded)
     {
-        var m = Build(language, "sieve");
+        string text = Run(language, "sieve", recorded);
+        Assert.Matches(@"^10 iterations\n\n1899 primes\n\d+ ms\n$", text);
+    }
+
+    [Theory]
+    [InlineData(Language.Asm, Recorded.FiboAsm)]
+    [InlineData(Language.Vm, Recorded.FiboVm)]
+    public void Fibo(Language language, long recorded)
+    {
+        string text = Run(language, "fibo", recorded);
+        Assert.Matches(@"^Fibo \(16\) = 987\n\d+ ms\n$", text);
+    }
+
+    [Theory]
+    [InlineData(Language.Asm, "mandelbrot", Recorded.MandelbrotAsm)]
+    [InlineData(Language.C, "mandel", Recorded.MandelbrotC)]
+    [InlineData(Language.Vm, "mandel", Recorded.MandelbrotVm)]
+    public void Mandelbrot(Language language, string name, long recorded)
+    {
+        string text = Run(language, name, recorded);
+        Assert.StartsWith(RegularBenchmarkTests.MandelbrotPicture(), text);
+        Assert.Matches(@"\n\d+ ms\n$", text);
+    }
+
+    /// <summary>Builds "name" on the board, runs it there and checks its cycles; returns its output without CRs.</summary>
+    private string Run(Language language, string name, long recorded)
+    {
+        var m = Build(language, name);
         m.Mark();
-        m.Type("sieve\r");
+        m.Type(name + "\r");
         m.WaitFor("\n", 50_000_000);
         long start = m.LastMatchCycle;
         string text = BoardConsole.BeforePrompt(m.WaitFor("$ ", 20_000_000_000)).Replace("\r", "");
         long cycles = m.LastMatchCycle - start;
         log.WriteLine(text);
-        log.WriteLine($"sieve ({language}): {cycles:N0} cycles, {cycles / Hz:F2} s at 14 MHz");
-        Assert.StartsWith("10 iterations\n\n1899 primes\n", text);
-        Assert.Matches(@"^10 iterations\n\n1899 primes\n\d+ ms\n$", text);
-        Assert.True(cycles <= recorded * 11 / 10, $"sieve ({language}): {cycles} cycles, recorded {recorded}");
+        log.WriteLine($"{name} ({language}): {cycles:N0} cycles, {cycles / Hz:F2} s at 14 MHz");
+        Assert.True(cycles <= recorded * 11 / 10, $"{name} ({language}): {cycles} cycles, recorded {recorded}");
         m.Disk.Check();
+        return text;
     }
 
     [Theory]
@@ -121,8 +150,13 @@ public class SameWorkTests
     /// <summary>The sieve cycles in Benchmarks/README.md (14 MHz, built on the board).</summary>
     internal static class Recorded
     {
-        public const long SieveAsm = 11_638_763;
-        public const long SieveC = 151_309_711;
-        public const long SieveVm = 81_722_171;
+        public const long SieveAsm = 11_649_587;
+        public const long SieveC = 21_172_305;
+        public const long FiboAsm = 196_957;
+        public const long FiboVm = 2_091_438;
+        public const long MandelbrotAsm = 62_228_530;
+        public const long MandelbrotC = 67_655_117;
+        public const long MandelbrotVm = 84_555_602;
+        public const long SieveVm = 81_780_781;
     }
 }

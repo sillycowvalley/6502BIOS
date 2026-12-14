@@ -340,7 +340,7 @@ GP.NET.Status 0x40
 
 .CONST
     ZP.STR       0x1E
-    Print.String 0x11
+    Print.String 0x22
 
 .DATA
 str_hello "Hello, World!\n"
@@ -363,12 +363,12 @@ This example shows proper global variable usage for timing measurements:
     ZP.NEXT2     0x18
     ZP.STR       0x1E
     
-    Time.Delay   0x17
-    Time.Millis  0x18
-    Time.Seconds 0x19
-    Long.Sub     0x1B
-    Long.Print   0x1F
-    Print.String 0x11
+    Time.Delay   0x2E
+    Time.Millis  0x30
+    Time.Seconds 0x32
+    Long.Sub     0x36
+    Long.Print   0x3E
+    Print.String 0x22
     
     ; Global variable offsets
     GP.START.LOW  0x00   ; start millis low word
@@ -445,12 +445,12 @@ This complete working example demonstrates file operations, argument handling, a
     ZP.TOP       0x12
     ZP.TOP0      0x12
     
-    Print.NewLine 0x14
-    Print.Char    0x12
-    FOpen         0x30
-    FClose        0x31
-    FGetC         0x32
-    ArgGet        0x37
+    Print.NewLine 0x28
+    Print.Char    0x24
+    FOpen         0x60
+    FClose        0x62
+    FGetC         0x64
+    ArgGet        0x6E
 
 .DATA
 str_mode "r"
@@ -676,6 +676,9 @@ MULW     0xB0       ; Pop 2 words, push product (unsigned multiply)
 DIVW     0xB2       ; Pop 2 words, push quotient (unsigned divide)
 MODW     0xB4       ; Pop 2 words, push remainder (unsigned modulo)
 NOTW     0xB6       ; Pop word, push bitwise NOT
+MULI     0xB8       ; Pop 2 words, push product (signed; the low 16 bits, as MULW)
+DIVI     0xBA       ; Pop 2 words, push quotient (signed, truncated toward zero, as C)
+MODI     0xBC       ; Pop 2 words, push remainder (signed, the sign of the dividend, as C)
 ```
 
 **Note:** These are 16-bit operations. For signed multiply/divide, use Long math SYSCALLs.
@@ -804,7 +807,7 @@ PUSHDAX2 0xAA word  ; Pop index from stack, push (DATA_START + word offset + ind
 
 ### ⚠️ Important Note: SYSCALL Numeric IDs Required
 
-**The assembler currently requires numeric IDs for SYSCALL instructions**, not symbolic names. While this guide shows syscalls with descriptive names for clarity (e.g., `SYSCALL MemAllocate`), you must use the numeric ID in actual code:
+**SYSCALL takes the BIOS's own number** (even, from `Interface/BIOSInterface.asm`). **The assembler requires numeric IDs for SYSCALL instructions**, not symbolic names. While this guide shows syscalls with descriptive names for clarity (e.g., `SYSCALL MemAllocate`), you must use the numeric ID in actual code:
 
 ```asm
 ; DOCUMENTED STYLE (for readability in this guide):
@@ -816,8 +819,8 @@ SYSCALL 0x00           ; Use the numeric ID directly
 ; ALTERNATIVE - Define constants in .CONST section:
 .CONST
     MemAllocate  0x00
-    MemFree      0x01
-    PrintString  0x11
+    MemFree      0x02
+    PrintString  0x22
     
 ; Then use the constants:
 SYSCALL MemAllocate    ; Now resolves to 0x00 via constant lookup
@@ -841,7 +844,7 @@ BZF allocation_failed ; Branch if 0 (failed)
 ; ZP.IDX now contains pointer
 ```
 
-#### MemFree (0x01)
+#### MemFree (0x02)
 ```asm
 ; Free previously allocated memory
 ; Input:  ZP.IDX = address to free
@@ -851,7 +854,7 @@ POPZW ZP.IDX
 SYSCALL MemFree
 ```
 
-#### MemAvailable (0x02)
+#### MemAvailable (0x04)
 ```asm
 ; Get available free memory
 ; Input:  None
@@ -860,7 +863,7 @@ SYSCALL MemAvailable
 PUSHZW ZP.ACC       ; Get result
 ```
 
-#### MemMaximum (0x03)
+#### MemMaximum (0x06)
 ```asm
 ; Get largest contiguous free block
 ; Input:  None
@@ -870,7 +873,7 @@ SYSCALL MemMaximum
 
 ### File Operations
 
-#### FileExists (0x04)
+#### FileExists (0x08)
 ```asm
 ; Check if file exists
 ; Input:  ZP.STR = filename pointer
@@ -888,7 +891,7 @@ POPA
 SYSCALL FileExists
 ```
 
-#### FileDelete (0x05)
+#### FileDelete (0x0A)
 ```asm
 ; Delete file from storage
 ; Input:  ZP.STR = filename pointer
@@ -903,8 +906,9 @@ POPZW ZP.STR
 SYSCALL FileDelete
 ```
 
-#### FileDir (0x06)
+#### FileDir (0x0C)
 ```asm
+; Not in the v2 BIOS (InvalidSystemCall): /bin/ls lists folders
 ; List directory contents to serial
 ; Input:  None
 ; Output: C = 1 if successful
@@ -912,7 +916,7 @@ SYSCALL FileDelete
 SYSCALL FileDir
 ```
 
-#### FileStartSave (0x07)
+#### FileStartSave (0x0E)
 ```asm
 ; Open file for writing
 ; Input:  ZP.STR = filename pointer
@@ -927,7 +931,7 @@ POPZW ZP.STR
 SYSCALL FileStartSave
 ```
 
-#### FileAppendStream (0x08)
+#### FileAppendStream (0x10)
 ```asm
 ; Write data chunk to open file
 ; Input:  SectorSource = data pointer
@@ -935,7 +939,7 @@ SYSCALL FileStartSave
 ; Output: C = 1 if successful
 ```
 
-#### FileEndSave (0x09)
+#### FileEndSave (0x12)
 ```asm
 ; Close and finalize file
 ; Input:  A = 0x80 (executable) or 0x00 (data)
@@ -945,7 +949,7 @@ POPA
 SYSCALL FileEndSave
 ```
 
-#### FileStartLoad (0x0A)
+#### FileStartLoad (0x14)
 ```asm
 ; Open file for reading
 ; Input:  ZP.STR = filename pointer
@@ -963,7 +967,7 @@ POPA
 SYSCALL FileStartLoad
 ```
 
-#### FileNextStream (0x0B)
+#### FileNextStream (0x16)
 ```asm
 ; Read next chunk from open file
 ; Input:  None
@@ -975,7 +979,7 @@ PUSHC               ; Push carry flag
 BZF end_of_file     ; Branch if 0 (no more data)
 ```
 
-#### FileFormat (0x0C)
+#### FileFormat (0x18)
 ```asm
 ; Format storage system
 ; Input:  None
@@ -985,7 +989,7 @@ SYSCALL FileFormat
 
 ### Serial I/O
 
-#### SerialWriteChar (0x0D)
+#### SerialWriteChar (0x1A)
 ```asm
 ; Write character to serial port
 ; Input:  A = character
@@ -995,7 +999,7 @@ POPA
 SYSCALL SerialWriteChar
 ```
 
-#### SerialWaitForChar (0x0E)
+#### SerialWaitForChar (0x1C)
 ```asm
 ; Block until character available
 ; Input:  None
@@ -1004,7 +1008,7 @@ SYSCALL SerialWaitForChar
 ; A now contains the character
 ```
 
-#### SerialIsAvailable (0x0F)
+#### SerialIsAvailable (0x1E)
 ```asm
 ; Check if serial input available
 ; Input:  None
@@ -1016,7 +1020,7 @@ BZF no_input        ; Branch if 0 (no input)
 
 ### Break Detection
 
-#### IsBreak (0x10)
+#### IsBreak (0x20)
 ```asm
 ; Check for Ctrl+C or NMI break
 ; Input:  None
@@ -1028,7 +1032,7 @@ BNZF user_break     ; Branch if 1 (break detected)
 
 ### Console Output
 
-#### PrintString (0x11)
+#### PrintString (0x22)
 ```asm
 ; Print null-terminated string
 ; Input:  ZP.STR = string pointer
@@ -1043,7 +1047,7 @@ POPZW ZP.STR
 SYSCALL PrintString
 ```
 
-#### PrintChar (0x12)
+#### PrintChar (0x24)
 ```asm
 ; Print single character
 ; Input:  A = character
@@ -1053,7 +1057,7 @@ POPA
 SYSCALL PrintChar
 ```
 
-#### PrintHex (0x13)
+#### PrintHex (0x26)
 ```asm
 ; Print byte as 2 hex digits
 ; Input:  A = byte value
@@ -1063,7 +1067,7 @@ POPA
 SYSCALL PrintHex    ; Prints "A5"
 ```
 
-#### PrintNewLine (0x14)
+#### PrintNewLine (0x28)
 ```asm
 ; Print newline character
 ; Input:  None
@@ -1071,7 +1075,7 @@ SYSCALL PrintHex    ; Prints "A5"
 SYSCALL PrintNewLine
 ```
 
-#### PrintSpace (0x15)
+#### PrintSpace (0x2A)
 ```asm
 ; Print single space
 ; Input:  None
@@ -1079,7 +1083,7 @@ SYSCALL PrintNewLine
 SYSCALL PrintSpace
 ```
 
-#### PrintSpaces (0x16)
+#### PrintSpaces (0x2C)
 ```asm
 ; Print multiple spaces
 ; Input:  Y = space count
@@ -1091,7 +1095,7 @@ SYSCALL PrintSpaces  ; Print 8 spaces
 
 ### Timer Services
 
-#### TimeDelay (0x17)
+#### TimeDelay (0x2E)
 ```asm
 ; Delay execution
 ; Input:  ZP.TOP = milliseconds (32-bit)
@@ -1105,7 +1109,7 @@ POPZW 0x14          ; Store to ZP.TOP2-3 (or POPZW ZP.TOP+2)
 SYSCALL TimeDelay
 ```
 
-#### TimeMillis (0x18)
+#### TimeMillis (0x30)
 ```asm
 ; Get millisecond counter
 ; Input:  None
@@ -1114,7 +1118,7 @@ SYSCALL TimeMillis
 ; Result in ZP.TOP (4 bytes)
 ```
 
-#### TimeSeconds (0x19)
+#### TimeSeconds (0x32)
 ```asm
 ; Get seconds since boot
 ; Input:  None
@@ -1124,51 +1128,34 @@ SYSCALL TimeSeconds
 
 ### 32-bit Integer Math
 
-All long math operations use ZP.NEXT and ZP.TOP as 32-bit operands.
+All long math operations use ZP.NEXT and ZP.TOP as 32-bit operands. The v2 BIOS has no Long
+maths calls but LongPrint: `vm` runs LongAdd, LongSub and the comparisons itself (native code from
+`Applets/System/Long.asm`), so `SYSCALL` takes them as before. LongMul (0x38), LongDiv (0x3A) and
+LongMod (0x3C) answer InvalidSystemCall: multiply and divide with `MULW`, `DIVW` and `MODW`
+(or the signed `MULI`, `DIVI` and `MODI`).
 
-#### LongAdd (0x1A)
+#### LongAdd (0x34)
 ```asm
 ; 32-bit addition
 ; Input:  ZP.NEXT, ZP.TOP
 ; Output: ZP.NEXT = NEXT + TOP
 ```
 
-#### LongSub (0x1B)
+#### LongSub (0x36)
 ```asm
 ; 32-bit subtraction
 ; Input:  ZP.NEXT, ZP.TOP
 ; Output: ZP.NEXT = NEXT - TOP
 ```
 
-#### LongMul (0x1C)
-```asm
-; 32-bit multiplication
-; Input:  ZP.NEXT, ZP.TOP
-; Output: ZP.NEXT = NEXT * TOP
-```
-
-#### LongDiv (0x1D)
-```asm
-; 32-bit division
-; Input:  ZP.NEXT, ZP.TOP
-; Output: ZP.NEXT = NEXT / TOP
-```
-
-#### LongMod (0x1E)
-```asm
-; 32-bit modulo
-; Input:  ZP.NEXT, ZP.TOP
-; Output: ZP.NEXT = NEXT % TOP
-```
-
-#### LongPrint (0x1F)
+#### LongPrint (0x3E)
 ```asm
 ; Print 32-bit decimal number
 ; Input:  ZP.TOP = value to print
 ; Output: None (prints to serial)
 ```
 
-#### Long Comparisons (0x20-0x25)
+#### Long Comparisons (0x40-0x4A)
 ```asm
 ; All comparisons:
 ; Input:  ZP.NEXT, ZP.TOP
@@ -1184,7 +1171,7 @@ LongGE  ; C = 1 if NEXT >= TOP
 
 ### GPIO Operations
 
-#### PinMode (0x26)
+#### PinMode (0x4C)
 ```asm
 ; Configure pin direction
 ; Input:  A = pin number (0-15)
@@ -1199,7 +1186,7 @@ POPY                ; Y = mode
 SYSCALL PinMode
 ```
 
-#### PinRead (0x27)
+#### PinRead (0x4E)
 ```asm
 ; Read digital pin state
 ; Input:  A = pin number (0-15)
@@ -1214,7 +1201,7 @@ EQB                 ; Pop both, push 1 if equal, 0 if not equal
 BNZF pin_is_low     ; Branch if result is 1 (pin was LOW)
 ```
 
-#### PinWrite (0x28)
+#### PinWrite (0x50)
 ```asm
 ; Write digital pin state
 ; Input:  A = pin number (0-15)
@@ -1231,51 +1218,51 @@ SYSCALL PinWrite
 
 ### Float Math
 
-All float operations use IEEE 754 single precision format in ZP.NEXT and ZP.TOP.
+All float operations use IEEE 754 single precision format in ZP.NEXT and ZP.TOP. They are not in the v2 BIOS (InvalidSystemCall); the IDs stay reserved.
 
-#### FloatAdd (0x29)
+#### FloatAdd (0x52)
 ```asm
 ; Float addition
 ; Input:  ZP.NEXT, ZP.TOP (IEEE floats)
 ; Output: ZP.NEXT = NEXT + TOP
 ```
 
-#### FloatSub (0x2A)
+#### FloatSub (0x54)
 ```asm
 ; Float subtraction
 ; Input:  ZP.NEXT, ZP.TOP (IEEE floats)
 ; Output: ZP.NEXT = NEXT - TOP
 ```
 
-#### FloatMul (0x2B)
+#### FloatMul (0x56)
 ```asm
 ; Float multiplication
 ; Input:  ZP.NEXT, ZP.TOP (IEEE floats)
 ; Output: ZP.NEXT = NEXT * TOP
 ```
 
-#### FloatDiv (0x2C)
+#### FloatDiv (0x58)
 ```asm
 ; Float division
 ; Input:  ZP.NEXT, ZP.TOP (IEEE floats)
 ; Output: ZP.NEXT = NEXT / TOP
 ```
 
-#### FloatToLong (0x2D)
+#### FloatToLong (0x5A)
 ```asm
 ; Convert float to long
 ; Input:  ZP.NEXT (IEEE float)
 ; Output: ZP.NEXT = (long)NEXT
 ```
 
-#### FloatLT (0x2E)
+#### FloatLT (0x5C)
 ```asm
 ; Float less than
 ; Input:  ZP.NEXT, ZP.TOP (IEEE floats)
 ; Output: C = 1 if NEXT < TOP
 ```
 
-#### FloatEQ (0x2F)
+#### FloatEQ (0x5E)
 ```asm
 ; Float equality
 ; Input:  ZP.NEXT, ZP.TOP (IEEE floats)
@@ -1284,7 +1271,7 @@ All float operations use IEEE 754 single precision format in ZP.NEXT and ZP.TOP.
 
 ### File Handle Operations
 
-#### FOpen (0x30)
+#### FOpen (0x60)
 ```asm
 ; Open file with mode
 ; Input:  ZP.STR = filename pointer
@@ -1305,7 +1292,7 @@ SYSCALL FOpen
 ; Check ZP.TOP for NULL
 ```
 
-#### FClose (0x31)
+#### FClose (0x62)
 ```asm
 ; Close file handle
 ; Input:  ZP.NEXT = file handle
@@ -1315,7 +1302,7 @@ POPZW ZP.NEXT
 SYSCALL FClose
 ```
 
-#### FGetC (0x32)
+#### FGetC (0x64)
 ```asm
 ; Read character from file
 ; Input:  ZP.NEXT = file handle
@@ -1329,7 +1316,7 @@ EQW
 BNZF end_of_file     ; Branch if EOF reached
 ```
 
-#### FRead (0x33)
+#### FRead (0x66)
 ```asm
 ; Read data from file
 ; Input:  ZP.IDX = buffer pointer
@@ -1339,7 +1326,7 @@ BNZF end_of_file     ; Branch if EOF reached
 ; Output: ZP.TOP = bytes read or -1 on error
 ```
 
-#### FPutC (0x34)
+#### FPutC (0x68)
 ```asm
 ; Write character to file
 ; Input:  ZP.ACC = character (0-255)
@@ -1352,7 +1339,7 @@ POPZW ZP.NEXT
 SYSCALL FPutC
 ```
 
-#### FWrite (0x35)
+#### FWrite (0x6A)
 ```asm
 ; Write data to file
 ; Input:  ZP.IDX = buffer pointer
@@ -1364,7 +1351,7 @@ SYSCALL FPutC
 
 ### Command Line Arguments
 
-#### ArgCount (0x36)
+#### ArgCount (0x6C)
 ```asm
 ; Get argument count
 ; Input:  None
@@ -1373,7 +1360,7 @@ SYSCALL ArgCount
 ; A contains count
 ```
 
-#### ArgGet (0x37)
+#### ArgGet (0x6E)
 ```asm
 ; Get argument by index
 ; IMPORTANT: Argument indexing:
@@ -1669,11 +1656,11 @@ This pattern shows efficient file handle management by keeping the handle in ZP.
     ZP.TOP       0x12
     ZP.NEXT      0x16
     
-    Print.Char   0x12
-    FOpen        0x30
-    FClose       0x31
-    FGetC        0x32
-    ArgGet       0x37
+    Print.Char   0x24
+    FOpen        0x60
+    FClose       0x62
+    FGetC        0x64
+    ArgGet       0x6E
 
 .DATA
 str_mode "r"
@@ -1804,7 +1791,7 @@ This pattern shows how to allocate memory and store the pointer in a global vari
     ZP.IDX       0x1A
     
     Mem.Allocate 0x00
-    Mem.Free     0x01
+    Mem.Free     0x02
     
     ; Global variables
     GP.BufferPtr 0x00   ; 2-byte pointer to allocated memory
@@ -1952,10 +1939,10 @@ SHLW 8              ; Result: 0x0100
 For continuous hardware operation with user break capability:
 ```asm
 .CONST
-    GPIO.PinMode    0x26
-    GPIO.PinWrite   0x28
-    Time.Delay      0x17
-    IsBreak         0x10
+    GPIO.PinMode    0x4C
+    GPIO.PinWrite   0x50
+    Time.Delay      0x2E
+    IsBreak         0x20
     ZP.TOP          0x12
 
 .MAIN

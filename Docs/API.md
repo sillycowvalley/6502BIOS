@@ -59,18 +59,18 @@ calls keep.
 | `0x08` | FileExists | `0x2E` | TimeDelay | `0x54` | (FloatSub) |
 | `0x0A` | FileDelete | `0x30` | TimeMillis | `0x56` | (FloatMul) |
 | `0x0C` | (FileDir) | `0x32` | TimeSeconds | `0x58` | (FloatDiv) |
-| `0x0E` | FileStartSave | `0x34` | LongAdd | `0x5A` | (FloatToLong) |
-| `0x10` | FileAppendStream | `0x36` | LongSub | `0x5C` | (FloatLT) |
-| `0x12` | FileEndSave | `0x38` | LongMul | `0x5E` | (FloatEQ) |
-| `0x14` | FileStartLoad | `0x3A` | LongDiv | `0x60` | FOpen |
-| `0x16` | FileNextStream | `0x3C` | LongMod | `0x62` | FClose |
+| `0x0E` | FileStartSave | `0x34` | (LongAdd) | `0x5A` | (FloatToLong) |
+| `0x10` | FileAppendStream | `0x36` | (LongSub) | `0x5C` | (FloatLT) |
+| `0x12` | FileEndSave | `0x38` | (LongMul) | `0x5E` | (FloatEQ) |
+| `0x14` | FileStartLoad | `0x3A` | (LongDiv) | `0x60` | FOpen |
+| `0x16` | FileNextStream | `0x3C` | (LongMod) | `0x62` | FClose |
 | `0x18` | FileFormat | `0x3E` | LongPrint | `0x64` | FGetC |
-| `0x1A` | SerialWriteChar | `0x40` | LongLT | `0x66` | FRead |
-| `0x1C` | SerialWaitForChar | `0x42` | LongGT | `0x68` | FPutC |
-| `0x1E` | SerialIsAvailable | `0x44` | LongEQ | `0x6A` | FWrite |
-| `0x20` | IsBreak | `0x46` | LongNE | `0x6C` | ArgCount |
-| `0x22` | PrintString | `0x48` | LongLE | `0x6E` | ArgGet |
-| `0x24` | PrintChar | `0x4A` | LongGE | `0x70` | FileLoad |
+| `0x1A` | SerialWriteChar | `0x40` | (LongLT) | `0x66` | FRead |
+| `0x1C` | SerialWaitForChar | `0x42` | (LongGT) | `0x68` | FPutC |
+| `0x1E` | SerialIsAvailable | `0x44` | (LongEQ) | `0x6A` | FWrite |
+| `0x20` | IsBreak | `0x46` | (LongNE) | `0x6C` | ArgCount |
+| `0x22` | PrintString | `0x48` | (LongLE) | `0x6E` | ArgGet |
+| `0x24` | PrintChar | `0x4A` | (LongGE) | `0x70` | FileLoad |
 | | | | | `0x72` | FileSize |
 | | | | | `0x74` | (FlashErase, v3) |
 | | | | | `0x76` | (FlashWrite, v3) |
@@ -80,9 +80,13 @@ calls keep.
 | | | | | `0x7E` | FileEntry |
 | | | | | `0x80` | DiskFree |
 | | | | | `0x82` | MemAllocateRaw |
+| | | | | `0x84` | Chain |
 
 Any other ID returns C clear with `ErrorID.InvalidSystemCall`, and so do the IDs in brackets:
 
+- The Long maths IDs `0x34`-`0x4A` (all but LongPrint, `0x3E`) are kept free: the code is in
+  `Applets/System/Long.asm`, which an applet carries only the methods it calls of. See
+  [32-bit integer maths](#32-bit-integer-maths).
 - The float IDs `0x52`-`0x5E` are kept free: the code is in `Applets/System/Float.asm`, which an
   applet that wants floats uses (it carries the code, about 1.2K). See [Floating point](#floating-point).
 - FileDir (`0x0C`) is gone: `ls` (in `/bin`) lists a folder with FileEntry.
@@ -321,29 +325,39 @@ PinMode and PinWrite return C set on success.
 
 ## 32-bit integer maths
 
-Values are signed 32-bit, LSB first. Results go to `NEXT`; comparisons return C.
+Values are signed 32-bit, LSB first. The BIOS has one call, LongPrint; the rest is native code in
+`Applets/System/Long.asm`, the methods of its unit `Long`. An applet carries only the methods it
+calls (Long.Mul alone does not bring Div), and a call is a `JSR`, not a trip through the BIOS.
 
-| ID | Call | Result |
+| ID or method | Name | Result |
 |----|------|--------|
-| `0x34` | **LongAdd** | `NEXT = NEXT + TOP` |
-| `0x36` | **LongSub** | `NEXT = NEXT - TOP` |
-| `0x38` | **LongMul** | `NEXT = NEXT * TOP` |
-| `0x3A` | **LongDiv** | `NEXT = NEXT / TOP` (C clear and `DivisionByZero` if `TOP = 0`) |
-| `0x3C` | **LongMod** | `NEXT = NEXT % TOP` |
-| `0x3E` | **LongPrint** | Prints `TOP` in decimal |
-| `0x40` | **LongLT** | C = `NEXT < TOP` |
-| `0x42` | **LongGT** | C = `NEXT > TOP` |
-| `0x44` | **LongEQ** | C = `NEXT == TOP` |
-| `0x46` | **LongNE** | C = `NEXT != TOP` |
-| `0x48` | **LongLE** | C = `NEXT <= TOP` |
-| `0x4A` | **LongGE** | C = `NEXT >= TOP` |
+| `0x3E` | **LongPrint** (`Long.Print`) | Prints `TOP` in decimal (`-` if negative). The BIOS call |
+| `Long.Add` | (`0x34`) | `NEXT = NEXT + TOP` |
+| `Long.Sub` | (`0x36`) | `NEXT = NEXT - TOP` |
+| `Long.Mul` | (`0x38`) | `NEXT = NEXT * TOP` |
+| `Long.Div` | (`0x3A`) | `NEXT = NEXT / TOP` (C clear and `DivisionByZero` if `TOP = 0`) |
+| `Long.Mod` | (`0x3C`) | `NEXT = NEXT % TOP` (C clear and `DivisionByZero` if `TOP = 0`) |
+| `Long.LT` | (`0x40`) | C = `NEXT < TOP` |
+| `Long.GT` | (`0x42`) | C = `NEXT > TOP` |
+| `Long.EQ` | (`0x44`) | C = `NEXT == TOP` |
+| `Long.NE` | (`0x46`) | C = `NEXT != TOP` |
+| `Long.LE` | (`0x48`) | C = `NEXT <= TOP` |
+| `Long.GE` | (`0x4A`) | C = `NEXT >= TOP` |
 
 **Behaviour**
-- No call changes `TOP`; comparisons change neither `NEXT` nor `TOP`.
-- LongAdd, LongSub and LongMul return C set (results wrap modulo 2^32).
-- LongDiv truncates toward zero; LongMod has the sign of `NEXT`. `-2147483648 / -1` gives
-  `-2147483648`.
+- No method changes `TOP`; comparisons change neither `NEXT` nor `TOP`. Y is kept, X is not.
+  Scratch: `M0`-`M15`.
+- Add, Sub and Mul return C set (results wrap modulo 2^32).
+- Div truncates toward zero; Mod has the sign of `NEXT`. `-2147483648 / -1` gives
+  `-2147483648`. On division by zero `NEXT` is unchanged.
 - Signed comparisons are correct for all operands, including those more than 2^31 apart.
+- Small values are quick: Mul multiplies 8 x 16 or 16 x 16 bits when both magnitudes are below
+  65536, else shifts and adds until the smaller one runs out of bits; Div and Mod by a divisor
+  below 256 divide a byte at a time, and wider divisions skip the dividend's leading zero bytes
+  and as many bytes as the divisor has.
+- The IDs in brackets answer `InvalidSystemCall` (the v3 BIOS still has them). In a VM program,
+  `SYSCALL` with LongAdd, LongSub or a comparison runs this code inside `vm`
+  ([VMOverview.md](../Applets/VM/Docs/VMOverview.md)).
 
 ---
 
@@ -352,7 +366,7 @@ Values are signed 32-bit, LSB first. Results go to `NEXT`; comparisons return C.
 IEEE 754 single precision in `NEXT` and `TOP`. The v2 BIOS has no float calls (to make room for
 folders in the 8K ROM): `Applets/System/Float.asm` is the code, and an applet that uses it carries
 it (about 1.2K). The calls are methods of its unit `Float`; they use `M0`-`M17` as scratch and do
-not keep Y. IDs `0x29`-`0x2F` answer `InvalidSystemCall` (the v3 BIOS still has them).
+not keep Y. IDs `0x52`-`0x5E` answer `InvalidSystemCall` (the v3 BIOS still has them).
 
 | Method | Result |
 |--------|--------|
@@ -361,6 +375,8 @@ not keep Y. IDs `0x29`-`0x2F` answer `InvalidSystemCall` (the v3 BIOS still has 
 | `Float.Mul` | `NEXT = NEXT * TOP` |
 | `Float.Div` | `NEXT = NEXT / TOP` (`x / 0` is infinity, `0 / 0` is NaN; no error) |
 | `Float.ToLong` | `NEXT = (long)NEXT` |
+| `Float.FromLong` | `NEXT = (float)NEXT`: the long in `NEXT`, rounded to nearest (ties to even) |
+| `Float.Print` | Prints the float in `TOP` in decimal; A = the number of fraction digits (0-9) |
 | `Float.LT`, `Float.EQ`, `Float.NE`, `Float.GE`, `Float.LE`, `Float.GT` | C = the comparison |
 
 **Behaviour**
@@ -369,7 +385,22 @@ not keep Y. IDs `0x29`-`0x2F` answer `InvalidSystemCall` (the v3 BIOS still has 
 - Denormal inputs count as zero, and results too small for a normal number become zero.
 - `Float.ToLong` truncates toward zero; NaN, infinities and values outside
   -2147483648 .. 2147483647 return C clear with `NumericOverflow` in `LastError`.
+- `Float.Print` prints `-` if the sign is set (so `-0.0` prints `-0.000000` with A = 6), the
+  integer part, then with A from 1 to 9 a `.` and A digits (A = 0: no point; more than 9 counts as
+  9). The digits are those of the exact value rounded at the last one printed, halves away from
+  zero (`2.5` with A = 0 prints `3`; `float.MaxValue` prints all 39 digits). NaN prints `nan`,
+  the infinities `inf` and `-inf`. It keeps `NEXT` and uses up to 50 bytes of the stack.
 - `TOP` is not changed.
+- Speed: Mul multiplies by the multiplier a byte at a time, skips its zero bytes (and takes as
+  the multiplier the operand whose low mantissa byte is zero, such as `2.0` or `0.75`); Add lines
+  up the smaller operand a byte at a time, then a bit; operands that are both ordinary numbers
+  skip the checks for zero, infinity and NaN. The Mandelbrot samples (`fmandel.c`,
+  `mandoled.asm`) draw the whole set in 49 s and 44 s at 14 MHz.
+
+`Long.asm` and `Float.asm` use no other unit: outside themselves they name only `ZP`'s `TOP`,
+`NEXT`, `M0`-`M17`, `LastError` and `BIOSDISPATCH`, and make their BIOS calls (LongPrint,
+PrintChar) by number. An applet gets those names from `Interface/ZeroPage.asm`, a C program from
+`Applets/C/Runtime/CZP.asm`.
 
 ---
 
@@ -383,8 +414,16 @@ runs through `vm` the line reads `vm path ...`.
 |----|------|----|-----|
 | `0x6C` | **ArgCount** | - | A = number of arguments including the command. C set |
 | `0x6E` | **ArgGet** | A = index (`0` = command) | `STR` = pointer to the argument; C clear if out of range |
+| `0x84` | **Chain** | `STR` = a command line, at most 63 characters (for example `asm sieve`) | C set: the shell runs it when the program returns. C clear with `FilenameTooLong` if it is longer: nothing waits |
 
 Arguments are as typed: letters (either case), digits, `.`, `-` and `/` (the shell drops other characters).
+
+**Chain** ([Shell.md](Shell.md#chained-commands)). The BIOS copies the line, so it may be anywhere,
+also in the heap. When the program returns, the shell prints its prompt and the line, then runs
+it exactly as if it had been typed (built-in commands, the current folder then `/bin`, arguments
+as usual). One line waits at a time: a new call replaces it, and an empty line cancels it. A
+break (Ctrl-C or NMI) while the program runs drops it. The chained program may chain again.
+The wrapper is `Args.Chain()` in `Applets/System/Args.asm`.
 
 ---
 

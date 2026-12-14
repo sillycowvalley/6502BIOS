@@ -46,6 +46,17 @@ public class SysCallTests
 
     private static string Hex(int v) => unchecked((uint)v).ToString("X8");
 
+    // the line MATH and NUMBERS print for a pair
+    private static string Expected(int a, int b)
+    {
+        string div, mod;
+        if (b == 0) div = mod = "DZ------";
+        else if (a == int.MinValue && b == -1) { div = Hex(int.MinValue); mod = Hex(0); }
+        else { div = Hex(a / b); mod = Hex(a % b); }
+        string flags = string.Concat(new[] { a < b, a > b, a == b, a != b, a <= b, a >= b }.Select(f => f ? '1' : '0'));
+        return $"{Hex(unchecked(a + b))} {Hex(unchecked(a - b))} {Hex(unchecked(a * b))} {div} {mod} {flags}";
+    }
+
     [Fact]
     public void LongMathsMatchesCSharp()
     {
@@ -55,12 +66,40 @@ public class SysCallTests
         for (int i = 0; i < pairs.Length; i++)
         {
             var (a, b) = pairs[i];
-            string div, mod;
-            if (b == 0) div = mod = "DZ------";
-            else if (a == int.MinValue && b == -1) { div = Hex(int.MinValue); mod = Hex(0); }
-            else { div = Hex(a / b); mod = Hex(a % b); }
-            string flags = string.Concat(new[] { a < b, a > b, a == b, a != b, a <= b, a >= b }.Select(f => f ? '1' : '0'));
-            string expected = $"{Hex(unchecked(a + b))} {Hex(unchecked(a - b))} {Hex(unchecked(a * b))} {div} {mod} {flags}";
+            string expected = Expected(a, b);
+            Assert.True(expected == lines[i], $"pair {i} ({a}, {b}): expected {expected}, got {lines[i]}");
+        }
+    }
+
+    /// <summary>
+    /// Applets/System/Long.asm against C# over random pairs of every size (each of Long's paths:
+    /// 8 x 16 and 16 x 16 multiplies, a byte divisor, wide divisors and dividends, signs).
+    /// </summary>
+    [Fact]
+    public void LongMathsMatchesCSharpForRandomPairs()
+    {
+        var random = new Random(65021);
+        int Value()
+        {
+            int bits = random.Next(0, 33);                          // 0..32 significant bits
+            long v = bits == 0 ? 0 : random.NextInt64(1L << (bits - 1), 1L << bits);
+            if (random.Next(3) == 0) v = -v;
+            return unchecked((int)v);
+        }
+        var cases = new List<(int A, int B)>();
+        for (int i = 0; i < 400; i++) cases.Add((Value(), Value()));
+        foreach (int a in new[] { 0, 1, -1, 255, 256, -256, 65535, 65536, -65536, 0x1000000, int.MaxValue, int.MinValue })
+            foreach (int b in new[] { 1, -1, 10, 255, 256, 1000, 65535, 65536, 0x1000000, -0x1000000, int.MaxValue, int.MinValue })
+                cases.Add((a, b));
+        var data = new List<byte>();
+        foreach (var (a, b) in cases) { data.AddRange(BitConverter.GetBytes(a)); data.AddRange(BitConverter.GetBytes(b)); }
+        var m = WithSysTest(disk => disk.Write("LONGS.DAT", data.ToArray(), false));
+        string[] lines = m.Command("systest NUMBERS", 4_000_000_000).Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        Assert.Equal(cases.Count, lines.Length);
+        for (int i = 0; i < cases.Count; i++)
+        {
+            var (a, b) = cases[i];
+            string expected = Expected(a, b);
             Assert.True(expected == lines[i], $"pair {i} ({a}, {b}): expected {expected}, got {lines[i]}");
         }
     }
@@ -137,6 +176,7 @@ public class SysCallTests
     [InlineData("systest MONO", "^M OK\\n$")]
     [InlineData("systest GPIO", "^G OK\\n$")]
     [InlineData("systest INVALID", "^I OK\\n$")]
+    [InlineData("systest UNUSED", "^U OK\\n$")]
     [InlineData("systest REGS", "R OK\\n$")]
     [InlineData("systest CFILE", "^C OK\\n$")]
     [InlineData("systest STREAM", "^F OK\\n$")]

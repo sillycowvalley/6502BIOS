@@ -206,8 +206,191 @@ unit Runtime
         PLX
     }
     
+    // NEXT / TOP: the quotient in NEXT, the remainder in ACC (ZP words). operandH bit 1 set:
+    // signed (truncated toward zero, the remainder has the sign of NEXT), else unsigned.
+    // Uses A, X and operandL; keeps Y (the VM's PC). By 0: the quotient is 0xFFFF.
+    divideOperands()
+    {
+        LDA operandH
+        AND #0b00000010
+        if (NZ)
+        {
+            LDA ZP.NEXT1
+            if (MI)
+            {
+                LDA operandH      // the remainder and the quotient are negative
+                ORA #0b11000000
+                STA operandH
+                SEC               // NEXT = -NEXT
+                LDA #0
+                SBC ZP.NEXT0
+                STA ZP.NEXT0
+                LDA #0
+                SBC ZP.NEXT1
+                STA ZP.NEXT1
+            }
+            LDA ZP.TOP1
+            if (MI)
+            {
+                LDA operandH      // the quotient's sign flips
+                EOR #0b01000000
+                STA operandH
+                SEC               // TOP = -TOP
+                LDA #0
+                SBC ZP.TOP0
+                STA ZP.TOP0
+                LDA #0
+                SBC ZP.TOP1
+                STA ZP.TOP1
+            }
+        }
+        
+        LDA ZP.TOP1
+        if (Z)
+        {
+            // a divisor below 256: the remainder fits in A (and C), a byte of NEXT at a
+            // time, from the top; a zero high byte is skipped (its quotient byte is 0)
+            LDX #1
+            LDA ZP.NEXT1
+            if (Z) { DEX }
+            LDA #0            // the remainder
+            loop
+            {
+                PHA
+                LDA #8
+                STA ZP.ACCH   // the bit count
+                PLA
+                loop
+                {
+                    ASL ZP.NEXT0, X
+                    ROL A
+                    if (C)
+                    {
+                        SBC ZP.TOP0   // a 9-bit remainder is always at least TOP (C is set)
+                        INC ZP.NEXT0, X
+                    }
+                    else
+                    {
+                        CMP ZP.TOP0
+                        if (C)
+                        {
+                            SBC ZP.TOP0
+                            INC ZP.NEXT0, X
+                        }
+                    }
+                    DEC ZP.ACCH
+                    if (Z) { break; }
+                }
+                DEX
+                if (MI) { break; }
+            }
+            STA ZP.ACCL
+            STZ ZP.ACCH
+        }
+        else
+        {
+            // unsigned: shift NEXT into the remainder, subtract TOP where it fits, 16 steps
+            STZ ZP.ACCL
+            STZ ZP.ACCH
+            LDX #16
+            loop
+            {
+                ASL ZP.NEXT0
+                ROL ZP.NEXT1
+                ROL ZP.ACCL
+                ROL ZP.ACCH
+                if (C)
+                {
+                    // a 17-bit remainder is always at least TOP
+                    SEC
+                    LDA ZP.ACCL
+                    SBC ZP.TOP0
+                    STA ZP.ACCL
+                    LDA ZP.ACCH
+                    SBC ZP.TOP1
+                    STA ZP.ACCH
+                    INC ZP.NEXT0
+                }
+                else
+                {
+                    SEC
+                    LDA ZP.ACCL
+                    SBC ZP.TOP0
+                    STA operandL
+                    LDA ZP.ACCH
+                    SBC ZP.TOP1
+                    if (C)            // it fits
+                    {
+                        STA ZP.ACCH
+                        LDA operandL
+                        STA ZP.ACCL
+                        INC ZP.NEXT0
+                    }
+                }
+                DEX
+                if (Z) { break; }
+            }
+        }
+        
+        LDA operandH
+        AND #0b01000000
+        if (NZ)
+        {
+            SEC                   // quotient = -quotient
+            LDA #0
+            SBC ZP.NEXT0
+            STA ZP.NEXT0
+            LDA #0
+            SBC ZP.NEXT1
+            STA ZP.NEXT1
+        }
+        LDA operandH
+        if (MI)
+        {
+            SEC                   // remainder = -remainder
+            LDA #0
+            SBC ZP.ACCL
+            STA ZP.ACCL
+            LDA #0
+            SBC ZP.ACCH
+            STA ZP.ACCH
+        }
+    }
+    
+    // The BIOS has no integer maths calls but LongPrint: SYSCALL LongAdd, LongSub and the
+    // comparisons (LongLT .. LongGE) run System/Long's native code here, so VM programs call
+    // them as before. LongMul, LongDiv and LongMod go to the BIOS (InvalidSystemCall): a VM
+    // program multiplies and divides with MULW, DIVW and MODW.
+    const uint[] longCalls = {
+        Long.Add, Long.Sub, Runtime.toBIOS, Runtime.toBIOS, Runtime.toBIOS, Runtime.toBIOS, // 0x34
+        Long.LT, Long.GT, Long.EQ, Long.NE, Long.LE, Long.GE                                // 0x40
+    };
+
     dispatchBIOS() noopt
     {
+        CPX # SysCall.LongAdd
+        if (C)
+        {
+            CPX # SysCall.PinMode       // the first ID after the Long calls
+            if (NC)
+            {
+                TXA
+                SEC
+                SBC # SysCall.LongAdd
+                TAX
+                JMP [longCalls, X]
+            }
+        }
+        JMP [ZP.BIOSDISPATCH]
+    }
+
+    // X = the call's ID less LongAdd: the BIOS call
+    toBIOS() noopt
+    {
+        TXA
+        CLC
+        ADC # SysCall.LongAdd
+        TAX
         JMP [ZP.BIOSDISPATCH]
     }
     
@@ -595,62 +778,172 @@ SUBW:
             TAX
             JMP [opCodeJumps, X]  
             
-DIVW:
-            LDA # SysCall.LongDiv
-            BRA longOp
-            
-MODW:
-            LDA # SysCall.LongMod
-            BRA longOp
-            
-MULW:
-            LDA # SysCall.LongMul
-            // fall through
-longOp:
-            // NEXT op TOP on the words at SP+3/SP+4 and SP+1/SP+2 (A = the BIOS call): pop 4, push 2
-            STA operandL      // the BIOS call
-            TSX               // Get stack pointer to X
-            
-            // Load operands from stack to zero page
-            // TOP:  SP+1=TOP1(MSB), SP+2=TOP0(LSB)
-            // NEXT: SP+3=NEXT1(MSB), SP+4=NEXT0(LSB)
-            
-            // Load NEXT (second operand)
-            LDA 0x0104, X     // Load NEXT0 (LSB at SP+4)
-            STA ZP.NEXT0
-            LDA 0x0103, X     // Load NEXT1 (MSB at SP+3)
-            STA ZP.NEXT1
-                        
-            // Load TOP (first operand)
-            LDA 0x0102, X     // Load TOP0 (LSB at SP+2)
-            STA ZP.TOP0
-            LDA 0x0101, X     // Load TOP1 (MSB at SP+1)
+MULI:
+            // NEXT * TOP, signed: the product of the sizes, negated if the signs differ (the
+            // low 16 bits, as MULW gives, but a small negative number is a small multiplier)
+            PLA
             STA ZP.TOP1
-            
-            STZ ZP.NEXT2      // Zero high word
-            STZ ZP.NEXT3
-            STZ ZP.TOP2       // Zero high word
-            STZ ZP.TOP3
-            
-            INX INX TXS       // Remove top word (net: pop 4, push 2)
-            
-            // Call the BIOS (it munts X)
-            LDX operandL
-            PHY
-            dispatchBIOS();
-            PLY
-            
-            // Store result back to stack (now at SP+1, SP+2)
-            TSX
-            LDA ZP.NEXT0      // Get result LSB
-            STA 0x0102, X
-            LDA ZP.NEXT1      // Get result MSB
-            STA 0x0101, X
+            PLA
+            STA ZP.TOP0
+            PLA
+            STA ZP.NEXT1
+            PLA
+            STA ZP.NEXT0
+            STZ operandH      // bit 7: negate the product
+            LDA ZP.NEXT1
+            if (MI)
+            {
+                SEC           // NEXT = -NEXT
+                LDA #0
+                SBC ZP.NEXT0
+                STA ZP.NEXT0
+                LDA #0
+                SBC ZP.NEXT1
+                STA ZP.NEXT1
+                LDA #0b10000000
+                STA operandH
+            }
+            LDA ZP.TOP1
+            if (MI)
+            {
+                SEC           // TOP = -TOP
+                LDA #0
+                SBC ZP.TOP0
+                STA ZP.TOP0
+                LDA #0
+                SBC ZP.TOP1
+                STA ZP.TOP1
+                LDA operandH
+                EOR #0b10000000
+                STA operandH
+            }
+            BRA multiply
+MULW:
+            // NEXT * TOP (low 16 bits): pop 4, push 2
+            PLA
+            STA ZP.TOP1
+            PLA
+            STA ZP.TOP0
+            PLA
+            STA ZP.NEXT1
+            PLA
+            STA ZP.NEXT0
+            STZ operandH
+multiply:
+            // the smaller one multiplies: TOP = min, NEXT = max
+            LDA ZP.NEXT1
+            CMP ZP.TOP1
+            if (Z)
+            {
+                LDA ZP.NEXT0
+                CMP ZP.TOP0
+            }
+            if (NC)           // NEXT < TOP: swap them
+            {
+                LDX ZP.TOP0
+                LDA ZP.NEXT0
+                STA ZP.TOP0
+                STX ZP.NEXT0
+                LDX ZP.TOP1
+                LDA ZP.NEXT1
+                STA ZP.TOP1
+                STX ZP.NEXT1
+            }
+            STZ ZP.ACCL       // the product
+            STZ ZP.ACCH
+            loop
+            {
+                LDA ZP.TOP0   // no multiplier bits left: done
+                ORA ZP.TOP1
+                if (Z) { break; }
+                LSR ZP.TOP1   // the next bit of the multiplier
+                ROR ZP.TOP0
+                if (C)
+                {
+                    CLC
+                    LDA ZP.ACCL
+                    ADC ZP.NEXT0
+                    STA ZP.ACCL
+                    LDA ZP.ACCH
+                    ADC ZP.NEXT1
+                    STA ZP.ACCH
+                }
+                ASL ZP.NEXT0
+                ROL ZP.NEXT1
+            }
+            LDA operandH
+            if (MI)
+            {
+                SEC           // product = -product
+                LDA #0
+                SBC ZP.ACCL
+                STA ZP.ACCL
+                LDA #0
+                SBC ZP.ACCH
+                STA ZP.ACCH
+            }
+            LDA ZP.ACCL
+            PHA
+            LDA ZP.ACCH
+            PHA
             
             LDA [codePage], Y
             INY
             TAX
-            JMP [opCodeJumps, X]           
+            JMP [opCodeJumps, X]
+            
+            // The divisions. operandH: bit 0 set = push the remainder (else the quotient),
+            // bit 6 = the quotient is negative, bit 7 = the remainder (the dividend) is negative.
+DIVW:
+            // NEXT / TOP, unsigned: pop 4, push 2
+            STZ operandH
+            BRA divide
+MODW:
+            // NEXT % TOP, unsigned: pop 4, push 2
+            LDA #0b00000001
+            STA operandH
+            BRA divide
+DIVI:
+            // NEXT / TOP, signed, truncated toward zero: pop 4, push 2
+            LDA #0b00000010   // bit 1: signed
+            STA operandH
+            BRA divide
+MODI:
+            // NEXT % TOP, signed, with the sign of NEXT: pop 4, push 2
+            LDA #0b00000011
+            STA operandH
+divide:
+            PLA
+            STA ZP.TOP1
+            PLA
+            STA ZP.TOP0
+            PLA
+            STA ZP.NEXT1
+            PLA
+            STA ZP.NEXT0
+            divideOperands();
+            
+            LDA operandH
+            AND #0b00000001
+            if (Z)
+            {
+                LDA ZP.NEXT0  // the quotient
+                PHA
+                LDA ZP.NEXT1
+                PHA
+            }
+            else
+            {
+                LDA ZP.ACCL   // the remainder
+                PHA
+                LDA ZP.ACCH
+                PHA
+            }
+            
+            LDA [codePage], Y
+            INY
+            TAX
+            JMP [opCodeJumps, X]
             
 XORB:                    
             TSX               // Get stack pointer to X

@@ -1,12 +1,12 @@
 unit AsmOut
 {
-    // cca's output: the Hopper Assembly text it writes, a line at a time, into a 256-byte
+    // cc's output: the Hopper Assembly text it writes, a line at a time, into a 256-byte
     // buffer that goes to the file whenever it fills (File.AppendStream).
     // Lines are indented by `depth` (4 spaces a level) when their first character is written.
 
     uses "../System/File"
 
-    friend AsmGen, CCA;
+    friend AsmGen, CC;
 
     const byte outSlots   = 0x86;
     const byte outBuffer  = outSlots+0;   // the 256-byte buffer

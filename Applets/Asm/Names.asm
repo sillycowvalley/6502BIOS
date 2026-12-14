@@ -7,10 +7,11 @@ unit Names
     // A name entry (one per distinct identifier part, "ZP.ACCL" is two):
     //   +0 next (2)    the next entry in its hash bucket
     //   +2 decls (2)   its first declaration (0: none)
-    //   +4 mnem (2)    its opcode record when it is a mnemonic (0: not one)
-    //   +6 flags (1)   bit 0: #define'd
-    //   +7 len (1)
-    //   +8 the characters
+    //   +4 flags (1)   bit 0: #define'd, bit 1: a file read already, bit 2: Statement,
+    //                  bit 3: IsMnemonic
+    //   +5 len (1)
+    //   +6 the characters
+    //   then, for a mnemonic, its opcode record (2)
     //
     // A declaration (20 bytes), chained from its name entry in the order they were declared:
     //   +0 next (2)    the next declaration of the same name
@@ -55,10 +56,14 @@ unit Names
 
     const byte oNext  = 0;
     const byte oDecls = 2;
-    const byte oMnem  = 4;
-    const byte oFlags = 6;
-    const byte oLen   = 7;
-    const byte oChars = 8;
+    const byte oFlags = 4;
+    const byte oLen   = 5;
+    const byte oChars = 6;
+
+    // a name entry's flag: a keyword that starts a statement (if ... continue)
+    const byte Statement = 0x04;
+    // and one that is a mnemonic (its opcode record follows its characters)
+    const byte IsMnemonic = 0x08;
 
     const byte dNext  = 0;
     const byte dKind  = 2;
@@ -126,6 +131,18 @@ unit Names
             PHX
             internCounted();
             PLX
+            // the keywords that start a statement (if ... continue) are flagged
+            CPX #(Kw.If * 2)
+            if (C)
+            {
+                CPX #(Kw.Continue * 2 + 1)
+                if (NC)
+                {
+                    LDY # oFlags
+                    LDA # Statement
+                    STA [AZ.name], Y
+                }
+            }
             LDA AZ.nameL
             STA AZ.keywords, X
             LDA AZ.nameH
@@ -179,20 +196,19 @@ unit Names
     Intern()
     {
         // hash: rotate and add each character
-        STZ AZ.hash
-        LDY #0
+        LDA #0
+        TAY
         loop
         {
             CPY AZ.len
             if (Z) { break; }
-            LDA AZ.hash
             ASL A
             ADC #0
             CLC
             ADC [AZ.q], Y
-            STA AZ.hash
             INY
         }
+        STA AZ.hash
         LDX AZ.hash
         LDA AZ.bucketLo, X
         STA AZ.pL
@@ -245,10 +261,20 @@ unit Names
             STA AZ.pH
             STX AZ.pL
         }
-        // a new entry: 8 + len bytes below symTop
+        // a new entry: 6 + len bytes below symTop, 2 more for a mnemonic
+        LDA AZ.qL
+        STA AZ.rL
+        LDA AZ.qH
+        STA AZ.rH
+        OpTable.Find();                       // AZ.r = the characters, AZ.len
+        LDA #0
+        if (C) { LDA # IsMnemonic }
+        STA AZ.t2
         CLC
         LDA AZ.len
         ADC # oChars
+        LDX AZ.t2
+        if (NZ) { INC A INC A }
         Store.AllocSym();                    // AZ.p = the new bytes
         LDX AZ.hash
         LDY # oNext
@@ -269,10 +295,7 @@ unit Names
         INY
         STA [AZ.name], Y
         INY
-        STA [AZ.name], Y                     // mnem
-        INY
-        STA [AZ.name], Y
-        INY
+        LDA AZ.t2
         STA [AZ.name], Y                     // flags
         INY
         LDA AZ.len
@@ -294,17 +317,35 @@ unit Names
             STA [AZ.r], Y
             INY
         }
-        // a mnemonic? (3 or 4 characters)
-        OpTable.Find();                       // AZ.r = the characters, AZ.len
-        if (C)
+        // then a mnemonic's opcode record
+        LDA AZ.t2
+        if (NZ)
         {
-            LDY # oMnem
             LDA AZ.opRecL
-            STA [AZ.name], Y
+            STA [AZ.r], Y
             INY
             LDA AZ.opRecH
-            STA [AZ.name], Y
+            STA [AZ.r], Y
         }
+    }
+
+    // AZ.name: Out: Z clear and AZ.opRec = its opcode record if it is a mnemonic, Z set if not.
+    Mnemonic()
+    {
+        LDY # oFlags
+        LDA [AZ.name], Y
+        AND # IsMnemonic
+        if (Z) { return; }
+        INY                                   // oLen
+        LDA [AZ.name], Y
+        CLC
+        ADC # oChars
+        TAY
+        LDA [AZ.name], Y
+        STA AZ.opRecL
+        INY
+        LDA [AZ.name], Y
+        STA AZ.opRecH                         // not 0: Z clear
     }
 
     // Makes a declaration of kind A for the name entry AZ.name, in unit AZ.unit, at the end of

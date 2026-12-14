@@ -27,6 +27,7 @@ public sealed class RealBoardPanel : UserControl
     private HexSend? hexSend;
     private HexInstall? install;            // Install /bin
     private UsrInstall? usrInstall;         // Install /usr
+    private string? usrLeftOut;             // Install /usr: the files too big to send, or null
     private Button? installUsr;             // v2: Install /usr
     private Button? flashBios;              // v3: Flash SBC BIOS
     private AppletUploader? upload;         // Send File to SBC on v2: the receive applet
@@ -263,7 +264,8 @@ public sealed class RealBoardPanel : UserControl
                 if (usrInstall.Running) status.Text = usrInstall.Progress + "…";
                 else
                 {
-                    status.Text = usrInstall.Error == null ? $"Installed {usrInstall.Installed} files in /usr." : $"Install /usr stopped: {usrInstall.Error}";
+                    status.Text = (usrInstall.Error == null ? $"Installed {usrInstall.Installed} files in /usr." : $"Install /usr stopped: {usrInstall.Error}")
+                        + (usrLeftOut == null ? "" : " " + usrLeftOut);
                     UpdateButtons();
                 }
                 continue;
@@ -440,7 +442,9 @@ public sealed class RealBoardPanel : UserControl
     private void InstallUsr()
     {
         if (link == null || !AtPrompt()) return;
-        var files = UsrFiles.Find();
+        var leftOut = new List<string>();
+        var files = UsrFiles.Find(null, leftOut);
+        usrLeftOut = UsrFiles.LeftOutMessage(leftOut);
         if (files.Count == 0)
         {
             status.Text = "No samples were found (Applets/C/Samples and Applets/VM/Samples above the IDE's folder).";

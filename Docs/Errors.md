@@ -30,7 +30,7 @@ Where they come from:
 
 | Code | Raised by |
 |------|-----------|
-| `InvalidSystemCall` | An ID above `0x40` (v3: `0x3B`); in the v2 BIOS also FileDir (`0x06`), the float IDs `0x29`-`0x2F` and `0x3A`-`0x3B` |
+| `InvalidSystemCall` | An ID above `0x84`; the IDs in brackets in [API.md](API.md): FileDir (`0x0C`), the Long maths IDs `0x34`-`0x4A` but LongPrint, the float IDs `0x52`-`0x5E` (v3: an ID its BIOS does not have) |
 | `FlashError` | FlashErase, FlashWrite, a save, `FLASH` (v3): a flash byte or sector did not read back as written or erased |
 | `TransferFailed` | `RX` / `TX` (v3): the other end cancelled, or 10 tries failed |
 | `FileNotFound` | FileStartLoad, FileLoad, FileSize, FileDelete, FileRename, FOpen `"r"`, the shell for an unknown command; any path call when a folder on the way is missing; DirChange (`cd`) to a folder that is not there |
@@ -43,7 +43,7 @@ Where they come from:
 | `EEPROMError` | No card, no file system on it, the card stays busy or reports an error, or a file's chain is broken (v2: `diskerr` says which) |
 | `OutOfMemory` | MemAllocate; FileLoad when the file is longer than `ACC`; the shell when a program does not fit in RAM |
 | `HeapCorrupt` | MemFree of something that is not an allocated block |
-| `DivisionByZero` | LongDiv, LongMod |
+| `DivisionByZero` | `Long.Div`, `Long.Mod` (`Applets/System/Long.asm`), the C runtime's long `/` and `%` |
 | `NumericOverflow` | PinMode / PinRead / PinWrite with a pin above 15; PinMode output on pin 8 or 9; on v2 PinMode on pin 14 or 15 and PinWrite on pin 15; FloatToLong out of range |
 
 The shell prints other codes as `error xx`.

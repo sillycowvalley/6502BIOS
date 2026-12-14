@@ -71,7 +71,7 @@ The commands Ken's shell has as programs are programs here too, in `Applets/Comm
 | `diskerr` | Why the last `disk error` happened (see below) |
 | `hd path` | Print the file in hex, 16 bytes to a line after the offset (`0180: 4C 23 0B ...`) |
 
-The tools `cc`, `cca` (C to Hopper Assembly: [CAsm.md](../Applets/C/Docs/CAsm.md)), `vasm`, `vm`, `edit` and `asm` (Hopper Assembly on the board: [Asm.md](Asm.md)) are in
+The tools `cc` (C: [CC.md](../Applets/C/Docs/CC.md)), `vasm`, `vm`, `edit` and `asm` (Hopper Assembly on the board: [Asm.md](Asm.md)) are in
 `/bin` too, and `receive path`, which saves what
 arrives on the serial port as hex digit pairs (ended by `.`) as the file `path`: the IDE sends files
 with it. The IDE's Install /usr puts the C samples in `/usr/src/c`, the VM assembly samples in
@@ -94,6 +94,28 @@ When the program returns the shell re-creates the heap and closes any open file.
 
 The program reads its arguments with the `ArgCount` / `ArgGet` system calls.
 Ctrl-C or the NMI button sets the break flag, which programs poll with `IsBreak`.
+
+### Chained commands
+
+A program can leave the shell a command line to run when it returns, with the `Chain` call
+([API.md](API.md#command-line-arguments)). A compiler can use it to hand its output to the
+assembler, so one command does both:
+
+```
+/ $ cc sieve
+(cc's messages)
+/ $ asm sieve
+(asm's messages)
+/ $
+```
+
+| What | Behaviour |
+|------|-----------|
+| Echo | The shell prints its prompt and then the line, exactly as if it had been typed, and nothing else |
+| Running | The line is read as if typed: built-in commands, the current folder then `/bin`, arguments as usual |
+| One line | Only one line waits; a new `Chain` replaces it, an empty line cancels it |
+| Again | The chained program may chain again |
+| Break | Ctrl-C or the NMI button at any time while the program runs drops the line: nothing runs |
 
 ## HEX upload notes
 

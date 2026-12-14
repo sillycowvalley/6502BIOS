@@ -3,6 +3,7 @@ program SysTest
     // Exercises the BIOS system calls and prints results for Hopper6502.Bios.Tests.
     // SYSTEST            : prints the arguments
     // SYSTEST MATH       : Long add/sub/mul/div/mod and comparisons over a table of pairs
+    // SYSTEST NUMBERS    : the same for each pair of longs in LONGS.DAT
     // SYSTEST PRINT      : LongPrint edge values
     // SYSTEST HEAP       : heap edge cases and a random allocate / free stress run
     // SYSTEST TIME       : Delay(1000) between two markers, Millis and Seconds
@@ -13,6 +14,7 @@ program SysTest
     // SYSTEST BREAK      : waits for Ctrl-C / NMI
     // SYSTEST KEYS       : prints the code of each key until 'Q'
     // SYSTEST INVALID    : invalid call IDs
+    // SYSTEST UNUSED     : the Long IDs the v2 BIOS no longer has are invalid
     // SYSTEST REGS       : Y is preserved by every call
     // SYSTEST ERASE      : FileFormat
     // SYSTEST XSAVE      : FileExists and FileEntry in the middle of a save
@@ -20,6 +22,8 @@ program SysTest
     // SYSTEST LOAD name  : FileSize and FileLoad (v2 board): prints size, bytes loaded, 16-bit sum
     // SYSTEST FLOAT      : for each pair of floats in FLOATS.DAT prints
     //                      ADD SUB MUL DIV TOLONG(first) LT EQ
+    // SYSTEST FROMLONG   : for each long in FROMLONG.DAT prints Float.FromLong's result
+    // SYSTEST FPRINT     : for each float and digit count (5 bytes) in FPRINT.DAT, Float.Print
     // Folders (v2): each prints C as 1 or 0 at the end of its line
     // SYSTEST DMK path   : makes a folder (FileStartSave, FileEndSave with the folder flag)
     // SYSTEST DCD path   : DirChange
@@ -110,6 +114,9 @@ program SysTest
     const string nameEmpty  = "EMPTY.DAT";
     const string nameBig    = "BIG.DAT";
     const string nameFloats = "FLOATS.DAT";
+    const string nameLongs  = "LONGS.DAT";
+    const string nameFromLong = "FROMLONG.DAT";
+    const string nameFPrint = "FPRINT.DAT";
     const string nameMix    = "MIX.DAT";
     const string nameSys    = "systest";
     const string nameA      = "A.TXT";
@@ -182,8 +189,8 @@ program SysTest
         Print.Char();
     }
 
-    // loads pair 'index' into NEXT and TOP
-    loadPair()
+    // copies pair 'index' to table
+    pairToTable()
     {
         LDA index
         ASL A
@@ -194,8 +201,7 @@ program SysTest
         loop
         {
             LDA pairs, Y
-            CPX #4
-            if (C) { STA ZP.TOP0 - 4, X } else { STA ZP.NEXT0, X }
+            STA table, X
             INY
             INX
             CPX #8
@@ -204,51 +210,106 @@ program SysTest
     }
 
     // ---- MATH ----
-    // each pair: ADD SUB MUL DIV MOD LT GT EQ NE LE GE, then " T" if TOP changed
+    // each pair: ADD SUB MUL DIV MOD LT GT EQ NE LE GE, then "S" if NEXT or TOP changed
     math()
     {
         STZ index
         loop
         {
-            loadPair(); Long.Add(); LDX # ZP.NEXT printLong(); Print.Space();
-            loadPair(); Long.Sub(); LDX # ZP.NEXT printLong(); Print.Space();
-            loadPair(); Long.Mul(); LDX # ZP.NEXT printLong(); Print.Space();
-            loadPair(); STZ ZP.LastError Long.Div();
-            if (C) { LDX # ZP.NEXT printLong(); } else { printDZ(); }
-            Print.Space();
-            loadPair(); STZ ZP.LastError Long.Mod();
-            if (C) { LDX # ZP.NEXT printLong(); } else { printDZ(); }
-            Print.Space();
-            loadPair(); Long.LT(); printC();
-            loadPair(); Long.GT(); printC();
-            loadPair(); Long.EQ(); printC();
-            loadPair(); Long.NE(); printC();
-            loadPair(); Long.LE(); printC();
-            loadPair(); Long.GE(); printC();
-            // GE / GT must not swap the operands any more
-            LDA index
-            ASL A
-            ASL A
-            ASL A
-            TAY
-            LDX #0
-            loop
-            {
-                CPX #4
-                if (C) { LDA ZP.TOP0 - 4, X } else { LDA ZP.NEXT0, X }
-                CMP pairs, Y
-                if (NZ) { LDA #'S' Print.Char(); break; }
-                INY
-                INX
-                CPX #8
-                if (Z) { break; }
-            }
-            Print.NewLine();
+            pairToTable();
+            mathOne();
             INC index
             LDA index
             CMP # pairCount
             if (Z) { break; }
         }
+    }
+
+    // NUMBERS: the pairs in LONGS.DAT
+    numbers()
+    {
+        LDA #(nameLongs % 256) LDY #(nameLongs / 256) openData();
+        if (NC) { return; }
+        loop
+        {
+            LDA #8
+            readRecord();
+            if (NZ) { break; }
+            mathOne();
+        }
+        closeData();
+    }
+
+    // the line for the pair in table
+    mathOne()
+    {
+        loadTable(); Long.Add(); LDX # ZP.NEXT printLong(); Print.Space();
+        loadTable(); Long.Sub(); LDX # ZP.NEXT printLong(); Print.Space();
+        loadTable(); Long.Mul(); LDX # ZP.NEXT printLong(); Print.Space();
+        loadTable(); STZ ZP.LastError Long.Div();
+        if (C) { LDX # ZP.NEXT printLong(); } else { printDZ(); }
+        Print.Space();
+        loadTable(); STZ ZP.LastError Long.Mod();
+        if (C) { LDX # ZP.NEXT printLong(); } else { printDZ(); }
+        Print.Space();
+        loadTable(); Long.LT(); printC();
+        loadTable(); Long.GT(); printC();
+        loadTable(); Long.EQ(); printC();
+        loadTable(); Long.NE(); printC();
+        loadTable(); Long.LE(); printC();
+        loadTable(); Long.GE(); printC();
+        // comparisons change neither NEXT nor TOP
+        LDX #3
+        loop
+        {
+            LDA ZP.NEXT0, X
+            CMP table, X
+            if (NZ) { LDA #'S' Print.Char(); break; }
+            LDA ZP.TOP0, X
+            CMP table + 4, X
+            if (NZ) { LDA #'S' Print.Char(); break; }
+            DEX
+            if (MI) { break; }
+        }
+        Print.NewLine();
+    }
+
+    // A/Y = the name of a data file: opens it for reading. C clear (and BAD 130) if missing.
+    openData()
+    {
+        setName();
+        LDA #(modeR % 256) LDY #(modeR / 256) setMode();
+        fopen();
+        LDA ZP.TOP0
+        if (Z) { LDA #130 bad(); CLC return; }
+        SEC
+    }
+
+    // A = a record's size: reads the next one into table. Z set if a whole record came.
+    readRecord()
+    {
+        PHA
+        fileOne();
+        LDA #(table % 256)
+        STA ZP.IDXL
+        LDA #(table / 256)
+        STA ZP.IDXH
+        PLA
+        PHA
+        STA ZP.IDYL
+        STZ ZP.IDYH
+        LDA #1
+        STA ZP.ACCL
+        STZ ZP.ACCH
+        fread();
+        PLA
+        CMP ZP.TOP0
+    }
+
+    closeData()
+    {
+        fileOne();
+        fclose();
     }
 
     printDZ()
@@ -1359,7 +1420,7 @@ program SysTest
     {
         STZ errors
         STZ ZP.LastError
-        LDX #0x84                   // the first ID after every board's calls (v2: MemAllocateRaw is 0x82)
+        LDX #0x86                   // the first ID after every board's calls (v2: Chain is 0x84)
         callX();
         if (C) { LDA #100 bad(); }
         LDA ZP.LastError
@@ -1375,8 +1436,39 @@ program SysTest
         if (Z) { ok(); }
     }
 
+    // ---- UNUSED ----
+    // the Long IDs the v2 BIOS no longer has (0x34-0x4A but LongPrint, 0x3E) are invalid
+    unused()
+    {
+        STZ errors
+        LDA #0x34
+        STA index
+        loop
+        {
+            STZ ZP.LastError
+            LDX index
+            callX();
+            if (C) { LDA index bad(); }
+            LDA ZP.LastError
+            CMP #0x01
+            if (NZ) { LDA index bad(); }
+            INC index
+            INC index
+            LDA index
+            CMP #0x3E
+            if (Z) { INC index INC index }
+            CMP #0x4C
+            if (Z) { break; }
+        }
+        STZ ZP.LastError
+        LDA #'U' Print.Char();
+        LDA errors
+        if (Z) { ok(); }
+    }
+
     // loads the pair at 0x0400 into NEXT and TOP
-    loadFloats()
+    // NEXT = table[0..3], TOP = table[4..7]
+    loadTable()
     {
         LDX #3
         loop
@@ -1392,33 +1484,18 @@ program SysTest
 
     floatTest()
     {
-        LDA #(nameFloats % 256) LDY #(nameFloats / 256) setName();
-        LDA #(modeR % 256) LDY #(modeR / 256) setMode();
-        fopen();
-        LDA ZP.TOP0
-        if (Z) { LDA #130 bad(); return; }
+        LDA #(nameFloats % 256) LDY #(nameFloats / 256) openData();
+        if (NC) { return; }
         loop
         {
-            fileOne();
-            LDA #(table % 256)
-            STA ZP.IDXL
-            LDA #(table / 256)
-            STA ZP.IDXH
             LDA #8
-            STA ZP.IDYL
-            STZ ZP.IDYH
-            LDA #1
-            STA ZP.ACCL
-            STZ ZP.ACCH
-            fread();
-            LDA ZP.TOP0
-            CMP #8
+            readRecord();
             if (NZ) { break; }
-            loadFloats(); fadd(); LDX # ZP.NEXT printLong(); Print.Space();
-            loadFloats(); fsub(); LDX # ZP.NEXT printLong(); Print.Space();
-            loadFloats(); fmul(); LDX # ZP.NEXT printLong(); Print.Space();
-            loadFloats(); fdiv(); LDX # ZP.NEXT printLong(); Print.Space();
-            loadFloats(); STZ ZP.LastError ftolong();
+            loadTable(); fadd(); LDX # ZP.NEXT printLong(); Print.Space();
+            loadTable(); fsub(); LDX # ZP.NEXT printLong(); Print.Space();
+            loadTable(); fmul(); LDX # ZP.NEXT printLong(); Print.Space();
+            loadTable(); fdiv(); LDX # ZP.NEXT printLong(); Print.Space();
+            loadTable(); STZ ZP.LastError ftolong();
             if (C) { LDX # ZP.NEXT printLong(); }
             else
             {
@@ -1427,17 +1504,85 @@ program SysTest
             }
             STZ ZP.LastError
             Print.Space();
-            loadFloats(); flt(); printC();
-            loadFloats(); feq(); printC();
-            loadFloats(); Float.NE(); printC();
-            loadFloats(); Float.GE(); printC();
-            loadFloats(); Float.LE(); printC();
-            loadFloats(); Float.GT(); printC();
+            loadTable(); flt(); printC();
+            loadTable(); feq(); printC();
+            loadTable(); Float.NE(); printC();
+            loadTable(); Float.GE(); printC();
+            loadTable(); Float.LE(); printC();
+            loadTable(); Float.GT(); printC();
             Float.LT(); printC();                   // GT left NEXT and TOP as they were
             Print.NewLine();
         }
-        fileOne();
-        fclose();
+        closeData();
+    }
+
+    // FROMLONG: Float.FromLong of each long in FROMLONG.DAT, as hex, then "S" if TOP changed
+    fromLong()
+    {
+        LDA #(nameFromLong % 256) LDY #(nameFromLong / 256) openData();
+        if (NC) { return; }
+        loop
+        {
+            LDA #4
+            readRecord();
+            if (NZ) { break; }
+            loadTable();
+            PHY Float.FromLong(); PLY
+            if (NC) { LDA #'C' Print.Char(); }
+            LDX # ZP.NEXT printLong();
+            LDX #3
+            loop
+            {
+                LDA ZP.TOP0, X
+                CMP table + 4, X
+                if (NZ) { LDA #'S' Print.Char(); break; }
+                DEX
+                if (MI) { break; }
+            }
+            Print.NewLine();
+        }
+        closeData();
+    }
+
+    // FPRINT: Float.Print of each float (with its digit count) in FPRINT.DAT, a line each,
+    // then "S" if TOP or NEXT changed
+    floatPrint()
+    {
+        LDA #(nameFPrint % 256) LDY #(nameFPrint / 256) openData();
+        if (NC) { return; }
+        loop
+        {
+            LDA #5
+            readRecord();
+            if (NZ) { break; }
+            LDX #3
+            loop
+            {
+                LDA table, X
+                STA ZP.TOP0, X
+                EOR #0xFF
+                STA ZP.NEXT0, X
+                DEX
+                if (MI) { break; }
+            }
+            LDA table + 4
+            PHY Float.Print(); PLY
+            LDX #3
+            loop
+            {
+                LDA ZP.TOP0, X
+                CMP table, X
+                if (NZ) { LDA #'S' Print.Char(); break; }
+                LDA ZP.NEXT0, X
+                EOR #0xFF
+                CMP table, X
+                if (NZ) { LDA #'S' Print.Char(); break; }
+                DEX
+                if (MI) { break; }
+            }
+            Print.NewLine();
+        }
+        closeData();
     }
 
     // ---- REGS ----
@@ -1684,7 +1829,20 @@ program SysTest
             case 'I': { invalid(); }
             case 'L': { loadTest(); }
             case 'R': { regs(); }
-            case 'F': { INY LDA [ZP.STR], Y CMP #'I' if (Z) { fill(); } else { floatTest(); } }
+            case 'F':
+            {
+                INY
+                LDA [ZP.STR], Y
+                switch (A)
+                {
+                    case 'I': { fill(); }
+                    case 'R': { fromLong(); }
+                    case 'P': { floatPrint(); }
+                    default:  { floatTest(); }
+                }
+            }
+            case 'N': { numbers(); }
+            case 'U': { unused(); }
             case 'D': { folders(); }
             default:  { showArgs(); }
         }

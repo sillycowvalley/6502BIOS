@@ -3,7 +3,7 @@ using Xunit.Abstractions;
 
 namespace Hopper6502.Bios.Tests;
 
-/// <summary>CC's OLED built-ins (Applets/C/Oled.asm) and the OLED samples, with an SSD1306 on the I2C header.</summary>
+/// <summary>The C OLED built-ins (cc and the C runtime's COled unit) and the OLED samples, with an SSD1306 on the I2C header.</summary>
 public class OledTests
 {
     private const long Second = 14_000_000;
@@ -11,17 +11,19 @@ public class OledTests
 
     public OledTests(ITestOutputHelper log) { this.log = log; }
 
-    /// <summary>Compiles the C source on the board (with an SSD1306 attached if <paramref name="oled"/> is given).</summary>
+    /// <summary>
+    /// Compiles the C source with cc (which chains to asm) on the board, in /c, with an SSD1306
+    /// attached if <paramref name="oled"/> is given.
+    /// </summary>
     private BiosMachine Compile(string name, byte[] source, Ssd1306? oled)
     {
-        var m = new BiosMachine(boot: false);
-        m.Disk.Write("bin/cc", Builds.Applet("C/CC.asm").Image, true);
-        m.Disk.Write(name + ".c", source, false);
-        if (oled != null) m.Sbc.I2c.Attach(oled);
-        m.Boot();
-        string compile = m.Command("cc " + name, 8_000_000_000);
+        string file = Path.Combine(Path.GetTempPath(), "hopper-oled-" + Guid.NewGuid().ToString("N"), name + ".c");
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        File.WriteAllBytes(file, source);
+        var m = CcTests.Card(file, oled);
+        string compile = CcTests.Compile(m, name);
         log.WriteLine(compile);
-        Assert.True(m.Disk.Files().Any(f => f.Name == name && f.Executable), compile);
+        Assert.Contains(name + ": ", compile);
         return m;
     }
 
@@ -45,7 +47,7 @@ public class OledTests
         var oled = new Ssd1306();
         oled.Scribble();
         var m = Compile("draw", Encoding.ASCII.GetBytes(source), oled);
-        Assert.Contains("begin 1", m.Command("draw", 2_000_000_000));
+        Assert.Contains("begin 1", m.Command("/c/draw", 2_000_000_000));
         log.WriteLine(oled.Picture(0, 128, 8));
 
         Assert.True(oled.On);
@@ -66,14 +68,89 @@ public class OledTests
     public void WithoutAnOledBeginIsZero()
     {
         var m = Compile("none", Encoding.ASCII.GetBytes("void main() { printf(\"begin %d\\n\", oledBegin()); }\n"), null);
-        Assert.Contains("begin 0", m.Command("none", 2_000_000_000));
+        Assert.Contains("begin 0", m.Command("/c/none", 2_000_000_000));
     }
 
     [Fact]
     public void AProgramWithoutOledCallsHasNoDriver()
     {
         var m = Compile("hello", Sample("hello.c"), null);
-        Assert.True(m.Disk.Read("hello").Length < 100);
+        Assert.DoesNotContain("coled", System.Text.Encoding.ASCII.GetString(m.Disk.Read("c/hello.asm")));
+        Assert.True(m.Disk.Read("c/hello").Length < 200);
+    }
+
+    /// <summary>
+    /// fmandel.c (floats and the OLED): its top half, 4 bands of 8 rows, then a key stops it.
+    /// Every pixel is checked against the same sums in .NET single precision, so the C floats
+    /// (cc's literals and conversions, Float.asm's IEEE arithmetic) must round as IEEE 754 does.
+    /// </summary>
+    [Fact]
+    public void FloatMandelbrotDrawsTheSet()
+    {
+        var oled = new Ssd1306();
+        var m = Compile("fmandel", Sample("fmandel.c"), oled);
+        int frames = oled.Frames;
+        m.Mark();
+        m.Type("/c/fmandel\r");
+        long limit = m.Cycles + 14_000_000L * 120;
+        while (oled.Frames < frames + 5 && m.Cycles < limit)     // the clear, then 4 bands
+            m.Run(1_000_000);
+        m.Type("x");
+        string text = m.WaitFor("/c $ ", 14_000_000L * 20).Replace("\r", "");
+        log.WriteLine(text);
+        log.WriteLine(oled.Picture(0, 128, 4));
+        Assert.Contains("Stopped", text);
+        AssertTopHalf(oled);
+    }
+
+    /// <summary>
+    /// Applets/Asm/Samples/MandOled.asm: the same picture in Hopper Assembly, built by asm on the
+    /// board with Float.asm and the C runtime's COled.
+    /// </summary>
+    [Fact]
+    public void AssemblyFloatMandelbrotDrawsTheSet()
+    {
+        var oled = new Ssd1306();
+        var m = CcTests.Card(TestPaths.Repo(Path.Combine("Applets", "Asm", "Samples", "MandOled.asm")), oled);
+        string built = m.Command("asm mandoled.asm", 14_000_000L * 60);
+        log.WriteLine(built);
+        Assert.DoesNotContain("rror", built);
+        int frames = oled.Frames;
+        m.Mark();
+        m.Type("/c/mandoled\r");
+        long limit = m.Cycles + 14_000_000L * 120;
+        while (oled.Frames < frames + 5 && m.Cycles < limit)     // the clear, then 4 bands
+            m.Run(1_000_000);
+        m.Type("x");
+        string text = m.WaitFor("/c $ ", 14_000_000L * 20).Replace("\r", "");
+        log.WriteLine(text);
+        log.WriteLine(oled.Picture(0, 128, 4));
+        Assert.Contains("Stopped", text);
+        AssertTopHalf(oled);
+    }
+
+    // rows 0-31 of the set, as .NET's floats draw it
+    private static void AssertTopHalf(Ssd1306 oled)
+    {
+        for (int py = 0; py < 32; py++)
+        {
+            float cy = (py - 32) * 0.0390625f;
+            for (int px = 0; px < 128; px++)
+            {
+                float cx = px * 0.0234375f - 2.1f;
+                float zx = 0, zy = 0;
+                int n = 0;
+                while (n < 24)
+                {
+                    float xx = zx * zx, yy = zy * zy;
+                    if (xx + yy > 4.0f) break;
+                    zy = 2.0f * zx * zy + cy;
+                    zx = xx - yy + cx;
+                    n++;
+                }
+                Assert.True(oled.Lit(px, py) == (n == 24), $"({px}, {py})");
+            }
+        }
     }
 
     [Theory]
@@ -86,7 +163,7 @@ public class OledTests
         string name = Path.GetFileNameWithoutExtension(sample);
         var m = Compile(name, Sample(sample), oled);
         m.Mark();
-        m.Type(name + "\r");
+        m.Type("/c/" + name + "\r");
         m.Run(Second * 2);
         string first = oled.Picture(0, 128, 8);
         int frames = oled.Frames;
