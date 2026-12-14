@@ -214,7 +214,10 @@ unit OpTable
     Lookup()
     {
         STA AZ.t0
-        Modes();
+        LDY #3                                // Modes(), here for speed
+        LDA [AZ.opRec], Y
+        TAX
+        LDA modeLists, X
         STA AZ.t1
         LDY #4
         loop

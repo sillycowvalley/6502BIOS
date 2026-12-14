@@ -587,19 +587,9 @@ unit Gen
             jumpTarget();
             return;
         }
-        // short: remember where it branches from
-        CLC
-        LDA AZ.pcL
-        ADC #2
-        STA AZ.brFromLo, X
-        LDA AZ.pcH
-        ADC #0
-        STA AZ.brFromHi, X
-        LDA AZ.target
-        STA AZ.brLabel, X
         LDA #0x80
-        node();
-        offset();
+        LDY #0                                // not a bit branch
+        shortBranch();
     }
 
     // A = label: JMP (a 'JMP label' written in the source: always long)
@@ -668,11 +658,22 @@ unit Gen
             jumpTarget();
             return;
         }
-        CLC
-        LDA AZ.pcL
-        ADC #2
+        LDA AZ.opcode
         LDY AZ.bitBr
-        if (NZ) { INC A }
+        shortBranch();
+    }
+
+    // X = the branch's number, A = its opcode, Y = 1 for a bit branch (its zero page byte in
+    // AZ.zpv), AZ.target = its label: the branch, its offset filled in once the label is known.
+    shortBranch()
+    {
+        STA AZ.opcode
+        PHY
+        LDA #2                                // where it branches from: after it
+        CPY #0
+        if (NZ) { LDA #3 }
+        CLC
+        ADC AZ.pcL
         STA AZ.brFromLo, X
         LDA AZ.pcH
         ADC #0
@@ -681,7 +682,7 @@ unit Gen
         STA AZ.brLabel, X
         LDA AZ.opcode
         node();
-        LDA AZ.bitBr
+        PLY
         if (NZ)
         {
             LDA AZ.zpv
@@ -975,7 +976,8 @@ unit Gen
         0x50,   // NV BVC
     };
 
-    ifStatement()
+    // Past the keyword and its '(', at a name: Out: AZ.name = its first part, A = its parts.
+    parenName()
     {
         Store.Advance();
         LDA # Store.Tk.LParen
@@ -983,8 +985,13 @@ unit Gen
         Store.Kind();
         CMP # Store.Tk.Id
         if (NC) { Asm.Syntax(); }
-        STZ AZ.bitBr                          // 1: a bit branch
         Store.IdFirst();
+    }
+
+    ifStatement()
+    {
+        STZ AZ.bitBr                          // 1: a bit branch
+        parenName();
         // BBSn / BBRn zp?
         Names.Mnemonic();
         if (NZ)
@@ -1104,13 +1111,7 @@ unit Gen
     // switch that the IDE would make a jump table is refused.
     switchStatement()
     {
-        Store.Advance();
-        LDA # Store.Tk.LParen
-        Store.Expect();
-        Store.Kind();
-        CMP # Store.Tk.Id
-        if (NC) { Asm.Syntax(); }
-        Store.IdFirst();
+        parenName();
         LDA #0xC9                             // CMP #
         STA AZ.t1
         LDA # Names.Kw.A

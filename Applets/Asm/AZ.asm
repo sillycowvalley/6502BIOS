@@ -2,7 +2,7 @@ unit AZ
 {
     friend Asm, AZ, Names, Store, OpTable, Source, Decls, Expr, Gen;
 
-    // The board assembler's zero page (0x60-0xD7) and fixed RAM (0xD000-0xDFFF).
+    // The board assembler's zero page (0x60-0xD8) and fixed RAM (0xD000-0xDFFF).
     //
     // Memory: the program at 0x0B00; then the arena, one block from the heap: tokens grow up
     // from its start (tokW), names and declarations grow down from 0xD000 (symTop). The fixed
@@ -137,6 +137,12 @@ unit AZ
     const byte pkH      = 0xC4;
     const byte rdSkip   = 0xC5;     // the line read so far is a // comment: nothing of it is kept
     const byte opDig    = 0xC6;     // n x 16 for BBRn ... SMBn (Names.Mnemonic)
+    const byte w0       = 0xC7;     // Expr's * / %: the multiplier, the dividend and the quotient (4)
+    const byte w4       = 0xCB;     // the multiplicand, the divisor (4)
+    const byte w8       = 0xCF;     // the remainder (4)
+    const byte w12      = 0xD3;     // scratch (4)
+    const byte wSign    = 0xD7;     // bit 7: the dividend's sign
+    const byte wQSign   = 0xD8;     // bit 7: the quotient's sign
 
     // ---- fixed RAM ----
     const uint ramStart   = 0xD000;

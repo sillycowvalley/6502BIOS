@@ -732,42 +732,10 @@ lineEnd:
         if (NC) { CLC return; }
         LDA # Names.Kw.Define
         Names.Is();
-        if (Z)
-        {
-            LDA AZ.active
-            if (NZ)
-            {
-                word();
-                if (C)
-                {
-                    LDY # Names.oFlags
-                    LDA [AZ.name], Y
-                    ORA #1
-                    STA [AZ.name], Y
-                }
-            }
-            SEC
-            return;
-        }
+        if (Z) { LDA #1 setDefined(); return; }
         LDA # Names.Kw.Undef
         Names.Is();
-        if (Z)
-        {
-            LDA AZ.active
-            if (NZ)
-            {
-                word();
-                if (C)
-                {
-                    LDY # Names.oFlags
-                    LDA [AZ.name], Y
-                    AND #0xFE
-                    STA [AZ.name], Y
-                }
-            }
-            SEC
-            return;
-        }
+        if (Z) { LDA #0 setDefined(); return; }
         LDA # Names.Kw.Ifdef
         Names.Is();
         if (Z)
@@ -866,6 +834,27 @@ lineEnd:
             return;
         }
         SEC                                  // another directive: the line is dropped
+    }
+
+    // A = 1 (#define) or 0 (#undef): the next word's #define'd flag, when the #if branch is on.
+    // Out: C set.
+    setDefined()
+    {
+        STA AZ.t1
+        LDA AZ.active
+        if (NZ)
+        {
+            word();
+            if (C)
+            {
+                LDY # Names.oFlags
+                LDA [AZ.name], Y
+                AND #0xFE
+                ORA AZ.t1
+                STA [AZ.name], Y
+            }
+        }
+        SEC
     }
 
     // A = the condition (0 or 1): opens an #if level.
@@ -1019,26 +1008,7 @@ lineEnd:
         INX
         STX AZ.t3                            // where the path starts in lineBuf
         // pathBuf = this file's folder, then the path
-        LDX AZ.file
-        LDA AZ.fileLo, X
-        STA AZ.pL
-        LDA AZ.fileHi, X
-        STA AZ.pH
-        LDY # Names.oLen
-        LDA [AZ.p], Y
-        STA AZ.t0
-        LDX #0
-        LDY # Names.oChars
-        loop
-        {
-            LDA AZ.t0
-            if (Z) { break; }
-            LDA [AZ.p], Y
-            STA AZ.pathBuf, X
-            INX
-            INY
-            DEC AZ.t0
-        }
+        filePath();
         // back to the last '/'
         loop
         {
@@ -1116,26 +1086,7 @@ lineEnd:
         LDA AZ.lineH
         Store.Put();
         // open it again and read up to where it was
-        LDX AZ.file
-        LDA AZ.fileLo, X
-        STA AZ.pL
-        LDA AZ.fileHi, X
-        STA AZ.pH
-        LDY # Names.oLen
-        LDA [AZ.p], Y
-        TAX
-        CLC
-        ADC # Names.oChars
-        TAY
-        STZ AZ.pathBuf, X
-        loop
-        {
-            DEX
-            if (MI) { break; }
-            DEY
-            LDA [AZ.p], Y
-            STA AZ.pathBuf, X
-        }
+        filePath();
         openAny();
         STZ ZP.LastError
         // its chunks up to the one it was in, then the position in that one
@@ -1157,6 +1108,33 @@ lineEnd:
         LDA AZ.sH
         STA AZ.rdEmpty
         SEC
+    }
+
+    // pathBuf = the path of file AZ.file. Out: X = its length.
+    filePath()
+    {
+        LDX AZ.file
+        LDA AZ.fileLo, X
+        STA AZ.pL
+        LDA AZ.fileHi, X
+        STA AZ.pH
+        LDY # Names.oLen
+        LDA [AZ.p], Y
+        CLC
+        ADC # Names.oChars
+        STA AZ.len                           // Y at its end
+        LDX #0
+        LDY # Names.oChars
+        loop
+        {
+            CPY AZ.len
+            if (Z) { break; }
+            LDA [AZ.p], Y
+            STA AZ.pathBuf, X
+            INX
+            INY
+        }
+        STZ AZ.pathBuf, X
     }
 
     // ---- tokens ----
