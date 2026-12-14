@@ -112,7 +112,7 @@ ul.rules li::marker { color: var(--accent); }
     <div class="col">
       <section class="panel">
         <h2>Using vasm and vm <small>typed at the <code>$</code> prompt</small></h2>
-        <table>
+        <table class="tight">
           <tr><th>Type</th><th>Does</th></tr>
           <tr><td class="k"><code>vasm hello</code></td><td>assembles <code>hello.vma</code> (<code>.vma</code> added if the name has no dot)</td></tr>
           <tr><td class="k">&rarr; writes</td><td>the program <code>hello</code>, with the <b>VM flag</b> (no extension)</td></tr>
@@ -131,7 +131,7 @@ sieve Created
 
       <section class="panel">
         <h2>Messages</h2>
-        <table class="grp2">
+        <table class="grp2 tight">
           <tr><td class="k"><b>vasm</b></td><td><code>Source Not Found</code> · <code>Out of memory</code> · <code>Failed Writing Output</code></td></tr>
           <tr><td class="k"><b>source</b></td><td><code>"FOO" - OpCode expected on line 12</code></td></tr>
           <tr><td class="k"></td><td>also <code>Undefined symbol</code>, <code>Byte</code> / <code>Char</code> / <code>Word expected</code>, <code>.MAIN required</code>, <code>Function exceeds 256 byte limit</code>, <code>Unresolved label: </code></td></tr>
@@ -141,7 +141,7 @@ sieve Created
 
       <section class="panel" style="flex:1">
         <h2>The .vma source <small>one statement a line</small></h2>
-        <table class="grp2">
+        <table class="grp2 tight">
           <tr><td class="k"><b><code>.CONST</code></b></td><td><code>name value</code>: zero page names, BIOS call IDs, global offsets</td></tr>
           <tr><td class="k"><b><code>.DATA</code></b></td><td><code>name values</code>: strings and tables; before any function</td></tr>
           <tr><td class="k"><b><code>.FUNC Fibo</code></b></td><td>a function, called with <code>CALL Fibo</code>; define it <b>before</b> its first <code>CALL</code></td></tr>
@@ -152,7 +152,7 @@ sieve Created
           <tr><td class="k"><b>Operands</b></td><td>after a space or comma; a label last</td></tr>
         </table>
         <div class="sub2">Numbers and strings</div>
-        <table class="grp2">
+        <table class="grp2 tight">
           <tr><td class="k"><b>Decimal</b></td><td><code>42</code> · <code>-5</code> · <code>1000</code></td></tr>
           <tr><td class="k"><b>Hex</b></td><td><code>0x2A</code> (lower-case <code>x</code>); 3 or more digits make a word: <code>0x002A</code></td></tr>
           <tr><td class="k"><b>Char</b></td><td><code>'A'</code> · <code>'0'</code></td></tr>
@@ -168,7 +168,7 @@ sieve Created
     <i>; a list may go on over lines after a comma</i></pre>
         
         <div class="sub2">Operand kinds <small></small></div>
-        <table class="grp2">
+        <table class="grp2 tight">
           <tr><td class="k"><span class="o mono"><b>b</b></span> byte</td><td>0..255: zero page, global offset, BIOS ID, <code>ENTER</code> size</td></tr>
           <tr><td class="k"><span class="o mono"><b>c</b></span> char</td><td>&minus;128..127: a local's offset from BP</td></tr>
           <tr><td class="k"><span class="o mono"><b>w</b></span> word</td><td>0..65535</td></tr>
@@ -215,7 +215,7 @@ sieve Created
 
       <section class="panel">
         <h2>Calling the BIOS <small><code>SYSCALL id</code>, the BIOS's own number</small></h2>
-        <table class="grp2">
+        <table class="grp2 tight">
           <tr><td class="k"><b>In</b></td><td><code>POPA</code> &rarr; A · <code>POPY</code> &rarr; Y · <code>POPZW ZP.STR</code> &rarr; zero page</td></tr>
           <tr><td class="k"><b>Out</b></td><td><code>PUSHA</code> A · <code>PUSHC</code> carry · <code>PUSHZ</code> zero (1 or 0) · <code>PUSHZW ZP.TOP</code></td></tr>
           <tr><td class="k"><b><code>SYSCALLX</code></b></td><td>faster: no A or Y in, no A, C or Z kept</td></tr>
