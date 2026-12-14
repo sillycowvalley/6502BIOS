@@ -154,7 +154,7 @@ public class MainWindowTests
         // filled; the applet is uploaded with hex and runs
         Assert.True(window.Start(debugging: false), string.Join("\n", window.Messages.Select(m => m.Text)));
         Pump(window, () => window.Console.ScreenText().Contains("Hello from the IDE!") && window.Console.AtPrompt(), 120000);
-        Assert.Contains(window.Messages, m => m.Text.StartsWith("The emulated CompactFlash card was blank: it now has a file system, with cat, cp, df, diskerr, hd, ls", StringComparison.Ordinal));
+        Assert.Contains(window.Messages, m => m.Text.StartsWith("The emulated CompactFlash card was blank: it now has a file system, with cat, cp, df, diskerr, hd, head, ls", StringComparison.Ordinal));
         Assert.False(window.Uploader!.FormatFirst);
         Assert.Equal(UploadStage.Running, window.Uploader?.Stage);
         Assert.Equal("64K RAM, ROM 0xE000-0xFFFF, CF card", window.BoardDescription);
