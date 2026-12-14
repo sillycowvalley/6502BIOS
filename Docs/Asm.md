@@ -142,9 +142,9 @@ more than 10%.
 
 | Source | Cycles | Time | With pre-built units | Time |
 |---|---:|---:|---:|---:|
-| `sieve.asm` (5.6 KB, from `sieve.c`) | 5,231,659 | 0.37 s | 5,225,925 | 0.37 s |
-| `snake.asm` (34.3 KB, from `snake.c`) | 26,737,872 | 1.91 s | 21,915,717 | 1.57 s |
-| `fmandel.asm` (13.1 KB, from `fmandel.c`) | 25,382,097 | 1.81 s | 18,327,140 | 1.31 s |
+| `sieve.asm` (5.6 KB, from `sieve.c`) | 4,932,076 | 0.35 s | 4,867,381 | 0.35 s |
+| `snake.asm` (34.3 KB, from `snake.c`) | 26,118,702 | 1.87 s | 21,152,054 | 1.51 s |
+| `fmandel.asm` (13.1 KB, from `fmandel.c`) | 24,436,822 | 1.75 s | 17,153,929 | 1.23 s |
 
 Even without them, asm looks for an image beside each unit, and a lookup that fails reads
 the card's whole directory ([AsmUnits.md](AsmUnits.md#figures)).
