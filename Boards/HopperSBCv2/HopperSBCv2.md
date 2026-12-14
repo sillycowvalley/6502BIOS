@@ -458,6 +458,8 @@ jumpers' ends), to TTLSim's `PCB_LAYOUT_GUIDELINES.md`.
 | `GAL/HSBC2_STB.PLD`, `GAL/HSBC2_STB.jed` | GAL 2: CUPL source and fuse map |
 | `BootTest.hex` | The boot test ROM (8K, Intel HEX) |
 | `BringUp/Blink`, `BlinkStack`, `Echo` (`.asm`, and `.hex` for Xgpro) | The bring-up's first three ROMs: the LED with no RAM, then with the RAMs, then the UART |
+| `BringUp/Blink10Hz` (`.asm`, `.hex` addressed from 0) | Blink at 10 Hz on the capture's 14 MHz, for a demo in TTLSim (bring-up document, Demo in TTLSim) |
+| `BringUp/BlinkSlowClock` (`.asm`, `.hex` addressed from 0) | D2 flipped every 29 cycles, 2.9 s with X1 at 10 Hz, for watching the board run in TTLSim (bring-up document) |
 | `HopperSBCv2_Bring_Up.md` | The bench bring-up, stage by stage |
 | `Infographics/HopperSBCv2_Bring_Up_Cheat_Sheet.html`, `.png` | The bring-up on one page |
 

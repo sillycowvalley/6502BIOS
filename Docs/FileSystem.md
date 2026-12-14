@@ -75,6 +75,36 @@ stored: a path walk does them. A file's path is found by following the folder nu
 Lookups read the directory only up to its end (header offset 11), so a card with few files is
 quick to search. A new file takes the first free entry below the end, else the end itself.
 
+### Directory filter
+
+A lookup that fails would read every directory sector up to the end (about 9 sectors with
+`/bin` and `/usr` installed, 130 entries). The BIOS keeps a filter in RAM (a Bloom filter,
+4096 bits at `0x0200`-`0x03FF`) so that most failed lookups read nothing:
+
+- Each entry sets two bits, chosen by a hash of its name (up to its first zero) and its folder
+  number (low byte, then high). The hash keeps three bytes a, b, c, all zero at first; for each
+  byte x: a = a + x, b = (b xor a) rotated left one bit, c = c + b, a = a xor c. The first bit is
+  bit (c and 7) of byte a, the second bit ((c >> 4) and 7) of byte b; bit 3 of c (bit 7 for the
+  second) picks the page, `0x0200` or `0x0300`.
+- A name whose two bits are not both set is not in that folder: the lookup (every file call's
+  path, each folder on the way, FileRename's new name) answers "not found" without reading the
+  card. When both are set the directory is read as before.
+- The filter is built from the directory at reset (on a disk error it is filled with ones, so
+  every lookup reads the card), emptied by `format`, and every entry FileEndSave (files and
+  folders) or FileRename writes sets its bits before it goes to the card. A delete leaves its
+  bits: a later lookup of that name only reads the card, as it would without the filter. A reset
+  rebuilds it.
+- On the card that Install /bin and Install /usr make (130 entries) 252 bits are set and 0.53%
+  of the names it is likely to be asked for and does not hold (each name in every other folder,
+  each with `.u` added) still read the card. A failed FileExists of `/usr/src/c/nosuch.c`
+  takes 70,444 cycles instead of 169,842 (the three folders on the way are still found by
+  reading), a command that is not there 41,285 instead of 433,725, and `pwd` typed in
+  `/usr/src/c` (looked for there first) 65,179 instead of 266,542, and `ls -l /bin` 719,740
+  instead of 918,624 (`DirFilterTests`).
+- Programs must leave `0x0200`-`0x03FF` alone: a filter changed behind the BIOS's back could
+  hide a file until the next reset.
+
+
 ## Folders and paths
 
 - `/` separates the parts of a path; a path that starts with `/` starts at the root, any other at
@@ -115,12 +145,13 @@ written to it means no card, and the BIOS reports `DISK NOT FOUND`.
 | Address | Use |
 |---------|-----|
 | `0x0800`-`0x09FF` | `SectorBuffer`: one table or directory sector (a write-back cache of one sector) |
+| `0x0200`-`0x03FF` | The directory filter ([above](#directory-filter)) |
 | `0x0A00`-`0x0AFF` | `FileDataBuffer`: 256 bytes of data being loaded or saved (half a sector); during FileLoad, half a table sector |
 | `0x0600`-`0x063B` | The save in progress (name, entry, its folder, first sector, replaced file), the buffer's state, a copy of the header, the live free count, the current folder, FileLoad's table half |
 | `0x063C`-`0x0641` | The last disk error: why, the command, the sector, the card's status and error registers (`Address.DiskError`; `diskerr` prints it, [Errors.md](Errors.md#disk-errors-v2)) |
 | `0x06C0`-`0x06F1` | FileLoad's read loop, copied from the ROM at reset and patched per page |
 | `0x07E0`-`0x07EF` | The current name (the last part of a path) |
-| Zero page `M5`-`M7`, `M10`-`M14`, `M17` | Working values during a file call (a path walk's folder and position, a chain being allocated or freed) |
+| Zero page `M5`-`M7`, `M10`-`M14`, `M17` | Working values during a file call (a path walk's folder and position, a chain being allocated or freed, the filter's hash in `M10`, `M11`, `M14`) |
 
 Every card transfer ends within the system call that starts it (a real card took the first
 byte of a write's second half twice when the write was held open between calls).
