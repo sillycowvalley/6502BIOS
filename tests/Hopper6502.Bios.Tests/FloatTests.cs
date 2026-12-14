@@ -57,8 +57,11 @@ public class FloatTests
             if (random.Next(2) == 0) b = -b;
             cases.Add(i % 2 == 0 ? (a, b) : (b, a));
         }
-        // multipliers with zero low bytes (Mul skips them and makes them the multiplier)
-        foreach (float c in new[] { 2.0f, 0.75f, 0.0234375f, 3f, -0.5f, 1.5f, 1.0f })
+        // multipliers with zero low bytes (Mul skips them and makes them the multiplier), powers
+        // of two (Mul copies the other mantissa) and mantissas 0x808000 and 0x800080 (not powers)
+        cases.AddRange(new[] { (float.MaxValue, 2f), (2f, float.MaxValue), (1.2e-38f, 0.5f), (0.5f, 1.2e-38f),
+            (-1.5e-38f, 0.25f), (3e38f, -4f), (1.00390625f, 1.00390625f), (1.0000152587890625f, -1.0000152587890625f) });
+        foreach (float c in new[] { 2.0f, 0.75f, 0.0234375f, 3f, -0.5f, 1.5f, 1.0f, 1.00390625f, 1.0000152587890625f, 1024f })
             for (int i = 0; i < 6; i++)
             {
                 float x = (float)((random.NextDouble() * 2 - 1) * Math.Pow(2, random.Next(-30, 30)));

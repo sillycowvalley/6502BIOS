@@ -1,0 +1,275 @@
+unit Basic
+{
+    friend Console, Tokens, Store, Vars, Eval, Interp, Disk, Int;
+    // Integer BASIC's state: its zero page, its tokens and its messages (Applets/Int/Docs/Int.md).
+
+    // ---- Zero page (0x60-0x8F) ----------------------------------------------------------------
+
+    // The workspace, one heap block: variables grow up from LOMEM to VAREND,
+    // the program grows down from HIMEM to PP (lines in order, no links).
+    const uint lomem        = 0x60;
+    const byte lomemL       = 0x60;
+    const byte lomemH       = 0x61;
+    const uint varEnd       = 0x62;
+    const byte varEndL      = 0x62;
+    const byte varEndH      = 0x63;
+    const uint pp           = 0x64;
+    const byte ppL          = 0x64;
+    const byte ppH          = 0x65;
+    const uint himem        = 0x66;
+    const byte himemL       = 0x66;
+    const byte himemH       = 0x67;
+
+    // The buffers, one heap block: the typed line, the tokenized line, file output, a path.
+    const uint inBuf        = 0x68;     // 128: the typed line, as typed (not folded)
+    const byte inBufL       = 0x68;
+    const byte inBufH       = 0x69;
+    const uint tokBuf       = 0x6A;     // 256: the tokenized line, as a line record
+    const byte tokBufL      = 0x6A;
+    const byte tokBufH      = 0x6B;
+    const uint outBuf       = 0x6C;     // 256: SAVE's output on its way to the file
+    const byte outBufL      = 0x6C;
+    const byte outBufH      = 0x6D;
+    const uint nameBuf      = 0x6E;     // 64: the path SAVE and LOAD use
+    const byte nameBufL     = 0x6E;
+    const byte nameBufH     = 0x6F;
+
+    const byte inLen        = 0x70;     // characters in inBuf
+    const byte column       = 0x71;     // the console's column (0 = start of a line)
+    const byte flags        = 0x72;     // Flags below
+    const byte savedSP      = 0x73;     // the stack where Basic.Protect was entered
+    const byte outCount     = 0x74;     // bytes waiting in outBuf (0 = none; 256 never waits)
+    const byte tp           = 0x75;     // offset of the next token in the current record
+    const byte scan         = 0x76;     // the tokenizer's index into inBuf
+    const byte tokLen       = 0x77;     // bytes written to tokBuf
+
+    const uint lp           = 0x78;     // a line record: the one running, listed or found
+    const byte lpL          = 0x78;
+    const byte lpH          = 0x79;
+    const uint curLine      = 0x7A;     // the running line's number
+    const byte curLineL     = 0x7A;
+    const byte curLineH     = 0x7B;
+    const uint lineNo       = 0x7C;     // the typed line's number
+    const byte lineNoL      = 0x7C;
+    const byte lineNoH      = 0x7D;
+    const uint vector       = 0x7E;     // what Basic.Protect runs
+    const byte vectorL      = 0x7E;
+    const byte vectorH      = 0x7F;
+
+    const uint src          = 0x80;     // moves
+    const byte srcL         = 0x80;
+    const byte srcH         = 0x81;
+    const uint dst          = 0x82;
+    const byte dstL         = 0x82;
+    const byte dstH         = 0x83;
+    const uint count        = 0x84;
+    const byte countL       = 0x84;
+    const byte countH       = 0x85;
+    const uint num          = 0x86;     // a number being read or printed
+    const byte numL         = 0x86;
+    const byte numH         = 0x87;
+    const byte pending      = 0x88;     // LIST: a blank is owed before the next item
+    const byte recLen       = 0x89;     // a record's length
+    const byte digits       = 0x8A;     // number printing: a digit has been printed
+    const byte lastKey      = 0x8B;     // the line reader's last character (a CR then LF is one end)
+    const uint kw           = 0x8C;     // a keyword table entry
+    const byte kwL          = 0x8C;
+    const byte kwH          = 0x8D;
+    const byte kwEnd        = 0x8E;     // the tokenizer's index after a matched keyword
+    const byte temp         = 0x8F;
+
+    flags Flags
+    {
+        None      = 0x00,
+        ToFile    = 0x01,   // output goes to outBuf and the file being saved
+        Running   = 0x02,   // a program line is running (not the typed line)
+        Exit      = 0x04,   // SYSTEM or Ctrl+D: leave
+        Numbered  = 0x08,   // the typed line has a line number
+    }
+
+    // Stage 2: the evaluator, variables, PRINT
+    const byte vsp          = 0x9A;     // values on the evaluator's stack
+    const byte osp          = 0x9B;     // operators on its stack
+    const uint opA          = 0x9C;     // arithmetic: a (and the result), b
+    const byte opAL         = 0x9C;
+    const byte opAH         = 0x9D;
+    const uint opB          = 0x9E;
+    const byte opBL         = 0x9E;
+    const byte opBH         = 0x9F;
+    const byte sign         = 0xA0;     // a result's sign (bit 7)
+    const uint vp           = 0xA1;     // a variable's value
+    const byte vpL          = 0xA1;
+    const byte vpH          = 0xA2;
+    const uint rec          = 0xA3;     // a variable record
+    const byte recL         = 0xA3;
+    const byte recH         = 0xA4;
+    const uint namePtr      = 0xA5;     // a name in a line record, less 1 (its bytes from offset 1)
+    const byte namePtrL     = 0xA5;
+    const byte namePtrH     = 0xA6;
+    const byte nameLen      = 0xA7;
+    const byte depth        = 0xA8;     // the tokenizer's parentheses
+    const byte lastSep      = 0xA9;     // PRINT ended with ; or ,
+    const uint rndX         = 0xAA;     // RND's state: 0 starts from the seed, 1
+    const byte rndXL        = 0xAA;
+    const byte rndXH        = 0xAB;
+    const uint listFrom     = 0xAC;     // LIST's range
+    const byte listFromL    = 0xAC;
+    const byte listFromH    = 0xAD;
+    const uint listTo       = 0xAE;
+    const byte listToL      = 0xAE;
+    const byte listToH      = 0xAF;
+    const byte afterColon   = 0xB0;     // LIST: a keyword right after ':' has no blank before it
+    const uint letPtr       = 0xB1;     // the variable an assignment writes
+    const byte letPtrL      = 0xB1;
+    const byte letPtrH      = 0xB2;
+
+    // ---- Sizes ---------------------------------------------------------------------------------
+
+    const byte maxLine      = 127;      // characters in a typed line
+    const uint buffersSize  = 704;      // inBuf 128 + tokBuf 256 + outBuf 256 + nameBuf 64
+    const byte maxName      = 59;       // characters of a path, leaving room for ".INT"
+    const byte maxVarName   = 100;      // characters of a variable's name
+    const byte maxDepth     = 12;       // parentheses in an expression
+    const byte stackSize    = 32;       // entries in each of the evaluator's stacks
+
+    // The evaluator's stacks: values (low bytes, then high bytes) and operators. Written at
+    // run time: the applet runs from RAM.
+    const byte[] Stacks = {
+        0,0,0,0,0,0,0,0, 0,0,0,0,0,0,0,0, 0,0,0,0,0,0,0,0, 0,0,0,0,0,0,0,0,
+        0,0,0,0,0,0,0,0, 0,0,0,0,0,0,0,0, 0,0,0,0,0,0,0,0, 0,0,0,0,0,0,0,0,
+        0,0,0,0,0,0,0,0, 0,0,0,0,0,0,0,0, 0,0,0,0,0,0,0,0, 0,0,0,0,0,0,0,0
+    };
+    const uint valuesL      = Stacks;
+    const uint valuesH      = Stacks + 32;
+    const uint operators    = Stacks + 64;
+
+    // ---- Tokens --------------------------------------------------------------------------------
+    // A line record is [length][line low][line high][tokens][EOL]; the length counts it all.
+    // A token below 0x80 is a keyword, an operator or a marker; a byte with bit 7 set is a
+    // character: of a name, a string, a remark or a file name. A name is its characters, and
+    // ends at the next token. A number is Num then its value, low byte first (0-32767). A
+    // string is Quote, its characters, Quote. The typed line's record has line number 0xFFFF.
+
+    enum Token
+    {
+        EOL     = 0x01,
+        Colon   = 0x02,
+        Num     = 0x03,
+        Quote   = 0x04,
+
+        Rem     = 0x10,     // statements
+        End     = 0x11,
+        List    = 0x12,
+        Run     = 0x13,
+        New     = 0x14,
+        Save    = 0x15,
+        Load    = 0x16,
+        System  = 0x17,
+        Let     = 0x18,
+        Print   = 0x19,
+        Clr     = 0x1A,
+
+        Or      = 0x20,     // binary operators, lowest priority first
+        And     = 0x21,
+        Eq      = 0x22,
+        Ne      = 0x23,     // #
+        NeAlt   = 0x24,     // <>
+        Lt      = 0x25,
+        Gt      = 0x26,
+        Le      = 0x27,
+        Ge      = 0x28,
+        Plus    = 0x29,
+        Minus   = 0x2A,
+        Mul     = 0x2B,
+        Div     = 0x2C,
+        Mod     = 0x2D,
+        Pow     = 0x2E,
+        Neg     = 0x2F,     // unary
+        Pos     = 0x30,
+        Not     = 0x31,
+        Abs     = 0x32,     // functions: their '(' is part of them
+        Sgn     = 0x33,
+        Rnd     = 0x34,
+        LParen  = 0x35,
+        RParen  = 0x36,
+        LetEq   = 0x37,     // an assignment's '='
+        Semi    = 0x38,     // PRINT's separators
+        Comma   = 0x39,
+    }
+
+    // Each operator's priority (token - Token.Or), from Integer BASIC's table: the higher binds
+    // tighter, and what is stacked is reduced while its priority is at least the arriving one's.
+    // A unary operator is stacked at 9, below its arriving 10, so -2^2 is 4 and NOT 1=2 is
+    // (NOT 1)=2. A '(' and the functions are markers: 0, never reduced by an operator.
+    const byte[] Priorities = {
+        3, 4, 6, 6, 6, 6, 6, 6, 6, 7, 7, 8, 8, 8, 9,   // OR AND = # <> < > <= >= + - * / MOD ^
+        9, 9, 9,                                        // unary - + NOT
+        0, 0, 0, 0                                      // ABS( SGN( RND( (
+    };
+
+    // The keywords and the symbols: [token][length and flags][text], ending with 0.
+    // KeywordWhole: must not run on into a letter or a digit (PRINTX is a name).
+    // KeywordBuried: ends a name wherever it starts (A26: AND, MOD, OR, STEP, THEN).
+    // Neither: a prefix is enough (REMARK is REM ARK, LETB=4 is LET B=4).
+    // Entries that start with a symbol are only for LIST.
+    const byte KeywordWhole  = 0x80;
+    const byte KeywordBuried = 0x40;
+    const byte KeywordLength = 0x3F;
+    const byte[] Keywords = {
+        Token.And,    3 + 0x40, 'A', 'N', 'D',
+        Token.Mod,    3 + 0x40, 'M', 'O', 'D',
+        Token.Or,     2 + 0x40, 'O', 'R',
+        Token.Rem,    3, 'R', 'E', 'M',
+        Token.End,    3, 'E', 'N', 'D',
+        Token.Let,    3, 'L', 'E', 'T',
+        Token.List,   4 + 0x80, 'L', 'I', 'S', 'T',
+        Token.Run,    3 + 0x80, 'R', 'U', 'N',
+        Token.New,    3 + 0x80, 'N', 'E', 'W',
+        Token.Save,   4 + 0x80, 'S', 'A', 'V', 'E',
+        Token.Load,   4 + 0x80, 'L', 'O', 'A', 'D',
+        Token.System, 6 + 0x80, 'S', 'Y', 'S', 'T', 'E', 'M',
+        Token.Print,  5 + 0x80, 'P', 'R', 'I', 'N', 'T',
+        Token.Clr,    3 + 0x80, 'C', 'L', 'R',
+        Token.Not,    3 + 0x80, 'N', 'O', 'T',
+        Token.Abs,    4, 'A', 'B', 'S', '(',
+        Token.Sgn,    4, 'S', 'G', 'N', '(',
+        Token.Rnd,    4, 'R', 'N', 'D', '(',
+        Token.Eq,     1, '=',
+        Token.Ne,     1, '#',
+        Token.NeAlt,  2, '<', '>',
+        Token.Lt,     1, '<',
+        Token.Gt,     1, '>',
+        Token.Le,     2, '<', '=',
+        Token.Ge,     2, '>', '=',
+        Token.Plus,   1, '+',
+        Token.Minus,  1, '-',
+        Token.Mul,    1, '*',
+        Token.Div,    1, '/',
+        Token.Pow,    1, '^',
+        Token.Neg,    1, '-',
+        Token.Pos,    1, '+',
+        Token.LParen, 1, '(',
+        Token.RParen, 1, ')',
+        Token.LetEq,  1, '=',
+        Token.Semi,   1, ';',
+        Token.Comma,  1, ',',
+        Token.Quote,  1, '"',
+        0
+    };
+
+    // ---- Messages (Integer BASIC's own, from Apple's manual; NO FILE and DISK are ours) -----------
+
+    const string msgSyntax  = "SYNTAX";
+    const string msgRange   = ">32767";
+    const string msgNoEnd   = "NO END";
+    const string msgMemFull = "MEM FULL";
+    const string msgTooLong = "TOO LONG";
+    const string msgNoFile  = "NO FILE";
+    const string msgDisk    = "DISK";
+    const string msgStars   = "*** ";
+    const string msgErr     = " ERR";
+    const string msgStopped = "STOPPED";
+    const string msgAt      = " AT ";
+    const string msgNoRoom  = "not enough memory\n";
+    const string extension  = ".INT";
+}

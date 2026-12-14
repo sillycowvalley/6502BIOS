@@ -7,7 +7,7 @@ public class BinTests
 {
     private static string? Read(string p) => File.Exists(p) ? File.ReadAllText(p) : null;
 
-    private static readonly string[] Expected = { "cat", "cp", "df", "diskerr", "hd", "ls", "mkdir", "mv", "pwd", "rm", "rmdir", "cc", "vasm", "vm", "edit", "receive", "asm" };
+    private static readonly string[] Expected = { "cat", "cp", "df", "diskerr", "hd", "ls", "mkdir", "mv", "pwd", "rm", "rmdir", "cc", "vasm", "vm", "edit", "receive", "asm", "int" };
 
     private static readonly Lazy<List<BinProgram>> built = new(() =>
     {
@@ -116,8 +116,8 @@ public class BinTests
     }
 
     /// <summary>
-    /// Every source Install /usr sends fits a BIOS file (float.asm and screenbuffer.asm are the
-    /// largest): one over the limit would be left out, with a warning.
+    /// Every source Install /usr sends fits a BIOS file (screenbuffer.asm is the largest, then
+    /// float.asm): one over the limit would be left out, with a warning.
     /// </summary>
     [Fact]
     public void EveryUsrFileFitsABiosFile()
@@ -126,6 +126,7 @@ public class BinTests
         var files = UsrFiles.Find(null, leftOut);
         Assert.Empty(leftOut);
         Assert.Contains(files, f => f.Path == "/usr/include/system/float.asm");
+        Assert.Contains(files, f => f.Path == "/usr/include/system/floatprint.asm");   // float.asm uses it
         Assert.Contains(files, f => f.Path == "/usr/include/system/screenbuffer");
         Assert.Contains("big.asm (40,000 bytes)", UsrFiles.LeftOutMessage(new List<string> { "Applets/System/big.asm (40,000 bytes)" }));
         Assert.Null(UsrFiles.LeftOutMessage(new List<string>()));
@@ -184,5 +185,14 @@ public class BinTests
         var fs = new BoardFileSystem(board.Session.CardSnapshot());
         Assert.Equal(new[] { "bin/df", "bin/ls", "bin/pwd" }, fs.Files.Select(f => f.Name).Order());
         Assert.All(programs, p => Assert.Equal(p.Result.Image, fs.Read("bin/" + p.Name)));
+    }
+
+    [Fact]
+    public void UsrHasTheBenchmarksInIntegerBasic()
+    {
+        // Install /usr puts the five regular benchmarks in Integer BASIC in /usr/src/int
+        var paths = UsrFiles.Find().Select(f => f.Path).Where(p => p.StartsWith("/usr/src/int/", StringComparison.Ordinal));
+        Assert.Equal(new[] { "/usr/src/int/crunch.int", "/usr/src/int/fibo.int", "/usr/src/int/mandelbrot.int", "/usr/src/int/nrl.int", "/usr/src/int/sieve.int" }, paths);
+        Assert.Contains("/usr/src/int", UsrFiles.Folders);
     }
 }

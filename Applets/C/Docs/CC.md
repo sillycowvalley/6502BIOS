@@ -146,7 +146,7 @@ whether a function keeps a frame) and writes the `uses` lines at the top, so asm
 | `CPrint` | `putchar` and printf's text and conversions (`%d %ld %u %x %X %s %c %%`, a width for `%x`) | It calls `printf` or `putchar` |
 | `CIo` | `getch`, `kbhit`, `millis`, `seconds`, `delay`, `pinMode`, `digitalWrite`, `malloc`, `free` | It calls one of them |
 | `CFile` | `fopen`, `fclose`, `fgetc`, `fputc`, `fread`, `fwrite` (the BIOS's one `FILE*`, [API.md](../../../Docs/API.md#c-style-file-io)) | It calls one of them |
-| `CFloat` | `float`: `+ - * /` (NEXT op TOP into TOP), conversions to and from `long`, printf's `%f`; it uses `System/Float.asm` (on the board `/usr/include/system/float.asm`), whose compares (`Float.LT` ...) the program calls directly | It has a `float` (a variable, a literal, a function's type, a `%f`) |
+| `CFloat` | `float`: `+ - * /` (NEXT op TOP into TOP), conversions to and from `long`, printf's `%f`; it uses `System/Float.asm` (on the board `/usr/include/system/float.asm`, with the `floatprint.asm` it uses), whose compares (`Float.LT` ...) the program calls directly | It has a `float` (a variable, a literal, a function's type, a `%f`) |
 | `COled` | The OLED (below) | It calls an `oled` function |
 
 Zero page: `0x5A-0x65` (`CRuntime` 0x5A-0x5E, `CMath` 0x5F-0x65, `CPrint` 0x5E).

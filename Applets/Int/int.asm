@@ -1,0 +1,179 @@
+program Int
+{
+    // int: Integer BASIC, after Steve Wozniak's for the Apple II, with the rules of Ken's
+    // /usr/bin/int (TTLSim). Written fresh from Apple's manual and Ken's notes: no part of the
+    // Apple ROM is copied. Applets/Int/Docs/Int.md says what is in it.
+    //
+    //   int          the > prompt
+    //   int NAME     loads NAME (NAME.INT if it has no '.'), runs it and leaves
+
+    #define CPU_65C02S
+
+    uses "../System/Definitions"
+    uses "../System/Args"
+    uses "../System/File"
+    uses "../System/Memory"
+    uses "../System/Print"
+    uses "../System/Serial"
+
+    uses "Basic"
+    uses "Console"
+    uses "Tokens"
+    uses "Store"
+    uses "Vars"
+    uses "Eval"
+    uses "Interp"
+    uses "Disk"
+
+    const byte loaded = 0x99;       // the command line's file was loaded
+
+    Hopper()
+    {
+        STZ Basic.flags
+        STZ Basic.column
+        STZ Basic.lastKey
+        STZ Basic.outCount
+        setUp();
+        if (NC)
+        {
+            LDA #(Basic.msgNoRoom % 256)
+            LDY #(Basic.msgNoRoom / 256)
+            Console.String();
+            return;
+        }
+
+        Args.Count();
+        CMP #2
+        if (C)                              // int NAME: load it, run it, leave
+        {
+            LDA #1
+            Args.GetArg();
+            Disk.StartName();
+            LDY #0
+            loop
+            {
+                LDA [ZP.STR], Y
+                if (Z) { break; }
+                PHY
+                Disk.NameChar();
+                PLY
+                INY
+            }
+            Disk.EndName();
+            STZ loaded
+            LDA #(loadArgument % 256)
+            STA Basic.vectorL
+            LDA #(loadArgument / 256)
+            STA Basic.vectorH
+            Console.Protect();
+            LDA loaded
+            if (NZ)
+            {
+                LDA #(Interp.Run % 256)
+                STA Basic.vectorL
+                LDA #(Interp.Run / 256)
+                STA Basic.vectorH
+                Console.Protect();
+            }
+        }
+        else
+        {
+            loop
+            {
+                LDA #(promptLine % 256)
+                STA Basic.vectorL
+                LDA #(promptLine / 256)
+                STA Basic.vectorH
+                Console.Protect();
+                LDA Basic.flags
+                AND # Basic.Flags.Exit
+                if (NZ) { break; }
+            }
+        }
+        STZ ZP.LastError
+    }
+
+    // The two heap blocks: the buffers, then all the rest as the workspace.
+    // Output: C set on success
+    setUp()
+    {
+        LDA #(Basic.buffersSize % 256)
+        STA ZP.ACCL
+        LDA #(Basic.buffersSize / 256)
+        STA ZP.ACCH
+        Memory.AllocateRaw();
+        if (NC) { return; }
+        LDA ZP.IDXL
+        STA Basic.inBufL
+        LDA ZP.IDXH
+        STA Basic.inBufH
+        CLC
+        LDA ZP.IDXL
+        ADC #128
+        STA Basic.tokBufL
+        LDA ZP.IDXH
+        ADC #0
+        STA Basic.tokBufH
+        CLC
+        LDA ZP.IDXL
+        ADC #(384 % 256)
+        STA Basic.outBufL
+        LDA ZP.IDXH
+        ADC #(384 / 256)
+        STA Basic.outBufH
+        CLC
+        LDA ZP.IDXL
+        ADC #(640 % 256)
+        STA Basic.nameBufL
+        LDA ZP.IDXH
+        ADC #(640 / 256)
+        STA Basic.nameBufH
+
+        Memory.Maximum();
+        LDA ZP.ACCH
+        if (Z) { CLC return; }              // under 256 bytes: not worth it
+        Memory.AllocateRaw();
+        if (NC) { return; }
+        LDA ZP.IDXL
+        STA Basic.lomemL
+        CLC
+        ADC ZP.ACCL
+        STA Basic.himemL
+        LDA ZP.IDXH
+        STA Basic.lomemH
+        ADC ZP.ACCH
+        STA Basic.himemH
+        Store.New();
+        SEC
+    }
+
+    // The > prompt: reads a line, then enters it (numbered) or runs it.
+    promptLine()
+    {
+        LDA #'>'
+        Console.Char();
+        Console.ReadLine();
+        LDA Basic.flags
+        AND # Basic.Flags.Exit
+        if (NZ) { return; }
+        LDA Basic.inLen
+        if (Z) { return; }
+        Tokens.Tokenize();
+        LDA Basic.flags
+        AND # Basic.Flags.Numbered
+        if (NZ)
+        {
+            Store.Enter();
+            return;
+        }
+        Interp.Immediate();
+    }
+
+    // The command line's file.
+    loadArgument()
+    {
+        Disk.LoadNamed();
+        LDA #1
+        STA loaded
+    }
+}

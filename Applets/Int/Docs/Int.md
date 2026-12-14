@@ -1,0 +1,179 @@
+# int: Integer BASIC
+
+`int` is Integer BASIC for the Hopper 6502 SBC v2, after Steve Wozniak's for the Apple II, with
+the rules of Ken's `/usr/bin/int` in TTLSim (`Ida/Documentation/Ken_Int_Project.md`). It is
+written fresh in Hopper Assembly from Apple's manual and Ken's notes: nothing of the Apple ROM
+or its disassembly is copied.
+
+It is built in stages. **Stages 1 and 2 are done**: the prompt, the program store, LIST, RUN,
+NEW, SAVE, LOAD, SYSTEM, expressions, variables, assignment, PRINT and CLR. Branches and loops
+come next ([Plan](#plan)).
+
+## Using it
+
+| Typed at `/ $ ` | What happens |
+|---|---|
+| `int` | The `>` prompt |
+| `int NAME` | Loads `NAME` (`NAME.INT` if it has no `.`), runs it, and returns to the shell |
+
+At the `>` prompt:
+
+- A line that starts with a number is stored as a program line; the number alone deletes that
+  line. Other lines run at once.
+- Lines are checked when they are typed, as on the Apple II: a wrong line is
+  `*** SYNTAX ERR` and is not stored.
+- Keywords may be typed in either case; everything is shown and listed in upper case, as the
+  Apple II showed it. File names keep their case (names on the disk are case-sensitive).
+- Backspace or Delete takes back a character; Ctrl+C abandons the line; Ctrl+D on an empty
+  line leaves. A line holds up to 127 characters.
+- Ctrl+C stops a running program: `STOPPED AT <line>`.
+
+## Statements so far
+
+| Statement | Action |
+|---|---|
+| `REM text` | A remark: the rest of the line, colons too |
+| `[LET] name = expr` | Assignment; `LET` may be left out |
+| `PRINT items` | Numbers and `"strings"`; `;` joins, `,` tabs to the next column of 8; a `;` or `,` at the end keeps the line going |
+| `END` | Ends the program |
+| `LIST [n[,m]]` | Lists the program, line `n`, or lines `n` to `m`: numbers right-aligned in five columns |
+| `RUN` | Forgets the variables and runs the program from its first line |
+| `CLR` | Forgets the variables |
+| `NEW` | Empties the program |
+| `SAVE name` | Writes the program to a text file, as LIST shows it |
+| `LOAD name` | Replaces the program with the file's lines |
+| `SYSTEM` | Back to the shell (Ken's addition) |
+
+Statements may be joined with `:`. `REM`, `END` and `LET` are matched as prefixes (`REMARK` is
+`REM ARK`, `LETB=4` is `LET B=4`); the others must be whole words (`PRINTX=3` sets `PRINTX`).
+
+## Numbers and expressions
+
+Numbers are whole, -32767 to 32767; anything outside is `*** >32767 ERR`.
+
+| Priority | Operators |
+|---|---|
+| highest | `ABS(` `SGN(` `RND(`, then `(` |
+| | unary `-`, `+`, `NOT` |
+| | `^` |
+| | `*` `/` `MOD` |
+| | `+` `-` |
+| | `=` `#` `<>` `<` `>` `<=` `>=` |
+| | `AND` |
+| lowest | `OR` |
+
+The priorities are Integer BASIC's, so some answers differ from Microsoft BASIC's: `2^3^2` is
+64 (`^` works left to right), `-2^2` is 4 and `NOT 1=2` is `(NOT 1)=2`, 0.
+
+- `*`, `/` and `MOD` work on the magnitudes, then take the sign: `-7/2` is -3, and `MOD` has
+  the product's sign (`7 MOD -2` is -1). Dividing by 0 is `*** >32767 ERR`.
+- `x^n` is 0 for `n` below 0.
+- A comparison, `NOT`, `AND` and `OR` give 1 or 0.
+- `ABS(n)`, `SGN(n)` (-1, 0, 1) and `RND(n)`: 0 to n-1 for `n` above 0, `n`+1 to 0 below 0, and
+  `*** >32767 ERR` for 0. RND's numbers start again at `RUN` and `CLR`, so a program prints the
+  same numbers every run (Ken's xorshift).
+
+**Variables.** A name is a letter, then letters and digits, up to 100, all of them counted.
+`AND`, `MOD`, `OR`, `STEP` and `THEN` may not appear in a name, and a name may not start with
+`END`, `LET` or `REM`. A variable is made on its first mention, worth 0.
+
+## Errors
+
+`*** <message> ERR`, a new line and a bell, then the prompt. The message names no line.
+
+| Message | When |
+|---|---|
+| `SYNTAX` | A line that is not BASIC |
+| `>32767` | A number outside -32767 to 32767, a division by 0, a line number above 32767 |
+| `NO END` | The program ran off its last line: Integer BASIC wants an `END` |
+| `MEM FULL` | A line that does not fit |
+| `TOO LONG` | A line of more than 255 bytes once tokenized; more than 12 parentheses; a name over 100 characters; a path too long |
+| `NO FILE` | LOAD of a file that is not there (Ken's message) |
+| `DISK` | SAVE could not write the file (ours) |
+
+## How it is built
+
+| Part | File | What it does |
+|---|---|---|
+| Program | `int.asm` | Start, the command line, the prompt loop |
+| State | `Basic.asm` | Zero page `0x60`-`0xB2`, the tokens, the keyword table, the priorities, the evaluator's stacks, the messages |
+| Console | `Console.asm` | The line reader, output, numbers, errors and the unwinding |
+| Tokenizer | `Tokens.asm` | Typed line to line record, checking the syntax |
+| Store | `Store.asm` | Finding, inserting and deleting lines; LIST |
+| Variables | `Vars.asm` | Finding and making variables |
+| Evaluator | `Eval.asm` | Expressions and the arithmetic |
+| Run loop | `Interp.asm` | RUN and the statements |
+| Files | `Disk.asm` | SAVE and LOAD |
+
+**Memory.** Two heap blocks: 704 bytes of buffers (the typed line, the tokenized line, SAVE's
+output, a path), then all the rest as the workspace. As on the Apple II, variables grow up from
+LOMEM and the program grows down from HIMEM, its lines in order with no links: entering a line
+is a memory move.
+
+**A line record** is `[length][line low][line high][tokens][EOL]`. A byte below `0x80` is a
+token (a keyword, an operator, `:`, the end); a byte with bit 7 set is a character (of a name,
+a string, a remark, a file name). A number is stored once, in binary, when the line is typed:
+the token `Num` and two bytes. The typed line is tokenized into the same form, with line number
+`0xFFFF`.
+
+**Variables** are records from LOMEM up: `[name length][name][size][value]`, found by walking
+them, as on the Apple II.
+
+**Expressions** are evaluated as Integer BASIC evaluated them: in one pass, with a stack of
+values and a stack of operators, an arriving operator reducing what is stacked at or above its
+priority. A `(` and the functions are markers that `)` reduces back to. Each stack holds 32.
+
+**Errors unwind.** The prompt runs each line through `Console.Protect`, which keeps the stack
+pointer; an error or a stop resets it and returns there, as Integer BASIC did.
+
+**Files.** A saved program is text: SAVE is LIST sent to the file, and LOAD enters the file's
+lines as if they were typed (a line without a number is `*** SYNTAX ERR`).
+
+## Differences from the Apple II
+
+| Apple II | Here | Why |
+|---|---|---|
+| SAVE and LOAD to cassette, no name | A text file with a name | The board has a disk (Ken's rule) |
+| No way out (it was the machine's system) | `SYSTEM` and Ctrl+D | The shell is there (Ken's rule) |
+| LIST wraps at 32 columns | No wrap | That was the Apple's screen (Ken's rule) |
+| A keyword's blanks set per keyword | A blank before a keyword that starts with a letter, after one that ends with one | Ken's rule |
+| The syntax checked by a table-driven parser | Checked by a hand-written one | Written fresh: the table is Apple's |
+
+## Benchmarks
+
+The five regular benchmarks ([Benchmarks/README.md](../../../Benchmarks/README.md)) in Integer
+BASIC are in `Applets/Int/Samples`; Install /usr puts them in `/usr/src/int`
+(`int /usr/src/int/sieve.int`). They are Ken's listings from TTLSim (`/usr/src/int` there),
+except the sieve, which does this repository's 10 iterations (Ken's does one). They need the
+whole language, so they run from stage 5 on.
+
+| File | Benchmark |
+|---|---|
+| `sieve.int` | BYTE sieve: 8191 flags, 10 iterations, `1899 PRIMES` |
+| `fibo.int` | Fibonacci by recursion (GOSUB, with its own stack): `FIBO (16) = 987` |
+| `mandelbrot.int` | The integer Mandelbrot, 79 x 25 |
+| `nrl.int` | Noel's Retro Lab's loop test: ten dots and `500500` |
+| `crunch.int` | Interface Age's prime number cruncher |
+
+## Tests
+
+`tests/Hopper6502.Bios.Tests/IntTests.cs` drives `int` on the emulated board through its
+console. Its sessions follow Ken's `int_` sessions (TTLSim, `Ida/Samples`), written as Ken
+writes them: the console as it should read, every line after a `>` being typed. Stage 1 has
+`int_i0a` and `int_i0b`, plus the syntax check, Ctrl+C, file names and the size (at most 8K).
+Stage 2 has `int_i1`, `int_i1err` (its first board without the `FOR`), `int_i2b`, and the parts
+of `int_fn`, `int_tok` and `int_i6c` that need nothing later, plus PRINT and LIST ranges.
+
+## Plan
+
+| Stage | Adds | Ken's sessions |
+|---|---|---|
+| 1 (done) | The prompt, the store, LIST, RUN, NEW, SAVE, LOAD, SYSTEM | `int_i0a`, `int_i0b` |
+| 2 (done) | Expressions, `PRINT`, `LET`, variables, `CLR`, `ABS`, `SGN`, `RND` | `int_i1`, `int_i1err`, `int_i2b` |
+| 3 | `GOTO`, `IF`, `FOR`/`NEXT`, `GOSUB`/`RETURN`/`POP`, `CON`, `RUN n` | `int_i2b2` to `int_i3b`, `int_tok`, `int_i6c` |
+| 4 | Strings, arrays, `INPUT`, `PEEK`/`POKE`/`CALL`, `PINS`/`PINMODE` | `int_i5`, `int_i6`, `int_input`, `int_pins` |
+| 5 | The BYTE sieve as a benchmark | `int_i7` |
+| 6 | Ken's caches for variables and branch targets, kept only if they save cycles | |
+
+`PEEK`, `POKE` and `CALL` are real on this board (a 65C02): `POKE 241,1` writes the VIA's port A.
+Graphics (`GR`, `COLOR`, `PLOT`, `HLIN`, `VLIN`, `SCRN`) and `PDL` are left out: there is no screen.

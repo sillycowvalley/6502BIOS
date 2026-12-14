@@ -38,6 +38,12 @@ each benchmark (the C ones compiled by cc and asm on the emulated board), check 
 worked out in C# from the listings), and fail if a benchmark gets more than 10% slower than the
 cycles above. When an optimisation makes one faster, update the figure here and in the test.
 
+## Integer BASIC
+
+All five are also in Integer BASIC, for `int` ([Int.md](../Applets/Int/Docs/Int.md)):
+`Applets/Int/Samples/*.int`, which Install /usr puts in `/usr/src/int`. `int` runs them once its
+language is complete (stage 5 of its plan); their times will go here then.
+
 ## The same work in three languages
 
 Blink, the sieve, Fibo and Mandelbrot are written in Hopper Assembly (`Blink.asm`, `Sieve.asm`,
