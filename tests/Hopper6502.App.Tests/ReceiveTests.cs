@@ -161,6 +161,55 @@ public class ReceiveTests
         return (cycles, sent);
     }
 
+    /// <summary>
+    /// A card an older Install /usr filled: its unit images beside their sources in
+    /// /usr/include and its list /usr/include/images. Install /usr removes them and nothing else;
+    /// on the next, with none there, it types no rm and installs as before.
+    /// </summary>
+    [Fact]
+    public void InstallUsrRemovesTheOldImagesInUsrInclude()
+    {
+        using var board = new Board();
+        byte[] Bytes(string text) => Encoding.ASCII.GetBytes(text);
+        var kept = new[]
+        {
+            new UsrFile("/usr/include/c/coled.asm", Bytes("; the unit\n")),
+            new UsrFile("/usr/include/c/notes.txt", Bytes("not an image\n")),
+            new UsrFile("/usr/include/c/coled.uu", Bytes("not an image\n")),
+            new UsrFile("/usr/include/notes.u", Bytes("not in a folder of /usr/include\n")),
+            new UsrFile("/usr/lib/c/coled.u", Bytes("an image where it belongs\n")),
+            new UsrFile("/usr/lib/images", Bytes("/usr/include/c/coled.asm\n")),
+        };
+        var old = new[]
+        {
+            new UsrFile("/usr/include/images", Bytes("/usr/include/c/coled.asm\n")),
+            new UsrFile("/usr/include/c/coled.u", Bytes("an old image\n")),
+            new UsrFile("/usr/include/c/cmath.u", Bytes("an old image\n")),
+        };
+        board.Session.FillCard(built.Value.Where(p => p.Name is "receive" or "ls" or "rm" or "mkdir"), kept.Concat(old));
+        board.BootToPrompt();
+        var files = new[] { new UsrFile("/usr/src/c/a.c", Bytes("int main() { return 0; }\n")) };
+
+        var install = ReceiveInstall.Usr(files);
+        Drive(board, install);
+        Assert.True(install.Done, install.Error + "\n" + board.Terminal.ScreenText());
+        Assert.Equal(old.Select(f => f.Path).OrderBy(p => p, StringComparer.Ordinal), install.OldImages.OrderBy(p => p, StringComparer.Ordinal));
+        var card = Card(board);
+        Assert.All(old, f => Assert.Null(card.Read(f.Path.TrimStart('/'))));
+        Assert.All(kept.Concat(files), f => Assert.Equal(f.Data, card.Read(f.Path.TrimStart('/'))));
+
+        // none left: the same install, without an rm
+        var again = ReceiveInstall.Usr(files);
+        var typed = new StringBuilder();
+        Drive(board, again, b => { typed.Append(Encoding.Latin1.GetString(b)); return b; });
+        Assert.True(again.Done, again.Error + "\n" + board.Terminal.ScreenText());
+        Assert.Empty(again.OldImages);
+        Assert.DoesNotContain("rm ", typed.ToString());
+        Assert.Contains("ls /usr/include/c\r", typed.ToString());
+        card = Card(board);
+        Assert.All(kept.Concat(files), f => Assert.Equal(f.Data, card.Read(f.Path.TrimStart('/'))));
+    }
+
     [Fact]
     public void ReceiveInstallReportsAnInterruptedTransfer()
     {
@@ -255,7 +304,7 @@ public class ReceiveTests
         double Seconds(long cycles) => cycles / 14_000_000.0;
         output.WriteLine($"Install /bin: {programs.Count} programs, {programs.Sum(p => p.Result.Image.Length):N0} bytes, {binSent:N0} bytes sent, {binCycles:N0} cycles ({Seconds(binCycles):F2} s at 14 MHz)");
         output.WriteLine($"Install /usr: {files.Count} files, {files.Sum(f => f.Data.Length):N0} bytes, {usrSent:N0} bytes sent, {usrCycles:N0} cycles ({Seconds(usrCycles):F2} s at 14 MHz)");
-        // Docs/IDE.md quotes these: about 11.2 s and 19.9 s (hex took 13.9 s and 58.8 s, with fewer files)
+        // Docs/IDE.md quotes these: about 11.4 s and 20.4 s (hex took 13.9 s and 58.8 s, with fewer files)
         Assert.True(Seconds(binCycles) < 12, $"Install /bin took {Seconds(binCycles):F2} s");
         Assert.True(Seconds(usrCycles) < 21, $"Install /usr took {Seconds(usrCycles):F2} s");
     }

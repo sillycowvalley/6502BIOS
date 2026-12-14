@@ -273,11 +273,14 @@ the emulator fills for a blank disk gets the C runtime (in `/usr/include/c`), it
 Line ends go as LF alone (a Windows checkout's CR LF loses its CR). Names are made lower case (`HexDump.VMA` becomes `hexdump.vma`; a `.asm` name too long for the
 card loses its `.asm`: `biosinterface`). A file (source or image) over 32767 bytes, the most a BIOS file holds, is left
 out, and the IDE says which (a warning in Messages, or on the Real Board Console's status line);
-none is now (`screenbuffer.asm`, the largest, is about 31 KB). It types `mkdir` for each folder, then
+none is now (`screenbuffer.asm`, the largest, is about 31 KB). It types `mkdir` for each folder,
+then removes the unit images an older Install /usr left in `/usr/include` (`/usr/include/images`
+and every `/usr/include/folder/name.u`, found with `ls` and removed with `rm`; nothing else
+there is touched, and a card without them, the usual case, gets no `rm`), then types
 `receive`, and sends every file packed ([the transfer format](#the-transfer-format)),
 so it needs `/bin` (Install /bin first: an older `receive`, which takes only hex, answers with its
 usage, and the IDE says so). Files already there are replaced. A new sample in those folders goes
-with the next Install /usr. It takes about 19.9 s of the board's time for some 377 KB (sent as hex,
+with the next Install /usr. It takes about 20.4 s of the board's time for some 387 KB (sent as hex,
 file by file, it took 59 s).
 
 ### The transfer format
