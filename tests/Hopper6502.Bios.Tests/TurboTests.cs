@@ -189,14 +189,15 @@ public class TurboTests
         var t = Screen(m);
         Show(m);
         Assert.Contains("Hello World!", t.ScreenText());
-        Assert.Contains("cc hello.c", m.Output);
+        Assert.DoesNotContain("$ hello", t.ScreenText());          // quiet: the program's own output only
+        Assert.Contains("Compiling hello.c", m.Output);       // cc's own line (the chained lines are quiet)
         Keys(m, " ", "Free: ");
         AssertMenu(Screen(m), "hello.c", "hello.c");
 
         int before = m.Output.Length;
         Keys(m, "R", "-- press a key --");          // built: runs without compiling
         Assert.Contains("Hello World!", Screen(m).ScreenText());
-        Assert.DoesNotContain("cc hello.c", m.Output.Substring(before));
+        Assert.DoesNotContain("Compiling hello.c", m.Output.Substring(before));
     }
 
     [Fact]

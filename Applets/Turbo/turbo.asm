@@ -5,14 +5,15 @@ program Turbo
     // (cc, which chains cc2 and asm) and run it.
     //
     // The BIOS runs one program at a time, so turbo cannot call edit or cc and wait. It queues
-    // two lines with Chain instead, the tool and then "turbo -r <phase>", and keeps what it
-    // knows in /.turbo while it is away:
+    // two quiet lines ('@': no prompt, no echo) with Chain instead, the tool and then
+    // "turbo -r <phase>", and keeps what it knows in /.turbo while it is away:
     //   turbo -r e   back from edit
     //   turbo -r c   back from a compile (C)
     //   turbo -r x   back from a compile that R asked for: runs the program if it built
     //   turbo -r r   back from running the program: "-- press a key --"
-    // Before a compile turbo makes /.turbo.err, empty; cc, cc2 and asm then write their error
-    // line there (Applets/System/ErrorFile.asm), and turbo opens edit on the line it names.
+    // A compile succeeded when the last line's exit status (Address.ExitStatus) is 0. Before a
+    // compile turbo makes /.turbo.err, empty; cc, cc2 and asm then write their error line there
+    // (Applets/System/ErrorFile.asm), and turbo opens edit on the line it names.
 
     #define CPU_65C02
 
@@ -119,9 +120,10 @@ program Turbo
     const string sFailed   = "Compilation failed.";
     const string sTooLong  = "Name too long.";
 
-    const string cEdit     = "edit ";
-    const string cCc       = "cc ";
-    const string cResume   = "turbo -r ";
+    const string cEdit     = "@edit ";      // '@': quiet lines (Docs/Shell.md)
+    const string cCc       = "@cc ";
+    const string cResume   = "@turbo -r ";
+    const string cQuiet    = "@";
     const string sLine     = "Line ";
 
     Hopper()
@@ -1131,9 +1133,22 @@ program Turbo
     // Chains the program (nameBuf) and "turbo -r r", on a clear screen. C set.
     runProgram()
     {
-        LDA #(nameBuf % 256)
-        LDY #(nameBuf / 256)
+        LDA #(cQuiet % 256)
+        LDY #(cQuiet / 256)
         startLine();
+        LDA pL
+        PHA
+        LDA pH
+        PHA
+        LDA #(nameBuf % 256)
+        STA pL
+        LDA #(nameBuf / 256)
+        STA pH
+        appendP();
+        PLA
+        STA pH
+        PLA
+        STA pL
         LDA #'r'
         chainWithResume();
         if (NC) { return; }
@@ -1217,8 +1232,8 @@ program Turbo
 
     // ---- back from a compile ----
 
-    // Reads and removes the error file. If the program was built: the report (or, for R, runs
-    // it). If not: the error under the menu, and edit on its line when it names one.
+    // Reads and removes the error file. If the compile's exit status is 0 the program was built:
+    // the report (or, for R, runs it). If not: the error under the menu, and edit on its line when it names one.
     afterCompile()
     {
         source();
@@ -1250,7 +1265,7 @@ program Turbo
         File.Delete();
         STZ ZP.LastError
 
-        LDA errBuf
+        LDA Address.ExitStatus          // the last line of the compile (cc, cc2 or asm)
         if (Z)
         {
             LDA #(nameBuf % 256)

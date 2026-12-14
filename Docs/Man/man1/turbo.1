@@ -169,7 +169,7 @@ The BIOS runs one program at a time, so
 does not wait for
 .BR edit ,
 .B cc
-or the program: it chains two lines (see
+or the program: it chains two quiet lines, with no prompt and no echo (see
 .BR sh (1)),
 the tool and then
 .BI "turbo \-r " phase,
@@ -188,6 +188,12 @@ asked for (it runs the program if it was built) and
 .B r
 after the program.
 What it knows meanwhile is in /.turbo.
+A compile succeeded when the exit status of its last line
+.RB ( cc ,
+.B cc2
+or
+.BR asm )
+is 0.
 .PP
 Before a compile
 .B turbo
