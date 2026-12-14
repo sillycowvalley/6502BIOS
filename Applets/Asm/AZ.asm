@@ -2,7 +2,7 @@ unit AZ
 {
     friend Asm, AZ, Names, Store, OpTable, Source, Decls, Expr, Gen;
 
-    // The board assembler's zero page (0x5D-0xDF) and fixed RAM (0xD000-0xDFFF).
+    // The board assembler's zero page (0x5C-0xDF) and fixed RAM (0xD000-0xDFFF).
     //
     // Memory: the program at 0x0B00; then the arena, one block from the heap: tokens grow up
     // from its start (tokW), names and declarations grow down from 0xD000 (symTop). The fixed
@@ -10,6 +10,7 @@ unit AZ
     // up to the BIOS at 0xE000 when it starts).
 
     // ---- zero page ----
+    const byte noImg    = 0x5C;     // not 0: pre-built units are not used (Asm.NoImages)
     const byte run      = 0x5D;     // 1 with -r: run the program once it is made
     const byte symTop1  = 0x5E;     // symTop before pass 1's declarations (2)
     const byte tok      = 0x60;     // token cursor (read)
@@ -170,6 +171,7 @@ unit AZ
     const uint fileHi     = 0xD3E0;
     const uint labelLo    = 0xD400; // each label's address (256 labels a method)
     const uint labelHi    = 0xD500;
+    const uint names      = 0xD400; // while an image loads: its names' entries (2 bytes each, 512)
     const uint brFromLo   = 0xD600; // each short branch: the address it branches from
     const uint brFromHi   = 0xD700;
     const uint brLabel    = 0xD800; // its label

@@ -16,9 +16,13 @@ public class AsmTests
     public AsmTests(ITestOutputHelper log) { this.log = log; }
 
     /// <summary>A board with /bin/asm and the repository's sources under /h (Applets/System, Interface, Benchmarks).</summary>
-    private static BiosMachine Board(params (string path, string text)[] extra)
+    private static BiosMachine Board(params (string path, string text)[] extra) => Board(false, extra);
+
+    /// <summary>As <see cref="Board(ValueTuple{string, string}[])"/>, with each unit's pre-built image beside it if <paramref name="images"/>.</summary>
+    private static BiosMachine Board(bool images, params (string path, string text)[] extra)
     {
         var m = new BiosMachine(boot: false);
+        withImages = images;
         m.Disk.Write("bin/asm", Builds.Applet("Asm/asm.asm").Image, true);
         m.Disk.MakeFolder("h");
         m.Disk.MakeFolder("h/Applets");
@@ -32,6 +36,8 @@ public class AsmTests
         return m;
     }
 
+    [ThreadStatic] private static bool withImages;
+
     /// <summary>Copies a repository folder's .asm files onto the card (a name over 15 characters loses its ".asm").</summary>
     private static void Tree(CfDisk disk, string repoFolder, string diskFolder)
     {
@@ -41,7 +47,10 @@ public class AsmTests
             string name = Path.GetFileName(file);
             if (name.Length > 15) name = Path.GetFileNameWithoutExtension(file);
             if (name.Length > 15) continue;
-            disk.Write(diskFolder + "/" + name, File.ReadAllBytes(file), false);
+            byte[] source = File.ReadAllBytes(file).Where(b => b != (byte)'\r').ToArray();
+            disk.Write(diskFolder + "/" + name, source, false);
+            if (withImages && UnitImage.Build(file, source, UnitImage.ContextFor(file), out _) is { } image)
+                disk.Write(diskFolder + "/" + UnitImage.FileName(name), image, false);
         }
     }
 
@@ -196,21 +205,33 @@ public class AsmTests
     }
 
     [Theory]
-    [InlineData("cat")]
-    [InlineData("cp")]
-    [InlineData("df")]
-    [InlineData("diskerr")]
-    [InlineData("hd")]
-    [InlineData("ls")]
-    [InlineData("mkdir")]
-    [InlineData("mv")]
-    [InlineData("pwd")]
-    [InlineData("rm")]
-    [InlineData("rmdir")]
-    [InlineData("time")]
-    public void Commands(string name)
+    [InlineData("cat", false)]
+    [InlineData("cat", true)]
+    [InlineData("cp", false)]
+    [InlineData("cp", true)]
+    [InlineData("df", false)]
+    [InlineData("df", true)]
+    [InlineData("diskerr", false)]
+    [InlineData("diskerr", true)]
+    [InlineData("hd", false)]
+    [InlineData("hd", true)]
+    [InlineData("ls", false)]
+    [InlineData("ls", true)]
+    [InlineData("mkdir", false)]
+    [InlineData("mkdir", true)]
+    [InlineData("mv", false)]
+    [InlineData("mv", true)]
+    [InlineData("pwd", false)]
+    [InlineData("pwd", true)]
+    [InlineData("rm", false)]
+    [InlineData("rm", true)]
+    [InlineData("rmdir", false)]
+    [InlineData("rmdir", true)]
+    [InlineData("time", false)]
+    [InlineData("time", true)]
+    public void Commands(string name, bool images)
     {
-        var m = Board();
+        var m = Board(images);
         var (text, output) = Assemble(m, $"/h/Applets/Commands/{name}.asm", "prog");
         Assert.True(output != null, text);
         Assert.Equal(Hex(Builds.Plain($"Applets/Commands/{name}.asm").Image), Hex(output!));
@@ -257,14 +278,19 @@ public class AsmTests
     }
 
     [Theory]
-    [InlineData("Sieve")]
-    [InlineData("Fibo")]
-    [InlineData("NRL")]
-    [InlineData("Crunch")]
-    [InlineData("Mandelbrot")]
-    public void Benchmarks(string name)
+    [InlineData("Sieve", false)]
+    [InlineData("Sieve", true)]
+    [InlineData("Fibo", false)]
+    [InlineData("Fibo", true)]
+    [InlineData("NRL", false)]
+    [InlineData("NRL", true)]
+    [InlineData("Crunch", false)]
+    [InlineData("Crunch", true)]
+    [InlineData("Mandelbrot", false)]
+    [InlineData("Mandelbrot", true)]
+    public void Benchmarks(string name, bool images)
     {
-        var m = Board();
+        var m = Board(images);
         var (text, output) = Assemble(m, $"/h/Benchmarks/{name}.asm", "prog");
         Assert.True(output != null, text);
         var plain = Builds.Plain($"Benchmarks/{name}.asm");
@@ -298,20 +324,24 @@ public class AsmTests
     /// Docs/Asm.md, "Memory", has the figures; it fails if one shrinks by more than 10%.
     /// </summary>
     [Theory]
-    [InlineData("hello.c", 35_326)]
-    [InlineData("sieve.c", 32_634)]
-    [InlineData("snake.c", 13_256)]
-    [InlineData("fmandel.c", 11_648)]
-    public void ArenaLeft(string sample, int recorded)
+    [InlineData("hello.c", false, 33_534)]
+    [InlineData("hello.c", true, 33_577)]
+    [InlineData("sieve.c", false, 30_842)]
+    [InlineData("sieve.c", true, 30_822)]
+    [InlineData("snake.c", false, 11_464)]
+    [InlineData("snake.c", true, 14_481)]
+    [InlineData("fmandel.c", false, 9_856)]
+    [InlineData("fmandel.c", true, 15_380)]
+    public void ArenaLeft(string sample, bool images, int recorded)
     {
         string name = Path.GetFileNameWithoutExtension(sample);
-        var m = CcTests.Card(TestPaths.Repo(Path.Combine("Applets", "C", "Samples", sample)));
+        var m = CcTests.Card(TestPaths.Repo(Path.Combine("Applets", "C", "Samples", sample)), null, images);
         Assert.Contains(name + ": ", CcTests.Compile(m, name));
         int tokW = m.Sbc.PeekRam(0x62) | m.Sbc.PeekRam(0x63) << 8;
         int symTop = m.Sbc.PeekRam(0x64) | m.Sbc.PeekRam(0x65) << 8;
         int code = Builds.Applet("Asm/asm.asm").End;
         int free = symTop - tokW;
-        log.WriteLine($"asm's code ends at 0x{code:X4}; {name}.asm leaves {free:N0} bytes free (recorded {recorded:N0}): " +
+        log.WriteLine($"asm's code ends at 0x{code:X4}; {name}.asm leaves {free:N0} bytes free (recorded {recorded:N0}){(images ? ", pre-built units" : "")}: " +
             $"tokens to 0x{tokW:X4}, names and declarations 0x{symTop:X4}-0xCFFF");
         Assert.True(symTop > tokW && symTop <= 0xD000, $"tokW 0x{tokW:X4}, symTop 0x{symTop:X4}");
         Assert.True(free >= recorded * 9 / 10, $"{free} bytes free, recorded {recorded}");

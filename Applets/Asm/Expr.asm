@@ -1143,10 +1143,16 @@ unit Expr
     // AZ.name is left at the first part.
     unitOf()
     {
-        STZ AZ.rL
-        STZ AZ.rH
         LDA #0
         Store.IdPart();
+        unitNamed();
+    }
+
+    // AZ.name = a name: Out: AZ.r = the unit's declaration of that name (0 if none).
+    unitNamed()
+    {
+        STZ AZ.rL
+        STZ AZ.rH
         firstDecl();
         loop
         {

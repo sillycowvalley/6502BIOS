@@ -85,6 +85,8 @@ unit Decls
             if (Z) { break; }
             CMP # Store.Tk.File
             if (Z) { usedFile(); continue; }
+            CMP # Store.Tk.Image
+            if (Z) { usedImage(); continue; }
             member();
         }
         Store.Advance();                      // '}'
@@ -92,6 +94,8 @@ unit Decls
         loop
         {
             Store.Kind();
+            CMP # Store.Tk.Image
+            if (Z) { usedImage(); continue; }
             CMP # Store.Tk.File
             if (NZ) { break; }
             usedFile();
@@ -508,6 +512,165 @@ unit Decls
         }
     }
 
+    // ---- pre-built units (Source.image; Docs/AsmUnits.md) ----
+
+    // At an Image token: a pre-built unit's declarations (and the units it uses, as they come).
+    usedImage()
+    {
+        LDA AZ.unitL
+        PHA
+        LDA AZ.unitH
+        PHA
+        parseImage();
+        PLA
+        STA AZ.unitH
+        PLA
+        STA AZ.unitL
+    }
+
+    parseImage()
+    {
+        LDY #1
+        LDA [AZ.tok], Y
+        STA AZ.file
+        // past it all, when done: its data + its length
+        INY
+        LDA [AZ.tok], Y
+        CLC
+        ADC #4
+        STA AZ.t0
+        INY
+        LDA [AZ.tok], Y
+        ADC #0
+        STA AZ.t1
+        CLC
+        LDA AZ.tokL
+        ADC AZ.t0
+        PHA
+        LDA AZ.tokH
+        ADC AZ.t1
+        PHA
+        // its events
+        CLC
+        LDA AZ.tokL
+        ADC #4                                // the data
+        STA AZ.qL
+        LDA AZ.tokH
+        ADC #0
+        STA AZ.qH
+        loop
+        {
+            LDA [AZ.q]
+            CMP #0xF4                         // the end
+            if (Z) { break; }
+            CMP #0xF0
+            if (Z)
+            {
+                imageDecl();
+                LDA #13
+                addQ();
+                continue;
+            }
+            CMP #0xF1
+            if (Z)
+            {
+                LDY #1
+                LDA [AZ.q], Y
+                CLC
+                ADC #2
+                TAY                           // the slot: the unit's tokens (0: read already)
+                LDA [AZ.q], Y
+                STA AZ.t0
+                INY
+                LDA [AZ.q], Y
+                if (NZ)
+                {
+                    LDX AZ.qL
+                    PHX
+                    LDX AZ.qH
+                    PHX
+                    LDX AZ.tokL
+                    PHX
+                    LDX AZ.tokH
+                    PHX
+                    STA AZ.tokH
+                    LDA AZ.t0
+                    STA AZ.tokL
+                    Store.Kind();
+                    CMP # Store.Tk.Image
+                    if (Z) { usedImage(); } else { usedFile(); }
+                    PLA
+                    STA AZ.tokH
+                    PLA
+                    STA AZ.tokL
+                    PLA
+                    STA AZ.qH
+                    PLA
+                    STA AZ.qL
+                }
+                LDY #1
+                LDA [AZ.q], Y
+                CLC
+                ADC #4
+                addQ();
+                continue;
+            }
+            LDA #3                            // #define, #undef: done while reading
+            addQ();
+        }
+        PLA
+        STA AZ.tokH
+        PLA
+        STA AZ.tokL
+        Store.Skip();
+    }
+
+    // AZ.q += A
+    addQ()
+    {
+        CLC
+        ADC AZ.qL
+        STA AZ.qL
+        if (C) { INC AZ.qH }
+    }
+
+    // AZ.q at a declaration event (0xF0, kind, name, then dTok to dName as the declaration
+    // keeps them): its declaration.
+    imageDecl()
+    {
+        LDY #2
+        LDA [AZ.q], Y
+        STA AZ.nameL
+        INY
+        LDA [AZ.q], Y
+        STA AZ.nameH
+        LDY #1
+        LDA [AZ.q], Y
+        Names.NewDecl();
+        LDY #4
+        loop
+        {
+            LDA [AZ.q], Y
+            INY
+            STA [AZ.decl], Y
+            CPY #(Names.dName + 1)
+            if (Z) { break; }
+        }
+        LDA AZ.kind
+        CMP # Names.Kind.Unit
+        if (Z)
+        {
+            LDY # Names.dUnit                 // a unit is its own unit
+            LDA AZ.declL
+            STA [AZ.decl], Y
+            STA AZ.unitL
+            INY
+            LDA AZ.declH
+            STA [AZ.decl], Y
+            STA AZ.unitH
+        }
+    }
+
     // ---- what Hopper() reaches (after pass 1; Source.keep) ----
 
     // Marks Names.Reached on Hopper and on every name part in the declarations of names marked,
@@ -549,15 +712,23 @@ unit Decls
             {
                 ORA #0x80
                 STA [AZ.decl], Y
-                LDY #(Names.dTok + 1)
-                LDA [AZ.decl], Y
+                AND # Names.Flag.Prebuilt
                 if (NZ)
                 {
-                    STA AZ.tokH
-                    DEY
+                    scanBody();
+                }
+                else
+                {
+                    LDY #(Names.dTok + 1)
                     LDA [AZ.decl], Y
-                    STA AZ.tokL
-                    scanTokens();
+                    if (NZ)
+                    {
+                        STA AZ.tokH
+                        DEY
+                        LDA [AZ.decl], Y
+                        STA AZ.tokL
+                        scanTokens();
+                    }
                 }
             }
             Expr.nextDecl();
@@ -615,6 +786,54 @@ unit Decls
         }
     }
 
+    // AZ.decl = a pre-built method or data: the names of what it uses (and their units) are reached.
+    scanBody()
+    {
+        Gen.prebuilt();                       // AZ.p
+        Gen.UsesOf();                         // AZ.q
+        LDA [AZ.q]
+        STA AZ.t2
+        loop
+        {
+            LDA AZ.t2
+            if (Z) { return; }
+            DEC AZ.t2
+            INC AZ.qL
+            if (Z) { INC AZ.qH }
+            LDA [AZ.q]
+            Gen.Entry();                      // AZ.r
+            LDY #0
+            loop
+            {
+                LDA [AZ.r], Y
+                STA AZ.nameL
+                INY
+                LDA [AZ.r], Y
+                STA AZ.nameH
+                INY
+                PHY
+                markName();
+                PLY
+                CPY #4
+                if (Z) { break; }
+            }
+        }
+    }
+
+    // AZ.name is reached (AZ.t1 = 1 if it was not before).
+    markName()
+    {
+        LDY # Names.oFlags
+        LDA [AZ.name], Y
+        if (PL)
+        {
+            ORA # Names.Reached
+            STA [AZ.name], Y
+            LDA #1
+            STA AZ.t1
+        }
+    }
+
     // The current token is a name: each of its parts is reached (AZ.t1 = 1 for one not before).
     markId()
     {
@@ -625,15 +844,7 @@ unit Decls
         {
             LDA AZ.hash
             Store.IdPart();
-            LDY # Names.oFlags
-            LDA [AZ.name], Y
-            if (PL)
-            {
-                ORA # Names.Reached
-                STA [AZ.name], Y
-                LDA #1
-                STA AZ.t1
-            }
+            markName();
             INC AZ.hash
             LDA AZ.hash
             CMP AZ.t2

@@ -89,6 +89,19 @@ program Asm
             return;
         }
         STZ AZ.fMode                          // one pass
+        STZ AZ.noImg                          // with pre-built units
+        build();
+    }
+
+    // A pre-built unit that does not fit this program after all (Gen.target: a name it uses is
+    // not there): starts again, reading every unit's source.
+    NoImages()
+    {
+        LDX AZ.savedSP
+        TXS
+        LDA #1
+        STA AZ.noImg
+        STZ AZ.fMode
         build();
     }
 
