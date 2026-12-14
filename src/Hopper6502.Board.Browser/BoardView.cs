@@ -50,11 +50,18 @@ public sealed class BoardView : UserControl
         ("BIOS", new[]
         {
             ("Using the BIOS", "BIOS_Usage_Quick_Reference.png"),
+            ("Commands", "Commands_Quick_Reference.png"),
+            ("File system", "File_System_Quick_Reference.png"),
             ("System calls", "BIOS_API_Quick_Reference.png"),
         }),
         ("Programming", new[]
         {
             ("Applets", "Applets_Quick_Reference.png"),
+            ("edit", "EDIT_Quick_Reference.png"),
+            ("C compiler", "C_Compiler_Quick_Reference.png"),
+            ("VM and vasm", "VM_Quick_Reference.png"),
+            ("asm on the board", "Board_Assembler_Quick_Reference.png"),
+            ("Integer BASIC", "Integer_BASIC_Quick_Reference.png"),
             ("Hopper Assembly", "Hopper_Assembly_Quick_Reference.png"),
         }),
         ("The IDE", new[]

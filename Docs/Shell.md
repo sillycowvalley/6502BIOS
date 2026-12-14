@@ -29,7 +29,7 @@ prompt `> `, `DIR` and `DEL` built in, plus `FLASH`, `RX` and `TX` ([below](#fla
 - A line can be up to 63 characters.
 
 After a command the shell prints the message for any error left in `LastError` (for
-example `error file not found`) and clears it.
+example `file not found`) and clears it.
 
 ## Names and paths
 
@@ -146,10 +146,10 @@ Any other first word is a program:
 1. A name without a `/` is looked for in the current folder, then in `/bin` (as Ken's shell does).
    A name with a `/` is used as written.
 2. A file with the executable flag is loaded at `0x0B00` and called (with one FileLoad, straight
-   from the card). A program too big for the RAM gives `error out of memory` and nothing runs.
+   from the card). A program too big for the RAM gives `out of memory` and nothing runs.
 3. A file with the VM flag (written by `vasm`) runs through `vm`: the command line becomes
    `vm path ...`, and `vm` is found the same way (current folder, then `/bin`).
-4. Otherwise `error file not found` is printed.
+4. Otherwise `file not found` is printed.
 
 When the program returns the shell re-creates the heap and closes any open file.
 
