@@ -96,6 +96,7 @@ public class BinTests
         byte[] Feed(string text) => text.SelectMany(c => install.OnReceived((byte)c)).ToArray();
         string FeedText(string text) => Encoding.ASCII.GetString(Feed(text));
         Assert.Equal("mkdir /usr\r", Encoding.ASCII.GetString(install.Start()));
+        Assert.Empty(Feed("rmdir  time\n/ $ "));                                                  // an earlier command's prompt: not mkdir's
         Assert.Equal($"mkdir {UsrFiles.Folders[1]}\r", FeedText("mkdir /usr\nfile exists\n/ $ "));     // a folder there already is fine
         for (int i = 2; i < UsrFiles.Folders.Length; i++)
             Assert.Equal($"mkdir {UsrFiles.Folders[i]}\r", FeedText($"mkdir {UsrFiles.Folders[i - 1]}\n/ $ "));
@@ -115,7 +116,7 @@ public class BinTests
         // an error from receive stops it, with what receive said
         var bad = ReceiveInstall.Usr(files);
         bad.Start();
-        foreach (string folder in UsrFiles.Folders) foreach (char c in "\n/ $ ") bad.OnReceived((byte)c);
+        foreach (string folder in UsrFiles.Folders) foreach (char c in $"mkdir {folder}\n/ $ ") bad.OnReceived((byte)c);
         foreach (char c in "receive\nready\nsaved /usr/src/c/a.c\nbad data /usr/src/vasm/b.vma\n/ $ ") bad.OnReceived((byte)c);
         Assert.False(bad.Running);
         Assert.Contains("after 1 of 2 files: bad data /usr/src/vasm/b.vma", bad.Error);
@@ -123,7 +124,7 @@ public class BinTests
         // an older receive (hex only) answers with its usage
         var old = ReceiveInstall.Usr(files);
         old.Start();
-        foreach (string folder in UsrFiles.Folders) foreach (char c in "\n/ $ ") old.OnReceived((byte)c);
+        foreach (string folder in UsrFiles.Folders) foreach (char c in $"mkdir {folder}\n/ $ ") old.OnReceived((byte)c);
         foreach (char c in "receive\nusage: receive path\n/ $ ") old.OnReceived((byte)c);
         Assert.Contains("Install /bin first", old.Error);
 

@@ -22,6 +22,7 @@ public sealed class ReceiveInstall
     private Step step;
     private int folder;
     private int saved;
+    private string? echo;           // the command typed last, until the board has echoed it
 
     /// <param name="files">The files, sent in this order.</param>
     /// <param name="folders">Made first, each after the one it goes in.</param>
@@ -89,8 +90,7 @@ public sealed class ReceiveInstall
         if (formatFirst)
         {
             step = Step.Format;
-            seen.Clear();
-            return Encoding.ASCII.GetBytes(BiosShell.Unix.Format + "\r");
+            return Type(Step.Format, BiosShell.Unix.Format);
         }
         return AfterFormat();
     }
@@ -117,7 +117,14 @@ public sealed class ReceiveInstall
     {
         step = next;
         seen.Clear();
+        echo = line;
         return Encoding.ASCII.GetBytes(line + "\r");
+    }
+
+    private void Clear()
+    {
+        seen.Clear();
+        echo = null;
     }
 
     private byte[] Fail(string error)
@@ -133,13 +140,21 @@ public sealed class ReceiveInstall
         seen.Append((char)b);
         if (b != (byte)'\n' && b != (byte)' ' && b != (byte)'?' && b != (byte)':') return Array.Empty<byte>();   // nothing to decide yet
         string text = seen.ToString().Replace("\r", "");
-        bool atPrompt = text.Contains('\n') && BiosShell.Unix.EndsWithPrompt(text);
+        if (echo != null)
+        {
+            // what the board says to this command comes after its echo (a prompt before it is an
+            // earlier command's)
+            int at = text.IndexOf(echo + "\n", StringComparison.Ordinal);
+            if (at < 0) return Array.Empty<byte>();
+            text = text[(at + echo.Length + 1)..];
+        }
+        bool atPrompt = BiosShell.Unix.EndsWithPrompt(text);
         switch (step)
         {
             case Step.Format:
                 if (text.Contains("y/n", StringComparison.OrdinalIgnoreCase))
                 {
-                    seen.Clear();
+                    Clear();
                     return Encoding.ASCII.GetBytes(BiosShell.Unix.Yes);
                 }
                 if (!atPrompt) return Array.Empty<byte>();
@@ -155,13 +170,13 @@ public sealed class ReceiveInstall
             case Step.ReceiverCommand:
                 if (text.EndsWith("(y/n)? ", StringComparison.OrdinalIgnoreCase))
                 {
-                    seen.Clear();
+                    Clear();
                     return Encoding.ASCII.GetBytes(BiosShell.Unix.Yes);
                 }
                 if (text.EndsWith("send hex:\n", StringComparison.OrdinalIgnoreCase))
                 {
                     step = Step.ReceiverHex;
-                    seen.Clear();
+                    Clear();
                     return Encoding.ASCII.GetBytes(receiverHex!);
                 }
                 if (atPrompt) return Fail($"hex /bin/receive: {text.Trim()}");
@@ -176,7 +191,7 @@ public sealed class ReceiveInstall
                 if (text.EndsWith("ready\n", StringComparison.OrdinalIgnoreCase))
                 {
                     step = Step.Stream;
-                    seen.Clear();
+                    Clear();
                     return stream;
                 }
                 if (!atPrompt) return Array.Empty<byte>();

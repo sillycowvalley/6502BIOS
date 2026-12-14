@@ -89,7 +89,7 @@ program Receive
         Memory.Maximum();
         LDA ZP.ACCL STA roomL
         LDA ZP.ACCH STA roomH
-        Memory.AllocateRaw();
+        Memory.Allocate();              // (not AllocateRaw: the v3 BIOS has no such call)
         if (NC) { return; }             // LastError says why
         LDA ZP.IDXL STA bufL
         LDA ZP.IDXH STA bufH
