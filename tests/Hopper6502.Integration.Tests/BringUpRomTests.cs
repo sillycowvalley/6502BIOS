@@ -130,6 +130,43 @@ public class BringUpRomTests
     }
 
     /// <summary>
+    /// Blink10Hz: D2 flips every 50 ms (10 flashes a second) on the capture's board, 14 MHz with J1
+    /// fitted, the figure TTLSim measures on HopperSBCv2.ttlproj.
+    /// </summary>
+    [Fact]
+    public void Blink10HzFlipsEvery50MsAtTheCapturesClock()
+    {
+        const long clockHz = 14_000_000;
+        var sbc = Boot("Blink10Hz", clockHz, fastJumper: true, ram: false, uart: false);
+        var at = LedChanges(sbc, 6, 2 * clockHz);
+        Assert.Equal(6, at.Count);
+        long half = at[5] - at[4];
+        log.WriteLine($"first {at[0]}, half period {half} cycles = {half * 1000.0 / clockHz:F3} ms");
+        Assert.Equal(700_689, half);                                     // 50.049 ms
+        Assert.Equal(half, at[4] - at[3]);
+    }
+
+    /// <summary>Blink10Hz.hex is the source built, all 8K, addressed from 0: TTLSim's 28C64 reads it so.</summary>
+    [Fact]
+    public void TheBlink10HzHexIsWhatTheSourceBuildsAddressedFromZero()
+    {
+        var image = new byte[0x2000];
+        bool[] seen = new bool[0x2000];
+        foreach (string line in File.ReadAllLines(Path.Combine(TestPaths.Root, "Boards", "HopperSBCv2", "BringUp", "Blink10Hz.hex")))
+        {
+            if (line.Length < 11 || line[0] != ':' || line.Substring(7, 2) != "00") continue;
+            int count = Convert.ToInt32(line.Substring(1, 2), 16), address = Convert.ToInt32(line.Substring(3, 4), 16);
+            for (int i = 0; i < count; i++)
+            {
+                image[address + i] = Convert.ToByte(line.Substring(9 + 2 * i, 2), 16);
+                seen[address + i] = true;
+            }
+        }
+        Assert.All(seen, Assert.True);
+        Assert.Equal(Build("Blink10Hz", 14_000_000).Image, image);
+    }
+
+    /// <summary>
     /// Four slow blinks (half period in ms), the LED off through the RAM test and the copy (ms), then
     /// fast blinking from the RAM copy (half period in ms), as the bring-up document quotes them.
     /// </summary>
