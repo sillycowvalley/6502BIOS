@@ -1,6 +1,6 @@
 unit Expr
 {
-    friend Asm, AZ, Names, Store, OpTable, Source, Decls, Expr, Gen;
+    friend Asm, Mku, Driver, Writer, AZ, Names, Store, OpTable, Source, Decls, Expr, Gen;
 
     // Constant expressions (32-bit, signed), as the IDE's ExpressionParser and NameResolver:
     // + - * / % << >> & | ^ && || == != < > <= >=, unary - ~ ! +, parentheses, numbers and names.
@@ -183,7 +183,7 @@ unit Expr
             push();
             return;
         }
-        Asm.Syntax();
+        Driver.Syntax();
     }
 
     // ---- the value stack ----
@@ -828,7 +828,7 @@ unit Expr
     {
         LDA #(msgItself % 256)
         LDY #(msgItself / 256)
-        Asm.FailAY();
+        Driver.FailAY();
     }
 
     // Pushes the cursor (AZ.tok, unit, line, file) under the caller's return address.
@@ -938,7 +938,7 @@ unit Expr
     {
         LDA #(msgUnknown % 256)
         LDY #(msgUnknown / 256)
-        Asm.FailIdAY();
+        Driver.FailIdAY();
     }
 
     // Prints the current Id token (its parts joined by '.').
