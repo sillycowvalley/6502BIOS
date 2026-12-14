@@ -180,6 +180,45 @@ public class AppletTests
         Assert.Contains(expected + "\n", RunVm(source));
     }
 
+    /// <summary>SYSCALL with the Long IDs the BIOS no longer has: vm runs them (System/Long).</summary>
+    [Theory]
+    [InlineData(123456, -7, "LongMul")]
+    [InlineData(-1000000, 3, "LongDiv")]
+    [InlineData(-1000000, 3, "LongMod")]
+    [InlineData(int.MaxValue, 65536, "LongDiv")]
+    [InlineData(7, 0, "LongDiv")]
+    [InlineData(7, 0, "LongMod")]
+    [InlineData(70000, 70000, "LongMul")]
+    [InlineData(-5, 3, "LongAdd")]
+    [InlineData(-5, 3, "LongSub")]
+    [InlineData(-5, 3, "LongLT")]
+    [InlineData(-5, 3, "LongGE")]
+    public void VmLongCalls(int a, int b, string call)
+    {
+        // NEXT = a, TOP = b, the call; prints C, then NEXT in decimal
+        static string Words(int v) => $"PUSHW {(uint)v >> 16}\n    POPZW ZP.HI\n    PUSHW {v & 0xFFFF}\n";
+        string source =
+            ".CONST\n    ZP.NEXT0 0x16\n    ZP.NEXT2 0x18\n    ZP.TOP0 0x12\n    ZP.TOP2 0x14\n" +
+            "    Print.Hex 0x26\n    Print.Space 0x2A\n    Print.NewLine 0x28\n    Long.Print 0x3E\n" +
+            "    LongAdd 0x34\n    LongSub 0x36\n    LongMul 0x38\n    LongDiv 0x3A\n    LongMod 0x3C\n    LongLT 0x40\n    LongGE 0x4A\n" +
+            ".MAIN\n" +
+            "    " + Words(a).Replace("ZP.HI", "ZP.NEXT2") + "    POPZW ZP.NEXT0\n" +
+            "    " + Words(b).Replace("ZP.HI", "ZP.TOP2") + "    POPZW ZP.TOP0\n" +
+            $"    SYSCALL {call}\n    PUSHC\n    POPA\n    SYSCALL Print.Hex\n    SYSCALL Print.Space\n" +
+            "    PUSHZQ ZP.NEXT0\n    POPZQ ZP.TOP0\n    SYSCALL Long.Print\n    SYSCALL Print.NewLine\n    HALT\n";
+        string expected = call switch
+        {
+            "LongMul" => "01 " + unchecked(a * b),
+            "LongDiv" => b == 0 ? "00 " + a : "01 " + a / b,
+            "LongMod" => b == 0 ? "00 " + a : "01 " + a % b,
+            "LongAdd" => "01 " + (a + b),
+            "LongSub" => "01 " + (a - b),
+            "LongLT" => (a < b ? "01 " : "00 ") + a,
+            _ => (a >= b ? "01 " : "00 ") + a,
+        };
+        Assert.Contains(expected + "\n", RunVm(source));
+    }
+
     [Fact]
     public void VmWordsThroughMemory()
     {

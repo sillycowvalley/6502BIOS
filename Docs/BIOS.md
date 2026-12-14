@@ -196,7 +196,7 @@ upload through card writes at full line speed.
 
 Not in the ROM, but LongPrint. `Applets/System/Long.asm` is signed 32-bit add, subtract,
 multiply, divide, remainder and the comparisons, as native code; asm, cc, the VM (for SYSCALL
-LongAdd, LongSub and the comparisons) and the benchmarks carry what they call of it, and calling
+with the Long IDs) and the benchmarks carry what they call of it, and calling
 it directly is quicker than through the BIOS. Taking it out freed 446 bytes of ROM. The BIOS keeps
 only LongPrint, the divide by a byte behind it and TimeSeconds (Millis / 8 / 125), and CFile's
 16 x 16 multiply.
@@ -277,7 +277,7 @@ repeatable) from a command's Enter to the next prompt, and fails if a figure gro
 | Run the compiled `hello` | 54,409 | 3.9 ms |
 | `vasm vhello` | 320,615 | 22.9 ms |
 | `vasm vsieve` (Sieve.vma, 172 lines) | 1,019,933 | 72.9 ms |
-| `vhello` (a VM program) through `vm` | 140,428 | 10.0 ms |
+| `vhello` (a VM program) through `vm` (loading vm, with all of `System/Long`, is most of it) | 155,937 | 11.1 ms |
 | `systest MATH` (Long maths) | 1,427,237 | 101.9 ms |
 | `systest HEAP` (heap stress) | 42,352,862 | 3,025 ms |
 | `systest CFILE` (fputc, fwrite, fgetc, fread) | 501,872 | 35.8 ms |
