@@ -61,6 +61,18 @@ unit Errors
         Print.String();
     }
        
+    // The program failed: LastError = Failed (the shell prints nothing more; the exit status
+    // says so), unless a BIOS error is already there (the shell prints that one).
+    Fail()
+    {
+        LDA ZP.LastError
+        if (Z)
+        {
+            LDA # BIOSInterface.Failed
+            STA ZP.LastError
+        }
+    }
+
     Show()
     {
         ErrorFile.Start();

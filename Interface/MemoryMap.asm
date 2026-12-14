@@ -24,4 +24,9 @@ unit Address // MemoryMap.asm
     // 6 card too small; 0 none since reset), +1 the card command, +2/+3 the sector (low, high),
     // +4 the card's status register, +5 its error register
     const uint DiskError               = 0x063C;
+
+    // v2: the exit status of the last command line the shell ran: 0 for success, else the error
+    // it left in LastError (BIOSInterface.Failed: a program that failed and said why itself).
+    // A program reads the status of the line before it here; it fails by leaving LastError not 0.
+    const uint ExitStatus              = 0x0642;
 }

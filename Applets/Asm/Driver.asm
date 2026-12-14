@@ -108,11 +108,13 @@ unit Driver
         LDY #(msgBytes / 256)
         Driver.PrintAY();
         LDA AZ.run
-        if (NZ)                         // -r: the shell runs the program next
+        if (NZ)                         // -r: the shell runs the program next, quietly
         {
-            LDA #(AZ.pathBuf2 % 256)
+            LDA #'@'
+            STA AZ.pathBuf2 - 1         // the end of pathBuf, free now
+            LDA #((AZ.pathBuf2 - 1) % 256)
             STA ZP.STRL
-            LDA #(AZ.pathBuf2 / 256)
+            LDA #((AZ.pathBuf2 - 1) / 256)
             STA ZP.STRH
             Args.Chain();
         }
@@ -206,12 +208,19 @@ unit Driver
         Stop();
     }
 
-    // Back to the shell from anywhere (the stack as it was when asm started).
+    // Back to the shell from anywhere (the stack as it was when asm started), failed:
+    // LastError = Failed, unless a BIOS error is already there (the shell prints that one).
     Stop()
     {
         ErrorFile.Stop();
         LDX AZ.savedSP
         TXS
+        LDA ZP.LastError
+        if (Z)
+        {
+            LDA # BIOSInterface.Failed
+            STA ZP.LastError
+        }
         CLC
     }
 

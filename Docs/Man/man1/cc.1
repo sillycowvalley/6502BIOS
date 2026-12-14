@@ -32,8 +32,10 @@ which writes
 and chains
 .B asm
 .IR name .asm.
-The shell shows each line as if it were typed and runs it, so one command makes the program;
-an error stops the chain where it happens.
+The lines are quiet (see
+.BR sh (1)):
+the shell runs them without showing them, so one command makes the program;
+an error stops the chain where it happens and leaves a failed exit status.
 .TP
 .B \-r
 Run the program too, if it compiled and assembled: the

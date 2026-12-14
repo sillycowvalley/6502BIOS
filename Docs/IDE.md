@@ -25,7 +25,7 @@ the tests there (the **CI** workflow).
 **From the source**: open `Hopper6502.sln` in Visual Studio, right-click **Hopper6502** in
 Solution Explorer, choose **Set as Startup Project** and press F5.
 
-**In the browser**: https://sillycowvalley.github.io/6502BIOS/ runs the same IDE with nothing
+**In the browser**: https://sillycowvalley.github.io/6502BIOS/ide/ runs the same IDE with nothing
 to install. The repository's BIOS, Interface, Applets, Benchmarks and Docs folders are built in
 (read only); your files go in `/Projects` and stay in the browser. File → Open from This
 Computer and Download All My Files move files in and out. The emulated card is kept in the
@@ -359,7 +359,7 @@ run and step commands are off (Board, Clock and Run Mode stay: they set what F7 
 and the port closes and the emulator's console comes back.
 
 1. Plug the board in, pick its **COM port** (Refresh lists them again) and press **Connect**.
-   On v2 the bar also shows the version the repository's BIOS would build (`Repository BIOS 1.2`):
+   On v2 the bar also shows the version the repository's BIOS would build (`Repository BIOS 1.3`):
    compare it with the board's `system ready` line to see whether its EEPROM is up to date.
 2. Type in the console as in Tera Term. Press Enter for the prompt (`/ $ `; v3: `>`).
 3. With the board at its prompt:

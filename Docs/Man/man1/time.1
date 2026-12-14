@@ -17,11 +17,15 @@ then prints the real time it took, in seconds to the hundredth:
 real 1.23
 .fi
 .PP
-The time is printed also when the command fails, but not after a Ctrl-C.
+The time is printed also when the command fails, and then
+.B time
+fails too (its exit status, see
+.BR sh (1));
+not after a Ctrl-C.
 .PP
 The BIOS runs one program at a time, so
 .B time
-does not wait for the command: it chains two lines (see
+does not wait for the command: it chains two quiet lines (see
 .BR sh (1)),
 the command and then
 .BI "time \-r " start

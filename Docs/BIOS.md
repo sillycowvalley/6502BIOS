@@ -10,17 +10,17 @@ if it stops fitting.
 
 | Board | Symbols | Disk | Console | Image | Free below the vectors |
 |-------|---------|------|---------|------:|------:|
-| **v2** | `CPU_14MHZ` (or `CPU_8MHZ` at bring-up), `W65C22_VIA`, `UART_16C550` | CompactFlash, with folders | TL16C550C, 115200 baud, RTS/CTS | 7,760 bytes | 426 bytes |
+| **v2** | `CPU_14MHZ` (or `CPU_8MHZ` at bring-up), `W65C22_VIA`, `UART_16C550` | CompactFlash, with folders | TL16C550C, 115200 baud, RTS/CTS | 7,795 bytes | 391 bytes |
 
 The v3 board ([Board3V3.md](Research/Board3V3.md)) has its
 own copy of the BIOS in `BIOS/V3/`, with its own copy of `Interface/`, kept as it is until the v3
 work starts; it is described below under [v3](#v3).
 
-**Version.** The v2 BIOS is version **1.2**, shown at boot as `system ready 1.2`. The version is
+**Version.** The v2 BIOS is version **1.3**, shown at boot as `system ready 1.3`. The version is
 in one place, the `SystemReady` string in `BIOS/Messages.asm`, and is bumped by hand (the minor
 number, or the major one for a change that breaks applets) when a BIOS change lands on main.
 Programs cannot read it. The IDE's Real Board Console shows the version the repository would build
-(`Repository BIOS 1.2`), to compare with the board's banner. The v3 BIOS has no version.
+(`Repository BIOS 1.3`), to compare with the board's banner. The v3 BIOS has no version.
 
 It provides everything in [API.md](API.md) (every call, including the C-style file calls and the
 folder calls), the shell in [Shell.md](Shell.md) and the file system with folders in
@@ -33,16 +33,16 @@ What the ROM holds (bytes, code and data):
 | Unit | Bytes |
 |------|------:|
 | `File` (the file system, folders, paths and the directory filter) | 3,343 |
-| `BIOS` (reset, IRQ, and the shell, which is inlined here) | 1,162 |
+| `BIOS` (reset, IRQ, and the shell, which is inlined here) | 1,208 |
 | `Heap` | 746 |
 | `CFile` | 496 |
 | `Messages` | 421 |
 | `CompactFlash` (with its read loop, copied to RAM) | 372 |
-| `Shell` (its own methods and data) | 240 |
+| `Shell` (its own methods and data) | 229 |
 | `SysCalls` | 160 |
 | `Time`, `GPIO`, `Serial`, `Hex`, `Print`, `Args` (with the chain queue) | 712 |
 | `Long` (LongPrint, its divide by a byte, CFile's 16 x 16 multiply) | 112 |
-| **Total** | **7,760** (426 bytes left below the vectors) |
+| **Total** | **7,795** (391 bytes left below the vectors) |
 
 ## Source
 
@@ -176,10 +176,17 @@ the reserved page `0x0600`): lines end in a null, `ChainEnd` (`0x0637`) counts t
 and `ChainIns` (`0x0638`) is where the running program's next line goes (it starts at 0, so its
 lines go ahead of the ones that were waiting). While `ChainEnd` is not 0 the line editor takes
 its characters from the first line (zero page `0x29`, `Slots.ChainAt`, is where it reads), then
-an Enter, so a chained line goes through the same editing, echo and lookup as a typed one. At
-the line's end the editor removes it from the queue and sets `ChainIns` to 0 for the next
-program. The serial ISR and the NMI empty the queue on a break, and so does the line editor
-when it finds the break flag set, so a Ctrl-C at any moment drops every line.
+an Enter, so a chained line goes through the same editing, echo and lookup as a typed one. A
+line that starts with `@` is quiet: before the prompt the shell sees the `@` and sets
+`Flag.Quiet` (bit 4 of `ZP.FLAGS`), which skips the prompt, the echo and the line's new line;
+the editor drops the `@` like any character that is not a name character. At the line's end the
+editor removes it from the queue and sets `ChainIns` to 0 for the next program. The serial ISR
+and the NMI empty the queue on a break, and so does the shell before each line when it finds the
+break flag set, so a Ctrl-C at any moment drops every line.
+
+After each line the shell copies `LastError` to `Address.ExitStatus` (`0x0642`, 0 at reset), the
+exit status the next program reads, then prints the error's message (none for `Failed`, `0x02`)
+and clears `LastError`.
 
 A program name runs the file of that name if it has the executable flag; if it has the VM flag
 the shell rebuilds the command line as `vm path ...` (in `HexBuffer`) and runs `vm`. A name

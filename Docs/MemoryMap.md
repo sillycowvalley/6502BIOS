@@ -9,7 +9,7 @@
 | `0x0200`-`0x03FF` | 512 | v2: the BIOS's directory filter ([FileSystem.md](FileSystem.md#directory-filter)); programs leave it alone |
 | `0x0400`-`0x04FF` | 256 | Reserved |
 | `0x0500`-`0x05FF` | 256 | Serial input ring buffer |
-| `0x0600`-`0x06FF` | 256 | Reserved; `0x0600`-`0x063B` (v3: `0x0600`-`0x0632`) holds the file system's state (the save in progress, the current folder; v3 also the bank switch, flash transfers and XMODEM); `0x0637`-`0x0638` (v2) the chain queue's length and insert point; `0x063C`-`0x0641` (v2) the last disk error (`Address.DiskError`); `0x0648`-`0x06BF` (v2) the chained command lines (`ChainBuffer`, [Shell.md](Shell.md#chained-commands)); `0x06C0`-`0x06F1` (v2) FileLoad's read loop |
+| `0x0600`-`0x06FF` | 256 | Reserved; `0x0600`-`0x063B` (v3: `0x0600`-`0x0632`) holds the file system's state (the save in progress, the current folder; v3 also the bank switch, flash transfers and XMODEM); `0x0637`-`0x0638` (v2) the chain queue's length and insert point; `0x063C`-`0x0641` (v2) the last disk error (`Address.DiskError`); `0x0642` (v2) the last command line's exit status (`Address.ExitStatus`, [Shell.md](Shell.md#exit-status)); `0x0648`-`0x06BF` (v2) the chained command lines (`ChainBuffer`, [Shell.md](Shell.md#chained-commands)); `0x06C0`-`0x06F1` (v2) FileLoad's read loop |
 | `0x0700`-`0x07FF` | 256 | Workspace (below) |
 | `0x0800`-`0x0AFF` | 768 | File system buffers (always reserved, even without a disk) |
 | `0x0B00`-top of RAM | | User program, then heap |

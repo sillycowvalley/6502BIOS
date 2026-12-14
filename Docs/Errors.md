@@ -9,6 +9,7 @@ BIOS prints the messages in lower case, as below; the v3 BIOS in upper case.
 |------|------|---------|
 | `0x00` | - | No error |
 | `0x01` | `InvalidSystemCall` | invalid system call |
+| `0x02` | `Failed` | (none: the program printed why) |
 | `0x10` | `FileNotFound` | file not found |
 | `0x11` | `FilenameExpected` | filename expected |
 | `0x12` | `FilenameTooLong` | filename too long |
@@ -30,6 +31,7 @@ Where they come from:
 
 | Code | Raised by |
 |------|-----------|
+| `Failed` | A program that failed and said why itself (`cc`, `cc2`, `asm`, `time` after a failed command); it becomes the exit status ([Shell.md](Shell.md#exit-status)) |
 | `InvalidSystemCall` | An ID above `0x84`; the IDs in brackets in [API.md](API.md): FileDir (`0x0C`), the Long maths IDs `0x34`-`0x4A` but LongPrint, the float IDs `0x52`-`0x5E` (v3: an ID its BIOS does not have) |
 | `FlashError` | FlashErase, FlashWrite, a save, `FLASH` (v3): a flash byte or sector did not read back as written or erased |
 | `TransferFailed` | `RX` / `TX` (v3): the other end cancelled, or 10 tries failed |
