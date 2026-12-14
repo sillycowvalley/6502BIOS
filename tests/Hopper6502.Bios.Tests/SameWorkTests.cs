@@ -162,16 +162,16 @@ public class SameWorkTests
     /// <summary>The cycles in Benchmarks/README.md (14 MHz, built on the board).</summary>
     internal static class Recorded
     {
-        public const long SieveAsm = 11_649_587;
+        public const long SieveAsm = 11_655_326;
         public const long SieveC = 12_471_903;
-        public const long FiboAsm = 196_957;
-        public const long FiboVm = 2_091_438;
-        public const long MandelbrotAsm = 62_228_530;
+        public const long FiboAsm = 191_496;
+        public const long FiboVm = 2_053_493;
+        public const long MandelbrotAsm = 62_232_783;
         public const long MandelbrotC = 63_743_322;
-        public const long MandelbrotVm = 84_555_602;
-        public const long SieveVm = 81_780_781;
-        public const long CrunchAsm = 59_988_876;
-        public const long CrunchC = 56_210_632;
-        public const long CrunchVm = 93_847_833;
+        public const long MandelbrotVm = 84_515_985;
+        public const long SieveVm = 81_747_256;
+        public const long CrunchAsm = 59_989_484;
+        public const long CrunchC = 56_210_793;
+        public const long CrunchVm = 93_796_029;
     }
 }
