@@ -207,7 +207,7 @@ A program fails by returning with `LastError` not 0: a BIOS error it did not cle
 | Program | Fails when |
 |---------|------------|
 | `cc`, `cc2` | The source is missing or does not compile, the output cannot be written, a chained line is refused |
-| `asm` | The usage is wrong, the source does not assemble, the program cannot be written |
+| `asm`, `mku` | The usage is wrong, the source does not assemble, the program (or image) cannot be written, mku refuses the unit |
 | `time -r` | The line before it failed, so `time command` fails when its command (or the last line it chained) did |
 | the shell | An unknown command, a program too big, a built-in command's error |
 
