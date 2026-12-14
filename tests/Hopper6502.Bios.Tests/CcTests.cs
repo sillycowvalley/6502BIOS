@@ -1,4 +1,5 @@
 using System.Text;
+using Hopper6502.Asm;
 using Xunit.Abstractions;
 
 namespace Hopper6502.Bios.Tests;
@@ -22,7 +23,11 @@ public class CcTests
     internal static BiosMachine Card(string cFile, params (string Path, string Text)[] files) => Card(cFile, null, files);
 
     /// <summary>As <see cref="Card(string, (string, string)[])"/>, with an SSD1306 on the I2C header if given.</summary>
-    internal static BiosMachine Card(string cFile, Ssd1306? oled, params (string Path, string Text)[] files)
+    internal static BiosMachine Card(string cFile, Ssd1306? oled, params (string Path, string Text)[] files) =>
+        Card(cFile, oled, false, files);
+
+    /// <summary>As <see cref="Card(string, Ssd1306?, (string, string)[])"/>, with each unit's pre-built image beside it (as Install /usr sends them) if <paramref name="images"/>.</summary>
+    internal static BiosMachine Card(string cFile, Ssd1306? oled, bool images, params (string Path, string Text)[] files)
     {
         var m = new BiosMachine(boot: false);
         m.Disk.Write("bin/cc", Builds.Applet("C/CC.asm").Image, true);
@@ -36,7 +41,10 @@ public class CcTests
                 string name = Path.GetFileName(file).ToLowerInvariant();
                 if (name.Length > 15) name = name[..^4];
                 if (name.Length > 15) continue;
-                m.Disk.Write(diskFolder + "/" + name, File.ReadAllBytes(file), false);
+                byte[] source = File.ReadAllBytes(file).Where(b => b != (byte)'\r').ToArray();
+                m.Disk.Write(diskFolder + "/" + name, source, false);
+                if (images && UnitImage.Build(file, source, UnitImage.ContextFor(file), out _) is { } image)
+                    m.Disk.Write(diskFolder + "/" + UnitImage.FileName(name), image, false);
             }
         }
         Lower("Applets/System", "usr/include/system");

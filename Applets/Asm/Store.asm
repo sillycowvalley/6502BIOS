@@ -16,11 +16,13 @@ unit Store
     //   Num b0 b1 b2 b3        a number (32-bit)
     //   Byte b                 a number 0-255
     //   Str n c1 .. cn         a string's characters (escapes done)
+    //   Image f nL nH data     a pre-built unit (file f): n bytes of its block, then the tokens
+    //                          of the units it uses (Source.image, Decls.parseImage)
     //   the symbols, one byte each
 
     enum Tk
     {
-        Eof = 0, NL = 1, NLs = 2, File = 3, Resume = 4, Num = 6, Byte = 7, Str = 8,
+        Eof = 0, NL = 1, NLs = 2, File = 3, Resume = 4, Num = 6, Byte = 7, Str = 8, Image = 9,
         LBrace = 0x10, RBrace = 0x11, LParen = 0x12, RParen = 0x13, LBracket = 0x14, RBracket = 0x15,
         Semi = 0x16, Comma = 0x17, Colon = 0x18, Hash = 0x19, Assign = 0x1A, Dot = 0x1B, Other = 0x1F,
         OrOr = 0x20, AndAnd = 0x21, Or = 0x22, Xor = 0x23, And = 0x24, Eq = 0x25, Ne = 0x26,

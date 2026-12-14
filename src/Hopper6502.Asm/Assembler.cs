@@ -218,7 +218,7 @@ public static class Assembler
         return null;
     }
 
-    private static void EvaluateEnums(Model model, List<AsmMessage> messages)
+    internal static void EvaluateEnums(Model model, List<AsmMessage> messages)
     {
         foreach (var info in model.Enums.Values)
         {

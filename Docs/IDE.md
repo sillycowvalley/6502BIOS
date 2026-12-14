@@ -249,8 +249,14 @@ the board, to compile, assemble or read there:
 | `/usr/include/interface` | the Interface files (`Interface\*.asm`) |
 | `/usr/include/c` | the C runtime (`Applets\C\Runtime\*.asm`), which every program `cc` makes needs ([CC.md](../Applets/C/Docs/CC.md)) |
 
+Beside each unit in `/usr/include` goes its pre-built image (`print.asm` gets `print.u`), built
+here with the IDE's assembler: `asm` loads it in place of the source while the source is unchanged,
+which is faster and leaves more memory ([AsmUnits.md](AsmUnits.md)). A unit that cannot have one
+(`shared.asm`, `screenbuffer.asm`) goes without. The card the emulator fills for a blank disk gets
+the C runtime's images too.
+
 Line ends go as LF alone (a Windows checkout's CR LF loses its CR). Names are made lower case (`HexDump.VMA` becomes `hexdump.vma`; a `.asm` name too long for the
-card loses its `.asm`: `biosinterface`). A file over 32767 bytes, the most a BIOS file holds, is left
+card loses its `.asm`: `biosinterface`). A file (source or image) over 32767 bytes, the most a BIOS file holds, is left
 out, and the IDE says which (a warning in Messages, or on the Real Board Console's status line);
 none is now (`screenbuffer.asm`, the largest, is about 31 KB). It types `mkdir` for each folder, then `receive path` for each file and sends the file, so it needs
 `/bin` (Install /bin first). Files already there are replaced. A new sample in those folders goes

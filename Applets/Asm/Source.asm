@@ -287,6 +287,8 @@ unit Source
         STA AZ.fileHi, X
         INC AZ.nFiles
         STX AZ.file
+        image();                             // its image instead?
+        if (C) { return; }
         STZ AZ.lineH
         LDA #1
         STA AZ.lineL
@@ -415,9 +417,15 @@ unit Source
     open()
     {
         LDA #(AZ.pathBuf % 256)
+        LDY #(AZ.pathBuf / 256)
+        openAY();
+    }
+
+    // A, Y = a path: opens it for reading. Out: C set if it is there.
+    openAY()
+    {
         STA ZP.STRL
-        LDA #(AZ.pathBuf / 256)
-        STA ZP.STRH
+        STY ZP.STRH
         LDA # File.FileType.Any
         File.StartLoad();
         LDA #1
@@ -1011,40 +1019,9 @@ lineEnd:
         CMP #'"'
         if (NZ) { CLC return; }
         INX
-        STX AZ.t3                            // where the path starts in lineBuf
-        // pathBuf = this file's folder, then the path
-        filePath();
-        // back to the last '/'
-        loop
-        {
-            DEX
-            LDA AZ.pathBuf, X
-            CMP #'/'
-            if (Z) { break; }
-        }
-        INX
-        LDY AZ.t3
-        LDA AZ.lineBuf, Y
-        CMP #'/'
-        if (Z) { LDX #0 }                    // an absolute path
-        loop
-        {
-            LDA AZ.lineBuf, Y
-            if (Z) { break; }
-            CMP #'"'
-            if (Z) { break; }
-            CMP #'\\'
-            if (Z) { LDA #'/' }
-            STA AZ.pathBuf, X
-            INX
-            INY
-            CPX #124
-            if (Z) { break; }
-        }
-        LDA #0
-        STA AZ.pathBuf, X
-        addExtension();
-        normalise();
+        TXA
+        TAY
+        unitPath();
         // this file's state, kept while the unit is read
         LDA AZ.file
         PHA
@@ -1306,6 +1283,491 @@ lineEnd:
     {
         LDA #1
         CMP AZ.fDrop
+    }
+
+    // Y = where a unit's path (as written, up to a '"' or 0) starts in lineBuf: pathBuf = the
+    // current file's folder and that path (or the path, from '/'), ".asm" added, normalised.
+    unitPath()
+    {
+        STY AZ.t3
+        filePath();
+        // back to the last '/'
+        loop
+        {
+            DEX
+            LDA AZ.pathBuf, X
+            CMP #'/'
+            if (Z) { break; }
+        }
+        INX
+        LDY AZ.t3
+        LDA AZ.lineBuf, Y
+        CMP #'/'
+        if (Z) { LDX #0 }                    // an absolute path
+        loop
+        {
+            LDA AZ.lineBuf, Y
+            if (Z) { break; }
+            CMP #'"'
+            if (Z) { break; }
+            CMP #'\\'
+            if (Z) { LDA #'/' }
+            STA AZ.pathBuf, X
+            INX
+            INY
+            CPX #124
+            if (Z) { break; }
+        }
+        LDA #0
+        STA AZ.pathBuf, X
+        addExtension();
+        normalise();
+    }
+
+    // ---- pre-built units (Docs/AsmUnits.md) ----
+    //
+    // A unit's image (its path without ".asm", then ".u", made by the IDE's Install /usr) is
+    // used instead of its source when its header matches: the source's size and checksum, and
+    // the #defines its conditions looked at. Its block (declarations, events, bodies) goes into
+    // the token store as an Image token; its names are interned and its events (#define,
+    // #undef, uses) are done in order. Decls.parseImage makes its declarations; Gen places,
+    // patches and writes its bodies.
+
+    // pathBuf = a source that is found and not read yet (open). Out: C set if its image is in
+    // the token store instead (else the source is open again).
+    image()
+    {
+        LDA AZ.noImg
+        if (NZ) { CLC return; }
+        // lineBuf = the image's path
+        endsAsm();                           // X = the length
+        if (C) { DEX DEX DEX DEX }
+        LDY #0
+        loop
+        {
+            LDA AZ.pathBuf, Y
+            STA AZ.lineBuf, Y
+            INY
+            DEX
+            if (MI) { break; }
+        }
+        LDA #'.'
+        STA AZ.lineBuf-1, Y
+        LDA #'u'
+        STA AZ.lineBuf, Y
+        LDA #0
+        STA AZ.lineBuf+1, Y
+        header();
+        if (C)
+        {
+            LDA AZ.tokWL                     // where it goes, if its source does not match
+            PHA
+            LDA AZ.tokWH
+            PHA
+            load();
+            // the source's size and checksum
+            open();
+            STZ AZ.w8                        // size
+            STZ AZ.w8+1
+            STZ AZ.w8+2                      // A
+            STZ AZ.w8+3
+            STZ AZ.w12                       // B
+            STZ AZ.w12+1
+            loop
+            {
+                nextChunk();                 // a chunk at a time
+                if (NC) { break; }
+                LDY #0
+                loop
+                {
+                    LDA File.FileDataBuffer, Y
+                    CLC
+                    ADC AZ.w8+2
+                    STA AZ.w8+2
+                    if (C) { INC AZ.w8+3 }
+                    CLC
+                    ADC AZ.w12
+                    STA AZ.w12
+                    LDA AZ.w8+3
+                    ADC AZ.w12+1
+                    STA AZ.w12+1
+                    INC AZ.w8
+                    if (Z) { INC AZ.w8+1 }
+                    INY
+                    CPY AZ.rdEnd
+                    if (Z) { break; }
+                }
+            }
+            PLA
+            STA AZ.t1
+            PLA
+            STA AZ.t0
+            LDX #5
+            loop
+            {
+                LDA AZ.userId, X
+                CMP AZ.w8, X
+                if (NZ)
+                {
+                    LDA AZ.t0                // not this source's: forgotten
+                    STA AZ.tokWL
+                    LDA AZ.t1
+                    STA AZ.tokWH
+                    break;
+                }
+                DEX
+                if (MI) { events(); SEC return; }
+            }
+        }
+        open();                              // its source after all
+        STZ ZP.LastError                     // (an image not there sets it)
+        CLC
+    }
+
+    // Opens the image (its path in lineBuf) and reads its header up to its names.
+    // Out: C set if it is one whose #defines match; AZ.userId: the source's size, A and B (2 each).
+    header()
+    {
+        LDA #(AZ.lineBuf % 256)
+        LDY #(AZ.lineBuf / 256)
+        openAY();
+        if (NC) { return; }
+        ReadByte();
+        CMP #'H'
+        if (NZ) { CLC return; }
+        ReadByte();
+        CMP #'U'
+        if (NZ) { CLC return; }
+        ReadByte();
+        CMP #1                               // UnitImage.Version
+        if (NZ) { CLC return; }
+        LDX #0
+        loop
+        {
+            PHX
+            ReadByte();
+            PLX
+            STA AZ.userId, X                 // (a method's labels: free while files are read)
+            INX
+            CPX #6
+            if (Z) { break; }
+        }
+        ReadByte();                          // the symbols looked at: their state then
+        STA AZ.w12+2                         // (Intern uses the t bytes)
+        loop
+        {
+            LDA AZ.w12+2
+            if (Z) { SEC return; }
+            DEC AZ.w12+2
+            ReadByte();
+            STA AZ.w12+3                     // 0 or 1
+            readName();
+            LDY # Names.oFlags
+            LDA [AZ.name], Y
+            AND #1
+            CMP AZ.w12+3
+            if (NZ) { CLC return; }
+        }
+    }
+
+    // Reads a name (its length and characters) into lineBuf+128 and interns it: AZ.name.
+    readName()
+    {
+        ReadByte();
+        STA AZ.len
+        LDX #0
+        loop
+        {
+            CPX AZ.len
+            if (Z) { break; }
+            PHX
+            ReadByte();
+            PLX
+            STA AZ.lineBuf+128, X
+            INX
+        }
+        LDA #((AZ.lineBuf + 128) % 256)
+        STA AZ.qL
+        LDA #((AZ.lineBuf + 128) / 256)
+        STA AZ.qH
+        Names.Intern();
+    }
+
+    // The image, open at its names: its names, then its block into the token store (an Image
+    // token), then its fixes. Out: AZ.w4 = where the token's length is, AZ.w4+2 its data.
+    load()
+    {
+        ReadByte();
+        STA AZ.w8                            // how many
+        ReadByte();
+        STA AZ.w8+1
+        LDA #(AZ.names % 256)                // AZ.s: where the next name's entry goes
+        STA AZ.sL
+        LDA #(AZ.names / 256)
+        STA AZ.sH
+        loop
+        {
+            down();
+            if (Z) { break; }
+            readName();
+            LDA AZ.nameL
+            STA [AZ.s]
+            LDY #1
+            LDA AZ.nameH
+            STA [AZ.s], Y
+            INC AZ.sL
+            INC AZ.sL
+            if (Z) { INC AZ.sH }
+        }
+        // the block: Image file length, then its bytes
+        LDA # Store.Tk.Image
+        Store.Put();
+        LDA AZ.file
+        Store.Put();
+        LDA AZ.tokWL
+        STA AZ.w4                            // where its length goes
+        LDA AZ.tokWH
+        STA AZ.w4+1
+        ReadByte();
+        STA AZ.w8
+        Store.Put();
+        ReadByte();
+        STA AZ.w8+1
+        Store.Put();
+        LDA AZ.tokWL
+        STA AZ.w4+2                          // its data
+        LDA AZ.tokWH
+        STA AZ.w4+3
+        loop
+        {
+            down();
+            if (Z) { break; }
+            ReadByte();
+            Store.Put();
+        }
+        // its fixes: a name's number (0x8000 + where) becomes the name's entry, any other word
+        // (where) an address in the token store
+        ReadByte();
+        STA AZ.w8
+        ReadByte();
+        STA AZ.w8+1
+        loop
+        {
+            down();
+            if (Z) { break; }
+            ReadByte();
+            STA AZ.pL
+            ReadByte();
+            TAX
+            AND #0x7F
+            STA AZ.pH
+            CLC
+            LDA AZ.pL
+            ADC AZ.w4+2
+            STA AZ.pL
+            LDA AZ.pH
+            ADC AZ.w4+3
+            STA AZ.pH
+            LDY #1
+            TXA
+            if (MI)
+            {
+                LDA [AZ.p]                    // the name's number: 2 x it in the table
+                ASL A
+                STA AZ.rL
+                LDA [AZ.p], Y
+                ROL A
+                ADC #(AZ.names / 256)         // C clear: a number below 512
+                STA AZ.rH
+                LDA [AZ.r]
+                STA [AZ.p]
+                LDA [AZ.r], Y
+                STA [AZ.p], Y
+            }
+            else
+            {
+                CLC
+                LDA [AZ.p]
+                ADC AZ.w4+2
+                STA [AZ.p]
+                LDA [AZ.p], Y
+                ADC AZ.w4+3
+                STA [AZ.p], Y
+            }
+        }
+    }
+
+    // AZ.w4 = where the Image token's length is, AZ.w4+2 its data: its events, in order.
+    events()
+    {
+        LDA AZ.w4+2
+        STA AZ.pL
+        LDA AZ.w4+3
+        STA AZ.pH
+        LDA AZ.w4
+        PHA
+        LDA AZ.w4+1
+        PHA
+        LDA AZ.w4+2
+        PHA
+        LDA AZ.w4+3
+        PHA
+        loop
+        {
+            LDA [AZ.p]
+            CMP #0xF4                         // the end
+            if (Z) { break; }
+            CMP #0xF0                         // a declaration
+            if (Z)
+            {
+                LDA #13
+                addP();
+                continue;
+            }
+            CMP #0xF1
+            if (Z) { usesEvent(); continue; }
+            // #define or #undef: the name, then its flag
+            TAX
+            LDY #1
+            LDA [AZ.p], Y
+            STA AZ.nameL
+            INY
+            LDA [AZ.p], Y
+            STA AZ.nameH
+            LDY # Names.oFlags
+            LDA [AZ.name], Y
+            AND #0xFE
+            CPX #0xF2
+            if (Z) { ORA #1 }
+            STA [AZ.name], Y
+            LDA #3
+            addP();
+        }
+        // its length: all of it, with what its units added
+        PLA
+        STA AZ.w4+3
+        PLA
+        STA AZ.w4+2
+        PLA
+        STA AZ.w4+1
+        PLA
+        STA AZ.w4
+        SEC
+        LDA AZ.tokWL
+        SBC AZ.w4+2
+        STA [AZ.w4]
+        LDY #1
+        LDA AZ.tokWH
+        SBC AZ.w4+3
+        STA [AZ.w4], Y
+    }
+
+    // AZ.p at a uses event in an image: reads that unit (its tokens' address goes in the event).
+    usesEvent()
+    {
+        // lineBuf+128 = the path as written, then '"'
+        LDY #1
+        LDA [AZ.p], Y
+        TAX                                  // its length
+        INY
+        STX AZ.t0
+        LDX #0
+        loop
+        {
+            CPX AZ.t0
+            if (Z) { break; }
+            LDA [AZ.p], Y
+            STA AZ.lineBuf+128, X
+            INX
+            INY
+        }
+        LDA #'"'
+        STA AZ.lineBuf+128, X
+        TYA
+        addP();                              // AZ.p at the slot
+        LDA AZ.pL
+        PHA
+        LDA AZ.pH
+        PHA
+        LDA AZ.file
+        PHA
+        LDA AZ.fDepth
+        PHA
+        LDA AZ.tokWL
+        PHA
+        LDA AZ.tokWH
+        PHA
+        LDY #128
+        unitPath();
+        STZ AZ.fDepth
+        processFile();
+        PLA
+        STA AZ.t1                            // where its tokens start
+        PLA
+        STA AZ.t0
+        PLA
+        STA AZ.fDepth
+        STZ AZ.fParen
+        PLA
+        STA AZ.file
+        PLA
+        STA AZ.pH
+        PLA
+        STA AZ.pL
+        LDA AZ.t0                            // none (read already): 0
+        CMP AZ.tokWL
+        if (Z)
+        {
+            LDA AZ.t1
+            CMP AZ.tokWH
+            if (Z) { STZ AZ.t0 STZ AZ.t1 }
+        }
+        LDA AZ.t0
+        STA [AZ.p]
+        LDY #1
+        LDA AZ.t1
+        STA [AZ.p], Y
+        LDA #2
+        addP();
+    }
+
+    // AZ.w8 counts down: Out: Z set if it was 0, else it is one less.
+    down()
+    {
+        LDA AZ.w8
+        ORA AZ.w8+1
+        if (Z) { return; }
+        LDA AZ.w8
+        if (Z) { DEC AZ.w8+1 }
+        DEC AZ.w8
+        LDA #1
+    }
+
+    // AZ.p += A
+    addP()
+    {
+        CLC
+        ADC AZ.pL
+        STA AZ.pL
+        if (C) { INC AZ.pH }
+    }
+
+    // Out: A = the file's next byte, C clear at its end.
+    ReadByte()
+    {
+        LDA AZ.rdEmpty
+        if (NZ)
+        {
+            nextChunk();
+            if (NC) { return; }
+        }
+        LDY AZ.rdPos
+        LDA File.FileDataBuffer, Y
+        INY
+        STY AZ.rdPos
+        CPY AZ.rdEnd
+        if (Z) { LDX #1 STX AZ.rdEmpty }
+        SEC
     }
 
     // ---- tokens ----

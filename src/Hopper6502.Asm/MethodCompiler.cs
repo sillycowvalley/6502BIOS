@@ -49,6 +49,16 @@ internal sealed class MethodCompiler
         return nodes;
     }
 
+    /// <summary>An inline method's code as a call copies it in (no RTS; UnitImage).</summary>
+    internal static List<Node> CompileInline(CompileContext context, MethodInfo method)
+    {
+        var nodes = new List<Node>();
+        var compiler = new MethodCompiler(context, method, nodes, true,
+            new Dictionary<string, int>(StringComparer.Ordinal), new HashSet<string>(StringComparer.Ordinal));
+        compiler.Block();
+        return nodes;
+    }
+
     private void CompileBody()
     {
         bool isProgramMethod = method.Unit.IsProgram;

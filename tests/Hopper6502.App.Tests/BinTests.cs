@@ -138,7 +138,26 @@ public class BinTests
         Assert.Equal("a\nb\n"u8.ToArray(), UsrFiles.WithoutCarriageReturns("a\r\nb\r\n"u8.ToArray()));
         byte[] plain = "a\nb\n"u8.ToArray();
         Assert.Same(plain, UsrFiles.WithoutCarriageReturns(plain));
-        Assert.All(UsrFiles.Find(), f => Assert.DoesNotContain((byte)'\r', f.Data));
+        Assert.All(UsrFiles.Find().Where(f => !f.Path.EndsWith(".u", StringComparison.Ordinal)), f => Assert.DoesNotContain((byte)'\r', f.Data));
+    }
+
+    /// <summary>
+    /// Beside each unit in /usr/include that can have one goes its pre-built image (Docs/AsmUnits.md),
+    /// built as the board's asm will check it: from the source as sent (LF line ends).
+    /// </summary>
+    [Fact]
+    public void UsrIncludeGetsPreBuiltUnits()
+    {
+        var files = UsrFiles.Find();
+        foreach (string path in new[] { "/usr/include/system/print.u", "/usr/include/interface/biosinterface.u", "/usr/include/c/cruntime.u" })
+        {
+            var image = files.Single(f => f.Path == path).Data;
+            string source = path[..^2] + (path.Contains("biosinterface") ? "" : ".asm");
+            var (size, a, b) = Hopper6502.Asm.UnitImage.Checksum(files.Single(f => f.Path == source).Data);
+            Assert.Equal(new byte[] { (byte)'H', (byte)'U', 1, (byte)size, (byte)(size >> 8), (byte)a, (byte)(a >> 8), (byte)b, (byte)(b >> 8) }, image[..9]);
+        }
+        Assert.DoesNotContain(files, f => f.Path == "/usr/include/system/shared.u");       // one that cannot be pre-built
+        Assert.Contains(UsrFiles.CRuntime(), f => f.Path == "/usr/include/c/cruntime.u");  // the emulator's card gets them too
     }
 
     [Fact]

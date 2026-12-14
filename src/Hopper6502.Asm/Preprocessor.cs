@@ -39,6 +39,15 @@ public sealed class Preprocessor
     /// <summary>The files read, in the order they were read (the program first).</summary>
     public List<SourceFile> Files { get; } = new();
 
+    /// <summary>
+    /// For each file read (by full path): the symbols its conditions looked at, with their state
+    /// then, and its active <c>#define</c>, <c>#undef</c> and <c>uses</c> lines in order (pre-built
+    /// units, <see cref="UnitImage"/>, record what they depend on and do).
+    /// </summary>
+    public Dictionary<string, FileTrace> Traces { get; } = new(StringComparer.Ordinal);
+
+    private FileTrace? trace;
+
     /// <summary>Reads <paramref name="path"/> and everything it uses.</summary>
     public void Process(string path)
     {
@@ -63,6 +72,9 @@ public sealed class Preprocessor
         string[] raw = text.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
         string[] kept = new string[raw.Length];
         var file = new SourceFile(fullPath, kept);
+        var outer = trace;
+        trace = new FileTrace();
+        Traces[fullPath] = trace;
         int fileIndex = Files.Count;
         Files.Add(file);
 
@@ -93,11 +105,19 @@ public sealed class Preprocessor
                             {
                                 string name = rest.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "";
                                 if (name.Length == 0) Error(fullPath, i, "symbol expected after #define");
-                                else Defines.Add(name);
+                                else
+                                {
+                                    Defines.Add(name);
+                                    trace.Events.Add(new TraceEvent(i + 1, TraceKind.Define, name));
+                                }
                             }
                             continue;
                         case "undef":
-                            if (active) Defines.Remove(rest);
+                            if (active)
+                            {
+                                Defines.Remove(rest);
+                                trace.Events.Add(new TraceEvent(i + 1, TraceKind.Undef, rest));
+                            }
                             continue;
                         case "ifdef":
                         case "ifndef":
@@ -107,7 +127,7 @@ public sealed class Preprocessor
                             if (directive == "if") condition = EvaluateCondition(rest, fullPath, i);
                             else
                             {
-                                condition = Defines.Contains(rest);
+                                condition = Test(rest);
                                 if (directive == "ifndef") condition = !condition;
                             }
                             bool branchActive = active && condition;
@@ -143,7 +163,13 @@ public sealed class Preprocessor
                 {
                     string? unitPath = ResolveUses(fullPath, u.Groups[1].Value);
                     if (unitPath == null) Error(fullPath, i, $"unit not found: \"{u.Groups[1].Value}\"");
-                    else ProcessFile(unitPath);
+                    else
+                    {
+                        trace.Events.Add(new TraceEvent(i + 1, TraceKind.Uses, u.Groups[1].Value, unitPath));
+                        var mine = trace;
+                        ProcessFile(unitPath);
+                        trace = mine;
+                    }
                 }
             }
         }
@@ -151,6 +177,15 @@ public sealed class Preprocessor
         {
             messages.Add(new AsmMessage(fullPath, raw.Length, 1, "#endif expected before the end of the file"));
         }
+        trace = outer;
+    }
+
+    // a condition looks at a symbol: it is recorded in the file's trace
+    private bool Test(string name)
+    {
+        bool state = Defines.Contains(name);
+        trace?.Tests.Add((name, state));
+        return state;
     }
 
     private void Error(string path, int lineIndex, string text) =>
@@ -241,11 +276,11 @@ public sealed class Preprocessor
             while (pos < s.Length && (char.IsLetterOrDigit(s[pos]) || s[pos] == '_')) pos++;
             string name = s[nameStart..pos];
             if (!Accept(s, ref pos, ")") || name.Length == 0) throw new FormatException();
-            return Defines.Contains(name);
+            return Test(name);
         }
         if (word == "true") return true;
         if (word == "false") return false;
-        if (word.Length > 0) return Defines.Contains(word);
+        if (word.Length > 0) return Test(word);
         throw new FormatException();
     }
 
@@ -301,4 +336,20 @@ public sealed class Preprocessor
         // a file that is not on disk (unsaved text the IDE supplies) is used as named
         return readFile(full) != null ? full : null;
     }
+}
+
+/// <summary>What a <see cref="TraceEvent"/> is.</summary>
+public enum TraceKind { Define, Undef, Uses }
+
+/// <summary>An active <c>#define</c>, <c>#undef</c> or <c>uses</c> line: its line, the symbol or the path as written, and the file a <c>uses</c> found.</summary>
+public sealed record TraceEvent(int Line, TraceKind Kind, string Text, string? Path = null);
+
+/// <summary>What one file's preprocessing looked at and did (<see cref="Preprocessor.Traces"/>).</summary>
+public sealed class FileTrace
+{
+    /// <summary>Each symbol a condition looked at, and whether it was defined then, in order.</summary>
+    public List<(string Name, bool State)> Tests { get; } = new();
+
+    /// <summary>The active <c>#define</c>, <c>#undef</c> and <c>uses</c> lines, in order.</summary>
+    public List<TraceEvent> Events { get; } = new();
 }

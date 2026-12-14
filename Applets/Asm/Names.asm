@@ -53,6 +53,7 @@ unit Names
         Used    = 0x02,     // Method, data: in the used lists
         NoOpt   = 0x04,     // Method
         Words   = 0x08,     // Array: 2-byte elements
+        Prebuilt = 0x10,    // Method, data: from a pre-built unit (dTok: its body, Gen.prebuilt)
     }
 
     const byte oNext  = 0;
@@ -216,7 +217,18 @@ unit Names
                 {
                     LDY # oFlags
                     LDA [AZ.r], Y
-                    if (MI) { Decls.scanDecls(); }
+                    if (MI)
+                    {
+                        LDA AZ.rL                 // (a pre-built body's names use AZ.r)
+                        PHA
+                        LDA AZ.rH
+                        PHA
+                        Decls.scanDecls();
+                        PLA
+                        STA AZ.rH
+                        PLA
+                        STA AZ.rL
+                    }
                 }
                 LDY #1                        // oNext
                 LDA [AZ.r], Y

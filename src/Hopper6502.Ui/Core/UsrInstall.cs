@@ -1,4 +1,5 @@
 using System.Text;
+using Hopper6502.Asm;
 
 namespace Hopper6502;
 
@@ -63,6 +64,7 @@ public static class UsrFiles
         string? root = RomImage.FindApplet(Path.Combine("C", "CC.asm"), startFolder) is { } cc
             ? Path.GetDirectoryName(Path.GetDirectoryName(Path.GetDirectoryName(cc))) : null;
         if (root == null) return files;
+        var units = new List<(UsrFile File, string Path)>();
         foreach (var (from, extension, to) in Sources)
         {
             string folder = Path.Combine(root, from.Replace('/', Path.DirectorySeparatorChar));
@@ -80,9 +82,39 @@ public static class UsrFiles
                     continue;
                 }
                 files.Add(new UsrFile(to + "/" + name, data));
+                if (to.StartsWith("/usr/include/", StringComparison.Ordinal)) units.Add((files[^1], path));
             }
         }
+        // each unit's pre-built image beside it (Docs/AsmUnits.md), for a unit that can have one
+        string Text(string p) => Encoding.ASCII.GetString(WithoutCarriageReturns(store.ReadBytes(p)));
+        foreach (var (unit, path) in units)
+        {
+            var context = Context(root, path.Contains(Path.Combine("C", "Runtime"), StringComparison.Ordinal) ? "Applets/C/Runtime" : "Applets/System");
+            byte[]? image = UnitImage.Build(path, unit.Data, context, out _, p => store.FileExists(p) ? Text(p) : null);
+            if (image == null) continue;
+            string imagePath = unit.Path[..(unit.Path.LastIndexOf('/') + 1)] + UnitImage.FileName(unit.Path[(unit.Path.LastIndexOf('/') + 1)..]);
+            if (image.Length > MaxFileSize)                         // too big for a BIOS file
+            {
+                leftOut?.Add($"{imagePath} ({image.Length:N0} bytes)");
+                continue;
+            }
+            files.Add(new UsrFile(imagePath, image));
+        }
         return files;
+    }
+
+    /// <summary>
+    /// The units an image of a unit in a folder is built with (<see cref="UnitImage.Build"/>):
+    /// the folder's units, Definitions (or the C runtime's CZP) first.
+    /// </summary>
+    private static List<string> Context(string root, string from)
+    {
+        var store = HostFiles.Current;
+        string folder = Path.Combine(root, from.Replace('/', Path.DirectorySeparatorChar));
+        string first = Path.Combine(folder, from.EndsWith("Runtime", StringComparison.Ordinal) ? "CZP.asm" : "Definitions.asm");
+        return new[] { first }.Concat(store.Entries(folder)
+            .Where(p => p != first && p.EndsWith(".asm", StringComparison.OrdinalIgnoreCase) && store.FileExists(p))
+            .OrderBy(p => p, StringComparer.Ordinal)).ToList();
     }
 
     /// <summary>

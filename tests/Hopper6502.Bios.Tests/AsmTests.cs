@@ -16,9 +16,13 @@ public class AsmTests
     public AsmTests(ITestOutputHelper log) { this.log = log; }
 
     /// <summary>A board with /bin/asm and the repository's sources under /h (Applets/System, Interface, Benchmarks).</summary>
-    private static BiosMachine Board(params (string path, string text)[] extra)
+    private static BiosMachine Board(params (string path, string text)[] extra) => Board(false, extra);
+
+    /// <summary>As <see cref="Board(ValueTuple{string, string}[])"/>, with each unit's pre-built image beside it if <paramref name="images"/>.</summary>
+    private static BiosMachine Board(bool images, params (string path, string text)[] extra)
     {
         var m = new BiosMachine(boot: false);
+        withImages = images;
         m.Disk.Write("bin/asm", Builds.Applet("Asm/asm.asm").Image, true);
         m.Disk.MakeFolder("h");
         m.Disk.MakeFolder("h/Applets");
@@ -32,6 +36,8 @@ public class AsmTests
         return m;
     }
 
+    [ThreadStatic] private static bool withImages;
+
     /// <summary>Copies a repository folder's .asm files onto the card (a name over 15 characters loses its ".asm").</summary>
     private static void Tree(CfDisk disk, string repoFolder, string diskFolder)
     {
@@ -41,7 +47,10 @@ public class AsmTests
             string name = Path.GetFileName(file);
             if (name.Length > 15) name = Path.GetFileNameWithoutExtension(file);
             if (name.Length > 15) continue;
-            disk.Write(diskFolder + "/" + name, File.ReadAllBytes(file), false);
+            byte[] source = File.ReadAllBytes(file).Where(b => b != (byte)'\r').ToArray();
+            disk.Write(diskFolder + "/" + name, source, false);
+            if (withImages && UnitImage.Build(file, source, UnitImage.ContextFor(file), out _) is { } image)
+                disk.Write(diskFolder + "/" + UnitImage.FileName(name), image, false);
         }
     }
 
@@ -196,20 +205,31 @@ public class AsmTests
     }
 
     [Theory]
-    [InlineData("cat")]
-    [InlineData("cp")]
-    [InlineData("df")]
-    [InlineData("diskerr")]
-    [InlineData("hd")]
-    [InlineData("ls")]
-    [InlineData("mkdir")]
-    [InlineData("mv")]
-    [InlineData("pwd")]
-    [InlineData("rm")]
-    [InlineData("rmdir")]
-    public void Commands(string name)
+    [InlineData("cat", false)]
+    [InlineData("cat", true)]
+    [InlineData("cp", false)]
+    [InlineData("cp", true)]
+    [InlineData("df", false)]
+    [InlineData("df", true)]
+    [InlineData("diskerr", false)]
+    [InlineData("diskerr", true)]
+    [InlineData("hd", false)]
+    [InlineData("hd", true)]
+    [InlineData("ls", false)]
+    [InlineData("ls", true)]
+    [InlineData("mkdir", false)]
+    [InlineData("mkdir", true)]
+    [InlineData("mv", false)]
+    [InlineData("mv", true)]
+    [InlineData("pwd", false)]
+    [InlineData("pwd", true)]
+    [InlineData("rm", false)]
+    [InlineData("rm", true)]
+    [InlineData("rmdir", false)]
+    [InlineData("rmdir", true)]
+    public void Commands(string name, bool images)
     {
-        var m = Board();
+        var m = Board(images);
         var (text, output) = Assemble(m, $"/h/Applets/Commands/{name}.asm", "prog");
         Assert.True(output != null, text);
         Assert.Equal(Hex(Builds.Plain($"Applets/Commands/{name}.asm").Image), Hex(output!));
@@ -256,14 +276,19 @@ public class AsmTests
     }
 
     [Theory]
-    [InlineData("Sieve")]
-    [InlineData("Fibo")]
-    [InlineData("NRL")]
-    [InlineData("Crunch")]
-    [InlineData("Mandelbrot")]
-    public void Benchmarks(string name)
+    [InlineData("Sieve", false)]
+    [InlineData("Sieve", true)]
+    [InlineData("Fibo", false)]
+    [InlineData("Fibo", true)]
+    [InlineData("NRL", false)]
+    [InlineData("NRL", true)]
+    [InlineData("Crunch", false)]
+    [InlineData("Crunch", true)]
+    [InlineData("Mandelbrot", false)]
+    [InlineData("Mandelbrot", true)]
+    public void Benchmarks(string name, bool images)
     {
-        var m = Board();
+        var m = Board(images);
         var (text, output) = Assemble(m, $"/h/Benchmarks/{name}.asm", "prog");
         Assert.True(output != null, text);
         var plain = Builds.Plain($"Benchmarks/{name}.asm");
