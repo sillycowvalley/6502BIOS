@@ -229,6 +229,32 @@ public class AsmTests
         Assert.Equal(Hex(plain.Image), Hex(output!));
     }
 
+    [Fact]
+    public void KeepsOnlyWhatIsReached()
+    {
+        // a unit far bigger than the arena, of which the program uses a little: one pass runs out
+        // of memory, so asm reads twice, keeping only the bodies of the methods Hopper() reaches
+        var unit = new StringBuilder("unit U\n{\nconst uint[] Table = { Viaarray, 7 };\nconst uint ViaConst = Viaconst;\n" +
+            "enum E { A = 1, B }\nUsed() { LDA # E.B Deeper(); }\nDeeper() { Inlined(); LDA #(Viaaddress % 256) }\n" +
+            "Inlined() inline { INX }\nViaaddress() { INY }\nViaarray() { DEY }\nViaconst() { DEX }\n");
+        for (int i = 0; i < 70; i++)
+        {
+            unit.Append($"Unused{i}()\n{{\n");
+            for (int j = 0; j < 50; j++) unit.Append("    LDA 0x1234 STA 0x1235 // filler\n");
+            unit.Append(i % 2 == 0 ? "    Used();\n}\n" : "}\n");
+        }
+        unit.Append("}\n");
+        string program = Head + "uses \"u\"\nHopper()\n{\nU.Used(); LDA U.Table LDX #(U.ViaConst / 256)\n}\n}\n";
+        var m = Board(("main.asm", program), ("u.asm", unit.ToString()));
+        var (text, output) = Assemble(m, "/h/t/main.asm");
+        Assert.True(output != null, text);
+        Assert.Equal(2, m.Sbc.PeekRam(0xD9));                  // AZ.fMode: pass 2, not the one pass
+        var files = new Dictionary<string, string> { ["/v/main.asm"] = program, ["/v/u.asm"] = unit.ToString() };
+        var plain = Assembler.Assemble("/v/main.asm", new AssemblerOptions { ReadFile = p => files.GetValueOrDefault(p), Optimise = false });
+        Assert.True(plain.Success, string.Join("\n", plain.Messages));
+        Assert.Equal(Hex(plain.Image), Hex(output!));
+    }
+
     [Theory]
     [InlineData("Sieve")]
     [InlineData("Fibo")]
@@ -265,15 +291,16 @@ public class AsmTests
     }
 
     /// <summary>
-    /// The arena asm leaves free after building a C sample (cc, then asm on its .asm with the C
+    /// The arena asm leaves free (in one pass) after building a C sample (cc, then asm on its .asm with the C
     /// runtime and the System units): the bytes between the token store's end and the names and
     /// declarations (AZ.tokW, AZ.symTop), read from zero page once asm is back at the prompt.
     /// Docs/Asm.md, "Memory", has the figures; it fails if one shrinks by more than 10%.
     /// </summary>
     [Theory]
-    [InlineData("hello.c", 35_838)]
-    [InlineData("sieve.c", 33_146)]
-    [InlineData("snake.c", 13_768)]
+    [InlineData("hello.c", 35_326)]
+    [InlineData("sieve.c", 32_634)]
+    [InlineData("snake.c", 13_256)]
+    [InlineData("fmandel.c", 11_648)]
     public void ArenaLeft(string sample, int recorded)
     {
         string name = Path.GetFileNameWithoutExtension(sample);

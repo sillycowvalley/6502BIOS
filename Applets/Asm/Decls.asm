@@ -228,19 +228,7 @@ unit Decls
         if (NZ)
         {
             LDA # Names.Kind.Array
-            Names.NewDecl();
-            Store.Advance();
-            LDA # Store.Tk.Semi
-            CMP [AZ.tok]
-            if (Z)
-            {
-                LDA #(msgTable % 256)
-                LDY #(msgTable / 256)
-                Asm.FailAY();
-            }
-            LDA # Store.Tk.Assign
-            Store.Expect();
-            setTok();                         // at '{'
+            declAssign();                     // at '{'
             LDA AZ.t1
             CMP #2
             if (Z)
@@ -307,11 +295,7 @@ unit Decls
         if (Z)
         {
             LDA # Names.Kind.String
-            Names.NewDecl();
-            Store.Advance();
-            LDA # Store.Tk.Assign
-            Store.Expect();
-            setTok();
+            declAssign();
             LDA #1                            // the 0 at the end
             STA AZ.val0
             STZ AZ.val1
@@ -331,11 +315,7 @@ unit Decls
             return;
         }
         LDA # Names.Kind.Const
-        Names.NewDecl();
-        Store.Advance();
-        LDA # Store.Tk.Assign
-        Store.Expect();
-        setTok();
+        declAssign();
         LDA AZ.declL
         PHA
         LDA AZ.declH
@@ -359,6 +339,29 @@ unit Decls
         STA AZ.val0
         if (C) { INC AZ.val1 }
         Store.Advance();
+    }
+
+    // A = a kind: the current name's declaration, past the name and its '=' (at its value).
+    declAssign()
+    {
+        Names.NewDecl();
+        Store.Advance();
+        LDA AZ.kind
+        CMP # Names.Kind.Array
+        if (Z)
+        {
+            LDA # Store.Tk.Semi
+            CMP [AZ.tok]
+            if (Z)
+            {
+                LDA #(msgTable % 256)
+                LDY #(msgTable / 256)
+                Asm.FailAY();
+            }
+        }
+        LDA # Store.Tk.Assign
+        Store.Expect();
+        setTok();
     }
 
     // the declaration's token = the current token
@@ -460,11 +463,7 @@ unit Decls
         expectName();
         LDA # Names.Kind.Method
         Names.NewDecl();
-        Store.Advance();
-        LDA # Store.Tk.LParen
-        Store.Expect();
-        LDA # Store.Tk.RParen
-        Store.Expect();
+        Store.Parens();
         LDA # Names.Kw.Inline
         Store.IsKw();
         if (Z)
@@ -506,6 +505,139 @@ unit Decls
             CMP # Store.Tk.Eof
             if (Z) { Asm.Syntax(); }
             Store.Advance();
+        }
+    }
+
+    // ---- what Hopper() reaches (after pass 1; Source.keep) ----
+
+    // Marks Names.Reached on Hopper and on every name part in the declarations of names marked,
+    // until no more are: a method is kept if any declaration of its name could use it.
+    Reach()
+    {
+        LDA # Names.Kw.Hopper
+        Names.KwName();
+        LDY # Names.oFlags
+        LDA [AZ.name], Y
+        ORA # Names.Reached
+        STA [AZ.name], Y
+        loop
+        {
+            STZ AZ.t1                         // a name was marked
+            LDA #1
+            Names.EachName();
+            LDA AZ.t1
+            if (Z) { break; }
+        }
+    }
+
+    // AZ.r = a reached name: the names in its declarations not looked at yet are reached.
+    scanDecls()
+    {
+        LDY # Names.oDecls
+        LDA [AZ.r], Y
+        STA AZ.declL
+        INY
+        LDA [AZ.r], Y
+        STA AZ.declH
+        loop
+        {
+            LDA AZ.declH
+            if (Z) { return; }
+            LDY # Names.dState
+            LDA [AZ.decl], Y
+            if (PL)                           // bit 7: looked at (pass 1's declarations go)
+            {
+                ORA #0x80
+                STA [AZ.decl], Y
+                LDY #(Names.dTok + 1)
+                LDA [AZ.decl], Y
+                if (NZ)
+                {
+                    STA AZ.tokH
+                    DEY
+                    LDA [AZ.decl], Y
+                    STA AZ.tokL
+                    scanTokens();
+                }
+            }
+            Expr.nextDecl();
+        }
+    }
+
+    // AZ.tok = a declaration's tokens (a body's or an array's '{', or an expression): marks the
+    // name parts in them.
+    scanTokens()
+    {
+        STZ AZ.t0                             // brackets open
+        LDA [AZ.tok]
+        STA AZ.t3                             // LBrace: it ends with its '}'
+        loop
+        {
+            LDA [AZ.tok]
+            if (Z) { return; }                // Eof
+            CMP # Store.Tk.Id
+            if (C)
+            {
+                markId();
+            }
+            else
+            {
+                CMP # Store.Tk.Semi               // ';' or ',' ends an expression
+                if (C)
+                {
+                    CMP #(Store.Tk.Comma + 1)
+                    if (NC) { LDX AZ.t0 if (Z) { return; } }
+                }
+                CMP # Store.Tk.LBrace         // { } ( ) [ ]: openers even, closers odd
+                if (C)
+                {
+                    CMP #(Store.Tk.RBracket + 1)
+                    if (NC)
+                    {
+                        LSR A
+                        if (NC) { INC AZ.t0 }
+                        else
+                        {
+                            LDX AZ.t0
+                            if (Z) { return; }    // the end of an enum
+                            DEC AZ.t0
+                            if (Z)
+                            {
+                                LDA AZ.t3
+                                CMP # Store.Tk.LBrace
+                                if (Z) { return; }
+                            }
+                        }
+                    }
+                }
+            }
+            Store.Advance();
+        }
+    }
+
+    // The current token is a name: each of its parts is reached (AZ.t1 = 1 for one not before).
+    markId()
+    {
+        Store.IdFirst();
+        STA AZ.t2                             // parts
+        STZ AZ.hash
+        loop
+        {
+            LDA AZ.hash
+            Store.IdPart();
+            LDY # Names.oFlags
+            LDA [AZ.name], Y
+            if (PL)
+            {
+                ORA # Names.Reached
+                STA [AZ.name], Y
+                LDA #1
+                STA AZ.t1
+            }
+            INC AZ.hash
+            LDA AZ.hash
+            CMP AZ.t2
+            if (Z) { break; }
         }
     }
 }

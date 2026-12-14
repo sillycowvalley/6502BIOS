@@ -67,11 +67,60 @@ program Asm
             Asm.PrintAY();
             return;
         }
+        STZ AZ.fMode                          // one pass
+        build();
+    }
+
+    // Out of memory in one pass (Store.noRoom): starts again with two, keeping only the
+    // methods reached from Hopper() (Docs/Asm.md, "Memory").
+    Retry()
+    {
+        LDX AZ.savedSP
+        TXS
+        LDA #1
+        STA AZ.fMode
+        build();
+    }
+
+    // Assembles the program (AZ.fMode: 0 in one pass, 1 in two) and says how big it is.
+    build()
+    {
         STZ AZ.vsp
         STZ AZ.eval
         STZ AZ.nodes
         STZ AZ.lastCall
+        LDA AZ.baseL
+        STA AZ.tokWL
+        LDA AZ.baseH
+        STA AZ.tokWH
+        STZ AZ.symTopL                        // AZ.ramStart
+        LDA #(AZ.ramStart / 256)
+        STA AZ.symTopH
         Names.Initialize();
+        LDA AZ.fMode
+        if (NZ)
+        {
+            // pass 1: every file, keeping only the names in method bodies, to find what is reached
+            Source.ReadProgram();
+            LDA AZ.symTopL
+            STA AZ.symTop1
+            LDA AZ.symTopH
+            STA AZ.symTop1+1
+            Decls.Parse();
+            Decls.Reach();
+            // pass 2: again, keeping the bodies of the methods reached; pass 1's declarations go
+            LDA AZ.symTop1
+            STA AZ.symTopL
+            LDA AZ.symTop1+1
+            STA AZ.symTopH
+            LDA AZ.baseL
+            STA AZ.tokWL
+            LDA AZ.baseH
+            STA AZ.tokWH
+            Names.Restart();
+            LDA #2
+            STA AZ.fMode
+        }
         Source.ReadProgram();
         Decls.Parse();
         Gen.Run();
