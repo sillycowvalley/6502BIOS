@@ -1061,15 +1061,12 @@ unit Lexer
                     {
                         advance();
                         LDA # Token.NotEqual
-                        STA TokenType
                     }
                     else
                     {
-                        LDA # Error.UnexpectedCharacter
-                        Errors.ShowLine();
-                        CLC
-                        break;
+                        LDA # Token.Not
                     }
+                    STA TokenType
                 }
                 default:
                 {

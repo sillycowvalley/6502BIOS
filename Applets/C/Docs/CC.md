@@ -31,7 +31,7 @@ only if it assembled. A compile or assembly error stops there, so an old `sieve`
 
 The `Lexer`, `Parser` and `AST` units build the tree (in `cc`); `AsmGen.asm` writes the program
 through `AsmOut.asm`, which tidies it as it goes ([below](#the-peephole-window)) (in `cc2`). The
-`.asm` it writes can be read and changed. `cc` is 7.5 KB (7,642 bytes), `cc2` 17.9 KB (18,307).
+`.asm` it writes can be read and changed. `cc` is 7.5 KB (7,655 bytes), `cc2` 18.0 KB (18,405).
 
 ## Two programs
 
@@ -93,9 +93,15 @@ Figures and tests: [Benchmarks/README.md](../../../Benchmarks/README.md).
   indexes add into `ZP.TOP`.
 - Constant expressions (`+ - * & |`, and `/ %` on 0..32767) are worked out when compiling:
   `malloc(size + 1)` loads 8191.
-- Conditions become flags and `if` / `loop` blocks: `while` is `loop` with `if (not) { break; }`;
-  `continue` in a `for` runs the `for`'s next expression first.
-  Signed comparisons use `SBC` and the overflow flag.
+- Conditions are branches. A comparison sets the flags and one branch goes on them (signed
+  comparisons use `SBC` and the overflow flag). `&&`, `||` and `!` make no 0 or 1 when they
+  are tested: each side branches on its own, left to right, and the right side runs only if
+  the left did not decide (`a && b`: `a` false goes to the false place; `a || b`: `a` true goes
+  to the true place); `!` turns the sense. `if` branches to `Lnn` (the else, or the end) when its
+  condition does not hold; `while` and `for` are `loop` with that test at the top, branching
+  to `Lnn` after the loop. `continue` in a `for` runs the `for`'s next expression first.
+  As a value (`x = a && b;`, `!x`, `a < b`) a condition is 1 or 0: the branch, `LDA #1`,
+  `BRA`, `LDA #0`.
 - **Variables in zero page.** cc finds which functions call which. A function that is not
   recursive (cannot call itself, directly or through others) keeps its locals and parameters at
   fixed zero page addresses after the globals. Functions that can be active at the same time get
@@ -119,7 +125,7 @@ Figures and tests: [Benchmarks/README.md](../../../Benchmarks/README.md).
 AsmOut keeps the last plain instructions it was given (up to 9 lines, each up to 19 characters) in
 a window before it writes them, and rewrites them there. Any other line (`{`, `}`, `if`, `loop`, a
 label, a call, a branch, a long line) writes the window out first, so a rule never looks past one,
-and the line after a branch is never changed (`BVC +2` skips it).
+and the line after a branch over it is never changed (`BVC +2` skips it).
 
 | Lines | Become | When |
 |---|---|---|
@@ -251,7 +257,8 @@ Tests: `tests/Hopper6502.Bios.Tests/OledUnitTests.cs`.
 - A call's name is still compared letter by letter with the built-in functions' names (`printf`
   ...), and `main` by its letters: they are not in the name table.
 - Programs with more than 64 functions are not taken.
-- `&&` and `||` always give 0 or 1 before they are tested.
+- Labels (`Lnn`, for conditions and loops) are numbered across the program in one byte, so a
+  function with more than about 128 conditions and loops would use a number twice.
 - `%x` prints whole bytes in upper case (`%lx` of 100000 is `0186A0`).
 - A large program's `.asm` may not fit in asm's memory ([Asm.md](../../../Docs/Asm.md#open-issues)).
 
@@ -259,5 +266,6 @@ Tests: `tests/Hopper6502.Bios.Tests/OledUnitTests.cs`.
 
 Tests: `tests/Hopper6502.Bios.Tests/CcTests.cs` (the samples, the tools Type, HexDump, ZP and
 Capture, `tests/TestData/C/features.c`, `loops.c` (pointer loops and the loops beside them),
+`conds.c` (`&&`, `||` and `!` as branches and as values),
 signed ints, blink, main's arguments, the two programs: `TreePage`, `ALargeProgramFits`, an error in
 either half stopping the chain), `OledTests.cs`, and the benchmarks.

@@ -130,7 +130,7 @@ unit AST
     {
         Minus       = 0x00,
         Plus        = 0x01,
-        Not         = 0x02,  // For future ! operator
+        Not         = 0x02,  // ! (logical NOT)
         BitNot      = 0x03,  // For future ~ operator
         Dereference = 0x04,  // *(pointer reference)
     }
