@@ -248,7 +248,7 @@ the board, to compile, assemble or read there:
 | `/usr/include/interface` | the Interface files (`Interface\*.asm`) |
 | `/usr/include/c` | the C runtime (`Applets\C\Runtime\*.asm`), which every program `cc` makes needs ([CC.md](../Applets/C/Docs/CC.md)) |
 
-Names are made lower case (`HexDump.VMA` becomes `hexdump.vma`; a `.asm` name too long for the
+Line ends go as LF alone (a Windows checkout's CR LF loses its CR). Names are made lower case (`HexDump.VMA` becomes `hexdump.vma`; a `.asm` name too long for the
 card loses its `.asm`: `biosinterface`). A file over 32767 bytes, the most a BIOS file holds, is left
 out, and the IDE says which (a warning in Messages, or on the Real Board Console's status line):
 only `screenbuffer.asm` is that big. It types `mkdir` for each folder, then `receive path` for each file and sends the file, so it needs

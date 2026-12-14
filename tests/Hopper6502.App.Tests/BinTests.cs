@@ -132,6 +132,15 @@ public class BinTests
     }
 
     [Fact]
+    public void UsrFilesDropCarriageReturns()
+    {
+        Assert.Equal("a\nb\n"u8.ToArray(), UsrFiles.WithoutCarriageReturns("a\r\nb\r\n"u8.ToArray()));
+        byte[] plain = "a\nb\n"u8.ToArray();
+        Assert.Same(plain, UsrFiles.WithoutCarriageReturns(plain));
+        Assert.All(UsrFiles.Find(), f => Assert.DoesNotContain((byte)'\r', f.Data));
+    }
+
+    [Fact]
     public void HexInstallTypesEachCommandInTurn()
     {
         var install = new HexInstall(new[] { ("/bin/ls", ":LS\r\n"), ("/bin/pwd", ":PWD\r\n") });

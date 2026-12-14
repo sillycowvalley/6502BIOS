@@ -13,7 +13,7 @@ public sealed record UsrFile(string Path, byte[] Data);
 /// <c>Applets/System</c> in <c>/usr/include/system</c>, <c>Interface</c> in
 /// <c>/usr/include/interface</c> (asm looks there for a unit its path does not lead to) and the C
 /// runtime (<c>Applets/C/Runtime</c>, for cca's programs) in <c>/usr/include/c</c>. Names are
-/// in lower case; a file over 32767 bytes (the most a BIOS file holds) is left out. Read from the
+/// in lower case and line ends are LF alone; a file over 32767 bytes (the most a BIOS file holds) is left out. Read from the
 /// repository when asked, so new files come along. UI-free.
 /// </summary>
 public static class UsrFiles
@@ -71,7 +71,7 @@ public static class UsrFiles
             {
                 string name = BoardName(Path.GetFileName(path));
                 if (name.Length == 0 || files.Any(f => f.Path == to + "/" + name)) continue;
-                byte[] data = store.ReadBytes(path);
+                byte[] data = WithoutCarriageReturns(store.ReadBytes(path));
                 if (data.Length > MaxFileSize)                    // too big for a BIOS file (screenbuffer.asm)
                 {
                     leftOut?.Add($"{from}/{Path.GetFileName(path)} ({data.Length:N0} bytes)");
@@ -82,6 +82,14 @@ public static class UsrFiles
         }
         return files;
     }
+
+    /// <summary>
+    /// A source with Windows line ends (CR LF) as the board keeps it, with LF alone: the board's
+    /// tools need no CR, the card is spared a byte a line, and a file's size is the same
+    /// whichever way git checked it out.
+    /// </summary>
+    public static byte[] WithoutCarriageReturns(byte[] data) =>
+        Array.IndexOf(data, (byte)'\r') < 0 ? data : data.Where(b => b != (byte)'\r').ToArray();
 
     /// <summary>The message for files <see cref="Find"/> left out, or null if none were.</summary>
     public static string? LeftOutMessage(IReadOnlyList<string> leftOut) => leftOut.Count == 0 ? null
