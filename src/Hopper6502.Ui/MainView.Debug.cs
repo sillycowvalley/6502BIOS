@@ -1080,6 +1080,7 @@ public partial class MainView
 
 
     /// <summary>True when the board runs with the BIOS at its prompt and no upload is under way; else says why.</summary>
+    [System.Diagnostics.CodeAnalysis.MemberNotNullWhen(true, nameof(session))]
     private bool ReadyToCopy(string what)
     {
         if (session == null || !session.Running)
@@ -1358,7 +1359,7 @@ public partial class MainView
             return;
         }
         var cpu = session.Snapshot();
-        RegistersText.Text = RegistersDescription(cpu, session?.ClockHz ?? 8_000_000);
+        RegistersText.Text = RegistersDescription(cpu, session.ClockHz);
         if (debugMap != null)
             CallStackList.ItemsSource = session.CallStack(debugMap).Select(f => new StackItem(f)).ToList();
         MemoryText.Text = HexDump(memoryAddress, 256);
