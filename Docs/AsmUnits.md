@@ -1,3 +1,7 @@
+
+`mku` with no unit takes 65,286,100 cycles (4.66 s) on a card with no images (all six made),
+and 9,701,120 (0.69 s) when every image is up to date (it reads each source once for its
+checksum).
 # Pre-built units for asm
 
 A pre-built unit is a unit file that the IDE has already assembled for the board's `asm`
@@ -20,12 +24,21 @@ depend on where the IDE put anything.
 
 ## Made on the board: mku
 
-`mku` (`Applets/Asm/mku.asm`) makes the same image on the board, byte for byte:
+`mku` (`Applets/Asm/mku.asm`, in `/bin`) makes the same image on the board, byte for byte, and
+lists it in `/usr/include/images`:
 
 ```
 / $ mku /usr/include/system/float.asm
 /usr/include/system/float.u: 4456 bytes
+/usr/include/images: 29 bytes
 ```
+
+`mku` with no unit does what Install /usr does for images: every unit of at least 10,000 bytes in
+`/usr/include/system`, `/usr/include/interface` and `/usr/include/c` whose image is missing or no
+longer matches its source (its size and checksum) gets a new one; an old image that a unit can no
+longer have is removed; then the list is written again with the images there are. An image that
+matches is left alone (`/usr/include/system/long.u: up to date`). Run it after changing a unit on
+the card. (`screenbuffer` has lost its `.asm` on the card, so it is not looked at.)
 
 mku is asm built with `MKU` defined: asm's own units, whose `#ifdef MKU` parts call `Writer.asm`
 (asm itself is the same program without them, `MkuTests.AsmIsTheSameWithoutMkusParts`). It reads
@@ -37,7 +50,7 @@ with asm's own code generator at address 0 into its token store, noting each pla
 address and what each body uses. An operand that takes an address is evaluated again with its
 target at other addresses, as `UnitImage` does, to find whether it is the address plus a constant
 or its low or high byte. Last it numbers the targets and names and writes the image beside the
-unit, in lower case.
+unit, in lower case, and adds it to the list if it is not there.
 
 A unit that cannot have an image (the list above, or a unit that is a program) gets none, and mku
 says why: `/t/u.asm: no image: a name of another unit without its unit`. The file is written only
@@ -59,14 +72,15 @@ mku's images. At 14 MHz:
 | `cmath.asm` | 10,995 | 1,653 | 5,660,591 (0.40 s) |
 | `coled.asm` | 13,417 | 2,570 | 8,120,819 (0.58 s) |
 
-mku's code is 16,915 bytes; its names and declarations grow down from 0xC000, and the writer keeps
+mku's code is 17,826 bytes; its names and declarations grow down from 0xC000, and the writer keeps
 its lists in 0xC000-0xCFFF.
 
 ## When asm uses one
 
 At the start of a build, asm reads `/usr/include/images`. When it reaches a unit it has not read
-yet, it looks for an image only if that list names the unit's image. Units anywhere else (beside
-the program, say) are always read from source, and a unit that is not listed costs no lookup. It
+yet, it looks for an image only if that list names the unit's image (Install /usr lists those
+in `/usr/include`; mku lists any it makes). A unit that is not listed is read from source and
+costs no lookup. It
 uses an image only if all of these still hold:
 
 - the version byte is 1;

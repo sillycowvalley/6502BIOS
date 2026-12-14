@@ -311,7 +311,7 @@ Lookups read the directory only up to its end (the highest entry ever used), not
 so a card with few files is quick to search. A filter in RAM (4096 bits at `0x0200`) answers most
 lookups of a name that is not there without reading the card at all
 ([FileSystem.md](FileSystem.md#directory-filter)): on a card with `/bin` and `/usr` installed, a
-command that is not there takes 41,236 cycles instead of 441,269 and a program typed in another
+command that is not there takes 41,238 cycles instead of 441,269 and a program typed in another
 folder than `/bin` (looked for there first) is found about 200,000 cycles sooner. Programs typed without a `/` are looked for in the
 current folder first, then in `/bin`; the shell looks a program up once, with FileLoad itself.
 Where the time goes, and what keeps it down:
