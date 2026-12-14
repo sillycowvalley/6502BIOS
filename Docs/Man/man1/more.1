@@ -1,0 +1,39 @@
+.TH MORE 1
+.SH NAME
+more \- print files a screen at a time
+.SH SYNOPSIS
+.B more
+.I path ...
+.SH DESCRIPTION
+.B more
+prints each file in turn on the console, a screen at a time.
+After 23 lines it shows
+.B \-\-More\-\-
+on the 24th and waits for a key:
+.TP
+.B space
+the next screen;
+.TP
+.B Enter
+one more line;
+.TP
+.BR q " or Ctrl-C"
+stop.
+.PP
+A line wider than 80 characters counts as the lines it takes on the screen.
+With several files each starts with
+.BI "==> " path " <==" .
+There is no standard input: a file must be named.
+.SH "SEE ALSO"
+.BR cat (1),
+.BR head (1),
+.BR tail (1)
+.SH DIAGNOSTICS
+A file that cannot be read is reported as
+.IB path ": " message
+and
+.B more
+goes on with the next.
+.B "filename expected"
+with no
+.IR path .

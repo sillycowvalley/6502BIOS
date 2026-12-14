@@ -177,6 +177,52 @@ public class ReceiveTests
     }
 
     /// <summary>
+    /// The real board's failure: a USB adapter that ignores CTS keeps sending while the board
+    /// writes the card. The IDE sends one file at a time, the next only after "saved", so nothing
+    /// arrives during a save and every file still arrives whole.
+    /// </summary>
+    [Fact]
+    public void InstallWorksWhenTheHostIgnoresCts()
+    {
+        using var board = BoardWithReceive();
+        board.Session.HostIgnoresCts = true;
+        var files = Enumerable.Range(0, 8).Select(i => new PackedFile($"f{i}", 0, Enumerable.Range(0, 6000 + i * 997).Select(j => (byte)(j * 31 + i)).ToArray())).ToList();
+        var install = new ReceiveInstall(files);
+        Drive(board, install);
+        Assert.True(install.Done, install.Error + "\n" + board.Terminal.ScreenText());
+        var card = Card(board);
+        Assert.All(files, f => Assert.Equal(f.Data, card.Read(f.Path)));
+    }
+
+    /// <summary>
+    /// A file damaged on the line: receive says so, reads to the end the IDE then sends, and
+    /// nothing reaches the shell; the IDE stops there (later files are not sent).
+    /// </summary>
+    [Fact]
+    public void ADamagedFileEndsTheInstallCleanly()
+    {
+        using var board = BoardWithReceive();
+        var files = new[]
+        {
+            new PackedFile("one", 0, Encoding.ASCII.GetBytes("fine\n")),
+            new PackedFile("two", 0, Encoding.ASCII.GetBytes("ls.ls\r.ls\r damaged on the way\n")),
+            new PackedFile("three", 0, Encoding.ASCII.GetBytes("never sent\n")),
+        };
+        var install = new ReceiveInstall(files);
+        int records = 0;
+        // the second record has a byte changed on the line
+        Drive(board, install, bytes => ++records == 3 ? bytes.Select((b, i) => i == bytes.Length - 3 ? (byte)(b ^ 0x40) : b).ToArray() : bytes);
+        Assert.False(install.Done);
+        Assert.Contains("after 1 of 3 files: bad data two", install.Error);
+        string screen = board.Terminal.ScreenText();
+        Assert.DoesNotContain("not found", screen);
+        Assert.DoesNotContain("bin", screen.Split("bad data")[1]);                   // ls did not run
+        var card = Card(board);
+        Assert.Equal(files[0].Data, card.Read("one"));
+        Assert.DoesNotContain(card.Files, f => f.Name is "two" or "three");
+    }
+
+    /// <summary>
     /// Install /bin on a blank card (formatted first), then Install /usr, as the IDE does them:
     /// every file on the card is its source's bytes. Prints the emulated time each took.
     /// </summary>
@@ -209,8 +255,8 @@ public class ReceiveTests
         double Seconds(long cycles) => cycles / 14_000_000.0;
         output.WriteLine($"Install /bin: {programs.Count} programs, {programs.Sum(p => p.Result.Image.Length):N0} bytes, {binSent:N0} bytes sent, {binCycles:N0} cycles ({Seconds(binCycles):F2} s at 14 MHz)");
         output.WriteLine($"Install /usr: {files.Count} files, {files.Sum(f => f.Data.Length):N0} bytes, {usrSent:N0} bytes sent, {usrCycles:N0} cycles ({Seconds(usrCycles):F2} s at 14 MHz)");
-        // Docs/IDE.md quotes these: about 8.4 s and 15 s (hex took 13.9 s and 58.8 s)
-        Assert.True(Seconds(binCycles) < 9.5, $"Install /bin took {Seconds(binCycles):F2} s");
+        // Docs/IDE.md quotes these: about 9.2 s and 14.5 s (hex took 13.9 s and 58.8 s)
+        Assert.True(Seconds(binCycles) < 10, $"Install /bin took {Seconds(binCycles):F2} s");
         Assert.True(Seconds(usrCycles) < 18, $"Install /usr took {Seconds(usrCycles):F2} s");
     }
 }

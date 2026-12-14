@@ -253,6 +253,16 @@ public sealed class EmulatorSession : IDisposable
         }
     }
 
+    /// <summary>
+    /// v2: the host sends whether or not the board's RTS asks it to wait (a USB serial adapter that
+    /// ignores CTS); bytes that reach a full receive FIFO are lost. False (the default): it waits.
+    /// </summary>
+    public bool HostIgnoresCts
+    {
+        get { lock (gate) return board is HopperSbcV2 v2 && !v2.Uart.HardwareFlowControl; }
+        set { lock (gate) if (board is HopperSbcV2 v2) v2.Uart.HardwareFlowControl = !value; }
+    }
+
     /// <summary>A copy of a card sector (v2 only).</summary>
     public byte[] ReadCardSector(int sector)
     {
