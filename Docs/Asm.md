@@ -66,8 +66,8 @@ turn, `BIOSInterface.asm`, `BIOSInterface`, then both with the last part in lowe
 
 ## Memory
 
-asm's code is 10,987 bytes, from 0x0B00 to 0x35EA. Its arena (the source's tokens, names and
-declarations) starts at the page after the code and runs to 0xCFFF, about 37K: every page the
+asm's code is 11,514 bytes, from 0x0B00 to 0x37F9. Its arena (the source's tokens, names and
+declarations) starts at the page after the code and runs to 0xCFFF, about 36K: every page the
 code grows past a page boundary costs every program 256 bytes, and every page it shrinks below
 one gives them 256 more. Tokens grow up from the start, names and declarations down from the end:
 
@@ -76,14 +76,34 @@ one gives them 256 more. Tokens grow up from the start, names and declarations d
 - a name entry is 6 bytes and its characters (2 more for a mnemonic), at an even address;
 - a declaration is 17 bytes (an enum member 19).
 
-`AsmTests.ArenaLeft` builds C samples with `cc` (which chains to asm) and reports what asm leaves
-free; it fails if a figure shrinks by more than 10%.
+asm reads the program and its units once. If the arena runs out, it starts again with two
+passes, which keep only the methods `Hopper()` reaches:
 
-| Program (with the C runtime and System units) | Free |
-|---|---:|
-| `hello.c` | 35,838 |
-| `sieve.c` | 33,146 |
-| `snake.c` (and the OLED unit: 19.3K of tokens, 285 names, 190 declarations) | 12,325 |
+1. Pass 1 reads every file. Inside method bodies it keeps only the braces and the names
+   (not mnemonics or statement keywords). From `Hopper()` it then marks every name reached
+   through the bodies, constants and arrays of names already marked (`Decls.Reach`). The marks
+   are by name: every method with a reached name is kept, in whatever unit.
+2. Pass 2 forgets pass 1's tokens and declarations (the names stay) and reads everything again.
+   It keeps the bodies of reached methods, and only the braces of the others.
+
+This adds pass 1's reading (about 60% more time), and only when one pass would not fit. The
+program is the same either way (`AsmTests.KeepsOnlyWhatIsReached`): the IDE's plain build also
+emits only the methods used, and every one of them is among those reached.
+
+`AsmTests.ArenaLeft` builds C samples with `cc` (which chains to asm) and reports what asm leaves
+free in one pass; it fails if a figure shrinks by more than 10%. "Two passes" is what is left in
+the fuller of the two passes when they are used:
+
+| Program (with the C runtime and System units) | One pass | Two passes |
+|---|---:|---:|
+| `hello.c` | 35,326 | 35,558 |
+| `sieve.c` | 32,634 | 32,937 |
+| `snake.c` (and the OLED unit: 19.1K of tokens, 285 names, 190 declarations) | 11,813 | 12,965 |
+| `fmandel.c` (and Float and the OLED unit) | 11,276 | 17,314 |
+
+The C programs asm builds are now limited by `cc` first. `fmandel.c` with up to 63 small
+functions added (330 lines) builds; at 64, `cc` runs out of memory, while asm (in two passes)
+still had 3.8K left.
 
 ## Open issues
 
@@ -114,8 +134,8 @@ more than 10%.
 
 | Source | Cycles | Time |
 |---|---:|---:|
-| `sieve.asm` (5.6 KB, from `sieve.c`) | 4,847,824 | 0.35 s |
-| `snake.asm` (38.3 KB, from `snake.c`) | 28,499,710 | 2.04 s |
+| `sieve.asm` (5.6 KB, from `sieve.c`) | 4,872,617 | 0.35 s |
+| `snake.asm` (38.3 KB, from `snake.c`) | 28,648,957 | 2.05 s |
 
 `Benchmarks/Sieve.asm` (with the System units it uses) takes 0.86 s.
 

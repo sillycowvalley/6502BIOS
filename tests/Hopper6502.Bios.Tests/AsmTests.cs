@@ -291,16 +291,16 @@ public class AsmTests
     }
 
     /// <summary>
-    /// The arena asm leaves free after building a C sample (cc, then asm on its .asm with the C
+    /// The arena asm leaves free (in one pass) after building a C sample (cc, then asm on its .asm with the C
     /// runtime and the System units): the bytes between the token store's end and the names and
     /// declarations (AZ.tokW, AZ.symTop), read from zero page once asm is back at the prompt.
     /// Docs/Asm.md, "Memory", has the figures; it fails if one shrinks by more than 10%.
     /// </summary>
     [Theory]
-    [InlineData("hello.c", 35_838)]
-    [InlineData("sieve.c", 33_146)]
-    [InlineData("snake.c", 12_325)]
-    [InlineData("fmandel.c", 0)]
+    [InlineData("hello.c", 35_326)]
+    [InlineData("sieve.c", 32_634)]
+    [InlineData("snake.c", 11_813)]
+    [InlineData("fmandel.c", 11_276)]
     public void ArenaLeft(string sample, int recorded)
     {
         string name = Path.GetFileNameWithoutExtension(sample);
