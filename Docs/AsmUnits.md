@@ -1,7 +1,7 @@
 
-`mku` with no unit takes 65,286,100 cycles (4.66 s) on a card with no images (all six made),
-and 9,701,120 (0.69 s) when every image is up to date (it reads each source once for its
-checksum).
+`mku` with no unit takes 67,866,518 cycles (4.85 s) on a card with no images (all six made),
+and 12,221,275 (0.87 s) when every image is up to date (it reads each source, and each unit an
+image depends on, once for its checksum).
 # Pre-built units for asm
 
 A pre-built unit is a unit file that the IDE has already assembled for the board's `asm`
@@ -34,8 +34,8 @@ lists it in `/usr/include/images`:
 ```
 
 `mku` with no unit does what Install /usr does for images: every unit of at least 10,000 bytes in
-`/usr/include/system`, `/usr/include/interface` and `/usr/include/c` whose image is missing or no
-longer matches its source (its size and checksum) gets a new one; an old image that a unit can no
+`/usr/include/system`, `/usr/include/interface` and `/usr/include/c` whose image is missing, of an older format, or no
+longer matches its source or a unit it depends on (their sizes and checksums) gets a new one; an old image that a unit can no
 longer have is removed; then the list is written again with the images there are. An image that
 matches is left alone (`/usr/include/system/long.u: up to date`). Run it after changing a unit on
 the card. (`screenbuffer` has lost its `.asm` on the card, so it is not looked at.)
@@ -60,20 +60,25 @@ pass, so a unit that does not fit in its memory gets no image (`out of memory`).
 
 `MkuTests` checks that mku's image of each unit Install /usr gives one (Float, Long, screen,
 ZeroPage, CMath, COled) and of a unit with every kind of declaration and relocation is the IDE's
-byte for byte, that both refuse the same units, and that asm builds the C samples the same with
-mku's images. At 14 MHz:
+byte for byte, that both refuse the same units, that asm builds the C samples the same with
+mku's images, and that an image of format 1, or one whose `zeropage.asm` or `czp.asm` changed on the
+card, is not trusted and is made again. At 14 MHz:
 
 | Unit | Source | Image | mku |
 |---|---:|---:|---:|
-| `float.asm` | 25,313 | 4,456 | 17,101,525 cycles (1.22 s) |
-| `long.asm` | 13,316 | 2,254 | 10,581,017 (0.76 s) |
-| `screen.asm` | 16,301 | 5,183 | 15,261,387 (1.09 s) |
-| `zeropage.asm` | 12,303 | 3,753 | 9,400,910 (0.67 s) |
-| `cmath.asm` | 10,995 | 1,653 | 5,660,591 (0.40 s) |
-| `coled.asm` | 13,417 | 2,570 | 8,120,819 (0.58 s) |
+| `float.asm` | 25,313 | 4,528 | 18,421,783 cycles (1.32 s) |
+| `long.asm` | 13,316 | 2,326 | 11,861,051 (0.85 s) |
+| `screen.asm` | 16,301 | 5,184 | 15,461,450 (1.10 s) |
+| `zeropage.asm` | 12,303 | 3,754 | 9,580,912 (0.68 s) |
+| `cmath.asm` | 10,995 | 1,683 | 6,040,547 (0.43 s) |
+| `coled.asm` | 13,417 | 2,600 | 8,520,837 (0.61 s) |
 
-mku's code is 17,826 bytes; its names and declarations grow down from 0xC000, and the writer keeps
-its lists in 0xC000-0xCFFF.
+These include adding the image to the list. Float and Long depend on `zeropage.asm`, CMath and COled
+on `czp.asm`, screen and ZeroPage on no other unit.
+
+mku's code is 18,441 bytes; its names and declarations grow down from 0xBE00, and the writer keeps
+its lists in 0xBE00-0xCFFF. It reads every unit from its source (as the IDE does), so that it sees
+what each depends on.
 
 ## When asm uses one
 
@@ -83,11 +88,12 @@ in `/usr/include`; mku lists any it makes). A unit that is not listed is read fr
 costs no lookup. It
 uses an image only if all of these still hold:
 
-- the version byte is 1;
-- every symbol the unit's `#ifdef`, `#ifndef` and `#if` looked at is defined, or not, as it was
-  when the image was built;
-- the source beside it has the size and checksum the image recorded (asm reads the source once to
-  work these out, after it has loaded the image; if they differ, it forgets the image).
+- the version byte is 2 (an image of an older format is left alone);
+- every symbol that the `#ifdef`, `#ifndef` and `#if` of the unit, and of the units it depends on,
+  looked at is defined, or not, as it was when the image was built;
+- the source beside it, and the source of each unit it depends on, has the size and checksum the
+  image recorded (asm reads each once to work these out, after it has loaded the image; if one
+  differs, it forgets the image).
 
 If any of these fails, asm reads the source as before. If a name in an image cannot be found
 later (a unit renamed, say), asm starts again without images. In every case the program is the
@@ -112,8 +118,9 @@ All numbers are little-endian.
 
 | Part | Bytes |
 |---|---|
-| Header | `H` `U` 1, the source's size (2), its checksum A (2) and B (2) |
-| Symbols looked at | how many (1), then each: 1 if it was defined (else 0), its length (1), its characters |
+| Header | `H` `U` 2, the source's size (2), its checksum A (2) and B (2) |
+| Symbols looked at | how many (1), then each: 1 if it was defined (else 0), its length (1), its characters: the unit's first, then those of the units it depends on (each name once) |
+| Units it depends on | how many (1, at most 8), then each: its path on the board (its length (1), its characters), its source's size (2), A (2) and B (2) |
 | Names | how many (2), then each: its length (1), its characters |
 | Block | its length (2), then the block |
 | Fixes | how many (2), then each: a place in the block (2) |
@@ -121,6 +128,12 @@ All numbers are little-endian.
 The checksum is two 16-bit sums over the source's bytes: A is the sum of the bytes, and B is the
 sum of each A along the way.
 
+An image depends on the units whose values or code it took: each constant and enum member its
+constants, members, operands and data used, the constants and members those used in turn, and each
+inline method it copied in (but not its own unit). Methods and data it only calls or points at are
+not among them: they are found by name when it is loaded. A unit it depends on that changes (an
+address in `zeropage.asm`, say) makes the image stale, as its own source does; mku with no unit
+then makes it again.
 `/usr/include/images` lists the images: how many (1), then each image's path in lower case (its
 length, its characters).
 
@@ -171,28 +184,28 @@ The last column is asm before pre-built units, with today's cc.
 
 | | Without | With pre-built units | Before |
 |---|---:|---:|---:|
-| `cc hello` (cc, cc2, then asm) | 2,703,140 cycles | 2,798,202 | |
-| asm `hello.asm` | 1,678,667 | 1,741,045 | 1,667,524 |
-| asm `sieve.asm` | 4,752,187 (0.34 s) | 4,827,162 (0.34 s) | 4,740,515 |
-| asm `snake.asm` | 25,831,634 (1.85 s) | 21,142,915 (1.51 s) | 25,830,926 |
-| asm `fmandel.asm` | 24,034,578 (1.72 s) | 17,405,875 (1.24 s) | 24,029,663 |
-| Free after `hello.asm` | 33,718 bytes | 33,522 | 35,070 |
-| Free after `sieve.asm` | 31,000 | 30,804 | 32,378 |
-| Free after `snake.asm` | 11,534 | 14,167 | 13,000 |
-| Free after `fmandel.asm` | 9,822 | 14,312 | 11,392 |
+| `cc hello` (cc, cc2, then asm) | 2,715,829 cycles | 2,829,840 | |
+| asm `sieve.asm` | 4,747,279 (0.34 s) | 4,831,976 (0.35 s) | 4,740,515 |
+| asm `snake.asm` | 25,701,421 (1.84 s) | 21,707,638 (1.55 s) | 25,830,926 |
+| asm `fmandel.asm` | 24,020,001 (1.72 s) | 18,819,346 (1.34 s) | 24,029,663 |
+| Free after `hello.asm` | 33,462 bytes | 33,266 | 35,070 |
+| Free after `sieve.asm` | 30,700 | 30,504 | 32,378 |
+| Free after `snake.asm` | 10,974 | 13,607 | 13,000 |
+| Free after `fmandel.asm` | 9,466 | 13,912 | 11,392 |
 
-asm's code is 13,051 bytes and ends at 0x3DFA, so its arena starts at 0x3E00 (0x3800 before).
+asm's code is 13,197 bytes and ends at 0x3E8C, so its arena starts at 0x3F00.
 
 Without images, the only cost is one lookup, for `/usr/include/images`, and the BIOS's directory
 filter ([BIOS.md](BIOS.md)) answers it without reading the card. With images, asm reads the list,
-looks up each image and its source, and reads the source once for its checksum. Every lookup reads
+looks up each image and its source, and reads the source, and each unit the image depends on, once
+for its checksum (`zeropage.asm`, 12 KB, for Float or Long; `czp.asm`, 1.7 KB, for CMath or COled). Every lookup reads
 the card's directory up to the file, so the six image files and the list also make lookups a little
-slower, cc's and cc2's included. A large unit repays that cost many times over: `fmandel` builds 28%
-faster than before and has 2.9 KB more free. A small program pays the cost without gain: `hello`
-builds 4% slower than before.
+slower, cc's and cc2's included. A large unit repays that cost many times over: `fmandel` builds 22%
+faster than before and has 2.5 KB more free.
 
 ## Open issues
 
-- The source is read in full for its checksum whenever its image is used.
+- The source, and each unit the image depends on, is read in full for its checksum whenever the
+  image is used (a unit two images depend on is read for each).
 - An image is loaded whole, even when only part of the unit is used, so two passes keep all of a
   pre-built unit.

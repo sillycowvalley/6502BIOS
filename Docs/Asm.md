@@ -73,7 +73,7 @@ turn, `BIOSInterface.asm`, `BIOSInterface`, then both with the last part in lowe
 
 ## Memory
 
-asm's code is 13,051 bytes, from 0x0B00 to 0x3DFA. Its arena (the source's tokens, names and
+asm's code is 13,197 bytes, from 0x0B00 to 0x3E8C. Its arena (the source's tokens, names and
 declarations) starts at the page after the code and runs to 0xCFFF, about 36K: every page the
 code grows past a page boundary costs every program 256 bytes, and every page it shrinks below
 one gives them 256 more. Tokens grow up from the start, names and declarations down from the end:
@@ -104,10 +104,10 @@ they are used. A pre-built unit is loaded whole in either pass:
 
 | Program (with the C runtime and System units) | One pass | Two passes | Pre-built units, one pass | Two passes |
 |---|---:|---:|---:|---:|
-| `hello.c` | 33,718 | 33,950 | 33,522 | 33,754 |
-| `sieve.c` | 31,000 | 31,303 | 30,804 | 31,107 |
-| `snake.c` (and the OLED unit) | 11,534 | 12,686 | 14,167 | 15,319 |
-| `fmandel.c` (and Float and the OLED unit) | 9,822 | 15,909 | 14,312 | 17,092 |
+| `hello.c` | 33,462 | 33,694 | 33,266 | 33,498 |
+| `sieve.c` | 30,700 | 31,003 | 30,504 | 30,807 |
+| `snake.c` (and the OLED unit) | 10,974 | 12,126 | 13,607 | 14,759 |
+| `fmandel.c` (and Float and the OLED unit) | 9,466 | 15,553 | 13,912 | 16,692 |
 
 C programs are limited by `cc` first: `fmandel.c` with up to 59 small functions added (314
 lines) builds, and at 60 `cc` runs out of memory.
@@ -143,9 +143,9 @@ more than 10%.
 
 | Source | Cycles | Time | With pre-built units | Time |
 |---|---:|---:|---:|---:|
-| `sieve.asm` (5.2 KB, from `sieve.c`) | 4,745,598 | 0.34 s | 4,820,592 | 0.34 s |
-| `snake.asm` (32.5 KB, from `snake.c`) | 25,712,463 | 1.84 s | 21,338,588 | 1.52 s |
-| `fmandel.asm` (12.7 KB, from `fmandel.c`) | 24,044,881 | 1.72 s | 17,415,722 | 1.24 s |
+| `sieve.asm` (5.2 KB, from `sieve.c`) | 4,747,279 | 0.34 s | 4,831,976 | 0.35 s |
+| `snake.asm` (32.5 KB, from `snake.c`) | 25,701,421 | 1.84 s | 21,707,638 | 1.55 s |
+| `fmandel.asm` (12.7 KB, from `fmandel.c`) | 24,020,001 | 1.72 s | 18,819,346 | 1.34 s |
 
 Without pre-built units, asm still looks once for `/usr/include/images` at the start of a build
 ([AsmUnits.md](AsmUnits.md#figures)).
