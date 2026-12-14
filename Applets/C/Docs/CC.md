@@ -24,7 +24,8 @@ command makes the program. If the line would be over 63 characters (a long path)
 | A BIOS with `Chain` | The current `BIOS.bin` |
 
 The `Lexer`, `Parser` and `AST` units build the tree; `AsmGen.asm` writes the program through
-`AsmOut.asm`. The `.asm` it writes can be read and changed. cc is 23.4 KB.
+`AsmOut.asm`, which tidies it as it goes ([below](#the-peephole-window)). The `.asm` it writes can be
+read and changed. cc is 24.8 KB.
 
 ## Speed
 
@@ -34,7 +35,7 @@ The old cc compiled to a 32-bit stack machine; this one writes 8, 16 and 32-bit 
 | Benchmark | The old cc (a stack machine) | cc | Assembly |
 |---|---:|---:|---:|
 | `sieve.c` | 10.81 s, 2,051 bytes | 0.89 s, 539 bytes | 0.76 s, 387 bytes |
-| `mandel.c` | 16.52 s | 4.82 s | 4.16 s |
+| `mandel.c` | 16.52 s | 4.69 s, 1,089 bytes | 4.16 s |
 
 Figures and tests: [Benchmarks/README.md](../../../Benchmarks/README.md).
 
@@ -78,6 +79,29 @@ Figures and tests: [Benchmarks/README.md](../../../Benchmarks/README.md).
   becomes its IEEE bytes when cc compiles (an integer where a float is wanted too), and `-x`
   flips the sign bit.
 - `printf` is taken apart when compiling: its text in strings, each conversion a runtime call.
+
+## The peephole window
+
+AsmOut keeps the last plain instructions it was given (up to 9 lines, each up to 19 characters) in
+a window before it writes them, and rewrites them there. Any other line (`{`, `}`, `if`, `loop`, a
+label, a call, a branch, a long line) writes the window out first, so a rule never looks past one,
+and the line after a branch is never changed (`BVC +2` skips it).
+
+| Lines | Become | When |
+|---|---|---|
+| `STA x`, `LDA x` | `STA x` | A set the flags before the `STA` (`LDA`, `ADC`, `PLA` ...); not through a pointer |
+| `STZ x`, `LDA x` | `STZ x`, `LDA #0x00` | |
+| `LDA v`, `STA a`, `LDA v` | `LDA v`, `STA a` | `a` not through a pointer |
+| `LDA ZP.TOPk` | `LDA` of the constant, variable (`0xNN`) or register last stored there | Nothing between changed it (no store through a pointer for a variable) |
+| `STA ZP.TOPk` ... `STA ZP.TOPk` | the second store only | Nothing between reads `ZP.TOPk` (`[ZP.TOP]` reads it); the same for `ZP.NEXTk` |
+| `LDA a`, `LDA b` | `LDA b` | `a` not through a pointer |
+
+Together they move values without the round trip through `ZP.TOP`: pushing `x` was
+`LDA x`, `STA ZP.TOP0`, `LDA x+1`, `STA ZP.TOP1`, `LDA ZP.TOP1`, `PHA`, `LDA ZP.TOP0`, `PHA`
+and is now `LDA x+1`, `PHA`, `LDA x`, `PHA` when the next value overwrites `ZP.TOP`. Programs are
+4 to 9% smaller (`mandel.c` 1,199 to 1,089 bytes, `snake.c` 5,456 to 5,073) and `mandel.c` is
+3% faster. Tests: `CcTests.PeepholeRules` runs AsmOut alone on each rule and on the cases it
+must leave (`tests/TestData/C/PeepTest.asm`).
 
 ## Pointer loops
 
@@ -177,10 +201,13 @@ Tests: `tests/Hopper6502.Bios.Tests/OledUnitTests.cs`.
 
 ## Open issues
 
-- `*`, `/` and `%` load their left side into `ZP.TOP` and then move it to `ZP.NEXT`.
+- `*`, `/` and `%` load their left side into `ZP.TOP` and then move it to `ZP.NEXT` (the
+  peephole window loads a variable or a constant straight into `ZP.NEXT`).
 - `p[i]` with an `int` index outside a pointer loop adds `p + i` into `ZP.TOP` each time.
 - A pointer loop keeps one array: `b[v]` beside `a[v]` uses `v = p - a`. Loops over `int`
   pointers or `char` variables, and loops whose bound changes, keep their index.
+- The peephole window makes cc 1.5 KB larger, and sees only straight runs of plain
+  instructions: nothing across a block, label or call, and no `ADC #0` into `if (C) { INC }`.
 - Pointer loops make cc 3.8 KB larger, and a loop's set-up (the end and `p`) a little larger
   than the index code it replaces: `sieve.c` is 539 bytes against 502.
 - A value that goes to a frame variable (a recursive function's) always passes through `ZP.TOP`.

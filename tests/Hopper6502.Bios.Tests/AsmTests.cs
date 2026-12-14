@@ -273,7 +273,7 @@ public class AsmTests
     [Theory]
     [InlineData("hello.c", 35_838)]
     [InlineData("sieve.c", 33_146)]
-    [InlineData("snake.c", 12_325)]
+    [InlineData("snake.c", 13_768)]
     public void ArenaLeft(string sample, int recorded)
     {
         string name = Path.GetFileNameWithoutExtension(sample);
