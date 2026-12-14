@@ -64,7 +64,8 @@ and `System/Definitions`' `uses "../../Interface/BIOSInterface"` finds
 Beside each large unit Install /usr puts its pre-built image (`float.asm` gets `float.u`) and lists
 it in `/usr/include/images`. asm loads the image in place of the source while the source and the
 symbols its conditions look at are unchanged, and the program is the same
-([AsmUnits.md](AsmUnits.md)). It looks for no other images.
+([AsmUnits.md](AsmUnits.md)). `mku` makes the same images on the board: `mku unit.asm` for one, `mku` alone
+for every missing or stale one ([AsmUnits.md](AsmUnits.md#made-on-the-board-mku)).
 
 A card name has at most 15 characters. For `uses "../../Interface/BIOSInterface"` asm tries, in
 turn, `BIOSInterface.asm`, `BIOSInterface`, then both with the last part in lower case

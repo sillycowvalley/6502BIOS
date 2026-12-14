@@ -4,16 +4,17 @@ du \- disk space used by folders
 .SH SYNOPSIS
 .B du
 .RB [ \-s ]
+.RB [ \-a ]
 .RI [ path " ...]"
 .SH DESCRIPTION
 .B du
 adds up the bytes a folder uses on the disk, with everything in it and in its folders.
 It prints each folder in it, after the folders in that one, and then the folder itself, one a
-line, the bytes 7 wide:
+line: the bytes, a tab, the path.
 .PP
 .nf
-      0 docs/old
-   2048 docs
+0	docs/old
+2048	docs
 .fi
 .PP
 A file takes whole 512-byte sectors, as
@@ -27,6 +28,9 @@ it adds up the current folder,
 .TP
 .B \-s
 Only the folder named, not each folder in it.
+.TP
+.B \-a
+A line for every file too.
 .SH "SEE ALSO"
 .BR df (1),
 .BR ls (1)

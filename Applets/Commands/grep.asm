@@ -1,9 +1,10 @@
 program Grep
 {
-    // grep [-v] [-c] [-n] text path...: prints the lines of each file that hold the text, as
-    // Ken's grep, for fixed text (no patterns). -v: the lines that do not hold it; -c: only how
-    // many lines; -n: each line's number before it. With several files each line (or count)
-    // starts with "path:". Case matters. A line is looked at up to its first 255 characters.
+    // grep [-vcnil] text path...: prints the lines of each file that hold the text, as Ken's
+    // grep, for fixed text: the shell cannot type a pattern's ^ $ * [ ] or \. -v: the lines that
+    // do not hold it; -c: only how many lines; -n: each line's number before it; -i: case does
+    // not matter; -l: only the names of the files that have such a line. With several files each
+    // line (or count) starts with "path:". A line is looked at up to its first 255 characters.
     // There is no standard input: a file must be named.
 
     #define CPU_65C02
@@ -31,14 +32,19 @@ program Grep
     const byte bufH    = 0x6B;
     const byte len     = 0x6C;
     const byte ended   = 0x6D;          // the file has ended
+    const byte icase   = 0x6E;          // -i
+    const byte names   = 0x6F;          // -l
     const byte lineNo  = 0x70;          // 4 bytes
     const byte found   = 0x74;          // 4 bytes: lines found
+    const byte held    = 0x78;          // match: the line's character
 
     Hopper()
     {
         STZ invert
         STZ counts
         STZ numbers
+        STZ icase
+        STZ names
         LDA #1
         STA index
         loop                            // the options: -v -c -n, or together (-vn)
@@ -61,6 +67,10 @@ program Grep
                 if (Z) { STX counts }
                 CMP #'n'
                 if (Z) { STX numbers }
+                CMP #'i'
+                if (Z) { STX icase }
+                CMP #'l'
+                if (Z) { STX names }
                 INY
             }
             INC index
@@ -154,6 +164,14 @@ program Grep
             {
                 LDX #4
                 inc();
+                LDA names
+                if (NZ)                 // -l: the name, and on to the next file
+                {
+                    setArg();
+                    Print.String();
+                    Print.NewLine();
+                    return;
+                }
                 LDA counts
                 if (Z) { show(); }
             }
@@ -162,6 +180,8 @@ program Grep
         }
         LDA ZP.LastError
         if (NZ) { report(); return; }
+        LDA names
+        if (NZ) { return; }
         LDA counts
         if (NZ)
         {
@@ -192,7 +212,11 @@ program Grep
                 CPY textLen
                 if (Z) { SEC return; }
                 LDA [ZP.IDX], Y
-                CMP [textL], Y
+                fold();
+                STA held
+                LDA [textL], Y
+                fold();
+                CMP held
                 if (NZ) { break; }
                 INY
             }
@@ -201,6 +225,21 @@ program Grep
             DEX
             INC ZP.IDXL
             if (Z) { INC ZP.IDXH }
+        }
+    }
+
+    // -i: 'A'-'Z' as 'a'-'z'
+    fold()
+    {
+        PHA
+        LDA icase
+        if (Z) { PLA return; }
+        PLA
+        CMP #'A'
+        if (C)
+        {
+            CMP #('Z' + 1)
+            if (NC) { ORA #0x20 }
         }
     }
 
