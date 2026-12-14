@@ -40,6 +40,12 @@ shows the higher figure.
 
 ## Block diagram
 
+The capture is drawn to be read: ten titled frames, left to right in signal order (Clock, Reset
+and NMI, CPU, Address decode, RAM, ROM, VIA, UART, Power, Headers). Inside a frame the parts are
+wired; a net label marks where a signal leaves its frame. The system bus (A0-A15, D0-D7, RWB, PHI2,
+`/MRD`, `/MWR`) is labelled at every pin, and so is every connector pin in Headers. One page:
+`Infographics/HopperSBCv2_Block_Diagram.png`.
+
 ```mermaid
 flowchart LR
     X1["X1 oscillator<br/>14 MHz"] -- PHI2 --> CPU["U1 W65C02S"]

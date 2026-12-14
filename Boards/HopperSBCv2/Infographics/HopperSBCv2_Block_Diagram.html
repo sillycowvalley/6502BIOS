@@ -1,0 +1,187 @@
+<!doctype html>
+<!--
+  Source of HopperSBCv2_Block_Diagram.png, beside it: the Hopper SBC v2 on one A4 landscape page,
+  the overview to read before the schematic. Its blocks are the titled frames of
+  ../HopperSBCv2.ttlproj, left to right as there, in the same colours; the parts, nets and
+  addresses are those of the capture and of ../HopperSBCv2.md.
+  Edit this file, then render it again:
+  in Edge or Chrome, open this file and press F12, then Ctrl+Shift+M for the device toolbar.
+  Set the dimensions to Responsive, 1123 x 794; from the toolbar's menu (the three dots) choose
+  "Add device pixel ratio" and set it to 2; then choose "Capture full size screenshot" from the
+  same menu. The result is 2246 x 1588; save it over HopperSBCv2_Block_Diagram.png.
+  (Headless, the same: Chromium, viewport 1123 x 794, device scale factor 2, a full-page
+  screenshot of this file.) To print it: Ctrl+P, A4 landscape, margins None, background graphics on.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Hopper SBC v2 Block Diagram</title>
+<style>
+  @page { size: A4 landscape; margin: 0; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: #fff; color: #111; }
+  body {
+    width: 297mm; min-height: 210mm; padding: 7mm 8mm 6mm 8mm;
+    font: 10.5pt/1.3 "Segoe UI", Arial, Helvetica, sans-serif;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  }
+  h1 { font-size: 20pt; color: #0b3d91; }
+  .sub { font-size: 10pt; color: #333; }
+  .top { display: flex; justify-content: space-between; align-items: flex-end;
+         border-bottom: 3px solid #0b3d91; padding-bottom: 1.4mm; margin-bottom: 3mm; }
+
+  /* Columns as in the capture: clock and reset, CPU, decode, memory, VIA, UART and power, headers. */
+  .flow { display: grid; grid-template-columns: 1fr 5mm 0.9fr 5mm 1.15fr 5mm 1fr 5mm 1fr 5mm 1fr 5mm 1.1fr;
+          align-items: stretch; min-height: 118mm; }
+  .col { display: flex; flex-direction: column; gap: 2.5mm; }
+  .blk { border: 1.4px solid var(--c); background: var(--f); border-radius: 1.8mm; flex: 1; }
+  .blk h2 { background: var(--c); color: #fff; font-size: 12pt; padding: .8mm 2mm; }
+  .blk .in { padding: 1.2mm 1.8mm; }
+  .part { font-weight: 700; }
+  .ref { color: #555; font-weight: 400; }
+  .sig { font-family: Consolas, "Courier New", monospace; font-size: 9.2pt; }
+  .out, .inp { margin-top: 1.2mm; }
+  .out b, .inp b { color: #444; font-size: 8.5pt; text-transform: uppercase; letter-spacing: .02em; }
+  .arrow { display: flex; align-items: center; justify-content: center; color: #0b3d91;
+           font-size: 14pt; font-weight: 800; }
+
+  .clk { --c: #d9822b; --f: #fbefe3; }  .rst { --c: #d0679a; --f: #fbeaf2; }
+  .cpu { --c: #3f6fc9; --f: #e6edf9; }  .dec { --c: #c9a227; --f: #fbf5de; }
+  .ram { --c: #2f8f4e; --f: #e4f3e8; }  .rom { --c: #8a8a2a; --f: #f2f2df; }
+  .via { --c: #8550b8; --f: #efe7f6; }  .uart { --c: #2a9a9a; --f: #e2f3f3; }
+  .pwr { --c: #b03a3a; --f: #f6e3e3; }  .hdr { --c: #6e6e6e; --f: #eeeeee; }
+
+  .bus { margin-top: 3mm; border: 1.4px solid #0b3d91; border-radius: 1.8mm; padding: 1.4mm 2.4mm;
+         background: #eef2fb; display: flex; gap: 6mm; align-items: baseline; }
+  .bus .t { font-weight: 800; color: #0b3d91; font-size: 12pt; white-space: nowrap; }
+  .legend { margin-top: 2.5mm; display: grid; grid-template-columns: 1.2fr 1fr; gap: 3mm; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { border: .6px solid #aaa; padding: .3mm 1.2mm; text-align: left; vertical-align: top; }
+  th { background: #eef1f6; }
+  .note { color: #444; }
+</style>
+</head>
+<body>
+
+<div class="top">
+  <div>
+    <h1>Hopper SBC v2 &mdash; Block Diagram</h1>
+    <div class="sub">W65C02S, 64K RAM, 8K ROM, W65C22S VIA, TL16C550C UART, CompactFlash. Read left to right: the schematic&rsquo;s frames follow the same order and colours.</div>
+  </div>
+  <div class="sub" style="text-align:right; white-space:nowrap">Schematic: <b>HopperSBCv2.ttlproj</b><br>Design: <b>HopperSBCv2.md</b></div>
+</div>
+
+<div class="flow">
+
+  <div class="col">
+    <div class="blk clk"><h2>Clock</h2><div class="in">
+      <div class="part">X1 14 MHz can <span class="ref">(8 MHz option)</span></div>
+      <div class="part">H12 EXTCLK <span class="ref">via U10 74AHCT14</span></div>
+      <div>J3 picks one.</div>
+      <div class="out"><b>Out</b><br><span class="sig">PHI2</span></div>
+    </div></div>
+    <div class="blk rst"><h2>Reset and NMI</h2><div class="in">
+      <div class="part">U9 DS1813 <span class="ref">+ SW1 Reset</span></div>
+      <div class="part">SW2 NMI <span class="ref">R5, C14</span></div>
+      <div class="out"><b>Out</b><br><span class="sig">/RES /NMI</span></div>
+    </div></div>
+  </div>
+
+  <div class="arrow">&rarr;</div>
+
+  <div class="col">
+    <div class="blk cpu"><h2>CPU</h2><div class="in">
+      <div class="part">U1 W65C02S</div>
+      <div class="out"><b>Drives</b><br><span class="sig">A0&ndash;A15 RWB SYNC</span></div>
+      <div class="out"><b>Data</b><br><span class="sig">D0&ndash;D7</span></div>
+      <div class="inp"><b>In</b><br><span class="sig">PHI2 /RES /NMI /IRQ RDY</span></div>
+    </div></div>
+  </div>
+
+  <div class="arrow">&rarr;</div>
+
+  <div class="col">
+    <div class="blk dec"><h2>Address decode</h2><div class="in">
+      <div class="part">U5 GAL22V10 DECODE</div>
+      <div class="sig">/RAMLO /RAMHI /ROMCE /MRD /MWR /IOBLK /SLOW</div>
+      <div class="part" style="margin-top:1.2mm">U6 GAL22V10 STROBE</div>
+      <div class="sig">/ROMOE /VIACS /IORD /IOWR /IRQ RDY</div>
+      <div class="inp"><b>In</b><br><span class="sig">A3&ndash;A15 RWB PHI2 ROMOFF /FAST</span> <span class="ref">(J1)</span><br><span class="sig">/VIAIRQ UARTINT</span></div>
+    </div></div>
+  </div>
+
+  <div class="arrow">&rarr;</div>
+
+  <div class="col">
+    <div class="blk ram"><h2>RAM</h2><div class="in">
+      <div class="part">U2 CY7C199 RAMLO</div><div class="sig">0x0000&ndash;0x7FFF</div>
+      <div class="part" style="margin-top:1mm">U3 CY7C199 RAMHI</div><div class="sig">0x8000&ndash;0xFFFF</div>
+    </div></div>
+    <div class="blk rom"><h2>ROM</h2><div class="in">
+      <div class="part">U4 AT28C64B</div><div class="sig">0xE000&ndash;0xFFFF</div>
+      <div class="note">read while ROMOFF is low</div>
+    </div></div>
+  </div>
+
+  <div class="arrow">&rarr;</div>
+
+  <div class="col">
+    <div class="blk via"><h2>VIA</h2><div class="in">
+      <div class="part">U7 W65C22S</div><div class="sig">0x00F0&ndash;0x00FF</div>
+      <div class="out"><b>Port A</b><br><span class="sig">PA0</span> LED D2, <span class="sig">PA1</span> SW3 User</div>
+      <div class="out"><b>Port B</b><br><span class="sig">PB0/1</span> I2C SCL SDA<br><span class="sig">PB7</span> ROMOFF</div>
+      <div class="out"><b>Out</b><br><span class="sig">/VIAIRQ</span></div>
+    </div></div>
+  </div>
+
+  <div class="arrow">&rarr;</div>
+
+  <div class="col">
+    <div class="blk uart"><h2>UART</h2><div class="in">
+      <div class="part">U8 TL16C550C</div><div class="sig">0x00E8&ndash;0x00EF</div>
+      <div>Y1 1.8432 MHz</div>
+      <div class="out"><b>Out</b><br><span class="sig">SIN SOUT /RTS /CTS UARTINT</span></div>
+    </div></div>
+    <div class="blk pwr"><h2>Power</h2><div class="in">
+      <div class="part">H7 USB-B <span class="ref">or FTDI 5 V</span></div>
+      <div>J2 picks one. D1 PWR.</div>
+    </div></div>
+  </div>
+
+  <div class="arrow">&rarr;</div>
+
+  <div class="col">
+    <div class="blk hdr"><h2>Headers</h2><div class="in">
+      <div><span class="part">H1</span> FTDI</div>
+      <div><span class="part">H2</span> I2C</div>
+      <div><span class="part">H3</span> PORTA, <span class="part">H4</span> PORTB</div>
+      <div><span class="part">H5</span> HANDSHAKE</div>
+      <div><span class="part">H6</span> CF <span class="sig">0x00E0&ndash;0x00E7</span></div>
+      <div><span class="part">H8</span> MONITOR, the whole bus</div>
+    </div></div>
+  </div>
+
+</div>
+
+<div class="bus">
+  <span class="t">System bus</span>
+  <span><span class="sig">A0&ndash;A15 &nbsp;D0&ndash;D7 &nbsp;RWB &nbsp;PHI2 &nbsp;/MRD &nbsp;/MWR</span>: in the schematic a net label at every pin, on every block that uses it.</span>
+</div>
+
+<div class="legend">
+  <table>
+    <tr><th>Reading the schematic</th></tr>
+    <tr><td>Each titled frame is one block. Inside a frame, parts are joined by drawn wires.</td></tr>
+    <tr><td>A net label is where a signal leaves its frame; the same name in another frame is the same wire.</td></tr>
+    <tr><td>Each wire is its net&rsquo;s colour: VCC red, GND navy, data blue, address green, clock orange, strobes yellow.</td></tr>
+  </table>
+  <table>
+    <tr><th>I/O block <span class="sig">/IOBLK = 0x00E0&ndash;0x00FF</span></th><th>Select</th></tr>
+    <tr><td>CF task file <span class="sig">0x00E0&ndash;0x00E7</span></td><td><span class="sig">/IOBLK</span>, A3 low</td></tr>
+    <tr><td>UART <span class="sig">0x00E8&ndash;0x00EF</span></td><td><span class="sig">/IOBLK</span>, A3 high</td></tr>
+    <tr><td>VIA <span class="sig">0x00F0&ndash;0x00FF</span></td><td><span class="sig">/VIACS</span> (U6)</td></tr>
+  </table>
+</div>
+
+</body>
+</html>
