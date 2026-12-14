@@ -193,6 +193,36 @@ public class CcTests
             "top 4 300\n", text);
     }
 
+    /// <summary>
+    /// cc's peephole window (Applets/C/AsmOut.asm) on its own: tests/TestData/C/PeepTest.asm writes
+    /// its cases through AsmOut, a blank line after each; each comes out as its rule leaves it, and
+    /// the cases where a rule must not apply come out as they went in.
+    /// </summary>
+    [Fact]
+    public void PeepholeRules()
+    {
+        var m = new BiosMachine(boot: false);
+        m.Disk.Write("peeptest", Builds.Get(TestPaths.Repo(Path.Combine("tests", "TestData", "C", "PeepTest.asm"))).Image, true);
+        m.Boot();
+        m.Command("peeptest");
+        string text = Encoding.ASCII.GetString(m.Disk.Read("peep.out"));
+        log.WriteLine(text);
+        Assert.Equal(
+            "LDA 0x70\nSTA ZP.TOP0\nPHA\n\n" +                              // STA x, LDA x
+            "CMP 0x71\nSTA ZP.TOP0\nLDA ZP.TOP0\n\n" +                      // not: CMP set the flags
+            "LDA 0x70\nSTA [0x80], Y\nLDA [0x80], Y\n\n" +                  // not through a pointer
+            "STZ ZP.TOP1\nLDA #0x00\n\n" +                                   // STZ x, LDA x
+            "LDA #0x01\nSTA 0x70\nSTA 0x71\n\n" +                           // LDA v, STA a, LDA v
+            "LDA #0x01\nSTA [0x80]\nLDA #0x01\n\n" +                        // not after STA [p]
+            "LDA 0x71\nPHA\nLDA 0x70\nPHA\nLDA #0x05\nSTA ZP.TOP0\nSTZ ZP.TOP1\n\n" +   // a push through ZP.TOP
+            "LDA 0x70\nSTA ZP.TOP0\nINC 0x70\nLDA ZP.TOP0\n\n" +           // not: the source changed
+            "LDA 0x70\nSTA ZP.TOP0\nLDA [ZP.TOP]\nSTA ZP.TOP0\n\n" +       // not: [ZP.TOP] reads it
+            "BVC +2\nLDA 0x70\nLDA 0x71\n\n" +                              // not after a branch
+            "LDA 0x70\nSTA ZP.TOP0\n}\nLDA ZP.TOP0\n\n" +                  // not across a block's end
+            "LDA [0x80]\nLDA 0x70\n\n" +                                     // not a load through a pointer
+            "LDA #(sLongLabelName % 256)\nSTA ZP.TOP0\nLDA ZP.TOP0\n", text);   // a long line
+    }
+
     [Fact]
     public void Floats()
     {

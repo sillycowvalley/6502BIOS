@@ -83,7 +83,7 @@ free; it fails if a figure shrinks by more than 10%.
 |---|---:|
 | `hello.c` | 35,838 |
 | `sieve.c` | 33,146 |
-| `snake.c` (and the OLED unit: 19.3K of tokens, 285 names, 190 declarations) | 12,325 |
+| `snake.c` (and the OLED unit: 18.4K of tokens, 285 names, 190 declarations) | 13,768 |
 
 ## Open issues
 
@@ -115,7 +115,7 @@ more than 10%.
 | Source | Cycles | Time |
 |---|---:|---:|
 | `sieve.asm` (5.6 KB, from `sieve.c`) | 4,847,824 | 0.35 s |
-| `snake.asm` (38.3 KB, from `snake.c`) | 28,499,710 | 2.04 s |
+| `snake.asm` (34.3 KB, from `snake.c`) | 25,978,609 | 1.86 s |
 
 `Benchmarks/Sieve.asm` (with the System units it uses) takes 0.86 s.
 
