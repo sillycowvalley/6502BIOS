@@ -165,14 +165,6 @@ td.k { width: 1%; }
           <li>Word = letters and digits.</li>
         </ul>
       </section>
-      <section class="panel">
-        <h2>Undo <small><span class="kbd">Ctrl+Z</span></small></h2>
-        <ul class="rules">
-          <li><span class="kbd">Ctrl+Z</span> undoes the last edit; <span class="kbd">Ctrl+Z</span> again redoes it.</li>
-          <li>One level: the last key's change (one character, a Tab's 4 spaces, a deleted line or block, a paste).</li>
-          <li>Moving the cursor keeps it; the next edit replaces it.</li>
-        </ul>
-      </section>
       <section class="panel" style="flex:1">
         <h2>Memory</h2>
         <ul class="rules">
@@ -234,7 +226,7 @@ td.k { width: 1%; }
         <div class="note" style="margin-top:3px">One clipboard: the last copy or cut. It is sized to the block and kept until <code>edit</code> ends.</div>
       </section>
 
-      <section class="panel" style="flex:1">
+      <section class="panel">
         <h2>Find</h2>
         <table>
           <tr><td class="k"><span class="kbd">Ctrl+Q F</span></td><td><span class="msg">Find:</span> type up to 40 characters, <span class="kbd">Enter</span></td></tr>
@@ -248,6 +240,13 @@ td.k { width: 1%; }
         </ul>
       </section>
 
+      <section class="panel" style="flex:1">
+        <h2>Undo <small><span class="kbd">Ctrl+Z</span></small></h2>
+        <ul class="rules">
+          <li><span class="kbd">Ctrl+Z</span> undoes the last edit; <span class="kbd">Ctrl+Z</span> again redoes it.</li>
+          <li>One level: the last key's change (a character, a Tab, a line, a block, a paste). Moving keeps it.</li>
+        </ul>
+      </section>
     </div>
 
     <!-- Column 3 -->
@@ -319,6 +318,9 @@ Available Memory: <span class="gap">nnnnn</span> bytes
           <tr><td class="k msg">Out of memory</td><td>no heap for a save or a find</td></tr>
           <tr><td class="k msg">No block begin! Use ^K B first.</td><td><span class="kbd">Ctrl+K K</span> before <span class="kbd">Ctrl+K B</span></td></tr>
         </table>
+        <div class="sub2">Keys that do nothing</div>
+        <div><span class="kbd">Ctrl+B</span> <span class="kbd">Ctrl+D</span> <span class="kbd">Ctrl+E</span> <span class="kbd">Ctrl+G</span> <span class="kbd">Ctrl+P</span> <span class="kbd">Ctrl+R</span> <span class="kbd">Ctrl+U</span> <span class="kbd">Ctrl+W</span> <span class="kbd">Insert</span> <span class="kbd">F4</span>&hellip;<span class="kbd">F12</span></div>
+        <div class="note" style="margin-top:3px">A lone <span class="kbd">Esc</span> is told from a key's VT100 sequence by a 10 ms wait.</div>
       </section>
     </div>
 </main>
