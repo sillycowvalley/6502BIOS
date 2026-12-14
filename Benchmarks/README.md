@@ -38,6 +38,12 @@ each benchmark (the C ones compiled by CC, and by cca and asm, on the emulated b
 worked out in C# from the listings), and fail if a benchmark gets more than 10% slower than the
 cycles above. When an optimisation makes one faster, update the figure here and in the test.
 
+## Integer BASIC
+
+All five are also in Integer BASIC, for `int` ([Int.md](../Applets/Int/Docs/Int.md)):
+`Applets/Int/Samples/*.int`, which Install /usr puts in `/usr/src/int`. `int` runs them once its
+language is complete (stage 5 of its plan); their times will go here then.
+
 ## Blink and sieve in three languages
 
 Blink and the sieve are each written three times, doing the same work: in Hopper Assembly

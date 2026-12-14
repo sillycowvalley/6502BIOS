@@ -95,6 +95,22 @@ lines as if they were typed (a line without a number is `*** SYNTAX ERR`).
 | A keyword's blanks set per keyword | A blank before a keyword that starts with a letter, after one that ends with one | Ken's rule |
 | The syntax checked by a table-driven parser | Checked by a hand-written one | Written fresh: the table is Apple's |
 
+## Benchmarks
+
+The five regular benchmarks ([Benchmarks/README.md](../../../Benchmarks/README.md)) in Integer
+BASIC are in `Applets/Int/Samples`; Install /usr puts them in `/usr/src/int`
+(`int /usr/src/int/sieve.int`). They are Ken's listings from TTLSim (`/usr/src/int` there),
+except the sieve, which does this repository's 10 iterations (Ken's does one). They need the
+whole language, so they run from stage 5 on.
+
+| File | Benchmark |
+|---|---|
+| `sieve.int` | BYTE sieve: 8191 flags, 10 iterations, `1899 PRIMES` |
+| `fibo.int` | Fibonacci by recursion (GOSUB, with its own stack): `FIBO (16) = 987` |
+| `mandelbrot.int` | The integer Mandelbrot, 79 x 25 |
+| `nrl.int` | Noel's Retro Lab's loop test: ten dots and `500500` |
+| `crunch.int` | Interface Age's prime number cruncher |
+
 ## Tests
 
 `tests/Hopper6502.Bios.Tests/IntTests.cs` drives `int` on the emulated board through its

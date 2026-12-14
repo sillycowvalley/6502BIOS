@@ -156,4 +156,13 @@ public class BinTests
         Assert.Equal(new[] { "bin/df", "bin/ls", "bin/pwd" }, fs.Files.Select(f => f.Name).Order());
         Assert.All(programs, p => Assert.Equal(p.Result.Image, fs.Read("bin/" + p.Name)));
     }
+
+    [Fact]
+    public void UsrHasTheBenchmarksInIntegerBasic()
+    {
+        // Install /usr puts the five regular benchmarks in Integer BASIC in /usr/src/int
+        var paths = UsrFiles.Find().Select(f => f.Path).Where(p => p.StartsWith("/usr/src/int/", StringComparison.Ordinal));
+        Assert.Equal(new[] { "/usr/src/int/crunch.int", "/usr/src/int/fibo.int", "/usr/src/int/mandelbrot.int", "/usr/src/int/nrl.int", "/usr/src/int/sieve.int" }, paths);
+        Assert.Contains("/usr/src/int", UsrFiles.Folders);
+    }
 }

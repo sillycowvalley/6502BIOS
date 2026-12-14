@@ -243,6 +243,7 @@ the board, to compile, assemble or read there:
 | `/usr/src/c` | every `.c` file in `Applets\C\Samples` and `Applets\C\Tools` |
 | `/usr/src/vasm` | every `.vma` file in `Applets\VM\Samples` and `Applets\VM\Tools` |
 | `/usr/src/asm` | the benchmarks (`Benchmarks\*.asm`), for `asm` ([Asm.md](Asm.md)) |
+| `/usr/src/int` | the benchmarks in Integer BASIC (`Applets\Int\Samples\*.int`), for `int` ([Int.md](../Applets/Int/Docs/Int.md)) |
 | `/usr/include/system` | the System units (`Applets\System\*.asm`), which `asm` finds for `uses` |
 | `/usr/include/interface` | the Interface files (`Interface\*.asm`) |
 | `/usr/include/c` | the C runtime (`Applets\C\Runtime\*.asm`), for the programs `cca` writes ([CAsm.md](../Applets/C/Docs/CAsm.md)) |
@@ -310,7 +311,7 @@ and the port closes and the emulator's console comes back.
      the program `name`.
    - **Install /bin** builds the programs for `/bin` and installs each with `hex /bin/name`, one
      after another ([/bin](#bin)); the status line counts them.
-   - **Install /usr** (v2) puts the C, VM assembly and asm sources in `/usr/src` and the units `asm` uses in `/usr/include` ([/usr](#usr)).
+   - **Install /usr** (v2) puts the C, VM assembly, asm and Integer BASIC sources in `/usr/src` and the units `asm` uses in `/usr/include` ([/usr](#usr)).
    - **Flash SBC BIOS…** (v3) picks a BIOS `.hex` built for the v3 board, types `FLASH` and sends it;
      press the board's reset button when it says `FLASHED: PRESS RESET`. The v2 board's BIOS is in
      an EEPROM, burnt off the board.
