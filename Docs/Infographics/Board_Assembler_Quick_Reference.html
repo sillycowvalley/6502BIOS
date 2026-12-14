@@ -102,7 +102,7 @@ ul.rules li::marker { color: var(--accent); }
     <div class="chip"><b>asm</b> sieve.asm</div>
     <div class="chip"><b>asm -r</b> hello</div>
     <div class="chip"><b>mku</b> float.asm</div>
-    <div class="chip">units in <b>/usr/include</b></div>
+    <div class="chip">images in <b>/usr/lib</b></div>
   </div>
 </header>
 <main>
@@ -114,10 +114,11 @@ ul.rules li::marker { color: var(--accent); }
           <tr><th>Type</th><th>Does</th></tr>
           <tr><td class="k"><code>asm source</code></td><td>assembles <code>source</code> (<code>.asm</code> may be left off) &rarr; the program beside it, named without <code>.asm</code></td></tr>
           <tr><td class="k"><code>asm source program</code></td><td>the same, but writes it as <code>program</code></td></tr>
-          <tr><td class="k"><code>asm -r source [program]</code></td><td>then runs it, if it assembled (asm chains its name). After an error nothing runs</td></tr>
-          <tr><td class="k"><code>mku unit</code></td><td>builds the unit's pre-built image beside it: <code>float.asm</code> &rarr; <code>float.u</code></td></tr>
+          <tr><td class="k"><code>asm -r source [program]</code></td><td>then runs it, if it assembled: asm chains <code>@name</code>, a quiet line (no prompt, no echo). After an error nothing runs</td></tr>
+          <tr><td class="k"><code>mku unit</code></td><td>makes the pre-built image of a unit in <code>/usr/include</code>, in <code>/usr/lib</code>, and lists it in <code>/usr/lib/images</code></td></tr>
+          <tr><td class="k"><code>mku</code></td><td>the same for every unit that needs one: missing or stale</td></tr>
         </table>
-        <div class="note" style="margin-top:5px"><b>asm</b> is in <b>/bin</b> (Install /bin). <b>mku</b> is <b>not</b> among Install /bin's programs: its source is <code>Applets/Asm/mku.asm</code>. <code>cc</code> chains <code>asm -r name.asm</code> to finish a C build.</div>
+        <div class="note" style="margin-top:5px"><b>asm</b> and <b>mku</b> are in <b>/bin</b> (Install /bin); <code>man asm</code>, <code>man mku</code>. A failure leaves a failed exit status. <code>cc</code> chains <code>@cc2</code>, which chains <code>@asm name.asm</code> (<code>@asm -r</code> for <code>cc -r</code>).</div>
       </section>
 
       <section class="panel">
@@ -127,10 +128,10 @@ ul.rules li::marker { color: var(--accent); }
 /usr/src/asm/sieve: 457 bytes          <i>; path: size</i>
 <span class="in">/h $ asm -r hello</span>                      <i>; A PROGRAM, beside</i>
 /h/hello: 33 bytes
-<span class="in">/h $ /h/hello</span>                         <i>; chained by -r</i>
-Hello, world!
+Hello, world!                         <i>; @/h/hello: quiet</i>
 <span class="in">/ $ mku /usr/include/system/float.asm</span>
-/usr/include/system/float.u: 4456 bytes
+/usr/lib/system/float.u: 4528 bytes
+/usr/lib/images: 31 bytes
 <span class="in">/ $ asm /h/t/err.asm</span>                 <i>; STA #1 on line 6</i>
 <span class="er">/h/t/err.asm:7: no such addressing mode</span></pre>
       </section>
@@ -138,12 +139,12 @@ Hello, world!
       <section class="panel">
         <h2>Reads and writes</h2>
         <table class="grp">
-          <tr><td class="k"><b>asm reads</b></td><td>the source, then each unit at its <code>uses</code> line (once only); <code>/usr/include/images</code> at the start</td></tr>
-          <tr><td class="k"><b>asm writes</b></td><td>one executable file: loaded at <code>0x0B00</code>, run by typing its name</td></tr>
-          <tr><td class="k"><b>Code</b></td><td>the IDE's build <b>without its optimiser</b>, byte for byte (Sieve 457 bytes, not 405): used methods in order of first use from <code>Hopper()</code>, then strings and arrays</td></tr>
-          <tr><td class="k"><b>mku reads</b></td><td><code>/usr/include/system/definitions.asm</code> (or <code>czp.asm</code> beside a unit in a folder <code>c</code>), then the unit</td></tr>
-          <tr><td class="k"><b>mku writes</b></td><td><code>name.u</code> beside the unit, lower case; only once it is whole</td></tr>
-          <tr><td class="k"><b>The card</b></td><td>Install /usr fills, in lower case: <code>/usr/include/system</code> · <code>/interface</code> · <code>/c</code> (the C runtime) · <code>/usr/include/images</code> · <code>/usr/src/asm</code>: the benchmarks and <code>mandoled.asm</code></td></tr>
+          <tr><td class="k"><b>asm reads</b></td><td><code>/usr/lib/images</code> at the start; the source, then each unit at its <code>uses</code> line (once only), or its image</td></tr>
+          <tr><td class="k"><b>asm writes</b></td><td>one executable file: loaded at <code>0x0B00</code>, run by typing its name. An error line also goes to <code>/.turbo.err</code>, if there (for <code>turbo</code>)</td></tr>
+          <tr><td class="k"><b>Code</b></td><td>the IDE's build <b>without its optimiser</b>, byte for byte (Sieve 457 bytes, not 405)</td></tr>
+          <tr><td class="k"><b>mku reads</b></td><td><code>/usr/include/system/definitions.asm</code> (or <code>czp.asm</code> beside a unit in a folder <code>c</code>), then the unit, from source</td></tr>
+          <tr><td class="k"><b>mku writes</b></td><td><code>/usr/lib/…/name.u</code>, lower case, making the folders; only once it is whole. Then <code>/usr/lib/images</code></td></tr>
+          <tr><td class="k"><b>The card</b></td><td>Install /usr, lower case: <code>/usr/include/system</code> · <code>/interface</code> · <code>/c</code> · <code>/pas</code> · <code>/usr/lib</code> (images, list) · <code>/usr/src/asm</code> (benchmarks, <code>mandoled.asm</code>)</td></tr>
         </table>
       </section>
 
@@ -241,24 +242,28 @@ Hello, world!
       <section class="panel">
         <h2>Pre-built units <small><code>.u</code>: a unit the assembler has already compiled</small></h2>
         <table class="grp">
-          <tr><td class="k"><b>Made by</b></td><td>Install /usr (each unit of 10,000 bytes or more), or <code>mku</code> on the board: the same bytes</td></tr>
-          <tr><td class="k"><b>Units</b></td><td>Float, Long, screen, ZeroPage, CMath, COled: about 15% of their source</td></tr>
-          <tr><td class="k"><b>Found</b></td><td>only if <code>/usr/include/images</code> lists it; anywhere else asm reads the source</td></tr>
-          <tr><td class="k"><b>Used while</b></td><td>its version is 1 · the symbols its <code>#if</code>s look at are as when built · the source's size and checksum match</td></tr>
+          <tr><td class="k"><b>Made by</b></td><td>Install /usr (each unit of 10,000 bytes or more), or <code>mku</code> on the board: the same bytes, about 15% of the source</td></tr>
+          <tr><td class="k"><b>Where</b></td><td><code>/usr/include/system/float.asm</code> &rarr; <code>/usr/lib/system/float.u</code></td></tr>
+          <tr><td class="k"><b>Found</b></td><td>only if <code>/usr/lib/images</code> lists the unit; an unlisted unit costs no lookup</td></tr>
+          <tr><td class="k"><b>Used while</b></td><td>version 2 · the symbols its <code>#if</code>s test as when built · it and the units it depends on unchanged (size, checksum)</td></tr>
           <tr><td class="k"><b>Else</b></td><td>asm reads the source. The program is the same either way</td></tr>
         </table>
-        <table style="margin-top:6px">
+        <table class="tight" style="margin-top:6px">
           <tr><th>mku on</th><th style="text-align:right">Source</th><th style="text-align:right">Image</th><th style="text-align:right">Time, 14 MHz</th></tr>
-          <tr><td><code>float.asm</code></td><td style="text-align:right">25,313</td><td style="text-align:right">4,456</td><td style="text-align:right">1.22 s</td></tr>
-          <tr><td><code>screen.asm</code></td><td style="text-align:right">16,301</td><td style="text-align:right">5,183</td><td style="text-align:right">1.09 s</td></tr>
-          <tr><td><code>long.asm</code></td><td style="text-align:right">13,316</td><td style="text-align:right">2,254</td><td style="text-align:right">0.76 s</td></tr>
+          <tr><td><code>float.asm</code></td><td style="text-align:right">25,313</td><td style="text-align:right">4,528</td><td style="text-align:right">1.34 s</td></tr>
+          <tr><td><code>screen.asm</code></td><td style="text-align:right">16,301</td><td style="text-align:right">5,184</td><td style="text-align:right">1.13 s</td></tr>
+          <tr><td><code>coled.asm</code></td><td style="text-align:right">13,417</td><td style="text-align:right">2,600</td><td style="text-align:right">0.64 s</td></tr>
+          <tr><td><code>long.asm</code></td><td style="text-align:right">13,316</td><td style="text-align:right">2,326</td><td style="text-align:right">0.88 s</td></tr>
+          <tr><td><code>zeropage.asm</code></td><td style="text-align:right">12,303</td><td style="text-align:right">3,754</td><td style="text-align:right">0.71 s</td></tr>
+          <tr><td><code>cmath.asm</code></td><td style="text-align:right">10,995</td><td style="text-align:right">1,683</td><td style="text-align:right">0.46 s</td></tr>
+          <tr><td><code>mku</code> alone</td><td colspan="3" style="text-align:right">all six 4.98 s · all up to date 0.91 s</td></tr>
         </table>
         <div class="sub2">mku refuses <small style="text-transform:none;letter-spacing:0;font-weight:normal">(<code>/t/u.asm: no image: </code>reason)</small></div>
-        <ul class="rules">
-          <li>a program or <code>bank</code> unit · it <code>#define</code>s or <code>#undef</code>s · a symbol it tests, changed by a unit it uses</li>
+        <ul class="rules" style="font-size:13px">
+          <li>not a unit in <code>/usr/include</code> · a program or <code>bank</code> unit · it <code>#define</code>s or <code>#undef</code>s · a symbol it tests, changed by a unit it uses</li>
           <li>a name of another unit without its unit · a constant that depends on an address</li>
-          <li>an operand not an address plus a constant · <code>BIT ZP.EmulatorPCL</code></li>
-          <li>an inline method with a long branch or <code>return</code> · too many names, references or uses</li>
+          <li>an operand not an address plus a constant · a zero page operand that is an address · <code>BIT ZP.EmulatorPCL</code></li>
+          <li>an inline method with a long branch or <code>return</code> · too many names, references or uses · too big</li>
         </ul>
       </section>
 
@@ -277,14 +282,14 @@ Hello, world!
           <tr><td class="k"><b>Files</b></td><td>32 a build · a path up to 126 characters · a card name up to 15</td></tr>
           <tr><td class="k"><b>Per method</b></td><td>255 labels · 255 branches</td></tr>
           <tr><td class="k"><b>Per program</b></td><td>128 methods · 128 strings or arrays · at most 32,767 bytes</td></tr>
-          <tr><td class="k"><b>Memory</b></td><td>asm's code 0x0B00-0x3DFA; its arena to 0xCFFF, about 36K. Full: it starts again in two passes, keeping only what <code>Hopper()</code> reaches (about 65% more time)</td></tr>
-          <tr><td class="k"><b>Speed</b></td><td><code>sieve.asm</code> from <code>sieve.c</code> 0.34 s · <code>fmandel.asm</code> 1.72 s, 1.24 s with pre-built units</td></tr>
+          <tr><td class="k"><b>Memory</b></td><td>asm's code 0x0B00-0x4048; its arena 0x4100-0xCFFF, about 36K. Full: it starts again in two passes, keeping only what <code>Hopper()</code> reaches (about 65% more time)</td></tr>
+          <tr><td class="k"><b>Speed</b></td><td><code>sieve.asm</code> from <code>sieve.c</code> 0.34 s · <code>fmandel.asm</code> 1.72 s, 1.36 s with pre-built units</td></tr>
         </table>
       </section>
     </div>
 </main>
 <footer>
-  <span>The design: <span class="mono">Docs/Asm.md</span>, <span class="mono">Docs/AsmUnits.md</span>, <span class="mono">man asm</span> · the code: <span class="mono">Applets/Asm</span> (<span class="mono">asm.asm</span>, <span class="mono">mku.asm</span> and their units)</span>
+  <span>The design: <span class="mono">Docs/Asm.md</span>, <span class="mono">Docs/AsmUnits.md</span>, <span class="mono">man asm</span>, <span class="mono">man mku</span> · the code: <span class="mono">Applets/Asm</span> (<span class="mono">asm.asm</span>, <span class="mono">mku.asm</span> and their units)</span>
   <span>Messages as the code prints them</span>
 </footer>
 </body>
