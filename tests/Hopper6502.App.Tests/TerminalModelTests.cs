@@ -218,4 +218,70 @@ public class TerminalScrollbackTests
         view.ScrollOffset = 0;
         Assert.Equal(string.Join(Environment.NewLine, "three", "four", "five"), view.SelectedText);
     }
+
+    private static TerminalModel Lines(params string[] rows)
+    {
+        var t = new TerminalModel(10, 4);
+        t.Feed(string.Join("\r\n", rows));
+        return t;
+    }
+
+    [Fact]
+    public void InsertLinesPushesRowsDownAndHomesTheLine()
+    {
+        var t = Lines("A", "B", "C", "D");
+        t.Feed("\x1B[2;3H\x1B[41m\x1B[2L");
+        Assert.Equal("A\n\n\nB", t.ScreenText());
+        Assert.Equal((1, 0), (t.CursorRow, t.CursorCol));
+        Assert.Equal(TerminalModel.DefaultBackground, t[1, 0].Background);
+        t.Feed("\x1B[9L");                    // more than are left: everything from the cursor is blanked
+        Assert.Equal("A", t.ScreenText());
+    }
+
+    [Fact]
+    public void DeleteLinesPullsRowsUpAndBlanksTheBottom()
+    {
+        var t = Lines("A", "B", "C", "D");
+        t.Feed("\x1B[2;5H\x1B[M");
+        Assert.Equal("A\nC\nD", t.ScreenText());
+        Assert.Equal((1, 0), (t.CursorRow, t.CursorCol));
+        Assert.Equal(' ', t[3, 0].Char);
+        t.Feed("\x1B[1;1H\x1B[2M");
+        Assert.Equal("D", t.ScreenText());
+    }
+
+    [Fact]
+    public void InsertAndDeleteCharactersShiftTheRestOfTheRow()
+    {
+        var t = Lines("0123456789");
+        t.Feed("\x1B[1;3H\x1B[44m\x1B[2@");
+        Assert.Equal("01  234567", t.RowText(0));
+        Assert.Equal((0, 2), (t.CursorRow, t.CursorCol));
+        Assert.Equal(TerminalModel.DefaultBackground, t[0, 2].Background);
+        t.Feed("\x1B[3P");
+        Assert.Equal("0134567", t.RowText(0));
+        Assert.Equal((0, 2), (t.CursorRow, t.CursorCol));
+        Assert.Equal(TerminalModel.DefaultBackground, t[0, 9].Background);
+        t.Feed("\x1B[P");
+        Assert.Equal("014567", t.RowText(0));
+    }
+
+    [Fact]
+    public void ExtendedColoursAreConsumedWhole()
+    {
+        var t = new TerminalModel();
+        t.Feed("\x1B[48;5;7mA");               // 7 is the colour, not inverse
+        Assert.False(t[0, 0].Inverse);
+        Assert.Equal(7, t[0, 0].Background);
+        t.Feed("\x1B[0;38;5;12mB");
+        Assert.Equal(12, t[0, 1].Foreground);
+        t.Feed("\x1B[0;48;5;200;4mC");         // out of range: no effect, but the 4 still underlines
+        Assert.Equal(TerminalModel.DefaultBackground, t[0, 2].Background);
+        Assert.True(t[0, 2].Underline);
+        t.Feed("\x1B[0;38;2;1;7;4;1mD");       // true colour: r;g;b consumed, then bold
+        Assert.Equal(TerminalModel.DefaultForeground, t[0, 3].Foreground);
+        Assert.False(t[0, 3].Inverse);
+        Assert.False(t[0, 3].Underline);
+        Assert.True(t[0, 3].Bold);
+    }
 }

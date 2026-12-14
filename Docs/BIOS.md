@@ -281,7 +281,10 @@ repeatable) from a command's Enter to the next prompt, and fails if a figure gro
 
 | Work | Cycles | Time |
 |------|-------:|-----:|
-| `ls -l /bin` (6 files) | 197,638 | 14.1 ms |
+| `ls -l /bin` (6 files) | 227,092 | 16.2 ms |
+| `ls` of a folder of 20 entries (sorted, in columns) | 449,655 | 32.1 ms |
+| `ls` of a folder of 100 entries | 2,087,872 | 149.1 ms |
+| `ls -l` of a folder of 100 entries | 2,981,586 | 213.0 ms |
 | Load `/bin/cc` (7.4 KB) | 178,121 | 12.7 ms |
 | Save 32 x 256 bytes (`systest FILL`) | 900,914 | 64.4 ms |
 | `cc hello` (`cc` parses `hello.c`, `cc2` writes `hello.asm`, then `asm`) | 2,712,014 | 193.7 ms |
@@ -301,7 +304,7 @@ Lookups read the directory only up to its end (the highest entry ever used), not
 so a card with few files is quick to search. A filter in RAM (4096 bits at `0x0200`) answers most
 lookups of a name that is not there without reading the card at all
 ([FileSystem.md](FileSystem.md#directory-filter)): on a card with `/bin` and `/usr` installed, a
-command that is not there takes 41,238 cycles instead of 439,920, and a program typed in another
+command that is not there takes 41,219 cycles instead of 439,904 and a program typed in another
 folder than `/bin` (looked for there first) is found about 200,000 cycles sooner. Programs typed without a `/` are looked for in the
 current folder first, then in `/bin`; the shell looks a program up once, with FileLoad itself.
 Where the time goes, and what keeps it down:

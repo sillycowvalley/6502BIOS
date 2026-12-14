@@ -59,7 +59,7 @@ The commands Ken's shell has as programs are programs here too, in `Applets/Comm
 
 | Program | Action |
 |---------|--------|
-| `ls [-l] [path]` | List a folder: a folder's name has `/` after it. `-l`: also the length, and `x` for a program or `v` for a VM program. Not sorted, no dates (the board has no clock) |
+| `ls [-l] [path]` | List a folder, sorted by name byte by byte (capitals before small letters); a folder's name has `/` after it. The names run down columns, as many as fit 79 characters, each as wide as the longest name plus two spaces. `-l`: one a line, with the length, and `x` for a program or `v` for a VM program. No dates (the board has no clock). If the heap cannot hold the folder, one a line, unsorted |
 | `pwd` | Print the current folder's path |
 | `mkdir [-p] path...` | Make each folder (the folder it goes in must exist). `-p`: also the folders on the way, and one that exists is no error |
 | `rmdir path...` | Remove each folder: it must be empty and not the current folder |
@@ -86,9 +86,10 @@ dates (the board has no clock).
 
 The tools `cc` (C: [CC.md](../Applets/C/Docs/CC.md)), `vasm`, `vm`, `edit`, `asm` (Hopper Assembly on the board: [Asm.md](Asm.md)) and `int` (Integer BASIC:
 [Int.md](../Applets/Int/Docs/Int.md)) are in
-`/bin` too, and `receive path`, which saves what
-arrives on the serial port as hex digit pairs (ended by `.`) as the file `path`: the IDE sends files
-with it. The IDE's Install /usr puts the C samples in `/usr/src/c`, the VM assembly samples in
+`/bin` too, and `receive`: `receive path` saves what arrives on the serial port as hex digit
+pairs (ended by `.`) as the file `path`; `receive` alone takes the IDE's packed stream of files
+([IDE.md](IDE.md#the-transfer-format)). Either way a file is saved only once all of it has arrived
+and checks out; Ctrl+C stops it and saves nothing more. The IDE sends files with it. The IDE's Install /usr puts the C samples in `/usr/src/c`, the VM assembly samples in
 `/usr/src/vasm`, the benchmarks in `/usr/src/asm` and the units asm uses in `/usr/include`
 ([IDE.md](IDE.md#usr)).
 

@@ -175,18 +175,19 @@ public class MainWindowTests
         Assert.Equal(File.ReadAllBytes(source), files.ReadFile("hello.c"));
         files.Close();
 
-        // Tools -> Install /bin puts every program there again with hex, replacing the copies
+        // Tools -> Install /bin puts every program there again (receive with hex, the rest packed through it), replacing the copies
         Pump(window, () => window.Console.AtPrompt());
         Assert.True(window.InstallBin());
         Pump(window, () => window.Messages.Any(m => m.Text.StartsWith("Installed 23 programs in /bin", StringComparison.Ordinal)
             || m.Level == MessageLevel.Error), 120000);
         Assert.DoesNotContain(window.Messages, m => m.Level == MessageLevel.Error);
-        Assert.Contains("hex /bin/edit", window.Console.ScreenText());
+        Assert.Contains(window.Messages, m => m.Text.StartsWith("Installing 23 programs in /bin: receive with the BIOS hex command", StringComparison.Ordinal));
+        Assert.Contains("saved /bin/edit", window.Console.ScreenText());
         Pump(window, () => window.Console.AtPrompt());
         window.Session!.Send("ls /bin\r");
         Pump(window, () => window.Console.ScreenText().Contains("rmdir") && window.Console.AtPrompt());
 
-        // Tools -> Install /usr puts the samples in /usr/src/c and /usr/src/vasm with mkdir and receive
+        // Tools -> Install /usr puts the samples in /usr/src/c and /usr/src/vasm with mkdir and one packed stream through receive
         var samples = UsrFiles.Find();
         Assert.Contains(samples, f => f.Path == "/usr/src/c/hello.c");
         Assert.Contains(samples, f => f.Path == "/usr/src/vasm/blink.vma");
