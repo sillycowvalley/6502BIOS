@@ -94,13 +94,14 @@ more than 10%.
 
 | Source | Cycles | Time |
 |---|---:|---:|
-| `sieve.asm` (5.0 KB, from `sieve.c`) | 4,776,369 | 0.34 s |
-| `snake.asm` (38.3 KB, from `snake.c`) | 28,803,771 | 2.06 s |
+| `sieve.asm` (5.0 KB, from `sieve.c`) | 4,616,929 | 0.33 s |
+| `snake.asm` (38.3 KB, from `snake.c`) | 27,696,068 | 1.98 s |
 
-`Benchmarks/Sieve.asm` (with the System units it uses) takes 0.95 s.
+`Benchmarks/Sieve.asm` (with the System units it uses) takes 0.87 s.
 
 Where the time goes, for `snake.asm`: reading the files (the BIOS's `FileNextStream`, 256 bytes
 a call) is about 12%, turning lines into tokens about 25%, and sizing and writing the methods
-about 40%. asm reads each chunk straight into its line buffer, looks keywords up by a flag on
+about 40%. asm reads each chunk straight into its line buffer, leaving out the spaces and tabs a
+line starts with and the lines that are `//` comments (each skipped by a loop of its own), looks keywords up by a flag on
 their name entries, parses expressions by precedence climbing, and stops scanning an
 instruction's modes at the first one past the one it wants (the table keeps them in order).
