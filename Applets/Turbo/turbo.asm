@@ -42,6 +42,7 @@ program Turbo
     const byte lang     = 0xDA;             // the source's language: 0 C (cc), 1 Pascal (pas)
     const byte extLen   = 0xDB;             // splitName: the extension's length
     const byte extAt    = 0xDC;             // and where it would start
+    const byte exitStatus = 0xDD;             // afterCompile: the compile's exit status
 
     // ---- the state, kept in /.turbo between the phases ----
     const byte oWork  = 0;                  // the work file (63 characters and a 0)
@@ -122,6 +123,8 @@ program Turbo
     const string sNotCmd   = "Not a command.";
     const string sNoDir    = "No such directory.";
     const string sFailed   = "Compilation failed.";
+    const string sStatus   = " Exit status 0x";
+    const string hexDigits = "0123456789ABCDEF";
     const string sTooLong  = "Name too long.";
 
     const string cEdit     = "@edit ";      // '@': quiet lines (Docs/Shell.md)
@@ -1303,6 +1306,8 @@ program Turbo
     // the report (or, for R, runs it). If not: the error under the menu, and edit on its line when it names one.
     afterCompile()
     {
+        LDA Address.ExitStatus          // the compile's last line (cc, cc2, pas or asm)
+        STA exitStatus
         source();
         if (NC) { drawMenu(); return; }
 
@@ -1332,7 +1337,11 @@ program Turbo
         File.Delete();
         STZ ZP.LastError
 
-        LDA Address.ExitStatus          // the last line of the compile (cc, cc2 or asm)
+        // Built: no error line and the program is there (turbo deleted it before the compile,
+        // and asm saves it only when it assembles). The exit status is not needed for that,
+        // so a status a step left behind cannot hide a good build; a failure without an error
+        // line shows it.
+        LDA errBuf
         if (Z)
         {
             LDA #(nameBuf % 256)
@@ -1352,9 +1361,38 @@ program Turbo
         LDA errBuf
         if (Z)
         {
-            LDA #(sFailed % 256)
+            LDA #(sFailed % 256)        // "Compilation failed." and the status if there is one
+            LDY #(sFailed / 256)
+            startLine();
+            LDA exitStatus
+            if (NZ)
+            {
+                LDY #0
+                loop
+                {
+                    LDA sStatus, Y
+                    if (Z) { break; }
+                    PHY
+                    appendChar();
+                    PLY
+                    INY
+                }
+                LDA exitStatus
+                LSR LSR LSR LSR
+                TAY
+                LDA hexDigits, Y
+                appendChar();
+                LDA exitStatus
+                AND #0x0F
+                TAY
+                LDA hexDigits, Y
+                appendChar();
+            }
+            LDX count
+            STZ lineBuf, X
+            LDA #(lineBuf % 256)
             STA ZP.STRL
-            LDA #(sFailed / 256)
+            LDA #(lineBuf / 256)
             STA ZP.STRH
             setMessage();
             drawMenu();

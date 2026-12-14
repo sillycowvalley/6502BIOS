@@ -190,7 +190,11 @@ gives it, and no file is opened.
 A failed compile whose error
 .B turbo
 cannot read gives
-.BR "Compilation failed." .
+.BR "Compilation failed." ,
+with
+.BI "Exit status 0x" nn
+after it when the compile's last line left one (see
+.BR sh (1)).
 .SS "How it comes back"
 The BIOS runs one program at a time, so
 .B turbo
@@ -215,13 +219,11 @@ asked for (it runs the program if it was built) and
 .B r
 after the program.
 What it knows meanwhile is in /.turbo.
-A compile succeeded when the exit status of its last line
-.RB ( cc ,
-.BR cc2 ,
-.B pas
-or
-.BR asm )
-is 0.
+A compile succeeded when no error line was written and the program is there:
+.B turbo
+deletes it before the compile, and
+.B asm
+saves it only when it assembles.
 .PP
 Before a compile
 .B turbo

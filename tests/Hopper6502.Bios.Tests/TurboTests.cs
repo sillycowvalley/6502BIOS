@@ -202,6 +202,20 @@ public class TurboTests
         Assert.False(Exists(m, "/.turbo.err"), "turbo removes the error file");
     }
 
+    /// <summary>A compile that fails without an error line says so, with the exit status the shell left.</summary>
+    [Fact]
+    public void AFailureWithoutAnErrorLineShowsTheExitStatus()
+    {
+        var m = PascalMachine();                         // no cc in /bin: the shell cannot run it
+        Keys(m, "turbo bad.c\r", "Console 80x25");
+        Keys(m, " ", "Free: ");
+        Keys(m, "C", "Compilation failed.");
+        var t = Screen(m);
+        Show(m);
+        Assert.Matches(@"^Compilation failed\. Exit status 0x[0-9A-F]{2}$", t.RowText(14));
+        Assert.DoesNotContain("Exit status 0x00", t.RowText(14));
+    }
+
     [Fact]
     public void RunCompilesFirstThenRuns()
     {
@@ -247,14 +261,14 @@ public class TurboTests
 
     private const string BadPascal = "program Bad;\nbegin\n  WriteLn(1);\n  Foo := 2\nend.\n";
 
-    /// <summary>pas, asm, edit and turbo in /bin, the Pascal samples and bad.pas (an error on line 4) in /usr/src/pas, the current folder.</summary>
+    /// <summary>pas, asm, edit and turbo in /bin (no cc), the Pascal samples, bad.pas (an error on line 4) and bad.c in /usr/src/pas, the current folder.</summary>
     private static BiosMachine PascalMachine()
     {
         var m = PasTests.Board(disk =>
         {
             disk.Write("bin/edit", Builds.Applet("Editor/edit.asm").Image, true);
             disk.Write("bin/turbo", Builds.Applet("Turbo/turbo.asm").Image, true);
-        }, ("usr/src/pas/bad.pas", BadPascal));
+        }, ("usr/src/pas/bad.pas", BadPascal), ("usr/src/pas/bad.c", Bad));
         m.Command("cd /usr/src/pas");
         return m;
     }
