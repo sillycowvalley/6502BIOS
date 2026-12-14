@@ -71,7 +71,8 @@ The commands Ken's shell has as programs are programs here too, in `Applets/Comm
 | `diskerr` | Why the last `disk error` happened (see below) |
 | `hd path` | Print the file in hex, 16 bytes to a line after the offset (`0180: 4C 23 0B ...`) |
 
-The tools `cc`, `cca` (C to Hopper Assembly: [CAsm.md](../Applets/C/Docs/CAsm.md)), `vasm`, `vm`, `edit` and `asm` (Hopper Assembly on the board: [Asm.md](Asm.md)) are in
+The tools `cc`, `cca` (C to Hopper Assembly: [CAsm.md](../Applets/C/Docs/CAsm.md)), `vasm`, `vm`, `edit`, `asm` (Hopper Assembly on the board: [Asm.md](Asm.md)) and `int` (Integer BASIC:
+[Int.md](../Applets/Int/Docs/Int.md)) are in
 `/bin` too, and `receive path`, which saves what
 arrives on the serial port as hex digit pairs (ended by `.`) as the file `path`: the IDE sends files
 with it. The IDE's Install /usr puts the C samples in `/usr/src/c`, the VM assembly samples in
