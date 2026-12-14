@@ -142,7 +142,7 @@ public sealed class BoardView : UserControl
         (clockChip, flatChip) = (Chip("14 MHz", () => SetFlatOut(false)), Chip("Flat out", () => SetFlatOut(true)));
         confirm = ConfirmPanel();
 
-        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("230,*,Auto") };
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("250,*,Auto") };
         var contents = ContentsPane();
         var sheets = SheetPane();
         var machine = MachinePane();
@@ -303,8 +303,8 @@ public sealed class BoardView : UserControl
         }
         var under = new Border
         {
-            Child = children, BorderBrush = PanelBorder, BorderThickness = new Thickness(1, 0, 0, 0),
-            Margin = new Thickness(13, 0, 0, 4), Padding = new Thickness(14, 0, 0, 0),
+            Child = children, BorderBrush = Brush("#5E6773"), BorderThickness = new Thickness(1, 0, 0, 0),
+            Margin = new Thickness(30, 0, 0, 4), Padding = new Thickness(22, 0, 0, 0),
         };
         OnClick(fold, () =>
         {
