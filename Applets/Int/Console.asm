@@ -20,13 +20,14 @@ unit Console
     Stop() noopt
     {
         LDA Basic.flags
-        AND #(~(Basic.Flags.Running | Basic.Flags.ToFile) & 0xFF)
+        AND #(~(Basic.Flags.Running | Basic.Flags.ToFile | Basic.Flags.Loading) & 0xFF)
         STA Basic.flags
         LDX Basic.savedSP
         TXS
     }
 
-    // Reports "*** <message> ERR" and a bell, then Console.Stop.
+    // Reports "*** <message> ERR" and a bell, then Console.Stop. Where the line is: after
+    // TRACE's "#210 " it reads "#210 *** >32767 ERR".
     // Input:  A = message low, Y = message high
     Error()
     {
@@ -36,8 +37,21 @@ unit Console
         AND #(~Basic.Flags.ToFile & 0xFF)       // an error during SAVE goes to the console
         STA Basic.flags
         STZ ZP.LastError
-        LDA Basic.column
-        if (NZ) { NewLine(); }
+        LDA Basic.flags
+        AND # Basic.Flags.Loading
+        if (NZ)                             // LOAD: the line it could not take, as in the file
+        {
+            LDY #0
+            loop
+            {
+                CPY Basic.inLen
+                if (Z) { break; }
+                LDA [Basic.inBuf], Y
+                Char();
+                INY
+            }
+            NewLine();
+        }
         LDA #(Basic.msgStars % 256)
         LDY #(Basic.msgStars / 256)
         String();

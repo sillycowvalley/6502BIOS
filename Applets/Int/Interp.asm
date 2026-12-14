@@ -6,6 +6,7 @@ unit Interp
     // Runs the typed line (Basic.tokBuf).
     Immediate()
     {
+        Flow.ForgetTypedLine();
         LDA Basic.tokBufL
         STA Basic.lpL
         LDA Basic.tokBufH
@@ -21,7 +22,15 @@ unit Interp
     // RUN: forgets the variables and runs the program from its first line.
     Run()
     {
+        runFromStart();
+        Execute();
+    }
+
+    // RUN's start: no variables, no loops, nothing for CON, the first line.
+    runFromStart()
+    {
         Vars.Clear();
+        STZ Basic.contValid
         LDA Basic.ppL
         STA Basic.lpL
         LDA Basic.ppH
@@ -29,8 +38,7 @@ unit Interp
         LDA Basic.flags
         ORA # Basic.Flags.Running
         STA Basic.flags
-        startLine();
-        Execute();
+        StartLine();
     }
 
     // Runs statements from Basic.lp, Basic.tp until the typed line ends, END, an error or
@@ -57,7 +65,7 @@ unit Interp
                     AND # Basic.Flags.Running
                     if (Z) { return; }      // the typed line is done
                     Store.Next();
-                    startLine();
+                    StartLine();
                 }
                 case Basic.Token.Colon:
                 {
@@ -84,16 +92,26 @@ unit Interp
                 }
                 case Basic.Token.Run:
                 {
-                    Vars.Clear();
-                    LDA Basic.ppL
-                    STA Basic.lpL
-                    LDA Basic.ppH
-                    STA Basic.lpH
-                    LDA Basic.flags
-                    ORA # Basic.Flags.Running
-                    STA Basic.flags
-                    startLine();
+                    LDY Basic.tp
+                    LDA [Basic.lp], Y
+                    CMP # Basic.Token.EOL
+                    if (Z) { runFromStart(); continue; }
+                    CMP # Basic.Token.Colon
+                    if (Z) { runFromStart(); continue; }
+                    Vars.Clear();           // RUN line
+                    STZ Basic.contValid
+                    Flow.Goto();
                 }
+                case Basic.Token.Goto:    { Flow.Goto(); }
+                case Basic.Token.Gosub:   { Flow.Gosub(); }
+                case Basic.Token.Return:  { Flow.Return(); }
+                case Basic.Token.Pop:     { Flow.Pop(); }
+                case Basic.Token.If:      { Flow.If(); }
+                case Basic.Token.For:     { Flow.For(); }
+                case Basic.Token.Next:    { Flow.Next(); }
+                case Basic.Token.Con:     { Flow.Con(); }
+                case Basic.Token.Trace:   { LDA #1 STA Basic.traceOn }
+                case Basic.Token.NoTrace: { STZ Basic.traceOn }
                 case Basic.Token.New:
                 {
                     Store.New();
@@ -231,8 +249,23 @@ unit Interp
         Store.List();
     }
 
+    // TRACE: "#<line> " for the line the run has come to.
+    Trace()
+    {
+        LDA Basic.traceOn
+        if (Z) { return; }
+        LDA #'#'
+        Console.Char();
+        LDA Basic.curLineL
+        STA Basic.numL
+        LDA Basic.curLineH
+        STA Basic.numH
+        Console.Number();
+        Console.Space();
+    }
+
     // Starts the record at Basic.lp: *** NO END ERR at HIMEM.
-    startLine()
+    StartLine()
     {
         Store.AtEnd();
         if (Z)
@@ -249,12 +282,14 @@ unit Interp
         STA Basic.curLineH
         LDA #3
         STA Basic.tp
+        Trace();
     }
 
     // Ctrl+C: "STOPPED AT <line>" (or "STOPPED" for the typed line), then back to the prompt.
     stopped()
     {
         Serial.IsBreak();                   // clears it
+        Flow.Stopped();
         Console.NewLine();
         LDA #(Basic.msgStopped % 256)
         LDY #(Basic.msgStopped / 256)

@@ -133,8 +133,8 @@ unit Tokens
             return;
         }
         LDA kwToken
-        CMP # Basic.Token.Or
-        if (C) { Console.SyntaxError(); }   // an operator or a function: not a statement
+        CMP # Basic.Token.Rem
+        if (NC) { Console.SyntaxError(); }  // an operator or a function: not a statement
         emit();
         LDA Basic.kwEnd
         STA Basic.scan
@@ -159,6 +159,30 @@ unit Tokens
             {
                 printList();
             }
+            case Basic.Token.Goto:
+            case Basic.Token.Gosub:
+            {
+                Expression();
+            }
+            case Basic.Token.Run:
+            {
+                skipSpaces();
+                atEnd();
+                if (NC) { Expression(); }   // RUN line
+            }
+            case Basic.Token.If:
+            {
+                ifThen();
+            }
+            case Basic.Token.For:
+            {
+                forTo();
+            }
+            case Basic.Token.Next:
+            {
+                skipSpaces();
+                name();
+            }
             case Basic.Token.List:
             {
                 skipSpaces();
@@ -178,6 +202,71 @@ unit Tokens
                 }
             }
         }
+    }
+
+    // IF expression THEN line, or IF expression THEN statement
+    ifThen()
+    {
+        Expression();
+        skipSpaces();
+        expectKeyword();
+        CMP # Basic.Token.Then
+        if (NZ) { Console.SyntaxError(); }
+        LDA Basic.kwEnd
+        STA Basic.scan
+        skipSpaces();
+        isDigit();
+        if (C)
+        {
+            LDA # Basic.Token.ThenLine
+            emit();
+            Expression();
+            return;
+        }
+        LDA # Basic.Token.Then
+        emit();
+        skipSpaces();
+        statement();
+    }
+
+    // FOR name = expression TO expression [STEP expression]
+    forTo()
+    {
+        skipSpaces();
+        name();
+        skipSpaces();
+        CMP #'='
+        if (NZ) { Console.SyntaxError(); }
+        INC Basic.scan
+        LDA # Basic.Token.LetEq
+        emit();
+        Expression();
+        skipSpaces();
+        expectKeyword();
+        CMP # Basic.Token.To
+        if (NZ) { Console.SyntaxError(); }
+        keywordToken();
+        Expression();
+        skipSpaces();
+        IsLetter();
+        if (NC) { return; }
+        matchKeyword();
+        if (NC) { return; }
+        LDA kwToken
+        CMP # Basic.Token.Step
+        if (NZ) { return; }
+        keywordToken();
+        Expression();
+    }
+
+    // The keyword at Basic.scan: A = its token, or a syntax error if there is none.
+    expectKeyword()
+    {
+        IsLetter();
+        if (NC) { Console.SyntaxError(); }
+        matchKeyword();
+        if (NC) { Console.SyntaxError(); }
+        LDA kwToken
     }
 
     // A REM's text: the blank after REM goes, the rest of the line stays, colons too.
@@ -273,22 +362,47 @@ unit Tokens
         emit();
     }
 
-    // A file name or path, as typed: up to a blank, a colon or the end. One is required.
+    // A file name or path: up to a blank, a colon or the end, or in quotes. One is required.
+    // It is kept in lower case, the board's names: what is typed shows in upper case, as on the
+    // Apple II, so its case could not be seen. LOAD SIEVE reads sieve.int.
     fileName()
     {
         skipSpaces();
-        STZ Basic.temp
+        STZ Basic.temp                      // characters taken
+        STZ Basic.kwEnd                     // 1: in quotes
+        CMP #'"'
+        if (Z)
+        {
+            INC Basic.scan
+            INC Basic.kwEnd
+        }
         loop
         {
             LDY Basic.scan
             CPY Basic.inLen
             if (C) { break; }
             LDA [Basic.inBuf], Y
-            CMP #' '
-            if (Z) { break; }
-            CMP #':'
-            if (Z) { break; }
             INC Basic.scan
+            CMP #'"'
+            if (Z)
+            {
+                LDX Basic.kwEnd
+                if (NZ) { break; }          // the closing quote
+            }
+            LDX Basic.kwEnd
+            if (Z)
+            {
+                CMP #' '
+                if (Z) { DEC Basic.scan break; }
+                CMP #':'
+                if (Z) { DEC Basic.scan break; }
+            }
+            CMP #'A'
+            if (C)
+            {
+                CMP #('Z' + 1)
+                if (NC) { ORA #0x20 }       // lower case
+            }
             ORA #0x80
             emit();
             INC Basic.temp
