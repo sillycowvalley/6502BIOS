@@ -77,6 +77,34 @@ public class AppletWorkflowTests
             return output.ToString()[start..];
         }
 
+        /// <summary>
+        /// Types a command that chains to another (cc chains to asm) and returns what both printed,
+        /// up to the prompt after the second.
+        /// </summary>
+        public string RunChained(string command, long maxCycles = 1_600_000_000)
+        {
+            int start = output.Length;
+            Session.Send(command + "\r");
+            Pump(() =>
+            {
+                string text = output.ToString()[start..];
+                return text.EndsWith("$ ", StringComparison.Ordinal)
+                    && (text.Split("$ ").Length > 2 || !text.Contains("Wrote ", StringComparison.Ordinal));
+            }, maxCycles);
+            return output.ToString()[start..];
+        }
+
+        /// <summary>cc and asm in /bin and the C runtime in /usr/include/c, as Install /bin and Install /usr leave them.</summary>
+        public void InstallC()
+        {
+            Install("C/CC.asm", "cc");
+            Install("Asm/asm.asm", "asm");
+            Install(Path.Combine("Commands", "mkdir.asm"), "mkdir");
+            foreach (string folder in new[] { "/usr", "/usr/include", "/usr/include/c" }) Run("mkdir " + folder);
+            foreach (string unit in new[] { "CRuntime.asm", "CZP.asm", "COled.asm", "CMath.asm", "CPrint.asm", "CIo.asm", "CFile.asm" })
+                Copy(Path.Combine("C", "Runtime", unit), "/usr/include/c/" + unit.ToLowerInvariant());
+        }
+
         /// <summary>Types a command, waits for a prompt from it, types more, and returns everything up to the BIOS prompt.</summary>
         public string Interact(string command, string waitFor, string input, long maxCycles = 800_000_000)
         {
@@ -110,7 +138,7 @@ public class AppletWorkflowTests
     public void CCompilesAndRunsTheSamples()
     {
         using var shell = new Shell();
-        shell.Install("C/CC.asm", "cc");
+        shell.InstallC();
         var samples = new (string File, string Run, string Expected)[]
         {
             ("hello.c", "hello", "Hello World!"),
@@ -127,8 +155,8 @@ public class AppletWorkflowTests
         {
             string board = AppletUploader.BoardFileName(file).ToLowerInvariant();
             shell.Copy(Path.Combine("C", "Samples", file), board);
-            string compiled = shell.Run("cc " + board.Split('.')[0], 1_600_000_000);
-            if (!compiled.Contains("Saved", StringComparison.Ordinal)) { failures.Add($"cc {file}: {compiled.Trim()}"); continue; }
+            string compiled = shell.RunChained("cc " + board.Split('.')[0]);
+            if (!compiled.Contains(" bytes", StringComparison.Ordinal)) { failures.Add($"cc {file}: {compiled.Trim()}"); continue; }
             string ran = shell.Run(run);
             if (!ran.Contains(expected, StringComparison.Ordinal)) failures.Add($"{run}: expected '{expected}', got: {ran.Trim()}");
         }
@@ -171,18 +199,18 @@ public class AppletWorkflowTests
     public void TheCToolsCompileAndRun()
     {
         using var shell = new Shell();
-        shell.Install("C/CC.asm", "cc");
+        shell.InstallC();
         foreach (string tool in new[] { "Type.c", "HexDump.c", "Capture.c", "ZP.c" })
         {
             string board = AppletUploader.BoardFileName(tool).ToLowerInvariant();
             shell.Copy(Path.Combine("C", "Tools", tool), board);
-            string compiled = shell.Run("cc " + board.Split('.')[0], 1_600_000_000);
-            Assert.True(compiled.Contains("Saved", StringComparison.Ordinal), $"cc {tool}: {compiled.Trim()}");
+            string compiled = shell.RunChained("cc " + board.Split('.')[0]);
+            Assert.True(compiled.Contains(" bytes", StringComparison.Ordinal), $"cc {tool}: {compiled.Trim()}");
         }
         shell.Copy(Path.Combine("C", "Samples", "hello.c"), "hello.c");
         var failures = new List<string>();
         Check(failures, "type hello.c", shell.Run("type hello.c"), "printf(\"Hello World!\\n\");");
-        Check(failures, "hexdump hello.c", shell.Run("hexdump hello.c"), "0000: 76 6F 69 64");  // "void" (CC's %x is upper case)
+        Check(failures, "hexdump hello.c", shell.Run("hexdump hello.c"), "0000: 76 6F 69 64");  // "void" (cc's %x is upper case)
         Check(failures, "capture note.txt", shell.Interact("capture note.txt", "Capturing:", "ABC\rDEF\x1A"), "Saved 7 bytes to note.txt");
         Check(failures, "type note.txt", shell.Run("type note.txt"), "ABC\nDEF");
         Check(failures, "zp", shell.Run("zp"), "00F0: ");

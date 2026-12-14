@@ -1,29 +1,26 @@
-program Oled
+unit COled
 {
-    // The OLED driver for C programs: a 128 x 64 SSD1306 at I2C address 0x3C on the I2C header
-    // (PB0 = SCL, PB1 = SDA). CC keeps it (CC.asm: embed "Oled" at 0x0B06) and copies it into a
-    // program that calls an oled function, just after the program's 6-byte header, so it runs at
-    // 0x0B06. The C built-ins (Library.asm) call it through the jump table at its start.
+    // The OLED for a C program that cc wrote (Applets/C/Docs/CC.md): a 128 x 64 SSD1306 at
+    // I2C address 0x3C on the I2C header (PB0 = SCL, PB1 = SDA). The same driver as Oled.asm
+    // (cc's), as a unit asm builds into the program.
     //
     // The picture is drawn in a 1024-byte frame buffer from the heap (Begin allocates it), one
     // byte for 8 pixels down, 128 bytes a row of 8 pixels, as the SSD1306 keeps it; Show sends it.
     //
-    // Inputs (CC sets them before the call):
+    // Inputs (set before the call):
     //     x = M0-M1, y = M2-M3 (signed 16 bit: a pixel off the screen is not drawn),
     //     w = M4-M5, h = M6-M7, on = M8 (0 clears, otherwise sets), A = a character, STR = text.
     // Characters are 5 x 7 from the font below (space to Z; a to z show as A to Z), 6 pixels apart.
     //
-    // I2C is bit-banged as BENCH does it: a line is released (pulled high) by making its pin an
-    // input and driven low by making it an output; port B's output bits stay 0. A bit is about
-    // 37 cycles (I2C fast mode: about 380 kHz at 14 MHz), so Show takes about 25 ms.
+    // I2C is bit-banged: a line is released (pulled high) by making its pin an input and driven
+    // low by making it an output; port B's output bits stay 0. A bit is about 37 cycles (about
+    // 380 kHz at 14 MHz), so Show takes about 25 ms.
 
-    #define CPU_65C02S
-    #define HOPPER_BIOS_APPLET
+    // Self-contained as the C runtime is: no System or Interface units.
+    uses "CZP"
+    uses "CRuntime"
 
-    uses "../System/Definitions"
-    uses "../System/Memory"
-
-    // zero page: CC's programs keep 0x60-0x64 and globals from 0x70 (Docs/CCZeroPage.md)
+    // zero page: a C program's runtime keeps 0x5A-0x65, its variables 0x70-0xDF
     const byte fb       = 0x68;   // 0x68-0x69: the frame buffer (from Begin)
     const byte fbH      = 0x69;
     const byte ptr      = 0x6A;   // 0x6A-0x6B: a byte in the frame buffer
@@ -34,25 +31,27 @@ program Oled
     const byte glyphH   = 0x6F;
 
     // the inputs
-    const byte xL = 0x30;   // ZP.M0
-    const byte xH = 0x31;
-    const byte yL = 0x32;
-    const byte yH = 0x33;
-    const byte wL = 0x34;
-    const byte wH = 0x35;
-    const byte hL = 0x36;
-    const byte hH = 0x37;
-    const byte on = 0x38;   // ZP.M8
+    const byte xL = ZP.M0;
+    const byte xH = ZP.M1;
+    const byte yL = ZP.M2;
+    const byte yH = ZP.M3;
+    const byte wL = ZP.M4;
+    const byte wH = ZP.M5;
+    const byte hL = ZP.M6;
+    const byte hH = ZP.M7;
+    const byte on = ZP.M8;
     // the drawing's own
-    const byte count  = 0x39;   // pixels left in a row of a rectangle, columns of a character
-    const byte rows   = 0x3A;   // rows left
-    const byte startL = 0x3B;   // x where a row starts
-    const byte startH = 0x3C;
-    const byte column = 0x3D;   // the character's column being drawn
-    const byte bits   = 0x3E;   // its bits, bit 0 at the top
-    const byte topL   = 0x3F;   // y of the character's top
-    const byte topH   = 0x40;
+    const byte count  = ZP.M9;    // pixels left in a row of a rectangle, columns of a character
+    const byte rows   = ZP.M10;   // rows left
+    const byte startL = ZP.M11;   // x where a row starts
+    const byte startH = ZP.M12;
+    const byte column = ZP.M13;   // the character's column being drawn
+    const byte bits   = ZP.M14;   // its bits, bit 0 at the top
+    const byte topL   = ZP.M15;   // y of the character's top
+    const byte topH   = ZP.M16;
 
+    const byte portB = 0xF0;      // the VIA's port B and its data direction (ZP.PORTB, ZP.DDRB)
+    const byte ddrB  = 0xF2;
     const byte oledAddress = 0x3C;
 
     // Display off; clock; multiplex 64; offset 0; start line 0; charge pump on; horizontal
@@ -91,42 +90,29 @@ program Oled
         0x1F, 0x20, 0x40, 0x20, 0x1F,   0x7F, 0x20, 0x18, 0x20, 0x7F,   0x63, 0x14, 0x08, 0x14, 0x63,
         0x03, 0x04, 0x78, 0x04, 0x03,   0x61, 0x51, 0x49, 0x45, 0x43 };
 
-    // The jump table: 0x0B06 Begin, 0x0B09 Clear, 0x0B0C Show, 0x0B0F Pixel, 0x0B12 Rect,
-    // 0x0B15 Char, 0x0B18 Text (Library.asm calls these addresses).
-    Hopper() noopt
+    // Allocates the frame buffer (cleared) and sets the OLED up.
+    // Out: TOP0 (and A) = 1 if the OLED answered, 0 if not (or no memory for the frame buffer); TOP1 = 0.
+    Begin()
     {
-        JMP Begin
-        JMP Clear
-        JMP Show
-        JMP Pixel
-        JMP Rect
-        JMP Char
-        JMP Text
-    }
-
-    // Allocates and clears the frame buffer and sets the OLED up.
-    // Out: A = 1 if the OLED answered, 0 if not (or no memory for the frame buffer).
-    Begin() noopt
-    {
-        LDA #0
-        STA ZP.ACCL
-        LDA #4                          // 1024 bytes
+        STZ ZP.TOP0
+        STZ ZP.TOP1
+        STZ ZP.ACCL
+        LDA #4                          // 1024 bytes, cleared
         STA ZP.ACCH
-        Memory.AllocateRaw();
+        CRuntime.Allocate();
         if (NC) { LDA #0 return; }
         LDA ZP.IDXL
         STA fb
         LDA ZP.IDXH
         STA fbH
-        Clear();
 
         // the commands: control byte 0x00, then the setup
         LDA #0x00
-        begin();
+        i2cBegin();
         LDA acked
         if (NZ)
         {
-            stop();
+            i2cStop();
             LDA #0
             return;
         }
@@ -135,18 +121,19 @@ program Oled
         {
             LDA setup, X
             PHX
-            send();
+            i2cSend();
             PLX
             INX
             CPX # setupLength
             if (Z) { break; }
         }
-        stop();
+        i2cStop();
         LDA #1
+        STA ZP.TOP0
     }
 
     // Clears the frame buffer (Show puts it on the OLED).
-    Clear() noopt
+    Clear()
     {
         LDA fb
         STA ptr
@@ -170,25 +157,25 @@ program Oled
     }
 
     // Sends the frame buffer to the OLED.
-    Show() noopt
+    Show()
     {
         LDA #0x00                       // commands: the whole display
-        begin();
+        i2cBegin();
         LDX #0
         loop
         {
             LDA window, X
             PHX
-            send();
+            i2cSend();
             PLX
             INX
             CPX #6
             if (Z) { break; }
         }
-        stop();
+        i2cStop();
 
         LDA #0x40                       // the pixels
-        begin();
+        i2cBegin();
         LDA fb
         STA ptr
         LDA fbH
@@ -200,7 +187,7 @@ program Oled
             loop
             {
                 LDA [ptr], Y
-                send();
+                i2cSend();
                 INY
                 if (Z) { break; }
             }
@@ -208,12 +195,12 @@ program Oled
             DEX
             if (Z) { break; }
         }
-        stop();
+        i2cStop();
     }
 
     // Sets (on not 0) or clears (on = 0) the pixel at x, y; nothing off the screen.
     // Munts: A, X, ptr
-    Pixel() noopt
+    Pixel()
     {
         LDA xH
         if (NZ) { return; }             // x < 0 or x > 255
@@ -267,7 +254,7 @@ program Oled
 
     // Fills the rectangle w wide and h high with its top left at x, y (on as for Pixel).
     // w and h of 1 to 255; anything else draws nothing.
-    Rect() noopt
+    Rect()
     {
         LDA wH
         if (NZ) { return; }
@@ -306,7 +293,7 @@ program Oled
     }
 
     // Draws character A with its top left at x, y, then x += 6. Only its lit pixels are drawn.
-    Char() noopt
+    Char()
     {
         CMP #'a'
         if (C)
@@ -381,7 +368,7 @@ program Oled
     }
 
     // Draws the text at STR with its top left at x, y.
-    Text() noopt
+    Text()
     {
         loop
         {
@@ -396,47 +383,47 @@ program Oled
     // ---- I2C ----
 
     // start: SDA falls while SCL is high
-    start()
+    i2cStart()
     {
-        RMB1 ZP.DDRB                    // SDA high
+        RMB1 ddrB                    // SDA high
         NOP NOP
-        RMB0 ZP.DDRB                    // SCL high
+        RMB0 ddrB                    // SCL high
         NOP NOP NOP NOP NOP
-        SMB1 ZP.DDRB                    // SDA low
+        SMB1 ddrB                    // SDA low
         NOP NOP NOP NOP NOP
-        SMB0 ZP.DDRB                    // SCL low
+        SMB0 ddrB                    // SCL low
         NOP NOP
     }
 
     // stop: SDA rises while SCL is high
-    stop()
+    i2cStop()
     {
-        SMB1 ZP.DDRB                    // SDA low
+        SMB1 ddrB                    // SDA low
         NOP NOP
-        RMB0 ZP.DDRB                    // SCL high
+        RMB0 ddrB                    // SCL high
         NOP NOP NOP NOP NOP
-        RMB1 ZP.DDRB                    // SDA high
+        RMB1 ddrB                    // SDA high
         NOP NOP NOP NOP NOP
     }
 
     // A = the control byte. Starts a write to the OLED and sends A after its address.
-    begin()
+    i2cBegin()
     {
         PHA
-        start();
+        i2cStart();
         LDA #(oledAddress * 2)          // R/W = 0: write
-        send();
+        i2cSend();
         LDA acked
         if (NZ) { PLA return; }         // nothing there
         PLA
-        send();
+        i2cSend();
     }
 
     // A = the byte. Sends it and reads the acknowledge into acked (0 = acknowledged).
     // A bit is about 37 cycles: SCL high about 11 (0.8 us at 14 MHz), low about 26 (1.9 us),
     // inside I2C fast mode's 0.6 us and 1.3 us; about 380 kHz at 14 MHz.
     // Munts: A. Keeps X and Y.
-    send()
+    i2cSend()
     {
         PHY
         STA outByte
@@ -444,21 +431,21 @@ program Oled
         loop
         {
             ASL outByte
-            if (C) { RMB1 ZP.DDRB } else { SMB1 ZP.DDRB }   // SDA = the bit
-            RMB0 ZP.DDRB                // SCL high
+            if (C) { RMB1 ddrB } else { SMB1 ddrB }   // SDA = the bit
+            RMB0 ddrB                // SCL high
             NOP NOP NOP
-            SMB0 ZP.DDRB                // SCL low
+            SMB0 ddrB                // SCL low
             DEY
             if (Z) { break; }
         }
-        RMB1 ZP.DDRB                    // the device pulls SDA low during the ninth clock
+        RMB1 ddrB                    // the device pulls SDA low during the ninth clock
         NOP NOP
-        RMB0 ZP.DDRB                    // SCL high
+        RMB0 ddrB                    // SCL high
         NOP NOP NOP
-        LDA ZP.PORTB
+        LDA portB
         AND #0x02
         STA acked
-        SMB0 ZP.DDRB                    // SCL low
+        SMB0 ddrB                    // SCL low
         PLY
     }
 }

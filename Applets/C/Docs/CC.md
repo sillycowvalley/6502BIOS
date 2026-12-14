@@ -1,0 +1,138 @@
+# cc: C on the board
+
+`cc` (in `/bin`, source `Applets/C/CC.asm`) compiles a C program ([CProject.md](CProject.md) is
+the language) to Hopper Assembly, and `asm` ([Asm.md](../../../Docs/Asm.md)) makes the program:
+
+```
+/usr/src/c $ cc sieve
+Compiling sieve.c
+Wrote sieve.asm
+/usr/src/c $ asm sieve.asm
+/usr/src/c/sieve: 502 bytes
+/usr/src/c $ sieve
+```
+
+When it has written the `.asm`, cc asks the BIOS to run `asm` on it next (the `Chain` system
+call, [API.md](../../../Docs/API.md)): the shell shows the line as if typed and runs it, so one
+command makes the program. If the line would be over 63 characters (a long path), the shell says
+`filename too long`; type the `asm` line yourself.
+
+| Needs | Where it comes from |
+|---|---|
+| `cc` and `asm` in `/bin` | Install /bin ([IDE.md](../../../Docs/IDE.md#bin)) |
+| The C runtime in `/usr/include/c` (below) | Install /usr ([IDE.md](../../../Docs/IDE.md#usr)) |
+| A BIOS with `Chain` | The current `BIOS.bin` |
+
+The `Lexer`, `Parser` and `AST` units build the tree; `AsmGen.asm` writes the program through
+`AsmOut.asm`. The `.asm` it writes can be read and changed. cc is 17.2 KB.
+
+## Speed
+
+The old cc compiled to a 32-bit stack machine; this one writes 8, 16 and 32-bit code.
+
+
+| Benchmark | The old cc (a stack machine) | cc | Assembly |
+|---|---:|---:|---:|
+| `sieve.c` | 10.81 s, 2,051 bytes | 1.51 s, 502 bytes | 0.76 s, 387 bytes |
+| `mandel.c` | 16.52 s | 4.82 s | 4.16 s |
+
+Figures and tests: [Benchmarks/README.md](../../../Benchmarks/README.md).
+
+## What it writes
+
+- A `program` that `uses "/usr/include/c/cruntime"`. Each C function `f` is a method `cf()`;
+  `Hopper()` starts the runtime and calls `cmain()`. Its strings follow it as `const string sNNNN`.
+- Types keep their width: `char` 8 bits (unsigned), `int` 16 bits (signed), `char*` 16 bits
+  (unsigned), `long` 32 bits (signed). An operation works in the wider type of its operands
+  (`char` with `char` gives `int`, except in comparisons).
+- A value is worked on in `ZP.TOP`. A binary operation or comparison on two simple operands
+  (variables and constants, not two frame variables) works on them where they are; one whose right
+  side is simple uses it directly; otherwise the left value waits on the 6502 stack and comes back
+  in `ZP.NEXT`. `variable = simple operand` copies it straight across, and `variable = a + b`
+  (`- & |`, a zero page variable) puts the result straight into the variable when `b` is simple:
+  `k += prime` is `LDA k, ADC prime, STA k`.
+- `x = x + 1`, `x += 1` and `x++` are `INC` (`- 1`: `DEC`) on a zero page variable.
+- A multiply by a constant power of 2 is shifts (`2 * e`: `ASL`, `ROL`).
+- `p[i]` with `p` a zero page pointer and `i` a `char` variable or a constant 0..255 is
+  `LDY i`, `LDA [p], Y` (and `STA [p], Y`); other indexes add into `ZP.TOP`.
+- Constant expressions (`+ - * & |`, and `/ %` on 0..32767) are worked out when compiling:
+  `malloc(size + 1)` loads 8191.
+- Conditions become flags and `if` / `loop` blocks: `while` is `loop` with `if (not) { break; }`;
+  `continue` in a `for` runs the `for`'s next expression first.
+  Signed comparisons use `SBC` and the overflow flag.
+- **Variables in zero page.** cc finds which functions call which. A function that is not
+  recursive (cannot call itself, directly or through others) keeps its locals and parameters at
+  fixed zero page addresses after the globals. Functions that can be active at the same time get
+  addresses that do not overlap; others share. A caller stores the arguments there and calls.
+- **Frames for the rest.** A recursive function (and a `main` with parameters, or one that would
+  not fit below `0xE0`) keeps them in a frame: `[CRuntime.FP], Y`, locals first, then the
+  arguments. It moves `FP` down by its locals' size (`CRuntime.Enter`) and back by its frame's
+  size when it returns (`CRuntime.Leave`); a call puts its arguments below the caller's frame.
+  Frames are in a 1 KB block of the heap, so recursion is not limited by the 6502 stack.
+- Globals are in zero page from `0x70` (as wide as their type), then the functions' variables, up to
+  `0xDF`.
+- `const` numbers are written where they are used; a `const char*` is a `const string cname`.
+- A `float` is 4 bytes, like a `long`, and moves the same way; its operations are calls
+  (`CFloat.Mul` ...) with the left side in `ZP.NEXT` and the right in `ZP.TOP`. A float literal
+  becomes its IEEE bytes when cc compiles (an integer where a float is wanted too), and `-x`
+  flips the sign bit.
+- `printf` is taken apart when compiling: its text in strings, each conversion a runtime call.
+
+## The runtime
+
+`Applets/C/Runtime` (`/usr/include/c` on the board). A program `uses` only the units it calls: cc
+works them out from the tree before it writes any code (the built-ins called, any `*`, `/` or `%`,
+whether a function keeps a frame) and writes the `uses` lines at the top, so asm reads only those.
+
+| Unit | Has | A program uses it if |
+|---|---|---|
+| `CZP` | The zero page names (`unit ZP`) | Always (the others use it) |
+| `CRuntime` | The frames (`FP`, `Enter`, `Leave`, loads and stores), `main`'s arguments, `Allocate` | A function keeps a frame, or `main` has parameters |
+| `CMath` | `*`, `/`, `%` in 16 and 32 bits, native: on the sizes, the smaller as the multiplier (8 x 8 bits when both are under 256), a one-byte remainder in A when the divisor is under 256, leading zero bytes of a dividend skipped | It has `*`, `/` or `%` |
+| `CPrint` | `putchar` and printf's text and conversions (`%d %ld %u %x %X %s %c %%`, a width for `%x`) | It calls `printf` or `putchar` |
+| `CIo` | `getch`, `kbhit`, `millis`, `seconds`, `delay`, `pinMode`, `digitalWrite`, `malloc`, `free` | It calls one of them |
+| `CFile` | `fopen`, `fclose`, `fgetc`, `fputc`, `fread`, `fwrite` (the BIOS's one `FILE*`, [API.md](../../../Docs/API.md#c-style-file-io)) | It calls one of them |
+| `CFloat` | `float`: `+ - * /` (NEXT op TOP into TOP), conversions to and from `long`, printf's `%f`; it uses `System/Float.asm` (on the board `/usr/include/system/float.asm`), whose compares (`Float.LT` ...) the program calls directly | It has a `float` (a variable, a literal, a function's type, a `%f`) |
+| `COled` | The OLED (below) | It calls an `oled` function |
+
+Zero page: `0x5A-0x65` (`CRuntime` 0x5A-0x5E, `CMath` 0x5F-0x65, `CPrint` 0x5E).
+
+None uses a System or Interface unit: the BIOS calls are made by their numbers. Every name and
+token costs asm's time and memory on the board: `hello` needs only `CZP` and `CPrint`, and cc and
+asm make it in 0.22 s.
+
+## COled
+
+`Applets/C/Runtime/COled.asm` (`/usr/include/c/coled.asm` on the board): the 128 x 64 SSD1306
+OLED at I2C address 0x3C, as a unit asm builds into the
+program; like the runtime it uses only `CZP` and `CRuntime`, no System units. The picture is drawn in a 1 KB frame buffer from the heap; `Show` sends it.
+
+| Call | Inputs | Does |
+|---|---|---|
+| `COled.Begin()` | | Allocates the frame buffer (`CRuntime.Allocate`), sets the OLED up. `TOP0` (and A) = 1 if it answered, else 0; `TOP1` = 0 |
+| `COled.Clear()` | | Clears the frame buffer |
+| `COled.Show()` | | Sends the frame buffer to the OLED |
+| `COled.Pixel()` | x, y, on | Sets (on not 0) or clears the pixel; nothing off the screen |
+| `COled.Rect()` | x, y, w, h, on | Fills w x h (1 to 255 each) from its top left at x, y |
+| `COled.Char()` | x, y, A | Draws the character's lit pixels (5 x 7, a to z as A to Z), then x += 6; sets on = 1 |
+| `COled.Text()` | x, y, `ZP.STR` | Draws the text, as `Char` |
+
+x = `M0-M1`, y = `M2-M3` (signed), w = `M4-M5`, h = `M6-M7`, on = `M8`. It works in `M9-M16`
+and keeps the frame buffer and I2C state in zero page `0x68-0x6F`.
+Tests: `tests/Hopper6502.Bios.Tests/OledUnitTests.cs`.
+
+## Open issues
+
+- `*`, `/` and `%` load their left side into `ZP.TOP` and then move it to `ZP.NEXT`.
+- `p[i]` with an `int` index adds `p + i` into `ZP.TOP` each time.
+- A value that goes to a frame variable (a recursive function's) always passes through `ZP.TOP`.
+- Programs with more than 64 functions are not taken.
+- `&&` and `||` always give 0 or 1 before they are tested.
+- `%x` prints whole bytes in upper case (`%lx` of 100000 is `0186A0`).
+- A large program's `.asm` may not fit in asm's memory ([Asm.md](../../../Docs/Asm.md#open-issues)).
+
+- Compiling: asm takes most of the time (snake.c: cc 0.9 s, asm 3.9 s).
+
+Tests: `tests/Hopper6502.Bios.Tests/CcTests.cs` (the samples, the tools Type, HexDump, ZP and
+Capture, `tests/TestData/C/features.c`, signed ints, blink, main's arguments), `OledTests.cs`,
+and the benchmarks.

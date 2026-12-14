@@ -1,7 +1,7 @@
-# C Compiler for Hopper BIOS - Project Specification v2.3
+# C for Hopper BIOS: the language
 
 ## Overview
-A native C compiler that runs on 6502 under Hopper BIOS, capable of compiling C programs with pointer operations, file I/O, dynamic memory management, logical/bitwise operators, and global variables/constants to executable binaries.
+The C that `cc` compiles on the board: pointer operations, file I/O, dynamic memory, logical and bitwise operators, global variables and constants. How cc works, what it writes and how fast it is: [CC.md](CC.md).
 
 ## Language Specification
 
@@ -11,10 +11,14 @@ A native C compiler that runs on 6502 under Hopper BIOS, capable of compiling C 
 - `int` - 16-bit signed integer (widened to 32 bits with its sign)
 - `long` - 32-bit signed integer
 - `char*` - 16-bit pointer to char (strings and buffers), unsigned
+- `float` - 32-bit IEEE 754 single precision (`Applets/System/Float.asm`: round to nearest,
+  denormals flushed to zero)
 
 ### Type Conversion Rules
 - **Implicit promotion**: Narrower types promote to wider in binary operations
 - **Assignment truncation**: Wide to narrow assignments truncate without warning
+- **Floats**: an operation with a `float` on either side is done in `float`; an integer becomes
+  a float exactly (or rounded to nearest above 2^24) and a float becomes an integer toward zero
 - **Function arguments**: Promote to match parameter type
 - **Return values**: Convert to declared return type
 
@@ -24,6 +28,10 @@ A native C compiler that runs on 6502 under Hopper BIOS, capable of compiling C 
 Integer literals can be specified in decimal or hexadecimal format:
 - **Decimal**: `42`, `100`, `65535`
 - **Hexadecimal**: `0x2A`, `0xFF`, `0x1000` (case-insensitive: `0X2a` also valid)
+
+#### Float Literals
+Digits, a `.` and more digits: `1.5`, `0.0234375`, `2.`. cc works out the nearest float when it
+compiles (up to 9 significant digits; no exponent, no leading `.`).
 
 #### Character Literals
 Single characters in single quotes: `'A'`, `'\n'`, `'\0'`
@@ -78,7 +86,7 @@ long total;
 **Restrictions:**
 - Cannot be initialized at declaration
 - Must be explicitly initialized in code before use
-- Allocated in zero page (0x69-0xDF range)
+- Allocated in zero page (from 0x70; with the variables of functions that are not recursive, up to 0xDF)
 - Maximum space for globals limited by zero page availability
 
 ### Operators
@@ -124,7 +132,7 @@ The lexer stops with `UnexpectedCharacter` (or the parser with a syntax error) o
 - `for` loops
 - `while` loops
 - `break` statement (exit from nearest enclosing loop)
-- `continue` statement (skip to next iteration - while loops only)
+- `continue` statement (skip to the next iteration; in a `for`, its next expression runs first)
 - `return` statements
 
 ### Grammar (Extended)
@@ -201,7 +209,9 @@ The lexer stops with `UnexpectedCharacter` (or the parser with a syntax error) o
 
 ## Built-in Functions
 
-- Console: `printf`, `putchar(c)`, `getch()`, `kbhit()` (also true after Ctrl+C or the NMI button)
+- Console: `printf` (`%d %ld %u %x %X %s %c %f %%`; `%x` takes a width, `%f` digits after the
+  point: `%.2f`, 6 if not given, rounded), `putchar(c)`, `getch()`, `kbhit()` (also true after
+  Ctrl+C or the NMI button)
 - Time: `millis()`, `seconds()`, `delay(ms)`
 - Pins: `pinMode(pin, mode)` (0 input, 1 output), `digitalWrite(pin, value)` (0 or 1); pins 0-15
 - Memory: `malloc(size)`, `free(p)`
@@ -211,8 +221,8 @@ The lexer stops with `UnexpectedCharacter` (or the parser with a syntax error) o
   `oledRect(x, y, w, h, on)` (filled), `oledChar(x, y, c)`, `oledText(x, y, s)` (5 x 7 characters,
   6 pixels apart, a to z shown as A to Z), `oledShow()` (sends the picture: I2C fast mode, about 25 ms at 14 MHz).
   They draw in a frame buffer; nothing off the screen is drawn. `on` is 0 to clear, else set.
-  The driver is `Oled.asm`: CC copies it (about 1.1 KB) into a program that calls an `oled`
-  function, at 0x0B06. It uses zero page 0x68-0x6F and M0-M16.
+  The driver is the C runtime's `COled` unit ([CC.md](CC.md#coled)): a program that calls an
+  `oled` function uses it. It uses zero page 0x68-0x6F and M0-M16.
 
 ## Example Programs
 
@@ -370,126 +380,9 @@ void set_flags() {
 }
 ```
 
-## Implementation Status
-- ✅ Basic language features (v1.0)
-- ✅ While loops
-- ✅ Compound assignment operators (`+=`, `-=`)
-- ✅ Increment/decrement operators (`++`, `--`)
-- ✅ Multiplication, division, modulo operators (`*`, `/`, `%`)
-- ✅ Pointer dereference (read/write)
-- ✅ Array indexing via pointer arithmetic
-- ✅ Memory management (malloc/free)
-- ✅ File I/O operations (fopen/fclose/fgetc/fputc/fread/fwrite)
-- ✅ Keyboard input functions (kbhit/getch)
-- ✅ Extended printf formatters
-- ✅ File extension handling (.C/.EXE)
-- ✅ Global constants (literal initialization only)
-- ✅ Global variables (no initialization at declaration)
-- ✅ Logical operators (`&&`, `||`) with short-circuit evaluation
-- ✅ Bitwise operators (`&`, `|`)
-- ✅ Break statement (exits nearest enclosing loop)
-- ✅ Continue statement (while loops only)
-- ✅ Hexadecimal integer literals (`0x` prefix)
-- ✅ Array initializer syntax for const char* declarations
+## Not supported
 
-## Future Enhancements
-- Continue statement for for loops
-- Bitwise XOR (`^`) and NOT (`~`) operators
-- Shift operators (`<<`, `>>`)
-- Global variable initialization
-- Multi-dimensional arrays
-- Do-while loops
-- Switch statements
-- Advanced pointer arithmetic
-- Struct support
-- Typedef
-- Preprocessor directives
-- Optimization passes
-- Better error recovery
-- Debugging information
-- Multiple assignment operators (`*=`, `/=`, `%=`, `&=`, `|=`, `^=`)
-- Address-of operator (`&`)
-- Octal literals (`0` prefix)
-
-## Limitations
-- Only one file can be open at a time (requires buffering for file operations)
-- No floating-point support
-- Stack-based architecture limits recursion depth
-- Maximum file size: the BIOS's ([FileSystem.md](../../../Docs/FileSystem.md))
-- Filenames limited to 13 characters (uppercase)
-- Global variables limited to ~29 (119 bytes of zero page)
-- Global constants must be initialized with literals only
-- Continue statement only works in while loops, not for loops
-- Array initializers for const char* are converted to string literals at parse time
-- Global variables start with whatever was in their zero page bytes: set them before use
-- A function must be defined before it is called
-- Memory while compiling: the whole program's syntax tree, plus the code of the function being
-  compiled (each finished function's code moves out to a block of its own, and its tree is
-  freed). A very long function may not fit beside the tree of a large program: split it
-
-## Target Benchmark Programs
-
-### BENCH.C - Performance Test
-```c
-// Noel's RetroLab Benchmark
-void main() {
-    long s;
-    long st = seconds();
-    long start = millis();
-    
-    int i, j;
-    for (i = 1; i <= 10; i++) {
-        s = 0;
-        for (j = 1; j <= 1000; j++) {
-            s = s + j;
-        }
-        putchar('.');
-    }
-    
-    printf("%ld\n", s);
-    printf("%ld ms\n", millis() - start);
-    printf("%ld seconds\n", seconds() - st);
-}
-```
-
-### FIBO.C - Recursion Test
-```c
-// Recursive Fibonacci benchmark
-int fibo(int n) {
-    if (n <= 1) {
-        return n;
-    }
-    return fibo(n-1) + fibo(n-2);
-}
-
-void benchmark(char* name, int arg, int loops) {
-    long start;
-    int result;
-    int count;
-    long elapsed;
-    long avgS;
-    
-    start = seconds();
-    
-    for (count = 0; count < loops; count++) {
-        result = fibo(arg);
-    }
-    
-    elapsed = seconds() - start;
-    avgS = elapsed / loops;
-    
-    printf("%s(%d) = %d in %ld seconds average\n", 
-           name, arg, result, avgS);
-}
-
-void main() {
-    benchmark("Fibo", 10, 5);
-}
-```
-## Open issues
-
-- Indexing a global `const char*` (`glyphs[n]` with `const char* glyphs = "...";` at file
-  scope) stops with `Error: 0x0C` (not implemented). A local `char*` set to the string works.
-
-- After a syntax error such as `a = 1 + ;` cc reports the error (`Line 4: Error: 0x09`) but leaves
-  26 bytes of heap allocated; the path that drops the half-built expression does not free all of it.
+- `%`, `&`, `|`, `++` and `--` on floats; `double`
+- Bitwise XOR (`^`) and NOT (`~`), shifts (`<<`, `>>`)
+- Initialising a global variable where it is declared
+- Arrays other than through a `char*` (no multi-dimensional arrays)

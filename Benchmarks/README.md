@@ -1,9 +1,10 @@
 # Benchmarks
 
-Michael's regular benchmarks: the five he runs on all his machines, here as BIOS applets in
+The five regular benchmarks the maintainer runs on every machine, here as BIOS applets in
 Hopper Assembly. Each file is one benchmark. The C versions of two of them
-are samples for the board's own C compiler: `Applets/C/Samples/sieve.c` and `mandel.c`; the
-sieve is also in VM assembly (`Applets/VM/Samples/Sieve.vma`, [below](#blink-and-sieve-in-three-languages)).
+are samples for the board's own C compiler: `Applets/C/Samples/sieve.c` and `mandel.c`. Three
+are also in VM assembly: `Applets/VM/Samples/Sieve.vma`, `Fibo.vma` and `Mandel.vma`
+([below](#the-same-work-in-three-languages)).
 
 Each one does exactly the work of the listing that defines it (the definitions are in the TTLSim
 repository, `Ida/Documentation`), prints its result so it can be checked, then prints its time
@@ -19,22 +20,21 @@ name to the next prompt, so loading the program, its output and its exit are inc
 | BYTE sieve | `Sieve.asm` | Gilbreath's sieve (BYTE, September 1981): 8191 flags, 10 iterations. Prints `1899 primes` | 10,592,259 | 0.76 |
 | Fibo | `Fibo.asm` | Fibonacci by recursion, `Fibo(16)`: 3193 calls. Prints `Fibo (16) = 987` | 137,159 | 0.01 |
 | Mandelbrot | `Mandelbrot.asm` | The integer Mandelbrot of Gordon's TinyBasic: 79 x 25 characters, 13,396 steps, every multiply and divide made. Prints the picture | 58,297,634 | 4.16 |
-| NRL | `NRL.asm` | Noel's Retro Lab's loop test: 10 passes, each summing 1 to 1000 (32-bit sum through the BIOS `LongAdd`). Prints ten dots and `500500` | 1,996,208 | 0.14 |
+| NRL | `NRL.asm` | Noel's Retro Lab's loop test: 10 passes, each summing 1 to 1000 (32-bit sum through `Long.Add`, native code from `Applets/System/Long.asm`). Prints ten dots and `500500` | 1,472,222 | 0.11 |
 | Interface Age | `InterfaceAge.asm` | The Prime Number Cruncher (Interface Age, June 1980): N to 1000, K to 500, 60,195 trials. Prints `Starting:`, 1 and the 168 primes to 997, `Finished.` | 55,528,883 | 3.97 |
 
 ### C beside assembly
 
-The same work in C, same output, measured the same way: compiled by CC on the board (`cc sieve`,
-`cc mandel`), and by cca and asm on the board (`cca sieve`, then `asm sieve`:
-[CAsm.md](../Applets/C/Docs/CAsm.md)).
+The same work in C, same output, measured the same way: compiled by cc on the board (`cc sieve`,
+which writes `sieve.asm` and chains to `asm`: [CC.md](../Applets/C/Docs/CC.md)).
 
-| Benchmark | Assembly | C by CC | CC cycles | C by cca | cca cycles |
-|---|---:|---:|---:|---:|---:|
-| BYTE sieve | 0.76 s | 10.81 s (`sieve.c`) | 151,265,409 | 1.66 s | 23,250,782 |
-| Mandelbrot | 4.16 s | 16.52 s (`mandel.c`) | 231,294,144 | 5.64 s | 79,008,755 |
+| Benchmark | Assembly | C | C cycles | C is slower by |
+|---|---:|---:|---:|---:|
+| BYTE sieve | 0.76 s | 1.50 s (`sieve.c`) | 20,984,215 | 2.0 x |
+| Mandelbrot | 4.16 s | 4.82 s (`mandel.c`) | 67,536,910 | 1.16 x |
 
 The tests are `tests/Hopper6502.Bios.Tests/RegularBenchmarkTests.cs`. They build and run
-each benchmark (the C ones compiled by CC, and by cca and asm, on the emulated board), check what it prints (the Mandelbrot picture and the cruncher's numbers are
+each benchmark (the C ones compiled by cc and asm on the emulated board), check what it prints (the Mandelbrot picture and the cruncher's numbers are
 worked out in C# from the listings), and fail if a benchmark gets more than 10% slower than the
 cycles above. When an optimisation makes one faster, update the figure here and in the test.
 
@@ -44,11 +44,12 @@ All five are also in Integer BASIC, for `int` ([Int.md](../Applets/Int/Docs/Int.
 `Applets/Int/Samples/*.int`, which Install /usr puts in `/usr/src/int`. `int` runs them once its
 language is complete (stage 5 of its plan); their times will go here then.
 
-## Blink and sieve in three languages
+## The same work in three languages
 
-Blink and the sieve are each written three times, doing the same work: in Hopper Assembly
-(`Blink.asm`, `Sieve.asm` here), in C (`Applets/C/Samples/blink.c`, `sieve.c`) and in VM
-assembly (`Applets/VM/Samples/Blink.vma`, `Sieve.vma`). Install /usr puts them on the board in
+Blink, the sieve, Fibo and Mandelbrot are written in Hopper Assembly (`Blink.asm`, `Sieve.asm`,
+`Fibo.asm`, `Mandelbrot.asm` here), in C (`Applets/C/Samples/blink.c`, `sieve.c`, `mandel.c`; Fibo
+has no C version yet) and in VM assembly (`Applets/VM/Samples/Blink.vma`, `Sieve.vma`, `Fibo.vma`,
+`Mandel.vma`), each doing the same work. Install /usr puts them on the board in
 `/usr/src/asm`, `/usr/src/c` and `/usr/src/vasm` (names in lower case), and each builds there:
 
 | Language | Build in its folder | Then type |
@@ -63,9 +64,9 @@ to the count. Built on the board and run there (14 MHz, cycles from the Enter to
 
 | | Assembly | C | VM |
 |---|---:|---:|---:|
-| Seconds at 14 MHz | 0.83 | 10.81 | 5.84 |
-| Cycles | 11,638,763 | 151,309,711 | 81,722,171 |
-| Slower than assembly by | 1 x | 13 x | 7 x |
+| Seconds at 14 MHz | 0.83 | 1.51 | 5.84 |
+| Cycles | 11,649,587 | 21,172,305 | 81,780,781 |
+| Slower than assembly by | 1 x | 1.8 x | 7 x |
 
 The assembly figure is the board's own `asm` build, which has no optimiser (0.76 s from the IDE).
 All three run Gilbreath's algorithm. The C is his listing, with indexes. The assembly and the VM
@@ -77,9 +78,34 @@ and the compare-and-branch `BLELR` and `BGTLF`.
 button (the BIOS's `SerialIsAvailable` is true for a break too); then it takes the key and prints
 `Stopped`.
 
+**Fibo**: `Fibo(16) = 987` by its recursion, 3193 calls, each a real call and return (`JSR`/`RTS`
+in assembly, `CALL`/`RET` in the VM). Prints `Fibo (16) = 987` and the milliseconds.
+
+| | Assembly | C | VM |
+|---|---:|---:|---:|
+| Seconds at 14 MHz | 0.01 | none yet | 0.15 |
+| Cycles | 196,957 | | 2,091,438 |
+| Slower than assembly by | 1 x | | 11 x |
+
+**Mandelbrot**: the picture of the listing above (79 x 25 characters), then the milliseconds.
+
+| | Assembly | C | VM |
+|---|---:|---:|---:|
+| Seconds at 14 MHz | 4.44 | 4.83 | 6.04 |
+| Cycles | 62,228,530 | 67,655,117 | 84,555,602 |
+| Slower than assembly by | 1 x | 1.1 x | 1.4 x |
+
+`Mandel.vma` keeps its variables as signed words in zero page and makes every multiplication
+and division with the VM's signed `MULI` and `DIVI` (truncated toward zero). These are quick for
+small numbers: the smaller operand multiplies, stopping when its bits run out, and a divisor
+below 256 (50 and 100 here) divides a byte at a time.
+
 The tests are in `tests/Hopper6502.Bios.Tests/SameWorkTests.cs`: they fill the card as Install
-/usr does, build each of the six on the board, check the sieve's output and cycles (10% guard) and
-the blink's pin and timing.
+/usr does, build each program on the board, check its output (the Mandelbrot picture is worked
+out in C#) and its cycles (10% guard), and the blink's pin and timing.
+
+How the sieve compares with the machines BYTE measured in 1981 and 1983, by wall clock and scaled
+to 1 MHz: [Sieve_History](../Docs/Infographics/Sieve_History.png).
 
 ## Choices
 

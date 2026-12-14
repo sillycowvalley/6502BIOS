@@ -74,6 +74,14 @@ void main() {
         j += i;
     }
     printf("while %d %d\n", i, j);
+    j = 0;
+    for (i = 0; i < 10; i++) {
+        if (i == 2 || i == 7) {
+            continue;
+        }
+        j += i;
+    }
+    printf("for continue %d %d\n", i, j);
 
     buffer = malloc(16);
     for (i = 0; i < 15; i++) {
@@ -103,4 +111,42 @@ void main() {
     j = (i < 0) + (3 > 2) + (2 >= 2) + (1 <= 0);
     printf("compare %d\n", j);
     printf("percent 100%%\n");
+
+    buffer = malloc(8);
+    c = 3;
+    buffer[0] = 'p';
+    buffer[c] = 'q';
+    buffer[1] = buffer[0] + 1;
+    buffer[2] = 'r';
+    buffer[4] = 0;
+    printf("index %s %c%c\n", buffer, buffer[c], buffer[1]);
+    free(buffer);
+
+    i = 256;
+    i -= 1;
+    l = 65536;
+    l = l - 1;
+    j = 0;
+    j = j - 1;
+    printf("dec %d %ld %d\n", i, l, j);
+    j = -3;
+    l = -5;
+    printf("shift %d %d %ld\n", j * 8, 2 * (j + 1), l * 4);
+    i = -100;
+    j = 7;
+    printf("sdiv %d %d %d %d\n", i / j, i % j, 100 / (0 - j), 300 / j);
+    i = 1000;
+    j = 300;
+    printf("wdiv %d %d\n", i / j, i % j);
+    i = -12;
+    j = -11;
+    printf("smul %d %d\n", i * j, 255 * (j + 266));
+    l = 123456;
+    total = 1000;
+    printf("lmul %ld %ld %ld\n", l * total, l * -7, total * total * total);
+    l = -1000000;
+    total = 7;
+    printf("ldiv %ld %ld %ld\n", l / total, l % total, l / 300000);
+    total = 65536 * 3 + 5;
+    printf("lbig %ld %ld\n", l / total, l % total);
 }

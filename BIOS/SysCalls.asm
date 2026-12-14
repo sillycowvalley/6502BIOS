@@ -6,7 +6,7 @@ unit SysCalls
     // Every call returns with Y as it was on entry (the dispatcher saves it) and with
     // N and Z reflecting A (so PinRead's "Z set when low" holds). X is destroyed.
 
-    const byte idLimit = 0x84;         // 0x42 calls; their IDs are 0, 2, 4 ... 0x82 (Interface/BIOSInterface.asm)
+    const byte idLimit = 0x86;         // 0x43 calls; their IDs are 0, 2, 4 ... 0x84 (Interface/BIOSInterface.asm)
 
     // handler for each call ID, in ID order (Docs/API.md); X (the ID, even) indexes it directly
     const uint[] handlers = {
@@ -17,8 +17,10 @@ unit SysCalls
         Print.String, Serial.WriteChar, Print.Hex, Print.NewLine, Print.Space,      // 0x22
         Print.Spaces,                                                               // 0x2C
         Time.Delay, Time.Millis, Time.Seconds,                                      // 0x2E
-        Long.Add, Long.Sub, Long.Mul, Long.Div, Long.Mod, Long.Print,               // 0x34
-        Long.LT, Long.GT, Long.EQ, Long.NE, Long.LE, Long.GE,                       // 0x40
+        SysCalls.invalid, SysCalls.invalid, SysCalls.invalid, SysCalls.invalid,     // 0x34: integer maths
+        SysCalls.invalid, Long.Print,                                               // is Applets/System/Long.asm
+        SysCalls.invalid, SysCalls.invalid, SysCalls.invalid, SysCalls.invalid,     // 0x40
+        SysCalls.invalid, SysCalls.invalid,
         GPIO.PinMode, GPIO.PinRead, GPIO.PinWrite,                                  // 0x4C
         SysCalls.invalid, SysCalls.invalid, SysCalls.invalid, SysCalls.invalid,     // 0x52: floats are
         SysCalls.invalid, SysCalls.invalid, SysCalls.invalid,                       // Applets/System/Float.asm
@@ -26,7 +28,7 @@ unit SysCalls
         Args.Count, Args.Get,                                                       // 0x6C
         File.Load, File.Size, SysCalls.invalid, SysCalls.invalid,                   // 0x70 (0x74, 0x76: v3's flash calls)
         File.DirChange, File.DirName, File.Rename, File.Entry,                      // 0x78
-        File.FreeSpace, Heap.AllocateRaw                                            // 0x80
+        File.FreeSpace, Heap.AllocateRaw, Args.Chain                                // 0x80
     };
 
     // X = call ID (even), other inputs as the call needs

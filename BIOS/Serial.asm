@@ -46,6 +46,7 @@ unit Serial
             if (Z)
             {
                 SMB0 ZP.FLAGS           // Flag.Break
+                STZ Slots.ChainAt       // a break drops the chained line
                 continue;
             }
             LDX ZP.SerialInWritePointer

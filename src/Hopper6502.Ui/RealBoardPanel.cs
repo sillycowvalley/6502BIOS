@@ -19,6 +19,7 @@ public sealed class RealBoardPanel : UserControl
     private readonly Button connect = new() { Content = "Connect", MinWidth = 90 };
     private readonly TerminalView terminal = new();
     private readonly TextBlock status = new() { Margin = new Thickness(0, 6, 0, 0), TextWrapping = Avalonia.Media.TextWrapping.Wrap, MaxWidth = 650, HorizontalAlignment = HorizontalAlignment.Left };
+    private readonly TextBlock biosVersion = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0), Foreground = Avalonia.Media.Brushes.DimGray };
     private readonly List<Button> transferButtons = new();
     private readonly DispatcherTimer timer;
     private ISerialLink? link;
@@ -26,12 +27,14 @@ public sealed class RealBoardPanel : UserControl
     private HexSend? hexSend;
     private HexInstall? install;            // Install /bin
     private UsrInstall? usrInstall;         // Install /usr
+    private string? usrLeftOut;             // Install /usr: the files too big to send, or null
     private Button? installUsr;             // v2: Install /usr
     private Button? flashBios;              // v3: Flash SBC BIOS
     private AppletUploader? upload;         // Send File to SBC on v2: the receive applet
     private bool building;                  // Install /bin: building the programs
     private string? saveTo;                 // Receive File from SBC: where the file goes
     private DateTime lastTick = DateTime.UtcNow;
+    private string? repositoryBios;         // the repository's v2 BIOS version ("" when not found)
 
     public RealBoardPanel()
     {
@@ -54,6 +57,7 @@ public sealed class RealBoardPanel : UserControl
                 ports,
                 Make("Refresh", (_, _) => FillPorts()),
                 connect,
+                biosVersion,
             },
         };
         var bottom = new StackPanel
@@ -198,6 +202,10 @@ public sealed class RealBoardPanel : UserControl
         // the v2 board's BIOS is in an EEPROM (burnt off the board): it gets /usr instead
         if (installUsr != null) installUsr.IsVisible = !V3;
         if (flashBios != null) flashBios.IsVisible = V3;
+        // v2: the version the repository's BIOS would build, to compare with the board's "system ready" line
+        repositoryBios ??= BiosVersion.OfRepository() ?? "";
+        biosVersion.Text = repositoryBios.Length == 0 ? "" : $"Repository BIOS {repositoryBios}";
+        biosVersion.IsVisible = !V3 && repositoryBios.Length != 0;
     }
 
     private void Write(byte[] bytes)
@@ -256,7 +264,8 @@ public sealed class RealBoardPanel : UserControl
                 if (usrInstall.Running) status.Text = usrInstall.Progress + "…";
                 else
                 {
-                    status.Text = usrInstall.Error == null ? $"Installed {usrInstall.Installed} files in /usr." : $"Install /usr stopped: {usrInstall.Error}";
+                    status.Text = (usrInstall.Error == null ? $"Installed {usrInstall.Installed} files in /usr." : $"Install /usr stopped: {usrInstall.Error}")
+                        + (usrLeftOut == null ? "" : " " + usrLeftOut);
                     UpdateButtons();
                 }
                 continue;
@@ -433,7 +442,9 @@ public sealed class RealBoardPanel : UserControl
     private void InstallUsr()
     {
         if (link == null || !AtPrompt()) return;
-        var files = UsrFiles.Find();
+        var leftOut = new List<string>();
+        var files = UsrFiles.Find(null, leftOut);
+        usrLeftOut = UsrFiles.LeftOutMessage(leftOut);
         if (files.Count == 0)
         {
             status.Text = "No samples were found (Applets/C/Samples and Applets/VM/Samples above the IDE's folder).";

@@ -28,6 +28,7 @@ public sealed class Profiler
     /// <summary>A profiler for the methods of some builds (the program, and the BIOS if built from source).</summary>
     public Profiler(IEnumerable<AssemblyResult?> builds)
     {
+        builds = builds.ToList();
         Array.Fill(owner, (short)-1);
         Array.Fill(entry, (short)-1);
         var index = new Dictionary<string, short>(StringComparer.Ordinal);
@@ -50,9 +51,21 @@ public sealed class Profiler
             for (int a = Math.Max(0, span.Address); a < end; a++) owner[a] = i;
             if (!span.IsInlined && span.Address is >= 0 and < 0x10000) entry[span.Address] = i;
         }
+        // the BIOS's read loop, copied into RAM at reset (CompactFlash.fastLoop): a row of its own
+        foreach (var build in builds)
+        {
+            if (build == null || !build.Constants.TryGetValue(RamLoop, out long start)
+                || !build.Constants.TryGetValue(RamLoop + "Size", out long size)) continue;
+            short i = Index(RamLoop + " (in RAM)");
+            for (long a = start; a < start + size && a < 0x10000; a++) owner[a] = i;
+            if (start is >= 0 and < 0x10000) entry[start] = i;
+        }
         cycles = new long[names.Count];
         calls = new long[names.Count];
     }
+
+    // the BIOS's name for its loop in RAM, and with "Size" its length
+    private const string RamLoop = "CompactFlash.fastLoop";
 
     /// <summary>All the cycles counted since the start or the last reset.</summary>
     public long TotalCycles { get; private set; }

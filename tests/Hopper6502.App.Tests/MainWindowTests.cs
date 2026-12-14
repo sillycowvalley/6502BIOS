@@ -178,7 +178,7 @@ public class MainWindowTests
         // Tools -> Install /bin puts every program there again with hex, replacing the copies
         Pump(window, () => window.Console.AtPrompt());
         Assert.True(window.InstallBin());
-        Pump(window, () => window.Messages.Any(m => m.Text.StartsWith("Installed 19 programs in /bin", StringComparison.Ordinal)
+        Pump(window, () => window.Messages.Any(m => m.Text.StartsWith("Installed 18 programs in /bin", StringComparison.Ordinal)
             || m.Level == MessageLevel.Error), 120000);
         Assert.DoesNotContain(window.Messages, m => m.Level == MessageLevel.Error);
         Assert.Contains("hex /bin/edit", window.Console.ScreenText());
@@ -194,8 +194,9 @@ public class MainWindowTests
         Assert.Contains(samples, f => f.Path == "/usr/include/system/definitions.asm");
         Assert.Contains(samples, f => f.Path == "/usr/include/interface/biosinterface");
         Assert.All(samples, f => Assert.True(f.Data.Length <= UsrFiles.MaxFileSize, f.Path));
-        Assert.DoesNotContain(samples, f => f.Path == "/usr/include/system/screenbuffer");
+        Assert.Contains(samples, f => f.Path == "/usr/include/system/screenbuffer");
         Assert.True(window.InstallUsr());
+        Assert.DoesNotContain(window.Messages, m => m.Text.StartsWith("Left out of /usr", StringComparison.Ordinal));
         Pump(window, () => window.Messages.Any(m => m.Text.StartsWith("Installed " + samples.Count + " files in /usr", StringComparison.Ordinal)
             || m.Level == MessageLevel.Error), 120000);
         Assert.DoesNotContain(window.Messages, m => m.Level == MessageLevel.Error);
@@ -334,7 +335,7 @@ public class MainWindowTests
         Assert.True(window.Start(debugging: false));
         Assert.Equal(MainView.DebugMode.RunningFree, window.Mode);
         Pump(window, () => window.Console.ScreenText().EndsWith("$", StringComparison.Ordinal));
-        Assert.Equal("system ready", window.Console.RowText(0));
+        Assert.Equal("system ready 1.0", window.Console.RowText(0));
         Assert.Equal("64K RAM, ROM 0xE000-0xFFFF, CF card", window.BoardDescription);
         int free = int.Parse(System.Text.RegularExpressions.Regex.Match(window.Console.RowText(1), @"\d+").Value);
         Assert.True(free > 40000, window.Console.RowText(1));
@@ -389,7 +390,7 @@ public class MainWindowTests
         // the default BIOS is the repository's
         Assert.Equal(TestPaths.Bios, RomImage.FindDefaultBios());
         Assert.Equal("64K RAM, ROM 0xE000-0xFFFF, CF card", window.BoardDescription);
-        Assert.Contains("system ready", window.Console.ScreenText());
+        Assert.Contains("system ready 1.0", window.Console.ScreenText());
         Screenshot(window, "debugging");
 
         window.StepForTest(StepKind.Over);

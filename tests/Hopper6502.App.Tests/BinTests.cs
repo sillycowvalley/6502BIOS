@@ -7,7 +7,7 @@ public class BinTests
 {
     private static string? Read(string p) => File.Exists(p) ? File.ReadAllText(p) : null;
 
-    private static readonly string[] Expected = { "cat", "cp", "df", "diskerr", "hd", "ls", "mkdir", "mv", "pwd", "rm", "rmdir", "cc", "cca", "vasm", "vm", "edit", "receive", "asm", "int" };
+    private static readonly string[] Expected = { "cat", "cp", "df", "diskerr", "hd", "ls", "mkdir", "mv", "pwd", "rm", "rmdir", "cc", "vasm", "vm", "edit", "receive", "asm", "int" };
 
     private static readonly Lazy<List<BinProgram>> built = new(() =>
     {
@@ -28,12 +28,16 @@ public class BinTests
     {
         using var board = new Board();
         Assert.True(board.Session.DiskNeedsFormat);
-        board.Session.FillCard(built.Value);
+        var cRuntime = UsrFiles.CRuntime();
+        Assert.Contains(cRuntime, f => f.Path == "/usr/include/c/cruntime.asm");
+        board.Session.FillCard(built.Value, cRuntime);
         Assert.False(board.Session.DiskNeedsFormat);
 
         var fs = new BoardFileSystem(board.Session.CardSnapshot());
-        Assert.Equal(Expected.Select(n => "bin/" + n), fs.Files.Select(f => f.Name));
-        Assert.All(fs.Files, f => Assert.True(f.IsExecutable));
+        var bin = fs.Files.Where(f => f.Name.StartsWith("bin/", StringComparison.Ordinal)).ToList();
+        Assert.Equal(Expected.Select(n => "bin/" + n), bin.Select(f => f.Name));
+        Assert.All(bin, f => Assert.True(f.IsExecutable));
+        Assert.Equal(cRuntime.Select(f => f.Path[1..]), fs.Files.Where(f => f.Name.StartsWith("usr/", StringComparison.Ordinal)).Select(f => f.Name));
         var cc = built.Value.Single(p => p.Name == "cc");
         Assert.Equal(cc.Result.Image, fs.Read("bin/cc"));
 
@@ -109,6 +113,31 @@ public class BinTests
         Assert.Equal("hexdump.vma", UsrFiles.BoardName("HexDump.VMA"));
         Assert.Equal("", UsrFiles.BoardName("a name with spaces.c"));
         Assert.Equal("biosinterface", UsrFiles.BoardName("BIOSInterface.asm"));
+    }
+
+    /// <summary>
+    /// Every source Install /usr sends fits a BIOS file (float.asm and screenbuffer.asm are the
+    /// largest): one over the limit would be left out, with a warning.
+    /// </summary>
+    [Fact]
+    public void EveryUsrFileFitsABiosFile()
+    {
+        var leftOut = new List<string>();
+        var files = UsrFiles.Find(null, leftOut);
+        Assert.Empty(leftOut);
+        Assert.Contains(files, f => f.Path == "/usr/include/system/float.asm");
+        Assert.Contains(files, f => f.Path == "/usr/include/system/screenbuffer");
+        Assert.Contains("big.asm (40,000 bytes)", UsrFiles.LeftOutMessage(new List<string> { "Applets/System/big.asm (40,000 bytes)" }));
+        Assert.Null(UsrFiles.LeftOutMessage(new List<string>()));
+    }
+
+    [Fact]
+    public void UsrFilesDropCarriageReturns()
+    {
+        Assert.Equal("a\nb\n"u8.ToArray(), UsrFiles.WithoutCarriageReturns("a\r\nb\r\n"u8.ToArray()));
+        byte[] plain = "a\nb\n"u8.ToArray();
+        Assert.Same(plain, UsrFiles.WithoutCarriageReturns(plain));
+        Assert.All(UsrFiles.Find(), f => Assert.DoesNotContain((byte)'\r', f.Data));
     }
 
     [Fact]

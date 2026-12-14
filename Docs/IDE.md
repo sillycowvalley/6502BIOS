@@ -190,7 +190,8 @@ and opens the **Profile** window: a table of each method's calls, cycles and sha
 refreshed twice a second. Click a heading to sort by it (cycles, most first, to begin with).
 Code the optimiser copied into a caller in place of a call has a row of its own, such as
 `Shared.IncIDX (inlined in Edit.Hopper)`. The BIOS's methods are counted too when the BIOS was
-built from source (Tools → BIOS for Applets is an `.asm`); cycles in code no build knows go to
+built from source (Tools → BIOS for Applets is an `.asm`), with the card's read loop the BIOS
+copies into RAM as `CompactFlash.fastLoop (in RAM)`; cycles in code no build knows go to
 `(other code)`. **Reset** starts the count again (to measure one command, say), and **Copy** puts
 the table on the clipboard, ready to paste into a spreadsheet. Untick Profile to stop counting;
 the window keeps the last figures. Profiling slows the emulator a little, not the emulated board:
@@ -221,12 +222,12 @@ path, `bin/ls`; `HF3` in the v3 flash).
 ### /bin
 
 The v2 shell's commands (`ls`, `pwd`, `mkdir`, `rmdir`, `rm`, `mv`, `cp`, `cat`, `df`, `diskerr`, `hd`) and the
-tools `cc`, `cca`, `vasm`, `vm`, `edit`, `receive`, `asm` and `int` are programs in the card's `/bin` ([Shell.md](Shell.md)). The
+tools `cc`, `vasm`, `vm`, `edit`, `receive`, `asm` and `int` are programs in the card's `/bin` ([Shell.md](Shell.md)). The
 IDE builds them from `Applets\Commands` and the tools' folders:
 
 - **A blank card gets them by itself.** When a BIOS applet starts on a card with no file system,
-  the IDE writes the file system with `/bin` filled straight into the card before the BIOS boots.
-  Messages lists what went in.
+  the IDE writes the file system with `/bin` filled straight into the card before the BIOS boots,
+  and the C runtime in `/usr/include/c`, so `cc` works at once. Messages lists what went in.
 - **Tools → Install /bin** puts them there again on the running v2 board, at the BIOS prompt, with
   `hex /bin/name` for each (replacing older copies): use it after changing one of them, or after
   `format`. You see each upload in the Console; Messages says when all are in.
@@ -242,22 +243,24 @@ the board, to compile, assemble or read there:
 |---|---|
 | `/usr/src/c` | every `.c` file in `Applets\C\Samples` and `Applets\C\Tools` |
 | `/usr/src/vasm` | every `.vma` file in `Applets\VM\Samples` and `Applets\VM\Tools` |
-| `/usr/src/asm` | the benchmarks (`Benchmarks\*.asm`), for `asm` ([Asm.md](Asm.md)) |
+| `/usr/src/asm` | the benchmarks (`Benchmarks\*.asm`) and samples (`Applets\Asm\Samples`), for `asm` ([Asm.md](Asm.md)) |
 | `/usr/src/int` | the benchmarks in Integer BASIC (`Applets\Int\Samples\*.int`), for `int` ([Int.md](../Applets/Int/Docs/Int.md)) |
 | `/usr/include/system` | the System units (`Applets\System\*.asm`), which `asm` finds for `uses` |
 | `/usr/include/interface` | the Interface files (`Interface\*.asm`) |
-| `/usr/include/c` | the C runtime (`Applets\C\Runtime\*.asm`), for the programs `cca` writes ([CAsm.md](../Applets/C/Docs/CAsm.md)) |
+| `/usr/include/c` | the C runtime (`Applets\C\Runtime\*.asm`), which every program `cc` makes needs ([CC.md](../Applets/C/Docs/CC.md)) |
 
-Names are made lower case (`HexDump.VMA` becomes `hexdump.vma`; a `.asm` name too long for the
-card loses its `.asm`: `biosinterface`; a file over 32767 bytes, the most a BIOS file holds, is left
-out: `screenbuffer.asm`). It types `mkdir` for each folder, then `receive path` for each file and sends the file, so it needs
+Line ends go as LF alone (a Windows checkout's CR LF loses its CR). Names are made lower case (`HexDump.VMA` becomes `hexdump.vma`; a `.asm` name too long for the
+card loses its `.asm`: `biosinterface`). A file over 32767 bytes, the most a BIOS file holds, is left
+out, and the IDE says which (a warning in Messages, or on the Real Board Console's status line);
+none is now (`float.asm` and `screenbuffer.asm`, the largest, are about 31 KB). It types `mkdir` for each folder, then `receive path` for each file and sends the file, so it needs
 `/bin` (Install /bin first). Files already there are replaced. A new sample in those folders goes
 with the next Install /usr.
 
-Blink and the sieve are there in all three languages, doing the same work: `blink.c` and
-`sieve.c` in `/usr/src/c` (`cc sieve`), `blink.asm` and `sieve.asm` in `/usr/src/asm`
-(`asm sieve.asm sieve`), `blink.vma` and `sieve.vma` in `/usr/src/vasm` (`vasm sieve`); then type
-`sieve` or `blink` in that folder. Their times are in `Benchmarks\README.md`.
+Blink, the sieve, Fibo and Mandelbrot are there in the three languages, doing the same work:
+`blink.c`, `sieve.c` and `mandel.c` in `/usr/src/c` (`cc sieve`), `blink.asm`, `sieve.asm`,
+`fibo.asm` and `mandelbrot.asm` in `/usr/src/asm` (`asm sieve.asm sieve`), `blink.vma`,
+`sieve.vma`, `fibo.vma` and `mandel.vma` in `/usr/src/vasm` (`vasm sieve`); then type the name
+in that folder. Their times are in `Benchmarks\README.md`.
 
 ### Using the applets
 
@@ -300,6 +303,8 @@ run and step commands are off (Board, Clock and Run Mode stay: they set what F7 
 and the port closes and the emulator's console comes back.
 
 1. Plug the board in, pick its **COM port** (Refresh lists them again) and press **Connect**.
+   On v2 the bar also shows the version the repository's BIOS would build (`Repository BIOS 1.0`):
+   compare it with the board's `system ready` line to see whether its EEPROM is up to date.
 2. Type in the console as in Tera Term. Press Enter for the prompt (`/ $ `; v3: `>`).
 3. With the board at its prompt:
    - **Send File to SBC…** picks a file on this PC and a name for the board. On v2 it sends the

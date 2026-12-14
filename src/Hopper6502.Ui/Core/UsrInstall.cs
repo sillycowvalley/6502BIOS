@@ -9,12 +9,12 @@ public sealed record UsrFile(string Path, byte[] Data);
 /// The sources that go in the v2 board's <c>/usr</c>: every C file in <c>Applets/C/Samples</c> and
 /// <c>Applets/C/Tools</c> in <c>/usr/src/c</c>, every VM assembly file (<c>.vma</c>) in
 /// <c>Applets/VM/Samples</c> and <c>Applets/VM/Tools</c> in <c>/usr/src/vasm</c>, the benchmarks
-/// (<c>Benchmarks/*.asm</c>) in <c>/usr/src/asm</c>, the Integer BASIC benchmarks
-/// (<c>Applets/Int/Samples/*.int</c>) in <c>/usr/src/int</c>, and the units asm's programs use:
+/// (<c>Benchmarks/*.asm</c>) and the assembly samples (<c>Applets/Asm/Samples</c>) in <c>/usr/src/asm</c>, the Integer BASIC
+/// benchmarks (<c>Applets/Int/Samples/*.int</c>) in <c>/usr/src/int</c>, and the units asm's programs use:
 /// <c>Applets/System</c> in <c>/usr/include/system</c>, <c>Interface</c> in
 /// <c>/usr/include/interface</c> (asm looks there for a unit its path does not lead to) and the C
 /// runtime (<c>Applets/C/Runtime</c>, for cca's programs) in <c>/usr/include/c</c>. Names are
-/// in lower case; a file over 32767 bytes (the most a BIOS file holds) is left out. Read from the
+/// in lower case and line ends are LF alone; a file over 32767 bytes (the most a BIOS file holds) is left out. Read from the
 /// repository when asked, so new files come along. UI-free.
 /// </summary>
 public static class UsrFiles
@@ -37,14 +37,26 @@ public static class UsrFiles
         ("Applets/VM/Samples", ".vma", "/usr/src/vasm"),
         ("Applets/VM/Tools", ".vma", "/usr/src/vasm"),
         ("Benchmarks", ".asm", "/usr/src/asm"),
+        ("Applets/Asm/Samples", ".asm", "/usr/src/asm"),
         ("Applets/Int/Samples", ".int", "/usr/src/int"),
         ("Applets/System", ".asm", "/usr/include/system"),
         ("Interface", ".asm", "/usr/include/interface"),
         ("Applets/C/Runtime", ".asm", "/usr/include/c"),
     };
 
-    /// <summary>The files, found above a folder (the IDE's by default); empty if Applets is not there.</summary>
-    public static List<UsrFile> Find(string? startFolder = null)
+    /// <summary>Where the C runtime goes: every program cc makes uses it.</summary>
+    public const string CRuntimeFolder = "/usr/include/c";
+
+    /// <summary>The C runtime's files (in <see cref="CRuntimeFolder"/>), found as <see cref="Find"/> finds them.</summary>
+    public static List<UsrFile> CRuntime(string? startFolder = null) =>
+        Find(startFolder).Where(f => f.Path.StartsWith(CRuntimeFolder + "/", StringComparison.Ordinal)).ToList();
+
+    /// <summary>
+    /// The files, found above a folder (the IDE's by default); empty if Applets is not there.
+    /// A source over <see cref="MaxFileSize"/> is left out, and named (from the repository's
+    /// root) in <paramref name="leftOut"/> if given, for the IDE to say so.
+    /// </summary>
+    public static List<UsrFile> Find(string? startFolder = null, List<string>? leftOut = null)
     {
         var files = new List<UsrFile>();
         var store = HostFiles.Current;
@@ -61,13 +73,29 @@ public static class UsrFiles
             {
                 string name = BoardName(Path.GetFileName(path));
                 if (name.Length == 0 || files.Any(f => f.Path == to + "/" + name)) continue;
-                byte[] data = store.ReadBytes(path);
-                if (data.Length > MaxFileSize) continue;          // screenbuffer.asm: too big for a BIOS file
+                byte[] data = WithoutCarriageReturns(store.ReadBytes(path));
+                if (data.Length > MaxFileSize)                    // too big for a BIOS file
+                {
+                    leftOut?.Add($"{from}/{Path.GetFileName(path)} ({data.Length:N0} bytes)");
+                    continue;
+                }
                 files.Add(new UsrFile(to + "/" + name, data));
             }
         }
         return files;
     }
+
+    /// <summary>
+    /// A source with Windows line ends (CR LF) as the board keeps it, with LF alone: the board's
+    /// tools need no CR, the card is spared a byte a line, and a file's size is the same
+    /// whichever way git checked it out.
+    /// </summary>
+    public static byte[] WithoutCarriageReturns(byte[] data) =>
+        Array.IndexOf(data, (byte)'\r') < 0 ? data : data.Where(b => b != (byte)'\r').ToArray();
+
+    /// <summary>The message for files <see cref="Find"/> left out, or null if none were.</summary>
+    public static string? LeftOutMessage(IReadOnlyList<string> leftOut) => leftOut.Count == 0 ? null
+        : $"Left out of /usr, larger than {MaxFileSize:N0} bytes (the most a BIOS file holds): {string.Join(", ", leftOut)}.";
 
     /// <summary>
     /// The name on the board: in lower case, at most 15 of a-z, 0-9, '.' and '-' ("" if it cannot

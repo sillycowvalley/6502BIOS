@@ -1,0 +1,148 @@
+<!doctype html>
+<!--
+  Source of Sieve_History.png, beside it. Edit this file, then render it again:
+  in Edge or Chrome, open this file and press F12, then Ctrl+Shift+M for
+  the device toolbar. Set the dimensions to Responsive, 1920 x 1358; from
+  the toolbar's menu (the three dots) choose "Add device pixel ratio" and
+  set it to 2; then choose "Capture screenshot" from the same menu. The
+  result is 3840 x 2716; save it over Sieve_History.png.
+  The PNG was rendered with Liberation Sans and DejaVu Sans Mono.
+  The rows are BYTE's figures (TTLSim, Ida/Documentation/BYTE_Sieve_Reference.md)
+  and this repository's (Benchmarks/README.md); the bars are drawn to a log scale
+  by hand: width = (log10(seconds) - log10(8)) / (log10(3200) - log10(8)) x 470 px.
+-->
+<html>
+<head>
+<meta charset="utf-8">
+<title>The BYTE Sieve — where the Hopper 6502 fits</title>
+<style>
+:root { --ink:#1e2633; --muted:#5b6577; --line:#d9dee7; --bg:#e9edf3; --panel:#fff;
+        --hop:#257de0; --s65:#f47230; --z80:#00b894; }
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { width:1920px; height:1358px; overflow:hidden; background:var(--bg); color:var(--ink);
+  font-family:"Liberation Sans", Arial, "DejaVu Sans", sans-serif; font-size:15px; line-height:1.32; }
+code, .mono { font-family:"DejaVu Sans Mono", Consolas, monospace; font-size:14px; }
+header { height:92px; background:#0f1b2d; color:#fff; display:flex; align-items:center;
+  justify-content:space-between; padding:0 28px; }
+header h1 { margin:0; font-size:34px; letter-spacing:0.3px; }
+header h1 span { color:#fde68a; font-weight:normal; }
+header .sub { font-size:15px; color:#b9c6dc; margin-top:4px; }
+.chips { display:flex; gap:10px; }
+.chip { background:#1d2d47; border:1px solid #34507a; border-radius:18px; padding:7px 14px;
+  font-size:15px; color:#e6eefc; white-space:nowrap; }
+.chip b { color:#fde68a; }
+main { display:grid; grid-template-columns:1290px 570px; gap:20px; padding:16px 20px 0 20px; height:1220px; }
+.col { display:flex; flex-direction:column; gap:14px; min-height:0; }
+.panel { background:var(--panel); border-radius:10px; padding:12px 16px 14px 16px;
+  box-shadow:0 1px 2px rgba(15,27,45,0.08), 0 2px 8px rgba(15,27,45,0.05); }
+.panel h2 { margin:0 0 10px 0; font-size:16px; text-transform:uppercase; letter-spacing:1.2px;
+  color:#0f1b2d; display:flex; align-items:baseline; gap:10px; }
+.panel h2::before { content:""; width:5px; height:18px; background:var(--hop); border-radius:2px; align-self:center; }
+.panel h2 small { text-transform:none; letter-spacing:0; font-weight:normal; color:var(--muted); font-size:14px; }
+table { border-collapse:collapse; width:100%; }
+th { text-align:left; font-size:11.5px; text-transform:uppercase; letter-spacing:0.7px; color:var(--muted);
+  padding:2px 10px 6px 0; border-bottom:1.5px solid var(--line); white-space:nowrap; vertical-align:bottom; }
+td { padding:0 10px 0 0; height:57px; border-bottom:1px solid #eef0f4; white-space:nowrap; }
+tr:last-child td { border-bottom:none; }
+th.n { text-align:right; }
+td.n { text-align:right; font-family:"DejaVu Sans Mono", Consolas, monospace; font-size:15px; }
+td.b { font-weight:bold; }
+td.m { font-weight:bold; }
+tr.h td { background:#eaf3fd; }
+tr.h td:first-child { box-shadow: inset 5px 0 0 var(--hop); padding-left:12px; }
+td:first-child, th:first-child { padding-left:12px; }
+td.bar { width:490px; padding-right:0; }
+td.bar span { display:block; height:18px; border-radius:0 4px 4px 0; }
+span.h { background:var(--hop); } span.s { background:var(--s65); } span.z { background:var(--z80); }
+.axis { position:relative; height:18px; width:470px; margin-left:auto; margin-right:20px; color:var(--muted); font-size:12px; }
+.axis span { position:absolute; transform:translateX(-50%); }
+.key { display:flex; gap:22px; font-size:14px; color:var(--ink); margin:8px 0 0 12px; }
+.key i { display:inline-block; width:14px; height:14px; border-radius:3px; vertical-align:-2px; margin-right:6px; }
+.big { display:flex; gap:14px; }
+.big div { flex:1; background:#f4f7fb; border-radius:8px; padding:10px 12px; }
+.big b { display:block; font-size:30px; color:#0f1b2d; }
+.big span { font-size:13.5px; color:var(--muted); }
+ul { margin:0; padding-left:18px; } li { margin:0 0 7px 0; }
+.note { font-size:13.5px; color:var(--muted); }
+footer { margin:10px 20px 0 20px; font-size:12.5px; color:var(--muted); display:flex; justify-content:space-between; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>The BYTE Sieve <span>· where the Hopper 6502 fits</span></h1>
+    <div class="sub">Gilbreath's sieve: 8191 flags, 10 iterations, 1899 primes. Fastest first, by time scaled to a 1 MHz clock</div>
+  </div>
+  <div class="chips">
+    <div class="chip">Hopper SBC v2 <b>14 MHz</b></div>
+    <div class="chip">assembly <b>0.76 s</b></div>
+    <div class="chip">C <b>1.51 s</b></div>
+    <div class="chip">VM <b>5.84 s</b></div>
+  </div>
+</header>
+<main>
+  <div class="col">
+    <section class="panel" style="flex:1">
+      <h2>Ten iterations <small>wall clock as run or as printed in BYTE; scaled = wall clock × MHz (seconds at 1 MHz)</small></h2>
+      <table>
+        <tr><th>Machine</th><th class="n">MHz</th><th>Language</th><th class="n">Wall clock s</th><th class="n">Scaled to 1 MHz s</th><th><div class="axis"><span style="left:18px">10</span><span style="left:104px">30</span><span style="left:198px">100</span><span style="left:284px">300</span><span style="left:379px">1,000</span><span style="left:465px">3,000</span></div></th></tr>
+<tr class="h"><td class="m">Hopper 6502 SBC v2</td><td class="n">14</td><td>Assembly (IDE build)</td><td class="n">0.76</td><td class="n b">10.6</td><td class="bar"><span class="h" style="width:22px"></span></td></tr>
+<tr class="h"><td class="m">Hopper 6502 SBC v2</td><td class="n">14</td><td>Assembly (built on the board)</td><td class="n">0.83</td><td class="n b">11.7</td><td class="bar"><span class="h" style="width:29px"></span></td></tr>
+<tr class="s"><td class="m">OSI Superboard</td><td class="n">1</td><td>Assembly</td><td class="n">13.9</td><td class="n b">13.9</td><td class="bar"><span class="s" style="width:43px"></span></td></tr>
+<tr class="h"><td class="m">Hopper 6502 SBC v2</td><td class="n">14</td><td>C (<code>cc</code>, on the board)</td><td class="n">1.51</td><td class="n b">21.2</td><td class="bar"><span class="h" style="width:76px"></span></td></tr>
+<tr class="z"><td class="m">Z80 (CP/M)</td><td class="n">4</td><td>Assembly</td><td class="n">6.80</td><td class="n b">27.2</td><td class="bar"><span class="z" style="width:96px"></span></td></tr>
+<tr class="z"><td class="m">Z80 (CP/M)</td><td class="n">4</td><td>C (BD Systems 1.46)</td><td class="n">15.2</td><td class="n b">60.8</td><td class="bar"><span class="z" style="width:159px"></span></td></tr>
+<tr class="z"><td class="m">Z80 (CP/M)</td><td class="n">4</td><td>C (Interactive Systems ZC)</td><td class="n">18.5</td><td class="n b">74.0</td><td class="bar"><span class="z" style="width:175px"></span></td></tr>
+<tr class="h"><td class="m">Hopper 6502 SBC v2</td><td class="n">14</td><td>VM (<code>vasm</code>, on the board)</td><td class="n">5.84</td><td class="n b">81.8</td><td class="bar"><span class="h" style="width:182px"></span></td></tr>
+<tr class="z"><td class="m">Z80 (CP/M)</td><td class="n">4</td><td>C (Software Toolworks 2.0)</td><td class="n">25.4</td><td class="n b">102</td><td class="bar"><span class="z" style="width:199px"></span></td></tr>
+<tr class="z"><td class="m">Z80 (CP/M)</td><td class="n">4</td><td>C (Manx Aztec C 1.04)</td><td class="n">32.9</td><td class="n b">132</td><td class="bar"><span class="z" style="width:220px"></span></td></tr>
+<tr class="s"><td class="m">Apple II</td><td class="n">1.02</td><td>Pascal (Apple Pascal)</td><td class="n">160</td><td class="n b">163</td><td class="bar"><span class="s" style="width:237px"></span></td></tr>
+<tr class="s"><td class="m">Apple II</td><td class="n">1.02</td><td>FORTH (Fullforth)</td><td class="n">190</td><td class="n b">194</td><td class="bar"><span class="s" style="width:250px"></span></td></tr>
+<tr class="s"><td class="m">OSI</td><td class="n">1</td><td>XPLO</td><td class="n">245</td><td class="n b">245</td><td class="bar"><span class="s" style="width:268px"></span></td></tr>
+<tr class="s"><td class="m">Apple II</td><td class="n">1.02</td><td>Sweet 16</td><td class="n">292</td><td class="n b">298</td><td class="bar"><span class="s" style="width:284px"></span></td></tr>
+<tr class="s"><td class="m">Atari 800</td><td class="n">1.79</td><td>Pascal (Atari)</td><td class="n">190</td><td class="n b">340</td><td class="bar"><span class="s" style="width:294px"></span></td></tr>
+<tr class="s"><td class="m">Apple II</td><td class="n">1.02</td><td>UCSD Pascal</td><td class="n">516</td><td class="n b">526</td><td class="bar"><span class="s" style="width:328px"></span></td></tr>
+<tr class="s"><td class="m">Apple II</td><td class="n">1.02</td><td>BASIC (Integer)</td><td class="n">1,850</td><td class="n b">1,887</td><td class="bar"><span class="s" style="width:429px"></span></td></tr>
+<tr class="s"><td class="m">Apple II</td><td class="n">1.02</td><td>BASIC (Applesoft)</td><td class="n">2,806</td><td class="n b">2,862</td><td class="bar"><span class="s" style="width:461px"></span></td></tr>
+      </table>
+      <div class="key"><span><i style="background:var(--hop)"></i>Hopper 6502 SBC v2 (2026)</span><span><i style="background:var(--s65)"></i>6502 machines (BYTE, 1981 and 1983)</span><span><i style="background:var(--z80)"></i>Z80 at 4 MHz (BYTE)</span><span class="note">Bars on a log scale</span></div>
+    </section>
+  </div>
+  <div class="col">
+    <section class="panel">
+      <h2>Where we fit</h2>
+      <div class="big">
+        <div><b>1st</b><span>Assembly, clock for clock: ahead of the OSI's hand-written 6502 code</span></div>
+        <div><b>10×</b><span>Our C beats the fastest Z80 C in BYTE by wall clock (1.51 s v 15.2 s at 4 MHz)</span></div>
+      </div>
+      <ul style="margin-top:12px">
+        <li><b>Assembly:</b> 10.6 s at 1 MHz, against the OSI Superboard's 13.9 s. The 65C02's extra instructions (<code>STZ</code>, <code>BRA</code>, <code>(zp)</code>) help.</li>
+        <li><b>C:</b> 21 s at 1 MHz, within 2× of our assembly. No 6502 C compiler appears in either BYTE article; the best were Z80s at 4 MHz.</li>
+        <li><b>VM:</b> 82 s at 1 MHz: twice as fast as Apple Pascal's p-code (163 s), its 1980s cousin.</li>
+        <li><b>BASIC</b> on the same 6502 took 30 to 47 minutes for ten iterations.</li>
+      </ul>
+    </section>
+    <section class="panel">
+      <h2>How to read it</h2>
+      <ul>
+        <li><b>Wall clock</b> is what a stopwatch reads on that machine at its own clock.</li>
+        <li><b>Scaled to 1 MHz</b> is wall clock × MHz: our runs are emulated cycles ÷ 1,000,000.</li>
+        <li>Scaling is fair between 6502s. A Z80 needs about twice the clocks for the same work, so its scaled figure flatters the 6502.</li>
+        <li>Our times are cycles from the Enter to the prompt, so they include loading the program from the CompactFlash card and its exit; BYTE's ran from <code>10 iterations</code> to the count.</li>
+      </ul>
+    </section>
+    <section class="panel" style="flex:1">
+      <h2>Sources</h2>
+      <ul>
+        <li>Jim Gilbreath, <i>A High-Level Language Benchmark</i>, BYTE, September 1981.</li>
+        <li>Jim and Gary Gilbreath, <i>Eratosthenes Revisited</i>, BYTE, January 1983 (Table 1: readers' results, not verified by BYTE).</li>
+        <li>Transcribed in TTLSim, <span class="mono">Ida/Documentation/BYTE_Sieve_Reference.md</span>. Apple II at 1.02 MHz, Atari 800 at 1.79 MHz.</li>
+        <li>Ours: <span class="mono">Benchmarks/README.md</span>, measured by <span class="mono">RegularBenchmarkTests</span> and <span class="mono">SameWorkTests</span> on the emulated board.</li>
+      </ul>
+    </section>
+  </div>
+</main>
+<footer><span>Hopper 6502 SBC v2 at 14 MHz under BIOS 1.0 · <span class="mono">Benchmarks/Sieve.asm</span>, <span class="mono">Applets/C/Samples/sieve.c</span>, <span class="mono">Applets/VM/Samples/Sieve.vma</span></span><span>Figures as printed; BYTE's are seconds for ten iterations</span></footer>
+</body>
+</html>

@@ -1,0 +1,207 @@
+; The integer Mandelbrot of Gordon's TinyBasic: 79 x 25 characters, numbers in fiftieths
+; (fixed point, 50 = 1). The same work as C/Samples/mandel.c and Benchmarks/Mandelbrot.asm:
+; prints the picture and the time in ms.
+;
+;     for (y = -12; y <= 12; y++) {
+;         for (x = -49; x <= 29; x++) {
+;             c = x * 229 / 100;
+;             d = y * 416 / 100;
+;             a = c;
+;             b = d;
+;             n = 0;
+;             while (n < 16) {
+;                 q = b / 50;
+;                 s = b - q * 50;
+;                 t = (a * a - b * b) / 50 + c;
+;                 b = 2 * (a * q + a * s / 50) + d;
+;                 a = t;
+;                 p = a / 50;
+;                 q = b / 50;
+;                 if (p * p + q * q >= 5) {
+;                     break;
+;                 }
+;                 n++;
+;             }
+;             putchar(n < 16 ? glyphs[n] : ' ');
+;         }
+;         putchar('\n');
+;     }
+;
+; The variables are signed words (int) in zero page, the program's own (applets have
+; 0x59-0xDF and the VM uses 0x60-0x6F). Every multiplication and division the listing
+; writes is a MULI or DIVI (signed, truncated toward zero, as TinyBasic's / is); 2 * is an
+; add. The loops end on x == 30 and y == 13, which needs no signed compare.
+.CONST
+    ZP.TOP0         0x12
+    ZP.NEXT0        0x16
+    ZP.STR          0x1E
+    Print.String    0x22
+    Print.Char      0x24
+    Print.NewLine   0x28
+    Time.Millis     0x30
+    Long.Sub        0x36
+    Long.Print      0x3E
+    
+    ; the listing's variables, signed words
+    VA              0x80
+    VB              0x82
+    VC              0x84
+    VD              0x86
+    VP              0x88
+    VQ              0x8A
+    VS              0x8C
+    VT              0x8E
+    VX              0x90
+    VY              0x92
+
+.DATA
+    byte GLYPHS 46, 44, 39, 126, 61, 43, 58, 59, 42, 37, 38, 36, 79, 88, 66, 35
+    MS " ms\n"
+
+.MAIN
+    ; locals: n, a byte at 0; start, a long at -1 (BP-1 to BP-4)
+    ENTER 5
+    SYSCALL Time.Millis ; start = millis()
+    PUSHZQ ZP.TOP0
+    POPLQ -1
+
+    PUSHW 0xFFF4        ; y = -12
+    POPZW VY
+yLoop:
+    PUSHW 0xFFCF        ; x = -49
+    POPZW VX
+xLoop:
+    PUSHZW VX           ; a = c = x * 229 / 100
+    PUSHW 229
+    MULI
+    PUSHW 100
+    DIVI
+    DUPW
+    POPZW VC
+    POPZW VA
+    PUSHZW VY           ; b = d = y * 416 / 100
+    PUSHW 416
+    MULI
+    PUSHW 100
+    DIVI
+    DUPW
+    POPZW VD
+    POPZW VB
+    PUSHB0              ; n = 0
+    POPLB 0
+iterate:
+    PUSHLB 0            ; while (n < 16)
+    PUSHB 16
+    LTB
+    BZF plot
+    PUSHZW VB           ; q = b / 50
+    PUSHW 50
+    DIVI
+    POPZW VQ
+    PUSHZW VB           ; s = b - q * 50
+    PUSHZW VQ
+    PUSHW 50
+    MULI
+    SUBW
+    POPZW VS
+    PUSHZW VA           ; t = (a * a - b * b) / 50 + c
+    DUPW
+    MULI
+    PUSHZW VB
+    DUPW
+    MULI
+    SUBW
+    PUSHW 50
+    DIVI
+    PUSHZW VC
+    ADDW
+    POPZW VT
+    PUSHZW VA           ; b = 2 * (a * q + a * s / 50) + d
+    PUSHZW VQ
+    MULI
+    PUSHZW VA
+    PUSHZW VS
+    MULI
+    PUSHW 50
+    DIVI
+    ADDW
+    DUPW
+    ADDW
+    PUSHZW VD
+    ADDW
+    POPZW VB
+    PUSHZW VT           ; a = t
+    DUPW
+    POPZW VA
+    PUSHW 50            ; p = a / 50
+    DIVI
+    POPZW VP
+    PUSHZW VB           ; q = b / 50
+    PUSHW 50
+    DIVI
+    POPZW VQ
+    PUSHZW VP           ; if (p * p + q * q >= 5) break
+    DUPW
+    MULI
+    PUSHZW VQ
+    DUPW
+    MULI
+    ADDW
+    PUSHW 5
+    LTW
+    BZF plot
+    INCLB 0             ; n++
+    BRAR iterate
+plot:
+    PUSHLB 0            ; putchar(n < 16 ? glyphs[n] : ' ')
+    PUSHB 16
+    LTB
+    BZF blank
+    PUSHLB 0
+    PUSHB0
+    PUSHDAX GLYPHS
+    READB
+    BRAF show
+blank:
+    PUSHB 32
+show:
+    POPA
+    SYSCALL Print.Char
+
+    PUSHZW VX           ; x++, while (x <= 29)
+    PUSHW1
+    ADDW
+    DUPW
+    POPZW VX
+    PUSHW 30
+    NEW
+    BNZR xLoop
+    SYSCALL Print.NewLine
+
+    PUSHZW VY           ; y++, while (y <= 12)
+    PUSHW1
+    ADDW
+    DUPW
+    POPZW VY
+    PUSHW 13
+    NEW
+    BNZR yLoop
+
+    SYSCALL Time.Millis ; printf("%ld ms\n", millis() - start)
+    PUSHZQ ZP.TOP0
+    POPZQ ZP.NEXT0
+    PUSHLQ -1
+    POPZQ ZP.TOP0
+    SYSCALL Long.Sub
+    PUSHZQ ZP.NEXT0
+    POPZQ ZP.TOP0
+    SYSCALL Long.Print
+    PUSHD MS
+    POPZW ZP.STR
+    SYSCALL Print.String
+
+    DROPW
+    DROPW
+    DROPB
+    LEAVE
+    HALT

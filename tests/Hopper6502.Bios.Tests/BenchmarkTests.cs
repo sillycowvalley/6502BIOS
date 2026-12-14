@@ -30,6 +30,7 @@ public class BenchmarkTests
         m.Disk.Write("bin/ls", Builds.Applet("Commands/ls.asm").Image, true);
         m.Disk.Write("hello.c", Sample("C/Samples/hello.c"), false);
         m.Disk.Write("vhello.vma", Sample("VM/Samples/Hello.vma"), false);
+        m.Disk.Write("vsieve.vma", Sample("VM/Samples/Sieve.vma"), false);
         m.Disk.Write("text.txt", Encoding.ASCII.GetBytes(string.Concat(Enumerable.Range(0, 200).Select(i => $"line {i}\n"))), false);
         m.Boot();
         return m;
@@ -41,6 +42,18 @@ public class BenchmarkTests
         m.Type(line + "\r");
         m.WaitFor("\n", 50_000_000);
         long start = m.LastMatchCycle;
+        m.WaitFor("$ ", 20_000_000_000);
+        return m.LastMatchCycle - start;
+    }
+
+    /// <summary>As Measure, to the prompt after the line the command chained to (cc chains to asm).</summary>
+    private static long MeasureChained(BoardConsole m, string line)
+    {
+        m.Mark();
+        m.Type(line + "\r");
+        m.WaitFor("\n", 50_000_000);
+        long start = m.LastMatchCycle;
+        m.WaitFor("$ ", 20_000_000_000);
         m.WaitFor("$ ", 20_000_000_000);
         return m.LastMatchCycle - start;
     }
@@ -57,11 +70,15 @@ public class BenchmarkTests
     {
         var m = Machine();
         Report("ls -l /bin (6 files)", Measure(m, "ls -l /bin"), Recorded.Ls);
-        Report("Load /bin/cc (18.0 KB), no arguments", Measure(m, "cc"), Recorded.LoadCc);
+        Report("Load /bin/cc (17.2 KB), no arguments", Measure(m, "cc"), Recorded.LoadCc);
         Report("systest FILL (save 32 x 256 bytes)", Measure(m, "systest FILL W.DAT 32"), Recorded.Save32);
-        Report("cc hello (compile hello.c)", Measure(m, "cc hello"), Recorded.CcHello);
-        Report("hello (compiled hello.c)", Measure(m, "hello"), Recorded.RunHello);
+        // cc on a card of its own (CcTests.Card: cc, asm, the C runtime and hello.c in /c), so the
+        // others keep the card they were recorded on (ls and loads walk the whole directory)
+        var c = CcTests.Card(TestPaths.Repo(Path.Combine("Applets", "C", "Samples", "hello.c")));
+        Report("cc hello (compile hello.c, then asm)", MeasureChained(c, "cc hello"), Recorded.CcHello);
+        Report("hello (compiled hello.c)", Measure(c, "hello"), Recorded.RunHello);
         Report("vasm vhello", Measure(m, "vasm vhello"), Recorded.Vasm);
+        Report("vasm vsieve (Sieve.vma, 172 lines)", Measure(m, "vasm vsieve"), Recorded.VasmSieve);
         Report("vhello (a VM program) through vm", Measure(m, "vhello"), Recorded.Vm);
         Report("SYSTEST MATH (Long maths)", Measure(m, "systest MATH"), Recorded.Math);
         Report("SYSTEST HEAP (heap stress)", Measure(m, "systest HEAP"), Recorded.Heap);
@@ -80,6 +97,22 @@ public class BenchmarkTests
         Report("edit: open text.txt (1.6 KB)", open, Recorded.EditOpen);
         Report("edit: ^K D (save and exit)", m.LastMatchCycle - start, Recorded.EditSave);
         m.Disk.Check();
+    }
+
+    /// <summary>
+    /// asm (Applets/Asm) on the .asm cc writes for a C sample: cc compiles it (and chains to asm)
+    /// on a card of its own (CcTests.Card), then "asm NAME.asm" alone is timed. Docs/Asm.md has the figures.
+    /// </summary>
+    [Theory]
+    [InlineData("sieve.c", Recorded.AsmSieveC)]
+    [InlineData("snake.c", Recorded.AsmSnakeC)]
+    public void Asm(string sample, long recorded)
+    {
+        string name = Path.GetFileNameWithoutExtension(sample);
+        var c = CcTests.Card(TestPaths.Repo(Path.Combine("Applets", "C", "Samples", sample)));
+        Assert.Contains(name + ": ", CcTests.Compile(c, name));
+        int size = c.Disk.Read("c/" + name + ".asm").Length;
+        Report($"asm {name}.asm ({size / 1024.0:F1} KB)", Measure(c, "asm " + name + ".asm"), recorded);
     }
 
     [Fact]
@@ -112,19 +145,22 @@ public class BenchmarkTests
     /// <summary>The v2 figures in Docs/BIOS.md (14 MHz).</summary>
     internal static class Recorded
     {
-        public const long Ls = 210_208;
-        public const long LoadCc = 396_152;
-        public const long Save32 = 873_501;
-        public const long CcHello = 590_607;
-        public const long RunHello = 30_942;
-        public const long Vasm = 413_161;
-        public const long Vm = 139_450;
-        public const long Math = 1_400_947;
-        public const long Heap = 42_343_642;
-        public const long EditOpen = 1_315_911;
-        public const long EditSave = 3_925_963;
-        public const long CFile = 476_957;
-        public const long Hex = 15_515_291;
-        public const long LoadVasm = 584_308;
+        public const long Ls = 209_784;
+        public const long LoadCc = 412_288;
+        public const long Save32 = 900_914;
+        public const long CcHello = 2_603_800;
+        public const long RunHello = 54_409;
+        public const long Vasm = 320_615;
+        public const long VasmSieve = 1_019_933;
+        public const long Vm = 155_937;
+        public const long Math = 1_427_237;
+        public const long Heap = 42_352_862;
+        public const long EditOpen = 1_301_215;
+        public const long EditSave = 3_910_051;
+        public const long CFile = 501_872;
+        public const long Hex = 19_310_527;
+        public const long LoadVasm = 619_703;
+        public const long AsmSieveC = 4_776_369;
+        public const long AsmSnakeC = 28_803_771;
     }
 }

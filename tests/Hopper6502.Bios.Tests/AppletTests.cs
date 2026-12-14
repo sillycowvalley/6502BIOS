@@ -119,16 +119,104 @@ public class AppletTests
     }
 
     [Fact]
-    public void VmMultiplyDivideAndModulo()
+    public void VasmPrintsOnlyItsBannerAndResult()
     {
-        // 300 * 7 = 2100 (0x0834), 1000 / 7 = 142 (0x008E), 1000 % 7 = 6; each prints MSB then LSB
-        const string source =
+        var m = With(("bin/vasm", "VM/vasm.asm"));
+        m.Disk.Write("hello.vma", Sample("VM/Samples/Hello.vma"), false);
+        m.Boot();
+        Assert.Equal("VM Assembler v1.0\nhello Created\n", Run(m, "vasm hello", 4_000_000_000).Replace("\r", ""));
+    }
+
+    [Fact]
+    public void VasmStopsCleanlyWhenMemoryRunsOut()
+    {
+        // thousands of labels in one function: their nodes fill the heap
+        var source = new StringBuilder(".MAIN\n");
+        for (int i = 0; i < 3500; i++) source.Append($"L{i:D4}:\n");
+        source.Append("    HALT\n");
+        var m = With(("bin/vasm", "VM/vasm.asm"));
+        m.Disk.Write("big.vma", Encoding.ASCII.GetBytes(source.ToString()), false);
+        m.Boot();
+        string text = Run(m, "vasm big", 8_000_000_000).Replace("\r", "");
+        Assert.Contains("Failed to create new label", text);
+        Assert.DoesNotContain("Created", text);
+        Assert.DoesNotContain(m.Disk.AllFiles(), f => f.Name == "big");
+        Assert.Contains("memory 54526 bytes free", Run(m, "mem"));   // the heap is whole again
+        m.Disk.Check();
+    }
+
+    [Theory]
+    [InlineData("300 7 MULW", "0834")]
+    [InlineData("1000 7 DIVW", "008E")]
+    [InlineData("1000 7 MODW", "0006")]
+    [InlineData("0xFFFF 2 DIVW", "7FFF")]
+    [InlineData("0xFFFF 0x8001 MODW", "7FFE")]      // a divisor above 0x8000
+    [InlineData("0xFFFF 0xFFFF MULW", "0001")]      // the low 16 bits
+    [InlineData("0xFFCF 229 MULI", "D42B")]         // -49 * 229 = -11221
+    [InlineData("0xD42B 100 DIVI", "FF90")]         // -11221 / 100 = -112
+    [InlineData("0xD42B 100 MODI", "FFEB")]         // -11221 % 100 = -21
+    [InlineData("1000 0xFFF9 DIVI", "FF72")]        // 1000 / -7 = -142
+    [InlineData("0xFC18 7 MODI", "FFFA")]           // -1000 % 7 = -6
+    [InlineData("0xFC18 0xFFF9 DIVI", "008E")]      // -1000 / -7 = 142
+    [InlineData("7 0xFFFD MODI", "0001")]           // 7 % -3 = 1
+    [InlineData("0x8000 1 DIVI", "8000")]           // -32768 / 1
+    [InlineData("0xFFFD 0xFFFB MULI", "000F")]      // -3 * -5 = 15
+    [InlineData("0xFFFD 5 MULI", "FFF1")]           // -3 * 5 = -15
+    [InlineData("0x8000 2 MULI", "0000")]           // -32768 * 2: the low 16 bits
+    [InlineData("0x1234 0x10 DIVW", "0123")]         // a byte divisor
+    [InlineData("0x1234 0x10 MODW", "0004")]
+    [InlineData("0x00FF 0x10 DIVW", "000F")]         // a byte divisor, a zero high byte
+    [InlineData("0xFF38 50 DIVI", "FFFC")]           // -200 / 50 = -4
+    [InlineData("0x1234 0 DIVW", "FFFF")]            // by 0
+    [InlineData("0x1234 0x0100 DIVW", "0012")]       // the 16-bit path
+    public void VmMultiplyDivideAndModulo(string operation, string expected)
+    {
+        // NEXT TOP op: each prints the result MSB then LSB
+        string[] parts = operation.Split(' ');
+        string source =
             ".CONST\n    Print.Hex 0x26\n    Print.NewLine 0x28\n.MAIN\n" +
-            "    PUSHW 300\n    PUSHW 7\n    MULW\n    POPA\n    SYSCALL Print.Hex\n    POPA\n    SYSCALL Print.Hex\n" +
-            "    PUSHW 1000\n    PUSHW 7\n    DIVW\n    POPA\n    SYSCALL Print.Hex\n    POPA\n    SYSCALL Print.Hex\n" +
-            "    PUSHW 1000\n    PUSHW 7\n    MODW\n    POPA\n    SYSCALL Print.Hex\n    POPA\n    SYSCALL Print.Hex\n" +
-            "    SYSCALL Print.NewLine\n    HALT\n";
-        Assert.Contains("0834008E0006\n", RunVm(source));
+            $"    PUSHW {parts[0]}\n    PUSHW {parts[1]}\n    {parts[2]}\n" +
+            "    POPA\n    SYSCALL Print.Hex\n    POPA\n    SYSCALL Print.Hex\n    SYSCALL Print.NewLine\n    HALT\n";
+        Assert.Contains(expected + "\n", RunVm(source));
+    }
+
+    /// <summary>SYSCALL with the Long IDs the BIOS no longer has: vm runs them (System/Long).</summary>
+    [Theory]
+    [InlineData(123456, -7, "LongMul")]
+    [InlineData(-1000000, 3, "LongDiv")]
+    [InlineData(-1000000, 3, "LongMod")]
+    [InlineData(int.MaxValue, 65536, "LongDiv")]
+    [InlineData(7, 0, "LongDiv")]
+    [InlineData(7, 0, "LongMod")]
+    [InlineData(70000, 70000, "LongMul")]
+    [InlineData(-5, 3, "LongAdd")]
+    [InlineData(-5, 3, "LongSub")]
+    [InlineData(-5, 3, "LongLT")]
+    [InlineData(-5, 3, "LongGE")]
+    public void VmLongCalls(int a, int b, string call)
+    {
+        // NEXT = a, TOP = b, the call; prints C, then NEXT in decimal
+        static string Words(int v) => $"PUSHW {(uint)v >> 16}\n    POPZW ZP.HI\n    PUSHW {v & 0xFFFF}\n";
+        string source =
+            ".CONST\n    ZP.NEXT0 0x16\n    ZP.NEXT2 0x18\n    ZP.TOP0 0x12\n    ZP.TOP2 0x14\n" +
+            "    Print.Hex 0x26\n    Print.Space 0x2A\n    Print.NewLine 0x28\n    Long.Print 0x3E\n" +
+            "    LongAdd 0x34\n    LongSub 0x36\n    LongMul 0x38\n    LongDiv 0x3A\n    LongMod 0x3C\n    LongLT 0x40\n    LongGE 0x4A\n" +
+            ".MAIN\n" +
+            "    " + Words(a).Replace("ZP.HI", "ZP.NEXT2") + "    POPZW ZP.NEXT0\n" +
+            "    " + Words(b).Replace("ZP.HI", "ZP.TOP2") + "    POPZW ZP.TOP0\n" +
+            $"    SYSCALL {call}\n    PUSHC\n    POPA\n    SYSCALL Print.Hex\n    SYSCALL Print.Space\n" +
+            "    PUSHZQ ZP.NEXT0\n    POPZQ ZP.TOP0\n    SYSCALL Long.Print\n    SYSCALL Print.NewLine\n    HALT\n";
+        string expected = call switch
+        {
+            "LongMul" => "01 " + unchecked(a * b),
+            "LongDiv" => b == 0 ? "00 " + a : "01 " + a / b,
+            "LongMod" => b == 0 ? "00 " + a : "01 " + a % b,
+            "LongAdd" => "01 " + (a + b),
+            "LongSub" => "01 " + (a - b),
+            "LongLT" => (a < b ? "01 " : "00 ") + a,
+            _ => (a >= b ? "01 " : "00 ") + a,
+        };
+        Assert.Contains(expected + "\n", RunVm(source));
     }
 
     [Fact]
@@ -175,59 +263,6 @@ public class AppletTests
         string text = Run(m, "vm notes.txt").Replace("\r", "");
         Assert.Equal("Bad Binary\n", text);
         Assert.Contains("memory", Run(m, "mem"));
-        m.Disk.Check();
-    }
-
-    [Theory]
-    [InlineData("hello.c", "", "Hello World!")]
-    [InlineData("Fibo.c", "", "Fibo(10) = 55")]
-    [InlineData("Loop.c", "", "10000")]
-    [InlineData("Args.c", " ONE", "Argument:   ONE")]
-    public void CcCompilesSamplesAndTheyRun(string sample, string args, string expected)
-    {
-        var m = With(("bin/cc", "C/CC.asm"));
-        string name = Path.GetFileNameWithoutExtension(sample);
-        m.Disk.Write(name + ".c", Sample("C/Samples/" + sample), false);
-        m.Boot();
-        string compile = Run(m, "cc " + name, 8_000_000_000);
-        Assert.True(m.Disk.Files().Any(f => f.Name == name && f.Executable), compile);
-        Assert.Contains(expected, Run(m, name + args, 8_000_000_000));
-        m.Disk.Check();
-    }
-
-    [Fact]
-    public void CcIntIsSignedAndPointersAreNot()
-    {
-        const string source =
-            "void main() {\n" +
-            "    int i; int x; char* p; char* q;\n" +
-            "    x = -49;\n" +
-            "    printf(\"%d %d\\n\", x * 229 / 100, x % 3);\n" +
-            "    for (i = -2; i <= 1; i++) { printf(\"%d \", i); }\n" +
-            "    if (x < 5) { printf(\"lt \"); }\n" +
-            "    i = 32767; i++; printf(\"%d\\n\", i);\n" +
-            "    p = malloc(30000); q = p + 29000;\n" +
-            "    if (p < q) { printf(\"pointers\\n\"); }\n" +
-            "}\n";
-        var m = With(("bin/cc", "C/CC.asm"));
-        m.Disk.Write("signed.c", Encoding.ASCII.GetBytes(source), false);
-        m.Boot();
-        string compile = Run(m, "cc signed", 8_000_000_000);
-        Assert.True(m.Disk.Files().Any(f => f.Name == "signed" && f.Executable), compile);
-        string text = Run(m, "signed").Replace("\r", "");
-        Assert.Contains("-112 -1\n-2 -1 0 1 lt -32768\npointers\n", text);
-        m.Disk.Check();
-    }
-
-    [Fact]
-    public void CcCompilesTypeAndTheProgramRuns()
-    {
-        var m = With(("bin/cc", "C/CC.asm"));
-        m.Disk.Write("type.c", Sample("C/Tools/Type.c"), false);
-        m.Boot();
-        string text = Run(m, "cc type.c", 4_000_000_000);
-        Assert.True(m.Disk.Files().Any(f => f.Name == "type" && f.Executable), text);
-        Assert.Contains("FILE* fp = fopen(arg, \"r\");", Run(m, "type type.c").Replace("\r", ""));
         m.Disk.Check();
     }
 

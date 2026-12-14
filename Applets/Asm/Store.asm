@@ -81,7 +81,11 @@ unit Store
 
     checkRoom()
     {
-        // tokW + 16 must stay below symTop
+        // tokW + 16 must stay below symTop: it does while tokW's page is 2 or more below
+        LDA AZ.tokWH
+        INC A
+        CMP AZ.symTopH
+        if (NC) { return; }
         CLC
         LDA AZ.tokWL
         ADC #16
@@ -110,6 +114,10 @@ unit Store
         STA [AZ.tokW]
         INC AZ.tokWL
         if (Z) { INC AZ.tokWH }
+        LDA AZ.tokWH                          // checkRoom's quick test
+        INC A
+        CMP AZ.symTopH
+        if (NC) { return; }
         checkRoom();
     }
 
@@ -139,19 +147,24 @@ unit Store
         STA AZ.tokH
     }
 
+    // Each token kind's size, Eof ... Str (0: from the count after it); a symbol's is 1.
+    const byte[] sizes = { 1, 1, 2, 2, 4, 0, 5, 2, 0 };
+
     // Moves past line marks (counting lines) and file marks at AZ.tok.
     Skip()
     {
         loop
         {
             LDA [AZ.tok]
+            CMP #(Tk.Resume + 1)
+            if (C) { break; }                 // not a mark
             CMP # Tk.NL
             if (Z)
             {
                 INC AZ.lineL
                 if (Z) { INC AZ.lineH }
-                LDA #1
-                addTok();
+                INC AZ.tokL
+                if (Z) { INC AZ.tokH }
                 continue;
             }
             CMP # Tk.NLs
@@ -206,7 +219,10 @@ unit Store
     Advance()
     {
         Size();
-        addTok();
+        CLC
+        ADC AZ.tokL
+        STA AZ.tokL
+        if (C) { INC AZ.tokH }
         Skip();
     }
 
@@ -214,68 +230,86 @@ unit Store
     Size()
     {
         LDA [AZ.tok]
-        CMP # Tk.Id
-        if (Z)
-        {
-            LDY #1
-            LDA [AZ.tok], Y
-            ASL A
-            INC A
-            INC A
-            return;
-        }
-        CMP # Tk.Num
-        if (Z) { LDA #5 return; }
-        CMP # Tk.Str
-        if (Z)
-        {
-            LDY #1
-            LDA [AZ.tok], Y
-            INC A
-            INC A
-            return;
-        }
-        CMP # Tk.Byte
-        if (Z) { LDA #2 return; }
-        CMP # Tk.File
-        if (Z) { LDA #2 return; }
-        LDA #1
+        CMP #(Tk.Str + 1)
+        if (C) { LDA #1 return; }
+        TAX
+        LDA sizes, X
+        if (NZ) { return; }
+        LDY #1
+        LDA [AZ.tok], Y                       // Id: 2 + 2 x parts, Str: 2 + characters
+        CPX # Tk.Id
+        if (Z) { ASL A }
+        INC A
+        INC A
     }
 
     // A = n (1, 2 ...): Out: A = the kind of the nth token after the current one.
     // AZ.tok and the line are kept.
     PeekKind()
     {
+        LDX AZ.tokL
+        STX AZ.pkL
+        LDX AZ.tokH
+        STX AZ.pkH
+        PeekMore();
+    }
+
+    // After PeekKind: A = n (1, 2 ...): Out: A = the kind of the nth token after the one it found.
+    PeekMore()
+    {
         STA AZ.t2
-        LDA AZ.tokL
-        PHA
-        LDA AZ.tokH
-        PHA
-        LDA AZ.lineL
-        PHA
-        LDA AZ.lineH
-        PHA
-        LDA AZ.file
-        PHA
         loop
         {
-            Advance();
+            // past the token
+            LDA [AZ.pk]
+            CMP #(Tk.Str + 1)
+            if (C) { LDA #1 }
+            else
+            {
+                TAX
+                LDA sizes, X
+                if (Z)
+                {
+                    LDY #1
+                    LDA [AZ.pk], Y
+                    CPX # Tk.Id
+                    if (Z) { ASL A }
+                    INC A
+                    INC A
+                }
+            }
+            CLC
+            ADC AZ.pkL
+            STA AZ.pkL
+            if (C) { INC AZ.pkH }
+            // past the marks after it
+            loop
+            {
+                LDA [AZ.pk]
+                CMP #(Tk.Resume + 1)
+                if (C) { break; }
+                CMP # Tk.NL
+                if (Z) { LDA #1 }
+                else
+                {
+                    CMP # Tk.NLs
+                    if (Z) { LDA #2 }
+                    else
+                    {
+                        CMP # Tk.Resume
+                        if (NZ) { break; }
+                        LDA #4
+                    }
+                }
+                CLC
+                ADC AZ.pkL
+                STA AZ.pkL
+                if (C) { INC AZ.pkH }
+            }
             DEC AZ.t2
             if (Z) { break; }
         }
-        LDA [AZ.tok]
-        STA AZ.t2
-        PLA
-        STA AZ.file
-        PLA
-        STA AZ.lineH
-        PLA
-        STA AZ.lineL
-        PLA
-        STA AZ.tokH
-        PLA
-        STA AZ.tokL
-        LDA AZ.t2
+        LDA [AZ.pk]
     }
 
     // The current token is an Id: Out: A = its parts, AZ.name = its first part's entry.
@@ -305,20 +339,51 @@ unit Store
         STA AZ.nameH
     }
 
-    // Out: Z set if the current token is a one-part Id that is keyword A (Names.Kw).
+    // Out: Z set if the current token is a one-part Id that is keyword A (Names.Kw); for a
+    // one-part Id, AZ.name = its entry.
     IsKw()
     {
-        PHA
+        ASL A
+        TAX
         LDA [AZ.tok]
         CMP # Tk.Id
-        if (NZ) { PLA LDA #1 return; }        // NZ
+        if (NZ) { return; }                   // NZ
         LDY #1
         LDA [AZ.tok], Y
         CMP #1
-        if (NZ) { PLA LDA #1 return; }
-        IdFirst();
-        PLA
-        Names.Is();
+        if (NZ) { return; }
+        INY
+        LDA [AZ.tok], Y
+        STA AZ.nameL
+        INY
+        LDA [AZ.tok], Y
+        STA AZ.nameH
+        CMP AZ.keywords+1, X
+        if (NZ) { return; }
+        LDA AZ.nameL
+        CMP AZ.keywords, X
+    }
+
+    // Out: Z clear if the current token is a one-part Id that is a keyword starting a
+    // statement (if ... continue); for a one-part Id, AZ.name = its entry.
+    IsStatementKw()
+    {
+        LDA [AZ.tok]
+        CMP # Tk.Id
+        if (NZ) { LDA #0 return; }
+        LDY #1
+        LDA [AZ.tok], Y
+        CMP #1
+        if (NZ) { LDA #0 return; }
+        INY
+        LDA [AZ.tok], Y
+        STA AZ.nameL
+        INY
+        LDA [AZ.tok], Y
+        STA AZ.nameH
+        LDY # Names.oFlags
+        LDA [AZ.name], Y
+        AND # Names.Statement
     }
 
     // Expects symbol A at the current token and moves past it; stops with an error otherwise.

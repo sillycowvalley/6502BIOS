@@ -426,39 +426,26 @@ unit Source
         STA ZP.STRH
         LDA # File.FileType.Any
         File.StartLoad();
-        STZ AZ.rdLeftL
-        STZ AZ.rdLeftH
-        STZ AZ.rdOffL
-        STZ AZ.rdOffH
+        LDA #1
+        STA AZ.rdEmpty
+        STZ AZ.rdChunksL
+        STZ AZ.rdChunksH
     }
 
-    // Out: C set and A = the next byte of the file; C clear at its end.
-    readByte()
+    // Reads the file's next chunk into FileDataBuffer. Out: C clear at the end of the file.
+    nextChunk()
     {
-        LDA AZ.rdLeftL
-        ORA AZ.rdLeftH
-        if (Z)
-        {
-            File.NextStream();
-            if (NC) { return; }
-            LDA File.TransferLengthL
-            STA AZ.rdLeftL
-            LDA File.TransferLengthH
-            STA AZ.rdLeftH
-            STZ AZ.rdPos
-            ORA AZ.rdLeftL
-            if (Z) { CLC return; }
-        }
-        LDX AZ.rdPos
-        LDA File.FileDataBuffer, X
-        INC AZ.rdPos
-        PHA
-        LDA AZ.rdLeftL
-        if (Z) { DEC AZ.rdLeftH }
-        DEC AZ.rdLeftL
-        INC AZ.rdOffL
-        if (Z) { INC AZ.rdOffH }
-        PLA
+        File.NextStream();
+        if (NC) { return; }
+        LDA File.TransferLengthL
+        ORA File.TransferLengthH
+        if (Z) { CLC return; }
+        LDA File.TransferLengthL
+        STA AZ.rdEnd                         // 0 for 256
+        STZ AZ.rdPos
+        STZ AZ.rdEmpty
+        INC AZ.rdChunksL
+        if (Z) { INC AZ.rdChunksH }
         SEC
     }
 
@@ -468,22 +455,49 @@ unit Source
         STZ AZ.lineLen
         loop
         {
-            readByte();
-            if (NC)
+            LDA AZ.rdEmpty
+            if (NZ)
             {
-                LDA AZ.lineLen
-                if (NZ) { SEC }
-                return;
+                nextChunk();
+                if (NC)
+                {
+                    LDA AZ.lineLen
+                    if (NZ) { SEC }
+                    return;
+                }
             }
-            CMP #0x0A
-            if (Z) { SEC return; }
-            CMP #0x0D
-            if (Z) { continue; }
+            LDY AZ.rdPos
             LDX AZ.lineLen
-            CPX #255
-            if (Z) { continue; }             // too long: the rest is dropped
-            STA AZ.lineBuf, X
-            INC AZ.lineLen
+            loop
+            {
+                LDA File.FileDataBuffer, Y
+                INY
+                CMP #0x0A
+                if (Z)
+                {
+                    STX AZ.lineLen
+                    STY AZ.rdPos
+                    CPY AZ.rdEnd
+                    if (Z) { LDA #1 STA AZ.rdEmpty }
+                    SEC
+                    return;
+                }
+                CMP #0x0D
+                if (NZ)
+                {
+                    CPX #255
+                    if (NZ)                  // too long: the rest is dropped
+                    {
+                        STA AZ.lineBuf, X
+                        INX
+                    }
+                }
+                CPY AZ.rdEnd
+                if (Z) { break; }
+            }
+            STX AZ.lineLen
+            LDA #1
+            STA AZ.rdEmpty
         }
     }
 
@@ -510,6 +524,7 @@ unit Source
                     commentScan();
                     return;
                 }
+                STZ AZ.linePos               // not one: the line from its start
             }
         }
         LDA AZ.active
@@ -521,9 +536,15 @@ unit Source
         LDA AZ.inComment
         if (Z)
         {
-            STZ AZ.linePos
+            // past the spaces at its start (skipped above) unless that was a directive's line
+            LDA AZ.linePos
+            PHA
             usesLine();
+            PLA
             if (C) { return; }
+            STA AZ.linePos
+            tokenise();
+            return;
         }
         STZ AZ.linePos
         tokenise();
@@ -531,15 +552,16 @@ unit Source
 
     skipSpaces()
     {
+        LDX AZ.linePos
         loop
         {
-            LDX AZ.linePos
             LDA AZ.lineBuf, X
-            if (Z) { return; }
+            if (Z) { break; }
             CMP #0x21
-            if (C) { return; }
-            INC AZ.linePos
+            if (C) { break; }
+            INX
         }
+        STX AZ.linePos
     }
 
     // AZ.inComment after the line, for a line that is not tokenised
@@ -599,9 +621,34 @@ unit Source
         STX AZ.t0
         loop
         {
+            // a letter, digit or '_'
             LDA AZ.lineBuf, X
-            isWordChar();
-            if (NC) { break; }
+            CMP #'a'
+            if (C)
+            {
+                CMP #('z' + 1)
+                if (C) { break; }
+            }
+            else
+            {
+                CMP #'A'
+                if (C)
+                {
+                    CMP #('Z' + 1)
+                    if (C)
+                    {
+                        CMP #'_'
+                        if (NZ) { break; }
+                    }
+                }
+                else
+                {
+                    CMP #'0'
+                    if (NC) { break; }
+                    CMP #('9' + 1)
+                    if (C) { break; }
+                }
+            }
             INX
         }
         STX AZ.linePos
@@ -945,6 +992,12 @@ unit Source
     // 'uses "path"' at the start of the line: reads that unit now. Out: C set if it was one.
     usesLine()
     {
+        // only a line that starts with 'u' is looked at further
+        skipSpaces();
+        LDX AZ.linePos
+        LDA AZ.lineBuf, X
+        CMP #'u'
+        if (NZ) { CLC return; }
         word();
         if (NC) { CLC return; }
         LDA # Names.Kw.Uses
@@ -1016,9 +1069,13 @@ unit Source
         PHA
         LDA AZ.lineH
         PHA
-        LDA AZ.rdOffL
+        LDA AZ.rdChunksL
         PHA
-        LDA AZ.rdOffH
+        LDA AZ.rdChunksH
+        PHA
+        LDA AZ.rdPos
+        PHA
+        LDA AZ.rdEmpty
         PHA
         LDA AZ.inComment
         PHA
@@ -1027,7 +1084,11 @@ unit Source
         PLA
         STA AZ.inComment
         PLA
-        STA AZ.t1                            // where it was: rdOff
+        STA AZ.sH                            // where it was: rdEmpty, rdPos, rdChunks
+        PLA
+        STA AZ.sL
+        PLA
+        STA AZ.t1
         PLA
         STA AZ.t0
         PLA
@@ -1054,36 +1115,39 @@ unit Source
         STA AZ.pH
         LDY # Names.oLen
         LDA [AZ.p], Y
-        STA AZ.t2
-        LDX #0
-        LDY # Names.oChars
+        TAX
+        CLC
+        ADC # Names.oChars
+        TAY
+        STZ AZ.pathBuf, X
         loop
         {
-            LDA AZ.t2
-            if (Z) { break; }
+            DEX
+            if (MI) { break; }
+            DEY
             LDA [AZ.p], Y
             STA AZ.pathBuf, X
-            INX
-            INY
-            DEC AZ.t2
         }
-        LDA #0
-        STA AZ.pathBuf, X
         openAny();
         STZ ZP.LastError
+        // its chunks up to the one it was in, then the position in that one
         loop
         {
-            LDA AZ.rdOffL
+            LDA AZ.rdChunksL
             CMP AZ.t0
             if (Z)
             {
-                LDA AZ.rdOffH
+                LDA AZ.rdChunksH
                 CMP AZ.t1
                 if (Z) { break; }
             }
-            readByte();
+            nextChunk();
             if (NC) { break; }
         }
+        LDA AZ.sL
+        STA AZ.rdPos
+        LDA AZ.sH
+        STA AZ.rdEmpty
         SEC
     }
 
@@ -1131,7 +1195,7 @@ unit Source
                 continue;
             }
             CMP #0x21
-            if (NC) { INC AZ.linePos continue; }
+            if (NC) { skipSpaces(); continue; }
             CMP #'/'
             if (Z)
             {

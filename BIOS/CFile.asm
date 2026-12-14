@@ -196,19 +196,7 @@ unit CFile
     // NEXT = IDY * ACC (the byte count of an FRead / FWrite), countL/H = 0
     byteCount()
     {
-        LDA ZP.IDYL
-        STA ZP.NEXT0
-        LDA ZP.IDYH
-        STA ZP.NEXT1
-        STZ ZP.NEXT2
-        STZ ZP.NEXT3
-        LDA ZP.ACCL
-        STA ZP.TOP0
-        LDA ZP.ACCH
-        STA ZP.TOP1
-        STZ ZP.TOP2
-        STZ ZP.TOP3
-        Long.Mul();
+        Long.MulWords();
         STZ countL
         STZ countH
     }

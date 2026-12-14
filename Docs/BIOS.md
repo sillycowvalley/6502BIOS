@@ -10,32 +10,39 @@ if it stops fitting.
 
 | Board | Symbols | Disk | Console | Image | Free below the vectors |
 |-------|---------|------|---------|------:|------:|
-| **v2** | `CPU_14MHZ` (or `CPU_8MHZ` at bring-up), `W65C22_VIA`, `UART_16C550` | CompactFlash, with folders | TL16C550C, 115200 baud, RTS/CTS | 7,940 bytes | 246 bytes |
+| **v2** | `CPU_14MHZ` (or `CPU_8MHZ` at bring-up), `W65C22_VIA`, `UART_16C550` | CompactFlash, with folders | TL16C550C, 115200 baud, RTS/CTS | 7,408 bytes | 778 bytes |
 
 The v3 board ([Board3V3.md](Research/Board3V3.md)) has its
 own copy of the BIOS in `BIOS/V3/`, with its own copy of `Interface/`, kept as it is until the v3
 work starts; it is described below under [v3](#v3).
 
+**Version.** The v2 BIOS is version **1.0**, shown at boot as `system ready 1.0`. The version is
+in one place, the `SystemReady` string in `BIOS/Messages.asm`, and is bumped by hand (the minor
+number, or the major one for a change that breaks applets) when a BIOS change lands on main.
+Programs cannot read it. The IDE's Real Board Console shows the version the repository would build
+(`Repository BIOS 1.0`), to compare with the board's banner. The v3 BIOS has no version.
+
 It provides everything in [API.md](API.md) (every call, including the C-style file calls and the
 folder calls), the shell in [Shell.md](Shell.md) and the file system with folders in
-[FileSystem.md](FileSystem.md). IEEE floats are not in the ROM: `Applets/System/Float.asm` carries
-them for an applet that wants them ([API.md](API.md#floating-point)).
+[FileSystem.md](FileSystem.md). Integer maths (but LongPrint) and IEEE floats are not in the ROM:
+`Applets/System/Long.asm` and `Applets/System/Float.asm` are native code that an applet carries
+only if it uses them ([API.md](API.md#32-bit-integer-maths)).
 
 What the ROM holds (bytes, code and data):
 
 | Unit | Bytes |
 |------|------:|
-| `File` (the file system, folders and paths) | 3,197 |
-| `BIOS` (reset, IRQ, and the shell, which is inlined here) | 1,142 |
-| `Heap` | 777 |
-| `Long` | 584 |
-| `CFile` | 499 |
+| `File` (the file system, folders and paths) | 3,117 |
+| `BIOS` (reset, IRQ, and the shell, which is inlined here) | 1,148 |
+| `Heap` | 746 |
+| `CFile` | 496 |
 | `Messages` | 421 |
-| `CompactFlash` (with FileLoad's read loop, copied to RAM) | 376 |
-| `Shell` (its own methods and data) | 204 |
-| `SysCalls` | 158 |
-| `Time`, `GPIO`, `Serial`, `Hex`, `Print`, `Args` | 582 |
-| **Total** | **7,940** |
+| `CompactFlash` (with its read loop, copied to RAM) | 372 |
+| `Shell` (its own methods and data) | 228 |
+| `SysCalls` | 160 |
+| `Time`, `GPIO`, `Serial`, `Hex`, `Print`, `Args` | 604 |
+| `Long` (LongPrint, its divide by a byte, CFile's 16 x 16 multiply) | 112 |
+| **Total** | **7,404** |
 
 ## Source
 
@@ -49,13 +56,13 @@ What the ROM holds (bytes, code and data):
 | `Serial.asm` | `Serial` | The 16550, receive ISR, ring buffer and RTS/CTS |
 | `Print.asm` | `Print` | Console output |
 | `Time.asm` | `Time` | VIA timer 1, millisecond counter, delay |
-| `Long.asm` | `Long` | 32-bit integer maths |
+| `Long.asm` | `Long` | LongPrint and what the BIOS needs of 32-bit maths |
 | `GPIO.asm` | `GPIO` | Pin calls |
 | `Heap.asm` | `Heap` | Memory allocator |
 | `CompactFlash.asm` | `CompactFlash` | The CF card in 8-bit True IDE mode |
 | `File.asm` | `File` | The file system: paths, folders, the current folder |
 | `CFile.asm` | `CFile` | `fopen` and friends |
-| `Args.asm` | `Args` | Command-line arguments |
+| `Args.asm` | `Args` | Command-line arguments, `Chain` |
 | `Shell.asm`, `Hex.asm`, `Messages.asm` | `Shell`, `Hex`, `Messages` | The shell, HEX upload, texts |
 
 Build symbols set in `BIOS.asm`: `CPU_65C02S`, `ROM_8K` and `HOPPER_BIOS` (the reset code seeds
@@ -164,6 +171,13 @@ space is stored as a single null, leading and repeated spaces are dropped, and
 `ArgCount` and `ArgGet` never look past `ArgLength`, so text from an earlier, longer line
 cannot appear as an argument.
 
+`Chain` copies the program's line into `ChainBuffer` (`0x0680`, 64 bytes, in the reserved page
+`0x0600`) and sets zero page `0x29` (`Slots.ChainAt`) to 1. While it is not 0 the line editor
+takes its characters from `ChainBuffer` instead of the console (`ChainAt` is 1 + the next one),
+then an Enter, so the chained line goes through the same editing, echo and lookup as a typed
+one. The serial ISR and the NMI clear `ChainAt` on a break, and so does the line editor when it
+finds the break flag set, so a Ctrl-C at any moment drops the line.
+
 A program name runs the file of that name if it has the executable flag; if it has the VM flag
 the shell rebuilds the command line as `vm path ...` (in `HexBuffer`) and runs `vm`. A name
 without a `/` is looked for in the current folder, then in `/bin` (`GeneralBuffer` holds `/bin/`
@@ -178,12 +192,19 @@ rest of the upload (until the line is quiet for 250 ms). The data goes straight 
 file system through `FileAppendStream`, so the 255-byte receive buffer and RTS/CTS carry the
 upload through card writes at full line speed.
 
-## Floats
+## Integer maths and floats
 
-Not in the ROM. `Applets/System/Float.asm` is IEEE 754 single precision with round to nearest,
+Not in the ROM, but LongPrint. `Applets/System/Long.asm` is signed 32-bit add, subtract,
+multiply, divide, remainder and the comparisons, as native code; asm, cc, the VM (for SYSCALL
+with the Long IDs) and the benchmarks carry what they call of it, and calling
+it directly is quicker than through the BIOS. Taking it out freed 446 bytes of ROM. The BIOS keeps
+only LongPrint, the divide by a byte behind it and TimeSeconds (Millis / 8 / 125), and CFile's
+16 x 16 multiply.
+
+`Applets/System/Float.asm` is IEEE 754 single precision with round to nearest,
 ties to even, NaN and infinities; denormal inputs count as zero and results below the smallest
-normal number become zero (flush to zero). No applet but the test applet SYSTEST uses it, so
-taking it out of the ROM (1,145 bytes) made room for folders.
+normal number become zero (flush to zero), with FromLong and Print. No applet but the test applet
+SYSTEST uses it, so taking it out of the ROM (1,145 bytes) made room for folders.
 
 ## Zero page
 
@@ -198,17 +219,16 @@ It differs in these ways:
 
 | Area | This BIOS |
 |------|-----------|
-| CPU / ROM | One image for the W65C02S or R65C02, 8K at `0xE000`, with the file system, C files and floats |
-| Registers | Every call preserves Y; `MemAllocate`/`MemFree` preserve `IDY` (CC needs this), `MemFree` preserves `IDX`; Long calls never change `TOP` |
+| CPU / ROM | One image for the W65C02S or R65C02, 8K at `0xE000`, with the file system and C files |
+| Registers | Every call preserves Y; `MemAllocate`/`MemFree` preserve `IDY` (CC needs this), `MemFree` preserves `IDX` |
 | Interrupts | Shared `FLAGS` bits changed only with `TSB`/`TRB`; interrupts enabled only after start-up |
 | Serial | Full ring buffer checked; RTS/CTS flow control that cannot lose a byte |
 | Time | Ticks read atomically; `TimeDelay` correct across the counter wrap |
 | GPIO | Pins above 15 are refused with `NumericOverflow`; PB7 (the ROM switch) is left alone |
 | Heap | Fails with `OutOfMemory` instead of hanging; size overflow detected; `MemFree(0)` safe; bad and double frees detected; memory cleared |
 | Files | The CompactFlash file system with folders and paths ([FileSystem.md](FileSystem.md)); 1024 entries; case-insensitive names; 0-byte files; files up to 16 MB; disk full and failed saves leave the card's files unchanged; `FileLoad`, `FileSize` and the folder calls |
-| Floats | In `Applets/System/Float.asm`, not in the ROM |
+| Maths | Integer maths (but LongPrint) in `Applets/System/Long.asm` and floats in `Applets/System/Float.asm`, not in the ROM |
 | `NextStream` | At the end of a file leaves `TransferLength` unchanged (readers compare their position with it) |
-| Long | Signed comparisons correct for all operands; `LongGT`/`LongGE` no longer swap operands; C set on return |
 | Shell | Backspace clears the line buffer; HEX records checked (length, checksum, digits, contiguous addresses) |
 
 ## Tests
@@ -218,14 +238,18 @@ It differs in these ways:
 (`BoardConsole`, `BiosMachine`). `CfDisk` reads and writes the CompactFlash format directly.
 
 - `SysCallTests` and `FloatTests` run every system call through the test applet
-  `Applets/SysCallTest/SysTest.asm` and check the results against .NET: Long maths edge cases,
-  printing, heap stress, the timer, GPIO, C files, Ctrl-C and NMI, invalid IDs, Y preserved, and
-  the floats of `Applets/System/Float.asm`.
+  `Applets/SysCallTest/SysTest.asm` and check the results against .NET: `Applets/System/Long.asm`
+  (edge cases and random pairs of every size), LongPrint, heap stress, the timer, GPIO, C files,
+  Ctrl-C and NMI, invalid IDs (the removed Long IDs too), Y preserved, and the floats of
+  `Applets/System/Float.asm` (FromLong, and Print against exact decimal values).
 - `FolderTests` covers folders: `/bin` from `format`, programs found in `/bin` from any folder
   and the current folder first, paths with `.` and `..` in every file call, `cd` and DirName
   (also a buffer too small), FileEntry, deleting folders (not empty, the current one), a folder
   not overwritten, FileRename (files moved and renamed, folders refused), `hex` into a folder, and
   the directory's end.
+- `ChainTests` runs the test applet `Applets/SysCallTest/Chain.asm` to check `Chain`: the line
+  runs after the program as if typed, a chained program chains again, a new call replaces the
+  line, an empty line cancels it, Ctrl-C drops it, and a line that is too long is refused.
 - `CommandTests` runs the programs of `Applets/Commands` (`ls`, `pwd`, `mkdir`, `rmdir`, `rm`,
   `mv`, `cp`, `cat`, `df`) from `/bin`.
 - `BootTests`, `ShellTests`, `HexTests`, `FileSystemTests`, `AppletTests` and `BenchmarkTests` cover boot (also at 8 MHz, without a card, unformatted), the RAM copy's write protection,
@@ -246,19 +270,20 @@ repeatable) from a command's Enter to the next prompt, and fails if a figure gro
 
 | Work | Cycles | Time |
 |------|-------:|-----:|
-| `ls -l /bin` (6 files) | 210,208 | 15.0 ms |
-| Load `/bin/cc` (18.0 KB) | 396,152 | 28.3 ms |
-| Save 32 x 256 bytes (`systest FILL`) | 873,501 | 62.4 ms |
-| `cc hello` (compile `hello.c`) | 590,607 | 42.2 ms |
-| Run the compiled `hello` | 30,942 | 2.2 ms |
-| `vasm vhello` | 413,161 | 29.5 ms |
-| `vhello` (a VM program) through `vm` | 139,450 | 10.0 ms |
-| `systest MATH` (Long maths) | 1,400,947 | 100.1 ms |
-| `systest HEAP` (heap stress) | 42,343,642 | 3,025 ms |
-| `systest CFILE` (fputc, fwrite, fgetc, fread) | 476,957 | 34.1 ms |
-| `edit`: open a 1.6 KB file | 1,315,911 | 94.0 ms |
-| `edit`: `^K D` save and exit (255 ms of it is EDIT's pause showing the key) | 3,925,963 | 280.4 ms |
-| `hex` upload of SYSTEST (12,233 characters) | 15,515,291 | 1,108 ms |
+| `ls -l /bin` (6 files) | 209,784 | 15.0 ms |
+| Load `/bin/cc` (17.2 KB) | 412,288 | 29.4 ms |
+| Save 32 x 256 bytes (`systest FILL`) | 900,914 | 64.4 ms |
+| `cc hello` (compile `hello.c`, then `asm` it) | 2,603,800 | 186.0 ms |
+| Run the compiled `hello` | 54,409 | 3.9 ms |
+| `vasm vhello` | 320,615 | 22.9 ms |
+| `vasm vsieve` (Sieve.vma, 172 lines) | 1,019,933 | 72.9 ms |
+| `vhello` (a VM program) through `vm` (loading vm, with all of `System/Long`, is most of it) | 155,937 | 11.1 ms |
+| `systest MATH` (Long maths) | 1,427,237 | 101.9 ms |
+| `systest HEAP` (heap stress) | 42,352,862 | 3,025 ms |
+| `systest CFILE` (fputc, fwrite, fgetc, fread) | 501,872 | 35.8 ms |
+| `edit`: open a 1.6 KB file | 1,301,215 | 92.9 ms |
+| `edit`: `^K D` save and exit (255 ms of it is EDIT's pause showing the key) | 3,910,051 | 279.3 ms |
+| `hex` upload of SYSTEST (15,242 characters) | 19,310,527 | 1,379 ms |
 
 Lookups read the directory only up to its end (the highest entry ever used), not all 64 sectors,
 so a card with few files is quick to search. Programs typed without a `/` are looked for in the
@@ -267,16 +292,17 @@ Where the time goes, and what keeps it down:
 
 - **The card.** Before a command the BIOS waits until the card is ready (not busy), and after it
   until the card asks for the data (a card may be late to show it is busy). Every access to its
-  data register has 7 wait states. Reads and writes move four
-  bytes a loop; FileLoad moves whole pages through a loop in RAM whose stores are patched per
-  page (about 17 cycles a byte). Every transfer ends within the system call that starts it (the
+  data register has 7 wait states. Reads go through a loop in RAM whose eight stores are patched
+  for the page (not again when the page is the one before, as FileNextStream's always is): about
+  16 cycles a byte. Writes move four bytes a loop; the half of a sector FileNextStream does not
+  want is read and dropped eight bytes a loop. Every transfer ends within the system call that starts it (the
   real card corrupts a write held open between calls: it took the first byte of the second half
   twice); a save's first half waits in SectorBuffer. The header is written straight from RAM,
   and FileLoad reads the chain through
   FileDataBuffer so the directory sector stays cached for the program's own lookups.
 - **System calls.** IDs are even, so the dispatcher indexes its table with X directly.
-- **Maths.** Division by a byte works a byte at a time and skips leading zero bytes; Mul shifts
-  and adds from the multiplier's low bit and stops when it runs out.
+- **Maths.** LongPrint divides by 10 a byte at a time and skips leading zero bytes. The
+  integer maths applets call is their own native code ([API.md](API.md#32-bit-integer-maths)).
 - **The serial line.** The UART paces output at 115200 baud (1,215 cycles a character at
   14 MHz). WriteChar fills the 16550's 16-byte FIFO, so work overlaps the line, but `ls`, MATH and
   EDIT's screen drawing stay bound by it. `hex` sends 128-byte records (the characters alone take
@@ -307,3 +333,6 @@ wear spread); and `RX` / `TX` with the IDE's XMODEM sender and receiver.
   other calls (old TimeMillis 0x18 is now FileFormat). Rebuild every program for this BIOS.
 - The BIOS keeps the free count in RAM: a card changed behind its back (another computer) needs a
   reset before the next save.
+- v3: a reset at some moments of `SYSTEST FILL` (for example 5 or 6 million cycles after the
+  Enter) does not boot. `FileSystemTestsV3` cuts its save at seven moments and checks each one
+  that boots (at least one must). The v3 BIOS is kept as it is until the v3 work starts.
