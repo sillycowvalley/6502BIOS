@@ -213,7 +213,7 @@ disk 33389568 bytes free
     </table>
     <div class="note">A line holds up to <b>63</b> characters. After each command the shell prints the message for any error, then clears it.</div>
   </section>
-  <section class="panel" style="flex:1">
+  <section class="panel">
     <h2>RAM <small>64K: the BIOS's copy at the top</small></h2>
     <table class="tight">
       <tr><th>Part</th><th>Address</th><th>Free at boot</th></tr>
@@ -221,6 +221,15 @@ disk 33389568 bytes free
       <tr><td class="n">BIOS (RAM copy)</td><td>0xE000-0xFFFF</td><td>write-protected</td></tr>
     </table>
     <div class="note">Program at 0x0B00, heap from the next page to 0xE000.</div>
+  </section>
+
+  <section class="panel" style="flex:1">
+    <h2>Break: Ctrl+C and NMI</h2>
+    <ul class="rules">
+      <li>Ctrl+C (0x03) or the NMI button sets the <b>break flag</b>; it never enters the buffer.</li>
+      <li>Programs poll it with <b>IsBreak</b> (C set, flag cleared).</li>
+      <li>At the prompt: abandons the line. During <b>hex</b>: abandons the upload.</li>
+    </ul>
   </section>
 </div>
 
@@ -253,6 +262,9 @@ disk 33389568 bytes free
       <tr><td class="k">more path...</td><td>a screen at a time: <b>space</b> next, <b>Enter</b> a line, <b>q</b> stop</td></tr>
       <tr><td class="k">head [-n 10] path...</td><td>the first lines</td></tr>
       <tr><td class="k">tail [-n 10] path...</td><td>the last lines</td></tr>
+      <tr><td class="k">wc path...</td><td>lines, words, bytes (and a <b>total</b>)</td></tr>
+      <tr><td class="k">grep [-vcn] text path...</td><td>lines holding the text; <b>-v</b> not, <b>-c</b> count, <b>-n</b> numbers</td></tr>
+      <tr><td class="k">cmp a b</td><td>first difference: <b>char</b>, <b>line</b>; nothing if the same</td></tr>
       <tr><td class="k">df</td><td>free disk space in bytes</td></tr>
       <tr><td class="k">time command...</td><td>run it, then <b>real 1.23</b> (seconds)</td></tr>
       <tr><td class="k">man [section] name...</td><td>the manual's page; <b>man sh</b>: the shell's own commands</td></tr>
@@ -271,7 +283,7 @@ disk 33389568 bytes free
     <div class="note"><b>When it returns</b> (<code>RTS</code>): the heap is made again and any open file is closed.</div>
   </section>
 
-  <section class="panel">
+  <section class="panel" style="flex:1">
     <h2>Arguments <small>LineBuffer 0x0700, 64 bytes</small></h2>
     <div class="note" style="margin-top:0">Typed: <code>edit notes.txt</code> &rarr; stored as words split by nulls:</div>
     <div class="cells"><span>e</span><span>d</span><span>i</span><span>t</span><span class="z">0</span><span>n</span><span>o</span><span>t</span><span>e</span><span>s</span><span>.</span><span>t</span><span>x</span><span>t</span><span class="z">0</span></div>
@@ -282,14 +294,6 @@ disk 33389568 bytes free
       <tr><td class="n">ArgGet, A = 1</td><td>STR &rarr; "notes.txt"</td></tr>
       <tr><td class="n">ArgGet, A = 2</td><td>C clear: no such argument</td></tr>
     </table>
-  </section>
-  <section class="panel" style="flex:1">
-    <h2>Break: Ctrl+C and NMI</h2>
-    <ul class="rules">
-      <li>Ctrl+C (0x03) or the NMI button sets the <b>break flag</b>; it never enters the buffer.</li>
-      <li>Programs poll it with <b>IsBreak</b> (C set, flag cleared).</li>
-      <li>At the prompt: abandons the line. During <b>hex</b>: abandons the upload.</li>
-    </ul>
   </section>
 </div>
 
