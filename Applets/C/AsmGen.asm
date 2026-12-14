@@ -2126,6 +2126,13 @@ unit AsmGen
         STZ gK
         loop
         {
+            LDA gDst
+            CMP #Src.GlobalD
+            if (Z)
+            {
+                carryTail();
+                if (C) { break; }
+            }
             LDA gK
             LDX gLeft
             prep();
@@ -2148,6 +2155,50 @@ unit AsmGen
             stepK();
             if (Z) { break; }
         }
+    }
+
+    // x = x + c or x - c (assignOp's: its value, A and the flags are not needed after it), at
+    // x's last byte with c's 0: if (C) { INC x+k } for LDA, ADC #0x00, STA (if (NC) { DEC }).
+    // C set if written.
+    carryTail()
+    {
+        LDA gK
+        if (Z) { CLC return; }
+        INC A
+        CMP gW
+        if (NZ) { CLC return; }     // not the last byte
+        LDA gLeft
+        CMP #Src.GlobalL
+        if (NZ) { CLC return; }
+        LDA lOffset
+        CMP dOffset
+        if (NZ) { CLC return; }
+        LDA gRight
+        CMP #Src.Imm
+        if (NZ) { CLC return; }
+        LDX gK
+        LDA srcValue0, X
+        if (NZ) { CLC return; }
+        LDX #Cond.IsC
+        LDY #Op.Inc
+        LDA gTemp2
+        CMP #Op.Adc
+        if (NZ)
+        {
+            CMP #Op.Sbc
+            if (NZ) { CLC return; }
+            LDX #Cond.IsNC
+            LDY #Op.Dec
+        }
+        PHY
+        TXA
+        openIf();
+        PLY
+        LDA gK
+        LDX gDst
+        opSideY();
+        closeBlock();
+        SEC
     }
 
     // Are both sides of the binary operation in IDX simple operands of type A, so that it can

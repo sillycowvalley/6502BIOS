@@ -290,6 +290,24 @@ public class CcTests
     }
 
     /// <summary>
+    /// tests/TestData/C/carry.c: int, long, global and char adds and subtracts of constants whose
+    /// carry or borrow moves the high byte (x = x + c ends with if (C) { INC } or if (NC) { DEC }).
+    /// </summary>
+    [Fact]
+    public void Carries()
+    {
+        var m = Card(TestPaths.Repo(Path.Combine("tests", "TestData", "C", "carry.c")));
+        Build(m, "carry");
+        string text = Run(m, "/c/carry");
+        log.WriteLine(text);
+        Assert.Equal(
+            "add 260 -32766 2 107\n" +
+            "sub 253 -5 32760 255\n" +
+            "long 65537 16777216 -1 16777215\n" +
+            "glob 300 char 4 loop 700\n", text);
+    }
+
+    /// <summary>
     /// cc's peephole window (Applets/C/AsmOut.asm) on its own: tests/TestData/C/PeepTest.asm writes
     /// its cases through AsmOut, a blank line after each; each comes out as its rule leaves it, and
     /// the cases where a rule must not apply come out as they went in.
