@@ -1,8 +1,8 @@
 unit Names
 {
-    friend Asm, AZ, Names, Store, OpTable, Source, Decls, Expr, Gen;
+    friend Asm, Mku, Driver, Writer, AZ, Names, Store, OpTable, Source, Decls, Expr, Gen;
 
-    // Names and declarations, in the arena's upper part (growing down from AZ.ramStart).
+    // Names and declarations, in the arena's upper part (growing down from AZ.symStart).
     //
     // A name entry (one per distinct identifier part, "ZP.ACCL" is two), at an even address
     // from 0x4000 up (a token holds its address, Store.Tk):

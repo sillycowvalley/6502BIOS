@@ -1,6 +1,6 @@
 unit Source
 {
-    friend Asm, AZ, Names, Store, OpTable, Source, Decls, Expr, Gen;
+    friend Asm, Mku, Driver, Writer, AZ, Names, Store, OpTable, Source, Decls, Expr, Gen;
 
     // Reads the program and every unit it uses into the token store, a line at a time, doing
     // conditional assembly (#define, #undef, #ifdef, #ifndef, #if, #else, #endif, #error) as
@@ -235,20 +235,20 @@ unit Source
                 // "file not found: <path> or <the /usr/include path>"
                 LDA #(msgNotFound % 256)
                 LDY #(msgNotFound / 256)
-                Asm.PrintAY();
+                Driver.PrintAY();
                 LDA #(AZ.pathBuf2 % 256)
                 LDY #(AZ.pathBuf2 / 256)
-                Asm.PrintAY();
+                Driver.PrintAY();
                 LDA #(msgOr % 256)
                 LDY #(msgOr / 256)
-                Asm.PrintAY();
+                Driver.PrintAY();
                 includePath();
                 LDA #(AZ.pathBuf % 256)
                 LDY #(AZ.pathBuf / 256)
-                Asm.PrintAY();
+                Driver.PrintAY();
                 Print.NewLine();
                 STZ ZP.LastError              // said already: not again by the shell
-                Asm.Stop();
+                Driver.Stop();
             }
         }
         STZ ZP.LastError                     // a name tried before the one found sets it
@@ -279,7 +279,7 @@ unit Source
         {
             LDA #(msgTooMany % 256)
             LDY #(msgTooMany / 256)
-            Asm.FailAY();
+            Driver.FailAY();
         }
         LDA AZ.nameL
         STA AZ.fileLo, X
@@ -315,7 +315,7 @@ unit Source
         {
             LDA #(msgEndif % 256)
             LDY #(msgEndif / 256)
-            Asm.FailAY();
+            Driver.FailAY();
         }
         LDA # Store.Tk.Eof
         Store.Put();
@@ -840,7 +840,7 @@ lineEnd:
                     INX
                 }
                 Print.NewLine();
-                Asm.Stop();
+                Driver.Stop();
             }
             SEC
             return;
@@ -1000,7 +1000,7 @@ lineEnd:
     {
         LDA #(msgBadIf % 256)
         LDY #(msgBadIf / 256)
-        Asm.FailAY();
+        Driver.FailAY();
     }
 
     // 'uses "path"' at the start of the line: reads that unit now. Out: C set if it was one.

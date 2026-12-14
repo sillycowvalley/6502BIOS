@@ -1,6 +1,6 @@
 unit Gen
 {
-    friend Asm, AZ, Names, Store, OpTable, Source, Decls, Expr, Gen;
+    friend Asm, Mku, Driver, Writer, AZ, Names, Store, OpTable, Source, Decls, Expr, Gen;
 
     // Compiles methods into 65C02S code, as the IDE's MethodCompiler and Linker do without the
     // optimiser (AssemblerOptions.Optimise = false): every used method in order of first use,
@@ -78,7 +78,7 @@ unit Gen
         {
             LDA #(msgNoApplet % 256)
             LDY #(msgNoApplet / 256)
-            Asm.FailAY();
+            Driver.FailAY();
         }
         // Hopper() in the program
         LDA # Names.Kw.Hopper
@@ -100,7 +100,7 @@ unit Gen
         {
             LDA #(msgNoHopper % 256)
             LDY #(msgNoHopper / 256)
-            Asm.FailAY();
+            Driver.FailAY();
         }
         STZ AZ.nUsedM
         STZ AZ.nUsedD
@@ -202,7 +202,7 @@ unit Gen
         {
             LDA #(msgTooBig % 256)
             LDY #(msgTooBig / 256)
-            Asm.FailAY();
+            Driver.FailAY();
         }
     }
 
@@ -229,7 +229,7 @@ unit Gen
     // Writes the code and the data.
     emitAll()
     {
-        Asm.OpenOutput();
+        Driver.OpenOutput();
         STZ AZ.t0
         loop
         {
@@ -283,7 +283,7 @@ unit Gen
             STA AZ.t1
             INC AZ.t1
         }
-        Asm.CloseOutput();
+        Driver.CloseOutput();
     }
 
     // AZ.decl = a string: its characters (the strings joined by '+') and a 0
@@ -309,7 +309,7 @@ unit Gen
                 if (Z) { break; }
                 LDA [AZ.tok], Y
                 PHY
-                Asm.OutByte();
+                Driver.OutByte();
                 PLY
                 INY
                 DEC AZ.t2
@@ -320,7 +320,7 @@ unit Gen
             if (NC) { break; }
         }
         LDA #0
-        Asm.OutByte();
+        Driver.OutByte();
     }
 
     // AZ.decl = an array: evaluates its elements in its unit (writing them when AZ.pass is
@@ -406,12 +406,12 @@ unit Gen
     {
         LDX AZ.pass
         if (Z) { return; }
-        Asm.OutByte();
+        Driver.OutByte();
         LDA AZ.t3
         AND # Names.Flag.Words
         if (Z) { return; }
         LDA AZ.val1
-        Asm.OutByte();
+        Driver.OutByte();
     }
 
     // ---- one method ----
@@ -632,7 +632,7 @@ unit Gen
         STA AZ.nameH
         Expr.unitNamed();
         LDA AZ.rH
-        if (Z) { Asm.NoImages(); }
+        if (Z) { Driver.NoImages(); }
         LDY #2                                // then its name there
         LDA [AZ.q], Y
         STA AZ.nameL
@@ -641,7 +641,7 @@ unit Gen
         STA AZ.nameH
         LDA #0
         Expr.inR();
-        if (NC) { Asm.NoImages(); }
+        if (NC) { Driver.NoImages(); }
         LDA #0
         STA [AZ.q]
         LDY #1
@@ -780,7 +780,7 @@ unit Gen
         LDX AZ.pass
         if (NZ)
         {
-            Asm.OutByte();
+            Driver.OutByte();
         }
         INC AZ.pcL
         if (Z) { INC AZ.pcH }
@@ -813,7 +813,7 @@ unit Gen
         {
             LDA #(msgLabels % 256)
             LDY #(msgLabels / 256)
-            Asm.FailAY();
+            Driver.FailAY();
         }
     }
 
@@ -962,7 +962,7 @@ unit Gen
             CMP # Store.Tk.RBrace
             if (Z) { break; }
             CMP # Store.Tk.Eof
-            if (Z) { Asm.Syntax(); }
+            if (Z) { Driver.Syntax(); }
             statement();
         }
         DEC AZ.depth
@@ -977,7 +977,7 @@ unit Gen
         CMP # Store.Tk.Semi
         if (Z) { Store.Advance(); return; }
         CMP # Store.Tk.Id
-        if (NC) { Asm.Syntax(); }
+        if (NC) { Driver.Syntax(); }
         Store.IsStatementKw();
         if (NZ) { keywordStatement(); return; }
         plainStatement();
@@ -1027,7 +1027,7 @@ unit Gen
         }
         CMP # Store.Tk.LParen
         if (Z) { call(); return; }
-        Asm.Syntax();
+        Driver.Syntax();
     }
 
     // A statement that starts with a keyword (if ... continue).
@@ -1085,7 +1085,7 @@ unit Gen
         {
             LDA #(msgNoLoop % 256)
             LDY #(msgNoLoop / 256)
-            Asm.FailAY();
+            Driver.FailAY();
         }
         CPX #0
         if (NZ) { LDA AZ.loopBreak-1, Y }
@@ -1168,7 +1168,7 @@ unit Gen
     {
         LDA #(msgNotMethod % 256)
         LDY #(msgNotMethod / 256)
-        Asm.FailIdAY();
+        Driver.FailIdAY();
     }
 
     // AZ.decl = an inline method: its body here, in its own unit, outside any loop
@@ -1225,7 +1225,7 @@ unit Gen
         Store.Expect();
         Store.Kind();
         CMP # Store.Tk.Id
-        if (NC) { Asm.Syntax(); }
+        if (NC) { Driver.Syntax(); }
         Store.IdFirst();
     }
 
@@ -1268,7 +1268,7 @@ unit Gen
             LDX AZ.kwi
             INX
             CPX #8
-            if (Z) { Asm.Syntax(); }
+            if (Z) { Driver.Syntax(); }
         }
         LDX AZ.kwi
         LDA conditionBranch, X
@@ -1369,7 +1369,7 @@ unit Gen
                 STA AZ.t1
                 LDA # Names.Kw.Y
                 Names.Is();
-                if (NZ) { Asm.Syntax(); }
+                if (NZ) { Driver.Syntax(); }
             }
         }
         Store.Advance();
@@ -1458,7 +1458,7 @@ unit Gen
             {
                 LDA #(msgCase % 256)
                 LDY #(msgCase / 256)
-                Asm.FailAY();
+                Driver.FailAY();
             }
             Store.Advance();
             LDA # Store.Tk.Colon
@@ -1502,7 +1502,7 @@ unit Gen
     {
         LDA #(msgTable % 256)
         LDY #(msgTable / 256)
-        Asm.FailAY();
+        Driver.FailAY();
     }
 
     // A case's block. Out: C set if it is exactly one call.
@@ -1734,7 +1734,7 @@ unit Gen
         {
             LDA #(msgMode % 256)
             LDY #(msgMode / 256)
-            Asm.FailAY();
+            Driver.FailAY();
         }
         node();
         LDA AZ.mode
