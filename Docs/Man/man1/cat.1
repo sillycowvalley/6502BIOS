@@ -11,10 +11,13 @@ prints each file in turn on the console.
 .BR hd (1),
 .BR man (1)
 .SH DIAGNOSTICS
-.B "file not found"
-for a file that is not there, and
+A file that cannot be read is reported as
+.IB path ": " message ,
+such as
+.BR "notes: file not found" ,
+and
 .B cat
-stops;
+goes on with the next.
 .B "filename expected"
 with no
 .IR path .

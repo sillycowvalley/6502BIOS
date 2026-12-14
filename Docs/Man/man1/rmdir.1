@@ -12,6 +12,11 @@ A folder must be empty, and not the current folder, to be removed.
 .BR mkdir (1),
 .BR rm (1)
 .SH DIAGNOSTICS
+A path that cannot be removed is reported as
+.IB path ": " message
+and
+.B rmdir
+goes on with the next:
 .B "directory not empty"
 when the folder holds anything;
 .B "file not found"
@@ -19,4 +24,3 @@ when there is no folder of that name (a file is not one).
 .B "filename expected"
 with no
 .IR path .
-It stops at the first it cannot remove.

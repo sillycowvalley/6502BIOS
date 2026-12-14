@@ -131,14 +131,14 @@ public class FolderTests
         var m = WithSysTest();
         Assert.Equal("1\n", Run(m, "systest DMK D"));
         Assert.Equal("W1\n", Run(m, "systest FILL D/F.TXT 1"));
-        Assert.Equal("directory not empty\n", Run(m, "rm D"));
+        Assert.Equal("D: directory not empty\n", Run(m, "rm D"));
         Assert.Equal("", Run(m, "cd D"));
         Assert.Equal("", Run(m, "rm F.TXT"));
-        Assert.Equal("directory not empty\n", Run(m, "rm /D"));              // the current folder
+        Assert.Equal("/D: directory not empty\n", Run(m, "rm /D"));              // the current folder
         Assert.Equal("", Run(m, "cd /"));
         Assert.Equal("", Run(m, "rm D"));
         Assert.DoesNotContain(m.Disk.Folders(), f => f.Name == "D");
-        Assert.Equal("directory not empty\n", Run(m, "rm bin"));
+        Assert.Equal("bin: directory not empty\n", Run(m, "rm bin"));
         m.Disk.Check();
     }
 

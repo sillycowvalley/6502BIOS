@@ -61,17 +61,26 @@ The commands Ken's shell has as programs are programs here too, in `Applets/Comm
 |---------|--------|
 | `ls [-l] [path]` | List a folder: a folder's name has `/` after it. `-l`: also the length, and `x` for a program or `v` for a VM program. Not sorted, no dates (the board has no clock) |
 | `pwd` | Print the current folder's path |
-| `mkdir path...` | Make each folder (the folder it goes in must exist) |
+| `mkdir [-p] path...` | Make each folder (the folder it goes in must exist). `-p`: also the folders on the way, and one that exists is no error |
 | `rmdir path...` | Remove each folder: it must be empty and not the current folder |
-| `rm path...` | Remove each file, or empty folder |
-| `mv from to` | Rename a file, or move it into the folder `to`. Folders are not moved |
-| `cp from to` | Copy a file (up to about 50K), or into the folder `to`. The copy keeps its flags |
+| `rm [-r] path...` | Remove each file, or empty folder. `-r`: empty a folder first (all in it, folders too), then remove it; the root, the current folder and a folder it is in are refused (`cannot remove`) |
+| `mv from to`, `mv from... folder` | Rename a file, or move files into a folder. Folders are not moved. With several files the last must be a folder (`not a directory`) |
+| `cp from to`, `cp from... folder` | Copy a file (up to about 50K), or files into a folder. A copy keeps its flags. With several files the last must be a folder |
 | `cat path...` | Print each file |
 | `df` | The free space on the disk, in bytes |
 | `diskerr` | Why the last `disk error` happened (see below) |
 | `hd path` | Print the file in hex, 16 bytes to a line after the offset (`0180: 4C 23 0B ...`) |
 | `time command [args...]` | Run the command, then print the real time it took: `real 1.23` (seconds, to the hundredth). Printed also when the command fails; not after a Ctrl-C |
 | `man [section] name...` | Show the manual's page for each name (below) |
+
+A program given several paths (`rm`, `rmdir`, `mkdir`, `mv`, `cp`, `cat`) reports one that fails
+as `path: message` (`notes: file not found`) and goes on with the next. Options come before the
+paths.
+
+Ken's commands do more than the board allows. Left out here: pipes and standard input
+redirection (there are none: every program reads files named on its line and writes to the
+console), permissions and owners (a file has only its program and VM flags), and times and
+dates (the board has no clock).
 
 The tools `cc` (C: [CC.md](../Applets/C/Docs/CC.md)), `vasm`, `vm`, `edit`, `asm` (Hopper Assembly on the board: [Asm.md](Asm.md)) and `int` (Integer BASIC:
 [Int.md](../Applets/Int/Docs/Int.md)) are in

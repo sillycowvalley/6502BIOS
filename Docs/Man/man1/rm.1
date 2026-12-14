@@ -3,19 +3,30 @@
 rm \- remove files
 .SH SYNOPSIS
 .B rm
+.RB [ \-r ]
 .I path ...
 .SH DESCRIPTION
 .B rm
 removes each file in turn.
 An empty folder, not the current one, is removed too.
+.TP
+.B \-r
+Empty a folder first, everything in it and the folders in it too, then remove it.
 .SH "SEE ALSO"
 .BR rmdir (1)
 .SH DIAGNOSTICS
+A path that cannot be removed is reported as
+.IB path ": " message
+and
+.B rm
+goes on with the next:
 .B "file not found"
 when there is nothing of that name;
 .B "directory not empty"
-for a folder that holds anything.
+for a folder that holds anything, without
+.BR \-r ;
+.B "cannot remove"
+for the root, the current folder or a folder it is in.
 .B "filename expected"
 with no
 .IR path .
-It stops at the first it cannot remove.
