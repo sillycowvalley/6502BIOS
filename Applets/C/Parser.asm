@@ -92,6 +92,114 @@ unit Parser
         consume();  // Get next token
     }
     
+    // STR = the identifier in Lexer.TokenBuffer, kept once in Tree.names: a name used before
+    // gets the same address. Preserves: IDX, Y. C clear on no memory (shown).
+    internName()
+    {
+        PHY
+        AST.PushIdx();
+        // IDY = TokenBuffer - 2: [IDY], Y lines up with an entry's letters (Y from 2)
+        SEC
+        LDA Lexer.TokenBufferL
+        SBC #2
+        STA ZP.IDYL
+        LDA Lexer.TokenBufferH
+        SBC #0
+        STA ZP.IDYH
+        // X = its list (from the sum of its letters), ACC = a new entry's size (the length + 3)
+        LDA #0
+        LDY #2
+        loop
+        {
+            TAX
+            LDA [ZP.IDY], Y
+            if (Z) { break; }
+            CLC
+            STX ZP.ACCL
+            ADC ZP.ACCL
+            INY
+        }
+        TXA
+        ASL
+        AND #((Tree.nameLists - 1) * 2)
+        TAX
+        INY
+        STY ZP.ACCL
+        STZ ZP.ACCH
+        // STR = its entry, if it is in the list
+        LDA Tree.names, X
+        STA ZP.STRL
+        LDA (Tree.names + 1), X
+        loop
+        {
+            STA ZP.STRH
+            ORA ZP.STRL
+            if (Z) { break; }
+            LDY #1
+            loop
+            {
+                INY
+                LDA [ZP.IDY], Y
+                CMP [ZP.STR], Y
+                if (NZ) { break; }
+                CMP #0
+                if (Z) { break; }
+            }
+            if (Z) { break; }       // the same letters
+            LDA [ZP.STR]
+            PHA
+            LDY #1
+            LDA [ZP.STR], Y
+            PLY
+            STY ZP.STRL
+        }
+        loop
+        {
+            LDA ZP.STRH
+            if (Z)
+            {
+                // a new entry at the head of the list
+                PHX
+                Memory.AllocateRaw(); // -> IDX
+                PLX
+                if (NC)
+                {
+                    LDA # Error.OutOfMemory
+                    Errors.ShowLine();
+                    break;
+                }
+                LDA Tree.names, X
+                STA [ZP.IDX]
+                LDY #1
+                LDA (Tree.names + 1), X
+                STA [ZP.IDX], Y
+                loop
+                {
+                    INY
+                    LDA [ZP.IDY], Y
+                    STA [ZP.IDX], Y
+                    if (Z) { break; }
+                }
+                LDA ZP.IDXL
+                STA Tree.names, X
+                STA ZP.STRL
+                LDA ZP.IDXH
+                STA (Tree.names + 1), X
+                STA ZP.STRH
+            }
+            // STR = its letters
+            CLC
+            LDA ZP.STRL
+            ADC #2
+            STA ZP.STRL
+            if (C) { INC ZP.STRH }
+            SEC
+            break;
+        }
+        AST.PopIdx();
+        PLY
+    }
+
     // Helper: allocate and copy string from TokenBuffer
     // Output: ZP.STR = pointer to allocated string, C set on success
     copyTokenString() // -> STR
@@ -498,7 +606,7 @@ unit Parser
             
             LDA #AST.NodeType.Identifier
             AST.CreateNode();  // -> IDX
-            copyTokenString(); // preserves IDX
+            internName(); // preserves IDX
             if (NC) { break; }
             
             AST.SetDataSTR();
@@ -631,7 +739,7 @@ unit Parser
             }
             
             // Copy function name from token buffer
-            copyTokenString(); // -> STR
+            internName(); // -> STR
             if (NC) 
             {
                 break; 
@@ -751,7 +859,7 @@ unit Parser
                     }
                     
                     // Copy parameter name to Identifier
-                    copyTokenString(); // -> STR
+                    internName(); // -> STR
                     if (NC)
                     {
                         AST.FreeNode(); // Free the Identifier
@@ -940,7 +1048,7 @@ unit Parser
             if (NC) { break; }
             
             // Copy variable name
-            copyTokenString(); // -> STR
+            internName(); // -> STR
             if (NC)
             {
                 AST.FreeNode();  // Free identifier
@@ -994,11 +1102,11 @@ unit Parser
                 // Save the ASSIGN node while we build its children
                 AST.PushIdx();
                 
-                // Get the original identifier from the VarDecl (to duplicate it)
+                // Get the original identifier from the VarDecl (its name is shared)
                 stmtToIdx();
                 AST.GetFirstChild();  // Get identifier in IDY
                 
-                // Extract the string pointer from the original identifier
+                // Extract the name's pointer from the original identifier
                 LDY #AST.iData  
                 LDA [ZP.IDY], Y
                 STA ZP.STRL
@@ -1006,27 +1114,12 @@ unit Parser
                 LDA [ZP.IDY], Y
                 STA ZP.STRH
                 
-                // Duplicate the string (to avoid double-free)
-                if (C)
-                {
-                    Utilities.DuplicateString(); // STR -> STR
-                }
-                
-                // Create new identifier node for the ASSIGN
+                // Create new identifier node for the ASSIGN, with the same name
                 LDA #AST.NodeType.Identifier
+                AST.CreateNode(); // -> IDX
                 if (C)
                 {
-                    AST.CreateNode(); // -> IDX
-                }
-                
-                // Point the new identifier to the duplicated string
-                LDA ZP.STRL
-                STA ZP.ACCL
-                LDA ZP.STRH
-                STA ZP.ACCH
-                if (C)
-                {
-                    AST.SetData(); // IDX[iData] = ACC (new string copy)
+                    AST.SetDataSTR(); // IDX[iData] = STR
                 }
                 
                 // Move new identifier to IDY for adding to ASSIGN
@@ -2783,7 +2876,7 @@ unit Parser
                 if (NC) { return; }
                 
                 // Copy identifier name
-                copyTokenString(); // -> STR
+                internName(); // -> STR
                 if (NC)
                 {
                     return;
