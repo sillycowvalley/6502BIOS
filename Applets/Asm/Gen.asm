@@ -290,13 +290,7 @@ unit Gen
     stringBytes()
     {
         prebuilt();
-        if (NZ)
-        {
-            LDA # Pass.Emitting
-            STA AZ.pass
-            emitBody();
-            return;
-        }
+        if (NZ) { emitBody(); return; }       // (emitting: the methods are written)
         LDY # Names.dTok
         LDA [AZ.decl], Y
         STA AZ.tokL
@@ -520,8 +514,6 @@ unit Gen
         prebuilt();
         if (NZ) { emitBody(); return; }
         Expr.Enter();
-        STZ AZ.pcL
-        STZ AZ.pcH
         STZ AZ.nLabels
         STZ AZ.nBranch
         STZ AZ.depth
@@ -537,8 +529,8 @@ unit Gen
     //
     // A body: its size (2), its instructions (1), the addresses of its image's target table, its
     // relocations and what it uses (2 each), then its bytes. Its relocations: how many, then
-    // each: the bytes before it (2, from the last), form 1, addend 2, target 1 (0xFF: where the
-    // body is), then the bytes after the last (2). What it uses: how many, then each target, in
+    // each: the bytes before it (2, from the last), form 1, addend 2, target 1, then the bytes
+    // after the last (2). What it uses: how many, then each target, in
     // the order a build first uses them. A target table entry: its
     // unit's name and its name (2 + 2; once found, 0 0 then its declaration).
 
@@ -590,20 +582,12 @@ unit Gen
             PHA
             LDA AZ.qH
             PHA
-            LDA AZ.pL
-            PHA
-            LDA AZ.pH
-            PHA
             LDA [AZ.q]
-            target();                         // AZ.decl
+            target();                         // AZ.decl (AZ.p kept)
             LDY # Names.dKind
             LDA [AZ.decl], Y
             CMP # Names.Kind.Method
             if (Z) { MethodUsed(); } else { DataUsed(); }
-            PLA
-            STA AZ.pH
-            PLA
-            STA AZ.pL
             PLA
             STA AZ.qH
             PLA
@@ -621,7 +605,7 @@ unit Gen
         pointer();
     }
 
-    // AZ.p = a body, A = a target's number in its table (not 0xFF). Out: AZ.decl = the method or
+    // AZ.p = a body, A = a target's number in its table. Out: AZ.decl = the method or
     // data it is (found once: else asm starts again without pre-built units).
     target()
     {
@@ -689,16 +673,9 @@ unit Gen
     }
 
     // AZ.p = a body: its bytes go through byte(), each relocation patched for where its
-    // target is (AZ.addr + AZ.pc for the body itself).
+    // target is.
     emitBody()
     {
-        CLC
-        LDA AZ.addrL
-        ADC AZ.pcL
-        STA AZ.w0                             // where it is
-        LDA AZ.addrH
-        ADC AZ.pcH
-        STA AZ.w0+1
         CLC
         LDA AZ.pL
         ADC #9
@@ -734,10 +711,7 @@ unit Gen
             DEC AZ.w12
             patch();
             LDA #5                            // past it
-            CLC
-            ADC AZ.qL
-            STA AZ.qL
-            if (C) { INC AZ.qH }
+            Decls.addQ();
         }
     }
 
@@ -754,32 +728,21 @@ unit Gen
     {
         LDY #5
         LDA [AZ.q], Y
-        CMP #0xFF
-        if (Z)
-        {
-            LDA AZ.w0                         // the body itself
-            STA AZ.val0
-            LDA AZ.w0+1
-            STA AZ.val1
-        }
-        else
-        {
-            LDX AZ.qL
-            PHX
-            LDX AZ.qH
-            PHX
-            target();
-            PLA
-            STA AZ.qH
-            PLA
-            STA AZ.qL
-            LDY # Names.dValue
-            LDA [AZ.decl], Y
-            STA AZ.val0
-            INY
-            LDA [AZ.decl], Y
-            STA AZ.val1
-        }
+        LDX AZ.qL
+        PHX
+        LDX AZ.qH
+        PHX
+        target();
+        PLA
+        STA AZ.qH
+        PLA
+        STA AZ.qL
+        LDY # Names.dValue
+        LDA [AZ.decl], Y
+        STA AZ.val0
+        INY
+        LDA [AZ.decl], Y
+        STA AZ.val1
         CLC
         LDY #3
         LDA [AZ.q], Y

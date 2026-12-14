@@ -5,23 +5,29 @@ A pre-built unit is a unit file that the IDE has already assembled for the board
 source, named after it without `.asm` and with `.u` added: `print.asm` gives `print.u`, and
 `biosinterface` gives `biosinterface.u`. Both names fit the card's 15 characters.
 
-The IDE's **Install /usr** ([IDE.md](IDE.md#usr)) builds one for each unit in `/usr/include`
-that can have one, and sends it with the sources. The card the emulator fills for a blank disk
-gets the C runtime's images as well. `UnitImage.Build` (`src/Hopper6502.Asm/UnitImage.cs`)
-builds them with the IDE's assembler. It builds the unit as the plain build does
-(`Optimise = false`), alongside the units it is read with: the System units with Definitions,
-or the C runtime with CZP.
+The IDE's **Install /usr** ([IDE.md](IDE.md#usr)) builds images for the units in `/usr/include`
+whose source is at least 10,000 bytes (`UnitImage.MinSource`). For a smaller unit, asm reads the
+source faster than it can look up, read and check an image, and every extra file on the card
+slows every lookup. Install /usr sends each image next to its unit, and first sends
+`/usr/include/images`, the list of the images it made. The card that the emulator fills for a
+blank disk gets the C runtime's images and their list as well.
+
+`UnitImage.Build` (`src/Hopper6502.Asm/UnitImage.cs`) builds an image with the IDE's assembler,
+assembling the unit as the plain build does (`Optimise = false`) together with the units it is
+read with: the System units with Definitions, or the C runtime with CZP.
 
 ## When asm uses one
 
-When asm reaches a unit it has not read yet, it first looks for the image beside it. It uses the
-image only if all of these still hold:
+At the start of a build, asm reads `/usr/include/images`. When it reaches a unit it has not read
+yet, it looks for an image only if that list names the unit's image. Units anywhere else (beside
+the program, say) are always read from source, and a unit that is not listed costs no lookup. It
+uses an image only if all of these still hold:
 
 - the version byte is 1;
-- the source beside it has the size and checksum the image recorded (asm reads the source once to
-  work these out);
 - every symbol the unit's `#ifdef`, `#ifndef` and `#if` looked at is defined, or not, as it was
-  when the image was built.
+  when the image was built;
+- the source beside it has the size and checksum the image recorded (asm reads the source once to
+  work these out, after it has loaded the image; if they differ, it forgets the image).
 
 If any of these fails, asm reads the source as before. If a name in an image cannot be found
 later (a unit renamed, say), asm starts again without images. In every case the program is the
@@ -29,14 +35,16 @@ same, byte for byte (`AsmImageTests`, `AsmTests`).
 
 A unit gets no image if it:
 
-- changes a symbol that its own conditions, or those of a unit it uses, look at;
+- is smaller than 10,000 bytes;
+- `#define`s or `#undef`s a symbol, or a unit it uses changes a symbol that its conditions look at;
 - uses a name from another unit without that unit's name;
 - has a constant whose value depends on an address;
 - makes a switch jump table, has a label table, is a `bank` unit or uses `EmulatorPCL`;
-- has more than 512 names or 254 methods and data that its bodies refer to.
+- has an inline method with a long branch;
+- has more than 512 names or 255 methods and data that its bodies refer to.
 
-`Shared.asm` and `screenbuffer.asm` get no image. Every other unit in System, Interface and the C
-runtime gets one, at about 15% of its source's size.
+Float, Long, screen, ZeroPage, CMath and COled get images, at about 15% of their source's size.
+`screenbuffer.asm` gets none.
 
 ## The format
 
@@ -53,8 +61,12 @@ All numbers are little-endian.
 The checksum is two 16-bit sums over the source's bytes: A is the sum of the bytes, and B is the
 sum of each A along the way.
 
+`/usr/include/images` lists the images: how many (1), then each image's path in lower case (its
+length, its characters).
+
 asm interns the names and keeps their entries in a table at 0xD400. The block goes into the token
-store as an Image token. Then each fix is applied. A place of 0x8000 or more holds a name's number,
+store as an Image token, which holds where it ends: after the block and the tokens of the units its
+`uses` read. Then each fix is applied. A place of 0x8000 or more holds a name's number,
 which becomes that name's entry. Any other place holds an offset in the block, which becomes its
 address. Then the block's events run in order.
 
@@ -64,8 +76,6 @@ address. Then the block's events run in order.
 |---|---|
 | A declaration | 0xF0, its kind, its name (2), then 9 bytes asm copies into the declaration as they are: dTok (2), dValue (4), dState (1), dName (2) |
 | `uses` | 0xF1, the path's length (1), the path as written, a slot (2) where asm puts the unit's tokens (0 if it was read already) |
-| `#define` | 0xF2, the name (2) |
-| `#undef` | 0xF3, the name (2) |
 | The end | 0xF4 |
 
 The declarations come in the order asm would make them from the source, with the events between
@@ -89,35 +99,40 @@ the plain build lays them out. Long branches and jumps are relaxed already.
 
 - Relocations: how many there are (1), then each one: the bytes before it (2, counted from the end
   of the last), its form (1: 0 both bytes, 1 the low byte, 2 the high byte), an addend (2) and its
-  target (1: a number in the target table, or 0xFF for the body itself). After the last one come
+  target (1: a number in the target table; a long branch or jump in a method has the method itself). After the last one come
   the bytes left (2). asm writes the target's address plus the addend in place of those bytes.
 - Uses: how many there are (1), then each target. This is the order in which a build first uses
   them, which is the order asm assembles methods and places data.
 
 ## Figures
 
-At 14 MHz on the v2 board, from `BenchmarkTests` and `AsmTests.ArenaLeft`:
+These figures are at 14 MHz on the v2 board, from `BenchmarkTests` and `AsmTests.ArenaLeft`.
+The last column is asm before pre-built units, with today's cc.
 
-| | Without | With pre-built units |
-|---|---:|---:|
-| `cc hello` (cc, cc2, then asm) | 2,836,571 cycles | 3,033,312 cycles |
-| asm `sieve.asm` | 4,932,076 (0.35 s) | 4,867,381 (0.35 s) |
-| asm `snake.asm` | 26,118,702 (1.87 s) | 21,152,054 (1.51 s) |
-| asm `fmandel.asm` | 24,436,822 (1.75 s) | 17,153,929 (1.23 s) |
-| Free after `sieve.asm` | 30,842 bytes | 30,822 |
-| Free after `snake.asm` | 11,464 | 14,481 |
-| Free after `fmandel.asm` | 9,856 | 15,380 |
+| | Without | With pre-built units | Before |
+|---|---:|---:|---:|
+| `cc hello` (cc, cc2, then asm) | 2,703,140 cycles | 2,798,202 | |
+| asm `hello.asm` | 1,678,667 | 1,741,045 | 1,667,524 |
+| asm `sieve.asm` | 4,752,187 (0.34 s) | 4,827,162 (0.34 s) | 4,740,515 |
+| asm `snake.asm` | 25,831,634 (1.85 s) | 21,142,915 (1.51 s) | 25,830,926 |
+| asm `fmandel.asm` | 24,034,578 (1.72 s) | 17,405,875 (1.24 s) | 24,029,663 |
+| Free after `hello.asm` | 33,718 bytes | 33,522 | 35,070 |
+| Free after `sieve.asm` | 31,000 | 30,804 | 32,378 |
+| Free after `snake.asm` | 11,534 | 14,167 | 13,000 |
+| Free after `fmandel.asm` | 9,822 | 14,312 | 11,392 |
 
-Loading an image takes three things: a lookup of the `.u`, a lookup of the source, and a read of
-the whole source for its checksum. The tokenising and declarations it saves pay for that on a large
-unit (Float, the OLED unit), but not on the C runtime's small ones. The BIOS reads the card's
-directory on every lookup, and a lookup that fails reads all of it. This is why, even without
-images, every unit costs asm a little more than it did before, and why a card full of images
-makes every lookup somewhat slower. A large program gains (`fmandel`, 28% faster and 5.5 KB more
-free), while `cc hello` loses (10%: cc and cc2 look files up too, on a card with more files).
+asm's code is 13,051 bytes and ends at 0x3DFA, so its arena starts at 0x3E00 (0x3800 before).
+
+Without images, the only cost is one lookup, for `/usr/include/images`, and the BIOS's directory
+filter ([BIOS.md](BIOS.md)) answers it without reading the card. With images, asm reads the list,
+looks up each image and its source, and reads the source once for its checksum. Every lookup reads
+the card's directory up to the file, so the six image files and the list also make lookups a little
+slower, cc's and cc2's included. A large unit repays that cost many times over: `fmandel` builds 28%
+faster than before and has 2.9 KB more free. A small program pays the cost without gain: `hello`
+builds 4% slower than before.
 
 ## Open issues
 
 - The source is read in full for its checksum whenever its image is used.
-- An image is loaded whole, even when only part of the unit is used, so two passes gain nothing
-  over one for a pre-built unit.
+- An image is loaded whole, even when only part of the unit is used, so two passes keep all of a
+  pre-built unit.

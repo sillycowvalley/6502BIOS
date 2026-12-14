@@ -94,10 +94,10 @@ public class BinTests
         var install = new UsrInstall(new[] { new UsrFile("/usr/src/c/a.c", "AB"u8.ToArray()), new UsrFile("/usr/src/vasm/b.vma", new byte[] { 0x0A }) });
         string Feed(string text) => string.Concat(text.Select(c => Encoding.ASCII.GetString(install.OnReceived((byte)c))));
         Assert.Equal("mkdir /usr\r", Encoding.ASCII.GetString(install.Start()));
-        Assert.Equal("mkdir /usr/src\r", Feed("mkdir /usr\nfile exists\n/ $ "));     // a folder there already is fine
+        Assert.Equal($"mkdir {UsrFiles.Folders[1]}\r", Feed("mkdir /usr\nfile exists\n/ $ "));     // a folder there already is fine
         for (int i = 2; i < UsrFiles.Folders.Length; i++)
             Assert.Equal($"mkdir {UsrFiles.Folders[i]}\r", Feed($"mkdir {UsrFiles.Folders[i - 1]}\n/ $ "));
-        Assert.Equal("receive /usr/src/c/a.c\r", Feed("mkdir /usr/include/interface\n/ $ "));
+        Assert.Equal("receive /usr/src/c/a.c\r", Feed($"mkdir {UsrFiles.Folders[^1]}\n/ $ "));
         Assert.Equal("4142.", Feed("receive /usr/src/c/a.c\nready\n"));
         Assert.Equal("receive /usr/src/vasm/b.vma\r", Feed("saved 0x0002 bytes\n/ $ "));
         Assert.Equal("0A.", Feed("ready\n"));
@@ -142,22 +142,31 @@ public class BinTests
     }
 
     /// <summary>
-    /// Beside each unit in /usr/include that can have one goes its pre-built image (Docs/AsmUnits.md),
-    /// built as the board's asm will check it: from the source as sent (LF line ends).
+    /// Beside each unit in /usr/include of at least UnitImage.MinSource bytes goes its pre-built image
+    /// (Docs/AsmUnits.md), built as the board's asm will check it (from the source as sent, LF line
+    /// ends), and /usr/include/images, first, lists them.
     /// </summary>
     [Fact]
     public void UsrIncludeGetsPreBuiltUnits()
     {
         var files = UsrFiles.Find();
-        foreach (string path in new[] { "/usr/include/system/print.u", "/usr/include/interface/biosinterface.u", "/usr/include/c/cruntime.u" })
+        var images = new[] { "/usr/include/system/float.u", "/usr/include/system/long.u", "/usr/include/c/coled.u" };
+        foreach (string path in images)
         {
             var image = files.Single(f => f.Path == path).Data;
-            string source = path[..^2] + (path.Contains("biosinterface") ? "" : ".asm");
-            var (size, a, b) = Hopper6502.Asm.UnitImage.Checksum(files.Single(f => f.Path == source).Data);
+            var (size, a, b) = Hopper6502.Asm.UnitImage.Checksum(files.Single(f => f.Path == path[..^2] + ".asm").Data);
             Assert.Equal(new byte[] { (byte)'H', (byte)'U', 1, (byte)size, (byte)(size >> 8), (byte)a, (byte)(a >> 8), (byte)b, (byte)(b >> 8) }, image[..9]);
         }
-        Assert.DoesNotContain(files, f => f.Path == "/usr/include/system/shared.u");       // one that cannot be pre-built
-        Assert.Contains(UsrFiles.CRuntime(), f => f.Path == "/usr/include/c/cruntime.u");  // the emulator's card gets them too
+        Assert.DoesNotContain(files, f => f.Path == "/usr/include/system/print.u");          // small: quicker from its source
+        Assert.DoesNotContain(files, f => f.Path == "/usr/include/system/screenbuffer.u");   // one that cannot be pre-built
+        var listed = files.Where(f => f.Path.EndsWith(".u", StringComparison.Ordinal)).Select(f => f.Path).ToList();
+        Assert.Equal(Hopper6502.Asm.UnitImage.IndexPath, files.First(f => f.Path.StartsWith("/usr/include/", StringComparison.Ordinal)).Path);
+        Assert.Equal(Hopper6502.Asm.UnitImage.Index(listed), files.Single(f => f.Path == Hopper6502.Asm.UnitImage.IndexPath).Data);
+        Assert.Subset(listed.ToHashSet(), images.ToHashSet());
+        // the emulator's card gets the C runtime's, and their list
+        var c = UsrFiles.CRuntime();
+        Assert.Contains(c, f => f.Path == "/usr/include/c/coled.u");
+        Assert.Equal(Hopper6502.Asm.UnitImage.Index(new[] { "/usr/include/c/cmath.u", "/usr/include/c/coled.u" }), c.Single(f => f.Path == Hopper6502.Asm.UnitImage.IndexPath).Data);
     }
 
     [Fact]

@@ -18,25 +18,30 @@ public class AsmTests
     /// <summary>A board with /bin/asm and the repository's sources under /h (Applets/System, Interface, Benchmarks).</summary>
     private static BiosMachine Board(params (string path, string text)[] extra) => Board(false, extra);
 
-    /// <summary>As <see cref="Board(ValueTuple{string, string}[])"/>, with each unit's pre-built image beside it if <paramref name="images"/>.</summary>
+    /// <summary>
+    /// As <see cref="Board(ValueTuple{string, string}[])"/>, but with <paramref name="images"/> the
+    /// units are only in /usr/include, each with its pre-built image, as Install /usr leaves them
+    /// (asm finds them there for a uses path that leads nowhere, and looks for images only there).
+    /// </summary>
     private static BiosMachine Board(bool images, params (string path, string text)[] extra)
     {
         var m = new BiosMachine(boot: false);
-        withImages = images;
         m.Disk.Write("bin/asm", Builds.Applet("Asm/asm.asm").Image, true);
         m.Disk.MakeFolder("h");
         m.Disk.MakeFolder("h/Applets");
-        Tree(m.Disk, "Applets/System", "h/Applets/System");
+        if (images) CcTests.UsrInclude(m.Disk, true);
+        else
+        {
+            Tree(m.Disk, "Applets/System", "h/Applets/System");
+            Tree(m.Disk, "Interface", "h/Interface");
+        }
         Tree(m.Disk, "Applets/Commands", "h/Applets/Commands");
-        Tree(m.Disk, "Interface", "h/Interface");
         Tree(m.Disk, "Benchmarks", "h/Benchmarks");
         m.Disk.MakeFolder("h/t");
         foreach (var (path, text) in extra) m.Disk.Write("h/t/" + path, Encoding.ASCII.GetBytes(text.Replace("\r\n", "\n")), false);
         m.Boot();
         return m;
     }
-
-    [ThreadStatic] private static bool withImages;
 
     /// <summary>Copies a repository folder's .asm files onto the card (a name over 15 characters loses its ".asm").</summary>
     private static void Tree(CfDisk disk, string repoFolder, string diskFolder)
@@ -47,10 +52,7 @@ public class AsmTests
             string name = Path.GetFileName(file);
             if (name.Length > 15) name = Path.GetFileNameWithoutExtension(file);
             if (name.Length > 15) continue;
-            byte[] source = File.ReadAllBytes(file).Where(b => b != (byte)'\r').ToArray();
-            disk.Write(diskFolder + "/" + name, source, false);
-            if (withImages && UnitImage.Build(file, source, UnitImage.ContextFor(file), out _) is { } image)
-                disk.Write(diskFolder + "/" + UnitImage.FileName(name), image, false);
+            disk.Write(diskFolder + "/" + name, File.ReadAllBytes(file).Where(b => b != (byte)'\r').ToArray(), false);
         }
     }
 
@@ -324,14 +326,14 @@ public class AsmTests
     /// Docs/Asm.md, "Memory", has the figures; it fails if one shrinks by more than 10%.
     /// </summary>
     [Theory]
-    [InlineData("hello.c", false, 33_534)]
-    [InlineData("hello.c", true, 33_577)]
-    [InlineData("sieve.c", false, 30_842)]
-    [InlineData("sieve.c", true, 30_822)]
-    [InlineData("snake.c", false, 11_464)]
-    [InlineData("snake.c", true, 14_481)]
-    [InlineData("fmandel.c", false, 9_856)]
-    [InlineData("fmandel.c", true, 15_380)]
+    [InlineData("hello.c", false, 33_718)]
+    [InlineData("hello.c", true, 33_522)]
+    [InlineData("sieve.c", false, 31_000)]
+    [InlineData("sieve.c", true, 30_804)]
+    [InlineData("snake.c", false, 11_534)]
+    [InlineData("snake.c", true, 14_167)]
+    [InlineData("fmandel.c", false, 9_822)]
+    [InlineData("fmandel.c", true, 14_312)]
     public void ArenaLeft(string sample, bool images, int recorded)
     {
         string name = Path.GetFileNameWithoutExtension(sample);

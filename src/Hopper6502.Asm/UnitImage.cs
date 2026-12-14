@@ -17,10 +17,38 @@ public static class UnitImage
     public const int MaxNames = 512;
 
     // the events and records in an image's block (Docs/AsmUnits.md)
-    private const byte Decl = 0xF0, Uses = 0xF1, Define = 0xF2, Undef = 0xF3, End = 0xF4;
+    private const byte Decl = 0xF0, Uses = 0xF1, End = 0xF4;
     private const byte Prebuilt = 0x10, StateKnown = 2;   // Names.Flag.Prebuilt, Names.State.Known
     private const byte KindUnit = 1, KindConst = 2, KindMember = 3, KindMethod = 4, KindString = 5, KindArray = 6;
-    private const byte FormWord = 0, FormLow = 1, FormHigh = 2, Self = 0xFF;
+    private const byte FormWord = 0, FormLow = 1, FormHigh = 2;
+    private const int MaxTargets = 255;
+
+    /// <summary>
+    /// The smallest source given an image: below it, asm reads the source faster than it looks up,
+    /// reads and checks an image, and every file more on the card slows every lookup.
+    /// </summary>
+    public const int MinSource = 10000;
+
+    /// <summary>The list of the units with images, in /usr/include (asm looks for no other image).</summary>
+    public const string IndexPath = "/usr/include/images";
+
+    /// <summary>
+    /// The list asm reads from <see cref="IndexPath"/>: how many (1), then each image's path on the
+    /// board in lower case (its length, its characters).
+    /// </summary>
+    public static byte[] Index(IEnumerable<string> boardPaths)
+    {
+        var paths = boardPaths.ToList();
+        if (paths.Count > 255) throw new ArgumentException("more than 255 units");
+        var bytes = new List<byte> { (byte)paths.Count };
+        foreach (string p in paths)
+        {
+            if (p.Length > 127) throw new ArgumentException("a path too long: " + p);
+            bytes.Add((byte)p.Length);
+            bytes.AddRange(System.Text.Encoding.ASCII.GetBytes(p));
+        }
+        return bytes.ToArray();
+    }
 
     /// <summary>The image's name on the board for a unit's board name: "print.asm" gives "print.u".</summary>
     public static string FileName(string boardName) =>
@@ -144,7 +172,7 @@ public static class UnitImage
             {
                 i = targets.Count;
                 targets.Add(key);
-                if (targets.Count >= Self) throw new Refused("more than 254 methods and data referred to");
+                if (targets.Count > MaxTargets) throw new Refused($"more than {MaxTargets} methods and data referred to");
             }
             return i;
         }
@@ -236,8 +264,7 @@ public static class UnitImage
                 for (; d < decls.Count && decls[d].line < e.Line; d++) Record(block, decls[d].item, bodies);
                 switch (e.Kind)
                 {
-                    case TraceKind.Define: block.Add(Define); NameWord(block, e.Text); break;
-                    case TraceKind.Undef: block.Add(Undef); NameWord(block, e.Text); break;
+                    case TraceKind.Define or TraceKind.Undef: throw new Refused("it #defines or #undefs a symbol");
                     default:
                         if (e.Text.Length > 120) throw new Refused("a long uses path");
                         block.Add(Uses); block.Add((byte)e.Text.Length);
@@ -276,7 +303,7 @@ public static class UnitImage
                     Word(block, r.Offset - done);
                     block.Add(r.Form);
                     Word(block, r.Addend);
-                    block.Add(r.Target == null ? Self : (byte)Target(r.Target));
+                    block.Add((byte)Target(r.Target!));
                     done = r.Offset + (r.Form == FormWord ? 2 : 1);
                 }
                 Word(block, body.Code.Length - done);
@@ -435,6 +462,11 @@ public static class UnitImage
             }
         }
 
+        // a long branch or jump in a method's body: a reference to the method itself (an inline
+        // method's copy is not where the method is)
+        private static object Self(MethodInfo m) =>
+            m.IsInline ? throw new Refused($"{m.FullName}: an inline method with a long branch") : m;
+
         private Body MethodBody(MethodInfo m)
         {
             // compiled as a build compiles it: before any address is known
@@ -496,11 +528,11 @@ public static class UnitImage
                         body.Relocs.Add(new Reloc(o + 1, FormWord, 0, c.Method));
                         break;
                     case JumpNode { Long: true } j:
-                        body.Relocs.Add(new Reloc(o + 1, FormWord, labels[j.Target] - origin, null));
+                        body.Relocs.Add(new Reloc(o + 1, FormWord, labels[j.Target] - origin, Self(m)));
                         break;
                     case BranchNode b:
                         if (b.IsBitBranch) Constant(b.ZeroPage!, n.Unit, m);
-                        if (b.Long) body.Relocs.Add(new Reloc(o + b.ShortSize + 1, FormWord, labels[b.Target] - origin, null));
+                        if (b.Long) body.Relocs.Add(new Reloc(o + b.ShortSize + 1, FormWord, labels[b.Target] - origin, Self(m)));
                         break;
                     case InstructionNode i when i.Operand != null && i.Mode != Mode.Relative:
                     {
