@@ -3,6 +3,8 @@
 **https://sillycowvalley.github.io/6502BIOS/** is the Hopper 6502 SBC v2 in the browser: the
 board alone, no editor. The IDE in the browser is at **https://sillycowvalley.github.io/6502BIOS/ide/**.
 
+![The board page](Images/board-page.png)
+
 | Part | What it is |
 |------|------------|
 | Left | The infosheets (`Docs/Infographics`): pick one from the list. **Fit**, **−**, **+** or Ctrl+wheel zoom; **Open in a new tab** shows the sheet full size. |
