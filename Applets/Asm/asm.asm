@@ -15,6 +15,7 @@ program Asm
     uses "../System/Memory"
     uses "../System/Print"
     uses "../System/Long"
+    uses "../System/ErrorFile"
 
     uses "AZ"
     uses "Names"
@@ -219,6 +220,7 @@ program Asm
     // A, Y = a message, C set to add the current name.
     failWith()
     {
+        ErrorFile.Start();              // turbo's error file: this line
         PHP
         PHA
         PHY
@@ -266,6 +268,7 @@ program Asm
     // "cannot write <path>", and stops.
     cannotWrite()
     {
+        ErrorFile.Start();
         LDA #(msgSave % 256)
         LDY #(msgSave / 256)
         PrintAY();
@@ -279,6 +282,7 @@ program Asm
     // Back to the shell from anywhere (the stack as it was when asm started).
     Stop()
     {
+        ErrorFile.Stop();
         LDX AZ.savedSP
         TXS
         CLC

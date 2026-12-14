@@ -37,7 +37,7 @@ through `AsmOut.asm`, which tidies it as it goes ([below](#the-peephole-window))
 
 Each program loads at 0x0B00 and has the RAM its code does not use, so the tree and the generator's
 tables get the room the other half's code would take. They meet at `Tree.treePage`
-(`Applets/C/Tree.asm`), the page after the larger program (0x5400):
+(`Applets/C/Tree.asm`), the page after the larger program (0x5600):
 
 - `cc` first takes the pages below `treePage` from the heap, then a 68-byte block at its start, so
   the whole tree is built from `treePage * 256` up. It saves that memory, from `treePage * 256` to
