@@ -1,10 +1,11 @@
 program Du
 {
-    // du [-s] [path...]: the bytes a folder uses on the disk, with everything in it and in its
-    // folders, as Ken's du: each folder in it, then the folder itself, one a line
-    // ("   2048 docs/old"). -s: only the folder named. A file named prints its own. Bytes on the
-    // disk: each file takes whole 512-byte sectors, as df counts them. No path: the current
-    // folder (".").
+    // du [-s] [-a] [path...]: the bytes a folder uses on the disk, with everything in it and in
+    // its folders, as Ken's du: each folder in it (after the folders in that one), then the folder
+    // itself, one a line: the bytes, a tab, the path. -s: only the folder named; -a: a line for
+    // every file too. A file named prints its own. Bytes on the disk: each file takes whole
+    // 512-byte sectors, as df counts them. No path: the current folder ("."). The walk keeps one
+    // path and, for each level, its next entry and its bytes so far (32 levels): no recursion.
 
     #define CPU_65C02
 
@@ -29,17 +30,14 @@ program Du
     const byte totH    = 0x6A;
     const byte depth   = 0x6B;
     const byte flags   = 0x6C;
+    const byte every   = 0x6D;          // -a
 
     const string here = ".";
-
-    // 10, 100 .. 1000000: a number below 10 million is printed 7 wide
-    const byte[] tensL = { 10, 100, 0xE8, 0x10, 0xA0, 0x40 };
-    const byte[] tensM = { 0,  0,   0x03, 0x27, 0x86, 0x42 };
-    const byte[] tensH = { 0,  0,   0,    0,    0x01, 0x0F };
 
     Hopper()
     {
         STZ summary
+        STZ every
         STZ count
         STZ ZP.ACCL                     // the path, then the levels: 64 + 64 + 128
         LDA #1
@@ -48,16 +46,22 @@ program Du
         if (NC) { return; }
         LDA ZP.IDXL
         STA pathL
-        STA entL
-        STA totL
         LDA ZP.IDXH
         STA pathH
-        STA entH
-        STA totH
-        LDA #64
+        CLC
+        LDA ZP.IDXL
+        ADC #64
         STA entL
-        LDA #128
+        LDA ZP.IDXH
+        ADC #0
+        STA entH
+        CLC
+        LDA ZP.IDXL
+        ADC #128
         STA totL
+        LDA ZP.IDXH
+        ADC #0
+        STA totH
         LDA #1
         STA index
         loop
@@ -73,6 +77,8 @@ program Du
                 LDA [ZP.STR], Y
                 CMP #'s'
                 if (Z) { STA summary }
+                CMP #'a'
+                if (Z) { STA every }
             }
             else
             {
@@ -115,6 +121,8 @@ program Du
                 return;
             }
         }
+        STZ depth
+        clearLevel();
         // a folder? ("/", "." and ".." are not found by Exists, but have entries)
         setPath();
         LDA # File.FileType.Folder
@@ -131,8 +139,6 @@ program Du
                 LDA # File.FileType.Any
                 File.Size();
                 if (NC) { report(); return; }
-                STZ depth
-                clearLevel();
                 addTop();
                 show();
                 return;
@@ -145,8 +151,6 @@ program Du
             LDA ZP.LastError
             if (NZ) { report(); return; }
         }
-        STZ depth
-        clearLevel();
         loop
         {
             // the next entry of the folder at this level
@@ -176,12 +180,23 @@ program Du
                 STA [entL], Y
                 LDA flags
                 AND # File.Flags.Folder
-                if (Z)
+                if (NZ)
                 {
-                    addTop();           // a file
+                    down();             // a folder: into it
                     continue;
                 }
-                down();                 // a folder: into it
+                addTop();               // a file
+                LDA every
+                if (NZ)                 // -a: its line too
+                {
+                    append();
+                    if (C)
+                    {
+                        STZ ZP.TOP0     // (addTop left TOP in whole sectors)
+                        line();
+                        cut();
+                    }
+                }
                 continue;
             }
             LDA ZP.LastError            // the folder is done
@@ -199,8 +214,20 @@ program Du
         }
     }
 
-    // path += "/" + the name at STR; a new level. Too long: reported and not gone into.
+    // a folder: path += "/" + its name (STR), and a new level. Too long: reported, not gone into.
     down()
+    {
+        append();
+        if (NC) { return; }
+        LDA depth
+        CMP #31
+        if (Z) { cut(); return; }       // too deep (cannot be: a path holds 31 at most)
+        INC depth
+        clearLevel();
+    }
+
+    // path += "/" + the name at STR. C clear (reported) if it does not fit.
+    append()
     {
         LDY #0
         loop
@@ -209,9 +236,9 @@ program Du
             if (Z) { break; }
             INY
         }
-        PHY                             // where the '/' goes
+        PHY                             // where it ends now
         DEY
-        LDA [pathL], Y                  // not after one ("/", "d/")
+        LDA [pathL], Y                  // no '/' after one ("/", "d/")
         INY
         CMP #'/'
         if (NZ)
@@ -238,27 +265,18 @@ program Du
             {
                 LDA #0
                 STA [pathL], Y
-                LDA #0x12               // ErrorID.FilenameTooLong
-                STA ZP.LastError
                 setPath();
+                LDA #0x12               // ErrorID.FilenameTooLong
                 Report.Error();
                 PLY
                 LDA #0
                 STA [pathL], Y          // back as it was
+                CLC
                 return;
             }
         }
         PLY
-        LDA depth
-        CMP #31
-        if (Z)                          // too deep (cannot be: a path holds 31 at most)
-        {
-            LDA #0
-            STA [pathL], Y
-            return;
-        }
-        INC depth
-        clearLevel();
+        SEC
     }
 
     // the level is done: add its bytes to the level above, and back to that folder
@@ -289,7 +307,13 @@ program Du
             if (Z) { break; }
         }
         DEC depth
-        LDY #0                          // cut the path at its last '/'
+        cut();
+    }
+
+    // path = its folder: cut at its last '/' ("/bin" back to "/")
+    cut()
+    {
+        LDY #0
         LDX #0
         loop
         {
@@ -300,7 +324,7 @@ program Du
             INY
         }
         TXA
-        if (Z) { INC }                  // "/bin": back to "/"
+        if (Z) { INC }
         TAY
         LDA #0
         STA [pathL], Y
@@ -330,7 +354,7 @@ program Du
         STA [totL], Y
     }
 
-    // this level's bytes += TOP rounded up to whole sectors
+    // this level's bytes += TOP rounded up to whole sectors (TOP1-3 left rounded)
     addTop()
     {
         CLC                             // TOP + 511, then the low 9 bits cleared
@@ -365,7 +389,7 @@ program Du
         STA [totL], Y
     }
 
-    // "  bytes path" for this level
+    // "bytes<tab>path" for this level
     show()
     {
         LDA depth
@@ -383,36 +407,18 @@ program Du
         INY
         LDA [totL], Y
         STA ZP.TOP3
-        pad();
+        line();
+    }
+
+    // "TOP<tab>path"
+    line()
+    {
         Long.Print();
-        Print.Space();
+        LDA #0x09
+        Print.Char();
         setPath();
         Print.String();
         Print.NewLine();
-    }
-
-    // spaces before TOP so that it takes 7 columns
-    pad()
-    {
-        LDA ZP.TOP3
-        if (NZ) { return; }
-        LDY #6
-        LDX #0
-        loop
-        {
-            LDA ZP.TOP0
-            CMP tensL, X
-            LDA ZP.TOP1
-            SBC tensM, X
-            LDA ZP.TOP2
-            SBC tensH, X
-            if (NC) { break; }
-            DEY
-            INX
-            CPX #6
-            if (Z) { break; }
-        }
-        Print.Spaces();
     }
 
     report()
