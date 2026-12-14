@@ -167,6 +167,7 @@ Free: <span class="hi">50430</span> bytes
           <tr><td class="k"><b>Work file</b></td><td>the one <span class="cmd">E</span> edits</td></tr>
           <tr><td class="k"><b>Main file</b></td><td>the one <span class="cmd">C</span> compiles and <span class="cmd">R</span> runs</td></tr>
           <tr><td class="k"><b>No main file</b></td><td><span class="cmd">C</span> and <span class="cmd">R</span> use the work file</td></tr>
+          <tr><td class="k"><b>No work file</b></td><td><span class="cmd">E</span> edits the main file (the work file stays unset)</td></tr>
         </table>
       </section>
     </div>
@@ -199,7 +200,7 @@ Free: <span class="hi">50430</span> bytes
           <li>The program goes <b>beside the source</b>, without <code>.c</code> / <code>.pas</code>: <code>/c/hello.c</code> &rarr; <code>/c/hello</code>.</li>
           <li>The old program is deleted first: there is one only if this compile builds.</li>
           <li>The compilers' lines show under the menu while they work.</li>
-          <li>Success = exit status <b>0</b> from the last line (<code>cc</code>, <code>cc2</code>, <code>pas</code> or <code>asm</code>).</li>
+          <li>Built = <b>no error line</b> and <b>the program is there</b> (asm saves it only when it assembles).</li>
         </ul>
 <pre class="crt" style="margin-top:6px"><span class="in">&gt; C</span>
 
@@ -238,7 +239,7 @@ Code:  <span class="hi">40</span> bytes (0B00-0B27)     <u>// length, addresses 
           <li>Not the work file? It <b>becomes</b> the work file.</li>
           <li>Back at the menu the error stays in red until a command paints over it.</li>
           <li>An <code>asm</code> error (in the <code>.asm</code> that <code>cc2</code> or <code>pas</code> wrote): shown as <code>asm</code> gives it, <b>no file opened</b>.</li>
-          <li>An error turbo cannot read: <span class="msg">Compilation failed.</span></li>
+          <li>An error turbo cannot read: <span class="msg">Compilation failed.</span>, with <span class="msg">Exit status 0x<i>nn</i></span> when the last line left one.</li>
         </ul>
       </section>
 
@@ -268,12 +269,12 @@ Code:  <span class="hi">40</span> bytes (0B00-0B27)     <u>// length, addresses 
       <section class="panel">
         <h2>Messages <small>red, under the menu</small></h2>
         <table class="tight">
-          <tr><td class="k msg">No work file.</td><td><span class="cmd">E</span> with no work file; <span class="cmd">C</span> <span class="cmd">R</span> with no work or main file</td></tr>
+          <tr><td class="k msg">No work file.</td><td><span class="cmd">E</span> <span class="cmd">C</span> <span class="cmd">R</span> with no work file and no main file</td></tr>
           <tr><td class="k msg">Not a .c or .pas file.</td><td><span class="cmd">C</span> <span class="cmd">R</span> on another kind of source</td></tr>
           <tr><td class="k msg">No such directory.</td><td><span class="cmd">A</span> could not change to it</td></tr>
           <tr><td class="k msg">Name too long.</td><td>a chained line over 63 characters</td></tr>
           <tr><td class="k msg">Not a command.</td><td>a key that is not a command</td></tr>
-          <tr><td class="k msg">Compilation failed.</td><td>failed, no error line to read</td></tr>
+          <tr><td class="k msg">Compilation failed.</td><td>failed, no error line to read (+ the exit status)</td></tr>
         </table>
       </section>
 

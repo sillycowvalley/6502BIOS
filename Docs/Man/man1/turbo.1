@@ -19,7 +19,9 @@ and run it.
 It keeps two names.
 The work file is the one
 .B E
-edits.
+edits; when there is none,
+.B E
+edits the main file (the work file stays unset).
 The main file is the one
 .B C
 compiles and
@@ -174,7 +176,8 @@ shows the error in red under the menu, as
 and when Escape is typed runs
 .B edit
 on the file with the cursor on that line.
-When the file is not the work file it becomes the work file.
+When the file is not the work file it becomes the work file (when no work file is set, it stays unset and
+E edits the main file).
 Back at the menu the error stands in red under it until a command paints over it.
 An error from
 .B asm
@@ -266,7 +269,7 @@ Under the menu, besides those above:
 .TP 5
 .B No work file.
 .B E
-with no work file, or
+with neither a work file nor a main file, or
 .B C
 or
 .B R

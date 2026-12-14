@@ -187,6 +187,25 @@ public class TurboTests
         Assert.StartsWith("//void main()", Encoding.ASCII.GetString(m.Disk.Read("c/hello.c")));
     }
 
+    /// <summary>With no work file, E edits the main file; the work file stays unset. With neither, E says so.</summary>
+    [Fact]
+    public void EditsTheMainFileWhenNoWorkFileIsSet()
+    {
+        var m = Started();
+        Keys(m, "W", "Work file: ");
+        Keys(m, "\r", "Free: ");                        // clears the work file
+        AssertMenu(Screen(m), "", "hello.c");
+        Keys(m, "E", "File loaded.");
+        Assert.Equal("void main() {", Screen(m).RowText(0));
+        Keys(m, "\x0BQ", "Free: ");
+        AssertMenu(Screen(m), "", "hello.c");           // still no work file
+
+        Keys(m, "M", "Main file: ");
+        Keys(m, "\r", "Free: ");
+        Keys(m, "E", "No work file.");
+        Assert.Equal("No work file.", Screen(m).RowText(14));
+    }
+
     [Fact]
     public void CompileShowsTheReport()
     {

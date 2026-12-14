@@ -842,7 +842,8 @@ program Turbo
     // E: C set when turbo is to return (edit is chained).
     editCommand()
     {
-        LDA state + oWork
+        editTarget();
+        LDA [p]
         if (Z)
         {
             LDA #(sNoWork % 256)
@@ -855,12 +856,26 @@ program Turbo
         LDA #0
         STA line
         STA lineH
+        LDA #'e'
+        chainEdit();
+    }
+
+    // p = the file edit opens: the work file, or the main file when no work file is set (the
+    // work file setting stays as it is).
+    editTarget()
+    {
         LDA #(state % 256)
         STA pL
         LDA #(state / 256)
         STA pH
-        LDA #'e'
-        chainEdit();
+        LDA state + oWork
+        if (Z)
+        {
+            LDA #((state + oMain) % 256)
+            STA pL
+            LDA #((state + oMain) / 256)
+            STA pH
+        }
     }
 
     // p = the file, line = its line (0: none), A = the phase to come back to: chains
@@ -1561,12 +1576,13 @@ program Turbo
         STA ZP.STRH
         setMessage();
 
-        // the error's file becomes the work file (the old one the main file if none was set)
+        // the error's file becomes the work file (when a work file is set: without one, E edits
+        // the main file anyway)
         LDA pL
         CMP #(state % 256)
         if (NZ)
         {
-            LDA state + oMain           // the source was the main file: it is the work file now
+            LDA state + oWork           // the source was the main file: it is the work file now
             if (NZ)
             {
                 LDA #((state + oMain) % 256)
@@ -1591,10 +1607,7 @@ program Turbo
             CMP # Key.Escape
             if (Z) { break; }
         }
-        LDA #(state % 256)
-        STA pL
-        LDA #(state / 256)
-        STA pH
+        editTarget();
         LDA #'e'
         chainEdit();
         if (C)
