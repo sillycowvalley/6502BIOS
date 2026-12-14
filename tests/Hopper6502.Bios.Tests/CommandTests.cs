@@ -69,12 +69,12 @@ public class CommandTests
         Assert.Equal("", Run(m, "mkdir x y"));
         Assert.Equal("", Run(m, "mkdir x/z"));
         Assert.Equal(new[] { "/bin", "/x", "/y", "/x/z" }, m.Disk.Folders().Select(f => f.Path));
-        Assert.Equal("file exists\n", Run(m, "mkdir x"));
-        Assert.Equal("file exists\n", Run(m, "mkdir f"));                 // a file of that name
-        Assert.Equal("file not found\n", Run(m, "mkdir nowhere/q"));
+        Assert.Equal("x: file exists\n", Run(m, "mkdir x"));
+        Assert.Equal("f: file exists\n", Run(m, "mkdir f"));                 // a file of that name
+        Assert.Equal("nowhere/q: file not found\n", Run(m, "mkdir nowhere/q"));
         Assert.Equal("filename expected\n", Run(m, "mkdir"));
-        Assert.Equal("directory not empty\n", Run(m, "rmdir x"));
-        Assert.Equal("file not found\n", Run(m, "rmdir f"));               // not a folder
+        Assert.Equal("x: directory not empty\n", Run(m, "rmdir x"));
+        Assert.Equal("f: file not found\n", Run(m, "rmdir f"));               // not a folder
         Assert.Equal("", Run(m, "rmdir x/z y"));
         Assert.Equal(new[] { "/bin", "/x" }, m.Disk.Folders().Select(f => f.Path));
         Assert.Equal("bin/\nf\nx/\n", Run(m, "ls"));
@@ -95,9 +95,9 @@ public class CommandTests
         Assert.Empty(m.Disk.Files());
         Assert.DoesNotContain(m.Disk.Folders(), f => f.Name == "e");
         Assert.Equal(free + 3 * 512, m.Disk.FreeBytes);
-        Assert.Equal("file not found\n", Run(m, "rm a"));
+        Assert.Equal("a: file not found\n", Run(m, "rm a"));
         Assert.Equal("filename expected\n", Run(m, "rm"));
-        Assert.Equal("directory not empty\n", Run(m, "rm bin"));
+        Assert.Equal("bin: directory not empty\n", Run(m, "rm bin"));
         m.Disk.Check();
     }
 
@@ -114,9 +114,9 @@ public class CommandTests
         Assert.Equal("", Run(m, "mv c.txt d"));                            // into the folder, its own name
         Assert.Equal("AAA", Encoding.ASCII.GetString(m.Disk.Read("d/c.txt")));
         Assert.Equal("", Run(m, "mv b.txt d/e.txt"));
-        Assert.Equal("file exists\n", Run(m, "mv d/e.txt d/c.txt"));
-        Assert.Equal("is a directory\n", Run(m, "mv d x"));
-        Assert.Equal("file not found\n", Run(m, "mv nothing x"));
+        Assert.Equal("d/e.txt: file exists\n", Run(m, "mv d/e.txt d/c.txt"));
+        Assert.Equal("d: is a directory\n", Run(m, "mv d x"));
+        Assert.Equal("nothing: file not found\n", Run(m, "mv nothing x"));
         Assert.Equal("filename expected\n", Run(m, "mv a"));
         Assert.Equal(new[] { "/d/c.txt", "/d/e.txt" }, m.Disk.AllFiles().Where(f => !f.Path.StartsWith("/bin")).Select(f => f.Path).OrderBy(p => p));
         m.Disk.Check();
@@ -140,8 +140,73 @@ public class CommandTests
         Assert.Equal("", Run(m, "d/prog"));                               // and it runs
         Assert.Equal("", Run(m, "cp prog data"));                         // replaces a file
         Assert.Equal(new byte[] { 0x60 }, m.Disk.Read("data"));
-        Assert.Equal("is a directory\n", Run(m, "cp d x"));
-        Assert.Equal("file not found\n", Run(m, "cp nothing x"));
+        Assert.Equal("d: is a directory\n", Run(m, "cp d x"));
+        Assert.Equal("nothing: file not found\n", Run(m, "cp nothing x"));
+        m.Disk.Check();
+    }
+
+    [Fact]
+    public void MkdirPMakesTheFoldersOnTheWay()
+    {
+        var m = Machine(d => d.Write("f", new byte[1], false));
+        Assert.Equal("", Run(m, "mkdir -p a/b/c"));
+        Assert.Equal("", Run(m, "mkdir -p a/b /p//q/"));                // there already: no error
+        Assert.Equal(new[] { "/bin", "/a", "/a/b", "/a/b/c", "/p", "/p/q" }, m.Disk.Folders().Select(f => f.Path));
+        Assert.Equal("f/g: file exists\n", Run(m, "mkdir -p f/g"));
+        Assert.Equal("a: file exists\nf: file exists\n", Run(m, "mkdir a f z"));    // goes on after one fails
+        Assert.Contains(m.Disk.Folders(), f => f.Path == "/z");
+        m.Disk.Check();
+    }
+
+    [Fact]
+    public void RmREmptiesAFolderThenRemovesIt()
+    {
+        var m = Machine(d =>
+        {
+            d.MakeFolder("t");
+            d.Write("t/a", new byte[700], false);
+            d.MakeFolder("t/s");
+            d.Write("t/s/b", new byte[10], false);
+            d.MakeFolder("t/s/u");
+            d.Write("t/s/u/c", new byte[3], false);
+            d.MakeFolder("t/e");
+            d.MakeFolder("k");
+            d.MakeFolder("k/j");
+            d.Write("file", new byte[5], false);
+        });
+        long free = m.Disk.FreeBytes;
+        Assert.Equal("", Run(m, "rm -r t file"));
+        Assert.Equal(new[] { "/bin", "/k", "/k/j" }, m.Disk.Folders().Select(f => f.Path));
+        Assert.Empty(m.Disk.AllFiles().Where(f => !f.Path.StartsWith("/bin")));
+        Assert.Equal(free + 5 * 512, m.Disk.FreeBytes);
+        Assert.Equal("/: cannot remove\n", Run(m, "rm -r /"));
+        Run(m, "cd k/j");
+        Assert.Equal(".: cannot remove\n..: cannot remove\n/k: cannot remove\n", Run(m, "rm -r . .. /k"));
+        Run(m, "cd /");
+        Assert.Equal("nothing: file not found\n", Run(m, "rm -r nothing k"));
+        Assert.Equal(new[] { "/bin" }, m.Disk.Folders().Select(f => f.Path));
+        m.Disk.Check();
+    }
+
+    [Fact]
+    public void MvAndCpTakeSeveralFilesIntoAFolder()
+    {
+        var m = Machine(d =>
+        {
+            d.Write("a", Encoding.ASCII.GetBytes("A"), false);
+            d.Write("b", Encoding.ASCII.GetBytes("BB"), false);
+            d.Write("c", Encoding.ASCII.GetBytes("CCC"), true);
+            d.MakeFolder("d");
+            d.MakeFolder("e");
+        });
+        Assert.Equal("nothing: file not found\n", Run(m, "cp a nothing b c d"));
+        Assert.Equal("BB", Encoding.ASCII.GetString(m.Disk.Read("d/b")));
+        Assert.True(m.Disk.AllFiles().Single(f => f.Path == "/d/c").Executable);
+        Assert.Equal("a: not a directory\n", Run(m, "cp b c a"));
+        Assert.Equal("d: is a directory\n", Run(m, "mv a d b e"));
+        Assert.Equal(new[] { "/c", "/d/a", "/d/b", "/d/c", "/e/a", "/e/b" }, m.Disk.AllFiles().Where(f => !f.Path.StartsWith("/bin")).Select(f => f.Path).OrderBy(p => p, StringComparer.Ordinal));
+        Assert.Equal("nothing: not a directory\n", Run(m, "mv c d nothing"));
+        Assert.Equal("filename expected\n", Run(m, "cp a"));
         m.Disk.Check();
     }
 
@@ -154,7 +219,8 @@ public class CommandTests
             d.Write("two", Encoding.ASCII.GetBytes(new string('x', 600) + "\n"), false);
         });
         Assert.Equal("first\n" + new string('x', 600) + "\n", Run(m, "cat one two"));
-        Assert.Equal("file not found\n", Run(m, "cat nothing"));
+        Assert.Equal("nothing: file not found\n", Run(m, "cat nothing"));
+        Assert.Equal("nothing: file not found\nfirst\n", Run(m, "cat nothing one"));
     }
 
     [Fact]

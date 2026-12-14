@@ -1,6 +1,7 @@
 program Cat
 {
     // cat path...: prints each file in turn, as Ken's cat (to the console: there are no pipes).
+    // A file that cannot be read is reported ("path: message") and cat goes on with the next.
 
     #define CPU_65C02
 
@@ -8,8 +9,11 @@ program Cat
     uses "../System/Args"
     uses "../System/File"
     uses "../System/Print"
+    uses "../System/Report"
 
     const byte index = 0x60;
+    const byte argL  = 0x61;
+    const byte argH  = 0x62;
 
     Hopper()
     {
@@ -20,9 +24,13 @@ program Cat
             LDA index
             Args.GetArg();
             if (NC) { break; }
+            LDA ZP.STRL
+            STA argL
+            LDA ZP.STRH
+            STA argH
             LDA # File.FileType.Any
             File.StartLoad();
-            if (NC) { return; }
+            if (NC) { report(); INC index continue; }
             loop
             {
                 File.NextStream();
@@ -45,7 +53,7 @@ program Cat
                 }
             }
             LDA ZP.LastError
-            if (NZ) { return; }
+            if (NZ) { report(); }
             INC index
         }
         LDA index
@@ -55,5 +63,15 @@ program Cat
             LDA #0x11                   // ErrorID.FilenameExpected
             STA ZP.LastError
         }
+    }
+
+    report()
+    {
+        LDA argL
+        STA ZP.STRL
+        LDA argH
+        STA ZP.STRH
+        LDA ZP.LastError
+        Report.Error();
     }
 }
