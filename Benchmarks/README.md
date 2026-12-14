@@ -31,7 +31,7 @@ which writes `sieve.asm` and chains to `asm`: [CC.md](../Applets/C/Docs/CC.md)).
 | Benchmark | Assembly | C | C cycles | C is slower by |
 |---|---:|---:|---:|---:|
 | BYTE sieve | 0.76 s | 0.89 s (`sieve.c`) | 12,448,913 | 1.17 x |
-| Mandelbrot | 4.16 s | 4.55 s (`mandel.c`) | 63,713,317 | 1.09 x |
+| Mandelbrot | 4.16 s | 4.55 s (`mandel.c`) | 63,713,300 | 1.09 x |
 
 The tests are `tests/Hopper6502.Bios.Tests/RegularBenchmarkTests.cs`. They build and run
 each benchmark (the C ones compiled by cc and asm on the emulated board), check what it prints (the Mandelbrot picture and the cruncher's numbers are

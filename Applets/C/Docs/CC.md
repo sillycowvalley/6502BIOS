@@ -31,7 +31,7 @@ only if it assembled. A compile or assembly error stops there, so an old `sieve`
 
 The `Lexer`, `Parser` and `AST` units build the tree (in `cc`); `AsmGen.asm` writes the program
 through `AsmOut.asm`, which tidies it as it goes ([below](#the-peephole-window)) (in `cc2`). The
-`.asm` it writes can be read and changed. `cc` is 7.5 KB (7,655 bytes), `cc2` 18.1 KB (18,571).
+`.asm` it writes can be read and changed. `cc` is 7.5 KB (7,655 bytes), `cc2` 18.2 KB (18,671).
 
 ## Two programs
 
@@ -86,7 +86,10 @@ Figures and tests: [Benchmarks/README.md](../../../Benchmarks/README.md).
   in `ZP.NEXT`. `variable = simple operand` copies it straight across, and `variable = a + b`
   (`- & |`, a zero page variable) puts the result straight into the variable when `b` is simple:
   `k += prime` is `LDA k, ADC prime, STA k`.
-- `x = x + 1`, `x += 1` and `x++` are `INC` (`- 1`: `DEC`) on a zero page variable.
+- `x = x + 1`, `x += 1` and `x++` are `INC` (`- 1`: `DEC`) on a zero page variable. When `x = x + c`
+  or `x += c` (`-`) is a statement and `c`'s last byte is 0 (`n = n + 7` for an `int`), that
+  byte's `LDA`, `ADC #0x00`, `STA` is `if (C) { INC }` (`if (NC) { DEC }`): A and the flags are
+  not needed after a statement.
 - A multiply by a constant is shifts, adds and subtracts when the constant is at most three
   signed powers of 2 (its non-adjacent form), the highest 2^7 for an `int` (2^4 for a `long`):
   `x * 10` is `x`, shifted twice, plus `x`, shifted once (10 = 8 + 2); `x * 7` is 8x - x; `x * 100`
@@ -254,7 +257,8 @@ Tests: `tests/Hopper6502.Bios.Tests/OledUnitTests.cs`.
 - A pointer loop keeps one array: `b[v]` beside `a[v]` uses `v = p - a`. Loops over `int`
   pointers or `char` variables, and loops whose bound changes, keep their index.
 - The peephole window sees only straight runs of plain instructions: nothing across a block,
-  label or call, and no `ADC #0` into `if (C) { INC }`.
+  label or call. In the samples' output almost nothing would gain: a call takes A or may change
+  what was stored, a label is always reached by a branch, and a block's end joins two ways in.
 - As one program cc was 20.1 KB before pointer loops (3.8 KB) and the peephole window (1.5 KB);
   sharing code (`AST.PushIdx` / `PopIdx` / `PeekIdx` for the 140 places that kept IDX on the
   stack, and small writing helpers) won back 0.7 KB.
@@ -274,6 +278,7 @@ Tests: `tests/Hopper6502.Bios.Tests/OledUnitTests.cs`.
 Tests: `tests/Hopper6502.Bios.Tests/CcTests.cs` (the samples, the tools Type, HexDump, ZP and
 Capture, `tests/TestData/C/features.c`, `loops.c` (pointer loops and the loops beside them),
 `conds.c` (`&&`, `||` and `!` as branches and as values),
-`mul.c` and `mulcall.c` (multiplies by constants, inline and through `CMath`),
+`mul.c` and `mulcall.c` (multiplies by constants, inline and through `CMath`), `carry.c` (adds
+and subtracts that carry into a high byte),
 signed ints, blink, main's arguments, the two programs: `TreePage`, `ALargeProgramFits`, an error in
 either half stopping the chain), `OledTests.cs`, and the benchmarks.
