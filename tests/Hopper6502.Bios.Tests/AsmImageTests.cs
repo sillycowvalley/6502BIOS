@@ -29,6 +29,8 @@ public class AsmImageTests
             string? found = files.GetValueOrDefault(key)
                 ?? files.Where(f => f.Key.StartsWith("/usr/include/", StringComparison.Ordinal) && f.Key.EndsWith("/" + leaf, StringComparison.Ordinal))
                     .Select(f => f.Value).FirstOrDefault();
+            // (a name over 15 characters is on the card without its .asm: biosinterface)
+            if (found == null && leaf.EndsWith(".asm", StringComparison.Ordinal) && leaf.Length > 15) return Read(key[..^4]);
             return found == null ? null : Encoding.ASCII.GetString(m.Disk.Read(found[1..]));
         }
         var result = Assembler.Assemble(path, new AssemblerOptions { ReadFile = Read, Optimise = false });
@@ -81,8 +83,9 @@ public class AsmImageTests
     private const string Program = "program T\n{\n#define CPU_65C02S\n#define HOPPER_BIOS_APPLET\n";
 
     /// <summary>
-    /// A card with the program in /t, and the unit and its image (built from <paramref name="imageOf"/>)
-    /// in /usr/include/t (or <paramref name="folder"/>).
+    /// A card with the program in /t, the unit in /usr/include/t and its image (built from
+    /// <paramref name="imageOf"/>) in /usr/lib/t, listed; or the unit and its image beside it in
+    /// <paramref name="folder"/>, not listed.
     /// </summary>
     private static BiosMachine Card(string program, string unit, string imageOf, string folder = "usr/include/t")
     {
@@ -90,12 +93,16 @@ public class AsmImageTests
         Assert.True(image != null, why);
         var m = new BiosMachine(boot: false);
         m.Disk.Write("bin/asm", Builds.Applet("Asm/asm.asm").Image, true);
-        foreach (string f in new[] { "t", "usr", "usr/include", "usr/include/t" }) m.Disk.MakeFolder(f);
+        foreach (string f in new[] { "t", "usr", "usr/include", "usr/include/t", "usr/lib", "usr/lib/t" }) m.Disk.MakeFolder(f);
         m.Disk.Write("t/main.asm", Encoding.ASCII.GetBytes(program), false);
         m.Disk.Write(folder + "/u.asm", Encoding.ASCII.GetBytes(unit), false);
-        m.Disk.Write(folder + "/u.u", image!, false);
-        if (folder.StartsWith("usr/include/", StringComparison.Ordinal))      // as Install /usr lists its images
-            m.Disk.Write(UnitImage.IndexPath[1..], UnitImage.Index(new[] { "/" + folder + "/u.u" }), false);
+        if (UnitImage.ImagePath("/" + folder + "/u.asm") is { } imagePath)     // as Install /usr sends and lists its images
+        {
+            m.Disk.Write(imagePath[1..], image!, false);
+            m.Disk.Write(UnitImage.IndexPath[1..], UnitImage.Index(new[] { "/" + folder + "/u.asm" }), false);
+        }
+        else
+            m.Disk.Write(folder + "/u.u", image!, false);
         m.Boot();
         return m;
     }
@@ -159,7 +166,7 @@ public class AsmImageTests
     public void OnlyImagesInUsrIncludeAreUsed()
     {
         // the unit beside the program, with an image of a source with the same size and sums but
-        // not in /usr/include/images: asm does not look for it, and reads the source
+        // not in /usr/lib/images: asm does not look for it, and reads the source
         string program = Program + "uses \"u\"\nHopper()\n{\nU.Foo();\n}\n}\n";
         string built = Unit.Replace("K = 7", "K = 131"), beside = Unit.Replace("K = 7", "K = 212");
         var m = Card(program, beside, built, "t");

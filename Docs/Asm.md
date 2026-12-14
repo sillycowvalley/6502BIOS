@@ -15,7 +15,7 @@ from source files on the card:
 |---|---|
 | `asm source` | Assembles `source` (`.asm` may be left off) and writes the program beside it, named without `.asm` |
 | `asm source program` | Writes the program as `program` |
-| `asm -r source [program]` | Then runs the program, if it assembled: asm chains its name ([Shell.md](Shell.md#chained-commands)). After an error nothing runs |
+| `asm -r source [program]` | Then runs the program, if it assembled: asm chains its name as a quiet line, `@name` ([Shell.md](Shell.md#chained-commands)). After an error nothing runs, and the exit status says it failed ([Shell.md](Shell.md#exit-status)) |
 
 The program is exactly what the IDE's assembler makes **without its optimiser**
 (`AssemblerOptions.Optimise = false`, [Assembler.md](Assembler.md#optimiser)), byte for byte:
@@ -61,10 +61,12 @@ two parts, in lower case: `uses "../Applets/System/Print"` finds `/usr/include/s
 and `System/Definitions`' `uses "../../Interface/BIOSInterface"` finds
 `/usr/include/interface/biosinterface`. The IDE's assembler does not look there.
 
-Beside each large unit Install /usr puts its pre-built image (`float.asm` gets `float.u`) and lists
-it in `/usr/include/images`. asm loads the image in place of the source while the source and the
+For each large unit Install /usr puts its pre-built image in `/usr/lib`, in the folder that mirrors
+the unit's (`/usr/include/system/float.asm` gets `/usr/lib/system/float.u`), and lists the unit
+in `/usr/lib/images`. asm loads the image in place of the source while the source and the
 symbols its conditions look at are unchanged, and the program is the same
-([AsmUnits.md](AsmUnits.md)). It looks for no other images.
+([AsmUnits.md](AsmUnits.md)). `mku` makes the same images on the board: `mku unit.asm` for one, `mku` alone
+for every missing or stale one ([AsmUnits.md](AsmUnits.md#made-on-the-board-mku)).
 
 A card name has at most 15 characters. For `uses "../../Interface/BIOSInterface"` asm tries, in
 turn, `BIOSInterface.asm`, `BIOSInterface`, then both with the last part in lower case
@@ -72,7 +74,7 @@ turn, `BIOSInterface.asm`, `BIOSInterface`, then both with the last part in lowe
 
 ## Memory
 
-asm's code is 13,051 bytes, from 0x0B00 to 0x3DFA. Its arena (the source's tokens, names and
+asm's code is 13,202 bytes, from 0x0B00 to 0x3E91. Its arena (the source's tokens, names and
 declarations) starts at the page after the code and runs to 0xCFFF, about 36K: every page the
 code grows past a page boundary costs every program 256 bytes, and every page it shrinks below
 one gives them 256 more. Tokens grow up from the start, names and declarations down from the end:
@@ -103,10 +105,10 @@ they are used. A pre-built unit is loaded whole in either pass:
 
 | Program (with the C runtime and System units) | One pass | Two passes | Pre-built units, one pass | Two passes |
 |---|---:|---:|---:|---:|
-| `hello.c` | 33,718 | 33,950 | 33,522 | 33,754 |
-| `sieve.c` | 31,000 | 31,303 | 30,804 | 31,107 |
-| `snake.c` (and the OLED unit) | 11,534 | 12,686 | 14,167 | 15,319 |
-| `fmandel.c` (and Float and the OLED unit) | 9,822 | 15,909 | 14,312 | 17,092 |
+| `hello.c` | 33,462 | 33,694 | 33,266 | 33,498 |
+| `sieve.c` | 30,700 | 31,003 | 30,504 | 30,807 |
+| `snake.c` (and the OLED unit) | 10,974 | 12,126 | 13,607 | 14,759 |
+| `fmandel.c` (and Float and the OLED unit) | 9,466 | 15,553 | 13,912 | 16,692 |
 
 C programs are limited by `cc` first: `fmandel.c` with up to 59 small functions added (314
 lines) builds, and at 60 `cc` runs out of memory.
@@ -142,11 +144,11 @@ more than 10%.
 
 | Source | Cycles | Time | With pre-built units | Time |
 |---|---:|---:|---:|---:|
-| `sieve.asm` (5.2 KB, from `sieve.c`) | 4,745,598 | 0.34 s | 4,820,592 | 0.34 s |
-| `snake.asm` (32.5 KB, from `snake.c`) | 25,712,463 | 1.84 s | 21,338,588 | 1.52 s |
-| `fmandel.asm` (12.7 KB, from `fmandel.c`) | 24,044,881 | 1.72 s | 17,415,722 | 1.24 s |
+| `sieve.asm` (5.2 KB, from `sieve.c`) | 4,751,298 | 0.34 s | 4,875,164 | 0.35 s |
+| `snake.asm` (32.5 KB, from `snake.c`) | 25,725,126 | 1.84 s | 21,809,464 | 1.56 s |
+| `fmandel.asm` (12.7 KB, from `fmandel.c`) | 24,055,338 | 1.72 s | 18,977,808 | 1.36 s |
 
-Without pre-built units, asm still looks once for `/usr/include/images` at the start of a build
+Without pre-built units, asm still looks once for `/usr/lib/images` at the start of a build
 ([AsmUnits.md](AsmUnits.md#figures)).
 
 `Benchmarks/Sieve.asm` (with the System units it uses) takes 0.86 s, whether its units are beside it

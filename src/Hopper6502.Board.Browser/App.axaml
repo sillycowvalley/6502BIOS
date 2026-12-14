@@ -1,0 +1,15 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Hopper6502.App"
+             RequestedThemeVariant="Light">
+  <!-- As the IDE in the browser: Selawik and Cascadia Mono stand in for Segoe UI and Consolas. -->
+  <Application.Resources>
+    <FontFamily x:Key="HopperUiFont">fonts:Hopper#Selawik</FontFamily>
+    <FontFamily x:Key="HopperCodeFont">fonts:Hopper#Cascadia Mono</FontFamily>
+  </Application.Resources>
+
+  <Application.Styles>
+    <SimpleTheme />
+    <StyleInclude Source="avares://Hopper6502.Ui/Styles/Win7.axaml" />
+  </Application.Styles>
+</Application>

@@ -1,0 +1,75 @@
+.TH MKU 1
+.SH NAME
+mku \- make pre-built units for asm
+.SH SYNOPSIS
+.B mku
+.RI [ unit ]
+.SH DESCRIPTION
+.B mku
+makes the pre-built image of a Hopper Assembly unit in
+.BR /usr/include ,
+in lower case, in the same folder of
+.B /usr/lib
+(making it if it is not there), named without
+.B .asm
+and with
+.B .u
+added, and lists the unit in
+.BR /usr/lib/images .
+.BR asm (1)
+loads an image in place of the unit's source while the source, and the symbols the unit's
+conditions look at, are unchanged: a large unit then builds faster and leaves more memory.
+The image is the one the IDE's Install /usr makes, byte for byte:
+.PP
+.nf
+/ $ mku /usr/include/system/float.asm
+/usr/lib/system/float.u: 4528 bytes
+/usr/lib/images: 31 bytes
+.fi
+.PP
+The unit is read after
+.BR /usr/include/system/definitions.asm ,
+or after
+.B czp.asm
+beside it in a folder named
+.BR c .
+A unit that cannot have an image (one that is not in
+.BR /usr/include ,
+one that
+.BR #define s,
+uses a name of another unit without its unit, makes a switch jump table, and others) gets none,
+and
+.B mku
+says why.
+.PP
+With no
+.IR unit ,
+.B mku
+looks at every unit of at least 10,000 bytes in
+.BR /usr/include/system ,
+.B /usr/include/interface
+and
+.BR /usr/include/c :
+it makes an image in
+.B /usr/lib
+for each that has none, or one that no longer matches its source or a unit it
+depends on, removes an
+old image a unit can no longer have, and writes the list of the units with images.
+.SH FILES
+.TP 22
+/usr/lib/images
+the units whose images asm looks for
+.TP
+/usr/lib/*/*.u
+the images
+.SH "SEE ALSO"
+.BR asm (1)
+.SH DIAGNOSTICS
+.B "usage: mku [unit]"
+with more than one argument;
+.B "no image:"
+and why, for a unit that cannot have one;
+.B "out of memory"
+for a unit too large for mku;
+.B "cannot write"
+and the name when the card is full (an image that was there stays as it was).

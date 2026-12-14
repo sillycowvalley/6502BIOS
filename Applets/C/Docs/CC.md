@@ -6,22 +6,23 @@ the language) to Hopper Assembly, and `asm` ([Asm.md](../../../Docs/Asm.md)) mak
 ```
 /usr/src/c $ cc sieve
 Compiling sieve.c
-/usr/src/c $ cc2 sieve.c
 Wrote sieve.asm
-/usr/src/c $ asm sieve.asm
 /usr/src/c/sieve: 539 bytes
 /usr/src/c $ sieve
 ```
 
 cc is two programs ([below](#two-programs)): `cc` reads the source and saves its tree, then asks
 the BIOS to run `cc2` (the `Chain` system call, [API.md](../../../Docs/API.md)), which writes the
-`.asm` and asks for `asm` the same way. The shell shows each line as if typed and runs it, so one
-command makes the program; an error stops the chain where it happens. If a line would be over 63
-characters (a long path), the shell says `filename too long`; type the rest yourself.
+`.asm` and asks for `asm` the same way. The lines are quiet (`@cc2 sieve.c`, `@asm sieve.asm`,
+[Shell.md](../../../Docs/Shell.md#chained-commands)): the shell runs them without showing them, so
+one command makes the program; an error stops the chain where it happens. If a line would be over
+63 characters (a long path), the shell says `filename too long`; type the rest yourself.
 
 `cc -r sieve` compiles, assembles and runs: cc chains `cc2 -r sieve.c`, which chains
 `asm -r sieve.asm`, and asm chains `sieve`
 only if it assembled. A compile or assembly error stops there, so an old `sieve` never runs.
+A failing `cc`, `cc2` or `asm` leaves a failed exit status ([Shell.md](../../../Docs/Shell.md#exit-status))
+for the line after it.
 
 | Needs | Where it comes from |
 |---|---|
@@ -31,7 +32,7 @@ only if it assembled. A compile or assembly error stops there, so an old `sieve`
 
 The `Lexer`, `Parser` and `AST` units build the tree (in `cc`); `AsmGen.asm` writes the program
 through `AsmOut.asm`, which tidies it as it goes ([below](#the-peephole-window)) (in `cc2`). The
-`.asm` it writes can be read and changed. `cc` is 7.5 KB (7,655 bytes), `cc2` 18.2 KB (18,671).
+`.asm` it writes can be read and changed. `cc` is 7.5 KB (7,677 bytes), `cc2` 18.3 KB (18,688).
 
 ## Two programs
 

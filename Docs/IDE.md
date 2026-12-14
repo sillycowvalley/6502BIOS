@@ -25,7 +25,7 @@ the tests there (the **CI** workflow).
 **From the source**: open `Hopper6502.sln` in Visual Studio, right-click **Hopper6502** in
 Solution Explorer, choose **Set as Startup Project** and press F5.
 
-**In the browser**: https://sillycowvalley.github.io/6502BIOS/ runs the same IDE with nothing
+**In the browser**: https://sillycowvalley.github.io/6502BIOS/ide/ runs the same IDE with nothing
 to install. The repository's BIOS, Interface, Applets, Benchmarks and Docs folders are built in
 (read only); your files go in `/Projects` and stay in the browser. File → Open from This
 Computer and Download All My Files move files in and out. The emulated card is kept in the
@@ -222,7 +222,7 @@ path, `bin/ls`; `HF3` in the v3 flash).
 ### /bin
 
 The v2 shell's commands (`ls`, `pwd`, `mkdir`, `rmdir`, `rm`, `mv`, `cp`, `cat`, `df`, `diskerr`, `hd`, `time`, `man`) and the
-tools `cc` (and `cc2`, its second half, which `cc` runs), `vasm`, `vm`, `edit`, `receive`, `asm` and `int` are programs
+tools `cc` (and `cc2`, its second half, which `cc` runs), `vasm`, `vm`, `edit`, `receive`, `asm`, `mku`, `int` and `pas` are programs
 in the card's `/bin` ([Shell.md](Shell.md)). The
 IDE builds them from `Applets\Commands` and the tools' folders:
 
@@ -234,7 +234,7 @@ IDE builds them from `Applets\Commands` and the tools' folders:
   one of them, or after `format`. It installs `receive` with `hex /bin/receive`, then types
   `receive` and sends every other program through it, packed
   ([the transfer format](#the-transfer-format)). You see each `saved /bin/name` in the Console;
-  Messages says when all are in. It takes about 7 s of the board's time (hex for each program took 14 s).
+  Messages says when all are in. It takes about 9 s of the board's time (hex for each program took 14 s).
 - On the real board, **Install /bin** under the Real Board Console does the same over the COM port
   (format a new card first with `format`).
 
@@ -249,18 +249,26 @@ the board, to compile, assemble or read there:
 | `/usr/src/vasm` | every `.vma` file in `Applets\VM\Samples` and `Applets\VM\Tools` |
 | `/usr/src/asm` | the benchmarks (`Benchmarks\*.asm`) and samples (`Applets\Asm\Samples`), for `asm` ([Asm.md](Asm.md)) |
 | `/usr/src/int` | the benchmarks in Integer BASIC (`Applets\Int\Samples\*.int`), for `int` ([Int.md](../Applets/Int/Docs/Int.md)) |
+| `/usr/src/pas` | the benchmarks in Pascal (`Applets\Pascal\Samples\*.pas`), for `pas` ([Pas.md](../Applets/Pascal/Docs/Pas.md)) |
 | `/usr/include/system` | the System units (`Applets\System\*.asm`), which `asm` finds for `uses` |
 | `/usr/include/interface` | the Interface files (`Interface\*.asm`) |
 | `/usr/include/c` | the C runtime (`Applets\C\Runtime\*.asm`), which every program `cc` makes needs ([CC.md](../Applets/C/Docs/CC.md)) |
+| `/usr/include/pas` | the Pascal runtime (`Applets\Pascal\Runtime\*.asm`), which programs `pas` makes use beside the C runtime ([Pas.md](../Applets/Pascal/Docs/Pas.md)) |
+| `/usr/lib/system`, `/usr/lib/interface`, `/usr/lib/c`, `/usr/lib/pas` | the pre-built images of the large units in the same folders of `/usr/include`, and `/usr/lib/images`, their list ([AsmUnits.md](AsmUnits.md)) |
 | `/usr/man/man1` | the manual's pages (`Docs\Man\man1\*.1`), for `man` ([Shell.md](Shell.md#the-manual)) |
 
 Each large unit in `/usr/include` (at least 10,000 bytes: Float, Long, screen, ZeroPage, CMath,
-COled) gets a pre-built image beside it (`float.asm` gets `float.u`), built here with the IDE's
-assembler. `/usr/include/images` lists those images. While the source is unchanged, `asm` loads
+COled) gets a pre-built image in the same folder of `/usr/lib` (`/usr/include/system/float.asm`
+gets `/usr/lib/system/float.u`), built here with the IDE's assembler: sources in `/usr/include`,
+compiled libraries in `/usr/lib`, as on Unix. `/usr/lib/images` lists the units that have images. On the board, `mku` makes the same images
+(and `mku` with no unit makes every missing or stale one and the list again), so a unit changed
+on the card can have its image back without the IDE. While the source is unchanged, `asm` loads
 the image in place of the source, which is faster and leaves more memory
-([AsmUnits.md](AsmUnits.md)). `/usr/include` goes first, so the board finds its files early in the
-card's directory. The card the emulator fills for a blank disk gets the C runtime's images and
-their list too.
+([AsmUnits.md](AsmUnits.md)). Install /usr makes every folder first (`mkdir`, one that is there
+already is fine), so the stream never writes into a folder that is not there. `/usr/include` and
+then `/usr/lib` go first, so the board finds their files early in the card's directory. The card
+the emulator fills for a blank disk gets the C runtime (in `/usr/include/c`), its images (in
+`/usr/lib/c`) and their list too.
 
 Line ends go as LF alone (a Windows checkout's CR LF loses its CR). Names are made lower case (`HexDump.VMA` becomes `hexdump.vma`; a `.asm` name too long for the
 card loses its `.asm`: `biosinterface`). A file (source or image) over 32767 bytes, the most a BIOS file holds, is left
@@ -269,7 +277,7 @@ none is now (`screenbuffer.asm`, the largest, is about 31 KB). It types `mkdir` 
 `receive`, and sends every file packed ([the transfer format](#the-transfer-format)),
 so it needs `/bin` (Install /bin first: an older `receive`, which takes only hex, answers with its
 usage, and the IDE says so). Files already there are replaced. A new sample in those folders goes
-with the next Install /usr. It takes about 14.5 s of the board's time for some 310 KB (sent as hex,
+with the next Install /usr. It takes about 19.2 s of the board's time for some 360 KB (sent as hex,
 file by file, it took 59 s).
 
 ### The transfer format
@@ -355,7 +363,7 @@ run and step commands are off (Board, Clock and Run Mode stay: they set what F7 
 and the port closes and the emulator's console comes back.
 
 1. Plug the board in, pick its **COM port** (Refresh lists them again) and press **Connect**.
-   On v2 the bar also shows the version the repository's BIOS would build (`Repository BIOS 1.2`):
+   On v2 the bar also shows the version the repository's BIOS would build (`Repository BIOS 1.3`):
    compare it with the board's `system ready` line to see whether its EEPROM is up to date.
 2. Type in the console as in Tera Term. Press Enter for the prompt (`/ $ `; v3: `>`).
 3. With the board at its prompt:

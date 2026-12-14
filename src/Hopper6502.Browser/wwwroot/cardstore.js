@@ -2,14 +2,21 @@
 // local storage, and only JavaScript can reach the browser's IndexedDB, which holds them. These
 // few functions keep bytes under a name and give them back; what the bytes are (only the card's
 // sectors in use) is decided in C# (BrowserFileStore.cs). Nobody needs to edit this file.
+// The IDE keeps its images in the database 'hopper6502'; the board page (src/Hopper6502.Board.Browser,
+// which shares this file) in one of its own, named with use() before anything else.
 
 let opened = null;
 let taken = null;
+let databaseName = 'hopper6502';
+
+export function use(name) {
+    databaseName = name;
+}
 
 function database() {
     if (!opened) {
         opened = new Promise((resolve, reject) => {
-            const request = indexedDB.open('hopper6502', 1);
+            const request = indexedDB.open(databaseName, 1);
             request.onupgradeneeded = () => request.result.createObjectStore('images');
             request.onsuccess = () => resolve(request.result);
             request.onerror = () => reject(request.error);

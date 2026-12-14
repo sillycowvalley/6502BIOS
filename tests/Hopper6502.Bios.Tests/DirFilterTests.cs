@@ -27,10 +27,11 @@ public class DirFilterTests
         foreach (string file in Directory.GetFiles(TestPaths.Repo("Applets/Commands"), "*.asm").OrderBy(f => f, StringComparer.Ordinal))
             m.Disk.Write("bin/" + Path.GetFileNameWithoutExtension(file).ToLowerInvariant(), Builds.Applet("Commands/" + Path.GetFileName(file)).Image, true);
         foreach (var (name, source) in new[] { ("cc", "C/CC.asm"), ("cc2", "C/CC2.asm"), ("vasm", "VM/vasm.asm"), ("vm", "VM/VM.asm"),
-                     ("edit", "Editor/edit.asm"), ("receive", "Tools/receive.asm"), ("asm", "Asm/asm.asm"), ("int", "Int/int.asm") })
+                     ("edit", "Editor/edit.asm"), ("receive", "Tools/receive.asm"), ("asm", "Asm/asm.asm"), ("mku", "Asm/mku.asm"), ("int", "Int/int.asm") })
             m.Disk.Write("bin/" + name, Builds.Applet(source).Image, true);
         foreach (string folder in new[] { "usr", "usr/src", "usr/src/c", "usr/src/vasm", "usr/src/asm", "usr/src/int",
-                     "usr/include", "usr/include/system", "usr/include/interface", "usr/include/c" })
+                     "usr/include", "usr/include/system", "usr/include/interface", "usr/include/c",
+                     "usr/lib", "usr/lib/system", "usr/lib/interface", "usr/lib/c" })
             m.Disk.MakeFolder(folder);
         foreach (var (from, extension, to) in new[]
                  {
@@ -48,8 +49,8 @@ public class DirFilterTests
                 byte[] data = File.ReadAllBytes(file).Where(b => b != (byte)'\r').ToArray();
                 if (name.Length > 15 || data.Length > 0x7FFF) continue;
                 m.Disk.Write(to + "/" + name, data, false);
-                if (to.StartsWith("usr/include/", StringComparison.Ordinal) && UnitImage.Build(file, data, UnitImage.ContextFor(file), out _) is { } image)
-                    m.Disk.Write(to + "/" + UnitImage.FileName(name), image, false);
+                if (UnitImage.ImagePath("/" + to + "/" + name) is { } imagePath && UnitImage.Build(file, data, UnitImage.ContextFor(file), out _) is { } image)
+                    m.Disk.Write(imagePath[1..], image, false);
             }
         }
         m.Boot();
@@ -239,10 +240,10 @@ public class DirFilterTests
     /// <summary>The figures recorded in Docs/FileSystem.md.</summary>
     internal static class Recorded
     {
-        public const long ExistsMissing = 93_041;
-        public const long ExistsFound = 137_941;
-        public const long LsFull = 1_067_994;
-        public const long NoSuch = 41_236;
-        public const long PwdElsewhere = 102_171;
+        public const long ExistsMissing = 102_896;
+        public const long ExistsFound = 147_853;
+        public const long LsFull = 1_101_716;
+        public const long NoSuch = 41_238;
+        public const long PwdElsewhere = 75_439;
     }
 }

@@ -7,13 +7,13 @@ public sealed record BinProgram(string Name, string Source, AssemblyResult Resul
 
 /// <summary>
 /// The programs that belong in the v2 board's <c>/bin</c> (Docs/Shell.md): every program in
-/// <c>Applets/Commands</c> (ls, pwd, mkdir, ...) and the tools cc, cc2, vasm, vm, edit, receive, asm and int. Built from the
+/// <c>Applets/Commands</c> (ls, pwd, mkdir, ...) and the tools cc, cc2, vasm, vm, edit, receive, asm, mku, int and pas. Built from the
 /// repository's Applets folder. UI-free.
 /// </summary>
 public static class BinPrograms
 {
     /// <summary>The tools that go in /bin besides Applets/Commands, relative to Applets.</summary>
-    public static readonly string[] Tools = { "C/CC.asm", "C/CC2.asm", "VM/vasm.asm", "VM/VM.asm", "Editor/edit.asm", "Tools/receive.asm", "Asm/asm.asm", "Int/int.asm" };
+    public static readonly string[] Tools = { "C/CC.asm", "C/CC2.asm", "VM/vasm.asm", "VM/VM.asm", "Editor/edit.asm", "Tools/receive.asm", "Asm/asm.asm", "Asm/mku.asm", "Int/int.asm", "Pascal/pas.asm" };
 
     /// <summary>The sources, found above a folder (the IDE's by default); empty if Applets is not there.</summary>
     public static List<string> Sources(string? startFolder = null)
@@ -53,7 +53,8 @@ public static class BinPrograms
 
     /// <summary>
     /// Gives a card image a new file system with /bin holding the programs and, if given, the C
-    /// runtime's files (<see cref="UsrFiles.CRuntime"/>) in /usr/include/c, so cc works at once.
+    /// runtime's files (<see cref="UsrFiles.CRuntime"/>) in /usr/include/c, with their images in
+    /// /usr/lib/c and their list in /usr/lib/images, so cc works at once.
     /// </summary>
     public static void FillCard(byte[] cardImage, IEnumerable<BinProgram> programs, IEnumerable<UsrFile>? cRuntime = null)
     {
@@ -62,7 +63,8 @@ public static class BinPrograms
         foreach (var program in programs) card.Write("/bin/" + program.Name, program.Result.Image, CardWriter.Executable);
         var files = cRuntime?.ToList() ?? new List<UsrFile>();
         if (files.Count == 0) return;
-        foreach (string folder in new[] { "/usr", "/usr/include", UsrFiles.CRuntimeFolder }) card.MakeFolder(folder);
+        foreach (string folder in new[] { "/usr", "/usr/include", UsrFiles.CRuntimeFolder, "/usr/lib", UsrFiles.CRuntimeImageFolder })
+            card.MakeFolder(folder);
         foreach (var file in files) card.Write(file.Path, file.Data, 0);
     }
 }

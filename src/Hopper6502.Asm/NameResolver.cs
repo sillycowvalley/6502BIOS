@@ -26,6 +26,12 @@ public class NameResolver : INameResolver
     /// <summary>Returns a data constant's address once laid out, else null.</summary>
     public Func<ConstInfo, int?>? DataAddress { get; init; }
 
+    /// <summary>
+    /// Called with each constant (a <see cref="ConstInfo"/>) or enum member (an
+    /// <c>(EnumInfo, string)</c>) whose value is taken (UnitImage: what an image depends on).
+    /// </summary>
+    public Action<object>? ValueFrom { get; init; }
+
     /// <inheritdoc/>
     public long Resolve(Token name)
     {
@@ -42,6 +48,7 @@ public class NameResolver : INameResolver
                 return address.Value;
             }
             case ConstInfo c:
+                ValueFrom?.Invoke(c);
                 return Evaluate(c);
             case MethodInfo m:
                 MethodUsed?.Invoke(m);
@@ -59,7 +66,7 @@ public class NameResolver : INameResolver
         c.Evaluating = true;
         try
         {
-            var inner = new NameResolver(model, c.Unit) { MethodUsed = MethodUsed, DataUsed = DataUsed, DataAddress = DataAddress };
+            var inner = new NameResolver(model, c.Unit) { MethodUsed = MethodUsed, DataUsed = DataUsed, DataAddress = DataAddress, ValueFrom = ValueFrom };
             long value = c.Value!.Evaluate(inner);
             c.Cached = value;
             return value;
@@ -150,6 +157,7 @@ public class NameResolver : INameResolver
             // Enum.Member: this unit's enum first, then any unit's
             if (model.Enums.TryGetValue(unit.Name + "." + parts[0], out var local) && local.Values.TryGetValue(parts[1], out long lv))
             {
+                ValueFrom?.Invoke((local, parts[1]));
                 result.Add(lv);
                 return result;
             }
@@ -157,7 +165,7 @@ public class NameResolver : INameResolver
             {
                 foreach (string full in fulls)
                 {
-                    if (model.Enums.TryGetValue(full, out var e) && e.Values.TryGetValue(parts[1], out long v)) result.Add(v);
+                    if (model.Enums.TryGetValue(full, out var e) && e.Values.TryGetValue(parts[1], out long v)) { result.Add(v); ValueFrom?.Invoke((e, parts[1])); }
                 }
             }
             return result;
@@ -165,6 +173,7 @@ public class NameResolver : INameResolver
         if (parts.Length == 3 && model.Enums.TryGetValue(parts[0] + "." + parts[1], out var qualified)
             && qualified.Values.TryGetValue(parts[2], out long qv))
         {
+            ValueFrom?.Invoke((qualified, parts[2]));
             result.Add(qv);
         }
         return result;

@@ -42,16 +42,17 @@ program CC2
     }
 
     const byte shift       = 0x5A;      // chainAsm: the prefix's length
-    const string asmPrefix = "asm -r ";
+    const string asmPrefix = "@asm -r ";   // '@': a quiet line (Docs/Shell.md)
 
-    // Asks the shell to run "asm <output>" ("asm -r <output>" with -r) when cc2 exits, so one
-    // command makes the program. The line is built over the start of the output name's block
-    // (its 71 bytes hold "asm -r " and a name of up to 63 characters; the BIOS copies the line).
+    // Asks the shell to run "asm <output>" ("asm -r <output>" with -r) when cc2 exits, quietly,
+    // so one command makes the program. The line is built over the start of the output name's
+    // block (its 72 bytes hold "@asm -r " and a name of up to 63 characters; the BIOS copies the
+    // line). Out: C set if chained.
     chainAsm()
     {
-        LDX #4
+        LDX #5
         LDA Tree.run
-        if (NZ) { LDX #7 }
+        if (NZ) { LDX #8 }
         STX shift
         LDY #0
         loop
@@ -95,7 +96,7 @@ program CC2
     // Writes the output from the tree
     compile()
     {
-        LDA #71
+        LDA #72
         STA ZP.ACCL
         STZ ZP.ACCH
         Memory.Allocate();
@@ -151,9 +152,18 @@ program CC2
         STA ZP.STRH
         Print.String();
         printOutputName();
+        CLC
     }
 
+    // A failure leaves LastError not 0: the exit status (Docs/Shell.md).
     Hopper()
+    {
+        run();
+        if (NC) { Errors.Fail(); }
+    }
+
+    // Out: C set if it wrote the output and chained asm.
+    run()
     {
         Tree.Arguments();
         if (NC) { return; }
@@ -162,10 +172,12 @@ program CC2
         Tree.Load();                    // before anything else takes from the heap
         if (NC) { return; }
         compile();
+        PHP
         LDA #(Tree.treeName % 256)
         STA ZP.STRL
         LDA #(Tree.treeName / 256)
         STA ZP.STRH
         Tree.Delete();
+        PLP
     }
 }

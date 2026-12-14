@@ -7,22 +7,22 @@ more \- print files a screen at a time
 .SH DESCRIPTION
 .B more
 prints each file in turn on the console, a screen at a time.
-After 23 lines it shows
+After 23 lines, when there is more to show, it shows
 .B \-\-More\-\-
 on the 24th and waits for a key:
-.TP
-.B space
-the next screen;
 .TP
 .B Enter
 one more line;
 .TP
-.BR q " or Ctrl-C"
-stop.
+.BR q ", " Q ", Ctrl-C or Ctrl-D"
+stop;
+.TP
+.B "space or any other key"
+the next screen.
 .PP
+The prompt is erased before what follows.
 A line wider than 80 characters counts as the lines it takes on the screen.
-With several files each starts with
-.BI "==> " path " <==" .
+With several files each starts with its name between two lines of colons.
 There is no standard input: a file must be named.
 .SH "SEE ALSO"
 .BR cat (1),

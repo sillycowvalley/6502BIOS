@@ -7,7 +7,7 @@ and disk space, then shows the prompt: the current folder, then ` $ `. The disk 
 (here a 32 MB card):
 
 ```
-system ready 1.2
+system ready 1.3
 memory 54526 bytes free
 disk 33389568 bytes free
 / $ cd bin
@@ -66,39 +66,43 @@ The commands Ken's shell has as programs are programs here too, in `Applets/Comm
 | `rm [-r] path...` | Remove each file, or empty folder. `-r`: empty a folder first (all in it, folders too), then remove it; the root, the current folder and a folder it is in are refused (`cannot remove`) |
 | `mv from to`, `mv from... folder` | Rename a file, or move files into a folder. Folders are not moved. With several files the last must be a folder (`not a directory`) |
 | `cp from to`, `cp from... folder` | Copy a file (up to about 50K), or files into a folder. A copy keeps its flags. With several files the last must be a folder |
-| `echo [-n] [word...]` | Print the words, one space between them, then a line end (`-n`: none) |
-| `touch path...` | Make each file that is not there, empty. One that is there is left as it is (there are no times to set) |
+| `echo [word...]` | Print the words, one space between them, then a line end |
+| `touch path...` | Make each file that is not there, empty. A file that is there is left as it is (there are no times to set); a folder is refused (`is a directory`) |
 | `cat path...` | Print each file |
-| `more path...` | Print each file a screen at a time: after 23 lines `--More--`; space for the next screen, Enter for one more line, `q` (or Ctrl-C) to stop. A line wider than 80 characters counts as the lines it takes |
+| `more path...` | Print each file a screen at a time: after 23 lines, when there is more, `--More--`: Enter for one more line, `q` (or `Q`, Ctrl-C, Ctrl-D) to stop, space or any other key for the next screen. A line wider than 80 characters counts as the lines it takes. Several files: each starts with its name between two lines of colons |
 | `head [-n count] path...` | Print the first lines of each file: 10, or `count` (`-5` is `-n 5`) |
 | `tail [-n count] path...` | Print the last lines of each file: 10, or `count` (`-5` is `-n 5`). Reads the file twice |
-| `wc path...` | Count the lines, words and bytes of each file (`      3       9      45 notes`); with several files a last line of totals (`total`). A word is a run of characters between spaces, tabs and line ends |
-| `grep [-v] [-c] [-n] text path...` | Print the lines that hold the text (fixed text, no patterns; case matters). `-v`: the lines that do not; `-c`: only how many; `-n`: each line's number first. With several files each line starts with `path:`. A line is looked at up to its first 255 characters |
-| `cmp a b` | Compare two files: nothing if they are the same, else `a b differ: char 5, line 2` (counted from 1), or `EOF on a` when `a` ends first. `a` is read into RAM: up to about 50K |
+| `wc path...` | Count the lines, words and bytes of each file (`      3       9      45 notes`); with several files a last line of totals (`total`). A word is a run of printing characters ended by a space, tab or line end; other control characters neither start nor end one. Ken's wc has no byte count |
+| `grep [-vcnilq] text path...` | Print the lines that hold the text (fixed text; case matters). `-v`: the lines that do not; `-c`: only how many; `-n`: each line's number first; `-i`: case does not matter; `-l`: only the names of the files that have such a line; `-q`: nothing, only the [exit status](#exit-status). With several files each line starts with `path:`. A line is looked at up to its first 255 characters |
+| `cmp [-s] [-l] a b` | Compare two files: nothing if they are the same, else `a b differ: char 5, line 2` (counted from 1), or `EOF on a` when `a` ends first. `-l`: every byte that differs, a line each: its number 5 wide, then the two bytes in octal (`   12 141 142`); `-s`: nothing, only the [exit status](#exit-status). `a` is read into RAM: up to about 50K |
 | `df` | The free space on the disk, in bytes |
-| `du [-s] [path...]` | The bytes a folder uses on the disk, with all in it: each folder in it, then the folder itself (`   2048 docs`). `-s`: only the folder named. A file takes whole 512-byte sectors, as `df` counts them. No path: `.` |
+| `du [-s] [-a] [path...]` | The bytes a folder uses on the disk, with all in it: each folder in it, then the folder itself, a line each: the bytes, a tab, the path (`2048`, tab, `docs`). `-s`: only the folder named; `-a`: every file too. A file takes whole 512-byte sectors, as `df` counts them. No path: `.` |
 | `diskerr` | Why the last `disk error` happened (see below) |
 | `hd path` | Print the file in hex, 16 bytes to a line after the offset (`0180: 4C 23 0B ...`) |
-| `time command [args...]` | Run the command, then print the real time it took: `real 1.23` (seconds, to the hundredth). Printed also when the command fails; not after a Ctrl-C |
+| `time command [args...]` | Run the command, then print the real time it took: `real 1.23` (seconds, to the hundredth). Printed also when the command fails (time then fails too); not after a Ctrl-C |
 | `man [section] name...` | Show the manual's page for each name (below) |
 
 A program given several paths (`rm`, `rmdir`, `mkdir`, `mv`, `cp`, `touch`, `cat`, `more`, `head`, `tail`, `wc`, `grep`, `du`) reports one that fails
 as `path: message` (`notes: file not found`) and goes on with the next. Options come before the
-paths. `more`, `head` and `tail` start each of several files with `==> path <==`.
+paths. `head` and `tail` start each of several files with `==> path <==`. Ken's messages
+name the failure in his own words (`notes: cannot open`); here the message says why, in the
+shell's words.
 
 Ken's commands do more than the board allows. Left out here: pipes and standard input
 redirection (there are none: every program reads files named on its line and writes to the
-console), permissions and owners (a file has only its program and VM flags), and times and
-dates (the board has no clock).
+console), permissions and owners (a file has only its program and VM flags), and times
+and dates (the board has no clock). The shell's line takes only letters, digits, `.`, `-`, `/` and space, so what
+needs other characters is left out too: `grep`'s patterns (`^ $ * [ ] \`; the text is matched as
+it is) and `tail +n`.
 
-The tools `cc` (C: [CC.md](../Applets/C/Docs/CC.md)), `vasm`, `vm`, `edit`, `asm` (Hopper Assembly on the board: [Asm.md](Asm.md)) and `int` (Integer BASIC:
+The tools `cc` (C: [CC.md](../Applets/C/Docs/CC.md)), `vasm`, `vm`, `edit`, `asm` (Hopper Assembly on the board: [Asm.md](Asm.md)), `mku` (its pre-built units: [AsmUnits.md](AsmUnits.md#made-on-the-board-mku)) and `int` (Integer BASIC:
 [Int.md](../Applets/Int/Docs/Int.md)) are in
 `/bin` too, and `receive`: `receive path` saves what arrives on the serial port as hex digit
 pairs (ended by `.`) as the file `path`; `receive` alone takes the IDE's packed stream of files
 ([IDE.md](IDE.md#the-transfer-format)). Either way a file is saved only once all of it has arrived
 and checks out; Ctrl+C stops it and saves nothing more. The IDE sends files with it. The IDE's Install /usr puts the C samples in `/usr/src/c`, the VM assembly samples in
-`/usr/src/vasm`, the benchmarks in `/usr/src/asm`, the units asm uses in `/usr/include` and the
-manual's pages in `/usr/man/man1` ([IDE.md](IDE.md#usr)).
+`/usr/src/vasm`, the benchmarks in `/usr/src/asm`, the units asm uses in `/usr/include`, their
+pre-built images in `/usr/lib` ([AsmUnits.md](AsmUnits.md)) and the manual's pages in `/usr/man/man1` ([IDE.md](IDE.md#usr)).
 
 ## The manual
 
@@ -158,12 +162,16 @@ A program can leave the shell command lines to run when it returns, with the `Ch
 assembler, so one command does both:
 
 ```
-/ $ cc sieve
-(cc's messages)
-/ $ asm sieve
-(asm's messages)
-/ $
+/c $ cc sieve
+Compiling sieve.c
+Wrote sieve.asm
+sieve: 539 bytes
+/c $
 ```
+
+The shell shows a chained line as if typed (its prompt, then the line), unless the line starts
+with `@`: a quiet line runs without either, so only the program's own output shows. `cc`, `cc2`,
+`asm -r` and `time` chain quiet lines (`cc` chains `@cc2 sieve.c`, which chains `@asm sieve.asm`).
 
 The lines wait in a queue. A program's own lines run first, in the order it chained them, then
 the lines that were waiting when it started. So a program can run another and carry on after it:
@@ -172,27 +180,51 @@ works this way, and its command may chain too:
 
 ```
 /c $ time cc -r hello
-/c $ cc -r hello
 Compiling hello.c
 Wrote hello.asm
-/c $ asm -r hello.asm
 hello: 40 bytes
-/c $ hello
 Hello World!
-/c $ time -r 00000018
 real 0.20
 /c $
 ```
 
 | What | Behaviour |
 |------|-----------|
-| Echo | The shell prints its prompt and then the line, exactly as if it had been typed, and nothing else |
+| Echo | The shell prints its prompt and then the line, exactly as if it had been typed, and nothing else (not for a quiet line) |
+| Quiet | A line that starts with `@` gets no prompt and no echo. The `@` is dropped (it is not a name character, so it cannot be typed) |
 | Running | The line is read as if typed: built-in commands, the current folder then `/bin`, arguments as usual |
 | Order | A program's lines run in the order it chained them, ahead of the lines waiting when it started |
 | Cancel | An empty line cancels the lines the program chained (not the ones it found waiting) |
 | Room | 120 bytes: each line takes its length + 1. A line over 63 characters, or one that does not fit, is refused (`filename too long`) and the program's own lines are cancelled |
-| Errors | A program that fails does not stop the lines after it. A program that should only run after a success is chained by the step that succeeded (`asm -r`) |
+| Errors | A program that fails does not stop the lines after it. A program that should only run after a success is chained by the step that succeeded (`asm -r`). The next line can see the failure in the exit status (below) |
 | Break | Ctrl-C or the NMI button at any time while a program runs drops every waiting line: nothing more runs |
+
+### Exit status
+
+After each command line the shell keeps its exit status in RAM at `Address.ExitStatus`
+(`0x0642`, Interface/MemoryMap.asm). The next program reads it there: the status of the line
+before it.
+
+| Status | Means |
+|--------|-------|
+| `0x00` | Success: the line left `LastError` at 0 |
+| `0x02` | `Failed`: a program failed and printed why itself. The shell prints nothing more |
+| any other | The error the line left in `LastError` (a BIOS error, [Errors.md](Errors.md)), which the shell prints as usual: `file not found` for an unknown command, `out of memory`, `disk error` ... |
+
+A program fails by returning with `LastError` not 0: a BIOS error it did not clear, or
+`BIOSInterface.Failed` (`0x02`) when it has said why itself.
+
+| Program | Fails when |
+|---------|------------|
+| `cc`, `cc2` | The source is missing or does not compile, the output cannot be written, a chained line is refused |
+| `asm`, `mku` | The usage is wrong, the source does not assemble, the program (or image) cannot be written, mku refuses the unit |
+| `cmp` | The files differ, or one cannot be read |
+| `grep` | No line was selected, or a file cannot be read |
+| `time -r` | The line before it failed, so `time command` fails when its command (or the last line it chained) did |
+| the shell | An unknown command, a program too big, a built-in command's error |
+
+Other programs report their own BIOS errors as before; the `/bin` commands that print
+`path: message` and go on (`rm`, `cp`, ...) leave status 0.
 
 ## HEX upload notes
 

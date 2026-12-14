@@ -1,9 +1,10 @@
 program Wc
 {
     // wc path...: counts the lines, words and bytes of each file and prints them, 7 wide, before
-    // its name, as Ken's wc; with several files a last line gives the totals ("total"). A word is
-    // a run of characters between spaces, tabs and line ends. There is no standard input: a
-    // file must be named.
+    // its name, as Ken's wc (which counts lines and words; bytes are ours); with several files a
+    // last line gives the totals ("total"). A word is a run of printing characters ended by a
+    // space, tab or line end; other control characters neither start nor end one. There is no
+    // standard input: a file must be named.
 
     #define CPU_65C02
 
@@ -116,8 +117,10 @@ program Wc
             if (Z) { STZ inWord continue; }
             CMP #0x0A
             if (Z) { STZ inWord continue; }
-            CMP #0x0D
-            if (Z) { STZ inWord continue; }
+            CMP #'!'
+            if (NC) { continue; }       // another control character: neither starts nor ends one
+            CMP #0x7F
+            if (Z) { continue; }
             LDA inWord
             if (Z)                      // a word starts
             {

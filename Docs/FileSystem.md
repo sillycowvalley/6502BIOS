@@ -97,10 +97,10 @@ A lookup that fails would read every directory sector up to the end (about 9 sec
 - On the card that Install /bin and Install /usr make (140 entries) 273 bits are set and 0.62%
   of the names it is likely to be asked for and does not hold (each name in every other folder,
   each with `.u` added) still read the card. A failed FileExists of `/usr/src/c/nosuch.c`
-  takes 93,041 cycles instead of 195,378 (the three folders on the way are still found by
-  reading), a command that is not there 41,236 instead of 441,269, and `pwd` typed in
-  `/usr/src/c` (looked for there first) 102,171 instead of 307,275 (`DirFilterTests`, which also times
-  `ls -l /bin` on this card: 1,067,994).
+  takes 102,896 cycles instead of 195,378 (the three folders on the way are still found by
+  reading), a command that is not there 41,238 instead of 441,269, and `pwd` typed in
+  `/usr/src/c` (looked for there first) 75,439 instead of 307,275 (`DirFilterTests`, which also times
+  `ls -l /bin` on this card: 1,101,716).
 - Programs must leave `0x0200`-`0x03FF` alone: a filter changed behind the BIOS's back could
   hide a file until the next reset.
 

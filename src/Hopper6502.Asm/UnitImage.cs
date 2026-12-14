@@ -11,7 +11,7 @@ namespace Hopper6502.Asm;
 public static class UnitImage
 {
     /// <summary>The format's version (the third byte).</summary>
-    public const int Version = 1;
+    public const int Version = 2;
 
     /// <summary>The most names an image may hold (asm's translation table).</summary>
     public const int MaxNames = 512;
@@ -29,12 +29,38 @@ public static class UnitImage
     /// </summary>
     public const int MinSource = 10000;
 
-    /// <summary>The list of the units with images, in /usr/include (asm looks for no other image).</summary>
-    public const string IndexPath = "/usr/include/images";
+    /// <summary>
+    /// The most units an image may depend on (asm keeps their paths and checksums while it reads
+    /// the image).
+    /// </summary>
+    public const int MaxDeps = 8;
 
     /// <summary>
-    /// The list asm reads from <see cref="IndexPath"/>: how many (1), then each image's path on the
-    /// board in lower case (its length, its characters).
+    /// A unit's path on the board, as asm opens it, for one in this repository: Applets/System's in
+    /// /usr/include/system, Interface's in /usr/include/interface, the C runtime's in
+    /// /usr/include/c, in lower case (a name over 15 characters loses its ".asm", as Install /usr
+    /// sends it). Any other path is the board's already.
+    /// </summary>
+    public static string BoardPath(string path)
+    {
+        string p = path.Replace('\\', '/');
+        string folder = Path.GetFileName(Path.GetDirectoryName(p) ?? "") ?? "";
+        string? to = folder switch { "System" => "system", "Interface" => "interface", "Runtime" => "c", _ => null };
+        if (to == null) return p;
+        string name = Path.GetFileName(p).ToLowerInvariant();
+        if (name.Length > 15 && name.EndsWith(".asm", StringComparison.Ordinal)) name = name[..^4];
+        return "/usr/include/" + to + "/" + name;
+    }
+
+    /// <summary>The list of the units with images (asm looks for no other image).</summary>
+    public const string IndexPath = "/usr/lib/images";
+
+    /// <summary>Where units are on the board, and where their images go.</summary>
+    public const string IncludeFolder = "/usr/include", LibFolder = "/usr/lib";
+
+    /// <summary>
+    /// The list asm reads from <see cref="IndexPath"/>: how many (1), then each unit's path on the
+    /// board in lower case (its length, its characters): "/usr/include/system/float.asm".
     /// </summary>
     public static byte[] Index(IEnumerable<string> boardPaths)
     {
@@ -50,9 +76,13 @@ public static class UnitImage
         return bytes.ToArray();
     }
 
-    /// <summary>The image's name on the board for a unit's board name: "print.asm" gives "print.u".</summary>
-    public static string FileName(string boardName) =>
-        (boardName.EndsWith(".asm", StringComparison.Ordinal) ? boardName[..^4] : boardName) + ".u";
+    /// <summary>
+    /// The image's path on the board for a unit's (a .asm file in /usr/include, in lower case), or
+    /// null if it cannot have one: "/usr/include/system/float.asm" gives "/usr/lib/system/float.u".
+    /// </summary>
+    public static string? ImagePath(string unitBoardPath) =>
+        unitBoardPath.StartsWith(IncludeFolder + "/", StringComparison.Ordinal) && unitBoardPath.EndsWith(".asm", StringComparison.Ordinal)
+            ? LibFolder + unitBoardPath[IncludeFolder.Length..^4] + ".u" : null;
 
     /// <summary>
     /// The unit a unit in this repository is built with (<see cref="Build"/>'s context), as the
@@ -94,12 +124,12 @@ public static class UnitImage
     /// without a <c>uses</c> (System units count on the program's Definitions): an image never
     /// depends on them, as a name it does not qualify must be its own unit's.
     public static byte[]? Build(string unitPath, byte[] source, IEnumerable<string> context, out string? why,
-        Func<string, string?>? readFile = null)
+        Func<string, string?>? readFile = null, Func<string, string>? boardPath = null)
     {
         try
         {
             why = null;
-            return new Builder(unitPath, source, context.ToList(), readFile).Build();
+            return new Builder(unitPath, source, context.ToList(), readFile, boardPath ?? BoardPath).Build();
         }
         catch (Refused e)
         {
@@ -137,8 +167,15 @@ public static class UnitImage
         private UnitInfo unit = null!;
         private CompileContext context = null!;
 
-        public Builder(string unitPath, byte[] source, List<string> contextUnits, Func<string, string?>? readFile)
+        private readonly Func<string, string> boardPath;
+        private Func<string, string?> read = null!;
+        private readonly HashSet<SourceFile> depFiles = new();
+        private readonly HashSet<ConstInfo> depConsts = new();
+        private readonly HashSet<(string, string)> depMembers = new();
+
+        public Builder(string unitPath, byte[] source, List<string> contextUnits, Func<string, string?>? readFile, Func<string, string> boardPath)
         {
+            this.boardPath = boardPath;
             this.unitPath = unitPath;
             this.contextUnits = contextUnits;
             this.source = source;
@@ -190,6 +227,7 @@ public static class UnitImage
                 : string.Equals(Path.GetFullPath(p), full, StringComparison.Ordinal) ? System.Text.Encoding.ASCII.GetString(source)
                 : readFile != null ? readFile(p) : File.Exists(p) ? File.ReadAllText(p) : null;
             var messages = new List<AsmMessage>();
+            read = Read;
             var pre = new Preprocessor(new AssemblerOptions().Defines, messages, Read);
             pre.Process(hostPath);
             if (messages.Any(m => !m.IsWarning)) throw new Refused(messages.First(m => !m.IsWarning).ToString());
@@ -327,8 +365,12 @@ public static class UnitImage
             var (size, a, b) = Checksum(source);
             if (size > 0xFFFF) throw new Refused("the source is too big");
             Word(image, size); Word(image, a); Word(image, b);
+            // the units it depends on, in the order they were read, and the symbols their
+            // conditions looked at after the unit's own
+            var deps = pre.Files.Where(f => depFiles.Contains(f)).ToList();
             var tests = new List<(string, bool)>();
-            foreach (var t in trace.Tests) if (!tests.Any(x => x.Item1 == t.Name)) tests.Add(t);
+            foreach (var t in trace.Tests.Concat(deps.SelectMany(d => pre.Traces[d.Path].Tests)))
+                if (!tests.Any(x => x.Item1 == t.Name)) tests.Add(t);
             if (tests.Count > 255) throw new Refused("too many symbols looked at");
             image.Add((byte)tests.Count);
             foreach (var (n, state) in tests)
@@ -336,6 +378,18 @@ public static class UnitImage
                 image.Add(state ? (byte)1 : (byte)0);
                 image.Add((byte)n.Length);
                 foreach (char ch in n) image.Add((byte)ch);
+            }
+            if (deps.Count > MaxDeps) throw new Refused($"more than {MaxDeps} units it depends on");
+            image.Add((byte)deps.Count);
+            foreach (var dep in deps)
+            {
+                string path = boardPath(dep.Path);
+                if (path.Length > 127) throw new Refused("a long path: " + path);
+                image.Add((byte)path.Length);
+                foreach (char ch in path) image.Add((byte)ch);
+                string text = read(dep.Path) ?? throw new Refused("cannot read " + dep.Path);
+                var (dSize, dA, dB) = Checksum(System.Text.Encoding.ASCII.GetBytes(text.Replace("\r", "")));
+                Word(image, dSize); Word(image, dA); Word(image, dB);
             }
             Word(image, names.Count);
             foreach (string n in names)
@@ -417,7 +471,61 @@ public static class UnitImage
         private CompileContext NewContext() => new()
         {
             Model = model, Cpu = CpuKind.Wdc65C02S, Defines = new HashSet<string>(StringComparer.Ordinal), IsApplet = true,
+            ValueFrom = Dep, Inlined = m => DepUnit(m.Unit),
         };
+
+        // ---- what the image depends on: the units whose constants, enum members and inline
+        // methods its values and bytes take, and theirs in turn (as mku marks them) ----
+
+        private void DepUnit(UnitInfo u)
+        {
+            if (u != unit) depFiles.Add(u.File);
+        }
+
+        private void Dep(object o)
+        {
+            switch (o)
+            {
+                case ConstInfo c: DepConst(c); break;
+                case (EnumInfo e, string member): DepMember(e, member); break;
+            }
+        }
+
+        private void DepConst(ConstInfo c)
+        {
+            if (c.IsData || !depConsts.Add(c)) return;
+            DepUnit(c.Unit);
+            if (c.Value != null) DepNames(c.Value, c.Unit);
+        }
+
+        // a member's value: its expression, or the nearest one before it (asm walks back to it)
+        private void DepMember(EnumInfo e, string member)
+        {
+            if (!depMembers.Add((e.FullName, member))) return;
+            DepUnit(e.Unit);
+            int i = e.Members.FindIndex(x => x.name.Text == member);
+            for (; i >= 0; i--)
+            {
+                if (e.Members[i].value is { } value) { DepNames(value, e.Unit); break; }
+            }
+        }
+
+        private void DepNames(Expr x, UnitInfo u)
+        {
+            switch (x)
+            {
+                case NameExpr n:
+                {
+                    object found;
+                    try { found = new NameResolver(model, u) { ValueFrom = Dep }.Lookup(n.Start); }
+                    catch (AsmException) { return; }
+                    if (found is ConstInfo k) DepConst(k);
+                    break;
+                }
+                case UnaryExpr un: DepNames(un.Operand, u); break;
+                case BinaryExpr b: DepNames(b.Left, u); DepNames(b.Right, u); break;
+            }
+        }
 
         // a declaration's event (and its body)
         private void Record(List<byte> block, object item, List<(Body, object)> bodies)
@@ -429,6 +537,7 @@ public static class UnitImage
                 {
                     CheckNames(c.Value!, c.Unit, c.FullName);
                     if (addressed.Contains(c)) throw new Refused($"constant {c.FullName} depends on an address");
+                    DepConst(c);
                     long v;
                     try { v = new NameResolver(model, c.Unit).Evaluate(c); }
                     catch (DeferredValueException) { throw new Refused($"constant {c.FullName} depends on an address"); }
@@ -447,6 +556,7 @@ public static class UnitImage
                 }
                 case (EnumInfo e, string member):
                     foreach (var (tok, value) in e.Members) if (tok.Text == member && value != null) CheckNames(value, e.Unit, e.FullName);
+                    DepMember(e, member);
                     Declaration(block, KindMember, member, 0, e.Values[member], StateKnown, e.Name);
                     break;
                 case MethodInfo m:

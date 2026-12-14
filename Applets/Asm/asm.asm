@@ -5,7 +5,8 @@ program Asm
     // default the source's name without ".asm"), ready to run. The code is what the IDE's
     // assembler makes without its optimiser (AssemblerOptions.Optimise = false), byte for byte.
     // Docs/Asm.md says what it takes; it runs as a 65C02S program.
-    // "asm -r source": then runs the program, if it assembled (it chains its name).
+    // "asm -r source": then runs the program, if it assembled (it chains "@name", a quiet line).
+    // A failure leaves LastError not 0: the exit status (Docs/Shell.md).
 
     #define CPU_65C02S
 
@@ -56,7 +57,7 @@ program Asm
             LDA #(msgUsage % 256)
             LDY #(msgUsage / 256)
             Driver.PrintAY();
-            return;
+            Driver.Stop();
         }
         LDA AZ.run
         INC A
@@ -84,7 +85,7 @@ program Asm
             LDA #(Store.msgNoRoom % 256)
             LDY #(Store.msgNoRoom / 256)
             Driver.PrintAY();
-            return;
+            Driver.Stop();
         }
         STZ AZ.fMode                          // one pass
         STZ AZ.noImg                          // with pre-built units

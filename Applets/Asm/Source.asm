@@ -1351,38 +1351,31 @@ lineEnd:
 
     // ---- pre-built units (Docs/AsmUnits.md) ----
     //
-    // A unit's image (its path without ".asm", then ".u", made by the IDE's Install /usr) is
-    // used instead of its source when its header matches: the source's size and checksum, and
+    // A unit's image (made by the IDE's Install /usr or by mku) is in /usr/lib, where its path
+    // in /usr/include leads: /usr/include/system/float.asm has /usr/lib/system/float.u. It is
+    // used instead of the source when its header matches: the source's size and checksum, and
     // the #defines its conditions looked at. Its block (declarations, events, bodies) goes into
     // the token store as an Image token; its names are interned and its events (#define,
     // #undef, uses) are done in order. Decls.parseImage makes its declarations; Gen places,
     // patches and writes its bodies.
 
+    const string usrLib = "/usr/lib";
+
     // pathBuf = a source that is found and not read yet (open). Out: C set if its image is in
     // the token store instead (else the source is open again).
     image()
     {
-        // lineBuf = the image's path, in lower case
-        endsAsm();                           // X = the length
-        if (C) { DEX DEX DEX DEX }
-        LDY #0
+        // lineBuf = the path in lower case: /usr/lib/images lists it if it has an image
+        pathLen();                           // X = the length
+        STX AZ.len
         loop
         {
-            LDA AZ.pathBuf, Y
+            LDA AZ.pathBuf, X
             lower();
-            STA AZ.lineBuf, Y
-            INY
+            STA AZ.lineBuf, X
             DEX
             if (MI) { break; }
         }
-        LDA #'.'
-        STA AZ.lineBuf-1, Y
-        LDA #'u'
-        STA AZ.lineBuf, Y
-        LDA #0
-        STA AZ.lineBuf+1, Y
-        INY
-        STY AZ.len                           // only one /usr/include/images lists
         LDA #(AZ.lineBuf % 256)
         STA AZ.qL
         LDA #(AZ.lineBuf / 256)
@@ -1392,66 +1385,74 @@ lineEnd:
         LDA [AZ.name], Y
         AND # Names.HasImage
         if (Z) { CLC return; }
+        // lineBuf+4 = the image's path: "/usr/include/x.asm" becomes "/usr/lib/x.u"
+        LDX #7
+        loop
+        {
+            LDA usrLib, X
+            STA AZ.lineBuf+4, X
+            DEX
+            if (MI) { break; }
+        }
+        pathLen();
+        LDA #'u'
+        STA AZ.lineBuf-3, X
+        STZ AZ.lineBuf-2, X
+        sums();                              // the source (open): its size and checksum
         header();
         if (C)
         {
-            LDA AZ.tokWL                     // where it goes, if its source does not match
-            PHA
-            LDA AZ.tokWH
-            PHA
-            load();
-            // the source's size and checksum
-            open();
-            STZ AZ.w8                        // size
-            STZ AZ.w8+1
-            STZ AZ.w8+2                      // A
-            STZ AZ.w8+3
-            STZ AZ.w12                       // B
-            STZ AZ.w12+1
-            loop
+            LDA #((AZ.userId + 3) % 256)     // as the image recorded them?
+            STA AZ.sL
+            LDA #((AZ.userId + 3) / 256)
+            STA AZ.sH
+            same();
+            if (Z)
             {
-                nextChunk();                 // a chunk at a time
-                if (NC) { break; }
-                LDY #0
+                LDA AZ.tokWL                 // where it goes, if a unit it depends on changed
+                PHA
+                LDA AZ.tokWH
+                PHA
+                load();
+                // each unit it depends on: its size and checksum (AZ.depTab)
+                LDA #(AZ.depTab % 256)
+                STA AZ.sL
+                LDA #(AZ.depTab / 256)
+                STA AZ.sH
                 loop
                 {
-                    LDA File.FileDataBuffer, Y
-                    CLC
-                    ADC AZ.w8+2
-                    STA AZ.w8+2
-                    if (C) { INC AZ.w8+3 }
-                    CLC
-                    ADC AZ.w12
-                    STA AZ.w12
-                    LDA AZ.w8+3
-                    ADC AZ.w12+1
-                    STA AZ.w12+1
-                    INC AZ.w8
-                    if (Z) { INC AZ.w8+1 }
-                    INY
-                    CPY AZ.rdEnd
-                    if (Z) { break; }
+                    LDA [AZ.s]
+                    if (Z)                   // all as they were
+                    {
+                        PLA
+                        PLA
+                        events();
+                        SEC
+                        return;
+                    }
+                    LDA AZ.sL
+                    LDY AZ.sH
+                    openAY();
+                    if (NC) { break; }
+                    loop                     // AZ.s past its path
+                    {
+                        LDA [AZ.s]
+                        PHA
+                        LDA #1
+                        addS();
+                        PLA
+                        if (Z) { break; }
+                    }
+                    sums();
+                    same();
+                    if (NZ) { break; }       // not as it was: forgotten
+                    LDA #6
+                    addS();
                 }
-            }
-            PLA
-            STA AZ.t1
-            PLA
-            STA AZ.t0
-            LDX #5
-            loop
-            {
-                LDA AZ.userId+3, X
-                CMP AZ.w8, X
-                if (NZ)
-                {
-                    LDA AZ.t0                // not this source's: forgotten
-                    STA AZ.tokWL
-                    LDA AZ.t1
-                    STA AZ.tokWH
-                    break;
-                }
-                DEX
-                if (MI) { events(); SEC return; }
+                PLA
+                STA AZ.tokWH
+                PLA
+                STA AZ.tokWL
             }
         }
         open();                              // its source after all
@@ -1459,10 +1460,70 @@ lineEnd:
         CLC
     }
 
-    const string imagesIndex = "/usr/include/images";
+    // Out: Z set if the 6 bytes at AZ.s are AZ.w8's (a source's size, A and B).
+    same()
+    {
+        LDY #5
+        loop
+        {
+            LDA [AZ.s], Y
+            CMP AZ.w8, Y
+            if (NZ) { return; }
+            DEY
+            if (MI) { break; }
+        }
+        LDA #0
+    }
 
-    // Reads /usr/include/images (Install /usr's list of the images it made: how many, then each
-    // one's path in lower case, its length then its characters): each path is HasImage.
+    // The open file: AZ.w8 = its size and checksum A, AZ.w8+4 its B (Docs/AsmUnits.md).
+    sums()
+    {
+        STZ AZ.w8                            // size
+        STZ AZ.w8+1
+        STZ AZ.w8+2                          // A
+        STZ AZ.w8+3
+        STZ AZ.w12                           // B
+        STZ AZ.w12+1
+        loop
+        {
+            nextChunk();                     // a chunk at a time
+            if (NC) { break; }
+            LDY #0
+            loop
+            {
+                LDA File.FileDataBuffer, Y
+                CLC
+                ADC AZ.w8+2
+                STA AZ.w8+2
+                if (C) { INC AZ.w8+3 }
+                CLC
+                ADC AZ.w12
+                STA AZ.w12
+                LDA AZ.w8+3
+                ADC AZ.w12+1
+                STA AZ.w12+1
+                INC AZ.w8
+                if (Z) { INC AZ.w8+1 }
+                INY
+                CPY AZ.rdEnd
+                if (Z) { break; }
+            }
+        }
+    }
+
+    // AZ.s += A
+    addS()
+    {
+        CLC
+        ADC AZ.sL
+        STA AZ.sL
+        if (C) { INC AZ.sH }
+    }
+
+    const string imagesIndex = "/usr/lib/images";
+
+    // Reads /usr/lib/images (the list Install /usr and mku keep of the units with images: how
+    // many, then each unit's path in lower case, its length then its characters): each is HasImage.
     ImageIndex()
     {
         LDA #(imagesIndex % 256)
@@ -1487,12 +1548,12 @@ lineEnd:
         STZ ZP.LastError                     // (none: no images)
     }
 
-    // Opens the image (its path in lineBuf) and reads its header up to its names.
+    // Opens the image (its path at lineBuf+4) and reads its header up to its names.
     // Out: C set if it is one whose #defines match; AZ.userId+3: the source's size, A and B (2 each).
     header()
     {
-        LDA #(AZ.lineBuf % 256)
-        LDY #(AZ.lineBuf / 256)
+        LDA #((AZ.lineBuf + 4) % 256)
+        LDY #((AZ.lineBuf + 4) / 256)
         openAY();
         if (NC) { return; }
         LDX #0                               // "HU", the version, the source's size, A and B
@@ -1507,14 +1568,14 @@ lineEnd:
             if (Z) { break; }
         }
         LDA AZ.userId+2
-        CMP #1                               // UnitImage.Version
+        CMP #2                               // UnitImage.Version (an older image is left alone)
         if (NZ) { CLC return; }
         ReadByte();                          // the symbols looked at: their state then
         STA AZ.w12+2                         // (Intern uses the t bytes)
         loop
         {
             LDA AZ.w12+2
-            if (Z) { SEC return; }
+            if (Z) { break; }
             DEC AZ.w12+2
             ReadByte();
             STA AZ.w12+3                     // 0 or 1
@@ -1525,6 +1586,54 @@ lineEnd:
             CMP AZ.w12+3
             if (NZ) { CLC return; }
         }
+        // the units it depends on: each one's path, 0, its size, A and B into AZ.depTab
+        LDA #(AZ.depTab % 256)
+        STA AZ.sL
+        LDA #(AZ.depTab / 256)
+        STA AZ.sH
+        ReadByte();
+        STA AZ.w12+2
+        loop
+        {
+            LDA AZ.w12+2
+            if (Z) { break; }
+            DEC AZ.w12+2
+            ReadByte();                      // its path
+            STA AZ.w12+3
+            loop
+            {
+                LDA AZ.w12+3
+                if (Z) { break; }
+                DEC AZ.w12+3
+                ReadByte();
+                putS();
+            }
+            LDA #0
+            putS();
+            LDA #6
+            STA AZ.w12+3
+            loop
+            {
+                ReadByte();
+                putS();
+                DEC AZ.w12+3
+                if (Z) { break; }
+            }
+            LDA AZ.sH
+            CMP #((AZ.depTab + 0x0180) / 256)
+            if (C) { CLC return; }            // too many to keep
+        }
+        LDA #0
+        STA [AZ.s]
+        SEC
+    }
+
+    // A goes at AZ.s, and AZ.s past it
+    putS()
+    {
+        STA [AZ.s]
+        LDA #1
+        addS();
     }
 
     // Reads a name (its length and characters) into lineBuf+128 and interns it: AZ.name.

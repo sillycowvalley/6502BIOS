@@ -104,11 +104,29 @@ this way, and
 .BR time (1)
 runs its command).
 The shell shows each with its prompt, as if it were typed, and runs it.
+A line that starts with
+.B @
+is quiet: it runs without its prompt and without being shown, so only the program's own
+output appears
+.RB ( cc ,
+.BR cc2 ,
+.B "asm \-r"
+and
+.B time
+chain quiet lines).
 A program's own lines run first, in the order it chained them, then the lines that were
 waiting when it started.
 They share 120 bytes.
 A program that fails does not stop the lines after it;
 Ctrl-C drops every waiting line.
+.SS "Exit status"
+After each line the shell keeps its exit status at 0x0642
+.RB ( Address.ExitStatus ),
+where the next program reads it: 0 for success, 0x02
+.RB ( Failed )
+for a program that failed and said why itself, else the error the line left, which the shell
+prints.
+A program fails by returning with LastError not 0.
 .SH "SEE ALSO"
 .BR ls (1),
 .BR man (1),

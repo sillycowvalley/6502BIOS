@@ -27,6 +27,7 @@ unit Slots
         Disk       = 0x02,   // bit 1: the disk (v2 card, v3 flash) answered at reset
         XOff       = 0x04,   // bit 2: receiving paused (set by the ISR, cleared by the main line)
         Formatted  = 0x08,   // bit 3: the disk holds a valid file system
+        Quiet      = 0x10,   // bit 4: the shell is reading a quiet chained line ('@'): no prompt, no echo
         Raw        = 0x20,   // bit 5: v3 XMODEM is running: Ctrl-C is data, not a break
         FlashHex   = 0x40,   // bit 6: v3 FLASH is receiving a BIOS: HEX records go to the RAM staging copy
         Exiting    = 0x80,   // bit 7: EXIT typed: the shell is leaving
@@ -36,6 +37,7 @@ unit Slots
     {
         None              = 0x00,
         InvalidSystemCall = 0x01,
+        Failed            = 0x02,   // a program failed and said why itself: the shell prints nothing
         FileNotFound      = 0x10,
         FilenameExpected  = 0x11,
         FilenameTooLong   = 0x12,

@@ -11,11 +11,14 @@ public sealed record UsrFile(string Path, byte[] Data);
 /// <c>Applets/C/Tools</c> in <c>/usr/src/c</c>, every VM assembly file (<c>.vma</c>) in
 /// <c>Applets/VM/Samples</c> and <c>Applets/VM/Tools</c> in <c>/usr/src/vasm</c>, the benchmarks
 /// (<c>Benchmarks/*.asm</c>) and the assembly samples (<c>Applets/Asm/Samples</c>) in <c>/usr/src/asm</c>, the Integer BASIC
-/// benchmarks (<c>Applets/Int/Samples/*.int</c>) in <c>/usr/src/int</c>, and the units asm's programs use:
+/// benchmarks (<c>Applets/Int/Samples/*.int</c>) in <c>/usr/src/int</c>, the Pascal benchmarks
+/// (<c>Applets/Pascal/Samples/*.pas</c>) in <c>/usr/src/pas</c>, and the units asm's programs use:
 /// <c>Applets/System</c> in <c>/usr/include/system</c>, <c>Interface</c> in
 /// <c>/usr/include/interface</c> (asm looks there for a unit its path does not lead to) and the C
-/// runtime (<c>Applets/C/Runtime</c>, for cca's programs) in <c>/usr/include/c</c>, each unit
-/// with its pre-built image (<see cref="UnitImage"/>, Docs/AsmUnits.md) next to it if it can have one, and the
+/// runtime (<c>Applets/C/Runtime</c>, for cc's programs) in <c>/usr/include/c</c>, the Pascal runtime
+/// (<c>Applets/Pascal/Runtime</c>, for pas's programs) in <c>/usr/include/pas</c>, the pre-built
+/// image (<see cref="UnitImage"/>, Docs/AsmUnits.md) of each unit that can have one in the same
+/// folder of <c>/usr/lib</c> (<c>/usr/lib/system/float.u</c>) and their list (<c>/usr/lib/images</c>), and the
 /// manual's pages (<c>Docs/Man/man1/*.1</c>) in <c>/usr/man/man1</c>, for <c>man</c>. Names are
 /// in lower case and line ends are LF alone; a file over 32767 bytes (the most a BIOS file holds) is left out. Read from the
 /// repository when asked, so new files come along. UI-free.
@@ -28,8 +31,9 @@ public static class UsrFiles
 
     public static readonly string[] Folders =
     {
-        "/usr", "/usr/include", "/usr/include/system", "/usr/include/interface", "/usr/include/c",
-        "/usr/src", "/usr/src/c", "/usr/src/vasm", "/usr/src/asm", "/usr/src/int",
+        "/usr", "/usr/include", "/usr/include/system", "/usr/include/interface", "/usr/include/c", "/usr/include/pas",
+        "/usr/lib", "/usr/lib/system", "/usr/lib/interface", "/usr/lib/c", "/usr/lib/pas",
+        "/usr/src", "/usr/src/c", "/usr/src/vasm", "/usr/src/asm", "/usr/src/int", "/usr/src/pas",
         "/usr/man", "/usr/man/man1",
     };
 
@@ -40,6 +44,7 @@ public static class UsrFiles
         ("Applets/System", ".asm", "/usr/include/system"),
         ("Interface", ".asm", "/usr/include/interface"),
         ("Applets/C/Runtime", ".asm", "/usr/include/c"),
+        ("Applets/Pascal/Runtime", ".asm", "/usr/include/pas"),
         ("Applets/C/Samples", ".c", "/usr/src/c"),
         ("Applets/C/Tools", ".c", "/usr/src/c"),
         ("Applets/VM/Samples", ".vma", "/usr/src/vasm"),
@@ -47,18 +52,28 @@ public static class UsrFiles
         ("Benchmarks", ".asm", "/usr/src/asm"),
         ("Applets/Asm/Samples", ".asm", "/usr/src/asm"),
         ("Applets/Int/Samples", ".int", "/usr/src/int"),
+        ("Applets/Pascal/Samples", ".pas", "/usr/src/pas"),
         ("Docs/Man/man1", ".1", "/usr/man/man1"),          // a new section: a line here and its folder above
     };
 
     /// <summary>Where the C runtime goes: every program cc makes uses it.</summary>
     public const string CRuntimeFolder = "/usr/include/c";
 
-    /// <summary>The C runtime's files (in <see cref="CRuntimeFolder"/>), found as <see cref="Find"/> finds them.</summary>
+    /// <summary>Where the C runtime's pre-built images go.</summary>
+    public const string CRuntimeImageFolder = "/usr/lib/c";
+
+    /// <summary>
+    /// The C runtime's files (in <see cref="CRuntimeFolder"/>) and their images (in
+    /// <see cref="CRuntimeImageFolder"/>, listed first in <see cref="UnitImage.IndexPath"/>),
+    /// found as <see cref="Find"/> finds them.
+    /// </summary>
     public static List<UsrFile> CRuntime(string? startFolder = null)
     {
-        var files = Find(startFolder).Where(f => f.Path.StartsWith(CRuntimeFolder + "/", StringComparison.Ordinal)).ToList();
-        var images = files.Where(f => f.Path.EndsWith(".u", StringComparison.Ordinal)).Select(f => f.Path).ToList();
-        if (images.Count > 0) files.Insert(0, new UsrFile(UnitImage.IndexPath, UnitImage.Index(images)));
+        var files = Find(startFolder).Where(f => f.Path.StartsWith(CRuntimeFolder + "/", StringComparison.Ordinal)
+            || f.Path.StartsWith(CRuntimeImageFolder + "/", StringComparison.Ordinal)).ToList();
+        var images = files.Where(f => f.Path.EndsWith(".u", StringComparison.Ordinal)).Select(f => f.Path).ToHashSet();
+        var listed = files.Where(f => UnitImage.ImagePath(f.Path) is { } i && images.Contains(i)).Select(f => f.Path).ToList();
+        if (listed.Count > 0) files.Insert(0, new UsrFile(UnitImage.IndexPath, UnitImage.Index(listed)));
         return files;
     }
 
@@ -96,23 +111,23 @@ public static class UsrFiles
                 if (to.StartsWith("/usr/include/", StringComparison.Ordinal)) units.Add((files[^1], path));
             }
         }
-        // each unit's pre-built image beside it (Docs/AsmUnits.md), for a unit that can have one
+        // each unit's pre-built image in /usr/lib (Docs/AsmUnits.md), for a unit that can have one
         string Text(string p) => Encoding.ASCII.GetString(WithoutCarriageReturns(store.ReadBytes(p)));
         var listed = new List<string>();
         foreach (var (unit, path) in units)
         {
             if (unit.Data.Length < UnitImage.MinSource) continue;   // quicker read from its source
+            if (UnitImage.ImagePath(unit.Path) is not { } imagePath) continue;   // (a name that lost its .asm)
             var context = Context(root, path.Contains(Path.Combine("C", "Runtime"), StringComparison.Ordinal) ? "Applets/C/Runtime" : "Applets/System");
             byte[]? image = UnitImage.Build(path, unit.Data, context, out _, p => store.FileExists(p) ? Text(p) : null);
             if (image == null) continue;
-            string imagePath = unit.Path[..(unit.Path.LastIndexOf('/') + 1)] + UnitImage.FileName(unit.Path[(unit.Path.LastIndexOf('/') + 1)..]);
             if (image.Length > MaxFileSize)                         // too big for a BIOS file
             {
                 leftOut?.Add($"{imagePath} ({image.Length:N0} bytes)");
                 continue;
             }
-            files.Insert(files.IndexOf(unit) + 1, new UsrFile(imagePath, image));   // next to it: found soon after it
-            listed.Add(imagePath);
+            files.Insert(files.IndexOf(unit) + 1, new UsrFile(imagePath, image));
+            listed.Add(unit.Path);
         }
         if (listed.Count > 0) files.Insert(0, new UsrFile(UnitImage.IndexPath, UnitImage.Index(listed)));
         return files;

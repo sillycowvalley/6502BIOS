@@ -163,7 +163,7 @@ pre + ul.rules, pre + ol.rules, table + ul.rules, table + ol.rules { margin-top:
 <div class="col">
   <section class="panel">
     <h2>Boot <small>after reset (v2, a 32 MB card)</small></h2>
-    <pre class="crt">system ready 1.2
+    <pre class="crt">system ready 1.3
 memory 54526 bytes free
 disk 33389568 bytes free
 / $ _</pre>
@@ -264,10 +264,10 @@ disk 33389568 bytes free
       <tr><td class="k">head [-n 10] path...</td><td>the first lines</td></tr>
       <tr><td class="k">tail [-n 10] path...</td><td>the last lines</td></tr>
       <tr><td class="k">wc path...</td><td>lines, words, bytes (and a <b>total</b>)</td></tr>
-      <tr><td class="k">grep [-vcn] text path...</td><td>lines holding the text; <b>-v</b> not, <b>-c</b> count, <b>-n</b> numbers</td></tr>
-      <tr><td class="k">cmp a b</td><td>first difference: <b>char</b>, <b>line</b>; nothing if the same</td></tr>
+      <tr><td class="k">grep [-vcnilq] text path...</td><td>lines holding the text (the flags: <b>man grep</b>)</td></tr>
+      <tr><td class="k">cmp [-sl] a b</td><td>first difference: <b>char</b>, <b>line</b>; nothing if the same</td></tr>
       <tr><td class="k">df</td><td>free disk space in bytes</td></tr>
-      <tr><td class="k">du [-s] [path...]</td><td>bytes a folder uses, and each folder in it</td></tr>
+      <tr><td class="k">du [-sa] [path...]</td><td>bytes a folder uses, and each folder in it</td></tr>
       <tr><td class="k">time command...</td><td>run it, then <b>real 1.23</b> (seconds)</td></tr>
       <tr><td class="k">man [section] name...</td><td>the manual's page; <b>man sh</b>: the shell's own commands</td></tr>
     </table>

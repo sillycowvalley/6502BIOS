@@ -1,9 +1,12 @@
 program Cmp
 {
-    // cmp a b: compares two files byte by byte, as Ken's cmp. Prints nothing when they are the
-    // same, "a b differ: char 5, line 2" at the first byte that differs (both counted from 1),
-    // or "EOF on a" when a is the start of b (and so on). One file can be open at a time, so the
-    // first file is read into RAM: it can be up to about 50K.
+    // cmp [-s] [-l] a b: compares two files byte by byte, as Ken's cmp. Prints nothing when they
+    // are the same, "a b differ: char 5, line 2" at the first byte that differs (both counted from
+    // 1), or "EOF on a" when a is the start of b (and so on). -l: every byte that differs, a line
+    // each: its number, 5 wide, then the two bytes in octal ("   12 141 142"). -s: nothing
+    // printed for a difference, only the exit status. The exit status (Address.ExitStatus) is 0
+    // when they are the same, Failed when they differ or a file cannot be read. One file can be
+    // open at a time, so the first file is read into RAM: it can be up to about 50K.
 
     #define CPU_65C02
 
@@ -30,14 +33,60 @@ program Cmp
     const byte charH  = 0x6B;
     const byte lineL  = 0x6C;           // its line (from 1)
     const byte lineH  = 0x6D;
+    const byte all    = 0x6E;           // -l
+    const byte first  = 0x6F;           // the index of a
+    const byte quiet  = 0x70;           // -s
+    const byte bad    = 0x71;           // they differ, or one cannot be read
 
     const string differ = " differ: char ";
     const string line   = ", line ";
     const string eofOn  = "EOF on ";
 
+    const byte[] tensL = { 10, 100, 0xE8, 0x10 };
+    const byte[] tensH = { 0,  0,   0x03, 0x27 };
+
     Hopper()
     {
-        LDA #2
+        STZ bad
+        compare();
+        LDA bad
+        if (NZ)
+        {
+            LDA # BIOSInterface.Failed  // the exit status
+            STA ZP.LastError
+        }
+    }
+
+    compare()
+    {
+        STZ all
+        STZ quiet
+        LDA #1
+        STA first
+        loop                            // -s -l, or together (-sl)
+        {
+            LDA first
+            Args.GetArg();
+            if (NC) { break; }
+            LDA [ZP.STR]
+            CMP #'-'
+            if (NZ) { break; }
+            LDY #1
+            loop
+            {
+                LDA [ZP.STR], Y
+                if (Z) { break; }
+                LDX #1
+                CMP #'l'
+                if (Z) { STX all }
+                CMP #'s'
+                if (Z) { STX quiet }
+                INY
+            }
+            INC first
+        }
+        LDA first
+        INC
         Args.GetArg();
         if (NC)
         {
@@ -49,7 +98,7 @@ program Cmp
         STA bL
         LDA ZP.STRH
         STA bH
-        LDA #1
+        LDA first
         Args.GetArg();
         LDA ZP.STRL
         STA aL
@@ -109,7 +158,18 @@ program Cmp
             }
             PLA
             CMP [posL]
-            if (NZ) { differs(); return; }
+            if (NZ)
+            {
+                LDX #1
+                STX bad
+                LDX quiet
+                if (NZ) { return; }
+                LDX all
+                if (Z) { differs(); return; }
+                PHA
+                listOne();
+                PLA
+            }
             CMP #0x0A
             if (Z)
             {
@@ -162,9 +222,72 @@ program Cmp
         Print.NewLine();
     }
 
+    // -l: "   12 141 142" (A = b's byte)
+    listOne()
+    {
+        PHA
+        LDY #4                          // the number, 5 wide
+        LDX #0
+        loop
+        {
+            LDA charL
+            CMP tensL, X
+            LDA charH
+            SBC tensH, X
+            if (NC) { break; }
+            DEY
+            INX
+            CPX #4
+            if (Z) { break; }
+        }
+        Print.Spaces();
+        LDA charL
+        LDX charH
+        number();
+        LDA [posL]
+        octal();
+        PLA
+        octal();
+        Print.NewLine();
+    }
+
+    // " ooo": A in octal, 3 wide
+    octal()
+    {
+        PHA
+        Print.Space();
+        PLA
+        PHA
+        LSR
+        LSR
+        LSR
+        PHA
+        LSR
+        LSR
+        LSR                             // the first digit
+        if (Z) { Print.Space(); }
+        else { ORA #'0' Print.Char(); }
+        PLA
+        AND #7                          // the second
+        TAX
+        PLA
+        PHA
+        CMP #8
+        if (NC) { Print.Space(); }
+        else { TXA ORA #'0' Print.Char(); }
+        PLA
+        AND #7
+        ORA #'0'
+        Print.Char();
+    }
+
     // "EOF on path" (STR = the path)
     eof()
     {
+        LDA #1
+        STA bad
+        LDA quiet
+        if (NZ) { return; }
         LDA ZP.STRH
         PHA
         LDA ZP.STRL
@@ -197,6 +320,8 @@ program Cmp
     {
         LDA ZP.LastError
         Report.Error();
+        LDA #1
+        STA bad
     }
 
     setA()

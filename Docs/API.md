@@ -425,14 +425,20 @@ runs through `vm` the line reads `vm path ...`.
 Arguments are as typed: letters (either case), digits, `.`, `-` and `/` (the shell drops other characters).
 
 **Chain** ([Shell.md](Shell.md#chained-commands)). The BIOS copies the line, so it may be anywhere,
-also in the heap. When the program returns, the shell prints its prompt and the line, then runs
-it exactly as if it had been typed (built-in commands, the current folder then `/bin`, arguments
+also in the heap. When the program returns, the shell prints its prompt and the line (not for a
+quiet line, one that starts with `@`: `@asm -r sieve.asm`), then runs it exactly as if it had been typed (built-in commands, the current folder then `/bin`, arguments
 as usual). Lines wait in a queue of 120 bytes: a program's lines run in the order it chained
 them, ahead of the lines that were waiting when it started, so a program can chain `child args`
 and then a line that runs itself again to finish. An empty line cancels the program's own lines.
 A line that is too long or does not fit is refused, and cancels the program's own lines too. A
 break (Ctrl-C or NMI) while a program runs drops every line. Chained programs may chain again.
 The wrapper is `Args.Chain()` in `Applets/System/Args.asm`.
+
+**Exit status** ([Shell.md](Shell.md#exit-status)). After each command line the shell copies
+`LastError` to `Address.ExitStatus` (`0x0642`, v2) and then clears it: 0 for success, else the
+error. A program reads there the status of the line before it, and fails by returning with
+`LastError` not 0. `BIOSInterface.Failed` (`0x02`) is the code for a program that has printed
+why itself: the shell prints no message for it.
 
 ---
 

@@ -36,6 +36,7 @@ unit Writer
     const string msgMany     = "too many names, references or uses\n";
     const string msgTooBig   = "too big\n";
     const string msgNotFound = "file not found: ";
+    const string msgWhere    = "not a unit in /usr/include\n";
 
     // CPU_65C02S, as a program defines it
     const byte[] cpuDefine = { 10, "CPU_65C02S" };
@@ -95,11 +96,20 @@ unit Writer
     const uint closure    = 0xC04C; // the files the unit reaches through uses (4: a bit each)
     const uint changed    = 0xC050;
     const uint tmp        = 0xC051; // (2)
+    const uint folded     = 0xC053; // the files whose constants, members or inline methods the
+                                    // unit's values and code took (4: a bit each)
     const uint zpSave     = 0xC080; // zero page 0x60-0xDF while an operand is probed (128)
     const uint usesEv     = 0xC100; // the unit's uses: line (2), length, the path as written
-    const uint tstL       = 0xC200; // the symbols its #if lines look at (64): name entry,
-    const uint tstH       = 0xC240;
-    const uint tstS       = 0xC280; // and 1 if it was defined
+    const uint tstF       = 0xBE00; // the symbols each file's #if lines look at (128): the file,
+    const uint tstL       = 0xBE80; // its name entry,
+    const uint tstH       = 0xBF00;
+    const uint tstS       = 0xBF80; // and 1 if it was defined
+    const uint depF       = 0xC200; // the units the image depends on (8): file,
+    const uint depSum     = 0xC208; // and its size, A and B (6 each)
+    const uint nDeps      = 0xC238;
+    const uint outT       = 0xC240; // the symbols written: their numbers in tstF ... (128)
+    const uint nOutT      = 0xC2C0;
+    const uint goodDeps   = 0xC300; // good(): an image's units: path, 0, size, A, B (256)
     const uint defF       = 0xC2C0; // each #define or #undef (48): its file, the name entry
     const uint defL       = 0xC2F0;
     const uint defH       = 0xC320;
@@ -117,6 +127,16 @@ unit Writer
     const uint tpath      = 0xCD00; // the unit's path (128)
     const uint tgtL       = 0xC400; // after the bodies: the targets (255)
     const uint tgtH       = 0xC500;
+    // what lasts from one unit to the next (mku with no unit)
+    const uint batch      = 0xCD80; // 1: every unit in /usr/include
+    const uint made       = 0xCD81; // 1 once the unit's image is written
+    const uint nCand      = 0xCD82; // the units to look at
+    const uint candEnd    = 0xCD83; // the end of their list (2)
+    const uint entryNo    = 0xCD85; // a folder's next entry (2)
+    const uint folderAt   = 0xCD87; // the folder being listed (2)
+    const uint hdr        = 0xCD89; // an image's header (9)
+    const uint candBuf    = 0xCDA0; // each unit: 1 if its image is good, then its path, 0
+    const uint candTop    = 0xCFF0;
 
     // zero page (free for applets, below asm's)
     const byte wp  = 0x5A;
@@ -166,6 +186,7 @@ unit Writer
         ORA #1
         STA [AZ.name], Y
         unitPath();
+        where();
         // reading, as Source.ReadProgram starts it
         STZ AZ.fDepth
         STZ AZ.fBody
@@ -276,6 +297,29 @@ unit Writer
         STA targetName
         LDA AZ.nameH
         STA targetName+1
+    }
+
+    // Refuses a unit that is not a .asm file in /usr/include (its image goes where that path
+    // leads in /usr/lib: imagePath). pathBuf = the unit's path.
+    where()
+    {
+        Source.endsAsm();
+        if (C)
+        {
+            LDX #12
+            loop
+            {
+                LDA AZ.pathBuf, X
+                Source.lower();
+                CMP Source.includeRoot, X
+                if (NZ) { break; }
+                DEX
+                if (MI) { return; }
+            }
+        }
+        LDA #(msgWhere % 256)
+        LDY #(msgWhere / 256)
+        refuse();
     }
 
     // pathBuf = the unit read first: czp.asm beside a unit in a folder named c, else
@@ -420,14 +464,11 @@ unit Writer
         PLY
     }
 
-    // A = 1 if the name AZ.name is defined (an #if line looked at it): the unit's first look at
-    // each symbol is kept. A is kept.
+    // A = 1 if the name AZ.name is defined (an #if line of file AZ.file looked at it): each file's
+    // first look at each symbol is kept. A is kept.
     Tested()
     {
         PHA
-        LDX AZ.file
-        CPX targetFile
-        if (NZ) { PLA return; }
         LDX #0
         loop
         {
@@ -439,12 +480,19 @@ unit Writer
             {
                 LDA tstH, X
                 CMP AZ.nameH
-                if (Z) { PLA return; }
+                if (Z)
+                {
+                    LDA tstF, X
+                    CMP AZ.file
+                    if (Z) { PLA return; }
+                }
             }
             INX
         }
-        CPX #64
+        CPX #128
         if (Z) { many(); }
+        LDA AZ.file
+        STA tstF, X
         LDA AZ.nameL
         STA tstL, X
         LDA AZ.nameH
@@ -1105,6 +1153,7 @@ unit Writer
         STA bodiesEnd
         LDA AZ.tokWH
         STA bodiesEnd+1
+        dependsOn();
         collect();
         // names: the declarations', then the target table's
         LDA AZ.tokWL
@@ -1159,7 +1208,7 @@ unit Writer
         out();
         LDA #'U'
         out();
-        LDA #1
+        LDA #2                                // UnitImage.Version
         out();
         LDX #0
         loop
@@ -1174,22 +1223,61 @@ unit Writer
         out();
         LDA AZ.w12+1
         out();
-        // the symbols looked at: 1 if it was defined, the name
-        LDA nTests
+        // the symbols looked at (the unit's, then those of the units it depends on): 1 if it
+        // was defined, the name
+        LDA nOutT
         out();
-        LDX #0
+        LDY #0
         loop
         {
-            CPX nTests
+            CPY nOutT
             if (Z) { break; }
+            LDX outT, Y
             LDA tstS, X
             out();
             LDA tstL, X
             STA AZ.nameL
             LDA tstH, X
             STA AZ.nameH
+            PHY
             outName();
-            INX
+            PLY
+            INY
+        }
+        // the units it depends on: each one's path, size, A and B
+        LDA nDeps
+        out();
+        LDY #0
+        loop
+        {
+            CPY nDeps
+            if (Z) { break; }
+            LDX depF, Y
+            LDA AZ.fileLo, X
+            STA AZ.nameL
+            LDA AZ.fileHi, X
+            STA AZ.nameH
+            PHY
+            outName();
+            PLY
+            TYA                               // 6 x Y
+            ASL A
+            STA tmp
+            ASL A
+            CLC
+            ADC tmp
+            TAX
+            LDA #6
+            STA tmp
+            loop
+            {
+                LDA depSum, X
+                out();
+                INX
+                DEC tmp
+                if (Z) { break; }
+            }
+            INY
         }
         // the names
         LDA nNames
@@ -1218,9 +1306,11 @@ unit Writer
             LDA [AZ.s], Y
             STA AZ.nameH
             outName();
-            INC AZ.sL
-            INC AZ.sL
-            if (Z) { INC AZ.sH }
+            CLC                                 // the next entry (the list may start at an odd address)
+            LDA AZ.sL
+            ADC #2
+            STA AZ.sL
+            if (C) { INC AZ.sH }
         }
         // the block
         LDA blockLen
@@ -1243,6 +1333,10 @@ unit Writer
         table();
         bodiesOut();
         close();
+        LDA #1
+        STA made
+        LDA batch
+        if (Z) { listAdd(); }               // one unit: it is listed
     }
 
     // AZ.decl = the next of the unit's declarations (AZ.name its name). Out: C clear at the end.
@@ -1335,6 +1429,9 @@ unit Writer
                 {
                     CPX nTests
                     if (Z) { break; }
+                    LDA tstF, X                   // the unit's own
+                    CMP targetFile
+                    if (NZ) { INX continue; }
                     LDA tstL, X
                     CMP defL, Y
                     if (Z)
@@ -2466,6 +2563,12 @@ unit Writer
         LDA targetFile
         STA AZ.file
         Source.filePath();
+        sumFile();
+    }
+
+    // AZ.w8 = the size and A of the file in pathBuf, AZ.w12 its B.
+    sumFile()
+    {
         Source.open();
         STZ AZ.w8
         STZ AZ.w8+1
@@ -2500,31 +2603,11 @@ unit Writer
         }
     }
 
-    // Starts saving the image: pathBuf2 = the unit's path in lower case, without ".asm", then
-    // ".u" (where asm looks for it; pathBuf holds the path).
+    // Starts saving the image (pathBuf holds the unit's path).
     open()
     {
-        Source.endsAsm();                     // X = the length
-        if (C) { DEX DEX DEX DEX }
-        STX AZ.t0
-        LDY #0
-        loop
-        {
-            CPY AZ.t0
-            if (Z) { break; }
-            LDA AZ.pathBuf, Y
-            Source.lower();
-            STA AZ.pathBuf2, Y
-            INY
-        }
-        LDA #'.'
-        STA AZ.pathBuf2, Y
-        INY
-        LDA #'u'
-        STA AZ.pathBuf2, Y
-        INY
-        LDA #0
-        STA AZ.pathBuf2, Y
+        imagePath();
+        folders();
         LDA #(AZ.pathBuf2 % 256)
         STA ZP.STRL
         LDA #(AZ.pathBuf2 / 256)
@@ -2534,6 +2617,88 @@ unit Writer
         STZ AZ.outLen
         STZ total
         STZ total+1
+    }
+
+    // pathBuf2 = the image's path: pathBuf (a unit's in /usr/include) in lower case, in /usr/lib
+    // without ".asm", then ".u" (where asm looks for it): /usr/include/system/float.asm gives
+    // /usr/lib/system/float.u.
+    imagePath()
+    {
+        unitLower();                          // X = the length
+        LDA #'u'
+        STA AZ.pathBuf2-3, X
+        LDA #0
+        STA AZ.pathBuf2-2, X
+        LDX #7                                // "/usr/include/..." gives "/usr/usr/lib/..."
+        loop
+        {
+            LDA Source.usrLib, X
+            STA AZ.pathBuf2+4, X
+            DEX
+            if (MI) { break; }
+        }
+        LDX #0                                // and then "/usr/lib/..."
+        loop
+        {
+            LDA AZ.pathBuf2+4, X
+            STA AZ.pathBuf2, X
+            if (Z) { break; }
+            INX
+        }
+    }
+
+    // pathBuf2 = pathBuf (a unit's path) in lower case, as /usr/lib/images lists it. Out: X = its length.
+    unitLower()
+    {
+        Source.pathLen();
+        PHX
+        loop
+        {
+            LDA AZ.pathBuf, X
+            Source.lower();
+            STA AZ.pathBuf2, X
+            DEX
+            if (MI) { break; }
+        }
+        PLX
+    }
+
+    // Makes each folder on pathBuf2's way that is not there yet (/usr/lib, /usr/lib/system).
+    folders()
+    {
+        LDY #1
+        loop
+        {
+            LDA AZ.pathBuf2, Y
+            if (Z) { break; }
+            CMP #'/'
+            if (Z)
+            {
+                PHY
+                LDA #0                        // the path up to this '/'
+                STA AZ.pathBuf2, Y
+                LDA #(AZ.pathBuf2 % 256)
+                STA ZP.STRL
+                LDA #(AZ.pathBuf2 / 256)
+                STA ZP.STRH
+                LDA # File.FileType.Folder
+                File.Exists();
+                if (NC)
+                {
+                    File.StartSave();
+                    if (C)
+                    {
+                        LDA # File.Flags.Folder
+                        File.EndSave();
+                    }
+                }
+                STZ ZP.LastError              // (if it cannot be made, the save says so)
+                PLY
+                LDA #'/'
+                STA AZ.pathBuf2, Y
+            }
+            INY
+        }
     }
 
     // A = the image's next byte (A, X and Y kept)
@@ -2601,6 +2766,729 @@ unit Writer
         LDA #(Driver.msgBytes % 256)
         LDY #(Driver.msgBytes / 256)
         Driver.PrintAY();
+    }
+
+    // ---- what the image depends on (format 2) ----
+
+    // AZ.decl's value or code is taken into the unit's (Expr.constant, Expr.member, an inline
+    // method's body): its file is one the image depends on (UnitImage marks the same).
+    Folded()
+    {
+        LDA mode
+        if (Z) { return; }
+        LDY # Names.dFile
+        LDA [AZ.decl], Y
+        TAX
+        bitOf();                              // Y = its byte, A = its bit
+        ORA folded, Y
+        STA folded, Y
+    }
+
+    // X = a file: Out: Y = its byte in a set of files, A = its bit (X kept).
+    bitOf()
+    {
+        TXA
+        LSR A
+        LSR A
+        LSR A
+        TAY
+        TXA
+        AND #7
+        PHX
+        TAX
+        LDA bits, X
+        PLX
+    }
+
+    // The units the image depends on: the files it took values or code from (but its own), in
+    // the order they were read, with their sources' size, A and B; and the symbols it writes: the
+    // unit's own, then theirs, each name once.
+    dependsOn()
+    {
+        STZ nDeps
+        LDX #0
+        loop
+        {
+            CPX AZ.nFiles
+            if (Z) { break; }
+            CPX targetFile
+            if (NZ)
+            {
+                bitOf();
+                AND folded, Y
+                if (NZ)
+                {
+                    LDY nDeps
+                    CPY #8                    // UnitImage.MaxDeps
+                    if (Z) { many(); }
+                    TXA
+                    STA depF, Y
+                    INC nDeps
+                }
+            }
+            INX
+        }
+        LDY #0
+        loop
+        {
+            CPY nDeps
+            if (Z) { break; }
+            PHY
+            LDX depF, Y
+            STX AZ.file
+            Source.filePath();
+            sumFile();
+            PLY
+            TYA                               // 6 x Y
+            ASL A
+            STA tmp
+            ASL A
+            CLC
+            ADC tmp
+            TAX
+            LDA AZ.w8
+            STA depSum, X
+            LDA AZ.w8+1
+            STA depSum+1, X
+            LDA AZ.w8+2
+            STA depSum+2, X
+            LDA AZ.w8+3
+            STA depSum+3, X
+            LDA AZ.w12
+            STA depSum+4, X
+            LDA AZ.w12+1
+            STA depSum+5, X
+            INY
+        }
+        STZ nOutT
+        LDA targetFile
+        testsOf();
+        LDY #0
+        loop
+        {
+            CPY nDeps
+            if (Z) { break; }
+            LDA depF, Y
+            PHY
+            testsOf();
+            PLY
+            INY
+        }
+    }
+
+    // A = a file: its symbols looked at go in outT, but for a name there already.
+    testsOf()
+    {
+        STA tmp
+        LDX #0
+        loop
+        {
+            CPX nTests
+            if (Z) { return; }
+            LDA tstF, X
+            CMP tmp
+            if (Z)
+            {
+                LDY #0
+                loop
+                {
+                    CPY nOutT
+                    if (Z)
+                    {
+                        TXA                   // a new name
+                        STA outT, Y
+                        INC nOutT
+                        break;
+                    }
+                    PHX
+                    LDA outT, Y
+                    TAX
+                    LDA tstL, X
+                    STA tmp+1
+                    LDA tstH, X
+                    PLX
+                    CMP tstH, X
+                    if (Z)
+                    {
+                        LDA tmp+1
+                        CMP tstL, X
+                        if (Z) { break; }     // there already
+                    }
+                    INY
+                }
+            }
+            INX
+        }
+    }
+
+    // ---- /usr/lib/images (Source.ImageIndex reads it) ----
+
+    // pathBuf = a unit's path: /usr/lib/images lists it (added if it did not).
+    listAdd()
+    {
+        unitLower();
+        listRead();
+        listHas();
+        if (C) { return; }
+        LDA [AZ.base]
+        CMP #255
+        if (Z) { return; }
+        listAppend();
+        listWrite();
+    }
+
+    // The list into the arena: its count at AZ.base, its paths after it; AZ.p = its end.
+    listRead()
+    {
+        LDA #0
+        STA [AZ.base]
+        CLC
+        LDA AZ.baseL
+        ADC #1
+        STA AZ.pL
+        LDA AZ.baseH
+        ADC #0
+        STA AZ.pH
+        LDA #(Source.imagesIndex % 256)
+        LDY #(Source.imagesIndex / 256)
+        Source.openAY();
+        if (C)
+        {
+            Source.ReadByte();
+            if (C)
+            {
+                STA [AZ.base]
+                loop
+                {
+                    Source.ReadByte();
+                    if (NC) { break; }
+                    STA [AZ.p]
+                    INC AZ.pL
+                    if (Z) { INC AZ.pH }
+                }
+            }
+        }
+        STZ ZP.LastError                     // (no list yet)
+    }
+
+    // Out: C set if the list holds pathBuf2.
+    listHas()
+    {
+        CLC
+        LDA AZ.baseL
+        ADC #1
+        STA AZ.qL
+        LDA AZ.baseH
+        ADC #0
+        STA AZ.qH
+        LDA [AZ.base]
+        STA AZ.t1
+        loop
+        {
+            LDA AZ.t1
+            if (Z) { CLC return; }
+            DEC AZ.t1
+            LDA [AZ.q]                        // its length
+            STA AZ.t0
+            LDY #0
+            loop
+            {
+                CPY AZ.t0
+                if (Z)
+                {
+                    LDA AZ.pathBuf2, Y
+                    if (Z) { SEC return; }    // the same, and as long
+                    break;
+                }
+                LDA AZ.pathBuf2, Y
+                INY
+                CMP [AZ.q], Y
+                if (NZ) { break; }
+            }
+            SEC                               // past it
+            LDA AZ.qL
+            ADC AZ.t0
+            STA AZ.qL
+            if (C) { INC AZ.qH }
+        }
+    }
+
+    // pathBuf2 goes at the list's end (AZ.p), and the count up.
+    listAppend()
+    {
+        LDY #0
+        loop
+        {
+            LDA AZ.pathBuf2, Y
+            if (Z) { break; }
+            INY
+            STA [AZ.p], Y
+        }
+        TYA
+        STA [AZ.p]
+        SEC
+        ADC AZ.pL
+        STA AZ.pL
+        if (C) { INC AZ.pH }
+        LDA [AZ.base]
+        INC A
+        STA [AZ.base]
+    }
+
+    // Writes the list (AZ.base to AZ.p) as /usr/lib/images.
+    listWrite()
+    {
+        LDX #0
+        loop
+        {
+            LDA Source.imagesIndex, X
+            STA AZ.pathBuf2, X
+            if (Z) { break; }
+            INX
+        }
+        folders();
+        LDA #(AZ.pathBuf2 % 256)
+        STA ZP.STRL
+        LDA #(AZ.pathBuf2 / 256)
+        STA ZP.STRH
+        File.StartSave();
+        if (NC) { Driver.cannotWrite(); }
+        STZ AZ.outLen
+        STZ total
+        STZ total+1
+        LDA AZ.baseL
+        STA AZ.qL
+        LDA AZ.baseH
+        STA AZ.qH
+        loop
+        {
+            LDA AZ.qL
+            CMP AZ.pL
+            if (Z)
+            {
+                LDA AZ.qH
+                CMP AZ.pH
+                if (Z) { break; }
+            }
+            LDA [AZ.q]
+            out();
+            INC AZ.qL
+            if (Z) { INC AZ.qH }
+        }
+        close();
+    }
+
+    // ---- mku with no unit: every large unit in /usr/include, its image in /usr/lib ----
+
+    const string sysFolder = "/usr/include/system";
+    const string intFolder = "/usr/include/interface";
+    const string cFolder   = "/usr/include/c";
+    const string msgGood   = ": up to date\n";
+
+    // Each unit of at least 10,000 bytes in /usr/include's system, interface and c folders gets
+    // an image in /usr/lib if it has none that matches its source (one it cannot have goes, if
+    // there was one); then /usr/lib/images lists the units with images.
+    Batch()
+    {
+        LDA #1
+        STA batch
+        STZ nCand
+        LDA #(candBuf % 256)
+        STA candEnd
+        LDA #(candBuf / 256)
+        STA candEnd+1
+        LDA #(sysFolder % 256)
+        LDY #(sysFolder / 256)
+        folder();
+        LDA #(intFolder % 256)
+        LDY #(intFolder / 256)
+        folder();
+        LDA #(cFolder % 256)
+        LDY #(cFolder / 256)
+        folder();
+        // each one
+        LDA #(candBuf % 256)
+        STA folderAt
+        LDA #(candBuf / 256)
+        STA folderAt+1
+        LDX nCand
+        loop
+        {
+            CPX #0
+            if (Z) { break; }
+            PHX
+            candPath();                       // pathBuf = its path
+            good();
+            if (C)
+            {
+                LDA #(AZ.pathBuf2 % 256)
+                LDY #(AZ.pathBuf2 / 256)
+                Driver.PrintAY();
+                LDA #(msgGood % 256)
+                LDY #(msgGood / 256)
+                Driver.PrintAY();
+                LDA #1
+            }
+            else
+            {
+                CLC                           // AZ.argPath = its path
+                LDA folderAt
+                ADC #1
+                STA AZ.argPathL
+                LDA folderAt+1
+                ADC #0
+                STA AZ.argPathH
+                oneUnit();
+                LDA made
+                if (Z)
+                {
+                    candPath();               // an old image goes (not listed)
+                    imagePath();
+                    LDA #(AZ.pathBuf2 % 256)
+                    STA ZP.STRL
+                    LDA #(AZ.pathBuf2 / 256)
+                    STA ZP.STRH
+                    File.Delete();
+                    STZ ZP.LastError
+                    LDA #0
+                }
+            }
+            PHA
+            folderWp();
+            PLA
+            STA [wp]
+            nextCand();
+            PLX
+            DEX
+        }
+        // the list: every good image
+        LDA #0
+        STA [AZ.base]
+        CLC
+        LDA AZ.baseL
+        ADC #1
+        STA AZ.pL
+        LDA AZ.baseH
+        ADC #0
+        STA AZ.pH
+        LDA #(candBuf % 256)
+        STA folderAt
+        LDA #(candBuf / 256)
+        STA folderAt+1
+        LDX nCand
+        loop
+        {
+            CPX #0
+            if (Z) { break; }
+            PHX
+            folderWp();
+            LDA [wp]
+            if (NZ)
+            {
+                candPath();
+                unitLower();
+                listAppend();
+            }
+            nextCand();
+            PLX
+            DEX
+        }
+        listWrite();
+    }
+
+    // One unit's image (AZ.argPath): mku's build, back here when it stops (made: written).
+    oneUnit()
+    {
+        TSX
+        STX AZ.savedSP
+        STZ made
+        STZ AZ.fMode
+        LDA #1
+        STA AZ.noImg
+        Driver.Build();
+    }
+
+    // folderAt = a unit in the list: pathBuf = its path.
+    candPath()
+    {
+        folderWp();
+        LDY #0
+        loop
+        {
+            INY
+            LDA [wp], Y
+            STA AZ.pathBuf-1, Y
+            if (Z) { break; }
+        }
+    }
+
+    // wp = folderAt
+    folderWp()
+    {
+        LDA folderAt
+        STA wpL
+        LDA folderAt+1
+        STA wpH
+    }
+
+    // folderAt = the next unit in the list
+    nextCand()
+    {
+        folderWp();
+        LDY #0
+        loop
+        {
+            INY
+            LDA [wp], Y
+            if (Z) { break; }
+        }
+        INY
+        TYA
+        CLC
+        ADC folderAt
+        STA folderAt
+        if (C) { INC folderAt+1 }
+    }
+
+    // pathBuf = a unit's source: Out: C set if its image matches it (pathBuf2 = the image's path).
+    good()
+    {
+        imagePath();
+        LDA #(AZ.pathBuf2 % 256)
+        LDY #(AZ.pathBuf2 / 256)
+        Source.openAY();
+        if (NC) { STZ ZP.LastError CLC return; }
+        LDX #0
+        loop
+        {
+            PHX
+            Source.ReadByte();
+            PLX
+            if (NC) { return; }               // too short
+            STA hdr, X
+            INX
+            CPX #9
+            if (Z) { break; }
+        }
+        LDA hdr
+        CMP #'H'
+        if (NZ) { CLC return; }
+        LDA hdr+1
+        CMP #'U'
+        if (NZ) { CLC return; }
+        LDA hdr+2
+        CMP #2                                // UnitImage.Version (an older one is made again)
+        if (NZ) { CLC return; }
+        Source.ReadByte();                    // past the symbols looked at
+        STA AZ.t1
+        loop
+        {
+            LDA AZ.t1
+            if (Z) { break; }
+            DEC AZ.t1
+            Source.ReadByte();                // its state
+            Source.ReadByte();                // its length
+            STA AZ.t2
+            loop
+            {
+                LDA AZ.t2
+                if (Z) { break; }
+                DEC AZ.t2
+                Source.ReadByte();
+            }
+        }
+        // the units it depends on: path, 0, size, A, B each (an empty path ends them)
+        LDA #(goodDeps % 256)
+        STA AZ.sL
+        LDA #(goodDeps / 256)
+        STA AZ.sH
+        Source.ReadByte();
+        STA AZ.t1
+        loop
+        {
+            LDA AZ.t1
+            if (Z) { break; }
+            DEC AZ.t1
+            Source.ReadByte();
+            STA AZ.t2
+            loop
+            {
+                LDA AZ.t2
+                if (Z) { break; }
+                DEC AZ.t2
+                Source.ReadByte();
+                Source.putS();
+            }
+            LDA #0
+            Source.putS();
+            LDA #6
+            STA AZ.t2
+            loop
+            {
+                Source.ReadByte();
+                Source.putS();
+                DEC AZ.t2
+                if (Z) { break; }
+            }
+            LDA AZ.sH
+            CMP #(goodDeps / 256 + 1)
+            if (C) { CLC return; }            // too many
+        }
+        LDA #0
+        STA [AZ.s]
+        // the source as it was, then each unit
+        sumFile();
+        LDX #5
+        loop
+        {
+            LDA AZ.w8, X
+            CMP hdr+3, X
+            if (NZ) { CLC return; }
+            DEX
+            if (MI) { break; }
+        }
+        LDA #(goodDeps % 256)
+        STA AZ.sL
+        LDA #(goodDeps / 256)
+        STA AZ.sH
+        loop
+        {
+            LDA [AZ.s]
+            if (Z) { SEC return; }
+            LDY #0                            // pathBuf = its path
+            loop
+            {
+                LDA [AZ.s], Y
+                STA AZ.pathBuf, Y
+                INY
+                CMP #0
+                if (Z) { break; }
+            }
+            TYA
+            Source.addS();                    // AZ.s at its size, A and B
+            sumFile();
+            LDY #5
+            loop
+            {
+                LDA [AZ.s], Y
+                CMP AZ.w8, Y
+                if (NZ) { CLC return; }
+                DEY
+                if (MI) { break; }
+            }
+            LDA #6
+            Source.addS();
+        }
+    }
+
+    // A, Y = a folder: each file in it ending in ".asm" of at least 10,000 bytes (UnitImage.
+    // MinSource) goes in the list (0, its path, 0).
+    folder()
+    {
+        STA folderAt
+        STY folderAt+1
+        STZ entryNo
+        STZ entryNo+1
+        loop
+        {
+            LDA folderAt
+            STA ZP.STRL
+            LDA folderAt+1
+            STA ZP.STRH
+            LDA entryNo
+            STA ZP.ACCL
+            LDA entryNo+1
+            STA ZP.ACCH
+            File.Entry();
+            if (NC) { STZ ZP.LastError return; }
+            STA AZ.t3                         // its flags
+            CLC
+            LDA ZP.ACCL
+            ADC #1
+            STA entryNo
+            LDA ZP.ACCH
+            ADC #0
+            STA entryNo+1
+            LDA AZ.t3
+            AND # File.Flags.Folder
+            if (NZ) { continue; }
+            LDA ZP.TOP2
+            ORA ZP.TOP3
+            if (Z)
+            {
+                LDA ZP.TOP0
+                CMP #(10000 % 256)
+                LDA ZP.TOP1
+                SBC #(10000 / 256)
+                if (NC) { continue; }         // below 10,000 bytes
+            }
+            // its name ends in ".asm"?
+            LDY #0
+            loop
+            {
+                LDA [ZP.STR], Y
+                if (Z) { break; }
+                INY
+            }
+            CPY #5
+            if (NC) { continue; }
+            LDX #3
+            loop
+            {
+                DEY
+                LDA [ZP.STR], Y
+                ORA #0x20
+                CMP Source.asmExt, X
+                if (NZ) { break; }
+                DEX
+                if (MI) { break; }
+            }
+            CPX #0xFF
+            if (NZ) { continue; }
+            // it goes in: 0, the folder, '/', the name, 0
+            LDA candEnd
+            STA AZ.pL
+            LDA candEnd+1
+            STA AZ.pH
+            CMP #(candTop / 256)
+            if (C) { many(); }
+            LDA #0
+            STA [AZ.p]
+            folderWp();
+            LDY #0
+            loop
+            {
+                LDA [wp], Y
+                if (Z) { break; }
+                INY
+                STA [AZ.p], Y
+            }
+            INY
+            LDA #'/'
+            STA [AZ.p], Y
+            TYA
+            CLC                               // AZ.p at the '/': the name after it
+            ADC AZ.pL
+            STA AZ.pL
+            if (C) { INC AZ.pH }
+            LDY #0
+            loop
+            {
+                LDA [ZP.STR], Y
+                INY
+                STA [AZ.p], Y
+                CMP #0
+                if (Z) { break; }
+            }
+            TYA
+            SEC
+            ADC AZ.pL
+            STA candEnd
+            LDA AZ.pH
+            ADC #0
+            STA candEnd+1
+            INC nCand
+        }
     }
 
     // ---- no image ----

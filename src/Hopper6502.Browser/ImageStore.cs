@@ -9,6 +9,7 @@ namespace Hopper6502;
 /// </summary>
 public static partial class ImageStore
 {
+    [JSImport("use", "cardstore")] private static partial void Use(string database);
     [JSImport("names", "cardstore")] private static partial Task<string> Names();
     [JSImport("load", "cardstore")] private static partial Task<int> Load(string name);
     [JSImport("take", "cardstore")] [return: JSMarshalAs<JSType.Array<JSType.Number>>] private static partial byte[] Take();
@@ -18,13 +19,17 @@ public static partial class ImageStore
     /// <summary>True once cardstore.js is loaded and IndexedDB answered.</summary>
     public static bool Ready { get; private set; }
 
-    /// <summary>Loads cardstore.js and reads every image kept (path → bytes); none if the browser refuses.</summary>
-    public static async Task<Dictionary<string, byte[]>> LoadAllAsync()
+    /// <summary>
+    /// Loads cardstore.js and reads every image kept in a database (path → bytes): the IDE's
+    /// (hopper6502) by default; none if the browser refuses.
+    /// </summary>
+    public static async Task<Dictionary<string, byte[]>> LoadAllAsync(string database = "hopper6502")
     {
         var images = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
         try
         {
             await JSHost.ImportAsync("cardstore", "../cardstore.js");
+            Use(database);
             foreach (string name in (await Names()).Split('\n', StringSplitOptions.RemoveEmptyEntries))
             {
                 if (await Load(name) < 0) continue;
