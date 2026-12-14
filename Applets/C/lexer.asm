@@ -37,6 +37,8 @@ unit Lexer
     const byte bufferIndexH  = lexSlots+11;
     
     const byte keywordEntry  = lexSlots+12; // Tokens.CheckKeywords' place in its table
+    const byte tokenLineL    = lexSlots+13; // the line the current token starts on (for errors:
+    const byte tokenLineH    = lexSlots+14; // currentLine is past a newline the lexer has looked at)
     const byte fracDigits    = keywordEntry;  // scanFraction's digits after the '.' (not while a keyword is checked)
     
     const byte maxTokenLength = 64;
@@ -65,6 +67,8 @@ unit Lexer
         LDA #1
         STA currentLineL
         STZ currentLineH
+        STA tokenLineL
+        STZ tokenLineH
         
         STZ tokenLength
         STZ TokenType
@@ -88,11 +92,11 @@ unit Lexer
     }
     
     // Get current line number for error reporting
-    GetLineNumber() // -> ACC
+    GetLineNumber() // -> ACC: the current token's line
     {
-        LDA currentLineL
+        LDA tokenLineL
         STA ZP.ACCL
-        LDA currentLineH
+        LDA tokenLineH
         STA ZP.ACCH
     }
     
@@ -805,6 +809,10 @@ unit Lexer
         {
             return;
         }
+        LDA currentLineL
+        STA tokenLineL
+        LDA currentLineH
+        STA tokenLineH
         
         loop
         {
