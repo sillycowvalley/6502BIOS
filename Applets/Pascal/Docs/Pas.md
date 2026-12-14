@@ -48,14 +48,19 @@ Turbo Pascal 3.0's: pas takes the part of it below, and the benchmarks' listings
   are constants, lists `1, 2:` and ranges `3..5:`; the selector an integer, char or boolean).
 - Expressions: `+ - * / div mod`, `and or xor not` (on booleans as conditions, on integers bit by
   bit), `= <> < <= > >=`, brackets. An integer becomes a longint or a real where one is wanted.
+- Strings: `string[n]` and `string` (`string[255]`) for the program's own variables and `var`
+  parameters; `:=` (a value too long keeps its first n characters), `+` (strings and chars),
+  `= <> < <= > >=`, `s[i]` (a char, read and written; `s[0]` is the length), `Length`, `Copy`,
+  `Pos`, `Concat`, `Write` with a width. A typed constant `string[n]` is a string variable too.
 - Builtins: `Write`, `WriteLn` (strings, chars, integers, longints, booleans as `TRUE`/`FALSE`,
   reals; a field width `x:w`, and decimals `r:w:d`), `Chr`, `Ord`, `Odd`, `Abs`, `Sqr`, `Succ`,
-  `Pred`.
+  `Pred`, and the strings' above.
 - Comments are `{ }` and `(* *)`; a directive (`{$A-}`) is read as a comment. Case does not
   matter in a name; the first 15 letters count. A ^Z ends the source, and CR LF line ends are taken.
 
 Not taken yet (pas says `not taken yet` or `syntax error`): `type`, `record`, sets, pointers,
-`string` variables, files and `Read`, `goto` and labels, `with`,
+strings in routines (locals, value parameters, a string function), arrays of strings, files and
+`Read`, `goto` and labels, `with`,
 `forward`, overlays, real literals (`1.5`; an integer becomes a real), arrays in routines and of
 more than one dimension, a routine's use of an outer routine's variables, `shl` and `shr`.
 
@@ -111,6 +116,18 @@ method that uses them as `const string sNNNN`, and a typed constant is a `const 
   In the sieve the two `for` loops over `FLAGS` and the `while` are pointer loops.
 - A multiply by a power of two is shifts; constants are worked out when compiling.
 
+## Strings
+
+A string variable is its length, then its characters, with its n (`string[n]`) in the byte
+before it, so a store knows how much fits: a global's `n + 2` bytes come from the heap when the
+program starts (as an array's), and its address is in zero page; a typed constant is
+`const byte[] gNAME = { n, length, characters ... }`. A string expression is worked out in
+`PStr.Sb` (256 bytes: its length, then up to 255 characters): `s := t + 'x'` is `PStr.Load`
+(t), `PStr.AppendLit`, `PStr.Store` (s). A left side that is already in `Sb` waits in `PStr.Sb2`
+while the right side is worked out there. A literal is a C string (`const string sNNNN`), so it
+cannot hold `#0`. A comparison leaves the flags as `CMP` does (Z equal, C the left after or
+equal), and a char constant compared with a string is a string of one character.
+
 ## The runtime
 
 pas's programs use the C runtime's units (`/usr/include/c`, [CC.md](../../C/Docs/CC.md#the-runtime)):
@@ -122,9 +139,12 @@ pas's programs use the C runtime's units (`/usr/include/c`, [CC.md](../../C/Docs
 |---|---|---|
 | `PRuntime` | Widening an integer to a longint, writing in a field (`WriteInt`, `WriteLong`, `WriteBool`, `Spaces`), `AbsInt`, `AbsLong`, an array's memory (`Alloc`) | It has an array, a field width, a boolean written, `Abs`, or an integer that becomes a longint |
 | `PReal` | A longint in `TOP` to a real (keeping `NEXT`), `Write(r:w:d)` (`Float.Print` with the field's spaces first) | It has a real |
+| `PStr` | Strings: `Sb` and `Sb2`, `Load`, `Lit`, `LoadChar`, `Append` ..., `Store`, `Compare` ..., `Write`, `Copy`, `Pos` ... | It has a string variable or a string operation |
 
 `PRuntime` uses no unit (its `ZP` names are `CZP`'s) and zero page `0x66`-`0x6B`; `PReal` uses
-`PRuntime`, `System/Float` and `0x6D`.
+`PRuntime`, `System/Float` and `0x6D`; `PStr` uses no unit and `M0`-`M7` (no `Float` call is under
+way while a string is worked on). `PStr` is kept under 10,000 bytes, so Install /usr gives it no
+pre-built image.
 
 ## How it works
 
@@ -141,7 +161,7 @@ after it), then opens the `.asm` and writes it as it compiles, through cc's `Asm
 | `Parse` | The program, declarations, routines and statements, `Write` and `WriteLn` |
 | `Loops` | Pointer loops: reads a loop ahead, and keeps the pointers of the loops being compiled |
 
-pas is 19.7 KB (20,155 bytes, 0x0B00-0x59BA); its tables (5 KB of names, a 2 KB string pool, AsmOut's buffers)
+pas is 22.4 KB (22,927 bytes, 0x0B00-0x648E); its tables (5 KB of names, a 2 KB string pool, AsmOut's buffers)
 and the source are in the heap. Its zero page: `0x59`-`0x5E`, `0x62`-`0x85` (AsmOut `0x60`-`0x61`,
 `0x86`-`0x8E`), `0x90`-`0xAB`, `0xB0`-`0xD9`.
 

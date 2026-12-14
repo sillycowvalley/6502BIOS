@@ -170,6 +170,41 @@ public class PasTests
             "fifty-six\n", text);
     }
 
+    /// <summary>
+    /// tests/TestData/Pascal/strings.pas: string and string[n] variables, a string constant and
+    /// a typed one, :=, + (with chars), Length, Copy, Pos, Concat, s[i] read and written, the
+    /// relations, var string parameters (whole and by element), a store that does not fit, and
+    /// Write with a width.
+    /// </summary>
+    [Fact]
+    public void Strings()
+    {
+        var m = Board(("usr/src/pas/strings.pas", File.ReadAllText(TestPaths.TestData("Pascal/strings.pas")).Replace("\r", "")));
+        string built = Compile(m, "strings");
+        Assert.True(m.Disk.AllFiles().Any(f => f.Path == "/usr/src/pas/strings"), built);
+        string text = m.Command("strings", 200_000_000).Replace("\r", "");
+        log.WriteLine(text);
+        Assert.Equal(
+            "Hello, world 12\n" +
+            "Hello|5\n" +
+            "world|Helrld\n" +
+            "8 0 6 0\n" +
+            "eJello, world\n" +
+            "JELLO, WORLD\n" +
+            "[Hello]\n" +
+            "Hello there!\n" +
+            "equal\n" +
+            "differ\n" +
+            "less\n" +
+            "greater\n" +
+            "le\n" +
+            "ge false\n" +
+            "abc3c\n" +
+            "xyz12345\n" +
+            "12345:   12345:\n" +
+            "3\n", text);
+    }
+
     /// <summary>An error stops the chain: pas says where and what, writes no .asm, and asm does not run.</summary>
     [Fact]
     public void AnErrorStopsTheChain()
