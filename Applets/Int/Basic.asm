@@ -1,6 +1,6 @@
 unit Basic
 {
-    friend Console, Tokens, Store, Vars, Eval, Strings, Interp, Flow, Disk, Int;
+    friend Console, Tokens, Store, Vars, Eval, Strings, Interp, Flow, Board, Disk, Int;
     // Integer BASIC's state: its zero page, its tokens and its messages (Applets/Int/Docs/Int.md).
 
     // ---- Zero page (0x60-0x8F) ----------------------------------------------------------------
@@ -125,6 +125,19 @@ unit Basic
     const byte letPtrL      = 0xB1;
     const byte letPtrH      = 0xB2;
 
+    // Stage 4b: AUTO (0x59-0x5F are the applets' too)
+    const byte autoOn       = 0x59;     // AUTO: number the typed lines
+    const uint autoLine     = 0x5A;     // the next line's number
+    const byte autoLineL    = 0x5A;
+    const byte autoLineH    = 0x5B;
+    const uint autoStep     = 0x5C;
+    const byte autoStepL    = 0x5C;
+    const byte autoStepH    = 0x5D;
+
+    // The workspace as it was claimed: HIMEM: and LOMEM: may not go outside it. Written at
+    // the start (the applet runs from RAM).
+    const byte[] Claim = { 0, 0, 0, 0 };    // low, then high, each low byte first
+
     // Stage 3: FOR, GOSUB, CON, TRACE
     const byte forSp        = 0xB3;     // open FOR loops (frames in forBase)
     const byte gosubSp      = 0xB4;     // open GOSUBs (frames in gosubBase)
@@ -238,6 +251,16 @@ unit Basic
         Tab     = 0x57,
         Dsp     = 0x58,
         NoDsp   = 0x59,
+        Poke    = 0x5A,
+        Call    = 0x5B,
+        Pins    = 0x5C,
+        PinMode = 0x5D,
+        Auto    = 0x5E,
+        Man     = 0x5F,
+        Del     = 0x60,
+        Himem   = 0x61,
+        Lomem   = 0x62,
+        Sleep   = 0x63,
 
         Or      = 0x20,     // binary operators, lowest priority first
         And     = 0x21,
@@ -269,6 +292,8 @@ unit Basic
         ThenLine = 0x3B,    // IF ... THEN line
         To      = 0x3C,
         Step    = 0x3D,
+        Peek    = 0x3E,     // functions, as ABS(
+        PinsFn  = 0x3F,     // PINS( line )
     }
 
     // Each operator's priority (token - Token.Or), from Integer BASIC's table: the higher binds
@@ -278,7 +303,9 @@ unit Basic
     const byte[] Priorities = {
         3, 4, 6, 6, 6, 6, 6, 6, 6, 7, 7, 8, 8, 8, 9,   // OR AND = # <> < > <= >= + - * / MOD ^
         9, 9, 9,                                        // unary - + NOT
-        0, 0, 0, 0                                      // ABS( SGN( RND( (
+        0, 0, 0, 0,                                     // ABS( SGN( RND( (
+        0, 0, 0, 0, 0, 0, 0, 0, 0,                      // ) = ; , THEN THEN TO STEP: never stacked
+        0, 0                                            // PEEK( PINS(
     };
 
     // The keywords and the symbols: [token][length and flags][text], ending with 0.
@@ -322,6 +349,18 @@ unit Basic
         Token.Tab,    3 + 0x80, 'T', 'A', 'B',
         Token.Dsp,    3 + 0x80, 'D', 'S', 'P',
         Token.NoDsp,  5 + 0x80, 'N', 'O', 'D', 'S', 'P',
+        Token.Peek,   5, 'P', 'E', 'E', 'K', '(',
+        Token.PinsFn, 5, 'P', 'I', 'N', 'S', '(',
+        Token.Poke,   4 + 0x80, 'P', 'O', 'K', 'E',
+        Token.Call,   4 + 0x80, 'C', 'A', 'L', 'L',
+        Token.Pins,   4 + 0x80, 'P', 'I', 'N', 'S',
+        Token.PinMode, 7 + 0x80, 'P', 'I', 'N', 'M', 'O', 'D', 'E',
+        Token.Auto,   4 + 0x80, 'A', 'U', 'T', 'O',
+        Token.Man,    3 + 0x80, 'M', 'A', 'N',
+        Token.Del,    3 + 0x80, 'D', 'E', 'L',
+        Token.Himem,  6, 'H', 'I', 'M', 'E', 'M', ':',
+        Token.Lomem,  6, 'L', 'O', 'M', 'E', 'M', ':',
+        Token.Sleep,  5 + 0x80, 'S', 'L', 'E', 'E', 'P',
         Token.Len,    4, 'L', 'E', 'N', '(',
         Token.Asc,    4, 'A', 'S', 'C', '(',
         Token.StrEq,  1, '=',

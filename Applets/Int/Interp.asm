@@ -109,6 +109,16 @@ unit Interp
             case (Basic.Token.Tab - 0x40):     { tab(); }
             case (Basic.Token.Dsp - 0x40):     { dsp(); }
             case (Basic.Token.NoDsp - 0x40):   { noDsp(); }
+            case (Basic.Token.Poke - 0x40):    { Board.Poke(); }
+            case (Basic.Token.Call - 0x40):    { Board.Call(); }
+            case (Basic.Token.Pins - 0x40):    { Board.Pins(); }
+            case (Basic.Token.PinMode - 0x40): { Board.PinMode(); }
+            case (Basic.Token.Auto - 0x40):    { Board.Auto(); }
+            case (Basic.Token.Man - 0x40):     { Board.Man(); }
+            case (Basic.Token.Del - 0x40):     { Board.Del(); }
+            case (Basic.Token.Himem - 0x40):   { Board.Himem(); }
+            case (Basic.Token.Lomem - 0x40):   { Board.Lomem(); }
+            case (Basic.Token.Sleep - 0x40):   { Board.Sleep(); }
             default:                           { Console.SyntaxError(); }
         }
     }
