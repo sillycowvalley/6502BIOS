@@ -111,11 +111,11 @@ The last column is asm before pre-built units, with today's cc.
 
 | | Without | With pre-built units | Before |
 |---|---:|---:|---:|
-| `cc hello` (cc, cc2, then asm) | 2,985,736 cycles | 3,110,784 | |
-| asm `hello.asm` | 1,832,473 | 1,902,301 | 1,790,120 |
-| asm `sieve.asm` | 4,961,697 (0.35 s) | 5,064,836 (0.36 s) | 4,920,167 |
-| asm `snake.asm` | 26,271,453 (1.88 s) | 21,691,681 (1.55 s) | 26,243,051 |
-| asm `fmandel.asm` | 24,713,240 (1.77 s) | 18,273,404 (1.31 s) | 24,682,648 |
+| `cc hello` (cc, cc2, then asm) | 2,703,140 cycles | 2,798,202 | |
+| asm `hello.asm` | 1,678,667 | 1,741,045 | 1,667,524 |
+| asm `sieve.asm` | 4,752,187 (0.34 s) | 4,827,162 (0.34 s) | 4,740,515 |
+| asm `snake.asm` | 25,831,634 (1.85 s) | 21,142,915 (1.51 s) | 25,830,926 |
+| asm `fmandel.asm` | 24,034,578 (1.72 s) | 17,405,875 (1.24 s) | 24,029,663 |
 | Free after `hello.asm` | 33,718 bytes | 33,522 | 35,070 |
 | Free after `sieve.asm` | 31,000 | 30,804 | 32,378 |
 | Free after `snake.asm` | 11,534 | 14,167 | 13,000 |
@@ -123,12 +123,13 @@ The last column is asm before pre-built units, with today's cc.
 
 asm's code is 13,051 bytes and ends at 0x3DFA, so its arena starts at 0x3E00 (0x3800 before).
 
-The BIOS reads the card's directory for every lookup, and a lookup that fails reads all of it. Without
-images, the only cost is one lookup that fails, for `/usr/include/images`. With them, asm reads the
-list, looks up each image and its source, and reads the source once for its checksum. The six image
-files and the list also make the card's directory longer for every lookup, cc's and cc2's included.
-For a large unit this cost is repaid many times over: `fmandel` builds 26% faster than before and has
-2.9 KB more free. A small program pays it without gain: `hello` builds 6% slower than before.
+Without images, the only cost is one lookup, for `/usr/include/images`, and the BIOS's directory
+filter ([BIOS.md](BIOS.md)) answers it without reading the card. With images, asm reads the list,
+looks up each image and its source, and reads the source once for its checksum. Every lookup reads
+the card's directory up to the file, so the six image files and the list also make lookups a little
+slower, cc's and cc2's included. A large unit repays that cost many times over: `fmandel` builds 28%
+faster than before and has 2.9 KB more free. A small program pays the cost without gain: `hello`
+builds 4% slower than before.
 
 ## Open issues
 

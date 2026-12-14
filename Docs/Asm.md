@@ -142,16 +142,15 @@ more than 10%.
 
 | Source | Cycles | Time | With pre-built units | Time |
 |---|---:|---:|---:|---:|
-| `sieve.asm` (5.6 KB, from `sieve.c`) | 4,961,697 | 0.35 s | 5,064,836 | 0.36 s |
-| `snake.asm` (34.3 KB, from `snake.c`) | 26,271,453 | 1.88 s | 21,691,681 | 1.55 s |
-| `fmandel.asm` (13.1 KB, from `fmandel.c`) | 24,713,240 | 1.77 s | 18,273,404 | 1.31 s |
+| `sieve.asm` (5.6 KB, from `sieve.c`) | 4,752,187 | 0.34 s | 4,827,162 | 0.34 s |
+| `snake.asm` (34.3 KB, from `snake.c`) | 25,831,634 | 1.85 s | 21,142,915 | 1.51 s |
+| `fmandel.asm` (13.1 KB, from `fmandel.c`) | 24,034,578 | 1.72 s | 17,405,875 | 1.24 s |
 
 Without pre-built units, asm still looks once for `/usr/include/images` at the start of a build
-([AsmUnits.md](AsmUnits.md#figures)). A lookup that fails reads the card's whole directory.
+([AsmUnits.md](AsmUnits.md#figures)).
 
-`Benchmarks/Sieve.asm` (with the System units it uses, beside it) takes 0.86 s. With its units only in
-`/usr/include` (and Long's image), it takes 1.02 s: each `uses` path is first looked for where it
-leads, and that lookup fails.
+`Benchmarks/Sieve.asm` (with the System units it uses) takes 0.86 s, whether its units are beside it
+or only in `/usr/include` (with Long's image).
 
 Where the time goes, for `snake.asm`: reading the files (the BIOS's `FileNextStream`, 256 bytes
 a call) is about 12%, turning lines into tokens about 25%, and sizing and writing the methods
