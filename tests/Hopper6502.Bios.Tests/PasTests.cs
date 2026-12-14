@@ -146,6 +146,30 @@ public class PasTests
             "TRUE 22\n", text);
     }
 
+    /// <summary>
+    /// tests/TestData/Pascal/varcase.pas: var parameters (globals, locals, array elements of
+    /// integers and chars, a var parameter passed on) and case (values, lists, ranges, negative
+    /// labels, chars, a selector worked out, else with two statements).
+    /// </summary>
+    [Fact]
+    public void VarParametersAndCase()
+    {
+        var m = Board(("usr/src/pas/varcase.pas", File.ReadAllText(TestPaths.TestData("Pascal/varcase.pas")).Replace("\r", "")));
+        string built = Compile(m, "varcase");
+        Assert.True(m.Disk.AllFiles().Any(f => f.Path == "/usr/src/pas/varcase"), built);
+        string text = m.Command("varcase", 200_000_000).Replace("\r", "");
+        log.WriteLine(text);
+        Assert.Equal(
+            "4 3\n" +
+            "28\n" +
+            "987\n" +
+            "QZ\n" +
+            "2 1\n" +
+            "40 40 10 20 20 30 30 30 50 50 40 50\n" +
+            "BC\n" +
+            "fifty-six\n", text);
+    }
+
     /// <summary>An error stops the chain: pas says where and what, writes no .asm, and asm does not run.</summary>
     [Fact]
     public void AnErrorStopsTheChain()

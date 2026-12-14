@@ -914,6 +914,9 @@ unit Gen
         LDA 0, X
         CMP #kNext
         if (Z) { LDA tType LoadTop(); LDX fmtX }
+        LDA 0, X
+        CMP #kFrame
+        if (Z) { LDA tType LoadTop(); LDX fmtX }
         LDA tType
         Width();
         STA genWidth
