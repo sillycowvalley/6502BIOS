@@ -178,10 +178,10 @@ public class MainWindowTests
         // Tools -> Install /bin puts every program there again with hex, replacing the copies
         Pump(window, () => window.Console.AtPrompt());
         Assert.True(window.InstallBin());
-        Pump(window, () => window.Messages.Any(m => m.Text.StartsWith("Installed 20 programs in /bin", StringComparison.Ordinal)
+        Pump(window, () => window.Messages.Any(m => m.Text.StartsWith("Installed 21 programs in /bin", StringComparison.Ordinal)
             || m.Level == MessageLevel.Error), 120000);
         Assert.DoesNotContain(window.Messages, m => m.Level == MessageLevel.Error);
-        Assert.Contains("hex /bin/edit", window.Console.ScreenText());
+        Assert.Contains("hex /bin/pas", window.Console.ScreenText());
         Pump(window, () => window.Console.AtPrompt());
         window.Session!.Send("ls /bin\r");
         Pump(window, () => window.Console.ScreenText().Contains("rmdir") && window.Console.AtPrompt());
