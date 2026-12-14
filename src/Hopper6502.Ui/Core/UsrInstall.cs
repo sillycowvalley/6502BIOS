@@ -14,7 +14,8 @@ public sealed record UsrFile(string Path, byte[] Data);
 /// benchmarks (<c>Applets/Int/Samples/*.int</c>) in <c>/usr/src/int</c>, and the units asm's programs use:
 /// <c>Applets/System</c> in <c>/usr/include/system</c>, <c>Interface</c> in
 /// <c>/usr/include/interface</c> (asm looks there for a unit its path does not lead to) and the C
-/// runtime (<c>Applets/C/Runtime</c>, for cca's programs) in <c>/usr/include/c</c>. Names are
+/// runtime (<c>Applets/C/Runtime</c>, for cca's programs) in <c>/usr/include/c</c>, each unit
+/// with its pre-built image (<see cref="UnitImage"/>, Docs/AsmUnits.md) next to it if it can have one. Names are
 /// in lower case and line ends are LF alone; a file over 32767 bytes (the most a BIOS file holds) is left out. Read from the
 /// repository when asked, so new files come along. UI-free.
 /// </summary>
@@ -98,7 +99,7 @@ public static class UsrFiles
                 leftOut?.Add($"{imagePath} ({image.Length:N0} bytes)");
                 continue;
             }
-            files.Add(new UsrFile(imagePath, image));
+            files.Insert(files.IndexOf(unit) + 1, new UsrFile(imagePath, image));   // next to it: found soon after it
         }
         return files;
     }

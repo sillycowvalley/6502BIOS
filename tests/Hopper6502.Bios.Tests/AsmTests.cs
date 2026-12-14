@@ -322,20 +322,24 @@ public class AsmTests
     /// Docs/Asm.md, "Memory", has the figures; it fails if one shrinks by more than 10%.
     /// </summary>
     [Theory]
-    [InlineData("hello.c", 35_326)]
-    [InlineData("sieve.c", 32_634)]
-    [InlineData("snake.c", 13_256)]
-    [InlineData("fmandel.c", 11_648)]
-    public void ArenaLeft(string sample, int recorded)
+    [InlineData("hello.c", false, 33_534)]
+    [InlineData("hello.c", true, 33_577)]
+    [InlineData("sieve.c", false, 30_842)]
+    [InlineData("sieve.c", true, 30_822)]
+    [InlineData("snake.c", false, 11_464)]
+    [InlineData("snake.c", true, 14_481)]
+    [InlineData("fmandel.c", false, 9_856)]
+    [InlineData("fmandel.c", true, 15_380)]
+    public void ArenaLeft(string sample, bool images, int recorded)
     {
         string name = Path.GetFileNameWithoutExtension(sample);
-        var m = CcTests.Card(TestPaths.Repo(Path.Combine("Applets", "C", "Samples", sample)));
+        var m = CcTests.Card(TestPaths.Repo(Path.Combine("Applets", "C", "Samples", sample)), null, images);
         Assert.Contains(name + ": ", CcTests.Compile(m, name));
         int tokW = m.Sbc.PeekRam(0x62) | m.Sbc.PeekRam(0x63) << 8;
         int symTop = m.Sbc.PeekRam(0x64) | m.Sbc.PeekRam(0x65) << 8;
         int code = Builds.Applet("Asm/asm.asm").End;
         int free = symTop - tokW;
-        log.WriteLine($"asm's code ends at 0x{code:X4}; {name}.asm leaves {free:N0} bytes free (recorded {recorded:N0}): " +
+        log.WriteLine($"asm's code ends at 0x{code:X4}; {name}.asm leaves {free:N0} bytes free (recorded {recorded:N0}){(images ? ", pre-built units" : "")}: " +
             $"tokens to 0x{tokW:X4}, names and declarations 0x{symTop:X4}-0xCFFF");
         Assert.True(symTop > tokW && symTop <= 0xD000, $"tokW 0x{tokW:X4}, symTop 0x{symTop:X4}");
         Assert.True(free >= recorded * 9 / 10, $"{free} bytes free, recorded {recorded}");

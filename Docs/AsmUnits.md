@@ -96,15 +96,28 @@ the plain build lays them out. Long branches and jumps are relaxed already.
 
 ## Figures
 
-Without images, asm opens a `.u` for each unit it reads and finds none. With them, it skips the
-tokenising and compiling of the units that it loads.
+At 14 MHz on the v2 board, from `BenchmarkTests` and `AsmTests.ArenaLeft`:
 
-| (cycles at 14 MHz) | Without | With |
+| | Without | With pre-built units |
 |---|---:|---:|
-| `cc hello` | | |
-| asm `sieve.asm` | | |
-| asm `snake.asm` | | |
-| asm `fmandel.asm` | | |
-| free after `sieve.asm` | | |
-| free after `snake.asm` | | |
-| free after `fmandel.asm` | | |
+| `cc hello` (cc, then asm) | 2,833,313 cycles | 3,035,075 cycles |
+| asm `sieve.asm` | 5,219,497 (0.37 s) | 5,194,897 (0.37 s) |
+| asm `snake.asm` | 26,673,587 (1.91 s) | 21,866,044 (1.56 s) |
+| asm `fmandel.asm` | 25,308,901 (1.81 s) | 18,241,531 (1.30 s) |
+| Free after `sieve.asm` | 30,842 bytes | 30,822 |
+| Free after `snake.asm` | 11,464 | 14,481 |
+| Free after `fmandel.asm` | 9,856 | 15,380 |
+
+Loading an image takes three things: a lookup of the `.u`, a lookup of the source, and a read of
+the whole source for its checksum. The tokenising and declarations it saves pay for that on a large
+unit (Float, the OLED unit), but not on the C runtime's small ones. The BIOS reads the card's
+directory on every lookup, and a lookup that fails reads all of it. This is why, even without
+images, every unit costs asm a little more than it did before, and why a card full of images
+makes every lookup somewhat slower. A large program gains (`fmandel`, 28% faster and 5.5 KB more
+free), while `hello` loses (7%).
+
+## Open issues
+
+- The source is read in full for its checksum whenever its image is used.
+- An image is loaded whole, even when only part of the unit is used, so two passes gain nothing
+  over one for a pre-built unit.

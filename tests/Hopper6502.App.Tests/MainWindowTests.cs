@@ -198,7 +198,7 @@ public class MainWindowTests
         Assert.True(window.InstallUsr());
         Assert.DoesNotContain(window.Messages, m => m.Text.StartsWith("Left out of /usr", StringComparison.Ordinal));
         Pump(window, () => window.Messages.Any(m => m.Text.StartsWith("Installed " + samples.Count + " files in /usr", StringComparison.Ordinal)
-            || m.Level == MessageLevel.Error), 120000);
+            || m.Level == MessageLevel.Error), 240000);              // the sources and their pre-built images
         Assert.DoesNotContain(window.Messages, m => m.Level == MessageLevel.Error);
         Pump(window, () => window.Console.AtPrompt());
         window.Session!.Send("cat /usr/src/c/hello.c\r");

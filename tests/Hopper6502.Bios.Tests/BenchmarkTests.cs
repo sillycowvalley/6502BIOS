@@ -76,6 +76,8 @@ public class BenchmarkTests
         // others keep the card they were recorded on (ls and loads walk the whole directory)
         var c = CcTests.Card(TestPaths.Repo(Path.Combine("Applets", "C", "Samples", "hello.c")));
         Report("cc hello (compile hello.c, then asm)", MeasureChained(c, "cc hello"), Recorded.CcHello);
+        var ci = CcTests.Card(TestPaths.Repo(Path.Combine("Applets", "C", "Samples", "hello.c")), null, true);
+        Report("cc hello, pre-built units", MeasureChained(ci, "cc hello"), Recorded.CcHelloImages);
         Report("hello (compiled hello.c)", Measure(c, "hello"), Recorded.RunHello);
         Report("vasm vhello", Measure(m, "vasm vhello"), Recorded.Vasm);
         Report("vasm vsieve (Sieve.vma, 172 lines)", Measure(m, "vasm vsieve"), Recorded.VasmSieve);
@@ -101,18 +103,23 @@ public class BenchmarkTests
 
     /// <summary>
     /// asm (Applets/Asm) on the .asm cc writes for a C sample: cc compiles it (and chains to asm)
-    /// on a card of its own (CcTests.Card), then "asm NAME.asm" alone is timed. Docs/Asm.md has the figures.
+    /// on a card of its own (CcTests.Card, with or without the units' pre-built images), then
+    /// "asm NAME.asm" alone is timed. Docs/Asm.md and Docs/AsmUnits.md have the figures.
     /// </summary>
     [Theory]
-    [InlineData("sieve.c", Recorded.AsmSieveC)]
-    [InlineData("snake.c", Recorded.AsmSnakeC)]
-    public void Asm(string sample, long recorded)
+    [InlineData("sieve.c", false, Recorded.AsmSieveC)]
+    [InlineData("sieve.c", true, Recorded.AsmSieveCImages)]
+    [InlineData("snake.c", false, Recorded.AsmSnakeC)]
+    [InlineData("snake.c", true, Recorded.AsmSnakeCImages)]
+    [InlineData("fmandel.c", false, Recorded.AsmFmandelC)]
+    [InlineData("fmandel.c", true, Recorded.AsmFmandelCImages)]
+    public void Asm(string sample, bool images, long recorded)
     {
         string name = Path.GetFileNameWithoutExtension(sample);
-        var c = CcTests.Card(TestPaths.Repo(Path.Combine("Applets", "C", "Samples", sample)));
+        var c = CcTests.Card(TestPaths.Repo(Path.Combine("Applets", "C", "Samples", sample)), null, images);
         Assert.Contains(name + ": ", CcTests.Compile(c, name));
         int size = c.Disk.Read("c/" + name + ".asm").Length;
-        Report($"asm {name}.asm ({size / 1024.0:F1} KB)", Measure(c, "asm " + name + ".asm"), recorded);
+        Report($"asm {name}.asm ({size / 1024.0:F1} KB){(images ? ", pre-built units" : "")}", Measure(c, "asm " + name + ".asm"), recorded);
     }
 
     [Fact]
@@ -148,7 +155,8 @@ public class BenchmarkTests
         public const long Ls = 209_784;
         public const long LoadCc = 498_598;
         public const long Save32 = 900_914;
-        public const long CcHello = 2_554_474;
+        public const long CcHello = 2_833_313;
+        public const long CcHelloImages = 3_035_075;
         public const long RunHello = 54_409;
         public const long Vasm = 320_615;
         public const long VasmSieve = 1_019_933;
@@ -160,7 +168,11 @@ public class BenchmarkTests
         public const long CFile = 501_872;
         public const long Hex = 19_310_527;
         public const long LoadVasm = 619_703;
-        public const long AsmSieveC = 4_872_627;
-        public const long AsmSnakeC = 26_106_932;
+        public const long AsmSieveC = 5_219_497;
+        public const long AsmSnakeC = 26_673_587;
+        public const long AsmFmandelC = 25_308_901;
+        public const long AsmSieveCImages = 5_194_897;
+        public const long AsmSnakeCImages = 21_866_044;
+        public const long AsmFmandelCImages = 18_241_531;
     }
 }
