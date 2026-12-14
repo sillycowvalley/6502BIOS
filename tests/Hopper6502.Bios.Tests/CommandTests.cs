@@ -294,10 +294,7 @@ public class CommandTests
         Assert.Equal("hello world\n", Run(m, "echo hello   world"));
         Assert.Equal("\n", Run(m, "echo"));
         Assert.Equal("-x a\n", Run(m, "echo -x a"));
-        m.Mark();
-        m.Type("echo -n no.end\r");
-        m.WaitFor("\n");
-        Assert.StartsWith("no.end/ $ ", m.WaitFor("$ "));             // -n: no line end
+        Assert.Equal("-n no.end\n", Run(m, "echo -n no.end"));       // no options, as Ken's
     }
 
     [Fact]
@@ -308,7 +305,7 @@ public class CommandTests
             d.Write("old", Encoding.ASCII.GetBytes("keep"), false);
             d.MakeFolder("d");
         });
-        Assert.Equal("", Run(m, "touch new old d d/inner"));
+        Assert.Equal("d: is a directory\n", Run(m, "touch new old d d/inner"));   // a folder is refused
         Assert.Empty(m.Disk.Read("new"));
         Assert.Empty(m.Disk.Read("d/inner"));
         Assert.Equal("keep", Encoding.ASCII.GetString(m.Disk.Read("old")));   // there already: left as it is
@@ -331,15 +328,16 @@ public class CommandTests
             d.MakeFolder("d/s/t");
             d.Write("d/e", Array.Empty<byte>(), false);    // none
         });
-        Assert.Equal("      0 d/s/t\n    512 d/s\n   2048 d\n", Run(m, "du d"));
-        Assert.Equal("   2048 d\n    512 /d/s\n", Run(m, "du -s d /d/s"));
-        Assert.Equal("   1024 d/a\n", Run(m, "du d/a"));
-        Assert.Equal("nothing: file not found\n   2048 d\n", Run(m, "du -s nothing d"));
+        Assert.Equal("0\td/s/t\n512\td/s\n2048\td\n", Run(m, "du d"));
+        Assert.Equal("2048\td\n512\t/d/s\n", Run(m, "du -s d /d/s"));
+        Assert.Equal("1024\td/a\n", Run(m, "du d/a"));
+        Assert.Equal("1024\td/a\n512\td/b\n512\td/s/c\n0\td/s/t\n512\td/s\n0\td/e\n2048\td\n", Run(m, "du -a d"));
+        Assert.Equal("nothing: file not found\n2048\td\n", Run(m, "du -s nothing d"));
         Run(m, "cd d/s");
-        Assert.Equal("      0 ./t\n    512 .\n", Run(m, "du"));
+        Assert.Equal("0\t./t\n512\t.\n", Run(m, "du"));
         long bin = m.Disk.AllFiles().Where(f => f.Path.StartsWith("/bin/")).Sum(f => (f.Length + 511) / 512 * 512);
-        Assert.Equal($"{bin + 2048,7} /\n", Run(m, "du -s /"));
-        Assert.Equal($"{bin,7} /bin\n      0 /d/s/t\n    512 /d/s\n   2048 /d\n{bin + 2048,7} /\n", string.Concat(Run(m, "du /").Split('\n').Where(l => l.Length > 0).Select(l => l + "\n")));
+        Assert.Equal($"{bin + 2048}\t/\n", Run(m, "du -s /"));
+        Assert.Equal($"{bin}\t/bin\n0\t/d/s/t\n512\t/d/s\n2048\t/d\n{bin + 2048}\t/\n", Run(m, "du /"));
     }
 
     [Fact]

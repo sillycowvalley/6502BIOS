@@ -1,0 +1,155 @@
+# pas: Pascal on the board
+
+`pas` (in `/bin`, source `Applets/Pascal/pas.asm`) compiles a Pascal program to Hopper Assembly
+in one pass, and `asm` ([Asm.md](../../../Docs/Asm.md)) makes the program:
+
+```
+/usr/src/pas $ pas sieve
+Compiling sieve.pas
+Wrote sieve.asm
+/usr/src/pas $ asm sieve.asm
+sieve: 428 bytes
+/usr/src/pas $ sieve
+10 iterations
+1899 primes
+```
+
+`pas sieve` reads `sieve.pas` (`.pas` is added to a name without an extension), writes
+`sieve.asm` beside it and asks the BIOS to run `asm sieve.asm` when it is done (the `Chain` call,
+[Shell.md](../../../Docs/Shell.md#chained-commands)), so one command makes the program.
+`pas -r sieve` chains `asm -r sieve.asm`, which also runs it. An error stops the chain: pas says
+where and what (`line 4: unknown name: FOO`), deletes the `.asm` and runs nothing.
+
+| Needs | Where it comes from |
+|---|---|
+| `pas` and `asm` in `/bin` | Install /bin ([IDE.md](../../../Docs/IDE.md#bin)) |
+| The C runtime in `/usr/include/c` and the Pascal runtime in `/usr/include/pas` (below) | Install /usr ([IDE.md](../../../Docs/IDE.md#usr)) |
+| The benchmarks in `/usr/src/pas` | Install /usr |
+
+The language is Ken's Bucky Pascal (TTLSim's `Ida/Documentation/Ken_Pascal_Project.md`), which is
+Turbo Pascal 3.0's: pas takes the part of it below, and the benchmarks' listings compile unchanged.
+
+## The language it takes
+
+- `program name;` (a `(input, output)` list is read and not used), then `const`, `var`,
+  `procedure` and `function` sections in any order, then `begin ... end.`
+- Types: `integer` (16 bits, signed), `longint` (32 bits), `real` (IEEE single precision, about
+  7 digits: `System/Float.asm`), `boolean`, `char`, and `array [lo..hi] of` one of them (one
+  dimension, constant bounds, a negative low bound allowed) for the program's own variables.
+- Constants: numbers (decimal, `$1F` hexadecimal; past 32767 a longint), strings and characters
+  (`'it''s'`, `#13`, `'a'#10'b'`), `TRUE`, `FALSE`, `MAXINT`, and expressions of them, worked out
+  when compiling (`SIZE + 1`). A typed constant `name : string[n] = 'text';` is a string in the
+  program, indexed as `name[i]` (a char).
+- Procedures and functions with value parameters, nested in the program, recursive; a function's
+  result is set by assigning to its name.
+- Statements: `:=`, calls, `begin ... end`, `if ... then ... else`, `while ... do`,
+  `repeat ... until`, `for ... := ... to | downto ... do`.
+- Expressions: `+ - * / div mod`, `and or xor not` (on booleans as conditions, on integers bit by
+  bit), `= <> < <= > >=`, brackets. An integer becomes a longint or a real where one is wanted.
+- Builtins: `Write`, `WriteLn` (strings, chars, integers, longints, booleans as `TRUE`/`FALSE`,
+  reals; a field width `x:w`, and decimals `r:w:d`), `Chr`, `Ord`, `Odd`, `Abs`, `Sqr`, `Succ`,
+  `Pred`.
+- Comments are `{ }` and `(* *)`; a directive (`{$A-}`) is read as a comment. Case does not
+  matter in a name; the first 15 letters count. A ^Z ends the source, and CR LF line ends are taken.
+
+Not taken yet (pas says `not taken yet` or `syntax error`): `type`, `record`, sets, pointers,
+`string` variables, files and `Read`, `var` parameters, `case`, `goto` and labels, `with`,
+`forward`, overlays, real literals (`1.5`; an integer becomes a real), arrays in routines and of
+more than one dimension, a routine's use of an outer routine's variables, `shl` and `shr`.
+
+## What it writes
+
+A program, `program PasProgram`, that `uses` only the runtime units it calls (their `uses` lines
+come last, when pas knows them). Each routine `f` is a method `pF()` (the name in upper case),
+written when its body is read; the program's statements are `Hopper()`. Its strings follow the
+method that uses them as `const string sNNNN`, and a typed constant is a `const byte[] gNAME`
+(its length, then its characters).
+
+- **Globals in zero page**, from `0x70` to `0xDE`, as wide as their type. An array is a pointer
+  there: `Hopper()` first takes its memory from the heap (`PRuntime.Alloc`, cleared) and keeps its
+  address less its low bound's offset, so `a[i]` is that pointer plus `i` (times the element's
+  width) in `ZP.IDY`: `[ZP.IDYL]` for a byte, `[ZP.IDYL], Y` for a wider element.
+- **Frames for routines** (`CRuntime`'s: a 1 KB block of the heap, growing down): a function's
+  result first, then the locals, then the parameters, at `[CRuntime.FP], Y`. A call moves `FP`
+  down by the arguments' size (`CRuntime.Enter`), stores each argument there, and calls; the
+  routine moves it down by its locals and back up by both (`CRuntime.Leave`). Recursion is not
+  limited by the 6502 stack.
+- **Operands where they are.** A constant, a global and a frame variable are not loaded until an
+  operation needs them: `k + prime` is `LDA k, ADC prime` straight from zero page. A value is
+  worked on in `ZP.TOP`; an operation the runtime does (`* div mod` on integers and longints,
+  every real operation) has its left side in `ZP.NEXT`. A left side already in a register goes on
+  the 6502 stack only when the right side's code would change that register.
+- **The last operation of an assignment** to a zero page variable of its type stores straight
+  into it (`k := k + prime` is `CLC`, `LDA k`, `ADC prime`, `STA k` ...), and `x := x + 1` or
+  `x - 1` on an integer is `INC` (`DEC`).
+- **Conditions are branches.** A relation sets the flags and one branch goes on them (signed
+  integers use `SBC` and the overflow flag; chars and booleans compare unsigned). `and`, `or` and
+  `not` in a condition branch on each side in turn, left to right (short-circuit, as Turbo Pascal 4's
+  default); as a value a condition is 1 or 0 in `ZP.TOP0`.
+- **`for`** works its limit out once (a constant stays one); the variable is compared with the
+  limit before it steps, so it never steps past it (a loop to `MAXINT` ends). The first test is
+  left out when the start and the limit are constants that meet it. The variable must be a global
+  integer, char or boolean.
+- A multiply by a power of two is shifts; constants are worked out when compiling.
+
+## The runtime
+
+pas's programs use the C runtime's units (`/usr/include/c`, [CC.md](../../C/Docs/CC.md#the-runtime)):
+`CZP` always, and `CRuntime` (frames), `CMath` (`* div mod`), `CPrint` (writing) and `CFloat`
+(reals, with `System/Float.asm`) when they need them. The Pascal runtime (`Applets/Pascal/Runtime`,
+`/usr/include/pas` on the board) adds:
+
+| Unit | Has | A program uses it if |
+|---|---|---|
+| `PRuntime` | Widening an integer to a longint, writing in a field (`WriteInt`, `WriteLong`, `WriteBool`, `Spaces`), `AbsInt`, `AbsLong`, an array's memory (`Alloc`) | It has an array, a field width, a boolean written, `Abs`, or an integer that becomes a longint |
+| `PReal` | A longint in `TOP` to a real (keeping `NEXT`), `Write(r:w:d)` (`Float.Print` with the field's spaces first) | It has a real |
+
+`PRuntime` uses no unit (its `ZP` names are `CZP`'s) and zero page `0x66`-`0x6B`; `PReal` uses
+`PRuntime`, `System/Float` and `0x6D`.
+
+## How it works
+
+The BIOS has one file open at a time, so pas loads the whole source into the heap first (with a 0
+after it), then opens the `.asm` and writes it as it compiles, through cc's `AsmOut`
+(`Applets/C/AsmOut.asm`: a 256-byte buffer and its peephole window). The units:
+
+| Unit | Does |
+|---|---|
+| `Scanner` | The tokens. `Mark` and `Back` look ahead and come back, which the parser uses to see whether an operand is simple, whether an `or` comes in a condition, and whether a bracket holds a condition or a value |
+| `Symbols` | The names: 160 entries of 32 bytes in the heap, searched newest first; the standard names are the first entries |
+| `Gen` | The operands (a descriptor of 6 bytes: kind, type, value) and `Fmt`, which writes a template (`"LDA %a|ADC %b|STA ZP.TOP%k|"`) for each byte of them; the strings' pool |
+| `Expr` | Expressions, calls, builtins, comparisons and conditions |
+| `Parse` | The program, declarations, routines and statements, `Write` and `WriteLn` |
+
+pas is 17.0 KB (16,991 bytes, 0x0B00-0x4D5E); its tables (5 KB of names, a 2 KB string pool, AsmOut's buffers)
+and the source are in the heap. Its zero page: `0x59`-`0x5E`, `0x62`-`0x85` (AsmOut `0x60`-`0x61`,
+`0x86`-`0x8E`), `0x90`-`0xAB`, `0xB0`-`0xD9`.
+
+## Speed
+
+The benchmarks, Ken's listings unchanged, against assembly and C
+([Benchmarks/README.md](../../../Benchmarks/README.md#pascal)):
+
+| Benchmark | Pascal | Assembly | C |
+|---|---:|---:|---:|
+| BYTE sieve | 1.37 s | 0.76 s | 0.89 s |
+| Fibo | 0.07 s | 0.01 s | |
+| Mandelbrot | 4.68 s | 4.17 s | 4.55 s |
+| NRL (longint) | 0.09 s | 0.10 s | |
+| Interface Age | 4.10 s | 3.96 s | 4.0 s |
+
+## Open issues
+
+- The sieve's arrays: each `a[i]` adds `i` to the array's address (cc keeps a pointer in such
+  loops, [CC.md](../../C/Docs/CC.md#pointer-loops)).
+- A call costs `CRuntime.Enter` and `Leave` and loads its parameters through `[FP], Y`: Fibo is
+  7.6 times assembly.
+- A `for` variable must be a global; routines' arrays are not taken.
+- Real literals are not taken, and `Write(r)` without `:w:d` writes 6 decimals rather than Turbo
+  Pascal's E notation.
+- Labels are numbered across the program in 2 bytes; asm takes at most 255 labels and 255
+  branches in a method, so a very long main program can be too much for asm.
+- There is no range checking (`{$R+}`) and no check of a division by zero.
+
+Tests: `tests/Hopper6502.Bios.Tests/PasTests.cs` (the benchmarks, `tests/TestData/Pascal/features.pas`,
+errors, `pas -r`).

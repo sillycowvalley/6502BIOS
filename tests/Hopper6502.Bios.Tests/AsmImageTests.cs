@@ -29,6 +29,8 @@ public class AsmImageTests
             string? found = files.GetValueOrDefault(key)
                 ?? files.Where(f => f.Key.StartsWith("/usr/include/", StringComparison.Ordinal) && f.Key.EndsWith("/" + leaf, StringComparison.Ordinal))
                     .Select(f => f.Value).FirstOrDefault();
+            // (a name over 15 characters is on the card without its .asm: biosinterface)
+            if (found == null && leaf.EndsWith(".asm", StringComparison.Ordinal) && leaf.Length > 15) return Read(key[..^4]);
             return found == null ? null : Encoding.ASCII.GetString(m.Disk.Read(found[1..]));
         }
         var result = Assembler.Assemble(path, new AssemblerOptions { ReadFile = Read, Optimise = false });

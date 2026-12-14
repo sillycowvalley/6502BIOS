@@ -13,8 +13,11 @@ file's name:
       3       9      45 notes
 .fi
 .PP
-A line is counted at each line end; a word is a run of characters between spaces, tabs and
-line ends. With several files a last line gives the totals, named
+A line is counted at each line end; a word is a run of printing characters ended by a space,
+tab or line end, and other control characters neither start nor end one.
+Ken's
+.B wc
+counts lines and words; the bytes are this board's. With several files a last line gives the totals, named
 .BR total .
 There is no standard input: a file must be named.
 .SH "SEE ALSO"

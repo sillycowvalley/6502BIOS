@@ -204,6 +204,7 @@ internal sealed class MethodCompiler
         {
             if (context.InlineStack.Contains(target)) throw new AsmException(name, $"inline method '{target.FullName}' calls itself");
             context.InlineStack.Add(target);
+            context.Inlined?.Invoke(target);
             int first = nodes.Count;
             var callMarker = new LabelNode { Source = name, Unit = method.Unit, Id = -1 };
             try
@@ -673,8 +674,15 @@ internal sealed class CompileContext
         if (dataSet.Add(c)) DataUsedList.Add(c);
     }
 
+    /// <summary>UnitImage: called with each constant or enum member whose value is taken (<see cref="NameResolver.ValueFrom"/>).</summary>
+    public Action<object>? ValueFrom { get; set; }
+
+    /// <summary>UnitImage: called with each inline method whose code is copied in.</summary>
+    public Action<MethodInfo>? Inlined { get; set; }
+
     public NameResolver ResolverFor(UnitInfo unit) => new(Model, unit)
     {
+        ValueFrom = ValueFrom,
         MethodUsed = m => { if (!m.IsInline) AddressTaken.Add(m); MethodUsed(m); },
         DataUsed = DataUsed,
         DataAddress = c => DataAddresses.TryGetValue(c, out int a) ? a : null,

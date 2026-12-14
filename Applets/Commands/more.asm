@@ -1,10 +1,11 @@
 program More
 {
     // more path...: prints each file a screen at a time, as Ken's more. After 23 lines (a line
-    // longer than 80 characters counts as more than one) it shows "--More--" on the 24th and
-    // waits: space for the next screen, Enter for one more line, q (or Ctrl-C) to stop.
-    // With several files each starts with "==> path <==". There is no standard input: a file
-    // must be named.
+    // longer than 80 characters counts as more than one), when there is more to show, it shows
+    // "--More--" on the 24th and waits: Enter for one more line, q (or Q, Ctrl-C, Ctrl-D) to
+    // stop, space or any other key for the next screen. The prompt is erased before what
+    // follows. With several files each starts with its name between two lines of colons.
+    // There is no standard input: a file must be named.
 
     #define CPU_65C02
 
@@ -22,13 +23,15 @@ program More
     const byte argH  = 0x63;
     const byte lines = 0x64;            // lines on the screen since the last wait
     const byte col   = 0x65;
+    const byte textL = 0x66;            // putText
+    const byte textH = 0x67;
 
     const string prompt = "--More--";
     const string erase  = "\r        \r";
+    const string colons = "::::::::::::::\n";
 
     Hopper()
     {
-        STZ Stream.Shown
         STZ lines
         STZ col
         Args.Count();
@@ -52,7 +55,7 @@ program More
             LDA ZP.STRH
             STA argH
             moreOne();
-            if (NC) { return; }         // q
+            if (NC) { return; }         // the reader quit
             INC index
         }
     }
@@ -65,86 +68,123 @@ program More
         if (NC) { report(); SEC return; }
         LDA files
         CMP #2
-        if (C)                          // several: "==> path <=="
+        if (C)                          // several: the name between colons
         {
-            LDA Stream.Shown
-            if (NZ)
-            {
-                newLine();              // the empty line before it
-                if (NC) { return; }
-            }
-            setArg();
-            Stream.Header();
-            newLine();
+            putColons();
+            if (NC) { return; }
+            LDA argL
+            STA textL
+            LDA argH
+            STA textH
+            putText();
+            if (NC) { return; }
+            LDA #0x0A
+            put();
+            if (NC) { return; }
+            putColons();
             if (NC) { return; }
         }
         loop
         {
             Stream.Next();
             if (NC) { break; }
-            PHA
-            Print.Char();
-            PLA
-            CMP #0x0A
-            if (Z)
-            {
-                STZ col
-                newLine();
-                if (NC) { return; }
-                continue;
-            }
-            CMP #' '
-            if (C)
-            {
-                INC col
-                LDA col
-                CMP #80
-                if (Z)                  // the terminal wraps
-                {
-                    STZ col
-                    newLine();
-                    if (NC) { return; }
-                }
-            }
+            put();
+            if (NC) { return; }
         }
         LDA ZP.LastError
         if (NZ) { report(); }
         SEC
     }
 
-    // A line is done: after 23, wait. C clear if the reader quit.
-    newLine()
+    putColons()
     {
-        INC lines
+        LDA #(colons % 256)
+        STA textL
+        LDA #(colons / 256)
+        STA textH
+        putText();
+    }
+
+    // put()s the characters at text. C clear if the reader quit.
+    putText()
+    {
+        loop
+        {
+            LDA [textL]
+            if (Z) { SEC return; }
+            put();
+            if (NC) { return; }
+            INC textL
+            if (Z) { INC textH }
+        }
+    }
+
+    // Prints A, after waiting if the screen is full. C clear if the reader quit.
+    put()
+    {
+        PHA
         LDA lines
         CMP #23
-        if (NC) { SEC return; }
+        if (C)
+        {
+            wait();
+            if (NC) { PLA CLC return; }
+        }
+        PLA
+        PHA
+        Print.Char();
+        PLA
+        CMP #0x0A
+        if (Z)
+        {
+            STZ col
+            INC lines
+            SEC
+            return;
+        }
+        CMP #' '
+        if (C)
+        {
+            INC col
+            LDA col
+            CMP #80
+            if (Z)                      // the terminal wraps
+            {
+                STZ col
+                INC lines
+            }
+        }
+        SEC
+    }
+
+    // "--More--" and a key. C clear if the reader quit.
+    wait()
+    {
         LDA #(prompt % 256)
         STA ZP.STRL
         LDA #(prompt / 256)
         STA ZP.STRH
         Print.String();
-        loop
-        {
-            Serial.WaitForChar();
-            CMP #' '
-            if (Z) { STZ lines break; }
-            CMP #0x0D
-            if (Z) { LDA #22 STA lines break; }
-            CMP #0x0A
-            if (Z) { LDA #22 STA lines break; }
-            CMP #'q'
-            if (Z) { break; }
-            CMP #0x03                   // Ctrl-C
-            if (Z) { break; }
-        }
+        STZ lines                       // the next screen
+        Serial.WaitForChar();
+        CMP #0x0D
+        if (Z) { LDX #22 STX lines }    // one more line
+        CMP #0x0A
+        if (Z) { LDX #22 STX lines }
+        PHA
         LDA #(erase % 256)
         STA ZP.STRL
         LDA #(erase / 256)
         STA ZP.STRH
         Print.String();
-        LDA lines
-        CMP #23                         // still 23: the reader quit
+        PLA
+        CMP #'q'
+        if (Z) { CLC return; }
+        CMP #'Q'
+        if (Z) { CLC return; }
+        CMP #0x03                       // Ctrl-C
+        if (Z) { CLC return; }
+        CMP #0x04                       // Ctrl-D
         if (Z) { CLC return; }
         SEC
     }

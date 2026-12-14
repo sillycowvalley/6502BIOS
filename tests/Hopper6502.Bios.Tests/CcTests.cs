@@ -56,7 +56,13 @@ public class CcTests
     /// LF line ends, and with <paramref name="images"/> each pre-built image Install /usr makes (a unit
     /// of at least UnitImage.MinSource bytes) next to its unit, and their list (UnitImage.IndexPath).
     /// </summary>
-    internal static void UsrInclude(CfDisk disk, bool images, params string[] moreFolders)
+    internal static void UsrInclude(CfDisk disk, bool images, params string[] moreFolders) => UsrInclude(disk, images, null, moreFolders);
+
+    /// <summary>
+    /// As <see cref="UsrInclude(CfDisk, bool, string[])"/>, with each source changed by <paramref name="edit"/>
+    /// (its board path, its bytes) after its image was built: as if it was edited on the card.
+    /// </summary>
+    internal static void UsrInclude(CfDisk disk, bool images, Func<string, byte[], byte[]>? edit, params string[] moreFolders)
     {
         foreach (string folder in new[] { "usr", "usr/include", "usr/include/system", "usr/include/interface", "usr/include/c" }.Concat(moreFolders))
             disk.MakeFolder(folder);
@@ -76,6 +82,7 @@ public class CcTests
                     later.Add((diskFolder + "/" + UnitImage.FileName(name), image));
                     listed.Add("/" + diskFolder + "/" + UnitImage.FileName(name));
                 }
+                if (edit != null) later[later.FindIndex(x => x.Item1 == diskFolder + "/" + name)] = (diskFolder + "/" + name, edit("/" + diskFolder + "/" + name, source));
             }
         }
         Lower("Applets/System", "usr/include/system");

@@ -1,0 +1,243 @@
+unit PRuntime
+{
+    // The Pascal runtime's own part (Applets/Pascal/Docs/Pas.md), beside the C runtime's units
+    // that pas's programs also use (CZP, CRuntime's frames, CMath, CPrint, CFloat). Like those, it
+    // makes its BIOS calls by number and uses no other unit: its ZP names are CZP's, which every
+    // pas program uses. On the board it is /usr/include/pas/pruntime.asm.
+
+    const byte sysMemAllocate = 0x00;
+    const byte sysPrintString = 0x22;
+    const byte sysPrintChar   = 0x24;
+    const byte sysLongPrint   = 0x3E;
+
+    const byte prSlots  = 0x66;
+    const byte prWidth  = prSlots+0;      // a field's width
+    const byte prMag    = prSlots+1;      // a value's magnitude (4 bytes)
+    const byte prMag0   = prSlots+1;
+    const byte prMag1   = prSlots+2;
+    const byte prMag2   = prSlots+3;
+    const byte prMag3   = prSlots+4;
+    const byte prLength = prSlots+5;      // the characters it takes
+
+    const string sTrue      = "TRUE";
+    const string sFalse     = "FALSE";
+    const string noMemory   = "out of memory\n";
+
+    // TOP2-3 = TOP1's sign: an integer becomes a longint
+    WidenTop()
+    {
+        LDA ZP.TOP1
+        ASL A
+        LDA #0
+        if (C) { LDA #0xFF }
+        STA ZP.TOP2
+        STA ZP.TOP3
+    }
+
+    // NEXT2-3 = NEXT1's sign
+    WidenNext()
+    {
+        LDA ZP.NEXT1
+        ASL A
+        LDA #0
+        if (C) { LDA #0xFF }
+        STA ZP.NEXT2
+        STA ZP.NEXT3
+    }
+
+    // A spaces
+    Spaces()
+    {
+        loop
+        {
+            CMP #0
+            if (Z) { break; }
+            PHA
+            LDA #' '
+            LDX #sysPrintChar
+            bios();
+            PLA
+            DEC A
+        }
+    }
+
+    // Write(i:A): the integer in TOP0-1, right-aligned in A characters
+    WriteInt()
+    {
+        PHA
+        WidenTop();
+        PLA
+        WriteLong();
+    }
+
+    // Write(l:A): the longint in TOP, right-aligned in A characters
+    WriteLong()
+    {
+        STA prWidth
+        LDX #3
+        loop
+        {
+            LDA ZP.TOP0, X
+            STA prMag0, X
+            DEX
+            if (MI) { break; }
+        }
+        STZ prLength
+        LDA ZP.TOP3
+        if (MI)
+        {
+            INC prLength                    // its '-'
+            negateMag();
+        }
+        Digits();
+        CLC
+        ADC prLength
+        PadTo();
+        LDX #sysLongPrint
+        bios();
+    }
+
+    // prMag = -prMag
+    negateMag()
+    {
+        SEC
+        LDX #0
+        loop
+        {
+            LDA #0
+            SBC prMag0, X
+            STA prMag0, X
+            INX
+            CPX #4
+            if (Z) { break; }
+        }
+    }
+
+    // the powers of ten from 10 to 10^9, each 4 bytes (LSB first)
+    const byte[] tens = { 0x0A, 0x00, 0x00, 0x00,  0x64, 0x00, 0x00, 0x00,  0xE8, 0x03, 0x00, 0x00,
+                          0x10, 0x27, 0x00, 0x00,  0xA0, 0x86, 0x01, 0x00,  0x40, 0x42, 0x0F, 0x00,
+                          0x80, 0x96, 0x98, 0x00,  0x00, 0xE1, 0xF5, 0x05,  0x00, 0xCA, 0x9A, 0x3B };
+
+    // A = the decimal digits of prMag (unsigned, 1 to 10)
+    Digits()
+    {
+        LDY #1                              // digits so far
+        LDX #0                              // tens' place
+        loop
+        {
+            // prMag >= the next power of ten?
+            LDA prMag0
+            CMP tens, X
+            LDA prMag1
+            SBC tens+1, X
+            LDA prMag2
+            SBC tens+2, X
+            LDA prMag3
+            SBC tens+3, X
+            if (NC) { break; }
+            INY
+            INX
+            INX
+            INX
+            INX
+            CPX #36
+            if (Z) { break; }
+        }
+        TYA
+    }
+
+    // spaces for a field prWidth wide that A characters fill
+    PadTo()
+    {
+        STA prLength
+        LDA prWidth
+        SEC
+        SBC prLength
+        if (NC) { return; }
+        Spaces();
+    }
+
+    // Write(b:A): TRUE or FALSE (TOP0), right-aligned in A characters
+    WriteBool()
+    {
+        STA prWidth
+        LDA ZP.TOP0
+        if (Z)
+        {
+            LDA #5
+            PadTo();
+            LDA #(sFalse % 256)
+            STA ZP.STRL
+            LDA #(sFalse / 256)
+            STA ZP.STRH
+        }
+        else
+        {
+            LDA #4
+            PadTo();
+            LDA #(sTrue % 256)
+            STA ZP.STRL
+            LDA #(sTrue / 256)
+            STA ZP.STRH
+        }
+        LDX #sysPrintString
+        bios();
+    }
+
+    // TOP0-1 = |TOP0-1|
+    AbsInt()
+    {
+        LDA ZP.TOP1
+        if (MI)
+        {
+            SEC
+            LDA #0
+            SBC ZP.TOP0
+            STA ZP.TOP0
+            LDA #0
+            SBC ZP.TOP1
+            STA ZP.TOP1
+        }
+    }
+
+    // TOP = |TOP|
+    AbsLong()
+    {
+        LDA ZP.TOP3
+        if (MI)
+        {
+            SEC
+            LDX #0
+            loop
+            {
+                LDA #0
+                SBC ZP.TOP0, X
+                STA ZP.TOP0, X
+                INX
+                CPX #4
+                if (Z) { break; }
+            }
+        }
+    }
+
+    // An array's memory: ACC bytes, cleared. Out: C set and IDX = it, or C clear (said so)
+    Alloc()
+    {
+        LDX #sysMemAllocate
+        bios();
+        if (C) { return; }
+        LDA #(noMemory % 256)
+        STA ZP.STRL
+        LDA #(noMemory / 256)
+        STA ZP.STRH
+        LDX #sysPrintString
+        bios();
+        CLC
+    }
+
+    // the BIOS call X
+    bios()
+    {
+        JMP [ZP.BIOSDISPATCH]
+    }
+}

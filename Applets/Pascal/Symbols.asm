@@ -1,0 +1,276 @@
+unit Symbols
+{
+    // pas's names (Applets/Pascal/Docs/Pas.md): a table of 32-byte entries in the heap, searched
+    // from the newest, so an inner name hides an outer one. A routine's parameters follow it in
+    // the table; when the routine ends its locals go and its parameters stay, hidden (bit 7 of
+    // their length), for its calls. The standard names (INTEGER, TRUE, WRITELN ...) are the first
+    // entries, so a program may declare its own.
+
+    friend Expr, Parse, Gen, Pas;
+
+    const byte symSlots   = 0xA0;
+    const byte SymBase    = symSlots+0;   // the table
+    const byte SymBaseL   = symSlots+0;
+    const byte SymBaseH   = symSlots+1;
+    const byte SymCount   = symSlots+2;   // entries in it
+    const byte SymPtr     = symSlots+3;   // the entry found or added
+    const byte SymPtrL    = symSlots+3;
+    const byte SymPtrH    = symSlots+4;
+    const byte ScopeStart = symSlots+5;   // the current routine's first entry (its parameters)
+    const byte SymIndex   = symSlots+6;   // SymPtr's entry number
+    const byte symLen     = symSlots+7;
+
+    const byte maxSyms    = 160;
+    const byte maxLen     = 15;           // the letters of a name that count
+
+    // an entry
+    const byte eLen       = 0;            // the name's length (bit 7: hidden), then its letters
+    const byte eKind      = 16;
+    const byte eType      = 17;           // the type (a function's result's)
+    const byte eStore     = 18;           // a variable's place: stZp, stFrame, stArray, stImage
+    const byte eAddr      = 19;           // its address or frame offset; a constant's value (4 bytes to 22);
+                                          // a builtin's id
+    const byte eLo        = 23;           // an array's low bound (2 bytes)
+    const byte eElem      = 25;           // an array's element type
+    const byte eCount     = 26;           // an array's or string's elements (2 bytes)
+    const byte eParams    = 28;           // a routine's parameters
+    const byte eArgs      = 29;           // the bytes they take
+    const byte eLocals    = 30;           // the bytes its locals take (with a function's result first)
+    const byte eLevel     = 31;           // the routine's depth (1 for one in the program)
+
+    // kinds
+    const byte sConst     = 1;
+    const byte sVar       = 2;
+    const byte sType      = 3;
+    const byte sFunc      = 4;
+    const byte sProc      = 5;
+    const byte sBuiltin   = 6;
+
+    // a variable's place
+    const byte stZp       = 0;            // a global in zero page at eAddr
+    const byte stFrame    = 1;            // a routine's: [FP] + eAddr
+    const byte stArray    = 2;            // an array in the heap: its address (less its low bound's offset) in zero page at eAddr
+    const byte stImage    = 3;            // a typed constant in the program: gNAME
+
+    // the builtins' ids
+    const byte bWrite     = 1;
+    const byte bWriteln   = 2;
+    const byte bChr       = 3;
+    const byte bOrd       = 4;
+    const byte bAbs       = 5;
+    const byte bSqr       = 6;
+    const byte bOdd       = 7;
+    const byte bSucc      = 8;
+    const byte bPred      = 9;
+
+    // the standard names: name, 0, kind, type, value (2 bytes); a 0 after the last
+    const byte[] standard = {
+        "INTEGER", 0, sType, Gen.tInt, 0, 0,
+        "BOOLEAN", 0, sType, Gen.tBool, 0, 0,
+        "CHAR", 0, sType, Gen.tChar, 0, 0,
+        "LONGINT", 0, sType, Gen.tLong, 0, 0,
+        "REAL", 0, sType, Gen.tReal, 0, 0,
+        "TRUE", 0, sConst, Gen.tBool, 1, 0,
+        "FALSE", 0, sConst, Gen.tBool, 0, 0,
+        "MAXINT", 0, sConst, Gen.tInt, 0xFF, 0x7F,
+        "WRITE", 0, sBuiltin, 0, bWrite, 0,
+        "WRITELN", 0, sBuiltin, 0, bWriteln, 0,
+        "CHR", 0, sBuiltin, 0, bChr, 0,
+        "ORD", 0, sBuiltin, 0, bOrd, 0,
+        "ABS", 0, sBuiltin, 0, bAbs, 0,
+        "SQR", 0, sBuiltin, 0, bSqr, 0,
+        "ODD", 0, sBuiltin, 0, bOdd, 0,
+        "SUCC", 0, sBuiltin, 0, bSucc, 0,
+        "PRED", 0, sBuiltin, 0, bPred, 0,
+        0 };
+
+    // The table, with the standard names. Out: C set if there was room for it.
+    Init()
+    {
+        LDA #((maxSyms * 32) % 256)
+        STA ZP.ACCL
+        LDA #((maxSyms * 32) / 256)
+        STA ZP.ACCH
+        Memory.AllocateRaw();
+        if (NC) { return; }
+        LDA ZP.IDXL
+        STA SymBaseL
+        LDA ZP.IDXH
+        STA SymBaseH
+        STZ SymCount
+        STZ ScopeStart
+        LDX #0
+        loop
+        {
+            LDA standard, X
+            if (Z) { break; }
+            LDY #0
+            loop
+            {
+                LDA standard, X
+                STA Pas.IdBuf, Y
+                INX
+                CMP #0
+                if (Z) { break; }
+                INY
+            }
+            STY Scanner.IdLen
+            PHX
+            Add();
+            PLX
+            LDA standard, X
+            LDY #eKind
+            STA [SymPtr], Y
+            INX
+            LDA standard, X
+            LDY #eType
+            STA [SymPtr], Y
+            INX
+            LDA standard, X
+            LDY #eAddr
+            STA [SymPtr], Y
+            INX
+            LDA standard, X
+            INY
+            STA [SymPtr], Y
+            INX
+        }
+        SEC
+    }
+
+    // SymPtr = entry A (SymIndex = A). Munts: A
+    At()
+    {
+        STA SymIndex
+        STZ SymPtrH
+        ASL A
+        ROL SymPtrH
+        ASL A
+        ROL SymPtrH
+        ASL A
+        ROL SymPtrH
+        ASL A
+        ROL SymPtrH
+        ASL A
+        ROL SymPtrH
+        CLC
+        ADC SymBaseL
+        STA SymPtrL
+        LDA SymPtrH
+        ADC SymBaseH
+        STA SymPtrH
+    }
+
+    // symLen = the length of the name in IdBuf that counts
+    nameLen()
+    {
+        LDA Scanner.IdLen
+        CMP #(maxLen + 1)
+        if (C) { LDA #maxLen }
+        STA symLen
+    }
+
+    // Z set if entry SymPtr is the name in IdBuf (symLen)
+    same()
+    {
+        LDY #eLen
+        LDA [SymPtr], Y
+        CMP symLen
+        if (NZ) { return; }
+        TAY
+        loop
+        {
+            CPY #0
+            if (Z) { return; }
+            LDA [SymPtr], Y
+            CMP Pas.IdBuf - 1, Y
+            if (NZ) { return; }
+            DEY
+        }
+    }
+
+    // Looks the name in IdBuf up, newest first. Out: C set if found: SymPtr, SymIndex, A = its kind
+    Find()
+    {
+        nameLen();
+        LDX SymCount
+        loop
+        {
+            CPX #0
+            if (Z) { CLC return; }
+            DEX
+            TXA
+            At();
+            same();
+            if (Z) { break; }
+        }
+        LDY #eKind
+        LDA [SymPtr], Y
+        SEC
+    }
+
+    // Adds the name in IdBuf (a name already in the current routine is an error).
+    // Out: SymPtr, SymIndex: the new entry, cleared but for its name
+    Add()
+    {
+        nameLen();
+        LDX SymCount
+        loop
+        {
+            CPX ScopeStart
+            if (Z) { break; }
+            DEX
+            TXA
+            At();
+            same();
+            if (Z) { Pas.ErrorDuplicate(); }
+        }
+        LDA SymCount
+        CMP #maxSyms
+        if (C) { Pas.ErrorTooMany(); }
+        At();
+        INC SymCount
+        LDY #31
+        LDA #0
+        loop
+        {
+            STA [SymPtr], Y
+            DEY
+            if (MI) { break; }
+        }
+        LDY symLen
+        TYA
+        STA [SymPtr]
+        loop
+        {
+            CPY #0
+            if (Z) { break; }
+            LDA Pas.IdBuf - 1, Y
+            STA [SymPtr], Y
+            DEY
+        }
+    }
+
+    // Hides the entries from A to the last (a routine's parameters, at its end)
+    Hide()
+    {
+        loop
+        {
+            CMP SymCount
+            if (C) { break; }
+            PHA
+            At();
+            LDA [SymPtr]
+            ORA #0x80
+            STA [SymPtr]
+            PLA
+            INC A
+        }
+    }
+
+    // A = field Y of SymPtr's entry
+    Get()
+    {
+        LDA [SymPtr], Y
+    }
+}

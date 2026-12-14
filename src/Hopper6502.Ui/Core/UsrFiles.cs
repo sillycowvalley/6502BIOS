@@ -11,10 +11,12 @@ public sealed record UsrFile(string Path, byte[] Data);
 /// <c>Applets/C/Tools</c> in <c>/usr/src/c</c>, every VM assembly file (<c>.vma</c>) in
 /// <c>Applets/VM/Samples</c> and <c>Applets/VM/Tools</c> in <c>/usr/src/vasm</c>, the benchmarks
 /// (<c>Benchmarks/*.asm</c>) and the assembly samples (<c>Applets/Asm/Samples</c>) in <c>/usr/src/asm</c>, the Integer BASIC
-/// benchmarks (<c>Applets/Int/Samples/*.int</c>) in <c>/usr/src/int</c>, and the units asm's programs use:
+/// benchmarks (<c>Applets/Int/Samples/*.int</c>) in <c>/usr/src/int</c>, the Pascal benchmarks
+/// (<c>Applets/Pascal/Samples/*.pas</c>) in <c>/usr/src/pas</c>, and the units asm's programs use:
 /// <c>Applets/System</c> in <c>/usr/include/system</c>, <c>Interface</c> in
 /// <c>/usr/include/interface</c> (asm looks there for a unit its path does not lead to) and the C
-/// runtime (<c>Applets/C/Runtime</c>, for cca's programs) in <c>/usr/include/c</c>, each unit
+/// runtime (<c>Applets/C/Runtime</c>, for cc's programs) in <c>/usr/include/c</c>, the Pascal runtime
+/// (<c>Applets/Pascal/Runtime</c>, for pas's programs) in <c>/usr/include/pas</c>, each unit
 /// with its pre-built image (<see cref="UnitImage"/>, Docs/AsmUnits.md) next to it if it can have one, and the
 /// manual's pages (<c>Docs/Man/man1/*.1</c>) in <c>/usr/man/man1</c>, for <c>man</c>. Names are
 /// in lower case and line ends are LF alone; a file over 32767 bytes (the most a BIOS file holds) is left out. Read from the
@@ -28,8 +30,8 @@ public static class UsrFiles
 
     public static readonly string[] Folders =
     {
-        "/usr", "/usr/include", "/usr/include/system", "/usr/include/interface", "/usr/include/c",
-        "/usr/src", "/usr/src/c", "/usr/src/vasm", "/usr/src/asm", "/usr/src/int",
+        "/usr", "/usr/include", "/usr/include/system", "/usr/include/interface", "/usr/include/c", "/usr/include/pas",
+        "/usr/src", "/usr/src/c", "/usr/src/vasm", "/usr/src/asm", "/usr/src/int", "/usr/src/pas",
         "/usr/man", "/usr/man/man1",
     };
 
@@ -40,6 +42,7 @@ public static class UsrFiles
         ("Applets/System", ".asm", "/usr/include/system"),
         ("Interface", ".asm", "/usr/include/interface"),
         ("Applets/C/Runtime", ".asm", "/usr/include/c"),
+        ("Applets/Pascal/Runtime", ".asm", "/usr/include/pas"),
         ("Applets/C/Samples", ".c", "/usr/src/c"),
         ("Applets/C/Tools", ".c", "/usr/src/c"),
         ("Applets/VM/Samples", ".vma", "/usr/src/vasm"),
@@ -47,6 +50,7 @@ public static class UsrFiles
         ("Benchmarks", ".asm", "/usr/src/asm"),
         ("Applets/Asm/Samples", ".asm", "/usr/src/asm"),
         ("Applets/Int/Samples", ".int", "/usr/src/int"),
+        ("Applets/Pascal/Samples", ".pas", "/usr/src/pas"),
         ("Docs/Man/man1", ".1", "/usr/man/man1"),          // a new section: a line here and its folder above
     };
 
