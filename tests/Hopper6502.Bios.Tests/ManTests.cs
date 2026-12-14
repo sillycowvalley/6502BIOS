@@ -49,7 +49,6 @@ public class ManTests
     {
         int size = Builds.Applet("Commands/man.asm").Image.Length;
         log.WriteLine($"man: {size} bytes");
-        File.WriteAllText("/tmp/claude-0/s/731372176104/scratchpad/man.lst", Builds.Applet("Commands/man.asm").ToListing());
         Assert.True(size < 2048, $"man is {size} bytes");
     }
 
@@ -153,7 +152,6 @@ public class ManTests
             string name = Path.GetFileNameWithoutExtension(path);
             string plain = Plain(RunOff(m, name));
             plain = Regex.Replace(plain, "--More--\r", "");
-            File.WriteAllText(Path.Combine(Path.GetTempPath(), $"man-{name}.txt"), plain);
             Assert.StartsWith(name.ToUpperInvariant() + "(1)", plain);
             Assert.All(plain.Split('\n'), l => Assert.True(l.Length <= 78, $"{name}: {l}"));
             Assert.Contains("NAME\n     " + name + " ", plain);
