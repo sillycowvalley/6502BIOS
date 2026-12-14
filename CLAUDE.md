@@ -49,6 +49,10 @@ loading and saving a file, ls, hex upload), and optimisations must show a cycle 
   through `ImageStore`, packed by `ImagePacking`), overlay windows and file dialogs. The only
   JavaScript: `wwwroot/main.js` (starts .NET), `wwwroot/cardstore.js` (IndexedDB) and
   `wwwroot/serial.js` (Web Serial, behind `WebSerialLink`, the browser's `ISerialLink`).
+  Published at the site's `ide/`.
+- `src/Hopper6502.Board.Browser`: the board page (`Docs/BoardPage.md`), at the site's root: the
+  emulated v2 board booted with `/bin` and `/usr` filled, beside the infosheets; Refresh and Pave
+  over. Its card is `BoardRelease` (Core), written at build time by `src/Hopper6502.BoardImage`.
 - `BIOS/`: the BIOS (Hopper Assembly, `BIOS/BIOS.asm`), for the v2 board (the default), described
   in `Docs/BIOS.md`. `BIOS/V3/` is the v3 board's copy (with its own `Interface/`), kept as it is
   until the v3 work starts.
