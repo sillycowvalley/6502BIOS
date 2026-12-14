@@ -237,48 +237,60 @@ public class IntTests
     }
 
     /// <summary>
-    /// Ken's way of writing a session: the console as it should read, every line after a
-    /// prompt ('>', or "\a>" after an error) being typed. Starts int, types each of those lines
-    /// and waits for the next prompt, then checks the console matches (with the last prompt).
+    /// Ken's way of writing a session: the console as it should read. What follows a prompt
+    /// ('>', "\a>", or TRACE's "#line >") is typed, and so is what follows a '«' (an INPUT
+    /// reply: "?«42" is the '?', then 42 typed). Starts int, and before each typing runs until
+    /// the console reads exactly as expected up to there; at the end it must read the whole
+    /// of it and a last prompt. The first difference fails the test.
     /// </summary>
     private void Transcript(string expected, Action<CfDisk>? setup = null)
     {
         var m = Machine(setup);
         m.Type("int\r");
         m.WaitFor("int\n");
-        m.Mark();
         int start = m.Output.Length;
-        WaitForPrompt(m, start);
-        foreach (string line in expected.Split('\n'))
+        var soFar = new StringBuilder();
+        string[] lines = expected.Split('\n');
+        for (int n = 0; n < lines.Length; n++)
         {
-            string? typed = line.StartsWith('>') ? line[1..] : line.StartsWith("\a>", StringComparison.Ordinal) ? line[2..]
-                : line.StartsWith('#') && line.Contains(" >", StringComparison.Ordinal) && !line.Contains("*** ", StringComparison.Ordinal) ? line[(line.LastIndexOf(" >", StringComparison.Ordinal) + 2)..] : null;
-            if (typed == null) continue;
-            int before = m.Output.Length;
+            string line = lines[n];
+            int at = line.IndexOf('«');
+            if (at < 0)
+            {
+                if (line.StartsWith('>')) at = 1;
+                else if (line.StartsWith("\a>", StringComparison.Ordinal)) at = 2;
+                else if (line.StartsWith('#') && line.Contains(" >", StringComparison.Ordinal) && !line.Contains("*** ", StringComparison.Ordinal))
+                    at = line.LastIndexOf(" >", StringComparison.Ordinal) + 2;
+            }
+            if (at < 0)
+            {
+                soFar.Append(line);
+                if (n < lines.Length - 1) soFar.Append('\n');
+                continue;
+            }
+            string prefix = line[..at];
+            string typed = line.IndexOf('«') == at ? line[(at + 1)..] : line[at..];
+            soFar.Append(prefix);
+            ReadsAs(m, start, soFar.ToString());
             m.Type(typed + "\r");
-            WaitForPrompt(m, before + 1);
+            soFar.Append(typed).Append('\n');
         }
-        string actual = m.Output[start..];
-        log.WriteLine(actual);
-        Assert.Equal(expected + ">", actual);
+        ReadsAs(m, start, soFar.ToString() + ">");
+        log.WriteLine(m.Output[start..]);
     }
 
-    /// <summary>Runs until the board prints a prompt at the start of a line and waits there.</summary>
-    private static void WaitForPrompt(BiosMachine m, int from)
+    /// <summary>Runs until the console from <paramref name="start"/> reads <paramref name="target"/>; fails at the first difference.</summary>
+    private static void ReadsAs(BiosMachine m, int start, string target)
     {
-        long end = m.Cycles + 2_000_000_000;
-        while (m.Cycles < end)
+        long end = m.Cycles + 300_000_000;
+        while (true)
         {
-            m.Run(50_000);
-            string text = m.Output;
-            if (text.Length > from && text.EndsWith('>'))
-            {
-                int length = text.Length;
-                m.Run(200_000);
-                if (m.Output.Length == length) return;
-            }
+            string text = m.Output[start..];
+            if (text == target) return;
+            if (!target.StartsWith(text, StringComparison.Ordinal) || m.Cycles > end)
+                Assert.Equal(target, text);
+            m.Run(20_000);
         }
-        throw new TimeoutException("no prompt:\n" + m.Output[Math.Max(0, from - 200)..]);
     }
 
     [Fact]
@@ -858,25 +870,482 @@ public class IntTests
     }
 
     [Theory]
-    [InlineData("nrl.int", "..........500500\n", 65_044_381)]
-    [InlineData("crunch.int", null, 529_636_782)]
-    public void BenchmarksThatNeedNoArrays(string file, string? expected, long recorded)
+    [InlineData("sieve.int", 2_070_116_652)]
+    [InlineData("fibo.int", 37_762_704)]
+    [InlineData("mandelbrot.int", 744_354_973)]
+    [InlineData("nrl.int", 66_544_814)]
+    [InlineData("crunch.int", 550_179_460)]
+    public void Benchmarks(string file, long recorded)
     {
-        // The regular benchmarks in Integer BASIC (Applets/Int/Samples) that need nothing past
-        // stage 3, run from the shell as "int file": their output, and no more than 10% slower
-        // than the cycles in Benchmarks/README.md.
+        // The regular benchmarks in Integer BASIC (Applets/Int/Samples), run from the shell as
+        // "int file": their output, and no more than 10% slower than the cycles in
+        // Benchmarks/README.md.
         var m = Machine(d => d.Write(file, File.ReadAllBytes(TestPaths.Repo("Applets/Int/Samples/" + file)), false));
         long start = m.Cycles;
-        string text = m.Command("int " + file, 4_000_000_000);
-        log.WriteLine($"{file}: {m.Cycles - start:N0} cycles, {(m.Cycles - start) / 14e6:F2} s at 14 MHz");
+        string text = m.Command("int " + file, 40_000_000_000);
+        long cycles = m.Cycles - start;
+        log.WriteLine($"{file}: {cycles:N0} cycles, {cycles / 14e6:F2} s at 14 MHz");
         log.WriteLine(text);
-        if (expected != null) Assert.Equal(expected, text);
-        else
+        switch (file)
         {
-            Assert.StartsWith("STARTING:\n1 2 3 5 7 11 13 ", text);
-            Assert.EndsWith(" 983 991 997 \nFINISHED.\n", text);
-            Assert.Equal(168 + 1, text.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length - 1);
+            case "sieve.int":
+                Assert.Equal("10 ITERATIONS\n\n1899 PRIMES\n", text);
+                break;
+            case "fibo.int":
+                Assert.Equal("FIBO (16) = 987\n", text);
+                break;
+            case "mandelbrot.int":
+                Assert.Equal(RegularBenchmarkTests.MandelbrotPicture(), text);
+                break;
+            case "nrl.int":
+                Assert.Equal("..........500500\n", text);
+                break;
+            default:
+                Assert.StartsWith("STARTING:\n1 2 3 5 7 11 13 ", text);
+                Assert.EndsWith(" 983 991 997 \nFINISHED.\n", text);
+                Assert.Equal(168 + 1, text.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length - 1);
+                break;
         }
-        Assert.True(m.Cycles - start <= recorded * 11 / 10, $"{file}: {m.Cycles - start:N0} cycles, recorded {recorded:N0}");
+        Assert.True(cycles <= recorded * 11 / 10, $"{file}: {cycles:N0} cycles, recorded {recorded:N0}");
     }
+
+    [Fact]
+    public void Arrays()
+    {
+        // int_i4: DIM and one-dimensional arrays, A and A( being two variables; an index outside 1 to the size, or an array not DIMmed, is RANGE; DIM of a name made already is DIM.
+        Transcript(
+            ">10 PRINT 1\n" +
+            ">20 DIM A(5)\n" +
+            ">30 PRINT 2\n" +
+            ">40 A(1) = 3\n" +
+            ">50 PRINT 3\n" +
+            ">60 PRINT A(1)\n" +
+            ">70 PRINT 4\n" +
+            ">80 A = 7\n" +
+            ">90 PRINT A\n" +
+            ">100 PRINT 5\n" +
+            ">110 PRINT A(1)\n" +
+            ">120 PRINT 6\n" +
+            ">130 END\n" +
+            ">RUN\n" +
+            "1\n" +
+            "2\n" +
+            "3\n" +
+            "3\n" +
+            "4\n" +
+            "7\n" +
+            "5\n" +
+            "3\n" +
+            "6\n" +
+            ">NEW\n" +
+            ">200 DIM A(3)\n" +
+            ">210 PRINT A(4)\n" +
+            ">220 END\n" +
+            ">RUN\n" +
+            "*** RANGE ERR\n" +
+            "\a>NEW\n" +
+            ">300 DIM C(3)\n" +
+            ">310 PRINT C(0)\n" +
+            ">320 END\n" +
+            ">RUN\n" +
+            "*** RANGE ERR\n" +
+            "\a>NEW\n" +
+            ">400 PRINT B(1)\n" +
+            ">410 END\n" +
+            ">RUN\n" +
+            "*** RANGE ERR\n" +
+            "\a>NEW\n" +
+            ">500 DIM D(3)\n" +
+            ">505 DIM E(1)\n" +
+            ">510 DIM D(4)\n" +
+            ">520 END\n" +
+            ">RUN\n" +
+            "*** DIM ERR\n\a");
+    }
+
+    [Fact]
+    public void Strings()
+    {
+        // int_i5a: strings: DIM A$(n), assignment, A$(i) and A$(i,j), A$(1) = "J" ending the string there, = and #, LEN( and ASC(.
+        Transcript(
+            ">10 PRINT 1\n" +
+            ">20 DIM A$(10)\n" +
+            ">30 PRINT 2\n" +
+            ">31 PRINT LEN(A$)\n" +
+            ">32 PRINT 21\n" +
+            ">33 IF \"A\" = \"A\" THEN PRINT 22\n" +
+            ">34 PRINT 23\n" +
+            ">35 B = LEN(\"XY\")\n" +
+            ">36 PRINT B\n" +
+            ">37 PRINT 24\n" +
+            ">38 PRINT \"Z\"\n" +
+            ">39 PRINT 25\n" +
+            ">40 A$ = \"HELLO\"\n" +
+            ">50 PRINT 3\n" +
+            ">60 PRINT A$\n" +
+            ">70 PRINT 4\n" +
+            ">80 PRINT LEN(A$)\n" +
+            ">90 PRINT 5\n" +
+            ">100 PRINT ASC(A$)\n" +
+            ">110 PRINT 6\n" +
+            ">120 PRINT A$(2)\n" +
+            ">130 PRINT 7\n" +
+            ">140 PRINT A$(2,3)\n" +
+            ">150 PRINT 8\n" +
+            ">160 A$(1) = \"J\"\n" +
+            ">170 PRINT 9\n" +
+            ">180 PRINT A$\n" +
+            ">190 PRINT 10\n" +
+            ">200 IF A$ = \"JELLO\" THEN PRINT 11\n" +
+            ">210 PRINT 12\n" +
+            ">220 IF A$ # \"X\" THEN PRINT 13\n" +
+            ">230 PRINT 14\n" +
+            ">240 PRINT 15;16\n" +
+            ">250 PRINT 17,18\n" +
+            ">260 PRINT \"A\";\"B\"\n" +
+            ">270 PRINT 19;\n" +
+            ">280 PRINT 20\n" +
+            ">290 END\n" +
+            ">RUN\n" +
+            "1\n" +
+            "2\n" +
+            "0\n" +
+            "21\n" +
+            "22\n" +
+            "23\n" +
+            "2\n" +
+            "24\n" +
+            "Z\n" +
+            "25\n" +
+            "3\n" +
+            "HELLO\n" +
+            "4\n" +
+            "5\n" +
+            "5\n" +
+            "72\n" +
+            "6\n" +
+            "ELLO\n" +
+            "7\n" +
+            "EL\n" +
+            "8\n" +
+            "9\n" +
+            "J\n" +
+            "10\n" +
+            "12\n" +
+            "13\n" +
+            "14\n" +
+            "1516\n" +
+            "17      18\n" +
+            "AB\n" +
+            "1920\n");
+    }
+
+    [Fact]
+    public void StringErrors()
+    {
+        // int_i5aerr: STR OVFL past the room, STRING for a bad index, >255 and STRING for DIM A$(256) and DIM A$(0).
+        Transcript(
+            ">10 PRINT 1\n" +
+            ">20 DIM B$(2)\n" +
+            ">30 PRINT 2\n" +
+            ">40 B$ = \"ABC\"\n" +
+            ">50 END\n" +
+            ">RUN\n" +
+            "1\n" +
+            "2\n" +
+            "*** STR OVFL ERR\n" +
+            "\a>NEW\n" +
+            ">100 PRINT 1\n" +
+            ">110 DIM C$(5)\n" +
+            ">120 C$ = \"ABC\"\n" +
+            ">130 PRINT 2\n" +
+            ">140 PRINT C$(0)\n" +
+            ">150 END\n" +
+            ">RUN\n" +
+            "1\n" +
+            "2\n" +
+            "*** STRING ERR\n" +
+            "\a>NEW\n" +
+            ">200 PRINT 1\n" +
+            ">210 DIM D$(256)\n" +
+            ">220 END\n" +
+            ">RUN\n" +
+            "1\n" +
+            "*** >255 ERR\n" +
+            "\a>NEW\n" +
+            ">300 PRINT 1\n" +
+            ">310 DIM E$(0)\n" +
+            ">320 END\n" +
+            ">RUN\n" +
+            "1\n" +
+            "*** STRING ERR\n" +
+            "\a>NEW\n" +
+            ">400 PRINT 1\n" +
+            ">410 DIM F$(5)\n" +
+            ">420 F$ = \"ABCDE\"\n" +
+            ">430 PRINT 2\n" +
+            ">440 PRINT F$(3,2)\n" +
+            ">450 END\n" +
+            ">RUN\n" +
+            "1\n" +
+            "2\n" +
+            "*** STRING ERR\n" +
+            "\a>NEW\n" +
+            ">500 PRINT 1\n" +
+            ">510 DIM G$(5)\n" +
+            ">520 G$ = \"AB\"\n" +
+            ">530 PRINT 2\n" +
+            ">540 PRINT G$(4)\n" +
+            ">550 END\n" +
+            ">RUN\n" +
+            "1\n" +
+            "2\n" +
+            "*** STRING ERR\n\a");
+    }
+
+    [Fact]
+    public void Input()
+    {
+        // int_i5b: INPUT: "?" and a reply; a prompt replaces the "?"; a string takes a line with no "?"; a reply that is not a number is RETYPE LINE.
+        Transcript(
+            ">10 PRINT 1\n" +
+            ">20 INPUT A\n" +
+            ">30 PRINT A\n" +
+            ">40 PRINT 2\n" +
+            ">50 DIM B$(10)\n" +
+            ">60 INPUT \"NAME\", B$\n" +
+            ">70 PRINT B$\n" +
+            ">80 PRINT 3\n" +
+            ">90 INPUT C\n" +
+            ">100 PRINT C\n" +
+            ">110 END\n" +
+            ">RUN\n" +
+            "1\n" +
+            "?«42\n" +
+            "42\n" +
+            "2\n" +
+            "NAME«SAM\n" +
+            "SAM\n" +
+            "3\n" +
+            "?«XY\n" +
+            "RETYPE LINE\n" +
+            "?«7\n" +
+            "7\n");
+    }
+
+    [Fact]
+    public void TabAndDsp()
+    {
+        // int_i5bt: TAB n moves to column n; DSP reports each change to a variable while the program runs, until NODSP.
+        Transcript(
+            ">10 PRINT 1\n" +
+            ">20 TAB 9\n" +
+            ">30 PRINT 2\n" +
+            ">40 DSP A\n" +
+            ">50 A = 1\n" +
+            ">60 A = 2\n" +
+            ">70 NODSP A\n" +
+            ">80 A = 3\n" +
+            ">90 PRINT A\n" +
+            ">100 END\n" +
+            ">RUN\n" +
+            "1\n" +
+            "        2\n" +
+            "#50 A=1\n" +
+            "#60 A=2\n" +
+            "3\n");
+    }
+
+    [Fact]
+    public void InputIntoArrays()
+    {
+        // int_input: INPUT into an array element (its index worked out first), several replies on a line, a prompt, a string after a number.
+        Transcript(
+            ">10 DIM A(5): DIM B$(5)\n" +
+            ">20 INPUT A(1)\n" +
+            ">30 INPUT \"TWO, THREE\", A(2), A(3)\n" +
+            ">40 I = 4: INPUT A(I), A(I + 1)\n" +
+            ">50 FOR I = 1 TO 5: PRINT A(I);\" \";: NEXT I: PRINT\n" +
+            ">60 INPUT A(ABS(-6))\n" +
+            ">70 END\n" +
+            ">LIST\n" +
+            "   10 DIM A(5):DIM B$(5)\n" +
+            "   20 INPUT A(1)\n" +
+            "   30 INPUT \"TWO, THREE\",A(2),A(3)\n" +
+            "   40 I=4:INPUT A(I),A(I+1)\n" +
+            "   50 FOR I=1 TO 5:PRINT A(I);\" \";:NEXT I:PRINT\n" +
+            "   60 INPUT A( ABS(-6))\n" +
+            "   70 END\n" +
+            ">RUN\n" +
+            "?«X\n" +
+            "RETYPE LINE\n" +
+            "?«11\n" +
+            "TWO, THREE«22,33\n" +
+            "?«44\n" +
+            "?«55\n" +
+            "11 22 33 44 55 \n" +
+            "*** RANGE ERR\n" +
+            "\a>INPUT B(1)\n" +
+            "*** RANGE ERR\n" +
+            "\a>DIM C(3): INPUT \"C2\", C(2): PRINT C(2) * 2\n" +
+            "C2«21\n" +
+            "42\n" +
+            ">INPUT X, B$\n" +
+            "?«7\n" +
+            "«HI\n" +
+            ">PRINT X;B$\n" +
+            "7HI\n" +
+            ">TAB 5: PRINT \"X\"\n" +
+            "    X\n" +
+            ">REM ANYTHING\n");
+    }
+
+    [Fact]
+    public void DimAgain()
+    {
+        // int_o22: the last variable made may be DIMmed again, larger or smaller, keeping what fits; any other is DIM.
+        Transcript(
+            ">5 I = 0\n" +
+            ">10 DIM A(5)\n" +
+            ">20 GOSUB 200\n" +
+            ">30 PRINT A(5)\n" +
+            ">40 DIM A(7)\n" +
+            ">50 PRINT A(5)\n" +
+            ">60 PRINT A(7)\n" +
+            ">70 DIM B$(10)\n" +
+            ">80 B$ = \"HELLO\"\n" +
+            ">90 DIM B$(3)\n" +
+            ">100 PRINT B$\n" +
+            ">110 DIM A(3)\n" +
+            ">120 END\n" +
+            ">200 FOR I = 1 TO 5\n" +
+            ">210 A(I) = I\n" +
+            ">220 NEXT I\n" +
+            ">230 RETURN\n" +
+            ">RUN\n" +
+            "5\n" +
+            "5\n" +
+            "0\n" +
+            "HEL\n" +
+            "*** DIM ERR\n" +
+            "\a>NEW\n" +
+            ">5 I = 1\n" +
+            ">10 DIM A(6)\n" +
+            ">20 GOSUB 100\n" +
+            ">30 DIM A(3)\n" +
+            ">40 GOSUB 100\n" +
+            ">50 END\n" +
+            ">100 FOR I = 1 TO 5\n" +
+            ">110 A(I) = I\n" +
+            ">120 NEXT I\n" +
+            ">130 RETURN\n" +
+            ">RUN\n" +
+            "*** RANGE ERR\n\a");
+    }
+
+    [Fact]
+    public void SeveralRepliesOnALine()
+    {
+        // int_o24: one INPUT line may hold several numeric replies separated by commas; what is left over is dropped; blanks around a reply are fine, between two they are not.
+        Transcript(
+            ">10 INPUT A, B, C\n" +
+            ">20 PRINT A + B + C\n" +
+            ">30 INPUT D, E\n" +
+            ">40 PRINT D\n" +
+            ">50 PRINT E\n" +
+            ">60 INPUT F\n" +
+            ">70 PRINT F\n" +
+            ">80 END\n" +
+            ">RUN\n" +
+            "?«1, 2\n" +
+            "?«3\n" +
+            "6\n" +
+            "?«4,5,6\n" +
+            "4\n" +
+            "5\n" +
+            "?«7 8\n" +
+            "RETYPE LINE\n" +
+            "?« -9 \n" +
+            "-9\n");
+    }
+
+    [Fact]
+    public void MemFull()
+    {
+        // int_o36: a variable that does not fit stops the run with MEM FULL.
+        Transcript(
+            ">10 DIM A(10)\n" +
+            ">20 PRINT 1\n" +
+            ">30 DIM B(32000)\n" +
+            ">40 DIM C(32000)\n" +
+            ">50 PRINT 2\n" +
+            ">60 END\n" +
+            ">RUN\n" +
+            "1\n" +
+            "*** MEM FULL ERR\n\a");
+    }
+
+    [Fact]
+    public void FunctionsAbsSgnRndInFull()
+    {
+        // int_fn in full: ABS(, SGN(, RND( with arrays and loops.
+        Transcript(
+            ">PRINT RND(10)\n" +
+            "3\n" +
+            ">10 DIM A(50)\n" +
+            ">20 PRINT ABS(-5);\" \";ABS(7);\" \";ABS(0);\" \";ABS(-32767)\n" +
+            ">30 PRINT SGN(-3);\" \";SGN(0);\" \";SGN(9);\" \";2*ABS(SGN(-4)*3)^2\n" +
+            ">40 FOR I = 1 TO 5: PRINT RND(10);\" \";: NEXT I: PRINT\n" +
+            ">50 FOR I = 1 TO 600: K = RND(6) + 1: A(K) = A(K) + 1: NEXT I\n" +
+            ">60 FOR I = 1 TO 6: PRINT A(I);\" \";: NEXT I: PRINT\n" +
+            ">70 L = 0: H = -5: FOR I = 1 TO 200: R = RND(-3): IF R < L THEN L = R: IF R > H THEN H = R: NEXT I\n" +
+            ">80 PRINT L;\" \";H\n" +
+            ">90 A(ABS(-2)) = 77: A(LEN(\"ABC\")) = A(ABS(-2)) + 1: PRINT A(2);\" \";A(3)\n" +
+            ">100 PRINT RND(1)\n" +
+            ">110 END\n" +
+            ">LIST\n" +
+            "   10 DIM A(50)\n" +
+            "   20 PRINT ABS(-5);\" \"; ABS(7);\" \"; ABS(0);\" \"; ABS(-32767)\n" +
+            "   30 PRINT SGN(-3);\" \"; SGN(0);\" \"; SGN(9);\" \";2* ABS( SGN(-4)*3)^2\n" +
+            "   40 FOR I=1 TO 5:PRINT RND(10);\" \";:NEXT I:PRINT\n" +
+            "   50 FOR I=1 TO 600:K= RND(6)+1:A(K)=A(K)+1:NEXT I\n" +
+            "   60 FOR I=1 TO 6:PRINT A(I);\" \";:NEXT I:PRINT\n" +
+            "   70 L=0:H=-5:FOR I=1 TO 200:R= RND(-3):IF R<L THEN L=R:IF R>H THEN H=R:NEXT I\n" +
+            "   80 PRINT L;\" \";H\n" +
+            "   90 A( ABS(-2))=77:A( LEN(\"ABC\"))=A( ABS(-2))+1:PRINT A(2);\" \";A(3)\n" +
+            "  100 PRINT RND(1)\n" +
+            "  110 END\n" +
+            ">RUN\n" +
+            "5 7 0 32767\n" +
+            "-1 0 1 18\n" +
+            "3 1 5 3 5 \n" +
+            "102 85 94 104 116 99 \n" +
+            "-2 0\n" +
+            "77 78\n" +
+            "0\n" +
+            ">105 PRINT \"AGAIN\"\n" +
+            ">RUN\n" +
+            "5 7 0 32767\n" +
+            "-1 0 1 18\n" +
+            "3 1 5 3 5 \n" +
+            "102 85 94 104 116 99 \n" +
+            "-2 0\n" +
+            "77 78\n" +
+            "0\n" +
+            "AGAIN\n" +
+            ">CLR\n" +
+            ">PRINT RND(10)\n" +
+            "3\n" +
+            ">PRINT RND(0)\n" +
+            "*** >32767 ERR\n" +
+            "\a>PRINT ABS(\"A\")\n" +
+            "*** SYNTAX ERR\n" +
+            "\a>PRINT SGN(1\n" +
+            "*** SYNTAX ERR\n" +
+            "\a>ABS = -3: PRINT ABS;\" \";ABS(ABS)\n" +
+            "-3 3\n" +
+            ">DIM Z(50): Z(41) = 9: Z(40) = 8: PRINT Z(41);\" \";Z(40)\n" +
+            "9 8\n");
+    }
+
 }

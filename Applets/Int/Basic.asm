@@ -1,6 +1,6 @@
 unit Basic
 {
-    friend Console, Tokens, Store, Vars, Eval, Interp, Flow, Disk, Int;
+    friend Console, Tokens, Store, Vars, Eval, Strings, Interp, Flow, Disk, Int;
     // Integer BASIC's state: its zero page, its tokens and its messages (Applets/Int/Docs/Int.md).
 
     // ---- Zero page (0x60-0x8F) ----------------------------------------------------------------
@@ -86,6 +86,7 @@ unit Basic
         Exit      = 0x04,   // SYSTEM or Ctrl+D: leave
         Numbered  = 0x08,   // the typed line has a line number
         Loading   = 0x10,   // LOAD is entering a file's lines: an error shows the line
+        Break     = 0x20,   // Ctrl+C ended the line the reader was reading
     }
 
     // Stage 2: the evaluator, variables, PRINT
@@ -150,6 +151,21 @@ unit Basic
     const byte forLimitL    = 0xC3;
     const byte forLimitH    = 0xC4;
 
+    // Stage 4: strings, arrays, INPUT, DSP
+    const uint sPtr         = 0xC5;     // a string operand: its first character
+    const byte sPtrL        = 0xC5;
+    const byte sPtrH        = 0xC6;
+    const byte sLen         = 0xC7;     // and its length
+    const uint varSize      = 0xC8;     // the size of the record Vars found
+    const byte varSizeL     = 0xC8;
+    const byte varSizeH     = 0xC9;
+    const byte dspValues    = 0xCA;     // DSP: 4 value addresses (0: none)
+    const byte dspRecords   = 0xD2;     // and their records
+    const byte dspAny       = 0xDA;     // a DSP is on
+    const byte inputAt      = 0xDB;     // INPUT: the next reply in inBuf, 0xFF for none
+    const byte prompted     = 0xDC;     // INPUT: a prompt was printed, so no '?' for the first read
+    const byte temp2        = 0xDD;
+
     // ---- Sizes ---------------------------------------------------------------------------------
 
     const byte maxLine      = 127;      // characters in a typed line
@@ -157,6 +173,7 @@ unit Basic
                                         // + FOR frames 160 + GOSUB frames 64 + contBuf 256
     const byte maxFors      = 16;
     const byte forFrame     = 10;       // [variable][limit][step][record][token][flags]
+    const byte maxDsps      = 4;
     const byte maxGosubs    = 16;
     const byte gosubFrame   = 4;        // [record][token][flags]
     const byte maxName      = 59;       // characters of a path, leaving room for ".INT"
@@ -188,6 +205,12 @@ unit Basic
         Colon   = 0x02,
         Num     = 0x03,
         Quote   = 0x04,
+        StrEq   = 0x05,     // string comparisons: an operand of their own
+        StrNe   = 0x06,     // #
+        StrNeAlt = 0x07,    // <>
+        SubOpen = 0x08,     // A$( : a substring, or DIM A$(
+        Len     = 0x09,     // LEN( a string )
+        Asc     = 0x0A,     // ASC( a string )
 
         Rem     = 0x40,     // statements: 0x40 and up
         End     = 0x41,
@@ -210,6 +233,11 @@ unit Basic
         Con     = 0x52,
         Trace   = 0x53,
         NoTrace = 0x54,
+        Dim     = 0x55,
+        Input   = 0x56,
+        Tab     = 0x57,
+        Dsp     = 0x58,
+        NoDsp   = 0x59,
 
         Or      = 0x20,     // binary operators, lowest priority first
         And     = 0x21,
@@ -289,6 +317,17 @@ unit Basic
         Token.Trace,  5 + 0x80, 'T', 'R', 'A', 'C', 'E',
         Token.NoTrace, 7 + 0x80, 'N', 'O', 'T', 'R', 'A', 'C', 'E',
         Token.To,     2 + 0x80, 'T', 'O',
+        Token.Dim,    3 + 0x80, 'D', 'I', 'M',
+        Token.Input,  5 + 0x80, 'I', 'N', 'P', 'U', 'T',
+        Token.Tab,    3 + 0x80, 'T', 'A', 'B',
+        Token.Dsp,    3 + 0x80, 'D', 'S', 'P',
+        Token.NoDsp,  5 + 0x80, 'N', 'O', 'D', 'S', 'P',
+        Token.Len,    4, 'L', 'E', 'N', '(',
+        Token.Asc,    4, 'A', 'S', 'C', '(',
+        Token.StrEq,  1, '=',
+        Token.StrNe,  1, '#',
+        Token.StrNeAlt, 2, '<', '>',
+        Token.SubOpen, 1, '(',
         Token.ThenLine, 4, 'T', 'H', 'E', 'N',
         Token.Not,    3 + 0x80, 'N', 'O', 'T',
         Token.Abs,    4, 'A', 'B', 'S', '(',
@@ -331,6 +370,12 @@ unit Basic
     const string msgBadNext = "BAD NEXT";
     const string msgGosubs  = "16 GOSUBS";
     const string msgFors    = "16 FORS";
+    const string msgDim     = "DIM";
+    const string msgRangeE  = "RANGE";
+    const string msgString  = "STRING";
+    const string msgStrOvfl = "STR OVFL";
+    const string msg255     = ">255";
+    const string msgRetype  = "RETYPE LINE";
     const string msgStars   = "*** ";
     const string msgErr     = " ERR";
     const string msgStopped = "STOPPED";

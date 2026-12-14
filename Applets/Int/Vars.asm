@@ -1,13 +1,79 @@
 unit Vars
 {
     // The variables, as Integer BASIC kept them: records laid end to end from LOMEM up to
-    // VAREND, found by walking. A record is [name length][name][size low][size high][value];
-    // the name's bytes have bit 7 set, as in a line record, and a number's size is 2.
-    // A variable is made on its first mention, worth 0 (*** MEM FULL ERR if there is no room).
+    // VAREND, found by walking. A record is [name length][name][link low][link high][data],
+    // the link being the next record's address (Woz's records were linked too), so a step is
+    // one load; the data's size is the link less the data's address. The name's bytes have
+    // bit 7 set, as in a line record. Three kinds, told apart by the name's last character:
+    //   A      a number: 2 bytes
+    //   A(     an array, made by DIM A(n): 2n bytes, elements 1 to n
+    //   A$     a string: [current length][room for n characters], made by DIM A$(n)
+    // A number or a string is made on its first mention (a string with no room: assigning to
+    // it is *** STR OVFL ERR); an array only by DIM (else *** RANGE ERR).
 
     // Finds the variable whose name is at Basic.lp, Basic.tp, making it if it is not there.
-    // Output: Basic.vp = its value; Basic.tp past the name
+    // Output: Basic.vp = its data, Basic.varSize, Basic.rec; Basic.tp past the name
     Find()
+    {
+        Scan();
+        FindScanned();
+    }
+
+    // Find, for a name Scan has read.
+    FindScanned()
+    {
+        search();
+        if (C) { return; }
+        LDA Basic.nameLen                   // an array is never made here
+        TAY
+        LDA [Basic.namePtr], Y
+        CMP #('(' | 0x80)
+        if (Z) { rangeError(); }
+        CMP #('$' | 0x80)
+        if (Z)
+        {
+            LDA #1                          // a string with no room: its length byte
+            STA Basic.varSizeL
+        }
+        else
+        {
+            LDA #2
+            STA Basic.varSizeL
+        }
+        STZ Basic.varSizeH
+        make();
+    }
+
+    // The kind of the variable named at Basic.lp, Basic.tp: the name's last byte.
+    // Output: A = '$' | 0x80 (a string), '(' | 0x80 (an array element), else a number
+    Kind()
+    {
+        LDY Basic.tp
+        loop                                // to a token, or a '(' or '$' (A(I))
+        {
+            LDA [Basic.lp], Y
+            if (PL) { break; }
+            INY
+            CMP #('(' | 0x80)
+            if (Z) { break; }
+            CMP #('$' | 0x80)
+            if (Z) { break; }
+        }
+        DEY
+        LDA [Basic.lp], Y
+    }
+
+    // As Find, but nothing is made.
+    // Output: C set if found (Basic.vp, Basic.varSize, Basic.rec); C clear: Basic.rec = VAREND
+    Lookup()
+    {
+        Scan();
+        search();
+    }
+
+    // Reads the name at Basic.lp, Basic.tp: Basic.namePtr, Basic.nameLen, Basic.tp past it.
+    // Output: A = its last byte: '$' | 0x80 (a string), '(' | 0x80 (an array), else a number
+    Scan()
     {
         CLC                                 // namePtr = lp + tp - 1: the name from offset 1
         LDA Basic.lpL
@@ -20,11 +86,15 @@ unit Vars
         if (Z) { DEC Basic.namePtrH }
         DEC Basic.namePtrL
         LDY #1
-        loop                                // its length
+        loop                                // its length: to a token, or a '(' or '$' (A(I))
         {
             LDA [Basic.namePtr], Y
             if (PL) { break; }
             INY
+            CMP #('(' | 0x80)
+            if (Z) { break; }
+            CMP #('$' | 0x80)
+            if (Z) { break; }
         }
         DEY
         STY Basic.nameLen
@@ -32,7 +102,13 @@ unit Vars
         CLC
         ADC Basic.tp
         STA Basic.tp
+        LDA [Basic.namePtr], Y
+    }
 
+    // Walks the records for the name Scan read.
+    // Output: as Lookup
+    search()
+    {
         LDA Basic.lomemL
         STA Basic.recL
         LDA Basic.lomemH
@@ -45,11 +121,7 @@ unit Vars
             {
                 LDA Basic.recH
                 CMP Basic.varEndH
-                if (Z)
-                {
-                    make();
-                    return;
-                }
+                if (Z) { CLC return; }
             }
             LDA [Basic.rec]
             CMP Basic.nameLen
@@ -65,16 +137,10 @@ unit Vars
                     if (Z) { break; }
                 }
                 CPY #0
-                if (Z)                      // found: the value is after the size
+                if (Z)
                 {
-                    LDA Basic.nameLen
-                    SEC                     // + 1 + 2
-                    ADC #2
-                    ADC Basic.recL
-                    STA Basic.vpL
-                    LDA Basic.recH
-                    ADC #0
-                    STA Basic.vpH
+                    found();
+                    SEC
                     return;
                 }
             }
@@ -82,48 +148,56 @@ unit Vars
         }
     }
 
-    // Moves Basic.rec to the next record: 1 + name + 2 + size bytes on.
+    // The record at Basic.rec: its data and size.
+    found()
+    {
+        LDA Basic.nameLen                   // data = rec + 1 + name + 2
+        CLC
+        ADC #3
+        ADC Basic.recL
+        STA Basic.vpL
+        LDA Basic.recH
+        ADC #0
+        STA Basic.vpH
+        LDY Basic.nameLen                   // size = link - data
+        INY
+        LDA [Basic.rec], Y
+        SEC
+        SBC Basic.vpL
+        STA Basic.varSizeL
+        INY
+        LDA [Basic.rec], Y
+        SBC Basic.vpH
+        STA Basic.varSizeH
+    }
+
+    // Moves Basic.rec to the next record: its link.
     next()
     {
         LDA [Basic.rec]
         TAY
-        INY                                 // the size
-        LDA [Basic.rec], Y
-        STA Basic.countL
         INY
         LDA [Basic.rec], Y
-        STA Basic.countH
-        INY                                 // Y = 1 + name + 2
-        TYA
-        CLC
-        ADC Basic.recL
-        STA Basic.recL
-        if (C) { INC Basic.recH }
-        CLC
-        LDA Basic.recL
-        ADC Basic.countL
-        STA Basic.recL
-        LDA Basic.recH
-        ADC Basic.countH
+        TAX
+        INY
+        LDA [Basic.rec], Y
         STA Basic.recH
+        STX Basic.recL
     }
 
-    // Makes a number variable at VAREND (Basic.rec) for the name at Basic.namePtr.
+    // Makes a record at VAREND (Basic.rec) for the name at Basic.namePtr, with
+    // Basic.varSize bytes of data, all 0. *** MEM FULL ERR if it would reach the program.
     make()
     {
-        LDA Basic.nameLen                   // the new end: + 1 + name + 2 + 2
+        LDA Basic.nameLen                   // the data: rec + 1 + name + 2
         CLC
-        ADC #5
-        ADC Basic.varEndL
-        STA Basic.countL
-        LDA Basic.varEndH
+        ADC #3
+        ADC Basic.recL
+        STA Basic.vpL
+        LDA Basic.recH
         ADC #0
-        STA Basic.countH
-        LDA Basic.ppL                       // it must not pass PP
-        CMP Basic.countL
-        LDA Basic.ppH
-        SBC Basic.countH
-        if (NC) { Console.MemFullError(); }
+        STA Basic.vpH
+        dataEnd();                          // its end in count, checked against PP
 
         LDA Basic.nameLen
         STA [Basic.rec]
@@ -135,32 +209,248 @@ unit Vars
             DEY
             if (Z) { break; }
         }
-        LDY Basic.nameLen
+        LDY Basic.nameLen                   // the link: the end
         INY
-        LDA #2                              // the size
+        LDA Basic.countL
         STA [Basic.rec], Y
         INY
-        LDA #0
+        LDA Basic.countH
         STA [Basic.rec], Y
-        INY
-        STA [Basic.rec], Y                  // the value, 0
-        INY
-        STA [Basic.rec], Y
-        DEY
-        TYA                                 // vp = rec + 1 + name + 2
-        CLC
-        ADC Basic.recL
-        STA Basic.vpL
-        LDA Basic.recH
-        ADC #0
-        STA Basic.vpH
+        LDA Basic.vpL                       // zero the data
+        STA Basic.dstL
+        LDA Basic.vpH
+        STA Basic.dstH
+        zero();
         LDA Basic.countL
         STA Basic.varEndL
         LDA Basic.countH
         STA Basic.varEndH
     }
 
-    // CLR, RUN: forgets every variable, and RND starts its numbers again.
+    // count = vp + varSize: *** MEM FULL ERR if that passes PP (or 64K).
+    dataEnd()
+    {
+        CLC
+        LDA Basic.vpL
+        ADC Basic.varSizeL
+        STA Basic.countL
+        LDA Basic.vpH
+        ADC Basic.varSizeH
+        STA Basic.countH
+        if (C) { Console.MemFullError(); }
+        LDA Basic.ppL
+        CMP Basic.countL
+        LDA Basic.ppH
+        SBC Basic.countH
+        if (NC) { Console.MemFullError(); }
+    }
+
+    // Zeroes from Basic.dst up to Basic.count (nothing if count is not above dst).
+    zero()
+    {
+        loop
+        {
+            LDA Basic.dstL                  // while dst < count
+            CMP Basic.countL
+            LDA Basic.dstH
+            SBC Basic.countH
+            if (C) { break; }
+            LDA #0
+            STA [Basic.dst]
+            INC Basic.dstL
+            if (Z) { INC Basic.dstH }
+        }
+    }
+
+    // The element of the array named at Basic.lp, Basic.tp: name( expression ).
+    // Output: Basic.vp = its address. *** RANGE ERR for an array not DIMmed, or an index
+    // outside 1 to its size.
+    Element()
+    {
+        Lookup();
+        if (NC) { rangeError(); }
+        LDA Basic.vpL                       // the data and its size, while the index is found
+        PHA
+        LDA Basic.vpH
+        PHA
+        LDA Basic.varSizeL
+        PHA
+        LDA Basic.varSizeH
+        PHA
+        Eval.Expression();
+        INC Basic.tp                        // ')'
+        PLA
+        STA Basic.varSizeH
+        PLA
+        STA Basic.varSizeL
+        PLA
+        STA Basic.vpH
+        PLA
+        STA Basic.vpL
+        LDA Basic.opAH                      // 1 or more
+        if (MI) { rangeError(); }
+        ORA Basic.opAL
+        if (Z) { rangeError(); }
+        LDA Basic.opAL                      // offset = 2 (i - 1)
+        SEC
+        SBC #1
+        STA Basic.opAL
+        LDA Basic.opAH
+        SBC #0
+        STA Basic.opAH
+        ASL Basic.opAL
+        ROL Basic.opAH
+        LDA Basic.opAL                      // under the size
+        CMP Basic.varSizeL
+        LDA Basic.opAH
+        SBC Basic.varSizeH
+        if (C) { rangeError(); }
+        CLC
+        LDA Basic.vpL
+        ADC Basic.opAL
+        STA Basic.vpL
+        LDA Basic.vpH
+        ADC Basic.opAH
+        STA Basic.vpH
+    }
+
+    // DIM name(n) or name$(n), at Basic.lp, Basic.tp. A name that is there already is
+    // *** DIM ERR, unless it is the last variable made: that one is made larger or smaller
+    // where it is (what still fits is kept, the rest is 0).
+    Dim()
+    {
+        Lookup();
+        PHP
+        LDA Basic.nameLen
+        TAY
+        LDA [Basic.namePtr], Y
+        PHA                                 // the kind
+        LDY Basic.tp
+        LDA [Basic.lp], Y
+        CMP # Basic.Token.SubOpen
+        if (Z) { INC Basic.tp }             // name$( : the '(' is a token
+        LDA Basic.recL                      // the record, while n is found
+        PHA
+        LDA Basic.recH
+        PHA
+        LDA Basic.vpL
+        PHA
+        LDA Basic.vpH
+        PHA
+        LDA Basic.namePtrL
+        PHA
+        LDA Basic.namePtrH
+        PHA
+        LDA Basic.nameLen
+        PHA
+        LDA Basic.varSizeL
+        PHA
+        LDA Basic.varSizeH
+        PHA
+        Eval.Expression();
+        INC Basic.tp                        // ')'
+        PLA
+        STA Basic.varSizeH
+        PLA
+        STA Basic.varSizeL
+        PLA
+        STA Basic.nameLen
+        PLA
+        STA Basic.namePtrH
+        PLA
+        STA Basic.namePtrL
+        PLA
+        STA Basic.vpH
+        PLA
+        STA Basic.vpL
+        PLA
+        STA Basic.recH
+        PLA
+        STA Basic.recL
+        PLA
+        CMP #('$' | 0x80)
+        if (Z)
+        {
+            LDA Basic.opAH                  // a string: 1 to 255 characters
+            if (NZ) { Strings.Error255(); }
+            LDA Basic.opAL
+            if (Z) { Strings.ErrorString(); }
+            CLC
+            ADC #1
+            STA Basic.varSizeL
+            LDA #0
+            ADC #0
+            STA Basic.varSizeH
+        }
+        else
+        {
+            LDA Basic.opAH                  // an array: 1 to 32767 elements, 2 bytes each
+            if (MI) { rangeError(); }
+            ORA Basic.opAL
+            if (Z) { rangeError(); }
+            LDA Basic.opAL
+            ASL A
+            STA Basic.varSizeL
+            LDA Basic.opAH
+            ROL A
+            STA Basic.varSizeH
+        }
+        PLP
+        if (NC)                             // new
+        {
+            make();
+            return;
+        }
+        next();                             // there: only the last may change
+        LDA Basic.recL
+        CMP Basic.varEndL
+        if (NZ) { dimError(); }
+        LDA Basic.recH
+        CMP Basic.varEndH
+        if (NZ) { dimError(); }
+        LDA Basic.vpL                       // rec back to the record: vp - 3 - name
+        SEC
+        SBC #3
+        STA Basic.recL
+        LDA Basic.vpH
+        SBC #0
+        STA Basic.recH
+        LDA Basic.recL
+        SEC
+        SBC Basic.nameLen
+        STA Basic.recL
+        if (NC) { DEC Basic.recH }
+        dataEnd();                          // the new end, in count
+        LDY Basic.nameLen                   // the new link
+        INY
+        LDA Basic.countL
+        STA [Basic.rec], Y
+        INY
+        LDA Basic.countH
+        STA [Basic.rec], Y
+        LDA Basic.varEndL                   // zero what is new
+        STA Basic.dstL
+        LDA Basic.varEndH
+        STA Basic.dstH
+        zero();
+        LDA Basic.countL
+        STA Basic.varEndL
+        LDA Basic.countH
+        STA Basic.varEndH
+        LDA Basic.nameLen                   // a string keeps what fits
+        TAY
+        LDA [Basic.rec], Y
+        CMP #('$' | 0x80)
+        if (Z)
+        {
+            LDA Basic.varSizeL
+            DEC A                           // its room
+            CMP [Basic.vp]
+            if (NC) { STA [Basic.vp] }
+        }
+    }
+
+    // CLR, RUN: forgets every variable (and the DSPs on them), and RND starts again.
     Clear()
     {
         LDA Basic.lomemL
@@ -169,6 +459,28 @@ unit Vars
         STA Basic.varEndH
         STZ Basic.rndXL
         STZ Basic.rndXH
+        STZ Basic.dspAny
+        LDX #7
+        loop
+        {
+            STZ Basic.dspValues, X
+            DEX
+            if (MI) { break; }
+        }
         Flow.ClearStacks();
+    }
+
+    rangeError()
+    {
+        LDA #(Basic.msgRangeE % 256)
+        LDY #(Basic.msgRangeE / 256)
+        Console.Error();
+    }
+
+    dimError()
+    {
+        LDA #(Basic.msgDim % 256)
+        LDY #(Basic.msgDim / 256)
+        Console.Error();
     }
 }

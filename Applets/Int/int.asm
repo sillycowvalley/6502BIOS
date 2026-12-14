@@ -22,6 +22,7 @@ program Int
     uses "Store"
     uses "Vars"
     uses "Eval"
+    uses "Strings"
     uses "Interp"
     uses "Flow"
     uses "Disk"
@@ -38,6 +39,9 @@ program Int
         STZ Basic.contValid
         STZ Basic.forSp
         STZ Basic.gosubSp
+        STZ Basic.vsp
+        STZ Basic.osp
+        STZ Basic.dspAny
         setUp();
         if (NC)
         {
