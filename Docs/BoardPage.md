@@ -5,12 +5,32 @@ board alone, no editor. The IDE in the browser is at **https://sillycowvalley.gi
 
 ![The board page](Images/board-page.png)
 
+Three columns, as the Reggie-16 page:
+
 | Part | What it is |
 |------|------------|
-| Left | The infosheets (`Docs/Infographics`): pick one from the list. **Fit**, **−**, **+** or Ctrl+wheel zoom; **Open in a new tab** shows the sheet full size. |
-| Right | The board's console, 80 × 25. The board boots the BIOS (`BIOS/BIOS.asm`) to the `/ $` prompt as the page loads. |
-| Speed | 14 MHz, the real board's clock (shown bottom right), not flat out. |
+| Left | The contents: the infosheets (`Docs/Infographics`) in groups (Hopper 6502 SBC, Build your own board, BIOS, Programming, The IDE, Benchmarks), a link to the IDE, and a tile that opens the Hopper 6502 playlist on YouTube. |
+| Middle | The chosen sheet, fitted to the pane's width. The wheel or a pinch zooms about the pointer, a drag moves it, a double-click or **Fit** fits it again. The icon at the top right opens the sheet full size in a tab of its own. |
+| Right | The machine: **Pause** / **Reset**, **14 MHz** / **Flat out**, the drive's **Refresh** and **Pave over**, the console (80 × 25), and the monitor: the speed against a 14 MHz board, the share of the time the emulator runs, clocks, machine time, card writes, free drive space, and the CPU's registers and flags. |
+| Boot | The board boots the BIOS (`BIOS/BIOS.asm`) to the `/ $` prompt as the page loads, at 14 MHz, the real board's clock. |
 | Keys | As the IDE's console: Ctrl+C breaks, arrows, Home/End, F1–F12, Ctrl+Shift+C copies, Ctrl+Shift+V pastes. |
+
+## Build your own board
+
+Everything needed to make a v2 board and bring it up, served with the page (`files/`), so the
+BIOS and the card always match the ones the page runs.
+
+| Entry | What it is | From |
+|-------|------------|------|
+| Bring-up | The bring-up infosheet | `Boards/HopperSBCv2/Infographics` |
+| Bring-up guide, Parts list | The guide and the board's parts, on github.com | `Boards/HopperSBCv2/*.md` |
+| Schematic (PDF) | The schematic | `Boards/HopperSBCv2/HopperSBCv2.pdf` |
+| Gerbers (zip) | The board's Gerber and drill files, to order the PCB | `Boards/HopperSBCv2/HopperSBCv2.zip` |
+| GAL files (zip) | Both GALs' `.jed` files (and their `.PLD` sources), for bring-up stage 3 | `Boards/HopperSBCv2/GAL` |
+| Bring-up ROMs (zip) | Blink, BlinkStack, Echo and the rest, for stages 4-6 | `Boards/HopperSBCv2/BringUp` |
+| BIOS, 14 MHz / 8 MHz (.bin) | The BIOS ROM, 8K for 0xE000, for the 14 MHz can (J1 fitted) and the 8 MHz bring-up can | built from `BIOS/BIOS.asm` |
+| CF card image (zip) | The 32 MB card with `/bin` and `/usr`, the one the page boots; write it to a CompactFlash card with a disk imager | built (`BoardRelease`) |
+| EasyEDA source | `HopperSBCv2.epro2`, to change the board | `Boards/HopperSBCv2` |
 
 ## The drive
 
@@ -25,8 +45,8 @@ board alone, no editor. The IDE in the browser is at **https://sillycowvalley.gi
 
 | Piece | Where |
 |-------|-------|
-| The page | `src/Hopper6502.Board.Browser` (Avalonia.Browser, as the IDE in the browser), solution `Hopper6502.Browser.sln`. The console is the IDE's (`TerminalView`, `TerminalModel`); the board is `EmulatorSession` on `HopperSbcV2`. |
-| The release | `BoardRelease` (`src/Hopper6502.Ui/Core`): the BIOS ROM and the card, written straight into the image with `CardWriter`. `src/Hopper6502.BoardImage` writes them to `obj/release` when the page is built; the page carries them inside it (the card packed, about 480 KB). |
+| The page | `src/Hopper6502.Board.Browser` (Avalonia.Browser, as the IDE in the browser), solution `Hopper6502.Browser.sln`. The console is the IDE's (`TerminalView`, `TerminalModel`); the sheet viewer is `SheetView`; the board is `EmulatorSession` on `HopperSbcV2`. |
+| The release | `BoardRelease` (`src/Hopper6502.Ui/Core`): the BIOS ROM and the card, written straight into the image with `CardWriter`. `src/Hopper6502.BoardImage` writes them to `obj/release` when the page is built, with the files `Build your own board` offers; the page carries them inside it (the card packed, about 480 KB). |
 | The card in the browser | `ImageStore` and `wwwroot/cardstore.js`, shared with the IDE in the browser. |
 | Publishing | `.github/workflows/web.yml`: the board page at the site's root, the IDE in `ide/`. |
 | Tests | `BoardReleaseTests` (`tests/Hopper6502.App.Tests`): the release card boots with `/bin` and `/usr`; Refresh keeps a visitor's file and puts the release back; Pave over leaves none of the visitor's files. |
