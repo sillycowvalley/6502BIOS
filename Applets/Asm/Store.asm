@@ -109,10 +109,8 @@ unit Store
     noRoom()
     {
         LDA #(msgNoRoom % 256)
-        STA ZP.STRL
-        LDA #(msgNoRoom / 256)
-        STA ZP.STRH
-        Asm.Fail();
+        LDY #(msgNoRoom / 256)
+        Asm.FailAY();
     }
 
     // Appends A to the token store.
@@ -276,10 +274,13 @@ unit Store
         loop
         {
             Size();
-            addTok();
-            loop                              // past the line marks (not counted)
+            loop                              // A = bytes to the next token
             {
-                LDA [AZ.tok]
+                CLC
+                ADC AZ.tokL
+                STA AZ.tokL
+                if (C) { INC AZ.tokH }
+                LDA [AZ.tok]                  // past the line marks (not counted)
                 CMP # Tk.NL
                 if (NC) { break; }            // Eof
                 CMP # Tk.File
@@ -288,7 +289,6 @@ unit Store
                 if (C) { break; }
                 TAX
                 LDA sizes, X
-                addTok();
             }
             DEC AZ.t2
             if (Z) { break; }

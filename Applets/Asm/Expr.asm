@@ -9,7 +9,6 @@ unit Expr
     // (such a value is not known while sizing, and an operand that uses one is always absolute).
 
     const string msgUnknown = "unknown name: ";
-    const string msgNotValue = "not a value: ";
     const string msgItself  = "a constant refers to itself\n";
 
     // The operators' precedence levels (0 lowest), by token (Store.Tk.OrOr ... Percent)
@@ -112,18 +111,15 @@ unit Expr
             Store.Advance();
             unary();
             pop();
-            LDA AZ.val0
-            EOR #0xFF
-            STA AZ.val0
-            LDA AZ.val1
-            EOR #0xFF
-            STA AZ.val1
-            LDA AZ.val2
-            EOR #0xFF
-            STA AZ.val2
-            LDA AZ.val3
-            EOR #0xFF
-            STA AZ.val3
+            LDX #3
+            loop
+            {
+                LDA AZ.val0, X
+                EOR #0xFF
+                STA AZ.val0, X
+                DEX
+                if (MI) { break; }
+            }
             push();
             return;
         }
@@ -163,18 +159,14 @@ unit Expr
         CMP # Store.Tk.Num
         if (Z)
         {
-            LDY #1
-            LDA [AZ.tok], Y
-            STA AZ.val0
-            INY
-            LDA [AZ.tok], Y
-            STA AZ.val1
-            INY
-            LDA [AZ.tok], Y
-            STA AZ.val2
-            INY
-            LDA [AZ.tok], Y
-            STA AZ.val3
+            LDY #4
+            loop
+            {
+                LDA [AZ.tok], Y
+                STA AZ.val0-1, Y
+                DEY
+                if (Z) { break; }
+            }
             Store.Advance();
             push();
             return;
@@ -269,34 +261,34 @@ unit Expr
         LDA AZ.eval
         if (NZ) { pop(); return; }           // skipping: drop one, keep one
         pop();                               // the right operand -> ZP.TOP
-        LDA AZ.val0
-        STA ZP.TOP0
-        LDA AZ.val1
-        STA ZP.TOP1
-        LDA AZ.val2
-        STA ZP.TOP2
-        LDA AZ.val3
-        STA ZP.TOP3
+        LDX #3
+        loop
+        {
+            LDA AZ.val0, X
+            STA ZP.TOP0, X
+            DEX
+            if (MI) { break; }
+        }
         pop();                               // the left -> ZP.NEXT
-        LDA AZ.val0
-        STA ZP.NEXT0
-        LDA AZ.val1
-        STA ZP.NEXT1
-        LDA AZ.val2
-        STA ZP.NEXT2
-        LDA AZ.val3
-        STA ZP.NEXT3
+        LDX #3
+        loop
+        {
+            LDA AZ.val0, X
+            STA ZP.NEXT0, X
+            DEX
+            if (MI) { break; }
+        }
         LDA AZ.t0
         CMP # Store.Tk.Plus
         if (Z) { Long.Add(); result(); return; }
         CMP # Store.Tk.Minus
         if (Z) { Long.Sub(); result(); return; }
         CMP # Store.Tk.Star
-        if (Z) { Long.Mul(); result(); return; }
+        if (Z) { mul(); result(); return; }
         CMP # Store.Tk.Slash
-        if (Z) { Long.Div(); result(); return; }
+        if (Z) { div(); result(); return; }
         CMP # Store.Tk.Percent
-        if (Z) { Long.Mod(); result(); return; }
+        if (Z) { mod(); result(); return; }
         CMP # Store.Tk.And
         if (Z)
         {
@@ -378,28 +370,15 @@ unit Expr
             result();
             return;
         }
-        CMP # Store.Tk.AndAnd
-        if (Z)
+        CMP #(Store.Tk.AndAnd + 1)            // && or ||
+        if (NC)
         {
             nextNonZero();
-            PHA
-            topNonZero();
             STA AZ.t1
-            PLA
-            AND AZ.t1
-            setBool();
-            push();
-            return;
-        }
-        CMP # Store.Tk.OrOr
-        if (Z)
-        {
-            nextNonZero();
-            PHA
             topNonZero();
-            STA AZ.t1
-            PLA
-            ORA AZ.t1
+            LDX AZ.t0
+            CPX # Store.Tk.AndAnd
+            if (Z) { AND AZ.t1 } else { ORA AZ.t1 }
             setBool();
             push();
             return;
@@ -421,14 +400,14 @@ unit Expr
     // ZP.NEXT is the result
     result()
     {
-        LDA ZP.NEXT0
-        STA AZ.val0
-        LDA ZP.NEXT1
-        STA AZ.val1
-        LDA ZP.NEXT2
-        STA AZ.val2
-        LDA ZP.NEXT3
-        STA AZ.val3
+        LDX #3
+        loop
+        {
+            LDA ZP.NEXT0, X
+            STA AZ.val0, X
+            DEX
+            if (MI) { break; }
+        }
         push();
     }
 
@@ -459,6 +438,207 @@ unit Expr
         if (NZ) { LDA #1 }
     }
 
+    // ---- * / % (signed 32-bit, as System/Long's Mul, Div and Mod; small rather than quick) ----
+
+    // ZP.NEXT = NEXT * TOP (the low 32 bits). TOP is kept.
+    mul()
+    {
+        LDX #3
+        loop
+        {
+            LDA ZP.NEXT0, X
+            STA AZ.w0, X                     // the multiplier
+            LDA ZP.TOP0, X
+            STA AZ.w4, X                     // the multiplicand, shifted up a bit at a time
+            STZ ZP.NEXT0, X
+            DEX
+            if (MI) { break; }
+        }
+        loop
+        {
+            LDA AZ.w0
+            ORA AZ.w0+1
+            ORA AZ.w0+2
+            ORA AZ.w0+3
+            if (Z) { break; }                // no multiplier bits left
+            LSR AZ.w0+3
+            ROR AZ.w0+2
+            ROR AZ.w0+1
+            ROR AZ.w0
+            if (C)
+            {
+                CLC
+                LDX #0xFC                    // -4 up to 0 (zero page wraps), so C carries
+                loop
+                {
+                    LDA ZP.NEXT0+4, X
+                    ADC AZ.w4+4, X
+                    STA ZP.NEXT0+4, X
+                    INX
+                    if (Z) { break; }
+                }
+            }
+            ASL AZ.w4
+            ROL AZ.w4+1
+            ROL AZ.w4+2
+            ROL AZ.w4+3
+        }
+    }
+
+    // ZP.NEXT = NEXT / TOP, truncated toward zero (-2147483648 / -1 = -2147483648); NEXT is
+    // kept if TOP is 0.
+    div()
+    {
+        divide();
+        if (NC) { return; }
+        LDX # AZ.w0
+        LDA AZ.wQSign                        // the quotient's sign
+        signed();
+    }
+
+    // ZP.NEXT = NEXT % TOP, with the sign of NEXT; NEXT is kept if TOP is 0.
+    mod()
+    {
+        divide();
+        if (NC) { return; }
+        LDX # AZ.w8
+        LDA AZ.wSign                         // NEXT's sign
+        signed();
+    }
+
+    // X = a 32-bit magnitude in zero page, A bit 7 = its sign: ZP.NEXT = it.
+    signed()
+    {
+        if (MI) { negateAt(); }
+        LDY #0
+        loop
+        {
+            LDA 0x00, X
+            STA ZP.NEXT0, Y
+            INX
+            INY
+            CPY #4
+            if (Z) { break; }
+        }
+    }
+
+    // AZ.w0 = |NEXT| / |TOP|, AZ.w8 = the remainder, AZ.wSign bit 7 = NEXT's sign, AZ.wQSign =
+    // the quotient's sign. C clear (and ZP.LastError DivisionByZero) if TOP = 0.
+    divide()
+    {
+        LDA ZP.TOP0
+        ORA ZP.TOP1
+        ORA ZP.TOP2
+        ORA ZP.TOP3
+        if (Z)
+        {
+            LDA #0x30                        // ErrorID.DivisionByZero
+            STA ZP.LastError
+            CLC
+            return;
+        }
+        LDA ZP.NEXT3
+        STA AZ.wSign
+        EOR ZP.TOP3
+        STA AZ.wQSign
+        LDX #3
+        loop
+        {
+            LDA ZP.NEXT0, X
+            STA AZ.w0, X                     // the dividend, then the quotient
+            LDA ZP.TOP0, X
+            STA AZ.w4, X                     // the divisor
+            STZ AZ.w8, X                     // the remainder
+            DEX
+            if (MI) { break; }
+        }
+        LDX # AZ.w0
+        LDA AZ.w0+3
+        if (MI) { negateAt(); }
+        LDX # AZ.w4
+        LDA AZ.w4+3
+        if (MI) { negateAt(); }
+        LDY #32                              // the dividend's bits
+        loop                                 // a leading zero byte gives no quotient bits
+        {
+            LDA AZ.w0+3
+            if (NZ) { break; }
+            LDA AZ.w0+2
+            STA AZ.w0+3
+            LDA AZ.w0+1
+            STA AZ.w0+2
+            LDA AZ.w0
+            STA AZ.w0+1
+            STZ AZ.w0
+            TYA
+            SEC
+            SBC #8
+            TAY
+            if (Z) { break; }                // a zero dividend
+        }
+        CPY #0
+        if (NZ)
+        {
+            loop
+            {
+                ASL AZ.w0
+                ROL AZ.w0+1
+                ROL AZ.w0+2
+                ROL AZ.w0+3
+                ROL AZ.w8
+                ROL AZ.w8+1
+                ROL AZ.w8+2
+                ROL AZ.w8+3
+                // the remainder - the divisor, kept (and a quotient bit) if it is not negative
+                SEC
+                LDX #0xFC                        // -4 up to 0 (zero page wraps), so C borrows
+                loop
+                {
+                    LDA AZ.w8+4, X
+                    SBC AZ.w4+4, X
+                    STA AZ.w12+4, X
+                    INX
+                    if (Z) { break; }
+                }
+                if (C)
+                {
+                    LDX #3
+                    loop
+                    {
+                        LDA AZ.w12, X
+                        STA AZ.w8, X
+                        DEX
+                        if (MI) { break; }
+                    }
+                    INC AZ.w0
+                }
+                DEY
+                if (Z) { break; }
+            }
+        }
+        SEC
+    }
+
+    // negates the 32-bit value at zero page address X (X is kept)
+    negateAt()
+    {
+        SEC
+        LDY #4
+        loop
+        {
+            LDA #0
+            SBC 0x00, X
+            STA 0x00, X
+            INX
+            DEY
+            if (Z) { break; }
+        }
+        DEX
+        DEX
+        DEX
+        DEX
+    }
+
     // ---- names ----
 
     // The current token is an Id: Out: AZ.val = its value (AZ.vflags bit 0 set for an address).
@@ -469,7 +649,7 @@ unit Expr
         ValueOf();
     }
 
-    // AZ.decl = a declaration: Out: AZ.val = its value.
+    // AZ.decl = a declaration Find gave: Out: AZ.val = its value.
     ValueOf()
     {
         LDY # Names.dKind
@@ -485,45 +665,14 @@ unit Expr
             address();
             return;
         }
-        CMP # Names.Kind.String
-        if (Z)
-        {
-            Gen.DataUsed();
-            address();
-            return;
-        }
-        CMP # Names.Kind.Array
-        if (Z)
-        {
-            Gen.DataUsed();
-            address();
-            return;
-        }
-        LDA #(msgNotValue % 256)
-        STA ZP.STRL
-        LDA #(msgNotValue / 256)
-        STA ZP.STRH
-        Print.String();
-        LDY # Names.dName
-        LDA [AZ.decl], Y
-        STA AZ.nameL
-        INY
-        LDA [AZ.decl], Y
-        STA AZ.nameH
-        Names.PrintName();
-        Print.NewLine();
-        Asm.Stop();
+        Gen.DataUsed();                       // a String or Array (Find gives no other kind)
+        address();
     }
 
     // a method's or data's address (0 until it is laid out)
     address()
     {
-        LDY # Names.dValue
-        LDA [AZ.decl], Y
-        STA AZ.val0
-        INY
-        LDA [AZ.decl], Y
-        STA AZ.val1
+        known();
         STZ AZ.val2
         STZ AZ.val3
         LDA AZ.vflags
@@ -621,10 +770,8 @@ unit Expr
                 CMP # Names.State.Known
                 if (Z) { known(); break; }
             }
-            LDY # Names.dTok
+            LDY #(Names.dTok + 1)             // an expression (tokens are never below 0x0100)
             LDA [AZ.decl], Y
-            INY
-            ORA [AZ.decl], Y
             if (NZ)
             {
                 LDA AZ.t2
@@ -638,21 +785,16 @@ unit Expr
                 STA AZ.t2
                 break;
             }
-            LDY # Names.dExtra
-            LDA [AZ.decl], Y
-            INY
-            ORA [AZ.decl], Y
-            if (Z)
-            {
-                LDA #0
-                setBool();
-                break;
-            }
-            LDY # Names.dExtra
+            LDY # Names.dExtra                // the member before it
             LDA [AZ.decl], Y
             TAX
             INY
             LDA [AZ.decl], Y
+            if (Z)
+            {
+                setBool();                    // A = 0: the first member is 0
+                break;
+            }
             STA AZ.declH
             STX AZ.declL
             INC AZ.t2
@@ -685,10 +827,34 @@ unit Expr
     itself()
     {
         LDA #(msgItself % 256)
-        STA ZP.STRL
-        LDA #(msgItself / 256)
-        STA ZP.STRH
-        Asm.Fail();
+        LDY #(msgItself / 256)
+        Asm.FailAY();
+    }
+
+    // AZ.decl = a declaration: the cursor goes to its tokens, in its unit, file and line.
+    Enter()
+    {
+        LDY # Names.dTok
+        LDA [AZ.decl], Y
+        STA AZ.tokL
+        INY
+        LDA [AZ.decl], Y
+        STA AZ.tokH
+        LDY # Names.dUnit
+        LDA [AZ.decl], Y
+        STA AZ.unitL
+        INY
+        LDA [AZ.decl], Y
+        STA AZ.unitH
+        LDY # Names.dFile
+        LDA [AZ.decl], Y
+        STA AZ.file
+        INY
+        LDA [AZ.decl], Y
+        STA AZ.lineL
+        INY
+        LDA [AZ.decl], Y
+        STA AZ.lineH
     }
 
     // Evaluates AZ.decl's expression in its own unit, keeping the cursor, unit, line, file and
@@ -715,27 +881,7 @@ unit Expr
         PHA
         LDA AZ.declH
         PHA
-        LDY # Names.dTok
-        LDA [AZ.decl], Y
-        STA AZ.tokL
-        INY
-        LDA [AZ.decl], Y
-        STA AZ.tokH
-        LDY # Names.dUnit
-        LDA [AZ.decl], Y
-        STA AZ.unitL
-        INY
-        LDA [AZ.decl], Y
-        STA AZ.unitH
-        LDY # Names.dFile
-        LDA [AZ.decl], Y
-        STA AZ.file
-        INY
-        LDA [AZ.decl], Y
-        STA AZ.lineL
-        INY
-        LDA [AZ.decl], Y
-        STA AZ.lineH
+        Enter();
         STZ AZ.vflags
         Store.Skip();
         level0();
@@ -771,14 +917,8 @@ unit Expr
     unknown()
     {
         LDA #(msgUnknown % 256)
-        STA ZP.STRL
-        LDA #(msgUnknown / 256)
-        STA ZP.STRH
-        Asm.Where();
-        Print.String();
-        printId();
-        Print.NewLine();
-        Asm.Stop();
+        LDY #(msgUnknown / 256)
+        Asm.FailIdAY();
     }
 
     // Prints the current Id token (its parts joined by '.').

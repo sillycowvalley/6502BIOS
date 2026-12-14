@@ -9,12 +9,13 @@ unit Names
     //   +0 next (2)    the next entry in its hash bucket
     //   +2 decls (2)   its first declaration (0: none)
     //   +4 flags (1)   bit 0: #define'd, bit 1: a file read already, bit 2: Statement,
-    //                  bit 3: IsMnemonic
+    //                  bit 3: IsMnemonic, bits 4-6: BBRn ... SMBn's n
     //   +5 len (1)
     //   +6 the characters
     //   then, for a mnemonic, its opcode record (2)
     //
-    // A declaration (21 bytes), chained from its name entry in the order they were declared:
+    // A declaration (17 bytes, a member 19), chained from its name entry in the order they
+    // were declared:
     //   +0 next (2)    the next declaration of the same name
     //   +2 kind (1)    Kind
     //   +3 unit (2)    the unit it belongs to (a Unit declaration; a unit points at itself)
@@ -24,11 +25,9 @@ unit Names
     //                  then the size (2)
     //   +11 state (1)  Const, Member: State; Method: Flag; String, Array: Flag
     //   +12 name (2)   its name entry (Member: its enum's name entry)
-    //   +14 extra (2)  Member: the member before it (0: the first); Method: its line;
-    //                  Unit: 1 for the program
-    //   +16 file (1)   the file it is in
-    //   +17 line (2)   Const, Member, data: its line
-    //   +19 own (2)    Member: its own name entry
+    //   +14 file (1)   the file it is in
+    //   +15 line (2)   its line
+    //   +17 extra (2)  Member only: the member before it (0: the first)
 
     enum Kind
     {
@@ -73,11 +72,10 @@ unit Names
     const byte dValue = 7;
     const byte dState = 11;
     const byte dName  = 12;
-    const byte dExtra = 14;
-    const byte dFile  = 16;
-    const byte dLine  = 17;
-    const byte dOwn   = 19;
-    const byte declSize = 21;
+    const byte dFile  = 14;
+    const byte dLine  = 15;
+    const byte dExtra = 17;
+    const byte declSize = 17;     // a member's is 19
 
     // Keyword numbers: Names.Is(k) compares the name entry in AZ.name with keyword k.
     enum Kw
@@ -267,9 +265,7 @@ unit Names
         STA AZ.rL
         LDA AZ.qH
         STA AZ.rH
-        OpTable.Find();                       // AZ.r = the characters, AZ.len
-        LDA #0
-        if (C) { LDA # IsMnemonic }
+        OpTable.Find();                       // AZ.r = the characters, AZ.len: A = flags
         STA AZ.t2
         CLC
         LDA AZ.len
@@ -337,13 +333,17 @@ unit Names
         }
     }
 
-    // AZ.name: Out: Z clear and AZ.opRec = its opcode record if it is a mnemonic, Z set if not.
+    // AZ.name: Out: Z clear, AZ.opRec = its opcode record and AZ.opDig = n x 16 (BBRn ... SMBn) if
+    // it is a mnemonic, Z set if not.
     Mnemonic()
     {
         LDY # oFlags
         LDA [AZ.name], Y
         AND # IsMnemonic
         if (Z) { return; }
+        LDA [AZ.name], Y
+        AND #0x70
+        STA AZ.opDig
         INY                                   // oLen
         LDA [AZ.name], Y
         CLC
@@ -361,13 +361,18 @@ unit Names
     NewDecl()
     {
         STA AZ.kind
-        LDA # declSize
+        LDY # declSize
+        CMP # Kind.Member
+        if (Z) { LDY #(declSize + 2) }
+        PHY
+        TYA
         Store.AllocSym();
         LDA AZ.pL
         STA AZ.declL
         LDA AZ.pH
         STA AZ.declH
-        LDY # (declSize - 1)
+        PLY
+        DEY
         LDA #0
         loop
         {
@@ -399,48 +404,29 @@ unit Names
         INY
         LDA AZ.lineH
         STA [AZ.decl], Y
-        // append to the name's chain
-        LDY # oDecls
-        LDA [AZ.name], Y
-        INY
-        ORA [AZ.name], Y
-        if (Z)
-        {
-            DEY
-            LDA AZ.declL
-            STA [AZ.name], Y
-            INY
-            LDA AZ.declH
-            STA [AZ.name], Y
-            return;
-        }
-        LDY # oDecls
-        LDA [AZ.name], Y
+        // append to the name's chain: AZ.p walks its links (the name's decls, then each next;
+        // a declaration is never below 0x4000, so a link is 0 when its high byte is)
+        CLC
+        LDA AZ.nameL
+        ADC # oDecls
         STA AZ.pL
-        INY
-        LDA [AZ.name], Y
+        LDA AZ.nameH
+        ADC #0
         STA AZ.pH
         loop
         {
-            LDY # dNext
+            LDY #1
             LDA [AZ.p], Y
-            INY
-            ORA [AZ.p], Y
             if (Z) { break; }
-            LDY # dNext
-            LDA [AZ.p], Y
             TAX
-            INY
-            LDA [AZ.p], Y
-            STA AZ.pH
-            STX AZ.pL
+            LDA [AZ.p]
+            STA AZ.pL
+            STX AZ.pH
         }
-        LDY # dNext
-        LDA AZ.declL
-        STA [AZ.p], Y
-        INY
         LDA AZ.declH
         STA [AZ.p], Y
+        LDA AZ.declL
+        STA [AZ.p]
     }
 
     // Prints the name entry AZ.name's characters.

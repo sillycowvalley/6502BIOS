@@ -66,7 +66,7 @@ turn, `BIOSInterface.asm`, `BIOSInterface`, then both with the last part in lowe
 
 ## Memory
 
-asm's code is 12,328 bytes, from 0x0B00 to 0x3B27. Its arena (the source's tokens, names and
+asm's code is 10,987 bytes, from 0x0B00 to 0x35EA. Its arena (the source's tokens, names and
 declarations) starts at the page after the code and runs to 0xCFFF, about 37K: every page the
 code grows past a page boundary costs every program 256 bytes, and every page it shrinks below
 one gives them 256 more. Tokens grow up from the start, names and declarations down from the end:
@@ -74,16 +74,16 @@ one gives them 256 more. Tokens grow up from the start, names and declarations d
 - a token is a byte (a symbol, a line mark), a number (2 or 5 bytes), a string (2 + its
   characters) or a name: 2 bytes a part (`LDA` 2, `ZP.ACCL` 4), the address of its name entry;
 - a name entry is 6 bytes and its characters (2 more for a mnemonic), at an even address;
-- a declaration is 21 bytes.
+- a declaration is 17 bytes (an enum member 19).
 
 `AsmTests.ArenaLeft` builds C samples with `cc` (which chains to asm) and reports what asm leaves
 free; it fails if a figure shrinks by more than 10%.
 
 | Program (with the C runtime and System units) | Free |
 |---|---:|
-| `hello.c` | 34,062 |
-| `sieve.c` | 31,485 |
-| `snake.c` (and the OLED unit: 20.3K of tokens, 285 names, 190 declarations) | 10,053 |
+| `hello.c` | 35,838 |
+| `sieve.c` | 33,146 |
+| `snake.c` (and the OLED unit: 19.3K of tokens, 285 names, 190 declarations) | 12,325 |
 
 ## Open issues
 
@@ -95,6 +95,8 @@ free; it fails if a figure shrinks by more than 10%.
   different units (the current unit's, else the first declared, is taken), instructions the CPU
   define does not have, immediate values over a byte.
 - Memory: CC and EDIT do not fit in the arena ([Memory](#memory)).
+- An error found once a statement's last token is read (`break;` outside a loop, a mode the
+  instruction lacks) is reported with the line after it.
 - At most 32 files, 255 labels and 255 branches in a method, 128 methods and 128 strings or arrays.
 - `uses` paths are relative to the file, or start at `/`. A unit found in neither place is
   reported with both paths: `file not found: /usr/Interface/ZeroPage.asm or
@@ -112,14 +114,16 @@ more than 10%.
 
 | Source | Cycles | Time |
 |---|---:|---:|
-| `sieve.asm` (5.6 KB, from `sieve.c`) | 4,987,194 | 0.36 s |
-| `snake.asm` (38.3 KB, from `snake.c`) | 28,625,085 | 2.04 s |
+| `sieve.asm` (5.6 KB, from `sieve.c`) | 4,847,824 | 0.35 s |
+| `snake.asm` (38.3 KB, from `snake.c`) | 28,499,710 | 2.04 s |
 
-`Benchmarks/Sieve.asm` (with the System units it uses) takes 0.85 s.
+`Benchmarks/Sieve.asm` (with the System units it uses) takes 0.86 s.
 
 Where the time goes, for `snake.asm`: reading the files (the BIOS's `FileNextStream`, 256 bytes
 a call) is about 12%, turning lines into tokens about 25%, and sizing and writing the methods
 about 40%. asm reads each chunk straight into its line buffer, leaving out the spaces and tabs a
-line starts with and the lines that are `//` comments (each skipped by a loop of its own), looks keywords up by a flag on
-their name entries, parses expressions by precedence climbing, and stops scanning an
-instruction's modes at the first one past the one it wants (the table keeps them in order).
+line starts with and the lines that are `//` comments (each skipped by a loop of its own), looks
+keywords up by a flag on their name entries, parses expressions by precedence climbing, and stops
+scanning an instruction's modes at the first one past the one it wants (the table keeps them in
+order). Its `*`, `/` and `%` are shift-and-add and shift-and-subtract loops (small rather than
+quick: constant expressions seldom use them).

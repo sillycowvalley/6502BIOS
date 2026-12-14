@@ -82,10 +82,8 @@ unit Gen
         if (Z)
         {
             LDA #(msgNoApplet % 256)
-            STA ZP.STRL
-            LDA #(msgNoApplet / 256)
-            STA ZP.STRH
-            Asm.Fail();
+            LDY #(msgNoApplet / 256)
+            Asm.FailAY();
         }
         // Hopper() in the program
         LDA # Names.Kw.Hopper
@@ -102,10 +100,8 @@ unit Gen
             if (Z)
             {
                 LDA #(msgNoHopper % 256)
-                STA ZP.STRL
-                LDA #(msgNoHopper / 256)
-                STA ZP.STRH
-                Asm.Fail();
+                LDY #(msgNoHopper / 256)
+                Asm.FailAY();
             }
             LDY # Names.dKind
             LDA [AZ.decl], Y
@@ -220,10 +216,8 @@ unit Gen
         if (C)
         {
             LDA #(msgTooBig % 256)
-            STA ZP.STRL
-            LDA #(msgTooBig / 256)
-            STA ZP.STRH
-            Asm.Fail();
+            LDY #(msgTooBig / 256)
+            Asm.FailAY();
         }
     }
 
@@ -354,30 +348,10 @@ unit Gen
         PHA
         LDA AZ.unitH
         PHA
-        LDY # Names.dUnit
-        LDA [AZ.decl], Y
-        STA AZ.unitL
-        INY
-        LDA [AZ.decl], Y
-        STA AZ.unitH
+        Expr.Enter();
         LDY # Names.dState
         LDA [AZ.decl], Y
         STA AZ.t3                             // Flag.Words
-        LDY # Names.dTok
-        LDA [AZ.decl], Y
-        STA AZ.tokL
-        INY
-        LDA [AZ.decl], Y
-        STA AZ.tokH
-        LDY # Names.dFile
-        LDA [AZ.decl], Y
-        STA AZ.file
-        INY
-        LDA [AZ.decl], Y
-        STA AZ.lineL
-        INY
-        LDA [AZ.decl], Y
-        STA AZ.lineH
         LDA AZ.declL
         PHA
         LDA AZ.declH
@@ -522,27 +496,11 @@ unit Gen
     // One pass over AZ.method's body (AZ.pass): from its '{' to the closing RTS.
     body()
     {
-        LDY # Names.dUnit
-        LDA [AZ.method], Y
-        STA AZ.unitL
-        INY
-        LDA [AZ.method], Y
-        STA AZ.unitH
-        LDY # Names.dTok
-        LDA [AZ.method], Y
-        STA AZ.tokL
-        INY
-        LDA [AZ.method], Y
-        STA AZ.tokH
-        LDY # Names.dFile
-        LDA [AZ.method], Y
-        STA AZ.file
-        LDY # Names.dExtra
-        LDA [AZ.method], Y
-        STA AZ.lineL
-        INY
-        LDA [AZ.method], Y
-        STA AZ.lineH
+        LDA AZ.methodL
+        STA AZ.declL
+        LDA AZ.methodH
+        STA AZ.declH
+        Expr.Enter();
         STZ AZ.pcL
         STZ AZ.pcH
         STZ AZ.nLabels
@@ -596,10 +554,8 @@ unit Gen
         if (Z)
         {
             LDA #(msgLabels % 256)
-            STA ZP.STRL
-            LDA #(msgLabels / 256)
-            STA ZP.STRH
-            Asm.Fail();
+            LDY #(msgLabels / 256)
+            Asm.FailAY();
         }
     }
 
@@ -631,19 +587,9 @@ unit Gen
             jumpTarget();
             return;
         }
-        // short: remember where it branches from
-        CLC
-        LDA AZ.pcL
-        ADC #2
-        STA AZ.brFromLo, X
-        LDA AZ.pcH
-        ADC #0
-        STA AZ.brFromHi, X
-        LDA AZ.target
-        STA AZ.brLabel, X
         LDA #0x80
-        node();
-        offset();
+        LDY #0                                // not a bit branch
+        shortBranch();
     }
 
     // A = label: JMP (a 'JMP label' written in the source: always long)
@@ -712,11 +658,22 @@ unit Gen
             jumpTarget();
             return;
         }
-        CLC
-        LDA AZ.pcL
-        ADC #2
+        LDA AZ.opcode
         LDY AZ.bitBr
-        if (NZ) { INC A }
+        shortBranch();
+    }
+
+    // X = the branch's number, A = its opcode, Y = 1 for a bit branch (its zero page byte in
+    // AZ.zpv), AZ.target = its label: the branch, its offset filled in once the label is known.
+    shortBranch()
+    {
+        STA AZ.opcode
+        PHY
+        LDA #2                                // where it branches from: after it
+        CPY #0
+        if (NZ) { LDA #3 }
+        CLC
+        ADC AZ.pcL
         STA AZ.brFromLo, X
         LDA AZ.pcH
         ADC #0
@@ -725,7 +682,7 @@ unit Gen
         STA AZ.brLabel, X
         LDA AZ.opcode
         node();
-        LDA AZ.bitBr
+        PLY
         if (NZ)
         {
             LDA AZ.zpv
@@ -869,10 +826,8 @@ unit Gen
         if (Z)
         {
             LDA #(msgNoLoop % 256)
-            STA ZP.STRL
-            LDA #(msgNoLoop / 256)
-            STA ZP.STRH
-            Asm.Fail();
+            LDY #(msgNoLoop / 256)
+            Asm.FailAY();
         }
         CPX #0
         if (NZ) { LDA AZ.loopBreak-1, Y }
@@ -958,14 +913,8 @@ unit Gen
     notMethod()
     {
         LDA #(msgNotMethod % 256)
-        STA ZP.STRL
-        LDA #(msgNotMethod / 256)
-        STA ZP.STRH
-        Asm.Where();
-        Print.String();
-        Expr.printId();
-        Print.NewLine();
-        Asm.Stop();
+        LDY #(msgNotMethod / 256)
+        Asm.FailIdAY();
     }
 
     // AZ.decl = an inline method: its body here, in its own unit, outside any loop
@@ -990,27 +939,7 @@ unit Gen
         LDA AZ.depth
         PHA
         STZ AZ.loopSP
-        LDY # Names.dUnit
-        LDA [AZ.decl], Y
-        STA AZ.unitL
-        INY
-        LDA [AZ.decl], Y
-        STA AZ.unitH
-        LDY # Names.dTok
-        LDA [AZ.decl], Y
-        STA AZ.tokL
-        INY
-        LDA [AZ.decl], Y
-        STA AZ.tokH
-        LDY # Names.dFile
-        LDA [AZ.decl], Y
-        STA AZ.file
-        LDY # Names.dExtra
-        LDA [AZ.decl], Y
-        STA AZ.lineL
-        INY
-        LDA [AZ.decl], Y
-        STA AZ.lineH
+        Expr.Enter();
         INC AZ.inlineD
         block();
         DEC AZ.inlineD
@@ -1047,7 +976,8 @@ unit Gen
         0x50,   // NV BVC
     };
 
-    ifStatement()
+    // Past the keyword and its '(', at a name: Out: AZ.name = its first part, A = its parts.
+    parenName()
     {
         Store.Advance();
         LDA # Store.Tk.LParen
@@ -1055,8 +985,13 @@ unit Gen
         Store.Kind();
         CMP # Store.Tk.Id
         if (NC) { Asm.Syntax(); }
-        STZ AZ.bitBr                          // 1: a bit branch
         Store.IdFirst();
+    }
+
+    ifStatement()
+    {
+        STZ AZ.bitBr                          // 1: a bit branch
+        parenName();
         // BBSn / BBRn zp?
         Names.Mnemonic();
         if (NZ)
@@ -1176,13 +1111,7 @@ unit Gen
     // switch that the IDE would make a jump table is refused.
     switchStatement()
     {
-        Store.Advance();
-        LDA # Store.Tk.LParen
-        Store.Expect();
-        Store.Kind();
-        CMP # Store.Tk.Id
-        if (NC) { Asm.Syntax(); }
-        Store.IdFirst();
+        parenName();
         LDA #0xC9                             // CMP #
         STA AZ.t1
         LDA # Names.Kw.A
@@ -1287,10 +1216,8 @@ unit Gen
             if (NZ)
             {
                 LDA #(msgCase % 256)
-                STA ZP.STRL
-                LDA #(msgCase / 256)
-                STA ZP.STRH
-                Asm.Fail();
+                LDY #(msgCase / 256)
+                Asm.FailAY();
             }
             Store.Advance();
             LDA # Store.Tk.Colon
@@ -1333,10 +1260,8 @@ unit Gen
     tableError()
     {
         LDA #(msgTable % 256)
-        STA ZP.STRL
-        LDA #(msgTable / 256)
-        STA ZP.STRH
-        Asm.Fail();
+        LDY #(msgTable / 256)
+        Asm.FailAY();
     }
 
     // A case's block. Out: C set if it is exactly one call.
@@ -1381,18 +1306,15 @@ unit Gen
             if (C) { return; }
         }
         // a mnemonic with one mode: relative, bit branch or implied are decided by it
-        LDY #4
-        LDA [AZ.opRec], Y                     // how many modes
+        OpTable.Modes();                      // A = how many, X = the list
         CMP #1
         if (Z)
         {
-            INY
-            LDA [AZ.opRec], Y                 // the mode
-            INY
+            LDA OpTable.modeLists+1, X        // the mode
             CMP # OpTable.Mode.Relative
             if (Z)
             {
-                LDA [AZ.opRec], Y             // the opcode
+                OpTable.Lookup();             // the opcode
                 STZ AZ.bitBr
                 branchOperand();
                 return;
@@ -1400,7 +1322,7 @@ unit Gen
             CMP # OpTable.Mode.ZeroPageRelative
             if (Z)
             {
-                LDA [AZ.opRec], Y
+                OpTable.Lookup();
                 PHA
                 Expr.Eval();
                 LDA AZ.val0
@@ -1416,7 +1338,7 @@ unit Gen
             CMP # OpTable.Mode.Implied
             if (Z)
             {
-                LDA [AZ.opRec], Y
+                OpTable.Lookup();
                 node();
                 return;
             }
@@ -1424,8 +1346,7 @@ unit Gen
         else
         {
             // modes are in increasing order: Accumulator, if there, is the first
-            INY
-            LDA [AZ.opRec], Y
+            LDA OpTable.modeLists+1, X
             CMP # OpTable.Mode.Accumulator
             if (Z)
             {
@@ -1571,10 +1492,8 @@ unit Gen
         if (NC)
         {
             LDA #(msgMode % 256)
-            STA ZP.STRL
-            LDA #(msgMode / 256)
-            STA ZP.STRH
-            Asm.Fail();
+            LDY #(msgMode / 256)
+            Asm.FailAY();
         }
         node();
         LDA AZ.mode
