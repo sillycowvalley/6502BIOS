@@ -400,7 +400,7 @@ not keep Y. IDs `0x52`-`0x5E` answer `InvalidSystemCall` (the v3 BIOS still has 
   larger exponent as the first (no exchange), then lines up the other a byte at a time, then a
   bit. Operands that are both ordinary numbers skip the checks for zero, infinity and NaN, and
   the comparisons work on the bit patterns without unpacking. The Mandelbrot samples
-  (`fmandel.c`, `mandoled.asm`) draw the whole set in 35.4 s and 33.6 s at 14 MHz.
+  (`fmandel.c`, `mandoled.asm`) draw the whole set in 35.0 s and 33.3 s at 14 MHz.
 
 `Long.asm` uses no other unit, and `Float.asm` only `FloatPrint.asm` beside it (Print's digits,
 a separate file to keep each under the 32K a BIOS file holds): outside themselves they name only
