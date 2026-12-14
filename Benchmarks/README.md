@@ -30,8 +30,8 @@ which writes `sieve.asm` and chains to `asm`: [CC.md](../Applets/C/Docs/CC.md)).
 
 | Benchmark | Assembly | C | C cycles | C is slower by |
 |---|---:|---:|---:|---:|
-| BYTE sieve | 0.76 s | 0.89 s (`sieve.c`) | 12,448,778 | 1.17 x |
-| Mandelbrot | 4.16 s | 4.82 s (`mandel.c`) | 67,536,910 | 1.16 x |
+| BYTE sieve | 0.76 s | 0.89 s (`sieve.c`) | 12,448,896 | 1.17 x |
+| Mandelbrot | 4.16 s | 4.69 s (`mandel.c`) | 65,696,211 | 1.13 x |
 
 The tests are `tests/Hopper6502.Bios.Tests/RegularBenchmarkTests.cs`. They build and run
 each benchmark (the C ones compiled by cc and asm on the emulated board), check what it prints (the Mandelbrot picture and the cruncher's numbers are
@@ -74,7 +74,7 @@ to the count. Built on the board and run there (14 MHz, cycles from the Enter to
 | | Assembly | C | VM |
 |---|---:|---:|---:|
 | Seconds at 14 MHz | 0.83 | 0.89 | 5.84 |
-| Cycles | 11,649,587 | 12,448,778 | 81,780,781 |
+| Cycles | 11,649,587 | 12,472,621 | 81,780,781 |
 | Slower than assembly by | 1 x | 1.07 x | 7 x |
 
 The assembly figure is the board's own `asm` build, which has no optimiser (0.76 s from the IDE).
@@ -101,9 +101,9 @@ in assembly, `CALL`/`RET` in the VM). Prints `Fibo (16) = 987` and the milliseco
 
 | | Assembly | C | VM |
 |---|---:|---:|---:|
-| Seconds at 14 MHz | 4.44 | 4.83 | 6.04 |
-| Cycles | 62,228,530 | 67,655,117 | 84,555,602 |
-| Slower than assembly by | 1 x | 1.1 x | 1.4 x |
+| Seconds at 14 MHz | 4.44 | 4.70 | 6.04 |
+| Cycles | 62,228,530 | 65,731,776 | 84,555,602 |
+| Slower than assembly by | 1 x | 1.06 x | 1.4 x |
 
 `Mandel.vma` keeps its variables as signed words in zero page and makes every multiplication
 and division with the VM's signed `MULI` and `DIVI` (truncated toward zero). These are quick for
@@ -116,9 +116,9 @@ and the milliseconds, timed over the whole run.
 
 | | Assembly | C | VM |
 |---|---:|---:|---:|
-| Seconds at 14 MHz | 4.28 | 4.10 | 6.70 |
-| Cycles | 59,988,876 | 57,367,571 | 93,847,833 |
-| Slower than assembly by | 1 x | 0.96 x | 1.6 x |
+| Seconds at 14 MHz | 4.28 | 4.02 | 6.70 |
+| Cycles | 59,988,876 | 56,213,073 | 93,847,833 |
+| Slower than assembly by | 1 x | 0.94 x | 1.6 x |
 
 All three make every division and multiplication: the assembly with its own shift-and-subtract
 `udivide` (16 passes) and `umultiply`, the C through cc's runtime, the VM with its unsigned `DIVW`
