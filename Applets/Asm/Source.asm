@@ -1234,37 +1234,32 @@ unit Source
         }
     }
 
-    // A dotted name: Id n parts
+    // A dotted name: each part its name entry, high byte first (Store.Tk)
     identifier()
     {
-        // remember where its count goes
-        LDA # Store.Tk.Id
-        Store.Put();
-        LDA AZ.tokWL
-        STA AZ.sL
-        LDA AZ.tokWH
-        STA AZ.sH
-        LDA #0
-        Store.Put();                         // the count, filled in below
         loop
         {
             word();                          // one part
-            Store.PutName();
-            LDA [AZ.s]
-            INC A
-            STA [AZ.s]
+            LDA AZ.nameH
+            Store.Put();
+            // another part follows: '.' then a letter or '_'
             LDX AZ.linePos
             LDA AZ.lineBuf, X
             CMP #'.'
-            if (NZ) { return; }
-            LDA AZ.lineBuf+1, X
-            CMP #'_'
-            if (NZ)
+            CLC
+            if (Z)
             {
-                isLetter();
-                if (NC) { return; }
+                LDA AZ.lineBuf+1, X
+                CMP #'_'                     // C set for '_'
+                if (NZ) { isLetter(); }
             }
-            INC AZ.linePos                   // past the '.'
+            LDA AZ.nameL
+            if (C) { ORA #1 INC AZ.linePos }  // past the '.'
+            STA AZ.t2
+            Store.Put();
+            LDA AZ.t2
+            LSR A
+            if (NC) { return; }
         }
     }
 

@@ -132,7 +132,7 @@ unit AZ
     const byte index    = 0xC0;     // an operand's index register: 0, 1 X, 2 Y
     const byte neg      = 0xC1;     // a written branch offset is negative
     const byte bitBr    = 0xC2;     // the branch is BBR/BBS (its zero page byte in zpv)
-    const byte pk       = 0xC3;     // Store.PeekKind's token cursor
+    const byte pk       = 0xC3;     // Store.PeekKind: the token cursor kept
     const byte pkL      = 0xC3;
     const byte pkH      = 0xC4;
 

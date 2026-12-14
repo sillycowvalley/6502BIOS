@@ -762,7 +762,7 @@ unit Gen
         CMP # Store.Tk.Semi
         if (Z) { Store.Advance(); return; }
         CMP # Store.Tk.Id
-        if (NZ) { Asm.Syntax(); }
+        if (NC) { Asm.Syntax(); }
         Store.IsStatementKw();
         if (NZ) { keywordStatement(); return; }
         plainStatement();
@@ -779,8 +779,8 @@ unit Gen
         if (Z)
         {
             // "Name ( )" is a call, even of a mnemonic's name
-            LDA #1
-            Store.PeekMore();
+            LDA #2
+            Store.PeekKind();
             CMP # Store.Tk.RParen
             if (Z) { call(); return; }
             LDA # Store.Tk.LParen
@@ -1054,7 +1054,7 @@ unit Gen
         Store.Expect();
         Store.Kind();
         CMP # Store.Tk.Id
-        if (NZ) { Asm.Syntax(); }
+        if (NC) { Asm.Syntax(); }
         STZ AZ.bitBr                          // 1: a bit branch
         Store.IdFirst();
         // BBSn / BBRn zp?
@@ -1181,7 +1181,7 @@ unit Gen
         Store.Expect();
         Store.Kind();
         CMP # Store.Tk.Id
-        if (NZ) { Asm.Syntax(); }
+        if (NC) { Asm.Syntax(); }
         Store.IdFirst();
         LDA #0xC9                             // CMP #
         STA AZ.t1
@@ -1494,7 +1494,7 @@ unit Gen
             {
                 Store.Kind();
                 CMP # Store.Tk.Id
-                if (Z)
+                if (C)
                 {
                     Store.IdFirst();
                     CMP #1
@@ -1613,7 +1613,7 @@ unit Gen
         if (Z) { CLC return; }
         Store.Kind();
         CMP # Store.Tk.Id
-        if (NZ) { CLC return; }
+        if (NC) { CLC return; }
         Store.IdFirst();
         CMP #2
         if (NZ) { CLC return; }
@@ -1644,7 +1644,7 @@ unit Gen
         CMP # Store.Tk.Tilde
         if (Z) { SEC return; }
         CMP # Store.Tk.Id
-        if (NZ) { CLC return; }
+        if (NC) { CLC return; }
         // not a keyword that starts a statement
         Store.IsStatementKw();
         if (NZ) { CLC return; }
@@ -1656,8 +1656,8 @@ unit Gen
         CMP # Store.Tk.LParen
         if (Z)
         {
-            LDA #1
-            Store.PeekMore();
+            LDA #2
+            Store.PeekKind();
             CMP # Store.Tk.RParen
             if (Z) { CLC return; }
         }
@@ -1685,7 +1685,7 @@ unit Gen
         STA AZ.opcode
         Store.Kind();
         CMP # Store.Tk.Id
-        if (Z)
+        if (C)
         {
             Store.IdFirst();
             userLabel();

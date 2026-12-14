@@ -160,7 +160,7 @@ public class BenchmarkTests
         public const long CFile = 501_872;
         public const long Hex = 19_310_527;
         public const long LoadVasm = 619_703;
-        public const long AsmSieveC = 4_776_369;
-        public const long AsmSnakeC = 28_803_771;
+        public const long AsmSieveC = 4_870_582;
+        public const long AsmSnakeC = 29_641_059;
     }
 }
