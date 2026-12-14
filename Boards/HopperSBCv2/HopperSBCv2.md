@@ -43,8 +43,12 @@ shows the higher figure.
 The capture is drawn to be read: ten titled frames, left to right in signal order (Clock, Reset
 and NMI, CPU, Address decode, RAM, ROM, VIA, UART, Power, Headers). Inside a frame the parts are
 wired; a net label marks where a signal leaves its frame. The system bus (A0-A15, D0-D7, RWB, PHI2,
-`/MRD`, `/MWR`) is labelled at every pin, and so is every connector pin in Headers. One page:
-`Infographics/HopperSBCv2_Block_Diagram.png`.
+`/MRD`, `/MWR`) is labelled at every pin, and so is every connector pin in Headers. Each chip power
+pin has its own VCC or GND symbol beside it, so no power wire crosses a signal; the headers keep
+one ground chain each (a rail symbol is 4 cells tall, the header pitch 1). The decoupling caps,
+with their own VCC and GND symbols, are on the layer "Decoupling". Hide it to read the sheet, but
+show it again before Build or Export: TTLSim leaves a hidden layer out of both, and the export
+says nothing. One page: `Infographics/HopperSBCv2_Block_Diagram.png`.
 
 ```mermaid
 flowchart LR
