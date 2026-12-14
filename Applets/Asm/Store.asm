@@ -10,7 +10,9 @@ unit Store
     //   NLs n                  n new lines
     //   File i                 a file's tokens start (file i, line 1)
     //   Resume i lineL lineH   back in file i at a line, after a unit it used
-    //   Id n e1 .. en          a name of n parts ("ZP.ACCL": 2), each a name entry (2 bytes)
+    //   a name of n parts ("ZP.ACCL": 2): each part its name entry's address, high byte first,
+    //   then the low byte with bit 0 set when another part follows (name entries are at even
+    //   addresses from 0x4000 up, so a name's first byte is Id or more)
     //   Num b0 b1 b2 b3        a number (32-bit)
     //   Byte b                 a number 0-255
     //   Str n c1 .. cn         a string's characters (escapes done)
@@ -18,12 +20,13 @@ unit Store
 
     enum Tk
     {
-        Eof = 0, NL = 1, NLs = 2, File = 3, Resume = 4, Id = 5, Num = 6, Byte = 7, Str = 8,
+        Eof = 0, NL = 1, NLs = 2, File = 3, Resume = 4, Num = 6, Byte = 7, Str = 8,
         LBrace = 0x10, RBrace = 0x11, LParen = 0x12, RParen = 0x13, LBracket = 0x14, RBracket = 0x15,
         Semi = 0x16, Comma = 0x17, Colon = 0x18, Hash = 0x19, Assign = 0x1A, Dot = 0x1B, Other = 0x1F,
         OrOr = 0x20, AndAnd = 0x21, Or = 0x22, Xor = 0x23, And = 0x24, Eq = 0x25, Ne = 0x26,
         Lt = 0x27, Gt = 0x28, Le = 0x29, Ge = 0x2A, Shl = 0x2B, Shr = 0x2C,
         Plus = 0x2D, Minus = 0x2E, Star = 0x2F, Slash = 0x30, Percent = 0x31, Tilde = 0x32, Bang = 0x33,
+        Id = 0x40,
     }
 
     const string msgNoRoom = "out of memory\n";
@@ -76,6 +79,8 @@ unit Store
         SBC #0
         STA AZ.symTopH
         STA AZ.pH
+        CMP # Tk.Id                           // names stay at 0x4000 and up
+        if (NC) { noRoom(); }
         checkRoom();
     }
 
@@ -98,14 +103,16 @@ unit Store
             LDA AZ.t3
             CMP AZ.symTopL
         }
-        if (C)
-        {
-            LDA #(msgNoRoom % 256)
-            STA ZP.STRL
-            LDA #(msgNoRoom / 256)
-            STA ZP.STRH
-            Asm.Fail();
-        }
+        if (C) { noRoom(); }
+    }
+
+    noRoom()
+    {
+        LDA #(msgNoRoom % 256)
+        STA ZP.STRL
+        LDA #(msgNoRoom / 256)
+        STA ZP.STRH
+        Asm.Fail();
     }
 
     // Appends A to the token store.
@@ -230,15 +237,29 @@ unit Store
     Size()
     {
         LDA [AZ.tok]
+        CMP # Tk.Id
+        if (C)
+        {
+            LDY #1                            // a name: 2 bytes a part
+            loop
+            {
+                LDA [AZ.tok], Y
+                INY
+                INY
+                LSR A
+                if (NC) { break; }
+            }
+            DEY
+            TYA
+            return;
+        }
         CMP #(Tk.Str + 1)
         if (C) { LDA #1 return; }
         TAX
         LDA sizes, X
         if (NZ) { return; }
         LDY #1
-        LDA [AZ.tok], Y                       // Id: 2 + 2 x parts, Str: 2 + characters
-        CPX # Tk.Id
-        if (Z) { ASL A }
+        LDA [AZ.tok], Y                       // Str: 2 + characters
         INC A
         INC A
     }
@@ -247,96 +268,86 @@ unit Store
     // AZ.tok and the line are kept.
     PeekKind()
     {
+        STA AZ.t2
         LDX AZ.tokL
         STX AZ.pkL
         LDX AZ.tokH
         STX AZ.pkH
-        PeekMore();
-    }
-
-    // After PeekKind: A = n (1, 2 ...): Out: A = the kind of the nth token after the one it found.
-    PeekMore()
-    {
-        STA AZ.t2
         loop
         {
-            // past the token
-            LDA [AZ.pk]
-            CMP #(Tk.Str + 1)
-            if (C) { LDA #1 }
-            else
+            Size();
+            addTok();
+            loop                              // past the line marks (not counted)
             {
-                TAX
-                LDA sizes, X
-                if (Z)
-                {
-                    LDY #1
-                    LDA [AZ.pk], Y
-                    CPX # Tk.Id
-                    if (Z) { ASL A }
-                    INC A
-                    INC A
-                }
-            }
-            CLC
-            ADC AZ.pkL
-            STA AZ.pkL
-            if (C) { INC AZ.pkH }
-            // past the marks after it
-            loop
-            {
-                LDA [AZ.pk]
+                LDA [AZ.tok]
+                CMP # Tk.NL
+                if (NC) { break; }            // Eof
+                CMP # Tk.File
+                if (Z) { break; }
                 CMP #(Tk.Resume + 1)
                 if (C) { break; }
-                CMP # Tk.NL
-                if (Z) { LDA #1 }
-                else
-                {
-                    CMP # Tk.NLs
-                    if (Z) { LDA #2 }
-                    else
-                    {
-                        CMP # Tk.Resume
-                        if (NZ) { break; }
-                        LDA #4
-                    }
-                }
-                CLC
-                ADC AZ.pkL
-                STA AZ.pkL
-                if (C) { INC AZ.pkH }
+                TAX
+                LDA sizes, X
+                addTok();
             }
             DEC AZ.t2
             if (Z) { break; }
         }
-        LDA [AZ.pk]
+        LDA [AZ.tok]
+        LDX AZ.pkL
+        STX AZ.tokL
+        LDX AZ.pkH
+        STX AZ.tokH
     }
 
     // The current token is an Id: Out: A = its parts, AZ.name = its first part's entry.
     IdFirst()
     {
-        LDY #2
-        LDA [AZ.tok], Y
-        STA AZ.nameL
-        INY
-        LDA [AZ.tok], Y
+        LDA [AZ.tok]
         STA AZ.nameH
         LDY #1
         LDA [AZ.tok], Y
+        AND #0xFE
+        STA AZ.nameL
+        LDX #1
+        loop
+        {
+            LDA [AZ.tok], Y
+            LSR A
+            if (NC) { break; }
+            INX
+            INY
+            INY
+        }
+        TXA
     }
 
     // The current token is an Id: A = part (0, 1, 2): Out: AZ.name = that part's entry.
     IdPart()
     {
         ASL A
-        CLC
-        ADC #2
         TAY
         LDA [AZ.tok], Y
-        STA AZ.nameL
+        STA AZ.nameH
         INY
         LDA [AZ.tok], Y
+        AND #0xFE
+        STA AZ.nameL
+    }
+
+    // Out: C set if the current token is a one-part Id, with AZ.name = its entry.
+    oneName()
+    {
+        LDA [AZ.tok]
+        CMP # Tk.Id
+        if (NC) { return; }
         STA AZ.nameH
+        LDY #1
+        LDA [AZ.tok], Y
+        STA AZ.nameL
+        LSR A                                 // C: another part follows
+        if (C) { CLC return; }
+        SEC
     }
 
     // Out: Z set if the current token is a one-part Id that is keyword A (Names.Kw); for a
@@ -345,19 +356,9 @@ unit Store
     {
         ASL A
         TAX
-        LDA [AZ.tok]
-        CMP # Tk.Id
-        if (NZ) { return; }                   // NZ
-        LDY #1
-        LDA [AZ.tok], Y
-        CMP #1
-        if (NZ) { return; }
-        INY
-        LDA [AZ.tok], Y
-        STA AZ.nameL
-        INY
-        LDA [AZ.tok], Y
-        STA AZ.nameH
+        oneName();
+        if (NC) { LDA #1 return; }            // NZ
+        LDA AZ.nameH
         CMP AZ.keywords+1, X
         if (NZ) { return; }
         LDA AZ.nameL
@@ -368,19 +369,8 @@ unit Store
     // statement (if ... continue); for a one-part Id, AZ.name = its entry.
     IsStatementKw()
     {
-        LDA [AZ.tok]
-        CMP # Tk.Id
-        if (NZ) { LDA #0 return; }
-        LDY #1
-        LDA [AZ.tok], Y
-        CMP #1
-        if (NZ) { LDA #0 return; }
-        INY
-        LDA [AZ.tok], Y
-        STA AZ.nameL
-        INY
-        LDA [AZ.tok], Y
-        STA AZ.nameH
+        oneName();
+        if (NC) { LDA #0 return; }
         LDY # Names.oFlags
         LDA [AZ.name], Y
         AND # Names.Statement

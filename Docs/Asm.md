@@ -64,6 +64,27 @@ A card name has at most 15 characters. For `uses "../../Interface/BIOSInterface"
 turn, `BIOSInterface.asm`, `BIOSInterface`, then both with the last part in lower case
 (`uses "Buffer"` finds `buffer.asm`). Paths may hold `.` and `..`.
 
+## Memory
+
+asm's code is 12,328 bytes, from 0x0B00 to 0x3B27. Its arena (the source's tokens, names and
+declarations) starts at the page after the code and runs to 0xCFFF, about 37K: every page the
+code grows past a page boundary costs every program 256 bytes, and every page it shrinks below
+one gives them 256 more. Tokens grow up from the start, names and declarations down from the end:
+
+- a token is a byte (a symbol, a line mark), a number (2 or 5 bytes), a string (2 + its
+  characters) or a name: 2 bytes a part (`LDA` 2, `ZP.ACCL` 4), the address of its name entry;
+- a name entry is 6 bytes and its characters (2 more for a mnemonic), at an even address;
+- a declaration is 21 bytes.
+
+`AsmTests.ArenaLeft` builds C samples with `cc` (which chains to asm) and reports what asm leaves
+free; it fails if a figure shrinks by more than 10%.
+
+| Program (with the C runtime and System units) | Free |
+|---|---:|
+| `hello.c` | 34,062 |
+| `sieve.c` | 31,485 |
+| `snake.c` (and the OLED unit: 20.3K of tokens, 285 names, 190 declarations) | 10,053 |
+
 ## Open issues
 
 - Not taken: switches the IDE would make a jump table (more than 8 cases on X or Y that each
@@ -73,10 +94,7 @@ turn, `BIOSInterface.asm`, `BIOSInterface`, then both with the last part in lowe
 - Not checked: private names used from another unit, names that mean different things in
   different units (the current unit's, else the first declared, is taken), instructions the CPU
   define does not have, immediate values over a byte.
-- Memory: the source's tokens, names and declarations share about 40K. A program the size of the
-  benchmarks with the System units it uses (12 files) needs about 17K, `snake.asm` from `cc` with the
-  C runtime and its OLED unit about 36K; CC or EDIT do not fit. The arena starts at the page
-  after asm's code, which ends at 0x3AF7: code that grows past 0x3AFF costs every program 256 bytes.
+- Memory: CC and EDIT do not fit in the arena ([Memory](#memory)).
 - At most 32 files, 255 labels and 255 branches in a method, 128 methods and 128 strings or arrays.
 - `uses` paths are relative to the file, or start at `/`. A unit found in neither place is
   reported with both paths: `file not found: /usr/Interface/ZeroPage.asm or
@@ -94,8 +112,8 @@ more than 10%.
 
 | Source | Cycles | Time |
 |---|---:|---:|
-| `sieve.asm` (5.0 KB, from `sieve.c`) | 4,616,929 | 0.33 s |
-| `snake.asm` (38.3 KB, from `snake.c`) | 27,696,068 | 1.98 s |
+| `sieve.asm` (5.0 KB, from `sieve.c`) | 4,726,302 | 0.34 s |
+| `snake.asm` (38.3 KB, from `snake.c`) | 28,625,085 | 2.04 s |
 
 `Benchmarks/Sieve.asm` (with the System units it uses) takes 0.87 s.
 

@@ -4,7 +4,8 @@ unit Names
 
     // Names and declarations, in the arena's upper part (growing down from AZ.ramStart).
     //
-    // A name entry (one per distinct identifier part, "ZP.ACCL" is two):
+    // A name entry (one per distinct identifier part, "ZP.ACCL" is two), at an even address
+    // from 0x4000 up (a token holds its address, Store.Tk):
     //   +0 next (2)    the next entry in its hash bucket
     //   +2 decls (2)   its first declaration (0: none)
     //   +4 flags (1)   bit 0: #define'd, bit 1: a file read already, bit 2: Statement,
@@ -13,7 +14,7 @@ unit Names
     //   +6 the characters
     //   then, for a mnemonic, its opcode record (2)
     //
-    // A declaration (20 bytes), chained from its name entry in the order they were declared:
+    // A declaration (21 bytes), chained from its name entry in the order they were declared:
     //   +0 next (2)    the next declaration of the same name
     //   +2 kind (1)    Kind
     //   +3 unit (2)    the unit it belongs to (a Unit declaration; a unit points at itself)
@@ -276,6 +277,13 @@ unit Names
         LDX AZ.t2
         if (NZ) { INC A INC A }
         Store.AllocSym();                    // AZ.p = the new bytes
+        LDA AZ.pL
+        LSR A
+        if (C)
+        {
+            LDA #1                           // entries are at even addresses (Store.Tk)
+            Store.AllocSym();
+        }
         LDX AZ.hash
         LDY # oNext
         LDA AZ.bucketLo, X
