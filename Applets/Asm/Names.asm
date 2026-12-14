@@ -9,8 +9,8 @@ unit Names
     //   +0 next (2)    the next entry in its hash bucket
     //   +2 decls (2)   its first declaration (0: none)
     //   +4 flags (1)   bit 0: #define'd, bit 1: a file read already, bit 2: Statement,
-    //                  bit 3: IsMnemonic, bits 4-6: BBRn ... SMBn's n,
-    //                  bit 7: Reached
+    //                  bit 3: IsMnemonic, bits 4-6: BBRn ... SMBn's n (a path's bit 6:
+    //                  HasImage), bit 7: Reached
     //   +5 len (1)
     //   +6 the characters
     //   then, for a mnemonic, its opcode record (2)
@@ -68,6 +68,8 @@ unit Names
     const byte IsMnemonic = 0x08;
     // and one reached from Hopper() (Decls.Reach: pass 2 keeps the bodies of methods so named)
     const byte Reached = 0x80;
+    // a path's: /usr/include/images lists it, its pre-built image is beside it (Source.image)
+    const byte HasImage = 0x40;
 
     const byte dNext  = 0;
     const byte dKind  = 2;

@@ -250,11 +250,13 @@ the board, to compile, assemble or read there:
 | `/usr/include/interface` | the Interface files (`Interface\*.asm`) |
 | `/usr/include/c` | the C runtime (`Applets\C\Runtime\*.asm`), which every program `cc` makes needs ([CC.md](../Applets/C/Docs/CC.md)) |
 
-Beside each unit in `/usr/include` goes its pre-built image (`print.asm` gets `print.u`), built
-here with the IDE's assembler: `asm` loads it in place of the source while the source is unchanged,
-which is faster and leaves more memory ([AsmUnits.md](AsmUnits.md)). A unit that cannot have one
-(`shared.asm`, `screenbuffer.asm`) goes without. The card the emulator fills for a blank disk gets
-the C runtime's images too.
+Each large unit in `/usr/include` (at least 10,000 bytes: Float, Long, screen, ZeroPage, CMath,
+COled) gets a pre-built image beside it (`float.asm` gets `float.u`), built here with the IDE's
+assembler. `/usr/include/images` lists those images. While the source is unchanged, `asm` loads
+the image in place of the source, which is faster and leaves more memory
+([AsmUnits.md](AsmUnits.md)). `/usr/include` goes first, so the board finds its files early in the
+card's directory. The card the emulator fills for a blank disk gets the C runtime's images and
+their list too.
 
 Line ends go as LF alone (a Windows checkout's CR LF loses its CR). Names are made lower case (`HexDump.VMA` becomes `hexdump.vma`; a `.asm` name too long for the
 card loses its `.asm`: `biosinterface`). A file (source or image) over 32767 bytes, the most a BIOS file holds, is left

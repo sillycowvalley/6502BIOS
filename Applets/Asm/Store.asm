@@ -16,8 +16,8 @@ unit Store
     //   Num b0 b1 b2 b3        a number (32-bit)
     //   Byte b                 a number 0-255
     //   Str n c1 .. cn         a string's characters (escapes done)
-    //   Image f nL nH data     a pre-built unit (file f): n bytes of its block, then the tokens
-    //                          of the units it uses (Source.image, Decls.parseImage)
+    //   Image f eL eH data     a pre-built unit (file f): its block, then the tokens of the units
+    //                          it uses, up to e (Source.image, Decls.parseImage)
     //   the symbols, one byte each
 
     enum Tk

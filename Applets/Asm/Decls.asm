@@ -55,15 +55,7 @@ unit Decls
         PHA
         LDA # Names.Kind.Unit
         Names.NewDecl();
-        // a unit is its own unit
-        LDY # Names.dUnit
-        LDA AZ.declL
-        STA [AZ.decl], Y
-        STA AZ.unitL
-        INY
-        LDA AZ.declH
-        STA [AZ.decl], Y
-        STA AZ.unitH
+        ownUnit();
         PLA
         if (NZ)
         {
@@ -533,22 +525,11 @@ unit Decls
         LDY #1
         LDA [AZ.tok], Y
         STA AZ.file
-        // past it all, when done: its data + its length
-        INY
+        INY                                   // where it ends, for when it is done
         LDA [AZ.tok], Y
-        CLC
-        ADC #4
-        STA AZ.t0
-        INY
-        LDA [AZ.tok], Y
-        ADC #0
-        STA AZ.t1
-        CLC
-        LDA AZ.tokL
-        ADC AZ.t0
         PHA
-        LDA AZ.tokH
-        ADC AZ.t1
+        INY
+        LDA [AZ.tok], Y
         PHA
         // its events
         CLC
@@ -561,8 +542,6 @@ unit Decls
         loop
         {
             LDA [AZ.q]
-            CMP #0xF4                         // the end
-            if (Z) { break; }
             CMP #0xF0
             if (Z)
             {
@@ -571,51 +550,46 @@ unit Decls
                 addQ();
                 continue;
             }
-            CMP #0xF1
-            if (Z)
+            CMP #0xF1                         // uses (else the end)
+            if (NZ) { break; }
+            LDY #1
+            LDA [AZ.q], Y
+            CLC
+            ADC #2
+            TAY                           // the slot: the unit's tokens (0: read already)
+            LDA [AZ.q], Y
+            STA AZ.t0
+            INY
+            LDA [AZ.q], Y
+            if (NZ)
             {
-                LDY #1
-                LDA [AZ.q], Y
-                CLC
-                ADC #2
-                TAY                           // the slot: the unit's tokens (0: read already)
-                LDA [AZ.q], Y
-                STA AZ.t0
-                INY
-                LDA [AZ.q], Y
-                if (NZ)
-                {
-                    LDX AZ.qL
-                    PHX
-                    LDX AZ.qH
-                    PHX
-                    LDX AZ.tokL
-                    PHX
-                    LDX AZ.tokH
-                    PHX
-                    STA AZ.tokH
-                    LDA AZ.t0
-                    STA AZ.tokL
-                    Store.Kind();
-                    CMP # Store.Tk.Image
-                    if (Z) { usedImage(); } else { usedFile(); }
-                    PLA
-                    STA AZ.tokH
-                    PLA
-                    STA AZ.tokL
-                    PLA
-                    STA AZ.qH
-                    PLA
-                    STA AZ.qL
-                }
-                LDY #1
-                LDA [AZ.q], Y
-                CLC
-                ADC #4
-                addQ();
-                continue;
+                LDX AZ.qL
+                PHX
+                LDX AZ.qH
+                PHX
+                LDX AZ.tokL
+                PHX
+                LDX AZ.tokH
+                PHX
+                STA AZ.tokH
+                LDA AZ.t0
+                STA AZ.tokL
+                Store.Kind();
+                CMP # Store.Tk.Image
+                if (Z) { usedImage(); } else { usedFile(); }
+                PLA
+                STA AZ.tokH
+                PLA
+                STA AZ.tokL
+                PLA
+                STA AZ.qH
+                PLA
+                STA AZ.qL
             }
-            LDA #3                            // #define, #undef: done while reading
+            LDY #1
+            LDA [AZ.q], Y
+            CLC
+            ADC #4
             addQ();
         }
         PLA
@@ -658,17 +632,20 @@ unit Decls
         }
         LDA AZ.kind
         CMP # Names.Kind.Unit
-        if (Z)
-        {
-            LDY # Names.dUnit                 // a unit is its own unit
-            LDA AZ.declL
-            STA [AZ.decl], Y
-            STA AZ.unitL
-            INY
-            LDA AZ.declH
-            STA [AZ.decl], Y
-            STA AZ.unitH
-        }
+        if (Z) { ownUnit(); }
+    }
+
+    // AZ.decl = a unit: it is its own unit, and the current one.
+    ownUnit()
+    {
+        LDY # Names.dUnit
+        LDA AZ.declL
+        STA [AZ.decl], Y
+        STA AZ.unitL
+        INY
+        LDA AZ.declH
+        STA [AZ.decl], Y
+        STA AZ.unitH
     }
 
     // ---- what Hopper() reaches (after pass 1; Source.keep) ----

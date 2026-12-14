@@ -61,9 +61,10 @@ two parts, in lower case: `uses "../Applets/System/Print"` finds `/usr/include/s
 and `System/Definitions`' `uses "../../Interface/BIOSInterface"` finds
 `/usr/include/interface/biosinterface`. The IDE's assembler does not look there.
 
-Beside each unit Install /usr puts its pre-built image (`print.asm` gets `print.u`): asm loads it
-instead of reading the source while the source and the symbols its conditions look at are
-unchanged, and the program is the same ([AsmUnits.md](AsmUnits.md)).
+Beside each large unit Install /usr puts its pre-built image (`float.asm` gets `float.u`) and lists
+it in `/usr/include/images`. asm loads the image in place of the source while the source and the
+symbols its conditions look at are unchanged, and the program is the same
+([AsmUnits.md](AsmUnits.md)). It looks for no other images.
 
 A card name has at most 15 characters. For `uses "../../Interface/BIOSInterface"` asm tries, in
 turn, `BIOSInterface.asm`, `BIOSInterface`, then both with the last part in lower case
@@ -71,7 +72,7 @@ turn, `BIOSInterface.asm`, `BIOSInterface`, then both with the last part in lowe
 
 ## Memory
 
-asm's code is 13,150 bytes, from 0x0B00 to 0x3E5D. Its arena (the source's tokens, names and
+asm's code is 13,051 bytes, from 0x0B00 to 0x3DFA. Its arena (the source's tokens, names and
 declarations) starts at the page after the code and runs to 0xCFFF, about 36K: every page the
 code grows past a page boundary costs every program 256 bytes, and every page it shrinks below
 one gives them 256 more. Tokens grow up from the start, names and declarations down from the end:
@@ -98,15 +99,14 @@ emits only the methods used, and every one of them is among those reached.
 `AsmTests.ArenaLeft` builds C samples with `cc` (which chains to asm) and reports what asm leaves
 free in one pass, with and without pre-built units ([AsmUnits.md](AsmUnits.md)); it fails if a
 figure shrinks by more than 10%. "Two passes" is what is left in the fuller of the two passes when
-they are used. A pre-built unit is loaded whole in either pass, so with them two passes leave what
-one does:
+they are used. A pre-built unit is loaded whole in either pass:
 
-| Program (with the C runtime and System units) | One pass | Two passes | Pre-built units |
-|---|---:|---:|---:|
-| `hello.c` | 33,534 | 33,766 | 33,577 |
-| `sieve.c` | 30,842 | 31,145 | 30,822 |
-| `snake.c` (and the OLED unit) | 11,464 | 12,616 | 14,481 |
-| `fmandel.c` (and Float and the OLED unit) | 9,856 | 15,943 | 15,380 |
+| Program (with the C runtime and System units) | One pass | Two passes | Pre-built units, one pass | Two passes |
+|---|---:|---:|---:|---:|
+| `hello.c` | 33,718 | 33,950 | 33,522 | 33,754 |
+| `sieve.c` | 31,000 | 31,303 | 30,804 | 31,107 |
+| `snake.c` (and the OLED unit) | 11,534 | 12,686 | 14,167 | 15,319 |
+| `fmandel.c` (and Float and the OLED unit) | 9,822 | 15,909 | 14,312 | 17,092 |
 
 C programs are limited by `cc` first: `fmandel.c` with up to 59 small functions added (314
 lines) builds, and at 60 `cc` runs out of memory.
@@ -142,14 +142,16 @@ more than 10%.
 
 | Source | Cycles | Time | With pre-built units | Time |
 |---|---:|---:|---:|---:|
-| `sieve.asm` (5.6 KB, from `sieve.c`) | 5,231,659 | 0.37 s | 5,225,925 | 0.37 s |
-| `snake.asm` (34.3 KB, from `snake.c`) | 26,737,872 | 1.91 s | 21,915,717 | 1.57 s |
-| `fmandel.asm` (13.1 KB, from `fmandel.c`) | 25,382,097 | 1.81 s | 18,327,140 | 1.31 s |
+| `sieve.asm` (5.6 KB, from `sieve.c`) | 4,961,697 | 0.35 s | 5,064,836 | 0.36 s |
+| `snake.asm` (34.3 KB, from `snake.c`) | 26,271,453 | 1.88 s | 21,691,681 | 1.55 s |
+| `fmandel.asm` (13.1 KB, from `fmandel.c`) | 24,713,240 | 1.77 s | 18,273,404 | 1.31 s |
 
-Even without them, asm looks for an image beside each unit, and a lookup that fails reads
-the card's whole directory ([AsmUnits.md](AsmUnits.md#figures)).
+Without pre-built units, asm still looks once for `/usr/include/images` at the start of a build
+([AsmUnits.md](AsmUnits.md#figures)). A lookup that fails reads the card's whole directory.
 
-`Benchmarks/Sieve.asm` (with the System units it uses) takes 0.96 s, or 0.92 s with pre-built units.
+`Benchmarks/Sieve.asm` (with the System units it uses, beside it) takes 0.86 s. With its units only in
+`/usr/include` (and Long's image), it takes 1.02 s: each `uses` path is first looked for where it
+leads, and that lookup fails.
 
 Where the time goes, for `snake.asm`: reading the files (the BIOS's `FileNextStream`, 256 bytes
 a call) is about 12%, turning lines into tokens about 25%, and sizing and writing the methods
