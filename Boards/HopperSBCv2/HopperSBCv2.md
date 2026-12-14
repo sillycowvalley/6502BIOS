@@ -103,7 +103,7 @@ flowchart LR
 | R10, R11 | 10k | CF `IORDY`, `/PDIAG` pull-ups |
 | R12 | 10k | CA1 pull-up |
 | C1-C9 | 100 nF | One per IC and the can |
-| C10, C11 | 10 uF, 100 uF | Bulk at the FTDI header |
+| C11 | 100 uF | Bulk at the FTDI header. The made board also has pads for C10 (10 uF); they stay empty: beside 100 uF it adds nothing |
 | H1 | 1 x 6 | FTDI cable |
 | H2 | 1 x 4 | I2C: GND, +5V, SCL, SDA |
 | H3, H4 | 1 x 10 | Port A, port B |
