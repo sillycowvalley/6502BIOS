@@ -233,6 +233,7 @@ unit Source
             if (NC)
             {
                 // "file not found: <path> or <the /usr/include path>"
+                ErrorFile.Start();
                 LDA #(msgNotFound % 256)
                 LDY #(msgNotFound / 256)
                 Driver.PrintAY();

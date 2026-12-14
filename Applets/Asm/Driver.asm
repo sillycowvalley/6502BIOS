@@ -5,6 +5,8 @@ unit Driver
     // What asm (asm.asm) and mku (mku.asm) share: a build's start and restarts, messages, the
     // stop back to the shell, and the output file.
 
+    uses "../System/ErrorFile"          // an error line also to /.turbo.err, for turbo
+
     const string msgSyntax = "syntax error\n";
     const string msgSave   = "cannot write ";
     const string msgBytes  = " bytes\n";
@@ -147,6 +149,7 @@ unit Driver
     // A, Y = a message, C set to add the current name.
     failWith()
     {
+        ErrorFile.Start();              // turbo's error file: this line
         PHP
         PHA
         PHY
@@ -194,6 +197,7 @@ unit Driver
     // "cannot write <path>", and stops.
     cannotWrite()
     {
+        ErrorFile.Start();
         LDA #(msgSave % 256)
         LDY #(msgSave / 256)
         PrintAY();
@@ -208,6 +212,7 @@ unit Driver
     // LastError = Failed, unless a BIOS error is already there (the shell prints that one).
     Stop()
     {
+        ErrorFile.Stop();
         LDX AZ.savedSP
         TXS
         LDA ZP.LastError

@@ -51,6 +51,8 @@ unit Symbols
     const byte stFrame    = 1;            // a routine's: [FP] + eAddr
     const byte stArray    = 2;            // an array in the heap: its address (less its low bound's offset) in zero page at eAddr
     const byte stImage    = 3;            // a typed constant in the program: gNAME
+    const byte stRef      = 4;
+    const byte stString   = 5;            // a global string: its address in zero page at eAddr, its n in eCount            // a var parameter: its variable's address at [FP] + eAddr
 
     // the builtins' ids
     const byte bWrite     = 1;
@@ -62,6 +64,10 @@ unit Symbols
     const byte bOdd       = 7;
     const byte bSucc      = 8;
     const byte bPred      = 9;
+    const byte bLength    = 10;
+    const byte bCopy      = 11;
+    const byte bPos       = 12;
+    const byte bConcat    = 13;
 
     // the standard names: name, 0, kind, type, value (2 bytes); a 0 after the last
     const byte[] standard = {
@@ -82,6 +88,10 @@ unit Symbols
         "ODD", 0, sBuiltin, 0, bOdd, 0,
         "SUCC", 0, sBuiltin, 0, bSucc, 0,
         "PRED", 0, sBuiltin, 0, bPred, 0,
+        "LENGTH", 0, sBuiltin, 0, bLength, 0,
+        "COPY", 0, sBuiltin, 0, bCopy, 0,
+        "POS", 0, sBuiltin, 0, bPos, 0,
+        "CONCAT", 0, sBuiltin, 0, bConcat, 0,
         0 };
 
     // The table, with the standard names. Out: C set if there was room for it.

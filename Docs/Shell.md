@@ -95,8 +95,9 @@ and dates (the board has no clock). The shell's line takes only letters, digits,
 needs other characters is left out too: `grep`'s patterns (`^ $ * [ ] \`; the text is matched as
 it is) and `tail +n`.
 
-The tools `cc` (C: [CC.md](../Applets/C/Docs/CC.md)), `vasm`, `vm`, `edit`, `asm` (Hopper Assembly on the board: [Asm.md](Asm.md)), `mku` (its pre-built units: [AsmUnits.md](AsmUnits.md#made-on-the-board-mku)) and `int` (Integer BASIC:
-[Int.md](../Applets/Int/Docs/Int.md)) are in
+The tools `cc` (C: [CC.md](../Applets/C/Docs/CC.md)), `vasm`, `vm`, `edit`, `asm` (Hopper Assembly on the board: [Asm.md](Asm.md)), `mku` (its pre-built units: [AsmUnits.md](AsmUnits.md#made-on-the-board-mku)), `int` (Integer BASIC:
+[Int.md](../Applets/Int/Docs/Int.md)) and `turbo` (a Turbo Pascal 3-style menu that edits,
+compiles and runs a C program: `man turbo`) are in
 `/bin` too, and `receive`: `receive path` saves what arrives on the serial port as hex digit
 pairs (ended by `.`) as the file `path`; `receive` alone takes the IDE's packed stream of files
 ([IDE.md](IDE.md#the-transfer-format)). Either way a file is saved only once all of it has arrived

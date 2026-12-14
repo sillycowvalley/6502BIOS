@@ -24,6 +24,10 @@ only if it assembled. A compile or assembly error stops there, so an old `sieve`
 A failing `cc`, `cc2` or `asm` leaves a failed exit status ([Shell.md](../../../Docs/Shell.md#exit-status))
 for the line after it.
 
+An error names the line its token starts on (`Line 3: Error: 0x09`). While `/.turbo.err` is
+there (turbo makes it before a compile), cc, cc2 and asm also write their error line to it
+(`Applets/System/ErrorFile.asm`), and turbo opens `edit` on that line (`man turbo`).
+
 | Needs | Where it comes from |
 |---|---|
 | `cc`, `cc2` and `asm` in `/bin` | Install /bin ([IDE.md](../../../Docs/IDE.md#bin)) |
@@ -38,7 +42,7 @@ through `AsmOut.asm`, which tidies it as it goes ([below](#the-peephole-window))
 
 Each program loads at 0x0B00 and has the RAM its code does not use, so the tree and the generator's
 tables get the room the other half's code would take. They meet at `Tree.treePage`
-(`Applets/C/Tree.asm`), the page after the larger program (0x5400):
+(`Applets/C/Tree.asm`), the page after the larger program (0x5600):
 
 - `cc` first takes the pages below `treePage` from the heap, then a 68-byte block at its start, so
   the whole tree is built from `treePage * 256` up. It saves that memory, from `treePage * 256` to

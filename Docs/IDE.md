@@ -222,7 +222,7 @@ path, `bin/ls`; `HF3` in the v3 flash).
 ### /bin
 
 The v2 shell's commands (`ls`, `pwd`, `mkdir`, `rmdir`, `rm`, `mv`, `cp`, `cat`, `df`, `diskerr`, `hd`, `time`, `man`) and the
-tools `cc` (and `cc2`, its second half, which `cc` runs), `vasm`, `vm`, `edit`, `receive`, `asm`, `mku`, `int` and `pas` are programs
+tools `cc` (and `cc2`, its second half, which `cc` runs), `vasm`, `vm`, `edit`, `receive`, `asm`, `mku`, `int`, `pas` and `turbo` are programs
 in the card's `/bin` ([Shell.md](Shell.md)). The
 IDE builds them from `Applets\Commands` and the tools' folders:
 
@@ -234,7 +234,7 @@ IDE builds them from `Applets\Commands` and the tools' folders:
   one of them, or after `format`. It installs `receive` with `hex /bin/receive`, then types
   `receive` and sends every other program through it, packed
   ([the transfer format](#the-transfer-format)). You see each `saved /bin/name` in the Console;
-  Messages says when all are in. It takes about 9 s of the board's time (hex for each program took 14 s).
+  Messages says when all are in. It takes about 11 s of the board's time (hex for each program took 14 s).
 - On the real board, **Install /bin** under the Real Board Console does the same over the COM port
   (format a new card first with `format`).
 
@@ -280,7 +280,7 @@ there is touched, and a card without them, the usual case, gets no `rm`), then t
 `receive`, and sends every file packed ([the transfer format](#the-transfer-format)),
 so it needs `/bin` (Install /bin first: an older `receive`, which takes only hex, answers with its
 usage, and the IDE says so). Files already there are replaced. A new sample in those folders goes
-with the next Install /usr. It takes about 19.4 s of the board's time for some 360 KB (sent as hex,
+with the next Install /usr. It takes about 19.9 s of the board's time for some 377 KB (sent as hex,
 file by file, it took 59 s).
 
 ### The transfer format
