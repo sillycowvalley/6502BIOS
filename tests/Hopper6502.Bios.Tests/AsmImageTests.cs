@@ -18,7 +18,7 @@ public class AsmImageTests
     private static string Hex(byte[] bytes) => string.Join(" ", bytes.Select(b => b.ToString("X2")));
 
     /// <summary>The IDE's plain build of a program on the card, reading the card's files.</summary>
-    private static byte[] PlainOnCard(BiosMachine m, string path)
+    internal static byte[] PlainOnCard(BiosMachine m, string path)
     {
         var files = m.Disk.AllFiles().ToDictionary(f => f.Path.ToLowerInvariant(), f => f.Path);
         string? Read(string p)
