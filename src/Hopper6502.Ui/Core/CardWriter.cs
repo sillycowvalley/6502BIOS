@@ -2,6 +2,12 @@ using System.Text;
 
 namespace Hopper6502;
 
+/// <summary>A folder or file on a card: its path ("/bin/ls"), its flags, and its bytes (null for a folder).</summary>
+public sealed record CardItem(string Path, byte Flags, byte[]? Data)
+{
+    public bool IsFolder => Data == null;
+}
+
 /// <summary>
 /// Writes the v2 BIOS's CompactFlash file system (HF4, Docs/FileSystem.md) straight into a card
 /// image, as the BIOS's <c>format</c> and saves would: used to give a blank emulated card a file
@@ -107,6 +113,64 @@ public sealed class CardWriter
         image[at + 21] = (byte)length;
         image[at + 22] = (byte)(length >> 8);
         image[at + 23] = (byte)(length >> 16);
+    }
+
+    /// <summary>True when a file or folder is at a path (its folders must exist).</summary>
+    public bool Exists(string path)
+    {
+        try
+        {
+            var (parent, name) = Resolve(path);
+            return Find(name, parent) >= 0;
+        }
+        catch (InvalidOperationException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Every folder and file on the card (none if it holds no file system), each folder before what
+    /// is in it: its path ("/usr/src"), its flags, and a file's bytes (null for a folder).
+    /// </summary>
+    public List<CardItem> Items()
+    {
+        var items = new List<CardItem>();
+        if (!(image[0] == 'H' && image[1] == 'F' && image[2] == '4')) return items;
+        int count = Math.Min(Word(11), Entries);
+        string? PathOf(int entry, int depth)
+        {
+            int at = EntryAt(entry);
+            string name = Encoding.ASCII.GetString(image, at, 16).TrimEnd('\0');
+            int parent = Word(at + 17);
+            if (parent == 0) return "/" + name;
+            if (depth > 64 || parent > Entries) return null;
+            string? folder = PathOf(parent - 1, depth + 1);
+            return folder == null ? null : folder + "/" + name;
+        }
+        for (int e = 0; e < count; e++)
+        {
+            int at = EntryAt(e);
+            if (image[at] == 0) continue;
+            string? path = PathOf(e, 0);
+            if (path == null) continue;
+            byte flags = image[at + 16];
+            byte[]? data = null;
+            if ((flags & FolderFlag) == 0)
+            {
+                int length = image[at + 21] | image[at + 22] << 8 | image[at + 23] << 16;
+                data = new byte[length];
+                var seen = new HashSet<int>();
+                for (int sector = Word(at + 19), done = 0; done < length && sector >= FirstData && sector < Volume && seen.Add(sector); sector = Table(sector))
+                {
+                    int take = Math.Min(SectorSize, length - done);
+                    Array.Copy(image, sector * SectorSize, data, done, take);
+                    done += take;
+                }
+            }
+            items.Add(new CardItem(path, (byte)(flags & ~FolderFlag), data));
+        }
+        return items.OrderBy(i => i.Path.Count(c => c == '/')).ToList();   // a folder before what is in it
     }
 
     /// <summary>The entry of a name in a folder (its number + 1; 0 the root), or -1.</summary>

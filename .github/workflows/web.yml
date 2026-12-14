@@ -1,8 +1,10 @@
-# Publishes the IDE in the browser (src/Hopper6502.Browser) to GitHub Pages, at
-# https://sillycowvalley.github.io/6502BIOS/, whenever main changes something it is built from.
-# It runs the tests first, then publishes with AOT compilation (the emulator runs much faster
-# than without), which needs the wasm-tools workload. Help → About shows the version of the
-# newest release notes (Docs/ReleaseNotes).
+# Publishes to GitHub Pages, whenever main changes something they are built from:
+#   https://sillycowvalley.github.io/6502BIOS/      the board page (src/Hopper6502.Board.Browser,
+#                                                   Docs/BoardPage.md): the emulated board and the infosheets
+#   https://sillycowvalley.github.io/6502BIOS/ide/  the IDE in the browser (src/Hopper6502.Browser)
+# It runs the tests first, then publishes both with AOT compilation (the emulator runs much
+# faster than without), which needs the wasm-tools workload. The IDE's Help → About shows the
+# version of the newest release notes (Docs/ReleaseNotes).
 #
 # Once only, in the repository on github.com: Settings → Pages → Build and deployment →
 # Source: GitHub Actions.
@@ -55,11 +57,15 @@ jobs:
           # The newest version; a release beats its own pre-releases (1.2.0 after 1.2.0-beta.N), as
           # sort -V ranks a '~' below the end of a version.
           version=$(ls Docs/ReleaseNotes/*.md | xargs -n1 basename | sed 's/^v//; s/\.md$//' | tr '-' '~' | sort -V | tail -1 | tr '~' '-')
-          dotnet publish src/Hopper6502.Browser -c Release -o publish -p:RunAOTCompilation=true -p:Version="${version:-0.1.0}"
+          dotnet publish src/Hopper6502.Board.Browser -c Release -o publish-board -p:RunAOTCompilation=true -p:Version="${version:-0.1.0}"
+          dotnet publish src/Hopper6502.Browser -c Release -o publish-ide -p:RunAOTCompilation=true -p:Version="${version:-0.1.0}"
+          mkdir -p site/ide
+          cp -r publish-board/wwwroot/. site/
+          cp -r publish-ide/wwwroot/. site/ide/
 
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: publish/wwwroot
+          path: site
 
   deploy:
     needs: build

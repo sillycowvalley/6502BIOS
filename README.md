@@ -3,7 +3,9 @@
 The BIOS for the [Hopper 6502 SBC](Docs/Hardware.md) (a 65C02 board with a 16550 serial port, a
 65C22 VIA and a CompactFlash card), its documentation, and an IDE for writing, building and
 debugging Hopper Assembly for it, on Windows or in the browser at
-**https://sillycowvalley.github.io/6502BIOS/** (see [Hopper 6502 on the web](#hopper-6502-on-the-web)).
+**https://sillycowvalley.github.io/6502BIOS/ide/** (see [Hopper 6502 on the web](#hopper-6502-on-the-web)).
+The board alone, booted with `/bin` and `/usr` filled, beside the infosheets:
+**https://sillycowvalley.github.io/6502BIOS/** ([Docs/BoardPage.md](Docs/BoardPage.md)).
 
 ![The Hopper 6502 IDE debugging an applet](Docs/Images/ide-debugging.png)
 
@@ -33,7 +35,8 @@ for pull requests to main and pushes to main.
 ## Hopper 6502 on the web
 
 The same IDE, menus and dialogs as on Windows, in the browser (Avalonia drawn by WebAssembly),
-at https://sillycowvalley.github.io/6502BIOS/. Nothing to install, no account.
+at https://sillycowvalley.github.io/6502BIOS/ide/. Nothing to install, no account. (The site's
+root, https://sillycowvalley.github.io/6502BIOS/, is the board page: [Docs/BoardPage.md](Docs/BoardPage.md).)
 
 - `BIOS/`, `Interface/`, `Applets/`, `Benchmarks/` and `Docs/` are built in, read only: open
   them with File → Open, build and run them. Your own files go in `/Projects` (or folders you

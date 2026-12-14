@@ -17,6 +17,7 @@ BIOS through a single system-call vector.
 | [BIOS.md](BIOS.md) | How the BIOS is built: structure, interrupts, heap, serial, tests |
 | [FileSystem.md](FileSystem.md) | The file system format |
 | [IDE.md](IDE.md) | The Hopper 6502 IDE: editing, building, running on the emulated board, debugging |
+| [BoardPage.md](BoardPage.md) | The board page: the emulated board in the browser, beside the infosheets |
 | [Emulator.md](Emulator.md) | The IDE's emulator of the board: fidelity and the `HopperSbcV2` / `HopperSbcV3` API |
 | [Infographics/](Infographics/README.md) | One-page quick-reference sheets: the IDE, the applets, the board, the BIOS, Hopper Assembly, memory, the 65C02 |
 

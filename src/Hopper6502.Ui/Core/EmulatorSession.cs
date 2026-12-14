@@ -212,6 +212,26 @@ public sealed class EmulatorSession : IDisposable
         }
     }
 
+    /// <summary>Puts a card image in the socket (v2 only): the board page's card, kept in the browser.</summary>
+    public void LoadCardImage(byte[] image)
+    {
+        lock (gate)
+        {
+            if (board is not HopperSbcV2 v2) return;
+            v2.Card.Load(image);
+            cardSectorsWrittenAtLoad = v2.Card.SectorsWritten;
+        }
+    }
+
+    /// <summary>Sectors the board has written to its card so far (v2; 0 on v3): a change means the card needs keeping.</summary>
+    public int CardSectorsWritten
+    {
+        get
+        {
+            lock (gate) return board is HopperSbcV2 v2 ? v2.Card.SectorsWritten : 0;
+        }
+    }
+
     /// <summary>
     /// Writes the card to its image file, making its folder if needed, when the card was written
     /// or the file is missing. Nothing on v3. Returns true when it wrote the file.
