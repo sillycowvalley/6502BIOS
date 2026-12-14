@@ -256,6 +256,40 @@ public class CcTests
     }
 
     /// <summary>
+    /// tests/TestData/C/mul.c: multiplies by constants cc makes with shifts, adds and subtracts
+    /// (x3 x5 x6 x7 x10 x100 x15 x33 x127, a named constant, 1, either side; negative values;
+    /// int wrap-around; char, global, frame and long operands). It has no other * / %, so its
+    /// .asm uses no CMath. mulcall.c: constants that still go to CMath (255, 1000, 0x55, -3, -1, 0).
+    /// </summary>
+    [Fact]
+    public void MultipliesByConstants()
+    {
+        var m = Card(TestPaths.Repo(Path.Combine("tests", "TestData", "C", "mul.c")),
+            ("c/mulcall.c", File.ReadAllText(TestPaths.Repo(Path.Combine("tests", "TestData", "C", "mulcall.c")))));
+        Build(m, "mul");
+        string asm = Encoding.ASCII.GetString(m.Disk.Read("c/mul.asm"));
+        Assert.DoesNotContain("cmath", asm);
+        Assert.DoesNotContain("CMath", asm);
+        string text = Run(m, "/c/mul");
+        log.WriteLine(text);
+        Assert.Equal(
+            "int 21 35 42 49 70 700 70 7\n" +
+            "neg -21 -70 -700 -105\n" +
+            "wrap -31072 -32536 -4072 -32768 -32768\n" +
+            "char 2000 glob 108 300 81\n" +
+            "long 300000 1000000 700000 -500000 -900000\n" +
+            "lwrap 1410065408\n", text);
+        Build(m, "mulcall");
+        Assert.Contains("CMath.Mul16", Encoding.ASCII.GetString(m.Disk.Read("c/mulcall.asm")));
+        text = Run(m, "/c/mulcall");
+        log.WriteLine(text);
+        Assert.Equal(
+            "int 1785 7000 -21 595 0\n" +
+            "neg -1785 7 -7000\n" +
+            "long 10000000 3100000 -100000\n", text);
+    }
+
+    /// <summary>
     /// cc's peephole window (Applets/C/AsmOut.asm) on its own: tests/TestData/C/PeepTest.asm writes
     /// its cases through AsmOut, a blank line after each; each comes out as its rule leaves it, and
     /// the cases where a rule must not apply come out as they went in.
@@ -352,7 +386,7 @@ public class CcTests
 
     /// <summary>
     /// fmandel.c with 59 more functions of 8 lines each (about 650 lines): cc's tree and cc2's
-    /// tables fit (Docs/CC.md, "Two programs": 61 fit, 62 do not; one program took 40).
+    /// tables fit (Docs/CC.md, "Two programs": 60 fit, 61 do not; one program took 40).
     /// </summary>
     [Fact]
     public void ALargeProgramFits()

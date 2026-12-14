@@ -2853,108 +2853,190 @@ unit AsmGen
     }
     const string tIndY = "], Y";
 
-    // x * 2^n (either side a constant power of 2 up to 2^15): the other side shifted left.
-    // IDX = the BinOp, A = the type. C set if done (TOP = the product); else nothing written.
-    // Preserves: IDX
+    // x * c, c a constant made of at most 3 signed powers of 2 (its non-adjacent form: 10 is
+    // 8 + 2, 7 is 8 - 1, 100 is 128 - 32 + 4), the highest 2^7 for an int (2^4 for a long):
+    // shifts, adds and subtracts, from the highest digit down (r = x; r = 2r, + or - x ...),
+    // x kept in NEXT. A power of 2 is shifts only. IDX = the BinOp, A = the type. C set if done
+    // (TOP = the product, wrapped as C's); else nothing written. Preserves: IDX
     shiftMul()
     {
         STA bsType
         AST.PushIdx();
-        child();
         LDA bsType
-        powerOfTwo();               // of the left side
-        STX shiftN
+        mulSide();
         if (C)
         {
-            next();                 // the other side: the right
-            SEC
-        }
-        else
-        {
-            next();
-            LDA bsType
-            powerOfTwo();
-            STX shiftN
-            if (C)
-            {
-                AST.PeekIdx();
-                child();            // the other side: the left
-                SEC
-            }
-        }
-        if (C)
-        {
-            LDA shiftN
+            LDA nafP
+            PHA
+            LDA nafN
+            PHA
+            LDA nafTop
             PHA
             LDA bsType
             PHA
             genAs();
             PLA
+            STA bsType
             width();
             STA gW
-            PLX                     // n
-            loop
+            PLA
+            STA nafTop
+            PLA
+            STA nafN
+            PLA
+            STA nafP
+            ORA nafN
+            LDX nafTop
+            CMP bitMasks, X
+            if (NZ)
             {
-                CPX #0
-                if (Z) { break; }
-                PHX
-                LDX #Op.Asl
-                mnem();
-                LDA #0
-                topK();
-                AsmOut.NewLine();
-                LDA #1
-                STA gK
+                // more than one digit: x in NEXT too
+                STZ gK
                 loop
                 {
+                    LDX #Op.Lda
                     LDA gK
+                    opTopX();
+                    LDX #Op.Sta
+                    STX gOp
+                    LDA gK
+                    LDX #Src.Next
+                    opSide();
+                    stepK();
+                    if (Z) { break; }
+                }
+            }
+            loop
+            {
+                DEC nafTop
+                if (MI) { break; }
+                // r = 2r
+                LDX #Op.Asl
+                LDA #0
+                loop
+                {
+                    PHA
+                    opTopX();
+                    PLA
+                    INC A
                     CMP gW
                     if (Z) { break; }
                     LDX #Op.Rol
-                    mnem();
-                    LDA gK
-                    topK();
-                    AsmOut.NewLine();
-                    INC gK
                 }
-                PLX
-                DEX
+                // + or - x
+                LDX nafTop
+                LDA bitMasks, X
+                AND nafP
+                if (NZ) { LDA #AST.BinOpType.Add }
+                else
+                {
+                    LDA bitMasks, X
+                    AND nafN
+                    if (Z) { continue; }
+                    LDA #AST.BinOpType.Sub
+                }
+                LDX #Src.Top
+                STX gLeft
+                LDX #Src.Next
+                STX gRight
+                LDX bsType
+                emitOp();
             }
             SEC
         }
         AST.PopIdx();
     }
 
-    // Is the expression in IDX a constant 2^n (n 0..15)? C set and X = n. Preserves: IDX
-    powerOfTwo()
+    // IDX = x * c or c * x, A = the type: C set if c is a constant shiftMul takes (mulConst),
+    // and IDX = x
+    mulSide()
     {
+        STA bsType
+        LDA ZP.IDXL
+        STA mulNodeL
+        LDA ZP.IDXH
+        STA mulNodeH
+        child();
+        LDA bsType
+        mulConst();
+        if (C) { next(); SEC return; }
+        next();
+        LDA bsType
+        mulConst();
+        if (NC) { return; }
+        LDA mulNodeL
+        STA ZP.IDXL
+        LDA mulNodeH
+        STA ZP.IDXH
+        child();
+        SEC
+    }
+
+    // Is the expression in IDX a constant shiftMul can multiply by, for the type A? C set if so:
+    // nafP and nafN its + and - digits (bit n: 2^n), X = nafTop the highest's place.
+    // Preserves: IDX
+    mulConst()
+    {
+        width();
+        LSR A                       // 1: an int, 2: a long
+        TAX
+        LDA nafMax-1, X
+        STA gTemp2                  // the highest place it may have
         simpleSource();
         if (NC) { return; }
         LDA srcKind
         CMP #Src.Imm
         if (NZ) { CLC return; }
-        LDA srcValue2
+        LDA srcValue1
+        ORA srcValue2
         ORA srcValue3
-        if (NZ) { CLC return; }
+        if (NZ) { CLC return; }     // over 255
         LDA srcValue0
         STA gTemp
-        LDA srcValue1
-        STA gTemp2
-        ORA gTemp
-        if (Z) { CLC return; }
-        LDX #0
+        STZ nafP
+        STZ nafN
+        LDX #0                      // the place
+        LDY #0                      // the digits
         loop
         {
-            LSR gTemp2
-            ROR gTemp
-            if (C) { break; }
+            LDA gTemp
+            if (Z) { break; }
+            LSR A
+            if (C)
+            {
+                INY
+                STX nafTop
+                LSR A
+                if (C)
+                {
+                    LDA bitMasks, X     // ..11: -1, and the rest goes up
+                    ORA nafN
+                    STA nafN
+                    INC gTemp
+                    if (Z) { CLC return; }  // 256: a digit past 2^7
+                }
+                else
+                {
+                    LDA bitMasks, X     // ..01: +1
+                    ORA nafP
+                    STA nafP
+                    DEC gTemp
+                }
+            }
+            LSR gTemp
             INX
         }
-        LDA gTemp
-        ORA gTemp2
-        if (NZ) { CLC return; }     // more than one bit
+        CPY #1
+        if (NC) { CLC return; }     // 0
+        CPY #4
+        if (C) { CLC return; }      // more than 3 digits
+        LDX nafTop
+        CPX gTemp2
+        if (Z) { SEC return; }
+        if (C) { CLC return; }      // too high
         SEC
     }
+    const byte[] nafMax = { 7, 4 };
 
     // variable = left op right for + - & |, into the variable without TOP: x += 1 and x = x + 1
     // are INC (x -= 1 DEC); a = b + c works where they are; a = e + c gets e in TOP. The
@@ -7630,6 +7712,10 @@ unit AsmGen
             CMP fnCount
             if (Z) { break; }
             fnNode();
+            LDA ZP.IDXL
+            STA functionNodeL           // (typeOf finds its variables)
+            LDA ZP.IDXH
+            STA functionNodeH
             LDY #AST.iReturnType
             LDA [ZP.IDX], Y
             CMP #Token.Float
@@ -7640,6 +7726,8 @@ unit AsmGen
             scanCalls();
             INC fI
         }
+        STZ functionNodeL
+        STZ functionNodeH
 
         // what each can reach (Warshall): if i reaches k, i reaches what k reaches
         STZ fJ                      // k
@@ -7901,7 +7989,11 @@ unit AsmGen
     const byte pOffset = 0x7E;      // indexForm's pointer variable (zero page)
     const byte iKind   = 0x7F;      // indexForm's index: Src.Imm (srcValue0), Global or Local (iOffset)
     const byte iOffset = 0x7C;
-    const byte shiftN  = 0x7B;      // shiftMul's n
+    const byte nafTop  = 0x7B;      // shiftMul's constant: its highest digit's place,
+    const byte nafP    = 0x73;      // its + digits (bit n: 2^n)
+    const byte nafN    = 0x74;      // and its - digits
+    const byte mulNodeL = 0x70;     // mulSide's BinOp
+    const byte mulNodeH = 0x71;
     const byte needFrames = 0xC7;   // not zero if a function keeps its variables in a frame
     const byte gPrec     = 0xBC;    // printf's %.nf digits
     const byte unitsUsed = 0xBD;    // the runtime units the program calls: bit 0 CRuntime, 1 CMath, 2 CPrint, 3 CIo, 4 CFile, 5 COled
@@ -8045,7 +8137,7 @@ unit AsmGen
             CMP #AST.NodeType.BinOp
             if (Z)
             {
-                // * / %: CMath (a multiply by a power of 2 may not need it: a little over)
+                // * / %: CMath, but not for a float's * or one shiftMul makes
                 LDY #AST.iBinOp
                 LDA [ZP.IDX], Y
                 CMP #AST.BinOpType.Mul
@@ -8054,9 +8146,24 @@ unit AsmGen
                     CMP #(AST.BinOpType.Mod+1)
                     if (NC)
                     {
-                        LDA #0x02
-                        ORA unitsUsed
-                        STA unitsUsed
+                        CMP #AST.BinOpType.Mul
+                        if (Z)
+                        {
+                            typeOf();
+                            CMP #CType.Float
+                            if (Z) { SEC } else { mulSide(); }
+                            AST.PeekIdx();
+                        }
+                        else
+                        {
+                            CLC
+                        }
+                        if (NC)
+                        {
+                            LDA #0x02
+                            ORA unitsUsed
+                            STA unitsUsed
+                        }
                     }
                 }
             }

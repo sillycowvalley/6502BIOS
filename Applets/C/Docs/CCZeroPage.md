@@ -18,7 +18,7 @@ Compiling and running never happen at once, so cc's slots overlap a program's.
 |---|---|---|
 | 0x60-0x63 | CC | The source's and the output's names |
 | 0x64-0x6F | AsmGen | The frame planner's rows, places and bit mask; a binary operation's left side; where a result goes |
-| 0x70-0x7C | Lexer | Line, characters, token buffer, type and value (0x7B-0x7C: AsmGen's shift count and index once parsing is over) |
+| 0x70-0x7C | Lexer | Line, characters, token buffer, type and value (in cc2: AsmGen's multiply by a constant at 0x70-0x71 and 0x73-0x74, its labels and walks at 0x72 and 0x76-0x7A, 0x7B-0x7C its constant's top digit and an index) |
 | 0x7D-0x7F | AsmGen | The assignment's operator; `p[i]`'s pointer and index |
 | 0x80-0x85 | AST | The root, the current node, a temporary node |
 | 0x86-0x8E | AsmOut | The output buffer, its count, the block depth, the line start, a failed write, the text pointer |

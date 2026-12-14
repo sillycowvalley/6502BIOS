@@ -16,7 +16,7 @@ unit Tree
 
     friend CC, CC2, Parser;
 
-    const byte treePage = 0x53;           // both programs end below it (CcTests.TreePage checks)
+    const byte treePage = 0x54;           // both programs end below it (CcTests.TreePage checks)
 
     // The name table: each name the program uses is kept once, and every Identifier node's iData
     // points to its letters, so two names are the same if their addresses are. 32 lists, chosen
