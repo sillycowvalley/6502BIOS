@@ -222,7 +222,7 @@ path, `bin/ls`; `HF3` in the v3 flash).
 ### /bin
 
 The v2 shell's commands (`ls`, `pwd`, `mkdir`, `rmdir`, `rm`, `mv`, `cp`, `cat`, `df`, `diskerr`, `hd`, `time`, `man`) and the
-tools `cc` (and `cc2`, its second half, which `cc` runs), `vasm`, `vm`, `edit`, `receive`, `asm`, `int` and `turbo` are programs
+tools `cc` (and `cc2`, its second half, which `cc` runs), `vasm`, `vm`, `edit`, `receive`, `asm`, `mku`, `int` and `turbo` are programs
 in the card's `/bin` ([Shell.md](Shell.md)). The
 IDE builds them from `Applets\Commands` and the tools' folders:
 
@@ -234,7 +234,7 @@ IDE builds them from `Applets\Commands` and the tools' folders:
   one of them, or after `format`. It installs `receive` with `hex /bin/receive`, then types
   `receive` and sends every other program through it, packed
   ([the transfer format](#the-transfer-format)). You see each `saved /bin/name` in the Console;
-  Messages says when all are in. It takes about 8 s of the board's time (hex for each program took 14 s).
+  Messages says when all are in. It takes about 10 s of the board's time (hex for each program took 14 s).
 - On the real board, **Install /bin** under the Real Board Console does the same over the COM port
   (format a new card first with `format`).
 
@@ -256,7 +256,9 @@ the board, to compile, assemble or read there:
 
 Each large unit in `/usr/include` (at least 10,000 bytes: Float, Long, screen, ZeroPage, CMath,
 COled) gets a pre-built image beside it (`float.asm` gets `float.u`), built here with the IDE's
-assembler. `/usr/include/images` lists those images. While the source is unchanged, `asm` loads
+assembler. `/usr/include/images` lists those images. On the board, `mku` makes the same images
+(and `mku` with no unit makes every missing or stale one and the list again), so a unit changed
+on the card can have its image back without the IDE. While the source is unchanged, `asm` loads
 the image in place of the source, which is faster and leaves more memory
 ([AsmUnits.md](AsmUnits.md)). `/usr/include` goes first, so the board finds its files early in the
 card's directory. The card the emulator fills for a blank disk gets the C runtime's images and
@@ -269,7 +271,7 @@ none is now (`screenbuffer.asm`, the largest, is about 31 KB). It types `mkdir` 
 `receive`, and sends every file packed ([the transfer format](#the-transfer-format)),
 so it needs `/bin` (Install /bin first: an older `receive`, which takes only hex, answers with its
 usage, and the IDE says so). Files already there are replaced. A new sample in those folders goes
-with the next Install /usr. It takes about 18 s of the board's time for some 356 KB (sent as hex,
+with the next Install /usr. It takes about 18 s of the board's time for some 358 KB (sent as hex,
 file by file, it took 59 s).
 
 ### The transfer format

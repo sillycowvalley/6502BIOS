@@ -2,9 +2,11 @@ program Mku
 {
     // mku unit: builds the pre-built image of a unit (Docs/AsmUnits.md) on the board, beside
     // it, as the IDE's Install /usr does: "float.asm" gives "float.u", byte for byte the image
-    // the IDE makes. asm uses it in place of the unit's source while the source and the
-    // symbols its conditions look at are unchanged. A unit that cannot have one is left alone,
-    // and mku says why.
+    // the IDE makes, and lists it in /usr/include/images. asm uses it in place of the unit's
+    // source while the source and the symbols its conditions look at are unchanged. A unit
+    // that cannot have one is left alone, and mku says why.
+    // mku: the same for every unit of at least 10,000 bytes in /usr/include's system, interface
+    // and c folders whose image is missing or does not match its source; then the list.
     // mku is asm (asm.asm) with MKU defined: the same units, and Writer, which writes the image.
 
     #define CPU_65C02S
@@ -28,22 +30,24 @@ program Mku
     uses "Driver"
     uses "Writer"
 
-    const string msgUsage  = "usage: mku unit\n";
+    const string msgUsage  = "usage: mku [unit]\n";
 
     Hopper()
     {
         TSX
         STX AZ.savedSP
         STZ AZ.run
+        STZ Writer.batch
         Args.Count();
-        CMP #2
-        if (NZ)
+        CMP #3
+        if (C)
         {
             LDA #(msgUsage % 256)
             LDY #(msgUsage / 256)
             Driver.PrintAY();
             return;
         }
+        PHA
         LDA #1
         Args.GetArg();
         LDA ZP.STRL
@@ -55,9 +59,17 @@ program Mku
         Store.Initialize();
         if (NC)
         {
+            PLA
             LDA #(Store.msgNoRoom % 256)
             LDY #(Store.msgNoRoom / 256)
             Driver.PrintAY();
+            return;
+        }
+        PLA
+        CMP #1
+        if (Z)
+        {
+            Writer.Batch();                   // no unit: every large unit in /usr/include
             return;
         }
         STZ AZ.fMode                          // one pass: every body is kept

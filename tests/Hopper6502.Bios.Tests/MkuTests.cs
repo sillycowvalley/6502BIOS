@@ -236,4 +236,67 @@ public class MkuTests
         log.WriteLine($"cc and asm {name}.c, with mku's images: {m.Cycles - start:N0} cycles");
         Assert.Equal(Hex(AsmImageTests.PlainOnCard(m, $"/c/{name}.asm")), Hex(m.Disk.Read("c/" + name)));
     }
+
+    // ---- mku with no unit: every large unit in /usr/include, and /usr/include/images ----
+
+    /// <summary>The images on a card and its list, by path.</summary>
+    private static Dictionary<string, string> Images(BiosMachine m) =>
+        m.Disk.AllFiles().Where(f => f.Path.EndsWith(".u", StringComparison.Ordinal) || f.Path == UnitImage.IndexPath)
+            .ToDictionary(f => f.Path, f => Hex(m.Disk.Read(f.Path[1..])));
+
+    private (string Text, long Cycles) Run(BiosMachine m, string command)
+    {
+        long start = m.Cycles;
+        string text = m.Command(command, 14_000_000L * 120).Replace("\r", "");
+        log.WriteLine($"{command}: {m.Cycles - start:N0} cycles\n{text.Trim()}");
+        return (text, m.Cycles - start);
+    }
+
+    [Fact]
+    public void MakesWhatInstallUsrMakes()
+    {
+        // from sources alone, mku makes the images and the list that Install /usr sends
+        var m = Card(false);
+        var (text, cycles) = Run(m, "mku");
+        Assert.Equal(Images(Card(true)), Images(m));
+        Assert.True(cycles <= 65_286_100L * 11 / 10, $"{cycles:N0} cycles");
+        // then every image is up to date: nothing is built again
+        var (again, checkedCycles) = Run(m, "mku");
+        Assert.Equal(6, again.Split('\n').Count(l => l.EndsWith(": up to date", StringComparison.Ordinal)));
+        Assert.True(checkedCycles <= 9_701_120L * 11 / 10, $"{checkedCycles:N0} cycles");
+        Assert.Equal(Images(Card(true)), Images(m));
+    }
+
+    [Fact]
+    public void RebuildsOnlyAnImageThatNoLongerMatches()
+    {
+        // long.u is the image of another long.asm (as if the source changed after Install /usr):
+        // mku builds it again, and only it
+        string file = TestPaths.Repo("Applets/System/Long.asm");
+        string other = File.ReadAllText(file).Replace("\r", "") + "// another long.asm\n";
+        byte[]? stale = UnitImage.Build(file, Encoding.ASCII.GetBytes(other), UnitImage.ContextFor(file), out string? why);
+        Assert.True(stale != null, why);
+        var installed = Card(true);
+        var m = new BiosMachine(boot: false);
+        m.Disk.Write("bin/mku", Builds.Applet("Asm/mku.asm").Image, true);
+        CcTests.UsrInclude(m.Disk, false);
+        foreach (var (path, _) in Images(installed))
+            m.Disk.Write(path[1..], path.EndsWith("/long.u", StringComparison.Ordinal) ? stale! : installed.Disk.Read(path[1..]), false);
+        m.Boot();
+        var (text, _) = Run(m, "mku");
+        Assert.Contains("/usr/include/system/long.u: ", text);
+        Assert.Equal(5, text.Split('\n').Count(l => l.EndsWith(": up to date", StringComparison.Ordinal)));
+        Assert.Equal(Images(installed), Images(m));
+    }
+
+    [Fact]
+    public void OneUnitsImageIsListed()
+    {
+        var m = Card(false);
+        Run(m, "mku /usr/include/system/float.asm");
+        Assert.Equal(UnitImage.Index(new[] { "/usr/include/system/float.u" }), m.Disk.Read(UnitImage.IndexPath[1..]));
+        Run(m, "mku /usr/include/c/cmath.asm");
+        Run(m, "mku /usr/include/system/float.asm");            // listed once
+        Assert.Equal(UnitImage.Index(new[] { "/usr/include/system/float.u", "/usr/include/c/cmath.u" }), m.Disk.Read(UnitImage.IndexPath[1..]));
+    }
 }
