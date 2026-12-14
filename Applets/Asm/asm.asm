@@ -5,7 +5,8 @@ program Asm
     // default the source's name without ".asm"), ready to run. The code is what the IDE's
     // assembler makes without its optimiser (AssemblerOptions.Optimise = false), byte for byte.
     // Docs/Asm.md says what it takes; it runs as a 65C02S program.
-    // "asm -r source": then runs the program, if it assembled (it chains its name).
+    // "asm -r source": then runs the program, if it assembled (it chains "@name", a quiet line).
+    // A failure leaves LastError not 0: the exit status (Docs/Shell.md).
 
     #define CPU_65C02S
 
@@ -58,7 +59,7 @@ program Asm
             LDA #(msgUsage % 256)
             LDY #(msgUsage / 256)
             Asm.PrintAY();
-            return;
+            Stop();
         }
         LDA AZ.run
         INC A
@@ -86,7 +87,7 @@ program Asm
             LDA #(Store.msgNoRoom % 256)
             LDY #(Store.msgNoRoom / 256)
             Asm.PrintAY();
-            return;
+            Stop();
         }
         STZ AZ.fMode                          // one pass
         STZ AZ.noImg                          // with pre-built units
@@ -181,11 +182,13 @@ program Asm
         LDY #(msgBytes / 256)
         Asm.PrintAY();
         LDA AZ.run
-        if (NZ)                         // -r: the shell runs the program next
+        if (NZ)                         // -r: the shell runs the program next, quietly
         {
-            LDA #(AZ.pathBuf2 % 256)
+            LDA #'@'
+            STA AZ.pathBuf2 - 1         // the end of pathBuf, free now
+            LDA #((AZ.pathBuf2 - 1) % 256)
             STA ZP.STRL
-            LDA #(AZ.pathBuf2 / 256)
+            LDA #((AZ.pathBuf2 - 1) / 256)
             STA ZP.STRH
             Args.Chain();
         }
@@ -276,11 +279,18 @@ program Asm
         Stop();
     }
 
-    // Back to the shell from anywhere (the stack as it was when asm started).
+    // Back to the shell from anywhere (the stack as it was when asm started), failed:
+    // LastError = Failed, unless a BIOS error is already there (the shell prints that one).
     Stop()
     {
         LDX AZ.savedSP
         TXS
+        LDA ZP.LastError
+        if (Z)
+        {
+            LDA # BIOSInterface.Failed
+            STA ZP.LastError
+        }
         CLC
     }
 

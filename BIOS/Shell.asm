@@ -23,8 +23,19 @@ unit Shell
         showMemory();
         loop
         {
-            prompt();
+            // a break drops the queued lines; a queued line that starts with '@' is quiet: no
+            // prompt and no echo (readLine drops the '@', which is not a name character)
+            if (BBS0, ZP.FLAGS) { STZ Buffers.ChainEnd STZ Slots.ChainAt STZ Buffers.ChainIns }  // Flag.Break
+            LDA Buffers.ChainEnd
+            if (NZ)
+            {
+                LDA Buffers.ChainBuffer     // ChainAt is 0 between lines
+                CMP #'@'
+                if (Z) { SMB4 ZP.FLAGS }    // Flag.Quiet
+            }
+            if (BBR4, ZP.FLAGS) { prompt(); }
             readLine();
+            RMB4 ZP.FLAGS
             LDA Slots.ArgLength
             if (Z) { continue; }
             command();
@@ -33,10 +44,12 @@ unit Shell
             STA ZP.HEAPSTART
             Heap.Initialize();
             CFile.Initialize();
-            LDA ZP.LastError
+            LDA ZP.LastError                // the exit status: the error the line left, 0 for none
+            STA Address.ExitStatus
             if (NZ)
             {
-                Messages.ShowError();
+                CMP # ErrorID.Failed        // the program said why itself
+                if (NZ) { Messages.ShowError(); }
                 STZ ZP.LastError
             }
             if (BBS7, ZP.FLAGS) { break; }     // Flag.Exiting
@@ -63,11 +76,9 @@ unit Shell
     }
 
     // Out: A = the next character typed, or of the chained line (Args.Chain) while one is
-    // pending: its characters, then Enter. A break drops the chained line (WaitForChar then
-    // returns the Ctrl-C, which abandons the line).
+    // pending: its characters, then Enter.
     nextChar()
     {
-        if (BBS0, ZP.FLAGS) { STZ Buffers.ChainEnd STZ Slots.ChainAt STZ Buffers.ChainIns }  // Flag.Break
         LDA Buffers.ChainEnd
         if (NZ)
         {
@@ -85,7 +96,7 @@ unit Shell
     }
 
     // Reads a command line into LineBuffer (words separated by one null), from the console or
-    // the chained line, echoing it.
+    // the chained line, echoing it (not a quiet line).
     readLine()
     {
         LDX #0
@@ -160,7 +171,7 @@ unit Shell
                     INX
                     CMP #0
                     if (Z) { LDA #' ' }
-                    Serial.WriteChar();
+                    if (BBR4, ZP.FLAGS) { Serial.WriteChar(); }   // not Flag.Quiet
                 }
             }
         }
@@ -172,6 +183,7 @@ unit Shell
         }
         STZ Address.LineBuffer, X
         STX Slots.ArgLength
+        if (BBS4, ZP.FLAGS) { return; }     // Flag.Quiet
         Print.NewLine();
     }
 

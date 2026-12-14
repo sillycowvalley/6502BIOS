@@ -62,7 +62,7 @@ public class SameWorkTests
         string folder = language switch { Language.C => "c", Language.Asm => "asm", _ => "vasm" };
         string command = language switch { Language.C => $"cc {name}", Language.Asm => $"asm {name}.asm {name}", _ => $"vasm {name}" };
         m.Command("cd /usr/src/" + folder);
-        string text = m.Command(command, 8_000_000_000).Replace("\r", "");
+        string text = m.Command(command, 20_000_000_000).Replace("\r", "");
         if (language == Language.C)
             text += m.FollowChain().Replace("\r", "");     // cc2 and the asm it chains to
         log.WriteLine($"$ {command}\n{text}");

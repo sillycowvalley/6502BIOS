@@ -1,9 +1,9 @@
 program Chain
 {
-    // chain [-w | -l] words ...: a test of the Chain call (tests/Hopper6502.Bios.Tests/ChainTests.cs).
+    // chain [-w | -l | -q] words ...: a test of the Chain call (tests/Hopper6502.Bios.Tests/ChainTests.cs).
     // Chains "replaced" first, cancels it with an empty line, then chains the words joined by
     // spaces (no words: an empty line, which cancels nothing). With -w it then waits for Ctrl+C before it returns; with -l
-    // it then chains a line of 64 characters, one too many.
+    // it then chains a line of 64 characters, one too many; with -q the line is quiet ("@ words").
 
     #define CPU_65C02
 
@@ -17,7 +17,7 @@ program Chain
 
     const byte first = 0x59;            // the first word to join
     const byte count = 0x5A;            // the number of arguments
-    const byte option = 0x5B;           // 'w' or 'l' with -w or -l, else 0
+    const byte option = 0x5B;           // 'w', 'l' or 'q' with -w, -l or -q, else 0
 
     Hopper()
     {
@@ -59,6 +59,14 @@ program Chain
         }
 
         LDY #0                          // where the next character goes in the line
+        LDA option
+        CMP #'q'
+        if (Z)
+        {
+            LDA #'@'                    // quiet: "@ words" (the shell skips the space too)
+            STA [ZP.IDX]
+            INY
+        }
         loop
         {
             LDA first

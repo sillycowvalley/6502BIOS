@@ -4,8 +4,9 @@ program Time
     // "real 1.23" (seconds to the hundredth), as Ken's time.
     //
     // The BIOS runs one program at a time, so time cannot call the command and wait. It queues
-    // two lines with Chain instead: the command, then "time -r HHHHHHHH" (its start, from
-    // TimeMillis, in hex). The second line is time again, which prints the difference.
+    // two quiet lines ('@', Docs/Shell.md) with Chain instead: the command, then "time -r HHHHHHHH"
+    // (its start, from TimeMillis, in hex). The second line is time again, which prints the
+    // difference and fails (LastError = Failed) if the line before it failed (Address.ExitStatus).
 
     #define CPU_65C02
 
@@ -16,7 +17,7 @@ program Time
     uses "../System/Long"
 
     const string usage    = "usage: time command [args ...]";
-    const string resume   = "time -r ";
+    const string resume   = "@time -r ";
     const string real     = "real ";
     const string digits   = "0123456789ABCDEF";
 
@@ -68,13 +69,15 @@ program Time
 
         LDA #1
         STA first
-        LDY #0                          // where the next character goes
+        LDA #'@'                        // a quiet line
+        STA [ZP.IDX]
+        LDY #1                          // where the next character goes
         loop
         {
             LDA first
             CMP count
             if (C) { break; }
-            CPY #0
+            CPY #1
             if (NZ)
             {
                 LDA #' '
@@ -233,6 +236,12 @@ program Time
         nextToTop();
         Long.Print();
         Print.NewLine();
+        LDA Address.ExitStatus          // the command's failure is time's
+        if (NZ)
+        {
+            LDA # BIOSInterface.Failed
+            STA ZP.LastError
+        }
     }
 
     // TOP = milliseconds since reset (TimeMillis; the program's name keeps System/Time out)
