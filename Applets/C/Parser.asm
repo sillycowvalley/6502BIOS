@@ -55,6 +55,15 @@ unit Parser
     
     const byte bpOffset   = parserSlots+14;
     
+    // IDX = stmtNode
+    stmtToIdx()
+    {
+        LDA stmtNodeL
+        STA ZP.IDXL
+        LDA stmtNodeH
+        STA ZP.IDXH
+    }
+
     // Helper: consume current token and get next
     consume()
     {
@@ -89,10 +98,7 @@ unit Parser
     {
         PHY
         
-        LDA ZP.IDXL
-        PHA
-        LDA ZP.IDXH
-        PHA
+        AST.PushIdx();
         
         loop
         {
@@ -139,10 +145,7 @@ unit Parser
             break;
         } // single exit
         
-        PLA
-        STA ZP.IDXH
-        PLA
-        STA ZP.IDXL
+        AST.PopIdx();
         
         PLY
     }
@@ -226,10 +229,7 @@ unit Parser
             if (NC) { break; } // catastrophic failure of Memory.Allocate()
             
             // Save new buffer pointer
-            LDA ZP.IDXL
-            PHA
-            LDA ZP.IDXH
-            PHA
+            AST.PushIdx();
             
             // Copy old to new (bufferSize = bytes to copy)
             // Setup: source = IDY (old), dest = IDX (new)
@@ -767,10 +767,7 @@ unit Parser
                     
                     // Add Identifier as child of VarDecl
                     AST.IDXToIDY();
-                    PLA
-                    STA ZP.IDXH
-                    PLA
-                    STA ZP.IDXL
+                    AST.PopIdx();
                     AST.AddChild(); // VarDecl gets Identifier child
                     
                     // Move VarDecl back to IDY for adding to function
@@ -962,10 +959,7 @@ unit Parser
             AST.IDXToIDY();
             
             // Get VarDecl node back
-            LDA stmtNodeL
-            STA ZP.IDXL
-            LDA stmtNodeH
-            STA ZP.IDXH
+            stmtToIdx();
             
             // Add identifier as child of VarDecl
             AST.AddChild(); // IDX = VarDecl, IDY = identifier
@@ -998,16 +992,10 @@ unit Parser
                 if (NC) { break; }
                 
                 // Save the ASSIGN node while we build its children
-                LDA ZP.IDXL
-                PHA
-                LDA ZP.IDXH
-                PHA
+                AST.PushIdx();
                 
                 // Get the original identifier from the VarDecl (to duplicate it)
-                LDA stmtNodeL
-                STA ZP.IDXL
-                LDA stmtNodeH
-                STA ZP.IDXH
+                stmtToIdx();
                 AST.GetFirstChild();  // Get identifier in IDY
                 
                 // Extract the string pointer from the original identifier
@@ -1045,10 +1033,7 @@ unit Parser
                 AST.IDXToIDY();
                 
                 // Restore ASSIGN node to IDX
-                PLA
-                STA ZP.IDXH
-                PLA
-                STA ZP.IDXL
+                AST.PopIdx();
                 
                 // Add identifier as first child of ASSIGN (left side)
                 if (C)
@@ -1081,10 +1066,7 @@ unit Parser
                 AST.IDXToIDY();
                 
                 // Restore VarDecl to IDX for adding sibling
-                LDA stmtNodeL
-                STA ZP.IDXL
-                LDA stmtNodeH
-                STA ZP.IDXH
+                stmtToIdx();
                 
                 // Add ExprStmt as sibling to VarDecl
                 // (Both will be added to block by parseCompoundStatement)
@@ -1114,10 +1096,7 @@ unit Parser
         if (NZ)
         {
             // not an ideal exit
-            LDA stmtNodeL
-            STA ZP.IDXL
-            LDA stmtNodeH
-            STA ZP.IDXH
+            stmtToIdx();
             AST.FreeNode();
             CLC
         }
@@ -1234,10 +1213,7 @@ unit Parser
             if (NC) { break; }
             
             // Add body as child of For node
-            LDA stmtNodeL
-            STA ZP.IDXL
-            LDA stmtNodeH
-            STA ZP.IDXH
+            stmtToIdx();
             
             AST.AddChild(); // IDX = For, IDY = body
             
@@ -1259,10 +1235,7 @@ unit Parser
         if (NZ)
         {
             // not an ideal exit
-            LDA stmtNodeL
-            STA ZP.IDXL
-            LDA stmtNodeH
-            STA ZP.IDXH
+            stmtToIdx();
             AST.FreeNode();
             CLC
         }
@@ -1310,10 +1283,7 @@ unit Parser
             if (NC) { break; }
             
             // Add condition as first child
-            LDA stmtNodeL
-            STA ZP.IDXL
-            LDA stmtNodeH
-            STA ZP.IDXH
+            stmtToIdx();
             
             AST.AddChild(); // IDX = While, IDY = condition
             
@@ -1327,10 +1297,7 @@ unit Parser
             if (NC) { break; }
             
             // Add body as second child
-            LDA stmtNodeL
-            STA ZP.IDXL
-            LDA stmtNodeH
-            STA ZP.IDXH
+            stmtToIdx();
             
             AST.AddChild(); // IDX = While, IDY = body
             
@@ -1352,10 +1319,7 @@ unit Parser
         if (NZ)
         {
             // not an ideal exit
-            LDA stmtNodeL
-            STA ZP.IDXL
-            LDA stmtNodeH
-            STA ZP.IDXH
+            stmtToIdx();
             AST.FreeNode();
             CLC
         }
@@ -1403,10 +1367,7 @@ unit Parser
             if (NC) { break; }
             
             // Add condition as first child
-            LDA stmtNodeL
-            STA ZP.IDXL
-            LDA stmtNodeH
-            STA ZP.IDXH
+            stmtToIdx();
             AST.AddChild(); // IDX = If, IDY = condition
             
             // Expect ')'
@@ -1419,10 +1380,7 @@ unit Parser
             if (NC) { break; }
             
             // Add then statement as second child (condition's sibling)
-            LDA stmtNodeL
-            STA ZP.IDXL
-            LDA stmtNodeH
-            STA ZP.IDXH
+            stmtToIdx();
             AST.AddChild(); // IDX = If, IDY = then-stmt
             
             // Check for else clause
@@ -1438,10 +1396,7 @@ unit Parser
                 if (NC) { break; }
                 
                 // Add else statement as third child (then's sibling)
-                LDA stmtNodeL
-                STA ZP.IDXL
-                LDA stmtNodeH
-                STA ZP.IDXH
+                stmtToIdx();
                 AST.AddChild(); // IDX = If, IDY = else-stmt
             }
             
@@ -1463,10 +1418,7 @@ unit Parser
         if (NZ)
         {
             // not an ideal exit
-            LDA stmtNodeL
-            STA ZP.IDXL
-            LDA stmtNodeH
-            STA ZP.IDXH
+            stmtToIdx();
             AST.FreeNode();
             CLC
         }
@@ -1540,10 +1492,7 @@ unit Parser
         if (NZ)
         {
             // not an ideal exit
-            LDA stmtNodeL
-            STA ZP.IDXL
-            LDA stmtNodeH
-            STA ZP.IDXH
+            stmtToIdx();
             AST.FreeNode();
             CLC
         }
@@ -1880,10 +1829,7 @@ unit Parser
                 STA [ZP.IDX], Y
                 
                 // Save BinOp node (CloneNode will change IDX!)
-                LDA ZP.IDXL
-                PHA
-                LDA ZP.IDXH
-                PHA
+                AST.PushIdx();
                 
                 // Add left operand (duplicate of original left)
                 LDA exprNodeL
@@ -1898,10 +1844,7 @@ unit Parser
                     break; 
                 }
                 // Restore BinOp node to IDX
-                PLA
-                STA ZP.IDXH
-                PLA
-                STA ZP.IDXL
+                AST.PopIdx();
                 
                 AST.AddChild();  // IDX = BinOp, IDY = left
                 
@@ -2015,15 +1958,9 @@ unit Parser
             LDA #BinOpType.LogicalOr
             binaryLeft();          // consume the operator; IDX = a BinOp node with left child IDY
             if (NC) { break; }
-            LDA ZP.IDXL
-            PHA
-            LDA ZP.IDXH
-            PHA
+            AST.PushIdx();
             parseLogicalAnd();  // right operand -> IDY
-            PLA
-            STA ZP.IDXH
-            PLA
-            STA ZP.IDXL
+            AST.PopIdx();
             binaryRight();         // IDY = the BinOp node (left-associative), or it is freed (NC)
             if (NC) { break; }
         } // loop
@@ -2046,15 +1983,9 @@ unit Parser
             LDA #BinOpType.BitwiseOr
             binaryLeft();          // consume the operator; IDX = a BinOp node with left child IDY
             if (NC) { break; }
-            LDA ZP.IDXL
-            PHA
-            LDA ZP.IDXH
-            PHA
+            AST.PushIdx();
             parseBitwiseAnd();  // right operand -> IDY
-            PLA
-            STA ZP.IDXH
-            PLA
-            STA ZP.IDXL
+            AST.PopIdx();
             binaryRight();         // IDY = the BinOp node (left-associative), or it is freed (NC)
             if (NC) { break; }
         } // loop
@@ -2077,15 +2008,9 @@ unit Parser
             LDA #BinOpType.BitwiseAnd
             binaryLeft();          // consume the operator; IDX = a BinOp node with left child IDY
             if (NC) { break; }
-            LDA ZP.IDXL
-            PHA
-            LDA ZP.IDXH
-            PHA
+            AST.PushIdx();
             parseEquality();  // right operand -> IDY
-            PLA
-            STA ZP.IDXH
-            PLA
-            STA ZP.IDXL
+            AST.PopIdx();
             binaryRight();         // IDY = the BinOp node (left-associative), or it is freed (NC)
             if (NC) { break; }
         } // loop
@@ -2110,15 +2035,9 @@ unit Parser
             LDA #BinOpType.LogicalAnd
             binaryLeft();          // consume the operator; IDX = a BinOp node with left child IDY
             if (NC) { break; }
-            LDA ZP.IDXL
-            PHA
-            LDA ZP.IDXH
-            PHA
+            AST.PushIdx();
             parseBitwiseOr();  // right operand -> IDY
-            PLA
-            STA ZP.IDXH
-            PLA
-            STA ZP.IDXL
+            AST.PopIdx();
             binaryRight();         // IDY = the BinOp node (left-associative), or it is freed (NC)
             if (NC) { break; }
         } // loop
@@ -2236,15 +2155,9 @@ unit Parser
             
             binaryLeft();          // consume the operator; IDX = a BinOp node with left child IDY
             if (NC) { break; }
-            LDA ZP.IDXL
-            PHA
-            LDA ZP.IDXH
-            PHA
+            AST.PushIdx();
             parseRelational();  // right operand -> IDY
-            PLA
-            STA ZP.IDXH
-            PLA
-            STA ZP.IDXL
+            AST.PopIdx();
             binaryRight();         // IDY = the BinOp node (left-associative), or it is freed (NC)
             if (NC) { break; }
         } // loop
@@ -2287,15 +2200,9 @@ unit Parser
             
             binaryLeft();          // consume the operator; IDX = a BinOp node with left child IDY
             if (NC) { break; }
-            LDA ZP.IDXL
-            PHA
-            LDA ZP.IDXH
-            PHA
+            AST.PushIdx();
             parseAdditive();  // right operand -> IDY
-            PLA
-            STA ZP.IDXH
-            PLA
-            STA ZP.IDXL
+            AST.PopIdx();
             binaryRight();         // IDY = the BinOp node (left-associative), or it is freed (NC)
             if (NC) { break; }
         } // loop
@@ -2326,15 +2233,9 @@ unit Parser
             }
             binaryLeft();          // consume the operator; IDX = a BinOp node with left child IDY
             if (NC) { break; }
-            LDA ZP.IDXL
-            PHA
-            LDA ZP.IDXH
-            PHA
+            AST.PushIdx();
             parseMultiplicative();  // right operand -> IDY
-            PLA
-            STA ZP.IDXH
-            PLA
-            STA ZP.IDXL
+            AST.PopIdx();
             binaryRight();         // IDY = the BinOp node (left-associative), or it is freed (NC)
             if (NC) { break; }
         } // loop
@@ -2370,15 +2271,9 @@ unit Parser
             }
             binaryLeft();          // consume the operator; IDX = a BinOp node with left child IDY
             if (NC) { break; }
-            LDA ZP.IDXL
-            PHA
-            LDA ZP.IDXH
-            PHA
+            AST.PushIdx();
             parseUnary();  // right operand -> IDY
-            PLA
-            STA ZP.IDXH
-            PLA
-            STA ZP.IDXL
+            AST.PopIdx();
             binaryRight();         // IDY = the BinOp node (left-associative), or it is freed (NC)
             if (NC) { break; }
         } // loop
@@ -2689,10 +2584,7 @@ unit Parser
         if (NC) { return; }
         
         // Save the node
-        LDA ZP.IDXL
-        PHA
-        LDA ZP.IDXH
-        PHA
+        AST.PushIdx();
         
         // Allocate 4 bytes for the 32-bit value
         LDA # 4
@@ -2701,10 +2593,7 @@ unit Parser
         Memory.Allocate(); // -> IDX
         if (NC)
         {
-            PLA
-            STA ZP.IDXH
-            PLA
-            STA ZP.IDXL
+            AST.PopIdx();
             AST.FreeNode();
             LDA # Error.OutOfMemory
             Errors.ShowLine();
@@ -2732,10 +2621,7 @@ unit Parser
         STA ZP.ACCH
         
         // Restore node and set data pointer
-        PLA
-        STA ZP.IDXH
-        PLA
-        STA ZP.IDXL
+        AST.PopIdx();
         AST.SetData(); // IDX[iData] = ACC (pointer to 4-byte value)
         
         // Move to IDY for return
@@ -2757,10 +2643,7 @@ unit Parser
                 AST.CreateNode(); // -> IDX
                 
                 // Save the node
-                LDA ZP.IDXL
-                PHA
-                LDA ZP.IDXH
-                PHA
+                AST.PushIdx();
                 
                 // Allocate 4 bytes for the 32-bit value
                 LDA # 4
@@ -2769,10 +2652,7 @@ unit Parser
                 Memory.Allocate(); // -> IDX
                 if (NC)
                 {
-                    PLA
-                    STA ZP.IDXH
-                    PLA
-                    STA ZP.IDXL
+                    AST.PopIdx();
                     AST.FreeNode();
                     LDA # Error.OutOfMemory
                     Errors.ShowLine();
@@ -2797,10 +2677,7 @@ unit Parser
                 STA ZP.ACCH
                 
                 // Restore node and set data pointer
-                PLA
-                STA ZP.IDXH
-                PLA
-                STA ZP.IDXL
+                AST.PopIdx();
                 AST.SetData(); // IDX[iData] = ACC (pointer to 4-byte value)
                 
                 // Move to IDY for return
@@ -2817,10 +2694,7 @@ unit Parser
                 if (NC) { return; }
                 
                 // Save the node
-                LDA ZP.IDXL
-                PHA
-                LDA ZP.IDXH
-                PHA
+                AST.PushIdx();
                 
                 // Allocate 1 byte for the character value
                 LDA #1
@@ -2829,10 +2703,7 @@ unit Parser
                 Memory.Allocate(); // -> IDX
                 if (NC)
                 {
-                    PLA
-                    STA ZP.IDXH
-                    PLA
-                    STA ZP.IDXL
+                    AST.PopIdx();
                     AST.FreeNode();
                     LDA # Error.OutOfMemory
                     Errors.ShowLine();
@@ -2851,10 +2722,7 @@ unit Parser
                 STA ZP.ACCH
                 
                 // Restore node and set data pointer
-                PLA
-                STA ZP.IDXH
-                PLA
-                STA ZP.IDXL
+                AST.PopIdx();
                 AST.SetData(); // IDX[iData] = ACC (pointer to 1-byte value)
                 
                 // Move to IDY for return

@@ -24,6 +24,55 @@ unit AST
     const byte astTempNodeL  = astSlots+4;
     const byte astTempNodeH  = astSlots+5;
     
+    // Pushes IDX: as LDA ZP.IDXL, PHA, LDA ZP.IDXH, PHA (A = IDXH). Preserves: X, Y, C.
+    // PushIdx, PopIdx and PeekIdx look at the stack: a call to one must not be a method's last
+    // instruction (the optimiser would make it a JMP); CcTests.IdxHelpersAreNotTailCalls checks.
+    PushIdx()
+    {
+        PHA
+        PHA
+        PHX
+        TSX                         // 0x0101: X, 0x0102-3: room, 0x0104-5: the return address
+        LDA 0x0104, X
+        STA 0x0102, X
+        LDA 0x0105, X
+        STA 0x0103, X
+        LDA ZP.IDXL
+        STA 0x0105, X
+        LDA ZP.IDXH
+        STA 0x0104, X
+        PLX
+    }
+
+    // Pulls IDX (pushIdx's): as PLA, STA ZP.IDXH, PLA, STA ZP.IDXL. Preserves: X, Y, C
+    PopIdx()
+    {
+        PHX
+        TSX                         // 0x0101: X, 0x0102-3: the return address, 0x0104-5: IDX
+        LDA 0x0104, X
+        STA ZP.IDXH
+        LDA 0x0105, X
+        STA ZP.IDXL
+        LDA 0x0102, X
+        STA 0x0104, X
+        LDA 0x0103, X
+        STA 0x0105, X
+        PLX
+        PLA
+        PLA
+        LDA ZP.IDXL
+    }
+
+    // IDX = what the caller pushed last (still pushed). Munts: X
+    PeekIdx()
+    {
+        TSX                         // 0x0101-2: the return address
+        LDA 0x0103, X
+        STA ZP.IDXH
+        LDA 0x0104, X
+        STA ZP.IDXL
+    }
+
     // Node types
     enum NodeType
     {
@@ -569,10 +618,7 @@ unit AST
         PHY
         
         // Save parent node
-        LDA ZP.IDXL
-        PHA
-        LDA ZP.IDXH
-        PHA
+        PushIdx();
         
         // Check if parent already has a child
         LDY # iChild
@@ -603,10 +649,7 @@ unit AST
         }
         
         // Restore parent node
-        PLA
-        STA ZP.IDXH
-        PLA
-        STA ZP.IDXL
+        PopIdx();
         
         PLY
     }
@@ -810,10 +853,7 @@ unit AST
             if (Z)
             {
                 // Save VarDecl node
-                LDA ZP.IDXL
-                PHA
-                LDA ZP.IDXH
-                PHA
+                PushIdx();
                 
                 // Get VarDecl's child (Identifier node)
                 LDY #AST.iChild
@@ -835,10 +875,7 @@ unit AST
                 // Compare with target name
                 CompareStrings();  // STR vs IDY
                 
-                PLA
-                STA ZP.IDXH
-                PLA
-                STA ZP.IDXL
+                PopIdx();
                 
                 if (C)
                 {
@@ -898,10 +935,7 @@ unit AST
                 CompareStrings(); // STR vs IDY
                 
                 // Restore VarDecl
-                PLA
-                STA ZP.IDXH
-                PLA
-                STA ZP.IDXL
+                PopIdx();
                 
                 if (C)
                 {
@@ -1286,10 +1320,7 @@ unit AST
                 Print.NewLine();
                 
                 // Save current node for later
-                LDA ZP.IDXL
-                PHA
-                LDA ZP.IDXH
-                PHA
+                PushIdx();
                 
                 // Print init expression if present
                 LDY #AST.iForInit
@@ -1305,10 +1336,7 @@ unit AST
                 }
                 
                 // Restore node
-                PLA
-                STA ZP.IDXH
-                PLA
-                STA ZP.IDXL
+                PopIdx();
                 PHA
                 LDA ZP.IDXH
                 PHA
@@ -1327,10 +1355,7 @@ unit AST
                 }
                 
                 // Restore node
-                PLA
-                STA ZP.IDXH
-                PLA
-                STA ZP.IDXL
+                PopIdx();
                 PHA
                 LDA ZP.IDXH
                 PHA
@@ -1349,10 +1374,7 @@ unit AST
                 }
                 
                 // Restore node - don't pop this time, leave it for normal child processing
-                PLA
-                STA ZP.IDXH
-                PLA
-                STA ZP.IDXL
+                PopIdx();
             }
             case NodeType.Program:
             {
@@ -1916,10 +1938,7 @@ unit AST
         }
         
         // Save current node
-        LDA ZP.IDXL
-        PHA
-        LDA ZP.IDXH
-        PHA
+        PushIdx();
         
         // Process first child with increased indentation
         LDY # iChild
@@ -1935,10 +1954,7 @@ unit AST
         }
         
         // Restore current node
-        PLA
-        STA ZP.IDXH
-        PLA
-        STA ZP.IDXL
+        PopIdx();
         
         // Process next sibling at same indentation
         LDY # iNext

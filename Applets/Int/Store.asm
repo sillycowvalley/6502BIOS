@@ -7,6 +7,7 @@ unit Store
     // Empties the program and forgets the variables.
     New()
     {
+        Changed();
         STZ Basic.contValid
         Flow.ClearStacks();
         LDA Basic.himemL
@@ -17,6 +18,13 @@ unit Store
         STA Basic.varEndL
         LDA Basic.lomemH
         STA Basic.varEndH
+    }
+
+    // The program changes: its lines move, so the caches that know where things are empty.
+    Changed()
+    {
+        Vars.ForgetCache();
+        Flow.ForgetBranches();
     }
 
     // Finds the line Basic.lineNo.
@@ -82,6 +90,7 @@ unit Store
     // *** MEM FULL ERR (and nothing changed) if it does not fit.
     Enter()
     {
+        Changed();
         LDA Basic.contLpL                   // a changed program: CON cannot carry on in it
         CMP Basic.contBufL
         if (NZ) { STZ Basic.contValid }
@@ -93,7 +102,7 @@ unit Store
         if (Z)                              // the number alone
         {
             Find();
-            if (C) { deleteAt(); }
+            if (C) { DeleteAt(); }
             return;
         }
         SEC                                 // room = PP - VAREND
@@ -122,15 +131,16 @@ unit Store
         Find();
         if (C)
         {
-            deleteAt();
+            DeleteAt();
             Find();
         }
         insertAt();
     }
 
     // Deletes the record at Basic.lp: the records below it move up over it.
-    deleteAt()
+    DeleteAt()
     {
+        Changed();
         LDA [Basic.lp]
         STA Basic.recLen
         LDA Basic.ppL                       // src = PP, count = lp - PP
@@ -411,35 +421,19 @@ unit Store
     // Input: A = a keyword's token
     listKeyword()
     {
-        STA Basic.temp
-        LDX #0
-        loop                                // find its entry
+        Tokens.FindKeyword();               // Basic.kw = its entry
+        if (NC)
         {
-            LDA Basic.Keywords, X
-            if (Z)
-            {
-                LDA #'?'                    // not a keyword: never in a record
-                Console.Char();
-                return;
-            }
-            CMP Basic.temp
-            if (Z) { break; }
-            LDA Basic.Keywords + 1, X
-            AND # Basic.KeywordLength
-            CLC
-            ADC #2
-            STA Basic.recLen
-            TXA
-            CLC
-            ADC Basic.recLen
-            TAX
+            LDA #'?'                        // not a keyword: never in a record
+            Console.Char();
+            return;
         }
-        LDA Basic.Keywords + 1, X
+        LDY #1
+        LDA [Basic.kw], Y
         AND # Basic.KeywordLength
         STA Basic.recLen
-        INX
-        INX
-        LDA Basic.Keywords, X
+        INY
+        LDA [Basic.kw], Y
         Tokens.IsLetter();
         if (C)                              // starts with a letter: a blank before it,
         {
@@ -451,16 +445,17 @@ unit Store
             }
         }
         flushPending();
+        LDY #2
         loop
         {
-            LDA Basic.Keywords, X
+            LDA [Basic.kw], Y
             Console.Char();
-            INX
+            INY
             DEC Basic.recLen
             if (Z) { break; }
         }
-        DEX
-        LDA Basic.Keywords, X
+        DEY
+        LDA [Basic.kw], Y
         Tokens.IsLetter();
         if (C)                              // ends with a letter: a blank after it
         {

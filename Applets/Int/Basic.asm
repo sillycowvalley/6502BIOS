@@ -1,6 +1,6 @@
 unit Basic
 {
-    friend Console, Tokens, Store, Vars, Eval, Interp, Flow, Disk, Int;
+    friend Console, Tokens, Store, Vars, Eval, Strings, Interp, Flow, Board, Disk, Int;
     // Integer BASIC's state: its zero page, its tokens and its messages (Applets/Int/Docs/Int.md).
 
     // ---- Zero page (0x60-0x8F) ----------------------------------------------------------------
@@ -86,6 +86,7 @@ unit Basic
         Exit      = 0x04,   // SYSTEM or Ctrl+D: leave
         Numbered  = 0x08,   // the typed line has a line number
         Loading   = 0x10,   // LOAD is entering a file's lines: an error shows the line
+        Break     = 0x20,   // Ctrl+C ended the line the reader was reading
     }
 
     // Stage 2: the evaluator, variables, PRINT
@@ -124,6 +125,82 @@ unit Basic
     const byte letPtrL      = 0xB1;
     const byte letPtrH      = 0xB2;
 
+    // Stage 4b: AUTO (0x59-0x5F are the applets' too)
+    const byte autoOn       = 0x59;     // AUTO: number the typed lines
+    const uint autoLine     = 0x5A;     // the next line's number
+    const byte autoLineL    = 0x5A;
+    const byte autoLineH    = 0x5B;
+    const uint autoStep     = 0x5C;
+    const byte autoStepL    = 0x5C;
+    const byte autoStepH    = 0x5D;
+
+    // Stage 6: the caches (Ken's A78 and A89)
+    const byte cacheHit     = 0x5E;     // Vars.Scan found the name in the variable cache
+
+    // The variable cache: 64 entries, by the low 6 bits of where a name is in a program line.
+    // Each holds that place (0 in its high byte: empty), the variable's data and size, the
+    // name's length and its last byte (its kind). Emptied whenever the program or the
+    // variables change. Written at run time (the applet runs from RAM).
+    const byte[] Cache = {
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+    };
+    const uint cacheKeyL    = Cache;
+    const uint cacheKeyH    = Cache + 64;
+    const uint cacheVpL     = Cache + 128;
+    const uint cacheVpH     = Cache + 192;
+    const uint cacheSizeL   = Cache + 256;
+    const uint cacheSizeH   = Cache + 320;
+    const uint cacheLen     = Cache + 384;
+    const uint cacheKind    = Cache + 448;
+
+    // The branch cache: 16 entries, by the low 4 bits of a line number: the number (0xFF in
+    // its high byte: empty) and its line's record. Emptied whenever the program changes.
+    const byte[] Branches = {
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+    };
+    const uint branchLineL  = Branches;
+    const uint branchLineH  = Branches + 16;
+    const uint branchRecL   = Branches + 32;
+    const uint branchRecH   = Branches + 48;
+
+    // The workspace as it was claimed: HIMEM: and LOMEM: may not go outside it. Written at
+    // the start (the applet runs from RAM).
+    const byte[] Claim = { 0, 0, 0, 0 };    // low, then high, each low byte first
+
     // Stage 3: FOR, GOSUB, CON, TRACE
     const byte forSp        = 0xB3;     // open FOR loops (frames in forBase)
     const byte gosubSp      = 0xB4;     // open GOSUBs (frames in gosubBase)
@@ -150,6 +227,21 @@ unit Basic
     const byte forLimitL    = 0xC3;
     const byte forLimitH    = 0xC4;
 
+    // Stage 4: strings, arrays, INPUT, DSP
+    const uint sPtr         = 0xC5;     // a string operand: its first character
+    const byte sPtrL        = 0xC5;
+    const byte sPtrH        = 0xC6;
+    const byte sLen         = 0xC7;     // and its length
+    const uint varSize      = 0xC8;     // the size of the record Vars found
+    const byte varSizeL     = 0xC8;
+    const byte varSizeH     = 0xC9;
+    const byte dspValues    = 0xCA;     // DSP: 4 value addresses (0: none)
+    const byte dspRecords   = 0xD2;     // and their records
+    const byte dspAny       = 0xDA;     // a DSP is on
+    const byte inputAt      = 0xDB;     // INPUT: the next reply in inBuf, 0xFF for none
+    const byte prompted     = 0xDC;     // INPUT: a prompt was printed, so no '?' for the first read
+    const byte temp2        = 0xDD;
+
     // ---- Sizes ---------------------------------------------------------------------------------
 
     const byte maxLine      = 127;      // characters in a typed line
@@ -157,6 +249,7 @@ unit Basic
                                         // + FOR frames 160 + GOSUB frames 64 + contBuf 256
     const byte maxFors      = 16;
     const byte forFrame     = 10;       // [variable][limit][step][record][token][flags]
+    const byte maxDsps      = 4;
     const byte maxGosubs    = 16;
     const byte gosubFrame   = 4;        // [record][token][flags]
     const byte maxName      = 59;       // characters of a path, leaving room for ".INT"
@@ -188,6 +281,12 @@ unit Basic
         Colon   = 0x02,
         Num     = 0x03,
         Quote   = 0x04,
+        StrEq   = 0x05,     // string comparisons: an operand of their own
+        StrNe   = 0x06,     // #
+        StrNeAlt = 0x07,    // <>
+        SubOpen = 0x08,     // A$( : a substring, or DIM A$(
+        Len     = 0x09,     // LEN( a string )
+        Asc     = 0x0A,     // ASC( a string )
 
         Rem     = 0x40,     // statements: 0x40 and up
         End     = 0x41,
@@ -210,6 +309,21 @@ unit Basic
         Con     = 0x52,
         Trace   = 0x53,
         NoTrace = 0x54,
+        Dim     = 0x55,
+        Input   = 0x56,
+        Tab     = 0x57,
+        Dsp     = 0x58,
+        NoDsp   = 0x59,
+        Poke    = 0x5A,
+        Call    = 0x5B,
+        Pins    = 0x5C,
+        PinMode = 0x5D,
+        Auto    = 0x5E,
+        Man     = 0x5F,
+        Del     = 0x60,
+        Himem   = 0x61,
+        Lomem   = 0x62,
+        Sleep   = 0x63,
 
         Or      = 0x20,     // binary operators, lowest priority first
         And     = 0x21,
@@ -241,6 +355,8 @@ unit Basic
         ThenLine = 0x3B,    // IF ... THEN line
         To      = 0x3C,
         Step    = 0x3D,
+        Peek    = 0x3E,     // functions, as ABS(
+        PinsFn  = 0x3F,     // PINS( line )
     }
 
     // Each operator's priority (token - Token.Or), from Integer BASIC's table: the higher binds
@@ -250,7 +366,9 @@ unit Basic
     const byte[] Priorities = {
         3, 4, 6, 6, 6, 6, 6, 6, 6, 7, 7, 8, 8, 8, 9,   // OR AND = # <> < > <= >= + - * / MOD ^
         9, 9, 9,                                        // unary - + NOT
-        0, 0, 0, 0                                      // ABS( SGN( RND( (
+        0, 0, 0, 0,                                     // ABS( SGN( RND( (
+        0, 0, 0, 0, 0, 0, 0, 0, 0,                      // ) = ; , THEN THEN TO STEP: never stacked
+        0, 0                                            // PEEK( PINS(
     };
 
     // The keywords and the symbols: [token][length and flags][text], ending with 0.
@@ -289,6 +407,29 @@ unit Basic
         Token.Trace,  5 + 0x80, 'T', 'R', 'A', 'C', 'E',
         Token.NoTrace, 7 + 0x80, 'N', 'O', 'T', 'R', 'A', 'C', 'E',
         Token.To,     2 + 0x80, 'T', 'O',
+        Token.Dim,    3 + 0x80, 'D', 'I', 'M',
+        Token.Input,  5 + 0x80, 'I', 'N', 'P', 'U', 'T',
+        Token.Tab,    3 + 0x80, 'T', 'A', 'B',
+        Token.Dsp,    3 + 0x80, 'D', 'S', 'P',
+        Token.NoDsp,  5 + 0x80, 'N', 'O', 'D', 'S', 'P',
+        Token.Peek,   5, 'P', 'E', 'E', 'K', '(',
+        Token.PinsFn, 5, 'P', 'I', 'N', 'S', '(',
+        Token.Poke,   4 + 0x80, 'P', 'O', 'K', 'E',
+        Token.Call,   4 + 0x80, 'C', 'A', 'L', 'L',
+        Token.Pins,   4 + 0x80, 'P', 'I', 'N', 'S',
+        Token.PinMode, 7 + 0x80, 'P', 'I', 'N', 'M', 'O', 'D', 'E',
+        Token.Auto,   4 + 0x80, 'A', 'U', 'T', 'O',
+        Token.Man,    3 + 0x80, 'M', 'A', 'N',
+        Token.Del,    3 + 0x80, 'D', 'E', 'L',
+        Token.Himem,  6, 'H', 'I', 'M', 'E', 'M', ':',
+        Token.Lomem,  6, 'L', 'O', 'M', 'E', 'M', ':',
+        Token.Sleep,  5 + 0x80, 'S', 'L', 'E', 'E', 'P',
+        Token.Len,    4, 'L', 'E', 'N', '(',
+        Token.Asc,    4, 'A', 'S', 'C', '(',
+        Token.StrEq,  1, '=',
+        Token.StrNe,  1, '#',
+        Token.StrNeAlt, 2, '<', '>',
+        Token.SubOpen, 1, '(',
         Token.ThenLine, 4, 'T', 'H', 'E', 'N',
         Token.Not,    3 + 0x80, 'N', 'O', 'T',
         Token.Abs,    4, 'A', 'B', 'S', '(',
@@ -331,6 +472,12 @@ unit Basic
     const string msgBadNext = "BAD NEXT";
     const string msgGosubs  = "16 GOSUBS";
     const string msgFors    = "16 FORS";
+    const string msgDim     = "DIM";
+    const string msgRangeE  = "RANGE";
+    const string msgString  = "STRING";
+    const string msgStrOvfl = "STR OVFL";
+    const string msg255     = ">255";
+    const string msgRetype  = "RETYPE LINE";
     const string msgStars   = "*** ";
     const string msgErr     = " ERR";
     const string msgStopped = "STOPPED";

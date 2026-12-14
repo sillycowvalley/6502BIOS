@@ -9,6 +9,7 @@ unit Tokens
     const byte kwToken  = 0x91;
     const byte kwLen    = 0x92;     // its length and flags
     const byte kwCount  = 0x93;
+    const byte kwChar   = 0xDE;     // the line's character being compared
 
     // Input:  Basic.inBuf, Basic.inLen
     // Output: Basic.tokBuf = [length][line low][line high][tokens][EOL];
@@ -179,9 +180,47 @@ unit Tokens
                 forTo();
             }
             case Basic.Token.Next:
+            case Basic.Token.Dsp:
+            case Basic.Token.NoDsp:
             {
                 skipSpaces();
-                name();
+                scalarName();
+            }
+            case Basic.Token.Tab:
+            case Basic.Token.Call:
+            case Basic.Token.Himem:
+            case Basic.Token.Lomem:
+            case Basic.Token.Sleep:
+            {
+                Expression();
+            }
+            case Basic.Token.Poke:
+            case Basic.Token.Pins:
+            case Basic.Token.PinMode:
+            {
+                Expression();               // two: a, b
+                comma();
+                Expression();
+            }
+            case Basic.Token.Auto:
+            case Basic.Token.Del:
+            {
+                Expression();               // n [, m]
+                skipSpaces();
+                CMP #','
+                if (Z)
+                {
+                    comma();
+                    Expression();
+                }
+            }
+            case Basic.Token.Dim:
+            {
+                dimList();
+            }
+            case Basic.Token.Input:
+            {
+                inputList();
             }
             case Basic.Token.List:
             {
@@ -229,11 +268,92 @@ unit Tokens
         statement();
     }
 
+    // DIM name(size) or name$(size), several separated by commas
+    dimList()
+    {
+        loop
+        {
+            skipSpaces();
+            name();
+            peek();
+            CMP #'$'
+            if (Z)
+            {
+                ORA #0x80
+                emitNext();
+                peek();
+                CMP #'('
+                if (NZ) { Console.SyntaxError(); }
+                LDA # Basic.Token.SubOpen
+            }
+            else
+            {
+                CMP #'('
+                if (NZ) { Console.SyntaxError(); }
+                ORA #0x80
+            }
+            emitNext();
+            Expression();
+            closeParen();
+            skipSpaces();
+            CMP #','
+            if (NZ) { break; }
+            LDA # Basic.Token.Comma
+            emitNext();
+        }
+    }
+
+    // INPUT ["prompt",] variable [, variable]...
+    inputList()
+    {
+        skipSpaces();
+        CMP #'"'
+        if (Z)
+        {
+            stringLiteral();
+            skipSpaces();
+            CMP #','
+            if (NZ) { Console.SyntaxError(); }
+            LDA # Basic.Token.Comma
+            emitNext();
+        }
+        loop
+        {
+            skipSpaces();
+            variable();
+            skipSpaces();
+            CMP #','
+            if (NZ) { break; }
+            LDA # Basic.Token.Comma
+            emitNext();
+        }
+    }
+
+    // A ',' that must be there.
+    comma()
+    {
+        skipSpaces();
+        CMP #','
+        if (NZ) { Console.SyntaxError(); }
+        LDA # Basic.Token.Comma
+        emitNext();
+    }
+
+    // A ')' that must be there.
+    closeParen()
+    {
+        skipSpaces();
+        CMP #')'
+        if (NZ) { Console.SyntaxError(); }
+        LDA # Basic.Token.RParen
+        emitNext();
+    }
+
     // FOR name = expression TO expression [STEP expression]
     forTo()
     {
         skipSpaces();
-        name();
+        scalarName();
         skipSpaces();
         CMP #'='
         if (NZ) { Console.SyntaxError(); }
@@ -285,16 +405,23 @@ unit Tokens
         }
     }
 
-    // name = expression
+    // name = expression, name(i) = expression, name$ = string, name$(i) = string
     assignment()
     {
-        name();
+        variable();
+        PHP
         skipSpaces();
         CMP #'='
         if (NZ) { Console.SyntaxError(); }
         INC Basic.scan
         LDA # Basic.Token.LetEq
         emit();
+        PLP
+        if (C)
+        {
+            stringOperand();
+            return;
+        }
         Expression();
     }
 
@@ -329,7 +456,15 @@ unit Tokens
             }
             else
             {
-                Expression();
+                isStringAhead();
+                if (C)
+                {
+                    stringOperand();
+                }
+                else
+                {
+                    Expression();
+                }
             }
             skipSpaces();
             atEnd();
@@ -418,6 +553,15 @@ unit Tokens
     // included); a '(' it opened and did not close is a syntax error.
     Expression()
     {
+        LDA Basic.depth                     // a subscript's expression is inside another
+        PHA
+        expression();
+        PLA
+        STA Basic.depth
+    }
+
+    expression()
+    {
         STZ Basic.depth
         loop
         {
@@ -473,6 +617,13 @@ unit Tokens
                 open();
                 continue;
             }
+            CMP #'"'
+            if (Z)
+            {
+                stringLiteral();
+                stringComparison();
+                return;
+            }
             isDigit();
             if (C)
             {
@@ -490,14 +641,41 @@ unit Tokens
             matchKeyword();
             if (NC)
             {
-                name();
+                variable();
+                if (C) { stringComparison(); }
                 return;
             }
             LDA kwToken
+            CMP # Basic.Token.Len
+            if (Z)
+            {
+                stringFunction();
+                return;
+            }
+            CMP # Basic.Token.Asc
+            if (Z)
+            {
+                stringFunction();
+                return;
+            }
             CMP # Basic.Token.Not
             if (Z)
             {
                 keywordToken();
+                continue;
+            }
+            CMP # Basic.Token.Peek
+            if (Z)
+            {
+                keywordToken();
+                open();
+                continue;
+            }
+            CMP # Basic.Token.PinsFn
+            if (Z)
+            {
+                keywordToken();
+                open();
                 continue;
             }
             CMP # Basic.Token.Abs
@@ -571,6 +749,137 @@ unit Tokens
         CLC                                 // another keyword (THEN ...) ends the expression
     }
 
+    // LEN( string ) or ASC( string ): a number operand.
+    stringFunction()
+    {
+        keywordToken();
+        skipSpaces();
+        stringOperand();
+        closeParen();
+    }
+
+    // After a string operand in an expression: = # or <>, then another string.
+    stringComparison()
+    {
+        skipSpaces();
+        CMP #'='
+        if (Z)
+        {
+            LDA # Basic.Token.StrEq
+        }
+        else
+        {
+            CMP #'#'
+            if (Z)
+            {
+                LDA # Basic.Token.StrNe
+            }
+            else
+            {
+                CMP #'<'
+                if (NZ) { Console.SyntaxError(); }
+                INC Basic.scan
+                peek();
+                CMP #'>'
+                if (NZ) { Console.SyntaxError(); }
+                LDA # Basic.Token.StrNeAlt
+            }
+        }
+        emitNext();
+        skipSpaces();
+        stringOperand();
+    }
+
+    // A string: "text", name$ or name$(i[,j]).
+    stringOperand()
+    {
+        skipSpaces();
+        CMP #'"'
+        if (Z)
+        {
+            stringLiteral();
+            return;
+        }
+        variable();
+        if (NC) { Console.SyntaxError(); }
+    }
+
+    // Output: C set if a name ending in '$' is at Basic.scan
+    isStringAhead()
+    {
+        LDA Basic.scan
+        PHA
+        loop
+        {
+            peek();
+            isAlphaNumeric();
+            if (NC) { break; }
+            INC Basic.scan
+        }
+        PLA
+        STA Basic.scan
+        CPY Basic.inLen                     // peek left Y at the character after the name
+        if (C) { CLC return; }
+        LDA [Basic.inBuf], Y
+        CMP #'$'
+        if (Z) { SEC return; }
+        CLC
+    }
+
+    // A variable: name (a number), name(i) (an element of an array), name$ or name$(i[,j])
+    // (a string, or part of one).
+    // Output: C set for a string
+    variable()
+    {
+        name();
+        peek();
+        CMP #'$'
+        if (Z)
+        {
+            ORA #0x80
+            emitNext();
+            peek();
+            CMP #'('
+            if (Z)
+            {
+                LDA # Basic.Token.SubOpen
+                emitNext();
+                Expression();
+                skipSpaces();
+                CMP #','
+                if (Z)
+                {
+                    LDA # Basic.Token.Comma
+                    emitNext();
+                    Expression();
+                }
+                closeParen();
+            }
+            SEC
+            return;
+        }
+        CMP #'('
+        if (Z)
+        {
+            ORA #0x80                       // the '(' is part of an array's name
+            emitNext();
+            Expression();
+            closeParen();
+        }
+        CLC
+    }
+
+    // A number variable's name, and nothing after it (FOR, NEXT, DSP).
+    scalarName()
+    {
+        name();
+        peek();
+        CMP #'$'
+        if (Z) { Console.SyntaxError(); }
+        CMP #'('
+        if (Z) { Console.SyntaxError(); }
+    }
+
     // A variable's name: a letter, then letters and digits, up to 100 of them. AND, MOD, OR,
     // STEP and THEN end a name wherever they start in it (A26).
     name()
@@ -597,11 +906,6 @@ unit Tokens
             CMP #(Basic.maxVarName + 1)
             if (C) { Console.TooLongError(); }
         }
-        peek();
-        CMP #'$'
-        if (Z) { Console.SyntaxError(); }   // strings: not yet
-        CMP #'('
-        if (Z) { Console.SyntaxError(); }   // arrays: not yet
     }
 
     // Output: C set if AND, MOD, OR, STEP or THEN starts at Basic.scan
@@ -630,67 +934,96 @@ unit Tokens
     // Output: C set: kwToken, kwLen, and Basic.kwEnd = the index after it; C clear: none
     matchKeyword()
     {
-        STZ kwAt
+        firstKeyword();
         loop
         {
-            LDX kwAt
-            LDA Basic.Keywords, X
+            LDA [Basic.kw]
             if (Z) { CLC return; }
             STA kwToken
-            LDA Basic.Keywords + 1, X
+            LDY #1
+            LDA [Basic.kw], Y
             STA kwLen
             AND # Basic.KeywordLength
             STA kwCount
-            INX
-            INX
-            LDY Basic.scan
+            STZ kwAt                        // characters matched
             loop
             {
+                LDA Basic.scan
+                CLC
+                ADC kwAt
+                TAY
                 CPY Basic.inLen
                 if (C) { break; }           // the line ends first
                 LDA [Basic.inBuf], Y
                 Console.ToUpper();
-                CMP Basic.Keywords, X
+                STA kwChar
+                LDA kwAt
+                CLC
+                ADC #2
+                TAY
+                LDA [Basic.kw], Y
+                CMP kwChar
                 if (NZ) { break; }
-                INX
-                INY
+                INC kwAt
                 DEC kwCount
                 if (Z) { break; }
             }
             LDA kwCount
             if (Z)
             {
+                LDA Basic.scan
+                CLC
+                ADC kwAt
+                STA Basic.kwEnd
+                TAY
                 LDA kwLen
-                if (PL)                     // a prefix is enough
-                {
-                    STY Basic.kwEnd
-                    SEC
-                    return;
-                }
+                if (PL) { SEC return; }     // a prefix is enough
                 CPY Basic.inLen             // a whole word: not followed by a letter or digit
-                if (C)
-                {
-                    STY Basic.kwEnd
-                    SEC
-                    return;
-                }
+                if (C) { SEC return; }
                 LDA [Basic.inBuf], Y
                 Console.ToUpper();
                 isAlphaNumeric();
-                if (NC)
-                {
-                    STY Basic.kwEnd
-                    SEC
-                    return;
-                }
+                if (NC) { SEC return; }
             }
-            LDA kwLen                       // the next entry
-            AND # Basic.KeywordLength
-            CLC
-            ADC #2
-            ADC kwAt
-            STA kwAt
+            nextKeyword();
         }
+    }
+
+    // Finds the entry for a token (LIST).
+    // Input: A = the token. Output: C set and Basic.kw = its entry; C clear if there is none
+    FindKeyword()
+    {
+        STA kwToken
+        firstKeyword();
+        loop
+        {
+            LDA [Basic.kw]
+            if (Z) { CLC return; }
+            CMP kwToken
+            if (Z) { SEC return; }
+            nextKeyword();
+        }
+    }
+
+    firstKeyword()
+    {
+        LDA #(Basic.Keywords % 256)
+        STA Basic.kwL
+        LDA #(Basic.Keywords / 256)
+        STA Basic.kwH
+    }
+
+    // Basic.kw to the next entry: 2 + its length on.
+    nextKeyword()
+    {
+        LDY #1
+        LDA [Basic.kw], Y
+        AND # Basic.KeywordLength
+        CLC
+        ADC #2
+        ADC Basic.kwL
+        STA Basic.kwL
+        if (C) { INC Basic.kwH }
     }
 
     // Writes a byte to the record and moves past the character: see emit.

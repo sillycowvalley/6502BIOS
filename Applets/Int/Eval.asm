@@ -6,14 +6,13 @@ unit Eval
     // division by 0. * / and MOD work on the magnitudes and then take the sign, so -7/2 is -3,
     // and MOD's sign is the product's: 7 MOD -2 is -1.
 
-    // Evaluates the expression at Basic.lp, Basic.tp.
+    // Evaluates the expression at Basic.lp, Basic.tp. It may be inside another (a subscript):
+    // its stacks start where the other's are.
     // Output: Basic.opA = its value; Basic.tp past it
     Expression()
     {
-        STZ Basic.vsp
-        STZ Basic.operators                 // the bottom: an operator 0, a marker
-        LDA #1
-        STA Basic.osp
+        LDA #0                              // the bottom: an operator 0, a marker
+        pushOperator();
         loop
         {
             operand();
@@ -57,6 +56,7 @@ unit Eval
             if (Z) { break; }
             reduce();
         }
+        DEC Basic.osp                       // the bottom
         popA();
     }
 
@@ -69,7 +69,30 @@ unit Eval
             LDA [Basic.lp], Y
             if (MI)
             {
-                Vars.Find();
+                LDA Basic.tp
+                PHA
+                Vars.Scan();
+                CMP #('$' | 0x80)
+                if (Z)
+                {
+                    PLA
+                    STA Basic.tp
+                    Strings.Compare();      // string = string
+                    pushA();
+                    return;
+                }
+                CMP #('(' | 0x80)
+                if (Z)
+                {
+                    PLA
+                    STA Basic.tp
+                    Vars.Element();
+                }
+                else
+                {
+                    PLA
+                    Vars.FindScanned();     // a number: the name read once
+                }
                 LDA [Basic.vp]
                 STA Basic.opAL
                 LDY #1
@@ -78,7 +101,28 @@ unit Eval
                 pushA();
                 return;
             }
+            CMP # Basic.Token.Quote
+            if (Z)
+            {
+                Strings.Compare();
+                pushA();
+                return;
+            }
             INC Basic.tp
+            CMP # Basic.Token.Len
+            if (Z)
+            {
+                Strings.Length();
+                pushA();
+                return;
+            }
+            CMP # Basic.Token.Asc
+            if (Z)
+            {
+                Strings.Code();
+                pushA();
+                return;
+            }
             CMP # Basic.Token.Num
             if (Z)
             {
@@ -93,6 +137,10 @@ unit Eval
                 pushA();
                 return;
             }
+            CMP # Basic.Token.Peek
+            if (Z) { pushOperator(); continue; }
+            CMP # Basic.Token.PinsFn
+            if (Z) { pushOperator(); continue; }
             CMP # Basic.Token.Neg
             if (NC) { Console.SyntaxError(); }
             CMP #(Basic.Token.LParen + 1)
@@ -218,8 +266,31 @@ unit Eval
             {
                 random();
             }
+            case Basic.Token.Peek:
+            {
+                LDA [Basic.opA]             // the byte at that address (-1 is 0xFFFF)
+                STA Basic.opAL
+                STZ Basic.opAH
+            }
+            case Basic.Token.PinsFn:
+            {
+                pinRead();
+            }
         }
         pushA();
+    }
+
+    // PINS(n): pin n (0 to 15, else *** RANGE ERR) of the VIA's ports, 1 or 0.
+    pinRead()
+    {
+        LDA Basic.opAH
+        if (NZ) { Vars.RangeError(); }
+        LDA Basic.opAL
+        CMP #16
+        if (C) { Vars.RangeError(); }
+        GPIO.PinRead();
+        STA Basic.opAL
+        STZ Basic.opAH
     }
 
     // ---- The stacks ---------------------------------------------------------------------------
