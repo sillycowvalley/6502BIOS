@@ -23,6 +23,10 @@ characters (a long path), the shell says `filename too long`; type the rest your
 `asm -r sieve.asm`, and asm chains `sieve`
 only if it assembled. A compile or assembly error stops there, so an old `sieve` never runs.
 
+An error names the line its token starts on (`Line 3: Error: 0x09`). While `/.turbo.err` is
+there (turbo makes it before a compile), cc, cc2 and asm also write their error line to it
+(`Applets/System/ErrorFile.asm`), and turbo opens `edit` on that line (`man turbo`).
+
 | Needs | Where it comes from |
 |---|---|
 | `cc`, `cc2` and `asm` in `/bin` | Install /bin ([IDE.md](../../../Docs/IDE.md#bin)) |

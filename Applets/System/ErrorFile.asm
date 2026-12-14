@@ -1,6 +1,6 @@
 unit ErrorFile
 {
-    // turbo's error file (Applets/Turbo/turbo.asm, Docs/Turbo.md). A compiler (cc, cc2, asm)
+    // turbo's error file (Applets/Turbo/turbo.asm, Docs/Man/man1/turbo.1). A compiler (cc, cc2, asm)
     // calls Start() where it begins to print an error. When /.turbo.err exists (turbo makes it,
     // empty, before it compiles) the line printed from there to its end is also written to that
     // file, so that turbo can show it and open the editor on its line. Without the file nothing

@@ -1,7 +1,7 @@
 program Turbo
 {
     // turbo [file]: a programming environment in the shape of Turbo Pascal 3's, after Ken's
-    // turbo (Docs/Turbo.md). A menu from which single keys edit the program (edit), compile it
+    // turbo (Docs/Man/man1/turbo.1). A menu from which single keys edit the program (edit), compile it
     // (cc, which chains cc2 and asm) and run it.
     //
     // The BIOS runs one program at a time, so turbo cannot call edit or cc and wait. It queues

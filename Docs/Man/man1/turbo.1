@@ -1,0 +1,246 @@
+.TH TURBO 1
+.SH NAME
+turbo \- edit, compile and run C programs
+.SH SYNOPSIS
+.B turbo
+.RI [ file ]
+.SH DESCRIPTION
+.B turbo
+is a programming environment in the shape of Turbo Pascal 3's, after Ken's
+.BR turbo :
+a menu from which single keys edit a program with
+.BR edit (1),
+compile it with
+.BR cc (1)
+and run it.
+.PP
+It keeps two names.
+The work file is the one
+.B E
+edits.
+The main file is the one
+.B C
+compiles and
+.B R
+runs; when there is none, they compile and run the work file.
+A relative name is relative to the active directory, the shell's current folder.
+.PP
+A
+.I file
+on the command line is the work file and the main file.
+Without one,
+.B turbo
+takes up the work file and the main file it had when it last ended.
+It first shows its sign-on, and any key then brings up the menu:
+.PP
+.nf
+     Active directory: /c
+
+     Work file: hello.c
+     Main file: hello.c
+
+     Edit      Compile   Run
+
+     Dir       Quit
+
+     Text: 46 bytes
+     Free: 50686 bytes
+
+     >
+.fi
+.PP
+The highlighted letters, bold and yellow, are the commands, typed in either case and
+echoed after the
+.BR > .
+.B Text:
+is the work file's length and
+.B Free:
+the memory
+.B turbo
+has left.
+A control or function key is ignored, and any other key that is not a command gives
+.BR "Not a command." .
+.SH COMMANDS
+.TP 5
+.B A
+asks for the active directory, a full path or one relative to the present one, and changes to it.
+An empty answer changes nothing.
+After a change,
+.B R
+compiles again.
+.TP
+.B W
+asks for the work file; an empty answer clears it.
+.TP
+.B M
+asks for the main file; an empty answer clears it.
+.TP
+.B E
+runs
+.B edit
+on the work file.
+Ctrl+K D there saves the file and comes back to the menu, Ctrl+K Q comes back without saving.
+.TP
+.B C
+compiles the program into a program beside the source, named for it without its
+.BR .c :
+/c/hello.c becomes /c/hello, which the shell runs as
+.B hello
+from /c.
+It runs
+.B cc
+.IR source ,
+which runs
+.B cc2
+and
+.BR asm ;
+their lines show under the menu while they work.
+The report then stands under the menu, and the next key is a command:
+.sp
+.nf
+   Compiling --> hello
+
+   Code:  40 bytes (0B00-0B27)
+.fi
+.sp
+the program's length and the addresses it takes, in hex.
+.TP
+.B R
+runs the program, compiling it first when the source or the program may have changed: before
+the first compile, after
+.BR A ,
+.BR E ,
+.B W
+or
+.BR M ,
+and when the program is not there.
+The screen clears and the program runs in the active directory with no arguments.
+When it ends,
+.B "\-\- press a key \-\-"
+waits for a key before the menu comes back.
+.TP
+.B D
+lists the active directory under the menu, five names to a row, as far as the screen goes,
+leaving out names that start with a dot.
+.TP
+.B Q
+quits.
+The menu stays on the screen, the rows under it are cleared, and the shell's prompt comes up
+under the menu.
+.PP
+.BR A ,
+.B W
+and
+.B M
+ask on the line under the
+.BR > .
+Enter takes the answer, Escape cancels, and Backspace erases.
+A name may be 63 characters long.
+.SS "Compile errors"
+When a compile fails,
+.B turbo
+shows the error in red under the menu, as
+.PP
+.nf
+     hello.c(3): Error: 0x09 Press <ESC>
+.fi
+.PP
+and when Escape is typed runs
+.B edit
+on the file with the cursor on that line.
+When the file is not the work file it becomes the work file.
+Back at the menu the error stands in red under it until a command paints over it.
+An error from
+.B asm
+(in the
+.B .asm
+that
+.B cc2
+wrote) is shown as
+.B asm
+gives it, and no file is opened.
+A failed compile whose error
+.B turbo
+cannot read gives
+.BR "Compilation failed." .
+.SS "How it comes back"
+The BIOS runs one program at a time, so
+.B turbo
+does not wait for
+.BR edit ,
+.B cc
+or the program: it chains two lines (see
+.BR sh (1)),
+the tool and then
+.BI "turbo \-r " phase,
+which is
+.B turbo
+again, taking up where it was:
+.B e
+after
+.BR edit ,
+.B c
+after a compile,
+.B x
+after a compile that
+.B R
+asked for (it runs the program if it was built) and
+.B r
+after the program.
+What it knows meanwhile is in /.turbo.
+.PP
+Before a compile
+.B turbo
+makes /.turbo.err, empty.
+While it is there,
+.BR cc ,
+.B cc2
+and
+.B asm
+also write their error line to it, and
+.B turbo
+reads it and removes it when the compile is over.
+.SH FILES
+.TP 20
+/bin/edit
+the editor
+.TP
+/bin/cc
+the C compiler
+.TP
+/.turbo
+the work file, the main file, whether the program is built, and the error to show
+.TP
+/.turbo.err
+the compiler's error line
+.TP
+.I name
+the program, beside its source
+.SH "SEE ALSO"
+.BR edit (1),
+.BR cc (1),
+.BR sh (1)
+.SH DIAGNOSTICS
+Under the menu, besides those above:
+.TP 5
+.B No work file.
+.B E
+with no work file, or
+.B C
+or
+.B R
+with neither a work file nor a main file.
+.TP
+.B Not a .c file.
+.B C
+or
+.B R
+with a source whose name does not end in
+.BR .c .
+.TP
+.B No such directory.
+.B A
+could not change to the directory.
+.TP
+.B Name too long.
+a chained line would be over 63 characters.

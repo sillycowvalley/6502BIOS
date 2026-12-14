@@ -3,7 +3,7 @@
 edit \- screen editor
 .SH SYNOPSIS
 .B edit
-.RI [ file ]
+.RI [ file " [" line ]]
 .SH DESCRIPTION
 .B edit
 is a full-screen editor for the VT100 console, with the keys of the Turbo Pascal editor
@@ -11,6 +11,11 @@ is a full-screen editor for the VT100 console, with the keys of the Turbo Pascal
 With a
 .I file
 it opens it; without one it starts with an empty text.
+With a
+.I line
+too the cursor starts on that line
+.RB ( turbo (1)
+opens a compile error this way).
 F1 shows the keys.
 The main ones:
 .TP 14

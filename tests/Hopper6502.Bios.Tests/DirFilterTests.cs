@@ -27,7 +27,7 @@ public class DirFilterTests
         foreach (string file in Directory.GetFiles(TestPaths.Repo("Applets/Commands"), "*.asm").OrderBy(f => f, StringComparer.Ordinal))
             m.Disk.Write("bin/" + Path.GetFileNameWithoutExtension(file).ToLowerInvariant(), Builds.Applet("Commands/" + Path.GetFileName(file)).Image, true);
         foreach (var (name, source) in new[] { ("cc", "C/CC.asm"), ("cc2", "C/CC2.asm"), ("vasm", "VM/vasm.asm"), ("vm", "VM/VM.asm"),
-                     ("edit", "Editor/edit.asm"), ("receive", "Tools/receive.asm"), ("asm", "Asm/asm.asm"), ("int", "Int/int.asm") })
+                     ("edit", "Editor/edit.asm"), ("receive", "Tools/receive.asm"), ("asm", "Asm/asm.asm"), ("int", "Int/int.asm"), ("turbo", "Turbo/turbo.asm") })
             m.Disk.Write("bin/" + name, Builds.Applet(source).Image, true);
         foreach (string folder in new[] { "usr", "usr/src", "usr/src/c", "usr/src/vasm", "usr/src/asm", "usr/src/int",
                      "usr/include", "usr/include/system", "usr/include/interface", "usr/include/c" })

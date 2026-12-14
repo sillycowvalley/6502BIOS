@@ -4,7 +4,7 @@ using Xunit.Abstractions;
 namespace Hopper6502.Bios.Tests;
 
 /// <summary>
-/// turbo (Applets/Turbo/turbo.asm, Docs/Turbo.md) on the emulated board, read through the IDE
+/// turbo (Applets/Turbo/turbo.asm, Docs/Man/man1/turbo.1) on the emulated board, read through the IDE
 /// console's VT100 model (80x25): its menu, E to edit and come back, C to compile with its report,
 /// R to run, and a compile error that opens edit on its line. turbo comes back from edit, cc and
 /// the program through the chain queue, keeping its state in /.turbo.
