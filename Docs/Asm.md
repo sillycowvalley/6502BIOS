@@ -66,7 +66,7 @@ turn, `BIOSInterface.asm`, `BIOSInterface`, then both with the last part in lowe
 
 ## Memory
 
-asm's code is 12,253 bytes, from 0x0B00 to 0x3ADC. Its arena (the source's tokens, names and
+asm's code is 12,328 bytes, from 0x0B00 to 0x3B27. Its arena (the source's tokens, names and
 declarations) starts at the page after the code and runs to 0xCFFF, about 37K: every page the
 code grows past a page boundary costs every program 256 bytes, and every page it shrinks below
 one gives them 256 more. Tokens grow up from the start, names and declarations down from the end:
@@ -81,9 +81,9 @@ free; it fails if a figure shrinks by more than 10%.
 
 | Program (with the C runtime and System units) | Free |
 |---|---:|
-| `hello.c` | 34,318 |
-| `sieve.c` | 31,741 |
-| `snake.c` (and the OLED unit: 20.3K of tokens, 285 names, 190 declarations) | 10,309 |
+| `hello.c` | 34,062 |
+| `sieve.c` | 31,485 |
+| `snake.c` (and the OLED unit: 20.3K of tokens, 285 names, 190 declarations) | 10,053 |
 
 ## Open issues
 
@@ -112,13 +112,14 @@ more than 10%.
 
 | Source | Cycles | Time |
 |---|---:|---:|
-| `sieve.asm` (5.0 KB, from `sieve.c`) | 4,870,582 | 0.35 s |
-| `snake.asm` (38.3 KB, from `snake.c`) | 29,641,059 | 2.12 s |
+| `sieve.asm` (5.0 KB, from `sieve.c`) | 4,726,302 | 0.34 s |
+| `snake.asm` (38.3 KB, from `snake.c`) | 28,625,085 | 2.04 s |
 
-`Benchmarks/Sieve.asm` (with the System units it uses) takes 0.95 s.
+`Benchmarks/Sieve.asm` (with the System units it uses) takes 0.87 s.
 
 Where the time goes, for `snake.asm`: reading the files (the BIOS's `FileNextStream`, 256 bytes
 a call) is about 12%, turning lines into tokens about 25%, and sizing and writing the methods
-about 40%. asm reads each chunk straight into its line buffer, looks keywords up by a flag on
+about 40%. asm reads each chunk straight into its line buffer, leaving out the spaces and tabs a
+line starts with and the lines that are `//` comments (each skipped by a loop of its own), looks keywords up by a flag on
 their name entries, parses expressions by precedence climbing, and stops scanning an
 instruction's modes at the first one past the one it wants (the table keeps them in order).

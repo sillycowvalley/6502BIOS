@@ -229,9 +229,9 @@ public class AsmTests
     /// Docs/Asm.md, "Memory", has the figures; it fails if one shrinks by more than 10%.
     /// </summary>
     [Theory]
-    [InlineData("hello.c", 34_318)]
-    [InlineData("sieve.c", 31_741)]
-    [InlineData("snake.c", 10_309)]
+    [InlineData("hello.c", 34_062)]
+    [InlineData("sieve.c", 31_485)]
+    [InlineData("snake.c", 10_053)]
     public void ArenaLeft(string sample, int recorded)
     {
         string name = Path.GetFileNameWithoutExtension(sample);

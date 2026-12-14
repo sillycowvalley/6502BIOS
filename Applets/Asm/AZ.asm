@@ -135,6 +135,7 @@ unit AZ
     const byte pk       = 0xC3;     // Store.PeekKind: the token cursor kept
     const byte pkL      = 0xC3;
     const byte pkH      = 0xC4;
+    const byte rdSkip   = 0xC5;     // the line read so far is a // comment: nothing of it is kept
 
     // ---- fixed RAM ----
     const uint ramStart   = 0xD000;
