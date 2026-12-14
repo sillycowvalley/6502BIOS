@@ -450,55 +450,95 @@ unit Source
     }
 
     // Reads a line into lineBuf (no CR or LF). Out: C clear at the end of the file.
+    // What tokenising would only skip is not kept: the spaces and tabs the line starts with, and
+    // a line that is a // comment (outside /* */), which reads as empty. Each has its own tight
+    // loop; the characters that are kept are copied with one test for CR, LF and the length.
     readLine()
     {
         STZ AZ.lineLen
-        loop
+        STZ AZ.rdSkip
+refill:
+        LDA AZ.rdEmpty
+        if (NZ)
         {
-            LDA AZ.rdEmpty
-            if (NZ)
+            nextChunk();
+            if (NC)
             {
-                nextChunk();
-                if (NC)
-                {
-                    LDA AZ.lineLen
-                    if (NZ) { SEC }
-                    return;
-                }
+                LDA AZ.lineLen
+                if (NZ) { SEC }
+                return;
             }
-            LDY AZ.rdPos
-            LDX AZ.lineLen
-            loop
-            {
-                LDA File.FileDataBuffer, Y
-                INY
-                CMP #0x0A
-                if (Z)
-                {
-                    STX AZ.lineLen
-                    STY AZ.rdPos
-                    CPY AZ.rdEnd
-                    if (Z) { LDA #1 STA AZ.rdEmpty }
-                    SEC
-                    return;
-                }
-                CMP #0x0D
-                if (NZ)
-                {
-                    CPX #255
-                    if (NZ)                  // too long: the rest is dropped
-                    {
-                        STA AZ.lineBuf, X
-                        INX
-                    }
-                }
-                CPY AZ.rdEnd
-                if (Z) { break; }
-            }
-            STX AZ.lineLen
-            LDA #1
-            STA AZ.rdEmpty
         }
+        LDY AZ.rdPos
+        LDX AZ.lineLen
+        LDA AZ.rdSkip
+        BNE skipRest
+        CPX #0
+        BNE chars
+lead:                                        // the spaces and tabs the line starts with
+        LDA File.FileDataBuffer, Y
+        CMP #' '
+        BEQ leadNext
+        CMP #0x09
+        BNE leadEnd
+leadNext:
+        INY
+        CPY AZ.rdEnd
+        BNE lead
+        BRA chunkDone
+leadEnd:
+        CMP #'/'
+        BNE chars
+        TYA                                  // "//" (both in this chunk) outside /* */
+        INC A
+        CMP AZ.rdEnd
+        BEQ chars
+        LDA File.FileDataBuffer+1, Y
+        CMP #'/'
+        BNE chars
+        LDA AZ.inComment
+        BNE chars
+        INC AZ.rdSkip
+skipRest:                                    // a // line: up to its LF (X = 0)
+        LDA File.FileDataBuffer, Y
+        INY
+        CMP #0x0A
+        BEQ lineEnd
+        CPY AZ.rdEnd
+        BNE skipRest
+        BRA chunkDone
+chars:
+        LDA File.FileDataBuffer, Y
+        INY
+        CMP #0x0E
+        BCC control
+store:
+        STA AZ.lineBuf, X
+        INX
+        BEQ tooLong
+charNext:
+        CPY AZ.rdEnd
+        BNE chars
+chunkDone:
+        STX AZ.lineLen
+        LDA #1
+        STA AZ.rdEmpty
+        JMP refill
+tooLong:                                     // 255 kept: the rest goes over the last one
+        LDX #255
+        BRA charNext
+control:
+        CMP #0x0A
+        BEQ lineEnd
+        CMP #0x0D
+        BNE store
+        BRA charNext
+lineEnd:
+        STX AZ.lineLen
+        STY AZ.rdPos
+        CPY AZ.rdEnd
+        if (Z) { LDA #1 STA AZ.rdEmpty }
+        SEC
     }
 
     // ---- one line ----
