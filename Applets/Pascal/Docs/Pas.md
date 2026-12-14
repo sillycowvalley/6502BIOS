@@ -64,7 +64,7 @@ Turbo Pascal 3.0's: pas takes the part of it below, and the benchmarks' listings
 - Comments are `{ }` and `(* *)`; a directive (`{$A-}`) is read as a comment. Case does not
   matter in a name; the first 15 letters count. A ^Z ends the source, and CR LF line ends are taken.
 
-Not taken yet (pas says `not taken yet` or `syntax error`): `type`, `record`, sets, pointers,
+Not taken yet (pas says `not taken yet` or `syntax error`): sets, pointers,
 strings in routines (locals, value parameters, a string function), arrays of strings, records in
 routines (locals, value parameters), strings, records or arrays inside a record, `with`, files and
 `Read`, `goto` and labels,
