@@ -7,7 +7,7 @@ and disk space, then shows the prompt: the current folder, then ` $ `. The disk 
 (here a 32 MB card):
 
 ```
-system ready 1.2
+system ready 1.3
 memory 54526 bytes free
 disk 33389568 bytes free
 / $ cd bin
@@ -79,7 +79,7 @@ The commands Ken's shell has as programs are programs here too, in `Applets/Comm
 | `du [-s] [-a] [path...]` | The bytes a folder uses on the disk, with all in it: each folder in it, then the folder itself, a line each: the bytes, a tab, the path (`2048`, tab, `docs`). `-s`: only the folder named; `-a`: every file too. A file takes whole 512-byte sectors, as `df` counts them. No path: `.` |
 | `diskerr` | Why the last `disk error` happened (see below) |
 | `hd path` | Print the file in hex, 16 bytes to a line after the offset (`0180: 4C 23 0B ...`) |
-| `time command [args...]` | Run the command, then print the real time it took: `real 1.23` (seconds, to the hundredth). Printed also when the command fails; not after a Ctrl-C |
+| `time command [args...]` | Run the command, then print the real time it took: `real 1.23` (seconds, to the hundredth). Printed also when the command fails (time then fails too); not after a Ctrl-C |
 | `man [section] name...` | Show the manual's page for each name (below) |
 
 A program given several paths (`rm`, `rmdir`, `mkdir`, `mv`, `cp`, `touch`, `cat`, `more`, `head`, `tail`, `wc`, `grep`, `du`) reports one that fails
@@ -163,12 +163,16 @@ A program can leave the shell command lines to run when it returns, with the `Ch
 assembler, so one command does both:
 
 ```
-/ $ cc sieve
-(cc's messages)
-/ $ asm sieve
-(asm's messages)
-/ $
+/c $ cc sieve
+Compiling sieve.c
+Wrote sieve.asm
+sieve: 539 bytes
+/c $
 ```
+
+The shell shows a chained line as if typed (its prompt, then the line), unless the line starts
+with `@`: a quiet line runs without either, so only the program's own output shows. `cc`, `cc2`,
+`asm -r` and `time` chain quiet lines (`cc` chains `@cc2 sieve.c`, which chains `@asm sieve.asm`).
 
 The lines wait in a queue. A program's own lines run first, in the order it chained them, then
 the lines that were waiting when it started. So a program can run another and carry on after it:
@@ -177,27 +181,49 @@ works this way, and its command may chain too:
 
 ```
 /c $ time cc -r hello
-/c $ cc -r hello
 Compiling hello.c
 Wrote hello.asm
-/c $ asm -r hello.asm
 hello: 40 bytes
-/c $ hello
 Hello World!
-/c $ time -r 00000018
 real 0.20
 /c $
 ```
 
 | What | Behaviour |
 |------|-----------|
-| Echo | The shell prints its prompt and then the line, exactly as if it had been typed, and nothing else |
+| Echo | The shell prints its prompt and then the line, exactly as if it had been typed, and nothing else (not for a quiet line) |
+| Quiet | A line that starts with `@` gets no prompt and no echo. The `@` is dropped (it is not a name character, so it cannot be typed) |
 | Running | The line is read as if typed: built-in commands, the current folder then `/bin`, arguments as usual |
 | Order | A program's lines run in the order it chained them, ahead of the lines waiting when it started |
 | Cancel | An empty line cancels the lines the program chained (not the ones it found waiting) |
 | Room | 120 bytes: each line takes its length + 1. A line over 63 characters, or one that does not fit, is refused (`filename too long`) and the program's own lines are cancelled |
-| Errors | A program that fails does not stop the lines after it. A program that should only run after a success is chained by the step that succeeded (`asm -r`) |
+| Errors | A program that fails does not stop the lines after it. A program that should only run after a success is chained by the step that succeeded (`asm -r`). The next line can see the failure in the exit status (below) |
 | Break | Ctrl-C or the NMI button at any time while a program runs drops every waiting line: nothing more runs |
+
+### Exit status
+
+After each command line the shell keeps its exit status in RAM at `Address.ExitStatus`
+(`0x0642`, Interface/MemoryMap.asm). The next program reads it there: the status of the line
+before it.
+
+| Status | Means |
+|--------|-------|
+| `0x00` | Success: the line left `LastError` at 0 |
+| `0x02` | `Failed`: a program failed and printed why itself. The shell prints nothing more |
+| any other | The error the line left in `LastError` (a BIOS error, [Errors.md](Errors.md)), which the shell prints as usual: `file not found` for an unknown command, `out of memory`, `disk error` ... |
+
+A program fails by returning with `LastError` not 0: a BIOS error it did not clear, or
+`BIOSInterface.Failed` (`0x02`) when it has said why itself.
+
+| Program | Fails when |
+|---------|------------|
+| `cc`, `cc2` | The source is missing or does not compile, the output cannot be written, a chained line is refused |
+| `asm`, `mku` | The usage is wrong, the source does not assemble, the program (or image) cannot be written, mku refuses the unit |
+| `time -r` | The line before it failed, so `time command` fails when its command (or the last line it chained) did |
+| the shell | An unknown command, a program too big, a built-in command's error |
+
+Other programs report their own BIOS errors as before; the `/bin` commands that print
+`path: message` and go on (`rm`, `cp`, ...) leave status 0.
 
 ## HEX upload notes
 

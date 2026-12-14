@@ -101,6 +101,7 @@ program BIOS
         STZ Slots.ChainAt
         STZ Buffers.ChainEnd
         STZ Buffers.ChainIns
+        STZ Address.ExitStatus
         LDA #0x80                       // PB7 high: the ROM stays off; I2C lines released
         STA ZP.PORTB
         STA ZP.DDRB

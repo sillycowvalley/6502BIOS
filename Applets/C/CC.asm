@@ -25,10 +25,10 @@ program CC
     uses "Utilities"
 
     const string messageCompiling = "Compiling ";
-    const string chainPrefix      = "cc2 -r ";
+    const string chainPrefix      = "@cc2 -r ";   // '@': a quiet line (Docs/Shell.md)
 
-    // Asks the shell to run "cc2 <source>" ("cc2 -r <source>" with -r) when cc exits (in
-    // treeName, free once the tree is saved; the BIOS copies the line).
+    // Asks the shell to run "cc2 <source>" ("cc2 -r <source>" with -r) when cc exits, quietly (in
+    // treeName, free once the tree is saved; the BIOS copies the line). Out: C set if chained.
     chainBackEnd()
     {
         LDX #0
@@ -37,13 +37,13 @@ program CC
             LDA chainPrefix, X
             STA Tree.treeName, X
             INX
-            CPX #4
+            CPX #5
             if (Z)
             {
                 LDA Tree.run
                 if (Z) { break; }       // without "-r "
             }
-            CPX #7
+            CPX #8
             if (Z) { break; }
         }
         LDY #0
@@ -66,7 +66,15 @@ program CC
         Args.Chain();
     }
 
+    // A failure leaves LastError not 0: the exit status (Docs/Shell.md).
     Hopper()
+    {
+        compile();
+        if (NC) { Errors.Fail(); }
+    }
+
+    // Out: C set if it compiled and chained cc2.
+    compile()
     {
         Tree.Reserve();
         if (NC) { return; }

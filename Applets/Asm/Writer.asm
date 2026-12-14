@@ -1281,9 +1281,11 @@ unit Writer
             LDA [AZ.s], Y
             STA AZ.nameH
             outName();
-            INC AZ.sL
-            INC AZ.sL
-            if (Z) { INC AZ.sH }
+            CLC                                 // the next entry (the list may start at an odd address)
+            LDA AZ.sL
+            ADC #2
+            STA AZ.sL
+            if (C) { INC AZ.sH }
         }
         // the block
         LDA blockLen

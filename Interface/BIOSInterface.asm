@@ -9,6 +9,10 @@ unit BIOSInterface
     const uint WorkSpace            = 0x0700;  // 256 byte general workspace
     const uint LineBuffer           = WorkSpace; // first 64 bytes (of the 256) for the command line parser
     const uint EntryPoint           = 0x0B00;
+
+    // A LastError value for a program to leave when it fails and has said why itself: the shell
+    // prints nothing for it, and it becomes the exit status (Address.ExitStatus, v2).
+    const byte Failed               = 0x02;
     
     // System Call IDs - shared enum for client compilation
     // Calling convention: X = SysCall ID, additional params vary by call. IDs are even (twice the

@@ -4,7 +4,7 @@ namespace Hopper6502;
 
 /// <summary>
 /// The version of the repository's v2 BIOS, read from its source (the boot banner in
-/// BIOS/Messages.asm, "system ready 1.2"), so it can be compared with a real board's banner. UI-free.
+/// BIOS/Messages.asm, "system ready 1.3"), so it can be compared with a real board's banner. UI-free.
 /// </summary>
 public static class BiosVersion
 {

@@ -105,15 +105,16 @@ public class CcTests
     }
 
     /// <summary>
-    /// Types "cc NAME" in /c: cc writes NAME.asm and chains to "asm NAME.asm", which the shell
-    /// runs as if typed. Returns everything both printed (without CRs).
+    /// Types "cc NAME" in /c: cc chains to "@cc2 NAME.c", which writes NAME.asm and chains to
+    /// "@asm NAME.asm", quiet lines the shell runs without showing them. Returns everything they
+    /// printed (without CRs).
     /// </summary>
     internal static string Compile(BiosMachine m, string name)
     {
         m.Mark();
         m.Type("cc " + name + "\r");
         m.WaitFor("\n", 50_000_000);
-        string text = m.WaitFor("/c $ ", 8_000_000_000);
+        string text = m.WaitFor("/c $ ", 20_000_000_000);
         text += m.FollowChain();            // cc2 (and the asm it chains to)
         return text.Replace("\r", "");
     }
@@ -124,7 +125,7 @@ public class CcTests
         string text = Compile(m, name);
         log.WriteLine(text);
         Assert.Contains("Wrote " + name + ".asm", text);
-        Assert.Contains("asm " + name + ".asm\n", text);
+        Assert.Equal(0, m.Sbc.PeekRam(0x0642));    // the exit status: success
         Assert.Contains(name + ": ", text);
         Assert.Contains(" bytes", text);
         return text;
@@ -391,8 +392,8 @@ public class CcTests
         string text = Compile(m, "bad");
         log.WriteLine(text);
         Assert.Contains("Error: 0x09", text);   // a syntax error, as cc has always shown it
-        Assert.DoesNotContain("cc2", text);
         Assert.DoesNotContain("Wrote", text);
+        Assert.Equal(0x02, m.Sbc.PeekRam(0x0642)); // the exit status: Failed
         Assert.DoesNotContain(m.Disk.AllFiles(), f => f.Path.StartsWith("/c/bad.a", StringComparison.Ordinal));
     }
 
@@ -403,9 +404,9 @@ public class CcTests
         var m = Card(Sample("hello.c"), ("c/bad.c", "void main() {\n    break;\n}\n"));
         string text = Compile(m, "bad");
         log.WriteLine(text);
-        Assert.Contains("cc2 bad.c", text);
-        Assert.Contains("No output: bad.asm", text);
-        Assert.DoesNotContain("asm bad", text);
+        Assert.Contains("No output: bad.asm", text);   // from cc2
+        Assert.DoesNotContain("bytes", text);         // asm did not run
+        Assert.Equal(0x02, m.Sbc.PeekRam(0x0642));    // the exit status: Failed
         Assert.DoesNotContain(m.Disk.AllFiles(), f => f.Path.StartsWith("/c/bad.a", StringComparison.Ordinal));
     }
 
