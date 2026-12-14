@@ -1205,6 +1205,9 @@ unit Gen
     // AZ.decl = an inline method: its body here, in its own unit, outside any loop
     inlineBody()
     {
+#ifdef MKU
+        Writer.Folded();                      // mku: the image depends on its unit
+#endif
         prebuilt();                           // pre-built: its bytes here
         if (NZ)
         {

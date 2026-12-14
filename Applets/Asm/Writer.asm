@@ -95,11 +95,20 @@ unit Writer
     const uint closure    = 0xC04C; // the files the unit reaches through uses (4: a bit each)
     const uint changed    = 0xC050;
     const uint tmp        = 0xC051; // (2)
+    const uint folded     = 0xC053; // the files whose constants, members or inline methods the
+                                    // unit's values and code took (4: a bit each)
     const uint zpSave     = 0xC080; // zero page 0x60-0xDF while an operand is probed (128)
     const uint usesEv     = 0xC100; // the unit's uses: line (2), length, the path as written
-    const uint tstL       = 0xC200; // the symbols its #if lines look at (64): name entry,
-    const uint tstH       = 0xC240;
-    const uint tstS       = 0xC280; // and 1 if it was defined
+    const uint tstF       = 0xBE00; // the symbols each file's #if lines look at (128): the file,
+    const uint tstL       = 0xBE80; // its name entry,
+    const uint tstH       = 0xBF00;
+    const uint tstS       = 0xBF80; // and 1 if it was defined
+    const uint depF       = 0xC200; // the units the image depends on (8): file,
+    const uint depSum     = 0xC208; // and its size, A and B (6 each)
+    const uint nDeps      = 0xC238;
+    const uint outT       = 0xC240; // the symbols written: their numbers in tstF ... (128)
+    const uint nOutT      = 0xC2C0;
+    const uint goodDeps   = 0xC300; // good(): an image's units: path, 0, size, A, B (256)
     const uint defF       = 0xC2C0; // each #define or #undef (48): its file, the name entry
     const uint defL       = 0xC2F0;
     const uint defH       = 0xC320;
@@ -430,14 +439,11 @@ unit Writer
         PLY
     }
 
-    // A = 1 if the name AZ.name is defined (an #if line looked at it): the unit's first look at
-    // each symbol is kept. A is kept.
+    // A = 1 if the name AZ.name is defined (an #if line of file AZ.file looked at it): each file's
+    // first look at each symbol is kept. A is kept.
     Tested()
     {
         PHA
-        LDX AZ.file
-        CPX targetFile
-        if (NZ) { PLA return; }
         LDX #0
         loop
         {
@@ -449,12 +455,19 @@ unit Writer
             {
                 LDA tstH, X
                 CMP AZ.nameH
-                if (Z) { PLA return; }
+                if (Z)
+                {
+                    LDA tstF, X
+                    CMP AZ.file
+                    if (Z) { PLA return; }
+                }
             }
             INX
         }
-        CPX #64
+        CPX #128
         if (Z) { many(); }
+        LDA AZ.file
+        STA tstF, X
         LDA AZ.nameL
         STA tstL, X
         LDA AZ.nameH
@@ -1115,6 +1128,7 @@ unit Writer
         STA bodiesEnd
         LDA AZ.tokWH
         STA bodiesEnd+1
+        dependsOn();
         collect();
         // names: the declarations', then the target table's
         LDA AZ.tokWL
@@ -1169,7 +1183,7 @@ unit Writer
         out();
         LDA #'U'
         out();
-        LDA #1
+        LDA #2                                // UnitImage.Version
         out();
         LDX #0
         loop
@@ -1184,22 +1198,61 @@ unit Writer
         out();
         LDA AZ.w12+1
         out();
-        // the symbols looked at: 1 if it was defined, the name
-        LDA nTests
+        // the symbols looked at (the unit's, then those of the units it depends on): 1 if it
+        // was defined, the name
+        LDA nOutT
         out();
-        LDX #0
+        LDY #0
         loop
         {
-            CPX nTests
+            CPY nOutT
             if (Z) { break; }
+            LDX outT, Y
             LDA tstS, X
             out();
             LDA tstL, X
             STA AZ.nameL
             LDA tstH, X
             STA AZ.nameH
+            PHY
             outName();
-            INX
+            PLY
+            INY
+        }
+        // the units it depends on: each one's path, size, A and B
+        LDA nDeps
+        out();
+        LDY #0
+        loop
+        {
+            CPY nDeps
+            if (Z) { break; }
+            LDX depF, Y
+            LDA AZ.fileLo, X
+            STA AZ.nameL
+            LDA AZ.fileHi, X
+            STA AZ.nameH
+            PHY
+            outName();
+            PLY
+            TYA                               // 6 x Y
+            ASL A
+            STA tmp
+            ASL A
+            CLC
+            ADC tmp
+            TAX
+            LDA #6
+            STA tmp
+            loop
+            {
+                LDA depSum, X
+                out();
+                INX
+                DEC tmp
+                if (Z) { break; }
+            }
+            INY
         }
         // the names
         LDA nNames
@@ -1349,6 +1402,9 @@ unit Writer
                 {
                     CPX nTests
                     if (Z) { break; }
+                    LDA tstF, X                   // the unit's own
+                    CMP targetFile
+                    if (NZ) { INX continue; }
                     LDA tstL, X
                     CMP defL, Y
                     if (Z)
@@ -2629,6 +2685,159 @@ unit Writer
         Driver.PrintAY();
     }
 
+    // ---- what the image depends on (format 2) ----
+
+    // AZ.decl's value or code is taken into the unit's (Expr.constant, Expr.member, an inline
+    // method's body): its file is one the image depends on (UnitImage marks the same).
+    Folded()
+    {
+        LDA mode
+        if (Z) { return; }
+        LDY # Names.dFile
+        LDA [AZ.decl], Y
+        TAX
+        bitOf();                              // Y = its byte, A = its bit
+        ORA folded, Y
+        STA folded, Y
+    }
+
+    // X = a file: Out: Y = its byte in a set of files, A = its bit (X kept).
+    bitOf()
+    {
+        TXA
+        LSR A
+        LSR A
+        LSR A
+        TAY
+        TXA
+        AND #7
+        PHX
+        TAX
+        LDA bits, X
+        PLX
+    }
+
+    // The units the image depends on: the files it took values or code from (but its own), in
+    // the order they were read, with their sources' size, A and B; and the symbols it writes: the
+    // unit's own, then theirs, each name once.
+    dependsOn()
+    {
+        STZ nDeps
+        LDX #0
+        loop
+        {
+            CPX AZ.nFiles
+            if (Z) { break; }
+            CPX targetFile
+            if (NZ)
+            {
+                bitOf();
+                AND folded, Y
+                if (NZ)
+                {
+                    LDY nDeps
+                    CPY #8                    // UnitImage.MaxDeps
+                    if (Z) { many(); }
+                    TXA
+                    STA depF, Y
+                    INC nDeps
+                }
+            }
+            INX
+        }
+        LDY #0
+        loop
+        {
+            CPY nDeps
+            if (Z) { break; }
+            PHY
+            LDX depF, Y
+            STX AZ.file
+            Source.filePath();
+            sumFile();
+            PLY
+            TYA                               // 6 x Y
+            ASL A
+            STA tmp
+            ASL A
+            CLC
+            ADC tmp
+            TAX
+            LDA AZ.w8
+            STA depSum, X
+            LDA AZ.w8+1
+            STA depSum+1, X
+            LDA AZ.w8+2
+            STA depSum+2, X
+            LDA AZ.w8+3
+            STA depSum+3, X
+            LDA AZ.w12
+            STA depSum+4, X
+            LDA AZ.w12+1
+            STA depSum+5, X
+            INY
+        }
+        STZ nOutT
+        LDA targetFile
+        testsOf();
+        LDY #0
+        loop
+        {
+            CPY nDeps
+            if (Z) { break; }
+            LDA depF, Y
+            PHY
+            testsOf();
+            PLY
+            INY
+        }
+    }
+
+    // A = a file: its symbols looked at go in outT, but for a name there already.
+    testsOf()
+    {
+        STA tmp
+        LDX #0
+        loop
+        {
+            CPX nTests
+            if (Z) { return; }
+            LDA tstF, X
+            CMP tmp
+            if (Z)
+            {
+                LDY #0
+                loop
+                {
+                    CPY nOutT
+                    if (Z)
+                    {
+                        TXA                   // a new name
+                        STA outT, Y
+                        INC nOutT
+                        break;
+                    }
+                    PHX
+                    LDA outT, Y
+                    TAX
+                    LDA tstL, X
+                    STA tmp+1
+                    LDA tstH, X
+                    PLX
+                    CMP tstH, X
+                    if (Z)
+                    {
+                        LDA tmp+1
+                        CMP tstL, X
+                        if (Z) { break; }     // there already
+                    }
+                    INY
+                }
+            }
+            INX
+        }
+    }
+
     // ---- /usr/include/images (Source.ImageIndex reads it) ----
 
     // pathBuf2 = an image's path: /usr/include/images lists it (added if it did not).
@@ -2909,7 +3118,8 @@ unit Writer
         STX AZ.savedSP
         STZ made
         STZ AZ.fMode
-        STZ AZ.noImg
+        LDA #1
+        STA AZ.noImg
         Driver.Build();
     }
 
@@ -2982,26 +3192,108 @@ unit Writer
         CMP #'U'
         if (NZ) { CLC return; }
         LDA hdr+2
-        CMP #1                                // UnitImage.Version
+        CMP #2                                // UnitImage.Version (an older one is made again)
         if (NZ) { CLC return; }
-        sumFile();
-        LDX #3
+        Source.ReadByte();                    // past the symbols looked at
+        STA AZ.t1
         loop
         {
-            LDA AZ.w8-3, X
-            CMP hdr, X
-            if (NZ) { CLC return; }
-            INX
-            CPX #7
+            LDA AZ.t1
             if (Z) { break; }
+            DEC AZ.t1
+            Source.ReadByte();                // its state
+            Source.ReadByte();                // its length
+            STA AZ.t2
+            loop
+            {
+                LDA AZ.t2
+                if (Z) { break; }
+                DEC AZ.t2
+                Source.ReadByte();
+            }
         }
-        LDA AZ.w12
-        CMP hdr+7
-        if (NZ) { CLC return; }
-        LDA AZ.w12+1
-        CMP hdr+8
-        if (NZ) { CLC return; }
-        SEC
+        // the units it depends on: path, 0, size, A, B each (an empty path ends them)
+        LDA #(goodDeps % 256)
+        STA AZ.sL
+        LDA #(goodDeps / 256)
+        STA AZ.sH
+        Source.ReadByte();
+        STA AZ.t1
+        loop
+        {
+            LDA AZ.t1
+            if (Z) { break; }
+            DEC AZ.t1
+            Source.ReadByte();
+            STA AZ.t2
+            loop
+            {
+                LDA AZ.t2
+                if (Z) { break; }
+                DEC AZ.t2
+                Source.ReadByte();
+                Source.putS();
+            }
+            LDA #0
+            Source.putS();
+            LDA #6
+            STA AZ.t2
+            loop
+            {
+                Source.ReadByte();
+                Source.putS();
+                DEC AZ.t2
+                if (Z) { break; }
+            }
+            LDA AZ.sH
+            CMP #(goodDeps / 256 + 1)
+            if (C) { CLC return; }            // too many
+        }
+        LDA #0
+        STA [AZ.s]
+        // the source as it was, then each unit
+        sumFile();
+        LDX #5
+        loop
+        {
+            LDA AZ.w8, X
+            CMP hdr+3, X
+            if (NZ) { CLC return; }
+            DEX
+            if (MI) { break; }
+        }
+        LDA #(goodDeps % 256)
+        STA AZ.sL
+        LDA #(goodDeps / 256)
+        STA AZ.sH
+        loop
+        {
+            LDA [AZ.s]
+            if (Z) { SEC return; }
+            LDY #0                            // pathBuf = its path
+            loop
+            {
+                LDA [AZ.s], Y
+                STA AZ.pathBuf, Y
+                INY
+                CMP #0
+                if (Z) { break; }
+            }
+            TYA
+            Source.addS();                    // AZ.s at its size, A and B
+            sumFile();
+            LDY #5
+            loop
+            {
+                LDA [AZ.s], Y
+                CMP AZ.w8, Y
+                if (NZ) { CLC return; }
+                DEY
+                if (MI) { break; }
+            }
+            LDA #6
+            Source.addS();
+        }
     }
 
     // A, Y = a folder: each file in it ending in ".asm" of at least 10,000 bytes (UnitImage.

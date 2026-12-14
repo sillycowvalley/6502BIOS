@@ -73,7 +73,8 @@ program Mku
             return;
         }
         STZ AZ.fMode                          // one pass: every body is kept
-        STZ AZ.noImg                          // the units it reads may be pre-built
+        LDA #1                                // every unit from its source (as the IDE reads
+        STA AZ.noImg                          // them: an image's units are seen)
         Driver.Build();
     }
 }

@@ -183,7 +183,7 @@ public class BinTests
         {
             var image = files.Single(f => f.Path == path).Data;
             var (size, a, b) = Hopper6502.Asm.UnitImage.Checksum(files.Single(f => f.Path == path[..^2] + ".asm").Data);
-            Assert.Equal(new byte[] { (byte)'H', (byte)'U', 1, (byte)size, (byte)(size >> 8), (byte)a, (byte)(a >> 8), (byte)b, (byte)(b >> 8) }, image[..9]);
+            Assert.Equal(new byte[] { (byte)'H', (byte)'U', (byte)Hopper6502.Asm.UnitImage.Version, (byte)size, (byte)(size >> 8), (byte)a, (byte)(a >> 8), (byte)b, (byte)(b >> 8) }, image[..9]);
         }
         Assert.DoesNotContain(files, f => f.Path == "/usr/include/system/print.u");          // small: quicker from its source
         Assert.DoesNotContain(files, f => f.Path == "/usr/include/system/screenbuffer.u");   // one that cannot be pre-built

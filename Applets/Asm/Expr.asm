@@ -722,6 +722,9 @@ unit Expr
     // a constant: its expression evaluated in its own unit (and kept unless it uses an address)
     constant()
     {
+#ifdef MKU
+        Writer.Folded();                      // mku: the image depends on its unit
+#endif
         LDY # Names.dState
         LDA [AZ.decl], Y
         CMP # Names.State.Known
@@ -751,6 +754,9 @@ unit Expr
     // has an expression, and counts the steps.
     member()
     {
+#ifdef MKU
+        Writer.Folded();
+#endif
         LDY # Names.dState
         LDA [AZ.decl], Y
         CMP # Names.State.Known
