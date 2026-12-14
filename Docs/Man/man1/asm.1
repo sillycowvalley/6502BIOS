@@ -1,0 +1,69 @@
+.TH ASM 1
+.SH NAME
+asm \- Hopper Assembly assembler
+.SH SYNOPSIS
+.B asm
+.RB [ \-r ]
+.I source
+.RI [ program ]
+.SH DESCRIPTION
+.B asm
+assembles the Hopper Assembly BIOS applet
+.I source
+(the
+.B .asm
+may be left off) and writes the program beside it, named without
+.BR .asm ,
+or as
+.IR program .
+It prints the program's path and size:
+.PP
+.nf
+/usr/src/asm $ asm sieve.asm
+/usr/src/asm/sieve: 457 bytes
+.fi
+.PP
+The code is what the IDE's assembler makes without its optimiser, byte for byte.
+A unit that is not where its
+.B uses
+path leads is looked for in
+.B /usr/include
+by the path's last two parts, in lower case: a
+.B uses
+of
+"../Applets/System/Print"
+finds
+.BR /usr/include/system/print.asm .
+A large unit there may have a pre-built image beside it, which is read in its place
+while the source is unchanged.
+.TP
+.B \-r
+Then run the program, if it assembled: asm chains its name as a quiet line (see
+.BR sh (1)).
+After an error nothing runs.
+.PP
+A failure leaves a failed exit status (see
+.BR sh (1)).
+.SH FILES
+.TP 22
+/usr/include/system
+the System units
+.TP
+/usr/include/interface
+the BIOS's interface
+.TP
+/usr/include/c
+the C runtime
+.TP
+/usr/src/asm
+the benchmarks and samples
+.SH "SEE ALSO"
+.BR cc (1),
+.BR vasm (1)
+.SH DIAGNOSTICS
+.B "usage: asm [-r] source [program]"
+without a source;
+.B "syntax error"
+and others with the file and line;
+.B "cannot write"
+and the name when the program cannot be saved.

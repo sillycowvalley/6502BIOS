@@ -1,0 +1,35 @@
+.TH CC2 1
+.SH NAME
+cc2 \- the second half of the C compiler
+.SH SYNOPSIS
+.B cc2
+.RB [ \-r ]
+.IR name .c
+.SH DESCRIPTION
+.B cc2
+is run by
+.BR cc (1),
+which chains it; it is not typed.
+It loads the tree
+.B cc
+saved as
+.IR name .ast,
+writes the Hopper Assembly as
+.IR name .asm,
+deletes
+.IR name .ast
+and chains
+.B asm
+.IR name .asm
+.RB ( "asm \-r"
+with
+.BR \-r ),
+as a quiet line, so that one command makes the program.
+A failure leaves a failed exit status (see
+.BR sh (1)).
+.SH "SEE ALSO"
+.BR cc (1),
+.BR asm (1)
+.SH DIAGNOSTICS
+.B "No output:"
+and the name when the assembly could not be written.

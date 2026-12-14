@@ -71,6 +71,7 @@ The commands Ken's shell has as programs are programs here too, in `Applets/Comm
 | `diskerr` | Why the last `disk error` happened (see below) |
 | `hd path` | Print the file in hex, 16 bytes to a line after the offset (`0180: 4C 23 0B ...`) |
 | `time command [args...]` | Run the command, then print the real time it took: `real 1.23` (seconds, to the hundredth). Printed also when the command fails (time then fails too); not after a Ctrl-C |
+| `man [section] name...` | Show the manual's page for each name (below) |
 
 A program given several paths (`rm`, `rmdir`, `mkdir`, `mv`, `cp`, `cat`) reports one that fails
 as `path: message` (`notes: file not found`) and goes on with the next. Options come before the
@@ -87,8 +88,42 @@ The tools `cc` (C: [CC.md](../Applets/C/Docs/CC.md)), `vasm`, `vm`, `edit`, `asm
 pairs (ended by `.`) as the file `path`; `receive` alone takes the IDE's packed stream of files
 ([IDE.md](IDE.md#the-transfer-format)). Either way a file is saved only once all of it has arrived
 and checks out; Ctrl+C stops it and saves nothing more. The IDE sends files with it. The IDE's Install /usr puts the C samples in `/usr/src/c`, the VM assembly samples in
-`/usr/src/vasm`, the benchmarks in `/usr/src/asm` and the units asm uses in `/usr/include`
-([IDE.md](IDE.md#usr)).
+`/usr/src/vasm`, the benchmarks in `/usr/src/asm`, the units asm uses in `/usr/include` and the
+manual's pages in `/usr/man/man1` ([IDE.md](IDE.md#usr)).
+
+## The manual
+
+Every program in `/bin` has a page in the manual, and the shell's own commands are in `sh`:
+`man ls`, `man sh`, `man man`. The IDE's Install /usr puts the pages in `/usr/man/man1`
+(their sources are `Docs/Man/man1/name.1`); `man` finds `/usr/man/manN/name.N`, looking in
+each section in turn unless one is given (`man 1 ls`).
+
+`man` formats the page for the 80-column VT100 console: lines filled to 78 columns, literals and
+names in bold, arguments underlined, headings in bold. It pages: after 23 lines `--More--` (in
+reverse video) waits on the 24th; space shows the next screen, Enter one more line, `q` or Ctrl-C
+stops. A name with no page gives `No manual entry for name.`
+
+```
+/ $ man pwd
+PWD(1)                                                                  PWD(1)
+
+NAME
+     pwd - print the current folder
+
+SYNOPSIS
+     pwd
+
+DESCRIPTION
+     pwd prints the path of the current folder from the root: / at the root,
+     /usr/src/c in a folder below it. The shell's prompt shows the same path.
+
+SEE ALSO
+     ls(1), sh(1)
+/ $
+```
+
+A page is source in a subset of the Seventh Edition's `-man` macros, as on Ken (`man man` lists
+them), so a page is written and changed with any editor.
 
 ## Running programs
 

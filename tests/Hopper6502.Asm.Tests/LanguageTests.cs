@@ -93,6 +93,18 @@ public class StatementTests
     }
 
     [Fact]
+    public void ALongJumpBackToACallIsNotSentToATailCall()
+    {
+        // the loop's way back (out of a branch's reach) is to "JSR f" and on round the loop: the
+        // method's last "JMP f" in reach is not the same, since f then returns to the caller
+        string nops = string.Concat(Enumerable.Repeat("NOP ", 130));
+        string hex = Source.ImageHex($"loop {{ f(); LDA 0x80 if (Z) {{ break; }} {nops}}} f();",
+            declarations: "f() { INX INX INX INX INX }");
+        Assert.StartsWith("20 ", hex);                                  // JSR f at the loop's top, 0x0B00
+        Assert.Contains("EA 4C 00 0B", hex);                            // the way back: JMP 0x0B00
+    }
+
+    [Fact]
     public void NestedBlocks()
     {
         Assert.Equal("E8 C8", Source.AppletHex("{ INX { INY } }"));
