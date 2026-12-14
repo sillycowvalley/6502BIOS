@@ -28,7 +28,7 @@ unit Vars
         TAY
         LDA [Basic.namePtr], Y
         CMP #('(' | 0x80)
-        if (Z) { rangeError(); }
+        if (Z) { RangeError(); }
         CMP #('$' | 0x80)
         if (Z)
         {
@@ -85,6 +85,41 @@ unit Vars
         LDA Basic.namePtrL
         if (Z) { DEC Basic.namePtrH }
         DEC Basic.namePtrL
+        STZ Basic.cacheHit
+        LDA Basic.flags                     // a program line's name: in the cache?
+        AND # Basic.Flags.Running
+        if (NZ)
+        {
+            LDA Basic.namePtrL
+            AND #63
+            TAX
+            LDA Basic.cacheKeyL, X
+            CMP Basic.namePtrL
+            if (Z)
+            {
+                LDA Basic.cacheKeyH, X
+                CMP Basic.namePtrH
+                if (Z)
+                {
+                    INC Basic.cacheHit
+                    LDA Basic.cacheVpL, X
+                    STA Basic.vpL
+                    LDA Basic.cacheVpH, X
+                    STA Basic.vpH
+                    LDA Basic.cacheSizeL, X
+                    STA Basic.varSizeL
+                    LDA Basic.cacheSizeH, X
+                    STA Basic.varSizeH
+                    LDA Basic.cacheLen, X
+                    STA Basic.nameLen
+                    CLC
+                    ADC Basic.tp
+                    STA Basic.tp
+                    LDA Basic.cacheKind, X
+                    return;
+                }
+            }
+        }
         LDY #1
         loop                                // its length: to a token, or a '(' or '$' (A(I))
         {
@@ -109,6 +144,8 @@ unit Vars
     // Output: as Lookup
     search()
     {
+        LDA Basic.cacheHit
+        if (NZ) { SEC return; }             // Scan found it
         LDA Basic.lomemL
         STA Basic.recL
         LDA Basic.lomemH
@@ -140,11 +177,52 @@ unit Vars
                 if (Z)
                 {
                     found();
+                    remember();
                     SEC
                     return;
                 }
             }
             next();
+        }
+    }
+
+    // Puts what Scan and search found in the cache, if the name is in a program line.
+    remember()
+    {
+        LDA Basic.flags
+        AND # Basic.Flags.Running
+        if (Z) { return; }
+        LDA Basic.namePtrL
+        AND #63
+        TAX
+        LDA Basic.namePtrL
+        STA Basic.cacheKeyL, X
+        LDA Basic.namePtrH
+        STA Basic.cacheKeyH, X
+        LDA Basic.vpL
+        STA Basic.cacheVpL, X
+        LDA Basic.vpH
+        STA Basic.cacheVpH, X
+        LDA Basic.varSizeL
+        STA Basic.cacheSizeL, X
+        LDA Basic.varSizeH
+        STA Basic.cacheSizeH, X
+        LDY Basic.nameLen
+        TYA
+        STA Basic.cacheLen, X
+        LDA [Basic.namePtr], Y
+        STA Basic.cacheKind, X
+    }
+
+    // Empties the variable cache: the program or the variables changed.
+    ForgetCache()
+    {
+        LDX #63
+        loop
+        {
+            STZ Basic.cacheKeyH, X
+            DEX
+            if (MI) { break; }
         }
     }
 
@@ -225,6 +303,7 @@ unit Vars
         STA Basic.varEndL
         LDA Basic.countH
         STA Basic.varEndH
+        remember();
     }
 
     // count = vp + varSize: *** MEM FULL ERR if that passes PP (or 64K).
@@ -268,7 +347,7 @@ unit Vars
     Element()
     {
         Lookup();
-        if (NC) { rangeError(); }
+        if (NC) { RangeError(); }
         LDA Basic.vpL                       // the data and its size, while the index is found
         PHA
         LDA Basic.vpH
@@ -288,9 +367,9 @@ unit Vars
         PLA
         STA Basic.vpL
         LDA Basic.opAH                      // 1 or more
-        if (MI) { rangeError(); }
+        if (MI) { RangeError(); }
         ORA Basic.opAL
-        if (Z) { rangeError(); }
+        if (Z) { RangeError(); }
         LDA Basic.opAL                      // offset = 2 (i - 1)
         SEC
         SBC #1
@@ -304,7 +383,7 @@ unit Vars
         CMP Basic.varSizeL
         LDA Basic.opAH
         SBC Basic.varSizeH
-        if (C) { rangeError(); }
+        if (C) { RangeError(); }
         CLC
         LDA Basic.vpL
         ADC Basic.opAL
@@ -319,6 +398,7 @@ unit Vars
     // where it is (what still fits is kept, the rest is 0).
     Dim()
     {
+        ForgetCache();                      // a size may change
         Lookup();
         PHP
         LDA Basic.nameLen
@@ -385,9 +465,9 @@ unit Vars
         else
         {
             LDA Basic.opAH                  // an array: 1 to 32767 elements, 2 bytes each
-            if (MI) { rangeError(); }
+            if (MI) { RangeError(); }
             ORA Basic.opAL
-            if (Z) { rangeError(); }
+            if (Z) { RangeError(); }
             LDA Basic.opAL
             ASL A
             STA Basic.varSizeL
@@ -460,6 +540,7 @@ unit Vars
         STZ Basic.rndXL
         STZ Basic.rndXH
         STZ Basic.dspAny
+        ForgetCache();
         LDX #7
         loop
         {
@@ -470,7 +551,7 @@ unit Vars
         Flow.ClearStacks();
     }
 
-    rangeError()
+    RangeError()
     {
         LDA #(Basic.msgRangeE % 256)
         LDY #(Basic.msgRangeE / 256)

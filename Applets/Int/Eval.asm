@@ -137,6 +137,10 @@ unit Eval
                 pushA();
                 return;
             }
+            CMP # Basic.Token.Peek
+            if (Z) { pushOperator(); continue; }
+            CMP # Basic.Token.PinsFn
+            if (Z) { pushOperator(); continue; }
             CMP # Basic.Token.Neg
             if (NC) { Console.SyntaxError(); }
             CMP #(Basic.Token.LParen + 1)
@@ -262,8 +266,31 @@ unit Eval
             {
                 random();
             }
+            case Basic.Token.Peek:
+            {
+                LDA [Basic.opA]             // the byte at that address (-1 is 0xFFFF)
+                STA Basic.opAL
+                STZ Basic.opAH
+            }
+            case Basic.Token.PinsFn:
+            {
+                pinRead();
+            }
         }
         pushA();
+    }
+
+    // PINS(n): pin n (0 to 15, else *** RANGE ERR) of the VIA's ports, 1 or 0.
+    pinRead()
+    {
+        LDA Basic.opAH
+        if (NZ) { Vars.RangeError(); }
+        LDA Basic.opAL
+        CMP #16
+        if (C) { Vars.RangeError(); }
+        GPIO.PinRead();
+        STA Basic.opAL
+        STZ Basic.opAH
     }
 
     // ---- The stacks ---------------------------------------------------------------------------

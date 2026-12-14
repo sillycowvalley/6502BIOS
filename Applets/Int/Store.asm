@@ -7,6 +7,7 @@ unit Store
     // Empties the program and forgets the variables.
     New()
     {
+        Changed();
         STZ Basic.contValid
         Flow.ClearStacks();
         LDA Basic.himemL
@@ -17,6 +18,13 @@ unit Store
         STA Basic.varEndL
         LDA Basic.lomemH
         STA Basic.varEndH
+    }
+
+    // The program changes: its lines move, so the caches that know where things are empty.
+    Changed()
+    {
+        Vars.ForgetCache();
+        Flow.ForgetBranches();
     }
 
     // Finds the line Basic.lineNo.
@@ -82,6 +90,7 @@ unit Store
     // *** MEM FULL ERR (and nothing changed) if it does not fit.
     Enter()
     {
+        Changed();
         LDA Basic.contLpL                   // a changed program: CON cannot carry on in it
         CMP Basic.contBufL
         if (NZ) { STZ Basic.contValid }
@@ -93,7 +102,7 @@ unit Store
         if (Z)                              // the number alone
         {
             Find();
-            if (C) { deleteAt(); }
+            if (C) { DeleteAt(); }
             return;
         }
         SEC                                 // room = PP - VAREND
@@ -122,15 +131,16 @@ unit Store
         Find();
         if (C)
         {
-            deleteAt();
+            DeleteAt();
             Find();
         }
         insertAt();
     }
 
     // Deletes the record at Basic.lp: the records below it move up over it.
-    deleteAt()
+    DeleteAt()
     {
+        Changed();
         LDA [Basic.lp]
         STA Basic.recLen
         LDA Basic.ppL                       // src = PP, count = lp - PP

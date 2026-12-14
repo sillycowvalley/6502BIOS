@@ -870,11 +870,11 @@ public class IntTests
     }
 
     [Theory]
-    [InlineData("sieve.int", 2_070_116_652)]
-    [InlineData("fibo.int", 37_762_704)]
-    [InlineData("mandelbrot.int", 744_354_973)]
-    [InlineData("nrl.int", 66_544_814)]
-    [InlineData("crunch.int", 550_179_460)]
+    [InlineData("sieve.int", 1_141_782_850)]
+    [InlineData("fibo.int", 28_322_076)]
+    [InlineData("mandelbrot.int", 494_776_978)]
+    [InlineData("nrl.int", 45_963_363)]
+    [InlineData("crunch.int", 449_492_855)]
     public void Benchmarks(string file, long recorded)
     {
         // The regular benchmarks in Integer BASIC (Applets/Int/Samples), run from the shell as
@@ -1348,4 +1348,184 @@ public class IntTests
             "9 8\n");
     }
 
+
+    [Fact]
+    public void AutoManAndDel()
+    {
+        // int_i6a: AUTO numbers the lines typed (the prompt is the number), MAN ends it, DEL
+        // deletes a line or a range.
+        Transcript(
+            ">AUTO 100\n" +
+            "100 «PRINT 1\n" +
+            "110 «PRINT 2\n" +
+            "120 «MAN\n" +
+            ">AUTO 200, 5\n" +
+            "200 «PRINT 3\n" +
+            "205 «MAN\n" +
+            ">LIST\n" +
+            "  100 PRINT 1\n" +
+            "  110 PRINT 2\n" +
+            "  200 PRINT 3\n" +
+            ">DEL 110\n" +
+            ">LIST\n" +
+            "  100 PRINT 1\n" +
+            "  200 PRINT 3\n" +
+            ">DEL 200, 205\n" +
+            ">LIST\n" +
+            "  100 PRINT 1\n");
+    }
+
+    [Fact]
+    public void HimemAndLomem()
+    {
+        // int_i6b and int_o23: HIMEM: empties the program and keeps the variables; LOMEM:
+        // forgets the variables and keeps the program. Outside the workspace int claimed, or
+        // where the program and the variables would cross, it is MEM FULL. (Ken's addresses
+        // are his machine's; these are this board's, read from int's zero page.)
+        var probe = Machine();
+        probe.Type("int\r");
+        probe.WaitFor("int\n>");
+        byte[] zp = probe.Board.PeekMemory(0x60, 8);
+        int low = zp[0] | zp[1] << 8, high = zp[6] | zp[7] << 8;
+        static int Signed(int address) => address >= 0x8000 ? address - 0x10000 : address;
+        string newHigh = Signed(high - 4096).ToString(), newLow = (low + 4096).ToString();
+        Transcript(
+            ">10 A = 5\n" +
+            ">20 PRINT A\n" +
+            ">30 END\n" +
+            ">RUN\n" +
+            "5\n" +
+            ">A = 9\n" +
+            ">HIMEM: " + newHigh + "\n" +
+            ">LIST\n" +
+            ">PRINT A\n" +
+            "9\n" +
+            ">10 PRINT 3\n" +
+            ">20 END\n" +
+            ">RUN\n" +
+            "3\n" +
+            ">B = 7\n" +
+            ">LOMEM: " + newLow + "\n" +
+            ">PRINT B\n" +
+            "0\n" +
+            ">LIST\n" +
+            "   10 PRINT 3\n" +
+            "   20 END\n" +
+            ">C = 4\n" +
+            ">HIMEM: 0\n" +
+            "*** MEM FULL ERR\n" +
+            "\a>HIMEM: -1\n" +
+            "*** MEM FULL ERR\n" +
+            "\a>LOMEM: 0\n" +
+            "*** MEM FULL ERR\n" +
+            "\a>LOMEM: " + Signed(high - 4096) + "\n" +
+            "*** MEM FULL ERR\n" +
+            "\a>PRINT C\n" +
+            "4\n" +
+            ">RUN\n" +
+            "3\n");
+    }
+
+    [Fact]
+    public void PeekPokeAndCall()
+    {
+        // This board is a 65C02, so PEEK, POKE and CALL are real: zero page 0x2B is the top of
+        // RAM's page (0xE0); a few bytes of machine code POKEd into 0x0700 (the shell's line,
+        // free while a program runs) store 42 at 0x0710 and return.
+        Transcript(
+            ">PRINT PEEK(43)\n" +
+            "224\n" +
+            ">POKE 1792, 77: PRINT PEEK(1792)\n" +
+            "77\n" +
+            ">POKE 1792, 256\n" +
+            "*** >255 ERR\n" +
+            "\a>10 POKE 1792, 169: POKE 1793, 42: POKE 1794, 141: POKE 1795, 16: POKE 1796, 7: POKE 1797, 96\n" +
+            ">20 CALL 1792: PRINT PEEK(1808)\n" +
+            ">30 END\n" +
+            ">LIST\n" +
+            "   10 POKE 1792,169:POKE 1793,42:POKE 1794,141:POKE 1795,16:POKE 1796,7:POKE 1797,96\n" +
+            "   20 CALL 1792:PRINT PEEK(1808)\n" +
+            "   30 END\n" +
+            ">RUN\n" +
+            "42\n");
+    }
+
+    [Fact]
+    public void PinsAndPinMode()
+    {
+        // From int_pins: PINMODE mask, outputs and PINS mask, bits drive the VIA's pins (0-7
+        // port A, 8-15 port B); PINS(n) reads one. Pin 0 is the user LED.
+        var m = Machine();
+        Session(m,
+            ("int\r", "int\n>"),
+            ("PINMODE 1, 1: PINS 1, 1: PRINT PINS(0)\r", "1\n>"));
+        Assert.True((m.Sbc.Via.A.Pins & 1) != 0, "the LED on");
+        string text = Session(m,
+            ("PINS 1, 0: PRINT PINS(0)\r", "0\n>"),
+            ("PRINT PINS(16)\r", "ERR\n\a>"),
+            ("PINS 1\r", "ERR\n\a>"),
+            ("PINS \"A\", 0\r", "ERR\n\a>"),
+            ("PINS 32768, 0\r", "ERR\n\a>"));
+        Assert.Equal(
+            "PINS 1, 0: PRINT PINS(0)\n0\n>" +
+            "PRINT PINS(16)\n*** RANGE ERR\n\a>" +
+            "PINS 1\n*** SYNTAX ERR\n\a>" +
+            "PINS \"A\", 0\n*** SYNTAX ERR\n\a>" +
+            "PINS 32768, 0\n*** >32767 ERR\n\a>", text);
+        Assert.True((m.Sbc.Via.A.Pins & 1) == 0, "the LED off");
+    }
+
+    [Fact]
+    public void Sleep()
+    {
+        // From int_sleep: SLEEP n waits n hundredths of a second (Ken's addition); below 0 is
+        // RANGE, a string SYNTAX.
+        var m = Machine();
+        Session(m, ("int\r", "int\n>"));
+        long start = m.Cycles;
+        Session(m, ("SLEEP 50: PRINT \"A\"\r", "A\n>"));
+        long cycles = m.LastMatchCycle - start;
+        Assert.InRange(cycles, 14_000_000 / 2, 14_000_000 * 6 / 10);
+        string text = Session(m,
+            ("SLEEP -1\r", "ERR\n\a>"),
+            ("SLEEP \"A\"\r", "ERR\n\a>"));
+        Assert.Equal("SLEEP -1\n*** RANGE ERR\n\a>SLEEP \"A\"\n*** SYNTAX ERR\n\a>", text);
+    }
+
+    [Fact]
+    public void CachesForgetWhatChanges()
+    {
+        // The variable cache (where a name in a program line has its variable) and the branch
+        // cache (where a line is) must forget when lines move or variables go: a line edited in
+        // place, lines put in front of a GOTO's target, CLR, and a DIM that resizes an array.
+        Transcript(
+            ">10 A = 1: B = 2\n" +
+            ">20 GOTO 40\n" +
+            ">30 PRINT \"NO\"\n" +
+            ">40 PRINT A;B\n" +
+            ">50 END\n" +
+            ">RUN\n" +
+            "12\n" +
+            ">10 B = 5\n" +
+            ">RUN\n" +
+            "05\n" +
+            ">15 C = 3: D = 4\n" +
+            ">16 PRINT C;D\n" +
+            ">RUN\n" +
+            "34\n" +
+            "05\n" +
+            ">GOTO 40\n" +
+            "05\n" +
+            ">CLR\n" +
+            ">GOTO 40\n" +
+            "00\n" +
+            ">NEW\n" +
+            ">10 I = 0: DIM A(5)\n" +
+            ">20 FOR I = 1 TO 5: A(I) = I: NEXT I\n" +
+            ">30 DIM A(10)\n" +
+            ">40 A(8) = 8: PRINT A(5);A(8)\n" +
+            ">50 END\n" +
+            ">RUN\n" +
+            "58\n");
+    }
 }
