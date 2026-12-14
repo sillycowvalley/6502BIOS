@@ -449,12 +449,181 @@ unit Expr
             Scanner.Next();
             return;
         }
+        CMP #Symbols.stRef
+        if (Z)
+        {
+            // a var parameter: through the address it holds
+            RefToIdy();
+            Scanner.Next();
+            idyValue();
+            return;
+        }
         // an array or a typed string constant: one element
         Scanner.Next();
         LDA Scanner.Tok
         CMP #Scanner.tLBrack
         if (NZ) { Pas.ErrorIndex(); }
         Element();
+    }
+
+    const string tRefIdy = "LDY #%n|LDA [CRuntime.FP], Y|STA ZP.IDYL|INY|LDA [CRuntime.FP], Y|STA ZP.IDYH|";
+
+    // ZP.IDY = the address the var parameter at SymPtr holds
+    RefToIdy()
+    {
+        CheckLevel();
+        LDY #Symbols.eAddr
+        LDA [Symbols.SymPtr], Y
+        CLC
+        ADC Gen.FpShift
+        STA Gen.FmtNumL
+        LDA #(tRefIdy % 256)
+        LDY #(tRefIdy / 256)
+        Gen.Fmt();
+    }
+
+    // D = the value of type dType at ZP.IDY: [ZP.IDYL] for a byte, else loaded into TOP
+    idyValue()
+    {
+        STZ Gen.dVal0
+        LDA Gen.dType
+        Gen.Width();
+        CMP #1
+        if (Z)
+        {
+            LDA #Gen.kInd
+            STA Gen.dKind
+            return;
+        }
+        STA Gen.genWidth
+        STZ Gen.fmtK
+        loop
+        {
+            LDA Gen.fmtK
+            STA Gen.FmtNumL
+            LDA #(tLoadElem % 256)
+            LDY #(tLoadElem / 256)
+            Gen.Fmt();
+            INC Gen.fmtK
+            LDA Gen.fmtK
+            CMP Gen.genWidth
+            if (Z) { break; }
+        }
+        LDA #Gen.kTop
+        STA Gen.dKind
+    }
+
+    const string tFrameAddr = "CLC|LDA CRuntime.FPL|ADC #%n|STA ZP.TOP0|LDA CRuntime.FPH|ADC #0x00|STA ZP.TOP1|";
+    const string tIdyTop    = "LDA ZP.IDYL|STA ZP.TOP0|LDA ZP.IDYH|STA ZP.TOP1|";
+
+    // A var argument (Tok: its name): D = its address (an int), exType = its type
+    Address()
+    {
+        LDA Scanner.Tok
+        CMP #Scanner.tIdent
+        if (NZ) { Pas.ErrorArguments(); }
+        Symbols.Find();
+        if (NC) { Pas.ErrorUnknown(); }
+        CMP #Symbols.sVar
+        if (NZ) { Pas.ErrorArguments(); }
+        LDY #Symbols.eType
+        LDA [Symbols.SymPtr], Y
+        STA exType
+        LDY #Symbols.eStore
+        LDA [Symbols.SymPtr], Y
+        CMP #Symbols.stZp
+        if (Z)
+        {
+            LDY #Symbols.eAddr
+            LDA [Symbols.SymPtr], Y
+            LDY #0
+            LDX #Gen.tInt
+            Gen.ConstD();
+            Scanner.Next();
+            return;
+        }
+        CMP #Symbols.stFrame
+        if (Z)
+        {
+            CheckLevel();
+            LDY #Symbols.eAddr
+            LDA [Symbols.SymPtr], Y
+            CLC
+            ADC Gen.FpShift
+            STA Gen.FmtNumL
+            LDA #(tFrameAddr % 256)
+            LDY #(tFrameAddr / 256)
+            Gen.Fmt();
+            topInt();
+            Scanner.Next();
+            return;
+        }
+        CMP #Symbols.stRef
+        if (Z)
+        {
+            // the address it holds
+            CheckLevel();
+            LDA #Gen.kFrame
+            STA Gen.dKind
+            LDA #Gen.tInt
+            STA Gen.dType
+            LDY #Symbols.eAddr
+            LDA [Symbols.SymPtr], Y
+            STA Gen.dVal0
+            Scanner.Next();
+            return;
+        }
+        CMP #Symbols.stArray
+        if (NZ) { Pas.ErrorArguments(); }
+        // an element: its address
+        LDY #Symbols.eElem
+        LDA [Symbols.SymPtr], Y
+        STA exType
+        PHA
+        LDA Symbols.SymIndex
+        PHA
+        Scanner.Next();
+        LDA Scanner.Tok
+        CMP #Scanner.tLBrack
+        if (NZ) { Pas.ErrorIndex(); }
+        Scanner.Next();
+        Inner();
+        LDA Scanner.Tok
+        CMP #Scanner.tRBrack
+        if (NZ) { Pas.ErrorExpected(); }
+        Scanner.Next();
+        PLA
+        Symbols.At();
+        Loops.Tracked();
+        if (C)
+        {
+            // a pointer loop's p
+            STA Gen.dVal0
+            STZ Gen.dVal1
+            LDA #Gen.kVar
+            STA Gen.dKind
+            LDA #Gen.tInt
+            STA Gen.dType
+            PLA
+            STA exType
+            return;
+        }
+        IndexToIdy();
+        LDA #(tIdyTop % 256)
+        LDY #(tIdyTop / 256)
+        Gen.Fmt();
+        topInt();
+        PLA
+        STA exType
+    }
+
+    // D = an int in TOP
+    topInt()
+    {
+        LDA #Gen.kTop
+        STA Gen.dKind
+        LDA #Gen.tInt
+        STA Gen.dType
     }
 
     // A frame variable must be the current routine's (an outer routine's is not reached yet)
@@ -707,16 +876,34 @@ unit Expr
             {
                 PHA                         // this one's number
                 Scanner.Next();
-                Inner();
+                paramAt();
+                LDY #Symbols.eStore
+                LDA [Symbols.SymPtr], Y
+                CMP #Symbols.stRef
+                if (Z)
+                {
+                    // var: the variable's address, of the parameter's type
+                    LDY #Symbols.eType
+                    LDA [Symbols.SymPtr], Y
+                    PHA
+                    Address();
+                    PLA
+                    CMP exType
+                    if (NZ) { Pas.ErrorType(); }
+                }
+                else
+                {
+                    Inner();
+                }
                 // T = the parameter's place: its offset among the arguments
-                TSX
-                LDA 0x0104, X               // the routine
-                SEC                         // + 1 + the parameter's number
-                ADC 0x0101, X
-                Symbols.At();
+                paramAt();
                 LDY #Symbols.eType
                 LDA [Symbols.SymPtr], Y
                 STA Gen.tType
+                LDY #Symbols.eStore
+                LDA [Symbols.SymPtr], Y
+                CMP #Symbols.stRef
+                if (Z) { LDA #Gen.tInt STA Gen.tType }
                 LDA #Gen.kFrame
                 STA Gen.tKind
                 LDY #Symbols.eLo
@@ -759,6 +946,17 @@ unit Expr
         STA Gen.dType
         LDA #Gen.kTop
         STA Gen.dKind
+    }
+
+    // SymPtr = the parameter being passed (the routine and its number on the 6502 stack, under
+    // paramAt's and CallRoutine's own return address... read where CallRoutine left them)
+    paramAt()
+    {
+        TSX
+        LDA 0x0106, X               // the routine
+        SEC                         // + 1 + the parameter's number
+        ADC 0x0103, X
+        Symbols.At();
     }
 
     // (expression) after a builtin's name: D

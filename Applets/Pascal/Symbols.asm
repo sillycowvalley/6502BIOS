@@ -51,6 +51,7 @@ unit Symbols
     const byte stFrame    = 1;            // a routine's: [FP] + eAddr
     const byte stArray    = 2;            // an array in the heap: its address (less its low bound's offset) in zero page at eAddr
     const byte stImage    = 3;            // a typed constant in the program: gNAME
+    const byte stRef      = 4;            // a var parameter: its variable's address at [FP] + eAddr
 
     // the builtins' ids
     const byte bWrite     = 1;
