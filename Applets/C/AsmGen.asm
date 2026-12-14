@@ -517,6 +517,28 @@ unit AsmGen
         AsmOut.NewLine();
     }
 
+    // Writes the instruction X with ZP.TOPk for byte A (gOp = X).
+    opTopX()
+    {
+        STX gOp
+        opTop();
+    }
+
+    // Writes the instruction Y with the operand Src X, byte A (gOp = Y).
+    opSideY()
+    {
+        STY gOp
+        opSide();
+    }
+
+    // The next byte: gK + 1, Z set if it is gW.
+    stepK()
+    {
+        INC gK
+        LDA gK
+        CMP gW
+    }
+
     // Writes gOp ZP.TOPk for byte A.
     opTop()
     {
@@ -629,9 +651,8 @@ unit AsmGen
         LDA #0
         ldaLabel();
         LDX #Op.Sta
-        STX gOp
         LDA #0
-        opTop();
+        opTopX();
         LDA #1
         ldaLabel();
         LDA #1
@@ -766,16 +787,10 @@ unit AsmGen
     // A = the type of the expression in IDX. Preserves: IDX
     typeOf()
     {
-        LDA ZP.IDXL
-        PHA
-        LDA ZP.IDXH
-        PHA
+        AST.PushIdx();
         typeOfNode();
         TAX
-        PLA
-        STA ZP.IDXH
-        PLA
-        STA ZP.IDXL
+        AST.PopIdx();
         TXA
     }
 
@@ -955,10 +970,7 @@ unit AsmGen
     findName()
     {
         idName();
-        LDA ZP.IDXL
-        PHA
-        LDA ZP.IDXH
-        PHA
+        AST.PushIdx();
         AST.FindVariable();
         if (C)
         {
@@ -975,10 +987,7 @@ unit AsmGen
             LDA #2
             return;
         }
-        PLA
-        STA ZP.IDXH
-        PLA
-        STA ZP.IDXL
+        AST.PopIdx();
         LDA #0
     }
 
@@ -1020,10 +1029,7 @@ unit AsmGen
     simpleSource()
     {
         STA gT
-        LDA ZP.IDXL
-        PHA
-        LDA ZP.IDXH
-        PHA
+        AST.PushIdx();
         simpleNode();
         PLA
         STA ZP.IDXH
@@ -1207,10 +1213,7 @@ unit AsmGen
             if (C) { CLC return; }
         }
         PHA                         // the operator
-        LDA ZP.IDXL
-        PHA
-        LDA ZP.IDXH
-        PHA
+        AST.PushIdx();
         child();
         immediate();
         if (NC)
@@ -1245,10 +1248,7 @@ unit AsmGen
         STA ZP.NEXT2
         PLA
         STA ZP.NEXT3
-        PLA
-        STA ZP.IDXH
-        PLA
-        STA ZP.IDXL
+        AST.PopIdx();
         PLA                         // the operator
         if (NC) { return; }
         TAY
@@ -1335,15 +1335,9 @@ unit AsmGen
     // The expression in IDX is a constant: C set and srcValue its value. Preserves: IDX
     immediate()
     {
-        LDA ZP.IDXL
-        PHA
-        LDA ZP.IDXH
-        PHA
+        AST.PushIdx();
         simpleNode();
-        PLA
-        STA ZP.IDXH
-        PLA
-        STA ZP.IDXL
+        AST.PopIdx();
         if (NC) { return; }
         LDA srcKind
         CMP #Src.Imm
@@ -1468,12 +1462,9 @@ unit AsmGen
                 if (Z)
                 {
                     LDX #Op.Stz
-                    STX gOp
                     LDA gK
-                    opTop();
-                    INC gK
-                    LDA gK
-                    CMP gW
+                    opTopX();
+                    stepK();
                     if (Z) { break; }
                     continue;
                 }
@@ -1481,18 +1472,14 @@ unit AsmGen
             LDA gK
             LDX srcKind
             prep();
-            LDX #Op.Lda
-            STX gOp
+            LDY #Op.Lda
             LDA gK
             LDX srcKind
-            opSide();
+            opSideY();
             LDX #Op.Sta
-            STX gOp
             LDA gK
-            opTop();
-            INC gK
-            LDA gK
-            CMP gW
+            opTopX();
+            stepK();
             if (Z) { break; }
         }
     }
@@ -1526,31 +1513,25 @@ unit AsmGen
                 return;
             }
             LDX #Op.Lda
-            STX gOp
             LDA #0
-            opTop();
-            LDX #Op.Sta
-            STX gOp
+            opTopX();
+            LDY #Op.Sta
             LDA #0
             LDX #Src.Local
-            opSide();
+            opSideY();
             return;
         }
         STZ gK
         loop
         {
             LDX #Op.Lda
-            STX gOp
             LDA gK
-            opTop();
-            LDX #Op.Sta
-            STX gOp
+            opTopX();
+            LDY #Op.Sta
             LDA gK
             LDX #Src.Global
-            opSide();
-            INC gK
-            LDA gK
-            CMP gW
+            opSideY();
+            stepK();
             if (Z) { break; }
         }
     }
@@ -1563,9 +1544,8 @@ unit AsmGen
         {
             DEC gK
             LDX #Op.Lda
-            STX gOp
             LDA gK
-            opTop();
+            opTopX();
             LDX #Op.Pha
             opLine();
             LDA gK
@@ -1582,14 +1562,11 @@ unit AsmGen
         {
             LDX #Op.Pla
             opLine();
-            LDX #Op.Sta
-            STX gOp
+            LDY #Op.Sta
             LDA gK
             LDX #Src.Next
-            opSide();
-            INC gK
-            LDA gK
-            CMP gW
+            opSideY();
+            stepK();
             if (Z) { break; }
         }
     }
@@ -1602,17 +1579,13 @@ unit AsmGen
         loop
         {
             LDX #Op.Lda
-            STX gOp
             LDA gK
-            opTop();
-            LDX #Op.Sta
-            STX gOp
+            opTopX();
+            LDY #Op.Sta
             LDA gK
             LDX #Src.Next
-            opSide();
-            INC gK
-            LDA gK
-            CMP gW
+            opSideY();
+            stepK();
             if (Z) { break; }
         }
     }
@@ -1655,9 +1628,8 @@ unit AsmGen
         if (Z)
         {
             LDX #Op.Stz
-            STX gOp
             LDA #1
-            opTop();
+            opTopX();
             LDA gTemp
             CMP #CType.Long
             if (Z) { stzHigh(); }
@@ -1681,9 +1653,8 @@ unit AsmGen
     stzHigh()
     {
         LDX #Op.Stz
-        STX gOp
         LDA #2
-        opTop();
+        opTopX();
         LDA #3
         opTop();
     }
@@ -1782,10 +1753,7 @@ unit AsmGen
     {
         typeOf();
         STA gTemp
-        LDA ZP.IDXL
-        PHA
-        LDA ZP.IDXH
-        PHA
+        AST.PushIdx();
         findName();
         CMP #2
         if (Z)
@@ -1813,19 +1781,13 @@ unit AsmGen
         CMP #0
         if (Z)
         {
-            PLA
-            STA ZP.IDXH
-            PLA
-            STA ZP.IDXL
+            AST.PopIdx();
             LDA #Error.UndefinedIdentifier
             fail();
             LDA #CType.Int
             return;
         }
-        PLA
-        STA ZP.IDXH
-        PLA
-        STA ZP.IDXL
+        AST.PopIdx();
         typeOf();
         PHA
         simpleSource();
@@ -2013,18 +1975,12 @@ unit AsmGen
                 return;
             }
         }
-        LDA ZP.IDXL
-        PHA
-        LDA ZP.IDXH
-        PHA
+        AST.PushIdx();
         child();
         TSX
         LDA 0x0103, X               // the type
         genAs();
-        PLA
-        STA ZP.IDXH
-        PLA
-        STA ZP.IDXL
+        AST.PopIdx();
         child();
         next();                     // the right side
         PLA
@@ -2170,11 +2126,10 @@ unit AsmGen
             LDA gK
             LDX gLeft
             prep();
-            LDX #Op.Lda
-            STX gOp
+            LDY #Op.Lda
             LDA gK
             LDX gLeft
-            opSide();
+            opSideY();
             LDA gK
             LDX gRight
             prep();
@@ -2183,14 +2138,11 @@ unit AsmGen
             LDA gK
             LDX gRight
             opSide();
-            LDX #Op.Sta
-            STX gOp
+            LDY #Op.Sta
             LDA gK
             LDX gDst
-            opSide();
-            INC gK
-            LDA gK
-            CMP gW
+            opSideY();
+            stepK();
             if (Z) { break; }
         }
     }
@@ -2201,10 +2153,7 @@ unit AsmGen
     bothSimple()
     {
         STA bsType
-        LDA ZP.IDXL
-        PHA
-        LDA ZP.IDXH
-        PHA
+        AST.PushIdx();
         loop
         {
             child();
@@ -2285,17 +2234,11 @@ unit AsmGen
     // NEXT = the BinOp in IDX's left side as a float, TOP = its right side as a float
     floatOperands()
     {
-        LDA ZP.IDXL
-        PHA
-        LDA ZP.IDXH
-        PHA
+        AST.PushIdx();
         child();
         LDA #CType.Float
         genAs();
-        PLA
-        STA ZP.IDXH
-        PLA
-        STA ZP.IDXL
+        AST.PopIdx();
         child();
         next();
         LDA #CType.Float
@@ -2327,13 +2270,11 @@ unit AsmGen
         ldaImm();
         closeBlock();
         LDX #Op.Sta
-        STX gOp
         LDA #0
-        opTop();
+        opTopX();
         LDX #Op.Stz
-        STX gOp
         LDA #1
-        opTop();
+        opTopX();
     }
 
     // -x or *p. Out: A = the type
@@ -2347,9 +2288,8 @@ unit AsmGen
             child();
             genLoad();
             LDX #Op.Sta
-            STX gOp
             LDA #0
-            opTop();
+            opTopX();
             LDA #CType.Char
             return;
         }
@@ -2381,9 +2321,8 @@ unit AsmGen
         {
             // -x: flip the sign bit
             LDX #Op.Lda
-            STX gOp
             LDA #3
-            opTop();
+            opTopX();
             LDX #Op.Eor
             mnem();
             LDA #'#'
@@ -2392,9 +2331,8 @@ unit AsmGen
             AsmOut.Byte();
             AsmOut.NewLine();
             LDX #Op.Sta
-            STX gOp
             LDA #3
-            opTop();
+            opTopX();
             PLA
             return;
         }
@@ -2408,16 +2346,12 @@ unit AsmGen
             LDA #0
             ldaImm();
             LDX #Op.Sbc
-            STX gOp
             LDA gK
-            opTop();
+            opTopX();
             LDX #Op.Sta
-            STX gOp
             LDA gK
-            opTop();
-            INC gK
-            LDA gK
-            CMP gW
+            opTopX();
+            stepK();
             if (Z) { break; }
         }
         PLA
@@ -2517,14 +2451,11 @@ unit AsmGen
             STZ gK
             loop
             {
-                LDX #Op.Inc
-                STX gOp
+                LDY #Op.Inc
                 LDA gK
                 LDX #Src.Global
-                opSide();
-                INC gK
-                LDA gK
-                CMP gW
+                opSideY();
+                stepK();
                 if (Z) { break; }
                 LDA #Cond.IsZ
                 openIf();
@@ -2538,22 +2469,18 @@ unit AsmGen
                 LDA gK
                 LDX #Src.Local
                 prep();
-                LDX #Op.Lda
-                STX gOp
+                LDY #Op.Lda
                 LDA gK
                 LDX #Src.Local
-                opSide();
+                opSideY();
                 LDA #(tIncA % 256)
                 LDY #(tIncA / 256)
                 line();
-                LDX #Op.Sta
-                STX gOp
+                LDY #Op.Sta
                 LDA gK
                 LDX #Src.Local
-                opSide();
-                INC gK
-                LDA gK
-                CMP gW
+                opSideY();
+                stepK();
                 if (Z) { break; }
                 LDA #Cond.IsZ
                 openIf();
@@ -2579,11 +2506,10 @@ unit AsmGen
             LDA gK
             LDX srcKind
             prep();
-            LDX #Op.Lda
-            STX gOp
+            LDY #Op.Lda
             LDA gK
             LDX srcKind
-            opSide();
+            opSideY();
             LDX #Op.Sbc
             mnem();
             LDA #'#'
@@ -2592,14 +2518,11 @@ unit AsmGen
             if (Z) { LDA #1 } else { LDA #0 }
             AsmOut.Byte();
             AsmOut.NewLine();
-            LDX #Op.Sta
-            STX gOp
+            LDY #Op.Sta
             LDA gK
             LDX srcKind
-            opSide();
-            INC gK
-            LDA gK
-            CMP gW
+            opSideY();
+            stepK();
             if (Z) { break; }
         }
     }
@@ -2613,18 +2536,12 @@ unit AsmGen
         CMP #AST.NodeType.Identifier
         if (Z)
         {
-            LDA ZP.IDXL
-            PHA
-            LDA ZP.IDXH
-            PHA
+            AST.PushIdx();
             findName();
             CMP #1
             if (NZ)
             {
-                PLA
-                STA ZP.IDXH
-                PLA
-                STA ZP.IDXL
+                AST.PopIdx();
                 PLA
                 LDA #Error.UnsupportedLValue
                 fail();
@@ -2636,10 +2553,7 @@ unit AsmGen
             tokenType();
             STA gT
             varSource();
-            PLA
-            STA ZP.IDXH
-            PLA
-            STA ZP.IDXL
+            AST.PopIdx();
             next();                 // the right side
             PLA                     // value wanted
             if (Z)
@@ -2684,10 +2598,7 @@ unit AsmGen
             return;
         }
         // *p = rhs
-        LDA ZP.IDXL
-        PHA
-        LDA ZP.IDXH
-        PHA
+        AST.PushIdx();
         child();                    // the address
         indexForm();
         if (C)
@@ -2714,20 +2625,18 @@ unit AsmGen
                 LDA #0
                 LDX srcKind
                 prep();
-                LDX #Op.Lda
-                STX gOp
+                LDY #Op.Lda
                 LDA #0
                 LDX srcKind
-                opSide();
+                opSideY();
             }
             else
             {
                 LDA #CType.Char
                 genAs();
                 LDX #Op.Lda
-                STX gOp
                 LDA #0
-                opTop();
+                opTopX();
             }
             PLA
             STA srcValue0
@@ -2749,27 +2658,20 @@ unit AsmGen
             }
             LDX #Op.Sta
             indY();
-            PLA
-            STA ZP.IDXH
-            PLA
-            STA ZP.IDXL
+            AST.PopIdx();
             PLA                     // value wanted
             if (NZ)
             {
                 LDX #Op.Sta
-                STX gOp
                 LDA #0
-                opTop();
+                opTopX();
             }
             LDA #CType.Char
             return;
         }
         LDA #CType.Ptr
         genAs();
-        PLA
-        STA ZP.IDXH
-        PLA
-        STA ZP.IDXL
+        AST.PopIdx();
         next();                     // the right side
         LDA #CType.Char
         simpleSource();
@@ -2778,11 +2680,10 @@ unit AsmGen
             LDA #0
             LDX srcKind
             prep();
-            LDX #Op.Lda
-            STX gOp
+            LDY #Op.Lda
             LDA #0
             LDX srcKind
-            opSide();
+            opSideY();
             LDX #Op.Sta
             mnem();
             LDA #(tIndTop % 256)
@@ -2792,9 +2693,8 @@ unit AsmGen
             if (NZ)
             {
                 LDX #Op.Sta
-                STX gOp
                 LDA #0
-                opTop();
+                opTopX();
             }
             LDA #CType.Char
             return;
@@ -2806,9 +2706,8 @@ unit AsmGen
         LDA #2
         pullNext();
         LDX #Op.Lda
-        STX gOp
         LDA #0
-        opTop();
+        opTopX();
         LDX #Op.Sta
         mnem();
         LDA #(tIndNext % 256)
@@ -2836,10 +2735,7 @@ unit AsmGen
         LDA [ZP.IDX], Y
         CMP #AST.BinOpType.Add
         if (NZ) { CLC return; }
-        LDA ZP.IDXL
-        PHA
-        LDA ZP.IDXH
-        PHA
+        AST.PushIdx();
         loop
         {
             child();
@@ -2963,10 +2859,7 @@ unit AsmGen
     shiftMul()
     {
         STA bsType
-        LDA ZP.IDXL
-        PHA
-        LDA ZP.IDXH
-        PHA
+        AST.PushIdx();
         child();
         LDA bsType
         powerOfTwo();               // of the left side
@@ -2984,11 +2877,7 @@ unit AsmGen
             STX shiftN
             if (C)
             {
-                TSX
-                LDA 0x0101, X
-                STA ZP.IDXH
-                LDA 0x0102, X
-                STA ZP.IDXL
+                AST.PeekIdx();
                 child();            // the other side: the left
                 SEC
             }
@@ -3033,10 +2922,7 @@ unit AsmGen
             }
             SEC
         }
-        PLA
-        STA ZP.IDXH
-        PLA
-        STA ZP.IDXL
+        AST.PopIdx();
     }
 
     // Is the expression in IDX a constant 2^n (n 0..15)? C set and X = n. Preserves: IDX
@@ -3179,28 +3065,18 @@ unit AsmGen
             return;
         }
         // the right side simple, the left anything
-        LDA ZP.IDXL
-        PHA
-        LDA ZP.IDXH
-        PHA
+        AST.PushIdx();
         child();
         next();
         LDA gT
         simpleSource();
         if (NC)
         {
-            PLA
-            STA ZP.IDXH
-            PLA
-            STA ZP.IDXL
+            AST.PopIdx();
             CLC
             return;
         }
-        TSX
-        LDA 0x0101, X
-        STA ZP.IDXH
-        LDA 0x0102, X
-        STA ZP.IDXL
+        AST.PeekIdx();
         LDA dOffset
         PHA
         LDA aOp
@@ -3216,11 +3092,7 @@ unit AsmGen
         STA aOp
         PLA
         STA dOffset
-        TSX
-        LDA 0x0101, X
-        STA ZP.IDXH
-        LDA 0x0102, X
-        STA ZP.IDXL
+        AST.PeekIdx();
         child();
         next();
         LDA gT
@@ -3236,10 +3108,7 @@ unit AsmGen
         emitOp();
         LDA #Src.Top
         STA gDst
-        PLA
-        STA ZP.IDXH
-        PLA
-        STA ZP.IDXL
+        AST.PopIdx();
         SEC
     }
 
@@ -3267,11 +3136,10 @@ unit AsmGen
             INC A
             CMP gW
             if (Z) { break; }       // the last byte: just DEC it
-            LDX #Op.Lda
-            STX gOp
+            LDY #Op.Lda
             LDA gK
             LDX #Src.Global
-            opSide();
+            opSideY();
             LDA #Cond.IsZ
             openIf();
             INC gK
@@ -3279,11 +3147,10 @@ unit AsmGen
         // DEC the bytes from the highest reached down to 0
         loop
         {
-            LDX #Op.Dec
-            STX gOp
+            LDY #Op.Dec
             LDA gK
             LDX #Src.Global
-            opSide();
+            opSideY();
             LDA gK
             if (Z) { break; }
             closeBlock();
@@ -3348,14 +3215,11 @@ unit AsmGen
                     CPX #Src.GlobalL
                     if (Z)
                     {
-                        LDX #Op.Stz
-                        STX gOp
+                        LDY #Op.Stz
                         LDA gK
                         LDX #Src.GlobalL
-                        opSide();
-                        INC gK
-                        LDA gK
-                        CMP gW
+                        opSideY();
+                        stepK();
                         if (Z) { break; }
                         continue;
                     }
@@ -3364,22 +3228,18 @@ unit AsmGen
             LDA gK
             LDX srcKind
             prep();
-            LDX #Op.Lda
-            STX gOp
+            LDY #Op.Lda
             LDA gK
             LDX srcKind
-            opSide();
+            opSideY();
             LDA gK
             LDX lKind
             prep();
-            LDX #Op.Sta
-            STX gOp
+            LDY #Op.Sta
             LDA gK
             LDX lKind
-            opSide();
-            INC gK
-            LDA gK
-            CMP gW
+            opSideY();
+            stepK();
             if (Z) { break; }
         }
         SEC
@@ -3463,9 +3323,7 @@ unit AsmGen
             opSide();
             LDA #Op.Ora
             STA gOp
-            INC gK
-            LDA gK
-            CMP gW
+            stepK();
             if (Z) { break; }
         }
     }
@@ -3473,17 +3331,11 @@ unit AsmGen
     // a && b: NZ if both hold
     genAnd()
     {
-        LDA ZP.IDXL
-        PHA
-        LDA ZP.IDXH
-        PHA
+        AST.PushIdx();
         child();
         genCond();
         openIf();
-        PLA
-        STA ZP.IDXH
-        PLA
-        STA ZP.IDXL
+        AST.PopIdx();
         child();
         next();
         genCond();
@@ -3504,20 +3356,14 @@ unit AsmGen
     // a || b: NZ if either holds
     genOr()
     {
-        LDA ZP.IDXL
-        PHA
-        LDA ZP.IDXH
-        PHA
+        AST.PushIdx();
         child();
         genCond();
         openIf();
         LDA #1
         ldaImm();
         elseBlock();
-        PLA
-        STA ZP.IDXH
-        PLA
-        STA ZP.IDXL
+        AST.PopIdx();
         child();
         next();
         genCond();
@@ -3536,10 +3382,7 @@ unit AsmGen
     genCompare()
     {
         PHA                         // the operator
-        LDA ZP.IDXL
-        PHA
-        LDA ZP.IDXH
-        PHA
+        AST.PushIdx();
         child();
         typeOf();
         PHA
@@ -3548,10 +3391,7 @@ unit AsmGen
         PLX
         maxType();
         STA gT
-        PLA
-        STA ZP.IDXH
-        PLA
-        STA ZP.IDXL
+        AST.PopIdx();
         PLA                         // the operator
         LDX gT
         CPX #CType.Float
@@ -3587,18 +3427,12 @@ unit AsmGen
         if (NC)
         {
         // left
-        LDA ZP.IDXL
-        PHA
-        LDA ZP.IDXH
-        PHA
+        AST.PushIdx();
         child();
         TSX
         LDA 0x0103, X               // the type
         genAs();
-        PLA
-        STA ZP.IDXH
-        PLA
-        STA ZP.IDXL
+        AST.PopIdx();
         child();
         next();                     // the right side
         TSX
@@ -3657,20 +3491,17 @@ unit AsmGen
             LDA gK
             LDX gRight
             prep();
-            LDX #Op.Lda
-            STX gOp
+            LDY #Op.Lda
             LDA gK
             LDX gLeft
-            opSide();
+            opSideY();
             LDA gK
             if (Z) { LDA #Op.Cmp } else { LDA #Op.Sbc }
             STA gOp
             LDA gK
             LDX gRight
             opSide();
-            INC gK
-            LDA gK
-            CMP gW
+            stepK();
             if (Z) { break; }
         }
         LDA gT
@@ -3734,19 +3565,15 @@ unit AsmGen
             LDA gK
             LDX gRight
             prep();
-            LDX #Op.Lda
-            STX gOp
+            LDY #Op.Lda
             LDA gK
             LDX gLeft
-            opSide();
-            LDX #Op.Cmp
-            STX gOp
+            opSideY();
+            LDY #Op.Cmp
             LDA gK
             LDX gRight
-            opSide();
-            INC gK
-            LDA gK
-            CMP gW
+            opSideY();
+            stepK();
             if (Z) { break; }
             LDA #Cond.IsZ
             openIf();
@@ -3763,10 +3590,7 @@ unit AsmGen
     // C set if done (A = the condition, the two pulled), else C clear and nothing written.
     zeroTest()
     {
-        LDA ZP.IDXL
-        PHA
-        LDA ZP.IDXH
-        PHA
+        AST.PushIdx();
         child();
         next();
         nodeType();
@@ -3780,10 +3604,7 @@ unit AsmGen
             ORA srcValue3
         }
         STA gTemp
-        PLA
-        STA ZP.IDXH
-        PLA
-        STA ZP.IDXL
+        AST.PopIdx();
         LDA gTemp
         if (NZ) { CLC return; }
         // compared with 0
@@ -3826,10 +3647,7 @@ unit AsmGen
     // A call. Out: A = its type
     genCall()
     {
-        LDA ZP.IDXL
-        PHA
-        LDA ZP.IDXH
-        PHA
+        AST.PushIdx();
         child();
         idName();
         builtinId();
@@ -3837,10 +3655,7 @@ unit AsmGen
         if (NZ)
         {
             TAX
-            PLA
-            STA ZP.IDXH
-            PLA
-            STA ZP.IDXL
+            AST.PopIdx();
             PHX
             child();
             next();                 // the first argument
@@ -3851,10 +3666,7 @@ unit AsmGen
         AST.FindFunction();
         if (NC)
         {
-            PLA
-            STA ZP.IDXH
-            PLA
-            STA ZP.IDXL
+            AST.PopIdx();
             LDA #Error.UndefinedIdentifier
             fail();
             LDA #CType.Int
@@ -3867,10 +3679,7 @@ unit AsmGen
         PHA                         // the function
         child();
         next();                     // its first parameter (or body)
-        LDA ZP.IDXL
-        PHA
-        LDA ZP.IDXH
-        PHA
+        AST.PushIdx();
         // the first argument
         TSX
         LDA 0x0105, X
@@ -3916,17 +3725,11 @@ unit AsmGen
             LDA [ZP.IDY], Y
             tokenType();
             PHA
-            LDA ZP.IDXL
-            PHA
-            LDA ZP.IDXH
-            PHA
+            AST.PushIdx();
             TSX
             LDA 0x0103, X
             genAs();
-            PLA
-            STA ZP.IDXH
-            PLA
-            STA ZP.IDXL
+            AST.PopIdx();
             next();                 // the next argument
             PLA
             width();
@@ -3963,10 +3766,7 @@ unit AsmGen
         STA ZP.IDXH
         PLA
         STA ZP.IDXL                 // the function
-        LDA ZP.IDXL
-        PHA
-        LDA ZP.IDXH
-        PHA
+        AST.PushIdx();
         LDY #fnLocals
         LDA [ZP.IDX], Y
         STA pNeed                   // its locals' bytes (the frame's parameters follow them)
@@ -4082,18 +3882,13 @@ unit AsmGen
                     if (Z) { LDA #0 } else { LDA gK }
                     LDX gRight
                     opSide();
-                    INC gK
-                    LDA gK
-                    CMP gW
+                    stepK();
                     if (Z) { break; }
                 }
             }
         }
         // the call
-        PLA
-        STA ZP.IDXH
-        PLA
-        STA ZP.IDXL
+        AST.PopIdx();
         LDY #AST.iReturnType
         LDA [ZP.IDX], Y
         PHA
@@ -4125,9 +3920,8 @@ unit AsmGen
                 LDA #CType.Char
                 genAs();
                 LDX #Op.Lda
-                STX gOp
                 LDA #0
-                opTop();
+                opTopX();
                 LDA #(tPrintChar % 256)
                 LDY #(tPrintChar / 256)
                 callLine();
@@ -4139,9 +3933,8 @@ unit AsmGen
                 LDY #(tGetCh / 256)
                 callLine();
                 LDX #Op.Sta
-                STX gOp
                 LDA #0
-                opTop();
+                opTopX();
                 LDA #CType.Char
             }
             case Builtin.Kbhit:
@@ -4304,9 +4097,8 @@ unit AsmGen
                 argTop();           // c
                 oledPullXY();
                 LDX #Op.Lda
-                STX gOp
                 LDA #0
-                opTop();
+                opTopX();
                 LDA #(tOChar % 256)
                 LDY #(tOChar / 256)
                 callLine();
@@ -4368,17 +4160,11 @@ unit AsmGen
             STZ ZP.IDXH
             return;
         }
-        LDA ZP.IDXL
-        PHA
-        LDA ZP.IDXH
-        PHA
+        AST.PushIdx();
         TSX
         LDA 0x0103, X
         genAs();
-        PLA
-        STA ZP.IDXH
-        PLA
-        STA ZP.IDXL
+        AST.PopIdx();
         PLA
         next();
     }
@@ -4491,9 +4277,8 @@ unit AsmGen
     {
         PHA
         LDX #Op.Lda
-        STX gOp
         LDA #0
-        opTop();
+        opTopX();
         PLA
         staM();
     }
@@ -4519,22 +4304,15 @@ unit AsmGen
     {
         PHY
         PHA
-        LDA ZP.IDXL
-        PHA
-        LDA ZP.IDXH
-        PHA
+        AST.PushIdx();
         LDA #CType.Char
         genAs();
         LDX #Op.Lda
-        STX gOp
         LDA #0
-        opTop();
+        opTopX();
         LDX #Op.Pha
         opLine();
-        PLA
-        STA ZP.IDXH
-        PLA
-        STA ZP.IDXL
+        AST.PopIdx();
         next();
         LDA #CType.Char
         genAs();
@@ -4701,17 +4479,11 @@ unit AsmGen
             PHA
             LDA gWidth
             PHA
-            LDA ZP.IDXL
-            PHA
-            LDA ZP.IDXH
-            PHA
+            AST.PushIdx();
             TSX
             LDA 0x0106, X           // the conversion
             formatter();
-            PLA
-            STA ZP.IDXH
-            PLA
-            STA ZP.IDXL
+            AST.PopIdx();
             PLA
             PLA
             STA gPtrH
@@ -4791,9 +4563,8 @@ unit AsmGen
             LDA #CType.Char
             genAs();
             LDX #Op.Lda
-            STX gOp
             LDA #0
-            opTop();
+            opTopX();
             LDA #(tPrintChar % 256)
             LDY #(tPrintChar / 256)
             callLine();
@@ -4842,15 +4613,9 @@ unit AsmGen
                 {
                     isNull();
                     if (Z) { break; }
-                    LDA ZP.IDXL
-                    PHA
-                    LDA ZP.IDXH
-                    PHA
+                    AST.PushIdx();
                     genStatement();
-                    PLA
-                    STA ZP.IDXH
-                    PLA
-                    STA ZP.IDXL
+                    AST.PopIdx();
                     next();
                 }
             }
@@ -4971,28 +4736,16 @@ unit AsmGen
     {
         LDA piValid                 // what the branches start from
         PHA
-        LDA ZP.IDXL
-        PHA
-        LDA ZP.IDXH
-        PHA
+        AST.PushIdx();
         child();
         genCond();
         openIf();
-        PLA
-        STA ZP.IDXH
-        PLA
-        STA ZP.IDXL
+        AST.PopIdx();
         child();
         next();                     // then
-        LDA ZP.IDXL
-        PHA
-        LDA ZP.IDXH
-        PHA
+        AST.PushIdx();
         genStatement();
-        PLA
-        STA ZP.IDXH
-        PLA
-        STA ZP.IDXL
+        AST.PopIdx();
         next();                     // else
         isNull();
         if (NZ)
@@ -5061,18 +4814,12 @@ unit AsmGen
         if (C) { return; }
         LDA piValid
         PHA
-        LDA ZP.IDXL
-        PHA
-        LDA ZP.IDXH
-        PHA
+        AST.PushIdx();
         LDA #0
         enterLoop();
         child();
         exitUnless();
-        PLA
-        STA ZP.IDXH
-        PLA
-        STA ZP.IDXL
+        AST.PopIdx();
         child();
         next();
         genStatement();
@@ -5102,10 +4849,7 @@ unit AsmGen
     {
         LDA piValid
         PHA
-        LDA ZP.IDXL
-        PHA
-        LDA ZP.IDXH
-        PHA
+        AST.PushIdx();
         piTry();
         if (C)
         {
@@ -5121,26 +4865,15 @@ unit AsmGen
         if (NZ) { genEffect(); }
         LDA #1
         enterLoop();
-        TSX
-        LDA 0x0101, X
-        STA ZP.IDXH
-        LDA 0x0102, X
-        STA ZP.IDXL
+        AST.PeekIdx();
         LDY #AST.iForExit
         AST.FollowIDX();
         isNull();
         if (NZ) { exitUnless(); }
-        TSX
-        LDA 0x0101, X
-        STA ZP.IDXH
-        LDA 0x0102, X
-        STA ZP.IDXL
+        AST.PeekIdx();
         child();
         genStatement();
-        PLA
-        STA ZP.IDXH
-        PLA
-        STA ZP.IDXL
+        AST.PopIdx();
         LDY #AST.iForNext
         AST.FollowIDX();
         isNull();
@@ -5272,10 +5005,7 @@ unit AsmGen
     // Preserves: IDX
     piCheck()
     {
-        LDA ZP.IDXL
-        PHA
-        LDA ZP.IDXH
-        PHA
+        AST.PushIdx();
         piCheckTry();
         PLA
         STA ZP.IDXH
@@ -5315,10 +5045,7 @@ unit AsmGen
         if (MI) { CLC return; }
         STA piFlags
         child();
-        LDA ZP.IDXL
-        PHA
-        LDA ZP.IDXH
-        PHA
+        AST.PushIdx();
         piVarOf();
         if (C)
         {
@@ -5337,10 +5064,7 @@ unit AsmGen
         LDA ZP.IDXH
         STA vNodeH
         piGlobal();
-        PLA
-        STA ZP.IDXH
-        PLA
-        STA ZP.IDXL
+        AST.PopIdx();
         next();
         piBound();
         if (NC) { return; }
@@ -5470,16 +5194,10 @@ unit AsmGen
         CMP #AST.NodeType.Identifier
         if (Z)
         {
-            LDA ZP.IDXL
-            PHA
-            LDA ZP.IDXH
-            PHA
+            AST.PushIdx();
             findName();
             TAX
-            PLA
-            STA ZP.IDXH
-            PLA
-            STA ZP.IDXL
+            AST.PopIdx();
             CPX #1
             if (Z)
             {
@@ -5595,10 +5313,7 @@ unit AsmGen
             CMP #AST.NodeType.PostfixOp
             if (NZ) { CLC return; }
         }
-        LDA ZP.IDXL
-        PHA
-        LDA ZP.IDXH
-        PHA
+        AST.PushIdx();
         child();
         piIsV();
         PLA
@@ -5644,21 +5359,12 @@ unit AsmGen
         }
         PHX
         child();
-        LDA ZP.IDXL
-        PHA
-        LDA ZP.IDXH
-        PHA
+        AST.PushIdx();
         piIsV();
-        PLA
-        STA ZP.IDXH
-        PLA
-        STA ZP.IDXL
+        AST.PopIdx();
         if (NC) { PLA return; }
         next();                         // s
-        LDA ZP.IDXL
-        PHA
-        LDA ZP.IDXH
-        PHA
+        AST.PushIdx();
         piVarOf();
         if (C)
         {
@@ -5680,10 +5386,7 @@ unit AsmGen
             SEC
             return;
         }
-        PLA
-        STA ZP.IDXH
-        PLA
-        STA ZP.IDXL
+        AST.PopIdx();
         LDA #CType.Int
         simpleSource();
         if (NC) { PLA return; }
@@ -5837,10 +5540,7 @@ unit AsmGen
     // One statement at the top of the body (IDX). Preserves: IDX
     piTop()
     {
-        LDA ZP.IDXL
-        PHA
-        LDA ZP.IDXH
-        PHA
+        AST.PushIdx();
         piTopTry();
         PLA
         STA ZP.IDXH
@@ -5876,10 +5576,7 @@ unit AsmGen
     // Preserves: IDX
     walk()
     {
-        LDA ZP.IDXL
-        PHA
-        LDA ZP.IDXH
-        PHA
+        AST.PushIdx();
         nodeType();
         CMP #AST.NodeType.VarDecl
         if (NZ)
@@ -5922,10 +5619,7 @@ unit AsmGen
     // Walks the node that byte Y of IDX points to. Preserves: IDX
     walkField()
     {
-        LDA ZP.IDXL
-        PHA
-        LDA ZP.IDXH
-        PHA
+        AST.PushIdx();
         AST.FollowIDX();
         isNull();
         if (NZ) { walk(); }
@@ -5958,10 +5652,7 @@ unit AsmGen
         CMP #AST.NodeType.CallExpr
         if (Z)
         {
-            LDA ZP.IDXL
-            PHA
-            LDA ZP.IDXH
-            PHA
+            AST.PushIdx();
             child();
             idName();
             builtinId();
@@ -5972,10 +5663,7 @@ unit AsmGen
                 ORA #fCall
                 STA piFlags
             }
-            PLA
-            STA ZP.IDXH
-            PLA
-            STA ZP.IDXL
+            AST.PopIdx();
             CLC
             return;
         }
@@ -6003,10 +5691,7 @@ unit AsmGen
             CMP #AST.NodeType.PostfixOp
             if (NZ) { CLC return; }
         }
-        LDA ZP.IDXL
-        PHA
-        LDA ZP.IDXH
-        PHA
+        AST.PushIdx();
         child();
         piVarOf();
         if (C)
@@ -6030,10 +5715,7 @@ unit AsmGen
             }
             if (Z) { INC walkStop }
         }
-        PLA
-        STA ZP.IDXH
-        PLA
-        STA ZP.IDXL
+        AST.PopIdx();
         CLC
     }
 
@@ -6072,30 +5754,18 @@ unit AsmGen
         CMP #AST.NodeType.For
         if (Z)
         {
-            LDA ZP.IDXL
-            PHA
-            LDA ZP.IDXH
-            PHA
+            AST.PushIdx();
             LDY #AST.iForInit
             AST.FollowIDX();
             piSetsV();
-            PLA
-            STA ZP.IDXH
-            PLA
-            STA ZP.IDXL
+            AST.PopIdx();
             if (NC) { return; }
             // passed over if the loop is not in it
             LDA #wFind
             STA walkMode
-            LDA ZP.IDXL
-            PHA
-            LDA ZP.IDXH
-            PHA
+            AST.PushIdx();
             walkUnder();
-            PLA
-            STA ZP.IDXH
-            PLA
-            STA ZP.IDXL
+            AST.PopIdx();
             LDA #wLive
             STA walkMode
             LDA walkStop
@@ -6109,16 +5779,10 @@ unit AsmGen
         if (Z)
         {
             // v = e: only e reads
-            LDA ZP.IDXL
-            PHA
-            LDA ZP.IDXH
-            PHA
+            AST.PushIdx();
             child();
             piIsV();
-            PLA
-            STA ZP.IDXH
-            PLA
-            STA ZP.IDXL
+            AST.PopIdx();
             if (NC) { return; }
             child();
             next();
@@ -6240,15 +5904,9 @@ unit AsmGen
         CMP #AST.NodeType.Assign
         if (NZ) { CLC return; }
         child();
-        LDA ZP.IDXL
-        PHA
-        LDA ZP.IDXH
-        PHA
+        AST.PushIdx();
         piIsV();
-        PLA
-        STA ZP.IDXH
-        PLA
-        STA ZP.IDXL
+        AST.PopIdx();
         if (NC) { return; }
         next();
         nodeType();
@@ -6273,10 +5931,7 @@ unit AsmGen
         LDA [ZP.IDX], Y
         CMP #AST.UnaryOpType.Dereference
         if (NZ) { CLC return; }
-        LDA ZP.IDXL
-        PHA
-        LDA ZP.IDXH
-        PHA
+        AST.PushIdx();
         child();
         piAddForm();
         PLA
@@ -6288,10 +5943,7 @@ unit AsmGen
     // Is IDX a + v, a a char* variable? C set and xNode = a. Preserves: IDX
     piAddForm()
     {
-        LDA ZP.IDXL
-        PHA
-        LDA ZP.IDXH
-        PHA
+        AST.PushIdx();
         piAddTry();
         PLA
         STA ZP.IDXH
@@ -6308,16 +5960,10 @@ unit AsmGen
         CMP #AST.BinOpType.Add
         if (NZ) { CLC return; }
         child();
-        LDA ZP.IDXL
-        PHA
-        LDA ZP.IDXH
-        PHA
+        AST.PushIdx();
         next();
         piIsV();
-        PLA
-        STA ZP.IDXH
-        PLA
-        STA ZP.IDXL
+        AST.PopIdx();
         if (NC) { return; }
         piVarOf();
         if (NC) { return; }
@@ -6349,10 +5995,7 @@ unit AsmGen
         STA walkMode
         bodyOf();
         walk();
-        PLA
-        STA ZP.IDXH
-        PLA
-        STA ZP.IDXL
+        AST.PopIdx();
         LDA planMax
         CMP #(maxLevels + 1)
         if (C) { LDA #maxLevels }
@@ -6762,17 +6405,11 @@ unit AsmGen
         LDA bNodeL
         ORA bNodeH
         if (NZ) { CLC return; }
-        LDA ZP.IDXL
-        PHA
-        LDA ZP.IDXH
-        PHA
+        AST.PushIdx();
         LDY #AST.iForInit
         AST.FollowIDX();
         piSetsConst();
-        PLA
-        STA ZP.IDXH
-        PLA
-        STA ZP.IDXL
+        AST.PopIdx();
         if (NC) { return; }
         LDA srcValue1
         PHA
@@ -6843,15 +6480,9 @@ unit AsmGen
         CMP #AST.NodeType.Assign
         if (NZ) { CLC return; }
         child();
-        LDA ZP.IDXL
-        PHA
-        LDA ZP.IDXH
-        PHA
+        AST.PushIdx();
         piIsV();
-        PLA
-        STA ZP.IDXH
-        PLA
-        STA ZP.IDXL
+        AST.PopIdx();
         if (NC) { return; }
         next();
         LDA #CType.Int
@@ -7414,10 +7045,7 @@ unit AsmGen
     // C set if so. Preserves: IDX
     piReads()
     {
-        LDA ZP.IDXL
-        PHA
-        LDA ZP.IDXH
-        PHA
+        AST.PushIdx();
         LDA #wReads
         STA walkMode
         STZ walkStop
@@ -7450,10 +7078,7 @@ unit AsmGen
                 walk();
             }
         }
-        PLA
-        STA ZP.IDXH
-        PLA
-        STA ZP.IDXL
+        AST.PopIdx();
         LDA walkStop
         CMP #1
     }
@@ -7536,20 +7161,11 @@ unit AsmGen
             LDY #(tEnter / 256)
             callLine();
         }
-        PLA
-        STA ZP.IDXH
-        PLA
-        STA ZP.IDXL
-        LDA ZP.IDXL
-        PHA
-        LDA ZP.IDXH
-        PHA
+        AST.PopIdx();
+        AST.PushIdx();
         genStatement();
         // the end: unless the last statement returned
-        PLA
-        STA ZP.IDXH
-        PLA
-        STA ZP.IDXL
+        AST.PopIdx();
         child();
         STZ gTemp
         loop
@@ -7586,10 +7202,7 @@ unit AsmGen
     // the code). Sets its fnBase, fnSize and fnLocals. Preserves: IDX
     placeFunction()
     {
-        LDA ZP.IDXL
-        PHA
-        LDA ZP.IDXH
-        PHA
+        AST.PushIdx();
         bodyOf();
         child();
         STZ gTemp
@@ -7602,11 +7215,7 @@ unit AsmGen
             if (Z) { placeVar(); }
             next();
         }
-        TSX
-        LDA 0x0101, X
-        STA ZP.IDXH
-        LDA 0x0102, X
-        STA ZP.IDXL
+        AST.PeekIdx();
         LDA gTemp
         LDY #fnLocals
         STA [ZP.IDX], Y
@@ -7619,10 +7228,7 @@ unit AsmGen
             if (NZ) { break; }
             placeVar();
         }
-        PLA
-        STA ZP.IDXH
-        PLA
-        STA ZP.IDXL
+        AST.PopIdx();
         LDA pBase
         if (NZ)
         {
@@ -7725,10 +7331,7 @@ unit AsmGen
         {
             isNull();
             if (Z) { break; }
-            LDA ZP.IDXL
-            PHA
-            LDA ZP.IDXH
-            PHA
+            AST.PushIdx();
             nodeType();
             CMP #AST.NodeType.VarDecl
             if (Z)
@@ -7744,10 +7347,7 @@ unit AsmGen
                 CMP #AST.NodeType.ConstDecl
                 if (Z) { constString(); }
             }
-            PLA
-            STA ZP.IDXH
-            PLA
-            STA ZP.IDXL
+            AST.PopIdx();
             next();
         }
         AsmOut.NewLine();
@@ -7776,10 +7376,7 @@ unit AsmGen
         {
             isNull();
             if (Z) { break; }
-            LDA ZP.IDXL
-            PHA
-            LDA ZP.IDXH
-            PHA
+            AST.PushIdx();
             nodeType();
             CMP #AST.NodeType.Function
             if (Z)
@@ -7799,10 +7396,7 @@ unit AsmGen
                     genFunction();
                 }
             }
-            PLA
-            STA ZP.IDXH
-            PLA
-            STA ZP.IDXL
+            AST.PopIdx();
             next();
         }
         LDA mainSeen
@@ -8239,10 +7833,7 @@ unit AsmGen
     // A printf (IDX = its name's Identifier) with %f in its format needs CFloat
     printfFloats()
     {
-        LDA ZP.IDXL
-        PHA
-        LDA ZP.IDXH
-        PHA
+        AST.PushIdx();
         next();
         nodeType();
         CMP #AST.NodeType.StringLit
@@ -8293,10 +7884,7 @@ unit AsmGen
                 INY
             }
         }
-        PLA
-        STA ZP.IDXH
-        PLA
-        STA ZP.IDXL
+        AST.PopIdx();
     }
 
     // The calls to user functions in the node list at IDX (and under it) set their bits in rowA.
@@ -8306,10 +7894,7 @@ unit AsmGen
         {
             isNull();
             if (Z) { break; }
-            LDA ZP.IDXL
-            PHA
-            LDA ZP.IDXH
-            PHA
+            AST.PushIdx();
             nodeType();
             CMP #AST.NodeType.CallExpr
             if (Z)
@@ -8338,11 +7923,7 @@ unit AsmGen
                         setBit();
                     }
                 }
-                TSX
-                LDA 0x0101, X
-                STA ZP.IDXH
-                LDA 0x0102, X
-                STA ZP.IDXL
+                AST.PeekIdx();
             }
             nodeType();
             CMP #AST.NodeType.FloatLit
@@ -8382,34 +7963,19 @@ unit AsmGen
                 LDY #AST.iForInit
                 AST.FollowIDX();
                 scanCalls();
-                TSX
-                LDA 0x0101, X
-                STA ZP.IDXH
-                LDA 0x0102, X
-                STA ZP.IDXL
+                AST.PeekIdx();
                 LDY #AST.iForExit
                 AST.FollowIDX();
                 scanCalls();
-                TSX
-                LDA 0x0101, X
-                STA ZP.IDXH
-                LDA 0x0102, X
-                STA ZP.IDXL
+                AST.PeekIdx();
                 LDY #AST.iForNext
                 AST.FollowIDX();
                 scanCalls();
-                TSX
-                LDA 0x0101, X
-                STA ZP.IDXH
-                LDA 0x0102, X
-                STA ZP.IDXL
+                AST.PeekIdx();
             }
             child();
             scanCalls();
-            PLA
-            STA ZP.IDXH
-            PLA
-            STA ZP.IDXL
+            AST.PopIdx();
             next();
         }
     }
@@ -8417,10 +7983,7 @@ unit AsmGen
     // C set if the Function node in IDX is main. Preserves: IDX
     isMain()
     {
-        LDA ZP.IDXL
-        PHA
-        LDA ZP.IDXH
-        PHA
+        AST.PushIdx();
         child();
         idName();
         LDA #(msgMain % 256)
