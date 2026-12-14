@@ -70,7 +70,7 @@ public class ProfilerTests
         Assert.Contains(rows, r => r.Method.StartsWith("Shell.", StringComparison.Ordinal));
         Assert.Contains(rows, r => r.Calls > 0 && r.Method.StartsWith("Serial", StringComparison.Ordinal));
         Assert.Contains(rows, r => r.Method.Contains("(inlined in ", StringComparison.Ordinal));
-        Assert.Equal("system ready", board.Terminal.RowText(0));               // and it booted as without profiling
+        Assert.Equal("system ready 1.0", board.Terminal.RowText(0));               // and it booted as without profiling
 
         board.Session.ResetProfile();
         Assert.Empty(board.Session.ProfileRows());

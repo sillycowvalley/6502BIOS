@@ -38,4 +38,12 @@ public class RomImageTests
         Assert.Throws<InvalidDataException>(() => RomImage.Load(Path.Combine(TestPaths.Root, "Applets", "Editor", "edit.asm")));
         Assert.Equal(TestPaths.Bios, RomImage.FindDefaultBios(AppContext.BaseDirectory));
     }
+
+    [Fact]
+    public void ReadsTheRepositoryBiosVersion()
+    {
+        Assert.Equal("1.0", BiosVersion.Of(TestPaths.Bios));
+        Assert.Equal("2.13", BiosVersion.FromMessages("    const string SystemReady  = \"system ready 2.13\\n\";"));
+        Assert.Null(BiosVersion.FromMessages("const string SystemReady = \"system ready\\n\";"));
+    }
 }
