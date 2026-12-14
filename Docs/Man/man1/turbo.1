@@ -19,7 +19,9 @@ and run it.
 It keeps two names.
 The work file is the one
 .B E
-edits.
+edits; when there is none,
+.B E
+edits the main file (the work file stays unset).
 The main file is the one
 .B C
 compiles and
@@ -174,7 +176,8 @@ shows the error in red under the menu, as
 and when Escape is typed runs
 .B edit
 on the file with the cursor on that line.
-When the file is not the work file it becomes the work file.
+When the file is not the work file it becomes the work file (when no work file is set, it stays unset and
+E edits the main file).
 Back at the menu the error stands in red under it until a command paints over it.
 An error from
 .B asm
@@ -190,7 +193,11 @@ gives it, and no file is opened.
 A failed compile whose error
 .B turbo
 cannot read gives
-.BR "Compilation failed." .
+.BR "Compilation failed." ,
+with
+.BI "Exit status 0x" nn
+after it when the compile's last line left one (see
+.BR sh (1)).
 .SS "How it comes back"
 The BIOS runs one program at a time, so
 .B turbo
@@ -215,13 +222,11 @@ asked for (it runs the program if it was built) and
 .B r
 after the program.
 What it knows meanwhile is in /.turbo.
-A compile succeeded when the exit status of its last line
-.RB ( cc ,
-.BR cc2 ,
-.B pas
-or
-.BR asm )
-is 0.
+A compile succeeded when no error line was written and the program is there:
+.B turbo
+deletes it before the compile, and
+.B asm
+saves it only when it assembles.
 .PP
 Before a compile
 .B turbo
@@ -264,7 +269,7 @@ Under the menu, besides those above:
 .TP 5
 .B No work file.
 .B E
-with no work file, or
+with neither a work file nor a main file, or
 .B C
 or
 .B R

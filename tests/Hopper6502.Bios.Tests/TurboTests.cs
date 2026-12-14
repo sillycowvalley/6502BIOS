@@ -187,6 +187,25 @@ public class TurboTests
         Assert.StartsWith("//void main()", Encoding.ASCII.GetString(m.Disk.Read("c/hello.c")));
     }
 
+    /// <summary>With no work file, E edits the main file; the work file stays unset. With neither, E says so.</summary>
+    [Fact]
+    public void EditsTheMainFileWhenNoWorkFileIsSet()
+    {
+        var m = Started();
+        Keys(m, "W", "Work file: ");
+        Keys(m, "\r", "Free: ");                        // clears the work file
+        AssertMenu(Screen(m), "", "hello.c");
+        Keys(m, "E", "File loaded.");
+        Assert.Equal("void main() {", Screen(m).RowText(0));
+        Keys(m, "\x0BQ", "Free: ");
+        AssertMenu(Screen(m), "", "hello.c");           // still no work file
+
+        Keys(m, "M", "Main file: ");
+        Keys(m, "\r", "Free: ");
+        Keys(m, "E", "No work file.");
+        Assert.Equal("No work file.", Screen(m).RowText(14));
+    }
+
     [Fact]
     public void CompileShowsTheReport()
     {
@@ -200,6 +219,20 @@ public class TurboTests
         int length = m.Disk.Read("c/hello").Length;
         Assert.Equal($"Code:  {length} bytes (0B00-{0x0B00 + length - 1:X4})", t.RowText(17));
         Assert.False(Exists(m, "/.turbo.err"), "turbo removes the error file");
+    }
+
+    /// <summary>A compile that fails without an error line says so, with the exit status the shell left.</summary>
+    [Fact]
+    public void AFailureWithoutAnErrorLineShowsTheExitStatus()
+    {
+        var m = PascalMachine();                         // no cc in /bin: the shell cannot run it
+        Keys(m, "turbo bad.c\r", "Console 80x25");
+        Keys(m, " ", "Free: ");
+        Keys(m, "C", "Compilation failed.");
+        var t = Screen(m);
+        Show(m);
+        Assert.Matches(@"^Compilation failed\. Exit status 0x[0-9A-F]{2}$", t.RowText(14));
+        Assert.DoesNotContain("Exit status 0x00", t.RowText(14));
     }
 
     [Fact]
@@ -247,14 +280,14 @@ public class TurboTests
 
     private const string BadPascal = "program Bad;\nbegin\n  WriteLn(1);\n  Foo := 2\nend.\n";
 
-    /// <summary>pas, asm, edit and turbo in /bin, the Pascal samples and bad.pas (an error on line 4) in /usr/src/pas, the current folder.</summary>
+    /// <summary>pas, asm, edit and turbo in /bin (no cc), the Pascal samples, bad.pas (an error on line 4) and bad.c in /usr/src/pas, the current folder.</summary>
     private static BiosMachine PascalMachine()
     {
         var m = PasTests.Board(disk =>
         {
             disk.Write("bin/edit", Builds.Applet("Editor/edit.asm").Image, true);
             disk.Write("bin/turbo", Builds.Applet("Turbo/turbo.asm").Image, true);
-        }, ("usr/src/pas/bad.pas", BadPascal));
+        }, ("usr/src/pas/bad.pas", BadPascal), ("usr/src/pas/bad.c", Bad));
         m.Command("cd /usr/src/pas");
         return m;
     }
