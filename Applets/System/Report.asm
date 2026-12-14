@@ -5,13 +5,14 @@ unit Report
     // clears LastError so the shell prints nothing more.
 
     // The messages for 0x10-0x20 (Docs/Errors.md), then Report's own (never left in LastError):
-    // 0x1C "not a directory" and 0x1D "cannot remove". An empty one is printed "error xx".
-    const string messages = "file not found|filename expected|filename too long|illegal filename|directory full|disk full|disk error|||directory not empty|is a directory|file exists|not a directory|cannot remove|||out of memory";
+    // 0x1C "not a directory", 0x1D "cannot remove" and 0x1E "not a number". An empty one is printed "error xx".
+    const string messages = "file not found|filename expected|filename too long|illegal filename|directory full|disk full|disk error|||directory not empty|is a directory|file exists|not a directory|cannot remove|not a number||out of memory";
 
     const string errorWord = "error ";
 
     const byte NotADirectory = 0x1C;
     const byte CannotRemove  = 0x1D;
+    const byte NotANumber    = 0x1E;
 
     // In: STR = the path, A = the error (LastError, NotADirectory or CannotRemove).
     Error()
