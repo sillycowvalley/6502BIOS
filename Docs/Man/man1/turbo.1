@@ -1,6 +1,6 @@
 .TH TURBO 1
 .SH NAME
-turbo \- edit, compile and run C programs
+turbo \- edit, compile and run C and Pascal programs
 .SH SYNOPSIS
 .B turbo
 .RI [ file ]
@@ -12,6 +12,8 @@ a menu from which single keys edit a program with
 .BR edit (1),
 compile it with
 .BR cc (1)
+or
+.BR pas (1)
 and run it.
 .PP
 It keeps two names.
@@ -23,6 +25,14 @@ The main file is the one
 compiles and
 .B R
 runs; when there is none, they compile and run the work file.
+A source whose name ends in
+.B .c
+is compiled by
+.BR cc ,
+one whose name ends in
+.B .pas
+by
+.BR pas .
 A relative name is relative to the active directory, the shell's current folder.
 .PP
 A
@@ -31,7 +41,9 @@ on the command line is the work file and the main file.
 Without one,
 .B turbo
 takes up the work file and the main file it had when it last ended.
-It first shows its sign-on, and any key then brings up the menu:
+It first shows its sign-on, which names Hopper 6502 Pascal for a
+.B .pas
+work file and Hopper 6502 C otherwise, and any key then brings up the menu:
 .PP
 .nf
      Active directory: /c
@@ -83,7 +95,9 @@ Ctrl+K D there saves the file and comes back to the menu, Ctrl+K Q comes back wi
 .TP
 .B C
 compiles the program into a program beside the source, named for it without its
-.BR .c :
+.B .c
+or
+.BR .pas :
 /c/hello.c becomes /c/hello, which the shell runs as
 .B hello
 from /c.
@@ -93,6 +107,11 @@ It runs
 which runs
 .B cc2
 and
+.BR asm ,
+or
+.B pas
+.IR source ,
+which runs
 .BR asm ;
 their lines show under the menu while they work.
 The report then stands under the menu, and the next key is a command:
@@ -143,6 +162,7 @@ shows the error in red under the menu, as
 .PP
 .nf
      hello.c(3): Error: 0x09 Press <ESC>
+     bad.pas(4): unknown name: FOO Press <ESC>
 .fi
 .PP
 and when Escape is typed runs
@@ -156,6 +176,8 @@ An error from
 .B .asm
 that
 .B cc2
+or
+.B pas
 wrote) is shown as
 .B asm
 gives it, and no file is opened.
@@ -168,8 +190,7 @@ The BIOS runs one program at a time, so
 .B turbo
 does not wait for
 .BR edit ,
-.B cc
-or the program: it chains two quiet lines, with no prompt and no echo (see
+the compiler or the program: it chains two quiet lines, with no prompt and no echo (see
 .BR sh (1)),
 the tool and then
 .BI "turbo \-r " phase,
@@ -190,7 +211,8 @@ after the program.
 What it knows meanwhile is in /.turbo.
 A compile succeeded when the exit status of its last line
 .RB ( cc ,
-.B cc2
+.BR cc2 ,
+.B pas
 or
 .BR asm )
 is 0.
@@ -200,7 +222,8 @@ Before a compile
 makes /.turbo.err, empty.
 While it is there,
 .BR cc ,
-.B cc2
+.BR cc2 ,
+.B pas
 and
 .B asm
 also write their error line to it, and
@@ -214,6 +237,9 @@ the editor
 /bin/cc
 the C compiler
 .TP
+/bin/pas
+the Pascal compiler
+.TP
 /.turbo
 the work file, the main file, whether the program is built, and the error to show
 .TP
@@ -225,6 +251,7 @@ the program, beside its source
 .SH "SEE ALSO"
 .BR edit (1),
 .BR cc (1),
+.BR pas (1),
 .BR sh (1)
 .SH DIAGNOSTICS
 Under the menu, besides those above:
@@ -237,12 +264,11 @@ or
 .B R
 with neither a work file nor a main file.
 .TP
-.B Not a .c file.
+.B Not a .c or .pas file.
 .B C
 or
 .B R
-with a source whose name does not end in
-.BR .c .
+with a source whose name ends in neither.
 .TP
 .B No such directory.
 .B A

@@ -221,4 +221,75 @@ public class TurboTests
         AssertMenu(t, "bad.c", "bad.c");
         Assert.Equal("bad.c(3): Error: 0x09", t.RowText(14));   // until a command paints over it
     }
+
+    // ---- Pascal: pas for a .pas source ----
+
+    private const string BadPascal = "program Bad;\nbegin\n  WriteLn(1);\n  Foo := 2\nend.\n";
+
+    /// <summary>pas, asm, edit and turbo in /bin, the Pascal samples and bad.pas (an error on line 4) in /usr/src/pas, the current folder.</summary>
+    private static BiosMachine PascalMachine()
+    {
+        var m = PasTests.Board(disk =>
+        {
+            disk.Write("bin/edit", Builds.Applet("Editor/edit.asm").Image, true);
+            disk.Write("bin/turbo", Builds.Applet("Turbo/turbo.asm").Image, true);
+        }, ("usr/src/pas/bad.pas", BadPascal));
+        m.Command("cd /usr/src/pas");
+        return m;
+    }
+
+    [Fact]
+    public void PascalSignsOnAsPascalCompilesAndRuns()
+    {
+        var m = PascalMachine();
+        Keys(m, "turbo fibo.pas\r", "Console 80x25");
+        Assert.Equal("Hopper 6502 Pascal           Version 1.0", Screen(m).RowText(1));
+        Keys(m, " ", "Free: ");
+        var t = Screen(m);
+        Assert.Equal("Active directory: /usr/src/pas", t.RowText(0));
+        Assert.Equal("Work file: fibo.pas", t.RowText(2));
+
+        Keys(m, "C", "Code:  ");
+        t = Screen(m);
+        Show(m);
+        Assert.Equal("Compiling --> fibo", t.RowText(14));
+        int length = m.Disk.Read("usr/src/pas/fibo").Length;
+        Assert.Equal($"Code:  {length} bytes (0B00-{0x0B00 + length - 1:X4})", t.RowText(17));
+
+        Keys(m, "R", "-- press a key --");          // built: runs it
+        t = Screen(m);
+        Show(m);
+        Assert.Contains("Fibo (16) = 987", t.ScreenText());
+    }
+
+    [Fact]
+    public void APascalErrorOpensEditOnItsLine()
+    {
+        var m = PascalMachine();
+        Keys(m, "turbo bad.pas\r", "Console 80x25");
+        Keys(m, " ", "Free: ");
+        Keys(m, "R", "Press <ESC>");                // R compiles first; the error stops it
+        var t = Screen(m);
+        Show(m);
+        Assert.Equal("bad.pas(4): unknown name: FOO Press <ESC>", t.RowText(14));
+        Assert.Equal(1, t.RowCells(14)[0].Foreground);  // red
+        Assert.False(Exists(m, "/usr/src/pas/bad"));
+
+        Keys(m, "\x1B", "File loaded.");
+        t = Screen(m);
+        Assert.Equal("  Foo := 2", t.RowText(3));
+        Assert.Equal(3, t.CursorRow);                   // on line 4
+        Keys(m, "\x0BQ", "Free: ");
+        Assert.Equal("bad.pas(4): unknown name: FOO", Screen(m).RowText(14));
+    }
+
+    [Fact]
+    public void OtherExtensionsAreNotCompiled()
+    {
+        var m = PascalMachine();
+        Keys(m, "turbo crunch.asm\r", "Console 80x25");
+        Keys(m, " ", "Free: ");
+        Keys(m, "C", "Not a .c or .pas file.");
+        Assert.Equal("Not a .c or .pas file.", Screen(m).RowText(14));
+    }
 }

@@ -7,18 +7,19 @@ in one pass, and `asm` ([Asm.md](../../../Docs/Asm.md)) makes the program:
 /usr/src/pas $ pas sieve
 Compiling sieve.pas
 Wrote sieve.asm
-/usr/src/pas $ asm sieve.asm
-sieve: 428 bytes
+/usr/src/pas/sieve: 428 bytes
 /usr/src/pas $ sieve
 10 iterations
 1899 primes
 ```
 
 `pas sieve` reads `sieve.pas` (`.pas` is added to a name without an extension), writes
-`sieve.asm` beside it and asks the BIOS to run `asm sieve.asm` when it is done (the `Chain` call,
-[Shell.md](../../../Docs/Shell.md#chained-commands)), so one command makes the program.
-`pas -r sieve` chains `asm -r sieve.asm`, which also runs it. An error stops the chain: pas says
-where and what (`line 4: unknown name: FOO`), deletes the `.asm` and runs nothing.
+`sieve.asm` beside it and asks the BIOS to run `@asm sieve.asm` when it is done (the `Chain` call,
+a quiet line: [Shell.md](../../../Docs/Shell.md#chained-commands)), so one command makes the program.
+`pas -r sieve` chains `@asm -r sieve.asm`, which also runs it. An error stops the chain: pas says
+where and what (`line 4: unknown name: FOO`), deletes the `.asm`, runs nothing and leaves the exit
+status `Failed`. While `/.turbo.err` is there (`turbo` makes it before a compile) the error line
+is also written to it, and turbo opens `edit` on that line (`man turbo`).
 
 | Needs | Where it comes from |
 |---|---|

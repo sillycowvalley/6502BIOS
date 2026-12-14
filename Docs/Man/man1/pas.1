@@ -16,14 +16,15 @@ may be left off) to Hopper Assembly in one pass, writing
 beside it, and chains
 .B asm
 .IR name .asm
-(see
+as a quiet line (see
 .BR sh (1)),
 which makes the program
 .IR name ,
 ready to run.
 An error says its line and stops the chain: no
 .IR name .asm
-is left and nothing runs.
+is left, nothing runs, and the exit status is a failure (see
+.BR sh (1)).
 .PP
 The language is Ken's Bucky Pascal, Turbo Pascal 3.0's: integer, longint, real (single
 precision), boolean, char, strings (string[n], string), records, one-dimensional global arrays,
@@ -51,8 +52,7 @@ The benchmarks in Pascal are in
 /usr/src/pas $ pas sieve
 Compiling sieve.pas
 Wrote sieve.asm
-/usr/src/pas $ asm sieve.asm
-sieve: 428 bytes
+/usr/src/pas/sieve: 428 bytes
 /usr/src/pas $ sieve
 .fi
 .SH FILES
@@ -65,10 +65,15 @@ the assembly
 .TP
 /usr/include/pas
 the Pascal runtime
+.TP
+/.turbo.err
+while it is there, an error line is also written to it, for
+.BR turbo (1)
 .SH "SEE ALSO"
 .BR asm (1),
 .BR cc (1),
-.BR time (1)
+.BR time (1),
+.BR turbo (1)
 .SH DIAGNOSTICS
 .B "line"
 .IB n :
