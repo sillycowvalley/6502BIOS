@@ -1,0 +1,77 @@
+.TH PAS 1
+.SH NAME
+pas \- Pascal compiler
+.SH SYNOPSIS
+.B pas
+.RB [ \-r ]
+.I name
+.SH DESCRIPTION
+.B pas
+compiles the Pascal program
+.IR name .pas
+(the
+.B .pas
+may be left off) to Hopper Assembly in one pass, writing
+.IR name .asm
+beside it, and chains
+.B asm
+.IR name .asm
+(see
+.BR sh (1)),
+which makes the program
+.IR name ,
+ready to run.
+An error says its line and stops the chain: no
+.IR name .asm
+is left and nothing runs.
+.PP
+The language is Ken's Bucky Pascal, Turbo Pascal 3.0's: integer, longint, real (single
+precision), boolean, char, one-dimensional global arrays, typed string constants, procedures
+and functions with value parameters (recursive), if, while, repeat, for, Write and WriteLn with
+field widths, and the builtins Chr, Ord, Odd, Abs, Sqr, Succ and Pred.
+Not yet: type, records, sets, pointers, string variables, files, var parameters, case.
+.TP
+.B \-r
+Run the program too, if it compiled and assembled: the
+.B \-r
+is passed on to
+.BR asm (1).
+.PP
+The program uses the C runtime in
+.B /usr/include/c
+and the Pascal runtime in
+.BR /usr/include/pas ,
+which Install /usr puts on the card.
+The benchmarks in Pascal are in
+.BR /usr/src/pas .
+.SH EXAMPLE
+.nf
+/usr/src/pas $ pas sieve
+Compiling sieve.pas
+Wrote sieve.asm
+/usr/src/pas $ asm sieve.asm
+sieve: 428 bytes
+/usr/src/pas $ sieve
+.fi
+.SH FILES
+.TP 22
+.IR name .pas
+the source
+.TP
+.IR name .asm
+the assembly
+.TP
+/usr/include/pas
+the Pascal runtime
+.SH "SEE ALSO"
+.BR asm (1),
+.BR cc (1),
+.BR time (1)
+.SH DIAGNOSTICS
+.B "line"
+.IB n :
+and what is wrong, as
+.BR "unknown name: FOO" .
+.B "file not found"
+when there is no
+.IR name .pas.

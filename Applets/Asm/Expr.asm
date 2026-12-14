@@ -1,6 +1,6 @@
 unit Expr
 {
-    friend Asm, AZ, Names, Store, OpTable, Source, Decls, Expr, Gen;
+    friend Asm, Mku, Driver, Writer, AZ, Names, Store, OpTable, Source, Decls, Expr, Gen;
 
     // Constant expressions (32-bit, signed), as the IDE's ExpressionParser and NameResolver:
     // + - * / % << >> & | ^ && || == != < > <= >=, unary - ~ ! +, parentheses, numbers and names.
@@ -28,6 +28,9 @@ unit Expr
     // Evaluates the expression at AZ.tok. Out: AZ.val, AZ.vflags; AZ.tok after it.
     Eval()
     {
+#ifdef MKU
+        Writer.Eval();                        // where it starts (an operand may be evaluated again)
+#endif
         STZ AZ.eval
         STZ AZ.vflags
         level0();
@@ -183,7 +186,7 @@ unit Expr
             push();
             return;
         }
-        Asm.Syntax();
+        Driver.Syntax();
     }
 
     // ---- the value stack ----
@@ -672,6 +675,9 @@ unit Expr
     // a method's or data's address (0 until it is laid out)
     address()
     {
+#ifdef MKU
+        Writer.Address();                     // which method or data
+#endif
         known();
         STZ AZ.val2
         STZ AZ.val3
@@ -828,7 +834,7 @@ unit Expr
     {
         LDA #(msgItself % 256)
         LDY #(msgItself / 256)
-        Asm.FailAY();
+        Driver.FailAY();
     }
 
     // Pushes the cursor (AZ.tok, unit, line, file) under the caller's return address.
@@ -938,7 +944,7 @@ unit Expr
     {
         LDA #(msgUnknown % 256)
         LDY #(msgUnknown / 256)
-        Asm.FailIdAY();
+        Driver.FailIdAY();
     }
 
     // Prints the current Id token (its parts joined by '.').
@@ -966,6 +972,9 @@ unit Expr
     // Out: C set and AZ.decl, or C clear.
     Find()
     {
+#ifdef MKU
+        Writer.Pcl();
+#endif
         Store.IdFirst();                     // A = parts
         CMP #1
         if (Z)
@@ -981,7 +990,11 @@ unit Expr
                 LDA AZ.declH
                 if (Z) { CLC return; }
                 plainKind();
+#ifdef MKU
+                if (C) { Writer.Foreign(); return; }   // another unit's, without its name
+#else
                 if (C) { return; }
+#endif
                 nextDecl();
             }
         }

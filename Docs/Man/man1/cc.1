@@ -1,0 +1,86 @@
+.TH CC 1
+.SH NAME
+cc \- C compiler
+.SH SYNOPSIS
+.B cc
+.RB [ \-r ]
+.I name
+.SH DESCRIPTION
+.B cc
+compiles the C program
+.IR name .c
+(the
+.B .c
+may be left off) to Hopper Assembly, and
+.BR asm (1)
+makes the program
+.I name
+beside it, ready to run.
+.PP
+.B cc
+is two programs, so that each has the memory the other's code would take.
+.B cc
+reads the source and saves its tree as
+.IR name .ast,
+then chains
+.B "cc2"
+.IR name .c
+(see
+.BR sh (1)),
+which writes
+.IR name .asm
+and chains
+.B asm
+.IR name .asm.
+The shell shows each line as if it were typed and runs it, so one command makes the program;
+an error stops the chain where it happens.
+.TP
+.B \-r
+Run the program too, if it compiled and assembled: the
+.B \-r
+is passed on to
+.BR cc2 (1)
+and
+.BR asm (1).
+.PP
+The program uses the C runtime in
+.BR /usr/include/c ,
+which Install /usr puts on the card.
+The C samples are in
+.BR /usr/src/c .
+.SH EXAMPLE
+.nf
+/usr/src/c $ cc sieve
+Compiling sieve.c
+/usr/src/c $ cc2 sieve.c
+Wrote sieve.asm
+/usr/src/c $ asm sieve.asm
+/usr/src/c/sieve: 539 bytes
+/usr/src/c $ sieve
+.fi
+.SH FILES
+.TP 22
+.IR name .c
+the source
+.TP
+.IR name .ast
+the tree, between
+.B cc
+and
+.BR cc2 ;
+deleted by
+.B cc2
+.TP
+.IR name .asm
+the assembly
+.TP
+/usr/include/c
+the C runtime
+.SH "SEE ALSO"
+.BR cc2 (1),
+.BR asm (1),
+.BR time (1)
+.SH DIAGNOSTICS
+An error in the program names its line.
+.B "filename too long"
+when a chained line would be over 63 characters: type the rest yourself.

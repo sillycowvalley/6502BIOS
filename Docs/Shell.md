@@ -67,14 +67,21 @@ The commands Ken's shell has as programs are programs here too, in `Applets/Comm
 | `mv from to`, `mv from... folder` | Rename a file, or move files into a folder. Folders are not moved. With several files the last must be a folder (`not a directory`) |
 | `cp from to`, `cp from... folder` | Copy a file (up to about 50K), or files into a folder. A copy keeps its flags. With several files the last must be a folder |
 | `cat path...` | Print each file |
+| `more path...` | Print each file a screen at a time: after 23 lines `--More--`; space for the next screen, Enter for one more line, `q` (or Ctrl-C) to stop. A line wider than 80 characters counts as the lines it takes |
+| `head [-n count] path...` | Print the first lines of each file: 10, or `count` (`-5` is `-n 5`) |
+| `tail [-n count] path...` | Print the last lines of each file: 10, or `count` (`-5` is `-n 5`). Reads the file twice |
+| `wc path...` | Count the lines, words and bytes of each file (`      3       9      45 notes`); with several files a last line of totals (`total`). A word is a run of characters between spaces, tabs and line ends |
+| `grep [-v] [-c] [-n] text path...` | Print the lines that hold the text (fixed text, no patterns; case matters). `-v`: the lines that do not; `-c`: only how many; `-n`: each line's number first. With several files each line starts with `path:`. A line is looked at up to its first 255 characters |
+| `cmp a b` | Compare two files: nothing if they are the same, else `a b differ: char 5, line 2` (counted from 1), or `EOF on a` when `a` ends first. `a` is read into RAM: up to about 50K |
 | `df` | The free space on the disk, in bytes |
 | `diskerr` | Why the last `disk error` happened (see below) |
 | `hd path` | Print the file in hex, 16 bytes to a line after the offset (`0180: 4C 23 0B ...`) |
 | `time command [args...]` | Run the command, then print the real time it took: `real 1.23` (seconds, to the hundredth). Printed also when the command fails; not after a Ctrl-C |
+| `man [section] name...` | Show the manual's page for each name (below) |
 
-A program given several paths (`rm`, `rmdir`, `mkdir`, `mv`, `cp`, `cat`) reports one that fails
+A program given several paths (`rm`, `rmdir`, `mkdir`, `mv`, `cp`, `cat`, `more`, `head`, `tail`, `wc`, `grep`) reports one that fails
 as `path: message` (`notes: file not found`) and goes on with the next. Options come before the
-paths.
+paths. `more`, `head` and `tail` start each of several files with `==> path <==`.
 
 Ken's commands do more than the board allows. Left out here: pipes and standard input
 redirection (there are none: every program reads files named on its line and writes to the
@@ -83,11 +90,46 @@ dates (the board has no clock).
 
 The tools `cc` (C: [CC.md](../Applets/C/Docs/CC.md)), `vasm`, `vm`, `edit`, `asm` (Hopper Assembly on the board: [Asm.md](Asm.md)) and `int` (Integer BASIC:
 [Int.md](../Applets/Int/Docs/Int.md)) are in
-`/bin` too, and `receive path`, which saves what
-arrives on the serial port as hex digit pairs (ended by `.`) as the file `path`: the IDE sends files
-with it. The IDE's Install /usr puts the C samples in `/usr/src/c`, the VM assembly samples in
-`/usr/src/vasm`, the benchmarks in `/usr/src/asm` and the units asm uses in `/usr/include`
-([IDE.md](IDE.md#usr)).
+`/bin` too, and `receive`: `receive path` saves what arrives on the serial port as hex digit
+pairs (ended by `.`) as the file `path`; `receive` alone takes the IDE's packed stream of files
+([IDE.md](IDE.md#the-transfer-format)). Either way a file is saved only once all of it has arrived
+and checks out; Ctrl+C stops it and saves nothing more. The IDE sends files with it. The IDE's Install /usr puts the C samples in `/usr/src/c`, the VM assembly samples in
+`/usr/src/vasm`, the benchmarks in `/usr/src/asm`, the units asm uses in `/usr/include` and the
+manual's pages in `/usr/man/man1` ([IDE.md](IDE.md#usr)).
+
+## The manual
+
+Every program in `/bin` has a page in the manual, and the shell's own commands are in `sh`:
+`man ls`, `man sh`, `man man`. The IDE's Install /usr puts the pages in `/usr/man/man1`
+(their sources are `Docs/Man/man1/name.1`); `man` finds `/usr/man/manN/name.N`, looking in
+each section in turn unless one is given (`man 1 ls`).
+
+`man` formats the page for the 80-column VT100 console: lines filled to 78 columns, literals and
+names in bold, arguments underlined, headings in bold. It pages: after 23 lines `--More--` (in
+reverse video) waits on the 24th; space shows the next screen, Enter one more line, `q` or Ctrl-C
+stops. A name with no page gives `No manual entry for name.`
+
+```
+/ $ man pwd
+PWD(1)                                                                  PWD(1)
+
+NAME
+     pwd - print the current folder
+
+SYNOPSIS
+     pwd
+
+DESCRIPTION
+     pwd prints the path of the current folder from the root: / at the root,
+     /usr/src/c in a folder below it. The shell's prompt shows the same path.
+
+SEE ALSO
+     ls(1), sh(1)
+/ $
+```
+
+A page is source in a subset of the Seventh Edition's `-man` macros, as on Ken (`man man` lists
+them), so a page is written and changed with any editor.
 
 ## Running programs
 

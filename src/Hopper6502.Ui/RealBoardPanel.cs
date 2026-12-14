@@ -11,7 +11,7 @@ namespace Hopper6502;
 /// Tools → Real Board Console: the real board's console through a COM port, shown in the main
 /// window's console area in place of the emulator's (115200 baud, RTS/CTS),
 /// with Send File to SBC (the v3 BIOS's RX, by XMODEM), Receive File from SBC (TX), Send Program to
-/// SBC (hex), Install /bin (hex for each program) and Flash SBC BIOS (FLASH). The transfers' logic is in <see cref="SerialTransfer"/> and <see cref="HexSend"/>.
+/// SBC (hex), Install /bin (v2: receive with hex, then the rest packed through it; v3: hex for each program), Install /usr (packed through receive) and Flash SBC BIOS (FLASH). The transfers' logic is in <see cref="SerialTransfer"/> and <see cref="HexSend"/>.
 /// </summary>
 public sealed class RealBoardPanel : UserControl
 {
@@ -25,8 +25,9 @@ public sealed class RealBoardPanel : UserControl
     private ISerialLink? link;
     private SerialTransfer? transfer;
     private HexSend? hexSend;
-    private HexInstall? install;            // Install /bin
-    private UsrInstall? usrInstall;         // Install /usr
+    private HexInstall? install;            // Install /bin on v3
+    private ReceiveInstall? usrInstall;     // Install /usr, and Install /bin on v2
+    private bool usrInstallIsBin;           // usrInstall is Install /bin
     private string? usrLeftOut;             // Install /usr: the files too big to send, or null
     private Button? installUsr;             // v2: Install /usr
     private Button? flashBios;              // v3: Flash SBC BIOS
@@ -264,8 +265,10 @@ public sealed class RealBoardPanel : UserControl
                 if (usrInstall.Running) status.Text = usrInstall.Progress + "…";
                 else
                 {
-                    status.Text = (usrInstall.Error == null ? $"Installed {usrInstall.Installed} files in /usr." : $"Install /usr stopped: {usrInstall.Error}")
-                        + (usrLeftOut == null ? "" : " " + usrLeftOut);
+                    status.Text = usrInstallIsBin
+                        ? (usrInstall.Error == null ? $"Installed {usrInstall.Installed + 1} programs in /bin." : $"Install /bin stopped: {usrInstall.Error}")
+                        : (usrInstall.Error == null ? $"Installed {usrInstall.Installed} files in /usr." : $"Install /usr stopped: {usrInstall.Error}")
+                            + (usrLeftOut == null ? "" : " " + usrLeftOut);
                     UpdateButtons();
                 }
                 continue;
@@ -450,14 +453,18 @@ public sealed class RealBoardPanel : UserControl
             status.Text = "No samples were found (Applets/C/Samples and Applets/VM/Samples above the IDE's folder).";
             return;
         }
-        usrInstall = new UsrInstall(files);
+        usrInstall = ReceiveInstall.Usr(files);
+        usrInstallIsBin = false;
         Write(usrInstall.Start());
         status.Text = usrInstall.Progress + "…";
         UpdateButtons();
         terminal.Focus();
     }
 
-    /// <summary>Builds the programs for /bin and installs each with hex /bin/name.</summary>
+    /// <summary>
+    /// Builds the programs for /bin and installs them: on v2 receive with hex /bin/receive, then the
+    /// rest packed through it; on v3 each with hex.
+    /// </summary>
     private async Task InstallBin()
     {
         if (link == null || !AtPrompt()) return;
@@ -476,9 +483,26 @@ public sealed class RealBoardPanel : UserControl
             status.Text = "No programs for /bin were found (Applets/Commands above the IDE's folder).";
             return;
         }
-        install = new HexInstall(programs.Select(p => ("/bin/" + p.Name, p.Result.ToIntelHex())).ToList());
-        Write(install.Start());
-        status.Text = install.Progress + "…" + (errors.Count > 0 ? $" Not built: {string.Join("; ", errors)}" : "");
+        string notBuilt = errors.Count > 0 ? $" Not built: {string.Join("; ", errors)}" : "";
+        if (V3)
+        {
+            install = new HexInstall(programs.Select(p => ("/bin/" + p.Name, p.Result.ToIntelHex())).ToList());
+            Write(install.Start());
+            status.Text = install.Progress + "…" + notBuilt;
+        }
+        else
+        {
+            // receive with hex, then every other program packed through it
+            usrInstall = ReceiveInstall.Bin(programs);
+            if (usrInstall == null)
+            {
+                status.Text = "Install /bin needs receive (Applets/Tools/receive.asm), which did not build." + notBuilt;
+                return;
+            }
+            usrInstallIsBin = true;
+            Write(usrInstall.Start());
+            status.Text = usrInstall.Progress + "…" + notBuilt;
+        }
         UpdateButtons();
         terminal.Focus();
     }

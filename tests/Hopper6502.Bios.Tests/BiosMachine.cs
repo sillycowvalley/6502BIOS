@@ -29,7 +29,7 @@ public sealed class BiosMachine : BoardConsole
     protected override string SendHex => "send hex:\n";
 
     /// <summary>The commands for /bin (Applets/Commands): ls, pwd, mkdir, rmdir, rm, mv, cp, cat, df.</summary>
-    public static readonly string[] CommandNames = { "ls", "pwd", "mkdir", "rmdir", "rm", "mv", "cp", "cat", "df", "time" };
+    public static readonly string[] CommandNames = { "ls", "pwd", "mkdir", "rmdir", "rm", "mv", "cp", "cat", "df", "time", "more", "head", "tail", "wc", "grep", "cmp" };
 
     /// <summary>Writes the commands into /bin on the card (before boot), as "Install /bin" would.</summary>
     public BiosMachine WithCommands()

@@ -13,8 +13,54 @@ slows every lookup. Install /usr sends each image next to its unit, and first se
 blank disk gets the C runtime's images and their list as well.
 
 `UnitImage.Build` (`src/Hopper6502.Asm/UnitImage.cs`) builds an image with the IDE's assembler,
-assembling the unit as the plain build does (`Optimise = false`) together with the units it is
-read with: the System units with Definitions, or the C runtime with CZP.
+assembling the unit as the plain build does (`Optimise = false`) after one unit it counts on
+without a `uses`: Definitions, or CZP for the C runtime. Anything else a unit needs, it `uses`
+(`screen.asm` uses Serial). The bytes a relocation fills in are 0 in an image, so it does not
+depend on where the IDE put anything.
+
+## Made on the board: mku
+
+`mku` (`Applets/Asm/mku.asm`) makes the same image on the board, byte for byte:
+
+```
+/ $ mku /usr/include/system/float.asm
+/usr/include/system/float.u: 4456 bytes
+```
+
+mku is asm built with `MKU` defined: asm's own units, whose `#ifdef MKU` parts call `Writer.asm`
+(asm itself is the same program without them, `MkuTests.AsmIsTheSameWithoutMkusParts`). It reads
+Definitions (`/usr/include/system/definitions.asm`), or `czp.asm` beside a unit in a folder named
+`c`, then the unit, from source; the units they use may be pre-built. While it reads, it notes the
+symbols the unit's conditions look at, its `uses` lines, each `#define` and which file uses which.
+Then it works out the unit's constants and members, and compiles every method, string and array
+with asm's own code generator at address 0 into its token store, noting each place that takes an
+address and what each body uses. An operand that takes an address is evaluated again with its
+target at other addresses, as `UnitImage` does, to find whether it is the address plus a constant
+or its low or high byte. Last it numbers the targets and names and writes the image beside the
+unit, in lower case.
+
+A unit that cannot have an image (the list above, or a unit that is a program) gets none, and mku
+says why: `/t/u.asm: no image: a name of another unit without its unit`. The file is written only
+once the image is whole: if the card fills up, the BIOS abandons the save and an old image stays
+as it was (and its checksum still decides whether asm trusts it). mku keeps every body in one
+pass, so a unit that does not fit in its memory gets no image (`out of memory`).
+
+`MkuTests` checks that mku's image of each unit Install /usr gives one (Float, Long, screen,
+ZeroPage, CMath, COled) and of a unit with every kind of declaration and relocation is the IDE's
+byte for byte, that both refuse the same units, and that asm builds the C samples the same with
+mku's images. At 14 MHz:
+
+| Unit | Source | Image | mku |
+|---|---:|---:|---:|
+| `float.asm` | 25,313 | 4,456 | 17,101,525 cycles (1.22 s) |
+| `long.asm` | 13,316 | 2,254 | 10,581,017 (0.76 s) |
+| `screen.asm` | 16,301 | 5,183 | 15,261,387 (1.09 s) |
+| `zeropage.asm` | 12,303 | 3,753 | 9,400,910 (0.67 s) |
+| `cmath.asm` | 10,995 | 1,653 | 5,660,591 (0.40 s) |
+| `coled.asm` | 13,417 | 2,570 | 8,120,819 (0.58 s) |
+
+mku's code is 16,915 bytes; its names and declarations grow down from 0xC000, and the writer keeps
+its lists in 0xC000-0xCFFF.
 
 ## When asm uses one
 

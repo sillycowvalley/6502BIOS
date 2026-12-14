@@ -1,0 +1,46 @@
+.TH MV 1
+.SH NAME
+mv \- move or rename files
+.SH SYNOPSIS
+.B mv
+.I from to
+.br
+.B mv
+.I from ... folder
+.SH DESCRIPTION
+.B mv
+renames the file
+.I from
+as
+.IR to ,
+or, when
+.I to
+is a folder, moves it into that folder under its own name.
+Given several files, it moves each into
+.IR folder ,
+which must be a folder.
+No data moves: only the file's entry changes.
+.SH "SEE ALSO"
+.BR cp (1)
+.SH DIAGNOSTICS
+A file that cannot be moved is reported as
+.IB path ": " message
+and
+.B mv
+goes on with the next:
+.B "file exists"
+when a file called
+.I to
+is there already;
+.B "is a directory"
+when
+.I from
+is a folder, which is not moved;
+.B "file not found"
+when
+.I from
+is not there.
+.B "not a directory"
+when, with several files, the last is not a folder;
+.B "filename expected"
+without two names.

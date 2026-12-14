@@ -1,0 +1,53 @@
+.TH RECEIVE 1
+.SH NAME
+receive \- save files sent over the serial port
+.SH SYNOPSIS
+.B receive
+.RI [ path ]
+.SH DESCRIPTION
+.B receive
+prints
+.B ready
+and saves what arrives on the serial port.
+The IDE sends files this way: Install /bin, Install /usr and Copy File to Board.
+.PP
+With no
+.I path
+it takes the IDE's packed stream of files: each file's flags, path, size and CRC,
+then its bytes packed with LZSS.
+It prints
+.B saved
+and the path for each file.
+The IDE sends the next file only once it sees that line, so nothing arrives while
+the card is written, and a raw 0x04 after the last.
+.PP
+With a
+.I path
+it takes one file as pairs of hex digits; spaces and line ends between them are
+passed over, and a
+.B .
+ends the file.
+Then it prints
+.BR "saved 0x" \fINNNN\fP " bytes" .
+.PP
+Either way a file is held in RAM until all of it has arrived and checks out, and only
+then saved, so a transfer cut off part way leaves no part of a file behind.
+Ctrl-C stops it: nothing more is saved.
+.SH "SEE ALSO"
+.BR sh (1)
+.RB ( hex )
+.SH DIAGNOSTICS
+.B "save failed"
+when a file cannot be written;
+.B "bad data"
+for a file whose size or CRC does not match;
+.B "cut short"
+when the stream ends inside a file;
+.B "stopped"
+after Ctrl-C;
+.B "out of memory"
+for a file larger than the RAM.
+After an error the rest of what is sent is read and dropped (to the stream's 0x04, or the
+hex's
+.BR . ),
+so it cannot reach the shell.

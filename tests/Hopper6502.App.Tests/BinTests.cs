@@ -7,7 +7,7 @@ public class BinTests
 {
     private static string? Read(string p) => File.Exists(p) ? File.ReadAllText(p) : null;
 
-    private static readonly string[] Expected = { "cat", "cp", "df", "diskerr", "hd", "ls", "mkdir", "mv", "pwd", "rm", "rmdir", "time", "cc", "cc2", "vasm", "vm", "edit", "receive", "asm", "int", "pas" };
+    private static readonly string[] Expected = { "cat", "cmp", "cp", "df", "diskerr", "grep", "hd", "head", "ls", "man", "mkdir", "more", "mv", "pwd", "rm", "rmdir", "tail", "time", "wc", "cc", "cc2", "vasm", "vm", "edit", "receive", "asm", "int", "pas" };
 
     private static readonly Lazy<List<BinProgram>> built = new(() =>
     {
@@ -89,23 +89,51 @@ public class BinTests
     }
 
     [Fact]
-    public void UsrInstallMakesTheFoldersThenReceivesEachFile()
+    public void UsrInstallMakesTheFoldersThenSendsTheFilesOneAtATime()
     {
-        var install = new UsrInstall(new[] { new UsrFile("/usr/src/c/a.c", "AB"u8.ToArray()), new UsrFile("/usr/src/vasm/b.vma", new byte[] { 0x0A }) });
-        string Feed(string text) => string.Concat(text.Select(c => Encoding.ASCII.GetString(install.OnReceived((byte)c))));
+        var files = new[] { new UsrFile("/usr/src/c/a.c", "AB"u8.ToArray()), new UsrFile("/usr/src/vasm/b.vma", new byte[] { 0x0A }) };
+        var install = ReceiveInstall.Usr(files);
+        byte[] Feed(string text) => text.SelectMany(c => install.OnReceived((byte)c)).ToArray();
+        string FeedText(string text) => Encoding.ASCII.GetString(Feed(text));
         Assert.Equal("mkdir /usr\r", Encoding.ASCII.GetString(install.Start()));
-        Assert.Equal($"mkdir {UsrFiles.Folders[1]}\r", Feed("mkdir /usr\nfile exists\n/ $ "));     // a folder there already is fine
+        Assert.Empty(Feed("rmdir  time\n/ $ "));                                                  // an earlier command's prompt: not mkdir's
+        Assert.Equal($"mkdir {UsrFiles.Folders[1]}\r", FeedText("mkdir /usr\nfile exists\n/ $ "));     // a folder there already is fine
         for (int i = 2; i < UsrFiles.Folders.Length; i++)
-            Assert.Equal($"mkdir {UsrFiles.Folders[i]}\r", Feed($"mkdir {UsrFiles.Folders[i - 1]}\n/ $ "));
-        Assert.Equal("receive /usr/src/c/a.c\r", Feed($"mkdir {UsrFiles.Folders[^1]}\n/ $ "));
-        Assert.Equal("4142.", Feed("receive /usr/src/c/a.c\nready\n"));
-        Assert.Equal("receive /usr/src/vasm/b.vma\r", Feed("saved 0x0002 bytes\n/ $ "));
-        Assert.Equal("0A.", Feed("ready\n"));
-        Assert.Equal("", Feed("saved 0x0001 bytes\n/ $ "));
+            Assert.Equal($"mkdir {UsrFiles.Folders[i]}\r", FeedText($"mkdir {UsrFiles.Folders[i - 1]}\n/ $ "));
+        Assert.Equal("receive\r", FeedText($"mkdir {UsrFiles.Folders[^1]}\n/ $ "));
+        // one file at a time: the next only after "saved", then the end
+        byte[] first = Feed("receive\nready\n");
+        Assert.Equal(PackedTransfer.Escaped(PackedTransfer.Record(new PackedFile(files[0].Path, 0, files[0].Data))), first);
+        byte[] second = Feed("saved /usr/src/c/a.c\n");
+        Assert.Equal(1, install.Installed);
+        Assert.Contains("b.vma (2 of 2)", install.Progress);
+        var sent = PackedTransfer.Read(first.Concat(second).Append(PackedTransfer.End).ToArray());
+        Assert.Equal(files.Select(f => f.Path), sent.Select(f => f.Path));
+        Assert.All(sent, f => Assert.Equal(0, f.Flags));
+        Assert.Equal(files.Select(f => f.Data), sent.Select(f => f.Data));
+        Assert.Equal(new[] { PackedTransfer.End }, Feed("saved /usr/src/vasm/b.vma\n"));
+        Assert.Empty(Feed("/ $ "));
         Assert.True(install.Done);
         Assert.Null(install.Error);
 
-        var noBin = new UsrInstall(new[] { new UsrFile("/usr/src/c/a.c", new byte[1]) });
+        // an error from receive stops it, with what receive said
+        var bad = ReceiveInstall.Usr(files);
+        bad.Start();
+        foreach (string folder in UsrFiles.Folders) foreach (char c in $"mkdir {folder}\n/ $ ") bad.OnReceived((byte)c);
+        var after = "receive\nready\nsaved /usr/src/c/a.c\nbad data /usr/src/vasm/b.vma\n".SelectMany(c => bad.OnReceived((byte)c)).ToArray();
+        Assert.Equal(PackedTransfer.End, after[^1]);                                              // only the end after "bad data"
+        foreach (char c in "/ $ ") bad.OnReceived((byte)c);
+        Assert.False(bad.Running);
+        Assert.Contains("after 1 of 2 files: bad data /usr/src/vasm/b.vma", bad.Error);
+
+        // an older receive (hex only) answers with its usage
+        var old = ReceiveInstall.Usr(files);
+        old.Start();
+        foreach (string folder in UsrFiles.Folders) foreach (char c in $"mkdir {folder}\n/ $ ") old.OnReceived((byte)c);
+        foreach (char c in "receive\nusage: receive path\n/ $ ") old.OnReceived((byte)c);
+        Assert.Contains("Install /bin first", old.Error);
+
+        var noBin = ReceiveInstall.Usr(new[] { new UsrFile("/usr/src/c/a.c", new byte[1]) });
         noBin.Start();
         foreach (char c in "mkdir /usr\nfile not found\n/ $ ") noBin.OnReceived((byte)c);
         Assert.Contains("Install /bin first", noBin.Error);

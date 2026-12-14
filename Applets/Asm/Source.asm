@@ -1,6 +1,6 @@
 unit Source
 {
-    friend Asm, AZ, Names, Store, OpTable, Source, Decls, Expr, Gen;
+    friend Asm, Mku, Driver, Writer, AZ, Names, Store, OpTable, Source, Decls, Expr, Gen;
 
     // Reads the program and every unit it uses into the token store, a line at a time, doing
     // conditional assembly (#define, #undef, #ifdef, #ifndef, #if, #else, #endif, #error) as
@@ -235,20 +235,20 @@ unit Source
                 // "file not found: <path> or <the /usr/include path>"
                 LDA #(msgNotFound % 256)
                 LDY #(msgNotFound / 256)
-                Asm.PrintAY();
+                Driver.PrintAY();
                 LDA #(AZ.pathBuf2 % 256)
                 LDY #(AZ.pathBuf2 / 256)
-                Asm.PrintAY();
+                Driver.PrintAY();
                 LDA #(msgOr % 256)
                 LDY #(msgOr / 256)
-                Asm.PrintAY();
+                Driver.PrintAY();
                 includePath();
                 LDA #(AZ.pathBuf % 256)
                 LDY #(AZ.pathBuf / 256)
-                Asm.PrintAY();
+                Driver.PrintAY();
                 Print.NewLine();
                 STZ ZP.LastError              // said already: not again by the shell
-                Asm.Stop();
+                Driver.Stop();
             }
         }
         STZ ZP.LastError                     // a name tried before the one found sets it
@@ -266,6 +266,9 @@ unit Source
         LDA #(AZ.pathBuf / 256)
         STA AZ.qH
         Names.Intern();
+#ifdef MKU
+        Writer.Opened();                     // who uses it, and is it the unit mku builds?
+#endif
         LDY # Names.oFlags
         LDA [AZ.name], Y
         AND #0x02
@@ -279,7 +282,7 @@ unit Source
         {
             LDA #(msgTooMany % 256)
             LDY #(msgTooMany / 256)
-            Asm.FailAY();
+            Driver.FailAY();
         }
         LDA AZ.nameL
         STA AZ.fileLo, X
@@ -287,8 +290,18 @@ unit Source
         STA AZ.fileHi, X
         INC AZ.nFiles
         STX AZ.file
+#ifdef MKU
+        LDA Writer.targetFile                // the unit mku builds is read from its source
+        CMP AZ.file
+        if (NZ)
+        {
+            image();
+            if (C) { return; }
+        }
+#else
         image();                             // its image instead?
         if (C) { return; }
+#endif
         STZ AZ.lineH
         LDA #1
         STA AZ.lineL
@@ -315,7 +328,7 @@ unit Source
         {
             LDA #(msgEndif % 256)
             LDY #(msgEndif / 256)
-            Asm.FailAY();
+            Driver.FailAY();
         }
         LDA # Store.Tk.Eof
         Store.Put();
@@ -840,7 +853,7 @@ lineEnd:
                     INX
                 }
                 Print.NewLine();
-                Asm.Stop();
+                Driver.Stop();
             }
             SEC
             return;
@@ -864,6 +877,9 @@ lineEnd:
                 AND #0xFE
                 ORA AZ.t1
                 STA [AZ.name], Y
+#ifdef MKU
+                Writer.Defined();
+#endif
             }
         }
         SEC
@@ -895,6 +911,9 @@ lineEnd:
         LDY # Names.oFlags
         LDA [AZ.name], Y
         AND #1
+#ifdef MKU
+        Writer.Tested();                     // A kept
+#endif
     }
 
     // ---- #if expressions: Out: A = 0 or 1 ----
@@ -983,6 +1002,9 @@ lineEnd:
         LDY # Names.oFlags
         LDA [AZ.name], Y
         AND #1
+#ifdef MKU
+        Writer.Tested();                     // A kept
+#endif
     }
 
     // A = a value: a ')' must follow (else bad #if); A is kept.
@@ -1000,7 +1022,7 @@ lineEnd:
     {
         LDA #(msgBadIf % 256)
         LDY #(msgBadIf / 256)
-        Asm.FailAY();
+        Driver.FailAY();
     }
 
     // 'uses "path"' at the start of the line: reads that unit now. Out: C set if it was one.
@@ -1021,6 +1043,9 @@ lineEnd:
         INX
         TXA
         TAY
+#ifdef MKU
+        Writer.UsesLine();                   // the unit mku builds: its uses, in order (Y kept)
+#endif
         unitPath();
         // this file's state, kept while the unit is read
         LDA AZ.file
