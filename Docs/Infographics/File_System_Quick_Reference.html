@@ -1,0 +1,378 @@
+<!doctype html>
+<!--
+  Source of File_System_Quick_Reference.png, beside it. Edit this file, then render it again:
+  in Edge or Chrome, open this file and press F12, then Ctrl+Shift+M for
+  the device toolbar. Set the dimensions to Responsive, 1920 x 1358; from
+  the toolbar's menu (the three dots) choose "Add device pixel ratio" and
+  set it to 2; then choose "Capture screenshot" from the same menu. The
+  result is 3840 x 2716; save it over File_System_Quick_Reference.png.
+  The PNG was rendered with Liberation Sans and DejaVu Sans Mono. Arial has
+  Liberation Sans's metrics; Consolas stands in for DejaVu Sans Mono and is
+  narrower, so a render on Windows shifts the monospace parts slightly.
+-->
+<html>
+<head>
+<meta charset="utf-8">
+<title>File System — Quick Reference</title>
+<style>
+:root {
+  --ink: #1e2633;
+  --muted: #5b6577;
+  --line: #d9dee7;
+  --bg: #e9edf3;
+  --panel: #ffffff;
+  --accent: #0369a1;
+  --crt: #0b1020;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  width: 1920px; height: 1358px; overflow: hidden;
+  background: var(--bg); color: var(--ink);
+  font-family: "Liberation Sans", Arial, "DejaVu Sans", sans-serif; font-size: 14.5px; line-height: 1.32;
+}
+.mono, code { font-family: "DejaVu Sans Mono", Consolas, "Liberation Mono", monospace; }
+code { font-size: 13.5px; }
+header {
+  height: 92px; background: #0f1b2d; color: #fff;
+  display: flex; align-items: center; justify-content: space-between; padding: 0 28px;
+}
+header h1 { margin: 0; font-size: 34px; letter-spacing: 0.3px; }
+header h1 span { color: #fde68a; font-weight: normal; }
+header .sub { font-size: 15px; color: #b9c6dc; margin-top: 4px; }
+.chips { display: flex; gap: 10px; }
+.chip {
+  background: #1d2d47; border: 1px solid #34507a; border-radius: 18px;
+  padding: 7px 14px; font-size: 15px; color: #e6eefc; white-space: nowrap;
+}
+.chip b { color: #fde68a; }
+main {
+  display: grid; grid-template-columns: 616px 616px 616px; gap: 16px;
+  padding: 16px 20px 0 20px; height: 1230px;
+}
+.col { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+.panel {
+  background: var(--panel); border-radius: 10px; padding: 10px 13px 11px 13px;
+  box-shadow: 0 1px 2px rgba(15,27,45,0.08), 0 2px 8px rgba(15,27,45,0.05);
+}
+.panel h2 {
+  margin: 0 0 8px 0; font-size: 16px; text-transform: uppercase; letter-spacing: 1.2px;
+  color: #0f1b2d; display: flex; align-items: baseline; gap: 10px;
+}
+.panel h2::before { content: ""; width: 5px; height: 16px; background: var(--accent); border-radius: 2px; align-self: center; }
+.panel h2 small { text-transform: none; letter-spacing: 0; font-weight: normal; color: var(--muted); font-size: 13.5px; }
+footer { margin: 10px 20px 0 20px; font-size: 12.5px; color: var(--muted); display: flex; justify-content: space-between; }
+
+table { border-collapse: collapse; width: 100%; }
+th { white-space: nowrap; text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: 0.7px; color: var(--muted); font-weight: bold; padding: 1px 6px 3px 0; border-bottom: 1.5px solid var(--line); }
+td { padding: 3px 8px 3px 0; border-bottom: 1px solid #eef0f4; vertical-align: top; }
+tr:last-child td { border-bottom: none; }
+td.k { white-space: nowrap; }
+.tight td { padding-top: 1px; padding-bottom: 1px; }
+.note { font-size: 13px; color: var(--muted); }
+ul.rules, ol.rules { margin: 0; padding-left: 19px; }
+ul.rules li, ol.rules li { margin: 0 0 2px 0; }
+ul.rules li::marker, ol.rules li::marker { color: var(--accent); font-weight: bold; }
+.sub2 { font-size: 11px; text-transform: uppercase; letter-spacing: 0.7px; color: var(--muted); font-weight: bold; margin: 6px 0 2px 0; }
+.hw { color: #b91c1c; font-weight: bold; }
+.crt { margin: 0; background: var(--crt); color: #c7d2fe; border-radius: 8px; padding: 8px 11px; font-family: "DejaVu Sans Mono", Consolas, monospace; font-size: 12px; line-height: 15px; white-space: pre; }
+.crt b { color: #ffffff; font-weight: bold; }
+.crt i { color: #bef264; font-style: normal; }
+.crt .er { color: #fca5a5; }
+.yes { color: #15803d; font-weight: bold; }
+.no { color: #b91c1c; font-weight: bold; }
+
+/* the card, sector by sector */
+.map { display: flex; flex-direction: column; gap: 3px; }
+.blk { display: flex; align-items: stretch; gap: 8px; }
+.blk .a { flex: 0 0 104px; font-family: "DejaVu Sans Mono", Consolas, monospace; font-size: 12px; text-align: right; color: var(--muted); padding-top: 5px; }
+.blk .b { flex: 1; border-radius: 5px; padding: 4px 9px; color: #fff; font-size: 13.5px; }
+.blk .b small { display: block; font-size: 12px; opacity: .92; }
+.hdr { background: #0f1b2d; } .tbl { background: #7c3aed; } .dir { background: #c2410c; } .dat { background: #15803d; }
+
+/* a directory entry, byte by byte */
+.ent { display: flex; margin: 2px 0 2px; }
+.ent div { border: 1px solid #c9d3e0; border-right: 0; padding: 3px 4px; text-align: center; font-size: 12.5px; line-height: 1.2; }
+.ent div:last-child { border-right: 1px solid #c9d3e0; border-radius: 0 5px 5px 0; }
+.ent div:first-child { border-radius: 5px 0 0 5px; }
+.ent div i { display: block; font-style: normal; font-family: "DejaVu Sans Mono", Consolas, monospace; font-size: 11px; color: var(--muted); }
+.ent div b { display: block; }
+.ent .n { flex: 0 0 196px; background: #fde7d9; }
+.ent .f { flex: 0 0 62px; background: #fef3c7; }
+.ent .p { flex: 0 0 86px; background: #dbeafe; }
+.ent .s { flex: 0 0 86px; background: #dcfce7; }
+.ent .l { flex: 0 0 86px; background: #ede9fe; }
+.ent .x { flex: 1; background: #f1f4f8; color: var(--muted); }
+.bits { display: flex; gap: 3px; margin: 4px 0 2px; }
+.bits div { flex: 1; text-align: center; border: 1px solid #dde2ea; background: #f1f4f8; border-radius: 4px; padding: 2px 0; font-size: 12px; line-height: 1.15; color: var(--muted); }
+.bits div b { display: block; font-family: "DejaVu Sans Mono", Consolas, monospace; font-size: 12px; color: var(--ink); }
+.bits div.on { background: #fef3c7; border-color: #f2d68c; color: #92400e; }
+.bits div.on b { color: #92400e; }
+
+/* folders as a tree */
+.tree { margin: 0; background: #f6f8fb; border: 1px solid #e2e8f0; border-radius: 8px; padding: 6px 10px; font-family: "DejaVu Sans Mono", Consolas, monospace; font-size: 12.5px; line-height: 16px; white-space: pre; color: #334155; }
+.tree b { color: #0369a1; }
+.tree i { font-style: normal; color: var(--muted); }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+td code { white-space: nowrap; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>File system <span>· quick reference</span></h1>
+    <div class="sub">HF4 on the v2 board's CompactFlash card: sectors, the table, the directory, folders, names, limits and errors</div>
+  </div>
+  <div class="chips">
+    <div class="chip"><b>512</b>-byte sectors</div>
+    <div class="chip">up to <b>32 MB</b></div>
+    <div class="chip"><b>1024</b> entries</div>
+    <div class="chip">names <b>1-15</b></div>
+    <div class="chip">files to <b>16 MB - 1</b></div>
+  </div>
+</header>
+<main>
+    <!-- Column 1 -->
+    <div class="col">
+      <section class="panel">
+        <h2>On the card <small>sector numbers (LBA), 16-bit</small></h2>
+        <div class="map">
+          <div class="blk"><div class="a">321 - end</div><div class="b dat"><b>File data</b> · chains of 512-byte sectors<small>end: the card's size, at most 65535 sectors; the rest of a bigger card is unused</small></div></div>
+          <div class="blk"><div class="a">257 - 320</div><div class="b dir"><b>Directory</b> · 64 sectors<small>16 entries of 32 bytes a sector = 1024 entries, for the whole card</small></div></div>
+          <div class="blk"><div class="a">1 - 256</div><div class="b tbl"><b>Allocation table</b> · 256 sectors (128 KB)<small>2 bytes a sector, 256 entries a table sector</small></div></div>
+          <div class="blk"><div class="a">0</div><div class="b hdr"><b>Header</b> · signature <code style="color:#fde68a">HF4</code></div></div>
+        </div>
+        <div class="note" style="margin-top:3px">Numbers are LSB first. Empty 32 MB card: <b>33,389,568</b> bytes free (65214 data sectors).</div>
+      </section>
+
+      <section class="panel">
+        <h2>Header <small>sector 0</small></h2>
+        <table class="tight">
+          <tr><th>Offset</th><th>Size</th><th>Field</th></tr>
+          <tr><td><code>0</code></td><td>3</td><td><code>'H' 'F' '4'</code> · none: <code>disk not formatted</code></td></tr>
+          <tr><td><code>3</code></td><td>2</td><td>sectors in the volume (at most 65535)</td></tr>
+          <tr><td><code>5</code></td><td>2</td><td>free sectors (not counting a save in progress)</td></tr>
+          <tr><td><code>7</code></td><td>2</td><td>where to start looking for a free sector</td></tr>
+          <tr><td><code>9</code></td><td>2</td><td>first sector of the save in progress (<code>0</code>: none)</td></tr>
+          <tr><td><code>11</code></td><td>2</td><td>directory's end: one past the highest entry ever used</td></tr>
+          <tr><td><code>13-511</code></td><td></td><td>zero</td></tr>
+        </table>
+      </section>
+
+      <section class="panel">
+        <h2>Allocation table <small>sectors 1-256</small></h2>
+        <div class="note" style="margin-bottom:1px">Entry of sector <i>s</i>: bytes <code>2s</code>, <code>2s+1</code>, in table sector <code>1 + s / 256</code>.</div>
+        <table class="tight">
+          <tr><th>Value</th><th>Means</th></tr>
+          <tr><td><code>0x0000</code></td><td>free</td></tr>
+          <tr><td><code>0xFFFF</code></td><td>last sector of its file · also sectors 0-320 and past the volume</td></tr>
+          <tr><td>other</td><td>the next sector of the file</td></tr>
+        </table>
+      </section>
+
+      <section class="panel">
+        <h2>How a save reaches the card</h2>
+        <ol class="rules">
+          <li>Each sector is linked into the table as it fills.</li>
+          <li>Its first sector goes in the header as <b>save in progress</b>.</li>
+          <li><b>FileEndSave</b>: the directory entry, then the header (new free count, no save in progress).</li>
+          <li>A replaced file: its chain freed, then the header again.</li>
+        </ol>
+        <table class="tight" style="margin-top:6px">
+          <tr><th>If</th><th>Then</th></tr>
+          <tr><td>a save fails, is abandoned or the power goes</td><td>the next file call frees its sectors</td></tr>
+          <tr><td>power goes between steps 3 and 4</td><td>sectors in no file: <code>format</code> gets them back</td></tr>
+          <tr><td>a file is replaced</td><td>room needed for old and new at once</td></tr>
+        </table>
+      </section>
+      <section class="panel">
+        <h2>Calls for applets <small>details: the BIOS API sheet</small></h2>
+        <table class="tight">
+          <tr><td class="k"><b>Save</b></td><td>FileStartSave · FileAppendStream · FileEndSave</td></tr>
+          <tr><td class="k"><b>Load</b></td><td>FileStartLoad · FileNextStream · FileLoad</td></tr>
+          <tr><td class="k"><b>Files</b></td><td>FileExists · FileSize · FileDelete · FileRename · FileEntry</td></tr>
+          <tr><td class="k"><b>Folders, disk</b></td><td>DirChange · DirName · DiskFree · FileFormat</td></tr>
+          <tr><td class="k"><b>C-style</b></td><td>FOpen · FClose · FGetC · FRead · FPutC · FWrite</td></tr>
+        </table>
+      </section>
+      <section class="panel" style="flex:1">
+        <h2>RAM it uses</h2>
+        <table class="tight">
+          <tr><td class="k"><code>0x0800-0x09FF</code></td><td>SectorBuffer: one table, directory or header sector</td></tr>
+          <tr><td class="k"><code>0x0A00-0x0AFF</code></td><td>FileDataBuffer: 256 bytes being loaded or saved</td></tr>
+          <tr><td class="k"><code>0x0200-0x03FF</code></td><td>directory filter (skips most failed lookups): <b>programs leave it alone</b></td></tr>
+          <tr><td class="k"><code>0x0600-0x063B</code></td><td>the save in progress, header copy, current folder (<code>0x0629</code>)</td></tr>
+          <tr><td class="k"><code>0x063C-0x0641</code></td><td>the last disk error, for <code>diskerr</code></td></tr>
+        </table>
+      </section>
+    </div>
+
+    <!-- Column 2 -->
+    <div class="col">
+      <section class="panel">
+        <h2>Directory entry <small>32 bytes · 16 a sector</small></h2>
+        <div class="ent">
+          <div class="n"><i>0-15</i><b>name</b>zero padded</div>
+          <div class="f"><i>16</i><b>flags</b></div>
+          <div class="p"><i>17-18</i><b>folder</b>entry + 1</div>
+          <div class="s"><i>19-20</i><b>first</b>sector</div>
+          <div class="l"><i>21-23</i><b>length</b>bytes</div>
+          <div class="x"><i>24-31</i><b>spare</b>zero</div>
+        </div>
+        <div class="bits">
+          <div class="on"><b>bit 7</b>executable <code>0x80</code></div>
+          <div class="on"><b>bit 6</b>folder <code>0x40</code></div>
+          <div class="on"><b>bit 5</b>VM program <code>0x20</code></div>
+          <div><b>bits 4-0</b>unused</div>
+        </div>
+        <ul class="rules" style="margin-top:4px">
+          <li>First name byte <code>0</code>: the entry is unused.</li>
+          <li><b>folder</b> <code>0</code> = in the root. The root has no entry.</li>
+          <li>Empty file or folder: first sector <code>0</code>. Folder: length <code>0</code>.</li>
+          <li>A new file takes the first free entry below the directory's end, else the end.</li>
+        </ul>
+      </section>
+
+      <section class="panel">
+        <h2>Names <small>one part of a path</small></h2>
+        <table class="tight">
+          <tr><td class="k"><b>Length</b></td><td>1-15 characters</td></tr>
+          <tr><td class="k"><b>Allowed</b></td><td><code>a-z</code> <code>A-Z</code> <code>0-9</code> <code>.</code> <code>-</code> · nothing else</td></tr>
+          <tr><td class="k"><b>Case</b></td><td>kept and <b>case-sensitive</b>: <code>notes</code> and <code>Notes</code> are two files</td></tr>
+          <tr><td class="k"><b>Extensions</b></td><td>none needed: a program is a file with the executable flag</td></tr>
+        </table>
+        <table class="tight" style="margin-top:5px">
+          <tr><th>Name</th><th></th><th>Error</th></tr>
+          <tr><td><code>notes.txt</code> · <code>my-file</code> · <code>Sieve</code></td><td class="yes">ok</td><td></td></tr>
+          <tr><td><code>a_b</code> · <code>a+b</code> (from an applet)</td><td class="no">no</td><td><code>illegal filename</code></td></tr>
+          <tr><td><code>sixteen-letters1</code> (16)</td><td class="no">no</td><td><code>filename too long</code></td></tr>
+          <tr><td><code>docs/</code> (empty last part)</td><td class="no">no</td><td><code>filename expected</code></td></tr>
+        </table>
+      </section>
+
+      <section class="panel">
+        <h2>Folders and paths</h2>
+        <div class="two">
+<pre class="tree"><b>/</b>              <i>the root</i>
+├─ <b>bin/</b>         <i>format makes it</i>
+│  ├─ ls
+│  └─ cc
+└─ <b>usr/</b>
+   └─ <b>src/</b>
+      └─ <b>c/</b>
+         └─ hello.c</pre>
+          <table class="tight">
+            <tr><th>In <code>/usr/src</code></th><th>Names</th></tr>
+            <tr><td><code>c/hello.c</code></td><td>relative</td></tr>
+            <tr><td><code>/bin/ls</code></td><td>absolute</td></tr>
+            <tr><td><code>.</code></td><td><code>/usr/src</code></td></tr>
+            <tr><td><code>..</code></td><td><code>/usr</code></td></tr>
+            <tr><td><code>../..</code></td><td><code>/</code></td></tr>
+            <tr><td><code>/..</code></td><td><code>/</code> (root's parent)</td></tr>
+          </table>
+        </div>
+        <ul class="rules" style="margin-top:6px">
+          <li><code>/</code> separates parts. Starts with <code>/</code>: from the root; else from the <b>current folder</b>.</li>
+          <li>Current folder: the root after reset · <code>cd path</code> changes it · <code>pwd</code> prints it · the prompt shows it (<code>/usr/src $</code>).</li>
+          <li><code>.</code> and <code>..</code> are walked, never stored.</li>
+          <li>A folder: an entry with the folder flag, no data (<code>mkdir</code>).</li>
+          <li>Folders are not renamed or moved (<code>mv</code> moves files only).</li>
+          <li>A folder is removed only when empty and not current (<code>rmdir</code>, <code>rm -r</code>).</li>
+        </ul>
+      </section>
+
+      <section class="panel">
+        <h2>Limits</h2>
+        <table class="tight">
+          <tr><td class="k"><b>Disk</b></td><td>65535 sectors (32 MB); data from sector 321</td></tr>
+          <tr><td class="k"><b>File</b></td><td>16 MB - 1 (24-bit length) · takes whole 512-byte sectors</td></tr>
+          <tr><td class="k"><b>Entries</b></td><td>1024 files and folders on the whole card, in all folders together</td></tr>
+          <tr><td class="k"><b>Depth</b></td><td>no limit set · <code>pwd</code> prints paths up to 63 characters, the prompt up to 31 (else <code>?</code>)</td></tr>
+          <tr><td class="k"><b>Open files</b></td><td>one load or save at a time · one <code>FILE*</code> (<code>1</code>)</td></tr>
+          <tr><td class="k"><b>Program</b></td><td>loaded whole at <code>0x0B00</code>: too big for RAM is <code>out of memory</code></td></tr>
+        </table>
+      </section>
+      <section class="panel" style="flex:1">
+        <h2>Space used <small>df · du · mem</small></h2>
+        <table class="tight">
+          <tr><td class="k"><code>df</code></td><td>free bytes: free sectors x 512 (<code>33389568 bytes free</code>)</td></tr>
+          <tr><td class="k"><code>du [-s] path</code></td><td>bytes a folder uses, with all in it (<code>2048 docs</code>)</td></tr>
+          <tr><td class="k"><code>mem</code></td><td>free heap and disk (built in)</td></tr>
+          <tr><td class="k"><b>A file</b></td><td>whole sectors: 1 byte takes 512 · empty file or folder takes 0</td></tr>
+        </table>
+      </section>
+    </div>
+
+    <!-- Column 3 -->
+    <div class="col">
+      <section class="panel">
+        <h2>How the shell finds a program</h2>
+        <table class="tight">
+          <tr><th>Typed</th><th>Looked for</th></tr>
+          <tr><td><code>ls</code> (no <code>/</code>)</td><td>the current folder, then <code>/bin</code></td></tr>
+          <tr><td><code>./ls</code> · <code>/bin/ls</code></td><td>only as written</td></tr>
+        </table>
+        <ol class="rules" style="margin-top:5px">
+          <li><b>Executable</b> flag: loaded at <code>0x0B00</code> (one FileLoad) and called.</li>
+          <li><b>VM</b> flag (from <code>vasm</code>): runs as <code>vm path …</code>; <code>vm</code> is found the same way.</li>
+          <li>Neither: <code>error file not found</code>.</li>
+        </ol>
+        <div class="note" style="margin-top:3px">In each folder: executable first, then VM program. No PATH: only these two folders.</div>
+      </section>
+
+      <section class="panel">
+        <h2>Standard folders</h2>
+        <table class="tight">
+          <tr><th>Folder</th><th>Holds</th><th>Put there by</th></tr>
+          <tr><td><code>/bin</code></td><td>the programs: <code>ls cp cc vasm vm edit …</code></td><td><code>format</code> makes it · <b>Install /bin</b> fills it</td></tr>
+          <tr><td><code>/usr/src/c</code> · <code>vasm</code> · <code>asm</code> · <code>int</code></td><td>sources: C, VM assembly, asm, Integer BASIC</td><td><b>Install /usr</b></td></tr>
+          <tr><td><code>/usr/include</code></td><td><code>system</code>, <code>interface</code>, <code>c</code>: units for <code>asm</code> and <code>cc</code></td><td><b>Install /usr</b></td></tr>
+          <tr><td><code>/usr/man/man1</code></td><td>manual pages for <code>man</code></td><td><b>Install /usr</b></td></tr>
+        </table>
+        <div class="note" style="margin-top:4px">Install /bin and /usr: the IDE's <b>Tools</b> menu (or Real Board Console). A blank emulated card gets <code>/bin</code> and <code>/usr/include/c</code> by itself.</div>
+      </section>
+
+      <section class="panel">
+        <h2>format <small>a built-in command</small></h2>
+<pre class="crt"><b>/ $ format</b>
+format disk (y/n)? <b>y</b>
+<b>/ $ df</b>
+<i>33389568 bytes free</i></pre>
+        <ul class="rules" style="margin-top:5px">
+          <li>Reads the card's size, uses at most 65535 sectors.</li>
+          <li>Writes the table, the directory and the header; makes <code>/bin</code>; the root is current.</li>
+          <li>At boot: <code>disk not found</code> (no card) · <code>disk not formatted</code>.</li>
+        </ul>
+      </section>
+
+      <section class="panel" style="flex:1">
+        <h2>Errors <small>Docs/Errors.md · printed as <code>error message</code></small></h2>
+        <table class="tight">
+          <tr><th>Code</th><th>Message</th><th>When</th></tr>
+          <tr><td><code>10</code></td><td>file not found</td><td>no such file, or a folder on the way</td></tr>
+          <tr><td><code>11</code> <code>12</code> <code>13</code></td><td>filename expected · too long · illegal</td><td>a bad name (see Names)</td></tr>
+          <tr><td><code>14</code></td><td>directory full</td><td>all 1024 entries used</td></tr>
+          <tr><td><code>15</code></td><td>disk full</td><td>no free sector, or past 16 MB - 1</td></tr>
+          <tr><td><code>16</code></td><td>disk error</td><td>no card or file system, card error, bad chain</td></tr>
+          <tr><td><code>19</code></td><td>directory not empty</td><td>remove a folder with files, or current</td></tr>
+          <tr><td><code>1A</code></td><td>is a directory</td><td>save over a folder · rename a folder</td></tr>
+          <tr><td><code>1B</code></td><td>file exists</td><td><code>mv</code> to a taken path · <code>mkdir</code></td></tr>
+        </table>
+        <div class="sub2">After a disk error: <code>diskerr</code></div>
+<pre class="crt"><b>/ $ diskerr</b>
+<span class="er">card error, cmd 30, sector 0142, status 51, error 40</span></pre>
+        <table class="tight" style="margin-top:4px">
+          <tr><td class="k"><b>Why</b></td><td><code>busy</code> (2 s) · <code>card error</code> · <code>no data request</code> · <code>no file system</code> · <code>bad chain</code> · <code>card too small</code></td></tr>
+          <tr><td class="k"><b>cmd</b></td><td><code>20</code> read · <code>30</code> write · <code>EC</code> identify · <code>EF</code> set features</td></tr>
+          <tr><td class="k"><b>error</b></td><td><code>04</code> aborted · <code>10</code> sector not found · <code>40</code> uncorrectable · <code>80</code> bad block</td></tr>
+        </table>
+      </section>
+
+    </div>
+</main>
+<footer>
+  <span>The design: <span class="mono">Docs/FileSystem.md</span>, <span class="mono">Docs/Shell.md</span>, <span class="mono">Docs/Errors.md</span> · the code: <span class="mono">BIOS/File.asm</span>, <span class="mono">BIOS/CompactFlash.asm</span>, <span class="mono">BIOS/Shell.asm</span></span>
+  <span>v2 board (<span class="mono">BIOS/</span>) only</span>
+</footer>
+</body>
+</html>
