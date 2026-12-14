@@ -274,8 +274,7 @@ td code { white-space: nowrap; }
         <ul class="rules" style="margin-top:6px">
           <li><code>/</code> separates parts. Starts with <code>/</code>: from the root; else from the <b>current folder</b>.</li>
           <li>Current folder: the root after reset · <code>cd path</code> changes it · <code>pwd</code> prints it · the prompt shows it (<code>/usr/src $</code>).</li>
-          <li><code>.</code> and <code>..</code> are walked, never stored.</li>
-          <li>A folder: an entry with the folder flag, no data (<code>mkdir</code>).</li>
+          <li>A folder: an entry with the folder flag, no data (<code>mkdir</code>) · <code>.</code> <code>..</code> never stored.</li>
           <li>Folders are not renamed or moved (<code>mv</code> moves files only).</li>
           <li>A folder is removed only when empty and not current (<code>rmdir</code>, <code>rm -r</code>).</li>
         </ul>
@@ -296,7 +295,7 @@ td code { white-space: nowrap; }
         <h2>Space used <small>df · du · mem</small></h2>
         <table class="tight">
           <tr><td class="k"><code>df</code></td><td>free bytes: free sectors x 512 (<code>33389568 bytes free</code>)</td></tr>
-          <tr><td class="k"><code>du [-s] path</code></td><td>bytes a folder uses, with all in it (<code>2048 docs</code>)</td></tr>
+          <tr><td class="k"><code>du [-s] [-a] [path…]</code></td><td>bytes a folder uses, with all in it: each folder, then it · <code>bytes</code> tab <code>path</code> · <code>-s</code> only it · <code>-a</code> files too</td></tr>
           <tr><td class="k"><code>mem</code></td><td>free heap and disk (built in)</td></tr>
           <tr><td class="k"><b>A file</b></td><td>whole sectors: 1 byte takes 512 · empty file or folder takes 0</td></tr>
         </table>
@@ -317,19 +316,25 @@ td code { white-space: nowrap; }
           <li><b>VM</b> flag (from <code>vasm</code>): runs as <code>vm path …</code>; <code>vm</code> is found the same way.</li>
           <li>Neither: <code>file not found</code>.</li>
         </ol>
-        <div class="note" style="margin-top:3px">In each folder: executable first, then VM program. No PATH: only these two folders.</div>
+        <div class="note" style="margin-top:3px">In each folder: executable first, then VM program. No PATH: only these two folders. Chained lines (quiet ones too, <code>@</code>) are found the same way.</div>
+        <table class="tight" style="margin-top:5px">
+          <tr><th>Exit status</th><th>at <code>0x0642</code>, read by the next program</th></tr>
+          <tr><td><code>0x00</code> · <code>0x02</code></td><td>success · <b>Failed</b> (the program printed why)</td></tr>
+          <tr><td>other</td><td>the error the line left (<code>0x10</code>: unknown command)</td></tr>
+        </table>
       </section>
 
       <section class="panel">
         <h2>Standard folders</h2>
         <table class="tight">
           <tr><th>Folder</th><th>Holds</th><th>Put there by</th></tr>
-          <tr><td><code>/bin</code></td><td>the programs: <code>ls cp cc vasm vm edit …</code></td><td><code>format</code> makes it · <b>Install /bin</b> fills it</td></tr>
-          <tr><td><code>/usr/src/c</code> · <code>vasm</code> · <code>asm</code> · <code>int</code></td><td>sources: C, VM assembly, asm, Integer BASIC</td><td><b>Install /usr</b></td></tr>
-          <tr><td><code>/usr/include</code></td><td><code>system</code>, <code>interface</code>, <code>c</code>: units for <code>asm</code> and <code>cc</code></td><td><b>Install /usr</b></td></tr>
+          <tr><td><code>/bin</code></td><td>programs: <code>ls</code> <code>cc</code> <code>vasm</code> <code>vm</code> <code>edit</code> <code>asm</code> <code>mku</code> <code>int</code> <code>pas</code> <code>turbo</code> …</td><td><code>format</code> · <b>Install /bin</b></td></tr>
+          <tr><td><code>/usr/src</code></td><td>sources: <code>c</code> <code>vasm</code> <code>asm</code> <code>int</code> <code>pas</code></td><td><b>Install /usr</b></td></tr>
+          <tr><td><code>/usr/include</code></td><td>units: <code>system</code> <code>interface</code> <code>c</code> <code>pas</code></td><td><b>Install /usr</b></td></tr>
+          <tr><td><code>/usr/lib</code></td><td>pre-built unit images (<code>.u</code>), list <code>images</code></td><td><b>Install /usr</b> · <code>mku</code></td></tr>
           <tr><td><code>/usr/man/man1</code></td><td>manual pages for <code>man</code></td><td><b>Install /usr</b></td></tr>
         </table>
-        <div class="note" style="margin-top:4px">Install /bin and /usr: the IDE's <b>Tools</b> menu (or Real Board Console). A blank emulated card gets <code>/bin</code> and <code>/usr/include/c</code> by itself.</div>
+        <div class="note" style="margin-top:4px">Install /bin and /usr: the IDE's <b>Tools</b> menu (or Real Board Console). A blank emulated card gets <code>/bin</code>, <code>/usr/include/c</code> and <code>/usr/lib/c</code> by itself.</div>
       </section>
 
       <section class="panel">
