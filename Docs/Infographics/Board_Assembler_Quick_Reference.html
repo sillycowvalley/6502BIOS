@@ -117,12 +117,6 @@ ul.rules li::marker { color: var(--accent); }
           <tr><td class="k"><code>asm -r source [program]</code></td><td>then runs it, if it assembled (asm chains its name). After an error nothing runs</td></tr>
           <tr><td class="k"><code>mku unit</code></td><td>builds the unit's pre-built image beside it: <code>float.asm</code> &rarr; <code>float.u</code></td></tr>
         </table>
-        <table style="margin-top:6px">
-          <tr><th>Prints</th><th>When</th></tr>
-          <tr><td class="k"><code>/h/hello: 33 bytes</code></td><td>asm: the program's full path and size</td></tr>
-          <tr><td class="k"><code>/usr/include/system/float.u: 4456 bytes</code></td><td>mku: the image</td></tr>
-          <tr><td class="k"><code>/h/t/err.asm:6: syntax error</code></td><td>an error: file, line, message; then it stops</td></tr>
-        </table>
         <div class="note" style="margin-top:5px"><b>asm</b> is in <b>/bin</b> (Install /bin). <b>mku</b> is <b>not</b> among Install /bin's programs: its source is <code>Applets/Asm/mku.asm</code>. <code>cc</code> chains <code>asm -r name.asm</code> to finish a C build.</div>
       </section>
 
@@ -130,19 +124,14 @@ ul.rules li::marker { color: var(--accent); }
         <h2>At the prompt</h2>
 <pre class="crt"><span class="in">/ $ cd /usr/src/asm</span>
 <span class="in">/usr/src/asm $ asm sieve.asm</span>
-/usr/src/asm/sieve: 457 bytes
-<span class="in">/usr/src/asm $ sieve</span>
-10 iterations
-
-1899 primes
-<span class="gap">…</span>
-<span class="in">/h $ asm -r hello</span>               <i>; hello.asm, below</i>
+/usr/src/asm/sieve: 457 bytes          <i>; path: size</i>
+<span class="in">/h $ asm -r hello</span>                      <i>; A PROGRAM, beside</i>
 /h/hello: 33 bytes
-<span class="in">/h $ /h/hello</span>                  <i>; chained by -r</i>
+<span class="in">/h $ /h/hello</span>                         <i>; chained by -r</i>
 Hello, world!
 <span class="in">/ $ mku /usr/include/system/float.asm</span>
 /usr/include/system/float.u: 4456 bytes
-<span class="in">/ $ asm /h/t/err.asm</span>          <i>; STA #1 on line 6</i>
+<span class="in">/ $ asm /h/t/err.asm</span>                 <i>; STA #1 on line 6</i>
 <span class="er">/h/t/err.asm:7: no such addressing mode</span></pre>
       </section>
 
@@ -151,24 +140,25 @@ Hello, world!
         <table class="grp">
           <tr><td class="k"><b>asm reads</b></td><td>the source, then each unit at its <code>uses</code> line (once only); <code>/usr/include/images</code> at the start</td></tr>
           <tr><td class="k"><b>asm writes</b></td><td>one executable file: loaded at <code>0x0B00</code>, run by typing its name</td></tr>
-          <tr><td class="k"><b>Code</b></td><td>the IDE's build <b>without its optimiser</b>, byte for byte: used methods in order of first use from <code>Hopper()</code>, each with its own <code>RTS</code>, then strings and arrays</td></tr>
-          <tr><td class="k"><b>Size</b></td><td>a little bigger and slower than the IDE's optimised build (Sieve 457 bytes, not 405)</td></tr>
-          <tr><td class="k"><b>mku reads</b></td><td><code>/usr/include/system/definitions.asm</code> (or <code>czp.asm</code> beside a unit in a folder named <code>c</code>), then the unit and what it uses</td></tr>
-          <tr><td class="k"><b>mku writes</b></td><td><code>name.u</code> beside the unit, lower case; only once the image is whole</td></tr>
+          <tr><td class="k"><b>Code</b></td><td>the IDE's build <b>without its optimiser</b>, byte for byte (Sieve 457 bytes, not 405): used methods in order of first use from <code>Hopper()</code>, then strings and arrays</td></tr>
+          <tr><td class="k"><b>mku reads</b></td><td><code>/usr/include/system/definitions.asm</code> (or <code>czp.asm</code> beside a unit in a folder <code>c</code>), then the unit</td></tr>
+          <tr><td class="k"><b>mku writes</b></td><td><code>name.u</code> beside the unit, lower case; only once it is whole</td></tr>
+          <tr><td class="k"><b>The card</b></td><td>Install /usr fills, in lower case: <code>/usr/include/system</code> · <code>/interface</code> · <code>/c</code> (the C runtime) · <code>/usr/include/images</code> · <code>/usr/src/asm</code>: the benchmarks and <code>mandoled.asm</code></td></tr>
         </table>
       </section>
 
       <section class="panel" style="flex:1">
-        <h2>On the card <small>Install /usr puts them there, all lower case</small></h2>
-        <table class="tight">
-          <tr><td class="k"><code>/bin/asm</code></td><td>the assembler</td></tr>
-          <tr><td class="k"><code>/usr/include/system</code></td><td>the System units (<code>Applets\System</code>)</td></tr>
-          <tr><td class="k"><code>/usr/include/interface</code></td><td>the BIOS's interface (<code>Interface</code>)</td></tr>
-          <tr><td class="k"><code>/usr/include/c</code></td><td>the C runtime</td></tr>
-          <tr><td class="k"><code>/usr/include/images</code></td><td>the list of pre-built images</td></tr>
-          <tr><td class="k"><code>/usr/src/asm</code></td><td><span class="mono">blink crunch fibo mandelbrot nrl sieve stopwatch mandoled</span> <code>.asm</code></td></tr>
+        <h2>Error messages <small><code>path:line: message</code>, then asm stops</small></h2>
+        <table class="grp err tight">
+          <tr><td class="k"><b>Files</b></td><td><code>file not found: a or b</code> · <code>too many files</code> · <code>cannot write path</code> · <code>out of memory</code></td></tr>
+          <tr><td class="k"><b>Conditions</b></td><td><code>bad #if</code> · <code>#endif expected</code> · an active <code>#error</code>'s text</td></tr>
+          <tr><td class="k"><b>Declarations</b></td><td><code>'program' or 'unit' expected</code> · <code>declaration expected</code> · <code>syntax error</code></td></tr>
+          <tr><td class="k"><b>Names</b></td><td><code>unknown name: X</code> · <code>not a method: X</code> · <code>a constant refers to itself</code></td></tr>
+          <tr><td class="k"><b>Code</b></td><td><code>no such addressing mode</code> · <code>break or continue outside a loop</code> · <code>too many labels in a method</code> · <code>'case' or 'default' expected</code></td></tr>
+          <tr><td class="k"><b>Refused</b></td><td><code>switch jump tables are not supported</code> · <code>label tables are not supported</code></td></tr>
+          <tr><td class="k"><b>Program</b></td><td><code>where is Hopper()?</code> · <code>the program is too big</code> · <code>only BIOS applets (HOPPER_BIOS_APPLET) are assembled</code></td></tr>
         </table>
-        <div class="note" style="margin-top:4px"><code>mandoled.asm</code>: the Mandelbrot set in floating point on a 128 x 64 OLED; any key stops it.</div>
+        <div class="note" style="margin-top:4px">An error found at a statement's last token (a mode the instruction lacks) gives the line after it.</div>
       </section>
     </div>
 
@@ -183,7 +173,6 @@ Hello, world!
     <b>uses</b> "../System/Print"          <i>// /usr/include/system/print.asm</i>
 
     <b>const string</b> msg = "Hello, world!\n";
-
     Hopper()                         <i>// the entry point</i>
     {
         LDA #(msg % 256)
@@ -206,9 +195,9 @@ Hello, world!
           <tr><td class="k"><b>If</b></td><td><code>if (Z) { } else if (C) { } else { }</code> · flags <code>Z NZ C NC MI PL V NV</code> · <code>if (BBS3, flags)</code></td></tr>
           <tr><td class="k"><b>Loops</b></td><td><code>loop { }</code> · <code>break;</code> · <code>continue;</code> · <code>return;</code></td></tr>
           <tr><td class="k"><b>Switch</b></td><td><code>switch (A|X|Y) { case 1: case 2: { } default: { } }</code>: compares and branches</td></tr>
-          <tr><td class="k"><b>Labels</b></td><td><code>done:</code> · <code>BNE done</code> · <code>BRA done</code> · <code>JMP done</code> · <code>BNE +4</code> / <code>-6</code></td></tr>
+          <tr><td class="k"><b>Labels</b></td><td><code>// /* */</code> comments · <code>done:</code> · <code>BNE done</code> · <code>BRA done</code> · <code>JMP done</code> · <code>BNE +4</code> / <code>-6</code></td></tr>
           <tr><td class="k"><b>Instructions</b></td><td>every 65C02S instruction and mode: see the <b>65C02 sheet</b></td></tr>
-          <tr><td class="k"><b>Comments</b></td><td><code>// …</code> and <code>/* … */</code></td></tr>
+          
         </table>
       </section>
 
@@ -219,14 +208,14 @@ Hello, world!
           <tr><td class="k"><b>Characters</b></td><td><code>'A'</code> · <code>'\n' '\r' '\t' '\0' '\e'</code> · <code>'\x41'</code> (also in strings)</td></tr>
           <tr><td class="k"><b>Operators</b></td><td><code>* / %</code> · <code>+ -</code> · <code>&lt;&lt; &gt;&gt;</code> · <code>&lt; &gt; &lt;= &gt;= == !=</code> · <code>&amp; ^ |</code> · <code>&amp;&amp; ||</code> · unary <code>- ~ ! +</code> · <code>( )</code></td></tr>
           <tr><td class="k"><b>Names</b></td><td><code>k</code> · <code>Unit.Name</code> · <code>Enum.Member</code> · <code>Unit.Enum.Member</code></td></tr>
-          <tr><td class="k"><b>Addresses</b></td><td>a method's or data's name is its address: <code>#(msg % 256)</code> low · <code>#(msg / 256)</code> high</td></tr>
+          <tr><td class="k"><b>Addresses</b></td><td>a method or data name is its address: <code>#(msg % 256)</code> · <code>#(msg / 256)</code></td></tr>
         </table>
       </section>
 
       <section class="panel" style="flex:1">
         <h2>Conditions <small>as the IDE's preprocessor</small></h2>
         <table class="grp">
-          <tr><td class="k"><b>Directives</b></td><td><code>#define</code> <code>#undef</code> <code>#ifdef</code> <code>#ifndef</code> <code>#else</code> <code>#endif</code> · <code>#error "text"</code> prints it and stops</td></tr>
+          <tr><td class="k"><b>Directives</b></td><td><code>#define</code> <code>#undef</code> <code>#ifdef</code> <code>#ifndef</code> <code>#else</code> <code>#endif</code> · <code>#error "text"</code>: prints, stops</td></tr>
           <tr><td class="k"><b>#if</b></td><td><code>#if defined(A) &amp;&amp; !B || C</code> · parentheses</td></tr>
           <tr><td class="k"><b>Defined</b></td><td><code>CPU_14MHZ</code> <code>W65C22_VIA</code> <code>UART_16C550</code> (the v2 board, as the IDE) · <code>HOPPER_BIOS_APPLET</code> by <code>System/Definitions</code></td></tr>
           <tr><td class="k"><b>RELEASE</b></td><td><code>#define RELEASE</code> drops <code>BIT ZP.EmulatorPCL</code></td></tr>
@@ -266,9 +255,9 @@ Hello, world!
         </table>
         <div class="sub2">mku refuses <small style="text-transform:none;letter-spacing:0;font-weight:normal">(<code>/t/u.asm: no image: </code>reason)</small></div>
         <ul class="rules">
-          <li>a program, a <code>bank</code> unit · it <code>#define</code>s or <code>#undef</code>s · it looks at a symbol a unit it uses changes</li>
+          <li>a program or <code>bank</code> unit · it <code>#define</code>s or <code>#undef</code>s · a symbol it tests, changed by a unit it uses</li>
           <li>a name of another unit without its unit · a constant that depends on an address</li>
-          <li>an operand not an address plus a constant (or its low or high byte) · <code>BIT ZP.EmulatorPCL</code></li>
+          <li>an operand not an address plus a constant · <code>BIT ZP.EmulatorPCL</code></li>
           <li>an inline method with a long branch or <code>return</code> · too many names, references or uses</li>
         </ul>
       </section>

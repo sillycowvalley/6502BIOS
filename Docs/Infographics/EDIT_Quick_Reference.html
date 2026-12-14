@@ -1,0 +1,330 @@
+<!doctype html>
+<!--
+  Source of EDIT_Quick_Reference.png, beside it. Edit this file, then render it again:
+  in Edge or Chrome, open this file and press F12, then Ctrl+Shift+M for
+  the device toolbar. Set the dimensions to Responsive, 1920 x 1358; from
+  the toolbar's menu (the three dots) choose "Add device pixel ratio" and
+  set it to 2; then choose "Capture screenshot" from the same menu. The
+  result is 3840 x 2716; save it over EDIT_Quick_Reference.png.
+  The PNG was rendered with Liberation Sans and DejaVu Sans Mono. Arial has
+  Liberation Sans's metrics; Consolas stands in for DejaVu Sans Mono and is
+  narrower, so a render on Windows shifts the monospace parts slightly.
+-->
+<html>
+<head>
+<meta charset="utf-8">
+<title>EDIT — Quick Reference</title>
+<style>
+:root {
+  --ink: #1e2633;
+  --muted: #5b6577;
+  --line: #d9dee7;
+  --bg: #e9edf3;
+  --panel: #ffffff;
+  --accent: #0369a1;
+  --crt: #0b1020;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  width: 1920px; height: 1358px; overflow: hidden;
+  background: var(--bg); color: var(--ink);
+  font-family: "Liberation Sans", Arial, "DejaVu Sans", sans-serif; font-size: 14.5px; line-height: 1.32;
+}
+.mono, code { font-family: "DejaVu Sans Mono", Consolas, "Liberation Mono", monospace; }
+code { font-size: 13.5px; }
+header {
+  height: 92px; background: #0f1b2d; color: #fff;
+  display: flex; align-items: center; justify-content: space-between; padding: 0 28px;
+}
+header h1 { margin: 0; font-size: 34px; letter-spacing: 0.3px; }
+header h1 span { color: #fde68a; font-weight: normal; }
+header .sub { font-size: 15px; color: #b9c6dc; margin-top: 4px; }
+.chips { display: flex; gap: 10px; }
+.chip {
+  background: #1d2d47; border: 1px solid #34507a; border-radius: 18px;
+  padding: 7px 14px; font-size: 15px; color: #e6eefc; white-space: nowrap;
+}
+.chip b { color: #fde68a; }
+main {
+  display: grid; grid-template-columns: 616px 616px 616px; gap: 16px;
+  padding: 16px 20px 0 20px; height: 1230px;
+}
+.col { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+.panel {
+  background: var(--panel); border-radius: 10px; padding: 10px 13px 11px 13px;
+  box-shadow: 0 1px 2px rgba(15,27,45,0.08), 0 2px 8px rgba(15,27,45,0.05);
+}
+.panel h2 {
+  margin: 0 0 8px 0; font-size: 16px; text-transform: uppercase; letter-spacing: 1.2px;
+  color: #0f1b2d; display: flex; align-items: baseline; gap: 10px;
+}
+.panel h2::before { content: ""; width: 5px; height: 16px; background: var(--accent); border-radius: 2px; align-self: center; }
+.panel h2 small { text-transform: none; letter-spacing: 0; font-weight: normal; color: var(--muted); font-size: 13.5px; }
+footer { margin: 10px 20px 0 20px; font-size: 12.5px; color: var(--muted); display: flex; justify-content: space-between; }
+
+table { border-collapse: collapse; width: 100%; }
+th { white-space: nowrap; text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: 0.7px; color: var(--muted); font-weight: bold; padding: 1px 6px 3px 0; border-bottom: 1.5px solid var(--line); }
+td { padding: 3px 8px 3px 0; border-bottom: 1px solid #eef0f4; vertical-align: top; }
+tr:last-child td { border-bottom: none; }
+td.k { white-space: nowrap; }
+.tight td { padding-top: 1px; padding-bottom: 1px; }
+.note { font-size: 13px; color: var(--muted); }
+ul.rules { margin: 0; padding-left: 17px; }
+ul.rules li { margin: 0 0 2px 0; }
+ul.rules li::marker { color: var(--accent); }
+.sub2 { font-size: 11px; text-transform: uppercase; letter-spacing: 0.7px; color: var(--muted); font-weight: bold; margin: 6px 0 2px 0; }
+.hw { color: #b91c1c; font-weight: bold; }
+.crt { margin: 0; background: var(--crt); color: #c7d2fe; border-radius: 8px; padding: 8px 11px; font-family: "DejaVu Sans Mono", Consolas, monospace; font-size: 12px; line-height: 15px; white-space: pre; }
+.crt .in { color: #ffffff; font-weight: bold; }
+.crt .gap { color: #5b6a8a; }
+.crt .er { color: #fca5a5; }
+.crt .ok { color: #bef264; }
+.kbd { font-family: "DejaVu Sans Mono", Consolas, monospace; background: #f1f4f8; border: 1px solid #dde2ea; border-radius: 4px; padding: 0 4px; font-size: 13px; white-space: nowrap; }
+/* additions for this sheet, in the same style */
+.crt.w80 { font-size: 11.4px; line-height: 13.6px; padding: 7px 8px; }
+.crt .inv { background: #c7d2fe; color: var(--crt); }
+.crt .st { color: #ffffff; font-weight: bold; }
+.crt .blk { background: #c7d2fe; color: var(--crt); }
+.crt .cur { background: #fde68a; color: var(--crt); }
+td.k { width: 1%; }
+.msg { font-family: "DejaVu Sans Mono", Consolas, monospace; font-size: 13px; font-weight: bold; white-space: nowrap; }
+.dim { color: var(--muted); }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>edit <span>· quick reference</span></h1>
+    <div class="sub">the on-board text editor: a full-screen VT100 editor with Turbo Pascal's (WordStar's) keys and some of today's</div>
+  </div>
+  <div class="chips">
+    <div class="chip"><b>edit</b> notes.txt</div>
+    <div class="chip"><b>F1</b> keys</div>
+    <div class="chip"><b>Ctrl+K D</b> save &amp; leave</div>
+    <div class="chip"><b>Ctrl+K Q</b> leave, no save</div>
+    <div class="chip">screen <b>80 x 25</b></div>
+  </div>
+</header>
+<main>
+    <!-- Column 1 -->
+    <div class="col">
+      <section class="panel">
+        <h2>Start and leave <small>at the <b>/ $</b> prompt; <code>edit</code> is in <code>/bin</code></small></h2>
+        <table>
+          <tr><th>Type</th><th>You get</th></tr>
+          <tr><td class="k"><code>edit</code></td><td>empty text, no name: the first save asks <span class="msg">Save as:</span></td></tr>
+          <tr><td class="k"><code>edit notes.txt</code></td><td>the file, cursor at the top: <span class="msg">File loaded.</span></td></tr>
+          <tr><td class="k"><code>edit new.txt</code></td><td>not there: <span class="msg">Not found.</span>, empty text; a save writes <code>new.txt</code></td></tr>
+          <tr><td class="k"><code>edit /usr/src/c/x.c</code></td><td>a path works too · names are case-sensitive</td></tr>
+        </table>
+        <table style="margin-top:6px">
+          <tr><th>To leave</th><th></th></tr>
+          <tr><td class="k"><span class="kbd">Ctrl+K D</span></td><td>save (if changed), then leave · stays if the save fails or <span class="kbd">Esc</span> at <span class="msg">Save as:</span></td></tr>
+          <tr><td class="k"><span class="kbd">Ctrl+K Q</span></td><td><span class="hw">leaves at once: changes are lost, no question</span></td></tr>
+        </table>
+        <div class="note" style="margin-top:4px">On leaving, the screen is cleared and the shell prompt comes back.</div>
+      </section>
+
+      <section class="panel">
+        <h2>The screen <small>24 rows of text, 1 status row</small></h2>
+<pre class="crt w80">Shopping
+  milk
+  <span class="blk">bread</span>
+  eggs<span class="cur"> </span>
+<span class="gap">  ...  rows 5 to 24: more text</span>
+<span class="st">Find: count                                                 *Ln:4/12  Ch:7</span></pre>
+        <table class="tight" style="margin-top:6px">
+          <tr><td class="k"><b>Rows 1-24</b></td><td>the text; a marked block in <b>inverse</b></td></tr>
+          <tr><td class="k"><b>Row 25, col 1-60</b></td><td>messages, prompts, the <code>^K</code> / <code>^Q</code> echo (bold)</td></tr>
+          <tr><td class="k"><b><code>*</code></b> (col 61)</td><td>changed since the last load or save</td></tr>
+          <tr><td class="k"><b><code>Ln:4/12</code></b></td><td>line 4 of 12 lines (from 1)</td></tr>
+          <tr><td class="k"><b><code>Ch:7</code></b></td><td>column 7 (from 1)</td></tr>
+        </table>
+        <div class="note hw" style="margin-top:4px">No sideways scroll: keep lines to 80 characters; a longer line does not show right.</div>
+      </section>
+
+      <section class="panel">
+        <h2>Moving</h2>
+        <table>
+          <tr><td class="k"><span class="kbd">&larr;</span> <span class="kbd">&rarr;</span></td><td>one character; stops at the line's start and end (no wrap)</td></tr>
+          <tr><td class="k"><span class="kbd">&uarr;</span> <span class="kbd">&darr;</span></td><td>one line; same column, or the line's end if shorter</td></tr>
+          <tr><td class="k"><span class="kbd">Home</span> · <span class="kbd">Ctrl+Q S</span></td><td>start of the line</td></tr>
+          <tr><td class="k"><span class="kbd">End</span> · <span class="kbd">Ctrl+Q D</span></td><td>end of the line</td></tr>
+          <tr><td class="k"><span class="kbd">PgUp</span> <span class="kbd">PgDn</span></td><td>24 lines; the cursor keeps its screen row</td></tr>
+          <tr><td class="k"><span class="kbd">Ctrl+F</span></td><td>start of the next word (stops at the line's end)</td></tr>
+          <tr><td class="k"><span class="kbd">Ctrl+Q R</span></td><td>top of the file</td></tr>
+          <tr><td class="k"><span class="kbd">Ctrl+Q C</span></td><td>start of the last line</td></tr>
+          <tr><td class="k"><span class="kbd">Ctrl+Q B</span> <span class="kbd">Ctrl+Q K</span></td><td>block begin · block end (only with a block marked)</td></tr>
+        </table>
+        <div class="sub2">Two-key commands</div>
+        <ul class="rules">
+          <li><span class="kbd">Ctrl+K</span> or <span class="kbd">Ctrl+Q</span>: the status row shows <code>^K</code> / <code>^Q</code>, then the next key.</li>
+          <li>The letter in either case, or with Ctrl still held: <span class="kbd">Ctrl+K Ctrl+D</span> = <span class="kbd">Ctrl+K D</span>.</li>
+          <li>Any other key: nothing happens.</li>
+          <li>Word = letters and digits.</li>
+        </ul>
+      </section>
+      <section class="panel">
+        <h2>Undo <small><span class="kbd">Ctrl+Z</span></small></h2>
+        <ul class="rules">
+          <li><span class="kbd">Ctrl+Z</span> undoes the last edit; <span class="kbd">Ctrl+Z</span> again redoes it.</li>
+          <li>One level: the last key's change (one character, a Tab's 4 spaces, a deleted line or block, a paste).</li>
+          <li>Moving the cursor keeps it; the next edit replaces it.</li>
+        </ul>
+      </section>
+      <section class="panel" style="flex:1">
+        <h2>Memory</h2>
+        <ul class="rules">
+          <li>The text is in a gap buffer: <b>4096 bytes</b> at the start, <b>doubled</b> when full (8K, 16K, &hellip;) while the heap holds the old and the new one.</li>
+          <li>When it cannot grow, keys and read-in text are dropped, with no message. F1 shows the free heap.</li>
+          <li>Also on the heap: an 80 x 25 screen copy (only changed cells are sent), 80 bytes each for prompts and find, the clipboard.</li>
+          <li>Too little heap at the start: <span class="msg">Out of memory in View!</span> and back to the shell.</li>
+        </ul>
+      </section>
+    </div>
+
+    <!-- Column 2 -->
+    <div class="col">
+      <section class="panel">
+        <h2>Typing and deleting <small>always insert, no overwrite</small></h2>
+        <table>
+          <tr><td class="k">A key <code>space</code>&hellip;<code>~</code></td><td>inserts it at the cursor</td></tr>
+          <tr><td class="k"><span class="kbd">Enter</span></td><td>new line (stored as LF)</td></tr>
+          <tr><td class="k"><span class="kbd">Tab</span></td><td>4 spaces (no tab character)</td></tr>
+          <tr><td class="k"><span class="kbd">Backspace</span> · <span class="kbd">Ctrl+H</span></td><td>delete left</td></tr>
+          <tr><td class="k"><span class="kbd">Del</span></td><td>delete right</td></tr>
+          <tr><td class="k"><span class="kbd">Ctrl+T</span></td><td>delete to the end of the word</td></tr>
+          <tr><td class="k"><span class="kbd">Ctrl+Y</span></td><td>delete the line, with its newline</td></tr>
+          <tr><td class="k"><span class="kbd">Ctrl+Q Y</span></td><td>delete to the end of the line</td></tr>
+        </table>
+        <div class="sub2">With a block marked</div>
+        <table class="tight">
+          <tr><td class="k">A key</td><td>replaces the block</td></tr>
+          <tr><td class="k"><span class="kbd">Backspace</span> <span class="kbd">Del</span></td><td>delete the block (clipboard unchanged)</td></tr>
+          <tr><td class="k">The rest</td><td><span class="kbd">Enter</span> <span class="kbd">Tab</span> <span class="kbd">Ctrl+T</span> <span class="kbd">Ctrl+Y</span> <span class="kbd">Ctrl+Q Y</span> <span class="kbd">Ctrl+V</span>: unmark it, then act at the cursor</td></tr>
+        </table>
+        <div class="note hw" style="margin-top:4px">Ctrl+G is on the F1 screen but does nothing in this build: use Del.</div>
+      </section>
+
+      <section class="panel">
+        <h2>Blocks</h2>
+        <table>
+          <tr><td class="k"><span class="kbd">Ctrl+K B</span></td><td>mark the begin (drops an old block)</td></tr>
+          <tr><td class="k"><span class="kbd">Ctrl+K K</span></td><td>mark the end: the block shows in inverse; if the end is before the begin, they swap</td></tr>
+          <tr><td class="k"><span class="kbd">Ctrl+K T</span></td><td>mark the word at the cursor</td></tr>
+          <tr><td class="k"><span class="kbd">Ctrl+A</span></td><td>mark the whole text</td></tr>
+          <tr><td class="k"><span class="kbd">Ctrl+K H</span> · <span class="kbd">Esc</span></td><td>unmark (hide)</td></tr>
+          <tr><td class="k"><span class="kbd">Ctrl+K C</span></td><td>copy the block to the cursor (also into the clipboard)</td></tr>
+          <tr><td class="k"><span class="kbd">Ctrl+K V</span></td><td>move the block to the cursor (not into itself)</td></tr>
+          <tr><td class="k"><span class="kbd">Ctrl+K Y</span></td><td>delete the block (clipboard unchanged)</td></tr>
+          <tr><td class="k"><span class="kbd">Ctrl+K W</span></td><td>write the block to a file: <span class="msg">Export as:</span></td></tr>
+          <tr><td class="k"><span class="kbd">Ctrl+K R</span></td><td>read a file in at the cursor: <span class="msg">Open file:</span></td></tr>
+        </table>
+        <div class="note" style="margin-top:4px"><span class="kbd">Ctrl+K K</span> with no begin: <span class="msg">No block begin! Use ^K B first.</span> · C, V, Y, W with no block: nothing.</div>
+      </section>
+
+      <section class="panel">
+        <h2>Clipboard <small>the modern keys</small></h2>
+        <table>
+          <tr><td class="k"><span class="kbd">Ctrl+C</span></td><td>copy the block; it stays marked</td></tr>
+          <tr><td class="k"><span class="kbd">Ctrl+X</span></td><td>cut the block</td></tr>
+          <tr><td class="k"><span class="kbd">Ctrl+V</span></td><td>paste at the cursor (as often as you like)</td></tr>
+        </table>
+        <div class="note" style="margin-top:3px">One clipboard: the last copy or cut. It is sized to the block and kept until <code>edit</code> ends.</div>
+      </section>
+
+      <section class="panel" style="flex:1">
+        <h2>Find</h2>
+        <table>
+          <tr><td class="k"><span class="kbd">Ctrl+Q F</span></td><td><span class="msg">Find:</span> type up to 40 characters, <span class="kbd">Enter</span></td></tr>
+          <tr><td class="k"><span class="kbd">Ctrl+L</span></td><td>find the same text again (asks if there was no find yet)</td></tr>
+        </table>
+        <ul class="rules" style="margin-top:4px">
+          <li>Searches forward from the character after the cursor to the end; no wrap.</li>
+          <li>Exact match: upper and lower case differ.</li>
+          <li>Found: the cursor goes to the match's first character, <span class="msg">Found</span>.</li>
+          <li>Else <span class="msg">Not found.</span> · <span class="kbd">Esc</span> or an empty text cancels.</li>
+        </ul>
+      </section>
+
+    </div>
+
+    <!-- Column 3 -->
+    <div class="col">
+      <section class="panel">
+        <h2>Help <small><span class="kbd">F1</span> or <span class="kbd">Ctrl+?</span> &middot; any key returns</small></h2>
+<pre class="crt w80"><span class="inv">               Hopper BIOS EDITOR - COMMAND REFERENCE                           </span>
+
+CURSOR MOVEMENT          BLOCK OPERATIONS           FILE OPERATIONS
+---------------          ----------------           ---------------
+Arrows  Left             Ctrl+K B  Mark begin       Ctrl+K O Open file
+        Right            Ctrl+K K  Mark end         Ctrl+O   Open file (F3)
+        Up               Ctrl+K C  Copy block       Ctrl+K S Save file
+        Down             Ctrl+K V  Move block       Ctrl+S   Save file (F2)
+Home    Start of line    Ctrl+K Y  Delete block     Ctrl+K D Save &amp; Done (exit)
+End     End of line      Ctrl+K W  Write block      Ctrl+K Q Quit (abandon)
+PgUp    Page up          Ctrl+K R  Read file        Ctrl+N   New File
+PgDn    Page down        Ctrl+A    Select all
+                                                    DELETE OPERATIONS
+CLASSIC MOVEMENT         FIND/REPLACE               -----------------
+----------------         -------------              Ctrl+H   Backspace
+Ctrl+Q R  Top of file    Ctrl+Q F  Find             Ctrl+G   Delete char
+Ctrl+Q C  End of file    Ctrl+L    Find next        Ctrl+T   Delete word
+Ctrl+Q B  Block begin                               Ctrl+Y   Delete line
+Ctrl+Q K  Block end                                 Ctrl+Q Y Delete to EOL
+Ctrl+F    Word right
+                         MODERN ALIASES:  Ctrl+C=Copy, Ctrl+X=Cut, Ctrl+V=Paste
+                         ---------------  Ctrl+Z=Undo/Redo
+Available Memory: <span class="gap">nnnnn</span> bytes
+
+<span class="inv">                        Press any key to return to editor                       </span></pre>
+        <div class="note" style="margin-top:4px">Not on this screen: <span class="kbd">Ctrl+Q S</span> <span class="kbd">Ctrl+Q D</span> <span class="kbd">Ctrl+K T</span> <span class="kbd">Ctrl+K H</span> <span class="kbd">Del</span> <span class="kbd">Esc</span>. FIND/REPLACE has find only. <span class="kbd">Ctrl+?</span> is <span class="kbd">Ctrl+/</span> in the IDE's console. <code>nnnnn</code> = the free heap.</div>
+      </section>
+
+      <section class="panel">
+        <h2>Files</h2>
+        <table>
+          <tr><td class="k"><span class="kbd">Ctrl+S</span> <span class="kbd">F2</span> <span class="kbd">Ctrl+K S</span></td><td>save, only if changed (<code>*</code>); no name yet: <span class="msg">Save as:</span></td></tr>
+          <tr><td class="k"><span class="kbd">Ctrl+O</span> <span class="kbd">F3</span> <span class="kbd">Ctrl+K O</span></td><td>open another file: <span class="msg">Open file:</span></td></tr>
+          <tr><td class="k"><span class="kbd">Ctrl+N</span></td><td>new: empty text, no name</td></tr>
+        </table>
+        <ul class="rules" style="margin-top:4px">
+          <li>Open and new ask <span class="msg">Save changes? (Y/N/Esc):</span> when there are changes.</li>
+          <li>A save deletes the old file, then writes the text as it is, LF line ends, as a data file (not a program); <code>*</code> goes.</li>
+          <li>A load turns CR and CR LF into LF.</li>
+        </ul>
+      </section>
+
+      <section class="panel">
+        <h2>Prompts <small>on the status row</small></h2>
+        <table>
+          <tr><th>Prompt</th><th>Answer</th></tr>
+          <tr><td class="k msg">Save changes? (Y/N/Esc):</td><td><b>Y</b> save first · <b>N</b> drop them · <b>Esc</b> cancel; other keys ignored</td></tr>
+          <tr><td class="k msg">Save as: · Open file: · Export as:</td><td>a name or path: letters, digits <code>. - /</code>, up to 63</td></tr>
+          <tr><td class="k msg">Find:</td><td>any printable characters, up to 40</td></tr>
+        </table>
+        <div class="note" style="margin-top:3px"><span class="kbd">Enter</span> accepts · <span class="kbd">Backspace</span> erases · <span class="kbd">Esc</span> cancels · a <b>Y</b> whose save fails also cancels.</div>
+      </section>
+
+      <section class="panel" style="flex:1">
+        <h2>Messages <small>bold on the status row, then a quarter-second pause</small></h2>
+        <table class="tight">
+          <tr><td class="k msg">File loaded.</td><td>an open or a read-in is done</td></tr>
+          <tr><td class="k msg">File saved.</td><td>a save is done</td></tr>
+          <tr><td class="k msg">Not found.</td><td>no such file, or find found nothing</td></tr>
+          <tr><td class="k msg">Found</td><td>find moved the cursor to the match</td></tr>
+          <tr><td class="k msg">Error loading file!</td><td>the file would not open</td></tr>
+          <tr><td class="k msg">Error saving file!</td><td>the write failed</td></tr>
+          <tr><td class="k msg">Out of memory</td><td>no heap for a save or a find</td></tr>
+          <tr><td class="k msg">No block begin! Use ^K B first.</td><td><span class="kbd">Ctrl+K K</span> before <span class="kbd">Ctrl+K B</span></td></tr>
+        </table>
+      </section>
+    </div>
+</main>
+<footer>
+  <span>The design: <span class="mono">Docs/Man/man1/edit.1</span> and <span class="mono">Applets/Editor/GapBufferMagic.md</span> · the code: <span class="mono">Applets/Editor</span> (<span class="mono">edit.asm</span>, <span class="mono">Keyboard.asm</span>, <span class="mono">Help.asm</span>, <span class="mono">prompt.asm</span>, <span class="mono">view.asm</span>, <span class="mono">GapBuffer.asm</span>)</span>
+  <span>Keys as <span class="mono">edit.asm</span> and <span class="mono">Keyboard.asm</span> set them (the default build)</span>
+</footer>
+</body>
+</html>
