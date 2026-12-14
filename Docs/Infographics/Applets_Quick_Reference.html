@@ -132,7 +132,7 @@ ul.rules li::marker { color: var(--accent); }
           <tr><th>You type</th><th>The BIOS runs</th></tr>
           <tr><td><code>name</code>, executable</td><td><code>name</code>, loaded at <code>0x0B00</code></td></tr>
           <tr><td><code>name</code>, a VM program</td><td><code>vm name …</code></td></tr>
-          <tr><td>neither</td><td><code>error file not found</code></td></tr>
+          <tr><td>neither</td><td><code>file not found</code></td></tr>
         </table>
       </section>
 
@@ -148,7 +148,7 @@ ul.rules li::marker { color: var(--accent); }
         <div class="sub2">Blocks</div>
         <table class="ed">
           <tr><td class="k"><span class="kbd">Ctrl+K B</span></td><td>mark begin</td><td class="k"><span class="kbd">Ctrl+K K</span></td><td>mark end</td></tr>
-          <tr><td class="k"><span class="kbd">Ctrl+K C</span></td><td>copy block</td><td class="k"><span class="kbd">Ctrl+K V</span></td><td>move block</td></tr>
+          <tr><td class="k"><span class="kbd">Ctrl+K C</span></td><td>copy block to the cursor</td><td class="k"><span class="kbd">Ctrl+K V</span></td><td>move block</td></tr>
           <tr><td class="k"><span class="kbd">Ctrl+K Y</span></td><td>delete block</td><td class="k"><span class="kbd">Ctrl+A</span></td><td>select all</td></tr>
           <tr><td class="k"><span class="kbd">Ctrl+K W</span></td><td>write block to file</td><td class="k"><span class="kbd">Ctrl+K R</span></td><td>read file in</td></tr>
           <tr><td class="k"><span class="kbd">Ctrl+C</span> <span class="kbd">Ctrl+X</span></td><td>copy · cut</td><td class="k"><span class="kbd">Ctrl+V</span></td><td>paste</td></tr>
@@ -163,7 +163,7 @@ ul.rules li::marker { color: var(--accent); }
         <div class="sub2">Find and delete</div>
         <table class="ed">
           <tr><td class="k"><span class="kbd">Ctrl+Q F</span></td><td>find</td><td class="k"><span class="kbd">Ctrl+L</span></td><td>find next</td></tr>
-          <tr><td class="k"><span class="kbd">Ctrl+H</span></td><td>backspace</td><td class="k"><span class="kbd">Ctrl+G</span></td><td>delete char</td></tr>
+          <tr><td class="k"><span class="kbd">Ctrl+H</span></td><td>backspace</td><td class="k"><span class="kbd">Del</span></td><td>delete char</td></tr>
           <tr><td class="k"><span class="kbd">Ctrl+T</span></td><td>delete word</td><td class="k"><span class="kbd">Ctrl+Y</span></td><td>delete line</td></tr>
           <tr><td class="k"><span class="kbd">Ctrl+Q Y</span></td><td>delete to end of line</td><td></td><td></td></tr>
         </table>
@@ -204,7 +204,7 @@ ul.rules li::marker { color: var(--accent); }
           <tr><td class="k"><b>Const data</b></td><td><code>const char* s = { 'H', 0x20, 0x00 };</code></td></tr>
           <tr><td class="k"><b>Comments</b></td><td><code>// …</code> and <code>/* … */</code></td></tr>
         </table>
-        <div class="note hw" style="margin-top:5px">Not there: <code>!x</code> <code>^ ~</code> <code>&lt;&lt; &gt;&gt;</code> <code>?:</code> <code>&amp;var</code> <code>*= /= %= &amp;= |=</code> <code>++i</code>, structs, arrays, initialised globals.</div>
+        <div class="note hw" style="margin-top:5px">Not there: <code>^ ~</code> <code>&lt;&lt; &gt;&gt;</code> <code>?:</code> <code>&amp;var</code> <code>*= /= %= &amp;= |=</code> <code>++i</code>, structs, arrays, initialised globals.</div>
       </section>
 
       <section class="panel">
@@ -271,7 +271,7 @@ ul.rules li::marker { color: var(--accent); }
         <table  style="margin-top:6px">
           <tr><td class="k"><b><code>.CONST</code></b></td><td>constants, zero page names, syscall IDs, global offsets</td></tr>
           <tr><td class="k"><b><code>.DATA</code></b></td><td>strings (null added), <code>byte</code> / <code>word</code> arrays</td></tr>
-          <tr><td class="k"><b><code>.FUNC Name</code></b></td><td>a function: one 256-byte page</td></tr>
+          <tr><td class="k"><b><code>.FUNC Name</code></b></td><td>a function: up to 256 bytes, never across a page</td></tr>
           <tr><td class="k"><b><code>.MAIN</code></b></td><td>entry point (function ID 2)</td></tr>
           <tr><td class="k"><b>Labels</b></td><td><code>loop:</code> · branch with <code>BRAF</code> fwd, <code>BRAR</code> back · <code>;</code> comments</td></tr>
         </table>
@@ -306,7 +306,7 @@ ul.rules li::marker { color: var(--accent); }
         <ul class="rules">
           <li>Types: <span class="mono">char byte</span> 8-bit · <span class="mono">int word</span> 16-bit.</li>
           <li>Stack only: the 6502's own page 1; no VM registers.</li>
-          <li>Each function is one 256-byte page; IDs 2, 4, 6 …; <span class="mono">.MAIN</span> is 2.</li>
+          <li>Each function is up to 256 bytes, in one page; IDs 2, 4, 6 …; <span class="mono">.MAIN</span> is 2.</li>
           <li>BIOS calls: put inputs in zero page (<span class="mono">POPZW ZP.STR</span>), then <span class="mono">SYSCALL</span>.</li>
         </ul>
       </section>

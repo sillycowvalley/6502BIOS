@@ -146,7 +146,7 @@ sieve Created
           <tr><td class="k"><b><code>.DATA</code></b></td><td><code>name values</code>: strings and tables; before any function</td></tr>
           <tr><td class="k"><b><code>.FUNC Fibo</code></b></td><td>a function, called with <code>CALL Fibo</code>; define it <b>before</b> its first <code>CALL</code></td></tr>
           <tr><td class="k"><b><code>.MAIN</code></b></td><td>the entry point: required, once</td></tr>
-          <tr><td class="k"><b>Labels</b></td><td><code>loop:</code> on its own line; belongs to its function; may be used before it is defined</td></tr>
+          <tr><td class="k"><b>Labels</b></td><td><code>loop:</code> alone on a line; local to its function; usable before it</td></tr>
           <tr><td class="k"><b>Comments</b></td><td><code>;</code> to the end of the line</td></tr>
           <tr><td class="k"><b>Names</b></td><td>letters, digits, <code>_</code> and <code>.</code> (<code>ZP.STR</code>, <code>GP.Sum</code>), up to 63; case matters</td></tr>
           <tr><td class="k"><b>Operands</b></td><td>after a space or comma; a label last</td></tr>
@@ -173,6 +173,11 @@ sieve Created
           <tr><td class="k"><span class="o mono"><b>c</b></span> char</td><td>&minus;128..127: a local's offset from BP</td></tr>
           <tr><td class="k"><span class="o mono"><b>w</b></span> word</td><td>0..65535</td></tr>
           <tr><td class="k"><span class="o mono"><b>L</b></span> label</td><td>in the same function; the opcode says forward (<code>F</code>) or back (<code>R</code>)</td></tr>
+        </table>
+        <div class="sub2">The file vasm writes</div>
+        <table class="grp2 tight">
+          <tr><td class="k"><b>Header</b></td><td><code>VMB</code> · function count · data size (word)</td></tr>
+          <tr><td class="k"><b>Then</b></td><td>each function's size (word) · the <code>.DATA</code> bytes · the code</td></tr>
         </table>
       </section>
     </div>
@@ -207,8 +212,7 @@ sieve Created
   BP-1   local MSB     then n zero bytes
   BP-2   ...  &larr; SP   <i>; PUSHLW 0: the word at BP+0, BP-1</i></pre>
         <ul class="rules" style="margin-top:5px">
-          <li>BP+5 is the argument pushed <b>last</b>. <code>LEAVE</code> only pops BP: drop the locals first (<code>DROPW DROPW LEAVE</code>).</li>
-          <li>The caller drops its arguments after <code>CALL</code> (<code>DROPB</code>).</li>
+          <li>BP+5 is the argument pushed <b>last</b>. <code>LEAVE</code> only pops BP: drop the locals first (<code>DROPW DROPW LEAVE</code>). The caller drops its arguments after <code>CALL</code> (<code>DROPB</code>).</li>
         </ul>
       </section>
 
@@ -220,7 +224,7 @@ sieve Created
           <tr><td class="k"><b><code>SYSCALLX</code></b></td><td>faster: no A or Y in, no A, C or Z kept</td></tr>
           <tr><td class="k"><b>Long</b></td><td>0x34-0x4A run inside <code>vm</code>; <code>LongPrint</code> is the BIOS's</td></tr>
         </table>
-        <div class="two" style="margin-top:5px">
+        <div class="two" style="margin-top:5px; grid-template-columns: 200px 1fr">
           <table class="tight">
             <tr><th>Zero page</th><th></th></tr>
             <tr><td><code>ZP.ACC</code></td><td><code>0x10</code> 16-bit</td></tr>
@@ -245,24 +249,24 @@ sieve Created
 
       <section class="panel" style="flex:1">
         <h2>Sample <small>from <code>Samples/Fibo.vma</code>, cut</small></h2>
-<pre class="crt"><b>.CONST</b>                          <b>node:</b>
-    GP.Sum 0x00  <i>; global word</i>       PUSHLB 5     <i>; Fibo(n - 1)</i>
-<b>.FUNC</b> Fibo        <i>; ID 4</i>              PUSHB1
-    ENTER 0                         SUBB
-    PUSHLB 5     <i>; if (n &lt;= 1)</i>       CALL Fibo
-    PUSHB1                          DROPB        <i>; drop the arg</i>
-    LEB                             PUSHLB 5     <i>; Fibo(n - 2)</i>
-    BZF node                        PUSHB 2
-    PUSHGW GP.Sum <i>; sum += n</i>        SUBB
-    PUSHLB 5                        CALL Fibo
-    PUSHB0       <i>; byte n &rarr; word</i>    DROPB
-    ADDW                            LEAVE
-    POPGW GP.Sum                    RET
-    LEAVE                       <b>.MAIN</b>
-    RET                             PUSHB 16
-                                    CALL Fibo
-                                    DROPB
-                                    HALT</pre>
+<pre class="crt"><b>.CONST</b>                              <b>node:</b>
+    GP.Sum 0x00  <i>; global word</i>          PUSHLB 5     <i>; Fibo(n - 1)</i>
+<b>.FUNC</b> Fibo        <i>; ID 4</i>                PUSHB1
+    ENTER 0                             SUBB
+    PUSHLB 5     <i>; if (n &lt;= 1)</i>          CALL Fibo
+    PUSHB1                              DROPB        <i>; drop the arg</i>
+    LEB                                 PUSHLB 5     <i>; Fibo(n - 2)</i>
+    BZF node                            PUSHB 2
+    PUSHGW GP.Sum <i>; sum += n</i>            SUBB
+    PUSHLB 5                            CALL Fibo
+    PUSHB0       <i>; byte n &rarr; word</i>        DROPB
+    ADDW                                LEAVE
+    POPGW GP.Sum                        RET
+    LEAVE                           <b>.MAIN</b>
+    RET                                 PUSHB 16
+                                        CALL Fibo
+                                        DROPB
+                                        HALT</pre>
       </section>
     </div>
 

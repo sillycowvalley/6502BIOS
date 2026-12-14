@@ -17,7 +17,9 @@ which has the VM flag:
 runs it, and the shell runs it through
 .B vm
 when it is typed by its name.
-It prints its size when done.
+It prints
+.IB name " Created"
+when done.
 The VM samples are in
 .BR /usr/src/vasm .
 .SH EXAMPLE
@@ -30,7 +32,6 @@ The VM samples are in
 .BR asm (1)
 .SH DIAGNOSTICS
 .BR "Source Not Found" ,
-.BR "Failed Loading Source" ,
 .BR "Failed Writing Output" ,
 .BR "Out of memory" ,
 and errors in the source with their line.

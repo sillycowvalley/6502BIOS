@@ -215,7 +215,7 @@ load or save in progress.
   is abandoned: FileEndSave returns C clear and the files are as they were before
   FileStartSave (the sectors the save took are freed by the next file call).
 - 0-byte files are fine (FileStartSave then FileEndSave).
-- The directory holds 1024 entries, files and folders together, in every folder
+- The directory holds 1024 entries on the whole card, files and folders in all folders together
   (`DirectoryFull`). Replacing a file needs room for the old and the new copy until FileEndSave.
 - FileAppendStream leaves `SectorSource` and `TransferLength` unchanged.
 - FileNextStream at the end of the file returns C clear and leaves `TransferLength` as it
