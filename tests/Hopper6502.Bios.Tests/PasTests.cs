@@ -30,7 +30,10 @@ public class PasTests
     }
 
     /// <summary>A card with pas and asm in /bin, /usr/include as Install /usr fills it, the samples in /usr/src/pas, and these files.</summary>
-    internal static BiosMachine Board(params (string Path, string Text)[] files)
+    internal static BiosMachine Board(params (string Path, string Text)[] files) => Board(null, files);
+
+    /// <summary>As <see cref="Board((string, string)[])"/>, with more done to the card before boot if given.</summary>
+    internal static BiosMachine Board(Action<CfDisk>? prepare, params (string Path, string Text)[] files)
     {
         var m = new BiosMachine(boot: false);
         m.Disk.Write("bin/pas", Builds.Applet("Pascal/pas.asm").Image, true);
@@ -44,6 +47,7 @@ public class PasTests
         Copy(m, "Applets/Pascal/Samples", "*.PAS", "usr/src/pas");
         foreach (var (path, text) in files)
             m.Disk.Write(path, System.Text.Encoding.ASCII.GetBytes(text), false);
+        prepare?.Invoke(m.Disk);
         m.Boot();
         return m;
     }
@@ -240,11 +244,14 @@ public class PasTests
         var m = Board(("usr/src/pas/bad.pas", "program Bad;\nbegin\n  WriteLn(1);\n  Foo := 2\nend.\n"));
         string text = Compile(m, "bad");
         Assert.Contains("line 4: unknown name: FOO", text);
+        Assert.Equal(0x02, m.Sbc.PeekRam(0x0642));     // the exit status: Failed
         Assert.DoesNotContain("asm bad", text);
         Assert.DoesNotContain(m.Disk.AllFiles(), f => f.Path.StartsWith("/usr/src/pas/bad.a", StringComparison.Ordinal));
         // and pas runs again after it
         string again = Compile(m, "sieve");
         Assert.Contains("sieve: ", again);
+        Assert.Equal(0, m.Sbc.PeekRam(0x0642));        // asm's success
+        Assert.DoesNotContain("$ asm", again);          // asm is chained as a quiet line
     }
 
     /// <summary>A source that is not there, and no source at all, are said so.</summary>

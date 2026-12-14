@@ -2,9 +2,9 @@ program Turbo
 {
     // turbo [file]: a programming environment in the shape of Turbo Pascal 3's, after Ken's
     // turbo (Docs/Man/man1/turbo.1). A menu from which single keys edit the program (edit), compile it
-    // (cc, which chains cc2 and asm) and run it.
+    // (cc for a .c, which chains cc2 and asm; pas for a .pas, which chains asm) and run it.
     //
-    // The BIOS runs one program at a time, so turbo cannot call edit or cc and wait. It queues
+    // The BIOS runs one program at a time, so turbo cannot call edit or a compiler and wait. It queues
     // two quiet lines ('@': no prompt, no echo) with Chain instead, the tool and then
     // "turbo -r <phase>", and keeps what it knows in /.turbo while it is away:
     //   turbo -r e   back from edit
@@ -39,6 +39,9 @@ program Turbo
     const byte line   = 0xD7;               // 0xD7-0xD8: the line of a compile error
     const byte lineH  = 0xD8;
     const byte runAfter = 0xD9;             // 1: R's compile, which runs the program next
+    const byte lang     = 0xDA;             // the source's language: 0 C (cc), 1 Pascal (pas)
+    const byte extLen   = 0xDB;             // splitName: the extension's length
+    const byte extAt    = 0xDC;             // and where it would start
 
     // ---- the state, kept in /.turbo between the phases ----
     const byte oWork  = 0;                  // the work file (63 characters and a 0)
@@ -87,6 +90,7 @@ program Turbo
     const string escRed    = "\x1B[31m";
 
     const string sLanguage = "Hopper 6502 C";
+    const string sPascal   = "Hopper 6502 Pascal";
     const string sVersion  = "Version 1.0";
     const string sBoard    = "Hopper 6502 SBC";
     const string sLicence  = "MIT licence";
@@ -114,17 +118,20 @@ program Turbo
     const string sPressEsc = " Press <ESC>";
 
     const string sNoWork   = "No work file.";
-    const string sNotC     = "Not a .c file.";
+    const string sNotC     = "Not a .c or .pas file.";
     const string sNotCmd   = "Not a command.";
     const string sNoDir    = "No such directory.";
     const string sFailed   = "Compilation failed.";
     const string sTooLong  = "Name too long.";
 
     const string cEdit     = "@edit ";      // '@': quiet lines (Docs/Shell.md)
-    const string cCc       = "@cc ";
+    const string cCc       = "@cc ";          // the compilers, by lang
+    const string cPas      = "@pas ";
+    const string extC      = ".c";
+    const string extPas    = ".pas";
     const string cResume   = "@turbo -r ";
     const string cQuiet    = "@";
-    const string sLine     = "Line ";
+    const string sLine     = "line ";         // cc's "Line N:", pas's "line N:"
 
     Hopper()
     {
@@ -446,8 +453,22 @@ program Turbo
         LDY #0
         at();
         hi();
+        LDA #(state % 256)              // the work file's language: Pascal for a .pas
+        STA pL
+        LDA #(state / 256)
+        STA pH
+        splitName();
         LDA #(sLanguage % 256)
         LDY #(sLanguage / 256)
+        if (C)
+        {
+            LDX lang
+            if (NZ)
+            {
+                LDA #(sPascal % 256)
+                LDY #(sPascal / 256)
+            }
+        }
         printAY();
         body();
         LDA #7
@@ -991,8 +1012,9 @@ program Turbo
         }
     }
 
-    // p = the source (the main file, else the work file) and nameBuf = the program's name
-    // (the source without ".c"). C clear (said why) when there is none or it is not a .c file.
+    // p = the source (the main file, else the work file), nameBuf = the program's name (the
+    // source without ".c" or ".pas") and lang its language. C clear (said why) when there is
+    // none or it is neither.
     source()
     {
         LDA #((state + oMain) % 256)
@@ -1016,6 +1038,18 @@ program Turbo
                 return;
             }
         }
+        splitName();
+        if (C) { return; }
+        LDA #(sNotC % 256)
+        LDY #(sNotC / 256)
+        say();
+        CLC
+    }
+
+    // p = a file name: nameBuf = it without its extension and lang = its language, C set; C
+    // clear when it is not a .c or .pas file.
+    splitName()
+    {
         LDY #0
         loop
         {
@@ -1024,30 +1058,56 @@ program Turbo
             if (Z) { break; }
             INY
         }
-        CPY #3
-        if (C)
+        STY count                       // the name's length
+        LDA #(extC % 256)
+        LDY #(extC / 256)
+        LDX #0
+        hasExt();
+        if (C) { return; }
+        LDA #(extPas % 256)
+        LDY #(extPas / 256)
+        LDX #1
+        hasExt();
+    }
+
+    // A, Y = an extension (".c"), X = its language: if nameBuf (count long) ends with it and
+    // has a name before it, the extension is cut off, lang = X and C is set.
+    hasExt()
+    {
+        STA qL
+        STY qH
+        STX lang
+        LDY #0
+        loop
         {
-            DEY
-            LDA [p], Y
-            CMP #'c'
+            LDA [q], Y
+            if (Z) { break; }
+            INY
+        }
+        STY extLen
+        CPY count
+        if (C) { CLC return; }          // no name before it
+        SEC
+        LDA count
+        SBC extLen
+        STA extAt
+        TAX
+        LDY #0
+        loop
+        {
+            LDA [q], Y
             if (Z)
             {
-                DEY
-                LDA [p], Y
-                CMP #'.'
-                if (Z)
-                {
-                    LDA #0
-                    STA nameBuf, Y
-                    SEC
-                    return;
-                }
+                LDX extAt
+                STZ nameBuf, X
+                SEC
+                return;
             }
+            CMP nameBuf, X
+            if (NZ) { CLC return; }
+            INX
+            INY
         }
-        LDA #(sNotC % 256)
-        LDY #(sNotC / 256)
-        say();
-        CLC
     }
 
     // C: compiles. C set when turbo is to return (the compile is chained).
@@ -1062,6 +1122,12 @@ program Turbo
         PHA
         LDA #(cCc % 256)
         LDY #(cCc / 256)
+        LDX lang
+        if (NZ)
+        {
+            LDA #(cPas % 256)
+            LDY #(cPas / 256)
+        }
         startLine();
         appendP();
         LDA count
@@ -1364,25 +1430,27 @@ program Turbo
         Print.Char();
     }
 
-    // errBuf = the compiler's line. "Line N: message" (cc, cc2) becomes "file(N): message" and
+    // errBuf = the compiler's line. "line N: message" (cc, cc2, pas; either case) becomes "file(N): message" and
     // edit opens the file on line N; any other line (asm's) stands under the menu as it is.
     compileError()
     {
         STZ line
         STZ lineH
-        LDX #0                          // "Line "?
+        LDX #0                          // "line " (either case)?
         loop
         {
             LDA sLine, X
             if (Z) { break; }
-            CMP errBuf, X
+            LDA errBuf, X
+            ORA #0x20
+            CMP sLine, X
             if (NZ) { break; }
             INX
         }
         LDA sLine, X
         if (NZ)
         {
-            LDA #(errBuf % 256)         // not cc's: as it is
+            LDA #(errBuf % 256)         // not a compiler's "line N": as it is
             STA ZP.STRL
             LDA #(errBuf / 256)
             STA ZP.STRH

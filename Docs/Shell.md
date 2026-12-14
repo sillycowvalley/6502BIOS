@@ -97,7 +97,7 @@ it is) and `tail +n`.
 
 The tools `cc` (C: [CC.md](../Applets/C/Docs/CC.md)), `vasm`, `vm`, `edit`, `asm` (Hopper Assembly on the board: [Asm.md](Asm.md)), `mku` (its pre-built units: [AsmUnits.md](AsmUnits.md#made-on-the-board-mku)), `int` (Integer BASIC:
 [Int.md](../Applets/Int/Docs/Int.md)) and `turbo` (a Turbo Pascal 3-style menu that edits,
-compiles and runs a C program: `man turbo`) are in
+compiles and runs a C or Pascal program: `man turbo`) are in
 `/bin` too, and `receive`: `receive path` saves what arrives on the serial port as hex digit
 pairs (ended by `.`) as the file `path`; `receive` alone takes the IDE's packed stream of files
 ([IDE.md](IDE.md#the-transfer-format)). Either way a file is saved only once all of it has arrived
@@ -217,7 +217,7 @@ A program fails by returning with `LastError` not 0: a BIOS error it did not cle
 
 | Program | Fails when |
 |---------|------------|
-| `cc`, `cc2` | The source is missing or does not compile, the output cannot be written, a chained line is refused |
+| `cc`, `cc2`, `pas` | The source is missing or does not compile, the output cannot be written, a chained line is refused |
 | `asm`, `mku` | The usage is wrong, the source does not assemble, the program (or image) cannot be written, mku refuses the unit |
 | `cmp` | The files differ, or one cannot be read |
 | `grep` | No line was selected, or a file cannot be read |
