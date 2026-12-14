@@ -289,6 +289,14 @@ unit Gen
     // AZ.decl = a string: its characters (the strings joined by '+') and a 0
     stringBytes()
     {
+        prebuilt();
+        if (NZ)
+        {
+            LDA # Pass.Emitting
+            STA AZ.pass
+            emitBody();
+            return;
+        }
         LDY # Names.dTok
         LDA [AZ.decl], Y
         STA AZ.tokL
@@ -329,6 +337,13 @@ unit Gen
         LDA [AZ.decl], Y
         CMP # Names.Kind.Array
         if (NZ) { return; }
+        prebuilt();
+        if (NZ)
+        {
+            LDA AZ.pass
+            if (Z) { markUses(); } else { emitBody(); }
+            return;
+        }
         LDA AZ.unitL
         PHA
         LDA AZ.unitH
@@ -410,6 +425,21 @@ unit Gen
     // Sizes AZ.method: passes until no branch grows. Out: AZ.pc = its size.
     size()
     {
+        LDA AZ.methodL                        // pre-built: its size, and what it uses
+        STA AZ.declL
+        LDA AZ.methodH
+        STA AZ.declH
+        prebuilt();
+        if (NZ)
+        {
+            LDA [AZ.p]
+            STA AZ.pcL
+            LDY #1
+            LDA [AZ.p], Y
+            STA AZ.pcH
+            markUses();
+            return;
+        }
         LDX #0
         loop
         {
@@ -485,6 +515,10 @@ unit Gen
         STA AZ.declL
         LDA AZ.methodH
         STA AZ.declH
+        STZ AZ.pcL
+        STZ AZ.pcH
+        prebuilt();
+        if (NZ) { emitBody(); return; }
         Expr.Enter();
         STZ AZ.pcL
         STZ AZ.pcH
@@ -497,6 +531,282 @@ unit Gen
         block();
         LDA #0x60                            // RTS
         node();
+    }
+
+    // ---- pre-built bodies (Decls.parseImage; Docs/AsmUnits.md) ----
+    //
+    // A body: its size (2), its instructions (1), the addresses of its image's target table, its
+    // relocations and what it uses (2 each), then its bytes. Its relocations: how many, then
+    // each: the bytes before it (2, from the last), form 1, addend 2, target 1 (0xFF: where the
+    // body is), then the bytes after the last (2). What it uses: how many, then each target, in
+    // the order a build first uses them. A target table entry: its
+    // unit's name and its name (2 + 2; once found, 0 0 then its declaration).
+
+    // AZ.decl = a declaration. Out: Z clear and AZ.p = its body if it is pre-built.
+    prebuilt()
+    {
+        LDY # Names.dState
+        LDA [AZ.decl], Y
+        AND # Names.Flag.Prebuilt
+        if (Z) { return; }
+        LDY # Names.dTok
+        LDA [AZ.decl], Y
+        STA AZ.pL
+        INY
+        LDA [AZ.decl], Y
+        STA AZ.pH                             // not 0: Z clear
+    }
+
+    // AZ.p = a body: Out: AZ.q = its relocations' count.
+    relocations()
+    {
+        LDY #5
+        pointer();
+    }
+
+    // AZ.p = a body, Y = where a pointer is in it: Out: AZ.q = the pointer.
+    pointer()
+    {
+        LDA [AZ.p], Y
+        STA AZ.qL
+        INY
+        LDA [AZ.p], Y
+        STA AZ.qH
+    }
+
+    // AZ.p = a body: what it uses is used (methods assembled, data placed), in its order.
+    markUses()
+    {
+        UsesOf();
+        LDA [AZ.q]
+        if (Z) { return; }
+        TAX
+        loop
+        {
+            INC AZ.qL
+            if (Z) { INC AZ.qH }
+            PHX
+            LDA AZ.qL
+            PHA
+            LDA AZ.qH
+            PHA
+            LDA AZ.pL
+            PHA
+            LDA AZ.pH
+            PHA
+            LDA [AZ.q]
+            target();                         // AZ.decl
+            LDY # Names.dKind
+            LDA [AZ.decl], Y
+            CMP # Names.Kind.Method
+            if (Z) { MethodUsed(); } else { DataUsed(); }
+            PLA
+            STA AZ.pH
+            PLA
+            STA AZ.pL
+            PLA
+            STA AZ.qH
+            PLA
+            STA AZ.qL
+            PLX
+            DEX
+            if (Z) { break; }
+        }
+    }
+
+    // AZ.p = a body: Out: AZ.q = the count of what it uses.
+    UsesOf()
+    {
+        LDY #7
+        pointer();
+    }
+
+    // AZ.p = a body, A = a target's number in its table (not 0xFF). Out: AZ.decl = the method or
+    // data it is (found once: else asm starts again without pre-built units).
+    target()
+    {
+        Entry();
+        LDY #1
+        LDA [AZ.r], Y
+        if (Z)
+        {
+            LDY #2                            // found before
+            LDA [AZ.r], Y
+            STA AZ.declL
+            INY
+            LDA [AZ.r], Y
+            STA AZ.declH
+            return;
+        }
+        LDA AZ.rL
+        STA AZ.qL
+        LDA AZ.rH
+        STA AZ.qH
+        LDA [AZ.q]                            // its unit's declaration
+        STA AZ.nameL
+        LDA [AZ.q], Y
+        STA AZ.nameH
+        Expr.unitNamed();
+        LDA AZ.rH
+        if (Z) { Asm.NoImages(); }
+        LDY #2                                // then its name there
+        LDA [AZ.q], Y
+        STA AZ.nameL
+        INY
+        LDA [AZ.q], Y
+        STA AZ.nameH
+        LDA #0
+        Expr.inR();
+        if (NC) { Asm.NoImages(); }
+        LDA #0
+        STA [AZ.q]
+        LDY #1
+        STA [AZ.q], Y
+        INY
+        LDA AZ.declL
+        STA [AZ.q], Y
+        INY
+        LDA AZ.declH
+        STA [AZ.q], Y
+    }
+
+    // AZ.p = a body, A = a target's number: Out: AZ.r = its entry in the target table.
+    Entry()
+    {
+        STZ AZ.t0                             // 4 x the number
+        ASL A
+        ROL AZ.t0
+        ASL A
+        ROL AZ.t0
+        CLC
+        LDY #3
+        ADC [AZ.p], Y                         // + the table
+        STA AZ.rL
+        INY
+        LDA [AZ.p], Y
+        ADC AZ.t0
+        STA AZ.rH
+    }
+
+    // AZ.p = a body: its bytes go through byte(), each relocation patched for where its
+    // target is (AZ.addr + AZ.pc for the body itself).
+    emitBody()
+    {
+        CLC
+        LDA AZ.addrL
+        ADC AZ.pcL
+        STA AZ.w0                             // where it is
+        LDA AZ.addrH
+        ADC AZ.pcH
+        STA AZ.w0+1
+        CLC
+        LDA AZ.pL
+        ADC #9
+        STA AZ.sL                             // the bytes
+        LDA AZ.pH
+        ADC #0
+        STA AZ.sH
+        relocations();
+        LDA [AZ.q]
+        STA AZ.w12                            // relocations left
+        loop
+        {
+            INC AZ.qL
+            if (Z) { INC AZ.qH }
+            LDA [AZ.q]                        // the bytes before it (or after the last)
+            STA AZ.w4
+            LDY #1
+            LDA [AZ.q], Y
+            STA AZ.w4+1
+            loop
+            {
+                LDA AZ.w4
+                ORA AZ.w4+1
+                if (Z) { break; }
+                LDA AZ.w4
+                if (Z) { DEC AZ.w4+1 }
+                DEC AZ.w4
+                LDA [AZ.s]
+                emitOne();
+            }
+            LDA AZ.w12
+            if (Z) { break; }
+            DEC AZ.w12
+            patch();
+            LDA #5                            // past it
+            CLC
+            ADC AZ.qL
+            STA AZ.qL
+            if (C) { INC AZ.qH }
+        }
+    }
+
+    // A = a byte of a body: out, past it.
+    emitOne()
+    {
+        byte();
+        INC AZ.sL
+        if (Z) { INC AZ.sH }
+    }
+
+    // AZ.q at a relocation: its target + addend, in its form, in place of the body's bytes.
+    patch()
+    {
+        LDY #5
+        LDA [AZ.q], Y
+        CMP #0xFF
+        if (Z)
+        {
+            LDA AZ.w0                         // the body itself
+            STA AZ.val0
+            LDA AZ.w0+1
+            STA AZ.val1
+        }
+        else
+        {
+            LDX AZ.qL
+            PHX
+            LDX AZ.qH
+            PHX
+            target();
+            PLA
+            STA AZ.qH
+            PLA
+            STA AZ.qL
+            LDY # Names.dValue
+            LDA [AZ.decl], Y
+            STA AZ.val0
+            INY
+            LDA [AZ.decl], Y
+            STA AZ.val1
+        }
+        CLC
+        LDY #3
+        LDA [AZ.q], Y
+        ADC AZ.val0
+        STA AZ.val0
+        INY
+        LDA [AZ.q], Y
+        ADC AZ.val1
+        STA AZ.val1
+        LDY #2
+        LDA [AZ.q], Y                         // the form: 0 both bytes, 1 low, 2 high
+        CMP #2
+        if (Z)
+        {
+            LDA AZ.val1
+            emitOne();
+            return;
+        }
+        PHA
+        LDA AZ.val0
+        emitOne();
+        PLA
+        if (Z)
+        {
+            LDA AZ.val1
+            emitOne();
+        }
     }
 
     // ---- bytes and nodes ----
@@ -901,6 +1211,19 @@ unit Gen
     // AZ.decl = an inline method: its body here, in its own unit, outside any loop
     inlineBody()
     {
+        prebuilt();                           // pre-built: its bytes here
+        if (NZ)
+        {
+            markUses();
+            emitBody();
+            LDY #2
+            LDA [AZ.p], Y
+            CLC
+            ADC AZ.nodes
+            STA AZ.nodes
+            STZ AZ.lastCall
+            return;
+        }
         Expr.SaveCursor();
         LDA AZ.loopSP
         PHA

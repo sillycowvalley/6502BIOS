@@ -285,7 +285,7 @@ internal static class Linker
         }
     }
 
-    private static void Encode(Node node, Dictionary<int, int> labels, byte[] memory, CompileContext context)
+    internal static void Encode(Node node, Dictionary<int, int> labels, byte[] memory, CompileContext context)
     {
         int a = node.Address;
         var cpu = context.Cpu;
