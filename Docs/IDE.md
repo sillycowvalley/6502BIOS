@@ -271,7 +271,7 @@ none is now (`screenbuffer.asm`, the largest, is about 31 KB). It types `mkdir` 
 `receive`, and sends every file packed ([the transfer format](#the-transfer-format)),
 so it needs `/bin` (Install /bin first: an older `receive`, which takes only hex, answers with its
 usage, and the IDE says so). Files already there are replaced. A new sample in those folders goes
-with the next Install /usr. It takes about 14.5 s of the board's time for some 310 KB (sent as hex,
+with the next Install /usr. It takes about 18.4 s of the board's time for some 360 KB (sent as hex,
 file by file, it took 59 s).
 
 ### The transfer format
