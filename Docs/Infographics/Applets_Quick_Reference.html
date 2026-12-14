@@ -127,7 +127,7 @@ ul.rules li::marker { color: var(--accent); }
           <tr><td>Assemble, run VM</td><td><code>VM\Samples\Hello.vma</code></td><td><code>vasm Hello</code> · <code>vm Hello</code> or <code>Hello</code></td></tr>
           <tr><td>Edit a file</td><td>any text file</td><td><code>edit notes.txt</code></td></tr>
         </table>
-        <div class="note" style="margin-top:5px"><b>cc vasm vm edit</b> are in <b>/bin</b>: a blank emulated card gets them; <b>Tools → Install /bin</b> puts them there again (real board: the Real Board Console's <b>Install /bin</b>). Copy a file with <b>Tools → Copy File to Board…</b>. Names are case-sensitive.</div>
+        <div class="note" style="margin-top:5px"><b>cc vasm vm edit</b> are in <b>/bin</b>: a blank emulated card gets them, <b>Tools → Install /bin</b> puts them there again. Copy a file with <b>Tools → Copy File to Board…</b>. Names are case-sensitive.</div>
         <table  style="margin-top:6px">
           <tr><th>You type</th><th>The BIOS runs</th></tr>
           <tr><td><code>name</code>, executable</td><td><code>name</code>, loaded at <code>0x0B00</code></td></tr>
@@ -177,6 +177,7 @@ ul.rules li::marker { color: var(--accent); }
           <tr><td class="k"><span class="mono">rm [-r]</span> · <span class="mono">mv</span> · <span class="mono">cp</span> · <span class="mono">cat</span></td><td>remove, rename or move, copy, print files</td></tr>
           <tr><td class="k"><span class="mono">more</span> · <span class="mono">head</span> · <span class="mono">tail</span></td><td>a screen at a time · the first · the last lines</td></tr>
           <tr><td class="k"><span class="mono">wc</span> · <span class="mono">grep</span> · <span class="mono">cmp</span></td><td>count · find text · compare two files</td></tr>
+          <tr><td class="k"><span class="mono">echo</span> · <span class="mono">touch</span> · <span class="mono">du</span></td><td>print words · make an empty file · bytes a folder uses</td></tr>
           <tr><td class="k"><span class="mono">hex path</span></td><td>receive Intel HEX &rarr; the program <span class="mono">path</span></td></tr>
           <tr><td class="k"><span class="mono">mem</span> · <span class="mono">df</span> · <span class="mono">man ls</span></td><td>free heap and disk · free disk · <span class="mono">ls</span>'s manual page</td></tr>
           <tr><td class="k"><span class="mono">time cc hello</span></td><td>run a command, then <span class="mono">real 1.23</span> (seconds)</td></tr>
