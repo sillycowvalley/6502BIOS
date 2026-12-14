@@ -56,107 +56,138 @@ unit Interp
                 continue;
             }
             INC Basic.tp
-            switch (A)
+            CMP # Basic.Token.Colon
+            if (Z) { continue; }
+            CMP # Basic.Token.Rem
+            if (Z) { LDA # Basic.Token.EOL }   // a remark ends the line
+            CMP # Basic.Token.EOL
+            if (Z)
             {
-                case Basic.Token.EOL:
-                case Basic.Token.Rem:
-                {
-                    LDA Basic.flags
-                    AND # Basic.Flags.Running
-                    if (Z) { return; }      // the typed line is done
-                    Store.Next();
-                    StartLine();
-                }
-                case Basic.Token.Colon:
-                {
-                }
-                case Basic.Token.End:
-                {
-                    Console.Stop();
-                }
-                case Basic.Token.List:
-                {
-                    list();
-                }
-                case Basic.Token.Let:
-                {
-                    assign();
-                }
-                case Basic.Token.Print:
-                {
-                    print();
-                }
-                case Basic.Token.Clr:
-                {
-                    Vars.Clear();
-                }
-                case Basic.Token.Run:
-                {
-                    LDY Basic.tp
-                    LDA [Basic.lp], Y
-                    CMP # Basic.Token.EOL
-                    if (Z) { runFromStart(); continue; }
-                    CMP # Basic.Token.Colon
-                    if (Z) { runFromStart(); continue; }
-                    Vars.Clear();           // RUN line
-                    STZ Basic.contValid
-                    Flow.Goto();
-                }
-                case Basic.Token.Goto:    { Flow.Goto(); }
-                case Basic.Token.Gosub:   { Flow.Gosub(); }
-                case Basic.Token.Return:  { Flow.Return(); }
-                case Basic.Token.Pop:     { Flow.Pop(); }
-                case Basic.Token.If:      { Flow.If(); }
-                case Basic.Token.For:     { Flow.For(); }
-                case Basic.Token.Next:    { Flow.Next(); }
-                case Basic.Token.Con:     { Flow.Con(); }
-                case Basic.Token.Trace:   { LDA #1 STA Basic.traceOn }
-                case Basic.Token.Dim:     { dim(); }
-                case Basic.Token.Input:   { input(); }
-                case Basic.Token.Tab:     { tab(); }
-                case Basic.Token.Dsp:     { dsp(); }
-                case Basic.Token.NoDsp:   { noDsp(); }
-                case Basic.Token.NoTrace: { STZ Basic.traceOn }
-                case Basic.Token.New:
-                {
-                    Store.New();
-                    Console.Stop();
-                }
-                case Basic.Token.Save:
-                {
-                    Disk.Save();
-                }
-                case Basic.Token.Load:
-                {
-                    Disk.Load();
-                    Console.Stop();
-                }
-                case Basic.Token.System:
-                {
-                    LDA Basic.flags
-                    ORA # Basic.Flags.Exit
-                    STA Basic.flags
-                    Console.Stop();
-                }
-                default:
-                {
-                    Console.SyntaxError();  // never in a record
-                }
+                LDA Basic.flags
+                AND # Basic.Flags.Running
+                if (Z) { return; }          // the typed line is done
+                Store.Next();
+                StartLine();
+                continue;
             }
+            SEC                             // a statement: through the table
+            SBC # Basic.Token.Rem
+            if (NC) { Console.SyntaxError(); }  // never in a record
+            TAX
+            statement();
         }
+    }
+
+    // One statement, by its token less Token.Rem (a jump table).
+    // Input: X
+    statement()
+    {
+        switch (X)
+        {
+            case (Basic.Token.End - 0x40):     { Console.Stop(); }
+            case (Basic.Token.List - 0x40):    { list(); }
+            case (Basic.Token.Run - 0x40):     { runStatement(); }
+            case (Basic.Token.New - 0x40):     { newStatement(); }
+            case (Basic.Token.Save - 0x40):    { Disk.Save(); }
+            case (Basic.Token.Load - 0x40):    { loadStatement(); }
+            case (Basic.Token.System - 0x40):  { systemStatement(); }
+            case (Basic.Token.Let - 0x40):     { assign(); }
+            case (Basic.Token.Print - 0x40):   { print(); }
+            case (Basic.Token.Clr - 0x40):     { Vars.Clear(); }
+            case (Basic.Token.Goto - 0x40):    { Flow.Goto(); }
+            case (Basic.Token.Gosub - 0x40):   { Flow.Gosub(); }
+            case (Basic.Token.Return - 0x40):  { Flow.Return(); }
+            case (Basic.Token.Pop - 0x40):     { Flow.Pop(); }
+            case (Basic.Token.If - 0x40):      { Flow.If(); }
+            case (Basic.Token.For - 0x40):     { Flow.For(); }
+            case (Basic.Token.Next - 0x40):    { Flow.Next(); }
+            case (Basic.Token.Con - 0x40):     { Flow.Con(); }
+            case (Basic.Token.Trace - 0x40):   { traceStatement(); }
+            case (Basic.Token.NoTrace - 0x40): { noTraceStatement(); }
+            case (Basic.Token.Dim - 0x40):     { dim(); }
+            case (Basic.Token.Input - 0x40):   { input(); }
+            case (Basic.Token.Tab - 0x40):     { tab(); }
+            case (Basic.Token.Dsp - 0x40):     { dsp(); }
+            case (Basic.Token.NoDsp - 0x40):   { noDsp(); }
+            default:                           { Console.SyntaxError(); }
+        }
+    }
+
+    // RUN, or RUN line
+    runStatement()
+    {
+        LDY Basic.tp
+        LDA [Basic.lp], Y
+        CMP # Basic.Token.EOL
+        if (Z) { runFromStart(); return; }
+        CMP # Basic.Token.Colon
+        if (Z) { runFromStart(); return; }
+        Vars.Clear();                       // RUN line
+        STZ Basic.contValid
+        Flow.Goto();
+    }
+
+    newStatement()
+    {
+        Store.New();
+        Console.Stop();
+    }
+
+    loadStatement()
+    {
+        Disk.Load();
+        Console.Stop();
+    }
+
+    systemStatement()
+    {
+        LDA Basic.flags
+        ORA # Basic.Flags.Exit
+        STA Basic.flags
+        Console.Stop();
+    }
+
+    traceStatement()
+    {
+        LDA #1
+        STA Basic.traceOn
+    }
+
+    noTraceStatement()
+    {
+        STZ Basic.traceOn
     }
 
     // name = expression, name(i) = expression, name$ = string, name$(i) = string
     assign()
     {
-        Vars.Kind();
+        LDA Basic.tp
+        PHA
+        Vars.Scan();
         CMP #('$' | 0x80)
         if (Z)
         {
+            PLA
+            STA Basic.tp
             Strings.Assign();
             return;
         }
-        numberTarget();
+        CMP #('(' | 0x80)
+        if (Z)
+        {
+            PLA
+            STA Basic.tp
+            Vars.Element();
+        }
+        else
+        {
+            PLA
+            Vars.FindScanned();             // a number: the name read once
+        }
+        LDA Basic.vpL
+        STA Basic.letPtrL
+        LDA Basic.vpH
+        STA Basic.letPtrH
         INC Basic.tp                        // the '='
         Eval.Expression();
         Store();

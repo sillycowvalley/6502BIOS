@@ -1,9 +1,10 @@
 unit Vars
 {
     // The variables, as Integer BASIC kept them: records laid end to end from LOMEM up to
-    // VAREND, found by walking. A record is [name length][name][size low][size high][data];
-    // the name's bytes have bit 7 set, as in a line record. Three kinds, told apart by the
-    // name's last character:
+    // VAREND, found by walking. A record is [name length][name][link low][link high][data],
+    // the link being the next record's address (Woz's records were linked too), so a step is
+    // one load; the data's size is the link less the data's address. The name's bytes have
+    // bit 7 set, as in a line record. Three kinds, told apart by the name's last character:
     //   A      a number: 2 bytes
     //   A(     an array, made by DIM A(n): 2n bytes, elements 1 to n
     //   A$     a string: [current length][room for n characters], made by DIM A$(n)
@@ -14,7 +15,14 @@ unit Vars
     // Output: Basic.vp = its data, Basic.varSize, Basic.rec; Basic.tp past the name
     Find()
     {
-        Lookup();
+        Scan();
+        FindScanned();
+    }
+
+    // Find, for a name Scan has read.
+    FindScanned()
+    {
+        search();
         if (C) { return; }
         LDA Basic.nameLen                   // an array is never made here
         TAY
@@ -59,6 +67,14 @@ unit Vars
     // Output: C set if found (Basic.vp, Basic.varSize, Basic.rec); C clear: Basic.rec = VAREND
     Lookup()
     {
+        Scan();
+        search();
+    }
+
+    // Reads the name at Basic.lp, Basic.tp: Basic.namePtr, Basic.nameLen, Basic.tp past it.
+    // Output: A = its last byte: '$' | 0x80 (a string), '(' | 0x80 (an array), else a number
+    Scan()
+    {
         CLC                                 // namePtr = lp + tp - 1: the name from offset 1
         LDA Basic.lpL
         ADC Basic.tp
@@ -86,7 +102,13 @@ unit Vars
         CLC
         ADC Basic.tp
         STA Basic.tp
+        LDA [Basic.namePtr], Y
+    }
 
+    // Walks the records for the name Scan read.
+    // Output: as Lookup
+    search()
+    {
         LDA Basic.lomemL
         STA Basic.recL
         LDA Basic.lomemH
@@ -126,50 +148,41 @@ unit Vars
         }
     }
 
-    // The record at Basic.rec: its size and data.
+    // The record at Basic.rec: its data and size.
     found()
     {
-        LDY Basic.nameLen
-        INY
-        LDA [Basic.rec], Y
-        STA Basic.varSizeL
-        INY
-        LDA [Basic.rec], Y
-        STA Basic.varSizeH
-        INY
-        TYA                                 // data = rec + 1 + name + 2
+        LDA Basic.nameLen                   // data = rec + 1 + name + 2
         CLC
+        ADC #3
         ADC Basic.recL
         STA Basic.vpL
         LDA Basic.recH
         ADC #0
         STA Basic.vpH
+        LDY Basic.nameLen                   // size = link - data
+        INY
+        LDA [Basic.rec], Y
+        SEC
+        SBC Basic.vpL
+        STA Basic.varSizeL
+        INY
+        LDA [Basic.rec], Y
+        SBC Basic.vpH
+        STA Basic.varSizeH
     }
 
-    // Moves Basic.rec to the next record: 1 + name + 2 + size bytes on.
+    // Moves Basic.rec to the next record: its link.
     next()
     {
         LDA [Basic.rec]
         TAY
-        INY                                 // the size
-        LDA [Basic.rec], Y
-        STA Basic.countL
         INY
         LDA [Basic.rec], Y
-        STA Basic.countH
-        INY                                 // Y = 1 + name + 2
-        TYA
-        CLC
-        ADC Basic.recL
-        STA Basic.recL
-        if (C) { INC Basic.recH }
-        CLC
-        LDA Basic.recL
-        ADC Basic.countL
-        STA Basic.recL
-        LDA Basic.recH
-        ADC Basic.countH
+        TAX
+        INY
+        LDA [Basic.rec], Y
         STA Basic.recH
+        STX Basic.recL
     }
 
     // Makes a record at VAREND (Basic.rec) for the name at Basic.namePtr, with
@@ -196,12 +209,12 @@ unit Vars
             DEY
             if (Z) { break; }
         }
-        LDY Basic.nameLen
+        LDY Basic.nameLen                   // the link: the end
         INY
-        LDA Basic.varSizeL
+        LDA Basic.countL
         STA [Basic.rec], Y
         INY
-        LDA Basic.varSizeH
+        LDA Basic.countH
         STA [Basic.rec], Y
         LDA Basic.vpL                       // zero the data
         STA Basic.dstL
@@ -408,12 +421,12 @@ unit Vars
         STA Basic.recL
         if (NC) { DEC Basic.recH }
         dataEnd();                          // the new end, in count
-        LDY Basic.nameLen                   // the new size
+        LDY Basic.nameLen                   // the new link
         INY
-        LDA Basic.varSizeL
+        LDA Basic.countL
         STA [Basic.rec], Y
         INY
-        LDA Basic.varSizeH
+        LDA Basic.countH
         STA [Basic.rec], Y
         LDA Basic.varEndL                   // zero what is new
         STA Basic.dstL

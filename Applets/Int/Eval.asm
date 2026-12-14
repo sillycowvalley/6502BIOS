@@ -69,10 +69,14 @@ unit Eval
             LDA [Basic.lp], Y
             if (MI)
             {
-                Vars.Kind();
+                LDA Basic.tp
+                PHA
+                Vars.Scan();
                 CMP #('$' | 0x80)
                 if (Z)
                 {
+                    PLA
+                    STA Basic.tp
                     Strings.Compare();      // string = string
                     pushA();
                     return;
@@ -80,11 +84,14 @@ unit Eval
                 CMP #('(' | 0x80)
                 if (Z)
                 {
+                    PLA
+                    STA Basic.tp
                     Vars.Element();
                 }
                 else
                 {
-                    Vars.Find();
+                    PLA
+                    Vars.FindScanned();     // a number: the name read once
                 }
                 LDA [Basic.vp]
                 STA Basic.opAL

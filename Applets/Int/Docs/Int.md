@@ -163,8 +163,9 @@ a string, a remark, a file name). A number is stored once, in binary, when the l
 the token `Num` and two bytes. The typed line is tokenized into the same form, with line number
 `0xFFFF`.
 
-**Variables** are records from LOMEM up: `[name length][name][size][value]`, found by walking
-them, as on the Apple II.
+**Variables** are records from LOMEM up: `[name length][name][link][data]`, the link being the
+next record's address, as Woz's records had one. They are found by walking the links, as on the
+Apple II; a record's size is its link less its data's address.
 
 **Expressions** are evaluated as Integer BASIC evaluated them: in one pass, with a stack of
 values and a stack of operators, an arriving operator reducing what is stacked at or above its
