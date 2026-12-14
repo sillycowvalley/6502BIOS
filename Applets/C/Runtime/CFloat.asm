@@ -1,9 +1,9 @@
 unit CFloat
 {
     // The C runtime's floats (Applets/C/Docs/CC.md): float is IEEE single precision, done by
-    // Applets/System/Float.asm (on the board /usr/include/system/float.asm), which uses no
-    // other unit. These wrappers keep a value in TOP: Float works on NEXT op TOP into NEXT.
-    // The compares (Float.LT ...) are called directly: NEXT op TOP, C set if it holds.
+    // Applets/System/Float.asm (on the board /usr/include/system/float.asm), which uses only
+    // FloatPrint.asm beside it. These wrappers keep a value in TOP: Float works on NEXT op TOP
+    // into NEXT. The compares (Float.LT ...) are called directly: NEXT op TOP, C set if it holds.
     uses "CZP"
     uses "../../System/Float"
 
@@ -37,25 +37,25 @@ unit CFloat
 
     topToNext()
     {
-        LDX #3
-        loop
-        {
-            LDA ZP.TOP0, X
-            STA ZP.NEXT0, X
-            DEX
-            if (MI) { break; }
-        }
+        LDA ZP.TOP0
+        STA ZP.NEXT0
+        LDA ZP.TOP1
+        STA ZP.NEXT1
+        LDA ZP.TOP2
+        STA ZP.NEXT2
+        LDA ZP.TOP3
+        STA ZP.NEXT3
     }
 
     nextToTop()
     {
-        LDX #3
-        loop
-        {
-            LDA ZP.NEXT0, X
-            STA ZP.TOP0, X
-            DEX
-            if (MI) { break; }
-        }
+        LDA ZP.NEXT0
+        STA ZP.TOP0
+        LDA ZP.NEXT1
+        STA ZP.TOP1
+        LDA ZP.NEXT2
+        STA ZP.TOP2
+        LDA ZP.NEXT3
+        STA ZP.TOP3
     }
 }
