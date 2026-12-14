@@ -1337,15 +1337,14 @@ lineEnd:
     // the token store instead (else the source is open again).
     image()
     {
-        LDA AZ.noImg
-        if (NZ) { CLC return; }
-        // lineBuf = the image's path
+        // lineBuf = the image's path, in lower case
         endsAsm();                           // X = the length
         if (C) { DEX DEX DEX DEX }
         LDY #0
         loop
         {
             LDA AZ.pathBuf, Y
+            lower();
             STA AZ.lineBuf, Y
             INY
             DEX
@@ -1357,6 +1356,17 @@ lineEnd:
         STA AZ.lineBuf, Y
         LDA #0
         STA AZ.lineBuf+1, Y
+        INY
+        STY AZ.len                           // only one /usr/include/images lists
+        LDA #(AZ.lineBuf % 256)
+        STA AZ.qL
+        LDA #(AZ.lineBuf / 256)
+        STA AZ.qH
+        Names.Intern();
+        LDY # Names.oFlags
+        LDA [AZ.name], Y
+        AND # Names.HasImage
+        if (Z) { CLC return; }
         header();
         if (C)
         {
@@ -1405,7 +1415,7 @@ lineEnd:
             LDX #5
             loop
             {
-                LDA AZ.userId, X
+                LDA AZ.userId+3, X
                 CMP AZ.w8, X
                 if (NZ)
                 {
@@ -1424,24 +1434,43 @@ lineEnd:
         CLC
     }
 
+    const string imagesIndex = "/usr/include/images";
+
+    // Reads /usr/include/images (Install /usr's list of the images it made: how many, then each
+    // one's path in lower case, its length then its characters): each path is HasImage.
+    ImageIndex()
+    {
+        LDA #(imagesIndex % 256)
+        LDY #(imagesIndex / 256)
+        openAY();
+        if (C)
+        {
+            ReadByte();
+            STA AZ.w8
+            STZ AZ.w8+1
+            loop
+            {
+                down();
+                if (Z) { break; }
+                readName();
+                LDY # Names.oFlags
+                LDA [AZ.name], Y
+                ORA # Names.HasImage
+                STA [AZ.name], Y
+            }
+        }
+        STZ ZP.LastError                     // (none: no images)
+    }
+
     // Opens the image (its path in lineBuf) and reads its header up to its names.
-    // Out: C set if it is one whose #defines match; AZ.userId: the source's size, A and B (2 each).
+    // Out: C set if it is one whose #defines match; AZ.userId+3: the source's size, A and B (2 each).
     header()
     {
         LDA #(AZ.lineBuf % 256)
         LDY #(AZ.lineBuf / 256)
         openAY();
         if (NC) { return; }
-        ReadByte();
-        CMP #'H'
-        if (NZ) { CLC return; }
-        ReadByte();
-        CMP #'U'
-        if (NZ) { CLC return; }
-        ReadByte();
-        CMP #1                               // UnitImage.Version
-        if (NZ) { CLC return; }
-        LDX #0
+        LDX #0                               // "HU", the version, the source's size, A and B
         loop
         {
             PHX
@@ -1449,9 +1478,12 @@ lineEnd:
             PLX
             STA AZ.userId, X                 // (a method's labels: free while files are read)
             INX
-            CPX #6
+            CPX #9
             if (Z) { break; }
         }
+        LDA AZ.userId+2
+        CMP #1                               // UnitImage.Version
+        if (NZ) { CLC return; }
         ReadByte();                          // the symbols looked at: their state then
         STA AZ.w12+2                         // (Intern uses the t bytes)
         loop
@@ -1494,7 +1526,7 @@ lineEnd:
     }
 
     // The image, open at its names: its names, then its block into the token store (an Image
-    // token), then its fixes. Out: AZ.w4 = where the token's length is, AZ.w4+2 its data.
+    // token), then its fixes. Out: AZ.w4 = where the token's end goes, AZ.w4+2 its data.
     load()
     {
         ReadByte();
@@ -1519,13 +1551,13 @@ lineEnd:
             INC AZ.sL
             if (Z) { INC AZ.sH }
         }
-        // the block: Image file length, then its bytes
+        // the block: Image file end, then its bytes
         LDA # Store.Tk.Image
         Store.Put();
         LDA AZ.file
         Store.Put();
         LDA AZ.tokWL
-        STA AZ.w4                            // where its length goes
+        STA AZ.w4                            // where its end goes
         LDA AZ.tokWH
         STA AZ.w4+1
         ReadByte();
@@ -1597,7 +1629,7 @@ lineEnd:
         }
     }
 
-    // AZ.w4 = where the Image token's length is, AZ.w4+2 its data: its events, in order.
+    // AZ.w4 = where the Image token's end goes, AZ.w4+2 its data: its events, in order.
     events()
     {
         LDA AZ.w4+2
@@ -1608,57 +1640,25 @@ lineEnd:
         PHA
         LDA AZ.w4+1
         PHA
-        LDA AZ.w4+2
-        PHA
-        LDA AZ.w4+3
-        PHA
         loop
         {
             LDA [AZ.p]
+            CMP #0xF1                         // uses
+            if (Z) { usesEvent(); continue; }
             CMP #0xF4                         // the end
             if (Z) { break; }
-            CMP #0xF0                         // a declaration
-            if (Z)
-            {
-                LDA #13
-                addP();
-                continue;
-            }
-            CMP #0xF1
-            if (Z) { usesEvent(); continue; }
-            // #define or #undef: the name, then its flag
-            TAX
-            LDY #1
-            LDA [AZ.p], Y
-            STA AZ.nameL
-            INY
-            LDA [AZ.p], Y
-            STA AZ.nameH
-            LDY # Names.oFlags
-            LDA [AZ.name], Y
-            AND #0xFE
-            CPX #0xF2
-            if (Z) { ORA #1 }
-            STA [AZ.name], Y
-            LDA #3
+            LDA #13                           // a declaration
             addP();
         }
-        // its length: all of it, with what its units added
-        PLA
-        STA AZ.w4+3
-        PLA
-        STA AZ.w4+2
+        // where it ends, after what its units added
         PLA
         STA AZ.w4+1
         PLA
         STA AZ.w4
-        SEC
         LDA AZ.tokWL
-        SBC AZ.w4+2
         STA [AZ.w4]
         LDY #1
         LDA AZ.tokWH
-        SBC AZ.w4+3
         STA [AZ.w4], Y
     }
 
@@ -1684,7 +1684,12 @@ lineEnd:
         LDA #'"'
         STA AZ.lineBuf+128, X
         TYA
-        addP();                              // AZ.p at the slot
+        addP();                              // AZ.p at the slot: where its tokens start
+        LDA AZ.tokWL
+        STA [AZ.p]
+        LDY #1
+        LDA AZ.tokWH
+        STA [AZ.p], Y
         LDA AZ.pL
         PHA
         LDA AZ.pH
@@ -1693,16 +1698,12 @@ lineEnd:
         PHA
         LDA AZ.fDepth
         PHA
-        LDA AZ.tokWL
-        PHA
-        LDA AZ.tokWH
+        LDA AZ.nFiles
         PHA
         LDY #128
         unitPath();
         STZ AZ.fDepth
         processFile();
-        PLA
-        STA AZ.t1                            // where its tokens start
         PLA
         STA AZ.t0
         PLA
@@ -1714,19 +1715,15 @@ lineEnd:
         STA AZ.pH
         PLA
         STA AZ.pL
-        LDA AZ.t0                            // none (read already): 0
-        CMP AZ.tokWL
-        if (Z)
-        {
-            LDA AZ.t1
-            CMP AZ.tokWH
-            if (Z) { STZ AZ.t0 STZ AZ.t1 }
-        }
         LDA AZ.t0
-        STA [AZ.p]
-        LDY #1
-        LDA AZ.t1
-        STA [AZ.p], Y
+        CMP AZ.nFiles
+        if (Z)                               // read already: no tokens, 0
+        {
+            LDA #0
+            STA [AZ.p]
+            LDY #1
+            STA [AZ.p], Y
+        }
         LDA #2
         addP();
     }

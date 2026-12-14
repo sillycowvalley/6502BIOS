@@ -131,6 +131,8 @@ program Asm
         LDA #(AZ.ramStart / 256)
         STA AZ.symTopH
         Names.Initialize();
+        LDA AZ.noImg
+        if (Z) { Source.ImageIndex(); }      // the units with pre-built images
         LDA AZ.fMode
         if (NZ)
         {
