@@ -93,7 +93,7 @@ unit Store
         if (Z)                              // the number alone
         {
             Find();
-            if (C) { deleteAt(); }
+            if (C) { DeleteAt(); }
             return;
         }
         SEC                                 // room = PP - VAREND
@@ -122,14 +122,14 @@ unit Store
         Find();
         if (C)
         {
-            deleteAt();
+            DeleteAt();
             Find();
         }
         insertAt();
     }
 
     // Deletes the record at Basic.lp: the records below it move up over it.
-    deleteAt()
+    DeleteAt()
     {
         LDA [Basic.lp]
         STA Basic.recLen

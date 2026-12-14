@@ -28,7 +28,7 @@ unit Vars
         TAY
         LDA [Basic.namePtr], Y
         CMP #('(' | 0x80)
-        if (Z) { rangeError(); }
+        if (Z) { RangeError(); }
         CMP #('$' | 0x80)
         if (Z)
         {
@@ -268,7 +268,7 @@ unit Vars
     Element()
     {
         Lookup();
-        if (NC) { rangeError(); }
+        if (NC) { RangeError(); }
         LDA Basic.vpL                       // the data and its size, while the index is found
         PHA
         LDA Basic.vpH
@@ -288,9 +288,9 @@ unit Vars
         PLA
         STA Basic.vpL
         LDA Basic.opAH                      // 1 or more
-        if (MI) { rangeError(); }
+        if (MI) { RangeError(); }
         ORA Basic.opAL
-        if (Z) { rangeError(); }
+        if (Z) { RangeError(); }
         LDA Basic.opAL                      // offset = 2 (i - 1)
         SEC
         SBC #1
@@ -304,7 +304,7 @@ unit Vars
         CMP Basic.varSizeL
         LDA Basic.opAH
         SBC Basic.varSizeH
-        if (C) { rangeError(); }
+        if (C) { RangeError(); }
         CLC
         LDA Basic.vpL
         ADC Basic.opAL
@@ -385,9 +385,9 @@ unit Vars
         else
         {
             LDA Basic.opAH                  // an array: 1 to 32767 elements, 2 bytes each
-            if (MI) { rangeError(); }
+            if (MI) { RangeError(); }
             ORA Basic.opAL
-            if (Z) { rangeError(); }
+            if (Z) { RangeError(); }
             LDA Basic.opAL
             ASL A
             STA Basic.varSizeL
@@ -470,7 +470,7 @@ unit Vars
         Flow.ClearStacks();
     }
 
-    rangeError()
+    RangeError()
     {
         LDA #(Basic.msgRangeE % 256)
         LDY #(Basic.msgRangeE / 256)

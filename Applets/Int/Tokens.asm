@@ -187,8 +187,32 @@ unit Tokens
                 scalarName();
             }
             case Basic.Token.Tab:
+            case Basic.Token.Call:
+            case Basic.Token.Himem:
+            case Basic.Token.Lomem:
+            case Basic.Token.Sleep:
             {
                 Expression();
+            }
+            case Basic.Token.Poke:
+            case Basic.Token.Pins:
+            case Basic.Token.PinMode:
+            {
+                Expression();               // two: a, b
+                comma();
+                Expression();
+            }
+            case Basic.Token.Auto:
+            case Basic.Token.Del:
+            {
+                Expression();               // n [, m]
+                skipSpaces();
+                CMP #','
+                if (Z)
+                {
+                    comma();
+                    Expression();
+                }
             }
             case Basic.Token.Dim:
             {
@@ -303,6 +327,16 @@ unit Tokens
             LDA # Basic.Token.Comma
             emitNext();
         }
+    }
+
+    // A ',' that must be there.
+    comma()
+    {
+        skipSpaces();
+        CMP #','
+        if (NZ) { Console.SyntaxError(); }
+        LDA # Basic.Token.Comma
+        emitNext();
     }
 
     // A ')' that must be there.
@@ -628,6 +662,20 @@ unit Tokens
             if (Z)
             {
                 keywordToken();
+                continue;
+            }
+            CMP # Basic.Token.Peek
+            if (Z)
+            {
+                keywordToken();
+                open();
+                continue;
+            }
+            CMP # Basic.Token.PinsFn
+            if (Z)
+            {
+                keywordToken();
+                open();
                 continue;
             }
             CMP # Basic.Token.Abs
