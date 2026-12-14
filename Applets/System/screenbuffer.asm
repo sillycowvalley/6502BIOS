@@ -8,14 +8,7 @@ unit ScreenBuffer
 
     friend View;
 
-    // Attribute bit flags
-    enum Attribute
-    {
-        Normal  = 0b00000000,
-        Bold    = 0b01000000,
-        Inverse = 0b10000000,
-    }
-    // Attributes are:
+    // Attributes (Screen.Attribute: bold, inverse) are:
     // Bit 0-2 : foreground colour
     // Bit 3-5 : background colour
     // Bit 6-7 : Attr

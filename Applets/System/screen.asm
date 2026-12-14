@@ -2,7 +2,6 @@ unit Screen
 {
     friend ScreenBuffer;
     uses "Serial"
-    uses "ScreenBuffer"                 // its Attribute flags
     
     // Zero page allocation - shares block with Debug
     const byte screenSlots       = 0x67;
@@ -13,6 +12,14 @@ unit Screen
     const byte workingStatus     = screenSlots+4;
     const byte workingColour     = screenSlots+5;
     
+    // Attribute bit flags (ScreenBuffer packs them with the colours)
+    enum Attribute
+    {
+        Normal  = 0b00000000,
+        Bold    = 0b01000000,
+        Inverse = 0b10000000,
+    }
+
     // ANSI/VT100 color codes
     enum Color
     {
