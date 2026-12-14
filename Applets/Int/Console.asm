@@ -170,6 +170,40 @@ unit Console
         }
     }
 
+    // Prints Basic.opA as a signed number, with no blanks.
+    SignedNumber()
+    {
+        LDA Basic.opAL
+        STA Basic.numL
+        LDA Basic.opAH
+        STA Basic.numH
+        if (MI)
+        {
+            LDA #'-'
+            Char();
+            SEC
+            LDA #0
+            SBC Basic.numL
+            STA Basic.numL
+            LDA #0
+            SBC Basic.numH
+            STA Basic.numH
+        }
+        Number();
+    }
+
+    // Blanks to the next column that is a multiple of 8 (PRINT's ',').
+    Tab()
+    {
+        loop
+        {
+            Space();
+            LDA Basic.column
+            AND #7
+            if (Z) { break; }
+        }
+    }
+
     // Prints Basic.num, 0-65535, with no blanks.
     Number()
     {

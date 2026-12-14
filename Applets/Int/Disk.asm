@@ -24,6 +24,12 @@ unit Disk
         LDA Basic.flags
         ORA # Basic.Flags.ToFile
         STA Basic.flags
+        STZ Basic.listFromL                 // every line
+        STZ Basic.listFromH
+        LDA #0xFF
+        STA Basic.listToL
+        LDA #0x7F
+        STA Basic.listToH
         Store.List();
         Console.Flush();
         LDA Basic.flags

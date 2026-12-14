@@ -1,6 +1,6 @@
 unit Basic
 {
-    friend Console, Tokens, Store, Interp, Disk, Int;
+    friend Console, Tokens, Store, Vars, Eval, Interp, Disk, Int;
     // Integer BASIC's state: its zero page, its tokens and its messages (Applets/Int/Docs/Int.md).
 
     // ---- Zero page (0x60-0x8F) ----------------------------------------------------------------
@@ -87,23 +87,77 @@ unit Basic
         Numbered  = 0x08,   // the typed line has a line number
     }
 
+    // Stage 2: the evaluator, variables, PRINT
+    const byte vsp          = 0x9A;     // values on the evaluator's stack
+    const byte osp          = 0x9B;     // operators on its stack
+    const uint opA          = 0x9C;     // arithmetic: a (and the result), b
+    const byte opAL         = 0x9C;
+    const byte opAH         = 0x9D;
+    const uint opB          = 0x9E;
+    const byte opBL         = 0x9E;
+    const byte opBH         = 0x9F;
+    const byte sign         = 0xA0;     // a result's sign (bit 7)
+    const uint vp           = 0xA1;     // a variable's value
+    const byte vpL          = 0xA1;
+    const byte vpH          = 0xA2;
+    const uint rec          = 0xA3;     // a variable record
+    const byte recL         = 0xA3;
+    const byte recH         = 0xA4;
+    const uint namePtr      = 0xA5;     // a name in a line record, less 1 (its bytes from offset 1)
+    const byte namePtrL     = 0xA5;
+    const byte namePtrH     = 0xA6;
+    const byte nameLen      = 0xA7;
+    const byte depth        = 0xA8;     // the tokenizer's parentheses
+    const byte lastSep      = 0xA9;     // PRINT ended with ; or ,
+    const uint rndX         = 0xAA;     // RND's state: 0 starts from the seed, 1
+    const byte rndXL        = 0xAA;
+    const byte rndXH        = 0xAB;
+    const uint listFrom     = 0xAC;     // LIST's range
+    const byte listFromL    = 0xAC;
+    const byte listFromH    = 0xAD;
+    const uint listTo       = 0xAE;
+    const byte listToL      = 0xAE;
+    const byte listToH      = 0xAF;
+    const byte afterColon   = 0xB0;     // LIST: a keyword right after ':' has no blank before it
+    const uint letPtr       = 0xB1;     // the variable an assignment writes
+    const byte letPtrL      = 0xB1;
+    const byte letPtrH      = 0xB2;
+
     // ---- Sizes ---------------------------------------------------------------------------------
 
     const byte maxLine      = 127;      // characters in a typed line
     const uint buffersSize  = 704;      // inBuf 128 + tokBuf 256 + outBuf 256 + nameBuf 64
     const byte maxName      = 59;       // characters of a path, leaving room for ".INT"
+    const byte maxVarName   = 100;      // characters of a variable's name
+    const byte maxDepth     = 12;       // parentheses in an expression
+    const byte stackSize    = 32;       // entries in each of the evaluator's stacks
+
+    // The evaluator's stacks: values (low bytes, then high bytes) and operators. Written at
+    // run time: the applet runs from RAM.
+    const byte[] Stacks = {
+        0,0,0,0,0,0,0,0, 0,0,0,0,0,0,0,0, 0,0,0,0,0,0,0,0, 0,0,0,0,0,0,0,0,
+        0,0,0,0,0,0,0,0, 0,0,0,0,0,0,0,0, 0,0,0,0,0,0,0,0, 0,0,0,0,0,0,0,0,
+        0,0,0,0,0,0,0,0, 0,0,0,0,0,0,0,0, 0,0,0,0,0,0,0,0, 0,0,0,0,0,0,0,0
+    };
+    const uint valuesL      = Stacks;
+    const uint valuesH      = Stacks + 32;
+    const uint operators    = Stacks + 64;
 
     // ---- Tokens --------------------------------------------------------------------------------
     // A line record is [length][line low][line high][tokens][EOL]; the length counts it all.
-    // A token below 0x80 is a keyword or a marker; a byte with bit 7 set is a character
-    // (a REM's text, a file name). The typed line's record has line number 0xFFFF.
+    // A token below 0x80 is a keyword, an operator or a marker; a byte with bit 7 set is a
+    // character: of a name, a string, a remark or a file name. A name is its characters, and
+    // ends at the next token. A number is Num then its value, low byte first (0-32767). A
+    // string is Quote, its characters, Quote. The typed line's record has line number 0xFFFF.
 
     enum Token
     {
         EOL     = 0x01,
         Colon   = 0x02,
+        Num     = 0x03,
+        Quote   = 0x04,
 
-        Rem     = 0x10,
+        Rem     = 0x10,     // statements
         End     = 0x11,
         List    = 0x12,
         Run     = 0x13,
@@ -111,23 +165,97 @@ unit Basic
         Save    = 0x15,
         Load    = 0x16,
         System  = 0x17,
+        Let     = 0x18,
+        Print   = 0x19,
+        Clr     = 0x1A,
+
+        Or      = 0x20,     // binary operators, lowest priority first
+        And     = 0x21,
+        Eq      = 0x22,
+        Ne      = 0x23,     // #
+        NeAlt   = 0x24,     // <>
+        Lt      = 0x25,
+        Gt      = 0x26,
+        Le      = 0x27,
+        Ge      = 0x28,
+        Plus    = 0x29,
+        Minus   = 0x2A,
+        Mul     = 0x2B,
+        Div     = 0x2C,
+        Mod     = 0x2D,
+        Pow     = 0x2E,
+        Neg     = 0x2F,     // unary
+        Pos     = 0x30,
+        Not     = 0x31,
+        Abs     = 0x32,     // functions: their '(' is part of them
+        Sgn     = 0x33,
+        Rnd     = 0x34,
+        LParen  = 0x35,
+        RParen  = 0x36,
+        LetEq   = 0x37,     // an assignment's '='
+        Semi    = 0x38,     // PRINT's separators
+        Comma   = 0x39,
     }
 
-    // The keywords: [token][length][text], ending with 0. KeywordWhole: the keyword must not
-    // run on into a letter or a digit (a name). REM and END are matched as prefixes, as in
-    // Integer BASIC ("REMARK" is REM ARK).
+    // Each operator's priority (token - Token.Or), from Integer BASIC's table: the higher binds
+    // tighter, and what is stacked is reduced while its priority is at least the arriving one's.
+    // A unary operator is stacked at 9, below its arriving 10, so -2^2 is 4 and NOT 1=2 is
+    // (NOT 1)=2. A '(' and the functions are markers: 0, never reduced by an operator.
+    const byte[] Priorities = {
+        3, 4, 6, 6, 6, 6, 6, 6, 6, 7, 7, 8, 8, 8, 9,   // OR AND = # <> < > <= >= + - * / MOD ^
+        9, 9, 9,                                        // unary - + NOT
+        0, 0, 0, 0                                      // ABS( SGN( RND( (
+    };
+
+    // The keywords and the symbols: [token][length and flags][text], ending with 0.
+    // KeywordWhole: must not run on into a letter or a digit (PRINTX is a name).
+    // KeywordBuried: ends a name wherever it starts (A26: AND, MOD, OR, STEP, THEN).
+    // Neither: a prefix is enough (REMARK is REM ARK, LETB=4 is LET B=4).
+    // Entries that start with a symbol are only for LIST.
+    const byte KeywordWhole  = 0x80;
+    const byte KeywordBuried = 0x40;
+    const byte KeywordLength = 0x3F;
     const byte[] Keywords = {
+        Token.And,    3 + 0x40, 'A', 'N', 'D',
+        Token.Mod,    3 + 0x40, 'M', 'O', 'D',
+        Token.Or,     2 + 0x40, 'O', 'R',
         Token.Rem,    3, 'R', 'E', 'M',
         Token.End,    3, 'E', 'N', 'D',
+        Token.Let,    3, 'L', 'E', 'T',
         Token.List,   4 + 0x80, 'L', 'I', 'S', 'T',
         Token.Run,    3 + 0x80, 'R', 'U', 'N',
         Token.New,    3 + 0x80, 'N', 'E', 'W',
         Token.Save,   4 + 0x80, 'S', 'A', 'V', 'E',
         Token.Load,   4 + 0x80, 'L', 'O', 'A', 'D',
         Token.System, 6 + 0x80, 'S', 'Y', 'S', 'T', 'E', 'M',
+        Token.Print,  5 + 0x80, 'P', 'R', 'I', 'N', 'T',
+        Token.Clr,    3 + 0x80, 'C', 'L', 'R',
+        Token.Not,    3 + 0x80, 'N', 'O', 'T',
+        Token.Abs,    4, 'A', 'B', 'S', '(',
+        Token.Sgn,    4, 'S', 'G', 'N', '(',
+        Token.Rnd,    4, 'R', 'N', 'D', '(',
+        Token.Eq,     1, '=',
+        Token.Ne,     1, '#',
+        Token.NeAlt,  2, '<', '>',
+        Token.Lt,     1, '<',
+        Token.Gt,     1, '>',
+        Token.Le,     2, '<', '=',
+        Token.Ge,     2, '>', '=',
+        Token.Plus,   1, '+',
+        Token.Minus,  1, '-',
+        Token.Mul,    1, '*',
+        Token.Div,    1, '/',
+        Token.Pow,    1, '^',
+        Token.Neg,    1, '-',
+        Token.Pos,    1, '+',
+        Token.LParen, 1, '(',
+        Token.RParen, 1, ')',
+        Token.LetEq,  1, '=',
+        Token.Semi,   1, ';',
+        Token.Comma,  1, ',',
+        Token.Quote,  1, '"',
         0
     };
-    const byte KeywordWhole = 0x80;
 
     // ---- Messages (Integer BASIC's own, from Apple's manual; NO FILE and DISK are ours) -----------
 

@@ -21,10 +21,7 @@ unit Interp
     // RUN: forgets the variables and runs the program from its first line.
     Run()
     {
-        LDA Basic.lomemL
-        STA Basic.varEndL
-        LDA Basic.lomemH
-        STA Basic.varEndH
+        Vars.Clear();
         LDA Basic.ppL
         STA Basic.lpL
         LDA Basic.ppH
@@ -45,6 +42,11 @@ unit Interp
             if (BBS0, ZP.FLAGS) { stopped(); }
             LDY Basic.tp
             LDA [Basic.lp], Y
+            if (MI)                         // a name: an assignment
+            {
+                assign();
+                continue;
+            }
             INC Basic.tp
             switch (A)
             {
@@ -66,14 +68,23 @@ unit Interp
                 }
                 case Basic.Token.List:
                 {
-                    Store.List();
+                    list();
+                }
+                case Basic.Token.Let:
+                {
+                    assign();
+                }
+                case Basic.Token.Print:
+                {
+                    print();
+                }
+                case Basic.Token.Clr:
+                {
+                    Vars.Clear();
                 }
                 case Basic.Token.Run:
                 {
-                    LDA Basic.lomemL
-                    STA Basic.varEndL
-                    LDA Basic.lomemH
-                    STA Basic.varEndH
+                    Vars.Clear();
                     LDA Basic.ppL
                     STA Basic.lpL
                     LDA Basic.ppH
@@ -110,6 +121,114 @@ unit Interp
                 }
             }
         }
+    }
+
+    // name = expression
+    assign()
+    {
+        Vars.Find();
+        LDA Basic.vpL
+        STA Basic.letPtrL
+        LDA Basic.vpH
+        STA Basic.letPtrH
+        INC Basic.tp                        // the '='
+        Eval.Expression();
+        LDA Basic.opAL
+        STA [Basic.letPtr]
+        LDY #1
+        LDA Basic.opAH
+        STA [Basic.letPtr], Y
+    }
+
+    // PRINT: strings and numbers; ',' tabs to the next column of 8; a ';' or ',' at the end
+    // keeps the line going, else a new line ends it.
+    print()
+    {
+        STZ Basic.lastSep
+        loop
+        {
+            LDY Basic.tp
+            LDA [Basic.lp], Y
+            CMP # Basic.Token.EOL
+            if (Z) { break; }
+            CMP # Basic.Token.Colon
+            if (Z) { break; }
+            CMP # Basic.Token.Semi
+            if (Z)
+            {
+                INC Basic.tp
+                LDA #1
+                STA Basic.lastSep
+                continue;
+            }
+            CMP # Basic.Token.Comma
+            if (Z)
+            {
+                INC Basic.tp
+                Console.Tab();
+                LDA #1
+                STA Basic.lastSep
+                continue;
+            }
+            STZ Basic.lastSep
+            CMP # Basic.Token.Quote
+            if (Z)
+            {
+                INC Basic.tp
+                loop
+                {
+                    LDY Basic.tp
+                    LDA [Basic.lp], Y
+                    INC Basic.tp
+                    CMP # Basic.Token.Quote
+                    if (Z) { break; }
+                    AND #0x7F
+                    Console.Char();
+                }
+                continue;
+            }
+            Eval.Expression();
+            Console.SignedNumber();
+        }
+        LDA Basic.lastSep
+        if (Z) { Console.NewLine(); }
+    }
+
+    // LIST, LIST n (that line), LIST n,m (n to m)
+    list()
+    {
+        STZ Basic.listFromL
+        STZ Basic.listFromH
+        LDA #0xFF
+        STA Basic.listToL
+        LDA #0x7F
+        STA Basic.listToH
+        LDY Basic.tp
+        LDA [Basic.lp], Y
+        CMP # Basic.Token.EOL
+        if (Z) { Store.List(); return; }
+        CMP # Basic.Token.Colon
+        if (Z) { Store.List(); return; }
+        Eval.Expression();
+        LDA Basic.opAL
+        STA Basic.listFromL
+        STA Basic.listToL
+        LDA Basic.opAH
+        STA Basic.listFromH
+        STA Basic.listToH
+        LDY Basic.tp
+        LDA [Basic.lp], Y
+        CMP # Basic.Token.Comma
+        if (Z)
+        {
+            INC Basic.tp
+            Eval.Expression();
+            LDA Basic.opAL
+            STA Basic.listToL
+            LDA Basic.opAH
+            STA Basic.listToH
+        }
+        Store.List();
     }
 
     // Starts the record at Basic.lp: *** NO END ERR at HIMEM.
