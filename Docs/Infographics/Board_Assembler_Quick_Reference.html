@@ -1,0 +1,302 @@
+<!doctype html>
+<!--
+  Source of Board_Assembler_Quick_Reference.png, beside it. Edit this file, then render it again:
+  in Edge or Chrome, open this file and press F12, then Ctrl+Shift+M for
+  the device toolbar. Set the dimensions to Responsive, 1920 x 1358; from
+  the toolbar's menu (the three dots) choose "Add device pixel ratio" and
+  set it to 2; then choose "Capture screenshot" from the same menu. The
+  result is 3840 x 2716; save it over Board_Assembler_Quick_Reference.png.
+  The PNG was rendered with Liberation Sans and DejaVu Sans Mono. Arial has
+  Liberation Sans's metrics; Consolas stands in for DejaVu Sans Mono and is
+  narrower, so a render on Windows shifts the monospace parts slightly.
+-->
+<html>
+<head>
+<meta charset="utf-8">
+<title>asm on the board — Quick Reference</title>
+<style>
+:root {
+  --ink: #1e2633;
+  --muted: #5b6577;
+  --line: #d9dee7;
+  --bg: #e9edf3;
+  --panel: #ffffff;
+  --accent: #0369a1;
+  --crt: #0b1020;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  width: 1920px; height: 1358px; overflow: hidden;
+  background: var(--bg); color: var(--ink);
+  font-family: "Liberation Sans", Arial, "DejaVu Sans", sans-serif; font-size: 14.5px; line-height: 1.32;
+}
+.mono, code { font-family: "DejaVu Sans Mono", Consolas, "Liberation Mono", monospace; }
+code { font-size: 13.5px; }
+header {
+  height: 92px; background: #0f1b2d; color: #fff;
+  display: flex; align-items: center; justify-content: space-between; padding: 0 28px;
+}
+header h1 { margin: 0; font-size: 34px; letter-spacing: 0.3px; }
+header h1 span { color: #fde68a; font-weight: normal; }
+header .sub { font-size: 15px; color: #b9c6dc; margin-top: 4px; }
+.chips { display: flex; gap: 10px; }
+.chip {
+  background: #1d2d47; border: 1px solid #34507a; border-radius: 18px;
+  padding: 7px 14px; font-size: 15px; color: #e6eefc; white-space: nowrap;
+}
+.chip b { color: #fde68a; }
+main {
+  display: grid; grid-template-columns: 616px 616px 616px; gap: 16px;
+  padding: 16px 20px 0 20px; height: 1230px;
+}
+.col { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+.panel {
+  background: var(--panel); border-radius: 10px; padding: 10px 13px 11px 13px;
+  box-shadow: 0 1px 2px rgba(15,27,45,0.08), 0 2px 8px rgba(15,27,45,0.05);
+}
+.panel h2 {
+  margin: 0 0 8px 0; font-size: 16px; text-transform: uppercase; letter-spacing: 1.2px;
+  color: #0f1b2d; display: flex; align-items: baseline; gap: 10px;
+}
+.panel h2::before { content: ""; width: 5px; height: 16px; background: var(--accent); border-radius: 2px; align-self: center; }
+.panel h2 small { text-transform: none; letter-spacing: 0; font-weight: normal; color: var(--muted); font-size: 13.5px; }
+footer { margin: 10px 20px 0 20px; font-size: 12.5px; color: var(--muted); display: flex; justify-content: space-between; }
+
+table { border-collapse: collapse; width: 100%; }
+th { white-space: nowrap; text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: 0.7px; color: var(--muted); font-weight: bold; padding: 1px 6px 3px 0; border-bottom: 1.5px solid var(--line); }
+td { padding: 3px 8px 3px 0; border-bottom: 1px solid #eef0f4; vertical-align: top; }
+tr:last-child td { border-bottom: none; }
+td.k { white-space: nowrap; }
+td.f { white-space: nowrap; }
+.tight td { padding-top: 1px; padding-bottom: 1px; }
+.note { font-size: 13px; color: var(--muted); }
+ul.rules { margin: 0; padding-left: 17px; }
+ul.rules li { margin: 0 0 2px 0; }
+ul.rules li::marker { color: var(--accent); }
+.sub2 { font-size: 11px; text-transform: uppercase; letter-spacing: 0.7px; color: var(--muted); font-weight: bold; margin: 6px 0 2px 0; }
+.hw { color: #b91c1c; font-weight: bold; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.crt { margin: 0; background: var(--crt); color: #c7d2fe; border-radius: 8px; padding: 8px 11px; font-family: "DejaVu Sans Mono", Consolas, monospace; font-size: 12px; line-height: 15px; white-space: pre; }
+.crt .in { color: #ffffff; font-weight: bold; }
+.crt .gap { color: #5b6a8a; }
+.crt .er { color: #fca5a5; }
+.crt .ok { color: #bef264; }
+.kbd { font-family: "DejaVu Sans Mono", Consolas, monospace; background: #f1f4f8; border: 1px solid #dde2ea; border-radius: 4px; padding: 0 4px; font-size: 13px; white-space: nowrap; }
+.yes { color: #15803d; font-weight: bold; }
+  .crt i { color: #bef264; font-style: normal; }
+  .crt b { color: #ffffff; font-weight: bold; }
+  td { padding-top: 4px; padding-bottom: 4px; }
+  .grp td:first-child { width: 104px; }
+  .err td:first-child { white-space: nowrap; }
+  .err code { font-size: 12.5px; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>asm on the board <span>· quick reference</span></h1>
+    <div class="sub">Hopper Assembly assembled on the v2 board itself, from files on the card: <b>asm</b> makes programs, <b>mku</b> makes pre-built units</div>
+  </div>
+  <div class="chips">
+    <div class="chip"><b>asm</b> sieve.asm</div>
+    <div class="chip"><b>asm -r</b> hello</div>
+    <div class="chip"><b>mku</b> float.asm</div>
+    <div class="chip">units in <b>/usr/include</b></div>
+  </div>
+</header>
+<main>
+    <!-- Column 1 -->
+    <div class="col">
+      <section class="panel">
+        <h2>Commands</h2>
+        <table>
+          <tr><th>Type</th><th>Does</th></tr>
+          <tr><td class="k"><code>asm source</code></td><td>assembles <code>source</code> (<code>.asm</code> may be left off) &rarr; the program beside it, named without <code>.asm</code></td></tr>
+          <tr><td class="k"><code>asm source program</code></td><td>the same, but writes it as <code>program</code></td></tr>
+          <tr><td class="k"><code>asm -r source [program]</code></td><td>then runs it, if it assembled (asm chains its name). After an error nothing runs</td></tr>
+          <tr><td class="k"><code>mku unit</code></td><td>builds the unit's pre-built image beside it: <code>float.asm</code> &rarr; <code>float.u</code></td></tr>
+        </table>
+        <table style="margin-top:6px">
+          <tr><th>Prints</th><th>When</th></tr>
+          <tr><td class="k"><code>/h/hello: 33 bytes</code></td><td>asm: the program's full path and size</td></tr>
+          <tr><td class="k"><code>/usr/include/system/float.u: 4456 bytes</code></td><td>mku: the image</td></tr>
+          <tr><td class="k"><code>/h/t/err.asm:6: syntax error</code></td><td>an error: file, line, message; then it stops</td></tr>
+        </table>
+        <div class="note" style="margin-top:5px"><b>asm</b> is in <b>/bin</b> (Install /bin). <b>mku</b> is <b>not</b> among Install /bin's programs: its source is <code>Applets/Asm/mku.asm</code>. <code>cc</code> chains <code>asm -r name.asm</code> to finish a C build.</div>
+      </section>
+
+      <section class="panel">
+        <h2>At the prompt</h2>
+<pre class="crt"><span class="in">/ $ cd /usr/src/asm</span>
+<span class="in">/usr/src/asm $ asm sieve.asm</span>
+/usr/src/asm/sieve: 457 bytes
+<span class="in">/usr/src/asm $ sieve</span>
+10 iterations
+
+1899 primes
+<span class="gap">…</span>
+<span class="in">/h $ asm -r hello</span>               <i>; hello.asm, below</i>
+/h/hello: 33 bytes
+<span class="in">/h $ /h/hello</span>                  <i>; chained by -r</i>
+Hello, world!
+<span class="in">/ $ mku /usr/include/system/float.asm</span>
+/usr/include/system/float.u: 4456 bytes
+<span class="in">/ $ asm /t/u.asm</span>
+<span class="er">/t/u.asm:1: 'program' or 'unit' expected</span></pre>
+      </section>
+
+      <section class="panel">
+        <h2>Reads and writes</h2>
+        <table class="grp">
+          <tr><td class="k"><b>asm reads</b></td><td>the source, then each unit at its <code>uses</code> line (once only); <code>/usr/include/images</code> at the start</td></tr>
+          <tr><td class="k"><b>asm writes</b></td><td>one executable file: loaded at <code>0x0B00</code>, run by typing its name</td></tr>
+          <tr><td class="k"><b>Code</b></td><td>the IDE's build <b>without its optimiser</b>, byte for byte: used methods in order of first use from <code>Hopper()</code>, each with its own <code>RTS</code>, then strings and arrays</td></tr>
+          <tr><td class="k"><b>Size</b></td><td>a little bigger and slower than the IDE's optimised build (Sieve 457 bytes, not 405)</td></tr>
+          <tr><td class="k"><b>mku reads</b></td><td><code>/usr/include/system/definitions.asm</code> (or <code>czp.asm</code> beside a unit in a folder named <code>c</code>), then the unit and what it uses</td></tr>
+          <tr><td class="k"><b>mku writes</b></td><td><code>name.u</code> beside the unit, lower case; only once the image is whole</td></tr>
+        </table>
+      </section>
+
+      <section class="panel" style="flex:1">
+        <h2>On the card <small>Install /usr puts them there, all lower case</small></h2>
+        <table class="tight">
+          <tr><td class="k"><code>/bin/asm</code></td><td>the assembler</td></tr>
+          <tr><td class="k"><code>/usr/include/system</code></td><td>the System units (<code>Applets\System</code>)</td></tr>
+          <tr><td class="k"><code>/usr/include/interface</code></td><td>the BIOS's interface (<code>Interface</code>)</td></tr>
+          <tr><td class="k"><code>/usr/include/c</code></td><td>the C runtime</td></tr>
+          <tr><td class="k"><code>/usr/include/images</code></td><td>the list of pre-built images</td></tr>
+          <tr><td class="k"><code>/usr/src/asm</code></td><td><span class="mono">blink crunch fibo mandelbrot nrl sieve stopwatch mandoled</span> <code>.asm</code></td></tr>
+        </table>
+        <div class="note" style="margin-top:4px"><code>mandoled.asm</code>: the Mandelbrot set in floating point on a 128 x 64 OLED; any key stops it.</div>
+      </section>
+    </div>
+
+    <!-- Column 2 -->
+    <div class="col">
+      <section class="panel">
+        <h2>A program <small>a BIOS applet, as in the IDE</small></h2>
+<pre class="crt"><b>program</b> Hello                     <i>// /h/hello.asm</i>
+{
+    <b>#define</b> CPU_65C02S
+    <b>uses</b> "../System/Definitions"    <i>// not in /System: found as</i>
+    <b>uses</b> "../System/Print"          <i>// /usr/include/system/print.asm</i>
+
+    <b>const string</b> msg = "Hello, world!\n";
+
+    Hopper()                         <i>// the entry point</i>
+    {
+        LDA #(msg % 256)
+        STA ZP.STRL
+        LDA #(msg / 256)
+        STA ZP.STRH
+        Print.String();              <i>// a call: JSR</i>
+    }
+}</pre>
+      </section>
+
+      <section class="panel">
+        <h2>What it takes <small>the language of Docs/Assembler.md</small></h2>
+        <table class="grp">
+          <tr><td class="k"><b>Files</b></td><td><code>program</code> · <code>unit</code> · <code>uses "path"</code> · <code>friend</code></td></tr>
+          <tr><td class="k"><b>Constants</b></td><td><code>const byte k = 1;</code> any type · <code>uint int word</code> are 16-bit · <code>const string s = "a" + "b";</code></td></tr>
+          <tr><td class="k"><b>Arrays</b></td><td><code>const byte[] t = { 1, 'A', "text" };</code> · <code>uint[]</code> 2-byte · a string inside gives its characters</td></tr>
+          <tr><td class="k"><b>Enums</b></td><td><code>enum E { A, B = 5, C }</code> · <code>flags F { X = 0x01 }</code></td></tr>
+          <tr><td class="k"><b>Methods</b></td><td><code>Name() { }</code> · <code>Name() inline { }</code> · <code>noopt</code> accepted (no optimiser)</td></tr>
+          <tr><td class="k"><b>If</b></td><td><code>if (Z) { } else if (C) { } else { }</code> · flags <code>Z NZ C NC MI PL V NV</code> · <code>if (BBS3, flags)</code></td></tr>
+          <tr><td class="k"><b>Loops</b></td><td><code>loop { }</code> · <code>break;</code> · <code>continue;</code> · <code>return;</code></td></tr>
+          <tr><td class="k"><b>Switch</b></td><td><code>switch (A|X|Y) { case 1: case 2: { } default: { } }</code>: compares and branches</td></tr>
+          <tr><td class="k"><b>Labels</b></td><td><code>done:</code> · <code>BNE done</code> · <code>BRA done</code> · <code>JMP done</code> · <code>BNE +4</code> / <code>-6</code></td></tr>
+          <tr><td class="k"><b>Instructions</b></td><td>every 65C02S instruction and mode: see the <b>65C02 sheet</b></td></tr>
+          <tr><td class="k"><b>Comments</b></td><td><code>// …</code> and <code>/* … */</code></td></tr>
+        </table>
+      </section>
+
+      <section class="panel">
+        <h2>Numbers and expressions <small>32-bit, signed, constant</small></h2>
+        <table class="grp">
+          <tr><td class="k"><b>Numbers</b></td><td><code>42</code> · <code>0x2A</code> · <code>0b101010</code> · <code>_</code> allowed: <code>0x12_34</code></td></tr>
+          <tr><td class="k"><b>Characters</b></td><td><code>'A'</code> · <code>'\n' '\r' '\t' '\0' '\e'</code> · <code>'\x41'</code> (also in strings)</td></tr>
+          <tr><td class="k"><b>Operators</b></td><td><code>* / %</code> · <code>+ -</code> · <code>&lt;&lt; &gt;&gt;</code> · <code>&lt; &gt; &lt;= &gt;= == !=</code> · <code>&amp; ^ |</code> · <code>&amp;&amp; ||</code> · unary <code>- ~ ! +</code> · <code>( )</code></td></tr>
+          <tr><td class="k"><b>Names</b></td><td><code>k</code> · <code>Unit.Name</code> · <code>Enum.Member</code> · <code>Unit.Enum.Member</code></td></tr>
+          <tr><td class="k"><b>Addresses</b></td><td>a method's or data's name is its address: <code>#(msg % 256)</code> low · <code>#(msg / 256)</code> high</td></tr>
+        </table>
+      </section>
+
+      <section class="panel" style="flex:1">
+        <h2>Conditions <small>as the IDE's preprocessor</small></h2>
+        <table class="grp">
+          <tr><td class="k"><b>Directives</b></td><td><code>#define</code> <code>#undef</code> <code>#ifdef</code> <code>#ifndef</code> <code>#else</code> <code>#endif</code> · <code>#error "text"</code> prints it and stops</td></tr>
+          <tr><td class="k"><b>#if</b></td><td><code>#if defined(A) &amp;&amp; !B || C</code> · parentheses</td></tr>
+          <tr><td class="k"><b>Defined</b></td><td><code>CPU_14MHZ</code> <code>W65C22_VIA</code> <code>UART_16C550</code> (the v2 board, as the IDE) · <code>HOPPER_BIOS_APPLET</code> by <code>System/Definitions</code></td></tr>
+          <tr><td class="k"><b>RELEASE</b></td><td><code>#define RELEASE</code> drops <code>BIT ZP.EmulatorPCL</code></td></tr>
+          <tr><td class="k"><b>Order</b></td><td>a <code>#define</code> before a <code>uses</code> is seen inside that unit</td></tr>
+        </table>
+      </section>
+    </div>
+
+    <!-- Column 3 -->
+    <div class="col">
+      <section class="panel">
+        <h2>Units <small>how <code>uses</code> finds a file</small></h2>
+        <table class="grp">
+          <tr><td class="k"><b>A unit</b></td><td>a file <code>unit Name { … }</code> of constants, data and methods; a program names it with <code>uses "path"</code> and calls <code>Name.Method();</code></td></tr>
+          <tr><td class="k"><b>Path</b></td><td>relative to the file, or from <code>/</code> · <code>.asm</code> added · <code>.</code> and <code>..</code> allowed</td></tr>
+          <tr><td class="k"><b>Tries</b></td><td><code>BIOSInterface.asm</code>, <code>BIOSInterface</code>, then both with the last part lower case (a card name is at most 15 characters)</td></tr>
+          <tr><td class="k"><b>Else</b></td><td><code>/usr/include/</code> + the path's last two parts, lower case: <code>"../Applets/System/Print"</code> &rarr; <code>/usr/include/system/print.asm</code></td></tr>
+          <tr><td class="k"><b>Neither</b></td><td><code>file not found: /h/Lib/Missing.asm or /usr/include/lib/missing.asm</code></td></tr>
+        </table>
+        <div class="note" style="margin-top:4px">The IDE's assembler does not look in <code>/usr/include</code>.</div>
+      </section>
+
+      <section class="panel">
+        <h2>Pre-built units <small><code>.u</code>: a unit the assembler has already compiled</small></h2>
+        <table class="grp">
+          <tr><td class="k"><b>Made by</b></td><td>Install /usr (each unit of 10,000 bytes or more), or <code>mku</code> on the board: the same bytes</td></tr>
+          <tr><td class="k"><b>Units</b></td><td>Float, Long, screen, ZeroPage, CMath, COled: about 15% of their source</td></tr>
+          <tr><td class="k"><b>Found</b></td><td>only if <code>/usr/include/images</code> lists it; anywhere else asm reads the source</td></tr>
+          <tr><td class="k"><b>Used while</b></td><td>its version is 1 · the symbols its <code>#if</code>s look at are as when built · the source's size and checksum match</td></tr>
+          <tr><td class="k"><b>Else</b></td><td>asm reads the source. The program is the same either way</td></tr>
+        </table>
+        <table style="margin-top:6px">
+          <tr><th>mku on</th><th style="text-align:right">Source</th><th style="text-align:right">Image</th><th style="text-align:right">Time, 14 MHz</th></tr>
+          <tr><td><code>float.asm</code></td><td style="text-align:right">25,313</td><td style="text-align:right">4,456</td><td style="text-align:right">1.22 s</td></tr>
+          <tr><td><code>screen.asm</code></td><td style="text-align:right">16,301</td><td style="text-align:right">5,183</td><td style="text-align:right">1.09 s</td></tr>
+          <tr><td><code>long.asm</code></td><td style="text-align:right">13,316</td><td style="text-align:right">2,254</td><td style="text-align:right">0.76 s</td></tr>
+        </table>
+        <div class="sub2">mku refuses <small style="text-transform:none;letter-spacing:0;font-weight:normal">(<code>/t/u.asm: no image: </code>reason)</small></div>
+        <ul class="rules">
+          <li>a program, a <code>bank</code> unit · it <code>#define</code>s or <code>#undef</code>s · it looks at a symbol a unit it uses changes</li>
+          <li>a name of another unit without its unit · a constant that depends on an address</li>
+          <li>an operand not an address plus a constant (or its low or high byte) · <code>BIT ZP.EmulatorPCL</code></li>
+          <li>an inline method with a long branch or <code>return</code> · too many names, references or uses</li>
+        </ul>
+      </section>
+
+      <section class="panel">
+        <h2>Not taken <small>asm says so, or ignores it</small></h2>
+        <table class="grp">
+          <tr><td class="k"><b>Refused</b></td><td>a switch the IDE makes a jump table (X or Y, over 8 cases, each one call) · label tables · <code>bank</code> units · ROM programs, <code>IRQ()</code>, <code>NMI()</code></td></tr>
+          <tr><td class="k"><b>Ignored</b></td><td><code>reserve</code> · other <code>#</code> lines · the optimiser</td></tr>
+          <tr><td class="k"><b>Not checked</b></td><td>private names from another unit · a name in two units · instructions the CPU lacks · immediates over a byte</td></tr>
+        </table>
+      </section>
+
+      <section class="panel" style="flex:1">
+        <h2>Limits <small>and memory</small></h2>
+        <table class="grp tight">
+          <tr><td class="k"><b>Files</b></td><td>32 a build · a path up to 126 characters · a card name up to 15</td></tr>
+          <tr><td class="k"><b>Per method</b></td><td>255 labels · 255 branches</td></tr>
+          <tr><td class="k"><b>Per program</b></td><td>128 methods · 128 strings or arrays · at most 32,767 bytes</td></tr>
+          <tr><td class="k"><b>Memory</b></td><td>asm's code 0x0B00-0x3DFA; its arena to 0xCFFF, about 36K. Full: it starts again in two passes, keeping only what <code>Hopper()</code> reaches (about 65% more time)</td></tr>
+          <tr><td class="k"><b>Speed</b></td><td><code>sieve.asm</code> from <code>sieve.c</code> 0.34 s · <code>fmandel.asm</code> 1.72 s, 1.24 s with pre-built units</td></tr>
+        </table>
+      </section>
+    </div>
+</main>
+<footer>
+  <span>The design: <span class="mono">Docs/Asm.md</span>, <span class="mono">Docs/AsmUnits.md</span>, <span class="mono">man asm</span> · the code: <span class="mono">Applets/Asm</span> (<span class="mono">asm.asm</span>, <span class="mono">mku.asm</span> and their units)</span>
+  <span>Messages as the code prints them</span>
+</footer>
+</body>
+</html>
