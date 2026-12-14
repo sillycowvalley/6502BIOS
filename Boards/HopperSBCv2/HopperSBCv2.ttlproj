@@ -1688,7 +1688,7 @@
         "deviceId": "0837787729eac7568368739a49147f84",
         "unitLetter": "",
         "position": {
-          "x": 167,
+          "x": 157,
           "y": 193
         },
         "label": "USB",
@@ -2428,7 +2428,7 @@
         "id": "efc701dfe30c4e8d8048df76cc9864ce",
         "label": "",
         "position": {
-          "x": 170,
+          "x": 160,
           "y": 204
         },
         "rotation": 0,
@@ -11872,6 +11872,33 @@
         "textColor": "Navy",
         "program": null,
         "pinMap": null
+      },
+      {
+        "type": "netlabel",
+        "id": "b2f1db4b1fd24aa2941f92a241e788d7",
+        "label": "5V_USB",
+        "position": {
+          "x": 171,
+          "y": 193
+        },
+        "rotation": 180,
+        "layer": 0,
+        "frequencyHz": null,
+        "dutyCycle": null,
+        "startHigh": null,
+        "designator": null,
+        "width": 1,
+        "height": null,
+        "filled": null,
+        "fillColor": null,
+        "borderColor": null,
+        "startBit": 0,
+        "mirrored": false,
+        "color": "Teal",
+        "fontSize": null,
+        "textColor": null,
+        "program": null,
+        "pinMap": null
       }
     ],
     "connections": [
@@ -17964,6 +17991,20 @@
           "external": false
         },
         "color": "Red"
+      },
+      {
+        "id": "c26495da3d9f4d0c8dd665958b8bce90",
+        "a": {
+          "itemId": "48cdf9fe6843434d575614e752218f09",
+          "pinNumber": 3,
+          "external": false
+        },
+        "b": {
+          "itemId": "b2f1db4b1fd24aa2941f92a241e788d7",
+          "pinNumber": 1,
+          "external": false
+        },
+        "color": "Teal"
       }
     ],
     "links": [],
