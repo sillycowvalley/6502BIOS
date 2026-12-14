@@ -116,8 +116,8 @@ public class BinTests
     }
 
     /// <summary>
-    /// Every source Install /usr sends fits a BIOS file (float.asm and screenbuffer.asm are the
-    /// largest): one over the limit would be left out, with a warning.
+    /// Every source Install /usr sends fits a BIOS file (screenbuffer.asm is the largest, then
+    /// float.asm): one over the limit would be left out, with a warning.
     /// </summary>
     [Fact]
     public void EveryUsrFileFitsABiosFile()
@@ -126,6 +126,7 @@ public class BinTests
         var files = UsrFiles.Find(null, leftOut);
         Assert.Empty(leftOut);
         Assert.Contains(files, f => f.Path == "/usr/include/system/float.asm");
+        Assert.Contains(files, f => f.Path == "/usr/include/system/floatprint.asm");   // float.asm uses it
         Assert.Contains(files, f => f.Path == "/usr/include/system/screenbuffer");
         Assert.Contains("big.asm (40,000 bytes)", UsrFiles.LeftOutMessage(new List<string> { "Applets/System/big.asm (40,000 bytes)" }));
         Assert.Null(UsrFiles.LeftOutMessage(new List<string>()));
