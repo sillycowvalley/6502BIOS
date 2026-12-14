@@ -150,12 +150,13 @@ vmprog           3 v</pre>
           <div class="err"><code>x: directory not empty</code> · a file: <code>f: file not found</code></div>
         </div>
         <div class="cmd">
-          <div class="syn"><b>du</b> [<b>-s</b>] [<i>path ...</i>]</div>
-          <div class="what">bytes a folder uses on the disk, with all in it: each folder in it, then the folder itself, 7 wide. No <i>path</i>: <code>.</code></div>
-          <div class="opt"><code>-s</code> only the folder named · a file takes whole 512-byte sectors</div>
+          <div class="syn"><b>du</b> [<b>-s</b>] [<b>-a</b>] [<i>path ...</i>]</div>
+          <div class="what">bytes a folder uses on the disk, with all in it: each folder in it, then the folder itself; a line: bytes, a tab, the path. No <i>path</i>: <code>.</code> · a file named: its own</div>
+          <div class="opt"><code>-s</code> only the folder named · <code>-a</code> a line for every file too</div>
+          <div class="note" style="margin:1px 0 0 16px">a file takes whole 512-byte sectors, as <b>df</b> counts; an empty file or a folder: 0</div>
 <pre class="crt"><span class="in">/ $ du docs</span>
-      0 docs/old
-   2048 docs</pre>
+0       docs/old
+2048    docs</pre>
         </div>
         <div class="cmd">
           <div class="syn"><b>df</b></div>
@@ -186,7 +187,7 @@ vmprog           3 v</pre>
         <div class="cmd">
           <div class="syn"><b>touch</b> <i>path ...</i></div>
           <div class="what">make each file that is not there, empty; one that is there is left as it is</div>
-          <div class="err"><code>nowhere/x: file not found</code> (a folder on the way missing)</div>
+          <div class="err"><code>nowhere/x: file not found</code> (a folder on the way missing) · a folder: <code>d: is a directory</code></div>
         </div>
         <div class="cmd">
           <div class="sub2" style="margin-top:0">One fails, the rest go on</div>
@@ -213,8 +214,8 @@ first</pre>
         </div>
         <div class="cmd">
           <div class="syn"><b>more</b> <i>path ...</i></div>
-          <div class="what">a screen at a time: after 23 lines <b>--More--</b> on the 24th waits; a line over 80 counts as the lines it takes</div>
-          <div class="opt"><span class="kbd">Space</span> next screen · <span class="kbd">Enter</span> one more line · <span class="kbd">q</span> or <span class="kbd">Ctrl+C</span> stop</div>
+          <div class="what">a screen at a time: after 23 lines <b>--More--</b> on the 24th waits; a line over 80 counts as the lines it takes; several files: each name between two lines of colons</div>
+          <div class="opt"><span class="kbd">Enter</span> one more line · <span class="kbd">q</span> <span class="kbd">Q</span> <span class="kbd">Ctrl+C</span> <span class="kbd">Ctrl+D</span> stop · any other key: next screen</div>
         </div>
         <div class="cmd">
           <div class="syn"><b>head</b> [<b>-n</b> <i>count</i>] <i>path ...</i></div>
@@ -225,7 +226,7 @@ first</pre>
           <div class="syn"><b>tail</b> [<b>-n</b> <i>count</i>] <i>path ...</i></div>
           <div class="what">the last 10 lines of each file, or <i>count</i>; reads each file twice</div>
           <div class="opt"><code>-n 5</code> five lines · <code>-5</code> the same</div>
-          <div class="err"><code>x: not a number</code> · several files: each starts <code>==&gt; path &lt;==</code> (also <b>more</b>, <b>head</b>)</div>
+          <div class="err"><code>x: not a number</code> · several files: each starts <code>==&gt; path &lt;==</code> (also <b>head</b>)</div>
 <pre class="crt"><span class="in">/ $ head -1 short long</span>
 ==&gt; short &lt;==
 a
@@ -240,13 +241,12 @@ line 1</pre>
       3       9      45 notes</pre>
         </div>
         <div class="cmd">
-          <div class="syn"><b>grep</b> [<b>-v</b>] [<b>-c</b>] [<b>-n</b>] <i>text path ...</i></div>
-          <div class="what">print the lines that hold <i>text</i>: fixed text, no patterns, case matters; first 255 characters of a line</div>
+          <div class="syn"><b>grep</b> [<b>-vcnilq</b>] <i>text path ...</i></div>
+          <div class="what">print the lines that hold <i>text</i>: fixed text, no patterns, case matters; first 255 characters of a line; options together: <code>-vn</code></div>
           <table class="tight" style="margin:2px 0 0 16px; width:calc(100% - 16px)">
-            <tr><td class="k"><code>-v</code></td><td>the lines that do <b>not</b> hold it</td></tr>
-            <tr><td class="k"><code>-c</code></td><td>only how many lines</td></tr>
-            <tr><td class="k"><code>-n</code></td><td>each line's number and <b>:</b> first</td></tr>
-            <tr><td class="k"><code>-vn</code></td><td>options may be written together</td></tr>
+            <tr><td class="k"><code>-v</code></td><td>the lines that do <b>not</b> hold it</td><td class="k"><code>-i</code></td><td>case does not matter</td></tr>
+            <tr><td class="k"><code>-c</code></td><td>only how many lines</td><td class="k"><code>-l</code></td><td>only the files' names</td></tr>
+            <tr><td class="k"><code>-n</code></td><td>each line's number and <b>:</b> first</td><td class="k"><code>-q</code></td><td>nothing: only the exit status</td></tr>
           </table>
           <div class="pair">
 <pre class="crt"><span class="in">/ $ grep -n apple a</span>
@@ -259,15 +259,23 @@ line 1</pre>
 a:0
 b:300</pre>
           </div>
-          <div class="err">several files: each line starts <code>path:</code></div>
+          <div class="err">several files: each line starts <code>path:</code> · status 0: a line selected; <b>Failed</b>: none, or a file not read</div>
         </div>
         <div class="cmd">
-          <div class="syn"><b>cmp</b> <i>a b</i></div>
+          <div class="syn"><b>cmp</b> [<b>-s</b>] [<b>-l</b>] <i>a b</i></div>
           <div class="what">compare byte by byte: nothing when the same; else the first place they differ, from 1; <i>a</i> read into RAM: up to about 50K</div>
+          <div class="opt"><code>-l</code> every byte that differs: its number, 5 wide, the two bytes in octal · <code>-s</code> print nothing</div>
+          <div class="pair">
 <pre class="crt"><span class="in">/ $ cmp x z</span>
 x z differ: char 2501, line 358
 <span class="in">/ $ cmp short x</span>
 EOF on short</pre>
+<pre class="crt"><span class="in">/ $ cmp -l x z</span>
+ 2501 142 172
+<span class="in">/ $ cmp -s x z</span>
+</pre>
+          </div>
+          <div class="err">status 0: the same · <b>Failed</b>: they differ, or one cannot be read</div>
         </div>
       </section>
 
@@ -288,33 +296,35 @@ EOF on short</pre>
       <section class="panel">
         <h2>Other commands</h2>
         <div class="cmd">
-          <div class="syn"><b>echo</b> [<b>-n</b>] [<i>word ...</i>]</div>
-          <div class="what">print the words, one space between, then a line end; several spaces print as one</div>
-          <div class="opt"><code>-n</code> no line end</div>
+          <div class="syn"><b>echo</b> [<i>word ...</i>]</div>
+          <div class="what">print the words, one space between, then a line end; several spaces print as one; no options: <code>-n</code> prints as a word</div>
+<div class="pair">
 <pre class="crt"><span class="in">/ $ echo hello   world</span>
 hello world</pre>
+<pre class="crt"><span class="in">/ $ echo -n no.end</span>
+-n no.end</pre>
+          </div>
         </div>
         <div class="cmd">
           <div class="syn"><b>time</b> <i>command</i> [<i>args ...</i>]</div>
-          <div class="what">run <i>command</i>, then print the real time, seconds to the hundredth; also when it fails, not after <span class="kbd">Ctrl+C</span>. Chains two lines: the command, then <code>time -r</code> <i>start</i></div>
+          <div class="what">run <i>command</i>, then print the real time, seconds to the hundredth; also when it fails (then <b>time</b> fails too), not after <span class="kbd">Ctrl+C</span>. Chains two quiet lines: the command, then <code>time -r</code> <i>start</i></div>
 <pre class="crt"><span class="in">/c $ time cc -r hello</span>
-<span class="gap">/c $ cc -r hello
-...
-/c $ hello</span>
+Compiling hello.c
+Wrote hello.asm
+hello: 40 bytes
 Hello World!
-<span class="gap">/c $ time -r 00000018</span>
 <span class="ok">real 0.20</span></pre>
           <div class="err"><code>usage: time command [args ...]</code> · over 63 characters: <code>filename too long</code></div>
         </div>
         <div class="cmd">
           <div class="syn"><b>man</b> [<i>section</i>] <i>name ...</i></div>
-          <div class="what">show the manual's page for each name (<code>/usr/man/man1</code>); <i>section</i> a digit 1-9; paged like <b>more</b></div>
+          <div class="what">the manual's page for each name (<code>/usr/man/man1</code>); <i>section</i> a digit 1-9; paged like <b>more</b></div>
           <div class="opt"><code>man ls</code> · <code>man 1 ls</code> · <code>man sh</code> the shell · <code>man man</code> the macros</div>
           <div class="err"><code>No manual entry for name.</code> · a page over 12K: <code>out of memory</code></div>
         </div>
         <div class="cmd">
           <div class="syn"><b>diskerr</b></div>
-          <div class="what">why the last <code>disk error</code> happened</div>
+          <div class="what">why the last <code>disk error</code> happened · none: <code style="color:#b91c1c">no disk error since reset</code></div>
 <pre class="crt"><span class="in">/ $ diskerr</span>
 busy, cmd 30, sector 0142, status D0, error 00</pre>
           <table class="tight" style="margin:3px 0 0 16px; width:calc(100% - 16px)">
@@ -325,11 +335,10 @@ busy, cmd 30, sector 0142, status D0, error 00</pre>
             <tr><td class="k"><b>bad chain</b></td><td>a file's chain leads to a sector that is not data</td></tr>
             <tr><td class="k"><b>card too small</b></td><td>for the file system</td></tr>
           </table>
-          <div class="err">none: <code>no disk error since reset</code></div>
         </div>
         <div class="cmd">
           <div class="syn"><b>receive</b> [<i>path</i>]</div>
-          <div class="what">prints <code>ready</code>, saves what arrives on the serial port; the IDE drives it (Install /bin, Install /usr, Copy File to Board)</div>
+          <div class="what">prints <code>ready</code>, saves what arrives on the serial port; the IDE drives it (Install, Copy File to Board)</div>
           <table class="tight" style="margin:2px 0 0 16px; width:calc(100% - 16px)">
             <tr><td class="k">no <i>path</i></td><td>the IDE's packed stream of files: <code>saved</code> <i>path</i> for each</td></tr>
             <tr><td class="k"><i>path</i></td><td>hex digit pairs, <code>.</code> ends: <code>saved 0x</code><i>NNNN</i><code> bytes</code></td></tr>
@@ -355,7 +364,8 @@ busy, cmd 30, sector 0142, status D0, error 00</pre>
           <li>No path where one is needed: <code>filename expected</code>.</li>
           <li>Options come before the paths.</li>
           <li>Each has a page: <code>man</code> <i>name</i>.</li>
-          <li><b>edit cc cc2 vasm vm asm int</b> are in /bin too: each has its own sheet and page.</li>
+          <li>Exit status of a line: 0, <b>Failed</b> (2) or the error; the next reads it (<code>man sh</code>).</li>
+          <li><b>edit cc cc2 vasm vm asm mku int pas turbo</b> are in /bin too: see their pages; most have a sheet.</li>
         </ul>
       </section>
     </div>
