@@ -244,11 +244,11 @@ disk 33389568 bytes free
       <tr><th>Program</th><th>Does</th></tr>
       <tr><td class="k">ls [-l] [path]</td><td>list a folder; folders end in <b>/</b>. <b>-l</b>: length, <b>x</b> program, <b>v</b> VM program</td></tr>
       <tr><td class="k">pwd</td><td>print the current folder</td></tr>
-      <tr><td class="k">mkdir path...</td><td>make folders</td></tr>
+      <tr><td class="k">mkdir [-p] path...</td><td>make folders; <b>-p</b>: and those on the way</td></tr>
       <tr><td class="k">rmdir path...</td><td>remove empty folders</td></tr>
-      <tr><td class="k">rm path...</td><td>remove files (or empty folders)</td></tr>
-      <tr><td class="k">mv from to</td><td>rename, or move into folder <b>to</b></td></tr>
-      <tr><td class="k">cp from to</td><td>copy (up to about 50K), keeps flags</td></tr>
+      <tr><td class="k">rm [-r] path...</td><td>remove files (or empty folders); <b>-r</b>: folders and all in them</td></tr>
+      <tr><td class="k">mv from... to</td><td>rename, or move into folder <b>to</b></td></tr>
+      <tr><td class="k">cp from... to</td><td>copy (up to about 50K), keeps flags</td></tr>
       <tr><td class="k">cat path...</td><td>print files</td></tr>
       <tr><td class="k">df</td><td>free disk space in bytes</td></tr>
       <tr><td class="k">time command...</td><td>run it, then <b>real 1.23</b> (seconds)</td></tr>
