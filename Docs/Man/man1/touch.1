@@ -7,7 +7,7 @@ touch \- make empty files
 .SH DESCRIPTION
 .B touch
 makes each file that is not there, empty.
-A file or folder that is there is left as it is: the board has no clock, so a file has no
+A file that is there is left as it is: the board has no clock, so a file has no
 time to change.
 .SH "SEE ALSO"
 .BR mkdir (1)
@@ -18,7 +18,9 @@ and
 .B touch
 goes on with the next:
 .B "file not found"
-when a folder on the way is missing.
+when a folder on the way is missing,
+.B "is a directory"
+for a folder.
 .B "filename expected"
 with no
 .IR path .
