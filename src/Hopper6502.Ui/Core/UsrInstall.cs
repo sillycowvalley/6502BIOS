@@ -72,7 +72,7 @@ public static class UsrFiles
                 string name = BoardName(Path.GetFileName(path));
                 if (name.Length == 0 || files.Any(f => f.Path == to + "/" + name)) continue;
                 byte[] data = WithoutCarriageReturns(store.ReadBytes(path));
-                if (data.Length > MaxFileSize)                    // too big for a BIOS file (screenbuffer.asm)
+                if (data.Length > MaxFileSize)                    // too big for a BIOS file
                 {
                     leftOut?.Add($"{from}/{Path.GetFileName(path)} ({data.Length:N0} bytes)");
                     continue;

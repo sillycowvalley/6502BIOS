@@ -116,18 +116,18 @@ public class BinTests
     }
 
     /// <summary>
-    /// Install /usr leaves out a source over the BIOS's file size and says so; only
-    /// screenbuffer.asm is that big (float.asm must stay under it: asm and cc programs use it).
+    /// Every source Install /usr sends fits a BIOS file (float.asm and screenbuffer.asm are the
+    /// largest): one over the limit would be left out, with a warning.
     /// </summary>
     [Fact]
-    public void OnlyScreenbufferIsTooBigForUsr()
+    public void EveryUsrFileFitsABiosFile()
     {
         var leftOut = new List<string>();
         var files = UsrFiles.Find(null, leftOut);
-        Assert.Single(leftOut);
-        Assert.StartsWith("Applets/System/screenbuffer.asm (", leftOut[0]);
+        Assert.Empty(leftOut);
         Assert.Contains(files, f => f.Path == "/usr/include/system/float.asm");
-        Assert.Contains("screenbuffer.asm", UsrFiles.LeftOutMessage(leftOut));
+        Assert.Contains(files, f => f.Path == "/usr/include/system/screenbuffer");
+        Assert.Contains("big.asm (40,000 bytes)", UsrFiles.LeftOutMessage(new List<string> { "Applets/System/big.asm (40,000 bytes)" }));
         Assert.Null(UsrFiles.LeftOutMessage(new List<string>()));
     }
 
