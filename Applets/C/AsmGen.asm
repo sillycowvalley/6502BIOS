@@ -154,8 +154,11 @@ unit AsmGen
         Cpy = 92,
         Jmp = 96,
         Tya = 100,
+        Bmi = 104,
+        Bpl = 108,
+        Bra = 112,
     }
-    const string mnemonics = "LDA STA LDY INY CLC SEC ADC SBC CMP ORA AND EOR PHA PLA STZ INC DEC ASL ROL BNE BEQ BCS BCC CPY JMP TYA ";
+    const string mnemonics = "LDA STA LDY INY CLC SEC ADC SBC CMP ORA AND EOR PHA PLA STZ INC DEC ASL ROL BNE BEQ BCS BCC CPY JMP TYA BMI BPL BRA ";
 
     const byte[] widths   = { 0, 1, 2, 2, 4, 4 };
     const byte[] condText = { 'Z', 0, 0, 'N', 'Z', 0, 'C', 0, 0, 'N', 'C', 0, 'M', 'I', 0, 'P', 'L', 0 };
@@ -874,6 +877,8 @@ unit AsmGen
                 LDA [ZP.IDX], Y
                 CMP #AST.UnaryOpType.Dereference
                 if (Z) { LDA #CType.Char return; }
+                CMP #AST.UnaryOpType.Not
+                if (Z) { LDA #CType.Int return; }
                 child();
                 typeOf();
                 LDX #CType.Int
@@ -1922,9 +1927,7 @@ unit AsmGen
             if (NC)
             {
                 // a comparison, && or ||: 0 or 1
-                genCond();
-                materialise();
-                LDA #CType.Int
+                genBool();
                 return;
             }
         }
@@ -2259,22 +2262,17 @@ unit AsmGen
         pullNext();
     }
 
-    // TOP = 1 if condition A holds, else 0 (an int)
-    materialise()
+    // TOP = 1 if the condition in IDX holds, else 0. Out: A = CType.Int
+    genBool()
     {
-        openIf();
-        LDA #1
-        ldaImm();
-        elseBlock();
-        LDA #0
-        ldaImm();
-        closeBlock();
+        genLogic();
         LDX #Op.Sta
         LDA #0
         opTopX();
         LDX #Op.Stz
         LDA #1
         opTopX();
+        LDA #CType.Int
     }
 
     // -x or *p. Out: A = the type
@@ -2293,6 +2291,8 @@ unit AsmGen
             LDA #CType.Char
             return;
         }
+        CMP #AST.UnaryOpType.Not
+        if (Z) { genBool(); return; }
         CMP #AST.UnaryOpType.Minus
         if (NZ)
         {
@@ -3247,7 +3247,8 @@ unit AsmGen
 
     // ---------------------------------------------------------------- conditions
 
-    // Writes code that leaves condition A (Cond) true when the expression in IDX is not 0.
+    // Writes code that leaves condition A (Cond) true when the expression in IDX is not 0
+    // (&&, || and ! are genBranch's: here they are values).
     genCond()
     {
         nodeType();
@@ -3256,10 +3257,6 @@ unit AsmGen
         {
             LDY #AST.iBinOp
             LDA [ZP.IDX], Y
-            CMP #AST.BinOpType.LogicalOr
-            if (Z) { genOr(); return; }
-            CMP #AST.BinOpType.LogicalAnd
-            if (Z) { genAnd(); return; }
             CMP #AST.BinOpType.LT
             if (C)
             {
@@ -3328,54 +3325,136 @@ unit AsmGen
         }
     }
 
-    // a && b: NZ if both hold
-    genAnd()
+    // The condition in IDX as a value: A = 1 if it holds, else 0
+    // (genBranch to Lnn, LDA #1, BRA Lnn+1, Lnn: LDA #0, Lnn+1:)
+    genLogic()
     {
-        AST.PushIdx();
-        child();
-        genCond();
-        openIf();
-        AST.PopIdx();
-        child();
-        next();
-        genCond();
-        openIf();
+        newLabels();
+        PHA
+        LDX #0
+        genBranch();
         LDA #1
         ldaImm();
-        elseBlock();
+        PLA
+        PHA
+        elseLabels();
         LDA #0
         ldaImm();
-        closeBlock();
-        elseBlock();
-        LDA #0
-        ldaImm();
-        closeBlock();
-        LDA #Cond.IsNZ
+        PLA
+        INC A
+        labelLine();
     }
 
-    // a || b: NZ if either holds
-    genOr()
+    // BRA Lnn+1, Lnn: for A = nn
+    elseLabels()
     {
-        AST.PushIdx();
-        child();
+        PHA
+        INC A
+        LDX #Op.Bra
+        opLabel();
+        PLA
+        labelLine();
+    }
+
+    // Branches to the label A when the condition in IDX is X (1: true, 0: false), and falls
+    // through when it is not. && and || go side by side, the right side only if the left did not
+    // decide (a && b: a false goes; a || b: a true goes), and ! turns the sense, so no 0 or 1 is
+    // made: a comparison branches on its flags.
+    genBranch()
+    {
+        PHA                         // the label
+        PHX                         // the sense
+        nodeType();
+        CMP #AST.NodeType.UnaryOp
+        if (Z)
+        {
+            LDY #AST.iUnaryOp
+            LDA [ZP.IDX], Y
+            CMP #AST.UnaryOpType.Not
+            if (Z)
+            {
+                child();
+                PLA
+                EOR #1
+                TAX
+                PLA
+                genBranch();
+                return;
+            }
+        }
+        logicK();
+        if (C)
+        {
+            // && (A = 0) or || (A = 1): its left side branches on A, to the label if that is the
+            // sense, else past the right side (a new label)
+            STA gTemp
+            TSX
+            LDA 0x0102, X           // the label
+            LDY 0x0101, X           // the sense
+            CPY gTemp
+            if (NZ) { newLabels(); }
+            PHA                     // the left side's label
+            AST.PushIdx();
+            child();
+            TSX
+            LDA 0x0103, X
+            LDX gTemp
+            genBranch();
+            AST.PopIdx();
+            child();
+            next();
+            TSX
+            LDY 0x0102, X           // the sense
+            LDA 0x0103, X           // the label
+            PHY
+            PLX
+            genBranch();
+            PLA                     // the left side's label
+            PLX
+            PLY
+            STA gTemp
+            CPY gTemp
+            if (NZ) { labelLine(); }
+            return;
+        }
         genCond();
-        openIf();
-        LDA #1
-        ldaImm();
-        elseBlock();
-        AST.PopIdx();
-        child();
-        next();
-        genCond();
-        openIf();
-        LDA #1
-        ldaImm();
-        elseBlock();
-        LDA #0
-        ldaImm();
-        closeBlock();
-        closeBlock();
-        LDA #Cond.IsNZ
+        PLX                         // the sense
+        if (Z) { EOR #1 }
+        TAX
+        LDA condBranch, X
+        TAX
+        PLA                         // the label
+        opLabel();
+    }
+    // the branch taken when each Cond holds
+    const byte[] condBranch = { Op.Beq, Op.Bne, Op.Bcs, Op.Bcc, Op.Bmi, Op.Bpl };
+
+    // For the node in IDX: && (A = 0) or || (A = 1) and C set, else C clear
+    logicK()
+    {
+        nodeType();
+        CMP #AST.NodeType.BinOp
+        if (NZ) { CLC return; }
+        LDY #AST.iBinOp
+        LDA [ZP.IDX], Y
+        CMP #AST.BinOpType.LogicalOr
+        if (Z) { LDA #1 SEC return; }
+        CMP #AST.BinOpType.LogicalAnd
+        if (Z) { LDA #0 SEC return; }
+        CLC
+    }
+
+    // A = the next two labels, Lnn and Lnn+1 (never LDA, which asm would take for the instruction)
+    newLabels()
+    {
+        LDA piLabel
+        CMP #0xDA
+        if (Z) { INC A INC A }
+        PHA
+        INC A
+        INC A
+        STA piLabel
+        PLA
     }
 
     // left op right for the comparison operator A. Out: A = the condition that is true when it holds
@@ -4732,14 +4811,20 @@ unit AsmGen
         genExpr();
     }
 
+    // The condition branches to Lnn when it does not hold (genBranch): then, Lnn: or then,
+    // BRA Lnn+1, Lnn: else, Lnn+1:
     genIf()
     {
         LDA piValid                 // what the branches start from
         PHA
+        newLabels();
+        PHA                         // Lnn
         AST.PushIdx();
         child();
-        genCond();
-        openIf();
+        TSX
+        LDA 0x0103, X
+        LDX #0
+        genBranch();
         AST.PopIdx();
         child();
         next();                     // then
@@ -4750,13 +4835,19 @@ unit AsmGen
         isNull();
         if (NZ)
         {
-            PLA
+            PLA                     // Lnn
             PHA
+            elseLabels();
+            TSX
+            LDA 0x0102, X
             STA piValid
-            elseBlock();
             genStatement();
+            PLA
+            INC A
+            PHA                     // Lnn+1
         }
-        closeBlock();
+        PLA
+        labelLine();
         PLA
         STA piValid
     }
@@ -4785,9 +4876,11 @@ unit AsmGen
         DEC loopDepth
     }
 
-    // if (!condition) { break; } for the condition in IDX (nothing for a literal that is not 0)
+    // A loop's test at its top: a branch to the label A (the place after the loop) unless the
+    // condition in IDX holds (nothing for a literal that is not 0)
     exitUnless()
     {
+        PHA
         nodeType();
         CMP #AST.NodeType.IntLit
         if (Z)
@@ -4797,33 +4890,36 @@ unit AsmGen
             ORA srcValue1
             ORA srcValue2
             ORA srcValue3
-            if (NZ) { return; }
+            if (NZ) { PLA return; }
         }
-        genCond();
-        EOR #1                      // the opposite condition
-        openIf();
-        LDA #(tBreak % 256)
-        LDY #(tBreak / 256)
-        line();
-        closeBlock();
+        PLA
+        LDX #0
+        genBranch();
     }
 
+    // loop { test, body } Lnn: (the test branches to Lnn when the condition does not hold)
     genWhile()
     {
         piTry();
         if (C) { return; }
         LDA piValid
         PHA
+        newLabels();
+        PHA                         // Lnn: after the loop
         AST.PushIdx();
         LDA #0
         enterLoop();
         child();
+        TSX
+        LDA 0x0103, X
         exitUnless();
         AST.PopIdx();
         child();
         next();
         genStatement();
         exitLoop();
+        PLA
+        labelLine();
         PLA
         STA piValid
     }
@@ -4845,20 +4941,21 @@ unit AsmGen
         STA forNodeL
     }
 
+    // init, loop { test, body, next } Lnn: (as genWhile)
     genForLoop()
     {
         LDA piValid
         PHA
-        AST.PushIdx();
         piTry();
         if (C)
         {
             PLA
-            PLA
-            PLA
             STA piValid
             return;
         }
+        newLabels();
+        PHA                         // Lnn: after the loop
+        AST.PushIdx();
         LDY #AST.iForInit
         AST.FollowIDX();
         isNull();
@@ -4869,7 +4966,12 @@ unit AsmGen
         LDY #AST.iForExit
         AST.FollowIDX();
         isNull();
-        if (NZ) { exitUnless(); }
+        if (NZ)
+        {
+            TSX
+            LDA 0x0103, X
+            exitUnless();
+        }
         AST.PeekIdx();
         child();
         genStatement();
@@ -4879,6 +4981,8 @@ unit AsmGen
         isNull();
         if (NZ) { genEffect(); }
         exitLoop();
+        PLA
+        labelLine();
         PLA
         STA piValid
     }
@@ -6242,10 +6346,10 @@ unit AsmGen
         CLC
         ADC [ZP.IDY], Y
         STA piRec+rSlot, X
-        LDA piLabel
+        PHX
+        newLabels();
+        PLX
         STA piRec+rLabel, X
-        INC piLabel
-        INC piLabel
         LDA loopDepth
         INC A
         STA piRec+rDepth, X

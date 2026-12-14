@@ -143,7 +143,7 @@ more than 10%.
 | Source | Cycles | Time | With pre-built units | Time |
 |---|---:|---:|---:|---:|
 | `sieve.asm` (5.6 KB, from `sieve.c`) | 4,932,076 | 0.35 s | 4,867,381 | 0.35 s |
-| `snake.asm` (34.3 KB, from `snake.c`) | 26,118,702 | 1.87 s | 21,152,054 | 1.51 s |
+| `snake.asm` (31.6 KB, from `snake.c`) | 25,912,999 | 1.85 s | 20,949,770 | 1.50 s |
 | `fmandel.asm` (13.1 KB, from `fmandel.c`) | 24,436,822 | 1.75 s | 17,153,929 | 1.23 s |
 
 Even without them, asm looks for an image beside each unit, and a lookup that fails reads

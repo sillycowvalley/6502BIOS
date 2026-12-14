@@ -210,6 +210,35 @@ public class CcTests
     }
 
     /// <summary>
+    /// tests/TestData/C/conds.c: &&, || and ! in if, else, while and for (as branches) and as values
+    /// (0 or 1); the right side runs only when the left did not decide (i++ && f() ...); nested and
+    /// negated comparisons; signed, char and long sides; constants.
+    /// </summary>
+    [Fact]
+    public void Conditions()
+    {
+        var m = Card(TestPaths.Repo(Path.Combine("tests", "TestData", "C", "conds.c")));
+        Build(m, "conds");
+        string text = Run(m, "/c/conds");
+        log.WriteLine(text);
+        Assert.Equal(
+            "and 1 0\n" +
+            "or 1 1\n" +
+            "or1 calls 4\n" +
+            "ifelse 25\n" +
+            "nested 48\n" +
+            "not 1109\n" +
+            "val 0 1 1 1 1 0 1\n" +
+            "set 1 1\n" +
+            "while 5 95\n" +
+            "for 8 56\n" +
+            "whilenot 4\n" +
+            "contbreak 5 6\n" +
+            "signed long edge 1 0 1\n" +
+            "k1 k 5\n", text);
+    }
+
+    /// <summary>
     /// cc's peephole window (Applets/C/AsmOut.asm) on its own: tests/TestData/C/PeepTest.asm writes
     /// its cases through AsmOut, a blank line after each; each comes out as its rule leaves it, and
     /// the cases where a rule must not apply come out as they went in.

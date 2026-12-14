@@ -14,7 +14,7 @@ unit AsmOut
     //   STA ZP.TOPk ... STA ZP.TOPk   the first store goes if nothing between reads TOPk (ZP.NEXTk too)
     //   LDA a, LDA b            the first goes (not a load through a pointer)
     // Any other line (a block, if, loop, label, call, branch ...) writes the window out first, so
-    // no rule looks past one. The line after a branch (BVC +2 ...) is never changed.
+    // no rule looks past one. The line after a branch over it (BVC +2) is never changed.
 
     uses "../System/File"
 
@@ -306,14 +306,14 @@ unit AsmOut
                 LDX winVars+wCount
                 LDA winOrd, X
                 emit();
-                // after a branch: the next line stays as it is
+                // after a branch over it (BVC +2): the next line stays as it is
                 LDX winVars+wCount
                 LDA winOrd, X
                 CLC
-                ADC #sText
+                ADC #(sText + 4)
                 TAY
                 LDA [winPtr], Y
-                CMP #'B'
+                CMP #'+'
                 if (Z) { LDA #1 } else { LDA #0 }
                 STA winVars+wPin
             }

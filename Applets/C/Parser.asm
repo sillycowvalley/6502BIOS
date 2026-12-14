@@ -2373,7 +2373,7 @@ unit Parser
     }
     
     
-    // Parse unary expression: ("-" | "+")* <postfix>
+    // Parse unary expression: ("-" | "+" | "!" | "*")* <postfix>
     // Output: IDY = expression node, C = success
     parseUnary() // -> IDY
     {
@@ -2393,6 +2393,18 @@ unit Parser
                 { 
                     PLA  // Clean up stack
                     return; 
+                }
+            }
+            case Token.Not:
+            {
+                LDA # AST.UnaryOpType.Not
+                PHA
+                consume(); // Move past !
+                parseUnary();
+                if (NC)
+                {
+                    PLA
+                    return;
                 }
             }
             case Token.Plus:
