@@ -1,6 +1,6 @@
 unit Store
 {
-    friend Asm, AZ, Names, Store, OpTable, Source, Decls, Expr, Gen;
+    friend Asm, Mku, Driver, Writer, AZ, Names, Store, OpTable, Source, Decls, Expr, Gen;
 
     // The arena and the token store.
     //
@@ -105,10 +105,10 @@ unit Store
     noRoom()
     {
         LDA AZ.fMode
-        if (Z) { Asm.Retry(); }               // one pass did not fit: two
+        if (Z) { Driver.Retry(); }               // one pass did not fit: two
         LDA #(msgNoRoom % 256)
         LDY #(msgNoRoom / 256)
-        Asm.FailAY();
+        Driver.FailAY();
     }
 
     // Appends A to the token store.
@@ -380,7 +380,7 @@ unit Store
         CMP [AZ.tok]
         if (NZ)
         {
-            Asm.Syntax();
+            Driver.Syntax();
         }
         Advance();
     }

@@ -13,8 +13,10 @@ slows every lookup. Install /usr sends each image next to its unit, and first se
 blank disk gets the C runtime's images and their list as well.
 
 `UnitImage.Build` (`src/Hopper6502.Asm/UnitImage.cs`) builds an image with the IDE's assembler,
-assembling the unit as the plain build does (`Optimise = false`) together with the units it is
-read with: the System units with Definitions, or the C runtime with CZP.
+assembling the unit as the plain build does (`Optimise = false`) after one unit it counts on
+without a `uses`: Definitions, or CZP for the C runtime. Anything else a unit needs, it `uses`
+(`screen.asm` uses Serial and ScreenBuffer). The bytes a relocation fills in are 0 in an image,
+so it does not depend on where the IDE put anything.
 
 ## When asm uses one
 
