@@ -379,10 +379,11 @@ program Turbo
         printAY();
     }
 
-    // A, Y = a label: printed, then the string at q highlighted.
+    // A, Y = a label: printed with its first letter (the command: A, W, M) highlighted, then
+    // the string at q highlighted.
     status()
     {
-        printAY();
+        item();
         hi();
         LDA qL
         LDY qH
