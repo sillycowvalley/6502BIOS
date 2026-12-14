@@ -20,7 +20,10 @@ program Int
     uses "Console"
     uses "Tokens"
     uses "Store"
+    uses "Vars"
+    uses "Eval"
     uses "Interp"
+    uses "Flow"
     uses "Disk"
 
     const byte loaded = 0x99;       // the command line's file was loaded
@@ -31,6 +34,10 @@ program Int
         STZ Basic.column
         STZ Basic.lastKey
         STZ Basic.outCount
+        STZ Basic.traceOn
+        STZ Basic.contValid
+        STZ Basic.forSp
+        STZ Basic.gosubSp
         setUp();
         if (NC)
         {
@@ -126,6 +133,27 @@ program Int
         LDA ZP.IDXH
         ADC #(640 / 256)
         STA Basic.nameBufH
+        CLC
+        LDA ZP.IDXL
+        ADC #(704 % 256)
+        STA Basic.forBaseL
+        LDA ZP.IDXH
+        ADC #(704 / 256)
+        STA Basic.forBaseH
+        CLC
+        LDA ZP.IDXL
+        ADC #(864 % 256)
+        STA Basic.gosubBaseL
+        LDA ZP.IDXH
+        ADC #(864 / 256)
+        STA Basic.gosubBaseH
+        CLC
+        LDA ZP.IDXL
+        ADC #(928 % 256)
+        STA Basic.contBufL
+        LDA ZP.IDXH
+        ADC #(928 / 256)
+        STA Basic.contBufH
 
         Memory.Maximum();
         LDA ZP.ACCH

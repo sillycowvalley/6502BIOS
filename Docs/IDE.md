@@ -252,7 +252,7 @@ the board, to compile, assemble or read there:
 Line ends go as LF alone (a Windows checkout's CR LF loses its CR). Names are made lower case (`HexDump.VMA` becomes `hexdump.vma`; a `.asm` name too long for the
 card loses its `.asm`: `biosinterface`). A file over 32767 bytes, the most a BIOS file holds, is left
 out, and the IDE says which (a warning in Messages, or on the Real Board Console's status line);
-none is now (`float.asm` and `screenbuffer.asm`, the largest, are about 31 KB). It types `mkdir` for each folder, then `receive path` for each file and sends the file, so it needs
+none is now (`screenbuffer.asm`, the largest, is about 31 KB). It types `mkdir` for each folder, then `receive path` for each file and sends the file, so it needs
 `/bin` (Install /bin first). Files already there are replaced. A new sample in those folders goes
 with the next Install /usr.
 

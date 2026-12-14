@@ -2,12 +2,12 @@ unit Tokens
 {
     // The tokenizer: turns the typed line (Basic.inBuf) into a line record in Basic.tokBuf,
     // checking its syntax as it goes, so a wrong line is refused when it is typed, as Integer
-    // BASIC refused it. Keywords are found in either case; everything is kept in upper case
-    // except a file name, which keeps its case (names on the disk are case-sensitive).
+    // BASIC refused it. Keywords are found in either case and everything is kept in upper case,
+    // strings too (the Apple II had no lower case); a file name keeps its case.
 
     const byte kwAt     = 0x90;     // offset of the keyword table entry being tried
     const byte kwToken  = 0x91;
-    const byte kwLen    = 0x92;     // its length, and Basic.KeywordWhole
+    const byte kwLen    = 0x92;     // its length and flags
     const byte kwCount  = 0x93;
 
     // Input:  Basic.inBuf, Basic.inLen
@@ -28,7 +28,6 @@ unit Tokens
         STA Basic.lineNoH
 
         skipSpaces();
-        peek();
         isDigit();
         if (C)
         {
@@ -44,17 +43,20 @@ unit Tokens
         loop
         {
             skipSpaces();
-            peek();
             if (Z) { break; }
+            CMP #':'
+            if (Z)                              // an empty statement is allowed
+            {
+                INC Basic.scan
+                LDA # Basic.Token.Colon
+                emit();
+                continue;
+            }
             statement();
             skipSpaces();
-            peek();
             if (Z) { break; }
             CMP #':'
             if (NZ) { Console.SyntaxError(); }
-            INC Basic.scan
-            LDA # Basic.Token.Colon
-            emit();
         }
         LDA # Basic.Token.EOL
         emit();
@@ -117,34 +119,162 @@ unit Tokens
         }
     }
 
-    // One statement: its keyword, then what that keyword takes.
+    // ---- Statements -------------------------------------------------------------------------
+
+    // One statement: a keyword and what it takes, or an assignment with no LET.
     statement()
     {
-        matchKeyword();
+        IsLetter();
         if (NC) { Console.SyntaxError(); }
+        matchKeyword();
+        if (NC)
+        {
+            assignment();                   // a name: A = 1
+            return;
+        }
+        LDA kwToken
+        CMP # Basic.Token.Rem
+        if (NC) { Console.SyntaxError(); }  // an operator or a function: not a statement
+        emit();
         LDA Basic.kwEnd
         STA Basic.scan
-        LDA kwToken
-        emit();
         LDA kwToken
         switch (A)
         {
             case Basic.Token.Rem:
             {
-                rest();
+                remark();
             }
             case Basic.Token.Save:
             case Basic.Token.Load:
             {
                 fileName();
             }
+            case Basic.Token.Let:
+            {
+                skipSpaces();
+                assignment();
+            }
+            case Basic.Token.Print:
+            {
+                printList();
+            }
+            case Basic.Token.Goto:
+            case Basic.Token.Gosub:
+            {
+                Expression();
+            }
+            case Basic.Token.Run:
+            {
+                skipSpaces();
+                atEnd();
+                if (NC) { Expression(); }   // RUN line
+            }
+            case Basic.Token.If:
+            {
+                ifThen();
+            }
+            case Basic.Token.For:
+            {
+                forTo();
+            }
+            case Basic.Token.Next:
+            {
+                skipSpaces();
+                name();
+            }
+            case Basic.Token.List:
+            {
+                skipSpaces();
+                atEnd();
+                if (NC)
+                {
+                    Expression();           // LIST from[,to]
+                    skipSpaces();
+                    CMP #','
+                    if (Z)
+                    {
+                        INC Basic.scan
+                        LDA # Basic.Token.Comma
+                        emit();
+                        Expression();
+                    }
+                }
+            }
         }
     }
 
-    // A REM's text: the rest of the line, colons too.
-    rest()
+    // IF expression THEN line, or IF expression THEN statement
+    ifThen()
+    {
+        Expression();
+        skipSpaces();
+        expectKeyword();
+        CMP # Basic.Token.Then
+        if (NZ) { Console.SyntaxError(); }
+        LDA Basic.kwEnd
+        STA Basic.scan
+        skipSpaces();
+        isDigit();
+        if (C)
+        {
+            LDA # Basic.Token.ThenLine
+            emit();
+            Expression();
+            return;
+        }
+        LDA # Basic.Token.Then
+        emit();
+        skipSpaces();
+        statement();
+    }
+
+    // FOR name = expression TO expression [STEP expression]
+    forTo()
     {
         skipSpaces();
+        name();
+        skipSpaces();
+        CMP #'='
+        if (NZ) { Console.SyntaxError(); }
+        INC Basic.scan
+        LDA # Basic.Token.LetEq
+        emit();
+        Expression();
+        skipSpaces();
+        expectKeyword();
+        CMP # Basic.Token.To
+        if (NZ) { Console.SyntaxError(); }
+        keywordToken();
+        Expression();
+        skipSpaces();
+        IsLetter();
+        if (NC) { return; }
+        matchKeyword();
+        if (NC) { return; }
+        LDA kwToken
+        CMP # Basic.Token.Step
+        if (NZ) { return; }
+        keywordToken();
+        Expression();
+    }
+
+    // The keyword at Basic.scan: A = its token, or a syntax error if there is none.
+    expectKeyword()
+    {
+        IsLetter();
+        if (NC) { Console.SyntaxError(); }
+        matchKeyword();
+        if (NC) { Console.SyntaxError(); }
+        LDA kwToken
+    }
+
+    // A REM's text: the blank after REM goes, the rest of the line stays, colons too.
+    remark()
+    {
+        peek();
+        CMP #' '
+        if (Z) { INC Basic.scan }
         loop
         {
             peek();
@@ -155,22 +285,124 @@ unit Tokens
         }
     }
 
-    // A file name or path, as typed: up to a blank, a colon or the end. One is required.
+    // name = expression
+    assignment()
+    {
+        name();
+        skipSpaces();
+        CMP #'='
+        if (NZ) { Console.SyntaxError(); }
+        INC Basic.scan
+        LDA # Basic.Token.LetEq
+        emit();
+        Expression();
+    }
+
+    // PRINT's items: strings and expressions, separated by ; or , (either may end the list).
+    printList()
+    {
+        loop
+        {
+            skipSpaces();
+            atEnd();
+            if (C) { break; }
+            CMP #';'
+            if (Z)
+            {
+                INC Basic.scan
+                LDA # Basic.Token.Semi
+                emit();
+                continue;
+            }
+            CMP #','
+            if (Z)
+            {
+                INC Basic.scan
+                LDA # Basic.Token.Comma
+                emit();
+                continue;
+            }
+            CMP #'"'
+            if (Z)
+            {
+                stringLiteral();
+            }
+            else
+            {
+                Expression();
+            }
+            skipSpaces();
+            atEnd();
+            if (C) { break; }
+            CMP #';'
+            if (Z) { continue; }
+            CMP #','
+            if (Z) { continue; }
+            Console.SyntaxError();          // two items with nothing between
+        }
+    }
+
+    // "text": a quote not closed on the line is a syntax error.
+    stringLiteral()
+    {
+        INC Basic.scan
+        LDA # Basic.Token.Quote
+        emit();
+        loop
+        {
+            peek();
+            if (Z) { Console.SyntaxError(); }
+            INC Basic.scan
+            CMP #'"'
+            if (Z) { break; }
+            ORA #0x80
+            emit();
+        }
+        LDA # Basic.Token.Quote
+        emit();
+    }
+
+    // A file name or path: up to a blank, a colon or the end, or in quotes. One is required.
+    // It is kept in lower case, the board's names: what is typed shows in upper case, as on the
+    // Apple II, so its case could not be seen. LOAD SIEVE reads sieve.int.
     fileName()
     {
         skipSpaces();
-        STZ Basic.temp
+        STZ Basic.temp                      // characters taken
+        STZ Basic.kwEnd                     // 1: in quotes
+        CMP #'"'
+        if (Z)
+        {
+            INC Basic.scan
+            INC Basic.kwEnd
+        }
         loop
         {
             LDY Basic.scan
             CPY Basic.inLen
             if (C) { break; }
             LDA [Basic.inBuf], Y
-            CMP #' '
-            if (Z) { break; }
-            CMP #':'
-            if (Z) { break; }
             INC Basic.scan
+            CMP #'"'
+            if (Z)
+            {
+                LDX Basic.kwEnd
+                if (NZ) { break; }          // the closing quote
+            }
+            LDX Basic.kwEnd
+            if (Z)
+            {
+                CMP #' '
+                if (Z) { DEC Basic.scan break; }
+                CMP #':'
+                if (Z) { DEC Basic.scan break; }
+            }
+            CMP #'A'
+            if (C)
+            {
+                CMP #('Z' + 1)
+                if (NC) { ORA #0x20 }       // lower case
+            }
             ORA #0x80
             emit();
             INC Basic.temp
@@ -179,8 +411,223 @@ unit Tokens
         if (Z) { Console.SyntaxError(); }
     }
 
+    // ---- Expressions ------------------------------------------------------------------------
+
+    // An expression: operands and operators, checked here, evaluated at run time by
+    // Eval.Expression. It ends at anything that cannot continue it (a ')' it did not open
+    // included); a '(' it opened and did not close is a syntax error.
+    Expression()
+    {
+        STZ Basic.depth
+        loop
+        {
+            operand();
+            loop                            // operators, or the ')' that close
+            {
+                skipSpaces();
+                CMP #')'
+                if (Z)
+                {
+                    LDA Basic.depth
+                    if (Z) { return; }      // not ours
+                    DEC Basic.depth
+                    INC Basic.scan
+                    LDA # Basic.Token.RParen
+                    emit();
+                    continue;
+                }
+                binaryOperator();
+                if (C) { break; }           // an operand follows
+                LDA Basic.depth
+                if (NZ) { Console.SyntaxError(); }
+                return;
+            }
+        }
+    }
+
+    // Unary operators, '(' and functions, then a number or a name.
+    operand()
+    {
+        loop
+        {
+            skipSpaces();
+            CMP #'-'
+            if (Z)
+            {
+                LDA # Basic.Token.Neg
+                emitNext();
+                continue;
+            }
+            CMP #'+'
+            if (Z)
+            {
+                LDA # Basic.Token.Pos
+                emitNext();
+                continue;
+            }
+            CMP #'('
+            if (Z)
+            {
+                LDA # Basic.Token.LParen
+                emitNext();
+                open();
+                continue;
+            }
+            isDigit();
+            if (C)
+            {
+                ReadNumber();
+                LDA # Basic.Token.Num
+                emit();
+                LDA Basic.numL
+                emit();
+                LDA Basic.numH
+                emit();
+                return;
+            }
+            IsLetter();
+            if (NC) { Console.SyntaxError(); }
+            matchKeyword();
+            if (NC)
+            {
+                name();
+                return;
+            }
+            LDA kwToken
+            CMP # Basic.Token.Not
+            if (Z)
+            {
+                keywordToken();
+                continue;
+            }
+            CMP # Basic.Token.Abs
+            if (NC) { Console.SyntaxError(); }
+            CMP #(Basic.Token.Rnd + 1)
+            if (C) { Console.SyntaxError(); }
+            keywordToken();                 // ABS( SGN( RND(
+            open();
+        }
+    }
+
+    // One more '(': at most Basic.maxDepth, else *** TOO LONG ERR.
+    open()
+    {
+        INC Basic.depth
+        LDA Basic.depth
+        CMP #(Basic.maxDepth + 1)
+        if (C) { Console.TooLongError(); }
+    }
+
+    // A binary operator at Basic.scan.
+    // Output: C set if one was taken (an operand must follow)
+    binaryOperator()
+    {
+        peek();
+        switch (A)
+        {
+            case '+': { LDA # Basic.Token.Plus  emitNext(); SEC return; }
+            case '-': { LDA # Basic.Token.Minus emitNext(); SEC return; }
+            case '*': { LDA # Basic.Token.Mul   emitNext(); SEC return; }
+            case '/': { LDA # Basic.Token.Div   emitNext(); SEC return; }
+            case '^': { LDA # Basic.Token.Pow   emitNext(); SEC return; }
+            case '=': { LDA # Basic.Token.Eq    emitNext(); SEC return; }
+            case '#': { LDA # Basic.Token.Ne    emitNext(); SEC return; }
+            case '<':
+            {
+                INC Basic.scan
+                peek();
+                CMP #'='
+                if (Z) { LDA # Basic.Token.Le    emitNext(); SEC return; }
+                CMP #'>'
+                if (Z) { LDA # Basic.Token.NeAlt emitNext(); SEC return; }
+                LDA # Basic.Token.Lt
+                emit();
+                SEC
+                return;
+            }
+            case '>':
+            {
+                INC Basic.scan
+                peek();
+                CMP #'='
+                if (Z) { LDA # Basic.Token.Ge emitNext(); SEC return; }
+                LDA # Basic.Token.Gt
+                emit();
+                SEC
+                return;
+            }
+        }
+        IsLetter();
+        if (NC) { CLC return; }
+        matchKeyword();
+        if (NC) { CLC return; }
+        LDA kwToken
+        CMP # Basic.Token.And
+        if (Z) { keywordToken(); SEC return; }
+        CMP # Basic.Token.Or
+        if (Z) { keywordToken(); SEC return; }
+        CMP # Basic.Token.Mod
+        if (Z) { keywordToken(); SEC return; }
+        CLC                                 // another keyword (THEN ...) ends the expression
+    }
+
+    // A variable's name: a letter, then letters and digits, up to 100 of them. AND, MOD, OR,
+    // STEP and THEN end a name wherever they start in it (A26).
+    name()
+    {
+        peek();
+        IsLetter();
+        if (NC) { Console.SyntaxError(); }
+        isBuried();
+        if (C) { Console.SyntaxError(); }
+        STZ Basic.temp
+        loop
+        {
+            peek();
+            Console.ToUpper();
+            isAlphaNumeric();
+            if (NC) { break; }
+            isBuried();
+            if (C) { break; }
+            peek();
+            ORA #0x80
+            emitNext();
+            INC Basic.temp
+            LDA Basic.temp
+            CMP #(Basic.maxVarName + 1)
+            if (C) { Console.TooLongError(); }
+        }
+        peek();
+        CMP #'$'
+        if (Z) { Console.SyntaxError(); }   // strings: not yet
+        CMP #'('
+        if (Z) { Console.SyntaxError(); }   // arrays: not yet
+    }
+
+    // Output: C set if AND, MOD, OR, STEP or THEN starts at Basic.scan
+    isBuried()
+    {
+        matchKeyword();
+        if (NC) { return; }
+        LDA kwLen
+        AND # Basic.KeywordBuried
+        if (Z) { CLC return; }
+        SEC
+    }
+
+    // Emits the matched keyword's token and moves past it.
+    keywordToken()
+    {
+        LDA kwToken
+        emit();
+        LDA Basic.kwEnd
+        STA Basic.scan
+    }
+
+    // ---- Keywords and characters --------------------------------------------------------------
+
     // Finds the keyword at Basic.scan.
-    // Output: C set: kwToken, and Basic.kwEnd = the index after it; C clear: none
+    // Output: C set: kwToken, kwLen, and Basic.kwEnd = the index after it; C clear: none
     matchKeyword()
     {
         STZ kwAt
@@ -192,7 +639,7 @@ unit Tokens
             STA kwToken
             LDA Basic.Keywords + 1, X
             STA kwLen
-            AND #0x7F
+            AND # Basic.KeywordLength
             STA kwCount
             INX
             INX
@@ -238,12 +685,19 @@ unit Tokens
                 }
             }
             LDA kwLen                       // the next entry
-            AND #0x7F
+            AND # Basic.KeywordLength
             CLC
             ADC #2
             ADC kwAt
             STA kwAt
         }
+    }
+
+    // Writes a byte to the record and moves past the character: see emit.
+    emitNext()
+    {
+        INC Basic.scan
+        emit();
     }
 
     // Writes a byte to the record: *** TOO LONG ERR past 255 bytes.
@@ -272,6 +726,7 @@ unit Tokens
         CMP #0                              // Z for a 0 byte
     }
 
+    // Moves past blanks. Output: A = the next character (as peek), Z set at the end
     skipSpaces()
     {
         loop
@@ -281,6 +736,17 @@ unit Tokens
             if (NZ) { break; }
             INC Basic.scan
         }
+        CMP #0
+    }
+
+    // Output: C set at the end of the statement (the line's end or ':'); A = the character
+    atEnd()
+    {
+        peek();
+        if (Z) { SEC return; }
+        CMP #':'
+        if (Z) { SEC return; }
+        CLC
     }
 
     // Input: A. Output: C set for '0'-'9'. Preserves: A, X, Y
@@ -293,15 +759,21 @@ unit Tokens
         SEC
     }
 
-    // Input: A (upper case). Output: C set for 'A'-'Z' or '0'-'9'. Preserves: A, X, Y
-    isAlphaNumeric()
+    // Input: A (upper case). Output: C set for 'A'-'Z'. Preserves: A, X, Y
+    IsLetter()
     {
-        isDigit();
-        if (C) { return; }
         CMP #'A'
         if (NC) { return; }
         CMP #('Z' + 1)
         if (C) { CLC return; }
         SEC
+    }
+
+    // Input: A (upper case). Output: C set for 'A'-'Z' or '0'-'9'. Preserves: A, X, Y
+    isAlphaNumeric()
+    {
+        isDigit();
+        if (C) { return; }
+        IsLetter();
     }
 }

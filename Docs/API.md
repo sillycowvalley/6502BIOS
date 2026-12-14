@@ -88,7 +88,7 @@ Any other ID returns C clear with `ErrorID.InvalidSystemCall`, and so do the IDs
   `Applets/System/Long.asm`, which an applet carries only the methods it calls of. See
   [32-bit integer maths](#32-bit-integer-maths).
 - The float IDs `0x52`-`0x5E` are kept free: the code is in `Applets/System/Float.asm`, which an
-  applet that wants floats uses (it carries the code, about 1.2K). See [Floating point](#floating-point).
+  applet that wants floats uses (it carries the code, about 1.4K). See [Floating point](#floating-point).
 - FileDir (`0x0C`) is gone: `ls` (in `/bin`) lists a folder with FileEntry.
 - FlashErase and FlashWrite exist only in the v3 board's BIOS (`BIOS/V3/`).
 - The v3 BIOS has no folder calls (`0x78`-`0x80`) or MemAllocateRaw, and still has FileDir and the float calls.
@@ -352,9 +352,11 @@ calls (Long.Mul alone does not bring Div), and a call is a `JSR`, not a trip thr
   `-2147483648`. On division by zero `NEXT` is unchanged.
 - Signed comparisons are correct for all operands, including those more than 2^31 apart.
 - Small values are quick: Mul multiplies 8 x 16 or 16 x 16 bits when both magnitudes are below
-  65536, else shifts and adds until the smaller one runs out of bits; Div and Mod by a divisor
-  below 256 divide a byte at a time, and wider divisions skip the dividend's leading zero bytes
-  and as many bytes as the divisor has.
+  65536, else shifts and adds a byte of the narrower magnitude at a time and stops when its bits
+  run out; Div and Mod by a divisor below 256 divide a byte at a time, and wider divisions skip
+  the dividend's leading zero bytes and as many bytes as the divisor has. The source is kept
+  short (about 410 lines of code), because `asm` on the board reads all of it for any program
+  that uses the unit.
 - The IDs in brackets answer `InvalidSystemCall` (the v3 BIOS still has them). In a VM program,
   `SYSCALL` with any of them runs this code inside `vm`
   ([VMOverview.md](../Applets/VM/Docs/VMOverview.md)).
@@ -365,7 +367,7 @@ calls (Long.Mul alone does not bring Div), and a call is a `JSR`, not a trip thr
 
 IEEE 754 single precision in `NEXT` and `TOP`. The v2 BIOS has no float calls (to make room for
 folders in the 8K ROM): `Applets/System/Float.asm` is the code, and an applet that uses it carries
-it (about 1.2K). The calls are methods of its unit `Float`; they use `M0`-`M17` as scratch and do
+it (about 1.4K). The calls are methods of its unit `Float`; they use `M0`-`M17` as scratch and do
 not keep Y. IDs `0x52`-`0x5E` answer `InvalidSystemCall` (the v3 BIOS still has them).
 
 | Method | Result |
@@ -391,15 +393,19 @@ not keep Y. IDs `0x52`-`0x5E` answer `InvalidSystemCall` (the v3 BIOS still has 
   zero (`2.5` with A = 0 prints `3`; `float.MaxValue` prints all 39 digits). NaN prints `nan`,
   the infinities `inf` and `-inf`. It keeps `NEXT` and uses up to 50 bytes of the stack.
 - `TOP` is not changed.
-- Speed: Mul multiplies by the multiplier a byte at a time, skips its zero bytes (and takes as
-  the multiplier the operand whose low mantissa byte is zero, such as `2.0` or `0.75`); Add lines
-  up the smaller operand a byte at a time, then a bit; operands that are both ordinary numbers
-  skip the checks for zero, infinity and NaN. The Mandelbrot samples (`fmandel.c`,
-  `mandoled.asm`) draw the whole set in 49 s and 44 s at 14 MHz.
+- Speed: Mul multiplies by the multiplier a byte at a time with the eight shift-and-add steps
+  written out, adding the multiplicand less one with the carry set; it skips the multiplier's zero
+  bytes, takes as the multiplier the operand whose low mantissa byte is zero (such as `2.0` or
+  `0.75`), and does no multiplying at all by a power of two. Add unpacks the operand with the
+  larger exponent as the first (no exchange), then lines up the other a byte at a time, then a
+  bit. Operands that are both ordinary numbers skip the checks for zero, infinity and NaN, and
+  the comparisons work on the bit patterns without unpacking. The Mandelbrot samples
+  (`fmandel.c`, `mandoled.asm`) draw the whole set in 35.4 s and 33.6 s at 14 MHz.
 
-`Long.asm` and `Float.asm` use no other unit: outside themselves they name only `ZP`'s `TOP`,
-`NEXT`, `M0`-`M17`, `LastError` and `BIOSDISPATCH`, and make their BIOS calls (LongPrint,
-PrintChar) by number. An applet gets those names from `Interface/ZeroPage.asm`, a C program from
+`Long.asm` uses no other unit, and `Float.asm` only `FloatPrint.asm` beside it (Print's digits,
+a separate file to keep each under the 32K a BIOS file holds): outside themselves they name only
+`ZP`'s `TOP`, `NEXT`, `M0`-`M17`, `LastError` and `BIOSDISPATCH`, and make their BIOS calls
+(LongPrint, PrintChar) by number. An applet gets those names from `Interface/ZeroPage.asm`, a C program from
 `Applets/C/Runtime/CZP.asm`.
 
 ---

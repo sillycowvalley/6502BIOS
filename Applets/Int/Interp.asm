@@ -6,6 +6,7 @@ unit Interp
     // Runs the typed line (Basic.tokBuf).
     Immediate()
     {
+        Flow.ForgetTypedLine();
         LDA Basic.tokBufL
         STA Basic.lpL
         LDA Basic.tokBufH
@@ -21,10 +22,15 @@ unit Interp
     // RUN: forgets the variables and runs the program from its first line.
     Run()
     {
-        LDA Basic.lomemL
-        STA Basic.varEndL
-        LDA Basic.lomemH
-        STA Basic.varEndH
+        runFromStart();
+        Execute();
+    }
+
+    // RUN's start: no variables, no loops, nothing for CON, the first line.
+    runFromStart()
+    {
+        Vars.Clear();
+        STZ Basic.contValid
         LDA Basic.ppL
         STA Basic.lpL
         LDA Basic.ppH
@@ -32,8 +38,7 @@ unit Interp
         LDA Basic.flags
         ORA # Basic.Flags.Running
         STA Basic.flags
-        startLine();
-        Execute();
+        StartLine();
     }
 
     // Runs statements from Basic.lp, Basic.tp until the typed line ends, END, an error or
@@ -45,6 +50,11 @@ unit Interp
             if (BBS0, ZP.FLAGS) { stopped(); }
             LDY Basic.tp
             LDA [Basic.lp], Y
+            if (MI)                         // a name: an assignment
+            {
+                assign();
+                continue;
+            }
             INC Basic.tp
             switch (A)
             {
@@ -55,7 +65,7 @@ unit Interp
                     AND # Basic.Flags.Running
                     if (Z) { return; }      // the typed line is done
                     Store.Next();
-                    startLine();
+                    StartLine();
                 }
                 case Basic.Token.Colon:
                 {
@@ -66,23 +76,42 @@ unit Interp
                 }
                 case Basic.Token.List:
                 {
-                    Store.List();
+                    list();
+                }
+                case Basic.Token.Let:
+                {
+                    assign();
+                }
+                case Basic.Token.Print:
+                {
+                    print();
+                }
+                case Basic.Token.Clr:
+                {
+                    Vars.Clear();
                 }
                 case Basic.Token.Run:
                 {
-                    LDA Basic.lomemL
-                    STA Basic.varEndL
-                    LDA Basic.lomemH
-                    STA Basic.varEndH
-                    LDA Basic.ppL
-                    STA Basic.lpL
-                    LDA Basic.ppH
-                    STA Basic.lpH
-                    LDA Basic.flags
-                    ORA # Basic.Flags.Running
-                    STA Basic.flags
-                    startLine();
+                    LDY Basic.tp
+                    LDA [Basic.lp], Y
+                    CMP # Basic.Token.EOL
+                    if (Z) { runFromStart(); continue; }
+                    CMP # Basic.Token.Colon
+                    if (Z) { runFromStart(); continue; }
+                    Vars.Clear();           // RUN line
+                    STZ Basic.contValid
+                    Flow.Goto();
                 }
+                case Basic.Token.Goto:    { Flow.Goto(); }
+                case Basic.Token.Gosub:   { Flow.Gosub(); }
+                case Basic.Token.Return:  { Flow.Return(); }
+                case Basic.Token.Pop:     { Flow.Pop(); }
+                case Basic.Token.If:      { Flow.If(); }
+                case Basic.Token.For:     { Flow.For(); }
+                case Basic.Token.Next:    { Flow.Next(); }
+                case Basic.Token.Con:     { Flow.Con(); }
+                case Basic.Token.Trace:   { LDA #1 STA Basic.traceOn }
+                case Basic.Token.NoTrace: { STZ Basic.traceOn }
                 case Basic.Token.New:
                 {
                     Store.New();
@@ -112,8 +141,131 @@ unit Interp
         }
     }
 
+    // name = expression
+    assign()
+    {
+        Vars.Find();
+        LDA Basic.vpL
+        STA Basic.letPtrL
+        LDA Basic.vpH
+        STA Basic.letPtrH
+        INC Basic.tp                        // the '='
+        Eval.Expression();
+        LDA Basic.opAL
+        STA [Basic.letPtr]
+        LDY #1
+        LDA Basic.opAH
+        STA [Basic.letPtr], Y
+    }
+
+    // PRINT: strings and numbers; ',' tabs to the next column of 8; a ';' or ',' at the end
+    // keeps the line going, else a new line ends it.
+    print()
+    {
+        STZ Basic.lastSep
+        loop
+        {
+            LDY Basic.tp
+            LDA [Basic.lp], Y
+            CMP # Basic.Token.EOL
+            if (Z) { break; }
+            CMP # Basic.Token.Colon
+            if (Z) { break; }
+            CMP # Basic.Token.Semi
+            if (Z)
+            {
+                INC Basic.tp
+                LDA #1
+                STA Basic.lastSep
+                continue;
+            }
+            CMP # Basic.Token.Comma
+            if (Z)
+            {
+                INC Basic.tp
+                Console.Tab();
+                LDA #1
+                STA Basic.lastSep
+                continue;
+            }
+            STZ Basic.lastSep
+            CMP # Basic.Token.Quote
+            if (Z)
+            {
+                INC Basic.tp
+                loop
+                {
+                    LDY Basic.tp
+                    LDA [Basic.lp], Y
+                    INC Basic.tp
+                    CMP # Basic.Token.Quote
+                    if (Z) { break; }
+                    AND #0x7F
+                    Console.Char();
+                }
+                continue;
+            }
+            Eval.Expression();
+            Console.SignedNumber();
+        }
+        LDA Basic.lastSep
+        if (Z) { Console.NewLine(); }
+    }
+
+    // LIST, LIST n (that line), LIST n,m (n to m)
+    list()
+    {
+        STZ Basic.listFromL
+        STZ Basic.listFromH
+        LDA #0xFF
+        STA Basic.listToL
+        LDA #0x7F
+        STA Basic.listToH
+        LDY Basic.tp
+        LDA [Basic.lp], Y
+        CMP # Basic.Token.EOL
+        if (Z) { Store.List(); return; }
+        CMP # Basic.Token.Colon
+        if (Z) { Store.List(); return; }
+        Eval.Expression();
+        LDA Basic.opAL
+        STA Basic.listFromL
+        STA Basic.listToL
+        LDA Basic.opAH
+        STA Basic.listFromH
+        STA Basic.listToH
+        LDY Basic.tp
+        LDA [Basic.lp], Y
+        CMP # Basic.Token.Comma
+        if (Z)
+        {
+            INC Basic.tp
+            Eval.Expression();
+            LDA Basic.opAL
+            STA Basic.listToL
+            LDA Basic.opAH
+            STA Basic.listToH
+        }
+        Store.List();
+    }
+
+    // TRACE: "#<line> " for the line the run has come to.
+    Trace()
+    {
+        LDA Basic.traceOn
+        if (Z) { return; }
+        LDA #'#'
+        Console.Char();
+        LDA Basic.curLineL
+        STA Basic.numL
+        LDA Basic.curLineH
+        STA Basic.numH
+        Console.Number();
+        Console.Space();
+    }
+
     // Starts the record at Basic.lp: *** NO END ERR at HIMEM.
-    startLine()
+    StartLine()
     {
         Store.AtEnd();
         if (Z)
@@ -130,12 +282,14 @@ unit Interp
         STA Basic.curLineH
         LDA #3
         STA Basic.tp
+        Trace();
     }
 
     // Ctrl+C: "STOPPED AT <line>" (or "STOPPED" for the typed line), then back to the prompt.
     stopped()
     {
         Serial.IsBreak();                   // clears it
+        Flow.Stopped();
         Console.NewLine();
         LDA #(Basic.msgStopped % 256)
         LDY #(Basic.msgStopped / 256)

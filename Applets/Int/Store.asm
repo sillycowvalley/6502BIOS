@@ -7,6 +7,8 @@ unit Store
     // Empties the program and forgets the variables.
     New()
     {
+        STZ Basic.contValid
+        Flow.ClearStacks();
         LDA Basic.himemL
         STA Basic.ppL
         LDA Basic.himemH
@@ -80,6 +82,12 @@ unit Store
     // *** MEM FULL ERR (and nothing changed) if it does not fit.
     Enter()
     {
+        LDA Basic.contLpL                   // a changed program: CON cannot carry on in it
+        CMP Basic.contBufL
+        if (NZ) { STZ Basic.contValid }
+        LDA Basic.contLpH
+        CMP Basic.contBufH
+        if (NZ) { STZ Basic.contValid }
         LDA [Basic.tokBuf]
         CMP #4
         if (Z)                              // the number alone
@@ -293,6 +301,24 @@ unit Store
         {
             AtEnd();
             if (Z) { break; }
+            LDY #1                          // below the range: on; above it: done
+            LDA [Basic.lp], Y
+            CMP Basic.listFromL
+            INY
+            LDA [Basic.lp], Y
+            SBC Basic.listFromH
+            if (NC)
+            {
+                Next();
+                continue;
+            }
+            LDA Basic.listToL
+            DEY
+            CMP [Basic.lp], Y
+            LDA Basic.listToH
+            INY
+            SBC [Basic.lp], Y
+            if (NC) { break; }
             ListLine();
             Next();
             LDA Basic.flags
@@ -322,6 +348,7 @@ unit Store
         Console.PaddedNumber();
         LDA #1
         STA Basic.pending
+        STZ Basic.afterColon
         LDA #3
         STA Basic.tp
         loop
@@ -346,6 +373,23 @@ unit Store
                 STZ Basic.pending
                 LDA #':'
                 Console.Char();
+                LDA #1
+                STA Basic.afterColon
+                continue;
+            }
+            CMP # Basic.Token.Num
+            if (Z)
+            {
+                flushPending();
+                LDY Basic.tp
+                LDA [Basic.lp], Y
+                STA Basic.numL
+                INY
+                LDA [Basic.lp], Y
+                STA Basic.numH
+                INC Basic.tp
+                INC Basic.tp
+                Console.Number();
                 continue;
             }
             listKeyword();
@@ -355,6 +399,7 @@ unit Store
 
     flushPending()
     {
+        STZ Basic.afterColon
         LDA Basic.pending
         if (NZ)
         {
@@ -380,7 +425,7 @@ unit Store
             CMP Basic.temp
             if (Z) { break; }
             LDA Basic.Keywords + 1, X
-            AND #0x7F
+            AND # Basic.KeywordLength
             CLC
             ADC #2
             STA Basic.recLen
@@ -390,16 +435,20 @@ unit Store
             TAX
         }
         LDA Basic.Keywords + 1, X
-        AND #0x7F
+        AND # Basic.KeywordLength
         STA Basic.recLen
         INX
         INX
         LDA Basic.Keywords, X
-        CMP #'A'
-        if (C)                              // starts with a letter: a blank before it
+        Tokens.IsLetter();
+        if (C)                              // starts with a letter: a blank before it,
         {
-            LDA #1
-            STA Basic.pending
+            LDA Basic.afterColon            // unless it follows a ':'
+            if (Z)
+            {
+                LDA #1
+                STA Basic.pending
+            }
         }
         flushPending();
         loop
@@ -412,7 +461,7 @@ unit Store
         }
         DEX
         LDA Basic.Keywords, X
-        CMP #'A'
+        Tokens.IsLetter();
         if (C)                              // ends with a letter: a blank after it
         {
             LDA #1
