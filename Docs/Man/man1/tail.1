@@ -1,0 +1,35 @@
+.TH TAIL 1
+.SH NAME
+tail \- print the last lines of files
+.SH SYNOPSIS
+.B tail
+.RB [ \-n
+.IR count ]
+.I path ...
+.SH DESCRIPTION
+.B tail
+prints the last 10 lines of each file, or the last
+.IR count .
+.BI \- count
+is the same as
+.B \-n
+.IR count .
+With several files each starts with
+.BI "==> " path " <==" ,
+after an empty line from the second on.
+Each file is read twice: once to count its lines, then to print the last ones.
+There is no standard input: a file must be named.
+.SH "SEE ALSO"
+.BR head (1),
+.BR more (1)
+.SH DIAGNOSTICS
+A file that cannot be read is reported as
+.IB path ": " message
+and
+.B tail
+goes on with the next.
+.IB count ": not a number"
+when the count is not one;
+.B "filename expected"
+with no
+.IR path .
