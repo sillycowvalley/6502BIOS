@@ -7,8 +7,17 @@ are also in VM assembly: `Applets/VM/Samples/Sieve.vma`, `Fibo.vma` and `Mandel.
 ([below](#the-same-work-in-three-languages)).
 
 Each one does exactly the work of the listing that defines it (the definitions are in the TTLSim
-repository, `Ida/Documentation`), prints its result so it can be checked, then prints its time
-in milliseconds from the BIOS clock (`TimeMillis`). `Stopwatch.asm` is the timing they share.
+repository, `Ida/Documentation`) and prints its result so it can be checked. None prints a time
+of its own: time one with the shell's `time` ([Shell.md](../Docs/Shell.md)), which prints the
+real time in seconds when it ends:
+
+```
+/usr/src/asm $ time sieve
+10 iterations
+
+1899 primes
+real 0.75
+```
 
 ## Results
 
@@ -17,11 +26,11 @@ name to the next prompt, so loading the program, its output and its exit are inc
 
 | Benchmark | File | What it does and prints | Cycles | Seconds at 14 MHz |
 |---|---|---|---:|---:|
-| BYTE sieve | `Sieve.asm` | Gilbreath's sieve (BYTE, September 1981): 8191 flags, 10 iterations. Prints `1899 primes` | 10,596,761 | 0.76 |
-| Fibo | `Fibo.asm` | Fibonacci by recursion, `Fibo(16)`: 3193 calls. Prints `Fibo (16) = 987` | 127,776 | 0.01 |
-| Mandelbrot | `Mandelbrot.asm` | The integer Mandelbrot of Gordon's TinyBasic: 79 x 25 characters, 13,396 steps, every multiply and divide made. Prints the picture | 58,324,155 | 4.17 |
-| NRL | `NRL.asm` | Noel's Retro Lab's loop test: 10 passes, each summing 1 to 1000 (32-bit sum through `Long.Add`, native code from `Applets/System/Long.asm`). Prints ten dots and `500500` | 1,458,844 | 0.10 |
-| Interface Age | `Crunch.asm` | The Prime Number Cruncher (Interface Age, June 1980): N to 1000, K to 500, 60,195 trials. Prints `Starting:`, 1 and the 168 primes to 997, `Finished.` | 55,460,766 | 3.96 |
+| BYTE sieve | `Sieve.asm` | Gilbreath's sieve (BYTE, September 1981): 8191 flags, 10 iterations. Prints `1899 primes` | 10,587,072 | 0.76 |
+| Fibo | `Fibo.asm` | Fibonacci by recursion, `Fibo(16)`: 3193 calls. Prints `Fibo (16) = 987` | 120,531 | 0.01 |
+| Mandelbrot | `Mandelbrot.asm` | The integer Mandelbrot of Gordon's TinyBasic: 79 x 25 characters, 13,396 steps, every multiply and divide made. Prints the picture | 58,277,732 | 4.16 |
+| NRL | `NRL.asm` | Noel's Retro Lab's loop test: 10 passes, each summing 1 to 1000 (32-bit sum through `Long.Add`, native code from `Applets/System/Long.asm`). Prints ten dots and `500500` | 1,436,148 | 0.10 |
+| Interface Age | `Crunch.asm` | The Prime Number Cruncher (Interface Age, June 1980): N to 1000, K to 500, 60,195 trials. Prints `Starting:`, 1 and the 168 primes to 997, `Finished.` | 55,449,900 | 3.96 |
 
 ### C beside assembly
 
@@ -30,8 +39,8 @@ which writes `sieve.asm` and chains to `asm`: [CC.md](../Applets/C/Docs/CC.md)).
 
 | Benchmark | Assembly | C | C cycles | C is slower by |
 |---|---:|---:|---:|---:|
-| BYTE sieve | 0.76 s | 0.89 s (`sieve.c`) | 12,448,913 | 1.17 x |
-| Mandelbrot | 4.17 s | 4.55 s (`mandel.c`) | 63,713,300 | 1.09 x |
+| BYTE sieve | 0.76 s | 0.90 s (`sieve.c`) | 12,558,530 | 1.19 x |
+| Mandelbrot | 4.16 s | 4.63 s (`mandel.c`) | 64,831,855 | 1.11 x |
 
 The tests are `tests/Hopper6502.Bios.Tests/RegularBenchmarkTests.cs`. They build and run
 each benchmark (the C ones compiled by cc and asm on the emulated board), check what it prints (the Mandelbrot picture and the cruncher's numbers are
@@ -48,9 +57,9 @@ included):
 | Benchmark | File | Cycles | Seconds at 14 MHz | Against assembly |
 |---|---|---:|---:|---:|
 | BYTE sieve | `sieve.int` | 1,141,762,597 | 81.55 | 108 x |
-| Fibo | `fibo.int` | 28,302,078 | 2.02 | 221 x |
+| Fibo | `fibo.int` | 28,302,078 | 2.02 | 235 x |
 | Mandelbrot | `mandelbrot.int` | 494,756,611 | 35.34 | 8.5 x |
-| NRL | `nrl.int` | 45,943,380 | 3.28 | 31 x |
+| NRL | `nrl.int` | 45,943,380 | 3.28 | 32 x |
 | Interface Age | `crunch.int` | 449,472,629 | 32.11 | 8.1 x |
 
 The sieve took 1850 s in Integer BASIC on the 1 MHz Apple II (BYTE, September 1981): 23 times
@@ -62,15 +71,14 @@ line is ([Int.md](../Applets/Int/Docs/Int.md#how-it-is-built)). The tests are in
 All five are also Ken's Pascal listings (TTLSim's `Ida/Documentation/TurboPascal`, and his
 `nrl.pas` with a longint sum), unchanged, for `pas` ([Pas.md](../Applets/Pascal/Docs/Pas.md)):
 `Applets/Pascal/Samples/*.PAS`, which Install /usr puts in `/usr/src/pas`. Each is compiled there
-by `pas`, which chains to `asm` (`pas sieve` makes `sieve`), and measured as above. The listings
-print no time of their own:
+by `pas`, which chains to `asm` (`pas sieve` makes `sieve`), and measured as above:
 
 | Benchmark | File | Cycles | Seconds at 14 MHz | Against assembly | Against C |
 |---|---|---:|---:|---:|---:|
-| BYTE sieve | `sieve.pas` | 14,521,318 | 1.04 | 1.37 x | 1.17 x |
-| Fibo | `fibo.pas` | 803,692 | 0.06 | 6.3 x | |
-| Mandelbrot | `mandel.pas` | 65,306,825 | 4.66 | 1.12 x | 1.03 x |
-| NRL | `nrl.pas` (a longint sum) | 1,270,106 | 0.09 | 0.87 x | |
+| BYTE sieve | `sieve.pas` | 14,521,318 | 1.04 | 1.37 x | 1.16 x |
+| Fibo | `fibo.pas` | 803,692 | 0.06 | 6.7 x | |
+| Mandelbrot | `mandel.pas` | 65,306,825 | 4.66 | 1.12 x | 1.01 x |
+| NRL | `nrl.pas` (a longint sum) | 1,270,106 | 0.09 | 0.88 x | |
 | Interface Age | `crunch.pas` | 56,164,057 | 4.01 | 1.01 x | 1.00 x |
 
 Two more versions of NRL, as Turbo Pascal 3 (which has no longint) would have it: `nrlw.pas`,
@@ -96,14 +104,14 @@ the same work. Install /usr puts them on the board in
 | VM assembly | `vasm sieve` | `sieve` (runs through `vm`) |
 
 **Sieve**: 8191 flags, 10 iterations, the flags from the heap. Each prints `10 iterations`, a
-blank line, `1899 primes` and the milliseconds from the BIOS clock, timed from `10 iterations`
-to the count. Built on the board and run there (14 MHz, cycles from the Enter to the prompt):
+blank line and `1899 primes`. Built on the board and run there (14 MHz, cycles from the Enter to
+the prompt):
 
 | | Assembly | C | VM |
 |---|---:|---:|---:|
-| Seconds at 14 MHz | 0.83 | 0.89 | 5.84 |
-| Cycles | 11,655,326 | 12,471,903 | 81,747,256 |
-| Slower than assembly by | 1 x | 1.07 x | 7 x |
+| Seconds at 14 MHz | 0.82 | 0.90 | 5.84 |
+| Cycles | 11,419,433 | 12,606,434 | 81,725,429 |
+| Slower than assembly by | 1 x | 1.10 x | 7 x |
 
 The assembly figure is the board's own `asm` build, which has no optimiser (0.76 s from the IDE).
 All three run Gilbreath's algorithm. The C is his listing, with indexes; cc turns its three loops
@@ -117,21 +125,21 @@ button (the BIOS's `SerialIsAvailable` is true for a break too); then it takes t
 `Stopped`.
 
 **Fibo**: `Fibo(16) = 987` by its recursion, 3193 calls, each a real call and return (`JSR`/`RTS`
-in assembly, `CALL`/`RET` in the VM). Prints `Fibo (16) = 987` and the milliseconds.
+in assembly, `CALL`/`RET` in the VM). Prints `Fibo (16) = 987`.
 
 | | Assembly | C | VM |
 |---|---:|---:|---:|
 | Seconds at 14 MHz | 0.01 | none yet | 0.15 |
-| Cycles | 191,496 | | 2,053,493 |
+| Cycles | 190,704 | | 2,034,707 |
 | Slower than assembly by | 1 x | | 11 x |
 
-**Mandelbrot**: the picture of the listing above (79 x 25 characters), then the milliseconds.
+**Mandelbrot**: the picture of the listing above (79 x 25 characters).
 
 | | Assembly | C | VM |
 |---|---:|---:|---:|
-| Seconds at 14 MHz | 4.45 | 4.55 | 6.04 |
-| Cycles | 62,232,783 | 63,743,322 | 84,515,985 |
-| Slower than assembly by | 1 x | 1.02 x | 1.4 x |
+| Seconds at 14 MHz | 4.44 | 4.63 | 6.04 |
+| Cycles | 62,223,633 | 64,863,317 | 84,495,342 |
+| Slower than assembly by | 1 x | 1.04 x | 1.4 x |
 
 `Mandel.vma` keeps its variables as signed words in zero page and makes every multiplication
 and division with the VM's signed `MULI` and `DIVI` (truncated toward zero). These are quick for
@@ -139,18 +147,18 @@ small numbers: the smaller operand multiplies, stopping when its bits run out, a
 below 256 (50 and 100 here) divides a byte at a time.
 
 **Interface Age** (`crunch`): the Prime Number Cruncher, N to 1000, K to 500, 60,195 trials, in
-whole numbers ([Choices](#choices)). Prints `Starting:`, 1 and the 168 primes to 997, `Finished.`
-and the milliseconds, timed over the whole run.
+whole numbers ([Choices](#choices)). Prints `Starting:`, 1 and the 168 primes to 997, then
+`Finished.`
 
 | | Assembly | C | VM |
 |---|---:|---:|---:|
-| Seconds at 14 MHz | 4.28 | 4.02 | 6.70 |
-| Cycles | 59,989,484 | 56,210,793 | 93,796,029 |
+| Seconds at 14 MHz | 4.29 | 4.03 | 6.70 |
+| Cycles | 60,111,848 | 56,436,635 | 93,778,409 |
 | Slower than assembly by | 1 x | 0.94 x | 1.6 x |
 
 All three make every division and multiplication: the assembly with its own shift-and-subtract
 `udivide` (16 passes) and `umultiply`, the C through cc's runtime, the VM with its unsigned `DIVW`
-and `MULW`. The C is a little quicker than the board's `asm` build (55,460,766 cycles, 3.96 s, from
+and `MULW`. The C is a little quicker than the board's `asm` build (55,449,900 cycles, 3.96 s, from
 the IDE, whose assembler optimises).
 
 The tests are in `tests/Hopper6502.Bios.Tests/SameWorkTests.cs`: they fill the card as Install
@@ -176,8 +184,8 @@ the machines Interface Age measured in 1980: [InterfaceAge_History](../Docs/Info
 1. File → Open, and pick a file in this folder (for example `Sieve.asm`).
 2. Choose **Debug → Board → Hopper 6502 SBC v2**, **Debug → Clock (v2) → 14 MHz** and
    **Debug → Run Mode → BIOS applet**.
-3. Press **Ctrl+F5**. The IDE boots the BIOS, uploads the benchmark and runs it; the result and
-   the time show in the Console.
+3. Press **Ctrl+F5**. The IDE boots the BIOS, uploads the benchmark and runs it; the result shows
+   in the Console. To time it, build it on the board and type `time sieve` (above).
 
 On the board the names are `SIEVE`, `FIBO`, `MANDELBRO`, `NRLBENCHM`, `CRUNCH` and `BLINK` (at most
 9 letters).

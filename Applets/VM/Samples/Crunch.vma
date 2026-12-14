@@ -1,8 +1,7 @@
 ; The Prime Number Cruncher: Interface Age, June 1980. N to 1000, K to 500, 60,195 trials.
 ; The same work as C/Samples/crunch.c and Benchmarks/Crunch.asm: prints "Starting:", 1 and
-; the 168 primes to 997, "Finished." and the time in ms from the BIOS clock.
+; the 168 primes to 997, then "Finished." (time it with the shell's time: `time crunch`).
 ;
-;     start = millis();
 ;     printf("Starting:\n");
 ;     for (n = 1; n <= 1000; n++) {
 ;         composite = 0;
@@ -16,36 +15,27 @@
 ;         if (composite == 0) printf("%d ", n);
 ;     }
 ;     printf("%c\nFinished.\n", 7);
-;     printf("%ld ms\n", millis() - start);
 ;
 ; Whole numbers, which the magazine allowed; every operand is positive, so the divide and
 ; multiply are the VM's unsigned DIVW and MULW. l stays on the stack for its three tests;
 ; composite is where the code goes (a composite N skips its print).
 .CONST
     ZP.TOP0         0x12
-    ZP.NEXT0        0x16
     ZP.STR          0x1E
     Print.String    0x22
     Print.Char      0x24
-    Time.Millis     0x30
-    Long.Sub        0x36
     Long.Print      0x3E
 
 .DATA
     STARTING "Starting:\n"
     FINISHED "\nFinished.\n"
-    MS " ms\n"
 
 .MAIN
     ; locals (a word at n is BP+n and BP+n-1):
     ; n      0
     ; k      -2
-    ; start  -4     (long)
-    ENTER 8
+    ENTER 4
 
-    SYSCALL Time.Millis ; start = millis()
-    PUSHZQ ZP.TOP0
-    POPLQ -4
     PUSHD STARTING
     POPZW ZP.STR
     SYSCALL Print.String
@@ -104,21 +94,6 @@ nextN:
     POPZW ZP.STR
     SYSCALL Print.String
 
-    SYSCALL Time.Millis ; printf("%ld ms\n", millis() - start)
-    PUSHZQ ZP.TOP0
-    POPZQ ZP.NEXT0
-    PUSHLQ -4
-    POPZQ ZP.TOP0
-    SYSCALL Long.Sub
-    PUSHZQ ZP.NEXT0
-    POPZQ ZP.TOP0
-    SYSCALL Long.Print
-    PUSHD MS
-    POPZW ZP.STR
-    SYSCALL Print.String
-
-    DROPW
-    DROPW
     DROPW
     DROPW
     LEAVE

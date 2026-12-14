@@ -78,7 +78,7 @@ footer { margin:10px 20px 0 20px; font-size:12.5px; color:var(--muted); display:
   <div class="chips">
     <div class="chip">Hopper SBC v2 <b>14 MHz</b></div>
     <div class="chip">assembly <b>3.96 s</b></div>
-    <div class="chip">C <b>4.02 s</b></div>
+    <div class="chip">C <b>4.03 s</b></div>
     <div class="chip">VM <b>6.70 s</b></div>
     <div class="chip">BASIC <b>32.1 s</b></div>
   </div>
@@ -89,9 +89,9 @@ footer { margin:10px 20px 0 20px; font-size:12.5px; color:var(--muted); display:
       <h2>One run <small>wall clock as run or as printed in Interface Age; scaled = wall clock × MHz (seconds at 1 MHz)</small></h2>
       <table>
         <tr><th>Machine</th><th class="n">MHz</th><th>Language</th><th class="n">Wall clock s</th><th class="n">Scaled to 1 MHz s</th><th><div class="axis"><span style="left:0px">30</span><span style="left:97px">100</span><span style="left:186px">300</span><span style="left:284px">1,000</span><span style="left:373px">3,000</span><span style="left:470px">10,000</span></div></th></tr>
-<tr class="h"><td class="m">Hopper 6502 SBC v2</td><td class="n">14</td><td>Assembly (IDE build)</td><td class="n">3.96</td><td class="n b">55.5</td><td class="bar"><span class="h" style="width:50px"></span></td></tr>
-<tr class="h"><td class="m">Hopper 6502 SBC v2</td><td class="n">14</td><td>C (<code>cc</code>, on the board)</td><td class="n">4.02</td><td class="n b">56.2</td><td class="bar"><span class="h" style="width:51px"></span></td></tr>
-<tr class="h"><td class="m">Hopper 6502 SBC v2</td><td class="n">14</td><td>Assembly (built on the board)</td><td class="n">4.28</td><td class="n b">60.0</td><td class="bar"><span class="h" style="width:56px"></span></td></tr>
+<tr class="h"><td class="m">Hopper 6502 SBC v2</td><td class="n">14</td><td>Assembly (IDE build)</td><td class="n">3.96</td><td class="n b">55.4</td><td class="bar"><span class="h" style="width:50px"></span></td></tr>
+<tr class="h"><td class="m">Hopper 6502 SBC v2</td><td class="n">14</td><td>C (<code>cc</code>, on the board)</td><td class="n">4.03</td><td class="n b">56.4</td><td class="bar"><span class="h" style="width:51px"></span></td></tr>
+<tr class="h"><td class="m">Hopper 6502 SBC v2</td><td class="n">14</td><td>Assembly (built on the board)</td><td class="n">4.29</td><td class="n b">60.1</td><td class="bar"><span class="h" style="width:56px"></span></td></tr>
 <tr class="h"><td class="m">Hopper 6502 SBC v2</td><td class="n">14</td><td>VM (<code>vasm</code>, on the board)</td><td class="n">6.70</td><td class="n b">93.8</td><td class="bar"><span class="h" style="width:92px"></span></td></tr>
 <tr class="z"><td class="m">Z80 (CP/M)</td><td class="n">4</td><td>Turbo Pascal 3.01A</td><td class="n">49.0</td><td class="n b">196</td><td class="bar"><span class="z" style="width:152px"></span></td></tr>
 <tr class="h"><td class="m">Hopper 6502 SBC v2</td><td class="n">14</td><td>BASIC (Integer, on the board)</td><td class="n">32.1</td><td class="n b">450</td><td class="bar"><span class="h" style="width:219px"></span></td></tr>
@@ -115,7 +115,7 @@ footer { margin:10px 20px 0 20px; font-size:12.5px; color:var(--muted); display:
     <section class="panel">
       <h2>Where we fit</h2>
       <div class="big">
-        <div><b>15×</b><span>Our assembly beats the fastest machine in the magazine, a PDP-10, by wall clock (4.28 s v 65 s)</span></div>
+        <div><b>15×</b><span>Our assembly beats the fastest machine in the magazine, a PDP-10, by wall clock (4.29 s v 65 s)</span></div>
         <div><b>3.5×</b><span>Our C beats Turbo Pascal 3 on a Z80, clock for clock (56 s v 196 s at 1 MHz)</span></div>
       </div>
       <ul style="margin-top:12px">
@@ -141,7 +141,7 @@ footer { margin:10px 20px 0 20px; font-size:12.5px; color:var(--muted); display:
         <li><b>Wall clock</b> is what a stopwatch reads on that machine at its own clock.</li>
         <li><b>Scaled to 1 MHz</b> is wall clock × MHz: ours are emulated cycles ÷ 1,000,000.</li>
         <li>Scaling is fair between 6502s. Other CPUs do more or less per clock, so theirs only roughly compare.</li>
-        <li>The magazine timed by hand from <code>RUN</code> to <code>Finished.</code>; ours run from the Enter to the prompt, loading and printing included.</li>
+        <li>The magazine timed by hand from <code>RUN</code> to <code>Finished.</code>; ours run from the Enter to the prompt, loading and printing included, as <code>time crunch</code> times it on the board.</li>
         <li>* The Apple II PLUS and † the TRS-80 Model I are printed “2 MHz”; they run at 1.02 and 1.77 MHz.</li>
       </ul>
     </section>

@@ -1,6 +1,6 @@
 // The Mandelbrot set in floating point on a 128 x 64 OLED (oledBegin ...): each point is
 // iterated z = z * z + c up to 24 times; a point that never escapes is drawn. The picture
-// fills in a band of 8 rows at a time, then the time is printed. Any key stops it.
+// fills in a band of 8 rows at a time. Any key stops it.
 const int width = 128;
 const int height = 64;
 const int maxIter = 24;
@@ -15,7 +15,6 @@ void main() {
     float zy;
     float xx;
     float yy;
-    long start;
 
     if (oledBegin() == 0) {
         printf("No OLED on the I2C header\n");
@@ -23,7 +22,6 @@ void main() {
     }
     oledClear();
     oledShow();
-    start = millis();
     for (py = 0; py < height; py++) {
         cy = (py - 32) * 0.0390625;          // -1.25 .. 1.25 over 64 rows
         for (px = 0; px < width; px++) {
@@ -54,5 +52,4 @@ void main() {
             }
         }
     }
-    printf("%ld ms\n", millis() - start);
 }

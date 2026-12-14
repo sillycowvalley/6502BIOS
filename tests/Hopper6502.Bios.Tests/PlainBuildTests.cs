@@ -6,12 +6,15 @@ namespace Hopper6502.Bios.Tests;
 /// </summary>
 public class PlainBuildTests
 {
+    /// <summary>A row of the Mandelbrot picture (its second).</summary>
+    internal const string MandelbrotRow = ".......,,,,,,,,,,,,,,,,,,,,,'''''''''~~~==+%*O  ;;%=~~~~''''',,,,,,,,,.........";
+
     [Theory]
     [InlineData("Benchmarks/Sieve.asm", "1899 primes")]
     [InlineData("Benchmarks/Fibo.asm", "Fibo (16) = 987")]
-    [InlineData("Benchmarks/NRL.asm", "")]
+    [InlineData("Benchmarks/NRL.asm", "500500")]
     [InlineData("Benchmarks/Crunch.asm", "Finished.")]
-    [InlineData("Benchmarks/Mandelbrot.asm", "")]
+    [InlineData("Benchmarks/Mandelbrot.asm", PlainBuildTests.MandelbrotRow)]
     public void BenchmarksRun(string source, string expected)
     {
         var plain = Builds.Plain(source);
@@ -22,6 +25,6 @@ public class PlainBuildTests
         m.Boot();
         string text = m.Command("prog", 20_000_000_000);
         Assert.Contains(expected, text);
-        Assert.Matches(@"\d+ ms", text);
+        Assert.DoesNotContain(" ms", text);
     }
 }

@@ -7,7 +7,7 @@ the language) to Hopper Assembly, and `asm` ([Asm.md](../../../Docs/Asm.md)) mak
 /usr/src/c $ cc sieve
 Compiling sieve.c
 Wrote sieve.asm
-/usr/src/c/sieve: 539 bytes
+/usr/src/c/sieve: 465 bytes
 /usr/src/c $ sieve
 ```
 
@@ -69,8 +69,8 @@ The old cc compiled to a 32-bit stack machine; this one writes 8, 16 and 32-bit 
 
 | Benchmark | The old cc (a stack machine) | cc | Assembly |
 |---|---:|---:|---:|
-| `sieve.c` | 10.81 s, 2,051 bytes | 0.89 s, 539 bytes | 0.76 s, 387 bytes |
-| `mandel.c` | 16.52 s | 4.55 s, 1,138 bytes | 4.16 s |
+| `sieve.c` | 10.81 s, 2,051 bytes | 0.90 s, 465 bytes | 0.76 s, 285 bytes |
+| `mandel.c` | 16.52 s | 4.63 s, 1,050 bytes | 4.16 s |
 
 Figures and tests: [Benchmarks/README.md](../../../Benchmarks/README.md).
 
@@ -264,7 +264,7 @@ Tests: `tests/Hopper6502.Bios.Tests/OledUnitTests.cs`.
   sharing code (`AST.PushIdx` / `PopIdx` / `PeekIdx` for the 140 places that kept IDX on the
   stack, and small writing helpers) won back 0.7 KB.
 - A pointer loop's set-up (the end and `p`) is a little larger
-  than the index code it replaces: `sieve.c` is 539 bytes against 502.
+  than the index code it replaces: `sieve.c` is 465 bytes against 428.
 - A value that goes to a frame variable (a recursive function's) always passes through `ZP.TOP`.
 - A call's name is still compared letter by letter with the built-in functions' names (`printf`
   ...), and `main` by its letters: they are not in the name table.
