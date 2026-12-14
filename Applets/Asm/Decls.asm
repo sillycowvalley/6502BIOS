@@ -44,10 +44,8 @@ unit Decls
             if (NZ)
             {
                 LDA #(msgUnit % 256)
-                STA ZP.STRL
-                LDA #(msgUnit / 256)
-                STA ZP.STRH
-                Asm.Fail();
+                LDY #(msgUnit / 256)
+                Asm.FailAY();
             }
             STZ AZ.t0
         }
@@ -202,10 +200,8 @@ unit Decls
     badMember()
     {
         LDA #(msgDecl % 256)
-        STA ZP.STRL
-        LDA #(msgDecl / 256)
-        STA ZP.STRH
-        Asm.Fail();
+        LDY #(msgDecl / 256)
+        Asm.FailAY();
     }
 
     // after 'const': type ['[' ']'] name = ...;
@@ -248,10 +244,8 @@ unit Decls
             if (Z)
             {
                 LDA #(msgTable % 256)
-                STA ZP.STRL
-                LDA #(msgTable / 256)
-                STA ZP.STRH
-                Asm.Fail();
+                LDY #(msgTable / 256)
+                Asm.FailAY();
             }
             LDA # Store.Tk.Assign
             Store.Expect();
@@ -484,12 +478,6 @@ unit Decls
         expectName();
         LDA # Names.Kind.Method
         Names.NewDecl();
-        LDY # Names.dExtra                    // its line
-        LDA AZ.lineL
-        STA [AZ.decl], Y
-        INY
-        LDA AZ.lineH
-        STA [AZ.decl], Y
         Store.Advance();
         LDA # Store.Tk.LParen
         Store.Expect();

@@ -36,30 +36,18 @@ unit Source
             STA ZP.IDXH
             LDA #120
             File.DirName();
-            LDX #0
-            loop
-            {
-                LDA AZ.pathBuf, X
-                if (Z) { break; }
-                INX
-            }
+            pathLen();
             LDA #'/'
             STA AZ.pathBuf, X
             INX
             STX AZ.t0
         }
+        LDA AZ.argPathL
+        STA AZ.pL
+        LDA AZ.argPathH
+        STA AZ.pH
         LDX AZ.t0
-        LDY #0
-        loop
-        {
-            LDA [AZ.argPath], Y
-            STA AZ.pathBuf, X
-            if (Z) { break; }
-            INX
-            INY
-            CPX #126
-            if (Z) { LDA #0 STA AZ.pathBuf, X break; }
-        }
+        AppendPath();
         addExtension();
         normalise();
         processFile();
@@ -71,38 +59,8 @@ unit Source
     // pathBuf ends in ".asm" (any case), or gets it.
     addExtension()
     {
-        LDX #0
-        loop
-        {
-            LDA AZ.pathBuf, X
-            if (Z) { break; }
-            INX
-        }
-        CPX #4
-        if (C)
-        {
-            LDA AZ.pathBuf-4, X
-            CMP #'.'
-            if (Z)
-            {
-                LDA AZ.pathBuf-3, X
-                ORA #0x20
-                CMP #'a'
-                if (Z)
-                {
-                    LDA AZ.pathBuf-2, X
-                    ORA #0x20
-                    CMP #'s'
-                    if (Z)
-                    {
-                        LDA AZ.pathBuf-1, X
-                        ORA #0x20
-                        CMP #'m'
-                        if (Z) { return; }
-                    }
-                }
-            }
-        }
+        endsAsm();
+        if (C) { return; }
         LDY #0
         loop
         {
@@ -111,6 +69,86 @@ unit Source
             if (Z) { break; }
             INX
             INY
+        }
+    }
+
+    // Out: X = the length of the path in pathBuf.
+    pathLen()
+    {
+        LDX #0
+        loop
+        {
+            LDA AZ.pathBuf, X
+            if (Z) { break; }
+            INX
+        }
+    }
+
+    // Out: C set if pathBuf ends in ".asm" (any case); X = its length.
+    endsAsm()
+    {
+        pathLen();
+        STX AZ.t3
+        CPX #4
+        if (NC) { return; }
+        LDY #3
+        loop
+        {
+            DEX
+            LDA AZ.pathBuf, X
+            ORA #0x20
+            CMP asmExt, Y
+            if (NZ) { CLC break; }
+            DEY
+            if (MI) { SEC break; }
+        }
+        LDX AZ.t3
+    }
+
+    // AZ.p = a path: appends it to pathBuf from X (to 126 characters at most).
+    AppendPath()
+    {
+        LDY #0
+        loop
+        {
+            LDA [AZ.p], Y
+            STA AZ.pathBuf, X
+            if (Z) { return; }
+            INX
+            INY
+            CPX #126
+            if (Z) { STZ AZ.pathBuf, X return; }
+        }
+    }
+
+    // pathBuf is copied to pathBuf2.
+    CopyPath()
+    {
+        LDX #0
+        loop
+        {
+            LDA AZ.pathBuf, X
+            STA AZ.pathBuf2, X
+            if (Z) { break; }
+            INX
+        }
+    }
+
+    // pathBuf without ".asm" if it ends in it.
+    DropExtension()
+    {
+        endsAsm();
+        if (C) { stripExtension(); }
+    }
+
+    // A = a character: Out: A, a capital letter in lower case.
+    lower()
+    {
+        CMP #'A'
+        if (C)
+        {
+            CMP #('Z' + 1)
+            if (NC) { ORA #0x20 }
         }
     }
 
@@ -182,14 +220,7 @@ unit Source
     // (uses "../Applets/System/Print" finds /usr/include/system/print.asm).
     processFile()
     {
-        LDX #0
-        loop
-        {
-            LDA AZ.pathBuf, X
-            STA AZ.pathBuf2, X
-            if (Z) { break; }
-            INX
-        }
+        CopyPath();
         openAny();
         if (NC)
         {
@@ -199,26 +230,18 @@ unit Source
             {
                 // "file not found: <path> or <the /usr/include path>"
                 LDA #(msgNotFound % 256)
-                STA ZP.STRL
-                LDA #(msgNotFound / 256)
-                STA ZP.STRH
-                Print.String();
+                LDY #(msgNotFound / 256)
+                Asm.PrintAY();
                 LDA #(AZ.pathBuf2 % 256)
-                STA ZP.STRL
-                LDA #(AZ.pathBuf2 / 256)
-                STA ZP.STRH
-                Print.String();
+                LDY #(AZ.pathBuf2 / 256)
+                Asm.PrintAY();
                 LDA #(msgOr % 256)
-                STA ZP.STRL
-                LDA #(msgOr / 256)
-                STA ZP.STRH
-                Print.String();
+                LDY #(msgOr / 256)
+                Asm.PrintAY();
                 includePath();
                 LDA #(AZ.pathBuf % 256)
-                STA ZP.STRL
-                LDA #(AZ.pathBuf / 256)
-                STA ZP.STRH
-                Print.String();
+                LDY #(AZ.pathBuf / 256)
+                Asm.PrintAY();
                 Print.NewLine();
                 STZ ZP.LastError              // said already: not again by the shell
                 Asm.Stop();
@@ -251,10 +274,8 @@ unit Source
         if (Z)
         {
             LDA #(msgTooMany % 256)
-            STA ZP.STRL
-            LDA #(msgTooMany / 256)
-            STA ZP.STRH
-            Asm.Fail();
+            LDY #(msgTooMany / 256)
+            Asm.FailAY();
         }
         LDA AZ.nameL
         STA AZ.fileLo, X
@@ -287,10 +308,8 @@ unit Source
         if (NZ)
         {
             LDA #(msgEndif % 256)
-            STA ZP.STRL
-            LDA #(msgEndif / 256)
-            STA ZP.STRH
-            Asm.Fail();
+            LDY #(msgEndif / 256)
+            Asm.FailAY();
         }
         LDA # Store.Tk.Eof
         Store.Put();
@@ -299,13 +318,7 @@ unit Source
     // pathBuf's last part in lower case
     lowerLast()
     {
-        LDX #0
-        loop
-        {
-            LDA AZ.pathBuf, X
-            if (Z) { break; }
-            INX
-        }
+        pathLen();
         loop
         {
             DEX
@@ -313,16 +326,8 @@ unit Source
             LDA AZ.pathBuf, X
             CMP #'/'
             if (Z) { return; }
-            CMP #'A'
-            if (C)
-            {
-                CMP #('Z' + 1)
-                if (NC)
-                {
-                    ORA #0x20
-                    STA AZ.pathBuf, X
-                }
-            }
+            lower();
+            STA AZ.pathBuf, X
         }
     }
 
@@ -365,18 +370,10 @@ unit Source
         loop
         {
             LDA AZ.pathBuf2, X
+            lower();
             STA AZ.pathBuf, Y
+            CMP #0
             if (Z) { break; }
-            CMP #'A'
-            if (C)
-            {
-                CMP #('Z' + 1)
-                if (NC)
-                {
-                    ORA #0x20
-                    STA AZ.pathBuf, Y
-                }
-            }
             INX
             INY
         }
@@ -404,17 +401,10 @@ unit Source
     // pathBuf without its last 4 characters (".asm")
     stripExtension()
     {
-        LDX #0
-        loop
-        {
-            LDA AZ.pathBuf, X
-            if (Z) { break; }
-            INX
-        }
+        pathLen();
         CPX #5
         if (NC) { return; }
-        LDA #0
-        STA AZ.pathBuf-4, X
+        STZ AZ.pathBuf-4, X
     }
 
     // Opens pathBuf for reading. Out: C set if it is there.
@@ -553,8 +543,6 @@ lineEnd:
         {
             STZ AZ.linePos
             skipSpaces();
-            LDX AZ.linePos
-            LDA AZ.lineBuf, X
             CMP #'#'
             if (Z)
             {
@@ -590,6 +578,7 @@ lineEnd:
         tokenise();
     }
 
+    // Out: X = linePos, past the spaces; A = the character there.
     skipSpaces()
     {
         LDX AZ.linePos
@@ -657,7 +646,6 @@ lineEnd:
     word()
     {
         skipSpaces();
-        LDX AZ.linePos
         STX AZ.t0
         loop
         {
@@ -858,8 +846,6 @@ lineEnd:
             {
                 // the message, without its quotes
                 skipSpaces();
-                LDX AZ.linePos
-                LDA AZ.lineBuf, X
                 CMP #'"'
                 if (Z) { INX }
                 loop
@@ -919,8 +905,6 @@ lineEnd:
         {
             PHA
             skipSpaces();
-            LDX AZ.linePos
-            LDA AZ.lineBuf, X
             CMP #'|'
             if (NZ) { PLA return; }
             LDA AZ.lineBuf+1, X
@@ -942,8 +926,6 @@ lineEnd:
         {
             PHA
             skipSpaces();
-            LDX AZ.linePos
-            LDA AZ.lineBuf, X
             CMP #'&'
             if (NZ) { PLA return; }
             LDA AZ.lineBuf+1, X
@@ -961,8 +943,6 @@ lineEnd:
     unaryExpr()
     {
         skipSpaces();
-        LDX AZ.linePos
-        LDA AZ.lineBuf, X
         CMP #'!'
         if (Z)
         {
@@ -978,8 +958,6 @@ lineEnd:
             orExpr();
             PHA
             skipSpaces();
-            LDX AZ.linePos
-            LDA AZ.lineBuf, X
             CMP #')'
             if (NZ) { badIf(); }
             INC AZ.linePos
@@ -993,16 +971,12 @@ lineEnd:
         if (Z)
         {
             skipSpaces();
-            LDX AZ.linePos
-            LDA AZ.lineBuf, X
             CMP #'('
             if (NZ) { badIf(); }
             INC AZ.linePos
             defined();
             PHA
             skipSpaces();
-            LDX AZ.linePos
-            LDA AZ.lineBuf, X
             CMP #')'
             if (NZ) { badIf(); }
             INC AZ.linePos
@@ -1023,10 +997,8 @@ lineEnd:
     badIf()
     {
         LDA #(msgBadIf % 256)
-        STA ZP.STRL
-        LDA #(msgBadIf / 256)
-        STA ZP.STRH
-        Asm.Fail();
+        LDY #(msgBadIf / 256)
+        Asm.FailAY();
     }
 
     // 'uses "path"' at the start of the line: reads that unit now. Out: C set if it was one.
@@ -1034,8 +1006,6 @@ lineEnd:
     {
         // only a line that starts with 'u' is looked at further
         skipSpaces();
-        LDX AZ.linePos
-        LDA AZ.lineBuf, X
         CMP #'u'
         if (NZ) { CLC return; }
         word();
@@ -1044,8 +1014,6 @@ lineEnd:
         Names.Is();
         if (NZ) { CLC return; }
         skipSpaces();
-        LDX AZ.linePos
-        LDA AZ.lineBuf, X
         CMP #'"'
         if (NZ) { CLC return; }
         INX

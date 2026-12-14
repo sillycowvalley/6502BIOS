@@ -95,6 +95,8 @@ free; it fails if a figure shrinks by more than 10%.
   different units (the current unit's, else the first declared, is taken), instructions the CPU
   define does not have, immediate values over a byte.
 - Memory: CC and EDIT do not fit in the arena ([Memory](#memory)).
+- An error found once a statement's last token is read (`break;` outside a loop, a mode the
+  instruction lacks) is reported with the line after it.
 - At most 32 files, 255 labels and 255 branches in a method, 128 methods and 128 strings or arrays.
 - `uses` paths are relative to the file, or start at `/`. A unit found in neither place is
   reported with both paths: `file not found: /usr/Interface/ZeroPage.asm or

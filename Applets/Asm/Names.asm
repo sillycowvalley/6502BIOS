@@ -9,7 +9,7 @@ unit Names
     //   +0 next (2)    the next entry in its hash bucket
     //   +2 decls (2)   its first declaration (0: none)
     //   +4 flags (1)   bit 0: #define'd, bit 1: a file read already, bit 2: Statement,
-    //                  bit 3: IsMnemonic
+    //                  bit 3: IsMnemonic, bits 4-6: BBRn ... SMBn's n
     //   +5 len (1)
     //   +6 the characters
     //   then, for a mnemonic, its opcode record (2)
@@ -24,8 +24,7 @@ unit Names
     //                  then the size (2)
     //   +11 state (1)  Const, Member: State; Method: Flag; String, Array: Flag
     //   +12 name (2)   its name entry (Member: its enum's name entry)
-    //   +14 extra (2)  Member: the member before it (0: the first); Method: its line;
-    //                  Unit: 1 for the program
+    //   +14 extra (2)  Member: the member before it (0: the first); Unit: 1 for the program
     //   +16 file (1)   the file it is in
     //   +17 line (2)   Const, Member, data: its line
     //   +19 own (2)    Member: its own name entry
@@ -267,9 +266,7 @@ unit Names
         STA AZ.rL
         LDA AZ.qH
         STA AZ.rH
-        OpTable.Find();                       // AZ.r = the characters, AZ.len
-        LDA #0
-        if (C) { LDA # IsMnemonic }
+        OpTable.Find();                       // AZ.r = the characters, AZ.len: A = flags
         STA AZ.t2
         CLC
         LDA AZ.len
@@ -337,13 +334,17 @@ unit Names
         }
     }
 
-    // AZ.name: Out: Z clear and AZ.opRec = its opcode record if it is a mnemonic, Z set if not.
+    // AZ.name: Out: Z clear, AZ.opRec = its opcode record and AZ.opDig = n x 16 (BBRn ... SMBn) if
+    // it is a mnemonic, Z set if not.
     Mnemonic()
     {
         LDY # oFlags
         LDA [AZ.name], Y
         AND # IsMnemonic
         if (Z) { return; }
+        LDA [AZ.name], Y
+        AND #0x70
+        STA AZ.opDig
         INY                                   // oLen
         LDA [AZ.name], Y
         CLC

@@ -109,10 +109,8 @@ unit Store
     noRoom()
     {
         LDA #(msgNoRoom % 256)
-        STA ZP.STRL
-        LDA #(msgNoRoom / 256)
-        STA ZP.STRH
-        Asm.Fail();
+        LDY #(msgNoRoom / 256)
+        Asm.FailAY();
     }
 
     // Appends A to the token store.

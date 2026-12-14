@@ -500,10 +500,8 @@ unit Expr
             return;
         }
         LDA #(msgNotValue % 256)
-        STA ZP.STRL
-        LDA #(msgNotValue / 256)
-        STA ZP.STRH
-        Print.String();
+        LDY #(msgNotValue / 256)
+        Asm.PrintAY();
         LDY # Names.dName
         LDA [AZ.decl], Y
         STA AZ.nameL
@@ -685,10 +683,34 @@ unit Expr
     itself()
     {
         LDA #(msgItself % 256)
-        STA ZP.STRL
-        LDA #(msgItself / 256)
-        STA ZP.STRH
-        Asm.Fail();
+        LDY #(msgItself / 256)
+        Asm.FailAY();
+    }
+
+    // AZ.decl = a declaration: the cursor goes to its tokens, in its unit, file and line.
+    Enter()
+    {
+        LDY # Names.dTok
+        LDA [AZ.decl], Y
+        STA AZ.tokL
+        INY
+        LDA [AZ.decl], Y
+        STA AZ.tokH
+        LDY # Names.dUnit
+        LDA [AZ.decl], Y
+        STA AZ.unitL
+        INY
+        LDA [AZ.decl], Y
+        STA AZ.unitH
+        LDY # Names.dFile
+        LDA [AZ.decl], Y
+        STA AZ.file
+        INY
+        LDA [AZ.decl], Y
+        STA AZ.lineL
+        INY
+        LDA [AZ.decl], Y
+        STA AZ.lineH
     }
 
     // Evaluates AZ.decl's expression in its own unit, keeping the cursor, unit, line, file and
@@ -715,27 +737,7 @@ unit Expr
         PHA
         LDA AZ.declH
         PHA
-        LDY # Names.dTok
-        LDA [AZ.decl], Y
-        STA AZ.tokL
-        INY
-        LDA [AZ.decl], Y
-        STA AZ.tokH
-        LDY # Names.dUnit
-        LDA [AZ.decl], Y
-        STA AZ.unitL
-        INY
-        LDA [AZ.decl], Y
-        STA AZ.unitH
-        LDY # Names.dFile
-        LDA [AZ.decl], Y
-        STA AZ.file
-        INY
-        LDA [AZ.decl], Y
-        STA AZ.lineL
-        INY
-        LDA [AZ.decl], Y
-        STA AZ.lineH
+        Enter();
         STZ AZ.vflags
         Store.Skip();
         level0();
@@ -771,14 +773,8 @@ unit Expr
     unknown()
     {
         LDA #(msgUnknown % 256)
-        STA ZP.STRL
-        LDA #(msgUnknown / 256)
-        STA ZP.STRH
-        Asm.Where();
-        Print.String();
-        printId();
-        Print.NewLine();
-        Asm.Stop();
+        LDY #(msgUnknown / 256)
+        Asm.FailIdAY();
     }
 
     // Prints the current Id token (its parts joined by '.').

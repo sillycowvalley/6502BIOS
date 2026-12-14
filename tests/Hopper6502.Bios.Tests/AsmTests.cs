@@ -222,6 +222,23 @@ public class AsmTests
         Assert.Matches(@"\d+ ms", run);
     }
 
+    [Theory]
+    [InlineData("Hopper()\n{\nLDA #1\n}\n}\n", "")]
+    [InlineData("Hopper()\n{\nLDA # Nope.Thing\n}\n}\n", "/h/t/err.asm:6: unknown name: Nope.Thing\n")]
+    [InlineData("Hopper()\n{\nLDA #1 )\n}\n}\n", "/h/t/err.asm:6: syntax error\n")]
+    [InlineData("Hopper()\n{\nbreak;\n}\n}\n", "/h/t/err.asm:7: break or continue outside a loop\n")]
+    [InlineData("Hopper()\n{\nSTA #1\n}\n}\n", "/h/t/err.asm:7: no such addressing mode\n")]
+    [InlineData("const byte k = 1;\nHopper()\n{\nk();\n}\n}\n", "/h/t/err.asm:7: not a method: k\n")]
+    [InlineData("#if FOO &&\n#endif\nHopper()\n{\n}\n}\n", "/h/t/err.asm:5: bad #if\n")]
+    public void ReportsErrors(string rest, string expected)
+    {
+        var m = Board(("err.asm", Head + rest));
+        var (text, output) = Assemble(m, "/h/t/err.asm");
+        if (expected.Length == 0) { Assert.NotNull(output); return; }
+        Assert.Null(output);
+        Assert.Equal(expected, text);
+    }
+
     /// <summary>
     /// The arena asm leaves free after building a C sample (cc, then asm on its .asm with the C
     /// runtime and the System units): the bytes between the token store's end and the names and

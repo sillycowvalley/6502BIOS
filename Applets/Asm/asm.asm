@@ -25,7 +25,6 @@ program Asm
     uses "Gen"
 
     const string msgUsage  = "usage: asm source [program]\n";
-    const string msgMemory = "out of memory\n";
     const string msgSyntax = "syntax error\n";
     const string msgSave   = "cannot write ";
     const string msgBytes  = " bytes\n";
@@ -39,10 +38,8 @@ program Asm
         if (NC)
         {
             LDA #(msgUsage % 256)
-            STA ZP.STRL
-            LDA #(msgUsage / 256)
-            STA ZP.STRH
-            Print.String();
+            LDY #(msgUsage / 256)
+            Asm.PrintAY();
             return;
         }
         LDA #1
@@ -65,11 +62,9 @@ program Asm
         Store.Initialize();
         if (NC)
         {
-            LDA #(msgMemory % 256)
-            STA ZP.STRL
-            LDA #(msgMemory / 256)
-            STA ZP.STRH
-            Print.String();
+            LDA #(Store.msgNoRoom % 256)
+            LDY #(Store.msgNoRoom / 256)
+            Asm.PrintAY();
             return;
         }
         STZ AZ.vsp
@@ -82,10 +77,8 @@ program Asm
         Gen.Run();
         // "name: N bytes"
         LDA #(AZ.pathBuf2 % 256)
-        STA ZP.STRL
-        LDA #(AZ.pathBuf2 / 256)
-        STA ZP.STRH
-        Print.String();
+        LDY #(AZ.pathBuf2 / 256)
+        Asm.PrintAY();
         LDA #':'
         Print.Char();
         LDA #' '
@@ -100,27 +93,46 @@ program Asm
         STZ ZP.TOP3
         Long.Print();
         LDA #(msgBytes % 256)
-        STA ZP.STRL
-        LDA #(msgBytes / 256)
-        STA ZP.STRH
-        Print.String();
+        LDY #(msgBytes / 256)
+        Asm.PrintAY();
     }
 
     // ---- messages ----
 
-    // Prints "path:line: " for the current file and line (ZP.STR kept).
-    Where()
+    // A, Y = a message (low, high byte): prints it.
+    PrintAY()
     {
-        LDA ZP.STRL
+        STA ZP.STRL
+        STY ZP.STRH
+        Print.String();
+    }
+
+    // A, Y = a message: prints "path:line: " and the message, and stops.
+    FailAY()
+    {
+        CLC
+        failWith();
+    }
+
+    // A, Y = a message: prints "path:line: ", the message and the current name (Expr.printId),
+    // and stops.
+    FailIdAY()
+    {
+        SEC
+        failWith();
+    }
+
+    // A, Y = a message, C set to add the current name.
+    failWith()
+    {
+        PHP
         PHA
-        LDA ZP.STRH
-        PHA
+        PHY
         LDX AZ.file
         LDA AZ.fileLo, X
         STA AZ.nameL
         LDA AZ.fileHi, X
         STA AZ.nameH
-        LDA AZ.nameH
         if (NZ)
         {
             Names.PrintName();
@@ -138,27 +150,36 @@ program Asm
         Print.Char();
         LDA #' '
         Print.Char();
+        PLY
         PLA
-        STA ZP.STRH
-        PLA
-        STA ZP.STRL
-    }
-
-    // ZP.STR = a message: prints where, the message, and stops.
-    Fail()
-    {
-        Where();
-        Print.String();
+        PrintAY();
+        PLP
+        if (C)
+        {
+            Expr.printId();
+            Print.NewLine();
+        }
         Stop();
     }
 
     Syntax()
     {
         LDA #(msgSyntax % 256)
-        STA ZP.STRL
-        LDA #(msgSyntax / 256)
-        STA ZP.STRH
-        Fail();
+        LDY #(msgSyntax / 256)
+        FailAY();
+    }
+
+    // "cannot write <path>", and stops.
+    cannotWrite()
+    {
+        LDA #(msgSave % 256)
+        LDY #(msgSave / 256)
+        PrintAY();
+        LDA #(AZ.pathBuf2 % 256)
+        LDY #(AZ.pathBuf2 / 256)
+        PrintAY();
+        Print.NewLine();
+        Stop();
     }
 
     // Back to the shell from anywhere (the stack as it was when asm started).
@@ -171,93 +192,32 @@ program Asm
 
     // ---- the output file ----
 
-    const string asmExt = ".asm";
-
     // Starts saving the program: pathBuf2 = the output path (the argument, or the source's
     // path without ".asm").
     OpenOutput()
     {
+        LDA AZ.outPathL
+        STA AZ.pL
         LDA AZ.outPathH
-        if (NZ)
+        STA AZ.pH
+        if (Z)
         {
-            LDA AZ.outPathL
+            LDA AZ.argPathL
             STA AZ.pL
-            LDA AZ.outPathH
+            LDA AZ.argPathH
             STA AZ.pH
-            LDY #0
-            loop
-            {
-                LDA [AZ.p], Y
-                STA AZ.pathBuf2, Y
-                if (Z) { break; }
-                INY
-                CPY #127
-                if (Z) { LDA #0 STA AZ.pathBuf2, Y break; }
-            }
         }
-        else
-        {
-            LDY #0
-            loop
-            {
-                LDA [AZ.argPath], Y
-                STA AZ.pathBuf2, Y
-                if (Z) { break; }
-                INY
-                CPY #127
-                if (Z) { LDA #0 STA AZ.pathBuf2, Y break; }
-            }
-            // drop ".asm" (any case)
-            CPY #5
-            if (C)
-            {
-                LDA AZ.pathBuf2-4, Y
-                CMP #'.'
-                if (Z)
-                {
-                    LDA AZ.pathBuf2-3, Y
-                    ORA #0x20
-                    CMP #'a'
-                    if (Z)
-                    {
-                        LDA AZ.pathBuf2-2, Y
-                        ORA #0x20
-                        CMP #'s'
-                        if (Z)
-                        {
-                            LDA AZ.pathBuf2-1, Y
-                            ORA #0x20
-                            CMP #'m'
-                            if (Z)
-                            {
-                                LDA #0
-                                STA AZ.pathBuf2-4, Y
-                            }
-                        }
-                    }
-                }
-            }
-        }
+        LDX #0
+        Source.AppendPath();
+        LDA AZ.outPathH
+        if (Z) { Source.DropExtension(); }
+        Source.CopyPath();
         LDA #(AZ.pathBuf2 % 256)
         STA ZP.STRL
         LDA #(AZ.pathBuf2 / 256)
         STA ZP.STRH
         File.StartSave();
-        if (NC)
-        {
-            LDA #(msgSave % 256)
-            STA ZP.STRL
-            LDA #(msgSave / 256)
-            STA ZP.STRH
-            Print.String();
-            LDA #(AZ.pathBuf2 % 256)
-            STA ZP.STRL
-            LDA #(AZ.pathBuf2 / 256)
-            STA ZP.STRH
-            Print.String();
-            Print.NewLine();
-            Stop();
-        }
+        if (NC) { cannotWrite(); }
         STZ AZ.outLen
     }
 
@@ -285,21 +245,7 @@ program Asm
         LDA AZ.outLen
         STA File.TransferLengthL
         File.AppendStream();
-        if (NC)
-        {
-            LDA #(msgSave % 256)
-            STA ZP.STRL
-            LDA #(msgSave / 256)
-            STA ZP.STRH
-            Print.String();
-            LDA #(AZ.pathBuf2 % 256)
-            STA ZP.STRL
-            LDA #(AZ.pathBuf2 / 256)
-            STA ZP.STRH
-            Print.String();
-            Print.NewLine();
-            Stop();
-        }
+        if (NC) { cannotWrite(); }
         STZ AZ.outLen
     }
 
