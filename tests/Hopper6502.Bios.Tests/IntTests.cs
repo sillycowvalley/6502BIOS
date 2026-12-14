@@ -870,11 +870,11 @@ public class IntTests
     }
 
     [Theory]
-    [InlineData("sieve.int", 1_141_782_850)]
-    [InlineData("fibo.int", 28_322_076)]
-    [InlineData("mandelbrot.int", 494_776_978)]
-    [InlineData("nrl.int", 45_963_363)]
-    [InlineData("crunch.int", 449_492_855)]
+    [InlineData("sieve.int", 1_141_762_597)]
+    [InlineData("fibo.int", 28_302_078)]
+    [InlineData("mandelbrot.int", 494_756_611)]
+    [InlineData("nrl.int", 45_943_380)]
+    [InlineData("crunch.int", 449_472_629)]
     public void Benchmarks(string file, long recorded)
     {
         // The regular benchmarks in Integer BASIC (Applets/Int/Samples), run from the shell as
