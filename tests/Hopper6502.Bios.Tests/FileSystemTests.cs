@@ -210,7 +210,7 @@ public class FileSystemTests
         });
         Assert.Equal("", Run(m, "rm note.txt"));
         Assert.Equal(new[] { "NOTE.TXT" }, m.Disk.Files().Where(f => f.Name.ToLowerInvariant() == "note.txt").Select(f => f.Name));
-        Assert.Equal("file not found\n", Run(m, "rm Note.txt"));
+        Assert.Equal("Note.txt: file not found\n", Run(m, "rm Note.txt"));
     }
 
     [Fact]
