@@ -6,16 +6,24 @@ unit Tree
     //
     // The file is the memory from treePage * 256 to the end of the tree: past the header of the
     // heap's last free block (or to the top of RAM if the top is in use). Its first block (at
-    // treePage * 256 + 2, allocated first) holds the tree's root and the heap's free list.
+    // treePage * 256 + 2, allocated first) holds the tree's root and the heap's free list, then
+    // the name table (names).
     // cc2 takes both back, and gives the pages below treePage that its code does not use to the
     // heap as one free block.
 
     uses "../System/File"
     uses "../System/Memory"
 
-    friend CC, CC2;
+    friend CC, CC2, Parser;
 
     const byte treePage = 0x53;           // both programs end below it (CcTests.TreePage checks)
+
+    // The name table: each name the program uses is kept once, and every Identifier node's iData
+    // points to its letters, so two names are the same if their addresses are. 32 lists, chosen
+    // by the sum of the name's letters (Parser.internName); a list's entry is a heap block of the
+    // next entry's address (0 at the end), then the letters and a 0.
+    const uint names     = treePage * 256 + 6;
+    const byte nameLists = 32;
 
     const byte sourceName  = 0x60;        // the source's path (CC's and CC2's)
     const byte sourceNameL = 0x60;
@@ -34,7 +42,7 @@ unit Tree
                                0, 0, 0, 0 };
 
     // The program's first allocations: the pages below treePage, then the tree's own block at
-    // treePage * 256 + 2. C clear if the heap is not where it should be (shown).
+    // treePage * 256 + 2 (with names). C clear if the heap is not where it should be (shown).
     Reserve()
     {
         LDA ZP.HEAPSTART
@@ -61,7 +69,7 @@ unit Tree
             Memory.AllocateRaw();
             if (NC) { Errors.OutOfMemory(); return; }
         }
-        LDA #4
+        LDA #(4 + nameLists * 2)          // the root, the free list, then names (cleared)
         STA ZP.ACCL
         STZ ZP.ACCH
         Memory.Allocate();

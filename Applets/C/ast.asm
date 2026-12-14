@@ -339,7 +339,8 @@ unit AST
         SEC
     }
     
-    // Free a node, its siblings after it and everything under them
+    // Free a node, its siblings after it and everything under them (not an Identifier's name:
+    // names are shared, in Tree.names)
     // Input: ZP.IDX = node pointer
     // The sibling chain is first reversed, then freed from its last node to its first, each
     // node's children before the node: about the reverse of the order they were allocated in,
@@ -424,7 +425,6 @@ unit AST
                 switch (A)
                 {
                     case NodeType.StringLit:
-                    case NodeType.Identifier:
                     case NodeType.IntLit:
                     case NodeType.LongLit:
                     case NodeType.CharLit:
@@ -662,7 +662,31 @@ unit AST
         SetNextSibling();// IDX[iNext] = IDY
     }
     
-    // Input:  STR = name
+    // C set if the first child of the node at IDY (a VarDecl's, ConstDecl's or Function's
+    // Identifier) is named STR, an Identifier's name: names are kept once (Tree.names), so the
+    // same name is at the same address. Munts: A, Y
+    declNamed()
+    {
+        LDY #iChild
+        LDA [ZP.IDY], Y
+        STA astTempNodeL
+        INY
+        LDA [ZP.IDY], Y
+        STA astTempNodeH
+        LDY #iData
+        LDA [astTempNode], Y
+        CMP ZP.STRL
+        if (Z)
+        {
+            INY
+            LDA [astTempNode], Y
+            CMP ZP.STRH
+            if (Z) { SEC return; }
+        }
+        CLC
+    }
+    
+    // Input:  STR = an Identifier's name
     // Output: IDX = ConstDecl node
     //         C set if found
     FindConstant()  
@@ -698,22 +722,14 @@ unit AST
             CMP #AST.NodeType.ConstDecl
             if (Z)
             {
-                // Get identifier child and compare name
+                // Compare its identifier's name
                 LDA astNodeL
                 STA ZP.IDXL
+                STA ZP.IDYL
                 LDA astNodeH
                 STA ZP.IDXH
-                AST.GetFirstChild(); // -> IDY (identifier)
-                
-                LDY #AST.iData
-                LDA [ZP.IDY], Y
-                TAX
-                INY
-                LDA [ZP.IDY], Y
                 STA ZP.IDYH
-                STX ZP.IDYL
-                
-                CompareStrings(); // STR vs IDY
+                declNamed();
                 if (C)
                 {
                     // Found it! Return ConstDecl in IDX
@@ -738,7 +754,7 @@ unit AST
     
     
     // Find VarDecl node for an identifier
-    // Input: ZP.STR = identifier name
+    // Input: ZP.STR = an Identifier's name
     // Output: IDX = VarDecl node, C set if found
     FindVariable()
     {
@@ -779,36 +795,8 @@ unit AST
             CMP #AST.NodeType.VarDecl
             if (Z)
             {
-                // It's a parameter VarDecl - get its identifier child
-                LDA ZP.IDYL
-                PHA
-                LDA ZP.IDYH
-                PHA
-                
-                // Get VarDecl's child (Identifier node)
-                LDY #AST.iChild
-                LDA [ZP.IDY], Y
-                STA ZP.IDXL
-                INY
-                LDA [ZP.IDY], Y
-                STA ZP.IDXH
-                
-                // Get identifier's name from iData
-                LDY #AST.iData
-                LDA [ZP.IDX], Y
-                STA ZP.IDYL
-                INY
-                LDA [ZP.IDX], Y
-                STA ZP.IDYH
-                
-                // Compare with target name
-                CompareStrings();  // STR vs IDY
-                
-                PLA
-                STA ZP.IDYH
-                PLA
-                STA ZP.IDYL
-                
+                // It's a parameter VarDecl - compare its identifier's name
+                declNamed();
                 if (C)
                 {
                     // Found it! Return the VarDecl node
@@ -852,31 +840,9 @@ unit AST
             CMP #AST.NodeType.VarDecl
             if (Z)
             {
-                // Save VarDecl node
-                PushIdx();
-                
-                // Get VarDecl's child (Identifier node)
-                LDY #AST.iChild
-                LDA [ZP.IDX], Y
-                STA ZP.IDYL
-                INY
-                LDA [ZP.IDX], Y
-                STA ZP.IDYH
-                
-                // Get identifier's name from iData
-                LDY #AST.iData
-                LDA [ZP.IDY], Y
-                TAX
-                INY
-                LDA [ZP.IDY], Y
-                STA ZP.IDYH
-                STX ZP.IDYL
-                
-                // Compare with target name
-                CompareStrings();  // STR vs IDY
-                
-                PopIdx();
-                
+                // Compare its identifier's name
+                IDXToIDY();
+                declNamed();
                 if (C)
                 {
                     // Found it! IDX already has VarDecl
@@ -909,43 +875,18 @@ unit AST
             CMP #AST.NodeType.VarDecl
             if (Z)
             {
-                // Save VarDecl node
-                LDA ZP.IDYL
-                PHA
-                LDA ZP.IDYH
-                PHA
-                
-                // Get identifier child
-                LDA ZP.IDYL
-                STA ZP.IDXL
-                LDA ZP.IDYH
-                STA ZP.IDXH
-                AST.GetFirstChild(); // -> IDY (identifier)
-                
-                // Get name from identifier
-                LDY #AST.iData
-                LDA [ZP.IDY], Y
-                TAX
-                INY
-                LDA [ZP.IDY], Y
-                STA ZP.IDYH
-                STX ZP.IDYL
-                
-                // Compare with target name
-                CompareStrings(); // STR vs IDY
-                
-                // Restore VarDecl
-                PopIdx();
-                
+                // Compare its identifier's name
+                declNamed();
                 if (C)
                 {
                     // Found global!
+                    LDA ZP.IDYL
+                    STA ZP.IDXL
+                    LDA ZP.IDYH
+                    STA ZP.IDXH
                     SEC
                     return;
                 }
-                
-                // Restore IDY for next iteration
-                IDXToIDY();
             }
             
             // Next sibling at root level
@@ -962,7 +903,7 @@ unit AST
     }
     
     // Find a function node in the AST by name
-    // Input: ZP.STR = function name to find
+    // Input: ZP.STR = an Identifier's name
     // Output: IDX = Function node if found
     //         C set on success, clear if not found
     FindFunction()
@@ -989,27 +930,12 @@ unit AST
             CMP #AST.NodeType.Function
             if (Z)
             {
-                // compare STR to name
-                // Get function's identifier child (assume it is the first child)
-                LDY #AST.iChild
-                LDA [AST.astNode], Y
-                TAX
-                INY
-                LDA [AST.astNode], Y
+                // Compare its identifier's name (the first child)
+                LDA AST.astNodeL
+                STA ZP.IDYL
+                LDA AST.astNodeH
                 STA ZP.IDYH
-                STX ZP.IDYL
-                
-                // Get identifier's string pointer
-                LDY #AST.iData
-                LDA [ZP.IDY], Y
-                TAX
-                INY
-                LDA [ZP.IDY], Y
-                STA ZP.IDYH
-                STX ZP.IDYL
-                
-                // Compare strings [STR] with [IDY]
-                CompareStrings();
+                declNamed();
                 if (C)
                 {
                     // Found it! Return astNode as Function
@@ -1082,32 +1008,14 @@ unit AST
                 break; 
             }
         
-            // Get original identifier's string pointer
-            
+            // The same name
             LDY #AST.iData
             LDA [ZP.IDY], Y
             STA ZP.STRL
             INY
             LDA [ZP.IDY], Y
             STA ZP.STRH
-            
-            // Duplicate the string
-            Utilities.DuplicateString(); // STR -> STR
-            if (NC)
-            {
-                // Failed to clone string, free the node
-                AST.FreeNode(); // IDX
-                break;
-            }
-            
-            // Store the new string pointer in ACC for SetData
-            LDA ZP.STRL
-            STA ZP.ACCL
-            LDA ZP.STRH
-            STA ZP.ACCH
-        
-            // Set the cloned string in new node
-            AST.SetData(); // IDX[iData] = ACC
+            AST.SetDataSTR(); // IDX[iData] = STR
             
             // Return cloned node in IDY
             IDXToIDY();

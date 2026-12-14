@@ -293,15 +293,15 @@ public class CcTests
     }
 
     /// <summary>
-    /// fmandel.c with 50 more functions of 8 lines each (about 530 lines): cc's tree and cc2's
-    /// tables fit (Docs/CC.md, "Two programs": 51 fit, 52 do not; one program took 40).
+    /// fmandel.c with 59 more functions of 8 lines each (about 650 lines): cc's tree and cc2's
+    /// tables fit (Docs/CC.md, "Two programs": 61 fit, 62 do not; one program took 40).
     /// </summary>
     [Fact]
     public void ALargeProgramFits()
     {
         string src = File.ReadAllText(Sample("fmandel.c"));
         var sb = new StringBuilder();
-        for (int i = 0; i < 50; i++)
+        for (int i = 0; i < 59; i++)
             sb.Append($"int f{i}(int a, int b) {{\n    int c;\n    c = a * b + {i};\n    if (c > 100) {{\n        c = c - a;\n    }}\n    return c;\n}}\n\n");
         int at = src.IndexOf("void main(", StringComparison.Ordinal);
         var m = Card(Sample("hello.c"), ("c/big.c", src[..at] + sb + src[at..]));
