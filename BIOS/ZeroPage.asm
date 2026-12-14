@@ -9,7 +9,7 @@ unit Slots
     const byte S2        = 0x0E;  // shell scratch (0x0E-0x0F: the old DEBUG-only STR2)
     const byte S3        = 0x0F;
     const byte TxRoom    = 0x28;  // Serial.WriteChar: room left in the UART's transmit FIFO, less one
-    const byte ChainAt   = 0x29;  // the chained line: 0 none, else 1 + where the shell reads ChainBuffer
+    const byte ChainAt   = 0x29;  // where the shell reads the first queued line in ChainBuffer
     const byte ArgLength = 0x2A;  // bytes of LineBuffer holding the command line
     const byte RamTop    = 0x2B;  // first page above RAM (0x80, 0xC0 or 0xE0)
     const byte S4        = 0x2C;  // shell scratch
