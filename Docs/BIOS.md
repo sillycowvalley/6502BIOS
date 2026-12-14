@@ -273,7 +273,7 @@ repeatable) from a command's Enter to the next prompt, and fails if a figure gro
 | `ls -l /bin` (6 files) | 209,784 | 15.0 ms |
 | Load `/bin/cc` (17.2 KB) | 412,288 | 29.4 ms |
 | Save 32 x 256 bytes (`systest FILL`) | 900,914 | 64.4 ms |
-| `cc hello` (compile `hello.c`, then `asm` it) | 2,603,800 | 186.0 ms |
+| `cc hello` (compile `hello.c`, then `asm` it) | 2,580,626 | 184.3 ms |
 | Run the compiled `hello` | 54,409 | 3.9 ms |
 | `vasm vhello` | 320,615 | 22.9 ms |
 | `vasm vsieve` (Sieve.vma, 172 lines) | 1,019,933 | 72.9 ms |
@@ -333,6 +333,6 @@ wear spread); and `RX` / `TX` with the IDE's XMODEM sender and receiver.
   other calls (old TimeMillis 0x18 is now FileFormat). Rebuild every program for this BIOS.
 - The BIOS keeps the free count in RAM: a card changed behind its back (another computer) needs a
   reset before the next save.
-- v3: a reset at some moments of `SYSTEST FILL` (for example 5 or 6 million cycles after the
-  Enter) does not boot. `FileSystemTestsV3` cuts its save at seven moments and checks each one
-  that boots (at least one must). The v3 BIOS is kept as it is until the v3 work starts.
+- v3: a reset at some moments of `SYSTEST FILL` (which moments moves as SYSTEST changes) does not
+  boot, or shows the prompt and then does not answer. `FileSystemTestsV3` cuts its save at seven
+  moments and checks each one whose shell answers (at least one must). The v3 BIOS is kept as it is until the v3 work starts.

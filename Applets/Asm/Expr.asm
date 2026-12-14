@@ -180,7 +180,7 @@ unit Expr
             return;
         }
         CMP # Store.Tk.Id
-        if (Z)
+        if (C)
         {
             LDA AZ.eval
             if (Z)
@@ -784,8 +784,7 @@ unit Expr
     // Prints the current Id token (its parts joined by '.').
     printId()
     {
-        LDY #1
-        LDA [AZ.tok], Y
+        Store.IdFirst();                     // A = parts
         STA AZ.t2
         STZ AZ.t3
         loop

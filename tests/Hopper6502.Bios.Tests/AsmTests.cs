@@ -221,4 +221,29 @@ public class AsmTests
         string run = m.Command("/prog", 20_000_000_000);
         Assert.Matches(@"\d+ ms", run);
     }
+
+    /// <summary>
+    /// The arena asm leaves free after building a C sample (cc, then asm on its .asm with the C
+    /// runtime and the System units): the bytes between the token store's end and the names and
+    /// declarations (AZ.tokW, AZ.symTop), read from zero page once asm is back at the prompt.
+    /// Docs/Asm.md, "Memory", has the figures; it fails if one shrinks by more than 10%.
+    /// </summary>
+    [Theory]
+    [InlineData("hello.c", 34_062)]
+    [InlineData("sieve.c", 31_485)]
+    [InlineData("snake.c", 10_053)]
+    public void ArenaLeft(string sample, int recorded)
+    {
+        string name = Path.GetFileNameWithoutExtension(sample);
+        var m = CcTests.Card(TestPaths.Repo(Path.Combine("Applets", "C", "Samples", sample)));
+        Assert.Contains(name + ": ", CcTests.Compile(m, name));
+        int tokW = m.Sbc.PeekRam(0x62) | m.Sbc.PeekRam(0x63) << 8;
+        int symTop = m.Sbc.PeekRam(0x64) | m.Sbc.PeekRam(0x65) << 8;
+        int code = Builds.Applet("Asm/asm.asm").End;
+        int free = symTop - tokW;
+        log.WriteLine($"asm's code ends at 0x{code:X4}; {name}.asm leaves {free:N0} bytes free (recorded {recorded:N0}): " +
+            $"tokens to 0x{tokW:X4}, names and declarations 0x{symTop:X4}-0xCFFF");
+        Assert.True(symTop > tokW && symTop <= 0xD000, $"tokW 0x{tokW:X4}, symTop 0x{symTop:X4}");
+        Assert.True(free >= recorded * 9 / 10, $"{free} bytes free, recorded {recorded}");
+    }
 }
