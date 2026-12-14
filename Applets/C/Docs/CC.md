@@ -31,13 +31,13 @@ only if it assembled. A compile or assembly error stops there, so an old `sieve`
 
 The `Lexer`, `Parser` and `AST` units build the tree (in `cc`); `AsmGen.asm` writes the program
 through `AsmOut.asm`, which tidies it as it goes ([below](#the-peephole-window)) (in `cc2`). The
-`.asm` it writes can be read and changed. `cc` is 7.5 KB (7,642 bytes), `cc2` 17.9 KB (18,307).
+`.asm` it writes can be read and changed. `cc` is 7.5 KB (7,655 bytes), `cc2` 18.2 KB (18,671).
 
 ## Two programs
 
 Each program loads at 0x0B00 and has the RAM its code does not use, so the tree and the generator's
 tables get the room the other half's code would take. They meet at `Tree.treePage`
-(`Applets/C/Tree.asm`), the page after the larger program (0x5300):
+(`Applets/C/Tree.asm`), the page after the larger program (0x5400):
 
 - `cc` first takes the pages below `treePage` from the heap, then a 68-byte block at its start, so
   the whole tree is built from `treePage * 256` up. It saves that memory, from `treePage * 256` to
@@ -56,7 +56,7 @@ once, not at each use, and two names are the same if their addresses are: cc2's 
 (`AST.FindVariable`, `FindConstant`, `FindFunction`) compare two bytes, not the letters.
 
 `CcTests.TreePage` checks that both programs end below `treePage` and that it is no higher than it
-needs to be. The largest program: `fmandel.c` with 61 more functions of 8 lines each compiles (62
+needs to be. The largest program: `fmandel.c` with 60 more functions of 8 lines each compiles (61
 run `cc2` out of memory); with a copy of each name at each use, 51 did, and as one program cc took
 40 (`CcTests.ALargeProgramFits` compiles 59).
 `cc hello` takes 0.21 s, 0.02 s more than as one program (the second load and the tree's file).
@@ -69,7 +69,7 @@ The old cc compiled to a 32-bit stack machine; this one writes 8, 16 and 32-bit 
 | Benchmark | The old cc (a stack machine) | cc | Assembly |
 |---|---:|---:|---:|
 | `sieve.c` | 10.81 s, 2,051 bytes | 0.89 s, 539 bytes | 0.76 s, 387 bytes |
-| `mandel.c` | 16.52 s | 4.69 s, 1,089 bytes | 4.16 s |
+| `mandel.c` | 16.52 s | 4.55 s, 1,138 bytes | 4.16 s |
 
 Figures and tests: [Benchmarks/README.md](../../../Benchmarks/README.md).
 
@@ -86,16 +86,32 @@ Figures and tests: [Benchmarks/README.md](../../../Benchmarks/README.md).
   in `ZP.NEXT`. `variable = simple operand` copies it straight across, and `variable = a + b`
   (`- & |`, a zero page variable) puts the result straight into the variable when `b` is simple:
   `k += prime` is `LDA k, ADC prime, STA k`.
-- `x = x + 1`, `x += 1` and `x++` are `INC` (`- 1`: `DEC`) on a zero page variable.
-- A multiply by a constant power of 2 is shifts (`2 * e`: `ASL`, `ROL`).
+- `x = x + 1`, `x += 1` and `x++` are `INC` (`- 1`: `DEC`) on a zero page variable. When `x = x + c`
+  or `x += c` (`-`) is a statement and `c`'s last byte is 0 (`n = n + 7` for an `int`), that
+  byte's `LDA`, `ADC #0x00`, `STA` is `if (C) { INC }` (`if (NC) { DEC }`): A and the flags are
+  not needed after a statement.
+- A multiply by a constant is shifts, adds and subtracts when the constant is at most three
+  signed powers of 2 (its non-adjacent form), the highest 2^7 for an `int` (2^4 for a `long`):
+  `x * 10` is `x`, shifted twice, plus `x`, shifted once (10 = 8 + 2); `x * 7` is 8x - x; `x * 100`
+  is 128x - 32x + 4x. From the highest digit down, `r = x`, then for each place `r = 2r` and
+  `+ x` or `- x` as its digit says, with `x` kept in `ZP.NEXT` (a power of 2 is shifts only:
+  `2 * e` is `ASL`, `ROL`). `int`s wrap as C's do. Other constants (more digits, higher, 0,
+  negative) call `CMath.Mul16` or `Mul32`; a program whose every `*` is made inline does not
+  use `CMath` (unless it has `/` or `%`).
 - `p[i]` with `p` a zero page pointer and `i` a `char` variable or a constant 0..255 is
   `LDY i`, `LDA [p], Y` (and `STA [p], Y`); in a pointer loop (below) `a[v]` is `[p]`; other
   indexes add into `ZP.TOP`.
 - Constant expressions (`+ - * & |`, and `/ %` on 0..32767) are worked out when compiling:
   `malloc(size + 1)` loads 8191.
-- Conditions become flags and `if` / `loop` blocks: `while` is `loop` with `if (not) { break; }`;
-  `continue` in a `for` runs the `for`'s next expression first.
-  Signed comparisons use `SBC` and the overflow flag.
+- Conditions are branches. A comparison sets the flags and one branch goes on them (signed
+  comparisons use `SBC` and the overflow flag). `&&`, `||` and `!` make no 0 or 1 when they
+  are tested: each side branches on its own, left to right, and the right side runs only if
+  the left did not decide (`a && b`: `a` false goes to the false place; `a || b`: `a` true goes
+  to the true place); `!` turns the sense. `if` branches to `Lnn` (the else, or the end) when its
+  condition does not hold; `while` and `for` are `loop` with that test at the top, branching
+  to `Lnn` after the loop. `continue` in a `for` runs the `for`'s next expression first.
+  As a value (`x = a && b;`, `!x`, `a < b`) a condition is 1 or 0: the branch, `LDA #1`,
+  `BRA`, `LDA #0`.
 - **Variables in zero page.** cc finds which functions call which. A function that is not
   recursive (cannot call itself, directly or through others) keeps its locals and parameters at
   fixed zero page addresses after the globals. Functions that can be active at the same time get
@@ -119,7 +135,7 @@ Figures and tests: [Benchmarks/README.md](../../../Benchmarks/README.md).
 AsmOut keeps the last plain instructions it was given (up to 9 lines, each up to 19 characters) in
 a window before it writes them, and rewrites them there. Any other line (`{`, `}`, `if`, `loop`, a
 label, a call, a branch, a long line) writes the window out first, so a rule never looks past one,
-and the line after a branch is never changed (`BVC +2` skips it).
+and the line after a branch over it is never changed (`BVC +2` skips it).
 
 | Lines | Become | When |
 |---|---|---|
@@ -200,7 +216,7 @@ whether a function keeps a frame) and writes the `uses` lines at the top, so asm
 |---|---|---|
 | `CZP` | The zero page names (`unit ZP`) | Always (the others use it) |
 | `CRuntime` | The frames (`FP`, `Enter`, `Leave`, loads and stores), `main`'s arguments, `Allocate` | A function keeps a frame, or `main` has parameters |
-| `CMath` | `*`, `/`, `%` in 16 and 32 bits, native: on the sizes, the smaller as the multiplier (8 x 8 bits when both are under 256), a one-byte remainder in A when the divisor is under 256, leading zero bytes of a dividend skipped | It has `*`, `/` or `%` |
+| `CMath` | `*`, `/`, `%` in 16 and 32 bits, native: on the sizes, the smaller as the multiplier (8 x 8 bits when both are under 256), a one-byte remainder in A when the divisor is under 256, leading zero bytes of a dividend skipped | It has `/`, `%`, or a `*` not made inline |
 | `CPrint` | `putchar` and printf's text and conversions (`%d %ld %u %x %X %s %c %%`, a width for `%x`) | It calls `printf` or `putchar` |
 | `CIo` | `getch`, `kbhit`, `millis`, `seconds`, `delay`, `pinMode`, `digitalWrite`, `malloc`, `free` | It calls one of them |
 | `CFile` | `fopen`, `fclose`, `fgetc`, `fputc`, `fread`, `fwrite` (the BIOS's one `FILE*`, [API.md](../../../Docs/API.md#c-style-file-io)) | It calls one of them |
@@ -241,7 +257,8 @@ Tests: `tests/Hopper6502.Bios.Tests/OledUnitTests.cs`.
 - A pointer loop keeps one array: `b[v]` beside `a[v]` uses `v = p - a`. Loops over `int`
   pointers or `char` variables, and loops whose bound changes, keep their index.
 - The peephole window sees only straight runs of plain instructions: nothing across a block,
-  label or call, and no `ADC #0` into `if (C) { INC }`.
+  label or call. In the samples' output almost nothing would gain: a call takes A or may change
+  what was stored, a label is always reached by a branch, and a block's end joins two ways in.
 - As one program cc was 20.1 KB before pointer loops (3.8 KB) and the peephole window (1.5 KB);
   sharing code (`AST.PushIdx` / `PopIdx` / `PeekIdx` for the 140 places that kept IDX on the
   stack, and small writing helpers) won back 0.7 KB.
@@ -251,7 +268,8 @@ Tests: `tests/Hopper6502.Bios.Tests/OledUnitTests.cs`.
 - A call's name is still compared letter by letter with the built-in functions' names (`printf`
   ...), and `main` by its letters: they are not in the name table.
 - Programs with more than 64 functions are not taken.
-- `&&` and `||` always give 0 or 1 before they are tested.
+- Labels (`Lnn`, for conditions and loops) are numbered across the program in one byte, so a
+  function with more than about 128 conditions and loops would use a number twice.
 - `%x` prints whole bytes in upper case (`%lx` of 100000 is `0186A0`).
 - A large program's `.asm` may not fit in asm's memory ([Asm.md](../../../Docs/Asm.md#open-issues)).
 
@@ -259,5 +277,8 @@ Tests: `tests/Hopper6502.Bios.Tests/OledUnitTests.cs`.
 
 Tests: `tests/Hopper6502.Bios.Tests/CcTests.cs` (the samples, the tools Type, HexDump, ZP and
 Capture, `tests/TestData/C/features.c`, `loops.c` (pointer loops and the loops beside them),
+`conds.c` (`&&`, `||` and `!` as branches and as values),
+`mul.c` and `mulcall.c` (multiplies by constants, inline and through `CMath`), `carry.c` (adds
+and subtracts that carry into a high byte),
 signed ints, blink, main's arguments, the two programs: `TreePage`, `ALargeProgramFits`, an error in
 either half stopping the chain), `OledTests.cs`, and the benchmarks.

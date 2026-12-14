@@ -154,8 +154,11 @@ unit AsmGen
         Cpy = 92,
         Jmp = 96,
         Tya = 100,
+        Bmi = 104,
+        Bpl = 108,
+        Bra = 112,
     }
-    const string mnemonics = "LDA STA LDY INY CLC SEC ADC SBC CMP ORA AND EOR PHA PLA STZ INC DEC ASL ROL BNE BEQ BCS BCC CPY JMP TYA ";
+    const string mnemonics = "LDA STA LDY INY CLC SEC ADC SBC CMP ORA AND EOR PHA PLA STZ INC DEC ASL ROL BNE BEQ BCS BCC CPY JMP TYA BMI BPL BRA ";
 
     const byte[] widths   = { 0, 1, 2, 2, 4, 4 };
     const byte[] condText = { 'Z', 0, 0, 'N', 'Z', 0, 'C', 0, 0, 'N', 'C', 0, 'M', 'I', 0, 'P', 'L', 0 };
@@ -874,6 +877,8 @@ unit AsmGen
                 LDA [ZP.IDX], Y
                 CMP #AST.UnaryOpType.Dereference
                 if (Z) { LDA #CType.Char return; }
+                CMP #AST.UnaryOpType.Not
+                if (Z) { LDA #CType.Int return; }
                 child();
                 typeOf();
                 LDX #CType.Int
@@ -1922,9 +1927,7 @@ unit AsmGen
             if (NC)
             {
                 // a comparison, && or ||: 0 or 1
-                genCond();
-                materialise();
-                LDA #CType.Int
+                genBool();
                 return;
             }
         }
@@ -2123,6 +2126,13 @@ unit AsmGen
         STZ gK
         loop
         {
+            LDA gDst
+            CMP #Src.GlobalD
+            if (Z)
+            {
+                carryTail();
+                if (C) { break; }
+            }
             LDA gK
             LDX gLeft
             prep();
@@ -2145,6 +2155,50 @@ unit AsmGen
             stepK();
             if (Z) { break; }
         }
+    }
+
+    // x = x + c or x - c (assignOp's: its value, A and the flags are not needed after it), at
+    // x's last byte with c's 0: if (C) { INC x+k } for LDA, ADC #0x00, STA (if (NC) { DEC }).
+    // C set if written.
+    carryTail()
+    {
+        LDA gK
+        if (Z) { CLC return; }
+        INC A
+        CMP gW
+        if (NZ) { CLC return; }     // not the last byte
+        LDA gLeft
+        CMP #Src.GlobalL
+        if (NZ) { CLC return; }
+        LDA lOffset
+        CMP dOffset
+        if (NZ) { CLC return; }
+        LDA gRight
+        CMP #Src.Imm
+        if (NZ) { CLC return; }
+        LDX gK
+        LDA srcValue0, X
+        if (NZ) { CLC return; }
+        LDX #Cond.IsC
+        LDY #Op.Inc
+        LDA gTemp2
+        CMP #Op.Adc
+        if (NZ)
+        {
+            CMP #Op.Sbc
+            if (NZ) { CLC return; }
+            LDX #Cond.IsNC
+            LDY #Op.Dec
+        }
+        PHY
+        TXA
+        openIf();
+        PLY
+        LDA gK
+        LDX gDst
+        opSideY();
+        closeBlock();
+        SEC
     }
 
     // Are both sides of the binary operation in IDX simple operands of type A, so that it can
@@ -2259,22 +2313,17 @@ unit AsmGen
         pullNext();
     }
 
-    // TOP = 1 if condition A holds, else 0 (an int)
-    materialise()
+    // TOP = 1 if the condition in IDX holds, else 0. Out: A = CType.Int
+    genBool()
     {
-        openIf();
-        LDA #1
-        ldaImm();
-        elseBlock();
-        LDA #0
-        ldaImm();
-        closeBlock();
+        genLogic();
         LDX #Op.Sta
         LDA #0
         opTopX();
         LDX #Op.Stz
         LDA #1
         opTopX();
+        LDA #CType.Int
     }
 
     // -x or *p. Out: A = the type
@@ -2293,6 +2342,8 @@ unit AsmGen
             LDA #CType.Char
             return;
         }
+        CMP #AST.UnaryOpType.Not
+        if (Z) { genBool(); return; }
         CMP #AST.UnaryOpType.Minus
         if (NZ)
         {
@@ -2853,108 +2904,190 @@ unit AsmGen
     }
     const string tIndY = "], Y";
 
-    // x * 2^n (either side a constant power of 2 up to 2^15): the other side shifted left.
-    // IDX = the BinOp, A = the type. C set if done (TOP = the product); else nothing written.
-    // Preserves: IDX
+    // x * c, c a constant made of at most 3 signed powers of 2 (its non-adjacent form: 10 is
+    // 8 + 2, 7 is 8 - 1, 100 is 128 - 32 + 4), the highest 2^7 for an int (2^4 for a long):
+    // shifts, adds and subtracts, from the highest digit down (r = x; r = 2r, + or - x ...),
+    // x kept in NEXT. A power of 2 is shifts only. IDX = the BinOp, A = the type. C set if done
+    // (TOP = the product, wrapped as C's); else nothing written. Preserves: IDX
     shiftMul()
     {
         STA bsType
         AST.PushIdx();
-        child();
         LDA bsType
-        powerOfTwo();               // of the left side
-        STX shiftN
+        mulSide();
         if (C)
         {
-            next();                 // the other side: the right
-            SEC
-        }
-        else
-        {
-            next();
-            LDA bsType
-            powerOfTwo();
-            STX shiftN
-            if (C)
-            {
-                AST.PeekIdx();
-                child();            // the other side: the left
-                SEC
-            }
-        }
-        if (C)
-        {
-            LDA shiftN
+            LDA nafP
+            PHA
+            LDA nafN
+            PHA
+            LDA nafTop
             PHA
             LDA bsType
             PHA
             genAs();
             PLA
+            STA bsType
             width();
             STA gW
-            PLX                     // n
-            loop
+            PLA
+            STA nafTop
+            PLA
+            STA nafN
+            PLA
+            STA nafP
+            ORA nafN
+            LDX nafTop
+            CMP bitMasks, X
+            if (NZ)
             {
-                CPX #0
-                if (Z) { break; }
-                PHX
-                LDX #Op.Asl
-                mnem();
-                LDA #0
-                topK();
-                AsmOut.NewLine();
-                LDA #1
-                STA gK
+                // more than one digit: x in NEXT too
+                STZ gK
                 loop
                 {
+                    LDX #Op.Lda
                     LDA gK
+                    opTopX();
+                    LDX #Op.Sta
+                    STX gOp
+                    LDA gK
+                    LDX #Src.Next
+                    opSide();
+                    stepK();
+                    if (Z) { break; }
+                }
+            }
+            loop
+            {
+                DEC nafTop
+                if (MI) { break; }
+                // r = 2r
+                LDX #Op.Asl
+                LDA #0
+                loop
+                {
+                    PHA
+                    opTopX();
+                    PLA
+                    INC A
                     CMP gW
                     if (Z) { break; }
                     LDX #Op.Rol
-                    mnem();
-                    LDA gK
-                    topK();
-                    AsmOut.NewLine();
-                    INC gK
                 }
-                PLX
-                DEX
+                // + or - x
+                LDX nafTop
+                LDA bitMasks, X
+                AND nafP
+                if (NZ) { LDA #AST.BinOpType.Add }
+                else
+                {
+                    LDA bitMasks, X
+                    AND nafN
+                    if (Z) { continue; }
+                    LDA #AST.BinOpType.Sub
+                }
+                LDX #Src.Top
+                STX gLeft
+                LDX #Src.Next
+                STX gRight
+                LDX bsType
+                emitOp();
             }
             SEC
         }
         AST.PopIdx();
     }
 
-    // Is the expression in IDX a constant 2^n (n 0..15)? C set and X = n. Preserves: IDX
-    powerOfTwo()
+    // IDX = x * c or c * x, A = the type: C set if c is a constant shiftMul takes (mulConst),
+    // and IDX = x
+    mulSide()
     {
+        STA bsType
+        LDA ZP.IDXL
+        STA mulNodeL
+        LDA ZP.IDXH
+        STA mulNodeH
+        child();
+        LDA bsType
+        mulConst();
+        if (C) { next(); SEC return; }
+        next();
+        LDA bsType
+        mulConst();
+        if (NC) { return; }
+        LDA mulNodeL
+        STA ZP.IDXL
+        LDA mulNodeH
+        STA ZP.IDXH
+        child();
+        SEC
+    }
+
+    // Is the expression in IDX a constant shiftMul can multiply by, for the type A? C set if so:
+    // nafP and nafN its + and - digits (bit n: 2^n), X = nafTop the highest's place.
+    // Preserves: IDX
+    mulConst()
+    {
+        width();
+        LSR A                       // 1: an int, 2: a long
+        TAX
+        LDA nafMax-1, X
+        STA gTemp2                  // the highest place it may have
         simpleSource();
         if (NC) { return; }
         LDA srcKind
         CMP #Src.Imm
         if (NZ) { CLC return; }
-        LDA srcValue2
+        LDA srcValue1
+        ORA srcValue2
         ORA srcValue3
-        if (NZ) { CLC return; }
+        if (NZ) { CLC return; }     // over 255
         LDA srcValue0
         STA gTemp
-        LDA srcValue1
-        STA gTemp2
-        ORA gTemp
-        if (Z) { CLC return; }
-        LDX #0
+        STZ nafP
+        STZ nafN
+        LDX #0                      // the place
+        LDY #0                      // the digits
         loop
         {
-            LSR gTemp2
-            ROR gTemp
-            if (C) { break; }
+            LDA gTemp
+            if (Z) { break; }
+            LSR A
+            if (C)
+            {
+                INY
+                STX nafTop
+                LSR A
+                if (C)
+                {
+                    LDA bitMasks, X     // ..11: -1, and the rest goes up
+                    ORA nafN
+                    STA nafN
+                    INC gTemp
+                    if (Z) { CLC return; }  // 256: a digit past 2^7
+                }
+                else
+                {
+                    LDA bitMasks, X     // ..01: +1
+                    ORA nafP
+                    STA nafP
+                    DEC gTemp
+                }
+            }
+            LSR gTemp
             INX
         }
-        LDA gTemp
-        ORA gTemp2
-        if (NZ) { CLC return; }     // more than one bit
+        CPY #1
+        if (NC) { CLC return; }     // 0
+        CPY #4
+        if (C) { CLC return; }      // more than 3 digits
+        LDX nafTop
+        CPX gTemp2
+        if (Z) { SEC return; }
+        if (C) { CLC return; }      // too high
         SEC
     }
+    const byte[] nafMax = { 7, 4 };
 
     // variable = left op right for + - & |, into the variable without TOP: x += 1 and x = x + 1
     // are INC (x -= 1 DEC); a = b + c works where they are; a = e + c gets e in TOP. The
@@ -3247,7 +3380,8 @@ unit AsmGen
 
     // ---------------------------------------------------------------- conditions
 
-    // Writes code that leaves condition A (Cond) true when the expression in IDX is not 0.
+    // Writes code that leaves condition A (Cond) true when the expression in IDX is not 0
+    // (&&, || and ! are genBranch's: here they are values).
     genCond()
     {
         nodeType();
@@ -3256,10 +3390,6 @@ unit AsmGen
         {
             LDY #AST.iBinOp
             LDA [ZP.IDX], Y
-            CMP #AST.BinOpType.LogicalOr
-            if (Z) { genOr(); return; }
-            CMP #AST.BinOpType.LogicalAnd
-            if (Z) { genAnd(); return; }
             CMP #AST.BinOpType.LT
             if (C)
             {
@@ -3328,54 +3458,136 @@ unit AsmGen
         }
     }
 
-    // a && b: NZ if both hold
-    genAnd()
+    // The condition in IDX as a value: A = 1 if it holds, else 0
+    // (genBranch to Lnn, LDA #1, BRA Lnn+1, Lnn: LDA #0, Lnn+1:)
+    genLogic()
     {
-        AST.PushIdx();
-        child();
-        genCond();
-        openIf();
-        AST.PopIdx();
-        child();
-        next();
-        genCond();
-        openIf();
+        newLabels();
+        PHA
+        LDX #0
+        genBranch();
         LDA #1
         ldaImm();
-        elseBlock();
+        PLA
+        PHA
+        elseLabels();
         LDA #0
         ldaImm();
-        closeBlock();
-        elseBlock();
-        LDA #0
-        ldaImm();
-        closeBlock();
-        LDA #Cond.IsNZ
+        PLA
+        INC A
+        labelLine();
     }
 
-    // a || b: NZ if either holds
-    genOr()
+    // BRA Lnn+1, Lnn: for A = nn
+    elseLabels()
     {
-        AST.PushIdx();
-        child();
+        PHA
+        INC A
+        LDX #Op.Bra
+        opLabel();
+        PLA
+        labelLine();
+    }
+
+    // Branches to the label A when the condition in IDX is X (1: true, 0: false), and falls
+    // through when it is not. && and || go side by side, the right side only if the left did not
+    // decide (a && b: a false goes; a || b: a true goes), and ! turns the sense, so no 0 or 1 is
+    // made: a comparison branches on its flags.
+    genBranch()
+    {
+        PHA                         // the label
+        PHX                         // the sense
+        nodeType();
+        CMP #AST.NodeType.UnaryOp
+        if (Z)
+        {
+            LDY #AST.iUnaryOp
+            LDA [ZP.IDX], Y
+            CMP #AST.UnaryOpType.Not
+            if (Z)
+            {
+                child();
+                PLA
+                EOR #1
+                TAX
+                PLA
+                genBranch();
+                return;
+            }
+        }
+        logicK();
+        if (C)
+        {
+            // && (A = 0) or || (A = 1): its left side branches on A, to the label if that is the
+            // sense, else past the right side (a new label)
+            STA gTemp
+            TSX
+            LDA 0x0102, X           // the label
+            LDY 0x0101, X           // the sense
+            CPY gTemp
+            if (NZ) { newLabels(); }
+            PHA                     // the left side's label
+            AST.PushIdx();
+            child();
+            TSX
+            LDA 0x0103, X
+            LDX gTemp
+            genBranch();
+            AST.PopIdx();
+            child();
+            next();
+            TSX
+            LDY 0x0102, X           // the sense
+            LDA 0x0103, X           // the label
+            PHY
+            PLX
+            genBranch();
+            PLA                     // the left side's label
+            PLX
+            PLY
+            STA gTemp
+            CPY gTemp
+            if (NZ) { labelLine(); }
+            return;
+        }
         genCond();
-        openIf();
-        LDA #1
-        ldaImm();
-        elseBlock();
-        AST.PopIdx();
-        child();
-        next();
-        genCond();
-        openIf();
-        LDA #1
-        ldaImm();
-        elseBlock();
-        LDA #0
-        ldaImm();
-        closeBlock();
-        closeBlock();
-        LDA #Cond.IsNZ
+        PLX                         // the sense
+        if (Z) { EOR #1 }
+        TAX
+        LDA condBranch, X
+        TAX
+        PLA                         // the label
+        opLabel();
+    }
+    // the branch taken when each Cond holds
+    const byte[] condBranch = { Op.Beq, Op.Bne, Op.Bcs, Op.Bcc, Op.Bmi, Op.Bpl };
+
+    // For the node in IDX: && (A = 0) or || (A = 1) and C set, else C clear
+    logicK()
+    {
+        nodeType();
+        CMP #AST.NodeType.BinOp
+        if (NZ) { CLC return; }
+        LDY #AST.iBinOp
+        LDA [ZP.IDX], Y
+        CMP #AST.BinOpType.LogicalOr
+        if (Z) { LDA #1 SEC return; }
+        CMP #AST.BinOpType.LogicalAnd
+        if (Z) { LDA #0 SEC return; }
+        CLC
+    }
+
+    // A = the next two labels, Lnn and Lnn+1 (never LDA, which asm would take for the instruction)
+    newLabels()
+    {
+        LDA piLabel
+        CMP #0xDA
+        if (Z) { INC A INC A }
+        PHA
+        INC A
+        INC A
+        STA piLabel
+        PLA
     }
 
     // left op right for the comparison operator A. Out: A = the condition that is true when it holds
@@ -4732,14 +4944,20 @@ unit AsmGen
         genExpr();
     }
 
+    // The condition branches to Lnn when it does not hold (genBranch): then, Lnn: or then,
+    // BRA Lnn+1, Lnn: else, Lnn+1:
     genIf()
     {
         LDA piValid                 // what the branches start from
         PHA
+        newLabels();
+        PHA                         // Lnn
         AST.PushIdx();
         child();
-        genCond();
-        openIf();
+        TSX
+        LDA 0x0103, X
+        LDX #0
+        genBranch();
         AST.PopIdx();
         child();
         next();                     // then
@@ -4750,13 +4968,19 @@ unit AsmGen
         isNull();
         if (NZ)
         {
-            PLA
+            PLA                     // Lnn
             PHA
+            elseLabels();
+            TSX
+            LDA 0x0102, X
             STA piValid
-            elseBlock();
             genStatement();
+            PLA
+            INC A
+            PHA                     // Lnn+1
         }
-        closeBlock();
+        PLA
+        labelLine();
         PLA
         STA piValid
     }
@@ -4785,9 +5009,11 @@ unit AsmGen
         DEC loopDepth
     }
 
-    // if (!condition) { break; } for the condition in IDX (nothing for a literal that is not 0)
+    // A loop's test at its top: a branch to the label A (the place after the loop) unless the
+    // condition in IDX holds (nothing for a literal that is not 0)
     exitUnless()
     {
+        PHA
         nodeType();
         CMP #AST.NodeType.IntLit
         if (Z)
@@ -4797,33 +5023,36 @@ unit AsmGen
             ORA srcValue1
             ORA srcValue2
             ORA srcValue3
-            if (NZ) { return; }
+            if (NZ) { PLA return; }
         }
-        genCond();
-        EOR #1                      // the opposite condition
-        openIf();
-        LDA #(tBreak % 256)
-        LDY #(tBreak / 256)
-        line();
-        closeBlock();
+        PLA
+        LDX #0
+        genBranch();
     }
 
+    // loop { test, body } Lnn: (the test branches to Lnn when the condition does not hold)
     genWhile()
     {
         piTry();
         if (C) { return; }
         LDA piValid
         PHA
+        newLabels();
+        PHA                         // Lnn: after the loop
         AST.PushIdx();
         LDA #0
         enterLoop();
         child();
+        TSX
+        LDA 0x0103, X
         exitUnless();
         AST.PopIdx();
         child();
         next();
         genStatement();
         exitLoop();
+        PLA
+        labelLine();
         PLA
         STA piValid
     }
@@ -4845,20 +5074,21 @@ unit AsmGen
         STA forNodeL
     }
 
+    // init, loop { test, body, next } Lnn: (as genWhile)
     genForLoop()
     {
         LDA piValid
         PHA
-        AST.PushIdx();
         piTry();
         if (C)
         {
             PLA
-            PLA
-            PLA
             STA piValid
             return;
         }
+        newLabels();
+        PHA                         // Lnn: after the loop
+        AST.PushIdx();
         LDY #AST.iForInit
         AST.FollowIDX();
         isNull();
@@ -4869,7 +5099,12 @@ unit AsmGen
         LDY #AST.iForExit
         AST.FollowIDX();
         isNull();
-        if (NZ) { exitUnless(); }
+        if (NZ)
+        {
+            TSX
+            LDA 0x0103, X
+            exitUnless();
+        }
         AST.PeekIdx();
         child();
         genStatement();
@@ -4879,6 +5114,8 @@ unit AsmGen
         isNull();
         if (NZ) { genEffect(); }
         exitLoop();
+        PLA
+        labelLine();
         PLA
         STA piValid
     }
@@ -6242,10 +6479,10 @@ unit AsmGen
         CLC
         ADC [ZP.IDY], Y
         STA piRec+rSlot, X
-        LDA piLabel
+        PHX
+        newLabels();
+        PLX
         STA piRec+rLabel, X
-        INC piLabel
-        INC piLabel
         LDA loopDepth
         INC A
         STA piRec+rDepth, X
@@ -7526,6 +7763,10 @@ unit AsmGen
             CMP fnCount
             if (Z) { break; }
             fnNode();
+            LDA ZP.IDXL
+            STA functionNodeL           // (typeOf finds its variables)
+            LDA ZP.IDXH
+            STA functionNodeH
             LDY #AST.iReturnType
             LDA [ZP.IDX], Y
             CMP #Token.Float
@@ -7536,6 +7777,8 @@ unit AsmGen
             scanCalls();
             INC fI
         }
+        STZ functionNodeL
+        STZ functionNodeH
 
         // what each can reach (Warshall): if i reaches k, i reaches what k reaches
         STZ fJ                      // k
@@ -7797,7 +8040,11 @@ unit AsmGen
     const byte pOffset = 0x7E;      // indexForm's pointer variable (zero page)
     const byte iKind   = 0x7F;      // indexForm's index: Src.Imm (srcValue0), Global or Local (iOffset)
     const byte iOffset = 0x7C;
-    const byte shiftN  = 0x7B;      // shiftMul's n
+    const byte nafTop  = 0x7B;      // shiftMul's constant: its highest digit's place,
+    const byte nafP    = 0x73;      // its + digits (bit n: 2^n)
+    const byte nafN    = 0x74;      // and its - digits
+    const byte mulNodeL = 0x70;     // mulSide's BinOp
+    const byte mulNodeH = 0x71;
     const byte needFrames = 0xC7;   // not zero if a function keeps its variables in a frame
     const byte gPrec     = 0xBC;    // printf's %.nf digits
     const byte unitsUsed = 0xBD;    // the runtime units the program calls: bit 0 CRuntime, 1 CMath, 2 CPrint, 3 CIo, 4 CFile, 5 COled
@@ -7941,7 +8188,7 @@ unit AsmGen
             CMP #AST.NodeType.BinOp
             if (Z)
             {
-                // * / %: CMath (a multiply by a power of 2 may not need it: a little over)
+                // * / %: CMath, but not for a float's * or one shiftMul makes
                 LDY #AST.iBinOp
                 LDA [ZP.IDX], Y
                 CMP #AST.BinOpType.Mul
@@ -7950,9 +8197,24 @@ unit AsmGen
                     CMP #(AST.BinOpType.Mod+1)
                     if (NC)
                     {
-                        LDA #0x02
-                        ORA unitsUsed
-                        STA unitsUsed
+                        CMP #AST.BinOpType.Mul
+                        if (Z)
+                        {
+                            typeOf();
+                            CMP #CType.Float
+                            if (Z) { SEC } else { mulSide(); }
+                            AST.PeekIdx();
+                        }
+                        else
+                        {
+                            CLC
+                        }
+                        if (NC)
+                        {
+                            LDA #0x02
+                            ORA unitsUsed
+                            STA unitsUsed
+                        }
                     }
                 }
             }

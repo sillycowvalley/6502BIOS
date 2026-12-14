@@ -98,6 +98,7 @@ long total;
 #### Logical Operators
 - `&&` (logical AND with short-circuit evaluation)
 - `||` (logical OR with short-circuit evaluation)
+- `!` (logical NOT: 1 if its operand is 0, else 0)
 
 #### Bitwise Operators
 - `&` (bitwise AND)
@@ -120,7 +121,6 @@ long total;
 
 #### Not Supported
 The lexer stops with `UnexpectedCharacter` (or the parser with a syntax error) on these:
-- `!` on its own (logical NOT): only `!=` is accepted
 - `^` and `~` (bitwise XOR and NOT), `<<` and `>>` (shifts)
 - `?:` (the conditional operator)
 - `&var` (address-of; see Pointer Operators)
@@ -183,7 +183,7 @@ The lexer stops with `UnexpectedCharacter` (or the parser with a syntax error) o
 <relational> ::= <additive> (("<" | ">" | "<=" | ">=") <additive>)*
 <additive> ::= <multiplicative> (("+" | "-") <multiplicative>)*
 <multiplicative> ::= <unary> (("*" | "/" | "%") <unary>)*
-<unary> ::= ("*" | "-")? <postfix>
+<unary> ::= ("*" | "-" | "!")* <postfix>
 <postfix> ::= <primary> ("++" | "--" | "[" <expression> "]" | "(" <arg-list>? ")")*
 <primary> ::= <identifier> | <literal> | "(" <expression> ")"
 <literal> ::= <integer> | <string> | <char-literal>

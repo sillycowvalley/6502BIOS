@@ -142,9 +142,9 @@ more than 10%.
 
 | Source | Cycles | Time | With pre-built units | Time |
 |---|---:|---:|---:|---:|
-| `sieve.asm` (5.6 KB, from `sieve.c`) | 4,752,187 | 0.34 s | 4,827,162 | 0.34 s |
-| `snake.asm` (34.3 KB, from `snake.c`) | 25,831,634 | 1.85 s | 21,142,915 | 1.51 s |
-| `fmandel.asm` (13.1 KB, from `fmandel.c`) | 24,034,578 | 1.72 s | 17,405,875 | 1.24 s |
+| `sieve.asm` (5.2 KB, from `sieve.c`) | 4,745,598 | 0.34 s | 4,820,592 | 0.34 s |
+| `snake.asm` (32.5 KB, from `snake.c`) | 25,712,463 | 1.84 s | 21,338,588 | 1.52 s |
+| `fmandel.asm` (12.7 KB, from `fmandel.c`) | 24,044,881 | 1.72 s | 17,415,722 | 1.24 s |
 
 Without pre-built units, asm still looks once for `/usr/include/images` at the start of a build
 ([AsmUnits.md](AsmUnits.md#figures)).
