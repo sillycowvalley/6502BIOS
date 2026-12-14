@@ -751,6 +751,30 @@ Paste back: "USB-B ok, FTDI ok", or the first screen that differs.
 
 All passing: the v2 is built.
 
+## Demo in TTLSim: Blink10Hz
+
+Blink10Hz (`BringUp\Blink10Hz.asm`) is Blink at 10 Hz for showing the board running in TTLSim:
+D2 (PA0) flips every **50 ms**, on 50 ms and off 50 ms, so 10 flashes a second. It is timed for
+the capture's board: X1 at 14 MHz, J1 fitted (700,689 cycles a flip; at 8 MHz it is 87.6 ms). No
+RAM, no button. `Blink10Hz.hex` is all 8K, addressed from 0, which TTLSim's 28C64 needs (Xgpro
+reads it too: checksum `001FD44B`).
+
+TTLSim, headless on the capture, measures a flip every **50.049 ms**, with no electrical faults;
+the test `Blink10HzFlipsEvery50MsAtTheCapturesClock` holds the same figure on the emulator.
+The first flip comes at 150 ms, when the DS1813 lets go of reset. TTLSim runs this board about
+250 times slower than real time (a cloud machine; a desktop PC may differ), so at full speed D2
+changes about every 12 seconds on screen; the toolbar's simulated time shows the 50 ms steps.
+
+The capture keeps `BootTest.hex` in U4 (its results in [HopperSBCv2.md](HopperSBCv2.md)); the demo
+puts Blink10Hz in for the run only:
+
+1. In TTLSim, **File** -> **Open** -> `Boards\HopperSBCv2\HopperSBCv2.ttlproj`.
+2. Click **U4** (the 28C64 in the ZIF socket).
+3. **File** -> **Import HEX into U4...** -> `Boards\HopperSBCv2\BringUp\Blink10Hz.hex`.
+4. Press **F5** (Run). Watch **D2**, the green user LED (PA0): it changes at 150 ms of simulated time,
+   then flips every 50 ms.
+5. Close without saving, so U4 keeps `BootTest.hex`.
+
 ## If D2 does not blink
 
 Stage 4 dark, or D2 on for good. Supply on, the stage 4 chips fitted, Blink in the ZIF. Work down;
