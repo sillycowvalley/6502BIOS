@@ -356,7 +356,7 @@ calls (Long.Mul alone does not bring Div), and a call is a `JSR`, not a trip thr
   below 256 divide a byte at a time, and wider divisions skip the dividend's leading zero bytes
   and as many bytes as the divisor has.
 - The IDs in brackets answer `InvalidSystemCall` (the v3 BIOS still has them). In a VM program,
-  `SYSCALL` with LongAdd, LongSub or a comparison runs this code inside `vm`
+  `SYSCALL` with any of them runs this code inside `vm`
   ([VMOverview.md](../Applets/VM/Docs/VMOverview.md)).
 
 ---

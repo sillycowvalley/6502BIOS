@@ -269,7 +269,7 @@ All branch instructions use positive byte offsets (0-255):
 
 ## BIOS System Call IDs
 
-These are the numeric values for BIOS system calls, from `Interface/BIOSInterface.asm` (enum SysCall): `SYSCALL` takes the BIOS's own number, which is always even. Not in the v2 BIOS (they answer InvalidSystemCall): `FileDir` (`ls` lists folders) and the Float calls. The v2 BIOS has no Long maths calls but LongPrint: `vm` runs LongAdd, LongSub and the comparisons itself (with `Applets/System/Long.asm`), so `SYSCALL` takes them as before; LongMul, LongDiv and LongMod answer InvalidSystemCall (use `MULW`/`DIVW`/`MODW` or `MULI`/`DIVI`/`MODI`).
+These are the numeric values for BIOS system calls, from `Interface/BIOSInterface.asm` (enum SysCall): `SYSCALL` takes the BIOS's own number, which is always even. Not in the v2 BIOS (they answer InvalidSystemCall): `FileDir` (`ls` lists folders) and the Float calls. The v2 BIOS has no Long maths calls but LongPrint: `vm` runs every other Long call itself (with `Applets/System/Long.asm`), so `SYSCALL` takes them as before.
 
 ```
 ; Memory Management
@@ -308,12 +308,12 @@ TimeDelay            0x2E  ; In: ZP.TOP=ms(32b) | Out: None
 TimeMillis           0x30  ; In: None | Out: ZP.TOP=ms since boot(32b)
 TimeSeconds          0x32  ; In: None | Out: ZP.TOP=seconds(32b)
 
-; Long Math (32-bit): run by vm itself, but LongPrint (the BIOS) and Mul, Div, Mod (none)
+; Long Math (32-bit): run by vm itself, but LongPrint (the BIOS)
 LongAdd              0x34  ; In: ZP.NEXT, ZP.TOP | Out: ZP.NEXT=NEXT+TOP
 LongSub              0x36  ; In: ZP.NEXT, ZP.TOP | Out: ZP.NEXT=NEXT-TOP
-(LongMul)            0x38  ; InvalidSystemCall
-(LongDiv)            0x3A  ; InvalidSystemCall
-(LongMod)            0x3C  ; InvalidSystemCall
+LongMul              0x38  ; In: ZP.NEXT, ZP.TOP | Out: ZP.NEXT=NEXT*TOP
+LongDiv              0x3A  ; In: ZP.NEXT, ZP.TOP | Out: ZP.NEXT=NEXT/TOP, C clear if TOP=0
+LongMod              0x3C  ; In: ZP.NEXT, ZP.TOP | Out: ZP.NEXT=NEXT%TOP, C clear if TOP=0
 LongPrint            0x3E  ; In: ZP.TOP=value | Out: None (prints decimal)
 LongLT               0x40  ; In: ZP.NEXT, ZP.TOP | Out: C=(NEXT<TOP)
 LongGT               0x42  ; In: ZP.NEXT, ZP.TOP | Out: C=(NEXT>TOP)
