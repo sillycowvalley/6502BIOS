@@ -28,6 +28,9 @@ unit Expr
     // Evaluates the expression at AZ.tok. Out: AZ.val, AZ.vflags; AZ.tok after it.
     Eval()
     {
+#ifdef MKU
+        Writer.Eval();                        // where it starts (an operand may be evaluated again)
+#endif
         STZ AZ.eval
         STZ AZ.vflags
         level0();
@@ -672,6 +675,9 @@ unit Expr
     // a method's or data's address (0 until it is laid out)
     address()
     {
+#ifdef MKU
+        Writer.Address();                     // which method or data
+#endif
         known();
         STZ AZ.val2
         STZ AZ.val3
@@ -966,6 +972,9 @@ unit Expr
     // Out: C set and AZ.decl, or C clear.
     Find()
     {
+#ifdef MKU
+        Writer.Pcl();
+#endif
         Store.IdFirst();                     // A = parts
         CMP #1
         if (Z)
@@ -981,7 +990,11 @@ unit Expr
                 LDA AZ.declH
                 if (Z) { CLC return; }
                 plainKind();
+#ifdef MKU
+                if (C) { Writer.Foreign(); return; }   // another unit's, without its name
+#else
                 if (C) { return; }
+#endif
                 nextDecl();
             }
         }
