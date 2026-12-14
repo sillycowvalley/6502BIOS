@@ -1,8 +1,8 @@
 program Chain
 {
     // chain [-w | -l] words ...: a test of the Chain call (tests/Hopper6502.Bios.Tests/ChainTests.cs).
-    // Chains "replaced" first, then replaces it with the words joined by spaces (no words: an
-    // empty line, which cancels it). With -w it then waits for Ctrl+C before it returns; with -l
+    // Chains "replaced" first, cancels it with an empty line, then chains the words joined by
+    // spaces (no words: an empty line, which cancels nothing). With -w it then waits for Ctrl+C before it returns; with -l
     // it then chains a line of 64 characters, one too many.
 
     #define CPU_65C02
@@ -24,6 +24,11 @@ program Chain
         LDA #(replaced % 256)
         STA ZP.STRL
         LDA #(replaced / 256)
+        STA ZP.STRH
+        Args.Chain();
+        LDA #((replaced + 8) % 256)      // its null: an empty line cancels "replaced"
+        STA ZP.STRL
+        LDA #((replaced + 8) / 256)
         STA ZP.STRH
         Args.Chain();
 

@@ -306,11 +306,39 @@ unit Tree
         Name();
     }
 
-    // The source's path from the command line, ".c" added when its last part has no '.':
-    // sourceName = STR = it.
-    SourcePath()
+    const byte run = 0x59;                // 1 with -r: compile, assemble and run
+
+    // "-r" first on the command line: run = 1. Then the source's path: C clear if there is none
+    // (shown), else sourceName = STR = it, ".c" added when its last part has no '.'.
+    Arguments()
     {
+        STZ run
         LDA #1
+        Args.GetArg();
+        if (C)
+        {
+            LDA [ZP.STR]
+            CMP #'-'
+            if (Z)
+            {
+                LDY #1
+                LDA [ZP.STR], Y
+                CMP #'r'
+                if (Z) { INC run }
+            }
+        }
+        Args.Count();
+        SEC
+        SBC run
+        CMP #2
+        if (NC)
+        {
+            LDA # Error.SourceNotFound
+            Errors.Show();
+            return;
+        }
+        LDA run
+        INC A
         Args.GetArg();
 
         LDX #0          // not 0 once a '.' is seen in the last part
@@ -341,5 +369,6 @@ unit Tree
         STA sourceNameL
         LDA ZP.STRH
         STA sourceNameH
+        SEC
     }
 }

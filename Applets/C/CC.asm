@@ -4,6 +4,7 @@ program CC
     // and builds its tree (Lexer, Parser, AST), saves the tree as sieve.ast (Tree) and chains to
     // "cc2 sieve.c", which writes sieve.asm (AsmGen, AsmOut) and chains to "asm sieve.asm"
     // (Docs/CC.md). Two programs, so that each has the memory the other's code would take.
+    // "cc -r sieve" passes -r on: cc2 then chains to "asm -r sieve.asm", which also runs it.
 
     #define CPU_65C02S
 
@@ -24,19 +25,26 @@ program CC
     uses "Utilities"
 
     const string messageCompiling = "Compiling ";
-    const string chainPrefix      = "cc2 ";
+    const string chainPrefix      = "cc2 -r ";
 
-    // Asks the shell to run "cc2 <source>" when cc exits (in treeName, free once the tree is
-    // saved; the BIOS copies the line).
+    // Asks the shell to run "cc2 <source>" ("cc2 -r <source>" with -r) when cc exits (in
+    // treeName, free once the tree is saved; the BIOS copies the line).
     chainBackEnd()
     {
         LDX #0
         loop
         {
             LDA chainPrefix, X
-            if (Z) { break; }
             STA Tree.treeName, X
             INX
+            CPX #4
+            if (Z)
+            {
+                LDA Tree.run
+                if (Z) { break; }       // without "-r "
+            }
+            CPX #7
+            if (Z) { break; }
         }
         LDY #0
         loop
@@ -62,14 +70,8 @@ program CC
     {
         Tree.Reserve();
         if (NC) { return; }
-        Args.HasFilename();
-        if (NC)
-        {
-            LDA # Error.SourceNotFound
-            Errors.Show();
-            return;
-        }
-        Tree.SourcePath();              // appends .c if missing
+        Tree.Arguments();               // -r, and the source (.c added if missing)
+        if (NC) { return; }
 
         LDA # FileType.Any
         File.StartLoad();

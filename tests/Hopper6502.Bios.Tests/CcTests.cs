@@ -22,7 +22,10 @@ public class CcTests
     internal static BiosMachine Card(string cFile, params (string Path, string Text)[] files) => Card(cFile, null, files);
 
     /// <summary>As <see cref="Card(string, (string, string)[])"/>, with an SSD1306 on the I2C header if given.</summary>
-    internal static BiosMachine Card(string cFile, Ssd1306? oled, params (string Path, string Text)[] files)
+    internal static BiosMachine Card(string cFile, Ssd1306? oled, params (string Path, string Text)[] files) => Card(cFile, oled, null, files);
+
+    /// <summary>As <see cref="Card(string, Ssd1306?, (string, string)[])"/>, with more done to the card before boot if given.</summary>
+    internal static BiosMachine Card(string cFile, Ssd1306? oled, Action<CfDisk>? prepare, params (string Path, string Text)[] files)
     {
         var m = new BiosMachine(boot: false);
         m.Disk.Write("bin/cc", Builds.Applet("C/CC.asm").Image, true);
@@ -47,6 +50,7 @@ public class CcTests
         foreach (var (path, text) in files)
             m.Disk.Write(path, Encoding.ASCII.GetBytes(text), false);
         if (oled != null) m.Sbc.I2c.Attach(oled);
+        prepare?.Invoke(m.Disk);
         m.Boot();
         m.Command("cd /c");
         return m;

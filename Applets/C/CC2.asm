@@ -2,7 +2,8 @@ program CC2
 {
     // cc2: the second half of cc (Docs/CC.md). "cc2 sieve.c" loads the tree cc saved as
     // sieve.ast (Tree), writes sieve.asm (AsmGen through AsmOut), deletes sieve.ast and chains to
-    // "asm sieve.asm", so one command makes the program. cc chains to it; it is not typed.
+    // "asm sieve.asm" ("asm -r sieve.asm" for "cc2 -r"), so one command makes the program. cc
+    // chains to it; it is not typed.
 
     #define CPU_65C02S
 
@@ -40,12 +41,18 @@ program CC2
         Print.NewLine();
     }
 
-    // Asks the shell to run "asm <output>" when cc2 exits, so one command makes the program.
-    // The line is built over the start of the output name's block (its 68 bytes hold
-    // "asm " and a name of up to 63 characters; the BIOS copies the line).
+    const byte shift       = 0x5A;      // chainAsm: the prefix's length
+    const string asmPrefix = "asm -r ";
+
+    // Asks the shell to run "asm <output>" ("asm -r <output>" with -r) when cc2 exits, so one
+    // command makes the program. The line is built over the start of the output name's block
+    // (its 71 bytes hold "asm -r " and a name of up to 63 characters; the BIOS copies the line).
     chainAsm()
     {
-        // move the name 4 bytes up, then put "asm " in front
+        LDX #4
+        LDA Tree.run
+        if (NZ) { LDX #7 }
+        STX shift
         LDY #0
         loop
         {
@@ -53,34 +60,31 @@ program CC2
             if (Z) { break; }
             INY
         }
-        loop
+        loop                            // move the name up by shift, its null first
         {
             LDA [outputName], Y
-            INY
-            INY
-            INY
-            INY
+            PHA
+            TYA
+            CLC
+            ADC shift
+            TAY
+            PLA
             STA [outputName], Y
-            DEY
-            DEY
-            DEY
-            DEY
-            CPY #0
+            TYA
+            SEC
+            SBC shift
+            TAY
             if (Z) { break; }
             DEY
         }
-        LDY #0
-        LDA #'a'
-        STA [outputName], Y
-        INY
-        LDA #'s'
-        STA [outputName], Y
-        INY
-        LDA #'m'
-        STA [outputName], Y
-        INY
-        LDA #' '
-        STA [outputName], Y
+        loop                            // then the prefix in front
+        {
+            LDA asmPrefix, Y
+            STA [outputName], Y
+            INY
+            CPY shift
+            if (Z) { break; }
+        }
         LDA outputNameL
         STA ZP.STRL
         LDA outputNameH
@@ -91,7 +95,7 @@ program CC2
     // Writes the output from the tree
     compile()
     {
-        LDA #68
+        LDA #71
         STA ZP.ACCL
         STZ ZP.ACCH
         Memory.Allocate();
@@ -151,14 +155,8 @@ program CC2
 
     Hopper()
     {
-        Args.HasFilename();
-        if (NC)
-        {
-            LDA # Error.SourceNotFound
-            Errors.Show();
-            return;
-        }
-        Tree.SourcePath();
+        Tree.Arguments();
+        if (NC) { return; }
         Tree.TreeName();
         if (NC) { return; }
         Tree.Load();                    // before anything else takes from the heap

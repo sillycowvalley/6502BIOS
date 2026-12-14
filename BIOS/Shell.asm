@@ -67,14 +67,17 @@ unit Shell
     // returns the Ctrl-C, which abandons the line).
     nextChar()
     {
-        if (BBS0, ZP.FLAGS) { STZ Slots.ChainAt }   // Flag.Break (the ISR also drops it)
-        LDY Slots.ChainAt
+        if (BBS0, ZP.FLAGS) { STZ Buffers.ChainEnd STZ Slots.ChainAt STZ Buffers.ChainIns }  // Flag.Break
+        LDA Buffers.ChainEnd
         if (NZ)
         {
+            LDY Slots.ChainAt
             INC Slots.ChainAt
-            LDA Buffers.ChainBuffer - 1, Y
+            LDA Buffers.ChainBuffer, Y
             if (NZ) { return; }
-            STZ Slots.ChainAt
+            PHX
+            Args.Drop();                // the first line is read: the next program queues ahead of the rest
+            PLX
             LDA #0x0D
             return;
         }
