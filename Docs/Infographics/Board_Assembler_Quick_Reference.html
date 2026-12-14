@@ -230,11 +230,11 @@ Hello, world!                         <i>; @/h/hello: quiet</i>
       <section class="panel">
         <h2>Units <small>how <code>uses</code> finds a file</small></h2>
         <table class="grp">
-          <tr><td class="k"><b>A unit</b></td><td>a file <code>unit Name { … }</code> of constants, data and methods; a program names it with <code>uses "path"</code> and calls <code>Name.Method();</code></td></tr>
+          <tr><td class="k"><b>A unit</b></td><td>a file <code>unit Name { … }</code>; a program <code>uses "path"</code>, calls <code>Name.Method();</code></td></tr>
           <tr><td class="k"><b>Path</b></td><td>relative to the file, or from <code>/</code> · <code>.asm</code> added · <code>.</code> and <code>..</code> allowed</td></tr>
-          <tr><td class="k"><b>Tries</b></td><td><code>BIOSInterface.asm</code>, <code>BIOSInterface</code>, then both with the last part lower case (a card name is at most 15 characters)</td></tr>
+          <tr><td class="k"><b>Tries</b></td><td><code>Name.asm</code>, <code>Name</code>, then both with the last part lower case</td></tr>
           <tr><td class="k"><b>Else</b></td><td><code>/usr/include/</code> + the path's last two parts, lower case: <code>"../Applets/System/Print"</code> &rarr; <code>/usr/include/system/print.asm</code></td></tr>
-          <tr><td class="k"><b>Neither</b></td><td><code>file not found: /h/Lib/Missing.asm or /usr/include/lib/missing.asm</code></td></tr>
+          <tr><td class="k"><b>Neither</b></td><td><code>file not found: /h/Lib/X.asm or /usr/include/lib/x.asm</code></td></tr>
         </table>
         <div class="note" style="margin-top:4px">The IDE's assembler does not look in <code>/usr/include</code>.</div>
       </section>
@@ -282,7 +282,7 @@ Hello, world!                         <i>; @/h/hello: quiet</i>
           <tr><td class="k"><b>Files</b></td><td>32 a build · a path up to 126 characters · a card name up to 15</td></tr>
           <tr><td class="k"><b>Per method</b></td><td>255 labels · 255 branches</td></tr>
           <tr><td class="k"><b>Per program</b></td><td>128 methods · 128 strings or arrays · at most 32,767 bytes</td></tr>
-          <tr><td class="k"><b>Memory</b></td><td>asm's code 0x0B00-0x4048; its arena 0x4100-0xCFFF, about 36K. Full: it starts again in two passes, keeping only what <code>Hopper()</code> reaches (about 65% more time)</td></tr>
+          <tr><td class="k"><b>Memory</b></td><td>asm's code 0x0B00-0x4048; its arena 0x4100-0xCFFF, about 36K. Full: two passes, keeping only what <code>Hopper()</code> reaches (about 65% more time)</td></tr>
           <tr><td class="k"><b>Speed</b></td><td><code>sieve.asm</code> from <code>sieve.c</code> 0.34 s · <code>fmandel.asm</code> 1.72 s, 1.36 s with pre-built units</td></tr>
         </table>
       </section>
