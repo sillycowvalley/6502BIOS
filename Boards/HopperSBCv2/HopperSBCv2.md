@@ -48,7 +48,7 @@ pin has its own VCC or GND symbol beside it, so no power wire crosses a signal; 
 one ground chain each (a rail symbol is 4 cells tall, the header pitch 1). The decoupling caps,
 with their own VCC and GND symbols, are on the layer "Decoupling". Hide it to read the sheet, but
 show it again before Build or Export: TTLSim leaves a hidden layer out of both, and the export
-says nothing. One page: `Infographics/HopperSBCv2_Block_Diagram.png`.
+says nothing.
 
 ```mermaid
 flowchart LR
