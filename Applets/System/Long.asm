@@ -7,7 +7,7 @@ unit Long
     // NEXT, M0-M15, LastError and BIOSDISPATCH, and makes its one BIOS call by number.
     //
     // Mul, Div and Mod work on the magnitudes: M0..M3 = |TOP|, M4..M7 = |NEXT|,
-    // M8..M11 = the remainder, M12 = bits left, M13 bit 7 = NEXT's sign,
+    // M8..M11 = the remainder, M12 = scratch, M13 bit 7 = NEXT's sign,
     // M14 bit 7 = the result's sign.
     // (The source is kept short: asm on the board reads all of it for any program that uses it.)
 
@@ -353,8 +353,7 @@ unit Long
         }
         // A divisor of 256 or more. The dividend's leading zero bytes, and then as many bytes
         // as the divisor has above its lowest, give no quotient bits: they move up whole.
-        LDA #32
-        STA ZP.M12
+        LDX #32
         loop
         {
             LDA ZP.M7
@@ -362,11 +361,16 @@ unit Long
             shiftByte();
             if (Z) { SEC return; }
         }
-        LDA #1
-        LDX ZP.M2
-        if (NZ) { LDA #2 }
-        LDX ZP.M3
-        if (NZ) { LDA #3 }
+        LDA ZP.M3
+        if (NZ)
+        {
+            LDA #3
+        }
+        else
+        {
+            LDA ZP.M2
+            if (NZ) { LDA #2 } else { LDA #1 }
+        }
         STA ZP.M15
         loop
         {
@@ -385,54 +389,63 @@ unit Long
             ROL ZP.M9
             ROL ZP.M10
             ROL ZP.M11
-            // the remainder against the divisor, from the top
-            LDX #3
-            loop
-            {
-                LDA ZP.M8, X
-                CMP ZP.M0, X
-                if (NZ) { break; }
-                DEX
-                if (MI) { break; }
-            }
+            // the remainder less the divisor, kept if it does not borrow
+            SEC
+            LDA ZP.M8
+            SBC ZP.M0
+            STA ZP.M15
+            LDA ZP.M9
+            SBC ZP.M1
+            PHA
+            LDA ZP.M10
+            SBC ZP.M2
+            PHA
+            LDA ZP.M11
+            SBC ZP.M3
             if (C)
             {
-                LDA ZP.M8
-                SBC ZP.M0
-                STA ZP.M8
-                LDA ZP.M9
-                SBC ZP.M1
-                STA ZP.M9
-                LDA ZP.M10
-                SBC ZP.M2
-                STA ZP.M10
-                LDA ZP.M11
-                SBC ZP.M3
                 STA ZP.M11
+                PLA
+                STA ZP.M10
+                PLA
+                STA ZP.M9
+                LDA ZP.M15
+                STA ZP.M8
                 INC ZP.M4
             }
-            DEC ZP.M12
+            else
+            {
+                PLA
+                PLA
+            }
+            DEX
             if (Z) { break; }
         }
         SEC
     }
 
-    // the remainder and dividend (M11..M4) up a byte; M12 = bits left, less 8 (Z if none)
+    // the remainder and dividend (M11..M4) up a byte; X = bits left, less 8 (Z if none)
     shiftByte()
     {
-        LDX #7
-        loop
-        {
-            LDA ZP.M3, X
-            STA ZP.M4, X
-            DEX
-            if (Z) { break; }
-        }
+        LDA ZP.M10
+        STA ZP.M11
+        LDA ZP.M9
+        STA ZP.M10
+        LDA ZP.M8
+        STA ZP.M9
+        LDA ZP.M7
+        STA ZP.M8
+        LDA ZP.M6
+        STA ZP.M7
+        LDA ZP.M5
+        STA ZP.M6
+        LDA ZP.M4
+        STA ZP.M5
         STZ ZP.M4
-        LDA ZP.M12
+        TXA
         SEC
         SBC #8
-        STA ZP.M12
+        TAX
     }
 
     // M4..M7 / M0 (a divisor below 256), M8 = the remainder. A byte at a time from the top,
