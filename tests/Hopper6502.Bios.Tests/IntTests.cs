@@ -1491,4 +1491,41 @@ public class IntTests
             ("SLEEP \"A\"\r", "ERR\n\a>"));
         Assert.Equal("SLEEP -1\n*** RANGE ERR\n\a>SLEEP \"A\"\n*** SYNTAX ERR\n\a>", text);
     }
+
+    [Fact]
+    public void CachesForgetWhatChanges()
+    {
+        // The variable cache (where a name in a program line has its variable) and the branch
+        // cache (where a line is) must forget when lines move or variables go: a line edited in
+        // place, lines put in front of a GOTO's target, CLR, and a DIM that resizes an array.
+        Transcript(
+            ">10 A = 1: B = 2\n" +
+            ">20 GOTO 40\n" +
+            ">30 PRINT \"NO\"\n" +
+            ">40 PRINT A;B\n" +
+            ">50 END\n" +
+            ">RUN\n" +
+            "12\n" +
+            ">10 B = 5\n" +
+            ">RUN\n" +
+            "05\n" +
+            ">15 C = 3: D = 4\n" +
+            ">16 PRINT C;D\n" +
+            ">RUN\n" +
+            "34\n" +
+            "05\n" +
+            ">GOTO 40\n" +
+            "05\n" +
+            ">CLR\n" +
+            ">GOTO 40\n" +
+            "00\n" +
+            ">NEW\n" +
+            ">10 I = 0: DIM A(5)\n" +
+            ">20 FOR I = 1 TO 5: A(I) = I: NEXT I\n" +
+            ">30 DIM A(10)\n" +
+            ">40 A(8) = 8: PRINT A(5);A(8)\n" +
+            ">50 END\n" +
+            ">RUN\n" +
+            "58\n");
+    }
 }

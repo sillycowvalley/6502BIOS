@@ -5,8 +5,8 @@ the rules of Ken's `/usr/bin/int` in TTLSim (`Ida/Documentation/Ken_Int_Project.
 written fresh in Hopper Assembly from Apple's manual and Ken's notes: nothing of the Apple ROM
 or its disassembly is copied.
 
-It is built in stages. **Stages 1 to 5 are done**: the whole language. Stage 6 (Ken's caches,
-for speed) is next ([Plan](#plan)).
+It is built in stages, and **all six are done**: the whole language, then Ken's two caches for
+speed ([Plan](#plan)).
 
 ## Using it
 
@@ -155,7 +155,7 @@ it follows whatever is on the line already (`#210 *** >32767 ERR` under TRACE).
 | Part | File | What it does |
 |---|---|---|
 | Program | `int.asm` | Start, the command line, the prompt loop |
-| State | `Basic.asm` | Zero page `0x59`-`0xDE`, the tokens, the keyword table, the priorities, the evaluator's stacks, the messages |
+| State | `Basic.asm` | Zero page `0x59`-`0xDE`, the tokens, the keyword table, the priorities, the evaluator's stacks, the caches, the messages |
 | Console | `Console.asm` | The line reader, output, numbers, errors and the unwinding |
 | Tokenizer | `Tokens.asm` | Typed line to line record, checking the syntax |
 | Store | `Store.asm` | Finding, inserting and deleting lines; LIST |
@@ -196,8 +196,19 @@ outer expression left them, so `A(B(I)+1)` and `A$(LEN(B$))` work.
 
 **Places.** A FOR frame is the variable's address, the limit, the step and the place after the
 FOR; a GOSUB frame the place after the GOSUB. A place is a record, a token in it and whether it
-is the program or the typed line, so RETURN and NEXT come back after a `:` too. GOTO walks the
-lines from the first, as Integer BASIC did.
+is the program or the typed line, so RETURN and NEXT come back after a `:` too.
+
+**The caches** are Ken's (`Ken_Int_Project.md` A78, A21 and A89), and are what Integer BASIC
+did not have:
+
+| Cache | Key | Holds | Emptied when |
+|---|---|---|---|
+| Variables (64 entries) | Where a name is in a program line (the low 6 bits pick the entry) | The variable's data, size, kind and the name's length | The program changes (a line typed or deleted, NEW, LOAD, DEL, HIMEM:) or the variables do (RUN, CLR, LOMEM:, DIM) |
+| Branches (16 entries) | A line number (its low 4 bits) | Its line's record | The program changes |
+
+A name in a line typed at the prompt is never cached (that line is replaced by the next). A miss
+walks the variables or the lines, as Integer BASIC did, and fills the entry. They took the BYTE
+sieve from 2.07 to about 1.2 billion cycles.
 
 **Errors unwind.** The prompt runs each line through `Console.Protect`, which keeps the stack
 pointer; an error or a stop resets it and returns there, as Integer BASIC did.
@@ -261,6 +272,6 @@ bytes of machine code.
 | 4a (done) | Arrays, strings, `DIM`, `INPUT`, `TAB`, `DSP`, `LEN`, `ASC` | `int_i4`, `int_i5a`, `int_i5aerr`, `int_i5b`, `int_i5bt`, `int_input`, `int_o22`, `int_o24`, `int_o36`, `int_fn` |
 | 4b (done) | `PEEK`/`POKE`/`CALL`, `PINS`/`PINMODE`, `SLEEP`, `AUTO`/`MAN`/`DEL`, `HIMEM:`/`LOMEM:` | `int_pins`, `int_i6a`, `int_i6b`, `int_o23`, `int_sleep` |
 | 5 (done) | The five benchmarks, with a 10% cycle guard | `int_i7` |
-| 6 | Ken's caches for variables and branch targets, kept only if they save cycles | |
+| 6 (done) | Ken's caches for variables and branch targets: the sieve 44% faster | The five benchmarks; a test that the caches forget what changes |
 
 Graphics (`GR`, `COLOR`, `PLOT`, `HLIN`, `VLIN`, `SCRN`) and `PDL` are left out: there is no screen.
