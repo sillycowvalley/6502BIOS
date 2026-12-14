@@ -116,17 +116,13 @@ public static class UsrFiles
     }
 
     /// <summary>
-    /// The units an image of a unit in a folder is built with (<see cref="UnitImage.Build"/>):
-    /// the folder's units, Definitions (or the C runtime's CZP) first.
+    /// The unit an image of a unit in a folder is built with (<see cref="UnitImage.Build"/>), as
+    /// the board's mku builds it: Definitions (or the C runtime's CZP).
     /// </summary>
     private static List<string> Context(string root, string from)
     {
-        var store = HostFiles.Current;
         string folder = Path.Combine(root, from.Replace('/', Path.DirectorySeparatorChar));
-        string first = Path.Combine(folder, from.EndsWith("Runtime", StringComparison.Ordinal) ? "CZP.asm" : "Definitions.asm");
-        return new[] { first }.Concat(store.Entries(folder)
-            .Where(p => p != first && p.EndsWith(".asm", StringComparison.OrdinalIgnoreCase) && store.FileExists(p))
-            .OrderBy(p => p, StringComparer.Ordinal)).ToList();
+        return new List<string> { Path.Combine(folder, from.EndsWith("Runtime", StringComparison.Ordinal) ? "CZP.asm" : "Definitions.asm") };
     }
 
     /// <summary>

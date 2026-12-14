@@ -1,6 +1,8 @@
 unit Screen
 {
     friend ScreenBuffer;
+    uses "Serial"
+    uses "ScreenBuffer"                 // its Attribute flags
     
     // Zero page allocation - shares block with Debug
     const byte screenSlots       = 0x67;
