@@ -288,6 +288,61 @@ public class CommandTests
     }
 
     [Fact]
+    public void EchoPrintsItsWords()
+    {
+        var m = Machine();
+        Assert.Equal("hello world\n", Run(m, "echo hello   world"));
+        Assert.Equal("\n", Run(m, "echo"));
+        Assert.Equal("-x a\n", Run(m, "echo -x a"));
+        m.Mark();
+        m.Type("echo -n no.end\r");
+        m.WaitFor("\n");
+        Assert.StartsWith("no.end/ $ ", m.WaitFor("$ "));             // -n: no line end
+    }
+
+    [Fact]
+    public void TouchMakesEmptyFiles()
+    {
+        var m = Machine(d =>
+        {
+            d.Write("old", Encoding.ASCII.GetBytes("keep"), false);
+            d.MakeFolder("d");
+        });
+        Assert.Equal("", Run(m, "touch new old d d/inner"));
+        Assert.Empty(m.Disk.Read("new"));
+        Assert.Empty(m.Disk.Read("d/inner"));
+        Assert.Equal("keep", Encoding.ASCII.GetString(m.Disk.Read("old")));   // there already: left as it is
+        Assert.Equal("nowhere/x: file not found\n", Run(m, "touch nowhere/x last"));
+        Assert.Empty(m.Disk.Read("last"));
+        Assert.Equal("filename expected\n", Run(m, "touch"));
+        m.Disk.Check();
+    }
+
+    [Fact]
+    public void DuAddsUpAFolder()
+    {
+        var m = Machine(d =>
+        {
+            d.MakeFolder("d");
+            d.Write("d/a", new byte[600], false);          // two sectors
+            d.Write("d/b", new byte[10], false);           // one
+            d.MakeFolder("d/s");
+            d.Write("d/s/c", new byte[512], false);        // one
+            d.MakeFolder("d/s/t");
+            d.Write("d/e", Array.Empty<byte>(), false);    // none
+        });
+        Assert.Equal("      0 d/s/t\n    512 d/s\n   2048 d\n", Run(m, "du d"));
+        Assert.Equal("   2048 d\n    512 /d/s\n", Run(m, "du -s d /d/s"));
+        Assert.Equal("   1024 d/a\n", Run(m, "du d/a"));
+        Assert.Equal("nothing: file not found\n   2048 d\n", Run(m, "du -s nothing d"));
+        Run(m, "cd d/s");
+        Assert.Equal("      0 ./t\n    512 .\n", Run(m, "du"));
+        long bin = m.Disk.AllFiles().Where(f => f.Path.StartsWith("/bin/")).Sum(f => (f.Length + 511) / 512 * 512);
+        Assert.Equal($"{bin + 2048,7} /\n", Run(m, "du -s /"));
+        Assert.Equal($"{bin,7} /bin\n      0 /d/s/t\n    512 /d/s\n   2048 /d\n{bin + 2048,7} /\n", string.Concat(Run(m, "du /").Split('\n').Where(l => l.Length > 0).Select(l => l + "\n")));
+    }
+
+    [Fact]
     public void CatPrintsFiles()
     {
         var m = Machine(d =>

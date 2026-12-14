@@ -66,6 +66,8 @@ The commands Ken's shell has as programs are programs here too, in `Applets/Comm
 | `rm [-r] path...` | Remove each file, or empty folder. `-r`: empty a folder first (all in it, folders too), then remove it; the root, the current folder and a folder it is in are refused (`cannot remove`) |
 | `mv from to`, `mv from... folder` | Rename a file, or move files into a folder. Folders are not moved. With several files the last must be a folder (`not a directory`) |
 | `cp from to`, `cp from... folder` | Copy a file (up to about 50K), or files into a folder. A copy keeps its flags. With several files the last must be a folder |
+| `echo [-n] [word...]` | Print the words, one space between them, then a line end (`-n`: none) |
+| `touch path...` | Make each file that is not there, empty. One that is there is left as it is (there are no times to set) |
 | `cat path...` | Print each file |
 | `more path...` | Print each file a screen at a time: after 23 lines `--More--`; space for the next screen, Enter for one more line, `q` (or Ctrl-C) to stop. A line wider than 80 characters counts as the lines it takes |
 | `head [-n count] path...` | Print the first lines of each file: 10, or `count` (`-5` is `-n 5`) |
@@ -74,12 +76,13 @@ The commands Ken's shell has as programs are programs here too, in `Applets/Comm
 | `grep [-v] [-c] [-n] text path...` | Print the lines that hold the text (fixed text, no patterns; case matters). `-v`: the lines that do not; `-c`: only how many; `-n`: each line's number first. With several files each line starts with `path:`. A line is looked at up to its first 255 characters |
 | `cmp a b` | Compare two files: nothing if they are the same, else `a b differ: char 5, line 2` (counted from 1), or `EOF on a` when `a` ends first. `a` is read into RAM: up to about 50K |
 | `df` | The free space on the disk, in bytes |
+| `du [-s] [path...]` | The bytes a folder uses on the disk, with all in it: each folder in it, then the folder itself (`   2048 docs`). `-s`: only the folder named. A file takes whole 512-byte sectors, as `df` counts them. No path: `.` |
 | `diskerr` | Why the last `disk error` happened (see below) |
 | `hd path` | Print the file in hex, 16 bytes to a line after the offset (`0180: 4C 23 0B ...`) |
 | `time command [args...]` | Run the command, then print the real time it took: `real 1.23` (seconds, to the hundredth). Printed also when the command fails; not after a Ctrl-C |
 | `man [section] name...` | Show the manual's page for each name (below) |
 
-A program given several paths (`rm`, `rmdir`, `mkdir`, `mv`, `cp`, `cat`, `more`, `head`, `tail`, `wc`, `grep`) reports one that fails
+A program given several paths (`rm`, `rmdir`, `mkdir`, `mv`, `cp`, `touch`, `cat`, `more`, `head`, `tail`, `wc`, `grep`, `du`) reports one that fails
 as `path: message` (`notes: file not found`) and goes on with the next. Options come before the
 paths. `more`, `head` and `tail` start each of several files with `==> path <==`.
 
