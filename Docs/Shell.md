@@ -70,6 +70,7 @@ The commands Ken's shell has as programs are programs here too, in `Applets/Comm
 | `df` | The free space on the disk, in bytes |
 | `diskerr` | Why the last `disk error` happened (see below) |
 | `hd path` | Print the file in hex, 16 bytes to a line after the offset (`0180: 4C 23 0B ...`) |
+| `time command [args...]` | Run the command, then print the real time it took: `real 1.23` (seconds, to the hundredth). Printed also when the command fails; not after a Ctrl-C |
 
 The tools `cc` (C: [CC.md](../Applets/C/Docs/CC.md)), `vasm`, `vm`, `edit`, `asm` (Hopper Assembly on the board: [Asm.md](Asm.md)) and `int` (Integer BASIC:
 [Int.md](../Applets/Int/Docs/Int.md)) are in
@@ -98,7 +99,7 @@ Ctrl-C or the NMI button sets the break flag, which programs poll with `IsBreak`
 
 ### Chained commands
 
-A program can leave the shell a command line to run when it returns, with the `Chain` call
+A program can leave the shell command lines to run when it returns, with the `Chain` call
 ([API.md](API.md#command-line-arguments)). A compiler can use it to hand its output to the
 assembler, so one command does both:
 
@@ -110,13 +111,34 @@ assembler, so one command does both:
 / $
 ```
 
+The lines wait in a queue. A program's own lines run first, in the order it chained them, then
+the lines that were waiting when it started. So a program can run another and carry on after it:
+it chains `child args`, then a line that runs itself again with what it needs to finish. `time`
+works this way, and its command may chain too:
+
+```
+/c $ time cc -r hello
+/c $ cc -r hello
+Compiling hello.c
+Wrote hello.asm
+/c $ asm -r hello.asm
+hello: 40 bytes
+/c $ hello
+Hello World!
+/c $ time -r 00000018
+real 0.20
+/c $
+```
+
 | What | Behaviour |
 |------|-----------|
 | Echo | The shell prints its prompt and then the line, exactly as if it had been typed, and nothing else |
 | Running | The line is read as if typed: built-in commands, the current folder then `/bin`, arguments as usual |
-| One line | Only one line waits; a new `Chain` replaces it, an empty line cancels it |
-| Again | The chained program may chain again |
-| Break | Ctrl-C or the NMI button at any time while the program runs drops the line: nothing runs |
+| Order | A program's lines run in the order it chained them, ahead of the lines waiting when it started |
+| Cancel | An empty line cancels the lines the program chained (not the ones it found waiting) |
+| Room | 120 bytes: each line takes its length + 1. A line over 63 characters, or one that does not fit, is refused (`filename too long`) and the program's own lines are cancelled |
+| Errors | A program that fails does not stop the lines after it. A program that should only run after a success is chained by the step that succeeded (`asm -r`) |
+| Break | Ctrl-C or the NMI button at any time while a program runs drops every waiting line: nothing more runs |
 
 ## HEX upload notes
 

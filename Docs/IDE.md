@@ -221,7 +221,7 @@ path, `bin/ls`; `HF3` in the v3 flash).
 
 ### /bin
 
-The v2 shell's commands (`ls`, `pwd`, `mkdir`, `rmdir`, `rm`, `mv`, `cp`, `cat`, `df`, `diskerr`, `hd`) and the
+The v2 shell's commands (`ls`, `pwd`, `mkdir`, `rmdir`, `rm`, `mv`, `cp`, `cat`, `df`, `diskerr`, `hd`, `time`) and the
 tools `cc`, `vasm`, `vm`, `edit`, `receive`, `asm` and `int` are programs in the card's `/bin` ([Shell.md](Shell.md)). The
 IDE builds them from `Applets\Commands` and the tools' folders:
 

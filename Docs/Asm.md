@@ -15,6 +15,7 @@ from source files on the card:
 |---|---|
 | `asm source` | Assembles `source` (`.asm` may be left off) and writes the program beside it, named without `.asm` |
 | `asm source program` | Writes the program as `program` |
+| `asm -r source [program]` | Then runs the program, if it assembled: asm chains its name ([Shell.md](Shell.md#chained-commands)). After an error nothing runs |
 
 The program is exactly what the IDE's assembler makes **without its optimiser**
 (`AssemblerOptions.Optimise = false`, [Assembler.md](Assembler.md#optimiser)), byte for byte:

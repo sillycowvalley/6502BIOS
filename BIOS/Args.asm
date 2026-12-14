@@ -52,28 +52,97 @@ unit Args
     }
 
     // Chain: STR = a command line for the shell to run when the program returns (Docs/Shell.md).
-    // Out: C set, the line copied to ChainBuffer and pending (none if it is empty); C clear with
-    // FilenameTooLong, and none pending, if it is longer than 63 characters.
+    // The lines a program queues run in the order it queued them, ahead of the lines that were
+    // waiting when it started (so a parent can queue "child args" then "parent -resume state").
+    // An empty line cancels the lines this program queued. Out: C set; C clear with
+    // FilenameTooLong (and this program's lines cancelled) if it is longer than 63 characters
+    // or the queue is full.
     Chain()
     {
-        STZ Slots.ChainAt
         LDY #0
         loop
         {
             LDA [ZP.STR], Y
-            STA Buffers.ChainBuffer, Y
             if (Z) { break; }
             INY
             CPY # Limits.LineBufferSize
-            if (Z)
-            {
-                LDA # ErrorID.FilenameTooLong
-                SysCalls.Error();
-                return;
-            }
+            if (Z) { break; }
         }
         TYA
-        if (NZ) { INC Slots.ChainAt }  // 1: the shell reads from the line's first character
+        if (Z) { cancel(); SEC return; }
+        INY                             // Y = bytes the line takes (with its null)
+        STY ZP.TEMP
+        TYA
+        CLC
+        ADC Buffers.ChainEnd
+        CMP # (Buffers.ChainSize + 1)
+        if (NC)
+        {
+            CPY # (Limits.LineBufferSize + 1)
+        }
+        if (C)                          // no room, or longer than 63
+        {
+            cancel();
+            LDA # ErrorID.FilenameTooLong
+            SysCalls.Error();
+            return;
+        }
+        // open a gap of TEMP bytes at ChainIns: move ChainIns..ChainEnd-1 up, last byte first
+        LDX Buffers.ChainEnd
+        loop
+        {
+            CPX Buffers.ChainIns
+            if (Z) { break; }
+            DEX
+            TXA
+            CLC
+            ADC ZP.TEMP
+            TAY
+            LDA Buffers.ChainBuffer, X
+            STA Buffers.ChainBuffer, Y
+        }
+        LDY #0
+        loop
+        {
+            LDA [ZP.STR], Y
+            STA Buffers.ChainBuffer, X
+            INX
+            INY
+            CPY ZP.TEMP
+            if (Z) { break; }
+        }
+        STX Buffers.ChainIns
+        CLC
+        LDA Buffers.ChainEnd
+        ADC ZP.TEMP
+        STA Buffers.ChainEnd
         SEC
+    }
+
+    // Drops the lines this program queued: ChainBuffer from ChainIns on moves down to 0.
+    cancel()
+    {
+        LDA Buffers.ChainIns
+        STA Slots.ChainAt
+        Drop();
+    }
+
+    // Drops ChainBuffer below ChainAt (the line the shell has read, or a program's own lines).
+    Drop()
+    {
+        LDX #0
+        LDY Slots.ChainAt
+        loop
+        {
+            CPY Buffers.ChainEnd
+            if (C) { break; }
+            LDA Buffers.ChainBuffer, Y
+            STA Buffers.ChainBuffer, X
+            INX
+            INY
+        }
+        STX Buffers.ChainEnd
+        STZ Slots.ChainAt
+        STZ Buffers.ChainIns
     }
 }

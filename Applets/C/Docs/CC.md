@@ -17,6 +17,9 @@ call, [API.md](../../../Docs/API.md)): the shell shows the line as if typed and 
 command makes the program. If the line would be over 63 characters (a long path), the shell says
 `filename too long`; type the `asm` line yourself.
 
+`cc -r sieve` compiles, assembles and runs: cc chains `asm -r sieve.asm`, and asm chains `sieve`
+only if it assembled. A compile or assembly error stops there, so an old `sieve` never runs.
+
 | Needs | Where it comes from |
 |---|---|
 | `cc` and `asm` in `/bin` | Install /bin ([IDE.md](../../../Docs/IDE.md#bin)) |
