@@ -739,6 +739,7 @@ program Man
         CMP #' '
         if (Z) { LDA #0 }
         STA c2
+        CMP #0                          // STA sets no flags: a two-letter name
         if (NZ) { INY }
         args();
         LDA c1                          // B, I, BR, RI ...: fonts

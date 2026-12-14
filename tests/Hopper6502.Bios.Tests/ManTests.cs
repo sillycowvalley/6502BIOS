@@ -107,7 +107,7 @@ public class ManTests
             "     -a  all\n" +
             "\n" +
             "     -longer\n" +
-            "          body\n" +
+            "         body\n" +                                   // the prevailing indent, 4
             "\n" +
             "     sh(1), xy zbc \"q\"\n" +
             "\n" +
@@ -121,6 +121,44 @@ public class ManTests
             "     under line " + string.Join(" ", Enumerable.Repeat("word", 12)) + "\n" +
             "     " + string.Join(" ", Enumerable.Repeat("word", 8)) + "\n";
         Assert.Equal(expected, Format(page));
+    }
+
+    /// <summary>Types "man name" and a space at each --More--; returns what it printed before the prompt.</summary>
+    private static string RunOff(BiosMachine m, string name)
+    {
+        int start = m.Output.Length;
+        m.Type($"man {name}\r");
+        int answered = 0;
+        while (true)
+        {
+            m.Run(200_000);
+            string seen = m.Output[start..];
+            int mores = Regex.Matches(seen, "--More--").Count;
+            if (mores > answered) { m.Type(" "); answered = mores; }
+            else if (seen.EndsWith("$ ", StringComparison.Ordinal) && seen.Contains('\n')) break;
+            Assert.True(m.Cycles < 100_000_000_000, "man did not finish");
+        }
+        string text = m.Output[start..];
+        text = text[(text.IndexOf('\n') + 1)..];                       // after the echo
+        return BoardConsole.BeforePrompt(text);
+    }
+
+    /// <summary>Every page runs off on the board: its header first, no line over 78 columns, no text lost.</summary>
+    [Fact]
+    public void EveryPageFormats()
+    {
+        var m = Machine();
+        foreach (var (path, data) in Pages())
+        {
+            string name = Path.GetFileNameWithoutExtension(path);
+            string plain = Plain(RunOff(m, name));
+            plain = Regex.Replace(plain, "--More--\r", "");
+            File.WriteAllText(Path.Combine(Path.GetTempPath(), $"man-{name}.txt"), plain);
+            Assert.StartsWith(name.ToUpperInvariant() + "(1)", plain);
+            Assert.All(plain.Split('\n'), l => Assert.True(l.Length <= 78, $"{name}: {l}"));
+            Assert.Contains("NAME\n     " + name + " ", plain);
+            if (name != "man") Assert.DoesNotContain("\\", plain);         // no escape left unread (man.1 shows them)
+        }
     }
 
     [Fact]
