@@ -241,8 +241,8 @@ public class DirFilterTests
     {
         public const long ExistsMissing = 72_974;
         public const long ExistsFound = 117_583;
-        public const long LsFull = 974_417;
+        public const long LsFull = 973_913;
         public const long NoSuch = 41_238;
-        public const long PwdElsewhere = 65_754;
+        public const long PwdElsewhere = 65_769;
     }
 }

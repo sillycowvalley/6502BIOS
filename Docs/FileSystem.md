@@ -94,13 +94,13 @@ A lookup that fails would read every directory sector up to the end (about 9 sec
   folders) or FileRename writes sets its bits before it goes to the card. A delete leaves its
   bits: a later lookup of that name only reads the card, as it would without the filter. A reset
   rebuilds it.
-- On the card that Install /bin and Install /usr make (141 entries) 269 bits are set and 0.61%
+- On the card that Install /bin and Install /usr make (137 entries) 261 bits are set and 0.50%
   of the names it is likely to be asked for and does not hold (each name in every other folder,
   each with `.u` added) still read the card. A failed FileExists of `/usr/src/c/nosuch.c`
-  takes 72,974 cycles instead of 175,496 (the three folders on the way are still found by
-  reading), a command that is not there 41,238 instead of 441,820, and `pwd` typed in
-  `/usr/src/c` (looked for there first) 65,754 instead of 271,252 (`DirFilterTests`, which also times
-  `ls -l /bin` on this card: 974,417).
+  takes 72,974 cycles instead of 175,020 (the three folders on the way are still found by
+  reading), a command that is not there 41,238 instead of 439,905, and `pwd` typed in
+  `/usr/src/c` (looked for there first) 65,769 instead of 270,305 (`DirFilterTests`, which also times
+  `ls -l /bin` on this card: 973,913).
 - Programs must leave `0x0200`-`0x03FF` alone: a filter changed behind the BIOS's back could
   hide a file until the next reset.
 
