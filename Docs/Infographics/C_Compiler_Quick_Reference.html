@@ -109,21 +109,19 @@ ul.rules li::marker { color: var(--accent); }
     <!-- Column 1 -->
     <div class="col">
       <section class="panel">
-        <h2>One command, three programs <small>the shell runs each chained line</small></h2>
+        <h2>One command, three programs <small>chained lines are quiet: not shown</small></h2>
 <pre class="crt"><i>/usr/src/c $</i> <b>cc sieve</b>
-Compiling sieve.c
-<i>/usr/src/c $</i> cc2 sieve.c          <u>// chained by cc</u>
-Wrote sieve.asm
-<i>/usr/src/c $</i> asm sieve.asm        <u>// chained by cc2</u>
-/usr/src/c/sieve: 539 bytes
+Compiling sieve.c                <u>// cc</u>
+Wrote sieve.asm                  <u>// cc2, from @cc2 sieve.c</u>
+/usr/src/c/sieve: 539 bytes      <u>// asm, from @asm sieve.asm</u>
 <i>/usr/src/c $</i> <b>sieve</b></pre>
         <table class="tight" style="margin-top:6px">
           <tr><th>Step</th><th>Reads</th><th>Writes</th><th>Then chains</th></tr>
-          <tr><td class="k"><code>cc</code></td><td><code>name.c</code></td><td><code>name.ast</code> (the tree)</td><td><code>cc2 name.c</code></td></tr>
-          <tr><td class="k"><code>cc2</code></td><td><code>name.ast</code></td><td><code>name.asm</code>; deletes <code>.ast</code></td><td><code>asm name.asm</code></td></tr>
-          <tr><td class="k"><code>asm</code></td><td><code>name.asm</code></td><td>the program <code>name</code></td><td><code>name</code> (only with <code>-r</code>)</td></tr>
+          <tr><td class="k"><code>cc</code></td><td><code>name.c</code></td><td><code>name.ast</code> (the tree)</td><td><code>@cc2 name.c</code></td></tr>
+          <tr><td class="k"><code>cc2</code></td><td><code>name.ast</code></td><td><code>name.asm</code>; deletes <code>.ast</code></td><td><code>@asm name.asm</code></td></tr>
+          <tr><td class="k"><code>asm</code></td><td><code>name.asm</code></td><td>the program <code>name</code></td><td><code>@name</code> (only with <code>-r</code>)</td></tr>
         </table>
-        <div class="note" style="margin-top:4px">An error stops the chain where it happens: an old program never runs.</div>
+        <div class="note" style="margin-top:4px">An error stops the chain: an old program never runs; exit status <code>0x02</code> (<code>man sh</code>).</div>
       </section>
 
       <section class="panel">
@@ -136,7 +134,7 @@ Wrote sieve.asm
         </table>
         <ul class="rules" style="margin-top:5px">
           <li>Why two: each loads at <code>0x0B00</code> and gets the RAM the other's code would take.</li>
-          <li>They meet at page <code>0x54</code>: the tree is saved from <code>0x5400</code> and loaded back there.</li>
+          <li>They meet at page <code>0x56</code>: the tree is saved from <code>0x5600</code> and loaded back there.</li>
         </ul>
       </section>
 
@@ -146,12 +144,13 @@ Wrote sieve.asm
           <tr><td class="k"><code>cc hello</code></td><td>compiles <code>hello.c</code> (<code>.c</code> added when the name has no dot)</td></tr>
           <tr><td class="k"><code>cc -r hello</code></td><td>compiles, assembles, then runs <code>hello</code></td></tr>
           <tr><td class="k"><code>hello</code></td><td>runs the program · <code>time hello</code> times it</td></tr>
+          <tr><td class="k"><code>turbo hello.c</code></td><td>a menu: edit, compile, run; an error opens <code>edit</code> on its line</td></tr>
           <tr><td class="k"><code>man cc</code></td><td>the manual page (also <code>man cc2</code>)</td></tr>
         </table>
         <table class="tight" style="margin-top:6px">
           <tr><th>Needs</th><th>From</th></tr>
           <tr><td><code>cc</code> <code>cc2</code> <code>asm</code> in <code>/bin</code></td><td>Tools → Install /bin (a blank card gets them)</td></tr>
-          <tr><td>the runtime, <code>/usr/include/c</code></td><td>Tools → Install /usr</td></tr>
+          <tr><td>the runtime, <code>/usr/include/c</code> · <code>/usr/lib/c</code></td><td>Tools → Install /usr</td></tr>
         </table>
       </section>
 
@@ -169,7 +168,7 @@ Wrote sieve.asm
       </section>
 
       <section class="panel" style="flex:1">
-        <h2>Error messages <small><code>Line 3: Error: 0x09</code></small></h2>
+        <h2>Error messages <small><code>Line 3: Error: 0x09</code>: the line the token starts on</small></h2>
         <table class="tight">
           <tr><td class="k"><code>01</code></td><td>no source name given</td><td class="k"><code>0C</code></td><td>not implemented</td></tr>
           <tr><td class="k"><code>02</code></td><td>source not found or will not load</td><td class="k"><code>0D</code></td><td>wrong number of arguments</td></tr>
