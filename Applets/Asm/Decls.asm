@@ -1,6 +1,6 @@
 unit Decls
 {
-    friend Asm, AZ, Names, Store, OpTable, Source, Decls, Expr, Gen;
+    friend Asm, Mku, Driver, Writer, AZ, Names, Store, OpTable, Source, Decls, Expr, Gen;
 
     // The declaration pass: walks the token store once and makes a declaration for every unit,
     // constant, string, array, enum member and method (as the IDE's DeclarationParser does).
@@ -45,7 +45,7 @@ unit Decls
             {
                 LDA #(msgUnit % 256)
                 LDY #(msgUnit / 256)
-                Asm.FailAY();
+                Driver.FailAY();
             }
             STZ AZ.t0
         }
@@ -120,7 +120,7 @@ unit Decls
     {
         Store.Kind();
         CMP # Store.Tk.Id
-        if (NC) { Asm.Syntax(); }
+        if (NC) { Driver.Syntax(); }
         Store.IdFirst();
     }
 
@@ -188,7 +188,7 @@ unit Decls
     {
         LDA #(msgDecl % 256)
         LDY #(msgDecl / 256)
-        Asm.FailAY();
+        Driver.FailAY();
     }
 
     // after 'const': type ['[' ']'] name = ...;
@@ -299,7 +299,7 @@ unit Decls
             {
                 Store.Kind();
                 CMP # Store.Tk.Str
-                if (NZ) { Asm.Syntax(); }
+                if (NZ) { Driver.Syntax(); }
                 addString();
                 LDA # Store.Tk.Plus
                 Store.Accept();
@@ -352,7 +352,7 @@ unit Decls
             {
                 LDA #(msgTable % 256)
                 LDY #(msgTable / 256)
-                Asm.FailAY();
+                Driver.FailAY();
             }
         }
         LDA # Store.Tk.Assign
@@ -483,7 +483,7 @@ unit Decls
         }
         Store.Kind();
         CMP # Store.Tk.LBrace
-        if (NZ) { Asm.Syntax(); }
+        if (NZ) { Driver.Syntax(); }
         setTok();
         // skip the body
         STZ AZ.t0
@@ -499,7 +499,7 @@ unit Decls
                 if (Z) { Store.Advance(); return; }
             }
             CMP # Store.Tk.Eof
-            if (Z) { Asm.Syntax(); }
+            if (Z) { Driver.Syntax(); }
             Store.Advance();
         }
     }

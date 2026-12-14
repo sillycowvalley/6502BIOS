@@ -55,9 +55,9 @@ public static class UnitImage
         (boardName.EndsWith(".asm", StringComparison.Ordinal) ? boardName[..^4] : boardName) + ".u";
 
     /// <summary>
-    /// The units a unit in this repository is built with (<see cref="Build"/>'s context): the C
-    /// runtime's (Applets/C/Runtime) with CZP first, every other's with System's Definitions
-    /// first and the other System units.
+    /// The unit a unit in this repository is built with (<see cref="Build"/>'s context), as the
+    /// board's mku builds it: the C runtime's (Applets/C/Runtime) with CZP, every other's with
+    /// System's Definitions. A unit uses whatever else it needs.
     /// </summary>
     public static List<string> ContextFor(string unitPath)
     {
@@ -67,10 +67,7 @@ public static class UnitImage
         if (dir == null) return new List<string>();
         string runtime = Path.Combine(dir, "Applets", "C", "Runtime");
         bool c = full.StartsWith(runtime + Path.DirectorySeparatorChar, StringComparison.Ordinal);
-        string folder = c ? runtime : Path.Combine(dir, "Applets", "System");
-        string first = Path.Combine(folder, c ? "CZP.asm" : "Definitions.asm");
-        var files = Directory.GetFiles(folder, "*.asm").OrderBy(f => f, StringComparer.Ordinal).Where(f => f != first);
-        return new[] { first }.Concat(files).ToList();
+        return new List<string> { c ? Path.Combine(runtime, "CZP.asm") : Path.Combine(dir, "Applets", "System", "Definitions.asm") };
     }
 
     /// <summary>
@@ -544,7 +541,7 @@ public static class UnitImage
                     }
                 }
             }
-            return body;
+            return Canonical(body);
         }
 
         private Body DataBody(ConstInfo c)
@@ -573,6 +570,18 @@ public static class UnitImage
             foreach (var u in ctx.Used) body.Uses.Add(u);
             foreach (var u in ctx.DataUsedList) body.Uses.Add(u);
             body.Code = code.ToArray();
+            return Canonical(body);
+        }
+
+        // the bytes a relocation fills in are 0 in the image (the loader writes them), so an image
+        // does not depend on the addresses it was built with and the board's mku makes the same
+        private static Body Canonical(Body body)
+        {
+            foreach (var r in body.Relocs)
+            {
+                body.Code[r.Offset] = 0;
+                if (r.Form == FormWord) body.Code[r.Offset + 1] = 0;
+            }
             return body;
         }
 
