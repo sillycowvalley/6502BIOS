@@ -13,7 +13,7 @@ public sealed record BinProgram(string Name, string Source, AssemblyResult Resul
 public static class BinPrograms
 {
     /// <summary>The tools that go in /bin besides Applets/Commands, relative to Applets.</summary>
-    public static readonly string[] Tools = { "C/CC.asm", "C/CC2.asm", "VM/vasm.asm", "VM/VM.asm", "Editor/edit.asm", "Tools/receive.asm", "Asm/asm.asm", "Int/int.asm" };
+    public static readonly string[] Tools = { "C/CC.asm", "C/CC2.asm", "VM/vasm.asm", "VM/VM.asm", "Editor/edit.asm", "Tools/receive.asm", "Asm/asm.asm", "Asm/mku.asm", "Int/int.asm" };
 
     /// <summary>The sources, found above a folder (the IDE's by default); empty if Applets is not there.</summary>
     public static List<string> Sources(string? startFolder = null)
