@@ -54,7 +54,7 @@ public class BenchmarkTests
         m.WaitFor("\n", 50_000_000);
         long start = m.LastMatchCycle;
         m.WaitFor("$ ", 20_000_000_000);
-        m.WaitFor("$ ", 20_000_000_000);
+        m.FollowChain();
         return m.LastMatchCycle - start;
     }
 
@@ -70,12 +70,12 @@ public class BenchmarkTests
     {
         var m = Machine();
         Report("ls -l /bin (6 files)", Measure(m, "ls -l /bin"), Recorded.Ls);
-        Report("Load /bin/cc (24.2 KB), no arguments", Measure(m, "cc"), Recorded.LoadCc);
+        Report("Load /bin/cc (7.4 KB), no arguments", Measure(m, "cc"), Recorded.LoadCc);
         Report("systest FILL (save 32 x 256 bytes)", Measure(m, "systest FILL W.DAT 32"), Recorded.Save32);
         // cc on a card of its own (CcTests.Card: cc, asm, the C runtime and hello.c in /c), so the
         // others keep the card they were recorded on (ls and loads walk the whole directory)
         var c = CcTests.Card(TestPaths.Repo(Path.Combine("Applets", "C", "Samples", "hello.c")));
-        Report("cc hello (compile hello.c, then asm)", MeasureChained(c, "cc hello"), Recorded.CcHello);
+        Report("cc hello (cc, cc2, then asm)", MeasureChained(c, "cc hello"), Recorded.CcHello);
         var ci = CcTests.Card(TestPaths.Repo(Path.Combine("Applets", "C", "Samples", "hello.c")), null, true);
         Report("cc hello, pre-built units", MeasureChained(ci, "cc hello"), Recorded.CcHelloImages);
         Report("hello (compiled hello.c)", Measure(c, "hello"), Recorded.RunHello);
@@ -153,10 +153,10 @@ public class BenchmarkTests
     internal static class Recorded
     {
         public const long Ls = 209_784;
-        public const long LoadCc = 498_598;
+        public const long LoadCc = 178_121;
         public const long Save32 = 900_914;
-        public const long CcHello = 2_833_313;
-        public const long CcHelloImages = 3_035_075;
+        public const long CcHello = 3_172_859;
+        public const long CcHelloImages = 3_505_876;
         public const long RunHello = 54_409;
         public const long Vasm = 320_615;
         public const long VasmSieve = 1_019_933;
@@ -168,11 +168,11 @@ public class BenchmarkTests
         public const long CFile = 501_872;
         public const long Hex = 19_310_527;
         public const long LoadVasm = 619_703;
-        public const long AsmSieveC = 5_219_497;
-        public const long AsmSnakeC = 26_673_587;
-        public const long AsmFmandelC = 25_308_901;
-        public const long AsmSieveCImages = 5_194_897;
-        public const long AsmSnakeCImages = 21_866_044;
-        public const long AsmFmandelCImages = 18_241_531;
+        public const long AsmSieveC = 5_231_659;
+        public const long AsmSnakeC = 26_737_872;
+        public const long AsmFmandelC = 25_382_097;
+        public const long AsmSieveCImages = 5_225_925;
+        public const long AsmSnakeCImages = 21_915_717;
+        public const long AsmFmandelCImages = 18_327_140;
     }
 }

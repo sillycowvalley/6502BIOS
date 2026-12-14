@@ -26,6 +26,7 @@ public class SameWorkTests
     {
         var m = new BiosMachine(boot: false);
         m.Disk.Write("bin/cc", Builds.Applet("C/CC.asm").Image, true);
+        m.Disk.Write("bin/cc2", Builds.Applet("C/CC2.asm").Image, true);
         m.Disk.Write("bin/asm", Builds.Applet("Asm/asm.asm").Image, true);
         m.Disk.Write("bin/vasm", Builds.Applet("VM/vasm.asm").Image, true);
         m.Disk.Write("bin/vm", Builds.Applet("VM/VM.asm").Image, true);
@@ -63,7 +64,7 @@ public class SameWorkTests
         m.Command("cd /usr/src/" + folder);
         string text = m.Command(command, 8_000_000_000).Replace("\r", "");
         if (language == Language.C)
-            text += BoardConsole.BeforePrompt(m.WaitFor("$ ", 20_000_000_000)).Replace("\r", "");   // the asm cc chained to
+            text += m.FollowChain().Replace("\r", "");     // cc2 and the asm it chains to
         log.WriteLine($"$ {command}\n{text}");
         Assert.True(m.Disk.AllFiles().Any(f => f.Path == $"/usr/src/{folder}/{name}"), text);
         return m;

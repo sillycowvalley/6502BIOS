@@ -7,7 +7,7 @@ public class BinTests
 {
     private static string? Read(string p) => File.Exists(p) ? File.ReadAllText(p) : null;
 
-    private static readonly string[] Expected = { "cat", "cp", "df", "diskerr", "hd", "ls", "mkdir", "mv", "pwd", "rm", "rmdir", "cc", "vasm", "vm", "edit", "receive", "asm", "int" };
+    private static readonly string[] Expected = { "cat", "cp", "df", "diskerr", "hd", "ls", "mkdir", "mv", "pwd", "rm", "rmdir", "time", "cc", "cc2", "vasm", "vm", "edit", "receive", "asm", "int" };
 
     private static readonly Lazy<List<BinProgram>> built = new(() =>
     {

@@ -87,6 +87,21 @@ public abstract class BoardConsole
     public void Run(long cycles) => Board.RunCycles(cycles);
 
     /// <summary>
+    /// After a prompt: if the program chained a command (cc to cc2, cc2 to asm), waits for its
+    /// prompt, and so on until a prompt has nothing after it. Returns what they printed.
+    /// </summary>
+    public string FollowChain(long maxCycles = 20_000_000_000)
+    {
+        string text = "";
+        while (true)
+        {
+            try { text += WaitFor("\n", 2_000_000); }      // the chained line, typed after the prompt
+            catch (TimeoutException) { return text; }
+            text += WaitFor("$ ", maxCycles);
+        }
+    }
+
+    /// <summary>
     /// Types a command line and returns what it printed before the next prompt (without the echo
     /// and without the prompt's line, which on v2 starts with the current folder).
     /// </summary>

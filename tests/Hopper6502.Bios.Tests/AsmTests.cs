@@ -227,6 +227,8 @@ public class AsmTests
     [InlineData("rm", true)]
     [InlineData("rmdir", false)]
     [InlineData("rmdir", true)]
+    [InlineData("time", false)]
+    [InlineData("time", true)]
     public void Commands(string name, bool images)
     {
         var m = Board(images);

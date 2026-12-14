@@ -201,17 +201,17 @@ Solder, in this order (low parts first):
 12. The jumpers: J1 (2 pins), J2 and J3 (3 pins). Shunts: **J3 on 1-2** (`CAN`); **J1 and J2
     off**.
 13. H7, the USB-B socket.
-14. C10 (10 uF) and C11 (100 uF): + lead to the silk's +.
+14. C11 (100 uF): + lead to the silk's +. C10's pads stay empty.
 
 Meter checks, supply not connected:
 
 | Step | Meter | Between | Should read |
 |---|---|---|---|
-| 1 | ohms | H2 pin 2 (VCC) and H2 pin 1 (GND) | climbs past 1 k as C10 and C11 charge |
+| 1 | ohms | H2 pin 2 (VCC) and H2 pin 1 (GND) | climbs past 1 k as C11 charges |
 | 2 | continuity | H2 pin 2 and U8's socket pin 40 | beep |
 | 3 | continuity | H2 pin 1 and U8's socket pin 20 | beep |
 | 4 | continuity | J3 pin 2 and H8 pin 29 (PHI2) | beep |
-| 5 | continuity | J3 pin 1 and X1's pin-8 receptacles (OSC) | beep |
+| 5 | continuity | J3 pin 1 and X1's pin-8 receptacles | beep |
 
 **Stop** if step 1 stays under 10 R: a short (a solder bridge at a socket's VCC or GND pin, or a
 cap in backwards).
@@ -804,7 +804,7 @@ Paste back: the first check that failed, and its reading.
 
 | Stage | Reading | First suspects |
 |---|---|---|
-| 0, 1 | VCC to GND beeps or stays under 10 R | a solder bridge at a socket's VCC or GND pin; C10 or C11 in backwards |
+| 0, 1 | VCC to GND beeps or stays under 10 R | a solder bridge at a socket's VCC or GND pin; C11 in backwards |
 | 0 | H1 pin 3 beeps to VCC | J2's shunt fitted, or a bridge at J2 |
 | 2 | current over 20 mA, sockets empty | U9 in backwards; a solder bridge |
 | 2 | D1 dark | D1 in backwards (long lead to the square pad); the supply's leads swapped |

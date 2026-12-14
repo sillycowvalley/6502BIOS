@@ -5,6 +5,7 @@ program Asm
     // default the source's name without ".asm"), ready to run. The code is what the IDE's
     // assembler makes without its optimiser (AssemblerOptions.Optimise = false), byte for byte.
     // Docs/Asm.md says what it takes; it runs as a 65C02S program.
+    // "asm -r source": then runs the program, if it assembled (it chains its name).
 
     #define CPU_65C02S
 
@@ -24,7 +25,7 @@ program Asm
     uses "Expr"
     uses "Gen"
 
-    const string msgUsage  = "usage: asm source [program]\n";
+    const string msgUsage  = "usage: asm [-r] source [program]\n";
     const string msgSyntax = "syntax error\n";
     const string msgSave   = "cannot write ";
     const string msgBytes  = " bytes\n";
@@ -33,7 +34,24 @@ program Asm
     {
         TSX
         STX AZ.savedSP
+        STZ AZ.run
+        LDA #1
+        Args.GetArg();
+        if (C)
+        {
+            LDA [ZP.STR]
+            CMP #'-'
+            if (Z)
+            {
+                LDY #1
+                LDA [ZP.STR], Y
+                CMP #'r'
+                if (Z) { INC AZ.run }
+            }
+        }
         Args.Count();
+        SEC
+        SBC AZ.run
         CMP #2
         if (NC)
         {
@@ -42,7 +60,8 @@ program Asm
             Asm.PrintAY();
             return;
         }
-        LDA #1
+        LDA AZ.run
+        INC A
         Args.GetArg();
         LDA ZP.STRL
         STA AZ.argPathL
@@ -50,7 +69,9 @@ program Asm
         STA AZ.argPathH
         STZ AZ.outPathL
         STZ AZ.outPathH
-        LDA #2
+        LDA AZ.run
+        INC A
+        INC A
         Args.GetArg();
         if (C)
         {
@@ -157,6 +178,15 @@ program Asm
         LDA #(msgBytes % 256)
         LDY #(msgBytes / 256)
         Asm.PrintAY();
+        LDA AZ.run
+        if (NZ)                         // -r: the shell runs the program next
+        {
+            LDA #(AZ.pathBuf2 % 256)
+            STA ZP.STRL
+            LDA #(AZ.pathBuf2 / 256)
+            STA ZP.STRH
+            Args.Chain();
+        }
     }
 
     // ---- messages ----

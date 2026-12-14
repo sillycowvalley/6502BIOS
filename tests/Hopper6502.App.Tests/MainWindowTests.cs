@@ -178,7 +178,7 @@ public class MainWindowTests
         // Tools -> Install /bin puts every program there again with hex, replacing the copies
         Pump(window, () => window.Console.AtPrompt());
         Assert.True(window.InstallBin());
-        Pump(window, () => window.Messages.Any(m => m.Text.StartsWith("Installed 18 programs in /bin", StringComparison.Ordinal)
+        Pump(window, () => window.Messages.Any(m => m.Text.StartsWith("Installed 20 programs in /bin", StringComparison.Ordinal)
             || m.Level == MessageLevel.Error), 120000);
         Assert.DoesNotContain(window.Messages, m => m.Level == MessageLevel.Error);
         Assert.Contains("hex /bin/edit", window.Console.ScreenText());
@@ -335,7 +335,7 @@ public class MainWindowTests
         Assert.True(window.Start(debugging: false));
         Assert.Equal(MainView.DebugMode.RunningFree, window.Mode);
         Pump(window, () => window.Console.ScreenText().EndsWith("$", StringComparison.Ordinal));
-        Assert.Equal("system ready 1.0", window.Console.RowText(0));
+        Assert.Equal("system ready 1.1", window.Console.RowText(0));
         Assert.Equal("64K RAM, ROM 0xE000-0xFFFF, CF card", window.BoardDescription);
         int free = int.Parse(System.Text.RegularExpressions.Regex.Match(window.Console.RowText(1), @"\d+").Value);
         Assert.True(free > 40000, window.Console.RowText(1));
@@ -360,18 +360,18 @@ public class MainWindowTests
         Assert.Contains(new BoardFileSystem(window.Session!.CardSnapshot()).Files, f => f.Name == "hello.c");
 
         // a program's .hex is installed with the BIOS hex command, even when its HEX text is
-        // bigger than a file can be (CC.hex is about 65,000 bytes; cc about 23,000)
-        var cc = Hopper6502.Asm.Assembler.Assemble(Path.Combine(TestPaths.Root, "Applets", "C", "CC.asm"));
+        // bigger than a file can be (CC2.hex is about 50,000 bytes; cc2 about 18,000)
+        var cc = Hopper6502.Asm.Assembler.Assemble(Path.Combine(TestPaths.Root, "Applets", "C", "CC2.asm"));
         Assert.True(cc.Success);
-        string ccHex = Path.Combine(TestPaths.TempFolder(), "CC.hex");
+        string ccHex = Path.Combine(TestPaths.TempFolder(), "CC2.hex");
         File.WriteAllText(ccHex, cc.ToIntelHex());
         Assert.True(new FileInfo(ccHex).Length > 0x7FFF);
         Assert.True(window.CopyFileToBoard(ccHex));
-        Pump(window, () => window.Messages.Any(m => m.Text.StartsWith("Copied CC.hex", StringComparison.Ordinal)
+        Pump(window, () => window.Messages.Any(m => m.Text.StartsWith("Copied CC2.hex", StringComparison.Ordinal)
             || m.Text.Contains("failed", StringComparison.Ordinal)), 120000);
-        Assert.Contains(window.Messages, m => m.Text.StartsWith("Copied CC.hex to the board as the program cc", StringComparison.Ordinal));
+        Assert.Contains(window.Messages, m => m.Text.StartsWith("Copied CC2.hex to the board as the program cc2", StringComparison.Ordinal));
         Pump(window, () => window.Console.AtPrompt());
-        Assert.Contains(new BoardFileSystem(window.Session!.CardSnapshot()).Files, f => f.Name == "cc" && f.IsExecutable);
+        Assert.Contains(new BoardFileSystem(window.Session!.CardSnapshot()).Files, f => f.Name == "cc2" && f.IsExecutable);
         window.StopSession();
         Assert.Equal(MainView.DebugMode.Design, window.Mode);
         window.Close();
@@ -390,7 +390,7 @@ public class MainWindowTests
         // the default BIOS is the repository's
         Assert.Equal(TestPaths.Bios, RomImage.FindDefaultBios());
         Assert.Equal("64K RAM, ROM 0xE000-0xFFFF, CF card", window.BoardDescription);
-        Assert.Contains("system ready 1.0", window.Console.ScreenText());
+        Assert.Contains("system ready 1.1", window.Console.ScreenText());
         Screenshot(window, "debugging");
 
         window.StepForTest(StepKind.Over);

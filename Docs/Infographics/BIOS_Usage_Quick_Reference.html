@@ -163,7 +163,7 @@ pre + ul.rules, pre + ol.rules, table + ul.rules, table + ol.rules { margin-top:
 <div class="col">
   <section class="panel">
     <h2>Boot <small>after reset (v2, a 32 MB card)</small></h2>
-    <pre class="crt">system ready 1.0
+    <pre class="crt">system ready 1.1
 memory 54526 bytes free
 disk 33389568 bytes free
 / $ _</pre>
@@ -251,6 +251,7 @@ disk 33389568 bytes free
       <tr><td class="k">cp from to</td><td>copy (up to about 50K), keeps flags</td></tr>
       <tr><td class="k">cat path...</td><td>print files</td></tr>
       <tr><td class="k">df</td><td>free disk space in bytes</td></tr>
+      <tr><td class="k">time command...</td><td>run it, then <b>real 1.23</b> (seconds)</td></tr>
     </table>
     <div class="note">Also in /bin: <b>cc vasm vm edit</b>. The IDE's <b>Tools &rarr; Install /bin</b> (or the Real Board Console's <b>Install /bin</b>) puts them all there; one at a time: <code>hex /bin/ls</code>.</div>
   </section>

@@ -21,7 +21,7 @@ public class AppletUploaderTests
     public void TypesTheUploadLikeAPerson()
     {
         var u = new AppletUploader("hello", ":00000001FF\r\n");
-        Assert.Null(u.OnOutput("system ready 1.0\nmemory 54526 bytes free\n"));
+        Assert.Null(u.OnOutput("system ready 1.1\nmemory 54526 bytes free\n"));
         Assert.Equal("hex hello\r", u.OnOutput("/ $ "));
         Assert.Equal("y", u.OnOutput("hex hello\noverwrite (y/n)? "));
         Assert.Equal(":00000001FF\r\n", u.OnOutput("y\nsend hex:\n"));
@@ -45,7 +45,7 @@ public class AppletUploaderTests
     public void TheBiosSaysNothingBeforeTheHexOrAfterIt()
     {
         var u = new AppletUploader("hello", ":00000001FF\r\n");
-        Assert.Equal("hex hello\r", u.OnOutput("system ready 1.0\n/ $ "));
+        Assert.Equal("hex hello\r", u.OnOutput("system ready 1.1\n/ $ "));
         Assert.Equal(":00000001FF\r\n", u.OnOutput("hex hello\n"));
         Assert.Equal("hello\r", u.OnOutput(".\n/ $ "));
         Assert.Equal(UploadStage.Running, u.Stage);
@@ -77,7 +77,7 @@ public class AppletUploaderTests
     public void InstallsWithoutRunning()
     {
         var u = new AppletUploader("cc", ":00000001FF\r\n", run: false);
-        Assert.Equal("hex cc\r", u.OnOutput("system ready 1.0\n/ $ "));
+        Assert.Equal("hex cc\r", u.OnOutput("system ready 1.1\n/ $ "));
         Assert.Equal(":00000001FF\r\n", u.OnOutput("hex cc\nsend hex:\n"));
         Assert.Null(u.OnOutput(".\n/ $ "));                       // nothing typed: cc is not run
         Assert.Equal(UploadStage.Running, u.Stage);
@@ -96,7 +96,7 @@ public class AppletUploaderTests
     [Fact]
     public void MeasuresTheProgramNotTheHexText()
     {
-        var cc = Hopper6502.Asm.Assembler.Assemble(Path.Combine(TestPaths.Root, "Applets", "C", "CC.asm"));
+        var cc = Hopper6502.Asm.Assembler.Assemble(Path.Combine(TestPaths.Root, "Applets", "C", "CC2.asm"));
         string hex = cc.ToIntelHex();
         Assert.True(hex.Length > 0x7FFF);                            // the text is over 32K ...
         Assert.Equal(cc.Size, AppletUploader.HexProgramSize(hex));   // ... the program is not

@@ -15,6 +15,7 @@ from source files on the card:
 |---|---|
 | `asm source` | Assembles `source` (`.asm` may be left off) and writes the program beside it, named without `.asm` |
 | `asm source program` | Writes the program as `program` |
+| `asm -r source [program]` | Then runs the program, if it assembled: asm chains its name ([Shell.md](Shell.md#chained-commands)). After an error nothing runs |
 
 The program is exactly what the IDE's assembler makes **without its optimiser**
 (`AssemblerOptions.Optimise = false`, [Assembler.md](Assembler.md#optimiser)), byte for byte:
@@ -70,7 +71,7 @@ turn, `BIOSInterface.asm`, `BIOSInterface`, then both with the last part in lowe
 
 ## Memory
 
-asm's code is 13,093 bytes, from 0x0B00 to 0x3E24. Its arena (the source's tokens, names and
+asm's code is 13,150 bytes, from 0x0B00 to 0x3E5D. Its arena (the source's tokens, names and
 declarations) starts at the page after the code and runs to 0xCFFF, about 36K: every page the
 code grows past a page boundary costs every program 256 bytes, and every page it shrinks below
 one gives them 256 more. Tokens grow up from the start, names and declarations down from the end:
@@ -141,9 +142,9 @@ more than 10%.
 
 | Source | Cycles | Time | With pre-built units | Time |
 |---|---:|---:|---:|---:|
-| `sieve.asm` (5.6 KB, from `sieve.c`) | 5,219,497 | 0.37 s | 5,194,897 | 0.37 s |
-| `snake.asm` (34.3 KB, from `snake.c`) | 26,673,587 | 1.91 s | 21,866,044 | 1.56 s |
-| `fmandel.asm` (13.1 KB, from `fmandel.c`) | 25,308,901 | 1.81 s | 18,241,531 | 1.30 s |
+| `sieve.asm` (5.6 KB, from `sieve.c`) | 5,231,659 | 0.37 s | 5,225,925 | 0.37 s |
+| `snake.asm` (34.3 KB, from `snake.c`) | 26,737,872 | 1.91 s | 21,915,717 | 1.57 s |
+| `fmandel.asm` (13.1 KB, from `fmandel.c`) | 25,382,097 | 1.81 s | 18,327,140 | 1.31 s |
 
 Even without them, asm looks for an image beside each unit, and a lookup that fails reads
 the card's whole directory ([AsmUnits.md](AsmUnits.md#figures)).

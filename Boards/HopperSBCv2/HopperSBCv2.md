@@ -82,11 +82,11 @@ flowchart LR
 | U7 | W65C22S6TPG-14 | VIA: GPIO, I2C, 1 ms timer, ROM switch |
 | U8 | TL16C550CN | UART |
 | U9 | DS1813-15 (TO-92) | Reset ([DS1813 grade](#ds1813-5-or--15)) |
-| X1 | 14 MHz can (DIP-14 or DIP-8 combo footprint, socketed) | The clock (`OSC`), to PHI2 through J3 |
+| X1 | 14 MHz can (DIP-14 or DIP-8 combo footprint, socketed) | The clock: X1 pin 8 to J3 pin 1, then PHI2 through J3 |
 | J3 | 3-pin jumper | Clock: shunt on 1-2 = the can, on 2-3 = the external clock |
 | H12 | 1 x 2 | External clock in (pin 1 GND, pin 2 `EXTCLK`): a twisted pair from the Teensy adapter |
 | R14 | 10k | `EXTCLK` pull-down, so U10's input never floats |
-| U10 | 74AHCT14, socketed, **fitted only for an external clock** | Squares `EXTCLK`: two gates in series (`EXTCLKB` to J3 pin 3); spare inputs to GND |
+| U10 | 74AHCT14, socketed, **fitted only for an external clock** | Squares `EXTCLK`: two gates in series (U10 pin 4 to J3 pin 3); spare inputs to GND |
 | C15 | 100 nF | U10's decoupling |
 | Y1 | 1.8432 MHz crystal (Würth 830003033B, as Reggie-16), C12/C13 15 pF C0G | UART clock: divisor 1 = 115200, the fastest it gives. CL is 30 pF, so 15 pF caps run it a few tens of ppm fast, as on Reggie: harmless for serial |
 | SW1 | Push button | Reset (on the DS1813's `/RST`) |
@@ -103,7 +103,7 @@ flowchart LR
 | R10, R11 | 10k | CF `IORDY`, `/PDIAG` pull-ups |
 | R12 | 10k | CA1 pull-up |
 | C1-C9 | 100 nF | One per IC and the can |
-| C10, C11 | 10 uF, 100 uF | Bulk at the FTDI header |
+| C11 | 100 uF | Bulk at the FTDI header. The made board also has pads for C10 (10 uF); they stay empty: beside 100 uF it adds nothing |
 | H1 | 1 x 6 | FTDI cable |
 | H2 | 1 x 4 | I2C: GND, +5V, SCL, SDA |
 | H3, H4 | 1 x 10 | Port A, port B |
@@ -204,10 +204,10 @@ register at boot. `/DSR`, `/DCD`, `/RI` held inactive (high).
 
 ```mermaid
 flowchart LR
-    X1["X1 can"] -- OSC --> J1p["J3 pin 1"]
+    X1["X1 can"] -- "pin 8" --> J1p["J3 pin 1"]
     T["Teensy adapter<br/>(100 R at its pin)"] -- "twisted pair" --> H12["H12 EXTCLK"]
     H12 --> U10["U10 74AHCT14<br/>two gates"]
-    U10 -- EXTCLKB --> J3p["J3 pin 3"]
+    U10 -- "pin 4" --> J3p["J3 pin 3"]
     J1p --- P["J3 pin 2<br/>PHI2"]
     J3p --- P
 ```

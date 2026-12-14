@@ -34,6 +34,7 @@ public class RepoAppletTests
     [InlineData("Applets/VM/VM.asm")]
     [InlineData("Applets/VM/vasm.asm")]
     [InlineData("Applets/C/CC.asm")]
+    [InlineData("Applets/C/CC2.asm")]
     [InlineData("Applets/dot.asm")]
     [InlineData("Benchmarks/NRL.asm")]
     [InlineData("Benchmarks/Sieve.asm")]

@@ -100,10 +100,10 @@ At 14 MHz on the v2 board, from `BenchmarkTests` and `AsmTests.ArenaLeft`:
 
 | | Without | With pre-built units |
 |---|---:|---:|
-| `cc hello` (cc, then asm) | 2,833,313 cycles | 3,035,075 cycles |
-| asm `sieve.asm` | 5,219,497 (0.37 s) | 5,194,897 (0.37 s) |
-| asm `snake.asm` | 26,673,587 (1.91 s) | 21,866,044 (1.56 s) |
-| asm `fmandel.asm` | 25,308,901 (1.81 s) | 18,241,531 (1.30 s) |
+| `cc hello` (cc, cc2, then asm) | 3,172,859 cycles | 3,505,876 cycles |
+| asm `sieve.asm` | 5,231,659 (0.37 s) | 5,225,925 (0.37 s) |
+| asm `snake.asm` | 26,737,872 (1.91 s) | 21,915,717 (1.57 s) |
+| asm `fmandel.asm` | 25,382,097 (1.81 s) | 18,327,140 (1.31 s) |
 | Free after `sieve.asm` | 30,842 bytes | 30,822 |
 | Free after `snake.asm` | 11,464 | 14,481 |
 | Free after `fmandel.asm` | 9,856 | 15,380 |
@@ -114,7 +114,7 @@ unit (Float, the OLED unit), but not on the C runtime's small ones. The BIOS rea
 directory on every lookup, and a lookup that fails reads all of it. This is why, even without
 images, every unit costs asm a little more than it did before, and why a card full of images
 makes every lookup somewhat slower. A large program gains (`fmandel`, 28% faster and 5.5 KB more
-free), while `hello` loses (7%).
+free), while `cc hello` loses (10%: cc and cc2 look files up too, on a card with more files).
 
 ## Open issues
 

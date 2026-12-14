@@ -16,11 +16,11 @@ The v3 board ([Board3V3.md](Research/Board3V3.md)) has its
 own copy of the BIOS in `BIOS/V3/`, with its own copy of `Interface/`, kept as it is until the v3
 work starts; it is described below under [v3](#v3).
 
-**Version.** The v2 BIOS is version **1.0**, shown at boot as `system ready 1.0`. The version is
+**Version.** The v2 BIOS is version **1.1**, shown at boot as `system ready 1.1`. The version is
 in one place, the `SystemReady` string in `BIOS/Messages.asm`, and is bumped by hand (the minor
 number, or the major one for a change that breaks applets) when a BIOS change lands on main.
 Programs cannot read it. The IDE's Real Board Console shows the version the repository would build
-(`Repository BIOS 1.0`), to compare with the board's banner. The v3 BIOS has no version.
+(`Repository BIOS 1.1`), to compare with the board's banner. The v3 BIOS has no version.
 
 It provides everything in [API.md](API.md) (every call, including the C-style file calls and the
 folder calls), the shell in [Shell.md](Shell.md) and the file system with folders in
@@ -33,16 +33,16 @@ What the ROM holds (bytes, code and data):
 | Unit | Bytes |
 |------|------:|
 | `File` (the file system, folders and paths) | 3,117 |
-| `BIOS` (reset, IRQ, and the shell, which is inlined here) | 1,148 |
+| `BIOS` (reset, IRQ, and the shell, which is inlined here) | 1,162 |
 | `Heap` | 746 |
 | `CFile` | 496 |
 | `Messages` | 421 |
 | `CompactFlash` (with its read loop, copied to RAM) | 372 |
-| `Shell` (its own methods and data) | 228 |
+| `Shell` (its own methods and data) | 240 |
 | `SysCalls` | 160 |
-| `Time`, `GPIO`, `Serial`, `Hex`, `Print`, `Args` | 604 |
+| `Time`, `GPIO`, `Serial`, `Hex`, `Print`, `Args` (with the chain queue) | 712 |
 | `Long` (LongPrint, its divide by a byte, CFile's 16 x 16 multiply) | 112 |
-| **Total** | **7,404** |
+| **Total** | **7,534** (652 bytes left below the vectors) |
 
 ## Source
 
@@ -171,12 +171,15 @@ space is stored as a single null, leading and repeated spaces are dropped, and
 `ArgCount` and `ArgGet` never look past `ArgLength`, so text from an earlier, longer line
 cannot appear as an argument.
 
-`Chain` copies the program's line into `ChainBuffer` (`0x0680`, 64 bytes, in the reserved page
-`0x0600`) and sets zero page `0x29` (`Slots.ChainAt`) to 1. While it is not 0 the line editor
-takes its characters from `ChainBuffer` instead of the console (`ChainAt` is 1 + the next one),
-then an Enter, so the chained line goes through the same editing, echo and lookup as a typed
-one. The serial ISR and the NMI clear `ChainAt` on a break, and so does the line editor when it
-finds the break flag set, so a Ctrl-C at any moment drops the line.
+`Chain` puts the program's line into the queue `ChainBuffer` (`0x0648`-`0x06BF`, 120 bytes, in
+the reserved page `0x0600`): lines end in a null, `ChainEnd` (`0x0637`) counts the bytes in use
+and `ChainIns` (`0x0638`) is where the running program's next line goes (it starts at 0, so its
+lines go ahead of the ones that were waiting). While `ChainEnd` is not 0 the line editor takes
+its characters from the first line (zero page `0x29`, `Slots.ChainAt`, is where it reads), then
+an Enter, so a chained line goes through the same editing, echo and lookup as a typed one. At
+the line's end the editor removes it from the queue and sets `ChainIns` to 0 for the next
+program. The serial ISR and the NMI empty the queue on a break, and so does the line editor
+when it finds the break flag set, so a Ctrl-C at any moment drops every line.
 
 A program name runs the file of that name if it has the executable flag; if it has the VM flag
 the shell rebuilds the command line as `vm path ...` (in `HexBuffer`) and runs `vm`. A name
@@ -248,10 +251,14 @@ It differs in these ways:
   not overwritten, FileRename (files moved and renamed, folders refused), `hex` into a folder, and
   the directory's end.
 - `ChainTests` runs the test applet `Applets/SysCallTest/Chain.asm` to check `Chain`: the line
-  runs after the program as if typed, a chained program chains again, a new call replaces the
-  line, an empty line cancels it, Ctrl-C drops it, and a line that is too long is refused.
+  runs after the program as if typed, a chained program chains again, an empty line cancels the
+  program's lines, Ctrl-C drops them, and a line that is too long is refused.
+- `ChildProgramTests` runs a program inside another through the queue: `time` around `pwd`, around
+  `cc` (which chains asm ahead of time's own line) and around `cc -r`; `time` when the command
+  fails and after Ctrl-C; `cc -r` and `asm -r`, which runs nothing when the program does not
+  assemble. It prints the cycles `time` adds.
 - `CommandTests` runs the programs of `Applets/Commands` (`ls`, `pwd`, `mkdir`, `rmdir`, `rm`,
-  `mv`, `cp`, `cat`, `df`) from `/bin`.
+  `mv`, `cp`, `cat`, `df`, `time`) from `/bin`.
 - `BootTests`, `ShellTests`, `HexTests`, `FileSystemTests`, `AppletTests` and `BenchmarkTests` cover boot (also at 8 MHz, without a card, unformatted), the RAM copy's write protection,
   every shell command, `format`, `hex` uploads (including CC, larger than 32 KB, and the RTS/CTS pause
   with nothing lost), the file system's limits and failures (disk full, 1024 entries, half-sector
@@ -271,10 +278,10 @@ repeatable) from a command's Enter to the next prompt, and fails if a figure gro
 | Work | Cycles | Time |
 |------|-------:|-----:|
 | `ls -l /bin` (6 files) | 209,784 | 15.0 ms |
-| Load `/bin/cc` (24.2 KB) | 498,598 | 35.6 ms |
+| Load `/bin/cc` (7.4 KB) | 178,121 | 12.7 ms |
 | Save 32 x 256 bytes (`systest FILL`) | 900,914 | 64.4 ms |
-| `cc hello` (compile `hello.c`, then `asm` it) | 2,833,313 | 202.4 ms |
-| `cc hello`, with pre-built units ([AsmUnits.md](AsmUnits.md)) | 3,035,075 | 216.8 ms |
+| `cc hello` (`cc` parses `hello.c`, `cc2` writes `hello.asm`, then `asm`) | 3,172,859 | 226.6 ms |
+| `cc hello`, with pre-built units ([AsmUnits.md](AsmUnits.md)) | 3,505,876 | 250.4 ms |
 | Run the compiled `hello` | 54,409 | 3.9 ms |
 | `vasm vhello` | 320,615 | 22.9 ms |
 | `vasm vsieve` (Sieve.vma, 172 lines) | 1,019,933 | 72.9 ms |

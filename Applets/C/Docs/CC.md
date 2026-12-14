@@ -6,26 +6,52 @@ the language) to Hopper Assembly, and `asm` ([Asm.md](../../../Docs/Asm.md)) mak
 ```
 /usr/src/c $ cc sieve
 Compiling sieve.c
+/usr/src/c $ cc2 sieve.c
 Wrote sieve.asm
 /usr/src/c $ asm sieve.asm
 /usr/src/c/sieve: 539 bytes
 /usr/src/c $ sieve
 ```
 
-When it has written the `.asm`, cc asks the BIOS to run `asm` on it next (the `Chain` system
-call, [API.md](../../../Docs/API.md)): the shell shows the line as if typed and runs it, so one
-command makes the program. If the line would be over 63 characters (a long path), the shell says
-`filename too long`; type the `asm` line yourself.
+cc is two programs ([below](#two-programs)): `cc` reads the source and saves its tree, then asks
+the BIOS to run `cc2` (the `Chain` system call, [API.md](../../../Docs/API.md)), which writes the
+`.asm` and asks for `asm` the same way. The shell shows each line as if typed and runs it, so one
+command makes the program; an error stops the chain where it happens. If a line would be over 63
+characters (a long path), the shell says `filename too long`; type the rest yourself.
+
+`cc -r sieve` compiles, assembles and runs: cc chains `cc2 -r sieve.c`, which chains
+`asm -r sieve.asm`, and asm chains `sieve`
+only if it assembled. A compile or assembly error stops there, so an old `sieve` never runs.
 
 | Needs | Where it comes from |
 |---|---|
-| `cc` and `asm` in `/bin` | Install /bin ([IDE.md](../../../Docs/IDE.md#bin)) |
+| `cc`, `cc2` and `asm` in `/bin` | Install /bin ([IDE.md](../../../Docs/IDE.md#bin)) |
 | The C runtime in `/usr/include/c` (below) | Install /usr ([IDE.md](../../../Docs/IDE.md#usr)) |
 | A BIOS with `Chain` | The current `BIOS.bin` |
 
-The `Lexer`, `Parser` and `AST` units build the tree; `AsmGen.asm` writes the program through
-`AsmOut.asm`, which tidies it as it goes ([below](#the-peephole-window)). The `.asm` it writes can be
-read and changed. cc is 24.2 KB (24,742 bytes).
+The `Lexer`, `Parser` and `AST` units build the tree (in `cc`); `AsmGen.asm` writes the program
+through `AsmOut.asm`, which tidies it as it goes ([below](#the-peephole-window)) (in `cc2`). The
+`.asm` it writes can be read and changed. `cc` is 7.4 KB (7,592 bytes), `cc2` 18.0 KB (18,391).
+
+## Two programs
+
+Each program loads at 0x0B00 and has the RAM its code does not use, so the tree and the generator's
+tables get the room the other half's code would take. They meet at `Tree.treePage`
+(`Applets/C/Tree.asm`), the page after the larger program (0x5300):
+
+- `cc` first takes the pages below `treePage` from the heap, then a 4-byte block at its start, so
+  the whole tree is built from `treePage * 256` up. It saves that memory, from `treePage * 256` to
+  the header of the heap's last free block, as `NAME.ast` beside the source (the block holds the
+  tree's root and the heap's free list), and chains to `cc2 NAME.c`.
+- `cc2` loads `NAME.ast` back to the same address before it takes anything from the heap, so every
+  pointer in the tree holds as it is, takes back the root and the free list, and gives the pages
+  below `treePage` to the heap as one free block. It deletes `NAME.ast` when it is done, whether it
+  wrote the `.asm` or not.
+
+`CcTests.TreePage` checks that both programs end below `treePage` and that it is no higher than it
+needs to be. The largest program: `fmandel.c` with 51 more functions of 8 lines each compiles (52
+run `cc2` out of memory); as one program, cc took 40 (`CcTests.ALargeProgramFits` compiles 50).
+`cc hello` takes 0.21 s, 0.02 s more than as one program (the second load and the tree's file).
 
 ## Speed
 
@@ -208,9 +234,10 @@ Tests: `tests/Hopper6502.Bios.Tests/OledUnitTests.cs`.
   pointers or `char` variables, and loops whose bound changes, keep their index.
 - The peephole window sees only straight runs of plain instructions: nothing across a block,
   label or call, and no `ADC #0` into `if (C) { INC }`.
-- cc was 20.1 KB before pointer loops (3.8 KB) and the peephole window (1.5 KB); sharing
-  code (`AST.PushIdx` / `PopIdx` / `PeekIdx` for the 140 places that kept IDX on the stack,
-  and small writing helpers) won back 0.7 KB. Most of the rest is the new code itself.
+- As one program cc was 20.1 KB before pointer loops (3.8 KB) and the peephole window (1.5 KB);
+  sharing code (`AST.PushIdx` / `PopIdx` / `PeekIdx` for the 140 places that kept IDX on the
+  stack, and small writing helpers) won back 0.7 KB. The tree is 16 bytes a node and a copy of
+  each identifier's name: names are not shared.
 - A pointer loop's set-up (the end and `p`) is a little larger
   than the index code it replaces: `sieve.c` is 539 bytes against 502.
 - A value that goes to a frame variable (a recursive function's) always passes through `ZP.TOP`.
@@ -223,4 +250,5 @@ Tests: `tests/Hopper6502.Bios.Tests/OledUnitTests.cs`.
 
 Tests: `tests/Hopper6502.Bios.Tests/CcTests.cs` (the samples, the tools Type, HexDump, ZP and
 Capture, `tests/TestData/C/features.c`, `loops.c` (pointer loops and the loops beside them),
-signed ints, blink, main's arguments), `OledTests.cs`, and the benchmarks.
+signed ints, blink, main's arguments, the two programs: `TreePage`, `ALargeProgramFits`, an error in
+either half stopping the chain), `OledTests.cs`, and the benchmarks.

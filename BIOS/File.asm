@@ -295,7 +295,7 @@ unit File
     const uint otherL      = 0x0633;    // Rename: the entry being renamed; Delete: the folder
     const uint otherH      = 0x0634;
     const uint nameSize    = 0x0635;    // DirName: the buffer's size
-    // (0x0636: CompactFlash.waitBits; 0x0637-0x0638: unused; 0x063C-0x0641: CompactFlash's last disk error)
+    // (0x0636: CompactFlash.waitBits; 0x0637-0x0638: Buffers.ChainEnd, ChainIns; 0x063C-0x0641: CompactFlash's last disk error)
     const uint tableL      = 0x0639;    // Load: the table sector whose half is in FileDataBuffer (0: none)
     const uint tableH      = 0x063A;
     const uint tableHalf   = 0x063B;    //   which half: 0 or 0x80
