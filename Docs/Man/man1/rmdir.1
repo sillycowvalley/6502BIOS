@@ -1,0 +1,22 @@
+.TH RMDIR 1
+.SH NAME
+rmdir \- remove folders
+.SH SYNOPSIS
+.B rmdir
+.I path ...
+.SH DESCRIPTION
+.B rmdir
+removes each folder in turn.
+A folder must be empty, and not the current folder, to be removed.
+.SH "SEE ALSO"
+.BR mkdir (1),
+.BR rm (1)
+.SH DIAGNOSTICS
+.B "directory not empty"
+when the folder holds anything;
+.B "file not found"
+when there is no folder of that name (a file is not one).
+.B "filename expected"
+with no
+.IR path .
+It stops at the first it cannot remove.

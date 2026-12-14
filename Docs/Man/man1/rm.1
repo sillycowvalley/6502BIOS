@@ -1,0 +1,21 @@
+.TH RM 1
+.SH NAME
+rm \- remove files
+.SH SYNOPSIS
+.B rm
+.I path ...
+.SH DESCRIPTION
+.B rm
+removes each file in turn.
+An empty folder, not the current one, is removed too.
+.SH "SEE ALSO"
+.BR rmdir (1)
+.SH DIAGNOSTICS
+.B "file not found"
+when there is nothing of that name;
+.B "directory not empty"
+for a folder that holds anything.
+.B "filename expected"
+with no
+.IR path .
+It stops at the first it cannot remove.

@@ -1,0 +1,33 @@
+.TH RECEIVE 1
+.SH NAME
+receive \- save a file sent over the serial port
+.SH SYNOPSIS
+.B receive
+.I path
+.SH DESCRIPTION
+.B receive
+prints
+.B ready
+and saves what arrives on the serial port as the data file
+.IR path .
+The bytes come as pairs of hex digits; spaces and line ends between them are passed over,
+and a
+.B .
+ends the file.
+Then it prints
+.BR "saved 0x" \fINNNN\fP " bytes" .
+Ctrl-C ends it too.
+.PP
+The IDE sends files this way: Copy File to Board and Install /usr type
+.B receive
+.I path
+and send the file.
+.SH "SEE ALSO"
+.BR sh (1)
+.RB ( hex )
+.SH DIAGNOSTICS
+.B "usage: receive path"
+without a path;
+.B "save failed"
+when the file cannot be written (the rest is read to its
+.BR . ).

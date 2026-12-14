@@ -1,0 +1,32 @@
+.TH CP 1
+.SH NAME
+cp \- copy a file
+.SH SYNOPSIS
+.B cp
+.I from to
+.SH DESCRIPTION
+.B cp
+copies the file
+.I from
+as
+.IR to ,
+or, when
+.I to
+is a folder, into that folder under its own name.
+A file called
+.I to
+is replaced.
+The copy keeps the file's flags, so a program stays a program.
+.SH "SEE ALSO"
+.BR mv (1)
+.SH DIAGNOSTICS
+.B "file not found"
+when
+.I from
+is not there;
+.B "is a directory"
+when it is a folder, which is not copied;
+.B "out of memory"
+for a file larger than about 50K, since the whole file passes through RAM;
+.B "filename expected"
+without two names.

@@ -1,0 +1,22 @@
+.TH MKDIR 1
+.SH NAME
+mkdir \- make folders
+.SH SYNOPSIS
+.B mkdir
+.I path ...
+.SH DESCRIPTION
+.B mkdir
+makes each folder in turn.
+The folder it goes in must exist already.
+.SH "SEE ALSO"
+.BR rmdir (1),
+.BR rm (1)
+.SH DIAGNOSTICS
+.B "file exists"
+when a file or folder of that name is there;
+.B "file not found"
+when the folder it goes in is not;
+.B "filename expected"
+with no
+.IR path .
+It stops at the first it cannot make.

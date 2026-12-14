@@ -15,7 +15,8 @@ public sealed record UsrFile(string Path, byte[] Data);
 /// <c>Applets/System</c> in <c>/usr/include/system</c>, <c>Interface</c> in
 /// <c>/usr/include/interface</c> (asm looks there for a unit its path does not lead to) and the C
 /// runtime (<c>Applets/C/Runtime</c>, for cca's programs) in <c>/usr/include/c</c>, each unit
-/// with its pre-built image (<see cref="UnitImage"/>, Docs/AsmUnits.md) next to it if it can have one. Names are
+/// with its pre-built image (<see cref="UnitImage"/>, Docs/AsmUnits.md) next to it if it can have one, and the
+/// manual's pages (<c>Docs/Man/man1/*.1</c>) in <c>/usr/man/man1</c>, for <c>man</c>. Names are
 /// in lower case and line ends are LF alone; a file over 32767 bytes (the most a BIOS file holds) is left out. Read from the
 /// repository when asked, so new files come along. UI-free.
 /// </summary>
@@ -29,6 +30,7 @@ public static class UsrFiles
     {
         "/usr", "/usr/include", "/usr/include/system", "/usr/include/interface", "/usr/include/c",
         "/usr/src", "/usr/src/c", "/usr/src/vasm", "/usr/src/asm", "/usr/src/int",
+        "/usr/man", "/usr/man/man1",
     };
 
     // folders relative to the repository's root; /usr/include first, so asm's lookups find its
@@ -45,6 +47,7 @@ public static class UsrFiles
         ("Benchmarks", ".asm", "/usr/src/asm"),
         ("Applets/Asm/Samples", ".asm", "/usr/src/asm"),
         ("Applets/Int/Samples", ".int", "/usr/src/int"),
+        ("Docs/Man/man1", ".1", "/usr/man/man1"),          // a new section: a line here and its folder above
     };
 
     /// <summary>Where the C runtime goes: every program cc makes uses it.</summary>

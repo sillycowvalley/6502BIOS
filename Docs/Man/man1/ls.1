@@ -1,0 +1,43 @@
+.TH LS 1
+.SH NAME
+ls \- list the contents of a folder
+.SH SYNOPSIS
+.B ls
+.RB [ \-l ]
+.RI [ path ]
+.SH DESCRIPTION
+.B ls
+lists the folder
+.IR path ,
+or the current folder when there is no
+.IR path ,
+one entry to a line, in the order they stand on the disk.
+A folder's name has a
+.B /
+after it.
+.TP
+.B \-l
+Also give each entry's length in bytes, then
+.B x
+for a program or
+.B v
+for a VM program (one
+.BR vasm (1)
+wrote).
+.PP
+The listing is not sorted and has no dates: the board has no clock.
+.SH EXAMPLE
+.nf
+/ $ ls -l
+bin/             0
+notes.txt        123
+prog             1 x
+.fi
+.SH "SEE ALSO"
+.BR pwd (1),
+.BR sh (1)
+.SH DIAGNOSTICS
+.B "file not found"
+when
+.I path
+does not exist.

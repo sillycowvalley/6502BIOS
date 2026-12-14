@@ -1,0 +1,122 @@
+.TH SH 1
+.SH NAME
+sh \- the shell, and its own commands
+.SH SYNOPSIS
+.B cd
+.RI [ path ]
+.br
+.B hex
+.I path
+.br
+.B mem
+.br
+.B format
+.br
+.B clear
+.br
+.B exit
+.SH DESCRIPTION
+The shell is in the BIOS's ROM.
+Its prompt is the current folder and
+.BR "\ $\ " .
+It reads a line, up to 63 characters, of names separated by spaces:
+the first is the command, the rest its arguments.
+Backspace takes back a character and Ctrl-C abandons the line.
+After a command it prints the message for any error the command left, such as
+.BR "file not found" .
+.PP
+A name is 1 to 15 of the letters, the digits,
+.B .
+and
+.BR \- ;
+case matters, so
+.B Notes
+and
+.B notes
+are two files.
+A path is names separated by
+.BR / ;
+one that starts with
+.B /
+starts at the root, any other at the current folder.
+.B .
+is a folder itself and
+.B ..
+its parent.
+.SS "Its own commands"
+Only what must be in the ROM is built in; every other command is a program in
+.BR /bin .
+.TP 10
+.B cd
+Make
+.I path
+the current folder; with no
+.IR path ,
+the root.
+.TP
+.B hex
+Receive a program as Intel HEX over the serial port and save it as the program
+.IR path .
+It prints
+.BR "send hex:" ,
+then a
+.B .
+for each record.
+Records must start at 0x0B00 and follow on, and every checksum is checked: a bad record
+gives
+.B "bad hex"
+and nothing is saved.
+It asks before it replaces a file.
+Ctrl-C abandons it.
+.TP
+.B mem
+Print the free memory and disk space.
+.TP
+.B format
+Write a new, empty file system over the card, with the folder
+.BR /bin ;
+it asks first.
+.TP
+.B clear
+Clear the screen.
+.TP
+.B exit
+Stop the CPU.
+.SS "Running programs"
+Any other first word is a program.
+A name without a
+.B /
+is looked for in the current folder, then in
+.BR /bin ;
+a name with one is used as written.
+A program is a file with the executable flag; it is loaded at 0x0B00 and run.
+A file with the VM flag, which
+.BR vasm (1)
+writes, runs through
+.BR vm (1).
+Ctrl-C or the NMI button sets the break flag, which programs look at to stop.
+.SS "Chained commands"
+A program can leave the shell lines to run when it returns
+.RB ( cc (1)
+hands its output to
+.BR asm (1)
+this way, and
+.BR time (1)
+runs its command).
+The shell shows each with its prompt, as if it were typed, and runs it.
+A program's own lines run first, in the order it chained them, then the lines that were
+waiting when it started.
+They share 120 bytes.
+A program that fails does not stop the lines after it;
+Ctrl-C drops every waiting line.
+.SH "SEE ALSO"
+.BR ls (1),
+.BR man (1),
+.BR time (1)
+.SH DIAGNOSTICS
+.B "file not found"
+for a command that is neither built in nor a program;
+.B "out of memory"
+for a program too large for the RAM;
+.B "filename too long"
+for a chained line over 63 characters, or one that does not fit.
