@@ -99,6 +99,7 @@ public sealed class BoardView : UserControl
     private readonly Dictionary<string, Border> sheetItems = new();
     private readonly HttpClient http = new();
     private readonly Border confirm;
+    private Border newerRelease = new();
     private readonly TextBlock status = Text("", 13, Muted);
     private readonly TextBlock rate = Text("", 14, ContentsText), times = Text("", 14, ContentsText), core = Text("", 14, ContentsText);
     private readonly TextBlock clocks = Mono(""), machineTime = Mono(""), cardWrites = Mono(""), driveFree = Mono("");
@@ -429,10 +430,22 @@ public sealed class BoardView : UserControl
             Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 10, 0, 0),
             Children = { Text("Drive: kept in this browser", 14, Muted), refresh, pave },
         };
+        var noticeRefresh = Chip("Refresh", OnRefresh, 13);
+        newerRelease = new Border
+        {
+            Margin = new Thickness(0, 10, 0, 0), Padding = new Thickness(10, 5), CornerRadius = new CornerRadius(4),
+            Background = Brush("#3A3320"), BorderBrush = Brush("#C9A227"), BorderThickness = new Thickness(1),
+            IsVisible = drive.Stamp.NewerRelease, HorizontalAlignment = HorizontalAlignment.Left,
+            Child = new StackPanel
+            {
+                Orientation = Orientation.Horizontal, Spacing = 10,
+                Children = { Text("A newer release is out: Refresh updates /bin and /usr (your files are kept).", 13.5, Gold), noticeRefresh },
+            },
+        };
         var screen = new Border
         {
             Background = Brush("#0C0C0C"), BorderBrush = Chosen, BorderThickness = new Thickness(2), CornerRadius = new CornerRadius(4),
-            Margin = new Thickness(0, 12, 0, 0), Child = terminal, HorizontalAlignment = HorizontalAlignment.Left,
+            Margin = new Thickness(0, 10, 0, 0), Child = terminal, HorizontalAlignment = HorizontalAlignment.Left,
         };
         var termBar = new DockPanel { Margin = new Thickness(0, 5, 0, 0), LastChildFill = false };
         var vt = new Border
@@ -445,7 +458,7 @@ public sealed class BoardView : UserControl
         termBar.Children.Add(status);
         termBar.Children.Add(vt);
 
-        var stack = new StackPanel { Margin = new Thickness(14, 12, 14, 12), Children = { controls, driveRow, screen, termBar, MonitorPanel() } };
+        var stack = new StackPanel { Margin = new Thickness(14, 12, 14, 12), Children = { controls, driveRow, newerRelease, screen, termBar, MonitorPanel() } };
         return new Border
         {
             Background = MachineBack,
@@ -689,6 +702,8 @@ public sealed class BoardView : UserControl
         terminal.Model.Clear();
         session.Run();
         savedWrites = -1;                                                // keep it at the next check
+        _ = drive.FilledAsync();                                         // /bin and /usr are this release's now
+        newerRelease.IsVisible = drive.Stamp.NewerRelease;
         UpdateChips();
         terminal.Focus();
     }
