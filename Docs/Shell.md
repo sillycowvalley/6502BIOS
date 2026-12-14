@@ -73,8 +73,8 @@ The commands Ken's shell has as programs are programs here too, in `Applets/Comm
 | `head [-n count] path...` | Print the first lines of each file: 10, or `count` (`-5` is `-n 5`) |
 | `tail [-n count] path...` | Print the last lines of each file: 10, or `count` (`-5` is `-n 5`). Reads the file twice |
 | `wc path...` | Count the lines, words and bytes of each file (`      3       9      45 notes`); with several files a last line of totals (`total`). A word is a run of printing characters ended by a space, tab or line end; other control characters neither start nor end one. Ken's wc has no byte count |
-| `grep [-vcnil] text path...` | Print the lines that hold the text (fixed text; case matters). `-v`: the lines that do not; `-c`: only how many; `-n`: each line's number first; `-i`: case does not matter; `-l`: only the names of the files that have such a line. With several files each line starts with `path:`. A line is looked at up to its first 255 characters |
-| `cmp [-l] a b` | Compare two files: nothing if they are the same, else `a b differ: char 5, line 2` (counted from 1), or `EOF on a` when `a` ends first. `-l`: every byte that differs, a line each: its number 5 wide, then the two bytes in octal (`   12 141 142`). `a` is read into RAM: up to about 50K |
+| `grep [-vcnilq] text path...` | Print the lines that hold the text (fixed text; case matters). `-v`: the lines that do not; `-c`: only how many; `-n`: each line's number first; `-i`: case does not matter; `-l`: only the names of the files that have such a line; `-q`: nothing, only the [exit status](#exit-status). With several files each line starts with `path:`. A line is looked at up to its first 255 characters |
+| `cmp [-s] [-l] a b` | Compare two files: nothing if they are the same, else `a b differ: char 5, line 2` (counted from 1), or `EOF on a` when `a` ends first. `-l`: every byte that differs, a line each: its number 5 wide, then the two bytes in octal (`   12 141 142`); `-s`: nothing, only the [exit status](#exit-status). `a` is read into RAM: up to about 50K |
 | `df` | The free space on the disk, in bytes |
 | `du [-s] [-a] [path...]` | The bytes a folder uses on the disk, with all in it: each folder in it, then the folder itself, a line each: the bytes, a tab, the path (`2048`, tab, `docs`). `-s`: only the folder named; `-a`: every file too. A file takes whole 512-byte sectors, as `df` counts them. No path: `.` |
 | `diskerr` | Why the last `disk error` happened (see below) |
@@ -90,9 +90,8 @@ shell's words.
 
 Ken's commands do more than the board allows. Left out here: pipes and standard input
 redirection (there are none: every program reads files named on its line and writes to the
-console), permissions and owners (a file has only its program and VM flags), times and
-dates (the board has no clock), and exit statuses (the shell has none, so `cmp -s` and `grep -q`
-are left out). The shell's line takes only letters, digits, `.`, `-`, `/` and space, so what
+console), permissions and owners (a file has only its program and VM flags), and times
+and dates (the board has no clock). The shell's line takes only letters, digits, `.`, `-`, `/` and space, so what
 needs other characters is left out too: `grep`'s patterns (`^ $ * [ ] \`; the text is matched as
 it is) and `tail +n`.
 
@@ -103,8 +102,8 @@ compiles and runs a C program: `man turbo`) are in
 pairs (ended by `.`) as the file `path`; `receive` alone takes the IDE's packed stream of files
 ([IDE.md](IDE.md#the-transfer-format)). Either way a file is saved only once all of it has arrived
 and checks out; Ctrl+C stops it and saves nothing more. The IDE sends files with it. The IDE's Install /usr puts the C samples in `/usr/src/c`, the VM assembly samples in
-`/usr/src/vasm`, the benchmarks in `/usr/src/asm`, the units asm uses in `/usr/include` and the
-manual's pages in `/usr/man/man1` ([IDE.md](IDE.md#usr)).
+`/usr/src/vasm`, the benchmarks in `/usr/src/asm`, the units asm uses in `/usr/include`, their
+pre-built images in `/usr/lib` ([AsmUnits.md](AsmUnits.md)) and the manual's pages in `/usr/man/man1` ([IDE.md](IDE.md#usr)).
 
 ## The manual
 
@@ -220,6 +219,8 @@ A program fails by returning with `LastError` not 0: a BIOS error it did not cle
 |---------|------------|
 | `cc`, `cc2` | The source is missing or does not compile, the output cannot be written, a chained line is refused |
 | `asm`, `mku` | The usage is wrong, the source does not assemble, the program (or image) cannot be written, mku refuses the unit |
+| `cmp` | The files differ, or one cannot be read |
+| `grep` | No line was selected, or a file cannot be read |
 | `time -r` | The line before it failed, so `time command` fails when its command (or the last line it chained) did |
 | the shell | An unknown command, a program too big, a built-in command's error |
 

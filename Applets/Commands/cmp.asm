@@ -1,11 +1,12 @@
 program Cmp
 {
-    // cmp [-l] a b: compares two files byte by byte, as Ken's cmp. Prints nothing when they are
-    // the same, "a b differ: char 5, line 2" at the first byte that differs (both counted from
+    // cmp [-s] [-l] a b: compares two files byte by byte, as Ken's cmp. Prints nothing when they
+    // are the same, "a b differ: char 5, line 2" at the first byte that differs (both counted from
     // 1), or "EOF on a" when a is the start of b (and so on). -l: every byte that differs, a line
-    // each: its number, 5 wide, then the two bytes in octal ("   12 141 142"). Ken's -s (only an
-    // exit status) is left out: the shell has no exit status. One file can be open at a time, so the
-    // first file is read into RAM: it can be up to about 50K.
+    // each: its number, 5 wide, then the two bytes in octal ("   12 141 142"). -s: nothing
+    // printed for a difference, only the exit status. The exit status (Address.ExitStatus) is 0
+    // when they are the same, Failed when they differ or a file cannot be read. One file can be
+    // open at a time, so the first file is read into RAM: it can be up to about 50K.
 
     #define CPU_65C02
 
@@ -34,6 +35,8 @@ program Cmp
     const byte lineH  = 0x6D;
     const byte all    = 0x6E;           // -l
     const byte first  = 0x6F;           // the index of a
+    const byte quiet  = 0x70;           // -s
+    const byte bad    = 0x71;           // they differ, or one cannot be read
 
     const string differ = " differ: char ";
     const string line   = ", line ";
@@ -44,22 +47,43 @@ program Cmp
 
     Hopper()
     {
+        STZ bad
+        compare();
+        LDA bad
+        if (NZ)
+        {
+            LDA # BIOSInterface.Failed  // the exit status
+            STA ZP.LastError
+        }
+    }
+
+    compare()
+    {
         STZ all
+        STZ quiet
         LDA #1
         STA first
-        Args.GetArg();
-        if (C)
+        loop                            // -s -l, or together (-sl)
         {
+            LDA first
+            Args.GetArg();
+            if (NC) { break; }
             LDA [ZP.STR]
             CMP #'-'
-            if (Z)
+            if (NZ) { break; }
+            LDY #1
+            loop
             {
-                LDY #1
                 LDA [ZP.STR], Y
+                if (Z) { break; }
+                LDX #1
                 CMP #'l'
-                if (Z) { STA all }
-                INC first
+                if (Z) { STX all }
+                CMP #'s'
+                if (Z) { STX quiet }
+                INY
             }
+            INC first
         }
         LDA first
         INC
@@ -136,6 +160,10 @@ program Cmp
             CMP [posL]
             if (NZ)
             {
+                LDX #1
+                STX bad
+                LDX quiet
+                if (NZ) { return; }
                 LDX all
                 if (Z) { differs(); return; }
                 PHA
@@ -256,6 +284,10 @@ program Cmp
     // "EOF on path" (STR = the path)
     eof()
     {
+        LDA #1
+        STA bad
+        LDA quiet
+        if (NZ) { return; }
         LDA ZP.STRH
         PHA
         LDA ZP.STRL
@@ -288,6 +320,8 @@ program Cmp
     {
         LDA ZP.LastError
         Report.Error();
+        LDA #1
+        STA bad
     }
 
     setA()

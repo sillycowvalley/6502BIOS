@@ -170,31 +170,41 @@ public class BinTests
     }
 
     /// <summary>
-    /// Beside each unit in /usr/include of at least UnitImage.MinSource bytes goes its pre-built image
-    /// (Docs/AsmUnits.md), built as the board's asm will check it (from the source as sent, LF line
-    /// ends), and /usr/include/images, first, lists them.
+    /// Each unit in /usr/include of at least UnitImage.MinSource bytes gets its pre-built image
+    /// (Docs/AsmUnits.md) in the same folder of /usr/lib, built as the board's asm will check it
+    /// (from the source as sent, LF line ends), and /usr/lib/images, first, lists their units.
     /// </summary>
     [Fact]
-    public void UsrIncludeGetsPreBuiltUnits()
+    public void UsrLibGetsPreBuiltUnits()
     {
         var files = UsrFiles.Find();
-        var images = new[] { "/usr/include/system/float.u", "/usr/include/system/long.u", "/usr/include/c/coled.u" };
+        var images = new[] { "/usr/lib/system/float.u", "/usr/lib/system/long.u", "/usr/lib/c/coled.u" };
         foreach (string path in images)
         {
             var image = files.Single(f => f.Path == path).Data;
-            var (size, a, b) = Hopper6502.Asm.UnitImage.Checksum(files.Single(f => f.Path == path[..^2] + ".asm").Data);
+            string unit = "/usr/include" + path["/usr/lib".Length..^2] + ".asm";
+            Assert.Equal(path, Hopper6502.Asm.UnitImage.ImagePath(unit));
+            var (size, a, b) = Hopper6502.Asm.UnitImage.Checksum(files.Single(f => f.Path == unit).Data);
             Assert.Equal(new byte[] { (byte)'H', (byte)'U', (byte)Hopper6502.Asm.UnitImage.Version, (byte)size, (byte)(size >> 8), (byte)a, (byte)(a >> 8), (byte)b, (byte)(b >> 8) }, image[..9]);
         }
-        Assert.DoesNotContain(files, f => f.Path == "/usr/include/system/print.u");          // small: quicker from its source
-        Assert.DoesNotContain(files, f => f.Path == "/usr/include/system/screenbuffer.u");   // one that cannot be pre-built
-        var listed = files.Where(f => f.Path.EndsWith(".u", StringComparison.Ordinal)).Select(f => f.Path).ToList();
-        Assert.Equal(Hopper6502.Asm.UnitImage.IndexPath, files.First(f => f.Path.StartsWith("/usr/include/", StringComparison.Ordinal)).Path);
+        Assert.DoesNotContain(files, f => f.Path == "/usr/lib/system/print.u");          // small: quicker from its source
+        Assert.DoesNotContain(files, f => f.Path == "/usr/lib/system/screenbuffer.u");   // one that cannot be pre-built
+        Assert.DoesNotContain(files, f => f.Path.StartsWith("/usr/include/", StringComparison.Ordinal) && f.Path.EndsWith(".u", StringComparison.Ordinal));
+        var imagePaths = files.Where(f => f.Path.EndsWith(".u", StringComparison.Ordinal)).Select(f => f.Path).ToList();
+        Assert.All(imagePaths, p => Assert.StartsWith("/usr/lib/", p));
+        var listed = files.Where(f => Hopper6502.Asm.UnitImage.ImagePath(f.Path) is { } i && imagePaths.Contains(i)).Select(f => f.Path).ToList();
+        Assert.Equal(imagePaths.Count, listed.Count);
+        Assert.Equal(Hopper6502.Asm.UnitImage.IndexPath, files.First(f => f.Path.StartsWith("/usr/lib/", StringComparison.Ordinal)).Path);
         Assert.Equal(Hopper6502.Asm.UnitImage.Index(listed), files.Single(f => f.Path == Hopper6502.Asm.UnitImage.IndexPath).Data);
-        Assert.Subset(listed.ToHashSet(), images.ToHashSet());
+        Assert.Subset(imagePaths.ToHashSet(), images.ToHashSet());
+        // every folder a file goes in is made, after the folder it goes in
+        foreach (var f in files) Assert.Contains(f.Path[..f.Path.LastIndexOf('/')], UsrFiles.Folders);
+        for (int i = 1; i < UsrFiles.Folders.Length; i++)
+            Assert.Contains(UsrFiles.Folders[i][..UsrFiles.Folders[i].LastIndexOf('/')], UsrFiles.Folders[..i]);
         // the emulator's card gets the C runtime's, and their list
         var c = UsrFiles.CRuntime();
-        Assert.Contains(c, f => f.Path == "/usr/include/c/coled.u");
-        Assert.Equal(Hopper6502.Asm.UnitImage.Index(new[] { "/usr/include/c/cmath.u", "/usr/include/c/coled.u" }), c.Single(f => f.Path == Hopper6502.Asm.UnitImage.IndexPath).Data);
+        Assert.Contains(c, f => f.Path == "/usr/lib/c/coled.u");
+        Assert.Equal(Hopper6502.Asm.UnitImage.Index(new[] { "/usr/include/c/cmath.asm", "/usr/include/c/coled.asm" }), c.Single(f => f.Path == Hopper6502.Asm.UnitImage.IndexPath).Data);
     }
 
     [Fact]

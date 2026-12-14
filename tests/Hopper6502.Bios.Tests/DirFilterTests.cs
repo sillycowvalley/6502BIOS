@@ -30,7 +30,8 @@ public class DirFilterTests
                      ("edit", "Editor/edit.asm"), ("receive", "Tools/receive.asm"), ("asm", "Asm/asm.asm"), ("mku", "Asm/mku.asm"), ("int", "Int/int.asm"), ("turbo", "Turbo/turbo.asm") })
             m.Disk.Write("bin/" + name, Builds.Applet(source).Image, true);
         foreach (string folder in new[] { "usr", "usr/src", "usr/src/c", "usr/src/vasm", "usr/src/asm", "usr/src/int",
-                     "usr/include", "usr/include/system", "usr/include/interface", "usr/include/c" })
+                     "usr/include", "usr/include/system", "usr/include/interface", "usr/include/c",
+                     "usr/lib", "usr/lib/system", "usr/lib/interface", "usr/lib/c" })
             m.Disk.MakeFolder(folder);
         foreach (var (from, extension, to) in new[]
                  {
@@ -48,8 +49,8 @@ public class DirFilterTests
                 byte[] data = File.ReadAllBytes(file).Where(b => b != (byte)'\r').ToArray();
                 if (name.Length > 15 || data.Length > 0x7FFF) continue;
                 m.Disk.Write(to + "/" + name, data, false);
-                if (to.StartsWith("usr/include/", StringComparison.Ordinal) && UnitImage.Build(file, data, UnitImage.ContextFor(file), out _) is { } image)
-                    m.Disk.Write(to + "/" + UnitImage.FileName(name), image, false);
+                if (UnitImage.ImagePath("/" + to + "/" + name) is { } imagePath && UnitImage.Build(file, data, UnitImage.ContextFor(file), out _) is { } image)
+                    m.Disk.Write(imagePath[1..], image, false);
             }
         }
         m.Boot();

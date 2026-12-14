@@ -1,8 +1,9 @@
 program Mku
 {
-    // mku unit: builds the pre-built image of a unit (Docs/AsmUnits.md) on the board, beside
-    // it, as the IDE's Install /usr does: "float.asm" gives "float.u", byte for byte the image
-    // the IDE makes, and lists it in /usr/include/images. asm uses it in place of the unit's
+    // mku unit: builds the pre-built image of a unit in /usr/include (Docs/AsmUnits.md) on the
+    // board, in the same folder of /usr/lib, as the IDE's Install /usr does:
+    // "/usr/include/system/float.asm" gives "/usr/lib/system/float.u", byte for byte the image
+    // the IDE makes, and lists the unit in /usr/lib/images. asm uses it in place of the unit's
     // source while the source and the symbols its conditions look at are unchanged. A unit
     // that cannot have one is left alone, and mku says why.
     // mku: the same for every unit of at least 10,000 bytes in /usr/include's system, interface

@@ -54,7 +54,7 @@ public class CcTests
     /// <summary>
     /// /usr/include as Install /usr leaves it: System, Interface and the C runtime in lower case,
     /// LF line ends, and with <paramref name="images"/> each pre-built image Install /usr makes (a unit
-    /// of at least UnitImage.MinSource bytes) next to its unit, and their list (UnitImage.IndexPath).
+    /// of at least UnitImage.MinSource bytes) in /usr/lib, and their list (UnitImage.IndexPath).
     /// </summary>
     internal static void UsrInclude(CfDisk disk, bool images, params string[] moreFolders) => UsrInclude(disk, images, null, moreFolders);
 
@@ -64,7 +64,8 @@ public class CcTests
     /// </summary>
     internal static void UsrInclude(CfDisk disk, bool images, Func<string, byte[], byte[]>? edit, params string[] moreFolders)
     {
-        foreach (string folder in new[] { "usr", "usr/include", "usr/include/system", "usr/include/interface", "usr/include/c" }.Concat(moreFolders))
+        foreach (string folder in new[] { "usr", "usr/include", "usr/include/system", "usr/include/interface", "usr/include/c" }
+            .Concat(images ? new[] { "usr/lib", "usr/lib/system", "usr/lib/interface", "usr/lib/c" } : Array.Empty<string>()).Concat(moreFolders))
             disk.MakeFolder(folder);
         var listed = new List<string>();
         var later = new List<(string, byte[])>();
@@ -79,8 +80,8 @@ public class CcTests
                 later.Add((diskFolder + "/" + name, source));
                 if (images && source.Length >= UnitImage.MinSource && UnitImage.Build(file, source, UnitImage.ContextFor(file), out _) is { } image)
                 {
-                    later.Add((diskFolder + "/" + UnitImage.FileName(name), image));
-                    listed.Add("/" + diskFolder + "/" + UnitImage.FileName(name));
+                    later.Add((UnitImage.ImagePath("/" + diskFolder + "/" + name)![1..], image));
+                    listed.Add("/" + diskFolder + "/" + name);
                 }
                 if (edit != null) later[later.FindIndex(x => x.Item1 == diskFolder + "/" + name)] = (diskFolder + "/" + name, edit("/" + diskFolder + "/" + name, source));
             }

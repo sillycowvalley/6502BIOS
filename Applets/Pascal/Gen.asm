@@ -11,7 +11,7 @@ unit Gen
     //   %m %g      SymPtr's name as a method (pNAME) or a typed constant (gNAME)
     // An operand is a descriptor of 6 bytes: its kind, its type and 4 bytes of value.
 
-    friend Expr, Parse, Pas, Symbols;
+    friend Expr, Parse, Pas, Symbols, Loops;
 
     const byte genSlots  = 0xB0;
     const byte fmtPtr    = genSlots+0;
@@ -301,6 +301,19 @@ unit Gen
         CMP #kInd
         if (Z)
         {
+            LDA 2, X
+            if (NZ)
+            {
+                // a pointer loop's [p]
+                PHA
+                LDA #'['
+                AsmOut.Char();
+                PLA
+                AsmOut.Byte();
+                LDA #']'
+                AsmOut.Char();
+                return;
+            }
             LDA #(sInd % 256)
             LDY #(sInd / 256)
             AsmOut.Text();

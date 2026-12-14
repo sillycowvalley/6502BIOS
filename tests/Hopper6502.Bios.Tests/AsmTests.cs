@@ -326,14 +326,14 @@ public class AsmTests
     /// Docs/Asm.md, "Memory", has the figures; it fails if one shrinks by more than 10%.
     /// </summary>
     [Theory]
-    [InlineData("hello.c", false, 33_462)]
-    [InlineData("hello.c", true, 33_266)]
-    [InlineData("sieve.c", false, 30_700)]
-    [InlineData("sieve.c", true, 30_504)]
-    [InlineData("snake.c", false, 10_974)]
-    [InlineData("snake.c", true, 13_607)]
-    [InlineData("fmandel.c", false, 9_466)]
-    [InlineData("fmandel.c", true, 13_912)]
+    [InlineData("hello.c", false, 33_534)]
+    [InlineData("hello.c", true, 33_326)]
+    [InlineData("sieve.c", false, 30_798)]
+    [InlineData("sieve.c", true, 30_590)]
+    [InlineData("snake.c", false, 11_160)]
+    [InlineData("snake.c", true, 13_785)]
+    [InlineData("fmandel.c", false, 9_756)]
+    [InlineData("fmandel.c", true, 14_196)]
     public void ArenaLeft(string sample, bool images, int recorded)
     {
         string name = Path.GetFileNameWithoutExtension(sample);

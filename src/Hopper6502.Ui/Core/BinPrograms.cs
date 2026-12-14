@@ -53,7 +53,8 @@ public static class BinPrograms
 
     /// <summary>
     /// Gives a card image a new file system with /bin holding the programs and, if given, the C
-    /// runtime's files (<see cref="UsrFiles.CRuntime"/>) in /usr/include/c, so cc works at once.
+    /// runtime's files (<see cref="UsrFiles.CRuntime"/>) in /usr/include/c, with their images in
+    /// /usr/lib/c and their list in /usr/lib/images, so cc works at once.
     /// </summary>
     public static void FillCard(byte[] cardImage, IEnumerable<BinProgram> programs, IEnumerable<UsrFile>? cRuntime = null)
     {
@@ -62,7 +63,8 @@ public static class BinPrograms
         foreach (var program in programs) card.Write("/bin/" + program.Name, program.Result.Image, CardWriter.Executable);
         var files = cRuntime?.ToList() ?? new List<UsrFile>();
         if (files.Count == 0) return;
-        foreach (string folder in new[] { "/usr", "/usr/include", UsrFiles.CRuntimeFolder }) card.MakeFolder(folder);
+        foreach (string folder in new[] { "/usr", "/usr/include", UsrFiles.CRuntimeFolder, "/usr/lib", UsrFiles.CRuntimeImageFolder })
+            card.MakeFolder(folder);
         foreach (var file in files) card.Write(file.Path, file.Data, 0);
     }
 }
