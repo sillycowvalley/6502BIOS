@@ -20,6 +20,8 @@ program Int
     uses "Console"
     uses "Tokens"
     uses "Store"
+    uses "Vars"
+    uses "Eval"
     uses "Interp"
     uses "Disk"
 
