@@ -4,7 +4,7 @@ using Xunit.Abstractions;
 namespace Hopper6502.Bios.Tests;
 
 /// <summary>
-/// The /bin commands that read text files, as Ken's: more, head and tail (no standard input on
+/// The /bin commands that read text files, as Ken's: more, head, tail, wc, grep and cmp (no standard input on
 /// this board, so a file is always named).
 /// </summary>
 public class TextCommandTests
@@ -106,5 +106,69 @@ public class TextCommandTests
         m.WaitFor("\n");
         Assert.Equal("==> small <==\none\ntwo\n\n==> small <==\none\ntwo\n", BoardConsole.BeforePrompt(m.WaitFor("$ ")));
         Assert.Equal("filename expected\n", Run(m, "more"));
+    }
+
+    [Fact]
+    public void WcCountsLinesWordsAndBytes()
+    {
+        string text = "the quick  brown\tfox\njumps over\n\nthe lazy dog";
+        var m = Machine(d =>
+        {
+            d.Write("a", Ascii(text), false);
+            d.Write("long", Ascii(Lines(1, 2000)), false);   // 18,893 bytes
+            d.Write("empty", Array.Empty<byte>(), false);
+        });
+        Assert.Equal("      3       9      45 a\n", Run(m, "wc a"));
+        Assert.Equal("   2000    4000   18893 long\n", Run(m, "wc long"));
+        Assert.Equal("      0       0       0 empty\n", Run(m, "wc empty"));
+        Assert.Equal(
+            "      3       9      45 a\n" +
+            "nothing: file not found\n" +
+            "   2000    4000   18893 long\n" +
+            "   2003    4009   18938 total\n", Run(m, "wc a nothing long"));
+        Assert.Equal("filename expected\n", Run(m, "wc"));
+    }
+
+    [Fact]
+    public void GrepPrintsTheLinesThatHoldTheText()
+    {
+        var m = Machine(d =>
+        {
+            d.Write("a", Ascii("apple pie\nbanana\npineapple\ncherry\napple"), false);
+            d.Write("b", Ascii(Lines(1, 300)), false);
+        });
+        Assert.Equal("apple pie\npineapple\napple\n", Run(m, "grep apple a"));   // a last line without a line end too
+        Assert.Equal("banana\ncherry\n", Run(m, "grep -v apple a"));
+        Assert.Equal("3\n", Run(m, "grep -c apple a"));
+        Assert.Equal("2:banana\n4:cherry\n", Run(m, "grep -vn apple a"));
+        Assert.Equal("1:apple pie\n3:pineapple\n5:apple\n", Run(m, "grep -n apple a"));
+        Assert.Equal("nothing: file not found\nb:line 299\n", Run(m, "grep 299 a nothing b"));
+        Assert.Equal("13\n", Run(m, "grep -c 25 b"));                // 25, 125, 225, 250-259
+        Assert.Equal("a:0\nb:300\n", Run(m, "grep -c line a b"));
+        Assert.Equal("", Run(m, "grep Apple a"));                     // case matters
+        Assert.Equal("nothing: file not found\n", Run(m, "grep x nothing"));
+        Assert.Equal("filename expected\n", Run(m, "grep apple"));
+    }
+
+    [Fact]
+    public void CmpFindsTheFirstDifference()
+    {
+        byte[] big = Enumerable.Range(0, 3000).Select(i => (byte)(i % 7 == 6 ? '\n' : 'a' + i % 7)).ToArray();
+        byte[] changed = (byte[])big.Clone();
+        changed[2500] = (byte)'z';
+        var m = Machine(d =>
+        {
+            d.Write("x", big, false);
+            d.Write("y", big, false);
+            d.Write("z", changed, false);
+            d.Write("short", big[..100], false);
+        });
+        Assert.Equal("", Run(m, "cmp x y"));
+        Assert.Equal("x z differ: char 2501, line 358\n", Run(m, "cmp x z"));
+        Assert.Equal("EOF on short\n", Run(m, "cmp short x"));
+        Assert.Equal("EOF on short\n", Run(m, "cmp x short"));
+        Assert.Equal("nothing: file not found\n", Run(m, "cmp nothing x"));
+        Assert.Equal("nothing: file not found\n", Run(m, "cmp x nothing"));
+        Assert.Equal("filename expected\n", Run(m, "cmp x"));
     }
 }
