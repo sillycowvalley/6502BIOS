@@ -187,7 +187,7 @@ public class MainWindowTests
         window.Session!.Send("ls /bin\r");
         Pump(window, () => window.Console.ScreenText().Contains("rmdir") && window.Console.AtPrompt());
 
-        // Tools -> Install /usr puts the samples in /usr/src/c and /usr/src/vasm with mkdir and one packed stream through receive
+        // Tools -> Install /usr puts the samples in /usr/src/c and /usr/src/vasm with mkdir and the packed files through receive
         var samples = UsrFiles.Find();
         Assert.Contains(samples, f => f.Path == "/usr/src/c/hello.c");
         Assert.Contains(samples, f => f.Path == "/usr/src/vasm/blink.vma");
