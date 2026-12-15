@@ -3,6 +3,7 @@
 hc2 \- the Hopper compiler's second pass
 .SH SYNOPSIS
 .B hc2
+.RB [ \-r ]
 .I name
 .SH DESCRIPTION
 .B hc2
@@ -22,7 +23,12 @@ deletes
 and chains
 .B hc3
 .IR name ,
-as a quiet line.
+as a quiet line
+(with
+.B \-r
+before the name when it was given:
+.BR hc (1)
+.BR \-r ).
 A failure leaves a failed exit status (see
 .BR sh (1)).
 .SH FILES
