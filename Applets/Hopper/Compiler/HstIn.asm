@@ -197,6 +197,15 @@ unit HstIn
             INC ZP.ACCL
             if (Z) { INC ZP.ACCH }
         }
+        // the globals: how many, then each its declaration and its starting value's tree
+        LDA [p]
+        STA GlobalCount
+        LDA #2
+        skip();
+        LDA pL
+        STA GlobalsL
+        LDA pH
+        STA GlobalsH
         // each method's trees: found from its declaration
         LDA methodsL
         STA pL
@@ -239,6 +248,34 @@ unit HstIn
     }
 
     const byte[] header = { 'H', 'S', 'T', 1 };
+    const byte[] GlobalCount = { 0 };
+    const byte[] GlobalsL = { 0 };          // the globals' list in the file: 4 bytes each
+    const byte[] GlobalsH = { 0 };
+
+    // ACC = global X's declaration, TOP0/1 its starting value's tree (0: none)
+    Global()
+    {
+        TXA
+        ASL A
+        ASL A
+        CLC
+        ADC GlobalsL
+        STA ZP.IDXL
+        LDA GlobalsH
+        ADC #0
+        STA ZP.IDXH
+        LDA [ZP.IDX]
+        STA ZP.ACCL
+        LDY #1
+        LDA [ZP.IDX], Y
+        STA ZP.ACCH
+        INY
+        LDA [ZP.IDX], Y
+        STA ZP.TOP0
+        INY
+        LDA [ZP.IDX], Y
+        STA ZP.TOP1
+    }
 
     // p += A
     skip()

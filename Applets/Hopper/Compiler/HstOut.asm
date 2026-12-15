@@ -10,6 +10,8 @@ unit HstOut
     //     FProperty; 0x80 when hc2 worked it out), its type, its parameters' count, a system;
     //     method's opcode and operand, its label (a length and the characters: a method's or
     //     global's), then each parameter's type and ref
+    //   the globals (2 bytes: how many), in the order the IDE declares them: each its declaration
+    //     and its starting value's tree among the entry's (0: none)
 
     friend HC2, HC3, Compile, Output, Expr, Decls2, Emit, Parse, Types, Ast, Spell, Bind, HstOut, Gen, Stmt, HstIn;
 
@@ -132,6 +134,31 @@ unit HstOut
             INC ZP.TOP0
             if (Z) { INC ZP.TOP1 }
         }
+        // the globals, in the order the IDE declares them: each its declaration and its
+        // starting value's tree in the entry's (0: none)
+        LDA Bind.GlobalCount
+        STA small
+        STZ small+1
+        LDX #2
+        append();
+        STZ Spell.r
+        loop
+        {
+            LDX Spell.r
+            CPX Bind.GlobalCount
+            if (Z) { break; }
+            LDA Bind.globalsL, X
+            STA small
+            LDA Bind.globalsH, X
+            STA small+1
+            LDA Bind.initsL, X
+            STA small+2
+            LDA Bind.initsH, X
+            STA small+3
+            LDX #4
+            append();
+            INC Spell.r
+        }
         LDA # File.Flags.Data
         File.EndSave();
         if (NC) { cannotWrite(); }
@@ -163,6 +190,24 @@ unit HstOut
             LDY #Decls2.OType
             LDA [ZP.IDX], Y
             STA small+2
+            LDA [ZP.IDX]
+            CMP #Decls.KGlobal
+            if (Z)
+            {
+                LDA ZP.TOP0
+                PHA
+                LDA ZP.TOP1
+                PHA
+                LDA ZP.TOP0
+                STA ZP.ACCL
+                LDA ZP.TOP1
+                STA ZP.ACCH
+                Spell.Label();
+                PLA
+                STA ZP.TOP1
+                PLA
+                STA ZP.TOP0
+            }
             LDA [ZP.IDX]
             CMP #Decls.KMethod
             if (Z)
