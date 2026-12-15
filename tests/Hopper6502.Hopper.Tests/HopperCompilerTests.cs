@@ -172,6 +172,38 @@ public class HopperCompilerTests
         Assert.Contains("SYS 1", result.Vasm);
     }
 
+    private const string Colours = """
+            enum Colour { Red, Green = 5, Blue }
+            enum Other { One }
+            flags Style { Bold = 1, Italic = 2, Under = 4 }
+        """;
+
+    [Theory]
+    [InlineData("uint b = uint(Colour.Blue);", "PUSHIB 6")]
+    [InlineData("Style s = Style.Bold | Style.Under;", "PUSHIB 5")]
+    [InlineData("Colour c = Colour(5);", "PUSHIB 5")]
+    [InlineData("uint u = 2;\n Colour c = Colour(u);", "PUSHL 0\n    STL 1")]
+    [InlineData("int i = 2;\n Colour c = Colour(i);", "CHK15")]
+    [InlineData("Colour c = Colour.Red;\n byte b = byte(c);", "CNVB")]
+    [InlineData("Colour[3] cs;\n cs[1] = Colour.Blue;", "ANEW 2")]
+    public void EnumsAndFlags(string body, string code)
+    {
+        string vasm = System.Text.RegularExpressions.Regex.Replace(Compiles(body, Colours).Vasm, "    ;[^\n]*", "");
+        Assert.Contains(code, vasm);
+    }
+
+    [Theory]
+    [InlineData("Colour c = 1;", "does not convert to Probe.Colour")]
+    [InlineData("bool b = Colour.Red == Other.One;", "'==' is not defined")]
+    [InlineData("bool b = Colour.Red < Colour.Blue;", "'<' is not defined")]
+    [InlineData("Colour c = Colour.Red | Colour.Blue;", "'|' is not defined")]
+    [InlineData("uint u = Colour.Red;", "does not convert to uint")]
+    [InlineData("Colour c = Colour.Purple;", "has no member 'Purple'")]
+    public void EnumMistakesAreRefused(string body, string message)
+    {
+        Refused(body, message, Colours);
+    }
+
     [Fact]
     public void AMissingUnitIsNamed()
     {

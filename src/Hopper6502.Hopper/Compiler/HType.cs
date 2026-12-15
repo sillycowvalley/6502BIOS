@@ -1,10 +1,13 @@
 namespace Hopper6502.Hopper.Compiler;
 
 /// <summary>The kinds of value stage 1 compiles (Reggie-16's Hopper_Language.md §3.1).</summary>
-public enum TypeKind { Void, Bool, Byte, Char, UInt, Int, Long, String, Array }
+public enum TypeKind { Void, Bool, Byte, Char, UInt, Int, Long, String, Array, Enum, Flags }
 
-/// <summary>A type: a kind, and for an array its element type and its size (0 for <c>T[]</c>).</summary>
-public sealed record HType(TypeKind Kind, HType? Element = null, int Size = 0)
+/// <summary>
+/// A type: a kind; for an array its element type and its size (0 for <c>T[]</c>); for an enum or
+/// flags type its name, <c>Unit.Name</c>.
+/// </summary>
+public sealed record HType(TypeKind Kind, HType? Element = null, int Size = 0, string? Name = null)
 {
     public static readonly HType Void = new(TypeKind.Void);
     public static readonly HType Bool = new(TypeKind.Bool);
@@ -17,6 +20,12 @@ public sealed record HType(TypeKind Kind, HType? Element = null, int Size = 0)
 
     public static HType ArrayOf(HType element, int size) => new(TypeKind.Array, element, size);
 
+    /// <summary>An enum or flags type: <paramref name="unit"/>.<paramref name="name"/>.</summary>
+    public static HType Named(TypeKind kind, string unit, string name) => new(kind, Name: unit + "." + name);
+
+    /// <summary>An enum or flags type.</summary>
+    public bool IsEnum => Kind is TypeKind.Enum or TypeKind.Flags;
+
     /// <summary>The value stack slots a value takes: two for a long.</summary>
     public int Slots => Kind == TypeKind.Long ? 2 : Kind == TypeKind.Void ? 0 : 1;
 
@@ -26,7 +35,7 @@ public sealed record HType(TypeKind Kind, HType? Element = null, int Size = 0)
     public bool IsNumeric => Kind is TypeKind.Byte or TypeKind.UInt or TypeKind.Int or TypeKind.Long;
 
     /// <summary>One word, compared without a sign.</summary>
-    public bool IsUnsignedWord => Kind is TypeKind.Byte or TypeKind.UInt or TypeKind.Char or TypeKind.Bool;
+    public bool IsUnsignedWord => Kind is TypeKind.Byte or TypeKind.UInt or TypeKind.Char or TypeKind.Bool or TypeKind.Enum or TypeKind.Flags;
 
     /// <summary>The unit a dot call on this type goes to (§6.7).</summary>
     public string UnitName => Kind switch
@@ -39,6 +48,7 @@ public sealed record HType(TypeKind Kind, HType? Element = null, int Size = 0)
         TypeKind.Long => "Long",
         TypeKind.String => "String",
         TypeKind.Array => "Array",
+        TypeKind.Enum or TypeKind.Flags => Name![..Name!.IndexOf('.')],
         _ => "",
     };
 
@@ -46,6 +56,7 @@ public sealed record HType(TypeKind Kind, HType? Element = null, int Size = 0)
     public bool SameAs(HType other)
     {
         if (Kind != other.Kind) return false;
+        if (IsEnum) return Name == other.Name;
         if (Kind != TypeKind.Array) return true;
         return Element!.SameAs(other.Element!) && (Size == other.Size || Size == 0 || other.Size == 0);
     }
@@ -53,6 +64,7 @@ public sealed record HType(TypeKind Kind, HType? Element = null, int Size = 0)
     public override string ToString() => Kind switch
     {
         TypeKind.Array => Element + "[" + (Size > 0 ? Size.ToString() : "") + "]",
+        TypeKind.Enum or TypeKind.Flags => Name!,
         _ => Kind.ToString().ToLowerInvariant(),
     };
 
