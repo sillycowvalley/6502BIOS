@@ -443,8 +443,8 @@ the specification: each pass follows its functions one for one.
   statements. `NAME.hst` holds each method's trees as hc2 left them (at a fixed address,
   `Ast.Area`, so hc3 puts them back there and their links still hold), the types hc2 made, each
   declaration hc3 needs (its kind, type, label, parameters and, for a system method, its VM code),
-  the globals with their starting values, and the records used. Not yet on the board: properties
-  and `ref` arguments (each stops with "not supported yet"). The three are in `/bin`, with their
+  the globals with their starting values, and the records used. Not yet on the board: `ref`
+  arguments (they stop with "not supported yet"). The three are in `/bin`, with their
   pages (`man hc`, `hc2`, `hc3`).
 - First limits (*estimates*, settled as the passes are built): 255 methods, 255 constants,
   4 KB of names (the library's qualified names take 1,358 bytes), a unit's text up to 16 KB, a
