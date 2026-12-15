@@ -131,6 +131,11 @@ public sealed class BoardView : UserControl
 
         terminal.Model = emulatedConsole;
         terminal.Send += OnConsoleKeys;
+        terminal.BreakRequested += () =>
+        {
+            if (!showingReal) session.SendBreak();
+            else if (realInstall is not { Running: true }) realLink?.SendBreak();
+        };
         emulatedConsole.Reply += text => session.Send(text);
         realConsole.Reply += text => WriteReal(System.Text.Encoding.ASCII.GetBytes(text));
         terminal.CopyRequested += async () =>

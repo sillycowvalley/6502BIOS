@@ -67,6 +67,9 @@ public sealed class AppSettings
     /// <summary>Whether the window holds the console and nothing else (View → Console Full Client Area, F12 in the console).</summary>
     public bool ConsoleFullClientArea { get; set; }
 
+    /// <summary>Whether a console log starts each line with the time its first byte arrived.</summary>
+    public bool ConsoleLogTimestamps { get; set; }
+
     /// <summary>View → Dark Mode (on for a new installation).</summary>
     public bool DarkMode { get; set; } = true;
 

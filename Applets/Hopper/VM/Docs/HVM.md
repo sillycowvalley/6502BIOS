@@ -29,8 +29,8 @@ so it runs by its name alone.
 
 | Part | Bytes |
 |---|---:|
-| `hvm` | 13,583 |
-| `hvmf` | 17,358 |
+| `hvm` | 13,730 |
+| `hvmf` | 17,530 |
 | `hasm` | 5,917 |
 
 ## The machine
@@ -354,7 +354,9 @@ not become the program's exit status.
 ## Faults
 
 A fault prints `fault 0xNN at 0xOOOO` (the offset in the image just past the instruction's opcode
-or operand) and ends the program with the exit status `Failed`. Ctrl+C or the NMI button ends it
+or operand) and ends the program with the exit status `Failed`. When the program has a line map
+(`name.hsm`, `hc -g`), `hvm` then chains `hd -l name OOOO`, which prints the fault's source line
+under it (`/usr/src/hopper/bad.hs(7)`). Ctrl+C or the NMI button ends it
 wherever it is.
 
 | Code | Fault |

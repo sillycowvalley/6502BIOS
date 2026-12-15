@@ -58,6 +58,10 @@ also writes the line map
 .IR name .hsm
 beside the program: for each instruction, the file and line it comes from, the lines
 the IDE's compiler gives.
+After a fault,
+.B hvm
+then prints the fault's source line (see
+.BR hd (1)).
 The program is the same with or without
 .BR \-g .
 .PP
@@ -117,6 +121,7 @@ the Hopper library
 while it is there, an error line is also written to it, for
 .BR turbo (1)
 .SH "SEE ALSO"
+.BR hd (1),
 .BR hc2 (1),
 .BR hc3 (1),
 .BR hasm (1),

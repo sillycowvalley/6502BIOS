@@ -2671,27 +2671,11 @@ HALT:
     const string extHsm   = ".hsm";
 
     // When the program has a line map (name.hsm, hc -g), "hd -l name OOOO" (T1, T0) is chained:
-    // it prints the fault's source line. (The check comes first: Exists may use the buffer.)
+    // it prints the fault's source line
     faultLine()
     {
-        LDX #0
-        copyName();
-        if (NC) { return; }
-        LDY #0
-        loop
-        {
-            LDA extHsm, Y
-            STA Address.HexBuffer, X
-            if (Z) { break; }
-            INX
-            INY
-        }
-        LDA #(Address.HexBuffer % 256)
-        STA ZP.STRL
-        LDA #(Address.HexBuffer / 256)
-        STA ZP.STRH
-        LDA # File.FileType.Any
-        File.Exists();
+        LDA #1
+        Args.GetArg();
         if (NC) { return; }
         LDX #0
         loop
@@ -2701,7 +2685,35 @@ HALT:
             STA Address.HexBuffer, X
             INX
         }
-        copyName();
+        LDY #0
+        loop
+        {
+            LDA [ZP.STR], Y
+            STA Address.HexBuffer, X
+            if (Z) { break; }
+            INX
+            INY
+            CPY #48
+            if (Z) { return; }      // too long for a chained line
+        }
+        PHX                         // the name's end: ".hsm" there for a moment
+        LDY #0
+        loop
+        {
+            LDA extHsm, Y
+            STA Address.HexBuffer, X
+            if (Z) { break; }
+            INX
+            INY
+        }
+        LDA #((Address.HexBuffer + 7) % 256)    // (after "@hd -l ")
+        STA ZP.STRL
+        LDA #((Address.HexBuffer + 7) / 256)
+        STA ZP.STRH
+        LDA # File.FileType.Any
+        File.Exists();
+        PLX
+        if (NC) { return; }
         LDA #' '
         STA Address.HexBuffer, X
         INX
@@ -2715,29 +2727,6 @@ HALT:
         LDA #(Address.HexBuffer / 256)
         STA ZP.STRH
         Args.Chain();
-    }
-
-    // The program's name (argument 1) at Address.HexBuffer, X on; X at its end. C clear if it
-    // is not there or too long for a chained line.
-    copyName()
-    {
-        PHX
-        LDA #1
-        Args.GetArg();
-        PLX
-        if (NC) { return; }
-        LDY #0
-        loop
-        {
-            LDA [ZP.STR], Y
-            STA Address.HexBuffer, X
-            if (Z) { break; }
-            INX
-            INY
-            CPX #50
-            if (Z) { CLC return; }
-        }
-        SEC
     }
 
     // A as two hex digits at Address.HexBuffer, X on

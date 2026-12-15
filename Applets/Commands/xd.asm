@@ -1,6 +1,6 @@
-program Hd
+program Xd
 {
-    // hd path: prints the file in hex, 16 bytes to a line, each line led by its offset
+    // xd path: prints the file in hex, 16 bytes to a line, each line led by its offset
     // ("0180: 4C 23 0B ..."), so a file on the card can be checked byte for byte.
 
     #define CPU_65C02

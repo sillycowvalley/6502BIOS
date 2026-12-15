@@ -26,8 +26,8 @@ Both derive from `HopperBoard`, which holds the CPU, the VIA, the I2C bus, the s
   transmitter while the host's CTS is off; auto-RTS turns RTS off at the trigger level (15 bytes for
   trigger 14) and the host stops sending, so pasting never overruns. A byte that arrives at a full
   FIFO is lost with the overrun bit set. A transmitted XOFF holds the host's input until XON. Loopback (MCR bit 4) is
-  modelled. A divisor of 0 stops the line until the firmware sets one. Not modelled: parity,
-  framing and break errors.
+  modelled. A divisor of 0 stops the line until the firmware sets one. A BREAK from the host (`SendBreak`) arrives as a 0 byte with LSR BI set. Not modelled: parity
+  and framing errors.
 - **VIA**: ports, both timers and the interrupt flags; enough for the BIOS's 1 ms tick, GPIO and I2C.
 - **CompactFlash** (v2, `CompactFlash`): the eight True IDE task-file registers over a disk image of
   512-byte sectors (32 MB by default); IDENTIFY, READ / WRITE SECTORS (LBA), SET FEATURES 8-bit
