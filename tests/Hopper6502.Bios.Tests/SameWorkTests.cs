@@ -163,7 +163,7 @@ public class SameWorkTests
     internal static class Recorded
     {
         public const long SieveAsm = 10_659_421;
-        public const long SieveC = 12_613_012;
+        public const long SieveC = 11_483_251;
         public const long FiboAsm = 190_865;
         public const long FiboVm = 2_036_352;
         public const long MandelbrotAsm = 58_409_570;

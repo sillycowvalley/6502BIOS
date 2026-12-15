@@ -39,7 +39,7 @@ which writes `sieve.asm` and chains to `asm`: [CC.md](../Applets/C/Docs/CC.md)).
 
 | Benchmark | Assembly | C | C cycles | C is slower by |
 |---|---:|---:|---:|---:|
-| BYTE sieve | 0.76 s | 0.90 s (`sieve.c`) | 12,565,020 | 1.19 x |
+| BYTE sieve | 0.76 s | 0.82 s (`sieve.c`) | 11,435,180 | 1.08 x |
 | Mandelbrot | 4.17 s | 3.55 s (`mandel.c`) | 49,717,332 | 0.85 x |
 
 `mandel.c` is quicker than `Mandelbrot.asm`: its divides (by 50 and 100) skip the passes no
@@ -83,7 +83,7 @@ by `pas`, which chains to `asm` (`pas sieve` makes `sieve`), and measured as abo
 
 | Benchmark | File | Cycles | Seconds at 14 MHz | Against assembly | Against C |
 |---|---|---:|---:|---:|---:|
-| BYTE sieve | `sieve.pas` | 14,606,134 | 1.04 | 1.38 x | 1.16 x |
+| BYTE sieve | `sieve.pas` | 14,606,134 | 1.04 | 1.38 x | 1.28 x |
 | Fibo | `fibo.pas` | 800,651 | 0.06 | 6.6 x | |
 | Mandelbrot | `mandel.pas` | 50,998,111 | 3.64 | 0.87 x | 1.03 x |
 | NRL | `nrl.pas` (a longint sum) | 1,266,472 | 0.09 | 0.88 x | |
@@ -120,9 +120,9 @@ the prompt):
 
 | | Assembly | C | VM |
 |---|---:|---:|---:|
-| Seconds at 14 MHz | 0.76 | 0.90 | 5.84 |
-| Cycles | 10,659,421 | 12,613,012 | 81,767,196 |
-| Slower than assembly by | 1 x | 1.18 x | 7.7 x |
+| Seconds at 14 MHz | 0.76 | 0.82 | 5.84 |
+| Cycles | 10,659,421 | 11,483,251 | 81,767,196 |
+| Slower than assembly by | 1 x | 1.08 x | 7.7 x |
 
 The assembly figure is the board's own `asm` build; the IDE's runs 0.76 s too, 5 bytes smaller
 ([Asm.md](../Docs/Asm.md#optimiser)).
