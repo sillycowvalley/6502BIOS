@@ -17,7 +17,7 @@ Compiling and running never happen at once, so cc's slots overlap a program's.
 
 | Address | Unit | What |
 |---|---|---|
-| 0x5B-0x5F | AsmGen (cc2) | Tail calls: the function's label, a tail call written, the return's and the last statement's expressions (low; the last's high byte at 0x8F) |
+| 0x5B-0x5F | AsmGen (cc2) | Tail calls: the function's label, the tail call written, the call that may be one, and the function's last statement (low; its high byte at 0x8F) |
 | 0x60-0x63 | CC | The source's and the output's names |
 | 0x64-0x6F | AsmGen | The frame planner's rows, places and bit mask; a binary operation's left side; where a result goes |
 | 0x70-0x7C | Lexer | Line, characters, token buffer, type and value (in cc2: AsmGen's multiply by a constant at 0x70-0x71 and 0x73-0x74, its labels and walks at 0x76-0x7A, the statement being written at 0x72 and 0x75 (for a call's saves), 0x7B-0x7C its constant's top digit and an index) |

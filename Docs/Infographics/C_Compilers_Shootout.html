@@ -84,10 +84,10 @@ footer { margin:8px 20px 0 20px; font-size:12.5px; color:var(--muted); display:f
       <h2>BYTE sieve <small><code>sieve.c</code>: 8191 flags, 10 iterations, 1899 primes</small></h2>
       <table>
         <tr><th>Compiler</th><th class="n">Cycles</th><th class="n">Seconds</th><th class="n">Bytes</th><th class="n">Against cc</th><th></th></tr>
-        <tr class="h"><td class="m">cc (ours)</td><td class="n">11,435,180</td><td class="n">0.78</td><td class="n">505</td><td class="n">1 x</td><td class="bar"><span class="cc" style="width:102px"></span></td></tr>
-        <tr><td class="m">Oscar64</td><td class="n">15,866,668</td><td class="n">1.08</td><td class="n">1,283</td><td class="n win">1.39 x</td><td class="bar"><span class="oscar" style="width:141px"></span></td></tr>
-        <tr><td class="m">llvm-mos</td><td class="n">21,118,919</td><td class="n">1.43</td><td class="n">4,557</td><td class="n win">1.85 x</td><td class="bar"><span class="llvm" style="width:188px"></span></td></tr>
-        <tr><td class="m">cc65</td><td class="n">62,639,963</td><td class="n">4.25</td><td class="n">2,026</td><td class="n win">5.5 x</td><td class="bar"><span class="cc65" style="width:560px"></span></td></tr>
+        <tr class="h"><td class="m">cc (ours)</td><td class="n">9,826,364</td><td class="n">0.67</td><td class="n">512</td><td class="n">1 x</td><td class="bar"><span class="cc" style="width:88px"></span></td></tr>
+        <tr><td class="m">Oscar64</td><td class="n">15,866,668</td><td class="n">1.08</td><td class="n">1,283</td><td class="n win">1.61 x</td><td class="bar"><span class="oscar" style="width:141px"></span></td></tr>
+        <tr><td class="m">llvm-mos</td><td class="n">21,118,919</td><td class="n">1.43</td><td class="n">4,557</td><td class="n win">2.15 x</td><td class="bar"><span class="llvm" style="width:188px"></span></td></tr>
+        <tr><td class="m">cc65</td><td class="n">62,639,963</td><td class="n">4.25</td><td class="n">2,026</td><td class="n win">6.4 x</td><td class="bar"><span class="cc65" style="width:560px"></span></td></tr>
       </table>
     </section>
     <section class="panel">
@@ -126,7 +126,7 @@ footer { margin:8px 20px 0 20px; font-size:12.5px; color:var(--muted); display:f
     <section class="panel">
       <h2>The score</h2>
       <div class="big">
-        <div><b>1.85×</b><span>cc's sieve beats llvm-mos's; 1.39× Oscar64's</span></div>
+        <div><b>2.15×</b><span>cc's sieve beats llvm-mos's; 1.61× Oscar64's</span></div>
         <div><b>1st</b><span>cc on the sieve, the Mandelbrot and Fibo, against all three</span></div>
         <div><b>1%</b><span>llvm-mos's lead on the cruncher</span></div>
       </div>

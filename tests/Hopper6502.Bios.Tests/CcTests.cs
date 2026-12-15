@@ -296,6 +296,50 @@ public class CcTests
     }
 
     /// <summary>
+    /// tests/TestData/C/ordered.c: pointer loops tested in order (steps other than 1, up and down,
+    /// <, <=, >, >=, the step last or not), over bounds that cross pages and end on every byte of
+    /// one. What it prints is worked out here, the program line for line with 16-bit ints.
+    /// </summary>
+    [Fact]
+    public void OrderedLoops()
+    {
+        var m = Card(TestPaths.Repo(Path.Combine("tests", "TestData", "C", "ordered.c")));
+        Build(m, "ordered");
+        string text = Run(m, "/c/ordered");
+        log.WriteLine(text);
+        Assert.Equal(OrderedLoopsPrints(), text);
+    }
+
+    private static string OrderedLoopsPrints()
+    {
+        var a = new byte[700];
+        short n = 0, t = 0, c = 0;
+        int k;
+        for (int b = 0; b < 600; b++)
+        {
+            for (int s = 2; s < 12; s += 3)
+            {
+                for (k = 1; k <= b; k += s) a[k] = 1;
+                n += (short)k;
+                for (k = 0; k < b; ) { a[k] = 2; k += s; t += (short)k; }
+                n += (short)k;
+                for (k = b; k >= 2; k -= s) a[k] = 6;
+                n += (short)k;
+            }
+            for (k = 1; k < b; k += 7) a[k] = 3;
+            n += (short)k;
+            for (k = b; k >= 3; k -= 5) a[k] = 4;
+            n += (short)k;
+            for (k = b + 50; k > 40; ) { a[k] = 5; k -= 6; t++; }
+            n += (short)k;
+            for (k = 3; k <= b; k += 256) a[k] = 7;
+            n += (short)k;
+        }
+        for (k = 0; k < 700; k++) c = (short)(c + c + c + a[k]);
+        return $"{n} {t} {c}\n";
+    }
+
+    /// <summary>
     /// tests/TestData/C/conds.c: &&, || and ! in if, else, while and for (as branches) and as values
     /// (0 or 1); the right side runs only when the left did not decide (i++ && f() ...); nested and
     /// negated comparisons; signed, char and long sides; constants.
@@ -394,6 +438,25 @@ public class CcTests
         string text = Run(m, "/c/tail");
         log.WriteLine(text);
         Assert.Equal("21 21 1\n373\n750\n1001\n100\n", text);
+    }
+
+    /// <summary>
+    /// tests/TestData/C/tail2.c: a recursive function's last call to another function drops its
+    /// frame before the callee's arguments are stored, then calls and returns (asm makes that a
+    /// JMP). isEven and isOdd go 1000 deep (without tail calls the 6502 stack would overrun); big
+    /// and step pass on to each other with 9 and 6 parameter bytes, step to fin in zero page; pong
+    /// calls mark with a return after it; mix keeps a call that is not a tail call.
+    /// </summary>
+    [Fact]
+    public void GeneralTailCalls()
+    {
+        var m = Card(TestPaths.Repo(Path.Combine("tests", "TestData", "C", "tail2.c")));
+        Build(m, "tail2");
+        string asm = System.Text.Encoding.ASCII.GetString(m.Disk.Read("c/tail2.asm"));
+        log.WriteLine(asm);
+        string text = Run(m, "/c/tail2");
+        log.WriteLine(text);
+        Assert.Equal("1 1 0\n203 410\n1094\n50\n", text);
     }
 
     /// <summary>
@@ -509,7 +572,7 @@ public class CcTests
     {
         string src = File.ReadAllText(Sample("fmandel.c"));
         var sb = new StringBuilder();
-        for (int i = 0; i < 57; i++)
+        for (int i = 0; i < 58; i++)
             sb.Append($"int f{i}(int a, int b) {{\n    int c;\n    c = a * b + {i};\n    if (c > 100) {{\n        c = c - a;\n    }}\n    return c;\n}}\n\n");
         int at = src.IndexOf("void main(", StringComparison.Ordinal);
         var m = Card(Sample("hello.c"), ("c/big.c", src[..at] + sb + src[at..]));

@@ -36,13 +36,13 @@ there (turbo makes it before a compile), cc, cc2 and asm also write their error 
 
 The `Lexer`, `Parser` and `AST` units build the tree (in `cc`); `AsmGen.asm` writes the program
 through `AsmOut.asm`, which tidies it as it goes ([below](#the-peephole-window)) (in `cc2`). The
-`.asm` it writes can be read and changed. `cc` is 7.9 KB (8,086 bytes), `cc2` 19.1 KB (19,585).
+`.asm` it writes can be read and changed. `cc` is 7.9 KB (8,086 bytes), `cc2` 19.0 KB (19,410).
 
 ## Two programs
 
 Each program loads at 0x0B00 and has the RAM its code does not use, so the tree and the generator's
 tables get the room the other half's code would take. They meet at `Tree.treePage`
-(`Applets/C/Tree.asm`), the page after the larger program (0x5B00):
+(`Applets/C/Tree.asm`), the page after the larger program (0x5A00):
 
 - `cc` first takes the pages below `treePage` from the heap, then a 68-byte block at its start, so
   the whole tree is built from `treePage * 256` up. It saves that memory, from `treePage * 256` to
@@ -61,9 +61,9 @@ once, not at each use, and two names are the same if their addresses are: cc2's 
 (`AST.FindVariable`, `FindConstant`, `FindFunction`) compare two bytes, not the letters.
 
 `CcTests.TreePage` checks that both programs end below `treePage` and that it is no higher than it
-needs to be. The largest program: `fmandel.c` with 57 more functions of 8 lines each compiles (58
+needs to be. The largest program: `fmandel.c` with 58 more functions of 8 lines each compiles (59
 run `cc2` out of memory); with a copy of each name at each use, 51 did, and as one program cc took
-40 (`CcTests.ALargeProgramFits` compiles 57).
+40 (`CcTests.ALargeProgramFits` compiles 58).
 `cc hello` takes 0.20 s, 0.02 s more than as one program (the second load and the tree's file).
 
 ## Speed
@@ -73,20 +73,32 @@ The old cc compiled to a 32-bit stack machine; this one writes 8, 16 and 32-bit 
 
 | Benchmark | The old cc (a stack machine) | cc | Assembly |
 |---|---:|---:|---:|
-| `sieve.c` | 10.26 s, 2,051 bytes | 0.78 s, 505 bytes | 0.72 s, 285 bytes |
+| `sieve.c` | 10.26 s, 2,051 bytes | 0.67 s, 512 bytes | 0.72 s, 285 bytes |
 | `mandel.c` | 15.68 s | 3.33 s, 1,036 bytes | 2.93 s, 792 bytes |
 
 Figures and tests: [Benchmarks/README.md](../../../Benchmarks/README.md).
 
-**Tail calls.** A call to the function itself that is its last action (`return f(...)`, or a
-`void` function's last statement) is no call: the arguments are worked out as for a call (all
-but the last on the 6502 stack, so none is stored before every one is worked out: `gcd(b, a % b)`
-swaps safely), stored into the function's own parameters, and a `JMP` goes back to a label after
-the move of `FP` for its locals (or at its start, for a recursive function in zero page). No frame
-is made or dropped, nothing is saved, and the frames block does not grow, so such a loop can go any
-depth. A function that keeps a frame (not `main`), and a recursive one in zero page, gets that
-label. `Fibo.c`'s `fibo(n - 2)` is one: 1596 calls instead of 3193. Test:
-`CcTests.TailCalls` (`tests/TestData/C/tail.c`).
+**Tail calls.** A call that is a function's last action (`return f(...)`, a call a `return;`
+follows, or the function's last statement) in a function that keeps a frame (not `main`), or in a
+recursive function in zero page, is a tail call. Its arguments are worked out as for any call, all
+but the last on the 6502 stack, so none is stored before every one is worked out (from the
+caller's parameters and locals: `gcd(b, a % b)` swaps safely).
+
+- **To itself**: they are stored into the function's own parameters and a `JMP` goes back to a
+  label after the move of `FP` for its locals (after the stack check at the start, for a
+  recursive function in zero page; such a call saves nothing). No frame is made or dropped.
+  `Fibo.c`'s `fibo(n - 2)` is one: 1596 calls instead of 3193.
+- **To another function**: the caller's frame goes first. `FP` moves once by the frame's bytes
+  less the callee's parameters' (inline, by the difference; nothing when they are equal; all of the
+  frame for a callee in zero page), then the arguments are stored as for a
+  call and the call is followed by its `return` with no move of `FP`: asm makes that `JSR`, `RTS` one
+  `JMP`, and the callee returns to the caller's caller.
+
+Either way neither the 6502 stack nor the frames block grows, so a chain of tail calls can go any
+depth (`isEven` and `isOdd` calling each other 1000 deep). Another function in zero page needs none
+of this: asm already makes its last `JSR`, `RTS` a `JMP`. cc has no `&` and no function pointers, so
+no callee can hold a pointer into the frame that goes. Tests: `CcTests.TailCalls`
+(`tests/TestData/C/tail.c`) and `CcTests.GeneralTailCalls` (`tail2.c`).
 
 ## Calls
 
@@ -291,11 +303,45 @@ and the loop is tested at its bottom, jumping back to its top (`Lnn:`; `break` g
 | The loop | Its test | Before the loop |
 |---|---|---|
 | One step, of 1 or -1 | `p != end` (the end one past the bound for `<=` and `>=`) | The condition, unless the `for` starts `v` at a constant that meets it |
-| Steps up (`<`, `<=`) | `p < end`, `p <= end`; a step that carries ends the loop; an end past 0xFFFF is 0xFFFF | The condition |
-| Steps down to a constant (`>`, `>=`) | `p > end`, `p >= end`; a step that borrows ends the loop | The condition |
+| Steps up (`<`, `<=`) | `p < end`, `p <= end`, in order; a step that carries ends the loop; an end past 0xFFFF is 0xFFFF | The condition |
+| Steps down to a constant (`>`, `>=`) | `p > end`, `p >= end`, in order; a step that borrows ends the loop | The condition |
 
 A loop tested in order must index `a[v]` in its first statement, so that `p` stays in memory
-while the loop runs.
+while the loop runs. Its test looks at the high bytes first and at the low bytes only when they
+are the same, and a step written last (nothing after it, as in `k += prime` closing a `while`)
+leaves `p`'s high byte in A, so the test does not load it again. `sieve.c`'s inner loop is
+
+```
+    CLC
+    L0A:
+    LDA #0x00
+    STA [0x80]      // flags[k] = 0
+    LDA 0x80        // k += prime (C is clear here)
+    ADC 0x7A
+    STA 0x80
+    LDA 0x81
+    ADC 0x7B
+    STA 0x81
+    BCS L0B         // past 0xFFFF
+    CMP 0x83        // the end's high byte
+    BCC L0A
+    BNE L0B
+    LDA 0x80
+    CMP 0x82
+    BCC L0A
+    BNE L0B
+    CLC
+    BCC L0A
+L0B:
+```
+
+33 cycles a store while `p`'s page is below the end's (`Benchmarks/Sieve.asm`'s strike takes 44).
+Up: `BCC Lnn`, `BNE Lnn+1`, then the low bytes, `BCC Lnn` (and for `<=` `BNE Lnn+1`, `CLC`,
+`BCC Lnn`); down: `BCC Lnn+1`, `BNE Lnn`, the low bytes, (`BEQ Lnn+1` for `>`) `BCS Lnn`. Every way
+back to the top leaves C as a step's `CLC` (up) or `SEC` (down) would, and the loop sets it so
+before its top, so a step needs neither when nothing that may change C comes before it in the
+body (every line but `LDA`, `STA`, `STZ`, `PHA`, `PLA`, `TXA` and `TYA` sets AsmOut's `Touched`,
+so a label, a branch or a call does too).
 
 A loop stepping up by 1 and tested with `!=` is a **Y loop** when nothing in it uses `Y` (no
 calls, `*`, `/`, `%`, floats, or other `p[i]` with a `char` or constant `i`) and it is in no other
@@ -441,9 +487,14 @@ Tests: `tests/Hopper6502.Bios.Tests/OledUnitTests.cs`.
   stack, and small writing helpers) won back 0.7 KB.
 - A pointer loop's set-up (the end and `p`) is a little larger
   than the index code it replaces.
+- A Y loop that only stores a constant (`sieve.c`'s fill) loads the constant again for each byte
+  (`LDA #0x01`, `STA [p], Y`: 13 cycles a byte, the assembly's 11). Keeping it in A (and testing
+  the page with X) would take 1.4% off the sieve, but its code (about 200 bytes) does not fit
+  below `Tree.treePage` (`cc2` has 63 bytes to spare).
+- The inner loop's end (`a + the bound`) is worked out each time the loop starts, though neither
+  changes in the loop around it.
 - A value that goes to a frame variable (a large recursive function's) always passes through `ZP.TOP`.
-- Only a function's tail calls to itself become jumps; a tail call to another function is a call.
-  A call to a function with a frame still costs it: two moves of `FP` and its arguments' stores
+- A call to a function with a frame still costs it: two moves of `FP` and its arguments' stores
   ([above](#function-calls)).
 - Recursion in zero page is limited by the 6502 stack (about 50 levels for `fibo`, fewer with
   more to save; [The 6502 stack](#calls)); a recursive function in a frame is not, but is slower.
@@ -452,7 +503,7 @@ Tests: `tests/Hopper6502.Bios.Tests/OledUnitTests.cs`.
   path writes it first. Only a one-parameter function's calls to itself work their argument out
   in place.
 - Saving around calls, working one argument out in place and the stack check take about 750 bytes
-  of cc2, which sets `treePage` (0x5B) and so the largest program.
+  of cc2, which sets `treePage` (0x5A) and so the largest program.
 - A call's name is still compared letter by letter with the built-in functions' names (`printf`
   ...), and `main` by its letters: they are not in the name table.
 - Programs with more than 64 functions are not taken.
@@ -464,7 +515,7 @@ Tests: `tests/Hopper6502.Bios.Tests/OledUnitTests.cs`.
 - Compiling: asm takes most of the time (snake.c: cc 0.9 s, asm 3.7 s).
 
 Tests: `tests/Hopper6502.Bios.Tests/CcTests.cs` (the samples, the tools Type, HexDump, ZP and
-Capture, `tests/TestData/C/features.c`, `loops.c` (pointer loops and the loops beside them),
+Capture, `tests/TestData/C/features.c`, `loops.c` (pointer loops and the loops beside them), `ordered.c` (pointer loops tested in order, crossing pages and ending on every byte of one),
 `conds.c` (`&&`, `||` and `!` as branches and as values),
 `mul.c` and `mulcall.c` (multiplies by constants, inline and through `CMath`), `carry.c` (adds
 and subtracts that carry into a high byte),
