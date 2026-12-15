@@ -87,8 +87,9 @@ Any other ID returns C clear with `ErrorID.InvalidSystemCall`, and so do the IDs
 - The Long maths IDs `0x34`-`0x4A` (all but LongPrint, `0x3E`) are kept free: the code is in
   `Applets/System/Long.asm`, which an applet carries only the methods it calls of. See
   [32-bit integer maths](#32-bit-integer-maths).
-- The float IDs `0x52`-`0x5E` are kept free: the code is in `Applets/System/Float.asm`, which an
-  applet that wants floats uses (it carries the code, about 1.4K). See [Floating point](#floating-point).
+- The float IDs `0x52`-`0x5E` are kept free: the code is in `Applets/System/Float.asm` (and its
+  faster `FloatAdd.asm` and `FloatMul.asm`), which an applet that wants floats uses (it carries the
+  code it calls). See [Floating point](#floating-point).
 - FileDir (`0x0C`) is gone: `ls` (in `/bin`) lists a folder with FileEntry.
 - FlashErase and FlashWrite exist only in the v3 board's BIOS (`BIOS/V3/`).
 - The v3 BIOS has no folder calls (`0x78`-`0x80`) or MemAllocateRaw, and still has FileDir and the float calls.
@@ -402,7 +403,7 @@ calls (Long.Mul alone does not bring Div), and a call is a `JSR`, not a trip thr
 
 IEEE 754 single precision in `NEXT` and `TOP`. The v2 BIOS has no float calls (to make room for
 folders in the 8K ROM): `Applets/System/Float.asm` is the code, and an applet that uses it carries
-it (about 1.4K). The calls are methods of its unit `Float`; they use `M0`-`M17` as scratch and do
+what it calls (fmandel's floats are about 2.7K, with FloatAdd and FloatMul). The calls are methods of its unit `Float`; they use `M0`-`M17` as scratch and do
 not keep Y. IDs `0x52`-`0x5E` answer `InvalidSystemCall` (the v3 BIOS still has them).
 
 | Method | Result |
@@ -414,6 +415,8 @@ not keep Y. IDs `0x52`-`0x5E` answer `InvalidSystemCall` (the v3 BIOS still has 
 | `Float.ToLong` | `NEXT = (long)NEXT` |
 | `Float.FromLong` | `NEXT = (float)NEXT`: the long in `NEXT`, rounded to nearest (ties to even) |
 | `Float.Print` | Prints the float in `TOP` in decimal; A = the number of fraction digits (0-9) |
+| `Float.AddTo`, `Float.SubTo`, `Float.MulTo` | As Add, Sub and Mul, into `NEXT` with X = 0 or into `TOP` with X = `Float.ToTop` |
+| `FloatAdd.AddTo`, `FloatAdd.SubTo`, `FloatMul.Mul`, `FloatMul.MulTo` | The same results, faster: `Applets/System/FloatAdd.asm` and `FloatMul.asm` (C's and Pascal's `CFloat` use them) |
 | `Float.LT`, `Float.EQ`, `Float.NE`, `Float.GE`, `Float.LE`, `Float.GT` | C = the comparison |
 
 **Behaviour**
@@ -427,21 +430,27 @@ not keep Y. IDs `0x52`-`0x5E` answer `InvalidSystemCall` (the v3 BIOS still has 
   9). The digits are those of the exact value rounded at the last one printed, halves away from
   zero (`2.5` with A = 0 prints `3`; `float.MaxValue` prints all 39 digits). NaN prints `nan`,
   the infinities `inf` and `-inf`. It keeps `NEXT` and uses up to 50 bytes of the stack.
-- `TOP` is not changed.
-- Speed: Mul multiplies by the multiplier a byte at a time with the eight shift-and-add steps
-  written out, adding the multiplicand less one with the carry set; it skips the multiplier's zero
-  bytes, takes as the multiplier the operand whose low mantissa byte is zero (such as `2.0` or
-  `0.75`), and does no multiplying at all by a power of two. Add unpacks the operand with the
-  larger exponent as the first (no exchange), then lines up the other a byte at a time, then a
-  bit. Operands that are both ordinary numbers skip the checks for zero, infinity and NaN, and
-  the comparisons work on the bit patterns without unpacking. The Mandelbrot samples
-  (`fmandel.c`, `mandoled.asm`) draw the whole set in 33.2 s and 31.6 s at 14.7456 MHz.
+- `TOP` is not changed, but by the `To` calls with X = `Float.ToTop`.
+- Speed: Float's own Mul is small: a multiplier byte at a time, eight shift-and-add steps in a
+  loop, skipping the multiplier's zero bytes, and no multiplying by a power of two. FloatMul's
+  multiplies by quarter squares (a x b = (a+b)^2/4 - (a-b)^2/4, from 2K of tables it builds in
+  the heap on its first call: then `IDX`, `ACC` and X are kept, and with no room it leaves the
+  product to Float's Mul): nine 8 x 8 products, six for a square (the same mantissa on both
+  sides), none for a power of two (the exponents are added). FloatAdd lines up the operand with
+  the smaller exponent a byte at a time, then a bit, and answers x + 0 and 0 + y without adding.
+  Operands that are both ordinary numbers skip the checks for zero, infinity and NaN, and the
+  comparisons work on the bit patterns without unpacking. The Mandelbrot samples (`fmandel.c`,
+  `mandoled.asm`, both with FloatMul and FloatAdd) draw the whole set in 23.9 s and 24.1 s at
+  14.7456 MHz.
 
-`Long.asm` uses no other unit, and `Float.asm` only `FloatPrint.asm` beside it (Print's digits,
-a separate file to keep each under the 32K a BIOS file holds): outside themselves they name only
-`ZP`'s `TOP`, `NEXT`, `M0`-`M17`, `LastError` and `BIOSDISPATCH`, and make their BIOS calls
-(LongPrint, PrintChar) by number. An applet gets those names from `Interface/ZeroPage.asm`, a C program from
-`Applets/C/Runtime/CZP.asm`.
+`Long.asm` uses no other unit, `Float.asm` only `FloatPrint.asm` beside it (Print's digits, a
+separate file to keep each under the 32K a BIOS file holds), and `FloatMul.asm` (with
+`FloatSq.asm`) and `FloatAdd.asm` only Float. Each of the last three is under 10,000 bytes, so
+asm reads it as source (no pre-built image: mku, which reads every unit from source, could not
+build one with Float's source beside it). Outside themselves they name only `ZP`'s `TOP`,
+`NEXT`, `M0`-`M17`, `LastError`, `ACC`, `IDX` and `BIOSDISPATCH`, and make their BIOS calls
+(LongPrint, PrintChar, MemAllocate) by number. An applet gets those names from
+`Interface/ZeroPage.asm`, a C program from `Applets/C/Runtime/CZP.asm`.
 
 ---
 

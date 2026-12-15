@@ -209,11 +209,11 @@ These figures are at 14.7456 MHz on the v2 board, from `BenchmarkTests` and `Asm
 | `cc hello` (cc, cc2, then asm) | 2,976,598 cycles | 3,134,917 |
 | asm `sieve.asm` | 5,338,196 (0.36 s) | 5,465,734 (0.37 s) |
 | asm `snake.asm` | 31,462,906 (2.13 s) | 24,923,856 (1.69 s) |
-| asm `fmandel.asm` | 29,419,595 (2.00 s) | 20,287,861 (1.38 s) |
+| asm `fmandel.asm` | 39,112,686 (2.65 s) | 30,895,904 (2.10 s) |
 | Free after `hello.asm` | 31,608 bytes | 31,368 |
 | Free after `sieve.asm` | 29,003 | 28,763 |
 | Free after `snake.asm` | 8,246 | 11,489 |
-| Free after `fmandel.asm` | 8,636 | 12,966 |
+| Free after `fmandel.asm` | 1,168 | 5,651 |
 
 asm's code is 15,071 bytes and ends at 0x45DF, so its arena starts at 0x4600.
 

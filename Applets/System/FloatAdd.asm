@@ -23,6 +23,20 @@ unit FloatAdd
     const byte r0     = ZP.M14;
     const byte dest   = ZP.M17;
 
+    // NEXT = NEXT + TOP, as Float.Add
+    Add()
+    {
+        LDX #0
+        AddTo();
+    }
+
+    // NEXT = NEXT - TOP, as Float.Sub
+    Sub()
+    {
+        LDX #0
+        SubTo();
+    }
+
     // X = 0 (NEXT) or Float.ToTop (TOP): that one = NEXT + TOP, as Float.AddTo
     AddTo()
     {

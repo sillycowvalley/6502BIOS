@@ -188,7 +188,7 @@ public class BenchmarkTests
         public const long Save32 = 900_491;
         public const long CcHello = 2_976_598;
         public const long CcHelloImages = 3_134_917;
-        public const long RunHello = 56_712;
+        public const long RunHello = 66_715;
         public const long Vasm = 310_121;
         public const long VasmSieve = 876_494;
         public const long Vm = 158_822;
@@ -197,13 +197,13 @@ public class BenchmarkTests
         public const long EditOpen = 1_343_315;
         public const long EditSave = 4_331_891;
         public const long CFile = 503_675;
-        public const long Hex = 21_354_862;
+        public const long Hex = 25_136_670;
         public const long LoadVasm = 611_348;
         public const long AsmSieveC = 5_338_196;
         public const long AsmSnakeC = 31_462_906;
-        public const long AsmFmandelC = 29_419_595;
+        public const long AsmFmandelC = 39_112_686;
         public const long AsmSieveCImages = 5_465_734;
         public const long AsmSnakeCImages = 24_923_856;
-        public const long AsmFmandelCImages = 20_287_861;
+        public const long AsmFmandelCImages = 30_895_904;
     }
 }

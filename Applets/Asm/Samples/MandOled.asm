@@ -2,7 +2,7 @@ program MandOled
 {
     // The Mandelbrot set in IEEE floats on a 128 x 64 OLED, in Hopper Assembly: the same picture
     // as Applets/C/Samples/fmandel.c. Each point is iterated z = z * z + c up to 24 times with
-    // System/Float.asm; a point that never escapes is drawn with the C runtime's COled unit.
+    // System/Float.asm (its faster FloatMul and FloatAdd); a point that never escapes is drawn with the C runtime's COled unit.
     // It fills in 8 rows at a time; any key stops it.
     //
     // Build it on the board, where Install /usr put the units it uses:
@@ -15,6 +15,8 @@ program MandOled
 
     uses "/usr/include/c/czp"
     uses "/usr/include/system/float"
+    uses "/usr/include/system/floatmul"
+    uses "/usr/include/system/floatadd"
     uses "/usr/include/c/coled"
     uses "/usr/include/c/cprint"
     uses "/usr/include/c/cio"
@@ -114,19 +116,19 @@ program MandOled
             loadNext();
             LDX #zx
             loadTop();
-            Float.Mul();
+            FloatMul.Mul();
             LDX #xx
             storeNext();
             LDX #zy                     // yy = zy * zy
             loadNext();
             LDX #zy
             loadTop();
-            Float.Mul();
+            FloatMul.Mul();
             LDX #yy
             storeNext();
             LDX #xx                     // xx + yy > 4: out
             loadTop();
-            Float.Add();
+            FloatAdd.Add();
             LDA #(four % 256)
             LDY #(four / 256)
             loadConst();
@@ -136,24 +138,24 @@ program MandOled
             loadNext();
             LDX #zy
             loadTop();
-            Float.Mul();
+            FloatMul.Mul();
             LDA #(two % 256)
             LDY #(two / 256)
             loadConst();
-            Float.Mul();
+            FloatMul.Mul();
             LDX #cy
             loadTop();
-            Float.Add();
+            FloatAdd.Add();
             LDX #zy
             storeNext();
             LDX #xx                     // zx = xx - yy + cx
             loadNext();
             LDX #yy
             loadTop();
-            Float.Sub();
+            FloatAdd.Sub();
             LDX #cx
             loadTop();
-            Float.Add();
+            FloatAdd.Add();
             LDX #zx
             storeNext();
             INC n
@@ -200,7 +202,7 @@ program MandOled
             LDA #(stepX % 256)
             LDY #(stepX / 256)
             loadConst();
-            Float.Add();
+            FloatAdd.Add();
             LDX #cx
             storeNext();
             INC px
@@ -243,7 +245,7 @@ program MandOled
             LDA #(stepY % 256)
             LDY #(stepY / 256)
             loadConst();
-            Float.Add();
+            FloatAdd.Add();
             LDX #cy
             storeNext();
             LDA py
