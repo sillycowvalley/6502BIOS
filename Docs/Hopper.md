@@ -1,6 +1,6 @@
 # Hopper on the Hopper 6502 SBC
 
-**Status: stage 1 under way: the VM and vasm are built, the compiler is next.** This document is
+**Status: stage 1 under way: the VM, vasm and the IDE's compiler are built; the benchmarks' figures are next.** This document is
 the specification for Hopper on the board:
 the language it takes, the virtual machine that runs it, the compiler in the IDE and the
 compiler on the board. The stages in [§7](#7-stages) build it. Figures marked *estimate* are
@@ -74,7 +74,8 @@ Ctrl+C or the NMI button stops a program wherever it is: the VM sets a break han
 
 ### 1.4 The library
 
-Hopper source in `Applets/Hopper/Library` (`/usr/include/hopper` on the board), a subset of
+Hopper source in `Applets/Hopper/Source/System`, under the Hopper root `Applets/Hopper`
+(`/usr/include/hopper` on the board), so Reggie's `uses "/Source/System/IO"` finds it; a subset of
 Reggie's `Hopper_Library.md`. A member is a **service** (`system;`, in the VM) only where speed or
 the BIOS needs it; every other member is Hopper code compiled into the program that calls it.
 The original Hopper's Minimal library worked this way, which is how its 6502 VM fitted 8K.
@@ -92,6 +93,11 @@ The original Hopper's Minimal library worked this way, which is how its 6502 VM 
 | `File`, `Directory`, `Path` | Open, read, write, exists, delete, rename, list | Over `FOpen`/`FGetC`/`FPutC`/`FRead`/`FWrite`/`FClose`, `FileExists`, `FileDelete`, `FileRename`, `FileEntry`, `DirChange`. A second open file faults 0x11 |
 | `MCU` | `PinMode`, `DigitalRead`, `DigitalWrite` | `PinMode`, `PinRead`, `PinWrite` |
 | `Runtime` | `Chain(line)`: a command line the shell runs after the program | `Chain` |
+| `Memory` | `Available`, `ReadByte`, `WriteByte`, `ReadWord`, `WriteWord` | `MemAvailable`; the reads and writes are instructions |
+
+Built (stage 1): `System`, `IO` (not `ReadLn`), `Char`, `Bool`, `Byte`, `Int`, `UInt`, `Long` (not
+`TryParse`), `String` (`Length`, indexing, `+`, `IsEmpty`, `StartsWith`, `Substring`), `Diagnostics`
+(`Die`), `Time`, `MCU`, `Memory`. The rest come with stage 2.
 
 Out: `Screen`, `Keyboard`, `Serialize`, `Runtime.Execute` (the BIOS runs one program at a time;
 `Chain` takes its place), `DateTime`, the mouse.
@@ -158,7 +164,7 @@ top). Globals are a block of their own, cleared, reached by absolute address.
 
 ### 2.4 Instructions
 
-121 one-byte opcodes, even numbers (VM.md has the table). Built:
+122 one-byte opcodes, even numbers (VM.md has the table). Built:
 
 | Family | Instructions |
 |---|---|
@@ -167,7 +173,7 @@ top). Globals are a block of their own, cleared, reached by absolute address.
 | Objects | `PUSHLR` `STLR` `PUSHGR` `STGR` `DROPR` `RELL` |
 | `ref` | `PUSHLA` `PUSHRL` `STRL` |
 | Stack | `DROP` `DROP2` `DUP` `SWAP` |
-| `int`, `uint` | `ADD` `SUB` `MUL` `DIV` `MOD` `NEG`, `ADDU` `SUBU` `MULU` `DIVU` `MODU`, `ADDI` `ADDUI`, `AND` `OR` `XOR` `COM` `NOT` `SHL` `SHR`, `CHKB` `CHK15`: all checked |
+| `int`, `uint` | `ADD` `SUB` `MUL` `DIV` `MOD` `NEG`, `ADDU` `SUBU` `MULU` `DIVU` `MODU`, `ADDI` `ADDUI`, `AND` `OR` `XOR` `COM` `NOT` `SHL` `SHR`, `CHKB` `CHK15` `CNVB`: all checked |
 | Comparisons | `EQ` `NE` `LT` `LE` `GT` `GE` `LTU` `LEU` `GTU` `GEU` (a `bool`), and the compare-and-jumps `JEQ` ... `JGEU` (short) |
 | Jumps, calls | `JMP` `JZ` `JNZ`, `JMPB` `JZB` `JNZB`, `CALL` `ENTER` `RET` `RET1` `RET2` |
 | `long` | `ADDL` `SUBL` `MULL` `DIVL` `MODL` `NEGL`, `EQL` ... `GEL`, `WIDEN` `WIDENU` `NARROWI` `NARROWU` |
@@ -176,7 +182,7 @@ top). Globals are a block of their own, cleared, reached by absolute address.
 
 To come: lists, records and delegates (stage 2), the float part's instructions (stage 2), and
 the fused and specialised forms chosen from traces (stage 6). The trace shows where: `PUSHL` is a
-third of every sample's instructions (1,022,779 of the sieve's 3,044,229). 7 even opcodes are
+third of every sample's instructions (1,022,779 of the sieve's 3,044,229). 6 even opcodes are
 free; if they are not enough, one becomes a prefix for a second table.
 
 ### 2.5 Objects, counts and copy-on-write
@@ -296,11 +302,13 @@ these when the compiler lands.
 
 | Item | Where |
 |---|---|
-| The compiler | `src/Hopper6502.Hopper`: UI-free, C#. It holds the VM's tables (`OpCode.cs`, `ProgramFile.cs`, `HeapObject.cs`) and `Vasm`, built; the compiler, `HopperCompiler.Compile(path, options)`, is next: it returns a `HopperResult`, the program file's bytes, messages, a line map (code offset to file and line), methods, globals and symbols |
-| Its tests | `tests/Hopper6502.Hopper.Tests`: the tables against the VM's, `Vasm`; then the language's rules, one probe each, compiled and checked headless |
-| Running on the board | `tests/Hopper6502.Bios.Tests/HopperTests.cs`: programs compiled, copied to the card, run by the VM on the emulated board; their output and cycles checked |
+| The compiler | `src/Hopper6502.Hopper`: UI-free, C#. The VM's tables (`OpCode.cs`, `ProgramFile.cs`, `HeapObject.cs`), `Vasm`, and the compiler in `Compiler/`: `Lexer` (with the preprocessor), `Parser` (the syntax tree, `Syntax.cs`), `HopperCompiler` (declarations, types, code), `Emitter` (a method's code, each jump short or long as its reach needs) and `Library` (the `system;` members and their VM code). `HopperCompiler.Compile(path, options)` returns a `HopperResult`: the program file, messages, the vasm source it assembled, a line map (image offset to file and line) and the methods' offsets |
+| How it compiles | Reads the program and its `uses` depth first; declares every unit; compiles the entry, then each method a call reaches (only those), into vasm source, which `Vasm` assembles |
+| Its tests | `tests/Hopper6502.Hopper.Tests`: the tables against the VM's, `Vasm`, and `HopperCompilerTests`: the language's rules and refusals, one probe each, compiled headless |
+| Running on the board | `tests/Hopper6502.Bios.Tests/HopperTests.cs`: programs compiled, copied to the card, run by the VM on the emulated board; their output checked, the faults, and every object back on the heap after a method's work |
+| Not yet (stage 1's compiler) | Ordering strings (`<` on strings), `&` `\|` `^` `~` and shifts on `long`, property setters, indexing anything but an array variable, `ref` of a `long` or an object; each is refused with an error that says so |
 | In the IDE | A `.hs` file builds with F7 and runs with Ctrl+F5 as an `.asm` file does; F5, F9, F10 and F11 debug it over its Hopper source (stage 3) |
-| Library and samples | `Applets/Hopper/Library/*.hs`, `Applets/Hopper/Samples/*.hs`; the benchmarks as `Benchmarks/Sieve.hs`, `Fibo.hs`, `Mandelbrot.hs`, `NRL.hs`, `Crunch.hs` (Reggie's listings in TTLSim's `usr/src/hopper` as the start) |
+| Library and samples | `Applets/Hopper/Source/System/*.hs`, `Applets/Hopper/Samples/*.hs`; the benchmarks as `Benchmarks/Sieve.hs`, `Fibo.hs`, `Mandelbrot.hs`, `NRL.hs`, `Crunch.hs` (Reggie's listings in TTLSim's `usr/src/hopper` as the start) |
 
 It compiles in the phases the board's compiler has ([§4](#4-the-compiler-on-the-board)), so
 the two can be compared pass by pass: the board's compiler must write the same program file,
@@ -352,7 +360,7 @@ estimate here.
 
 | Stage | Deliverable | Done when |
 |---|---|---|
-| 1. Values (under way: `vm`, `vasm` and the IDE's `Vasm` built) | The C# compiler and the new `vm`: `bool`, `byte`, `char`, `int`, `uint`, `long`, strings, arrays, constants, globals, methods, `ref`, the statements, `IO`, `Time`, `MCU`, faults, Ctrl+C | The five benchmarks build in the IDE and run on the emulated board with their output checked; their cycles are in `Benchmarks/README.md` with a 10% guard |
+| 1. Values (under way: `vm`, `vasm`, the IDE's `Vasm` and its compiler built) | The C# compiler and the new `vm`: `bool`, `byte`, `char`, `int`, `uint`, `long`, strings, arrays, constants, globals, methods, `ref`, the statements, `IO`, `Time`, `MCU`, faults, Ctrl+C | The five benchmarks build in the IDE and run on the emulated board with their output checked; their cycles are in `Benchmarks/README.md` with a 10% guard |
 | 2. References | Lists, records, enums, flags, delegates, `foreach`, `File`, `Directory`, `Path`, `Runtime.Chain`; the float part | Probes for each feature in `Hopper6502.Hopper.Tests` and on the board |
 | 3. The IDE | `.hs` build, run and source-level debugging in the IDE (Windows and browser) | `Hopper6502.App.Tests` drive a Hopper program to a breakpoint and step it |
 | 4. The board compiler | `hc` and `hc2`; Install /usr puts the library in `/usr/include/hopper` and the samples in `/usr/src/hopper` | Every sample and benchmark compiles on the board to the same bytes as in the IDE |

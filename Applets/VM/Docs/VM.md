@@ -169,7 +169,7 @@ is on the right; *s* is the second value, *t* the top. "Checked": a result out o
 | `0x64` | `ADDI` | b | *t* + *b*, checked `int` |
 | `0x66` | `ADDUI` | b | *t* + *b*, checked `uint` |
 | `0x68` | `CHKB` | | *t* must be 0-255 |
-| `0x6A` | `CHK15` | | *t* must be 0-32767 (`int` to `uint` and back) |
+| `0x6A` | `CHK15` | | *t* must be 0-32767 (the casts between `int` and `uint`), else 0x08 |
 | `0x6C`-`0x7E` | `EQ` `NE` `LT` `LE` `GT` `GE` `LTU` `LEU` `GTU` `GEU` | | *s* against *t*, a `bool`; `LT`-`GE` signed, the `U` forms unsigned |
 | `0x80` | `JMP` | a | Jumps |
 | `0x82` | `JZ` | a | Pops; jumps if 0 |
@@ -178,6 +178,7 @@ is on the right; *s* is the second value, *t* the top. "Checked": a result out o
 | `0x88` | `JZB` | r | Pops; jumps if 0 |
 | `0x8A` | `JNZB` | r | Pops; jumps if not 0 |
 | `0xDE`-`0xF0` | `JEQ` `JNE` `JLT` `JLE` `JGT` `JGE` `JLTU` `JLEU` `JGTU` `JGEU` | r | Pops *s* and *t*; jumps if *s* op *t* |
+| `0xF2` | `CNVB` | | *t* must be 0-255 (the casts to `byte` and `char`), else 0x08 |
 | `0x8C` | `CALL` | a | Calls the method (fault 0x06 past 255 calls) |
 | `0x8E` | `ENTER` | b | A method's first instruction: *b* locals |
 | `0x90` | `RET` | b | Drops *b* values and returns |
@@ -255,6 +256,7 @@ wherever it is.
 | 0x05 | String index out of range |
 | 0x06 | More than 255 calls deep |
 | 0x07 | The value stack: fewer than 32 values free above a frame |
+| 0x08 | A cast out of range (`CHK15`, `CNVB`) |
 | 0x0A | No such service |
 | 0x0B | The VM's pages could not be taken |
 | 0x0C | Out of memory |

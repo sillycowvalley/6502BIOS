@@ -1,0 +1,210 @@
+using Hopper6502.Hopper.Compiler;
+
+namespace Hopper6502.Hopper.Tests;
+
+/// <summary>The Hopper compiler: the language's rules (Reggie-16's Hopper_Language.md), one probe each.</summary>
+public class HopperCompilerTests
+{
+    private static readonly string Library = TestPaths.Repo("Applets/Hopper");
+
+    private static HopperResult Compile(string source)
+    {
+        string path = Path.Combine(Library, "Probe.hs");
+        return HopperCompiler.Compile(path, new HopperOptions
+        {
+            Root = Library,
+            ReadFile = p => p == path ? source : File.Exists(p) ? File.ReadAllText(p) : null,
+        });
+    }
+
+    private static string Program(string body, string declarations = "") => $$"""
+        program Probe
+        {
+            uses "/Source/System/System"
+            uses "/Source/System/IO"
+        {{declarations}}
+            Hopper()
+            {
+        {{body}}
+            }
+        }
+        """;
+
+    private static HopperResult Compiles(string body, string declarations = "")
+    {
+        var result = Compile(Program(body, declarations));
+        Assert.True(result.Success, string.Join("\n", result.Messages) + "\n" + result.Vasm);
+        return result;
+    }
+
+    private static void Refused(string body, string message, string declarations = "")
+    {
+        var result = Compile(Program(body, declarations));
+        Assert.False(result.Success, result.Vasm);
+        Assert.Contains(message, string.Join("\n", result.Messages));
+    }
+
+    [Fact]
+    public void HelloWorldIsAProgramFile()
+    {
+        var result = Compiles("""IO.WriteLn("Hello, World!");""");
+        var program = result.Program!;
+        Assert.Equal(0, program.GlobalsSize);
+        Assert.Contains("Hello, World!", System.Text.Encoding.Latin1.GetString(program.Image));
+        Assert.Equal((byte)OpCode.ENTER, program.Image[program.Entry]);
+        Assert.Contains("IO.WriteLn.2", result.Methods.Keys);
+    }
+
+    [Fact]
+    public void TheLineMapNamesEachStatement()
+    {
+        var result = Compiles("""
+                int a = 1;
+                a = a + 2;
+            """);
+        var lines = result.Lines.Values.Where(p => p.File.EndsWith("Probe.hs")).Select(p => p.Line).Distinct().ToList();
+        Assert.Equal(new[] { 6, 8, 9 }, lines);    // Hopper(), then its two statements
+    }
+
+    [Fact]
+    public void OnlyWhatTheProgramReachesIsCompiled()
+    {
+        var result = Compiles("IO.Write('a');");
+        Assert.Equal(new[] { "MAIN" }, result.Methods.Keys);
+    }
+
+    [Theory]
+    [InlineData("long s = 0;", "PUSHI0\n    PUSHI0\n    STLL 0")]
+    [InlineData("int a = 5;\n int b = a + 1;", "ADDI 1")]
+    [InlineData("uint a = 5;\n uint b = a + 300;", "PUSHI 300\n    ADDU")]
+    [InlineData("int a = 5;\n long b = a;", "WIDEN")]
+    [InlineData("uint a = 5;\n int b = -1;\n bool c = a > b;", "WIDENU")]
+    [InlineData("byte a = 5;\n uint b = a * 2;", "MULU")]
+    [InlineData("char c = char(65);", "PUSHIB 65\n    STL 0")]
+    [InlineData("int a = 5;\n if (a < 3) { a = 1; }", "JGE L1")]
+    [InlineData("uint a = 5;\n if (a == 0) { a = 1; }", "JNZB L1")]
+    public void LiteralsTakeTheirTypeFromContext(string body, string code)
+    {
+        string vasm = System.Text.RegularExpressions.Regex.Replace(Compiles(body).Vasm, "    ;[^\n]*", "");
+        Assert.Contains(code, vasm);
+    }
+
+    [Theory]
+    [InlineData("int i = 40000;", "a uint does not convert to int")]
+    [InlineData("uint u = -1;", "a int does not convert to uint")]
+    [InlineData("byte b = 300;", "a uint does not convert to byte")]
+    [InlineData("int i = 1;\n uint u = 2;\n i = u;", "a uint does not convert to int")]
+    [InlineData("long l = 1;\n int i = l;", "a long does not convert to int")]
+    [InlineData("char c = 65;", "does not convert to char")]
+    [InlineData("bool b = 1;", "does not convert to bool")]
+    [InlineData("byte b = byte(300);", "300 does not fit a byte")]
+    [InlineData("int i = 1;\n if (i) { i = 2; }", "a int does not convert to bool")]
+    [InlineData("int i = 1 << 2 + 3;", "a shift's operand may not be an unparenthesised + or -")]
+    [InlineData("break;", "break outside a loop")]
+    [InlineData("int i = 1;\n int i = 2;", "repeats the name")]
+    [InlineData("nothing = 1;", "'nothing' is not known here")]
+    [InlineData("Twice(1);", "use it, or discard it")]
+    [InlineData("int i = Show();", "a method has no value")]
+    [InlineData("string a = \"x\";\n bool b = a < \"y\";", "ordering strings is not supported yet")]
+    [InlineData("int i = 5 / 0;", "a division by zero")]
+    [InlineData("IO.Write(5);", "no 'IO.Write' takes (byte)")]
+    [InlineData("int x = 1;\n switch (x) { case 1: { x = 2; } case 1: { x = 3; } }", "a constant appears in a second case")]
+    public void MistakesAreRefused(string body, string message)
+    {
+        Refused(body, message, """
+                uint Twice(uint n) { return n * 2; }
+                Show() { IO.Write("s"); }
+            """);
+    }
+
+    [Fact]
+    public void AFunctionMustReturnOnEveryPath()
+    {
+        Refused("_ = Sign(1);", "can reach its end without returning a value", """
+                int Sign(int v)
+                {
+                    if (v < 0)
+                    {
+                        return -1;
+                    }
+                }
+            """);
+        Compiles("_ = Sign(1);", """
+                int Sign(int v)
+                {
+                    if (v < 0)
+                    {
+                        return -1;
+                    }
+                    else
+                    {
+                        return 1;
+                    }
+                }
+            """);
+    }
+
+    [Fact]
+    public void ConstantsFoldAndKeepTheirType()
+    {
+        var result = Compiles("int i = size * 2;\n byte b = small;", """
+                const int size = 8190;
+                const byte small = size / 1000;
+            """);
+        Assert.Contains("PUSHI 16380", result.Vasm);
+        Assert.Contains("PUSHIB 8", result.Vasm);
+        Refused("int i = 0;", "the constant 'a' depends on itself", "const int a = b;\n const int b = a;\n int g = a;");
+    }
+
+    [Fact]
+    public void AnOverloadIsChosenByItsArguments()
+    {
+        var result = Compiles("IO.Write('a');\n IO.Write(\"b\");");
+        Assert.Contains("SYS 0", result.Vasm);
+        Assert.Contains("SYS 1", result.Vasm);
+    }
+
+    [Fact]
+    public void AMissingUnitIsNamed()
+    {
+        var result = Compile("program P\n{\n    uses \"/Source/System/Nothing\"\n    Hopper() { }\n}\n");
+        Assert.Contains("uses \"/Source/System/Nothing\": no such file", string.Join("\n", result.Messages));
+    }
+
+    [Fact]
+    public void EveryLibraryMemberCompiles()
+    {
+        // each library unit, its every method reached from one program
+        var calls = new List<string>
+        {
+            "IO.WriteLn(true.ToString());", "char c = IO.Read();", "bool a = IO.IsAvailable;", "bool k = IO.IsBreak();",
+            "string s = 'x'.ToString();", "bool d = 'x'.IsDigit();", "bool l = 'x'.IsLetterOrDigit();",
+            "bool h = 'x'.IsHexDigit();", "bool w = 'x'.IsWhitespace();", "char u = 'x'.ToUpper();", "char o = 'X'.ToLower();",
+            "string i = (-1).ToString();", "long il = (-1).ToLong();", "int ia = Int.Abs(-1);", "int im = Int.Min(1, 2);", "int ix = Int.Max(1, 2);",
+            "string n = uint(5).ToString();", "long nl = uint(5).ToLong();", "uint nm = UInt.Min(1, 2);", "uint nx = UInt.Max(1, 2);",
+            "string g = long(5).ToString();", "long ga = Long.Abs(-5);", "long gm = Long.Min(1, 2);", "long gx = Long.Max(1, 2);",
+            "string b = byte(5).ToString();", "char bh = byte(5).ToHex();",
+            "bool e = \"\".IsEmpty;", "bool sw = \"ab\".StartsWith('a');", "string ss = \"ab\".Substring(1);", "string s2 = \"ab\".Substring(0, 1);",
+            "long t = Time.Millis;", "long ts = Time.Seconds;", "Time.Delay(1);",
+            "MCU.PinMode(0, 1);", "MCU.DigitalWrite(0, true);", "bool p = MCU.DigitalRead(0);",
+            "uint m = Memory.Available;", "Memory.WriteByte(0x1000, 1);", "byte mb = Memory.ReadByte(0x1000);",
+            "Memory.WriteWord(0x1000, 1);", "uint mw = Memory.ReadWord(0x1000);",
+            "Diagnostics.Die(1);",
+        };
+        var result = Compile($$"""
+            program Probe
+            {
+                uses "/Source/System/System"
+                uses "/Source/System/IO"
+                uses "/Source/System/Time"
+                uses "/Source/System/MCU"
+                uses "/Source/System/Memory"
+                Hopper()
+                {
+                    {{string.Join("\n", calls)}}
+                }
+            }
+            """);
+        Assert.True(result.Success, string.Join("\n", result.Messages));
+    }
+}

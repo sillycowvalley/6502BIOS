@@ -120,6 +120,11 @@ unit Runtime
         LDA # 0x0D
         Fault();
     }
+    Conversion()
+    {
+        LDA # 0x08
+        Fault();
+    }
     ArrayIndex()
     {
         LDA # 0x02
@@ -858,8 +863,14 @@ CHKB:
             if (NZ) { STY PCY Overflow(); }
             Next();
 CHK15:
+            // a conversion between int and uint: 0..32767
             LDA VSHI, X
-            if (MI) { STY PCY Overflow(); }
+            if (MI) { STY PCY Conversion(); }
+            Next();
+CNVB:
+            // a conversion to byte or char: 0..255
+            LDA VSHI, X
+            if (NZ) { STY PCY Conversion(); }
             Next();
 
 // ---- comparisons: the second value against the top, a bool in their place

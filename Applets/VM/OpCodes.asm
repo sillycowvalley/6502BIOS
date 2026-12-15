@@ -127,6 +127,7 @@ unit OpCodes
         JLEU     = 0xEC,
         JGTU     = 0xEE,
         JGEU     = 0xF0,
+        CNVB     = 0xF2,
     }
 
     // What follows an opcode (src/Hopper6502.Hopper/OpCode.cs's Operand)
@@ -262,6 +263,7 @@ unit OpCodes
         OpCode.JLEU,     Arguments.Relative, 4, 'J','L','E','U',
         OpCode.JGTU,     Arguments.Relative, 4, 'J','G','T','U',
         OpCode.JGEU,     Arguments.Relative, 4, 'J','G','E','U',
+        OpCode.CNVB,     Arguments.None,     4, 'C','N','V','B',
         0xFF
     };
 

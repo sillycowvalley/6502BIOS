@@ -1,0 +1,100 @@
+namespace Hopper6502.Hopper.Compiler;
+
+/// <summary>The kinds of value stage 1 compiles (Reggie-16's Hopper_Language.md §3.1).</summary>
+public enum TypeKind { Void, Bool, Byte, Char, UInt, Int, Long, String, Array }
+
+/// <summary>A type: a kind, and for an array its element type and its size (0 for <c>T[]</c>).</summary>
+public sealed record HType(TypeKind Kind, HType? Element = null, int Size = 0)
+{
+    public static readonly HType Void = new(TypeKind.Void);
+    public static readonly HType Bool = new(TypeKind.Bool);
+    public static readonly HType Byte = new(TypeKind.Byte);
+    public static readonly HType Char = new(TypeKind.Char);
+    public static readonly HType UInt = new(TypeKind.UInt);
+    public static readonly HType Int = new(TypeKind.Int);
+    public static readonly HType Long = new(TypeKind.Long);
+    public static readonly HType String = new(TypeKind.String);
+
+    public static HType ArrayOf(HType element, int size) => new(TypeKind.Array, element, size);
+
+    /// <summary>The value stack slots a value takes: two for a long.</summary>
+    public int Slots => Kind == TypeKind.Long ? 2 : Kind == TypeKind.Void ? 0 : 1;
+
+    /// <summary>A heap object: the variable holds it and lets it go.</summary>
+    public bool IsObject => Kind is TypeKind.String or TypeKind.Array;
+
+    public bool IsNumeric => Kind is TypeKind.Byte or TypeKind.UInt or TypeKind.Int or TypeKind.Long;
+
+    /// <summary>One word, compared without a sign.</summary>
+    public bool IsUnsignedWord => Kind is TypeKind.Byte or TypeKind.UInt or TypeKind.Char or TypeKind.Bool;
+
+    /// <summary>The unit a dot call on this type goes to (§6.7).</summary>
+    public string UnitName => Kind switch
+    {
+        TypeKind.Bool => "Bool",
+        TypeKind.Byte => "Byte",
+        TypeKind.Char => "Char",
+        TypeKind.UInt => "UInt",
+        TypeKind.Int => "Int",
+        TypeKind.Long => "Long",
+        TypeKind.String => "String",
+        TypeKind.Array => "Array",
+        _ => "",
+    };
+
+    /// <summary>Two types are the same type; an array's size counts only when both have one.</summary>
+    public bool SameAs(HType other)
+    {
+        if (Kind != other.Kind) return false;
+        if (Kind != TypeKind.Array) return true;
+        return Element!.SameAs(other.Element!) && (Size == other.Size || Size == 0 || other.Size == 0);
+    }
+
+    public override string ToString() => Kind switch
+    {
+        TypeKind.Array => Element + "[" + (Size > 0 ? Size.ToString() : "") + "]",
+        _ => Kind.ToString().ToLowerInvariant(),
+    };
+
+    /// <summary>Whether an integer value fits the type.</summary>
+    public bool Holds(long value) => Kind switch
+    {
+        TypeKind.Byte or TypeKind.Char => value is >= 0 and <= 255,
+        TypeKind.UInt => value is >= 0 and <= 65535,
+        TypeKind.Int => value is >= -32768 and <= 32767,
+        TypeKind.Long => value is >= int.MinValue and <= int.MaxValue,
+        _ => false,
+    };
+
+    /// <summary>The first type an integer literal with no expected type fits (§6.1).</summary>
+    public static HType OfLiteral(long value) =>
+        value is >= 0 and <= 255 ? Byte : value is >= 256 and <= 65535 ? UInt : value is >= -32768 and < 0 ? Int : Long;
+
+    /// <summary>
+    /// Whether a value of <paramref name="from"/> converts to <paramref name="to"/> implicitly (§5.1).
+    /// </summary>
+    public static bool Widens(HType from, HType to)
+    {
+        if (from.SameAs(to)) return true;
+        return (from.Kind, to.Kind) switch
+        {
+            (TypeKind.Byte, TypeKind.UInt or TypeKind.Int or TypeKind.Long) => true,
+            (TypeKind.UInt or TypeKind.Int, TypeKind.Long) => true,
+            _ => false,
+        };
+    }
+
+    /// <summary>The type two numeric operands meet in (§5.1); bytes meet in uint.</summary>
+    public static HType? Meet(HType a, HType b)
+    {
+        if (!a.IsNumeric || !b.IsNumeric) return null;
+        if (a.Kind == TypeKind.Long || b.Kind == TypeKind.Long) return Long;
+        if (a.Kind == TypeKind.Int && b.Kind == TypeKind.Int) return Int;
+        if (a.Kind == TypeKind.Int || b.Kind == TypeKind.Int)
+        {
+            var other = a.Kind == TypeKind.Int ? b : a;
+            return other.Kind == TypeKind.Byte ? Int : Long;
+        }
+        return UInt;
+    }
+}

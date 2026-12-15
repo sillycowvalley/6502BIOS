@@ -1,0 +1,198 @@
+using System.Text;
+
+namespace Hopper6502.Hopper.Compiler;
+
+/// <summary>How a jump decides: always, on the popped value, or on two popped values compared.</summary>
+public enum JumpKind { Always, IfZero, IfNotZero, Compare }
+
+/// <summary>
+/// One function's code as the compiler makes it: instructions, labels and jumps whose short or long
+/// form is chosen once the code is complete (<see cref="Relax"/>), written out as vasm source.
+/// </summary>
+public sealed class Emitter
+{
+    private abstract record Item;
+
+    private sealed record LabelItem(string Name) : Item;
+
+    private sealed record OpItem(OpCode Op, string? Operand, SourcePlace? Place) : Item;
+
+    private sealed record JumpItem(JumpKind Kind, OpCode Compare, string Label, SourcePlace? Place) : Item
+    {
+        public bool Long { get; set; }
+    }
+
+    /// <summary>A place where every object slot is let go: filled in by <see cref="Finish"/>.</summary>
+    private sealed record ReleaseItem(SourcePlace? Place) : Item;
+
+    private readonly List<Item> items = new();
+    private int labels;
+
+    public string Name { get; }
+
+    /// <summary>Where in the source the next instructions come from, for the line map.</summary>
+    public SourcePlace? Place { get; set; }
+
+    public Emitter(string name) { Name = name; }
+
+    public string NewLabel() => "L" + (++labels);
+
+    public void Label(string name) => items.Add(new LabelItem(name));
+
+    public void Op(OpCode op, string? operand = null)
+    {
+        if ((OpCodes.OperandOf(op) == Operand.None) != (operand == null))
+            throw new InvalidOperationException($"{op} and its operand");
+        items.Add(new OpItem(op, operand, Place));
+    }
+
+    public void Op(OpCode op, int operand) => Op(op, operand.ToString());
+
+    /// <summary>Jumps to the label: always, if the popped value is zero or not, or by a compare-and-jump.</summary>
+    public void Jump(JumpKind kind, string label, OpCode compare = OpCode.HALT) =>
+        items.Add(new JumpItem(kind, compare, label, Place));
+
+    public void ReleaseAll() => items.Add(new ReleaseItem(Place));
+
+    /// <summary>Whether the last thing emitted ends the code's flow (a return, a jump).</summary>
+    public bool EndsFlow =>
+        items.Count > 0 && (items[^1] is OpItem { Op: OpCode.RET or OpCode.RET1 or OpCode.RET2 or OpCode.HALT }
+            or JumpItem { Kind: JumpKind.Always });
+
+    /// <summary>
+    /// Completes the function once its locals are known: puts the instructions that let go of the
+    /// object slots where <see cref="ReleaseAll"/> stood, and makes each operand "@k" (an argument's
+    /// slot, k past the locals) the slot's number.
+    /// </summary>
+    public void Finish(int locals, IReadOnlyList<string> objectSlots)
+    {
+        for (int i = items.Count - 1; i >= 0; i--)
+        {
+            if (items[i] is ReleaseItem r)
+            {
+                items.RemoveAt(i);
+                items.InsertRange(i, objectSlots.Select(s => (Item)new OpItem(OpCode.RELL, s, r.Place)));
+            }
+        }
+        for (int i = 0; i < items.Count; i++)
+        {
+            if (items[i] is OpItem { Operand: { } operand } o && operand.StartsWith('@'))
+            {
+                int slot = locals + int.Parse(operand[1..]);
+                if (slot > 255) throw new HopperException(null, $"{Name}: more than 255 slots of locals and arguments");
+                items[i] = o with { Operand = slot.ToString() };
+            }
+        }
+    }
+
+    private static OpCode ShortOf(JumpItem j) => j.Kind switch
+    {
+        JumpKind.Always => OpCode.JMPB,
+        JumpKind.IfZero => OpCode.JZB,
+        JumpKind.IfNotZero => OpCode.JNZB,
+        _ => j.Compare,
+    };
+
+    /// <summary>The comparison that gives a compare-and-jump's bool, for its long form.</summary>
+    private static OpCode CompareOf(OpCode jump) => jump switch
+    {
+        OpCode.JEQ => OpCode.EQ,
+        OpCode.JNE => OpCode.NE,
+        OpCode.JLT => OpCode.LT,
+        OpCode.JLE => OpCode.LE,
+        OpCode.JGT => OpCode.GT,
+        OpCode.JGE => OpCode.GE,
+        OpCode.JLTU => OpCode.LTU,
+        OpCode.JLEU => OpCode.LEU,
+        OpCode.JGTU => OpCode.GTU,
+        OpCode.JGEU => OpCode.GEU,
+        _ => throw new ArgumentOutOfRangeException(nameof(jump)),
+    };
+
+    private static int SizeOf(Item item) => item switch
+    {
+        OpItem o => OpCodes.SizeOf(o.Op),
+        JumpItem { Long: false } => 2,
+        JumpItem { Kind: JumpKind.Compare } => 4,
+        JumpItem => 3,
+        _ => 0,
+    };
+
+    /// <summary>Chooses each jump's form: short where its target is in reach, long where not.</summary>
+    public void Relax()
+    {
+        bool changed = true;
+        while (changed)
+        {
+            changed = false;
+            var at = new Dictionary<string, int>();
+            int pc = 0;
+            var places = new int[items.Count];
+            for (int i = 0; i < items.Count; i++)
+            {
+                places[i] = pc;
+                if (items[i] is LabelItem l) at[l.Name] = pc;
+                pc += SizeOf(items[i]);
+            }
+            for (int i = 0; i < items.Count; i++)
+            {
+                if (items[i] is not JumpItem { Long: false } j) continue;
+                int offset = at[j.Label] - (places[i] + 2);
+                if (offset is < -128 or > 127)
+                {
+                    j.Long = true;
+                    changed = true;
+                }
+            }
+        }
+    }
+
+    /// <summary>The function as vasm source; <paramref name="places"/> takes each line's source place.</summary>
+    public void Write(StringBuilder sb, bool isMain, List<SourcePlace?> places)
+    {
+        sb.Append(isMain ? ".MAIN" : ".FUNC " + Name).Append('\n');
+        places.Add(null);
+        SourcePlace? line = null;
+        foreach (var item in items)
+        {
+            switch (item)
+            {
+                case LabelItem l:
+                    sb.Append(l.Name).Append(":\n");
+                    places.Add(null);
+                    break;
+                case OpItem o:
+                    Instruction(o.Op.ToString(), o.Operand, o.Place);
+                    break;
+                case JumpItem j when !j.Long:
+                    Instruction(ShortOf(j).ToString(), j.Label, j.Place);
+                    break;
+                case JumpItem j:
+                    switch (j.Kind)
+                    {
+                        case JumpKind.Always: Instruction("JMP", j.Label, j.Place); break;
+                        case JumpKind.IfZero: Instruction("JZ", j.Label, j.Place); break;
+                        case JumpKind.IfNotZero: Instruction("JNZ", j.Label, j.Place); break;
+                        default:
+                            Instruction(CompareOf(j.Compare).ToString(), null, j.Place);
+                            Instruction("JNZ", j.Label, j.Place);
+                            break;
+                    }
+                    break;
+            }
+        }
+
+        void Instruction(string op, string? operand, SourcePlace? source)
+        {
+            sb.Append("    ").Append(op);
+            if (operand != null) sb.Append(' ').Append(operand);
+            if (source != null && source != line)
+            {
+                sb.Append("    ; ").Append(Path.GetFileName(source.File)).Append(' ').Append(source.Line);
+                line = source;
+            }
+            sb.Append('\n');
+            places.Add(source);
+        }
+    }
+}
