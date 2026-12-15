@@ -242,11 +242,12 @@ unit AsmGen
     const string tMainArgs = "        CRuntime.MainArgs();\n";
     const string tMain     = "        cmain();\n        CRuntime.Stop();\n    }\n}\n}\n";
     // a break (Applets/C/Docs/CC.md): cmain() keeps the stack it starts with in 0x66; the check
-    // (a loop's top, a frame function's start) calls cbreak(), which clears the break and
-    // returns from cmain() with it
+    // (a loop's top, a frame function's start) branches to the function's Lbrk, after its last
+    // return, which jumps to cbreak(): that returns from cmain() with the stack it kept
     const string tSaveSP   = "TSX\nSTX 0x66";
-    const string tBreakCheck = "if (BBS0, 0x00) { cbreak(); }";
-    const string tCBreak   = "cbreak()\n{\n    RMB0 0x00\n    LDX 0x66\n    TXS\n}\n";
+    const string tBreakCheck = "BBS0 0x00, Lbrk";
+    const string tBrkStub  = "Lbrk:\nJMP cbreak";
+    const string tCBreak   = "cbreak()\n{\n    LDX 0x66\n    TXS\n}\n";
     const string msgMain   = "main";
 
     // The built-in functions: their names, in Builtin's order
@@ -5002,11 +5003,12 @@ unit AsmGen
         breakCheck();
     }
 
-    // Writes the break check: if Ctrl+C or NMI set Flag.Break (bit 0 of ZP.FLAGS), cbreak()
-    // ends the program. It changes no register or flag while there is none.
+    // Writes the break check: if Ctrl+C or NMI set Flag.Break (bit 0 of ZP.FLAGS), the branch to
+    // Lbrk ends the program. It changes no register or flag.
     breakCheck()
     {
         SMB7 unitsUsed
+        SMB0 fnBreaks
         LDA #(tBreakCheck % 256)
         LDY #(tBreakCheck / 256)
         line();
@@ -7373,6 +7375,7 @@ unit AsmGen
         STZ loopDepth
         STZ piDepth
         STZ piValid
+        STZ fnBreaks
 
         // the frame (planFrames placed the variables)
         STZ frameLocals
@@ -7444,7 +7447,22 @@ unit AsmGen
         }
         LDA gTemp
         CMP #AST.NodeType.Return
-        if (NZ) { leave(); }
+        if (NZ)
+        {
+            leave();
+            if (BBS0, fnBreaks)     // the stub must not be fallen into
+            {
+                LDA #(tReturn % 256)
+                LDY #(tReturn / 256)
+                line();
+            }
+        }
+        if (BBS0, fnBreaks)
+        {
+            LDA #(tBrkStub % 256)
+            LDY #(tBrkStub / 256)
+            line();
+        }
         closeBlock();
         writeStrings();
         AsmOut.NewLine();
@@ -8084,6 +8102,7 @@ unit AsmGen
     const byte nafN    = 0x74;      // and its - digits
     const byte mulNodeL = 0x70;     // mulSide's BinOp
     const byte mulNodeH = 0x71;
+    const byte fnBreaks  = 0x8F;    // bit 0: the function has a break check (its Lbrk stub)
     const byte needFrames = 0xC7;   // not zero if a function keeps its variables in a frame
     const byte gPrec     = 0xBC;    // printf's %.nf digits
     const byte unitsUsed = 0xBD;    // the runtime units the program calls: bit 0 CRuntime, 1 CMath, 2 CPrint, 3 CIo, 4 CFile, 5 COled, 6 CFloat; bit 7: it checks for a break

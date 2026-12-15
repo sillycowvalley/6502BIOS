@@ -23,6 +23,7 @@ Compiling and running never happen at once, so cc's slots overlap a program's.
 | 0x7D-0x7F | AsmGen | The assignment's operator; `p[i]`'s pointer and index (in cc: 0x7D-0x7E the Lexer's line of the current token, which errors report) |
 | 0x80-0x85 | AST | The root, the current node, a temporary node |
 | 0x86-0x8E | AsmOut | The output buffer, its count, the block depth, the line start, a failed write, the text pointer |
+| 0x8F | AsmGen | Bit 0: the function being written has a break check (and so its `Lbrk` stub) |
 | 0x90-0xAF | AsmGen | Frames, loops, string labels, the simple operand (`srcKind`, `srcOffset`, `srcValue0-3`), types, widths, printf; 0xA8-0xA9 is `AST.functionNode` |
 | 0xB0-0xBC | Parser | Its nodes and state (only while parsing) |
 | 0xBD-0xBF | AsmGen | OLED used; the innermost `for` (for `continue`) |

@@ -570,7 +570,7 @@ public class CcTests
         var m = Card(Sample("hello.c"), ("c/" + name + ".c", source));
         Build(m, name);
         string asm = Encoding.ASCII.GetString(m.Disk.Read("c/" + name + ".asm"));
-        Assert.Contains("if (BBS0, 0x00) { cbreak(); }", asm);
+        Assert.Contains("BBS0 0x00, Lbrk", asm);
         for (int run = 0; run < 2; run++)                   // and again: the board carries on
         {
             m.Mark();
@@ -582,7 +582,6 @@ public class CcTests
             if (nmi) m.Sbc.PressNmi(); else m.Type("\x03");
             Assert.Equal("/c $ ", m.WaitFor("$ ", 10_000_000).Replace("\r", ""));   // nothing more printed
             Assert.Equal(0, m.Sbc.PeekRam(0x0642));         // the exit status: success
-            Assert.Equal(0, m.Sbc.Peek(0x00) & 0x01);       // the break is spent
         }
     }
 

@@ -166,7 +166,7 @@ assembler, so one command does both:
 /c $ cc sieve
 Compiling sieve.c
 Wrote sieve.asm
-sieve: 486 bytes
+sieve: 485 bytes
 /c $
 ```
 
