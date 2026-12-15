@@ -467,8 +467,8 @@ A program on the board can ask for the mouse, as in xterm: `ESC[?1000h` for clic
 2 right, 64 wheel up, 65 wheel down, plus 32 for a move with the button held; without 1006
 xterm's original `ESC[M` and three bytes). While it has the mouse, clicks, the wheel and drags
 in the Console go to the board; hold Shift to select or scroll back as usual. A reset gives the
-mouse back to the Console. While the Reggie extensions are on (below) the mouse goes as the Reggie terminal sends it instead. The Hopper editor `he` uses it ([HopperEditor.md](HopperEditor.md),
-which also lists the terminal programs for a real board).
+mouse back to the Console. While the Reggie extensions are on (below) the mouse goes as the Reggie terminal sends it instead. The Hopper editor `he` uses the Reggie terminal here, and xterm's reporting on a terminal that is
+not the Reggie terminal ([HopperEditor.md](HopperEditor.md#the-terminal)).
 
 Drag to select; **Ctrl+Shift+C** copies the selection (or the whole screen when nothing is
 selected) and **Ctrl+Shift+V** pastes. Pasted text goes at the serial port's pace and waits while

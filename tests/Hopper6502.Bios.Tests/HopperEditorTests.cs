@@ -17,15 +17,18 @@ public class HopperEditorTests
         "    }\n" +
         "}\n";
 
-    /// <summary>he running on a file, with the screen it drew.</summary>
-    private static BiosMachine Open(string text, string name = "prog.hs")
+    /// <summary>The IDE's console's answer to DA: the Reggie terminal (Docs/IDE.md).</summary>
+    private const string ReggieAnswer = "\x1B[?1;2;82;7c";
+
+    /// <summary>he running on a file, with the screen it drew; <paramref name="answer"/> is the terminal's answer to DA (none: a plain VT100 that does not answer).</summary>
+    private static BiosMachine Open(string text, string name = "prog.hs", string answer = "")
     {
         var m = new BiosMachine(boot: false);
         m.Disk.Write("he", Builds.Applet("Editor/he.asm").Image, true);
         m.Disk.Write(name, Encoding.ASCII.GetBytes(text), false);
         m.Boot();
         m.Mark();
-        m.Type("he " + name + "\r");
+        m.Type("he " + name + "\r" + answer);
         m.Run(120_000_000);
         return m;
     }
@@ -174,5 +177,81 @@ public class HopperEditorTests
         m.Run(120_000_000);
         Assert.DoesNotContain("\x1B[?100", m.Output);
         Assert.NotEqual((4, true), ColourOf(Screen(m), "program"));  // no colours
+    }
+
+    /// <summary>The colour the Reggie terminal draws the first place a text is on the screen with (0xRGB).</summary>
+    private static int RgbOf(TerminalModel t, string text)
+    {
+        for (int r = 0; r < t.Rows; r++)
+        {
+            int c = t.RowText(r).IndexOf(text, StringComparison.Ordinal);
+            if (c >= 0) return (t[r, c].ForeRgb & TerminalCell.RgbSet) != 0 ? t[r, c].ForeRgb & 0xFFF : -1;
+        }
+        throw new InvalidOperationException($"'{text}' is not on the screen");
+    }
+
+    /// <summary>A Reggie terminal key, CSI = n k (Hopper's value: Ctrl+K is 0xE042 | Control 0x0200).</summary>
+    private static string Key(int value) => $"\x1B[={value}k";
+
+    /// <summary>A Reggie terminal pointer report, CSI = n;x;y;u;d;s p.</summary>
+    private static string Pointer(int key, int x, int y, int up = 0, int s = 128) => $"\x1B[={key};{x};{y};{up};0;{s}p";
+
+    [Fact]
+    public void OnTheReggieTerminalTheColoursAreTheIdes()
+    {
+        var m = Open(Sample, answer: ReggieAnswer);
+        Assert.Contains("\x1B[?82h\x1B[?85h", m.Output);      // its extensions and moves
+        Assert.DoesNotContain("\x1B[?1002h", m.Output);
+        var t = Screen(m);
+        Assert.Equal(0x59D, RgbOf(t, "program"));             // keywords #569CD6
+        Assert.Equal(0x695, RgbOf(t, "// note"));             // comments #6A9955
+        Assert.Equal(0xC97, RgbOf(t, "\"/Source"));           // strings #CE9178
+        Assert.Equal(0x4CB, RgbOf(t, "uint"));                // types #4EC9B0
+        Assert.Equal(0xBCA, RgbOf(t, "0x2A"));                // numbers #B5CEA8
+        Assert.Equal(0xDDD, RgbOf(t, "Hopper()"));            // text #D4D4D4
+        m.Mark();
+        m.Type(Key(0xE042 | 0x200) + "Q");                    // Ctrl+K Q
+        m.WaitFor("$ ", 1_000_000_000);
+        Assert.Contains("\x1B[?85l\x1B[?82l", m.Output);      // gives the terminal back
+    }
+
+    [Fact]
+    public void OnTheReggieTerminalAClickPlacesTheCursor()
+    {
+        var m = Open(Sample, answer: ReggieAnswer);
+        m.Type(Pointer(0xE0FF, 7, 2) + Pointer(0xE0FF, 7, 2, up: 1));   // before "note"
+        m.Run(20_000_000);
+        m.Type("my ");
+        m.Run(20_000_000);
+        m.Type(Key(0xE042 | 0x200) + "D");                     // Ctrl+K D
+        m.WaitFor("$ ", 1_000_000_000);
+        Assert.Contains("    // my note\n", Encoding.ASCII.GetString(m.Disk.Read("prog.hs")));
+    }
+
+    [Fact]
+    public void OnTheReggieTerminalADragMarksTheBlockAndTheWheelScrolls()
+    {
+        var m = Open(Sample, answer: ReggieAnswer);
+        m.Type(Pointer(0xE0FC, 3, 3));                         // a move with no button: nothing
+        m.Type(Pointer(0xE0FF, 0, 0));
+        m.Run(20_000_000);
+        m.Type(Pointer(0xE0FC, 4, 0) + Pointer(0xE0FC, 8, 0));
+        m.Run(40_000_000);
+        m.Type(Pointer(0xE0FF, 8, 0, up: 1));
+        m.Run(20_000_000);
+        m.Type(Key(0xE022 | 0x200));                          // Ctrl+X: cut
+        m.Run(40_000_000);
+        m.Type(Key(0xE042 | 0x200) + "D");
+        m.WaitFor("$ ", 1_000_000_000);
+        Assert.StartsWith("P\n{\n", Encoding.ASCII.GetString(m.Disk.Read("prog.hs")));
+
+        var lines = string.Concat(Enumerable.Range(1, 60).Select(i => $"// line {i}\n"));
+        m = Open(lines, "long.hs", ReggieAnswer);
+        m.Type(Pointer(0xE0FE, 0, 0, s: 127));                 // the wheel, one notch towards you
+        m.Run(60_000_000);
+        Assert.Equal("// line 4", Screen(m).RowText(0));
+        m.Type(Pointer(0xE0FE, 0, 0, s: 129));
+        m.Run(60_000_000);
+        Assert.Equal("// line 1", Screen(m).RowText(0));
     }
 }

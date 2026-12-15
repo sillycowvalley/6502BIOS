@@ -22,8 +22,8 @@ Ctrl+Z undoes.
 The language comes from the file's name: Hopper Assembly for a name ending `.asm`, Hopper for any
 other (`.hs`, and a new text with no name yet). The pieces are those the compiler's lexer reads
 (`src/Hopper6502.Hopper/Compiler/Lexer.cs`) and those the IDE's colouring of Hopper Assembly reads
-(`src/Hopper6502.Ui/Core/AsmClassifier.cs`), in the eight colours a VT100 terminal has, as near to
-the IDE's as they come:
+(`src/Hopper6502.Ui/Core/AsmClassifier.cs`), on a plain terminal in the eight colours a VT100 has, as
+near to the IDE's as they come (the Reggie terminal shows the IDE's own: [The terminal](#the-terminal)):
 
 | Piece | Colour |
 |---|---|
@@ -50,18 +50,37 @@ nested `/* /* */ */` ends at its first `*/`.
   work on it, and typing replaces it.
 - The wheel scrolls three lines; the cursor stays on its line while that line is on screen.
 
-`he` asks the terminal for the mouse as it starts (`ESC[?1002h`, clicks, the wheel and drags;
-`ESC[?1006h`, the SGR encoding) and gives it back as it leaves (`ESC[?1002l ESC[?1006l`). It reads
-the reports `ESC[<b;col;rowM` and `ESC[<b;col;rowm` as keys.
+## The terminal
 
-Terminals:
+As it starts, `he` asks the terminal what it is (DA, `ESC[c`) and waits up to 100 ms for the
+answer.
 
-| Terminal | Mouse |
-|---|---|
-| The IDE's Console (emulator and Real Board Console, also in the browser) | yes (tested); Shift keeps the Console's own selection ([IDE.md](IDE.md#the-console)) |
-| PuTTY, Tera Term | they report the mouse in the SGR encoding; not yet tried on a real board |
-| Windows Terminal | it has no serial port of its own; not tried |
-| A terminal with no SGR mouse | `he` works with the keys alone |
+- **The Reggie terminal** (the answer has 82: the IDE's consoles, TTLSim's Reggie Terminal;
+  [IDE.md](IDE.md#the-reggie-terminal)): `he` turns its extensions on (`ESC[?82h`) and the
+  pointer's moves (`ESC[?85h`, for drags). Keys come as `ESC[=n k` (Hopper's key values with
+  Shift, Control and Alt), the mouse as `ESC[=n;x;y;u;d;s p`; the colours are the IDE's own
+  (`0xRGB`), set once as 32 colour pairs (`ESC[=f;b;n m`, the block's on the IDE's selection
+  colour `0x247`) and chosen with the byte `0x80 + n`.
+
+  | Piece | Colour |
+  |---|---|
+  | Keywords, `.asm` keywords | `0x59D` |
+  | Types | `0x4CB` |
+  | Strings and characters | `0xC97` |
+  | Numbers | `0xBCA` |
+  | Comments | `0x695` |
+  | Directives | `0x999` |
+  | `.asm` mnemonics (and the status line) | `0x9DF` |
+  | `.asm` flags | `0xC8C` |
+  | `.asm` registers | `0xDB7` |
+  | Everything else | `0xDDD` |
+
+- **Any other terminal**: xterm's mouse reporting, `ESC[?1002h` (clicks, the wheel and drags)
+  and `ESC[?1006h` (the SGR encoding, `ESC[<b;col;rowM` and `...m`), with the 8 ANSI colours of
+  [Colours](#colours). PuTTY and Tera Term report the mouse this way (not yet tried on a real
+  board); a terminal with neither works with the keys alone.
+
+`he` turns all of it off as it leaves (`ESC[?85l ESC[?82l`, or `ESC[?1002l ESC[?1006l`).
 
 ## How it is built
 
@@ -71,9 +90,11 @@ the mouse on and off). What only `he` has is under `#ifdef HOPPER_EDIT`: the lin
 and the wheel and click in `view.asm`, the mouse report in `Keyboard.asm`, the drag in `Editor.asm`.
 `edit` is built without it and does what it did.
 
-Sizes: `edit` 10,674 bytes, `he` 12,494 bytes (the word lists are 800 bytes of it), so the text
-`he` can hold is about 1.8 KB less than `edit`'s. Its zero page: `0x59`-`0x5E` and `0xD8`-`0xDD`
-(free in `edit`'s units).
+Sizes: `edit` 10,674 bytes, `he` 13,220 bytes (the word lists are 800 bytes of it, the Reggie
+terminal 700), so the text `he` can hold is about 2.5 KB less than `edit`'s. Its zero page:
+`0x59`-`0x5F`, `0xCD`-`0xCF` and `0xD8`-`0xDD` (free in `edit`'s units). With `HOPPER_EDIT`,
+`System/screen.asm` sends a colour pair in place of SGR while the Reggie terminal's extensions are on.
 
 Tests: `tests/Hopper6502.Bios.Tests/HopperEditorTests.cs` (the colours of Hopper and of Hopper
-Assembly on the screen the console draws, a click, a drag and Ctrl+X, the wheel, and `edit` not asking for the mouse).
+Assembly on the screen the console draws, a click, a drag and Ctrl+X, the wheel, on a plain
+terminal and on the Reggie terminal, and `edit` not asking for the mouse).
