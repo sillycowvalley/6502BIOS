@@ -4065,7 +4065,8 @@ unit AsmGen
             if (Z)
             {
                 LDY tailDone
-                if (Z)
+                CPY #1
+                if (NZ)
                 {
                     SEC
                     SBC pNeed       // its place in the frame the caller makes
@@ -4086,6 +4087,9 @@ unit AsmGen
             PLX
         }
         STX gTemp2                  // the count
+        LDA tailDone
+        CMP #2
+        if (Z) { tailFrame(); LDX gTemp2 }
         CPX #0
         if (NZ)
         {
@@ -4172,7 +4176,8 @@ unit AsmGen
         LDA [ZP.IDX], Y
         PHA
         LDA tailDone
-        if (NZ)
+        CMP #1
+        if (Z)
         {
             LDX #Op.Jmp             // a tail call: back to the start, in the same frame
             LDA tailLabel
@@ -4193,34 +4198,45 @@ unit AsmGen
         PLX                         // the call
     }
 
-    // A tail call: sets tailDone if the function in IDX is the one being written and the call
-    // (on the stack under it) is the expression of a return or of the function's last statement
+    // A tail call: the call (on the stack under the function in IDX) is the expression of a
+    // return, of a statement a return follows, or of the function's last statement (tailRet), in a function
+    // that keeps a frame (not main). Sets tailDone: 1 a call to itself, 2 to another function
     tailCheck()
     {
         LDA tailLabel
         CMP #0xFF
         if (Z) { return; }
+        TSX                         // 0x0101-2: the return address, 0x0103-4: the function, 0x0105-6: the call
+        LDA 0x0106, X
+        LDY 0x0105, X
+        CMP tailRetL
+        if (NZ) { return; }
+        CPY tailRetH
+        if (NZ) { return; }
+        LDA #2
+        STA tailDone
         LDA ZP.IDXL
         CMP functionNodeL
         if (NZ) { return; }
         LDA ZP.IDXH
         CMP functionNodeH
         if (NZ) { return; }
-        TSX                         // 0x0101-2: the return address, 0x0103-4: the function, 0x0105-6: the call
-        LDA 0x0106, X
-        LDY 0x0105, X
-        CMP tailRetL
-        if (Z)
-        {
-            CPY tailRetH
-            if (Z) { INC tailDone return; }
-        }
-        CMP tailEndL
-        if (Z)
-        {
-            CPY tailEndH
-            if (Z) { INC tailDone }
-        }
+        DEC tailDone
+    }
+
+    // A tail call to another function: its caller's frame goes before the callee's arguments are
+    // stored (FP moves once by the frame's bytes less the callee's parameters', gTemp, if it keeps a frame)
+    tailFrame()
+    {
+        LDA #0
+        LDY pBase
+        if (Z) { LDA gTemp }
+        EOR #0xFF
+        SEC
+        ADC frameAll                // frameAll - the parameters (C clear: less, A = 256 - n)
+        if (Z) { return; }
+        if (C) { CLC } else { SEC } // up, or down
+        frameMove();
     }
 
     // The built-in function A with its first argument in IDX. Out: A = its type
@@ -4911,9 +4927,23 @@ unit AsmGen
             case AST.NodeType.ExprStmt:
             {
                 STZ tailDone
+                nextIsReturn();
+                PHP
                 child();
+                PLP
+                if (C)
+                {
+                    // a call the function's end or a return follows may be a tail call
+                    LDA ZP.IDXL
+                    STA tailRetL
+                    LDA ZP.IDXH
+                    STA tailRetH
+                }
                 isNull();
                 if (NZ) { genEffect(); }
+                STZ tailRetH
+                LDA tailDone
+                if (NZ) { ORA #0x80 STA tailDone }   // it was: that return adds nothing
             }
             case AST.NodeType.If:
             {
@@ -5191,9 +5221,49 @@ unit AsmGen
         STA piValid
     }
 
+    // C set if the statement in IDX is the function's last, or a return without a value follows
+    // it. Preserves: IDX
+    nextIsReturn()
+    {
+        LDA ZP.IDXL
+        CMP tailEndL
+        if (Z)
+        {
+            LDA ZP.IDXH
+            CMP tailEndH
+            if (Z) { SEC return; }
+        }
+        AST.PushIdx();
+        next();
+        isNull();
+        if (NZ)
+        {
+            nodeType();
+            CMP #AST.NodeType.Return
+            if (Z)
+            {
+                child();
+                isNull();
+                if (Z) { AST.PopIdx(); SEC return; }
+            }
+        }
+        AST.PopIdx();
+        CLC
+    }
+
     genReturn()
     {
+        LDA tailDone
         STZ tailDone
+        if (MI)                     // after a tail call: 0x81 its JMP, 0x82 its frame is gone
+        {
+            CMP #0x81
+            if (Z) { return; }
+            LDA #(tReturn % 256)
+            LDY #(tReturn / 256)
+            line();
+            return;
+        }
         child();
         isNull();
         if (NZ)
@@ -5206,9 +5276,11 @@ unit AsmGen
             genAs();
             STZ tailRetH
             LDA tailDone
-            if (NZ) { return; }     // a tail call: a JMP, no return
+            CMP #1
+            if (Z) { return; }      // a tail call to itself: a JMP, no return
         }
-        leave();
+        LDA tailDone
+        if (Z) { leave(); }         // (a tail call to another: its frame is gone; asm makes JSR, RTS a JMP)
         LDA #(tReturn % 256)
         LDY #(tReturn / 256)
         line();
@@ -7599,6 +7671,7 @@ unit AsmGen
         STZ frameAll
         LDA #0xFF
         STA tailLabel
+        STZ tailDone
         LDY #fnBase
         LDA [ZP.IDX], Y
         if (Z)
@@ -7660,43 +7733,19 @@ unit AsmGen
             STA tailEndH
             next();
         }
-        LDA #0
-        LDX tailEndH
-        if (NZ)
-        {
-            LDA tailEndL
-            STA ZP.IDXL
-            STX ZP.IDXH
-            nodeType();
-            PHA                     // its type
-            CMP #AST.NodeType.ExprStmt
-            if (Z)
-            {
-                child();
-                LDA ZP.IDXL
-                STA tailEndL
-                LDA ZP.IDXH
-                STA tailEndH
-            }
-            PLA
-        }
-        STA gTemp
         AST.PopIdx();
-        LDA gTemp
-        PHA
         genStatement();
         // the end: unless the last statement returned or was a tail call
-        PLA
-        CMP #AST.NodeType.ExprStmt
-        if (Z)
+        LDA tailEndL
+        STA ZP.IDXL
+        LDA tailEndH
+        STA ZP.IDXH
+        if (NZ) { nodeType(); }
+        CMP #AST.NodeType.Return
+        if (NZ)
         {
             LDA tailDone
-            if (Z) { leave(); }
-        }
-        else
-        {
-            CMP #AST.NodeType.Return
-            if (NZ) { leave(); }
+            if (PL) { leave(); }
         }
         closeBlock();
         writeStrings();
@@ -8337,12 +8386,12 @@ unit AsmGen
     const byte unitsUsed = 0xBD;    // the runtime units the program calls: bit 0 CRuntime, 1 CMath, 2 CPrint, 3 CIo, 4 CFile, 5 COled, 6 CFloat
     const byte forNodeL = 0xBE;     // the innermost for loop (for continue)
     const byte forNodeH = 0xBF;
-    // tail calls: a call to the function itself that is its last action jumps back to its start
+    // tail calls: a call that is the last action of a function with a frame (CC.md, Speed)
     const byte tailLabel = 0x5B;    // the label after its Enter (0xFF: none, not a frame function)
-    const byte tailDone  = 0x5C;    // not zero once the call just written was a tail call (a JMP)
-    const byte tailRetL  = 0x5D;    // the expression of the return being written
+    const byte tailDone  = 0x5C;    // the call just written was a tail call: 1 to itself (a JMP), 2 to another; bit 7: its return is written
+    const byte tailRetL  = 0x5D;    // the call that may be a tail call (a return's, or a statement's a return or the end follows)
     const byte tailRetH  = 0x5E;
-    const byte tailEndL  = 0x5F;    // the expression of the function's last statement (ExprStmt)
+    const byte tailEndL  = 0x5F;    // the function's last statement
     const byte tailEndH  = 0x8F;
 
     // Sets bit A of rowA. Munts: Y
