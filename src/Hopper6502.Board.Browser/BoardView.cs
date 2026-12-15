@@ -124,8 +124,10 @@ public sealed class BoardView : UserControl
         session.Reset();
         session.Run();
 
-        terminal.Send += bytes => session.Send(bytes);
-        terminal.Model.Reply += text => session.Send(text);
+        terminal.Model = emulatedConsole;
+        terminal.Send += OnConsoleKeys;
+        emulatedConsole.Reply += text => session.Send(text);
+        realConsole.Reply += text => WriteReal(System.Text.Encoding.ASCII.GetBytes(text));
         terminal.CopyRequested += async () =>
         {
             if (TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard) await clipboard.SetTextAsync(terminal.SelectedText);
@@ -459,13 +461,44 @@ public sealed class BoardView : UserControl
         termBar.Children.Add(status);
         termBar.Children.Add(vt);
 
-        var stack = new StackPanel { Margin = new Thickness(14, 12, 14, 12), Children = { controls, driveRow, newerRelease, screen, termBar, MonitorPanel(), RealBoardPanel() } };
+        consoleChoice.Children.Add(Text("Console:", 14, Muted));
+        consoleChoice.Children.Add(Joined(emulatedChip, realChip));
+        var stack = new StackPanel { Margin = new Thickness(14, 12, 14, 12), Children = { controls, driveRow, newerRelease, consoleChoice, screen, termBar, MonitorPanel(), RealBoardPanel() } };
         return new Border
         {
             Background = MachineBack,
             ClipToBounds = true,
             Child = new Panel { Children = { new ScrollViewer { Content = stack, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled }, confirm } },
         };
+    }
+
+    // ---- The console: the emulated board's, or your own board's once it is connected ----
+
+    private readonly TerminalModel emulatedConsole = new(), realConsole = new();
+    private readonly StackPanel consoleChoice = new() { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 10, 0, 0), IsVisible = false };
+    private Border? emulatedChipField, realChipField;
+    private Border emulatedChip => emulatedChipField ??= Chip("Emulated board", () => ShowConsole(real: false), 13);
+    private Border realChip => realChipField ??= Chip("Your board", () => ShowConsole(real: true), 13);
+    private bool showingReal;
+
+    /// <summary>Shows a board's console: keys go to the board shown, and the other keeps running.</summary>
+    private void ShowConsole(bool real)
+    {
+        showingReal = real && realLink != null;
+        terminal.Model = showingReal ? realConsole : emulatedConsole;
+        terminal.ClearSelection();
+        terminal.InvalidateVisual();
+        consoleChoice.IsVisible = realLink != null;
+        SetChosen(emulatedChip, !showingReal);
+        SetChosen(realChip, showingReal);
+        terminal.Focus();
+    }
+
+    /// <summary>Keys from the console: to the board it shows (none to your board while an install types for it).</summary>
+    private void OnConsoleKeys(byte[] bytes)
+    {
+        if (!showingReal) session.Send(bytes);
+        else if (realInstall is not { Running: true }) WriteReal(bytes);
     }
 
     // ---- The real board: Install /bin and Install /usr over Web Serial ----
@@ -485,7 +518,7 @@ public sealed class BoardView : UserControl
         var title = Text("YOUR OWN BOARD", 11.5, Muted, FontWeight.SemiBold);
         var help = new TextBlock
         {
-            Text = "Fill a real board's card from this release over its USB serial port: Connect, then Install /bin, then Install /usr (your files on it stay). The board at its prompt, the card formatted.",
+            Text = "Connect your board over its USB serial port: the console above becomes your board's. Fill its card from this release: Install /bin, then Install /usr (your files on it stay). The board at its prompt, the card formatted.",
             FontSize = 13, Foreground = Muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0), MaxWidth = 640, HorizontalAlignment = HorizontalAlignment.Left,
         };
         ShowRealButtons();
@@ -522,7 +555,10 @@ public sealed class BoardView : UserControl
         {
             realLink = await WebSerialLink.OpenAsync(HopperSbcV2.BaudRate);
             realLink.Received += OnRealReceived;
-            realStatus.Text = "Connected. Install /bin first (Install /usr needs its mkdir and receive).";
+            realConsole.Clear();
+            ShowConsole(real: true);
+            WriteReal("\r"u8.ToArray());                                   // a fresh prompt to show
+            realStatus.Text = "Connected: the console is your board's. Install /bin first (Install /usr needs its mkdir and receive).";
         }
         catch (OperationCanceledException)
         {
@@ -540,7 +576,8 @@ public sealed class BoardView : UserControl
         realLink?.Dispose();
         realLink = null;
         realInstall = null;
-        realStatus.Text = "Disconnected.";
+        realStatus.Text = "Disconnected: the console is the emulated board's again.";
+        ShowConsole(real: false);
         ShowRealButtons();
     }
 
@@ -562,6 +599,7 @@ public sealed class BoardView : UserControl
 
     private void OnRealReceived(byte[] bytes)
     {
+        realConsole.Feed(bytes);
         if (realInstall is not { Running: true } install) return;
         foreach (byte b in bytes)
         {
@@ -587,10 +625,11 @@ public sealed class BoardView : UserControl
         }
         catch (IOException ex)
         {
-            realStatus.Text = $"The port failed: {ex.Message}";
+            realStatus.Text = $"The port failed: {ex.Message}. The console is the emulated board's again.";
             realLink.Dispose();
             realLink = null;
             realInstall = null;
+            ShowConsole(real: false);
             ShowRealButtons();
         }
     }
@@ -703,7 +742,7 @@ public sealed class BoardView : UserControl
         session.Advance(EmulatorBudget);
         busyMs += (DateTime.UtcNow - started).TotalMilliseconds;
         var bytes = session.TakeOutput();
-        if (bytes.Count > 0) terminal.Model.Feed(bytes);
+        if (bytes.Count > 0) emulatedConsole.Feed(bytes);
         terminal.Refresh();
         var now = DateTime.UtcNow;
         if (now - lastMonitor >= TimeSpan.FromMilliseconds(100)) UpdateMonitor(now);
@@ -827,7 +866,7 @@ public sealed class BoardView : UserControl
         session.Pause();
         session.LoadCardImage(card);
         session.PowerCycle();
-        terminal.Model.Clear();
+        emulatedConsole.Clear();
         session.Run();
         savedWrites = -1;                                                // keep it at the next check
         _ = drive.FilledAsync();                                         // /bin and /usr are this release's now
