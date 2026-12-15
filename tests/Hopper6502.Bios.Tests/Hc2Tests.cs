@@ -5,10 +5,10 @@ using Xunit.Abstractions;
 namespace Hopper6502.Bios.Tests;
 
 /// <summary>
-/// hc2 and hc3, the second and third passes of the board's Hopper compiler (Applets/Hopper/Compiler,
-/// Docs/Hopper.md section 4), on the emulated board after hc: the hasm source hc3 writes, line for
-/// line the IDE's compiler's (its comments aside), and the program hasm makes of it, byte for byte
-/// the IDE's.
+/// The board's Hopper compiler (Applets/Hopper/Compiler, Docs/Hopper.md section 4) from one
+/// command: hc, then hc2, hc3 and hasm, each chaining the next. The hasm source hc3 writes, line
+/// for line the IDE's compiler's (its comments aside), and the program hasm makes of it, byte for
+/// byte the IDE's.
 /// </summary>
 public class Hc2Tests
 {
@@ -41,12 +41,16 @@ public class Hc2Tests
         return m;
     }
 
+    /// <summary>The command and the commands it chains: what they print, and the cycles each took.</summary>
     private string Run(BiosMachine m, string line, long maxCycles = 4_000_000_000)
     {
         long start = m.Cycles;
         string text = m.Command(line, maxCycles).Replace("\r", "");
         log.WriteLine($"$ {line}\n{text}({m.Cycles - start:N0} cycles)");
-        return text;
+        long chained = m.Cycles;
+        string more = m.FollowChain(maxCycles).Replace("\r", "");
+        log.WriteLine($"{more}(the chain: {m.Cycles - chained:N0} cycles; in all {m.Cycles - start:N0})");
+        return text + more;
     }
 
     /// <summary>The IDE's hasm source without its comments and blank lines.</summary>
@@ -75,8 +79,9 @@ public class Hc2Tests
         Assert.True(ide.Success, string.Join("\n", ide.Messages));
         var m = Card();
         m.Command("cd /usr/src/hopper");
-        Assert.Equal($"Wrote {name}.hsy\n", Run(m, "hc " + name));
-        string said = Run(m, "hc2 " + name);
+        // hc chains hc2, which chains hc3, which chains hasm
+        string said = Run(m, "hc " + name);
+        Assert.Contains($"{name} Created", said);
         var files = m.Disk.AllFiles().Select(f => f.Path).ToList();
         Assert.True(files.Contains($"/usr/src/hopper/{name}.hsa"), said + "\n" + string.Join("\n", files.Where(f => f.Contains("hopper/" + name))));
         string hsa = Encoding.ASCII.GetString(m.Disk.Read($"usr/src/hopper/{name}.hsa"));

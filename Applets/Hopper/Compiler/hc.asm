@@ -1,6 +1,7 @@
 // hc name: the first pass of the board's Hopper compiler (Docs/Hopper.md section 4). Reads
 // name.hs and every unit its uses name, depth first as the IDE's compiler does, scans each into
-// tokens (Lexer) and writes them, with the names they use, as name.hsy for hc2.
+// tokens (Lexer) and writes them, with the names they use, as name.hsy; then chains "@hc2 name"
+// (hc2, hc3 and hasm follow, so one command makes the program).
 //
 // A uses path that starts with '/' is under the board's Hopper root, /usr/include/hopper, in
 // lower case (Install /usr puts the library there so; the BIOS's names are case-sensitive); any other is looked for beside the file that uses it,
@@ -112,7 +113,6 @@ program HC
     const string msgFiles    = "more than 32 files\n";
     const string msgPath     = "a path longer than 63 characters\n";
     const string msgNoWrite  = "cannot write ";
-    const string msgWrote    = "Wrote ";
 
     Hopper()
     {
@@ -205,14 +205,43 @@ program HC
         readFile();
         declarations();
         write();
-        LDA #(msgWrote % 256)
-        LDY #(msgWrote / 256)
-        text();
-        LDA #(hsyName % 256)
-        LDY #(hsyName / 256)
-        text();
-        Print.NewLine();
+        chain();
         SEC
+    }
+
+    const string chainHc2 = "@hc2 ";       // '@': a quiet line (Docs/Shell.md)
+
+    // "@hc2 name": the name hsyName without its ".hsy" (srcName's buffer holds the line)
+    chain()
+    {
+        LDX #0
+        loop
+        {
+            LDA chainHc2, X
+            if (Z) { break; }
+            STA srcName, X
+            INX
+        }
+        LDY #0
+        loop
+        {
+            LDA hsyName, Y
+            STA srcName, X
+            if (Z) { break; }
+            INX
+            INY
+        }
+        // without ".hsy"
+        DEX
+        DEX
+        DEX
+        DEX
+        STZ srcName, X
+        LDA #(srcName % 256)
+        STA ZP.STRL
+        LDA #(srcName / 256)
+        STA ZP.STRH
+        Args.Chain();
     }
 
     const string slash = "/";

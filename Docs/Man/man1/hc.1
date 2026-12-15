@@ -1,0 +1,113 @@
+.TH HC 1
+.SH NAME
+hc \- the Hopper compiler
+.SH SYNOPSIS
+.B hc
+.I name
+.SH DESCRIPTION
+.B hc
+compiles the Hopper program
+.IR name .hs
+(the
+.B .hs
+is added when the name has no dot) to the Hopper program
+.IR name ,
+which
+.BR hvm (1)
+runs: the same bytes the IDE's compiler makes.
+.PP
+.B hc
+is four programs, so that each has the memory the others' code would take.
+.B hc
+reads the program and every unit its
+.B uses
+name, each once, and saves their tokens and declarations as
+.IR name .hsy;
+then chains
+.B hc2
+.IR name ,
+which works out each method the entry reaches and saves its trees as
+.IR name .hst;
+.B hc3
+.I name
+writes the instructions as
+.IR name .hsa
+and
+.BR hasm (1)
+makes the program, printing
+.IB name " Created"
+when done.
+The lines are quiet (see
+.BR sh (1)):
+the shell runs them without showing them, so one command makes the program;
+an error stops the chain where it happens and leaves a failed exit status.
+.PP
+A
+.B uses
+path that starts with
+.B /
+is under the Hopper root,
+.BR /usr/include/hopper ,
+in lower case
+.RB ( "uses \(dq/Source/System/IO\(dq"
+is
+.BR /usr/include/hopper/source/system/io.hs ),
+where Install /usr puts the library; any other is looked for beside the file that uses it,
+then beside the program.
+The samples and benchmarks are in
+.BR /usr/src/hopper .
+.PP
+Not yet on the board:
+.BR switch ,
+an enum's members and casts, properties,
+.B ref
+arguments, joining constant strings and arithmetic on float constants; each stops with
+.BR "not supported yet" .
+.SH EXAMPLE
+.nf
+/usr/src/hopper $ hc hello
+hello Created
+/usr/src/hopper $ hvm hello
+Hello, World!
+.fi
+.SH FILES
+.TP 22
+.IR name .hs
+the program
+.TP
+.IR name .hsy
+the tokens, between
+.B hc
+and
+.BR hc2 ;
+deleted by
+.B hc2
+.TP
+.IR name .hst
+the trees, between
+.B hc2
+and
+.BR hc3 ;
+deleted by
+.B hc3
+.TP
+.IR name .hsa
+the instructions, for
+.B hasm
+.TP
+/usr/include/hopper
+the Hopper library
+.TP
+/.turbo.err
+while it is there, an error line is also written to it, for
+.BR turbo (1)
+.SH "SEE ALSO"
+.BR hc2 (1),
+.BR hc3 (1),
+.BR hasm (1),
+.BR hvm (1)
+.SH DIAGNOSTICS
+An error in the program names its file and line:
+.IB path ( line ): " message" .
+.B "out of memory"
+when the program and its units do not fit.
