@@ -1,6 +1,6 @@
 unit Emit
 {
-    // hc2's emitter (src/Hopper6502.Hopper/Compiler/Emitter.cs): each function's instructions, labels
+    // hc3's emitter (src/Hopper6502.Hopper/Compiler/Emitter.cs): each function's instructions, labels
     // and jumps as items, the two fusions (PUSHL PUSHL is PUSHL2; PUSHL then ADDI, ADDUI, SUBI or
     // SUBUI is PADDI, PADDUI, PSUBI or PSUBUI), each jump short or long as its reach needs (Relax),
     // and the function as hasm source (Write). Every function's items are kept until the end: the
@@ -18,7 +18,7 @@ unit Emit
     // global: its declaration), PFunction (a method: its declaration), PString ("Str.n"),
     // PDescriptor ("Desc.T": a record's declaration), PConstructor ("New.T"), PLabel ("Ln").
 
-    friend HC2, Compile, Output, Expr, Decls2, Parse, Types, Ast;
+    friend HC2, HC3, Compile, Output, Expr, Decls2, Emit, Parse, Types, Ast, Spell, Bind, HstOut, Gen, Stmt, HstIn;
 
     const byte ILabel   = 1;
     const byte IOp      = 2;
@@ -121,17 +121,17 @@ unit Emit
         STA ZP.ACCH
     }
 
-    // a new item: item, every byte 0 but its first (A). C clear when there is no room (hc2 stops).
-    newItem()
+    // A bytes taken from the area: IDX them (hc3 stops when there is no room)
+    Reserve()
     {
         PHA
         LDA freeL
-        STA itemL
+        STA ZP.IDXL
         LDA freeH
-        STA itemH
+        STA ZP.IDXH
+        PLA
         CLC
-        LDA freeL
-        ADC #ItemSize
+        ADC freeL
         STA freeL
         LDA freeH
         ADC #0
@@ -144,8 +144,20 @@ unit Emit
         }
         if (C)
         {
-            if (NZ) { PLA HC2.OutOfMemory(); }
+            if (NZ) { Pass.OutOfMemory(); }
         }
+    }
+
+    // a new item: item, every byte 0 but its first (A)
+    newItem()
+    {
+        PHA
+        LDA #ItemSize
+        Reserve();
+        LDA ZP.IDXL
+        STA itemL
+        LDA ZP.IDXH
+        STA itemH
         LDY #(ItemSize - 1)
         LDA #0
         loop
@@ -407,7 +419,7 @@ unit Emit
         TAX                         // EXT
         DEY
         LDA [scan], Y
-        HC2.OpSize();               // A = its size
+        Pass.OpSize();               // A = its size
     }
 
     // Chooses each jump's form in the function from first to free (Emitter.Relax).

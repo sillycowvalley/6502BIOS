@@ -1,14 +1,22 @@
-unit Compile
+unit Bind
 {
-    // hc2's methods and statements (src/Hopper6502.Hopper/Compiler/HopperCompiler.cs Run, and
-    // HopperCompiler.Statements.cs): the entry compiled, then each method a call reaches in the
-    // order they are reached (the queue); each method's body read into trees and its statements'
-    // code emitted. The functions are kept for Output: each one's kind and declaration, its items,
-    // its locals and its object slots.
+    // hc2's work on each method (Docs/Hopper.md section 4): its body read into trees, every name
+    // and call in it resolved, every constant folded, all written on the nodes (Ast's Bind, Ref,
+    // Type, Fold, Value), as the IDE's compiler works them out (HopperCompiler's Infer, Fold,
+    // ResolveName, ResolveCall); then the tree into name.hst for hc3. The methods are those the
+    // entry reaches, through its calls and theirs, each once. What is not ported yet stops with
+    // "not supported yet".
 
-    friend HC2, Output, Expr, Decls2, Emit, Parse, Types, Ast;
+    friend HC2, HC3, Compile, Output, Expr, Decls2, Emit, Parse, Types, Ast, Spell, Bind, HstOut, Gen, Stmt, HstIn;
 
-    // the queue of methods to compile (declarations, 2 bytes each)
+    // what a name means (Ast.Bind)
+    const byte BVariable = 1;               // Ref: its variable's number (the parameters 0.., then the locals)
+
+    const byte bindSlots = 0xD6;            // 0xD6-0xD7, 0xDA-0xDC
+    const byte NextVar   = 0xD6;            // the next local's number
+    const byte n         = 0xD7;
+
+    // the queue of methods to bind (declarations, 2 bytes each)
     const byte maxQueue = 128;
     const byte[] queue = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
@@ -20,38 +28,13 @@ unit Compile
                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
     const byte[] queueEnds = { 0, 0 };      // the head, the tail (each a count)
 
-    // the functions compiled: 12 bytes each in Info's area (kind: 0 the entry, 1 a method,
-    // 2 a constructor; its declaration (2); its first item (2); its end (2); its locals; its object
-    // slots' count; their list (2, in Info's area))
-    const byte FunctionSize = 12;
-    const byte FKind    = 0;
-    const byte FDecl    = 1;
-    const byte FFirst   = 3;
-    const byte FEnd     = 5;
-    const byte FLocals  = 7;
-    const byte FObjects = 8;
-    const byte FList    = 9;
-    const byte maxFunctions = 96;
-    const byte[] functionsL = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-                                0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-                                0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
-    const byte[] functionsH = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-                                0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-                                0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
-    const byte[] FunctionCount = { 0 };
-    const uint fn = 0xDA;                   // the function being compiled (its record)
-    const byte fnL = 0xDA;
-    const byte fnH = 0xDB;
-
     const string errProgram   = "a program starts with 'program'";
     const string errNoEntry   = "the program has no entry point (Hopper())";
     const string errEntries   = "more than one entry point";
     const string errQueue     = "too many methods";
-    const string errFunctions = "too many functions";
     const string errAnswers   = "answers a value: use it, or discard it with '_ ='";
-    const string errStatement = "a statement expected";
 
-    // Compiles the program: its entry, then each method reached (HopperCompiler.Run)
+    // The program: its entry, then every method reached (HopperCompiler.Run's checks)
     Program()
     {
         LDA Decls2.UnitProgram
@@ -122,13 +105,7 @@ unit Compile
         STA ZP.ACCL
         LDA ZP.TOP3
         STA ZP.ACCH
-        Decls2.InfoOf();
-        LDY #Decls2.OFlags
-        LDA [ZP.IDX], Y
-        ORA #Decls2.FQueued
-        STA [ZP.IDX], Y
-        LDA #0
-        Method();                   // the entry
+        reach();
         loop
         {
             LDA queueEnds
@@ -141,88 +118,100 @@ unit Compile
             LDA queue+1, X
             STA ZP.ACCH
             INC queueEnds
-            LDA #1
             Method();
         }
     }
 
-    // the method ACC onto the queue (EmitInvoke)
-    Enqueue()
+    // the method ACC is reached: queued once
+    reach()
     {
-        LDA queueEnds+1
-        CMP #maxQueue
-        if (C) { LDA #(errQueue % 256) LDY #(errQueue / 256) Expr.fail(); }
-        ASL A
-        TAX
         LDA ZP.ACCL
-        STA queue, X
+        PHA
         LDA ZP.ACCH
-        STA queue+1, X
-        INC queueEnds+1
+        PHA
+        Decls2.InfoOf();
+        LDY #Decls2.OFlags
+        LDA [ZP.IDX], Y
+        AND #Decls2.FQueued
+        if (Z)
+        {
+            LDA [ZP.IDX], Y
+            ORA #Decls2.FQueued
+            STA [ZP.IDX], Y
+            LDA queueEnds+1
+            CMP #maxQueue
+            if (C) { LDA #(errQueue % 256) LDY #(errQueue / 256) Expr.fail(); }
+            ASL A
+            TAX
+            PLA
+            STA queue+1, X
+            PLA
+            STA queue, X
+            INC queueEnds+1
+            return;
+        }
+        PLA
+        PLA
     }
 
-    // Compiles the method ACC (A 0: the entry, 1 a method) (CompileMethod)
+    // Binds the method ACC: its parameters as variables 0.., its body
     Method()
     {
-        PHA
         LDA ZP.ACCL
         STA Expr.MethodL
         LDA ZP.ACCH
         STA Expr.MethodH
-        // a function record
-        LDX FunctionCount
-        CPX #maxFunctions
-        if (C) { LDA #(errFunctions % 256) LDY #(errFunctions / 256) Expr.fail(); }
-        LDA #FunctionSize
-        LDY #0
-        Expr.Allocate();
-        LDX FunctionCount
-        LDA ZP.IDXL
-        STA functionsL, X
-        STA fnL
-        LDA ZP.IDXH
-        STA functionsH, X
-        STA fnH
-        INC FunctionCount
-        PLA
-        STA [fn]                    // its kind
-        LDY #FDecl
-        LDA Expr.MethodL
-        STA [fn], Y
-        INY
-        LDA Expr.MethodH
-        STA [fn], Y
-        Emit.Start();
-        LDY #FFirst
-        LDA Emit.firstL
-        STA [fn], Y
-        INY
-        LDA Emit.firstH
-        STA [fn], Y
-        // its unit, its scope
-        LDA Expr.MethodL
-        STA ZP.ACCL
-        LDA Expr.MethodH
-        STA ZP.ACCH
         Expr.Signature();           // IDX its record
         LDY #Decls2.OUnit
         LDA [ZP.IDX], Y
         STA Expr.CurUnit
         STZ Expr.VarCount
         STZ Expr.Depth
-        STZ Expr.NextSlot
-        STZ Expr.ObjectCount
-        STZ loops
-        arguments();
-        // the entry: the globals' starting values first (later)
-        LDA #OpCodes.OpCode.ENTER
-        LDX #Emit.PSlot
-        LDY #0
-        Expr.opPart();
+        // the parameters, in order: their numbers 0..
+        LDY #Decls2.OValue
+        LDA [ZP.IDX], Y
+        STA NextVar                 // the count, and the first local's number
+        LDY #Decls2.OPointer
+        LDA [ZP.IDX], Y
+        STA ZP.TOP2
+        INY
+        LDA [ZP.IDX], Y
+        STA ZP.TOP3
+        STZ n
+        loop
+        {
+            LDA n
+            CMP NextVar
+            if (Z) { break; }
+            ASL A
+            ASL A
+            TAY
+            LDA [ZP.TOP2], Y        // its type
+            PHA
+            INY
+            LDA [ZP.TOP2], Y
+            STA Expr.t0             // ref
+            INY
+            LDA [ZP.TOP2], Y
+            STA ZP.ACCL
+            INY
+            LDA [ZP.TOP2], Y
+            STA ZP.ACCH             // its name
+            LDA #1
+            STA Expr.t1
+            PLA
+            LDX #0
+            LDY n
+            Expr.AddVariable();
+            INC n
+        }
         // the body
         body();                     // ACC its block
+        LDA ZP.ACCL
+        PHA
+        LDA ZP.ACCH
+        PHA
         Block();
-        // falling off the end: a method returns
         LDA Expr.MethodL
         STA ZP.ACCL
         LDA Expr.MethodH
@@ -231,106 +220,16 @@ unit Compile
         LDY #Decls2.OType
         LDA [ZP.IDX], Y
         CMP #Types.Void
-        if (NZ)
-        {
-            Expr.NotYet();          // a function's end check: later
-        }
-        Emit.EndsFlow();
-        if (NC)
-        {
-            Emit.ReleaseAll();
-            LDA #OpCodes.OpCode.RET
-            LDX #Emit.PSlot
-            LDY Expr.ArgSlots
-            Expr.opPart();
-        }
-        finish();
-    }
-
-    // the arguments: the last one nearest the locals, slots @0 up; object ones let go at the end
-    arguments()
-    {
+        if (NZ) { Expr.NotYet(); }  // a function's end check: later
+        PLA
+        STA ZP.TOP1
+        PLA
+        STA ZP.TOP0
         LDA Expr.MethodL
         STA ZP.ACCL
         LDA Expr.MethodH
         STA ZP.ACCH
-        Decls2.InfoOf();
-        LDY #Decls2.OValue
-        LDA [ZP.IDX], Y
-        STA Expr.t2                 // the count
-        LDY #Decls2.OPointer
-        LDA [ZP.IDX], Y
-        STA ZP.TOP2
-        INY
-        LDA [ZP.IDX], Y
-        STA ZP.TOP3
-        STZ Expr.ArgSlots           // the offset so far
-        loop
-        {
-            LDA Expr.t2
-            if (Z) { break; }
-            DEC Expr.t2
-            // the parameter t2: 4 bytes each
-            LDA Expr.t2
-            ASL A
-            ASL A
-            TAY
-            LDA [ZP.TOP2], Y        // its type
-            PHA
-            INY
-            LDA [ZP.TOP2], Y        // ref
-            STA Expr.t0
-            INY
-            LDA [ZP.TOP2], Y
-            STA ZP.ACCL
-            INY
-            LDA [ZP.TOP2], Y
-            STA ZP.ACCH             // its name
-            LDA #1
-            STA Expr.t1             // a parameter
-            PLA
-            PHA
-            LDX #Emit.PSlot
-            LDY Expr.ArgSlots
-            Expr.AddVariable();
-            PLA
-            PHA
-            Types.Slots();
-            CLC
-            ADC Expr.ArgSlots
-            PHA
-            // an object argument (not ref) is let go at the end
-            LDA Expr.t0
-            if (Z)
-            {
-                TSX
-                LDA 0x0102, X       // its type
-                Types.IsObject();
-                if (C)
-                {
-                    LDA #Emit.PSlot
-                    LDY Expr.ArgSlots
-                    addObjectSlot();
-                }
-            }
-            PLA
-            STA Expr.ArgSlots
-            PLA
-        }
-    }
-
-    // the object slot (A its Emit part, Y its value) onto the function's list
-    addObjectSlot()
-    {
-        PHA
-        LDA Expr.ObjectCount
-        ASL A
-        TAX
-        PLA
-        STA Expr.objectSlots, X
-        TYA
-        STA Expr.objectSlots+1, X
-        INC Expr.ObjectCount
+        HstOut.Method();            // the tree into name.hst
     }
 
     // ACC = the method's body read into trees (the trees' area emptied first)
@@ -348,15 +247,15 @@ unit Compile
         INY
         LDA [ZP.IDX], Y
         STA Expr.qH
-        // its body's offset: after kind, name, place, flags, result, count, the parameters
+        // its body's offset: after kind, name, place, flags, result, count, the parameters (7 each)
         LDY #8
-        LDA [Expr.q], Y             // the count
+        LDA [Expr.q], Y
         STA Expr.t0
         ASL A
         ASL A
         ASL A
         SEC
-        SBC Expr.t0                 // * 7
+        SBC Expr.t0
         CLC
         ADC #9
         TAY
@@ -364,7 +263,7 @@ unit Compile
         STA ZP.ACCL
         INY
         LDA [Expr.q], Y
-        STA ZP.ACCH                 // the body's offset
+        STA ZP.ACCH
         LDX Expr.CurUnit
         lineOf();                   // TOP: its line
         LDX Expr.CurUnit
@@ -375,14 +274,10 @@ unit Compile
         TYA
         ADC ZP.ACCH
         TAY
-        PLA
-        PHA
-        PHY
         LDA ZP.TOP0
         STA ZP.ACCL
         LDA ZP.TOP1
         STA ZP.ACCH
-        PLY
         PLA
         Parse.At();
         LDA Expr.CurUnit
@@ -401,7 +296,7 @@ unit Compile
         STA ZP.TOP2
         TYA
         ADC ZP.ACCH
-        STA ZP.TOP3                 // the token
+        STA ZP.TOP3
         LDA #1
         STA ZP.TOP0
         STZ ZP.TOP1
@@ -457,52 +352,9 @@ unit Compile
         }
     }
 
-    // the function's end: its locals and object slots kept, its jumps chosen (Finish, Relax)
-    finish()
-    {
-        LDY #FLocals
-        LDA Expr.NextSlot
-        STA [fn], Y
-        STA Emit.LocalsN
-        INY
-        LDA Expr.ObjectCount
-        STA [fn], Y
-        STA Emit.ReleaseN
-        // the object slots' list into Info's area
-        ASL A
-        LDY #0
-        Expr.Allocate();
-        LDY #FList
-        LDA ZP.IDXL
-        STA [fn], Y
-        INY
-        LDA ZP.IDXH
-        STA [fn], Y
-        LDA Expr.ObjectCount
-        ASL A
-        TAY
-        loop
-        {
-            CPY #0
-            if (Z) { break; }
-            DEY
-            LDA Expr.objectSlots, Y
-            STA [ZP.IDX], Y
-        }
-        LDY #FEnd
-        LDA Emit.freeL
-        STA [fn], Y
-        INY
-        LDA Emit.freeH
-        STA [fn], Y
-        Emit.Relax();
-    }
-
     // ---- statements ----
 
-    const byte loops = 0xDC;                // the loops open (break and continue's targets: later)
-
-    // the block ACC: its statements, in a scope (Block)
+    // the block ACC: its statements, in a scope
     Block()
     {
         Expr.OpenScope();
@@ -532,7 +384,7 @@ unit Compile
         Expr.CloseScope();
     }
 
-    // the statement ACC (Statement)
+    // the statement ACC
     Statement()
     {
         LDA ZP.ACCL
@@ -591,22 +443,147 @@ unit Compile
         LDA [ZP.IDX], Y
         CMP #Types.Void
         if (NZ) { LDA #(errAnswers % 256) LDY #(errAnswers / 256) Expr.fail(); }
+        call();
+    }
+
+    // the resolved call x: its arguments bound, its method reached (or its VM code found)
+    call()
+    {
         LDY #Ast.C
         Expr.Field();
-        LDA ZP.ACCL
-        PHA
-        LDA ZP.ACCH
-        PHA
+        Decls2.InfoOf();
+        LDY #Decls2.OTable
+        LDA [ZP.IDX], Y
+        STA Expr.qL
+        INY
+        LDA [ZP.IDX], Y
+        STA Expr.qH
+        LDY #5
+        LDA [Expr.q], Y
+        AND #Decls.FSystem
+        if (NZ) { systemCode(); } else { reach(); }
+        // each argument
         LDY #Ast.D
         Expr.Field();
-        LDA ZP.ACCL
-        STA ZP.TOP0
-        LDA ZP.ACCH
-        STA ZP.TOP1
-        PLA
-        STA ZP.ACCH
-        PLA
-        STA ZP.ACCL
-        Expr.EmitInvoke();
+        loop
+        {
+            LDA ZP.ACCL
+            ORA ZP.ACCH
+            if (Z) { break; }
+            LDA Expr.xL
+            PHA
+            LDA Expr.xH
+            PHA
+            LDA ZP.ACCL
+            PHA
+            LDA ZP.ACCH
+            PHA
+            STA Expr.xH
+            LDA ZP.ACCL
+            STA Expr.xL
+            LDY #Ast.A
+            Expr.Down();            // its value
+            Expression();
+            PLA
+            STA Expr.xH
+            PLA
+            STA Expr.xL             // the argument node
+            LDY #Ast.Next
+            Expr.Field();
+            PLA
+            STA Expr.xH
+            PLA
+            STA Expr.xL
+        }
+    }
+
+    // the system; method ACC's VM code found (once)
+    systemCode()
+    {
+        Decls2.InfoOf();
+        LDY #Decls2.OSysOp
+        LDA [ZP.IDX], Y
+        INY
+        ORA [ZP.IDX], Y
+        if (NZ) { return; }         // found already (SYS 0: its operand 0, the opcode not)
+        Expr.Library();
+    }
+
+    // ---- expressions ----
+
+    // the expression x: folded, or its names and calls resolved
+    Expression()
+    {
+        Expr.Fold();
+        if (C) { folded(); return; }
+        Expr.KindOf();
+        switch (A)
+        {
+            case Ast.XName:
+            {
+                Expr.ResolveName();
+                LDA Expr.NamedKind
+                CMP #Expr.NVariable
+                if (NZ) { Expr.NotYet(); }
+                LDY #Ast.Bind
+                LDA #BVariable
+                STA [Expr.x], Y
+                // its number: the variable's (kept in its slot's value)
+                LDX Expr.NamedL
+                Expr.VarAt();
+                LDY #Expr.VSlot
+                LDA [Expr.q], Y
+                LDY #Ast.Ref
+                STA [Expr.x], Y
+                INY
+                LDA #0
+                STA [Expr.x], Y
+                return;
+            }
+            case Ast.XCall:
+            {
+                Expr.ResolveCall();
+                call();
+                return;
+            }
+        }
+        Expr.NotYet();
+    }
+
+    // x folds to the constant Expr.F...: written on it
+    folded()
+    {
+        LDY #Ast.Fold
+        LDA Expr.FType
+        STA [Expr.x], Y
+        LDY #Ast.Literal
+        LDA Expr.FLiteral
+        STA [Expr.x], Y
+        LDA Expr.FType
+        Types.Kind();
+        CMP #Types.KString
+        if (Z)
+        {
+            // its text: in the trees' area already (a literal's copy)
+            LDY #Ast.Value
+            LDA Expr.FTextL
+            STA [Expr.x], Y
+            INY
+            LDA Expr.FTextH
+            STA [Expr.x], Y
+            return;
+        }
+        LDY #Ast.Value
+        LDA Expr.FValue0
+        STA [Expr.x], Y
+        INY
+        LDA Expr.FValue1
+        STA [Expr.x], Y
+        INY
+        LDA Expr.FValue2
+        STA [Expr.x], Y
+        INY
+        LDA Expr.FValue3
+        STA [Expr.x], Y
     }
 }

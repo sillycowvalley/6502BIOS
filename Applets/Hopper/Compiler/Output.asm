@@ -1,11 +1,11 @@
 unit Output
 {
-    // hc2's name.hsa (src/Hopper6502.Hopper/Compiler/HopperCompiler.cs Output, Emitter.Write): the
+    // hc3's name.hsa (src/Hopper6502.Hopper/Compiler/HopperCompiler.cs Output, Emitter.Write): the
     // globals, the data (the strings, then the records' descriptors), then each function's
     // instructions, in hasm's language. The IDE's text also has comments (the source's lines);
     // hasm skips them, so the board's has none.
 
-    friend HC2, Compile, Expr, Decls2, Emit, Parse, Types, Ast;
+    friend HC2, HC3, Compile, Output, Expr, Decls2, Emit, Parse, Types, Ast, Spell, Bind, HstOut, Gen, Stmt, HstIn;
 
     const byte outSlots = 0xDD;             // 0xDD-0xDF
     const byte used     = 0xDD;             // the buffer's bytes so far
@@ -21,6 +21,7 @@ unit Output
                             0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                             0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
 
+    const string extHsa   = ".hsa";
     const string sData    = ".DATA";
     const string sMain    = ".MAIN";
     const string sFunc    = ".FUNC ";
@@ -146,16 +147,16 @@ unit Output
         }
     }
 
-    // the name numbered ACC
-    Name()
+    // a declaration's label (ACC the declaration): its record's
+    Label()
     {
-        Decls2.NameAt();
-        LDA [ZP.IDX]
+        HstIn.Record();
+        LDY #HstIn.RLabel
+        LDA [ZP.IDX], Y
         STA r
-        LDY #0
         loop
         {
-            CPY r
+            LDA r
             if (Z) { break; }
             INY
             LDA [ZP.IDX], Y
@@ -170,173 +171,23 @@ unit Output
             PLX
             STX ZP.IDXL
             PLY
-        }
-    }
-
-    // a declaration's unit and name: "Unit.Name" (ACC the declaration)
-    UnitDotName()
-    {
-        Decls2.InfoOf();
-        LDY #Decls2.OName
-        LDA [ZP.IDX], Y
-        PHA
-        INY
-        LDA [ZP.IDX], Y
-        PHA
-        LDY #Decls2.OUnit
-        LDA [ZP.IDX], Y
-        TAX
-        LDA Decls2.UnitNameL, X
-        STA ZP.ACCL
-        LDA Decls2.UnitNameH, X
-        STA ZP.ACCH
-        Name();
-        LDA #'.'
-        Char();
-        PLA
-        STA ZP.ACCH
-        PLA
-        STA ZP.ACCL
-        Name();
-    }
-
-    // a method's label: Unit.Name, or Unit.Name.k for its k-th overload (k > 1)
-    Label()
-    {
-        LDA ZP.ACCL
-        PHA
-        LDA ZP.ACCH
-        PHA
-        UnitDotName();
-        PLA
-        STA ZP.ACCH
-        PLA
-        STA ZP.ACCL
-        Decls2.InfoOf();
-        LDY #Decls2.OOverload
-        LDA [ZP.IDX], Y
-        CMP #2
-        if (C)
-        {
-            PHA
-            LDA #'.'
-            Char();
-            PLA
-            STA ZP.ACCL
-            STZ ZP.ACCH
-            Number();
-        }
-    }
-
-    // ---- a system member's key ----
-
-    // The key of the method ACC into Buffer: "Unit.Name(type,type)" (MethodInfo.Key); X its length
-    Key()
-    {
-        STZ used
-        LDA ZP.ACCL
-        PHA
-        LDA ZP.ACCH
-        PHA
-        UnitDotName();
-        LDA #'('
-        Char();
-        PLA
-        STA ZP.ACCH
-        PLA
-        STA ZP.ACCL
-        Expr.Signature();
-        LDY #Decls2.OValue
-        LDA [ZP.IDX], Y
-        STA r
-        LDY #Decls2.OPointer
-        LDA [ZP.IDX], Y
-        STA ZP.IDYL
-        INY
-        LDA [ZP.IDX], Y
-        STA ZP.IDYH
-        loop
-        {
-            LDA r
-            if (Z) { break; }
-            LDY #1
-            LDA [ZP.IDY], Y
-            if (NZ)
-            {
-                LDA #(sRef % 256)
-                LDY #(sRef / 256)
-                String();
-            }
-            LDA [ZP.IDY]
-            TypeName();
-            CLC
-            LDA ZP.IDYL
-            ADC #4
-            STA ZP.IDYL
-            if (C) { INC ZP.IDYH }
             DEC r
-            if (Z) { break; }
-            LDA #','
-            Char();
         }
-        LDA #')'
-        Char();
-        LDX used
-        STZ used
     }
-
-    const string sRef = "ref ";
-
-    // the type A as HType.ToString writes it
-    TypeName()
-    {
-        PHA
-        Types.Kind();
-        CMP #Types.KArray
-        if (C)
-        {
-            CMP #Types.KFile
-            if (NC) { PLA Expr.NotYet(); }      // arrays, lists, named types: later
-        }
-        PLA
-        Types.Kind();
-        ASL A
-        TAX
-        LDA kindNames, X
-        LDY kindNames+1, X
-        String();
-    }
-
-    const string nVoid = "void";
-    const string nBool = "bool";
-    const string nByte = "byte";
-    const string nChar = "char";
-    const string nUInt = "uint";
-    const string nInt  = "int";
-    const string nLong = "long";
-    const string nString = "string";
-    const string nFile = "file";
-    const string nDirectory = "directory";
-    const string nFloat = "float";
-    const uint[] kindNames = { nVoid, nBool, nByte, nChar, nUInt, nInt, nLong, nString, nVoid, nVoid, nVoid, nVoid,
-                               nVoid, nVoid, nFile, nDirectory, nFloat };
 
     // ---- name.hsa ----
 
     Write()
     {
-        LDA #(HC2.extHsa % 256)
-        LDY #(HC2.extHsa / 256)
-        HC2.NameWith();
-        LDA #(HC2.fileName % 256)
-        STA ZP.STRL
-        LDA #(HC2.fileName / 256)
-        STA ZP.STRH
+        LDA #(extHsa % 256)
+        LDY #(extHsa / 256)
+        Pass.NameWith();
+        Pass.FileNameIn();
         File.StartSave();
         if (NC) { cannotWrite(); }
         STZ used
         // the strings
-        LDA Expr.StringCount
+        LDA Gen.StringCount
         if (NZ)
         {
             LDA #(sData % 256)
@@ -346,7 +197,7 @@ unit Output
             LDX #0
             loop
             {
-                CPX Expr.StringCount
+                CPX Gen.StringCount
                 if (Z) { break; }
                 PHX
                 LDA #(sStr % 256)
@@ -361,9 +212,9 @@ unit Output
                 Space();
                 PLX
                 PHX
-                LDA Expr.stringsL, X
+                LDA Gen.StringsL, X
                 STA ZP.IDXL
-                LDA Expr.stringsH, X
+                LDA Gen.StringsH, X
                 STA ZP.IDXH
                 quote();
                 NewLine();
@@ -376,7 +227,7 @@ unit Output
         loop
         {
             LDA f
-            CMP Compile.FunctionCount
+            CMP Stmt.FunctionCount
             if (Z) { break; }
             function();
             INC f
@@ -446,9 +297,9 @@ unit Output
     function()
     {
         LDX f
-        LDA Compile.functionsL, X
+        LDA Stmt.functionsL, X
         STA ZP.IDYL
-        LDA Compile.functionsH, X
+        LDA Stmt.functionsH, X
         STA ZP.IDYH
         LDA [ZP.IDY]
         if (Z)
@@ -462,7 +313,7 @@ unit Output
             LDA #(sFunc % 256)
             LDY #(sFunc / 256)
             String();
-            LDY #Compile.FDecl
+            LDY #Stmt.FDecl
             LDA [ZP.IDY], Y
             STA ZP.ACCL
             INY
@@ -473,20 +324,20 @@ unit Output
         NewLine();
         // the items: first to end
         LDX f
-        LDA Compile.functionsL, X
+        LDA Stmt.functionsL, X
         STA ZP.IDYL
-        LDA Compile.functionsH, X
+        LDA Stmt.functionsH, X
         STA ZP.IDYH
-        LDY #Compile.FLocals
+        LDY #Stmt.FLocals
         LDA [ZP.IDY], Y
         STA Emit.LocalsN
-        LDY #Compile.FFirst
+        LDY #Stmt.FFirst
         LDA [ZP.IDY], Y
         STA Emit.scanL
         INY
         LDA [ZP.IDY], Y
         STA Emit.scanH
-        LDY #Compile.FEnd
+        LDY #Stmt.FEnd
         LDA [ZP.IDY], Y
         STA Emit.lastL
         INY
@@ -569,8 +420,8 @@ unit Output
     // the name of the instruction A (its byte), X (1: EXT)
     opName()
     {
-        HC2.OpArguments();          // HC2.ptr at its name's length
-        LDA [HC2.ptr]
+        Pass.OpArguments();          // Pass.ptr at its name's length
+        LDA [Pass.ptr]
         STA r
         LDY #0
         loop
@@ -578,7 +429,7 @@ unit Output
             CPY r
             if (Z) { break; }
             INY
-            LDA [HC2.ptr], Y
+            LDA [Pass.ptr], Y
             PHY
             Char();
             PLY
@@ -617,7 +468,7 @@ unit Output
                 STA ZP.ACCH
                 Number();
             }
-            case Emit.PGlobal:   { UnitDotName(); }
+            case Emit.PGlobal:   { Label(); }
             case Emit.PFunction: { Label(); }
             case Emit.PString:
             {
@@ -655,7 +506,7 @@ unit Output
                 PLA
                 Number();
             }
-            default: { Expr.NotYet(); }
+            default: { Gen.NotYet(); }
         }
     }
 
@@ -663,14 +514,14 @@ unit Output
     releases()
     {
         LDX f
-        LDA Compile.functionsL, X
+        LDA Stmt.functionsL, X
         STA ZP.IDYL
-        LDA Compile.functionsH, X
+        LDA Stmt.functionsH, X
         STA ZP.IDYH
-        LDY #Compile.FObjects
+        LDY #Stmt.FObjects
         LDA [ZP.IDY], Y
         STA r
-        LDY #Compile.FList
+        LDY #Stmt.FList
         LDA [ZP.IDY], Y
         TAX
         INY
@@ -872,14 +723,6 @@ unit Output
 
     cannotWrite()
     {
-        ErrorFile.Start();
-        LDA #(HC2.msgWrite % 256)
-        LDY #(HC2.msgWrite / 256)
-        HC2.Text();
-        LDA #(HC2.fileName % 256)
-        LDY #(HC2.fileName / 256)
-        HC2.Text();
-        Print.NewLine();
-        HC2.stop();
+        Pass.CannotWrite();
     }
 }

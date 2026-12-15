@@ -5,9 +5,10 @@ using Xunit.Abstractions;
 namespace Hopper6502.Bios.Tests;
 
 /// <summary>
-/// hc2, the second pass of the board's Hopper compiler (Applets/Hopper/Compiler, Docs/Hopper.md
-/// section 4), on the emulated board after hc: the hasm source it writes, line for line the IDE's
-/// compiler's (its comments aside), and the program hasm makes of it, byte for byte the IDE's.
+/// hc2 and hc3, the second and third passes of the board's Hopper compiler (Applets/Hopper/Compiler,
+/// Docs/Hopper.md section 4), on the emulated board after hc: the hasm source hc3 writes, line for
+/// line the IDE's compiler's (its comments aside), and the program hasm makes of it, byte for byte
+/// the IDE's.
 /// </summary>
 public class Hc2Tests
 {
@@ -21,12 +22,13 @@ public class Hc2Tests
         return m;
     }
 
-    /// <summary>HcTests' card with hc2 and hasm in /bin too.</summary>
+    /// <summary>HcTests' card with hc2, hc3 and hasm in /bin too.</summary>
     private static BiosMachine Card(params (string Path, string Text)[] files)
     {
         var m = new BiosMachine(boot: false);
         m.Disk.Write("bin/hc", Builds.Applet("Hopper/Compiler/hc.asm").Image, true);
         m.Disk.Write("bin/hc2", Builds.Applet("Hopper/Compiler/hc2.asm").Image, true);
+        m.Disk.Write("bin/hc3", Builds.Applet("Hopper/Compiler/hc3.asm").Image, true);
         m.Disk.Write("bin/hasm", Builds.Applet("Hopper/VM/hasm.asm").Image, true);
         foreach (string folder in new[] { "usr", "usr/include", "usr/include/hopper", "usr/include/hopper/source", "usr/include/hopper/source/system", "usr/src", "usr/src/hopper" })
             m.Disk.MakeFolder(folder);
@@ -71,8 +73,9 @@ public class Hc2Tests
         string hsa = Encoding.ASCII.GetString(m.Disk.Read($"usr/src/hopper/{name}.hsa"));
         log.WriteLine(hsa);
         Assert.Equal(Lines(ide.Hasm), Lines(hsa));
-        // hasm ran after it (chained): the program, the IDE's bytes
+        // hc3 and hasm ran after it (chained): the passes' files let go; the program, the IDE's bytes
         Assert.DoesNotContain($"/usr/src/hopper/{name}.hsy", files);
+        Assert.DoesNotContain($"/usr/src/hopper/{name}.hst", files);
         Assert.Equal(ide.Program!.ToBytes(), m.Disk.Read($"usr/src/hopper/{name}"));
     }
 }
