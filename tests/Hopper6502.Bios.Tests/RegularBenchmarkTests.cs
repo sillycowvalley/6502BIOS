@@ -163,7 +163,7 @@ public class RegularBenchmarkTests
         public const long Mandelbrot = 43_159_278;
         public const long InterfaceAge = 27_974_689;
         public const long Nrl = 1_438_197;
-        public const long SieveC = 11_433_226;
+        public const long SieveC = 10_113_245;
         public const long MandelbrotC = 49_704_441;
     }
 }

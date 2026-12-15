@@ -36,7 +36,7 @@ there (turbo makes it before a compile), cc, cc2 and asm also write their error 
 
 The `Lexer`, `Parser` and `AST` units build the tree (in `cc`); `AsmGen.asm` writes the program
 through `AsmOut.asm`, which tidies it as it goes ([below](#the-peephole-window)) (in `cc2`). The
-`.asm` it writes can be read and changed. `cc` is 7.9 KB (8,086 bytes), `cc2` 19.0 KB (19,416).
+`.asm` it writes can be read and changed. `cc` is 7.9 KB (8,086 bytes), `cc2` 19.0 KB (19,447).
 
 ## Two programs
 
@@ -73,7 +73,7 @@ The old cc compiled to a 32-bit stack machine; this one writes 8, 16 and 32-bit 
 
 | Benchmark | The old cc (a stack machine) | cc | Assembly |
 |---|---:|---:|---:|
-| `sieve.c` | 10.26 s, 2,051 bytes | 0.78 s, 505 bytes | 0.72 s, 285 bytes |
+| `sieve.c` | 10.26 s, 2,051 bytes | 0.69 s, 509 bytes | 0.72 s, 285 bytes |
 | `mandel.c` | 15.68 s | 3.37 s, 1,068 bytes | 2.93 s, 792 bytes |
 
 Figures and tests: [Benchmarks/README.md](../../../Benchmarks/README.md).
@@ -178,11 +178,39 @@ and the loop is tested at its bottom, jumping back to its top (`Lnn:`; `break` g
 | The loop | Its test | Before the loop |
 |---|---|---|
 | One step, of 1 or -1 | `p != end` (the end one past the bound for `<=` and `>=`) | The condition, unless the `for` starts `v` at a constant that meets it |
-| Steps up (`<`, `<=`) | `p < end`, `p <= end`; a step that carries ends the loop; an end past 0xFFFF is 0xFFFF | The condition |
-| Steps down to a constant (`>`, `>=`) | `p > end`, `p >= end`; a step that borrows ends the loop | The condition |
+| Steps up (`<`, `<=`) | `p < end`, `p <= end`, in order; a step that carries ends the loop; an end past 0xFFFF is 0xFFFF | The condition |
+| Steps down to a constant (`>`, `>=`) | `p > end`, `p >= end`, in order; a step that borrows ends the loop | The condition |
 
 A loop tested in order must index `a[v]` in its first statement, so that `p` stays in memory
-while the loop runs.
+while the loop runs. Its test looks at the high bytes first and at the low bytes only when they
+are the same, and a step written last (nothing after it, as in `k += prime` closing a `while`)
+leaves `p`'s high byte in A, so the test does not load it again. `sieve.c`'s inner loop is
+
+```
+    L0A:
+    LDA #0x00
+    STA [0x80]      // flags[k] = 0
+    CLC             // k += prime
+    LDA 0x80
+    ADC 0x7A
+    STA 0x80
+    LDA 0x81
+    ADC 0x7B
+    STA 0x81
+    BCS L0B         // past 0xFFFF
+    CMP 0x83        // the end's high byte
+    BCC L0A
+    BNE L0B
+    LDA 0x80
+    CMP 0x82
+    BCC L0A
+    BEQ L0A
+L0B:
+```
+
+35 cycles a store while `p`'s page is below the end's (`Benchmarks/Sieve.asm`'s strike takes 44).
+Up: `BCC Lnn`, `BNE Lnn+1`, then the low bytes, `BCC Lnn` (and `BEQ Lnn` for `<=`); down:
+`BCC Lnn+1`, `BNE Lnn`, the low bytes, (`BEQ Lnn+1` for `>`) `BCS Lnn`.
 
 A loop stepping up by 1 and tested with `!=` is a **Y loop** when nothing in it uses `Y` (no
 calls, `*`, `/`, `%`, floats, or other `p[i]` with a `char` or constant `i`) and it is in no other
@@ -328,6 +356,12 @@ Tests: `tests/Hopper6502.Bios.Tests/OledUnitTests.cs`.
   stack, and small writing helpers) won back 0.7 KB.
 - A pointer loop's set-up (the end and `p`) is a little larger
   than the index code it replaces.
+- A Y loop that only stores a constant (`sieve.c`'s fill) loads the constant again for each byte
+  (`LDA #0x01`, `STA [p], Y`: 13 cycles a byte, the assembly's 11). Keeping it in A (and testing
+  the page with X) would take 1.4% off the sieve, but its code (about 200 bytes) does not fit
+  below `Tree.treePage` (`cc2` has 9 bytes to spare).
+- The inner loop's end (`a + the bound`) is worked out each time the loop starts, though neither
+  changes in the loop around it.
 - A value that goes to a frame variable (a recursive function's) always passes through `ZP.TOP`.
 - A call's name is still compared letter by letter with the built-in functions' names (`printf`
   ...), and `main` by its letters: they are not in the name table.
@@ -340,7 +374,7 @@ Tests: `tests/Hopper6502.Bios.Tests/OledUnitTests.cs`.
 - Compiling: asm takes most of the time (snake.c: cc 0.9 s, asm 3.7 s).
 
 Tests: `tests/Hopper6502.Bios.Tests/CcTests.cs` (the samples, the tools Type, HexDump, ZP and
-Capture, `tests/TestData/C/features.c`, `loops.c` (pointer loops and the loops beside them),
+Capture, `tests/TestData/C/features.c`, `loops.c` (pointer loops and the loops beside them), `ordered.c` (pointer loops tested in order, crossing pages and ending on every byte of one),
 `conds.c` (`&&`, `||` and `!` as branches and as values),
 `mul.c` and `mulcall.c` (multiplies by constants, inline and through `CMath`), `carry.c` (adds
 and subtracts that carry into a high byte),

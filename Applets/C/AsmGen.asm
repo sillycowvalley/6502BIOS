@@ -4819,6 +4819,7 @@ unit AsmGen
 
     genStatement()
     {
+        STZ piArmed
         piBefore();
         nodeType();
         switch (A)
@@ -5239,6 +5240,7 @@ unit AsmGen
     const byte rNodeH    = 48;
     const byte rYb       = 52;      // the Y loop's byte: -(a's high + borrow), for v = Y + q (one Y loop at a time)
     const byte rFuse     = 53;      // 1: a for's next is being written; 2: it wrote only INY (piBottom finishes it)
+    const byte[] piArmed = { 0 };   // a step's level + 1 when nothing has been written after it (A holds p's high byte)
     const byte[] piRec   = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                              0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
 
@@ -6686,6 +6688,7 @@ unit AsmGen
             isNull();
             if (NZ)
             {
+                STZ piArmed
                 INC piRec+rFuse
                 genEffect();
             }
@@ -7093,43 +7096,53 @@ unit AsmGen
         }
         else
         {
-            // in order: p - end (p >= end, p < end) or end - p (end >= p, end < p)
-            LDA piRec+rSlot, X
-            STA gLeft
-            INC A
-            INC A
-            STA gRight
-            LDA piRec+rFlags, X
+            // in order, the high bytes first (A holds p's after a step written last):
+            // up BCC Lnn, BNE Lnn+1, LDA p, CMP end, (<=) BEQ Lnn, BCC Lnn;
+            // down BCC Lnn+1, BNE Lnn, LDA p, CMP end, (>) BEQ Lnn+1, BCS Lnn
+            LDX piArmed
+            DEX
+            CPX piCur
+            if (NZ)
+            {
+                LDX #Op.Lda
+                LDA #1
+                piSlotOp();
+            }
+            LDX #Op.Cmp
+            LDA #3
+            piSlotOp();
+            LDY piCur
+            LDA piRec+rFlags, Y
+            AND #fDown
+            LSR A
+            STA piTmp                   // 1: down
+            LDX #Op.Bcc
+            piBr();
+            LDA piTmp
+            EOR #1
+            LDX #Op.Bne
+            piBr();
+            LDX #Op.Lda
+            LDA #0
+            piSlotOp();
+            LDX #Op.Cmp
+            LDA #2
+            piSlotOp();
+            LDY piCur
+            LDA piRec+rFlags, Y
             AND #(fDown | fStrict)
             if (NZ) { CMP #(fDown | fStrict) }
             if (Z)
             {
-                LDA gLeft
-                LDX gRight
-                STA gRight
-                STX gLeft
+                LDA piTmp
+                LDX #Op.Beq
+                piBr();
             }
-            LDX #Op.Lda
-            LDA gLeft
-            opZp();
-            LDX #Op.Cmp
-            LDA gRight
-            opZp();
-            LDX #Op.Lda
-            LDA gLeft
-            INC A
-            opZp();
-            LDX #Op.Sbc
-            LDA gRight
-            INC A
-            opZp();
-            LDY piCur
-            LDX #Op.Bcs
-            LDA piRec+rFlags, Y
-            AND #fStrict
-            if (NZ) { LDX #Op.Bcc }
-            LDA piRec+rLabel, Y
-            opLabel();
+            LDX #Op.Bcc
+            LDA piTmp
+            if (NZ) { LDX #Op.Bcs }
+            LDA #0
+            piBr();
         }
     }
     // LDA p+A, CMP end+A, BNE Lnn (CPY end for the low byte in Y)
@@ -7151,10 +7164,9 @@ unit AsmGen
     }
     piEqBne()
     {
-        LDX piCur
-        LDA piRec+rLabel, X
         LDX #Op.Bne
-        opLabel();
+        LDA #0
+        piBr();
     }
 
     // The expression in IDX steps a pointer loop's variable? Writes the step of p: C set.
@@ -7232,6 +7244,9 @@ unit AsmGen
         ar16();
         PLX
         piExit();
+        LDX piCur
+        INX
+        STX piArmed
         SEC
     }
 
@@ -7317,9 +7332,15 @@ unit AsmGen
     // The branch X to the place after level piCur's loop (Lnn+1)
     piExit()
     {
+        LDA #1
+        piBr();
+    }
+    // The branch X to level piCur's Lnn + A (A 0: its top, 1: the place after it)
+    piBr()
+    {
         LDY piCur
-        LDA piRec+rLabel, Y
-        INC A
+        CLC
+        ADC piRec+rLabel, Y
         opLabel();
     }
 

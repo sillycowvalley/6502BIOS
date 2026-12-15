@@ -197,7 +197,7 @@ The benchmarks, Ken's listings unchanged, against assembly and C
 
 | Benchmark | Pascal | Assembly | C |
 |---|---:|---:|---:|
-| BYTE sieve | 0.99 s | 0.72 s | 0.78 s |
+| BYTE sieve | 0.99 s | 0.72 s | 0.69 s |
 | Fibo | 0.05 s | 0.01 s | |
 | Mandelbrot | 3.46 s | 2.93 s | 3.37 s |
 | NRL (longint) | 0.09 s | 0.10 s | |
