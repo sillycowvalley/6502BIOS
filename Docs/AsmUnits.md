@@ -85,7 +85,7 @@ card, is not trusted and is made again. At 14.7456 MHz:
 | `long.asm` | 13,316 | 2,266 | 12,941,265 (0.88 s) |
 | `screen.asm` | 16,301 | 5,146 | 16,401,605 (1.11 s) |
 | `zeropage.asm` | 12,303 | 3,754 | 10,080,962 (0.68 s) |
-| `cmath.asm` | 10,995 | 1,629 | 7,060,679 (0.48 s) |
+| `cmath.asm` | 16,852 | 2,221 | 9,280,958 (0.63 s) |
 | `coled.asm` | 13,417 | 2,554 | 9,400,854 (0.64 s) |
 
 These include making `/usr/lib` and its folder (the card has none yet) and adding the unit to the list. Float and Long depend on `zeropage.asm`, CMath and COled
@@ -202,14 +202,14 @@ These figures are at 14.7456 MHz on the v2 board, from `BenchmarkTests` and `Asm
 
 | | Without | With pre-built units |
 |---|---:|---:|
-| `cc hello` (cc, cc2, then asm) | 2,829,072 cycles | 2,982,837 |
-| asm `sieve.asm` | 5,292,728 (0.36 s) | 5,416,292 (0.37 s) |
-| asm `snake.asm` | 30,091,350 (2.04 s) | 24,305,813 (1.65 s) |
-| asm `fmandel.asm` | 29,200,856 (1.98 s) | 20,394,530 (1.38 s) |
-| Free after `hello.asm` | 31,670 bytes | 31,462 |
-| Free after `sieve.asm` | 29,056 | 28,848 |
-| Free after `snake.asm` | 9,136 | 11,849 |
-| Free after `fmandel.asm` | 8,018 | 12,625 |
+| `cc hello` (cc, cc2, then asm) | 2,955,750 cycles | 3,109,616 |
+| asm `sieve.asm` | 5,337,176 (0.36 s) | 5,460,775 (0.37 s) |
+| asm `snake.asm` | 31,313,809 (2.12 s) | 24,301,185 (1.65 s) |
+| asm `fmandel.asm` | 30,509,183 (2.07 s) | 20,912,150 (1.42 s) |
+| Free after `hello.asm` | 31,608 bytes | 31,400 |
+| Free after `sieve.asm` | 29,003 | 28,795 |
+| Free after `snake.asm` | 8,232 | 11,600 |
+| Free after `fmandel.asm` | 6,695 | 11,957 |
 
 asm's code is 15,071 bytes and ends at 0x45DF, so its arena starts at 0x4600.
 

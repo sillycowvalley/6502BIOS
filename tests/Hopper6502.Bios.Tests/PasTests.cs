@@ -22,11 +22,11 @@ public class PasTests
     {
         public const long Sieve = 12_267_931;
         public const long Fibo = 801_540;
-        public const long Mandelbrot = 50_985_440;
+        public const long Mandelbrot = 37_106_682;
         public const long Nrl = 1_267_091;
-        public const long Crunch = 37_676_436;
+        public const long Crunch = 27_308_202;
         public const long Nrlw = 615_773;
-        public const long Nrlr = 11_437_445;
+        public const long Nrlr = 11_445_052;
     }
 
     /// <summary>A card with pas and asm in /bin, /usr/include as Install /usr fills it, the samples in /usr/src/pas, and these files.</summary>

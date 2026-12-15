@@ -403,6 +403,36 @@ public class CcTests
     }
 
     /// <summary>
+    /// tests/TestData/C/signs.c: the * / % whose sides cc knows are not negative (Applets/C/Signs.asm)
+    /// call CMath's unsigned routines, and only those: a negative dividend or divisor, a global, a
+    /// parameter and a counter its for's body stores still divide as C does, toward zero.
+    /// </summary>
+    [Fact]
+    public void UnsignedOnlyWhereKnownNotNegative()
+    {
+        var m = Card(TestPaths.Repo(Path.Combine("tests", "TestData", "C", "signs.c")));
+        Build(m, "signs");
+        string asm = Encoding.ASCII.GetString(m.Disk.Read("c/signs.asm"));
+        int Count(string call) => asm.Split(call).Length - 1;
+        Assert.Equal(1, Count("CMath.Div16U();"));
+        Assert.Equal(1, Count("CMath.Mod16U();"));
+        Assert.Equal(1, Count("CMath.Mul16U();"));
+        Assert.Equal(7, Count("CMath.Div16();"));
+        Assert.Equal(3, Count("CMath.Mod16();"));
+        int q = 0, r = 0, p = 0;
+        for (int n = 0; n < 50; n++)
+            for (int k = 1; k <= 7; k++)
+            {
+                q += n / k;
+                r += n % k;
+                p = (short)(p + n * k);     // an int wraps
+            }
+        string text = Run(m, "/c/signs");
+        log.WriteLine(text);
+        Assert.Equal($"u {q} {r} {p}\ns -3 1 -3 -1\n-1 0 0 0 1 g -2 -1 p -4\nb 110\n", text);
+    }
+
+    /// <summary>
     /// tests/TestData/C/carry.c: int, long, global and char adds and subtracts of constants whose
     /// carry or borrow moves the high byte (x = x + c ends with if (C) { INC } or if (NC) { DEC }).
     /// </summary>

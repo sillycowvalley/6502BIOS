@@ -24,6 +24,7 @@ program CC
     uses "Parser"
     uses "Tree"
     uses "Utilities"
+    uses "Signs"
 
     const string messageCompiling = "Compiling ";
     const string chainPrefix      = "@cc2 -r ";   // '@': a quiet line (Docs/Shell.md)
@@ -120,6 +121,7 @@ program CC
         Lexer.Dispose();
         PLP
         if (NC) { return; }
+        Signs.Plan();                   // the * / % that can be unsigned
         Tree.TreeName();
         if (NC) { return; }
         Tree.Save();

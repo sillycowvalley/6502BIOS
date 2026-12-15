@@ -206,6 +206,7 @@ unit AsmGen
     const string tMul16    = "CMath.Mul16";
     const string tDiv16    = "CMath.Div16";
     const string tMod16    = "CMath.Mod16";
+    const byte opUnsigned  = 0x40;          // genBinOp: an int * / % cc marked (AST.iUnsigned)
     const string tMul32    = "CMath.Mul32";
     const string tDiv32    = "CMath.Div32";
     const string tMod32    = "CMath.Mod32";
@@ -2089,6 +2090,17 @@ unit AsmGen
                 return;
             }
         }
+        LDY #AST.iUnsigned
+        LDA [ZP.IDX], Y
+        if (NZ)
+        {
+            // an int * / % cc marked: both sides known not negative (the operator + opUnsigned)
+            PLX                     // the type
+            PLA
+            ORA #opUnsigned
+            PHA
+            PHX
+        }
         AST.PushIdx();
         child();
         TSX
@@ -2105,6 +2117,7 @@ unit AsmGen
         LDA gOp
         PHA
 
+        AND #(opUnsigned - 1)
         CMP #AST.BinOpType.Mul
         if (C)
         {
@@ -2139,6 +2152,8 @@ unit AsmGen
                 PLA                     // the operator
                 PLX                     // the type
                 PHX
+                PHA
+                AND #(opUnsigned - 1)
                 CPX #CType.Long
                 if (Z)
                 {
@@ -2162,7 +2177,17 @@ unit AsmGen
                         else   { LDA #(tMod16 % 256) LDY #(tMod16 / 256) }
                     }
                 }
-                callLine();
+                AsmOut.Text();
+                PLA
+                CMP #opUnsigned
+                if (C)
+                {
+                    LDA #'U'                // Mul16U, Div16U, Mod16U: unsigned
+                    AsmOut.Char();
+                }
+                LDA #(tCall % 256)
+                LDY #(tCall / 256)
+                line();
                 PLA
                 return;
             }

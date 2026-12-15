@@ -74,7 +74,7 @@ footer { margin:8px 20px 0 20px; font-size:12.5px; color:var(--muted); display:f
   </div>
   <div class="chips">
     <div class="chip">Hopper SBC v2 <b>14.7456 MHz</b></div>
-    <div class="chip">cc fastest in <b>3 of 4</b></div>
+    <div class="chip">cc fastest in <b>4 of 4</b></div>
     <div class="chip">cc smallest in <b>3 of 4</b></div>
   </div>
 </header>
@@ -84,7 +84,7 @@ footer { margin:8px 20px 0 20px; font-size:12.5px; color:var(--muted); display:f
       <h2>BYTE sieve <small><code>sieve.c</code>: 8191 flags, 10 iterations, 1899 primes</small></h2>
       <table>
         <tr><th>Compiler</th><th class="n">Cycles</th><th class="n">Seconds</th><th class="n">Bytes</th><th class="n">Against cc</th><th></th></tr>
-        <tr class="h"><td class="m">cc (ours)</td><td class="n">9,826,364</td><td class="n">0.67</td><td class="n">512</td><td class="n">1 x</td><td class="bar"><span class="cc" style="width:88px"></span></td></tr>
+        <tr class="h"><td class="m">cc (ours)</td><td class="n">9,826,362</td><td class="n">0.67</td><td class="n">512</td><td class="n">1 x</td><td class="bar"><span class="cc" style="width:88px"></span></td></tr>
         <tr><td class="m">Oscar64</td><td class="n">15,866,668</td><td class="n">1.08</td><td class="n">1,283</td><td class="n win">1.61 x</td><td class="bar"><span class="oscar" style="width:141px"></span></td></tr>
         <tr><td class="m">llvm-mos</td><td class="n">21,118,919</td><td class="n">1.43</td><td class="n">4,557</td><td class="n win">2.15 x</td><td class="bar"><span class="llvm" style="width:188px"></span></td></tr>
         <tr><td class="m">cc65</td><td class="n">62,639,963</td><td class="n">4.25</td><td class="n">2,026</td><td class="n win">6.4 x</td><td class="bar"><span class="cc65" style="width:560px"></span></td></tr>
@@ -94,20 +94,20 @@ footer { margin:8px 20px 0 20px; font-size:12.5px; color:var(--muted); display:f
       <h2>Mandelbrot <small><code>mandel.c</code>: TinyBasic's integer Mandelbrot, 79 x 25 characters</small></h2>
       <table>
         <tr><th>Compiler</th><th class="n">Cycles</th><th class="n">Seconds</th><th class="n">Bytes</th><th class="n">Against cc</th><th></th></tr>
-        <tr class="h"><td class="m">cc (ours)</td><td class="n">49,038,509</td><td class="n">3.33</td><td class="n">1,036</td><td class="n">1 x</td><td class="bar"><span class="cc" style="width:291px"></span></td></tr>
-        <tr><td class="m">Oscar64</td><td class="n">52,008,797</td><td class="n">3.53</td><td class="n">853</td><td class="n win">1.06 x</td><td class="bar"><span class="oscar" style="width:308px"></span></td></tr>
-        <tr><td class="m">llvm-mos</td><td class="n">63,868,932</td><td class="n">4.33</td><td class="n">1,167</td><td class="n win">1.30 x</td><td class="bar"><span class="llvm" style="width:379px"></span></td></tr>
-        <tr><td class="m">cc65</td><td class="n">94,335,922</td><td class="n">6.40</td><td class="n">2,366</td><td class="n win">1.92 x</td><td class="bar"><span class="cc65" style="width:560px"></span></td></tr>
+        <tr class="h"><td class="m">cc (ours)</td><td class="n">36,471,569</td><td class="n">2.47</td><td class="n">1,255</td><td class="n">1 x</td><td class="bar"><span class="cc" style="width:217px"></span></td></tr>
+        <tr><td class="m">Oscar64</td><td class="n">52,008,797</td><td class="n">3.53</td><td class="n">853</td><td class="n win">1.43 x</td><td class="bar"><span class="oscar" style="width:309px"></span></td></tr>
+        <tr><td class="m">llvm-mos</td><td class="n">63,868,932</td><td class="n">4.33</td><td class="n">1,167</td><td class="n win">1.75 x</td><td class="bar"><span class="llvm" style="width:379px"></span></td></tr>
+        <tr><td class="m">cc65</td><td class="n">94,335,922</td><td class="n">6.40</td><td class="n">2,366</td><td class="n win">2.59 x</td><td class="bar"><span class="cc65" style="width:560px"></span></td></tr>
       </table>
     </section>
     <section class="panel">
       <h2>Interface Age <small><code>crunch.c</code>: the Prime Number Cruncher, 60,195 trial divisions</small></h2>
       <table>
         <tr><th>Compiler</th><th class="n">Cycles</th><th class="n">Seconds</th><th class="n">Bytes</th><th class="n">Against cc</th><th></th></tr>
-        <tr><td class="m">llvm-mos</td><td class="n">36,897,020</td><td class="n">2.50</td><td class="n">2,720</td><td class="n lose">0.99 x</td><td class="bar"><span class="llvm" style="width:344px"></span></td></tr>
-        <tr class="h"><td class="m">cc (ours)</td><td class="n">37,361,411</td><td class="n">2.53</td><td class="n">580</td><td class="n">1 x</td><td class="bar"><span class="cc" style="width:349px"></span></td></tr>
-        <tr><td class="m">Oscar64</td><td class="n">51,193,419</td><td class="n">3.47</td><td class="n">1,248</td><td class="n win">1.37 x</td><td class="bar"><span class="oscar" style="width:478px"></span></td></tr>
-        <tr><td class="m">cc65</td><td class="n">59,903,981</td><td class="n">4.06</td><td class="n">1,989</td><td class="n win">1.60 x</td><td class="bar"><span class="cc65" style="width:560px"></span></td></tr>
+        <tr class="h"><td class="m">cc (ours)</td><td class="n">25,785,865</td><td class="n">1.75</td><td class="n">667</td><td class="n">1 x</td><td class="bar"><span class="cc" style="width:241px"></span></td></tr>
+        <tr><td class="m">llvm-mos</td><td class="n">36,897,020</td><td class="n">2.50</td><td class="n">2,720</td><td class="n win">1.43 x</td><td class="bar"><span class="llvm" style="width:345px"></span></td></tr>
+        <tr><td class="m">Oscar64</td><td class="n">51,193,419</td><td class="n">3.47</td><td class="n">1,248</td><td class="n win">1.99 x</td><td class="bar"><span class="oscar" style="width:479px"></span></td></tr>
+        <tr><td class="m">cc65</td><td class="n">59,903,981</td><td class="n">4.06</td><td class="n">1,989</td><td class="n win">2.32 x</td><td class="bar"><span class="cc65" style="width:560px"></span></td></tr>
       </table>
     </section>
     <section class="panel">
@@ -127,22 +127,22 @@ footer { margin:8px 20px 0 20px; font-size:12.5px; color:var(--muted); display:f
       <h2>The score</h2>
       <div class="big">
         <div><b>2.15×</b><span>cc's sieve beats llvm-mos's; 1.61× Oscar64's</span></div>
-        <div><b>1st</b><span>cc on the sieve, the Mandelbrot and Fibo, against all three</span></div>
-        <div><b>1%</b><span>llvm-mos's lead on the cruncher</span></div>
+        <div><b>1st</b><span>cc on all four, against all three</span></div>
+        <div><b>1.43×</b><span>cc's cruncher beats llvm-mos's; its Mandelbrot beats Oscar64's by as much</span></div>
       </div>
       <ul style="margin-top:12px">
         <li><b>The only one on the board:</b> llvm-mos, Oscar64 and cc65 are cross-compilers. They run on a PC and only produce 6502 code. cc compiles on the 6502 itself, in RAM on the board.</li>
-        <li><b>Smallest files:</b> cc's are smallest on the sieve, the cruncher and Fibo. Oscar64's Mandelbrot is smaller (853 bytes to 1,036).</li>
-        <li><b>Where cc loses:</b> llvm-mos on the cruncher, by 1%. Nobody else beats cc anywhere.</li>
+        <li><b>Smallest files:</b> cc's are smallest on the sieve, the cruncher and Fibo. Oscar64's and llvm-mos's Mandelbrots are smaller (853 and 1,167 bytes to 1,255: cc's unrolled multiply and divide).</li>
+        <li><b>Where cc loses:</b> nowhere on speed; on bytes, the Mandelbrot to Oscar64 and llvm-mos.</li>
       </ul>
     </section>
     <section class="panel">
       <h2>Why the winners win</h2>
       <ul>
         <li><b>cc, sieve:</b> pointer loops. llvm-mos adds <code>flags</code> to the index on every pass.</li>
-        <li><b>cc, Mandelbrot:</b> its divide by a small constant goes a byte at a time.</li>
+        <li><b>cc, Mandelbrot:</b> its divide by a small constant goes a byte at a time, and its 8 x 8 multiply and divide passes are unrolled.</li>
         <li><b>cc, Fibo:</b> n stays in zero page, pushed only around the call after which it is read; <code>n - 1</code> is a <code>DEC</code> of n, and the last call is a jump: 1596 <code>JSR</code>s, not 3193. llvm-mos does the jump too, with n in A and X.</li>
-        <li><b>llvm-mos, cruncher:</b> it proves n and k never negative, so its divide skips the sign handling.</li>
+        <li><b>cc, cruncher:</b> it knows n, k and l are never negative, so it calls an unsigned divide and multiply, with no sign handling.</li>
         <li><b>cc65, last:</b> locals on a software stack through <code>(sp),y</code>.</li>
       </ul>
     </section>

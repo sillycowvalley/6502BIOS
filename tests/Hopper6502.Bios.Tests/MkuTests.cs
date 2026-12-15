@@ -87,7 +87,7 @@ public class MkuTests
     [InlineData("Applets/System/Long.asm", "usr/include/system/long", false, 12_941_265)]
     [InlineData("Applets/System/screen.asm", "usr/include/system/screen", false, 16_401_605)]
     [InlineData("Interface/ZeroPage.asm", "usr/include/interface/zeropage", false, 10_080_962)]
-    [InlineData("Applets/C/Runtime/CMath.asm", "usr/include/c/cmath", false, 7_060_679)]
+    [InlineData("Applets/C/Runtime/CMath.asm", "usr/include/c/cmath", false, 9_280_958)]
     [InlineData("Applets/C/Runtime/COled.asm", "usr/include/c/coled", false, 9_400_854)]
     public void MakesTheIdesImage(string repoPath, string boardPath, bool images, long recorded)
     {
