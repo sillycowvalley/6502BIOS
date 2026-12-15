@@ -47,8 +47,9 @@ loading and saving a file, ls, hex upload), and optimisations must show a cycle 
   `BrowserPlatform`, `BrowserFileStore` (BIOS/, Interface/, Applets/, Benchmarks/, Docs/ embedded
   read only; the user's files in local storage; /.hopper, the card and flash images, in IndexedDB
   through `ImageStore`, packed by `ImagePacking`), overlay windows and file dialogs. The only
-  JavaScript: `wwwroot/main.js` (starts .NET), `wwwroot/cardstore.js` (IndexedDB) and
-  `wwwroot/serial.js` (Web Serial, behind `WebSerialLink`, the browser's `ISerialLink`).
+  JavaScript: `wwwroot/main.js` (starts .NET), `wwwroot/cardstore.js` (IndexedDB),
+  `wwwroot/serial.js` (Web Serial, behind `WebSerialLink`, the browser's `ISerialLink`) and
+  `wwwroot/pagekeys.js` (leaves the browser its own keys, decided by `BrowserKeys`).
   Published at the site's `ide/`.
 - `src/Hopper6502.Board.Browser`: the board page (`Docs/BoardPage.md`), at the site's root: the
   emulated v2 board booted with `/bin` and `/usr` filled, beside the infosheets; Refresh and Pave

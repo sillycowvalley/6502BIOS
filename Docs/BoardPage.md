@@ -13,7 +13,7 @@ Three columns, as the Reggie-16 page:
 | Middle | The chosen sheet, fitted to the pane's width. The wheel or a pinch zooms about the pointer, a drag moves it, a double-click or **Fit** fits it again. The icon at the top right opens the sheet full size in a tab of its own. |
 | Right | The machine: **Pause** / **Reset**, **14 MHz** / **Flat out**, the drive's **Refresh** and **Pave over**, the console (80 × 25), and the monitor: the speed against a 14 MHz board, the share of the time the emulator runs, clocks, machine time, card writes, free drive space, and the CPU's registers and flags. |
 | Boot | The board boots the BIOS (`BIOS/BIOS.asm`) to the `/ $` prompt as the page loads, at 14 MHz, the real board's clock. |
-| Keys | As the IDE's console: Ctrl+C breaks, arrows, Home/End, F1–F12, Ctrl+Shift+C copies, Ctrl+Shift+V pastes. |
+| Keys | As the IDE's console: Ctrl+C breaks, arrows, Home/End, PgUp/PgDn, Ins/Del, Esc, Tab, F1-F3, Ctrl+letters; Ctrl+Shift+C copies, Ctrl+Shift+V pastes. The browser keeps its own keys, whether the console has the focus or not: F4-F12 (F5 reloads, F11 full screen, F12 the developer tools), Ctrl+R, Ctrl+L, Ctrl+T, Ctrl+W, Ctrl+N, Ctrl+Tab, Ctrl+Shift+I/J, Ctrl with plus, minus or 0, Alt+Left/Right; while the console does not have the focus, every key is the browser's. So in EDIT Ctrl+R (page up: use PgUp), Ctrl+L, Ctrl+T, Ctrl+W and Ctrl+N do not reach the board here. `BrowserKeys` (Core) decides, `wwwroot/pagekeys.js` (shared with the IDE in the browser) keeps those keys from Avalonia, which would otherwise keep every key. |
 
 ## Build your own board
 
@@ -45,6 +45,7 @@ opens a tab.
 | First visit | A fresh drive: `/bin` (every program in `Applets/Commands`, cc, cc2, asm, edit, int, vm, vasm, man, receive) and `/usr` (sources, unit images, man pages, benchmarks): the same files as the IDE's Install /bin and Install /usr. |
 | Kept | In this browser (IndexedDB, database `hopper6502-board`), saved about a second after the board writes. Clearing the browser's site data clears it. A private window may keep nothing: files last until the page closes. |
 | **Refresh** | Puts this release's `/bin` and `/usr` on the drive and restarts the board. Your own files stay. A release file you changed or deleted comes back as the release has it. |
+| Newer release | Each release has a stamp: a short hash of its BIOS ROM and its card, so it changes only when what Refresh puts on a drive changes. The drive keeps the stamp of the release that last filled its `/bin` and `/usr` (first boot, Refresh, Pave over; IndexedDB, beside the card). When the page's stamp differs (the page is always the newest release), or the drive has none (kept before stamps), a line above the console says a newer release is out, with a **Refresh** button; Refresh or Pave over hides it. `ReleaseStamp` (Core); tests in `BoardReleaseTests`. |
 | **Pave over** | After a confirm: wipes the drive back to a fresh one. Your own files are lost. |
 
 ## How it is built
