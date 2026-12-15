@@ -40,7 +40,10 @@ which writes `sieve.asm` and chains to `asm`: [CC.md](../Applets/C/Docs/CC.md)).
 | Benchmark | Assembly | C | C cycles | C is slower by |
 |---|---:|---:|---:|---:|
 | BYTE sieve | 0.76 s | 0.90 s (`sieve.c`) | 12,565,020 | 1.19 x |
-| Mandelbrot | 4.17 s | 4.26 s (`mandel.c`) | 59,600,043 | 1.02 x |
+| Mandelbrot | 4.17 s | 3.55 s (`mandel.c`) | 49,717,332 | 0.85 x |
+
+`mandel.c` is quicker than `Mandelbrot.asm`: its divides (by 50 and 100) skip the passes no
+quotient bit can need, where the assembly's `divide` always takes 16.
 
 Each C program stops on Ctrl+C or the NMI button wherever it is, at no cost while it runs: it
 sets a break handler, which the BIOS calls ([CC.md](../Applets/C/Docs/CC.md#ctrlc)). The BIOS's
@@ -82,9 +85,9 @@ by `pas`, which chains to `asm` (`pas sieve` makes `sieve`), and measured as abo
 |---|---|---:|---:|---:|---:|
 | BYTE sieve | `sieve.pas` | 14,606,134 | 1.04 | 1.38 x | 1.16 x |
 | Fibo | `fibo.pas` | 800,651 | 0.06 | 6.6 x | |
-| Mandelbrot | `mandel.pas` | 60,880,915 | 4.35 | 1.04 x | 1.02 x |
+| Mandelbrot | `mandel.pas` | 50,998,111 | 3.64 | 0.87 x | 1.03 x |
 | NRL | `nrl.pas` (a longint sum) | 1,266,472 | 0.09 | 0.88 x | |
-| Interface Age | `crunch.pas` | 52,624,003 | 3.76 | 1.88 x | 0.99 x |
+| Interface Age | `crunch.pas` | 37,683,706 | 2.69 | 1.35 x | 1.01 x |
 
 Two more versions of NRL, as Turbo Pascal 3 (which has no longint) would have it: `nrlw.pas`,
 the sum in two integers, 615,009 cycles (0.04 s), and `nrlr.pas`, the sum a real,
@@ -146,9 +149,9 @@ in assembly, `CALL`/`RET` in the VM). Prints `Fibo (16) = 987`.
 
 | | Assembly | C | VM |
 |---|---:|---:|---:|
-| Seconds at 14 MHz | 4.17 | 4.26 | 6.04 |
-| Cycles | 58,409,570 | 59,631,507 | 84,552,544 |
-| Slower than assembly by | 1 x | 1.02 x | 1.4 x |
+| Seconds at 14 MHz | 4.17 | 3.55 | 6.04 |
+| Cycles | 58,409,570 | 49,748,784 | 84,552,544 |
+| Slower than assembly by | 1 x | 0.85 x | 1.4 x |
 
 `Mandel.vma` keeps its variables as signed words in zero page and makes every multiplication
 and division with the VM's signed `MULI` and `DIVI` (truncated toward zero). These are quick for
@@ -161,16 +164,17 @@ whole numbers ([Choices](#choices)). Prints `Starting:`, 1 and the 168 primes to
 
 | | Assembly | C | VM |
 |---|---:|---:|---:|
-| Seconds at 14 MHz | 2.10 | 3.78 | 6.70 |
-| Cycles | 29,340,435 | 52,932,903 | 93,828,371 |
-| Slower than assembly by | 1 x | 1.8 x | 3.2 x |
+| Seconds at 14 MHz | 2.10 | 2.67 | 6.70 |
+| Cycles | 29,340,435 | 37,338,466 | 93,828,371 |
+| Slower than assembly by | 1 x | 1.27 x | 3.2 x |
 
 All three make every division and multiplication: the assembly with its own `udivide` and
 `umultiply`, the C through cc's runtime, the VM with its unsigned `DIVW` and `MULW`. The
 assembly's `udivide` shifts and subtracts only for the quotient's bits that can be set: a divisor
 under 256 with the dividend's high byte under it (every trial here but K of 2 from N
 of 512 and K of 3 from N of 768), or a divisor of 256 or more, takes 8 passes, with the remainder in `A` for a small divisor;
-cc's runtime takes 16 for any dividend over 255. The IDE's build is 27,980,050 cycles (2.00 s).
+cc's runtime (`CMath`, which pas's programs call too) divides the same way, a byte at a time for a
+divisor under 256 ([CC.md](../Applets/C/Docs/CC.md#the-runtime)). The IDE's build is 27,980,050 cycles (2.00 s).
 
 The tests are in `tests/Hopper6502.Bios.Tests/SameWorkTests.cs`: they fill the card as Install
 /usr does, build each program on the board, check its output (the Mandelbrot picture and the

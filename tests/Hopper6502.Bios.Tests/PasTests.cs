@@ -22,9 +22,9 @@ public class PasTests
     {
         public const long Sieve = 14_606_134;
         public const long Fibo = 800_651;
-        public const long Mandelbrot = 60_880_915;
+        public const long Mandelbrot = 50_998_111;
         public const long Nrl = 1_266_472;
-        public const long Crunch = 52_624_003;
+        public const long Crunch = 37_683_706;
         public const long Nrlw = 615_009;
         public const long Nrlr = 11_439_598;
     }

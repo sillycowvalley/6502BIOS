@@ -129,14 +129,13 @@ unit CMath
             LDA #0x81
             STA crtSign
             SEC
-            LDX #0
+            LDX #0xFC                   // -4 up to 0: INX keeps C, the borrow
             loop
             {
                 LDA #0
-                SBC ZP.NEXT0, X
-                STA ZP.NEXT0, X
+                SBC ZP.NEXT0+4, X
+                STA ZP.NEXT0+4, X
                 INX
-                CPX #4
                 if (Z) { break; }
             }
         }
@@ -153,26 +152,35 @@ unit CMath
     negateTop32()
     {
         SEC
-        LDX #0
+        LDX #0xFC                       // -4 up to 0: INX keeps C, the borrow
         loop
         {
             LDA #0
-            SBC ZP.TOP0, X
-            STA ZP.TOP0, X
+            SBC ZP.TOP0+4, X
+            STA ZP.TOP0+4, X
             INX
-            CPX #4
             if (Z) { break; }
         }
     }
 
-    // NEXT0-3 = NEXT0-3 / TOP0-3, r32 = the remainder (unsigned). Leading zero bytes of the
-    // dividend are skipped; a divisor under 256 keeps the remainder in A.
+    // NEXT0-3 = NEXT0-3 / TOP0-3, r32 = the remainder (unsigned). A divisor under 256 is
+    // divideBytes(); for a larger one, leading zero bytes of the dividend are skipped.
     divide32()
     {
         STZ r32
         STZ r32+1
         STZ r32+2
         STZ r32+3
+        LDA ZP.TOP1
+        ORA ZP.TOP2
+        ORA ZP.TOP3
+        if (Z)
+        {
+            LDX #3
+            divideBytes();
+            STA r32
+            return;
+        }
         LDX #32
         loop
         {
@@ -191,39 +199,6 @@ unit CMath
             SEC
             SBC #8
             TAX
-        }
-        LDA ZP.TOP1
-        ORA ZP.TOP2
-        ORA ZP.TOP3
-        if (Z)
-        {
-            LDA #0
-            loop
-            {
-                ASL ZP.NEXT0
-                ROL ZP.NEXT1
-                ROL ZP.NEXT2
-                ROL ZP.NEXT3
-                ROL A
-                if (C)
-                {
-                    SBC ZP.TOP0         // (C set: no borrow in)
-                    INC ZP.NEXT0
-                }
-                else
-                {
-                    CMP ZP.TOP0
-                    if (C)
-                    {
-                        SBC ZP.TOP0
-                        INC ZP.NEXT0
-                    }
-                }
-                DEX
-                if (Z) { break; }
-            }
-            STA r32
-            return;
         }
         loop
         {
@@ -416,65 +391,37 @@ unit CMath
         STA ZP.TOP1
     }
 
-    // NEXT0-1 = NEXT0-1 / TOP0-1, crtR0-1 = the remainder (unsigned)
+    // NEXT0-1 = NEXT0-1 / TOP0-1, crtR0-1 = the remainder (unsigned): shift and subtract, a
+    // pass for each quotient bit that can be set
     divide()
     {
         LDA ZP.TOP1
         if (Z)
         {
-            // a divisor under 256: the remainder fits in A (and C for its 9th bit)
-            LDX #16
-            LDA ZP.NEXT1
-            if (Z)
-            {
-                LDA ZP.NEXT0
-                STA ZP.NEXT1
-                STZ ZP.NEXT0
-                LDX #8
-            }
-            LDA #0
-            loop
-            {
-                ASL ZP.NEXT0
-                ROL ZP.NEXT1
-                ROL A
-                if (C)
-                {
-                    SBC ZP.TOP0         // (C set: no borrow in)
-                    INC ZP.NEXT0
-                }
-                else
-                {
-                    CMP ZP.TOP0
-                    if (C)
-                    {
-                        SBC ZP.TOP0
-                        INC ZP.NEXT0
-                    }
-                }
-                DEX
-                if (Z) { break; }
-            }
+            LDX #1
+            divideBytes();
             STA crtR0
             STZ crtR1
             return;
         }
-        STZ crtR0
-        STZ crtR1
-        LDX #16
+        // a divisor of 256 or more: a quotient under 256, 8 passes with the remainder starting
+        // as the dividend's high byte
         LDA ZP.NEXT1
+        STA crtR0
+        STZ crtR1
+        STZ ZP.NEXT1
         if (Z)
         {
-            // under 256: its high byte's 8 steps would only shift zeros
+            // a dividend under 256: the quotient is 0
             LDA ZP.NEXT0
-            STA ZP.NEXT1
+            STA crtR0
             STZ ZP.NEXT0
-            LDX #8
+            return;
         }
+        LDX #8
         loop
         {
             ASL ZP.NEXT0
-            ROL ZP.NEXT1
             ROL crtR0
             ROL crtR1
             SEC
@@ -494,5 +441,58 @@ unit CMath
         }
     }
 
-
+    // NEXT0-X = NEXT0-X / TOP0 (a divisor under 256), A = the remainder: a byte at a time,
+    // from NEXT's byte X down, the remainder in A (C its 9th bit). Leading zero bytes are
+    // skipped, and the first byte under the divisor starts the remainder: no passes for either.
+    // Munts: X, Y
+    divideBytes()
+    {
+        loop
+        {
+            LDA ZP.NEXT0, X
+            if (NZ)
+            {
+                CMP ZP.TOP0
+                if (C)
+                {
+                    LDA #0              // this byte has a quotient bit: passes from it
+                    break;
+                }
+                STZ ZP.NEXT0, X         // under the divisor: its quotient byte is 0
+                DEX
+                if (MI) { return; }
+                break;
+            }
+            CPX #0
+            if (Z) { break; }           // (8 passes for 0 / 0, as ever)
+            DEX
+        }
+        loop
+        {
+            LDY #8
+            loop
+            {
+                ASL ZP.NEXT0, X
+                ROL A
+                if (C)
+                {
+                    SBC ZP.TOP0         // (C set: no borrow in)
+                    INC ZP.NEXT0, X
+                }
+                else
+                {
+                    CMP ZP.TOP0
+                    if (C)
+                    {
+                        SBC ZP.TOP0
+                        INC ZP.NEXT0, X
+                    }
+                }
+                DEY
+                if (Z) { break; }
+            }
+            DEX
+            if (MI) { break; }
+        }
+    }
 }
