@@ -3,7 +3,8 @@ program Chain
     // chain [-w | -l | -q] words ...: a test of the Chain call (tests/Hopper6502.Bios.Tests/ChainTests.cs).
     // Chains "replaced" first, cancels it with an empty line, then chains the words joined by
     // spaces (no words: an empty line, which cancels nothing). With -w it then waits for Ctrl+C before it returns; with -l
-    // it then chains a line of 64 characters, one too many; with -q the line is quiet ("@ words").
+    // it then chains a line of 64 characters, one too many; with -q the line is quiet ("@ words");
+    // with -k it is kept by a break ("! words") and chain waits for Ctrl+C as with -w.
 
     #define CPU_65C02
 
@@ -67,6 +68,13 @@ program Chain
             STA [ZP.IDX]
             INY
         }
+        CMP #'k'
+        if (Z)
+        {
+            LDA #'!'                    // kept by a break: "! words"
+            STA [ZP.IDX]
+            INY
+        }
         loop
         {
             LDA first
@@ -114,6 +122,8 @@ program Chain
             Args.Chain();
             return;
         }
+        CMP #'k'
+        if (Z) { LDA #'w' }
         CMP #'w'
         if (Z)
         {

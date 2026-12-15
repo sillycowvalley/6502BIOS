@@ -222,6 +222,7 @@ Code:  <span class="hi">40</span> bytes (0B00-0B27)     <u>// length, addresses 
         <ul class="rules">
           <li>The screen clears; the program runs in the active directory, <b>no arguments</b>.</li>
           <li>When it ends: <span class="msg">-- press a key --</span>, then the menu.</li>
+          <li><span class="kbd">Ctrl+C</span> in the program or a compile: back to turbo, not the shell (BIOS 1.4).</li>
           <li>A failed compile does not run anything.</li>
         </ul>
       </section>
@@ -245,7 +246,7 @@ Code:  <span class="hi">40</span> bytes (0B00-0B27)     <u>// length, addresses 
 
       <section class="panel">
         <h2>How it comes back <small>one program at a time</small></h2>
-        <div>turbo does not wait: it <b>chains two quiet lines</b> (<code>@</code>: no prompt, no echo), the tool, then <code>turbo -r</code> <i>phase</i>.</div>
+        <div>turbo does not wait: it <b>chains two quiet lines</b> (<code>@</code>: no prompt, no echo), the tool, then <code>!turbo -r</code> <i>phase</i> (<code>!</code>: a break keeps it, so <span class="kbd">Ctrl+C</span> comes back to turbo).</div>
         <table class="tight" style="margin-top:5px">
           <tr><th>Phase</th><th>After</th></tr>
           <tr><td class="k"><code>-r e</code></td><td><code>edit</code></td></tr>

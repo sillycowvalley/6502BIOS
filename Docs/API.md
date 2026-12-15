@@ -431,7 +431,9 @@ as usual). Lines wait in a queue of 120 bytes: a program's lines run in the orde
 them, ahead of the lines that were waiting when it started, so a program can chain `child args`
 and then a line that runs itself again to finish. An empty line cancels the program's own lines.
 A line that is too long or does not fit is refused, and cancels the program's own lines too. A
-break (Ctrl-C or NMI) while a program runs drops every line. Chained programs may chain again.
+break (Ctrl-C or NMI) while a program runs drops the waiting lines up to the first that starts
+with `!` (also quiet), which is kept: a program's way back after a break (`!turbo -r r`); with
+none, every line goes. Chained programs may chain again.
 The wrapper is `Args.Chain()` in `Applets/System/Args.asm`.
 
 **Exit status** ([Shell.md](Shell.md#exit-status)). After each command line the shell copies

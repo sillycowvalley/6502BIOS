@@ -23,15 +23,18 @@ unit Shell
         showMemory();
         loop
         {
-            // a break drops the queued lines; a queued line that starts with '@' is quiet: no
-            // prompt and no echo (readLine drops the '@', which is not a name character)
-            if (BBS0, ZP.FLAGS) { STZ Buffers.ChainEnd STZ Slots.ChainAt STZ Buffers.ChainIns }  // Flag.Break
+            // a break drops the queued lines up to one that starts with '!', which a break
+            // keeps; a line that starts with '@' or '!' is quiet: no prompt and no echo
+            // (readLine drops the '@' or '!', which are not name characters)
+            if (BBS0, ZP.FLAGS) { Args.Break(); }  // Flag.Break
             LDA Buffers.ChainEnd
             if (NZ)
             {
                 LDA Buffers.ChainBuffer     // ChainAt is 0 between lines
                 CMP #'@'
                 if (Z) { SMB4 ZP.FLAGS }    // Flag.Quiet
+                CMP #'!'
+                if (Z) { SMB4 ZP.FLAGS }
             }
             if (BBR4, ZP.FLAGS) { prompt(); }
             readLine();

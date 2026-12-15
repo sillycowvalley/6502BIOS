@@ -118,7 +118,11 @@ A program's own lines run first, in the order it chained them, then the lines th
 waiting when it started.
 They share 120 bytes.
 A program that fails does not stop the lines after it;
-Ctrl-C drops every waiting line.
+Ctrl-C drops the waiting lines up to the first that starts with
+.BR ! ,
+which is quiet too and is kept: a program's way back after a break
+.RB ( turbo (1)
+comes back this way); with none, every waiting line goes.
 .SS "Exit status"
 After each line the shell keeps its exit status at 0x0642
 .RB ( Address.ExitStatus ),

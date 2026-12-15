@@ -6,7 +6,8 @@ program Turbo
     //
     // The BIOS runs one program at a time, so turbo cannot call edit or a compiler and wait. It queues
     // two quiet lines ('@': no prompt, no echo) with Chain instead, the tool and then
-    // "turbo -r <phase>", and keeps what it knows in /.turbo while it is away:
+    // "!turbo -r <phase>" ('!': quiet too, and a break keeps it, so Ctrl-C in the tool or the
+    // program comes back to turbo), and keeps what it knows in /.turbo while it is away:
     //   turbo -r e   back from edit
     //   turbo -r c   back from a compile (C)
     //   turbo -r x   back from a compile that R asked for: runs the program if it built
@@ -132,7 +133,7 @@ program Turbo
     const string cPas      = "@pas ";
     const string extC      = ".c";
     const string extPas    = ".pas";
-    const string cResume   = "@turbo -r ";
+    const string cResume   = "!turbo -r ";   // '!': quiet, and kept by a break (Ctrl-C comes back to turbo)
     const string cQuiet    = "@";
     const string sLine     = "line ";         // cc's "Line N:", pas's "line N:"
 

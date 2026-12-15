@@ -145,6 +145,9 @@ The screen clears and the program runs in the active directory with no arguments
 When it ends,
 .B "\-\- press a key \-\-"
 waits for a key before the menu comes back.
+Ctrl-C while the program or a compile runs comes back to
+.B turbo
+too, not to the shell (the line back is kept by a break; BIOS 1.4).
 .TP
 .B D
 lists the active directory under the menu, five names to a row, as far as the screen goes,
@@ -206,7 +209,7 @@ does not wait for
 the compiler or the program: it chains two quiet lines, with no prompt and no echo (see
 .BR sh (1)),
 the tool and then
-.BI "turbo \-r " phase,
+.BI "!turbo \-r " phase,
 which is
 .B turbo
 again, taking up where it was:

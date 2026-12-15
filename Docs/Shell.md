@@ -7,7 +7,7 @@ and disk space, then shows the prompt: the current folder, then ` $ `. The disk 
 (here a 32 MB card):
 
 ```
-system ready 1.3
+system ready 1.4
 memory 54526 bytes free
 disk 33389568 bytes free
 / $ cd bin
@@ -192,13 +192,13 @@ real 0.20
 | What | Behaviour |
 |------|-----------|
 | Echo | The shell prints its prompt and then the line, exactly as if it had been typed, and nothing else (not for a quiet line) |
-| Quiet | A line that starts with `@` gets no prompt and no echo. The `@` is dropped (it is not a name character, so it cannot be typed) |
+| Quiet | A line that starts with `@` (or `!`, below) gets no prompt and no echo. The `@` or `!` is dropped (not a name character, so it cannot be typed) |
 | Running | The line is read as if typed: built-in commands, the current folder then `/bin`, arguments as usual |
 | Order | A program's lines run in the order it chained them, ahead of the lines waiting when it started |
 | Cancel | An empty line cancels the lines the program chained (not the ones it found waiting) |
 | Room | 120 bytes: each line takes its length + 1. A line over 63 characters, or one that does not fit, is refused (`filename too long`) and the program's own lines are cancelled |
 | Errors | A program that fails does not stop the lines after it. A program that should only run after a success is chained by the step that succeeded (`asm -r`). The next line can see the failure in the exit status (below) |
-| Break | Ctrl-C or the NMI button at any time while a program runs drops every waiting line: nothing more runs |
+| Break | Ctrl-C or the NMI button at any time while a program runs drops the waiting lines up to the first that starts with `!`, which is kept and runs (quiet, as `@`): a program's way back after a break. Without a `!` line every waiting line goes and nothing more runs. `turbo` chains its own line back as `!turbo -r ...` |
 
 ### Exit status
 
