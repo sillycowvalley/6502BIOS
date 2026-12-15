@@ -249,7 +249,8 @@ public class PasTests
             "  i := -32768; j := 256; WriteLn(i div j, ' ', i mod j);\n" +
             "  i := 32767; j := -32768; WriteLn(i div j, ' ', i mod j);\n" +
             "  l := 2147483647; m := 65536; WriteLn(l div m, ' ', l mod m);\n" +
-            "  l := -2147483647; m := 3; WriteLn(l div m, ' ', l mod m)\n" +
+            "  l := -2147483647; m := 3; WriteLn(l div m, ' ', l mod m);\n" +
+            "  l := -256; m := -65536; WriteLn(Abs(l), ' ', Abs(m), '|', l:8, '|', m:9, '|')\n" +
             "end.\n";
         long s = 0;
         int t = 0;
@@ -268,7 +269,8 @@ public class PasTests
                           $"{-32768 / 256} {-32768 % 256}\n" +
                           $"{32767 / -32768} {32767 % -32768}\n" +
                           $"{2147483647 / 65536} {2147483647 % 65536}\n" +
-                          $"{-2147483647 / 3} {-2147483647 % 3}\n";
+                          $"{-2147483647 / 3} {-2147483647 % 3}\n" +
+                          "256 65536|    -256|   -65536|\n";
 
         var board = Board(("usr/src/pas/divmod.pas", source));
         string built = Compile(board, "divmod");
