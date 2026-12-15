@@ -760,16 +760,19 @@ public sealed class TerminalModel
         char.IsAsciiLetter(letter) ? (byte)(char.ToUpperInvariant(letter) - '@') : null;
 
     /// <summary>
-    /// Pasted text as the bytes to send: line ends become CR (Enter), tabs stay, other controls and
-    /// characters outside ASCII are dropped.
+    /// Pasted text as the bytes to send, as typed: line ends become CR (Enter), tabs stay, other
+    /// controls and characters outside ASCII are dropped. With the Reggie extensions on
+    /// (<paramref name="extended"/>) a line end goes as Enter's key, `CSI = 13 k`, and a tab as Tab's.
     /// </summary>
-    public static byte[] PasteBytes(string text)
+    public static byte[] PasteBytes(string text, bool extended = false)
     {
         var bytes = new List<byte>(text.Length);
         string normal = text.Replace("\r\n", "\r").Replace('\n', '\r');
         foreach (char c in normal)
         {
-            if (c == '\r' || c == '\t' || (c >= 0x20 && c < 0x7F)) bytes.Add((byte)c);
+            if (extended && c is '\r' or '\t')
+                bytes.AddRange(ReggieKeys.HopperSequence(c == '\r' ? TerminalKey.Enter : TerminalKey.Tab, TerminalModifiers.None)!.Select(ch => (byte)ch));
+            else if (c == '\r' || c == '\t' || (c >= 0x20 && c < 0x7F)) bytes.Add((byte)c);
         }
         return bytes.ToArray();
     }

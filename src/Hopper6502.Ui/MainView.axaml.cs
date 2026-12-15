@@ -55,6 +55,7 @@ public partial class MainView : UserControl
         Terminal.CopyRequested += () => OnConsoleCopy(this, new RoutedEventArgs());
         Terminal.PasteRequested += () => OnConsolePaste(this, new RoutedEventArgs());
         Terminal.Model.Reply += text => session?.Send(text);
+        ApplyConsoleLook();
 
         timer = new DispatcherTimer(TimeSpan.FromMilliseconds(Platform.EmulatorThread ? 30 : 15), DispatcherPriority.Background, OnTick);
         timer.Start();

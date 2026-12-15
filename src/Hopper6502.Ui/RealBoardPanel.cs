@@ -18,6 +18,9 @@ public sealed class RealBoardPanel : UserControl
     private readonly ComboBox ports = new() { MinWidth = 110 };
     private readonly Button connect = new() { Content = "Connect", MinWidth = 90 };
     private readonly TerminalView terminal = new();
+
+    /// <summary>The real board's console.</summary>
+    internal TerminalView Terminal => terminal;
     private readonly TextBlock status = new() { Margin = new Thickness(0, 6, 0, 0), TextWrapping = Avalonia.Media.TextWrapping.Wrap, MaxWidth = 650, HorizontalAlignment = HorizontalAlignment.Left };
     private readonly TextBlock biosVersion = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0), Foreground = Avalonia.Media.Brushes.DimGray };
     private readonly List<Button> transferButtons = new();
@@ -106,7 +109,7 @@ public sealed class RealBoardPanel : UserControl
             string? text = clipboard == null ? null : await clipboard.GetTextAsync();
             if (string.IsNullOrEmpty(text) || link == null) return;
             if (transfer != null && transfer.Running) return;      // keys would break the transfer
-            var bytes = TerminalModel.PasteBytes(text);
+            var bytes = TerminalModel.PasteBytes(text, terminal.Model.Extended);
             Write(bytes);                                           // RTS/CTS holds the PC when the board falls behind
             status.Text = $"Pasted {bytes.Length} characters.";
         };
