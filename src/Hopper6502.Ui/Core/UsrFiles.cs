@@ -116,7 +116,7 @@ public static class UsrFiles
         var listed = new List<string>();
         foreach (var (unit, path) in units)
         {
-            if (unit.Data.Length < UnitImage.MinSource) continue;   // quicker read from its source
+            if (!UnitImage.WantsImage(unit.Path, unit.Data.Length)) continue;   // quicker read from its source
             if (UnitImage.ImagePath(unit.Path) is not { } imagePath) continue;   // (a name that lost its .asm)
             var context = Context(root, path.Contains(Path.Combine("C", "Runtime"), StringComparison.Ordinal) ? "Applets/C/Runtime" : "Applets/System");
             byte[]? image = UnitImage.Build(path, unit.Data, context, out _, p => store.FileExists(p) ? Text(p) : null);

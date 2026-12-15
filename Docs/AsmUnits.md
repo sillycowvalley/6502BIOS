@@ -1,6 +1,6 @@
 
-`mku` with no unit takes 69,766,689 cycles (4.73 s) on a card with no images (all six made),
-and 12,781,341 (0.87 s) when every image is up to date (it reads each source, and each unit an
+`mku` with no unit takes 78,007,298 cycles (5.29 s) on a card with no images (all seven made),
+and 13,701,557 (0.93 s) when every image is up to date (it reads each source, and each unit an
 image depends on, once for its checksum).
 # Pre-built units for asm
 
@@ -14,9 +14,12 @@ in `/usr/include` can have one (a unit whose name lost its `.asm` to the card's 
 `biosinterface`, cannot).
 
 The IDE's **Install /usr** ([IDE.md](IDE.md#usr)) builds images for the units in `/usr/include`
-whose source is at least 10,000 bytes (`UnitImage.MinSource`). For a smaller unit, asm reads the
-source faster than it can look up, read and check an image, and every extra file on the card
-slows every lookup. Install /usr makes `/usr/lib` and its folders (`system`, `interface`, `c`,
+whose source is at least 10,000 bytes (`UnitImage.MinSource`), and for the C runtime's units in
+`/usr/include/c` of at least 5,000 bytes (`MinCSource`: CMath, CMath32, COled;
+`UnitImage.WantsImage`). For a smaller unit, asm reads the source
+faster than it can look up, read and check an image, and every extra file on the card slows every
+lookup; but a C program reads the runtime's math units together, and their images take less of asm's
+room than their sources (`fmandel.asm` and `snake.asm`, [Figures](#figures)). Install /usr makes `/usr/lib` and its folders (`system`, `interface`, `c`,
 `pas`), sends `/usr/lib/images`, the list of the units it made images of, and sends each image
 after its unit. The card that the emulator fills for a blank disk gets the C runtime's images
 (in `/usr/lib/c`) and their list as well.
@@ -47,7 +50,7 @@ depend on where the IDE put anything.
 ```
 
 `mku` with no unit does what Install /usr does for images: every unit of at least 10,000 bytes in
-`/usr/include/system`, `/usr/include/interface` and `/usr/include/c` whose image in `/usr/lib` is missing, of an older format, or no
+`/usr/include/system` and `/usr/include/interface`, and every unit of at least 5,000 bytes in `/usr/include/c`, whose image in `/usr/lib` is missing, of an older format, or no
 longer matches its source or a unit it depends on (their sizes and checksums) gets a new one; an old image that a unit can no
 longer have is removed; then the list is written again with the images there are. An image that
 matches is left alone (`/usr/lib/system/long.u: up to date`). Run it after changing a unit on
@@ -85,13 +88,14 @@ card, is not trusted and is made again. At 14.7456 MHz:
 | `long.asm` | 13,316 | 2,266 | 12,941,265 (0.88 s) |
 | `screen.asm` | 16,301 | 5,146 | 16,401,605 (1.11 s) |
 | `zeropage.asm` | 12,303 | 3,754 | 10,080,962 (0.68 s) |
-| `cmath.asm` | 16,852 | 2,221 | 9,280,958 (0.63 s) |
+| `cmath.asm` | 9,756 | 1,284 | 6,140,583 (0.42 s) |
+| `cmath32.asm` | 7,234 | 1,047 | 5,260,498 (0.36 s) |
 | `coled.asm` | 13,417 | 2,554 | 9,400,854 (0.64 s) |
 
-These include making `/usr/lib` and its folder (the card has none yet) and adding the unit to the list. Float and Long depend on `zeropage.asm`, CMath and COled
+These include making `/usr/lib` and its folder (the card has none yet) and adding the unit to the list. Float and Long depend on `zeropage.asm`, CMath, CMath32 and COled
 on `czp.asm`, screen and ZeroPage on no other unit.
 
-mku's code is 20,431 bytes; its names and declarations grow down from 0xBE00, and the writer keeps
+mku's code is 20,452 bytes; its names and declarations grow down from 0xBE00, and the writer keeps
 its lists in 0xBE00-0xCFFF. It reads every unit from its source (as the IDE does), so that it sees
 what each depends on.
 
@@ -117,7 +121,7 @@ same, byte for byte (`AsmImageTests`, `AsmTests`).
 
 A unit gets no image if it:
 
-- is smaller than 10,000 bytes;
+- is smaller than 10,000 bytes (5,000 in `/usr/include/c`);
 - `#define`s or `#undef`s a symbol, or a unit it uses changes a symbol that its conditions look at;
 - uses a name from another unit without that unit's name;
 - has a constant whose value depends on an address;
@@ -202,14 +206,14 @@ These figures are at 14.7456 MHz on the v2 board, from `BenchmarkTests` and `Asm
 
 | | Without | With pre-built units |
 |---|---:|---:|
-| `cc hello` (cc, cc2, then asm) | 2,955,750 cycles | 3,109,616 |
-| asm `sieve.asm` | 5,337,176 (0.36 s) | 5,460,775 (0.37 s) |
-| asm `snake.asm` | 31,313,809 (2.12 s) | 24,301,185 (1.65 s) |
-| asm `fmandel.asm` | 30,509,183 (2.07 s) | 20,912,150 (1.42 s) |
-| Free after `hello.asm` | 31,608 bytes | 31,400 |
-| Free after `sieve.asm` | 29,003 | 28,795 |
-| Free after `snake.asm` | 8,232 | 11,600 |
-| Free after `fmandel.asm` | 6,695 | 11,957 |
+| `cc hello` (cc, cc2, then asm) | 2,976,598 cycles | 3,134,917 |
+| asm `sieve.asm` | 5,338,196 (0.36 s) | 5,465,734 (0.37 s) |
+| asm `snake.asm` | 31,462,906 (2.13 s) | 24,923,856 (1.69 s) |
+| asm `fmandel.asm` | 29,419,595 (2.00 s) | 20,287,861 (1.38 s) |
+| Free after `hello.asm` | 31,608 bytes | 31,368 |
+| Free after `sieve.asm` | 29,003 | 28,763 |
+| Free after `snake.asm` | 8,246 | 11,489 |
+| Free after `fmandel.asm` | 8,636 | 12,966 |
 
 asm's code is 15,071 bytes and ends at 0x45DF, so its arena starts at 0x4600.
 

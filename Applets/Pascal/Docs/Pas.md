@@ -165,7 +165,7 @@ equal), and a char constant compared with a string is a string of one character.
 ## The runtime
 
 pas's programs use the C runtime's units (`/usr/include/c`, [CC.md](../../C/Docs/CC.md#the-runtime)):
-`CZP` always, and `CRuntime` (frames), `CMath` (`* div mod`), `CPrint` (writing) and `CFloat`
+`CZP` always, and `CRuntime` (frames), `CMath` (`* div mod` on integers), `CMath32` (on longints), `CPrint` (writing) and `CFloat`
 (reals, with `System/Float.asm`) when they need them. The Pascal runtime (`Applets/Pascal/Runtime`,
 `/usr/include/pas` on the board) adds:
 

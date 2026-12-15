@@ -94,7 +94,7 @@ footer { margin:8px 20px 0 20px; font-size:12.5px; color:var(--muted); display:f
       <h2>Mandelbrot <small><code>mandel.c</code>: TinyBasic's integer Mandelbrot, 79 x 25 characters</small></h2>
       <table>
         <tr><th>Compiler</th><th class="n">Cycles</th><th class="n">Seconds</th><th class="n">Bytes</th><th class="n">Against cc</th><th></th></tr>
-        <tr class="h"><td class="m">cc (ours)</td><td class="n">36,471,569</td><td class="n">2.47</td><td class="n">1,255</td><td class="n">1 x</td><td class="bar"><span class="cc" style="width:217px"></span></td></tr>
+        <tr class="h"><td class="m">cc (ours)</td><td class="n">36,476,262</td><td class="n">2.47</td><td class="n">1,236</td><td class="n">1 x</td><td class="bar"><span class="cc" style="width:217px"></span></td></tr>
         <tr><td class="m">Oscar64</td><td class="n">52,008,797</td><td class="n">3.53</td><td class="n">853</td><td class="n win">1.43 x</td><td class="bar"><span class="oscar" style="width:309px"></span></td></tr>
         <tr><td class="m">llvm-mos</td><td class="n">63,868,932</td><td class="n">4.33</td><td class="n">1,167</td><td class="n win">1.75 x</td><td class="bar"><span class="llvm" style="width:379px"></span></td></tr>
         <tr><td class="m">cc65</td><td class="n">94,335,922</td><td class="n">6.40</td><td class="n">2,366</td><td class="n win">2.59 x</td><td class="bar"><span class="cc65" style="width:560px"></span></td></tr>
@@ -104,10 +104,10 @@ footer { margin:8px 20px 0 20px; font-size:12.5px; color:var(--muted); display:f
       <h2>Interface Age <small><code>crunch.c</code>: the Prime Number Cruncher, 60,195 trial divisions</small></h2>
       <table>
         <tr><th>Compiler</th><th class="n">Cycles</th><th class="n">Seconds</th><th class="n">Bytes</th><th class="n">Against cc</th><th></th></tr>
-        <tr class="h"><td class="m">cc (ours)</td><td class="n">25,785,865</td><td class="n">1.75</td><td class="n">667</td><td class="n">1 x</td><td class="bar"><span class="cc" style="width:241px"></span></td></tr>
-        <tr><td class="m">llvm-mos</td><td class="n">36,897,020</td><td class="n">2.50</td><td class="n">2,720</td><td class="n win">1.43 x</td><td class="bar"><span class="llvm" style="width:345px"></span></td></tr>
+        <tr class="h"><td class="m">cc (ours)</td><td class="n">25,700,511</td><td class="n">1.74</td><td class="n">648</td><td class="n">1 x</td><td class="bar"><span class="cc" style="width:240px"></span></td></tr>
+        <tr><td class="m">llvm-mos</td><td class="n">36,897,020</td><td class="n">2.50</td><td class="n">2,720</td><td class="n win">1.44 x</td><td class="bar"><span class="llvm" style="width:345px"></span></td></tr>
         <tr><td class="m">Oscar64</td><td class="n">51,193,419</td><td class="n">3.47</td><td class="n">1,248</td><td class="n win">1.99 x</td><td class="bar"><span class="oscar" style="width:479px"></span></td></tr>
-        <tr><td class="m">cc65</td><td class="n">59,903,981</td><td class="n">4.06</td><td class="n">1,989</td><td class="n win">2.32 x</td><td class="bar"><span class="cc65" style="width:560px"></span></td></tr>
+        <tr><td class="m">cc65</td><td class="n">59,903,981</td><td class="n">4.06</td><td class="n">1,989</td><td class="n win">2.33 x</td><td class="bar"><span class="cc65" style="width:560px"></span></td></tr>
       </table>
     </section>
     <section class="panel">
@@ -128,11 +128,11 @@ footer { margin:8px 20px 0 20px; font-size:12.5px; color:var(--muted); display:f
       <div class="big">
         <div><b>2.15×</b><span>cc's sieve beats llvm-mos's; 1.61× Oscar64's</span></div>
         <div><b>1st</b><span>cc on all four, against all three</span></div>
-        <div><b>1.43×</b><span>cc's cruncher beats llvm-mos's; its Mandelbrot beats Oscar64's by as much</span></div>
+        <div><b>1.44×</b><span>cc's cruncher beats llvm-mos's; its Mandelbrot 1.43× Oscar64's</span></div>
       </div>
       <ul style="margin-top:12px">
         <li><b>The only one on the board:</b> llvm-mos, Oscar64 and cc65 are cross-compilers. They run on a PC and only produce 6502 code. cc compiles on the 6502 itself, in RAM on the board.</li>
-        <li><b>Smallest files:</b> cc's are smallest on the sieve, the cruncher and Fibo. Oscar64's and llvm-mos's Mandelbrots are smaller (853 and 1,167 bytes to 1,255: cc's unrolled multiply and divide).</li>
+        <li><b>Smallest files:</b> cc's are smallest on the sieve, the cruncher and Fibo. Oscar64's and llvm-mos's Mandelbrots are smaller (853 and 1,167 bytes to 1,236: cc's unrolled multiply and divide).</li>
         <li><b>Where cc loses:</b> nowhere on speed; on bytes, the Mandelbrot to Oscar64 and llvm-mos.</li>
       </ul>
     </section>
