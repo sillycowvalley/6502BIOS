@@ -41,6 +41,23 @@ public class RegularBenchmarkTests
         return Time(m, "/c/" + name, m.Disk.Read("c/" + name).Length, recorded);
     }
 
+    /// <summary>
+    /// Compiles the Hopper benchmark (Benchmarks/*.hs) with the IDE's compiler, puts it on the card as a VM
+    /// program beside /bin/vm, runs it as NAME and returns its output, without CRs.
+    /// </summary>
+    private string RunHopper(string file, string name, long recorded)
+    {
+        var result = Hopper6502.Hopper.Compiler.HopperCompiler.Compile(TestPaths.Repo(Path.Combine("Benchmarks", file)),
+            new Hopper6502.Hopper.Compiler.HopperOptions { Root = TestPaths.Repo("Applets/Hopper") });
+        Assert.True(result.Success, string.Join("\n", result.Messages));
+        var m = new BiosMachine(boot: false);
+        m.Disk.Write("bin/vm", Builds.Applet("VM/VM.asm").Image, true);
+        byte[] bytes = result.Program!.ToBytes();
+        m.Disk.Write(name, bytes, (byte)0x20);
+        m.Boot();
+        return Time(m, name, bytes.Length, recorded);
+    }
+
     /// <summary>Runs NAME, checks its cycles against the recorded figure and returns its output, without CRs.</summary>
     private string Time(BiosMachine m, string name, int size, long recorded)
     {
@@ -149,6 +166,41 @@ public class RegularBenchmarkTests
     }
 
     [Fact]
+    public void SieveHopper()
+    {
+        string text = RunHopper("Sieve.hs", "hsieve", Recorded.SieveHopper);
+        Assert.Equal("10 iterations\n1899 primes\n", text);
+    }
+
+    [Fact]
+    public void FiboHopper()
+    {
+        string text = RunHopper("Fibo.hs", "hfibo", Recorded.FiboHopper);
+        Assert.Equal("Fibo (16) = 987\n", text);
+    }
+
+    [Fact]
+    public void MandelbrotHopper()
+    {
+        string text = RunHopper("Mandelbrot.hs", "hmandel", Recorded.MandelbrotHopper);
+        Assert.Equal(MandelbrotPicture(), text);
+    }
+
+    [Fact]
+    public void InterfaceAgeHopper()
+    {
+        string text = RunHopper("Crunch.hs", "hcrunch", Recorded.InterfaceAgeHopper);
+        Assert.Equal("Starting:\n" + CruncherNumbers() + "\x07\nFinished.\n", text);
+    }
+
+    [Fact]
+    public void NrlHopper()
+    {
+        string text = RunHopper("NRL.hs", "hnrl", Recorded.NrlHopper);
+        Assert.Equal("..........500500\n", text);
+    }
+
+    [Fact]
     public void Nrl()
     {
         string text = Run("NRL.asm", "NRL", Recorded.Nrl);
@@ -216,5 +268,10 @@ public class RegularBenchmarkTests
         public const long InterfaceAgeC = 25_700_511;
         public const long FiboC = 262_081;
         public const long FloatMandelbrotC = 351_876_395;
+        public const long SieveHopper = 145_884_962;
+        public const long FiboHopper = 1_847_708;
+        public const long MandelbrotHopper = 98_873_465;
+        public const long InterfaceAgeHopper = 85_112_546;
+        public const long NrlHopper = 6_302_601;
     }
 }
