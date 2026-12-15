@@ -1109,6 +1109,516 @@ unit Expr
         LDA FType
     }
 
+    // ---- binary operators ----
+
+    // Binary's state (zero page 0x80-0x89: hc2 has no emitter)
+    const byte binSlots = 0x80;
+    const uint bin      = 0x80;             // the binary node
+    const byte binL     = 0x80;
+    const byte binH     = 0x81;
+    const byte BinOp    = 0x82;             // its operator (a Tokens symbol)
+    const byte opExp    = 0x83;             // its operands' expected type
+    const byte BinLeft  = 0x84;             // its operands' types
+    const byte BinRight = 0x85;
+    const byte BinWork  = 0x86;             // the type it works in
+    const byte binFl    = 0x87;             // its operands fold (1)
+    const byte binFr    = 0x88;
+    const byte binExp   = 0x89;             // expected, as Binary found it
+    const byte binResult = 0x8A;
+    const byte binState = 10;               // the bytes Infer keeps around a nested Binary
+
+    const string errOperator = "the operator is not defined on these types";
+    const string errOrdering = "ordering strings is not supported yet";
+    const string errLongBits = "'&', '|' and '^' on long are not supported yet";
+
+    // A = the type of the binary x where expected is wanted, Binary's state kept (Infer's case)
+    InferBinary()
+    {
+        LDX #0
+        loop
+        {
+            LDA binSlots, X
+            PHA
+            INX
+            CPX #binState
+            if (Z) { break; }
+        }
+        LDA xL
+        PHA
+        LDA xH
+        PHA
+        LDA expected
+        PHA
+        Binary();
+        STA binResult
+        PLA
+        STA expected
+        PLA
+        STA xH
+        PLA
+        STA xL
+        LDX #(binState - 1)
+        loop
+        {
+            PLA
+            STA binSlots, X
+            DEX
+            if (MI) { break; }
+        }
+        LDA binResult
+    }
+
+    // C set for + - * / %
+    isArithmetic()
+    {
+        CMP #Tokens.SPlus
+        if (C)
+        {
+            CMP #(Tokens.SMod + 1)
+            if (NC) { SEC return; }
+        }
+        CLC
+    }
+
+    // C set for & | ^
+    isBitwise()
+    {
+        CMP #Tokens.SAnd
+        if (C)
+        {
+            CMP #(Tokens.SXor + 1)
+            if (NC) { SEC return; }
+        }
+        CLC
+    }
+
+    // C set for == != < <= > >=
+    IsComparison()
+    {
+        CMP #Tokens.SEqEq
+        if (Z) { SEC return; }
+        CMP #Tokens.SNotEq
+        if (Z) { SEC return; }
+        CMP #Tokens.SLessEq
+        if (Z) { SEC return; }
+        CMP #Tokens.SGreaterEq
+        if (Z) { SEC return; }
+        CMP #Tokens.SLess
+        if (Z) { SEC return; }
+        CMP #Tokens.SGreater
+        if (Z) { SEC return; }
+        CLC
+    }
+
+    // x = the field Y of the binary
+    operand()
+    {
+        LDA binL
+        STA xL
+        LDA binH
+        STA xH
+        Down();
+    }
+
+    // A = the binary x's result type where expected is wanted; BinLeft, BinRight, BinWork its
+    // operands' types and the type it works in (Binary, OperandTypes). x and expected as they were.
+    Binary()
+    {
+        LDA xL
+        STA binL
+        LDA xH
+        STA binH
+        LDA expected
+        STA binExp
+        LDY #Ast.E
+        LDA [x], Y
+        AND #0x7F
+        STA BinOp
+        // the operands' expected: an arithmetic or bitwise operator's, when a number is wanted
+        LDA #Types.None
+        STA opExp
+        LDA BinOp
+        isArithmetic();
+        if (NC)
+        {
+            LDA BinOp
+            isBitwise();
+        }
+        if (C)
+        {
+            LDA expected
+            CMP #Types.None
+            if (NZ)
+            {
+                Types.IsNumber();
+                if (C) { LDA expected STA opExp }
+            }
+        }
+        // OperandTypes: a constant side takes the other side's type
+        LDY #Ast.A
+        operand();
+        Fold();
+        LDA #0
+        ROL A
+        STA binFl
+        LDY #Ast.B
+        operand();
+        Fold();
+        LDA #0
+        ROL A
+        STA binFr
+        LDA binFl
+        if (NZ)
+        {
+            LDA binFr
+            if (Z)
+            {
+                LDY #Ast.B
+                operand();
+                LDA opExp
+                STA expected
+                Infer();
+                STA BinRight
+                LDY #Ast.A
+                operand();
+                LDA BinRight
+                constantBeside();
+                STA BinLeft
+                binaryEnd();
+                return;
+            }
+        }
+        LDA binFr
+        if (NZ)
+        {
+            LDA binFl
+            if (Z)
+            {
+                LDY #Ast.A
+                operand();
+                LDA opExp
+                STA expected
+                Infer();
+                STA BinLeft
+                LDY #Ast.B
+                operand();
+                LDA BinLeft
+                constantBeside();
+                STA BinRight
+                binaryEnd();
+                return;
+            }
+        }
+        LDY #Ast.A
+        operand();
+        LDA opExp
+        STA expected
+        Infer();
+        STA BinLeft
+        LDY #Ast.B
+        operand();
+        LDA opExp
+        STA expected
+        Infer();
+        STA BinRight
+        binaryEnd();
+    }
+
+    // A = the result (rules); x and expected as Binary found them
+    binaryEnd()
+    {
+        rules();
+        PHA
+        LDA binExp
+        STA expected
+        LDA binL
+        STA xL
+        LDA binH
+        STA xH
+        PLA
+    }
+
+    // A = the constant x's type beside an operand of type A: TypeOfConstant(f, A.IsNumber ? A : opExp)
+    constantBeside()
+    {
+        PHA
+        Types.IsNumber();
+        PLA
+        if (NC) { LDA opExp }
+        STA expected
+        Fold();
+        typeOfConstant();
+    }
+
+    // Binary's rules on BinOp, BinLeft, BinRight: A = the result, BinWork set
+    rules()
+    {
+        // float: + - * / and the comparisons
+        LDA BinLeft
+        Types.Kind();
+        CMP #Types.KFloat
+        if (NZ)
+        {
+            LDA BinRight
+            Types.Kind();
+            CMP #Types.KFloat
+        }
+        if (Z)
+        {
+            LDA BinLeft
+            Types.IsNumber();
+            if (C)
+            {
+                LDA BinRight
+                Types.IsNumber();
+                if (C)
+                {
+                    LDA #Types.Float
+                    STA BinWork
+                    LDA BinOp
+                    CMP #Tokens.SMod
+                    if (NZ)
+                    {
+                        isArithmetic();
+                        if (C) { LDA #Types.Float return; }
+                    }
+                    LDA BinOp
+                    IsComparison();
+                    if (C) { LDA #Types.Bool return; }
+                    badOperator();
+                }
+            }
+        }
+        // && ||
+        LDA BinOp
+        CMP #Tokens.SAndAnd
+        if (NZ) { CMP #Tokens.SOrOr }
+        if (Z)
+        {
+            LDA BinLeft
+            CMP #Types.Bool
+            if (NZ) { badOperator(); }
+            LDA BinRight
+            CMP #Types.Bool
+            if (NZ) { badOperator(); }
+            LDA #Types.Bool
+            STA BinWork
+            return;
+        }
+        // + on strings and chars
+        LDA BinOp
+        CMP #Tokens.SPlus
+        if (Z)
+        {
+            LDA BinLeft
+            stringOrChar();
+            if (C)
+            {
+                LDA BinRight
+                stringOrChar();
+                if (C)
+                {
+                    LDA #Types.String
+                    STA BinWork
+                    return;
+                }
+            }
+        }
+        // arithmetic: the types' meeting
+        LDA BinOp
+        isArithmetic();
+        if (C)
+        {
+            meet();
+            STA BinWork
+            return;
+        }
+        // enums and flags
+        LDA BinLeft
+        Types.IsEnum();
+        if (NC)
+        {
+            LDA BinRight
+            Types.IsEnum();
+        }
+        if (C)
+        {
+            LDA BinLeft
+            LDX BinRight
+            Types.SameAs();
+            if (NC) { badOperator(); }
+            LDA BinLeft
+            STA BinWork
+            LDA BinOp
+            CMP #Tokens.SEqEq
+            if (Z) { LDA #Types.Bool return; }
+            CMP #Tokens.SNotEq
+            if (Z) { LDA #Types.Bool return; }
+            isBitwise();
+            if (C)
+            {
+                LDA BinLeft
+                Types.Kind();
+                CMP #Types.KFlags
+                if (Z) { LDA BinLeft return; }
+            }
+            badOperator();
+        }
+        // & | ^: byte and byte stay a byte
+        LDA BinOp
+        isBitwise();
+        if (C)
+        {
+            LDA BinLeft
+            CMP #Types.Byte
+            if (Z)
+            {
+                LDA BinRight
+                CMP #Types.Byte
+                if (Z)
+                {
+                    STA BinWork
+                    return;
+                }
+            }
+            meet();
+            STA BinWork
+            Types.Kind();
+            CMP #Types.KLong
+            if (Z) { LDA #(errLongBits % 256) LDY #(errLongBits / 256) fail(); }
+            LDA BinWork
+            return;
+        }
+        // << >>
+        LDA BinOp
+        CMP #Tokens.SShiftLeft
+        if (NZ) { CMP #Tokens.SShiftRight }
+        if (Z)
+        {
+            LDA BinLeft
+            shiftable();
+            if (NC) { badOperator(); }
+            LDA BinRight
+            shiftable();
+            if (NC) { badOperator(); }
+            LDA BinLeft
+            CMP #Types.Byte
+            if (Z) { LDA #Types.UInt }
+            STA BinWork
+            return;
+        }
+        // the comparisons
+        LDA BinOp
+        IsComparison();
+        if (NC) { badOperator(); }
+        LDA BinLeft
+        Types.IsNumeric();
+        if (C)
+        {
+            LDA BinRight
+            Types.IsNumeric();
+            if (C)
+            {
+                meet();
+                STA BinWork
+                LDA #Types.Bool
+                return;
+            }
+        }
+        LDA BinLeft
+        STA BinWork
+        Types.Kind();
+        STA t0
+        LDA BinRight
+        Types.Kind();
+        CMP t0
+        if (NZ) { badOperator(); }
+        LDA t0
+        CMP #Types.KChar
+        if (Z) { LDA #Types.Bool return; }
+        CMP #Types.KString
+        if (Z)
+        {
+            equality();
+            if (NC) { LDA #(errOrdering % 256) LDY #(errOrdering / 256) fail(); }
+            LDA #Types.Bool
+            return;
+        }
+        CMP #Types.KBool
+        if (Z)
+        {
+            equality();
+            if (NC) { badOperator(); }
+            LDA #Types.Bool
+            return;
+        }
+        CMP #Types.KDelegate
+        if (Z)
+        {
+            LDA BinLeft
+            LDX BinRight
+            Types.SameAs();
+            if (NC) { badOperator(); }
+            equality();
+            if (NC) { badOperator(); }
+            LDA #Types.Bool
+            return;
+        }
+        badOperator();
+    }
+
+    // C set for == and !=
+    equality()
+    {
+        LDA BinOp
+        CMP #Tokens.SEqEq
+        if (Z) { SEC return; }
+        CMP #Tokens.SNotEq
+        if (Z) { SEC return; }
+        CLC
+    }
+
+    // C set for a string or a char
+    stringOrChar()
+    {
+        Types.Kind();
+        CMP #Types.KString
+        if (Z) { SEC return; }
+        CMP #Types.KChar
+        if (Z) { SEC return; }
+        CLC
+    }
+
+    // C set for byte, uint and int
+    shiftable()
+    {
+        Types.Kind();
+        CMP #Types.KByte
+        if (Z) { SEC return; }
+        CMP #Types.KUInt
+        if (Z) { SEC return; }
+        CMP #Types.KInt
+        if (Z) { SEC return; }
+        CLC
+    }
+
+    // A = where BinLeft and BinRight meet (HType.Meet), else the error
+    meet()
+    {
+        LDA BinLeft
+        LDX BinRight
+        Types.Meet();
+        CMP #Types.None
+        if (Z) { badOperator(); }
+    }
+
+    badOperator()
+    {
+        LDA #(errOperator % 256)
+        LDY #(errOperator / 256)
+        fail();
+    }
+
     // ---- names ----
 
     // what the name in node x names (ResolveName): NamedKind, NamedL/H
@@ -1167,6 +1677,11 @@ unit Expr
                 LDA [ZP.IDX], Y
                 return;
             }
+            case Ast.XBinary:
+            {
+                InferBinary();
+                return;
+            }
         }
         NotYet();
     }
@@ -1188,6 +1703,22 @@ unit Expr
             Decls2.InfoOf();
             return;
         }
+        // the calls inside the arguments first (they use the candidates' list too)
+        LDY #Ast.B
+        Field();
+        LDA xL
+        PHA
+        LDA xH
+        PHA
+        LDA ZP.ACCL
+        STA xL
+        LDA ZP.ACCH
+        STA xH
+        nestedCalls();
+        PLA
+        STA xH
+        PLA
+        STA xL
         // the arguments are the call's
         LDY #Ast.B
         Field();
@@ -1266,10 +1797,273 @@ unit Expr
                     return;
                 }
             }
-            NotYet();               // a value's method: later
+            valueMethod();
+            return;
         }
         NotYet();
     }
+
+    // Every call in the expression x and those after it (an argument list), and in their parts,
+    // resolved; x kept
+    nestedCalls()
+    {
+        loop
+        {
+            LDA xL
+            ORA xH
+            if (Z) { return; }
+            LDA xL
+            PHA
+            LDA xH
+            PHA
+            KindOf();
+            CMP #Ast.XCall
+            if (Z)
+            {
+                ResolveCall();
+            }
+            else
+            {
+                CMP #Ast.XName
+                if (NZ)
+                {
+                    CMP #Ast.XMember
+                    if (Z) { LDY #Ast.A nestedIn(); }      // (its name is not an expression)
+                    else
+                    {
+                        CMP #(Ast.XBool + 1)
+                        if (C)
+                        {
+                            // A, B, C each an expression (or 0) in the rest
+                            LDY #Ast.A
+                            nestedIn();
+                            KindOf();
+                            CMP #Ast.XArg
+                            if (NZ)
+                            {
+                                CMP #Ast.XCast
+                                if (NZ)
+                                {
+                                    CMP #Ast.XUnary
+                                    if (NZ)
+                                    {
+                                        LDY #Ast.B
+                                        nestedIn();
+                                        KindOf();
+                                        CMP #Ast.XCond
+                                        if (Z) { LDY #Ast.C nestedIn(); }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            PLA
+            STA xH
+            PLA
+            STA xL
+            LDY #Ast.Next
+            LDA [x], Y
+            PHA
+            INY
+            LDA [x], Y
+            STA xH
+            PLA
+            STA xL
+        }
+    }
+
+    // the expression in field Y of x (one, not a list): its calls resolved; x kept
+    nestedIn()
+    {
+        LDA [x], Y
+        STA ZP.IDXL
+        INY
+        LDA [x], Y
+        STA ZP.IDXH
+        ORA ZP.IDXL
+        if (Z) { return; }
+        LDA xL
+        PHA
+        LDA xH
+        PHA
+        LDA ZP.IDXL
+        STA xL
+        LDA ZP.IDXH
+        STA xH
+        nestedCalls();              // (an expression's Next is 0 but an argument's)
+        PLA
+        STA xH
+        PLA
+        STA xL
+    }
+
+    // x is value.Name(...): the methods of that name in the receiver's type's unit, the receiver
+    // their first argument (ResolveCall's member case); IDY the callee
+    valueMethod()
+    {
+        LDY #Ast.B
+        LDA [ZP.IDY], Y
+        STA ZP.TOP2
+        INY
+        LDA [ZP.IDY], Y
+        STA ZP.TOP3                 // the member's name
+        LDA ZP.TOP2
+        PHA
+        LDA ZP.TOP3
+        PHA
+        LDY #Ast.A
+        LDA [ZP.IDY], Y
+        PHA
+        INY
+        LDA [ZP.IDY], Y
+        PHA                         // the receiver
+        // the receiver's type
+        LDA xL
+        PHA
+        LDA xH
+        PHA
+        LDA expected
+        PHA
+        LDY #Ast.A
+        Down();
+        LDY #Ast.A
+        Down();
+        LDA #Types.None
+        STA expected
+        Infer();
+        STA t0
+        PLA
+        STA expected
+        PLA
+        STA xH
+        PLA
+        STA xL
+        // the receiver as the first argument: a new XArg before the call's
+        LDY #Ast.Line
+        LDA [x], Y
+        STA ZP.TOP0
+        INY
+        LDA [x], Y
+        STA ZP.TOP1
+        LDA #Ast.XArg
+        Ast.New();
+        if (NC) { Pass.OutOfMemory(); }
+        PLA
+        LDY #(Ast.A + 1)
+        STA [Ast.Node], Y
+        PLA
+        DEY
+        STA [Ast.Node], Y
+        LDY #Ast.B
+        LDA [x], Y
+        LDY #Ast.Next
+        STA [Ast.Node], Y
+        LDY #(Ast.B + 1)
+        LDA [x], Y
+        LDY #(Ast.Next + 1)
+        STA [Ast.Node], Y
+        LDY #Ast.D
+        LDA Ast.NodeL
+        STA [x], Y
+        INY
+        LDA Ast.NodeH
+        STA [x], Y
+        // that unit's methods of the member's name
+        PLA
+        STA t3
+        PLA
+        STA t2
+        STZ candidateCount
+        LDA t0
+        receiverUnit();
+        if (C) { methodsIn(); }
+        choose();
+    }
+
+    // The unit of the type A's methods (HType.UnitName): C set, A its number
+    receiverUnit()
+    {
+        PHA
+        Types.Kind();
+        CMP #Types.KEnum
+        if (Z) { PLA declaredIn(); return; }
+        CMP #Types.KFlags
+        if (Z) { PLA declaredIn(); return; }
+        CMP #Types.KRecord
+        if (Z) { PLA declaredIn(); return; }
+        CMP #Types.KDelegate
+        if (Z) { PLA declaredIn(); return; }
+        PLA
+        Types.Kind();
+        ASL A
+        TAX
+        LDA kindUnits, X
+        STA qL
+        LDA kindUnits+1, X
+        STA qH
+        ORA qL
+        if (Z) { CLC return; }
+        // the unit whose name is that text
+        LDX #0
+        loop
+        {
+            CPX Decls2.FileCount
+            if (Z) { CLC return; }
+            PHX
+            LDA Decls2.UnitNameL, X
+            STA ZP.ACCL
+            LDA Decls2.UnitNameH, X
+            STA ZP.ACCH
+            Decls2.NameAt();        // IDX: its length, its letters
+            PLX
+            LDA [ZP.IDX]
+            TAY
+            CMP [q]
+            if (Z)
+            {
+                loop
+                {
+                    CPY #0
+                    if (Z) { TXA SEC return; }
+                    LDA [ZP.IDX], Y
+                    CMP [q], Y
+                    if (NZ) { break; }
+                    DEY
+                }
+            }
+            INX
+        }
+    }
+
+    // A = the unit the named type A is declared in
+    declaredIn()
+    {
+        Types.Extra();              // X, Y its declaration
+        STX ZP.ACCL
+        STY ZP.ACCH
+        Decls2.InfoOf();
+        LDY #Decls2.OUnit
+        LDA [ZP.IDX], Y
+        SEC
+    }
+
+    // each kind's unit's name (a length, then the letters), 0 for none
+    const byte[] uBool   = { 4, 'B', 'o', 'o', 'l' };
+    const byte[] uByte   = { 4, 'B', 'y', 't', 'e' };
+    const byte[] uChar   = { 4, 'C', 'h', 'a', 'r' };
+    const byte[] uUInt   = { 4, 'U', 'I', 'n', 't' };
+    const byte[] uInt    = { 3, 'I', 'n', 't' };
+    const byte[] uLong   = { 4, 'L', 'o', 'n', 'g' };
+    const byte[] uString = { 6, 'S', 't', 'r', 'i', 'n', 'g' };
+    const byte[] uArray  = { 5, 'A', 'r', 'r', 'a', 'y' };
+    const byte[] uList   = { 4, 'L', 'i', 's', 't' };
+    const byte[] uFile   = { 4, 'F', 'i', 'l', 'e' };
+    const byte[] uDirectory = { 9, 'D', 'i', 'r', 'e', 'c', 't', 'o', 'r', 'y' };
+    const byte[] uFloat  = { 5, 'F', 'l', 'o', 'a', 't' };
+    const uint[] kindUnits = { 0, uBool, uByte, uChar, uUInt, uInt, uLong, uString, uArray, 0, 0, 0, uList, 0,
+                               uFile, uDirectory, uFloat };
 
     // The candidates filtered (not properties, the right number of arguments with ref as written),
     // then the one chosen: exactly matching, else by widening. Into the call x's C; IDX its information.
@@ -1425,6 +2219,10 @@ unit Expr
             STA ZP.ACCL
             LDA candidates+1, X
             STA ZP.ACCH
+            LDA t0
+            PHA
+            LDA t1
+            PHA
             LDA t2
             PHA
             LDA t3
@@ -1434,6 +2232,10 @@ unit Expr
             STA t3
             PLA
             STA t2
+            PLA
+            STA t1
+            PLA
+            STA t0
             PLX
             if (C)
             {

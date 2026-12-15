@@ -16,6 +16,7 @@ program HC3
 
     uses "../VM/OpCodes"
     uses "Pass"
+    uses "Tokens"
     uses "Ast"
     uses "Types"
     uses "HstIn"

@@ -12,7 +12,8 @@ unit Emit
     //   op:      1 the opcode's byte, 2 1 for an EXT opcode; 3 the first part's kind (Part...), 4-5
     //            its value; 6 the second part's kind, 7-8 its value
     //   jump:    1 its kind (Jump...), 2 the compare (an opcode byte), 4-5 the label, 6 1 when long,
-    //            7 the local's part kind, 8-9 its value, 10-11 the constant (JumpLocal)
+    //            7 the local's part kind, 8-9 its value, 10-11 the constant, 3 1 when it is
+    //            negative (JumpLocal)
     //   release: every object slot let go (the RELLs Finish puts there)
     // A part's kind: PNumber (a number), PSlot ("@k": an argument, k past the locals), PGlobal (a
     // global: its declaration), PFunction (a method: its declaration), PString ("Str.n"),
@@ -315,6 +316,9 @@ unit Emit
         CMP #JCompareLocal
         if (Z)
         {
+            LDY #3
+            LDA Part2                   // 1: the constant is negative (written with its sign)
+            STA [item], Y
             LDY #7
             LDA Part1
             STA [item], Y
