@@ -23,6 +23,9 @@ unit Output
 
     const string extHsa   = ".hsa";
     const string sData    = ".DATA";
+    const string sGlobals = ".GLOBALS";
+    const string sWord    = "    word ";
+    const string sLong    = "    long ";
     const string sMain    = ".MAIN";
     const string sFunc    = ".FUNC ";
     const string sStr     = "Str.";
@@ -186,6 +189,43 @@ unit Output
         File.StartSave();
         if (NC) { cannotWrite(); }
         STZ used
+        // the globals: a word or a long each
+        LDA HstIn.GlobalCount
+        if (NZ)
+        {
+            LDA #(sGlobals % 256)
+            LDY #(sGlobals / 256)
+            String();
+            NewLine();
+            LDX #0
+            loop
+            {
+                CPX HstIn.GlobalCount
+                if (Z) { break; }
+                PHX
+                HstIn.Global();
+                LDA ZP.ACCL
+                PHA
+                LDA ZP.ACCH
+                PHA
+                HstIn.Record();
+                LDY #HstIn.RType
+                LDA [ZP.IDX], Y
+                Types.Slots();
+                CMP #2
+                if (Z) { LDA #(sLong % 256) LDY #(sLong / 256) }
+                else   { LDA #(sWord % 256) LDY #(sWord / 256) }
+                String();
+                PLA
+                STA ZP.ACCH
+                PLA
+                STA ZP.ACCL
+                Label();
+                NewLine();
+                PLX
+                INX
+            }
+        }
         // the strings
         LDA Gen.StringCount
         if (NZ)

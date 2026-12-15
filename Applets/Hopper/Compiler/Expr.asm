@@ -79,6 +79,7 @@ unit Expr
     const byte[] candidateCount = { 0 };
 
     const string errNotYet    = "not supported yet on the board's compiler";
+    const string errIndexed   = "this cannot be indexed";
     const string errUnknown   = "not known here";
     const string errNoMethod  = "no method takes these arguments";
     const string errAmbiguous = "the call is ambiguous";
@@ -913,27 +914,134 @@ unit Expr
         LDY #Ast.E
         LDA [ZP.IDY], Y
         AND #0x80
-        if (NZ) { NotYetType(); }   // arrays: later
+        if (NZ)
+        {
+            // an array: its elements' type, and its size (a constant) when it has one
+            LDA ZP.IDYL
+            PHA
+            LDA ZP.IDYH
+            PHA
+            LDY #Ast.E
+            LDA [ZP.IDY], Y
+            AND #0x7F
+            STA [ZP.IDY], Y
+            LDA t0
+            PHA
+            TypeOf();               // the elements' (bit 7 off for now)
+            STA t1
+            PLA
+            STA t0
+            PLA
+            STA ZP.IDYH
+            PLA
+            STA ZP.IDYL
+            LDY #Ast.E
+            LDA [ZP.IDY], Y
+            ORA #0x80
+            STA [ZP.IDY], Y
+            LDA t1
+            Types.Kind();
+            CMP #Types.KBool
+            if (Z) { arrayOf(); return; }
+            CMP #Types.KByte
+            if (Z) { arrayOf(); return; }
+            CMP #Types.KChar
+            if (Z) { arrayOf(); return; }
+            CMP #Types.KUInt
+            if (Z) { arrayOf(); return; }
+            CMP #Types.KInt
+            if (Z) { arrayOf(); return; }
+            CMP #Types.KEnum
+            if (Z) { arrayOf(); return; }
+            CMP #Types.KFlags
+            if (Z) { arrayOf(); return; }
+            CMP #Types.KDelegate
+            if (Z) { arrayOf(); return; }
+            LDA #(errElements % 256)
+            LDY #(errElements / 256)
+            typeFail();
+        }
         LDA [ZP.IDY], Y
         if (NZ)
         {
             // a keyword type
-            switch (A)
-            {
-                case Tokens.TKeyword + Tokens.KBool:      { LDA #Types.Bool return; }
-                case Tokens.TKeyword + Tokens.KByte:      { LDA #Types.Byte return; }
-                case Tokens.TKeyword + Tokens.KChar:      { LDA #Types.Char return; }
-                case Tokens.TKeyword + Tokens.KUint:      { LDA #Types.UInt return; }
-                case Tokens.TKeyword + Tokens.KInt:       { LDA #Types.Int return; }
-                case Tokens.TKeyword + Tokens.KLong:      { LDA #Types.Long return; }
-                case Tokens.TKeyword + Tokens.KFloat:     { LDA #Types.Float return; }
-                case Tokens.TKeyword + Tokens.KString:    { LDA #Types.String return; }
-                case Tokens.TKeyword + Tokens.KFile:      { LDA #Types.File return; }
-                case Tokens.TKeyword + Tokens.KDirectory: { LDA #Types.Directory return; }
-            }
+            KeywordType();
+            if (C) { return; }
             NotYetType();
         }
         NotYetType();               // named types: later
+    }
+
+    const string errElements = "an array's elements are bool, byte, char, uint or int";
+    const string errSize     = "an array's size is a constant, 1 to 32767";
+
+    // A = an array of the type t1 (the type node IDY, unit t0): its size the constant in C, or 0
+    arrayOf()
+    {
+        LDY #Ast.C
+        LDA [ZP.IDY], Y
+        INY
+        ORA [ZP.IDY], Y
+        if (Z)
+        {
+            LDA t1
+            LDX #0
+            LDY #0
+            Types.ArrayOf();
+            return;
+        }
+        LDA t1
+        PHA
+        LDA CurUnit
+        PHA
+        LDA xL
+        PHA
+        LDA xH
+        PHA
+        LDA t0
+        STA CurUnit
+        LDY #Ast.C
+        LDA [ZP.IDY], Y
+        STA xL
+        INY
+        LDA [ZP.IDY], Y
+        STA xH
+        Fold();
+        if (NC) { badSize(); }
+        LDA FType
+        Types.IsNumeric();
+        if (NC) { badSize(); }
+        // 1 to 32767
+        LDA FValue3
+        ORA FValue2
+        if (NZ) { badSize(); }
+        LDA FValue1
+        if (MI) { badSize(); }
+        ORA FValue0
+        if (Z) { badSize(); }
+        PLA
+        STA xH
+        PLA
+        STA xL
+        PLA
+        STA CurUnit
+        PLA
+        LDX FValue0
+        LDY FValue1
+        Types.ArrayOf();
+    }
+
+    badSize()
+    {
+        LDA #(errSize % 256)
+        LDY #(errSize / 256)
+        typeFail();
+    }
+
+    // the type error A, Y (on the line of x if there is one, else the declaration's)
+    typeFail()
+    {
+        fail();
     }
 
     NotYetType()
@@ -965,7 +1073,30 @@ unit Expr
                 INY
                 LDA [x], Y
                 STA FValue3
+                // as written: above 2,147,483,647 is an error
+                if (MI) { LDA #(errLong % 256) LDY #(errLong / 256) fail(); }
                 literal();
+                return;
+            }
+            case Ast.XFloat:
+            {
+                LDY #Ast.A
+                LDA [x], Y
+                STA FValue0
+                INY
+                LDA [x], Y
+                STA FValue1
+                INY
+                LDA [x], Y
+                STA FValue2
+                INY
+                LDA [x], Y
+                STA FValue3
+                LDA #Types.Float
+                STA FType
+                LDA #1
+                STA FLiteral
+                SEC
                 return;
             }
             case Ast.XChar:
@@ -1012,7 +1143,7 @@ unit Expr
             }
             case Ast.XName:
             {
-                // a variable or this unit's global is not a constant; a const: later
+                // a variable or this unit's global is not a constant; a const is its value
                 LDY #Ast.A
                 Field();
                 FindVariable();
@@ -1021,22 +1152,1093 @@ unit Expr
                 LDX #Decls.KGlobal
                 InUnit();
                 if (C) { CLC return; }
-                LDA CurUnit
                 LDX #Decls.KConst
-                InUnit();
-                if (C) { NotYet(); }
+                FindDecl();
+                if (C) { ConstValue(); return; }
                 CLC
+                return;
+            }
+            case Ast.XMember:
+            {
+                foldMember();
+                return;
+            }
+            case Ast.XBinary:
+            {
+                foldBinary();
+                return;
+            }
+            case Ast.XUnary:
+            {
+                foldUnary();
+                return;
+            }
+            case Ast.XCast:
+            {
+                foldCast();
                 return;
             }
         }
         CLC
     }
 
-    // the value F as an integer literal (Literal): above 2,147,483,647 is an error
+    const string errCast = "the value does not cast to that type";
+
+    // A = the simple type the keyword token A names (Simple); C clear for none
+    KeywordType()
+    {
+        switch (A)
+        {
+            case Tokens.TKeyword + Tokens.KBool:      { LDA #Types.Bool SEC return; }
+            case Tokens.TKeyword + Tokens.KByte:      { LDA #Types.Byte SEC return; }
+            case Tokens.TKeyword + Tokens.KChar:      { LDA #Types.Char SEC return; }
+            case Tokens.TKeyword + Tokens.KUint:      { LDA #Types.UInt SEC return; }
+            case Tokens.TKeyword + Tokens.KInt:       { LDA #Types.Int SEC return; }
+            case Tokens.TKeyword + Tokens.KLong:      { LDA #Types.Long SEC return; }
+            case Tokens.TKeyword + Tokens.KFloat:     { LDA #Types.Float SEC return; }
+            case Tokens.TKeyword + Tokens.KString:    { LDA #Types.String SEC return; }
+            case Tokens.TKeyword + Tokens.KFile:      { LDA #Types.File SEC return; }
+            case Tokens.TKeyword + Tokens.KDirectory: { LDA #Types.Directory SEC return; }
+        }
+        CLC
+    }
+
+    // A = the type the cast x casts to
+    castTo()
+    {
+        LDY #Ast.E
+        LDA [x], Y
+        KeywordType();
+        if (NC) { NotYetType(); }
+    }
+
+    badCast()
+    {
+        LDA #(errCast % 256)
+        LDY #(errCast / 256)
+        fail();
+    }
+
+    // type(constant) (CastConstant): integers, bools and chars here; floats later
+    foldCast()
+    {
+        LDA xL
+        PHA
+        LDA xH
+        PHA
+        LDY #Ast.A
+        Down();
+        Fold();
+        PLA
+        STA xH
+        PLA
+        STA xL
+        if (NC) { return; }
+        castTo();
+        STA t0                      // to
+        CMP #Types.String
+        if (Z) { badCast(); }
+        LDA FType
+        CMP #Types.String
+        if (Z) { badCast(); }
+        LDA t0
+        CMP #Types.Float
+        if (Z) { NotYet(); }
+        LDA FType
+        CMP #Types.Float
+        if (Z) { NotYet(); }
+        LDA t0
+        CMP #Types.Bool
+        if (Z)
+        {
+            LDA FType
+            CMP #Types.Bool
+            if (NZ) { badCast(); }
+            SEC
+            return;
+        }
+        LDA t0
+        CMP #Types.Long
+        if (Z)
+        {
+            LDA FType
+            CMP #Types.Bool
+            if (Z) { badCast(); }
+            CMP #Types.Char
+            if (Z) { badCast(); }
+        }
+        LDA FType
+        CMP #Types.Long
+        if (Z)
+        {
+            LDA t0
+            CMP #Types.Byte
+            if (Z) { badCast(); }
+            CMP #Types.Char
+            if (Z) { badCast(); }
+        }
+        LDA FValue0
+        STA ZP.NEXT0
+        LDA FValue1
+        STA ZP.NEXT1
+        LDA FValue2
+        STA ZP.NEXT2
+        LDA FValue3
+        STA ZP.NEXT3
+        LDA t0
+        Types.Holds();
+        if (NC) { badCast(); }
+        LDA t0
+        STA FType
+        STZ FLiteral
+        SEC
+    }
+
+    // C set if a value of type A casts to type X (CastCode's errors); floats and enums later
+    CastCode()
+    {
+        STA t2
+        STX t3
+        LDA t3
+        CMP #Types.Float
+        if (Z) { NotYet(); }
+        LDA t2
+        CMP #Types.Float
+        if (Z) { NotYet(); }
+        LDA t2
+        Types.IsEnum();
+        if (C) { NotYet(); }
+        LDA t3
+        Types.IsEnum();
+        if (C) { NotYet(); }
+        LDA t3
+        CMP #Types.Bool
+        if (Z) { LDA t2 CMP #Types.Bool if (Z) { SEC return; } CLC return; }
+        CMP #Types.Byte
+        if (Z) { byteOrChar(); return; }
+        CMP #Types.Char
+        if (Z) { byteOrChar(); return; }
+        CMP #Types.UInt
+        if (Z) { LDA t2 CMP #Types.String if (C) { CLC return; } CMP #Types.Bool if (C) { SEC return; } CLC return; }
+        CMP #Types.Int
+        if (Z) { LDA t2 CMP #Types.String if (C) { CLC return; } CMP #Types.Bool if (C) { SEC return; } CLC return; }
+        CMP #Types.Long
+        if (Z)
+        {
+            LDA t2
+            CMP #Types.Byte
+            if (Z) { SEC return; }
+            CMP #Types.UInt
+            if (Z) { SEC return; }
+            CMP #Types.Int
+            if (Z) { SEC return; }
+            CMP #Types.Long
+            if (Z) { SEC return; }
+        }
+        CLC
+    }
+
+    // from t2 to byte or char: bool, byte, char, uint, int
+    byteOrChar()
+    {
+        LDA t2
+        CMP #Types.Bool
+        if (C)
+        {
+            CMP #(Types.Int + 1)
+            if (NC) { SEC return; }
+        }
+        CLC
+    }
+
+    const string errUnary = "the operator is not defined on that type";
+
+    // A = the type of the unary x: - a byte is an int, - a uint a long; ! a bool; ~ a byte, uint,
+    // int or flags
+    inferUnary()
+    {
+        LDA xL
+        PHA
+        LDA xH
+        PHA
+        LDA expected
+        PHA
+        LDA #Types.None
+        STA expected
+        LDY #Ast.A
+        Down();
+        Infer();
+        STA t1
+        PLA
+        STA expected
+        PLA
+        STA xH
+        PLA
+        STA xL
+        LDY #Ast.E
+        LDA [x], Y
+        AND #0x7F
+        CMP #Tokens.SMinus
+        if (Z)
+        {
+            LDA t1
+            CMP #Types.Byte
+            if (Z) { LDA #Types.Int return; }
+            CMP #Types.UInt
+            if (Z) { LDA #Types.Long return; }
+            Types.IsNumber();
+            if (C) { LDA t1 return; }
+            badUnary();
+        }
+        CMP #Tokens.SPlus
+        if (Z)
+        {
+            LDA t1
+            Types.IsNumber();
+            if (C) { LDA t1 return; }
+            badUnary();
+        }
+        CMP #Tokens.SNot
+        if (Z)
+        {
+            LDA t1
+            CMP #Types.Bool
+            if (Z) { return; }
+            badUnary();
+        }
+        LDA t1
+        CMP #Types.Byte
+        if (Z) { return; }
+        CMP #Types.UInt
+        if (Z) { return; }
+        CMP #Types.Int
+        if (Z) { return; }
+        Types.Kind();
+        CMP #Types.KFlags
+        if (Z) { LDA t1 return; }
+        badUnary();
+    }
+
+    badUnary()
+    {
+        LDA #(errUnary % 256)
+        LDY #(errUnary / 256)
+        fail();
+    }
+
+    // F (an integer) as a float: its bits, the nearest single (ties to even) (FloatBits)
+    ToFloat()
+    {
+        LDA #Types.Float
+        STA FType
+        LDA FValue3
+        AND #0x80
+        STA t3                      // the sign
+        if (NZ)
+        {
+            SEC
+            LDA #0
+            SBC FValue0
+            STA FValue0
+            LDA #0
+            SBC FValue1
+            STA FValue1
+            LDA #0
+            SBC FValue2
+            STA FValue2
+            LDA #0
+            SBC FValue3
+            STA FValue3
+        }
+        LDA FValue0
+        ORA FValue1
+        ORA FValue2
+        ORA FValue3
+        if (Z) { return; }          // 0: all bits 0
+        // normalise: bit 31 set, the exponent 127 + 31 less each shift
+        LDA #(127 + 31)
+        STA t2
+        loop
+        {
+            LDA FValue3
+            if (MI) { break; }
+            ASL FValue0
+            ROL FValue1
+            ROL FValue2
+            ROL FValue3
+            DEC t2
+        }
+        // 24 bits kept (FValue1..3), FValue0 rounds: above half up, half to even
+        LDA FValue0
+        CMP #0x80
+        if (Z)
+        {
+            LDA FValue1
+            AND #1
+            if (NZ) { roundUp(); }
+        }
+        else
+        {
+            if (C) { roundUp(); }
+        }
+        // sign, exponent (8 bits), mantissa (23 bits, the top bit dropped)
+        LDA FValue1
+        STA FValue0
+        LDA FValue2
+        STA FValue1
+        LDA FValue3
+        ASL A                       // the top bit out
+        LSR t2                      // the exponent's low bit into C
+        ROR A
+        STA FValue2
+        LDA t2
+        ORA t3
+        STA FValue3
+    }
+
+    // FValue1..3 + 1 (a carry out: 2^24, the exponent one more)
+    roundUp()
+    {
+        INC FValue1
+        if (Z)
+        {
+            INC FValue2
+            if (Z)
+            {
+                INC FValue3
+                if (Z)
+                {
+                    LDA #0x80
+                    STA FValue3
+                    INC t2
+                }
+            }
+        }
+    }
+
+    // ---- constants ----
+
+    const string errSelf     = "the constant depends on itself";
+    const string errConstant = "a constant's value must be a constant expression";
+    const string errFit      = "the value does not fit the constant's type";
+    const string errZero     = "a division by zero";
+    const string errShift    = "a shift's count is 0 to 15";
+    const string errPrivate  = "is private";
+
+    // C set (ACC the declaration) if the name ACC is a declaration of kind X as Find finds it:
+    // the current unit's, else the one other unit's public one
+    FindDecl()
+    {
+        STX t2
+        LDA ZP.ACCL
+        PHA
+        LDA ZP.ACCH
+        PHA
+        LDA CurUnit
+        InUnit();
+        if (C) { PLA PLA SEC return; }
+        IsPublic();
+        if (NC) { PLA PLA CLC return; }
+        STZ t3                      // found in how many
+        LDX #0
+        loop
+        {
+            CPX Decls2.FileCount
+            if (Z) { break; }
+            CPX CurUnit
+            if (NZ)
+            {
+                PHX
+                TSX
+                LDA 0x0103, X
+                STA ZP.ACCH
+                LDA 0x0104, X
+                STA ZP.ACCL
+                PLX
+                PHX
+                TXA
+                LDX t2
+                InUnit();
+                PLX
+                if (C)
+                {
+                    INC t3
+                    LDA ZP.ACCL
+                    STA t0
+                    LDA ZP.ACCH
+                    STA t1
+                }
+            }
+            INX
+        }
+        PLA
+        PLA
+        LDA t3
+        if (Z) { CLC return; }
+        CMP #1
+        if (NZ) { LDA #(errAmbiguous % 256) LDY #(errAmbiguous / 256) fail(); }
+        LDA t0
+        STA ZP.ACCL
+        LDA t1
+        STA ZP.ACCH
+        SEC
+    }
+
+    // F = the value of the const ACC, in its own type (ConstValue); C set
+    ConstValue()
+    {
+        Decls2.InfoOf();
+        LDY #Decls2.OFlags
+        LDA [ZP.IDX], Y
+        AND #Decls2.FDone
+        if (NZ)
+        {
+            LDY #Decls2.OType
+            LDA [ZP.IDX], Y
+            STA FType
+            INY
+            LDA [ZP.IDX], Y
+            STA FValue0
+            INY
+            LDA [ZP.IDX], Y
+            STA FValue1
+            INY
+            LDA [ZP.IDX], Y
+            STA FValue2
+            INY
+            LDA [ZP.IDX], Y
+            STA FValue3
+            STZ FLiteral
+            SEC
+            return;
+        }
+        LDA [ZP.IDX], Y
+        AND #Decls2.FBusy
+        if (NZ) { LDA #(errSelf % 256) LDY #(errSelf / 256) fail(); }
+        LDA [ZP.IDX], Y
+        ORA #Decls2.FBusy
+        STA [ZP.IDX], Y
+        // in its unit, no variables in scope
+        LDA ZP.ACCL
+        PHA
+        LDA ZP.ACCH
+        PHA
+        LDA CurUnit
+        PHA
+        LDA VarCount
+        PHA
+        LDA xL
+        PHA
+        LDA xH
+        PHA
+        STZ VarCount
+        LDY #Decls2.OUnit
+        LDA [ZP.IDX], Y
+        STA CurUnit
+        LDY #Decls2.OTable
+        LDA [ZP.IDX], Y
+        STA qL
+        INY
+        LDA [ZP.IDX], Y
+        STA qH
+        // its type (kind, name, place, type, value: 2 bytes each after the kind)
+        LDY #7
+        LDA [q], Y
+        PHA
+        INY
+        LDA [q], Y
+        PHA                         // its value's tokens
+        LDY #5
+        LDA [q], Y
+        STA ZP.ACCL
+        INY
+        LDA [q], Y
+        STA ZP.ACCH
+        LDA CurUnit
+        typeAt();
+        STA t3                      // its type
+        PLA
+        STA ZP.ACCH
+        PLA
+        STA ZP.ACCL
+        LDA t3
+        PHA
+        LDX CurUnit
+        Decls2.Tokens();
+        CLC
+        ADC ZP.ACCL
+        STA ZP.TOP0
+        TYA
+        ADC ZP.ACCH
+        TAY
+        LDA ZP.TOP0
+        LDX #1
+        STX ZP.ACCL
+        STZ ZP.ACCH
+        Parse.At();
+        Parse.Expression();         // ACC the node
+        LDA ZP.ACCL
+        STA xL
+        LDA ZP.ACCH
+        STA xH
+        Fold();
+        if (NC) { LDA #(errConstant % 256) LDY #(errConstant / 256) fail(); }
+        PLA
+        STA t3                      // its type
+        // it must fit: a number the type holds, else the same type
+        Types.IsNumeric();
+        if (C)
+        {
+            LDA FType
+            Types.IsNumeric();
+            if (NC) { notFit(); }
+            LDA FValue0
+            STA ZP.NEXT0
+            LDA FValue1
+            STA ZP.NEXT1
+            LDA FValue2
+            STA ZP.NEXT2
+            LDA FValue3
+            STA ZP.NEXT3
+            LDA t3
+            Types.Holds();
+            if (NC) { notFit(); }
+        }
+        else
+        {
+            LDA t3
+            Types.Kind();
+            CMP #Types.KFloat
+            if (Z) { NotYet(); }    // a float const: later
+            LDA FType
+            LDX t3
+            Types.SameAs();
+            if (NC) { notFit(); }
+        }
+        LDA t3
+        STA FType
+        STZ FLiteral
+        PLA
+        STA xH
+        PLA
+        STA xL
+        PLA
+        STA VarCount
+        PLA
+        STA CurUnit
+        PLA
+        STA ZP.ACCH
+        PLA
+        STA ZP.ACCL
+        Decls2.InfoOf();
+        LDY #Decls2.OFlags
+        LDA [ZP.IDX], Y
+        AND #(0xFF - Decls2.FBusy)
+        STA [ZP.IDX], Y
+        // kept, but for a string's (its text is in the trees' area, which the next method empties)
+        LDA FType
+        CMP #Types.String
+        if (Z) { SEC return; }
+        LDA [ZP.IDX], Y
+        ORA #Decls2.FDone
+        STA [ZP.IDX], Y
+        LDY #Decls2.OType
+        LDA FType
+        STA [ZP.IDX], Y
+        INY
+        LDA FValue0
+        STA [ZP.IDX], Y
+        INY
+        LDA FValue1
+        STA [ZP.IDX], Y
+        INY
+        LDA FValue2
+        STA [ZP.IDX], Y
+        INY
+        LDA FValue3
+        STA [ZP.IDX], Y
+        SEC
+    }
+
+    notFit()
+    {
+        LDA #(errFit % 256)
+        LDY #(errFit / 256)
+        fail();
+    }
+
+    // Unit.Name: that unit's const (C set, F its value); C clear for anything else
+    foldMember()
+    {
+        LDY #Ast.A
+        LDA [x], Y
+        STA ZP.IDYL
+        INY
+        LDA [x], Y
+        STA ZP.IDYH
+        LDA [ZP.IDY]
+        CMP #Ast.XName
+        if (NZ) { CLC return; }
+        LDY #Ast.A
+        LDA [ZP.IDY], Y
+        STA ZP.ACCL
+        INY
+        LDA [ZP.IDY], Y
+        STA ZP.ACCH
+        IsUnitName();
+        if (NC)
+        {
+            // an enum's member: later
+            LDA CurUnit
+            LDX #0
+            InUnit();
+            if (C) { NotYet(); }
+            CLC
+            return;
+        }
+        PHA
+        LDY #Ast.B
+        Field();
+        PLA
+        LDX #Decls.KConst
+        InUnit();
+        if (NC) { CLC return; }
+        Decls2.InfoOf();
+        LDY #Decls2.OUnit
+        LDA [ZP.IDX], Y
+        CMP CurUnit
+        if (NZ)
+        {
+            LDA ZP.ACCL
+            PHA
+            LDA ZP.ACCH
+            PHA
+            LDY #Decls2.OName
+            LDA [ZP.IDX], Y
+            PHA
+            INY
+            LDA [ZP.IDX], Y
+            STA ZP.ACCH
+            PLA
+            STA ZP.ACCL
+            IsPublic();
+            PLA
+            STA ZP.ACCH
+            PLA
+            STA ZP.ACCL
+            if (NC) { LDA #(errPrivate % 256) LDY #(errPrivate / 256) fail(); }
+        }
+        ConstValue();
+    }
+
+    // -x, +x, !x of a constant x (Fold's UnaryExpr); ~ later
+    foldUnary()
+    {
+        LDY #Ast.E
+        LDA [x], Y
+        AND #0x7F
+        PHA
+        LDA xL
+        PHA
+        LDA xH
+        PHA
+        LDY #Ast.A
+        Down();
+        Fold();
+        PLA
+        STA xH
+        PLA
+        STA xL
+        PLA
+        if (NC) { return; }
+        CMP #Tokens.SMinus
+        if (Z)
+        {
+            LDA FType
+            Types.IsNumeric();
+            if (NC) { NotYet(); }   // a float's: later
+            SEC
+            LDA #0
+            SBC FValue0
+            STA FValue0
+            LDA #0
+            SBC FValue1
+            STA FValue1
+            LDA #0
+            SBC FValue2
+            STA FValue2
+            LDA #0
+            SBC FValue3
+            STA FValue3
+            literal();
+            return;
+        }
+        CMP #Tokens.SPlus
+        if (Z)
+        {
+            LDA FType
+            Types.IsNumber();
+            return;
+        }
+        CMP #Tokens.SNot
+        if (Z)
+        {
+            LDA FType
+            CMP #Types.Bool
+            if (NZ) { CLC return; }
+            LDA FValue0
+            EOR #1
+            STA FValue0
+            SEC
+            return;
+        }
+        NotYet();                   // ~: later
+    }
+
+    // l op r of constants (Fold's BinaryExpr, FoldBinary): integers, bools and chars here
+    foldBinary()
+    {
+        LDA xL
+        PHA
+        LDA xH
+        PHA
+        LDY #Ast.A
+        Down();
+        Fold();
+        if (NC)
+        {
+            PLA
+            STA xH
+            PLA
+            STA xL
+            CLC
+            return;
+        }
+        // the left's value kept
+        LDA FValue0
+        PHA
+        LDA FValue1
+        PHA
+        LDA FValue2
+        PHA
+        LDA FValue3
+        PHA
+        LDA FType
+        PHA
+        LDA FLiteral
+        PHA
+        TSX
+        LDA 0x0108, X
+        STA xL
+        LDA 0x0107, X
+        STA xH
+        LDY #Ast.B
+        Down();
+        Fold();
+        if (NC)
+        {
+            PLA
+            PLA
+            PLA
+            PLA
+            PLA
+            PLA
+            PLA
+            STA xH
+            PLA
+            STA xL
+            CLC
+            return;
+        }
+        // NEXT the left, TOP the right
+        LDA FValue0
+        STA ZP.TOP0
+        LDA FValue1
+        STA ZP.TOP1
+        LDA FValue2
+        STA ZP.TOP2
+        LDA FValue3
+        STA ZP.TOP3
+        LDA FType
+        STA t1                      // the right's type
+        PLA
+        STA t3                      // the left's literal
+        PLA
+        STA t0                      // the left's type
+        PLA
+        STA ZP.NEXT3
+        PLA
+        STA ZP.NEXT2
+        PLA
+        STA ZP.NEXT1
+        PLA
+        STA ZP.NEXT0
+        PLA
+        STA xH
+        PLA
+        STA xL
+        LDY #Ast.E
+        LDA [x], Y
+        AND #0x7F
+        STA t2                      // the operator
+        LDA t0
+        Types.Kind();
+        CMP #Types.KFloat
+        if (Z) { NotYet(); }
+        LDA t1
+        Types.Kind();
+        CMP #Types.KFloat
+        if (Z) { NotYet(); }
+        LDA t0
+        Types.IsNumeric();
+        if (C)
+        {
+            LDA t1
+            Types.IsNumeric();
+            if (C) { foldNumbers(); return; }
+        }
+        LDA t0
+        Types.IsEnum();
+        if (C) { NotYet(); }
+        LDA t0
+        CMP #Types.Bool
+        if (Z)
+        {
+            LDA t1
+            CMP #Types.Bool
+            if (Z)
+            {
+                LDA t2
+                CMP #Tokens.SAndAnd
+                if (Z) { LDA ZP.NEXT0 AND ZP.TOP0 boolOf(); return; }
+                CMP #Tokens.SOrOr
+                if (Z) { LDA ZP.NEXT0 ORA ZP.TOP0 boolOf(); return; }
+                CMP #Tokens.SEqEq
+                if (Z) { LDA ZP.NEXT0 EOR ZP.TOP0 EOR #1 boolOf(); return; }
+                CMP #Tokens.SNotEq
+                if (Z) { LDA ZP.NEXT0 EOR ZP.TOP0 boolOf(); return; }
+                CLC
+                return;
+            }
+        }
+        LDA t0
+        CMP #Types.Char
+        if (Z)
+        {
+            LDA t1
+            CMP #Types.Char
+            if (Z)
+            {
+                LDA t2
+                CMP #Tokens.SPlus
+                if (Z) { NotYet(); }    // char + char: a string, later
+                compareNumbers();
+                return;
+            }
+        }
+        LDA t0
+        stringOrChar();
+        if (C)
+        {
+            LDA t1
+            stringOrChar();
+            if (C) { NotYet(); }    // strings: later
+        }
+        CLC
+    }
+
+    // F = the bool A (0 or 1); C set
+    boolOf()
+    {
+        AND #1
+        STA FValue0
+        STZ FValue1
+        STZ FValue2
+        STZ FValue3
+        LDA #Types.Bool
+        STA FType
+        STZ FLiteral
+        SEC
+    }
+
+    // NEXT op (t2) TOP, both integers (left type t0, literal t3): F the result; C set, or C clear
+    // for an operator that does not fold
+    foldNumbers()
+    {
+        LDA t2
+        CMP #Tokens.SPlus
+        if (Z) { Long.Add(); numberResult(); return; }
+        CMP #Tokens.SMinus
+        if (Z) { Long.Sub(); numberResult(); return; }
+        CMP #Tokens.STimes
+        if (Z) { Long.Mul(); numberResult(); return; }
+        CMP #Tokens.SDivide
+        if (Z)
+        {
+            Long.Div();
+            if (NC) { LDA #(errZero % 256) LDY #(errZero / 256) fail(); }
+            numberResult();
+            return;
+        }
+        CMP #Tokens.SMod
+        if (Z)
+        {
+            Long.Mod();
+            if (NC) { LDA #(errZero % 256) LDY #(errZero / 256) fail(); }
+            numberResult();
+            return;
+        }
+        CMP #Tokens.SAnd
+        if (Z)
+        {
+            LDX #3
+            loop { LDA ZP.NEXT0, X AND ZP.TOP0, X STA ZP.NEXT0, X DEX if (MI) { break; } }
+            numberResult();
+            return;
+        }
+        CMP #Tokens.SOr
+        if (Z)
+        {
+            LDX #3
+            loop { LDA ZP.NEXT0, X ORA ZP.TOP0, X STA ZP.NEXT0, X DEX if (MI) { break; } }
+            numberResult();
+            return;
+        }
+        CMP #Tokens.SXor
+        if (Z)
+        {
+            LDX #3
+            loop { LDA ZP.NEXT0, X EOR ZP.TOP0, X STA ZP.NEXT0, X DEX if (MI) { break; } }
+            numberResult();
+            return;
+        }
+        CMP #Tokens.SShiftLeft
+        if (Z) { foldShift(); return; }
+        CMP #Tokens.SShiftRight
+        if (Z) { foldShift(); return; }
+        compareNumbers();
+    }
+
+    // F = NEXT as an integer literal (Literal); C set
+    numberResult()
+    {
+        LDA ZP.NEXT0
+        STA FValue0
+        LDA ZP.NEXT1
+        STA FValue1
+        LDA ZP.NEXT2
+        STA FValue2
+        LDA ZP.NEXT3
+        STA FValue3
+        literal();
+    }
+
+    // NEXT << TOP or NEXT >> TOP: in 32 bits for a long, else 16 (an int not a literal: signed
+    // again); the count 0 to 15
+    foldShift()
+    {
+        LDA ZP.TOP1
+        ORA ZP.TOP2
+        ORA ZP.TOP3
+        if (NZ) { shiftCount(); }
+        LDA ZP.TOP0
+        CMP #16
+        if (C) { shiftCount(); }
+        LDA t0
+        Types.Kind();
+        CMP #Types.KLong
+        if (NZ)
+        {
+            STZ ZP.NEXT2
+            STZ ZP.NEXT3
+        }
+        LDX ZP.TOP0
+        loop
+        {
+            CPX #0
+            if (Z) { break; }
+            LDA t2
+            CMP #Tokens.SShiftLeft
+            if (Z)
+            {
+                ASL ZP.NEXT0
+                ROL ZP.NEXT1
+                ROL ZP.NEXT2
+                ROL ZP.NEXT3
+            }
+            else
+            {
+                LSR ZP.NEXT3
+                ROR ZP.NEXT2
+                ROR ZP.NEXT1
+                ROR ZP.NEXT0
+            }
+            DEX
+        }
+        LDA t0
+        Types.Kind();
+        CMP #Types.KLong
+        if (NZ)
+        {
+            STZ ZP.NEXT2
+            STZ ZP.NEXT3
+            CMP #Types.KInt
+            if (Z)
+            {
+                LDA t3
+                if (Z)
+                {
+                    // (short)v
+                    LDA ZP.NEXT1
+                    if (MI)
+                    {
+                        LDA #0xFF
+                        STA ZP.NEXT2
+                        STA ZP.NEXT3
+                    }
+                }
+            }
+        }
+        numberResult();
+    }
+
+    shiftCount()
+    {
+        LDA #(errShift % 256)
+        LDY #(errShift / 256)
+        fail();
+    }
+
+    // NEXT compared with TOP by the operator t2 (signed, 32 bits): F the bool; C clear for an
+    // operator that is not a comparison
+    compareNumbers()
+    {
+        LDA t2
+        CMP #Tokens.SEqEq
+        if (Z) { Long.EQ(); boolFromC(); return; }
+        CMP #Tokens.SNotEq
+        if (Z) { Long.NE(); boolFromC(); return; }
+        CMP #Tokens.SLess
+        if (Z) { Long.LT(); boolFromC(); return; }
+        CMP #Tokens.SLessEq
+        if (Z) { Long.LE(); boolFromC(); return; }
+        CMP #Tokens.SGreater
+        if (Z) { Long.GT(); boolFromC(); return; }
+        CMP #Tokens.SGreaterEq
+        if (Z) { Long.GE(); boolFromC(); return; }
+        CLC
+    }
+
+    boolFromC()
+    {
+        LDA #0
+        ROL A
+        boolOf();
+    }
+
+    // the value F as an integer literal (Literal)
     literal()
     {
-        LDA FValue3
-        if (MI) { LDA #(errLong % 256) LDY #(errLong / 256) fail(); }
         LDA FValue0
         STA ZP.NEXT0
         LDA FValue1
@@ -1634,7 +2836,21 @@ unit Expr
             STA NamedKind
             return;
         }
-        NotYet();
+        // this unit's global
+        LDA CurUnit
+        LDX #Decls.KGlobal
+        InUnit();
+        if (C)
+        {
+            LDA ZP.ACCL
+            STA NamedL
+            LDA ZP.ACCH
+            STA NamedH
+            LDA #NGlobal
+            STA NamedKind
+            return;
+        }
+        NotYet();                   // a property: later
     }
 
     // A = the type of what is named (TypeOfNamed)
@@ -1650,7 +2866,67 @@ unit Expr
             LDA [q], Y
             return;
         }
+        CMP #NGlobal
+        if (Z)
+        {
+            LDA NamedL
+            STA ZP.ACCL
+            LDA NamedH
+            STA ZP.ACCH
+            GlobalType();
+            return;
+        }
         NotYet();
+    }
+
+    // A = the type of the global ACC (worked out once: its declaration's type, in its unit)
+    GlobalType()
+    {
+        Decls2.InfoOf();
+        LDY #Decls2.OFlags
+        LDA [ZP.IDX], Y
+        AND #Decls2.FDone
+        if (NZ)
+        {
+            LDY #Decls2.OType
+            LDA [ZP.IDX], Y
+            return;
+        }
+        LDA ZP.ACCL
+        PHA
+        LDA ZP.ACCH
+        PHA
+        LDY #Decls2.OTable
+        LDA [ZP.IDX], Y
+        STA qL
+        INY
+        LDA [ZP.IDX], Y
+        STA qH
+        LDY #Decls2.OUnit
+        LDA [ZP.IDX], Y
+        PHA
+        LDY #5                      // its type's tokens (kind, name, place, type, init)
+        LDA [q], Y
+        STA ZP.ACCL
+        INY
+        LDA [q], Y
+        STA ZP.ACCH
+        PLA
+        typeAt();
+        STA t3
+        PLA
+        STA ZP.ACCH
+        PLA
+        STA ZP.ACCL
+        Decls2.InfoOf();
+        LDY #Decls2.OType
+        LDA t3
+        STA [ZP.IDX], Y
+        LDY #Decls2.OFlags
+        LDA [ZP.IDX], Y
+        ORA #Decls2.FDone
+        STA [ZP.IDX], Y
+        LDA t3
     }
 
     // ---- Infer ----
@@ -1681,6 +2957,75 @@ unit Expr
             {
                 InferBinary();
                 return;
+            }
+            case Ast.XCast:
+            {
+                LDA xL
+                PHA
+                LDA xH
+                PHA
+                LDA expected
+                PHA
+                LDA #Types.None
+                STA expected
+                LDY #Ast.A
+                Down();
+                Infer();
+                STA t1
+                PLA
+                STA expected
+                PLA
+                STA xH
+                PLA
+                STA xL
+                castTo();
+                PHA
+                TAX
+                LDA t1
+                CastCode();
+                if (NC) { badCast(); }
+                PLA
+                return;
+            }
+            case Ast.XUnary:
+            {
+                inferUnary();
+                return;
+            }
+            case Ast.XIndex:
+            {
+                // a string's element is a char; an array's or a list's its element type
+                LDA xL
+                PHA
+                LDA xH
+                PHA
+                LDA expected
+                PHA
+                LDA #Types.None
+                STA expected
+                LDY #Ast.A
+                Down();
+                Infer();
+                TAX
+                PLA
+                STA expected
+                PLA
+                STA xH
+                PLA
+                STA xL
+                TXA
+                PHA
+                Types.Kind();
+                CMP #Types.KString
+                if (Z) { PLA LDA #Types.Char return; }
+                CMP #Types.KArray
+                if (Z) { PLA Types.Element(); return; }
+                CMP #Types.KList
+                if (Z) { PLA Types.Element(); return; }
+                PLA
+                LDA #(errIndexed % 256)
+                LDY #(errIndexed / 256)
+                fail();
             }
         }
         NotYet();

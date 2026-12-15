@@ -11,6 +11,22 @@ unit Bind
 
     // what a name means (Ast.Bind)
     const byte BVariable = 1;               // Ref: its variable's number (the parameters 0.., then the locals)
+    const byte BGlobal   = 2;               // Ref: its declaration
+
+    // every global, in the order the IDE declares them (its unit's declare order, then its own):
+    // its declaration, and its starting value's tree in the entry's trees (0: none)
+    const byte maxGlobals = 64;
+    const byte[] globalsL = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                              0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+    const byte[] globalsH = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                              0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+    const byte[] initsL   = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                              0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+    const byte[] initsH   = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                              0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+    const byte[] GlobalCount = { 0 };
+    const byte[] loops = { 0 };             // the loops open (break and continue need one)
+    const byte[] entry = { 0 };             // 1 while the entry is bound
 
     const byte bindSlots = 0xD6;            // 0xD6-0xD7, 0xDA-0xDC
     const byte NextVar   = 0xD6;            // the next local's number
@@ -38,6 +54,11 @@ unit Bind
     const string errCondition = "a condition is a bool";
     const string errNoValue   = "is a method: it returns no value";
     const string errReturns   = "returns a value";
+    const string errGlobals   = "too many globals";
+    const string errLoop      = "break or continue outside a loop";
+    const string errAssign    = "this cannot be assigned";
+    const string errIndex     = "an index is a uint or an int";
+    const string errArray     = "only an array variable can be indexed (for now)";
 
     // The program: its entry, then every method reached (HopperCompiler.Run's checks)
     Program()
@@ -107,9 +128,16 @@ unit Bind
             HC2.Fail();
         }
         LDA ZP.TOP2
-        STA ZP.ACCL
+        PHA
         LDA ZP.TOP3
+        PHA
+        globals();
+        PLA
         STA ZP.ACCH
+        PLA
+        STA ZP.ACCL
+        LDA #1
+        STA entry
         reach();
         loop
         {
@@ -124,6 +152,144 @@ unit Bind
             STA ZP.ACCH
             INC queueEnds
             Method();
+        }
+    }
+
+    // every global's type worked out, in the order the IDE declares them; the list kept
+    globals()
+    {
+        STZ GlobalCount
+        STZ n                       // the unit's place in the order
+        loop
+        {
+            LDX n
+            CPX Decls2.FileCount
+            if (Z) { return; }
+            LDA Decls2.DeclareOrder, X
+            TAX
+            LDA Decls2.UnitFirstL, X
+            STA ZP.ACCL
+            LDA Decls2.UnitFirstH, X
+            STA ZP.ACCH
+            LDA Decls2.UnitCountL, X
+            STA ZP.TOP2
+            LDA Decls2.UnitCountH, X
+            STA ZP.TOP3
+            loop
+            {
+                LDA ZP.TOP2
+                ORA ZP.TOP3
+                if (Z) { break; }
+                Decls2.InfoOf();
+                LDA [ZP.IDX]
+                CMP #Decls.KGlobal
+                if (Z)
+                {
+                    LDX GlobalCount
+                    CPX #maxGlobals
+                    if (C) { LDA #(errGlobals % 256) LDY #(errGlobals / 256) Expr.fail(); }
+                    LDA ZP.ACCL
+                    STA globalsL, X
+                    LDA ZP.ACCH
+                    STA globalsH, X
+                    STZ initsL, X
+                    STZ initsH, X
+                    INC GlobalCount
+                    LDA ZP.ACCL
+                    PHA
+                    LDA ZP.ACCH
+                    PHA
+                    LDA ZP.TOP2
+                    PHA
+                    LDA ZP.TOP3
+                    PHA
+                    Expr.GlobalType();
+                    PLA
+                    STA ZP.TOP3
+                    PLA
+                    STA ZP.TOP2
+                    PLA
+                    STA ZP.ACCH
+                    PLA
+                    STA ZP.ACCL
+                }
+                INC ZP.ACCL
+                if (Z) { INC ZP.ACCH }
+                LDA ZP.TOP2
+                if (Z) { DEC ZP.TOP3 }
+                DEC ZP.TOP2
+            }
+            INC n
+        }
+    }
+
+    // each global's starting value read into the entry's trees and bound as its type, in its unit
+    initialisers()
+    {
+        STZ n
+        loop
+        {
+            LDX n
+            CPX GlobalCount
+            if (Z) { break; }
+            LDA globalsL, X
+            STA ZP.ACCL
+            LDA globalsH, X
+            STA ZP.ACCH
+            Decls2.InfoOf();
+            LDY #Decls2.OUnit
+            LDA [ZP.IDX], Y
+            STA Expr.CurUnit
+            LDY #Decls2.OTable
+            LDA [ZP.IDX], Y
+            STA Expr.qL
+            INY
+            LDA [ZP.IDX], Y
+            STA Expr.qH
+            LDY #7                  // its starting value's tokens (0xFFFF: none)
+            LDA [Expr.q], Y
+            STA ZP.ACCL
+            INY
+            AND [Expr.q], Y
+            CMP #0xFF
+            if (NZ)
+            {
+                LDA [Expr.q], Y
+                STA ZP.ACCH
+                LDX Expr.CurUnit
+                lineOf();           // TOP: its line
+                LDX Expr.CurUnit
+                Decls2.Tokens();
+                CLC
+                ADC ZP.ACCL
+                PHA
+                TYA
+                ADC ZP.ACCH
+                TAY
+                LDA ZP.TOP0
+                STA ZP.ACCL
+                LDA ZP.TOP1
+                STA ZP.ACCH
+                PLA
+                Parse.At();
+                LDA Expr.CurUnit
+                STA HC2.FileNumber
+                Parse.Expression(); // ACC its tree
+                LDX n
+                LDA ZP.ACCL
+                STA initsL, X
+                STA Expr.xL
+                LDA ZP.ACCH
+                STA initsH, X
+                STA Expr.xH
+                LDA globalsL, X
+                STA ZP.ACCL
+                LDA globalsH, X
+                STA ZP.ACCH
+                Expr.GlobalType();
+                EmitAs();
+            }
+            INC n
         }
     }
 
@@ -210,7 +376,22 @@ unit Bind
             Expr.AddVariable();
             INC n
         }
-        // the body
+        // the body (the entry's after the globals' starting values)
+        Ast.Clear();
+        LDA entry
+        if (NZ)
+        {
+            initialisers();
+            STZ entry
+            LDA Expr.MethodL
+            STA ZP.ACCL
+            LDA Expr.MethodH
+            STA ZP.ACCH
+            Expr.Signature();
+            LDY #Decls2.OUnit
+            LDA [ZP.IDX], Y
+            STA Expr.CurUnit
+        }
         body();                     // ACC its block
         LDA ZP.ACCL
         PHA
@@ -260,7 +441,6 @@ unit Bind
     // ACC = the method's body read into trees (the trees' area emptied first)
     body()
     {
-        Ast.Clear();
         LDA Expr.MethodL
         STA ZP.ACCL
         LDA Expr.MethodH
@@ -474,8 +654,422 @@ unit Bind
                 returnStatement();
                 return;
             }
+            case Ast.SWhile:
+            {
+                LDA Expr.xL
+                PHA
+                LDA Expr.xH
+                PHA
+                LDY #Ast.B
+                Expr.Field();
+                loopBody();
+                PLA
+                STA Expr.xH
+                PLA
+                STA Expr.xL
+                LDY #Ast.A
+                Expr.Down();
+                Condition();
+                return;
+            }
+            case Ast.SLoop:
+            {
+                LDY #Ast.B
+                Expr.Field();
+                loopBody();
+                return;
+            }
+            case Ast.SFor:
+            {
+                forStatement();
+                return;
+            }
+            case Ast.SBreak:
+            {
+                inLoop();
+                return;
+            }
+            case Ast.SContinue:
+            {
+                inLoop();
+                return;
+            }
+            case Ast.SIncDec:
+            {
+                incDec();
+                return;
+            }
+            case Ast.SAssign:
+            {
+                assign();
+                return;
+            }
         }
         Expr.NotYet();
+    }
+
+    inLoop()
+    {
+        LDA loops
+        if (Z) { LDA #(errLoop % 256) LDY #(errLoop / 256) Expr.fail(); }
+    }
+
+    // the block ACC as a loop's body
+    loopBody()
+    {
+        INC loops
+        Block();
+        DEC loops
+    }
+
+    // for (init; condition; step) body: in a scope of its own
+    forStatement()
+    {
+        Expr.OpenScope();
+        LDA Expr.xL
+        PHA
+        LDA Expr.xH
+        PHA
+        LDY #Ast.C
+        Expr.Field();
+        LDA ZP.ACCL
+        ORA ZP.ACCH
+        if (NZ) { Statement(); }
+        TSX
+        LDA 0x0102, X
+        STA Expr.xL
+        LDA 0x0101, X
+        STA Expr.xH
+        LDY #Ast.B
+        Expr.Field();
+        loopBody();
+        TSX
+        LDA 0x0102, X
+        STA Expr.xL
+        LDA 0x0101, X
+        STA Expr.xH
+        LDY #Ast.D
+        Expr.Field();
+        LDA ZP.ACCL
+        ORA ZP.ACCH
+        if (NZ) { Statement(); }
+        PLA
+        STA Expr.xH
+        PLA
+        STA Expr.xL
+        LDY #Ast.A
+        Expr.Down();
+        Condition();
+        Expr.CloseScope();
+    }
+
+    // ++ and --: an int or uint variable's INCL and DECL; anything else target += 1 (a 1 made for
+    // it in B), as Assign does it
+    incDec()
+    {
+        LDA Expr.xL
+        PHA
+        LDA Expr.xH
+        PHA
+        LDY #Ast.A
+        Expr.Down();
+        Expr.KindOf();
+        CMP #Ast.XName
+        if (Z)
+        {
+            targetName();
+            LDY #Ast.Bind
+            LDA [Expr.x], Y
+            CMP #BVariable
+            if (Z)
+            {
+                LDX Expr.NamedL
+                Expr.VarAt();
+                LDY #Expr.VRef
+                LDA [Expr.q], Y
+                if (Z)
+                {
+                    LDY #Expr.VType
+                    LDA [Expr.q], Y
+                    CMP #Types.Int
+                    if (Z) { PLA PLA return; }
+                    CMP #Types.UInt
+                    if (Z) { PLA PLA return; }
+                }
+            }
+        }
+        PLA
+        STA Expr.xH
+        PLA
+        STA Expr.xL
+        // the 1
+        LDY #Ast.Line
+        LDA [Expr.x], Y
+        STA ZP.TOP0
+        INY
+        LDA [Expr.x], Y
+        STA ZP.TOP1
+        LDA #Ast.XInt
+        Ast.New();
+        if (NC) { Pass.OutOfMemory(); }
+        LDY #Ast.A
+        LDA #1
+        STA [Ast.Node], Y
+        LDY #Ast.B
+        LDA Ast.NodeL
+        STA [Expr.x], Y
+        INY
+        LDA Ast.NodeH
+        STA [Expr.x], Y
+        // the target, then += or -=
+        LDY #Ast.E
+        LDA [Expr.x], Y
+        PHA
+        LDA #(Tokens.TSymbol + Tokens.SPlusEq)
+        STA [Expr.x], Y
+        assign();
+        LDY #Ast.E
+        PLA
+        STA [Expr.x], Y
+        if (NZ) { return; }
+        LDY #Ast.D
+        LDA #Tokens.SMinus
+        STA [Expr.x], Y
+    }
+
+    // target = value, target op= value (Assign): a variable, a global, an array variable's
+    // element; the target's type written on the statement
+    assign()
+    {
+        LDA Expr.xL
+        PHA
+        LDA Expr.xH
+        PHA
+        LDY #Ast.A
+        Expr.Down();
+        Expr.KindOf();
+        CMP #Ast.XIndex
+        if (Z)
+        {
+            // an array variable's element
+            LDA Expr.xL
+            PHA
+            LDA Expr.xH
+            PHA
+            LDY #Ast.A
+            Expr.Down();
+            Expr.KindOf();
+            CMP #Ast.XName
+            if (NZ) { LDA #(errArray % 256) LDY #(errArray / 256) Expr.fail(); }
+            targetName();
+            Types.Kind();
+            CMP #Types.KArray
+            if (NZ) { Expr.NotYet(); }  // a list's element: later
+            LDY #Ast.Bind
+            LDA [Expr.x], Y
+            CMP #BVariable
+            if (Z)
+            {
+                LDX Expr.NamedL
+                Expr.VarAt();
+                LDY #Expr.VRef
+                LDA [Expr.q], Y
+                if (NZ) { LDA #(errArray % 256) LDY #(errArray / 256) Expr.fail(); }
+                LDY #Expr.VParam
+                LDA [Expr.q], Y
+                if (NZ) { LDA #(errAssign % 256) LDY #(errAssign / 256) Expr.fail(); }
+            }
+            LDY #Ast.Type
+            LDA [Expr.x], Y
+            Types.Element();
+            PHA
+            TSX
+            LDA 0x0103, X
+            STA Expr.xL
+            LDA 0x0102, X
+            STA Expr.xH
+            LDY #Ast.B
+            Expr.Down();
+            emitIndex();
+            PLA
+            STA ZP.TOP0             // the element's type
+            PLA
+            PLA
+        }
+        else
+        {
+            CMP #Ast.XName
+            if (NZ) { Expr.NotYet(); }  // a member: later
+            targetName();
+            STA ZP.TOP0
+        }
+        PLA
+        STA Expr.xH
+        PLA
+        STA Expr.xL
+        LDY #Ast.Type
+        LDA ZP.TOP0
+        STA [Expr.x], Y
+        LDY #Ast.E
+        LDA [Expr.x], Y
+        CMP #(Tokens.TSymbol + Tokens.SAssign)
+        if (Z)
+        {
+            LDY #Ast.D
+            LDA #0
+            STA [Expr.x], Y
+            LDY #Ast.Type
+            LDA [Expr.x], Y
+            PHA
+            LDY #Ast.B
+            Expr.Down();
+            PLA
+            EmitAs();
+            return;
+        }
+        // op=: the operator (D), the type it works in (C)
+        SEC
+        SBC #Tokens.TSymbol
+        TAX
+        LDA compoundOps, X
+        LDY #Ast.D
+        STA [Expr.x], Y
+        operate();
+    }
+
+    // each op='s operator (by its symbol): += -= *= /= %= &= |=
+    const byte[] compoundOps = { 0, 0, Tokens.SPlus, Tokens.SMinus, Tokens.STimes, Tokens.SDivide, Tokens.SMod,
+                                 Tokens.SAnd, Tokens.SOr };
+
+    const string errCompound = "the operator is not defined on these types";
+
+    // the statement x: target (its type Type) op= value (B), the operator D (OperateAndNarrow):
+    // the type it works in written in C, the value as that type
+    operate()
+    {
+        LDY #Ast.Type
+        LDA [Expr.x], Y
+        CMP #Types.String
+        if (Z)
+        {
+            LDY #Ast.D
+            LDA [Expr.x], Y
+            CMP #Tokens.SPlus
+            if (NZ) { badCompound(); }
+            LDY #Ast.B
+            Expr.Down();
+            LDA #Types.None
+            Emit();
+            CMP #Types.String
+            if (Z) { return; }
+            CMP #Types.Char
+            if (Z) { return; }
+            badCompound();
+        }
+        LDY #Ast.D
+        LDA [Expr.x], Y
+        STA Expr.t2                 // the operator
+        LDY #Ast.Type
+        LDA [Expr.x], Y
+        STA Expr.t3                 // the target's type
+        LDA Expr.xL
+        PHA
+        LDA Expr.xH
+        PHA
+        LDY #Ast.B
+        Expr.Down();
+        LDA Expr.t3
+        STA Expr.expected
+        Expr.Infer();               // vt
+        STA ZP.TOP1
+        PLA
+        STA Expr.xH
+        PLA
+        STA Expr.xL
+        LDY #Ast.D
+        LDA [Expr.x], Y
+        STA Expr.t2
+        LDY #Ast.Type
+        LDA [Expr.x], Y
+        STA Expr.t3
+        // a float: the target's, if vt widens to it and the operator is + - * /
+        CMP #Types.Float
+        if (Z)
+        {
+            LDA ZP.TOP1
+            LDX #Types.Float
+            Types.Widens();
+            if (NC) { badCompound(); }
+            LDA Expr.t2
+            CMP #Tokens.SMod
+            if (Z) { badCompound(); }
+            Expr.isBitwise();
+            if (C) { badCompound(); }
+            LDA #Types.Float
+            workIs();
+            return;
+        }
+        LDA ZP.TOP1
+        CMP #Types.Float
+        if (Z) { badCompound(); }
+        LDA Expr.t2
+        Expr.isBitwise();
+        if (C)
+        {
+            LDA Expr.t3
+            Types.Kind();
+            CMP #Types.KFlags
+            if (Z)
+            {
+                LDA ZP.TOP1
+                LDX Expr.t3
+                Types.SameAs();
+                if (C) { LDA Expr.t3 workIs(); return; }
+            }
+            LDA Expr.t3
+            CMP #Types.Byte
+            if (Z)
+            {
+                LDA ZP.TOP1
+                CMP #Types.Byte
+                if (Z) { workIs(); return; }
+            }
+        }
+        LDA Expr.t3
+        LDX ZP.TOP1
+        Types.Meet();
+        CMP #Types.None
+        if (Z) { badCompound(); }
+        PHA
+        Types.Kind();
+        CMP #Types.KLong
+        if (Z)
+        {
+            LDA Expr.t2
+            Expr.isBitwise();
+            if (C) { LDA #(Expr.errLongBits % 256) LDY #(Expr.errLongBits / 256) Expr.fail(); }
+        }
+        PLA
+        workIs();
+    }
+
+    // the work type A written (C), the value bound as it
+    workIs()
+    {
+        LDY #Ast.C
+        STA [Expr.x], Y
+        PHA
+        LDY #Ast.B
+        Expr.Down();
+        PLA
+        EmitAs();
+    }
+
+    badCompound()
+    {
+        LDA #(errCompound % 256)
+        LDY #(errCompound / 256)
+        Expr.fail();
     }
 
     // a local: its type, its starting value as that type, then its name in scope (NewLocal)
@@ -774,29 +1368,46 @@ unit Bind
         PLA
         STA Expr.expected
         Expr.Fold();
-        if (C) { folded(); typeOf(); return; }
+        if (C)
+        {
+            // an integer where a float is wanted: its float's bits
+            LDY #Ast.Type
+            LDA [Expr.x], Y
+            CMP #Types.Float
+            if (Z)
+            {
+                LDA Expr.FType
+                Types.IsNumeric();
+                if (C) { Expr.ToFloat(); }
+            }
+            folded();
+            typeOf();
+            return;
+        }
         Expr.KindOf();
         switch (A)
         {
             case Ast.XName:
             {
-                Expr.ResolveName();
-                LDA Expr.NamedKind
-                CMP #Expr.NVariable
-                if (NZ) { Expr.NotYet(); }
-                LDY #Ast.Bind
-                LDA #BVariable
-                STA [Expr.x], Y
-                // its number: the variable's (kept in its slot's value)
-                LDX Expr.NamedL
-                Expr.VarAt();
-                LDY #Expr.VSlot
-                LDA [Expr.q], Y
-                LDY #Ast.Ref
-                STA [Expr.x], Y
-                INY
-                LDA #0
-                STA [Expr.x], Y
+                bindName();
+                typeOf();
+                return;
+            }
+            case Ast.XIndex:
+            {
+                index();
+                typeOf();
+                return;
+            }
+            case Ast.XCast:
+            {
+                operandOnly();
+                typeOf();
+                return;
+            }
+            case Ast.XUnary:
+            {
+                operandOnly();
                 typeOf();
                 return;
             }
@@ -819,6 +1430,126 @@ unit Bind
             }
         }
         Expr.NotYet();
+    }
+
+    // the name x: what it names written on it (a variable's number, a global's declaration)
+    bindName()
+    {
+        Expr.ResolveName();
+        LDA Expr.NamedKind
+        CMP #Expr.NGlobal
+        if (Z)
+        {
+            LDY #Ast.Bind
+            LDA #BGlobal
+            STA [Expr.x], Y
+            LDY #Ast.Ref
+            LDA Expr.NamedL
+            STA [Expr.x], Y
+            INY
+            LDA Expr.NamedH
+            STA [Expr.x], Y
+            return;
+        }
+        CMP #Expr.NVariable
+        if (NZ) { Expr.NotYet(); }
+        LDY #Ast.Bind
+        LDA #BVariable
+        STA [Expr.x], Y
+        // its number: the variable's (kept in its slot's value)
+        LDX Expr.NamedL
+        Expr.VarAt();
+        LDY #Expr.VSlot
+        LDA [Expr.q], Y
+        LDY #Ast.Ref
+        STA [Expr.x], Y
+        INY
+        LDA #0
+        STA [Expr.x], Y
+    }
+
+    // the name x as a target or an array: its type written on it too; A its type
+    targetName()
+    {
+        LDA #Types.None
+        STA Expr.expected
+        Expr.Infer();
+        LDY #Ast.Type
+        STA [Expr.x], Y
+        bindName();
+        typeOf();
+    }
+
+    // an element x[i]: the target (a string, a list, an array variable), then the index
+    index()
+    {
+        LDA Expr.xL
+        PHA
+        LDA Expr.xH
+        PHA
+        LDY #Ast.A
+        Expr.Down();
+        Expr.KindOf();
+        CMP #Ast.XName
+        if (Z) { targetName(); }
+        else
+        {
+            LDA #Types.None
+            Emit();
+        }
+        PLA
+        STA Expr.xH
+        PLA
+        STA Expr.xL
+        LDA Expr.xL
+        PHA
+        LDA Expr.xH
+        PHA
+        LDY #Ast.B
+        Expr.Down();
+        emitIndex();
+        PLA
+        STA Expr.xH
+        PLA
+        STA Expr.xL
+    }
+
+    // the index x (EmitIndex): a uint where a uint is wanted; a byte, uint or int
+    emitIndex()
+    {
+        LDA #Types.UInt
+        STA Expr.expected
+        Expr.Infer();
+        Types.Kind();
+        CMP #Types.KByte
+        if (NZ)
+        {
+            CMP #Types.KUInt
+            if (NZ)
+            {
+                CMP #Types.KInt
+                if (NZ) { LDA #(errIndex % 256) LDY #(errIndex / 256) Expr.fail(); }
+            }
+        }
+        LDA #Types.UInt
+        Emit();
+    }
+
+    // x's operand (field A) where nothing is expected; x kept
+    operandOnly()
+    {
+        LDA Expr.xL
+        PHA
+        LDA Expr.xH
+        PHA
+        LDY #Ast.A
+        Expr.Down();
+        LDA #Types.None
+        Emit();
+        PLA
+        STA Expr.xH
+        PLA
+        STA Expr.xL
     }
 
     // A = x's type (as Emit wrote it)
@@ -960,6 +1691,38 @@ unit Bind
             return;
         }
         Expr.KindOf();
+        CMP #Ast.XUnary
+        if (Z)
+        {
+            LDY #Ast.E
+            LDA [Expr.x], Y
+            AND #0x7F
+            CMP #Tokens.SNot
+            if (Z)
+            {
+                // !b: b a condition
+                LDA #Types.Bool
+                STA Expr.expected
+                Expr.Infer();
+                CMP #Types.Bool
+                if (NZ) { LDA #(errCondition % 256) LDY #(errCondition / 256) Expr.fail(); }
+                LDY #Ast.Type
+                STA [Expr.x], Y
+                LDA Expr.xL
+                PHA
+                LDA Expr.xH
+                PHA
+                LDY #Ast.A
+                Expr.Down();
+                Condition();
+                PLA
+                STA Expr.xH
+                PLA
+                STA Expr.xL
+                return;
+            }
+            LDA #Ast.XUnary
+        }
         CMP #Ast.XBinary
         if (Z)
         {

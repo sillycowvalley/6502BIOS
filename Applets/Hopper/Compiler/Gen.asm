@@ -30,6 +30,7 @@ unit Gen
 
     // what a name means (Bind's)
     const byte BVariable = 1;
+    const byte BGlobal   = 2;
 
     // the variables, by number (the parameters 0.., then the locals): type, part, slot, ref
     const byte maxVars = 64;
@@ -230,6 +231,11 @@ unit Gen
     }
 
     // the code that widens a value of type A to type X (Widen)
+    Widen()
+    {
+        widen();
+    }
+
     widen()
     {
         STA t0
@@ -238,11 +244,21 @@ unit Gen
         CMP #Types.KFloat
         if (Z)
         {
+            // to a float: an int or uint first to a long, then FFROML
             LDA t0
             Types.Kind();
             CMP #Types.KFloat
             if (Z) { return; }
-            NotYet();
+            CMP #Types.KLong
+            if (NZ)
+            {
+                CMP #Types.KInt
+                if (Z) { LDA #OpCodes.ExtOpCode.WIDEN } else { LDA #OpCodes.ExtOpCode.WIDENU }
+                extOp();
+            }
+            LDA #OpCodes.ExtOpCode.FFROML
+            extOp();
+            return;
         }
         CMP #Types.KLong
         if (NZ) { return; }
@@ -333,8 +349,147 @@ unit Gen
                 PLA
                 return;
             }
+            case Ast.XIndex:
+            {
+                emitElement();
+                PLA
+                return;
+            }
+            case Ast.XCast:
+            {
+                emitCast();
+                PLA
+                return;
+            }
+            case Ast.XUnary:
+            {
+                emitUnary();
+                PLA
+                return;
+            }
         }
         NotYet();
+    }
+
+    // the operand x.A emitted: A its type; x kept
+    operand()
+    {
+        LDA xL
+        PHA
+        LDA xH
+        PHA
+        LDY #Ast.A
+        Down();
+        Emit();
+        TAX
+        PLA
+        STA xH
+        PLA
+        STA xL
+        TXA
+    }
+
+    // type(value) (CastCode): the value, then what the cast needs
+    emitCast()
+    {
+        operand();                  // A from
+        STA t0
+        LDY #Ast.Type
+        LDA [x], Y                  // to
+        CMP #Types.Float
+        if (Z) { NotYet(); }
+        LDX t0
+        CPX #Types.Float
+        if (Z) { NotYet(); }
+        CMP #Types.Bool
+        if (Z) { return; }
+        CMP #Types.Byte
+        if (NZ) { CMP #Types.Char }
+        if (Z)
+        {
+            LDA t0
+            CMP #Types.UInt
+            if (Z) { LDA #OpCodes.OpCode.CNVB Op(); return; }
+            CMP #Types.Int
+            if (Z) { LDA #OpCodes.OpCode.CNVB Op(); return; }
+            return;
+        }
+        CMP #Types.UInt
+        if (Z)
+        {
+            LDA t0
+            CMP #Types.Int
+            if (Z) { LDA #OpCodes.OpCode.CHK15 Op(); return; }
+            CMP #Types.Long
+            if (Z) { LDA #OpCodes.ExtOpCode.NARROWU extOp(); return; }
+            return;
+        }
+        CMP #Types.Int
+        if (Z)
+        {
+            LDA t0
+            CMP #Types.UInt
+            if (Z) { LDA #OpCodes.OpCode.CHK15 Op(); return; }
+            CMP #Types.Long
+            if (Z) { LDA #OpCodes.ExtOpCode.NARROWI extOp(); return; }
+            return;
+        }
+        CMP #Types.Long
+        if (Z)
+        {
+            LDA t0
+            CMP #Types.Int
+            if (Z) { LDA #OpCodes.ExtOpCode.WIDEN extOp(); return; }
+            CMP #Types.Long
+            if (Z) { return; }
+            LDA #OpCodes.ExtOpCode.WIDENU
+            extOp();
+            return;
+        }
+        NotYet();                   // enums: later
+    }
+
+    // -x, +x, !x, ~x: the operand, then NEG (NEGL), NOT, COM (a byte's masked)
+    emitUnary()
+    {
+        operand();                  // A its type
+        STA t0
+        LDY #Ast.E
+        LDA [x], Y
+        AND #0x7F
+        CMP #Tokens.SMinus
+        if (Z)
+        {
+            LDA t0
+            CMP #Types.Float
+            if (Z) { LDA #OpCodes.ExtOpCode.FNEG extOp(); return; }
+            CMP #Types.UInt
+            if (Z) { LDA #OpCodes.ExtOpCode.WIDENU extOp(); LDA #OpCodes.ExtOpCode.NEGL extOp(); return; }
+            CMP #Types.Long
+            if (Z) { LDA #OpCodes.ExtOpCode.NEGL extOp(); return; }
+            LDA #OpCodes.OpCode.NEG
+            Op();
+            return;
+        }
+        CMP #Tokens.SNot
+        if (Z) { LDA #OpCodes.OpCode.NOT Op(); return; }
+        CMP #Tokens.STilde
+        if (Z)
+        {
+            LDA #OpCodes.OpCode.COM
+            Op();
+            LDA t0
+            CMP #Types.Byte
+            if (Z)
+            {
+                LDY #255
+                LDA #OpCodes.OpCode.PUSHIB
+                LDX #Emit.PNumber
+                opPart();
+                LDA #OpCodes.OpCode.AND
+                Op();
+            }
+        }
     }
 
     // the constant on x as the type A (EmitConstant)
@@ -352,9 +507,43 @@ unit Gen
             return;
         }
         CMP #Types.KLong
-        if (Z) { NotYet(); }
+        if (Z)
+        {
+            LDY #(Ast.Value+3)
+            LDA [x], Y
+            TAX
+            DEY
+            LDA [x], Y
+            PushWord();
+            LDY #(Ast.Value+1)
+            LDA [x], Y
+            TAX
+            DEY
+            LDA [x], Y
+            PushWord();
+            return;
+        }
         CMP #Types.KFloat
-        if (Z) { NotYet(); }
+        if (Z)
+        {
+            LDY #Ast.Fold
+            LDA [x], Y
+            CMP #Types.Float
+            if (NZ) { NotYet(); }   // an integer as a float: later
+            LDY #(Ast.Value+3)
+            LDA [x], Y
+            TAX
+            DEY
+            LDA [x], Y
+            PushWord();
+            LDY #(Ast.Value+1)
+            LDA [x], Y
+            TAX
+            DEY
+            LDA [x], Y
+            PushWord();
+            return;
+        }
         LDY #(Ast.Value+1)
         LDA [x], Y
         TAX
@@ -464,11 +653,32 @@ unit Gen
         }
     }
 
-    // the variable x names, loaded (Load)
+    // the variable or global x names, loaded (Load)
     Load()
     {
         LDY #Ast.Bind
         LDA [x], Y
+        CMP #BGlobal
+        if (Z)
+        {
+            LDY #Ast.Ref
+            LDA [x], Y
+            STA ZP.ACCL
+            INY
+            LDA [x], Y
+            STA ZP.ACCH
+            LDY #Ast.Type
+            LDA [x], Y
+            PHA
+            Types.IsObject();
+            PLA
+            if (C) { LDA #OpCodes.OpCode.PUSHGR globalOp(); return; }
+            Types.Slots();
+            CMP #2
+            if (Z) { LDA #OpCodes.OpCode.PUSHGL } else { LDA #OpCodes.OpCode.PUSHG }
+            globalOp();
+            return;
+        }
         CMP #BVariable
         if (NZ) { NotYet(); }
         LDY #Ast.Ref
@@ -764,9 +974,19 @@ unit Gen
     // the arithmetic op of the binary x (ArithmeticOp: its operator, its work type)
     arithmetic()
     {
+        LDY #Ast.D
+        LDA [x], Y
+        TAX
         LDY #Ast.E
         LDA [x], Y
         AND #0x7F
+        Arithmetic();
+    }
+
+    // the arithmetic op A (a symbol) in the type X (ArithmeticOp)
+    Arithmetic()
+    {
+        STX work
         CMP #Tokens.SAnd
         if (Z) { LDA #OpCodes.OpCode.AND Op(); return; }
         CMP #Tokens.SOr
@@ -780,8 +1000,7 @@ unit Gen
         SEC
         SBC #Tokens.SPlus           // 0 + 1 - 2 * 3 / 4 %
         STA t0
-        LDY #Ast.D
-        LDA [x], Y
+        LDA work
         Types.Kind();
         CMP #Types.KInt
         if (Z) { LDX t0 LDA intOps, X Op(); return; }
@@ -819,9 +1038,10 @@ unit Gen
     // the comparison A (its place) that leaves a bool, in the type work (CompareOp)
     compareOp()
     {
-        TAX
+        PHA
         LDA work
         Types.Kind();
+        PLX
         CMP #Types.KFloat
         if (Z) { LDA floatCompares, X extOp(); return; }
         CMP #Types.KLong
@@ -874,6 +1094,25 @@ unit Gen
             return;
         }
         KindOf();
+        CMP #Ast.XUnary
+        if (Z)
+        {
+            LDY #Ast.E
+            LDA [x], Y
+            AND #0x7F
+            CMP #Tokens.SNot
+            if (Z)
+            {
+                // !b: b's jump the other way
+                LDA when
+                EOR #1
+                STA when
+                LDY #Ast.A
+                jumpSide();
+                return;
+            }
+            LDA #Ast.XUnary
+        }
         CMP #Ast.XBinary
         if (Z)
         {
@@ -905,9 +1144,19 @@ unit Gen
                 }
             }
         }
+        LDA when
+        PHA
+        LDA JumpToL
+        PHA
+        LDA JumpToH
+        PHA
         LDA #Types.Bool
         EmitAs();
-        LDA when
+        PLA
+        STA JumpToH
+        PLA
+        STA JumpToL
+        PLA
         if (NZ) { LDA #Emit.JIfNotZero } else { LDA #Emit.JIfZero }
         jumpKind();
     }
@@ -1082,10 +1331,18 @@ unit Gen
                 {
                     // op (== 0, != 1) as it is now: JIfZero for ==
                     PHA
+                    LDA JumpToL
+                    PHA
+                    LDA JumpToH
+                    PHA
                     LDY #Ast.A
                     LDA work
                     ORA #0x80
                     child();
+                    PLA
+                    STA JumpToH
+                    PLA
+                    STA JumpToL
                     PLA
                     if (Z) { LDA #Emit.JIfZero } else { LDA #Emit.JIfNotZero }
                     jumpKind();
@@ -1093,14 +1350,31 @@ unit Gen
                 }
             }
         }
+        LDA op
+        PHA
+        LDA work
+        PHA
+        LDA JumpToL
+        PHA
+        LDA JumpToH
+        PHA
         LDY #Ast.A
         LDA work
         ORA #0x80
         child();
+        TSX
+        LDA 0x0103, X
         LDY #Ast.B
-        LDA work
         ORA #0x80
         child();
+        PLA
+        STA JumpToH
+        PLA
+        STA JumpToL
+        PLA
+        STA work
+        PLA
+        STA op
         LDA work
         Types.IsUnsignedWord();
         LDX op
@@ -1167,5 +1441,304 @@ unit Gen
         CMP #2
         if (Z) { LDA #OpCodes.OpCode.STLL } else { LDA #OpCodes.OpCode.STL }
         loadSlot();
+    }
+
+    // ---- globals, defaults, elements ----
+
+    // the instruction A with the global ACC
+    globalOp()
+    {
+        STA Emit.OpByte
+        STZ Emit.OpExt
+        LDA #Emit.PGlobal
+        STA Emit.Part1
+        LDA ZP.ACCL
+        STA Emit.Value1L
+        LDA ZP.ACCH
+        STA Emit.Value1H
+        STZ Emit.Part2
+        Emit.Op();
+    }
+
+    // the value on the stack into the global ACC of type A (StoreGlobal)
+    StoreGlobal()
+    {
+        PHA
+        Types.IsObject();
+        PLA
+        if (C) { LDA #OpCodes.OpCode.STGR globalOp(); return; }
+        Types.Slots();
+        CMP #2
+        if (Z) { LDA #OpCodes.OpCode.STGL } else { LDA #OpCodes.OpCode.STG }
+        globalOp();
+    }
+
+    // An object variable's starting value of type A pushed ("", an array, a list): C set; C clear
+    // for a value type (EmitDefaultObject)
+    DefaultObject()
+    {
+        PHA
+        Types.Kind();
+        CMP #Types.KString
+        if (NZ) { CMP #Types.KDirectory }
+        if (Z)
+        {
+            PLA
+            LDA #(emptyText % 256)
+            STA ZP.TOP2
+            LDA #(emptyText / 256)
+            STA ZP.TOP3
+            labelOf();
+            TAY
+            LDA #OpCodes.OpCode.PUSHC
+            LDX #Emit.PString
+            opPart();
+            SEC
+            return;
+        }
+        CMP #Types.KArray
+        if (Z)
+        {
+            PLA
+            PHA
+            Types.Extra();          // X, Y its size
+            TXA
+            PHA
+            TYA
+            TAX
+            PLA
+            PushWord();
+            PLA
+            Types.ElementOf();
+            TAY
+            LDA #OpCodes.OpCode.ANEW
+            LDX #Emit.PNumber
+            opPart();
+            SEC
+            return;
+        }
+        CMP #Types.KList
+        if (Z)
+        {
+            PLA
+            Types.ListKind();
+            STA Emit.Value1L
+            LDA #OpCodes.ExtOpCode.LNEW
+            STA Emit.OpByte
+            LDA #1
+            STA Emit.OpExt
+            LDA #Emit.PNumber
+            STA Emit.Part1
+            STZ Emit.Value1H
+            STZ Emit.Part2
+            Emit.Op();
+            SEC
+            return;
+        }
+        CMP #Types.KRecord
+        if (Z) { NotYet(); }        // a record's: later
+        PLA
+        CLC
+    }
+
+    // C set if the node IDX is a plain local (PlainLocal), X its number; A its type
+    plainNode()
+    {
+        LDA [ZP.IDX]
+        CMP #Ast.XName
+        if (NZ) { CLC return; }
+        LDY #Ast.Bind
+        LDA [ZP.IDX], Y
+        CMP #BVariable
+        if (NZ) { CLC return; }
+        LDY #Ast.Ref
+        LDA [ZP.IDX], Y
+        TAX
+        LDA varRef, X
+        if (NZ) { CLC return; }
+        LDA varType, X
+        PHX
+        PHA
+        Types.IsObject();
+        PLA
+        PLX
+        if (C) { CLC return; }
+        PHX
+        PHA
+        Types.Slots();
+        STA t0
+        PLA
+        PLX
+        PHA
+        LDA t0
+        CMP #1
+        if (NZ) { PLA CLC return; }
+        PLA
+        SEC
+    }
+
+    // C set if the index node IDX is a plain local of byte, uint or int (IndexLocal), X its number
+    IndexLocal()
+    {
+        plainNode();
+        if (NC) { return; }
+        PHX
+        Types.Kind();
+        PLX
+        CMP #Types.KByte
+        if (Z) { SEC return; }
+        CMP #Types.KUInt
+        if (Z) { SEC return; }
+        CMP #Types.KInt
+        if (Z) { SEC return; }
+        CLC
+    }
+
+    // C set if the node IDX is an array variable (IsArrayVariable): a global, or a variable not a ref
+    arrayVariable()
+    {
+        LDA [ZP.IDX]
+        CMP #Ast.XName
+        if (NZ) { CLC return; }
+        LDY #Ast.Bind
+        LDA [ZP.IDX], Y
+        CMP #BGlobal
+        if (Z) { SEC return; }
+        CMP #BVariable
+        if (NZ) { CLC return; }
+        LDY #Ast.Ref
+        LDA [ZP.IDX], Y
+        TAX
+        LDA varRef, X
+        if (NZ) { CLC return; }
+        SEC
+    }
+
+    // An array's element op: A the op for a variable (AGETL...), with the array node at IDX as its
+    // first part, and the index's variable X as its second if the op takes one (Y 1)
+    ArrayOp()
+    {
+        STA Emit.OpByte
+        STZ Emit.OpExt
+        STZ Emit.Part2
+        CPY #0
+        if (NZ)
+        {
+            LDA varPart, X
+            STA Emit.Part2
+            LDA varSlot, X
+            STA Emit.Value2L
+            STZ Emit.Value2H
+        }
+        LDY #Ast.Bind
+        LDA [ZP.IDX], Y
+        CMP #BGlobal
+        if (Z)
+        {
+            // the global form of the op
+            LDA Emit.OpByte
+            LDX #0
+            loop
+            {
+                CMP localArrayOps, X
+                if (Z) { break; }
+                INX
+            }
+            LDA globalArrayOps, X
+            STA Emit.OpByte
+            LDA #Emit.PGlobal
+            STA Emit.Part1
+            LDY #Ast.Ref
+            LDA [ZP.IDX], Y
+            STA Emit.Value1L
+            INY
+            LDA [ZP.IDX], Y
+            STA Emit.Value1H
+            Emit.Op();
+            return;
+        }
+        LDY #Ast.Ref
+        LDA [ZP.IDX], Y
+        TAX
+        LDA varPart, X
+        STA Emit.Part1
+        LDA varSlot, X
+        STA Emit.Value1L
+        STZ Emit.Value1H
+        Emit.Op();
+    }
+
+    const byte[] localArrayOps  = { OpCodes.OpCode.AGETL, OpCodes.OpCode.ASETL, OpCodes.OpCode.AGETLL, OpCodes.OpCode.ASETLL };
+    const byte[] globalArrayOps = { OpCodes.OpCode.AGETG, OpCodes.OpCode.ASETG, OpCodes.OpCode.AGETGL, OpCodes.OpCode.ASETGL };
+
+    // x[i]: a string's char, or an array variable's element
+    emitElement()
+    {
+        LDY #Ast.A
+        LDA [x], Y
+        STA ZP.IDXL
+        INY
+        LDA [x], Y
+        STA ZP.IDXH
+        LDY #Ast.Type
+        LDA [ZP.IDX], Y
+        Types.Kind();
+        CMP #Types.KString
+        if (Z)
+        {
+            LDY #Ast.A
+            LDA #Types.None
+            child();
+            LDY #Ast.B
+            LDA #Types.None
+            child();
+            LDA #OpCodes.OpCode.SGET
+            Op();
+            return;
+        }
+        CMP #Types.KArray
+        if (NZ) { NotYet(); }       // a list's: later
+        arrayVariable();
+        if (NC) { NotYet(); }       // an array that is not a variable: later
+        LDY #Ast.B
+        LDA [x], Y
+        STA ZP.IDYL
+        INY
+        LDA [x], Y
+        STA ZP.IDYH
+        LDA ZP.IDXL
+        PHA
+        LDA ZP.IDXH
+        PHA
+        LDA ZP.IDYL
+        STA ZP.IDXL
+        LDA ZP.IDYH
+        STA ZP.IDXH
+        IndexLocal();
+        PLA
+        STA ZP.IDXH
+        PLA
+        STA ZP.IDXL
+        if (C)
+        {
+            LDA #OpCodes.OpCode.AGETLL
+            LDY #1
+            ArrayOp();
+            return;
+        }
+        LDA ZP.IDXL
+        PHA
+        LDA ZP.IDXH
+        PHA
+        LDY #Ast.B
+        LDA #Types.None
+        child();
+        PLA
+        STA ZP.IDXH
+        PLA
+        STA ZP.IDXL
+        LDA #OpCodes.OpCode.AGETL
+        LDY #0
+        ArrayOp();
     }
 }
