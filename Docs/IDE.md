@@ -491,12 +491,11 @@ only as it starts, and RIS turn the mode off.
 
 In the **View** menu:
 
-- **Clear Console** (Shift+F12 in the console): the screen blanked and its scrollback forgotten, in
+- **Clear Console**: the screen blanked and its scrollback forgotten, in
   the terminal only; the board is told nothing.
-- **Console Full Client Area** (F12 in the console): the window holds the console and nothing
-  else, no menu, sources, panes, notes or status; F12 in the console again brings them back. It is
-  remembered. F12 alone and Shift+F12 are the console's own while it has the keyboard; Ctrl+F12
-  and Alt+F12 go to the board.
+- **Console Full Client Area**: the window holds the console and the menu bar, and nothing else:
+  no sources, panes, notes or status. Choose it again to bring them back. It is remembered. These
+  are menu items only: F12 and Shift+F12 stay the IDE's (Go To Definition), unlike Reggie Terminal's.
 - **Console Larger Text** and **Console Smaller Text**: a dot of the font 1 to 4 pixels; remembered.
 - **Console Phosphor**: the colour of text that names none of its own (SGR 37 and the default),
   **Green** (a P1's `#33FF33`), **Amber** (a P3's `#FFB000`) or **White** (light grey); remembered.

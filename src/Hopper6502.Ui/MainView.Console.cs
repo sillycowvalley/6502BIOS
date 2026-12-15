@@ -49,12 +49,15 @@ public partial class MainView
     private GridLength savedBottom;
     private object? savedHeader;
 
-    /// <summary>The window holds the console and nothing else: no menu, sources, messages, panes, status bar or notes.</summary>
+    /// <summary>
+    /// The window holds the console and the menu bar, and nothing else: no sources, messages, panes,
+    /// status bar or notes. The menu stays, as View → Console Full Client Area is the way back (F12 is the IDE's).
+    /// </summary>
     private void ShowFullClientArea(bool full)
     {
-        bool shown = !MainMenu.IsVisible;
+        bool shown = !StatusBar.IsVisible;
         if (full == shown) return;
-        MainMenu.IsVisible = StatusBar.IsVisible = SourceGroup.IsVisible = BottomGrid.IsVisible = RowSplitter.IsVisible = !full;
+        StatusBar.IsVisible = SourceGroup.IsVisible = BottomGrid.IsVisible = RowSplitter.IsVisible = !full;
         ConsoleNote.IsVisible = !full;
         Terminal.ShowStatus = !full;
         if (full)

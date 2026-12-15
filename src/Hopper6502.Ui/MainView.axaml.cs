@@ -182,13 +182,6 @@ public partial class MainView : UserControl
         if (e.Handled) return;
         var m = e.KeyModifiers;
         const KeyModifiers None = KeyModifiers.None, Ctrl = KeyModifiers.Control, Shift = KeyModifiers.Shift, Alt = KeyModifiers.Alt;
-        if (e.Source is TerminalView console && e.Key == Key.F12 && m is None or Shift)
-        {
-            // F12 alone and Shift+F12 are the console window's, as in Reggie Terminal: Full Client Area, Clear
-            if (m == None) OnFullClientArea(sender, e); else console.ClearScreen();
-            e.Handled = true;
-            return;
-        }
         if (e.Source is TerminalView view && view != Terminal) return;   // the real board's console: every key goes to the board
         bool toBoard = Terminal.IsFocused && session != null && session.Running;
         if (toBoard)
