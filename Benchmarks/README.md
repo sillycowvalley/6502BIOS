@@ -137,14 +137,16 @@ and the compare-and-branch `BLELR` and `BGTLF`.
 button (the BIOS's `SerialIsAvailable` is true for a break too); then it takes the key and prints
 `Stopped`.
 
-**Fibo**: `Fibo(16) = 987` by its recursion, 3193 calls, each a real call and return (`JSR`/`RTS`
-in assembly and C, `CALL`/`RET` in the VM). Each leaf adds its n to one sum. Prints `Fibo (16) = 987`.
+**Fibo**: `Fibo(16) = 987` by its recursion, 3193 calls, each a real call and return in assembly
+(`JSR`/`RTS`) and the VM (`CALL`/`RET`). In C the last call, `fibo(n - 2)`, is a tail call, a jump
+back to `fibo`'s start ([CC.md](../Applets/C/Docs/CC.md#speed)): 1596 calls. Each leaf adds its n
+to one sum. Prints `Fibo (16) = 987`.
 
 | | Assembly | C | VM |
 |---|---:|---:|---:|
-| Seconds at 14.7456 MHz | 0.01 | 0.04 | 0.14 |
-| Cycles | 192,541 | 597,041 | 2,037,782 |
-| Slower than assembly by | 1 x | 3.1 x | 11 x |
+| Seconds at 14.7456 MHz | 0.01 | 0.03 | 0.14 |
+| Cycles | 192,541 | 492,878 | 2,037,782 |
+| Slower than assembly by | 1 x | 2.6 x | 11 x |
 
 The C is slower because `fibo` is recursive: each call builds a frame through the runtime
 (`CRuntime.Enter`, `Store16`, `Leave`) and reads `n` through `[CRuntime.FP], Y`. The assembly keeps
@@ -194,7 +196,8 @@ the machines Interface Age measured in 1980: [InterfaceAge_History](../Docs/Info
 The same four C sources compiled by three modern 6502 C compilers, run on the same emulated v2
 board at 14.7456 MHz and timed the same way (from the Enter to the next prompt). The sources are
 `Applets/C/Samples/sieve.c`, `mandel.c`, `crunch.c` and `Fibo.c` (Fibo(16), the same work as
-`Fibo.asm`). Every build prints exactly what cc's build prints. Measured on main at `a5ab53e`.
+`Fibo.asm`). Every build prints exactly what cc's build prints. Measured on main at `a5ab53e`;
+cc's Fibo since its tail calls.
 
 All three are cross-compilers: they run on a PC and only produce 6502 code. cc is the only one of
 the four that compiles on the board itself.
@@ -213,10 +216,10 @@ the four that compiles on the board itself.
 | | **cc (ours)** | 37,361,411 | 2.53 | 580 | 1 x |
 | | Oscar64 | 51,193,419 | 3.47 | 1,248 | 1.37 x |
 | | cc65 | 59,903,981 | 4.06 | 1,989 | 1.60 x |
-| Fibo | llvm-mos | 294,435 | 0.02 | 2,315 | 0.53 x |
-| | cc65 | 525,554 | 0.04 | 1,683 | 0.94 x |
-| | **cc (ours)** | 557,184 | 0.04 | 348 | 1 x |
-| | Oscar64 | 561,911 | 0.04 | 1,184 | 1.01 x |
+| Fibo | llvm-mos | 294,435 | 0.02 | 2,315 | 0.65 x |
+| | **cc (ours)** | 453,961 | 0.03 | 338 | 1 x |
+| | cc65 | 525,554 | 0.04 | 1,683 | 1.16 x |
+| | Oscar64 | 561,911 | 0.04 | 1,184 | 1.24 x |
 
 `Fibo.c` adds each leaf's n to one sum, as `Fibo.asm` and `Fibo.vma` do. Written as
 `return fibo(n - 1) + fibo(n - 2)`, Oscar64 works out `fibo(16)` while compiling and only prints
@@ -258,10 +261,10 @@ folder for this measurement.
 
 ### What they do that cc does not
 
-- **Tail calls and arguments in registers.** llvm-mos turns `fibo`'s last call into a jump back
-  to its start and keeps n in A and X: 1596 `JSR`s instead of 3193, in half cc's time. cc gives
-  each of the 3193 calls a frame through runtime calls (`CRuntime.Enter`, `Store16`, `Leave`)
-  and reads n through `[CRuntime.FP], Y`; cc65's frame is a little cheaper.
+- **Arguments in registers.** llvm-mos and cc both turn `fibo`'s last call into a jump back to
+  its start (a tail call: 1596 `JSR`s instead of 3193). llvm-mos also keeps n in A and X; cc
+  gives each of its 1596 calls a frame through runtime calls (`CRuntime.Enter`, `Store16`,
+  `Leave`) and reads n through `[CRuntime.FP], Y`. cc65 and Oscar64 make all 3193 calls.
 - **Unsigned arithmetic where values are never negative.** llvm-mos proves `n` and `k` positive
   in the cruncher, so it calls an unsigned divide that skips the passes the quotient cannot use:
   no sign handling around it. With cc's fast divide that is now only 1% ahead of cc.
@@ -281,8 +284,9 @@ folder for this measurement.
 - **Interface Age** uses whole numbers, which the magazine allowed ("integer variables"):
   `L = N / K`, and "M > L" becomes "L times K is short of N". This is the form every compiled
   language uses in the definition. The listing as printed uses floating point.
-- **Fibo** keeps every call: each of the 3193 is a `JSR` and returns with `RTS`. The leaves add
-  their value to one sum, so a call keeps nothing on the stack but its return address.
+- **Fibo** keeps every call in assembly: each of the 3193 is a `JSR` and returns with `RTS`
+  (cc's C makes the last a jump). The leaves add their value to one sum, so a call keeps nothing
+  on the stack but its return address.
 
 ## Running one in the IDE
 

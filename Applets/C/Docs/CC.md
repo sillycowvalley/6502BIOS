@@ -36,13 +36,13 @@ there (turbo makes it before a compile), cc, cc2 and asm also write their error 
 
 The `Lexer`, `Parser` and `AST` units build the tree (in `cc`); `AsmGen.asm` writes the program
 through `AsmOut.asm`, which tidies it as it goes ([below](#the-peephole-window)) (in `cc2`). The
-`.asm` it writes can be read and changed. `cc` is 7.9 KB (8,086 bytes), `cc2` 19.0 KB (19,416).
+`.asm` it writes can be read and changed. `cc` is 7.9 KB (8,086 bytes), `cc2` 19.1 KB (19,577).
 
 ## Two programs
 
 Each program loads at 0x0B00 and has the RAM its code does not use, so the tree and the generator's
 tables get the room the other half's code would take. They meet at `Tree.treePage`
-(`Applets/C/Tree.asm`), the page after the larger program (0x5700):
+(`Applets/C/Tree.asm`), the page after the larger program (0x5800):
 
 - `cc` first takes the pages below `treePage` from the heap, then a 68-byte block at its start, so
   the whole tree is built from `treePage * 256` up. It saves that memory, from `treePage * 256` to
@@ -77,6 +77,16 @@ The old cc compiled to a 32-bit stack machine; this one writes 8, 16 and 32-bit 
 | `mandel.c` | 15.68 s | 3.37 s, 1,068 bytes | 2.93 s, 792 bytes |
 
 Figures and tests: [Benchmarks/README.md](../../../Benchmarks/README.md).
+
+**Tail calls.** A call to the function itself that is its last action (`return f(...)`, or a
+`void` function's last statement) is no call: the arguments are worked out as for a call (all
+but the last on the 6502 stack, so none is stored before every one is worked out: `gcd(b, a % b)`
+swaps safely), stored into the function's own parameters, and a `JMP` goes back to a label after
+its `CRuntime.Enter`. No frame is made or dropped, and the frames block does not grow, so such a
+loop can go any depth. A function that keeps a frame (not `main`) gets that label. `Fibo.c`'s
+`fibo(n - 2)` is one: 1596 calls instead of 3193, 492,878 cycles instead of 597,041 (17% fewer),
+and `fibo` 10 bytes smaller. Test:
+`CcTests.TailCalls` (`tests/TestData/C/tail.c`).
 
 ## What it writes
 
@@ -329,6 +339,8 @@ Tests: `tests/Hopper6502.Bios.Tests/OledUnitTests.cs`.
 - A pointer loop's set-up (the end and `p`) is a little larger
   than the index code it replaces.
 - A value that goes to a frame variable (a recursive function's) always passes through `ZP.TOP`.
+- Only a function's tail calls to itself become jumps; a tail call to another function is a call.
+  A call still costs its frame (`CRuntime.Enter`, `Store16`, `Leave`).
 - A call's name is still compared letter by letter with the built-in functions' names (`printf`
   ...), and `main` by its letters: they are not in the name table.
 - Programs with more than 64 functions are not taken.

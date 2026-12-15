@@ -318,6 +318,26 @@ public class CcTests
     }
 
     /// <summary>
+    /// tests/TestData/C/tail.c: a call to the function itself that is its last action (a return's
+    /// value, or a void function's last statement) is stores into its own frame and a JMP back to
+    /// its start. gcd's arguments swap, rot's rotate across three widths, sum keeps a local and
+    /// calls another function in an argument (300 deep: its frames would not fit the 1 KB block),
+    /// count is void; depth uses its call's result, so that stays a call.
+    /// </summary>
+    [Fact]
+    public void TailCalls()
+    {
+        var m = Card(TestPaths.Repo(Path.Combine("tests", "TestData", "C", "tail.c")));
+        Build(m, "tail");
+        string asm = System.Text.Encoding.ASCII.GetString(m.Disk.Read("c/tail.asm"));
+        Assert.Equal(4, asm.Split("JMP L").Length - 1);         // gcd, rot, sum and count jump
+        Assert.Equal(2, asm.Split("cdepth();").Length - 1);     // depth calls itself, main calls it
+        string text = Run(m, "/c/tail");
+        log.WriteLine(text);
+        Assert.Equal("21 21 1\n373\n750\n1001\n100\n", text);
+    }
+
+    /// <summary>
     /// cc's peephole window (Applets/C/AsmOut.asm) on its own: tests/TestData/C/PeepTest.asm writes
     /// its cases through AsmOut, a blank line after each; each comes out as its rule leaves it, and
     /// the cases where a rule must not apply come out as they went in.
