@@ -292,7 +292,18 @@ public sealed class Parser
         }
         if (t.Is("for")) return For();
         if (t.Is("switch")) return Switch();
-        if (t.Is("foreach")) throw Error(t, "foreach is not supported yet (stage 2)");
+        if (t.Is("foreach"))
+        {
+            Take();
+            Expect("(");
+            if (!(Peek().Kind == TokenKind.Identifier && Peek().Text == "var") && !Peek().Is("var")) throw Error(Peek(), "foreach takes 'var' and a name");
+            Take();
+            var name = ExpectIdentifier();
+            Expect("in");
+            var collection = Expression();
+            Expect(")");
+            return new ForeachStmt(t.Place, name.Text, collection, Block());
+        }
         if (t.Is("break")) { Take(); Expect(";"); return new BreakStmt(t.Place); }
         if (t.Is("continue")) { Take(); Expect(";"); return new ContinueStmt(t.Place); }
         if (t.Is("return"))

@@ -284,6 +284,24 @@ public class HopperCompilerTests
         Refused(body, message, Delegates);
     }
 
+    [Theory]
+    [InlineData("foreach (var x in 5) { }", "foreach does not take a byte")]
+    [InlineData("int[3] a;\n foreach (x in a) { }", "foreach takes 'var' and a name")]
+    [InlineData("int[3] a;\n foreach (var x in a) { string s = x; }", "a int does not convert to string")]
+    public void ForeachMistakesAreRefused(string body, string message)
+    {
+        Refused(body, message);
+    }
+
+    [Fact]
+    public void ForeachHoldsTheCollection()
+    {
+        string vasm = System.Text.RegularExpressions.Regex.Replace(Compiles("<int> l;\n foreach (var x in l) { }").Vasm, "    ;[^\n]*", "");
+        Assert.Contains("PUSHLR 0\n    STLR 1", vasm);          // the list held as the loop starts
+        Assert.Contains("LGET 1", vasm);
+        Assert.Contains("RELL 1", vasm);                        // and let go after it
+    }
+
     [Fact]
     public void AMissingUnitIsNamed()
     {

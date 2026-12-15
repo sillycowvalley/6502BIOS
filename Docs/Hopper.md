@@ -1,6 +1,6 @@
 # Hopper on the Hopper 6502 SBC
 
-**Status: stage 1 is built (the VM, vasm, the IDE's compiler, the five benchmarks compiled and measured); stage 2 is under way: enums, flags, records, lists and delegates are built.** This document is
+**Status: stage 1 is built (the VM, vasm, the IDE's compiler, the five benchmarks compiled and measured); stage 2 is under way: enums, flags, records, lists, delegates and `foreach` are built.** This document is
 the specification for Hopper on the board:
 the language it takes, the virtual machine that runs it, the compiler in the IDE and the
 compiler on the board. The stages in [§7](#7-stages) build it. Figures marked *estimate* are
@@ -43,7 +43,7 @@ only sharing, checked arithmetic, faults never silent. Where this board differs,
 |---|---|
 | `program`, `unit`, `uses`, `const`, globals, methods, functions, overloads, `ref` parameters | In |
 | `if`, `while`, `loop`, `for`, `switch` (on one-word values), `break`, `continue`, `return` | In |
-| `foreach` over a string, an array and a list | In; over a dictionary when dictionaries come back |
+| `foreach` over a string, an array and a list | In (built): the collection as the loop starts, held while it runs; over a dictionary when dictionaries come back |
 | Properties (`Unit.P` read, `=` written) | In |
 | The preprocessor (`#define`, `#ifdef`, `#ifndef`, `#if`, `#else`, `#endif`, `#error`) | In |
 | `system;` bodies (runtime services) | In: the VM provides them ([§2.7](#27-services)) |
@@ -406,7 +406,7 @@ estimate here.
 | Stage | Deliverable | Done when |
 |---|---|---|
 | 1. Values (built) | The C# compiler and the new `vm`: `bool`, `byte`, `char`, `int`, `uint`, `long`, strings, arrays, constants, globals, methods, `ref`, the statements, `IO`, `Time`, `MCU`, faults, Ctrl+C | The five benchmarks build in the IDE and run on the emulated board with their output checked; their cycles are in `Benchmarks/README.md` with a 10% guard |
-| 2. References (under way: enums, flags, records, lists and delegates built) | Lists, records, enums, flags, delegates, `foreach`, `File`, `Directory`, `Path`, `Runtime.Chain`; the float part | Probes for each feature in `Hopper6502.Hopper.Tests` and on the board |
+| 2. References (under way: enums, flags, records, lists, delegates and `foreach` built) | Lists, records, enums, flags, delegates, `foreach`, `File`, `Directory`, `Path`, `Runtime.Chain`; the float part | Probes for each feature in `Hopper6502.Hopper.Tests` and on the board |
 | 3. The IDE | `.hs` build, run and source-level debugging in the IDE (Windows and browser) | `Hopper6502.App.Tests` drive a Hopper program to a breakpoint and step it |
 | 4. The board compiler | `hc` and `hc2`; Install /usr puts the library in `/usr/include/hopper` and the samples in `/usr/src/hopper` | Every sample and benchmark compiles on the board to the same bytes as in the IDE |
 | 5. The environment | `turbo` with `.hs`; `hd`; man pages `hc.1`, `hc2.1`, `vm.1`, `hd.1` | `TurboTests` compile and run a Hopper program; `hd` steps one |
