@@ -30,7 +30,7 @@ to install. The repository's BIOS, Interface, Applets, Benchmarks and Docs folde
 (read only); your files go in `/Projects` and stay in the browser. File → Open from This
 Computer and Download All My Files move files in and out. The emulated card is kept in the
 browser between visits. Tools → Real Board Console works in Chrome and Edge (Web Serial: the
-browser asks which port when you Connect). More in the README's
+browser asks which port when you Connect). The browser keeps its own keys the IDE does not use (Ctrl+T, Ctrl+W, F4, F8, zoom, the developer tools, Alt+Left/Right); the IDE's own (F5, F7, F9-F12, Ctrl+R, Ctrl+N, ...) stay the IDE's. More in the README's
 [Hopper 6502 on the web](../README.md#hopper-6502-on-the-web).
 
 The IDE reopens the files that were open when it last closed.
