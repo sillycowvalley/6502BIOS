@@ -206,6 +206,15 @@ unit HstIn
         STA GlobalsL
         LDA pH
         STA GlobalsH
+        // the records used: after the globals (4 bytes each)
+        LDA GlobalCount
+        ASL A
+        ASL A
+        skip();
+        LDA pL
+        STA RecordsL
+        LDA pH
+        STA RecordsH
         // each method's trees: found from its declaration
         LDA methodsL
         STA pL
@@ -251,6 +260,63 @@ unit HstIn
     const byte[] GlobalCount = { 0 };
     const byte[] GlobalsL = { 0 };          // the globals' list in the file: 4 bytes each
     const byte[] GlobalsH = { 0 };
+
+    const byte[] RecordsL = { 0 };          // the records used: each its declaration (2), its
+    const byte[] RecordsH = { 0 };          // slots, its members' count, each member's type and slot
+
+    // IDY = the first record's entry (its declaration 0xFFFF: none)
+    FirstRecord()
+    {
+        LDA RecordsL
+        STA ZP.IDYL
+        LDA RecordsH
+        STA ZP.IDYH
+    }
+
+    // IDY = the entry after the one at IDY
+    NextRecord()
+    {
+        LDY #3
+        LDA [ZP.IDY], Y
+        ASL A
+        CLC
+        ADC #4
+        ADC ZP.IDYL
+        STA ZP.IDYL
+        if (C) { INC ZP.IDYH }
+    }
+
+    // C set if IDY is past the last record
+    RecordsEnd()
+    {
+        LDY #1
+        LDA [ZP.IDY]
+        AND [ZP.IDY], Y
+        CMP #0xFF
+        if (Z) { SEC return; }
+        CLC
+    }
+
+    // IDY = the entry of the record ACC
+    RecordOf()
+    {
+        FirstRecord();
+        loop
+        {
+            RecordsEnd();
+            if (C) { return; }
+            LDA [ZP.IDY]
+            CMP ZP.ACCL
+            if (Z)
+            {
+                LDY #1
+                LDA [ZP.IDY], Y
+                CMP ZP.ACCH
+                if (Z) { return; }
+            }
+            NextRecord();
+        }
+    }
 
     // ACC = global X's declaration, TOP0/1 its starting value's tree (0: none)
     Global()

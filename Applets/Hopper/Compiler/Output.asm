@@ -25,6 +25,9 @@ unit Output
     const string sData    = ".DATA";
     const string sGlobals = ".GLOBALS";
     const string sWord    = "    word ";
+    const string sByte    = "    byte ";
+    const string sDesc    = "Desc.";
+    const string sNew     = "New.";
     const string sLong    = "    long ";
     const string sMain    = ".MAIN";
     const string sFunc    = ".FUNC ";
@@ -226,8 +229,13 @@ unit Output
                 INX
             }
         }
-        // the strings
-        LDA Gen.StringCount
+        // the strings, then the records' descriptors
+        HstIn.FirstRecord();
+        HstIn.RecordsEnd();
+        LDA #0
+        ROL A
+        EOR #1
+        ORA Gen.StringCount
         if (NZ)
         {
             LDA #(sData % 256)
@@ -261,6 +269,7 @@ unit Output
                 PLX
                 INX
             }
+            descriptors();
         }
         // the functions
         STZ f
@@ -277,6 +286,127 @@ unit Output
         LDA # File.Flags.Data
         File.EndSave();
         if (NC) { cannotWrite(); }
+    }
+
+    // each record's descriptor: "    byte Desc.T slots, kinds" (a kind each slot: 0 a word, 1 and
+    // 2 a long's halves, 3 an object)
+    descriptors()
+    {
+        HstIn.FirstRecord();
+        loop
+        {
+            HstIn.RecordsEnd();
+            if (C) { return; }
+            LDA ZP.IDYL
+            PHA
+            LDA ZP.IDYH
+            PHA
+            LDA #(sByte % 256)
+            LDY #(sByte / 256)
+            String();
+            LDA #(sDesc % 256)
+            LDY #(sDesc / 256)
+            String();
+            TSX
+            LDA 0x0102, X
+            STA ZP.IDYL
+            LDA 0x0101, X
+            STA ZP.IDYH
+            LDA [ZP.IDY]
+            STA ZP.ACCL
+            LDY #1
+            LDA [ZP.IDY], Y
+            STA ZP.ACCH
+            Label();
+            Space();
+            TSX
+            LDA 0x0102, X
+            STA ZP.IDYL
+            LDA 0x0101, X
+            STA ZP.IDYH
+            LDY #2
+            LDA [ZP.IDY], Y
+            STA ZP.ACCL
+            STZ ZP.ACCH
+            Number();
+            // each slot's kind
+            STZ f                   // the slot
+            loop
+            {
+                TSX
+                LDA 0x0102, X
+                STA ZP.IDYL
+                LDA 0x0101, X
+                STA ZP.IDYH
+                LDY #2
+                LDA [ZP.IDY], Y
+                CMP f
+                if (Z) { break; }
+                slotKind();
+                PHA
+                LDA #','
+                Char();
+                Space();
+                PLA
+                CLC
+                ADC #'0'
+                Char();
+                INC f
+            }
+            NewLine();
+            PLA
+            STA ZP.IDYH
+            PLA
+            STA ZP.IDYL
+            HstIn.NextRecord();
+        }
+    }
+
+    // A = the kind of slot f of the record at IDY: 0 a word, 1 a long's first half, 2 its second,
+    // 3 an object
+    slotKind()
+    {
+        LDY #3
+        LDA [ZP.IDY], Y
+        STA r                       // the members
+        LDY #4
+        loop
+        {
+            LDA r
+            if (Z) { LDA #0 return; }
+            INY
+            LDA [ZP.IDY], Y         // its slot
+            CMP f
+            if (Z)
+            {
+                DEY
+                LDA [ZP.IDY], Y
+                PHA
+                Types.IsObject();
+                PLA
+                if (C) { LDA #3 return; }
+                Types.Slots();
+                CMP #2
+                if (Z) { LDA #1 return; }
+                LDA #0
+                return;
+            }
+            // a long's second half
+            CLC
+            ADC #1
+            CMP f
+            if (Z)
+            {
+                DEY
+                LDA [ZP.IDY], Y
+                Types.Slots();
+                CMP #2
+                if (Z) { LDA #2 return; }
+                INY
+            }
+            INY
+            DEC r
+        }
     }
 
     // the string at IDX (its length, then its characters) in quotes, escaped as Quote does
@@ -350,9 +480,23 @@ unit Output
         }
         else
         {
+            PHA
             LDA #(sFunc % 256)
             LDY #(sFunc / 256)
             String();
+            PLA
+            CMP #2
+            if (Z)
+            {
+                LDA #(sNew % 256)
+                LDY #(sNew / 256)
+                String();
+            }
+            LDX f
+            LDA Stmt.functionsL, X
+            STA ZP.IDYL
+            LDA Stmt.functionsH, X
+            STA ZP.IDYH
             LDY #Stmt.FDecl
             LDA [ZP.IDY], Y
             STA ZP.ACCL
@@ -510,6 +654,36 @@ unit Output
             }
             case Emit.PGlobal:   { Label(); }
             case Emit.PFunction: { Label(); }
+            case Emit.PDescriptor:
+            {
+                LDA ZP.ACCL
+                PHA
+                LDA ZP.ACCH
+                PHA
+                LDA #(sDesc % 256)
+                LDY #(sDesc / 256)
+                String();
+                PLA
+                STA ZP.ACCH
+                PLA
+                STA ZP.ACCL
+                Label();
+            }
+            case Emit.PConstructor:
+            {
+                LDA ZP.ACCL
+                PHA
+                LDA ZP.ACCH
+                PHA
+                LDA #(sNew % 256)
+                LDY #(sNew / 256)
+                String();
+                PLA
+                STA ZP.ACCH
+                PLA
+                STA ZP.ACCL
+                Label();
+            }
             case Emit.PString:
             {
                 LDA #(sStr % 256)

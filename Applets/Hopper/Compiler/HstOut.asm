@@ -12,6 +12,8 @@ unit HstOut
     //     global's), then each parameter's type and ref
     //   the globals (2 bytes: how many), in the order the IDE declares them: each its declaration
     //     and its starting value's tree among the entry's (0: none)
+    //   the records used, in the IDE's order: each its declaration (2), its slots, its members'
+    //     count, each member's type and slot; 0xFFFF after the last
 
     friend HC2, HC3, Compile, Output, Expr, Decls2, Emit, Parse, Types, Ast, Spell, Bind, HstOut, Gen, Stmt, HstIn;
 
@@ -159,9 +161,138 @@ unit HstOut
             append();
             INC Spell.r
         }
+        records();
         LDA # File.Flags.Data
         File.EndSave();
         if (NC) { cannotWrite(); }
+    }
+
+    // the records used (their descriptors in the program), in the IDE's order (each unit's, in
+    // its order): each its declaration, its slots, its members' count, each member's type and slot;
+    // 0xFFFF after the last
+    records()
+    {
+        LDX #0
+        loop
+        {
+            CPX Decls2.FileCount
+            if (Z) { break; }
+            PHX
+            LDA Decls2.UnitFirstL, X
+            STA ZP.TOP0
+            LDA Decls2.UnitFirstH, X
+            STA ZP.TOP1
+            LDA Decls2.UnitCountL, X
+            STA ZP.TOP2
+            LDA Decls2.UnitCountH, X
+            STA ZP.TOP3
+            loop
+            {
+                LDA ZP.TOP2
+                ORA ZP.TOP3
+                if (Z) { break; }
+                LDA ZP.TOP0
+                STA ZP.ACCL
+                LDA ZP.TOP1
+                STA ZP.ACCH
+                Decls2.InfoOf();
+                LDA [ZP.IDX]
+                CMP #Decls.KRecord
+                if (Z)
+                {
+                    LDY #Decls2.OFlags
+                    LDA [ZP.IDX], Y
+                    AND #Decls2.FUsed
+                    if (NZ) { record(); }
+                }
+                INC ZP.TOP0
+                if (Z) { INC ZP.TOP1 }
+                LDA ZP.TOP2
+                if (Z) { DEC ZP.TOP3 }
+                DEC ZP.TOP2
+            }
+            PLX
+            INX
+        }
+        LDA #0xFF
+        STA small
+        STA small+1
+        LDX #2
+        append();
+    }
+
+    // the record TOP0/1 (its information at IDX)
+    record()
+    {
+        LDA ZP.TOP0
+        STA small
+        LDA ZP.TOP1
+        STA small+1
+        LDY #Decls2.OValue
+        LDA [ZP.IDX], Y
+        STA small+2                 // its slots
+        INY
+        LDA [ZP.IDX], Y
+        STA small+3                 // its members
+        STA Spell.r
+        LDY #Decls2.OPointer
+        LDA [ZP.IDX], Y
+        STA ZP.IDYL
+        INY
+        LDA [ZP.IDX], Y
+        STA ZP.IDYH
+        LDA ZP.TOP0
+        PHA
+        LDA ZP.TOP1
+        PHA
+        LDA ZP.TOP2
+        PHA
+        LDA ZP.TOP3
+        PHA
+        LDA ZP.IDYL
+        PHA
+        LDA ZP.IDYH
+        PHA
+        LDX #4
+        append();
+        PLA
+        STA ZP.IDYH
+        PLA
+        STA ZP.IDYL
+        loop
+        {
+            LDA Spell.r
+            if (Z) { break; }
+            LDA [ZP.IDY]
+            STA small               // its type
+            LDY #1
+            LDA [ZP.IDY], Y
+            STA small+1             // its slot
+            LDA ZP.IDYL
+            PHA
+            LDA ZP.IDYH
+            PHA
+            LDX #2
+            append();
+            PLA
+            STA ZP.IDYH
+            PLA
+            STA ZP.IDYL
+            CLC
+            LDA ZP.IDYL
+            ADC #4
+            STA ZP.IDYL
+            if (C) { INC ZP.IDYH }
+            DEC Spell.r
+        }
+        PLA
+        STA ZP.TOP3
+        PLA
+        STA ZP.TOP2
+        PLA
+        STA ZP.TOP1
+        PLA
+        STA ZP.TOP0
     }
 
     // the declaration TOP0/1's record
@@ -191,7 +322,8 @@ unit HstOut
             LDA [ZP.IDX], Y
             STA small+2
             LDA [ZP.IDX]
-            CMP #Decls.KGlobal
+            CMP #Decls.KRecord
+            if (NZ) { CMP #Decls.KGlobal }
             if (Z)
             {
                 LDA ZP.TOP0

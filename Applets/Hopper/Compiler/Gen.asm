@@ -31,6 +31,10 @@ unit Gen
     // what a name means (Bind's)
     const byte BVariable = 1;
     const byte BGlobal   = 2;
+    const byte BMember   = 3;
+    const byte BBuiltin  = 4;
+    const byte BList     = 5;
+    const byte BMethod   = 6;
 
     // the variables, by number (the parameters 0.., then the locals): type, part, slot, ref
     const byte maxVars = 64;
@@ -297,11 +301,26 @@ unit Gen
     {
         STA Emit.OpByte
         STZ Emit.OpExt
+        opParts();
+    }
+
+    // the instruction OpByte (OpExt 1 for EXT) with the operand: part X, value Y
+    opParts()
+    {
         STX Emit.Part1
         STY Emit.Value1L
         STZ Emit.Value1H
         STZ Emit.Part2
         Emit.Op();
+    }
+
+    // an EXT instruction A with the operand: Emit part X, value Y (low) (high byte 0)
+    extPart()
+    {
+        STA Emit.OpByte
+        LDA #1
+        STA Emit.OpExt
+        opParts();
     }
 
     // The expression x's code (Emit): A its type
@@ -358,6 +377,31 @@ unit Gen
             case Ast.XCast:
             {
                 emitCast();
+                PLA
+                return;
+            }
+            case Ast.XMember:
+            {
+                Load();
+                PLA
+                return;
+            }
+            case Ast.XCount:
+            {
+                LDY #Ast.A
+                LDA #Types.None
+                child();
+                LDY #Ast.A
+                LDA [x], Y
+                STA ZP.IDXL
+                INY
+                LDA [x], Y
+                STA ZP.IDXH
+                LDY #Ast.Type
+                LDA [ZP.IDX], Y
+                CMP #Types.String
+                if (Z) { LDA #OpCodes.OpCode.SLEN } else { LDA #OpCodes.OpCode.ACNT }
+                Op();
                 PLA
                 return;
             }
@@ -677,6 +721,33 @@ unit Gen
             CMP #2
             if (Z) { LDA #OpCodes.OpCode.PUSHGL } else { LDA #OpCodes.OpCode.PUSHG }
             globalOp();
+            return;
+        }
+        CMP #BMember
+        if (Z)
+        {
+            // the record, then RGET its slot
+            LDY #Ast.A
+            LDA #Types.None
+            child();
+            LDY #Ast.Ref
+            LDA [x], Y
+            TAY
+            LDA #OpCodes.ExtOpCode.RGET
+            LDX #Emit.PNumber
+            extPart();
+            return;
+        }
+        CMP #BBuiltin
+        if (Z)
+        {
+            LDY #Ast.A
+            LDA #Types.None
+            child();
+            LDY #Ast.Ref
+            LDA [x], Y
+            if (Z) { LDA #OpCodes.OpCode.SLEN } else { LDA #OpCodes.OpCode.ACNT }
+            Op();
             return;
         }
         CMP #BVariable
@@ -1536,9 +1607,71 @@ unit Gen
             return;
         }
         CMP #Types.KRecord
-        if (Z) { NotYet(); }        // a record's: later
+        if (Z)
+        {
+            // straight from its descriptor, or its constructor when a member is an object
+            PLA
+            Types.Extra();
+            STX ZP.ACCL
+            STY ZP.ACCH
+            HstIn.RecordOf();       // IDY its entry
+            hasObjects();
+            if (C)
+            {
+                LDA #OpCodes.OpCode.CALL
+                STA Emit.OpByte
+                STZ Emit.OpExt
+                LDA #Emit.PConstructor
+                STA Emit.Part1
+                LDA ZP.ACCL
+                STA Emit.Value1L
+                LDA ZP.ACCH
+                STA Emit.Value1H
+                STZ Emit.Part2
+                Emit.Op();
+                Stmt.EnqueueConstructor();
+                SEC
+                return;
+            }
+            LDA #OpCodes.ExtOpCode.RNEW
+            STA Emit.OpByte
+            LDA #1
+            STA Emit.OpExt
+            LDA #Emit.PDescriptor
+            STA Emit.Part1
+            LDA ZP.ACCL
+            STA Emit.Value1L
+            LDA ZP.ACCH
+            STA Emit.Value1H
+            STZ Emit.Part2
+            Emit.Op();
+            SEC
+            return;
+        }
         PLA
         CLC
+    }
+
+    // C set if the record at IDY (HstIn's entry) has an object member
+    hasObjects()
+    {
+        LDY #3
+        LDA [ZP.IDY], Y
+        STA t1
+        LDY #4
+        loop
+        {
+            LDA t1
+            if (Z) { CLC return; }
+            LDA [ZP.IDY], Y
+            PHY
+            Types.IsObject();
+            PLY
+            if (C) { return; }
+            INY
+            INY
+            DEC t1
+        }
     }
 
     // C set if the node IDX is a plain local (PlainLocal), X its number; A its type
@@ -1696,8 +1829,28 @@ unit Gen
             Op();
             return;
         }
+        CMP #Types.KList
+        if (Z)
+        {
+            LDY #Ast.Type
+            LDA [ZP.IDX], Y
+            PHA
+            LDY #Ast.A
+            LDA #Types.None
+            child();
+            LDY #Ast.B
+            LDA #Types.None
+            child();
+            PLA
+            Types.ListKind();
+            TAY
+            LDA #OpCodes.ExtOpCode.LGET
+            LDX #Emit.PNumber
+            extPart();
+            return;
+        }
         CMP #Types.KArray
-        if (NZ) { NotYet(); }       // a list's: later
+        if (NZ) { NotYet(); }
         arrayVariable();
         if (NC) { NotYet(); }       // an array that is not a variable: later
         LDY #Ast.B
