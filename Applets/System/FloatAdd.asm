@@ -1,7 +1,7 @@
 unit FloatAdd
 {
     // A faster Float.AddTo and SubTo (CFloat's), apart to keep Float small enough for mku. Uses
-    // Float (RoundPack, and its Add for zero, infinity and NaN, but x + 0 and 0 + y) and ZP's
+    // Float (RoundPack, and its Add for infinity and NaN: x + 0, 0 + y and 0 + 0 are here) and ZP's
     // TOP, NEXT and M0-M17.
     uses "Float"
 
@@ -72,7 +72,7 @@ unit FloatAdd
         SEC
     }
 
-    // addSigned's zero, infinity and NaN operands: x + 0 and 0 + y here, the rest by Float
+    // addSigned's zero, infinity and NaN operands: x + 0, 0 + y and 0 + 0 here, the rest by Float
     addSpecial()
     {
         LDA ZP.TOP2             // bExp (expsSpecial left it out if a is special)
@@ -91,6 +91,15 @@ unit FloatAdd
                 LDY # ZP.NEXT0
                 LDA ZP.NEXT3
                 copyOut();
+                return;
+            }
+            LDA Float.aExp
+            if (Z)
+            {
+                LDA ZP.NEXT3    // 0 + 0: -0 only if both are -0 (as Float)
+                AND Float.bSign
+                AND #0x80
+                Float.resultZero();
                 return;
             }
         }

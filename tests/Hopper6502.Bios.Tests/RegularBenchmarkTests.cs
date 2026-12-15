@@ -294,12 +294,12 @@ public class RegularBenchmarkTests
         public const long MandelbrotC = 36_156_299;
         public const long InterfaceAgeC = 25_700_511;
         public const long FiboC = 262_081;
-        public const long FloatMandelbrotC = 344_661_234;
+        public const long FloatMandelbrotC = 340_050_482;
         public const long SieveHopper = 145_884_962;
         public const long FiboHopper = 1_847_708;
         public const long MandelbrotHopper = 98_873_465;
         public const long InterfaceAgeHopper = 85_112_546;
         public const long NrlHopper = 6_302_601;
-        public const long FloatMandelbrotHopper = 560_908_222;
+        public const long FloatMandelbrotHopper = 556_173_085;
     }
 }
