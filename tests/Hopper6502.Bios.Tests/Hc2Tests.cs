@@ -178,11 +178,58 @@ public class Hc2Tests
                 }
             }
             """,
+        ["properties"] = """
+            program Properties
+            {
+                uses "/Source/System/System"
+                uses "/Source/System/IO"
+                uses "/Source/System/Memory"
+                uses "/Source/System/Time"
+                uses "/Source/System/String"
+                uses "/Source/System/Directory"
+                uint count;
+                uint Twice { get { return count + count; } }
+                Hopper()
+                {
+                    count = 4;
+                    uint free = Memory.Available;
+                    long start = Time.Millis;
+                    string s = "";
+                    if (s.IsEmpty && !"x".IsEmpty) { IO.WriteLn(Twice.ToString()); }
+                    if (IO.IsAvailable) { IO.WriteLn("key"); }
+                    IO.WriteLn(System.CurrentDirectory + (Time.Seconds - start).ToString() + free.ToString());
+                    if (Directory.Exists("/bin")) { IO.WriteLn("bin"); }
+                }
+            }
+            """,
+        ["refs"] = """
+            program Refs
+            {
+                uses "/Source/System/System"
+                uses "/Source/System/IO"
+                int total;
+                Swap(ref int a, ref int b) { int t = a; a = b; b = t; }
+                Add(ref int sum, int v) { sum = sum + v; }
+                Twice(ref int sum) { Add(ref sum, sum); }
+                Hopper()
+                {
+                    int x = 1;
+                    int y = 2;
+                    Swap(ref x, ref y);
+                    Add(ref total, x);
+                    Twice(ref total);
+                    Twice(ref y);
+                    IO.WriteLn(x.ToString() + y.ToString() + total.ToString());
+                }
+            }
+            """,
     };
 
     [Theory]
     [InlineData("consts")]
     [InlineData("enums")]
+    [InlineData("properties")]
+    [InlineData("refs")]
     [InlineData("switches")]
     public void Hc2CompilesWhatTheIdeCompiles(string name)
     {
