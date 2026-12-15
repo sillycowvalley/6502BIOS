@@ -34,7 +34,6 @@ unit Symbols
         Constant = 0b00100000,
         Data     = 0b01000000,
         Function = 0b01100000,
-        Global   = 0b10000000,
         
         Mask     = 0b11100000,
     }

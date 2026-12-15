@@ -9,7 +9,8 @@ public sealed record UsrFile(string Path, byte[] Data);
 /// <summary>
 /// The sources that go in the v2 board's <c>/usr</c>: every C file in <c>Applets/C/Samples</c> and
 /// <c>Applets/C/Tools</c> in <c>/usr/src/c</c>, every VM assembly file (<c>.vma</c>) in
-/// <c>Applets/VM/Samples</c> in <c>/usr/src/vasm</c>, the benchmarks
+/// <c>Applets/VM/Samples</c> and <c>Applets/VM/Tools</c> in <c>/usr/src/vasm</c>, every Hopper
+/// assembly file (<c>.hsa</c>) in <c>Applets/Hopper/VM/Samples</c> in <c>/usr/src/hasm</c>, the benchmarks
 /// (<c>Benchmarks/*.asm</c>) and the assembly samples (<c>Applets/Asm/Samples</c>) in <c>/usr/src/asm</c>, the Integer BASIC
 /// benchmarks (<c>Applets/Int/Samples/*.int</c>) in <c>/usr/src/int</c>, the Pascal benchmarks
 /// (<c>Applets/Pascal/Samples/*.pas</c>) in <c>/usr/src/pas</c>, and the units asm's programs use:
@@ -33,7 +34,7 @@ public static class UsrFiles
     {
         "/usr", "/usr/include", "/usr/include/system", "/usr/include/interface", "/usr/include/c", "/usr/include/pas",
         "/usr/lib", "/usr/lib/system", "/usr/lib/interface", "/usr/lib/c", "/usr/lib/pas",
-        "/usr/src", "/usr/src/c", "/usr/src/vasm", "/usr/src/asm", "/usr/src/int", "/usr/src/pas",
+        "/usr/src", "/usr/src/c", "/usr/src/vasm", "/usr/src/hasm", "/usr/src/asm", "/usr/src/int", "/usr/src/pas",
         "/usr/man", "/usr/man/man1",
     };
 
@@ -48,6 +49,8 @@ public static class UsrFiles
         ("Applets/C/Samples", ".c", "/usr/src/c"),
         ("Applets/C/Tools", ".c", "/usr/src/c"),
         ("Applets/VM/Samples", ".vma", "/usr/src/vasm"),
+        ("Applets/VM/Tools", ".vma", "/usr/src/vasm"),
+        ("Applets/Hopper/VM/Samples", ".hsa", "/usr/src/hasm"),
         ("Benchmarks", ".asm", "/usr/src/asm"),
         ("Applets/Asm/Samples", ".asm", "/usr/src/asm"),
         ("Applets/Int/Samples", ".int", "/usr/src/int"),

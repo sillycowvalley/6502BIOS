@@ -1,11 +1,11 @@
 namespace Hopper6502.Hopper.Tests;
 
 /// <summary>The IDE's VM assembler: what it writes and what it refuses.</summary>
-public class VasmTests
+public class HasmTests
 {
     private static ProgramFile Assemble(string source)
     {
-        var result = Vasm.Assemble(source);
+        var result = Hasm.Assemble(source);
         Assert.True(result.Success, string.Join("\n", result.Messages));
         return result.Program!;
     }
@@ -67,7 +67,7 @@ public class VasmTests
     [InlineData("    RET 0\n", "a section")]
     public void ErrorsNameTheirLine(string source, string message)
     {
-        var result = Vasm.Assemble(source);
+        var result = Hasm.Assemble(source);
         Assert.False(result.Success);
         Assert.Contains(message, result.Messages[0].Text);
     }
@@ -76,14 +76,14 @@ public class VasmTests
     public void AJumpOutOfReachIsRefused()
     {
         string source = ".MAIN\nfar:\n" + string.Concat(Enumerable.Repeat("    NOT\n", 130)) + "    JMPB far\n";
-        var result = Vasm.Assemble(source);
+        var result = Hasm.Assemble(source);
         Assert.Contains("out of reach", result.Messages.Single().Text);
     }
 
     [Fact]
     public void TheSamplesAssemble()
     {
-        foreach (string file in Directory.GetFiles(TestPaths.Repo("Applets/VM/Samples"), "*.vma"))
-            Assert.True(Vasm.Assemble(File.ReadAllText(file)).Success, file);
+        foreach (string file in Directory.GetFiles(TestPaths.Repo("Applets/Hopper/VM/Samples"), "*.hsa"))
+            Assert.True(Hasm.Assemble(File.ReadAllText(file)).Success, file);
     }
 }

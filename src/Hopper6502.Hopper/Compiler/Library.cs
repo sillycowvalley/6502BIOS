@@ -2,7 +2,7 @@ namespace Hopper6502.Hopper.Compiler;
 
 /// <summary>
 /// The library's <c>system;</c> members and the VM code each is (<c>Applets/Hopper/Source/System</c>,
-/// <c>Applets/VM/Docs/VM.md</c>'s services). A member is named <c>Unit.Name(types)</c>.
+/// <c>Applets/Hopper/VM/Docs/HVM.md</c>'s services). A member is named <c>Unit.Name(types)</c>.
 /// </summary>
 public static class Library
 {

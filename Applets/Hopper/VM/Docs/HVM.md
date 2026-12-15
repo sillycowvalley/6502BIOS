@@ -1,25 +1,27 @@
-# The Hopper VM and vasm
+# Hopper's VM, hvm, and hasm
 
-`vm` (in `/bin`, `Applets/VM/VM.asm`) runs Hopper VM programs: the bytecode the IDE's Hopper
-compiler and `vasm` write ([Docs/Hopper.md](../../../Docs/Hopper.md)). `vasm` (in `/bin`,
-`Applets/VM/vasm.asm`) assembles a `.vma` file into one. The IDE's assembler,
-`src/Hopper6502.Hopper/Vasm.cs`, writes the same bytes (`VasmTests` holds them to each other).
+`hvm` (in `/bin`, `Applets/Hopper/VM/hvm.asm`) runs Hopper programs: the bytecode the IDE's Hopper
+compiler and `hasm` write ([Docs/Hopper.md](../../../../Docs/Hopper.md)). `hasm` (in `/bin`,
+`Applets/Hopper/VM/hasm.asm`) assembles a `.hsa` file (Hopper bytecode source) into one. The IDE's
+assembler, `src/Hopper6502.Hopper/Hasm.cs`, writes the same bytes (`HasmTests` holds them to each
+other). The board's other VM, `vm` with `vasm` and `.vma` ([VMOverview.md](../../../VM/Docs/VMOverview.md)),
+is a separate applet with its own bytecode.
 
 ```
-/usr/src/vasm $ vasm sieve
+/usr/src/hasm $ hasm sieve
 sieve Created
-/usr/src/vasm $ sieve
+/usr/src/hasm $ hvm sieve
 10 iterations
 
 1899 primes
 ```
 
-A program has the BIOS's VM flag, so the shell runs `sieve` as `vm sieve`.
+A program has the BIOS's VM flag, as `vm`'s do; it runs as `hvm sieve`.
 
 | Part | Bytes |
 |---|---:|
-| `vm` | 13,468 |
-| `vasm` | 5,793 |
+| `hvm` | 13,469 |
+| `hasm` | 5,801 |
 
 ## The machine
 
@@ -48,7 +50,7 @@ second trampoline in the loader's zero page (`0x85`-`0x87`, free once the progra
 | `0xDC00` / `0xDD00` / `0xDE00` | The call stack: the return address's low byte, its page, the caller's `BP`; 255 calls |
 | `0xDF00` | The handlers, at each opcode's offset |
 
-`vm` takes these pages before anything else: a block from the heap's start up to `0xD900`, then one
+`hvm` takes these pages before anything else: a block from the heap's start up to `0xD900`, then one
 from there to the top (the heap cuts a block from the start of the first that is large enough),
 and the first back. The program, its globals and its objects share the rest of the heap.
 
@@ -118,16 +120,16 @@ so it never goes.
 | 12 | The image: constants and code, as the source gives them |
 | 12 + image | The fixups: a word each, the image offset of a word holding an image offset |
 
-`vm name` loads the file (`FileSize`, `FileLoad`), allocates the globals (cleared), adds the
+`hvm name` loads the file (`FileSize`, `FileLoad`), allocates the globals (cleared), adds the
 image's address to each fixup's word (or, for an offset past the image, the globals' address
-less the image's size), sets the break handler ([API.md](../../../Docs/API.md#break-handler)) and
+less the image's size), sets the break handler ([API.md](../../../../Docs/API.md#break-handler)) and
 runs from the entry. A file that is not one prints `Bad Binary`.
 
 ## Instructions
 
 Operands: **b** a byte (0-255, or -128..-1), **r** a signed byte (a jump from the byte after it),
 **w** a word, **a** an address in the program (relocated as it loads), **l** a local's offset (a
-byte). An instruction behind `EXT` is written by its name; vasm writes `EXT` and its number. In the stack effects the top
+byte). An instruction behind `EXT` is written by its name; hasm writes `EXT` and its number. In the stack effects the top
 is on the right; *s* is the second value, *t* the top. "Checked": a result out of range faults
 0x0D.
 
@@ -342,7 +344,7 @@ wherever it is.
 | 0x11 | The BIOS refused (`Chain`); a second file opened while one is open |
 | other | `Die`'s code |
 
-## vasm's language
+## hasm's language
 
 ```
 ; a comment
@@ -376,33 +378,33 @@ loop:                           ; a label, this method's own
 - An operand is a number (decimal, `0x` hex, `'c'`, with `-`), a constant, or a name: a label of the
   same method, a method, data or a global. A name may be used before it is defined; a constant may
   not.
-- `vasm` prints `name Created`, or a message and its line (`Undefined symbol on line 12`), and
+- `hasm` prints `name Created`, or a message and its line (`Undefined symbol on line 12`), and
   then leaves the exit status `Failed`.
 
 ## Figures
 
-The samples (`Applets/VM/Samples`, `/usr/src/vasm` on the board), from the Enter to the prompt
-(loading `vm` and the program included), at 14.7456 MHz:
+The samples (`Applets/Hopper/VM/Samples`, `/usr/src/hasm` on the board), from the Enter to the prompt
+(loading `hvm` and the program included), at 14.7456 MHz:
 
 | Program | Cycles | Seconds |
 |---|---:|---:|
-| `hello` | 328,577 | 0.022 |
+| `hello` | 312,417 | 0.021 |
 | `fibo` (Fibo(16), 3193 calls) | 2,715,945 | 0.18 |
 | `sieve` (10 iterations) | 217,878,697 | 14.78 |
 | `mandel` | 98,029,351 | 6.65 |
 | `crunch` | 90,226,102 | 6.12 |
 
 The samples use only the plain instructions; the compiler's code uses the fused ones, and runs
-Reggie's listings faster ([Docs/Hopper.md](../../../Docs/Hopper.md#210-size-and-speed)).
+Reggie's listings faster ([Docs/Hopper.md](../../../../Docs/Hopper.md#210-size-and-speed)).
 
-[Benchmarks/README.md](../../../Benchmarks/README.md#the-same-work-in-three-languages) sets them
-beside assembly and C. Tests: `tests/Hopper6502.Bios.Tests/VmTests.cs` (every instruction and
-service, the faults, Ctrl+C), `VasmTests.cs` (the board's vasm against the IDE's, its errors),
-`tests/Hopper6502.Hopper.Tests` (the tables, the IDE's Vasm).
+[Benchmarks/README.md](../../../../Benchmarks/README.md#the-same-work-in-three-languages) sets them
+beside assembly and C. Tests: `tests/Hopper6502.Bios.Tests/HvmTests.cs` (every instruction and
+service, the faults, Ctrl+C), `HasmTests.cs` (the board's hasm against the IDE's, its errors),
+`tests/Hopper6502.Hopper.Tests` (the tables, the IDE's Hasm).
 
 ## Open issues
 
-- Speed: the compiled sieve is 14 times assembly ([Docs/Hopper.md](../../../Docs/Hopper.md#210-size-and-speed)
+- Speed: the compiled sieve is 14 times assembly ([Docs/Hopper.md](../../../../Docs/Hopper.md#210-size-and-speed)
   has where its cycles go).
 - `MULL` gives the low 32 bits unchecked; `DIVL` of -2147483648 by -1 is not caught.
-- A `vm` start takes about 290,000 cycles: loading `vm` (12 KB) is most of it.
+- An `hvm` start takes about 310,000 cycles: loading `hvm` (13 KB) is most of it.

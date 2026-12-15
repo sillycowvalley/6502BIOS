@@ -2,7 +2,7 @@ unit Lists
 {
     friend Objects;
 
-    // The VM's lists (Applets/VM/Docs/VM.md): an object of type 4 whose elements follow its header,
+    // The VM's lists (Applets/Hopper/VM/Docs/HVM.md): an object of type 4 whose elements follow its header,
     // 2 bytes each (a word, an object) or 4 (a long), in a block with room for more; full, it moves
     // to a block twice as large. A list that changes while something else holds it is copied
     // first. A change reaches the list through the variable that holds it, G0: a slot when G0H is

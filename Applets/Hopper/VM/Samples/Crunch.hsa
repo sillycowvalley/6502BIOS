@@ -1,0 +1,79 @@
+; The Prime Number Cruncher: Interface Age, June 1980. N to 1000, K to 500, 60,195 trials.
+; The same work as C/Samples/crunch.c and Benchmarks/Crunch.asm: prints "Starting:", 1 and
+; the 168 primes to 997, then "Finished." (time it with the shell's time: `time crunch`).
+;
+;     printf("Starting:\n");
+;     for (n = 1; n <= 1000; n++) {
+;         composite = 0;
+;         for (k = 2; k <= 500; k++) {
+;             l = n / k;
+;             if (l == 0) break;
+;             if (l != 1) {
+;                 if (l * k == n) { composite = 1; break; }
+;             }
+;         }
+;         if (composite == 0) printf("%d ", n);
+;     }
+;     printf("%c\nFinished.\n", 7);
+;
+; Whole numbers, which the magazine allowed; every operand is positive, so the divide and
+; multiply are the VM's unsigned DIVU and MULU. Composite is where the code goes (a composite
+; N skips its print).
+.CONST
+    WriteChar       0
+    WriteString     1
+    WriteLn         2
+    WriteUInt       4
+
+.DATA
+    STARTING "Starting:"
+    FINISHED "Finished."
+
+.MAIN
+    ; locals: n 0, k 1, l 2
+    ENTER 3
+    PUSHC STARTING
+    SYS WriteString
+    SYS WriteLn
+    PUSHI1              ; for (n = 1; n <= 1000; n++)
+    STL 0
+nLoop:
+    PUSHIB 2            ; for (k = 2; k <= 500; k++)
+    STL 1
+kLoop:
+    PUSHL 0             ; l = n / k
+    PUSHL 1
+    DIVU
+    STL 2
+    PUSHL 2             ; if (l == 0) break: printed
+    JZB printN
+    PUSHL 2             ; if (l != 1)
+    PUSHI1
+    JEQ nextK
+    PUSHL 2             ; if (l * k == n): composite
+    PUSHL 1
+    MULU
+    PUSHL 0
+    JEQ nextN
+nextK:
+    INCLU 1             ; k++, while (k <= 500)
+    PUSHL 1
+    PUSHI 500
+    JLEU kLoop
+printN:
+    PUSHL 0             ; printf("%d ", n)
+    SYS WriteUInt
+    PUSHIB 32
+    SYS WriteChar
+nextN:
+    INCLU 0             ; n++, while (n <= 1000)
+    PUSHL 0
+    PUSHI 1000
+    JLEU nLoop
+    PUSHIB 7            ; printf("%c\nFinished.\n", 7)
+    SYS WriteChar
+    SYS WriteLn
+    PUSHC FINISHED
+    SYS WriteString
+    SYS WriteLn
+    RET 3

@@ -222,7 +222,7 @@ path, `bin/ls`; `HF3` in the v3 flash).
 ### /bin
 
 The v2 shell's commands (`ls`, `pwd`, `mkdir`, `rmdir`, `rm`, `mv`, `cp`, `cat`, `df`, `diskerr`, `hd`, `time`, `man`) and the
-tools `cc` (and `cc2`, its second half, which `cc` runs), `vasm`, `vm`, `edit`, `receive`, `asm`, `mku`, `int`, `pas` and `turbo` are programs
+tools `cc` (and `cc2`, its second half, which `cc` runs), `vasm`, `vm`, `hasm`, `hvm`, `edit`, `receive`, `asm`, `mku`, `int`, `pas` and `turbo` are programs
 in the card's `/bin` ([Shell.md](Shell.md)). The
 IDE builds them from `Applets\Commands` and the tools' folders:
 
@@ -246,7 +246,8 @@ the board, to compile, assemble or read there:
 | On the board | From |
 |---|---|
 | `/usr/src/c` | every `.c` file in `Applets\C\Samples` and `Applets\C\Tools` |
-| `/usr/src/vasm` | every `.vma` file in `Applets\VM\Samples` |
+| `/usr/src/vasm` | every `.vma` file in `Applets\VM\Samples` and `Applets\VM\Tools` |
+| `/usr/src/hasm` | every `.hsa` file in `Applets\Hopper\VM\Samples` (Hopper bytecode, for `hasm`) |
 | `/usr/src/asm` | the benchmarks (`Benchmarks\*.asm`) and samples (`Applets\Asm\Samples`), for `asm` ([Asm.md](Asm.md)) |
 | `/usr/src/int` | the benchmarks in Integer BASIC (`Applets\Int\Samples\*.int`), for `int` ([Int.md](../Applets/Int/Docs/Int.md)) |
 | `/usr/src/pas` | the benchmarks in Pascal (`Applets\Pascal\Samples\*.pas`), for `pas` ([Pas.md](../Applets/Pascal/Docs/Pas.md)) |
@@ -270,7 +271,7 @@ then `/usr/lib` go first, so the board finds their files early in the card's dir
 the emulator fills for a blank disk gets the C runtime (in `/usr/include/c`), its images (in
 `/usr/lib/c`) and their list too.
 
-Line ends go as LF alone (a Windows checkout's CR LF loses its CR). Names are made lower case (`Mandel.vma` becomes `mandel.vma`; a `.asm` name too long for the
+Line ends go as LF alone (a Windows checkout's CR LF loses its CR). Names are made lower case (`HexDump.VMA` becomes `hexdump.vma`; a `.asm` name too long for the
 card loses its `.asm`: `biosinterface`). A file (source or image) over 32767 bytes, the most a BIOS file holds, is left
 out, and the IDE says which (a warning in Messages, or on the Real Board Console's status line);
 none is now (`screenbuffer.asm`, the largest, is about 31 KB). It types `mkdir` for each folder,
@@ -318,12 +319,12 @@ commands and waiting for prompts is about 1%. Hex doubled every byte, so packing
 it too holds the file in RAM and saves it only once the `.` arrives. Copy File to Board and Send
 File to SBC use it.
 
-Blink, the sieve, Fibo, Mandelbrot and Interface Age (`crunch`) are there in the three languages,
+Blink, the sieve, Fibo, Mandelbrot and Interface Age (`crunch`) are there in four languages,
 doing the same work: `blink.c`, `sieve.c`, `mandel.c` and `crunch.c` in `/usr/src/c` (`cc sieve`),
 `blink.asm`, `sieve.asm`, `fibo.asm`, `mandelbrot.asm` and `crunch.asm` in `/usr/src/asm`
 (`asm sieve.asm sieve`), `blink.vma`, `sieve.vma`, `fibo.vma`, `mandel.vma` and `crunch.vma` in
-`/usr/src/vasm` (`vasm sieve`); then type the name
-in that folder. Their times are in `Benchmarks\README.md`.
+`/usr/src/vasm` (`vasm sieve`), and the same five as `.hsa` in `/usr/src/hasm` (`hasm sieve`); then
+type the name in that folder (`hvm sieve` for Hopper's). Their times are in `Benchmarks\README.md`.
 
 ### Using the applets
 

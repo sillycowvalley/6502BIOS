@@ -33,14 +33,14 @@ public class HopperCompilerTests
     private static HopperResult Compiles(string body, string declarations = "")
     {
         var result = Compile(Program(body, declarations));
-        Assert.True(result.Success, string.Join("\n", result.Messages) + "\n" + result.Vasm);
+        Assert.True(result.Success, string.Join("\n", result.Messages) + "\n" + result.Hasm);
         return result;
     }
 
     private static void Refused(string body, string message, string declarations = "")
     {
         var result = Compile(Program(body, declarations));
-        Assert.False(result.Success, result.Vasm);
+        Assert.False(result.Success, result.Hasm);
         Assert.Contains(message, string.Join("\n", result.Messages));
     }
 
@@ -93,7 +93,7 @@ public class HopperCompilerTests
     [InlineData("long l = 1;\n l = l + l;", "PUSHLL 0\n    PUSHLL 0\n    ADDL")]
     public void LiteralsTakeTheirTypeFromContext(string body, string code)
     {
-        string vasm = System.Text.RegularExpressions.Regex.Replace(Compiles(body).Vasm, "    ;[^\n]*", "");
+        string vasm = System.Text.RegularExpressions.Regex.Replace(Compiles(body).Hasm, "    ;[^\n]*", "");
         Assert.Contains(code, vasm);
     }
 
@@ -159,8 +159,8 @@ public class HopperCompilerTests
                 const int size = 8190;
                 const byte small = size / 1000;
             """);
-        Assert.Contains("PUSHI 16380", result.Vasm);
-        Assert.Contains("PUSHIB 8", result.Vasm);
+        Assert.Contains("PUSHI 16380", result.Hasm);
+        Assert.Contains("PUSHIB 8", result.Hasm);
         Refused("int i = 0;", "the constant 'a' depends on itself", "const int a = b;\n const int b = a;\n int g = a;");
     }
 
@@ -168,8 +168,8 @@ public class HopperCompilerTests
     public void AnOverloadIsChosenByItsArguments()
     {
         var result = Compiles("IO.Write('a');\n IO.Write(\"b\");");
-        Assert.Contains("SYS 0", result.Vasm);
-        Assert.Contains("SYS 1", result.Vasm);
+        Assert.Contains("SYS 0", result.Hasm);
+        Assert.Contains("SYS 1", result.Hasm);
     }
 
     private const string Colours = """
@@ -188,7 +188,7 @@ public class HopperCompilerTests
     [InlineData("Colour[3] cs;\n cs[1] = Colour.Blue;", "ANEW 2")]
     public void EnumsAndFlags(string body, string code)
     {
-        string vasm = System.Text.RegularExpressions.Regex.Replace(Compiles(body, Colours).Vasm, "    ;[^\n]*", "");
+        string vasm = System.Text.RegularExpressions.Regex.Replace(Compiles(body, Colours).Hasm, "    ;[^\n]*", "");
         Assert.Contains(code, vasm);
     }
 
@@ -220,7 +220,7 @@ public class HopperCompilerTests
     public void RecordsCompile(string body, string code)
     {
         var result = Compiles(body, Records.Replace("int X(Point p) { p.x = 1; return p.x; }", "").Replace("record Loop { Loop next; }", ""));
-        string vasm = System.Text.RegularExpressions.Regex.Replace(result.Vasm, "    ;[^\n]*", "");
+        string vasm = System.Text.RegularExpressions.Regex.Replace(result.Hasm, "    ;[^\n]*", "");
         Assert.Contains(code, vasm);
     }
 
@@ -243,7 +243,7 @@ public class HopperCompilerTests
     [InlineData("< <int> > l;", "LNEW 3")]
     public void ListsCompile(string body, string code)
     {
-        string vasm = System.Text.RegularExpressions.Regex.Replace(Compiles(body).Vasm, "    ;[^\n]*", "");
+        string vasm = System.Text.RegularExpressions.Regex.Replace(Compiles(body).Hasm, "    ;[^\n]*", "");
         Assert.Contains(code, vasm);
     }
 
@@ -270,7 +270,7 @@ public class HopperCompilerTests
     [InlineData("Operation[2] ops;", "ANEW 2")]
     public void DelegatesCompile(string body, string code)
     {
-        string vasm = System.Text.RegularExpressions.Regex.Replace(Compiles(body, Delegates).Vasm, "    ;[^\n]*", "");
+        string vasm = System.Text.RegularExpressions.Regex.Replace(Compiles(body, Delegates).Hasm, "    ;[^\n]*", "");
         Assert.Contains(code, vasm);
     }
 
@@ -296,7 +296,7 @@ public class HopperCompilerTests
     [Fact]
     public void ForeachHoldsTheCollection()
     {
-        string vasm = System.Text.RegularExpressions.Regex.Replace(Compiles("<int> l;\n foreach (var x in l) { }").Vasm, "    ;[^\n]*", "");
+        string vasm = System.Text.RegularExpressions.Regex.Replace(Compiles("<int> l;\n foreach (var x in l) { }").Hasm, "    ;[^\n]*", "");
         Assert.Contains("PUSHLR 0\n    STLR 1", vasm);          // the list held as the loop starts
         Assert.Contains("LGET 1", vasm);
         Assert.Contains("RELL 1", vasm);                        // and let go after it
@@ -315,7 +315,7 @@ public class HopperCompilerTests
     public void ADirectoryIsItsPath()
     {
         // a directory converts to and from its path with no code: Open holds the path it is given
-        string vasm = Compiles("directory d = Directory.Open(\"/\");", "    uses \"/Source/System/Directory\"\n").Vasm;
+        string vasm = Compiles("directory d = Directory.Open(\"/\");", "    uses \"/Source/System/Directory\"\n").Hasm;
         Assert.Contains("SYS 35", vasm);                        // Directory.Exists
         Assert.DoesNotContain("Directory.held", vasm);
     }

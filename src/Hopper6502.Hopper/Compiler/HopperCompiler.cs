@@ -28,7 +28,7 @@ public sealed class HopperResult
     public bool Success => Messages.Count == 0 && Program != null;
 
     /// <summary>The program as vasm source: what the compiler emitted, before it was assembled.</summary>
-    public string Vasm { get; set; } = "";
+    public string Hasm { get; set; } = "";
 
     public ProgramFile? Program { get; set; }
 
@@ -41,7 +41,7 @@ public sealed class HopperResult
 
 /// <summary>
 /// The Hopper compiler (stage 1, <c>Docs/Hopper.md</c>): a program and the units it uses, in Reggie-16's
-/// Hopper (<c>Hopper_Language.md</c>), to the new VM's bytecode, through <see cref="Vasm"/>.
+/// Hopper (<c>Hopper_Language.md</c>), to the new VM's bytecode, through <see cref="Hasm"/>.
 /// </summary>
 public sealed partial class HopperCompiler
 {
@@ -159,7 +159,7 @@ public sealed partial class HopperCompiler
         var compiler = new HopperCompiler(options ?? new HopperOptions());
         try
         {
-            result.Vasm = compiler.Run(path);
+            result.Hasm = compiler.Run(path);
         }
         catch (IOException ex)
         {
@@ -171,7 +171,7 @@ public sealed partial class HopperCompiler
             result.Messages.Add(new HopperMessage(ex.Place, ex.Message));
             return result;
         }
-        var assembled = Hopper.Vasm.Assemble(result.Vasm);
+        var assembled = Hopper.Hasm.Assemble(result.Hasm);
         if (!assembled.Success)
         {
             foreach (var m in assembled.Messages) result.Messages.Add(new HopperMessage(null, "vasm: " + m));

@@ -1,6 +1,6 @@
 unit Services
 {
-    // SYS n: the services (Applets/VM/Docs/VM.md). Each takes its arguments from the value stack
+    // SYS n: the services (Applets/Hopper/VM/Docs/HVM.md). Each takes its arguments from the value stack
     // and leaves its results there. Called with Y free (the handler keeps it in PCY); X comes in
     // through SPX and goes back as the stack's pointer.
 
@@ -424,7 +424,7 @@ unit Services
         PLX
     }
 
-    // the program's arguments: its own name is the first (the shell's "vm name ...")
+    // the program's arguments: its own name is the first ("hvm name ...")
     argCount()
     {
         LDX Runtime.SPX

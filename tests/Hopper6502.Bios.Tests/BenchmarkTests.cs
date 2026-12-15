@@ -36,6 +36,18 @@ public class BenchmarkTests
         return m;
     }
 
+    /// <summary>Hopper's VM on a card of its own, so the old VM's card (and its figures) stay as they were.</summary>
+    private static BiosMachine HopperMachine()
+    {
+        var m = new BiosMachine(boot: false);
+        m.Disk.Write("bin/hasm", Builds.Applet("Hopper/VM/hasm.asm").Image, true);
+        m.Disk.Write("bin/hvm", Builds.Applet("Hopper/VM/hvm.asm").Image, true);
+        m.Disk.Write("hhello.hsa", Sample("Hopper/VM/Samples/Hello.hsa"), false);
+        m.Disk.Write("hsieve.hsa", Sample("Hopper/VM/Samples/Sieve.hsa"), false);
+        m.Boot();
+        return m;
+    }
+
     private static long Measure(BoardConsole m, string line)
     {
         m.Mark();
@@ -80,8 +92,12 @@ public class BenchmarkTests
         Report("cc hello, pre-built units", MeasureChained(ci, "cc hello"), Recorded.CcHelloImages);
         Report("hello (compiled hello.c)", Measure(c, "hello"), Recorded.RunHello);
         Report("vasm vhello", Measure(m, "vasm vhello"), Recorded.Vasm);
-        Report("vasm vsieve (Sieve.vma, 109 lines)", Measure(m, "vasm vsieve"), Recorded.VasmSieve);
+        Report("vasm vsieve (Sieve.vma, 148 lines)", Measure(m, "vasm vsieve"), Recorded.VasmSieve);
         Report("vhello (a VM program) through vm", Measure(m, "vhello"), Recorded.Vm);
+        var h = HopperMachine();
+        Report("hasm hhello", Measure(h, "hasm hhello"), Recorded.Hasm);
+        Report("hasm hsieve (Sieve.hsa, 109 lines)", Measure(h, "hasm hsieve"), Recorded.HasmSieve);
+        Report("hvm hhello (a Hopper program)", Measure(h, "hvm hhello"), Recorded.Hvm);
         Report("SYSTEST MATH (Long maths)", Measure(m, "systest MATH"), Recorded.Math);
         Report("SYSTEST HEAP (heap stress)", Measure(m, "systest HEAP"), Recorded.Heap);
         Report("systest CFILE (fputc, fwrite, fgetc, fread)", Measure(m, "systest CFILE"), Recorded.CFile);
@@ -189,9 +205,12 @@ public class BenchmarkTests
         public const long CcHello = 2_976_598;
         public const long CcHelloImages = 3_134_917;
         public const long RunHello = 66_715;
-        public const long Vasm = 330_784;
-        public const long VasmSieve = 779_662;
-        public const long Vm = 328_577;
+        public const long Vasm = 310_121;
+        public const long VasmSieve = 876_494;
+        public const long Vm = 158_822;
+        public const long Hasm = 329_208;
+        public const long HasmSieve = 778_086;
+        public const long Hvm = 312_417;
         public const long Math = 1_495_642;
         public const long Heap = 42_386_101;
         public const long EditOpen = 1_343_315;

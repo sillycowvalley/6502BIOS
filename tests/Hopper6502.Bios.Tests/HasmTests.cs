@@ -5,20 +5,20 @@ using Xunit.Abstractions;
 namespace Hopper6502.Bios.Tests;
 
 /// <summary>
-/// The board's vasm (Applets/VM/vasm.asm) against the IDE's <see cref="Vasm"/>: the same program
+/// The board's vasm (Applets/Hopper/VM/hasm.asm) against the IDE's <see cref="Hasm"/>: the same program
 /// files, byte for byte; and its errors.
 /// </summary>
-public class VasmTests
+public class HasmTests
 {
     private readonly ITestOutputHelper log;
 
-    public VasmTests(ITestOutputHelper log) { this.log = log; }
+    public HasmTests(ITestOutputHelper log) { this.log = log; }
 
     private static BiosMachine Board(params (string Name, string Source)[] sources)
     {
         var m = new BiosMachine(boot: false);
-        m.Disk.Write("bin/vasm", Builds.Applet("VM/vasm.asm").Image, true);
-        m.Disk.Write("bin/vm", Builds.Applet("VM/VM.asm").Image, true);
+        m.Disk.Write("bin/hasm", Builds.Applet("Hopper/VM/hasm.asm").Image, true);
+        m.Disk.Write("bin/hvm", Builds.Applet("Hopper/VM/hvm.asm").Image, true);
         foreach (var (name, source) in sources) m.Disk.Write(name, Encoding.ASCII.GetBytes(source), false);
         m.Boot();
         return m;
@@ -32,30 +32,29 @@ public class VasmTests
     }
 
     public static IEnumerable<object[]> Samples() =>
-        Directory.GetFiles(TestPaths.Repo("Applets/VM/Samples"), "*.vma").Select(f => new object[] { Path.GetFileName(f) });
+        Directory.GetFiles(TestPaths.Repo("Applets/Hopper/VM/Samples"), "*.hsa").Select(f => new object[] { Path.GetFileName(f) });
 
     [Theory]
     [MemberData(nameof(Samples))]
     public void TheBoardWritesWhatTheIdeWrites(string sample)
     {
-        string source = File.ReadAllText(TestPaths.Repo(Path.Combine("Applets/VM/Samples", sample)));
+        string source = File.ReadAllText(TestPaths.Repo(Path.Combine("Applets/Hopper/VM/Samples", sample)));
         string name = Path.GetFileNameWithoutExtension(sample).ToLowerInvariant();
-        var m = Board((name + ".vma", source));
-        Assert.Equal($"{name} Created\n", Run(m, "vasm " + name));
+        var m = Board((name + ".hsa", source));
+        Assert.Equal($"{name} Created\n", Run(m, "hasm " + name));
         var file = m.Disk.Files().Single(f => f.Name == name);
         Assert.False(file.Executable);
-        byte[] expected = Vasm.Assemble(source).Program!.ToBytes();
+        byte[] expected = Hasm.Assemble(source).Program!.ToBytes();
         Assert.Equal(expected, m.Disk.Read(name));
     }
 
     [Fact]
-    public void TheVmRunsWhatVasmWrites()
+    public void HvmRunsWhatHasmWrites()
     {
-        string source = File.ReadAllText(TestPaths.Repo("Applets/VM/Samples/Hello.vma"));
-        var m = Board(("hello.vma", source));
-        Run(m, "vasm hello");
-        Assert.Equal("Hello, World!\n", Run(m, "hello"));
-        Assert.Equal("Hello, World!\n", Run(m, "vm hello"));
+        string source = File.ReadAllText(TestPaths.Repo("Applets/Hopper/VM/Samples/Hello.hsa"));
+        var m = Board(("hello.hsa", source));
+        Run(m, "hasm hello");
+        Assert.Equal("Hello, World!\n", Run(m, "hvm hello"));
     }
 
     [Fact]
@@ -121,10 +120,10 @@ public class VasmTests
                 JMP loop
                 RET 0
             """;
-        var ide = Vasm.Assemble(source);
+        var ide = Hasm.Assemble(source);
         Assert.True(ide.Success, string.Join("\n", ide.Messages));
-        var m = Board(("ops.vma", source));
-        Assert.Equal("ops Created\n", Run(m, "vasm ops"));
+        var m = Board(("ops.hsa", source));
+        Assert.Equal("ops Created\n", Run(m, "hasm ops"));
         Assert.Equal(ide.Program!.ToBytes(), m.Disk.Read("ops"));
     }
 
@@ -138,25 +137,25 @@ public class VasmTests
     [InlineData(".CONST\n    A 1\n    A 2\n.MAIN\n", "Already defined")]
     public void ErrorsAreReported(string source, string message)
     {
-        var m = Board(("bad.vma", source));
-        string text = Run(m, "vasm bad");
+        var m = Board(("bad.hsa", source));
+        string text = Run(m, "hasm bad");
         Assert.Contains(message, text);
         Assert.DoesNotContain(m.Disk.Files(), f => f.Name == "bad");
-        Assert.False(Vasm.Assemble(source).Success);
+        Assert.False(Hasm.Assemble(source).Success);
     }
 
     [Fact]
     public void AMissingSourceIsReported()
     {
         var m = Board();
-        Assert.Contains("Source Not Found", Run(m, "vasm nothing"));
+        Assert.Contains("Source Not Found", Run(m, "hasm nothing"));
     }
 
     [Fact]
     public void VasmPrintsOnlyItsResult()
     {
-        var m = Board(("hello.vma", File.ReadAllText(TestPaths.Repo("Applets/VM/Samples/Hello.vma"))));
-        Assert.Equal("hello Created\n", Run(m, "vasm hello"));
+        var m = Board(("hello.hsa", File.ReadAllText(TestPaths.Repo("Applets/Hopper/VM/Samples/Hello.hsa"))));
+        Assert.Equal("hello Created\n", Run(m, "hasm hello"));
     }
 
     [Fact]
@@ -166,8 +165,8 @@ public class VasmTests
         var source = new StringBuilder(".MAIN\n");
         for (int i = 0; i < 3500; i++) source.Append($"L{i:D4}:\n");
         source.Append("    HALT\n");
-        var m = Board(("big.vma", source.ToString()));
-        string text = Run(m, "vasm big", 8_000_000_000);
+        var m = Board(("big.hsa", source.ToString()));
+        string text = Run(m, "hasm big", 8_000_000_000);
         Assert.Contains("Failed to create new label", text);
         Assert.DoesNotContain("Created", text);
         Assert.DoesNotContain(m.Disk.AllFiles(), f => f.Name == "big");

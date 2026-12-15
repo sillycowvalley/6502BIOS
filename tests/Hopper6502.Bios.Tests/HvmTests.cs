@@ -4,36 +4,36 @@ using Xunit.Abstractions;
 namespace Hopper6502.Bios.Tests;
 
 /// <summary>
-/// The Hopper VM (Applets/VM): programs assembled by the IDE's <see cref="Vasm"/>, run by vm on the
+/// The Hopper VM (Applets/Hopper/VM): programs assembled by the IDE's <see cref="Hasm"/>, run by vm on the
 /// board. Each test is a small program and what it must print.
 /// </summary>
-public class VmTests
+public class HvmTests
 {
     private readonly ITestOutputHelper log;
 
-    public VmTests(ITestOutputHelper log) { this.log = log; }
+    public HvmTests(ITestOutputHelper log) { this.log = log; }
 
     /// <summary>Assembles the source, puts it and vm on a card, boots and runs it; the output.</summary>
     internal static string Run(ITestOutputHelper log, string source, string command = "prog", long maxCycles = 400_000_000,
         Action<BiosMachine>? setUp = null)
     {
-        var result = Vasm.Assemble(source);
+        var result = Hasm.Assemble(source);
         Assert.True(result.Success, string.Join("\n", result.Messages));
         return RunProgram(log, result.Program!, command, maxCycles, setUp);
     }
 
-    /// <summary>Puts the program and vm on a card, boots and runs it; the output.</summary>
+    /// <summary>Puts the program and hvm on a card, boots and runs it (hvm name); the output.</summary>
     internal static string RunProgram(ITestOutputHelper log, ProgramFile program, string command = "prog", long maxCycles = 400_000_000,
         Action<BiosMachine>? setUp = null)
     {
         var m = new BiosMachine(boot: false);
-        m.Disk.Write("bin/vm", Builds.Applet("VM/VM.asm").Image, true);
+        m.Disk.Write("bin/hvm", Builds.Applet("Hopper/VM/hvm.asm").Image, true);
         m.Disk.Write(command.Split(' ')[0], program.ToBytes(), (byte)0x20);
         m.Boot();
         setUp?.Invoke(m);
         long start = m.Cycles;
         m.Mark();
-        m.Type(command + "\r");
+        m.Type("hvm " + command + "\r");
         m.WaitFor("\n", maxCycles);                        // the echoed line
         string text = m.WaitFor(m.Prompt, maxCycles).Replace("\r", "");
         text = text[..text.LastIndexOf("/ " + m.Prompt)];   // the prompt (at the root) may follow the output on its line
@@ -833,22 +833,22 @@ public class VmTests
     public void ABadFileIsRefused()
     {
         var m = new BiosMachine(boot: false);
-        m.Disk.Write("bin/vm", Builds.Applet("VM/VM.asm").Image, true);
+        m.Disk.Write("bin/hvm", Builds.Applet("Hopper/VM/hvm.asm").Image, true);
         m.Disk.Write("bad", System.Text.Encoding.ASCII.GetBytes("not a program"), (byte)0x20);
         m.Boot();
-        Assert.Contains("Bad Binary", m.Command("bad"));
-        Assert.Contains("usage: vm name", m.Command("vm"));
+        Assert.Contains("Bad Binary", m.Command("hvm bad"));
+        Assert.Contains("usage: hvm name", m.Command("hvm"));
     }
 
     [Fact]
     public void CtrlCStopsAProgram()
     {
-        var result = Vasm.Assemble(Main + "forever:\n    JMPB forever\n" + End);
+        var result = Hasm.Assemble(Main + "forever:\n    JMPB forever\n" + End);
         var m = new BiosMachine(boot: false);
-        m.Disk.Write("bin/vm", Builds.Applet("VM/VM.asm").Image, true);
+        m.Disk.Write("bin/hvm", Builds.Applet("Hopper/VM/hvm.asm").Image, true);
         m.Disk.Write("spin", result.Program!.ToBytes(), (byte)0x20);
         m.Boot();
-        m.Type("spin\r");
+        m.Type("hvm spin\r");
         m.Run(2_000_000);
         m.Type("\x03");
         m.WaitFor("$ ", 10_000_000);
@@ -858,7 +858,7 @@ public class VmTests
     [Fact]
     public void Fibo()
     {
-        Assert.Equal("Fibo (16) = 987\n", Output(File.ReadAllText(TestPaths.Repo("Applets/VM/Samples/Fibo.vma")), "fibo"));
+        Assert.Equal("Fibo (16) = 987\n", Output(File.ReadAllText(TestPaths.Repo("Applets/Hopper/VM/Samples/Fibo.hsa")), "fibo"));
     }
 
     [Theory]
@@ -867,7 +867,7 @@ public class VmTests
     [InlineData("Crunch")]
     public void ScratchSample(string name)
     {
-        string text = Run(log, File.ReadAllText(TestPaths.Repo($"Applets/VM/Samples/{name}.vma")), name.ToLowerInvariant(), 4_000_000_000);
+        string text = Run(log, File.ReadAllText(TestPaths.Repo($"Applets/Hopper/VM/Samples/{name}.hsa")), name.ToLowerInvariant(), 4_000_000_000);
         Assert.DoesNotContain("fault", text);
     }
 }

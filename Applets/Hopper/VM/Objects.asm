@@ -3,7 +3,7 @@ unit Objects
     friend Services;
     friend Lists;
 
-    // The VM's objects (Applets/VM/Docs/VM.md): strings and arrays, each a block from the BIOS's
+    // The VM's objects (Applets/Hopper/VM/Docs/HVM.md): strings and arrays, each a block from the BIOS's
     // heap (or a finished object in the image) holding how many holders it has. An object goes
     // when its count reaches 0; one that is about to change while another holds it is copied
     // first. The methods are called with Y free (the handler keeps it in PCY); X is the value

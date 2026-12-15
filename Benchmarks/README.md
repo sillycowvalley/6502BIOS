@@ -3,8 +3,10 @@
 The five regular benchmarks the maintainer runs on every machine, here as BIOS applets in
 Hopper Assembly. Each file is one benchmark. The C versions of four of them
 are samples for the board's own C compiler: `Applets/C/Samples/sieve.c`, `mandel.c`, `crunch.c`
-and `Fibo.c`. The same four are also in the Hopper VM's assembly: `Applets/VM/Samples/Sieve.vma`,
-`Fibo.vma`, `Mandel.vma` and `Crunch.vma` ([below](#the-same-work-in-three-languages)).
+and `Fibo.c`. Three
+are also in VM assembly: `Applets/VM/Samples/Sieve.vma`, `Fibo.vma` and `Mandel.vma`
+([below](#the-same-work-in-three-languages)), and the same four in Hopper's bytecode:
+`Applets/Hopper/VM/Samples/Sieve.hsa`, `Fibo.hsa`, `Mandel.hsa` and `Crunch.hsa`.
 
 Each one does exactly the work of the listing that defines it (the definitions are in the TTLSim
 repository, `Ida/Documentation`) and prints its result so it can be checked. None prints a time
@@ -86,8 +88,8 @@ line is ([Int.md](../Applets/Int/Docs/Int.md#how-it-is-built)). The tests are in
 
 All five are also Reggie-16's Hopper listings (TTLSim's `usr/src/hopper`), unchanged but for
 their comments: `Benchmarks/Sieve.hs`, `Fibo.hs`, `Mandelbrot.hs`, `NRL.hs` and `Crunch.hs`,
-compiled by the IDE's Hopper compiler ([Hopper.md](../Docs/Hopper.md)) and run by `vm` on the
-board, measured as above. Each prints Reggie's output: the sieve without the blank line, NRL
+compiled by the IDE's Hopper compiler ([Hopper.md](../Docs/Hopper.md)) and run by `hvm` on the
+board (`hvm sieve`), measured as above. Each prints Reggie's output: the sieve without the blank line, NRL
 without its title.
 
 | Benchmark | File | Cycles | Seconds at 14.7456 MHz | Against assembly |
@@ -142,31 +144,35 @@ the same work. Install /usr puts them on the board in
 | Hopper Assembly | `asm sieve.asm sieve` | `sieve` |
 | C | `cc sieve` | `sieve` |
 | VM assembly | `vasm sieve` | `sieve` (runs through `vm`) |
-| Hopper | Compiled in the IDE from `Benchmarks/Sieve.hs` (the board's compiler comes with stage 4 of [Hopper.md](../Docs/Hopper.md#7-stages)) | `sieve` (runs through `vm`) |
+| Hopper bytecode | `hasm sieve` (in `/usr/src/hasm`) | `hvm sieve` |
+| Hopper | Compiled in the IDE from `Benchmarks/Sieve.hs` (the board's compiler comes with stage 4 of [Hopper.md](../Docs/Hopper.md#7-stages)) | `hvm sieve` |
 
 The Hopper column is Reggie-16's listings (`Benchmarks/*.hs`), compiled by the IDE's compiler and
-run by `vm` on the board ([below](#hopper)). The VM-assembly versions build and run, and their
-output is checked; their figures are in [VM.md](../Applets/VM/Docs/VM.md#figures).
+run by `hvm` on the board ([above](#hopper)). The Hopper-bytecode versions (`.hsa`) build and run,
+and their output is checked; their figures are in
+[HVM.md](../Applets/Hopper/VM/Docs/HVM.md#figures).
 
 **Sieve**: 8191 flags, 10 iterations, the flags from the heap. Each prints `10 iterations`, a
 blank line and `1899 primes`. Built on the board and run there (14.7456 MHz, cycles from the Enter to
-the prompt):
+the prompt). These tables but the Hopper column are `SameWorkTests`: a card filled as Install /usr
+fills it, each built and run in its `/usr/src` folder, so a C figure here is a little more than the
+one above:
 
-| | Assembly | C | Hopper |
-|---|---:|---:|---:|
-| Seconds at 14.7456 MHz | 0.72 | 0.67 | 9.89 |
-| Cycles | 10,658,700 | 9,875,041 | 145,884,962 |
-| Against assembly | 1 x | 0.93 x | 13.7 x |
+| | Assembly | C | VM | Hopper |
+|---|---:|---:|---:|---:|
+| Seconds at 14.7456 MHz | 0.72 | 0.67 | 5.55 | 9.89 |
+| Cycles | 10,658,700 | 9,875,041 | 81,785,649 | 145,884,962 |
+| Against assembly | 1 x | 0.93 x | 7.7 x | 13.7 x |
 
 The assembly figure is the board's own `asm` build; the IDE's runs 0.72 s too, 5 bytes smaller
 ([Asm.md](../Docs/Asm.md#optimiser)).
 All three run Gilbreath's algorithm. The C is his listing, with indexes; cc turns its three loops
-into pointer loops ([CC.md](../Applets/C/Docs/CC.md#pointer-loops)). The assembly keeps addresses
-(`&flags[i]`, `&flags[k]`) and tests each loop at its bottom. The VM version is written as the
-Hopper compiler will write it: the flags are an array of bytes in a global, each element read and
-written through `AGETG` and `ASETG` (which check the index, and the array's holders before a
-write), the variables are locals, and each loop tests with a compare-and-jump (`JLE`, `JGT`); see
-[VM.md](../Applets/VM/Docs/VM.md).
+into pointer loops ([CC.md](../Applets/C/Docs/CC.md#pointer-loops)). The assembly and the VM
+keep addresses (`&flags[i]`, `&flags[k]`) and test each loop at its bottom; the VM version works
+on its locals directly: `READBL` and `WRITEBL` (through a local pointer), `ADDLL` (`k += prime`)
+and the compare-and-branch `BLELR` and `BGTLF`. Hopper's is Reggie's listing: the flags are an
+array of bytes, each element read and written through checked instructions (the index, and the
+array's holders before a write); see [Hopper.md](../Docs/Hopper.md#210-size-and-speed).
 
 **Blink**: the LED on pin 0 (PA0), one second on and one off, until a key, Ctrl+C or the NMI
 button (the BIOS's `SerialIsAvailable` is true for a break too); then it takes the key and prints
@@ -177,11 +183,11 @@ button (the BIOS's `SerialIsAvailable` is true for a break too); then it takes t
 back to `fibo`'s start ([CC.md](../Applets/C/Docs/CC.md#speed)): 1596 calls. Each leaf adds its n
 to one sum. Prints `Fibo (16) = 987`.
 
-| | Assembly | C | Hopper |
-|---|---:|---:|---:|
-| Seconds at 14.7456 MHz | 0.01 | 0.02 | 0.13 |
-| Cycles | 192,541 | 300,526 | 1,847,708 |
-| Against assembly | 1 x | 1.56 x | 9.6 x |
+| | Assembly | C | VM | Hopper |
+|---|---:|---:|---:|---:|
+| Seconds at 14.7456 MHz | 0.01 | 0.02 | 0.14 | 0.13 |
+| Cycles | 192,541 | 300,526 | 2,076,257 | 1,847,708 |
+| Against assembly | 1 x | 1.56 x | 10.8 x | 9.6 x |
 
 The C keeps `n` in zero page and pushes it around the first call only, after which it still reads
 it; `fibo(n - 1)` is a `DEC` of `n` itself, and each call starts with a check that the 6502 stack
@@ -189,14 +195,15 @@ has room ([CC.md](../Applets/C/Docs/CC.md#calls)). The assembly keeps `n` in X.
 
 **Mandelbrot**: the picture of the listing above (79 x 25 characters).
 
-| | Assembly | C | Hopper |
-|---|---:|---:|---:|
-| Seconds at 14.7456 MHz | 2.93 | 2.45 | 6.71 |
-| Cycles | 43,248,398 | 36,187,964 | 98,873,465 |
-| Against assembly | 1 x | 0.84 x | 2.3 x |
+| | Assembly | C | VM | Hopper |
+|---|---:|---:|---:|---:|
+| Seconds at 14.7456 MHz | 2.93 | 2.45 | 5.74 | 6.71 |
+| Cycles | 43,248,398 | 36,187,964 | 84,569,573 | 98,873,465 |
+| Against assembly | 1 x | 0.84 x | 2.0 x | 2.3 x |
 
-`Mandel.vma` keeps its variables as locals (signed ints) and makes every multiplication and
-division with the VM's signed `MUL` and `DIV` (checked, truncated toward zero). These are quick for
+`Mandel.vma` keeps its variables as signed words in zero page and makes every multiplication
+and division with the VM's signed `MULI` and `DIVI` (truncated toward zero); Hopper's with its
+checked `MUL` and `DIV`. These are quick for
 small numbers: the smaller operand multiplies, stopping when its bits run out, and a divisor
 below 256 (50 and 100 here) divides a byte at a time.
 
@@ -204,14 +211,15 @@ below 256 (50 and 100 here) divides a byte at a time.
 whole numbers ([Choices](#choices)). Prints `Starting:`, 1 and the 168 primes to 997, then
 `Finished.`
 
-| | Assembly | C | Hopper |
-|---|---:|---:|---:|
-| Seconds at 14.7456 MHz | 1.99 | 1.74 | 5.77 |
-| Cycles | 29,339,959 | 25,690,080 | 85,112,546 |
-| Against assembly | 1 x | 0.88 x | 2.9 x |
+| | Assembly | C | VM | Hopper |
+|---|---:|---:|---:|---:|
+| Seconds at 14.7456 MHz | 1.99 | 1.74 | 6.36 | 5.77 |
+| Cycles | 29,339,959 | 25,690,080 | 93,849,416 | 85,112,546 |
+| Against assembly | 1 x | 0.88 x | 3.2 x | 2.9 x |
 
 All three make every division and multiplication: the assembly with its own `udivide` and
-`umultiply`, the C through cc's runtime, the VM with its unsigned `DIVU` and `MULU`. The
+`umultiply`, the C through cc's runtime, the VM with its unsigned `DIVW` and `MULW`, Hopper with
+its checked `DIVU` and `MULU`. The
 assembly's `udivide` shifts and subtracts only for the quotient's bits that can be set: a divisor
 under 256 with the dividend's high byte under it (every trial here but K of 2 from N
 of 512 and K of 3 from N of 768), or a divisor of 256 or more, takes 8 passes, with the remainder in `A` for a small divisor;

@@ -1,14 +1,15 @@
-; Hello, World! on the Hopper VM: a string constant written by the WriteString service.
+; Simple Hello World program
 .CONST
-    WriteString     1
-    WriteLn         2
+    ZP.STR  0x1E
+
+    Print.String 0x22
 
 .DATA
-    HELLO "Hello, World!"
+    STR0 "Hello, World!\n"
 
 .MAIN
-    ENTER 0
-    PUSHC HELLO         ; the string (one more holder)
-    SYS WriteString     ; written, and its holder let go
-    SYS WriteLn
-    RET 0               ; the entry's return ends the program
+    PUSHD STR0          ; Push string address
+    POPZW ZP.STR          ; Marshal to BIOS
+    SYSCALL Print.String  ; Print it
+
+    HALT                  ; Return to BIOS

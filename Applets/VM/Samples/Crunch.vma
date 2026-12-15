@@ -17,63 +17,84 @@
 ;     printf("%c\nFinished.\n", 7);
 ;
 ; Whole numbers, which the magazine allowed; every operand is positive, so the divide and
-; multiply are the VM's unsigned DIVU and MULU. Composite is where the code goes (a composite
-; N skips its print).
+; multiply are the VM's unsigned DIVW and MULW. l stays on the stack for its three tests;
+; composite is where the code goes (a composite N skips its print).
 .CONST
-    WriteChar       0
-    WriteString     1
-    WriteLn         2
-    WriteUInt       4
+    ZP.TOP0         0x12
+    ZP.STR          0x1E
+    Print.String    0x22
+    Print.Char      0x24
+    Long.Print      0x3E
 
 .DATA
-    STARTING "Starting:"
-    FINISHED "Finished."
+    STARTING "Starting:\n"
+    FINISHED "\nFinished.\n"
 
 .MAIN
-    ; locals: n 0, k 1, l 2
-    ENTER 3
-    PUSHC STARTING
-    SYS WriteString
-    SYS WriteLn
-    PUSHI1              ; for (n = 1; n <= 1000; n++)
-    STL 0
+    ; locals (a word at n is BP+n and BP+n-1):
+    ; n      0
+    ; k      -2
+    ENTER 4
+
+    PUSHD STARTING
+    POPZW ZP.STR
+    SYSCALL Print.String
+
+    PUSHW1              ; for (n = 1; n <= 1000; n++)
+    POPLW 0
 nLoop:
-    PUSHIB 2            ; for (k = 2; k <= 500; k++)
-    STL 1
+    PUSHW 2             ; for (k = 2; k <= 500; k++)
+    POPLW -2
 kLoop:
-    PUSHL 0             ; l = n / k
-    PUSHL 1
-    DIVU
-    STL 2
-    PUSHL 2             ; if (l == 0) break: printed
-    JZB printN
-    PUSHL 2             ; if (l != 1)
-    PUSHI1
-    JEQ nextK
-    PUSHL 2             ; if (l * k == n): composite
-    PUSHL 1
-    MULU
-    PUSHL 0
-    JEQ nextN
+    PUSHLW 0            ; l = n / k
+    PUSHLW -2
+    DIVW
+    DUPW                ; if (l == 0) break: printed
+    PUSHW0
+    EQW
+    BNZF lZero
+    DUPW                ; if (l != 1)
+    PUSHW1
+    EQW
+    BNZF lOne
+    PUSHLW -2           ; if (l * k == n): composite
+    MULW
+    PUSHLW 0
+    EQW
+    BNZF nextN
+    BRAF nextK
+lOne:
+    DROPW
 nextK:
-    INCLU 1             ; k++, while (k <= 500)
-    PUSHL 1
-    PUSHI 500
-    JLEU kLoop
+    INCLW -2            ; k++, while (k <= 500)
+    PUSHLW -2
+    PUSHW 500
+    BLEWR kLoop
+    BRAF printN
+lZero:
+    DROPW
 printN:
-    PUSHL 0             ; printf("%d ", n)
-    SYS WriteUInt
-    PUSHIB 32
-    SYS WriteChar
+    PUSHLW 0            ; printf("%d ", n)
+    PUSHW0
+    POPZQ ZP.TOP0
+    SYSCALL Long.Print
+    PUSHB 32
+    POPA
+    SYSCALL Print.Char
 nextN:
-    INCLU 0             ; n++, while (n <= 1000)
-    PUSHL 0
-    PUSHI 1000
-    JLEU nLoop
-    PUSHIB 7            ; printf("%c\nFinished.\n", 7)
-    SYS WriteChar
-    SYS WriteLn
-    PUSHC FINISHED
-    SYS WriteString
-    SYS WriteLn
-    RET 3
+    INCLW 0             ; n++, while (n <= 1000)
+    PUSHLW 0
+    PUSHW 1000
+    BLEWR nLoop
+
+    PUSHB 7             ; printf("%c\nFinished.\n", 7)
+    POPA
+    SYSCALL Print.Char
+    PUSHD FINISHED
+    POPZW ZP.STR
+    SYSCALL Print.String
+
+    DROPW
+    DROPW
+    LEAVE
+    HALT

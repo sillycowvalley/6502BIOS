@@ -43,7 +43,7 @@ public class RegularBenchmarkTests
 
     /// <summary>
     /// Compiles the Hopper benchmark (Benchmarks/*.hs) with the IDE's compiler, puts it on the card as a VM
-    /// program beside /bin/vm, runs it as NAME and returns its output, without CRs.
+    /// program beside /bin/hvm, runs it as hvm NAME and returns its output, without CRs.
     /// </summary>
     private string RunHopper(string file, string name, long recorded)
     {
@@ -51,11 +51,11 @@ public class RegularBenchmarkTests
             new Hopper6502.Hopper.Compiler.HopperOptions { Root = TestPaths.Repo("Applets/Hopper") });
         Assert.True(result.Success, string.Join("\n", result.Messages));
         var m = new BiosMachine(boot: false);
-        m.Disk.Write("bin/vm", Builds.Applet("VM/VM.asm").Image, true);
+        m.Disk.Write("bin/hvm", Builds.Applet("Hopper/VM/hvm.asm").Image, true);
         byte[] bytes = result.Program!.ToBytes();
         m.Disk.Write(name, bytes, (byte)0x20);
         m.Boot();
-        return Time(m, name, bytes.Length, recorded);
+        return Time(m, "hvm " + name, bytes.Length, recorded);
     }
 
     /// <summary>Runs NAME, checks its cycles against the recorded figure and returns its output, without CRs.</summary>

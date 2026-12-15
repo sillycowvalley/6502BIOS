@@ -1,99 +1,98 @@
 unit Parser
 {
-    // vasm's parser: reads the .vma source a line at a time and writes the image as it goes
-    // (Applets/VM/Docs/VM.md). The IDE's Vasm (src/Hopper6502.Hopper/Vasm.cs) writes the same
-    // bytes.
-
-    uses "Image"
+    uses "Buffer"
     uses "Symbols"
     uses "Labels"
     uses "ForwardRefs"
     uses "OpCodes"
     uses "../System/Char"
-
-    const byte parserSlots = 0x70; // 0x70..0x7F, 0xC0..0xC7
-
-    const byte parserFlags    = parserSlots+0;   // bit 0: .MAIN seen; bit 7: a token pushed back
-    const byte bufferIndexL   = parserSlots+1;
-    const byte bufferIndexH   = parserSlots+2;
-    const byte currentChar    = parserSlots+3;
-    const byte tokenType      = parserSlots+4;
-    const byte tokenValueL    = parserSlots+5;
-    const byte tokenValueH    = parserSlots+6;
-    const byte tokenLength    = parserSlots+7;
-    const byte tokenBuffer    = parserSlots+8;   // the identifier or string (256 bytes)
-    const byte tokenBufferL   = parserSlots+8;
-    const byte tokenBufferH   = parserSlots+9;
-    const byte currentLineL   = parserSlots+10;
-    const byte currentLineH   = parserSlots+11;
-    const byte parserSection  = parserSlots+12;
-    const byte numberType     = parserSlots+13;
-    const byte opArguments    = parserSlots+14;  // the instruction's Arguments
-    const byte dataWidth      = parserSlots+15;  // 1: byte data, 2: word data
-    const byte opPart         = parserSlots+15;  // an instruction's operand part (code lines)
-
-    const byte EntryL         = 0xC0;            // .MAIN's image offset
-    const byte EntryH         = 0xC1;
-    const byte GlobalsL       = 0xC2;            // the globals' size
-    const byte GlobalsH       = 0xC3;
-    const byte nameValueL     = 0xC4;            // a name's value
-    const byte nameValueH     = 0xC5;
-    const byte nameType       = 0xC6;
-    const byte refKind        = 0xC7;            // 1: a jump, 0: an address
-
-    const string errDirective  = ".CONST, .DATA, .GLOBALS, .FUNC or .MAIN expected";
-    const string errMAINRequired = ".MAIN required";
-    const string errMAINSeen   = ".MAIN already seen";
-    const string errIdentifier = "Identifier expected";
-    const string errValue      = "Value expected";
-    const string errByte       = "Byte expected";
-    const string errAddress    = "Address expected";
-    const string errLabel      = "Label expected";
-    const string errOpCode     = "OpCode expected";
-    const string errEndOfLine  = "End of line expected";
-    const string errDefined    = "Already defined";
-    const string errUndefined  = "Undefined symbol";
-    const string errMemory     = "Out of memory";
-    const string errLabelAdd   = "Failed to create new label";
-
-    const string msgOnLine     = " on line ";
-    const string mainName      = "MAIN";
-    const string nameCONST     = ".CONST";
-    const string nameDATA      = ".DATA";
-    const string nameGLOBALS   = ".GLOBALS";
-    const string nameFUNC      = ".FUNC";
-    const string nameMAIN      = ".MAIN";
-    const string nameByte      = "byte";
-    const string nameWord      = "word";
-    const string nameLong      = "long";
-
+    
+    // Single base for easy relocation
+    const byte parserSlots = 0x70; // 0x70..0x7F
+    
+    const byte parserFlags    = parserSlots+0;
+    // Bit 0    - .MAIN seen
+    // Bit 1    - .CONST seen
+    // Bit 2    - .DATA seen
+    // Bit 3    - .FUNC or .MAIN seen
+    
+    // Bit 7 - token pushed back
+    
+    
+    const byte bufferIndexL = parserSlots+1;
+    const byte bufferIndexH = parserSlots+2;
+    
+    const byte currentChar  = parserSlots+3;  // Current character
+    const byte tokenType    = parserSlots+4;  // Type of current token
+    const byte tokenValueL  = parserSlots+5;  // Token value/pointer
+    const byte tokenValueH  = parserSlots+6;
+    const byte tokenLength  = parserSlots+7;  // Length of identifier/string
+    
+    // Token buffer for identifiers/strings
+    const byte tokenBuffer  = parserSlots+8;  // Pointer to allocated buffer
+    const byte tokenBufferL = parserSlots+8;
+    const byte tokenBufferH = parserSlots+9;
+    
+    const byte currentLineL = parserSlots+10;
+    const byte currentLineH = parserSlots+11;
+    
+    const byte parserSection = parserSlots+12;
+    
+    const byte numberType    = parserSlots+13;
+    
+    const byte currentFunctionID = parserSlots+14;
+    
+    const byte constantWidth     = parserSlots+15; // 0 - auto-size, 1 = bytes, 2 = words
+    
+    const string errDirectiveExpected  = ".DATA, .CONST, .MAIN or .FUNC expected";
+    const string errMAINRequired       = ".MAIN required";
+    const string errMAINSeen           = ".MAIN already seen";
+    const string errFUNCSeen           = ".DATA not allowed after functions";
+    const string errIdentifierExpected = "Identifier expected";
+    const string errNumberExpected     = "Number expected";
+    const string errCharExpected       = "Char expected";
+    const string errByteExpected       = "Byte expected";
+    const string errWordExpected       = "Word expected";
+    const string errIntExpected        = "Int expected";
+    const string errValueExpected      = "Value expected";
+    const string errSymbolAddFailed    = "Failed to create new symbol";
+    const string errLabelAddFailed     = "Failed to create new label";
+    const string errUndefinedSymbol    = "Undefined symbol";
+    const string errOpCodeExpected     = "OpCode expected";
+    const string errFunctionTooLarge   = "Function exceeds 256 byte limit";
+    
+    const string msgOnLine             = " on line ";
+    
+    const string mainName = "MAIN";
+    
+    // Token types
     enum TokenType
     {
         EOF        = 0,
-        Directive  = 1,   // .CONST, .DATA, .GLOBALS, .FUNC, .MAIN
-        Identifier = 2,
+        Directive  = 1,   // .CONST, .DATA, .MAIN, .FUNC
+        Identifier = 2,   // Label or instruction
         Number     = 3,
-        String     = 4,
-        Colon      = 5,
-        Comma      = 6,
-        NewLine    = 7,
+        String     = 4,   // String literal
+        Colon      = 5,   // :
+        Comma      = 6,   // ,
+        NewLine    = 7,   // End of line
     }
     flags NumberType
     {
         Byte   = 0b0001,  // 0..255
         Word   = 0b0011,  // 0..65535
-        Char   = 0b0100,  // -128..127
+        Char   = 0b0100,  // -128..127  
         Int    = 0b1100,  // -32768..32767
     }
+    
     enum Section
     {
         None,
         Const,
         Data,
-        Globals,
-        Code,
+        Func
     }
-
+    
     // Refill buffer from file
     refillBuffer()
     {
@@ -107,6 +106,35 @@ unit Parser
         STZ bufferIndexH
         SEC
     }
+    
+    ErrorLineValue()
+    {
+        LDA ZP.STRL
+        PHA
+        LDA ZP.STRH
+        PHA
+        
+        LDA #'0'
+        Print.Char();
+        LDA #'x'
+        Print.Char();
+        LDA tokenValueH
+        Print.Hex();
+        LDA tokenValueL
+        Print.Hex();
+        
+        Print.Space();
+        LDA #'-'
+        Print.Char();
+        Print.Space();
+        
+        
+        PLA
+        STA ZP.STRH
+        PLA
+        STA ZP.STRL
+        ErrorLine();
+    }                
     
     ErrorLineSTR()
     {
@@ -158,6 +186,19 @@ unit Parser
         Long.Print();
         Print.NewLine();
         CLC
+    }
+    
+    ErrorFunctionTooLarge()
+    {
+        LDA ZP.TOP0
+        Print.Hex();
+        Print.Space();
+        // size not ok
+        LDA #(errFunctionTooLarge / 256)
+        STA ZP.STRH
+        LDA #(errFunctionTooLarge % 256)
+        STA ZP.STRL
+        ErrorLine(); // does CLC
     }
     
     // Get next character -> A, store in currentChar
@@ -517,41 +558,78 @@ unit Parser
             next();
             PLX
         }
-        typeByValue();
-    }
-
-    // numberType from tokenValue (0..65535)
-    typeByValue()
-    {
-        LDA tokenValueH
-        if (Z)
+        CPX #3
+        if (C) // >= 3 digits?
         {
-            LDA tokenValueL
-            if (MI)
-            {
-                LDA # NumberType.Byte                    // 128..255
-            }
-            else
-            {
-                LDA # (NumberType.Byte | NumberType.Char)  // 0..127
-            }
+            LDA #NumberType.Word 
         }
         else
         {
-            if (MI)
-            {
-                LDA # NumberType.Word                    // 32768..65535
-            }
-            else
-            {
-                LDA # (NumberType.Word | NumberType.Int) // 256..32767
-            }
+            LDA # (NumberType.Byte | NumberType.Char)
         }
         STA numberType
+        
         LDA #TokenType.Number
         STA tokenType
-    }
+    } 
     
+    
+    Initialize()
+    {
+        // Allocate token buffer
+        LDA #0
+        STA ZP.ACCL
+        LDA #1  // 256 bytes
+        STA ZP.ACCH
+        Memory.Allocate();
+        if (NC)
+        { 
+            STZ tokenBufferL
+            STZ tokenBufferH
+            return;
+        }
+        
+        LDA ZP.IDXL
+        STA tokenBufferL
+        LDA ZP.IDXH
+        STA tokenBufferH
+        
+        STZ parserSection // no section
+        
+        STZ parserFlags
+        
+        // Get first character
+        refillBuffer();
+        if (C)
+        {
+            next();
+        }
+        
+        LDA #1
+        STA currentLineL
+        STZ currentLineH
+        
+        Symbols.Initialize();
+        Labels.Initialize();
+        ForwardRefs.Initialize();
+    }
+    Dispose()
+    {
+        LDA tokenBufferL
+        ORA tokenBufferH
+        if (NZ)
+        {
+            LDA tokenBufferL
+            STA ZP.IDXL
+            LDA tokenBufferH
+            STA ZP.IDXH
+            Memory.Free();
+        }
+        
+        Symbols.Dispose();
+        Labels.Dispose();
+        ForwardRefs.Dispose();
+    }
     
     UngetToken()
     {
@@ -686,926 +764,870 @@ unit Parser
         } // switch
     }
     
-
-    // STR = the message; C clear
-    error()
+    Parse()
     {
-        ErrorLine();
-        CLC
-    }
-
-    // A message, by its address in A (low) and Y (high): printed on its line; C clear
-    fail()
-    {
-        STA ZP.STRL
-        STY ZP.STRH
-        ErrorLine();
-        CLC
-    }
-
-    Initialize()
-    {
-        LDA #0
-        STA ZP.ACCL
-        LDA #1
-        STA ZP.ACCH
-        Memory.Allocate();
-        if (NC)
+        
+        loop
         {
-            STZ tokenBufferL
-            STZ tokenBufferH
-            return;
-        }
-        LDA ZP.IDXL
-        STA tokenBufferL
-        LDA ZP.IDXH
-        STA tokenBufferH
-        STZ parserSection
-        STZ parserFlags
-        STZ EntryL
-        STZ EntryH
-        STZ GlobalsL
-        STZ GlobalsH
-        STZ ForwardRefs.Function
-        refillBuffer();
-        if (C)
-        {
-            next();
-        }
-        LDA #1
-        STA currentLineL
-        STZ currentLineH
-        Symbols.Initialize();
-        Labels.Initialize();
-        ForwardRefs.Initialize();
-        SEC
-    }
+            GetToken();
 
-    Dispose()
-    {
-        LDA tokenBufferL
-        ORA tokenBufferH
-        if (NZ)
-        {
-            LDA tokenBufferL
-            STA ZP.IDXL
-            LDA tokenBufferH
-            STA ZP.IDXH
-            Memory.Free();
-        }
-        Symbols.Dispose();
-        Labels.Dispose();
-        ForwardRefs.Dispose();
-    }
+#ifdef DEBUG
+            Print.NewLine();                        
+            LDA tokenType
+            Print.Hex(); Print.Space();
+            LDA tokenType
+            switch (A)
+            {
+                case TokenType.Identifier:
+                case TokenType.Directive:
+                case TokenType.String:
+                {
+                    LDA tokenBufferL
+                    STA STRL
+                    LDA tokenBufferH
+                    STA STRH
+                    Print.String();
+                }
+                case TokenType.Number:
+                {
+                    LDA tokenValueH
+                    Print.Hex();
+                    LDA tokenValueL
+                    Print.Hex();
+                }
+            }
+#endif
 
-    // STR = the token's text
-    tokenSTR()
-    {
-        LDA tokenBufferL
-        STA ZP.STRL
-        LDA tokenBufferH
-        STA ZP.STRH
-    }
-
-    // Z if the token's text is the string at A (low), Y (high)
-    isToken()
-    {
-        STA ZP.NEXT0
-        STY ZP.NEXT1
-        tokenSTR();
-        String.Compare();
-        if (C)
-        {
-            LDA #0
-        }
-        else
-        {
-            LDA #1
-        }
-    }
-
-    // C if the next token ends the line (a newline or the end), else an error
-    endOfLine()
-    {
-        GetToken();
-        LDA tokenType
-        if (Z)
-        {
-            SEC
-            return;
-        }
-        CMP # TokenType.NewLine
-        if (Z)
-        {
-            SEC
-            return;
-        }
-        LDA #(errEndOfLine % 256)
-        LDY #(errEndOfLine / 256)
-        fail();
-    }
-
-    // TOP = the image offset
-    offset()
-    {
-        Image.Offset();
-    }
-
-    // Defines the token's name as A (its type) with the value TOP. C if new.
-    define()
-    {
-        PHA
-        tokenSTR();
-        PLA
-        Symbols.Add();
-        if (C) { return; }
-        LDA #(errDefined % 256)
-        LDY #(errDefined / 256)
-        ErrorLineSTR2();
-    }
-
-    // As fail(), with the token's text first
-    ErrorLineSTR2()
-    {
-        STA ZP.STRL
-        STY ZP.STRH
-        ErrorLineSTR();
-        CLC
-    }
-
-    // A value token (a number, or a constant's name): tokenValue and numberType. C if it is one.
-    value()
-    {
-        LDA tokenType
-        CMP # TokenType.Number
-        if (Z)
-        {
-            SEC
-            return;
-        }
-        CMP # TokenType.Identifier
-        if (NZ)
-        {
-            LDA #(errValue % 256)
-            LDY #(errValue / 256)
-            fail();
-            return;
-        }
-        tokenSTR();
-        Symbols.FindSymbol();          // TOP, A = its type
-        if (C)
-        {
-            STA nameType
-            AND # Symbols.SymbolType.Mask
-            CMP # Symbols.SymbolType.Constant
+            LDA tokenType
+            if (Z) { SEC break; }  // EOF
+            
+            CMP # TokenType.NewLine
             if (Z)
             {
-                LDA ZP.TOP0
-                STA tokenValueL
-                LDA ZP.TOP1
-                STA tokenValueH
-                LDA nameType
-                AND #0b00001111
-                STA numberType
-                SEC
-                return;
+                continue; // ignore newline
+            }
+            CMP # TokenType.Directive
+            if (Z)
+            {
+                // switch modes
+                LDY #1
+                LDA [tokenBuffer], Y
+                switch (A)
+                {
+                    case 'C': // .CONST
+                    {
+                        // parsing .CONST lines now  
+                        LDA # Section.Const
+                        STA parserSection 
+                    }
+                    case 'D': // .DATA
+                    {
+#ifdef UNIVERSAL
+                        LDA parserFlags
+                        AND #0b00001000 // Bit 3 - .MAIN or .FUNC seen
+                        if (NZ)
+                        {
+                            LDA #(errFUNCSeen / 256) STA ZP.STRH LDA #(errFUNCSeen % 256) STA ZP.STRL
+                            ErrorLine();    
+                            break;
+                        }
+#else                        
+                        if (BBS3, parserFlags) // Bit 3 - .MAIN or .FUNC seen
+                        {
+                            LDA #(errFUNCSeen / 256) STA ZP.STRH LDA #(errFUNCSeen % 256) STA ZP.STRL
+                            ErrorLine();    
+                            break;
+                        }
+#endif                        
+                        
+                        // parsing .DATA lines now    
+                        LDA # Section.Data
+                        STA parserSection
+                    }
+                    case 'M': // .MAIN
+                    {
+#ifdef UNIVERSAL
+                        LDA parserFlags
+                        AND #0b00001000
+                        if (NZ) // we were in a function
+                        {
+                            LDA currentFunctionID
+                            STA ZP.TOP0
+                            Buffer.CaptureFunctionEnd(); if (NC) { break; }
+                            ForwardRefs.Dispose(); if (NC) { break; } // Check for unresolved refs
+                            LDA #0b11110111
+                            AND parserFlags
+                            STA parserFlags
+                        }
+                        LDA parserFlags
+                        AND #0b00000001
+                        if (NZ) // Bit 0 - .MAIN seen
+                        {
+                            LDA #(errMAINSeen / 256) STA ZP.STRH LDA #(errMAINSeen % 256) STA ZP.STRL
+                            ErrorLine();    
+                            break;
+                        }
+                        LDA #0b00001001  // .MAIN seen, .MAIN or .FUNC seen
+                        ORA parserFlags 
+                        STA parserFlags
+#else                        
+                        if (BBS3, parserFlags) // we were in a function
+                        {
+                            LDA currentFunctionID
+                            STA ZP.TOP0
+                            Buffer.CaptureFunctionEnd(); if (NC) { break; }
+                            ForwardRefs.Dispose(); if (NC) { break; } // Check for unresolved refs
+                            RMB3 parserFlags
+                        }
+                        if (BBS0, parserFlags) // Bit 0 - .MAIN seen
+                        {
+                            LDA #(errMAINSeen / 256) STA ZP.STRH LDA #(errMAINSeen % 256) STA ZP.STRL
+                            ErrorLine();    
+                            break;
+                        }
+                        SMB0 parserFlags // .MAIN seen
+                        SMB3 parserFlags // .MAIN or .FUNC seen
+#endif
+                        
+                        
+                        LDA # (mainName % 256)
+                        STA STRL
+                        LDA # (mainName / 256)
+                        STA STRH
+                        
+                        // always function 2
+                        LDA #0x02                        
+                        STA TOP0
+                        STA currentFunctionID
+                        STZ TOP1
+                        
+                        Buffer.CaptureFunctionStart();
+                        
+                        LDA # ( SymbolType.Function | NumberType.Byte)
+                        // STR = name, TOP = ID
+                        Symbols.Add(); // STR ->
+                        if (NC)
+                        {
+                            LDA #(errSymbolAddFailed / 256) STA ZP.STRH LDA #(errSymbolAddFailed % 256) STA ZP.STRL
+                            ErrorLine();    
+                            break;
+                        }
+                        
+                        Labels.Dispose(); // reset labels
+                        
+                        // parsing function opcodes now
+                        LDA # Section.Func
+                        STA parserSection
+                    }
+                    case 'F': // .FUNC
+                    {
+#ifdef UNIVERSAL         
+                        LDA parserFlags            
+                        AND #0b00001000
+                        if (NZ) // we were in a function
+                        {
+                            LDA currentFunctionID
+                            STA ZP.TOP0
+                            Buffer.CaptureFunctionEnd(); if (NC) { break; }
+                            ForwardRefs.Dispose(); if (NC) { break; } // Check for unresolved refs
+                            LDA #0b11110111
+                            AND parserFlags
+                            STA parserFlags
+                        }
+#else
+                        if (BBS3, parserFlags) // we were in a function
+                        {
+                            LDA currentFunctionID
+                            STA ZP.TOP0
+                            Buffer.CaptureFunctionEnd(); if (NC) { break; }
+                            ForwardRefs.Dispose(); if (NC) { break; } // Check for unresolved refs
+                            RMB3 parserFlags
+                        }
+#endif
+                        GetToken();
+                        
+                        LDA tokenType
+                        CMP # TokenType.Identifier
+                        if (NZ)
+                        {
+                            LDA #(errIdentifierExpected / 256) STA ZP.STRH LDA #(errIdentifierExpected % 256) STA ZP.STRL
+                            ErrorLine();    
+                            break;
+                        }
+#ifdef UNIVERSAL
+                        LDA #0b00001000
+                        ORA parserFlags
+                        STA parserFlags
+#else                       
+                        SMB3 parserFlags // .MAIN or .FUNC seen
+#endif                        
+                        Buffer.GetNextFunctionNumber(); // -> TOP
+                        LDA ZP.TOP0
+                        STA currentFunctionID
+                        Buffer.CaptureFunctionStart();  // TOP ->
+                        
+                        LDA tokenBufferL
+                        STA STRL
+                        LDA tokenBufferH
+                        STA STRH
+                        
+                        LDA # ( SymbolType.Function | NumberType.Byte)
+                        Symbols.Add(); // STR ->
+                        if (NC)
+                        {
+                            LDA #(errSymbolAddFailed / 256) STA ZP.STRH LDA #(errSymbolAddFailed % 256) STA ZP.STRL
+                            ErrorLineSTR();    
+                            break;
+                        }
+                        
+                        Labels.Dispose(); // reset labels
+                                                // parsing function opcodes now    
+                        LDA # Section.Func
+                        STA parserSection
+                    }
+                }
+            }
+            else
+            {
+                LDX parserSection
+                switch (X)
+                {
+                    case Section.Const:
+                    {
+                        parseConstLine(); if (NC) { break; }
+                    }
+                    case Section.Data:
+                    {
+                        parseDataLine(); if (NC) { break; }
+                    }
+                    case Section.Func:
+                    {
+                        parseFuncLine(); if (NC) { break; }
+                    }
+                }
+            }
+        } // loop
+        if (C)
+        {
+#ifdef UNIVERSAL
+            LDA parserFlags
+            AND #0b00001000
+            if (NZ)
+            {
+                LDA currentFunctionID
+                STA ZP.TOP0
+                Buffer.CaptureFunctionEnd();
+                ForwardRefs.Dispose(); // Check for unresolved refs
+                LDA #0b11110111
+                AND parserFlags
+                STA parserFlags
+            }
+#else            
+            if (BBS3, parserFlags) // we were in a function
+            {
+                LDA currentFunctionID
+                STA ZP.TOP0
+                Buffer.CaptureFunctionEnd();
+                ForwardRefs.Dispose(); // Check for unresolved refs
+                RMB3 parserFlags
+            }
+#endif
+            if (C)
+            {
+#ifdef UNIVERSAL
+                LDA parserFlags
+                AND #0b00000001
+                if (Z) // Bit 0 - .MAIN seen
+                {
+                    LDA #(errMAINRequired / 256) STA ZP.STRH LDA #(errMAINRequired % 256) STA ZP.STRL
+                    ErrorLine();    
+                }
+#else                
+                if (BBR0, parserFlags) // Bit 0 - .MAIN seen
+                {
+                    LDA #(errMAINRequired / 256) STA ZP.STRH LDA #(errMAINRequired % 256) STA ZP.STRL
+                    ErrorLine();    
+                }
+#endif                
             }
         }
-        LDA #(errUndefined % 256)
-        LDY #(errUndefined / 256)
-        ErrorLineSTR2();
+#ifdef DEBUG        
+        PHP Symbols.Dump(); PLP
+        PHP Labels.Dump(); PLP
+#endif
     }
-
-    // A byte value: C if it fits -128..255
-    byteValue()
-    {
-        value();
-        if (NC) { return; }
-        LDA numberType
-        AND #0b00001010
-        if (Z)
-        {
-            SEC
-            return;
-        }
-        LDA #(errByte % 256)
-        LDY #(errByte / 256)
-        fail();
-    }
-
-    // emits tokenValue (a word)
-    emitWord()
-    {
-        LDA tokenValueL
-        Image.Emit();
-        LDA tokenValueH
-        Image.Emit();
-    }
-
-    // NAME value
+    
     parseConstLine()
     {
         LDA tokenType
         CMP # TokenType.Identifier
         if (NZ)
         {
-            LDA #(errIdentifier % 256)
-            LDY #(errIdentifier / 256)
-            fail();
+            LDA #(errIdentifierExpected / 256) STA ZP.STRH LDA #(errIdentifierExpected % 256) STA ZP.STRL
+            ErrorLine();    
             return;
         }
-        // keep the name: the value's token reuses the buffer
-        tokenSTR();
-        String.Length();
-        TAY
-        loop
-        {
-            LDA [tokenBuffer], Y
-            PHA
-            DEY
-            if (MI) { break; }
-        }
+        
         GetToken();
-        value();
-        if (NC)
+        
+        LDA tokenType
+        CMP # TokenType.Number
+        if (NZ)
         {
-            tokenSTR();
-            String.Length();
-            TAX
-            loop
-            {
-                PLA
-                DEX
-                if (MI) { break; }
-            }
+            LDA #(errNumberExpected / 256) STA ZP.STRH LDA #(errNumberExpected % 256) STA ZP.STRL
+            ErrorLine();    
             return;
         }
-        LDY #0
-        loop
-        {
-            PLA
-            STA [tokenBuffer], Y
-            if (Z) { break; }
-            INY
-        }
-        LDA tokenValueL
-        STA ZP.TOP0
+        
+        LDA tokenBufferL
+        STA STRL
+        LDA tokenBufferH
+        STA STRH
+        
         LDA tokenValueH
         STA ZP.TOP1
+        LDA tokenValueL
+        STA ZP.TOP0
+        
         LDA numberType
-        ORA # Symbols.SymbolType.Constant
-        define();
-        if (NC) { return; }
-        endOfLine();
+        ORA # SymbolType.Constant
+        Symbols.Add();
+        if (NC)
+        {
+            LDA #(errSymbolAddFailed / 256) STA ZP.STRH LDA #(errSymbolAddFailed % 256) STA ZP.STRL
+            ErrorLine();
+            return;
+        }
+        SEC
     }
-
-    // NAME "text" | byte NAME values | word NAME values
     parseDataLine()
     {
+        // syntax :  name value, value, value
         LDA tokenType
         CMP # TokenType.Identifier
         if (NZ)
         {
-            LDA #(errIdentifier % 256)
-            LDY #(errIdentifier / 256)
-            fail();
+            LDA #(errIdentifierExpected / 256) STA ZP.STRH LDA #(errIdentifierExpected % 256) STA ZP.STRL
+            ErrorLine();    
             return;
         }
-        STZ dataWidth
-        LDA #(nameByte % 256)
-        LDY #(nameByte / 256)
-        isToken();
+        
+        // Default to auto-size
+        STZ constantWidth
+        
+        // Check if this identifier is a size prefix ("byte" or "word")
+        LDA tokenLength
+        CMP #4
+        if (Z)  // Both "byte" and "word" are 4 characters
+        {
+            LDY #0
+            LDA [tokenBuffer], Y
+            
+            // Check for "byte"
+            CMP #'b'
+            if (Z)
+            {
+                INY
+                LDA [tokenBuffer], Y
+                CMP #'y'
+                if (Z)
+                {
+                    INY
+                    LDA [tokenBuffer], Y
+                    CMP #'t'
+                    if (Z)
+                    {
+                        INY
+                        LDA [tokenBuffer], Y
+                        CMP #'e'
+                        if (Z)
+                        {
+                            // Found "byte" prefix
+                            INC constantWidth  // constantWidth = 1
+                            GetToken();
+                            LDA tokenType
+                            CMP # TokenType.Identifier
+                            if (NZ)
+                            {
+                                LDA #(errIdentifierExpected / 256) STA ZP.STRH LDA #(errIdentifierExpected % 256) STA ZP.STRL
+                                ErrorLine();    
+                                return;
+                            }
+                        }
+                    }
+                }
+            }
+            
+            // Check for "word" (only if constantWidth still 0)
+            LDA constantWidth
+            if (Z)
+            {
+                LDY #0
+                LDA [tokenBuffer], Y
+                CMP #'w'
+                if (Z)
+                {
+                    INY
+                    LDA [tokenBuffer], Y
+                    CMP #'o'
+                    if (Z)
+                    {
+                        INY
+                        LDA [tokenBuffer], Y
+                        CMP #'r'
+                        if (Z)
+                        {
+                            INY
+                            LDA [tokenBuffer], Y
+                            CMP #'d'
+                            if (Z)
+                            {
+                                // Found "word" prefix
+                                LDA #2
+                                STA constantWidth
+                                GetToken();
+                                LDA tokenType
+                                CMP # TokenType.Identifier
+                                if (NZ)
+                                {
+                                    LDA #(errIdentifierExpected / 256) STA ZP.STRH LDA #(errIdentifierExpected % 256) STA ZP.STRL
+                                    ErrorLine();    
+                                    return;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        
+        // get the offset where this data element will start
+        Buffer.GetDataOffset(); // -> TOP
+        
+        
+        LDA tokenBufferL
+        STA STRL
+        LDA tokenBufferH
+        STA STRH
+        LDA ZP.TOP1
         if (Z)
         {
-            LDA #1
-            STA dataWidth
+            LDA # (SymbolType.Data | NumberType.Byte)
         }
         else
         {
-            LDA #(nameWord % 256)
-            LDY #(nameWord / 256)
-            isToken();
-            if (Z)
-            {
-                LDA #2
-                STA dataWidth
-            }
+            LDA # (SymbolType.Data | NumberType.Word)
         }
-        LDA dataWidth
-        if (NZ)
+        Symbols.Add();
+        if (NC)
         {
-            GetToken();
-            LDA tokenType
-            CMP # TokenType.Identifier
-            if (NZ)
-            {
-                LDA #(errIdentifier % 256)
-                LDY #(errIdentifier / 256)
-                fail();
-                return;
-            }
-        }
-        offset();
-        LDA # Symbols.SymbolType.Data
-        define();
-        if (NC) { return; }
-        LDA dataWidth
-        if (Z)
-        {
-            // a string constant: count 1, type 1 (a string), 0, length, capacity, characters, 0
-            GetToken();
-            LDA tokenType
-            CMP # TokenType.String
-            if (NZ)
-            {
-                LDA #(errValue % 256)
-                LDY #(errValue / 256)
-                fail();
-                return;
-            }
-            LDA #1
-            Image.Emit();
-            LDA #0
-            Image.Emit();
-            LDA #1
-            Image.Emit();
-            LDA #0
-            Image.Emit();
-            LDA tokenLength
-            Image.Emit();
-            LDA #0
-            Image.Emit();
-            LDA tokenLength
-            Image.Emit();
-            LDA #0
-            Image.Emit();
-            LDY #0
-            loop
-            {
-                LDA [tokenBuffer], Y
-                PHY
-                Image.Emit();
-                PLY
-                CPY tokenLength
-                if (Z) { break; }      // the 0 after them emitted
-                INY
-            }
-            endOfLine();
+            LDA #(errSymbolAddFailed / 256) STA ZP.STRH LDA #(errSymbolAddFailed % 256) STA ZP.STRL
+            ErrorLine();    
             return;
         }
         loop
         {
             GetToken();
-            value();
-            if (NC) { return; }
-            LDA tokenValueL
-            Image.Emit();
-            LDA dataWidth
-            CMP #2
-            if (Z)
-            {
-                LDA tokenValueH
-                Image.Emit();
-            }
-            GetToken();
             LDA tokenType
-            CMP # TokenType.Comma
-            if (Z) { continue; }
-            CMP # TokenType.NewLine
-            if (Z)
+            switch (A)
             {
-                SEC
-                break;
-            }
-            LDA tokenType
-            if (Z)
-            {
-                SEC
-                break;
-            }
-            LDA #(errEndOfLine % 256)
-            LDY #(errEndOfLine / 256)
-            fail();
-            break;
-        }
-    }
-
-    // word NAME | long NAME
-    parseGlobalsLine()
-    {
-        LDA #2
-        STA dataWidth
-        LDA #(nameWord % 256)
-        LDY #(nameWord / 256)
-        isToken();
-        if (NZ)
-        {
-            LDA #4
-            STA dataWidth
-            LDA #(nameLong % 256)
-            LDY #(nameLong / 256)
-            isToken();
-            if (NZ)
-            {
-                LDA #(errIdentifier % 256)
-                LDY #(errIdentifier / 256)
-                fail();
-                return;
-            }
-        }
-        GetToken();
-        LDA tokenType
-        CMP # TokenType.Identifier
-        if (NZ)
-        {
-            LDA #(errIdentifier % 256)
-            LDY #(errIdentifier / 256)
-            fail();
-            return;
-        }
-        LDA GlobalsL
-        STA ZP.TOP0
-        LDA GlobalsH
-        STA ZP.TOP1
-        LDA # Symbols.SymbolType.Global
-        define();
-        if (NC) { return; }
-        CLC
-        LDA GlobalsL
-        ADC dataWidth
-        STA GlobalsL
-        if (C) { INC GlobalsH }
-        endOfLine();
-    }
-
-    // The token is a name for a jump (A = 1) or an address (A = 0): its value now, or a
-    // reference to patch. The two bytes (or one) emitted.
-    nameOperand()
-    {
-        STA refKind
-        tokenSTR();
-        Labels.FindLabel();            // a label of this function: TOP
-        if (C)
-        {
-            LDA ZP.TOP0
-            STA nameValueL
-            LDA ZP.TOP1
-            STA nameValueH
-            LDA refKind
-            if (Z)
-            {
-                LDA nameValueL
-                Image.Emit();
-                LDA nameValueH
-                Image.Emit();
-                SEC
-                return;
-            }
-            // a jump back: target - (offset + 1)
-            offset();
-            SEC
-            LDA nameValueL
-            SBC ZP.TOP0
-            STA ZP.ACCL
-            LDA nameValueH
-            SBC ZP.TOP1
-            STA ZP.ACCH
-            LDA ZP.ACCL
-            if (Z) { DEC ZP.ACCH }
-            DEC ZP.ACCL
-            LDA ZP.ACCL
-            ASL A
-            LDA ZP.ACCH
-            ADC #0
-            if (NZ)
-            {
-                LDA #(ForwardRefs.ErrOutOfReach % 256)
-                LDY #(ForwardRefs.ErrOutOfReach / 256)
-                ErrorLineSTR2();
-                return;
-            }
-            LDA ZP.ACCL
-            Image.Emit();
-            SEC
-            return;
-        }
-        LDA refKind
-        if (Z)
-        {
-            tokenSTR();
-            Symbols.FindSymbol();
-            if (C)
-            {
-                STA nameType
-                AND # Symbols.SymbolType.Mask
-                CMP # Symbols.SymbolType.Global
-                if (NZ)
+                case TokenType.NewLine:
                 {
-                    LDA ZP.TOP0          // data or a function: known
-                    Image.Emit();
-                    LDA ZP.TOP1
-                    Image.Emit();
-                    SEC
-                    return;
+                    continue;
                 }
-            }
-        }
-        // later: a reference
-        offset();
-        tokenSTR();
-        LDA currentLineL
-        STA ZP.ACCL
-        LDA currentLineH
-        STA ZP.ACCH
-        LDA refKind
-        ForwardRefs.Add();
-        if (NC)
-        {
-            LDA #(errMemory % 256)
-            LDY #(errMemory / 256)
-            fail();
-            return;
-        }
-        LDA #0
-        Image.Emit();
-        LDA refKind
-        if (Z)
-        {
-            LDA #0
-            Image.Emit();
-        }
-        SEC
-    }
-
-    // [label:] [OPCODE [operand]]
-    parseCodeLine()
-    {
-        LDA tokenType
-        CMP # TokenType.Identifier
-        if (NZ)
-        {
-            LDA #(errOpCode % 256)
-            LDY #(errOpCode / 256)
-            fail();
-            return;
-        }
-        tokenSTR();
-        LDA tokenLength
-        OpCodes.FindOpCode();          // A = the opcode, Y = its Arguments
-        if (NC)
-        {
-            // not an instruction: a label (a colon leaves the token's text as it is)
-            GetToken();
-            LDA tokenType
-            CMP # TokenType.Colon
-            if (NZ)
-            {
-                LDA #(errOpCode % 256)
-                LDY #(errOpCode / 256)
-                fail();
-                return;
-            }
-            offset();
-            tokenSTR();
-            Labels.Add();
-            if (NC)
-            {
-                LDA #(errLabelAdd % 256)
-                LDY #(errLabelAdd / 256)
-                ErrorLineSTR2();
-                return;
-            }
-            offset();
-            tokenSTR();
-            ForwardRefs.PatchLabel();
-            if (NC) { return; }
-            GetToken();
-            LDA tokenType
-            if (Z)
-            {
-                SEC
-                return;
-            }
-            CMP # TokenType.NewLine
-            if (Z)
-            {
-                SEC
-                return;
-            }
-            CMP # TokenType.Identifier
-            if (NZ)
-            {
-                LDA #(errOpCode % 256)
-                LDY #(errOpCode / 256)
-                fail();
-                return;
-            }
-            tokenSTR();
-            LDA tokenLength
-            OpCodes.FindOpCode();
-            if (NC)
-            {
-                LDA #(errOpCode % 256)
-                LDY #(errOpCode / 256)
-                ErrorLineSTR2();
-                return;
-            }
-        }
-        STY opArguments
-        PHA
-        TYA
-        if (MI)
-        {
-            // behind EXT: EXT first
-            LDA # OpCodes.OpCode.EXT
-            Image.Emit();
-            LDA opArguments
-            AND #0x7F
-            STA opArguments
-        }
-        PLA
-        Image.Emit();
-        // the operand's parts, in order
-        LDA opArguments
-        ASL A
-        ADC opArguments                // C is clear: Arguments < 8
-        STA opPart                     // the parts' row: Arguments * 3
-        loop
-        {
-            LDY opPart
-            LDA OpCodes.ArgumentParts, Y
-            if (Z) { break; }
-            STA opArguments            // this part's kind
-            GetToken();
-            LDA tokenType
-            CMP # TokenType.Comma
-            if (Z) { GetToken(); }     // vasm's commas are spaces
-            parsePart();
-            if (NC) { return; }
-            INC opPart
-        }
-        endOfLine();
-    }
-
-    // One part of an instruction's operand (opArguments: its kind), the token read: emitted.
-    // C if it was good.
-    parsePart()
-    {
-        LDA opArguments
-        CMP # OpCodes.Arguments.Byte
-        if (Z)
-        {
-            byteValue();
-            if (NC) { return; }
-            LDA tokenValueL
-            Image.Emit();
-            SEC
-            return;
-        }
-        CMP # OpCodes.Arguments.Word
-        if (Z)
-        {
-            value();
-            if (NC) { return; }
-            emitWord();
-            SEC
-            return;
-        }
-        CMP # OpCodes.Arguments.Relative
-        if (Z)
-        {
-            LDA tokenType
-            CMP # TokenType.Identifier
-            if (NZ)
-            {
-                LDA #(errLabel % 256)
-                LDY #(errLabel / 256)
-                fail();
-                return;
-            }
-            LDA #1
-            nameOperand();
-            return;
-        }
-        // an address: a number, a constant, or a name (a fixup)
-        LDA tokenType
-        CMP # TokenType.Identifier
-        if (Z)
-        {
-            tokenSTR();
-            Symbols.FindSymbol();
-            if (C)
-            {
-                AND # Symbols.SymbolType.Mask
-                CMP # Symbols.SymbolType.Constant
-                if (Z)
+                case TokenType.String:
                 {
+                    LDY #0
+                    loop
+                    {
+                        LDA [tokenBuffer], Y
+                        if (Z) { break; }
+                        Buffer.Emit();
+                        INY
+                    }
+                    LDA #0
+                    Buffer.Emit();
+                }
+                case TokenType.Number:
+                {
+                    LDA tokenValueL
+                    Buffer.Emit();
+                    
+                    // Check constantWidth to determine emission mode
+                    LDA constantWidth
+                    if (Z)  // 0 = auto-size (current behavior)
+                    {
+                        LDA numberType
+                        AND # (NumberType.Byte | NumberType.Char)
+                        if (Z) // not Byte or Char?
+                        {
+                            LDA tokenValueH
+                            Buffer.Emit();
+                        }
+                    }
+                    else
+                    {
+                        CMP #2
+                        if (Z)  // 2 = word mode (always emit high byte)
+                        {
+                            LDA tokenValueH
+                            Buffer.Emit();
+                        }
+                        // else: 1 = byte mode (already emitted low byte only)
+                    }
+                }
+                
+                case TokenType.Identifier:
+                {
+                    LDA tokenBufferL
+                    STA STRL
+                    LDA tokenBufferH
+                    STA STRH
+                    
+                    // name in STR
+                    // C if found, NC if not
+                    // value in TOP0..1, type in A
+                    FindSymbol();
+                    if (NC)
+                    {
+                        
+                        LDA #(errUndefinedSymbol / 256) STA ZP.STRH LDA #(errUndefinedSymbol % 256) STA ZP.STRL
+                        ErrorLineSTR();    
+                        return;
+                    }
+                    STA numberType
+                    AND # SymbolType.Mask
+                    CMP # SymbolType.Constant
+                    if (NZ)
+                    {
+                        
+                        LDA #(errUndefinedSymbol / 256) STA ZP.STRH LDA #(errUndefinedSymbol % 256) STA ZP.STRL
+                        ErrorLineSTR();    
+                        return;
+                    }
                     LDA ZP.TOP0
-                    Image.Emit();
-                    LDA ZP.TOP1
-                    Image.Emit();
-                    SEC
-                    return;
-                }
-            }
-            offset();
-            Image.AddFixup();
-            LDA #0
-            nameOperand();
-            return;
-        }
-        value();
-        if (NC) { return; }
-        LDA numberType
-        AND # NumberType.Byte
-        if (Z)
-        {
-            LDA #(errAddress % 256)
-            LDY #(errAddress / 256)
-            fail();
-            return;
-        }
-        emitWord();
-        SEC
-    }
-
-    // A directive: C if it is one of the five
-    parseDirective()
-    {
-        LDA #(nameCONST % 256)
-        LDY #(nameCONST / 256)
-        isToken();
-        if (Z)
-        {
-            LDA # Section.Const
-            STA parserSection
-            endOfLine();
-            return;
-        }
-        LDA #(nameDATA % 256)
-        LDY #(nameDATA / 256)
-        isToken();
-        if (Z)
-        {
-            LDA # Section.Data
-            STA parserSection
-            endOfLine();
-            return;
-        }
-        LDA #(nameGLOBALS % 256)
-        LDY #(nameGLOBALS / 256)
-        isToken();
-        if (Z)
-        {
-            LDA # Section.Globals
-            STA parserSection
-            endOfLine();
-            return;
-        }
-        LDA #(nameMAIN % 256)
-        LDY #(nameMAIN / 256)
-        isToken();
-        if (Z)
-        {
-            LDA parserFlags
-            AND #1
-            if (NZ)
-            {
-                LDA #(errMAINSeen % 256)
-                LDY #(errMAINSeen / 256)
-                fail();
-                return;
-            }
-            LDA parserFlags
-            ORA #1
-            STA parserFlags
-            offset();
-            LDA ZP.TOP0
-            STA EntryL
-            LDA ZP.TOP1
-            STA EntryH
-            LDY #0                     // the name MAIN
-            loop
-            {
-                LDA mainName, Y
-                STA [tokenBuffer], Y
-                if (Z) { break; }
-                INY
-            }
-            STY tokenLength
-            function();
-            if (NC) { return; }
-            endOfLine();
-            return;
-        }
-        LDA #(nameFUNC % 256)
-        LDY #(nameFUNC / 256)
-        isToken();
-        if (Z)
-        {
-            GetToken();
-            LDA tokenType
-            CMP # TokenType.Identifier
-            if (NZ)
-            {
-                LDA #(errIdentifier % 256)
-                LDY #(errIdentifier / 256)
-                fail();
-                return;
-            }
-            function();
-            if (NC) { return; }
-            endOfLine();
-            return;
-        }
-        LDA #(errDirective % 256)
-        LDY #(errDirective / 256)
-        fail();
-    }
-
-    // A new function, named by the token, here
-    function()
-    {
-        offset();
-        LDA # Symbols.SymbolType.Function
-        define();
-        if (NC) { return; }
-        Labels.Dispose();
-        Labels.Initialize();
-        INC ForwardRefs.Function
-        LDA # Section.Code
-        STA parserSection
-        SEC
-    }
-
-    // The whole source. C if it assembled.
-    Parse()
-    {
-        loop
-        {
-            GetToken();
-            LDA tokenType
-            if (Z)
-            {
-                SEC
-                break;
-            }
-            CMP # TokenType.NewLine
-            if (Z) { continue; }
-            CMP # TokenType.Directive
-            if (Z)
-            {
-                parseDirective();
-                if (NC) { break; }
-                continue;
-            }
-            LDX parserSection
-            switch (X)
-            {
-                case Section.Const:
-                {
-                    parseConstLine();
-                }
-                case Section.Data:
-                {
-                    parseDataLine();
-                }
-                case Section.Globals:
-                {
-                    parseGlobalsLine();
-                }
-                case Section.Code:
-                {
-                    parseCodeLine();
+                    Buffer.Emit();
+                    
+                    LDA numberType
+                    AND # (NumberType.Byte | NumberType.Char)
+                    if (Z) // not Byte or Char?
+                    {
+                        LDA ZP.TOP1
+                        Buffer.Emit();
+                    }
                 }
                 default:
                 {
-                    LDA #(errDirective % 256)
-                    LDY #(errDirective / 256)
-                    fail();
+                    LDA #(errValueExpected / 256) STA ZP.STRH LDA #(errValueExpected % 256) STA ZP.STRL
+                    ErrorLine();    
+                    return;
                 }
             }
-            if (NC) { break; }
-            LDA Image.OutOfMemory
-            if (NZ)
+            
+            loop
             {
-                LDA #(errMemory % 256)
-                LDY #(errMemory / 256)
-                fail();
-                break;
+                GetToken();
+                LDA tokenType
+                CMP # TokenType.NewLine
+                if (NZ) { break; }
+            }
+            CMP #TokenType.Comma
+            if (NZ) 
+            {
+                UngetToken(); 
+                break; 
             }
         }
-        if (NC) { return; }
-        LDA parserFlags
-        AND #1
-        if (Z)
+        Buffer.UpdateDataSize();
+        SEC
+    }
+    parseFuncLine()
+    {
+        LDA tokenType
+        CMP # TokenType.Identifier
+        if (NZ)
         {
-            LDA #(errMAINRequired % 256)
-            LDY #(errMAINRequired / 256)
-            fail();
+            LDA #(errOpCodeExpected / 256) STA ZP.STRH LDA #(errOpCodeExpected % 256) STA ZP.STRL
+            ErrorLine();    
             return;
         }
-        offset();                      // TOP: the image's size
-        ForwardRefs.ResolveAll();
+        
+        LDA tokenBufferL
+        STA STRL
+        LDA tokenBufferH
+        STA STRH
+        
+        // Input: STR points to the opcode name to find, A = its length
+        // Output:
+        //   C if found, NC if not
+        //   OpCode in A
+        //   Arguments in Y
+        LDA tokenLength
+        OpCodes.FindOpCode();
+        if (NC)
+        {
+            GetToken();
+            CMP # TokenType.Colon
+            if (NZ)
+            {
+                // restore identifier            
+                LDA STRL
+                STA tokenBufferL
+                LDA STRH
+                STA tokenBufferH
+                
+                LDA #(errOpCodeExpected / 256) STA ZP.STRH LDA #(errOpCodeExpected % 256) STA ZP.STRL
+                ErrorLineSTR();
+                return;
+            }
+            
+            Buffer.GetCodeOffset();
+            
+            // label
+            // STR = name, TOP = ID
+            Labels.Add(); // STR ->
+            if (NC)
+            {
+                LDA STRL
+                STA tokenBufferL
+                LDA STRH
+                STA tokenBufferH
+                
+                LDA #(errLabelAddFailed / 256) STA ZP.STRH LDA #(errLabelAddFailed % 256) STA ZP.STRL
+                ErrorLineSTR();    
+                return;
+            }
+            // Patch any forward references to this label
+            ForwardRefs.Patch(); // STR = label name, TOP = label address
+            if (NC)
+            {
+                // Patch failed - but this shouldn't happen in normal cases
+                // Could add error handling here if needed
+            }
+            
+            
+            SEC
+            return;
+        }
+        Buffer.Emit(); // emit the opcode
+        
+        // the operands: one of a simple kind, or two or three for the combined kinds
+        switch (Y)
+        {
+            case Arguments.CharByte:
+            {
+                LDY # Arguments.Char
+                parseOperand(); if (NC) { return; }
+                LDY # Arguments.Byte
+                nextOperand(); if (NC) { return; }
+            }
+            case Arguments.CharChar:
+            {
+                LDY # Arguments.Char
+                parseOperand(); if (NC) { return; }
+                LDY # Arguments.Char
+                nextOperand(); if (NC) { return; }
+            }
+            case Arguments.CharCharByte:
+            {
+                LDY # Arguments.Char
+                parseOperand(); if (NC) { return; }
+                LDY # Arguments.Char
+                nextOperand(); if (NC) { return; }
+                LDY # Arguments.Byte
+                nextOperand(); if (NC) { return; }
+            }
+            default:
+            {
+                parseOperand(); if (NC) { return; }
+            }
+        }
+        
+        // function ID in TOP
+        LDA currentFunctionID
+        STA ZP.TOP0
+        Buffer.CheckFunctionSize();
+    }
+    
+    // A second or third operand (kind in Y), after an optional comma
+    nextOperand()
+    {
+        PHY
+        GetToken();
+        LDA tokenType
+        CMP # TokenType.Comma
+        if (NZ)
+        {
+            UngetToken();
+        }
+        PLY
+        parseOperand();
+    }
+    
+    // One operand of a simple kind (Y = Arguments): parse it and emit it. C on success.
+    // A label is a branch offset from the next byte, so a label must be the last operand.
+    parseOperand()
+    {
+        CPY # Arguments.None
+        if (Z) { SEC return; }
+        
+            PHY
+            
+            GetToken();
+            LDA tokenType
+            CMP # TokenType.Number
+            if (NZ)
+            {
+                CMP # TokenType.Identifier
+                if (NZ)
+                {
+                    PLY
+                    LDA #(errNumberExpected / 256) STA ZP.STRH LDA #(errNumberExpected % 256) STA ZP.STRL
+                    ErrorLineSTR();    
+                    return;
+                }
+       
+                LDA tokenBufferL
+                STA STRL
+                LDA tokenBufferH
+                STA STRH
+       
+                // name in STR
+                // C if found, NC if not
+                // value in TOP0..1, type in A
+                Symbols.FindSymbol();
+                if (NC)
+                {
+                    Labels.FindLabel();
+                    if (NC)
+                    {
+                        // Label not found - create forward reference
+                        Buffer.GetCodeOffset(); // Current position for patch
+                        ForwardRefs.Add(); // STR=label name, TOP=patch address
+                        if (NC)
+                        {
+                            PLY
+                            LDA #(errLabelAddFailed / 256) STA ZP.STRH LDA #(errLabelAddFailed % 256) STA ZP.STRL
+                            ErrorLineSTR();    
+                            return;
+                        }
+                        
+                        // Emit placeholder offset byte
+                        LDA #0
+                        Buffer.Emit();
+                        
+                        PLY
+                        SEC  // Continue processing successfully
+                        return;
+                    }
+                    LDA ZP.TOP0
+                    STA ZP.NEXT0
+                    LDA ZP.TOP1
+                    STA ZP.NEXT1
+                    
+                    Buffer.GetCodeOffset();
+                    INC TOP0 if (Z) { INC TOP1 } // +1 so the starting address is the next instruction (opcode has already been emitted, branch offset has not)
+                    
+                    // branch offset is always positive
+                    LDA ZP.TOP1
+                    CMP ZP.NEXT1
+                    if (Z)
+                    {
+                        LDA ZP.TOP0
+                        CMP ZP.NEXT0
+                    }
+                    if (C) // TOP >= NEXT
+                    {
+                        SEC
+                        LDA ZP.TOP0
+                        SBC ZP.NEXT0
+                        STA ZP.TOP0
+                        LDA ZP.TOP1
+                        SBC ZP.NEXT1
+                        STA ZP.TOP1
+                    }
+                    else
+                    {
+                        SEC
+                        LDA ZP.NEXT0
+                        SBC ZP.TOP0
+                        STA ZP.TOP0
+                        LDA ZP.NEXT1
+                        SBC ZP.TOP1
+                        STA ZP.TOP1
+                    }
+                    LDA # NumberType.Byte
+                } // not a symbol
+                STA numberType
+                
+                // could be a label offset, constant, ptr to data or ptr to function
+                LDA ZP.TOP0
+                STA tokenValueL
+                LDA ZP.TOP1
+                STA tokenValueH
+            } // not a number
+            PLY
+           
+            
+            switch (Y)
+            {
+                case Arguments.Byte:
+                {
+                    LDA numberType
+                    AND # NumberType.Byte
+                    if (Z) // not Byte?
+                    {
+                        LDA #(errByteExpected / 256) STA ZP.STRH LDA #(errByteExpected % 256) STA ZP.STRL
+                        ErrorLineValue();    
+                        return;
+                    }
+                    LDA tokenValueL
+                    Buffer.Emit();
+                }
+                case Arguments.Char:
+                {
+                    LDA numberType
+                    AND # NumberType.Char
+                    if (Z) // not Char?
+                    {
+                        LDA #(errCharExpected / 256) STA ZP.STRH LDA #(errCharExpected % 256) STA ZP.STRL
+                        ErrorLineValue();    
+                        return;
+                    }
+                    LDA tokenValueL
+                    Buffer.Emit();
+                }
+                case Arguments.Word:
+                {
+                    LDA numberType
+                    AND # NumberType.Word
+                    if (Z) // not Word?
+                    {
+                        LDA #(errWordExpected / 256) STA ZP.STRH LDA #(errWordExpected % 256) STA ZP.STRL
+                        ErrorLineValue();    
+                        return;
+                    }
+                    LDA tokenValueL
+                    Buffer.Emit();
+                    LDA tokenValueH
+                    Buffer.Emit();
+                }
+                case Arguments.Int:
+                {
+                    LDA numberType
+                    AND # NumberType.Int
+                    if (Z) // not Int?
+                    {
+                        LDA #(errIntExpected / 256) STA ZP.STRH LDA #(errIntExpected % 256) STA ZP.STRL
+                        ErrorLineValue();    
+                        return;
+                    }
+                    LDA tokenValueL
+                    Buffer.Emit();
+                    LDA tokenValueH
+                    Buffer.Emit();
+                }
+            }
+        SEC
     }
 }

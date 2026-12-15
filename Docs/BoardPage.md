@@ -71,7 +71,7 @@ board over its serial line and checks every file and flag against the release.
 
 | | |
 |---|---|
-| First visit | A fresh drive: `/bin` (every program in `Applets/Commands`, cc, cc2, asm, edit, int, vm, vasm, man, receive) and `/usr` (sources, unit images, man pages, benchmarks): the same files as the IDE's Install /bin and Install /usr. |
+| First visit | A fresh drive: `/bin` (every program in `Applets/Commands`, cc, cc2, asm, edit, int, vm, vasm, hvm, hasm, man, receive) and `/usr` (sources, unit images, man pages, benchmarks): the same files as the IDE's Install /bin and Install /usr. |
 | Kept | In this browser (IndexedDB, database `hopper6502-board`), saved about a second after the board writes. Clearing the browser's site data clears it. A private window may keep nothing: files last until the page closes. |
 | **Refresh** | Puts this release's `/bin` and `/usr` on the drive and restarts the board. Your own files stay. A release file you changed or deleted comes back as the release has it. |
 | Newer release | Each release has a stamp: a short hash of its BIOS ROM and its card, so it changes only when what Refresh puts on a drive changes. The drive keeps the stamp of the release that last filled its `/bin` and `/usr` (first boot, Refresh, Pave over; IndexedDB, beside the card). When the page's stamp differs (the page is always the newest release), or the drive has none (kept before stamps), a line above the console says a newer release is out, with a **Refresh** button; Refresh or Pave over hides it. `ReleaseStamp` (Core); tests in `BoardReleaseTests`. |
