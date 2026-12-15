@@ -1,6 +1,6 @@
 unit Writer
 {
-    friend Mku, Driver, AZ, Names, Store, OpTable, Source, Decls, Expr, Gen;
+    friend Mku, Driver, AZ, Names, Store, OpTable, Source, Decls, Expr, Gen, Opt;
 
     // mku's image writer: a unit's pre-built image (Docs/AsmUnits.md), as the IDE's
     // UnitImage.Build makes it, from asm's own reading, declarations and code. mku (mku.asm) is
@@ -1208,7 +1208,7 @@ unit Writer
         out();
         LDA #'U'
         out();
-        LDA #2                                // UnitImage.Version
+        LDA #3                                // UnitImage.Version
         out();
         LDX #0
         loop
@@ -1508,6 +1508,7 @@ unit Writer
         LDA # Gen.Pass.Emitting
         STA AZ.pass
         Gen.body();
+        Opt.Done();
         STZ inlineBody
         SEC
         LDA AZ.nodes
@@ -3277,7 +3278,7 @@ unit Writer
         CMP #'U'
         if (NZ) { CLC return; }
         LDA hdr+2
-        CMP #2                                // UnitImage.Version (an older one is made again)
+        CMP #3                                // UnitImage.Version (an older one is made again)
         if (NZ) { CLC return; }
         Source.ReadByte();                    // past the symbols looked at
         STA AZ.t1

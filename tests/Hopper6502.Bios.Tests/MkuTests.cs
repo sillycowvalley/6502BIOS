@@ -82,13 +82,13 @@ public class MkuTests
     }
 
     [Theory]
-    [InlineData("Applets/System/Float.asm", "usr/include/system/float", false, 18_821_774)]
-    [InlineData("Applets/System/Float.asm", "usr/include/system/float", true, 18_541_753)]
-    [InlineData("Applets/System/Long.asm", "usr/include/system/long", false, 12_301_258)]
-    [InlineData("Applets/System/screen.asm", "usr/include/system/screen", false, 15_841_512)]
-    [InlineData("Interface/ZeroPage.asm", "usr/include/interface/zeropage", false, 9_980_993)]
-    [InlineData("Applets/C/Runtime/CMath.asm", "usr/include/c/cmath", false, 6_420_664)]
-    [InlineData("Applets/C/Runtime/COled.asm", "usr/include/c/coled", false, 8_900_923)]
+    [InlineData("Applets/System/Float.asm", "usr/include/system/float", false, 20_961_993)]
+    [InlineData("Applets/System/Float.asm", "usr/include/system/float", true, 20_661_903)]
+    [InlineData("Applets/System/Long.asm", "usr/include/system/long", false, 12_941_265)]
+    [InlineData("Applets/System/screen.asm", "usr/include/system/screen", false, 16_401_605)]
+    [InlineData("Interface/ZeroPage.asm", "usr/include/interface/zeropage", false, 10_080_962)]
+    [InlineData("Applets/C/Runtime/CMath.asm", "usr/include/c/cmath", false, 7_060_679)]
+    [InlineData("Applets/C/Runtime/COled.asm", "usr/include/c/coled", false, 9_400_854)]
     public void MakesTheIdesImage(string repoPath, string boardPath, bool images, long recorded)
     {
         byte[] expected = IdeImage(repoPath);
@@ -232,7 +232,7 @@ public class MkuTests
     public void AsmBuildsTheSameWithImagesMkuMade(string sample)
     {
         // the C runtime's and System's images made on the board by mku, listed as Install /usr
-        // lists them: the program is the IDE's plain build, as with the IDE's images
+        // lists them: the program is the IDE's build as the board makes it, as with the IDE's images
         string name = Path.GetFileNameWithoutExtension(sample);
         var units = new[] { "usr/include/system/float", "usr/include/system/long", "usr/include/system/screen", "usr/include/interface/zeropage", "usr/include/c/cmath", "usr/include/c/coled" };
         var made = Card(false);
@@ -251,7 +251,7 @@ public class MkuTests
         long start = m.Cycles;
         Assert.Contains(name + ": ", CcTests.Compile(m, name));
         log.WriteLine($"cc and asm {name}.c, with mku's images: {m.Cycles - start:N0} cycles");
-        Assert.Equal(Hex(AsmImageTests.PlainOnCard(m, $"/c/{name}.asm")), Hex(m.Disk.Read("c/" + name)));
+        Assert.Equal(Hex(AsmImageTests.BoardOnCard(m, $"/c/{name}.asm")), Hex(m.Disk.Read("c/" + name)));
     }
 
     // ---- mku with no unit: every large unit in /usr/include, its image in /usr/lib, and /usr/lib/images ----
@@ -328,7 +328,7 @@ public class MkuTests
     public void AnImageWhoseUnitsChangedIsNotTrusted(string changed, string from, string to, string program, string unit)
     {
         // a unit the image took values from changed on the card after Install /usr: asm reads the
-        // unit's source (the program is the IDE's plain build of the sources as they are now), and
+        // unit's source (the program is the IDE's build, as the board makes it, of the sources as they are now), and
         // mku makes the image again
         var m = new BiosMachine(boot: false);
         m.Disk.Write("bin/asm", Builds.Applet("Asm/asm.asm").Image, true);
@@ -343,7 +343,7 @@ public class MkuTests
         m.Disk.Write("t/p.asm", Encoding.ASCII.GetBytes(program), false);
         m.Boot();
         Assert.Contains("p: ", Run(m, "asm /t/p.asm").Text);
-        Assert.Equal(Hex(AsmImageTests.PlainOnCard(m, "/t/p.asm")), Hex(m.Disk.Read("t/p")));
+        Assert.Equal(Hex(AsmImageTests.BoardOnCard(m, "/t/p.asm")), Hex(m.Disk.Read("t/p")));
         var (text, _) = Run(m, "mku");
         Assert.Contains($"/{unit}.u: ", text);
         Assert.DoesNotContain($"/{unit}.u: up to date", text);
@@ -368,7 +368,7 @@ public class MkuTests
         m.Disk.Write("t/p.asm", Encoding.ASCII.GetBytes(UsesLong), false);
         m.Boot();
         Assert.Contains("p: ", Run(m, "asm /t/p.asm").Text);
-        Assert.Equal(Hex(AsmImageTests.PlainOnCard(m, "/t/p.asm")), Hex(m.Disk.Read("t/p")));
+        Assert.Equal(Hex(AsmImageTests.BoardOnCard(m, "/t/p.asm")), Hex(m.Disk.Read("t/p")));
         var (text, _) = Run(m, "mku");
         Assert.Contains("/usr/lib/system/long.u: 2", text);
         Assert.Equal(Hex(IdeImage("Applets/System/Long.asm")), Hex(m.Disk.Read("usr/lib/system/long.u")));

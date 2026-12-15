@@ -3,7 +3,8 @@ program Asm
     // asm source [program]: assembles a Hopper Assembly BIOS applet on the board. The program
     // and the units it uses are read from the card; the program is written as 'program' (by
     // default the source's name without ".asm"), ready to run. The code is what the IDE's
-    // assembler makes without its optimiser (AssemblerOptions.Optimise = false), byte for byte.
+    // assembler makes with only the optimisations asm makes (AssemblerOptions.AsTheBoard; Opt),
+    // byte for byte.
     // Docs/Asm.md says what it takes; it runs as a 65C02S program.
     // "asm -r source": then runs the program, if it assembled (it chains "@name", a quiet line).
     // A failure leaves LastError not 0: the exit status (Docs/Shell.md).
@@ -24,6 +25,7 @@ program Asm
     uses "Source"
     uses "Decls"
     uses "Expr"
+    uses "Opt"
     uses "Gen"
     uses "Driver"
 

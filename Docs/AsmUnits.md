@@ -28,7 +28,8 @@ folder in it with `ls`, and removes `/usr/include/images` and every `/usr/includ
 it finds with `rm`, nothing else. On a card without them (the usual case) it types no `rm`.
 
 `UnitImage.Build` (`src/Hopper6502.Asm/UnitImage.cs`) builds an image with the IDE's assembler,
-assembling the unit as the plain build does (`Optimise = false`) after one unit it counts on
+assembling the unit as asm does (`AsTheBoard`: each method optimised on its own, an `inline`
+method's body as written) after one unit it counts on
 without a `uses`: Definitions, or CZP for the C runtime. Anything else a unit needs, it `uses`
 (`screen.asm` uses Serial). The bytes a relocation fills in are 0 in an image, so it does not
 depend on where the IDE put anything.
@@ -80,17 +81,17 @@ card, is not trusted and is made again. At 14 MHz:
 
 | Unit | Source | Image | mku |
 |---|---:|---:|---:|
-| `float.asm` | 25,313 | 4,528 | 18,821,774 cycles (1.34 s) |
-| `long.asm` | 13,316 | 2,326 | 12,301,258 (0.88 s) |
-| `screen.asm` | 16,301 | 5,184 | 15,841,512 (1.13 s) |
-| `zeropage.asm` | 12,303 | 3,754 | 9,980,993 (0.71 s) |
-| `cmath.asm` | 10,995 | 1,683 | 6,420,664 (0.46 s) |
-| `coled.asm` | 13,417 | 2,600 | 8,900,923 (0.64 s) |
+| `float.asm` | 25,313 | 4,461 | 20,961,993 cycles (1.50 s) |
+| `long.asm` | 13,316 | 2,266 | 12,941,265 (0.92 s) |
+| `screen.asm` | 16,301 | 5,146 | 16,401,605 (1.17 s) |
+| `zeropage.asm` | 12,303 | 3,754 | 10,080,962 (0.72 s) |
+| `cmath.asm` | 10,995 | 1,629 | 7,060,679 (0.50 s) |
+| `coled.asm` | 13,417 | 2,554 | 9,400,854 (0.67 s) |
 
 These include making `/usr/lib` and its folder (the card has none yet) and adding the unit to the list. Float and Long depend on `zeropage.asm`, CMath and COled
 on `czp.asm`, screen and ZeroPage on no other unit.
 
-mku's code is 18,441 bytes; its names and declarations grow down from 0xBE00, and the writer keeps
+mku's code is 20,431 bytes; its names and declarations grow down from 0xBE00, and the writer keeps
 its lists in 0xBE00-0xCFFF. It reads every unit from its source (as the IDE does), so that it sees
 what each depends on.
 
@@ -102,7 +103,7 @@ does it work out the image's path, by putting `/usr/lib` in place of `/usr/inclu
 place of `.asm`. A unit that is not listed is read from source and costs no lookup. It
 uses an image only if all of these still hold:
 
-- the version byte is 2 (an image of an older format is left alone);
+- the version byte is 3 (an image of an older format is left alone);
 - every symbol that the `#ifdef`, `#ifndef` and `#if` of the unit, and of the units it depends on,
   looked at is defined, or not, as it was when the image was built;
 - the unit's source, and the source of each unit it depends on, has the size and checksum the
@@ -185,7 +186,8 @@ has found it, the entry holds 0, 0 and then its declaration.
 
 A body has its size (2), its instruction count (1, for `switch`), and the addresses of the target
 table, its relocations and its uses (2 each), followed by its bytes. The bytes are laid out as
-the plain build lays them out. Long branches and jumps are relaxed already.
+asm lays them out: optimised method by method, an `inline` method's body as written. Long
+branches and jumps are relaxed already.
 
 - Relocations: how many there are (1), then each one: the bytes before it (2, counted from the end
   of the last), its form (1: 0 both bytes, 1 the low byte, 2 the high byte), an addend (2) and its
@@ -200,16 +202,16 @@ These figures are at 14 MHz on the v2 board, from `BenchmarkTests` and `AsmTests
 
 | | Without | With pre-built units |
 |---|---:|---:|
-| `cc hello` (cc, cc2, then asm) | 2,715,556 cycles | 2,869,338 |
-| asm `sieve.asm` | 4,330,362 (0.31 s) | 4,454,275 (0.32 s) |
-| asm `snake.asm` | 25,725,126 (1.84 s) | 21,809,464 (1.56 s) |
-| asm `fmandel.asm` | 23,672,507 (1.69 s) | 18,525,106 (1.32 s) |
-| Free after `hello.asm` | 33,022 bytes | 32,814 |
-| Free after `sieve.asm` | 30,517 | 30,309 |
-| Free after `snake.asm` | 10,648 | 13,273 |
-| Free after `fmandel.asm` | 9,475 | 13,915 |
+| `cc hello` (cc, cc2, then asm) | 2,829,072 cycles | 2,982,837 |
+| asm `sieve.asm` | 5,094,248 (0.36 s) | 5,218,971 (0.37 s) |
+| asm `snake.asm` | 30,754,752 (2.20 s) | 25,024,076 (1.79 s) |
+| asm `fmandel.asm` | 28,991,138 (2.07 s) | 20,360,153 (1.45 s) |
+| Free after `hello.asm` | 31,670 bytes | 31,462 |
+| Free after `sieve.asm` | 29,056 | 28,848 |
+| Free after `snake.asm` | 9,136 | 11,849 |
+| Free after `fmandel.asm` | 8,018 | 12,625 |
 
-asm's code is 13,202 bytes and ends at 0x3E91, so its arena starts at 0x3F00.
+asm's code is 15,071 bytes and ends at 0x45DF, so its arena starts at 0x4600.
 
 Without images, the only cost is one lookup, for `/usr/lib/images`, and the BIOS's directory
 filter ([BIOS.md](BIOS.md)) answers it without reading the card. With images, asm reads the list,
@@ -217,8 +219,8 @@ reads each listed unit's source (open already) once for its checksum, looks up i
 reads each unit the image depends on once for its checksum (`zeropage.asm`, 12 KB, for Float or
 Long; `czp.asm`, 1.7 KB, for CMath or COled). Every lookup reads the card's directory up to the
 file, so the image files, the list and the folders of `/usr/lib` also make lookups a little
-slower, cc's and cc2's included. A large unit repays that cost many times over: `fmandel` builds 22%
-faster with them than without and has 4,440 bytes more free.
+slower, cc's and cc2's included. A large unit repays that cost many times over: `fmandel` builds 30%
+faster with them than without and has 4,607 bytes more free.
 
 ## Open issues
 
