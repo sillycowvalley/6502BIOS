@@ -57,11 +57,13 @@ changing four lines of `oscar64/Compiler.cpp` (addresses only; code generation i
 | Find | Change to |
 |---|---|
 | `AddRegion(identZeroPage, 0x00e0, 0x00ff)` (Atari zero-page variables) | `0x0059, 0x0080` |
-| `AddRegion(identStartup, 0x2000, 0x2080)` (Atari, native) | `0x0b00, 0x0b80` |
-| `AddRegion(identMain, 0x2080, 0xbc00)` (Atari, native) | `0x0b80, 0xd800` |
+| `AddRegion(identStartup, 0x2000, 0x2080)` (Atari, native) | `0x0b00, 0x0b37` |
+| `AddRegion(identMain, 0x2080, 0xbc00)` (Atari, native) | `0x0b37, 0xd800` |
 | `mLinker->WriteXexFile(prgPath);` | `mLinker->WriteBinFile(prgPath);` |
 
-The output then is a raw image from `0x0B00`, written as `name.xex`. Oscar64 has no 65C02 option at
+The output then is a raw image from `0x0B00`, written as `name.xex`. The start-up (`crt.c`) is 55
+bytes, ending at `0x0B37`, so the code follows it with no padding (with `0x0b80` the files carried 73
+bytes of zeros). If the start-up ever grows, the link fails: then raise both `0x0b37`s to its end. Oscar64 has no 65C02 option at
 all.
 
 ## 2. The sources
@@ -69,6 +71,11 @@ all.
 Copy the five samples, unchanged, into `<scratch>/bench/src/`: `Applets/C/Samples/sieve.c`,
 `mandel.c`, `crunch.c`, `Fibo.c` and `fmandel.c` (the float Mandelbrot on the OLED; it needs the
 OLED and keyboard built-ins below).
+- **llvm-mos follows C on `fmandel.c`**: its literals (`0.0390625`, `2.0`, `4.0`) are `double`, so
+  it does that maths in `double` (3.4G cycles, 21K). For its `float` row, compile a copy with an
+  `f` on each literal (`srcf/fmandel.c`); `-fsingle-precision-constant` changes nothing. Its `-Os`
+  and `-Oz` builds of fmandel reset the board within 2M cycles (cause not found). cc and Oscar64
+  take the literals as `float`.
 - **cc65 cannot compile `fmandel.c`**: it has no `float` ("Integer expression expected", then an
   internal check failure). Its row says so. cc65 refuses an absolute `#include` path, so compile from copies.
 
@@ -221,7 +228,8 @@ dispatch:
   jmp (0x22)
 ```
 
-Build (fastest: `-O3`; `-Os` is within 4% and smaller; `-O2` is no faster):
+Build (fastest: `-O3`; for the size settings table also `-Os` and `-Oz` in place of `-O3`; `-O2` is
+no faster):
 
 ```
 <tc>/llvm/llvm-mos/bin/clang --config mos-common.cfg -mcpu=mosw65c02 -mlto-zp=103 -O3 \
@@ -289,7 +297,8 @@ void bios_free(void * p)
 #include "bios.c"
 ```
 
-Build (fastest overall: `-O2`; `-O3` is larger and no faster, except Fibo by 1%):
+Build (fastest overall: `-O2`, and `-Os` for the size settings table; `-O3` is larger and no faster,
+except Fibo by 1%):
 
 ```
 <tc>/oscar64/bin/oscar64 -tm=atari -n -O2 -rt=hopper_crt.c -i=<tc>/oscar64/include -o=NAME.bin o_NAME.c
@@ -351,7 +360,8 @@ dispatch:
         jmp ($0022)
 ```
 
-Build (fastest: `-Oirs -Cl`; `-Cl` static locals is up to 18% faster), with `CC65_HOME=<tc>/cc65`:
+Build (fastest: `-Oirs -Cl`; `-Cl` static locals is up to 18% faster; for the size settings table
+also `-O` and `-O -Cl` in place of `-Oirs -Cl`), with `CC65_HOME=<tc>/cc65`:
 
 ```
 <tc>/cc65/bin/cl65 -t none --cpu 65c02 -Oirs -Cl -I .. -C hopper.cfg -m NAME.map -o NAME.bin \
