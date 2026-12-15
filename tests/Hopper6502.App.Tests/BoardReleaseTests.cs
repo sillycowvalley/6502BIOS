@@ -89,4 +89,43 @@ public class BoardReleaseTests
         Assert.Contains("bin", root);
         Assert.Contains("usr", root);
     }
+
+    // ---- The newer-release notice (ReleaseStamp) ----
+
+    private static string PageStamp => ReleaseStamp.Of(BoardRelease.RomFile(release.Value.Bios), ImagePacking.Pack(release.Value.Card));
+
+    [Fact]
+    public void AReleasesStampIsItsRomAndCard()
+    {
+        Assert.Equal(PageStamp, ReleaseStamp.Of(BoardRelease.RomFile(release.Value.Bios), ImagePacking.Pack(release.Value.Card)));
+        Assert.Equal(12, PageStamp.Length);
+        var changed = (byte[])release.Value.Card.Clone();
+        changed[400 * CardWriter.SectorSize] ^= 1;                       // a byte of a file on the card
+        Assert.NotEqual(PageStamp, ReleaseStamp.Of(BoardRelease.RomFile(release.Value.Bios), ImagePacking.Pack(changed)));
+    }
+
+    [Fact]
+    public void ADriveFromAnOlderReleaseShowsTheNotice()
+    {
+        Assert.True(new ReleaseStamp(PageStamp, "0123456789ab").NewerRelease);
+        Assert.True(new ReleaseStamp(PageStamp, null).NewerRelease);     // kept before stamps
+    }
+
+    [Fact]
+    public void RefreshClearsTheNotice()
+    {
+        var stamp = new ReleaseStamp(PageStamp, "0123456789ab");
+        stamp.Filled();                                                  // Refresh (or Pave over) filled /bin and /usr
+        Assert.False(stamp.NewerRelease);
+        Assert.Equal(PageStamp, stamp.Drive);
+    }
+
+    [Fact]
+    public void AFreshDriveShowsNoNotice()
+    {
+        var stamp = new ReleaseStamp(PageStamp, null);
+        stamp.Filled();                                                  // the first boot fills it from this release
+        Assert.False(stamp.NewerRelease);
+        Assert.False(new ReleaseStamp(PageStamp, PageStamp).NewerRelease);
+    }
 }

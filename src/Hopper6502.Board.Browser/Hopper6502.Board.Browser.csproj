@@ -36,6 +36,8 @@
   <!-- Shared with the IDE in the browser: IndexedDB for the card, and the fonts. -->
   <ItemGroup>
     <Compile Include="..\Hopper6502.Browser\ImageStore.cs" Link="ImageStore.cs" />
+    <Compile Include="..\Hopper6502.Browser\PageKeys.cs" Link="PageKeys.cs" />
+    <Content Include="..\Hopper6502.Browser\wwwroot\pagekeys.js" Link="wwwroot\pagekeys.js" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\Hopper6502.Browser\wwwroot\cardstore.js" Link="wwwroot\cardstore.js" CopyToOutputDirectory="PreserveNewest" />
     <AvaloniaResource Include="..\Hopper6502.Browser\Assets\Fonts\*.ttf" Link="Assets\Fonts\%(Filename)%(Extension)" />
     <Content Include="..\Hopper6502.Ui\Assets\hopper.png" Link="wwwroot\hopper.png" CopyToOutputDirectory="PreserveNewest" />
