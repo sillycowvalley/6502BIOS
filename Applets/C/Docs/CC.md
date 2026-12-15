@@ -183,6 +183,15 @@ loop, both sides of a `+`, arguments that are calls, a frame), `CcTests.FiboKeep
   `STA ZP.TOP0`, `PLA`, `ADC ZP.TOP1`, `STA ZP.TOP1`); the others pull it into `ZP.NEXT` first. `variable = simple operand` copies it straight across, and `variable = a + b`
   (`- & |`, a zero page variable) puts the result straight into the variable when `b` is simple:
   `k += prime` is `LDA k, ADC prime, STA k`.
+- `x * x` (`/`, `%`), the same zero page variable on both sides, loads it once into both
+  `ZP.TOP` and `ZP.NEXT`: `LDA x`, `STA ZP.TOP0`, `STA ZP.NEXT0`, then the same for each byte.
+- A signed `int` `/` or `%` whose left side is worked out (not a variable or constant) and whose right
+  side is a constant or a zero page variable leaves the dividend in `ZP.TOP` and passes the divisor
+  in A (low byte) and Y (high): `(a*a - b*b) / 50` is `LDA #0x32`, `LDY #0x00`, `CMath.Div16T()`
+  (`Mod16T`), not a copy of `ZP.TOP` to `ZP.NEXT` and the divisor loaded into `ZP.TOP`. An
+  [unsigned](#unsigned-arithmetic) one still makes the copy.
+- `p = "text"` (a zero page `char*`, as a statement, or an argument) stores the string's address
+  straight in `p`, without `ZP.TOP`.
 - `x = x + 1`, `x += 1` and `x++` are `INC` (`- 1`: `DEC`) on a zero page variable. When `x = x + c`
   or `x += c` (`-`) is a statement and `c`'s last byte is 0 (`n = n + 7` for an `int`), that
   byte's `LDA`, `ADC #0x00`, `STA` is `if (C) { INC }` (`if (NC) { DEC }`): A and the flags are
@@ -466,7 +475,7 @@ whether a function keeps a frame) and writes the `uses` lines at the top, so asm
 |---|---|---|
 | `CZP` | The zero page names (`unit ZP`) | Always (the others use it) |
 | `CRuntime` | The frames (`FP`, the frames' block, loads and stores), `main`'s arguments, `Allocate` | A function keeps a frame, or `main` has parameters |
-| `CMath` | `int` `*`, `/`, `%`, native, on the sizes: unsigned (`Mul16U`, `Div16U`, `Mod16U`), the signed ones making the sizes positive around them; a multiply with the smaller as the multiplier (8 x 8 bits unrolled when both are under 256); a divide that takes only the passes a quotient bit can need (a divisor under 256 a byte at a time with the remainder in A, a first byte under the divisor taken as the remainder and, for a divisor under 128, the last byte's 8 passes unrolled; a divisor of 256 or more 8 passes, those a remainder under 128 cannot reach only shifts, none for a dividend under 256) | It has an `int` `/`, `%`, or a `*` not made inline |
+| `CMath` | `int` `*`, `/`, `%`, native, on the sizes: unsigned (`Mul16U`, `Div16U`, `Mod16U`), the signed ones making the sizes positive around them; `Div16T` and `Mod16T` take the dividend in `ZP.TOP` and the divisor in A and Y (`Div16T` goes straight to `Div16U` when both are not negative); a multiply with the smaller as the multiplier (8 x 8 bits unrolled when both are under 256); a divide that takes only the passes a quotient bit can need (a divisor under 256 a byte at a time with the remainder in A, a first byte under the divisor taken as the remainder and, for a divisor under 128, the last byte's 8 passes unrolled; a divisor of 256 or more 8 passes, those a remainder under 128 cannot reach only shifts, none for a dividend under 256) | It has an `int` `/`, `%`, or a `*` not made inline |
 | `CMath32` | `long` `*` (the smaller as the multiplier), `/` and `%` (a divisor under 256 a byte at a time; leading zero bytes of the dividend skipped), as `CMath32.Mul`, `Div`, `Mod` | It has a `long` `/`, `%`, or a `*` not made inline |
 | `CPrint` | `putchar` and printf's text and conversions (`%d %ld %u %x %X %s %c %%`, a width for `%x`) | It calls `printf` or `putchar` |
 | `CIo` | `getch`, `kbhit`, `millis`, `seconds`, `delay`, `pinMode`, `digitalWrite`, `malloc`, `free` | It calls one of them |
@@ -519,7 +528,7 @@ Tests: `tests/Hopper6502.Bios.Tests/OledUnitTests.cs`.
 - A Y loop that only stores a constant (`sieve.c`'s fill) loads the constant again for each byte
   (`LDA #0x01`, `STA [p], Y`: 13 cycles a byte, the assembly's 11). Keeping it in A (and testing
   the page with X) would take 1.4% off the sieve, but its code (about 200 bytes) does not fit
-  below `Tree.treePage` (`cc2` has 23 bytes to spare).
+  below `Tree.treePage` (`cc2` has 24 bytes to spare).
 - The inner loop's end (`a + the bound`) is worked out each time the loop starts, though neither
   changes in the loop around it.
 - A value that goes to a frame variable (a large recursive function's) always passes through `ZP.TOP`.
@@ -544,8 +553,10 @@ Tests: `tests/Hopper6502.Bios.Tests/OledUnitTests.cs`.
 - Compiling: asm takes most of the time (snake.c: cc 0.9 s, asm 3.7 s).
 - A variable is known not negative only from its stores in its own function: a parameter, a
   global, a `while` loop's counter and `v += 1` stay signed.
-- `CMath`'s unrolled passes make it 0.2 KB larger in a program (`mandel.c` 1,236 bytes, of which
-  `cmain` is 699). The `long` routines are a unit of their own (`CMath32`), so a program without
+- `CMath`'s unrolled passes make it 0.2 KB larger in a program (`mandel.c` 1,195 bytes, of which
+  `cmain` is 635). asm reads all of `CMath`'s source, so `Div16T` and `Mod16T` take about 200
+  bytes of asm's arena even from a program that does not call them (`fmandel.c`: 2,006 bytes left,
+  [Asm.md](../../../Docs/Asm.md#memory)). The `long` routines are a unit of their own (`CMath32`), so a program without
   a `long` `*`, `/` or `%` does not have asm read them, and Install /usr gives both units pre-built
   images ([AsmUnits.md](../../../Docs/AsmUnits.md)).
 

@@ -212,8 +212,8 @@ These figures are at 14.7456 MHz on the v2 board, from `BenchmarkTests` and `Asm
 | asm `fmandel.asm` | 38,979,576 (2.64 s) | 30,755,064 (2.09 s) |
 | Free after `hello.asm` | 31,608 bytes | 31,368 |
 | Free after `sieve.asm` | 29,003 | 28,763 |
-| Free after `snake.asm` | 8,246 | 11,489 |
-| Free after `fmandel.asm` | 2,211 | 6,712 |
+| Free after `snake.asm` | 8,065 | 11,348 |
+| Free after `fmandel.asm` | 2,006 | 6,535 |
 
 asm's code is 15,071 bytes and ends at 0x45DF, so its arena starts at 0x4600.
 

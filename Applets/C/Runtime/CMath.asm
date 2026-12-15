@@ -176,6 +176,36 @@ unit CMath
         Div16U();
     }
 
+    // TOP0-1 = TOP0-1 / AY for ints (A the divisor's low byte, Y its high): Div16 for a dividend
+    // cc worked out in TOP, so that it does not have to be moved to NEXT first. Mod16T the
+    // same for Mod16.
+    Div16T()
+    {
+        LDX ZP.TOP0
+        STX ZP.NEXT0
+        LDX ZP.TOP1
+        STX ZP.NEXT1
+        STA ZP.TOP0
+        STY ZP.TOP1             // (N: the dividend's sign still)
+        if (PL)
+        {
+            TYA
+            if (PL) { Div16U(); return; }
+        }
+        Div16();
+    }
+
+    Mod16T()
+    {
+        LDX ZP.TOP0
+        STX ZP.NEXT0
+        LDX ZP.TOP1
+        STX ZP.NEXT1
+        STA ZP.TOP0
+        STY ZP.TOP1
+        Mod16();
+    }
+
     // TOP0-1 = NEXT0-1 % TOP0-1 for ints, with the sign of NEXT: the sizes' remainder (Mod16U),
     // negated if NEXT was negative
     Mod16()

@@ -119,7 +119,7 @@ method that uses them as `const string sNNNN`, and a typed constant is a `const 
   | The loop | When | Then |
   |---|---|---|
   | `for v := ... do S` | `S` uses `a[v]`, assigns no `v` and calls no routine | `p = a + v` before the loop, and `p` steps with `v` |
-  | `while v < b do S`, `v <= b` | `S` uses `v` only as `a[v]` and in `v := v + s` or `v - s` (`b` and `s` constants or globals `S` does not assign), and calls no routine | `p` stands for `v`: the test is `p` against `a + b` (worked out before the loop), a step moves `p`, the loop is tested at its bottom, and `v = p - a` after it |
+  | `while v < b do S`, `v <= b` | `S` uses `v` only as `a[v]` and in `v := v + s` or `v - s` (`b` and `s` constants or globals `S` does not assign), and calls no routine | `p` stands for `v`: the test is `p` against `a + b` (worked out before the loop), a step moves `p`, the loop is tested at its bottom (high bytes first: 9 cycles while they differ), and `v = p - a` after it |
 
   A `for ... to` a constant (not `MAXINT`) is a **Y loop** when nothing in `S` uses `Y`: only zero
   page integers, chars and booleans, constants, arrays of bytes and the operators other than
@@ -195,7 +195,7 @@ after it), then opens the `.asm` and writes it as it compiles, through cc's `Asm
 | `Parse` | The program, declarations, routines and statements, `Write` and `WriteLn` |
 | `Loops` | Pointer loops: reads a loop ahead, and keeps the pointers of the loops being compiled |
 
-pas is 25.0 KB (25,562 bytes, 0x0B00-0x6EDA); its tables (5 KB of names, a 2 KB string pool, AsmOut's buffers)
+pas is 25.0 KB (25,641 bytes, 0x0B00-0x6F29); its tables (5 KB of names, a 2 KB string pool, AsmOut's buffers)
 and the source are in the heap. Its zero page: `0x59`-`0x5E`, `0x62`-`0x85` (AsmOut `0x60`-`0x61`,
 `0x86`-`0x8E`), `0x90`-`0xAE`, `0xB0`-`0xD9`.
 
@@ -206,7 +206,7 @@ The benchmarks, Ken's listings unchanged, against assembly and C
 
 | Benchmark | Pascal | Assembly | C |
 |---|---:|---:|---:|
-| BYTE sieve | 0.83 s | 0.72 s | 0.67 s |
+| BYTE sieve | 0.77 s | 0.72 s | 0.67 s |
 | Fibo | 0.05 s | 0.01 s | |
 | Mandelbrot | 3.46 s | 2.93 s | 3.33 s |
 | NRL (longint) | 0.09 s | 0.10 s | |

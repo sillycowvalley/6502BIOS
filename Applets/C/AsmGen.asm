@@ -207,6 +207,10 @@ unit AsmGen
     const string tDiv16    = "CMath.Div16";
     const string tMod16    = "CMath.Mod16";
     const byte opUnsigned  = 0x40;          // genBinOp: an int * / % cc marked (AST.iUnsigned)
+    const byte opSame      = 0x10;          // genBinOp: x * x, the same variable on both sides
+    const byte opInTop     = 0x20;          // genBinOp: an int / or % whose left side is worked out in TOP
+    const byte opT         = 0x80;          // genBinOp: and its divisor is in A and Y (divArgs)
+    const byte opMask      = 0x0F;          // genBinOp: the operator itself
     const string tMul32    = "CMath32.Mul";
     const string tDiv32    = "CMath32.Div";
     const string tMod32    = "CMath32.Mod";
@@ -338,6 +342,13 @@ unit AsmGen
         LDA #(tCall % 256)
         LDY #(tCall / 256)
         line();
+    }
+
+    // callLine, then A = CType.Void (a built-in's type)
+    callVoid()
+    {
+        callLine();
+        LDA #CType.Void
     }
 
     const byte[] unitBits    = { 0x01, 0x02, 0x04, 0x08, 0x10, 0x20, 0x40, 0x80 };
@@ -562,6 +573,33 @@ unit AsmGen
         INC gK
         LDA gK
         CMP gW
+    }
+
+    // Writes byte gK of the simple operand srcKind: LDA (after LDY for a Local)
+    ldaSrcK()
+    {
+        LDA gK
+        LDX srcKind
+        prep();
+        LDY #Op.Lda
+        LDA gK
+        LDX srcKind
+        opSideY();
+    }
+
+    // Writes byte gK of the left side gLeft: LDA (after the LDY gLeft and gRight need)
+    ldaLeftK()
+    {
+        LDA gK
+        LDX gLeft
+        prep();
+        LDA gK
+        LDX gRight
+        prep();
+        LDY #Op.Lda
+        LDA gK
+        LDX gLeft
+        opSideY();
     }
 
     // Writes LDA ZP.TOPk (STA) for byte A.
@@ -852,6 +890,25 @@ unit AsmGen
         LDY #AST.iChild
         AST.FollowIDX();
     }
+    // AST.PushIdx, then child. It moves the return address as AST.PushIdx does: a call to it must
+    // not end a method (CcTests.IdxHelpersAreNotTailCalls).
+    pushChild()
+    {
+        PHA
+        PHA
+        PHX
+        TSX                         // 0x0101: X, 0x0102-3: room, 0x0104-5: the return address
+        LDA 0x0104, X
+        STA 0x0102, X
+        LDA 0x0105, X
+        STA 0x0103, X
+        LDA ZP.IDXL
+        STA 0x0105, X
+        LDA ZP.IDXH
+        STA 0x0104, X
+        PLX
+        child();
+    }
     next()      // IDX = IDX's next sibling
     {
         LDY #AST.iNext
@@ -900,19 +957,24 @@ unit AsmGen
     // A = the CType of the type token A
     tokenType()
     {
-        CMP #Token.Char
-        if (Z) { LDA #CType.Char return; }
-        CMP #Token.Int
-        if (Z) { LDA #CType.Int return; }
-        CMP #Token.Long
-        if (Z) { LDA #CType.Long return; }
-        CMP #Token.CharPtr
-        if (Z) { LDA #CType.Ptr return; }
-        CMP #Token.FilePtr
-        if (Z) { LDA #CType.Ptr return; }
-        CMP #Token.Float
-        if (Z) { LDA #CType.Float return; }
+        PHX
+        SEC
+        SBC #Token.Char
+        TAX
         LDA #CType.Void
+        CPX #7
+        if (NC) { LDA tokenTypes, X }
+        PLX
+    }
+    // Token.Char .. Token.Float's CType
+    const byte[] tokenTypes = { CType.Char, CType.Int, CType.Long, CType.Void, CType.Ptr, CType.Ptr, CType.Float };
+
+    // A = the CType of the VarDecl in IDX
+    varType()
+    {
+        LDY #AST.iVarType
+        LDA [ZP.IDX], Y
+        tokenType();
     }
 
     // A = the width of CType A. Preserves: X, Y
@@ -922,6 +984,13 @@ unit AsmGen
         TAX
         LDA widths, X
         PLX
+    }
+
+    // gW (and A) = the width of CType A. Preserves: X, Y
+    widthW()
+    {
+        width();
+        STA gW
     }
 
     // A = the wider of A and X (Char < Int < Ptr < Long)
@@ -976,9 +1045,7 @@ unit AsmGen
                 CMP #1
                 if (Z)
                 {
-                    LDY #AST.iVarType
-                    LDA [ZP.IDX], Y
-                    tokenType();
+                    varType();
                     return;
                 }
                 CMP #2
@@ -1190,9 +1257,7 @@ unit AsmGen
             {
                 literalValue();
                 asWanted();
-                LDA #Src.Imm
-                STA srcKind
-                SEC
+                srcImm();
             }
             case AST.NodeType.CharLit:
             {
@@ -1201,25 +1266,12 @@ unit AsmGen
                 STZ srcValue2
                 STZ srcValue3
                 asWanted();
-                LDA #Src.Imm
-                STA srcKind
-                SEC
+                srcImm();
             }
             case AST.NodeType.FloatLit:
             {
                 literalValue();
-                LDA gT
-                CMP #CType.Float
-                if (NZ)
-                {
-                    // a float where an integer is wanted: made one now
-                    srcToNext();
-                    Float.ToLong();
-                    nextToSrc();
-                }
-                LDA #Src.Imm
-                STA srcKind
-                SEC
+                floatImm();
             }
             case AST.NodeType.UnaryOp:
             {
@@ -1237,17 +1289,7 @@ unit AsmGen
                     LDA srcValue3
                     EOR #0x80           // -x: the sign bit
                     STA srcValue3
-                    LDA gT
-                    CMP #CType.Float
-                    if (NZ)
-                    {
-                        srcToNext();
-                        Float.ToLong();
-                        nextToSrc();
-                    }
-                    LDA #Src.Imm
-                    STA srcKind
-                    SEC
+                    floatImm();
                     return;
                 }
                 CMP #AST.NodeType.IntLit
@@ -1261,9 +1303,7 @@ unit AsmGen
                     LDA srcValue3
                     EOR #0x80
                     STA srcValue3
-                    LDA #Src.Imm
-                    STA srcKind
-                    SEC
+                    srcImm();
                     return;
                 }
                 SEC
@@ -1279,9 +1319,7 @@ unit AsmGen
                 LDA #0
                 SBC srcValue3
                 STA srcValue3
-                LDA #Src.Imm
-                STA srcKind
-                SEC
+                srcImm();
             }
             case AST.NodeType.BinOp:
             {
@@ -1301,9 +1339,7 @@ unit AsmGen
                 CMP #1
                 if (NZ) { CLC return; }
                 // a variable as wide as gT, or wider (and a float only as a float)
-                LDY #AST.iVarType
-                LDA [ZP.IDX], Y
-                tokenType();
+                varType();
                 CMP #CType.Float
                 if (Z)
                 {
@@ -1333,6 +1369,28 @@ unit AsmGen
         }
     }
 
+    // A float literal's srcValue as an integer, unless gT is Float (made one now); then srcImm
+    floatImm()
+    {
+        LDA gT
+        CMP #CType.Float
+        if (NZ)
+        {
+            srcToNext();
+            Float.ToLong();
+            nextToSrc();
+        }
+        srcImm();
+    }
+
+    // srcKind = Imm, C set: simpleNode's literal
+    srcImm()
+    {
+        LDA #Src.Imm
+        STA srcKind
+        SEC
+    }
+
     // A BinOp of + - * / % & | on constants: C set, srcKind Imm and srcValue its value (32 bits).
     // / and % only on 0..32767 (an int's sign is not known here) and not by 0.
     foldBinOp()
@@ -1356,8 +1414,7 @@ unit AsmGen
             if (C) { CLC return; }
         }
         PHA                         // the operator
-        AST.PushIdx();
-        child();
+        pushChild();
         immediate();
         if (NC)
         {
@@ -1461,17 +1518,8 @@ unit AsmGen
                 if (Z) { Long.Div(); } else { Long.Mod(); }
             }
         }
-        LDX #3
-        loop
-        {
-            LDA ZP.NEXT0, X
-            STA srcValue0, X
-            DEX
-            if (MI) { break; }
-        }
-        LDA #Src.Imm
-        STA srcKind
-        SEC
+        nextToSrc();
+        srcImm();
     }
 
     // The expression in IDX is a constant: C set and srcValue its value. Preserves: IDX
@@ -1559,8 +1607,7 @@ unit AsmGen
     // TOP = the simple operand, as type A
     loadTop()
     {
-        width();
-        STA gW
+        widthW();
         LDX srcKind
         CPX #Src.Local
         if (Z)
@@ -1605,25 +1652,53 @@ unit AsmGen
                     continue;
                 }
             }
-            LDA gK
-            LDX srcKind
-            prep();
-            LDY #Op.Lda
-            LDA gK
-            LDX srcKind
-            opSideY();
+            ldaSrcK();
             LDA gK
             staTop();
+            LDA srcKind
+            if (MI)
+            {
+                // x * x (genBinOp): NEXT too
+                LDY #Op.Sta
+                LDA gK
+                LDX #Src.Next
+                opSideY();
+            }
             stepK();
             if (Z) { break; }
         }
     }
 
+    // A signed / or % (opInTop) of TOP by a constant or zero page variable (srcKind): the divisor
+    // in A and Y for CMath's Div16T or Mod16T (opT). C set if so.
+    divArgs()
+    {
+        TSX
+        LDA 0x0103, X               // the operator
+        AND #(opInTop + opUnsigned)
+        CMP #opInTop
+        if (NZ) { CLC return; }     // (not an unsigned one)
+        LDA srcKind
+        CMP #Src.Local
+        if (Z) { CLC return; }
+        LDA 0x0103, X
+        ORA #opT
+        STA 0x0103, X
+        LDY #Op.Lda
+        LDA #0
+        LDX srcKind
+        opSideY();
+        LDY #Op.Ldy
+        LDA #1
+        LDX srcKind
+        opSideY();
+        SEC
+    }
+
     // Stores TOP (type A) in the variable srcKind / srcOffset
     storeTop()
     {
-        width();
-        STA gW
+        widthW();
         LDX srcKind
         CPX #Src.Local
         if (Z)
@@ -2090,6 +2165,49 @@ unit AsmGen
                 return;
             }
         }
+        else
+        {
+            // * / %: x * x loads x once, into TOP and NEXT (opSame); an int / or % whose left
+            // side is not simple leaves that side in TOP for CMath's ...T entry (opInTop)
+            PLA
+            PHA
+            bothSimple();
+            LDX #0
+            if (C)
+            {
+                LDA lKind
+                CMP #Src.GlobalL
+                if (Z)
+                {
+                    LDA lOffset
+                    CMP srcOffset
+                    if (Z)
+                    {
+                        LDA srcKind
+                        CMP #Src.Global
+                        if (Z) { LDX #opSame }
+                    }
+                }
+            }
+            else
+            {
+                TSX
+                LDY 0x0102, X       // the operator
+                LDA 0x0101, X       // the type
+                LDX #0
+                CPY #AST.BinOpType.Div
+                if (C)
+                {
+                    width();
+                    CMP #2
+                    if (Z) { LDX #opInTop }
+                }
+            }
+            TXA
+            TSX
+            ORA 0x0102, X
+            STA 0x0102, X
+        }
         LDY #AST.iUnsigned
         LDA [ZP.IDX], Y
         if (NZ)
@@ -2101,11 +2219,23 @@ unit AsmGen
             PHA
             PHX
         }
-        AST.PushIdx();
-        child();
+        pushChild();
         TSX
-        LDA 0x0103, X               // the type
-        genAs();
+        LDA 0x0104, X               // the operator
+        AND #opSame
+        if (NZ)
+        {
+            // x * x: TOP and NEXT = x (loadTop)
+            LDA #(Src.Global + 0x80)
+            STA srcKind
+            LDA 0x0103, X
+            loadTop();
+        }
+        else
+        {
+            LDA 0x0103, X           // the type
+            genAs();
+        }
         AST.PopIdx();
         second();    // the right side
         PLA
@@ -2117,7 +2247,7 @@ unit AsmGen
         LDA gOp
         PHA
 
-        AND #(opUnsigned - 1)
+        AND #opMask
         CMP #AST.BinOpType.Mul
         if (C)
         {
@@ -2130,12 +2260,22 @@ unit AsmGen
                 if (C)
                 {
                     TSX
-                    LDA 0x0102, X
-                    width();
-                    topToNext();
-                    TSX
-                    LDA 0x0102, X
-                    loadTop();
+                    LDA 0x0101, X       // the operator
+                    AND #opSame
+                    if (Z)              // (x * x: loaded)
+                    {
+                        divArgs();
+                        if (NC)
+                        {
+                            TSX
+                            LDA 0x0102, X
+                            width();
+                            topToNext();
+                            TSX
+                            LDA 0x0102, X
+                            loadTop();
+                        }
+                    }
                 }
                 else
                 {
@@ -2153,7 +2293,7 @@ unit AsmGen
                 PLX                     // the type
                 PHX
                 PHA
-                AND #(opUnsigned - 1)
+                AND #opMask
                 CPX #CType.Long
                 if (Z)
                 {
@@ -2179,10 +2319,17 @@ unit AsmGen
                 }
                 AsmOut.Text();
                 PLA
-                CMP #opUnsigned
-                if (C)
+                PHA
+                AND #opUnsigned
+                if (NZ)
                 {
                     LDA #'U'                // Mul16U, Div16U, Mod16U: unsigned
+                    AsmOut.Char();
+                }
+                PLA
+                if (MI)
+                {
+                    LDA #'T'                // Div16T, Mod16T: the dividend in TOP
                     AsmOut.Char();
                 }
                 LDA #(tCall % 256)
@@ -2229,8 +2376,7 @@ unit AsmGen
     {
         PHA
         TXA
-        width();
-        STA gW
+        widthW();
         PLA
         switch (A)
         {
@@ -2426,8 +2572,7 @@ unit AsmGen
     // NEXT = the BinOp in IDX's left side as a float, TOP = its right side as a float
     floatOperands()
     {
-        AST.PushIdx();
-        child();
+        pushChild();
         LDA #CType.Float
         genAs();
         AST.PopIdx();
@@ -2512,8 +2657,7 @@ unit AsmGen
             PLA
             return;
         }
-        width();
-        STA gW
+        widthW();
         secLine();
         STZ gK
         loop
@@ -2576,9 +2720,7 @@ unit AsmGen
             return;
         }
         varSource();
-        LDY #AST.iVarType
-        LDA [ZP.IDX], Y
-        tokenType();
+        varType();
         STA gT
         CMP #CType.Float
         if (Z)
@@ -2599,8 +2741,7 @@ unit AsmGen
         }
         LDA gT
         PHA
-        width();
-        STA gW
+        widthW();
         LDA gTemp2
         CMP #AST.PostfixOpType.Increment
         if (Z)
@@ -2671,13 +2812,7 @@ unit AsmGen
         STZ gK
         loop
         {
-            LDA gK
-            LDX srcKind
-            prep();
-            LDY #Op.Lda
-            LDA gK
-            LDX srcKind
-            opSideY();
+            ldaSrcK();
             LDX #Op.Sbc
             LDA gK
             if (Z) { LDA #1 } else { LDA #0 }
@@ -2711,9 +2846,7 @@ unit AsmGen
                 LDA #CType.Int
                 return;
             }
-            LDY #AST.iVarType
-            LDA [ZP.IDX], Y
-            tokenType();
+            varType();
             STA gT
             varSource();
             AST.PopIdx();
@@ -3024,8 +3157,7 @@ unit AsmGen
             genAs();
             PLA
             STA bsType
-            width();
-            STA gW
+            widthW();
             PLA
             STA nafTop
             PLA
@@ -3235,8 +3367,7 @@ unit AsmGen
         LDA srcOffset
         STA dOffset
         LDA gT
-        width();
-        STA gW
+        widthW();
         LDA gT
         bothSimple();
         if (C)
@@ -3413,6 +3544,29 @@ unit AsmGen
         }
         if (NC)
         {
+            // a string to a char* in zero page: its label's bytes stored there, not through TOP
+            nodeType();
+            CMP #AST.NodeType.StringLit
+            if (Z)
+            {
+                LDA gT
+                CMP #CType.Ptr
+                if (Z)
+                {
+                    LDA lKind
+                    CMP #Src.GlobalL
+                    if (Z)
+                    {
+                        stringLabel();
+                        LDA #0
+                        labelTo();
+                        LDA #1
+                        labelTo();
+                        SEC
+                        return;
+                    }
+                }
+            }
             LDA lOffset
             STA srcOffset
             LDX lKind
@@ -3423,8 +3577,7 @@ unit AsmGen
             return;
         }
         LDA gT
-        width();
-        STA gW
+        widthW();
         STZ gK
         loop
         {
@@ -3449,13 +3602,7 @@ unit AsmGen
                     }
                 }
             }
-            LDA gK
-            LDX srcKind
-            prep();
-            LDY #Op.Lda
-            LDA gK
-            LDX srcKind
-            opSideY();
+            ldaSrcK();
             LDA gK
             LDX lKind
             prep();
@@ -3466,6 +3613,17 @@ unit AsmGen
             if (Z) { break; }
         }
         SEC
+    }
+
+    // Writes the label's byte A (ldaLabel) and its store to the variable GlobalL.
+    labelTo()
+    {
+        PHA
+        ldaLabel();
+        LDY #Op.Sta
+        PLA
+        LDX #Src.GlobalL
+        opSideY();
     }
 
     // ---------------------------------------------------------------- conditions
@@ -3509,8 +3667,7 @@ unit AsmGen
         if (C)
         {
             PLA
-            width();
-            STA gW
+            widthW();
             LDA srcKind
             STA gLeft
             testBytes();
@@ -3518,8 +3675,7 @@ unit AsmGen
             return;
         }
         genExpr();
-        width();
-        STA gW
+        widthW();
         PLA
         LDA #Src.Top
         STA gLeft
@@ -3617,8 +3773,7 @@ unit AsmGen
             CPY gTemp
             if (NZ) { newLabels(); }
             PHA                     // the left side's label
-            AST.PushIdx();
-            child();
+            pushChild();
             TSX
             LDA 0x0103, X
             LDX gTemp
@@ -3683,8 +3838,7 @@ unit AsmGen
     genCompare()
     {
         PHA                         // the operator
-        AST.PushIdx();
-        child();
+        pushChild();
         typeOf();
         PHA
         next();
@@ -3728,8 +3882,7 @@ unit AsmGen
         if (NC)
         {
         // left
-        AST.PushIdx();
-        child();
+        pushChild();
         TSX
         LDA 0x0103, X               // the type
         genAs();
@@ -3764,8 +3917,7 @@ unit AsmGen
         }
         PLA                         // the type
         STA gT
-        width();
-        STA gW
+        widthW();
         PLA                         // the operator
         STA gTemp2
         CMP #AST.BinOpType.GT
@@ -3785,16 +3937,7 @@ unit AsmGen
         LDA #Op.Lda
         loop
         {
-            LDA gK
-            LDX gLeft
-            prep();
-            LDA gK
-            LDX gRight
-            prep();
-            LDY #Op.Lda
-            LDA gK
-            LDX gLeft
-            opSideY();
+            ldaLeftK();
             LDA gK
             if (Z) { LDA #Op.Cmp } else { LDA #Op.Sbc }
             STA gOp
@@ -3855,16 +3998,7 @@ unit AsmGen
         STZ gK
         loop
         {
-            LDA gK
-            LDX gLeft
-            prep();
-            LDA gK
-            LDX gRight
-            prep();
-            LDY #Op.Lda
-            LDA gK
-            LDX gLeft
-            opSideY();
+            ldaLeftK();
             LDY #Op.Cmp
             LDA gK
             LDX gRight
@@ -3909,8 +4043,7 @@ unit AsmGen
         if (C)
         {
             PLA
-            width();
-            STA gW
+            widthW();
             LDA srcKind
             STA gLeft
         }
@@ -3918,8 +4051,7 @@ unit AsmGen
         {
             PLA
             genAs();
-            width();
-            STA gW
+            widthW();
             LDA #Src.Top
             STA gLeft
         }
@@ -3964,10 +4096,7 @@ unit AsmGen
     // Preserves: IDX
     callSave()
     {
-        LDA functionNodeL
-        STA ZP.IDYL
-        LDA functionNodeH
-        STA ZP.IDYH
+        fnToIdy();
         LDY #fnBase
         LDA [ZP.IDY], Y
         if (Z) { return; }          // in a frame
@@ -3990,10 +4119,7 @@ unit AsmGen
         LDY #fnIndex
         LDA [ZP.IDX], Y
         reachRow();                 // the callee's
-        LDA functionNodeL
-        STA ZP.IDYL
-        LDA functionNodeH
-        STA ZP.IDYH
+        fnToIdy();
         LDY #fnIndex
         LDA [ZP.IDY], Y
         testBit();                  // does it reach this function?
@@ -4026,10 +4152,7 @@ unit AsmGen
             STA walkMode
             STZ walkStop
             walk();
-            LDA functionNodeL
-            STA ZP.IDXL
-            LDA functionNodeH
-            STA ZP.IDXH
+            AST.FnToIdx();
             bodyOf();
             STZ savePassed
             LDA #wSaveAfter
@@ -4142,9 +4265,7 @@ unit AsmGen
         CMP saveSize
         if (C) { return; }          // after it: another function's
         TAX                         // its first byte
-        LDY #AST.iVarType
-        LDA [ZP.IDX], Y
-        tokenType();
+        varType();
         width();
         TAY
         LDA saveMask
@@ -4166,33 +4287,24 @@ unit AsmGen
     {
         isSelf();
         if (NC) { return; }
-        LDA functionNodeL
-        STA ZP.IDYL
-        LDA functionNodeH
-        STA ZP.IDYH
+        fnToIdy();
         LDY #fnBase
         LDA [ZP.IDY], Y
         if (Z) { CLC return; }
-        AST.PushIdx();
-        child();
+        pushChild();
         next();
         isNull();
         if (Z) { AST.PopIdx(); CLC return; }     // (no argument: genCallTo shows the error)
         next();
         isNull();
         if (NZ) { AST.PopIdx(); CLC return; }    // more than one
-        LDA functionNodeL
-        STA ZP.IDXL
-        LDA functionNodeH
-        STA ZP.IDXH
+        AST.FnToIdx();
         child();
         next();                     // its first parameter
         LDY #AST.iOffset
         LDA [ZP.IDX], Y
         STA srcOffset
-        LDY #AST.iVarType
-        LDA [ZP.IDX], Y
-        tokenType();
+        varType();
         STA gT
         next();
         nodeType();
@@ -4235,8 +4347,7 @@ unit AsmGen
         }
         else
         {
-            AST.PushIdx();
-            child();
+            pushChild();
             callName();
             AST.PopIdx();
         }
@@ -4247,8 +4358,7 @@ unit AsmGen
     // Is the call in IDX one of the function being written? C set if so. Preserves: IDX
     isSelf()
     {
-        AST.PushIdx();
-        child();
+        pushChild();
         idName();
         AST.FindFunction();
         LDX #0
@@ -4445,9 +4555,7 @@ unit AsmGen
                 }                   // (a tail call: in the current frame)
             }
             STA parOffsets, X
-            LDY #AST.iVarType
-            LDA [ZP.IDX], Y
-            tokenType();
+            varType();
             width();
             STA parWidths, X
             CLC
@@ -4624,8 +4732,7 @@ unit AsmGen
                 ldaTop0();
                 LDA #(tPrintChar % 256)
                 LDY #(tPrintChar / 256)
-                callLine();
-                LDA #CType.Void
+                callVoid();
             }
             case Builtin.Getch:
             {
@@ -4662,8 +4769,7 @@ unit AsmGen
                 genAs();
                 LDA #(tDelay % 256)
                 LDY #(tDelay / 256)
-                callLine();
-                LDA #CType.Void
+                callVoid();
             }
             case Builtin.PinMode:
             {
@@ -4743,15 +4849,13 @@ unit AsmGen
             {
                 LDA #(tOClear % 256)
                 LDY #(tOClear / 256)
-                callLine();
-                LDA #CType.Void
+                callVoid();
             }
             case Builtin.OledShow:
             {
                 LDA #(tOShow % 256)
                 LDY #(tOShow / 256)
-                callLine();
-                LDA #CType.Void
+                callVoid();
             }
             case Builtin.OledPixel:
             {
@@ -4763,8 +4867,7 @@ unit AsmGen
                 oledPullXY();
                 LDA #(tOPixel % 256)
                 LDY #(tOPixel / 256)
-                callLine();
-                LDA #CType.Void
+                callVoid();
             }
             case Builtin.OledRect:
             {
@@ -4782,8 +4885,7 @@ unit AsmGen
                 oledPullXY();
                 LDA #(tORect % 256)
                 LDY #(tORect / 256)
-                callLine();
-                LDA #CType.Void
+                callVoid();
             }
             case Builtin.OledChar:
             {
@@ -4794,8 +4896,7 @@ unit AsmGen
                 ldaTop0();
                 LDA #(tOChar % 256)
                 LDY #(tOChar / 256)
-                callLine();
-                LDA #CType.Void
+                callVoid();
             }
             case Builtin.OledText:
             {
@@ -4808,8 +4909,7 @@ unit AsmGen
                 oledPullXY();
                 LDA #(tOText % 256)
                 LDY #(tOText / 256)
-                callLine();
-                LDA #CType.Void
+                callVoid();
             }
             case Builtin.Malloc:
             {
@@ -4826,8 +4926,7 @@ unit AsmGen
                 genAs();
                 LDA #(tFree % 256)
                 LDY #(tFree / 256)
-                callLine();
-                LDA #CType.Void
+                callVoid();
             }
             default:
             {
@@ -4997,8 +5096,7 @@ unit AsmGen
         plaLine();
         PLA
         PLY
-        callLine();
-        LDA #CType.Void
+        callVoid();
     }
 
     // printf(format, ...) with the format in IDX
@@ -5430,8 +5528,7 @@ unit AsmGen
         PHA
         newLabels();
         PHA                         // Lnn
-        AST.PushIdx();
-        child();
+        pushChild();
         TSX
         LDA 0x0103, X
         LDX #0
@@ -6040,9 +6137,7 @@ unit AsmGen
             CMP #AST.VarScope.Global
             if (NZ) { CLC return; }
         }
-        LDY #AST.iVarType
-        LDA [ZP.IDX], Y
-        tokenType();
+        varType();
         SEC
     }
 
@@ -6100,8 +6195,7 @@ unit AsmGen
             CMP #AST.NodeType.PostfixOp
             if (NZ) { CLC return; }
         }
-        AST.PushIdx();
-        child();
+        pushChild();
         piIsV();
         PLA
         STA ZP.IDXH
@@ -6476,8 +6570,7 @@ unit AsmGen
             CMP #AST.NodeType.PostfixOp
             if (NZ) { CLC return; }
         }
-        AST.PushIdx();
-        child();
+        pushChild();
         piVarOf();
         if (C)
         {
@@ -6564,8 +6657,7 @@ unit AsmGen
         if (Z)
         {
             // v = e: only e reads
-            AST.PushIdx();
-            child();
+            pushChild();
             piIsV();
             AST.PopIdx();
             if (NC) { return; }
@@ -6715,8 +6807,7 @@ unit AsmGen
         LDA [ZP.IDX], Y
         CMP #AST.UnaryOpType.Dereference
         if (NZ) { CLC return; }
-        AST.PushIdx();
-        child();
+        pushChild();
         piAddForm();
         PLA
         STA ZP.IDXH
@@ -8010,10 +8101,7 @@ unit AsmGen
     // May code after the loop (loopNode) read vNode? C set if so.
     piLive()
     {
-        LDA functionNodeL
-        STA ZP.IDXL
-        LDA functionNodeH
-        STA ZP.IDXH
+        AST.FnToIdx();
         bodyOf();
         LDA #wLive
         STA walkMode
@@ -8085,10 +8173,7 @@ unit AsmGen
         PHA                         // the body
 
         // cname()
-        LDA functionNodeL
-        STA ZP.IDXL
-        LDA functionNodeH
-        STA ZP.IDXH
+        AST.FnToIdx();
         childName();
         LDA #'c'
         AsmOut.Char();
@@ -8244,9 +8329,7 @@ unit AsmGen
         }
         LDY #AST.iVarScope
         STA [ZP.IDX], Y
-        LDY #AST.iVarType
-        LDA [ZP.IDX], Y
-        tokenType();
+        varType();
         width();
         CLC
         ADC gTemp
@@ -9045,9 +9128,7 @@ unit AsmGen
         LDA globalNext
         LDY #AST.iOffset
         STA [ZP.IDX], Y
-        LDY #AST.iVarType
-        LDA [ZP.IDX], Y
-        tokenType();
+        varType();
         width();
         CLC
         ADC globalNext
