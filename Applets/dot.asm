@@ -10,8 +10,8 @@ program Dot
     uses "Editor/Keyboard"
     
     // Screen dimensions
-    const byte screenWidth = 80;
-    const byte screenHeight = 24;
+    const byte screenWidth = Limits.ScreenColumns;
+    const byte screenHeight = Limits.ScreenRows - 1;   // the last row, from 0
     
     
     // Our own zero page variables (not used by BIOS)

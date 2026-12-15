@@ -35,7 +35,7 @@ public class HopperEditorTests
 
     private static TerminalModel Screen(BiosMachine m)
     {
-        var t = new TerminalModel(80, 25);
+        var t = new TerminalModel(80, 30);
         t.Feed(m.Output);
         return t;
     }

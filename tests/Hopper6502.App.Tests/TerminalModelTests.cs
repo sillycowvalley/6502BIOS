@@ -69,7 +69,7 @@ public class TerminalModelTests
         t.Feed("\x1B[3B\x1B[4C\x1B[A\x1B[2D");
         Assert.Equal((2, 2), (t.CursorRow, t.CursorCol));
         t.Feed("\x1B[99;99H");
-        Assert.Equal((24, 79), (t.CursorRow, t.CursorCol));
+        Assert.Equal((29, 79), (t.CursorRow, t.CursorCol));
         t.Feed("\x1B[12G\x1B[7d");
         Assert.Equal((6, 11), (t.CursorRow, t.CursorCol));
     }
@@ -135,7 +135,7 @@ public class TerminalModelTests
         string? reply = null;
         t.Reply += r => reply = r;
         t.Feed("\x1B[999;999H\x1B[6n");
-        Assert.Equal("\x1B[25;80R", reply);
+        Assert.Equal("\x1B[30;80R", reply);
     }
 
     [Fact]

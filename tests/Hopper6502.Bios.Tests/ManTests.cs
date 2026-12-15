@@ -175,7 +175,7 @@ public class ManTests
         m.Type("man man\rq");
         m.WaitFor("\n");
         string plain = Plain(BoardConsole.BeforePrompt(m.WaitFor("$ ", 2_000_000_000)));
-        Assert.Equal(24, plain.Split('\n').Length);                  // 23 lines, then --More-- erased
+        Assert.Equal(29, plain.Split('\n').Length);                  // 28 lines, then --More-- erased
         Assert.DoesNotContain("DIAGNOSTICS", plain);
     }
 }
