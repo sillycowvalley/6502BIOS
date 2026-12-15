@@ -307,7 +307,7 @@ hello world</pre>
         </div>
         <div class="cmd">
           <div class="syn"><b>time</b> <i>command</i> [<i>args ...</i>]</div>
-          <div class="what">run <i>command</i>, then print the real time, seconds to the hundredth; also when it fails (then <b>time</b> fails too), not after <span class="kbd">Ctrl+C</span>. Chains two quiet lines: the command, then <code>time -r</code> <i>start</i></div>
+          <div class="what">run <i>command</i>, then print the real time, seconds to the hundredth; also when it fails (then <b>time</b> fails too), not after <span class="kbd">Ctrl+C</span>. User LED on while it runs. Chains the command, <code>time -r</code> <i>start</i>, <code>!time -o</code></div>
 <pre class="crt"><span class="in">/c $ time cc -r hello</span>
 Compiling hello.c
 Wrote hello.asm
