@@ -203,6 +203,7 @@ board at 14.7456 MHz and timed the same way (from the Enter to the next prompt).
 
 All three are cross-compilers: they run on a PC and only produce 6502 code. cc is the only one of
 the four that compiles on the board itself.
+On one page: [C_Compilers_Shootout](../Docs/Infographics/C_Compilers_Shootout.png).
 
 | Benchmark | Compiler | Cycles | Seconds at 14.7456 MHz | Bytes | Against cc |
 |---|---|---:|---:|---:|---:|
