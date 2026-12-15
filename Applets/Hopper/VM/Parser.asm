@@ -215,6 +215,85 @@ unit Parser
         }
     }
     
+    // hasm -g, at a comment's ';': ";@f path" (a file of the line map) or ";@F L" (a place); any
+    // other comment is skipped as usual
+    marker()
+    {
+        next();
+        LDA currentChar
+        CMP #'@'
+        if (NZ) { return; }
+        next();
+        LDA currentChar
+        CMP #'f'
+        if (Z)
+        {
+            next();
+            next();                 // past "f "
+            Map.FileStart();
+            loop
+            {
+                LDA currentChar
+                if (Z) { break; }
+                CMP # Char.EOL
+                if (Z) { break; }
+                CMP # Char.CR
+                if (Z) { break; }
+                Map.FileChar();
+                next();
+            }
+            return;
+        }
+        decimal();
+        LDA ZP.TOP0
+        PHA
+        next();                     // past the space
+        decimal();
+        PLA
+        LDX ZP.TOP0
+        LDY ZP.TOP1
+        Map.Entry();
+    }
+
+    // TOP = the decimal number from currentChar on (it stops at the first other character)
+    decimal()
+    {
+        STZ ZP.TOP0
+        STZ ZP.TOP1
+        loop
+        {
+            LDA currentChar
+            SEC
+            SBC #'0'
+            CMP #10
+            if (C) { return; }
+            PHA
+            LDA ZP.TOP0             // TOP = TOP * 10 + the digit
+            STA ZP.TOP2
+            LDA ZP.TOP1
+            STA ZP.TOP3
+            ASL ZP.TOP0
+            ROL ZP.TOP1
+            ASL ZP.TOP0
+            ROL ZP.TOP1
+            CLC
+            LDA ZP.TOP0
+            ADC ZP.TOP2
+            STA ZP.TOP0
+            LDA ZP.TOP1
+            ADC ZP.TOP3
+            STA ZP.TOP1
+            ASL ZP.TOP0
+            ROL ZP.TOP1
+            PLA
+            CLC
+            ADC ZP.TOP0
+            STA ZP.TOP0
+            if (C) { INC ZP.TOP1 }
+            next();
+        }
+    }
+
     // Skip comment to end of line
     skipComment()
     {
@@ -599,6 +678,8 @@ unit Parser
         {
             case ';': // Check for comment
             {
+                LDA Map.On
+                if (NZ) { marker(); }
                 skipComment();
                 GetToken();  // Recurse to get next real token
             }

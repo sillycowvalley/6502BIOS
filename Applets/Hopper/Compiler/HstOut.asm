@@ -14,6 +14,9 @@ unit HstOut
     //     and its starting value's tree among the entry's (0: none)
     //   the records used, in the IDE's order: each its declaration (2), its slots, its members'
     //     count, each member's type and slot; 0xFFFF after the last
+    //   with -g (the line map): the files (a count, then each path: its length and characters, in
+    //     the files' order) and each method and global worked out: its declaration (2), its file
+    //     and the line of its name (2); 0xFFFF after the last
 
     friend HC2, HC3, Compile, Output, Expr, Decls2, Emit, Parse, Types, Ast, Spell, Bind, HstOut, Gen, Stmt, HstIn;
 
@@ -162,6 +165,7 @@ unit HstOut
             INC Spell.r
         }
         records();
+        debug();
         LDA # File.Flags.Data
         File.EndSave();
         if (NC) { cannotWrite(); }
@@ -455,6 +459,144 @@ unit HstOut
             if (C) { INC ZP.IDYH }
             DEC Spell.r
         }
+    }
+
+    // -g: the files and where each method and global worked out is declared (see above)
+    debug()
+    {
+        LDA Pass.debugIt
+        if (Z) { return; }
+        LDA Decls2.FileCount
+        STA small
+        LDX #1
+        append();
+        LDX #0
+        loop
+        {
+            CPX Decls2.FileCount
+            if (Z) { break; }
+            PHX
+            Decls2.FilePath();      // A, Y: the path, ending in 0
+            STA ZP.IDXL
+            STY ZP.IDXH
+            LDY #0
+            loop
+            {
+                LDA [ZP.IDX], Y
+                if (Z) { break; }
+                INY
+            }
+            STY small
+            LDX #1
+            append();               // its length (append sets the source and length)
+            LDA #(Decls2.path % 256)
+            STA File.SectorSourceL
+            LDA #(Decls2.path / 256)
+            STA File.SectorSourceH
+            LDA small
+            STA File.TransferLengthL
+            STZ File.TransferLengthH
+            File.AppendStream();
+            if (NC) { cannotWrite(); }
+            PLX
+            INX
+        }
+        STZ ZP.TOP0
+        STZ ZP.TOP1
+        loop
+        {
+            LDA ZP.TOP0
+            CMP Decls2.DeclCountL
+            if (Z)
+            {
+                LDA ZP.TOP1
+                CMP Decls2.DeclCountH
+                if (Z) { break; }
+            }
+            LDA ZP.TOP0
+            STA ZP.ACCL
+            LDA ZP.TOP1
+            STA ZP.ACCH
+            Decls2.InfoOf();
+            LDA [ZP.IDX]
+            CMP #Decls.KMethod
+            if (NZ) { CMP #Decls.KGlobal }
+            if (Z)
+            {
+                LDY #Decls2.OFlags
+                LDA [ZP.IDX], Y
+                AND #Decls2.FDone
+                if (NZ) { where(); }
+            }
+            INC ZP.TOP0
+            if (Z) { INC ZP.TOP1 }
+        }
+        LDA #0xFF
+        STA small
+        STA small+1
+        LDX #2
+        append();
+    }
+
+    // declaration TOP0/1 (IDX its information): its number, its file and its name's line written
+    where()
+    {
+        LDY #Decls2.OTable
+        LDA [ZP.IDX], Y
+        STA Expr.qL
+        INY
+        LDA [ZP.IDX], Y
+        STA Expr.qH
+        LDY #3
+        LDA [Expr.q], Y
+        STA ZP.ACCL
+        INY
+        LDA [Expr.q], Y
+        STA ZP.ACCH                 // its name's token
+        // its file: the one whose declarations hold it
+        LDX #0
+        loop
+        {
+            LDA ZP.TOP0
+            SEC
+            SBC Decls2.UnitFirstL, X
+            STA small
+            LDA ZP.TOP1
+            SBC Decls2.UnitFirstH, X
+            STA small+1
+            if (NC) { DEX break; }  // before this file's first: the last file's
+            INX
+            CPX Decls2.FileCount
+            if (Z) { DEX break; }
+        }
+        STX small+2
+        LDA ZP.TOP0
+        STA small
+        LDA ZP.TOP1
+        STA small+1
+        LDA ZP.TOP0
+        PHA
+        LDA ZP.TOP1
+        PHA
+        LDA small+2
+        PHA
+        TAX
+        Bind.lineOf();              // TOP: its line
+        PLA
+        STA small+2
+        LDA ZP.TOP0
+        STA small+3
+        LDA ZP.TOP1
+        STA small+4
+        PLA
+        STA ZP.TOP1
+        PLA
+        STA ZP.TOP0
+        STA small
+        LDA ZP.TOP1
+        STA small+1
+        LDX #5
+        append();
     }
 
     cannotWrite()

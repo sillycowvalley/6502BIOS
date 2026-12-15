@@ -1,5 +1,6 @@
-// hasm [-r] name: assembles name.hsa (Applets/Hopper/VM/Docs/HVM.md) into the Hopper program name (the
-// BIOS's VM flag). The IDE's Hasm writes the same bytes. -r: then runs it (chains "@hvm name").
+// hasm [-r] [-g] name: assembles name.hsa (Applets/Hopper/VM/Docs/HVM.md) into the Hopper program name
+// (the BIOS's VM flag). The IDE's Hasm writes the same bytes. -r: then runs it (chains "@hvm name");
+// -g: writes the line map name.hsm from hc3 -g's comments (Map.asm).
 program HASM
 {
     #define CPU_65C02S
@@ -10,7 +11,8 @@ program HASM
     const byte filenameH    = hasmSlots+1;
     const byte outFilenameL = hasmSlots+2;
     const byte outFilenameH = hasmSlots+3;
-    const byte argument     = hasmSlots+4;   // the name's argument: 1, or 2 after -r
+    const byte argument     = hasmSlots+4;   // the name's argument: after the options
+    const byte[] runIt      = { 0 };         // -r
 
     uses "../../System/Definitions"
     uses "../../System/Args"
@@ -23,6 +25,7 @@ program HASM
     uses "../../System/String"
 
     uses "Image"
+    uses "Map"
     uses "Symbols"
     uses "Parser"
 
@@ -36,37 +39,45 @@ program HASM
                              0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                              0, 0, 0, 0, 0, 0, 0, 0 };
 
-    // argument = 2 when the first of three arguments is "-r", else 1
+    // argument = the name's, after the options "-r" (runIt) and "-g" (Map.On, once allocated)
     options()
     {
-        LDA #1
-        STA argument
         Args.Count();
-        CMP #3
-        if (NZ) { return; }
-        LDA #1
-        Args.GetArg();
-        LDY #0
-        LDA [ZP.STR], Y
-        CMP #'-'
-        if (NZ) { return; }
-        INY
-        LDA [ZP.STR], Y
-        CMP #'r'
-        if (NZ) { return; }
-        INY
-        LDA [ZP.STR], Y
-        if (NZ) { return; }
-        LDA #2
-        STA argument
+        STA argument                // (the count, for now)
+        LDX #1
+        loop
+        {
+            TXA
+            INC A
+            CMP argument
+            if (C) { break; }       // X: the last argument, the name
+            PHX
+            TXA
+            Args.GetArg();
+            PLX
+            LDY #0
+            LDA [ZP.STR], Y
+            CMP #'-'
+            if (NZ) { break; }
+            LDY #2
+            LDA [ZP.STR], Y
+            if (NZ) { break; }
+            DEY
+            LDA [ZP.STR], Y
+            CMP #'r'
+            if (Z) { STA runIt }
+            CMP #'g'
+            if (Z) { PHX Map.Start(); PLX }
+            INX
+        }
+        STX argument
     }
 
     // -r: chain "@hvm " and the program's name (outFilename)
     run()
     {
-        LDA argument
-        CMP #2
-        if (NZ) { return; }
+        LDA runIt
+        if (Z) { return; }
         LDX #0
         loop
         {
@@ -302,6 +313,17 @@ program HASM
             LDA Parser.EntryH
             STA ZP.NEXT1
             Image.Save();
+            if (NC)
+            {
+                LDA #(msgFailedSaving / 256) STA ZP.STRH LDA #(msgFailedSaving % 256) STA ZP.STRL
+                Error();
+                break;
+            }
+            LDA outFilenameL
+            STA ZP.STRL
+            LDA outFilenameH
+            STA ZP.STRH
+            Map.Save();
             if (NC)
             {
                 LDA #(msgFailedSaving / 256) STA ZP.STRH LDA #(msgFailedSaving % 256) STA ZP.STRL

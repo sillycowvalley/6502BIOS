@@ -15,6 +15,8 @@ unit Emit
     //            7 the local's part kind, 8-9 its value, 10-11 the constant, 3 1 when it is
     //            negative (JumpLocal)
     //   release: every object slot let go (the RELLs Finish puts there)
+    //   place:   (-g only) 1 the file, 2-3 the line the next instructions come from (Emitter's
+    //            Place); made just before an instruction, jump or release when the place changed
     // A part's kind: PNumber (a number), PSlot ("@k": an argument, k past the locals), PGlobal (a
     // global: its declaration), PFunction (a method: its declaration), PString ("Str.n"),
     // PDescriptor ("Desc.T": a record's declaration), PConstructor ("New.T"), PLabel ("Ln").
@@ -25,6 +27,10 @@ unit Emit
     const byte IOp      = 2;
     const byte IJump    = 3;
     const byte IRelease = 4;
+    const byte IPlace   = 5;
+
+    const byte[] place  = { 0xFF, 0, 0 };   // the place the next items come from (file 0xFF: none)
+    const byte[] marked = { 0xFE, 0, 0 };   // the place last marked in the function
 
     const byte JAlways       = 0;
     const byte JIfZero       = 1;
@@ -98,9 +104,21 @@ unit Emit
         STA limitH
     }
 
-    // A new function: its items from here, its labels from L1.
+    // The next items come from line X (low), Y (high) of file A (0xFF: none).
+    Place()
+    {
+        STA place
+        STX place+1
+        STY place+2
+    }
+
+    // A new function: its items from here, its labels from L1, no place yet.
     Start()
     {
+        LDA #0xFF
+        STA place
+        LDA #0xFE
+        STA marked
         LDA freeL
         STA firstL
         LDA freeH
@@ -149,10 +167,19 @@ unit Emit
         }
     }
 
-    // a new item: item, every byte 0 but its first (A)
+    // a new item: item, every byte 0 but its first (A); with -g a place item before it when the
+    // place changed (not before a label)
     newItem()
     {
         PHA
+        LDA Pass.debugIt
+        if (NZ)
+        {
+            PLA
+            PHA
+            CMP #ILabel
+            if (NZ) { mark(); }
+        }
         LDA #ItemSize
         Reserve();
         LDA ZP.IDXL
@@ -169,6 +196,36 @@ unit Emit
         }
         PLA
         STA [item]
+    }
+
+    // a place item when the place is not the one last marked
+    mark()
+    {
+        LDX #2
+        loop
+        {
+            LDA place, X
+            CMP marked, X
+            if (NZ) { break; }
+            DEX
+            if (MI) { return; }     // the same
+        }
+        LDA #ItemSize
+        Reserve();
+        LDA #IPlace
+        STA [ZP.IDX]
+        LDX #0
+        LDY #1
+        loop
+        {
+            LDA place, X
+            STA marked, X
+            STA [ZP.IDX], Y
+            INY
+            INX
+            CPX #3
+            if (Z) { break; }
+        }
     }
 
     // The label LabelL/H here.
@@ -384,6 +441,8 @@ unit Emit
     {
         LDA [scan]
         CMP #ILabel
+        if (Z) { LDA #0 return; }
+        CMP #IPlace
         if (Z) { LDA #0 return; }
         CMP #IRelease
         if (Z)

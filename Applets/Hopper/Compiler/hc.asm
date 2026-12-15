@@ -106,7 +106,7 @@ program HC
     const string root        = "/usr/include/hopper";
     const string extHs       = ".hs";
     const string extHsy      = ".hsy";
-    const string msgUsage    = "usage: hc [-r] name\n";
+    const string msgUsage    = "usage: hc [-r] [-g] name\n";
     const string msgNotFound = "cannot read ";
     const string msgNoSuch   = "no such file: ";
     const string msgMemory   = "out of memory\n";
@@ -235,6 +235,19 @@ program HC
                 INY
             }
         }
+        LDA debugIt
+        if (NZ)
+        {
+            LDY #0
+            loop
+            {
+                LDA optDebug, Y
+                if (Z) { break; }
+                STA srcName, X
+                INX
+                INY
+            }
+        }
         LDY #0
         loop
         {
@@ -271,42 +284,49 @@ program HC
 
     // srcName: the argument, ".hs" added when its last part has no '.'; hsyName: it with ".hsy"
     // in place of its extension
-    const byte[] runIt = { 0 };             // 1: -r given (chained on)
-    const string optRun = "-r ";
+    const byte[] runIt   = { 0 };           // 1: -r given (chained on)
+    const byte[] debugIt = { 0 };           // 1: -g given (chained on)
+    const string optRun   = "-r ";
+    const string optDebug = "-g ";
 
+    // A = the number of the name's argument after the options "-r" and "-g" (else the usage)
     arguments()
     {
         Args.Count();
-        CMP #3
-        if (Z)
+        STA i
+        LDX #1
+        loop
         {
-            LDA #1
+            TXA
+            INC A
+            CMP i
+            if (C) { break; }       // X is the last: the name
+            PHX
+            TXA
             Args.GetArg();
             LDY #0
             LDA [ZP.STR], Y
             CMP #'-'
-            if (Z)
-            {
-                INY
-                LDA [ZP.STR], Y
-                CMP #'r'
-                if (Z)
-                {
-                    INY
-                    LDA [ZP.STR], Y
-                    if (Z) { LDA #1 STA runIt }
-                }
-            }
-            LDA runIt
-            if (Z) { usage(); }
-            LDA #2
-        }
-        else
-        {
-            CMP #2
             if (NZ) { usage(); }
-            LDA #1
+            LDY #2
+            LDA [ZP.STR], Y
+            if (NZ) { usage(); }
+            DEY
+            LDA [ZP.STR], Y
+            CMP #'r'
+            if (Z) { STA runIt }
+            else
+            {
+                CMP #'g'
+                if (NZ) { usage(); }
+                STA debugIt
+            }
+            PLX
+            INX
         }
+        TXA
+        CMP i
+        if (C) { usage(); }         // no name
         Args.GetArg();
         LDX #0xFF                   // the last part's '.'
         LDY #0

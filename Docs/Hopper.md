@@ -419,7 +419,11 @@ the specification: each pass follows its functions one for one.
   puts the samples and benchmarks in `/usr/src/hopper`.
 - `hc NAME` is one command: each pass chains the next as a quiet line, and `hasm` prints
   `NAME Created`. An error stops the chain, names `file(line)` and also writes `/.turbo.err`
-  while it is there, for `turbo`. `hc -r NAME` then runs the program.
+  while it is there, for `turbo`. `hc -r NAME` then runs the program. `hc -g NAME` also
+  writes the line map `NAME.hsm`: each pass hands `-g` on, `hc2` adds each method's and global's
+  file and line to `NAME.hst`, `hc3` writes them as comments in `NAME.hsa` (`;@f path`, `;@F L`),
+  and `hasm -g` makes the map with the exact offsets ([HVM.md](../Applets/Hopper/VM/Docs/HVM.md)).
+  The program is the same; `Hc2Tests` holds every line the map gives to the IDE's.
 - **Built so far**: `hc` (`Applets/Hopper/Compiler`: `hc.asm`, `Lexer`, `FloatLiteral`, `Names`,
   `Tokens`, `Decls`), 10,457 bytes. `HcTests` hold it to the IDE: for each sample and benchmark the
   files read, in the IDE's order, their tokens byte for byte as the IDE's `Lexer` makes them (float

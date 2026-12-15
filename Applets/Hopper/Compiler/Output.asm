@@ -192,6 +192,7 @@ unit Output
         File.StartSave();
         if (NC) { cannotWrite(); }
         STZ used
+        files();
         // the globals: a word or a long each
         LDA HstIn.GlobalCount
         if (NZ)
@@ -542,10 +543,101 @@ unit Output
         }
     }
 
+    const string sFile  = ";@f ";
+    const string sPlace = ";@";
+
+    // -g: ";@f path" for each file (hasm -g numbers them from 0, in this order)
+    files()
+    {
+        LDA Pass.debugIt
+        if (Z) { return; }
+        HstIn.Files();
+        LDA [ZP.IDY]
+        TAX                         // the files
+        loop
+        {
+            INC ZP.IDYL
+            if (Z) { INC ZP.IDYH }
+            CPX #0
+            if (Z) { return; }
+            PHX
+            LDY #0
+            loop
+            {
+                LDA sFile, Y
+                if (Z) { break; }
+                charKept();
+                INY
+            }
+            LDA [ZP.IDY]
+            TAX                     // its length
+            loop
+            {
+                CPX #0
+                if (Z) { break; }
+                INC ZP.IDYL
+                if (Z) { INC ZP.IDYH }
+                LDA [ZP.IDY]
+                charKept();
+                DEX
+            }
+            LDA #0x0A
+            charKept();
+            PLX
+            DEX
+        }
+    }
+
+    // Char, with X, Y and IDY kept
+    charKept()
+    {
+        PHX
+        PHY
+        PHA
+        LDA ZP.IDYL
+        PHA
+        LDA ZP.IDYH
+        PHA
+        TSX
+        LDA 0x0103, X
+        Char();
+        PLA
+        STA ZP.IDYH
+        PLA
+        STA ZP.IDYL
+        PLA
+        PLY
+        PLX
+    }
+
+    // -g: ";@file line" (file 255: no place) for the place item at Emit.scan
+    place()
+    {
+        LDA #(sPlace % 256)
+        LDY #(sPlace / 256)
+        String();
+        LDY #1
+        LDA [Emit.scan], Y
+        STA ZP.ACCL
+        STZ ZP.ACCH
+        Number();
+        Space();
+        LDY #2
+        LDA [Emit.scan], Y
+        STA ZP.ACCL
+        INY
+        LDA [Emit.scan], Y
+        STA ZP.ACCH
+        Number();
+        NewLine();
+    }
+
     // the item at Emit.scan
     item()
     {
         LDA [Emit.scan]
+        CMP #Emit.IPlace
+        if (Z) { place(); return; }
         CMP #Emit.ILabel
         if (Z)
         {

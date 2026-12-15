@@ -4,6 +4,7 @@ hc3 \- the Hopper compiler's third pass
 .SH SYNOPSIS
 .B hc3
 .RB [ \-r ]
+.RB [ \-g ]
 .I name
 .SH DESCRIPTION
 .B hc3
@@ -26,9 +27,10 @@ and chains
 as a quiet line
 (with
 .B \-r
-before the name when it was given:
-.BR hc (1)
-.BR \-r ).
+and
+.B \-g
+before the name when they were given to
+.BR hc (1)).
 A failure leaves a failed exit status (see
 .BR sh (1)).
 .SH "SEE ALSO"
