@@ -392,8 +392,8 @@ the specification: each pass follows its functions one for one.
 | Pass | Does | Code |
 |---|---|---:|
 | `hc NAME` | Reads the program and every unit its `uses` name, one file at a time; scans each into tokens; reads each unit's declarations (their kinds and names, and where their types, values and bodies are in the tokens); saves them as `NAME.hsy`; chains `@hc2 NAME` | 10.5 KB |
-| `hc2 NAME` | Loads `NAME.hsy`; for the entry, then each method a call reaches, reads its body into trees, resolves its names and calls, infers its types and folds its constants; writes each method's typed tree to `NAME.hst`; chains `@hc3 NAME` | about 22 KB (*estimate*) |
-| `hc3 NAME` | Turns each typed tree into the IDE's instructions, chooses each jump short or long, and writes `NAME.hsa` (its strings first, then the code); chains `@hasm NAME` | about 18 KB (*estimate*) |
+| `hc2 NAME` | Loads `NAME.hsy`; for the entry, then each method a call reaches, reads its body into trees, resolves its names and calls, infers its types and folds its constants; writes each method's typed tree to `NAME.hst`; chains `@hc3 NAME` | 21.5 KB so far |
+| `hc3 NAME` | Turns each typed tree into the IDE's instructions, chooses each jump short or long, and writes `NAME.hsa` (its strings first, then the code); chains `@hasm NAME` | 12.6 KB so far |
 | `hasm NAME` | The board's Hopper assembler ([HVM.md](../Applets/Hopper/VM/Docs/HVM.md)), as it is: writes the program `NAME` | 5.9 KB |
 
 - **Why three passes before `hasm`.** Hopper names methods, types and constants before their
@@ -426,16 +426,22 @@ the specification: each pass follows its functions one for one.
   and the declarations as the IDE's `Parser` finds them. A program that uses `System` takes about
   5.5 M cycles (0.37 s); `Files` (15 files) 8.5 M (0.58 s). A method's body is stepped over by its
   braces, so a mistake inside a body is found when it is compiled (the IDE reports it for every body).
-- **Being built**: `hc2` (`Ast`, `Parse`, `Types`, `Decls2`, `Expr`, `Spell`, `Bind`, `HstOut`;
-  16.2 KB so far) and `hc3` (`Ast`, `Types`, `HstIn`, `Gen`, `Stmt`, `Emit`, `Output`; 9.8 KB so
-  far), with what both use in `Pass`. They compile Hello and Fibo: `hc`, `hc2`, `hc3` and `hasm`
-  make each byte for byte as the IDE does (`Hc2Tests`), `hc2` to `hasm` in 1.9 and 2.6 M cycles.
+- **Being built**: `hc2` (`Ast`, `Parse`, `Types`, `Decls2`, `Expr`, `Spell`, `Bind`, `HstOut`)
+  and `hc3` (`Ast`, `Types`, `HstIn`, `Gen`, `Stmt`, `Emit`, `Output`), with what both use in
+  `Pass`. They compile Hello and every benchmark (Fibo, Sieve, NRL, Crunch, Mandelbrot,
+  FMandelbrot): `hc`, `hc2`, `hc3` and `hasm` make each byte for byte as the IDE does
+  (`Hc2Tests`). `hc` takes 5.5 to 6.5 M cycles, `hc2` to `hasm` 2.0 to 5.7 M (Mandelbrot's
+  the most): about 0.6 to 0.8 s at 14.7456 MHz in all.
   `hc2` walks each body as the IDE's `Emit` does and writes on each expression the type it has
-  there (a binary's operand and work types too); `NAME.hst` holds each method's trees as hc2 left
-  them (at a fixed address, `Ast.Area`, so hc3 puts them back there and their links still hold),
-  the types hc2 made, and each declaration hc3 needs: its kind, type, label, parameters and, for a
-  system method, its VM code. None of the three is in `/bin` until the samples and benchmarks
-  compile.
+  there (a binary's operand and work types too, an assignment's work type); it folds constants,
+  types every global in the IDE's declare order and binds their starting values in the entry.
+  `NAME.hst` holds each method's trees as hc2 left them (at a fixed address, `Ast.Area`, so hc3
+  puts them back there and their links still hold), the types hc2 made, each declaration hc3
+  needs (its kind, type, label, parameters and, for a system method, its VM code) and the globals
+  with their starting values. Not yet: records, lists, delegates, `foreach`, `switch`, enums,
+  properties, `ref` arguments, string constants folded together, float constant arithmetic (the
+  samples Records, Delegates and Files need some of these). None of the three is in `/bin` until
+  the samples compile too.
 - First limits (*estimates*, settled as the passes are built): 255 methods, 255 constants,
   4 KB of names (the library's qualified names take 1,358 bytes), a unit's text up to 16 KB, a
   method's code up to 2 KB.
