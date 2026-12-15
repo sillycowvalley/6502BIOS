@@ -54,7 +54,8 @@ public class HopperWindowTests
             Thread.Sleep(10);
         }
         while (clock.ElapsedMilliseconds < milliseconds);
-        throw new TimeoutException("The window did not get there. Console:\n" + window.Console.ScreenText() +
+        var hd = window.HopperDebug;
+        throw new TimeoutException($"The window did not get there (mode {window.Mode}, running {window.Session?.Running}, stops {window.Session?.StopCount} {window.Session?.LastStop}, pc 0x{window.Session?.Snapshot().PC:X4}, hopper line {hd?.CurrentLine?.Line} offset {hd?.CurrentOffset} watching {hd?.Watching} tracking {hd?.Tracking}). Console:\n" + window.Console.ScreenText() +
             "\nMessages:\n" + string.Join("\n", window.Messages.Select(m => m.Text)));
     }
 
@@ -145,6 +146,112 @@ public class HopperWindowTests
         Assert.True(window.Start(debugging: false), string.Join("\n", window.Messages.Select(m => m.Text)));
         Pump(window, () => window.Console.ScreenText().Contains("area 12.57") && window.Console.AtPrompt());
         Assert.Contains(window.Messages, m => m.Text.Contains("it goes on to hvmf", StringComparison.Ordinal));
+        window.StopSession();
+        window.Close();
+    }
+
+    private const string Squares = """
+        program Debug
+        {
+            uses "/Source/System/System"
+            uses "/Source/System/IO"
+
+            uint Square(uint n)
+            {
+                uint result = n * n;
+                return result;
+            }
+
+            Hopper()
+            {
+                uint a = 3;
+                uint b = Square(a);
+                IO.WriteLn(b.ToString());
+                IO.WriteLn("done");
+            }
+        }
+        """;
+
+    [AvaloniaFact]
+    public void F5StopsAtABreakpointInHopperSourceAndSteps()
+    {
+        string path = ProgramOnDisk("Debug", Squares);
+        var window = Open(path);
+        window.ToggleBreakpointForTest(path, 15);                // uint b = Square(a);
+        Assert.True(window.Start(debugging: true), string.Join("\n", window.Messages.Select(m => m.Text)));
+        Pump(window, () => window.Mode == MainView.DebugMode.Paused);
+        Assert.Equal(15, window.CurrentLine?.Line);
+        Assert.Equal(Path.GetFullPath(path), window.CurrentLine?.Path);
+        Assert.Contains("Breakpoint: Debug.hs line 15 in Hopper.", window.StatusLine);
+        Assert.Equal("Hopper  line 15", window.CallStackTexts.First());
+        Screenshot(window, "hopper-breakpoint");
+
+        window.StepForTest(StepKind.Into);                       // into Square
+        Pump(window, () => window.Mode == MainView.DebugMode.Paused);
+        Assert.Equal(8, window.CurrentLine?.Line);
+        Assert.Equal(new[] { "Debug.Square  line 8", "Hopper  line 15" }, window.CallStackTexts);
+        Screenshot(window, "hopper-step-into");
+
+        window.StepForTest(StepKind.Out);                        // back to the call's line, its result stored
+        Pump(window, () => window.Mode == MainView.DebugMode.Paused);
+        Assert.Equal(15, window.CurrentLine?.Line);
+        Assert.Single(window.CallStackTexts);
+
+        window.StepForTest(StepKind.Over);
+        Pump(window, () => window.Mode == MainView.DebugMode.Paused);
+        Assert.Equal(16, window.CurrentLine?.Line);
+        window.StepForTest(StepKind.Over);                       // over IO.WriteLn: it prints 9
+        Pump(window, () => window.Mode == MainView.DebugMode.Paused);
+        Assert.Equal(17, window.CurrentLine?.Line);
+        Pump(window, () => window.Console.ScreenText().Split('\n').Any(l => l.Trim() == "9"));
+
+        window.ContinueForTest();
+        Pump(window, () => window.Console.ScreenText().Contains("done") && window.Console.AtPrompt());
+        window.StopSession();
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void F10FromDesignStopsAtTheProgramsFirstLine()
+    {
+        string path = ProgramOnDisk("Debug", Squares);
+        var window = Open(path);
+        window.StepForTest(StepKind.Over);
+        Pump(window, () => window.Mode == MainView.DebugMode.Paused);
+        Assert.InRange(window.CurrentLine?.Line ?? 0, 12, 14);
+        window.StepForTest(StepKind.Over);
+        Pump(window, () => window.Mode == MainView.DebugMode.Paused);
+        Assert.InRange(window.CurrentLine?.Line ?? 0, 14, 15);
+        window.StopSession();
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void CtrlF10RunsToTheCaretsLineInHopperSource()
+    {
+        string path = ProgramOnDisk("Debug", Squares);
+        var window = Open(path);
+        window.RunToCursorForTest(8);                            // from design: starts, stops inside Square
+        Pump(window, () => window.Mode == MainView.DebugMode.Paused);
+        Assert.Equal(8, window.CurrentLine?.Line);
+        Assert.Contains("Run to cursor: Debug.hs line 8 in Debug.Square.", window.StatusLine);
+        window.RunToCursorForTest(17);                           // while paused: on to the last line
+        Pump(window, () => window.Mode == MainView.DebugMode.Paused);
+        Assert.Equal(17, window.CurrentLine?.Line);
+        Assert.Contains(window.Console.ScreenText().Split('\n'), l => l.Trim() == "9");
+        window.StopSession();
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void CtrlF5IgnoresHopperBreakpoints()
+    {
+        string path = ProgramOnDisk("Debug", Squares);
+        var window = Open(path);
+        window.ToggleBreakpointForTest(path, 15);
+        Assert.True(window.Start(debugging: false));
+        Pump(window, () => window.Console.ScreenText().Contains("done") && window.Console.AtPrompt());
+        Assert.Equal(MainView.DebugMode.RunningFree, window.Mode);
         window.StopSession();
         window.Close();
     }

@@ -30,6 +30,7 @@ public sealed class EmulatorSession : IDisposable
     private volatile bool disposed;
     private volatile bool pauseRequested;
     private StepController? step;
+    private HopperDebugger? hopper;
     private Profiler? profiler;
     private ushort? runTo;
     private long baseCycles;
@@ -378,6 +379,64 @@ public sealed class EmulatorSession : IDisposable
         board.Breakpoints.Clear();
         foreach (var a in breakpoints) board.Breakpoints.Add(a);
         if (runTo is ushort target) board.Breakpoints.Add(target);
+        if (hopper is { Watching: true }) board.Breakpoints.Add(HopperDebugger.DispatchAddress);
+    }
+
+    // ---- Hopper ----
+
+    /// <summary>
+    /// The Hopper program's debugger (a .hs run on hvm), or null: while it watches, the board stops
+    /// at each hvm dispatch and asks it whether to stop there (<see cref="HopperDebugger"/>).
+    /// </summary>
+    public HopperDebugger? Hopper
+    {
+        get { lock (gate) return hopper; }
+        set
+        {
+            lock (gate)
+            {
+                hopper = value;
+                SyncBreakpoints();
+            }
+        }
+    }
+
+    /// <summary>Gives the Hopper debugger its breakpoints and whether it tracks the program (call again after changing either).</summary>
+    public void SyncHopper(IEnumerable<LineKey> lines, bool tracking)
+    {
+        lock (gate)
+        {
+            if (hopper == null) return;
+            hopper.SetBreakpoints(lines);
+            hopper.Tracking = tracking;
+            SyncBreakpoints();
+        }
+    }
+
+    /// <summary>Runs the Hopper program until it enters a line (Run To Cursor), stopping earlier at a breakpoint.</summary>
+    public void RunHopperTo(LineKey line)
+    {
+        lock (gate)
+        {
+            if (running || hopper == null) return;
+            step = null;
+            hopper.RunToLine = line;
+            SyncBreakpoints();
+            StartRunning();
+        }
+    }
+
+    /// <summary>Starts a step through the Hopper program's source (F11, F10, Shift+F11), or stops at its first line when it has not started.</summary>
+    public void StepHopper(StepKind kind)
+    {
+        lock (gate)
+        {
+            if (running || hopper == null) return;
+            step = null;
+            hopper.BeginStep(kind);
+            SyncBreakpoints();
+            StartRunning();
+        }
     }
 
     // ---- Profiling ----
@@ -565,12 +624,27 @@ public sealed class EmulatorSession : IDisposable
 
     private StopReason RunFree(long cycles)
     {
-        var result = board.RunCycles(cycles);
-        if (result == RunResult.Stopped) return StopReason.Halted;
-        if (result == RunResult.Breakpoint)
+        long end = board.Cpu.Cycles + cycles;
+        while (true)
+        {
+            var result = board.RunCycles(end - board.Cpu.Cycles);
+            if (result == RunResult.Stopped) return StopReason.Halted;
+            if (result != RunResult.Breakpoint) return StopReason.None;
+            if (hopper is { Watching: true } && board.Cpu.PC == HopperDebugger.DispatchAddress && !breakpoints.Contains(HopperDebugger.DispatchAddress))
+            {
+                // an hvm instruction is about to be dispatched: the Hopper debugger decides
+                var hit = hopper.OnDispatch(board.Peek, board.Cpu.Y);
+                if (hit != HopperHit.None)
+                {
+                    SyncBreakpoints();
+                    return hit switch { HopperHit.Step => StopReason.Step, HopperHit.RunTo => StopReason.RunToCursor, _ => StopReason.Breakpoint };
+                }
+                if (board.Cpu.Cycles >= end) return StopReason.None;
+                continue;                                        // on: the dispatch is not checked again
+            }
             return runTo is ushort target && board.Cpu.PC == target && !breakpoints.Contains(target)
                 ? StopReason.RunToCursor : StopReason.Breakpoint;
-        return StopReason.None;
+        }
     }
 
     /// <summary>As <see cref="RunFree"/>, one instruction at a time, counting each one's cycles for the profiler.</summary>

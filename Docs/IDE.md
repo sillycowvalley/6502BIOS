@@ -424,6 +424,20 @@ open: close Tera Term first.
 - Where the program stopped is shown by a yellow arrow and a yellow line; its file is opened if it
   is not open (a BIOS file, say).
 
+A **Hopper program** is debugged in its own source, with the same keys. F5 runs it on `hvm` and
+stops at a breakpoint on a `.hs` line (in the program or in a unit it uses); F10, F11, Shift+F11
+and Ctrl+F10 step and run by Hopper lines, Step Over running a Hopper method call whole; F10 or
+F11 when nothing is running stops at the program's first line. The status bar names the line and
+the method (`Breakpoint: Debug.hs line 15 in Hopper.`), and **Call Stack** lists the Hopper methods
+the program is in, newest first. Registers, Memory and Disassembly still show the 6502 running
+`hvm`. Ctrl+F5 runs it with breakpoints ignored.
+
+It needs nothing from `hvm` or the BIOS: the IDE keeps the compiler's line map (the source line of
+each byte of the program) in memory, stops the 6502 at `hvm`'s dispatch, where every Hopper
+instruction begins, and works out the Hopper program counter and the call depth from `hvm`'s zero
+page and call stack. Under F5 it looks at every Hopper instruction, so the program runs slower
+than under Ctrl+F5, which runs `hvm` untouched.
+
 ## The console
 
 Click in the Console and type: keys go to the board's serial port (115200 baud on v2;

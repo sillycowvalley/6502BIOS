@@ -432,6 +432,20 @@ public partial class MainView : UserControl
     /// <summary>Starts a step as F10/F11/Shift+F11 do, for tests.</summary>
     internal void StepForTest(StepKind kind) => BeginStep(kind);
 
+    /// <summary>Debug → Run To Cursor with the caret on a line of the active document, for tests.</summary>
+    internal void RunToCursorForTest(int line)
+    {
+        if (ActiveDocument is not { } doc) return;
+        doc.Editor.TextArea.Caret.Line = line;
+        OnRunToCursor(this, new RoutedEventArgs());
+    }
+
+    /// <summary>The status bar's text.</summary>
+    internal string StatusLine => StatusText.Text ?? "";
+
+    /// <summary>The Call Stack pane's lines, innermost first.</summary>
+    internal List<string> CallStackTexts => (CallStackList.ItemsSource as IEnumerable<StackItem>)?.Select(i => i.Text).ToList() ?? new List<string>();
+
     /// <summary>F5 as the debugger takes it, for tests.</summary>
     internal void ContinueForTest() => OnStartDebugging(this, new RoutedEventArgs());
 

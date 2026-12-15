@@ -24,6 +24,8 @@ public partial class MainView
     private AppletUploader? uploader;
     private AssemblyResult? lastBuild;
     private Hopper6502.Hopper.Compiler.HopperResult? lastHopper;
+    private HopperDebugger? hopperDebug;
+    private LineKey? pendingHopperRunTo;
     private string? lastProgram;
     private int seenStops;
     private long lastPaneRefresh;
@@ -42,6 +44,9 @@ public partial class MainView
 
     /// <summary>The last Hopper program built (F7 on a .hs), or null.</summary>
     internal Hopper6502.Hopper.Compiler.HopperResult? LastHopperBuild => lastHopper;
+
+    /// <summary>The running Hopper program's debugger, or null.</summary>
+    internal HopperDebugger? HopperDebug => hopperDebug;
 
     /// <summary>The console's screen.</summary>
     internal TerminalModel Console => Terminal.Model;
@@ -236,7 +241,7 @@ public partial class MainView
     /// on which hvm and hvmf (built from the repository) and the program have been written, and
     /// <c>hvm name</c> is typed at its prompt.
     /// </summary>
-    private bool StartHopper(string program, bool debugging)
+    private bool StartHopper(string program, bool debugging, bool stopAtEntry = false)
     {
         if (Settings.Board == BoardModel.V3)
         {
@@ -278,8 +283,12 @@ public partial class MainView
         ShowBoardChoice();
         seenStops = board.StopCount;
         debugMap = new DebugMap(bios.Build);
+        hopperDebug = new HopperDebugger(result);
+        board.Hopper = hopperDebug;
+        if (stopAtEntry) hopperDebug.BeginStep(StepKind.Into);   // F10/F11 from design: stop at the first line
+        if (pendingHopperRunTo is { } runTo) hopperDebug.RunToLine = runTo;
         Terminal.Model.Clear();
-        Mode = debugging ? DebugMode.Debugging : DebugMode.RunningFree;
+        Mode = debugging || stopAtEntry ? DebugMode.Debugging : DebugMode.RunningFree;
         SyncBreakpoints();
         frozenProfile = new List<ProfileRow>();
         if (Profiling) StartProfiler();
@@ -349,7 +358,7 @@ public partial class MainView
         StopSession();
         var active = ActiveDocument;
         if ((active != null ? ProgramFor(active) : lastProgram) is { } chosen && HopperBuild.IsHopper(chosen))
-            return StartHopper(chosen, debugging);
+            return StartHopper(chosen, debugging, stopAtEntry);
         var result = Build();
         if (result == null) return false;
         string program = lastProgram!;
@@ -540,6 +549,7 @@ public partial class MainView
             session.Dispose();
             session = null;
         }
+        hopperDebug = null;
         uploader = null;
         StopInstall();
         Mode = DebugMode.Design;
@@ -577,7 +587,8 @@ public partial class MainView
         SyncBreakpoints();
         SetCurrentLine(null);
         Mode = DebugMode.Debugging;
-        session.Step(kind, debugMap);
+        if (HopperStopped) session.StepHopper(kind);
+        else session.Step(kind, debugMap);
         UpdateView();
     }
 
@@ -586,6 +597,11 @@ public partial class MainView
         var doc = ActiveDocument;
         if (doc?.Path == null) return;
         int line = doc.Editor.TextArea.Caret.Line;
+        if (HopperBuild.IsHopper(doc.Path) && (Mode == DebugMode.Design || hopperDebug != null))
+        {
+            RunHopperToCursor(doc, line);
+            return;
+        }
         if (Mode == DebugMode.Design)
         {
             // build first to know the address, then start with a stop there
@@ -609,6 +625,36 @@ public partial class MainView
         SetCurrentLine(null);
         Mode = DebugMode.Debugging;
         session.RunTo(target.Address);
+        UpdateView();
+    }
+
+    /// <summary>Ctrl+F10 in a Hopper source: runs (or starts and runs) until the program enters the line, or the next with code.</summary>
+    private void RunHopperToCursor(SourceDocument doc, int line)
+    {
+        if (Mode == DebugMode.Design)
+        {
+            Build();
+            if (lastHopper == null) return;
+            if (HopperDebugger.LineWithCode(lastHopper, doc.Path!, line) is not int at)
+            {
+                Report($"There is no code at or below line {line} of {doc.FileName}.", MessageLevel.Warning);
+                return;
+            }
+            pendingHopperRunTo = new LineKey(doc.Path!, at);
+            Start(debugging: true);
+            pendingHopperRunTo = null;
+            return;
+        }
+        if (Mode != DebugMode.Paused || session == null || lastHopper == null) return;
+        if (HopperDebugger.LineWithCode(lastHopper, doc.Path!, line) is not int target)
+        {
+            Report($"There is no code at or below line {line} of {doc.FileName}.", MessageLevel.Warning);
+            return;
+        }
+        SyncBreakpoints();
+        SetCurrentLine(null);
+        Mode = DebugMode.Debugging;
+        session.RunHopperTo(new LineKey(doc.Path!, target));
         UpdateView();
     }
 
@@ -694,8 +740,13 @@ public partial class MainView
         var cpu = session.Snapshot();
         Mode = DebugMode.Paused;
         var line = debugMap?.LineAt(cpu.PC);
-        string where = line is { } l ? $"{Path.GetFileName(l.Path)} line {l.Line}" : $"0x{cpu.PC:X4} (no source)";
         string method = debugMap?.MethodAt(cpu.PC)?.Name is { } m ? $" in {m}" : "";
+        if (HopperStopped && hopperDebug!.CurrentLine is { } hopperLine)
+        {
+            line = hopperLine;
+            method = hopperDebug.MethodAt(hopperDebug.CurrentOffset) is { } hm ? $" in {hm}" : "";
+        }
+        string where = line is { } l ? $"{Path.GetFileName(l.Path)} line {l.Line}" : $"0x{cpu.PC:X4} (no source)";
         string why = reason switch
         {
             StopReason.Breakpoint => "Breakpoint",
@@ -771,7 +822,9 @@ public partial class MainView
         {
             // put it where the code is (a blank line or comment moves to the next line with code)
             var map = debugMap ?? (lastBuild != null ? new DebugMap(lastBuild, biosCache?.Build) : null);
-            int at = map?.BreakpointAddress(doc.Path, line)?.Line ?? line;
+            int at = HopperBuild.IsHopper(doc.Path)
+                ? (lastHopper != null ? HopperDebugger.LineWithCode(lastHopper, doc.Path, line) ?? line : line)
+                : map?.BreakpointAddress(doc.Path, line)?.Line ?? line;
             if (!lines.Remove(at)) lines.Add(at);
         }
         if (lines.Count == 0) Settings.Breakpoints.Remove(doc.Path);
@@ -795,9 +848,23 @@ public partial class MainView
         }
     }
 
+    /// <summary>
+    /// True when a Hopper program is stopped in its own code (at an hvm dispatch, or wherever Break
+    /// All caught it while the debugger was tracking it): its source line is where it is.
+    /// </summary>
+    private bool HopperStopped =>
+        session != null && hopperDebug?.CurrentLine != null &&
+        (session.Snapshot().PC == HopperDebugger.DispatchAddress || (session.LastStop == StopReason.BreakAll && hopperDebug.Tracking));
+
+    /// <summary>The breakpoints in Hopper sources (.hs).</summary>
+    private List<LineKey> HopperBreakpointLines() =>
+        Settings.Breakpoints.Where(b => HopperBuild.IsHopper(b.Key)).SelectMany(b => b.Value.Select(line => new LineKey(b.Key, line))).ToList();
+
     /// <summary>Gives the board the addresses of the breakpoints (none when running without debugging).</summary>
     private void SyncBreakpoints()
     {
+        if (session != null && hopperDebug != null)
+            session.SyncHopper(Mode == DebugMode.RunningFree ? Array.Empty<LineKey>() : HopperBreakpointLines(), tracking: Mode != DebugMode.RunningFree);
         if (session == null || debugMap == null) return;
         if (Mode == DebugMode.RunningFree)
         {
@@ -1478,7 +1545,9 @@ public partial class MainView
         }
         var cpu = session.Snapshot();
         RegistersText.Text = RegistersDescription(cpu, session.ClockHz);
-        if (debugMap != null)
+        if (HopperStopped && !session.Running)
+            CallStackList.ItemsSource = hopperDebug!.CallStack(a => session.ReadMemory(a, 1)[0]).Select(f => new StackItem(f)).ToList();
+        else if (debugMap != null)
             CallStackList.ItemsSource = session.CallStack(debugMap).Select(f => new StackItem(f)).ToList();
         MemoryText.Text = HexDump(memoryAddress, 256);
         ZeroPageText.Text = ZeroPageDescription();
