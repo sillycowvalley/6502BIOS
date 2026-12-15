@@ -36,7 +36,7 @@ there (turbo makes it before a compile), cc, cc2 and asm also write their error 
 
 The `Lexer`, `Parser` and `AST` units build the tree (in `cc`); `AsmGen.asm` writes the program
 through `AsmOut.asm`, which tidies it as it goes ([below](#the-peephole-window)) (in `cc2`). The
-`.asm` it writes can be read and changed. `cc` is 7.9 KB (8,086 bytes), `cc2` 19.1 KB (19,577).
+`.asm` it writes can be read and changed. `cc` is 7.9 KB (8,086 bytes), `cc2` 19.1 KB (19,585).
 
 ## Two programs
 
@@ -74,7 +74,7 @@ The old cc compiled to a 32-bit stack machine; this one writes 8, 16 and 32-bit 
 | Benchmark | The old cc (a stack machine) | cc | Assembly |
 |---|---:|---:|---:|
 | `sieve.c` | 10.26 s, 2,051 bytes | 0.78 s, 505 bytes | 0.72 s, 285 bytes |
-| `mandel.c` | 15.68 s | 3.37 s, 1,068 bytes | 2.93 s, 792 bytes |
+| `mandel.c` | 15.68 s | 3.33 s, 1,036 bytes | 2.93 s, 792 bytes |
 
 Figures and tests: [Benchmarks/README.md](../../../Benchmarks/README.md).
 
@@ -82,10 +82,9 @@ Figures and tests: [Benchmarks/README.md](../../../Benchmarks/README.md).
 `void` function's last statement) is no call: the arguments are worked out as for a call (all
 but the last on the 6502 stack, so none is stored before every one is worked out: `gcd(b, a % b)`
 swaps safely), stored into the function's own parameters, and a `JMP` goes back to a label after
-its `CRuntime.Enter`. No frame is made or dropped, and the frames block does not grow, so such a
+the move of `FP` for its locals. No frame is made or dropped, and the frames block does not grow, so such a
 loop can go any depth. A function that keeps a frame (not `main`) gets that label. `Fibo.c`'s
-`fibo(n - 2)` is one: 1596 calls instead of 3193, 492,878 cycles instead of 597,041 (17% fewer),
-and `fibo` 10 bytes smaller. Test:
+`fibo(n - 2)` is one: 1596 calls instead of 3193, and `fibo` 10 bytes smaller. Test:
 `CcTests.TailCalls` (`tests/TestData/C/tail.c`).
 
 ## What it writes
@@ -173,18 +172,18 @@ A call to a function whose variables are in zero page stores the arguments there
     cfibo();
 ```
 
-and the function ends with `CLC`, `LDA 0x5A`, `ADC #2` (its frame's size), `STA 0x5A`,
+and a return from it is `CLC`, `LDA 0x5A`, `ADC #2` (its frame's size), `STA 0x5A`,
 `if (C) { INC 0x5B }` and `return;`. `0x5A`-`0x5B` is `CRuntime.FP`. Each move of `FP` is
 written where it is needed: 13 cycles (17 when it crosses a page) and 11 bytes. A call to a
 runtime routine for it would take 25 to 31 cycles and 5 bytes; only `main`'s arguments use one
 (`CRuntime.Enter`). A function with locals moves `FP` once more when it starts. A call's other
 arguments wait on the 6502 stack while the last is worked out and are stored from there.
 
-What a `fibo` call costs, in cycles: the argument 26, the move down 13, storing it 22, `JSR` 6;
-in the function, the test `n <= 1` 23, then `return n` 20, the move up 13 and `RTS` 6.
-`Fibo(16)` (3193 calls) is 505,442 cycles built on the board and timed from the Enter to the
-prompt ([Benchmarks/README.md](../../../Benchmarks/README.md#other-c-compilers) has `Fibo.c`
-beside other compilers).
+What one of `Fibo.c`'s calls costs, in cycles: the argument 26, the move down 13, storing it 22,
+`JSR` 6; in `fibo`, the test `n <= 1` 23, then a leaf's `sum += n` 28, the move up 13 and `RTS` 6.
+`fibo(n - 2)` is a tail call ([above](#speed)): it stores its argument in `fibo`'s own frame and jumps, with
+no move of `FP`. Built in `/usr/src/c`, `Fibo.c` (Fibo(16)) takes 444,637 cycles
+([Benchmarks/README.md](../../../Benchmarks/README.md#the-same-work-in-three-languages)).
 
 ## The peephole window
 
@@ -381,7 +380,7 @@ Tests: `tests/Hopper6502.Bios.Tests/OledUnitTests.cs`.
   than the index code it replaces.
 - A value that goes to a frame variable (a recursive function's) always passes through `ZP.TOP`.
 - Only a function's tail calls to itself become jumps; a tail call to another function is a call.
-  A call still costs its frame (`CRuntime.Enter`, `Store16`, `Leave`).
+  A call still costs its frame: two moves of `FP` and its arguments' stores ([above](#function-calls)).
 - A call's name is still compared letter by letter with the built-in functions' names (`printf`
   ...), and `main` by its letters: they are not in the name table.
 - Programs with more than 64 functions are not taken.
