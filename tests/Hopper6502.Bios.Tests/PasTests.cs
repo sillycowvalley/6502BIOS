@@ -20,7 +20,7 @@ public class PasTests
     /// <summary>The cycles in Benchmarks/README.md ("Pascal"), from the Enter after the name to the next prompt.</summary>
     internal static class Recorded
     {
-        public const long Sieve = 14_606_134;
+        public const long Sieve = 12_269_454;
         public const long Fibo = 800_651;
         public const long Mandelbrot = 50_998_111;
         public const long Nrl = 1_266_472;
