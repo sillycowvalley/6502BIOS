@@ -100,6 +100,20 @@ public class VasmTests
                 JZ ahead
             ahead:
                 JLE back
+                ; the fused forms' operands, and the instructions behind EXT
+                JLELI 0, 8190, back
+                JNELI 0 SEVEN ahead2
+                ADDLL 0, 0
+                PUSHL2 0 0
+                PADDUI 0, SEVEN
+                AGETGL G, 0
+                ASETGL WORDS 0
+                AGETLL 0 0
+                ADDL
+                BIOS 3
+                PUSHZP 0x80
+                READW
+            ahead2:
                 RET 1
             .FUNC Ahead
                 ENTER 0

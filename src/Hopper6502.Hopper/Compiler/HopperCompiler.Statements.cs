@@ -289,6 +289,28 @@ public sealed partial class HopperCompiler
             type = TypeOfNamed(named);
         }
 
+        if (op == "=" && index != null && IndexLocal(index) is { } indexLocal)
+        {
+            EmitAs(value, type, "the value assigned");
+            EmitArrayLocalOp(named, indexLocal, store: true);
+            return;
+        }
+        if (named is VariableNamed { Variable: { IsRef: false } a } && a.Type.Kind is TypeKind.Int or TypeKind.UInt && index == null)
+        {
+            // a = a + b and a += b, b a local of a's type: one instruction
+            Expr? other = op switch
+            {
+                "+=" => value,
+                "=" when value is BinaryExpr { Op: "+" } sum && sum.Left is NameExpr l && l.Name == ((NameExpr)target).Name => sum.Right,
+                "=" when value is BinaryExpr { Op: "+" } sum && sum.Right is NameExpr r && r.Name == ((NameExpr)target).Name => sum.Left,
+                _ => null,
+            };
+            if (other != null && target is NameExpr && PlainLocal(other) is { } b && b.Type.Kind == a.Type.Kind)
+            {
+                e.Op(a.Type.Kind == TypeKind.Int ? OpCode.ADDLL : OpCode.ADDULL, a.Slot + " " + b.Slot);
+                return;
+            }
+        }
         if (op == "=")
         {
             if (index != null) EmitIndex(index);

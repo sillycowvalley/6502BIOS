@@ -75,14 +75,22 @@ public class HopperCompilerTests
 
     [Theory]
     [InlineData("long s = 0;", "PUSHI0\n    PUSHI0\n    STLL 0")]
-    [InlineData("int a = 5;\n int b = a + 1;", "ADDI 1")]
+    [InlineData("int a = 5;\n int b = a + 1;", "PADDI 0 1")]
     [InlineData("uint a = 5;\n uint b = a + 300;", "PUSHI 300\n    ADDU")]
     [InlineData("int a = 5;\n long b = a;", "WIDEN")]
     [InlineData("uint a = 5;\n int b = -1;\n bool c = a > b;", "WIDENU")]
     [InlineData("byte a = 5;\n uint b = a * 2;", "MULU")]
     [InlineData("char c = char(65);", "PUSHIB 65\n    STL 0")]
-    [InlineData("int a = 5;\n if (a < 3) { a = 1; }", "JGE L1")]
-    [InlineData("uint a = 5;\n if (a == 0) { a = 1; }", "JNZB L1")]
+    [InlineData("int a = 5;\n if (a < 3) { a = 1; }", "JGELI 0 3 L1")]
+    [InlineData("uint a = 5;\n if (a == 0) { a = 1; }", "JNELI 0 0 L1")]
+    [InlineData("int a = 5;\n int b = 6;\n a = a + b;", "ADDLL 0 1")]
+    [InlineData("uint a = 5;\n uint b = 6;\n a += b;", "ADDULL 0 1")]
+    [InlineData("int a = 5;\n int b = 6;\n int c = a * b;", "PUSHL2 0 1\n    MUL")]
+    [InlineData("uint a = 5;\n uint b = a - 2;", "PSUBUI 0 2")]
+    [InlineData("int a = 5;\n int b = (a * 2) - 2;", "SUBI 2")]
+    [InlineData("int[4] a;\n int i = 1;\n a[i] = 7;\n int b = a[i];", "PUSHIB 7\n    ASETLL 0 1")]
+    [InlineData("int i = 1;\n while (i <= 10) { i++; }", "JLELI 0 10 L1")]
+    [InlineData("long l = 1;\n l = l + l;", "PUSHLL 0\n    PUSHLL 0\n    ADDL")]
     public void LiteralsTakeTheirTypeFromContext(string body, string code)
     {
         string vasm = System.Text.RegularExpressions.Regex.Replace(Compiles(body).Vasm, "    ;[^\n]*", "");

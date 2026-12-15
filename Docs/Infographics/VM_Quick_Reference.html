@@ -103,7 +103,7 @@ ul.rules li::marker { color: var(--accent); }
     <div class="chip"><b>vasm</b> hello</div>
     <div class="chip"><b>vm</b> hello</div>
     <div class="chip">or just <b>hello</b></div>
-    <div class="chip"><b>121</b> instructions · <b>23</b> services</div>
+    <div class="chip"><b>146</b> instructions · <b>23</b> services</div>
     <div class="chip">source in <b>/usr/src/vasm</b></div>
   </div>
 </header>
@@ -184,7 +184,7 @@ again:                          <i>; a label, this method's own</i>
           <tr><td class="k"><b>PC</b></td><td>Y and <code>CODEH</code> (ZP <code>0x5A</code>): methods any length</td></tr>
           <tr><td class="k"><b>Stack</b></td><td>X: <code>0xDA00</code> low bytes, <code>0xDB00</code> high; 255 values</td></tr>
           <tr><td class="k"><b>Calls</b></td><td><code>0xDC00</code>-<code>0xDE00</code>: return address, caller's BP; 255 deep</td></tr>
-          <tr><td class="k"><b>Dispatch</b></td><td><code>JMP [0xDF00 + opcode]</code> from zero page: 22 cycles</td></tr>
+          <tr><td class="k"><b>Dispatch</b></td><td><code>JMP [0xDF00 + opcode]</code> from zero page: 22 cycles; <code>EXT n</code>: <code>JMP [0xD900 + n]</code></td></tr>
           <tr><td class="k"><b>Pages</b></td><td><code>0xD900</code>-<code>0xDFFF</code> taken from the empty heap at start-up</td></tr>
           <tr><td class="k"><b>Zero page</b></td><td><code>0x59</code>-<code>0x87</code>: the VM, its services, the loader</td></tr>
         </table>
@@ -227,6 +227,7 @@ again:                          <i>; a label, this method's own</i>
           <tr><td class="k"><b>0x04</b></td><td>division by zero</td></tr>
           <tr><td class="k"><b>0x06 0x07</b></td><td>255 calls deep · the value stack full</td></tr>
           <tr><td class="k"><b>0x0A 0x0C</b></td><td>no such service · out of memory</td></tr>
+          <tr><td class="k"><b>0x08</b></td><td>a cast out of range</td></tr>
           <tr><td class="k"><b>0x0D</b></td><td>overflow: every <code>int uint long</code> sum and product is checked</td></tr>
         </table>
       </section>
@@ -235,7 +236,7 @@ again:                          <i>; a label, this method's own</i>
     <!-- Column 3 -->
     <div class="col">
       <section class="panel" style="flex:1">
-        <h2>Instructions <small><span class="o mono">b</span> byte · <span class="o mono">r</span> short jump · <span class="o mono">w</span> word · <span class="o mono">a</span> address</small></h2>
+        <h2>Instructions <small><span class="o mono">b</span> byte · <span class="o mono">l</span> local · <span class="o mono">r</span> short jump · <span class="o mono">w</span> word · <span class="o mono">a</span> address</small></h2>
         <table class="op tight">
           <tr><td class="k"><code>PUSHI <span class="o">w</span> PUSHIB <span class="o">b</span></code></td><td>push a constant; <code>PUSHI0 PUSHI1 PUSHIM1</code></td></tr>
           <tr><td class="k"><code>PUSHA <span class="o">a</span> PUSHC <span class="o">a</span></code></td><td>push an address · a string literal</td></tr>
@@ -248,22 +249,26 @@ again:                          <i>; a label, this method's own</i>
           <tr><td class="k"><code>DROP DROP2 DUP SWAP</code></td><td>the stack</td></tr>
           <tr><td class="k"><code>ADD SUB MUL DIV MOD NEG</code></td><td><code>int</code>, checked</td></tr>
           <tr><td class="k"><code>ADDU SUBU MULU DIVU MODU</code></td><td><code>uint</code>, checked</td></tr>
-          <tr><td class="k"><code>ADDI ADDUI <span class="o">b</span></code></td><td>add a small constant</td></tr>
+          <tr><td class="k"><code>ADDI ADDUI SUBI SUBUI <span class="o">b</span></code></td><td>add, take a small constant</td></tr>
           <tr><td class="k"><code>AND OR XOR COM NOT SHL SHR</code></td><td>bits; a shift of 0-15</td></tr>
-          <tr><td class="k"><code>CHKB CHK15</code></td><td>the top must fit a byte · 15 bits</td></tr>
+          <tr><td class="k"><code>CHKB CHK15 CNVB</code></td><td>the top must fit a byte · 15 bits · a cast&rsquo;s byte</td></tr>
           <tr><td class="k"><code>EQ NE LT LE GT GE</code></td><td>compare &rarr; bool; <code>LTU LEU GTU GEU</code> unsigned</td></tr>
           <tr><td class="k"><code>JEQ JNE JLT JLE JGT JGE <span class="o">r</span></code></td><td>compare and jump; <code>JLTU JLEU JGTU JGEU</code></td></tr>
           <tr><td class="k"><code>JMP JZ JNZ <span class="o">a</span></code></td><td>jump; <code>JMPB JZB JNZB <span class="o">r</span></code> short</td></tr>
           <tr><td class="k"><code>CALL <span class="o">a</span> ENTER <span class="o">b</span></code></td><td>a call · a method's first instruction</td></tr>
           <tr><td class="k"><code>RET RET1 RET2 <span class="o">b</span></code></td><td>return nothing · a value · a long</td></tr>
-          <tr><td class="k"><code>ADDL SUBL MULL DIVL MODL NEGL</code></td><td><code>long</code></td></tr>
-          <tr><td class="k"><code>EQL NEL LTL LEL GTL GEL</code></td><td>compare longs</td></tr>
-          <tr><td class="k"><code>WIDEN WIDENU NARROWI NARROWU</code></td><td><code>int uint</code> &harr; <code>long</code>, checked</td></tr>
+          <tr><td class="k"><code>JLELI &hellip; <span class="o">l w r</span></code></td><td>a local against a constant, jump: <code>EQ NE LT LE GT GE</code>, <code>LTU LEU GTU GEU</code></td></tr>
+          <tr><td class="k"><code>ADDLL ADDULL PUSHL2 <span class="o">l l</span></code></td><td>a local += a local, checked · push two locals</td></tr>
+          <tr><td class="k"><code>PADDI PSUBI <span class="o">l b</span></code></td><td>push a local &plusmn; a byte; <code>PADDUI PSUBUI</code> unsigned</td></tr>
+          <tr><td class="k"><code>AGETGL ASETGL <span class="o">a l</span></code></td><td>an element at a local index; <code>AGETLL ASETLL <span class="o">l l</span></code></td></tr>
           <tr><td class="k"><code>SLEN SGET SCAT SCATC SEQ</code></td><td>strings: length · char · + · + char · ==</td></tr>
           <tr><td class="k"><code>ANEW <span class="o">b</span> ACNT</code></td><td>a new array (1 bytes, 2 words) · its length</td></tr>
           <tr><td class="k"><code>AGETL ASETL <span class="o">b</span></code></td><td>an element of the array in a local; <code>AGETG ASETG <span class="o">a</span></code> a global</td></tr>
-          <tr><td class="k"><code>SYS <span class="o">b</span> BIOS <span class="o">b</span></code></td><td>a service · a BIOS call (A in, A and C out)</td></tr>
-          <tr><td class="k"><code>PUSHZP STZP <span class="o">b</span></code></td><td>a zero page word</td></tr>
+          <tr><td class="k"><code>SYS <span class="o">b</span></code></td><td>a service</td></tr>
+          <tr><td class="k"><code>ADDL SUBL MULL DIVL MODL NEGL</code></td><td><code>long</code> (these to <code>WRITEW</code> are <code>EXT</code> and a byte)</td></tr>
+          <tr><td class="k"><code>EQL NEL LTL LEL GTL GEL</code></td><td>compare longs</td></tr>
+          <tr><td class="k"><code>WIDEN WIDENU NARROWI NARROWU</code></td><td><code>int uint</code> &harr; <code>long</code>, checked</td></tr>
+          <tr><td class="k"><code>BIOS PUSHZP STZP <span class="o">b</span></code></td><td>a BIOS call (A in, A and C out) · a zero page word</td></tr>
           <tr><td class="k"><code>READB WRITEB READW WRITEW</code></td><td>memory</td></tr>
           <tr><td class="k"><code>HALT</code></td><td>end the program (the entry's return does too)</td></tr>
         </table>

@@ -3,7 +3,7 @@ using System.Text;
 namespace Hopper6502.Hopper.Compiler;
 
 /// <summary>How a jump decides: always, on the popped value, or on two popped values compared.</summary>
-public enum JumpKind { Always, IfZero, IfNotZero, Compare }
+public enum JumpKind { Always, IfZero, IfNotZero, Compare, CompareLocal }
 
 /// <summary>
 /// One function's code as the compiler makes it: instructions, labels and jumps whose short or long
@@ -20,6 +20,10 @@ public sealed class Emitter
     private sealed record JumpItem(JumpKind Kind, OpCode Compare, string Label, SourcePlace? Place) : Item
     {
         public bool Long { get; set; }
+
+        /// <summary>A CompareLocal's local slot and constant.</summary>
+        public string Local { get; set; } = "";
+        public int Constant { get; init; }
     }
 
     /// <summary>A place where every object slot is let go: filled in by <see cref="Finish"/>.</summary>
@@ -43,6 +47,25 @@ public sealed class Emitter
     {
         if ((OpCodes.OperandOf(op) == Operand.None) != (operand == null))
             throw new InvalidOperationException($"{op} and its operand");
+        // two locals pushed one after the other: one instruction
+        if (op == OpCode.PUSHL && items.Count > 0 && items[^1] is OpItem { Op: OpCode.PUSHL } previous)
+        {
+            items[^1] = previous with { Op = OpCode.PUSHL2, Operand = previous.Operand + " " + operand };
+            return;
+        }
+        // a local, then a byte added or taken away: one instruction
+        if (op is OpCode.ADDI or OpCode.ADDUI or OpCode.SUBI or OpCode.SUBUI && items.Count > 0 && items[^1] is OpItem { Op: OpCode.PUSHL } local)
+        {
+            var fused = op switch
+            {
+                OpCode.ADDI => OpCode.PADDI,
+                OpCode.ADDUI => OpCode.PADDUI,
+                OpCode.SUBI => OpCode.PSUBI,
+                _ => OpCode.PSUBUI,
+            };
+            items[^1] = local with { Op = fused, Operand = local.Operand + " " + operand };
+            return;
+        }
         items.Add(new OpItem(op, operand, Place));
     }
 
@@ -51,6 +74,10 @@ public sealed class Emitter
     /// <summary>Jumps to the label: always, if the popped value is zero or not, or by a compare-and-jump.</summary>
     public void Jump(JumpKind kind, string label, OpCode compare = OpCode.HALT) =>
         items.Add(new JumpItem(kind, compare, label, Place));
+
+    /// <summary>Jumps when the local in <paramref name="slot"/> compares with the constant: a JxxLI (<paramref name="compare"/>).</summary>
+    public void JumpLocal(OpCode compare, string slot, int constant, string label) =>
+        items.Add(new JumpItem(JumpKind.CompareLocal, compare, label, Place) { Local = slot, Constant = constant });
 
     public void ReleaseAll() => items.Add(new ReleaseItem(Place));
 
@@ -74,14 +101,19 @@ public sealed class Emitter
                 items.InsertRange(i, objectSlots.Select(s => (Item)new OpItem(OpCode.RELL, s, r.Place)));
             }
         }
+        string Slot(string operand)
+        {
+            if (!operand.StartsWith('@')) return operand;
+            int slot = locals + int.Parse(operand[1..]);
+            if (slot > 255) throw new HopperException(null, $"{Name}: more than 255 slots of locals and arguments");
+            return slot.ToString();
+        }
         for (int i = 0; i < items.Count; i++)
         {
-            if (items[i] is OpItem { Operand: { } operand } o && operand.StartsWith('@'))
-            {
-                int slot = locals + int.Parse(operand[1..]);
-                if (slot > 255) throw new HopperException(null, $"{Name}: more than 255 slots of locals and arguments");
-                items[i] = o with { Operand = slot.ToString() };
-            }
+            if (items[i] is OpItem { Operand: { } operand } o && operand.Contains('@'))
+                items[i] = o with { Operand = string.Join(" ", operand.Split(' ').Select(Slot)) };
+            else if (items[i] is JumpItem { Kind: JumpKind.CompareLocal } j)
+                j.Local = Slot(j.Local);
         }
     }
 
@@ -106,12 +138,24 @@ public sealed class Emitter
         OpCode.JLEU => OpCode.LEU,
         OpCode.JGTU => OpCode.GTU,
         OpCode.JGEU => OpCode.GEU,
+        OpCode.JEQLI => OpCode.EQ,
+        OpCode.JNELI => OpCode.NE,
+        OpCode.JLTLI => OpCode.LT,
+        OpCode.JLELI => OpCode.LE,
+        OpCode.JGTLI => OpCode.GT,
+        OpCode.JGELI => OpCode.GE,
+        OpCode.JLTULI => OpCode.LTU,
+        OpCode.JLEULI => OpCode.LEU,
+        OpCode.JGTULI => OpCode.GTU,
+        OpCode.JGEULI => OpCode.GEU,
         _ => throw new ArgumentOutOfRangeException(nameof(jump)),
     };
 
     private static int SizeOf(Item item) => item switch
     {
         OpItem o => OpCodes.SizeOf(o.Op),
+        JumpItem { Kind: JumpKind.CompareLocal, Long: false } => 5,
+        JumpItem { Kind: JumpKind.CompareLocal } => 2 + 3 + 1 + 3,
         JumpItem { Long: false } => 2,
         JumpItem { Kind: JumpKind.Compare } => 4,
         JumpItem => 3,
@@ -137,7 +181,7 @@ public sealed class Emitter
             for (int i = 0; i < items.Count; i++)
             {
                 if (items[i] is not JumpItem { Long: false } j) continue;
-                int offset = at[j.Label] - (places[i] + 2);
+                int offset = at[j.Label] - (places[i] + SizeOf(j));
                 if (offset is < -128 or > 127)
                 {
                     j.Long = true;
@@ -163,6 +207,15 @@ public sealed class Emitter
                     break;
                 case OpItem o:
                     Instruction(o.Op.ToString(), o.Operand, o.Place);
+                    break;
+                case JumpItem { Kind: JumpKind.CompareLocal, Long: false } j:
+                    Instruction(j.Compare.ToString(), $"{j.Local} {j.Constant} {j.Label}", j.Place);
+                    break;
+                case JumpItem { Kind: JumpKind.CompareLocal } j:
+                    Instruction("PUSHL", j.Local, j.Place);
+                    Instruction("PUSHI", j.Constant.ToString(), j.Place);
+                    Instruction(CompareOf(j.Compare).ToString(), null, j.Place);
+                    Instruction("JNZ", j.Label, j.Place);
                     break;
                 case JumpItem j when !j.Long:
                     Instruction(ShortOf(j).ToString(), j.Label, j.Place);
