@@ -1315,6 +1315,11 @@ unit Bind
         LDY #Ast.E
         LDA #1
         STA [ZP.IDY], Y
+        LDY #Ast.Line               // line 0: no place of its own (the IDE's INCLU keeps the body's)
+        LDA #0
+        STA [ZP.IDY], Y
+        INY
+        STA [ZP.IDY], Y
         LDA #1
         LDX #7
         hiddenName();

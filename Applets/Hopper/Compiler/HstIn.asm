@@ -267,6 +267,98 @@ unit HstIn
     const byte[] RecordsL = { 0 };          // the records used: each its declaration (2), its
     const byte[] RecordsH = { 0 };          // slots, its members' count, each member's type and slot
 
+    const byte[] DebugL = { 0 };            // -g: the files after the records (0: not found yet)
+    const byte[] DebugH = { 0 };
+
+    // IDY = the debug section's files (-g: after the records' 0xFFFF): a count, then each its
+    // length and characters
+    Files()
+    {
+        LDA DebugH
+        if (Z)
+        {
+            FirstRecord();
+            loop
+            {
+                RecordsEnd();
+                if (C) { break; }
+                NextRecord();
+            }
+            CLC
+            LDA ZP.IDYL
+            ADC #2
+            STA DebugL
+            LDA ZP.IDYH
+            ADC #0
+            STA DebugH
+        }
+        LDA DebugL
+        STA ZP.IDYL
+        LDA DebugH
+        STA ZP.IDYH
+    }
+
+    // IDY = the entry after the files: each declaration (2), its file, its line (2)
+    entries()
+    {
+        Files();
+        LDA [ZP.IDY]
+        TAX                         // the files
+        INC ZP.IDYL
+        if (Z) { INC ZP.IDYH }
+        loop
+        {
+            CPX #0
+            if (Z) { return; }
+            LDA [ZP.IDY]
+            SEC                     // past its length and characters
+            ADC ZP.IDYL
+            STA ZP.IDYL
+            if (C) { INC ZP.IDYH }
+            DEX
+        }
+    }
+
+    // Declaration ACC's place (-g): A its file, X and Y its line (low, high); C clear if hc2 gave none
+    Where()
+    {
+        entries();
+        loop
+        {
+            LDY #1
+            LDA [ZP.IDY]
+            AND [ZP.IDY], Y
+            CMP #0xFF
+            if (Z) { CLC return; }
+            LDA [ZP.IDY]
+            CMP ZP.ACCL
+            if (Z)
+            {
+                LDA [ZP.IDY], Y
+                CMP ZP.ACCH
+                if (Z)
+                {
+                    LDY #3
+                    LDA [ZP.IDY], Y
+                    TAX
+                    INY
+                    LDA [ZP.IDY], Y
+                    PHA
+                    LDY #2
+                    LDA [ZP.IDY], Y
+                    PLY
+                    SEC
+                    return;
+                }
+            }
+            CLC
+            LDA ZP.IDYL
+            ADC #5
+            STA ZP.IDYL
+            if (C) { INC ZP.IDYH }
+        }
+    }
+
     // IDY = the first record's entry (its declaration 0xFFFF: none)
     FirstRecord()
     {

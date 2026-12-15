@@ -4,6 +4,7 @@ hasm \- Hopper bytecode assembler
 .SH SYNOPSIS
 .B hasm
 .RB [ \-r ]
+.RB [ \-g ]
 .I name
 .SH DESCRIPTION
 .B hasm
@@ -25,6 +26,22 @@ then runs it, chaining
 .I name
 as a quiet line (see
 .BR sh (1)).
+.B \-g
+writes the line map
+.IR name .hsm
+from the comments
+.B hc3 \-g
+puts in the source
+.RB ( ";@f path"
+names a file,
+.RB ";@" "F L"
+says the instructions that follow come from line
+.I L
+of file
+.IR F );
+without
+.B \-g
+they are comments like any other.
 The language: sections
 .BR .CONST ,
 .BR .DATA ,

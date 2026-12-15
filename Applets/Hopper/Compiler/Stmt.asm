@@ -163,6 +163,19 @@ unit Stmt
         LDY #FKind
         LDA [fn], Y
         if (Z) { initialisers(); }
+        // -g: the method's own place (its name's line), the file its statements are in
+        LDA Pass.debugIt
+        if (NZ)
+        {
+            LDA Gen.MethodL
+            STA ZP.ACCL
+            LDA Gen.MethodH
+            STA ZP.ACCH
+            HstIn.Where();
+            if (NC) { LDA #0xFF }
+            STA fileNo
+            Emit.Place();
+        }
         LDA #OpCodes.OpCode.ENTER
         LDX #Emit.PSlot
         LDY #0
@@ -205,6 +218,13 @@ unit Stmt
             if (Z) { break; }
             PHX
             HstIn.Global();         // ACC its declaration, TOP0/1 its starting value
+            LDA Pass.debugIt
+            if (NZ)
+            {
+                HstIn.Where();      // -g: the global's place
+                if (NC) { LDA #0xFF }
+                Emit.Place();
+            }
             LDA ZP.ACCL
             PHA
             LDA ZP.ACCH
@@ -387,12 +407,35 @@ unit Stmt
     }
 
     // the statement ACC (Statement)
+    const byte[] fileNo = { 0xFF };         // -g: the method's file
+
+    // -g: the next items come from x's line, in the method's file
+    placeX()
+    {
+        LDA Pass.debugIt
+        if (Z) { return; }
+        LDY #Ast.Line
+        LDA [Gen.x], Y
+        TAX
+        INY
+        LDA [Gen.x], Y
+        TAY
+        if (Z)
+        {
+            CPX #0
+            if (Z) { return; }      // line 0 (hc2's foreach step): the place stays
+        }
+        LDA fileNo
+        Emit.Place();
+    }
+
     Statement()
     {
         LDA ZP.ACCL
         STA Gen.xL
         LDA ZP.ACCH
         STA Gen.xH
+        placeX();
         Gen.KindOf();
         switch (A)
         {
@@ -1361,6 +1404,7 @@ unit Stmt
         STA Gen.xH
         PLA
         STA Gen.xL
+        placeX();                   // (the IDE's e.Place = the loop's place)
         TSX
         LDA 0x0106, X
         STA Gen.JumpToL
@@ -1522,6 +1566,7 @@ unit Stmt
         STA Gen.xH
         PLA
         STA Gen.xL
+        placeX();                   // (the IDE's e.Place = the loop's place)
         TSX
         LDA 0x0108, X
         STA Gen.JumpToL

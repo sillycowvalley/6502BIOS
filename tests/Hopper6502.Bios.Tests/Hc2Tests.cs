@@ -84,6 +84,44 @@ public class Hc2Tests
         SameAsTheIde(name, ide, Card());
     }
 
+    /// <summary>
+    /// hc -g: the same program, and NAME.hsm beside it (hasm -g, from hc3 -g's comments) puts each
+    /// instruction on the IDE's line: for every offset the IDE's compiler maps, the map's entry at
+    /// or before it names the same file and line.
+    /// </summary>
+    [Theory]
+    [InlineData("Applets/Hopper/Samples/Hello.hs")]
+    [InlineData("Applets/Hopper/Samples/Files.hs")]
+    [InlineData("Applets/Hopper/Samples/Records.hs")]
+    [InlineData("Applets/Hopper/Samples/Delegates.hs")]
+    [InlineData("Benchmarks/Fibo.hs")]
+    [InlineData("Benchmarks/Sieve.hs")]
+    [InlineData("Benchmarks/NRL.hs")]
+    [InlineData("Benchmarks/Crunch.hs")]
+    [InlineData("Benchmarks/Mandelbrot.hs")]
+    [InlineData("Benchmarks/FMandelbrot.hs")]
+    public void HcGWritesTheIdesLineMap(string program)
+    {
+        string name = Path.GetFileNameWithoutExtension(program).ToLowerInvariant();
+        var ide = HopperCompiler.Compile(TestPaths.Repo(program), new HopperOptions { Root = TestPaths.Repo("Applets/Hopper") });
+        var m = Card();
+        m.Command("cd /usr/src/hopper");
+        string text = Run(m, "hc -g " + name);
+        Assert.Contains($"{name} Created", text);
+        Assert.Equal(ide.Program!.ToBytes(), m.Disk.Read($"usr/src/hopper/{name}"));
+        var map = LineMap.Read(m.Disk.Read($"usr/src/hopper/{name}.hsm"));
+        log.WriteLine($"{map.Entries.Count} entries, {map.Files.Count} files, {m.Disk.Read($"usr/src/hopper/{name}.hsm").Length} bytes");
+        var wrong = new List<string>();
+        foreach (var (offset, place) in ide.Lines)
+        {
+            var at = map.At(offset);
+            string want = $"{Path.GetFileName(place.File).ToLowerInvariant()}({place.Line})";
+            string got = at == null ? "none" : $"{Path.GetFileName(at.Value.File)}({at.Value.Line})";
+            if (want != got) wrong.Add($"0x{offset:X4}: the IDE's {want}, the map's {got}");
+        }
+        Assert.True(wrong.Count == 0, string.Join("\n", wrong.Take(20)) + $"\n({wrong.Count} of {ide.Lines.Count})");
+    }
+
     /// <summary>Small programs, each for what the samples and benchmarks do not use.</summary>
     public static readonly Dictionary<string, string> Probes = new()
     {
@@ -238,7 +276,7 @@ public class Hc2Tests
         m.Command("cd /usr/src/hopper");
         string text = Run(m, "hc -r hello");
         Assert.Contains("hello Created\nHello, World!\n", text);
-        Assert.Contains("usage: hc [-r] name", Run(m, "hc -x hello"));
+        Assert.Contains("usage: hc [-r] [-g] name", Run(m, "hc -x hello"));
     }
 
     [Theory]

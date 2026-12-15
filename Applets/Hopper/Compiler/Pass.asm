@@ -108,47 +108,56 @@ unit Pass
         Stop();
     }
 
-    const byte[] runIt = { 0 };             // 1: -r given, chained on to hasm (which then runs it)
-    const string optRun = "-r ";
+    const byte[] runIt   = { 0 };           // 1: -r given (hasm then runs the program)
+    const byte[] debugIt = { 0 };           // 1: -g given (the line map, name.hsm)
+    const string optRun   = "-r ";
+    const string optDebug = "-g ";
 
-    // C set if the argument at ZP.STR is "-r"
-    IsRun()
+    // C set if the argument at ZP.STR is "-r" or "-g" (and its flag set); C clear for anything else
+    IsOption()
     {
         LDY #0
         LDA [ZP.STR], Y
         CMP #'-'
         if (NZ) { CLC return; }
-        INY
+        LDY #2
+        LDA [ZP.STR], Y
+        if (NZ) { CLC return; }
+        DEY
         LDA [ZP.STR], Y
         CMP #'r'
-        if (NZ) { CLC return; }
-        INY
-        LDA [ZP.STR], Y
-        if (NZ) { CLC return; }
-        SEC
+        if (Z) { STA runIt SEC return; }
+        CMP #'g'
+        if (Z) { STA debugIt SEC return; }
+        CLC
     }
 
-    // baseName = the name in "[-r] name" (else the usage at A, Y); FileName = it with the
+    // baseName = the name in "[-r] [-g] name" (else the usage at A, Y); FileName = it with the
     // extension at ZP.TOP0/1
     Arguments()
     {
         PHA
         PHY
         Args.Count();
-        CMP #3
-        if (Z)
+        STA i
+        LDX #1
+        loop
         {
-            LDA #1
+            TXA
+            INC A
+            CMP i
+            if (C) { break; }       // X is the last: the name
+            PHX
+            TXA
             Args.GetArg();
-            IsRun();
-            if (C) { LDA #1 STA runIt LDA #2 } else { LDA #0 }
+            IsOption();
+            PLX
+            if (NC) { LDX #0 break; }
+            INX
         }
-        else
-        {
-            CMP #2
-            if (Z) { LDA #1 } else { LDA #0 }
-        }
-        TAX
+        TXA
+        CMP i
+        if (C) { LDX #0 }           // no name
         PLY
         PLA
         CPX #0
@@ -254,7 +263,7 @@ unit Pass
         STA ZP.IDXH
     }
 
-    // Chains the command at A, Y (e.g. "@hc3 "), "-r " when it was given, and baseName
+    // Chains the command at A, Y (e.g. "@hc3 "), "-r " and "-g " when given, and baseName
     Chain()
     {
         STA ZP.STRL
@@ -276,6 +285,19 @@ unit Pass
             loop
             {
                 LDA optRun, Y
+                if (Z) { break; }
+                STA FileName, X
+                INX
+                INY
+            }
+        }
+        LDA debugIt
+        if (NZ)
+        {
+            LDY #0
+            loop
+            {
+                LDA optDebug, Y
                 if (Z) { break; }
                 STA FileName, X
                 INX

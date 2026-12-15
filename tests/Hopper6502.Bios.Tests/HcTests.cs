@@ -356,7 +356,7 @@ public class HcTests
     public void HcSaysHowItIsUsed()
     {
         var m = Board();
-        Assert.Equal("usage: hc [-r] name\n", Run(m, "hc"));
+        Assert.Equal("usage: hc [-r] [-g] name\n", Run(m, "hc"));
         Assert.Equal("cannot read /nothing.hs\n", Run(m, "hc nothing"));
     }
 

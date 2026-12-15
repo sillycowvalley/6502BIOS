@@ -4,6 +4,7 @@ hc \- the Hopper compiler
 .SH SYNOPSIS
 .B hc
 .RB [ \-r ]
+.RB [ \-g ]
 .I name
 .SH DESCRIPTION
 .B hc
@@ -51,6 +52,14 @@ chains
 .I name
 (which hands a program that uses floats to
 .BR hvmf ).
+.PP
+.B \-g
+also writes the line map
+.IR name .hsm
+beside the program: for each instruction, the file and line it comes from, the lines
+the IDE's compiler gives.
+The program is the same with or without
+.BR \-g .
 .PP
 A
 .B uses
