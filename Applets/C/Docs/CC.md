@@ -7,7 +7,7 @@ the language) to Hopper Assembly, and `asm` ([Asm.md](../../../Docs/Asm.md)) mak
 /usr/src/c $ cc sieve
 Compiling sieve.c
 Wrote sieve.asm
-/usr/src/c/sieve: 482 bytes
+/usr/src/c/sieve: 475 bytes
 /usr/src/c $ sieve
 ```
 
@@ -73,8 +73,8 @@ The old cc compiled to a 32-bit stack machine; this one writes 8, 16 and 32-bit 
 
 | Benchmark | The old cc (a stack machine) | cc | Assembly |
 |---|---:|---:|---:|
-| `sieve.c` | 10.81 s, 2,051 bytes | 0.90 s, 482 bytes | 0.76 s, 285 bytes |
-| `mandel.c` | 16.52 s | 4.55 s, 1,067 bytes | 4.17 s |
+| `sieve.c` | 10.81 s, 2,051 bytes | 0.90 s, 475 bytes | 0.76 s, 285 bytes |
+| `mandel.c` | 16.52 s | 4.26 s, 1,051 bytes | 4.17 s |
 
 Figures and tests: [Benchmarks/README.md](../../../Benchmarks/README.md).
 

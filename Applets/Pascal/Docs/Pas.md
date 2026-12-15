@@ -7,7 +7,7 @@ in one pass, and `asm` ([Asm.md](../../../Docs/Asm.md)) makes the program:
 /usr/src/pas $ pas sieve
 Compiling sieve.pas
 Wrote sieve.asm
-/usr/src/pas/sieve: 449 bytes
+/usr/src/pas/sieve: 444 bytes
 /usr/src/pas $ time sieve
 10 iterations
 1899 primes
@@ -199,9 +199,9 @@ The benchmarks, Ken's listings unchanged, against assembly and C
 |---|---:|---:|---:|
 | BYTE sieve | 1.04 s | 0.76 s | 0.90 s |
 | Fibo | 0.06 s | 0.01 s | |
-| Mandelbrot | 4.67 s | 4.17 s | 4.55 s |
+| Mandelbrot | 4.35 s | 4.17 s | 4.26 s |
 | NRL (longint) | 0.09 s | 0.10 s | |
-| Interface Age | 4.05 s | 3.96 s | 4.03 s |
+| Interface Age | 3.76 s | 3.96 s | 3.78 s |
 
 ## Open issues
 
@@ -212,7 +212,7 @@ The benchmarks, Ken's listings unchanged, against assembly and C
 - A call moves `FP` twice and loads its parameters through `[FP], Y`, and a function's result
   goes through its frame: Fibo is 6.6 times assembly.
 - A multiply by a constant that is not a power of two calls `CMath.Mul16` (cc makes it shifts
-  and adds); Mandelbrot is 1.03 times C.
+  and adds); Mandelbrot is 1.02 times C.
 - A `for` variable must be a global; routines' arrays are not taken.
 - Real literals are not taken, and `Write(r)` without `:w:d` writes 6 decimals rather than Turbo
   Pascal's E notation.
