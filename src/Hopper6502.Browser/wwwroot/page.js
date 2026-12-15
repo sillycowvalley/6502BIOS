@@ -9,7 +9,8 @@
 // 2. The console's marker (mark). TTLSim's video Recorder zooms to the element whose UI
 //    Automation id is RecorderConsole; on a canvas there is none. This keeps an empty, see-through
 //    element with that id over the console (ConsoleMarker.cs says where): the browser gives
-//    Windows' UI Automation an element's id as its AutomationId. It takes no clicks or keys.
+//    Windows' UI Automation an element's id as its AutomationId, and its label as its Name (the
+//    Recorder takes either). It takes no clicks or keys.
 
 export function watch(passes) {
     window.addEventListener('keydown', e => {
@@ -25,7 +26,7 @@ export function mark(id, x, y, width, height) {
         marker = document.createElement('div');
         marker.id = id;
         marker.setAttribute('role', 'img');
-        marker.setAttribute('aria-label', 'console');
+        marker.setAttribute('aria-label', id);
         marker.style.cssText = 'position: fixed; pointer-events: none; background: transparent; z-index: 1;';
         document.body.appendChild(marker);
     }

@@ -440,9 +440,11 @@ Both consoles carry the UI Automation id `RecorderConsole`: TTLSim's video Recor
 on screen by it, to zoom its copy of the IDE's window to the console ([ + ] in its controls).
 In the browser (the IDE at `ide/` and the board page) the console is drawn on a canvas, so the
 page keeps an empty, see-through element with the HTML id `RecorderConsole` over the emulator's
-console (`ConsoleMarker`, `wwwroot/page.js`): Chrome and Edge give Windows' UI Automation an
-element's id as its AutomationId. For the Recorder, name the browser's window in the episode
-("Google Chrome" matches "Hopper 6502 SBC - Google Chrome").
+console (`ConsoleMarker`, `wwwroot/page.js`), labelled `RecorderConsole` too: Chrome and Edge give
+Windows' UI Automation an element's id as its AutomationId and its label as its Name, and the
+Recorder takes either. The episode names the page as it names a program: "Hopper 6502 SBC" for the board page, the
+Windows IDE's "Hopper 6502 IDE (SBC v2)" for the IDE. The Recorder finds a browser window by its
+tab's title.
 
 ![The EDIT applet in the console](Images/ide-edit-applet.png)
 
