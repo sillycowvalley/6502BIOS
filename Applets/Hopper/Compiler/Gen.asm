@@ -133,9 +133,6 @@ unit Gen
             LDA ZP.TOP0
             ORA ZP.TOP1
             if (Z) { break; }
-            LDY #1
-            LDA [q], Y
-            if (NZ) { NotYet(); }   // ref arguments: later
             LDA qL
             PHA
             LDA qH
@@ -154,8 +151,9 @@ unit Gen
             INY
             LDA [ZP.TOP0], Y
             STA xH
-            LDA [q]
-            EmitAs();
+            LDY #1
+            LDA [q], Y
+            if (NZ) { reference(); } else { LDA [q] EmitAs(); }
             PLA
             STA xL
             PLA
@@ -774,6 +772,24 @@ unit Gen
             if (NZ) { CLC return; }
             DEY
         }
+    }
+
+    // the variable or global x names as a ref argument (EmitReference): PUSHL a ref's slot (the
+    // address it holds), PUSHLA a local's, PUSHA a global's address
+    reference()
+    {
+        LDY #Ast.Bind
+        LDA [x], Y
+        CMP #BVariable
+        if (Z)
+        {
+            LDY #Ast.Ref
+            LDA [x], Y
+            TAX
+            LDA varRef, X
+            if (NZ) { LDA #OpCodes.OpCode.PUSHL loadSlot(); return; }
+        }
+        Stmt.listReference();
     }
 
     // the variable or global x names, loaded (Load); a method as a delegate: PUSHA its label

@@ -202,12 +202,34 @@ public class Hc2Tests
                 }
             }
             """,
+        ["refs"] = """
+            program Refs
+            {
+                uses "/Source/System/System"
+                uses "/Source/System/IO"
+                int total;
+                Swap(ref int a, ref int b) { int t = a; a = b; b = t; }
+                Add(ref int sum, int v) { sum = sum + v; }
+                Twice(ref int sum) { Add(ref sum, sum); }
+                Hopper()
+                {
+                    int x = 1;
+                    int y = 2;
+                    Swap(ref x, ref y);
+                    Add(ref total, x);
+                    Twice(ref total);
+                    Twice(ref y);
+                    IO.WriteLn(x.ToString() + y.ToString() + total.ToString());
+                }
+            }
+            """,
     };
 
     [Theory]
     [InlineData("consts")]
     [InlineData("enums")]
     [InlineData("properties")]
+    [InlineData("refs")]
     [InlineData("switches")]
     public void Hc2CompilesWhatTheIdeCompiles(string name)
     {

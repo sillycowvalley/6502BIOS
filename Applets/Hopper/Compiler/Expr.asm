@@ -4233,7 +4233,15 @@ unit Expr
             INY
             LDA [ZP.TOP0], Y
             STA ZP.ACCH
-            IsUnitName();
+            LDA ZP.TOP0
+            PHA
+            LDA ZP.TOP1
+            PHA
+            IsUnitName();           // (TOP0-3 not kept)
+            PLY
+            STY ZP.TOP1
+            PLY
+            STY ZP.TOP0
             if (C) { CLC return; }
         }
         LDA xL

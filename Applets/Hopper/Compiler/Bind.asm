@@ -3034,9 +3034,6 @@ unit Bind
             LDA ZP.ACCL
             ORA ZP.ACCH
             if (Z) { break; }
-            LDY #1
-            LDA [ZP.TOP2], Y
-            if (NZ) { Expr.NotYet(); }  // ref arguments: later
             LDA ZP.TOP2
             PHA
             LDA ZP.TOP3
@@ -3054,8 +3051,9 @@ unit Bind
             STA Expr.xL
             LDY #Ast.A
             Expr.Down();            // its value
-            LDA [ZP.TOP2]
-            EmitAs();
+            LDY #1
+            LDA [ZP.TOP2], Y
+            if (NZ) { LDA [ZP.TOP2] reference(); } else { LDA [ZP.TOP2] EmitAs(); }
             PLA
             STA Expr.xH
             PLA
@@ -3076,6 +3074,26 @@ unit Bind
             STA ZP.TOP2
             if (C) { INC ZP.TOP3 }
         }
+    }
+
+    const string errRefArg  = "a ref argument is a variable";
+    const string errRefType = "a ref argument must be of its parameter's type";
+
+    // x a ref argument of the type A (EmitReference): a variable or global by name, of that type
+    reference()
+    {
+        PHA
+        Expr.KindOf();
+        CMP #Ast.XName
+        if (NZ) { LDA #(errRefArg % 256) LDY #(errRefArg / 256) Expr.fail(); }
+        bindName();
+        Expr.typeOfNamed();
+        LDY #Ast.Type
+        STA [Expr.x], Y
+        TSX
+        CMP 0x0101, X
+        if (NZ) { LDA #(errRefType % 256) LDY #(errRefType / 256) Expr.fail(); }
+        PLA
     }
 
     // the system; method ACC's VM code found (once)
