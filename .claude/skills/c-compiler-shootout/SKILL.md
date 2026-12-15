@@ -1,6 +1,6 @@
 ---
 name: c-compiler-shootout
-description: Re-run the "Other C compilers" comparison - cc against llvm-mos, Oscar64 and cc65 on sieve.c, mandel.c, crunch.c and Fibo.c, on the emulated v2 board - and update Benchmarks/README.md and the C_Compilers_Shootout infosheet. Use when the maintainer asks to re-measure or extend the shootout, add a compiler, or refresh the figures after cc changes.
+description: Re-run the "Other C compilers" comparison - cc against llvm-mos, Oscar64 and cc65 on sieve.c, mandel.c, crunch.c, Fibo.c and fmandel.c, on the emulated v2 board - and update Benchmarks/README.md and the C_Compilers_Shootout infosheet. Use when the maintainer asks to re-measure or extend the shootout, add a compiler, or refresh the figures after cc changes.
 ---
 
 # C compiler shootout
@@ -57,17 +57,27 @@ changing four lines of `oscar64/Compiler.cpp` (addresses only; code generation i
 | Find | Change to |
 |---|---|
 | `AddRegion(identZeroPage, 0x00e0, 0x00ff)` (Atari zero-page variables) | `0x0059, 0x0080` |
-| `AddRegion(identStartup, 0x2000, 0x2080)` (Atari, native) | `0x0b00, 0x0b80` |
-| `AddRegion(identMain, 0x2080, 0xbc00)` (Atari, native) | `0x0b80, 0xd800` |
+| `AddRegion(identStartup, 0x2000, 0x2080)` (Atari, native) | `0x0b00, 0x0b37` |
+| `AddRegion(identMain, 0x2080, 0xbc00)` (Atari, native) | `0x0b37, 0xd800` |
 | `mLinker->WriteXexFile(prgPath);` | `mLinker->WriteBinFile(prgPath);` |
 
-The output then is a raw image from `0x0B00`, written as `name.xex`. Oscar64 has no 65C02 option at
+The output then is a raw image from `0x0B00`, written as `name.xex`. The start-up (`crt.c`) is 55
+bytes, ending at `0x0B37`, so the code follows it with no padding (with `0x0b80` the files carried 73
+bytes of zeros). If the start-up ever grows, the link fails: then raise both `0x0b37`s to its end. Oscar64 has no 65C02 option at
 all.
 
 ## 2. The sources
 
-Copy the four samples, unchanged, into `<scratch>/bench/src/`: `Applets/C/Samples/sieve.c`,
-`mandel.c`, `crunch.c` and `Fibo.c`. cc65 refuses an absolute `#include` path, so compile from copies.
+Copy the five samples, unchanged, into `<scratch>/bench/src/`: `Applets/C/Samples/sieve.c`,
+`mandel.c`, `crunch.c`, `Fibo.c` and `fmandel.c` (the float Mandelbrot on the OLED; it needs the
+OLED and keyboard built-ins below).
+- **llvm-mos follows C on `fmandel.c`**: its literals (`0.0390625`, `2.0`, `4.0`) are `double`, so
+  it does that maths in `double` (3.4G cycles, 21K). For its `float` row, compile a copy with an
+  `f` on each literal (`srcf/fmandel.c`); `-fsingle-precision-constant` changes nothing. Its `-Os`
+  and `-Oz` builds of fmandel reset the board within 2M cycles (cause not found). cc and Oscar64
+  take the literals as `float`.
+- **cc65 cannot compile `fmandel.c`**: it has no `float` ("Integer expression expected", then an
+  internal check failure). Its row says so. cc65 refuses an absolute `#include` path, so compile from copies.
 
 - `Fibo.c` is Fibo(16) with each leaf adding its n to one sum, the same work as `Fibo.asm` and
   `Fibo.vma`. Do not "simplify" it to `return fibo(n-1) + fibo(n-2)`: Oscar64 then works out 987 at
@@ -218,7 +228,8 @@ dispatch:
   jmp (0x22)
 ```
 
-Build (fastest: `-O3`; `-Os` is within 4% and smaller; `-O2` is no faster):
+Build (fastest: `-O3`; for the size settings table also `-Os` and `-Oz` in place of `-O3`; `-O2` is
+no faster):
 
 ```
 <tc>/llvm/llvm-mos/bin/clang --config mos-common.cfg -mcpu=mosw65c02 -mlto-zp=103 -O3 \
@@ -286,7 +297,8 @@ void bios_free(void * p)
 #include "bios.c"
 ```
 
-Build (fastest overall: `-O2`; `-O3` is larger and no faster, except Fibo by 1%):
+Build (fastest overall: `-O2`, and `-Os` for the size settings table; `-O3` is larger and no faster,
+except Fibo by 1%):
 
 ```
 <tc>/oscar64/bin/oscar64 -tm=atari -n -O2 -rt=hopper_crt.c -i=<tc>/oscar64/include -o=NAME.bin o_NAME.c
@@ -348,12 +360,108 @@ dispatch:
         jmp ($0022)
 ```
 
-Build (fastest: `-Oirs -Cl`; `-Cl` static locals is up to 18% faster), with `CC65_HOME=<tc>/cc65`:
+Build (fastest: `-Oirs -Cl`; `-Cl` static locals is up to 18% faster; for the size settings table
+also `-O` and `-O -Cl` in place of `-Oirs -Cl`), with `CC65_HOME=<tc>/cc65`:
 
 ```
 <tc>/cc65/bin/cl65 -t none --cpu 65c02 -Oirs -Cl -I .. -C hopper.cfg -m NAME.map -o NAME.bin \
   ../w_NAME.c ../shim.c bios.s <tc>/cc65/lib/none.lib
 ```
+
+### fmandel: the OLED and keyboard built-ins (all three)
+
+`fmandel.c` (the float Mandelbrot on the OLED) also calls cc's built-ins `oledBegin`, `oledClear`,
+`oledShow`, `oledPixel`, `kbhit` and `getch`. Give the other compilers plain C versions in the
+platform layer, renamed by macro as for `printf`. Add to `shim.h`:
+
+```c
+#define oledBegin hop_oledBegin
+#define oledClear hop_oledClear
+#define oledShow hop_oledShow
+#define oledPixel hop_oledPixel
+#define kbhit hop_kbhit
+#define getch hop_getch
+int hop_oledBegin(void);
+void hop_oledClear(void);
+void hop_oledShow(void);
+void hop_oledPixel(int x, int y, int on);
+int hop_kbhit(void);
+int hop_getch(void);
+```
+
+`<scratch>/bench/oled.c` (wrap it into each build beside `shim.c`): a copy of
+`Applets/C/Runtime/COled.asm`'s driver. The SSD1306 is at I2C address `0x3C` on port B of the VIA:
+`PORTB` is `0xF0`, `DDRB` is `0xF2` (zero page). Port B's output bits stay 0: a line is released
+(high) by clearing its `DDRB` bit and driven low by setting it; SDA is bit 1, SCL bit 0.
+
+```c
+#define PORTB (*(volatile unsigned char *)0xF0)
+#define DDRB  (*(volatile unsigned char *)0xF2)
+#define SDA 0x02
+#define SCL 0x01
+static unsigned char *fb;
+static unsigned char acked;
+static const unsigned char setup[25] = { 0xAE, 0xD5, 0x80, 0xA8, 0x3F, 0xD3, 0x00, 0x40, 0x8D,
+    0x14, 0x20, 0x00, 0xA0, 0xC0, 0xDA, 0x12, 0x81, 0xCF, 0xD9, 0xF1, 0xDB, 0x40, 0xA4, 0xA6, 0xAF };
+static const unsigned char window[6] = { 0x21, 0, 127, 0x22, 0, 7 };
+
+static void i2cStart(void) { DDRB &= ~SDA; DDRB &= ~SCL; DDRB |= SDA; DDRB |= SCL; }
+static void i2cStop(void)  { DDRB |= SDA; DDRB &= ~SCL; DDRB &= ~SDA; }
+static void i2cSend(unsigned char b)
+{
+    unsigned char i;
+    for (i = 0; i < 8; i++) {
+        if (b & 0x80) DDRB &= ~SDA; else DDRB |= SDA;
+        DDRB &= ~SCL; DDRB |= SCL;
+        b <<= 1;
+    }
+    DDRB &= ~SDA; DDRB &= ~SCL;             /* the ninth clock: the device pulls SDA low */
+    acked = PORTB & SDA;                    /* 0 = acknowledged */
+    DDRB |= SCL;
+}
+static void i2cBegin(unsigned char control)
+{
+    i2cStart(); i2cSend(0x3C * 2);
+    if (!acked) i2cSend(control);
+}
+
+int oledBegin(void)
+{
+    unsigned char i;
+    fb = (unsigned char *)malloc(1024);     /* the frame buffer, from the BIOS heap */
+    if (!fb) return 0;
+    oledClear();
+    i2cBegin(0x00);
+    if (acked) { i2cStop(); return 0; }
+    for (i = 0; i < 25; i++) i2cSend(setup[i]);
+    i2cStop();
+    return 1;
+}
+void oledClear(void) { unsigned int i; for (i = 0; i < 1024; i++) fb[i] = 0; }
+void oledShow(void)
+{
+    unsigned int i; unsigned char j;
+    i2cBegin(0x00); for (j = 0; j < 6; j++) i2cSend(window[j]); i2cStop();
+    i2cBegin(0x40); for (i = 0; i < 1024; i++) i2cSend(fb[i]); i2cStop();
+}
+void oledPixel(int x, int y, int on)
+{
+    unsigned char *p;
+    if (x < 0 || x > 127 || y < 0 || y > 63) return;
+    p = fb + (y >> 3) * 128 + x;
+    if (on) *p |= 1 << (y & 7); else *p &= ~(1 << (y & 7));
+}
+```
+
+`kbhit` and `getch` are BIOS calls, beside `bios_char` in each compiler's `bios.s` / `bios.c`:
+`kbhit` is SysCall `0x1E` (SerialIsAvailable: C set if a key is waiting, so return 1 for C, else 0)
+and `getch` is `0x1C` (SerialWaitForChar: the key in A). Write them as `bios_kbhit` and
+`bios_getch` in the same style as `bios_char` (`LDX #id`, `JSR` to the `JMP (0x22)`, then the
+result from C or A in each compiler's return register), and in `oled.c`:
+`int kbhit(void) { return bios_kbhit(); }`, `int getch(void) { return bios_getch(); }`.
+
+The I2C timing need not match COled's: the emulated SSD1306 (`tests/Hopper6502.Bios.Tests/Ssd1306.cs`)
+follows the lines, not the clock rate. The OLED work is about 1% of the run.
 
 ## 4. Run and time them
 
@@ -395,6 +503,13 @@ public class ZzOtherCompilers
 }
 ```
 
+**fmandel** needs the OLED attached and the program on the card *before* boot (written after
+boot, the shell says "file not found"). Time it in its own temporary test:
+`var oled = new Ssd1306(); var m = CcTests.Card(TestPaths.Repo("Applets/C/Samples/fmandel.c"), oled, d => d.Write("PROG", image, true));`
+then `m.Type("/PROG\r")` and time from the first `\n` to the next `$ ` as above. It prints
+nothing; check `oled.Picture(0, 128, 8)` equals cc's (cc's own run is
+`RegularBenchmarkTests.FloatMandelbrotC`, which checks every pixel against .NET's floats).
+
 Name the binaries `<compiler>-<benchmark>-<options>.bin` in one folder, then:
 
 ```
@@ -422,7 +537,7 @@ its `printf` links a 32-bit divide for `%ld` even where nothing prints a `long`.
    - each panel's rows, fastest first;
    - each bar: `width = cycles / the slowest's cycles × 560 px`, within its benchmark;
    - "Against cc": green where cc is faster, red where it is slower;
-   - the header chips ("cc fastest in N of 4", "smallest in N of 4");
+   - the header chips ("cc fastest in N of 5", "smallest in N of 5");
    - "The score", "Why the winners win" and the contestants table.
 
    Then render the PNG. In a container, use Playwright's Chromium (pre-installed): viewport

@@ -114,6 +114,40 @@ public class RegularBenchmarkTests
         Assert.Equal("Fibo (16) = 987\n", text);
     }
 
+    /// <summary>
+    /// fmandel.c, the float Mandelbrot on the OLED (an SSD1306 on the I2C header): the whole picture, each
+    /// pixel as .NET's single precision draws it.
+    /// </summary>
+    [Fact]
+    public void FloatMandelbrotC()
+    {
+        var oled = new Ssd1306();
+        var m = CcTests.Card(TestPaths.Repo(Path.Combine("Applets", "C", "Samples", "fmandel.c")), oled);
+        string built = CcTests.Compile(m, "fmandel");
+        Assert.Contains("fmandel: ", built);
+        string text = Time(m, "/c/fmandel", m.Disk.Read("c/fmandel").Length, Recorded.FloatMandelbrotC);
+        Assert.Equal("", text);
+        for (int py = 0; py < 64; py++)
+        {
+            float cy = (py - 32) * 0.0390625f;
+            for (int px = 0; px < 128; px++)
+            {
+                float cx = px * 0.0234375f - 2.1f;
+                float zx = 0, zy = 0;
+                int n = 0;
+                while (n < 24)
+                {
+                    float xx = zx * zx, yy = zy * zy;
+                    if (xx + yy > 4.0f) break;
+                    zy = 2.0f * zx * zy + cy;
+                    zx = xx - yy + cx;
+                    n++;
+                }
+                Assert.True(oled.Lit(px, py) == (n == 24), $"({px}, {py})");
+            }
+        }
+    }
+
     [Fact]
     public void Nrl()
     {
@@ -181,5 +215,6 @@ public class RegularBenchmarkTests
         public const long MandelbrotC = 36_476_262;
         public const long InterfaceAgeC = 25_700_511;
         public const long FiboC = 262_081;
+        public const long FloatMandelbrotC = 351_876_395;
     }
 }

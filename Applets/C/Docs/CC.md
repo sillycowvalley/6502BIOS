@@ -163,7 +163,7 @@ returns from `cmain()` with the stack it started with (as a break does), leaving
 `Failed` (2), the exit status. So `fibo` can go about 50 levels deep and `sum` about 34; a tail
 call adds no level. A recursive function in a frame uses the heap's 1 KB block instead.
 
-In the other-compilers measure `fibo` takes 262,160 cycles (405,854 with a frame a call;
+In the other-compilers measure `fibo` takes 272,205 cycles (about 143,700 more with a frame a call;
 llvm-mos 294,435) and the program is 222 bytes (332). Tests: `CcTests.Recursion`
 (`tests/TestData/C/recursion.c`: one, two and three parameters of each type, each other's, in a
 loop, both sides of a `+`, arguments that are calls, a frame), `CcTests.FiboKeepsItsParameterInZeroPage`,
@@ -471,7 +471,7 @@ whether a function keeps a frame) and writes the `uses` lines at the top, so asm
 | `CPrint` | `putchar` and printf's text and conversions (`%d %ld %u %x %X %s %c %%`, a width for `%x`) | It calls `printf` or `putchar` |
 | `CIo` | `getch`, `kbhit`, `millis`, `seconds`, `delay`, `pinMode`, `digitalWrite`, `malloc`, `free` | It calls one of them |
 | `CFile` | `fopen`, `fclose`, `fgetc`, `fputc`, `fread`, `fwrite` (the BIOS's one `FILE*`, [API.md](../../../Docs/API.md#c-style-file-io)) | It calls one of them |
-| `CFloat` | `float`: `+ - * /` (NEXT op TOP into TOP), conversions to and from `long`, printf's `%f`; it uses `System/Float.asm` (on the board `/usr/include/system/float.asm`, with the `floatprint.asm` it uses), whose compares (`Float.LT` ...) the program calls directly | It has a `float` (a variable, a literal, a function's type, a `%f`) |
+| `CFloat` | `float`: `+ - * /` (NEXT op TOP into TOP), conversions to and from `long`, printf's `%f`; it uses `System/Float.asm` (on the board `/usr/include/system/float.asm`, with the `floatprint.asm` it uses) and its faster `FloatAdd.asm` and `FloatMul.asm` (with `FloatSq.asm`; the first multiply takes 2K of the heap for FloatMul's tables), and the program calls Float's compares (`Float.LT` ...) directly | It has a `float` (a variable, a literal, a function's type, a `%f`) |
 | `COled` | The OLED (below) | It calls an `oled` function |
 
 Zero page: `0x5A-0x66` (`CRuntime` 0x5A-0x5E, `CMath` 0x5F-0x60, `CMath32` 0x61-0x65, `CPrint` 0x5E; 0x66 the stack

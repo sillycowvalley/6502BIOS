@@ -36,13 +36,14 @@ name to the next prompt, so loading the program, its output and its exit are inc
 
 The same work in C, same output, measured the same way: compiled by cc on the board (`cc sieve`,
 which writes `sieve.asm` and chains to `asm`: [CC.md](../Applets/C/Docs/CC.md)).
+The card holds the sample in `/c`, with cc, asm and `/usr/include` beside it, and it runs as `/c/sieve` (`RegularBenchmarkTests`).
 
 | Benchmark | Assembly | C | C cycles | Against assembly |
 |---|---:|---:|---:|---:|
-| BYTE sieve | 0.72 s | 0.67 s (`sieve.c`) | 9,826,362 | 0.93 x |
-| Fibo | 0.01 s | 0.03 s (`Fibo.c`) | 405,781 | 3.3 x |
-| Mandelbrot | 2.93 s | 2.47 s (`mandel.c`) | 36,476,262 | 0.85 x |
-| Interface Age | 1.90 s | 1.74 s (`crunch.c`) | 25,700,511 | 0.92 x |
+| BYTE sieve | 0.72 s | 0.67 s (`sieve.c`) | 9,836,276 | 0.93 x |
+| Fibo | 0.01 s | 0.02 s (`Fibo.c`) | 272,205 | 2.2 x |
+| Mandelbrot | 2.93 s | 2.47 s (`mandel.c`) | 36,486,135 | 0.85 x |
+| Interface Age | 1.90 s | 1.74 s (`crunch.c`) | 25,710,308 | 0.92 x |
 
 `Mandelbrot.asm` divides by 50 and 100 with the remainder in `A`, in 8 passes when the
 dividend's high byte is under the divisor, and multiplies two operands under 256 (nearly every product) in 8 passes
@@ -211,16 +212,17 @@ primes; TinyBasic's integer Mandelbrot, 79 x 25 characters. Its times are the pr
 
 | Benchmark | Tigger C, v1, 8 MHz | Cycles (about) | cc's cycles | Against cc |
 |---|---:|---:|---:|---:|
-| BYTE sieve | 4.56 s | 36.4 M | 9,826,362 | 3.7 x |
-| Mandelbrot | 8.83 s | 70.6 M | 36,476,262 | 1.9 x |
+| BYTE sieve | 4.56 s | 36.4 M | 9,836,276 | 3.7 x |
+| Mandelbrot | 8.83 s | 70.6 M | 36,486,135 | 1.9 x |
 
 ## Other C compilers
 
-The same four C sources compiled by three modern 6502 C compilers, run on the same emulated v2
+The same C sources compiled by three modern 6502 C compilers, run on the same emulated v2
 board at 14.7456 MHz and timed the same way (from the Enter to the next prompt). The sources are
 `Applets/C/Samples/sieve.c`, `mandel.c`, `crunch.c` and `Fibo.c` (Fibo(16), the same work as
-`Fibo.asm`). Every build prints exactly what cc's build prints. The other three were measured on main at
-`a5ab53e`; cc's Mandelbrot is with its tail calls and its frame moves written inline
+`Fibo.asm`), and on its own, because not every compiler has `float`, `fmandel.c`
+([Floats](#floats-fmandel)). Every build prints exactly what cc's build prints. The other three
+were measured on main at `a5ab53e`; cc's Mandelbrot is with its tail calls and its frame moves written inline
 ([CC.md](../Applets/C/Docs/CC.md#function-calls)), its Fibo with its recursion in zero page
 ([CC.md](../Applets/C/Docs/CC.md#calls)), its sieve with its in-order loop tests, its
 Mandelbrot and Interface Age with its unsigned arithmetic and faster `CMath`
@@ -232,31 +234,40 @@ On one page: [C_Compilers_Shootout](../Docs/Infographics/C_Compilers_Shootout.pn
 
 | Benchmark | Compiler | Cycles | Seconds at 14.7456 MHz | Bytes | Against cc |
 |---|---|---:|---:|---:|---:|
-| BYTE sieve | **cc (ours)** | 9,826,362 | 0.67 | 512 | 1 x |
-| | Oscar64 | 15,866,668 | 1.08 | 1,283 | 1.61 x |
+| BYTE sieve | **cc (ours)** | 9,836,276 | 0.67 | 512 | 1 x |
+| | Oscar64 | 15,866,668 | 1.08 | 1,210 | 1.61 x |
 | | llvm-mos | 21,118,919 | 1.43 | 4,557 | 2.15 x |
-| | cc65 | 62,639,963 | 4.25 | 2,026 | 6.4 x |
-| Mandelbrot | **cc (ours)** | 36,476,262 | 2.47 | 1,236 | 1 x |
-| | Oscar64 | 52,008,797 | 3.53 | 853 | 1.43 x |
+| | cc65 | 62,639,963 | 4.25 | 2,026 | 6.37 x |
+| Mandelbrot | **cc (ours)** | 36,486,135 | 2.47 | 1,236 | 1 x |
+| | Oscar64 | 52,008,797 | 3.53 | 780 | 1.43 x |
 | | llvm-mos | 63,868,932 | 4.33 | 1,167 | 1.75 x |
 | | cc65 | 94,335,922 | 6.40 | 2,366 | 2.59 x |
-| Interface Age | **cc (ours)** | 25,700,511 | 1.74 | 648 | 1 x |
+| Interface Age | **cc (ours)** | 25,710,308 | 1.74 | 648 | 1 x |
 | | llvm-mos | 36,897,020 | 2.50 | 2,720 | 1.44 x |
-| | Oscar64 | 51,193,419 | 3.47 | 1,248 | 1.99 x |
+| | Oscar64 | 51,193,419 | 3.47 | 1,175 | 1.99 x |
 | | cc65 | 59,903,981 | 4.06 | 1,989 | 2.33 x |
-| Fibo | **cc (ours)** | 262,160 | 0.02 | 222 | 1 x |
-| | llvm-mos | 294,435 | 0.02 | 2,315 | 1.12 x |
-| | cc65 | 525,554 | 0.04 | 1,683 | 2.00 x |
-| | Oscar64 | 561,911 | 0.04 | 1,184 | 2.14 x |
+| Fibo | **cc (ours)** | 272,205 | 0.02 | 222 | 1 x |
+| | llvm-mos | 294,435 | 0.02 | 2,315 | 1.08 x |
+| | cc65 | 525,554 | 0.04 | 1,683 | 1.93 x |
+| | Oscar64 | 561,911 | 0.04 | 1,111 | 2.06 x |
 
 `Fibo.c` adds each leaf's n to one sum, as `Fibo.asm` and `Fibo.vma` do. Written as
 `return fibo(n - 1) + fibo(n - 2)`, Oscar64 works out `fibo(16)` while compiling and only prints
 987. With the sum, all four make the calls. NRL is left out: llvm-mos and Oscar64 turn its sum
 loop into the constant 500500.
 
+Where each runs: cc's programs run as `/c/name` on the card `RegularBenchmarkTests` uses, which
+holds cc, asm and `/usr/include` ahead of `/c`, as a real board's card does after Install /usr.
+Finding a program walks the directory entries ahead of it, about 3,300 cycles each, so cc's figures
+include that walk: about 10,000 cycles more since `FloatMul`, `FloatSq` and `FloatAdd` joined
+`/usr/include` (Fibo takes 262,274 cycles on the same card without them). The other three run as
+`/PROG`, at the root of a card with only their program (fmandel's with `/usr/include` too).
+
 Bytes are the whole file loaded at `0x0B00`: code, constants and runtime. The other three also
 carry the same small platform layer, compiled by each: `putchar`, `malloc` and `free` through
-the BIOS (`PrintChar`, `MemAllocate`, `MemFree`) and a `printf` for `%d %u %ld %c %s`. Its
+the BIOS (`PrintChar`, `MemAllocate`, `MemFree`) and a `printf` for `%d %u %ld %c %s`; for
+fmandel also the OLED built-ins in plain C (a copy of `COled.asm`'s driver) and `kbhit` and
+`getch` through the BIOS. Its
 `printf` links a 32-bit divide for `%ld` even where nothing prints a `long`, so 0.6K to 1.3K of
 each of their figures is that layer. The benchmark's own code (its `main` and `fibo`) is smaller:
 the sieve's is 276 bytes for Oscar64, 369 for cc65 and 2,362 for llvm-mos at `-O3`, which
@@ -276,7 +287,8 @@ its fastest options here:
   from `0xE000` down) and its stock start-up pieces (`init-stack`, `copy-zp-data`, `zero-bss`,
   `exit-return`).
 - **Oscar64**: built from source with three addresses changed in its Atari layout (registers
-  `0x80`-`0xDF`, zero-page variables `0x59`-`0x80`, code from `0x0B00`, raw binary). Oscar64
+  `0x80`-`0xDF`, zero-page variables `0x59`-`0x80`, its 55-byte start-up at `0x0B00` and the
+  code right after it, raw binary). Oscar64
   has no option to place them, and its default layout uses `0x02`-`0x63`, the BIOS's. Code
   generation is unchanged. Its start-up is its own `crt.c` returning with `RTS`. Oscar64 makes a
   string literal `const`, so `mandel.c`'s `glyphs` became `const char*` for it; nothing else
@@ -286,6 +298,47 @@ its fastest options here:
 
 None of this is in the repository (no third-party code or binaries); it was built in a scratch
 folder for this measurement.
+
+### Floats: fmandel
+
+`Applets/C/Samples/fmandel.c` draws the Mandelbrot set in `float`s on the OLED: 128 x 64 pixels,
+up to 24 iterations each, with an emulated SSD1306 on the I2C header. The picture is the same from
+every build that runs it. Measured on main at `230ca00` with #235, cc on this branch; every card
+here had `/usr/include` on it.
+
+| Compiler | `float` | Cycles | Seconds at 14.7456 MHz | Bytes | Against cc | The OLED calls |
+|---|---|---:|---:|---:|---:|---|
+| **cc (ours)** | yes | 351,876,394 | 23.86 | 4,280 | 1 x | its built-ins (`oledBegin` ...), from the C runtime's `COled` unit |
+| Oscar64 `-O2` | yes | 358,162,065 | 24.29 | 2,484 | 1.02 x | `COled`'s driver in plain C in the platform layer; `kbhit`, `getch` through the BIOS |
+| Oscar64 `-Os` | yes | 371,295,383 | 25.18 | 2,410 | 1.06 x | the same |
+| llvm-mos `-O3`, `f` on each literal | yes | 584,766,902 | 39.66 | 7,478 | 1.66 x | the same |
+| llvm-mos `-O3`, as written | in `double` | 3,446,872,890 | 233.76 | 21,102 | 9.80 x | the same |
+| cc65 | no | | | | | cannot compile it: no `float` type ("Integer expression expected", then an internal check failure) |
+
+- **llvm-mos follows C**: `0.0390625` and `2.0` are `double` literals, so `(py - 32) * 0.0390625`
+  and `2.0 * zx * zy` are done in `double` and converted back. With an `f` on each literal (a
+  changed source) it is all `float`. `-fsingle-precision-constant` changed nothing, and its `-Os`
+  and `-Oz` builds of fmandel reset the board within 2M cycles (cause not found); its other four
+  run at `-Os` and `-Oz`.
+- cc and Oscar64 treat the literals as `float` (cc has no `double`).
+- **cc's floats**: it multiplies by quarter squares, with 2K of tables it builds in the heap on
+  the first multiply (`Applets/System/FloatMul.asm`), squares `x * x` with three products instead
+  of nine, multiplies by a power of two (`2.0 * zx`) without multiplying, and adds with
+  `FloatAdd.asm`; all of it rounds exactly as IEEE single precision does (to nearest, ties to even).
+
+### Size settings
+
+Each compiler's build for size beside its build for speed (cycles / bytes), measured on main at
+`230ca00` with #235. cc has no size switch (the maintainer's decision); its files are already the
+smallest but the Mandelbrot's.
+
+| | llvm-mos `-O3` | llvm-mos `-Os` | llvm-mos `-Oz` | Oscar64 `-O2` | Oscar64 `-Os` | cc65 `-Oirs -Cl` | cc65 `-O` | cc65 `-O -Cl` |
+|---|---|---|---|---|---|---|---|---|
+| Sieve | 21,086,193 / 4,571 | 21,869,178 / 2,399 | 22,200,852 / 2,174 | 15,866,668 / 1,210 | 15,925,342 / 1,255 | 62,624,508 / 2,045 | 88,263,696 / 2,012 | 63,025,678 / 2,021 |
+| Mandelbrot | 63,852,467 / 1,181 | 63,786,103 / 1,152 | 64,348,509 / 1,195 | 52,008,797 / 780 | 52,031,532 / 786 | 94,382,644 / 2,385 | 100,487,437 / 2,311 | 94,499,653 / 2,364 |
+| Cruncher | 36,921,893 / 2,734 | 36,908,518 / 2,448 | 38,034,594 / 2,361 | 51,193,419 / 1,175 | 51,196,519 / 1,163 | 59,511,106 / 2,008 | 67,397,663 / 2,001 | 60,430,214 / 1,982 |
+| Fibo | 295,775 / 2,329 | 297,310 / 2,068 | 287,453 / 1,962 | 561,911 / 1,111 | 563,026 / 1,104 | 526,793 / 1,702 | 677,220 / 1,693 | 677,320 / 1,661 |
+| fmandel | 584,766,902 / 7,478 (`f` literals) | resets the board | resets the board | 358,162,065 / 2,484 | 371,295,383 / 2,410 | no `float` | no `float` | no `float` |
 
 ### What they do that cc does not
 
@@ -307,9 +360,12 @@ folder for this measurement.
 - **Where cc wins.** cc's pointer loops make the sieve the fastest of the four. llvm-mos
   adds `flags` to the index on every pass. cc's divide by a small constant, a byte at a time with
   the passes unrolled, and its unrolled 8 x 8 multiply make the Mandelbrot the fastest too, and
-  with the unsigned routines the cruncher. cc's files are the smallest but for the Mandelbrot
-  (1,236 bytes: Oscar64's 853 and llvm-mos's 1,167 are smaller; cc's `main` is 699 bytes and its
-  unrolled runtime about 510), because a program carries only the runtime units it calls.
+  with the unsigned routines the cruncher. Its quarter-square float multiply makes the float
+  Mandelbrot the fastest of the three that compile it (Oscar64 is within 2%). cc's files are the
+  smallest but for the two Mandelbrots: the integer one is 1,236 bytes (Oscar64's 780 and
+  llvm-mos's 1,167 are smaller; cc's `main` is 699 bytes and its unrolled runtime about 510), the
+  float one 4,280 (Oscar64's 2,484: cc's carries the table multiply and a second, faster add).
+  Otherwise a program carries only the runtime units it calls.
 
 ## Choices
 

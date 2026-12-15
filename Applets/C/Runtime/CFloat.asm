@@ -2,10 +2,14 @@ unit CFloat
 {
     // The C runtime's floats (Applets/C/Docs/CC.md): float is IEEE single precision, done by
     // Applets/System/Float.asm (on the board /usr/include/system/float.asm), which uses only
-    // FloatPrint.asm beside it. These wrappers keep a value in TOP: Float works on NEXT op TOP
-    // into NEXT. The compares (Float.LT ...) are called directly: NEXT op TOP, C set if it holds.
+    // FloatPrint.asm beside it, and + - * by its faster FloatAdd and FloatMul (FloatMul's first
+    // multiply takes 2K of the heap for its tables). These wrappers keep a value in TOP: + - *
+    // write NEXT op TOP to TOP themselves, / and the conversions work in NEXT and copy it. The
+    // compares (Float.LT ...) are called directly: NEXT op TOP, C set if it holds.
     uses "CZP"
     uses "../../System/Float"
+    uses "../../System/FloatMul"
+    uses "../../System/FloatAdd"
 
     // TOP = the long in TOP as a float
     FromLong()
@@ -23,10 +27,10 @@ unit CFloat
         nextToTop();
     }
 
-    // TOP = NEXT op TOP
-    Add() { Float.Add(); nextToTop(); }
-    Sub() { Float.Sub(); nextToTop(); }
-    Mul() { Float.Mul(); nextToTop(); }
+    // TOP = NEXT op TOP (Float writes the result to TOP itself)
+    Add() { LDX # Float.ToTop  FloatAdd.AddTo(); }
+    Sub() { LDX # Float.ToTop  FloatAdd.SubTo(); }
+    Mul() { LDX # Float.ToTop  FloatMul.MulTo(); }
     Div() { Float.Div(); nextToTop(); }
 
     // printf's %f: prints the float in TOP with A digits after the point

@@ -318,7 +318,7 @@ repeatable) from a command's Enter to the next prompt, and fails if a figure gro
 | Save 32 x 256 bytes (`systest FILL`) | 900,491 | 61.1 ms |
 | `cc hello` (`cc` parses `hello.c`, `cc2` writes `hello.asm`, then `asm`) | 2,976,598 | 201.9 ms |
 | `cc hello`, with pre-built units ([AsmUnits.md](AsmUnits.md)) | 3,134,917 | 212.6 ms |
-| Run the compiled `hello` | 56,712 | 3.8 ms |
+| Run the compiled `hello` | 66,715 | 4.5 ms |
 | `vasm vhello` | 321,817 | 21.8 ms |
 | `vasm vsieve` (Sieve.vma, 109 lines) | 757,621 | 51.4 ms |
 | `vhello` (a VM program) through `vm` (loading vm, 8 KB, is most of it) | 224,979 | 15.3 ms |
@@ -327,7 +327,7 @@ repeatable) from a command's Enter to the next prompt, and fails if a figure gro
 | `systest CFILE` (fputc, fwrite, fgetc, fread) | 503,675 | 34.2 ms |
 | `edit`: open a 1.6 KB file | 1,343,315 | 91.1 ms |
 | `edit`: `^K D` save and exit (255 ms of it is EDIT's pause showing the key) | 4,331,891 | 293.8 ms |
-| `hex` upload of SYSTEST (16,059 characters) | 21,354,862 | 1,448 ms |
+| `hex` upload of SYSTEST (18,910 characters) | 25,136,670 | 1,705 ms |
 
 Lookups read the directory only up to its end (the highest entry ever used), not all 64 sectors,
 so a card with few files is quick to search. A filter in RAM (4096 bits at `0x0200`) answers most
