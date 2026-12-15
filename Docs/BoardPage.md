@@ -40,21 +40,31 @@ opens a tab.
 
 ## Your own board
 
-The panel under the monitor fills a real v2 board's card from this release over its USB serial
-port, in Chrome or Edge (Web Serial; other browsers say so and offer nothing). **Connect** (the
-browser asks which port): the console becomes your board's (its text, your keys), with a fresh
-prompt, and **Console: Emulated board | Your board** above it switches between the two while
-connected; the emulated board keeps running behind. **Disconnect** (or the port failing) brings
-the emulated board's console back. While an install types for your board, your keys are held. Then
-**Install /bin**, then **Install /usr**: the same transfer as the
-IDE's Real Board Console (`ReceiveInstall`: `receive` first as Intel HEX, then every file packed
-through it, one at a time, each after the board says `saved`; RTS/CTS), from the release card
-the page carries (`ReleaseInstall`, no assembler needed). The board at its prompt, the card
-formatted (bring-up stage 8; the bring-up guide's Fill the card is this).
-Files already on the card stay. `ReleaseInstallTests` runs both installs against the emulated
+**Connect**, at the top right, reaches a real v2 board over its USB serial port, in Chrome or
+Edge (Web Serial; other browsers show "Connect a board: Chrome or Edge" there instead). The
+browser asks which port; the console becomes your board's (its text, your keys), with a fresh
+prompt. Everything round the console follows the machine it shows:
+
+| | Emulated board | Your board |
+|---|---|---|
+| Console's frame | blue | pale orange |
+| Top row | Pause, Reset, 14 MHz, Flat out | (hidden) |
+| Row above the console | Drive: Refresh, Pave over (and the newer-release notice) | Your board's card: **Install /bin**, **Install /usr** |
+| Under the console | the drive's status line, then the monitor | the transfer panel: what is installing, then the outcome |
+
+While connected, **Emulated board | Your board** beside **Disconnect** (top right) switches
+between the two; the emulated board keeps running behind. **Disconnect** (or the port failing)
+brings the emulated board back. While an install types for your board, your keys are held.
+
+Install /bin, then Install /usr, fill the card from this release: the same transfer as the IDE's
+Real Board Console (`ReceiveInstall`: `receive` first as Intel HEX, then every file packed
+through it, one at a time, each after the board says `saved`; RTS/CTS), from the release card the
+page carries (`ReleaseInstall`, no assembler needed). The board at its prompt, the card formatted
+(bring-up stage 8; the bring-up guide's Fill the card is this). Files already on the card stay.
+`ReleaseInstallTests` runs both installs against the emulated
 board over its serial line and checks every file and flag against the release.
 
-![Your own board: connected, /bin installed, /usr installed](Images/board-page-real-board.png)
+![Your own board, connected: the orange frame, the switch and Disconnect at the top, the Install row and the transfer panel](Images/board-page-real-board.png)
 
 ## The drive
 
