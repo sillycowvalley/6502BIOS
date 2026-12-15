@@ -2654,10 +2654,12 @@ HALT:
         STA T0
         LDA CODEH
         SBC BaseH
+        STA T1
         Print.Hex();
         LDA T0
         Print.Hex();
         Print.NewLine();
+        faultLine();
         LDA # BIOSInterface.Failed
         STA ZP.LastError
         Exit();
@@ -2665,6 +2667,100 @@ HALT:
 
     const string msgFault = "\nfault 0x";
     const string msgAt    = " at 0x";
+    const string cmdHd    = "@hd -l ";      // '@': a quiet line (Docs/Shell.md)
+    const string extHsm   = ".hsm";
+
+    // When the program has a line map (name.hsm, hc -g), "hd -l name OOOO" (T1, T0) is chained:
+    // it prints the fault's source line. (The check comes first: Exists may use the buffer.)
+    faultLine()
+    {
+        LDX #0
+        copyName();
+        if (NC) { return; }
+        LDY #0
+        loop
+        {
+            LDA extHsm, Y
+            STA Address.HexBuffer, X
+            if (Z) { break; }
+            INX
+            INY
+        }
+        LDA #(Address.HexBuffer % 256)
+        STA ZP.STRL
+        LDA #(Address.HexBuffer / 256)
+        STA ZP.STRH
+        LDA # File.FileType.Any
+        File.Exists();
+        if (NC) { return; }
+        LDX #0
+        loop
+        {
+            LDA cmdHd, X
+            if (Z) { break; }
+            STA Address.HexBuffer, X
+            INX
+        }
+        copyName();
+        LDA #' '
+        STA Address.HexBuffer, X
+        INX
+        LDA T1
+        faultHex();
+        LDA T0
+        faultHex();
+        STZ Address.HexBuffer, X
+        LDA #(Address.HexBuffer % 256)
+        STA ZP.STRL
+        LDA #(Address.HexBuffer / 256)
+        STA ZP.STRH
+        Args.Chain();
+    }
+
+    // The program's name (argument 1) at Address.HexBuffer, X on; X at its end. C clear if it
+    // is not there or too long for a chained line.
+    copyName()
+    {
+        PHX
+        LDA #1
+        Args.GetArg();
+        PLX
+        if (NC) { return; }
+        LDY #0
+        loop
+        {
+            LDA [ZP.STR], Y
+            STA Address.HexBuffer, X
+            if (Z) { break; }
+            INX
+            INY
+            CPX #50
+            if (Z) { CLC return; }
+        }
+        SEC
+    }
+
+    // A as two hex digits at Address.HexBuffer, X on
+    faultHex()
+    {
+        PHA
+        LSR A
+        LSR A
+        LSR A
+        LSR A
+        faultDigit();
+        PLA
+        AND #0x0F
+        faultDigit();
+    }
+
+    faultDigit()
+    {
+        CMP #10
+        if (C) { ADC #('A' - 10 - 1) } else { ADC #'0' }
+        STA Address.HexBuffer, X
+        INX
+    }
 
     // NARROWI, NARROWU: the low word takes the high word's place
     bring()

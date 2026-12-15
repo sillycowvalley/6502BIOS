@@ -1,25 +1,53 @@
 .TH HD 1
 .SH NAME
-hd \- print a file in hex
+hd \- the Hopper debugger: a program's source line
 .SH SYNOPSIS
 .B hd
-.I path
+.B \-l
+.I name
+.I offset
 .SH DESCRIPTION
-.B hd
-prints the file in hex, 16 bytes to a line, each line led by its offset:
+.B hd \-l
+prints the source line of the instruction at
+.I offset
+(hex, with or without
+.BR 0x )
+in the Hopper program
+.IR name ,
+as
+.IR path ( line ),
+from its line map
+.IR name .hsm,
+which
+.B hc \-g
+writes.
+The offset is the one a fault gives, just past the instruction's opcode or operand, so the
+line is that of the instruction at or before
+.I offset
+less one.
+.PP
+.B hvm
+runs it for itself: after a fault in a program that has a line map, the fault's line comes
+under it:
 .PP
 .nf
-0000: 4C 23 0B 00 48 65 6C 6C 6F 00 A9 0D 20 0A 0B 60
+/usr/src/hopper $ hc -g bad
+bad Created
+/usr/src/hopper $ hvm bad
+
+fault 0x04 at 0x0012
+/usr/src/hopper/bad.hs(7)
 .fi
 .PP
-so a file on the card can be checked byte for byte.
+Nothing is printed when there is no map or the instruction has no line.
+.SH FILES
+.TP 16
+.IR name .hsm
+the program's line map
 .SH "SEE ALSO"
-.BR cat (1)
+.BR hc (1),
+.BR hvm (1),
+.BR xd (1)
 .SH DIAGNOSTICS
-.B "file not found"
-when
-.I path
-is not there;
-.B "filename expected"
-with no
-.IR path .
+.B "usage: hd -l name offset"
+for anything else.

@@ -28,6 +28,7 @@ with the same arguments, unseen, once
 returns.
 Ctrl+C or the NMI button stops it wherever it is.
 .SH "SEE ALSO"
+.BR hd (1),
 .BR hvmf (1),
 .BR hasm (1),
 .BR vm (1),
@@ -47,3 +48,11 @@ A program that breaks a rule stops with
 0x0A no such service, 0x0C out of memory, 0x0D an overflow, 0x0F a call through a delegate
 that holds none, 0x11 the BIOS refused (a chained line, or a second file opened while one is
 open).
+When the program has a line map
+.IR name .hsm
+.RB ( "hc \-g" ),
+.B hvm
+then chains
+.BR "hd \-l" ,
+which prints the fault's source line under it
+.RI ( path ( line )).
