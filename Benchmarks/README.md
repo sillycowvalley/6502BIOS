@@ -26,11 +26,11 @@ name to the next prompt, so loading the program, its output and its exit are inc
 
 | Benchmark | File | What it does and prints | Cycles | Seconds at 14 MHz |
 |---|---|---|---:|---:|
-| BYTE sieve | `Sieve.asm` | Gilbreath's sieve (BYTE, September 1981): 8191 flags, 10 iterations. Prints `1899 primes` | 10,587,072 | 0.76 |
-| Fibo | `Fibo.asm` | Fibonacci by recursion, `Fibo(16)`: 3193 calls. Prints `Fibo (16) = 987` | 120,531 | 0.01 |
-| Mandelbrot | `Mandelbrot.asm` | The integer Mandelbrot of Gordon's TinyBasic: 79 x 25 characters, 13,396 steps, every multiply and divide made. Prints the picture | 58,277,732 | 4.16 |
-| NRL | `NRL.asm` | Noel's Retro Lab's loop test: 10 passes, each summing 1 to 1000 (32-bit sum through `Long.Add`, native code from `Applets/System/Long.asm`). Prints ten dots and `500500` | 1,436,148 | 0.10 |
-| Interface Age | `Crunch.asm` | The Prime Number Cruncher (Interface Age, June 1980): N to 1000, K to 500, 60,195 trials. Prints `Starting:`, 1 and the 168 primes to 997, `Finished.` | 55,449,900 | 3.96 |
+| BYTE sieve | `Sieve.asm` | Gilbreath's sieve (BYTE, September 1981): 8191 flags, 10 iterations. Prints `1899 primes` | 10,592,376 | 0.76 |
+| Fibo | `Fibo.asm` | Fibonacci by recursion, `Fibo(16)`: 3193 calls. Prints `Fibo (16) = 987` | 120,585 | 0.01 |
+| Mandelbrot | `Mandelbrot.asm` | The integer Mandelbrot of Gordon's TinyBasic: 79 x 25 characters, 13,396 steps, every multiply and divide made. Prints the picture | 58,321,105 | 4.17 |
+| NRL | `NRL.asm` | Noel's Retro Lab's loop test: 10 passes, each summing 1 to 1000 (32-bit sum through `Long.Add`, native code from `Applets/System/Long.asm`). Prints ten dots and `500500` | 1,436,924 | 0.10 |
+| Interface Age | `Crunch.asm` | The Prime Number Cruncher (Interface Age, June 1980): N to 1000, K to 500, 60,195 trials. Prints `Starting:`, 1 and the 168 primes to 997, `Finished.` | 55,480,151 | 3.96 |
 
 ### C beside assembly
 
@@ -39,12 +39,13 @@ which writes `sieve.asm` and chains to `asm`: [CC.md](../Applets/C/Docs/CC.md)).
 
 | Benchmark | Assembly | C | C cycles | C is slower by |
 |---|---:|---:|---:|---:|
-| BYTE sieve | 0.76 s | 0.95 s (`sieve.c`) | 13,312,279 | 1.26 x |
-| Mandelbrot | 4.16 s | 4.56 s (`mandel.c`) | 63,808,087 | 1.09 x |
+| BYTE sieve | 0.76 s | 0.90 s (`sieve.c`) | 12,565,100 | 1.19 x |
+| Mandelbrot | 4.17 s | 4.55 s (`mandel.c`) | 63,757,932 | 1.09 x |
 
-Each C program stops on Ctrl+C: a 5-cycle check at the top of each loop that might not end and
-at each recursive function's start ([CC.md](../Applets/C/Docs/CC.md#ctrlc)). It costs `sieve.c`
-6% (its inner loop steps by a variable, `prime`) and `mandel.c` and `crunch.c` under 0.1%.
+Each C program stops on Ctrl+C or the NMI button wherever it is, at no cost while it runs: it
+sets a break handler, which the BIOS calls ([CC.md](../Applets/C/Docs/CC.md#ctrlc)). The BIOS's
+side of that costs every program 7 cycles a millisecond (its timer interrupt looks for a break
+to deliver) and 7 a BIOS call: 0.05% of the figures above.
 
 The tests are `tests/Hopper6502.Bios.Tests/RegularBenchmarkTests.cs`. They build and run
 each benchmark (the C ones compiled by cc and asm on the emulated board), check what it prints (the Mandelbrot picture and the cruncher's numbers are
@@ -79,21 +80,19 @@ by `pas`, which chains to `asm` (`pas sieve` makes `sieve`), and measured as abo
 
 | Benchmark | File | Cycles | Seconds at 14 MHz | Against assembly | Against C |
 |---|---|---:|---:|---:|---:|
-| BYTE sieve | `sieve.pas` | 15,274,167 | 1.09 | 1.44 x | 1.14 x |
-| Fibo | `fibo.pas` | 819,390 | 0.06 | 6.8 x | |
-| Mandelbrot | `mandel.pas` | 65,384,955 | 4.67 | 1.12 x | 1.02 x |
-| NRL | `nrl.pas` (a longint sum) | 1,265,994 | 0.09 | 0.88 x | |
-| Interface Age | `crunch.pas` | 57,443,319 | 4.10 | 1.04 x | 1.02 x |
+| BYTE sieve | `sieve.pas` | 14,606,154 | 1.04 | 1.38 x | 1.16 x |
+| Fibo | `fibo.pas` | 800,741 | 0.06 | 6.6 x | |
+| Mandelbrot | `mandel.pas` | 65,364,482 | 4.67 | 1.12 x | 1.03 x |
+| NRL | `nrl.pas` (a longint sum) | 1,266,510 | 0.09 | 0.88 x | |
+| Interface Age | `crunch.pas` | 56,686,129 | 4.05 | 1.02 x | 1.00 x |
 
 Two more versions of NRL, as Turbo Pascal 3 (which has no longint) would have it: `nrlw.pas`,
-the sum in two integers, 614,696 cycles (0.04 s), and `nrlr.pas`, the sum a real,
-12,352,193 cycles (0.88 s). "Against C" compares with `sieve.c`, `mandel.c` and `crunch.c` above
+the sum in two integers, 614,906 cycles (0.04 s), and `nrlr.pas`, the sum a real,
+12,348,553 cycles (0.88 s). "Against C" compares with `sieve.c`, `mandel.c` and `crunch.c` above
 and [below](#the-same-work-in-three-languages). The assembly is the IDE's optimised build; `pas`'s programs are
 built by the board's `asm`, which has no optimiser.
-Each program stops on Ctrl+C: a 5-cycle check in each `while` and `repeat` pass and at each
-routine's start, and on every 256th step of an integer `for` ([Pas.md](../Applets/Pascal/Docs/Pas.md));
-of Interface Age's 4.10 s, 0.02 s is its check and 0.07 s its runtime's divide having moved
-(branches now across a page). The tests are
+Each program stops on Ctrl+C or the NMI button wherever it is, with no check in its loops: it
+sets a break handler, which the BIOS calls ([Pas.md](../Applets/Pascal/Docs/Pas.md)). The tests are
 `tests/Hopper6502.Bios.Tests/PasTests.cs` (10% guard).
 
 ## The same work in three languages

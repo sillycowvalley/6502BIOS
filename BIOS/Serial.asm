@@ -45,8 +45,7 @@ unit Serial
             CMP # ctrlC
             if (Z)
             {
-                SMB0 ZP.FLAGS           // Flag.Break
-                Args.Break();           // a break drops the queued lines (up to a '!' line)
+                Args.Break();           // the break flag; the queued lines dropped (up to a '!' line)
                 continue;
             }
             LDX ZP.SerialInWritePointer
@@ -86,7 +85,8 @@ unit Serial
     }
 
     // Out: A = next character (blocks). Returns Ctrl-C (0x03) when a break is pending,
-    // and clears the break. Preserves X and Y.
+    // and clears the break: the program has taken it, so its break handler does not get it.
+    // Preserves X and Y.
     WaitForChar()
     {
         PHX
@@ -95,6 +95,7 @@ unit Serial
             if (BBS0, ZP.FLAGS)     // Flag.Break (an ISR setting it again before the RMB is harmless)
             {
                 RMB0 ZP.FLAGS
+                STZ Buffers.BreakPending
                 PLX
                 LDA # ctrlC
                 SEC
@@ -145,13 +146,15 @@ unit Serial
         if (NZ) { SEC }
     }
 
-    // Out: C set if Ctrl-C or NMI was seen since the last test. Clears the break.
+    // Out: C set if Ctrl-C or NMI was seen since the last test. Clears the break (the program's
+    // break handler does not get it).
     IsBreak()
     {
         CLC
         if (BBS0, ZP.FLAGS)         // Flag.Break
         {
             RMB0 ZP.FLAGS
+            STZ Buffers.BreakPending
             SEC
         }
     }

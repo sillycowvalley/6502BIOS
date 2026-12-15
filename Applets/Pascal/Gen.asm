@@ -61,9 +61,6 @@ unit Gen
     const byte bytesT    = genSlots+38;   // bytes()'s template (2 bytes)
     const byte rWidth    = genSlots+40;   // renderOp's operand's width
     const byte strLeft   = genSlots+41;   // FlushStrings' characters to go
-    const byte brkLabel  = genSlots+42;   // the method's break stub's label (2 bytes)
-    const byte brkHave   = genSlots+44;   // not 0 once the method has one
-    const byte brkNear   = genSlots+45;   // BreakStubHere's label (2 bytes)
 
     const uint poolSize  = 2048;
 
@@ -117,7 +114,6 @@ unit Gen
         STZ strNext+1
         STZ Uses
         STZ FpShift
-        STZ brkHave
         LDA #(poolSize % 256)
         STA ZP.ACCL
         LDA #(poolSize / 256)
@@ -353,124 +349,6 @@ unit Gen
         LDA #(tLabel % 256)
         LDY #(tLabel / 256)
         Fmt();
-    }
-
-    const string tBreak = "BBS0 ZP.FLAGS, %l|";
-    // A loop's top or a routine's start: to the method's break stub on Ctrl+C or the NMI
-    // button (the BIOS's break flag, FLAGS bit 0). FmtLabel is kept.
-    BreakCheck()
-    {
-        LDA FmtLabelL
-        PHA
-        LDA FmtLabelH
-        PHA
-        LDA brkHave
-        if (Z)
-        {
-            NewLabel();
-            LDA FmtLabelL
-            STA brkLabel
-            LDA FmtLabelH
-            STA brkLabel+1
-            INC brkHave
-        }
-        else
-        {
-            LDA brkLabel
-            STA FmtLabelL
-            LDA brkLabel+1
-            STA FmtLabelH
-        }
-        LDA #(tBreak % 256)
-        LDY #(tBreak / 256)
-        Fmt();
-        PLA
-        STA FmtLabelH
-        PLA
-        STA FmtLabelL
-    }
-
-    const string tNear = "%l:|JMP PRuntime.Break|";
-    // After a JMP, where nothing runs on into it: a break stub for the loop that follows
-    // (BreakNear), always in reach of its check
-    BreakStubHere()
-    {
-        NewLabel();
-        LDA FmtLabelL
-        STA brkNear
-        LDA FmtLabelH
-        STA brkNear+1
-        LDA #(tNear % 256)
-        LDY #(tNear / 256)
-        LDX #uPas
-        Call();
-    }
-
-    // To BreakStubHere's stub on a break. FmtLabel is kept.
-    BreakNear()
-    {
-        LDA FmtLabelL
-        PHA
-        LDA FmtLabelH
-        PHA
-        LDA brkNear
-        STA FmtLabelL
-        LDA brkNear+1
-        STA FmtLabelH
-        LDA #(tBreak % 256)
-        LDY #(tBreak / 256)
-        Fmt();
-        PLA
-        STA FmtLabelH
-        PLA
-        STA FmtLabelL
-    }
-
-    // A loop's way back (to FmtLabel), checked: "BBS0 ZP.FLAGS, S|JMP T|S: JMP PRuntime.Break"
-    JumpChecked()
-    {
-        LDA FmtLabelL
-        PHA
-        LDA FmtLabelH
-        PHA
-        NewLabel();                         // S
-        LDA #(tBreak % 256)
-        LDY #(tBreak / 256)
-        Fmt();
-        LDA FmtLabelL
-        STA brkNear
-        LDA FmtLabelH
-        STA brkNear+1
-        PLA
-        STA FmtLabelH
-        PLA
-        STA FmtLabelL
-        Jump();                             // T
-        LDA brkNear
-        STA FmtLabelL
-        LDA brkNear+1
-        STA FmtLabelH
-        LDA #(tNear % 256)
-        LDY #(tNear / 256)
-        LDX #uPas
-        Call();
-    }
-
-    const string tStub = "RTS|%l:|JMP PRuntime.Break|";
-    // The method's break stub, after its last RTS, if a check goes to it
-    BreakStub()
-    {
-        LDA brkHave
-        if (Z) { return; }
-        STZ brkHave
-        LDA brkLabel
-        STA FmtLabelL
-        LDA brkLabel+1
-        STA FmtLabelH
-        LDA #(tStub % 256)
-        LDY #(tStub / 256)
-        LDX #uPas
-        Call();
     }
 
     const string tJmp = "JMP %l|";

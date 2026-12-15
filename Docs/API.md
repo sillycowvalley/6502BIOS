@@ -260,7 +260,7 @@ The mode `"wx"` writes an executable file (a program), as CC does.
 | `0x1A` | **SerialWriteChar** | A = character | - |
 | `0x1C` | **SerialWaitForChar** | - | A = character (blocks). Returns `0x03` if a break is pending. |
 | `0x1E` | **SerialIsAvailable** | - | C = a character (or break) is waiting |
-| `0x20` | **IsBreak** | - | C = Ctrl-C or NMI break detected. Clears the break flag. |
+| `0x20` | **IsBreak** | - | C = Ctrl-C or NMI break detected. Clears the break flag (and the break for the program's handler). |
 
 Input is interrupt driven into a 256-byte ring buffer with automatic flow control. On v2
 (TL16C550C, 115200 baud, RTS/CTS) the BIOS stops taking bytes from the UART's FIFO
@@ -270,6 +270,41 @@ the NMI button do not enter the buffer; they set the break flag. SerialWaitForCh
 `0x03` for a pending break and clears it (so a program reading keys sees one Ctrl-C per
 break). Received XON and XOFF characters are passed on like any other key.
 SerialWriteChar preserves A.
+
+### Break handler
+
+v2, BIOS 1.5. A program that wants to stop on a break wherever it is, without polling, sets a
+break handler: its address in `Address.BreakVector` (`0x0643`, low byte then high byte; a high
+byte of 0 is none). Write the low byte first: the high byte arms it. The BIOS clears it before
+each program starts.
+
+```
+TSX
+STX keep                    // the stack the handler will put back
+LDA #(onBreak % 256)
+STA Address.BreakVector
+LDA #(onBreak / 256)
+STA Address.BreakVector+1
+```
+
+On Ctrl-C or the NMI button the BIOS sets the break flag as always and sends the program to the
+handler:
+
+- if the program's own code was running (`0x0B00`-`0xDFFF`), at once: the interrupt returns to
+  the handler instead;
+- if a BIOS call was running, when the call has finished (a file write is never cut half way):
+  the call returns to the handler instead. The same if the break came while the BIOS was
+  servicing an interrupt: the next interrupt from the program's code delivers it (within a
+  millisecond, the timer's tick).
+
+The handler starts with interrupts on and in binary mode (`P` = 0); A, X and Y are not the
+program's, and the stack is wherever it was: the handler puts back the stack it kept and leaves (cc's `cbreak` returns from
+`cmain`, pas's `PRuntime.Break` from `Hopper`). It is called once: the BIOS clears the vector as
+it does. The break flag stays set, so the shell drops the chained lines up to a `!` line as after
+any break. A break the program takes itself is not sent: SerialWaitForChar returning `0x03`, or
+IsBreak, clears it. A break before the program sets its handler goes to it once set.
+
+A program that sets no handler sees only the break flag, as before (it polls IsBreak).
 
 ---
 

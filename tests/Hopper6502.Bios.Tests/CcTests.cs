@@ -559,6 +559,7 @@ public class CcTests
     [InlineData("forever", false)]
     [InlineData("forever", true)]
     [InlineData("zerostep", false)]
+    [InlineData("zerostep", true)]
     [InlineData("recurse", false)]
     [InlineData("recurse", true)]
     public void ABreakStopsTheProgram(string name, bool nmi)
@@ -570,7 +571,8 @@ public class CcTests
         var m = Card(Sample("hello.c"), ("c/" + name + ".c", source));
         Build(m, name);
         string asm = Encoding.ASCII.GetString(m.Disk.Read("c/" + name + ".asm"));
-        Assert.Contains("BBS0 0x00, Lbrk", asm);
+        Assert.Contains("STA 0x0644", asm);                 // cbreak() is the BIOS's break handler
+        Assert.DoesNotContain("BBS0", asm);                 // no check in the loops
         for (int run = 0; run < 2; run++)                   // and again: the board carries on
         {
             m.Mark();
@@ -585,13 +587,15 @@ public class CcTests
         }
     }
 
-    /// <summary>A program that does not loop or recurse has no break check and no cbreak().</summary>
+    /// <summary>Every program makes cbreak() its break handler, at cmain()'s start, and has no break check.</summary>
     [Fact]
-    public void AProgramWithoutLoopsHasNoBreakCheck()
+    public void EveryProgramSetsItsBreakHandler()
     {
         var m = Card(Sample("hello.c"));
         Build(m, "hello");
         string asm = Encoding.ASCII.GetString(m.Disk.Read("c/hello.asm"));
-        Assert.DoesNotContain("cbreak", asm);
+        Assert.Contains("cmain()\n    {\n        TSX\n        STX 0x66\n        LDA #(cbreak % 256)\n        STA 0x0643\n        LDA #(cbreak / 256)\n        STA 0x0644\n", asm);
+        Assert.Contains("cbreak()\n{\n    LDX 0x66\n    TXS\n}\n", asm);
+        Assert.DoesNotContain("BBS0", asm);
     }
 }

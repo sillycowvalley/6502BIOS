@@ -310,7 +310,7 @@ public class TurboTests
         AssertMenu(Screen(m), "loop.c", "loop.c");
     }
 
-    /// <summary>Ctrl+C stops a program in an endless loop (cc's break check) and turbo comes back.</summary>
+    /// <summary>Ctrl+C stops a program in an endless loop (cbreak, its break handler) and turbo comes back.</summary>
     [Fact]
     public void CtrlCStopsAnEndlessProgramAndComesBackToTurbo()
     {

@@ -7,7 +7,7 @@ in one pass, and `asm` ([Asm.md](../../../Docs/Asm.md)) makes the program:
 /usr/src/pas $ pas sieve
 Compiling sieve.pas
 Wrote sieve.asm
-/usr/src/pas/sieve: 428 bytes
+/usr/src/pas/sieve: 449 bytes
 /usr/src/pas $ time sieve
 10 iterations
 1899 primes
@@ -123,15 +123,13 @@ method that uses them as `const string sNNNN`, and a typed constant is a `const 
 
   In the sieve the two `for` loops over `FLAGS` and the `while` are pointer loops.
 - A multiply by a power of two is shifts; constants are worked out when compiling.
-- **Ctrl+C** (or the NMI button: the BIOS's break flag, `FLAGS` bit 0) stops the program.
-  `Hopper()` first keeps the stack pointer (`PRuntime.prBreakSP`); a `while` checks the flag
-  where it goes back (`BBS0 ZP.FLAGS, S`, 5 cycles, with `S: JMP PRuntime.Break` just after
-  its `JMP`), a `repeat` and each routine at its top (to one such stub after the method's last
-  `RTS`), and an integer `for` on every 256th step only, where its high byte steps (a `for`
-  always ends, and a byte one takes at most 256 steps). `PRuntime.Break` puts the stack back and
-  returns from `Hopper()` with the flag still set, so the shell drops the chained lines up to a
-  `!` line (turbo's way back), as after any program. It costs the sieve 5%, Fibo 2%, the
-  others less than 1% for the check itself.
+- **Ctrl+C** (or the NMI button) stops the program wherever it is, and its loops carry no check:
+  `Hopper()` first keeps the stack pointer (`PRuntime.prBreakSP`) and makes `PRuntime.Break` the
+  BIOS's break handler (`Address.BreakVector`, [API.md](../../../Docs/API.md#break-handler)), 15
+  bytes in all. On a break the BIOS sends the program there (after the BIOS call it is in, if
+  any); `PRuntime.Break` puts the stack back and returns from `Hopper()` with the break flag
+  still set, so the shell drops the chained lines up to a `!` line (turbo's way back), as after
+  any program. A program waiting for a key gets Ctrl+C as the key instead.
 
 ## Records
 
@@ -188,9 +186,9 @@ after it), then opens the `.asm` and writes it as it compiles, through cc's `Asm
 | `Parse` | The program, declarations, routines and statements, `Write` and `WriteLn` |
 | `Loops` | Pointer loops: reads a loop ahead, and keeps the pointers of the loops being compiled |
 
-pas is 24.6 KB (25,145 bytes, 0x0B00-0x6D39); its tables (5 KB of names, a 2 KB string pool, AsmOut's buffers)
+pas is 24.4 KB (24,942 bytes, 0x0B00-0x6C6E); its tables (5 KB of names, a 2 KB string pool, AsmOut's buffers)
 and the source are in the heap. Its zero page: `0x59`-`0x5E`, `0x62`-`0x85` (AsmOut `0x60`-`0x61`,
-`0x86`-`0x8E`), `0x90`-`0xAE`, `0xB0`-`0xDE`.
+`0x86`-`0x8E`), `0x90`-`0xAE`, `0xB0`-`0xD9`.
 
 ## Speed
 
@@ -199,11 +197,11 @@ The benchmarks, Ken's listings unchanged, against assembly and C
 
 | Benchmark | Pascal | Assembly | C |
 |---|---:|---:|---:|
-| BYTE sieve | 1.09 s | 0.76 s | 0.95 s |
+| BYTE sieve | 1.04 s | 0.76 s | 0.90 s |
 | Fibo | 0.06 s | 0.01 s | |
-| Mandelbrot | 4.67 s | 4.16 s | 4.56 s |
+| Mandelbrot | 4.67 s | 4.17 s | 4.55 s |
 | NRL (longint) | 0.09 s | 0.10 s | |
-| Interface Age | 4.10 s | 3.96 s | 4.03 s |
+| Interface Age | 4.05 s | 3.96 s | 4.03 s |
 
 ## Open issues
 
@@ -212,9 +210,9 @@ The benchmarks, Ken's listings unchanged, against assembly and C
   time it starts (the sieve's inner loop starts 18,990 times), and `v = p - a` after it even when
   nothing reads `v`.
 - A call moves `FP` twice and loads its parameters through `[FP], Y`, and a function's result
-  goes through its frame: Fibo is 6.8 times assembly.
+  goes through its frame: Fibo is 6.6 times assembly.
 - A multiply by a constant that is not a power of two calls `CMath.Mul16` (cc makes it shifts
-  and adds); Mandelbrot is 1.02 times C.
+  and adds); Mandelbrot is 1.03 times C.
 - A `for` variable must be a global; routines' arrays are not taken.
 - Real literals are not taken, and `Write(r)` without `:w:d` writes 6 decimals rather than Turbo
   Pascal's E notation.

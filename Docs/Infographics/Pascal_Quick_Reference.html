@@ -113,7 +113,7 @@ ul.rules li::marker { color: var(--accent); }
 <pre class="crt"><i>/usr/src/pas $</i> <b>pas sieve</b>
 Compiling sieve.pas              <u>// pas</u>
 Wrote sieve.asm                  <u>// pas</u>
-/usr/src/pas/sieve: 463 bytes    <u>// asm, from @asm sieve.asm</u>
+/usr/src/pas/sieve: 449 bytes    <u>// asm, from @asm sieve.asm</u>
 <i>/usr/src/pas $</i> <b>sieve</b>
 10 iterations
 1899 primes</pre>
@@ -130,7 +130,7 @@ Wrote sieve.asm                  <u>// pas</u>
         <table class="tight">
           <tr><td class="k"><code>pas sieve</code></td><td>compiles <code>sieve.pas</code> (<code>.pas</code> added when the name has none)</td></tr>
           <tr><td class="k"><code>pas -r sieve</code></td><td>compiles, assembles, then runs: <code>-r</code> is passed on to <code>asm</code></td></tr>
-          <tr><td class="k"><code>sieve</code></td><td>runs the program · <code>time sieve</code> times it · Ctrl+C stops it</td></tr>
+          <tr><td class="k"><code>sieve</code></td><td>runs the program · <code>time sieve</code> times it · Ctrl+C stops it, wherever it is</td></tr>
           <tr><td class="k"><code>turbo x.pas</code></td><td>a menu: edit, compile, run; an error opens <code>edit</code> on its line</td></tr>
           <tr><td class="k"><code>man pas</code></td><td>the manual page</td></tr>
         </table>
@@ -323,7 +323,7 @@ Wrote sieve.asm                  <u>// pas</u>
           <tr><td class="k"><b>Strings</b></td><td>2 KB pool of literals for each method · <code>string</code> up to 255</td></tr>
           <tr><td class="k"><b>Zero page</b></td><td>globals <code>0x70</code>-<code>0xDE</code></td></tr>
           <tr><td class="k"><b>Labels</b></td><td><code>asm</code> takes 255 a method: a very long main block may be too much</td></tr>
-          <tr><td class="k"><b>pas</b></td><td>24.6 KB, loads at <code>0x0B00</code></td></tr>
+          <tr><td class="k"><b>pas</b></td><td>24.4 KB, loads at <code>0x0B00</code></td></tr>
         </table>
       </section>
 
@@ -331,7 +331,7 @@ Wrote sieve.asm                  <u>// pas</u>
         <h2>Samples and speed <small>14 MHz</small></h2>
         <table class="tight">
           <tr><td class="k"><b>/usr/src/pas</b></td><td><span class="mono">sieve fibo mandel nrl crunch</span> · <span class="mono">nrlr nrlw</span>: Turbo Pascal 3 versions</td></tr>
-          <tr><td class="k"><b>Pas vs asm</b></td><td>sieve 1.09 s vs 0.76 s · mandel 4.67 s vs 4.16 s · fibo 0.06 s vs 0.01 s</td></tr>
+          <tr><td class="k"><b>Pas vs asm</b></td><td>sieve 1.04 s vs 0.76 s · mandel 4.67 s vs 4.17 s · fibo 0.06 s vs 0.01 s</td></tr>
         </table>
       </section>
     </div>

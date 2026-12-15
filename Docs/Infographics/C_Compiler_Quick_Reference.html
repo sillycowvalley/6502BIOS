@@ -113,7 +113,7 @@ ul.rules li::marker { color: var(--accent); }
 <pre class="crt"><i>/usr/src/c $</i> <b>cc sieve</b>
 Compiling sieve.c                <u>// cc</u>
 Wrote sieve.asm                  <u>// cc2, from @cc2 sieve.c</u>
-/usr/src/c/sieve: 485 bytes      <u>// asm, from @asm sieve.asm</u>
+/usr/src/c/sieve: 482 bytes      <u>// asm, from @asm sieve.asm</u>
 <i>/usr/src/c $</i> <b>sieve</b></pre>
         <table class="tight" style="margin-top:6px">
           <tr><th>Step</th><th>Reads</th><th>Writes</th><th>Then chains</th></tr>
@@ -271,7 +271,7 @@ Wrote sieve.asm                  <u>// cc2, from @cc2 sieve.c</u>
       <section class="panel">
         <h2>Built-in functions <small>no <code>#include</code> needed</small></h2>
         <table class="grp tight">
-          <tr><td class="k"><b>Console</b></td><td><code>printf(fmt, …)</code> · <code>putchar(c)</code> · <code>getch()</code> waits for a key · <code>kbhit()</code> 1 if a key (or Ctrl+C, NMI) waits · Ctrl+C or NMI ends the program</td></tr>
+          <tr><td class="k"><b>Console</b></td><td><code>printf(fmt, …)</code> · <code>putchar(c)</code> · <code>getch()</code> waits for a key · <code>kbhit()</code> 1 if a key (or Ctrl+C, NMI) waits · Ctrl+C or NMI ends the program, wherever it is</td></tr>
           <tr><td class="k"><b>Time</b></td><td><code>millis()</code> · <code>seconds()</code> both <code>long</code> · <code>delay(ms)</code></td></tr>
           <tr><td class="k"><b>Pins</b></td><td><code>pinMode(pin, m)</code> 0 in, 1 out · <code>digitalWrite(pin, v)</code> 0 or 1 · pins 0-15</td></tr>
           <tr><td class="k"><b>Memory</b></td><td><code>malloc(n)</code> → <code>char*</code>, 0 if no room · <code>free(p)</code></td></tr>
@@ -331,7 +331,7 @@ Wrote sieve.asm                  <u>// cc2, from @cc2 sieve.c</u>
         <h2>Samples and speed <small>14 MHz</small></h2>
         <table class="tight">
           <tr><td class="k"><b>/usr/src/c</b></td><td><span class="mono">hello args fibo func loop noel test if sieve mandel fmandel crunch blink pong snake bounce</span> · tools <span class="mono">type hexdump capture zp</span></td></tr>
-          <tr><td class="k"><b>C vs asm</b></td><td><code>sieve.c</code> 0.95 s vs 0.76 s · <code>mandel.c</code> 4.56 s vs 4.16 s</td></tr>
+          <tr><td class="k"><b>C vs asm</b></td><td><code>sieve.c</code> 0.90 s vs 0.76 s · <code>mandel.c</code> 4.55 s vs 4.17 s</td></tr>
           <tr><td class="k"><b>Compiling</b></td><td><code>cc hello</code> 0.21 s · <code>snake.c</code>: cc 0.9 s, asm 3.9 s</td></tr>
         </table>
       </section>

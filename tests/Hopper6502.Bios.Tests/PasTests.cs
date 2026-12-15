@@ -20,13 +20,13 @@ public class PasTests
     /// <summary>The cycles in Benchmarks/README.md ("Pascal"), from the Enter after the name to the next prompt.</summary>
     internal static class Recorded
     {
-        public const long Sieve = 15_274_167;
-        public const long Fibo = 819_390;
-        public const long Mandelbrot = 65_384_955;
-        public const long Nrl = 1_265_994;
-        public const long Crunch = 57_443_319;
-        public const long Nrlw = 614_696;
-        public const long Nrlr = 12_352_193;
+        public const long Sieve = 14_606_154;
+        public const long Fibo = 800_741;
+        public const long Mandelbrot = 65_364_482;
+        public const long Nrl = 1_266_510;
+        public const long Crunch = 56_686_129;
+        public const long Nrlw = 614_906;
+        public const long Nrlr = 12_348_553;
     }
 
     /// <summary>A card with pas and asm in /bin, /usr/include as Install /usr fills it, the samples in /usr/src/pas, and these files.</summary>
@@ -264,16 +264,20 @@ public class PasTests
     }
 
     /// <summary>
-    /// Ctrl+C stops a compiled program in each kind of loop and in a recursion: it comes back to
-    /// the prompt without finishing, and the shell goes on as usual.
+    /// Ctrl+C or the NMI button stops a compiled program in each kind of loop and in a recursion
+    /// (PRuntime.Break is its break handler; there is no check in its loops): it comes back to the
+    /// prompt without finishing, and the shell goes on as usual.
     /// </summary>
     [Theory]
-    [InlineData("while", "k := 0;\n  while k >= 0 do k := k + 1 - 1")]
-    [InlineData("repeat", "k := 0;\n  repeat k := k + 1 - 1 until k < 0")]
-    [InlineData("for", "for i := 1 to 30000 do\n    for j := 1 to 30000 do k := k + 1")]
-    [InlineData("pointer", "k := 0;\n  i := 0;\n  while k <= 10 do\n  begin\n    a[k] := true;\n    k := k + i\n  end")]
-    [InlineData("recursion", "k := F(40)")]
-    public void CtrlCStopsTheProgram(string kind, string statement)
+    [InlineData("while", "k := 0;\n  while k >= 0 do k := k + 1 - 1", false)]
+    [InlineData("while", "k := 0;\n  while k >= 0 do k := k + 1 - 1", true)]
+    [InlineData("repeat", "k := 0;\n  repeat k := k + 1 - 1 until k < 0", false)]
+    [InlineData("for", "for i := 1 to 30000 do\n    for j := 1 to 30000 do k := k + 1", false)]
+    [InlineData("pointer", "k := 0;\n  i := 0;\n  while k <= 10 do\n  begin\n    a[k] := true;\n    k := k + i\n  end", false)]
+    [InlineData("pointer", "k := 0;\n  i := 0;\n  while k <= 10 do\n  begin\n    a[k] := true;\n    k := k + i\n  end", true)]
+    [InlineData("recursion", "k := F(40)", false)]
+    [InlineData("recursion", "k := F(40)", true)]
+    public void ABreakStopsTheProgram(string kind, string statement, bool nmi)
     {
         string source = "program Spin;\nvar i, j, k : integer;\n  a : array[0..10] of boolean;\n" +
                         "function F(n : integer) : integer;\nbegin\n  if n < 2 then F := n else F := F(n - 1) + F(n - 2)\nend;\n" +
@@ -284,11 +288,15 @@ public class PasTests
         m.Mark();
         m.Type("spin\r");
         m.WaitFor("start", 50_000_000);
+        string asm = System.Text.Encoding.ASCII.GetString(m.Disk.Read("usr/src/pas/spin.asm"));
+        Assert.Contains("STA 0x0644", asm);                 // PRuntime.Break is the break handler
+        Assert.DoesNotContain("BBS0", asm);
         m.Run(20_000_000);                              // well into the loop
-        m.Type("\x03");
+        if (nmi) m.Sbc.PressNmi(); else m.Type("\x03");
         string text = m.WaitFor("$ ", 50_000_000).Replace("\r", "");
         log.WriteLine($"{kind}: {text}");
         Assert.DoesNotContain("done", text);
+        Assert.Equal(0, m.Sbc.PeekRam(0x0642));         // the exit status: success
         Assert.Contains("usage: pas [-r] name", m.Command("pas", 200_000_000));
     }
 

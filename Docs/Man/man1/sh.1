@@ -94,7 +94,12 @@ A file with the VM flag, which
 .BR vasm (1)
 writes, runs through
 .BR vm (1).
-Ctrl-C or the NMI button sets the break flag, which programs look at to stop.
+Ctrl-C or the NMI button sets the break flag, which programs look at to stop;
+a program that set a break handler (as those
+.BR cc (1)
+and
+.BR pas (1)
+make do) is sent to it at once, or when the BIOS call it is in returns.
 .SS "Chained commands"
 A program can leave the shell lines to run when it returns
 .RB ( cc (1)

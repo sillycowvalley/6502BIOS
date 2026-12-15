@@ -241,12 +241,10 @@ unit AsmGen
     const string tHopperNoFrames = "Hopper()\n{\n    cmain();\n}\n}\n";
     const string tMainArgs = "        CRuntime.MainArgs();\n";
     const string tMain     = "        cmain();\n        CRuntime.Stop();\n    }\n}\n}\n";
-    // a break (Applets/C/Docs/CC.md): cmain() keeps the stack it starts with in 0x66; the check
-    // (a loop's top, a frame function's start) branches to the function's Lbrk, after its last
-    // return, which jumps to cbreak(): that returns from cmain() with the stack it kept
-    const string tSaveSP   = "TSX\nSTX 0x66";
-    const string tBreakCheck = "BBS0 0x00, Lbrk";
-    const string tBrkStub  = "Lbrk:\nJMP cbreak";
+    // a break (Applets/C/Docs/CC.md): cmain() keeps the stack it starts with in 0x66 and makes
+    // cbreak() the BIOS's break handler (Address.BreakVector, 0x0643); on Ctrl+C or NMI the BIOS
+    // sends the program there, wherever it is, and cbreak() returns from cmain() with that stack
+    const string tSaveSP   = "TSX\nSTX 0x66\nLDA #(cbreak % 256)\nSTA 0x0643\nLDA #(cbreak / 256)\nSTA 0x0644";
     const string tCBreak   = "cbreak()\n{\n    LDX 0x66\n    TXS\n}\n";
     const string msgMain   = "main";
 
@@ -5000,18 +4998,6 @@ unit AsmGen
         LDY #(tLoop / 256)
         line();
         openBlock();
-        breakCheck();
-    }
-
-    // Writes the break check: if Ctrl+C or NMI set Flag.Break (bit 0 of ZP.FLAGS), the branch to
-    // Lbrk ends the program. It changes no register or flag.
-    breakCheck()
-    {
-        SMB7 unitsUsed
-        SMB0 fnBreaks
-        LDA #(tBreakCheck % 256)
-        LDY #(tBreakCheck / 256)
-        line();
     }
     // A loop's bookkeeping: A = 1 for a for loop
     loopKind()
@@ -6595,9 +6581,6 @@ unit AsmGen
         LDX piCur
         LDA piRec+rLabel, X
         labelLine();
-        LDA sNodeL
-        ORA sNodeH
-        if (NZ) { breakCheck(); }       // a variable step may be 0: the others end the loop
         piNode();
         nodeType();
         PHA
@@ -7375,7 +7358,6 @@ unit AsmGen
         STZ loopDepth
         STZ piDepth
         STZ piValid
-        STZ fnBreaks
 
         // the frame (planFrames placed the variables)
         STZ frameLocals
@@ -7413,15 +7395,12 @@ unit AsmGen
         AsmOut.Char();
         AsmOut.NewLine();
         openBlock();
-        if (BBS7, mainArgs)         // main: the stack cbreak() returns with
+        if (BBS7, mainArgs)         // main: the stack cbreak() returns with, and cbreak() the break handler
         {
             LDA #(tSaveSP % 256)
             LDY #(tSaveSP / 256)
             line();
         }
-        LDY #fnBase
-        LDA [functionNode], Y
-        if (Z) { breakCheck(); }    // a frame function: every recursive one
         LDA frameLocals
         if (NZ)
         {
@@ -7447,22 +7426,7 @@ unit AsmGen
         }
         LDA gTemp
         CMP #AST.NodeType.Return
-        if (NZ)
-        {
-            leave();
-            if (BBS0, fnBreaks)     // the stub must not be fallen into
-            {
-                LDA #(tReturn % 256)
-                LDY #(tReturn / 256)
-                line();
-            }
-        }
-        if (BBS0, fnBreaks)
-        {
-            LDA #(tBrkStub % 256)
-            LDY #(tBrkStub / 256)
-            line();
-        }
+        if (NZ) { leave(); }
         closeBlock();
         writeStrings();
         AsmOut.NewLine();
@@ -7692,15 +7656,12 @@ unit AsmGen
             fail();
         }
 
-        // cbreak(), if a check calls it: back to cmain()'s caller, Hopper(), with the stack
-        // cmain() started with (0x66), as main's return
+        // cbreak(), the break handler: back to cmain()'s caller, Hopper(), with the stack cmain()
+        // started with (0x66), as main's return
         STZ AsmOut.depth
-        if (BBS7, unitsUsed)
-        {
-            LDA #(tCBreak % 256)
-            LDY #(tCBreak / 256)
-            AsmOut.Text();
-        }
+        LDA #(tCBreak % 256)
+        LDY #(tCBreak / 256)
+        AsmOut.Text();
 
         // Hopper(): without the frames' block if no function uses a frame
         LDA needFrames
@@ -8102,10 +8063,9 @@ unit AsmGen
     const byte nafN    = 0x74;      // and its - digits
     const byte mulNodeL = 0x70;     // mulSide's BinOp
     const byte mulNodeH = 0x71;
-    const byte fnBreaks  = 0x8F;    // bit 0: the function has a break check (its Lbrk stub)
     const byte needFrames = 0xC7;   // not zero if a function keeps its variables in a frame
     const byte gPrec     = 0xBC;    // printf's %.nf digits
-    const byte unitsUsed = 0xBD;    // the runtime units the program calls: bit 0 CRuntime, 1 CMath, 2 CPrint, 3 CIo, 4 CFile, 5 COled, 6 CFloat; bit 7: it checks for a break
+    const byte unitsUsed = 0xBD;    // the runtime units the program calls: bit 0 CRuntime, 1 CMath, 2 CPrint, 3 CIo, 4 CFile, 5 COled, 6 CFloat
     const byte forNodeL = 0xBE;     // the innermost for loop (for continue)
     const byte forNodeH = 0xBF;
 

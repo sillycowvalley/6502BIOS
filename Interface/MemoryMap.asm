@@ -29,4 +29,11 @@ unit Address // MemoryMap.asm
     // it left in LastError (BIOSInterface.Failed: a program that failed and said why itself).
     // A program reads the status of the line before it here; it fails by leaving LastError not 0.
     const uint ExitStatus              = 0x0642;
+
+    // v2 (BIOS 1.5): the running program's break handler, low byte then high (high byte 0: none).
+    // On Ctrl-C or the NMI button the program goes to it, wherever it is (a BIOS call first
+    // finishes), with interrupts on and binary mode; the stack is as it was, so the handler puts
+    // back its own. The BIOS clears it before each program starts and when it calls the handler.
+    // Write the low byte first: the high byte arms it (Docs/API.md, "Break handler").
+    const uint BreakVector             = 0x0643;
 }
