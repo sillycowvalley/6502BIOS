@@ -197,7 +197,7 @@ The same four C sources compiled by three modern 6502 C compilers, run on the sa
 board at 14.7456 MHz and timed the same way (from the Enter to the next prompt). The sources are
 `Applets/C/Samples/sieve.c`, `mandel.c`, `crunch.c` and `Fibo.c` (Fibo(16), the same work as
 `Fibo.asm`). Every build prints exactly what cc's build prints. Measured on main at `a5ab53e`;
-cc's Fibo since its tail calls.
+cc's Fibo since its recursion in zero page.
 
 All three are cross-compilers: they run on a PC and only produce 6502 code. cc is the only one of
 the four that compiles on the board itself.
@@ -217,10 +217,10 @@ On one page: [C_Compilers_Shootout](../Docs/Infographics/C_Compilers_Shootout.pn
 | | **cc (ours)** | 37,361,411 | 2.53 | 580 | 1 x |
 | | Oscar64 | 51,193,419 | 3.47 | 1,248 | 1.37 x |
 | | cc65 | 59,903,981 | 4.06 | 1,989 | 1.60 x |
-| Fibo | llvm-mos | 294,435 | 0.02 | 2,315 | 0.65 x |
-| | **cc (ours)** | 453,961 | 0.03 | 338 | 1 x |
-| | cc65 | 525,554 | 0.04 | 1,683 | 1.16 x |
-| | Oscar64 | 561,911 | 0.04 | 1,184 | 1.24 x |
+| Fibo | **cc (ours)** | 250,427 | 0.02 | 170 | 1 x |
+| | llvm-mos | 294,435 | 0.02 | 2,315 | 1.18 x |
+| | cc65 | 525,554 | 0.04 | 1,683 | 2.10 x |
+| | Oscar64 | 561,911 | 0.04 | 1,184 | 2.24 x |
 
 `Fibo.c` adds each leaf's n to one sum, as `Fibo.asm` and `Fibo.vma` do. Written as
 `return fibo(n - 1) + fibo(n - 2)`, Oscar64 works out `fibo(16)` while compiling and only prints
@@ -263,9 +263,10 @@ folder for this measurement.
 ### What they do that cc does not
 
 - **Arguments in registers.** llvm-mos and cc both turn `fibo`'s last call into a jump back to
-  its start (a tail call: 1596 `JSR`s instead of 3193). llvm-mos also keeps n in A and X; cc
-  gives each of its 1596 calls a frame through runtime calls (`CRuntime.Enter`, `Store16`,
-  `Leave`) and reads n through `[CRuntime.FP], Y`. cc65 and Oscar64 make all 3193 calls.
+  its start (a tail call: 1596 `JSR`s instead of 3193). llvm-mos passes n in A and X and its
+  callee saves the zero-page registers it uses (`PHX`/`PHY`). cc keeps n in zero page and the
+  caller pushes it around the one call after which it still reads it; `n - 1` is a `DEC` of n
+  itself ([CC.md](../Applets/C/Docs/CC.md#calls)). cc65 and Oscar64 make all 3193 calls.
 - **Unsigned arithmetic where values are never negative.** llvm-mos proves `n` and `k` positive
   in the cruncher, so it calls an unsigned divide that skips the passes the quotient cannot use:
   no sign handling around it. With cc's fast divide that is now only 1% ahead of cc.

@@ -42,7 +42,7 @@ through `AsmOut.asm`, which tidies it as it goes ([below](#the-peephole-window))
 
 Each program loads at 0x0B00 and has the RAM its code does not use, so the tree and the generator's
 tables get the room the other half's code would take. They meet at `Tree.treePage`
-(`Applets/C/Tree.asm`), the page after the larger program (0x5800):
+(`Applets/C/Tree.asm`), the page after the larger program (0x5B00):
 
 - `cc` first takes the pages below `treePage` from the heap, then a 68-byte block at its start, so
   the whole tree is built from `treePage * 256` up. It saves that memory, from `treePage * 256` to
@@ -61,9 +61,9 @@ once, not at each use, and two names are the same if their addresses are: cc2's 
 (`AST.FindVariable`, `FindConstant`, `FindFunction`) compare two bytes, not the letters.
 
 `CcTests.TreePage` checks that both programs end below `treePage` and that it is no higher than it
-needs to be. The largest program: `fmandel.c` with 59 more functions of 8 lines each compiles (60
+needs to be. The largest program: `fmandel.c` with 57 more functions of 8 lines each compiles (58
 run `cc2` out of memory); with a copy of each name at each use, 51 did, and as one program cc took
-40 (`CcTests.ALargeProgramFits` compiles 59).
+40 (`CcTests.ALargeProgramFits` compiles 57).
 `cc hello` takes 0.20 s, 0.02 s more than as one program (the second load and the tree's file).
 
 ## Speed
@@ -82,11 +82,66 @@ Figures and tests: [Benchmarks/README.md](../../../Benchmarks/README.md).
 `void` function's last statement) is no call: the arguments are worked out as for a call (all
 but the last on the 6502 stack, so none is stored before every one is worked out: `gcd(b, a % b)`
 swaps safely), stored into the function's own parameters, and a `JMP` goes back to a label after
-its `CRuntime.Enter`. No frame is made or dropped, and the frames block does not grow, so such a
-loop can go any depth. A function that keeps a frame (not `main`) gets that label. `Fibo.c`'s
-`fibo(n - 2)` is one: 1596 calls instead of 3193, 492,878 cycles instead of 597,041 (17% fewer),
-and `fibo` 10 bytes smaller. Test:
+its `CRuntime.Enter` (or at its start, for a recursive function in zero page). No frame is made
+or dropped, nothing is saved, and the frames block does not grow, so such a loop can go any depth.
+A function that keeps a frame (not `main`), and a recursive one in zero page, gets that label.
+`Fibo.c`'s `fibo(n - 2)` is one: 1596 calls instead of 3193. Test:
 `CcTests.TailCalls` (`tests/TestData/C/tail.c`).
+
+## Calls
+
+How a function gets its arguments depends on where its variables are (planFrames decides):
+
+| The function | Its variables | A call |
+|---|---|---|
+| Not recursive | Fixed zero page after the globals, apart from those of every function that can be active with it | Works out the arguments (all but the last on the 6502 stack, the last in `ZP.TOP`), stores them into its parameters, `JSR` |
+| Recursive, at most 8 bytes of variables (`AsmGen.saveMax`), not `main` | Fixed zero page too, like the first | The same; the caller first saves what the call would destroy (below) |
+| Recursive with more, or `main` with parameters | A frame: `[CRuntime.FP], Y` | Arguments stored below the caller's frame, `CRuntime.Enter`, `JSR`; `CRuntime.Leave` on return |
+
+**Saving around a call.** A recursive function in zero page uses the same bytes at every depth. So
+a call to a function in its cycle (itself, or one that can call it back) pushes, before the
+arguments, the bytes of the caller's variables that it still reads after the call, and pulls them
+back after the `JSR` (`callSave`, `callRestore`): `LDA v`, `PHA` ... `PLA`, `STA v`. A variable
+counts if it is read in the call's statement outside the call (but not on the left of a `+ - * / %
+& |` whose right side holds the call: that side is worked out first), or anywhere after the
+statement; inside a loop, every byte counts. A tail call saves nothing. `fibo` pushes n around
+its first call only; the second is a jump:
+
+```
+    L02:
+    LDA 0x72        // n, read by fibo(n - 2) after this call
+    PHA
+    LDA 0x73
+    PHA
+    LDA 0x72        // n - 1, into n itself
+    if (Z) { DEC 0x73 }
+    DEC 0x72
+    cfibo();
+    PLA
+    STA 0x73
+    PLA
+    STA 0x72
+    SEC             // n - 2, into n
+    LDA 0x72
+    SBC #0x02
+    STA 0x72
+    if (NC) { DEC 0x73 }
+    JMP L00         // the tail call
+```
+
+**One parameter, worked out in place.** A call to a function with one parameter in zero page that
+overlaps the caller's variables only exactly (the function itself, or one placed after them) works
+its argument out straight into the parameter, as an assignment does (`copySimple`, `assignOp`):
+`fibo(n - 1)` is a `DEC` of n. With more parameters the arguments go through `ZP.TOP` and the 6502
+stack, so a call among them cannot change one already stored.
+
+The 6502 stack has about 250 bytes for a program: a level of recursion takes 2 (its return
+address) plus what it saves and any values waiting on the stack. `Fibo.c` uses 4 a level. Frames
+were in a 1 KB block of the heap; a recursive function with more than 8 bytes of variables still
+is. In the other-compilers measure `fibo` takes 250,427 cycles (453,961 with a frame a call;
+llvm-mos 294,435) and the program is 170 bytes (338). Tests: `CcTests.Recursion`
+(`tests/TestData/C/recursion.c`: one, two and three parameters of each type, each other's, in a
+loop, both sides of a `+`, arguments that are calls, a frame), `CcTests.FiboKeepsItsParameterInZeroPage`.
 
 ## What it writes
 
@@ -128,14 +183,16 @@ and `fibo` 10 bytes smaller. Test:
   As a value (`x = a && b;`, `!x`, `a < b`) a condition is 1 or 0: the branch, `LDA #1`,
   `BRA`, `LDA #0`.
 - **Variables in zero page.** cc finds which functions call which. A function that is not
-  recursive (cannot call itself, directly or through others) keeps its locals and parameters at
-  fixed zero page addresses after the globals. Functions that can be active at the same time get
-  addresses that do not overlap; others share. A caller stores the arguments there and calls.
-- **Frames for the rest.** A recursive function (and a `main` with parameters, or one that would
-  not fit below `0xE0`) keeps them in a frame: `[CRuntime.FP], Y`, locals first, then the
-  arguments. It moves `FP` down by its locals' size (`CRuntime.Enter`) and back by its frame's
-  size when it returns (`CRuntime.Leave`); a call puts its arguments below the caller's frame.
-  Frames are in a 1 KB block of the heap, so recursion is not limited by the 6502 stack.
+  recursive (cannot call itself, directly or through others), or is recursive with at most 8
+  bytes of variables, keeps its locals and parameters at fixed zero page addresses after the
+  globals. Functions that can be active at the same time get addresses that do not overlap
+  (functions in one cycle may share: their calls save what they need); others share. A caller
+  stores the arguments there and calls ([Calls](#calls)).
+- **Frames for the rest.** A recursive function with more variables (and a `main` with
+  parameters, or one that would not fit below `0xE0`) keeps them in a frame: `[CRuntime.FP], Y`,
+  locals first, then the arguments. It moves `FP` down by its locals' size (`CRuntime.Enter`) and
+  back by its frame's size when it returns (`CRuntime.Leave`); a call puts its arguments below the
+  caller's frame. Frames are in a 1 KB block of the heap.
 - Globals are in zero page from `0x70` (as wide as their type), then the functions' variables, up to
   `0xDF`.
 - `const` numbers are written where they are used; a `const char*` is a `const string cname`.
@@ -338,9 +395,15 @@ Tests: `tests/Hopper6502.Bios.Tests/OledUnitTests.cs`.
   stack, and small writing helpers) won back 0.7 KB.
 - A pointer loop's set-up (the end and `p`) is a little larger
   than the index code it replaces.
-- A value that goes to a frame variable (a recursive function's) always passes through `ZP.TOP`.
+- A value that goes to a frame variable (a large recursive function's) always passes through `ZP.TOP`.
 - Only a function's tail calls to itself become jumps; a tail call to another function is a call.
-  A call still costs its frame (`CRuntime.Enter`, `Store16`, `Leave`).
+- Deep recursion with variables saved at each level can run out of the 6502 stack (about 60
+  levels for `fibo`, fewer with more to save); nothing checks it.
+- The save around a call is per byte and conservative: a variable read anywhere after the call's
+  statement is saved, even on a path that writes it first. Only one-parameter calls work their
+  argument out in place.
+- Saving around calls and working one argument out in place take about 700 bytes of cc2, which
+  sets `treePage` (0x5B) and so the largest program.
 - A call's name is still compared letter by letter with the built-in functions' names (`printf`
   ...), and `main` by its letters: they are not in the name table.
 - Programs with more than 64 functions are not taken.
