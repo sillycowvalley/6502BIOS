@@ -75,7 +75,7 @@ flowchart LR
 | Ref | Part | Use |
 |-----|------|-----|
 | U1 | W65C02S6TPG-14 | CPU |
-| U2, U3 | CY7C199-15 (DIP-28, 0.6") | RAM: U2 `0x0000`-`0x7FFF`, U3 `0x8000`-`0xFFFF` |
+| U2, U3 | CY7C199-15 (DIP-28, 0.3") | RAM: U2 `0x0000`-`0x7FFF`, U3 `0x8000`-`0xFFFF` |
 | U4 | AT28C64B-15, in a ZIF-28 | ROM, copied to RAM at reset; `/WE` tied high; pins 1 and 26 on A14 and A13, so a 28C256 fits ([ROM size](#rom-size)) |
 | U5 | GAL22V10D-7LP `HSBC2_DEC` | Address decode |
 | U6 | GAL22V10D-7LP `HSBC2_STB` | Wait counter, RDY, strobes, VIA select, `/IRQ` |
@@ -320,66 +320,60 @@ set-up.
 
 ## Slower parts and other clocks
 
-For a builder who cannot find the -7 GALs or the -15 SRAMs. Both GALs the same grade; the SRAM
-any 32K x 8 in DIP-28 0.6" (CY7C199, AS6C62256, 62256) by its access time; X1 a 50 % can.
+For a builder who cannot find the -7 GALs or the -15 SRAMs. Both GALs the same grade; X1 a 50 %
+can. U2 and U3 sit in 0.3" sockets: the CY7C199 in its 0.3" DIP (CY7C199-15PC, CY7C199-35PC). A
+0.6" part (most 62256s, the AS6C62256 in PDIP) does not fit.
 
-**The fastest can each pair allows (MHz):**
+| GALs (U5, U6) | SRAM (U2, U3) | Top clock | Can | Burn |
+|---------------|---------------|----------:|----:|------|
+| GAL22V10D-7 or ATF22V10C-7 | CY7C199-15 | 14.3 MHz | **14 MHz** | `hopper-bios-14mhz.bin` |
+| GAL22V10D-7 or ATF22V10C-7 | CY7C199-35 | 11.9 MHz | 10 MHz | `hopper-bios-8mhz.bin` |
+| GAL22V10D-10 or ATF22V10C-10 | CY7C199-15 | 10.9 MHz | 10 MHz | `hopper-bios-8mhz.bin` |
+| GAL22V10D-10 or ATF22V10C-10 | CY7C199-35 | 10.9 MHz | 10 MHz | `hopper-bios-8mhz.bin` |
+| GAL22V10D-15 or ATF22V10C-15 | either | none | **never** | |
 
-| GALs (U5, U6) | SRAM -15, -20 | SRAM -25 | SRAM -35 | SRAM -55, -70 |
-|---------------|--------------:|---------:|---------:|--------------:|
-| GAL22V10D-7 | **14** | 10 | 10 | 8 |
-| ATF22V10C-7 | **14** | 12 | 12 | 8 |
-| GAL22V10D-10, ATF22V10C-10 | 10 | 10 | 10 | 8 |
-| -15 or slower, any maker | never | never | never | never |
+An ATF22V10C-7 (tsu 3.5 ns, not 4.5) also runs the -35s at 12 MHz, with the 14 MHz BIOS.
 
 **Never:**
 
 | Part | Why |
 |------|-----|
 | 14.31818 MHz can | Above the W65C02S's rating: it needs a 70 ns cycle and 35 ns each half; the can gives 69.8 and 34.9 |
-| GAL -15 or slower | GAL 1 ends `/MWR` up to its tpd after PHI2 falls; the CPU may move the address and data 10 ns after it (tAH, tDHW). Past 10 ns a write can land in the wrong cell, at any clock |
+| A -15 GAL | GAL 1 ends `/MWR` up to 15 ns after PHI2 falls; the CPU may move the address and data 10 ns after it (tAH, tDHW), so a write can land in the wrong cell, at any clock |
 
-**What sets each limit** (ns; T is the clock period; every part at its slowest):
+**What sets each limit** (T is the clock period; every part at its slowest):
 
-| Check | Holds when | -7 | ATF -7 | -10 |
-|-------|------------|---:|-------:|----:|
-| CPU read set-up after an I/O read (the device lets go) | 30 + 2 tpd + 15 + 10 <= T | 14.3 MHz | 14.3 MHz | 13.3 MHz |
-| CPU read set-up from the SRAM | 30 + tpd + tAA + 10 <= T | -25: 13.8, -35: 12.1, -55: 9.8, -70: 8.5 MHz | the same | -25: 13.3, -35: 11.8, -55: 9.5, -70: 8.3 MHz |
-| GAL 2 set-up of A3, A4 | 30 + tsu <= T/2 | 14.5 MHz | 14.9 MHz | 13.9 MHz |
-| GAL 2 set-up of `/SLOW` | `/SLOW` (30 + tpd) settles tsu before the first rise, or after it | 12 MHz: -0.3 | 12 MHz: +0.7 | 12 MHz: -4.3 |
-| Write hold (GAL 1) | tpd <= 10 | 2.5 spare | 2.5 spare | 0 spare |
+| Check | Holds when | -7 | -10 | -15 |
+|-------|------------|---:|----:|----:|
+| CPU read set-up after an I/O read (the device lets go) | 30 + 2 tpd + 15 + 10 ns <= T | 14.3 MHz | 13.3 MHz | 11.8 MHz |
+| CPU read set-up from a CY7C199-35 | 30 + tpd + 35 + 10 ns <= T | 12.1 MHz | 11.8 MHz | 11.1 MHz |
+| GAL 2 set-up of A3, A4 | 30 ns + tsu <= T/2 | 14.5 MHz | 13.9 MHz | 12.5 MHz |
+| GAL 2 set-up of `/SLOW`, clear of the first rise | 30 ns + tpd + tsu <= T/2 | 11.9 MHz (and 14: there `/SLOW` comes after the rise) | 10.9 MHz | 9.1 MHz |
+| Write hold (GAL 1) | tpd <= 10 ns | 2.5 ns spare | 0 spare | **-5 ns** |
 
-GAL figures: Lattice's GAL22V10 sheet (-7: tpd 7.5, tco 4.5, tsu 4.5; -10: 10, 7, 6; -15: 15, 8,
-10) and Microchip's ATF22V10C (-7: 7.5, 4.5, 3.5; -10: 10, 6.5, 4.5). The `/SLOW` row is the race
-of [Wait states](#wait-states-gal-2): at 14 MHz `/SLOW` comes after the rise, at 10 MHz well
-before it, at 12 MHz inside the GAL's set-up window unless tsu is 3.5 ns.
+GAL figures: Lattice's GAL22V10 sheet (tpd, tco, tsu: -7 7.5, 4.5, 4.5; -10 10, 7, 6; -15 15,
+8, 10) and Microchip's ATF22V10C (-7 7.5, 4.5, 3.5; -10 10, 6.5, 4.5; -15 15, 8, 10). The `/SLOW`
+row is the race of [Wait states](#wait-states-gal-2): at 12 MHz with -7 GALs `/SLOW` lands inside
+GAL 2's set-up window, so 12 MHz is out though 14 is in. The CY7C199-15 is never the limit.
 
 **Simulated:** TTLSim (`main` at d6567dd), this capture with `BootTest.hex` in U4, each run with
 the grades set; "boots" is all eight checks of [Simulation](#simulation).
 
 | Clock | GALs | SRAM | Result | Tightest |
 |------:|------|-----:|--------|----------|
-| 14 MHz | -7 | -15, -20 | boots | read set-up 1.4 ns |
-| 14 MHz | -7, ATF -7 | -25 | boots | read set-up **-1.1 ns** |
+| 14 MHz | -7 | -15 | boots | read set-up 1.4 ns |
 | 14 MHz | -10 | -15 | boots | read set-up **-3.6 ns**; A3, A4 set-up **-0.3 ns** |
-| 12 MHz | -7 | -15 | boots | `/SLOW` set-up **-0.3 ns** |
+| 12 MHz | -7 | -15, -35 | boots | `/SLOW` set-up **-0.3 ns** (-35: read set-up 0.8 ns) |
 | 12 MHz | ATF -7 | -35 | boots | `/SLOW` set-up 0.7 ns; read set-up 0.8 ns |
 | 12 MHz | -10 | -15 | boots | `/SLOW` set-up **-4.3 ns** |
-| 10 MHz | -7 | -20, -25 | boots | `/SLOW` set-up 8.0 ns |
-| 10 MHz | -10 | -15 | boots | `/SLOW` set-up 4.0 ns |
+| 10 MHz | -7 | -35 | boots | `/SLOW` set-up 8.0 ns |
+| 10 MHz | -10 | -15, -35 | boots | `/SLOW` set-up 4.0 ns |
 | 10 MHz | -15 | -15 | boots | `/SLOW` set-up **-5.0 ns** |
-| 10 MHz | -7 | -55, -70 | **does not boot** | read set-up -2.5 ns (-55) |
-| 8 MHz | -7 | -55 | boots | `/SLOW` set-up 20.5 ns |
-| 8 MHz | -10 | -70 | boots (SRAM tDW check eased, below) | read set-up 5.0 ns |
+| 8 MHz | -15 | -15 | boots | `/SLOW` set-up 7.5 ns |
 
 Computed only, not simulated: the write hold (TTLSim's W65C02S keeps the address and data to
-their latest, 30 ns, never their earliest, 10 ns) and the write pulse of the -55 and -70 SRAMs
-(no sheet for them is in hand: typical figures were used, tWP 50, tDW 30 for a -70).
-
-The -70 run trips TTLSim's own SRAM tDW check on a zero-width output change: the SRAM's read,
-scheduled at its access time (110 ns), lands on the instant of its release, though its `/OE` has
-been high since 40 ns. The CPU's data is set up 47.5 ns before the write ends; with that check
-eased the run boots. A TTLSim model matter, not the board's.
+their latest, 30 ns, never their earliest, 10 ns: so the -15 GALs boot there and are still
+refused) and the CY7C199-35's write figures (no -35 sheet is in hand).
 
 **The clock and the BIOS:**
 
