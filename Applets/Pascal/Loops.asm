@@ -681,10 +681,8 @@ unit Loops
         Gen.NewLabel();                     // T: the test
         Gen.Jump();
         Gen.PushLabel();
-        Gen.BreakStubHere();                // S: JMP PRuntime.Break, after the JMP
         Gen.NewLabel();                     // B: the body
         Gen.PlaceLabel();
-        Gen.BreakNear();                    // to S on a break
         Gen.PushLabel();
         // the statement, with the pointer in the table
         TSX

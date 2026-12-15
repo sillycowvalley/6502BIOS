@@ -2,12 +2,12 @@
 
 The v2 BIOS's shell is Unix-style, like Ken's (TTLSim's V6-Unix): lower-case commands,
 case-sensitive names, programs without an extension, and the current folder in the prompt.
-After reset the BIOS clears the screen, prints `system ready` with the BIOS version (`1.0`) and the free memory
+After reset the BIOS clears the screen, prints `system ready` with the BIOS version (`1.5`) and the free memory
 and disk space, then shows the prompt: the current folder, then ` $ `. The disk is the v2 board's CompactFlash card
 (here a 32 MB card):
 
 ```
-system ready 1.4
+system ready 1.5
 memory 54526 bytes free
 disk 33389568 bytes free
 / $ cd bin
@@ -154,7 +154,8 @@ Any other first word is a program:
 When the program returns the shell re-creates the heap and closes any open file.
 
 The program reads its arguments with the `ArgCount` / `ArgGet` system calls.
-Ctrl-C or the NMI button sets the break flag, which programs poll with `IsBreak`.
+Ctrl-C or the NMI button sets the break flag, which programs poll with `IsBreak`; a program
+that set a break handler (cc's and pas's do) is sent to it ([API.md](API.md#break-handler)).
 
 ### Chained commands
 
@@ -166,7 +167,7 @@ assembler, so one command does both:
 /c $ cc sieve
 Compiling sieve.c
 Wrote sieve.asm
-sieve: 485 bytes
+sieve: 475 bytes
 /c $
 ```
 

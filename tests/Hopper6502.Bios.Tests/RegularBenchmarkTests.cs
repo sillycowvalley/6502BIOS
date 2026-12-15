@@ -158,12 +158,12 @@ public class RegularBenchmarkTests
     /// <summary>The cycles in Benchmarks/README.md (14 MHz).</summary>
     internal static class Recorded
     {
-        public const long Sieve = 10_587_072;
-        public const long Fibo = 120_531;
-        public const long Mandelbrot = 58_277_732;
-        public const long InterfaceAge = 27_963_682;
-        public const long Nrl = 1_436_148;
-        public const long SieveC = 13_312_279;
-        public const long MandelbrotC = 59_652_211;
+        public const long Sieve = 10_592_376;
+        public const long Fibo = 120_585;
+        public const long Mandelbrot = 58_321_105;
+        public const long InterfaceAge = 27_980_050;
+        public const long Nrl = 1_436_924;
+        public const long SieveC = 12_565_020;
+        public const long MandelbrotC = 59_600_043;
     }
 }

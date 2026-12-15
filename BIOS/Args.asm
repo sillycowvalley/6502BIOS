@@ -119,13 +119,16 @@ unit Args
         SEC
     }
 
-    // A break (Ctrl-C, the NMI button): drops the waiting lines before the first that starts
-    // with '!' (a program's way back after a break, turbo's; Docs/Shell.md), or all of them.
-    // Keeps A, X and Y: the serial ISR and the NMI call it.
+    // A break (Ctrl-C, the NMI button): sets the break flag and marks the break for the program's
+    // handler (Buffers.BreakPending: the IRQ, the NMI and SysCalls deliver it), then drops the
+    // waiting lines before the first that starts with '!' (a program's way back after a break,
+    // turbo's; Docs/Shell.md), or all of them. Keeps Y; the serial ISR and the NMI call it with A
+    // and X saved.
     Break()
     {
-        PHA
-        PHX
+        SMB0 ZP.FLAGS                   // Flag.Break
+        LDA #0x80
+        STA Buffers.BreakPending
         PHY
         LDX #0
         loop
@@ -146,8 +149,6 @@ unit Args
         STX Slots.ChainAt
         Drop();
         PLY
-        PLX
-        PLA
     }
 
     // Drops the lines this program queued: ChainBuffer from ChainIns on moves down to 0.

@@ -528,7 +528,9 @@ unit Shell
         STA ZP.HEAPSTART
         Heap.Initialize();
         RMB0 ZP.FLAGS                   // Flag.Break
+        STZ Buffers.BreakPending
         callProgram();
+        STZ Address.BreakVector+1       // its break handler goes with it
         CLD
         CLI
         SEC

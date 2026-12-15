@@ -53,14 +53,45 @@ program BIOS
             }
         }
         Serial.ISR();
+        BIT Buffers.BreakPending
+        if (MI) { deliver(); }          // a break for the program's handler
         PLX
         PLA
     }
 
     NMI()
     {
-        SMB0 ZP.FLAGS                   // Flag.Break
-        Args.Break();                   // a break drops the queued lines (up to a '!' line)
+        PHA
+        PHX
+        Args.Break();                   // the break flag; the queued lines dropped (up to a '!' line)
+        deliver();
+        PLX
+        PLA
+    }
+
+    // A break the program's handler has not had (Address.BreakVector, Docs/API.md): if the
+    // interrupt came from the program's own code (0x0B00-0xDFFF), its return goes to the handler
+    // instead, with interrupts on and binary mode (P = 0), and the handler is spent. From the
+    // BIOS (a call, the IRQ under an NMI, FileLoad's loop in page 6) it waits: the call's return
+    // (SysCalls) or a later interrupt delivers it. The stack: this call's return, X, A, then the
+    // CPU's P, PCL, PCH.
+    deliver()
+    {
+        LDA Address.BreakVector+1
+        if (Z) { return; }              // no handler
+        TSX
+        LDA 0x0107, X                   // the interrupted PC's high byte
+        CMP #(Address.UserMemory / 256)
+        if (NC) { return; }
+        CMP #0xE0
+        if (C) { return; }              // the BIOS
+        LDA Address.BreakVector+1
+        STA 0x0107, X
+        LDA Address.BreakVector
+        STA 0x0106, X
+        STZ 0x0105, X
+        STZ Address.BreakVector+1
+        STZ Buffers.BreakPending
     }
 
     // v2: copies the ROM (0xE000-0xFFFF) into the RAM under it, then switches the ROM off
@@ -101,6 +132,7 @@ program BIOS
         STZ Buffers.ChainEnd
         STZ Buffers.ChainIns
         STZ Address.ExitStatus
+        STZ Address.BreakVector+1       // no program, no break handler
         LDA #0x80                       // PB7 high: the ROM stays off; I2C lines released
         STA ZP.PORTB
         STA ZP.DDRB

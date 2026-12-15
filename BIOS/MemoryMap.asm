@@ -14,6 +14,7 @@ unit Buffers
     const byte ChainSize        = 120;
     const uint ChainEnd         = 0x0637;                           // bytes queued in ChainBuffer (0: none)
     const uint ChainIns         = 0x0638;                           // end of the lines the running program queued
+    const uint BreakPending     = 0x0645;                           // bit 7: a break the program's handler has not had
 
     const byte HexBufferSize    = Limits.HexBufferSize;
 }

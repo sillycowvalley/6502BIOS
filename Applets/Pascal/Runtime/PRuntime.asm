@@ -20,8 +20,9 @@ unit PRuntime
     const byte prLength = prSlots+5;      // the characters it takes
     const byte prBreakSP = 0x6C;          // the stack as Hopper() started
 
-    // Ctrl+C or the NMI button (a loop's or a routine's check): back to the shell as Hopper()
-    // returns, the BIOS's break flag still set, so the shell drops the chain up to a '!' line
+    // The break handler (Address.BreakVector, which Hopper() sets): on Ctrl+C or the NMI button
+    // the BIOS sends the program here, wherever it is; back to the shell as Hopper() returns, the
+    // BIOS's break flag still set, so the shell drops the chain up to a '!' line
     Break()
     {
         LDX prBreakSP

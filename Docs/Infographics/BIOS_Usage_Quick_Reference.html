@@ -163,7 +163,7 @@ pre + ul.rules, pre + ol.rules, table + ul.rules, table + ol.rules { margin-top:
 <div class="col">
   <section class="panel">
     <h2>Boot <small>after reset (v2, a 32 MB card)</small></h2>
-    <pre class="crt">system ready 1.4
+    <pre class="crt">system ready 1.5
 memory 54526 bytes free
 disk 33389568 bytes free
 / $ _</pre>
@@ -227,7 +227,7 @@ disk 33389568 bytes free
     <h2>Break: Ctrl+C and NMI</h2>
     <ul class="rules">
       <li>Ctrl+C (0x03) or the NMI button sets the <b>break flag</b>; it never enters the buffer.</li>
-      <li>Programs poll it with <b>IsBreak</b> (C set, flag cleared).</li>
+      <li>Programs poll <b>IsBreak</b>, or set a <b>break handler</b> (0x0643), as cc's and pas's do.</li>
       <li>Chained lines: a break drops them up to the first that starts with <b>!</b>, which still runs (quiet): turbo's way back.</li>
       <li>At the prompt: abandons the line. During <b>hex</b>: abandons the upload.</li>
     </ul>

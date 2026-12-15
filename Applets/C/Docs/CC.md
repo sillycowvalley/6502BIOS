@@ -7,7 +7,7 @@ the language) to Hopper Assembly, and `asm` ([Asm.md](../../../Docs/Asm.md)) mak
 /usr/src/c $ cc sieve
 Compiling sieve.c
 Wrote sieve.asm
-/usr/src/c/sieve: 485 bytes
+/usr/src/c/sieve: 475 bytes
 /usr/src/c $ sieve
 ```
 
@@ -36,7 +36,7 @@ there (turbo makes it before a compile), cc, cc2 and asm also write their error 
 
 The `Lexer`, `Parser` and `AST` units build the tree (in `cc`); `AsmGen.asm` writes the program
 through `AsmOut.asm`, which tidies it as it goes ([below](#the-peephole-window)) (in `cc2`). The
-`.asm` it writes can be read and changed. `cc` is 7.9 KB (8,086 bytes), `cc2` 18.8 KB (19,242).
+`.asm` it writes can be read and changed. `cc` is 7.9 KB (8,086 bytes), `cc2` 18.8 KB (19,214).
 
 ## Two programs
 
@@ -73,8 +73,8 @@ The old cc compiled to a 32-bit stack machine; this one writes 8, 16 and 32-bit 
 
 | Benchmark | The old cc (a stack machine) | cc | Assembly |
 |---|---:|---:|---:|
-| `sieve.c` | 10.81 s, 2,051 bytes | 0.95 s, 485 bytes | 0.76 s, 285 bytes |
-| `mandel.c` | 16.52 s | 4.56 s, 1,079 bytes | 4.16 s |
+| `sieve.c` | 10.81 s, 2,051 bytes | 0.90 s, 475 bytes | 0.76 s, 285 bytes |
+| `mandel.c` | 16.52 s | 4.26 s, 1,051 bytes | 4.17 s |
 
 Figures and tests: [Benchmarks/README.md](../../../Benchmarks/README.md).
 
@@ -213,29 +213,23 @@ pointer loops; the fill loop is
 
 ## Ctrl+C
 
-A program stops on Ctrl+C or the NMI button (the BIOS's break flag, bit 0 of `ZP.FLAGS`,
-[API.md](../../../Docs/API.md)) as if `main` had returned: `CRuntime.Stop()` runs, nothing is
-printed, the exit status is 0. The flag is left set, so the shell drops the chained lines up to
-the first `!` line, which runs (turbo's `!turbo` line brings turbo back). The check is one
-instruction, 3 bytes and 5 cycles while there is no break, which changes no register or flag:
+A program stops on Ctrl+C or the NMI button as if `main` had returned: `CRuntime.Stop()` runs,
+nothing is printed, the exit status is 0. It stops wherever it is (an endless loop, a pointer
+loop stepping by 0, a deep recursion), and its loops carry no check: the BIOS sends it to its
+break handler ([API.md](../../../Docs/API.md#break-handler), BIOS 1.5). `cmain()` starts by keeping
+the stack in 0x66 and making `cbreak()` the handler:
 
 ```
-BBS0 0x00, Lbrk
+TSX
+STX 0x66
+LDA #(cbreak % 256)
+STA 0x0643
+LDA #(cbreak / 256)
+STA 0x0644
 ```
 
-It is at the top of each `while` and `for` loop, and at the start of each function that keeps a
-frame (every recursive one), so recursion stops too. A pointer loop ([above](#pointer-loops))
-whose step is a constant has none: it ends within 65,536 steps. One whose step is a variable
-has it after its label (the step may be 0). A function with a check ends with a `return` and its
-stub, which asm makes a `BBR0` over a `JMP` if the branch would not reach:
-
-```
-        Lbrk:
-        JMP cbreak
-```
-
-`cmain()` starts with `TSX`, `STX 0x66`. `cbreak()`, written after the functions when a check
-needs it, puts that stack back and returns from `cmain()` to `Hopper()`, which stops the runtime:
+`cbreak()`, after the functions, puts that stack back and returns from `cmain()` to `Hopper()`,
+which stops the runtime:
 
 ```
 cbreak()
@@ -245,13 +239,16 @@ cbreak()
 }
 ```
 
-A program with no loop and no frame function (`hello.c`) has no check and no `cbreak()`. Pascal
-programs use the same shape ([Pas.md](../../Pascal/Docs/Pas.md)).
+A break that comes during a BIOS call (a `printf`, an `fputc` writing a sector) waits for the call
+to finish, so a file is never left half written. The BIOS's break flag is left set, so the shell
+drops the chained lines up to the first `!` line, which runs (turbo's `!turbo` line brings turbo
+back). A program waiting in `getch()` gets Ctrl+C as the key 3 instead (`Tools/Capture.c` aborts
+that way). Pascal programs do the same ([Pas.md](../../Pascal/Docs/Pas.md)).
 
-What it costs ([Benchmarks/README.md](../../../Benchmarks/README.md)): `mandel.c` and `crunch.c`
-under 0.1%, `Fibo.c` 3% (a check at each call), `sieve.c` 6% (its inner loop steps by `prime`,
-a variable). Tests: `CcTests.ABreakStopsTheProgram` (an endless loop, a pointer loop stepping by
-0 and a recursion, by Ctrl+C and by NMI), `TurboTests.CtrlCStopsAnEndlessProgramAndComesBackToTurbo`.
+It costs a program 17 bytes (the six instructions and `cbreak()`) and no cycles while it runs. Tests: `CcTests.ABreakStopsTheProgram`
+(an endless loop, a pointer loop stepping by 0 and a recursion, by Ctrl+C and by NMI),
+`BreakHandlerTests` (a break during a file write, `getch()`),
+`TurboTests.CtrlCStopsAnEndlessProgramAndComesBackToTurbo`.
 
 ## The runtime
 
