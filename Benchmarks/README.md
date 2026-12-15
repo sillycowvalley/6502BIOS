@@ -121,15 +121,18 @@ the same work. Install /usr puts them on the board in
 | C | `cc sieve` | `sieve` |
 | VM assembly | `vasm sieve` | `sieve` (runs through `vm`) |
 
+The VM versions build and run, and their output is checked; their figures are left out until the
+Hopper VM's speed work meets its targets ([Hopper.md](../Docs/Hopper.md#210-size-and-speed)).
+
 **Sieve**: 8191 flags, 10 iterations, the flags from the heap. Each prints `10 iterations`, a
 blank line and `1899 primes`. Built on the board and run there (14.7456 MHz, cycles from the Enter to
 the prompt):
 
-| | Assembly | C | VM |
-|---|---:|---:|---:|
-| Seconds at 14.7456 MHz | 0.72 | 0.67 | 15.08 |
-| Cycles | 10,658,700 | 9,875,041 | 222,428,704 |
-| Against assembly | 1 x | 0.93 x | 20.9 x |
+| | Assembly | C |
+|---|---:|---:|
+| Seconds at 14.7456 MHz | 0.72 | 0.67 |
+| Cycles | 10,658,700 | 9,875,041 |
+| Against assembly | 1 x | 0.93 x |
 
 The assembly figure is the board's own `asm` build; the IDE's runs 0.72 s too, 5 bytes smaller
 ([Asm.md](../Docs/Asm.md#optimiser)).
@@ -150,11 +153,11 @@ button (the BIOS's `SerialIsAvailable` is true for a break too); then it takes t
 back to `fibo`'s start ([CC.md](../Applets/C/Docs/CC.md#speed)): 1596 calls. Each leaf adds its n
 to one sum. Prints `Fibo (16) = 987`.
 
-| | Assembly | C | VM |
-|---|---:|---:|---:|
-| Seconds at 14.7456 MHz | 0.01 | 0.02 | 0.18 |
-| Cycles | 192,541 | 300,526 | 2,696,959 |
-| Against assembly | 1 x | 1.56 x | 14 x |
+| | Assembly | C |
+|---|---:|---:|
+| Seconds at 14.7456 MHz | 0.01 | 0.02 |
+| Cycles | 192,541 | 300,526 |
+| Against assembly | 1 x | 1.56 x |
 
 The C keeps `n` in zero page and pushes it around the first call only, after which it still reads
 it; `fibo(n - 1)` is a `DEC` of `n` itself, and each call starts with a check that the 6502 stack
@@ -162,11 +165,11 @@ has room ([CC.md](../Applets/C/Docs/CC.md#calls)). The assembly keeps `n` in X.
 
 **Mandelbrot**: the picture of the listing above (79 x 25 characters).
 
-| | Assembly | C | VM |
-|---|---:|---:|---:|
-| Seconds at 14.7456 MHz | 2.93 | 2.48 | 6.98 |
-| Cycles | 43,248,398 | 36,517,769 | 102,893,794 |
-| Against assembly | 1 x | 0.84 x | 2.4 x |
+| | Assembly | C |
+|---|---:|---:|
+| Seconds at 14.7456 MHz | 2.93 | 2.48 |
+| Cycles | 43,248,398 | 36,517,769 |
+| Against assembly | 1 x | 0.84 x |
 
 `Mandel.vma` keeps its variables as locals (signed ints) and makes every multiplication and
 division with the VM's signed `MUL` and `DIV` (checked, truncated toward zero). These are quick for
@@ -177,11 +180,11 @@ below 256 (50 and 100 here) divides a byte at a time.
 whole numbers ([Choices](#choices)). Prints `Starting:`, 1 and the 168 primes to 997, then
 `Finished.`
 
-| | Assembly | C | VM |
-|---|---:|---:|---:|
-| Seconds at 14.7456 MHz | 1.99 | 1.74 | 7.24 |
-| Cycles | 29,339,959 | 25,690,080 | 106,717,967 |
-| Against assembly | 1 x | 0.88 x | 3.6 x |
+| | Assembly | C |
+|---|---:|---:|
+| Seconds at 14.7456 MHz | 1.99 | 1.74 |
+| Cycles | 29,339,959 | 25,690,080 |
+| Against assembly | 1 x | 0.88 x |
 
 All three make every division and multiplication: the assembly with its own `udivide` and
 `umultiply`, the C through cc's runtime, the VM with its unsigned `DIVU` and `MULU`. The
