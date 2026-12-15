@@ -10,9 +10,7 @@ public class BrowserKeysTests
     [InlineData("F5", Ctrl)]
     [InlineData("F11", None)]
     [InlineData("F12", None)]
-    [InlineData("KeyR", Ctrl)]
     [InlineData("KeyR", Ctrl | Shift)]
-    [InlineData("KeyL", Ctrl)]
     [InlineData("KeyT", Ctrl)]
     [InlineData("KeyW", Ctrl)]
     [InlineData("KeyN", Ctrl)]
@@ -42,6 +40,8 @@ public class BrowserKeysTests
     [InlineData("KeyC", Ctrl)]
     [InlineData("KeyK", Ctrl)]
     [InlineData("KeyQ", Ctrl)]
+    [InlineData("KeyR", Ctrl)]
+    [InlineData("KeyL", Ctrl)]
     [InlineData("KeyA", None)]
     [InlineData("Enter", None)]
     public void TheProgramsKeysStayWithTheConsole(string code, int modifiers) => Assert.False(BrowserKeys.BoardPagePasses(code, modifiers, consoleFocused: true));
@@ -49,6 +49,7 @@ public class BrowserKeysTests
     [Fact]
     public void EveryKeyPassesWhenTheConsoleHasNoFocus()
     {
+        Assert.True(BrowserKeys.BoardPagePasses("KeyR", Ctrl, consoleFocused: false));         // EDIT's only while the console has the focus
         Assert.True(BrowserKeys.BoardPagePasses("ArrowUp", None, consoleFocused: false));
         Assert.True(BrowserKeys.BoardPagePasses("KeyA", None, consoleFocused: false));
     }
