@@ -165,6 +165,65 @@ public class CcTests
         Assert.Equal("", rows[25]);
     }
 
+    /// <summary>
+    /// Recursion (tests/TestData/C/recursion.c): one, two and three parameters (char, int,
+    /// char*), each other's, in a loop, both sides of a + and arguments that are calls, with
+    /// variables in zero page saved around the calls that need them, and one function in a frame.
+    /// </summary>
+    [Fact]
+    public void Recursion()
+    {
+        var m = Card(TestPaths.Repo(Path.Combine("tests", "TestData", "C", "recursion.c")));
+        Build(m, "recursion");
+        string text = Run(m, "/c/recursion");
+        log.WriteLine(text);
+        Assert.Equal(
+            "down 210\n" +
+            "ack 9 44\n" +
+            "fill 1070 aj\n" +
+            "odd 67 even 116\n" +
+            "tree 201\n" +
+            "fib 233\n" +
+            "big 832040\n" +
+            "args 32 15\n", text);
+        string asm = Encoding.ASCII.GetString(m.Disk.Read("c/recursion.asm"));
+        Assert.Contains("[CRuntime.FP], Y", asm);               // big() keeps a frame
+    }
+
+    /// <summary>
+    /// A recursion too deep for the 6502 stack (sum(200): 6 bytes a level) stops cleanly: a
+    /// recursive function in zero page checks the stack at its start, prints "stack full" and
+    /// returns from main as failed (exit status 2), and the board carries on. sum(20) fits.
+    /// </summary>
+    [Fact]
+    public void DeepRecursionStopsWithStackFull()
+    {
+        const string source = "int sum(int n) {\n    if (n == 0) { return 0; }\n    return n + sum(n - 1);\n}\nvoid main() {\n    printf(\"%d\\n\", sum(20));\n    printf(\"%d\\n\", sum(200));\n    printf(\"not here\\n\");\n}\n";
+        var m = Card(Sample("hello.c"), ("c/deep.c", source));
+        Build(m, "deep");
+        string asm = Encoding.ASCII.GetString(m.Disk.Read("c/deep.asm"));
+        Assert.Contains("        TSX\n        CPX #0x30\n", asm);
+        Assert.Equal("210\nstack full\n", Run(m, "/c/deep"));
+        Assert.Equal(0x02, m.Sbc.PeekRam(0x0642));          // the exit status: Failed
+        Build(m, "hello");                                  // the board carries on
+        Assert.Equal("Hello World!\n", Run(m, "/c/hello"));
+    }
+
+    /// <summary>Fibo.c's fibo(): n in zero page, pushed around the first call only, the second a jump.</summary>
+    [Fact]
+    public void FiboKeepsItsParameterInZeroPage()
+    {
+        var m = Card(Sample("Fibo.c"));
+        Build(m, "fibo");
+        string asm = Encoding.ASCII.GetString(m.Disk.Read("c/fibo.asm"));
+        Assert.DoesNotContain("CRuntime.FP", asm);              // no frame
+        Assert.Contains("        LDA 0x72\n        PHA\n        LDA 0x73\n        PHA\n", asm);
+        Assert.Contains("        DEC 0x72\n        cfibo();\n        PLA\n        STA 0x73\n        PLA\n        STA 0x72\n", asm);
+        Assert.Contains("        TSX\n        CPX #0x30\n", asm);  // room for another level?
+        Assert.Contains("        JMP L00\n", asm);
+        Assert.Equal("Fibo (16) = 987\n", Run(m, "/c/fibo"));
+    }
+
     [Fact]
     public void Features()
     {
@@ -513,7 +572,7 @@ public class CcTests
     {
         string src = File.ReadAllText(Sample("fmandel.c"));
         var sb = new StringBuilder();
-        for (int i = 0; i < 59; i++)
+        for (int i = 0; i < 58; i++)
             sb.Append($"int f{i}(int a, int b) {{\n    int c;\n    c = a * b + {i};\n    if (c > 100) {{\n        c = c - a;\n    }}\n    return c;\n}}\n\n");
         int at = src.IndexOf("void main(", StringComparison.Ordinal);
         var m = Card(Sample("hello.c"), ("c/big.c", src[..at] + sb + src[at..]));
