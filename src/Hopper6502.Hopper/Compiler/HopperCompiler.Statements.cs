@@ -382,6 +382,9 @@ public sealed partial class HopperCompiler
             case SwitchStmt sw:
                 Switch(sw);
                 break;
+            case ForeachStmt f:
+                Foreach(f);
+                break;
             case BreakStmt:
                 if (loops.Count == 0) throw Error(s.Place, "break outside a loop");
                 e.Jump(JumpKind.Always, loops[^1].Break);
@@ -542,6 +545,52 @@ public sealed partial class HopperCompiler
                 e.Op(type.Kind == TypeKind.Int ? OpCode.NARROWI : OpCode.NARROWU);
             if (type.Kind == TypeKind.Byte && work.Kind != TypeKind.Byte) e.Op(OpCode.CHKB);
         }
+    }
+
+    /// <summary>
+    /// <c>foreach</c> (§7.10): the collection's value as the loop starts, held in a hidden local, and
+    /// each character or element in turn in the loop's variable.
+    /// </summary>
+    private void Foreach(ForeachStmt f)
+    {
+        var t = Infer(f.Collection, null);
+        var element = t.Kind switch
+        {
+            TypeKind.String => HType.Char,
+            TypeKind.Array or TypeKind.List => t.Element!,
+            _ => throw Error(f.Collection.Place, $"foreach does not take a {t}"),
+        };
+        scopes.Add(new Dictionary<string, Variable>(StringComparer.Ordinal));
+        var collection = NewLocal(" each" + nextSlot, t, f.Place);
+        scopes[^1][collection.Name] = collection;
+        EmitAs(f.Collection, t, "the collection");
+        Store(new VariableNamed(collection));
+        var index = NewLocal(" index" + nextSlot, HType.UInt, f.Place);
+        scopes[^1][index.Name] = index;
+        e.Op(OpCode.PUSHI0);
+        e.Op(OpCode.STL, index.Slot);
+        var count = NewLocal(" count" + nextSlot, HType.UInt, f.Place);
+        scopes[^1][count.Name] = count;
+        e.Op(OpCode.PUSHLR, collection.Slot);
+        e.Op(t.Kind == TypeKind.String ? OpCode.SLEN : OpCode.ACNT);
+        e.Op(OpCode.STL, count.Slot);
+        var item = NewLocal(f.Name, element, f.Place);
+        scopes[^1][item.Name] = item;
+
+        string body = e.NewLabel(), step = e.NewLabel(), test = e.NewLabel(), end = e.NewLabel();
+        e.Jump(JumpKind.Always, test);
+        e.Label(body);
+        Emit(new IndexExpr(f.Place, new NameExpr(f.Place, collection.Name), new NameExpr(f.Place, index.Name)), null);
+        Store(new VariableNamed(item));
+        Loop(f.Body, end, step);
+        e.Label(step);
+        e.Op(OpCode.INCLU, index.Slot);
+        e.Label(test);
+        e.Place = f.Place;
+        JumpIf(new BinaryExpr(f.Place, "<", new NameExpr(f.Place, index.Name), new NameExpr(f.Place, count.Name)), true, body);
+        e.Label(end);
+        e.Op(OpCode.RELL, collection.Slot);
+        scopes.RemoveAt(scopes.Count - 1);
     }
 
     private void Switch(SwitchStmt sw)
