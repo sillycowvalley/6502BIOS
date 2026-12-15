@@ -75,10 +75,10 @@ footer { margin:10px 20px 0 20px; font-size:12.5px; color:var(--muted); display:
     <div class="sub">Gilbreath's sieve: 8191 flags, 10 iterations, 1899 primes. Fastest first, by time scaled to a 1 MHz clock</div>
   </div>
   <div class="chips">
-    <div class="chip">Hopper SBC v2 <b>14 MHz</b></div>
-    <div class="chip">assembly <b>0.76 s</b></div>
-    <div class="chip">C <b>0.82 s</b></div>
-    <div class="chip">VM <b>5.84 s</b></div>
+    <div class="chip">Hopper SBC v2 <b>14.7456 MHz</b></div>
+    <div class="chip">assembly <b>0.72 s</b></div>
+    <div class="chip">C <b>0.78 s</b></div>
+    <div class="chip">VM <b>5.54 s</b></div>
   </div>
 </header>
 <main>
@@ -87,14 +87,14 @@ footer { margin:10px 20px 0 20px; font-size:12.5px; color:var(--muted); display:
       <h2>Ten iterations <small>wall clock as run or as printed in BYTE; scaled = wall clock × MHz (seconds at 1 MHz)</small></h2>
       <table>
         <tr><th>Machine</th><th class="n">MHz</th><th>Language</th><th class="n">Wall clock s</th><th class="n">Scaled to 1 MHz s</th><th><div class="axis"><span style="left:18px">10</span><span style="left:104px">30</span><span style="left:198px">100</span><span style="left:284px">300</span><span style="left:379px">1,000</span><span style="left:465px">3,000</span></div></th></tr>
-<tr class="h"><td class="m">Hopper 6502 SBC v2</td><td class="n">14</td><td>Assembly (built on the board)</td><td class="n">0.76</td><td class="n b">10.7</td><td class="bar"><span class="h" style="width:22px"></span></td></tr>
-<tr class="h"><td class="m">Hopper 6502 SBC v2</td><td class="n">14</td><td>C (<code>cc</code>, on the board)</td><td class="n">0.82</td><td class="n b">11.5</td><td class="bar"><span class="h" style="width:29px"></span></td></tr>
+<tr class="h"><td class="m">Hopper 6502 SBC v2</td><td class="n">14.75</td><td>Assembly (built on the board)</td><td class="n">0.72</td><td class="n b">10.7</td><td class="bar"><span class="h" style="width:22px"></span></td></tr>
+<tr class="h"><td class="m">Hopper 6502 SBC v2</td><td class="n">14.75</td><td>C (<code>cc</code>, on the board)</td><td class="n">0.78</td><td class="n b">11.5</td><td class="bar"><span class="h" style="width:29px"></span></td></tr>
 <tr class="s"><td class="m">OSI Superboard</td><td class="n">1</td><td>Assembly</td><td class="n">13.9</td><td class="n b">13.9</td><td class="bar"><span class="s" style="width:43px"></span></td></tr>
-<tr class="h"><td class="m">Hopper 6502 SBC v2</td><td class="n">14</td><td>Pascal (<code>pas</code>, built on the board)</td><td class="n">1.04</td><td class="n b">14.6</td><td class="bar"><span class="h" style="width:48px"></span></td></tr>
+<tr class="h"><td class="m">Hopper 6502 SBC v2</td><td class="n">14.75</td><td>Pascal (<code>pas</code>, built on the board)</td><td class="n">0.99</td><td class="n b">14.6</td><td class="bar"><span class="h" style="width:48px"></span></td></tr>
 <tr class="z"><td class="m">Z80 (CP/M)</td><td class="n">4</td><td>Assembly</td><td class="n">6.80</td><td class="n b">27.2</td><td class="bar"><span class="z" style="width:96px"></span></td></tr>
 <tr class="z"><td class="m">Z80 (CP/M)</td><td class="n">4</td><td>C (BD Systems 1.46)</td><td class="n">15.2</td><td class="n b">60.8</td><td class="bar"><span class="z" style="width:159px"></span></td></tr>
 <tr class="z"><td class="m">Z80 (CP/M)</td><td class="n">4</td><td>C (Interactive Systems ZC)</td><td class="n">18.5</td><td class="n b">74.0</td><td class="bar"><span class="z" style="width:175px"></span></td></tr>
-<tr class="h"><td class="m">Hopper 6502 SBC v2</td><td class="n">14</td><td>VM (<code>vasm</code>, on the board)</td><td class="n">5.84</td><td class="n b">81.7</td><td class="bar"><span class="h" style="width:182px"></span></td></tr>
+<tr class="h"><td class="m">Hopper 6502 SBC v2</td><td class="n">14.75</td><td>VM (<code>vasm</code>, on the board)</td><td class="n">5.54</td><td class="n b">81.7</td><td class="bar"><span class="h" style="width:182px"></span></td></tr>
 <tr class="z"><td class="m">Z80 (CP/M)</td><td class="n">4</td><td>C (Software Toolworks 2.0)</td><td class="n">25.4</td><td class="n b">102</td><td class="bar"><span class="z" style="width:199px"></span></td></tr>
 <tr class="z"><td class="m">Z80 (CP/M)</td><td class="n">4</td><td>C (Manx Aztec C 1.04)</td><td class="n">32.9</td><td class="n b">132</td><td class="bar"><span class="z" style="width:220px"></span></td></tr>
 <tr class="s"><td class="m">Apple II</td><td class="n">1.02</td><td>Pascal (Apple Pascal)</td><td class="n">160</td><td class="n b">163</td><td class="bar"><span class="s" style="width:237px"></span></td></tr>
@@ -103,7 +103,7 @@ footer { margin:10px 20px 0 20px; font-size:12.5px; color:var(--muted); display:
 <tr class="s"><td class="m">Apple II</td><td class="n">1.02</td><td>Sweet 16</td><td class="n">292</td><td class="n b">298</td><td class="bar"><span class="s" style="width:284px"></span></td></tr>
 <tr class="s"><td class="m">Atari 800</td><td class="n">1.79</td><td>Pascal (Atari)</td><td class="n">190</td><td class="n b">340</td><td class="bar"><span class="s" style="width:294px"></span></td></tr>
 <tr class="s"><td class="m">Apple II</td><td class="n">1.02</td><td>UCSD Pascal</td><td class="n">516</td><td class="n b">526</td><td class="bar"><span class="s" style="width:328px"></span></td></tr>
-<tr class="h"><td class="m">Hopper 6502 SBC v2</td><td class="n">14</td><td>BASIC (Integer, on the board)</td><td class="n">81.6</td><td class="n b">1,142</td><td class="bar"><span class="h" style="width:389px"></span></td></tr>
+<tr class="h"><td class="m">Hopper 6502 SBC v2</td><td class="n">14.75</td><td>BASIC (Integer, on the board)</td><td class="n">77.5</td><td class="n b">1,142</td><td class="bar"><span class="h" style="width:389px"></span></td></tr>
 <tr class="s"><td class="m">Apple II</td><td class="n">1.02</td><td>BASIC (Integer)</td><td class="n">1,850</td><td class="n b">1,887</td><td class="bar"><span class="s" style="width:429px"></span></td></tr>
 <tr class="s"><td class="m">Apple II</td><td class="n">1.02</td><td>BASIC (Applesoft)</td><td class="n">2,806</td><td class="n b">2,862</td><td class="bar"><span class="s" style="width:461px"></span></td></tr>
       </table>
@@ -115,14 +115,14 @@ footer { margin:10px 20px 0 20px; font-size:12.5px; color:var(--muted); display:
       <h2>Where we fit</h2>
       <div class="big">
         <div><b>1st</b><span>Assembly and C, clock for clock: both ahead of the OSI's hand-written 6502 code</span></div>
-        <div><b>19×</b><span>Our C beats the fastest Z80 C in BYTE by wall clock (0.82 s v 15.2 s at 4 MHz)</span></div>
+        <div><b>19×</b><span>Our C beats the fastest Z80 C in BYTE by wall clock (0.78 s v 15.2 s at 4 MHz)</span></div>
       </div>
       <ul style="margin-top:12px">
         <li><b>Assembly:</b> 10.7 s at 1 MHz, against the OSI Superboard's 13.9 s. The 65C02's extra instructions (<code>STZ</code>, <code>BRA</code>, <code>(zp)</code>) help.</li>
         <li><b>C:</b> 11.5 s at 1 MHz, 1.08× our assembly and quicker than the OSI's (13.9 s). No 6502 C compiler appears in either BYTE article; the best were Z80s at 4 MHz.</li>
         <li><b>Pascal:</b> 14.6 s at 1 MHz from Gilbreath's Pascal listing (<code>pas</code>), 11× quicker clock for clock than Apple Pascal (163 s).</li>
         <li><b>VM:</b> 82 s at 1 MHz: twice as fast as Apple Pascal's p-code (163 s), its 1980s cousin.</li>
-        <li><b>BASIC:</b> our Integer BASIC (<code>int</code>) takes 81.6 s, 23× faster than the Apple II's (1,850 s), and 1.65× faster clock for clock (1,142 s v 1,887 s at 1 MHz). Applesoft took 47 minutes.</li>
+        <li><b>BASIC:</b> our Integer BASIC (<code>int</code>) takes 77.5 s, 24× faster than the Apple II's (1,850 s), and 1.65× faster clock for clock (1,142 s v 1,887 s at 1 MHz). Applesoft took 47 minutes.</li>
       </ul>
     </section>
     <section class="panel">
@@ -145,6 +145,6 @@ footer { margin:10px 20px 0 20px; font-size:12.5px; color:var(--muted); display:
     </section>
   </div>
 </main>
-<footer><span>Hopper 6502 SBC v2 at 14 MHz under BIOS 1.5 · <span class="mono">Benchmarks/Sieve.asm</span>, <span class="mono">Applets/C/Samples/sieve.c</span>, <span class="mono">Applets/VM/Samples/Sieve.vma</span>, <span class="mono">Applets/Int/Samples/sieve.int</span></span><span>Figures as printed; BYTE's are seconds for ten iterations</span></footer>
+<footer><span>Hopper 6502 SBC v2 at 14.7456 MHz under BIOS 1.7 · <span class="mono">Benchmarks/Sieve.asm</span>, <span class="mono">Applets/C/Samples/sieve.c</span>, <span class="mono">Applets/VM/Samples/Sieve.vma</span>, <span class="mono">Applets/Int/Samples/sieve.int</span></span><span>Figures as printed; BYTE's are seconds for ten iterations</span></footer>
 </body>
 </html>

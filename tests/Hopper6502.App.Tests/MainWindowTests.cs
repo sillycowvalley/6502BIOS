@@ -94,13 +94,13 @@ public class MainWindowTests
     {
         string card = Path.Combine(TestPaths.TempFolder(), "CF.img");
         var window = Open(RunMode.RomProgram, TestPaths.TestData("BoardV2/CfTest.asm"));
-        Assert.Equal("Hopper 6502 SBC v2, 14 MHz", window.BoardModelDescription);
+        Assert.Equal("Hopper 6502 SBC v2, 14.7456 MHz", window.BoardModelDescription);
         Assert.Contains("(SBC v2)", window.Title);
         window.UseCardImage(card);
         Assert.Equal(32L * 1024 * 1024, new FileInfo(card).Length);
         window.ChooseBoard(Hopper6502.Emu.BoardModel.V2);
         Assert.Equal(Hopper6502.Emu.BoardModel.V2, SavedSettings.Current.Board);
-        Assert.Equal("Hopper 6502 SBC v2, 14 MHz", window.BoardModelDescription);
+        Assert.Equal("Hopper 6502 SBC v2, 14.7456 MHz", window.BoardModelDescription);
         Assert.Equal("Console (the board's serial port, 115200 baud)", window.ConsoleHeading);
         Assert.Contains("(SBC v2)", window.Title);
 
@@ -109,7 +109,7 @@ public class MainWindowTests
         Assert.Equal("Hopper 6502 SBC v2", window.Console.RowText(0));
         Assert.Equal("Sector 0: 00 00 00 00", window.Console.RowText(2));
         Assert.Equal("64K RAM, ROM 0xE000-0xFFFF, CF card", window.BoardDescription);
-        Assert.Equal(14_000_000, window.Session!.ClockHz);
+        Assert.Equal(HopperSbcV2.FastClockHz, window.Session!.ClockHz);
         Assert.True(window.Session.WaitCycles > 0);
         Screenshot(window, "board-v2");
         window.StopSession();
@@ -135,7 +135,7 @@ public class MainWindowTests
         window.ChooseClock(10);                                      // 10 MHz always has the jumper too
         Assert.Equal("Hopper 6502 SBC v2, 10 MHz, FAST fitted", window.BoardModelDescription);
         window.ChooseClock(14);                                      // 14 MHz always has the jumper
-        Assert.Equal("Hopper 6502 SBC v2, 14 MHz", window.BoardModelDescription);
+        Assert.Equal("Hopper 6502 SBC v2, 14.7456 MHz", window.BoardModelDescription);
         window.ChooseFastJumper(true);
 
         window.Close();
@@ -160,7 +160,7 @@ public class MainWindowTests
         Assert.False(window.Uploader!.FormatFirst);
         Assert.Equal(UploadStage.Running, window.Uploader?.Stage);
         Assert.Equal("64K RAM, ROM 0xE000-0xFFFF, CF card", window.BoardDescription);
-        Assert.Equal(14_000_000, window.Session!.ClockHz);
+        Assert.Equal(HopperSbcV2.FastClockHz, window.Session!.ClockHz);
         Screenshot(window, "applet-v2");
 
         // Tools -> Copy File to Board puts a file on the card; Board Files lists it and reads it back
@@ -338,7 +338,7 @@ public class MainWindowTests
         Assert.True(window.Start(debugging: false));
         Assert.Equal(MainView.DebugMode.RunningFree, window.Mode);
         Pump(window, () => window.Console.ScreenText().EndsWith("$", StringComparison.Ordinal));
-        Assert.Equal("system ready 1.6", window.Console.RowText(0));
+        Assert.Equal("system ready 1.7", window.Console.RowText(0));
         Assert.Equal("64K RAM, ROM 0xE000-0xFFFF, CF card", window.BoardDescription);
         int free = int.Parse(System.Text.RegularExpressions.Regex.Match(window.Console.RowText(1), @"\d+").Value);
         Assert.True(free > 40000, window.Console.RowText(1));
@@ -393,7 +393,7 @@ public class MainWindowTests
         // the default BIOS is the repository's
         Assert.Equal(TestPaths.Bios, RomImage.FindDefaultBios());
         Assert.Equal("64K RAM, ROM 0xE000-0xFFFF, CF card", window.BoardDescription);
-        Assert.Contains("system ready 1.6", window.Console.ScreenText());
+        Assert.Contains("system ready 1.7", window.Console.ScreenText());
         Screenshot(window, "debugging");
 
         window.StepForTest(StepKind.Over);

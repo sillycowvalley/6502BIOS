@@ -29,7 +29,7 @@
   td.r { width: 36mm; font-family: "DejaVu Sans Mono", Consolas, monospace; font-size: 7.8pt; }
   td.n { color: #5b6472; font-size: 7.9pt; }
   .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0 6mm; }
-  .note { margin-top: 2mm; font-size: 8pt; color: #5b6472; }
+  .note { margin-top: 1.5mm; font-size: 8pt; color: #5b6472; }
   .note b { color: #1a1f2b; }
   table.speed td.s { text-align: center; font-weight: bold; }
   table.speed td.no { text-align: center; color: #b42318; font-weight: bold; }
@@ -59,7 +59,7 @@
   <h2>Clocks</h2>
   <table>
     <tr><th>Qty</th><th>Ref</th><th>Part</th><th>Package, note</th></tr>
-    <tr><td class="q">1</td><td class="r">X1</td><td>14 MHz oscillator can</td><td class="n">DIP-14 or DIP-8 footprint, in six turned-pin receptacles</td></tr>
+    <tr><td class="q">1</td><td class="r">X1</td><td>14.7456 MHz oscillator can</td><td class="n">DIP-14 or DIP-8 footprint, in six turned-pin receptacles</td></tr>
     <tr><td class="q">1</td><td class="r">X1 (bring-up)</td><td>8 MHz oscillator can</td><td class="n">the same footprint; the first boot runs at 8 MHz</td></tr>
     <tr><td class="q">1</td><td class="r">Y1</td><td>1.8432 MHz crystal (W&uuml;rth 830003033B)</td><td class="n">the UART's clock</td></tr>
   </table>
@@ -123,7 +123,7 @@
     <tr><td class="q">1</td><td class="r">H7</td><td>USB-B socket, right angle (XUNPU USB-B10-BRW, LCSC C720549)</td><td class="n">5 V power in</td></tr>
     <tr><td class="q">1</td><td class="r">H8</td><td>pin header 1 x 40, 2.54 mm</td><td class="n">bus monitor</td></tr>
     <tr><td class="q">1</td><td class="r">H12</td><td>pin header 1 x 2</td><td class="n">external clock in</td></tr>
-    <tr><td class="q">1</td><td class="r">J1</td><td>pin header 1 x 2</td><td class="n">FAST (14 MHz wait counts)</td></tr>
+    <tr><td class="q">1</td><td class="r">J1</td><td>pin header 1 x 2</td><td class="n">FAST: fitted above 8 MHz</td></tr>
     <tr><td class="q">2</td><td class="r">J2, J3</td><td>pin header 1 x 3</td><td class="n">power source; clock source</td></tr>
     <tr><td class="q">3</td><td class="r">J1, J2, J3</td><td>jumper shunt, 2.54 mm</td><td class="n"></td></tr>
   </table>
@@ -141,15 +141,15 @@
   <h2>Slower parts: which can, which BIOS</h2>
   <table class="speed">
     <tr><th>GALs (U5, U6, both the same)</th><th class="s">with CY7C199-15</th><th class="s">with CY7C199-35</th></tr>
-    <tr><td>GAL22V10D-7 or ATF22V10C-7 (as listed)</td><td class="s">14 MHz &middot; hopper-bios-14mhz.bin</td><td class="s">10 MHz &middot; hopper-bios-10mhz.bin</td></tr>
+    <tr><td>GAL22V10D-7 or ATF22V10C-7 (as listed)</td><td class="s">14.7456 MHz* &middot; hopper-bios-14mhz.bin</td><td class="s">10 MHz &middot; hopper-bios-10mhz.bin</td></tr>
     <tr><td>GAL22V10D-10 or ATF22V10C-10</td><td class="s">10 MHz &middot; hopper-bios-10mhz.bin</td><td class="s">10 MHz &middot; hopper-bios-10mhz.bin</td></tr>
     <tr><td>GAL22V10D-15 or ATF22V10C-15</td><td class="no">never</td><td class="no">never</td></tr>
   </table>
-  <p class="note"><b>Never</b> a 14.31818 MHz can (above the CPU's 14 MHz). Fit <b>J1</b> above 8 MHz. U2, U3 are <b>0.3"</b> DIP-28 (CY7C199-15PC, -35PC):
-  a 0.6" 62256 does not fit. Why: HopperSBCv2.md, Slower parts.</p>
+  <p class="note">Every pair also runs at 8 MHz with hopper-bios-8mhz.bin; a -15 GAL never does. * Above the W65C02S's 14 MHz
+  rating, proven on the author's board. <b>J1</b> fitted above 8 MHz. U2, U3: <b>0.3"</b> DIP-28 only. Why: HopperSBCv2.md.</p>
 
-  <p class="note"><b>Programming:</b> U4 takes the BIOS (hopper-bios-8mhz.bin for bring-up, then hopper-bios-14mhz.bin, or hopper-bios-10mhz.bin for slower parts); U5 and U6 take
-  HSBC2_DEC.jed and HSBC2_STB.jed. All from the board page's Build your own board. The full notes: HopperSBCv2.md and the bring-up guide.</p>
+  <p class="note"><b>Programming:</b> U4 takes hopper-bios-8mhz.bin for bring-up, then the BIOS for the can (above); U5 and U6 take
+  HSBC2_DEC.jed and HSBC2_STB.jed. All from the board page; the full notes: HopperSBCv2.md and the bring-up guide.</p>
 </div>
 </body>
 </html>

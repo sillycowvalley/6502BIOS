@@ -33,10 +33,10 @@ public class HopperSbcV2Tests
         Assert.Equal(BoardModel.V2, sbc.Model);
         Assert.Equal("Hopper 6502 SBC v2", sbc.Name);
         Assert.Equal(0xE000, sbc.RomStart);
-        Assert.Equal(14_000_000, sbc.ClockHz);
+        Assert.Equal(14_745_600, sbc.ClockHz);                     // the 14.7456 MHz can
         Assert.Equal(new WaitCounts(7, 3, 2, 3), sbc.Counts);
         Assert.Equal(new WaitCounts(5, 3, 2, 2), new HopperSbcV2(8_000_000, fastJumper: false).Counts);
-        Assert.False(sbc.FirstRiseCounted);                          // 14 MHz: the slowest corner
+        Assert.False(sbc.FirstRiseCounted);                          // 14.7456 MHz: the slowest corner
         Assert.True(new HopperSbcV2(8_000_000).FirstRiseCounted);
     }
 
@@ -178,7 +178,7 @@ public class HopperSbcV2Tests
         sbc.Step();
         Assert.Equal(14, sbc.WaitCycles - waits);
         Assert.Equal(20, sbc.Cycles - start);
-        Assert.Equal(TimeSpan.FromSeconds(sbc.Cycles / 14e6), sbc.ElapsedTime);
+        Assert.Equal(TimeSpan.FromSeconds(sbc.Cycles / 14_745_600.0), sbc.ElapsedTime);
     }
 
     [Fact]

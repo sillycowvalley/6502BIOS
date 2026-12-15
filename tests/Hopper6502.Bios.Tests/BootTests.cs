@@ -13,7 +13,7 @@ public class BootTests
     [Fact]
     public void BiosFitsTheEightKRom()
     {
-        foreach (long clock in new[] { 14_000_000L, 10_000_000L, 8_000_000L })
+        foreach (long clock in new[] { HopperSbcV2.FastClockHz, 10_000_000L, 8_000_000L })
         {
             var bios = Builds.Bios(clock);
             log.WriteLine($"v2 BIOS ({clock / 1_000_000} MHz): 0x{bios.Origin:X4}-0x{bios.End - 1:X4}, {bios.Size} bytes, {0xFFFA - bios.End} free");
@@ -29,7 +29,7 @@ public class BootTests
         string text = m.Boot();
         log.WriteLine(text);
         Assert.StartsWith("\x1b[2J\x1b[H", text);
-        Assert.Contains("system ready 1.6\n", text);
+        Assert.Contains("system ready 1.7\n", text);
         Assert.Contains("memory 54526 bytes free\n", text);   // 0x0B00-0xDFFF, one 2-byte header
         Assert.Contains("disk 33389568 bytes free\n", text);  // 65214 data sectors of 512 bytes
         Assert.EndsWith("\n/ $ ", text);                    // the root, then Ken's "$"
@@ -55,7 +55,7 @@ public class BootTests
     }
 
     [Theory]
-    [InlineData(14_000_000)]
+    [InlineData(HopperSbcV2.FastClockHz)]
     [InlineData(10_000_000)]
     [InlineData(8_000_000)]
     public void EachClocksBuildTicksOnceAMillisecond(long clockHz)
