@@ -3,6 +3,7 @@
 hasm \- Hopper bytecode assembler
 .SH SYNOPSIS
 .B hasm
+.RB [ \-r ]
 .I name
 .SH DESCRIPTION
 .B hasm
@@ -17,7 +18,13 @@ which
 runs. The IDE's Hopper compiler writes the same program from Hopper source.
 It prints
 .IB name " Created"
-when done.
+when done;
+.B \-r
+then runs it, chaining
+.B hvm
+.I name
+as a quiet line (see
+.BR sh (1)).
 The language: sections
 .BR .CONST ,
 .BR .DATA ,

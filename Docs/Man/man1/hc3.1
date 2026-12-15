@@ -3,6 +3,7 @@
 hc3 \- the Hopper compiler's third pass
 .SH SYNOPSIS
 .B hc3
+.RB [ \-r ]
 .I name
 .SH DESCRIPTION
 .B hc3
@@ -22,7 +23,12 @@ deletes
 and chains
 .BR hasm (1)
 .IR name ,
-as a quiet line.
+as a quiet line
+(with
+.B \-r
+before the name when it was given:
+.BR hc (1)
+.BR \-r ).
 A failure leaves a failed exit status (see
 .BR sh (1)).
 .SH "SEE ALSO"

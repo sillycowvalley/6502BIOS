@@ -1,5 +1,5 @@
-// hasm name: assembles name.hsa (Applets/Hopper/VM/Docs/HVM.md) into the Hopper program name (the
-// BIOS's VM flag). The IDE's Hasm writes the same bytes.
+// hasm [-r] name: assembles name.hsa (Applets/Hopper/VM/Docs/HVM.md) into the Hopper program name (the
+// BIOS's VM flag). The IDE's Hasm writes the same bytes. -r: then runs it (chains "@hvm name").
 program HASM
 {
     #define CPU_65C02S
@@ -10,6 +10,7 @@ program HASM
     const byte filenameH    = hasmSlots+1;
     const byte outFilenameL = hasmSlots+2;
     const byte outFilenameH = hasmSlots+3;
+    const byte argument     = hasmSlots+4;   // the name's argument: 1, or 2 after -r
 
     uses "../../System/Definitions"
     uses "../../System/Args"
@@ -30,9 +31,73 @@ program HASM
     const string msgFailedSaving   = "Failed Writing Output\n";
     const string msgSuccess        = " Created\n";
 
-    getFilename() // appends ".hsa" when the last part of the path has no '.'
+    const string chainHvm = "@hvm ";     // '@': a quiet line (Docs/Shell.md)
+    const byte[] runLine = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                             0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                             0, 0, 0, 0, 0, 0, 0, 0 };
+
+    // argument = 2 when the first of three arguments is "-r", else 1
+    options()
     {
         LDA #1
+        STA argument
+        Args.Count();
+        CMP #3
+        if (NZ) { return; }
+        LDA #1
+        Args.GetArg();
+        LDY #0
+        LDA [ZP.STR], Y
+        CMP #'-'
+        if (NZ) { return; }
+        INY
+        LDA [ZP.STR], Y
+        CMP #'r'
+        if (NZ) { return; }
+        INY
+        LDA [ZP.STR], Y
+        if (NZ) { return; }
+        LDA #2
+        STA argument
+    }
+
+    // -r: chain "@hvm " and the program's name (outFilename)
+    run()
+    {
+        LDA argument
+        CMP #2
+        if (NZ) { return; }
+        LDX #0
+        loop
+        {
+            LDA chainHvm, X
+            if (Z) { break; }
+            STA runLine, X
+            INX
+        }
+        LDA outFilenameL
+        STA ZP.IDXL
+        LDA outFilenameH
+        STA ZP.IDXH
+        LDY #0
+        loop
+        {
+            LDA [ZP.IDX], Y
+            STA runLine, X
+            if (Z) { break; }
+            INX
+            INY
+        }
+        LDA #(runLine % 256)
+        STA ZP.STRL
+        LDA #(runLine / 256)
+        STA ZP.STRH
+        Args.Chain();
+    }
+
+    getFilename() // appends ".hsa" when the last part of the path has no '.'
+    {
+        LDA argument
         Args.GetArg();  // ZP.STR points to filename
         
         LDX #0          // not 0 once a '.' is seen in the last part
@@ -167,6 +232,7 @@ program HASM
                 Error();
                 break;
             }
+            options();
             getFilename();               // "<source>.hsa" -> STR
             LDA ZP.STRL
             STA filenameL
@@ -249,6 +315,7 @@ program HASM
             Print.String();
             LDA #(msgSuccess / 256) STA ZP.STRH LDA #(msgSuccess % 256) STA ZP.STRL
             Print.String();
+            run();
             break;
         }
     }

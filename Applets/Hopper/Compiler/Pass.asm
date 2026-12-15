@@ -108,23 +108,52 @@ unit Pass
         Stop();
     }
 
-    // baseName = the one argument (else the usage at A, Y); FileName = it with the extension at
-    // ZP.TOP0/1
+    const byte[] runIt = { 0 };             // 1: -r given, chained on to hasm (which then runs it)
+    const string optRun = "-r ";
+
+    // C set if the argument at ZP.STR is "-r"
+    IsRun()
+    {
+        LDY #0
+        LDA [ZP.STR], Y
+        CMP #'-'
+        if (NZ) { CLC return; }
+        INY
+        LDA [ZP.STR], Y
+        CMP #'r'
+        if (NZ) { CLC return; }
+        INY
+        LDA [ZP.STR], Y
+        if (NZ) { CLC return; }
+        SEC
+    }
+
+    // baseName = the name in "[-r] name" (else the usage at A, Y); FileName = it with the
+    // extension at ZP.TOP0/1
     Arguments()
     {
         PHA
         PHY
         Args.Count();
-        CMP #2
-        if (NZ)
+        CMP #3
+        if (Z)
         {
-            PLY
-            PLA
-            FailWith();
+            LDA #1
+            Args.GetArg();
+            IsRun();
+            if (C) { LDA #1 STA runIt LDA #2 } else { LDA #0 }
         }
+        else
+        {
+            CMP #2
+            if (Z) { LDA #1 } else { LDA #0 }
+        }
+        TAX
         PLY
         PLA
-        LDA #1
+        CPX #0
+        if (Z) { FailWith(); }
+        TXA
         Args.GetArg();
         LDY #0
         loop
@@ -225,7 +254,7 @@ unit Pass
         STA ZP.IDXH
     }
 
-    // Chains the command at A, Y (e.g. "@hc3 ") and baseName
+    // Chains the command at A, Y (e.g. "@hc3 "), "-r " when it was given, and baseName
     Chain()
     {
         STA ZP.STRL
@@ -240,6 +269,19 @@ unit Pass
         }
         TYA
         TAX
+        LDA runIt
+        if (NZ)
+        {
+            LDY #0
+            loop
+            {
+                LDA optRun, Y
+                if (Z) { break; }
+                STA FileName, X
+                INX
+                INY
+            }
+        }
         LDY #0
         loop
         {

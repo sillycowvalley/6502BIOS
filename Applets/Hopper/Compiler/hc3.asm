@@ -32,7 +32,7 @@ program HC3
 
     const string extHst    = ".hst";
     const string chainHasm = "@hasm ";
-    const string msgUsage  = "usage: hc3 name\n";
+    const string msgUsage  = "usage: hc3 [-r] name\n";
     const string msgBadHst = "not hc2's: ";
 
     Hopper()

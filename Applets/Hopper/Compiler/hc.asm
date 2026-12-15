@@ -106,7 +106,7 @@ program HC
     const string root        = "/usr/include/hopper";
     const string extHs       = ".hs";
     const string extHsy      = ".hsy";
-    const string msgUsage    = "usage: hc name\n";
+    const string msgUsage    = "usage: hc [-r] name\n";
     const string msgNotFound = "cannot read ";
     const string msgNoSuch   = "no such file: ";
     const string msgMemory   = "out of memory\n";
@@ -222,6 +222,19 @@ program HC
             STA srcName, X
             INX
         }
+        LDA runIt
+        if (NZ)
+        {
+            LDY #0
+            loop
+            {
+                LDA optRun, Y
+                if (Z) { break; }
+                STA srcName, X
+                INX
+                INY
+            }
+        }
         LDY #0
         loop
         {
@@ -244,6 +257,13 @@ program HC
         Args.Chain();
     }
 
+    usage()
+    {
+        LDA #(msgUsage % 256)
+        LDY #(msgUsage / 256)
+        failWith();
+    }
+
     const string slash = "/";
 
     const byte[] srcName = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
@@ -251,17 +271,42 @@ program HC
 
     // srcName: the argument, ".hs" added when its last part has no '.'; hsyName: it with ".hsy"
     // in place of its extension
+    const byte[] runIt = { 0 };             // 1: -r given (chained on)
+    const string optRun = "-r ";
+
     arguments()
     {
         Args.Count();
-        CMP #2
-        if (NZ)
+        CMP #3
+        if (Z)
         {
-            LDA #(msgUsage % 256)
-            LDY #(msgUsage / 256)
-            failWith();
+            LDA #1
+            Args.GetArg();
+            LDY #0
+            LDA [ZP.STR], Y
+            CMP #'-'
+            if (Z)
+            {
+                INY
+                LDA [ZP.STR], Y
+                CMP #'r'
+                if (Z)
+                {
+                    INY
+                    LDA [ZP.STR], Y
+                    if (Z) { LDA #1 STA runIt }
+                }
+            }
+            LDA runIt
+            if (Z) { usage(); }
+            LDA #2
         }
-        LDA #1
+        else
+        {
+            CMP #2
+            if (NZ) { usage(); }
+            LDA #1
+        }
         Args.GetArg();
         LDX #0xFF                   // the last part's '.'
         LDY #0

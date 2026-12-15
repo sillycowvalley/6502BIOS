@@ -38,7 +38,7 @@ program HC2
 
     const string extHsy    = ".hsy";
     const string chainHc3  = "@hc3 ";
-    const string msgUsage  = "usage: hc2 name\n";
+    const string msgUsage  = "usage: hc2 [-r] name\n";
     const string msgBadHsy = "not hc's: ";
 
     Hopper()
