@@ -839,6 +839,8 @@ unit Expr
         {
             // a pointer loop's a[v]: [p]
             STA Gen.dVal0
+            LDA Loops.trackY
+            STA Gen.dVal1                   // not 0: [p], Y
             ElementType();
             STA Gen.dType
             LDA #Gen.kInd

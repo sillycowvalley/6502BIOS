@@ -1878,6 +1878,8 @@ unit Parse
             elementT();
             PLA
             STA Gen.tVal0
+            LDA Loops.trackY
+            STA Gen.tVal1                   // not 0: [p], Y
             Gen.LToD();
             storeD();
             return;
@@ -2488,6 +2490,15 @@ unit Parse
         PHA
         LDA #Scanner.kDo
         Expect();
+        TSX
+        LDA 0x0104, X
+        STA fDir                            // (for Loops.ForPointer: the direction and the limit)
+        LDA Gen.dKind
+        STA fLk
+        LDA Gen.dVal0
+        STA fL0
+        LDA Gen.dVal1
+        STA fL1
         Loops.ForPointer();                 // a pointer for a[v], if the loop may keep one
         // the stack: the variable, its type, the direction, the limit's kind and value (2)
         forOperands();
@@ -2684,6 +2695,13 @@ unit Parse
                 }
             }
         }
+        Loops.ForIsY();
+        if (C)
+        {
+            forYStep();
+        }
+        else
+        {
         // the step
         STZ Gen.fmtK
         LDA pTemp
@@ -2757,6 +2775,7 @@ unit Parse
             LDY #(tForNe / 256)
             Gen.Fmt();
         }
+        }
         // done: the variable is the limit, as Turbo Pascal leaves it
         LDA fDir
         CMP #Scanner.kTo
@@ -2800,6 +2819,29 @@ unit Parse
         STA Gen.FmtLabelH
         Gen.PlaceLabel();                   // E:
         SEC
+    }
+
+    // A Y loop's step (Loops.ForY): the variable steps only if the statement reads it, then
+    // Y, and at its wrap the page, back to T until the end
+    forYStep()
+    {
+        LDA Loops.yPlain
+        if (NZ)
+        {
+            STZ Gen.fmtK
+            LDA #(tForInc2 % 256)
+            LDY #(tForInc2 / 256)
+            Gen.Fmt();
+            INC Gen.fmtK
+            LDA #(tForHi % 256)
+            LDY #(tForHi / 256)
+            Gen.Fmt();
+        }
+        LDA fT
+        STA Gen.FmtLabelL
+        LDA fT+1
+        STA Gen.FmtLabelH
+        Loops.ForYStep();
     }
 
     // "LDA var|CMP limit|BEQ E" for byte fmtK

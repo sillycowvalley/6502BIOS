@@ -84,7 +84,7 @@ by `pas`, which chains to `asm` (`pas sieve` makes `sieve`), and measured as abo
 
 | Benchmark | File | Cycles | Seconds at 14.7456 MHz | Against assembly | Against C |
 |---|---|---:|---:|---:|---:|
-| BYTE sieve | `sieve.pas` | 14,603,941 | 0.99 | 1.38 x | 1.28 x |
+| BYTE sieve | `sieve.pas` | 12,267,931 | 0.83 | 1.16 x | 1.07 x |
 | Fibo | `fibo.pas` | 801,540 | 0.05 | 6.6 x | |
 | Mandelbrot | `mandel.pas` | 50,985,440 | 3.46 | 1.18 x | 1.03 x |
 | NRL | `nrl.pas` (a longint sum) | 1,267,091 | 0.09 | 0.88 x | |
