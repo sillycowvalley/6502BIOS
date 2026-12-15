@@ -75,8 +75,53 @@ public sealed partial class HopperCompiler
                 PushWord(t.Size);
                 e.Op(OpCode.ANEW, (int)ElementOf(t));
                 return true;
+            case TypeKind.Record:
+            {
+                // a record with every member at its default: made by its constructor when a
+                // member is an object, else straight from its descriptor
+                var r = RecordOf(t);
+                MembersOf(r);
+                r.Used = true;
+                if (!r.HasObjects)
+                {
+                    e.Op(OpCode.RNEW, r.Descriptor);
+                    return true;
+                }
+                if (!r.ConstructorQueued)
+                {
+                    r.ConstructorQueued = true;
+                    constructors.Enqueue(r);
+                }
+                e.Op(OpCode.CALL, r.Constructor);
+                return true;
+            }
         }
         return false;
+    }
+
+    private readonly Queue<RecordInfo> constructors = new();
+
+    /// <summary>A record's constructor: a new record, each object member at its default, returned.</summary>
+    private void CompileConstructor(RecordInfo r)
+    {
+        var saved = e;
+        e = new Emitter(r.Constructor);
+        functions.Add(e);
+        currentUnit = r.Unit;
+        e.Op(OpCode.ENTER, "1");
+        e.Op(OpCode.RNEW, r.Descriptor);
+        e.Op(OpCode.STLR, "0");
+        foreach (var m in r.Members!.Values.Where(m => m.Type.IsObject))
+        {
+            EmitDefaultObject(m.Type);
+            e.Op(OpCode.RSETL, "0 " + m.Slot);
+        }
+        e.Op(OpCode.PUSHLR, "0");
+        e.Op(OpCode.RELL, "0");
+        e.Op(OpCode.RET1, "1");
+        e.Finish(1, Array.Empty<string>());
+        e.Relax();
+        e = saved;
     }
 
     private void StoreGlobal(GlobalInfo g) =>
@@ -94,7 +139,46 @@ public sealed partial class HopperCompiler
             case GlobalNamed g:
                 StoreGlobal(g.Global);
                 break;
+            case RecordMemberNamed { Receiver: NameExpr n } r:
+                switch (ResolveName(n))
+                {
+                    case VariableNamed { Variable: { IsParam: true, IsRef: false } }:
+                        throw Error(n.Place, "a value parameter's record may not be changed");
+                    case VariableNamed { Variable: var v }:
+                        e.Op(OpCode.RSETL, v.Slot + " " + r.Member.Slot);
+                        break;
+                    case GlobalNamed g:
+                        e.Op(OpCode.RSETG, g.Global.Label + " " + r.Member.Slot);
+                        break;
+                    default:
+                        throw Error(n.Place, "this cannot be assigned");
+                }
+                break;
+            default:
+                throw Error(null, "this cannot be assigned");
         }
+    }
+
+    /// <summary>A record variable (a local, an argument or a global), which a member store can change in place.</summary>
+    private bool IsRecordVariable(Expr x) =>
+        x is NameExpr n && FindVariable(n.Name) is { IsRef: false } or null && ResolveName(n) is VariableNamed or GlobalNamed;
+
+    /// <summary>
+    /// A store that reaches through a value that is not a variable (<c>r.a.b = e</c>, <c>r.cells[i] = e</c>):
+    /// that value is copied to a hidden local, changed there, and stored back where it came from.
+    /// </summary>
+    private void AssignThrough(Expr inner, Func<Expr, Expr> rebuild, string op, Expr value, SourcePlace place)
+    {
+        var type = Infer(inner, null);
+        var temp = NewLocal(" t" + nextSlot, type, place);
+        EmitAs(inner, type, "the value");
+        Store(new VariableNamed(temp));
+        scopes[^1][temp.Name] = temp;
+        var temporary = new NameExpr(place, temp.Name);
+        Assign(rebuild(temporary), op, value, place);
+        Assign(inner, "=", temporary, place);
+        e.Op(OpCode.RELL, temp.Slot);
+        scopes[^1].Remove(temp.Name);
     }
 
     private Variable NewLocal(string name, HType type, SourcePlace place)
@@ -266,6 +350,17 @@ public sealed partial class HopperCompiler
 
     private void Assign(Expr target, string op, Expr value, SourcePlace place)
     {
+        if (target is MemberExpr { Target: var holder } member && Infer(holder, null).Kind == TypeKind.Record && !IsRecordVariable(holder))
+        {
+            AssignThrough(holder, t => new MemberExpr(member.Place, t, member.Name), op, value, place);
+            return;
+        }
+        if (target is IndexExpr { Target: MemberExpr arrayMember } element && Infer(arrayMember, null).Kind == TypeKind.Array
+            && Infer(arrayMember.Target, null).Kind == TypeKind.Record)
+        {
+            AssignThrough(arrayMember, t => new IndexExpr(element.Place, t, element.Index), op, value, place);
+            return;
+        }
         Named named;
         Expr? index = null;
         HType type;
@@ -285,7 +380,8 @@ public sealed partial class HopperCompiler
                 MemberExpr m => ResolveMember(m),
                 _ => throw Error(place, "this cannot be assigned"),
             };
-            if (named is not (VariableNamed or GlobalNamed)) throw Error(place, "this cannot be assigned (property setters are not supported yet)");
+            if (named is not (VariableNamed or GlobalNamed or RecordMemberNamed))
+                throw Error(place, "this cannot be assigned (property setters are not supported yet)");
             type = TypeOfNamed(named);
         }
 

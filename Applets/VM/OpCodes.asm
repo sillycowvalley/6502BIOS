@@ -157,6 +157,10 @@ unit OpCodes
         WRITEB   = 0x2A,
         READW    = 0x2C,
         WRITEW   = 0x2E,
+        RNEW     = 0x30,
+        RGET     = 0x32,
+        RSETL    = 0x34,
+        RSETG    = 0x36,
     }
 
     // What follows an opcode (src/Hopper6502.Hopper/OpCode.cs's Operand)
@@ -297,6 +301,10 @@ unit OpCodes
         ExtOpCode.WRITEB, Arguments.None | Arguments.Extended,     6, 'W','R','I','T','E','B',
         ExtOpCode.READW, Arguments.None | Arguments.Extended,     5, 'R','E','A','D','W',
         ExtOpCode.WRITEW, Arguments.None | Arguments.Extended,     6, 'W','R','I','T','E','W',
+        ExtOpCode.RNEW,  Arguments.Address | Arguments.Extended,  4, 'R','N','E','W',
+        ExtOpCode.RGET,  Arguments.Byte | Arguments.Extended,     4, 'R','G','E','T',
+        ExtOpCode.RSETL, Arguments.ByteByte | Arguments.Extended, 5, 'R','S','E','T','L',
+        ExtOpCode.RSETG, Arguments.AddressByte | Arguments.Extended, 5, 'R','S','E','T','G',
         OpCode.PUSHC,    Arguments.Address,  5, 'P','U','S','H','C',
         OpCode.JEQ,      Arguments.Relative, 3, 'J','E','Q',
         OpCode.JNE,      Arguments.Relative, 3, 'J','N','E',

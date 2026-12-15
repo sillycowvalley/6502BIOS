@@ -60,6 +60,7 @@ public enum OpCode : ushort
     EQL = 0x10E, NEL = 0x110, LTL = 0x112, LEL = 0x114, GTL = 0x116, GEL = 0x118,
     WIDEN = 0x11A, WIDENU = 0x11C, NARROWI = 0x11E, NARROWU = 0x120,
     BIOS = 0x122, PUSHZP = 0x124, STZP = 0x126, READB = 0x128, WRITEB = 0x12A, READW = 0x12C, WRITEW = 0x12E,
+    RNEW = 0x130, RGET = 0x132, RSETL = 0x134, RSETG = 0x136,
 }
 
 /// <summary>The services <c>SYS</c> calls, by number.</summary>
@@ -98,19 +99,19 @@ public static class OpCodes
         OpCode.PUSHI => Operand.Word,
         OpCode.PUSHA or OpCode.PUSHC or OpCode.PUSHG or OpCode.STG or OpCode.PUSHGL or OpCode.STGL or OpCode.PUSHGR
             or OpCode.STGR or OpCode.JMP or OpCode.JZ or OpCode.JNZ or OpCode.CALL or OpCode.AGETG
-            or OpCode.ASETG => Operand.Address,
+            or OpCode.ASETG or OpCode.RNEW => Operand.Address,
         OpCode.JMPB or OpCode.JZB or OpCode.JNZB or OpCode.JEQ or OpCode.JNE or OpCode.JLT or OpCode.JLE
             or OpCode.JGT or OpCode.JGE or OpCode.JLTU or OpCode.JLEU or OpCode.JGTU or OpCode.JGEU => Operand.Relative,
         OpCode.JEQLI or OpCode.JNELI or OpCode.JLTLI or OpCode.JLELI or OpCode.JGTLI or OpCode.JGELI
             or OpCode.JLTULI or OpCode.JLEULI or OpCode.JGTULI or OpCode.JGEULI => Operand.ByteWordRelative,
-        OpCode.ADDLL or OpCode.ADDULL or OpCode.AGETLL or OpCode.ASETLL or OpCode.PUSHL2
+        OpCode.ADDLL or OpCode.ADDULL or OpCode.AGETLL or OpCode.ASETLL or OpCode.PUSHL2 or OpCode.RSETL
             or OpCode.PADDI or OpCode.PADDUI or OpCode.PSUBI or OpCode.PSUBUI => Operand.ByteByte,
-        OpCode.AGETGL or OpCode.ASETGL => Operand.AddressByte,
+        OpCode.AGETGL or OpCode.ASETGL or OpCode.RSETG => Operand.AddressByte,
         OpCode.PUSHIB or OpCode.SUBI or OpCode.SUBUI or OpCode.PUSHL or OpCode.STL or OpCode.PUSHLL or OpCode.STLL or OpCode.INCL
             or OpCode.INCLU or OpCode.DECL or OpCode.DECLU or OpCode.PUSHLR or OpCode.STLR or OpCode.RELL
             or OpCode.PUSHLA or OpCode.PUSHRL or OpCode.STRL or OpCode.ADDI or OpCode.ADDUI or OpCode.ENTER
             or OpCode.RET or OpCode.RET1 or OpCode.RET2 or OpCode.ANEW or OpCode.AGETL or OpCode.ASETL
-            or OpCode.SYS or OpCode.BIOS or OpCode.PUSHZP or OpCode.STZP => Operand.Byte,
+            or OpCode.SYS or OpCode.BIOS or OpCode.PUSHZP or OpCode.STZP or OpCode.RGET => Operand.Byte,
         _ => Operand.None,
     };
 

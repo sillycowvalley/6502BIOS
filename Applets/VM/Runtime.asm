@@ -121,7 +121,7 @@ unit Runtime
             LDA extJumps, Y
             STA extTable, Y
             INY
-            CPY # (ExtOpCode.WRITEW + 2)
+            CPY # (ExtOpCode.RSETG + 2)
             if (Z) { break; }
         }
         LDA #0x6C                // JMP [abs]
@@ -2171,9 +2171,207 @@ WRITEW:
             INX
             LDY PCY
             Next();
+RNEW:
+            // a new record, its members 0 (T0/T1: its descriptor)
+            fetchAddress();
+            STY PCY
+            Objects.NewRecord();
+            DEX
+            LDA O1L
+            STA VSLO, X
+            LDA O1H
+            STA VSHI, X
+            LDY PCY
+            Next();
+RGET:
+            // the member at the operand's slot of the record on top, in its place; the record let go
+            Fetch();
+            STA T2
+            STY PCY
+            LDA VSLO, X
+            STA O0L
+            LDA VSHI, X
+            STA O0H
+            recordMember();
+            LDA T3
+            CMP #1
+            if (Z)
+            {
+                // a long: its high word in the record's place, its low word on top
+                LDA [O0], Y
+                STA T4
+                INY
+                LDA [O0], Y
+                STA T5
+                INY
+                LDA [O0], Y
+                STA VSLO, X
+                INY
+                LDA [O0], Y
+                STA VSHI, X
+                DEX
+                LDA T4
+                STA VSLO, X
+                LDA T5
+                STA VSHI, X
+            }
+            else
+            {
+                LDA [O0], Y
+                STA VSLO, X
+                INY
+                LDA [O0], Y
+                STA VSHI, X
+            }
+            LDA T3
+            CMP #3
+            if (Z)
+            {
+                // an object: the stack is one more of its holders
+                LDA O0L
+                PHA
+                LDA O0H
+                PHA
+                LDA VSLO, X
+                STA O0L
+                LDA VSHI, X
+                STA O0H
+                Objects.AddRef();
+                PLA
+                STA O0H
+                PLA
+                STA O0L
+            }
+            Objects.Release();
+            LDY PCY
+            Next();
+RSETL:
+            // the record in the local; the value on top into the member at the second operand's slot
+            Fetch();
+            CLC
+            ADC BP
+            STA G0L
+            STZ G0H
+            Fetch();
+            STA T2
+            STY PCY
+            LDY G0L
+            LDA VSLO, Y
+            STA O0L
+            LDA VSHI, Y
+            STA O0H
+            recordSet();
+            LDY PCY
+            Next();
+RSETG:
+            fetchAddress();
+            LDA T0
+            STA G0L
+            LDA T1
+            STA G0H
+            Fetch();
+            STA T2
+            STY PCY
+            LDA [G0]
+            STA O0L
+            LDY #1
+            LDA [G0], Y
+            STA O0H
+            recordSet();
+            LDY PCY
+            Next();
 HALT:
             Exit();
         }
+    }
+
+    // The record O0, slot T2: T0/T1 its descriptor, T3 the member's kind, Y its offset
+    recordMember()
+    {
+        LDY # 4
+        LDA [O0], Y
+        STA T0
+        INY
+        LDA [O0], Y
+        STA T1
+        LDY T2
+        INY
+        LDA [T0], Y
+        STA T3
+        LDA T2
+        ASL A
+        CLC
+        ADC # 6
+        TAY
+    }
+
+    // The record O0 in the variable G0, slot T2: the value on top (a long: two) into the member;
+    // the record copied first if anything else holds it; an object member lets the old one go
+    recordSet()
+    {
+        LDY #1
+        LDA [O0], Y
+        if (Z)
+        {
+            LDA [O0]
+            CMP #1
+        }
+        if (NZ)
+        {
+            LDA T2
+            PHA
+            Objects.RecordCopy();
+            PLA
+            STA T2
+        }
+        recordMember();
+        LDA T3
+        CMP #1
+        if (Z)
+        {
+            LDA VSLO, X
+            STA [O0], Y
+            INY
+            LDA VSHI, X
+            STA [O0], Y
+            INY
+            LDA VSLO1, X
+            STA [O0], Y
+            INY
+            LDA VSHI1, X
+            STA [O0], Y
+            INX
+            INX
+            return;
+        }
+        CMP #3
+        if (Z)
+        {
+            LDA [O0], Y
+            PHA
+            INY
+            LDA [O0], Y
+            PHA
+            DEY
+            LDA VSLO, X
+            STA [O0], Y
+            INY
+            LDA VSHI, X
+            STA [O0], Y
+            INX
+            PLA
+            STA O0H
+            PLA
+            STA O0L
+            Objects.Release();
+            return;
+        }
+        LDA VSLO, X
+        STA [O0], Y
+        INY
+        LDA VSHI, X
+        STA [O0], Y
+        INX
     }
 
     // A BIOS call: X = its ID

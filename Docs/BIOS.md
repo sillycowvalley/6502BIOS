@@ -319,9 +319,9 @@ repeatable) from a command's Enter to the next prompt, and fails if a figure gro
 | `cc hello` (`cc` parses `hello.c`, `cc2` writes `hello.asm`, then `asm`) | 2,976,598 | 201.9 ms |
 | `cc hello`, with pre-built units ([AsmUnits.md](AsmUnits.md)) | 3,134,917 | 212.6 ms |
 | Run the compiled `hello` | 66,715 | 4.5 ms |
-| `vasm vhello` | 329,487 | 22.3 ms |
-| `vasm vsieve` (Sieve.vma, 109 lines) | 772,844 | 52.4 ms |
-| `vhello` (a VM program) through `vm` (loading vm, 10 KB, is most of it) | 269,649 | 18.3 ms |
+| `vasm vhello` | 329,959 | 22.4 ms |
+| `vasm vsieve` (Sieve.vma, 109 lines) | 775,148 | 52.6 ms |
+| `vhello` (a VM program) through `vm` (loading vm, 11 KB, is most of it) | 281,204 | 19.1 ms |
 | `systest MATH` (Long maths) | 1,495,642 | 101.4 ms |
 | `systest HEAP` (heap stress) | 42,386,101 | 2,874 ms |
 | `systest CFILE` (fputc, fwrite, fgetc, fread) | 503,675 | 34.2 ms |

@@ -52,16 +52,38 @@ public sealed partial class HopperCompiler
         public Dictionary<string, ConstInfo> Consts { get; } = new(StringComparer.Ordinal);
         public Dictionary<string, GlobalInfo> Globals { get; } = new(StringComparer.Ordinal);
         public Dictionary<string, List<MethodInfo>> Methods { get; } = new(StringComparer.Ordinal);
-        public Dictionary<string, EnumInfo> Types { get; } = new(StringComparer.Ordinal);
+        public Dictionary<string, TypeInfo> Types { get; } = new(StringComparer.Ordinal);
+    }
+
+    /// <summary>A named type a unit declares.</summary>
+    private abstract class TypeInfo
+    {
+        public required UnitInfo Unit { get; init; }
+        public required HType Type { get; init; }
     }
 
     /// <summary>An enum or flags type and its members' values.</summary>
-    private sealed class EnumInfo
+    private sealed class EnumInfo : TypeInfo
     {
-        public required UnitInfo Unit { get; init; }
         public required EnumDecl Decl { get; init; }
-        public required HType Type { get; init; }
         public Dictionary<string, long>? Members { get; set; }
+    }
+
+    /// <summary>A member of a record: its type and its first slot.</summary>
+    private sealed record RecordMember(string Name, HType Type, int Slot);
+
+    /// <summary>A record type: its members, laid out in slots, and the names its code goes by.</summary>
+    private sealed class RecordInfo : TypeInfo
+    {
+        public required RecordDecl Decl { get; init; }
+        public Dictionary<string, RecordMember>? Members { get; set; }
+        public int Slots { get; set; }
+        public bool Busy { get; set; }
+        public bool Used { get; set; }
+        public bool ConstructorQueued { get; set; }
+        public string Descriptor => "Desc." + Type.Name;
+        public string Constructor => "New." + Type.Name;
+        public bool HasObjects => Members!.Values.Any(m => m.Type.IsObject);
     }
 
     private sealed class ConstInfo
@@ -168,7 +190,11 @@ public sealed partial class HopperCompiler
         var entry = entries[0];
         entry.Queued = true;
         CompileMethod(entry, isEntry: true);
-        while (toCompile.Count > 0) CompileMethod(toCompile.Dequeue(), isEntry: false);
+        while (toCompile.Count > 0 || constructors.Count > 0)
+        {
+            if (toCompile.Count > 0) CompileMethod(toCompile.Dequeue(), isEntry: false);
+            else CompileConstructor(constructors.Dequeue());
+        }
         return Output();
     }
 
@@ -231,6 +257,11 @@ public sealed partial class HopperCompiler
             {
                 Unit = unit, Decl = t, Type = HType.Named(t.IsFlags ? TypeKind.Flags : TypeKind.Enum, unit.Name, t.Name),
             };
+        }
+        foreach (var t in unit.File.Decls.OfType<RecordDecl>())
+        {
+            if (unit.Types.ContainsKey(t.Name) || unit.Consts.ContainsKey(t.Name)) throw Error(t.Place, $"'{t.Name}' is already declared");
+            unit.Types[t.Name] = new RecordInfo { Unit = unit, Decl = t, Type = HType.Named(TypeKind.Record, unit.Name, t.Name) };
         }
         foreach (var decl in unit.File.Decls)
         {
@@ -300,7 +331,7 @@ public sealed partial class HopperCompiler
     };
 
     /// <summary>The enum or flags type a name (<c>Name</c> or <c>Unit.Name</c>) names, from <paramref name="unit"/>.</summary>
-    private EnumInfo? FindType(string name, UnitInfo unit, SourcePlace place)
+    private TypeInfo? FindType(string name, UnitInfo unit, SourcePlace place)
     {
         int dot = name.IndexOf('.');
         if (dot > 0)
@@ -339,6 +370,32 @@ public sealed partial class HopperCompiler
         e.Members = members;
         return members;
     }
+
+    /// <summary>The record's members, laid out: a slot each, two for a long; at most 127 slots.</summary>
+    private Dictionary<string, RecordMember> MembersOf(RecordInfo r)
+    {
+        if (r.Members != null) return r.Members;
+        if (r.Busy) throw Error(r.Decl.Place, $"the record '{r.Decl.Name}' contains itself");
+        r.Busy = true;
+        var members = new Dictionary<string, RecordMember>(StringComparer.Ordinal);
+        int slot = 0;
+        foreach (var (typeSyntax, name, place) in r.Decl.Members)
+        {
+            if (members.ContainsKey(name)) throw Error(place, $"'{name}' is already a member of {r.Decl.Name}");
+            var type = TypeOf(typeSyntax, r.Unit, allowSize: true);
+            if (type.Kind == TypeKind.Array && type.Size == 0) throw Error(place, "an array member is T[N], with a size");
+            if (type.Kind == TypeKind.Record) MembersOf((RecordInfo)FindType(type.Name!, r.Unit, place)!);
+            members[name] = new RecordMember(name, type, slot);
+            slot += type.Slots;
+        }
+        if (slot > 127) throw Error(r.Decl.Place, $"the record '{r.Decl.Name}' is larger than 255 bytes");
+        r.Slots = slot;
+        r.Members = members;
+        r.Busy = false;
+        return members;
+    }
+
+    private RecordInfo RecordOf(HType t) => (RecordInfo)unitsByName[t.UnitName].Types[t.Name![(t.Name!.IndexOf('.') + 1)..]];
 
     private HType TypeOf(TypeSyntax t, UnitInfo unit, bool allowSize)
     {
@@ -390,10 +447,22 @@ public sealed partial class HopperCompiler
             Line(".GLOBALS");
             foreach (var g in globals) Line((g.Type.Kind == TypeKind.Long ? "    long " : "    word ") + g.Label);
         }
-        if (strings.Count > 0)
+        var records = units.SelectMany(u => u.Types.Values.OfType<RecordInfo>()).Where(r => r.Used).ToList();
+        if (strings.Count > 0 || records.Count > 0)
         {
             Line(".DATA");
             foreach (var (text, label) in strings) Line(label + " " + Quote(text));
+            // a record's descriptor: its slots, then each slot's kind (0 a word, 1 and 2 a long, 3 an object)
+            foreach (var r in records)
+            {
+                var kinds = new int[r.Slots];
+                foreach (var m in r.Members!.Values)
+                {
+                    if (m.Type.Kind == TypeKind.Long) { kinds[m.Slot] = 1; kinds[m.Slot + 1] = 2; }
+                    else if (m.Type.IsObject) kinds[m.Slot] = 3;
+                }
+                Line("    byte " + r.Descriptor + " " + string.Join(", ", new[] { r.Slots }.Concat(kinds)));
+            }
         }
         for (int i = 0; i < functions.Count; i++) functions[i].Write(sb, isMain: i == 0, places);
         return sb.ToString();

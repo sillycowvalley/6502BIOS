@@ -1,7 +1,7 @@
 namespace Hopper6502.Hopper.Compiler;
 
 /// <summary>The kinds of value stage 1 compiles (Reggie-16's Hopper_Language.md §3.1).</summary>
-public enum TypeKind { Void, Bool, Byte, Char, UInt, Int, Long, String, Array, Enum, Flags }
+public enum TypeKind { Void, Bool, Byte, Char, UInt, Int, Long, String, Array, Enum, Flags, Record }
 
 /// <summary>
 /// A type: a kind; for an array its element type and its size (0 for <c>T[]</c>); for an enum or
@@ -30,7 +30,7 @@ public sealed record HType(TypeKind Kind, HType? Element = null, int Size = 0, s
     public int Slots => Kind == TypeKind.Long ? 2 : Kind == TypeKind.Void ? 0 : 1;
 
     /// <summary>A heap object: the variable holds it and lets it go.</summary>
-    public bool IsObject => Kind is TypeKind.String or TypeKind.Array;
+    public bool IsObject => Kind is TypeKind.String or TypeKind.Array or TypeKind.Record;
 
     public bool IsNumeric => Kind is TypeKind.Byte or TypeKind.UInt or TypeKind.Int or TypeKind.Long;
 
@@ -48,7 +48,7 @@ public sealed record HType(TypeKind Kind, HType? Element = null, int Size = 0, s
         TypeKind.Long => "Long",
         TypeKind.String => "String",
         TypeKind.Array => "Array",
-        TypeKind.Enum or TypeKind.Flags => Name![..Name!.IndexOf('.')],
+        TypeKind.Enum or TypeKind.Flags or TypeKind.Record => Name![..Name!.IndexOf('.')],
         _ => "",
     };
 
@@ -56,7 +56,7 @@ public sealed record HType(TypeKind Kind, HType? Element = null, int Size = 0, s
     public bool SameAs(HType other)
     {
         if (Kind != other.Kind) return false;
-        if (IsEnum) return Name == other.Name;
+        if (IsEnum || Kind == TypeKind.Record) return Name == other.Name;
         if (Kind != TypeKind.Array) return true;
         return Element!.SameAs(other.Element!) && (Size == other.Size || Size == 0 || other.Size == 0);
     }
@@ -64,7 +64,7 @@ public sealed record HType(TypeKind Kind, HType? Element = null, int Size = 0, s
     public override string ToString() => Kind switch
     {
         TypeKind.Array => Element + "[" + (Size > 0 ? Size.ToString() : "") + "]",
-        TypeKind.Enum or TypeKind.Flags => Name!,
+        TypeKind.Enum or TypeKind.Flags or TypeKind.Record => Name!,
         _ => Kind.ToString().ToLowerInvariant(),
     };
 

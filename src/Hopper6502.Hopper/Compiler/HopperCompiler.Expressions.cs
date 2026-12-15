@@ -14,6 +14,9 @@ public sealed partial class HopperCompiler
 
     private sealed record PropertyNamed(MethodInfo Method, Expr? Receiver) : Named;
 
+    /// <summary>A record's member, read from the record the receiver gives.</summary>
+    private sealed record RecordMemberNamed(Expr Receiver, RecordMember Member) : Named;
+
     /// <summary>A string's Length (SLEN) or an array's Count (ACNT).</summary>
     private sealed record BuiltinNamed(OpCode Op, Expr Receiver) : Named;
 
@@ -83,6 +86,12 @@ public sealed partial class HopperCompiler
             throw Error(m.Place, $"'{u.Name}' has no member '{m.Name}'");
         }
         var receiver = Infer(m.Target, null);
+        if (receiver.Kind == TypeKind.Record)
+        {
+            var record = RecordOf(receiver);
+            if (!MembersOf(record).TryGetValue(m.Name, out var member)) throw Error(m.Place, $"{receiver} has no member '{m.Name}'");
+            return new RecordMemberNamed(m.Target, member);
+        }
         if (receiver.Kind == TypeKind.String && m.Name == "Length") return new BuiltinNamed(OpCode.SLEN, m.Target);
         if (receiver.Kind == TypeKind.Array && m.Name == "Count") return new BuiltinNamed(OpCode.ACNT, m.Target);
         if (unitsByName.TryGetValue(receiver.UnitName, out var typeUnit) && typeUnit.Methods.TryGetValue(m.Name, out var members))
@@ -101,8 +110,8 @@ public sealed partial class HopperCompiler
     private EnumInfo? TypeNamedBy(Expr x) => x switch
     {
         NameExpr n when FindVariable(n.Name) == null && !currentUnit.Globals.ContainsKey(n.Name) && !unitsByName.ContainsKey(n.Name)
-            => FindType(n.Name, currentUnit, n.Place),
-        MemberExpr { Target: NameExpr u } m when IsUnitName(u.Name) && unitsByName[u.Name].Types.TryGetValue(m.Name, out var t) => t,
+            => FindType(n.Name, currentUnit, n.Place) as EnumInfo,
+        MemberExpr { Target: NameExpr u } m when IsUnitName(u.Name) && unitsByName[u.Name].Types.TryGetValue(m.Name, out var t) => t as EnumInfo,
         _ => null,
     };
 
@@ -116,6 +125,7 @@ public sealed partial class HopperCompiler
         VariableNamed v => v.Variable.Type,
         GlobalNamed g => g.Global.Type,
         PropertyNamed p => p.Method.Result,
+        RecordMemberNamed r => r.Member.Type,
         _ => HType.UInt,
     };
 
@@ -636,6 +646,10 @@ public sealed partial class HopperCompiler
                 Emit(b.Receiver, null);
                 e.Op(b.Op);
                 break;
+            case RecordMemberNamed r:
+                Emit(r.Receiver, null);
+                e.Op(OpCode.RGET, r.Member.Slot);
+                break;
         }
     }
 
@@ -695,6 +709,14 @@ public sealed partial class HopperCompiler
         if (t.Kind is not (TypeKind.Byte or TypeKind.UInt or TypeKind.Int)) throw Error(index.Place, $"an index is a uint or an int, not a {t}");
         Emit(index, HType.UInt);
     }
+
+    /// <summary>Whether the expression is an array variable (a local, an argument that is not a ref, a global).</summary>
+    private bool IsArrayVariable(Expr target) => target switch
+    {
+        NameExpr n => ResolveName(n) is VariableNamed { Variable.IsRef: false } or GlobalNamed,
+        MemberExpr m when m.Target is NameExpr u && IsUnitName(u.Name) => ResolveMember(m) is GlobalNamed,
+        _ => false,
+    };
 
     /// <summary>The array variable an index or a store reaches.</summary>
     private Named ArrayVariable(Expr target)
@@ -855,6 +877,17 @@ public sealed partial class HopperCompiler
                     Emit(ix.Target, null);
                     EmitIndex(ix.Index);
                     e.Op(OpCode.SGET);
+                }
+                else if (!IsArrayVariable(ix.Target))
+                {
+                    // an array that is not a variable (a record's member, a call's result): held in
+                    // a hidden local while it is indexed
+                    var temp = NewLocal(" t" + nextSlot, target, ix.Place);
+                    Emit(ix.Target, null);
+                    e.Op(OpCode.STLR, temp.Slot);
+                    EmitIndex(ix.Index);
+                    e.Op(OpCode.AGETL, temp.Slot);
+                    e.Op(OpCode.RELL, temp.Slot);
                 }
                 else
                 {

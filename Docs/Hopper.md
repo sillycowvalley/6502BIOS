@@ -1,6 +1,6 @@
 # Hopper on the Hopper 6502 SBC
 
-**Status: stage 1 is built (the VM, vasm, the IDE's compiler, the five benchmarks compiled and measured); stage 2 is under way: enums and flags are built.** This document is
+**Status: stage 1 is built (the VM, vasm, the IDE's compiler, the five benchmarks compiled and measured); stage 2 is under way: enums, flags and records are built.** This document is
 the specification for Hopper on the board:
 the language it takes, the virtual machine that runs it, the compiler in the IDE and the
 compiler on the board. The stages in [§7](#7-stages) build it. Figures marked *estimate* are
@@ -32,7 +32,7 @@ only sharing, checked arithmetic, faults never silent. Where this board differs,
 | `string` | In | A reference: one byte a character (not Reggie's one a word) |
 | `T[N]`, `T[]` | In | A reference. A `bool` array holds one byte an element |
 | `<T>` lists | In | A reference, its elements in one block |
-| record | In | A reference with a fixed, typed layout |
+| record | In (built) | A reference with a fixed, typed layout: a slot a member, two for a `long`, at most 255 bytes |
 | `file`, `directory` | In | References over the BIOS's file calls; **one file open at a time** ([§1.4](#14-the-library)) |
 | `<K,V>` dictionaries, pairs | **Delayed** | Back after stage 6 |
 | `variant`, `type`, `typeof`, boxing | **Delayed** | Back after stage 6 |
@@ -164,8 +164,8 @@ top). Globals are a block of their own, cleared, reached by absolute address.
 
 ### 2.4 Instructions
 
-123 one-byte opcodes, even numbers, and 23 more behind the prefix `EXT` (the `long` instructions,
-`BIOS` and the machine's, which programs use less); VM.md has the tables. Built:
+123 one-byte opcodes, even numbers, and 27 more behind the prefix `EXT` (the `long` instructions,
+`BIOS`, the machine's and the records', which programs use less); VM.md has the tables. Built:
 
 | Family | Instructions |
 |---|---|
@@ -180,10 +180,11 @@ top). Globals are a block of their own, cleared, reached by absolute address.
 | Jumps, calls | `JMP` `JZ` `JNZ`, `JMPB` `JZB` `JNZB`, `CALL` `ENTER` `RET` `RET1` `RET2` |
 | `long` (behind `EXT`) | `ADDL` `SUBL` `MULL` `DIVL` `MODL` `NEGL`, `EQL` ... `GEL`, `WIDEN` `WIDENU` `NARROWI` `NARROWU` |
 | Strings, arrays | `SLEN` `SGET` `SCAT` `SCATC` `SEQ`, `ANEW` `AGETL` `ASETL` `AGETG` `ASETG` `ACNT` |
+| Records (behind `EXT`) | `RNEW` `RGET` `RSETL` `RSETG` |
 | Services, the machine | `SYS`, `HALT`; behind `EXT`: `BIOS`, `PUSHZP` `STZP`, `READB` `WRITEB` `READW` `WRITEW` |
 
-To come: lists, records and delegates (stage 2) and the float part's instructions, which go behind
-`EXT` with room for 104 more; 4 one-byte opcodes are free.
+To come: lists and delegates (stage 2) and the float part's instructions, which go behind
+`EXT` with room for 100 more; 4 one-byte opcodes are free.
 
 ### 2.5 Objects, counts and copy-on-write
 
@@ -211,8 +212,16 @@ the program's image:
   on the compiled benchmarks, every instruction that allocates (`+` on strings, `ToString`) costs
   Interface Age 1.2 M of its 85.1 M cycles (1.4%), the allocation included, and the sieve, Fibo and
   Mandelbrot allocate a handful of times, so the VM has no allocator of its own.
-- To come with stage 2: lists (one block, growing by doubling), records (a descriptor's address,
-  then the members), and the release of what an array or list of objects holds.
+- A record is an object of type 3: its descriptor's address (a table in the image: the slots,
+  then each slot's kind, a word, a `long`'s half or an object), then its members, 2 bytes a slot.
+  The compiler makes a record type's default with `RNEW`, or with a constructor it writes when a
+  member is an object (each such member at its own default). `RGET`, `RSETL` and `RSETG` read and
+  write a member; a write to a record something else holds copies it first, its object members
+  gaining a holder, and a record that goes lets go of them. A write that reaches through a member
+  (`r.a.b = e`, `r.cells[i] = e`) goes through a hidden local: the member copied out, changed, and
+  stored back.
+- To come with stage 2: lists (one block, growing by doubling) and the release of what a list of
+  objects holds.
 
 ### 2.6 Memory map
 
@@ -220,7 +229,7 @@ Against [MemoryMap.md](MemoryMap.md):
 
 | Address | Contents | Size |
 |---|---|---|
-| `0x0B00` | `vm`: handlers, objects, services, `System/Long.asm`, the loader | 10,247 bytes |
+| `0x0B00` | `vm`: handlers, objects, services, `System/Long.asm`, the loader | 10,982 bytes |
 | Then | The heap (the BIOS's): the program file as loaded, its globals, its objects | 32 KB and more |
 | `0xD900`-`0xDFFF` | `EXT`'s handlers (after the block's header), the value stack, the call stack, the handlers' page | 1,792 bytes |
 
@@ -279,10 +288,10 @@ searched one at each first call).
 
 | Part | Bytes |
 |---|---:|
-| `vm` now: handlers (with the fused forms), objects (strings, arrays), services, `long`, the loader | **10,247** (measured) |
+| `vm` now: handlers (with the fused forms), objects (strings, arrays, records), services, `long`, the loader | **10,982** (measured) |
 | Stage 2 adds lists, records, delegates, files | 1,500-3,000 (*estimate*) |
 | The float part | about 4,500 (*estimate*) |
-| `vasm` | 5,714 (measured) |
+| `vasm` | 5,744 (measured) |
 
 The samples written by hand in vasm's language, as a compiler writes them (locals in the frame,
 arrays as objects, every sum checked), built and run on the board
@@ -392,7 +401,7 @@ estimate here.
 | Stage | Deliverable | Done when |
 |---|---|---|
 | 1. Values (built) | The C# compiler and the new `vm`: `bool`, `byte`, `char`, `int`, `uint`, `long`, strings, arrays, constants, globals, methods, `ref`, the statements, `IO`, `Time`, `MCU`, faults, Ctrl+C | The five benchmarks build in the IDE and run on the emulated board with their output checked; their cycles are in `Benchmarks/README.md` with a 10% guard |
-| 2. References (under way: enums and flags built) | Lists, records, enums, flags, delegates, `foreach`, `File`, `Directory`, `Path`, `Runtime.Chain`; the float part | Probes for each feature in `Hopper6502.Hopper.Tests` and on the board |
+| 2. References (under way: enums, flags and records built) | Lists, records, enums, flags, delegates, `foreach`, `File`, `Directory`, `Path`, `Runtime.Chain`; the float part | Probes for each feature in `Hopper6502.Hopper.Tests` and on the board |
 | 3. The IDE | `.hs` build, run and source-level debugging in the IDE (Windows and browser) | `Hopper6502.App.Tests` drive a Hopper program to a breakpoint and step it |
 | 4. The board compiler | `hc` and `hc2`; Install /usr puts the library in `/usr/include/hopper` and the samples in `/usr/src/hopper` | Every sample and benchmark compiles on the board to the same bytes as in the IDE |
 | 5. The environment | `turbo` with `.hs`; `hd`; man pages `hc.1`, `hc2.1`, `vm.1`, `hd.1` | `TurboTests` compile and run a Hopper program; `hd` steps one |
