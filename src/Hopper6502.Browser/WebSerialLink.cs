@@ -16,6 +16,7 @@ public sealed partial class WebSerialLink : ISerialLink
     [JSImport("failure", "serial")] private static partial string Failure();
     [JSImport("write", "serial")] private static partial void Send([JSMarshalAs<JSType.Array<JSType.Number>>] byte[] bytes);
     [JSImport("close", "serial")] private static partial Task Close();
+    [JSImport("sendBreak", "serial")] private static partial Task Break();
 
     /// <summary>What the port list shows: the browser asks which port when connecting.</summary>
     public const string Name = "USB serial (the browser asks which)";
@@ -65,6 +66,12 @@ public sealed partial class WebSerialLink : ISerialLink
 
     /// <summary>True while the port is open and working (false once it failed: unplugged, say).</summary>
     public bool IsOpen => open && Failure().Length == 0;
+
+    /// <summary>A BREAK: the line held at space for 5 ms (Web Serial's setSignals break).</summary>
+    public void SendBreak()
+    {
+        if (open) _ = Break();
+    }
 
     public void Write(byte[] bytes)
     {

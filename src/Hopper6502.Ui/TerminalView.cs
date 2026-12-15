@@ -62,7 +62,8 @@ public sealed class TerminalView : Control
         paste.Click += (_, _) => PasteRequested?.Invoke();
         var clear = new MenuItem { Header = "C_lear" };
         clear.Click += (_, _) => ClearScreen();
-        ContextMenu = new ContextMenu { ItemsSource = new object[] { copy, paste, new Separator(), clear } };
+        ContextMenu = new ContextMenu();
+        foreach (var item in new object[] { copy, paste, new Separator(), clear }) ContextMenu.Items.Add(item);
         // the right button pastes (as in Reggie Terminal and Tera Term), and with the Reggie
         // extensions on it is the program's: the menu only for Shift+right-click with them off
         AddHandler(ContextRequestedEvent, (_, e) => { if (Model.Extended || !shiftRight) e.Handled = true; }, Avalonia.Interactivity.RoutingStrategies.Tunnel);

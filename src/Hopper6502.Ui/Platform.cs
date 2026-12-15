@@ -109,6 +109,12 @@ public interface ISerialLink : IDisposable
 
     /// <summary>Sends bytes to the board.</summary>
     void Write(byte[] bytes);
+
+    /// <summary>
+    /// A serial BREAK: the line held at space for 5 ms, at once, ahead of anything queued (the Reggie
+    /// terminal's Ctrl+C while a program asked with `CSI ? 83 h`). A link that cannot sends 0x03.
+    /// </summary>
+    void SendBreak() => Write(new byte[] { 0x03 });
 }
 
 /// <summary>

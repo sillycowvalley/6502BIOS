@@ -47,4 +47,11 @@ public interface ISerialPort
 
     /// <summary>Writes a register.</summary>
     void Write(int register, byte value);
+
+    /// <summary>
+    /// A serial BREAK from the host (the Reggie terminal's Ctrl+C under `CSI ? 83 h`): the line held at
+    /// space, at once, ahead of anything queued and whatever flow control says. False for a port that
+    /// has no line to break (the v3 board's USB FIFO), whose host sends 0x03 instead.
+    /// </summary>
+    bool SendBreak() => false;
 }

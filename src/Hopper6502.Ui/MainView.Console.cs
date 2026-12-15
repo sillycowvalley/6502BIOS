@@ -6,6 +6,8 @@ namespace Hopper6502;
 /// <summary>The console's View menu items, as Reggie Terminal's View menu has them: phosphor, text size, Full Client Area, Reggie mode.</summary>
 public partial class MainView
 {
+    private ConsoleTools consoleTools = null!;
+
     /// <summary>The settings' look on both consoles (the emulator's and the Real Board Console's).</summary>
     private void ApplyConsoleLook()
     {
