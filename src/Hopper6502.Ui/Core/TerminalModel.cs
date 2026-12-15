@@ -40,8 +40,10 @@ public enum TerminalKey
 /// cursor stays), SGR colours, bold, underline and inverse (ESC[...m; 38;5;n and 48;5;n set the
 /// colour for n of 0-15, other 38/48 forms, 2;r;g;b included, are consumed with no effect),
 /// save/restore cursor (ESC[s, ESC[u, ESC 7, ESC 8), show/hide cursor (ESC[?25h/l) and the
-/// cursor position report (ESC[6n, answered through <see cref="Reply"/>). UI-free; call it
-/// from one thread.
+/// cursor position report (ESC[6n, answered through <see cref="Reply"/>), and xterm's mouse
+/// reporting modes (ESC[?1000h clicks and the wheel, ESC[?1002h drags as well, ESC[?1006h the SGR
+/// encoding; <see cref="MouseReport"/> makes the bytes the view sends). UI-free; call it from one
+/// thread.
 /// </summary>
 public sealed class TerminalModel
 {
@@ -49,6 +51,9 @@ public sealed class TerminalModel
     public const byte DefaultForeground = 7, DefaultBackground = 0;
 
     private enum State { Normal, Escape, Csi }
+
+    /// <summary>Which pointer events the program asked to be told about (xterm's DECSET 1000 and 1002).</summary>
+    public enum MouseMode { Off, Clicks, Drags }
 
     /// <summary>How many lines that scroll off the top are kept.</summary>
     public const int ScrollbackLimit = 1000;
@@ -82,6 +87,12 @@ public sealed class TerminalModel
 
     /// <summary>Whether the cursor is shown (ESC[?25h / ESC[?25l).</summary>
     public bool CursorVisible { get; private set; } = true;
+
+    /// <summary>The mouse events the program wants (ESC[?1000h clicks and wheel, ESC[?1002h drags too; l: off).</summary>
+    public MouseMode Mouse { get; private set; }
+
+    /// <summary>True when mouse events are sent in the SGR encoding (ESC[?1006h), else in xterm's original one.</summary>
+    public bool SgrMouse { get; private set; }
 
     /// <summary>Goes up by one each time the screen changes, so a view knows to repaint.</summary>
     public long Version { get; private set; }
@@ -117,6 +128,8 @@ public sealed class TerminalModel
         for (int r = 0; r < Rows; r++) ClearCells(r, 0, Columns);
         CursorRow = CursorCol = 0;
         CursorVisible = true;
+        Mouse = MouseMode.Off;
+        SgrMouse = false;
         state = State.Normal;
         Version++;
     }
@@ -278,7 +291,18 @@ public sealed class TerminalModel
             case 'u': CursorRow = savedRow; CursorCol = Math.Min(savedCol, Columns - 1); break;
             case 'h':
             case 'l':
-                if (privateMode && p.Contains(25)) CursorVisible = c == 'h';
+                if (!privateMode) break;
+                bool on = c == 'h';
+                foreach (int mode in p)
+                {
+                    switch (mode)
+                    {
+                        case 25: CursorVisible = on; break;
+                        case 1000: Mouse = on ? MouseMode.Clicks : MouseMode.Off; break;
+                        case 1002: Mouse = on ? MouseMode.Drags : MouseMode.Off; break;
+                        case 1006: SgrMouse = on; break;
+                    }
+                }
                 break;
             case 'n':
                 if (p.Length > 0 && p[0] == 6)
@@ -498,6 +522,25 @@ public sealed class TerminalModel
         TerminalKey.F12 => "\x1B[24~",
         _ => "",
     };
+
+    /// <summary>
+    /// The bytes that report a mouse event to the program, or null when it did not ask for this one
+    /// (<see cref="Mouse"/>). <paramref name="button"/> is 0 left, 1 middle, 2 right, 64 wheel up,
+    /// 65 wheel down; <paramref name="row"/> and <paramref name="col"/> count from 0;
+    /// <paramref name="motion"/> is a move with the button held (sent only in
+    /// <see cref="MouseMode.Drags"/>). SGR: ESC[&lt;b;x;yM, ending m on a release; else ESC[M and three
+    /// bytes, each the value plus 32 (a release is button 3; a place past 223 cannot be told).
+    /// </summary>
+    public string? MouseReport(int button, int row, int col, bool release = false, bool motion = false)
+    {
+        if (Mouse == MouseMode.Off || (motion && Mouse != MouseMode.Drags)) return null;
+        if (button >= 64 && release) return null;
+        int code = button + (motion ? 32 : 0);
+        if (SgrMouse) return $"\x1B[<{code};{col + 1};{row + 1}{(release ? 'm' : 'M')}";
+        if (col > 222 || row > 222) return null;
+        if (release) code = 3;
+        return $"\x1B[M{(char)(code + 32)}{(char)(col + 1 + 32)}{(char)(row + 1 + 32)}";
+    }
 
     /// <summary>
     /// The byte Ctrl and a punctuation key send, as on a VT100: Ctrl+/ or Ctrl+? (and Ctrl+_)
