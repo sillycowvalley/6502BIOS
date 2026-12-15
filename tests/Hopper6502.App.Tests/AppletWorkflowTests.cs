@@ -35,7 +35,7 @@ public class AppletWorkflowTests
                 if (uploader?.OnOutput(text) is { } reply) Session.Send(reply);
                 if (done()) return;
             }
-            throw new TimeoutException($"Not done after {maxCycles / 14e6:0} emulated seconds. Output:\n{Tail()}");
+            throw new TimeoutException($"Not done after {maxCycles / (double)HopperSbcV2.FastClockHz:0} emulated seconds. Output:\n{Tail()}");
         }
 
         private string Tail() { string all = output.ToString(); return all.Length > 1500 ? all[^1500..] : all; }
@@ -144,7 +144,7 @@ public class AppletWorkflowTests
         var samples = new (string File, string Run, string Expected)[]
         {
             ("hello.c", "hello", "Hello World!"),
-            ("Fibo.c", "fibo", "Fibo(10) = 55"),
+            ("Fibo.c", "fibo", "Fibo (16) = 987"),
             ("Func.c", "func", "Fibo(12)=144"),
             ("Loop.c", "loop", "10000"),
             ("if.c", "if", "+"),

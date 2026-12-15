@@ -16,21 +16,21 @@ real time in seconds when it ends:
 10 iterations
 
 1899 primes
-real 0.75
+real 0.71
 ```
 
 ## Results
 
-The Hopper SBC v2 at 14 MHz, emulated, under the new BIOS. Cycles run from the Enter after the
+The Hopper SBC v2 at 14.7456 MHz (its can), emulated, under the new BIOS. Cycles run from the Enter after the
 name to the next prompt, so loading the program, its output and its exit are included.
 
-| Benchmark | File | What it does and prints | Cycles | Seconds at 14 MHz |
+| Benchmark | File | What it does and prints | Cycles | Seconds at 14.7456 MHz |
 |---|---|---|---:|---:|
-| BYTE sieve | `Sieve.asm` | Gilbreath's sieve (BYTE, September 1981): 8191 flags, 10 iterations. Prints `1899 primes` | 10,592,376 | 0.76 |
-| Fibo | `Fibo.asm` | Fibonacci by recursion, `Fibo(16)`: 3193 calls. Prints `Fibo (16) = 987` | 120,585 | 0.01 |
-| Mandelbrot | `Mandelbrot.asm` | The integer Mandelbrot of Gordon's TinyBasic: 79 x 25 characters, 13,396 steps, every multiply and divide made. Prints the picture | 43,170,411 | 3.08 |
-| NRL | `NRL.asm` | Noel's Retro Lab's loop test: 10 passes, each summing 1 to 1000 (32-bit sum through `Long.Add`, native code from `Applets/System/Long.asm`). Prints ten dots and `500500` | 1,436,924 | 0.10 |
-| Interface Age | `Crunch.asm` | The Prime Number Cruncher (Interface Age, June 1980): N to 1000, K to 500, 60,195 trials. Prints `Starting:`, 1 and the 168 primes to 997, `Finished.` | 27,980,050 | 2.00 |
+| BYTE sieve | `Sieve.asm` | Gilbreath's sieve (BYTE, September 1981): 8191 flags, 10 iterations. Prints `1899 primes` | 10,591,381 | 0.72 |
+| Fibo | `Fibo.asm` | Fibonacci by recursion, `Fibo(16)`: 3193 calls. Prints `Fibo (16) = 987` | 121,801 | 0.01 |
+| Mandelbrot | `Mandelbrot.asm` | The integer Mandelbrot of Gordon's TinyBasic: 79 x 25 characters, 13,396 steps, every multiply and divide made. Prints the picture | 43,159,278 | 2.93 |
+| NRL | `NRL.asm` | Noel's Retro Lab's loop test: 10 passes, each summing 1 to 1000 (32-bit sum through `Long.Add`, native code from `Applets/System/Long.asm`). Prints ten dots and `500500` | 1,438,197 | 0.10 |
+| Interface Age | `Crunch.asm` | The Prime Number Cruncher (Interface Age, June 1980): N to 1000, K to 500, 60,195 trials. Prints `Starting:`, 1 and the 168 primes to 997, `Finished.` | 27,974,689 | 1.90 |
 
 ### C beside assembly
 
@@ -39,8 +39,8 @@ which writes `sieve.asm` and chains to `asm`: [CC.md](../Applets/C/Docs/CC.md)).
 
 | Benchmark | Assembly | C | C cycles | C is slower by |
 |---|---:|---:|---:|---:|
-| BYTE sieve | 0.76 s | 0.82 s (`sieve.c`) | 11,435,180 | 1.08 x |
-| Mandelbrot | 3.08 s | 3.50 s (`mandel.c`) | 49,051,176 | 1.14 x |
+| BYTE sieve | 0.72 s | 0.78 s (`sieve.c`) | 11,433,226 | 1.08 x |
+| Mandelbrot | 2.93 s | 3.37 s (`mandel.c`) | 49,704,441 | 1.15 x |
 
 `Mandelbrot.asm` divides by 50 and 100 with the remainder in `A`, in 8 passes when the
 dividend's high byte is under the divisor, and multiplies two operands under 256 (nearly every product) in 8 passes
@@ -63,13 +63,13 @@ All five are also in Integer BASIC, for `int` ([Int.md](../Applets/Int/Docs/Int.
 Measured as above, from the Enter after `int file` to the next prompt (so loading the file is
 included):
 
-| Benchmark | File | Cycles | Seconds at 14 MHz | Against assembly |
+| Benchmark | File | Cycles | Seconds at 14.7456 MHz | Against assembly |
 |---|---|---:|---:|---:|
-| BYTE sieve | `sieve.int` | 1,142,384,177 | 81.60 | 108 x |
-| Fibo | `fibo.int` | 28,362,220 | 2.03 | 235 x |
-| Mandelbrot | `mandelbrot.int` | 495,076,828 | 35.36 | 11 x |
-| NRL | `nrl.int` | 46,003,447 | 3.29 | 32 x |
-| Interface Age | `crunch.int` | 449,752,280 | 32.13 | 16 x |
+| BYTE sieve | `sieve.int` | 1,142,083,532 | 77.45 | 108 x |
+| Fibo | `fibo.int` | 28,362,076 | 1.92 | 235 x |
+| Mandelbrot | `mandelbrot.int` | 494,936,648 | 33.57 | 11 x |
+| NRL | `nrl.int` | 46,003,332 | 3.12 | 32 x |
+| Interface Age | `crunch.int` | 449,632,183 | 30.49 | 16 x |
 
 The sieve took 1850 s in Integer BASIC on the 1 MHz Apple II (BYTE, September 1981): 23 times
 longer. `int` has Ken's two caches, which Integer BASIC did not: where each variable and each
@@ -82,17 +82,17 @@ All five are also Ken's Pascal listings (TTLSim's `Ida/Documentation/TurboPascal
 `Applets/Pascal/Samples/*.PAS`, which Install /usr puts in `/usr/src/pas`. Each is compiled there
 by `pas`, which chains to `asm` (`pas sieve` makes `sieve`), and measured as above:
 
-| Benchmark | File | Cycles | Seconds at 14 MHz | Against assembly | Against C |
+| Benchmark | File | Cycles | Seconds at 14.7456 MHz | Against assembly | Against C |
 |---|---|---:|---:|---:|---:|
-| BYTE sieve | `sieve.pas` | 14,606,134 | 1.04 | 1.38 x | 1.28 x |
-| Fibo | `fibo.pas` | 800,651 | 0.06 | 6.6 x | |
-| Mandelbrot | `mandel.pas` | 50,998,111 | 3.64 | 1.18 x | 1.04 x |
-| NRL | `nrl.pas` (a longint sum) | 1,266,472 | 0.09 | 0.88 x | |
-| Interface Age | `crunch.pas` | 37,683,706 | 2.69 | 1.35 x | 1.01 x |
+| BYTE sieve | `sieve.pas` | 12,267,931 | 0.83 | 1.16 x | 1.07 x |
+| Fibo | `fibo.pas` | 801,540 | 0.05 | 6.6 x | |
+| Mandelbrot | `mandel.pas` | 50,985,440 | 3.46 | 1.18 x | 1.03 x |
+| NRL | `nrl.pas` (a longint sum) | 1,267,091 | 0.09 | 0.88 x | |
+| Interface Age | `crunch.pas` | 37,676,436 | 2.56 | 1.35 x | 1.01 x |
 
 Two more versions of NRL, as Turbo Pascal 3 (which has no longint) would have it: `nrlw.pas`,
-the sum in two integers, 615,009 cycles (0.04 s), and `nrlr.pas`, the sum a real,
-11,439,598 cycles (0.82 s). "Against C" compares with `sieve.c`, `mandel.c` and `crunch.c` above
+the sum in two integers, 615,773 cycles (0.04 s), and `nrlr.pas`, the sum a real,
+11,437,445 cycles (0.78 s). "Against C" compares with `sieve.c`, `mandel.c` and `crunch.c` above
 and [below](#the-same-work-in-three-languages). The assembly is the IDE's optimised build; `pas`'s programs are
 built by the board's `asm`, which optimises each method on its own and copies none into another
 ([Asm.md](../Docs/Asm.md#optimiser)).
@@ -104,7 +104,7 @@ sets a break handler, which the BIOS calls ([Pas.md](../Applets/Pascal/Docs/Pas.
 
 Blink, the sieve, Fibo, Mandelbrot and Interface Age are written in Hopper Assembly (`Blink.asm`,
 `Sieve.asm`, `Fibo.asm`, `Mandelbrot.asm`, `Crunch.asm` here), in C (`Applets/C/Samples/blink.c`,
-`sieve.c`, `mandel.c`, `crunch.c`; Fibo has no C version yet) and in VM assembly
+`sieve.c`, `mandel.c`, `crunch.c`, `Fibo.c`) and in VM assembly
 (`Applets/VM/Samples/Blink.vma`, `Sieve.vma`, `Fibo.vma`, `Mandel.vma`, `Crunch.vma`), each doing
 the same work. Install /usr puts them on the board in
 `/usr/src/asm`, `/usr/src/c` and `/usr/src/vasm` (names in lower case), and each builds there:
@@ -116,16 +116,16 @@ the same work. Install /usr puts them on the board in
 | VM assembly | `vasm sieve` | `sieve` (runs through `vm`) |
 
 **Sieve**: 8191 flags, 10 iterations, the flags from the heap. Each prints `10 iterations`, a
-blank line and `1899 primes`. Built on the board and run there (14 MHz, cycles from the Enter to
+blank line and `1899 primes`. Built on the board and run there (14.7456 MHz, cycles from the Enter to
 the prompt):
 
 | | Assembly | C | VM |
 |---|---:|---:|---:|
-| Seconds at 14 MHz | 0.76 | 0.82 | 5.84 |
-| Cycles | 10,659,421 | 11,483,251 | 81,767,196 |
+| Seconds at 14.7456 MHz | 0.72 | 0.78 | 5.54 |
+| Cycles | 10,658,700 | 11,481,910 | 81,747,190 |
 | Slower than assembly by | 1 x | 1.08 x | 7.7 x |
 
-The assembly figure is the board's own `asm` build; the IDE's runs 0.76 s too, 5 bytes smaller
+The assembly figure is the board's own `asm` build; the IDE's runs 0.72 s too, 5 bytes smaller
 ([Asm.md](../Docs/Asm.md#optimiser)).
 All three run Gilbreath's algorithm. The C is his listing, with indexes; cc turns its three loops
 into pointer loops ([CC.md](../Applets/C/Docs/CC.md#pointer-loops)). The assembly and the VM
@@ -137,22 +137,28 @@ and the compare-and-branch `BLELR` and `BGTLF`.
 button (the BIOS's `SerialIsAvailable` is true for a break too); then it takes the key and prints
 `Stopped`.
 
-**Fibo**: `Fibo(16) = 987` by its recursion, 3193 calls, each a real call and return (`JSR`/`RTS`
-in assembly, `CALL`/`RET` in the VM). Prints `Fibo (16) = 987`.
+**Fibo**: `Fibo(16) = 987` by its recursion, 3193 calls, each a real call and return in assembly
+(`JSR`/`RTS`) and the VM (`CALL`/`RET`). In C the last call, `fibo(n - 2)`, is a tail call, a jump
+back to `fibo`'s start ([CC.md](../Applets/C/Docs/CC.md#speed)): 1596 calls. Each leaf adds its n
+to one sum. Prints `Fibo (16) = 987`.
 
 | | Assembly | C | VM |
 |---|---:|---:|---:|
-| Seconds at 14 MHz | 0.01 | none yet | 0.15 |
-| Cycles | 190,865 | | 2,036,352 |
-| Slower than assembly by | 1 x | | 11 x |
+| Seconds at 14.7456 MHz | 0.01 | 0.03 | 0.14 |
+| Cycles | 192,541 | 492,878 | 2,037,782 |
+| Slower than assembly by | 1 x | 2.6 x | 11 x |
+
+The C is slower because `fibo` is recursive: each call builds a frame through the runtime
+(`CRuntime.Enter`, `Store16`, `Leave`) and reads `n` through `[CRuntime.FP], Y`. The assembly keeps
+`n` in X.
 
 **Mandelbrot**: the picture of the listing above (79 x 25 characters).
 
 | | Assembly | C | VM |
 |---|---:|---:|---:|
-| Seconds at 14 MHz | 3.09 | 3.51 | 6.04 |
-| Cycles | 43,258,938 | 49,082,586 | 84,552,544 |
-| Slower than assembly by | 1 x | 1.13 x | 2.0 x |
+| Seconds at 14.7456 MHz | 2.93 | 3.37 | 5.73 |
+| Cycles | 43,248,398 | 49,736,447 | 84,531,098 |
+| Slower than assembly by | 1 x | 1.15 x | 2.0 x |
 
 `Mandel.vma` keeps its variables as signed words in zero page and makes every multiplication
 and division with the VM's signed `MULI` and `DIVI` (truncated toward zero). These are quick for
@@ -165,8 +171,8 @@ whole numbers ([Choices](#choices)). Prints `Starting:`, 1 and the 168 primes to
 
 | | Assembly | C | VM |
 |---|---:|---:|---:|
-| Seconds at 14 MHz | 2.10 | 2.67 | 6.70 |
-| Cycles | 29,340,435 | 37,338,466 | 93,828,371 |
+| Seconds at 14.7456 MHz | 1.99 | 2.53 | 6.36 |
+| Cycles | 29,339,959 | 37,330,142 | 93,810,866 |
 | Slower than assembly by | 1 x | 1.27 x | 3.2 x |
 
 All three make every division and multiplication: the assembly with its own `udivide` and
@@ -175,7 +181,7 @@ assembly's `udivide` shifts and subtracts only for the quotient's bits that can 
 under 256 with the dividend's high byte under it (every trial here but K of 2 from N
 of 512 and K of 3 from N of 768), or a divisor of 256 or more, takes 8 passes, with the remainder in `A` for a small divisor;
 cc's runtime (`CMath`, which pas's programs call too) divides the same way, a byte at a time for a
-divisor under 256 ([CC.md](../Applets/C/Docs/CC.md#the-runtime)). The IDE's build is 27,980,050 cycles (2.00 s).
+divisor under 256 ([CC.md](../Applets/C/Docs/CC.md#the-runtime)). The IDE's build is 27,974,689 cycles (1.90 s).
 
 The tests are in `tests/Hopper6502.Bios.Tests/SameWorkTests.cs`: they fill the card as Install
 /usr does, build each program on the board, check its output (the Mandelbrot picture and the
@@ -187,40 +193,38 @@ the machines Interface Age measured in 1980: [InterfaceAge_History](../Docs/Info
 
 ## Other C compilers
 
-The same five C sources compiled by three modern 6502 C compilers, run on the same emulated v2
-board at 14 MHz and timed the same way (from the Enter to the next prompt). The sources are
-`Applets/C/Samples/sieve.c`, `mandel.c`, `crunch.c`, `Fibo.c` (`Fibo(10)` five times, printing
-`Fibo(10) = 55`; not the same work as `Fibo.asm`) and `Noel.c` (NRL with a `long` sum). Every
-build prints exactly what cc's build prints. The other compilers were measured on main at `b3cfc5a`;
-cc's rows are cc with its calls made cheaper ([CC.md](../Applets/C/Docs/CC.md#function-calls)).
+The same four C sources compiled by three modern 6502 C compilers, run on the same emulated v2
+board at 14.7456 MHz and timed the same way (from the Enter to the next prompt). The sources are
+`Applets/C/Samples/sieve.c`, `mandel.c`, `crunch.c` and `Fibo.c` (Fibo(16), the same work as
+`Fibo.asm`). Every build prints exactly what cc's build prints. Measured on main at `a5ab53e`;
+cc's Fibo since its tail calls.
 
-| Benchmark | Compiler | Cycles | Seconds at 14 MHz | Bytes | Against cc |
+All three are cross-compilers: they run on a PC and only produce 6502 code. cc is the only one of
+the four that compiles on the board itself.
+
+| Benchmark | Compiler | Cycles | Seconds at 14.7456 MHz | Bytes | Against cc |
 |---|---|---:|---:|---:|---:|
-| BYTE sieve | **cc (ours)** | 11,435,180 | 0.82 | 505 | 1 x |
-| | Oscar64 | 15,866,668 | 1.13 | 1,283 | 1.39 x |
-| | llvm-mos | 21,118,919 | 1.51 | 4,557 | 1.85 x |
-| | cc65 | 62,639,963 | 4.47 | 2,026 | 5.5 x |
-| Mandelbrot | **cc (ours)** | 49,051,176 | 3.50 | 1,036 | 1 x |
-| | Oscar64 | 52,008,797 | 3.71 | 853 | 1.06 x |
-| | llvm-mos | 63,868,932 | 4.56 | 1,167 | 1.30 x |
-| | cc65 | 94,335,922 | 6.74 | 2,366 | 1.92 x |
-| Interface Age | llvm-mos | 36,897,020 | 2.64 | 2,720 | 0.99 x |
-| | **cc (ours)** | 37,361,411 | 2.67 | 580 | 1 x |
-| | Oscar64 | 51,193,419 | 3.66 | 1,248 | 1.37 x |
-| | cc65 | 59,903,981 | 4.28 | 1,989 | 1.60 x |
-| Fibo (`Fibo.c`) | Oscar64 * | 57,415 | 0.00 | 1,027 | 0.31 x |
-| | llvm-mos * | 95,402 | 0.01 | 2,324 | 0.52 x |
-| | **cc (ours)** | 184,888 | 0.01 | 478 | 1 x |
-| | cc65 | 230,903 | 0.02 | 1,793 | 1.25 x |
-| NRL (`Noel.c`) | Oscar64 * | 94,094 | 0.01 | 1,066 | 0.06 x |
-| | llvm-mos * | 117,681 | 0.01 | 2,269 | 0.07 x |
-| | **cc (ours)** | 1,709,665 | 0.12 | 263 | 1 x |
-| | cc65 | 2,982,215 | 0.21 | 1,831 | 1.74 x |
+| BYTE sieve | **cc (ours)** | 11,435,180 | 0.78 | 505 | 1 x |
+| | Oscar64 | 15,866,668 | 1.08 | 1,283 | 1.39 x |
+| | llvm-mos | 21,118,919 | 1.43 | 4,557 | 1.85 x |
+| | cc65 | 62,639,963 | 4.25 | 2,026 | 5.5 x |
+| Mandelbrot | **cc (ours)** | 49,717,315 | 3.37 | 1,068 | 1 x |
+| | Oscar64 | 52,008,797 | 3.53 | 853 | 1.05 x |
+| | llvm-mos | 63,868,932 | 4.33 | 1,167 | 1.28 x |
+| | cc65 | 94,335,922 | 6.40 | 2,366 | 1.90 x |
+| Interface Age | llvm-mos | 36,897,020 | 2.50 | 2,720 | 0.99 x |
+| | **cc (ours)** | 37,361,411 | 2.53 | 580 | 1 x |
+| | Oscar64 | 51,193,419 | 3.47 | 1,248 | 1.37 x |
+| | cc65 | 59,903,981 | 4.06 | 1,989 | 1.60 x |
+| Fibo | llvm-mos | 294,435 | 0.02 | 2,315 | 0.65 x |
+| | **cc (ours)** | 453,961 | 0.03 | 338 | 1 x |
+| | cc65 | 525,554 | 0.04 | 1,683 | 1.16 x |
+| | Oscar64 | 561,911 | 0.04 | 1,184 | 1.24 x |
 
-\* Not the same work: the optimiser removed it. Both turn NRL's sum loop into the constant
-500500 (the ten dots are still printed). Oscar64 works out `fibo(10)` while compiling and only
-prints 55; llvm-mos calls `fibo(10)` once instead of five times (the call has no side effects, so
-it moves it out of the loop). cc and cc65 do all the work.
+`Fibo.c` adds each leaf's n to one sum, as `Fibo.asm` and `Fibo.vma` do. Written as
+`return fibo(n - 1) + fibo(n - 2)`, Oscar64 works out `fibo(16)` while compiling and only prints
+987. With the sum, all four make the calls. NRL is left out: llvm-mos and Oscar64 turn its sum
+loop into the constant 500500.
 
 Bytes are the whole file loaded at `0x0B00`: code, constants and runtime. The other three also
 carry the same small platform layer, compiled by each: `putchar`, `malloc` and `free` through
@@ -237,8 +241,8 @@ its fastest options here:
 | Compiler | Version | Options | Notes |
 |---|---|---|---|
 | llvm-mos | SDK v23.4.0 (clang 24.0.0git `a40207a`) | `-O3 -mcpu=mosw65c02`, LTO, `-mlto-zp=103` | `-Os` is within 4% and smaller (sieve: 2,385 bytes against 4,557); `-O2` is no faster |
-| Oscar64 | git `4a19987` (14 Dec 2026) | `-O2 -n` | `-O3` is no faster here and larger; Oscar64 has no 65C02 option: plain 6502 code |
-| cc65 | V2.19, git `0264732` | `-Oirs -Cl --cpu 65c02`, runtime library built for the 65C02 | `-Cl` (static locals) is up to 28% faster than without (NRL; sieve 18%). The 65C02 runtime is at most 1.7% faster than the 6502 one (crunch 0.3% slower). The compiler takes only `6502` or `65c02`: no `RMB`, `SMB`, `BBR` or `BBS` |
+| Oscar64 | git `4a19987` (14 Dec 2026) | `-O2 -n` | `-O3` is larger and no faster but on Fibo (1%); Oscar64 has no 65C02 option: plain 6502 code |
+| cc65 | V2.19, git `0264732` | `-Oirs -Cl --cpu 65c02`, runtime library built for the 65C02 | `-Cl` (static locals) is up to 18% faster than without (the sieve). The 65C02 runtime is within 2% of the 6502 one. The compiler takes only `6502` or `65c02`: no `RMB`, `SMB`, `BBR` or `BBS` |
 
 - **llvm-mos**: its own link script (registers `__rc0`-`__rc31` at `0x59`, the soft stack
   from `0xE000` down) and its stock start-up pieces (`init-stack`, `copy-zp-data`, `zero-bss`,
@@ -247,8 +251,8 @@ its fastest options here:
   `0x80`-`0xDF`, zero-page variables `0x59`-`0x80`, code from `0x0B00`, raw binary). Oscar64
   has no option to place them, and its default layout uses `0x02`-`0x63`, the BIOS's. Code
   generation is unchanged. Its start-up is its own `crt.c` returning with `RTS`. Oscar64 makes a
-  string literal `const`, so `mandel.c`'s `glyphs` and `Fibo.c`'s `name` became `const char*`
-  for it; nothing else changed.
+  string literal `const`, so `mandel.c`'s `glyphs` became `const char*` for it; nothing else
+  changed.
 - **cc65**: its `none` target's start-up and library (rebuilt with `--cpu 65c02`), with a
   linker config for our map.
 
@@ -257,22 +261,21 @@ folder for this measurement.
 
 ### What they do that cc does not
 
-- **Work done while compiling.** Oscar64 runs pure code at compile time; llvm-mos finds the
-  closed form of a sum loop and moves calls with no side effects out of loops. That is NRL at 6-7%
-  of cc's time and Fibo at 31-52%. cc could fold a loop whose result is a constant. Real
-  programs rarely have one.
+- **Arguments in registers.** llvm-mos and cc both turn `fibo`'s last call into a jump back to
+  its start (a tail call: 1596 `JSR`s instead of 3193). llvm-mos also keeps n in A and X; cc
+  gives each of its 1596 calls a frame through runtime calls (`CRuntime.Enter`, `Store16`,
+  `Leave`) and reads n through `[CRuntime.FP], Y`. cc65 and Oscar64 make all 3193 calls.
 - **Unsigned arithmetic where values are never negative.** llvm-mos proves `n` and `k` positive
   in the cruncher, so it calls an unsigned divide that skips the passes the quotient cannot use:
   no sign handling around it. With cc's fast divide that is now only 1% ahead of cc.
-- **Locals in zero page, a static stack.** All three fast compilers keep locals out of a stack
-  frame: llvm-mos in zero-page registers, Oscar64 in zero-page temporaries and a static stack,
-  cc in zero page. cc65 keeps them on a software stack through `(sp),y`: 1.1 to 5.5 times slower than
-  cc.
+- **Locals in zero page, a static stack.** cc, llvm-mos and Oscar64 keep a function's locals out
+  of a stack frame when it is not recursive: llvm-mos in zero-page registers, Oscar64 in
+  zero-page temporaries and a static stack, cc in zero page. cc65 keeps them on a software stack
+  through `(sp),y`: 1.6 to 5.5 times slower than cc on the sieve, the Mandelbrot and the cruncher.
 - **Where cc wins.** cc's pointer loops make the sieve the fastest of the four. llvm-mos
-  adds `flags` to the index on every pass. cc's divide by a
-  small constant, a byte at a time, makes the Mandelbrot the fastest too. cc's files are also the
-  smallest but one (Oscar64's Mandelbrot), because a program carries only the runtime units it
-  calls.
+  adds `flags` to the index on every pass. cc's divide by a small constant, a byte at a time,
+  makes the Mandelbrot the fastest too. cc's files are the smallest but one (Oscar64's
+  Mandelbrot), because a program carries only the runtime units it calls.
 
 ## Choices
 
@@ -281,13 +284,14 @@ folder for this measurement.
 - **Interface Age** uses whole numbers, which the magazine allowed ("integer variables"):
   `L = N / K`, and "M > L" becomes "L times K is short of N". This is the form every compiled
   language uses in the definition. The listing as printed uses floating point.
-- **Fibo** keeps every call: each of the 3193 is a `JSR` and returns with `RTS`. The leaves add
-  their value to one sum, so a call keeps nothing on the stack but its return address.
+- **Fibo** keeps every call in assembly: each of the 3193 is a `JSR` and returns with `RTS`
+  (cc's C makes the last a jump). The leaves add their value to one sum, so a call keeps nothing
+  on the stack but its return address.
 
 ## Running one in the IDE
 
 1. File → Open, and pick a file in this folder (for example `Sieve.asm`).
-2. Choose **Debug → Board → Hopper 6502 SBC v2**, **Debug → Clock (v2) → 14 MHz** and
+2. Choose **Debug → Board → Hopper 6502 SBC v2**, **Debug → Clock (v2) → 14.7456 MHz** and
    **Debug → Run Mode → BIOS applet**.
 3. Press **Ctrl+F5**. The IDE boots the BIOS, uploads the benchmark and runs it; the result shows
    in the Console. To time it, build it on the board and type `time sieve` (above).

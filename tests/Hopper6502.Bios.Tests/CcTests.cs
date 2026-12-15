@@ -137,7 +137,7 @@ public class CcTests
     [InlineData("if.c", "+")]
     [InlineData("Test.c", "... ... ... ")]
     [InlineData("Func.c", "Fibo(12)=144\n")]
-    [InlineData("Fibo.c", "Fibo(10) = 55\n")]
+    [InlineData("Fibo.c", "Fibo (16) = 987\n")]
     [InlineData("Loop.c", "\n10000\n")]
     [InlineData("Noel.c", "Noel's RetroLab Benchmark\n..........\n500500\n")]
     [InlineData("sieve.c", "10 iterations\n\n1899 primes\n")]
@@ -315,6 +315,26 @@ public class CcTests
             "sub 253 -5 32760 255\n" +
             "long 65537 16777216 -1 16777215\n" +
             "glob 300 char 4 loop 700\n", text);
+    }
+
+    /// <summary>
+    /// tests/TestData/C/tail.c: a call to the function itself that is its last action (a return's
+    /// value, or a void function's last statement) is stores into its own frame and a JMP back to
+    /// its start. gcd's arguments swap, rot's rotate across three widths, sum keeps a local and
+    /// calls another function in an argument (300 deep: its frames would not fit the 1 KB block),
+    /// count is void; depth uses its call's result, so that stays a call.
+    /// </summary>
+    [Fact]
+    public void TailCalls()
+    {
+        var m = Card(TestPaths.Repo(Path.Combine("tests", "TestData", "C", "tail.c")));
+        Build(m, "tail");
+        string asm = System.Text.Encoding.ASCII.GetString(m.Disk.Read("c/tail.asm"));
+        Assert.Equal(4, asm.Split("JMP L").Length - 1);         // gcd, rot, sum and count jump
+        Assert.Equal(2, asm.Split("cdepth();").Length - 1);     // depth calls itself, main calls it
+        string text = Run(m, "/c/tail");
+        log.WriteLine(text);
+        Assert.Equal("21 21 1\n373\n750\n1001\n100\n", text);
     }
 
     /// <summary>

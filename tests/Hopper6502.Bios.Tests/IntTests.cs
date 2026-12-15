@@ -870,11 +870,11 @@ public class IntTests
     }
 
     [Theory]
-    [InlineData("sieve.int", 1_142_384_177)]
-    [InlineData("fibo.int", 28_362_220)]
-    [InlineData("mandelbrot.int", 495_076_828)]
-    [InlineData("nrl.int", 46_003_447)]
-    [InlineData("crunch.int", 449_752_280)]
+    [InlineData("sieve.int", 1_142_083_532)]
+    [InlineData("fibo.int", 28_362_076)]
+    [InlineData("mandelbrot.int", 494_936_648)]
+    [InlineData("nrl.int", 46_003_332)]
+    [InlineData("crunch.int", 449_632_183)]
     public void Benchmarks(string file, long recorded)
     {
         // The regular benchmarks in Integer BASIC (Applets/Int/Samples), run from the shell as
@@ -884,7 +884,7 @@ public class IntTests
         long start = m.Cycles;
         string text = m.Command("int " + file, 40_000_000_000);
         long cycles = m.Cycles - start;
-        log.WriteLine($"{file}: {cycles:N0} cycles, {cycles / 14e6:F2} s at 14 MHz");
+        log.WriteLine($"{file}: {cycles:N0} cycles, {cycles / (double)HopperSbcV2.FastClockHz:F2} s at 14.7456 MHz");
         log.WriteLine(text);
         switch (file)
         {

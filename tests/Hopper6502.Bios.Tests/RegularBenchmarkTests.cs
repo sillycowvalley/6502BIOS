@@ -5,14 +5,14 @@ namespace Hopper6502.Bios.Tests;
 
 /// <summary>
 /// The regular benchmarks (Benchmarks/*.asm, and sieve.c and mandel.c from Applets/C/Samples compiled by cc on
-/// the board) on the v2 board at 14 MHz: each is built, run by name,
+/// the board) on the v2 board at 14.7456 MHz: each is built, run by name,
 /// its printed result checked, and its emulated cycles reported (from the command's Enter to the next
 /// prompt: the program's load, its output and its exit included). The figures are in Benchmarks/README.md;
 /// each test fails if its benchmark gets more than 10% slower than the recorded figure.
 /// </summary>
 public class RegularBenchmarkTests
 {
-    private const double Hz = 14_000_000;
+    private const double Hz = HopperSbcV2.FastClockHz;
     private readonly ITestOutputHelper log;
 
     public RegularBenchmarkTests(ITestOutputHelper log) { this.log = log; }
@@ -51,7 +51,7 @@ public class RegularBenchmarkTests
         string text = BoardConsole.BeforePrompt(m.WaitFor("$ ", 20_000_000_000)).Replace("\r", "");
         long cycles = m.LastMatchCycle - start;
         log.WriteLine(text);
-        log.WriteLine($"{name}: {size} bytes, {cycles:N0} cycles, {cycles / Hz:F3} s at 14 MHz");
+        log.WriteLine($"{name}: {size} bytes, {cycles:N0} cycles, {cycles / Hz:F3} s at 14.7456 MHz");
         Assert.True(cycles <= recorded * 11 / 10, $"{name}: {cycles} cycles, recorded {recorded}");
         return text;
     }
@@ -155,15 +155,15 @@ public class RegularBenchmarkTests
         return sb.ToString();
     }
 
-    /// <summary>The cycles in Benchmarks/README.md (14 MHz).</summary>
+    /// <summary>The cycles in Benchmarks/README.md (14.7456 MHz).</summary>
     internal static class Recorded
     {
-        public const long Sieve = 10_592_376;
-        public const long Fibo = 120_585;
-        public const long Mandelbrot = 43_170_411;
-        public const long InterfaceAge = 27_980_050;
-        public const long Nrl = 1_436_924;
-        public const long SieveC = 11_435_180;
-        public const long MandelbrotC = 49_051_176;
+        public const long Sieve = 10_591_381;
+        public const long Fibo = 121_801;
+        public const long Mandelbrot = 43_159_278;
+        public const long InterfaceAge = 27_974_689;
+        public const long Nrl = 1_438_197;
+        public const long SieveC = 11_433_226;
+        public const long MandelbrotC = 49_704_441;
     }
 }

@@ -36,13 +36,13 @@ there (turbo makes it before a compile), cc, cc2 and asm also write their error 
 
 The `Lexer`, `Parser` and `AST` units build the tree (in `cc`); `AsmGen.asm` writes the program
 through `AsmOut.asm`, which tidies it as it goes ([below](#the-peephole-window)) (in `cc2`). The
-`.asm` it writes can be read and changed. `cc` is 7.9 KB (8,086 bytes), `cc2` 19.0 KB (19,421).
+`.asm` it writes can be read and changed. `cc` is 7.9 KB (8,086 bytes), `cc2` 19.1 KB (19,577).
 
 ## Two programs
 
 Each program loads at 0x0B00 and has the RAM its code does not use, so the tree and the generator's
 tables get the room the other half's code would take. They meet at `Tree.treePage`
-(`Applets/C/Tree.asm`), the page after the larger program (0x5700):
+(`Applets/C/Tree.asm`), the page after the larger program (0x5800):
 
 - `cc` first takes the pages below `treePage` from the heap, then a 68-byte block at its start, so
   the whole tree is built from `treePage * 256` up. It saves that memory, from `treePage * 256` to
@@ -64,7 +64,7 @@ once, not at each use, and two names are the same if their addresses are: cc2's 
 needs to be. The largest program: `fmandel.c` with 59 more functions of 8 lines each compiles (60
 run `cc2` out of memory); with a copy of each name at each use, 51 did, and as one program cc took
 40 (`CcTests.ALargeProgramFits` compiles 59).
-`cc hello` takes 0.21 s, 0.02 s more than as one program (the second load and the tree's file).
+`cc hello` takes 0.20 s, 0.02 s more than as one program (the second load and the tree's file).
 
 ## Speed
 
@@ -73,10 +73,20 @@ The old cc compiled to a 32-bit stack machine; this one writes 8, 16 and 32-bit 
 
 | Benchmark | The old cc (a stack machine) | cc | Assembly |
 |---|---:|---:|---:|
-| `sieve.c` | 10.81 s, 2,051 bytes | 0.82 s, 505 bytes | 0.76 s, 285 bytes |
-| `mandel.c` | 16.52 s | 3.50 s, 1,036 bytes | 3.08 s, 792 bytes |
+| `sieve.c` | 10.26 s, 2,051 bytes | 0.78 s, 505 bytes | 0.72 s, 285 bytes |
+| `mandel.c` | 15.68 s | 3.37 s, 1,068 bytes | 2.93 s, 792 bytes |
 
 Figures and tests: [Benchmarks/README.md](../../../Benchmarks/README.md).
+
+**Tail calls.** A call to the function itself that is its last action (`return f(...)`, or a
+`void` function's last statement) is no call: the arguments are worked out as for a call (all
+but the last on the 6502 stack, so none is stored before every one is worked out: `gcd(b, a % b)`
+swaps safely), stored into the function's own parameters, and a `JMP` goes back to a label after
+its `CRuntime.Enter`. No frame is made or dropped, and the frames block does not grow, so such a
+loop can go any depth. A function that keeps a frame (not `main`) gets that label. `Fibo.c`'s
+`fibo(n - 2)` is one: 1596 calls instead of 3193, 492,878 cycles instead of 597,041 (17% fewer),
+and `fibo` 10 bytes smaller. Test:
+`CcTests.TailCalls` (`tests/TestData/C/tail.c`).
 
 ## What it writes
 
@@ -332,7 +342,7 @@ Zero page: `0x5A-0x66` (`CRuntime` 0x5A-0x5E, `CMath` 0x5F-0x65, `CPrint` 0x5E; 
 
 None uses a System or Interface unit: the BIOS calls are made by their numbers. Every name and
 token costs asm's time and memory on the board: `hello` needs only `CZP` and `CPrint`, and cc and
-asm make it in 0.22 s.
+asm make it in 0.21 s.
 
 ## COled
 
@@ -370,6 +380,8 @@ Tests: `tests/Hopper6502.Bios.Tests/OledUnitTests.cs`.
 - A pointer loop's set-up (the end and `p`) is a little larger
   than the index code it replaces.
 - A value that goes to a frame variable (a recursive function's) always passes through `ZP.TOP`.
+- Only a function's tail calls to itself become jumps; a tail call to another function is a call.
+  A call still costs its frame (`CRuntime.Enter`, `Store16`, `Leave`).
 - A call's name is still compared letter by letter with the built-in functions' names (`printf`
   ...), and `main` by its letters: they are not in the name table.
 - Programs with more than 64 functions are not taken.
@@ -378,7 +390,7 @@ Tests: `tests/Hopper6502.Bios.Tests/OledUnitTests.cs`.
 - `%x` prints whole bytes in upper case (`%lx` of 100000 is `0186A0`).
 - A large program's `.asm` may not fit in asm's memory ([Asm.md](../../../Docs/Asm.md#open-issues)).
 
-- Compiling: asm takes most of the time (snake.c: cc 0.9 s, asm 3.9 s).
+- Compiling: asm takes most of the time (snake.c: cc 0.9 s, asm 3.7 s).
 
 Tests: `tests/Hopper6502.Bios.Tests/CcTests.cs` (the samples, the tools Type, HexDump, ZP and
 Capture, `tests/TestData/C/features.c`, `loops.c` (pointer loops and the loops beside them),

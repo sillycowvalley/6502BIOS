@@ -11,7 +11,7 @@ namespace Hopper6502.Bios.Tests;
 /// </summary>
 public class DirFilterTests
 {
-    private const double V2Hz = 14_000_000;
+    private const double V2Hz = HopperSbcV2.FastClockHz;
     private const ushort Filter = 0x0200;      // Address.DirFilter: 4096 bits
     private readonly ITestOutputHelper log;
 
@@ -240,10 +240,10 @@ public class DirFilterTests
     /// <summary>The figures recorded in Docs/FileSystem.md.</summary>
     internal static class Recorded
     {
-        public const long ExistsMissing = 103_253;
-        public const long ExistsFound = 148_329;
-        public const long LsFull = 1_135_224;
-        public const long NoSuch = 41_217;
-        public const long PwdElsewhere = 75_448;
+        public const long ExistsMissing = 103_286;
+        public const long ExistsFound = 149_011;
+        public const long LsFull = 1_194_622;
+        public const long NoSuch = 42_493;
+        public const long PwdElsewhere = 77_034;
     }
 }

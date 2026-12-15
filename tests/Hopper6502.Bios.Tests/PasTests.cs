@@ -12,7 +12,7 @@ namespace Hopper6502.Bios.Tests;
 /// </summary>
 public class PasTests
 {
-    private const double Hz = 14_000_000;
+    private const double Hz = HopperSbcV2.FastClockHz;
     private readonly ITestOutputHelper log;
 
     public PasTests(ITestOutputHelper log) { this.log = log; }
@@ -20,13 +20,13 @@ public class PasTests
     /// <summary>The cycles in Benchmarks/README.md ("Pascal"), from the Enter after the name to the next prompt.</summary>
     internal static class Recorded
     {
-        public const long Sieve = 14_606_134;
-        public const long Fibo = 800_651;
-        public const long Mandelbrot = 50_998_111;
-        public const long Nrl = 1_266_472;
-        public const long Crunch = 37_683_706;
-        public const long Nrlw = 615_009;
-        public const long Nrlr = 11_439_598;
+        public const long Sieve = 12_267_931;
+        public const long Fibo = 801_540;
+        public const long Mandelbrot = 50_985_440;
+        public const long Nrl = 1_267_091;
+        public const long Crunch = 37_676_436;
+        public const long Nrlw = 615_773;
+        public const long Nrlr = 11_437_445;
     }
 
     /// <summary>A card with pas and asm in /bin, /usr/include as Install /usr fills it, the samples in /usr/src/pas, and these files.</summary>
@@ -87,7 +87,7 @@ public class PasTests
         string text = BoardConsole.BeforePrompt(m.WaitFor("$ ", 20_000_000_000)).Replace("\r", "");
         long cycles = m.LastMatchCycle - start;
         log.WriteLine(text);
-        log.WriteLine($"{name} (Pascal): {cycles:N0} cycles, {cycles / Hz:F2} s at 14 MHz");
+        log.WriteLine($"{name} (Pascal): {cycles:N0} cycles, {cycles / Hz:F2} s at 14.7456 MHz");
         Assert.True(cycles <= recorded * 11 / 10, $"{name}: {cycles} cycles, recorded {recorded}");
         m.Disk.Check();
         return text;
@@ -210,11 +210,37 @@ public class PasTests
     }
 
     /// <summary>
-    /// tests/TestData/Pascal/records.pas: a type section (a record, another name for it, an array
-    /// type, an alias of integer), record variables, an array of records and one of an unnamed
-    /// record type, fields of integer, char, longint, boolean and real, whole-record copies, var
-    /// record parameters, and a field passed as a var integer.
+    /// Y loops (Pas.md, Pointer loops): for loops over an array of bytes to a constant, whose
+    /// statements keep Y, index [p], Y and step with INY. Across several pages, from a negative
+    /// low bound, reading the variable or not, one pass, none, and the variable after the loop.
     /// </summary>
+    [Fact]
+    public void YLoops()
+    {
+        const string source =
+            "program YL;\n" +
+            "var i, s, t : integer;\n  a : array[-3..700] of boolean;\n" +
+            "begin\n" +
+            "  for i := -3 to 700 do a[i] := i > 300;\n" +
+            "  s := 0;\n" +
+            "  for i := 5 to 650 do if a[i] then s := s + 1;\n" +
+            "  for i := 400 to 400 do a[i] := false;\n" +
+            "  for i := 500 to 499 do a[i] := false;\n" +
+            "  t := 0;\n" +
+            "  for i := -3 to 700 do if a[i] then t := t + 1;\n" +
+            "  WriteLn(s, ' ', t, ' ', i, ' ', a[399], a[400], a[401], a[-3])\n" +
+            "end.\n";
+        var m = Board(("usr/src/pas/yl.pas", source));
+        string built = Compile(m, "yl");
+        Assert.True(m.Disk.AllFiles().Any(f => f.Path == "/usr/src/pas/yl"), built);
+        string asm = System.Text.Encoding.ASCII.GetString(m.Disk.Read("usr/src/pas/yl.asm"));
+        Assert.Contains("], Y", asm);
+        Assert.Contains("INY", asm);
+        string text = m.Command("yl", 200_000_000).Replace("\r", "");
+        log.WriteLine(text);
+        Assert.Equal("350 399 700 TRUEFALSETRUEFALSE\n", text);
+    }
+
     /// <summary>
     /// div and mod, integer and longint, signed, against C#: sums over dividends from small to
     /// near the type's end and divisors on both sides of 256 (both truncate toward zero; mod has
@@ -280,6 +306,12 @@ public class PasTests
         Assert.Equal(expected, text);
     }
 
+    /// <summary>
+    /// tests/TestData/Pascal/records.pas: a type section (a record, another name for it, an array
+    /// type, an alias of integer), record variables, an array of records and one of an unnamed
+    /// record type, fields of integer, char, longint, boolean and real, whole-record copies, var
+    /// record parameters, and a field passed as a var integer.
+    /// </summary>
     [Fact]
     public void Records()
     {
