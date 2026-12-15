@@ -196,6 +196,9 @@ board at 14 MHz and timed the same way (from the Enter to the next prompt). The 
 `Applets/C/Samples/sieve.c`, `mandel.c`, `crunch.c` and `Fibo.c` (Fibo(16), the same work as
 `Fibo.asm`). Every build prints exactly what cc's build prints. Measured on main at `a5ab53e`.
 
+All three are cross-compilers: they run on a PC and only produce 6502 code. cc is the only one of
+the four that compiles on the board itself.
+
 | Benchmark | Compiler | Cycles | Seconds at 14 MHz | Bytes | Against cc |
 |---|---|---:|---:|---:|---:|
 | BYTE sieve | **cc (ours)** | 11,435,180 | 0.82 | 505 | 1 x |
