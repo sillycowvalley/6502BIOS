@@ -34,12 +34,18 @@ program CC2
 
     printOutputName()
     {
+        nameToStr();
+        Print.String();
+        Print.NewLine();
+    }
+
+    // STR = the output's name
+    nameToStr()
+    {
         LDA outputNameL
         STA ZP.STRL
         LDA outputNameH
         STA ZP.STRH
-        Print.String();
-        Print.NewLine();
     }
 
     const byte shift       = 0x5A;      // chainAsm: the prefix's length
@@ -87,10 +93,7 @@ program CC2
             CPY shift
             if (Z) { break; }
         }
-        LDA outputNameL
-        STA ZP.STRL
-        LDA outputNameH
-        STA ZP.STRH
+        nameToStr();
         Args.Chain();
     }
 
@@ -142,10 +145,7 @@ program CC2
             return;
         }
         // unfinished: delete it
-        LDA outputNameL
-        STA ZP.STRL
-        LDA outputNameH
-        STA ZP.STRH
+        nameToStr();
         File.Delete();
         LDA #(messageFailed % 256)
         STA ZP.STRL
