@@ -8,9 +8,10 @@ in one pass, and `asm` ([Asm.md](../../../Docs/Asm.md)) makes the program:
 Compiling sieve.pas
 Wrote sieve.asm
 /usr/src/pas/sieve: 428 bytes
-/usr/src/pas $ sieve
+/usr/src/pas $ time sieve
 10 iterations
 1899 primes
+real 1.04
 ```
 
 `pas sieve` reads `sieve.pas` (`.pas` is added to a name without an extension), writes

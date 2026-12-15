@@ -4,10 +4,7 @@
     ZP.NEXT0     0x16
     ZP.NEXT2     0x18
     ZP.STR       0x1E
-    Time.Millis  0x30
-    Time.Seconds 0x32
     Long.Add     0x34
-    Long.Sub     0x36
     Long.Print   0x3E
     Print.String 0x22
     
@@ -15,30 +12,15 @@
     STR0 "Noel's RetroLab Benchmark\n"
     STR1 "."
     STR2 "\n"
-    STR3 " ms\n"
-    STR4 " seconds\n"
 
 .MAIN
-    ENTER 14            ; push 14x zero bytes for locals below
+    ENTER 7             ; push 7 zero bytes for locals below
     
-    ; 14 bytes of locals:
+    ; 7 bytes of locals:
     ; s low at [BP+0]
     ; s high at [BP-2]
-    ; start low at [BP-4]
-    ; start high at [BP-6]
-    ; ss (seconds start) at [BP-8]
-    ; i at [BP-10]
-    ; j at [BP-11]
-    
-    ; start = millis()
-    SYSCALL Time.Millis
-    PUSHZQ ZP.TOP0
-    POPLQ -4
-    
-    ; ss = seconds()
-    SYSCALL Time.Seconds
-    PUSHZW ZP.TOP0
-    POPLW -8
+    ; i at [BP-4]
+    ; j at [BP-5]
     
     ; Print header
     PUSHD STR0
@@ -47,7 +29,7 @@
     
     ; for (i = 1; i <= 10; i++)
     PUSHB1
-    POPLB -10
+    POPLB -4
     
 outer_loop:
     ; s = 0 (reset NEXT, not the local)
@@ -57,22 +39,22 @@ outer_loop:
     
     ; for (j = 1; j <= 1000; j++)
     PUSHW1
-    POPLW -11
+    POPLW -5
     
 inner_loop:
     ; s = s + j
     
-    PUSHLW -11
+    PUSHLW -5
     PUSHW0
     POPZQ ZP.TOP0
     
     SYSCALLX Long.Add  ; NEXT (s) = NEXT (s) + TOP (j)
     
     ; j++
-    INCLW -11
+    INCLW -5
     
     ; j <= 1000?
-    PUSHLW -11
+    PUSHLW -5
     PUSHW 1000
     LEW
     BNZR inner_loop
@@ -83,10 +65,10 @@ inner_loop:
     SYSCALL Print.String
     
     ; i++
-    INCLB -10
+    INCLB -4
     
     ; i <= 10?
-    PUSHLB -10
+    PUSHLB -4
     PUSHB 10
     LEB
     BNZR outer_loop
@@ -108,51 +90,8 @@ inner_loop:
     POPZW ZP.STR
     SYSCALL Print.String
     
-    ; Print elapsed ms
-    SYSCALL Time.Millis
-    PUSHZQ ZP.TOP0
-    POPZQ ZP.NEXT0
-    
-    PUSHLQ -4
-    POPZQ ZP.TOP0
-    SYSCALL Long.Sub
-    
-    PUSHZQ ZP.NEXT0
-    POPZQ ZP.TOP0
-    SYSCALL Long.Print
-    
-    PUSHD STR3
-    POPZW ZP.STR
-    SYSCALL Print.String
-    
-    ; Print elapsed seconds  
-    SYSCALL Time.Seconds     ; Result in ZP.TOP (32-bit)
-    
-    ; Move current seconds to NEXT
-    PUSHZW ZP.TOP0
-    PUSHW0
-    POPZQ ZP.NEXT0
-    
-    ; Get saved start seconds to TOP
-    PUSHLW -8               ; Low word of saved seconds
-    PUSHW0                  ; High word (was never saved, assume 0)
-    POPZQ ZP.TOP0
-    
-    ; NEXT = NEXT - TOP (current - start)
-    SYSCALL Long.Sub
-    
-    ; Move result to TOP for printing
-    PUSHZQ ZP.NEXT0
-    POPZQ ZP.TOP0
-    
-    SYSCALL Long.Print
-    
-    PUSHD STR4
-    POPZW ZP.STR
-    SYSCALL Print.String
-    
     ; Clean up
-    DROPW DROPB DROPW DROPW DROPW DROPW DROPW
+    DROPW DROPB DROPW DROPW
     
     LEAVE
     HALT

@@ -1,6 +1,6 @@
 ; The integer Mandelbrot of Gordon's TinyBasic: 79 x 25 characters, numbers in fiftieths
 ; (fixed point, 50 = 1). The same work as C/Samples/mandel.c and Benchmarks/Mandelbrot.asm:
-; prints the picture and the time in ms.
+; prints the picture. Time it with the shell's time: `time mandel`.
 ;
 ;     for (y = -12; y <= 12; y++) {
 ;         for (x = -49; x <= 29; x++) {
@@ -32,15 +32,8 @@
 ; writes is a MULI or DIVI (signed, truncated toward zero, as TinyBasic's / is); 2 * is an
 ; add. The loops end on x == 30 and y == 13, which needs no signed compare.
 .CONST
-    ZP.TOP0         0x12
-    ZP.NEXT0        0x16
-    ZP.STR          0x1E
-    Print.String    0x22
     Print.Char      0x24
     Print.NewLine   0x28
-    Time.Millis     0x30
-    Long.Sub        0x36
-    Long.Print      0x3E
     
     ; the listing's variables, signed words
     VA              0x80
@@ -56,14 +49,10 @@
 
 .DATA
     byte GLYPHS 46, 44, 39, 126, 61, 43, 58, 59, 42, 37, 38, 36, 79, 88, 66, 35
-    MS " ms\n"
 
 .MAIN
-    ; locals: n, a byte at 0; start, a long at -1 (BP-1 to BP-4)
-    ENTER 5
-    SYSCALL Time.Millis ; start = millis()
-    PUSHZQ ZP.TOP0
-    POPLQ -1
+    ; locals: n, a byte at 0
+    ENTER 1
 
     PUSHW 0xFFF4        ; y = -12
     POPZW VY
@@ -187,21 +176,6 @@ show:
     NEW
     BNZR yLoop
 
-    SYSCALL Time.Millis ; printf("%ld ms\n", millis() - start)
-    PUSHZQ ZP.TOP0
-    POPZQ ZP.NEXT0
-    PUSHLQ -1
-    POPZQ ZP.TOP0
-    SYSCALL Long.Sub
-    PUSHZQ ZP.NEXT0
-    POPZQ ZP.TOP0
-    SYSCALL Long.Print
-    PUSHD MS
-    POPZW ZP.STR
-    SYSCALL Print.String
-
-    DROPW
-    DROPW
     DROPB
     LEAVE
     HALT

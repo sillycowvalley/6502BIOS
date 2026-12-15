@@ -5,7 +5,7 @@ from source files on the card:
 
 ```
 / $ asm /h/Benchmarks/Sieve.asm
-/h/Benchmarks/Sieve: 457 bytes
+/h/Benchmarks/Sieve: 316 bytes
 / $ /h/Benchmarks/Sieve
 10 iterations
 ...
@@ -21,7 +21,7 @@ The program is exactly what the IDE's assembler makes **without its optimiser**
 (`AssemblerOptions.Optimise = false`, [Assembler.md](Assembler.md#optimiser)), byte for byte:
 every method that is used, in the order it is first used from `Hopper()`, each with its own `RTS`,
 then the strings and arrays. It is a little larger and slower than the IDE's optimised build
-(Sieve: 457 bytes against 405).
+(Sieve: 316 bytes against 285).
 
 ## The language it takes
 
@@ -49,7 +49,7 @@ benchmarks and the samples (`Applets/Asm/Samples`) in `/usr/src/asm`, all in low
 ```
 / $ cd /usr/src/asm
 /usr/src/asm $ asm sieve.asm
-/usr/src/asm/sieve: 457 bytes
+/usr/src/asm/sieve: 316 bytes
 /usr/src/asm $ sieve
 ```
 
@@ -144,15 +144,15 @@ more than 10%.
 
 | Source | Cycles | Time | With pre-built units | Time |
 |---|---:|---:|---:|---:|
-| `sieve.asm` (5.2 KB, from `sieve.c`) | 4,751,298 | 0.34 s | 4,875,164 | 0.35 s |
+| `sieve.asm` (4.6 KB, from `sieve.c`) | 4,330,362 | 0.31 s | 4,454,275 | 0.32 s |
 | `snake.asm` (32.5 KB, from `snake.c`) | 25,725,126 | 1.84 s | 21,809,464 | 1.56 s |
-| `fmandel.asm` (12.7 KB, from `fmandel.c`) | 24,055,338 | 1.72 s | 18,977,808 | 1.36 s |
+| `fmandel.asm` (12.1 KB, from `fmandel.c`) | 23,672,507 | 1.69 s | 18,525,106 | 1.32 s |
 
 Without pre-built units, asm still looks once for `/usr/lib/images` at the start of a build
 ([AsmUnits.md](AsmUnits.md#figures)).
 
-`Benchmarks/Sieve.asm` (with the System units it uses) takes 0.86 s, whether its units are beside it
-or only in `/usr/include` (with Long's image).
+`Benchmarks/Sieve.asm` (with the System units it uses) takes 0.79 s with its units beside it, and
+0.77 s with them only in `/usr/include` (with Long's image).
 
 Where the time goes, for `snake.asm`: reading the files (the BIOS's `FileNextStream`, 256 bytes
 a call) is about 12%, turning lines into tokens about 25%, and sizing and writing the methods

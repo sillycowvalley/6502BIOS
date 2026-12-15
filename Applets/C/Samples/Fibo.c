@@ -1,4 +1,4 @@
-// Recursive Fibonacci benchmark
+// Recursive Fibonacci benchmark (time it with `time fibo`)
 int fibo(int n) {
     if (n <= 1) {
         return n;
@@ -7,22 +7,14 @@ int fibo(int n) {
 }
 
 void benchmark(char* name, int arg, int loops) {
-    long start;
     int result;
     int count;
-    long elapsed;
-    long avgS;
-
-    start = seconds();
 
     for (count = 0; count < loops; count++) {
         result = fibo(arg);
     }
 
-    elapsed = seconds() - start;
-    avgS = elapsed / loops;
-    printf("%s(%d) = %d in %ld seconds average\n",
-           name, arg, result, avgS);
+    printf("%s(%d) = %d\n", name, arg, result);
 }
 
 void main() {

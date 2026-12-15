@@ -521,7 +521,7 @@ public class MainWindowTests
         var window = Open(RunMode.BiosApplet, Path.Combine(TestPaths.Root, "Benchmarks", "NRL.asm"));
         window.SetProfiling(true);
         Assert.True(window.Start(debugging: false));
-        Pump(window, () => window.Console.ScreenText().Contains("seconds"), 120000);
+        Pump(window, () => window.Console.ScreenText().Contains("500500"), 120000);
         var profile = window.ProfileWindowForTest!;
         profile.Refresh();
         Dispatcher.UIThread.RunJobs();
