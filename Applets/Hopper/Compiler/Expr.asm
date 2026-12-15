@@ -673,13 +673,14 @@ unit Expr
                 LDY #0
                 Allocate();
                 PLA
-                STA [ZP.IDX]        // this: its type, not ref, no name
+                STA [ZP.IDX]        // this: its type, not ref, its name
                 LDY #1
                 LDA #0
                 STA [ZP.IDX], Y
-                LDA #0xFF
-                INY
+                thisName();
+                LDY #2
                 STA [ZP.IDX], Y
+                TXA
                 INY
                 STA [ZP.IDX], Y
                 CLC
@@ -843,6 +844,7 @@ unit Expr
                     {
                         INX
                         LDA typeUnits, X
+                        AND #0x7F
                         SEC
                         return;
                     }
@@ -862,6 +864,66 @@ unit Expr
                 if (C) { break; }
             }
         }
+    }
+
+    const byte[] nThis = { 4, 't', 'h', 'i', 's' };
+
+    // A, X = the number of the name "this" (0xFFFF: none); IDX, ACC and q kept
+    thisName()
+    {
+        LDA ZP.IDXL
+        PHA
+        LDA ZP.IDXH
+        PHA
+        LDA ZP.ACCL
+        PHA
+        LDA ZP.ACCH
+        PHA
+        LDA qL
+        PHA
+        LDA qH
+        PHA
+        LDA #(nThis % 256)
+        STA qL
+        LDA #(nThis / 256)
+        STA qH
+        STZ ZP.ACCL
+        STZ ZP.ACCH
+        loop
+        {
+            LDA ZP.ACCL
+            CMP Decls2.NameCountL
+            if (Z)
+            {
+                LDA ZP.ACCH
+                CMP Decls2.NameCountH
+                if (Z)
+                {
+                    LDA #0xFF
+                    STA ZP.ACCL
+                    STA ZP.ACCH
+                    break;
+                }
+            }
+            nameIs();
+            if (C) { break; }
+            INC ZP.ACCL
+            if (Z) { INC ZP.ACCH }
+        }
+        LDA ZP.ACCL
+        LDX ZP.ACCH
+        PLY
+        STY qH
+        PLY
+        STY qL
+        PLY
+        STY ZP.ACCH
+        PLY
+        STY ZP.ACCL
+        PLY
+        STY ZP.IDXH
+        PLY
+        STY ZP.IDXL
     }
 
     // each: the length, the letters, the type | 0x80
@@ -4171,7 +4233,15 @@ unit Expr
             INY
             LDA [ZP.TOP0], Y
             STA ZP.ACCH
-            IsUnitName();
+            LDA ZP.TOP0
+            PHA
+            LDA ZP.TOP1
+            PHA
+            IsUnitName();           // (TOP0-3 not kept)
+            PLY
+            STY ZP.TOP1
+            PLY
+            STY ZP.TOP0
             if (C) { CLC return; }
         }
         LDA xL
@@ -4260,7 +4330,191 @@ unit Expr
             STA NamedKind
             return;
         }
-        NotYet();                   // a property: later
+        // a property of no parameters: this unit's, or (a public name) another's
+        LDY #Ast.A
+        Field();
+        LDA ZP.ACCL
+        STA t2
+        LDA ZP.ACCH
+        STA t3
+        STZ t1
+        LDA CurUnit
+        propertyIn();
+        if (NC)
+        {
+            LDA t2
+            STA ZP.ACCL
+            LDA t3
+            STA ZP.ACCH
+            IsPublic();
+            if (NC) { LDA #(errUnknown % 256) LDY #(errUnknown / 256) fail(); }
+            LDX #0
+            loop
+            {
+                CPX Decls2.FileCount
+                if (Z) { LDA #(errUnknown % 256) LDY #(errUnknown / 256) fail(); }
+                CPX CurUnit
+                if (NZ)
+                {
+                    PHX
+                    TXA
+                    propertyIn();
+                    PLX
+                    if (C) { break; }
+                }
+                INX
+            }
+        }
+        STZ ZP.IDYL
+        STZ ZP.IDYH
+        callProperty();
+    }
+
+    // C set and ACC the property named t2/t3 of t1 parameters in unit A (the candidates kept:
+    // a property may be named inside another call's arguments while that call is chosen)
+    propertyIn()
+    {
+        TAX
+        STX t0
+        LDA Decls2.UnitFirstL, X
+        STA ZP.ACCL
+        LDA Decls2.UnitFirstH, X
+        STA ZP.ACCH
+        LDA Decls2.UnitCountL, X
+        STA ZP.TOP2
+        LDA Decls2.UnitCountH, X
+        STA ZP.TOP3
+        loop
+        {
+            LDA ZP.TOP2
+            ORA ZP.TOP3
+            if (Z) { CLC return; }
+            Decls2.InfoOf();
+            LDA [ZP.IDX]
+            CMP #Decls.KMethod
+            if (Z)
+            {
+                LDY #Decls2.OName
+                LDA [ZP.IDX], Y
+                CMP t2
+                if (Z)
+                {
+                    INY
+                    LDA [ZP.IDX], Y
+                    CMP t3
+                    if (Z)
+                    {
+                        LDA ZP.TOP2
+                        PHA
+                        LDA ZP.TOP3
+                        PHA
+                        LDA ZP.ACCL
+                        PHA
+                        LDA ZP.ACCH
+                        PHA
+                        isProperty();
+                        PLA
+                        STA ZP.ACCH
+                        PLA
+                        STA ZP.ACCL
+                        PLA
+                        STA ZP.TOP3
+                        PLA
+                        STA ZP.TOP2         // C kept
+                        if (C) { return; }
+                    }
+                }
+            }
+            INC ZP.ACCL
+            if (Z) { INC ZP.ACCH }
+            LDA ZP.TOP2
+            if (Z) { DEC ZP.TOP3 }
+            DEC ZP.TOP2
+        }
+    }
+
+    // C set if the method ACC is a property of t1 parameters
+    isProperty()
+    {
+        Signature();
+        LDY #Decls2.OValue
+        LDA [ZP.IDX], Y
+        CMP t1
+        if (NZ) { CLC return; }
+        LDY #Decls2.OTable
+        LDA [ZP.IDX], Y
+        STA qL
+        INY
+        LDA [ZP.IDX], Y
+        STA qH
+        LDY #5
+        LDA [q], Y
+        AND #Decls.FProperty
+        if (Z) { CLC return; }
+        SEC
+    }
+
+    // The node x names the property ACC (of the value whose node is IDY; IDY 0: none): x made
+    // that call (EmitInvoke's), resolved: an XCall, C the method, E 1, D the value as its argument,
+    // A x itself (no delegate's), B none. NamedKind NProperty.
+    callProperty()
+    {
+        LDA #NProperty
+        STA NamedKind
+        LDA #Ast.XCall
+        STA [x]
+        LDY #Ast.C
+        LDA ZP.ACCL
+        STA [x], Y
+        INY
+        LDA ZP.ACCH
+        STA [x], Y
+        LDY #Ast.E
+        LDA #1
+        STA [x], Y
+        LDY #Ast.A
+        LDA xL
+        STA [x], Y
+        INY
+        LDA xH
+        STA [x], Y
+        LDA #0
+        LDY #Ast.B
+        STA [x], Y
+        INY
+        STA [x], Y
+        LDY #Ast.D
+        STA [x], Y
+        INY
+        STA [x], Y
+        LDA ZP.IDYL
+        ORA ZP.IDYH
+        if (Z) { return; }
+        LDA ZP.IDYL
+        PHA
+        LDA ZP.IDYH
+        PHA
+        LDY #Ast.Line
+        LDA [x], Y
+        STA ZP.TOP0
+        INY
+        LDA [x], Y
+        STA ZP.TOP1
+        LDA #Ast.XArg
+        Ast.New();
+        if (NC) { Pass.OutOfMemory(); }
+        PLA
+        LDY #(Ast.A + 1)
+        STA [Ast.Node], Y
+        PLA
+        DEY
+        STA [Ast.Node], Y
+        LDY #Ast.D
+        LDA Ast.NodeL
+        STA [x], Y
+        INY
+        LDA Ast.NodeH
+        STA [x], Y
     }
 
     // A = the type of what is named (TypeOfNamed)
@@ -4290,7 +4544,12 @@ unit Expr
         if (Z) { LDA NamedType return; }
         CMP #NBuiltin
         if (Z) { LDA #Types.UInt return; }
-        NotYet();
+        // NProperty: its result
+        LDY #Ast.C
+        Field();
+        Signature();
+        LDY #Decls2.OType
+        LDA [ZP.IDX], Y
     }
 
     const string errNoMember = "has no such member";
@@ -4361,7 +4620,23 @@ unit Expr
                     STA NamedKind
                     return;
                 }
-                NotYet();           // Unit.Property: later
+                // Unit.Property
+                TXA
+                PHA
+                LDY #Ast.B
+                Field();
+                LDA ZP.ACCL
+                STA t2
+                LDA ZP.ACCH
+                STA t3
+                STZ t1
+                PLA
+                propertyIn();
+                if (NC) { LDA #(errNoMember % 256) LDY #(errNoMember / 256) fail(); }
+                STZ ZP.IDYL
+                STZ ZP.IDYH
+                callProperty();
+                return;
             }
         }
         // a value's member
@@ -4434,7 +4709,27 @@ unit Expr
             nameIs();
             if (C) { LDA #1 STA NamedL builtin(); return; }
         }
-        NotYet();                   // a property of a value: later
+        // a property of the value
+        LDA ZP.TOP2
+        STA t2
+        LDA ZP.TOP3
+        STA t3
+        LDA t0
+        receiverUnit();
+        if (C)
+        {
+            LDX #1
+            STX t1
+            propertyIn();
+        }
+        if (NC) { LDA #(errNoMember % 256) LDY #(errNoMember / 256) fail(); }
+        LDY #Ast.A
+        LDA [x], Y
+        STA ZP.IDYL
+        INY
+        LDA [x], Y
+        STA ZP.IDYH
+        callProperty();
     }
 
     builtin()
