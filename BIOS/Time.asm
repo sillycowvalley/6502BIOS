@@ -18,7 +18,11 @@ unit Time
         #if defined(CPU_6MHZ)
     const uint period = 6000 - 2;       // the v3 board at 6 MHz
         #else
+          #if defined(CPU_10MHZ)
+    const uint period = 10000 - 2;      // v2 with slower GALs or SRAMs (HopperSBCv2.md)
+          #else
     const uint period = 8000 - 2;       // CPU_8MHZ (v2 at bring-up)
+          #endif
         #endif
       #endif
     #endif

@@ -8,7 +8,7 @@ public static class Builds
 {
     private static readonly ConcurrentDictionary<string, Lazy<AssemblyResult>> cache = new();
 
-    /// <summary>The BIOS (BIOS/BIOS.asm) built for the v2 board at a clock (CPU_14MHZ, or CPU_8MHZ at bring-up).</summary>
+    /// <summary>The BIOS (BIOS/BIOS.asm) built for the v2 board at a clock (CPU_14MHZ, CPU_10MHZ at 10 MHz, or CPU_8MHZ at bring-up).</summary>
     public static AssemblyResult Bios(long clockHz = 14_000_000) =>
         Get(TestPaths.Repo("BIOS/BIOS.asm"), AssemblerOptions.HopperSbcDefinesFor(2, clockHz));
 

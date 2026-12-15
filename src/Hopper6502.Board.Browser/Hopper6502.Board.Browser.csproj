@@ -57,7 +57,7 @@
   <ItemGroup>
     <Content Include="..\..\Boards\HopperSBCv2\HopperSBCv2.pdf;..\..\Boards\HopperSBCv2\HopperSBCv2.zip;..\..\Boards\HopperSBCv2\HopperSBCv2.epro2;..\..\Boards\HopperSBCv2\HopperSBCv2_BOM.pdf" Link="wwwroot\files\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\Boards\HopperSBCv2\Infographics\HopperSBCv2_Bring_Up_Cheat_Sheet.png" Link="wwwroot\sheets\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="$(BoardReleaseFolder)files\hopper-bios-14mhz.bin;$(BoardReleaseFolder)files\hopper-bios-8mhz.bin;$(BoardReleaseFolder)files\hopper-bringup-roms.zip;$(BoardReleaseFolder)files\hopper-gal.zip;$(BoardReleaseFolder)files\hopper-kitchen-sink.zip"
+    <Content Include="$(BoardReleaseFolder)files\hopper-bios-14mhz.bin;$(BoardReleaseFolder)files\hopper-bios-10mhz.bin;$(BoardReleaseFolder)files\hopper-bios-8mhz.bin;$(BoardReleaseFolder)files\hopper-bringup-roms.zip;$(BoardReleaseFolder)files\hopper-gal.zip;$(BoardReleaseFolder)files\hopper-kitchen-sink.zip"
              Link="wwwroot\files\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

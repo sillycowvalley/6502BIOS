@@ -42,6 +42,7 @@ public sealed class BoardView : UserControl
             ("GAL files (zip)", "files/hopper-gal.zip"),
             ("Bring-up ROMs (zip)", "files/hopper-bringup-roms.zip"),
             ("BIOS, 14 MHz (.bin)", "files/hopper-bios-14mhz.bin"),
+            ("BIOS, 10 MHz (.bin)", "files/hopper-bios-10mhz.bin"),
             ("BIOS, 8 MHz (.bin)", "files/hopper-bios-8mhz.bin"),
             ("EasyEDA source", "files/HopperSBCv2.epro2"),
         }),

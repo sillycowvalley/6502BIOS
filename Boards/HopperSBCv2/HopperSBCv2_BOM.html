@@ -141,14 +141,14 @@
   <h2>Slower parts: which can, which BIOS</h2>
   <table class="speed">
     <tr><th>GALs (U5, U6, both the same)</th><th class="s">with CY7C199-15</th><th class="s">with CY7C199-35</th></tr>
-    <tr><td>GAL22V10D-7 or ATF22V10C-7 (as listed)</td><td class="s">14 MHz &middot; hopper-bios-14mhz.bin</td><td class="s">10 MHz &middot; hopper-bios-8mhz.bin</td></tr>
-    <tr><td>GAL22V10D-10 or ATF22V10C-10</td><td class="s">10 MHz &middot; hopper-bios-8mhz.bin</td><td class="s">10 MHz &middot; hopper-bios-8mhz.bin</td></tr>
+    <tr><td>GAL22V10D-7 or ATF22V10C-7 (as listed)</td><td class="s">14 MHz &middot; hopper-bios-14mhz.bin</td><td class="s">10 MHz &middot; hopper-bios-10mhz.bin</td></tr>
+    <tr><td>GAL22V10D-10 or ATF22V10C-10</td><td class="s">10 MHz &middot; hopper-bios-10mhz.bin</td><td class="s">10 MHz &middot; hopper-bios-10mhz.bin</td></tr>
     <tr><td>GAL22V10D-15 or ATF22V10C-15</td><td class="no">never</td><td class="no">never</td></tr>
   </table>
   <p class="note"><b>Never</b> a 14.31818 MHz can (above the CPU's 14 MHz). Fit <b>J1</b> above 8 MHz. U2, U3 are <b>0.3"</b> DIP-28 (CY7C199-15PC, -35PC):
-  a 0.6" 62256 does not fit. At 10 MHz the 8 MHz BIOS's clock runs 25 % fast. Why: HopperSBCv2.md, Slower parts.</p>
+  a 0.6" 62256 does not fit. Why: HopperSBCv2.md, Slower parts.</p>
 
-  <p class="note"><b>Programming:</b> U4 takes the BIOS (hopper-bios-8mhz.bin for bring-up, then hopper-bios-14mhz.bin); U5 and U6 take
+  <p class="note"><b>Programming:</b> U4 takes the BIOS (hopper-bios-8mhz.bin for bring-up, then hopper-bios-14mhz.bin, or hopper-bios-10mhz.bin for slower parts); U5 and U6 take
   HSBC2_DEC.jed and HSBC2_STB.jed. All from the board page's Build your own board. The full notes: HopperSBCv2.md and the bring-up guide.</p>
 </div>
 </body>
