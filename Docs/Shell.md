@@ -78,7 +78,7 @@ The commands Ken's shell has as programs are programs here too, in `Applets/Comm
 | `df` | The free space on the disk, in bytes |
 | `du [-s] [-a] [path...]` | The bytes a folder uses on the disk, with all in it: each folder in it, then the folder itself, a line each: the bytes, a tab, the path (`2048`, tab, `docs`). `-s`: only the folder named; `-a`: every file too. A file takes whole 512-byte sectors, as `df` counts them. No path: `.` |
 | `diskerr` | Why the last `disk error` happened (see below) |
-| `hd path` | Print the file in hex, 16 bytes to a line after the offset (`0180: 4C 23 0B ...`) |
+| `xd path` | Print the file in hex, 16 bytes to a line after the offset (`0180: 4C 23 0B ...`) |
 | `time command [args...]` | Run the command, then print the real time it took: `real 1.23` (seconds, to the hundredth). Printed also when the command fails (time then fails too); not after a Ctrl-C. The user LED (GPIO pin 0) is on while the command runs, off when it ends (after a Ctrl-C too). This is how the benchmarks are timed: `time sieve` |
 | `man [section] name...` | Show the manual's page for each name (below) |
 
