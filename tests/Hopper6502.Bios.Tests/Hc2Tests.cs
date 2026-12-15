@@ -23,7 +23,10 @@ public class Hc2Tests
     }
 
     /// <summary>HcTests' card with hc2, hc3, hasm and hvm in /bin too.</summary>
-    private static BiosMachine Card(params (string Path, string Text)[] files)
+    internal static BiosMachine Card(params (string Path, string Text)[] files) => Card(null, files);
+
+    /// <summary>The card, with more files written before it boots.</summary>
+    internal static BiosMachine Card(Action<CfDisk>? more, params (string Path, string Text)[] files)
     {
         var m = new BiosMachine(boot: false);
         m.Disk.Write("bin/hc", Builds.Applet("Hopper/Compiler/hc.asm").Image, true);
@@ -38,6 +41,7 @@ public class Hc2Tests
                 m.Disk.Write(disk + "/" + Path.GetFileName(file).ToLowerInvariant(), File.ReadAllBytes(file).Where(b => b != (byte)'\r').ToArray(), false);
         foreach (var (path, text) in files)
             m.Disk.Write(path, Encoding.ASCII.GetBytes(text.Replace("\r", "")), false);
+        more?.Invoke(m.Disk);
         m.Boot();
         return m;
     }

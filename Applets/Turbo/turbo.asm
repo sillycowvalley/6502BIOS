@@ -2,7 +2,8 @@ program Turbo
 {
     // turbo [file]: a programming environment in the shape of Turbo Pascal 3's, after Ken's
     // turbo (Docs/Man/man1/turbo.1). A menu from which single keys edit the program (edit), compile it
-    // (cc for a .c, which chains cc2 and asm; pas for a .pas, which chains asm) and run it.
+    // (cc for a .c, which chains cc2 and asm; pas for a .pas, which chains asm; hc for a .hs, which
+    // chains hc2, hc3 and hasm) and run it (a Hopper program through hvm). A .hs opens in he.
     //
     // The BIOS runs one program at a time, so turbo cannot call edit or a compiler and wait. It queues
     // two quiet lines ('@': no prompt, no echo) with Chain instead, the tool and then
@@ -40,7 +41,7 @@ program Turbo
     const byte line   = 0xD7;               // 0xD7-0xD8: the line of a compile error
     const byte lineH  = 0xD8;
     const byte runAfter = 0xD9;             // 1: R's compile, which runs the program next
-    const byte lang     = 0xDA;             // the source's language: 0 C (cc), 1 Pascal (pas)
+    const byte lang     = 0xDA;             // the source's language: 0 C (cc), 1 Pascal (pas), 2 Hopper (hc)
     const byte extLen   = 0xDB;             // splitName: the extension's length
     const byte extAt    = 0xDC;             // and where it would start
     const byte exitStatus = 0xDD;             // afterCompile: the compile's exit status
@@ -93,6 +94,7 @@ program Turbo
 
     const string sLanguage = "Hopper 6502 C";
     const string sPascal   = "Hopper 6502 Pascal";
+    const string sHopper   = "Hopper 6502 Hopper";
     const string sVersion  = "Version 1.0";
     const string sBoard    = "Hopper 6502 SBC";
     const string sLicence  = "MIT licence";
@@ -120,7 +122,7 @@ program Turbo
     const string sPressEsc = " Press <ESC>";
 
     const string sNoWork   = "No work file.";
-    const string sNotC     = "Not a .c or .pas file.";
+    const string sNotC     = "Not a .c, .pas or .hs file.";
     const string sNotCmd   = "Not a command.";
     const string sNoDir    = "No such directory.";
     const string sFailed   = "Compilation failed.";
@@ -131,8 +133,12 @@ program Turbo
     const string cEdit     = "@edit ";      // '@': quiet lines (Docs/Shell.md)
     const string cCc       = "@cc ";          // the compilers, by lang
     const string cPas      = "@pas ";
+    const string cHc       = "@hc ";
+    const string cHe       = "@he ";        // the editor for a .hs
+    const string cHvm      = "@hvm ";       // a Hopper program runs through hvm
     const string extC      = ".c";
     const string extPas    = ".pas";
+    const string extHs     = ".hs";
     const string cResume   = "!turbo -r ";   // '!': quiet, and kept by a break (Ctrl-C comes back to turbo)
     const string cQuiet    = "@";
     const string sLine     = "line ";         // cc's "Line N:", pas's "line N:"
@@ -468,10 +474,17 @@ program Turbo
         if (C)
         {
             LDX lang
-            if (NZ)
+            CPX #1
+            if (Z)
             {
                 LDA #(sPascal % 256)
                 LDY #(sPascal / 256)
+            }
+            CPX #2
+            if (Z)
+            {
+                LDA #(sHopper % 256)
+                LDY #(sHopper / 256)
             }
         }
         printAY();
@@ -880,12 +893,21 @@ program Turbo
     }
 
     // p = the file, line = its line (0: none), A = the phase to come back to: chains
-    // "edit file [line]" and "turbo -r <phase>". C set when they are queued.
+    // "edit file [line]" ("he" for a .hs) and "turbo -r <phase>". C set when they are queued.
     chainEdit()
     {
         PHA
-        LDA #(cEdit % 256)
-        LDY #(cEdit / 256)
+        isHs();
+        if (C)
+        {
+            LDA #(cHe % 256)
+            LDY #(cHe / 256)
+        }
+        else
+        {
+            LDA #(cEdit % 256)
+            LDY #(cEdit / 256)
+        }
         startLine();
         appendP();
         LDA line
@@ -902,6 +924,33 @@ program Turbo
         }
         PLA
         chainWithResume();
+    }
+
+    // C set if the file p ends with ".hs"
+    isHs()
+    {
+        LDY #0
+        loop
+        {
+            LDA [p], Y
+            if (Z) { break; }
+            INY
+        }
+        CPY #4
+        if (NC) { CLC return; }
+        DEY
+        LDA [p], Y
+        CMP #'s'
+        if (NZ) { CLC return; }
+        DEY
+        LDA [p], Y
+        CMP #'h'
+        if (NZ) { CLC return; }
+        DEY
+        LDA [p], Y
+        CMP #'.'
+        if (NZ) { CLC return; }
+        SEC
     }
 
     // The line in lineBuf, then "turbo -r " and A. C set when both are queued.
@@ -1033,7 +1082,7 @@ program Turbo
     }
 
     // p = the source (the main file, else the work file), nameBuf = the program's name (the
-    // source without ".c" or ".pas") and lang its language. C clear (said why) when there is
+    // source without ".c", ".pas" or ".hs") and lang its language. C clear (said why) when there is
     // none or it is neither.
     source()
     {
@@ -1067,7 +1116,7 @@ program Turbo
     }
 
     // p = a file name: nameBuf = it without its extension and lang = its language, C set; C
-    // clear when it is not a .c or .pas file.
+    // clear when it is not a .c, .pas or .hs file.
     splitName()
     {
         LDY #0
@@ -1087,6 +1136,11 @@ program Turbo
         LDA #(extPas % 256)
         LDY #(extPas / 256)
         LDX #1
+        hasExt();
+        if (C) { return; }
+        LDA #(extHs % 256)
+        LDY #(extHs / 256)
+        LDX #2
         hasExt();
     }
 
@@ -1143,10 +1197,17 @@ program Turbo
         LDA #(cCc % 256)
         LDY #(cCc / 256)
         LDX lang
-        if (NZ)
+        CPX #1
+        if (Z)
         {
             LDA #(cPas % 256)
             LDY #(cPas / 256)
+        }
+        CPX #2
+        if (Z)
+        {
+            LDA #(cHc % 256)
+            LDY #(cHc / 256)
         }
         startLine();
         appendP();
@@ -1221,6 +1282,13 @@ program Turbo
     {
         LDA #(cQuiet % 256)
         LDY #(cQuiet / 256)
+        LDX lang
+        CPX #2
+        if (Z)
+        {
+            LDA #(cHvm % 256)
+            LDY #(cHvm / 256)
+        }
         startLine();
         LDA pL
         PHA
@@ -1465,6 +1533,14 @@ program Turbo
         LDA ZP.TOP1
         PHA
         figure();
+        LDA lang
+        CMP #2
+        if (Z)                          // a Hopper program is hvm's data: no address range
+        {
+            PLA
+            PLA
+            return;
+        }
         LDA #(sCodeFrom % 256)
         LDY #(sCodeFrom / 256)
         printAY();
@@ -1491,6 +1567,9 @@ program Turbo
     {
         STZ line
         STZ lineH
+        LDA lang
+        CMP #2
+        if (Z) { hopperError(); return; }
         LDX #0                          // "line " (either case)?
         loop
         {
@@ -1609,6 +1688,87 @@ program Turbo
             if (Z) { break; }
         }
         editTarget();
+        LDA #'e'
+        chainEdit();
+        if (C)
+        {
+            LDA #'-'                    // turbo returns
+            STA phase
+        }
+    }
+
+    // errBuf = hc's line, "path(N): message" (the path may be a unit the program uses): it stands
+    // under the menu as it is, and he opens that file on line N (the work and main files stay)
+    hopperError()
+    {
+        LDA #(errBuf % 256)
+        STA ZP.STRL
+        LDA #(errBuf / 256)
+        STA ZP.STRH
+        setMessage();
+        LDX #0                          // its '(', within the first 63 characters
+        loop
+        {
+            LDA errBuf, X
+            if (Z) { drawMenu(); return; }
+            CMP #'('
+            if (Z) { break; }
+            STA nameBuf, X
+            INX
+            CPX #63
+            if (Z) { drawMenu(); return; }
+        }
+        STZ nameBuf, X
+        INX
+        loop                            // the number
+        {
+            LDA errBuf, X
+            SEC
+            SBC #'0'
+            CMP #10
+            if (C) { break; }
+            PHA
+            LDA line                    // line = line * 10 + digit
+            STA ZP.TOP0
+            LDA lineH
+            STA ZP.TOP1
+            ASL line
+            ROL lineH
+            ASL line
+            ROL lineH
+            CLC
+            LDA line
+            ADC ZP.TOP0
+            STA line
+            LDA lineH
+            ADC ZP.TOP1
+            STA lineH
+            ASL line
+            ROL lineH
+            PLA
+            CLC
+            ADC line
+            STA line
+            if (C) { INC lineH }
+            INX
+        }
+        LDA errBuf, X
+        CMP #')'
+        if (NZ) { drawMenu(); return; }
+        drawMenu();
+        LDA #(sPressEsc % 256)
+        LDY #(sPressEsc / 256)
+        printAY();
+        loop
+        {
+            Keyboard.GetKey();
+            CMP # Key.Escape
+            if (Z) { break; }
+        }
+        LDA #(nameBuf % 256)
+        STA pL
+        LDA #(nameBuf / 256)
+        STA pH
         LDA #'e'
         chainEdit();
         if (C)
