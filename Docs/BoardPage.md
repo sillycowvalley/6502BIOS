@@ -30,7 +30,7 @@ opens a tab.
 |-------|------------|------|
 | Kitchen sink (zip) | All of the below in one zip, with a README | built |
 | Bring-up guide | The bring-up infosheet, shown in the middle | `Boards/HopperSBCv2/Infographics` |
-| Parts list and notes (.md) | The board's description: parts, memory map, timing | `Boards/HopperSBCv2/HopperSBCv2.md` |
+| Parts list (PDF) | The bill of materials on one A4 page: every part, with quantities, sockets, headers and what goes off the board | `Boards/HopperSBCv2/HopperSBCv2_BOM.pdf`, printed from its HTML beside it |
 | Schematic (PDF) | The schematic | `Boards/HopperSBCv2/HopperSBCv2.pdf` |
 | Gerbers (zip) | The board's Gerber and drill files, to order the PCB | `Boards/HopperSBCv2/HopperSBCv2.zip` |
 | GAL files (zip) | Both GALs' `.jed` files (and their `.PLD` sources), for bring-up stage 3 | `Boards/HopperSBCv2/GAL` |

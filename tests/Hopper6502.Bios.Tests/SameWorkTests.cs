@@ -170,7 +170,7 @@ public class SameWorkTests
         public const long MandelbrotC = 59_631_507;
         public const long MandelbrotVm = 84_552_544;
         public const long SieveVm = 81_767_196;
-        public const long CrunchAsm = 56_942_014;
+        public const long CrunchAsm = 29_340_435;
         public const long CrunchC = 52_932_903;
         public const long CrunchVm = 93_828_371;
     }

@@ -67,30 +67,119 @@ program Crunch
     const string startingText = "Starting:\n";
     const string finishedText = "Finished.\n";
 
-    // dN = dN / dV (unsigned 16 bit), dR = dN % dV
+    // dN = dN / dV (unsigned 16 bit), dR = dN % dV: shift and subtract, a pass for each
+    // quotient bit that can be set. A divisor under 256 keeps the remainder in A (C its 9th
+    // bit); when the dividend's high byte is under the divisor, the quotient's high byte is 0
+    // and the remainder starts as that byte: 8 passes. A divisor of 256 or more makes a
+    // quotient under 256: 8 passes, the remainder starting as the high byte.
     // Munts: A, X, Y
     udivide()
     {
-        STZ dRL
+        LDA dVH
+        if (Z)
+        {
+            LDA dNH
+            CMP dVL
+            if (C)
+            {
+                // the quotient's high byte is not 0: 16 passes
+                LDX #16
+                LDA #0
+                loop
+                {
+                    ASL dNL
+                    ROL dNH
+                    ROL A
+                    if (C)
+                    {
+                        SBC dVL                 // (C set: no borrow in)
+                        INC dNL
+                    }
+                    else
+                    {
+                        CMP dVL
+                        if (C)
+                        {
+                            SBC dVL
+                            INC dNL
+                        }
+                    }
+                    DEX
+                    if (Z) { break; }
+                }
+                STA dRL
+                STZ dRH
+                return;
+            }
+            STZ dNH
+            LDX #8
+            loop
+            {
+                ASL dNL
+                ROL A
+                if (C)
+                {
+                    SBC dVL                     // (C set: no borrow in)
+                    INC dNL
+                }
+                else
+                {
+                    CMP dVL
+                    if (C)
+                    {
+                        SBC dVL
+                        INC dNL
+                    }
+                }
+                DEX
+                if (Z) { break; }
+            }
+            STA dRL
+            STZ dRH
+            return;
+        }
+        // a divisor of 256 or more
+        LDA dNH
+        STA dRL
         STZ dRH
-        LDX #16
+        STZ dNH
+        if (Z)
+        {
+            // a dividend under 256: the quotient is 0
+            LDA dNL
+            STA dRL
+            STZ dNL
+            return;
+        }
+        LDX #8
         loop
         {
             ASL dNL
-            ROL dNH
             ROL dRL
             ROL dRH
             LDA dRL
-            SEC
-            SBC dVL
-            TAY
-            LDA dRH
-            SBC dVH
             if (C)
             {
+                SBC dVL                         // (C set: past 16 bits, so past the divisor)
+                STA dRL
+                LDA dRH
+                SBC dVH
                 STA dRH
-                STY dRL
                 INC dNL
+            }
+            else
+            {
+                SEC
+                SBC dVL
+                TAY
+                LDA dRH
+                SBC dVH
+                if (C)
+                {
+                    STA dRH
+                    STY dRL
+                    INC dNL
+                }
             }
             DEX
             if (Z) { break; }
