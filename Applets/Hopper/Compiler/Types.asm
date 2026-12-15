@@ -6,7 +6,7 @@ unit Types
     // record or delegate type. A type is made once (Intern), so two types are the same type when
     // they are the same number, but for arrays (a size of 0 meets any size).
 
-    friend HC2, Compile, Output, Expr, Decls2, Emit, Parse, Ast;
+    friend HC2, HC3, Compile, Output, Expr, Decls2, Emit, Parse, Types, Ast, Spell, Bind, HstOut, Gen, Stmt, HstIn;
 
     // TypeKind
     const byte KVoid      = 0;
@@ -102,7 +102,7 @@ unit Types
             INX
         }
         CPX #maxTypes
-        if (C) { LDA #(errTypes % 256) LDY #(errTypes / 256) HC2.Fail(); }
+        if (C) { LDA #(errTypes % 256) LDY #(errTypes / 256) Pass.Message(); }
         LDA NewKind
         STA kinds, X
         LDA NewElement

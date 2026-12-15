@@ -4,15 +4,12 @@ unit Expr
     // for function): names and calls resolved, constants folded (Fold), types inferred (Infer) and
     // the code emitted (Emit, EmitAs). What is not ported yet stops with "not supported yet".
 
-    friend HC2, Compile, Output, Decls2, Emit, Parse, Types, Ast;
+    friend HC2, HC3, Compile, Output, Expr, Decls2, Emit, Parse, Types, Ast, Spell, Bind, HstOut, Gen, Stmt, HstIn;
 
     const byte exprSlots = 0xA0;            // 0xA0-0xBF (Compile shares them)
     const byte CurUnit   = exprSlots+0;
     const byte MethodL   = exprSlots+1;     // the method being compiled (its declaration)
     const byte MethodH   = exprSlots+2;
-    const byte NextSlot  = exprSlots+3;
-    const byte ArgSlots  = exprSlots+4;
-    const byte ObjectCount = exprSlots+5;
     const byte Depth     = exprSlots+6;     // the scopes open
     const byte VarCount  = exprSlots+7;
     const uint x         = exprSlots+8;     // the expression node
@@ -76,26 +73,10 @@ unit Expr
     const byte VParam = 6;
     const byte VDepth = 7;
 
-    // the object slots the function lets go (Emit parts: kind, value)
-    const byte[] objectSlots = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-                                 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
-
     // the candidates of a call (declarations, 2 bytes each)
     const byte maxCandidates = 16;
     const byte[] candidates = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
     const byte[] candidateCount = { 0 };
-
-    // the strings in the program's data: each its length byte's address (Str.n is the n-th)
-    const byte maxStrings = 128;
-    const byte[] stringsL = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-                              0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-                              0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-                              0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
-    const byte[] stringsH = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-                              0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-                              0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-                              0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
-    const byte[] StringCount = { 0 };
 
     const string errNotYet    = "not supported yet on the board's compiler";
     const string errUnknown   = "not known here";
@@ -104,7 +85,6 @@ unit Expr
     const string errVoid      = "a method has no value";
     const string errConvert   = "the value does not convert";
     const string errVars      = "too many locals";
-    const string errStrings   = "too many strings";
     const string errInfo      = "out of memory for the declarations' information";
     const string errAnswers   = "answers a value: use it, or discard it with '_ ='";
     const string errService   = "has no VM service yet";
@@ -1594,128 +1574,25 @@ unit Expr
         }
     }
 
-    // The method ACC called with the arguments ACC2 (the list in TOP0/1): each argument, then the
-    // service's code or CALL (EmitInvoke). The method queued to be compiled.
-    EmitInvoke()
-    {
-        LDA ZP.ACCL
-        PHA
-        LDA ZP.ACCH
-        PHA
-        Signature();
-        LDY #Decls2.OPointer
-        LDA [ZP.IDX], Y
-        STA qL
-        INY
-        LDA [ZP.IDX], Y
-        STA qH
-        // each argument as its parameter's type
-        loop
-        {
-            LDA ZP.TOP0
-            ORA ZP.TOP1
-            if (Z) { break; }
-            LDY #1
-            LDA [q], Y
-            if (NZ) { NotYet(); }   // ref arguments: later
-            LDA qL
-            PHA
-            LDA qH
-            PHA
-            LDA ZP.TOP0
-            PHA
-            LDA ZP.TOP1
-            PHA
-            LDA xH
-            PHA
-            LDA xL
-            PHA
-            LDY #Ast.A
-            LDA [ZP.TOP0], Y
-            STA xL
-            INY
-            LDA [ZP.TOP0], Y
-            STA xH
-            LDA [q]
-            EmitAs();
-            PLA
-            STA xL
-            PLA
-            STA xH
-            PLA
-            STA ZP.TOP1
-            PLA
-            STA ZP.TOP0
-            PLA
-            STA qH
-            PLA
-            STA qL
-            CLC
-            LDA qL
-            ADC #4
-            STA qL
-            if (C) { INC qH }
-            LDY #Ast.Next
-            LDA [ZP.TOP0], Y
-            TAX
-            INY
-            LDA [ZP.TOP0], Y
-            STA ZP.TOP1
-            STX ZP.TOP0
-        }
-        PLA
-        STA ZP.ACCH
-        PLA
-        STA ZP.ACCL
-        Decls2.InfoOf();
-        LDY #Decls2.OTable
-        LDA [ZP.IDX], Y
-        STA qL
-        INY
-        LDA [ZP.IDX], Y
-        STA qH
-        LDY #5
-        LDA [q], Y
-        AND #Decls.FSystem
-        if (NZ) { Library(); return; }
-        // CALL its label, and queued
-        LDA #OpCodes.OpCode.CALL
-        STA Emit.OpByte
-        STZ Emit.OpExt
-        LDA #Emit.PFunction
-        STA Emit.Part1
-        LDA ZP.ACCL
-        STA Emit.Value1L
-        LDA ZP.ACCH
-        STA Emit.Value1H
-        STZ Emit.Part2
-        Emit.Op();
-        Decls2.InfoOf();
-        LDY #Decls2.OFlags
-        LDA [ZP.IDX], Y
-        AND #Decls2.FQueued
-        if (Z)
-        {
-            LDA [ZP.IDX], Y
-            ORA #Decls2.FQueued
-            STA [ZP.IDX], Y
-            Compile.Enqueue();
-        }
-    }
-
     // ---- the library (Library.cs): a system; member's code by its key ----
 
-    // the system; method ACC: its code
+    // The system; method ACC: its VM code into its information record (OSysOp, OSysOperand):
+    // the opcode (an EXT one with 0x80 in OSysFlags... see Decls2), the operand (0xFF none, 0xFE: no
+    // code at all). Found by its key in library (Library.cs).
     Library()
     {
-        Output.Key();               // the key "Unit.Name(types)" in Output.Buffer, its length X
+        LDA ZP.ACCL
+        PHA
+        LDA ZP.ACCH
+        PHA
+        Spell.Key();                // the key in Spell.Buffer, its length X
         LDA #(library % 256)
-        STA ZP.IDXL
+        STA qL
         LDA #(library / 256)
-        STA ZP.IDXH
+        STA qH
         loop
         {
-            LDA [ZP.IDX]
+            LDA [q]
             if (Z) { LDA #(errService % 256) LDY #(errService / 256) fail(); }
             STA t0                  // the key's length
             CPX t0
@@ -1725,11 +1602,31 @@ unit Expr
                 loop
                 {
                     CPY t0
-                    if (Z) { libraryCode(); return; }
+                    if (Z)
+                    {
+                        // found: the opcode and operand after the key
+                        PLA
+                        STA ZP.ACCH
+                        PLA
+                        STA ZP.ACCL
+                        Decls2.InfoOf();
+                        LDY t0
+                        INY
+                        LDA [q], Y
+                        PHA
+                        INY
+                        LDA [q], Y
+                        LDY #Decls2.OSysOperand
+                        STA [ZP.IDX], Y
+                        PLA
+                        LDY #Decls2.OSysOp
+                        STA [ZP.IDX], Y
+                        return;
+                    }
                     INY
-                    LDA [ZP.IDX], Y
+                    LDA [q], Y
                     DEY
-                    CMP Output.Buffer, Y
+                    CMP Spell.Buffer, Y
                     if (NZ) { break; }
                     INY
                 }
@@ -1738,42 +1635,10 @@ unit Expr
             LDA t0
             CLC
             ADC #3
-            ADC ZP.IDXL
-            STA ZP.IDXL
-            if (C) { INC ZP.IDXH }
+            ADC qL
+            STA qL
+            if (C) { INC qH }
         }
-    }
-
-    // the entry at IDX matched: its code (the 2 bytes after the key: the opcode, the operand
-    // (0xFF none) - SYS n, or READB and friends)
-    libraryCode()
-    {
-        LDY t0
-        INY
-        LDA [ZP.IDX], Y
-        STA Emit.OpByte
-        STZ Emit.OpExt
-        INY
-        LDA [ZP.IDX], Y
-        CMP #0xFE
-        if (Z) { return; }          // no code: a directory is its path
-        CMP #0xFF
-        if (Z)
-        {
-            STZ Emit.Part1
-        }
-        else
-        {
-            STA Emit.Value1L
-            STZ Emit.Value1H
-            LDA #Emit.PNumber
-            STA Emit.Part1
-        }
-        STZ Emit.Part2
-        LDA Emit.OpByte
-        CMP #0xFF                   // an EXT opcode: READB and friends
-        if (Z) { NotYet(); }
-        Emit.Op();
     }
 
     // each: the key's length, the key, the opcode, the operand (0xFF none, 0xFE no code at all)
@@ -1822,299 +1687,4 @@ unit Expr
         27, 'D','i','r','e','c','t','o','r','y','.','p','a','t','h','O','f','(','d','i','r','e','c','t','o','r','y',')', 0, 0xFE,
         0 };
 
-    // ---- code ----
-
-    // The expression x as the type A: inferred, emitted, widened (EmitAs)
-    EmitAs()
-    {
-        PHA                         // the target
-        LDA expected
-        PHA
-        TSX
-        LDA 0x0102, X               // the target
-        STA expected
-        Infer();
-        STA t0                      // its type
-        CMP #Types.Void
-        if (Z) { LDA #(errVoid % 256) LDY #(errVoid / 256) fail(); }
-        TSX
-        LDA 0x0102, X
-        TAX
-        LDA t0
-        PHA
-        Types.Widens();
-        PLA
-        if (NC) { LDA #(errConvert % 256) LDY #(errConvert / 256) fail(); }
-        PHA                         // the type
-        Emit();
-        TSX
-        LDA 0x0103, X               // the target (under the type and the old expected)
-        TAX
-        PLA
-        widen();
-        PLA
-        STA expected
-        PLA
-    }
-
-    // the code that widens a value of type A to type X (Widen)
-    widen()
-    {
-        STA t0
-        TXA
-        Types.Kind();
-        CMP #Types.KFloat
-        if (Z) { NotYet(); }
-        CMP #Types.KLong
-        if (NZ) { return; }
-        LDA t0
-        Types.Kind();
-        CMP #Types.KLong
-        if (Z) { return; }
-        CMP #Types.KInt
-        if (Z) { LDA #OpCodes.ExtOpCode.WIDEN } else { LDA #OpCodes.ExtOpCode.WIDENU }
-        extOp();
-    }
-
-    // an EXT instruction, the byte A, no operand
-    extOp()
-    {
-        STA Emit.OpByte
-        LDA #1
-        STA Emit.OpExt
-        STZ Emit.Part1
-        STZ Emit.Part2
-        Emit.Op();
-    }
-
-    // an instruction A with no operand
-    op()
-    {
-        STA Emit.OpByte
-        STZ Emit.OpExt
-        STZ Emit.Part1
-        STZ Emit.Part2
-        Emit.Op();
-    }
-
-    // an instruction A with the operand: Emit part X, value Y (low) (high byte 0)
-    opPart()
-    {
-        STA Emit.OpByte
-        STZ Emit.OpExt
-        STX Emit.Part1
-        STY Emit.Value1L
-        STZ Emit.Value1H
-        STZ Emit.Part2
-        Emit.Op();
-    }
-
-    // The expression x's code where expected is wanted (Emit): A its type
-    Emit()
-    {
-        Infer();
-        PHA
-        Fold();
-        if (C)
-        {
-            PLA
-            PHA
-            emitConstant();
-            PLA
-            return;
-        }
-        KindOf();
-        switch (A)
-        {
-            case Ast.XName:
-            {
-                ResolveName();
-                Load();
-                PLA
-                return;
-            }
-            case Ast.XCall:
-            {
-                ResolveCall();
-                LDY #Decls2.OType
-                LDA [ZP.IDX], Y
-                CMP #Types.Void
-                if (Z) { LDA #(errVoid % 256) LDY #(errVoid / 256) fail(); }
-                LDY #Ast.C
-                Field();
-                LDA ZP.ACCL
-                PHA
-                LDA ZP.ACCH
-                PHA
-                LDY #Ast.D
-                Field();
-                LDA ZP.ACCL
-                STA ZP.TOP0
-                LDA ZP.ACCH
-                STA ZP.TOP1
-                PLA
-                STA ZP.ACCH
-                PLA
-                STA ZP.ACCL
-                EmitInvoke();
-                PLA
-                return;
-            }
-        }
-        NotYet();
-    }
-
-    // the constant F as the type A (EmitConstant)
-    emitConstant()
-    {
-        Types.Kind();
-        CMP #Types.KString
-        if (Z)
-        {
-            stringLabel();          // A = its number (1..)
-            TAY
-            LDA #OpCodes.OpCode.PUSHC
-            LDX #Emit.PString
-            opPart();
-            return;
-        }
-        CMP #Types.KLong
-        if (Z) { NotYet(); }
-        CMP #Types.KFloat
-        if (Z) { NotYet(); }
-        LDA FValue0
-        LDX FValue1
-        PushWord();
-    }
-
-    // the word A (low), X (high): PUSHI0, PUSHI1, PUSHIM1, PUSHIB or PUSHI (PushWord)
-    PushWord()
-    {
-        STA t0
-        STX t1
-        ORA t1
-        if (Z) { LDA #OpCodes.OpCode.PUSHI0 op(); return; }
-        LDA t1
-        if (Z)
-        {
-            LDA t0
-            CMP #1
-            if (Z) { LDA #OpCodes.OpCode.PUSHI1 op(); return; }
-            TAY
-            LDA #OpCodes.OpCode.PUSHIB
-            LDX #Emit.PNumber
-            opPart();
-            return;
-        }
-        CMP #0xFF
-        if (Z)
-        {
-            LDA t0
-            CMP #0xFF
-            if (Z) { LDA #OpCodes.OpCode.PUSHIM1 op(); return; }
-        }
-        LDA #OpCodes.OpCode.PUSHI
-        STA Emit.OpByte
-        STZ Emit.OpExt
-        LDA #Emit.PNumber
-        STA Emit.Part1
-        LDA t0
-        STA Emit.Value1L
-        LDA t1
-        STA Emit.Value1H
-        STZ Emit.Part2
-        Emit.Op();
-    }
-
-    // A = the label number of the string FText (StringLabel): Str.n, n the first use's place
-    stringLabel()
-    {
-        LDX #0
-        loop
-        {
-            CPX StringCount
-            if (Z) { break; }
-            LDA stringsL, X
-            STA qL
-            LDA stringsH, X
-            STA qH
-            sameText();
-            if (C) { INX TXA return; }
-            INX
-        }
-        CPX #maxStrings
-        if (C) { LDA #(errStrings % 256) LDY #(errStrings / 256) fail(); }
-        LDA FTextL
-        STA stringsL, X
-        LDA FTextH
-        STA stringsH, X
-        INC StringCount
-        INX
-        TXA
-    }
-
-    // C set if the strings at q and FText (each a length, then the characters) are the same
-    sameText()
-    {
-        LDA FTextL
-        STA ZP.TOP0
-        LDA FTextH
-        STA ZP.TOP1
-        LDA [q]
-        CMP [ZP.TOP0]
-        if (NZ) { CLC return; }
-        TAY
-        loop
-        {
-            CPY #0
-            if (Z) { SEC return; }
-            LDA [q], Y
-            CMP [ZP.TOP0], Y
-            if (NZ) { CLC return; }
-            DEY
-        }
-    }
-
-    // the value named (Load)
-    Load()
-    {
-        LDA NamedKind
-        CMP #NVariable
-        if (Z)
-        {
-            LDX NamedL
-            VarAt();
-            LDY #VRef
-            LDA [q], Y
-            if (NZ) { LDA #OpCodes.OpCode.PUSHRL loadSlot(); return; }
-            LDY #VType
-            LDA [q], Y
-            PHA
-            Types.IsObject();
-            PLA
-            if (C) { LDA #OpCodes.OpCode.PUSHLR loadSlot(); return; }
-            Types.Slots();
-            CMP #2
-            if (Z) { LDA #OpCodes.OpCode.PUSHLL } else { LDA #OpCodes.OpCode.PUSHL }
-            loadSlot();
-            return;
-        }
-        NotYet();
-    }
-
-    // the instruction A with the variable at q's slot
-    loadSlot()
-    {
-        STA Emit.OpByte
-        STZ Emit.OpExt
-        LDY #VPart
-        LDA [q], Y
-        STA Emit.Part1
-        INY
-        LDA [q], Y
-        STA Emit.Value1L
-        STZ Emit.Value1H
-        STZ Emit.Part2
-        Emit.Op();
-    }
 }

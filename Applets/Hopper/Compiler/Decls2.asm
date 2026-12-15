@@ -1,21 +1,22 @@
 unit Decls2
 {
     // hc2's view of name.hsy (hc.asm describes it): the names, the files' tokens and each unit's
-    // declarations, read into tables once (Load), and the memory after them shared out: the trees
-    // (Ast), what is worked out about the declarations as they are used (Info), and the items (Emit).
+    // declarations, read into tables once (Load); the memory after them, up to the trees' fixed
+    // area (Ast.Area), holds what is worked out about the declarations as they are used (Info).
     //
     // A declaration's information, 16 bytes (Info):
     //   0  its kind (Decls.KConst ...)          1  its unit
     //   2  its name (2 bytes)                    4  its table in name.hsy (2 bytes: its kind byte)
     //   6  flags: Busy 1, Done 2, Used 4, Queued 8, Built 16 (its constructor queued)
     //   7  a type: a const's, a global's, a method's result, an enum's, record's or delegate's own
-    //   8  4 bytes: a const's value; a record's slots (8); a method's parameter count (8)
+    //   8  4 bytes: a const's value; a record's slots (8); a method's parameter count (8), and a
+    //      system; method's VM code: its opcode (9) and operand (10: 0xFF none, 0xFE no code)
     //   12 2 bytes: a const's text (a string's length byte); a method's or delegate's parameters,
     //      a record's members, an enum's members (in Info's area)
     //   14 a method's overload number (1: none, k: ".k" after its name)
     //   15 a method's argument slots
 
-    friend HC2, Compile, Output, Expr, Emit, Parse, Types, Ast;
+    friend HC2, HC3, Compile, Output, Expr, Decls2, Emit, Parse, Types, Ast, Spell, Bind, HstOut, Gen, Stmt, HstIn;
 
     const byte FBusy   = 1;
     const byte FDone   = 2;
@@ -30,6 +31,8 @@ unit Decls2
     const byte OFlags    = 6;
     const byte OType     = 7;
     const byte OValue    = 8;
+    const byte OSysOp    = 9;
+    const byte OSysOperand = 10;
     const byte OPointer  = 12;
     const byte OOverload = 14;
     const byte OArgSlots = 15;
@@ -75,8 +78,6 @@ unit Decls2
     const byte[] path = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                           0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
 
-    const uint astSize  = 4096;             // a method's trees
-    const uint infoSize = 2048;             // what is worked out about declarations
 
     // the next byte of name.hsy: A (p on)
     byte()
@@ -122,28 +123,28 @@ unit Decls2
         TYA
         ADC freeH
         STA freeH
-        CMP HC2.blockEndH
+        CMP Pass.blockEndH
         if (Z)
         {
             LDA freeL
-            CMP HC2.blockEndL
+            CMP Pass.blockEndL
         }
         if (C)
         {
-            if (NZ) { HC2.OutOfMemory(); }
+            if (NZ) { Pass.OutOfMemory(); }
         }
     }
 
-    // name.hsy at HC2.ptr, free memory from IDX: its tables read. C clear if it is not an .hsy.
+    // name.hsy at Pass.ptr, free memory from IDX: its tables read. C clear if it is not an .hsy.
     Load()
     {
         LDA ZP.IDXL
         STA freeL
         LDA ZP.IDXH
         STA freeH
-        LDA HC2.ptrL
+        LDA Pass.ptrL
         STA pL
-        LDA HC2.ptrH
+        LDA Pass.ptrH
         STA pH
         byte();
         CMP #'H'
@@ -275,43 +276,20 @@ unit Decls2
             STA DeclareOrder, X
             INX
         }
-        // the rest: the trees, the information area, then the items
-        LDA freeL
-        STA ZP.IDXL
-        LDA freeH
-        STA ZP.IDXH
-        LDA #(astSize % 256)
-        STA ZP.ACCL
-        LDA #(astSize / 256)
-        STA ZP.ACCH
+        // the rest: the trees (at their fixed place), and the information area up to them
         Ast.Init();
-        LDA #(astSize % 256)
-        LDY #(astSize / 256)
-        take();
-        LDA #(infoSize % 256)
-        LDY #(infoSize / 256)
-        take();
-        LDA ZP.IDXL
+        LDA freeL
         STA Expr.InfoFreeL
-        LDA ZP.IDXH
+        LDA freeH
         STA Expr.InfoFreeH
-        LDA freeL
+        LDA #(Ast.Area % 256)
         STA Expr.InfoEndL
-        LDA freeH
+        LDA #(Ast.Area / 256)
         STA Expr.InfoEndH
-        // the items: the rest of the block
-        LDA freeL
-        STA ZP.IDXL
+        // everything so far below the trees
         LDA freeH
-        STA ZP.IDXH
-        SEC
-        LDA HC2.blockEndL
-        SBC freeL
-        STA ZP.ACCL
-        LDA HC2.blockEndH
-        SBC freeH
-        STA ZP.ACCH
-        Emit.Init();
+        CMP #(Ast.Area / 256)
+        if (C) { Pass.OutOfMemory(); }
         SEC
     }
 

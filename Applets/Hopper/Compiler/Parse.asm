@@ -7,7 +7,7 @@ unit Parse
     // precedence climbing, which makes the trees Parser.Binary makes without its ten levels of
     // recursion (the 6502's stack is 256 bytes).
 
-    friend HC2, Compile, Output, Expr, Decls2, Emit, Types, Ast;
+    friend HC2, HC3, Compile, Output, Expr, Decls2, Emit, Parse, Types, Ast, Spell, Bind, HstOut, Gen, Stmt, HstIn;
 
     const byte parseSlots = 0x60;           // 0x60-0x6F
     const uint cur        = parseSlots+0;   // the token being read
@@ -1424,17 +1424,38 @@ unit Parse
         {
             LDA #Ast.XString
             node();
-            // the string: its length byte in the tokens
+            push();
+            // the string copied into the trees' area (hc3 has no tokens): its length, its characters
+            LDY #1
+            LDA [cur], Y
             CLC
-            LDA curL
             ADC #1
+            LDY #0
+            Ast.Bytes();            // IDX
+            if (NC) { LDA #(errNodes % 256) LDY #(errNodes / 256) fail(); }
+            LDY #1
+            LDA [cur], Y
+            TAX                     // its length
+            INX                     // and the length byte
+            LDY #1
+            loop
+            {
+                LDA [cur], Y
+                DEY
+                STA [ZP.IDX], Y
+                INY
+                INY
+                DEX
+                if (Z) { break; }
+            }
+            LDA ZP.IDXL
+            STA ZP.ACCL
+            LDA ZP.IDXH
+            STA ZP.ACCH
             LDY #Ast.A
-            STA [Ast.Node], Y
-            LDA curH
-            ADC #0
-            INY
-            STA [Ast.Node], Y
+            setTop();
             skip();
+            pop();
             return;
         }
         CMP #Tokens.TName
