@@ -16,20 +16,27 @@ may be left off) to Hopper Assembly in one pass, writing
 beside it, and chains
 .B asm
 .IR name .asm
-(see
+as a quiet line (see
 .BR sh (1)),
 which makes the program
 .IR name ,
 ready to run.
 An error says its line and stops the chain: no
 .IR name .asm
-is left and nothing runs.
+is left, nothing runs, and the exit status is a failure (see
+.BR sh (1)).
 .PP
 The language is Ken's Bucky Pascal, Turbo Pascal 3.0's: integer, longint, real (single
-precision), boolean, char, one-dimensional global arrays, typed string constants, procedures
-and functions with value parameters (recursive), if, while, repeat, for, Write and WriteLn with
-field widths, and the builtins Chr, Ord, Odd, Abs, Sqr, Succ and Pred.
-Not yet: type, records, sets, pointers, string variables, files, var parameters, case.
+precision), boolean, char, strings (string[n], string), records, one-dimensional global arrays,
+named types, typed string constants, procedures
+and functions with value and var parameters (recursive), if, while, repeat, for, case, Write
+and WriteLn with field widths, and the builtins Chr, Ord, Odd, Abs, Sqr, Succ, Pred, Length,
+Copy, Pos and Concat.
+Not yet: sets, pointers, strings and records in routines, string or record fields, with,
+files.
+A program pas makes stops on Ctrl+C or the NMI button, back to the shell (or to
+.BR turbo (1),
+which chained it).
 .TP
 .B \-r
 Run the program too, if it compiled and assembled: the
@@ -49,8 +56,7 @@ The benchmarks in Pascal are in
 /usr/src/pas $ pas sieve
 Compiling sieve.pas
 Wrote sieve.asm
-/usr/src/pas $ asm sieve.asm
-sieve: 428 bytes
+/usr/src/pas/sieve: 463 bytes
 /usr/src/pas $ sieve
 .fi
 .SH FILES
@@ -63,10 +69,15 @@ the assembly
 .TP
 /usr/include/pas
 the Pascal runtime
+.TP
+/.turbo.err
+while it is there, an error line is also written to it, for
+.BR turbo (1)
 .SH "SEE ALSO"
 .BR asm (1),
 .BR cc (1),
-.BR time (1)
+.BR time (1),
+.BR turbo (1)
 .SH DIAGNOSTICS
 .B "line"
 .IB n :

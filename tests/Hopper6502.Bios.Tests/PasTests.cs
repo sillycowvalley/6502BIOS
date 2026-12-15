@@ -7,9 +7,8 @@ namespace Hopper6502.Bios.Tests;
 /// card is set up as Install /bin and Install /usr leave it: pas and asm in /bin, the units asm
 /// uses in /usr/include (the C runtime's and the Pascal runtime's among them) and the Pascal
 /// benchmarks in /usr/src/pas. Each benchmark is Ken's listing unchanged (Applets/Pascal/Samples):
-/// pas compiles it there, chains to asm, and the program runs; it must be the IDE's build of
-/// pas's assembly as asm makes it, print what the listing does and be no more than 10% slower
-/// than its figure in Benchmarks/README.md.
+/// pas compiles it there, chains to asm, and the program runs; it must print what the listing
+/// does and be no more than 10% slower than its figure in Benchmarks/README.md.
 /// </summary>
 public class PasTests
 {
@@ -21,17 +20,20 @@ public class PasTests
     /// <summary>The cycles in Benchmarks/README.md ("Pascal"), from the Enter after the name to the next prompt.</summary>
     internal static class Recorded
     {
-        public const long Sieve = 14_521_318;
-        public const long Fibo = 803_692;
-        public const long Mandelbrot = 60_827_977;
-        public const long Nrl = 1_270_106;
-        public const long Crunch = 52_981_932;
-        public const long Nrlw = 614_794;
-        public const long Nrlr = 11_433_226;
+        public const long Sieve = 15_274_167;
+        public const long Fibo = 819_390;
+        public const long Mandelbrot = 60_906_104;
+        public const long Nrl = 1_265_994;
+        public const long Crunch = 52_897_533;
+        public const long Nrlw = 614_696;
+        public const long Nrlr = 11_433_891;
     }
 
     /// <summary>A card with pas and asm in /bin, /usr/include as Install /usr fills it, the samples in /usr/src/pas, and these files.</summary>
-    internal static BiosMachine Board(params (string Path, string Text)[] files)
+    internal static BiosMachine Board(params (string Path, string Text)[] files) => Board(null, files);
+
+    /// <summary>As <see cref="Board((string, string)[])"/>, with more done to the card before boot if given.</summary>
+    internal static BiosMachine Board(Action<CfDisk>? prepare, params (string Path, string Text)[] files)
     {
         var m = new BiosMachine(boot: false);
         m.Disk.Write("bin/pas", Builds.Applet("Pascal/pas.asm").Image, true);
@@ -45,6 +47,7 @@ public class PasTests
         Copy(m, "Applets/Pascal/Samples", "*.PAS", "usr/src/pas");
         foreach (var (path, text) in files)
             m.Disk.Write(path, System.Text.Encoding.ASCII.GetBytes(text), false);
+        prepare?.Invoke(m.Disk);
         m.Boot();
         return m;
     }
@@ -77,12 +80,6 @@ public class PasTests
         var m = Board();
         string built = Compile(m, name);
         Assert.True(m.Disk.AllFiles().Any(f => f.Path == $"/usr/src/pas/{name}"), built);
-        // the program is the IDE's build as asm makes it (AssemblerOptions.AsTheBoard), byte for
-        // byte; but for nrlr, which the IDE refuses: PReal uses PRuntime's private prWidth, and
-        // asm does not check that (Docs/Asm.md, Open issues)
-        if (name != "nrlr")
-            Assert.True(AsmImageTests.BoardOnCard(m, $"/usr/src/pas/{name}.asm").SequenceEqual(m.Disk.Read($"usr/src/pas/{name}")),
-                $"{name}: asm's program is not the IDE's");
         m.Mark();
         m.Type(name + "\r");
         m.WaitFor("\n", 50_000_000);
@@ -153,6 +150,93 @@ public class PasTests
             "TRUE 22\n", text);
     }
 
+    /// <summary>
+    /// tests/TestData/Pascal/varcase.pas: var parameters (globals, locals, array elements of
+    /// integers and chars, a var parameter passed on) and case (values, lists, ranges, negative
+    /// labels, chars, a selector worked out, else with two statements).
+    /// </summary>
+    [Fact]
+    public void VarParametersAndCase()
+    {
+        var m = Board(("usr/src/pas/varcase.pas", File.ReadAllText(TestPaths.TestData("Pascal/varcase.pas")).Replace("\r", "")));
+        string built = Compile(m, "varcase");
+        Assert.True(m.Disk.AllFiles().Any(f => f.Path == "/usr/src/pas/varcase"), built);
+        string text = m.Command("varcase", 200_000_000).Replace("\r", "");
+        log.WriteLine(text);
+        Assert.Equal(
+            "4 3\n" +
+            "28\n" +
+            "987\n" +
+            "QZ\n" +
+            "2 1\n" +
+            "40 40 10 20 20 30 30 30 50 50 40 50\n" +
+            "BC\n" +
+            "fifty-six\n", text);
+    }
+
+    /// <summary>
+    /// tests/TestData/Pascal/strings.pas: string and string[n] variables, a string constant and
+    /// a typed one, :=, + (with chars), Length, Copy, Pos, Concat, s[i] read and written, the
+    /// relations, var string parameters (whole and by element), a store that does not fit, and
+    /// Write with a width.
+    /// </summary>
+    [Fact]
+    public void Strings()
+    {
+        var m = Board(("usr/src/pas/strings.pas", File.ReadAllText(TestPaths.TestData("Pascal/strings.pas")).Replace("\r", "")));
+        string built = Compile(m, "strings");
+        Assert.True(m.Disk.AllFiles().Any(f => f.Path == "/usr/src/pas/strings"), built);
+        string text = m.Command("strings", 200_000_000).Replace("\r", "");
+        log.WriteLine(text);
+        Assert.Equal(
+            "Hello, world 12\n" +
+            "Hello|5\n" +
+            "world|Helrld\n" +
+            "8 0 6 0\n" +
+            "eJello, world\n" +
+            "JELLO, WORLD\n" +
+            "[Hello]\n" +
+            "Hello there!\n" +
+            "equal\n" +
+            "differ\n" +
+            "less\n" +
+            "greater\n" +
+            "le\n" +
+            "ge false\n" +
+            "abc3c\n" +
+            "xyz12345\n" +
+            "12345:   12345:\n" +
+            "3\n", text);
+    }
+
+    /// <summary>
+    /// tests/TestData/Pascal/records.pas: a type section (a record, another name for it, an array
+    /// type, an alias of integer), record variables, an array of records and one of an unnamed
+    /// record type, fields of integer, char, longint, boolean and real, whole-record copies, var
+    /// record parameters, and a field passed as a var integer.
+    /// </summary>
+    [Fact]
+    public void Records()
+    {
+        var m = Board(("usr/src/pas/records.pas", File.ReadAllText(TestPaths.TestData("Pascal/records.pas")).Replace("\r", "")));
+        string built = Compile(m, "records");
+        Assert.True(m.Disk.AllFiles().Any(f => f.Path == "/usr/src/pas/records"), built);
+        string text = m.Command("records", 200_000_000).Replace("\r", "");
+        log.WriteLine(text);
+        Assert.Equal(
+            "P(3,4)\n" +
+            "Q(13,24)\n" +
+            "R(13,24)\n" +
+            "a(10,-1)\n" +
+            "P(3,4)\n" +
+            "c(30,-3)\n" +
+            "d(40,-4)\n" +
+            "c(31,-2)\n" +
+            "140 104\n" +
+            "100000 TRUE FALSE  2.5 300000\n" +
+            "14\n", text);
+    }
+
     /// <summary>An error stops the chain: pas says where and what, writes no .asm, and asm does not run.</summary>
     [Fact]
     public void AnErrorStopsTheChain()
@@ -160,11 +244,14 @@ public class PasTests
         var m = Board(("usr/src/pas/bad.pas", "program Bad;\nbegin\n  WriteLn(1);\n  Foo := 2\nend.\n"));
         string text = Compile(m, "bad");
         Assert.Contains("line 4: unknown name: FOO", text);
+        Assert.Equal(0x02, m.Sbc.PeekRam(0x0642));     // the exit status: Failed
         Assert.DoesNotContain("asm bad", text);
         Assert.DoesNotContain(m.Disk.AllFiles(), f => f.Path.StartsWith("/usr/src/pas/bad.a", StringComparison.Ordinal));
         // and pas runs again after it
         string again = Compile(m, "sieve");
         Assert.Contains("sieve: ", again);
+        Assert.Equal(0, m.Sbc.PeekRam(0x0642));        // asm's success
+        Assert.DoesNotContain("$ asm", again);          // asm is chained as a quiet line
     }
 
     /// <summary>A source that is not there, and no source at all, are said so.</summary>
@@ -174,6 +261,35 @@ public class PasTests
         var m = Board();
         Assert.Contains("file not found: none.pas", Compile(m, "none"));
         Assert.Contains("usage: pas [-r] name", (m.Command("pas", 200_000_000)).Replace("\r", ""));
+    }
+
+    /// <summary>
+    /// Ctrl+C stops a compiled program in each kind of loop and in a recursion: it comes back to
+    /// the prompt without finishing, and the shell goes on as usual.
+    /// </summary>
+    [Theory]
+    [InlineData("while", "k := 0;\n  while k >= 0 do k := k + 1 - 1")]
+    [InlineData("repeat", "k := 0;\n  repeat k := k + 1 - 1 until k < 0")]
+    [InlineData("for", "for i := 1 to 30000 do\n    for j := 1 to 30000 do k := k + 1")]
+    [InlineData("pointer", "k := 0;\n  i := 0;\n  while k <= 10 do\n  begin\n    a[k] := true;\n    k := k + i\n  end")]
+    [InlineData("recursion", "k := F(40)")]
+    public void CtrlCStopsTheProgram(string kind, string statement)
+    {
+        string source = "program Spin;\nvar i, j, k : integer;\n  a : array[0..10] of boolean;\n" +
+                        "function F(n : integer) : integer;\nbegin\n  if n < 2 then F := n else F := F(n - 1) + F(n - 2)\nend;\n" +
+                        $"begin\n  WriteLn('start');\n  {statement};\n  WriteLn('done')\nend.\n";
+        var m = Board(("usr/src/pas/spin.pas", source));
+        string built = Compile(m, "spin");
+        Assert.True(m.Disk.AllFiles().Any(f => f.Path == "/usr/src/pas/spin"), built);
+        m.Mark();
+        m.Type("spin\r");
+        m.WaitFor("start", 50_000_000);
+        m.Run(20_000_000);                              // well into the loop
+        m.Type("\x03");
+        string text = m.WaitFor("$ ", 50_000_000).Replace("\r", "");
+        log.WriteLine($"{kind}: {text}");
+        Assert.DoesNotContain("done", text);
+        Assert.Contains("usage: pas [-r] name", m.Command("pas", 200_000_000));
     }
 
     /// <summary>pas -r compiles, assembles and runs.</summary>

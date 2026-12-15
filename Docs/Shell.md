@@ -7,7 +7,7 @@ and disk space, then shows the prompt: the current folder, then ` $ `. The disk 
 (here a 32 MB card):
 
 ```
-system ready 1.3
+system ready 1.4
 memory 54526 bytes free
 disk 33389568 bytes free
 / $ cd bin
@@ -29,7 +29,7 @@ prompt `> `, `DIR` and `DEL` built in, plus `FLASH`, `RX` and `TX` ([below](#fla
 - A line can be up to 63 characters.
 
 After a command the shell prints the message for any error left in `LastError` (for
-example `error file not found`) and clears it.
+example `file not found`) and clears it.
 
 ## Names and paths
 
@@ -79,7 +79,7 @@ The commands Ken's shell has as programs are programs here too, in `Applets/Comm
 | `du [-s] [-a] [path...]` | The bytes a folder uses on the disk, with all in it: each folder in it, then the folder itself, a line each: the bytes, a tab, the path (`2048`, tab, `docs`). `-s`: only the folder named; `-a`: every file too. A file takes whole 512-byte sectors, as `df` counts them. No path: `.` |
 | `diskerr` | Why the last `disk error` happened (see below) |
 | `hd path` | Print the file in hex, 16 bytes to a line after the offset (`0180: 4C 23 0B ...`) |
-| `time command [args...]` | Run the command, then print the real time it took: `real 1.23` (seconds, to the hundredth). Printed also when the command fails (time then fails too); not after a Ctrl-C |
+| `time command [args...]` | Run the command, then print the real time it took: `real 1.23` (seconds, to the hundredth). Printed also when the command fails (time then fails too); not after a Ctrl-C. This is how the benchmarks are timed: `time sieve` |
 | `man [section] name...` | Show the manual's page for each name (below) |
 
 A program given several paths (`rm`, `rmdir`, `mkdir`, `mv`, `cp`, `touch`, `cat`, `more`, `head`, `tail`, `wc`, `grep`, `du`) reports one that fails
@@ -95,8 +95,9 @@ and dates (the board has no clock). The shell's line takes only letters, digits,
 needs other characters is left out too: `grep`'s patterns (`^ $ * [ ] \`; the text is matched as
 it is) and `tail +n`.
 
-The tools `cc` (C: [CC.md](../Applets/C/Docs/CC.md)), `vasm`, `vm`, `edit`, `asm` (Hopper Assembly on the board: [Asm.md](Asm.md)), `mku` (its pre-built units: [AsmUnits.md](AsmUnits.md#made-on-the-board-mku)) and `int` (Integer BASIC:
-[Int.md](../Applets/Int/Docs/Int.md)) are in
+The tools `cc` (C: [CC.md](../Applets/C/Docs/CC.md)), `vasm`, `vm`, `edit`, `asm` (Hopper Assembly on the board: [Asm.md](Asm.md)), `mku` (its pre-built units: [AsmUnits.md](AsmUnits.md#made-on-the-board-mku)), `int` (Integer BASIC:
+[Int.md](../Applets/Int/Docs/Int.md)) and `turbo` (a Turbo Pascal 3-style menu that edits,
+compiles and runs a C or Pascal program: `man turbo`) are in
 `/bin` too, and `receive`: `receive path` saves what arrives on the serial port as hex digit
 pairs (ended by `.`) as the file `path`; `receive` alone takes the IDE's packed stream of files
 ([IDE.md](IDE.md#the-transfer-format)). Either way a file is saved only once all of it has arrived
@@ -145,10 +146,10 @@ Any other first word is a program:
 1. A name without a `/` is looked for in the current folder, then in `/bin` (as Ken's shell does).
    A name with a `/` is used as written.
 2. A file with the executable flag is loaded at `0x0B00` and called (with one FileLoad, straight
-   from the card). A program too big for the RAM gives `error out of memory` and nothing runs.
+   from the card). A program too big for the RAM gives `out of memory` and nothing runs.
 3. A file with the VM flag (written by `vasm`) runs through `vm`: the command line becomes
    `vm path ...`, and `vm` is found the same way (current folder, then `/bin`).
-4. Otherwise `error file not found` is printed.
+4. Otherwise `file not found` is printed.
 
 When the program returns the shell re-creates the heap and closes any open file.
 
@@ -165,7 +166,7 @@ assembler, so one command does both:
 /c $ cc sieve
 Compiling sieve.c
 Wrote sieve.asm
-sieve: 539 bytes
+sieve: 485 bytes
 /c $
 ```
 
@@ -191,13 +192,13 @@ real 0.20
 | What | Behaviour |
 |------|-----------|
 | Echo | The shell prints its prompt and then the line, exactly as if it had been typed, and nothing else (not for a quiet line) |
-| Quiet | A line that starts with `@` gets no prompt and no echo. The `@` is dropped (it is not a name character, so it cannot be typed) |
+| Quiet | A line that starts with `@` (or `!`, below) gets no prompt and no echo. The `@` or `!` is dropped (not a name character, so it cannot be typed) |
 | Running | The line is read as if typed: built-in commands, the current folder then `/bin`, arguments as usual |
 | Order | A program's lines run in the order it chained them, ahead of the lines waiting when it started |
 | Cancel | An empty line cancels the lines the program chained (not the ones it found waiting) |
 | Room | 120 bytes: each line takes its length + 1. A line over 63 characters, or one that does not fit, is refused (`filename too long`) and the program's own lines are cancelled |
 | Errors | A program that fails does not stop the lines after it. A program that should only run after a success is chained by the step that succeeded (`asm -r`). The next line can see the failure in the exit status (below) |
-| Break | Ctrl-C or the NMI button at any time while a program runs drops every waiting line: nothing more runs |
+| Break | Ctrl-C or the NMI button at any time while a program runs drops the waiting lines up to the first that starts with `!`, which is kept and runs (quiet, as `@`): a program's way back after a break. Without a `!` line every waiting line goes and nothing more runs. `turbo` chains its own line back as `!turbo -r ...` |
 
 ### Exit status
 
@@ -216,7 +217,7 @@ A program fails by returning with `LastError` not 0: a BIOS error it did not cle
 
 | Program | Fails when |
 |---------|------------|
-| `cc`, `cc2` | The source is missing or does not compile, the output cannot be written, a chained line is refused |
+| `cc`, `cc2`, `pas` | The source is missing or does not compile, the output cannot be written, a chained line is refused |
 | `asm`, `mku` | The usage is wrong, the source does not assemble, the program (or image) cannot be written, mku refuses the unit |
 | `cmp` | The files differ, or one cannot be read |
 | `grep` | No line was selected, or a file cannot be read |

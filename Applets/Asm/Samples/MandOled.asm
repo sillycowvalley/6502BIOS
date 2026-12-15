@@ -3,7 +3,7 @@ program MandOled
     // The Mandelbrot set in IEEE floats on a 128 x 64 OLED, in Hopper Assembly: the same picture
     // as Applets/C/Samples/fmandel.c. Each point is iterated z = z * z + c up to 24 times with
     // System/Float.asm; a point that never escapes is drawn with the C runtime's COled unit.
-    // It fills in 8 rows at a time and prints the time; any key stops it.
+    // It fills in 8 rows at a time; any key stops it.
     //
     // Build it on the board, where Install /usr put the units it uses:
     //     cd /usr/src/asm
@@ -26,7 +26,6 @@ program MandOled
     const byte zy    = 0x7C;
     const byte xx    = 0x80;
     const byte yy    = 0x84;
-    const byte start = 0x88;            // millis() at the start (a long)
     const byte px    = 0x8C;
     const byte py    = 0x8D;
     const byte n     = 0x8E;
@@ -43,7 +42,6 @@ program MandOled
 
     const string noOled  = "No OLED on the I2C header\n";
     const string stopped = "Stopped\n";
-    const string ms      = " ms\n";
 
     // NEXT = the float at zero page X
     loadNext()
@@ -225,15 +223,6 @@ program MandOled
         }
         COled.Clear();
         COled.Show();
-        CIo.Millis();
-        LDX #3
-        loop
-        {
-            LDA ZP.TOP0, X
-            STA start, X
-            DEX
-            if (MI) { break; }
-        }
         LDA #(topY % 256)               // cy = -1.25
         LDY #(topY / 256)
         loadConst();
@@ -279,24 +268,5 @@ program MandOled
             CMP #64
             if (Z) { break; }
         }
-        // the time: millis() - start
-        CIo.Millis();
-        SEC                             // (no loop: CPX would change the borrow)
-        LDA ZP.TOP0
-        SBC start
-        STA ZP.TOP0
-        LDA ZP.TOP1
-        SBC start + 1
-        STA ZP.TOP1
-        LDA ZP.TOP2
-        SBC start + 2
-        STA ZP.TOP2
-        LDA ZP.TOP3
-        SBC start + 3
-        STA ZP.TOP3
-        CPrint.PrintLong();
-        LDA #(ms % 256)
-        LDY #(ms / 256)
-        CPrint.Text();
     }
 }

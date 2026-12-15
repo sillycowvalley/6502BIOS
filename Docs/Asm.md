@@ -5,7 +5,7 @@ from source files on the card:
 
 ```
 / $ asm /h/Benchmarks/Sieve.asm
-/h/Benchmarks/Sieve: 429 bytes
+/h/Benchmarks/Sieve: 290 bytes
 / $ /h/Benchmarks/Sieve
 10 iterations
 ...
@@ -22,7 +22,7 @@ The program is exactly what the IDE's assembler makes with **the optimisations a
 method that is used, in the order it is first used from `Hopper()`, each optimised on its own
 ([Optimiser](#optimiser)), then the strings and arrays. The IDE's own build also copies methods
 into their callers, so it is a little smaller, and faster where that saves a call in a loop
-(Sieve: 429 bytes against 405).
+(Sieve: 290 bytes against 285).
 
 ## The language it takes
 
@@ -50,7 +50,7 @@ benchmarks and the samples (`Applets/Asm/Samples`) in `/usr/src/asm`, all in low
 ```
 / $ cd /usr/src/asm
 /usr/src/asm $ asm sieve.asm
-/usr/src/asm/sieve: 429 bytes
+/usr/src/asm/sieve: 290 bytes
 /usr/src/asm $ sieve
 ```
 
@@ -104,22 +104,27 @@ Each benchmark built by asm, before (no optimiser) and now, beside the IDE's bui
 
 | Benchmark | Cycles before | Cycles now | IDE's cycles | Bytes before | Bytes now | IDE's bytes |
 |---|---:|---:|---:|---:|---:|---:|
-| Sieve | 11,595,718 | 10,679,529 | 10,596,768 | 457 | 429 | 405 |
-| Fibo | 128,039 | 127,982 | 127,799 | 237 | 231 | 212 |
-| Mandelbrot | 62,163,867 | 58,306,292 | 58,324,165 | 856 | 833 | 812 |
-| NRL | 2,094,693 | 1,971,587 | 1,458,873 | 475 | 457 | 422 |
-| Interface Age | 59,850,126 | 56,556,549 | 55,460,809 | 448 | 429 | 404 |
+| Sieve | 11,352,867 | 10,587,323 | 10,587,057 | 316 | 290 | 285 |
+| Fibo | 120,556 | 120,520 | 120,520 | 96 | 92 | 92 |
+| Mandelbrot | 62,153,183 | 58,295,655 | 58,277,715 | 703 | 685 | 683 |
+| NRL | 2,071,882 | 1,948,791 | 1,436,130 | 253 | 237 | 214 |
+| Interface Age | 59,967,560 | 56,767,177 | 55,449,882 | 307 | 290 | 284 |
+
+Fibo is the IDE's build byte for byte; Sieve and Mandelbrot run within 0.03% of it.
 
 What each rule gives on these benchmarks, in cycles (taken in turn, in the order of the table:
 each figure is on top of the ones above it):
 
 | Rule | Sieve | Mandelbrot | NRL | Interface Age |
 |---|---:|---:|---:|---:|
-| Branch over jump | 588 K | 3.85 M | 10 K | 3.11 M |
+| Branch over jump | 520 K | 3.85 M | 10 K | 3.07 M |
 | Jump to a jump | 246 K | 6 K | 22 K | 181 K |
 | Jump to `RTS` | 0 | 0 | 0 | 0 |
-| Tail call | 27 | 15 | 90 K | 15 |
-| Code that can never run, jump to the next line | 82 K | 45 | 54 | 81 |
+| Tail call | 21 | 0 | 90 K | 9 |
+| Code that can never run, jump to the next line | 36 | 18 | 36 | -53 K |
+
+The last row saves bytes everywhere; in Interface Age the code it removes moves a loop's branch
+across a page, which costs a cycle each time it is taken.
 
 They share one list, so each rule costs asm 30 to 130 bytes; the list and the layout cost the rest
 (asm grew by 1,431 bytes in all).
@@ -128,16 +133,16 @@ What the IDE does that asm does not, and what it would give:
 
 - Copying a method into its callers: one of at most 4 bytes, or one with only one call
   (`ProgramOptimiser`). This is most of what is left: NRL's loop calls `Long.Add` (0.51 M cycles,
-  26%), Interface Age 1.1 M (2%), Sieve 83 K (0.8%). asm compiles each method once, in order, and
-  writes it before it compiles the next, so a copy would need the caller compiled again.
+  26%), Interface Age 1.3 M (2%). asm compiles each method once, in order, and writes it before
+  it compiles the next, so a copy would need the caller compiled again.
 - A branch out of reach that goes to a jump in reach with the same target, and exits shared
-  between branches: bytes, not time (Interface Age 2 bytes and 60 K cycles; the others nothing).
+  between branches: a few bytes (Sieve's 5).
 - Instructions after a jump or `RTS` other than branches, jumps, calls and returns, and an
   `inline` method's code, are kept as written (it may come from a pre-built image).
 
 ## Memory
 
-asm's code is 14,652 bytes, from 0x0B00 to 0x443C. Its arena (the source's tokens, names and
+asm's code is 15,071 bytes, from 0x0B00 to 0x45DF. Its arena (the source's tokens, names and
 declarations) starts at the page after the code and runs to 0xCFFF, about 36K: every page the
 code grows past a page boundary costs every program 256 bytes, and every page it shrinks below
 one gives them 256 more. Tokens grow up from the start, names and declarations down from the end:
@@ -168,10 +173,10 @@ they are used. A pre-built unit is loaded whole in either pass:
 
 | Program (with the C runtime and System units) | One pass | Two passes | Pre-built units, one pass | Two passes |
 |---|---:|---:|---:|---:|
-| `hello.c` | 31,998 | 32,158 | 31,790 | 31,962 |
-| `sieve.c` | 29,262 | 29,467 | 29,054 | 29,271 |
-| `snake.c` (and the OLED unit) | 9,624 | 10,590 | 12,349 | 13,223 |
-| `fmandel.c` (and Float and the OLED unit) | 8,220 | 14,017 | 12,827 | 15,156 |
+| `hello.c` | 31,670 | 31,910 | 31,462 | 31,702 |
+| `sieve.c` | 29,056 | 29,387 | 28,848 | 29,179 |
+| `snake.c` (and the OLED unit) | 9,136 | 10,706 | 11,849 | 13,001 |
+| `fmandel.c` (and Float and the OLED unit) | 8,018 | 14,133 | 12,625 | 15,433 |
 
 C programs are limited by `cc` first: `fmandel.c` with up to 59 small functions added (314
 lines) builds, and at 60 `cc` runs out of memory.
@@ -188,7 +193,7 @@ lines) builds, and at 60 `cc` runs out of memory.
 - Memory: CC and EDIT do not fit in the arena ([Memory](#memory)). While a method is compiled, the
   optimiser's list takes 3 bytes of the arena an item.
 - Optimiser: what the IDE does and asm does not ([Optimiser](#optimiser)): copying methods into
-  their callers (NRL is 35% slower than the IDE's build), stepping-stone jumps and shared exits.
+  their callers (NRL is 36% slower than the IDE's build), stepping-stone jumps and shared exits.
 - An error found once a statement's last token is read (`break;` outside a loop, a mode the
   instruction lacks) is reported with the line after it.
 - At most 32 files, 255 labels and 255 branches in a method, 128 methods and 128 strings or arrays.
@@ -211,18 +216,18 @@ more than 10%.
 
 | Source | Cycles | Time | With pre-built units | Time |
 |---|---:|---:|---:|---:|
-| `sieve.asm` (5.2 KB, from `sieve.c`) | 5,481,548 | 0.39 s | 5,605,263 | 0.40 s |
-| `snake.asm` (32.5 KB, from `snake.c`) | 29,878,916 | 2.13 s | 24,085,596 | 1.72 s |
-| `fmandel.asm` (12.7 KB, from `fmandel.c`) | 29,302,906 | 2.09 s | 20,602,716 | 1.47 s |
+| `sieve.asm` (4.8 KB, from `sieve.c`) | 5,094,248 | 0.36 s | 5,218,971 | 0.37 s |
+| `snake.asm` (32.9 KB, from `snake.c`) | 30,754,752 | 2.20 s | 25,024,076 | 1.79 s |
+| `fmandel.asm` (12.3 KB, from `fmandel.c`) | 28,991,138 | 2.07 s | 20,360,153 | 1.45 s |
 
-The optimiser costs 15% to 22% of these (snake 25.7 M cycles, fmandel 24.1 M, sieve 4.75 M
+The optimiser costs 13% to 18% of these (snake 26.7 M cycles, fmandel 23.8 M, sieve 4.45 M
 without it): recording the list, the rules and the layout.
 
 Without pre-built units, asm still looks once for `/usr/lib/images` at the start of a build
 ([AsmUnits.md](AsmUnits.md#figures)).
 
-`Benchmarks/Sieve.asm` (with the System units it uses) takes 0.91 s with its units beside it, and
-0.88 s with them only in `/usr/include` (with Long's image).
+`Benchmarks/Sieve.asm` (with the System units it uses) takes 0.82 s with its units beside it, and
+0.80 s with them only in `/usr/include` (with Long's image).
 
 Where the time goes, for `snake.asm`: reading the files (the BIOS's `FileNextStream`, 256 bytes
 a call) is about 12%, turning lines into tokens about 25%, and sizing and writing the methods

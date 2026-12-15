@@ -1,0 +1,299 @@
+<!doctype html>
+<!--
+  Source of Turbo_Quick_Reference.png, beside it. Edit this file, then render it again:
+  in Edge or Chrome, open this file and press F12, then Ctrl+Shift+M for
+  the device toolbar. Set the dimensions to Responsive, 1920 x 1358; from
+  the toolbar's menu (the three dots) choose "Add device pixel ratio" and
+  set it to 2; then choose "Capture screenshot" from the same menu. The
+  result is 3840 x 2716; save it over Turbo_Quick_Reference.png.
+  The PNG was rendered with Liberation Sans and DejaVu Sans Mono. Arial has
+  Liberation Sans's metrics; Consolas stands in for DejaVu Sans Mono and is
+  narrower, so a render on Windows shifts the monospace parts slightly.
+-->
+<html>
+<head>
+<meta charset="utf-8">
+<title>turbo — Quick Reference</title>
+<style>
+:root {
+  --ink: #1e2633;
+  --muted: #5b6577;
+  --line: #d9dee7;
+  --bg: #e9edf3;
+  --panel: #ffffff;
+  --accent: #0369a1;
+  --crt: #0b1020;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  width: 1920px; height: 1358px; overflow: hidden;
+  background: var(--bg); color: var(--ink);
+  font-family: "Liberation Sans", Arial, "DejaVu Sans", sans-serif; font-size: 14.5px; line-height: 1.32;
+}
+.mono, code { font-family: "DejaVu Sans Mono", Consolas, "Liberation Mono", monospace; }
+code { font-size: 13.5px; }
+header {
+  height: 92px; background: #0f1b2d; color: #fff;
+  display: flex; align-items: center; justify-content: space-between; padding: 0 28px;
+}
+header h1 { margin: 0; font-size: 34px; letter-spacing: 0.3px; }
+header h1 span { color: #fde68a; font-weight: normal; }
+header .sub { font-size: 15px; color: #b9c6dc; margin-top: 4px; }
+.chips { display: flex; gap: 10px; }
+.chip {
+  background: #1d2d47; border: 1px solid #34507a; border-radius: 18px;
+  padding: 7px 14px; font-size: 15px; color: #e6eefc; white-space: nowrap;
+}
+.chip b { color: #fde68a; }
+main {
+  display: grid; grid-template-columns: 616px 616px 616px; gap: 16px;
+  padding: 16px 20px 0 20px; height: 1230px;
+}
+.col { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+.panel {
+  background: var(--panel); border-radius: 10px; padding: 10px 13px 11px 13px;
+  box-shadow: 0 1px 2px rgba(15,27,45,0.08), 0 2px 8px rgba(15,27,45,0.05);
+}
+.panel h2 {
+  margin: 0 0 8px 0; font-size: 16px; text-transform: uppercase; letter-spacing: 1.2px;
+  color: #0f1b2d; display: flex; align-items: baseline; gap: 10px;
+}
+.panel h2::before { content: ""; width: 5px; height: 16px; background: var(--accent); border-radius: 2px; align-self: center; }
+.panel h2 small { text-transform: none; letter-spacing: 0; font-weight: normal; color: var(--muted); font-size: 13.5px; }
+footer { margin: 10px 20px 0 20px; font-size: 12.5px; color: var(--muted); display: flex; justify-content: space-between; }
+
+table { border-collapse: collapse; width: 100%; }
+th { white-space: nowrap; text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: 0.7px; color: var(--muted); font-weight: bold; padding: 1px 6px 3px 0; border-bottom: 1.5px solid var(--line); }
+td { padding: 3px 8px 3px 0; border-bottom: 1px solid #eef0f4; vertical-align: top; }
+tr:last-child td { border-bottom: none; }
+td.k { white-space: nowrap; }
+.tight td { padding-top: 1px; padding-bottom: 1px; }
+.note { font-size: 13px; color: var(--muted); }
+ul.rules { margin: 0; padding-left: 17px; }
+ul.rules li { margin: 0 0 2px 0; }
+ul.rules li::marker { color: var(--accent); }
+.sub2 { font-size: 11px; text-transform: uppercase; letter-spacing: 0.7px; color: var(--muted); font-weight: bold; margin: 6px 0 2px 0; }
+.hw { color: #b91c1c; font-weight: bold; }
+.crt { margin: 0; background: var(--crt); color: #c7d2fe; border-radius: 8px; padding: 8px 11px; font-family: "DejaVu Sans Mono", Consolas, monospace; font-size: 12px; line-height: 15px; white-space: pre; }
+.crt .in { color: #ffffff; font-weight: bold; }
+.crt .gap { color: #5b6a8a; }
+.crt .er { color: #fca5a5; }
+.crt .ok { color: #bef264; }
+.kbd { font-family: "DejaVu Sans Mono", Consolas, monospace; background: #f1f4f8; border: 1px solid #dde2ea; border-radius: 4px; padding: 0 4px; font-size: 13px; white-space: nowrap; }
+/* additions for this sheet, in the same style */
+td.k { width: 1%; }
+.crt .hi { color: #fde68a; font-weight: bold; }
+.crt .st { color: #ffffff; font-weight: bold; }
+.crt u { color: #fde68a; text-decoration: none; }
+.msg { font-family: "DejaVu Sans Mono", Consolas, monospace; font-size: 13px; font-weight: bold; white-space: nowrap; }
+.cmd { font-family: "DejaVu Sans Mono", Consolas, monospace; font-weight: bold; color: #a16207; background: #fef9c3; border: 1px solid #fde68a; border-radius: 4px; padding: 0 5px; font-size: 14px; }
+.flow { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 2px 0 4px 0; }
+.flow .box { border: 1.5px solid var(--line); border-radius: 6px; padding: 2px 8px; background: #f6f8fb; font-family: "DejaVu Sans Mono", Consolas, monospace; font-size: 13px; white-space: nowrap; }
+.flow .arr { color: var(--accent); font-weight: bold; }
+.flow .lbl { font-size: 12px; color: var(--muted); width: 54px; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>turbo <span>· quick reference</span></h1>
+    <div class="sub">edit, compile and run C and Pascal on the board, from one menu in the shape of Turbo Pascal 3's</div>
+  </div>
+  <div class="chips">
+    <div class="chip"><b>turbo</b> hello.c</div>
+    <div class="chip"><b>E</b> edit</div>
+    <div class="chip"><b>C</b> compile</div>
+    <div class="chip"><b>R</b> run</div>
+    <div class="chip">error: <b>Esc</b> &rarr; edit on its line</div>
+  </div>
+</header>
+<main>
+    <!-- Column 1 -->
+    <div class="col">
+      <section class="panel">
+        <h2>Start <small><code>turbo [file]</code> · in <code>/bin</code></small></h2>
+        <table>
+          <tr><th>Type</th><th>You get</th></tr>
+          <tr><td class="k"><code>turbo hello.c</code></td><td>work file and main file = <code>hello.c</code></td></tr>
+          <tr><td class="k"><code>turbo sieve.pas</code></td><td>the same, for Pascal</td></tr>
+          <tr><td class="k"><code>turbo</code></td><td>the work and main file it had when it last ended (from <code>/.turbo</code>)</td></tr>
+        </table>
+        <ul class="rules" style="margin-top:5px">
+          <li>First the sign-on; <b>any key</b> brings up the menu.</li>
+          <li>A relative name is relative to the <b>active directory</b> (the shell's current folder).</li>
+        </ul>
+      </section>
+
+      <section class="panel">
+        <h2>Sign-on <small>names the language of the work file</small></h2>
+<pre class="crt"><span class="st">----------------------------------------
+<span class="hi">Hopper 6502 C</span>                Version 1.0
+                         Hopper 6502 SBC
+
+MIT licence      after Turbo Pascal 3.01
+----------------------------------------
+
+Console 80x25</span></pre>
+        <div class="note" style="margin-top:4px">A <code>.pas</code> work file: <b>Hopper 6502 Pascal</b>; anything else: <b>Hopper 6502 C</b>.</div>
+      </section>
+
+      <section class="panel">
+        <h2>The menu <small>hot keys bold yellow, either case</small></h2>
+<pre class="crt"><span class="hi">A</span>ctive directory: <span class="hi">/c</span>
+
+<span class="hi">W</span>ork file: <span class="hi">hello.c</span>
+<span class="hi">M</span>ain file: <span class="hi">hello.c</span>
+
+<span class="hi">E</span>dit      <span class="hi">C</span>ompile   <span class="hi">R</span>un
+
+<span class="hi">D</span>ir       <span class="hi">Q</span>uit
+
+Text: <span class="hi">46</span> bytes
+Free: <span class="hi">50430</span> bytes
+
+<span class="hi">&gt;</span> <span class="in">C</span></pre>
+        <table class="tight" style="margin-top:6px">
+          <tr><td class="k"><b>Text:</b></td><td>the work file's length</td></tr>
+          <tr><td class="k"><b>Free:</b></td><td>the memory turbo has left</td></tr>
+          <tr><td class="k"><b>&gt;</b></td><td>the command is echoed here; reports and errors show below</td></tr>
+        </table>
+        <div class="note" style="margin-top:4px">Control and function keys: ignored. Any other key: <span class="msg">Not a command.</span></div>
+      </section>
+
+      <section class="panel" style="flex:1">
+        <h2>Two names</h2>
+        <table>
+          <tr><td class="k"><b>Work file</b></td><td>the one <span class="cmd">E</span> edits</td></tr>
+          <tr><td class="k"><b>Main file</b></td><td>the one <span class="cmd">C</span> compiles and <span class="cmd">R</span> runs</td></tr>
+          <tr><td class="k"><b>No main file</b></td><td><span class="cmd">C</span> and <span class="cmd">R</span> use the work file</td></tr>
+          <tr><td class="k"><b>No work file</b></td><td><span class="cmd">E</span> edits the main file (the work file stays unset)</td></tr>
+        </table>
+      </section>
+    </div>
+
+    <!-- Column 2 -->
+    <div class="col">
+      <section class="panel">
+        <h2>Commands <small>one key, no Enter</small></h2>
+        <table>
+          <tr><th>Key</th><th>Does</th></tr>
+          <tr><td class="k"><span class="cmd">E</span></td><td>runs <code>edit</code> on the work file<br><span class="kbd">Ctrl+K D</span> save and back · <span class="kbd">Ctrl+K Q</span> back, no save</td></tr>
+          <tr><td class="k"><span class="cmd">C</span></td><td>compiles the main file (else the work file)</td></tr>
+          <tr><td class="k"><span class="cmd">R</span></td><td>runs the program; compiles first when it may have changed</td></tr>
+          <tr><td class="k"><span class="cmd">A</span></td><td>asks for the active directory (full or relative path) and changes to it</td></tr>
+          <tr><td class="k"><span class="cmd">W</span></td><td>asks for the work file · empty answer clears it</td></tr>
+          <tr><td class="k"><span class="cmd">M</span></td><td>asks for the main file · empty answer clears it</td></tr>
+          <tr><td class="k"><span class="cmd">D</span></td><td>lists the active directory under the menu: 5 names a row, as far as the screen goes; no names that start with a dot</td></tr>
+          <tr><td class="k"><span class="cmd">Q</span></td><td>quits: the menu stays, the shell prompt comes up under it</td></tr>
+        </table>
+        <div class="sub2">Prompts: A, W, M, on the line under the &gt;</div>
+        <div><span class="kbd">Enter</span> takes the answer · <span class="kbd">Esc</span> cancels · <span class="kbd">Backspace</span> erases · up to <b>63</b> characters</div>
+        <div class="note" style="margin-top:2px">An empty answer to <span class="cmd">A</span> changes nothing.</div>
+      </section>
+
+      <section class="panel">
+        <h2>Compile <small>the extension picks the compiler</small></h2>
+        <div class="flow"><span class="lbl"><b>.c</b></span><span class="box">cc hello.c</span><span class="arr">&rarr;</span><span class="box">cc2</span><span class="arr">&rarr;</span><span class="box">asm</span><span class="arr">&rarr;</span><span class="box">hello</span></div>
+        <div class="flow"><span class="lbl"><b>.pas</b></span><span class="box">pas sieve.pas</span><span class="arr">&rarr;</span><span class="box">asm</span><span class="arr">&rarr;</span><span class="box">sieve</span></div>
+        <ul class="rules" style="margin-top:4px">
+          <li>The program goes <b>beside the source</b>, without <code>.c</code> / <code>.pas</code>: <code>/c/hello.c</code> &rarr; <code>/c/hello</code>.</li>
+          <li>The old program is deleted first: there is one only if this compile builds.</li>
+          <li>The compilers' lines show under the menu while they work.</li>
+          <li>Built = <b>no error line</b> and <b>the program is there</b> (asm saves it only when it assembles).</li>
+        </ul>
+<pre class="crt" style="margin-top:6px"><span class="in">&gt; C</span>
+
+Compiling --&gt; <span class="hi">hello</span>
+
+Code:  <span class="hi">40</span> bytes (0B00-0B27)     <u>// length, addresses in hex</u></pre>
+        <div class="note" style="margin-top:4px">The report stands under the menu; the next key is a command.</div>
+      </section>
+
+      <section class="panel" style="flex:1">
+        <h2>Run <small><span class="cmd">R</span></small></h2>
+        <div class="sub2">R compiles first</div>
+        <ul class="rules">
+          <li>before the first compile</li>
+          <li>after <span class="cmd">A</span> <span class="cmd">E</span> <span class="cmd">W</span> or <span class="cmd">M</span></li>
+          <li>when the program is not there</li>
+        </ul>
+        <div class="sub2">Then</div>
+        <ul class="rules">
+          <li>The screen clears; the program runs in the active directory, <b>no arguments</b>.</li>
+          <li>When it ends: <span class="msg">-- press a key --</span>, then the menu.</li>
+          <li><span class="kbd">Ctrl+C</span> in the program or a compile: back to turbo, not the shell (BIOS 1.4).</li>
+          <li>A failed compile does not run anything.</li>
+        </ul>
+      </section>
+    </div>
+
+    <!-- Column 3 -->
+    <div class="col">
+      <section class="panel">
+        <h2>Compile errors <small>red, under the menu</small></h2>
+<pre class="crt"><span class="er">hello.c(3): Error: 0x09</span> Press &lt;ESC&gt;      <u>// cc</u>
+<span class="er">bad.pas(4): unknown name: FOO</span> Press &lt;ESC&gt;  <u>// pas</u></pre>
+        <div class="flow" style="margin-top:6px"><span class="box">error shown</span><span class="arr">&rarr;</span><span class="kbd">Esc</span><span class="arr">&rarr;</span><span class="box">edit file 3</span><span class="arr">&rarr;</span><span class="box">cursor on line 3</span></div>
+        <ul class="rules">
+          <li>Only <span class="kbd">Esc</span> goes on; other keys wait.</li>
+          <li>Not the work file? It <b>becomes</b> the work file.</li>
+          <li>Back at the menu the error stays in red until a command paints over it.</li>
+          <li>An <code>asm</code> error (in the <code>.asm</code> that <code>cc2</code> or <code>pas</code> wrote): shown as <code>asm</code> gives it, <b>no file opened</b>.</li>
+          <li>An error turbo cannot read: <span class="msg">Compilation failed.</span>, with <span class="msg">Exit status 0x<i>nn</i></span> when the last line left one.</li>
+        </ul>
+      </section>
+
+      <section class="panel">
+        <h2>How it comes back <small>one program at a time</small></h2>
+        <div>turbo does not wait: it <b>chains two quiet lines</b> (<code>@</code>: no prompt, no echo), the tool, then <code>!turbo -r</code> <i>phase</i> (<code>!</code>: a break keeps it, so <span class="kbd">Ctrl+C</span> comes back to turbo).</div>
+        <table class="tight" style="margin-top:5px">
+          <tr><th>Phase</th><th>After</th></tr>
+          <tr><td class="k"><code>-r e</code></td><td><code>edit</code></td></tr>
+          <tr><td class="k"><code>-r c</code></td><td>a compile from <span class="cmd">C</span></td></tr>
+          <tr><td class="k"><code>-r x</code></td><td>a compile <span class="cmd">R</span> asked for: runs the program if it was built</td></tr>
+          <tr><td class="k"><code>-r r</code></td><td>the program: <span class="msg">-- press a key --</span></td></tr>
+        </table>
+      </section>
+
+      <section class="panel">
+        <h2>Files</h2>
+        <table class="tight">
+          <tr><th>File</th><th>Holds</th></tr>
+          <tr><td class="k"><code>/.turbo</code></td><td>turbo's state between phases (210 bytes): the work file, the main file, whether the program is built, the error to show</td></tr>
+          <tr><td class="k"><code>/.turbo.err</code></td><td>the compiler's error line. turbo makes it <b>empty</b> before a compile; while it is there <code>cc</code> <code>cc2</code> <code>pas</code> <code>asm</code> also write their error to it; turbo reads it and <b>removes</b> it after</td></tr>
+          <tr><td class="k"><code>name</code></td><td>the program, beside its source</td></tr>
+          <tr><td class="k"><code>/bin/edit</code> <code>cc</code> <code>pas</code></td><td>the editor, the C and Pascal compilers</td></tr>
+        </table>
+      </section>
+
+      <section class="panel">
+        <h2>Messages <small>red, under the menu</small></h2>
+        <table class="tight">
+          <tr><td class="k msg">No work file.</td><td><span class="cmd">E</span> <span class="cmd">C</span> <span class="cmd">R</span> with no work file and no main file</td></tr>
+          <tr><td class="k msg">Not a .c or .pas file.</td><td><span class="cmd">C</span> <span class="cmd">R</span> on another kind of source</td></tr>
+          <tr><td class="k msg">No such directory.</td><td><span class="cmd">A</span> could not change to it</td></tr>
+          <tr><td class="k msg">Name too long.</td><td>a chained line over 63 characters</td></tr>
+          <tr><td class="k msg">Not a command.</td><td>a key that is not a command</td></tr>
+          <tr><td class="k msg">Compilation failed.</td><td>failed, no error line to read (+ the exit status)</td></tr>
+        </table>
+      </section>
+
+      <section class="panel" style="flex:1">
+        <h2>Limits</h2>
+        <table class="tight">
+          <tr><td class="k"><b>Names</b></td><td>63 characters (work file, main file, answers)</td></tr>
+          <tr><td class="k"><b>Chained line</b></td><td>63 characters, e.g. <code>@cc /long/path/x.c</code></td></tr>
+          <tr><td class="k"><b>Sources</b></td><td><code>.c</code> and <code>.pas</code> only</td></tr>
+          <tr><td class="k"><b>Error shown</b></td><td>79 characters of <code>/.turbo.err</code></td></tr>
+          <tr><td class="k"><b>Run</b></td><td>no arguments to the program</td></tr>
+        </table>
+      </section>
+    </div>
+</main>
+<footer>
+  <span>The manual: <span class="mono">Docs/Man/man1/turbo.1</span> (<span class="mono">man turbo</span>), <span class="mono">cc.1</span>, <span class="mono">pas.1</span>, <span class="mono">edit.1</span>, <span class="mono">sh.1</span></span>
+  <span>The code: <span class="mono">Applets/Turbo/turbo.asm</span> · the error file: <span class="mono">Applets/System/ErrorFile.asm</span></span>
+</footer>
+</body>
+</html>

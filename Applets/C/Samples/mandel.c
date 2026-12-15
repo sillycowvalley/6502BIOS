@@ -1,6 +1,6 @@
 // The integer Mandelbrot of Gordon's TinyBasic: 79 x 25 characters, numbers in fiftieths
 // (fixed point, 50 = 1). The same work as Benchmarks/Mandelbrot.asm: prints the picture
-// and the time in ms.
+// (time it with `time mandel`).
 void main() {
     char* glyphs;
     int x;
@@ -14,10 +14,8 @@ void main() {
     int s;
     int t;
     int n;
-    long start;
 
     glyphs = ".,'~=+:;*%&$OXB#";
-    start = millis();
     for (y = -12; y <= 12; y++) {
         for (x = -49; x <= 29; x++) {
             c = x * 229 / 100;
@@ -46,5 +44,4 @@ void main() {
         }
         putchar('\n');
     }
-    printf("%ld ms\n", millis() - start);
 }

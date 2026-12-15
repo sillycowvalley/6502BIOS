@@ -45,6 +45,10 @@ is passed on to
 and
 .BR asm (1).
 .PP
+The program stops on Ctrl+C or the NMI button as if
+.B main
+had returned: it prints nothing more and the shell goes on with the lines a break keeps.
+.PP
 The program uses the C runtime in
 .BR /usr/include/c ,
 which Install /usr puts on the card.
@@ -54,10 +58,8 @@ The C samples are in
 .nf
 /usr/src/c $ cc sieve
 Compiling sieve.c
-/usr/src/c $ cc2 sieve.c
 Wrote sieve.asm
-/usr/src/c $ asm sieve.asm
-/usr/src/c/sieve: 539 bytes
+/usr/src/c/sieve: 485 bytes
 /usr/src/c $ sieve
 .fi
 .SH FILES
@@ -78,10 +80,15 @@ the assembly
 .TP
 /usr/include/c
 the C runtime
+.TP
+/.turbo.err
+while it is there, an error line is also written to it, for
+.BR turbo (1)
 .SH "SEE ALSO"
 .BR cc2 (1),
 .BR asm (1),
-.BR time (1)
+.BR time (1),
+.BR turbo (1)
 .SH DIAGNOSTICS
 An error in the program names its line.
 .B "filename too long"

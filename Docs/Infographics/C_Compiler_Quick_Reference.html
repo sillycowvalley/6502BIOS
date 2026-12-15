@@ -1,0 +1,345 @@
+<!doctype html>
+<!--
+  Source of C_Compiler_Quick_Reference.png, beside it. Edit this file, then render it again:
+  in Edge or Chrome, open this file and press F12, then Ctrl+Shift+M for
+  the device toolbar. Set the dimensions to Responsive, 1920 x 1358; from
+  the toolbar's menu (the three dots) choose "Add device pixel ratio" and
+  set it to 2; then choose "Capture screenshot" from the same menu. The
+  result is 3840 x 2716; save it over C_Compiler_Quick_Reference.png.
+  The PNG was rendered with Liberation Sans and DejaVu Sans Mono. Arial has
+  Liberation Sans's metrics; Consolas stands in for DejaVu Sans Mono and is
+  narrower, so a render on Windows shifts the monospace parts slightly.
+-->
+<html>
+<head>
+<meta charset="utf-8">
+<title>C compiler — Quick Reference</title>
+<style>
+:root {
+  --ink: #1e2633;
+  --muted: #5b6577;
+  --line: #d9dee7;
+  --bg: #e9edf3;
+  --panel: #ffffff;
+  --accent: #0369a1;
+  --crt: #0b1020;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  width: 1920px; height: 1358px; overflow: hidden;
+  background: var(--bg); color: var(--ink);
+  font-family: "Liberation Sans", Arial, "DejaVu Sans", sans-serif; font-size: 14.5px; line-height: 1.32;
+}
+.mono, code { font-family: "DejaVu Sans Mono", Consolas, "Liberation Mono", monospace; }
+code { font-size: 13.5px; }
+header {
+  height: 92px; background: #0f1b2d; color: #fff;
+  display: flex; align-items: center; justify-content: space-between; padding: 0 28px;
+}
+header h1 { margin: 0; font-size: 34px; letter-spacing: 0.3px; }
+header h1 span { color: #fde68a; font-weight: normal; }
+header .sub { font-size: 15px; color: #b9c6dc; margin-top: 4px; }
+.chips { display: flex; gap: 10px; }
+.chip {
+  background: #1d2d47; border: 1px solid #34507a; border-radius: 18px;
+  padding: 7px 14px; font-size: 15px; color: #e6eefc; white-space: nowrap;
+}
+.chip b { color: #fde68a; }
+main {
+  display: grid; grid-template-columns: 616px 616px 616px; gap: 16px;
+  padding: 16px 20px 0 20px; height: 1230px;
+}
+.col { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+.panel {
+  background: var(--panel); border-radius: 10px; padding: 10px 13px 11px 13px;
+  box-shadow: 0 1px 2px rgba(15,27,45,0.08), 0 2px 8px rgba(15,27,45,0.05);
+}
+.panel h2 {
+  margin: 0 0 8px 0; font-size: 16px; text-transform: uppercase; letter-spacing: 1.2px;
+  color: #0f1b2d; display: flex; align-items: baseline; gap: 10px;
+}
+.panel h2::before { content: ""; width: 5px; height: 16px; background: var(--accent); border-radius: 2px; align-self: center; }
+.panel h2 small { text-transform: none; letter-spacing: 0; font-weight: normal; color: var(--muted); font-size: 13.5px; }
+footer { margin: 10px 20px 0 20px; font-size: 12.5px; color: var(--muted); display: flex; justify-content: space-between; }
+
+table { border-collapse: collapse; width: 100%; }
+th { white-space: nowrap; text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: 0.7px; color: var(--muted); font-weight: bold; padding: 1px 6px 3px 0; border-bottom: 1.5px solid var(--line); }
+td { padding: 3px 8px 3px 0; border-bottom: 1px solid #eef0f4; vertical-align: top; }
+tr:last-child td { border-bottom: none; }
+td.k { white-space: nowrap; }
+td.f { white-space: nowrap; }
+.tight td { padding-top: 1px; padding-bottom: 1px; }
+.note { font-size: 13px; color: var(--muted); }
+ul.rules { margin: 0; padding-left: 17px; }
+ul.rules li { margin: 0 0 2px 0; }
+ul.rules li::marker { color: var(--accent); }
+.sub2 { font-size: 11px; text-transform: uppercase; letter-spacing: 0.7px; color: var(--muted); font-weight: bold; margin: 6px 0 2px 0; }
+.hw { color: #b91c1c; font-weight: bold; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.crt { margin: 0; background: var(--crt); color: #c7d2fe; border-radius: 8px; padding: 8px 11px; font-family: "DejaVu Sans Mono", Consolas, monospace; font-size: 12px; line-height: 15px; white-space: pre; }
+.crt .in { color: #ffffff; font-weight: bold; }
+.crt .gap { color: #5b6a8a; }
+.crt .er { color: #fca5a5; }
+.crt .ok { color: #bef264; }
+.kbd { font-family: "DejaVu Sans Mono", Consolas, monospace; background: #f1f4f8; border: 1px solid #dde2ea; border-radius: 4px; padding: 0 4px; font-size: 13px; white-space: nowrap; }
+.yes { color: #15803d; font-weight: bold; }
+  .crt i { color: #bef264; font-style: normal; }
+  .crt b { color: #ffffff; font-weight: bold; }
+  td { padding-top: 4px; padding-bottom: 4px; }
+  .grp td:first-child { width: 96px; }
+  .no code { color: #b91c1c; }
+  .crt u { color: #fde68a; text-decoration: none; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>C compiler <span>· quick reference</span></h1>
+    <div class="sub"><b>cc</b> and <b>cc2</b>: C compiled on the board to Hopper Assembly, then <b>asm</b> makes the program</div>
+  </div>
+  <div class="chips">
+    <div class="chip"><b>cc</b> hello</div>
+    <div class="chip"><b>cc -r</b> sieve</div>
+    <div class="chip">samples in <b>/usr/src/c</b></div>
+    <div class="chip">runtime in <b>/usr/include/c</b></div>
+  </div>
+</header>
+<main>
+    <!-- Column 1 -->
+    <div class="col">
+      <section class="panel">
+        <h2>One command, three programs <small>chained lines are quiet: not shown</small></h2>
+<pre class="crt"><i>/usr/src/c $</i> <b>cc sieve</b>
+Compiling sieve.c                <u>// cc</u>
+Wrote sieve.asm                  <u>// cc2, from @cc2 sieve.c</u>
+/usr/src/c/sieve: 485 bytes      <u>// asm, from @asm sieve.asm</u>
+<i>/usr/src/c $</i> <b>sieve</b></pre>
+        <table class="tight" style="margin-top:6px">
+          <tr><th>Step</th><th>Reads</th><th>Writes</th><th>Then chains</th></tr>
+          <tr><td class="k"><code>cc</code></td><td><code>name.c</code></td><td><code>name.ast</code> (the tree)</td><td><code>@cc2 name.c</code></td></tr>
+          <tr><td class="k"><code>cc2</code></td><td><code>name.ast</code></td><td><code>name.asm</code>; deletes <code>.ast</code></td><td><code>@asm name.asm</code></td></tr>
+          <tr><td class="k"><code>asm</code></td><td><code>name.asm</code></td><td>the program <code>name</code></td><td><code>@name</code> (only with <code>-r</code>)</td></tr>
+        </table>
+        <div class="note" style="margin-top:4px">An error stops the chain: an old program never runs; exit status <code>0x02</code> (<code>man sh</code>).</div>
+      </section>
+
+      <section class="panel">
+        <h2>cc and cc2 <small>one compiler, two halves</small></h2>
+        <table class="tight">
+          <tr><th></th><th>cc</th><th>cc2</th></tr>
+          <tr><td class="k"><b>Does</b></td><td>lexer, parser, the tree</td><td>code generator, peephole window</td></tr>
+          <tr><td class="k"><b>Typed?</b></td><td><span class="yes">yes</span>: <code>cc [-r] name</code></td><td>no: <code>cc</code> chains it</td></tr>
+          <tr><td class="k"><b>Errors</b></td><td>source text: <code>Line n: …</code></td><td>meaning, then <code>No output: name.asm</code></td></tr>
+        </table>
+        <ul class="rules" style="margin-top:5px">
+          <li>Why two: each loads at <code>0x0B00</code> and gets the RAM the other's code would take.</li>
+          <li>They meet at page <code>0x57</code>: the tree is saved from <code>0x5700</code> and loaded back there.</li>
+        </ul>
+      </section>
+
+      <section class="panel">
+        <h2>Typing it</h2>
+        <table class="tight">
+          <tr><td class="k"><code>cc hello</code></td><td>compiles <code>hello.c</code> (<code>.c</code> added when the name has no dot)</td></tr>
+          <tr><td class="k"><code>cc -r hello</code></td><td>compiles, assembles, then runs <code>hello</code></td></tr>
+          <tr><td class="k"><code>hello</code></td><td>runs the program · <code>time hello</code> times it</td></tr>
+          <tr><td class="k"><code>turbo hello.c</code></td><td>a menu: edit, compile, run; an error opens <code>edit</code> on its line</td></tr>
+          <tr><td class="k"><code>man cc</code></td><td>the manual page (also <code>man cc2</code>)</td></tr>
+        </table>
+        <table class="tight" style="margin-top:6px">
+          <tr><th>Needs</th><th>From</th></tr>
+          <tr><td><code>cc</code> <code>cc2</code> <code>asm</code> in <code>/bin</code></td><td>Tools → Install /bin (a blank card gets them)</td></tr>
+          <tr><td>the runtime, <code>/usr/include/c</code> · <code>/usr/lib/c</code></td><td>Tools → Install /usr</td></tr>
+        </table>
+      </section>
+
+      <section class="panel">
+        <h2>What it writes <small><code>name.asm</code>: readable, can be changed</small></h2>
+        <table class="tight">
+          <tr><td class="k">C function <code>f</code></td><td>a method <code>cf()</code> · <code>Hopper()</code> calls <code>cmain()</code></td></tr>
+          <tr><td class="k"><code>uses</code></td><td>only the runtime units the program calls:</td></tr>
+          <tr><td class="k"><code>CZP</code></td><td>zero page names: always</td></tr>
+          <tr><td class="k"><code>CRuntime</code></td><td>frames, <code>main</code>'s arguments</td></tr>
+          <tr><td class="k"><code>CMath</code></td><td><code>/ %</code>, a <code>*</code> not made inline</td></tr>
+          <tr><td class="k"><code>CPrint</code> · <code>CIo</code></td><td><code>printf putchar</code> · keys, time, pins, heap</td></tr>
+          <tr><td class="k"><code>CFile</code> · <code>COled</code> · <code>CFloat</code></td><td>files · the OLED · <code>float</code></td></tr>
+        </table>
+      </section>
+
+      <section class="panel" style="flex:1">
+        <h2>Error messages <small><code>Line 3: Error: 0x09</code>: the line the token starts on</small></h2>
+        <table class="tight">
+          <tr><td class="k"><code>01</code></td><td>no source name given</td><td class="k"><code>0C</code></td><td>not implemented</td></tr>
+          <tr><td class="k"><code>02</code></td><td>source not found or will not load</td><td class="k"><code>0D</code></td><td>wrong number of arguments</td></tr>
+          <tr><td class="k"><code>03</code></td><td>out of memory</td><td class="k"><code>0E</code></td><td>undefined name</td></tr>
+          <tr><td class="k"><code>04</code></td><td>unexpected character</td><td class="k"><code>11</code></td><td>printf's format not a string</td></tr>
+          <tr><td class="k"><code>05</code> · <code>06</code></td><td>comment · string not ended</td><td class="k"><code>12</code></td><td>unknown printf <code>%</code></td></tr>
+          <tr><td class="k"><code>07</code> · <code>08</code></td><td>name · string too long</td><td class="k"><code>13</code></td><td>cannot assign to that</td></tr>
+          <tr><td class="k"><code>09</code></td><td>syntax error</td><td class="k"><code>15</code> · <code>16</code></td><td><code>break</code> · <code>continue</code> outside a loop</td></tr>
+          <tr><td class="k"><code>0B</code></td><td>no <code>main</code></td><td class="k"><code>17</code></td><td>initialiser value over 255</td></tr>
+          <tr><td class="k"><code>18</code></td><td>file name too long</td><td class="k"><code>19</code></td><td>file will not save</td></tr>
+        </table>
+        <div class="note" style="margin-top:4px">Also <code>Line n: Expected ;</code> (or <code>( ) { } * identifier</code>) and <code>Unexpected …</code>.
+        A chained line over 63 characters: <code>filename too long</code>; type the rest yourself.</div>
+      </section>
+    </div>
+
+    <!-- Column 2 -->
+    <div class="col">
+      <section class="panel">
+        <h2>Types</h2>
+        <table class="tight">
+          <tr><th>Type</th><th>Size</th><th>Holds</th></tr>
+          <tr><td class="k"><code>char</code></td><td>8 bits</td><td>0 to 255 (unsigned)</td></tr>
+          <tr><td class="k"><code>int</code></td><td>16 bits</td><td>−32768 to 32767 (signed)</td></tr>
+          <tr><td class="k"><code>long</code></td><td>32 bits</td><td>signed</td></tr>
+          <tr><td class="k"><code>float</code></td><td>32 bits</td><td>IEEE single, round to nearest</td></tr>
+          <tr><td class="k"><code>char*</code></td><td>16 bits</td><td>a pointer (strings, buffers): the only pointer type</td></tr>
+          <tr><td class="k"><code>FILE*</code></td><td>16 bits</td><td>the open file, from <code>fopen</code></td></tr>
+          <tr><td class="k"><code>void</code> · <code>null</code></td><td></td><td>no value · the pointer 0</td></tr>
+        </table>
+        <ul class="rules" style="margin-top:5px">
+          <li>Done in the wider type (<code>char</code> with <code>char</code>: <code>int</code>); a narrower variable cuts it.</li>
+          <li>A <code>float</code> on either side: done in <code>float</code>; to an integer toward zero.</li>
+        </ul>
+      </section>
+
+      <section class="panel">
+        <h2>Literals and comments</h2>
+        <table class="grp tight">
+          <tr><td class="k"><b>Integer</b></td><td><code>42</code> · <code>0x2A</code> · <code>0X2a</code></td></tr>
+          <tr><td class="k"><b>Float</b></td><td><code>1.5</code> · <code>2.</code> · <code>0.0234375</code> (no <code>1e3</code>, no <code>.5</code>)</td></tr>
+          <tr><td class="k"><b>Char</b></td><td><code>'A'</code> · <code>'\n'</code> <code>'\r'</code> <code>'\t'</code> <code>'\b'</code> <code>'\0'</code></td></tr>
+          <tr><td class="k"><b>String</b></td><td><code>"Hi\n"</code> · <code>\n</code> <code>\t</code> <code>\b</code> <code>\\</code> <code>\"</code> · up to 63 characters</td></tr>
+          <tr><td class="k"><b>Bytes</b></td><td><code>const char* s = { 'H', 0x20, 0 };</code></td></tr>
+          <tr><td class="k"><b>Comments</b></td><td><code>// to end of line</code> · <code>/* … */</code></td></tr>
+        </table>
+      </section>
+
+      <section class="panel">
+        <h2>Declarations</h2>
+        <table class="grp tight">
+          <tr><td class="k"><b>Global</b></td><td><code>int count;</code> · no initialiser · in zero page</td></tr>
+          <tr><td class="k"><b>Constant</b></td><td><code>const int MAX = 100;</code> · a literal · top level only</td></tr>
+          <tr><td class="k"><b>Local</b></td><td><code>int i = 0;</code> · anywhere in a block · one name each</td></tr>
+          <tr><td class="k"><b>Function</b></td><td><code>int add(int a, int b) { … }</code> · up to 8 parameters</td></tr>
+          <tr><td class="k"><b>main</b></td><td><code>void main()</code> or <code>void main(char* exe, char* arg)</code>: <code>arg</code> <code>null</code> if none</td></tr>
+        </table>
+        <ul class="rules" style="margin-top:5px">
+          <li>Functions in any order: no prototypes. Recursion works.</li>
+          <li>Put <code>(</code> right after a function's name: <code>main(</code>, not <code>main (</code>.</li>
+        </ul>
+      </section>
+
+      <section class="panel">
+        <h2>Statements</h2>
+        <table class="grp tight">
+          <tr><td class="k"><b>Choose</b></td><td><code>if (c) …</code> · <code>if (c) … else …</code> · blocks <code>{ … }</code> · empty <code>;</code></td></tr>
+          <tr><td class="k"><b>Loop</b></td><td><code>while (c) …</code> · <code>for (init; c; next) …</code></td></tr>
+          <tr><td class="k"><b>Jump</b></td><td><code>break;</code> · <code>continue;</code> · <code>return;</code> · <code>return x;</code></td></tr>
+        </table>
+      </section>
+
+      <section class="panel">
+        <h2>Operators <small>highest first</small></h2>
+        <table class="grp tight">
+          <tr><td class="k"><b>Postfix</b></td><td><code>x++</code> <code>x--</code> <code>p[i]</code> <code>f(…)</code></td></tr>
+          <tr><td class="k"><b>Unary</b></td><td><code>*p</code> <code>-x</code> <code>+x</code> <code>!x</code></td></tr>
+          <tr><td class="k"><b>Maths</b></td><td><code>* / %</code> · then <code>+ -</code></td></tr>
+          <tr><td class="k"><b>Compare</b></td><td><code>&lt; &gt; &lt;= &gt;=</code> · then <code>== !=</code></td></tr>
+          <tr><td class="k"><b>Bits</b></td><td><code>&amp;</code> · then <code>|</code></td></tr>
+          <tr><td class="k"><b>Logic</b></td><td><code>&amp;&amp;</code> · then <code>||</code> (left to right, stop when decided)</td></tr>
+          <tr><td class="k"><b>Assign</b></td><td><code>=</code> <code>+=</code> <code>-=</code></td></tr>
+        </table>
+      </section>
+
+      <section class="panel" style="flex:1">
+        <h2>Not in this C</h2>
+        <table class="grp no tight">
+          <tr><td class="k"><b>Operators</b></td><td><code>^ ~ &lt;&lt; &gt;&gt;</code> <code>?:</code> <code>&amp;x</code> <code>++i --i</code> <code>*= /= %= &amp;= |=</code> casts</td></tr>
+          <tr><td class="k"><b>Types</b></td><td><code>int*</code> <code>long*</code> <code>unsigned</code> <code>short</code> <code>double</code> <code>struct</code> <code>enum</code> arrays <code>a[10]</code></td></tr>
+          <tr><td class="k"><b>Statements</b></td><td><code>switch</code> <code>do</code> <code>goto</code> · a declaration in <code>for (…)</code></td></tr>
+          <tr><td class="k"><b>Other</b></td><td><code>#include</code> <code>#define</code> · <code>int a, b;</code> · local <code>const</code></td></tr>
+          <tr><td class="k"><b>On floats</b></td><td><code>%</code> <code>&amp;</code> <code>|</code> <code>++</code> <code>--</code></td></tr>
+        </table>
+      </section>
+    </div>
+
+    <!-- Column 3 -->
+    <div class="col">
+      <section class="panel">
+        <h2>Built-in functions <small>no <code>#include</code> needed</small></h2>
+        <table class="grp tight">
+          <tr><td class="k"><b>Console</b></td><td><code>printf(fmt, …)</code> · <code>putchar(c)</code> · <code>getch()</code> waits for a key · <code>kbhit()</code> 1 if a key (or Ctrl+C, NMI) waits · Ctrl+C or NMI ends the program</td></tr>
+          <tr><td class="k"><b>Time</b></td><td><code>millis()</code> · <code>seconds()</code> both <code>long</code> · <code>delay(ms)</code></td></tr>
+          <tr><td class="k"><b>Pins</b></td><td><code>pinMode(pin, m)</code> 0 in, 1 out · <code>digitalWrite(pin, v)</code> 0 or 1 · pins 0-15</td></tr>
+          <tr><td class="k"><b>Memory</b></td><td><code>malloc(n)</code> → <code>char*</code>, 0 if no room · <code>free(p)</code></td></tr>
+          <tr><td class="k"><b>Files</b></td><td><code>fopen(name, "r")</code> <code>"w"</code> <code>"wx"</code> (a program) → <code>FILE*</code> or 0 · one file open at a time</td></tr>
+          <tr><td class="k"></td><td><code>fgetc(fp)</code> byte or −1 · <code>fputc(c, fp)</code> · <code>fclose(fp)</code></td></tr>
+          <tr><td class="k"></td><td><code>fread(buf, size, count, fp)</code> · <code>fwrite(…)</code> → bytes, or −1</td></tr>
+          <tr><td class="k"><b>OLED</b></td><td>128 x 64 SSD1306 at I2C 0x3C · <code>oledBegin()</code> first: 1 if it answered</td></tr>
+          <tr><td class="k"></td><td><code>oledClear()</code> <code>oledShow()</code> · <code>oledPixel(x, y, on)</code> <code>oledRect(x, y, w, h, on)</code></td></tr>
+          <tr><td class="k"></td><td><code>oledChar(x, y, c)</code> <code>oledText(x, y, s)</code>: 5 x 7, 6 apart, a-z as A-Z</td></tr>
+        </table>
+        <div class="note" style="margin-top:3px">The OLED calls draw in a 1 KB frame buffer; <code>oledShow</code> sends it.</div>
+      </section>
+
+      <section class="panel">
+        <h2>printf <small>the format must be a string literal</small></h2>
+        <table class="tight">
+          <tr><td class="k"><code>%d</code> · <code>%ld</code></td><td><code>int</code> · <code>long</code></td><td class="k"><code>%s</code> · <code>%c</code></td><td>string · character</td></tr>
+          <tr><td class="k"><code>%u</code> · <code>%lu</code></td><td>unsigned</td><td class="k"><code>%f</code> · <code>%.2f</code></td><td>float, 6 or n places</td></tr>
+          <tr><td class="k"><code>%x</code> <code>%X</code> <code>%lx</code></td><td>hex, upper case</td><td class="k"><code>%04x</code></td><td>hex, at least 4 digits</td></tr>
+          <tr><td class="k"><code>%%</code></td><td>a <code>%</code></td><td></td><td></td></tr>
+        </table>
+        <div class="note" style="margin-top:3px">Hex prints whole bytes: <code>%x</code> of 10 is <code>0A</code>.</div>
+      </section>
+
+      <section class="panel">
+        <h2>Examples <small>from <code>C/Tools</code> and <code>C/Samples</code></small></h2>
+<pre class="crt"><b>void</b> main(<b>char</b>* exe, <b>char</b>* arg) {    <i>// type.c: type notes.txt</i>
+    printf("\n");
+    <b>int</b> c = 0;
+    <b>FILE</b>* fp = fopen(arg, "r");
+    <b>while</b> ((c = fgetc(fp)) != -1) { putchar(c); }
+    fclose(fp);
+}</pre>
+<pre class="crt" style="margin-top:6px"><b>const int</b> LED = 0;                     <i>// blink.c: pin 0</i>
+<b>void</b> main() {
+    pinMode(LED, 1);
+    <b>while</b> (kbhit() == 0) {
+        digitalWrite(LED, 1);  delay(1000);
+        digitalWrite(LED, 0);  delay(1000);
+    }
+    getch();
+}</pre>
+      </section>
+
+      <section class="panel">
+        <h2>Limits</h2>
+        <table class="tight">
+          <tr><td class="k"><b>Names, strings</b></td><td>up to 63 characters</td></tr>
+          <tr><td class="k"><b>Functions</b></td><td>up to 64 · up to 8 parameters each</td></tr>
+          <tr><td class="k"><b>Zero page</b></td><td>globals, then non-recursive locals: <code>0x70</code>-<code>0xDF</code></td></tr>
+          <tr><td class="k"><b>Frames</b></td><td>recursive functions: a 1 KB heap block, not the 6502 stack</td></tr>
+          <tr><td class="k"><b>Size</b></td><td><code>fmandel.c</code> + 59 small functions (about 650 lines) compiles</td></tr>
+        </table>
+      </section>
+
+      <section class="panel" style="flex:1">
+        <h2>Samples and speed <small>14 MHz</small></h2>
+        <table class="tight">
+          <tr><td class="k"><b>/usr/src/c</b></td><td><span class="mono">hello args fibo func loop noel test if sieve mandel fmandel crunch blink pong snake bounce</span> · tools <span class="mono">type hexdump capture zp</span></td></tr>
+          <tr><td class="k"><b>C vs asm</b></td><td><code>sieve.c</code> 0.95 s vs 0.76 s · <code>mandel.c</code> 4.56 s vs 4.16 s</td></tr>
+          <tr><td class="k"><b>Compiling</b></td><td><code>cc hello</code> 0.21 s · <code>snake.c</code>: cc 0.9 s, asm 3.9 s</td></tr>
+        </table>
+      </section>
+    </div>
+</main>
+<footer>
+  <span>The design: <span class="mono">Applets/C/Docs/CC.md</span>, <span class="mono">CProject.md</span>, <span class="mono">CCZeroPage.md</span> · manual: <span class="mono">man cc</span>, <span class="mono">man cc2</span></span>
+  <span>The code: <span class="mono">Applets/C</span> (cc, cc2, lexer, parser), <span class="mono">Applets/C/Runtime</span></span>
+</footer>
+</body>
+</html>

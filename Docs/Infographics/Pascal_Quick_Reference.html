@@ -1,0 +1,344 @@
+<!doctype html>
+<!--
+  Source of Pascal_Quick_Reference.png, beside it. Edit this file, then render it again:
+  in Edge or Chrome, open this file and press F12, then Ctrl+Shift+M for
+  the device toolbar. Set the dimensions to Responsive, 1920 x 1358; from
+  the toolbar's menu (the three dots) choose "Add device pixel ratio" and
+  set it to 2; then choose "Capture screenshot" from the same menu. The
+  result is 3840 x 2716; save it over Pascal_Quick_Reference.png.
+  The PNG was rendered with Liberation Sans and DejaVu Sans Mono. Arial has
+  Liberation Sans's metrics; Consolas stands in for DejaVu Sans Mono and is
+  narrower, so a render on Windows shifts the monospace parts slightly.
+-->
+<html>
+<head>
+<meta charset="utf-8">
+<title>Pascal compiler — Quick Reference</title>
+<style>
+:root {
+  --ink: #1e2633;
+  --muted: #5b6577;
+  --line: #d9dee7;
+  --bg: #e9edf3;
+  --panel: #ffffff;
+  --accent: #0369a1;
+  --crt: #0b1020;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  width: 1920px; height: 1358px; overflow: hidden;
+  background: var(--bg); color: var(--ink);
+  font-family: "Liberation Sans", Arial, "DejaVu Sans", sans-serif; font-size: 14.5px; line-height: 1.32;
+}
+.mono, code { font-family: "DejaVu Sans Mono", Consolas, "Liberation Mono", monospace; }
+code { font-size: 13.5px; }
+header {
+  height: 92px; background: #0f1b2d; color: #fff;
+  display: flex; align-items: center; justify-content: space-between; padding: 0 28px;
+}
+header h1 { margin: 0; font-size: 34px; letter-spacing: 0.3px; }
+header h1 span { color: #fde68a; font-weight: normal; }
+header .sub { font-size: 15px; color: #b9c6dc; margin-top: 4px; }
+.chips { display: flex; gap: 10px; }
+.chip {
+  background: #1d2d47; border: 1px solid #34507a; border-radius: 18px;
+  padding: 7px 14px; font-size: 15px; color: #e6eefc; white-space: nowrap;
+}
+.chip b { color: #fde68a; }
+main {
+  display: grid; grid-template-columns: 616px 616px 616px; gap: 16px;
+  padding: 16px 20px 0 20px; height: 1230px;
+}
+.col { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+.panel {
+  background: var(--panel); border-radius: 10px; padding: 10px 13px 11px 13px;
+  box-shadow: 0 1px 2px rgba(15,27,45,0.08), 0 2px 8px rgba(15,27,45,0.05);
+}
+.panel h2 {
+  margin: 0 0 8px 0; font-size: 16px; text-transform: uppercase; letter-spacing: 1.2px;
+  color: #0f1b2d; display: flex; align-items: baseline; gap: 10px;
+}
+.panel h2::before { content: ""; width: 5px; height: 16px; background: var(--accent); border-radius: 2px; align-self: center; }
+.panel h2 small { text-transform: none; letter-spacing: 0; font-weight: normal; color: var(--muted); font-size: 13.5px; }
+footer { margin: 10px 20px 0 20px; font-size: 12.5px; color: var(--muted); display: flex; justify-content: space-between; }
+
+table { border-collapse: collapse; width: 100%; }
+th { white-space: nowrap; text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: 0.7px; color: var(--muted); font-weight: bold; padding: 1px 6px 3px 0; border-bottom: 1.5px solid var(--line); }
+td { padding: 3px 8px 3px 0; border-bottom: 1px solid #eef0f4; vertical-align: top; }
+tr:last-child td { border-bottom: none; }
+td.k { white-space: nowrap; }
+td.f { white-space: nowrap; }
+.tight td { padding-top: 1px; padding-bottom: 1px; }
+.note { font-size: 13px; color: var(--muted); }
+ul.rules { margin: 0; padding-left: 17px; }
+ul.rules li { margin: 0 0 2px 0; }
+ul.rules li::marker { color: var(--accent); }
+.sub2 { font-size: 11px; text-transform: uppercase; letter-spacing: 0.7px; color: var(--muted); font-weight: bold; margin: 6px 0 2px 0; }
+.hw { color: #b91c1c; font-weight: bold; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.crt { margin: 0; background: var(--crt); color: #c7d2fe; border-radius: 8px; padding: 8px 11px; font-family: "DejaVu Sans Mono", Consolas, monospace; font-size: 12px; line-height: 15px; white-space: pre; }
+.crt .in { color: #ffffff; font-weight: bold; }
+.crt .gap { color: #5b6a8a; }
+.crt .er { color: #fca5a5; }
+.crt .ok { color: #bef264; }
+.kbd { font-family: "DejaVu Sans Mono", Consolas, monospace; background: #f1f4f8; border: 1px solid #dde2ea; border-radius: 4px; padding: 0 4px; font-size: 13px; white-space: nowrap; }
+.yes { color: #15803d; font-weight: bold; }
+  .crt i { color: #bef264; font-style: normal; }
+  .crt b { color: #ffffff; font-weight: bold; }
+  td { padding-top: 4px; padding-bottom: 4px; }
+  .grp td:first-child { width: 96px; }
+  .no code { color: #b91c1c; }
+  .crt u { color: #fde68a; text-decoration: none; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Pascal compiler <span>· quick reference</span></h1>
+    <div class="sub"><b>pas</b>: Turbo Pascal 3.0's language (Ken's Bucky Pascal) compiled on the board in one pass, then <b>asm</b> makes the program</div>
+  </div>
+  <div class="chips">
+    <div class="chip"><b>pas</b> sieve</div>
+    <div class="chip"><b>pas -r</b> sieve</div>
+    <div class="chip">samples in <b>/usr/src/pas</b></div>
+    <div class="chip">runtime in <b>/usr/include/pas</b></div>
+  </div>
+</header>
+<main>
+    <!-- Column 1 -->
+    <div class="col">
+      <section class="panel">
+        <h2>One command, two programs <small>the chained line is quiet: not shown</small></h2>
+<pre class="crt"><i>/usr/src/pas $</i> <b>pas sieve</b>
+Compiling sieve.pas              <u>// pas</u>
+Wrote sieve.asm                  <u>// pas</u>
+/usr/src/pas/sieve: 463 bytes    <u>// asm, from @asm sieve.asm</u>
+<i>/usr/src/pas $</i> <b>sieve</b>
+10 iterations
+1899 primes</pre>
+        <table class="tight" style="margin-top:6px">
+          <tr><th>Step</th><th>Reads</th><th>Writes</th><th>Then chains</th></tr>
+          <tr><td class="k"><code>pas</code></td><td><code>name.pas</code></td><td><code>name.asm</code>, beside it</td><td><code>@asm name.asm</code></td></tr>
+          <tr><td class="k"><code>asm</code></td><td><code>name.asm</code></td><td>the program <code>name</code></td><td><code>@name</code> (only with <code>-r</code>)</td></tr>
+        </table>
+        <div class="note" style="margin-top:4px">One pass: the source is loaded whole, the <code>.asm</code> is written as it compiles.</div>
+      </section>
+
+      <section class="panel">
+        <h2>Typing it <small><code>usage: pas [-r] name</code></small></h2>
+        <table class="tight">
+          <tr><td class="k"><code>pas sieve</code></td><td>compiles <code>sieve.pas</code> (<code>.pas</code> added when the name has none)</td></tr>
+          <tr><td class="k"><code>pas -r sieve</code></td><td>compiles, assembles, then runs: <code>-r</code> is passed on to <code>asm</code></td></tr>
+          <tr><td class="k"><code>sieve</code></td><td>runs the program · <code>time sieve</code> times it · Ctrl+C stops it</td></tr>
+          <tr><td class="k"><code>turbo x.pas</code></td><td>a menu: edit, compile, run; an error opens <code>edit</code> on its line</td></tr>
+          <tr><td class="k"><code>man pas</code></td><td>the manual page</td></tr>
+        </table>
+        <table class="tight" style="margin-top:6px">
+          <tr><th>Needs</th><th>From</th></tr>
+          <tr><td><code>pas</code> <code>asm</code> in <code>/bin</code></td><td>Tools → Install /bin</td></tr>
+          <tr><td>runtimes <code>/usr/include/c</code> · <code>/usr/include/pas</code></td><td>Tools → Install /usr</td></tr>
+          <tr><td>the benchmarks, <code>/usr/src/pas</code></td><td>Tools → Install /usr</td></tr>
+        </table>
+      </section>
+
+      <section class="panel">
+        <h2>What it writes <small><code>name.asm</code>: <code>program PasProgram</code></small></h2>
+        <table class="tight">
+          <tr><td class="k">routine <code>f</code></td><td>a method <code>pF()</code> (upper case) · main block: <code>Hopper()</code></td></tr>
+          <tr><td class="k">globals</td><td>in zero page <code>0x70</code>-<code>0xDE</code> · arrays, strings, records: heap, cleared</td></tr>
+          <tr><td class="k">routines' frames</td><td>a 1 KB heap block, not the 6502 stack</td></tr>
+          <tr><td class="k"><code>uses</code></td><td>only the runtime units the program calls:</td></tr>
+          <tr><td class="k"><code>CZP</code> · <code>CRuntime</code></td><td>zero page names, always · frames</td></tr>
+          <tr><td class="k"><code>CMath</code> · <code>CPrint</code></td><td><code>* div mod</code> · writing</td></tr>
+          <tr><td class="k"><code>CFloat</code> · <code>PReal</code></td><td><code>real</code> · <code>Write(r:w:d)</code></td></tr>
+          <tr><td class="k"><code>PRuntime</code></td><td>arrays, records, field widths, <code>Abs</code>, widening to longint</td></tr>
+          <tr><td class="k"><code>PStr</code></td><td>strings: a 256-byte work buffer <code>Sb</code></td></tr>
+        </table>
+      </section>
+
+      <section class="panel" style="flex:1">
+        <h2>Error messages <small><code>line 4: unknown name: FOO</code></small></h2>
+        <table class="tight">
+          <tr><td class="k"><code>unknown name: X</code></td><td class="k"><code>name declared twice: X</code></td></tr>
+          <tr><td class="k"><code>syntax error</code> · <code>type mismatch</code></td><td class="k"><code>not taken yet</code> (see right)</td></tr>
+          <tr><td class="k"><code>expression expected</code></td><td class="k"><code>constant expected</code></td></tr>
+          <tr><td class="k"><code>[ expected</code> · <code>) expected</code></td><td class="k"><code>wrong arguments</code></td></tr>
+          <tr><td class="k"><code>comment not closed</code></td><td class="k"><code>string not closed</code></td></tr>
+          <tr><td class="k"><code>unexpected character</code></td><td class="k"><code>division by zero</code> (constants)</td></tr>
+          <tr><td class="k"><code>real numbers are not taken yet</code></td><td class="k"><code>internal error</code></td></tr>
+          <tr><td class="k" colspan="2"><code>too many names or too much data</code></td></tr>
+          <tr><td class="k" colspan="2"><code>a for variable must be a global integer, char or boolean</code></td></tr>
+          <tr><td class="k" colspan="2"><code>an outer routine's variable is not reached yet</code></td></tr>
+        </table>
+        <div class="sub2">Before compiling</div>
+        <table class="tight">
+          <tr><td class="k"><code>usage: pas [-r] name</code></td><td class="k"><code>file not found: x.pas</code></td></tr>
+          <tr><td class="k"><code>out of memory</code></td><td class="k"><code>cannot write x.asm</code></td></tr>
+        </table>
+        <ul class="rules" style="margin-top:5px">
+          <li>The first error stops it: the <code>.asm</code> is deleted, nothing runs.</li>
+          <li>Exit status <code>Failed</code> (<code>man sh</code>) · with <code>/.turbo.err</code> there, the line goes to it too.</li>
+        </ul>
+      </section>
+    </div>
+
+    <!-- Column 2 -->
+    <div class="col">
+      <section class="panel">
+        <h2>A program <small><code>fibo.pas</code>, from <code>/usr/src/pas</code></small></h2>
+<pre class="crt"><b>program</b> Fibonacci;
+
+<b>function</b> Fibo(n : integer) : integer;
+<b>begin</b>
+  <b>if</b> n &lt;= 1 <b>then</b>
+    Fibo := n                  <i>{ result: assign to its name }</i>
+  <b>else</b>
+    Fibo := Fibo(n - 1) + Fibo(n - 2)
+<b>end</b>;
+
+<b>begin</b>
+  WriteLn('Fibo (', 16, ') = ', Fibo(16))
+<b>end</b>.</pre>
+        <ul class="rules" style="margin-top:6px">
+          <li><code>program name;</code> (a <code>(input, output)</code> list is read, not used).</li>
+          <li><code>const</code> <code>type</code> <code>var</code> <code>procedure</code> <code>function</code>: in any order, then <code>begin … end.</code></li>
+          <li>Case does not matter · first 15 letters of a name count · <code>^Z</code> ends the source · CR LF taken.</li>
+        </ul>
+      </section>
+
+      <section class="panel">
+        <h2>Types</h2>
+        <table class="tight">
+          <tr><th>Type</th><th>Size</th><th>Holds</th></tr>
+          <tr><td class="k"><code>integer</code></td><td>16 bits</td><td>signed · <code>MAXINT</code> = 32767</td></tr>
+          <tr><td class="k"><code>longint</code></td><td>32 bits</td><td>signed</td></tr>
+          <tr><td class="k"><code>real</code></td><td>32 bits</td><td>IEEE single, about 7 digits</td></tr>
+          <tr><td class="k"><code>boolean</code> · <code>char</code></td><td>8 bits</td><td><code>TRUE</code> <code>FALSE</code> · a character</td></tr>
+          <tr><td class="k"><code>string[n]</code></td><td>n + 2</td><td>length, then up to n characters · <code>string</code> = <code>string[255]</code></td></tr>
+          <tr><td class="k"><code>array [lo..hi] of T</code></td><td></td><td>one dimension · constant bounds · <code>lo</code> may be negative</td></tr>
+          <tr><td class="k"><code>record … end</code></td><td></td><td>fields of integer, longint, real, boolean, char</td></tr>
+        </table>
+        <div class="note" style="margin-top:3px">An integer becomes a longint or a real where one is wanted. <code>type</code> names any of them.</div>
+      </section>
+
+      <section class="panel">
+        <h2>Constants and comments</h2>
+        <table class="grp tight">
+          <tr><td class="k"><b>Numbers</b></td><td><code>42</code> · <code>$1F</code> hex · past 32767: a longint · no <code>1.5</code></td></tr>
+          <tr><td class="k"><b>Chars</b></td><td><code>'A'</code> · <code>#13</code> · <code>'a'#10'b'</code></td></tr>
+          <tr><td class="k"><b>Strings</b></td><td><code>'it''s'</code> (no <code>#0</code> inside)</td></tr>
+          <tr><td class="k"><b>const</b></td><td><code>SIZE = 8190;</code> · <code>N = SIZE + 1;</code> worked out when compiling</td></tr>
+          <tr><td class="k"><b>Typed</b></td><td><code>Letters : string[5] = 'abcde';</code> a string variable</td></tr>
+          <tr><td class="k"><b>Comments</b></td><td><code>{ … }</code> · <code>(* … *)</code> · <code>{$A-}</code> read as a comment</td></tr>
+        </table>
+      </section>
+
+      <section class="panel">
+        <h2>Records, arrays, strings <small>the program's own</small></h2>
+<pre class="crt"><b>type</b> Point = <b>record</b> x, y : integer; tag : char <b>end</b>;
+     Row = <b>array</b> [1..4] <b>of</b> Point;
+<b>var</b>  p, q : Point;  pts : Row;  s : string;  u : string[5];</pre>
+        <table class="grp tight" style="margin-top:5px">
+          <tr><td class="k"><b>Records</b></td><td><code>p.x</code> · <code>pts[i].x</code> read and written · <code>q := p</code> copies</td></tr>
+          <tr><td class="k"><b>Strings</b></td><td><code>:=</code> (too long: cut to n) · <code>+</code> strings and chars · compare <code>= &lt;&gt; &lt; &lt;= &gt; &gt;=</code></td></tr>
+          <tr><td class="k"></td><td><code>s[i]</code> a char, read and written · <code>s[0]</code> the length</td></tr>
+        </table>
+      </section>
+
+      <section class="panel" style="flex:1">
+        <h2>Procedures and functions</h2>
+<pre class="crt"><b>procedure</b> Move(<b>var</b> a : Point; dx, dy : integer);
+<b>begin</b>
+  a.x := a.x + dx;  a.y := a.y + dy
+<b>end</b>;</pre>
+        <ul class="rules" style="margin-top:6px">
+          <li>Value and <code>var</code> parameters · nested in the program · recursive.</li>
+          <li>A <code>var</code> argument: a global, a local, a <code>var</code> parameter, an element or field.</li>
+          <li>Strings and records: only as <code>var</code> parameters.</li>
+        </ul>
+      </section>
+    </div>
+
+    <!-- Column 3 -->
+    <div class="col">
+      <section class="panel">
+        <h2>Statements</h2>
+        <table class="grp tight">
+          <tr><td class="k"><b>Assign</b></td><td><code>x := e</code> · a call <code>Show(1, 2)</code> · <code>begin … end</code></td></tr>
+          <tr><td class="k"><b>Choose</b></td><td><code>if c then … else …</code></td></tr>
+          <tr><td class="k"></td><td><code>case e of 1: …; 2, 3: …; 4..6: … else … end</code></td></tr>
+          <tr><td class="k"><b>Loop</b></td><td><code>while c do …</code> · <code>repeat … until c</code></td></tr>
+          <tr><td class="k"></td><td><code>for i := a to b do …</code> · <code>downto</code></td></tr>
+        </table>
+        <ul class="rules" style="margin-top:5px">
+          <li><code>case</code>: integer, char or boolean · labels are constants.</li>
+          <li><code>for</code>: the variable a global integer, char or boolean; after it, the limit.</li>
+        </ul>
+      </section>
+
+      <section class="panel">
+        <h2>Operators <small>highest first</small></h2>
+        <table class="grp tight">
+          <tr><td class="k"><b>Unary</b></td><td><code>not</code> · <code>-x</code> <code>+x</code></td></tr>
+          <tr><td class="k"><b>Multiply</b></td><td><code>*</code> · <code>/</code> (a real) · <code>div</code> <code>mod</code> · <code>and</code></td></tr>
+          <tr><td class="k"><b>Add</b></td><td><code>+</code> <code>-</code> · <code>or</code> <code>xor</code></td></tr>
+          <tr><td class="k"><b>Compare</b></td><td><code>=</code> <code>&lt;&gt;</code> <code>&lt;</code> <code>&lt;=</code> <code>&gt;</code> <code>&gt;=</code></td></tr>
+        </table>
+        <div class="note" style="margin-top:3px"><code>and or xor not</code>: on booleans, short-circuit, left to right; on integers, bit by bit.</div>
+      </section>
+
+      <section class="panel">
+        <h2>Built-ins</h2>
+        <table class="tight">
+          <tr><td class="k"><code>Write(…)</code> <code>WriteLn(…)</code></td><td>strings, chars, integers, longints, booleans (<code>TRUE</code>), reals</td></tr>
+          <tr><td class="k"><code>x:w</code> · <code>r:w:d</code></td><td>field width · decimals (<code>Write(r)</code> alone: 6 decimals)</td></tr>
+          <tr><td class="k"><code>Chr(i)</code> · <code>Ord(c)</code></td><td>number to char · char to number</td></tr>
+          <tr><td class="k"><code>Odd</code> <code>Abs</code> <code>Sqr</code></td><td>odd? · absolute value · square</td></tr>
+          <tr><td class="k"><code>Succ</code> <code>Pred</code></td><td>next · previous</td></tr>
+          <tr><td class="k"><code>Length(s)</code></td><td>the string's length</td></tr>
+          <tr><td class="k"><code>Copy(s, i, n)</code></td><td>n characters from i</td></tr>
+          <tr><td class="k"><code>Pos(t, s)</code></td><td>where <code>t</code> is in <code>s</code>, 0 if not</td></tr>
+          <tr><td class="k"><code>Concat(a, b, …)</code></td><td>strings joined, as <code>+</code></td></tr>
+        </table>
+        <div class="note" style="margin-top:3px">Output only: no <code>Read</code>, no files.</div>
+      </section>
+
+      <section class="panel">
+        <h2>Not taken yet <small>says <code>not taken yet</code> or <code>syntax error</code></small></h2>
+        <table class="grp no tight">
+          <tr><td class="k"><b>Types</b></td><td>pointers <code>^</code> <code>nil</code> · sets <code>in</code> · files · <code>a[1..2, 1..3]</code> · arrays of strings</td></tr>
+          <tr><td class="k"><b>In routines</b></td><td>local arrays, strings, records · string and record value parameters · a string function · an outer routine's variables</td></tr>
+          <tr><td class="k"><b>In records</b></td><td>strings, records or arrays as fields</td></tr>
+          <tr><td class="k"><b>Statements</b></td><td><code>with</code> · <code>goto</code> <code>label</code> · <code>forward</code> · <code>Read</code></td></tr>
+          <tr><td class="k"><b>Other</b></td><td>real literals <code>1.5</code> · <code>shl</code> <code>shr</code> · overlays · range checks <code>{$R+}</code></td></tr>
+        </table>
+        <div class="note" style="margin-top:3px">No check of division by zero when the program runs.</div>
+      </section>
+
+      <section class="panel">
+        <h2>Limits</h2>
+        <table class="tight">
+          <tr><td class="k"><b>Names</b></td><td>160 in the table (with the standard ones) · 15 letters count</td></tr>
+          <tr><td class="k"><b>Strings</b></td><td>2 KB pool of literals for each method · <code>string</code> up to 255</td></tr>
+          <tr><td class="k"><b>Zero page</b></td><td>globals <code>0x70</code>-<code>0xDE</code></td></tr>
+          <tr><td class="k"><b>Labels</b></td><td><code>asm</code> takes 255 a method: a very long main block may be too much</td></tr>
+          <tr><td class="k"><b>pas</b></td><td>24.6 KB, loads at <code>0x0B00</code></td></tr>
+        </table>
+      </section>
+
+      <section class="panel" style="flex:1">
+        <h2>Samples and speed <small>14 MHz</small></h2>
+        <table class="tight">
+          <tr><td class="k"><b>/usr/src/pas</b></td><td><span class="mono">sieve fibo mandel nrl crunch</span> · <span class="mono">nrlr nrlw</span>: Turbo Pascal 3 versions</td></tr>
+          <tr><td class="k"><b>Pas vs asm</b></td><td>sieve 1.09 s vs 0.76 s · mandel 4.67 s vs 4.16 s · fibo 0.06 s vs 0.01 s</td></tr>
+        </table>
+      </section>
+    </div>
+</main>
+<footer>
+  <span>The design: <span class="mono">Applets/Pascal/Docs/Pas.md</span> · manual: <span class="mono">man pas</span>, <span class="mono">man turbo</span></span>
+  <span>The code: <span class="mono">Applets/Pascal</span> (pas, Scanner, Symbols, Gen, Expr, Parse, Loops), <span class="mono">Applets/Pascal/Runtime</span></span>
+</footer>
+</body>
+</html>

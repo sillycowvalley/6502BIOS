@@ -80,7 +80,7 @@ public class BenchmarkTests
         Report("cc hello, pre-built units", MeasureChained(ci, "cc hello"), Recorded.CcHelloImages);
         Report("hello (compiled hello.c)", Measure(c, "hello"), Recorded.RunHello);
         Report("vasm vhello", Measure(m, "vasm vhello"), Recorded.Vasm);
-        Report("vasm vsieve (Sieve.vma, 172 lines)", Measure(m, "vasm vsieve"), Recorded.VasmSieve);
+        Report("vasm vsieve (Sieve.vma, 148 lines)", Measure(m, "vasm vsieve"), Recorded.VasmSieve);
         Report("vhello (a VM program) through vm", Measure(m, "vhello"), Recorded.Vm);
         Report("SYSTEST MATH (Long maths)", Measure(m, "systest MATH"), Recorded.Math);
         Report("SYSTEST HEAP (heap stress)", Measure(m, "systest HEAP"), Recorded.Heap);
@@ -186,11 +186,11 @@ public class BenchmarkTests
         public const long LsLong100 = 2_981_586;
         public const long LoadCc = 178_121;
         public const long Save32 = 900_914;
-        public const long CcHello = 2_738_854;
-        public const long CcHelloImages = 2_892_453;
+        public const long CcHello = 2_829_072;
+        public const long CcHelloImages = 2_982_837;
         public const long RunHello = 54_409;
         public const long Vasm = 320_615;
-        public const long VasmSieve = 1_019_933;
+        public const long VasmSieve = 874_549;
         public const long Vm = 155_937;
         public const long Math = 1_427_237;
         public const long Heap = 42_352_862;
@@ -199,11 +199,11 @@ public class BenchmarkTests
         public const long CFile = 501_872;
         public const long Hex = 19_310_527;
         public const long LoadVasm = 609_731;
-        public const long AsmSieveC = 5_481_548;
-        public const long AsmSnakeC = 29_878_916;
-        public const long AsmFmandelC = 29_302_906;
-        public const long AsmSieveCImages = 5_605_263;
-        public const long AsmSnakeCImages = 24_085_596;
-        public const long AsmFmandelCImages = 20_602_716;
+        public const long AsmSieveC = 5_094_248;
+        public const long AsmSnakeC = 30_754_752;
+        public const long AsmFmandelC = 28_991_138;
+        public const long AsmSieveCImages = 5_218_971;
+        public const long AsmSnakeCImages = 25_024_076;
+        public const long AsmFmandelCImages = 20_360_153;
     }
 }

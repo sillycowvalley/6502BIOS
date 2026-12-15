@@ -119,6 +119,37 @@ unit Args
         SEC
     }
 
+    // A break (Ctrl-C, the NMI button): drops the waiting lines before the first that starts
+    // with '!' (a program's way back after a break, turbo's; Docs/Shell.md), or all of them.
+    // Keeps A, X and Y: the serial ISR and the NMI call it.
+    Break()
+    {
+        PHA
+        PHX
+        PHY
+        LDX #0
+        loop
+        {
+            CPX Buffers.ChainEnd
+            if (C) { break; }           // no '!' line: every line goes
+            LDA Buffers.ChainBuffer, X
+            CMP #'!'
+            if (Z) { break; }
+            loop                        // past this line's null
+            {
+                LDA Buffers.ChainBuffer, X
+                INX
+                CMP #0
+                if (Z) { break; }
+            }
+        }
+        STX Slots.ChainAt
+        Drop();
+        PLY
+        PLX
+        PLA
+    }
+
     // Drops the lines this program queued: ChainBuffer from ChainIns on moves down to 0.
     cancel()
     {

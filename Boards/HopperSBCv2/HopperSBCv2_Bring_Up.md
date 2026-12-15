@@ -19,7 +19,7 @@ one-page summary is `Infographics/HopperSBCv2_Bring_Up_Cheat_Sheet.png`.
 | 5 | both RAMs; **BlinkStack** ROM | 4 slow blinks, a pause, then fast blinking | 750 mA |
 | 6 | the UART, the FTDI cable; **Echo** ROM | the banner, and each key echoed | 750 mA |
 | 7 | the BIOS (8 MHz build) | `SYSTEM READY`, `MEM` | 750 mA |
-| 8 | a CompactFlash card | `FORMAT`, `DIR` | 750 mA |
+| 8 | a CompactFlash card | `FORMAT`, `DIR`; then [fill the card](#fill-the-card) | 750 mA |
 | 9 | BENCH on the card | the user LED and button; the I2C header | 750 mA |
 | 10 | the 14 MHz can, J1 fitted, the BIOS (14 MHz build) | PHI2 widths; the BIOS | 750 mA |
 | 11 | the bench supply off | the board on USB-B, then on the FTDI cable | (the port) |
@@ -611,6 +611,20 @@ CF-to-IDE-44 adapter.
 **Stop** over 650 mA.
 
 Paste back: the screen from step 3 to step 6, and the current.
+
+## Fill the card
+
+After stage 8 the card is formatted and empty. Fill it from the board page, over the board's
+USB serial port, with `/bin` (the programs) and `/usr` (the sources, the manual pages, the
+benchmarks): this release's files, for the BIOS of the same release. It needs Chrome or Edge.
+
+1. The board on, at its prompt. Cable in. Close the IDE's Real Board Console if it is open: one
+   program at a time has the port.
+2. Open https://sillycowvalley.github.io/6502BIOS/. Under **Your own board**, **Connect**. The
+   browser asks which port: pick the board's.
+3. **Install /bin**. Wait for `Installed ... programs in /bin.`
+4. **Install /usr**. Wait for `Installed ... files in /usr.`
+5. Press SW1. Type `ls /bin`: the programs.
 
 ## Stage 9: the user LED, the user button and the I2C header
 

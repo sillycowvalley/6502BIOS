@@ -82,13 +82,13 @@ public class MkuTests
     }
 
     [Theory]
-    [InlineData("Applets/System/Float.asm", "usr/include/system/float", false, 20_901_933)]
-    [InlineData("Applets/System/Float.asm", "usr/include/system/float", true, 20_621_874)]
-    [InlineData("Applets/System/Long.asm", "usr/include/system/long", false, 12_921_336)]
-    [InlineData("Applets/System/screen.asm", "usr/include/system/screen", false, 16_341_560)]
-    [InlineData("Interface/ZeroPage.asm", "usr/include/interface/zeropage", false, 10_041_028)]
-    [InlineData("Applets/C/Runtime/CMath.asm", "usr/include/c/cmath", false, 7_000_688)]
-    [InlineData("Applets/C/Runtime/COled.asm", "usr/include/c/coled", false, 9_380_808)]
+    [InlineData("Applets/System/Float.asm", "usr/include/system/float", false, 20_961_993)]
+    [InlineData("Applets/System/Float.asm", "usr/include/system/float", true, 20_661_903)]
+    [InlineData("Applets/System/Long.asm", "usr/include/system/long", false, 12_941_265)]
+    [InlineData("Applets/System/screen.asm", "usr/include/system/screen", false, 16_401_605)]
+    [InlineData("Interface/ZeroPage.asm", "usr/include/interface/zeropage", false, 10_080_962)]
+    [InlineData("Applets/C/Runtime/CMath.asm", "usr/include/c/cmath", false, 7_060_679)]
+    [InlineData("Applets/C/Runtime/COled.asm", "usr/include/c/coled", false, 9_400_854)]
     public void MakesTheIdesImage(string repoPath, string boardPath, bool images, long recorded)
     {
         byte[] expected = IdeImage(repoPath);

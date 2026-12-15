@@ -20,7 +20,7 @@ It prints the program's path and size:
 .PP
 .nf
 /usr/src/asm $ asm sieve.asm
-/usr/src/asm/sieve: 429 bytes
+/usr/src/asm/sieve: 290 bytes
 .fi
 .PP
 Each method is optimised on its own as the IDE's optimiser does: code that can never run
@@ -69,10 +69,15 @@ the C runtime
 .TP
 /usr/src/asm
 the benchmarks and samples
+.TP
+/.turbo.err
+while it is there, an error line is also written to it, for
+.BR turbo (1)
 .SH "SEE ALSO"
 .BR cc (1),
 .BR mku (1),
-.BR vasm (1)
+.BR vasm (1),
+.BR turbo (1)
 .SH DIAGNOSTICS
 .B "usage: asm [-r] source [program]"
 without a source;

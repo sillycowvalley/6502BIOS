@@ -28,9 +28,19 @@
     <ProjectReference Include="..\Hopper6502.Ui\Hopper6502.Ui.csproj" />
   </ItemGroup>
 
+  <!-- The tile's photo of the board (from the first video's thumbnail). -->
+  <ItemGroup>
+    <AvaloniaResource Include="Assets\board-photo.jpg" />
+  </ItemGroup>
+
   <!-- Shared with the IDE in the browser: IndexedDB for the card, and the fonts. -->
   <ItemGroup>
     <Compile Include="..\Hopper6502.Browser\ImageStore.cs" Link="ImageStore.cs" />
+    <Compile Include="..\Hopper6502.Browser\PageKeys.cs" Link="PageKeys.cs" />
+    <Compile Include="..\Hopper6502.Browser\WebSerialLink.cs" Link="WebSerialLink.cs" />
+    <Content Include="..\Hopper6502.Browser\wwwroot\serial.js" Link="wwwroot\serial.js" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\Hopper6502.Browser\wwwroot\page.js" Link="wwwroot\page.js" CopyToOutputDirectory="PreserveNewest" />
+    <Compile Include="..\Hopper6502.Browser\ConsoleMarker.cs" Link="ConsoleMarker.cs" />
     <Content Include="..\Hopper6502.Browser\wwwroot\cardstore.js" Link="wwwroot\cardstore.js" CopyToOutputDirectory="PreserveNewest" />
     <AvaloniaResource Include="..\Hopper6502.Browser\Assets\Fonts\*.ttf" Link="Assets\Fonts\%(Filename)%(Extension)" />
     <Content Include="..\Hopper6502.Ui\Assets\hopper.png" Link="wwwroot\hopper.png" CopyToOutputDirectory="PreserveNewest" />
@@ -38,18 +48,28 @@
 
   <!-- The infosheets, served beside the page and fetched when picked (BoardView.Sheets lists them). -->
   <ItemGroup>
-    <Content Include="..\..\Docs\Infographics\*.png" Link="wwwroot\sheets\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\Docs\Infographics\*.png" Exclude="..\..\Docs\Infographics\Board_V3_Quick_Reference.png;..\..\Docs\Infographics\IDE_*.png" Link="wwwroot\sheets\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <!-- The "Build your own" section's files, served beside the page in files/: the board's own
+       (Boards/HopperSBCv2) and those Hopper6502.BoardImage writes (the BIOS ROMs, the card image,
+       the bring-up ROMs and the GAL files). -->
+  <ItemGroup>
+    <Content Include="..\..\Boards\HopperSBCv2\HopperSBCv2.pdf;..\..\Boards\HopperSBCv2\HopperSBCv2.zip;..\..\Boards\HopperSBCv2\HopperSBCv2.epro2;..\..\Boards\HopperSBCv2\HopperSBCv2.md" Link="wwwroot\files\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\Boards\HopperSBCv2\Infographics\HopperSBCv2_Bring_Up_Cheat_Sheet.png" Link="wwwroot\sheets\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="$(BoardReleaseFolder)files\hopper-bios-14mhz.bin;$(BoardReleaseFolder)files\hopper-bios-8mhz.bin;$(BoardReleaseFolder)files\hopper-bringup-roms.zip;$(BoardReleaseFolder)files\hopper-gal.zip;$(BoardReleaseFolder)files\hopper-kitchen-sink.zip"
+             Link="wwwroot\files\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <!-- The release: the BIOS ROM and the card with /bin and /usr, built from the repository. -->
   <ItemGroup>
-    <BoardReleaseInput Include="..\..\BIOS\*.asm;..\..\Interface\**\*.asm;..\..\Applets\**\*.*;..\..\Benchmarks\*.asm;..\..\Docs\Man\**\*.*;..\Hopper6502.Asm\**\*.cs;..\Hopper6502.Ui\Core\*.cs;..\Hopper6502.BoardImage\*.cs"
+    <BoardReleaseInput Include="..\..\BIOS\*.asm;..\..\Interface\**\*.asm;..\..\Applets\**\*.*;..\..\Benchmarks\*.asm;..\..\Docs\Man\**\*.*;..\Hopper6502.Asm\**\*.cs;..\Hopper6502.Ui\Core\*.cs;..\Hopper6502.BoardImage\*.cs;..\..\Boards\HopperSBCv2\BringUp\*.hex;..\..\Boards\HopperSBCv2\GAL\*;..\..\Boards\HopperSBCv2\*.pdf;..\..\Boards\HopperSBCv2\*.zip;..\..\Boards\HopperSBCv2\*.epro2;..\..\Boards\HopperSBCv2\*.md;..\..\Boards\HopperSBCv2\Infographics\*.png"
                        Exclude="..\**\bin\**;..\**\obj\**" />
     <EmbeddedResource Include="$(BoardReleaseFolder)bios.rom" LogicalName="release/bios.rom" />
     <EmbeddedResource Include="$(BoardReleaseFolder)card.bin" LogicalName="release/card.bin" />
   </ItemGroup>
 
-  <Target Name="BuildBoardRelease" BeforeTargets="BeforeBuild" Inputs="@(BoardReleaseInput)" Outputs="$(BoardReleaseFolder)bios.rom;$(BoardReleaseFolder)card.bin">
+  <Target Name="BuildBoardRelease" BeforeTargets="BeforeBuild" Inputs="@(BoardReleaseInput)" Outputs="$(BoardReleaseFolder)bios.rom;$(BoardReleaseFolder)card.bin;$(BoardReleaseFolder)files\hopper-kitchen-sink.zip">
     <Exec Command="dotnet run --project &quot;$(MSBuildProjectDirectory)/../Hopper6502.BoardImage/Hopper6502.BoardImage.csproj&quot; -c Release -- &quot;$(MSBuildProjectDirectory)/../..&quot; &quot;$(BoardReleaseFolder)&quot;" />
   </Target>
 

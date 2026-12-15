@@ -163,7 +163,7 @@ pre + ul.rules, pre + ol.rules, table + ul.rules, table + ol.rules { margin-top:
 <div class="col">
   <section class="panel">
     <h2>Boot <small>after reset (v2, a 32 MB card)</small></h2>
-    <pre class="crt">system ready 1.3
+    <pre class="crt">system ready 1.4
 memory 54526 bytes free
 disk 33389568 bytes free
 / $ _</pre>
@@ -228,6 +228,7 @@ disk 33389568 bytes free
     <ul class="rules">
       <li>Ctrl+C (0x03) or the NMI button sets the <b>break flag</b>; it never enters the buffer.</li>
       <li>Programs poll it with <b>IsBreak</b> (C set, flag cleared).</li>
+      <li>Chained lines: a break drops them up to the first that starts with <b>!</b>, which still runs (quiet): turbo's way back.</li>
       <li>At the prompt: abandons the line. During <b>hex</b>: abandons the upload.</li>
     </ul>
   </section>
@@ -278,9 +279,9 @@ disk 33389568 bytes free
     <h2>Running programs <small>first word = program</small></h2>
     <div class="steps">
       <div class="step"><div class="num">1</div><div class="txt">No <b>/</b> in the name? Look in the current folder, then <b>/bin</b>. With a <b>/</b>: as written.</div></div>
-      <div class="step"><div class="num">2</div><div class="txt">Executable flag? Load at <b>0x0B00</b> and call it. Too big &rarr; <code>error out of memory</code>.</div></div>
+      <div class="step"><div class="num">2</div><div class="txt">Executable flag? Load at <b>0x0B00</b> and call it. Too big &rarr; <code>out of memory</code>.</div></div>
       <div class="step"><div class="num">3</div><div class="txt">VM flag (written by <b>vasm</b>)? Run <b>vm</b> with the line <b>vm path ...</b></div></div>
-      <div class="step"><div class="num">4</div><div class="txt">Else <code>error file not found</code>.</div></div>
+      <div class="step"><div class="num">4</div><div class="txt">Else <code>file not found</code>.</div></div>
     </div>
     <div class="note"><b>When it returns</b> (<code>RTS</code>): the heap is made again and any open file is closed.</div>
   </section>
@@ -353,7 +354,7 @@ format disk (y/n)? y
     <div class="note">A failed save never leaves a half-saved file. A card from an older BIOS needs <b>format</b>.</div>
   </section>
   <section class="panel" style="flex:1">
-    <h2>Messages you may see <small>after "error "</small></h2>
+    <h2>Messages you may see <small>printed as they are</small></h2>
     <table class="tight">
       <tr><td class="k">file not found</td><td>no such program, file or folder</td></tr>
       <tr><td class="k">filename expected</td><td>a command without its name</td></tr>

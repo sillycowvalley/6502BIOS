@@ -25,6 +25,9 @@ public sealed class BiosShell
     /// <summary>True for the v2 BIOS's Unix-style shell.</summary>
     public bool IsUnix { get; }
 
+    /// <summary>The longest line the shell takes (Docs/Shell.md, Line editing).</summary>
+    public int MaxLine => 63;
+
     /// <summary>The longest program name: 15 characters on v2; NAME.COM in 13 on v3.</summary>
     public int MaxProgramName => IsUnix ? 15 : 13 - 4;
 

@@ -121,6 +121,20 @@ public class ChainTests
         Assert.DoesNotContain("broken", m.Command("ls"));
     }
 
+    /// <summary>A line that starts with '!' is kept by a break and runs, quietly: a program's way back.</summary>
+    [Fact]
+    public void CtrlCKeepsALineThatStartsWithBang()
+    {
+        var m = Machine();
+        m.Mark();
+        m.Type("chain -k mkdir kept\r");
+        m.WaitFor("\n");
+        m.Run(20_000_000);                                      // chained, now waiting for the break
+        m.Type("\x03");
+        Assert.Equal("/ $ ", m.WaitFor("$ ", 100_000_000));      // no prompt or echo for it
+        Assert.Contains("kept", m.Command("ls"));               // but it ran
+    }
+
     [Fact]
     public void ALineThatIsTooLongIsRefusedAndDropsThePendingOne()
     {

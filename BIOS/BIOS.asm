@@ -60,8 +60,7 @@ program BIOS
     NMI()
     {
         SMB0 ZP.FLAGS                   // Flag.Break
-        STZ Buffers.ChainEnd              // a break drops the queued lines
-        STZ Buffers.ChainIns
+        Args.Break();                   // a break drops the queued lines (up to a '!' line)
     }
 
     // v2: copies the ROM (0xE000-0xFFFF) into the RAM under it, then switches the ROM off

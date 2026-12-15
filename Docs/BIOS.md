@@ -16,11 +16,11 @@ The v3 board ([Board3V3.md](Research/Board3V3.md)) has its
 own copy of the BIOS in `BIOS/V3/`, with its own copy of `Interface/`, kept as it is until the v3
 work starts; it is described below under [v3](#v3).
 
-**Version.** The v2 BIOS is version **1.3**, shown at boot as `system ready 1.3`. The version is
+**Version.** The v2 BIOS is version **1.4**, shown at boot as `system ready 1.4`. The version is
 in one place, the `SystemReady` string in `BIOS/Messages.asm`, and is bumped by hand (the minor
 number, or the major one for a change that breaks applets) when a BIOS change lands on main.
 Programs cannot read it. The IDE's Real Board Console shows the version the repository would build
-(`Repository BIOS 1.3`), to compare with the board's banner. The v3 BIOS has no version.
+(`Repository BIOS 1.4`), to compare with the board's banner. The v3 BIOS has no version.
 
 It provides everything in [API.md](API.md) (every call, including the C-style file calls and the
 folder calls), the shell in [Shell.md](Shell.md) and the file system with folders in
@@ -177,12 +177,14 @@ and `ChainIns` (`0x0638`) is where the running program's next line goes (it star
 lines go ahead of the ones that were waiting). While `ChainEnd` is not 0 the line editor takes
 its characters from the first line (zero page `0x29`, `Slots.ChainAt`, is where it reads), then
 an Enter, so a chained line goes through the same editing, echo and lookup as a typed one. A
-line that starts with `@` is quiet: before the prompt the shell sees the `@` and sets
+line that starts with `@` or `!` is quiet: before the prompt the shell sees it and sets
 `Flag.Quiet` (bit 4 of `ZP.FLAGS`), which skips the prompt, the echo and the line's new line;
-the editor drops the `@` like any character that is not a name character. At the line's end the
-editor removes it from the queue and sets `ChainIns` to 0 for the next program. The serial ISR
-and the NMI empty the queue on a break, and so does the shell before each line when it finds the
-break flag set, so a Ctrl-C at any moment drops every line.
+the editor drops the `@` or `!` like any character that is not a name character. At the line's
+end the editor removes it from the queue and sets `ChainIns` to 0 for the next program. On a
+break the serial ISR and the NMI call `Args.Break`, and so does the shell before each line when
+it finds the break flag set: it drops the lines before the first that starts with `!` (all of
+them if none does), so a Ctrl-C at any moment drops every line but a program's way back
+(`!turbo -r ...`).
 
 After each line the shell copies `LastError` to `Address.ExitStatus` (`0x0642`, 0 at reset), the
 exit status the next program reads, then prints the error's message (none for `Failed`, `0x02`)
@@ -298,7 +300,7 @@ repeatable) from a command's Enter to the next prompt, and fails if a figure gro
 | `cc hello`, with pre-built units ([AsmUnits.md](AsmUnits.md)) | 2,807,040 | 200.5 ms |
 | Run the compiled `hello` | 54,409 | 3.9 ms |
 | `vasm vhello` | 320,615 | 22.9 ms |
-| `vasm vsieve` (Sieve.vma, 172 lines) | 1,019,933 | 72.9 ms |
+| `vasm vsieve` (Sieve.vma, 148 lines) | 874,549 | 62.5 ms |
 | `vhello` (a VM program) through `vm` (loading vm, with all of `System/Long`, is most of it) | 155,937 | 11.1 ms |
 | `systest MATH` (Long maths) | 1,427,237 | 101.9 ms |
 | `systest HEAP` (heap stress) | 42,352,862 | 3,025 ms |

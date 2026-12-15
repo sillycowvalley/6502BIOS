@@ -8,7 +8,7 @@ unit View
     const byte vwScreenCols = vwSlots+0;     // Screen width (80)
     const byte vwScreenRows = vwSlots+1;     // Screen height (24)
     const byte vwCurrentRow = vwSlots+2;     // Current cursor row on screen (0-23)
-    const byte vwCurrentCol = vwSlots+3;     // Current cursor column on screen (0-79)
+    const byte vwCurrentCol = vwSlots+3;     // Current cursor column in the line (on screen: minus vwLeftCol)
     const uint vwTopLine = vwSlots+4;        // First visible line number
     const byte vwTopLineL = vwSlots+5;
     const byte vwTopLineH = vwSlots+6;
@@ -29,6 +29,8 @@ unit View
     const byte vwSkipCountL = vwSlots+14;
     const byte vwSkipCountH = vwSlots+15;
     
+    const byte vwLeftCol   = 0xD7;            // First text column shown: long lines scroll sideways
+
     const byte vwCurCol    = vwLeafTempL;
     const byte vwCurRowL   = vwLeafTempH;
     const byte vwCurRowH   = vwSkipCount;
@@ -70,6 +72,7 @@ unit View
         // Initialize view state
         STZ vwCurrentRow
         STZ vwCurrentCol
+        STZ vwLeftCol
         STZ vwTopLineL
         STZ vwTopLineH
         STZ vwLineCountL
@@ -82,6 +85,7 @@ unit View
         // Initialize view state
         STZ vwCurrentRow
         STZ vwCurrentCol
+        STZ vwLeftCol
         STZ vwTopLineL
         STZ vwTopLineH
         
@@ -478,7 +482,7 @@ unit View
     }
     
     // Helper: Get length of current line (topLine + currentRow)
-    getCurrentLineLength()  // Returns length in A (capped at screenCols)
+    getCurrentLineLength()  // Returns length in A (capped at 255)
     {
         // Calculate which document line we're on
         CLC
@@ -552,9 +556,9 @@ unit View
             INC vwPosL
             if (Z) { INC vwPosH }
             
-            // Cap at screen width
-            CPX vwScreenCols
-            if (C) { break; }
+            // Cap at the most a column can be
+            CPX #255
+            if (Z) { break; }
         }
         
         TXA  // Return length in A
@@ -568,6 +572,7 @@ unit View
     // Render the current view
     Render()
     {
+        scrollToCursor();
         ScreenBuffer.Suspend();
         
         // Start at top of viewport
@@ -599,7 +604,7 @@ unit View
                 }
                 
                 // Find next newline
-                findNextNewline(); // vwPos = position of the newline character (NOT past it!)
+                findNextNewline(); // vwPos = just past the newline
                 
                 // Count the line
                 INC vwSkipCountL
@@ -707,16 +712,83 @@ unit View
     
     Update()
     {
-        ScreenBuffer.Suspend();
-        
-        // Position cursor
+        UpdatePosition();  // the status, then the cursor
+    }
+    
+    // The terminal's cursor to the text cursor (its column less the columns scrolled off the left).
+    gotoCursor()
+    {
         LDA vwCurrentCol
+        SEC
+        SBC vwLeftCol
         LDY vwCurrentRow
         ScreenBuffer.GotoXY();
-        
-        UpdatePosition();
-        
-        ScreenBuffer.Resume();
+    }
+    
+    // Skips the first vwLeftCol characters of the line at vwPos (not past its newline).
+    skipLeftColumns()
+    {
+        LDY vwLeftCol
+        loop
+        {
+            CPY #0
+            if (Z) { break; }
+            LDA vwPosH
+            CMP GapBuffer.FastLengthH
+            if (Z)
+            {
+                LDA vwPosL
+                CMP GapBuffer.FastLengthL
+            }
+            if (C) { break; }  // pos >= length
+            LDA vwPosL
+            STA GapBuffer.GapValueL
+            LDA vwPosH
+            STA GapBuffer.GapValueH
+            GapBuffer.GetCharAtFast();
+            CMP #'\n'
+            if (Z) { break; }  // the line ends left of the view
+            INC vwPosL
+            if (Z) { INC vwPosH }
+            DEY
+        }
+    }
+    
+    // Keeps the cursor's column on screen: scrolls sideways when it goes past either edge.
+    // C set when vwLeftCol changed (the text must be rendered again).
+    scrollToCursor()
+    {
+        LDA vwCurrentCol
+        CMP vwLeftCol
+        if (NC)  // col < leftCol: back to the left edge when it fits, else 20 columns to its left
+        {
+            CMP vwScreenCols
+            if (C)
+            {
+                SEC
+                SBC #20
+            }
+            else
+            {
+                LDA #0
+            }
+            STA vwLeftCol
+            SEC
+            return;
+        }
+        SEC
+        SBC vwLeftCol
+        CMP vwScreenCols
+        if (C)  // col >= leftCol + screenCols: put it at screen column 59
+        {
+            LDA vwCurrentCol
+            SEC
+            SBC #59
+            STA vwLeftCol
+            SEC
+            return;
+        }
+        CLC
     }
     
     // Find next newline from current vwPos position
@@ -797,6 +869,7 @@ unit View
     renderLineWithBlock()
     {
         ScreenBuffer.CharFastPrep();  // Sets up msbAttribute
+        skipLeftColumns();
         
         LDX #0  // Column counter
         loop
@@ -845,7 +918,11 @@ unit View
             
             // Check if at right edge
             CPX vwScreenCols
-            if (C) { break; }  // col >= screenCols
+            if (C)  // col >= screenCols: the rest of a long line is not shown
+            {
+                findNextNewline();
+                break;
+            }
                        
             // Display character
             ScreenBuffer.CharFast();
@@ -866,6 +943,7 @@ unit View
     renderLine()
     {
         ScreenBuffer.CharFastPrep();
+        skipLeftColumns();
         
         LDX #0  // Column counter
         loop
@@ -903,9 +981,10 @@ unit View
             
             // Check if at right edge
             CPX vwScreenCols
-            if (C) 
+            if (C)  // col >= screenCols: the rest of a long line is not shown
             {
-                break;  // col >= screenCols
+                findNextNewline();
+                break;
             }
             
             // Display character
@@ -1077,13 +1156,6 @@ unit View
         // Get current line length
         getCurrentLineLength();  // Returns length in A
         
-        // Position cursor at end (or at line length if shorter than cursor pos)
-        CMP vwScreenCols
-        if (C)  // lineLength >= screenCols
-        {
-            LDA vwScreenCols
-            DEC A  // Column 79 for 80-column screen
-        }
         STA vwCurrentCol
         
         View.UpdatePosition(); // render position change
@@ -1231,6 +1303,68 @@ unit View
         Render();
     }
     
+    // Move the cursor to the start of a line (for "edit file line")
+    // Input: ZP.ACC = the line, 1 based (past the end: the last line)
+    CursorLine()
+    {
+        LDA ZP.ACCL                     // 0 based
+        ORA ZP.ACCH
+        if (NZ)
+        {
+            LDA ZP.ACCL
+            if (Z) { DEC ZP.ACCH }
+            DEC ZP.ACCL
+        }
+        LDA ZP.ACCH                     // past the last line: the last line
+        CMP vwLineCountH
+        if (Z)
+        {
+            LDA ZP.ACCL
+            CMP vwLineCountL
+        }
+        if (C)
+        {
+            LDA vwLineCountL
+            STA ZP.ACCL
+            LDA vwLineCountH
+            STA ZP.ACCH
+            LDA ZP.ACCL
+            ORA ZP.ACCH
+            if (NZ)
+            {
+                LDA ZP.ACCL
+                if (Z) { DEC ZP.ACCH }
+                DEC ZP.ACCL
+            }
+        }
+        STZ vwCurrentCol
+        LDA ZP.ACCH                     // on the first screen: from the top
+        if (Z)
+        {
+            LDA ZP.ACCL
+            CMP vwScreenRows
+            if (NC)
+            {
+                STA vwCurrentRow
+                STZ vwTopLineL
+                STZ vwTopLineH
+                Render();
+                return;
+            }
+        }
+        LDA vwScreenRows                // otherwise in the middle of the screen
+        LSR A
+        STA vwCurrentRow
+        SEC
+        LDA ZP.ACCL
+        SBC vwCurrentRow
+        STA vwTopLineL
+        LDA ZP.ACCH
+        SBC #0
+        STA vwTopLineH
+        Render();
+    }
+
     // Move cursor to bottom of file (last line)
     CursorBottom()
     {
@@ -1302,6 +1436,12 @@ unit View
     // Internal: Update line/col display (right side of status)
     UpdatePosition()
     {
+        scrollToCursor();
+        if (C)
+        {
+            Render();  // which comes back here with the cursor on screen
+            return;
+        }
         ScreenBuffer.Suspend();
         
         LDA # (viewWidth - positionIndicatorWidth)
@@ -1391,9 +1531,7 @@ unit View
         }
         
         // Position cursor
-        LDA vwCurrentCol
-        LDY vwCurrentRow
-        ScreenBuffer.GotoXY();
+        gotoCursor();
         
         ScreenBuffer.Resume();
     }
@@ -1419,9 +1557,7 @@ unit View
         }
         
         // Position cursor
-        LDA vwCurrentCol
-        LDY vwCurrentRow
-        ScreenBuffer.GotoXY();
+        gotoCursor();
         
         ScreenBuffer.Resume();
     }
@@ -1465,17 +1601,13 @@ unit View
         if (Z) // prompt mode?
         {
             // Position cursor
-            LDA vwCurrentCol
-            LDY vwCurrentRow
-            ScreenBuffer.GotoXY();
+            gotoCursor();
         }
 #else        
         if (BBR3, Edit.EditorFlags) // prompt mode?
         {
             // Position cursor
-            LDA vwCurrentCol
-            LDY vwCurrentRow
-            ScreenBuffer.GotoXY();
+            gotoCursor();
         }
 #endif
         
@@ -1541,17 +1673,13 @@ unit View
         AND Edit.EditorFlags
         if (Z)
         {
-            LDA vwCurrentCol
-            LDY vwCurrentRow
-            ScreenBuffer.GotoXY();
+            gotoCursor();
         }
 #else        
         if (BBR3, Edit.EditorFlags) // prompt mode?
         {
             // Position cursor
-            LDA vwCurrentCol
-            LDY vwCurrentRow
-            ScreenBuffer.GotoXY();
+            gotoCursor();
         }
 #endif
         ScreenBuffer.Resume();

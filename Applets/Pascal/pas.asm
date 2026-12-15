@@ -2,8 +2,10 @@ program Pas
 {
     // pas: compiles a Pascal program (Applets/Pascal/Docs/Pas.md) to Hopper Assembly in one
     // pass. "pas sieve" reads sieve.pas, writes sieve.asm and asks the shell to run
-    // "asm sieve.asm" (the BIOS's Chain call), which makes the program sieve; "pas -r sieve"
-    // chains "asm -r sieve.asm", which also runs it. The source is loaded whole first: the
+    // "@asm sieve.asm" (the BIOS's Chain call, a quiet line), which makes the program sieve;
+    // "pas -r sieve" chains "@asm -r sieve.asm", which also runs it. A failure leaves the exit
+    // status Failed (Docs/Shell.md), and with /.turbo.err there the error line goes there too
+    // (System/ErrorFile, for turbo). The source is loaded whole first: the
     // BIOS has one file open at a time, and the output is written as it is made.
 
     #define CPU_65C02S
@@ -15,6 +17,7 @@ program Pas
     uses "../System/File"
     uses "../System/Memory"
     uses "../System/Char"
+    uses "../System/ErrorFile"
     uses "../C/AsmOut"
 
     uses "Scanner"
@@ -49,8 +52,8 @@ program Pas
 
     const string extPas      = ".pas";
     const string extAsm      = ".asm";
-    const string chainAsm    = "asm ";
-    const string chainAsmRun = "asm -r ";
+    const string chainAsm    = "@asm ";       // '@': a quiet line (Docs/Shell.md)
+    const string chainAsmRun = "@asm -r ";
     const string msgUsage    = "usage: pas [-r] name\n";
     const string msgCompiling = "Compiling ";
     const string msgWrote    = "Wrote ";
@@ -65,6 +68,24 @@ program Pas
         TSX
         STX savedSP
         STZ outOpen
+        compile();
+        if (NC) { failed(); }
+    }
+
+    // LastError = Failed (the exit status), unless a BIOS error is already there.
+    failed()
+    {
+        LDA ZP.LastError
+        if (Z)
+        {
+            LDA # BIOSInterface.Failed
+            STA ZP.LastError
+        }
+    }
+
+    // Compiles and chains asm. C clear if it failed (and said why).
+    compile()
+    {
         arguments();
         if (NC) { return; }
         LDA #(msgCompiling % 256)
@@ -77,9 +98,9 @@ program Pas
         load();
         if (NC) { return; }
         Symbols.Init();
-        if (NC) { outOfMemory(); return; }
+        if (NC) { outOfMemory(); CLC return; }
         Gen.Init();
-        if (NC) { outOfMemory(); return; }
+        if (NC) { outOfMemory(); CLC return; }
         LDA #(outName % 256)
         STA ZP.STRL
         LDA #(outName / 256)
@@ -87,6 +108,7 @@ program Pas
         AsmOut.Open();
         if (NC)
         {
+            ErrorFile.Start();
             LDA #(msgNoWrite % 256)
             LDY #(msgNoWrite / 256)
             text();
@@ -94,6 +116,7 @@ program Pas
             LDY #(outName / 256)
             text();
             Print.NewLine();
+            CLC
             return;
         }
         INC outOpen
@@ -103,6 +126,7 @@ program Pas
         AsmOut.Close();
         if (NC)
         {
+            ErrorFile.Start();
             LDA #(msgNoWrite % 256)
             LDY #(msgNoWrite / 256)
             text();
@@ -110,6 +134,7 @@ program Pas
             LDY #(outName / 256)
             text();
             Print.NewLine();
+            CLC
             return;
         }
         LDA #(msgWrote % 256)
@@ -136,6 +161,7 @@ program Pas
 
     outOfMemory()
     {
+        ErrorFile.Start();
         LDA #(msgMemory % 256)
         LDY #(msgMemory / 256)
         text();
@@ -167,6 +193,7 @@ program Pas
         CMP #2
         if (NC)
         {
+            ErrorFile.Start();
             LDA #(msgUsage % 256)
             LDY #(msgUsage / 256)
             text();
@@ -263,6 +290,7 @@ program Pas
         File.Size();
         if (NC)
         {
+            ErrorFile.Start();
             LDA #(msgNotFound % 256)
             LDY #(msgNotFound / 256)
             text();
@@ -400,6 +428,7 @@ program Pas
     // "line N: "
     lineIs()
     {
+        ErrorFile.Start();              // turbo's error file: this line
         LDA #(msgLine % 256)
         LDY #(msgLine / 256)
         text();
@@ -415,7 +444,7 @@ program Pas
         text();
     }
 
-    // Back to the stack Hopper() found, the output closed and deleted, and back to the shell
+    // Back to the stack Hopper() found, the output closed and deleted, and back to the shell, failed
     abort()
     {
         LDX savedSP
@@ -429,6 +458,8 @@ program Pas
             LDA #(outName / 256)
             STA ZP.STRH
             File.Delete();
+            STZ ZP.LastError
         }
+        failed();
     }
 }

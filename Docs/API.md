@@ -215,7 +215,7 @@ load or save in progress.
   is abandoned: FileEndSave returns C clear and the files are as they were before
   FileStartSave (the sectors the save took are freed by the next file call).
 - 0-byte files are fine (FileStartSave then FileEndSave).
-- The directory holds 1024 entries, files and folders together, in every folder
+- The directory holds 1024 entries on the whole card, files and folders in all folders together
   (`DirectoryFull`). Replacing a file needs room for the old and the new copy until FileEndSave.
 - FileAppendStream leaves `SectorSource` and `TransferLength` unchanged.
 - FileNextStream at the end of the file returns C clear and leaves `TransferLength` as it
@@ -431,7 +431,9 @@ as usual). Lines wait in a queue of 120 bytes: a program's lines run in the orde
 them, ahead of the lines that were waiting when it started, so a program can chain `child args`
 and then a line that runs itself again to finish. An empty line cancels the program's own lines.
 A line that is too long or does not fit is refused, and cancels the program's own lines too. A
-break (Ctrl-C or NMI) while a program runs drops every line. Chained programs may chain again.
+break (Ctrl-C or NMI) while a program runs drops the waiting lines up to the first that starts
+with `!` (also quiet), which is kept: a program's way back after a break (`!turbo -r r`); with
+none, every line goes. Chained programs may chain again.
 The wrapper is `Args.Chain()` in `Applets/System/Args.asm`.
 
 **Exit status** ([Shell.md](Shell.md#exit-status)). After each command line the shell copies

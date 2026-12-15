@@ -21,6 +21,12 @@ slows every lookup. Install /usr makes `/usr/lib` and its folders (`system`, `in
 after its unit. The card that the emulator fills for a blank disk gets the C runtime's images
 (in `/usr/lib/c`) and their list as well.
 
+A card filled before images were kept in `/usr/lib` can still hold them beside their sources
+(`/usr/include/system/float.u`) and their list as `/usr/include/images`. asm does not look at
+those, so Install /usr removes them: after making the folders it lists `/usr/include` and each
+folder in it with `ls`, and removes `/usr/include/images` and every `/usr/include/folder/name.u`
+it finds with `rm`, nothing else. On a card without them (the usual case) it types no `rm`.
+
 `UnitImage.Build` (`src/Hopper6502.Asm/UnitImage.cs`) builds an image with the IDE's assembler,
 assembling the unit as asm does (`AsTheBoard`: each method optimised on its own, an `inline`
 method's body as written) after one unit it counts on
@@ -75,17 +81,17 @@ card, is not trusted and is made again. At 14 MHz:
 
 | Unit | Source | Image | mku |
 |---|---:|---:|---:|
-| `float.asm` | 25,313 | 4,461 | 20,901,933 cycles (1.49 s) |
-| `long.asm` | 13,316 | 2,266 | 12,921,336 (0.92 s) |
-| `screen.asm` | 16,301 | 5,146 | 16,341,560 (1.17 s) |
-| `zeropage.asm` | 12,303 | 3,754 | 10,041,028 (0.72 s) |
-| `cmath.asm` | 10,995 | 1,629 | 7,000,688 (0.50 s) |
-| `coled.asm` | 13,417 | 2,554 | 9,380,808 (0.67 s) |
+| `float.asm` | 25,313 | 4,461 | 20,961,993 cycles (1.50 s) |
+| `long.asm` | 13,316 | 2,266 | 12,941,265 (0.92 s) |
+| `screen.asm` | 16,301 | 5,146 | 16,401,605 (1.17 s) |
+| `zeropage.asm` | 12,303 | 3,754 | 10,080,962 (0.72 s) |
+| `cmath.asm` | 10,995 | 1,629 | 7,060,679 (0.50 s) |
+| `coled.asm` | 13,417 | 2,554 | 9,400,854 (0.67 s) |
 
 These include making `/usr/lib` and its folder (the card has none yet) and adding the unit to the list. Float and Long depend on `zeropage.asm`, CMath and COled
 on `czp.asm`, screen and ZeroPage on no other unit.
 
-mku's code is 20,017 bytes; its names and declarations grow down from 0xBE00, and the writer keeps
+mku's code is 20,431 bytes; its names and declarations grow down from 0xBE00, and the writer keeps
 its lists in 0xBE00-0xCFFF. It reads every unit from its source (as the IDE does), so that it sees
 what each depends on.
 
@@ -196,16 +202,16 @@ These figures are at 14 MHz on the v2 board, from `BenchmarkTests` and `AsmTests
 
 | | Without | With pre-built units |
 |---|---:|---:|
-| `cc hello` (cc, cc2, then asm) | 2,738,854 cycles | 2,892,453 |
-| asm `sieve.asm` | 5,481,548 (0.39 s) | 5,605,263 (0.40 s) |
-| asm `snake.asm` | 29,878,916 (2.13 s) | 24,085,596 (1.72 s) |
-| asm `fmandel.asm` | 29,302,906 (2.09 s) | 20,602,716 (1.47 s) |
-| Free after `hello.asm` | 31,998 bytes | 31,790 |
-| Free after `sieve.asm` | 29,262 | 29,054 |
-| Free after `snake.asm` | 9,624 | 12,349 |
-| Free after `fmandel.asm` | 8,220 | 12,827 |
+| `cc hello` (cc, cc2, then asm) | 2,829,072 cycles | 2,982,837 |
+| asm `sieve.asm` | 5,094,248 (0.36 s) | 5,218,971 (0.37 s) |
+| asm `snake.asm` | 30,754,752 (2.20 s) | 25,024,076 (1.79 s) |
+| asm `fmandel.asm` | 28,991,138 (2.07 s) | 20,360,153 (1.45 s) |
+| Free after `hello.asm` | 31,670 bytes | 31,462 |
+| Free after `sieve.asm` | 29,056 | 28,848 |
+| Free after `snake.asm` | 9,136 | 11,849 |
+| Free after `fmandel.asm` | 8,018 | 12,625 |
 
-asm's code is 14,652 bytes and ends at 0x443C, so its arena starts at 0x4500.
+asm's code is 15,071 bytes and ends at 0x45DF, so its arena starts at 0x4600.
 
 Without images, the only cost is one lookup, for `/usr/lib/images`, and the BIOS's directory
 filter ([BIOS.md](BIOS.md)) answers it without reading the card. With images, asm reads the list,
@@ -214,7 +220,7 @@ reads each unit the image depends on once for its checksum (`zeropage.asm`, 12 K
 Long; `czp.asm`, 1.7 KB, for CMath or COled). Every lookup reads the card's directory up to the
 file, so the image files, the list and the folders of `/usr/lib` also make lookups a little
 slower, cc's and cc2's included. A large unit repays that cost many times over: `fmandel` builds 30%
-faster with its images and has 4.5 KB more free.
+faster with them than without and has 4,607 bytes more free.
 
 ## Open issues
 

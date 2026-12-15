@@ -26,17 +26,15 @@ program Sieve
     // The flags are 8191 bytes from the heap, starting on a page boundary, so flags[i] is
     // [ptr], Y with ptr = the page of i and Y = the low byte of i. A strike keeps the address
     // of flags[k] and tests it against the address of flags[8190].
-    // Timed from "10 iterations" to the count, as the article timed it.
+    // Time it with the shell's time: `time sieve`.
 
     #define CPU_65C02S
 
     uses "../Applets/System/Definitions"
     uses "../Applets/System/Print"
-    uses "../Applets/System/Time"
     uses "../Applets/System/Long"
     uses "../Applets/System/Shared"
     uses "../Applets/System/Memory"
-    uses "Stopwatch"
 
     const uint size     = 8190;
 
@@ -197,7 +195,6 @@ program Sieve
         LDA #(iterationsText / 256)
         STA ZP.STRH
         Print.String();
-        Stopwatch.Start();
 
         LDA #10
         STA iter
@@ -222,6 +219,5 @@ program Sieve
         LDA #(primesText / 256)
         STA ZP.STRH
         Print.String();
-        Stopwatch.Stop();
     }
 }

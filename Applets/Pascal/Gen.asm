@@ -61,6 +61,9 @@ unit Gen
     const byte bytesT    = genSlots+38;   // bytes()'s template (2 bytes)
     const byte rWidth    = genSlots+40;   // renderOp's operand's width
     const byte strLeft   = genSlots+41;   // FlushStrings' characters to go
+    const byte brkLabel  = genSlots+42;   // the method's break stub's label (2 bytes)
+    const byte brkHave   = genSlots+44;   // not 0 once the method has one
+    const byte brkNear   = genSlots+45;   // BreakStubHere's label (2 bytes)
 
     const uint poolSize  = 2048;
 
@@ -71,7 +74,8 @@ unit Gen
     const byte tLong     = 4;
     const byte tReal     = 5;
     const byte tStr      = 6;
-    const byte[] widths  = { 0, 2, 1, 1, 4, 4, 0 };
+    const byte tRec      = 7;             // a record (no width: its size is its type's)
+    const byte[] widths  = { 0, 2, 1, 1, 4, 4, 0, 0 };
 
     // operand kinds
     const byte kConst    = 1;             // value: the number (4 bytes, sign extended)
@@ -81,7 +85,14 @@ unit Gen
     const byte kInd      = 5;             // a byte at [ZP.IDYL]
     const byte kFrame    = 6;             // value: its offset in the frame
     const byte kStr      = 7;             // a string: value: its number (2 bytes), its length
-    const byte kStack    = 8;             // on the 6502 stack (low byte on top)
+    const byte kStack    = 8;             // on the 6502 stack (low byte on top); a string: in PStr.Sb2
+    const byte kStrVar   = 9;             // a string variable: val0 = smZp (val1: its pointer's address),
+                                          // smImage (val1: its entry), smRef (val1: its frame offset)
+    const byte kSb       = 10;            // a string in PStr.Sb
+
+    const byte smZp      = 1;
+    const byte smImage   = 2;
+    const byte smRef     = 3;
 
     // the runtime units
     const byte uMath     = 0x01;
@@ -90,6 +101,7 @@ unit Gen
     const byte uFloat    = 0x08;
     const byte uPas      = 0x10;
     const byte uReal     = 0x20;
+    const byte uStr      = 0x40;
 
     const string sTop    = "ZP.TOP";
     const string sNext   = "ZP.NEXT";
@@ -105,6 +117,7 @@ unit Gen
         STZ strNext+1
         STZ Uses
         STZ FpShift
+        STZ brkHave
         LDA #(poolSize % 256)
         STA ZP.ACCL
         LDA #(poolSize / 256)
@@ -342,6 +355,124 @@ unit Gen
         Fmt();
     }
 
+    const string tBreak = "BBS0 ZP.FLAGS, %l|";
+    // A loop's top or a routine's start: to the method's break stub on Ctrl+C or the NMI
+    // button (the BIOS's break flag, FLAGS bit 0). FmtLabel is kept.
+    BreakCheck()
+    {
+        LDA FmtLabelL
+        PHA
+        LDA FmtLabelH
+        PHA
+        LDA brkHave
+        if (Z)
+        {
+            NewLabel();
+            LDA FmtLabelL
+            STA brkLabel
+            LDA FmtLabelH
+            STA brkLabel+1
+            INC brkHave
+        }
+        else
+        {
+            LDA brkLabel
+            STA FmtLabelL
+            LDA brkLabel+1
+            STA FmtLabelH
+        }
+        LDA #(tBreak % 256)
+        LDY #(tBreak / 256)
+        Fmt();
+        PLA
+        STA FmtLabelH
+        PLA
+        STA FmtLabelL
+    }
+
+    const string tNear = "%l:|JMP PRuntime.Break|";
+    // After a JMP, where nothing runs on into it: a break stub for the loop that follows
+    // (BreakNear), always in reach of its check
+    BreakStubHere()
+    {
+        NewLabel();
+        LDA FmtLabelL
+        STA brkNear
+        LDA FmtLabelH
+        STA brkNear+1
+        LDA #(tNear % 256)
+        LDY #(tNear / 256)
+        LDX #uPas
+        Call();
+    }
+
+    // To BreakStubHere's stub on a break. FmtLabel is kept.
+    BreakNear()
+    {
+        LDA FmtLabelL
+        PHA
+        LDA FmtLabelH
+        PHA
+        LDA brkNear
+        STA FmtLabelL
+        LDA brkNear+1
+        STA FmtLabelH
+        LDA #(tBreak % 256)
+        LDY #(tBreak / 256)
+        Fmt();
+        PLA
+        STA FmtLabelH
+        PLA
+        STA FmtLabelL
+    }
+
+    // A loop's way back (to FmtLabel), checked: "BBS0 ZP.FLAGS, S|JMP T|S: JMP PRuntime.Break"
+    JumpChecked()
+    {
+        LDA FmtLabelL
+        PHA
+        LDA FmtLabelH
+        PHA
+        NewLabel();                         // S
+        LDA #(tBreak % 256)
+        LDY #(tBreak / 256)
+        Fmt();
+        LDA FmtLabelL
+        STA brkNear
+        LDA FmtLabelH
+        STA brkNear+1
+        PLA
+        STA FmtLabelH
+        PLA
+        STA FmtLabelL
+        Jump();                             // T
+        LDA brkNear
+        STA FmtLabelL
+        LDA brkNear+1
+        STA FmtLabelH
+        LDA #(tNear % 256)
+        LDY #(tNear / 256)
+        LDX #uPas
+        Call();
+    }
+
+    const string tStub = "RTS|%l:|JMP PRuntime.Break|";
+    // The method's break stub, after its last RTS, if a check goes to it
+    BreakStub()
+    {
+        LDA brkHave
+        if (Z) { return; }
+        STZ brkHave
+        LDA brkLabel
+        STA FmtLabelL
+        LDA brkLabel+1
+        STA FmtLabelH
+        LDA #(tStub % 256)
+        LDY #(tStub / 256)
+        LDX #uPas
+        Call();
+    }
+
     const string tJmp = "JMP %l|";
     // Writes "JMP LNNNN" for FmtLabel
     Jump()
@@ -475,6 +606,8 @@ unit Gen
         CMP #kNext
         if (Z) { SEC return; }
         CMP #kInd
+        if (Z) { SEC return; }
+        CMP #kSb
         if (Z) { SEC return; }
         CLC
     }
@@ -855,6 +988,19 @@ unit Gen
     {
         STX fmtX
         LDA 0, X
+        CMP #kSb
+        if (Z)
+        {
+            // a string waits in Sb2
+            LDA #(tStrPush % 256)
+            LDY #(tStrPush / 256)
+            LDX #uStr
+            Call();
+            LDX fmtX
+            LDA #kStack
+            STA 0, X
+            return;
+        }
         CMP #kTop
         if (NZ)
         {
@@ -913,6 +1059,9 @@ unit Gen
         if (Z) { LDA tType LoadTop(); LDX fmtX }
         LDA 0, X
         CMP #kNext
+        if (Z) { LDA tType LoadTop(); LDX fmtX }
+        LDA 0, X
+        CMP #kFrame
         if (Z) { LDA tType LoadTop(); LDX fmtX }
         LDA tType
         Width();
@@ -1026,6 +1175,189 @@ unit Gen
             Fmt();
             INC fmtK
         }
+    }
+
+    // ---- string values ----------------------------------------------
+
+    const string tStrPush    = "PStr.Push();|";
+    const string tAddrLit    = "LDA #(%s %% 256)|LDY #(%s / 256)|";
+    const string tAddrZp     = "LDA %n|LDY ";
+    const string tAddrZp2    = "%n|";
+    const string tAddrImage  = "LDA #((%g + 1) %% 256)|LDY #((%g + 1) / 256)|";
+    const string tAddrRef    = "LDY #%n|LDA [CRuntime.FP], Y|TAX|INY|LDA [CRuntime.FP], Y|TAY|TXA|";
+    const string tStrLit     = "PStr.Lit();|";
+    const string tStrLoad    = "PStr.Load();|";
+    const string tStrChar    = "PStr.LoadChar();|";
+    const string tStrAppLit  = "PStr.AppendLit();|";
+    const string tStrApp     = "PStr.Append();|";
+    const string tStrAppChar = "PStr.AppendChar();|";
+    const string tCharA      = "LDA %x|";
+    const string tTopA       = "LDA ZP.TOP0|";
+
+    // C set if the operand at X is a string (a literal, a variable, Sb, one waiting in Sb2)
+    IsString()
+    {
+        LDA 1, X
+        CMP #tStr
+        if (Z) { SEC return; }
+        CLC
+    }
+
+    // A, Y = the address of the string at X: a literal (a C string) or a string variable
+    StrAddr()
+    {
+        STX fmtX
+        LDA 0, X
+        CMP #kStr
+        if (Z)
+        {
+            LDA 2, X
+            STA FmtNumL
+            LDA 3, X
+            STA FmtNumH
+            LDA #(tAddrLit % 256)
+            LDY #(tAddrLit / 256)
+            Fmt();
+            return;
+        }
+        LDA 2, X
+        CMP #smZp
+        if (Z)
+        {
+            LDA 3, X
+            STA FmtNumL
+            LDA #(tAddrZp % 256)
+            LDY #(tAddrZp / 256)
+            Fmt();
+            LDX fmtX
+            LDA 3, X
+            INC A
+            STA FmtNumL
+            LDA #(tAddrZp2 % 256)
+            LDY #(tAddrZp2 / 256)
+            Fmt();
+            return;
+        }
+        CMP #smImage
+        if (Z)
+        {
+            LDA 3, X
+            Symbols.At();
+            LDA #(tAddrImage % 256)
+            LDY #(tAddrImage / 256)
+            Fmt();
+            return;
+        }
+        LDA 3, X                            // smRef
+        CLC
+        ADC FpShift
+        STA FmtNumL
+        LDA #(tAddrRef % 256)
+        LDY #(tAddrRef / 256)
+        Fmt();
+    }
+
+    // A = the char at X (a constant, a variable, [IDY] or any other, through TOP)
+    CharA()
+    {
+        STX fmtX
+        LDA 0, X
+        CMP #kConst
+        if (Z) { charX(); return; }
+        CMP #kVar
+        if (Z) { charX(); return; }
+        CMP #kInd
+        if (Z) { charX(); return; }
+        LDA #tChar
+        LoadTop();
+        LDA #(tTopA % 256)
+        LDY #(tTopA / 256)
+        Fmt();
+    }
+    charX()
+    {
+        STZ fmtK
+        LDA #(tCharA % 256)
+        LDY #(tCharA / 256)
+        Fmt();
+    }
+
+    // The string or char at X into Sb (nothing if it is there); its descriptor then says kSb
+    StrToSb()
+    {
+        STX fmtX
+        LDA 0, X
+        CMP #kSb
+        if (Z) { return; }
+        LDA 1, X
+        CMP #tChar
+        if (Z)
+        {
+            CharA();
+            LDA #(tStrChar % 256)
+            LDY #(tStrChar / 256)
+        }
+        else
+        {
+            CMP #tStr
+            if (NZ) { Pas.ErrorType(); }
+            StrAddr();
+            LDX fmtX
+            LDA 0, X
+            CMP #kStr
+            if (Z)
+            {
+                LDA #(tStrLit % 256)
+                LDY #(tStrLit / 256)
+            }
+            else
+            {
+                LDA #(tStrLoad % 256)
+                LDY #(tStrLoad / 256)
+            }
+        }
+        LDX #uStr
+        Call();
+        LDX fmtX
+        LDA #kSb
+        STA 0, X
+        LDA #tStr
+        STA 1, X
+    }
+
+    // Sb = Sb + the string or char at X (not one in Sb)
+    StrAppend()
+    {
+        STX fmtX
+        LDA 1, X
+        CMP #tChar
+        if (Z)
+        {
+            CharA();
+            LDA #(tStrAppChar % 256)
+            LDY #(tStrAppChar / 256)
+        }
+        else
+        {
+            CMP #tStr
+            if (NZ) { Pas.ErrorType(); }
+            StrAddr();
+            LDX fmtX
+            LDA 0, X
+            CMP #kStr
+            if (Z)
+            {
+                LDA #(tStrAppLit % 256)
+                LDY #(tStrAppLit / 256)
+            }
+            else
+            {
+                LDA #(tStrApp % 256)
+                LDY #(tStrApp / 256)
+            }
+        }
+        LDX #uStr
+        Call();
     }
 
     // ---- strings --------------------------------------------------

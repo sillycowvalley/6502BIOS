@@ -30,7 +30,7 @@ to install. The repository's BIOS, Interface, Applets, Benchmarks and Docs folde
 (read only); your files go in `/Projects` and stay in the browser. File → Open from This
 Computer and Download All My Files move files in and out. The emulated card is kept in the
 browser between visits. Tools → Real Board Console works in Chrome and Edge (Web Serial: the
-browser asks which port when you Connect). More in the README's
+browser asks which port when you Connect). The browser keeps its own keys the IDE does not use (Ctrl+T, Ctrl+W, F4, F8, zoom, the developer tools, Alt+Left/Right); the IDE's own (F5, F7, F9-F12, Ctrl+R, Ctrl+N, ...) stay the IDE's. More in the README's
 [Hopper 6502 on the web](../README.md#hopper-6502-on-the-web).
 
 The IDE reopens the files that were open when it last closed.
@@ -222,7 +222,7 @@ path, `bin/ls`; `HF3` in the v3 flash).
 ### /bin
 
 The v2 shell's commands (`ls`, `pwd`, `mkdir`, `rmdir`, `rm`, `mv`, `cp`, `cat`, `df`, `diskerr`, `hd`, `time`, `man`) and the
-tools `cc` (and `cc2`, its second half, which `cc` runs), `vasm`, `vm`, `edit`, `receive`, `asm`, `mku`, `int` and `pas` are programs
+tools `cc` (and `cc2`, its second half, which `cc` runs), `vasm`, `vm`, `edit`, `receive`, `asm`, `mku`, `int`, `pas` and `turbo` are programs
 in the card's `/bin` ([Shell.md](Shell.md)). The
 IDE builds them from `Applets\Commands` and the tools' folders:
 
@@ -234,7 +234,7 @@ IDE builds them from `Applets\Commands` and the tools' folders:
   one of them, or after `format`. It installs `receive` with `hex /bin/receive`, then types
   `receive` and sends every other program through it, packed
   ([the transfer format](#the-transfer-format)). You see each `saved /bin/name` in the Console;
-  Messages says when all are in. It takes about 9 s of the board's time (hex for each program took 14 s).
+  Messages says when all are in. It takes about 11 s of the board's time (hex for each program took 14 s).
 - On the real board, **Install /bin** under the Real Board Console does the same over the COM port
   (format a new card first with `format`).
 
@@ -273,11 +273,14 @@ the emulator fills for a blank disk gets the C runtime (in `/usr/include/c`), it
 Line ends go as LF alone (a Windows checkout's CR LF loses its CR). Names are made lower case (`HexDump.VMA` becomes `hexdump.vma`; a `.asm` name too long for the
 card loses its `.asm`: `biosinterface`). A file (source or image) over 32767 bytes, the most a BIOS file holds, is left
 out, and the IDE says which (a warning in Messages, or on the Real Board Console's status line);
-none is now (`screenbuffer.asm`, the largest, is about 31 KB). It types `mkdir` for each folder, then
+none is now (`screenbuffer.asm`, the largest, is about 31 KB). It types `mkdir` for each folder,
+then removes the unit images an older Install /usr left in `/usr/include` (`/usr/include/images`
+and every `/usr/include/folder/name.u`, found with `ls` and removed with `rm`; nothing else
+there is touched, and a card without them, the usual case, gets no `rm`), then types
 `receive`, and sends every file packed ([the transfer format](#the-transfer-format)),
 so it needs `/bin` (Install /bin first: an older `receive`, which takes only hex, answers with its
 usage, and the IDE says so). Files already there are replaced. A new sample in those folders goes
-with the next Install /usr. It takes about 19.2 s of the board's time for some 360 KB (sent as hex,
+with the next Install /usr. It takes about 20.4 s of the board's time for some 387 KB (sent as hex,
 file by file, it took 59 s).
 
 ### The transfer format
@@ -363,7 +366,7 @@ run and step commands are off (Board, Clock and Run Mode stay: they set what F7 
 and the port closes and the emulator's console comes back.
 
 1. Plug the board in, pick its **COM port** (Refresh lists them again) and press **Connect**.
-   On v2 the bar also shows the version the repository's BIOS would build (`Repository BIOS 1.3`):
+   On v2 the bar also shows the version the repository's BIOS would build (`Repository BIOS 1.4`):
    compare it with the board's `system ready` line to see whether its EEPROM is up to date.
 2. Type in the console as in Tera Term. Press Enter for the prompt (`/ $ `; v3: `>`).
 3. With the board at its prompt:
@@ -435,6 +438,13 @@ the BIOS holds RTS off. The right-click menu has Copy, Paste and Clear, in the e
 
 Both consoles carry the UI Automation id `RecorderConsole`: TTLSim's video Recorder finds the one
 on screen by it, to zoom its copy of the IDE's window to the console ([ + ] in its controls).
+In the browser (the IDE at `ide/` and the board page) the console is drawn on a canvas, so the
+page keeps an empty, see-through element with the HTML id `RecorderConsole` over the emulator's
+console (`ConsoleMarker`, `wwwroot/page.js`), labelled `RecorderConsole` too: Chrome and Edge give
+Windows' UI Automation an element's id as its AutomationId and its label as its Name, and the
+Recorder takes either. The episode names the page as it names a program: "Hopper 6502 SBC" for the board page, the
+Windows IDE's "Hopper 6502 IDE (SBC v2)" for the IDE. The Recorder finds a browser window by its
+tab's title.
 
 ![The EDIT applet in the console](Images/ide-edit-applet.png)
 
@@ -471,8 +481,9 @@ The tests run the IDE headless on Linux; these need a person at a Windows PC:
 3. **Keys**: F5, Ctrl+F5, Shift+F5, F7, F9, F10, F11, Shift+F11, Ctrl+F10, F12 and Ctrl+Alt+Break
    do what the Debug menu says. Click in the Console while a program runs and press the arrows and
    F1: they go to the board, not the IDE.
-4. **Speed**: run the BIOS (Ctrl+F5) and watch the status bar: about 14.00 MHz. Run NRL (Benchmarks\NRL.asm)
-   and compare its milliseconds with the real board's. Tick Debug → Full Speed: the MHz figure jumps.
+4. **Speed**: run the BIOS (Ctrl+F5) and watch the status bar: about 14.00 MHz. Build NRL on the
+   board (`cd /usr/src/asm`, `asm nrl.asm nrl`), type `time nrl` and compare its `real` time with
+   the real board's. Tick Debug → Full Speed: the MHz figure jumps.
 5. **Clipboard**: Ctrl+Shift+C in the Console copies the screen; paste a few lines of text with
    Ctrl+Shift+V at the BIOS prompt and see them arrive at the serial port's pace.
 6. **Dark Mode**: a first start is dark. View → Dark Mode switches every pane, the editor and the

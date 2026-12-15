@@ -201,7 +201,7 @@ public class AsmTests
         m.Boot();
         m.Command("cd /usr/src/asm");
         var (text, _) = Assemble(m, "sieve.asm", "sieve");
-        Assert.Contains("429 bytes", text);
+        Assert.Contains("290 bytes", text);
         Assert.Equal(Hex(Builds.Board("Benchmarks/Sieve.asm").Image), Hex(m.Disk.Read("sieve")));
         Assert.Contains("1899 primes", m.Command("/sieve", 20_000_000_000));
     }
@@ -299,7 +299,14 @@ public class AsmTests
         Assert.Equal(Hex(plain.Image), Hex(output!));
         // and it runs
         string run = m.Command("/prog", 20_000_000_000);
-        Assert.Matches(@"\d+ ms", run);
+        Assert.Contains(name switch
+        {
+            "Sieve" => "1899 primes",
+            "Fibo" => "Fibo (16) = 987",
+            "NRL" => "500500",
+            "Crunch" => "Finished.",
+            _ => PlainBuildTests.MandelbrotRow,
+        }, run);
     }
 
     [Theory]
@@ -326,14 +333,14 @@ public class AsmTests
     /// Docs/Asm.md, "Memory", has the figures; it fails if one shrinks by more than 10%.
     /// </summary>
     [Theory]
-    [InlineData("hello.c", false, 31_998)]
-    [InlineData("hello.c", true, 31_790)]
-    [InlineData("sieve.c", false, 29_262)]
-    [InlineData("sieve.c", true, 29_054)]
-    [InlineData("snake.c", false, 9_624)]
-    [InlineData("snake.c", true, 12_349)]
-    [InlineData("fmandel.c", false, 8_220)]
-    [InlineData("fmandel.c", true, 12_827)]
+    [InlineData("hello.c", false, 31_670)]
+    [InlineData("hello.c", true, 31_462)]
+    [InlineData("sieve.c", false, 29_056)]
+    [InlineData("sieve.c", true, 28_848)]
+    [InlineData("snake.c", false, 9_136)]
+    [InlineData("snake.c", true, 11_849)]
+    [InlineData("fmandel.c", false, 8_018)]
+    [InlineData("fmandel.c", true, 12_625)]
     public void ArenaLeft(string sample, bool images, int recorded)
     {
         string name = Path.GetFileNameWithoutExtension(sample);

@@ -55,11 +55,13 @@ public class SameWorkTests
         }
     }
 
+    private static string Folder(Language language) => language switch { Language.C => "c", Language.Asm => "asm", _ => "vasm" };
+
     /// <summary>Builds "name" on the board in its language's /usr/src folder and leaves that the current folder.</summary>
     private BiosMachine Build(Language language, string name)
     {
         var m = UsrBoard();
-        string folder = language switch { Language.C => "c", Language.Asm => "asm", _ => "vasm" };
+        string folder = Folder(language);
         string command = language switch { Language.C => $"cc {name}", Language.Asm => $"asm {name}.asm {name}", _ => $"vasm {name}" };
         m.Command("cd /usr/src/" + folder);
         string text = m.Command(command, 20_000_000_000).Replace("\r", "");
@@ -77,7 +79,7 @@ public class SameWorkTests
     public void Sieve(Language language, long recorded)
     {
         string text = Run(language, "sieve", recorded);
-        Assert.Matches(@"^10 iterations\n\n1899 primes\n\d+ ms\n$", text);
+        Assert.Equal("10 iterations\n\n1899 primes\n", text);
     }
 
     [Theory]
@@ -86,7 +88,7 @@ public class SameWorkTests
     public void Fibo(Language language, long recorded)
     {
         string text = Run(language, "fibo", recorded);
-        Assert.Matches(@"^Fibo \(16\) = 987\n\d+ ms\n$", text);
+        Assert.Equal("Fibo (16) = 987\n", text);
     }
 
     [Theory]
@@ -96,8 +98,7 @@ public class SameWorkTests
     public void Mandelbrot(Language language, string name, long recorded)
     {
         string text = Run(language, name, recorded);
-        Assert.StartsWith(RegularBenchmarkTests.MandelbrotPicture(), text);
-        Assert.Matches(@"\n\d+ ms\n$", text);
+        Assert.Equal(RegularBenchmarkTests.MandelbrotPicture(), text);
     }
 
     [Theory]
@@ -107,8 +108,7 @@ public class SameWorkTests
     public void InterfaceAge(Language language, long recorded)
     {
         string text = Run(language, "crunch", recorded);
-        Assert.StartsWith("Starting:\n" + RegularBenchmarkTests.CruncherNumbers() + "\x07\nFinished.\n", text);
-        Assert.Matches(@"\nFinished\.\n\d+ ms\n$", text);
+        Assert.Equal("Starting:\n" + RegularBenchmarkTests.CruncherNumbers() + "\x07\nFinished.\n", text);
     }
 
     /// <summary>Builds "name" on the board, runs it there and checks its cycles; returns its output without CRs.</summary>
@@ -122,7 +122,7 @@ public class SameWorkTests
         string text = BoardConsole.BeforePrompt(m.WaitFor("$ ", 20_000_000_000)).Replace("\r", "");
         long cycles = m.LastMatchCycle - start;
         log.WriteLine(text);
-        log.WriteLine($"{name} ({language}): {cycles:N0} cycles, {cycles / Hz:F2} s at 14 MHz");
+        log.WriteLine($"{name} ({language}): {m.Disk.Read($"usr/src/{Folder(language)}/{name}").Length} bytes, {cycles:N0} cycles, {cycles / Hz:F2} s at 14 MHz");
         Assert.True(cycles <= recorded * 11 / 10, $"{name} ({language}): {cycles} cycles, recorded {recorded}");
         m.Disk.Check();
         return text;
@@ -162,16 +162,16 @@ public class SameWorkTests
     /// <summary>The cycles in Benchmarks/README.md (14 MHz, built on the board).</summary>
     internal static class Recorded
     {
-        public const long SieveAsm = 10_739_596;
-        public const long SieveC = 12_471_903;
-        public const long FiboAsm = 191_496;
-        public const long FiboVm = 2_053_493;
-        public const long MandelbrotAsm = 58_375_473;
-        public const long MandelbrotC = 60_940_692;
-        public const long MandelbrotVm = 84_515_985;
-        public const long SieveVm = 81_747_256;
-        public const long CrunchAsm = 56_695_822;
-        public const long CrunchC = 53_635_953;
-        public const long CrunchVm = 93_796_029;
+        public const long SieveAsm = 10_653_979;
+        public const long SieveC = 13_360_147;
+        public const long FiboAsm = 190_704;
+        public const long FiboVm = 2_034_707;
+        public const long MandelbrotAsm = 58_366_050;
+        public const long MandelbrotC = 59_683_652;
+        public const long MandelbrotVm = 84_495_342;
+        public const long SieveVm = 81_725_429;
+        public const long CrunchAsm = 56_911_134;
+        public const long CrunchC = 53_273_277;
+        public const long CrunchVm = 93_778_409;
     }
 }

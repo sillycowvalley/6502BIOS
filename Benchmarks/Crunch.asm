@@ -30,17 +30,15 @@ program Crunch
     //     printf("%c\nFinished.\n", 7);
     //
     // Every division and multiplication is made, unsigned (every operand is positive).
-    // Timed over the whole run, as the magazine timed it. The same work in C and VM assembly:
+    // Time it with the shell's time (`time crunch`). The same work in C and VM assembly:
     // Applets/C/Samples/crunch.c and Applets/VM/Samples/Crunch.vma.
 
     #define CPU_65C02S
 
     uses "../Applets/System/Definitions"
     uses "../Applets/System/Print"
-    uses "../Applets/System/Time"
     uses "../Applets/System/Long"
     uses "../Applets/System/Shared"
-    uses "Stopwatch"
 
     const uint lastN = 1000;
     const uint lastK = 500;
@@ -203,8 +201,6 @@ program Crunch
 
     Hopper()
     {
-        Stopwatch.Start();
-
         LDA #(startingText % 256)
         STA ZP.STRL
         LDA #(startingText / 256)
@@ -250,7 +246,5 @@ program Crunch
         LDA #(finishedText / 256)
         STA ZP.STRH
         Print.String();
-
-        Stopwatch.Stop();
     }
 }
