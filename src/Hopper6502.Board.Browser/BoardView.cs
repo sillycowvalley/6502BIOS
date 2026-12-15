@@ -69,6 +69,7 @@ public sealed class BoardView : UserControl
         {
             ("Sieve", "Sieve_History.png"),
             ("Interface Age", "InterfaceAge_History.png"),
+            ("C compilers", "C_Compilers_Shootout.png"),
         }),
     };
 
