@@ -77,7 +77,7 @@ footer { margin:10px 20px 0 20px; font-size:12.5px; color:var(--muted); display:
   <div class="chips">
     <div class="chip">Hopper SBC v2 <b>14.7456 MHz</b></div>
     <div class="chip">assembly <b>0.72 s</b></div>
-    <div class="chip">C <b>0.78 s</b></div>
+    <div class="chip">C <b>0.67 s</b></div>
     <div class="chip">VM <b>5.54 s</b></div>
   </div>
 </header>
@@ -87,8 +87,8 @@ footer { margin:10px 20px 0 20px; font-size:12.5px; color:var(--muted); display:
       <h2>Ten iterations <small>wall clock as run or as printed in BYTE; scaled = wall clock × MHz (seconds at 1 MHz)</small></h2>
       <table>
         <tr><th>Machine</th><th class="n">MHz</th><th>Language</th><th class="n">Wall clock s</th><th class="n">Scaled to 1 MHz s</th><th><div class="axis"><span style="left:18px">10</span><span style="left:104px">30</span><span style="left:198px">100</span><span style="left:284px">300</span><span style="left:379px">1,000</span><span style="left:465px">3,000</span></div></th></tr>
+<tr class="h"><td class="m">Hopper 6502 SBC v2</td><td class="n">14.75</td><td>C (<code>cc</code>, on the board)</td><td class="n">0.67</td><td class="n b">9.8</td><td class="bar"><span class="h" style="width:16px"></span></td></tr>
 <tr class="h"><td class="m">Hopper 6502 SBC v2</td><td class="n">14.75</td><td>Assembly (built on the board)</td><td class="n">0.72</td><td class="n b">10.7</td><td class="bar"><span class="h" style="width:22px"></span></td></tr>
-<tr class="h"><td class="m">Hopper 6502 SBC v2</td><td class="n">14.75</td><td>C (<code>cc</code>, on the board)</td><td class="n">0.78</td><td class="n b">11.5</td><td class="bar"><span class="h" style="width:29px"></span></td></tr>
 <tr class="h"><td class="m">Hopper 6502 SBC v2</td><td class="n">14.75</td><td>Pascal (<code>pas</code>, built on the board)</td><td class="n">0.83</td><td class="n b">12.3</td><td class="bar"><span class="h" style="width:34px"></span></td></tr>
 <tr class="s"><td class="m">OSI Superboard</td><td class="n">1</td><td>Assembly</td><td class="n">13.9</td><td class="n b">13.9</td><td class="bar"><span class="s" style="width:43px"></span></td></tr>
 <tr class="z"><td class="m">Z80 (CP/M)</td><td class="n">4</td><td>Assembly</td><td class="n">6.80</td><td class="n b">27.2</td><td class="bar"><span class="z" style="width:96px"></span></td></tr>
@@ -116,13 +116,13 @@ footer { margin:10px 20px 0 20px; font-size:12.5px; color:var(--muted); display:
       <h2>Where we fit</h2>
       <div class="big">
         <div><b>1st</b><span>Assembly, C and Pascal, clock for clock: all ahead of the OSI's hand-written 6502 code</span></div>
-        <div><b>19×</b><span>Our C beats the fastest Z80 C in BYTE by wall clock (0.78 s v 15.2 s at 4 MHz)</span></div>
+        <div><b>23×</b><span>Our C beats the fastest Z80 C in BYTE by wall clock (0.67 s v 15.2 s at 4 MHz)</span></div>
       </div>
       <ul style="margin-top:12px">
         <li><b>Assembly:</b> 10.7 s at 1 MHz, against the OSI Superboard's 13.9 s. The 65C02's extra instructions (<code>STZ</code>, <code>BRA</code>, <code>(zp)</code>) help.</li>
-        <li><b>C:</b> 11.5 s at 1 MHz, 1.08× our assembly and quicker than the OSI's (13.9 s). No 6502 C compiler appears in either BYTE article; the best were Z80s at 4 MHz.</li>
+        <li><b>C:</b> 9.8 s at 1 MHz, quicker than our assembly (10.7 s) and the OSI's (13.9 s). No 6502 C compiler appears in either BYTE article; the best were Z80s at 4 MHz.</li>
         <li><b>Pascal:</b> 12.3 s at 1 MHz from Gilbreath's Pascal listing (<code>pas</code>), quicker than the OSI's assembly (13.9 s) and 13× Apple Pascal (163 s) clock for clock.</li>
-        <li><b>Tigger C</b>, our earlier compiler, on the v1 board at 8 MHz: 4.56 s, 36.4 s at 1 MHz. cc is about 3× quicker clock for clock.</li>
+        <li><b>Tigger C</b>, our earlier compiler, on the v1 board at 8 MHz: 4.56 s, 36.4 s at 1 MHz. cc is 3.7× quicker clock for clock.</li>
         <li><b>VM:</b> 82 s at 1 MHz: twice as fast as Apple Pascal's p-code (163 s), its 1980s cousin.</li>
         <li><b>BASIC:</b> our Integer BASIC (<code>int</code>) takes 77.5 s, 24× faster than the Apple II's (1,850 s), and 1.65× faster clock for clock (1,142 s v 1,887 s at 1 MHz). Applesoft took 47 minutes.</li>
       </ul>
