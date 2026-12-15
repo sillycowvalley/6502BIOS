@@ -1188,6 +1188,18 @@ unit Bind
                 typeOf();
                 return;
             }
+            case Ast.XCast:
+            {
+                operandOnly();
+                typeOf();
+                return;
+            }
+            case Ast.XUnary:
+            {
+                operandOnly();
+                typeOf();
+                return;
+            }
             case Ast.XCall:
             {
                 Expr.ResolveCall();
@@ -1310,6 +1322,23 @@ unit Bind
         }
         LDA #Types.UInt
         Emit();
+    }
+
+    // x's operand (field A) where nothing is expected; x kept
+    operandOnly()
+    {
+        LDA Expr.xL
+        PHA
+        LDA Expr.xH
+        PHA
+        LDY #Ast.A
+        Expr.Down();
+        LDA #Types.None
+        Emit();
+        PLA
+        STA Expr.xH
+        PLA
+        STA Expr.xL
     }
 
     // A = x's type (as Emit wrote it)
@@ -1451,6 +1480,38 @@ unit Bind
             return;
         }
         Expr.KindOf();
+        CMP #Ast.XUnary
+        if (Z)
+        {
+            LDY #Ast.E
+            LDA [Expr.x], Y
+            AND #0x7F
+            CMP #Tokens.SNot
+            if (Z)
+            {
+                // !b: b a condition
+                LDA #Types.Bool
+                STA Expr.expected
+                Expr.Infer();
+                CMP #Types.Bool
+                if (NZ) { LDA #(errCondition % 256) LDY #(errCondition / 256) Expr.fail(); }
+                LDY #Ast.Type
+                STA [Expr.x], Y
+                LDA Expr.xL
+                PHA
+                LDA Expr.xH
+                PHA
+                LDY #Ast.A
+                Expr.Down();
+                Condition();
+                PLA
+                STA Expr.xH
+                PLA
+                STA Expr.xL
+                return;
+            }
+            LDA #Ast.XUnary
+        }
         CMP #Ast.XBinary
         if (Z)
         {

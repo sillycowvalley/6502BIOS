@@ -965,19 +965,8 @@ unit Expr
         if (NZ)
         {
             // a keyword type
-            switch (A)
-            {
-                case Tokens.TKeyword + Tokens.KBool:      { LDA #Types.Bool return; }
-                case Tokens.TKeyword + Tokens.KByte:      { LDA #Types.Byte return; }
-                case Tokens.TKeyword + Tokens.KChar:      { LDA #Types.Char return; }
-                case Tokens.TKeyword + Tokens.KUint:      { LDA #Types.UInt return; }
-                case Tokens.TKeyword + Tokens.KInt:       { LDA #Types.Int return; }
-                case Tokens.TKeyword + Tokens.KLong:      { LDA #Types.Long return; }
-                case Tokens.TKeyword + Tokens.KFloat:     { LDA #Types.Float return; }
-                case Tokens.TKeyword + Tokens.KString:    { LDA #Types.String return; }
-                case Tokens.TKeyword + Tokens.KFile:      { LDA #Types.File return; }
-                case Tokens.TKeyword + Tokens.KDirectory: { LDA #Types.Directory return; }
-            }
+            KeywordType();
+            if (C) { return; }
             NotYetType();
         }
         NotYetType();               // named types: later
@@ -1084,6 +1073,8 @@ unit Expr
                 INY
                 LDA [x], Y
                 STA FValue3
+                // as written: above 2,147,483,647 is an error
+                if (MI) { LDA #(errLong % 256) LDY #(errLong / 256) fail(); }
                 literal();
                 return;
             }
@@ -1163,10 +1154,255 @@ unit Expr
             }
             case Ast.XCast:
             {
-                NotYet();           // casts: later
+                foldCast();
+                return;
             }
         }
         CLC
+    }
+
+    const string errCast = "the value does not cast to that type";
+
+    // A = the simple type the keyword token A names (Simple); C clear for none
+    KeywordType()
+    {
+        switch (A)
+        {
+            case Tokens.TKeyword + Tokens.KBool:      { LDA #Types.Bool SEC return; }
+            case Tokens.TKeyword + Tokens.KByte:      { LDA #Types.Byte SEC return; }
+            case Tokens.TKeyword + Tokens.KChar:      { LDA #Types.Char SEC return; }
+            case Tokens.TKeyword + Tokens.KUint:      { LDA #Types.UInt SEC return; }
+            case Tokens.TKeyword + Tokens.KInt:       { LDA #Types.Int SEC return; }
+            case Tokens.TKeyword + Tokens.KLong:      { LDA #Types.Long SEC return; }
+            case Tokens.TKeyword + Tokens.KFloat:     { LDA #Types.Float SEC return; }
+            case Tokens.TKeyword + Tokens.KString:    { LDA #Types.String SEC return; }
+            case Tokens.TKeyword + Tokens.KFile:      { LDA #Types.File SEC return; }
+            case Tokens.TKeyword + Tokens.KDirectory: { LDA #Types.Directory SEC return; }
+        }
+        CLC
+    }
+
+    // A = the type the cast x casts to
+    castTo()
+    {
+        LDY #Ast.E
+        LDA [x], Y
+        KeywordType();
+        if (NC) { NotYetType(); }
+    }
+
+    badCast()
+    {
+        LDA #(errCast % 256)
+        LDY #(errCast / 256)
+        fail();
+    }
+
+    // type(constant) (CastConstant): integers, bools and chars here; floats later
+    foldCast()
+    {
+        LDA xL
+        PHA
+        LDA xH
+        PHA
+        LDY #Ast.A
+        Down();
+        Fold();
+        PLA
+        STA xH
+        PLA
+        STA xL
+        if (NC) { return; }
+        castTo();
+        STA t0                      // to
+        CMP #Types.String
+        if (Z) { badCast(); }
+        LDA FType
+        CMP #Types.String
+        if (Z) { badCast(); }
+        LDA t0
+        CMP #Types.Float
+        if (Z) { NotYet(); }
+        LDA FType
+        CMP #Types.Float
+        if (Z) { NotYet(); }
+        LDA t0
+        CMP #Types.Bool
+        if (Z)
+        {
+            LDA FType
+            CMP #Types.Bool
+            if (NZ) { badCast(); }
+            SEC
+            return;
+        }
+        LDA t0
+        CMP #Types.Long
+        if (Z)
+        {
+            LDA FType
+            CMP #Types.Bool
+            if (Z) { badCast(); }
+            CMP #Types.Char
+            if (Z) { badCast(); }
+        }
+        LDA FType
+        CMP #Types.Long
+        if (Z)
+        {
+            LDA t0
+            CMP #Types.Byte
+            if (Z) { badCast(); }
+            CMP #Types.Char
+            if (Z) { badCast(); }
+        }
+        LDA FValue0
+        STA ZP.NEXT0
+        LDA FValue1
+        STA ZP.NEXT1
+        LDA FValue2
+        STA ZP.NEXT2
+        LDA FValue3
+        STA ZP.NEXT3
+        LDA t0
+        Types.Holds();
+        if (NC) { badCast(); }
+        LDA t0
+        STA FType
+        STZ FLiteral
+        SEC
+    }
+
+    // C set if a value of type A casts to type X (CastCode's errors); floats and enums later
+    CastCode()
+    {
+        STA t2
+        STX t3
+        LDA t3
+        CMP #Types.Float
+        if (Z) { NotYet(); }
+        LDA t2
+        CMP #Types.Float
+        if (Z) { NotYet(); }
+        LDA t2
+        Types.IsEnum();
+        if (C) { NotYet(); }
+        LDA t3
+        Types.IsEnum();
+        if (C) { NotYet(); }
+        LDA t3
+        CMP #Types.Bool
+        if (Z) { LDA t2 CMP #Types.Bool if (Z) { SEC return; } CLC return; }
+        CMP #Types.Byte
+        if (Z) { byteOrChar(); return; }
+        CMP #Types.Char
+        if (Z) { byteOrChar(); return; }
+        CMP #Types.UInt
+        if (Z) { LDA t2 CMP #Types.String if (C) { CLC return; } CMP #Types.Bool if (C) { SEC return; } CLC return; }
+        CMP #Types.Int
+        if (Z) { LDA t2 CMP #Types.String if (C) { CLC return; } CMP #Types.Bool if (C) { SEC return; } CLC return; }
+        CMP #Types.Long
+        if (Z)
+        {
+            LDA t2
+            CMP #Types.Byte
+            if (Z) { SEC return; }
+            CMP #Types.UInt
+            if (Z) { SEC return; }
+            CMP #Types.Int
+            if (Z) { SEC return; }
+            CMP #Types.Long
+            if (Z) { SEC return; }
+        }
+        CLC
+    }
+
+    // from t2 to byte or char: bool, byte, char, uint, int
+    byteOrChar()
+    {
+        LDA t2
+        CMP #Types.Bool
+        if (C)
+        {
+            CMP #(Types.Int + 1)
+            if (NC) { SEC return; }
+        }
+        CLC
+    }
+
+    const string errUnary = "the operator is not defined on that type";
+
+    // A = the type of the unary x: - a byte is an int, - a uint a long; ! a bool; ~ a byte, uint,
+    // int or flags
+    inferUnary()
+    {
+        LDA xL
+        PHA
+        LDA xH
+        PHA
+        LDA expected
+        PHA
+        LDA #Types.None
+        STA expected
+        LDY #Ast.A
+        Down();
+        Infer();
+        STA t1
+        PLA
+        STA expected
+        PLA
+        STA xH
+        PLA
+        STA xL
+        LDY #Ast.E
+        LDA [x], Y
+        AND #0x7F
+        CMP #Tokens.SMinus
+        if (Z)
+        {
+            LDA t1
+            CMP #Types.Byte
+            if (Z) { LDA #Types.Int return; }
+            CMP #Types.UInt
+            if (Z) { LDA #Types.Long return; }
+            Types.IsNumber();
+            if (C) { LDA t1 return; }
+            badUnary();
+        }
+        CMP #Tokens.SPlus
+        if (Z)
+        {
+            LDA t1
+            Types.IsNumber();
+            if (C) { LDA t1 return; }
+            badUnary();
+        }
+        CMP #Tokens.SNot
+        if (Z)
+        {
+            LDA t1
+            CMP #Types.Bool
+            if (Z) { return; }
+            badUnary();
+        }
+        LDA t1
+        CMP #Types.Byte
+        if (Z) { return; }
+        CMP #Types.UInt
+        if (Z) { return; }
+        CMP #Types.Int
+        if (Z) { return; }
+        Types.Kind();
+        CMP #Types.KFlags
+        if (Z) { LDA t1 return; }
+        badUnary();
+    }
+
+    badUnary()
+    {
+        LDA #(errUnary % 256)
+        LDY #(errUnary / 256)
+        fail();
     }
 
     // ---- constants ----
@@ -1889,11 +2125,9 @@ unit Expr
         boolOf();
     }
 
-    // the value F as an integer literal (Literal): above 2,147,483,647 is an error
+    // the value F as an integer literal (Literal)
     literal()
     {
-        LDA FValue3
-        if (MI) { LDA #(errLong % 256) LDY #(errLong / 256) fail(); }
         LDA FValue0
         STA ZP.NEXT0
         LDA FValue1
@@ -2611,6 +2845,40 @@ unit Expr
             case Ast.XBinary:
             {
                 InferBinary();
+                return;
+            }
+            case Ast.XCast:
+            {
+                LDA xL
+                PHA
+                LDA xH
+                PHA
+                LDA expected
+                PHA
+                LDA #Types.None
+                STA expected
+                LDY #Ast.A
+                Down();
+                Infer();
+                STA t1
+                PLA
+                STA expected
+                PLA
+                STA xH
+                PLA
+                STA xL
+                castTo();
+                PHA
+                TAX
+                LDA t1
+                CastCode();
+                if (NC) { badCast(); }
+                PLA
+                return;
+            }
+            case Ast.XUnary:
+            {
+                inferUnary();
                 return;
             }
             case Ast.XIndex:

@@ -61,6 +61,9 @@ public class Hc2Tests
     [InlineData("Applets/Hopper/Samples/Hello.hs")]
     [InlineData("Benchmarks/Fibo.hs")]
     [InlineData("Benchmarks/Sieve.hs")]
+    [InlineData("Benchmarks/NRL.hs")]
+    [InlineData("Benchmarks/Crunch.hs")]
+    [InlineData("Benchmarks/Mandelbrot.hs")]
     public void Hc2WritesTheIdesInstructions(string program)
     {
         string name = Path.GetFileNameWithoutExtension(program).ToLowerInvariant();

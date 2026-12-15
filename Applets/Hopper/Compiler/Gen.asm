@@ -340,8 +340,141 @@ unit Gen
                 PLA
                 return;
             }
+            case Ast.XCast:
+            {
+                emitCast();
+                PLA
+                return;
+            }
+            case Ast.XUnary:
+            {
+                emitUnary();
+                PLA
+                return;
+            }
         }
         NotYet();
+    }
+
+    // the operand x.A emitted: A its type; x kept
+    operand()
+    {
+        LDA xL
+        PHA
+        LDA xH
+        PHA
+        LDY #Ast.A
+        Down();
+        Emit();
+        TAX
+        PLA
+        STA xH
+        PLA
+        STA xL
+        TXA
+    }
+
+    // type(value) (CastCode): the value, then what the cast needs
+    emitCast()
+    {
+        operand();                  // A from
+        STA t0
+        LDY #Ast.Type
+        LDA [x], Y                  // to
+        CMP #Types.Float
+        if (Z) { NotYet(); }
+        LDX t0
+        CPX #Types.Float
+        if (Z) { NotYet(); }
+        CMP #Types.Bool
+        if (Z) { return; }
+        CMP #Types.Byte
+        if (NZ) { CMP #Types.Char }
+        if (Z)
+        {
+            LDA t0
+            CMP #Types.UInt
+            if (Z) { LDA #OpCodes.OpCode.CNVB Op(); return; }
+            CMP #Types.Int
+            if (Z) { LDA #OpCodes.OpCode.CNVB Op(); return; }
+            return;
+        }
+        CMP #Types.UInt
+        if (Z)
+        {
+            LDA t0
+            CMP #Types.Int
+            if (Z) { LDA #OpCodes.OpCode.CHK15 Op(); return; }
+            CMP #Types.Long
+            if (Z) { LDA #OpCodes.ExtOpCode.NARROWU extOp(); return; }
+            return;
+        }
+        CMP #Types.Int
+        if (Z)
+        {
+            LDA t0
+            CMP #Types.UInt
+            if (Z) { LDA #OpCodes.OpCode.CHK15 Op(); return; }
+            CMP #Types.Long
+            if (Z) { LDA #OpCodes.ExtOpCode.NARROWI extOp(); return; }
+            return;
+        }
+        CMP #Types.Long
+        if (Z)
+        {
+            LDA t0
+            CMP #Types.Int
+            if (Z) { LDA #OpCodes.ExtOpCode.WIDEN extOp(); return; }
+            CMP #Types.Long
+            if (Z) { return; }
+            LDA #OpCodes.ExtOpCode.WIDENU
+            extOp();
+            return;
+        }
+        NotYet();                   // enums: later
+    }
+
+    // -x, +x, !x, ~x: the operand, then NEG (NEGL), NOT, COM (a byte's masked)
+    emitUnary()
+    {
+        operand();                  // A its type
+        STA t0
+        LDY #Ast.E
+        LDA [x], Y
+        AND #0x7F
+        CMP #Tokens.SMinus
+        if (Z)
+        {
+            LDA t0
+            CMP #Types.Float
+            if (Z) { LDA #OpCodes.ExtOpCode.FNEG extOp(); return; }
+            CMP #Types.UInt
+            if (Z) { LDA #OpCodes.ExtOpCode.WIDENU extOp(); LDA #OpCodes.ExtOpCode.NEGL extOp(); return; }
+            CMP #Types.Long
+            if (Z) { LDA #OpCodes.ExtOpCode.NEGL extOp(); return; }
+            LDA #OpCodes.OpCode.NEG
+            Op();
+            return;
+        }
+        CMP #Tokens.SNot
+        if (Z) { LDA #OpCodes.OpCode.NOT Op(); return; }
+        CMP #Tokens.STilde
+        if (Z)
+        {
+            LDA #OpCodes.OpCode.COM
+            Op();
+            LDA t0
+            CMP #Types.Byte
+            if (Z)
+            {
+                LDY #255
+                LDA #OpCodes.OpCode.PUSHIB
+                LDX #Emit.PNumber
+                opPart();
+                LDA #OpCodes.OpCode.AND
+                Op();
+            }
+        }
     }
 
     // the constant on x as the type A (EmitConstant)
@@ -359,9 +492,43 @@ unit Gen
             return;
         }
         CMP #Types.KLong
-        if (Z) { NotYet(); }
+        if (Z)
+        {
+            LDY #(Ast.Value+3)
+            LDA [x], Y
+            TAX
+            DEY
+            LDA [x], Y
+            PushWord();
+            LDY #(Ast.Value+1)
+            LDA [x], Y
+            TAX
+            DEY
+            LDA [x], Y
+            PushWord();
+            return;
+        }
         CMP #Types.KFloat
-        if (Z) { NotYet(); }
+        if (Z)
+        {
+            LDY #Ast.Fold
+            LDA [x], Y
+            CMP #Types.Float
+            if (NZ) { NotYet(); }   // an integer as a float: later
+            LDY #(Ast.Value+3)
+            LDA [x], Y
+            TAX
+            DEY
+            LDA [x], Y
+            PushWord();
+            LDY #(Ast.Value+1)
+            LDA [x], Y
+            TAX
+            DEY
+            LDA [x], Y
+            PushWord();
+            return;
+        }
         LDY #(Ast.Value+1)
         LDA [x], Y
         TAX
@@ -902,6 +1069,25 @@ unit Gen
             return;
         }
         KindOf();
+        CMP #Ast.XUnary
+        if (Z)
+        {
+            LDY #Ast.E
+            LDA [x], Y
+            AND #0x7F
+            CMP #Tokens.SNot
+            if (Z)
+            {
+                // !b: b's jump the other way
+                LDA when
+                EOR #1
+                STA when
+                LDY #Ast.A
+                jumpSide();
+                return;
+            }
+            LDA #Ast.XUnary
+        }
         CMP #Ast.XBinary
         if (Z)
         {
@@ -933,9 +1119,19 @@ unit Gen
                 }
             }
         }
+        LDA when
+        PHA
+        LDA JumpToL
+        PHA
+        LDA JumpToH
+        PHA
         LDA #Types.Bool
         EmitAs();
-        LDA when
+        PLA
+        STA JumpToH
+        PLA
+        STA JumpToL
+        PLA
         if (NZ) { LDA #Emit.JIfNotZero } else { LDA #Emit.JIfZero }
         jumpKind();
     }
@@ -1110,10 +1306,18 @@ unit Gen
                 {
                     // op (== 0, != 1) as it is now: JIfZero for ==
                     PHA
+                    LDA JumpToL
+                    PHA
+                    LDA JumpToH
+                    PHA
                     LDY #Ast.A
                     LDA work
                     ORA #0x80
                     child();
+                    PLA
+                    STA JumpToH
+                    PLA
+                    STA JumpToL
                     PLA
                     if (Z) { LDA #Emit.JIfZero } else { LDA #Emit.JIfNotZero }
                     jumpKind();
@@ -1121,14 +1325,31 @@ unit Gen
                 }
             }
         }
+        LDA op
+        PHA
+        LDA work
+        PHA
+        LDA JumpToL
+        PHA
+        LDA JumpToH
+        PHA
         LDY #Ast.A
         LDA work
         ORA #0x80
         child();
+        TSX
+        LDA 0x0103, X
         LDY #Ast.B
-        LDA work
         ORA #0x80
         child();
+        PLA
+        STA JumpToH
+        PLA
+        STA JumpToL
+        PLA
+        STA work
+        PLA
+        STA op
         LDA work
         Types.IsUnsignedWord();
         LDX op
