@@ -93,7 +93,7 @@ public sealed class BoardView : UserControl
 
     private readonly BoardDrive drive;
     private readonly EmulatorSession session;
-    private readonly TerminalView terminal = new() { TerminalFontSize = 14, Margin = new Thickness(6) };
+    private readonly TerminalView terminal = new() { Margin = new Thickness(6) };
     private readonly SheetView sheetView = new();
     private readonly TextBlock zoomText = new() { Width = 46, VerticalAlignment = VerticalAlignment.Center, Foreground = Brush("#55524C") };
     private readonly Dictionary<string, Bitmap> bitmaps = new();
@@ -138,7 +138,7 @@ public sealed class BoardView : UserControl
         terminal.PasteRequested += async () =>
         {
             if (TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard && await clipboard.GetTextAsync() is { Length: > 0 } text)
-                session.Send(TerminalModel.PasteBytes(text));
+                session.Send(TerminalModel.PasteBytes(text, terminal.Model.Extended));
         };
 
         (pauseChip, runChip) = (Chip("Pause", TogglePause), Chip("Reset", OnReset));

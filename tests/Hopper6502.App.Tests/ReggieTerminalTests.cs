@@ -67,8 +67,8 @@ public class ReggieTerminalTests
         Assert.Equal(TerminalCell.RgbSet | 0xF00, t[0, 1].ForeRgb);
         Assert.Equal(TerminalCell.RgbSet | 0x006, t[0, 1].BackRgb);   // the short form keeps the background
         Assert.Equal(0, t[0, 2].ForeRgb);                              // SGR 0: the terminal's own colours
-        Assert.Equal(Color.FromRgb(112, 255, 112), TerminalView.FromHopper(0x7F7));
-        Assert.Equal(Color.FromRgb(255, 0, 0), TerminalView.ColoursOf(t[0, 1]).Fore);
+        Assert.Equal(0x70FF70, TerminalColours.FromHopper(0x7F7));
+        Assert.Equal(0xFF0000, TerminalColours.Of(t[0, 1], Phosphor.Green).Fore);
     }
 
     [Fact]
@@ -218,6 +218,33 @@ public class ReggieTerminalTests
         Assert.Equal(1, breaks);
     }
 
-    private static double CellWidth(TerminalView view) => (view.DesiredSize.Width - 8) / view.Model.Columns;
-    private static double CellHeight(TerminalView view) => (view.DesiredSize.Height - 8) / view.Model.Rows;
+    [Fact]
+    public void PasteGoesAsHoppersKeysWithTheExtensionsOn()
+    {
+        Assert.Equal("a\rb\t", Text(TerminalModel.PasteBytes("a\r\nb\t")));
+        Assert.Equal("a\x1B[=13kb\x1B[=57357k", Text(TerminalModel.PasteBytes("a\nb\t", true)));
+    }
+
+    [Fact]
+    public void TheCardFontIsBuiltInAndTheRasterDrawsItsDots()
+    {
+        var font = VideoFont.Card;
+        Assert.Equal(16, font.Glyph(0x41).Length);
+        Assert.All(font.Glyph(0), row => Assert.Equal(0, row));          // 0x00 is blank
+        var t = new TerminalModel(2, 1);
+        t.Feed("A");
+        var pixels = new uint[16 * 16];
+        ScreenRaster.Draw(t.RowCells, 1, 2, t.GlyphOf, font, pixels, Phosphor.Amber, (0, 1));
+        uint amber = 0xFF000000u | 0xFFB000, ground = 0xFF000000u | TerminalColours.Background;
+        for (int y = 0; y < 16; y++)
+            for (int x = 0; x < 8; x++)
+                Assert.Equal((font.Glyph(0x41)[y] & (0x80 >> x)) != 0 ? amber : ground, pixels[y * 16 + x]);
+        Assert.Equal(0xFF000000u | (TerminalColours.Background ^ 0xFFFFFF), pixels[8]);   // the bar cursor, the ground inverted
+        Assert.Equal(ground, pixels[10]);                                                  // two dots wide
+    }
+
+    private static string Text(byte[] bytes) => new(bytes.Select(b => (char)b).ToArray());
+
+    private static double CellWidth(TerminalView view) => view.CellWidth;
+    private static double CellHeight(TerminalView view) => view.CellHeight;
 }

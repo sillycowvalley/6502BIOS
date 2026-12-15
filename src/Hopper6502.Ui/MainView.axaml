@@ -29,7 +29,7 @@
 
   <DockPanel>
     <!-- Menu bar -->
-    <Menu DockPanel.Dock="Top">
+    <Menu Name="MainMenu" DockPanel.Dock="Top">
       <MenuItem Name="FileMenu" Header="_File">
         <MenuItem Header="_New" InputGesture="Ctrl+N" Click="OnNew" />
         <MenuItem Header="New _Applet…" Click="OnNewApplet" ToolTip.Tip="A small BIOS applet that builds and runs as it is, in a folder you choose" />
@@ -73,7 +73,19 @@
         <MenuItem Header="_Listing" InputGesture="Ctrl+L" Click="OnListing"
                   ToolTip.Tip="The last build's listing in a tab: addresses, bytes and source lines; double-click a line to go to its source" />
         <Separator />
-        <MenuItem Header="_Clear Console" Click="OnClearConsole" />
+        <MenuItem Header="_Clear Console" Click="OnClearConsole"
+                  ToolTip.Tip="Blanks the console and forgets its scrollback, in the terminal only; the board is told nothing (Shift+F12 while the console has the keyboard)" />
+        <MenuItem Header="Console _Full Client Area" Click="OnFullClientArea"
+                  ToolTip.Tip="The window holds the console and nothing else; F12 while the console has the keyboard switches it, and brings the rest back" />
+        <MenuItem Header="Console _Larger Text" Click="OnConsoleLarger" ToolTip.Tip="Each dot of the console's font a pixel more, up to 4" />
+        <MenuItem Header="Console _Smaller Text" Click="OnConsoleSmaller" ToolTip.Tip="Each dot of the console's font a pixel less, down to 1" />
+        <MenuItem Header="Console _Phosphor">
+          <MenuItem Name="PhosphorGreenMenu" Header="_Green" ToggleType="Radio" Click="OnPhosphor" Tag="Green" ToolTip.Tip="A P1 phosphor's green" />
+          <MenuItem Name="PhosphorAmberMenu" Header="_Amber" ToggleType="Radio" Click="OnPhosphor" Tag="Amber" ToolTip.Tip="A P3 phosphor's amber" />
+          <MenuItem Name="PhosphorWhiteMenu" Header="_White" ToggleType="Radio" Click="OnPhosphor" Tag="White" ToolTip.Tip="Light grey" />
+        </MenuItem>
+        <MenuItem Name="ReggieModeMenu" Header="Console _Reggie Mode" Click="OnReggieMode"
+                  ToolTip.Tip="Turns the Reggie terminal's extensions on or off by hand, as a program's CSI ? 82 h and l do: for a program that turned them on before the console saw it" />
         <MenuItem Header="Show _Next Statement" Click="OnShowNextStatement"
                   ToolTip.Tip="Scrolls to the line the program has stopped at" />
       </MenuItem>
@@ -177,7 +189,7 @@
     </Menu>
 
     <!-- Status bar -->
-    <Border DockPanel.Dock="Bottom" Classes="statusbar">
+    <Border Name="StatusBar" DockPanel.Dock="Bottom" Classes="statusbar">
       <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto">
         <TextBlock Name="StatusText" TextTrimming="CharacterEllipsis" />
         <TextBlock Name="BoardModelText" Grid.Column="1" Margin="16,0,0,0" ToolTip.Tip="The board the emulator runs (Debug → Board)" />
@@ -196,7 +208,7 @@
 
       <!-- Top: the sources (left) and the board's serial console (right) -->
       <Grid Grid.Row="0" ColumnDefinitions="*,8,Auto">
-        <HeaderedContentControl Classes="group" Header="Source (F9, or click left of a line number, for a breakpoint)">
+        <HeaderedContentControl Name="SourceGroup" Classes="group" Header="Source (F9, or click left of a line number, for a breakpoint)">
           <TabControl Name="Tabs" Classes="docs" Padding="0" />
         </HeaderedContentControl>
 
@@ -217,7 +229,7 @@
               </local:TerminalView>
             </Border>
             <TextBlock Name="ConsoleNote" Classes="note" Margin="0,5,0,0" TextWrapping="Wrap" MaxWidth="650" HorizontalAlignment="Left"
-                       Text="Click in the console and type: the keys go to the board. Ctrl+C breaks a running applet, Ctrl+Shift+C copies, Ctrl+Shift+V pastes at the serial port's pace." />
+                       Text="Click in the console and type: the keys go to the board. Ctrl+C breaks a running applet; drag to select and copy, the right button or Ctrl+Shift+V pastes at the serial port's pace; F12 the console alone." />
           </StackPanel>
           </Panel>
         </HeaderedContentControl>
@@ -226,7 +238,7 @@
       <GridSplitter Grid.Row="1" ResizeDirection="Rows" Background="Transparent" ToolTip.Tip="Drag to resize" Name="RowSplitter" />
 
       <!-- Bottom: messages and the debugger's panes -->
-      <Grid Grid.Row="2" ColumnDefinitions="*,8,Auto,8,250,8,Auto">
+      <Grid Name="BottomGrid" Grid.Row="2" ColumnDefinitions="*,8,Auto,8,250,8,Auto">
         <HeaderedContentControl Classes="group" Header="Messages">
           <ListBox Name="MessagesList" Classes="compact" SelectionMode="Multiple" DoubleTapped="OnMessageDoubleTapped" KeyDown="OnMessagesKeyDown">
             <ListBox.ContextMenu>

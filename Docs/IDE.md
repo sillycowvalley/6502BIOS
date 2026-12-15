@@ -470,9 +470,39 @@ in the Console go to the board; hold Shift to select or scroll back as usual. A 
 mouse back to the Console. While the Reggie extensions are on (below) the mouse goes as the Reggie terminal sends it instead. The Hopper editor `he` uses it ([HopperEditor.md](HopperEditor.md),
 which also lists the terminal programs for a real board).
 
-Drag to select; **Ctrl+Shift+C** copies the selection (or the whole screen when nothing is
-selected) and **Ctrl+Shift+V** pastes. Pasted text goes at the serial port's pace and waits while
-the BIOS holds RTS off. The right-click menu has Copy, Paste and Clear, in the emulator's console and the Real Board Console.
+Drag to select: the selection is copied to the clipboard as the button comes up (as in Tera Term),
+and a key or a click clears it. **Ctrl+Shift+C** copies the selection (or the whole screen when
+nothing is selected); **Ctrl+Shift+V**, or the right button, pastes. Pasted text goes as typed, at
+the serial port's pace, waiting while the BIOS holds RTS off; with the Reggie extensions on a line's
+end goes as Enter's key and a tab as Tab's. **Shift+right-click** opens the menu: Copy, Paste and
+Clear, in the emulator's console and the Real Board Console.
+
+The console looks like the Reggie video card: 80 x 25 cells of 8 x 16 dots in the card's own font
+(`Fonts/VIDFONT_R16.txt`, a modified version of Terminus 8 x 16 by Dimitar Zhekov under the SIL Open
+Font License 1.1; its licence, `VIDFONT_R16_OFL.txt`, goes beside every build), each dot 1 to 4 of
+the display's pixels square, so every dot is the same size and its edges sharp. Bold widens each
+glyph a dot, underline is the cell's bottom row. The cursor is Hopper's: a bar two dots wide at the
+cell's left edge, the cell's ground inverted, blinking 538 ms on and 538 ms off and shown at once
+after any change. Under the screen a status line says the mode at its right, **VT100** or
+**Reggie**, and **, ^C BREAK** after it while Ctrl+C goes as a BREAK. The Real Board Console keeps
+its screen and mode across Disconnect and Connect, as a terminal on the desk does across a cable
+pulled; the emulator's console is cleared as a run starts. The BIOS's `system ready` banner, printed
+only as it starts, and RIS turn the mode off.
+
+In the **View** menu:
+
+- **Clear Console** (Shift+F12 in the console): the screen blanked and its scrollback forgotten, in
+  the terminal only; the board is told nothing.
+- **Console Full Client Area** (F12 in the console): the window holds the console and nothing
+  else, no menu, sources, panes, notes or status; F12 in the console again brings them back. It is
+  remembered. F12 alone and Shift+F12 are the console's own while it has the keyboard; Ctrl+F12
+  and Alt+F12 go to the board.
+- **Console Larger Text** and **Console Smaller Text**: a dot of the font 1 to 4 pixels; remembered.
+- **Console Phosphor**: the colour of text that names none of its own (SGR 37 and the default),
+  **Green** (a P1's `#33FF33`), **Amber** (a P3's `#FFB000`) or **White** (light grey); remembered.
+  Text with colours of its own keeps them.
+- **Console Reggie Mode**: turns the extensions on or off by hand, as `CSI ? 82 h` and `l` do, for
+  a program that turned them on before the console saw it.
 
 ### The Reggie terminal
 
@@ -539,7 +569,8 @@ mnemonic (the Instructions section).
 
 The IDE starts in the dark version of the look. **View → Dark Mode** switches between it and the
 light one; the choice is kept. **Ctrl+wheel** over an editor makes the text a point larger or
-smaller (8 to 32 points) in every editor; the size is kept too.
+smaller (8 to 32 points) in every editor; the size is kept too. The console's own items (phosphor,
+text size, Full Client Area, Reggie mode) are under [the console](#the-console).
 
 ![Dark mode](Images/ide-dark.png)
 
@@ -590,5 +621,4 @@ The tests run the IDE headless on Linux; these need a person at a Windows PC:
 - In the browser, your own files are kept in local storage, about 5 MB in all; File → Download
   All My Files (zip) is the backup.
 - The Reggie terminal is not yet whole: Ctrl+C as a BREAK goes as 0x03 (the UART and the COM port
-  have no BREAK yet); the console draws in a system font, not the video card's 8 x 16 one, with no
-  phosphor choice, bar cursor, mode status, Full Client Area, file send as text or logging.
+  have no BREAK yet), and the console has no file send as text, XMODEM from its menu or logging.

@@ -58,6 +58,15 @@ public sealed class AppSettings
     /// <summary>Width of the Console column; null for the default.</summary>
     public double? ConsoleWidth { get; set; }
 
+    /// <summary>The console's pixels a dot of its font, 1 to 4.</summary>
+    public int ConsoleScale { get; set; } = 1;
+
+    /// <summary>The console's colour for text that names none.</summary>
+    public Phosphor ConsolePhosphor { get; set; } = Phosphor.Green;
+
+    /// <summary>Whether the window holds the console and nothing else (View → Console Full Client Area, F12 in the console).</summary>
+    public bool ConsoleFullClientArea { get; set; }
+
     /// <summary>View → Dark Mode (on for a new installation).</summary>
     public bool DarkMode { get; set; } = true;
 

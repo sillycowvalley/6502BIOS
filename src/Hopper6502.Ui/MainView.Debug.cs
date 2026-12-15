@@ -1520,15 +1520,9 @@ public partial class MainView
             SetStatus("The board is not running: F5 or Ctrl+F5 starts the program.");
             return;
         }
-        var bytes = TerminalModel.PasteBytes(text);
+        var bytes = TerminalModel.PasteBytes(text, Terminal.Model.Extended);
         session.Send(bytes);
         SetStatus($"Pasting {bytes.Length} characters at the serial port's pace (the BIOS's XON/XOFF is honoured).");
-    }
-
-    private void OnClearConsole(object? sender, RoutedEventArgs e)
-    {
-        Terminal.Model.Clear();
-        Terminal.Refresh();
     }
 
     // ---- Panes: registers, call stack, memory, zero page ----
