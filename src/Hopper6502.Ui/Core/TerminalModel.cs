@@ -17,17 +17,36 @@ public struct TerminalCell
     public bool Underline;
     public bool Inverse;
 
+    /// <summary>
+    /// The Reggie terminal's colours (Hopper's 0xRGB, `CSI = f ; b m`), each <see cref="RgbSet"/>
+    /// with the colour in its low 12 bits, or 0 where the cell has none and its SGR colour shows.
+    /// </summary>
+    public ushort ForeRgb, BackRgb;
+
+    /// <summary>The flag that marks <see cref="ForeRgb"/> and <see cref="BackRgb"/> as set.</summary>
+    public const ushort RgbSet = 0x1000;
+
     /// <summary>The colours to draw with, after inverse is applied.</summary>
     public readonly (byte Fore, byte Back) Colours => Inverse ? (Background, Foreground) : (Foreground, Background);
 }
 
-/// <summary>Keys that a terminal sends as control characters or escape sequences.</summary>
+/// <summary>
+/// Keys a terminal's window hands the encoders: the VT100's (<see cref="TerminalModel.KeySequence"/>)
+/// and, for the Reggie terminal's extensions, letters, digits, Space and the '/' key too
+/// (<see cref="ReggieKeys"/>). Letters, digits and function keys run in order.
+/// </summary>
 public enum TerminalKey
 {
     Enter, Backspace, Tab, Escape,
     Up, Down, Right, Left,
     Home, End, Insert, Delete, PageUp, PageDown,
     F1, F2, F3, F4, F5, F6, F7, F8, F9, F10, F11, F12,
+    A, B, C, D, E, F, G, H, I, J, K, L, M, N, O, P, Q, R, S, T, U, V, W, X, Y, Z,
+    D0, D1, D2, D3, D4, D5, D6, D7, D8, D9,
+    Space,
+
+    /// <summary>The key that types '/' and '?' on a US keyboard, whose Ctrl gives 0x1F.</summary>
+    Slash,
 }
 
 /// <summary>
@@ -44,6 +63,15 @@ public enum TerminalKey
 /// reporting modes (ESC[?1000h clicks and the wheel, ESC[?1002h drags as well, ESC[?1006h the SGR
 /// encoding; <see cref="MouseReport"/> makes the bytes the view sends). UI-free; call it from one
 /// thread.
+///
+/// It is also the Reggie terminal (TTLSim's `Reggie16_Console.md` §4.5, version 7; ported from
+/// TTLSim's `Ida/Source/Reggie16.Core` ScreenModel and ReggieTerminal): DA (`CSI c`) is answered
+/// <see cref="ReggieAnswer"/>; `CSI ? 82 h/l` turn the extensions on and off (<see cref="Extended"/>),
+/// under which `CSI = f ; b m`, `CSI = f m` and `CSI = f ; b ; n m` set Hopper's 0xRGB colours (the
+/// last keeping them as pair n), `CSI = n }` and the byte 0x80 + n select pair n, and
+/// `CSI = c ; r0 ; ... ; r15 g` gives code c a glyph; `CSI ? 83 h/l` BREAK for Ctrl+C,
+/// `CSI ? 84 h/l` key releases and `CSI ? 85 h/l` the pointer's moves. RIS and the BIOS's banner
+/// (<see cref="ResetBanner"/>, printed only as it starts) turn them all off.
 /// </summary>
 public sealed class TerminalModel
 {
@@ -63,10 +91,33 @@ public sealed class TerminalModel
     private readonly TerminalCell[,] cells;
     private readonly StringBuilder parameters = new();
     private State state;
-    private bool privateMode;
+    private bool privateMode, equalsMode;
     private int savedRow, savedCol;
     private byte foreground = DefaultForeground, background = DefaultBackground;
     private bool bold, underline, inverse;
+    private ushort foreRgb, backRgb;
+
+    /// <summary>The Reggie terminal's answer to DA: a VT100 with advanced video, 82 for the Reggie terminal, and §4.5's version, 7.</summary>
+    public const string ReggieAnswer = "\x1B[?1;2;82;7c";
+
+    /// <summary>The private modes: the extensions, BREAK for Ctrl+C, key releases, the pointer's moves.</summary>
+    public const int ExtendedMode = 82, BreakMode = 83, KeyUpMode = 84, MoveMode = 85;
+
+    /// <summary>
+    /// The BIOS's banner (`SystemReady` in `BIOS/Messages.asm`), printed only as it starts: seen,
+    /// every mode goes off as RIS turns them, since no program is left to have asked (Reggie's
+    /// monitor banner).
+    /// </summary>
+    public const string ResetBanner = "system ready";
+    private int bannerAt;
+
+    /// <summary>How many colour pairs the terminal keeps, and the byte that selects pair 0 while the extensions are on.</summary>
+    public const int PairCount = 64, PairSelect = 0x80;
+    private readonly ushort[] pairFores = new ushort[PairCount], pairBacks = new ushort[PairCount];
+
+    /// <summary>The rows of a glyph: 8 x 16 dots, a byte a row, bit 7 the leftmost.</summary>
+    public const int GlyphRows = 16;
+    private readonly byte[]?[] glyphs = new byte[]?[256];
 
     public TerminalModel(int columns = 80, int rows = 25)
     {
@@ -118,13 +169,73 @@ public sealed class TerminalModel
     public static string TextOf(TerminalCell[] row) =>
         new string(row.Select(c => c.Char == '\0' ? ' ' : c.Char).ToArray()).TrimEnd();
 
-    /// <summary>Clears the screen (and the scrollback) to the default colours and homes the cursor.</summary>
+    /// <summary>Whether a program has the Reggie terminal's extensions on (`CSI ? 82 h`).</summary>
+    public bool Extended { get; private set; }
+
+    /// <summary>Whether a program asked for key releases (`CSI ? 84 h`); they go only while <see cref="Extended"/>.</summary>
+    public bool KeyUps { get; private set; }
+
+    /// <summary>Whether a program asked for the pointer's moves (`CSI ? 85 h`); they go only while <see cref="Extended"/>.</summary>
+    public bool Moves { get; private set; }
+
+    /// <summary>Whether a release goes to the board now.</summary>
+    public bool SendsReleases => Extended && KeyUps;
+
+    /// <summary>Whether a move goes to the board now.</summary>
+    public bool SendsMoves => Extended && Moves;
+
+    /// <summary>Whether Ctrl+C goes as a serial BREAK rather than 0x03 (`CSI ? 83 h`), in either mode.</summary>
+    public bool BreakForInterrupt { get; private set; }
+
+    /// <summary>
+    /// Turns the extensions on or off by hand, as `CSI ? 82 h` and `l` do: for a terminal that
+    /// joins a program that turned them on before it. Releases and moves go off, pairs and glyphs are forgotten.
+    /// </summary>
+    public void SetExtended(bool on)
+    {
+        Extended = on;
+        KeyUps = Moves = false;
+        if (!on) foreRgb = backRgb = 0;
+        ForgetPairs();
+        Version++;
+    }
+
+    /// <summary>Turns BREAK for Ctrl+C on or off by hand, as `CSI ? 83 h` and `l` do.</summary>
+    public void SetBreakForInterrupt(bool on)
+    {
+        BreakForInterrupt = on;
+        Version++;
+    }
+
+    /// <summary>Code <paramref name="code"/>'s glyph, if a program gave it one (16 rows, bit 7 the leftmost dot), else null.</summary>
+    public byte[]? GlyphOf(int code) => glyphs[code & 0xFF];
+
+    /// <summary>Whether any code has a glyph a program gave.</summary>
+    public bool GlyphsGiven => glyphs.Any(g => g != null);
+
+    private void ForgetPairs()
+    {
+        Array.Clear(pairFores);
+        Array.Clear(pairBacks);
+        Array.Clear(glyphs);
+    }
+
+    /// <summary>RIS, and the BIOS's banner: every mode off, as the terminal starts.</summary>
+    private void ResetModes()
+    {
+        Extended = KeyUps = Moves = BreakForInterrupt = false;
+        foreRgb = backRgb = 0;
+        ForgetPairs();
+    }
+
+    /// <summary>Clears the screen (and the scrollback) to the default colours and homes the cursor. The modes stay.</summary>
     public void Clear()
     {
         scrollback.Clear();
         foreground = DefaultForeground;
         background = DefaultBackground;
         bold = underline = inverse = false;
+        foreRgb = backRgb = 0;
         for (int r = 0; r < Rows; r++) ClearCells(r, 0, Columns);
         CursorRow = CursorCol = 0;
         CursorVisible = true;
@@ -150,6 +261,7 @@ public sealed class TerminalModel
     public void Feed(byte b)
     {
         Version++;
+        WatchBanner(b);
         switch (state)
         {
             case State.Escape:
@@ -184,7 +296,32 @@ public sealed class TerminalModel
                 return;
         }
         if (b < 0x20 || b == 0x7F) return; // other controls (BEL, XON, XOFF) draw nothing
+        if (Extended && b >= PairSelect && b < PairSelect + PairCount)
+        {
+            SelectPair(b - PairSelect);     // 0x80 + n: pair n, in one byte, never a character
+            return;
+        }
         Put((char)b);
+    }
+
+    private void WatchBanner(byte b)
+    {
+        if (b == ResetBanner[bannerAt])
+        {
+            if (++bannerAt < ResetBanner.Length) return;
+            bannerAt = 0;
+            ResetModes();
+            return;
+        }
+        bannerAt = b == ResetBanner[0] ? 1 : 0;
+    }
+
+    /// <summary>Pair n's colours for the cells written after it; a pair not given leaves the colours as they were.</summary>
+    private void SelectPair(int n)
+    {
+        if (pairBacks[n] == 0) return;
+        foreRgb = pairFores[n];
+        backRgb = pairBacks[n];
     }
 
     private void Put(char c)
@@ -197,6 +334,7 @@ public sealed class TerminalModel
         cells[CursorRow, CursorCol] = new TerminalCell
         {
             Char = c, Foreground = foreground, Background = background, Bold = bold, Underline = underline, Inverse = inverse,
+            ForeRgb = foreRgb, BackRgb = backRgb,
         };
         CursorCol++; // may reach Columns: the wrap waits for the next character, as on a VT100
     }
@@ -224,7 +362,7 @@ public sealed class TerminalModel
             case '[':
                 state = State.Csi;
                 parameters.Clear();
-                privateMode = false;
+                privateMode = equalsMode = false;
                 break;
             case '7':
                 savedRow = CursorRow;
@@ -235,6 +373,7 @@ public sealed class TerminalModel
                 CursorCol = savedCol;
                 break;
             case 'c':
+                ResetModes();
                 Clear();
                 break;
             case 'D':
@@ -254,14 +393,35 @@ public sealed class TerminalModel
             privateMode = true;
             return;
         }
+        if (c == '=' && parameters.Length == 0)
+        {
+            equalsMode = true;
+            return;
+        }
         if (char.IsDigit(c) || c == ';')
         {
-            if (parameters.Length < 32) parameters.Append(c);
+            if (parameters.Length < 128) parameters.Append(c);   // a glyph is 17 numbers
             return;
         }
         state = State.Normal;
         if (b < 0x40 || b > 0x7E) return; // not a final byte: drop the sequence
-        int[] p = parameters.ToString().Split(';').Select(s => int.TryParse(s, out int v) ? v : 0).ToArray();
+        int[] p = parameters.Length == 0 ? Array.Empty<int>()
+            : parameters.ToString().Split(';').Select(s => int.TryParse(s, out int v) ? v : 0).ToArray();
+        if (equalsMode)
+        {
+            ReggieSequence(c, p);
+            return;
+        }
+        if (privateMode && c is 'h' or 'l')
+        {
+            PrivateMode(c == 'h', p);
+            return;
+        }
+        if (!privateMode && c == 'c' && (p.Length == 0 || (p.Length == 1 && p[0] == 0)))
+        {
+            Reply?.Invoke(ReggieAnswer);   // DA
+            return;
+        }
         int First(int fallback) => p.Length > 0 && p[0] > 0 ? p[0] : fallback;
         int Second(int fallback) => p.Length > 1 && p[1] > 0 ? p[1] : fallback;
         if (CursorCol >= Columns && c is not ('m' or 'h' or 'l' or 's' or 'n')) CursorCol = Columns - 1;
@@ -289,24 +449,60 @@ public sealed class TerminalModel
             case 'm': Sgr(p); break;
             case 's': savedRow = CursorRow; savedCol = CursorCol; break;
             case 'u': CursorRow = savedRow; CursorCol = Math.Min(savedCol, Columns - 1); break;
-            case 'h':
-            case 'l':
-                if (!privateMode) break;
-                bool on = c == 'h';
-                foreach (int mode in p)
-                {
-                    switch (mode)
-                    {
-                        case 25: CursorVisible = on; break;
-                        case 1000: Mouse = on ? MouseMode.Clicks : MouseMode.Off; break;
-                        case 1002: Mouse = on ? MouseMode.Drags : MouseMode.Off; break;
-                        case 1006: SgrMouse = on; break;
-                    }
-                }
-                break;
             case 'n':
                 if (p.Length > 0 && p[0] == 6)
                     Reply?.Invoke($"\x1B[{CursorRow + 1};{Math.Min(CursorCol, Columns - 1) + 1}R");
+                break;
+        }
+    }
+
+    /// <summary>`CSI ? n h` and `CSI ? n l`: the cursor (25) and the Reggie terminal's modes (82 to 85).</summary>
+    private void PrivateMode(bool on, int[] p)
+    {
+        foreach (int mode in p)
+        {
+            switch (mode)
+            {
+                case 25: CursorVisible = on; break;
+                case 1000: Mouse = on ? MouseMode.Clicks : MouseMode.Off; break;
+                case 1002: Mouse = on ? MouseMode.Drags : MouseMode.Off; break;
+                case 1006: SgrMouse = on; break;
+                case ExtendedMode: SetExtended(on); break;
+                case BreakMode: BreakForInterrupt = on; break;
+                case KeyUpMode: KeyUps = on; break;
+                case MoveMode: Moves = on; break;
+            }
+        }
+    }
+
+    /// <summary>
+    /// `CSI = ...`, the Reggie terminal's own, while the extensions are on: `m` with f, f;b or
+    /// f;b;n sets Hopper's 0xRGB colours (n keeps them as pair n), `}` selects pair n, and `g` with
+    /// c and 16 rows gives code c a glyph. Anything else, or with the extensions off, does nothing.
+    /// </summary>
+    private void ReggieSequence(char final, int[] p)
+    {
+        if (!Extended) return;
+        static ushort Rgb(int v) => (ushort)(TerminalCell.RgbSet | (v & 0x0FFF));
+        switch (final)
+        {
+            case 'm' when p.Length == 1:
+                foreRgb = Rgb(p[0]);
+                break;
+            case 'm' when p.Length is 2 or 3:
+                foreRgb = Rgb(p[0]);
+                backRgb = Rgb(p[1]);
+                if (p.Length == 3 && p[2] >= 0 && p[2] < PairCount)
+                {
+                    pairFores[p[2]] = foreRgb;
+                    pairBacks[p[2]] = backRgb;
+                }
+                break;
+            case '}' when p.Length == 1 && p[0] >= 0 && p[0] < PairCount:
+                SelectPair(p[0]);
+                break;
+            case 'g' when p.Length == 1 + GlyphRows && p[0] >= 0 && p[0] < 256:
+                glyphs[p[0]] = p.Skip(1).Select(v => (byte)v).ToArray();
                 break;
         }
     }
@@ -407,6 +603,7 @@ public sealed class TerminalModel
                     foreground = DefaultForeground;
                     background = DefaultBackground;
                     bold = underline = inverse = false;
+                    foreRgb = backRgb = 0;      // the terminal's own colours back
                     break;
                 case 1: bold = true; break;
                 case 2: case 22: bold = false; break;
