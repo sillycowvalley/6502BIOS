@@ -202,6 +202,17 @@ How the sieve compares with the machines BYTE measured in 1981 and 1983, by wall
 to 1 MHz: [Sieve_History](../Docs/Infographics/Sieve_History.png). The same for the cruncher and
 the machines Interface Age measured in 1980: [InterfaceAge_History](../Docs/Infographics/InterfaceAge_History.png).
 
+**Tigger C**, the maintainer's earlier C compiler (hopper repository,
+`Source/Languages/TiggerC/Samples`), on the Hopper 6502 SBC v1 at 8 MHz. Its `sieve.tc` and
+`mandelbrot.tc` do the same work as `sieve.c` and `mandel.c`: 8191 flags, 10 iterations, 1899
+primes; TinyBasic's integer Mandelbrot, 79 x 25 characters. Its times are the programs' own
+(from the start of the work to its end, so without loading); cycles are those times x 8 MHz.
+
+| Benchmark | Tigger C, v1, 8 MHz | Cycles (about) | cc's cycles | Against cc |
+|---|---:|---:|---:|---:|
+| BYTE sieve | 4.56 s | 36.4 M | 9,826,362 | 3.7 x |
+| Mandelbrot | 8.83 s | 70.6 M | 36,476,262 | 1.9 x |
+
 ## Other C compilers
 
 The same four C sources compiled by three modern 6502 C compilers, run on the same emulated v2
