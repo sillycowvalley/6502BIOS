@@ -1,6 +1,6 @@
 # Hopper on the Hopper 6502 SBC
 
-**Status: stage 1 under way: the VM, vasm and the IDE's compiler are built; the benchmarks' figures are next.** This document is
+**Status: stage 1 is built: the VM, vasm, the IDE's compiler, and the five benchmarks compiled and measured; stage 2 is next.** This document is
 the specification for Hopper on the board:
 the language it takes, the virtual machine that runs it, the compiler in the IDE and the
 compiler on the board. The stages in [§7](#7-stages) build it. Figures marked *estimate* are
@@ -53,7 +53,7 @@ only sharing, checked arithmetic, faults never silent. Where this board differs,
 ### 1.3 Faults
 
 A fault stops the program, prints `fault 0xNN` and where (the method and the offset of the
-instruction; the source line once a side-car is there, open issue 3) and leaves the exit status
+instruction; the source line once a side-car is there, open issue 2) and leaves the exit status
 `Failed` ([Shell.md](Shell.md#exit-status)). The codes are Reggie's (`Hopper_Language.md` §10):
 
 | Code | Fault | Code | Fault |
@@ -207,6 +207,10 @@ the program's image:
 - **An object goes when its count reaches 0.**
 - **Constants are finished objects** in the image with a count of 1 that stands for the program:
   pushing a string literal allocates nothing, and it never goes (Reggie `Hopper_VM.md` §5.3).
+- The heap is the BIOS's (`MemAllocate`, which clears each block and walks a free list): measured
+  on the compiled benchmarks, every instruction that allocates (`+` on strings, `ToString`) costs
+  Interface Age 1.2 M of its 85.1 M cycles (1.4%), the allocation included, and the sieve, Fibo and
+  Mandelbrot allocate a handful of times, so the VM has no allocator of its own.
 - To come with stage 2: lists (one block, growing by doubling), records (a descriptor's address,
   then the members), and the release of what an array or list of objects holds.
 
@@ -387,7 +391,7 @@ estimate here.
 
 | Stage | Deliverable | Done when |
 |---|---|---|
-| 1. Values (under way: `vm`, `vasm`, the IDE's `Vasm` and its compiler built) | The C# compiler and the new `vm`: `bool`, `byte`, `char`, `int`, `uint`, `long`, strings, arrays, constants, globals, methods, `ref`, the statements, `IO`, `Time`, `MCU`, faults, Ctrl+C | The five benchmarks build in the IDE and run on the emulated board with their output checked; their cycles are in `Benchmarks/README.md` with a 10% guard |
+| 1. Values (built) | The C# compiler and the new `vm`: `bool`, `byte`, `char`, `int`, `uint`, `long`, strings, arrays, constants, globals, methods, `ref`, the statements, `IO`, `Time`, `MCU`, faults, Ctrl+C | The five benchmarks build in the IDE and run on the emulated board with their output checked; their cycles are in `Benchmarks/README.md` with a 10% guard |
 | 2. References | Lists, records, enums, flags, delegates, `foreach`, `File`, `Directory`, `Path`, `Runtime.Chain`; the float part | Probes for each feature in `Hopper6502.Hopper.Tests` and on the board |
 | 3. The IDE | `.hs` build, run and source-level debugging in the IDE (Windows and browser) | `Hopper6502.App.Tests` drive a Hopper program to a breakpoint and step it |
 | 4. The board compiler | `hc` and `hc2`; Install /usr puts the library in `/usr/include/hopper` and the samples in `/usr/src/hopper` | Every sample and benchmark compiles on the board to the same bytes as in the IDE |
@@ -397,17 +401,14 @@ estimate here.
 
 ## 8. Open issues
 
-1. **The heap**: the BIOS's `MemAllocate` clears every block and walks a free list; reference
-   counts allocate and free often. The samples hardly allocate; stage 1 measures it on the
-   compiled benchmarks (`ToString`, `+` on strings) against a VM allocator of its own.
-2. **Speed** ([§2.10](#210-size-and-speed)): Fibo runs at 9.6 times assembly; stage 6's fused
+1. **Speed** ([§2.10](#210-size-and-speed)): Fibo runs at 9.6 times assembly; stage 6's fused
    forms, chosen from traces, are where it and the sieve (13.7 times, with every element checked)
    get faster.
-3. **Faults on the board** name the method and offset; naming the source line needs the line
+2. **Faults on the board** name the method and offset; naming the source line needs the line
    map beside the program (`NAME.hsm`, stage 5).
-4. **Library units compiled every time** by `hc`/`hc2`: if a compile of a program with
+3. **Library units compiled every time** by `hc`/`hc2`: if a compile of a program with
    `System` is too slow, units get kept compiled images, as `asm`'s `.u` images are (Reggie A38).
-5. **The board compiler's room**: if `hc2` does not fit 25 KB with its tables, a third pass
+4. **The board compiler's room**: if `hc2` does not fit 25 KB with its tables, a third pass
    (linking) is added, as Reggie's compilers have.
-6. **`long` arithmetic**: `MULL` keeps the low 32 bits unchecked and `DIVL` of -2147483648 by -1
+5. **`long` arithmetic**: `MULL` keeps the low 32 bits unchecked and `DIVL` of -2147483648 by -1
    is not caught.

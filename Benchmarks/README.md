@@ -82,6 +82,27 @@ The sieve took 1850 s in Integer BASIC on the 1 MHz Apple II (BYTE, September 19
 longer. `int` has Ken's two caches, which Integer BASIC did not: where each variable and each
 line is ([Int.md](../Applets/Int/Docs/Int.md#how-it-is-built)). The tests are in `tests/Hopper6502.Bios.Tests/IntTests.cs` (10% guard, as for the others).
 
+## Hopper
+
+All five are also Reggie-16's Hopper listings (TTLSim's `usr/src/hopper`), unchanged but for
+their comments: `Benchmarks/Sieve.hs`, `Fibo.hs`, `Mandelbrot.hs`, `NRL.hs` and `Crunch.hs`,
+compiled by the IDE's Hopper compiler ([Hopper.md](../Docs/Hopper.md)) and run by `vm` on the
+board, measured as above. Each prints Reggie's output: the sieve without the blank line, NRL
+without its title.
+
+| Benchmark | File | Cycles | Seconds at 14.7456 MHz | Against assembly |
+|---|---|---:|---:|---:|
+| BYTE sieve | `Sieve.hs` | 145,884,962 | 9.89 | 13.8 x |
+| Fibo | `Fibo.hs` | 1,847,708 | 0.13 | 15 x |
+| Mandelbrot | `Mandelbrot.hs` | 98,873,465 | 6.71 | 2.3 x |
+| NRL | `NRL.hs` (a long sum) | 6,302,601 | 0.43 | 4.4 x |
+| Interface Age | `Crunch.hs` | 85,112,546 | 5.77 | 3.0 x |
+
+"Against assembly" is against the IDE's builds in the first table. Every sum, product, index and
+cast is checked, as the language says, and an array is copied before a write if anything else
+holds it; where the cycles go is in [Hopper.md](../Docs/Hopper.md#210-size-and-speed). The tests
+are in `tests/Hopper6502.Bios.Tests/RegularBenchmarkTests.cs` (10% guard).
+
 ## Pascal
 
 All five are also Ken's Pascal listings (TTLSim's `Ida/Documentation/TurboPascal`, and his
@@ -121,19 +142,21 @@ the same work. Install /usr puts them on the board in
 | Hopper Assembly | `asm sieve.asm sieve` | `sieve` |
 | C | `cc sieve` | `sieve` |
 | VM assembly | `vasm sieve` | `sieve` (runs through `vm`) |
+| Hopper | Compiled in the IDE from `Benchmarks/Sieve.hs` (the board's compiler comes with stage 4 of [Hopper.md](../Docs/Hopper.md#7-stages)) | `sieve` (runs through `vm`) |
 
-The VM versions build and run, and their output is checked; their figures are left out until the
-Hopper VM's speed work meets its targets ([Hopper.md](../Docs/Hopper.md#210-size-and-speed)).
+The Hopper column is Reggie-16's listings (`Benchmarks/*.hs`), compiled by the IDE's compiler and
+run by `vm` on the board ([below](#hopper)). The VM-assembly versions build and run, and their
+output is checked; their figures are in [VM.md](../Applets/VM/Docs/VM.md#figures).
 
 **Sieve**: 8191 flags, 10 iterations, the flags from the heap. Each prints `10 iterations`, a
 blank line and `1899 primes`. Built on the board and run there (14.7456 MHz, cycles from the Enter to
 the prompt):
 
-| | Assembly | C |
-|---|---:|---:|
-| Seconds at 14.7456 MHz | 0.72 | 0.67 |
-| Cycles | 10,658,700 | 9,875,041 |
-| Against assembly | 1 x | 0.93 x |
+| | Assembly | C | Hopper |
+|---|---:|---:|---:|
+| Seconds at 14.7456 MHz | 0.72 | 0.67 | 9.89 |
+| Cycles | 10,658,700 | 9,875,041 | 145,884,962 |
+| Against assembly | 1 x | 0.93 x | 13.7 x |
 
 The assembly figure is the board's own `asm` build; the IDE's runs 0.72 s too, 5 bytes smaller
 ([Asm.md](../Docs/Asm.md#optimiser)).
@@ -154,11 +177,11 @@ button (the BIOS's `SerialIsAvailable` is true for a break too); then it takes t
 back to `fibo`'s start ([CC.md](../Applets/C/Docs/CC.md#speed)): 1596 calls. Each leaf adds its n
 to one sum. Prints `Fibo (16) = 987`.
 
-| | Assembly | C |
-|---|---:|---:|
-| Seconds at 14.7456 MHz | 0.01 | 0.02 |
-| Cycles | 192,541 | 300,526 |
-| Against assembly | 1 x | 1.56 x |
+| | Assembly | C | Hopper |
+|---|---:|---:|---:|
+| Seconds at 14.7456 MHz | 0.01 | 0.02 | 0.13 |
+| Cycles | 192,541 | 300,526 | 1,847,708 |
+| Against assembly | 1 x | 1.56 x | 9.6 x |
 
 The C keeps `n` in zero page and pushes it around the first call only, after which it still reads
 it; `fibo(n - 1)` is a `DEC` of `n` itself, and each call starts with a check that the 6502 stack
@@ -166,11 +189,11 @@ has room ([CC.md](../Applets/C/Docs/CC.md#calls)). The assembly keeps `n` in X.
 
 **Mandelbrot**: the picture of the listing above (79 x 25 characters).
 
-| | Assembly | C |
-|---|---:|---:|
-| Seconds at 14.7456 MHz | 2.93 | 2.48 |
-| Cycles | 43,248,398 | 36,517,769 |
-| Against assembly | 1 x | 0.84 x |
+| | Assembly | C | Hopper |
+|---|---:|---:|---:|
+| Seconds at 14.7456 MHz | 2.93 | 2.48 | 6.71 |
+| Cycles | 43,248,398 | 36,517,769 | 98,873,465 |
+| Against assembly | 1 x | 0.84 x | 2.3 x |
 
 `Mandel.vma` keeps its variables as locals (signed ints) and makes every multiplication and
 division with the VM's signed `MUL` and `DIV` (checked, truncated toward zero). These are quick for
@@ -181,11 +204,11 @@ below 256 (50 and 100 here) divides a byte at a time.
 whole numbers ([Choices](#choices)). Prints `Starting:`, 1 and the 168 primes to 997, then
 `Finished.`
 
-| | Assembly | C |
-|---|---:|---:|
-| Seconds at 14.7456 MHz | 1.99 | 1.74 |
-| Cycles | 29,339,959 | 25,690,080 |
-| Against assembly | 1 x | 0.88 x |
+| | Assembly | C | Hopper |
+|---|---:|---:|---:|
+| Seconds at 14.7456 MHz | 1.99 | 1.74 | 5.77 |
+| Cycles | 29,339,959 | 25,690,080 | 85,112,546 |
+| Against assembly | 1 x | 0.88 x | 2.9 x |
 
 All three make every division and multiplication: the assembly with its own `udivide` and
 `umultiply`, the C through cc's runtime, the VM with its unsigned `DIVU` and `MULU`. The
