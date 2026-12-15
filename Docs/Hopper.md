@@ -411,12 +411,17 @@ or need a 96 KB process (C), and the original Hopper's ran only on the desktop.
   their declarations.
 - `hc -r NAME` chains the program after `hasm`, as `cc -r` does; an error stops the chain, names
   `file(line)` and writes `/.turbo.err` for `turbo`.
-- **Built so far**: `hc`'s reading and scanning (`Applets/Hopper/Compiler`: `hc.asm`, `Lexer`,
-  `FloatLiteral`, `Names`, `Tokens`), 7,834 bytes. `HcTests` hold it to the IDE: for each sample
-  and benchmark it reads the files the IDE reads, in the IDE's order, and makes their tokens byte
-  for byte as the IDE's `Lexer` does (float literals too: the nearest single, from up to 19
-  significant digits, as `float.Parse` gives it). It reads and scans a program that uses `System`
-  in about 5 M cycles (0.35 s). The declarations, `name.hsy`'s tables, `hc2` and `/bin` come next.
+- **Built so far**: `hc` (`Applets/Hopper/Compiler`: `hc.asm`, `Lexer`, `FloatLiteral`,
+  `Names`, `Tokens`, `Decls`), 10,457 bytes, not yet in `/bin`. It reads the files, scans them
+  into tokens and reads each file's top level, writing `name.hsy`: the names, each file's tokens,
+  each unit's declarations (their kinds and names, and where their types, values and bodies are
+  in the tokens, for `hc2` to read) and the order the units are declared in. `HcTests` hold it to
+  the IDE: for each sample and benchmark the files read, in the IDE's order, their tokens byte for
+  byte as the IDE's `Lexer` makes them (float literals too: the nearest single, from up to 19
+  significant digits, as `float.Parse` gives it), and the declarations as the IDE's `Parser` finds
+  them. A program that uses `System` takes about 5.5 M cycles (0.37 s); `Files` (15 files)
+  8.5 M (0.58 s). A method's body is stepped over by its braces, so a mistake inside a body is
+  found when `hc2` compiles it (the IDE reports it for every body). `hc2` and `/bin` come next.
 - First limits (*estimates*, settled as `hc` and `hc2` are built): 255 methods, 255 constants,
   4 KB of names (the library's qualified names take 1,358 bytes), a unit's text up to 16 KB, a
   method's code up to 2 KB.

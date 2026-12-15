@@ -225,4 +225,33 @@ unit Names
         STA ZP.IDXL
         if (C) { INC ZP.IDXH }
     }
+
+    // The name numbered ACC into Buffer, its length in Length (ACC below Count)
+    Spell()
+    {
+        First();
+        loop
+        {
+            LDA ZP.ACCL
+            ORA ZP.ACCH
+            if (Z) { break; }
+            Next();
+            LDA ZP.ACCL
+            if (Z) { DEC ZP.ACCH }
+            DEC ZP.ACCL
+        }
+        LDY #2
+        LDA [ZP.IDX], Y
+        STA Length
+        LDX #0
+        loop
+        {
+            CPX Length
+            if (Z) { break; }
+            INY
+            LDA [ZP.IDX], Y
+            STA Buffer, X
+            INX
+        }
+    }
 }

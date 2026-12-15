@@ -58,13 +58,16 @@ public class HcTests
         return text;
     }
 
-    /// <summary>name.hsy, read back: its names, and each file's path and token stream.</summary>
-    internal sealed record Hsy(List<string> Names, List<(string Path, byte[] Tokens)> Files);
+    /// <summary>name.hsy, read back: its names, each file's path and token stream, each file's unit, and the order they are declared in.</summary>
+    internal sealed record Hsy(List<string> Names, List<(string Path, byte[] Tokens)> Files, List<HsyUnit> Units, byte[] DeclareOrder);
+
+    /// <summary>A file's unit: its name's number, whether a program, its declarations and their tables.</summary>
+    internal sealed record HsyUnit(int Name, bool IsProgram, int Count, byte[] Tables);
 
     internal static Hsy ReadHsy(byte[] bytes)
     {
         Assert.Equal("HSY", Encoding.ASCII.GetString(bytes, 0, 3));
-        Assert.Equal(0, bytes[3]);
+        Assert.Equal(1, bytes[3]);
         int at = 4;
         int count = bytes[at] | bytes[at + 1] << 8;
         at += 2;
@@ -87,8 +90,21 @@ public class HcTests
             list.Add((path, bytes[at..(at + size)]));
             at += size;
         }
+        var units = new List<HsyUnit>();
+        for (int i = 0; i < files; i++)
+        {
+            int name = bytes[at] | bytes[at + 1] << 8;
+            bool isProgram = bytes[at + 2] != 0;
+            int decls = bytes[at + 3] | bytes[at + 4] << 8;
+            int size = bytes[at + 5] | bytes[at + 6] << 8;
+            at += 7;
+            units.Add(new HsyUnit(name, isProgram, decls, bytes[at..(at + size)]));
+            at += size;
+        }
+        byte[] order = bytes[at..(at + files)];
+        at += files;
         Assert.Equal(bytes.Length, at);
-        return new Hsy(names, list);
+        return new Hsy(names, list, units, order);
     }
 
     // the keywords and symbols in Tokens.asm's order
@@ -108,7 +124,10 @@ public class HcTests
     };
 
     /// <summary>The IDE's tokens of a file in hc's encoding (Tokens.asm), names numbered in <paramref name="names"/>.</summary>
-    internal static byte[] Encode(List<Token> tokens, List<string> names)
+    internal static byte[] Encode(List<Token> tokens, List<string> names) => Encode(tokens, names, new List<int>());
+
+    /// <summary>As Encode, and each token's offset (its kind byte, after any line marks) in <paramref name="offsets"/>.</summary>
+    internal static byte[] Encode(List<Token> tokens, List<string> names, List<int> offsets)
     {
         var bytes = new List<byte>();
         int last = 1;
@@ -121,6 +140,7 @@ public class HcTests
                 bytes.Add((byte)step);
                 last += step;
             }
+            offsets.Add(bytes.Count);
             switch (t.Kind)
             {
                 case TokenKind.End: bytes.Add(0x00); break;
@@ -223,7 +243,8 @@ public class HcTests
             uses "lib/a"            // beside the program
             uses "../shared/c.hs"   // a folder up, with its extension
             uses "lib/a"            // read once
-            // every kind of token
+            Soup()                  // every kind of token, in a body hc steps over
+            {
             x _ y_1 Z9 array addrof reserve noopt
             0 1 42 4294967295 0x0 0xffFF 0xDEADBEEF 0b1 0b1010 000123
             0.5 1.5 3.14159265 2.5e3 1e5 1E-3 6.02e23 0.000001 1.0e-19 99999999999999999.9 3.4E38 1.18E-38
@@ -252,12 +273,13 @@ public class HcTests
             #ifdef INACTIVE
             no3
             #endif
+            }
         }
         """;
 
-    private const string UnitA = "unit A\n{\n    uses \"b\"\n    a1 a2 ONE\n#ifdef ONE\n    seen\n#endif\n}\n";
-    private const string UnitB = "unit B\n{\n    b1 1.25\n}\n";
-    private const string UnitC = "unit C\n{\n\n\n    c1\n}\n";
+    private const string UnitA = "unit A\n{\n    uses \"b\"\n    A() { a1 a2 ONE\n#ifdef ONE\n    seen\n#endif\n }\n}\n";
+    private const string UnitB = "unit B\n{\n    const float b1 = 1.25;\n}\n";
+    private const string UnitC = "unit C\n{\n\n\n    uint c1;\n}\n";
 
     [Fact]
     public void HcFindsRelativeUnitsAndMakesEveryKindOfToken()
@@ -289,7 +311,7 @@ public class HcTests
             literals.Add(exponent == 0 ? text : text + "e" + exponent);
         }
         literals.AddRange(new[] { "0.1", "0.2", "0.3", "16777217.0", "16777219.0", "33554433.0", "8388609.5", "1.000000059604644775", "0.0" });
-        string source = "program F\n{\n" + string.Join("\n", literals) + "\n}\n";
+        string source = "program F\n{\n    Hopper()\n    {\n" + string.Join("\n", literals) + "\n    }\n}\n";
         var m = Board(("f.hs", source));
         Assert.Equal("Wrote f.hsy\n", Run(m, "hc f", 4_000_000_000));
         var hsy = ReadHsy(m.Disk.Read("f.hsy"));
@@ -334,5 +356,215 @@ public class HcTests
         var m = Board();
         Assert.Equal("usage: hc name\n", Run(m, "hc"));
         Assert.Equal("cannot read /nothing.hs\n", Run(m, "hc nothing"));
+    }
+
+    private static readonly string[] SimpleTypeWords =
+        { "bool", "byte", "char", "uint", "int", "long", "float", "string", "type", "variant", "file", "directory", "delegate" };
+
+    /// <summary>The token after a type starting at <paramref name="at"/> (Parser.Type's shape; an array size is skipped to its ']').</summary>
+    private static int AfterType(List<Token> t, int at)
+    {
+        if (t[at].Is("<"))
+        {
+            at = AfterType(t, at + 1);
+            return at + 1;                                  // '>'
+        }
+        at++;
+        if (t[at - 1].Kind == TokenKind.Identifier)
+            while (t[at].Is(".") && t[at + 1].Kind == TokenKind.Identifier) at += 2;
+        if (t[at].Is("["))
+        {
+            int depth = 0;
+            for (at++; ; at++)
+            {
+                if (t[at].Is("(") || t[at].Is("[") || t[at].Is("{")) depth++;
+                else if (t[at].Is(")") || t[at].Is("]") || t[at].Is("}")) { if (depth == 0) break; depth--; }
+            }
+            at++;
+        }
+        return at;
+    }
+
+    /// <summary>
+    /// The tables hc writes for a file's declarations (Decls.asm), made from the IDE's parse of it:
+    /// the declarations' names, kinds and flags, and the offsets of their parts in the tokens.
+    /// </summary>
+    private static (int Name, bool IsProgram, int Count, byte[] Tables) ExpectedUnit(List<Token> tokens, List<int> offsets, List<string> names, FileSyntax file)
+    {
+        var b = new List<byte>();
+        int Index(SourcePlace place) => tokens.FindIndex(t => t.Place == place);
+        void Word(int v) { b.Add((byte)v); b.Add((byte)(v >> 8)); }
+        void Offset(int index) => Word(offsets[index]);
+        void Name(int index) { Word(names.IndexOf(tokens[index].Text)); Offset(index); }
+        void Params(List<Param> ps)
+        {
+            b.Add((byte)ps.Count);
+            foreach (var p in ps)
+            {
+                b.Add((byte)(p.IsRef ? 1 : 0));
+                int type = Index(p.Type.Place);
+                Offset(type);
+                Name(AfterType(tokens, type));
+            }
+        }
+        foreach (var d in file.Decls)
+        {
+            int name = Index(d.Place);
+            switch (d)
+            {
+                case ConstDecl c:
+                    b.Add(1); Name(name); Offset(Index(c.Type.Place)); Offset(name + 2);
+                    break;
+                case EnumDecl e:
+                    b.Add((byte)(e.IsFlags ? 3 : 2)); Name(name); b.Add((byte)e.Members.Count);
+                    foreach (var m in e.Members)
+                    {
+                        int member = Index(m.Place);
+                        Name(member);
+                        if (m.Value != null) Offset(member + 2); else Word(0xFFFF);
+                    }
+                    break;
+                case RecordDecl r:
+                    b.Add(4); Name(name); b.Add((byte)r.Members.Count);
+                    foreach (var m in r.Members) { Offset(Index(m.Type.Place)); Name(Index(m.Place)); }
+                    break;
+                case DelegateDecl g:
+                    b.Add(5); Name(name);
+                    if (g.Result != null) Offset(Index(g.Result.Place)); else Word(0xFFFF);
+                    Params(g.Params);
+                    break;
+                case GlobalDecl g:
+                    b.Add(6); Name(name); Offset(Index(g.Type.Place));
+                    if (g.Init != null) Offset(name + 2); else Word(0xFFFF);
+                    break;
+                case MethodDecl m:
+                    b.Add(7);
+                    if (tokens[name].Is("{")) { Word(0xFFFF); Offset(name); } else Name(name);
+                    b.Add((byte)((m.IsSystem ? 1 : 0) | (m.IsEntry ? 2 : 0) | (m.IsProperty ? 4 : 0)));
+                    if (m.Result != null) Offset(Index(m.Result.Place)); else Word(0xFFFF);
+                    Params(m.Params);
+                    if (m.Body != null) Offset(Index(m.Body.Place)); else Word(0xFFFF);
+                    break;
+            }
+        }
+        return (names.IndexOf(tokens[1].Text), file.IsProgram, file.Decls.Count, b.ToArray());
+    }
+
+    /// <summary>The order the IDE declares the files in: each after the files it uses (HopperCompiler.Read).</summary>
+    private static List<int> DeclareOrder(List<(string BoardPath, string FullPath, string Text)> files, List<FileSyntax> syntax, string root)
+    {
+        var order = new List<int>();
+        var seen = new HashSet<int>();
+        string programFolder = Path.GetDirectoryName(files[0].FullPath)!;
+        int Find(string path) => files.FindIndex(f => string.Equals(Path.GetFullPath(f.FullPath), Path.GetFullPath(path), StringComparison.OrdinalIgnoreCase));
+        void Visit(int i)
+        {
+            seen.Add(i);
+            foreach (var (use, _) in syntax[i].Uses)
+            {
+                string with = Path.HasExtension(use) ? use : use + ".hs";
+                int j = with.StartsWith('/')
+                    ? Find(Path.Combine(root, with.TrimStart('/')))
+                    : new[] { Path.GetDirectoryName(files[i].FullPath)!, programFolder }.Select(dir => Find(Path.Combine(dir, with))).First(k => k >= 0);
+                if (!seen.Contains(j)) Visit(j);
+            }
+            order.Add(i);
+        }
+        Visit(0);
+        return order;
+    }
+
+    [Theory]
+    [MemberData(nameof(Programs))]
+    public void HcFindsTheDeclarationsTheIdeFinds(string program)
+    {
+        string name = Path.GetFileNameWithoutExtension(program).ToLowerInvariant();
+        var m = Board();
+        m.Command("cd /usr/src/hopper");
+        Assert.Equal($"Wrote {name}.hsy\n", Run(m, "hc " + name));
+        var hsy = ReadHsy(m.Disk.Read($"usr/src/hopper/{name}.hsy"));
+        var ide = IdeFiles(TestPaths.Repo(program), "/usr/src/hopper");
+        var names = new List<string>();
+        var defines = new HashSet<string>(StringComparer.Ordinal);
+        var syntax = new List<FileSyntax>();
+        for (int i = 0; i < ide.Count; i++)
+        {
+            var tokens = new Lexer(ide[i].FullPath, ide[i].Text, defines).Tokens();
+            var offsets = new List<int>();
+            Encode(tokens, names, offsets);
+            var file = new Parser(ide[i].FullPath, tokens).ParseFile();
+            syntax.Add(file);
+            var (unitName, isProgram, count, tables) = ExpectedUnit(tokens, offsets, names, file);
+            var unit = hsy.Units[i];
+            Assert.Equal((unitName, isProgram, count), (unit.Name, unit.IsProgram, unit.Count));
+            Assert.True(tables.SequenceEqual(unit.Tables), $"{ide[i].BoardPath}: the tables differ at byte "
+                + Enumerable.Range(0, Math.Min(tables.Length, unit.Tables.Length) + 1).First(k => k >= tables.Length || k >= unit.Tables.Length || tables[k] != unit.Tables[k])
+                + "\nexpected " + Convert.ToHexString(tables.Take(40).ToArray()) + "\nhc       " + Convert.ToHexString(unit.Tables.Take(40).ToArray()));
+        }
+        Assert.Equal(DeclareOrder(ide, syntax, TestPaths.Repo("Applets/Hopper")).Select(i => (byte)i), hsy.DeclareOrder);
+    }
+
+    private const string EveryDeclaration = """
+        program Decls
+        {
+            friend Other;
+            const uint size = 10 * (2 + 1);
+            const string greeting = "hi";
+            const float half = 0.5;
+            enum Colour { Red, Green = 3, Blue, }
+            flags Style { Bold = 1, Under = 2 }
+            enum Empty { }
+            record Point { int x; int y; }
+            record Shape { string name; <Point> corners; uint[size + 1] cells; < <int> > nested; Decls.Point origin; }
+            delegate int Operation(int a, ref int b);
+            delegate Notify(string s);
+            delegate Colour Pick();
+            uint count;
+            int start = -1;
+            Point[3] points;
+            <string> names = 0;
+            uint Length { get { return count; } }
+            uint Pi { get system; }
+            Clear() { count = 0; { } }
+            Clear(uint n) library;
+            int Add(int a, int b) { return a + b; }
+            string Join(<string> parts, char separator) system;
+            Colour Next(ref Colour c, Style s) { return c; }
+            {
+                Clear();
+            }
+        }
+        """;
+
+    [Fact]
+    public void HcReadsEveryKindOfDeclaration()
+    {
+        var m = Board(("decls.hs", EveryDeclaration));
+        Assert.Equal("Wrote decls.hsy\n", Run(m, "hc decls"));
+        var hsy = ReadHsy(m.Disk.Read("decls.hsy"));
+        var tokens = new Lexer("decls.hs", EveryDeclaration, new HashSet<string>()).Tokens();
+        var names = new List<string>();
+        var offsets = new List<int>();
+        Encode(tokens, names, offsets);
+        var (name, isProgram, count, tables) = ExpectedUnit(tokens, offsets, names, new Parser("decls.hs", tokens).ParseFile());
+        Assert.Equal((name, isProgram, count), (hsy.Units[0].Name, hsy.Units[0].IsProgram, hsy.Units[0].Count));
+        Assert.Equal(Convert.ToHexString(tables), Convert.ToHexString(hsy.Units[0].Tables));
+        Assert.Equal(new byte[] { 0 }, hsy.DeclareOrder);
+    }
+
+    [Theory]
+    [InlineData("module P\n{\n}\n", "/p.hs(1): a file starts with 'program' or 'unit'\n")]
+    [InlineData("program P\n{\n    uint x\n}\n", "/p.hs(4): ';' expected\n")]
+    [InlineData("program P\n{\n    const uint x 1;\n}\n", "/p.hs(3): '=' expected\n")]
+    [InlineData("program P\n{\n    uint F() { \n", "/p.hs(4): '}' expected\n")]
+    [InlineData("program P\n{\n    uses size\n}\n", "/p.hs(3): uses takes a string\n")]
+    [InlineData("program P\n{\n    uint X { set { } }\n}\n", "/p.hs(3): a property's 'get' expected (set is not supported yet)\n")]
+    [InlineData("program P\n{\n}\n}\n", "/p.hs(4): nothing may follow the file's closing '}'\n")]
+    [InlineData("program P\n{\n    <int, int> d;\n}\n", "/p.hs(3): dictionaries are not supported yet\n")]
+    [InlineData("program P\n{\n    42 x;\n}\n", "/p.hs(3): a type expected\n")]
+    public void HcSaysWhichDeclarationItStoppedAt(string source, string expected)
+    {
+        var m = Board(("p.hs", source));
+        Assert.Equal(expected, Run(m, "hc p"));
     }
 }
