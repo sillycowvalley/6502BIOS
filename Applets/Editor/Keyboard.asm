@@ -433,6 +433,10 @@ unit Keyboard
             {
                 processEscMouse();
             }
+            case '=':  // ESC[=...: the Reggie terminal's keys and mouse
+            {
+                processEscReggie();
+            }
 #endif
             default:
             {
@@ -554,6 +558,163 @@ unit Keyboard
             STA Highlight.MouseUp
         }
         LDA Highlight.MouseUp
+    }
+
+    // The Reggie terminal (Docs/IDE.md, "The Reggie terminal"), after ESC[=: a key, CSI = n k,
+    // as edit's key; a key's release, CSI = n u, skipped; the mouse, CSI = n;x;y;u;d;s p, as
+    // Key.Mouse the way processEscMouse() leaves it. C set with the key in A, else clear.
+    processEscReggie()
+    {
+        readReggieNumber();
+        CPX #'k'
+        if (Z) { reggieKey(); return; }
+        CPX #';'
+        if (NZ) { CLC return; }  // a release, or not known
+        LDA Highlight.NumL
+        PHA                       // the pointer key, low byte
+        readReggieNumber();
+        LDA Highlight.NumL
+        STA Highlight.MouseX
+        readReggieNumber();
+        LDA Highlight.NumL
+        STA Highlight.MouseY
+        readReggieNumber();
+        LDA Highlight.NumL
+        STA Highlight.MouseUp
+        readReggieNumber();       // d: a double click (not used)
+        readReggieNumber();
+        LDY Highlight.NumL        // s: the wheel's notches + 128
+        PLA
+        STZ Highlight.MouseB
+        CMP #0xFF                 // Click
+        if (Z)
+        {
+            LDA Highlight.MouseUp
+            EOR #1
+            STA Highlight.Down
+            LDA #Key.Mouse
+            SEC
+            return;
+        }
+        CMP #0xFE                 // the wheel
+        if (Z)
+        {
+            LDA #64               // up: away from you
+            CPY #129
+            if (NC)
+            {
+                CPY #128
+                if (Z) { CLC return; }
+                LDA #65
+            }
+            STA Highlight.MouseB
+            LDA #Key.Mouse
+            SEC
+            return;
+        }
+        CMP #0xFC                 // a move: a drag while the button is down
+        if (Z)
+        {
+            LDA Highlight.Down
+            if (NZ)
+            {
+                LDA #32
+                STA Highlight.MouseB
+                STZ Highlight.MouseUp
+                LDA #Key.Mouse
+                SEC
+                return;
+            }
+        }
+        CLC
+    }
+
+    // Hopper's key values' low bytes (with 0xE0 above) and edit's keys for them
+    const byte[] reggieKeys = { 0x66, Key.Backspace, 0x0D, Key.Tab, 0x5A, Key.Enter, 0x76, Key.Escape,
+                                0x71, Key.Delete, 0x70, Key.Insert, 0x69, Key.End, 0x6C, Key.Home,
+                                0x6B, Key.Left, 0x74, Key.Right, 0x75, Key.Up, 0x72, Key.Down,
+                                0x7D, Key.PageUp, 0x7A, Key.PageDown,
+                                0x05, Key.F1, 0x06, Key.F2, 0x04, Key.F3, 0x0C, Key.F4, 0x03, Key.F5, 0x0B, Key.F6,
+                                0x83, Key.F7, 0x0A, Key.F8, 0x01, Key.F9, 0x09, Key.F10, 0x78, Key.F11, 0x07, Key.F12, 0 };
+    // A to Z's low bytes: with Control, Ctrl+A to Ctrl+Z (1 to 26)
+    const byte[] reggieLetters = { 0x1C, 0x32, 0x21, 0x23, 0x24, 0x2B, 0x34, 0x33, 0x43, 0x3B, 0x42, 0x4B, 0x3A,
+                                   0x31, 0x44, 0x4D, 0x15, 0x2D, 0x1B, 0x2C, 0x3C, 0x2A, 0x1D, 0x22, 0x35, 0x1A };
+
+    // NumL, NumH = a Hopper key value with its modifiers (Shift 0x0400, Control 0x0200, Alt 0x0100):
+    // edit's key in A, C set; C clear for one edit has no use for
+    reggieKey()
+    {
+        LDA Highlight.NumH
+        if (Z) { LDA Highlight.NumL SEC return; }  // Enter, Backspace, Escape alone: as themselves
+        AND #0x02
+        if (NZ)  // with Control
+        {
+            LDA Highlight.NumL
+            LDX #0
+            loop
+            {
+                CMP reggieLetters, X
+                if (Z) { INX TXA SEC return; }
+                INX
+                CPX #26
+                if (Z) { break; }
+            }
+            CMP #0x6B
+            if (Z) { LDA #Key.CtrlA SEC return; }  // Ctrl+Left: a word left
+            CMP #0x74
+            if (Z) { LDA #Key.CtrlF SEC return; }  // Ctrl+Right: a word right
+        }
+        LDA Highlight.NumL
+        LDX #0
+        loop
+        {
+            LDY reggieKeys, X
+            if (Z) { CLC return; }
+            CMP reggieKeys, X
+            if (Z) { LDA reggieKeys + 1, X SEC return; }
+            INX
+            INX
+        }
+    }
+
+    // A decimal number into NumL, NumH up to the character after it (in X)
+    readReggieNumber()
+    {
+        STZ Highlight.NumL
+        STZ Highlight.NumH
+        loop
+        {
+            Serial.WaitForChar();
+            TAX
+            SEC
+            SBC #'0'
+            CMP #10
+            if (C) { break; }  // not a digit
+            PHA
+            // NumH:NumL * 10 = (n * 4 + n) * 2
+            LDA Highlight.NumL
+            STA ZP.TEMP
+            LDA Highlight.NumH
+            PHA
+            ASL Highlight.NumL
+            ROL Highlight.NumH
+            ASL Highlight.NumL
+            ROL Highlight.NumH
+            CLC
+            LDA Highlight.NumL
+            ADC ZP.TEMP
+            STA Highlight.NumL
+            PLA
+            ADC Highlight.NumH
+            STA Highlight.NumH
+            ASL Highlight.NumL
+            ROL Highlight.NumH
+            PLA
+            CLC
+            ADC Highlight.NumL
+            STA Highlight.NumL
+            if (C) { INC Highlight.NumH }
+        }
     }
 #endif
 }
