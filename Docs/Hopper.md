@@ -433,7 +433,8 @@ the specification: each pass follows its functions one for one.
   Crunch, Mandelbrot, FMandelbrot) compiles on the board to the IDE's bytes: `hc`, `hc2`, `hc3`
   and `hasm` make each program byte for byte as the IDE does (`Hc2Tests`). `hc` takes 5.5 to
   8.9 M cycles (Files reads 15 units), `hc2` to `hasm` 2.2 to 6.3 M: 0.5 to 1.0 s in all at
-  14.7456 MHz.
+  14.7456 MHz. `hc -r name` then runs the program: each pass hands `-r` on, and `hasm -r` chains
+  `hvm name` (which hands a float program to `hvmf`).
   `hc2` walks each body as the IDE's `Emit` does and writes on each expression the type it has
   there (a binary's operand and work types too, an assignment's work type); it folds constants,
   types every global in the IDE's declare order and binds their starting values in the entry,

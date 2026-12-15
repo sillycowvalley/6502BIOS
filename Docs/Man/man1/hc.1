@@ -3,6 +3,7 @@
 hc \- the Hopper compiler
 .SH SYNOPSIS
 .B hc
+.RB [ \-r ]
 .I name
 .SH DESCRIPTION
 .B hc
@@ -42,6 +43,15 @@ The lines are quiet (see
 the shell runs them without showing them, so one command makes the program;
 an error stops the chain where it happens and leaves a failed exit status.
 .PP
+.B \-r
+then runs the program: each pass hands it on, and
+.B hasm
+chains
+.B hvm
+.I name
+(which hands a program that uses floats to
+.BR hvmf ).
+.PP
 A
 .B uses
 path that starts with
@@ -61,6 +71,9 @@ The samples and benchmarks are in
 /usr/src/hopper $ hc hello
 hello Created
 /usr/src/hopper $ hvm hello
+Hello, World!
+/usr/src/hopper $ hc -r hello
+hello Created
 Hello, World!
 .fi
 .SH FILES

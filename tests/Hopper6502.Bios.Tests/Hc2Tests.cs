@@ -22,7 +22,7 @@ public class Hc2Tests
         return m;
     }
 
-    /// <summary>HcTests' card with hc2, hc3 and hasm in /bin too.</summary>
+    /// <summary>HcTests' card with hc2, hc3, hasm and hvm in /bin too.</summary>
     private static BiosMachine Card(params (string Path, string Text)[] files)
     {
         var m = new BiosMachine(boot: false);
@@ -30,6 +30,7 @@ public class Hc2Tests
         m.Disk.Write("bin/hc2", Builds.Applet("Hopper/Compiler/hc2.asm").Image, true);
         m.Disk.Write("bin/hc3", Builds.Applet("Hopper/Compiler/hc3.asm").Image, true);
         m.Disk.Write("bin/hasm", Builds.Applet("Hopper/VM/hasm.asm").Image, true);
+        m.Disk.Write("bin/hvm", Builds.Applet("Hopper/VM/hvm.asm").Image, true);
         foreach (string folder in new[] { "usr", "usr/include", "usr/include/hopper", "usr/include/hopper/source", "usr/include/hopper/source/system", "usr/src", "usr/src/hopper" })
             m.Disk.MakeFolder(folder);
         foreach (var (repo, disk) in new[] { ("Applets/Hopper/Source/System", "usr/include/hopper/source/system"), ("Applets/Hopper/Samples", "usr/src/hopper"), ("Benchmarks", "usr/src/hopper") })
@@ -224,6 +225,17 @@ public class Hc2Tests
             }
             """,
     };
+
+    /// <summary>hc -r builds the program, then runs it through hvm.</summary>
+    [Fact]
+    public void HcRunsWhatItBuilds()
+    {
+        var m = Card();
+        m.Command("cd /usr/src/hopper");
+        string text = Run(m, "hc -r hello");
+        Assert.Contains("hello Created\nHello, World!\n", text);
+        Assert.Contains("usage: hc [-r] name", Run(m, "hc -x hello"));
+    }
 
     [Theory]
     [InlineData("consts")]
