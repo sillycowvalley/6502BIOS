@@ -207,9 +207,9 @@ unit AsmGen
     const string tDiv16    = "CMath.Div16";
     const string tMod16    = "CMath.Mod16";
     const byte opUnsigned  = 0x40;          // genBinOp: an int * / % cc marked (AST.iUnsigned)
-    const string tMul32    = "CMath.Mul32";
-    const string tDiv32    = "CMath.Div32";
-    const string tMod32    = "CMath.Mod32";
+    const string tMul32    = "CMath32.Mul";
+    const string tDiv32    = "CMath32.Div";
+    const string tMod32    = "CMath32.Mod";
     const string tText     = "CPrint.Text";
     const string tPrintInt = "CPrint.PrintInt";
     const string tPrintLong= "CPrint.PrintLong";
@@ -340,7 +340,7 @@ unit AsmGen
         line();
     }
 
-    const byte[] unitBits    = { 0x01, 0x02, 0x04, 0x08, 0x10, 0x20, 0x40 };
+    const byte[] unitBits    = { 0x01, 0x02, 0x04, 0x08, 0x10, 0x20, 0x40, 0x80 };
     const byte unitFloat     = 0x40;
     // each Builtin's unit (in Builtin's order; None: none)
     const byte[] builtinUnits = {
@@ -349,7 +349,7 @@ unit AsmGen
         0x10, 0x10, 0x10, 0x10, 0x10, 0x10,             // fopen .. fwrite: CFile
         0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20,       // oled ..: COled
         0x00 };
-    const string tUnitPaths  = "cruntime\0cmath\0cprint\0cio\0cfile\0coled\0cfloat\0";
+    const string tUnitPaths  = "cruntime\0cmath\0cprint\0cio\0cfile\0coled\0cfloat\0cmath32\0";
     const string tUsesPrefix = "uses \"/usr/include/c/";
 
     // Writes the uses lines for the runtime units the program called (unitsUsed).
@@ -388,7 +388,7 @@ unit AsmGen
                 if (Z) { break; }
             }
             INX
-            CPX #7
+            CPX #8
             if (Z) { break; }
         }
         AsmOut.NewLine();
@@ -8817,7 +8817,7 @@ unit AsmGen
     const byte mulNodeH = 0x71;
     const byte needFrames = 0xC7;   // not zero if a function keeps its variables in a frame
     const byte gPrec     = 0xBC;    // printf's %.nf digits
-    const byte unitsUsed = 0xBD;    // the runtime units the program calls: bit 0 CRuntime, 1 CMath, 2 CPrint, 3 CIo, 4 CFile, 5 COled, 6 CFloat
+    const byte unitsUsed = 0xBD;    // the runtime units the program calls: bit 0 CRuntime, 1 CMath, 2 CPrint, 3 CIo, 4 CFile, 5 COled, 6 CFloat, 7 CMath32
     const byte forNodeL = 0xBE;     // the innermost for loop (for continue)
     const byte forNodeH = 0xBF;
     // tail calls: a call that is the last action of a function with a frame (CC.md, Speed)
@@ -8959,7 +8959,7 @@ unit AsmGen
             CMP #AST.NodeType.BinOp
             if (Z)
             {
-                // * / %: CMath, but not for a float's * or one shiftMul makes
+                // * / %: CMath (CMath32 for a long's), but not for a float's or a * shiftMul makes
                 LDY #AST.iBinOp
                 LDA [ZP.IDX], Y
                 CMP #AST.BinOpType.Mul
@@ -8968,23 +8968,33 @@ unit AsmGen
                     CMP #(AST.BinOpType.Mod+1)
                     if (NC)
                     {
-                        CMP #AST.BinOpType.Mul
-                        if (Z)
-                        {
-                            typeOf();
-                            CMP #CType.Float
-                            if (Z) { SEC } else { mulSide(); }
-                            AST.PeekIdx();
-                        }
+                        PHA                     // the operator
+                        typeOf();
+                        TAY                     // the type
+                        PLA
+                        CPY #CType.Float
+                        if (Z) { SEC }
                         else
                         {
-                            CLC
+                            CMP #AST.BinOpType.Mul
+                            if (Z)
+                            {
+                                PHY
+                                mulSide();
+                                PLY
+                                AST.PeekIdx();
+                            }
+                            else
+                            {
+                                CLC
+                            }
                         }
                         if (NC)
                         {
                             LDA #0x02
-                            ORA unitsUsed
-                            STA unitsUsed
+                            CPY #CType.Long
+                            if (Z) { LDA #0x80 }
+                            TSB unitsUsed
                         }
                     }
                 }

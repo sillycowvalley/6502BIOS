@@ -43,6 +43,7 @@ unit Parse
     const string tEnd      = "}|";
     const string tUsesZp   = "uses \"/usr/include/c/czp\"|";
     const string tUsesMath = "uses \"/usr/include/c/cmath\"|";
+    const string tUsesMath32 = "uses \"/usr/include/c/cmath32\"|";
     const string tUsesPrint = "uses \"/usr/include/c/cprint\"|";
     const string tUsesRun  = "uses \"/usr/include/c/cruntime\"|";
     const string tUsesFloat = "uses \"/usr/include/c/cfloat\"|";
@@ -108,6 +109,14 @@ unit Parse
         {
             LDA #(tUsesMath % 256)
             LDY #(tUsesMath / 256)
+            Gen.Fmt();
+        }
+        LDA Gen.Uses
+        AND #Gen.uMath32
+        if (NZ)
+        {
+            LDA #(tUsesMath32 % 256)
+            LDY #(tUsesMath32 / 256)
             Gen.Fmt();
         }
         LDA Gen.Uses
