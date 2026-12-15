@@ -383,20 +383,30 @@ byte for byte, for every sample and benchmark.
 
 ## 4. The compiler on the board
 
-`hc` and `hc2`, Hopper Assembly, in `/bin`, built after `pas`'s pattern (`Scanner`, `Symbols`,
-`Expr`, a buffered writer) and chained as `cc` chains `cc2` and `asm` ([CC.md](../Applets/C/Docs/CC.md#two-programs)):
-`hc` → `hc2` → `hasm`. Neither is a port: Reggie's compilers are 84-100 KB of bytecode (Hopper)
-or need a 96 KB process (C), and the original Hopper's ran only on the desktop.
+`hc`, `hc2` and `hc3`, Hopper Assembly, in `/bin`, chained as `cc` chains `cc2` and `asm`
+([CC.md](../Applets/C/Docs/CC.md#two-programs)): `hc` → `hc2` → `hc3` → `hasm`. None is a port:
+Reggie's compilers are 84-100 KB of bytecode (Hopper) or need a 96 KB process (C), and the
+original Hopper's ran only on the desktop. The IDE's compiler (`src/Hopper6502.Hopper/Compiler`) is
+the specification: each pass follows its functions one for one.
 
-| Pass | Does | Code (*estimate*) |
+| Pass | Does | Code |
 |---|---|---:|
-| `hc NAME` | Reads the program and every unit its `uses` name, one file at a time, into the heap; collects the declarations (units, constants with their values, enums, records, globals, method signatures and overloads, and where each method's body starts in its file); saves them as `NAME.hsy`; chains `@hc2 NAME` | 8-10 KB |
-| `hc2 NAME` | Loads `NAME.hsy`; compiles the entry, then each method a call reaches, one at a time, reading its body from its file; writes `NAME.hsa`, the instructions the IDE's compiler writes (its strings first, then the code); deletes `NAME.hsy`; chains `@hasm NAME` | 18-24 KB |
+| `hc NAME` | Reads the program and every unit its `uses` name, one file at a time; scans each into tokens; reads each unit's declarations (their kinds and names, and where their types, values and bodies are in the tokens); saves them as `NAME.hsy`; chains `@hc2 NAME` | 10.5 KB |
+| `hc2 NAME` | Loads `NAME.hsy`; for the entry, then each method a call reaches, reads its body into trees, resolves its names and calls, infers its types and folds its constants; writes each method's typed tree to `NAME.hst`; chains `@hc3 NAME` | about 22 KB (*estimate*) |
+| `hc3 NAME` | Turns each typed tree into the IDE's instructions, chooses each jump short or long, and writes `NAME.hsa` (its strings first, then the code); chains `@hasm NAME` | about 18 KB (*estimate*) |
 | `hasm NAME` | The board's Hopper assembler ([HVM.md](../Applets/Hopper/VM/Docs/HVM.md)), as it is: writes the program `NAME` | 5.9 KB |
 
+- **Why three passes before `hasm`.** Hopper names methods, types and constants before their
+  declarations (so `hc` reads the declarations first), and one program that both works out a body's
+  meaning and makes its code would be about 43 KB: measured as `hc2` reached Hello, its statement
+  and expression code took about 17 bytes of 6502 for each line of the IDE's compiler it follows.
+  With the program's tokens and tables beside it, that does not fit an applet's 54.5 KB. Split as
+  the IDE's compiler splits its own work (`Infer`, then `Emit`), each pass has room to spare;
+  `NAME.hst` carries every decision the code depends on (each node's type where it is used), so
+  `hc3` never works a type out again.
 - **The same bytes as the IDE.** The IDE's compiler also writes hasm source and assembles it
   (`HopperResult.Hasm`). `hasm` on the board writes the IDE's program file byte for byte from that text
-  for each benchmark (`HasmTests` hold it to `Hasm.cs`), so `hc2` only has to write the same
+  for each benchmark (`HasmTests` hold it to `Hasm.cs`), so `hc3` only has to write the same
   instructions, in the same order: the entry, then the methods in the order the IDE reaches them.
 - **The cost of the `hasm` step**, measured on the IDE's text for the benchmarks: 0.49 to 0.90 M
   cycles (0.03 to 0.06 s at 14.7456 MHz) for programs of 79 to 243 bytes.
@@ -407,22 +417,20 @@ or need a 96 KB process (C), and the original Hopper's ran only on the desktop.
   `/usr/include/hopper/source/system/io.hs`, where Install /usr puts the library; a `uses` without
   the leading `/` is looked for beside the file, then beside the program, as in the IDE. Install /usr
   puts the samples and benchmarks in `/usr/src/hopper`.
-- **Two passes before `hasm`**, not `pas`'s one: Hopper names methods, types and constants before
-  their declarations.
 - `hc -r NAME` chains the program after `hasm`, as `cc -r` does; an error stops the chain, names
   `file(line)` and writes `/.turbo.err` for `turbo`.
-- **Built so far**: `hc` (`Applets/Hopper/Compiler`: `hc.asm`, `Lexer`, `FloatLiteral`,
-  `Names`, `Tokens`, `Decls`), 10,457 bytes, not yet in `/bin`. It reads the files, scans them
-  into tokens and reads each file's top level, writing `name.hsy`: the names, each file's tokens,
-  each unit's declarations (their kinds and names, and where their types, values and bodies are
-  in the tokens, for `hc2` to read) and the order the units are declared in. `HcTests` hold it to
-  the IDE: for each sample and benchmark the files read, in the IDE's order, their tokens byte for
-  byte as the IDE's `Lexer` makes them (float literals too: the nearest single, from up to 19
-  significant digits, as `float.Parse` gives it), and the declarations as the IDE's `Parser` finds
-  them. A program that uses `System` takes about 5.5 M cycles (0.37 s); `Files` (15 files)
-  8.5 M (0.58 s). A method's body is stepped over by its braces, so a mistake inside a body is
-  found when `hc2` compiles it (the IDE reports it for every body). `hc2` and `/bin` come next.
-- First limits (*estimates*, settled as `hc` and `hc2` are built): 255 methods, 255 constants,
+- **Built so far**: `hc` (`Applets/Hopper/Compiler`: `hc.asm`, `Lexer`, `FloatLiteral`, `Names`,
+  `Tokens`, `Decls`), 10,457 bytes. `HcTests` hold it to the IDE: for each sample and benchmark the
+  files read, in the IDE's order, their tokens byte for byte as the IDE's `Lexer` makes them (float
+  literals too: the nearest single, from up to 19 significant digits, as `float.Parse` gives it),
+  and the declarations as the IDE's `Parser` finds them. A program that uses `System` takes about
+  5.5 M cycles (0.37 s); `Files` (15 files) 8.5 M (0.58 s). A method's body is stepped over by its
+  braces, so a mistake inside a body is found when it is compiled (the IDE reports it for every body).
+- **Being built**: `hc2`, for now one program that also makes the code (`Ast`, `Parse`, `Types`,
+  `Emit`, `Decls2`, `Expr`, `Compile`, `Output`): it compiles Hello, and `hc`, `hc2` and `hasm` make
+  it byte for byte as the IDE does (`Hc2Tests`). It is to be split into `hc2` and `hc3` as above;
+  none of the three is in `/bin` until the samples and benchmarks compile.
+- First limits (*estimates*, settled as the passes are built): 255 methods, 255 constants,
   4 KB of names (the library's qualified names take 1,358 bytes), a unit's text up to 16 KB, a
   method's code up to 2 KB.
 
@@ -433,7 +441,7 @@ or need a 96 KB process (C), and the original Hopper's ran only on the desktop.
 | `edit` | As it is: it edits any text |
 | `turbo` | Takes `.hs` beside `.c` and `.pas`: C runs `hc`; the sign-on names Hopper |
 | The IDE's debugger | Over Hopper source: `EmulatorSession` reads `CODE`, Y, X, `BP` and the call stack from the board, the line map gives the source line, a breakpoint is a patched opcode |
-| `hd` on the board | A debug build of the VM with a front end (breakpoints at lines, step over and into, the globals, the frame, the call stack), reading a line map `hc2 -g` writes beside the program (`NAME.hsm`), the source shown read-only; Reggie's debugger is its VM the same way (A33) |
+| `hd` on the board | A debug build of the VM with a front end (breakpoints at lines, step over and into, the globals, the frame, the call stack), reading a line map `hc3 -g` writes beside the program (`NAME.hsm`), the source shown read-only; Reggie's debugger is its VM the same way (A33) |
 
 ## 6. Where the parts come from
 
@@ -454,8 +462,8 @@ estimate here.
 | 1. Values (built) | The C# compiler and `hvm`: `bool`, `byte`, `char`, `int`, `uint`, `long`, strings, arrays, constants, globals, methods, `ref`, the statements, `IO`, `Time`, `MCU`, faults, Ctrl+C | The five benchmarks build in the IDE and run on the emulated board with their output checked; their cycles are in `Benchmarks/README.md` with a 10% guard |
 | 2. References (built) | Lists, records, enums, flags, delegates, `foreach`, `File`, `Directory`, `Path`, `Runtime.Chain`; the float part | Probes for each feature in `Hopper6502.Hopper.Tests` and on the board |
 | 3. The IDE | `.hs` build, run and source-level debugging in the IDE (Windows and browser) | `Hopper6502.App.Tests` drive a Hopper program to a breakpoint and step it |
-| 4. The board compiler | `hc` and `hc2`, chained to `hasm`; Install /usr puts the library in `/usr/include/hopper` and the samples in `/usr/src/hopper` | Every sample and benchmark compiles on the board to the same bytes as in the IDE |
-| 5. The environment | `turbo` with `.hs`; `hd`; man pages `hc.1`, `hc2.1`, `hvm.1`, `hd.1` | `TurboTests` compile and run a Hopper program; `hd` steps one |
+| 4. The board compiler | `hc`, `hc2` and `hc3`, chained to `hasm`; Install /usr puts the library in `/usr/include/hopper` and the samples in `/usr/src/hopper` | Every sample and benchmark compiles on the board to the same bytes as in the IDE |
+| 5. The environment | `turbo` with `.hs`; `hd`; man pages `hc.1`, `hc2.1`, `hc3.1`, `hvm.1`, `hd.1` | `TurboTests` compile and run a Hopper program; `hd` steps one |
 | 6. Speed | Fused and specialised forms chosen from traces of the benchmarks | Each kept for a measured cycle reduction |
 | Later | Dictionaries and pairs; `variant`, `type`, `typeof` | |
 
@@ -466,9 +474,10 @@ estimate here.
    get faster.
 2. **Faults on the board** name the method and offset; naming the source line needs the line
    map beside the program (`NAME.hsm`, stage 5).
-3. **Library units compiled every time** by `hc`/`hc2`: reading them costs about 0.2 M cycles
+3. **Library units compiled every time** by the board's compiler: reading them costs about 0.2 M cycles
    ([§4](#4-the-compiler-on-the-board)), so no kept images for now; measured again once `hc` runs.
-4. **The board compiler's room**: `hc2` writes hasm source rather than bytes, so the layout,
-   fixups and constant objects stay in `hasm`; its size is measured as it is built.
+4. **The board compiler's room**: `hc3` writes hasm source rather than bytes, so the layout,
+   fixups and constant objects stay in `hasm`; the body compiler is split in two (`hc2` and `hc3`,
+   [§4](#4-the-compiler-on-the-board)) because one program would not fit beside the program's tokens.
 5. **`long` arithmetic**: `MULL` keeps the low 32 bits unchecked and `DIVL` of -2147483648 by -1
    is not caught.
