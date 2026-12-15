@@ -79,17 +79,21 @@ by `pas`, which chains to `asm` (`pas sieve` makes `sieve`), and measured as abo
 
 | Benchmark | File | Cycles | Seconds at 14 MHz | Against assembly | Against C |
 |---|---|---:|---:|---:|---:|
-| BYTE sieve | `sieve.pas` | 14,521,318 | 1.04 | 1.37 x | 1.09 x |
-| Fibo | `fibo.pas` | 803,692 | 0.06 | 6.7 x | |
-| Mandelbrot | `mandel.pas` | 65,306,825 | 4.66 | 1.12 x | 1.02 x |
-| NRL | `nrl.pas` (a longint sum) | 1,270,106 | 0.09 | 0.88 x | |
-| Interface Age | `crunch.pas` | 56,164,057 | 4.01 | 1.01 x | 0.99 x |
+| BYTE sieve | `sieve.pas` | 15,274,167 | 1.09 | 1.44 x | 1.14 x |
+| Fibo | `fibo.pas` | 819,390 | 0.06 | 6.8 x | |
+| Mandelbrot | `mandel.pas` | 65,384,955 | 4.67 | 1.12 x | 1.02 x |
+| NRL | `nrl.pas` (a longint sum) | 1,265,994 | 0.09 | 0.88 x | |
+| Interface Age | `crunch.pas` | 57,443,319 | 4.10 | 1.04 x | 1.02 x |
 
 Two more versions of NRL, as Turbo Pascal 3 (which has no longint) would have it: `nrlw.pas`,
-the sum in two integers, 614,794 cycles (0.04 s), and `nrlr.pas`, the sum a real,
-12,352,352 cycles (0.88 s). "Against C" compares with `sieve.c`, `mandel.c` and `crunch.c` above
+the sum in two integers, 614,696 cycles (0.04 s), and `nrlr.pas`, the sum a real,
+12,352,193 cycles (0.88 s). "Against C" compares with `sieve.c`, `mandel.c` and `crunch.c` above
 and [below](#the-same-work-in-three-languages). The assembly is the IDE's optimised build; `pas`'s programs are
-built by the board's `asm`, which has no optimiser. The tests are
+built by the board's `asm`, which has no optimiser.
+Each program stops on Ctrl+C: a 5-cycle check in each `while` and `repeat` pass and at each
+routine's start, and on every 256th step of an integer `for` ([Pas.md](../Applets/Pascal/Docs/Pas.md));
+of Interface Age's 4.10 s, 0.02 s is its check and 0.07 s its runtime's divide having moved
+(branches now across a page). The tests are
 `tests/Hopper6502.Bios.Tests/PasTests.cs` (10% guard).
 
 ## The same work in three languages

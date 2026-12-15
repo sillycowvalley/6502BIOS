@@ -373,6 +373,8 @@ public class TurboTests
 
     private const string BadPascal = "program Bad;\nbegin\n  WriteLn(1);\n  Foo := 2\nend.\n";
 
+    private const string LoopPascal = "program Loop;\nvar i, j : integer;\nbegin\n  for i := 1 to 4000 do\n  begin\n    j := 0;\n    while j < 1000 do j := j + 1\n  end;\n  WriteLn('done')\nend.\n";
+
     /// <summary>pas, asm, edit and turbo in /bin (no cc), the Pascal samples, bad.pas (an error on line 4) and bad.c in /usr/src/pas, the current folder.</summary>
     private static BiosMachine PascalMachine()
     {
@@ -380,7 +382,7 @@ public class TurboTests
         {
             disk.Write("bin/edit", Builds.Applet("Editor/edit.asm").Image, true);
             disk.Write("bin/turbo", Builds.Applet("Turbo/turbo.asm").Image, true);
-        }, ("usr/src/pas/bad.pas", BadPascal), ("usr/src/pas/bad.c", Bad));
+        }, ("usr/src/pas/bad.pas", BadPascal), ("usr/src/pas/bad.c", Bad), ("usr/src/pas/loop.pas", LoopPascal));
         m.Command("cd /usr/src/pas");
         return m;
     }
@@ -428,6 +430,26 @@ public class TurboTests
         Assert.Equal(3, t.CursorRow);                   // on line 4
         Keys(m, "\x0BQ", "Free: ");
         Assert.Equal("bad.pas(4): unknown name: FOO", Screen(m).RowText(14));
+    }
+
+    /// <summary>Ctrl+C in a Pascal program comes back to turbo, as in a C one.</summary>
+    [Fact]
+    public void CtrlCInAPascalProgramComesBackToTurbo()
+    {
+        var m = PascalMachine();
+        Keys(m, "turbo loop.pas\r", "Console 80x25");
+        Keys(m, " ", "Free: ");
+        Keys(m, "C", "Code:  ");
+        m.Mark();
+        m.Type("R");
+        m.Run(30_000_000);                              // the program is running
+        Assert.DoesNotContain("done", m.Output.Substring(m.Output.LastIndexOf("Code:  ")));
+        m.Type("\x03");
+        m.WaitFor("-- press a key --", 4_000_000_000);  // turbo, not the shell
+        Settle(m);
+        Assert.DoesNotContain("$ ", Screen(m).ScreenText());
+        Keys(m, " ", "Free: ");
+        Assert.Equal("Work file: loop.pas", Screen(m).RowText(2));
     }
 
     [Fact]

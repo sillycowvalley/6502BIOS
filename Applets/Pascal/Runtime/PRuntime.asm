@@ -18,6 +18,15 @@ unit PRuntime
     const byte prMag2   = prSlots+3;
     const byte prMag3   = prSlots+4;
     const byte prLength = prSlots+5;      // the characters it takes
+    const byte prBreakSP = 0x6C;          // the stack as Hopper() started
+
+    // Ctrl+C or the NMI button (a loop's or a routine's check): back to the shell as Hopper()
+    // returns, the BIOS's break flag still set, so the shell drops the chain up to a '!' line
+    Break()
+    {
+        LDX prBreakSP
+        TXS
+    }
 
     const string sTrue      = "TRUE";
     const string sFalse     = "FALSE";

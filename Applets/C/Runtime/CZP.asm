@@ -6,6 +6,7 @@ unit ZP
 
     #define HOPPER_BIOS_APPLET
 
+    const byte FLAGS        = 0x00;  // bit 0: Ctrl+C or the NMI button (the break flag)
     const byte LastError    = 0x01;
     const byte TEMP         = 0x0D;
     const byte ACCL         = 0x10;
