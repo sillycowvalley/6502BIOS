@@ -2,7 +2,7 @@ unit FloatMul
 {
     // A faster Float.Mul, by quarter squares (CFloat's): 2K of tables in the heap, built by the
     // first Mul (FloatSq, beside it, with the squares). Uses Float (RoundPack, and its Mul for
-    // what is not quick here: zero, infinity, NaN, and no room in the heap for the tables) and
+    // what is not quick here: infinity, NaN, and no room in the heap for the tables) and
     // ZP's TOP, NEXT and M0-M17.
     uses "Float"
     uses "FloatSq"
@@ -44,7 +44,7 @@ unit FloatMul
         CMP #0xFE
         if (NC)
         {
-            LDA ZP.TOP2
+            LDA ZP.TOP2         // neither infinite nor NaN: one is 0 (or denormal), so 0
             ASL A
             LDA ZP.TOP3
             ROL A
@@ -54,7 +54,23 @@ unit FloatMul
         }
         if (C)
         {
-            Float.MulTo();      // zero, infinity, NaN (X is still dest)
+            LDA ZP.TOP2         // neither infinite nor NaN: one is 0 (or denormal), so 0
+            ASL A
+            LDA ZP.TOP3
+            ROL A
+            INC A
+            if (NZ)
+            {
+                LDA Float.aExp
+                INC A
+                if (NZ)
+                {
+                    LDA Float.aSign
+                    Float.resultZero();
+                    return;
+                }
+            }
+            Float.MulTo();      // infinity, NaN (X is still dest)
             return;
         }
         STZ Float.expH                // exponent = aExp + bExp - 127
