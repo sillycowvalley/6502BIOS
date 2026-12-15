@@ -349,6 +349,15 @@ public sealed class EmulatorSession : IDisposable
 
     public void Send(string text) => board.Receive(text);
 
+    /// <summary>Drops what the host has queued for the board and it has not read (Stop Sending).</summary>
+    public void ClearInput() => board.Serial.ClearReceiveQueue();
+
+    /// <summary>A BREAK on the board's serial line (the Reggie terminal's Ctrl+C under `CSI ? 83 h`); 0x03 where the port has no line to break.</summary>
+    public void SendBreak()
+    {
+        if (!board.Serial.SendBreak()) Send(new byte[] { 0x03 });
+    }
+
     /// <summary>Bytes the host has sent that the firmware has not read yet.</summary>
     public int PendingInput => board.Serial.PendingCount;
 

@@ -666,7 +666,7 @@ public partial class MainView
         var bytes = session.TakeOutput();
         if (bytes.Count > 0)
         {
-            Terminal.Model.Feed(bytes);
+            consoleTools.Received(bytes);
             if (cardInstall != null && cardInstall.Running)
             {
                 foreach (byte b in bytes)
@@ -1496,6 +1496,7 @@ public partial class MainView
 
     private void OnTerminalSend(byte[] bytes)
     {
+        if (consoleTools.Busy) return;                   // XMODEM has the line
         if (session == null)
         {
             SetStatus("The board is not running: F5 or Ctrl+F5 starts the program.");

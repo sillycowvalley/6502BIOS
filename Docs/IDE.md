@@ -475,7 +475,20 @@ and a key or a click clears it. **Ctrl+Shift+C** copies the selection (or the wh
 nothing is selected); **Ctrl+Shift+V**, or the right button, pastes. Pasted text goes as typed, at
 the serial port's pace, waiting while the BIOS holds RTS off; with the Reggie extensions on a line's
 end goes as Enter's key and a tab as Tab's. **Shift+right-click** opens the menu: Copy, Paste and
-Clear, in the emulator's console and the Real Board Console.
+Clear, in the emulator's console and the Real Board Console, and the line's tools, as Reggie Terminal
+has them:
+
+- **Send File…** sends a text file as typed, each line ended by CR alone whether the file has CR LF
+  or LF, every other byte as it is, at the line's pace (`cat > name`, or the BIOS's hex upload). The
+  status line counts what is left; **Stop Sending** drops the rest.
+- **Send XMODEM…** and **Receive XMODEM…**: type the board's command first (on v3 `RX name` or
+  `TX name`), then choose the file. XMODEM-CRC, as the v3 BIOS speaks it; while it runs the board's bytes are the
+  protocol's and keys are not sent; **Cancel XMODEM** ends it with two CANs. A file received ends at
+  the first Ctrl+Z of the padding.
+- **Log to File…** writes every byte the board sends from then on, escapes and all (offered as
+  `hopper-` and the date and time), until **Stop Log** or a disconnect; **Clear Log** empties it so it
+  holds only what follows. **Timestamp Log Lines** (remembered) starts each line with the local time
+  its first byte arrived, to the millisecond, and two spaces (`10:56:10.974  `).
 
 The console looks like the Reggie video card: 80 x 25 cells of 8 x 16 dots in the card's own font
 (`Fonts/VIDFONT_R16.txt`, a modified version of Terminus 8 x 16 by Dimitar Zhekov under the SIL Open
@@ -540,8 +553,11 @@ With the extensions on the mouse and the wheel are the program's: no selecting, 
 the wheel, no right-click menu (Ctrl+Shift+C and Ctrl+Shift+V still copy and paste). With them
 off the keys are the VT100's above, and Ctrl+Left and Ctrl+Right send `CSI 1;5D` and `CSI 1;5C`,
 Ctrl+Backspace DEL. The IDE's own keys (Shift+F5, Ctrl+Shift+F5, Ctrl+Alt+Break) stay the IDE's
-in either mode. Ctrl+C as a BREAK is sent as 0x03 until the console is wired to the UART's
-BREAK (an open issue below); the BIOS reads Ctrl+C as 0x03 and does not ask for it.
+in either mode. Ctrl+C as a BREAK (under `CSI ? 83 h`) goes at once, ahead of anything queued and
+whatever flow control says: into the emulated 16550 as a 0 byte with LSR bit 4 (BI) set, on the
+Real Board Console as the COM port's BREAK held 5 ms (in the browser, Web Serial's break signal).
+The v3 board's USB FIFO has no line to break, so there Ctrl+C goes as 0x03. The BIOS reads Ctrl+C as
+0x03 and does not ask for the BREAK.
 
 Both consoles carry the UI Automation id `RecorderConsole`: TTLSim's video Recorder finds the one
 on screen by it, to zoom its copy of the IDE's window to the console ([ + ] in its controls).
@@ -619,5 +635,6 @@ The tests run the IDE headless on Linux; these need a person at a Windows PC:
   tried on real hardware.
 - In the browser, your own files are kept in local storage, about 5 MB in all; File → Download
   All My Files (zip) is the backup.
-- The Reggie terminal is not yet whole: Ctrl+C as a BREAK goes as 0x03 (the UART and the COM port
-  have no BREAK yet), and the console has no file send as text, XMODEM from its menu or logging.
+- The Reggie terminal's BREAK on a real board (the COM port's and Web Serial's) is not yet tried on
+  hardware, nor are Send File, XMODEM and logging over the Real Board Console. The board page has
+  the BREAK but not the menu's line tools.

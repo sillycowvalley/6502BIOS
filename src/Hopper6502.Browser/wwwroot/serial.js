@@ -74,6 +74,16 @@ export function write(bytes) {
     sending = sending.then(() => writer.write(data)).catch(e => { problem = e && e.message ? e.message : String(e); });
 }
 
+// A BREAK: the line held at space for 5 ms, at once, ahead of what is queued.
+export async function sendBreak() {
+    try {
+        await port.setSignals({ break: true });
+        await new Promise(r => setTimeout(r, 5));
+        await port.setSignals({ break: false });
+    } catch (e) {
+    }
+}
+
 export async function close() {
     try {
         if (reader) await reader.cancel();

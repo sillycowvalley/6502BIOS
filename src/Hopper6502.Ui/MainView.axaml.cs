@@ -52,6 +52,8 @@ public partial class MainView : UserControl
 
         Tabs.SelectionChanged += (_, _) => OnActiveDocumentChanged();
         Terminal.Send += OnTerminalSend;
+        Terminal.BreakRequested += () => session?.SendBreak();
+        consoleTools = new ConsoleTools(Terminal, bytes => session?.Send(bytes), () => session?.PendingInput ?? 0, () => session?.ClearInput());
         Terminal.CopyRequested += () => OnConsoleCopy(this, new RoutedEventArgs());
         Terminal.PasteRequested += () => OnConsolePaste(this, new RoutedEventArgs());
         Terminal.Model.Reply += text => session?.Send(text);
