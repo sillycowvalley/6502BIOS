@@ -257,8 +257,8 @@ the board, to compile, assemble or read there:
 | `/usr/lib/system`, `/usr/lib/interface`, `/usr/lib/c`, `/usr/lib/pas` | the pre-built images of the large units in the same folders of `/usr/include`, and `/usr/lib/images`, their list ([AsmUnits.md](AsmUnits.md)) |
 | `/usr/man/man1` | the manual's pages (`Docs\Man\man1\*.1`), for `man` ([Shell.md](Shell.md#the-manual)) |
 
-Each large unit in `/usr/include` (at least 10,000 bytes: Float, Long, screen, ZeroPage, CMath,
-COled) gets a pre-built image in the same folder of `/usr/lib` (`/usr/include/system/float.asm`
+Each large unit in `/usr/include` (at least 10,000 bytes: Float, Long, screen, ZeroPage), and
+each C runtime unit of at least 5,000 bytes (CMath, CMath32, COled), gets a pre-built image in the same folder of `/usr/lib` (`/usr/include/system/float.asm`
 gets `/usr/lib/system/float.u`), built here with the IDE's assembler: sources in `/usr/include`,
 compiled libraries in `/usr/lib`, as on Unix. `/usr/lib/images` lists the units that have images. On the board, `mku` makes the same images
 (and `mku` with no unit makes every missing or stale one and the list again), so a unit changed

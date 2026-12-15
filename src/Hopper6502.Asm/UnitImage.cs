@@ -31,6 +31,20 @@ public static class UnitImage
     public const int MinSource = 10000;
 
     /// <summary>
+    /// The smallest C runtime unit (/usr/include/c) given an image: C programs read the runtime's
+    /// math units together, and their images take less of asm's room than their sources.
+    /// </summary>
+    public const int MinCSource = 5000;
+
+    /// <summary>
+    /// Whether Install /usr gives the unit at <paramref name="boardPath"/>, of <paramref name="size"/>
+    /// bytes, a pre-built image: one of at least <see cref="MinSource"/> bytes, or a C runtime
+    /// unit of at least <see cref="MinCSource"/>.
+    /// </summary>
+    public static bool WantsImage(string boardPath, int size) =>
+        size >= (boardPath.StartsWith("/usr/include/c/", StringComparison.Ordinal) ? MinCSource : MinSource);
+
+    /// <summary>
     /// The most units an image may depend on (asm keeps their paths and checksums while it reads
     /// the image).
     /// </summary>

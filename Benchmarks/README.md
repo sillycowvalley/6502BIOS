@@ -42,8 +42,8 @@ which writes `sieve.asm` and chains to `asm`: [CC.md](../Applets/C/Docs/CC.md)).
 |---|---:|---:|---:|---:|
 | BYTE sieve | 0.72 s | 0.67 s (`sieve.c`) | 9,826,362 | 0.93 x |
 | Fibo | 0.01 s | 0.03 s (`Fibo.c`) | 405,781 | 3.3 x |
-| Mandelbrot | 2.93 s | 2.47 s (`mandel.c`) | 36,471,569 | 0.85 x |
-| Interface Age | 1.90 s | 1.75 s (`crunch.c`) | 25,785,865 | 0.92 x |
+| Mandelbrot | 2.93 s | 2.47 s (`mandel.c`) | 36,476,262 | 0.85 x |
+| Interface Age | 1.90 s | 1.74 s (`crunch.c`) | 25,700,511 | 0.92 x |
 
 `Mandelbrot.asm` divides by 50 and 100 with the remainder in `A`, in 8 passes when the
 dividend's high byte is under the divisor, and multiplies two operands under 256 (nearly every product) in 8 passes
@@ -93,9 +93,9 @@ by `pas`, which chains to `asm` (`pas sieve` makes `sieve`), and measured as abo
 |---|---|---:|---:|---:|---:|
 | BYTE sieve | `sieve.pas` | 12,267,931 | 0.83 | 1.16 x | 1.25 x |
 | Fibo | `fibo.pas` | 801,540 | 0.05 | 6.6 x | |
-| Mandelbrot | `mandel.pas` | 37,106,682 | 2.52 | 0.86 x | 1.02 x |
+| Mandelbrot | `mandel.pas` | 37,111,439 | 2.52 | 0.86 x | 1.02 x |
 | NRL | `nrl.pas` (a longint sum) | 1,267,091 | 0.09 | 0.88 x | |
-| Interface Age | `crunch.pas` | 27,308,202 | 1.85 | 0.98 x | 1.06 x |
+| Interface Age | `crunch.pas` | 27,329,849 | 1.85 | 0.98 x | 1.06 x |
 
 Two more versions of NRL, as Turbo Pascal 3 (which has no longint) would have it: `nrlw.pas`,
 the sum in two integers, 615,773 cycles (0.04 s), and `nrlr.pas`, the sum a real,
@@ -164,7 +164,7 @@ has room ([CC.md](../Applets/C/Docs/CC.md#calls)). The assembly keeps `n` in X.
 | | Assembly | C | VM |
 |---|---:|---:|---:|
 | Seconds at 14.7456 MHz | 2.93 | 2.48 | 5.73 |
-| Cycles | 43,248,398 | 36,503,509 | 84,531,098 |
+| Cycles | 43,248,398 | 36,517,769 | 84,531,098 |
 | Against assembly | 1 x | 0.84 x | 2.0 x |
 
 `Mandel.vma` keeps its variables as signed words in zero page and makes every multiplication
@@ -178,8 +178,8 @@ whole numbers ([Choices](#choices)). Prints `Starting:`, 1 and the 168 primes to
 
 | | Assembly | C | VM |
 |---|---:|---:|---:|
-| Seconds at 14.7456 MHz | 1.99 | 1.75 | 6.36 |
-| Cycles | 29,339,959 | 25,765,961 | 93,810,866 |
+| Seconds at 14.7456 MHz | 1.99 | 1.74 | 6.36 |
+| Cycles | 29,339,959 | 25,690,080 | 93,810,866 |
 | Against assembly | 1 x | 0.88 x | 3.2 x |
 
 All three make every division and multiplication: the assembly with its own `udivide` and
@@ -224,14 +224,14 @@ On one page: [C_Compilers_Shootout](../Docs/Infographics/C_Compilers_Shootout.pn
 | | Oscar64 | 15,866,668 | 1.08 | 1,283 | 1.61 x |
 | | llvm-mos | 21,118,919 | 1.43 | 4,557 | 2.15 x |
 | | cc65 | 62,639,963 | 4.25 | 2,026 | 6.4 x |
-| Mandelbrot | **cc (ours)** | 36,471,569 | 2.47 | 1,255 | 1 x |
+| Mandelbrot | **cc (ours)** | 36,476,262 | 2.47 | 1,236 | 1 x |
 | | Oscar64 | 52,008,797 | 3.53 | 853 | 1.43 x |
 | | llvm-mos | 63,868,932 | 4.33 | 1,167 | 1.75 x |
 | | cc65 | 94,335,922 | 6.40 | 2,366 | 2.59 x |
-| Interface Age | **cc (ours)** | 25,785,865 | 1.75 | 667 | 1 x |
-| | llvm-mos | 36,897,020 | 2.50 | 2,720 | 1.43 x |
+| Interface Age | **cc (ours)** | 25,700,511 | 1.74 | 648 | 1 x |
+| | llvm-mos | 36,897,020 | 2.50 | 2,720 | 1.44 x |
 | | Oscar64 | 51,193,419 | 3.47 | 1,248 | 1.99 x |
-| | cc65 | 59,903,981 | 4.06 | 1,989 | 2.32 x |
+| | cc65 | 59,903,981 | 4.06 | 1,989 | 2.33 x |
 | Fibo | **cc (ours)** | 262,160 | 0.02 | 222 | 1 x |
 | | llvm-mos | 294,435 | 0.02 | 2,315 | 1.12 x |
 | | cc65 | 525,554 | 0.04 | 1,683 | 2.00 x |
@@ -287,7 +287,7 @@ folder for this measurement.
   now does the same for an `int` `*`, `/` or `%` whose sides it knows are not negative (a simpler
   rule: literals, `char`s, and locals whose every store keeps them so,
   [CC.md](../Applets/C/Docs/CC.md#unsigned-arithmetic)), with faster unsigned routines: llvm-mos
-  takes 1.43 times cc's cycles on the cruncher.
+  takes 1.44 times cc's cycles on the cruncher.
 - **Locals in zero page, a static stack.** cc, llvm-mos and Oscar64 keep a function's locals out
   of a stack frame when it is not recursive: llvm-mos in zero-page registers, Oscar64 in
   zero-page temporaries and a static stack, cc in zero page. cc65 keeps them on a software stack
@@ -296,8 +296,8 @@ folder for this measurement.
   adds `flags` to the index on every pass. cc's divide by a small constant, a byte at a time with
   the passes unrolled, and its unrolled 8 x 8 multiply make the Mandelbrot the fastest too, and
   with the unsigned routines the cruncher. cc's files are the smallest but for the Mandelbrot
-  (1,255 bytes: Oscar64's 853 and llvm-mos's 1,167 are smaller; cc's `main` is 699 bytes and its
-  unrolled runtime about 530), because a program carries only the runtime units it calls.
+  (1,236 bytes: Oscar64's 853 and llvm-mos's 1,167 are smaller; cc's `main` is 699 bytes and its
+  unrolled runtime about 510), because a program carries only the runtime units it calls.
 
 ## Choices
 

@@ -195,7 +195,8 @@ public class BinTests
     }
 
     /// <summary>
-    /// Each unit in /usr/include of at least UnitImage.MinSource bytes gets its pre-built image
+    /// Each unit in /usr/include of at least UnitImage.MinSource bytes, and each C runtime unit of at
+    /// least UnitImage.MinCSource (CMath, CMath32, COled), gets its pre-built image
     /// (Docs/AsmUnits.md) in the same folder of /usr/lib, built as the board's asm will check it
     /// (from the source as sent, LF line ends), and /usr/lib/images, first, lists their units.
     /// </summary>
@@ -203,7 +204,7 @@ public class BinTests
     public void UsrLibGetsPreBuiltUnits()
     {
         var files = UsrFiles.Find();
-        var images = new[] { "/usr/lib/system/float.u", "/usr/lib/system/long.u", "/usr/lib/c/coled.u" };
+        var images = new[] { "/usr/lib/system/float.u", "/usr/lib/system/long.u", "/usr/lib/c/coled.u", "/usr/lib/c/cmath.u", "/usr/lib/c/cmath32.u" };
         foreach (string path in images)
         {
             var image = files.Single(f => f.Path == path).Data;
@@ -213,6 +214,7 @@ public class BinTests
             Assert.Equal(new byte[] { (byte)'H', (byte)'U', (byte)Hopper6502.Asm.UnitImage.Version, (byte)size, (byte)(size >> 8), (byte)a, (byte)(a >> 8), (byte)b, (byte)(b >> 8) }, image[..9]);
         }
         Assert.DoesNotContain(files, f => f.Path == "/usr/lib/system/print.u");          // small: quicker from its source
+        Assert.DoesNotContain(files, f => f.Path == "/usr/lib/c/cprint.u");              // a small C runtime unit too
         Assert.DoesNotContain(files, f => f.Path == "/usr/lib/system/screenbuffer.u");   // one that cannot be pre-built
         Assert.DoesNotContain(files, f => f.Path.StartsWith("/usr/include/", StringComparison.Ordinal) && f.Path.EndsWith(".u", StringComparison.Ordinal));
         var imagePaths = files.Where(f => f.Path.EndsWith(".u", StringComparison.Ordinal)).Select(f => f.Path).ToList();
@@ -229,7 +231,7 @@ public class BinTests
         // the emulator's card gets the C runtime's, and their list
         var c = UsrFiles.CRuntime();
         Assert.Contains(c, f => f.Path == "/usr/lib/c/coled.u");
-        Assert.Equal(Hopper6502.Asm.UnitImage.Index(new[] { "/usr/include/c/cmath.asm", "/usr/include/c/coled.asm" }), c.Single(f => f.Path == Hopper6502.Asm.UnitImage.IndexPath).Data);
+        Assert.Equal(Hopper6502.Asm.UnitImage.Index(new[] { "/usr/include/c/cmath.asm", "/usr/include/c/cmath32.asm", "/usr/include/c/coled.asm" }), c.Single(f => f.Path == Hopper6502.Asm.UnitImage.IndexPath).Data);
     }
 
     [Fact]

@@ -99,6 +99,7 @@ unit Gen
     const byte uPas      = 0x10;
     const byte uReal     = 0x20;
     const byte uStr      = 0x40;
+    const byte uMath32   = 0x80;
 
     const string sTop    = "ZP.TOP";
     const string sNext   = "ZP.NEXT";

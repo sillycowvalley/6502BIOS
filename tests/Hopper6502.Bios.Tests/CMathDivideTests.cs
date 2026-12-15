@@ -49,7 +49,8 @@ public class CMathDivideTests
         /// <summary>NEXT = a, TOP = b, then the method (Div16, Mod16, Div32, Mod32); returns TOP (bytes bytes of it).</summary>
         public uint Call(string method, uint a, uint b, int bytes)
         {
-            int target = build.Symbols["CMath." + method];
+            // the long routines are CMath32.Mul, Div and Mod (the reference has them in CMath as Mul32 ...)
+            int target = build.Symbols.TryGetValue("CMath." + method, out int t) ? t : build.Symbols["CMath32." + method.Replace("32", "")];
             ram.Memory[Stub] = 0x20;
             ram.Memory[Stub + 1] = (byte)target;
             ram.Memory[Stub + 2] = (byte)(target >> 8);

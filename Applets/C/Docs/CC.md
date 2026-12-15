@@ -76,8 +76,8 @@ The old cc compiled to a 32-bit stack machine; this one writes 8, 16 and 32-bit 
 | Benchmark | The old cc (a stack machine) | cc | Assembly |
 |---|---:|---:|---:|
 | `sieve.c` | 10.26 s, 2,051 bytes | 0.67 s, 512 bytes | 0.72 s, 285 bytes |
-| `mandel.c` | 15.68 s | 2.47 s, 1,255 bytes | 2.93 s, 792 bytes |
-| `crunch.c` | | 1.75 s, 667 bytes | 1.90 s, 388 bytes |
+| `mandel.c` | 15.68 s | 2.47 s, 1,236 bytes | 2.93 s, 792 bytes |
+| `crunch.c` | | 1.74 s, 648 bytes | 1.90 s, 388 bytes |
 
 Figures and tests: [Benchmarks/README.md](../../../Benchmarks/README.md).
 
@@ -466,14 +466,15 @@ whether a function keeps a frame) and writes the `uses` lines at the top, so asm
 |---|---|---|
 | `CZP` | The zero page names (`unit ZP`) | Always (the others use it) |
 | `CRuntime` | The frames (`FP`, the frames' block, loads and stores), `main`'s arguments, `Allocate` | A function keeps a frame, or `main` has parameters |
-| `CMath` | `*`, `/`, `%` in 16 and 32 bits, native, on the sizes: the `int` ones unsigned (`Mul16U`, `Div16U`, `Mod16U`), the signed ones making the sizes positive around them; a multiply with the smaller as the multiplier (8 x 8 bits unrolled when both are under 256); a divide that takes only the passes a quotient bit can need (a divisor under 256 a byte at a time with the remainder in A, a first byte under the divisor taken as the remainder and, for a divisor under 128, the last byte's 8 passes unrolled; an `int` divisor of 256 or more 8 passes, those a remainder under 128 cannot reach only shifts, none for a dividend under 256) | It has `/`, `%`, or a `*` not made inline |
+| `CMath` | `int` `*`, `/`, `%`, native, on the sizes: unsigned (`Mul16U`, `Div16U`, `Mod16U`), the signed ones making the sizes positive around them; a multiply with the smaller as the multiplier (8 x 8 bits unrolled when both are under 256); a divide that takes only the passes a quotient bit can need (a divisor under 256 a byte at a time with the remainder in A, a first byte under the divisor taken as the remainder and, for a divisor under 128, the last byte's 8 passes unrolled; a divisor of 256 or more 8 passes, those a remainder under 128 cannot reach only shifts, none for a dividend under 256) | It has an `int` `/`, `%`, or a `*` not made inline |
+| `CMath32` | `long` `*` (the smaller as the multiplier), `/` and `%` (a divisor under 256 a byte at a time; leading zero bytes of the dividend skipped), as `CMath32.Mul`, `Div`, `Mod` | It has a `long` `/`, `%`, or a `*` not made inline |
 | `CPrint` | `putchar` and printf's text and conversions (`%d %ld %u %x %X %s %c %%`, a width for `%x`) | It calls `printf` or `putchar` |
 | `CIo` | `getch`, `kbhit`, `millis`, `seconds`, `delay`, `pinMode`, `digitalWrite`, `malloc`, `free` | It calls one of them |
 | `CFile` | `fopen`, `fclose`, `fgetc`, `fputc`, `fread`, `fwrite` (the BIOS's one `FILE*`, [API.md](../../../Docs/API.md#c-style-file-io)) | It calls one of them |
 | `CFloat` | `float`: `+ - * /` (NEXT op TOP into TOP), conversions to and from `long`, printf's `%f`; it uses `System/Float.asm` (on the board `/usr/include/system/float.asm`, with the `floatprint.asm` it uses), whose compares (`Float.LT` ...) the program calls directly | It has a `float` (a variable, a literal, a function's type, a `%f`) |
 | `COled` | The OLED (below) | It calls an `oled` function |
 
-Zero page: `0x5A-0x66` (`CRuntime` 0x5A-0x5E, `CMath` 0x5F-0x65, `CPrint` 0x5E; 0x66 the stack
+Zero page: `0x5A-0x66` (`CRuntime` 0x5A-0x5E, `CMath` 0x5F-0x60, `CMath32` 0x61-0x65, `CPrint` 0x5E; 0x66 the stack
 `cmain()` started with, for `cbreak()`).
 
 None uses a System or Interface unit: the BIOS calls are made by their numbers. Every name and
@@ -543,9 +544,10 @@ Tests: `tests/Hopper6502.Bios.Tests/OledUnitTests.cs`.
 - Compiling: asm takes most of the time (snake.c: cc 0.9 s, asm 3.7 s).
 - A variable is known not negative only from its stores in its own function: a parameter, a
   global, a `while` loop's counter and `v += 1` stay signed.
-- `CMath`'s unrolled passes make it 0.2 KB larger in a program (`mandel.c` 1,255 bytes, of which
-  `cmain` is 699) and its source larger, which leaves asm on the board less room
-  ([Asm.md](../../../Docs/Asm.md#memory)).
+- `CMath`'s unrolled passes make it 0.2 KB larger in a program (`mandel.c` 1,236 bytes, of which
+  `cmain` is 699). The `long` routines are a unit of their own (`CMath32`), so a program without
+  a `long` `*`, `/` or `%` does not have asm read them, and Install /usr gives both units pre-built
+  images ([AsmUnits.md](../../../Docs/AsmUnits.md)).
 
 Tests: `tests/Hopper6502.Bios.Tests/CcTests.cs` (the samples, the tools Type, HexDump, ZP and
 Capture, `tests/TestData/C/features.c`, `loops.c` (pointer loops and the loops beside them), `ordered.c` (pointer loops tested in order, crossing pages and ending on every byte of one),

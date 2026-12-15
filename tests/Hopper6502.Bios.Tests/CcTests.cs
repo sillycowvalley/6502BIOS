@@ -78,7 +78,7 @@ public class CcTests
                 if (name.Length > 15) continue;
                 byte[] source = File.ReadAllBytes(file).Where(b => b != (byte)'\r').ToArray();
                 later.Add((diskFolder + "/" + name, source));
-                if (images && source.Length >= UnitImage.MinSource && UnitImage.Build(file, source, UnitImage.ContextFor(file), out _) is { } image)
+                if (images && UnitImage.WantsImage("/" + diskFolder + "/" + name, source.Length) && UnitImage.Build(file, source, UnitImage.ContextFor(file), out _) is { } image)
                 {
                     later.Add((UnitImage.ImagePath("/" + diskFolder + "/" + name)![1..], image));
                     listed.Add("/" + diskFolder + "/" + name);

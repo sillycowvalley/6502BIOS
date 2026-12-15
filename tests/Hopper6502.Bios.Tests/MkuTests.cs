@@ -87,7 +87,8 @@ public class MkuTests
     [InlineData("Applets/System/Long.asm", "usr/include/system/long", false, 12_941_265)]
     [InlineData("Applets/System/screen.asm", "usr/include/system/screen", false, 16_401_605)]
     [InlineData("Interface/ZeroPage.asm", "usr/include/interface/zeropage", false, 10_080_962)]
-    [InlineData("Applets/C/Runtime/CMath.asm", "usr/include/c/cmath", false, 9_280_958)]
+    [InlineData("Applets/C/Runtime/CMath.asm", "usr/include/c/cmath", false, 6_140_597)]
+    [InlineData("Applets/C/Runtime/CMath32.asm", "usr/include/c/cmath32", false, 5_260_498)]
     [InlineData("Applets/C/Runtime/COled.asm", "usr/include/c/coled", false, 9_400_854)]
     public void MakesTheIdesImage(string repoPath, string boardPath, bool images, long recorded)
     {
@@ -276,11 +277,11 @@ public class MkuTests
         var m = Card(false);
         var (text, cycles) = Run(m, "mku");
         Assert.Equal(Images(Card(true)), Images(m));
-        Assert.True(cycles <= 69_766_689L * 11 / 10, $"{cycles:N0} cycles");
+        Assert.True(cycles <= 78_007_298L * 11 / 10, $"{cycles:N0} cycles");
         // then every image is up to date: nothing is built again
         var (again, checkedCycles) = Run(m, "mku");
-        Assert.Equal(6, again.Split('\n').Count(l => l.EndsWith(": up to date", StringComparison.Ordinal)));
-        Assert.True(checkedCycles <= 12_781_341L * 11 / 10, $"{checkedCycles:N0} cycles");
+        Assert.Equal(7, again.Split('\n').Count(l => l.EndsWith(": up to date", StringComparison.Ordinal)));
+        Assert.True(checkedCycles <= 13_701_557L * 11 / 10, $"{checkedCycles:N0} cycles");
         Assert.Equal(Images(Card(true)), Images(m));
     }
 
@@ -302,7 +303,7 @@ public class MkuTests
         m.Boot();
         var (text, _) = Run(m, "mku");
         Assert.Contains("/usr/lib/system/long.u: ", text);
-        Assert.Equal(5, text.Split('\n').Count(l => l.EndsWith(": up to date", StringComparison.Ordinal)));
+        Assert.Equal(6, text.Split('\n').Count(l => l.EndsWith(": up to date", StringComparison.Ordinal)));
         Assert.Equal(Images(installed), Images(m));
     }
 
@@ -320,7 +321,7 @@ public class MkuTests
     // ---- format 2: what an image depends on ----
 
     private const string UsesLong = "program P\n{\n#define CPU_65C02S\nuses \"/usr/include/system/definitions\"\nuses \"/usr/include/system/long\"\nHopper()\n{\nLong.Add();\nLong.Mul();\n}\n}\n";
-    private const string UsesCMath = "program P\n{\n#define CPU_65C02S\nuses \"/usr/include/c/czp\"\nuses \"/usr/include/c/cmath\"\nHopper()\n{\nCMath.Mul16();\nCMath.Div32();\n}\n}\n";
+    private const string UsesCMath = "program P\n{\n#define CPU_65C02S\nuses \"/usr/include/c/czp\"\nuses \"/usr/include/c/cmath\"\nHopper()\n{\nCMath.Mul16();\nCMath.Div16();\n}\n}\n";
 
     [Theory]
     [InlineData("/usr/include/interface/zeropage.asm", "const byte NEXT0                = 0x16;", "const byte NEXT0                = 0x66;", UsesLong, "long")]
