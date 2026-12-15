@@ -36,7 +36,7 @@ public sealed class BoardView : UserControl
         {
             ("Kitchen sink (zip)", KitchenSink),
             ("Bring-up guide", "HopperSBCv2_Bring_Up_Cheat_Sheet.png"),
-            ("Parts list and notes (.md)", "files/HopperSBCv2.md"),
+            ("Parts list (PDF)", "files/HopperSBCv2_BOM.pdf"),
             ("Schematic (PDF)", "files/HopperSBCv2.pdf"),
             ("Gerbers (zip)", "files/HopperSBCv2.zip"),
             ("GAL files (zip)", "files/hopper-gal.zip"),

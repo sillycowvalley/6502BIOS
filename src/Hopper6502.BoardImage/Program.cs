@@ -51,7 +51,7 @@ internal static class Program
             ("hopper-bios-14mhz.bin", bios.Image),
             ("hopper-bios-8mhz.bin", slow.Image),
         };
-        foreach (string name in new[] { "HopperSBCv2.pdf", "HopperSBCv2.zip", "HopperSBCv2.epro2", "HopperSBCv2.md", "HopperSBCv2_Bring_Up.md" })
+        foreach (string name in new[] { "HopperSBCv2.pdf", "HopperSBCv2_BOM.pdf", "HopperSBCv2.zip", "HopperSBCv2.epro2", "HopperSBCv2.md", "HopperSBCv2_Bring_Up.md" })
             sink.Add((name, File.ReadAllBytes(Path.Combine(board, name))));
         sink.Add(("HopperSBCv2_Bring_Up_Cheat_Sheet.png", File.ReadAllBytes(Path.Combine(board, "Infographics", "HopperSBCv2_Bring_Up_Cheat_Sheet.png"))));
         foreach (string f in Directory.GetFiles(Path.Combine(board, "GAL")).Order()) sink.Add(("GAL/" + Path.GetFileName(f), File.ReadAllBytes(f)));
@@ -66,8 +66,9 @@ internal static class Program
         Hopper 6502 SBC v2: everything to build one and bring it up.
 
         HopperSBCv2.pdf                    the schematic
+        HopperSBCv2_BOM.pdf                the bill of materials, one page
         HopperSBCv2.zip                    the Gerber and drill files: send this zip to the PCB maker as it is
-        HopperSBCv2.md                     the board: parts list, memory map, timing
+        HopperSBCv2.md                     the board: parts, memory map, timing, in full
         HopperSBCv2_Bring_Up.md            the bring-up guide, stage by stage
         HopperSBCv2_Bring_Up_Cheat_Sheet.png  the bring-up on one page
         GAL/                               both GALs: .jed to program, .PLD the sources (stage 3)
