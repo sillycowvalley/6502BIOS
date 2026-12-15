@@ -18,7 +18,7 @@ A program has the BIOS's VM flag, so the shell runs `sieve` as `vm sieve`.
 
 | Part | Bytes |
 |---|---:|
-| `vm` | 12,552 |
+| `vm` | 13,468 |
 | `vasm` | 5,793 |
 
 ## The machine
@@ -55,7 +55,7 @@ and the first back. The program, its globals and its objects share the rest of t
 | Zero page | Use |
 |---|---|
 | `0x59`-`0x74` | The VM's registers and handlers' scratch |
-| `0x75`-`0x7F` | The services' scratch |
+| `0x75`-`0x7F` | The services' scratch; `0x7B` the open file |
 | `0x80`-`0x87` | The loader; then `0x85`-`0x87` the `EXT` trampoline |
 
 ### Values
@@ -293,6 +293,31 @@ Behind `EXT`:
 | 20 | `Die` | a code | (faults with the code) |
 | 21 | `Chain` | a string | the shell runs it after the program; refused, faults 0x11 |
 | 22 | `MemAvailable` | | a `uint`: free heap bytes |
+| 23 | `FileExists` | a path | a `bool`: a file or a folder of that name |
+| 24 | `FileDelete` | a path | (the file, or an empty folder, deleted) |
+| 25 | `FileSize` | a path | a `long`: its length (0 if none) |
+| 26 | `FileRename` | a path, its new path | a `bool`: renamed or moved |
+| 27 | `FileOpen` | a path | a file: 1 (reading), or 0 (none) |
+| 28 | `FileCreate` | a path | a file: 2 (writing, the file made empty), or 0 |
+| 29 | `FileRead` | a file | a byte: the next (0 at the end, which closes the file) |
+| 30 | `FileReadLine` | a file | a string: up to the next 10 (dropped), every 13 dropped; `""` at the end, which closes the file |
+| 31 | `FileAppendByte` | a file, a byte | |
+| 32 | `FileAppendString` | a file, a string | |
+| 33 | `FileFlush` | a file | (the file closed: what was appended is on the card) |
+| 34 | `FileIsValid` | a file | a `bool`: it is the open file |
+| 35 | `DirExists` | a path | a `bool`: a folder of that name |
+| 36 | `DirCreate` | a path | (the folder made; its parent must exist) |
+| 37 | `DirCount` | a path, a `bool` (folders) | a `uint`: its folders, or its files |
+| 38 | `DirName` | a path, a `bool` (folders), an index | a string: that folder's or file's name (`""` past the last) |
+| 39 | `CurrentDirectory` | | a string: the current folder's path (`/`, or `/bin/sub`) |
+
+**Files.** One file is open at a time (the BIOS's single `FILE*`); the services keep which, and
+how (1 reading, 2 writing), at `0x7B`. A file's value is 1 or 2 while it is that open file, and
+any other is invalid: a file used for the other kind of operation is closed, a reader closes at
+its end, a writer at `FileFlush`, and whatever file is open is closed when the program ends,
+however it ends, so nothing appended is lost. Opening or creating a file while one is open faults
+0x11. A refusal (a missing file, a folder that cannot be made) is the service's answer, and does
+not become the program's exit status.
 
 ## Faults
 
@@ -314,7 +339,7 @@ wherever it is.
 | 0x0C | Out of memory |
 | 0x0D | Overflow, or a value out of range |
 | 0x0F | A call through a delegate that holds none (`CALLI` of 0) |
-| 0x11 | The BIOS refused (`Chain`) |
+| 0x11 | The BIOS refused (`Chain`); a second file opened while one is open |
 | other | `Die`'s code |
 
 ## vasm's language
@@ -361,7 +386,7 @@ The samples (`Applets/VM/Samples`, `/usr/src/vasm` on the board), from the Enter
 
 | Program | Cycles | Seconds |
 |---|---:|---:|
-| `hello` | 309,762 | 0.021 |
+| `hello` | 328,577 | 0.022 |
 | `fibo` (Fibo(16), 3193 calls) | 2,715,945 | 0.18 |
 | `sieve` (10 iterations) | 217,878,697 | 14.78 |
 | `mandel` | 98,029,351 | 6.65 |

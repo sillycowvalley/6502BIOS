@@ -340,6 +340,8 @@ public sealed partial class HopperCompiler
         "int" => HType.Int,
         "long" => HType.Long,
         "string" => HType.String,
+        "file" => HType.File,
+        "directory" => HType.Directory,
         _ => null,
     };
 

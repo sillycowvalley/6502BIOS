@@ -13,7 +13,9 @@ unit Services
     const byte negative      = servicesSlots+4;
     const byte count         = servicesSlots+5;
 
-    const byte serviceCount  = 23;
+    const byte FileState     = servicesSlots+6; // the open file: 0 none, 1 reading, 2 writing (cleared at start)
+
+    const byte serviceCount  = 40;
 
     const uint[] serviceTable = {
         writeChar, writeString, writeLn, writeInt, writeUInt, writeLong,
@@ -21,8 +23,14 @@ unit Services
         readChar, isAvailable, isBreak,
         millis, seconds, delay,
         pinMode, pinRead, pinWrite,
-        argCount, argGet, die, chain, memAvailable
+        argCount, argGet, die, chain, memAvailable,
+        fileExists, fileDelete, fileSize, fileRename, fileOpen, fileCreate,
+        fileRead, fileReadLine, fileAppendByte, fileAppendString, fileFlush, fileIsValid,
+        dirExists, dirCreate, dirCount, dirName, currentDirectory
     };
+
+    const string modeRead  = "r";
+    const string modeWrite = "w";
 
     // A = the service's number
     Dispatch()
@@ -512,5 +520,576 @@ unit Services
         STA Runtime.VSLO, X
         LDA ZP.ACCH
         STA Runtime.VSHI, X
+    }
+
+    // ---- files and folders (one file open at a time; the BIOS's calls, Docs/API.md)
+
+    // STR = the characters of the string at X, O0 = it (let go after); X past it
+    pathAt()
+    {
+        LDA Runtime.VSLO, X
+        STA Runtime.O0L
+        CLC
+        ADC # Objects.offsetChars
+        STA ZP.STRL
+        LDA Runtime.VSHI, X
+        STA Runtime.O0H
+        ADC #0
+        STA ZP.STRH
+        INX
+    }
+
+    // A BIOS call with X its ID, the value stack's X kept; C as it returns. A refusal is the
+    // service's answer, not the program's exit status: LastError is cleared
+    call()
+    {
+        STX Runtime.T0
+        LDX Runtime.SPX
+        PHX
+        LDX Runtime.T0
+        Runtime.biosCall();
+        PLX
+        STX Runtime.SPX
+        STZ ZP.LastError
+    }
+
+    // The let go of O0, C kept
+    releaseKeepC()
+    {
+        PHP
+        Objects.Release();
+        PLP
+    }
+
+    // NEXT = the FILE* (1)
+    fileStar()
+    {
+        LDA #1
+        STA ZP.NEXT0
+        STZ ZP.NEXT1
+        STZ ZP.NEXT2
+        STZ ZP.NEXT3
+    }
+
+    fileExists()
+    {
+        LDX Runtime.SPX
+        pathAt();
+        STX Runtime.SPX
+        LDA # File.FileType.Any
+        LDX # SysCall.FileExists
+        call();
+        releaseKeepC();
+        LDX Runtime.SPX
+        pushC();
+    }
+
+    fileDelete()
+    {
+        LDX Runtime.SPX
+        pathAt();
+        STX Runtime.SPX
+        LDX # SysCall.FileDelete
+        call();
+        Objects.Release();
+        LDX Runtime.SPX
+    }
+
+    fileSize()
+    {
+        LDX Runtime.SPX
+        pathAt();
+        STX Runtime.SPX
+        LDA # File.FileType.Any
+        LDX # SysCall.FileSize
+        call();
+        if (NC)
+        {
+            STZ ZP.TOP0
+            STZ ZP.TOP1
+            STZ ZP.TOP2
+            STZ ZP.TOP3
+        }
+        Objects.Release();
+        LDX Runtime.SPX
+        pushTop();
+    }
+
+    fileRename()
+    {
+        // the path, then the new path on top
+        LDX Runtime.SPX
+        pathAt();
+        LDA ZP.STRL
+        STA ZP.IDXL
+        LDA ZP.STRH
+        STA ZP.IDXH
+        LDA Runtime.O0L
+        PHA
+        LDA Runtime.O0H
+        PHA
+        pathAt();
+        STX Runtime.SPX
+        LDX # SysCall.FileRename
+        call();
+        releaseKeepC();
+        PLA
+        STA Runtime.O0H
+        PLA
+        STA Runtime.O0L
+        releaseKeepC();
+        LDX Runtime.SPX
+        pushC();
+    }
+
+    // A = 1 read, 2 write: the path on top opened; the file's value (A, or 0) pushed
+    open()
+    {
+        STA Runtime.T1
+        LDA FileState
+        if (NZ)
+        {
+            LDA # 0x11               // a second open file
+            Runtime.Fault();
+        }
+        LDX Runtime.SPX
+        pathAt();
+        STX Runtime.SPX
+        LDA Runtime.T1
+        CMP #1
+        if (Z)
+        {
+            LDA #(modeRead % 256)
+            STA ZP.NEXT0
+            LDA #(modeRead / 256)
+            STA ZP.NEXT1
+        }
+        else
+        {
+            LDA #(modeWrite % 256)
+            STA ZP.NEXT0
+            LDA #(modeWrite / 256)
+            STA ZP.NEXT1
+        }
+        LDA Runtime.T1
+        PHA
+        LDX # SysCall.FOpen
+        call();
+        Objects.Release();
+        PLA
+        LDX ZP.TOP0
+        if (Z) { LDA #0 }
+        STA FileState
+        LDX Runtime.SPX
+        pushA();
+    }
+
+    fileOpen()
+    {
+        LDA #1
+        open();
+    }
+
+    fileCreate()
+    {
+        LDA #2
+        open();
+    }
+
+    // The file's value on top, dropped: Z if it is the open file, in the state A. The open file
+    // used for the other kind of operation is closed (the handle invalid from then on)
+    isOpen()
+    {
+        STA Runtime.T1
+        LDX Runtime.SPX
+        LDA Runtime.VSLO, X
+        INX
+        STX Runtime.SPX
+        CMP FileState
+        if (NZ) { return; }      // not the open file
+        CMP #0
+        if (Z)                   // a handle that holds none
+        {
+            LDA #1
+            return;
+        }
+        CMP Runtime.T1
+        if (Z) { return; }
+        Close();
+        LDA #1
+    }
+
+    // The open file closed: no file is open
+    Close()
+    {
+        fileStar();
+        LDX # SysCall.FClose
+        call();
+        STZ FileState
+    }
+
+    fileRead()
+    {
+        LDA #1
+        isOpen();
+        if (NZ)
+        {
+            LDX Runtime.SPX
+            LDA #0
+            pushA();
+            return;
+        }
+        fileStar();
+        LDX # SysCall.FGetC
+        call();
+        LDA ZP.TOP1
+        if (MI)
+        {
+            Close();                 // the end: the file is no longer valid
+            LDA #0
+        }
+        else
+        {
+            LDA ZP.TOP0
+        }
+        LDX Runtime.SPX
+        pushA();
+    }
+
+    fileReadLine()
+    {
+        // a new string with room for 255 characters, its length set when the line ends
+        LDA #255
+        STA Runtime.LENL
+        STZ Runtime.LENH
+        Objects.newString();
+        Objects.charsOfNew();
+        STZ Runtime.T2                    // the characters read
+        LDA #1
+        isOpen();
+        if (Z)
+        {
+            loop
+            {
+                fileStar();
+                LDX # SysCall.FGetC
+                call();
+                LDA ZP.TOP1
+                if (MI)
+                {
+                    LDA Runtime.T2
+                    if (Z) { Close(); }  // nothing left: the file is no longer valid
+                    break;
+                }
+                LDA ZP.TOP0
+                CMP #10
+                if (Z) { break; }
+                CMP #13
+                if (NZ)
+                {
+                    LDY Runtime.T2
+                    STA [Runtime.O2], Y
+                    INC Runtime.T2
+                    LDA Runtime.T2
+                    CMP #255
+                    if (Z) { break; }
+                }
+            }
+        }
+        LDY Runtime.T2
+        LDA #0
+        STA [Runtime.O2], Y
+        LDY # Objects.offsetLength
+        LDA Runtime.T2
+        STA [Runtime.O1], Y
+        INY
+        LDA #0
+        STA [Runtime.O1], Y
+        LDX Runtime.SPX
+        pushO1();
+    }
+
+    fileAppendByte()
+    {
+        // the file, then the byte on top
+        LDX Runtime.SPX
+        LDA Runtime.VSLO, X
+        STA ZP.ACCL
+        STZ ZP.ACCH
+        INX
+        STX Runtime.SPX
+        LDA #2
+        isOpen();
+        if (NZ) { return; }
+        fileStar();
+        LDX # SysCall.FPutC
+        call();
+    }
+
+    fileAppendString()
+    {
+        // the file, then the string on top
+        LDX Runtime.SPX
+        LDA Runtime.VSLO, X
+        STA Runtime.O0L
+        LDA Runtime.VSHI, X
+        STA Runtime.O0H
+        INX
+        STX Runtime.SPX
+        LDA #2
+        isOpen();
+        if (Z)
+        {
+            CLC
+            LDA Runtime.O0L
+            ADC # Objects.offsetChars
+            STA ZP.IDXL
+            LDA Runtime.O0H
+            ADC #0
+            STA ZP.IDXH
+            LDY # Objects.offsetLength
+            LDA [Runtime.O0], Y
+            STA ZP.ACCL
+            INY
+            LDA [Runtime.O0], Y
+            STA ZP.ACCH
+            LDA #1
+            STA ZP.IDYL
+            STZ ZP.IDYH
+            fileStar();
+            LDX # SysCall.FWrite
+            call();
+        }
+        Objects.Release();
+        LDX Runtime.SPX
+    }
+
+    fileFlush()
+    {
+        LDX Runtime.SPX
+        LDA Runtime.VSLO, X
+        INX
+        STX Runtime.SPX
+        CMP #0
+        if (Z) { return; }
+        CMP FileState
+        if (NZ) { return; }
+        Close();
+        LDX Runtime.SPX
+    }
+
+    fileIsValid()
+    {
+        LDX Runtime.SPX
+        LDA Runtime.VSLO, X
+        INX
+        STX Runtime.SPX
+        CMP #0
+        if (NZ)
+        {
+            CMP FileState
+            if (Z)
+            {
+                SEC
+                pushC();
+                return;
+            }
+        }
+        CLC
+        pushC();
+    }
+
+    dirExists()
+    {
+        LDX Runtime.SPX
+        pathAt();
+        STX Runtime.SPX
+        LDA # File.FileType.Folder
+        LDX # SysCall.FileExists
+        call();
+        releaseKeepC();
+        LDX Runtime.SPX
+        pushC();
+    }
+
+    dirCreate()
+    {
+        LDX Runtime.SPX
+        pathAt();
+        STX Runtime.SPX
+        LDX # SysCall.FileStartSave
+        call();
+        if (C)
+        {
+            LDA # File.Flags.Folder
+            LDX # SysCall.FileEndSave
+            call();
+        }
+        Objects.Release();
+        LDX Runtime.SPX
+    }
+
+    // The path (second) and a bool (top, popped): T4/T5 = the path's characters, T3 = 0x40 for
+    // folders, 0 for files; O0 = the path (let go after)
+    entries()
+    {
+        LDX Runtime.SPX
+        LDA Runtime.VSLO, X
+        if (NZ) { LDA # File.Flags.Folder }
+        STA Runtime.T3
+        INX
+        pathAt();
+        STX Runtime.SPX
+        LDA ZP.STRL
+        STA Runtime.T4
+        LDA ZP.STRH
+        STA Runtime.T5
+        STZ ZP.ACCL                       // the entry to start at
+        STZ ZP.ACCH
+    }
+
+    // The next entry of the kind T3 from ACC: C if there is one (its name at STR, ACC its number)
+    nextEntry()
+    {
+        loop
+        {
+            LDA Runtime.T4
+            STA ZP.STRL
+            LDA Runtime.T5
+            STA ZP.STRH
+            LDX # SysCall.FileEntry
+            call();
+            if (NC) { return; }
+            AND # File.Flags.Folder
+            CMP Runtime.T3
+            if (Z)
+            {
+                SEC
+                return;
+            }
+            INC ZP.ACCL                   // not this kind: the next
+            if (Z) { INC ZP.ACCH }
+        }
+    }
+
+    dirCount()
+    {
+        // the path, a bool (folders) on top: how many
+        entries();
+        STZ Runtime.LENL
+        STZ Runtime.LENH
+        loop
+        {
+            nextEntry();
+            if (NC) { break; }
+            INC Runtime.LENL
+            if (Z) { INC Runtime.LENH }
+            INC ZP.ACCL
+            if (Z) { INC ZP.ACCH }
+        }
+        Objects.Release();
+        LDX Runtime.SPX
+        DEX
+        LDA Runtime.LENL
+        STA Runtime.VSLO, X
+        LDA Runtime.LENH
+        STA Runtime.VSHI, X
+    }
+
+    dirName()
+    {
+        // the path, a bool (folders), the index on top: that entry's name ("" past the last)
+        LDX Runtime.SPX
+        LDA Runtime.VSLO, X
+        STA Runtime.LENL
+        LDA Runtime.VSHI, X
+        STA Runtime.LENH
+        INX
+        STX Runtime.SPX
+        entries();
+        loop
+        {
+            nextEntry();
+            if (NC)
+            {
+                STZ ZP.STRL               // past the last: ""
+                STZ ZP.STRH
+                break;
+            }
+            LDA Runtime.LENL
+            ORA Runtime.LENH
+            if (Z) { break; }
+            LDA Runtime.LENL
+            if (Z) { DEC Runtime.LENH }
+            DEC Runtime.LENL
+            INC ZP.ACCL
+            if (Z) { INC ZP.ACCH }
+        }
+        Objects.Release();
+        LDX Runtime.SPX
+        STX Runtime.SPX
+        stringOfStr();
+    }
+
+    // The C string at STR (none when STRH is 0) pushed as a new string
+    stringOfStr()
+    {
+        STZ Runtime.LENL
+        STZ Runtime.LENH
+        LDA ZP.STRH
+        if (NZ)
+        {
+            LDY #0
+            loop
+            {
+                LDA [ZP.STR], Y
+                if (Z) { break; }
+                INY
+            }
+            STY Runtime.LENL
+        }
+        Objects.newString();
+        Objects.charsOfNew();
+        LDY #0
+        loop
+        {
+            CPY Runtime.LENL
+            if (Z) { break; }
+            LDA [ZP.STR], Y
+            STA [Runtime.O2], Y
+            INY
+        }
+        LDX Runtime.SPX
+        pushO1();
+    }
+
+    currentDirectory()
+    {
+        // the folder's path, through a block of 80 bytes
+        LDA #80
+        STA ZP.ACCL
+        STZ ZP.ACCH
+        Objects.allocate();
+        LDA Runtime.O1L
+        STA ZP.IDXL
+        STA ZP.STRL
+        LDA Runtime.O1H
+        STA ZP.IDXH
+        STA ZP.STRH
+        LDA #80
+        LDX # SysCall.DirName
+        call();
+        LDA Runtime.O1L
+        PHA
+        LDA Runtime.O1H
+        PHA
+        stringOfStr();
+        PLA
+        STA ZP.IDXH
+        PLA
+        STA ZP.IDXL
+        PHX
+        Memory.Free();
+        PLX
     }
 }

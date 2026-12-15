@@ -302,6 +302,24 @@ public class HopperCompilerTests
         Assert.Contains("RELL 1", vasm);                        // and let go after it
     }
 
+    [Theory]
+    [InlineData("file f = 1;", "a byte does not convert to file")]
+    [InlineData("directory d = \"/\";", "a string does not convert to directory")]
+    [InlineData("string s = File.Open(\"a\");", "a file does not convert to string")]
+    public void FileMistakesAreRefused(string body, string message)
+    {
+        Refused(body, message, "    uses \"/Source/System/File\"\n    uses \"/Source/System/Directory\"\n");
+    }
+
+    [Fact]
+    public void ADirectoryIsItsPath()
+    {
+        // a directory converts to and from its path with no code: Open holds the path it is given
+        string vasm = Compiles("directory d = Directory.Open(\"/\");", "    uses \"/Source/System/Directory\"\n").Vasm;
+        Assert.Contains("SYS 35", vasm);                        // Directory.Exists
+        Assert.DoesNotContain("Directory.held", vasm);
+    }
+
     [Fact]
     public void AMissingUnitIsNamed()
     {
@@ -328,6 +346,15 @@ public class HopperCompilerTests
             "uint m = Memory.Available;", "Memory.WriteByte(0x1000, 1);", "byte mb = Memory.ReadByte(0x1000);",
             "Memory.WriteWord(0x1000, 1);", "uint mw = Memory.ReadWord(0x1000);",
             "Diagnostics.Die(1);",
+            "<string> args = System.Arguments;", "string cd = System.CurrentDirectory;", "Runtime.Chain(\"ls\");",
+            "bool fe = File.Exists(\"a\");", "File.Delete(\"a\");", "long fs = File.GetSize(\"a\");", "bool fr = File.Rename(\"a\", \"b\");",
+            "file f = File.Create(\"a\");", "f.Append(byte(1));", "f.Append(\"x\");", "f.Append('x');", "f.Flush();",
+            "f = File.Open(\"a\");", "bool fv = f.IsValid();", "byte fb = f.Read();", "string fl = f.ReadLine();",
+            "bool de = Directory.Exists(\"d\");", "Directory.Create(\"d\");", "Directory.Delete(\"d\");",
+            "directory dd = Directory.Open(\"d\");", "bool dv = dd.IsValid();", "uint dc = dd.GetDirectoryCount();",
+            "uint df = dd.GetFileCount();", "string dn = dd.GetDirectory(0);", "string dg = dd.GetFile(0);",
+            "string pn = Path.GetFileName(\"a\");", "string pd = Path.GetDirectoryName(\"a\");",
+            "string pc = Path.Combine(\"a\", \"b\");", "string pe = Path.GetExtension(\"a\");",
         };
         var result = Compile($$"""
             program Probe
@@ -337,6 +364,10 @@ public class HopperCompilerTests
                 uses "/Source/System/Time"
                 uses "/Source/System/MCU"
                 uses "/Source/System/Memory"
+                uses "/Source/System/File"
+                uses "/Source/System/Directory"
+                uses "/Source/System/Path"
+                uses "/Source/System/Runtime"
                 Hopper()
                 {
                     {{string.Join("\n", calls)}}

@@ -1,7 +1,7 @@
 namespace Hopper6502.Hopper.Compiler;
 
 /// <summary>The kinds of value stage 1 compiles (Reggie-16's Hopper_Language.md §3.1).</summary>
-public enum TypeKind { Void, Bool, Byte, Char, UInt, Int, Long, String, Array, Enum, Flags, Record, List, Delegate }
+public enum TypeKind { Void, Bool, Byte, Char, UInt, Int, Long, String, Array, Enum, Flags, Record, List, Delegate, File, Directory }
 
 /// <summary>
 /// A type: a kind; for an array its element type and its size (0 for <c>T[]</c>); for an enum or
@@ -17,6 +17,8 @@ public sealed record HType(TypeKind Kind, HType? Element = null, int Size = 0, s
     public static readonly HType Int = new(TypeKind.Int);
     public static readonly HType Long = new(TypeKind.Long);
     public static readonly HType String = new(TypeKind.String);
+    public static readonly HType File = new(TypeKind.File);
+    public static readonly HType Directory = new(TypeKind.Directory);
 
     public static HType ArrayOf(HType element, int size) => new(TypeKind.Array, element, size);
 
@@ -34,13 +36,13 @@ public sealed record HType(TypeKind Kind, HType? Element = null, int Size = 0, s
     /// <summary>The value stack slots a value takes: two for a long.</summary>
     public int Slots => Kind == TypeKind.Long ? 2 : Kind == TypeKind.Void ? 0 : 1;
 
-    /// <summary>A heap object: the variable holds it and lets it go.</summary>
-    public bool IsObject => Kind is TypeKind.String or TypeKind.Array or TypeKind.Record or TypeKind.List;
+    /// <summary>A heap object: the variable holds it and lets it go (a directory is its path, a string).</summary>
+    public bool IsObject => Kind is TypeKind.String or TypeKind.Array or TypeKind.Record or TypeKind.List or TypeKind.Directory;
 
     public bool IsNumeric => Kind is TypeKind.Byte or TypeKind.UInt or TypeKind.Int or TypeKind.Long;
 
     /// <summary>One word, compared without a sign.</summary>
-    public bool IsUnsignedWord => Kind is TypeKind.Byte or TypeKind.UInt or TypeKind.Char or TypeKind.Bool or TypeKind.Enum or TypeKind.Flags or TypeKind.Delegate;
+    public bool IsUnsignedWord => Kind is TypeKind.Byte or TypeKind.UInt or TypeKind.Char or TypeKind.Bool or TypeKind.Enum or TypeKind.Flags or TypeKind.Delegate or TypeKind.File;
 
     /// <summary>The unit a dot call on this type goes to (§6.7).</summary>
     public string UnitName => Kind switch
@@ -54,6 +56,8 @@ public sealed record HType(TypeKind Kind, HType? Element = null, int Size = 0, s
         TypeKind.String => "String",
         TypeKind.Array => "Array",
         TypeKind.List => "List",
+        TypeKind.File => "File",
+        TypeKind.Directory => "Directory",
         TypeKind.Enum or TypeKind.Flags or TypeKind.Record or TypeKind.Delegate => Name![..Name!.IndexOf('.')],
         _ => "",
     };

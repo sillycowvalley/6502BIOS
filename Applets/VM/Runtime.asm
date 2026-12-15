@@ -2486,6 +2486,15 @@ HALT:
     // Ends the program: back to the BIOS from VM's Hopper(), with LastError as it is
     Exit()
     {
+        LDA Services.FileState            // a file left open is closed: no byte written is lost
+        if (NZ)
+        {
+            LDA ZP.LastError
+            PHA
+            Services.Close();
+            PLA
+            STA ZP.LastError
+        }
         LDX BreakSP
         TXS
     }

@@ -68,7 +68,7 @@ public sealed partial class HopperCompiler
     {
         switch (t.Kind)
         {
-            case TypeKind.String:
+            case TypeKind.String or TypeKind.Directory:
                 e.Op(OpCode.PUSHC, StringLabel(""));
                 return true;
             case TypeKind.Array:

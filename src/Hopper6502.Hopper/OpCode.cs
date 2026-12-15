@@ -73,6 +73,9 @@ public enum Service : byte
     Millis = 12, Seconds = 13, Delay = 14,
     PinMode = 15, PinRead = 16, PinWrite = 17,
     ArgCount = 18, ArgGet = 19, Die = 20, Chain = 21, MemAvailable = 22,
+    FileExists = 23, FileDelete = 24, FileSize = 25, FileRename = 26, FileOpen = 27, FileCreate = 28,
+    FileRead = 29, FileReadLine = 30, FileAppendByte = 31, FileAppendString = 32, FileFlush = 33, FileIsValid = 34,
+    DirExists = 35, DirCreate = 36, DirCount = 37, DirName = 38, CurrentDirectory = 39,
 }
 
 /// <summary>Element types of <c>ANEW</c>.</summary>
@@ -89,7 +92,7 @@ public enum Fault : byte
 {
     ListIndex = 0x01, ArrayIndex = 0x02, DivisionByZero = 0x04, StringIndex = 0x05,
     CallStackOverflow = 0x06, ValueStackOverflow = 0x07, Conversion = 0x08,
-    NoService = 0x0A, Internal = 0x0B, OutOfMemory = 0x0C, Overflow = 0x0D, User = 0x0E, NoDelegate = 0x0F,
+    NoService = 0x0A, Internal = 0x0B, OutOfMemory = 0x0C, Overflow = 0x0D, User = 0x0E, NoDelegate = 0x0F, Refused = 0x11,
 }
 
 /// <summary>Each opcode's operand.</summary>
