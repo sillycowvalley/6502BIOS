@@ -29,7 +29,7 @@ prompt `> `, `DIR` and `DEL` built in, plus `FLASH`, `RX` and `TX` ([below](#fla
 - A line can be up to 63 characters.
 
 After a command the shell prints the message for any error left in `LastError` (for
-example `error file not found`) and clears it.
+example `file not found`) and clears it.
 
 ## Names and paths
 
@@ -95,8 +95,9 @@ and dates (the board has no clock). The shell's line takes only letters, digits,
 needs other characters is left out too: `grep`'s patterns (`^ $ * [ ] \`; the text is matched as
 it is) and `tail +n`.
 
-The tools `cc` (C: [CC.md](../Applets/C/Docs/CC.md)), `vasm`, `vm`, `edit`, `asm` (Hopper Assembly on the board: [Asm.md](Asm.md)), `mku` (its pre-built units: [AsmUnits.md](AsmUnits.md#made-on-the-board-mku)) and `int` (Integer BASIC:
-[Int.md](../Applets/Int/Docs/Int.md)) are in
+The tools `cc` (C: [CC.md](../Applets/C/Docs/CC.md)), `vasm`, `vm`, `edit`, `asm` (Hopper Assembly on the board: [Asm.md](Asm.md)), `mku` (its pre-built units: [AsmUnits.md](AsmUnits.md#made-on-the-board-mku)), `int` (Integer BASIC:
+[Int.md](../Applets/Int/Docs/Int.md)) and `turbo` (a Turbo Pascal 3-style menu that edits,
+compiles and runs a C or Pascal program: `man turbo`) are in
 `/bin` too, and `receive`: `receive path` saves what arrives on the serial port as hex digit
 pairs (ended by `.`) as the file `path`; `receive` alone takes the IDE's packed stream of files
 ([IDE.md](IDE.md#the-transfer-format)). Either way a file is saved only once all of it has arrived
@@ -145,10 +146,10 @@ Any other first word is a program:
 1. A name without a `/` is looked for in the current folder, then in `/bin` (as Ken's shell does).
    A name with a `/` is used as written.
 2. A file with the executable flag is loaded at `0x0B00` and called (with one FileLoad, straight
-   from the card). A program too big for the RAM gives `error out of memory` and nothing runs.
+   from the card). A program too big for the RAM gives `out of memory` and nothing runs.
 3. A file with the VM flag (written by `vasm`) runs through `vm`: the command line becomes
    `vm path ...`, and `vm` is found the same way (current folder, then `/bin`).
-4. Otherwise `error file not found` is printed.
+4. Otherwise `file not found` is printed.
 
 When the program returns the shell re-creates the heap and closes any open file.
 
@@ -216,7 +217,7 @@ A program fails by returning with `LastError` not 0: a BIOS error it did not cle
 
 | Program | Fails when |
 |---------|------------|
-| `cc`, `cc2` | The source is missing or does not compile, the output cannot be written, a chained line is refused |
+| `cc`, `cc2`, `pas` | The source is missing or does not compile, the output cannot be written, a chained line is refused |
 | `asm`, `mku` | The usage is wrong, the source does not assemble, the program (or image) cannot be written, mku refuses the unit |
 | `cmp` | The files differ, or one cannot be read |
 | `grep` | No line was selected, or a file cannot be read |

@@ -1231,6 +1231,68 @@ unit View
         Render();
     }
     
+    // Move the cursor to the start of a line (for "edit file line")
+    // Input: ZP.ACC = the line, 1 based (past the end: the last line)
+    CursorLine()
+    {
+        LDA ZP.ACCL                     // 0 based
+        ORA ZP.ACCH
+        if (NZ)
+        {
+            LDA ZP.ACCL
+            if (Z) { DEC ZP.ACCH }
+            DEC ZP.ACCL
+        }
+        LDA ZP.ACCH                     // past the last line: the last line
+        CMP vwLineCountH
+        if (Z)
+        {
+            LDA ZP.ACCL
+            CMP vwLineCountL
+        }
+        if (C)
+        {
+            LDA vwLineCountL
+            STA ZP.ACCL
+            LDA vwLineCountH
+            STA ZP.ACCH
+            LDA ZP.ACCL
+            ORA ZP.ACCH
+            if (NZ)
+            {
+                LDA ZP.ACCL
+                if (Z) { DEC ZP.ACCH }
+                DEC ZP.ACCL
+            }
+        }
+        STZ vwCurrentCol
+        LDA ZP.ACCH                     // on the first screen: from the top
+        if (Z)
+        {
+            LDA ZP.ACCL
+            CMP vwScreenRows
+            if (NC)
+            {
+                STA vwCurrentRow
+                STZ vwTopLineL
+                STZ vwTopLineH
+                Render();
+                return;
+            }
+        }
+        LDA vwScreenRows                // otherwise in the middle of the screen
+        LSR A
+        STA vwCurrentRow
+        SEC
+        LDA ZP.ACCL
+        SBC vwCurrentRow
+        STA vwTopLineL
+        LDA ZP.ACCH
+        SBC #0
+        STA vwTopLineH
+        Render();
+    }
+
     // Move cursor to bottom of file (last line)
     CursorBottom()
     {

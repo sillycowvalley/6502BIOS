@@ -1433,6 +1433,47 @@ program Edit
         openFileSTR();
     }
     
+    // STR = a line number in decimal: the cursor to the start of that line
+    gotoLineSTR()
+    {
+        STZ ZP.ACCL
+        STZ ZP.ACCH
+        LDY #0
+        loop
+        {
+            LDA [ZP.STR], Y
+            SEC
+            SBC #'0'
+            CMP #10
+            if (C) { break; }           // not a digit: the end
+            PHA
+            LDA ZP.ACCL                 // ACC = ACC * 10 + digit
+            STA ZP.TOP0
+            LDA ZP.ACCH
+            STA ZP.TOP1
+            ASL ZP.ACCL
+            ROL ZP.ACCH
+            ASL ZP.ACCL
+            ROL ZP.ACCH
+            CLC
+            LDA ZP.ACCL
+            ADC ZP.TOP0
+            STA ZP.ACCL
+            LDA ZP.ACCH
+            ADC ZP.TOP1
+            STA ZP.ACCH
+            ASL ZP.ACCL
+            ROL ZP.ACCH
+            PLA
+            CLC
+            ADC ZP.ACCL
+            STA ZP.ACCL
+            if (C) { INC ZP.ACCH }
+            INY
+        }
+        View.CursorLine();
+    }
+
     // name at STR
     // X = 0 means entire document, X = 1 means import at cursor
     openFileSTR()
@@ -3053,6 +3094,12 @@ program Edit
             Args.GetArg();  // ZP.STR points to filename
             LDX #0
             openFileSTR();
+            LDA #2
+            Args.GetArg();  // "edit file line": the cursor on that line (turbo)
+            if (C)
+            {
+                gotoLineSTR();
+            }
         }
         
         // Main loop

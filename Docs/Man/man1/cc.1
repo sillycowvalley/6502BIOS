@@ -54,9 +54,7 @@ The C samples are in
 .nf
 /usr/src/c $ cc sieve
 Compiling sieve.c
-/usr/src/c $ cc2 sieve.c
 Wrote sieve.asm
-/usr/src/c $ asm sieve.asm
 /usr/src/c/sieve: 465 bytes
 /usr/src/c $ sieve
 .fi
@@ -78,10 +76,15 @@ the assembly
 .TP
 /usr/include/c
 the C runtime
+.TP
+/.turbo.err
+while it is there, an error line is also written to it, for
+.BR turbo (1)
 .SH "SEE ALSO"
 .BR cc2 (1),
 .BR asm (1),
-.BR time (1)
+.BR time (1),
+.BR turbo (1)
 .SH DIAGNOSTICS
 An error in the program names its line.
 .B "filename too long"

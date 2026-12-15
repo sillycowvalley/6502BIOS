@@ -30,7 +30,7 @@ to install. The repository's BIOS, Interface, Applets, Benchmarks and Docs folde
 (read only); your files go in `/Projects` and stay in the browser. File → Open from This
 Computer and Download All My Files move files in and out. The emulated card is kept in the
 browser between visits. Tools → Real Board Console works in Chrome and Edge (Web Serial: the
-browser asks which port when you Connect). More in the README's
+browser asks which port when you Connect). The browser keeps its own keys the IDE does not use (Ctrl+T, Ctrl+W, F4, F8, zoom, the developer tools, Alt+Left/Right); the IDE's own (F5, F7, F9-F12, Ctrl+R, Ctrl+N, ...) stay the IDE's. More in the README's
 [Hopper 6502 on the web](../README.md#hopper-6502-on-the-web).
 
 The IDE reopens the files that were open when it last closed.
@@ -222,7 +222,7 @@ path, `bin/ls`; `HF3` in the v3 flash).
 ### /bin
 
 The v2 shell's commands (`ls`, `pwd`, `mkdir`, `rmdir`, `rm`, `mv`, `cp`, `cat`, `df`, `diskerr`, `hd`, `time`, `man`) and the
-tools `cc` (and `cc2`, its second half, which `cc` runs), `vasm`, `vm`, `edit`, `receive`, `asm`, `mku`, `int` and `pas` are programs
+tools `cc` (and `cc2`, its second half, which `cc` runs), `vasm`, `vm`, `edit`, `receive`, `asm`, `mku`, `int`, `pas` and `turbo` are programs
 in the card's `/bin` ([Shell.md](Shell.md)). The
 IDE builds them from `Applets\Commands` and the tools' folders:
 
@@ -234,7 +234,7 @@ IDE builds them from `Applets\Commands` and the tools' folders:
   one of them, or after `format`. It installs `receive` with `hex /bin/receive`, then types
   `receive` and sends every other program through it, packed
   ([the transfer format](#the-transfer-format)). You see each `saved /bin/name` in the Console;
-  Messages says when all are in. It takes about 9 s of the board's time (hex for each program took 14 s).
+  Messages says when all are in. It takes about 11 s of the board's time (hex for each program took 14 s).
 - On the real board, **Install /bin** under the Real Board Console does the same over the COM port
   (format a new card first with `format`).
 
@@ -273,11 +273,14 @@ the emulator fills for a blank disk gets the C runtime (in `/usr/include/c`), it
 Line ends go as LF alone (a Windows checkout's CR LF loses its CR). Names are made lower case (`HexDump.VMA` becomes `hexdump.vma`; a `.asm` name too long for the
 card loses its `.asm`: `biosinterface`). A file (source or image) over 32767 bytes, the most a BIOS file holds, is left
 out, and the IDE says which (a warning in Messages, or on the Real Board Console's status line);
-none is now (`screenbuffer.asm`, the largest, is about 31 KB). It types `mkdir` for each folder, then
+none is now (`screenbuffer.asm`, the largest, is about 31 KB). It types `mkdir` for each folder,
+then removes the unit images an older Install /usr left in `/usr/include` (`/usr/include/images`
+and every `/usr/include/folder/name.u`, found with `ls` and removed with `rm`; nothing else
+there is touched, and a card without them, the usual case, gets no `rm`), then types
 `receive`, and sends every file packed ([the transfer format](#the-transfer-format)),
 so it needs `/bin` (Install /bin first: an older `receive`, which takes only hex, answers with its
 usage, and the IDE says so). Files already there are replaced. A new sample in those folders goes
-with the next Install /usr. It takes about 19.2 s of the board's time for some 360 KB (sent as hex,
+with the next Install /usr. It takes about 20.4 s of the board's time for some 387 KB (sent as hex,
 file by file, it took 59 s).
 
 ### The transfer format

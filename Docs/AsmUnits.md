@@ -21,6 +21,12 @@ slows every lookup. Install /usr makes `/usr/lib` and its folders (`system`, `in
 after its unit. The card that the emulator fills for a blank disk gets the C runtime's images
 (in `/usr/lib/c`) and their list as well.
 
+A card filled before images were kept in `/usr/lib` can still hold them beside their sources
+(`/usr/include/system/float.u`) and their list as `/usr/include/images`. asm does not look at
+those, so Install /usr removes them: after making the folders it lists `/usr/include` and each
+folder in it with `ls`, and removes `/usr/include/images` and every `/usr/include/folder/name.u`
+it finds with `rm`, nothing else. On a card without them (the usual case) it types no `rm`.
+
 `UnitImage.Build` (`src/Hopper6502.Asm/UnitImage.cs`) builds an image with the IDE's assembler,
 assembling the unit as the plain build does (`Optimise = false`) after one unit it counts on
 without a `uses`: Definitions, or CZP for the C runtime. Anything else a unit needs, it `uses`
@@ -198,10 +204,10 @@ These figures are at 14 MHz on the v2 board, from `BenchmarkTests` and `AsmTests
 | asm `sieve.asm` | 4,330,362 (0.31 s) | 4,454,275 (0.32 s) |
 | asm `snake.asm` | 25,725,126 (1.84 s) | 21,809,464 (1.56 s) |
 | asm `fmandel.asm` | 23,672,507 (1.69 s) | 18,525,106 (1.32 s) |
-| Free after `hello.asm` | 33,534 bytes | 33,326 |
-| Free after `sieve.asm` | 31,029 | 30,821 |
-| Free after `snake.asm` | 11,160 | 13,785 |
-| Free after `fmandel.asm` | 9,987 | 14,427 |
+| Free after `hello.asm` | 33,022 bytes | 32,814 |
+| Free after `sieve.asm` | 30,517 | 30,309 |
+| Free after `snake.asm` | 10,648 | 13,273 |
+| Free after `fmandel.asm` | 9,475 | 13,915 |
 
 asm's code is 13,202 bytes and ends at 0x3E91, so its arena starts at 0x3F00.
 

@@ -44,6 +44,7 @@ unit Errors
     
     printErrorLine()
     {
+        ErrorFile.Start();              // turbo's error file: this line
         LDA #(msgLine % 256)
         STA ZP.STRL
         LDA #(msgLine / 256)
@@ -74,6 +75,7 @@ unit Errors
 
     Show()
     {
+        ErrorFile.Start();
         PHA
         
         LDA #(msgError % 256)
