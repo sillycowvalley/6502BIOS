@@ -69,7 +69,7 @@ unit Debugger
     const string msgUsage  = "usage: hd name\n";
     const string msgUsage2 = "usage: hd -l name offset\n";
     const string msgNoMap  = "no line map: hc -g ";
-    const string msgHelp   = "s step, n next, o out, c continue, b [line], d line, l list, w where, g globals, f frame, q quit\n";
+    const string msgHelp   = "s step, n next, o out, c go, b/d line, l list, w where, g, f, q quit\n";
     const string msgPrompt = "hd> ";
     const string msgNoCode = "no code on line ";
     const string msgFull   = "8 breakpoints already\n";
