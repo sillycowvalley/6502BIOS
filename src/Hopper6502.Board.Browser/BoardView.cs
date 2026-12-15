@@ -161,6 +161,7 @@ public sealed class BoardView : UserControl
         var timer = new DispatcherTimer(TimeSpan.FromMilliseconds(15), DispatcherPriority.Background, OnTick);
         timer.Start();
         AttachedToVisualTree += (_, _) => terminal.Focus();
+        _ = ConsoleMarker.FollowAsync(terminal);
         _ = PageKeys.WatchAsync((code, modifiers) => BrowserKeys.BoardPagePasses(code, modifiers, terminal.IsFocused));
     }
 

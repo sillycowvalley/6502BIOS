@@ -26,6 +26,7 @@ public partial class App : Application
         {
             var view = new MainView();
             BrowserPage.View = view;
+            _ = ConsoleMarker.FollowAsync(view.Terminal);
             BrowserPage.SetTitle(view.Title);
             view.TitleChanged += BrowserPage.SetTitle;
             var shell = new BrowserShell(view);
