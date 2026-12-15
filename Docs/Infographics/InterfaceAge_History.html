@@ -44,7 +44,7 @@ main { display:grid; grid-template-columns:1290px 570px; gap:20px; padding:16px 
 table { border-collapse:collapse; width:100%; }
 th { text-align:left; font-size:11.5px; text-transform:uppercase; letter-spacing:0.7px; color:var(--muted);
   padding:2px 10px 6px 0; border-bottom:1.5px solid var(--line); white-space:nowrap; vertical-align:bottom; }
-td { padding:0 10px 0 0; height:55px; border-bottom:1px solid #eef0f4; white-space:nowrap; }
+td { padding:0 10px 0 0; height:58px; border-bottom:1px solid #eef0f4; white-space:nowrap; }
 .col:last-child td { height:44px; }
 tr:last-child td { border-bottom:none; }
 th.n { text-align:right; }
@@ -78,8 +78,8 @@ footer { margin:10px 20px 0 20px; font-size:12.5px; color:var(--muted); display:
   </div>
   <div class="chips">
     <div class="chip">Hopper SBC v2 <b>14 MHz</b></div>
-    <div class="chip">assembly <b>3.96 s</b></div>
-    <div class="chip">C <b>4.03 s</b></div>
+    <div class="chip">assembly <b>2.09 s</b></div>
+    <div class="chip">C <b>3.81 s</b></div>
     <div class="chip">VM <b>6.70 s</b></div>
     <div class="chip">BASIC <b>32.1 s</b></div>
   </div>
@@ -89,26 +89,25 @@ footer { margin:10px 20px 0 20px; font-size:12.5px; color:var(--muted); display:
     <section class="panel" style="flex:1">
       <h2>One run <small>wall clock as run or as printed in Interface Age; scaled = wall clock × MHz (seconds at 1 MHz)</small></h2>
       <table>
-        <tr><th>Machine</th><th class="n">MHz</th><th>Language</th><th class="n">Wall clock s</th><th class="n">Scaled to 1 MHz s</th><th><div class="axis"><span style="left:0px">30</span><span style="left:97px">100</span><span style="left:186px">300</span><span style="left:284px">1,000</span><span style="left:373px">3,000</span><span style="left:470px">10,000</span></div></th></tr>
-<tr class="h"><td class="m">Hopper 6502 SBC v2</td><td class="n">14</td><td>Pascal (<code>pas</code>, built on the board)</td><td class="n">3.78</td><td class="n b">52.9</td><td class="bar"><span class="h" style="width:46px"></span></td></tr>
-<tr class="h"><td class="m">Hopper 6502 SBC v2</td><td class="n">14</td><td>C (<code>cc</code>, on the board)</td><td class="n">3.81</td><td class="n b">53.3</td><td class="bar"><span class="h" style="width:47px"></span></td></tr>
-<tr class="h"><td class="m">Hopper 6502 SBC v2</td><td class="n">14</td><td>Assembly (IDE build)</td><td class="n">3.96</td><td class="n b">55.4</td><td class="bar"><span class="h" style="width:50px"></span></td></tr>
-<tr class="h"><td class="m">Hopper 6502 SBC v2</td><td class="n">14</td><td>Assembly (built on the board)</td><td class="n">4.07</td><td class="n b">56.9</td><td class="bar"><span class="h" style="width:52px"></span></td></tr>
-<tr class="h"><td class="m">Hopper 6502 SBC v2</td><td class="n">14</td><td>VM (<code>vasm</code>, on the board)</td><td class="n">6.70</td><td class="n b">93.8</td><td class="bar"><span class="h" style="width:92px"></span></td></tr>
-<tr class="z"><td class="m">Z80 (CP/M)</td><td class="n">4</td><td>Turbo Pascal 3.01A</td><td class="n">49.0</td><td class="n b">196</td><td class="bar"><span class="z" style="width:152px"></span></td></tr>
-<tr class="h"><td class="m">Hopper 6502 SBC v2</td><td class="n">14</td><td>BASIC (Integer, on the board)</td><td class="n">32.1</td><td class="n b">450</td><td class="bar"><span class="h" style="width:219px"></span></td></tr>
-<tr class="z"><td class="m">Digital Micro HEX29 (AMD 2900)</td><td class="n">6</td><td>HBASIC+</td><td class="n">143</td><td class="n b">858</td><td class="bar"><span class="z" style="width:271px"></span></td></tr>
-<tr class="z"><td class="m">Alpha Micro AM-100/T (WD16)</td><td class="n">3</td><td>AlphaBASIC</td><td class="n">317</td><td class="n b">951</td><td class="bar"><span class="z" style="width:280px"></span></td></tr>
-<tr class="s"><td class="m">Apple II PLUS</td><td class="n">1.02*</td><td>Applesoft II BASIC</td><td class="n">960</td><td class="n b">979</td><td class="bar"><span class="s" style="width:282px"></span></td></tr>
-<tr class="z"><td class="m">Alpha Micro AM-100 (WD16)</td><td class="n">2</td><td>AlphaBASIC</td><td class="n">573</td><td class="n b">1,146</td><td class="bar"><span class="z" style="width:295px"></span></td></tr>
-<tr class="s"><td class="m">Ohio Scientific C3-C</td><td class="n">1</td><td>Level I BASIC</td><td class="n">1,346</td><td class="n b">1,346</td><td class="bar"><span class="s" style="width:308px"></span></td></tr>
-<tr class="s"><td class="m">Ohio Scientific C4-P</td><td class="n">2</td><td>Level I BASIC</td><td class="n">680</td><td class="n b">1,360</td><td class="bar"><span class="s" style="width:309px"></span></td></tr>
-<tr class="z"><td class="m">Technico SS-16 (TMS9900)</td><td class="n">3</td><td>Super BASIC 3.0</td><td class="n">585</td><td class="n b">1,755</td><td class="bar"><span class="z" style="width:329px"></span></td></tr>
-<tr class="z"><td class="m">TRS-80 Model I (Z80)</td><td class="n">1.77†</td><td>Level II BASIC</td><td class="n">1,928</td><td class="n b">3,413</td><td class="bar"><span class="z" style="width:383px"></span></td></tr>
-<tr class="z"><td class="m">TRS-80 Model II (Z80)</td><td class="n">4</td><td>Level III BASIC</td><td class="n">955</td><td class="n b">3,820</td><td class="bar"><span class="z" style="width:392px"></span></td></tr>
-<tr class="z"><td class="m">Micro V Microstar I (8085)</td><td class="n">3</td><td>StarDOS BASIC</td><td class="n">1,438</td><td class="n b">4,314</td><td class="bar"><span class="z" style="width:402px"></span></td></tr>
-<tr class="z"><td class="m">Rexon RX30 (8086)</td><td class="n">5</td><td>Business BASIC</td><td class="n">1,020</td><td class="n b">5,100</td><td class="bar"><span class="z" style="width:416px"></span></td></tr>
-<tr class="z"><td class="m">Zilog MCZ-1/70 (Z80)</td><td class="n">4</td><td>Zilog BASIC</td><td class="n">1,864</td><td class="n b">7,456</td><td class="bar"><span class="z" style="width:446px"></span></td></tr>
+        <tr><th>Machine</th><th class="n">MHz</th><th>Language</th><th class="n">Wall clock s</th><th class="n">Scaled to 1 MHz s</th><th><div class="axis"><span style="left:15px">30</span><span style="left:112px">100</span><span style="left:200px">300</span><span style="left:297px">1,000</span><span style="left:386px">3,000</span><span style="left:483px">10,000</span></div></th></tr>
+<tr class="h"><td class="m">Hopper 6502 SBC v2</td><td class="n">14</td><td>Assembly (built on the board)</td><td class="n">2.09</td><td class="n b">29.3</td><td class="bar"><span class="h" style="width:13px"></span></td></tr>
+<tr class="h"><td class="m">Hopper 6502 SBC v2</td><td class="n">14</td><td>Pascal (<code>pas</code>, built on the board)</td><td class="n">3.78</td><td class="n b">52.9</td><td class="bar"><span class="h" style="width:60px"></span></td></tr>
+<tr class="h"><td class="m">Hopper 6502 SBC v2</td><td class="n">14</td><td>C (<code>cc</code>, on the board)</td><td class="n">3.81</td><td class="n b">53.3</td><td class="bar"><span class="h" style="width:61px"></span></td></tr>
+<tr class="h"><td class="m">Hopper 6502 SBC v2</td><td class="n">14</td><td>VM (<code>vasm</code>, on the board)</td><td class="n">6.70</td><td class="n b">93.8</td><td class="bar"><span class="h" style="width:107px"></span></td></tr>
+<tr class="z"><td class="m">Z80 (CP/M)</td><td class="n">4</td><td>Turbo Pascal 3.01A</td><td class="n">49.0</td><td class="n b">196</td><td class="bar"><span class="z" style="width:166px"></span></td></tr>
+<tr class="h"><td class="m">Hopper 6502 SBC v2</td><td class="n">14</td><td>BASIC (Integer, on the board)</td><td class="n">32.1</td><td class="n b">450</td><td class="bar"><span class="h" style="width:233px"></span></td></tr>
+<tr class="z"><td class="m">Digital Micro HEX29 (AMD 2900)</td><td class="n">6</td><td>HBASIC+</td><td class="n">143</td><td class="n b">858</td><td class="bar"><span class="z" style="width:285px"></span></td></tr>
+<tr class="z"><td class="m">Alpha Micro AM-100/T (WD16)</td><td class="n">3</td><td>AlphaBASIC</td><td class="n">317</td><td class="n b">951</td><td class="bar"><span class="z" style="width:293px"></span></td></tr>
+<tr class="s"><td class="m">Apple II PLUS</td><td class="n">1.02*</td><td>Applesoft II BASIC</td><td class="n">960</td><td class="n b">979</td><td class="bar"><span class="s" style="width:295px"></span></td></tr>
+<tr class="z"><td class="m">Alpha Micro AM-100 (WD16)</td><td class="n">2</td><td>AlphaBASIC</td><td class="n">573</td><td class="n b">1,146</td><td class="bar"><span class="z" style="width:308px"></span></td></tr>
+<tr class="s"><td class="m">Ohio Scientific C3-C</td><td class="n">1</td><td>Level I BASIC</td><td class="n">1,346</td><td class="n b">1,346</td><td class="bar"><span class="s" style="width:321px"></span></td></tr>
+<tr class="s"><td class="m">Ohio Scientific C4-P</td><td class="n">2</td><td>Level I BASIC</td><td class="n">680</td><td class="n b">1,360</td><td class="bar"><span class="s" style="width:322px"></span></td></tr>
+<tr class="z"><td class="m">Technico SS-16 (TMS9900)</td><td class="n">3</td><td>Super BASIC 3.0</td><td class="n">585</td><td class="n b">1,755</td><td class="bar"><span class="z" style="width:342px"></span></td></tr>
+<tr class="z"><td class="m">TRS-80 Model I (Z80)</td><td class="n">1.77†</td><td>Level II BASIC</td><td class="n">1,928</td><td class="n b">3,413</td><td class="bar"><span class="z" style="width:396px"></span></td></tr>
+<tr class="z"><td class="m">TRS-80 Model II (Z80)</td><td class="n">4</td><td>Level III BASIC</td><td class="n">955</td><td class="n b">3,820</td><td class="bar"><span class="z" style="width:405px"></span></td></tr>
+<tr class="z"><td class="m">Micro V Microstar I (8085)</td><td class="n">3</td><td>StarDOS BASIC</td><td class="n">1,438</td><td class="n b">4,314</td><td class="bar"><span class="z" style="width:415px"></span></td></tr>
+<tr class="z"><td class="m">Rexon RX30 (8086)</td><td class="n">5</td><td>Business BASIC</td><td class="n">1,020</td><td class="n b">5,100</td><td class="bar"><span class="z" style="width:428px"></span></td></tr>
+<tr class="z"><td class="m">Zilog MCZ-1/70 (Z80)</td><td class="n">4</td><td>Zilog BASIC</td><td class="n">1,864</td><td class="n b">7,456</td><td class="bar"><span class="z" style="width:459px"></span></td></tr>
       </table>
       <div class="key"><span><i style="background:var(--hop)"></i>Hopper 6502 SBC v2 (2026)</span><span><i style="background:var(--s65)"></i>6502 machines (Interface Age, 1980)</span><span><i style="background:var(--z80)"></i>Other CPUs (Interface Age, 1980; Turbo Pascal measured in TTLSim)</span><span class="note">Bars on a log scale · *† printed “2 MHz”</span></div>
     </section>
@@ -117,11 +116,11 @@ footer { margin:10px 20px 0 20px; font-size:12.5px; color:var(--muted); display:
     <section class="panel">
       <h2>Where we fit</h2>
       <div class="big">
-        <div><b>16×</b><span>Our assembly beats the fastest machine in the magazine, a PDP-10, by wall clock (4.07 s v 65 s)</span></div>
+        <div><b>31×</b><span>Our assembly beats the fastest machine in the magazine, a PDP-10, by wall clock (2.09 s v 65 s)</span></div>
         <div><b>3.7×</b><span>Our C beats Turbo Pascal 3 on a Z80, clock for clock (53 s v 196 s at 1 MHz)</span></div>
       </div>
       <ul style="margin-top:12px">
-        <li><b>Assembly and C</b> are level: 53 to 57 s at 1 MHz. Every trial is a 16-bit divide, and cc's runtime divides as quickly as our hand-written one.</li>
+        <li><b>Assembly:</b> 29 s at 1 MHz, 1.8× C and Pascal (53 s): its divide takes 8 passes for nearly every trial, cc's runtime 16.</li>
         <li><b>Pascal:</b> Turbo Pascal's own listing, 53 s at 1 MHz: 3.7× Turbo Pascal 3 on a Z80, clock for clock.</li>
         <li><b>VM:</b> 94 s at 1 MHz, ten times quicker clock for clock than Applesoft on the Apple II PLUS (979 s).</li>
         <li><b>BASIC:</b> our Integer BASIC (<code>int</code>) takes 32.1 s, twice the PDP-10 (65 s), 30× the Apple II PLUS; 2.2× Applesoft clock for clock (450 s v 979 s).</li>

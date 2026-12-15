@@ -201,9 +201,9 @@ The benchmarks, Ken's listings unchanged, against assembly and C
 |---|---:|---:|---:|
 | BYTE sieve | 1.09 s | 0.76 s | 0.95 s |
 | Fibo | 0.06 s | 0.01 s | |
-| Mandelbrot | 4.67 s | 4.16 s | 4.56 s |
+| Mandelbrot | 4.35 s | 4.16 s | 4.26 s |
 | NRL (longint) | 0.09 s | 0.10 s | |
-| Interface Age | 4.10 s | 3.96 s | 4.03 s |
+| Interface Age | 3.78 s | 2.00 s | 3.81 s |
 
 ## Open issues
 
