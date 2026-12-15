@@ -4856,6 +4856,7 @@ unit AsmGen
 
     genStatement()
     {
+        STZ piArmed
         piBefore();
         nodeType();
         switch (A)
@@ -5311,6 +5312,8 @@ unit AsmGen
     const byte rNodeH    = 48;
     const byte rYb       = 52;      // the Y loop's byte: -(a's high + borrow), for v = Y + q (one Y loop at a time)
     const byte rFuse     = 53;      // 1: a for's next is being written; 2: it wrote only INY (piBottom finishes it)
+    const byte[] piCarry = { 0 };   // an in-order loop's level + 1: C at its top is what its steps' CLC or SEC sets
+    const byte[] piArmed = { 0 };   // a step's level + 1 when nothing has been written after it (A holds p's high byte)
     const byte[] piRec   = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                              0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
 
@@ -6382,6 +6385,10 @@ unit AsmGen
     {
         LDX gK
         opLine();
+        ar16Bytes();
+    }
+    ar16Bytes()
+    {
         LDA #0
         ar16Byte();
         LDA #1
@@ -6734,9 +6741,27 @@ unit AsmGen
         TXA
         loopKind();
         openBlock();
+        STZ piCarry
+        LDX piCur
+        LDA piRec+rFlags, X
+        AND #fEq
+        if (Z)
+        {
+            // in order: C as a step's CLC (up) or SEC (down) leaves it, so a step that
+            // nothing touching C comes before needs neither (piStepOf)
+            LDA piRec+rFlags, X
+            LDX #Op.Clc
+            AND #fDown
+            if (NZ) { LDX #Op.Sec }
+            opLine();
+            LDX piCur
+            INX
+            STX piCarry
+        }
         LDX piCur
         LDA piRec+rLabel, X
         labelLine();
+        STZ AsmOut.Touched
         piNode();
         nodeType();
         PHA
@@ -6758,6 +6783,7 @@ unit AsmGen
             isNull();
             if (NZ)
             {
+                STZ piArmed
                 INC piRec+rFuse
                 genEffect();
             }
@@ -7165,43 +7191,72 @@ unit AsmGen
         }
         else
         {
-            // in order: p - end (p >= end, p < end) or end - p (end >= p, end < p)
-            LDA piRec+rSlot, X
-            STA gLeft
-            INC A
-            INC A
-            STA gRight
-            LDA piRec+rFlags, X
-            AND #(fDown | fStrict)
-            if (NZ) { CMP #(fDown | fStrict) }
-            if (Z)
+            // in order, the high bytes first (A holds p's after a step written last):
+            // up BCC Lnn, BNE Lnn+1, LDA p, CMP end, BCC Lnn, (<=) BNE Lnn+1, CLC, BCC Lnn;
+            // down BCC Lnn+1, BNE Lnn, LDA p, CMP end, (>) BEQ Lnn+1, BCS Lnn
+            LDX piArmed
+            DEX
+            CPX piCur
+            if (NZ)
             {
-                LDA gLeft
-                LDX gRight
-                STA gRight
-                STX gLeft
+                LDX #Op.Lda
+                LDA #1
+                piSlotOp();
             }
-            LDX #Op.Lda
-            LDA gLeft
-            opZp();
             LDX #Op.Cmp
-            LDA gRight
-            opZp();
-            LDX #Op.Lda
-            LDA gLeft
-            INC A
-            opZp();
-            LDX #Op.Sbc
-            LDA gRight
-            INC A
-            opZp();
+            LDA #3
+            piSlotOp();
             LDY piCur
-            LDX #Op.Bcs
+            LDA piRec+rFlags, Y
+            AND #fDown
+            LSR A
+            STA piTmp                   // 1: down
+            LDX #Op.Bcc
+            piBr();
+            LDA piTmp
+            EOR #1
+            LDX #Op.Bne
+            piBr();
+            LDX #Op.Lda
+            LDA #0
+            piSlotOp();
+            LDX #Op.Cmp
+            LDA #2
+            piSlotOp();
+            LDY piCur
             LDA piRec+rFlags, Y
             AND #fStrict
-            if (NZ) { LDX #Op.Bcc }
-            LDA piRec+rLabel, Y
-            opLabel();
+            LDX piTmp
+            if (NZ)
+            {
+                // down: (>) BEQ Lnn+1, BCS Lnn
+                TAX
+                if (NZ)
+                {
+                    LDX #Op.Beq
+                    piExit();
+                }
+                LDX #Op.Bcs
+                LDA #0
+                piBr();
+                return;
+            }
+            // up: BCC Lnn; <= then BNE Lnn+1, CLC, BCC Lnn (C clear at the top)
+            PHA
+            LDX #Op.Bcc
+            LDA #0
+            piBr();
+            PLA
+            if (Z)
+            {
+                LDX #Op.Bne
+                piExit();
+                LDX #Op.Clc
+                opLine();
+                LDX #Op.Bcc
+                LDA #0
+                piBr();
+            }
         }
     }
     // LDA p+A, CMP end+A, BNE Lnn (CPY end for the low byte in Y)
@@ -7223,10 +7278,9 @@ unit AsmGen
     }
     piEqBne()
     {
-        LDX piCur
-        LDA piRec+rLabel, X
         LDX #Op.Bne
-        opLabel();
+        LDA #0
+        piBr();
     }
 
     // The expression in IDX steps a pointer loop's variable? Writes the step of p: C set.
@@ -7301,9 +7355,16 @@ unit AsmGen
         }
         STA gOp
         PHX
-        ar16();
+        LDX piCur
+        INX
+        CPX piCarry                 // (piCheck: every step goes the loop's way)
+        if (Z) { LDA AsmOut.Touched }
+        if (Z) { ar16Bytes(); } else { ar16(); }
         PLX
         piExit();
+        LDX piCur
+        INX
+        STX piArmed
         SEC
     }
 
@@ -7389,9 +7450,15 @@ unit AsmGen
     // The branch X to the place after level piCur's loop (Lnn+1)
     piExit()
     {
+        LDA #1
+        piBr();
+    }
+    // The branch X to level piCur's Lnn + A (A 0: its top, 1: the place after it)
+    piBr()
+    {
         LDY piCur
-        LDA piRec+rLabel, Y
-        INC A
+        CLC
+        ADC piRec+rLabel, Y
         opLabel();
     }
 
