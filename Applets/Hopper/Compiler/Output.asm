@@ -651,13 +651,7 @@ unit Output
             LDY #7
             part();
             Space();
-            LDY #10
-            LDA [Emit.scan], Y
-            STA ZP.ACCL
-            INY
-            LDA [Emit.scan], Y
-            STA ZP.ACCH
-            Number();
+            constant();
             label();
             return;
         }
@@ -674,13 +668,7 @@ unit Output
         LDY #(sPushI / 256)
         String();
         Space();
-        LDY #10
-        LDA [Emit.scan], Y
-        STA ZP.ACCL
-        INY
-        LDA [Emit.scan], Y
-        STA ZP.ACCH
-        Number();
+        constant();
         NewLine();
         indent();
         LDY #2
@@ -694,6 +682,32 @@ unit Output
         LDY #(sJnz / 256)
         String();
         label();
+    }
+
+    // a JxxLI's constant, with its sign when it is negative
+    constant()
+    {
+        LDY #10
+        LDA [Emit.scan], Y
+        STA ZP.ACCL
+        INY
+        LDA [Emit.scan], Y
+        STA ZP.ACCH
+        LDY #3
+        LDA [Emit.scan], Y
+        if (NZ)
+        {
+            LDA #'-'
+            Char();
+            SEC
+            LDA #0
+            SBC ZP.ACCL
+            STA ZP.ACCL
+            LDA #0
+            SBC ZP.ACCH
+            STA ZP.ACCH
+        }
+        Number();
     }
 
     // A = the comparison that gives a compare-and-jump's bool (Emitter.CompareOf)

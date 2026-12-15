@@ -22,6 +22,11 @@ unit Gen
     const uint q         = genSlots+11;     // a pointer
     const byte qL        = genSlots+11;
     const byte qH        = genSlots+12;
+    const byte JumpToL   = genSlots+13;     // JumpIf's label
+    const byte JumpToH   = genSlots+14;
+    const byte when      = genSlots+15;     // JumpIf's: jump when the condition is this (0 or 1)
+    const byte op        = genSlots+16;
+    const byte work      = genSlots+17;
 
     // what a name means (Bind's)
     const byte BVariable = 1;
@@ -54,6 +59,7 @@ unit Gen
     const byte[] StringCount = { 0 };
 
     const string errNotYet  = "hc3: not supported yet on the board's compiler";
+    const byte[] emptyText  = { 0 };
     const string errStrings = "hc3: too many strings";
 
     NotYet()
@@ -92,38 +98,11 @@ unit Gen
         STA xL
     }
 
-    // A = the type of x (Infer, from what hc2 worked out)
+    // A = the type of x where hc2 bound it (Infer: written on the node)
     Infer()
     {
-        LDY #Ast.Fold
+        LDY #Ast.Type
         LDA [x], Y
-        CMP #Types.None
-        if (NZ) { return; }
-        KindOf();
-        CMP #Ast.XName
-        if (Z)
-        {
-            LDY #Ast.Bind
-            LDA [x], Y
-            CMP #BVariable
-            if (NZ) { NotYet(); }
-            LDY #Ast.Ref
-            LDA [x], Y
-            TAX
-            LDA varType, X
-            return;
-        }
-        CMP #Ast.XCall
-        if (Z)
-        {
-            LDY #Ast.C
-            Field();
-            HstIn.Record();
-            LDY #HstIn.RType
-            LDA [ZP.IDX], Y
-            return;
-        }
-        NotYet();
     }
 
     // ---- code ----
@@ -240,20 +219,13 @@ unit Gen
     EmitAs()
     {
         PHA                         // the target
-        LDA expected
-        PHA
-        TSX
-        LDA 0x0102, X               // the target
-        STA expected
         Emit();                     // A its type
         PHA
         TSX
-        LDA 0x0103, X               // the target (under the type and the old expected)
+        LDA 0x0102, X               // the target
         TAX
         PLA
         widen();
-        PLA
-        STA expected
         PLA
     }
 
@@ -355,6 +327,12 @@ unit Gen
                 PLA
                 return;
             }
+            case Ast.XBinary:
+            {
+                emitBinary();
+                PLA
+                return;
+            }
         }
         NotYet();
     }
@@ -438,6 +416,12 @@ unit Gen
         HstIn.InFile();
         STA ZP.TOP2
         STY ZP.TOP3
+        labelOf();
+    }
+
+    // A = the label number of the text at TOP2/3 (a length, then the characters)
+    labelOf()
+    {
         LDX #0
         loop
         {
@@ -519,5 +503,669 @@ unit Gen
         STZ Emit.Value1H
         STZ Emit.Part2
         Emit.Op();
+    }
+
+    // ---- operators ----
+
+    // EmitBinary: the binary x, its operands' types (C: left, right) and work type (D) as hc2
+    // wrote them
+    emitBinary()
+    {
+        LDY #Ast.E
+        LDA [x], Y
+        AND #0x7F
+        CMP #Tokens.SAndAnd
+        if (NZ) { CMP #Tokens.SOrOr }
+        if (Z)
+        {
+            // && ||: their bool from the jumps
+            Emit.NewLabel();
+            LDA Emit.LabelL
+            PHA
+            LDA Emit.LabelH
+            PHA                     // no
+            Emit.NewLabel();
+            LDA Emit.LabelL
+            PHA
+            LDA Emit.LabelH
+            PHA                     // end
+            TSX
+            LDA 0x0104, X
+            STA JumpToL
+            LDA 0x0103, X
+            STA JumpToH
+            LDA #0
+            JumpIf();
+            LDA #OpCodes.OpCode.PUSHI1
+            Op();
+            TSX
+            LDA 0x0102, X
+            STA JumpToL
+            LDA 0x0101, X
+            STA JumpToH
+            jumpAlways();
+            TSX
+            LDA 0x0104, X
+            STA Emit.LabelL
+            LDA 0x0103, X
+            STA Emit.LabelH
+            Emit.Label();           // no
+            LDA #OpCodes.OpCode.PUSHI0
+            Op();
+            PLA
+            STA Emit.LabelH
+            PLA
+            STA Emit.LabelL
+            Emit.Label();           // end
+            PLA
+            PLA
+            return;
+        }
+        LDY #Ast.Type
+        LDA [x], Y
+        CMP #Types.String
+        if (Z)
+        {
+            // + on strings and chars
+            LDY #Ast.C
+            LDA [x], Y
+            CMP #Types.Char
+            if (Z)
+            {
+                LDA #(emptyText % 256)
+                STA ZP.TOP2
+                LDA #(emptyText / 256)
+                STA ZP.TOP3
+                labelOf();
+                TAY
+                LDA #OpCodes.OpCode.PUSHC
+                LDX #Emit.PString
+                opPart();
+                LDY #Ast.A
+                LDA #Types.None
+                child();
+                LDA #OpCodes.OpCode.SCATC
+                Op();
+            }
+            else
+            {
+                LDY #Ast.A
+                LDA #Types.None
+                child();
+            }
+            LDY #Ast.B
+            LDA #Types.None
+            child();
+            LDY #(Ast.C + 1)
+            LDA [x], Y
+            CMP #Types.Char
+            if (Z) { LDA #OpCodes.OpCode.SCATC } else { LDA #OpCodes.OpCode.SCAT }
+            Op();
+            return;
+        }
+        LDY #Ast.E
+        LDA [x], Y
+        AND #0x7F
+        STA op
+        LDY #Ast.D
+        LDA [x], Y
+        STA work
+        LDA op
+        compareIndex();
+        if (C)
+        {
+            LDY #Ast.A
+            LDA work
+            ORA #0x80
+            child();
+            LDY #Ast.B
+            LDA work
+            ORA #0x80
+            child();
+            LDY #Ast.E
+            LDA [x], Y
+            AND #0x7F
+            STA op
+            LDY #Ast.D
+            LDA [x], Y
+            STA work
+            CMP #Types.String
+            if (Z)
+            {
+                LDA #OpCodes.OpCode.SEQ
+                Op();
+                LDA op
+                CMP #Tokens.SNotEq
+                if (Z) { LDA #OpCodes.OpCode.NOT Op(); }
+                return;
+            }
+            LDA op
+            compareIndex();
+            compareOp();
+            return;
+        }
+        LDA op
+        CMP #Tokens.SShiftLeft
+        if (NZ) { CMP #Tokens.SShiftRight }
+        if (Z)
+        {
+            LDY #Ast.A
+            LDA #Types.None
+            child();
+            LDY #Ast.B
+            LDA #Types.None
+            child();
+            arithmetic();
+            return;
+        }
+        // + or - a constant 1 to 255 in int or uint: ADDI, ADDUI, SUBI, SUBUI
+        LDA op
+        CMP #Tokens.SPlus
+        if (NZ) { CMP #Tokens.SMinus }
+        if (Z)
+        {
+            LDA work
+            CMP #Types.Int
+            if (NZ) { CMP #Types.UInt }
+            if (Z)
+            {
+                LDY #Ast.B
+                LDA [x], Y
+                STA ZP.IDYL
+                INY
+                LDA [x], Y
+                STA ZP.IDYH
+                LDY #Ast.Fold
+                LDA [ZP.IDY], Y
+                CMP #Types.None
+                if (NZ)
+                {
+                    LDY #(Ast.Value + 3)
+                    LDA [ZP.IDY], Y
+                    DEY
+                    ORA [ZP.IDY], Y
+                    DEY
+                    ORA [ZP.IDY], Y
+                    if (Z)
+                    {
+                        DEY
+                        LDA [ZP.IDY], Y
+                        if (NZ)
+                        {
+                            PHA
+                            LDY #Ast.A
+                            LDA work
+                            ORA #0x80
+                            child();
+                            LDY #Ast.E
+                            LDA [x], Y
+                            AND #0x7F
+                            CMP #Tokens.SPlus
+                            if (Z)
+                            {
+                                LDY #Ast.D
+                                LDA [x], Y
+                                CMP #Types.Int
+                                if (Z) { LDA #OpCodes.OpCode.ADDI } else { LDA #OpCodes.OpCode.ADDUI }
+                            }
+                            else
+                            {
+                                LDY #Ast.D
+                                LDA [x], Y
+                                CMP #Types.Int
+                                if (Z) { LDA #OpCodes.OpCode.SUBI } else { LDA #OpCodes.OpCode.SUBUI }
+                            }
+                            PLY
+                            LDX #Emit.PNumber
+                            opPart();
+                            return;
+                        }
+                    }
+                }
+            }
+        }
+        LDY #Ast.A
+        LDA work
+        ORA #0x80
+        child();
+        LDY #Ast.B
+        LDA work
+        ORA #0x80
+        child();
+        arithmetic();
+    }
+
+    // the field Y of x emitted (A: the type expected, Types.None for none; bit 7: EmitAs it);
+    // x kept
+    child()
+    {
+        PHA
+        LDA xL
+        PHA
+        LDA xH
+        PHA
+        Down();
+        TSX
+        LDA 0x0103, X
+        CMP #Types.None
+        if (Z) { Emit(); }
+        else
+        {
+            AND #0x7F
+            EmitAs();
+        }
+        PLA
+        STA xH
+        PLA
+        STA xL
+        PLA
+    }
+
+    // the arithmetic op of the binary x (ArithmeticOp: its operator, its work type)
+    arithmetic()
+    {
+        LDY #Ast.E
+        LDA [x], Y
+        AND #0x7F
+        CMP #Tokens.SAnd
+        if (Z) { LDA #OpCodes.OpCode.AND Op(); return; }
+        CMP #Tokens.SOr
+        if (Z) { LDA #OpCodes.OpCode.OR Op(); return; }
+        CMP #Tokens.SXor
+        if (Z) { LDA #OpCodes.OpCode.XOR Op(); return; }
+        CMP #Tokens.SShiftLeft
+        if (Z) { LDA #OpCodes.OpCode.SHL Op(); return; }
+        CMP #Tokens.SShiftRight
+        if (Z) { LDA #OpCodes.OpCode.SHR Op(); return; }
+        SEC
+        SBC #Tokens.SPlus           // 0 + 1 - 2 * 3 / 4 %
+        STA t0
+        LDY #Ast.D
+        LDA [x], Y
+        Types.Kind();
+        CMP #Types.KInt
+        if (Z) { LDX t0 LDA intOps, X Op(); return; }
+        CMP #Types.KUInt
+        if (Z) { LDX t0 LDA uintOps, X Op(); return; }
+        CMP #Types.KLong
+        if (Z) { LDX t0 LDA longOps, X extOp(); return; }
+        LDX t0
+        LDA floatOps, X
+        extOp();
+    }
+
+    const byte[] intOps   = { OpCodes.OpCode.ADD, OpCodes.OpCode.SUB, OpCodes.OpCode.MUL, OpCodes.OpCode.DIV, OpCodes.OpCode.MOD };
+    const byte[] uintOps  = { OpCodes.OpCode.ADDU, OpCodes.OpCode.SUBU, OpCodes.OpCode.MULU, OpCodes.OpCode.DIVU, OpCodes.OpCode.MODU };
+    const byte[] longOps  = { OpCodes.ExtOpCode.ADDL, OpCodes.ExtOpCode.SUBL, OpCodes.ExtOpCode.MULL, OpCodes.ExtOpCode.DIVL, OpCodes.ExtOpCode.MODL };
+    const byte[] floatOps = { OpCodes.ExtOpCode.FADD, OpCodes.ExtOpCode.FSUB, OpCodes.ExtOpCode.FMUL, OpCodes.ExtOpCode.FDIV, OpCodes.ExtOpCode.FADD };
+
+    // C set and A its place (== 0, != 1, < 2, <= 3, > 4, >= 5) if the operator A compares
+    compareIndex()
+    {
+        LDX #0
+        loop
+        {
+            CMP comparisons, X
+            if (Z) { TXA SEC return; }
+            INX
+            CPX #6
+            if (Z) { CLC return; }
+        }
+    }
+
+    const byte[] comparisons = { Tokens.SEqEq, Tokens.SNotEq, Tokens.SLess, Tokens.SLessEq, Tokens.SGreater, Tokens.SGreaterEq };
+    const byte[] inverses    = { 1, 0, 5, 4, 3, 2 };
+
+    // the comparison A (its place) that leaves a bool, in the type work (CompareOp)
+    compareOp()
+    {
+        TAX
+        LDA work
+        Types.Kind();
+        CMP #Types.KFloat
+        if (Z) { LDA floatCompares, X extOp(); return; }
+        CMP #Types.KLong
+        if (Z) { LDA longCompares, X extOp(); return; }
+        PHX
+        LDA work
+        Types.IsUnsignedWord();
+        PLX
+        if (C) { LDA unsignedCompares, X } else { LDA signedCompares, X }
+        Op();
+    }
+
+    const byte[] signedCompares   = { OpCodes.OpCode.EQ, OpCodes.OpCode.NE, OpCodes.OpCode.LT, OpCodes.OpCode.LE, OpCodes.OpCode.GT, OpCodes.OpCode.GE };
+    const byte[] unsignedCompares = { OpCodes.OpCode.EQ, OpCodes.OpCode.NE, OpCodes.OpCode.LTU, OpCodes.OpCode.LEU, OpCodes.OpCode.GTU, OpCodes.OpCode.GEU };
+    const byte[] longCompares     = { OpCodes.ExtOpCode.EQL, OpCodes.ExtOpCode.NEL, OpCodes.ExtOpCode.LTL, OpCodes.ExtOpCode.LEL, OpCodes.ExtOpCode.GTL, OpCodes.ExtOpCode.GEL };
+    const byte[] floatCompares    = { OpCodes.ExtOpCode.FEQ, OpCodes.ExtOpCode.FNE, OpCodes.ExtOpCode.FLT, OpCodes.ExtOpCode.FLE, OpCodes.ExtOpCode.FGT, OpCodes.ExtOpCode.FGE };
+    const byte[] signedJumps      = { OpCodes.OpCode.JEQ, OpCodes.OpCode.JNE, OpCodes.OpCode.JLT, OpCodes.OpCode.JLE, OpCodes.OpCode.JGT, OpCodes.OpCode.JGE };
+    const byte[] unsignedJumps    = { OpCodes.OpCode.JEQ, OpCodes.OpCode.JNE, OpCodes.OpCode.JLTU, OpCodes.OpCode.JLEU, OpCodes.OpCode.JGTU, OpCodes.OpCode.JGEU };
+    const byte[] signedLocals     = { OpCodes.OpCode.JEQLI, OpCodes.OpCode.JNELI, OpCodes.OpCode.JLTLI, OpCodes.OpCode.JLELI, OpCodes.OpCode.JGTLI, OpCodes.OpCode.JGELI };
+    const byte[] unsignedLocals   = { OpCodes.OpCode.JEQLI, OpCodes.OpCode.JNELI, OpCodes.OpCode.JLTULI, OpCodes.OpCode.JLEULI, OpCodes.OpCode.JGTULI, OpCodes.OpCode.JGEULI };
+
+    // ---- jumps ----
+
+    // a jump to JumpTo always
+    jumpAlways()
+    {
+        LDA #Emit.JAlways
+        STA Emit.JumpKind
+        LDA JumpToL
+        STA Emit.LabelL
+        LDA JumpToH
+        STA Emit.LabelH
+        Emit.Jump();
+    }
+
+    // Jumps to JumpTo when the condition x is A (0 or 1) (JumpIf)
+    JumpIf()
+    {
+        STA when
+        LDY #Ast.Fold
+        LDA [x], Y
+        CMP #Types.None
+        if (NZ)
+        {
+            LDY #Ast.Value
+            LDA [x], Y
+            if (NZ) { LDA #1 }
+            CMP when
+            if (Z) { jumpAlways(); }
+            return;
+        }
+        KindOf();
+        CMP #Ast.XBinary
+        if (Z)
+        {
+            LDY #Ast.E
+            LDA [x], Y
+            AND #0x7F
+            CMP #Tokens.SAndAnd
+            if (Z) { LDA #1 andOr(); return; }
+            CMP #Tokens.SOrOr
+            if (Z) { LDA #0 andOr(); return; }
+            compareIndex();
+            if (C)
+            {
+                STA op
+                LDY #Ast.D
+                LDA [x], Y
+                STA work
+                Types.Slots();
+                CMP #1
+                if (Z)
+                {
+                    LDA work
+                    Types.IsObject();
+                    if (NC)
+                    {
+                        compareJump();
+                        return;
+                    }
+                }
+            }
+        }
+        LDA #Types.Bool
+        EmitAs();
+        LDA when
+        if (NZ) { LDA #Emit.JIfNotZero } else { LDA #Emit.JIfZero }
+        jumpKind();
+    }
+
+    // a jump of kind A to JumpTo
+    jumpKind()
+    {
+        STA Emit.JumpKind
+        LDA JumpToL
+        STA Emit.LabelL
+        LDA JumpToH
+        STA Emit.LabelH
+        Emit.Jump();
+    }
+
+    // && (A 1) or || (A 0) in a condition: when A differs from when, either side decides
+    andOr()
+    {
+        CMP when
+        if (NZ)
+        {
+            LDA when
+            PHA
+            LDY #Ast.A
+            jumpSide();
+            PLA
+            STA when
+            LDY #Ast.B
+            jumpSide();
+            return;
+        }
+        // both sides decide: the left's opposite skips the right
+        LDA JumpToL
+        PHA
+        LDA JumpToH
+        PHA
+        LDA when
+        PHA
+        Emit.NewLabel();
+        LDA Emit.LabelL
+        STA JumpToL
+        PHA
+        LDA Emit.LabelH
+        STA JumpToH
+        PHA                         // skip
+        TSX
+        LDA 0x0103, X
+        EOR #1
+        STA when
+        LDY #Ast.A
+        jumpSide();
+        PLA
+        STA ZP.TOP1
+        PLA
+        STA ZP.TOP0                 // skip
+        PLA
+        STA when
+        PLA
+        STA JumpToH
+        PLA
+        STA JumpToL
+        LDA ZP.TOP0
+        PHA
+        LDA ZP.TOP1
+        PHA
+        LDY #Ast.B
+        jumpSide();
+        PLA
+        STA Emit.LabelH
+        PLA
+        STA Emit.LabelL
+        Emit.Label();
+    }
+
+    // JumpIf on the field Y of x (to JumpTo, when as it is); x, JumpTo kept
+    jumpSide()
+    {
+        LDA xL
+        PHA
+        LDA xH
+        PHA
+        LDA JumpToL
+        PHA
+        LDA JumpToH
+        PHA
+        Down();
+        LDA when
+        JumpIf();
+        PLA
+        STA JumpToH
+        PLA
+        STA JumpToL
+        PLA
+        STA xH
+        PLA
+        STA xL
+    }
+
+    // a comparison x (its place op, its one-word work type) as a jump: a local against a
+    // constant (JxxLI), against 0 (JZ, JNZ), or its operands and a compare-and-jump
+    compareJump()
+    {
+        LDA when
+        if (Z)
+        {
+            LDX op
+            LDA inverses, X
+            STA op
+        }
+        // the right a constant?
+        LDY #Ast.B
+        LDA [x], Y
+        STA ZP.IDYL
+        INY
+        LDA [x], Y
+        STA ZP.IDYH
+        LDY #Ast.Fold
+        LDA [ZP.IDY], Y
+        CMP #Types.None
+        if (NZ)
+        {
+            plainLocal();           // X the variable
+            if (C)
+            {
+                // JxxLI slot constant label
+                PHX
+                LDA work
+                Types.IsUnsignedWord();
+                PLX
+                LDY op
+                if (C) { LDA unsignedLocals, Y } else { LDA signedLocals, Y }
+                STA Emit.Compare
+                LDA varPart, X
+                STA Emit.Part1
+                LDA varSlot, X
+                STA Emit.Value1L
+                STZ Emit.Value1H
+                LDY #Ast.Value
+                LDA [ZP.IDY], Y
+                STA Emit.Value2L
+                INY
+                LDA [ZP.IDY], Y
+                STA Emit.Value2H
+                // a negative constant in a signed compare: written with its sign
+                STZ Emit.Part2
+                LDA work
+                Types.IsUnsignedWord();
+                if (NC)
+                {
+                    LDY #(Ast.Value + 3)
+                    LDA [ZP.IDY], Y
+                    if (MI) { LDA #1 STA Emit.Part2 }
+                }
+                LDA #Emit.JCompareLocal
+                jumpKind();
+                return;
+            }
+            // == 0 and != 0: JZ, JNZ
+            LDY #Ast.Value
+            LDA [ZP.IDY], Y
+            INY
+            ORA [ZP.IDY], Y
+            INY
+            ORA [ZP.IDY], Y
+            INY
+            ORA [ZP.IDY], Y
+            if (Z)
+            {
+                LDA op
+                CMP #2
+                if (NC)
+                {
+                    // op (== 0, != 1) as it is now: JIfZero for ==
+                    PHA
+                    LDY #Ast.A
+                    LDA work
+                    ORA #0x80
+                    child();
+                    PLA
+                    if (Z) { LDA #Emit.JIfZero } else { LDA #Emit.JIfNotZero }
+                    jumpKind();
+                    return;
+                }
+            }
+        }
+        LDY #Ast.A
+        LDA work
+        ORA #0x80
+        child();
+        LDY #Ast.B
+        LDA work
+        ORA #0x80
+        child();
+        LDA work
+        Types.IsUnsignedWord();
+        LDX op
+        if (C) { LDA unsignedJumps, X } else { LDA signedJumps, X }
+        STA Emit.Compare
+        LDA #Emit.JCompare
+        jumpKind();
+    }
+
+    // C set if the left of x is a local or an argument (not ref) holding one word, X its number
+    // (PlainLocal)
+    plainLocal()
+    {
+        LDY #Ast.A
+        LDA [x], Y
+        STA ZP.IDXL
+        INY
+        LDA [x], Y
+        STA ZP.IDXH
+        LDA [ZP.IDX]
+        CMP #Ast.XName
+        if (NZ) { CLC return; }
+        LDY #Ast.Bind
+        LDA [ZP.IDX], Y
+        CMP #BVariable
+        if (NZ) { CLC return; }
+        LDY #Ast.Ref
+        LDA [ZP.IDX], Y
+        TAX
+        LDA varRef, X
+        if (NZ) { CLC return; }
+        LDA varType, X
+        PHX
+        PHA
+        Types.IsObject();
+        PLA
+        PLX
+        if (C) { CLC return; }
+        PHX
+        Types.Slots();
+        PLX
+        CMP #1
+        if (NZ) { CLC return; }
+        SEC
+    }
+
+    // ---- stores ----
+
+    // the value on the stack into variable X (Store)
+    Store()
+    {
+        LDA varRef, X
+        if (NZ) { LDA #OpCodes.OpCode.STRL loadSlot(); return; }
+        LDA varType, X
+        PHX
+        PHA
+        Types.IsObject();
+        PLA
+        PLX
+        if (C) { LDA #OpCodes.OpCode.STLR loadSlot(); return; }
+        PHX
+        Types.Slots();
+        PLX
+        CMP #2
+        if (Z) { LDA #OpCodes.OpCode.STLL } else { LDA #OpCodes.OpCode.STL }
+        loadSlot();
     }
 }

@@ -427,13 +427,15 @@ the specification: each pass follows its functions one for one.
   5.5 M cycles (0.37 s); `Files` (15 files) 8.5 M (0.58 s). A method's body is stepped over by its
   braces, so a mistake inside a body is found when it is compiled (the IDE reports it for every body).
 - **Being built**: `hc2` (`Ast`, `Parse`, `Types`, `Decls2`, `Expr`, `Spell`, `Bind`, `HstOut`;
-  13.5 KB so far) and `hc3` (`Ast`, `Types`, `HstIn`, `Gen`, `Stmt`, `Emit`, `Output`; 8.1 KB so
-  far), with what both use in `Pass`. They compile Hello: `hc`, `hc2`, `hc3` and `hasm` make it
-  byte for byte as the IDE does (`Hc2Tests`), `hc2` to `hasm` in 1.8 M cycles. `NAME.hst` holds
-  each method's trees as hc2 left them (at a fixed address, `Ast.Area`, so hc3 puts them back
-  there and their links still hold), the types hc2 made, and each declaration hc3 needs: its kind,
-  type, label, parameters and, for a system method, its VM code. None of the three is in `/bin`
-  until the samples and benchmarks compile.
+  16.2 KB so far) and `hc3` (`Ast`, `Types`, `HstIn`, `Gen`, `Stmt`, `Emit`, `Output`; 9.8 KB so
+  far), with what both use in `Pass`. They compile Hello and Fibo: `hc`, `hc2`, `hc3` and `hasm`
+  make each byte for byte as the IDE does (`Hc2Tests`), `hc2` to `hasm` in 1.9 and 2.6 M cycles.
+  `hc2` walks each body as the IDE's `Emit` does and writes on each expression the type it has
+  there (a binary's operand and work types too); `NAME.hst` holds each method's trees as hc2 left
+  them (at a fixed address, `Ast.Area`, so hc3 puts them back there and their links still hold),
+  the types hc2 made, and each declaration hc3 needs: its kind, type, label, parameters and, for a
+  system method, its VM code. None of the three is in `/bin` until the samples and benchmarks
+  compile.
 - First limits (*estimates*, settled as the passes are built): 255 methods, 255 constants,
   4 KB of names (the library's qualified names take 1,358 bytes), a unit's text up to 16 KB, a
   method's code up to 2 KB.

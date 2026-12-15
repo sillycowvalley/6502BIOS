@@ -155,7 +155,7 @@ unit Stmt
         LDY #HstIn.RType
         LDA [ZP.IDX], Y
         CMP #Types.Void
-        if (NZ) { Gen.NotYet(); }   // a function's end: later
+        if (NZ) { finish(); return; }   // (hc2 found it cannot reach its end)
         Emit.EndsFlow();
         if (NC)
         {
@@ -213,13 +213,8 @@ unit Stmt
                 }
             }
             LDX Gen.t2
-            LDA Gen.varRef, X
-            if (NZ) { LDA #1 }      // a ref: its address, a slot
-            else
-            {
-                LDA Gen.varType, X
-                Types.Slots();
-            }
+            LDA Gen.varType, X
+            Types.Slots();
             CLC
             ADC Gen.ArgSlots
             STA Gen.ArgSlots
@@ -335,8 +330,191 @@ unit Stmt
                 callStatement();
                 return;
             }
+            case Ast.SLocal:
+            {
+                local();
+                return;
+            }
+            case Ast.SIf:
+            {
+                ifStatement();
+                return;
+            }
+            case Ast.SReturn:
+            {
+                returnStatement();
+                return;
+            }
         }
         Gen.NotYet();
+    }
+
+    // a local (NewLocal): its slot the next, its starting value stored
+    local()
+    {
+        LDY #Ast.Ref
+        LDA [Gen.x], Y
+        TAX
+        LDY #Ast.Type
+        LDA [Gen.x], Y
+        STA Gen.varType, X
+        STZ Gen.varRef, X
+        LDA #Emit.PNumber
+        STA Gen.varPart, X
+        LDA Gen.NextSlot
+        STA Gen.varSlot, X
+        LDA Gen.varType, X
+        PHX
+        PHA
+        Types.Slots();
+        CLC
+        ADC Gen.NextSlot
+        STA Gen.NextSlot
+        PLA
+        Types.IsObject();
+        if (C)
+        {
+            PLX
+            PHX
+            LDA #Emit.PNumber
+            LDY Gen.varSlot, X
+            addObjectSlot();
+        }
+        PLX
+        LDY #Ast.C
+        LDA [Gen.x], Y
+        INY
+        ORA [Gen.x], Y
+        if (Z)
+        {
+            // no starting value: an object's default, or 0 each time a loop comes round (later)
+            LDA Gen.varType, X
+            Types.IsObject();
+            if (C) { Gen.NotYet(); }
+            return;
+        }
+        PHX
+        LDA Gen.varType, X
+        PHA
+        LDY #Ast.C
+        Gen.Down();
+        PLA
+        Gen.EmitAs();
+        PLX
+        Gen.Store();
+    }
+
+    // if: the condition false jumps past then (to else)
+    ifStatement()
+    {
+        Emit.NewLabel();
+        LDA Emit.LabelL
+        STA Gen.JumpToL
+        PHA
+        LDA Emit.LabelH
+        STA Gen.JumpToH
+        PHA                         // otherwise
+        LDA Gen.xL
+        PHA
+        LDA Gen.xH
+        PHA
+        LDY #Ast.A
+        Gen.Down();
+        LDA #0
+        Gen.JumpIf();
+        TSX
+        LDA 0x0102, X
+        STA Gen.xL
+        LDA 0x0101, X
+        STA Gen.xH
+        LDY #Ast.B
+        Gen.Field();
+        Block();
+        PLA
+        STA Gen.xH
+        PLA
+        STA Gen.xL
+        LDY #Ast.C
+        LDA [Gen.x], Y
+        INY
+        ORA [Gen.x], Y
+        if (Z)
+        {
+            PLA
+            STA Emit.LabelH
+            PLA
+            STA Emit.LabelL
+            Emit.Label();
+            return;
+        }
+        // else: then jumps past it
+        Emit.NewLabel();
+        LDA Emit.LabelL
+        PHA
+        LDA Emit.LabelH
+        PHA                         // end
+        Emit.EndsFlow();
+        if (NC)
+        {
+            TSX
+            LDA 0x0102, X
+            STA Gen.JumpToL
+            LDA 0x0101, X
+            STA Gen.JumpToH
+            Gen.jumpAlways();
+        }
+        TSX
+        LDA 0x0104, X
+        STA Emit.LabelL
+        LDA 0x0103, X
+        STA Emit.LabelH
+        Emit.Label();               // otherwise
+        LDY #Ast.C
+        Gen.Field();
+        Statement();
+        PLA
+        STA Emit.LabelH
+        PLA
+        STA Emit.LabelL
+        Emit.Label();               // end
+        PLA
+        PLA
+    }
+
+    // return: its value as the method's result, every object slot let go, RET1, RET2 or RET
+    returnStatement()
+    {
+        LDA Gen.MethodL
+        STA ZP.ACCL
+        LDA Gen.MethodH
+        STA ZP.ACCH
+        HstIn.Record();
+        LDY #HstIn.RType
+        LDA [ZP.IDX], Y
+        PHA
+        CMP #Types.Void
+        if (NZ)
+        {
+            LDY #Ast.A
+            Gen.Down();
+            TSX
+            LDA 0x0101, X
+            Gen.EmitAs();
+        }
+        Emit.ReleaseAll();
+        PLA
+        PHA
+        Types.Slots();
+        TAX
+        PLA
+        LDA #OpCodes.OpCode.RET
+        CPX #1
+        if (Z) { LDA #OpCodes.OpCode.RET1 }
+        CPX #2
+        if (Z) { LDA #OpCodes.OpCode.RET2 }
+        LDX #Emit.PSlot
+        LDY Gen.ArgSlots
+        Gen.opPart();
     }
 
     // a call as a statement (hc2 has checked it answers no value)
