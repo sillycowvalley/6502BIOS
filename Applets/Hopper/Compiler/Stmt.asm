@@ -470,6 +470,11 @@ unit Stmt
                 assign();
                 return;
             }
+            case Ast.SSwitch:
+            {
+                switchStatement();
+                return;
+            }
             case Ast.SSeq:
             {
                 LDA Gen.xL
@@ -490,6 +495,368 @@ unit Stmt
             }
         }
         Gen.NotYet();
+    }
+
+    // ---- switch ----
+
+    // switch (Switch): the value in a hidden local, each label compared (JEQ; SEQ or EQL then
+    // JNZ; a range JLTU past it, JLEU in), then the default's jump, then each body
+    switchStatement()
+    {
+        // the hidden local: its slot the next
+        LDY #Ast.Ref
+        LDA [Gen.x], Y
+        TAX
+        LDY #Ast.Type
+        LDA [Gen.x], Y
+        STA Gen.varType, X
+        STZ Gen.varRef, X
+        LDA #Emit.PNumber
+        STA Gen.varPart, X
+        LDA Gen.NextSlot
+        STA Gen.varSlot, X
+        LDA Gen.varType, X
+        PHX
+        PHA
+        Types.Slots();
+        CLC
+        ADC Gen.NextSlot
+        STA Gen.NextSlot
+        PLA
+        Types.IsObject();
+        if (C)
+        {
+            PLX
+            PHX
+            LDA #Emit.PNumber
+            LDY Gen.varSlot, X
+            addObjectSlot();
+        }
+        LDA Gen.xL
+        PHA
+        LDA Gen.xH
+        PHA
+        LDY #Ast.A
+        Gen.Down();
+        Gen.Emit();
+        PLA
+        STA Gen.xH
+        PLA
+        STA Gen.xL
+        PLX
+        PHX
+        Gen.Store();
+        // end
+        Emit.NewLabel();
+        LDA Emit.LabelL
+        PHA
+        LDA Emit.LabelH
+        PHA                         // [var, endL, endH]
+        // each case's labels
+        LDY #Ast.B
+        LDA [Gen.x], Y
+        STA ZP.TOP0
+        INY
+        LDA [Gen.x], Y
+        STA ZP.TOP1
+        loop
+        {
+            LDA ZP.TOP0
+            ORA ZP.TOP1
+            if (Z) { break; }
+            Emit.NewLabel();        // its body's label, kept in the case (C)
+            LDY #Ast.C
+            LDA Emit.LabelL
+            STA [ZP.TOP0], Y
+            INY
+            LDA Emit.LabelH
+            STA [ZP.TOP0], Y
+            LDY #Ast.A
+            LDA [ZP.TOP0], Y
+            STA ZP.TOP2
+            INY
+            LDA [ZP.TOP0], Y
+            STA ZP.TOP3
+            loop
+            {
+                LDA ZP.TOP2
+                ORA ZP.TOP3
+                if (Z) { break; }
+                caseLabel();
+                LDY #Ast.Next
+                LDA [ZP.TOP2], Y
+                TAX
+                INY
+                LDA [ZP.TOP2], Y
+                STA ZP.TOP3
+                STX ZP.TOP2
+            }
+            LDY #Ast.Next
+            LDA [ZP.TOP0], Y
+            TAX
+            INY
+            LDA [ZP.TOP0], Y
+            STA ZP.TOP1
+            STX ZP.TOP0
+        }
+        // otherwise: the default's label, else end
+        LDY #Ast.C
+        LDA [Gen.x], Y
+        INY
+        ORA [Gen.x], Y
+        if (NZ)
+        {
+            Emit.NewLabel();
+        }
+        else
+        {
+            TSX
+            LDA 0x0102, X
+            STA Emit.LabelL
+            LDA 0x0101, X
+            STA Emit.LabelH
+        }
+        LDA Emit.LabelL
+        PHA
+        LDA Emit.LabelH
+        PHA                         // [var, end, otherwise]
+        LDA #Emit.JAlways
+        STA Emit.JumpKind
+        Emit.Jump();
+        // each body
+        LDY #Ast.B
+        LDA [Gen.x], Y
+        STA ZP.TOP0
+        INY
+        LDA [Gen.x], Y
+        STA ZP.TOP1
+        loop
+        {
+            LDA ZP.TOP0
+            ORA ZP.TOP1
+            if (Z) { break; }
+            LDY #Ast.C
+            LDA [ZP.TOP0], Y
+            STA Emit.LabelL
+            INY
+            LDA [ZP.TOP0], Y
+            STA Emit.LabelH
+            Emit.Label();
+            LDA ZP.TOP0
+            PHA
+            LDA ZP.TOP1
+            PHA
+            LDA Gen.xL
+            PHA
+            LDA Gen.xH
+            PHA
+            LDY #Ast.B
+            LDA [ZP.TOP0], Y
+            STA ZP.ACCL
+            INY
+            LDA [ZP.TOP0], Y
+            STA ZP.ACCH
+            Block();
+            PLA
+            STA Gen.xH
+            PLA
+            STA Gen.xL
+            Emit.EndsFlow();
+            if (NC)
+            {
+                TSX
+                LDA 0x0106, X       // end (under the case and otherwise)
+                STA Emit.LabelL
+                LDA 0x0105, X
+                STA Emit.LabelH
+                LDA #Emit.JAlways
+                STA Emit.JumpKind
+                Emit.Jump();
+            }
+            PLA
+            STA ZP.TOP1
+            PLA
+            STA ZP.TOP0
+            LDY #Ast.Next
+            LDA [ZP.TOP0], Y
+            TAX
+            INY
+            LDA [ZP.TOP0], Y
+            STA ZP.TOP1
+            STX ZP.TOP0
+        }
+        // the default
+        PLA
+        STA Emit.LabelH
+        PLA
+        STA Emit.LabelL
+        LDY #Ast.C
+        LDA [Gen.x], Y
+        INY
+        ORA [Gen.x], Y
+        if (NZ)
+        {
+            Emit.Label();
+            LDY #Ast.C
+            Gen.Field();
+            Block();
+        }
+        PLA
+        STA Emit.LabelH
+        PLA
+        STA Emit.LabelL
+        Emit.Label();               // end
+        PLA                         // (the variable)
+    }
+
+    // the label TOP2/3 of the case TOP0/1 (its body's label in its C); the switch's variable on
+    // the stack (under this call, the end and... : read from the switch x's Ref)
+    caseLabel()
+    {
+        LDY #Ast.B
+        LDA [ZP.TOP2], Y
+        INY
+        ORA [ZP.TOP2], Y
+        if (Z)
+        {
+            // one constant: the variable, the constant, then the compare
+            LDY #Ast.A
+            constantOf();
+            LDY #Ast.Type
+            LDA [Gen.x], Y
+            CMP #Types.String
+            if (Z)
+            {
+                LDA #OpCodes.OpCode.SEQ
+                Gen.Op();
+                LDA #Emit.JIfNotZero
+                toBody();
+                return;
+            }
+            CMP #Types.Long
+            if (Z)
+            {
+                LDA #OpCodes.ExtOpCode.EQL
+                Gen.extOp();
+                LDA #Emit.JIfNotZero
+                toBody();
+                return;
+            }
+            LDA #OpCodes.OpCode.JEQ
+            STA Emit.Compare
+            LDA #Emit.JCompare
+            toBody();
+            return;
+        }
+        // a range: below its low, on to the next; not above its high, the body
+        Emit.NewLabel();
+        LDA Emit.LabelL
+        PHA
+        LDA Emit.LabelH
+        PHA
+        LDY #Ast.A
+        constantOf();
+        LDA #OpCodes.OpCode.JLTU
+        STA Emit.Compare
+        LDA #Emit.JCompare
+        STA Emit.JumpKind
+        TSX
+        LDA 0x0102, X
+        STA Emit.LabelL
+        LDA 0x0101, X
+        STA Emit.LabelH
+        Emit.Jump();
+        LDY #Ast.B
+        constantOf();
+        LDA #OpCodes.OpCode.JLEU
+        STA Emit.Compare
+        LDA #Emit.JCompare
+        toBody();
+        PLA
+        STA Emit.LabelH
+        PLA
+        STA Emit.LabelL
+        Emit.Label();
+    }
+
+    // the switch's variable, then the constant at field Y of the label TOP2/3
+    constantOf()
+    {
+        LDA [ZP.TOP2], Y
+        PHA
+        INY
+        LDA [ZP.TOP2], Y
+        PHA
+        LDY #Ast.Ref
+        LDA [Gen.x], Y
+        TAX
+        loadVariable();
+        LDA Gen.xL
+        STA ZP.IDXL
+        LDA Gen.xH
+        STA ZP.IDXH
+        PLA
+        STA Gen.xH
+        PLA
+        STA Gen.xL
+        LDA ZP.IDXL
+        PHA
+        LDA ZP.IDXH
+        PHA
+        LDA ZP.TOP0
+        PHA
+        LDA ZP.TOP1
+        PHA
+        LDA ZP.TOP2
+        PHA
+        LDA ZP.TOP3
+        PHA
+        LDY #Ast.Type
+        LDA [Gen.x], Y
+        Gen.emitConstant();
+        PLA
+        STA ZP.TOP3
+        PLA
+        STA ZP.TOP2
+        PLA
+        STA ZP.TOP1
+        PLA
+        STA ZP.TOP0
+        PLA
+        STA Gen.xH
+        PLA
+        STA Gen.xL
+    }
+
+    // a jump of kind A to the case TOP0/1's body
+    toBody()
+    {
+        STA Emit.JumpKind
+        LDY #Ast.C
+        LDA [ZP.TOP0], Y
+        STA Emit.LabelL
+        INY
+        LDA [ZP.TOP0], Y
+        STA Emit.LabelH
+        Emit.Jump();
+    }
+
+    // variable X's value pushed (Load)
+    loadVariable()
+    {
+        LDA Gen.varType, X
+        PHX
+        PHA
+        Types.IsObject();
+        PLA
+        PLX
+        if (C) { LDA #OpCodes.OpCode.PUSHLR Gen.loadSlot(); return; }
+        PHX
+        Types.Slots();
+        PLX
+        CMP #2
+        if (Z) { LDA #OpCodes.OpCode.PUSHLL } else { LDA #OpCodes.OpCode.PUSHL }
+        Gen.loadSlot();
     }
 
     // ---- lists ----

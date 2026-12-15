@@ -11,6 +11,7 @@ program HC2
     uses "../../System/Args"
     uses "../../System/Print"
     uses "../../System/Long"
+    uses "../../System/Float"
     uses "../../System/File"
     uses "../../System/Memory"
     uses "../../System/ErrorFile"

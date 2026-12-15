@@ -76,8 +76,128 @@ public class Hc2Tests
     {
         string name = Path.GetFileNameWithoutExtension(program).ToLowerInvariant();
         var ide = HopperCompiler.Compile(TestPaths.Repo(program), new HopperOptions { Root = TestPaths.Repo("Applets/Hopper") });
+        SameAsTheIde(name, ide, Card());
+    }
+
+    /// <summary>Small programs, each for what the samples and benchmarks do not use.</summary>
+    public static readonly Dictionary<string, string> Probes = new()
+    {
+        ["consts"] = """
+            program Consts
+            {
+                uses "/Source/System/System"
+                uses "/Source/System/IO"
+                const string greeting = "Hello" + ", " + "World";
+                const float half = 1.0 / 2.0;
+                const float three = 3;
+                Hopper()
+                {
+                    float f = 2.5 * 4.0 - 1.0;
+                    float g = -half;
+                    bool b = 1.5 < 2.5;
+                    string s = greeting + '!';
+                    int i = int(7.9);
+                    float h = float(3) / 2;
+                    bool same = "ab" == "a" + "b";
+                    long big = long(100000) * 3;
+                    IO.WriteLn(s + i.ToString() + big.ToString());
+                    if (b && same && (f > g) && (h > three)) { IO.WriteLn("yes"); }
+                }
+            }
+            """,
+        ["enums"] = """
+            program Enums
+            {
+                uses "/Source/System/System"
+                uses "/Source/System/IO"
+                enum Color { Red, Green = 5, Blue }
+                flags Style { Bold = 1, Italic = 2, Under = 4 }
+                Hopper()
+                {
+                    Color c = Color.Blue;
+                    Style s = Style.Bold | Style.Under;
+                    int n = 5;
+                    Color d = Color(n);
+                    uint u = uint(c);
+                    if (c == Color.Blue) { IO.WriteLn("blue"); }
+                    if ((s & Style.Bold) != Style(0)) { IO.WriteLn("bold"); }
+                    Style t = ~Style.Italic;
+                    float f = float(n) * 2.0;
+                    int back = int(f);
+                    byte b = byte(f);
+                    long l = long(f);
+                    uint w = uint(f);
+                    float g = float(l);
+                    IO.WriteLn(u.ToString() + back.ToString());
+                }
+            }
+            """,
+        ["switches"] = """
+            program Switches
+            {
+                uses "/Source/System/System"
+                uses "/Source/System/IO"
+                int Classify(char ch)
+                {
+                    switch (ch)
+                    {
+                        case 'a'..'z': { return 1; }
+                        case '0', '1':
+                        case '2': { return 2; }
+                    }
+                    return 0;
+                }
+                string Name(uint n)
+                {
+                    switch (n)
+                    {
+                        case 1: { return "one"; }
+                        case 2, 3: { IO.WriteLn("few"); }
+                        default: { return "many"; }
+                    }
+                    return "two or three";
+                }
+                int Forever()
+                {
+                    loop
+                    {
+                        return 5;
+                    }
+                }
+                Hopper()
+                {
+                    string s = "b";
+                    switch (s)
+                    {
+                        case "a": { IO.WriteLn("A"); }
+                        case "b": { IO.WriteLn("B"); }
+                    }
+                    long l = 5;
+                    switch (l) { case 5: { IO.WriteLn("five"); } }
+                    IO.WriteLn(Name(2) + Classify('q').ToString() + Forever().ToString());
+                }
+            }
+            """,
+    };
+
+    [Theory]
+    [InlineData("consts")]
+    [InlineData("enums")]
+    [InlineData("switches")]
+    public void Hc2CompilesWhatTheIdeCompiles(string name)
+    {
+        string folder = Path.Combine(Path.GetTempPath(), "hc2probes");
+        Directory.CreateDirectory(folder);
+        string path = Path.Combine(folder, name + ".hs");
+        File.WriteAllText(path, Probes[name]);
+        var ide = HopperCompiler.Compile(path, new HopperOptions { Root = TestPaths.Repo("Applets/Hopper") });
+        SameAsTheIde(name, ide, Card(($"usr/src/hopper/{name}.hs", Probes[name])));
+    }
+
+    /// <summary>hc on the board makes the program the IDE made: its hasm source line for line, its bytes.</summary>
+    private void SameAsTheIde(string name, HopperResult ide, BiosMachine m)
+    {
         Assert.True(ide.Success, string.Join("\n", ide.Messages));
-        var m = Card();
         m.Command("cd /usr/src/hopper");
         // hc chains hc2, which chains hc3, which chains hasm
         string said = Run(m, "hc " + name);
