@@ -15,13 +15,14 @@ public sealed class AssemblerOptions
     /// <summary>
     /// The symbols for a board: version 3 gives <see cref="HopperSbcV3Defines"/> (its clock is 6 MHz);
     /// any other version gives v2's <see cref="HopperSbcV2Defines"/>, with <c>CPU_8MHZ</c> instead of
-    /// <c>CPU_14MHZ</c> at the 8 MHz bring-up clock.
+    /// <c>CPU_14MHZ</c> at the 8 MHz bring-up clock, and <c>CPU_10MHZ</c> at 10 MHz (slower GALs or SRAMs).
     /// </summary>
     public static string[] HopperSbcDefinesFor(int boardVersion, long clockHz = 14_000_000)
     {
         if (boardVersion == 3) return (string[])HopperSbcV3Defines.Clone();
         var defines = (string[])HopperSbcV2Defines.Clone();
         if (clockHz <= 8_000_000) defines[0] = "CPU_8MHZ";
+        else if (clockHz <= 10_000_000) defines[0] = "CPU_10MHZ";
         return defines;
     }
 

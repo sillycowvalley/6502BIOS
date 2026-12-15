@@ -484,6 +484,7 @@ public class ConditionalAssemblyTests
         Assert.Equal("E8", Source.AppletHex("#if defined(CPU_14MHZ) && defined(W65C22_VIA) && defined(UART_16C550) && !defined(ZEROPAGE_IO)\nINX\n#endif"));
         Assert.Equal(new[] { "CPU_14MHZ", "W65C22_VIA", "UART_16C550" }, AssemblerOptions.HopperSbcDefinesFor(2));
         Assert.Equal(new[] { "CPU_8MHZ", "W65C22_VIA", "UART_16C550" }, AssemblerOptions.HopperSbcDefinesFor(2, 8_000_000));
+        Assert.Equal(new[] { "CPU_10MHZ", "W65C22_VIA", "UART_16C550" }, AssemblerOptions.HopperSbcDefinesFor(2, 10_000_000));
         Assert.Equal(new[] { "CPU_6MHZ", "W65C22_VIA", "USB_FT245", "HOPPER_V3" }, AssemblerOptions.HopperSbcDefinesFor(3));
     }
 
