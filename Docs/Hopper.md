@@ -419,7 +419,7 @@ the specification: each pass follows its functions one for one.
   puts the samples and benchmarks in `/usr/src/hopper`.
 - `hc NAME` is one command: each pass chains the next as a quiet line, and `hasm` prints
   `NAME Created`. An error stops the chain, names `file(line)` and also writes `/.turbo.err`
-  while it is there, for `turbo`. There is no `-r` yet (`cc -r` runs the program it made).
+  while it is there, for `turbo`. `hc -r NAME` then runs the program.
 - **Built so far**: `hc` (`Applets/Hopper/Compiler`: `hc.asm`, `Lexer`, `FloatLiteral`, `Names`,
   `Tokens`, `Decls`), 10,457 bytes. `HcTests` hold it to the IDE: for each sample and benchmark the
   files read, in the IDE's order, their tokens byte for byte as the IDE's `Lexer` makes them (float
@@ -458,7 +458,7 @@ the specification: each pass follows its functions one for one.
 |---|---|
 | `edit` | As it is: it edits any text |
 | `he` | The Hopper editor: `edit` with Hopper and Hopper Assembly in colour and the mouse ([HopperEditor.md](HopperEditor.md)) |
-| `turbo` | Takes `.hs` beside `.c` and `.pas`: C runs `hc`, E (and a compile error) opens `he`; the sign-on names Hopper |
+| `turbo` | Built: takes `.hs` beside `.c` and `.pas`. C runs `hc`, R runs the program through `hvm`, E opens `he`, and a compile error opens `he` on its file (which may be a unit the program uses) and line; the sign-on names Hopper |
 | The IDE's debugger | Over Hopper source: `EmulatorSession` reads `CODE`, Y, X, `BP` and the call stack from the board, the line map gives the source line, a breakpoint is a patched opcode |
 | `hd` on the board | A debug build of the VM with a front end (breakpoints at lines, step over and into, the globals, the frame, the call stack), reading a line map `hc3 -g` writes beside the program (`NAME.hsm`), the source shown read-only; Reggie's debugger is its VM the same way (A33) |
 
