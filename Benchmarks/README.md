@@ -42,7 +42,7 @@ The card holds the sample in `/c`, with cc, asm and `/usr/include` beside it, an
 |---|---:|---:|---:|---:|
 | BYTE sieve | 0.72 s | 0.67 s (`sieve.c`) | 9,836,276 | 0.93 x |
 | Fibo | 0.01 s | 0.02 s (`Fibo.c`) | 272,205 | 2.2 x |
-| Mandelbrot | 2.93 s | 2.47 s (`mandel.c`) | 36,486,135 | 0.85 x |
+| Mandelbrot | 2.93 s | 2.45 s (`mandel.c`) | 36,156,299 | 0.84 x |
 | Interface Age | 1.90 s | 1.74 s (`crunch.c`) | 25,710,308 | 0.92 x |
 
 `Mandelbrot.asm` divides by 50 and 100 with the remainder in `A`, in 8 passes when the
@@ -191,8 +191,8 @@ has room ([CC.md](../Applets/C/Docs/CC.md#calls)). The assembly keeps `n` in X.
 
 | | Assembly | C | Hopper |
 |---|---:|---:|---:|
-| Seconds at 14.7456 MHz | 2.93 | 2.48 | 6.71 |
-| Cycles | 43,248,398 | 36,517,769 | 98,873,465 |
+| Seconds at 14.7456 MHz | 2.93 | 2.45 | 6.71 |
+| Cycles | 43,248,398 | 36,187,964 | 98,873,465 |
 | Against assembly | 1 x | 0.84 x | 2.3 x |
 
 `Mandel.vma` keeps its variables as locals (signed ints) and makes every multiplication and
@@ -239,7 +239,7 @@ primes; TinyBasic's integer Mandelbrot, 79 x 25 characters. Its times are the pr
 | Benchmark | Tigger C, v1, 8 MHz | Cycles (about) | cc's cycles | Against cc |
 |---|---:|---:|---:|---:|
 | BYTE sieve | 4.56 s | 36.4 M | 9,836,276 | 3.7 x |
-| Mandelbrot | 8.83 s | 70.6 M | 36,486,135 | 1.9 x |
+| Mandelbrot | 8.83 s | 70.6 M | 36,156,299 | 2.0 x |
 
 ## Other C compilers
 
@@ -264,10 +264,10 @@ On one page: [C_Compilers_Shootout](../Docs/Infographics/C_Compilers_Shootout.pn
 | | Oscar64 | 15,866,668 | 1.08 | 1,210 | 1.61 x |
 | | llvm-mos | 21,118,919 | 1.43 | 4,557 | 2.15 x |
 | | cc65 | 62,639,963 | 4.25 | 2,026 | 6.37 x |
-| Mandelbrot | **cc (ours)** | 36,486,135 | 2.47 | 1,236 | 1 x |
-| | Oscar64 | 52,008,797 | 3.53 | 780 | 1.43 x |
-| | llvm-mos | 63,868,932 | 4.33 | 1,167 | 1.75 x |
-| | cc65 | 94,335,922 | 6.40 | 2,366 | 2.59 x |
+| Mandelbrot | **cc (ours)** | 36,156,299 | 2.45 | 1,195 | 1 x |
+| | Oscar64 | 52,008,797 | 3.53 | 780 | 1.44 x |
+| | llvm-mos | 63,868,932 | 4.33 | 1,167 | 1.77 x |
+| | cc65 | 94,335,922 | 6.40 | 2,366 | 2.61 x |
 | Interface Age | **cc (ours)** | 25,710,308 | 1.74 | 648 | 1 x |
 | | llvm-mos | 36,897,020 | 2.50 | 2,720 | 1.44 x |
 | | Oscar64 | 51,193,419 | 3.47 | 1,175 | 1.99 x |
@@ -388,8 +388,8 @@ smallest but the Mandelbrot's.
   the passes unrolled, and its unrolled 8 x 8 multiply make the Mandelbrot the fastest too, and
   with the unsigned routines the cruncher. Its quarter-square float multiply makes the float
   Mandelbrot the fastest of the three that compile it (Oscar64 is within 2%). cc's files are the
-  smallest but for the two Mandelbrots: the integer one is 1,236 bytes (Oscar64's 780 and
-  llvm-mos's 1,167 are smaller; cc's `main` is 699 bytes and its unrolled runtime about 510), the
+  smallest but for the two Mandelbrots: the integer one is 1,195 bytes (Oscar64's 780 and
+  llvm-mos's 1,167 are smaller; cc's `main` is 635 bytes and its unrolled runtime about 530), the
   float one 4,280 (Oscar64's 2,484: cc's carries the table multiply and a second, faster add).
   Otherwise a program carries only the runtime units it calls.
 

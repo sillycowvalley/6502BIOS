@@ -417,7 +417,8 @@ public class CcTests
         Assert.Equal(1, Count("CMath.Div16U();"));
         Assert.Equal(1, Count("CMath.Mod16U();"));
         Assert.Equal(1, Count("CMath.Mul16U();"));
-        Assert.Equal(7, Count("CMath.Div16();"));
+        Assert.Equal(6, Count("CMath.Div16();"));
+        Assert.Equal(1, Count("CMath.Div16T();"));   // a dividend worked out in TOP stays there
         Assert.Equal(3, Count("CMath.Mod16();"));
         int q = 0, r = 0, p = 0;
         for (int n = 0; n < 50; n++)

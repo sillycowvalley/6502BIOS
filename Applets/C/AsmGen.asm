@@ -1669,14 +1669,15 @@ unit AsmGen
         }
     }
 
-    // A / or % (opInTop) of TOP by a constant or zero page variable (srcKind): the divisor in A
-    // and Y for CMath's ...T entry (opT). C set if so.
+    // A signed / or % (opInTop) of TOP by a constant or zero page variable (srcKind): the divisor
+    // in A and Y for CMath's Div16T or Mod16T (opT). C set if so.
     divArgs()
     {
         TSX
         LDA 0x0103, X               // the operator
-        AND #opInTop
-        if (Z) { CLC return; }
+        AND #(opInTop + opUnsigned)
+        CMP #opInTop
+        if (NZ) { CLC return; }     // (not an unsigned one)
         LDA srcKind
         CMP #Src.Local
         if (Z) { CLC return; }
@@ -2191,11 +2192,12 @@ unit AsmGen
             else
             {
                 TSX
-                LDA 0x0102, X       // the operator
-                CMP #AST.BinOpType.Div
+                LDY 0x0102, X       // the operator
+                LDA 0x0101, X       // the type
+                LDX #0
+                CPY #AST.BinOpType.Div
                 if (C)
                 {
-                    LDA 0x0101, X   // the type
                     width();
                     CMP #2
                     if (Z) { LDX #opInTop }
@@ -2327,7 +2329,7 @@ unit AsmGen
                 PLA
                 if (MI)
                 {
-                    LDA #'T'                // Div16T, Div16UT, Mod16T, Mod16UT: the dividend in TOP
+                    LDA #'T'                // Div16T, Mod16T: the dividend in TOP
                     AsmOut.Char();
                 }
                 LDA #(tCall % 256)
