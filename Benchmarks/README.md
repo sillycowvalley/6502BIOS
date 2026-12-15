@@ -112,7 +112,7 @@ includes both starts.
 
 | Benchmark | File | Cycles | Seconds at 14.7456 MHz | Against cc's fmandel |
 |---|---|---:|---:|---:|
-| fmandel | `FMandelbrot.hs` | 553,996,728 | 37.57 | 1.6 x (cc's also draws) |
+| fmandel | `FMandelbrot.hs` | 550,593,674 | 37.34 | 1.6 x (cc's also draws) |
 
 ## Pascal
 
@@ -351,11 +351,11 @@ here had `/usr/include` on it.
 
 | Compiler | `float` | Cycles | Seconds at 14.7456 MHz | Bytes | Against cc | The OLED calls |
 |---|---|---:|---:|---:|---:|---|
-| **cc (ours)** | yes | 337,541,941 | 22.89 | 4,316 | 1 x | its built-ins (`oledBegin` ...), from the C runtime's `COled` unit |
-| Oscar64 `-O2` | yes | 358,162,065 | 24.29 | 2,484 | 1.06 x | `COled`'s driver in plain C in the platform layer; `kbhit`, `getch` through the BIOS |
-| Oscar64 `-Os` | yes | 371,295,383 | 25.18 | 2,410 | 1.10 x | the same |
-| llvm-mos `-O3`, `f` on each literal | yes | 584,766,902 | 39.66 | 7,478 | 1.73 x | the same |
-| llvm-mos `-O3`, as written | in `double` | 3,446,872,890 | 233.76 | 21,102 | 10.21 x | the same |
+| **cc (ours)** | yes | 334,346,954 | 22.67 | 4,305 | 1 x | its built-ins (`oledBegin` ...), from the C runtime's `COled` unit |
+| Oscar64 `-O2` | yes | 358,162,065 | 24.29 | 2,484 | 1.07 x | `COled`'s driver in plain C in the platform layer; `kbhit`, `getch` through the BIOS |
+| Oscar64 `-Os` | yes | 371,295,383 | 25.18 | 2,410 | 1.11 x | the same |
+| llvm-mos `-O3`, `f` on each literal | yes | 584,766,902 | 39.66 | 7,478 | 1.75 x | the same |
+| llvm-mos `-O3`, as written | in `double` | 3,446,872,890 | 233.76 | 21,102 | 10.31 x | the same |
 | cc65 | no | | | | | cannot compile it: no `float` type ("Integer expression expected", then an internal check failure) |
 
 - **llvm-mos follows C**: `0.0390625` and `2.0` are `double` literals, so `(py - 32) * 0.0390625`
@@ -404,10 +404,10 @@ smallest but the Mandelbrot's.
   adds `flags` to the index on every pass. cc's divide by a small constant, a byte at a time with
   the passes unrolled, and its unrolled 8 x 8 multiply make the Mandelbrot the fastest too, and
   with the unsigned routines the cruncher. Its quarter-square float multiply makes the float
-  Mandelbrot the fastest of the three that compile it (Oscar64 takes 1.06 times its cycles). cc's files are the
+  Mandelbrot the fastest of the three that compile it (Oscar64 takes 1.07 times its cycles). cc's files are the
   smallest but for the two Mandelbrots: the integer one is 1,195 bytes (Oscar64's 780 and
   llvm-mos's 1,167 are smaller; cc's `main` is 635 bytes and its unrolled runtime about 530), the
-  float one 4,316 (Oscar64's 2,484: cc's carries the table multiply and a second, faster add).
+  float one 4,305 (Oscar64's 2,484: cc's carries the table multiply and a second, faster add).
   Otherwise a program carries only the runtime units it calls.
 
 ## Choices

@@ -149,7 +149,7 @@ unit FloatAdd
         STA Float.aSign
         STZ Float.expH
         STZ Float.bGuard
-        SEC                     // a = the one with the larger exponent
+        SEC                     // a = the one with the larger exponent, read where it is (Y)
         LDA Float.aExp
         SBC Float.bExp
         if (C)
@@ -157,13 +157,7 @@ unit FloatAdd
             TAX                 // X = the exponent difference
             LDA Float.aExp
             STA Float.expL
-            LDA ZP.NEXT0
-            STA Float.aMant0
-            LDA ZP.NEXT1
-            STA Float.aMant1
-            LDA ZP.NEXT2
-            ORA #0x80
-            STA Float.aMant2
+            LDY # ZP.NEXT0
             LDA ZP.TOP0
             STA Float.bMant0
             LDA ZP.TOP1
@@ -183,13 +177,7 @@ unit FloatAdd
             EOR Float.bSign
             AND #0x80
             STA Float.aSign
-            LDA ZP.TOP0
-            STA Float.aMant0
-            LDA ZP.TOP1
-            STA Float.aMant1
-            LDA ZP.TOP2
-            ORA #0x80
-            STA Float.aMant2
+            LDY # ZP.TOP0
             LDA ZP.NEXT0
             STA Float.bMant0
             LDA ZP.NEXT1
@@ -204,9 +192,10 @@ unit FloatAdd
             CPX #26
             if (C)
             {
-                STZ Float.aGuard
-                Float.RoundPack();    // b is too small to matter
-                return;
+                STZ Float.bMant2      // b is too small to matter: a + 0
+                STZ Float.bMant1
+                STZ Float.bMant0
+                LDX #0
             }
             loop                // whole bytes first: guard = mant0, sticky kept in bit 0
             {
@@ -266,13 +255,14 @@ unit FloatAdd
             LDA Float.bGuard          // (a's guard is 0: a is not shifted)
             STA Float.aGuard
             CLC
-            LDA Float.aMant0
+            LDA 0x0000, Y
             ADC Float.bMant0
             STA Float.aMant0
-            LDA Float.aMant1
+            LDA 0x0001, Y
             ADC Float.bMant1
             STA Float.aMant1
-            LDA Float.aMant2
+            LDA 0x0002, Y
+            ORA #0x80           // the hidden bit
             ADC Float.bMant2
             STA Float.aMant2
             if (C)
@@ -297,13 +287,14 @@ unit FloatAdd
         LDA #0                  // (a's guard is 0)
         SBC Float.bGuard
         STA Float.aGuard
-        LDA Float.aMant0
+        LDA 0x0000, Y
         SBC Float.bMant0
         STA Float.aMant0
-        LDA Float.aMant1
+        LDA 0x0001, Y
         SBC Float.bMant1
         STA Float.aMant1
-        LDA Float.aMant2
+        LDA 0x0002, Y
+        ORA #0x80
         SBC Float.bMant2
         STA Float.aMant2
         if (NC)
