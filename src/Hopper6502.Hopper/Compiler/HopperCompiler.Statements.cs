@@ -75,6 +75,9 @@ public sealed partial class HopperCompiler
                 PushWord(t.Size);
                 e.Op(OpCode.ANEW, (int)ElementOf(t));
                 return true;
+            case TypeKind.List:
+                e.Op(OpCode.LNEW, t.ListKind);
+                return true;
             case TypeKind.Record:
             {
                 // a record with every member at its default: made by its constructor when a
@@ -167,7 +170,11 @@ public sealed partial class HopperCompiler
     /// A store that reaches through a value that is not a variable (<c>r.a.b = e</c>, <c>r.cells[i] = e</c>):
     /// that value is copied to a hidden local, changed there, and stored back where it came from.
     /// </summary>
-    private void AssignThrough(Expr inner, Func<Expr, Expr> rebuild, string op, Expr value, SourcePlace place)
+    private void AssignThrough(Expr inner, Func<Expr, Expr> rebuild, string op, Expr value, SourcePlace place) =>
+        Through(inner, temporary => Assign(rebuild(temporary), op, value, place), place);
+
+    /// <summary>The value <paramref name="inner"/> copied to a hidden local, changed there by <paramref name="change"/>, stored back.</summary>
+    private void Through(Expr inner, Action<Expr> change, SourcePlace place)
     {
         var type = Infer(inner, null);
         var temp = NewLocal(" t" + nextSlot, type, place);
@@ -175,10 +182,61 @@ public sealed partial class HopperCompiler
         Store(new VariableNamed(temp));
         scopes[^1][temp.Name] = temp;
         var temporary = new NameExpr(place, temp.Name);
-        Assign(rebuild(temporary), op, value, place);
+        change(temporary);
         Assign(inner, "=", temporary, place);
         e.Op(OpCode.RELL, temp.Slot);
         scopes[^1].Remove(temp.Name);
+    }
+
+    /// <summary>Pushes a reference to the list variable (its slot, or the global's address) a change goes through.</summary>
+    private void EmitListReference(Expr x)
+    {
+        switch (ResolveName((NameExpr)x))
+        {
+            case VariableNamed { Variable: { IsParam: true, IsRef: false } }:
+                throw Error(x.Place, "a value parameter's list may not be changed");
+            case VariableNamed { Variable: var v }:
+                e.Op(OpCode.PUSHLA, v.Slot);
+                break;
+            case GlobalNamed g:
+                e.Op(OpCode.PUSHA, g.Global.Label);
+                break;
+        }
+    }
+
+    private static readonly HashSet<string> ListChanges = new(StringComparer.Ordinal) { "Append", "Insert", "Remove", "Clear" };
+
+    /// <summary>A change to a list: <c>Append(value)</c>, <c>Insert(index, value)</c>, <c>Remove(index)</c>, <c>Clear()</c>.</summary>
+    private void ListCall(MemberExpr callee, List<Argument> args, SourcePlace place)
+    {
+        if (!IsRecordVariable(callee.Target))
+        {
+            Through(callee.Target, temporary => ListCall(new MemberExpr(callee.Place, temporary, callee.Name), args, place), place);
+            return;
+        }
+        var list = Infer(callee.Target, null);
+        int count = callee.Name switch { "Append" => 1, "Insert" => 2, "Remove" => 1, _ => 0 };
+        if (args.Count != count || args.Any(a => a.IsRef)) throw Error(place, $"{callee.Name} takes {count} argument{(count == 1 ? "" : "s")}");
+        EmitListReference(callee.Target);
+        switch (callee.Name)
+        {
+            case "Append":
+                EmitAs(args[0].Value, list.Element!, "the value appended");
+                e.Op(OpCode.LAPP, list.ListKind);
+                break;
+            case "Insert":
+                EmitIndex(args[0].Value);
+                EmitAs(args[1].Value, list.Element!, "the value inserted");
+                e.Op(OpCode.LINS, list.ListKind);
+                break;
+            case "Remove":
+                EmitIndex(args[0].Value);
+                e.Op(OpCode.LREM, list.ListKind);
+                break;
+            default:
+                e.Op(OpCode.LCLR, list.ListKind);
+                break;
+        }
     }
 
     private Variable NewLocal(string name, HType type, SourcePlace place)
@@ -240,6 +298,10 @@ public sealed partial class HopperCompiler
                 Assign(i.Target, i.Increment ? "+=" : "-=", new IntLiteral(i.Place, 1), i.Place);
                 break;
             }
+            case CallStmt { Call: CallExpr { Callee: MemberExpr listCallee } listCall } when ListChanges.Contains(listCallee.Name)
+                && Infer(listCallee.Target, null).Kind == TypeKind.List:
+                ListCall(listCallee, listCall.Args, s.Place);
+                break;
             case CallStmt c:
             {
                 var call = (CallExpr)c.Call;
@@ -361,6 +423,25 @@ public sealed partial class HopperCompiler
             AssignThrough(arrayMember, t => new IndexExpr(element.Place, t, element.Index), op, value, place);
             return;
         }
+        if (target is IndexExpr listElement && Infer(listElement.Target, null) is { Kind: TypeKind.List } list)
+        {
+            if (!IsRecordVariable(listElement.Target))
+            {
+                AssignThrough(listElement.Target, t => new IndexExpr(listElement.Place, t, listElement.Index), op, value, place);
+                return;
+            }
+            EmitListReference(listElement.Target);
+            EmitIndex(listElement.Index);
+            var elementType = list.Element!;
+            if (op == "=") EmitAs(value, elementType, "the value assigned");
+            else
+            {
+                Emit(listElement, null);
+                OperateAndNarrow(elementType, op, value, place);
+            }
+            e.Op(OpCode.LSET, list.ListKind);
+            return;
+        }
         Named named;
         Expr? index = null;
         HType type;
@@ -416,7 +497,6 @@ public sealed partial class HopperCompiler
             return;
         }
 
-        string binary = op[..^1];
         if (index != null)
         {
             EmitIndex(index);
@@ -425,6 +505,16 @@ public sealed partial class HopperCompiler
         }
         else Load(named);
 
+        OperateAndNarrow(type, op, value, place);
+
+        if (index != null) EmitArrayOp(named, store: true);
+        else Store(named);
+    }
+
+    /// <summary>The target's value (of <paramref name="type"/>) on top: it op= the value, stored back as the target's type (§7.2).</summary>
+    private void OperateAndNarrow(HType type, string op, Expr value, SourcePlace place)
+    {
+        string binary = op[..^1];
         if (type.Kind == TypeKind.String)
         {
             if (binary != "+") throw Error(place, $"'{op}' is not defined on a string");
@@ -447,9 +537,6 @@ public sealed partial class HopperCompiler
                 e.Op(type.Kind == TypeKind.Int ? OpCode.NARROWI : OpCode.NARROWU);
             if (type.Kind == TypeKind.Byte && work.Kind != TypeKind.Byte) e.Op(OpCode.CHKB);
         }
-
-        if (index != null) EmitArrayOp(named, store: true);
-        else Store(named);
     }
 
     private void Switch(SwitchStmt sw)

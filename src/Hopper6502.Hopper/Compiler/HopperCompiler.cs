@@ -399,6 +399,14 @@ public sealed partial class HopperCompiler
 
     private HType TypeOf(TypeSyntax t, UnitInfo unit, bool allowSize)
     {
+        if (t.ListElement != null)
+        {
+            if (t.ListElement.IsArray) throw Error(t.Place, "a list's elements are not arrays");
+            var element = TypeOf(t.ListElement, unit, allowSize: false);
+            if (element.Kind == TypeKind.Array) throw Error(t.Place, "a list's elements are not arrays");
+            var list = HType.ListOf(element);
+            return t.IsArray ? throw Error(t.Place, "an array's elements are not lists") : list;
+        }
         var simple = Simple(t.Name) ?? FindType(t.Name, unit, t.Place)?.Type
             ?? throw Error(t.Place, $"the type '{t.Name}' is not supported yet");
         if (!t.IsArray) return simple;

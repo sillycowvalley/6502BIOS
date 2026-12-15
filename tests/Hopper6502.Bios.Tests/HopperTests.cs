@@ -364,6 +364,57 @@ public class HopperTests
     }
 
     [Fact]
+    public void ListsAreValues()
+    {
+        Assert.Equal("10 9 -1 104 az 100000 57 1110 3 0 true\n", Run("""
+            uint before = Memory.Available;
+            Work();
+            IO.WriteLn((Memory.Available == before).ToString());
+            """, """
+                record Point { int x; int y; }
+                record Bag { <int> items; }
+
+                Work()
+                {
+                    <int> numbers;
+                    for (int i = 0; i < 10; i++)
+                    {
+                        numbers.Append(i * i);
+                    }
+                    IO.Write(numbers.Count.ToString() + " " + numbers[3].ToString() + " ");
+                    numbers.Insert(0, -1);
+                    numbers.Remove(1);
+                    numbers[2] += 100;
+                    IO.Write(numbers[0].ToString() + " " + numbers[2].ToString() + " ");
+                    <string> words;
+                    words.Append("a");
+                    words.Append("b");
+                    <string> copy = words;
+                    copy[0] = "z";
+                    IO.Write(words[0] + copy[0] + " ");
+                    <long> big;
+                    big.Append(100000);
+                    IO.Write(big[0].ToString() + " ");
+                    <Point> points;
+                    Point p;
+                    p.x = 5;
+                    points.Append(p);
+                    points[0].x = 7;
+                    IO.Write(p.x.ToString() + points[0].x.ToString() + " ");
+                    < <int> > nested;
+                    nested.Append(numbers);
+                    nested[0].Append(5);
+                    IO.Write(nested[0].Count.ToString() + numbers.Count.ToString() + " ");
+                    Bag bag;
+                    bag.items.Append(3);
+                    IO.Write(bag.items[0].ToString() + " ");
+                    words.Clear();
+                    IO.Write(words.Count.ToString() + " ");
+                }
+            """));
+    }
+
+    [Fact]
     public void EnumsAndFlags()
     {
         Assert.Equal("green 6 bold+under true 3 red blue 4\n", Run("""

@@ -18,8 +18,8 @@ A program has the BIOS's VM flag, so the shell runs `sieve` as `vm sieve`.
 
 | Part | Bytes |
 |---|---:|
-| `vm` | 10,982 |
-| `vasm` | 5,744 |
+| `vm` | 12,469 |
+| `vasm` | 5,793 |
 
 ## The machine
 
@@ -75,21 +75,27 @@ arguments, and `BP` = X. So local *i* is at `BP + i` and, with *n* locals, argum
 
 ### Objects
 
-Strings, arrays and records are blocks from the BIOS's heap (`MemAllocate`, cleared), or finished
+Strings, arrays, records and lists are blocks from the BIOS's heap (`MemAllocate`, cleared), or finished
 objects in the program's image (string literals):
 
 | Offset | Holds |
 |---|---|
 | 0 | The count (2 bytes): how many holders the object has |
-| 2 | The type: 1 a string, 2 an array, 3 a record |
-| 3 | An array's element type: 1 bytes, 2 words; 0 for a record |
-| 4 | A string's or an array's length (2 bytes): characters or elements; a record's descriptor's address |
-| 6 | A string's capacity (2 bytes), then (8) its characters and a 0; an array's elements; a record's members, 2 bytes a slot |
+| 2 | The type: 1 a string, 2 an array, 3 a record, 4 a list |
+| 3 | An array's element type: 1 bytes, 2 words; a list's elements' kind: 1 words, 2 longs, 3 objects; 0 for a record |
+| 4 | A string's, an array's or a list's length (2 bytes): characters or elements; a record's descriptor's address |
+| 6 | A string's capacity (2 bytes), then (8) its characters and a 0; an array's elements; a record's members, 2 bytes a slot; a list's capacity (2 bytes), then (8) its elements, 2 bytes each (4 for a long) |
 
 A record's descriptor is data in the image: its slots (at most 127), then a byte for each slot,
 its kind: 0 a word, 1 and 2 a `long`'s low and high words, 3 an object. A record that goes lets
 go of its object members; a record copied (before a change, as an array is) gives each of them
 one more holder.
+
+A list changes through the variable that holds it: `LSET`, `LAPP`, `LINS`, `LREM` and `LCLR` take a
+reference to it (`PUSHLA`'s slot or `PUSHA`'s global), since a change can move it. A full list moves
+to a block twice as large (4 elements at first); one that something else holds is copied first,
+its object elements gaining a holder; one that goes lets go of them. An index outside the list
+faults 0x01 (`LINS` takes the length too: it appends).
 
 A value on the stack, a local or a global that holds an object is one of its holders. `PUSHC`,
 `PUSHLR` and `PUSHGR` add one; `DROPR`, `RELL`, `STLR` and `STGR` (for the object they replace),
@@ -251,6 +257,13 @@ Behind `EXT`:
 | `0x32` | `RGET` | b | The member at slot *b* of the record *t*, in its place (an object member gains a holder; a `long` is two values); the record let go |
 | `0x34` | `RSETL` | l b | The record in local *l*: its member at slot *b* = *t* (two values for a `long`); an object member lets the old one go |
 | `0x36` | `RSETG` | a b | The same for the record in the global *a* |
+| `0x38` | `LNEW` | k | Pushes a new empty list of kind *k* (1 words, 2 longs, 3 objects) |
+| `0x3A` | `LGET` | k | *s*[*t*]: the element of list *s* (an object gains a holder; a `long` is two values); the list let go |
+| `0x3C` | `LSET` | k | Reference, index, value: the element = the value (an object lets the old one go) |
+| `0x3E` | `LAPP` | k | Reference, value: the value added at the end |
+| `0x40` | `LINS` | k | Reference, index, value: the value put in at the index |
+| `0x42` | `LREM` | k | Reference, index: the element taken out |
+| `0x44` | `LCLR` | k | Reference: the list emptied |
 
 ## Services
 
@@ -288,6 +301,7 @@ wherever it is.
 
 | Code | Fault |
 |---|---|
+| 0x01 | List index out of range |
 | 0x02 | Array index out of range |
 | 0x04 | Division by zero |
 | 0x05 | String index out of range |
@@ -345,7 +359,7 @@ The samples (`Applets/VM/Samples`, `/usr/src/vasm` on the board), from the Enter
 
 | Program | Cycles | Seconds |
 |---|---:|---:|
-| `hello` | 281,204 | 0.019 |
+| `hello` | 309,452 | 0.021 |
 | `fibo` (Fibo(16), 3193 calls) | 2,715,945 | 0.18 |
 | `sieve` (10 iterations) | 217,878,697 | 14.78 |
 | `mandel` | 98,029,351 | 6.65 |
@@ -364,4 +378,4 @@ service, the faults, Ctrl+C), `VasmTests.cs` (the board's vasm against the IDE's
 - Speed: the compiled sieve is 14 times assembly ([Docs/Hopper.md](../../../Docs/Hopper.md#210-size-and-speed)
   has where its cycles go).
 - `MULL` gives the low 32 bits unchecked; `DIVL` of -2147483648 by -1 is not caught.
-- A `vm` start takes about 260,000 cycles: loading `vm` (11 KB) is most of it.
+- A `vm` start takes about 290,000 cycles: loading `vm` (12 KB) is most of it.

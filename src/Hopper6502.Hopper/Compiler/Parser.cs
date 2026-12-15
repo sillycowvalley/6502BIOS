@@ -210,7 +210,14 @@ public sealed class Parser
             name = Take().Text;
             while (Peek().Is(".") && Peek(1).Kind == TokenKind.Identifier) { Take(); name += "." + Take().Text; }
         }
-        else if (t.Is("<")) throw Error(t, "lists and dictionaries are not supported yet (stage 2)");
+        else if (t.Is("<"))
+        {
+            Take();
+            var element = Type();
+            if (Peek().Is(",")) throw Error(Peek(), "dictionaries are not supported yet");
+            Expect(">");
+            return new TypeSyntax("list", t.Place, ListElement: element);
+        }
         else throw Error(t, $"a type expected, not {t}");
         if (Peek().Is("["))
         {
@@ -239,6 +246,7 @@ public sealed class Parser
     private bool IsDeclaration()
     {
         var t = Peek();
+        if (t.Is("<")) return true;
         if (t.Kind == TokenKind.Keyword && SimpleTypes.Contains(t.Text)) return !Peek(1).Is("(");
         if (t.Kind != TokenKind.Identifier) return false;
         int save = at;

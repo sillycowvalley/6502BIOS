@@ -61,6 +61,7 @@ public enum OpCode : ushort
     WIDEN = 0x11A, WIDENU = 0x11C, NARROWI = 0x11E, NARROWU = 0x120,
     BIOS = 0x122, PUSHZP = 0x124, STZP = 0x126, READB = 0x128, WRITEB = 0x12A, READW = 0x12C, WRITEW = 0x12E,
     RNEW = 0x130, RGET = 0x132, RSETL = 0x134, RSETG = 0x136,
+    LNEW = 0x138, LGET = 0x13A, LSET = 0x13C, LAPP = 0x13E, LINS = 0x140, LREM = 0x142, LCLR = 0x144,
 }
 
 /// <summary>The services <c>SYS</c> calls, by number.</summary>
@@ -111,7 +112,8 @@ public static class OpCodes
             or OpCode.INCLU or OpCode.DECL or OpCode.DECLU or OpCode.PUSHLR or OpCode.STLR or OpCode.RELL
             or OpCode.PUSHLA or OpCode.PUSHRL or OpCode.STRL or OpCode.ADDI or OpCode.ADDUI or OpCode.ENTER
             or OpCode.RET or OpCode.RET1 or OpCode.RET2 or OpCode.ANEW or OpCode.AGETL or OpCode.ASETL
-            or OpCode.SYS or OpCode.BIOS or OpCode.PUSHZP or OpCode.STZP or OpCode.RGET => Operand.Byte,
+            or OpCode.SYS or OpCode.BIOS or OpCode.PUSHZP or OpCode.STZP or OpCode.RGET
+            or OpCode.LNEW or OpCode.LGET or OpCode.LSET or OpCode.LAPP or OpCode.LINS or OpCode.LREM or OpCode.LCLR => Operand.Byte,
         _ => Operand.None,
     };
 

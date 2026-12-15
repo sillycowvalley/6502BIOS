@@ -306,6 +306,52 @@ public class VmTests
     }
 
     [Fact]
+    public void ListsGrowAndShrink()
+    {
+        // a list of words: 10 appended (it grows past 4 and 8), one set, one put in at 0, one taken
+        // out; a list of strings shared and changed (copied first); every block back after
+        string space = "    PUSHIB 32\n    SYS 0\n";
+        string loop = "";
+        for (int i = 0; i < 10; i++) loop += $"    PUSHLA 0\n    PUSHIB {i * 3}\n    LAPP 1\n";
+        string text = Output(
+            ".DATA\n    A \"a\"\n    B \"b\"\n.MAIN\n    ENTER 3\n"
+            + "    SYS 22\n    SYS 4\n" + space
+            + "    LNEW 1\n    STLR 0\n" + loop
+            + "    PUSHLR 0\n    ACNT\n    SYS 4\n" + space
+            + "    PUSHLA 0\n    PUSHIB 4\n    PUSHI 1000\n    LSET 1\n"
+            + "    PUSHLA 0\n    PUSHI0\n    PUSHIB 99\n    LINS 1\n"
+            + "    PUSHLA 0\n    PUSHIB 2\n    LREM 1\n"
+            + "    PUSHLR 0\n    PUSHI0\n    LGET 1\n    SYS 4\n" + space
+            + "    PUSHLR 0\n    PUSHIB 4\n    LGET 1\n    SYS 4\n" + space
+            + "    PUSHLR 0\n    PUSHIB 9\n    LGET 1\n    SYS 4\n" + space
+            + "    PUSHLR 0\n    ACNT\n    SYS 4\n" + space
+            + "    LNEW 3\n    STLR 1\n"
+            + "    PUSHLA 1\n    PUSHC A\n    LAPP 3\n"
+            + "    PUSHLA 1\n    PUSHC B\n    LAPP 3\n"
+            + "    PUSHLR 1\n    STLR 2\n"
+            + "    PUSHLA 2\n    PUSHI0\n    PUSHC B\n    LSET 3\n"
+            + "    PUSHLR 1\n    PUSHI0\n    LGET 3\n    SYS 1\n"
+            + "    PUSHLR 2\n    PUSHI0\n    LGET 3\n    SYS 1\n" + space
+            + "    PUSHLA 1\n    LCLR 3\n"
+            + "    PUSHLR 1\n    ACNT\n    SYS 4\n" + space
+            + "    RELL 0\n    RELL 1\n    RELL 2\n"
+            + "    SYS 22\n    SYS 4\n"
+            + "    RET 3\n");
+        var parts = text.Split(' ');
+        Assert.Equal("10 99 1000 27 10 ab 0", string.Join(" ", parts[1..8]));
+        Assert.Equal(parts[0], parts[8]);
+    }
+
+    [Theory]
+    [InlineData("LNEW 1\n    STLR 0\n    PUSHLR 0\n    PUSHI0\n    LGET 1", "01")]
+    [InlineData("LNEW 1\n    STLR 0\n    PUSHLA 0\n    PUSHI1\n    PUSHI1\n    LINS 1", "01")]
+    [InlineData("LNEW 1\n    STLR 0\n    PUSHLA 0\n    PUSHI0\n    LREM 1", "01")]
+    public void ListIndexFaults(string code, string fault)
+    {
+        Assert.StartsWith($"fault 0x{fault} at 0x", Output(".MAIN\n    ENTER 2\n    " + code + "\n    RET 2\n").TrimStart());
+    }
+
+    [Fact]
     public void JumpsLoopsAndCalls()
     {
         // a loop to 5 (short jumps), a long forward jump, and calls with results of one and two values

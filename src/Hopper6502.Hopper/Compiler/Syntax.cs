@@ -2,8 +2,11 @@ namespace Hopper6502.Hopper.Compiler;
 
 // The syntax tree the parser makes (Reggie-16's Hopper_Language.md §1, §3-§7).
 
-/// <summary>A type as written: a keyword or a name, an array suffix with an optional size.</summary>
-public sealed record TypeSyntax(string Name, SourcePlace Place, bool IsArray = false, Expr? Size = null);
+/// <summary>
+/// A type as written: a keyword or a name, an array suffix with an optional size; a list <c>&lt;T&gt;</c> is
+/// the name "list" with its element's type.
+/// </summary>
+public sealed record TypeSyntax(string Name, SourcePlace Place, bool IsArray = false, Expr? Size = null, TypeSyntax? ListElement = null);
 
 public abstract record Decl(SourcePlace Place, string Name);
 

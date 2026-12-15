@@ -20,6 +20,7 @@ program VM
     uses "IntMath"
     uses "LongMath"
     uses "Objects"
+    uses "Lists"
     uses "Services"
 
     const byte loaderSlots = 0x80;       // 0x80..0x87, while loading

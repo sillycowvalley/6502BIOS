@@ -1,6 +1,7 @@
 unit Objects
 {
     friend Services;
+    friend Lists;
 
     // The VM's objects (Applets/VM/Docs/VM.md): strings and arrays, each a block from the BIOS's
     // heap (or a finished object in the image) holding how many holders it has. An object goes
@@ -69,6 +70,10 @@ unit Objects
         LDA [Runtime.O0], Y
         CMP # typeRecord
         if (Z) { releaseMembers(); }
+        LDY # offsetType
+        LDA [Runtime.O0], Y
+        CMP # Lists.typeList
+        if (Z) { Lists.ReleaseElements(); }
         LDA Runtime.O0L
         STA ZP.IDXL
         LDA Runtime.O0H
