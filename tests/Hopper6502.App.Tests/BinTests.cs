@@ -7,7 +7,7 @@ public class BinTests
 {
     private static string? Read(string p) => File.Exists(p) ? File.ReadAllText(p) : null;
 
-    private static readonly string[] Expected = { "cat", "cmp", "cp", "df", "diskerr", "du", "echo", "grep", "hd", "head", "ls", "man", "mkdir", "more", "mv", "pwd", "rm", "rmdir", "tail", "time", "touch", "wc", "cc", "cc2", "vasm", "vm", "edit", "receive", "asm", "mku", "int", "pas", "turbo" };
+    private static readonly string[] Expected = { "cat", "cmp", "cp", "df", "diskerr", "du", "echo", "grep", "hd", "head", "ls", "man", "mkdir", "more", "mv", "pwd", "rm", "rmdir", "tail", "time", "touch", "wc", "cc", "cc2", "vasm", "vm", "hasm", "hvm", "edit", "receive", "asm", "mku", "int", "pas", "turbo" };
 
     private static readonly Lazy<List<BinProgram>> built = new(() =>
     {
@@ -163,7 +163,7 @@ public class BinTests
         Assert.Equal("receive\r", Clean("rm /usr/include/system/long.u\n/ $ "));     // a file not there does not stop it
         Assert.Null(clean.Error);
 
-        Assert.Equal("mandel.vma", UsrFiles.BoardName("Mandel.VMA"));
+        Assert.Equal("hexdump.vma", UsrFiles.BoardName("HexDump.VMA"));
         Assert.Equal("", UsrFiles.BoardName("a name with spaces.c"));
         Assert.Equal("biosinterface", UsrFiles.BoardName("BIOSInterface.asm"));
     }

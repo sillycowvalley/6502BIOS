@@ -1,0 +1,51 @@
+; Blink the LED on pin 0 (PA0): one second on, one second off, as C/Samples/blink.c and
+; Benchmarks/Blink.asm do. Any key, Ctrl+C or the NMI button stops it (IsAvailable is true
+; for a break too); the key is taken and "Stopped" printed.
+;
+;     pinMode(0, OUTPUT);
+;     while (kbhit() == 0) {
+;         digitalWrite(0, 1);
+;         delay(1000);
+;         digitalWrite(0, 0);
+;         delay(1000);
+;     }
+;     getch();
+;     printf("Stopped\n");
+.CONST
+    WriteString     1
+    WriteLn         2
+    ReadChar        9
+    IsAvailable     10
+    Delay           14
+    PinMode         15
+    PinWrite        17
+
+.DATA
+    STOPPED "Stopped"
+
+.MAIN
+    ENTER 0
+    PUSHI0              ; pinMode(0, OUTPUT)
+    PUSHI1
+    SYS PinMode
+blink:
+    SYS IsAvailable     ; while (kbhit() == 0)
+    JNZB stop
+    PUSHI0              ; digitalWrite(0, 1); delay(1000)
+    PUSHI1
+    SYS PinWrite
+    PUSHI 1000
+    SYS Delay
+    PUSHI0              ; digitalWrite(0, 0); delay(1000)
+    PUSHI0
+    SYS PinWrite
+    PUSHI 1000
+    SYS Delay
+    JMPB blink
+stop:
+    SYS ReadChar        ; getch(); printf("Stopped\n")
+    DROP
+    PUSHC STOPPED
+    SYS WriteString
+    SYS WriteLn
+    RET 0

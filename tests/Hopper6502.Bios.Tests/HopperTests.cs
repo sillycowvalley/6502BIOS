@@ -22,7 +22,7 @@ public class HopperTests
             Root = TestPaths.Repo("Applets/Hopper"),
             ReadFile = p => p == path ? source : File.Exists(p) ? File.ReadAllText(p) : null,
         });
-        Assert.True(result.Success, string.Join("\n", result.Messages) + "\n" + result.Vasm);
+        Assert.True(result.Success, string.Join("\n", result.Messages) + "\n" + result.Hasm);
         return result;
     }
 
@@ -45,8 +45,8 @@ public class HopperTests
                 }
             }
             """);
-        log.WriteLine(result.Vasm);
-        return VmTests.RunProgram(log, result.Program!, command, setUp: setUp);
+        log.WriteLine(result.Hasm);
+        return HvmTests.RunProgram(log, result.Program!, command, setUp: setUp);
     }
 
     [Fact]

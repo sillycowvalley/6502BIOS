@@ -1,6 +1,6 @@
 unit IntMath
 {
-    // The VM's 16-bit multiply and divide, checked (Applets/VM/Docs/VM.md): the second value op
+    // The VM's 16-bit multiply and divide, checked (Applets/Hopper/VM/Docs/HVM.md): the second value op
     // the top, the result in the second's place, X one up. Y is not kept (the handler keeps it in
     // PCY). Scratch: ZP.TOP, ZP.NEXT, ZP.ACC, T2 (the signs).
 

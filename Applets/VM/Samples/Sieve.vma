@@ -2,108 +2,147 @@
 ; The same work as C/Samples/sieve.c and Benchmarks/Sieve.asm: prints "1899 primes".
 ; Time it with the shell's time: `time sieve`.
 ;
-;     bool[size + 1] flags;
-;     IO.WriteLn("10 iterations");
+;     flags = malloc(size + 1);
+;     printf("10 iterations\n");
 ;     for (iter = 1; iter <= 10; iter++) {
 ;         count = 0;
 ;         for (i = 0; i <= size; i++)
-;             flags[i] = true;
+;             flags[i] = 1;
 ;         for (i = 0; i <= size; i++)
 ;             if (flags[i]) {
 ;                 prime = i + i + 3;
 ;                 k = i + prime;
 ;                 while (k <= size) {
-;                     flags[k] = false;
+;                     flags[k] = 0;
 ;                     k += prime;
 ;                 }
 ;                 count++;
 ;             }
 ;     }
-;     IO.WriteLn(count.ToString() + " primes");
+;     printf("\n%d primes\n", count);
+;     free(flags);
 ;
-; As a Hopper program has it: flags is an array of bytes in a global, read with AGETG and
-; written with ASETG (each checks its index), and the other variables are locals. Each loop
-; tests with a compare-and-jump (JLE, JGT).
+; As Sieve.asm does, it keeps addresses rather than indexes: p is &flags[i], kp is &flags[k],
+; and both are compared with last, &flags[size]. Locals are used directly: READBL and WRITEBL
+; read and write through a local pointer, ADDLL adds one local to another, and each loop tests
+; at its bottom with BLELR (local <= local; the fill and scan always run, and BGTLF skips the
+; strike loop if kp > last).
 .CONST
-    WriteString     1
-    WriteLn         2
-    WriteInt        3
-    SIZE            8190
-    ElementByte     1
-
-.GLOBALS
-    word FLAGS
+    ZP.ACC          0x10
+    ZP.TOP0         0x12
+    ZP.IDX          0x1A
+    ZP.STR          0x1E
+    Mem.Allocate    0x00
+    Mem.Free        0x02
+    Print.String    0x22
+    Long.Print      0x3E
 
 .DATA
-    ITERATIONS "10 iterations"
-    PRIMES " primes"
+    ITERATIONS "10 iterations\n"
+    PRIMES " primes\n"
+    NEWLINE "\n"
+    NOMEMORY "Not enough memory\n"
 
 .MAIN
-    ; locals: i 0, prime 1, k 2, count 3, iter 4
-    ENTER 5
-    PUSHI 8191          ; bool[size + 1] flags
-    ANEW ElementByte
-    STGR FLAGS
-    PUSHC ITERATIONS
-    SYS WriteString
-    SYS WriteLn
-    SYS WriteLn
-    PUSHI1              ; for (iter = 1; iter <= 10; iter++)
-    STL 4
-iterate:
-    PUSHI0              ; count = 0
-    STL 3
-    PUSHI0              ; for (i = 0; i <= size; i++) flags[i] = true
-    STL 0
-fill:
-    PUSHL 0
-    PUSHI1
-    ASETG FLAGS
-    INCL 0
-    PUSHL 0
-    PUSHI SIZE
-    JLE fill
-    PUSHI0              ; for (i = 0; i <= size; i++)
-    STL 0
-scan:
-    PUSHL 0             ; if (flags[i])
-    AGETG FLAGS
-    JZB next
-    PUSHL 0             ; prime = i + i + 3
-    PUSHL 0
-    ADD
-    ADDI 3
-    STL 1
-    PUSHL 0             ; k = i + prime
-    PUSHL 1
-    ADD
-    STL 2
-strike:
-    PUSHL 2             ; while (k <= size)
-    PUSHI SIZE
-    JGT counted
-    PUSHL 2             ; flags[k] = false
-    PUSHI0
-    ASETG FLAGS
-    PUSHL 2             ; k += prime
-    PUSHL 1
-    ADD
-    STL 2
-    JMPB strike
-counted:
-    INCL 3              ; count++
-next:
-    INCL 0
-    PUSHL 0
-    PUSHI SIZE
-    JLE scan
-    INCL 4
-    PUSHL 4
-    PUSHIB 10
-    JLE iterate
-    PUSHL 3             ; count " primes"
-    SYS WriteInt
-    PUSHC PRIMES
-    SYS WriteString
-    SYS WriteLn
-    RET 5
+    ; locals (a word at n is BP+n and BP+n-1):
+    ; flags  0      &flags[0]
+    ; count  -2
+    ; p      -4     &flags[i]
+    ; kp     -6     &flags[k]
+    ; prime  -8
+    ; iter   -10    (byte)
+    ; last   -11    &flags[size]
+    ENTER 13
+
+    ; flags = malloc(size + 1)
+    PUSHW 8191
+    POPZW ZP.ACC
+    SYSCALL Mem.Allocate
+    PUSHC
+    BNZF allocated
+    PUSHD NOMEMORY
+    POPZW ZP.STR
+    SYSCALL Print.String
+    HALT
+allocated:
+    PUSHZW ZP.IDX
+    DUPW
+    POPLW 0
+    PUSHW 8190
+    ADDW
+    POPLW -11
+
+    PUSHD ITERATIONS
+    POPZW ZP.STR
+    SYSCALL Print.String
+
+    ; for (iter = 1; iter <= 10; iter++)
+    PUSHB1
+    POPLB -10
+iterLoop:
+    PUSHW0
+    POPLW -2            ; count = 0
+
+    ; for (i = 0; i <= size; i++) flags[i] = 1
+    PUSHLW 0
+    POPLW -4
+fillLoop:
+    WRITEBL -4 1        ; flags[i] = 1
+    INCLW -4
+    BLELR -4 -11 fillLoop
+
+    ; for (i = 0; i <= size; i++)
+    PUSHLW 0
+    POPLW -4
+scanLoop:
+    READBL -4           ; if (flags[i])
+    BZF nextI
+    PUSHLW -4           ; prime = i + i + 3, i = p - flags
+    PUSHLW 0
+    SUBW
+    DUPW
+    ADDW
+    PUSHW 3
+    ADDW
+    POPLW -8
+    PUSHLW -4           ; kp = p + prime
+    PUSHLW -8
+    ADDW
+    POPLW -6
+    BGTLF -6 -11 struck ; while (k <= size)
+strikeLoop:
+    WRITEBL -6 0        ; flags[k] = 0
+    ADDLL -6 -8         ; k += prime
+    BLELR -6 -11 strikeLoop
+struck:
+    INCLW -2            ; count++
+nextI:
+    INCLW -4
+    BLELR -4 -11 scanLoop
+
+    INCLB -10
+    PUSHLB -10
+    PUSHB 10
+    LEB
+    BNZR iterLoop
+
+    ; printf("\n%d primes\n", count)
+    PUSHD NEWLINE
+    POPZW ZP.STR
+    SYSCALL Print.String
+    PUSHLW -2
+    PUSHW0
+    POPZQ ZP.TOP0
+    SYSCALL Long.Print
+    PUSHD PRIMES
+    POPZW ZP.STR
+    SYSCALL Print.String
+
+    ; free(flags)
+    PUSHLW 0
+    POPZW ZP.IDX
+    SYSCALL Mem.Free
+
+    DROPW DROPW DROPW DROPW DROPW DROPW DROPB
+    LEAVE
+    HALT

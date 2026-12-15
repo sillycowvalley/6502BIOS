@@ -1,6 +1,6 @@
 unit Image
 {
-    // vasm's output: the program file (Applets/VM/Docs/VM.md) built in the heap. The image grows
+    // hasm's output: the program file (Applets/Hopper/VM/Docs/HVM.md) built in the heap. The image grows
     // in a block that doubles when it is full, the 12-byte header first; the fixups (each the
     // image offset of a word the VM relocates) go in a block of their own.
 
@@ -342,7 +342,7 @@ unit Image
             File.AppendStream();
             if (NC) { return; }
         }
-        LDA # File.Flags.VM        // a Hopper VM program: the shell runs it through vm
+        LDA # File.Flags.VM        // a Hopper program: the BIOS's VM flag
         File.EndSave();
     }
 }

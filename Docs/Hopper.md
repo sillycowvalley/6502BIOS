@@ -1,19 +1,19 @@
 # Hopper on the Hopper 6502 SBC
 
-**Status: stage 1 is built (the VM, vasm, the IDE's compiler, the five benchmarks compiled and measured); stage 2 is under way: enums, flags, records, lists, delegates, `foreach`, files, folders, `Path` and `Runtime.Chain` are built; the float part is to come.** This document is
+**Status: stage 1 is built (Hopper's VM `hvm`, its assembler `hasm`, the IDE's compiler, the five benchmarks compiled and measured); stage 2 is under way: enums, flags, records, lists, delegates, `foreach`, files, folders, `Path` and `Runtime.Chain` are built; the float part is to come.** This document is
 the specification for Hopper on the board:
 the language it takes, the virtual machine that runs it, the compiler in the IDE and the
 compiler on the board. The stages in [§7](#7-stages) build it. Figures marked *estimate* are
-taken from measured neighbours (today's `vm`, the original Hopper's 6502 runtime, Reggie-16's
+taken from measured neighbours (the board's other VM, `vm`, the original Hopper's 6502 runtime, Reggie-16's
 traces) and are replaced by measurements as each stage lands.
 
 | Decision | Choice |
 |---|---|
-| How Hopper runs | Bytecode on a **new VM**, an applet loaded at `0x0B00` (not native code) |
+| How Hopper runs | Bytecode on **its own VM, `hvm`**, an applet loaded at `0x0B00` (not native code), beside the board's other VM (`vm`, `vasm` and `.vma`, which stay as they are) |
 | Values and the heap | **Copy-on-write over reference counts**, no garbage collector |
 | Compilers | A **C# cross-compiler in the IDE first**; the compiler on the board after it, held to the C# one byte for byte |
 | The language | Reggie-16 Hopper's (`Hopper_Language.md` in the TTLSim repository, `Ida/Documentation/Hopper`) is the authority for everything kept; [§1](#1-the-language) lists what is kept, delayed and out |
-| Compatibility | None: not with today's `vm`/`vasm`, not with the original Hopper's bytecode, not with Reggie-16's |
+| Compatibility | None: not with `vm`/`vasm`'s bytecode, not with the original Hopper's, not with Reggie-16's |
 
 ## 1. The language
 
@@ -115,17 +115,17 @@ Out: `Screen`, `Keyboard`, `Serialize`, `Runtime.Execute` (the BIOS runs one pro
 
 ## 2. The virtual machine
 
-**Built** (stage 1, its first piece): `Applets/VM/VM.asm` in `/bin` as `vm`, and its assembler
-`vasm`, with the IDE's assembler `src/Hopper6502.Hopper/Vasm.cs` held to it byte for byte.
-[Applets/VM/Docs/VM.md](../Applets/VM/Docs/VM.md) is the reference: every instruction, the
-services, the faults, the program file and vasm's language. This section gives the design and
-what is still to come.
+**Built** (stage 1): `Applets/Hopper/VM/hvm.asm` in `/bin` as `hvm`, and its assembler `hasm`
+(`hasm.asm`, which reads Hopper bytecode source, `.hsa`), with the IDE's assembler
+`src/Hopper6502.Hopper/Hasm.cs` held to it byte for byte.
+[Applets/Hopper/VM/Docs/HVM.md](../Applets/Hopper/VM/Docs/HVM.md) is the reference: every
+instruction, the services, the faults, the program file and hasm's language. This section gives
+the design and what is still to come.
 
-| Before | Now |
-|---|---|
-| `vm` ran the old `.vma` programs | `vm` runs the new bytecode: `vasm`'s programs now, the Hopper compiler's next |
-| `vasm` assembled the old `.vma` | `vasm` assembles the new bytecode (the samples, and hand-written tests of the VM) |
-| The VM column of [Benchmarks/README.md](../Benchmarks/README.md#the-same-work-in-three-languages) | The new VM's hand-written samples; the benchmarks in Hopper join it when the compiler lands |
+The board's first VM stays beside it, unchanged: `vm` runs `vasm`'s programs, assembled from
+`.vma` ([VMOverview.md](../Applets/VM/Docs/VMOverview.md)). The two share nothing but the BIOS:
+each is its own applet with its own bytecode, and a program built for one does not run on the
+other.
 
 ### 2.1 Registers and dispatch
 
@@ -161,7 +161,7 @@ sieve's 3,044,229 instructions (2,610,457 move the stack, 100,925 more read it),
 | Call stack | `0xDC00`, `0xDD00`, `0xDE00` | 255 calls | The return address and the caller's `BP` |
 | 6502 stack | Page 1 | | Handlers and the BIOS only |
 
-The pages sit at the top of RAM, `0xD900`-`0xDFFF`, which `vm` takes from the empty heap before
+The pages sit at the top of RAM, `0xD900`-`0xDFFF`, which `hvm` takes from the empty heap before
 anything else (a block up to `0xD900`, then one from there to the top, and the first back: the
 heap cuts a block from the start of the first that is large enough), so every handler addresses
 them as constants. Locals and arguments live at `BP + k`. `ENTER` faults 0x07 unless 32 values
@@ -176,7 +176,7 @@ top). Globals are a block of their own, cleared, reached by absolute address.
 ### 2.4 Instructions
 
 123 one-byte opcodes, even numbers, and 35 more behind the prefix `EXT` (the `long` instructions,
-`BIOS`, the machine's, the records', the lists' and `CALLI`, which programs use less); VM.md has the tables. Built:
+`BIOS`, the machine's, the records', the lists' and `CALLI`, which programs use less); HVM.md has the tables. Built:
 
 | Family | Instructions |
 |---|---|
@@ -245,7 +245,7 @@ Against [MemoryMap.md](MemoryMap.md):
 
 | Address | Contents | Size |
 |---|---|---|
-| `0x0B00` | `vm`: handlers, objects, services, `System/Long.asm`, the loader | 13,468 bytes |
+| `0x0B00` | `hvm`: handlers, objects, services, `System/Long.asm`, the loader | 13,469 bytes |
 | Then | The heap (the BIOS's): the program file as loaded, its globals, its objects | 32 KB and more |
 | `0xD900`-`0xDFFF` | `EXT`'s handlers (after the block's header), the value stack, the call stack, the handlers' page | 1,792 bytes |
 
@@ -258,7 +258,7 @@ Against [MemoryMap.md](MemoryMap.md):
 
 ### 2.7 Services
 
-`SYS n` runs service *n* (VM.md has the 40): writing characters, strings and numbers, numbers'
+`SYS n` runs service *n* (HVM.md has the 40): writing characters, strings and numbers, numbers'
 texts, reading the console, `IsBreak`, the time and `Delay`, the pins, the arguments, `Die`,
 `Chain` and `MemAvailable`. The BIOS calls they use:
 
@@ -277,15 +277,15 @@ service the VM does not provide is an error at compile time (Reggie `Hopper_Lang
 ### 2.8 The optional float part
 
 The float instructions and `System/Float.asm` (about 4.5 KB) are a part the VM loads only for a
-program that uses `float`: the program file's flags say so, and the VM loads `/bin/vm.f` into the
+program that uses `float`: the program file's flags say so, and the VM loads `/bin/hvm.f` into the
 heap and fills its handlers' entries in the dispatch table. A program without `float` pays
 nothing. A program that needs the part when it is missing stops with fault 0x0A before it
 starts. To come in stage 2.
 
 ### 2.9 The program file
 
-A Hopper program is a file with the BIOS's **VM flag** (`FileEndSave` flag `0x20`), so the
-shell runs `name` as `vm name` ([Shell.md](Shell.md#running-programs)).
+A Hopper program is a file with the BIOS's **VM flag** (`FileEndSave` flag `0x20`), as `vm`'s
+programs are; it runs as `hvm name`.
 
 | Offset | Holds |
 |---|---|
@@ -294,7 +294,7 @@ shell runs `name` as `vm name` ([Shell.md](Shell.md#running-programs)).
 | 12 | The image: constants (finished objects, tables) and code, as the source gives them |
 | then | The fixups: a word each, the offset of a word in the image that holds an image offset |
 
-`vm` loads the file whole (`FileSize`, `FileLoad`), allocates the globals (cleared), adds the
+`hvm` loads the file whole (`FileSize`, `FileLoad`), allocates the globals (cleared), adds the
 image's address to each fixup's word (an offset past the image is a global's: the globals'
 address less the image's size), sets its break handler and runs from the entry. A call is then
 a `CALL` to an absolute address: no search of a method table (the original Hopper's 6502 VM
@@ -304,11 +304,11 @@ searched one at each first call).
 
 | Part | Bytes |
 |---|---:|
-| `vm` now: handlers (with the fused forms), objects (strings, arrays, records, lists), services (files and folders among them), `long`, the loader | **13,468** (measured) |
+| `hvm` now: handlers (with the fused forms), objects (strings, arrays, records, lists), services (files and folders among them), `long`, the loader | **13,469** (measured) |
 | The float part | about 4,500 (*estimate*) |
-| `vasm` | 5,793 (measured) |
+| `hasm` | 5,801 (measured) |
 
-The samples written by hand in vasm's language, as a compiler writes them (locals in the frame,
+The samples written by hand in hasm's language (`Applets/Hopper/VM/Samples/*.hsa`), as a compiler writes them (locals in the frame,
 arrays as objects, every sum checked), built and run on the board
 ([Benchmarks/README.md](../Benchmarks/README.md#the-same-work-in-three-languages)):
 
@@ -335,7 +335,7 @@ Without the fused forms and the faster `MUL` and `DIV` they were 218.4 M, 2.34 M
 115.1 M and 6.84 M.
 
 **Why the sieve is at 14 times assembly.** Reggie's Hopper runs it at 3.81 times its assembly
-(`Hopper_VM.md` §8.4) on its own machine, and the old `vm` ran it through unchecked pointer
+(`Hopper_VM.md` §8.4) on its own machine, and `vm` runs `Sieve.vma` through unchecked pointer
 forms. Here the sieve's inner loop,
 `flag[k] = false; k = k + prime;` and its test `k <= size`, is four instructions, about 430
 cycles a flag against about 40 in assembly:
@@ -357,9 +357,9 @@ fused forms (4 one-byte opcodes, 104 behind `EXT`) for gains the traces show lat
 
 | Item | Where |
 |---|---|
-| The compiler | `src/Hopper6502.Hopper`: UI-free, C#. The VM's tables (`OpCode.cs`, `ProgramFile.cs`, `HeapObject.cs`), `Vasm`, and the compiler in `Compiler/`: `Lexer` (with the preprocessor), `Parser` (the syntax tree, `Syntax.cs`), `HopperCompiler` (declarations, types, code), `Emitter` (a method's code, each jump short or long as its reach needs) and `Library` (the `system;` members and their VM code). `HopperCompiler.Compile(path, options)` returns a `HopperResult`: the program file, messages, the vasm source it assembled, a line map (image offset to file and line) and the methods' offsets |
-| How it compiles | Reads the program and its `uses` depth first; declares every unit; compiles the entry, then each method a call reaches (only those), into vasm source, which `Vasm` assembles |
-| Its tests | `tests/Hopper6502.Hopper.Tests`: the tables against the VM's, `Vasm`, and `HopperCompilerTests`: the language's rules and refusals, one probe each, compiled headless |
+| The compiler | `src/Hopper6502.Hopper`: UI-free, C#. The VM's tables (`OpCode.cs`, `ProgramFile.cs`, `HeapObject.cs`), `Hasm`, and the compiler in `Compiler/`: `Lexer` (with the preprocessor), `Parser` (the syntax tree, `Syntax.cs`), `HopperCompiler` (declarations, types, code), `Emitter` (a method's code, each jump short or long as its reach needs) and `Library` (the `system;` members and their VM code). `HopperCompiler.Compile(path, options)` returns a `HopperResult`: the program file, messages, the hasm source it assembled, a line map (image offset to file and line) and the methods' offsets |
+| How it compiles | Reads the program and its `uses` depth first; declares every unit; compiles the entry, then each method a call reaches (only those), into hasm source, which `Hasm` assembles |
+| Its tests | `tests/Hopper6502.Hopper.Tests`: the tables against hvm's, `Hasm`, and `HopperCompilerTests`: the language's rules and refusals, one probe each, compiled headless |
 | Running on the board | `tests/Hopper6502.Bios.Tests/HopperTests.cs`: programs compiled, copied to the card, run by the VM on the emulated board; their output checked, the faults, and every object back on the heap after a method's work |
 | Not yet (stage 1's compiler) | Ordering strings (`<` on strings), `&` `\|` `^` `~` and shifts on `long`, property setters, indexing anything but an array variable, `ref` of a `long` or an object; each is refused with an error that says so |
 | In the IDE | A `.hs` file builds with F7 and runs with Ctrl+F5 as an `.asm` file does; F5, F9, F10 and F11 debug it over its Hopper source (stage 3) |
@@ -403,7 +403,7 @@ Neither is a port: Reggie's compilers are 84-100 KB of bytecode (Hopper) or need
 
 | Source | What it gives |
 |---|---|
-| Today's `vm` (`Applets/VM`) | The loader's shape, the VM flag's path through the shell, the BIOS glue, the dispatch through a page-aligned table |
+| The board's `vm` (`Applets/VM`) | The loader's shape, the BIOS glue, the dispatch through a page-aligned table |
 | The original Hopper's 6502 VM (`sillycowvalley/hopper`, `Source/Runtime/6502`) | Its handlers as a reference (125 opcodes, the short forms, the split stack pages, the reference counts); and the Minimal library's way of keeping the VM small ([§1.4](#14-the-library)) |
 | Reggie-16 Hopper (TTLSim `Ida/Documentation/Hopper`) | The language and its rules, the faults, copy-on-write, typed slots, constants as finished objects, the benchmarks' listings and their expected output |
 | `pas` and `cc` | The board compiler's structure, the chaining, the tables in the heap, `/.turbo.err` |
@@ -415,11 +415,11 @@ estimate here.
 
 | Stage | Deliverable | Done when |
 |---|---|---|
-| 1. Values (built) | The C# compiler and the new `vm`: `bool`, `byte`, `char`, `int`, `uint`, `long`, strings, arrays, constants, globals, methods, `ref`, the statements, `IO`, `Time`, `MCU`, faults, Ctrl+C | The five benchmarks build in the IDE and run on the emulated board with their output checked; their cycles are in `Benchmarks/README.md` with a 10% guard |
+| 1. Values (built) | The C# compiler and `hvm`: `bool`, `byte`, `char`, `int`, `uint`, `long`, strings, arrays, constants, globals, methods, `ref`, the statements, `IO`, `Time`, `MCU`, faults, Ctrl+C | The five benchmarks build in the IDE and run on the emulated board with their output checked; their cycles are in `Benchmarks/README.md` with a 10% guard |
 | 2. References (under way: all but the float part built) | Lists, records, enums, flags, delegates, `foreach`, `File`, `Directory`, `Path`, `Runtime.Chain`; the float part | Probes for each feature in `Hopper6502.Hopper.Tests` and on the board |
 | 3. The IDE | `.hs` build, run and source-level debugging in the IDE (Windows and browser) | `Hopper6502.App.Tests` drive a Hopper program to a breakpoint and step it |
 | 4. The board compiler | `hc` and `hc2`; Install /usr puts the library in `/usr/include/hopper` and the samples in `/usr/src/hopper` | Every sample and benchmark compiles on the board to the same bytes as in the IDE |
-| 5. The environment | `turbo` with `.hs`; `hd`; man pages `hc.1`, `hc2.1`, `vm.1`, `hd.1` | `TurboTests` compile and run a Hopper program; `hd` steps one |
+| 5. The environment | `turbo` with `.hs`; `hd`; man pages `hc.1`, `hc2.1`, `hvm.1`, `hd.1` | `TurboTests` compile and run a Hopper program; `hd` steps one |
 | 6. Speed | Fused and specialised forms chosen from traces of the benchmarks | Each kept for a measured cycle reduction |
 | Later | Dictionaries and pairs; `variant`, `type`, `typeof` | |
 

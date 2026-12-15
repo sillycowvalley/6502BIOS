@@ -1,39 +1,28 @@
 .TH VM 1
 .SH NAME
-vm \- run a Hopper VM program
+vm \- run a VM program
 .SH SYNOPSIS
 .B vm
 .I name
 .SH DESCRIPTION
 .B vm
-loads the Hopper VM program
+loads the VM program
 .IR name ,
 which
 .BR vasm (1)
-or the IDE's Hopper compiler wrote, and runs it.
+wrote, and runs it.
 A program with the VM flag runs by its name alone: the shell makes the line
 .B vm
 .I name
 and finds
 .B vm
 as any program.
-The program's own arguments follow its name.
-Ctrl+C or the NMI button stops it wherever it is.
 .SH "SEE ALSO"
 .BR vasm (1),
 .BR sh (1)
 .SH DIAGNOSTICS
-.BR "usage: vm name" ,
-.BR "file not found" ,
-.BR "out of memory" ,
+.BR "File not found" ,
+.BR "Out of memory" ,
 and
 .B "Bad Binary"
 for a file that is not a VM program.
-A program that breaks a rule stops with
-.BI "fault 0x" NN " at 0x" OOOO
-(the fault's code and where in the program) and a failed exit status:
-0x01 a list index out of range, 0x02 an array index out of range, 0x04 a division by zero,
-0x05 a string index out of range, 0x06 more than 255 calls deep, 0x07 the value stack full,
-0x0A no such service, 0x0C out of memory, 0x0D an overflow, 0x0F a call through a delegate
-that holds none, 0x11 the BIOS refused (a chained line, or a second file opened while one is
-open).

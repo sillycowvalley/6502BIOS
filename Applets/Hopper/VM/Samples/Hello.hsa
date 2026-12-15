@@ -1,0 +1,14 @@
+; Hello, World! on the Hopper VM: a string constant written by the WriteString service.
+.CONST
+    WriteString     1
+    WriteLn         2
+
+.DATA
+    HELLO "Hello, World!"
+
+.MAIN
+    ENTER 0
+    PUSHC HELLO         ; the string (one more holder)
+    SYS WriteString     ; written, and its holder let go
+    SYS WriteLn
+    RET 0               ; the entry's return ends the program

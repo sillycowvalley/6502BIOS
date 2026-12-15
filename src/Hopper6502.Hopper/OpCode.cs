@@ -23,7 +23,7 @@ public enum Operand
 
 /// <summary>
 /// The Hopper VM's instructions: one even byte each (the VM dispatches through a page of
-/// addresses), then the operand. <c>Applets/VM/OpCodes.asm</c> holds the same numbers for the VM
+/// addresses), then the operand. <c>Applets/Hopper/VM/OpCodes.asm</c> holds the same numbers for the VM
 /// and the board's vasm; <c>OpCodeTests</c> holds the two to each other.
 /// </summary>
 public enum OpCode : ushort

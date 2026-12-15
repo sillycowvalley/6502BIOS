@@ -2,10 +2,10 @@ using System.Text.RegularExpressions;
 
 namespace Hopper6502.Hopper.Tests;
 
-/// <summary>The VM's instruction numbers: OpCode.cs and Applets/VM/OpCodes.asm say the same.</summary>
+/// <summary>The VM's instruction numbers: OpCode.cs and Applets/Hopper/VM/OpCodes.asm say the same.</summary>
 public class OpCodeTests
 {
-    private static string Asm => File.ReadAllText(TestPaths.Repo("Applets/VM/OpCodes.asm"));
+    private static string Asm => File.ReadAllText(TestPaths.Repo("Applets/Hopper/VM/OpCodes.asm"));
 
     private static Dictionary<string, ushort> AsmEnum(string name, ushort extended)
     {
@@ -47,7 +47,7 @@ public class OpCodeTests
     [Fact]
     public void AnExtendedInstructionIsEXTThenItsNumber()
     {
-        var result = Vasm.Assemble(".MAIN\n    ENTER 0\n    PUSHI0\n    PUSHI0\n    PUSHI1\n    PUSHI0\n    ADDL\n    DROP2\n    RET 0\n");
+        var result = Hasm.Assemble(".MAIN\n    ENTER 0\n    PUSHI0\n    PUSHI0\n    PUSHI1\n    PUSHI0\n    ADDL\n    DROP2\n    RET 0\n");
         Assert.True(result.Success, string.Join("\n", result.Messages));
         Assert.Equal(new byte[] { (byte)OpCode.EXT, (byte)((ushort)OpCode.ADDL & 0xFF) }, result.Program!.Image[6..8]);
         Assert.Equal(2, OpCodes.SizeOf(OpCode.ADDL));
@@ -57,7 +57,7 @@ public class OpCodeTests
     [Fact]
     public void TheServicesAreTheVmsTable()
     {
-        string services = File.ReadAllText(TestPaths.Repo("Applets/VM/Services.asm"));
+        string services = File.ReadAllText(TestPaths.Repo("Applets/Hopper/VM/Services.asm"));
         var table = services[services.IndexOf("serviceTable = {", StringComparison.Ordinal)..];
         table = table[(table.IndexOf('{') + 1)..table.IndexOf('}')];
         var names = table.Split(',').Select(n => n.Trim()).Where(n => n.Length > 0).ToArray();

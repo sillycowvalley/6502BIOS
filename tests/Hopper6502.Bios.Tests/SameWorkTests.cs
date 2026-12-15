@@ -4,10 +4,10 @@ namespace Hopper6502.Bios.Tests;
 
 /// <summary>
 /// Blink, sieve, Fibo, Mandelbrot and the Interface Age cruncher in C (Applets/C/Samples), Hopper Assembly
-/// (Benchmarks) and VM assembly (Applets/VM/Samples): the same work in the three languages. The card is set up as the IDE's
-/// Install /usr leaves it (the sources in /usr/src/c, /usr/src/asm and /usr/src/vasm, the units asm
-/// uses in /usr/include), and each program is built on the emulated v2 board at 14.7456 MHz by cc, asm or
-/// vasm in its folder and run there. Each version prints the same text, and each fails if it gets
+/// (Benchmarks), VM assembly (Applets/VM/Samples) and Hopper's (Applets/Hopper/VM/Samples): the same work in four
+/// languages. The card is set up as the IDE's Install /usr leaves it (the sources in /usr/src/c, /usr/src/asm,
+/// /usr/src/vasm and /usr/src/hasm, the units asm uses in /usr/include), and each program is built on the
+/// emulated v2 board at 14.7456 MHz by cc, asm, vasm or hasm in its folder and run there (a Hopper one by hvm). Each version prints the same text, and each fails if it gets
 /// more than 10% slower than its figure in Benchmarks/README.md; the blinks toggle pin 0 the same way and
 /// stop on a key with "Stopped".
 /// </summary>
@@ -19,9 +19,9 @@ public class SameWorkTests
     public SameWorkTests(ITestOutputHelper log) { this.log = log; }
 
     /// <summary>The language: its folder under /usr/src and the command that builds "name" there.</summary>
-    public enum Language { C, Asm, Vm }
+    public enum Language { C, Asm, Vm, Hopper }
 
-    /// <summary>A card with cc, asm, vasm and vm in /bin and /usr as Install /usr fills it.</summary>
+    /// <summary>A card with cc, asm, vasm, vm, hasm and hvm in /bin and /usr as Install /usr fills it.</summary>
     private static BiosMachine UsrBoard()
     {
         var m = new BiosMachine(boot: false);
@@ -30,10 +30,13 @@ public class SameWorkTests
         m.Disk.Write("bin/asm", Builds.Applet("Asm/asm.asm").Image, true);
         m.Disk.Write("bin/vasm", Builds.Applet("VM/vasm.asm").Image, true);
         m.Disk.Write("bin/vm", Builds.Applet("VM/VM.asm").Image, true);
-        foreach (string folder in new[] { "usr", "usr/src", "usr/src/c", "usr/src/vasm", "usr/src/asm", "usr/include", "usr/include/system", "usr/include/interface", "usr/include/c" })
+        m.Disk.Write("bin/hasm", Builds.Applet("Hopper/VM/hasm.asm").Image, true);
+        m.Disk.Write("bin/hvm", Builds.Applet("Hopper/VM/hvm.asm").Image, true);
+        foreach (string folder in new[] { "usr", "usr/src", "usr/src/c", "usr/src/vasm", "usr/src/hasm", "usr/src/asm", "usr/include", "usr/include/system", "usr/include/interface", "usr/include/c" })
             m.Disk.MakeFolder(folder);
         Copy(m, "Applets/C/Samples", "*.c", "usr/src/c");
         Copy(m, "Applets/VM/Samples", "*.vma", "usr/src/vasm");
+        Copy(m, "Applets/Hopper/VM/Samples", "*.hsa", "usr/src/hasm");
         Copy(m, "Benchmarks", "*.asm", "usr/src/asm");
         Copy(m, "Applets/System", "*.asm", "usr/include/system");
         Copy(m, "Interface", "*.asm", "usr/include/interface");
@@ -55,14 +58,14 @@ public class SameWorkTests
         }
     }
 
-    private static string Folder(Language language) => language switch { Language.C => "c", Language.Asm => "asm", _ => "vasm" };
+    private static string Folder(Language language) => language switch { Language.C => "c", Language.Asm => "asm", Language.Vm => "vasm", _ => "hasm" };
 
     /// <summary>Builds "name" on the board in its language's /usr/src folder and leaves that the current folder.</summary>
     private BiosMachine Build(Language language, string name)
     {
         var m = UsrBoard();
         string folder = Folder(language);
-        string command = language switch { Language.C => $"cc {name}", Language.Asm => $"asm {name}.asm {name}", _ => $"vasm {name}" };
+        string command = language switch { Language.C => $"cc {name}", Language.Asm => $"asm {name}.asm {name}", Language.Vm => $"vasm {name}", _ => $"hasm {name}" };
         m.Command("cd /usr/src/" + folder);
         string text = m.Command(command, 20_000_000_000).Replace("\r", "");
         if (language == Language.C)
@@ -76,6 +79,7 @@ public class SameWorkTests
     [InlineData(Language.Asm, Recorded.SieveAsm)]
     [InlineData(Language.C, Recorded.SieveC)]
     [InlineData(Language.Vm, Recorded.SieveVm)]
+    [InlineData(Language.Hopper, Recorded.SieveHvm)]
     public void Sieve(Language language, long recorded)
     {
         string text = Run(language, "sieve", recorded);
@@ -86,6 +90,7 @@ public class SameWorkTests
     [InlineData(Language.Asm, Recorded.FiboAsm)]
     [InlineData(Language.C, Recorded.FiboC)]
     [InlineData(Language.Vm, Recorded.FiboVm)]
+    [InlineData(Language.Hopper, Recorded.FiboHvm)]
     public void Fibo(Language language, long recorded)
     {
         string text = Run(language, "fibo", recorded);
@@ -96,6 +101,7 @@ public class SameWorkTests
     [InlineData(Language.Asm, "mandelbrot", Recorded.MandelbrotAsm)]
     [InlineData(Language.C, "mandel", Recorded.MandelbrotC)]
     [InlineData(Language.Vm, "mandel", Recorded.MandelbrotVm)]
+    [InlineData(Language.Hopper, "mandel", Recorded.MandelbrotHvm)]
     public void Mandelbrot(Language language, string name, long recorded)
     {
         string text = Run(language, name, recorded);
@@ -106,18 +112,22 @@ public class SameWorkTests
     [InlineData(Language.Asm, Recorded.CrunchAsm)]
     [InlineData(Language.C, Recorded.CrunchC)]
     [InlineData(Language.Vm, Recorded.CrunchVm)]
+    [InlineData(Language.Hopper, Recorded.CrunchHvm)]
     public void InterfaceAge(Language language, long recorded)
     {
         string text = Run(language, "crunch", recorded);
         Assert.Equal("Starting:\n" + RegularBenchmarkTests.CruncherNumbers() + "\x07\nFinished.\n", text);
     }
 
+    /// <summary>The line that runs "name": a Hopper program through hvm.</summary>
+    private static string Typed(Language language, string name) => language == Language.Hopper ? "hvm " + name : name;
+
     /// <summary>Builds "name" on the board, runs it there and checks its cycles; returns its output without CRs.</summary>
     private string Run(Language language, string name, long recorded)
     {
         var m = Build(language, name);
         m.Mark();
-        m.Type(name + "\r");
+        m.Type(Typed(language, name) + "\r");
         m.WaitFor("\n", 50_000_000);
         long start = m.LastMatchCycle;
         string text = BoardConsole.BeforePrompt(m.WaitFor("$ ", 20_000_000_000)).Replace("\r", "");
@@ -133,6 +143,7 @@ public class SameWorkTests
     [InlineData(Language.Asm)]
     [InlineData(Language.C)]
     [InlineData(Language.Vm)]
+    [InlineData(Language.Hopper)]
     public void BlinkTogglesPinZeroUntilAKey(Language language)
     {
         var m = Build(language, "blink");
@@ -144,7 +155,7 @@ public class SameWorkTests
             if (level >= 0 && (levels.Count == 0 || levels[^1].Level != level)) levels.Add((level, m.Cycles));
         };
         m.Mark();
-        m.Type("blink\r");
+        m.Type(Typed(language, "blink") + "\r");
         m.Run(HopperSbcV2.FastClockHz * 9 / 2); // 4.5 seconds: on, off, on, off, on
         Assert.Equal(new[] { 0, 1, 0, 1, 0 }, levels.Select(l => l.Level).Take(5).ToArray());
         // a second on and a second off, as near as the BIOS clock gives
@@ -167,13 +178,17 @@ public class SameWorkTests
         public const long SieveC = 9_875_041;
         public const long FiboAsm = 192_541;
         public const long FiboC = 300_526;
-        public const long FiboVm = 2_715_945;
+        public const long FiboVm = 2_076_257;
+        public const long FiboHvm = 2_715_945;
         public const long MandelbrotAsm = 43_248_398;
         public const long MandelbrotC = 36_517_769;
-        public const long MandelbrotVm = 98_029_351;
-        public const long SieveVm = 217_878_697;
+        public const long MandelbrotVm = 84_569_573;
+        public const long MandelbrotHvm = 98_029_351;
+        public const long SieveVm = 81_785_649;
+        public const long SieveHvm = 217_878_697;
         public const long CrunchAsm = 29_339_959;
         public const long CrunchC = 25_690_080;
-        public const long CrunchVm = 90_226_102;
+        public const long CrunchVm = 93_849_416;
+        public const long CrunchHvm = 90_226_102;
     }
 }

@@ -3,13 +3,13 @@ using System.Text;
 
 namespace Hopper6502.Hopper;
 
-/// <summary>A message from <see cref="Vasm"/>: the source line (from 1) and the text.</summary>
+/// <summary>A message from <see cref="Hasm"/>: the source line (from 1) and the text.</summary>
 public sealed record VasmMessage(int Line, string Text)
 {
     public override string ToString() => $"Line {Line}: {Text}";
 }
 
-/// <summary>What <see cref="Vasm.Assemble"/> made.</summary>
+/// <summary>What <see cref="Hasm.Assemble"/> made.</summary>
 public sealed class VasmResult
 {
     public List<VasmMessage> Messages { get; } = new();
@@ -24,11 +24,11 @@ public sealed class VasmResult
 }
 
 /// <summary>
-/// The VM assembler: <c>.vma</c> source to a <see cref="ProgramFile"/>, byte for byte what the
-/// board's <c>vasm</c> writes (<c>Applets/VM/vasm.asm</c>). The language is in
-/// <c>Applets/VM/Docs/VM.md</c>.
+/// The VM assembler: <c>.hsa</c> source to a <see cref="ProgramFile"/>, byte for byte what the
+/// board's <c>vasm</c> writes (<c>Applets/Hopper/VM/hasm.asm</c>). The language is in
+/// <c>Applets/Hopper/VM/Docs/HVM.md</c>.
 /// </summary>
-public static class Vasm
+public static class Hasm
 {
     private enum Section { None, Const, Data, Globals, Code }
 
