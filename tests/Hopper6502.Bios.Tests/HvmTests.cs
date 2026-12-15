@@ -841,6 +841,20 @@ public class HvmTests
     }
 
     [Fact]
+    public void AHopperProgramRunsByItsName()
+    {
+        // the shell runs it through vm (the VM flag), which hands it to hvm with its arguments
+        var result = Hasm.Assemble(Main + "    PUSHIB 1\n    SYS 19\n    SYS 1\n    SYS 2\n" + End);
+        var m = new BiosMachine(boot: false);
+        m.Disk.Write("bin/vm", Builds.Applet("VM/VM.asm").Image, true);
+        m.Disk.Write("bin/hvm", Builds.Applet("Hopper/VM/hvm.asm").Image, true);
+        m.Disk.Write("prog", result.Program!.ToBytes(), (byte)0x20);
+        m.Boot();
+        Assert.Contains("one\n", m.Command("prog one two").Replace("\r", ""));
+        Assert.Contains("one\n", m.Command("vm prog one").Replace("\r", ""));
+    }
+
+    [Fact]
     public void CtrlCStopsAProgram()
     {
         var result = Hasm.Assemble(Main + "forever:\n    JMPB forever\n" + End);

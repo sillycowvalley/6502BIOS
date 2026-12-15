@@ -17,6 +17,15 @@ A program with the VM flag runs by its name alone: the shell makes the line
 and finds
 .B vm
 as any program.
+A Hopper program (its file starts
+.BR HB )
+is handed to
+.BR hvm (1):
+the shell runs
+.B hvm
+with the same arguments, unseen, once
+.B vm
+returns.
 .SH "SEE ALSO"
 .BR vasm (1),
 .BR sh (1)
