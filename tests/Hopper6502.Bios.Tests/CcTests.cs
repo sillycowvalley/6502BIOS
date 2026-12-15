@@ -190,6 +190,25 @@ public class CcTests
         Assert.Contains("[CRuntime.FP], Y", asm);               // big() keeps a frame
     }
 
+    /// <summary>
+    /// A recursion too deep for the 6502 stack (sum(200): 6 bytes a level) stops cleanly: a
+    /// recursive function in zero page checks the stack at its start, prints "stack full" and
+    /// returns from main as failed (exit status 2), and the board carries on. sum(20) fits.
+    /// </summary>
+    [Fact]
+    public void DeepRecursionStopsWithStackFull()
+    {
+        const string source = "int sum(int n) {\n    if (n == 0) { return 0; }\n    return n + sum(n - 1);\n}\nvoid main() {\n    printf(\"%d\\n\", sum(20));\n    printf(\"%d\\n\", sum(200));\n    printf(\"not here\\n\");\n}\n";
+        var m = Card(Sample("hello.c"), ("c/deep.c", source));
+        Build(m, "deep");
+        string asm = Encoding.ASCII.GetString(m.Disk.Read("c/deep.asm"));
+        Assert.Contains("        TSX\n        CPX #0x30\n", asm);
+        Assert.Equal("210\nstack full\n", Run(m, "/c/deep"));
+        Assert.Equal(0x02, m.Sbc.PeekRam(0x0642));          // the exit status: Failed
+        Build(m, "hello");                                  // the board carries on
+        Assert.Equal("Hello World!\n", Run(m, "/c/hello"));
+    }
+
     /// <summary>Fibo.c's fibo(): n in zero page, pushed around the first call only, the second a jump.</summary>
     [Fact]
     public void FiboKeepsItsParameterInZeroPage()
@@ -197,9 +216,10 @@ public class CcTests
         var m = Card(Sample("Fibo.c"));
         Build(m, "fibo");
         string asm = Encoding.ASCII.GetString(m.Disk.Read("c/fibo.asm"));
-        Assert.DoesNotContain("CRuntime", asm);
+        Assert.DoesNotContain("CRuntime.FP", asm);              // no frame
         Assert.Contains("        LDA 0x72\n        PHA\n        LDA 0x73\n        PHA\n", asm);
         Assert.Contains("        DEC 0x72\n        cfibo();\n        PLA\n        STA 0x73\n        PLA\n        STA 0x72\n", asm);
+        Assert.Contains("        TSX\n        CPX #0x30\n", asm);  // room for another level?
         Assert.Contains("        JMP L00\n", asm);
         Assert.Equal("Fibo (16) = 987\n", Run(m, "/c/fibo"));
     }

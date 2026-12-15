@@ -102,12 +102,16 @@ How a function gets its arguments depends on where its variables are (planFrames
 a call to a function in its cycle (itself, or one that can call it back) pushes, before the
 arguments, the bytes of the caller's variables that it still reads after the call, and pulls them
 back after the `JSR` (`callSave`, `callRestore`): `LDA v`, `PHA` ... `PLA`, `STA v`. A variable
-counts if it is read in the call's statement outside the call (but not on the left of a `+ - * / %
-& |` whose right side holds the call: that side is worked out first), or anywhere after the
-statement; inside a loop, every byte counts. A tail call saves nothing. `fibo` pushes n around
+counts if it is read in the call's statement outside the call, or anywhere after the statement;
+inside a loop, every byte counts. A tail call saves nothing. `fibo` pushes n around
 its first call only; the second is a jump:
 
 ```
+    TSX             // room for another level? (below)
+    CPX #0x30
+    if (NC) { CRuntime.StackFull(); }
+    L00:
+    ...
     L02:
     LDA 0x72        // n, read by fibo(n - 2) after this call
     PHA
@@ -134,13 +138,21 @@ itself works the argument out straight into the parameter, as an assignment does
 `assignOp`): `fibo(n - 1)` is a `DEC` of n. With more parameters the arguments go through `ZP.TOP` and the 6502
 stack, so a call among them cannot change one already stored.
 
-The 6502 stack has about 250 bytes for a program: a level of recursion takes 2 (its return
-address) plus what it saves and any values waiting on the stack. `Fibo.c` uses 4 a level. Frames
-were in a 1 KB block of the heap; a recursive function with more than 8 bytes of variables still
-is. In the other-compilers measure `fibo` takes 250,536 cycles (405,854 with a frame a call;
-llvm-mos 294,435) and the program is 178 bytes (332). Tests: `CcTests.Recursion`
+**The 6502 stack.** A program starts with about 250 bytes of it (`cmain()` starts at `0xFD`). A
+level of recursion takes 2 bytes (its return address), plus what its call saves, plus any value
+waiting on the stack for the call's result: `fibo` takes 4 a level (n saved), `return n + sum(n -
+1)` 6 (n saved, and n waiting as the left side of the `+`). A recursive function in zero page
+starts with a check (`TSX`, `CPX #0x30`: 7 cycles): with 0x30 bytes or fewer left for its level,
+the calls it makes and the BIOS, it calls `CRuntime.StackFull`, which prints `stack full` and
+returns from `cmain()` with the stack it started with (as a break does), leaving `LastError`
+`Failed` (2), the exit status. So `fibo` can go about 50 levels deep and `sum` about 34; a tail
+call adds no level. A recursive function in a frame uses the heap's 1 KB block instead.
+
+In the other-compilers measure `fibo` takes 262,160 cycles (405,854 with a frame a call;
+llvm-mos 294,435) and the program is 222 bytes (332). Tests: `CcTests.Recursion`
 (`tests/TestData/C/recursion.c`: one, two and three parameters of each type, each other's, in a
-loop, both sides of a `+`, arguments that are calls, a frame), `CcTests.FiboKeepsItsParameterInZeroPage`.
+loop, both sides of a `+`, arguments that are calls, a frame), `CcTests.FiboKeepsItsParameterInZeroPage`,
+`CcTests.DeepRecursionStopsWithStackFull` (`sum(200)` prints `stack full`, the board carries on).
 
 ## What it writes
 
@@ -433,13 +445,14 @@ Tests: `tests/Hopper6502.Bios.Tests/OledUnitTests.cs`.
 - Only a function's tail calls to itself become jumps; a tail call to another function is a call.
   A call to a function with a frame still costs it: two moves of `FP` and its arguments' stores
   ([above](#function-calls)).
-- Deep recursion with variables saved at each level can run out of the 6502 stack (about 60
-  levels for `fibo`, fewer with more to save); nothing checks it.
-- The save around a call is per byte and conservative: a variable read anywhere after the call's
-  statement is saved, even on a path that writes it first. Only a one-parameter function's calls
-  to itself work their argument out in place.
-- Saving around calls and working one argument out in place take about 770 bytes of cc2, which
-  sets `treePage` (0x5B) and so the largest program.
+- Recursion in zero page is limited by the 6502 stack (about 50 levels for `fibo`, fewer with
+  more to save; [The 6502 stack](#calls)); a recursive function in a frame is not, but is slower.
+- The save around a call is per byte and conservative: a variable read anywhere in the call's
+  statement or after it is saved, even where it is read before the call (`n + f(n - 1)`) or a
+  path writes it first. Only a one-parameter function's calls to itself work their argument out
+  in place.
+- Saving around calls, working one argument out in place and the stack check take about 750 bytes
+  of cc2, which sets `treePage` (0x5B) and so the largest program.
 - A call's name is still compared letter by letter with the built-in functions' names (`printf`
   ...), and `main` by its letters: they are not in the name table.
 - Programs with more than 64 functions are not taken.

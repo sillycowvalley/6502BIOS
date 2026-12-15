@@ -114,10 +114,10 @@ footer { margin:8px 20px 0 20px; font-size:12.5px; color:var(--muted); display:f
       <h2>Fibo <small><code>Fibo.c</code>: Fibo(16) = 987 by recursion, 3193 calls (times in milliseconds)</small></h2>
       <table>
         <tr><th>Compiler</th><th class="n">Cycles</th><th class="n">ms</th><th class="n">Bytes</th><th class="n">Against cc</th><th></th></tr>
-        <tr class="h"><td class="m">cc (ours)</td><td class="n">250,536</td><td class="n">17.0</td><td class="n">178</td><td class="n">1 x</td><td class="bar"><span class="cc" style="width:250px"></span></td></tr>
-        <tr><td class="m">llvm-mos</td><td class="n">294,435</td><td class="n">20.0</td><td class="n">2,315</td><td class="n win">1.18 x</td><td class="bar"><span class="llvm" style="width:293px"></span></td></tr>
-        <tr><td class="m">cc65</td><td class="n">525,554</td><td class="n">35.6</td><td class="n">1,683</td><td class="n win">2.10 x</td><td class="bar"><span class="cc65" style="width:523px"></span></td></tr>
-        <tr><td class="m">Oscar64</td><td class="n">561,911</td><td class="n">38.1</td><td class="n">1,184</td><td class="n win">2.24 x</td><td class="bar"><span class="oscar" style="width:560px"></span></td></tr>
+        <tr class="h"><td class="m">cc (ours)</td><td class="n">262,160</td><td class="n">17.8</td><td class="n">222</td><td class="n">1 x</td><td class="bar"><span class="cc" style="width:261px"></span></td></tr>
+        <tr><td class="m">llvm-mos</td><td class="n">294,435</td><td class="n">20.0</td><td class="n">2,315</td><td class="n win">1.12 x</td><td class="bar"><span class="llvm" style="width:293px"></span></td></tr>
+        <tr><td class="m">cc65</td><td class="n">525,554</td><td class="n">35.6</td><td class="n">1,683</td><td class="n win">2.00 x</td><td class="bar"><span class="cc65" style="width:523px"></span></td></tr>
+        <tr><td class="m">Oscar64</td><td class="n">561,911</td><td class="n">38.1</td><td class="n">1,184</td><td class="n win">2.14 x</td><td class="bar"><span class="oscar" style="width:560px"></span></td></tr>
       </table>
       <div class="key"><span><i style="background:var(--cc)"></i>cc (ours, on the board)</span><span><i style="background:var(--llvm)"></i>llvm-mos</span><span><i style="background:var(--oscar)"></i>Oscar64</span><span><i style="background:var(--cc65)"></i>cc65</span><span class="note">Against cc: green, cc is faster; red, it is slower. Bars to scale within each benchmark</span></div>
     </section>

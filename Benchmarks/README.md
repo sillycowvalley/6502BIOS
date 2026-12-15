@@ -144,14 +144,13 @@ to one sum. Prints `Fibo (16) = 987`.
 
 | | Assembly | C | VM |
 |---|---:|---:|---:|
-| Seconds at 14.7456 MHz | 0.01 | 0.03 | 0.14 |
-| Cycles | 192,541 | 444,637 | 2,037,782 |
-| Slower than assembly by | 1 x | 2.3 x | 11 x |
+| Seconds at 14.7456 MHz | 0.01 | 0.02 | 0.14 |
+| Cycles | 192,541 | 300,526 | 2,037,782 |
+| Slower than assembly by | 1 x | 1.56 x | 11 x |
 
-The C is slower because `fibo` is recursive: each call gives `n` a frame (the frame pointer
-moved down and back up, 13 cycles each, and `n` stored there: [CC.md](../Applets/C/Docs/CC.md#function-calls))
-and reads `n` through `[CRuntime.FP], Y`. The assembly keeps
-`n` in X.
+The C keeps `n` in zero page and pushes it around the first call only, after which it still reads
+it; `fibo(n - 1)` is a `DEC` of `n` itself, and each call starts with a check that the 6502 stack
+has room ([CC.md](../Applets/C/Docs/CC.md#calls)). The assembly keeps `n` in X.
 
 **Mandelbrot**: the picture of the listing above (79 x 25 characters).
 
@@ -219,10 +218,10 @@ On one page: [C_Compilers_Shootout](../Docs/Infographics/C_Compilers_Shootout.pn
 | | **cc (ours)** | 37,361,411 | 2.53 | 580 | 1 x |
 | | Oscar64 | 51,193,419 | 3.47 | 1,248 | 1.37 x |
 | | cc65 | 59,903,981 | 4.06 | 1,989 | 1.60 x |
-| Fibo | **cc (ours)** | 250,536 | 0.02 | 178 | 1 x |
-| | llvm-mos | 294,435 | 0.02 | 2,315 | 1.18 x |
-| | cc65 | 525,554 | 0.04 | 1,683 | 2.10 x |
-| | Oscar64 | 561,911 | 0.04 | 1,184 | 2.24 x |
+| Fibo | **cc (ours)** | 262,160 | 0.02 | 222 | 1 x |
+| | llvm-mos | 294,435 | 0.02 | 2,315 | 1.12 x |
+| | cc65 | 525,554 | 0.04 | 1,683 | 2.00 x |
+| | Oscar64 | 561,911 | 0.04 | 1,184 | 2.14 x |
 
 `Fibo.c` adds each leaf's n to one sum, as `Fibo.asm` and `Fibo.vma` do. Written as
 `return fibo(n - 1) + fibo(n - 2)`, Oscar64 works out `fibo(16)` while compiling and only prints

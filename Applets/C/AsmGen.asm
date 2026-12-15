@@ -261,6 +261,9 @@ unit AsmGen
     // a break (Applets/C/Docs/CC.md): cmain() keeps the stack it starts with in 0x66 and makes
     // cbreak() the BIOS's break handler (Address.BreakVector, 0x0643); on Ctrl+C or NMI the BIOS
     // sends the program there, wherever it is, and cbreak() returns from cmain() with that stack
+    // a recursive function in zero page starts with this: with at most 0x30 bytes left on the
+    // 6502 stack, it says "stack full" and returns from cmain() as failed (CRuntime.StackFull)
+    const string tStackCheck = "TSX\nCPX #0x30\nif (NC) { CRuntime.StackFull(); }";
     const string tSaveSP   = "TSX\nSTX 0x66\nLDA #(cbreak % 256)\nSTA 0x0643\nLDA #(cbreak / 256)\nSTA 0x0644";
     const string tCBreak   = "cbreak()\n{\n    LDX 0x66\n    TXS\n}\n";
     const string msgMain   = "main";
@@ -4044,50 +4047,6 @@ unit AsmGen
             }
         }
         nodeType();
-        CMP #AST.NodeType.BinOp
-        if (Z)
-        {
-            // + - * / % & | work out their left side first: with the call on the right, the
-            // left is read before it
-            LDA walkMode
-            CMP #wSaveIn
-            if (NZ) { CLC return; }
-            LDY #AST.iBinOp
-            LDA [ZP.IDX], Y
-            CMP #AST.BinOpType.LT
-            if (C)
-            {
-                CMP #AST.BinOpType.BitwiseOr
-                if (NC) { CLC return; }
-            }
-            AST.PushIdx();
-            child();
-            next();                 // the right side
-            LDA loopNodeL
-            PHA
-            LDA loopNodeH
-            PHA
-            LDA callNodeL
-            STA loopNodeL
-            LDA callNodeH
-            STA loopNodeH
-            LDA #wFind
-            STA walkMode
-            walk();
-            PLA
-            STA loopNodeH
-            PLA
-            STA loopNodeL
-            LDA #wSaveIn
-            STA walkMode
-            LDA walkStop
-            STZ walkStop
-            if (Z) { AST.PopIdx(); CLC return; }
-            walk();                 // the call is on the right: only the right side
-            AST.PopIdx();
-            SEC
-            return;
-        }
         CMP #AST.NodeType.Identifier
         if (NZ) { CLC return; }
         LDA walkMode
@@ -8031,7 +7990,20 @@ unit AsmGen
         if (NZ) { enter(); }
         LDA tailLabel
         CMP #0xFF
-        if (NZ) { labelLine(); }
+        if (NZ)
+        {
+            LDX frameAll
+            if (Z)
+            {
+                // recursive in zero page: room on the 6502 stack for another level?
+                PHA
+                LDA #(tStackCheck % 256)
+                LDY #(tStackCheck / 256)
+                line();
+                PLA
+            }
+            labelLine();
+        }
         // the last statement (a call there may be a tail call)
         AST.PeekIdx();
         child();
@@ -8527,6 +8499,9 @@ unit AsmGen
             {
                 // recursive: in zero page too if its bytes (with its pointer loops') are few
                 // enough for a call to save on the 6502 stack (saveMax), and it is not main
+                // (CRuntime for its check of the stack, or its frame)
+                LDA #0x01
+                TSB unitsUsed
                 isMain();
                 if (C)
                 {
