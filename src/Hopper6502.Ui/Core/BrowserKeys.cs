@@ -43,8 +43,13 @@ public static class BrowserKeys
         return (modifiers & Ctrl) != 0 && code is "F4" or "KeyN" or "KeyR" or "KeyL" or "Tab";
     }
 
-    /// <summary>The board page: every key passes while the console does not have the focus; while it has, the browser's keys.</summary>
-    public static bool BoardPagePasses(string code, int modifiers, bool consoleFocused) => !consoleFocused || IsBrowsers(code, modifiers);
+    /// <summary>
+    /// The board page: every key passes while the console does not have the focus; while it has,
+    /// the browser's keys but for Ctrl+R and Ctrl+L, which EDIT keeps (page up, find again).
+    /// Ctrl+Shift+R and F5 still reload.
+    /// </summary>
+    public static bool BoardPagePasses(string code, int modifiers, bool consoleFocused) =>
+        !consoleFocused || IsBrowsers(code, modifiers) && !(modifiers == Ctrl && code is "KeyR" or "KeyL");
 
     /// <summary>The IDE in the browser: the browser's keys, but for those the IDE takes.</summary>
     public static bool IdePasses(string code, int modifiers) => IsBrowsers(code, modifiers) && !IsIdeShortcut(code, modifiers);
