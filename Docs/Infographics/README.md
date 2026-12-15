@@ -27,6 +27,7 @@ the HTML is plain HTML and CSS, and its opening comment gives the render steps
 | [65C02_Quick_Reference](65C02_Quick_Reference.png) ([html](65C02_Quick_Reference.html)) | The 65C02 instruction set |
 | [Sieve_History](Sieve_History.png) ([html](Sieve_History.html)) | The BYTE sieve: our assembly, C and VM beside the 6502 and Z80 figures BYTE printed in 1981 and 1983, as wall clock and scaled to 1 MHz |
 | [InterfaceAge_History](InterfaceAge_History.png) ([html](InterfaceAge_History.html)) | The Interface Age Prime Number Cruncher: our assembly, C and VM beside the sixteen machines Interface Age timed in June 1980 (all BASIC) and Turbo Pascal 3 on a Z80, as wall clock and scaled to 1 MHz |
+| [C_Compilers_Shootout](C_Compilers_Shootout.png) ([html](C_Compilers_Shootout.html)) | cc against llvm-mos, Oscar64 and cc65 on the sieve, the Mandelbrot, the cruncher and Fibo: cycles, seconds, bytes and the ratio to cc, why each winner wins, how it was made fair, the versions and options |
 
 To render a sheet again: open its HTML in Chrome or Edge, and follow the steps in the file's
 opening comment.
