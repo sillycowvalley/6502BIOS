@@ -167,7 +167,7 @@ public class SameWorkTests
         public const long FiboAsm = 190_865;
         public const long FiboVm = 2_036_352;
         public const long MandelbrotAsm = 43_258_938;
-        public const long MandelbrotC = 49_748_784;
+        public const long MandelbrotC = 49_082_586;
         public const long MandelbrotVm = 84_552_544;
         public const long SieveVm = 81_767_196;
         public const long CrunchAsm = 29_340_435;

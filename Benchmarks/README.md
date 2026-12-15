@@ -40,7 +40,7 @@ which writes `sieve.asm` and chains to `asm`: [CC.md](../Applets/C/Docs/CC.md)).
 | Benchmark | Assembly | C | C cycles | C is slower by |
 |---|---:|---:|---:|---:|
 | BYTE sieve | 0.76 s | 0.82 s (`sieve.c`) | 11,435,180 | 1.08 x |
-| Mandelbrot | 3.08 s | 3.55 s (`mandel.c`) | 49,717,332 | 1.15 x |
+| Mandelbrot | 3.08 s | 3.50 s (`mandel.c`) | 49,051,176 | 1.14 x |
 
 `Mandelbrot.asm` divides by 50 and 100 with the remainder in `A`, in 8 passes when the
 dividend's high byte is under the divisor, and multiplies two operands under 256 (nearly every product) in 8 passes
@@ -86,7 +86,7 @@ by `pas`, which chains to `asm` (`pas sieve` makes `sieve`), and measured as abo
 |---|---|---:|---:|---:|---:|
 | BYTE sieve | `sieve.pas` | 14,606,134 | 1.04 | 1.38 x | 1.28 x |
 | Fibo | `fibo.pas` | 800,651 | 0.06 | 6.6 x | |
-| Mandelbrot | `mandel.pas` | 50,998,111 | 3.64 | 1.18 x | 1.03 x |
+| Mandelbrot | `mandel.pas` | 50,998,111 | 3.64 | 1.18 x | 1.04 x |
 | NRL | `nrl.pas` (a longint sum) | 1,266,472 | 0.09 | 0.88 x | |
 | Interface Age | `crunch.pas` | 37,683,706 | 2.69 | 1.35 x | 1.01 x |
 
@@ -150,9 +150,9 @@ in assembly, `CALL`/`RET` in the VM). Prints `Fibo (16) = 987`.
 
 | | Assembly | C | VM |
 |---|---:|---:|---:|
-| Seconds at 14 MHz | 3.09 | 3.55 | 6.04 |
-| Cycles | 43,258,938 | 49,748,784 | 84,552,544 |
-| Slower than assembly by | 1 x | 1.15 x | 2.0 x |
+| Seconds at 14 MHz | 3.09 | 3.51 | 6.04 |
+| Cycles | 43,258,938 | 49,082,586 | 84,552,544 |
+| Slower than assembly by | 1 x | 1.13 x | 2.0 x |
 
 `Mandel.vma` keeps its variables as signed words in zero page and makes every multiplication
 and division with the VM's signed `MULI` and `DIVI` (truncated toward zero). These are quick for
@@ -191,7 +191,8 @@ The same five C sources compiled by three modern 6502 C compilers, run on the sa
 board at 14 MHz and timed the same way (from the Enter to the next prompt). The sources are
 `Applets/C/Samples/sieve.c`, `mandel.c`, `crunch.c`, `Fibo.c` (`Fibo(10)` five times, printing
 `Fibo(10) = 55`; not the same work as `Fibo.asm`) and `Noel.c` (NRL with a `long` sum). Every
-build prints exactly what cc's build prints. Measured on main at `b3cfc5a`.
+build prints exactly what cc's build prints. The other compilers were measured on main at `b3cfc5a`;
+cc's rows are cc with its calls made cheaper ([CC.md](../Applets/C/Docs/CC.md#function-calls)).
 
 | Benchmark | Compiler | Cycles | Seconds at 14 MHz | Bytes | Against cc |
 |---|---|---:|---:|---:|---:|
@@ -199,22 +200,22 @@ build prints exactly what cc's build prints. Measured on main at `b3cfc5a`.
 | | Oscar64 | 15,866,668 | 1.13 | 1,283 | 1.39 x |
 | | llvm-mos | 21,118,919 | 1.51 | 4,557 | 1.85 x |
 | | cc65 | 62,639,963 | 4.47 | 2,026 | 5.5 x |
-| Mandelbrot | **cc (ours)** | 49,717,315 | 3.55 | 1,068 | 1 x |
-| | Oscar64 | 52,008,797 | 3.71 | 853 | 1.05 x |
-| | llvm-mos | 63,868,932 | 4.56 | 1,167 | 1.28 x |
-| | cc65 | 94,335,922 | 6.74 | 2,366 | 1.90 x |
+| Mandelbrot | **cc (ours)** | 49,051,176 | 3.50 | 1,036 | 1 x |
+| | Oscar64 | 52,008,797 | 3.71 | 853 | 1.06 x |
+| | llvm-mos | 63,868,932 | 4.56 | 1,167 | 1.30 x |
+| | cc65 | 94,335,922 | 6.74 | 2,366 | 1.92 x |
 | Interface Age | llvm-mos | 36,897,020 | 2.64 | 2,720 | 0.99 x |
 | | **cc (ours)** | 37,361,411 | 2.67 | 580 | 1 x |
 | | Oscar64 | 51,193,419 | 3.66 | 1,248 | 1.37 x |
 | | cc65 | 59,903,981 | 4.28 | 1,989 | 1.60 x |
-| Fibo (`Fibo.c`) | Oscar64 * | 57,415 | 0.00 | 1,027 | 0.26 x |
-| | llvm-mos * | 95,402 | 0.01 | 2,324 | 0.44 x |
-| | **cc (ours)** | 216,954 | 0.02 | 480 | 1 x |
-| | cc65 | 230,903 | 0.02 | 1,793 | 1.06 x |
-| NRL (`Noel.c`) | Oscar64 * | 94,094 | 0.01 | 1,066 | 0.05 x |
-| | llvm-mos * | 117,681 | 0.01 | 2,269 | 0.06 x |
-| | **cc (ours)** | 1,950,979 | 0.14 | 279 | 1 x |
-| | cc65 | 2,982,215 | 0.21 | 1,831 | 1.53 x |
+| Fibo (`Fibo.c`) | Oscar64 * | 57,415 | 0.00 | 1,027 | 0.31 x |
+| | llvm-mos * | 95,402 | 0.01 | 2,324 | 0.52 x |
+| | **cc (ours)** | 184,888 | 0.01 | 478 | 1 x |
+| | cc65 | 230,903 | 0.02 | 1,793 | 1.25 x |
+| NRL (`Noel.c`) | Oscar64 * | 94,094 | 0.01 | 1,066 | 0.06 x |
+| | llvm-mos * | 117,681 | 0.01 | 2,269 | 0.07 x |
+| | **cc (ours)** | 1,709,665 | 0.12 | 263 | 1 x |
+| | cc65 | 2,982,215 | 0.21 | 1,831 | 1.74 x |
 
 \* Not the same work: the optimiser removed it. Both turn NRL's sum loop into the constant
 500500 (the ten dots are still printed). Oscar64 works out `fibo(10)` while compiling and only
@@ -257,8 +258,8 @@ folder for this measurement.
 ### What they do that cc does not
 
 - **Work done while compiling.** Oscar64 runs pure code at compile time; llvm-mos finds the
-  closed form of a sum loop and moves calls with no side effects out of loops. That is NRL at 5%
-  of cc's time and Fibo at 26-44%. cc could fold a loop whose result is a constant. Real
+  closed form of a sum loop and moves calls with no side effects out of loops. That is NRL at 6-7%
+  of cc's time and Fibo at 31-52%. cc could fold a loop whose result is a constant. Real
   programs rarely have one.
 - **Unsigned arithmetic where values are never negative.** llvm-mos proves `n` and `k` positive
   in the cruncher, so it calls an unsigned divide that skips the passes the quotient cannot use:

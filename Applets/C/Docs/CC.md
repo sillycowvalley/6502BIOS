@@ -36,7 +36,7 @@ there (turbo makes it before a compile), cc, cc2 and asm also write their error 
 
 The `Lexer`, `Parser` and `AST` units build the tree (in `cc`); `AsmGen.asm` writes the program
 through `AsmOut.asm`, which tidies it as it goes ([below](#the-peephole-window)) (in `cc2`). The
-`.asm` it writes can be read and changed. `cc` is 7.9 KB (8,086 bytes), `cc2` 19.0 KB (19,416).
+`.asm` it writes can be read and changed. `cc` is 7.9 KB (8,086 bytes), `cc2` 19.0 KB (19,421).
 
 ## Two programs
 
@@ -74,7 +74,7 @@ The old cc compiled to a 32-bit stack machine; this one writes 8, 16 and 32-bit 
 | Benchmark | The old cc (a stack machine) | cc | Assembly |
 |---|---:|---:|---:|
 | `sieve.c` | 10.81 s, 2,051 bytes | 0.82 s, 505 bytes | 0.76 s, 285 bytes |
-| `mandel.c` | 16.52 s | 3.55 s, 1,068 bytes | 3.08 s, 792 bytes |
+| `mandel.c` | 16.52 s | 3.50 s, 1,036 bytes | 3.08 s, 792 bytes |
 
 Figures and tests: [Benchmarks/README.md](../../../Benchmarks/README.md).
 
@@ -87,8 +87,9 @@ Figures and tests: [Benchmarks/README.md](../../../Benchmarks/README.md).
   (`char` with `char` gives `int`, except in comparisons).
 - A value is worked on in `ZP.TOP`. A binary operation or comparison on two simple operands
   (variables and constants, not two frame variables) works on them where they are; one whose right
-  side is simple uses it directly; otherwise the left value waits on the 6502 stack and comes back
-  in `ZP.NEXT`. `variable = simple operand` copies it straight across, and `variable = a + b`
+  side is simple uses it directly; otherwise the left value waits on the 6502 stack. `+ - & |`
+  take it back a byte at a time (`fibo(n-1) + fibo(n-2)` is `CLC`, `PLA`, `ADC ZP.TOP0`,
+  `STA ZP.TOP0`, `PLA`, `ADC ZP.TOP1`, `STA ZP.TOP1`); the others pull it into `ZP.NEXT` first. `variable = simple operand` copies it straight across, and `variable = a + b`
   (`- & |`, a zero page variable) puts the result straight into the variable when `b` is simple:
   `k += prime` is `LDA k, ADC prime, STA k`.
 - `x = x + 1`, `x += 1` and `x++` are `INC` (`- 1`: `DEC`) on a zero page variable. When `x = x + c`
@@ -123,9 +124,11 @@ Figures and tests: [Benchmarks/README.md](../../../Benchmarks/README.md).
   addresses that do not overlap; others share. A caller stores the arguments there and calls.
 - **Frames for the rest.** A recursive function (and a `main` with parameters, or one that would
   not fit below `0xE0`) keeps them in a frame: `[CRuntime.FP], Y`, locals first, then the
-  arguments. It moves `FP` down by its locals' size (`CRuntime.Enter`) and back by its frame's
-  size when it returns (`CRuntime.Leave`); a call puts its arguments below the caller's frame.
-  Frames are in a 1 KB block of the heap, so recursion is not limited by the 6502 stack.
+  arguments. It moves `FP` down by its locals' size when it starts and back by its frame's size
+  when it returns; a call moves `FP` down by its arguments' size and stores them there, below the
+  caller's frame ([below](#function-calls)). Frames are in a 1 KB block of the heap, so a frame's
+  variables take none of the 6502 stack (a call takes its return address there, and a value
+  waiting for the call's result its bytes).
 - Globals are in zero page from `0x70` (as wide as their type), then the functions' variables, up to
   `0xDF`.
 - `const` numbers are written where they are used; a `const char*` is a `const string cname`.
@@ -134,6 +137,44 @@ Figures and tests: [Benchmarks/README.md](../../../Benchmarks/README.md).
   becomes its IEEE bytes when cc compiles (an integer where a float is wanted too), and `-x`
   flips the sign bit.
 - `printf` is taken apart when compiling: its text in strings, each conversion a runtime call.
+
+## Function calls
+
+A call to a function whose variables are in zero page stores the arguments there and is a
+`JSR`. A call to one with a frame (a recursive function) is, for `fibo(n-1)`:
+
+```
+    SEC                 // the argument, n - 1, in ZP.TOP
+    LDY #0
+    LDA [CRuntime.FP], Y
+    SBC #0x01
+    STA ZP.TOP0
+    INY
+    LDA [CRuntime.FP], Y
+    SBC #0x00
+    STA ZP.TOP1
+    CLC                 // FP down 2 bytes for the argument
+    LDA 0x5A
+    ADC #254
+    STA 0x5A
+    if (NC) { DEC 0x5B }
+    LDY #0
+    CRuntime.Store16();
+    cfibo();
+```
+
+and the function ends with `CLC`, `LDA 0x5A`, `ADC #2` (its frame's size), `STA 0x5A`,
+`if (C) { INC 0x5B }` and `return;`. `0x5A`-`0x5B` is `CRuntime.FP`. Each move of `FP` is
+written where it is needed: 13 cycles (17 when it crosses a page) and 11 bytes. A call to a
+runtime routine for it would take 25 to 31 cycles and 5 bytes; only `main`'s arguments use one
+(`CRuntime.Enter`). A function with locals moves `FP` once more when it starts. A call's other
+arguments wait on the 6502 stack while the last is worked out and are stored from there.
+
+What a `fibo` call costs, in cycles: the argument 26, the move down 13, storing it 22, `JSR` 6;
+in the function, the test `n <= 1` 23, then `return n` 20, the move up 13 and `RTS` 6.
+`Fibo(16)` (3193 calls) is 505,442 cycles built on the board and timed from the Enter to the
+prompt ([Benchmarks/README.md](../../../Benchmarks/README.md#other-c-compilers) has `Fibo.c`
+beside other compilers).
 
 ## The peephole window
 
@@ -278,7 +319,7 @@ whether a function keeps a frame) and writes the `uses` lines at the top, so asm
 | Unit | Has | A program uses it if |
 |---|---|---|
 | `CZP` | The zero page names (`unit ZP`) | Always (the others use it) |
-| `CRuntime` | The frames (`FP`, `Enter`, `Leave`, loads and stores), `main`'s arguments, `Allocate` | A function keeps a frame, or `main` has parameters |
+| `CRuntime` | The frames (`FP`, the frames' block, loads and stores), `main`'s arguments, `Allocate` | A function keeps a frame, or `main` has parameters |
 | `CMath` | `*`, `/`, `%` in 16 and 32 bits, native: on the sizes, the smaller as the multiplier (8 x 8 bits when both are under 256), a divide that takes only the passes a quotient bit can need (a divisor under 256 a byte at a time with the remainder in A, leading zero bytes skipped and a first byte under the divisor taken as the remainder; an `int` divisor of 256 or more 8 passes, none for a dividend under 256) | It has `/`, `%`, or a `*` not made inline |
 | `CPrint` | `putchar` and printf's text and conversions (`%d %ld %u %x %X %s %c %%`, a width for `%x`) | It calls `printf` or `putchar` |
 | `CIo` | `getch`, `kbhit`, `millis`, `seconds`, `delay`, `pinMode`, `digitalWrite`, `malloc`, `free` | It calls one of them |
