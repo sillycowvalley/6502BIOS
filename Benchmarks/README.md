@@ -37,6 +37,7 @@ name to the next prompt, so loading the program, its output and its exit are inc
 
 The same work in C, same output, measured the same way: compiled by cc on the board (`cc sieve`,
 which writes `sieve.asm` and chains to `asm`: [CC.md](../Applets/C/Docs/CC.md)).
+The card holds the sample in `/c`, with cc, asm and `/usr/include` beside it, and it runs as `/c/sieve` (`RegularBenchmarkTests`).
 
 | Benchmark | Assembly | C | C cycles | Against assembly |
 |---|---:|---:|---:|---:|
@@ -124,12 +125,13 @@ the same work. Install /usr puts them on the board in
 
 **Sieve**: 8191 flags, 10 iterations, the flags from the heap. Each prints `10 iterations`, a
 blank line and `1899 primes`. Built on the board and run there (14.7456 MHz, cycles from the Enter to
-the prompt):
+the prompt). These four tables are `SameWorkTests`: a card filled as Install /usr fills it, each built
+and run in its `/usr/src` folder, so a C figure here is a little more than the one above:
 
 | | Assembly | C | VM |
 |---|---:|---:|---:|
-| Seconds at 14.7456 MHz | 0.72 | 0.67 | 5.54 |
-| Cycles | 10,658,700 | 9,875,041 | 81,747,190 |
+| Seconds at 14.7456 MHz | 0.72 | 0.67 | 5.55 |
+| Cycles | 10,668,333 | 9,884,750 | 81,785,649 |
 | Against assembly | 1 x | 0.93 x | 7.7 x |
 
 The assembly figure is the board's own `asm` build; the IDE's runs 0.72 s too, 5 bytes smaller
@@ -152,8 +154,8 @@ to one sum. Prints `Fibo (16) = 987`.
 | | Assembly | C | VM |
 |---|---:|---:|---:|
 | Seconds at 14.7456 MHz | 0.01 | 0.02 | 0.14 |
-| Cycles | 192,541 | 300,526 | 2,037,782 |
-| Against assembly | 1 x | 1.56 x | 11 x |
+| Cycles | 202,246 | 310,177 | 2,076,257 |
+| Against assembly | 1 x | 1.53 x | 10 x |
 
 The C keeps `n` in zero page and pushes it around the first call only, after which it still reads
 it; `fibo(n - 1)` is a `DEC` of `n` itself, and each call starts with a check that the 6502 stack
@@ -163,8 +165,8 @@ has room ([CC.md](../Applets/C/Docs/CC.md#calls)). The assembly keeps `n` in X.
 
 | | Assembly | C | VM |
 |---|---:|---:|---:|
-| Seconds at 14.7456 MHz | 2.93 | 2.48 | 5.73 |
-| Cycles | 43,248,398 | 36,517,769 | 84,531,098 |
+| Seconds at 14.7456 MHz | 2.93 | 2.48 | 5.74 |
+| Cycles | 43,258,019 | 36,517,769 | 84,569,573 |
 | Against assembly | 1 x | 0.84 x | 2.0 x |
 
 `Mandel.vma` keeps its variables as signed words in zero page and makes every multiplication
@@ -179,7 +181,7 @@ whole numbers ([Choices](#choices)). Prints `Starting:`, 1 and the 168 primes to
 | | Assembly | C | VM |
 |---|---:|---:|---:|
 | Seconds at 14.7456 MHz | 1.99 | 1.74 | 6.36 |
-| Cycles | 29,339,959 | 25,690,080 | 93,810,866 |
+| Cycles | 29,349,398 | 25,690,080 | 93,849,416 |
 | Against assembly | 1 x | 0.88 x | 3.2 x |
 
 All three make every division and multiplication: the assembly with its own `udivide` and
@@ -201,6 +203,17 @@ cruncher's numbers are worked out in C#) and its cycles (10% guard), and the bli
 How the sieve compares with the machines BYTE measured in 1981 and 1983, by wall clock and scaled
 to 1 MHz: [Sieve_History](../Docs/Infographics/Sieve_History.png). The same for the cruncher and
 the machines Interface Age measured in 1980: [InterfaceAge_History](../Docs/Infographics/InterfaceAge_History.png).
+
+**Tigger C**, the maintainer's earlier C compiler (hopper repository,
+`Source/Languages/TiggerC/Samples`), on the Hopper 6502 SBC v1 at 8 MHz. Its `sieve.tc` and
+`mandelbrot.tc` do the same work as `sieve.c` and `mandel.c`: 8191 flags, 10 iterations, 1899
+primes; TinyBasic's integer Mandelbrot, 79 x 25 characters. Its times are the programs' own
+(from the start of the work to its end, so without loading); cycles are those times x 8 MHz.
+
+| Benchmark | Tigger C, v1, 8 MHz | Cycles (about) | cc's cycles | Against cc |
+|---|---:|---:|---:|---:|
+| BYTE sieve | 4.56 s | 36.4 M | 9,836,276 | 3.7 x |
+| Mandelbrot | 8.83 s | 70.6 M | 36,486,135 | 1.9 x |
 
 ## Other C compilers
 
