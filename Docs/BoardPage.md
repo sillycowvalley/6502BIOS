@@ -42,7 +42,11 @@ opens a tab.
 
 The panel under the monitor fills a real v2 board's card from this release over its USB serial
 port, in Chrome or Edge (Web Serial; other browsers say so and offer nothing). **Connect** (the
-browser asks which port), then **Install /bin**, then **Install /usr**: the same transfer as the
+browser asks which port): the console becomes your board's (its text, your keys), with a fresh
+prompt, and **Console: Emulated board | Your board** above it switches between the two while
+connected; the emulated board keeps running behind. **Disconnect** (or the port failing) brings
+the emulated board's console back. While an install types for your board, your keys are held. Then
+**Install /bin**, then **Install /usr**: the same transfer as the
 IDE's Real Board Console (`ReceiveInstall`: `receive` first as Intel HEX, then every file packed
 through it, one at a time, each after the board says `saved`; RTS/CTS), from the release card
 the page carries (`ReleaseInstall`, no assembler needed). The board at its prompt, the card
