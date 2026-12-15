@@ -56,7 +56,22 @@ unit Stmt
         {
             LDA queueEnds
             CMP queueEnds+1
-            if (Z) { break; }
+            if (Z)
+            {
+                // then a constructor
+                LDA constructorEnds
+                CMP constructorEnds+1
+                if (Z) { break; }
+                ASL A
+                TAX
+                LDA constructors, X
+                STA ZP.ACCL
+                LDA constructors+1, X
+                STA ZP.ACCH
+                INC constructorEnds
+                Constructor();
+                continue;
+            }
             ASL A
             TAX
             LDA queue, X
@@ -455,8 +470,413 @@ unit Stmt
                 assign();
                 return;
             }
+            case Ast.SSeq:
+            {
+                LDA Gen.xL
+                STA ZP.ACCL
+                LDA Gen.xH
+                STA ZP.ACCH
+                Block();
+                return;
+            }
+            case Ast.SRelease:
+            {
+                LDY #Ast.Ref
+                LDA [Gen.x], Y
+                TAX
+                LDA #OpCodes.OpCode.RELL
+                Gen.loadSlot();
+                return;
+            }
         }
         Gen.NotYet();
+    }
+
+    // ---- lists ----
+
+    // a reference to the list the name x names: PUSHLA its slot, or PUSHA the global's address
+    listReference()
+    {
+        LDY #Ast.Bind
+        LDA [Gen.x], Y
+        CMP #Gen.BGlobal
+        if (Z)
+        {
+            LDY #Ast.Ref
+            LDA [Gen.x], Y
+            STA ZP.ACCL
+            INY
+            LDA [Gen.x], Y
+            STA ZP.ACCH
+            LDA #OpCodes.OpCode.PUSHA
+            Gen.globalOp();
+            return;
+        }
+        LDY #Ast.Ref
+        LDA [Gen.x], Y
+        TAX
+        LDA #OpCodes.OpCode.PUSHLA
+        Gen.loadSlot();
+    }
+
+    // the field Y of x emitted (A the type: bit 7 EmitAs), x kept
+    part()
+    {
+        Gen.child();
+    }
+
+    // list[i] op= value (the target IDX; x the statement): the list's reference, the index, the
+    // value (op=: the element operated on), LSET
+    listStore()
+    {
+        LDA Gen.xL
+        PHA
+        LDA Gen.xH
+        PHA
+        LDA ZP.IDXL
+        STA Gen.xL
+        LDA ZP.IDXH
+        STA Gen.xH                  // the target
+        LDA Gen.xL
+        PHA
+        LDA Gen.xH
+        PHA
+        LDY #Ast.A
+        Gen.Down();
+        LDY #Ast.Type
+        LDA [Gen.x], Y
+        STA Gen.t2                  // the list's type
+        listReference();
+        PLA
+        STA Gen.xH
+        PLA
+        STA Gen.xL
+        LDA Gen.t2
+        PHA
+        LDY #Ast.B
+        LDA #Types.None
+        part();                     // the index
+        PLA
+        STA Gen.t2
+        TSX
+        LDA 0x0102, X
+        STA ZP.IDXL
+        LDA 0x0101, X
+        STA ZP.IDXH                 // the statement
+        LDA Gen.xL
+        STA ZP.IDYL
+        LDA Gen.xH
+        STA ZP.IDYH                 // the target
+        PLA
+        STA Gen.xH
+        PLA
+        STA Gen.xL
+        LDA Gen.t2
+        PHA
+        LDY #Ast.D
+        LDA [Gen.x], Y
+        if (NZ)
+        {
+            // op=: the element (the target as a value), operated on
+            LDA Gen.xL
+            PHA
+            LDA Gen.xH
+            PHA
+            LDA ZP.IDYL
+            STA Gen.xL
+            LDA ZP.IDYH
+            STA Gen.xH
+            Gen.Emit();
+            PLA
+            STA Gen.xH
+            PLA
+            STA Gen.xL
+            operate();
+        }
+        else
+        {
+            valueAs();
+        }
+        PLA
+        Types.ListKind();
+        TAY
+        LDA #OpCodes.ExtOpCode.LSET
+        LDX #Emit.PNumber
+        Gen.extPart();
+    }
+
+    // list.Append(v), Insert(i, v), Remove(i), Clear() (x the statement, A which: its Ref)
+    listCall()
+    {
+        PHA                         // which
+        LDY #Ast.A
+        Gen.Down();                 // the call
+        LDA Gen.xL
+        PHA
+        LDA Gen.xH
+        PHA
+        LDY #Ast.A
+        Gen.Down();                 // the callee
+        LDY #Ast.A
+        Gen.Down();                 // the list
+        LDY #Ast.Type
+        LDA [Gen.x], Y
+        STA Gen.t2
+        listReference();
+        PLA
+        STA Gen.xH
+        PLA
+        STA Gen.xL
+        LDY #Ast.B
+        LDA [Gen.x], Y
+        STA ZP.TOP0
+        INY
+        LDA [Gen.x], Y
+        STA ZP.TOP1                 // the first argument
+        PLA
+        TAX                         // which
+        LDA Gen.t2
+        PHA                         // the list's type
+        TXA
+        PHA                         // which, above it
+        CMP #3
+        if (Z)
+        {
+            PLA
+            PLX
+            LDA #OpCodes.ExtOpCode.LCLR
+            listOp();
+            return;
+        }
+        CMP #1
+        if (C)
+        {
+            // the index
+            LDA ZP.TOP0
+            PHA
+            LDA ZP.TOP1
+            PHA
+            argumentValue();
+            Gen.Emit();
+            PLA
+            STA ZP.TOP1
+            PLA
+            STA ZP.TOP0
+            PLA
+            PHA
+            CMP #2
+            if (Z)
+            {
+                PLA
+                PLX
+                LDA #OpCodes.ExtOpCode.LREM
+                listOp();
+                return;
+            }
+            LDY #Ast.Next
+            LDA [ZP.TOP0], Y
+            TAX
+            INY
+            LDA [ZP.TOP0], Y
+            STA ZP.TOP1
+            STX ZP.TOP0
+        }
+        // the value, as the element's type
+        argumentValue();
+        TSX
+        LDA 0x0102, X               // the list's type
+        Types.Element();
+        Gen.EmitAs();
+        PLA
+        PLX
+        CMP #0
+        if (Z) { LDA #OpCodes.ExtOpCode.LAPP } else { LDA #OpCodes.ExtOpCode.LINS }
+        listOp();
+    }
+
+    // the list op A (EXT) with the kind of the list type X
+    listOp()
+    {
+        PHA
+        TXA
+        Types.ListKind();
+        TAY
+        PLA
+        LDX #Emit.PNumber
+        Gen.extPart();
+    }
+
+    // x = the value of the argument TOP0/1
+    argumentValue()
+    {
+        LDY #Ast.A
+        LDA [ZP.TOP0], Y
+        STA Gen.xL
+        INY
+        LDA [ZP.TOP0], Y
+        STA Gen.xH
+    }
+
+    // ---- constructors ----
+
+    const byte[] constructors = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+    const byte[] constructorEnds = { 0, 0 };    // the head, the tail
+    const string errConstructors = "hc3: too many constructors";
+
+    // the record ACC's constructor queued, once
+    EnqueueConstructor()
+    {
+        LDA ZP.ACCL
+        PHA
+        LDA ZP.ACCH
+        PHA
+        HstIn.Mark();
+        PLA
+        STA ZP.ACCH
+        PLA
+        STA ZP.ACCL
+        if (C) { return; }
+        LDA constructorEnds+1
+        CMP #16
+        if (C) { LDA #(errConstructors % 256) LDY #(errConstructors / 256) Pass.Message(); }
+        ASL A
+        TAX
+        LDA ZP.ACCL
+        STA constructors, X
+        LDA ZP.ACCH
+        STA constructors+1, X
+        INC constructorEnds+1
+    }
+
+    // the record ACC's constructor (CompileConstructor): a new record, each object member at
+    // its default, returned
+    Constructor()
+    {
+        LDA ZP.ACCL
+        STA Gen.MethodL
+        LDA ZP.ACCH
+        STA Gen.MethodH
+        LDA #FunctionSize
+        Emit.Reserve();
+        LDX FunctionCount
+        LDA ZP.IDXL
+        STA functionsL, X
+        STA fnL
+        LDA ZP.IDXH
+        STA functionsH, X
+        STA fnH
+        INC FunctionCount
+        LDA #2
+        STA [fn]
+        LDY #FDecl
+        LDA Gen.MethodL
+        STA [fn], Y
+        INY
+        LDA Gen.MethodH
+        STA [fn], Y
+        Emit.Start();
+        LDY #FFirst
+        LDA Emit.firstL
+        STA [fn], Y
+        INY
+        LDA Emit.firstH
+        STA [fn], Y
+        LDA #1
+        STA Gen.NextSlot
+        STZ Gen.ObjectCount
+        LDA #OpCodes.OpCode.ENTER
+        LDX #Emit.PNumber
+        LDY #1
+        Gen.opPart();
+        LDA #OpCodes.ExtOpCode.RNEW
+        STA Emit.OpByte
+        LDA #1
+        STA Emit.OpExt
+        LDA #Emit.PDescriptor
+        STA Emit.Part1
+        LDA Gen.MethodL
+        STA Emit.Value1L
+        LDA Gen.MethodH
+        STA Emit.Value1H
+        STZ Emit.Part2
+        Emit.Op();
+        LDA #OpCodes.OpCode.STLR
+        LDX #Emit.PNumber
+        LDY #0
+        Gen.opPart();
+        // each object member: its default, RSETL 0 slot
+        LDA Gen.MethodL
+        STA ZP.ACCL
+        LDA Gen.MethodH
+        STA ZP.ACCH
+        HstIn.RecordOf();
+        LDY #3
+        LDA [ZP.IDY], Y
+        STA Gen.t2                  // the members
+        LDA #4
+        STA Gen.t0                  // the next member's place
+        loop
+        {
+            LDA Gen.t2
+            if (Z) { break; }
+            LDA Gen.MethodL
+            STA ZP.ACCL
+            LDA Gen.MethodH
+            STA ZP.ACCH
+            HstIn.RecordOf();
+            LDY Gen.t0
+            LDA [ZP.IDY], Y         // its type
+            PHA
+            INY
+            LDA [ZP.IDY], Y         // its slot
+            PHA
+            LDA Gen.t0
+            PHA
+            LDA Gen.t2
+            PHA
+            TSX
+            LDA 0x0104, X
+            Gen.DefaultObject();
+            PLA
+            STA Gen.t2
+            PLA
+            STA Gen.t0
+            PLA
+            TAY                     // the slot
+            PLA
+            if (C)
+            {
+                LDA #OpCodes.ExtOpCode.RSETL
+                STA Emit.OpByte
+                LDA #1
+                STA Emit.OpExt
+                LDA #Emit.PNumber
+                STA Emit.Part1
+                STZ Emit.Value1L
+                STZ Emit.Value1H
+                LDA #Emit.PNumber
+                STA Emit.Part2
+                STY Emit.Value2L
+                STZ Emit.Value2H
+                Emit.Op();
+            }
+            INC Gen.t0
+            INC Gen.t0
+            DEC Gen.t2
+        }
+        LDA #OpCodes.OpCode.PUSHLR
+        LDX #Emit.PNumber
+        LDY #0
+        Gen.opPart();
+        LDA #OpCodes.OpCode.RELL
+        LDX #Emit.PNumber
+        LDY #0
+        Gen.opPart();
+        LDA #OpCodes.OpCode.RET1
+        LDX #Emit.PNumber
+        LDY #1
+        Gen.opPart();
+        finish();
     }
 
     // ---- loops ----
@@ -837,6 +1257,15 @@ unit Stmt
         PHA
         LDY #Ast.A
         Gen.Down();                 // the target
+        PLA
+        storeTarget();
+    }
+
+    // the value on the stack into the target x (of type A): a variable, a global, a record
+    // variable's member (RSETL, RSETG)
+    storeTarget()
+    {
+        PHA
         LDY #Ast.Bind
         LDA [Gen.x], Y
         CMP #Gen.BGlobal
@@ -850,6 +1279,55 @@ unit Stmt
             STA ZP.ACCH
             PLA
             Gen.StoreGlobal();
+            return;
+        }
+        CMP #Gen.BMember
+        if (Z)
+        {
+            PLA
+            LDY #Ast.Ref
+            LDA [Gen.x], Y
+            STA Emit.Value2L
+            STZ Emit.Value2H
+            LDA #Emit.PNumber
+            STA Emit.Part2
+            LDA #1
+            STA Emit.OpExt
+            LDY #Ast.A
+            LDA [Gen.x], Y
+            STA ZP.IDXL
+            INY
+            LDA [Gen.x], Y
+            STA ZP.IDXH             // the holder
+            LDY #Ast.Bind
+            LDA [ZP.IDX], Y
+            CMP #Gen.BGlobal
+            if (Z)
+            {
+                LDA #OpCodes.ExtOpCode.RSETG
+                STA Emit.OpByte
+                LDA #Emit.PGlobal
+                STA Emit.Part1
+                LDY #Ast.Ref
+                LDA [ZP.IDX], Y
+                STA Emit.Value1L
+                INY
+                LDA [ZP.IDX], Y
+                STA Emit.Value1H
+                Emit.Op();
+                return;
+            }
+            LDA #OpCodes.ExtOpCode.RSETL
+            STA Emit.OpByte
+            LDY #Ast.Ref
+            LDA [ZP.IDX], Y
+            TAX
+            LDA Gen.varPart, X
+            STA Emit.Part1
+            LDA Gen.varSlot, X
+            STA Emit.Value1L
+            STZ Emit.Value1H
+            Emit.Op();
             return;
         }
         PLA
@@ -880,26 +1358,8 @@ unit Stmt
         PHA
         LDY #Ast.A
         Gen.Down();
-        LDY #Ast.Bind
-        LDA [Gen.x], Y
-        CMP #Gen.BGlobal
-        if (Z)
-        {
-            LDY #Ast.Ref
-            LDA [Gen.x], Y
-            STA ZP.ACCL
-            INY
-            LDA [Gen.x], Y
-            STA ZP.ACCH
-            PLA
-            Gen.StoreGlobal();
-            return;
-        }
         PLA
-        LDY #Ast.Ref
-        LDA [Gen.x], Y
-        TAX
-        Gen.Store();
+        storeTarget();
     }
 
     // the target's value on the stack: op the value (OperateAndNarrow): a string's SCAT or SCATC;
@@ -987,6 +1447,18 @@ unit Stmt
     // index, the value, ASETL or ASETG
     element()
     {
+        // a list's: LSET
+        LDY #Ast.A
+        LDA [ZP.IDX], Y
+        STA ZP.IDYL
+        INY
+        LDA [ZP.IDX], Y
+        STA ZP.IDYH
+        LDY #Ast.Type
+        LDA [ZP.IDY], Y
+        Types.Kind();
+        CMP #Types.KList
+        if (Z) { listStore(); return; }
         LDY #Ast.B
         LDA [ZP.IDX], Y
         PHA
@@ -1262,6 +1734,10 @@ unit Stmt
         if (Z)
         {
             // no starting value: an object's default, or 0 each time a loop comes round to it
+            // (none for a foreach's item: E 1)
+            LDY #Ast.E
+            LDA [Gen.x], Y
+            if (NZ) { return; }
             PHX
             LDA Gen.varType, X
             Gen.DefaultObject();
@@ -1409,6 +1885,32 @@ unit Stmt
     // a call as a statement (hc2 has checked it answers no value)
     callStatement()
     {
+        LDY #Ast.A
+        LDA [Gen.x], Y
+        STA ZP.IDXL
+        INY
+        LDA [Gen.x], Y
+        STA ZP.IDXH
+        LDY #Ast.Bind
+        LDA [ZP.IDX], Y
+        CMP #Gen.BCallI
+        if (Z)
+        {
+            LDY #Ast.A
+            Gen.Down();
+            Gen.DelegateCall();
+            return;
+        }
+        LDY #Ast.Bind
+        LDA [Gen.x], Y
+        CMP #Gen.BList
+        if (Z)
+        {
+            LDY #Ast.Ref
+            LDA [Gen.x], Y
+            listCall();
+            return;
+        }
         LDY #Ast.A
         Gen.Down();                 // x = the call
         LDY #Ast.D

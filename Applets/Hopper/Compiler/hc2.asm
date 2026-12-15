@@ -43,9 +43,23 @@ program HC2
     Hopper()
     {
         Pass.Start();
+        guarded();
+        if (NC)
+        {
+            // a syntax error in a body: Parse's message, on its line
+            LDA Parse.ErrorL
+            LDY Parse.ErrorH
+            Fail();
+        }
+    }
+
+    // compile, Parse's errors coming back here (C clear)
+    guarded()
+    {
         TSX
         STX Parse.FailSP
         compile();
+        SEC
     }
 
     // A compile error: "path(line): message" (A, Y the message; the line Parse.Line of the file

@@ -12,6 +12,19 @@ unit Bind
     // what a name means (Ast.Bind)
     const byte BVariable = 1;               // Ref: its variable's number (the parameters 0.., then the locals)
     const byte BGlobal   = 2;               // Ref: its declaration
+    const byte BMember   = 3;               // a record's member: Ref its slot
+    const byte BBuiltin  = 4;               // Length or Count: Ref 0 Length, 1 Count
+    const byte BList     = 5;               // a list call statement: Ref 0 Append, 1 Insert, 2 Remove, 3 Clear
+    const byte BMethod   = 6;               // a method as a delegate's value: Ref its declaration
+    const byte BCallI    = 7;               // a call through a delegate value: Ref the delegate type's declaration
+
+    const byte lineL = 0xDA;                // the line of the nodes hc2 makes
+    const byte lineH = 0xDB;
+    const byte k     = 0xDC;
+
+    // the nodes being made (Through, ListCall, Foreach), by number
+    const byte[] madeL = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+    const byte[] madeH = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
 
     // every global, in the order the IDE declares them (its unit's declare order, then its own):
     // its declaration, and its starting value's tree in the entry's trees (0: none)
@@ -59,6 +72,10 @@ unit Bind
     const string errAssign    = "this cannot be assigned";
     const string errIndex     = "an index is a uint or an int";
     const string errArray     = "only an array variable can be indexed (for now)";
+    const string errValueList = "a value parameter's list may not be changed";
+    const string errListArgs  = "the list change takes other arguments";
+    const string errForeach   = "foreach does not take this";
+    const string errValueRec  = "a value parameter's record may not be changed";
 
     // The program: its entry, then every method reached (HopperCompiler.Run's checks)
     Program()
@@ -704,8 +721,637 @@ unit Bind
                 assign();
                 return;
             }
+            case Ast.SSeq:
+            {
+                seq();
+                return;
+            }
+            case Ast.SRelease:
+            {
+                return;             // (its hidden local's number in Ref already)
+            }
+            case Ast.SForeach:
+            {
+                foreachStatement();
+                return;
+            }
         }
         Expr.NotYet();
+    }
+
+    // ---- the nodes hc2 makes ----
+
+    // made X = a new node of kind A (on the line lineL/H)
+    make()
+    {
+        PHX
+        PHA
+        LDA lineL
+        STA ZP.TOP0
+        LDA lineH
+        STA ZP.TOP1
+        PLA
+        Ast.New();
+        if (NC) { Pass.OutOfMemory(); }
+        PLX
+        LDA Ast.NodeL
+        STA madeL, X
+        LDA Ast.NodeH
+        STA madeH, X
+    }
+
+    // IDY = made X
+    madeAt()
+    {
+        LDA madeL, X
+        STA ZP.IDYL
+        LDA madeH, X
+        STA ZP.IDYH
+    }
+
+    // field Y of made X = made A
+    setMade()
+    {
+        PHY
+        TAY
+        LDA madeL, Y
+        STA ZP.TOP2
+        LDA madeH, Y
+        STA ZP.TOP3
+        PLY
+        setField();
+    }
+
+    // field Y of made X = TOP2/3
+    setField()
+    {
+        PHY
+        madeAt();
+        PLY
+        LDA ZP.TOP2
+        STA [ZP.IDY], Y
+        INY
+        LDA ZP.TOP3
+        STA [ZP.IDY], Y
+    }
+
+    // field Y of made X = field A of x (a node of the statement's)
+    setFromX()
+    {
+        PHY
+        TAY
+        LDA [Expr.x], Y
+        STA ZP.TOP2
+        INY
+        LDA [Expr.x], Y
+        STA ZP.TOP3
+        PLY
+        setField();
+    }
+
+    // made X = a name node for the hidden local NextVar + A (its name 0xFF00 + its number)
+    hiddenName()
+    {
+        CLC
+        ADC NextVar
+        PHA
+        LDA #Ast.XName
+        make();
+        PLA
+        STA ZP.TOP2
+        LDA #0xFF
+        STA ZP.TOP3
+        LDY #Ast.A
+        setField();
+    }
+
+    // the line of x, for the nodes made
+    lineOfX()
+    {
+        LDY #Ast.Line
+        LDA [Expr.x], Y
+        STA lineL
+        INY
+        LDA [Expr.x], Y
+        STA lineH
+    }
+
+    // x (a statement) becomes a sequence of the statements from made X (Next linked), then bound
+    becomeSeq()
+    {
+        LDA #Ast.SSeq
+        STA [Expr.x]
+        LDA madeL, X
+        STA ZP.TOP2
+        LDA madeH, X
+        STA ZP.TOP3
+        LDY #Ast.A
+        LDA ZP.TOP2
+        STA [Expr.x], Y
+        INY
+        LDA ZP.TOP3
+        STA [Expr.x], Y
+        seq();
+    }
+
+    // the statements of the sequence x, in order, in the scope as it is
+    seq()
+    {
+        LDY #Ast.A
+        Expr.Field();
+        loop
+        {
+            LDA ZP.ACCL
+            ORA ZP.ACCH
+            if (Z) { break; }
+            LDA ZP.ACCL
+            PHA
+            LDA ZP.ACCH
+            PHA
+            Statement();
+            PLA
+            STA Expr.xH
+            PLA
+            STA Expr.xL
+            LDY #Ast.Next
+            Expr.Field();
+        }
+    }
+
+    // Through: the value made 0 (inner) into a hidden local, the change made 1 (a statement using
+    // the hidden local's name), inner = the hidden local, the hidden local let go: x becomes
+    // these, then they are bound
+    through()
+    {
+        // the hidden local: its type the inner's
+        LDX #0
+        madeAt();
+        LDA Expr.xL
+        PHA
+        LDA Expr.xH
+        PHA
+        LDA ZP.IDYL
+        STA Expr.xL
+        LDA ZP.IDYH
+        STA Expr.xH
+        LDA #Types.None
+        STA Expr.expected
+        Expr.Infer();
+        STA k
+        PLA
+        STA Expr.xH
+        PLA
+        STA Expr.xL
+        LDA #Ast.SLocal
+        LDX #2
+        make();                     // 2: the local
+        madeAt();
+        LDY #Ast.Type
+        LDA k
+        STA [ZP.IDY], Y
+        LDY #Ast.A
+        LDA NextVar
+        STA [ZP.IDY], Y
+        INY
+        LDA #0xFF
+        STA [ZP.IDY], Y
+        LDX #2
+        LDA #0
+        LDY #Ast.C
+        setMade();                  // its value: inner
+        LDA #Ast.SAssign
+        LDX #3
+        make();                     // 3: inner = the hidden local
+        LDX #3
+        LDA #0
+        LDY #Ast.A
+        setMade();
+        LDA #0
+        LDX #4
+        hiddenName();               // 4
+        LDX #3
+        LDA #4
+        LDY #Ast.B
+        setMade();
+        LDX #3
+        madeAt();
+        LDY #Ast.E
+        LDA #(Tokens.TSymbol + Tokens.SAssign)
+        STA [ZP.IDY], Y
+        LDA #Ast.SRelease
+        LDX #5
+        make();                     // 5: let it go (its number in Ref)
+        LDX #5
+        madeAt();
+        LDY #Ast.Ref
+        LDA NextVar
+        STA [ZP.IDY], Y
+        // the order: 2, 1, 3, 5
+        LDX #2
+        LDA #1
+        LDY #Ast.Next
+        setMade();
+        LDX #1
+        LDA #3
+        LDY #Ast.Next
+        setMade();
+        LDX #3
+        LDA #5
+        LDY #Ast.Next
+        setMade();
+        LDX #2
+        becomeSeq();
+    }
+
+    // made 1 = an assignment like x's, its target field A of made 7 (a new target over the hidden
+    // local, made by the caller), the value and the operator x's
+    changeAssign()
+    {
+        LDA #Ast.SAssign
+        LDX #1
+        make();
+        LDX #1
+        LDA #7
+        LDY #Ast.A
+        setMade();
+        LDX #1
+        LDA #Ast.B
+        LDY #Ast.B
+        setFromX();
+        LDY #Ast.E
+        LDA [Expr.x], Y
+        PHA
+        LDX #1
+        madeAt();
+        PLA
+        LDY #Ast.E
+        STA [ZP.IDY], Y
+    }
+
+    // made 7 = a node of kind A like the target T (TOP0/1) but over the hidden local: its field A
+    // the hidden local's name, its field B T's
+    overHidden()
+    {
+        PHA
+        LDY #Ast.B
+        LDA [ZP.TOP0], Y
+        STA k
+        INY
+        LDA [ZP.TOP0], Y
+        TAX
+        PLA
+        PHX
+        LDX k
+        PHX                         // T's field B
+        LDX #7
+        make();
+        LDA #0
+        LDX #8
+        hiddenName();
+        LDX #7
+        LDA #8
+        LDY #Ast.A
+        setMade();
+        PLA
+        STA ZP.TOP2
+        PLA
+        STA ZP.TOP3
+        LDX #7
+        LDY #Ast.B
+        setField();
+    }
+
+    // C set if the node TOP0/1 is a name of a variable (not a ref) or a global (IsRecordVariable)
+    isRecordVariable()
+    {
+        LDA [ZP.TOP0]
+        CMP #Ast.XName
+        if (NZ) { CLC return; }
+        LDA ZP.TOP0
+        PHA
+        LDA ZP.TOP1
+        PHA
+        LDA Expr.xL
+        PHA
+        LDA Expr.xH
+        PHA
+        LDA ZP.TOP0
+        STA Expr.xL
+        LDA ZP.TOP1
+        STA Expr.xH
+        Expr.ResolveName();
+        PLA
+        STA Expr.xH
+        PLA
+        STA Expr.xL
+        PLA
+        STA ZP.TOP1
+        PLA
+        STA ZP.TOP0
+        LDA Expr.NamedKind
+        CMP #Expr.NGlobal
+        if (Z) { SEC return; }
+        CMP #Expr.NVariable
+        if (NZ) { CLC return; }
+        LDX Expr.NamedL
+        Expr.VarAt();
+        LDY #Expr.VRef
+        LDA [Expr.q], Y
+        if (NZ) { CLC return; }
+        SEC
+    }
+
+    // A = the type of the node TOP0/1 where nothing is expected; x kept
+    typeOfNode()
+    {
+        LDA ZP.TOP0
+        PHA
+        LDA ZP.TOP1
+        PHA
+        LDA Expr.xL
+        PHA
+        LDA Expr.xH
+        PHA
+        LDA ZP.TOP0
+        STA Expr.xL
+        LDA ZP.TOP1
+        STA Expr.xH
+        LDA #Types.None
+        STA Expr.expected
+        Expr.Infer();
+        TAX
+        PLA
+        STA Expr.xH
+        PLA
+        STA Expr.xL
+        PLA
+        STA ZP.TOP1
+        PLA
+        STA ZP.TOP0
+        TXA
+    }
+
+    // foreach (name in collection) body (Foreach): x becomes
+    //   for (each = collection, index = 0, count = each's Count, name (no default);
+    //        index < count; index++) { name = each[index]; body }
+    //   let each go
+    foreachStatement()
+    {
+        lineOfX();
+        LDY #Ast.C
+        LDA [Expr.x], Y
+        STA ZP.TOP0
+        INY
+        LDA [Expr.x], Y
+        STA ZP.TOP1
+        typeOfNode();
+        STA k                       // the collection's type
+        Types.Kind();
+        CMP #Types.KString
+        if (Z) { LDA #Types.Char }
+        else
+        {
+            CMP #Types.KArray
+            if (NZ)
+            {
+                CMP #Types.KList
+                if (NZ) { LDA #(errForeach % 256) LDY #(errForeach / 256) Expr.fail(); }
+            }
+            LDA k
+            Types.Element();
+        }
+        PHA                         // the element's type
+        // 0: each = collection
+        LDA #Ast.SLocal
+        LDX #0
+        make();
+        madeAt();
+        LDY #Ast.Type
+        LDA k
+        STA [ZP.IDY], Y
+        LDY #Ast.A
+        LDA NextVar
+        STA [ZP.IDY], Y
+        INY
+        LDA #0xFF
+        STA [ZP.IDY], Y
+        LDX #0
+        LDA #Ast.C
+        LDY #Ast.C
+        setFromX();
+        // 1: index = 0
+        LDA #Ast.SLocal
+        LDX #1
+        make();
+        madeAt();
+        LDY #Ast.Type
+        LDA #Types.UInt
+        STA [ZP.IDY], Y
+        LDY #Ast.A
+        LDA NextVar
+        CLC
+        ADC #1
+        STA [ZP.IDY], Y
+        INY
+        LDA #0xFF
+        STA [ZP.IDY], Y
+        LDA #Ast.XInt
+        LDX #9
+        make();                     // 9: 0
+        LDX #1
+        LDA #9
+        LDY #Ast.C
+        setMade();
+        // 2: count = each's Length or Count
+        LDA #Ast.SLocal
+        LDX #2
+        make();
+        madeAt();
+        LDY #Ast.Type
+        LDA #Types.UInt
+        STA [ZP.IDY], Y
+        LDY #Ast.A
+        LDA NextVar
+        CLC
+        ADC #2
+        STA [ZP.IDY], Y
+        INY
+        LDA #0xFF
+        STA [ZP.IDY], Y
+        LDA #Ast.XCount
+        LDX #10
+        make();                     // 10
+        LDA #0
+        LDX #11
+        hiddenName();               // 11: each
+        LDX #10
+        LDA #11
+        LDY #Ast.A
+        setMade();
+        LDX #2
+        LDA #10
+        LDY #Ast.C
+        setMade();
+        // 3: name, no default
+        LDA #Ast.SLocal
+        LDX #3
+        make();
+        madeAt();
+        PLA
+        PHA
+        LDY #Ast.Type
+        STA [ZP.IDY], Y
+        LDY #Ast.E
+        LDA #1
+        STA [ZP.IDY], Y
+        LDX #3
+        LDA #Ast.A
+        LDY #Ast.A
+        setFromX();
+        // the init: 0, 1, 2, 3 in a sequence (12)
+        LDX #0
+        LDA #1
+        LDY #Ast.Next
+        setMade();
+        LDX #1
+        LDA #2
+        LDY #Ast.Next
+        setMade();
+        LDX #2
+        LDA #3
+        LDY #Ast.Next
+        setMade();
+        LDA #Ast.SSeq
+        LDX #12
+        make();
+        LDX #12
+        LDA #0
+        LDY #Ast.A
+        setMade();
+        // the body (13): name = each[index] (4), then x's body
+        LDA #Ast.SAssign
+        LDX #4
+        make();
+        madeAt();
+        LDY #Ast.E
+        LDA #(Tokens.TSymbol + Tokens.SAssign)
+        STA [ZP.IDY], Y
+        LDA #Ast.XName
+        LDX #5
+        make();                     // 5: name
+        LDX #5
+        LDA #Ast.A
+        LDY #Ast.A
+        setFromX();
+        LDX #4
+        LDA #5
+        LDY #Ast.A
+        setMade();
+        LDA #Ast.XIndex
+        LDX #6
+        make();                     // 6: each[index]
+        LDA #0
+        LDX #7
+        hiddenName();
+        LDX #6
+        LDA #7
+        LDY #Ast.A
+        setMade();
+        LDA #1
+        LDX #8
+        hiddenName();
+        LDX #6
+        LDA #8
+        LDY #Ast.B
+        setMade();
+        LDX #4
+        LDA #6
+        LDY #Ast.B
+        setMade();
+        LDX #4
+        LDA #Ast.B
+        LDY #Ast.Next
+        setFromX();                 // then the body
+        LDA #Ast.SSeq
+        LDX #13
+        make();
+        LDX #13
+        LDA #4
+        LDY #Ast.A
+        setMade();
+        // the condition (14): index < count
+        LDA #Ast.XBinary
+        LDX #14
+        make();
+        madeAt();
+        LDY #Ast.E
+        LDA #Tokens.SLess
+        STA [ZP.IDY], Y
+        LDA #1
+        LDX #7
+        hiddenName();
+        LDX #14
+        LDA #7
+        LDY #Ast.A
+        setMade();
+        LDA #2
+        LDX #8
+        hiddenName();
+        LDX #14
+        LDA #8
+        LDY #Ast.B
+        setMade();
+        // the step (15): index++
+        LDA #Ast.SIncDec
+        LDX #15
+        make();
+        madeAt();
+        LDY #Ast.E
+        LDA #1
+        STA [ZP.IDY], Y
+        LDA #1
+        LDX #7
+        hiddenName();
+        LDX #15
+        LDA #7
+        LDY #Ast.A
+        setMade();
+        // the for (0 again: the made 0 is in the init already)
+        LDA #Ast.SFor
+        LDX #9
+        make();
+        LDX #9
+        LDA #14
+        LDY #Ast.A
+        setMade();
+        LDX #9
+        LDA #13
+        LDY #Ast.B
+        setMade();
+        LDX #9
+        LDA #12
+        LDY #Ast.C
+        setMade();
+        LDX #9
+        LDA #15
+        LDY #Ast.D
+        setMade();
+        // let each go (10: its number in Ref)
+        LDA #Ast.SRelease
+        LDX #10
+        make();
+        LDX #10
+        madeAt();
+        LDY #Ast.Ref
+        LDA NextVar
+        STA [ZP.IDY], Y
+        LDX #9
+        LDA #10
+        LDY #Ast.Next
+        setMade();
+        PLA
+        LDX #9
+        becomeSeq();
     }
 
     inLoop()
@@ -821,26 +1467,147 @@ unit Bind
         INY
         LDA Ast.NodeH
         STA [Expr.x], Y
-        // the target, then += or -=
+        // now target += 1 or target -= 1
         LDY #Ast.E
         LDA [Expr.x], Y
-        PHA
-        LDA #(Tokens.TSymbol + Tokens.SPlusEq)
+        if (NZ) { LDA #(Tokens.TSymbol + Tokens.SPlusEq) } else { LDA #(Tokens.TSymbol + Tokens.SMinusEq) }
         STA [Expr.x], Y
+        LDA #Ast.SAssign
+        STA [Expr.x]
         assign();
-        LDY #Ast.E
-        PLA
-        STA [Expr.x], Y
-        if (NZ) { return; }
-        LDY #Ast.D
-        LDA #Tokens.SMinus
-        STA [Expr.x], Y
     }
 
     // target = value, target op= value (Assign): a variable, a global, an array variable's
     // element; the target's type written on the statement
     assign()
     {
+        lineOfX();
+        LDY #Ast.A
+        LDA [Expr.x], Y
+        STA ZP.TOP0
+        INY
+        LDA [Expr.x], Y
+        STA ZP.TOP1                 // the target
+        LDA [ZP.TOP0]
+        CMP #Ast.XMember
+        if (Z)
+        {
+            // holder.name, the holder a record that is not a variable: through a hidden local
+            LDA ZP.TOP0
+            PHA
+            LDA ZP.TOP1
+            PHA
+            LDY #Ast.A
+            LDA [ZP.TOP0], Y
+            TAX
+            INY
+            LDA [ZP.TOP0], Y
+            STA ZP.TOP1
+            STX ZP.TOP0             // the holder
+            typeOfNode();
+            Types.Kind();
+            CMP #Types.KRecord
+            if (Z)
+            {
+                isRecordVariable();
+                if (NC)
+                {
+                    LDX #0
+                    LDA ZP.TOP0
+                    STA madeL, X
+                    LDA ZP.TOP1
+                    STA madeH, X
+                    PLA
+                    STA ZP.TOP1
+                    PLA
+                    STA ZP.TOP0
+                    LDA #Ast.XMember
+                    overHidden();
+                    changeAssign();
+                    through();
+                    return;
+                }
+            }
+            PLA
+            STA ZP.TOP1
+            PLA
+            STA ZP.TOP0
+        }
+        LDA [ZP.TOP0]
+        CMP #Ast.XIndex
+        if (Z)
+        {
+            LDA ZP.TOP0
+            PHA
+            LDA ZP.TOP1
+            PHA
+            LDY #Ast.A
+            LDA [ZP.TOP0], Y
+            TAX
+            INY
+            LDA [ZP.TOP0], Y
+            STA ZP.TOP1
+            STX ZP.TOP0             // the indexed
+            typeOfNode();
+            STA k
+            Types.Kind();
+            CMP #Types.KList
+            if (Z)
+            {
+                isRecordVariable();
+                if (C)
+                {
+                    PLA
+                    STA ZP.TOP1
+                    PLA
+                    STA ZP.TOP0     // the target
+                    listStore();
+                    return;
+                }
+                throughIndex();
+                return;
+            }
+            LDA k
+            Types.Kind();
+            CMP #Types.KArray
+            if (Z)
+            {
+                LDA [ZP.TOP0]
+                CMP #Ast.XMember
+                if (Z)
+                {
+                    // a record's array member: through a hidden local
+                    LDA ZP.TOP0
+                    PHA
+                    LDA ZP.TOP1
+                    PHA
+                    LDY #Ast.A
+                    LDA [ZP.TOP0], Y
+                    TAX
+                    INY
+                    LDA [ZP.TOP0], Y
+                    STA ZP.TOP1
+                    STX ZP.TOP0
+                    typeOfNode();
+                    TAX
+                    PLA
+                    STA ZP.TOP1
+                    PLA
+                    STA ZP.TOP0
+                    TXA
+                    Types.Kind();
+                    CMP #Types.KRecord
+                    if (Z) { throughIndex(); return; }
+                }
+            }
+            PLA
+            STA ZP.TOP1
+            PLA
+            STA ZP.TOP0
+        }
+        LDA [ZP.TOP0]
+        CMP #Ast.XMember
+        if (Z) { memberTarget(); return; }
         LDA Expr.xL
         PHA
         LDA Expr.xH
@@ -907,8 +1674,15 @@ unit Bind
         STA Expr.xH
         PLA
         STA Expr.xL
-        LDY #Ast.Type
         LDA ZP.TOP0
+        assignValue();
+    }
+
+    // the statement x's target has the type A (written on x): its value as that type (=), or
+    // operated on (op=)
+    assignValue()
+    {
+        LDY #Ast.Type
         STA [Expr.x], Y
         LDY #Ast.E
         LDA [Expr.x], Y
@@ -935,6 +1709,194 @@ unit Bind
         LDY #Ast.D
         STA [Expr.x], Y
         operate();
+    }
+
+    // indexed[i] op= value, the indexed (TOP0/1, on the stack too: the target under it) not a
+    // variable: through a hidden local
+    throughIndex()
+    {
+        LDX #0
+        LDA ZP.TOP0
+        STA madeL, X
+        LDA ZP.TOP1
+        STA madeH, X
+        PLA
+        STA ZP.TOP1
+        PLA
+        STA ZP.TOP0                 // the target
+        LDA #Ast.XIndex
+        overHidden();
+        changeAssign();
+        through();
+    }
+
+    // holder.name op= value: a record variable's member (RSETL, RSETG), or Unit.global
+    memberTarget()
+    {
+        LDA Expr.xL
+        PHA
+        LDA Expr.xH
+        PHA
+        LDA ZP.TOP0
+        STA Expr.xL
+        LDA ZP.TOP1
+        STA Expr.xH
+        LDA #Types.None
+        STA Expr.expected
+        Expr.Infer();
+        LDY #Ast.Type
+        STA [Expr.x], Y
+        PHA
+        Expr.ResolveMember();
+        LDA Expr.NamedKind
+        CMP #Expr.NGlobal
+        if (Z)
+        {
+            LDY #Ast.Bind
+            LDA #BGlobal
+            STA [Expr.x], Y
+            LDY #Ast.Ref
+            LDA Expr.NamedL
+            STA [Expr.x], Y
+            INY
+            LDA Expr.NamedH
+            STA [Expr.x], Y
+        }
+        else
+        {
+            CMP #Expr.NMember
+            if (NZ) { LDA #(errAssign % 256) LDY #(errAssign / 256) Expr.fail(); }
+            LDY #Ast.Bind
+            LDA #BMember
+            STA [Expr.x], Y
+            LDY #Ast.Ref
+            LDA Expr.NamedL
+            STA [Expr.x], Y
+            INY
+            LDA #0
+            STA [Expr.x], Y
+            // the holder: a variable (not a value parameter) or a global
+            LDY #Ast.A
+            Expr.Down();
+            Expr.KindOf();
+            CMP #Ast.XName
+            if (NZ) { LDA #(errAssign % 256) LDY #(errAssign / 256) Expr.fail(); }
+            targetName();
+            LDY #Ast.Bind
+            LDA [Expr.x], Y
+            CMP #BVariable
+            if (Z)
+            {
+                LDX Expr.NamedL
+                Expr.VarAt();
+                LDY #Expr.VRef
+                LDA [Expr.q], Y
+                if (Z)
+                {
+                    LDY #Expr.VParam
+                    LDA [Expr.q], Y
+                    if (NZ) { LDA #(errValueRec % 256) LDY #(errValueRec / 256) Expr.fail(); }
+                }
+            }
+        }
+        PLA
+        TAX
+        PLA
+        STA Expr.xH
+        PLA
+        STA Expr.xL
+        TXA
+        assignValue();
+    }
+
+    // a list variable's element (the target TOP0/1): the list's reference, the index, the value
+    // (op=: the element, operated on), LSET
+    listStore()
+    {
+        LDA Expr.xL
+        PHA
+        LDA Expr.xH
+        PHA
+        LDA ZP.TOP0
+        STA Expr.xL
+        LDA ZP.TOP1
+        STA Expr.xH
+        LDY #Ast.A
+        LDA Expr.xL
+        PHA
+        LDA Expr.xH
+        PHA
+        Expr.Down();
+        listReference();            // A the list's type
+        Types.Element();
+        STA k
+        PLA
+        STA Expr.xH
+        PLA
+        STA Expr.xL
+        LDA k
+        PHA
+        LDY #Ast.B
+        Expr.Down();
+        emitIndex();
+        PLA
+        STA k
+        PLA
+        STA Expr.xH
+        PLA
+        STA Expr.xL
+        LDY #Ast.E
+        LDA [Expr.x], Y
+        CMP #(Tokens.TSymbol + Tokens.SAssign)
+        if (NZ)
+        {
+            // op=: the element as a value first
+            LDA Expr.xL
+            PHA
+            LDA Expr.xH
+            PHA
+            LDA k
+            PHA
+            LDY #Ast.A
+            Expr.Down();
+            LDA #Types.None
+            Emit();
+            PLA
+            STA k
+            PLA
+            STA Expr.xH
+            PLA
+            STA Expr.xL
+        }
+        LDA k
+        assignValue();
+    }
+
+    // the list x (a name) changed: a variable not a value parameter, or a global; A its type
+    listReference()
+    {
+        Expr.KindOf();
+        CMP #Ast.XName
+        if (NZ) { LDA #(errAssign % 256) LDY #(errAssign / 256) Expr.fail(); }
+        targetName();
+        PHA
+        LDY #Ast.Bind
+        LDA [Expr.x], Y
+        CMP #BVariable
+        if (Z)
+        {
+            LDX Expr.NamedL
+            Expr.VarAt();
+            LDY #Expr.VRef
+            LDA [Expr.q], Y
+            if (Z)
+            {
+                LDY #Expr.VParam
+                LDA [Expr.q], Y
+                if (NZ) { LDA #(errValueList % 256) LDY #(errValueList / 256) Expr.fail(); }
+            }
+        }
+        PLA
     }
 
     // each op='s operator (by its symbol): += -= *= /= %= &= |=
@@ -1081,15 +2043,32 @@ unit Bind
         if (C) { LDA #(errRepeats % 256) LDY #(errRepeats / 256) Expr.fail(); }
         LDY #Ast.B
         Expr.Field();
-        LDA Expr.CurUnit
-        Expr.TypeOf();
-        LDY #Ast.Type
-        STA [Expr.x], Y
+        LDA ZP.ACCL
+        ORA ZP.ACCH
+        if (NZ)
+        {
+            LDA Expr.CurUnit
+            Expr.TypeOf();
+            LDY #Ast.Type
+            STA [Expr.x], Y
+        }
         LDY #Ast.C
         LDA [Expr.x], Y
         INY
         ORA [Expr.x], Y
-        if (NZ)
+        if (Z)
+        {
+            // no value: a record's default (RNEW or its constructor) makes it used
+            LDY #Ast.E
+            LDA [Expr.x], Y
+            if (Z)
+            {
+                LDY #Ast.Type
+                LDA [Expr.x], Y
+                MarkUsed();
+            }
+        }
+        else
         {
             LDA Expr.xL
             PHA
@@ -1124,6 +2103,62 @@ unit Bind
         LDY NextVar
         Expr.AddVariable();
         INC NextVar
+    }
+
+    // a record type A given its default: used (its descriptor in the program), and so is each
+    // record its members hold (its constructor makes them); anything else nothing
+    MarkUsed()
+    {
+        PHA
+        Types.Kind();
+        CMP #Types.KRecord
+        if (NZ) { PLA return; }
+        PLA
+        Types.Extra();
+        STX ZP.ACCL
+        STY ZP.ACCH
+        Expr.MembersOf();           // IDX its information
+        LDY #Decls2.OFlags
+        LDA [ZP.IDX], Y
+        AND #Decls2.FUsed
+        if (NZ) { return; }
+        LDA [ZP.IDX], Y
+        ORA #Decls2.FUsed
+        STA [ZP.IDX], Y
+        LDY #(Decls2.OValue + 1)
+        LDA [ZP.IDX], Y
+        STA k                       // the members
+        LDY #Decls2.OPointer
+        LDA [ZP.IDX], Y
+        STA ZP.TOP0
+        INY
+        LDA [ZP.IDX], Y
+        STA ZP.TOP1
+        loop
+        {
+            LDA k
+            if (Z) { break; }
+            LDA k
+            PHA
+            LDA ZP.TOP0
+            PHA
+            LDA ZP.TOP1
+            PHA
+            LDA [ZP.TOP0]
+            MarkUsed();
+            PLA
+            STA ZP.TOP1
+            PLA
+            STA ZP.TOP0
+            PLA
+            STA k
+            CLC
+            LDA ZP.TOP0
+            ADC #4
+            STA ZP.TOP0
+            if (C) { INC ZP.TOP1 }
+            DEC k
+        }
     }
 
     // return, with the method's result's type
@@ -1235,6 +2270,8 @@ unit Bind
     // value is an error
     callStatement()
     {
+        listCall();
+        if (C) { return; }
         LDY #Ast.A
         Expr.Down();                // x = the call
         LDY #Ast.A
@@ -1243,19 +2280,13 @@ unit Bind
         INY
         LDA [Expr.x], Y
         STA ZP.IDXH
-        LDA [ZP.IDX]
-        CMP #Ast.XName
-        if (Z)
+        Expr.DelegateCallee();
+        if (C)
         {
-            // a variable or a global holding a delegate: later
-            LDY #Ast.A
-            LDA [ZP.IDX], Y
-            STA ZP.ACCL
-            INY
-            LDA [ZP.IDX], Y
-            STA ZP.ACCH
-            Expr.FindVariable();
-            if (C) { Expr.NotYet(); }
+            delegateCall();
+            CMP #Types.Void
+            if (NZ) { LDA #(errAnswers % 256) LDY #(errAnswers / 256) Expr.fail(); }
+            return;
         }
         Expr.ResolveCall();         // IDX its record
         LDY #Decls2.OType
@@ -1263,6 +2294,277 @@ unit Bind
         CMP #Types.Void
         if (NZ) { LDA #(errAnswers % 256) LDY #(errAnswers / 256) Expr.fail(); }
         call();
+    }
+
+    const byte[] nAppend = { 6, 'A', 'p', 'p', 'e', 'n', 'd' };
+    const byte[] nInsert = { 6, 'I', 'n', 's', 'e', 'r', 't' };
+    const byte[] nRemove = { 6, 'R', 'e', 'm', 'o', 'v', 'e' };
+    const byte[] nClear  = { 5, 'C', 'l', 'e', 'a', 'r' };
+    const uint[] listChanges = { nAppend, nInsert, nRemove, nClear };
+    const byte[] listCounts  = { 1, 2, 1, 0 };
+
+    // C set if the call statement x is list.Append(v), Insert(i, v), Remove(i) or Clear(): bound
+    // (Bind BList, Ref which); a list that is not a variable through a hidden local (ListCall)
+    listCall()
+    {
+        LDY #Ast.A
+        LDA [Expr.x], Y
+        STA ZP.IDYL
+        INY
+        LDA [Expr.x], Y
+        STA ZP.IDYH                 // the call
+        LDY #Ast.A
+        LDA [ZP.IDY], Y
+        STA ZP.TOP0
+        INY
+        LDA [ZP.IDY], Y
+        STA ZP.TOP1                 // the callee
+        LDA [ZP.TOP0]
+        CMP #Ast.XMember
+        if (NZ) { CLC return; }
+        // its name one of the four
+        LDX #0
+        loop
+        {
+            CPX #8
+            if (Z) { CLC return; }
+            LDA listChanges, X
+            STA Expr.qL
+            LDA listChanges+1, X
+            STA Expr.qH
+            LDY #Ast.B
+            LDA [ZP.TOP0], Y
+            STA ZP.ACCL
+            INY
+            LDA [ZP.TOP0], Y
+            STA ZP.ACCH
+            PHX
+            Expr.nameIs();
+            PLX
+            if (C) { break; }
+            INX
+            INX
+        }
+        TXA
+        LSR A
+        STA k                       // which
+        // on a list
+        LDA ZP.TOP0
+        PHA
+        LDA ZP.TOP1
+        PHA
+        LDY #Ast.A
+        LDA [ZP.TOP0], Y
+        TAX
+        INY
+        LDA [ZP.TOP0], Y
+        STA ZP.TOP1
+        STX ZP.TOP0                 // the list
+        LDA k
+        PHA
+        typeOfNode();
+        TAX
+        PLA
+        STA k
+        TXA
+        Types.Kind();
+        CMP #Types.KList
+        if (NZ) { PLA PLA CLC return; }
+        lineOfX();
+        LDA k
+        PHA
+        isRecordVariable();
+        PLA
+        STA k
+        if (NC)
+        {
+            // through a hidden local: made 1 the same call on it
+            LDX #0
+            LDA ZP.TOP0
+            STA madeL, X
+            LDA ZP.TOP1
+            STA madeH, X
+            PLA
+            STA ZP.TOP1
+            PLA
+            STA ZP.TOP0             // the callee
+            LDA #Ast.XMember
+            overHidden();           // 7
+            LDA #Ast.XCall
+            LDX #9
+            make();
+            LDX #9
+            LDA #7
+            LDY #Ast.A
+            setMade();
+            LDY #Ast.A
+            LDA [Expr.x], Y
+            STA ZP.IDYL
+            INY
+            LDA [Expr.x], Y
+            STA ZP.IDYH
+            LDY #Ast.B
+            LDA [ZP.IDY], Y
+            STA ZP.TOP2
+            INY
+            LDA [ZP.IDY], Y
+            STA ZP.TOP3
+            LDX #9
+            LDY #Ast.B
+            setField();             // its arguments
+            LDA #Ast.SCall
+            LDX #1
+            make();
+            LDX #1
+            LDA #9
+            LDY #Ast.A
+            setMade();
+            through();
+            SEC
+            return;
+        }
+        PLA
+        PLA
+        // the list itself, its element type
+        LDY #Ast.Bind
+        LDA #BList
+        STA [Expr.x], Y
+        LDY #Ast.Ref
+        LDA k
+        STA [Expr.x], Y
+        LDA Expr.xL
+        PHA
+        LDA Expr.xH
+        PHA
+        LDA ZP.TOP0
+        STA Expr.xL
+        LDA ZP.TOP1
+        STA Expr.xH
+        listReference();
+        Types.Element();
+        STA ZP.TOP2                 // the element's type
+        PLA
+        STA Expr.xH
+        PLA
+        STA Expr.xL
+        // the arguments: how many, none ref
+        LDY #Ast.A
+        LDA [Expr.x], Y
+        STA ZP.IDYL
+        INY
+        LDA [Expr.x], Y
+        STA ZP.IDYH
+        LDY #Ast.B
+        LDA [ZP.IDY], Y
+        STA ZP.TOP0
+        INY
+        LDA [ZP.IDY], Y
+        STA ZP.TOP1                 // the first argument
+        LDX k
+        LDA listCounts, X
+        STA ZP.TOP3
+        LDA ZP.TOP0
+        PHA
+        LDA ZP.TOP1
+        PHA
+        loop
+        {
+            LDA ZP.TOP0
+            ORA ZP.TOP1
+            if (Z) { break; }
+            LDA ZP.TOP3
+            if (Z) { badListArgs(); }
+            LDY #Ast.E
+            LDA [ZP.TOP0], Y
+            if (NZ) { badListArgs(); }
+            DEC ZP.TOP3
+            LDY #Ast.Next
+            LDA [ZP.TOP0], Y
+            TAX
+            INY
+            LDA [ZP.TOP0], Y
+            STA ZP.TOP1
+            STX ZP.TOP0
+        }
+        LDA ZP.TOP3
+        if (NZ) { badListArgs(); }
+        PLA
+        STA ZP.TOP1
+        PLA
+        STA ZP.TOP0
+        // Append v, Insert i v, Remove i
+        LDA k
+        CMP #3
+        if (Z) { SEC return; }
+        CMP #1
+        if (C)
+        {
+            // the index first
+            LDA ZP.TOP2
+            PHA
+            LDA ZP.TOP0
+            PHA
+            LDA ZP.TOP1
+            PHA
+            LDA Expr.xL
+            PHA
+            LDA Expr.xH
+            PHA
+            argument();
+            emitIndex();
+            PLA
+            STA Expr.xH
+            PLA
+            STA Expr.xL
+            PLA
+            STA ZP.TOP1
+            PLA
+            STA ZP.TOP0
+            PLA
+            STA ZP.TOP2
+            LDA k
+            CMP #2
+            if (Z) { SEC return; }
+            LDY #Ast.Next
+            LDA [ZP.TOP0], Y
+            TAX
+            INY
+            LDA [ZP.TOP0], Y
+            STA ZP.TOP1
+            STX ZP.TOP0
+        }
+        LDA Expr.xL
+        PHA
+        LDA Expr.xH
+        PHA
+        LDA ZP.TOP2
+        PHA
+        argument();
+        PLA
+        EmitAs();
+        PLA
+        STA Expr.xH
+        PLA
+        STA Expr.xL
+        SEC
+    }
+
+    // x = the value of the argument TOP0/1
+    argument()
+    {
+        LDY #Ast.A
+        LDA [ZP.TOP0], Y
+        STA Expr.xL
+        INY
+        LDA [ZP.TOP0], Y
+        STA Expr.xH
+    }
+
+    badListArgs()
+    {
+        LDA #(errListArgs % 256)
+        LDY #(errListArgs / 256)
+        Expr.fail();
     }
 
     // the resolved call x: its arguments bound, its method reached (or its VM code found)
@@ -1384,6 +2686,26 @@ unit Bind
             typeOf();
             return;
         }
+        // a method where a delegate is wanted
+        LDY #Ast.Type
+        LDA [Expr.x], Y
+        STA Expr.expected
+        Expr.MethodForDelegate();
+        if (C)
+        {
+            LDY #Ast.Bind
+            LDA #BMethod
+            STA [Expr.x], Y
+            LDY #Ast.Ref
+            LDA ZP.ACCL
+            STA [Expr.x], Y
+            INY
+            LDA ZP.ACCH
+            STA [Expr.x], Y
+            reach();
+            typeOf();
+            return;
+        }
         Expr.KindOf();
         switch (A)
         {
@@ -1405,6 +2727,45 @@ unit Bind
                 typeOf();
                 return;
             }
+            case Ast.XMember:
+            {
+                Expr.ResolveMember();
+                LDA Expr.NamedKind
+                CMP #Expr.NGlobal
+                if (Z)
+                {
+                    LDY #Ast.Bind
+                    LDA #BGlobal
+                    STA [Expr.x], Y
+                    LDY #Ast.Ref
+                    LDA Expr.NamedL
+                    STA [Expr.x], Y
+                    INY
+                    LDA Expr.NamedH
+                    STA [Expr.x], Y
+                    typeOf();
+                    return;
+                }
+                CMP #Expr.NMember
+                if (Z) { LDA #BMember } else { LDA #BBuiltin }
+                LDY #Ast.Bind
+                STA [Expr.x], Y
+                LDY #Ast.Ref
+                LDA Expr.NamedL
+                STA [Expr.x], Y
+                INY
+                LDA #0
+                STA [Expr.x], Y
+                operandOnly();
+                typeOf();
+                return;
+            }
+            case Ast.XCount:
+            {
+                operandOnly();
+                typeOf();
+                return;
+            }
             case Ast.XUnary:
             {
                 operandOnly();
@@ -1413,6 +2774,15 @@ unit Bind
             }
             case Ast.XCall:
             {
+                Expr.DelegateCallee();
+                if (C)
+                {
+                    delegateCall();
+                    typeOf();
+                    CMP #Types.Void
+                    if (Z) { LDA #(Expr.errVoid % 256) LDY #(Expr.errVoid / 256) Expr.fail(); }
+                    return;
+                }
                 Expr.ResolveCall();
                 LDY #Decls2.OType
                 LDA [ZP.IDX], Y
@@ -1550,6 +2920,132 @@ unit Bind
         STA Expr.xH
         PLA
         STA Expr.xL
+    }
+
+    const string errDelegateArgs = "the delegate takes other arguments";
+
+    // the call x through a value of the delegate type A (EmitDelegateCall): each argument as its
+    // parameter's type, then the callee
+    delegateCall()
+    {
+        Types.Extra();
+        STX ZP.ACCL
+        STY ZP.ACCH
+        LDY #Ast.Bind
+        LDA #BCallI
+        STA [Expr.x], Y
+        LDY #Ast.Ref
+        LDA ZP.ACCL
+        STA [Expr.x], Y
+        INY
+        LDA ZP.ACCH
+        STA [Expr.x], Y
+        Expr.Signature();           // IDX its information
+        LDY #Decls2.OValue
+        LDA [ZP.IDX], Y
+        STA k                       // its parameters' count
+        LDY #Decls2.OPointer
+        LDA [ZP.IDX], Y
+        STA ZP.TOP2
+        INY
+        LDA [ZP.IDX], Y
+        STA ZP.TOP3
+        LDY #Ast.B
+        Expr.Field();               // the first argument
+        loop
+        {
+            LDA ZP.ACCL
+            ORA ZP.ACCH
+            if (Z) { break; }
+            LDA k
+            if (Z) { badDelegateArgs(); }
+            DEC k
+            LDY #1
+            LDA [ZP.TOP2], Y
+            if (NZ) { Expr.NotYet(); }  // ref: later
+            LDA ZP.ACCL
+            STA ZP.IDYL
+            LDA ZP.ACCH
+            STA ZP.IDYH
+            LDY #Ast.E
+            LDA [ZP.IDY], Y
+            if (NZ) { badDelegateArgs(); }
+            LDA k
+            PHA
+            LDA ZP.TOP2
+            PHA
+            LDA ZP.TOP3
+            PHA
+            LDA Expr.xL
+            PHA
+            LDA Expr.xH
+            PHA
+            LDA ZP.ACCL
+            PHA
+            LDA ZP.ACCH
+            PHA
+            STA Expr.xH
+            LDA ZP.ACCL
+            STA Expr.xL
+            LDY #Ast.A
+            Expr.Down();
+            LDA [ZP.TOP2]
+            EmitAs();
+            PLA
+            STA Expr.xH
+            PLA
+            STA Expr.xL             // the argument
+            LDY #Ast.Next
+            Expr.Field();
+            PLA
+            STA Expr.xH
+            PLA
+            STA Expr.xL
+            PLA
+            STA ZP.TOP3
+            PLA
+            STA ZP.TOP2
+            PLA
+            STA k
+            CLC
+            LDA ZP.TOP2
+            ADC #4
+            STA ZP.TOP2
+            if (C) { INC ZP.TOP3 }
+        }
+        LDA k
+        if (NZ) { badDelegateArgs(); }
+        // the callee, then the call's type: the delegate's result
+        LDA Expr.xL
+        PHA
+        LDA Expr.xH
+        PHA
+        LDY #Ast.A
+        Expr.Down();
+        LDA #Types.None
+        Emit();
+        PLA
+        STA Expr.xH
+        PLA
+        STA Expr.xL
+        LDY #Ast.Ref
+        LDA [Expr.x], Y
+        STA ZP.ACCL
+        INY
+        LDA [Expr.x], Y
+        STA ZP.ACCH
+        Expr.Signature();
+        LDY #Decls2.OType
+        LDA [ZP.IDX], Y
+        LDY #Ast.Type
+        STA [Expr.x], Y
+    }
+
+    badDelegateArgs()
+    {
+        LDA #(errDelegateArgs % 256)
+        LDY #(errDelegateArgs / 256)
+        Expr.fail();
     }
 
     // A = x's type (as Emit wrote it)

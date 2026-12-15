@@ -63,6 +63,9 @@ unit Ast
     const byte SBreak    = 15;
     const byte SContinue = 16;
     const byte SReturn   = 17;              // A value
+    // hc2's own, for what the IDE's compiler emits through hidden locals (Through, Foreach)
+    const byte SSeq      = 18;              // A first statement: statements in order (no scope)
+    const byte SRelease  = 19;              // Ref the hidden local's number: RELL it
     // the expressions
     const byte XInt      = 32;              // A, B the value (4 bytes, low first)
     const byte XFloat    = 33;              // A, B the bits
@@ -78,6 +81,7 @@ unit Ast
     const byte XUnary    = 43;              // A operand, E the operator
     const byte XBinary   = 44;              // A left, B right, E the operator
     const byte XCond     = 45;              // A condition, B when true, C when false
+    const byte XCount    = 46;              // A a string, array or list: its Length or Count (hc2's)
     // a type's syntax                         A name (or a Tokens keyword in E with A 0), B the unit's
     const byte TType     = 48;              // name for Unit.Name, C size, D list element; bit 0 of
                                             // the line's high byte... (see Parse.Type): E keyword

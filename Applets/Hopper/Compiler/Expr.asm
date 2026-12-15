@@ -30,6 +30,7 @@ unit Expr
     const byte InfoEndL  = exprSlots+21;
     const byte InfoEndH  = exprSlots+22;
     // what a name names (Named)
+    const byte NamedType = exprSlots+3;     // a record member's type (ResolveMember)
     const byte NamedKind = exprSlots+23;
     const byte NamedL    = exprSlots+24;    // a variable's number, a declaration
     const byte NamedH    = exprSlots+25;
@@ -620,13 +621,25 @@ unit Expr
             PHA
             LDA t0
             PHA
+            LDA t1
+            PHA
             LDA t3
+            PHA
+            LDA recL
+            PHA
+            LDA recH
             PHA
             LDA t0
             typeAt();               // A = the type at token offset ACC in unit t0
             TAX
             PLA
+            STA recH
+            PLA
+            STA recL
+            PLA
             STA t3
+            PLA
+            STA t1
             PLA
             STA t0
             PLA
@@ -969,7 +982,317 @@ unit Expr
             if (C) { return; }
             NotYetType();
         }
-        NotYetType();               // named types: later
+        namedType();
+    }
+
+    const string errTypeName = "is not a type here";
+
+    // A = the named type the type node IDY names (an enum, flags, record or delegate) in unit t0:
+    // Name (Find's), or Unit.Name
+    namedType()
+    {
+        LDA CurUnit
+        PHA
+        LDA t0
+        STA CurUnit
+        LDY #Ast.B
+        LDA [ZP.IDY], Y
+        INY
+        ORA [ZP.IDY], Y
+        if (NZ)
+        {
+            // Unit.Name
+            LDY #Ast.A
+            LDA [ZP.IDY], Y
+            PHA
+            INY
+            LDA [ZP.IDY], Y
+            PHA
+            LDY #Ast.B
+            LDA [ZP.IDY], Y
+            STA ZP.ACCL
+            INY
+            LDA [ZP.IDY], Y
+            STA ZP.ACCH
+            UnitNamed();            // A the unit
+            TAX
+            PLA
+            STA ZP.ACCH
+            PLA
+            STA ZP.ACCL
+            if (NC) { notAType(); }
+            TXA
+            LDX #0
+            InUnit();
+            if (NC) { notAType(); }
+        }
+        else
+        {
+            LDY #Ast.A
+            LDA [ZP.IDY], Y
+            STA ZP.ACCL
+            INY
+            LDA [ZP.IDY], Y
+            STA ZP.ACCH
+            LDX #0
+            FindDecl();
+            if (NC) { notAType(); }
+        }
+        PLA
+        STA CurUnit
+        // its kind: the declaration's
+        Decls2.InfoOf();
+        LDA [ZP.IDX]
+        TAX
+        LDA namedKinds, X
+        LDX ZP.ACCL
+        LDY ZP.ACCH
+        Types.Named();
+    }
+
+    // each declaration kind's type kind (enum, flags, record, delegate)
+    const byte[] namedKinds = { 0, 0, Types.KEnum, Types.KFlags, Types.KRecord, Types.KDelegate };
+
+    notAType()
+    {
+        LDA #(errTypeName % 256)
+        LDY #(errTypeName / 256)
+        typeFail();
+    }
+
+    // ---- records ----
+
+    const string errContains = "the record contains itself";
+    const string errLarge    = "the record is larger than 255 bytes";
+
+    // The record ACC's members worked out (MembersOf): IDX its information; its slots (OValue),
+    // its members (OPointer: 4 bytes each: type, slot, name)
+    MembersOf()
+    {
+        Decls2.InfoOf();
+        LDY #Decls2.OFlags
+        LDA [ZP.IDX], Y
+        AND #Decls2.FDone
+        if (NZ) { return; }
+        LDA [ZP.IDX], Y
+        AND #Decls2.FBusy
+        if (NZ) { LDA #(errContains % 256) LDY #(errContains / 256) fail(); }
+        LDA [ZP.IDX], Y
+        ORA #Decls2.FBusy
+        STA [ZP.IDX], Y
+        LDA ZP.ACCL
+        PHA
+        LDA ZP.ACCH
+        PHA
+        LDY #Decls2.OTable
+        LDA [ZP.IDX], Y
+        STA qL
+        INY
+        LDA [ZP.IDX], Y
+        STA qH
+        LDY #Decls2.OUnit
+        LDA [ZP.IDX], Y
+        PHA                         // its unit
+        LDY #5
+        LDA [q], Y                  // the count
+        PHA
+        ASL A
+        ASL A
+        LDY #0
+        Allocate();                 // IDX the members' list
+        PLA
+        STA t2                      // the count
+        LDA qL
+        PHA
+        LDA qH
+        PHA
+        LDA ZP.IDXL
+        PHA
+        LDA ZP.IDXH
+        PHA
+        STZ t3                      // the member
+        STZ t1                      // the slots so far
+        loop
+        {
+            LDA t3
+            CMP t2
+            if (Z) { break; }
+            // member t3: its type at 6 + 6 * t3 in the table
+            ASL A
+            CLC
+            ADC t3
+            ASL A
+            CLC
+            ADC #6
+            TAY
+            TSX
+            LDA 0x0104, X
+            STA qL
+            LDA 0x0103, X
+            STA qH
+            LDA [q], Y
+            STA ZP.ACCL
+            INY
+            LDA [q], Y
+            STA ZP.ACCH
+            INY
+            LDA [q], Y
+            PHA
+            INY
+            LDA [q], Y
+            PHA                     // its name
+            LDA t1
+            PHA
+            LDA t2
+            PHA
+            LDA t3
+            PHA
+            TSX
+            LDA 0x010A, X           // the unit
+            typeAt();
+            STA ZP.TOP0             // its type
+            PLA
+            STA t3
+            PLA
+            STA t2
+            PLA
+            STA t1
+            // a record member: its own members first
+            LDA ZP.TOP0
+            Types.Kind();
+            CMP #Types.KRecord
+            if (Z)
+            {
+                LDA t1
+                PHA
+                LDA t2
+                PHA
+                LDA t3
+                PHA
+                LDA ZP.TOP0
+                PHA
+                Types.Extra();
+                STX ZP.ACCL
+                STY ZP.ACCH
+                MembersOf();
+                PLA
+                STA ZP.TOP0
+                PLA
+                STA t3
+                PLA
+                STA t2
+                PLA
+                STA t1
+            }
+            // the entry: type, slot, name
+            TSX
+            LDA 0x0104, X
+            STA ZP.IDYL
+            LDA 0x0103, X
+            STA ZP.IDYH
+            LDA t3
+            ASL A
+            ASL A
+            TAY
+            LDA ZP.TOP0
+            STA [ZP.IDY], Y
+            INY
+            LDA t1
+            STA [ZP.IDY], Y
+            INY
+            PLA
+            TAX                     // (the name's high byte)
+            PLA
+            STA [ZP.IDY], Y
+            INY
+            TXA
+            STA [ZP.IDY], Y
+            LDA ZP.TOP0
+            Types.Slots();
+            CLC
+            ADC t1
+            STA t1
+            INC t3
+        }
+        PLA
+        STA ZP.IDYH
+        PLA
+        STA ZP.IDYL                 // the list
+        PLA
+        PLA                         // (q)
+        PLA                         // (the unit)
+        LDA t1
+        CMP #128
+        if (C) { LDA #(errLarge % 256) LDY #(errLarge / 256) fail(); }
+        PLA
+        STA ZP.ACCH
+        PLA
+        STA ZP.ACCL
+        Decls2.InfoOf();
+        LDY #Decls2.OValue
+        LDA t1
+        STA [ZP.IDX], Y
+        INY
+        LDA t2
+        STA [ZP.IDX], Y             // (OValue+1: the count)
+        LDY #Decls2.OPointer
+        LDA ZP.IDYL
+        STA [ZP.IDX], Y
+        INY
+        LDA ZP.IDYH
+        STA [ZP.IDX], Y
+        LDY #Decls2.OFlags
+        LDA [ZP.IDX], Y
+        AND #(0xFF - Decls2.FBusy)
+        ORA #Decls2.FDone
+        STA [ZP.IDX], Y
+    }
+
+    // C set if the record type A has a member named TOP2/3: A its type, X its slot
+    FindMember()
+    {
+        Types.Extra();
+        STX ZP.ACCL
+        STY ZP.ACCH
+        MembersOf();
+        LDY #(Decls2.OValue + 1)
+        LDA [ZP.IDX], Y
+        STA t2                      // the count
+        LDY #Decls2.OPointer
+        LDA [ZP.IDX], Y
+        STA qL
+        INY
+        LDA [ZP.IDX], Y
+        STA qH
+        loop
+        {
+            LDA t2
+            if (Z) { CLC return; }
+            LDY #2
+            LDA [q], Y
+            CMP ZP.TOP2
+            if (Z)
+            {
+                INY
+                LDA [q], Y
+                CMP ZP.TOP3
+                if (Z)
+                {
+                    LDY #1
+                    LDA [q], Y
+                    TAX
+                    LDA [q]
+                    SEC
+                    return;
+                }
+            }
+            CLC
+            LDA qL
+            ADC #4
+            STA qL
+            if (C) { INC qH }
+            DEC t2
+        }
     }
 
     const string errElements = "an array's elements are bool, byte, char, uint or int";
@@ -2821,6 +3144,360 @@ unit Expr
         fail();
     }
 
+    // ---- delegates ----
+
+    const string errService2 = "a runtime service cannot become a delegate";
+    const string errCalled   = "this cannot be called";
+    const byte sigL = 0xA4;                 // the delegate's information (MethodForDelegate)
+    const byte sigH = 0xA5;
+
+    // C set (ACC the method) if x is a name for exactly one method that fits the delegate type
+    // expected (MethodForDelegate)
+    MethodForDelegate()
+    {
+        LDA expected
+        CMP #Types.None
+        if (Z) { CLC return; }
+        Types.Kind();
+        CMP #Types.KDelegate
+        if (NZ) { CLC return; }
+        // (a call's candidates may be being weighed: kept)
+        LDX #(maxCandidates * 2)
+        loop
+        {
+            DEX
+            LDA candidates, X
+            STA savedCandidates, X
+            CPX #0
+            if (Z) { break; }
+        }
+        LDA candidateCount
+        STA savedCandidates + (maxCandidates * 2)
+        methodForDelegate();
+        PHP
+        LDX #(maxCandidates * 2)
+        loop
+        {
+            DEX
+            LDA savedCandidates, X
+            STA candidates, X
+            CPX #0
+            if (Z) { break; }
+        }
+        LDA savedCandidates + (maxCandidates * 2)
+        STA candidateCount
+        PLP
+    }
+
+    const byte[] savedCandidates = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+
+    methodForDelegate()
+    {
+        STZ candidateCount
+        KindOf();
+        CMP #Ast.XName
+        if (Z)
+        {
+            LDY #Ast.A
+            Field();
+            FindVariable();
+            if (C) { CLC return; }
+            LDY #Ast.A
+            Field();
+            LDA CurUnit
+            LDX #Decls.KGlobal
+            InUnit();
+            if (C) { CLC return; }
+            LDY #Ast.A
+            Field();
+            FindMethods();
+        }
+        else
+        {
+            CMP #Ast.XMember
+            if (NZ) { CLC return; }
+            LDY #Ast.A
+            LDA [x], Y
+            STA ZP.IDYL
+            INY
+            LDA [x], Y
+            STA ZP.IDYH
+            LDA [ZP.IDY]
+            CMP #Ast.XName
+            if (NZ) { CLC return; }
+            LDY #Ast.A
+            LDA [ZP.IDY], Y
+            STA ZP.ACCL
+            INY
+            LDA [ZP.IDY], Y
+            STA ZP.ACCH
+            IsUnitName();
+            if (NC) { CLC return; }
+            PHA
+            LDY #Ast.B
+            LDA [x], Y
+            STA t2
+            INY
+            LDA [x], Y
+            STA t3
+            PLA
+            methodsIn();
+        }
+        LDA candidateCount
+        if (Z) { CLC return; }
+        // the delegate's signature
+        LDA expected
+        Types.Extra();
+        STX ZP.ACCL
+        STY ZP.ACCH
+        Signature();
+        LDA ZP.IDXL
+        STA sigL
+        LDA ZP.IDXH
+        STA sigH
+        // each candidate: not a property, the same result, the same parameters
+        STZ t3                      // how many fit
+        LDX #0
+        loop
+        {
+            TXA
+            LSR A
+            CMP candidateCount
+            if (Z) { break; }
+            PHX
+            LDA candidates, X
+            STA ZP.ACCL
+            LDA candidates+1, X
+            STA ZP.ACCH
+            LDA t3
+            PHA
+            fitsDelegate();
+            PLA
+            STA t3
+            PLX
+            if (C)
+            {
+                INC t3
+                LDA candidates, X
+                STA t0
+                LDA candidates+1, X
+                STA t1
+            }
+            INX
+            INX
+        }
+        LDA t3
+        CMP #1
+        if (NZ) { CLC return; }
+        LDA t0
+        STA ZP.ACCL
+        LDA t1
+        STA ZP.ACCH
+        Decls2.InfoOf();
+        LDY #Decls2.OTable
+        LDA [ZP.IDX], Y
+        STA qL
+        INY
+        LDA [ZP.IDX], Y
+        STA qH
+        LDY #5
+        LDA [q], Y
+        AND #Decls.FSystem
+        if (NZ) { LDA #(errService2 % 256) LDY #(errService2 / 256) fail(); }
+        SEC
+    }
+
+    // C set if the method ACC fits the delegate whose information is at sig
+    fitsDelegate()
+    {
+        LDA t0
+        PHA
+        LDA t1
+        PHA
+        Signature();                // IDX its information
+        PLA
+        STA t1
+        PLA
+        STA t0
+        LDY #Decls2.OTable
+        LDA [ZP.IDX], Y
+        STA qL
+        INY
+        LDA [ZP.IDX], Y
+        STA qH
+        LDY #5
+        LDA [q], Y
+        AND #Decls.FProperty
+        if (NZ) { CLC return; }
+        LDA sigL
+        STA ZP.IDYL
+        LDA sigH
+        STA ZP.IDYH
+        LDY #Decls2.OType
+        LDA [ZP.IDX], Y
+        TAX
+        LDA [ZP.IDY], Y
+        Types.SameAs();
+        if (NC) { return; }
+        LDY #Decls2.OValue
+        LDA [ZP.IDX], Y
+        CMP [ZP.IDY], Y
+        if (NZ) { CLC return; }
+        STA t2                      // the count
+        LDY #Decls2.OPointer
+        LDA [ZP.IDX], Y
+        STA ZP.TOP0
+        INY
+        LDA [ZP.IDX], Y
+        STA ZP.TOP1
+        LDA [ZP.IDY], Y
+        STA ZP.TOP3
+        DEY
+        LDA [ZP.IDY], Y
+        STA ZP.TOP2
+        LDY #0
+        loop
+        {
+            LDA t2
+            if (Z) { SEC return; }
+            INY
+            LDA [ZP.TOP0], Y        // ref
+            CMP [ZP.TOP2], Y
+            if (NZ) { CLC return; }
+            DEY
+            LDA [ZP.TOP0], Y        // type
+            PHA
+            LDA [ZP.TOP2], Y
+            TAX
+            PLA
+            PHY
+            Types.SameAs();
+            PLY
+            if (NC) { return; }
+            INY
+            INY
+            INY
+            INY
+            DEC t2
+        }
+    }
+
+    // C set and A the delegate type if the callee of the call x is a value (a variable, a global,
+    // a record's member, an element) (DelegateCallee); a value that is not a delegate is an error
+    DelegateCallee()
+    {
+        LDY #Ast.A
+        LDA [x], Y
+        STA ZP.IDYL
+        INY
+        LDA [x], Y
+        STA ZP.IDYH
+        LDA [ZP.IDY]
+        CMP #Ast.XIndex
+        if (Z) { calleeType(); return; }
+        CMP #Ast.XName
+        if (Z)
+        {
+            LDY #Ast.A
+            LDA [ZP.IDY], Y
+            STA ZP.ACCL
+            INY
+            LDA [ZP.IDY], Y
+            STA ZP.ACCH
+            FindVariable();
+            if (C) { calleeType(); return; }
+            LDY #Ast.A
+            LDA [ZP.IDY], Y
+            STA ZP.ACCL
+            INY
+            LDA [ZP.IDY], Y
+            STA ZP.ACCH
+            LDA CurUnit
+            LDX #Decls.KGlobal
+            InUnit();
+            if (C) { calleeType(); return; }
+            CLC
+            return;
+        }
+        CMP #Ast.XMember
+        if (NZ) { CLC return; }
+        // m.Name: a value when m is a record (Unit.Name is a method)
+        LDY #Ast.A
+        LDA [ZP.IDY], Y
+        STA ZP.TOP0
+        INY
+        LDA [ZP.IDY], Y
+        STA ZP.TOP1
+        LDA [ZP.TOP0]
+        CMP #Ast.XName
+        if (Z)
+        {
+            LDY #Ast.A
+            LDA [ZP.TOP0], Y
+            STA ZP.ACCL
+            INY
+            LDA [ZP.TOP0], Y
+            STA ZP.ACCH
+            IsUnitName();
+            if (C) { CLC return; }
+        }
+        LDA xL
+        PHA
+        LDA xH
+        PHA
+        LDA expected
+        PHA
+        LDA ZP.TOP0
+        STA xL
+        LDA ZP.TOP1
+        STA xH
+        LDA #Types.None
+        STA expected
+        Infer();
+        TAX
+        PLA
+        STA expected
+        PLA
+        STA xH
+        PLA
+        STA xL
+        TXA
+        Types.Kind();
+        CMP #Types.KRecord
+        if (NZ) { CLC return; }
+        calleeType();
+    }
+
+    // A = the callee's type (x the call): a delegate, else the error; C set
+    calleeType()
+    {
+        LDA xL
+        PHA
+        LDA xH
+        PHA
+        LDA expected
+        PHA
+        LDY #Ast.A
+        Down();
+        LDA #Types.None
+        STA expected
+        Infer();
+        TAX
+        PLA
+        STA expected
+        PLA
+        STA xH
+        PLA
+        STA xL
+        TXA
+        PHA
+        Types.Kind();
+        CMP #Types.KDelegate
+        if (NZ) { LDA #(errCalled % 256) LDY #(errCalled / 256) fail(); }
+        PLA
+        SEC
+    }
+
     // ---- names ----
 
     // what the name in node x names (ResolveName): NamedKind, NamedL/H
@@ -2876,7 +3553,161 @@ unit Expr
             GlobalType();
             return;
         }
+        CMP #NMember
+        if (Z) { LDA NamedType return; }
+        CMP #NBuiltin
+        if (Z) { LDA #Types.UInt return; }
         NotYet();
+    }
+
+    const string errNoMember = "has no such member";
+    const string errOther    = "is a global of another unit";
+    const byte[] nLength = { 6, 'L', 'e', 'n', 'g', 't', 'h' };
+    const byte[] nCount  = { 5, 'C', 'o', 'u', 'n', 't' };
+
+    // C set if the name ACC is the text at q (a length, then the letters)
+    nameIs()
+    {
+        Decls2.NameAt();
+        LDA [ZP.IDX]
+        CMP [q]
+        if (NZ) { CLC return; }
+        TAY
+        loop
+        {
+            CPY #0
+            if (Z) { SEC return; }
+            LDA [ZP.IDX], Y
+            CMP [q], Y
+            if (NZ) { CLC return; }
+            DEY
+        }
+    }
+
+    // what the member x (target.Name) names (ResolveMember): Unit.global (NGlobal); a record's member
+    // (NMember: NamedL its slot, NamedType its type); a string's Length, an array's or list's Count
+    // (NBuiltin: NamedL 0 Length, 1 Count)
+    ResolveMember()
+    {
+        LDY #Ast.A
+        LDA [x], Y
+        STA ZP.IDYL
+        INY
+        LDA [x], Y
+        STA ZP.IDYH
+        LDA [ZP.IDY]
+        CMP #Ast.XName
+        if (Z)
+        {
+            LDY #Ast.A
+            LDA [ZP.IDY], Y
+            STA ZP.ACCL
+            INY
+            LDA [ZP.IDY], Y
+            STA ZP.ACCH
+            IsUnitName();
+            if (C)
+            {
+                PHA
+                LDY #Ast.B
+                Field();
+                PLA
+                PHA
+                LDX #Decls.KGlobal
+                InUnit();
+                PLX
+                if (C)
+                {
+                    CPX CurUnit
+                    if (NZ) { LDA #(errOther % 256) LDY #(errOther / 256) fail(); }
+                    LDA ZP.ACCL
+                    STA NamedL
+                    LDA ZP.ACCH
+                    STA NamedH
+                    LDA #NGlobal
+                    STA NamedKind
+                    return;
+                }
+                NotYet();           // Unit.Property: later
+            }
+        }
+        // a value's member
+        LDA xL
+        PHA
+        LDA xH
+        PHA
+        LDA expected
+        PHA
+        LDA #Types.None
+        STA expected
+        LDY #Ast.A
+        Down();
+        Infer();
+        STA t0
+        PLA
+        STA expected
+        PLA
+        STA xH
+        PLA
+        STA xL
+        LDY #Ast.B
+        LDA [x], Y
+        STA ZP.TOP2
+        INY
+        LDA [x], Y
+        STA ZP.TOP3
+        LDA t0
+        Types.Kind();
+        CMP #Types.KRecord
+        if (Z)
+        {
+            LDA t0
+            FindMember();
+            if (NC) { LDA #(errNoMember % 256) LDY #(errNoMember / 256) fail(); }
+            STA NamedType
+            STX NamedL
+            LDA #NMember
+            STA NamedKind
+            return;
+        }
+        CMP #Types.KString
+        if (Z)
+        {
+            LDA #(nLength % 256)
+            STA qL
+            LDA #(nLength / 256)
+            STA qH
+            LDA ZP.TOP2
+            STA ZP.ACCL
+            LDA ZP.TOP3
+            STA ZP.ACCH
+            nameIs();
+            if (C) { STZ NamedL builtin(); return; }
+        }
+        LDA t0
+        Types.Kind();
+        CMP #Types.KArray
+        if (NZ) { CMP #Types.KList }
+        if (Z)
+        {
+            LDA #(nCount % 256)
+            STA qL
+            LDA #(nCount / 256)
+            STA qH
+            LDA ZP.TOP2
+            STA ZP.ACCL
+            LDA ZP.TOP3
+            STA ZP.ACCH
+            nameIs();
+            if (C) { LDA #1 STA NamedL builtin(); return; }
+        }
+        NotYet();                   // a property of a value: later
+    }
+
+    builtin()
+    {
+        LDA #NBuiltin
+        STA NamedKind
     }
 
     // A = the type of the global ACC (worked out once: its declaration's type, in its unit)
@@ -2936,6 +3767,8 @@ unit Expr
     {
         Fold();
         if (C) { typeOfConstant(); return; }
+        MethodForDelegate();
+        if (C) { LDA expected return; }
         KindOf();
         switch (A)
         {
@@ -2947,7 +3780,18 @@ unit Expr
             }
             case Ast.XCall:
             {
-                // a delegate's call: later
+                // a delegate's call: its result
+                DelegateCallee();
+                if (C)
+                {
+                    Types.Extra();
+                    STX ZP.ACCL
+                    STY ZP.ACCH
+                    Signature();
+                    LDY #Decls2.OType
+                    LDA [ZP.IDX], Y
+                    return;
+                }
                 ResolveCall();
                 LDY #Decls2.OType
                 LDA [ZP.IDX], Y
@@ -2956,6 +3800,17 @@ unit Expr
             case Ast.XBinary:
             {
                 InferBinary();
+                return;
+            }
+            case Ast.XMember:
+            {
+                ResolveMember();
+                typeOfNamed();
+                return;
+            }
+            case Ast.XCount:
+            {
+                LDA #Types.UInt
                 return;
             }
             case Ast.XCast:
