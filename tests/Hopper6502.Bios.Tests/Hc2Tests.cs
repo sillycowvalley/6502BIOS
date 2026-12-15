@@ -76,8 +76,53 @@ public class Hc2Tests
     {
         string name = Path.GetFileNameWithoutExtension(program).ToLowerInvariant();
         var ide = HopperCompiler.Compile(TestPaths.Repo(program), new HopperOptions { Root = TestPaths.Repo("Applets/Hopper") });
+        SameAsTheIde(name, ide, Card());
+    }
+
+    /// <summary>Small programs, each for what the samples and benchmarks do not use.</summary>
+    public static readonly Dictionary<string, string> Probes = new()
+    {
+        ["consts"] = """
+            program Consts
+            {
+                uses "/Source/System/System"
+                uses "/Source/System/IO"
+                const string greeting = "Hello" + ", " + "World";
+                const float half = 1.0 / 2.0;
+                const float three = 3;
+                Hopper()
+                {
+                    float f = 2.5 * 4.0 - 1.0;
+                    float g = -half;
+                    bool b = 1.5 < 2.5;
+                    string s = greeting + '!';
+                    int i = int(7.9);
+                    float h = float(3) / 2;
+                    bool same = "ab" == "a" + "b";
+                    long big = long(100000) * 3;
+                    IO.WriteLn(s + i.ToString() + big.ToString());
+                    if (b && same && (f > g) && (h > three)) { IO.WriteLn("yes"); }
+                }
+            }
+            """,
+    };
+
+    [Theory]
+    [InlineData("consts")]
+    public void Hc2CompilesWhatTheIdeCompiles(string name)
+    {
+        string folder = Path.Combine(Path.GetTempPath(), "hc2probes");
+        Directory.CreateDirectory(folder);
+        string path = Path.Combine(folder, name + ".hs");
+        File.WriteAllText(path, Probes[name]);
+        var ide = HopperCompiler.Compile(path, new HopperOptions { Root = TestPaths.Repo("Applets/Hopper") });
+        SameAsTheIde(name, ide, Card(($"usr/src/hopper/{name}.hs", Probes[name])));
+    }
+
+    /// <summary>hc on the board makes the program the IDE made: its hasm source line for line, its bytes.</summary>
+    private void SameAsTheIde(string name, HopperResult ide, BiosMachine m)
+    {
         Assert.True(ide.Success, string.Join("\n", ide.Messages));
-        var m = Card();
         m.Command("cd /usr/src/hopper");
         // hc chains hc2, which chains hc3, which chains hasm
         string said = Run(m, "hc " + name);

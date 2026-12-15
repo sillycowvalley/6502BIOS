@@ -1566,10 +1566,53 @@ unit Expr
         if (Z) { badCast(); }
         LDA t0
         CMP #Types.Float
-        if (Z) { NotYet(); }
+        if (Z)
+        {
+            LDA FType
+            CMP #Types.Float
+            if (Z) { SEC return; }
+            Types.IsNumeric();
+            if (NC) { badCast(); }
+            ToFloat();
+            STZ FLiteral
+            SEC
+            return;
+        }
         LDA FType
         CMP #Types.Float
-        if (Z) { NotYet(); }
+        if (Z)
+        {
+            // toward zero, into a byte, uint, int or long that holds it
+            LDA t0
+            Types.IsNumeric();
+            if (NC) { badCast(); }
+            LDA FValue0
+            STA ZP.NEXT0
+            LDA FValue1
+            STA ZP.NEXT1
+            LDA FValue2
+            STA ZP.NEXT2
+            LDA FValue3
+            STA ZP.NEXT3
+            Float.ToLong();
+            if (NC) { badCast(); }
+            LDA ZP.NEXT0
+            STA FValue0
+            LDA ZP.NEXT1
+            STA FValue1
+            LDA ZP.NEXT2
+            STA FValue2
+            LDA ZP.NEXT3
+            STA FValue3
+            LDA t0
+            Types.Holds();
+            if (NC) { badCast(); }
+            LDA t0
+            STA FType
+            STZ FLiteral
+            SEC
+            return;
+        }
         LDA t0
         CMP #Types.Bool
         if (Z)
@@ -2030,9 +2073,19 @@ unit Expr
         else
         {
             LDA t3
-            Types.Kind();
-            CMP #Types.KFloat
-            if (Z) { NotYet(); }    // a float const: later
+            CMP #Types.Float
+            if (Z)
+            {
+                // a number becomes the float nearest it
+                LDA FType
+                Types.IsNumeric();
+                if (C)
+                {
+                    ToFloat();
+                    LDA #Types.Float
+                    STA t3
+                }
+            }
             LDA FType
             LDX t3
             Types.SameAs();
@@ -2178,8 +2231,17 @@ unit Expr
         if (Z)
         {
             LDA FType
+            CMP #Types.Float
+            if (Z)
+            {
+                LDA FValue3
+                EOR #0x80
+                STA FValue3
+                SEC
+                return;
+            }
             Types.IsNumeric();
-            if (NC) { NotYet(); }   // a float's: later
+            if (NC) { CLC return; }
             SEC
             LDA #0
             SBC FValue0
@@ -2237,7 +2299,11 @@ unit Expr
             CLC
             return;
         }
-        // the left's value kept
+        // the left's value kept (and its text)
+        LDA FTextL
+        PHA
+        LDA FTextH
+        PHA
         LDA FValue0
         PHA
         LDA FValue1
@@ -2251,15 +2317,17 @@ unit Expr
         LDA FLiteral
         PHA
         TSX
-        LDA 0x0108, X
+        LDA 0x010A, X
         STA xL
-        LDA 0x0107, X
+        LDA 0x0109, X
         STA xH
         LDY #Ast.B
         Down();
         Fold();
         if (NC)
         {
+            PLA
+            PLA
             PLA
             PLA
             PLA
@@ -2297,6 +2365,10 @@ unit Expr
         PLA
         STA ZP.NEXT0
         PLA
+        STA leftTextH
+        PLA
+        STA leftTextL
+        PLA
         STA xH
         PLA
         STA xL
@@ -2305,13 +2377,11 @@ unit Expr
         AND #0x7F
         STA t2                      // the operator
         LDA t0
-        Types.Kind();
-        CMP #Types.KFloat
-        if (Z) { NotYet(); }
+        CMP #Types.Float
+        if (Z) { foldFloats(); return; }
         LDA t1
-        Types.Kind();
-        CMP #Types.KFloat
-        if (Z) { NotYet(); }
+        CMP #Types.Float
+        if (Z) { foldFloats(); return; }
         LDA t0
         Types.IsNumeric();
         if (C)
@@ -2354,9 +2424,7 @@ unit Expr
             {
                 LDA t2
                 CMP #Tokens.SPlus
-                if (Z) { NotYet(); }    // char + char: a string, later
-                compareNumbers();
-                return;
+                if (NZ) { compareNumbers(); return; }
             }
         }
         LDA t0
@@ -2365,9 +2433,209 @@ unit Expr
         {
             LDA t1
             stringOrChar();
-            if (C) { NotYet(); }    // strings: later
+            if (C) { foldStrings(); return; }
         }
         CLC
+    }
+
+    const byte leftTextL = 0x8B;            // foldBinary's left text
+    const byte leftTextH = 0x8C;
+
+    // NEXT op (t2) TOP where one is a float (t0, t1 their types), both numbers (FoldBinary's
+    // float part): + - * / a float, the comparisons a bool; C clear for anything else
+    foldFloats()
+    {
+        LDA t0
+        Types.IsNumber();
+        if (NC) { CLC return; }
+        LDA t1
+        Types.IsNumber();
+        if (NC) { CLC return; }
+        LDA t0
+        CMP #Types.Float
+        if (NZ) { Float.FromLong(); }
+        LDA t1
+        CMP #Types.Float
+        if (NZ)
+        {
+            LDX #3
+            loop { LDA ZP.NEXT0, X PHA LDA ZP.TOP0, X STA ZP.NEXT0, X DEX if (MI) { break; } }
+            Float.FromLong();
+            LDX #0
+            loop { LDA ZP.NEXT0, X STA ZP.TOP0, X PLA STA ZP.NEXT0, X INX CPX #4 if (Z) { break; } }
+        }
+        LDA t2
+        CMP #Tokens.SPlus
+        if (Z) { Float.Add(); floatResult(); return; }
+        CMP #Tokens.SMinus
+        if (Z) { Float.Sub(); floatResult(); return; }
+        CMP #Tokens.STimes
+        if (Z) { Float.Mul(); floatResult(); return; }
+        CMP #Tokens.SDivide
+        if (Z) { Float.Div(); floatResult(); return; }
+        CMP #Tokens.SEqEq
+        if (Z) { Float.EQ(); boolFromC(); return; }
+        CMP #Tokens.SNotEq
+        if (Z) { Float.NE(); boolFromC(); return; }
+        CMP #Tokens.SLess
+        if (Z) { Float.LT(); boolFromC(); return; }
+        CMP #Tokens.SLessEq
+        if (Z) { Float.LE(); boolFromC(); return; }
+        CMP #Tokens.SGreater
+        if (Z) { Float.GT(); boolFromC(); return; }
+        CMP #Tokens.SGreaterEq
+        if (Z) { Float.GE(); boolFromC(); return; }
+        CLC
+    }
+
+    // F = NEXT, a float; C set
+    floatResult()
+    {
+        LDA ZP.NEXT0
+        STA FValue0
+        LDA ZP.NEXT1
+        STA FValue1
+        LDA ZP.NEXT2
+        STA FValue2
+        LDA ZP.NEXT3
+        STA FValue3
+        LDA #Types.Float
+        STA FType
+        STZ FLiteral
+        SEC
+    }
+
+    const string errLongText = "the string is longer than 255 characters";
+
+    // l op r, each a string or a char (FoldBinary's string part): + the two joined; == and !=
+    // of two strings; C clear for anything else
+    foldStrings()
+    {
+        LDA t2
+        CMP #Tokens.SPlus
+        if (Z)
+        {
+            // the lengths: a char's 1
+            LDA #1
+            STA ZP.TOP2             // the left's
+            LDA t0
+            CMP #Types.Char
+            if (NZ) { LDA [leftTextL] STA ZP.TOP2 }
+            LDA #1
+            STA ZP.TOP3             // the right's
+            LDA t1
+            CMP #Types.Char
+            if (NZ) { LDA [FTextL] STA ZP.TOP3 }
+            CLC
+            LDA ZP.TOP2
+            ADC ZP.TOP3
+            if (C) { LDA #(errLongText % 256) LDY #(errLongText / 256) fail(); }
+            PHA
+            CLC
+            ADC #1
+            LDY #0
+            if (C) { INY }
+            Ast.Bytes();            // IDX the new text
+            if (NC) { Pass.OutOfMemory(); }
+            PLA
+            STA [ZP.IDX]
+            // the left's characters
+            LDY #1
+            LDA t0
+            CMP #Types.Char
+            if (Z)
+            {
+                LDA ZP.NEXT0
+                STA [ZP.IDX], Y
+                INY
+            }
+            else
+            {
+                LDX #0
+                loop
+                {
+                    CPX ZP.TOP2
+                    if (Z) { break; }
+                    PHY
+                    INX
+                    TXA
+                    TAY
+                    LDA [leftTextL], Y
+                    PLY
+                    STA [ZP.IDX], Y
+                    INY
+                }
+            }
+            // the right's
+            LDA t1
+            CMP #Types.Char
+            if (Z)
+            {
+                LDA ZP.TOP0
+                STA [ZP.IDX], Y
+            }
+            else
+            {
+                LDX #0
+                loop
+                {
+                    CPX ZP.TOP3
+                    if (Z) { break; }
+                    PHY
+                    INX
+                    TXA
+                    TAY
+                    LDA [FTextL], Y
+                    PLY
+                    STA [ZP.IDX], Y
+                    INY
+                }
+            }
+            LDA ZP.IDXL
+            STA FTextL
+            LDA ZP.IDXH
+            STA FTextH
+            LDA #Types.String
+            STA FType
+            STZ FLiteral
+            SEC
+            return;
+        }
+        // == and != of two strings
+        LDA t0
+        CMP #Types.String
+        if (NZ) { CLC return; }
+        LDA t1
+        CMP #Types.String
+        if (NZ) { CLC return; }
+        LDA t2
+        CMP #Tokens.SEqEq
+        if (NZ)
+        {
+            CMP #Tokens.SNotEq
+            if (NZ) { CLC return; }
+        }
+        // the same text: 1
+        LDA [leftTextL]
+        CMP [FTextL]
+        if (NZ) { LDA #0 }
+        else
+        {
+            TAY
+            loop
+            {
+                CPY #0
+                if (Z) { LDA #1 break; }
+                LDA [leftTextL], Y
+                CMP [FTextL], Y
+                if (NZ) { LDA #0 break; }
+                DEY
+            }
+        }
+        LDX t2
+        CPX #Tokens.SNotEq
+        if (Z) { EOR #1 }
+        boolOf();
     }
 
     // F = the bool A (0 or 1); C set
