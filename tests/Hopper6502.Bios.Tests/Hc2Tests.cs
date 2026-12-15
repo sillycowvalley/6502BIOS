@@ -59,6 +59,7 @@ public class Hc2Tests
 
     [Theory]
     [InlineData("Applets/Hopper/Samples/Hello.hs")]
+    [InlineData("Applets/Hopper/Samples/Files.hs")]
     [InlineData("Benchmarks/Fibo.hs")]
     [InlineData("Benchmarks/Sieve.hs")]
     [InlineData("Benchmarks/NRL.hs")]
