@@ -5,7 +5,7 @@ namespace Hopper6502.Bios.Tests;
 
 /// <summary>
 /// The regular benchmarks (Benchmarks/*.asm, and sieve.c and mandel.c from Applets/C/Samples compiled by cc on
-/// the board) on the v2 board at 14 MHz: each is built, run by name,
+/// the board) on the v2 board at 14.7456 MHz: each is built, run by name,
 /// its printed result checked, and its emulated cycles reported (from the command's Enter to the next
 /// prompt: the program's load, its output and its exit included). The figures are in Benchmarks/README.md;
 /// each test fails if its benchmark gets more than 10% slower than the recorded figure.
@@ -160,10 +160,10 @@ public class RegularBenchmarkTests
     {
         public const long Sieve = 10_591_381;
         public const long Fibo = 121_801;
-        public const long Mandelbrot = 58_305_885;
+        public const long Mandelbrot = 43_159_278;
         public const long InterfaceAge = 27_974_689;
         public const long Nrl = 1_438_197;
-        public const long SieveC = 12_562_702;
+        public const long SieveC = 11_433_226;
         public const long MandelbrotC = 49_704_441;
     }
 }

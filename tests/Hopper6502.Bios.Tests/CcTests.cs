@@ -137,7 +137,7 @@ public class CcTests
     [InlineData("if.c", "+")]
     [InlineData("Test.c", "... ... ... ")]
     [InlineData("Func.c", "Fibo(12)=144\n")]
-    [InlineData("Fibo.c", "Fibo(10) = 55\n")]
+    [InlineData("Fibo.c", "Fibo (16) = 987\n")]
     [InlineData("Loop.c", "\n10000\n")]
     [InlineData("Noel.c", "Noel's RetroLab Benchmark\n..........\n500500\n")]
     [InlineData("sieve.c", "10 iterations\n\n1899 primes\n")]
@@ -351,23 +351,32 @@ public class CcTests
     /// AST.PushIdx, PopIdx and PeekIdx (Applets/C/ast.asm) move the return address on the stack, so
     /// none may be reached by a jump or branch: in cc's optimised build a call that ends a method
     /// becomes a JMP (a tail call). Every reference to them in /bin/cc and /bin/cc2 must be a JSR.
+    /// The methods' code is read instruction by instruction (an operand byte is not an opcode).
     /// </summary>
     [Fact]
     public void IdxHelpersAreNotTailCalls()
     {
+        var length = new int[256];
+        foreach (string mnemonic in Hopper6502.Asm.Opcodes.AllMnemonics)
+            foreach (Hopper6502.Asm.Mode mode in Enum.GetValues<Hopper6502.Asm.Mode>())
+                if (Hopper6502.Asm.Opcodes.TryGet(mnemonic, mode, Hopper6502.Asm.CpuKind.Wdc65C02S, out byte opcode))
+                    length[opcode] = Hopper6502.Asm.Opcodes.Length(mode);
         foreach (var r in new[] { Builds.Applet("C/CC.asm"), Builds.Applet("C/CC2.asm") })
         foreach (string name in new[] { "AST.PushIdx", "AST.PopIdx", "AST.PeekIdx" })
         {
             var helper = r.Methods.SingleOrDefault(x => x.Name == name && !x.IsInlined);
             if (helper == null) continue;       // not in this half
             int target = helper.Address;
-            for (int a = r.Origin; a < r.End - 2; a++)
+            foreach (var method in r.Methods.Where(x => !x.IsInlined))
             {
-                byte op = r.Memory[a];
-                bool jump = op == 0x4C && (r.Memory[a + 1] | r.Memory[a + 2] << 8) == target;
-                bool branch = (op == 0x80 || (op & 0x1F) == 0x10) && a + 2 + (sbyte)r.Memory[a + 1] == target;
-                var at = r.LineAt(a);
-                Assert.False(jump || branch, $"{name} reached by 0x{op:X2} at 0x{a:X4} ({at?.Path}:{at?.Line})");
+                for (int a = method.Address; a < method.Address + method.Size; a += Math.Max(1, length[r.Memory[a]]))
+                {
+                    byte op = r.Memory[a];
+                    bool jump = op == 0x4C && (r.Memory[a + 1] | r.Memory[a + 2] << 8) == target;
+                    bool branch = (op == 0x80 || (op & 0x1F) == 0x10) && a + 2 + (sbyte)r.Memory[a + 1] == target;
+                    var at = r.LineAt(a);
+                    Assert.False(jump || branch, $"{name} reached by 0x{op:X2} at 0x{a:X4} ({at?.Path}:{at?.Line})");
+                }
             }
         }
     }

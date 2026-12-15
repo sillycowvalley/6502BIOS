@@ -465,7 +465,8 @@ public sealed class BoardView : UserControl
         termBar.Children.Add(status);
         termBar.Children.Add(vt);
 
-        var stack = new StackPanel { Margin = new Thickness(14, 12, 14, 12), Children = { controls, driveRow, realButtons, newerRelease, screen, termBar, monitorPanel, RealBoardPanel() } };
+        // Each view's rows share a cell with the other's, so switching never moves the console.
+        var stack = new StackPanel { Margin = new Thickness(14, 12, 14, 12), Children = { controls, Shared(driveRow, realButtons), newerRelease, screen, termBar, Shared(monitorPanel, RealBoardPanel()) } };
         return new Border
         {
             Background = MachineBack,
@@ -531,7 +532,7 @@ public sealed class BoardView : UserControl
     private ReceiveInstall? realInstall;
     private string realWhat = "";
     private readonly TextBlock realStatus = new() { FontSize = 13.5, Foreground = ContentsText, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0) };
-    private readonly StackPanel realButtons = new() { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 10, 0, 0), IsVisible = false };
+    private readonly StackPanel realButtons = new() { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 10, 0, 0), Opacity = 0, IsHitTestVisible = false };
     private readonly StackPanel driveRow = new() { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 10, 0, 0) };
 
     /// <summary>
@@ -561,7 +562,7 @@ public sealed class BoardView : UserControl
             Margin = new Thickness(0, 16, 0, 0), Padding = new Thickness(14, 12), Background = Brush("#262A31"),
             BorderBrush = RealBoard, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(4),
             Child = new StackPanel { Children = { title, help, realStatus } },
-            IsVisible = false,
+            Opacity = 0, IsHitTestVisible = false,
         };
         ShowRealButtons();
         return realPanel;
@@ -605,13 +606,32 @@ public sealed class BoardView : UserControl
     /// </summary>
     private void ShowPanels()
     {
-        driveRow.IsVisible = !showingReal;
-        emulatorControls.IsVisible = !showingReal;
-        newerRelease.IsVisible = !showingReal && drive.Stamp.NewerRelease;
-        monitorPanel.IsVisible = !showingReal;
-        status.IsVisible = !showingReal;                                 // the emulated drive's news
-        realButtons.IsVisible = showingReal;
-        realPanel.IsVisible = showingReal;
+        Show(driveRow, !showingReal);
+        Show(emulatorControls, !showingReal);
+        newerRelease.IsVisible = drive.Stamp.NewerRelease;
+        Show(newerRelease, !showingReal);
+        Show(monitorPanel, !showingReal);
+        Show(status, !showingReal);                                      // the emulated drive's news
+        Show(realButtons, showingReal);
+        Show(realPanel, showingReal);
+    }
+
+    /// <summary>
+    /// Shows or hides a part of one view without taking it out of the layout: it keeps its place,
+    /// so the two views are the same size and the console stays put when you switch.
+    /// </summary>
+    private static void Show(Control part, bool shown)
+    {
+        part.Opacity = shown ? 1 : 0;
+        part.IsHitTestVisible = shown;
+    }
+
+    /// <summary>Two parts in one cell, the emulated board's and yours: the cell is the taller one's height.</summary>
+    private static Grid Shared(Control emulated, Control real)
+    {
+        emulated.VerticalAlignment = VerticalAlignment.Top;
+        real.VerticalAlignment = VerticalAlignment.Top;
+        return new Grid { Children = { emulated, real } };
     }
 
     private async Task ConnectReal()
@@ -935,7 +955,7 @@ public sealed class BoardView : UserControl
         session.Run();
         savedWrites = -1;                                                // keep it at the next check
         _ = drive.FilledAsync();                                         // /bin and /usr are this release's now
-        newerRelease.IsVisible = !showingReal && drive.Stamp.NewerRelease;
+        ShowPanels();
         UpdateChips();
         terminal.Focus();
     }

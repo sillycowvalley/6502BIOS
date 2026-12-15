@@ -316,9 +316,9 @@ repeatable) from a command's Enter to the next prompt, and fails if a figure gro
 | `ls -l` of a folder of 100 entries | 3,112,795 | 211.1 ms |
 | Load `/bin/cc` (7.5 KB) | 190,460 | 12.9 ms |
 | Save 32 x 256 bytes (`systest FILL`) | 900,491 | 61.1 ms |
-| `cc hello` (`cc` parses `hello.c`, `cc2` writes `hello.asm`, then `asm`) | 2,932,198 | 198.9 ms |
-| `cc hello`, with pre-built units ([AsmUnits.md](AsmUnits.md)) | 3,086,130 | 209.3 ms |
-| Run the compiled `hello` | 56,722 | 3.8 ms |
+| `cc hello` (`cc` parses `hello.c`, `cc2` writes `hello.asm`, then `asm`) | 2,934,129 | 199.0 ms |
+| `cc hello`, with pre-built units ([AsmUnits.md](AsmUnits.md)) | 3,088,060 | 209.4 ms |
+| Run the compiled `hello` | 56,712 | 3.8 ms |
 | `vasm vhello` | 310,121 | 21.0 ms |
 | `vasm vsieve` (Sieve.vma, 148 lines) | 876,494 | 59.4 ms |
 | `vhello` (a VM program) through `vm` (loading vm, with all of `System/Long`, is most of it) | 158,822 | 10.8 ms |
@@ -333,7 +333,7 @@ Lookups read the directory only up to its end (the highest entry ever used), not
 so a card with few files is quick to search. A filter in RAM (4096 bits at `0x0200`) answers most
 lookups of a name that is not there without reading the card at all
 ([FileSystem.md](FileSystem.md#directory-filter)): on a card with `/bin` and `/usr` installed, a
-command that is not there takes 42,478 cycles instead of 441,269 and a program typed in another
+command that is not there takes 42,493 cycles instead of 441,269 and a program typed in another
 folder than `/bin` (looked for there first) is found about 200,000 cycles sooner. Programs typed without a `/` are looked for in the
 current folder first, then in `/bin`; the shell looks a program up once, with FileLoad itself.
 Where the time goes, and what keeps it down:

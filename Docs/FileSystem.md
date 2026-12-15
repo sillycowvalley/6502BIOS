@@ -98,7 +98,7 @@ A lookup that fails would read every directory sector up to the end (about 9 sec
   of the names it is likely to be asked for and does not hold (each name in every other folder,
   each with `.u` added) still read the card. A failed FileExists of `/usr/src/c/nosuch.c`
   takes 103,286 cycles instead of 195,378 (the three folders on the way are still found by
-  reading), a command that is not there 42,478 instead of 441,269, and `pwd` typed in
+  reading), a command that is not there 42,493 instead of 441,269, and `pwd` typed in
   `/usr/src/c` (looked for there first) 77,034 instead of 307,275 (`DirFilterTests`, which also times
   `ls -l /bin` on this card: 1,194,622).
 - Programs must leave `0x0200`-`0x03FF` alone: a filter changed behind the BIOS's back could

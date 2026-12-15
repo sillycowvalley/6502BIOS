@@ -3,10 +3,10 @@ using Xunit.Abstractions;
 namespace Hopper6502.Bios.Tests;
 
 /// <summary>
-/// Blink, sieve, Fibo, Mandelbrot and the Interface Age cruncher in C (Applets/C/Samples; no Fibo yet), Hopper Assembly
+/// Blink, sieve, Fibo, Mandelbrot and the Interface Age cruncher in C (Applets/C/Samples), Hopper Assembly
 /// (Benchmarks) and VM assembly (Applets/VM/Samples): the same work in the three languages. The card is set up as the IDE's
 /// Install /usr leaves it (the sources in /usr/src/c, /usr/src/asm and /usr/src/vasm, the units asm
-/// uses in /usr/include), and each program is built on the emulated v2 board at 14 MHz by cc, asm or
+/// uses in /usr/include), and each program is built on the emulated v2 board at 14.7456 MHz by cc, asm or
 /// vasm in its folder and run there. Each version prints the same text, and each fails if it gets
 /// more than 10% slower than its figure in Benchmarks/README.md; the blinks toggle pin 0 the same way and
 /// stop on a key with "Stopped".
@@ -84,6 +84,7 @@ public class SameWorkTests
 
     [Theory]
     [InlineData(Language.Asm, Recorded.FiboAsm)]
+    [InlineData(Language.C, Recorded.FiboC)]
     [InlineData(Language.Vm, Recorded.FiboVm)]
     public void Fibo(Language language, long recorded)
     {
@@ -144,7 +145,7 @@ public class SameWorkTests
         };
         m.Mark();
         m.Type("blink\r");
-        m.Run(14_000_000 * 9 / 2);              // 4.5 seconds at 14 MHz: on, off, on, off, on
+        m.Run(HopperSbcV2.FastClockHz * 9 / 2); // 4.5 seconds: on, off, on, off, on
         Assert.Equal(new[] { 0, 1, 0, 1, 0 }, levels.Select(l => l.Level).Take(5).ToArray());
         // a second on and a second off, as near as the BIOS clock gives
         for (int i = 2; i < 5; i++)
@@ -154,7 +155,7 @@ public class SameWorkTests
             Assert.InRange(seconds, 0.99, 1.02);
         }
         m.Type("x");
-        string text = m.WaitFor("$ ", 14_000_000 * 3).Replace("\r", "");
+        string text = m.WaitFor("$ ", HopperSbcV2.FastClockHz * 3).Replace("\r", "");
         Assert.Contains("Stopped\n", text);
         m.Disk.Check();
     }
@@ -163,15 +164,16 @@ public class SameWorkTests
     internal static class Recorded
     {
         public const long SieveAsm = 10_658_700;
-        public const long SieveC = 12_611_457;
+        public const long SieveC = 11_481_910;
         public const long FiboAsm = 192_541;
+        public const long FiboC = 597_041;
         public const long FiboVm = 2_037_782;
-        public const long MandelbrotAsm = 58_394_986;
+        public const long MandelbrotAsm = 43_248_398;
         public const long MandelbrotC = 49_736_447;
         public const long MandelbrotVm = 84_531_098;
-        public const long SieveVm = 81_747_175;
+        public const long SieveVm = 81_747_190;
         public const long CrunchAsm = 29_339_959;
-        public const long CrunchC = 37_330_171;
+        public const long CrunchC = 37_330_142;
         public const long CrunchVm = 93_810_866;
     }
 }

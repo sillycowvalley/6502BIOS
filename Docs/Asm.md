@@ -216,7 +216,7 @@ more than 10%.
 
 | Source | Cycles | Time | With pre-built units | Time |
 |---|---:|---:|---:|---:|
-| `sieve.asm` (4.8 KB, from `sieve.c`) | 5,111,779 | 0.35 s | 5,235,619 | 0.36 s |
+| `sieve.asm` (5.0 KB, from `sieve.c`) | 5,292,728 | 0.36 s | 5,416,292 | 0.37 s |
 | `snake.asm` (32.9 KB, from `snake.c`) | 30,091,350 | 2.04 s | 24,305,813 | 1.65 s |
 | `fmandel.asm` (12.3 KB, from `fmandel.c`) | 29,200,856 | 1.98 s | 20,394,530 | 1.38 s |
 

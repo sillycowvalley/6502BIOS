@@ -5218,7 +5218,6 @@ unit AsmGen
     const byte wFind     = 5;
     const byte wSteps    = 6;
     const byte wYSafe    = 7;
-    const byte arTya     = 0x72;    // ar16: TYA for its first LDA (the lexer's, free now)
 
     const byte fnPiNeed  = 12;      // a Function node's bytes: its pointer loops' bytes
     const byte fnPiBase  = 13;      // and where they start
@@ -5238,8 +5237,10 @@ unit AsmGen
     const byte rPre      = 40;      // not zero if there is a test before it
     const byte rNodeL    = 44;      // the loop
     const byte rNodeH    = 48;
+    const byte rYb       = 52;      // the Y loop's byte: -(a's high + borrow), for v = Y + q (one Y loop at a time)
+    const byte rFuse     = 53;      // 1: a for's next is being written; 2: it wrote only INY (piBottom finishes it)
     const byte[] piRec   = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-                             0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+                             0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
 
     // ---- what a loop is
 
@@ -6243,6 +6244,7 @@ unit AsmGen
         if (C) { LDA #maxLevels }
         ASL A
         ASL A
+        if (NZ) { INC A }               // and the Y loop's byte (piYAdjust)
         LDY #fnPiNeed
         STA [ZP.IDX], Y
         STZ functionNodeL
@@ -6308,20 +6310,8 @@ unit AsmGen
     {
         LDX gK
         opLine();
-        LDA arTya
-        if (NZ)
-        {
-            LDX #Op.Tya
-            opLine();
-            STZ arTya
-            LDA #0
-            ar16Rest();
-        }
-        else
-        {
-            LDA #0
-            ar16Byte();
-        }
+        LDA #0
+        ar16Byte();
         LDA #1
         ar16Byte();
     }
@@ -6394,24 +6384,117 @@ unit AsmGen
     // v = p - a for level X; it holds it now
     piMaterialize()
     {
+        LDA bitMasks, X
+        ORA piValid
+        STA piValid
+        LDA piRec+rFlags, X
+        AND #fY
+        if (NZ)
+        {
+            // a Y loop (piYAdjust): v = Y + q, q the end's low byte and the Y byte's high
+            STX piCur
+            LDX #Op.Clc
+            opLine();
+            LDX #Op.Tya
+            opLine();
+            LDX #Op.Adc
+            LDA #2
+            piSlotOp();
+            LDA #0
+            piVSta();
+            LDX #Op.Lda
+            LDA #1
+            piSlotOp();
+            LDX #Op.Adc
+            LDA piRec+rYb
+            opZp();
+            LDA #1
+            piVSta();
+            return;
+        }
         LDA piRec+rSlot, X
         STA gLeft
         LDA piRec+rA, X
         STA gRight
         LDA piRec+rV, X
         STA gTemp
-        LDA bitMasks, X
-        ORA piValid
-        STA piValid
         STZ gW
-        LDA piRec+rFlags, X
-        AND #fY
-        if (NZ) { INC arTya }           // p's low byte is Y
         LDA #Op.Sec
         STA gK
         LDA #Op.Sbc
         STA gOp
         ar16();
+    }
+
+    // STA v + A (level piCur)
+    piVSta()
+    {
+        LDY piCur
+        CLC
+        ADC piRec+rV, Y
+        LDX #Op.Sta
+        opZp();
+    }
+
+    // A Y loop (level piCur), gRight = where p = a + v is (p, or a): the base moves so that its page ends at the end.
+    // p's low byte becomes the end's, p's high byte and Y the rest of p - that ([p], Y is still
+    // a[v]), so the loop ends where Y wraps to 0 on the end's page; the end's low byte becomes
+    // q = it - a's low byte and the Y byte -(a's high byte + q's borrow), so v = Y + q.
+    piYAdjust()
+    {
+        LDX #Op.Sec
+        opLine();
+        LDX #Op.Lda
+        LDA gRight
+        opZp();
+        LDX #Op.Sbc
+        LDA #2
+        piSlotOp();
+        LDA #(tTay % 256)
+        LDY #(tTay / 256)
+        line();
+        LDX #Op.Lda
+        LDA gRight
+        INC A
+        opZp();
+        LDX #Op.Sbc
+        LDA #0
+        opImm();
+        LDX #Op.Sta
+        LDA #1
+        piSlotOp();
+        LDX #Op.Lda
+        LDA #2
+        piSlotOp();
+        LDX #Op.Sta
+        LDA #0
+        piSlotOp();
+        LDX #Op.Sec
+        opLine();
+        LDY piCur
+        LDA piRec+rA, Y
+        LDX #Op.Sbc
+        opZp();
+        LDX #Op.Sta
+        LDA #2
+        piSlotOp();
+        LDA #0
+        ldaImm();
+        LDY piCur
+        LDA piRec+rA, Y
+        INC A
+        LDX #Op.Sbc
+        opZp();
+        // the function's last pointer loop byte (piPlanFn)
+        LDY #fnPiBase
+        LDA [ZP.IDY], Y
+        LDY #fnPiNeed
+        CLC
+        ADC [ZP.IDY], Y
+        DEC A
+        STA piRec+rYb
+        LDX #Op.Sta
+        opZp();
     }
 
     // ---- the loop
@@ -6430,6 +6513,7 @@ unit AsmGen
         LDA piDepth
         ASL A
         ASL A
+        INC A                           // (and the Y loop's byte)
         LDY #fnPiNeed
         CMP [ZP.IDY], Y
         if (C) { CLC return; }          // no room
@@ -6600,9 +6684,14 @@ unit AsmGen
             LDY #AST.iForNext
             AST.FollowIDX();
             isNull();
-            if (NZ) { genEffect(); }
+            if (NZ)
+            {
+                INC piRec+rFuse
+                genEffect();
+            }
         }
         piBottom();
+        STZ piRec+rFuse
         exitLoop();
         DEC piDepth
         LDX piDepth
@@ -6886,26 +6975,21 @@ unit AsmGen
             ORA srcValue1
             if (Z)
             {
-                // a + 0: p = a (Y = a's low byte)
+                // a + 0: p = a
                 piYFlag();
                 if (NZ)
                 {
-                    LDX #Op.Ldy
                     LDA gLeft
-                    opZp();
-                    LDX #Op.Stz
-                    LDA gTemp
-                    opZp();
+                    STA gRight
+                    piYSetup();
+                    return;
                 }
-                else
-                {
-                    LDX #Op.Lda
-                    LDA gLeft
-                    opZp();
-                    LDX #Op.Sta
-                    LDA gTemp
-                    opZp();
-                }
+                LDX #Op.Lda
+                LDA gLeft
+                opZp();
+                LDX #Op.Sta
+                LDA gTemp
+                opZp();
                 LDX #Op.Lda
                 LDA gLeft
                 INC A
@@ -6923,14 +7007,26 @@ unit AsmGen
         piYFlag();
         if (NZ)
         {
-            // Y = p's low byte, which is 0 in p
-            LDX #Op.Ldy
             LDA gTemp
-            opZp();
-            LDX #Op.Stz
-            LDA gTemp
-            opZp();
+            STA gRight
+            piYSetup();
         }
+    }
+    piYSetup()
+    {
+        LDA ZP.IDYL
+        PHA
+        LDA ZP.IDYH
+        PHA
+        LDA functionNodeL
+        STA ZP.IDYL
+        LDA functionNodeH
+        STA ZP.IDYH
+        piYAdjust();
+        PLA
+        STA ZP.IDYH
+        PLA
+        STA ZP.IDYL
     }
 
     // Z clear if level piCur keeps p's low byte in Y
@@ -6960,6 +7056,31 @@ unit AsmGen
         LDX piDepth
         DEX
         STX piCur
+        LDA piRec+rFlags, X
+        AND #fY
+        if (NZ)
+        {
+            // a Y loop (piYAdjust): on until Y wraps, then the page after it, until the end's
+            LDA piRec+rFuse
+            CMP #2
+            if (NZ)
+            {
+                LDX #Op.Tya                 // the step was written in full
+                opLine();
+            }
+            piEqBne();
+            LDA piRec+rFuse
+            CMP #2
+            if (Z)
+            {
+                LDX #Op.Inc                 // INY then BNE: its carry into p's high byte
+                LDA #1
+                piSlotOp();
+            }
+            LDA #1
+            piEqByte();
+            return;
+        }
         LDA piRec+rFlags, X
         AND #fEq
         if (NZ)
@@ -7018,22 +7139,6 @@ unit AsmGen
         CLC
         ADC piRec+rSlot, X
         STA gTemp
-        LDA piRec+rFlags, X
-        AND #fY
-        if (NZ)
-        {
-            LDA gTemp
-            CMP piRec+rSlot, X
-            if (Z)
-            {
-                INC A
-                INC A
-                LDX #Op.Cpy
-                opZp();
-                piEqBne();
-                return;
-            }
-        }
         LDX #Op.Lda
         LDA gTemp
         opZp();
@@ -7144,6 +7249,18 @@ unit AsmGen
             {
                 LDX #Op.Iny
                 opLine();
+                LDA piRec+rFuse
+                if (NZ)
+                {
+                    LDA piCur
+                    INC A
+                    CMP piDepth
+                    if (Z)                  // the loop's own next, last before its test
+                    {
+                        INC piRec+rFuse
+                        return;
+                    }
+                }
             }
             else
             {
@@ -7602,7 +7719,6 @@ unit AsmGen
 
         STZ needFrames
         STZ piLabel
-        STZ arTya
         LDA #0x80                   // planning
         STA piDepth
         planFrames();
