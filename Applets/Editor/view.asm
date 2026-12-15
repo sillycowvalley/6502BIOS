@@ -599,7 +599,7 @@ unit View
                 }
                 
                 // Find next newline
-                findNextNewline(); // vwPos = position of the newline character (NOT past it!)
+                findNextNewline(); // vwPos = just past the newline
                 
                 // Count the line
                 INC vwSkipCountL
@@ -845,7 +845,11 @@ unit View
             
             // Check if at right edge
             CPX vwScreenCols
-            if (C) { break; }  // col >= screenCols
+            if (C)  // col >= screenCols: the rest of a long line is not shown
+            {
+                findNextNewline();
+                break;
+            }
                        
             // Display character
             ScreenBuffer.CharFast();
@@ -903,9 +907,10 @@ unit View
             
             // Check if at right edge
             CPX vwScreenCols
-            if (C) 
+            if (C)  // col >= screenCols: the rest of a long line is not shown
             {
-                break;  // col >= screenCols
+                findNextNewline();
+                break;
             }
             
             // Display character

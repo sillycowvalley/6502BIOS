@@ -187,6 +187,44 @@ public class TurboTests
         Assert.StartsWith("//void main()", Encoding.ASCII.GetString(m.Disk.Read("c/hello.c")));
     }
 
+    /// <summary>A line wider than the screen is cut at column 80: the lines under it stay on their
+    /// own rows, so the cursor sits on the line it edits (blink.c's first line is 110 characters).</summary>
+    [Fact]
+    public void ALongLineDoesNotPushTheLinesBelowDown()
+    {
+        string blink = File.ReadAllText(TestPaths.Repo("Applets/C/Samples/blink.c"));
+        var m = CcTests.Card(TestPaths.Repo("Applets/C/Samples/hello.c"), null, disk =>
+        {
+            disk.Write("bin/edit", Builds.Applet("Editor/edit.asm").Image, true);
+            disk.Write("bin/turbo", Builds.Applet("Turbo/turbo.asm").Image, true);
+        }, ("c/blink.c", blink));
+        var lines = blink.Split('\n');
+        Assert.True(lines[0].Length > 80);
+
+        Keys(m, "turbo blink.c\r", "Console 80x25");
+        Keys(m, " ", "Free: ");
+        Keys(m, "E", "File loaded.");
+        AssertLinesOnTheirRows(m, lines);
+        Keys(m, "\x1B[B\x1B[B\x1B[B", "");          // down three lines
+        var t = Screen(m);
+        Show(m);
+        Assert.Equal(3, t.CursorRow);
+        Assert.Equal(lines[3], t.RowText(3));
+        Keys(m, "\x0BQ", "Free: ");
+        Keys(m, "Q", "$ ");
+
+        m.Mark();
+        Keys(m, "edit blink.c\r", "File loaded.");      // the same straight from the shell
+        AssertLinesOnTheirRows(m, lines);
+    }
+
+    private static void AssertLinesOnTheirRows(BiosMachine m, string[] lines)
+    {
+        var t = Screen(m);
+        Assert.Equal(lines[0][..80], t.RowText(0));
+        for (int row = 1; row < lines.Length - 1; row++) Assert.Equal(lines[row].TrimEnd(), t.RowText(row));
+    }
+
     /// <summary>With no work file, E edits the main file; the work file stays unset. With neither, E says so.</summary>
     [Fact]
     public void EditsTheMainFileWhenNoWorkFileIsSet()
