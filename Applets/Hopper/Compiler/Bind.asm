@@ -736,6 +736,11 @@ unit Bind
                 foreachStatement();
                 return;
             }
+            case Ast.SSwitch:
+            {
+                switchStatement();
+                return;
+            }
         }
         Expr.NotYet();
     }
@@ -1408,6 +1413,243 @@ unit Bind
         Expr.Down();
         Condition();
         Expr.CloseScope();
+    }
+
+    const string errSwitch = "a switch does not take this";
+    const string errLabel  = "a case label is a constant of the switch's type";
+    const string errRange  = "a range is for byte and char switches";
+
+    // switch (value) { case labels: body ... default: body } (Switch): the value's type on x
+    // (Type), its hidden local's number (Ref); each label a constant of that type (its Fold,
+    // Value and Type written); each body a block
+    switchStatement()
+    {
+        LDA Expr.xL
+        PHA
+        LDA Expr.xH
+        PHA
+        LDY #Ast.A
+        Expr.Down();
+        LDA #Types.None
+        Emit();                     // A its type
+        PHA
+        Types.Kind();
+        CMP #Types.KArray
+        if (Z) { LDA #(errSwitch % 256) LDY #(errSwitch / 256) Expr.fail(); }
+        CMP #Types.KVoid
+        if (Z) { LDA #(errSwitch % 256) LDY #(errSwitch / 256) Expr.fail(); }
+        PLA
+        TAX
+        PLA
+        STA Expr.xH
+        PLA
+        STA Expr.xL
+        TXA
+        LDY #Ast.Type
+        STA [Expr.x], Y
+        // the hidden local (a name no one writes)
+        LDY #Ast.Ref
+        LDA NextVar
+        STA [Expr.x], Y
+        INY
+        LDA #0
+        STA [Expr.x], Y
+        LDA NextVar
+        STA ZP.ACCL
+        LDA #0xFF
+        STA ZP.ACCH
+        STZ Expr.t0
+        STZ Expr.t1
+        LDY #Ast.Type
+        LDA [Expr.x], Y
+        LDX #0
+        LDY NextVar
+        Expr.AddVariable();
+        INC NextVar
+        // each case: its labels, then its body
+        LDY #Ast.B
+        LDA [Expr.x], Y
+        STA ZP.TOP0
+        INY
+        LDA [Expr.x], Y
+        STA ZP.TOP1
+        loop
+        {
+            LDA ZP.TOP0
+            ORA ZP.TOP1
+            if (Z) { break; }
+            LDA ZP.TOP0
+            PHA
+            LDA ZP.TOP1
+            PHA
+            LDY #Ast.A
+            LDA [ZP.TOP0], Y
+            STA ZP.TOP2
+            INY
+            LDA [ZP.TOP0], Y
+            STA ZP.TOP3             // the first label
+            loop
+            {
+                LDA ZP.TOP2
+                ORA ZP.TOP3
+                if (Z) { break; }
+                LDA ZP.TOP2
+                PHA
+                LDA ZP.TOP3
+                PHA
+                LDY #Ast.A
+                caseConstant();
+                TSX
+                LDA 0x0102, X
+                STA ZP.TOP2
+                LDA 0x0101, X
+                STA ZP.TOP3
+                LDY #Ast.B
+                LDA [ZP.TOP2], Y
+                INY
+                ORA [ZP.TOP2], Y
+                if (NZ)
+                {
+                    LDY #Ast.Type
+                    LDA [Expr.x], Y
+                    CMP #Types.Byte
+                    if (NZ)
+                    {
+                        CMP #Types.Char
+                        if (NZ) { LDA #(errRange % 256) LDY #(errRange / 256) Expr.fail(); }
+                    }
+                    LDY #Ast.B
+                    caseConstant();
+                }
+                PLA
+                STA ZP.TOP3
+                PLA
+                STA ZP.TOP2
+                LDY #Ast.Next
+                LDA [ZP.TOP2], Y
+                TAX
+                INY
+                LDA [ZP.TOP2], Y
+                STA ZP.TOP3
+                STX ZP.TOP2
+            }
+            TSX
+            LDA 0x0102, X
+            STA ZP.IDYL
+            LDA 0x0101, X
+            STA ZP.IDYH
+            LDY #Ast.B
+            LDA [ZP.IDY], Y
+            STA ZP.ACCL
+            INY
+            LDA [ZP.IDY], Y
+            STA ZP.ACCH
+            LDA Expr.xL
+            PHA
+            LDA Expr.xH
+            PHA
+            Block();
+            PLA
+            STA Expr.xH
+            PLA
+            STA Expr.xL
+            PLA
+            STA ZP.TOP1
+            PLA
+            STA ZP.TOP0
+            LDY #Ast.Next
+            LDA [ZP.TOP0], Y
+            TAX
+            INY
+            LDA [ZP.TOP0], Y
+            STA ZP.TOP1
+            STX ZP.TOP0
+        }
+        LDY #Ast.C
+        Expr.Field();
+        LDA ZP.ACCL
+        ORA ZP.ACCH
+        if (NZ) { Block(); }
+    }
+
+    // the label TOP2/3's field Y: a constant of the switch x's type (CaseConstant), written on it
+    caseConstant()
+    {
+        LDA [ZP.TOP2], Y
+        PHA
+        INY
+        LDA [ZP.TOP2], Y
+        PHA
+        LDY #Ast.Type
+        LDA [Expr.x], Y
+        PHA                         // the switch's type
+        LDA Expr.xL
+        PHA
+        LDA Expr.xH
+        PHA
+        TSX
+        LDA 0x0105, X
+        STA Expr.xL
+        LDA 0x0104, X
+        STA Expr.xH
+        Expr.Fold();
+        if (NC) { badLabel(); }
+        TSX
+        LDA 0x0103, X
+        STA Expr.expected
+        Expr.typeOfConstant();      // ft
+        PHA
+        TSX
+        LDA 0x0104, X
+        TAX
+        PLA
+        Types.Widens();
+        if (NC) { badLabel(); }
+        TSX
+        LDA 0x0103, X
+        Types.IsNumeric();
+        if (C)
+        {
+            LDA Expr.FValue0
+            STA ZP.NEXT0
+            LDA Expr.FValue1
+            STA ZP.NEXT1
+            LDA Expr.FValue2
+            STA ZP.NEXT2
+            LDA Expr.FValue3
+            STA ZP.NEXT3
+            TSX
+            LDA 0x0103, X
+            Types.Holds();
+            if (NC) { badLabel(); }
+        }
+        // written as the switch's type (a float's bits for a number)
+        TSX
+        LDA 0x0103, X
+        LDY #Ast.Type
+        STA [Expr.x], Y
+        CMP #Types.Float
+        if (Z)
+        {
+            LDA Expr.FType
+            Types.IsNumeric();
+            if (C) { Expr.ToFloat(); }
+        }
+        folded();
+        PLA
+        STA Expr.xH
+        PLA
+        STA Expr.xL
+        PLA
+        PLA
+        PLA
+    }
+
+    badLabel()
+    {
+        LDA #(errLabel % 256)
+        LDY #(errLabel / 256)
+        Expr.fail();
     }
 
     // ++ and --: an int or uint variable's INCL and DECL; anything else target += 1 (a 1 made for
@@ -2261,10 +2503,201 @@ unit Bind
             return;
         }
         CMP #Ast.SLoop
-        if (Z) { Expr.NotYet(); }   // a loop's breaks: later
+        if (Z)
+        {
+            // a loop completes only if a break leaves it
+            LDY #Ast.B
+            LDA [ZP.IDY], Y
+            STA ZP.ACCL
+            INY
+            LDA [ZP.IDY], Y
+            STA ZP.ACCH
+            breaks();
+            return;
+        }
         CMP #Ast.SSwitch
-        if (Z) { Expr.NotYet(); }   // later
+        if (Z)
+        {
+            // no default, a case that completes, or the default completes
+            LDY #Ast.C
+            LDA [ZP.IDY], Y
+            INY
+            ORA [ZP.IDY], Y
+            if (Z) { SEC return; }
+            LDY #Ast.C
+            LDA [ZP.IDY], Y
+            PHA
+            INY
+            LDA [ZP.IDY], Y
+            PHA                     // the default
+            LDY #Ast.B
+            LDA [ZP.IDY], Y
+            STA ZP.TOP0
+            INY
+            LDA [ZP.IDY], Y
+            STA ZP.TOP1             // the first case
+            loop
+            {
+                LDA ZP.TOP0
+                ORA ZP.TOP1
+                if (Z) { break; }
+                LDA ZP.TOP0
+                PHA
+                LDA ZP.TOP1
+                PHA
+                LDY #Ast.B
+                LDA [ZP.TOP0], Y
+                STA ZP.ACCL
+                INY
+                LDA [ZP.TOP0], Y
+                STA ZP.ACCH
+                completes();
+                PLA
+                STA ZP.TOP1
+                PLA
+                STA ZP.TOP0
+                if (C) { PLA PLA SEC return; }
+                LDY #Ast.Next
+                LDA [ZP.TOP0], Y
+                TAX
+                INY
+                LDA [ZP.TOP0], Y
+                STA ZP.TOP1
+                STX ZP.TOP0
+            }
+            PLA
+            STA ZP.ACCH
+            PLA
+            STA ZP.ACCL
+            completes();
+            return;
+        }
         SEC
+    }
+
+    // C set if a break in the statement ACC leaves the loop around it (Breaks)
+    breaks()
+    {
+        LDA ZP.ACCL
+        ORA ZP.ACCH
+        if (Z) { CLC return; }
+        LDA ZP.ACCL
+        STA ZP.IDYL
+        LDA ZP.ACCH
+        STA ZP.IDYH
+        LDA [ZP.IDY]
+        CMP #Ast.SBreak
+        if (Z) { SEC return; }
+        CMP #Ast.SIf
+        if (Z)
+        {
+            LDY #Ast.C
+            LDA [ZP.IDY], Y
+            PHA
+            INY
+            LDA [ZP.IDY], Y
+            PHA
+            LDY #Ast.B
+            LDA [ZP.IDY], Y
+            STA ZP.ACCL
+            INY
+            LDA [ZP.IDY], Y
+            STA ZP.ACCH
+            breaks();
+            PLA
+            STA ZP.ACCH
+            PLA
+            STA ZP.ACCL
+            if (C) { return; }
+            breaks();
+            return;
+        }
+        CMP #Ast.SBlock
+        if (Z) { LDY #Ast.A breaksInList(); return; }
+        CMP #Ast.SSwitch
+        if (Z)
+        {
+            LDY #Ast.C
+            LDA [ZP.IDY], Y
+            PHA
+            INY
+            LDA [ZP.IDY], Y
+            PHA                     // the default
+            LDY #Ast.B
+            LDA [ZP.IDY], Y
+            STA ZP.TOP0
+            INY
+            LDA [ZP.IDY], Y
+            STA ZP.TOP1
+            loop
+            {
+                LDA ZP.TOP0
+                ORA ZP.TOP1
+                if (Z) { break; }
+                LDA ZP.TOP0
+                PHA
+                LDA ZP.TOP1
+                PHA
+                LDY #Ast.B
+                LDA [ZP.TOP0], Y
+                STA ZP.ACCL
+                INY
+                LDA [ZP.TOP0], Y
+                STA ZP.ACCH
+                breaks();
+                PLA
+                STA ZP.TOP1
+                PLA
+                STA ZP.TOP0
+                if (C) { PLA PLA SEC return; }
+                LDY #Ast.Next
+                LDA [ZP.TOP0], Y
+                TAX
+                INY
+                LDA [ZP.TOP0], Y
+                STA ZP.TOP1
+                STX ZP.TOP0
+            }
+            PLA
+            STA ZP.ACCH
+            PLA
+            STA ZP.ACCL
+            breaks();
+            return;
+        }
+        CLC
+    }
+
+    // C set if any statement in the list at field Y of IDY breaks
+    breaksInList()
+    {
+        LDA [ZP.IDY], Y
+        STA ZP.ACCL
+        INY
+        LDA [ZP.IDY], Y
+        STA ZP.ACCH
+        loop
+        {
+            LDA ZP.ACCL
+            ORA ZP.ACCH
+            if (Z) { CLC return; }
+            LDA ZP.ACCL
+            PHA
+            LDA ZP.ACCH
+            PHA
+            breaks();
+            PLA
+            STA ZP.IDYH
+            PLA
+            STA ZP.IDYL
+            if (C) { return; }
+            LDY #Ast.Next
+            LDA [ZP.IDY], Y
+            STA ZP.ACCL
+            INY
+            LDA [ZP.IDY], Y
+            STA ZP.ACCH
+        }
     }
 
     // a call as a statement: a list's change and a delegate's call later; a method answering a

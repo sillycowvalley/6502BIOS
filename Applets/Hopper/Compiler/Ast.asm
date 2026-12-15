@@ -74,7 +74,7 @@ unit Ast
     const byte XBool     = 36;              // A the value (0 or 1)
     const byte XName     = 37;              // A name
     const byte XMember   = 38;              // A target, B name
-    const byte XCall     = 39;              // A callee, B first argument, C, D: the call resolved (hc2)
+    const byte XCall     = 39;              // A callee, B first argument, C, D, E (1): the call resolved (hc2)
     const byte XArg      = 40;              // A value, E 1 for ref: a call's argument
     const byte XCast     = 41;              // A value, E the type (a Tokens keyword)
     const byte XIndex    = 42;              // A target, B index

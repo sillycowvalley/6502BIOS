@@ -4659,10 +4659,8 @@ unit Expr
     // arguments (the receiver first for a value's method) in its D. Kept in the node: once.
     ResolveCall()
     {
-        LDY #Ast.C
-        LDA [x], Y
-        INY
-        ORA [x], Y
+        LDY #Ast.E
+        LDA [x], Y                  // resolved already (the method in C may be number 0)
         if (NZ)
         {
             LDY #Ast.C
@@ -5106,6 +5104,9 @@ unit Expr
         STA [x], Y
         INY
         LDA ZP.ACCH
+        STA [x], Y
+        LDY #Ast.E
+        LDA #1
         STA [x], Y
         Decls2.InfoOf();
     }

@@ -132,11 +132,58 @@ public class Hc2Tests
                 }
             }
             """,
+        ["switches"] = """
+            program Switches
+            {
+                uses "/Source/System/System"
+                uses "/Source/System/IO"
+                int Classify(char ch)
+                {
+                    switch (ch)
+                    {
+                        case 'a'..'z': { return 1; }
+                        case '0', '1':
+                        case '2': { return 2; }
+                    }
+                    return 0;
+                }
+                string Name(uint n)
+                {
+                    switch (n)
+                    {
+                        case 1: { return "one"; }
+                        case 2, 3: { IO.WriteLn("few"); }
+                        default: { return "many"; }
+                    }
+                    return "two or three";
+                }
+                int Forever()
+                {
+                    loop
+                    {
+                        return 5;
+                    }
+                }
+                Hopper()
+                {
+                    string s = "b";
+                    switch (s)
+                    {
+                        case "a": { IO.WriteLn("A"); }
+                        case "b": { IO.WriteLn("B"); }
+                    }
+                    long l = 5;
+                    switch (l) { case 5: { IO.WriteLn("five"); } }
+                    IO.WriteLn(Name(2) + Classify('q').ToString() + Forever().ToString());
+                }
+            }
+            """,
     };
 
     [Theory]
     [InlineData("consts")]
     [InlineData("enums")]
+    [InlineData("switches")]
     public void Hc2CompilesWhatTheIdeCompiles(string name)
     {
         string folder = Path.Combine(Path.GetTempPath(), "hc2probes");
