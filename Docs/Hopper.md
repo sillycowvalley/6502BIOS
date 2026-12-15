@@ -284,19 +284,60 @@ The samples written by hand in vasm's language, as a compiler writes them (local
 arrays as objects, every sum checked), built and run on the board
 ([Benchmarks/README.md](../Benchmarks/README.md#the-same-work-in-three-languages)):
 
-| Benchmark (v2 board) | Assembly | C (`cc`) | The old `vm` | The Hopper VM (measured) |
-|---|---:|---:|---:|---:|
-| BYTE sieve | 10.66 M cycles | 9.88 M | 81.7 M (7.7 x) | **222.4 M (20.9 x)** |
-| Fibo(16) | 0.19 M | 0.30 M | 2.04 M (11 x) | **2.70 M (14 x)** |
-| Mandelbrot | 43.2 M | 36.5 M | 84.5 M (2.0 x) | **102.9 M (2.4 x)** |
-| Interface Age | 29.3 M | 25.7 M | 93.8 M (3.2 x) | **106.7 M (3.6 x)** |
+| Benchmark (v2 board) | Assembly | C (`cc`) | The Hopper VM (measured) |
+|---|---:|---:|---:|
+| BYTE sieve | 10.66 M cycles | 9.88 M | **222.4 M (20.9 x)** |
+| Fibo(16) | 0.19 M | 0.30 M | **2.70 M (14 x)** |
+| Mandelbrot | 43.2 M | 36.5 M | **102.9 M (2.4 x)** |
+| Interface Age | 29.3 M | 25.7 M | **106.7 M (3.6 x)** |
 
-The estimate was 3-6 times assembly for the sieve with fused array forms, and they are not built
-yet: each flag costs its holder check, its bounds and five or six instructions, 73 cycles an
-instruction. The old `vm` ran the sieve with pointer forms (`READBL`, `WRITEBL`, `BLELR`) and no
-checks. Reggie's Hopper runs the sieve at 3.81 times its assembly and Fibo at 5.9 times
-(`Hopper_VM.md` §8.4, §7.2), with its fused forms. The compiled Hopper benchmarks' figures join
-these when the compiler lands.
+The same work compiled from Reggie's listings by the IDE's compiler (no fused forms yet):
+
+| Benchmark (v2 board) | Compiled Hopper (measured) | Against assembly | The estimate |
+|---|---:|---:|---:|
+| BYTE sieve | 218.4 M | 20.5 x | 3-6 x |
+| Fibo(16) | 2.34 M | 12 x | 6-9 x |
+| Mandelbrot | 107.5 M | 2.5 x | 1.5-2.5 x |
+| Interface Age | 115.1 M | 3.9 x | |
+
+**Why the sieve and Fibo missed.** The estimates were taken from Reggie's Hopper (the sieve at
+3.81 times its assembly, Fibo at 5.9 times, `Hopper_VM.md` §8.4, §7.2) and the old `vm`, both of
+which run fused and specialised forms; this VM has none yet (stage 6), so the estimates describe
+the finished VM, not stage 1's. What a plain instruction costs here, measured on the sieve:
+
+| Cost | Cycles | Why |
+|---|---:|---|
+| Dispatch, every instruction | 22 | `LDA [CODE],Y`, `INY`, the page test, the trampoline's `JMP [abs]` |
+| `PUSHL` / `STL` (a local) | 65 | The dispatch, the operand, `BP` added, the program counter (Y) saved and restored around the slot's index, two split-stack bytes |
+| `PUSHI0`, `PUSHI` | 34, 54 | |
+| `ADD` (checked) | 55 | The overflow test is 4 of them |
+| A compare-and-jump (`JLE`) | 86 | Signed: the `V` fix-up |
+| `ASETG` (an element stored) | 178 | The array's holders (copy-on-write), the bounds, the element's size, the address |
+
+The sieve's inner loop, `flag[k] = false; k = k + prime;` and its test `k <= size`, is ten
+instructions: `PUSHL PUSHI0 ASETG PUSHL PUSHL ADD STL PUSHL PUSHI JLE`, **732 cycles** a flag
+against about 40 in assembly. Dispatch alone is 220 of them, a third; `PUSHL` a third of all the
+sieve's instructions. Fibo's call is ten instructions, 730 cycles (`CALL` 95, `ENTER` 59, `RET1`
+113, the test `PUSHL PUSHI1 JGTU` 167). The checks themselves (overflow, bounds, holders) are a
+small part; the count of instructions is the large one. Mandelbrot's cost is `MUL` (298) and
+`DIV` (465), which have no small-operand paths yet.
+
+**The plan** (stage 6, brought forward; each form kept only for a measured cut, figures from the
+v2 board):
+
+| Step | Forms | Sieve | Fibo | Mandelbrot |
+|---|---|---:|---:|---:|
+| Now | | 218.4 M | 2.34 M | 107.5 M |
+| 1. Room | The rare instructions (`long`'s, the machine's, `BIOS`) behind one prefix opcode, freeing about 30 one-byte opcodes for the forms below | 218 M | 2.34 M | 107.5 M |
+| 2. Locals with locals and constants | `ADDLL a b` (`a = a + b`, checked), `SUBUI`/`SUBI`, compare a local with a constant and jump (`JLELI` and its family) | about 130 M | about 1.9 M | about 100 M |
+| 3. Arrays | An element by a local index with the element's size known (`AGETGL`, `ASETGL`, byte and word forms), a constant stored without a push | about 80 M | | |
+| 4. Calls | `ENTER` folded into `CALL` for a method of no locals; a cheaper `RET1` | | about 1.6 M | |
+| 5. Multiply and divide | Small-operand paths in `MUL` and `DIV` (one operand under 256, as `Mandelbrot.asm` has) | | | about 85 M |
+| **Target** | | **≤ 64 M (6 x)** | **≤ 1.7 M (9 x)** | **≤ 108 M (2.5 x), aiming at 86 M (2 x)** |
+
+If step 3 leaves the sieve above 64 M, the next measured candidates are a two-byte opcode
+dispatch kept in Y without the page test, and frames addressed without `BP` for methods with no
+calls.
 
 ## 3. The compiler in the IDE
 
@@ -373,9 +414,10 @@ estimate here.
 1. **The heap**: the BIOS's `MemAllocate` clears every block and walks a free list; reference
    counts allocate and free often. The samples hardly allocate; stage 1 measures it on the
    compiled benchmarks (`ToString`, `+` on strings) against a VM allocator of its own.
-2. **Speed** ([§2.10](#210-size-and-speed)): the VM is slower than the old one on the sieve and
-   Fibo. Stage 6's fused forms start from the trace: `PUSHL` a third of the instructions, an
-   array element five or six of them.
+2. **Speed** ([§2.10](#210-size-and-speed)): the compiled sieve runs at 20.5 times assembly and
+   Fibo at 12, against estimates of 3-6 and 6-9; the cost is the count of instructions (a flag is
+   ten of them, 732 cycles). §2.10's plan brings the fused forms forward, with measured targets
+   (sieve ≤ 64 M cycles, Fibo ≤ 1.7 M, Mandelbrot ≤ 108 M).
 3. **Faults on the board** name the method and offset; naming the source line needs the line
    map beside the program (`NAME.hsm`, stage 5).
 4. **Library units compiled every time** by `hc`/`hc2`: if a compile of a program with
