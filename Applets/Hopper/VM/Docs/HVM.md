@@ -16,7 +16,9 @@ sieve Created
 1899 primes
 ```
 
-A program has the BIOS's VM flag, as `vm`'s do; it runs as `hvm sieve`.
+A program has the BIOS's VM flag, as `vm`'s do, so the shell runs `sieve` through `vm`, which sees
+Hopper's header (`'H' 'B'`) and hands it to `hvm` with the same arguments (a quiet chained line:
+`@hvm sieve`). `hvm sieve` runs it directly, without `vm`'s start.
 
 | Part | Bytes |
 |---|---:|

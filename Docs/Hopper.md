@@ -285,7 +285,9 @@ starts. To come in stage 2.
 ### 2.9 The program file
 
 A Hopper program is a file with the BIOS's **VM flag** (`FileEndSave` flag `0x20`), as `vm`'s
-programs are; it runs as `hvm name`.
+programs are, so the shell runs `name` as `vm name` ([Shell.md](Shell.md#running-programs)); `vm`
+sees the header's `'H' 'B'` and hands it to `hvm` by chaining `@hvm name` and its arguments, which
+the shell runs, unseen, once `vm` returns. `hvm name` runs it directly.
 
 | Offset | Holds |
 |---|---|

@@ -116,6 +116,7 @@ ul.rules li::marker { color: var(--accent); }
           <tr><td class="k"><code>hasm hello</code></td><td>assembles <code>hello.hsa</code> (<code>.hsa</code> added if the name has no dot)</td></tr>
           <tr><td class="k">&rarr; writes</td><td>the program <code>hello</code>, with the <b>VM flag</b>; prints <code>hello Created</code></td></tr>
           <tr><td class="k"><code>hvm hello</code></td><td>loads the Hopper program and runs it</td></tr>
+          <tr><td class="k"><code>hello</code></td><td>the same: the shell runs <code>vm</code>, which hands it to <code>hvm</code></td></tr>
           <tr><td class="k"><code>hvm hello a b</code></td><td>its arguments: <code>ArgGet</code> 0 = <code>hello</code>, 1 = <code>a</code>, 2 = <code>b</code></td></tr>
           <tr><td class="k"><b>Ctrl+C</b></td><td>stops it wherever it is</td></tr>
         </table>
