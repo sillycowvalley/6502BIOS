@@ -318,6 +318,84 @@ The VIA reports "select during PHI2 high" three times a run: that is GAL 2 asser
 just after the first rise counted, by design; the access is at the next rise, with 59 ns of
 set-up.
 
+## Slower parts and other clocks
+
+For a builder who cannot find the -7 GALs or the -15 SRAMs. Both GALs the same grade; the SRAM
+any 32K x 8 in DIP-28 0.6" (CY7C199, AS6C62256, 62256) by its access time; X1 a 50 % can.
+
+**The fastest can each pair allows (MHz):**
+
+| GALs (U5, U6) | SRAM -15, -20 | SRAM -25 | SRAM -35 | SRAM -55, -70 |
+|---------------|--------------:|---------:|---------:|--------------:|
+| GAL22V10D-7 | **14** | 10 | 10 | 8 |
+| ATF22V10C-7 | **14** | 12 | 12 | 8 |
+| GAL22V10D-10, ATF22V10C-10 | 10 | 10 | 10 | 8 |
+| -15 or slower, any maker | never | never | never | never |
+
+**Never:**
+
+| Part | Why |
+|------|-----|
+| 14.31818 MHz can | Above the W65C02S's rating: it needs a 70 ns cycle and 35 ns each half; the can gives 69.8 and 34.9 |
+| GAL -15 or slower | GAL 1 ends `/MWR` up to its tpd after PHI2 falls; the CPU may move the address and data 10 ns after it (tAH, tDHW). Past 10 ns a write can land in the wrong cell, at any clock |
+
+**What sets each limit** (ns; T is the clock period; every part at its slowest):
+
+| Check | Holds when | -7 | ATF -7 | -10 |
+|-------|------------|---:|-------:|----:|
+| CPU read set-up after an I/O read (the device lets go) | 30 + 2 tpd + 15 + 10 <= T | 14.3 MHz | 14.3 MHz | 13.3 MHz |
+| CPU read set-up from the SRAM | 30 + tpd + tAA + 10 <= T | -25: 13.8, -35: 12.1, -55: 9.8, -70: 8.5 MHz | the same | -25: 13.3, -35: 11.8, -55: 9.5, -70: 8.3 MHz |
+| GAL 2 set-up of A3, A4 | 30 + tsu <= T/2 | 14.5 MHz | 14.9 MHz | 13.9 MHz |
+| GAL 2 set-up of `/SLOW` | `/SLOW` (30 + tpd) settles tsu before the first rise, or after it | 12 MHz: -0.3 | 12 MHz: +0.7 | 12 MHz: -4.3 |
+| Write hold (GAL 1) | tpd <= 10 | 2.5 spare | 2.5 spare | 0 spare |
+
+GAL figures: Lattice's GAL22V10 sheet (-7: tpd 7.5, tco 4.5, tsu 4.5; -10: 10, 7, 6; -15: 15, 8,
+10) and Microchip's ATF22V10C (-7: 7.5, 4.5, 3.5; -10: 10, 6.5, 4.5). The `/SLOW` row is the race
+of [Wait states](#wait-states-gal-2): at 14 MHz `/SLOW` comes after the rise, at 10 MHz well
+before it, at 12 MHz inside the GAL's set-up window unless tsu is 3.5 ns.
+
+**Simulated:** TTLSim (`main` at d6567dd), this capture with `BootTest.hex` in U4, each run with
+the grades set; "boots" is all eight checks of [Simulation](#simulation).
+
+| Clock | GALs | SRAM | Result | Tightest |
+|------:|------|-----:|--------|----------|
+| 14 MHz | -7 | -15, -20 | boots | read set-up 1.4 ns |
+| 14 MHz | -7, ATF -7 | -25 | boots | read set-up **-1.1 ns** |
+| 14 MHz | -10 | -15 | boots | read set-up **-3.6 ns**; A3, A4 set-up **-0.3 ns** |
+| 12 MHz | -7 | -15 | boots | `/SLOW` set-up **-0.3 ns** |
+| 12 MHz | ATF -7 | -35 | boots | `/SLOW` set-up 0.7 ns; read set-up 0.8 ns |
+| 12 MHz | -10 | -15 | boots | `/SLOW` set-up **-4.3 ns** |
+| 10 MHz | -7 | -20, -25 | boots | `/SLOW` set-up 8.0 ns |
+| 10 MHz | -10 | -15 | boots | `/SLOW` set-up 4.0 ns |
+| 10 MHz | -15 | -15 | boots | `/SLOW` set-up **-5.0 ns** |
+| 10 MHz | -7 | -55, -70 | **does not boot** | read set-up -2.5 ns (-55) |
+| 8 MHz | -7 | -55 | boots | `/SLOW` set-up 20.5 ns |
+| 8 MHz | -10 | -70 | boots (SRAM tDW check eased, below) | read set-up 5.0 ns |
+
+Computed only, not simulated: the write hold (TTLSim's W65C02S keeps the address and data to
+their latest, 30 ns, never their earliest, 10 ns) and the write pulse of the -55 and -70 SRAMs
+(no sheet for them is in hand: typical figures were used, tWP 50, tDW 30 for a -70).
+
+The -70 run trips TTLSim's own SRAM tDW check on a zero-width output change: the SRAM's read,
+scheduled at its access time (110 ns), lands on the instant of its release, though its `/OE` has
+been high since 40 ns. The CPU's data is set up 47.5 ns before the write ends; with that check
+eased the run boots. A TTLSim model matter, not the board's.
+
+**The clock and the BIOS:**
+
+| Can | Burn | J1 (FAST) | What else changes |
+|----:|------|-----------|-------------------|
+| 14 MHz | `hopper-bios-14mhz.bin` | fitted | nothing: as designed |
+| 12 MHz | `hopper-bios-14mhz.bin` | fitted | the 1 ms tick is 1.17 ms: time reads 14 % slow |
+| 10 MHz | `hopper-bios-8mhz.bin` | fitted | the tick is 0.8 ms: time runs 25 % fast |
+| 8 MHz | `hopper-bios-8mhz.bin` | open (fitted works, slower) | nothing: the bring-up clock |
+
+- **J1 fitted above 8 MHz.** Open, the ROM gets 2 waits: 10 MHz leaves 2.5 ns (-7 GALs) or none
+  (-10), and the CF strobe is short above 12 MHz. Fitted is safe at every clock.
+- **Only the tick needs the build.** The BIOS knows the clock only for the VIA's 1 ms tick
+  (`BIOS/Time.asm`) and the CF time-out (2 s at 14 MHz, longer when slower). Serial keeps its
+  own crystal (115200 at any clock); the wait counts are in cycles, so every strobe only grows.
+
 ## Simulation
 
 Run in this session with TTLSim's engine (branch `claude/hopper-sbc-v2` of TTLSim, which adds the
@@ -444,6 +522,16 @@ jumpers' ends), to TTLSim's `PCB_LAYOUT_GUIDELINES.md`.
 <!-- 10 retired -->
 
 <!-- 11 retired -->
+
+12. **The first rise's set-up.** GAL 2 samples `/SLOW`, `/IOBLK` and `/ROMCE` at a slow cycle's
+    first PHI2 rise. By the sheets they settle 11 to 37.5 ns into the cycle (the CPU's address
+    moves between tAH, 10 ns, and tADS, 30; GAL 1 adds 1 to 7.5), and at 14 MHz the rise is at
+    35.7 ns, inside that span: a change within GAL 2's 4.5 ns set-up is allowed. The three count
+    registers could then start apart, and a start at DONE (`100`) gives a UART, VIA or ROM access
+    no wait. The simulation (every part at its slowest) misses it at 14 MHz and hits it at 12 MHz
+    (-0.3 ns, [Slower parts](#slower-parts-and-other-clocks)). Closes when the design keeps the
+    decode out of the window at 14 MHz, or the bench runs the CF, UART and boot copy for hours at
+    14 MHz without a fault.
 
 ## Files
 
