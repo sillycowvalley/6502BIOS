@@ -56,6 +56,9 @@ public sealed record LoopStmt(SourcePlace Place, BlockStmt Body) : Stmt(Place);
 
 public sealed record ForStmt(SourcePlace Place, Stmt? Init, Expr Condition, Stmt? Step, BlockStmt Body) : Stmt(Place);
 
+/// <summary><c>foreach (var name in collection) { }</c>: a string's characters, an array's or a list's elements.</summary>
+public sealed record ForeachStmt(SourcePlace Place, string Name, Expr Collection, BlockStmt Body) : Stmt(Place);
+
 public sealed record SwitchCase(List<(Expr Low, Expr? High)> Labels, BlockStmt Body, SourcePlace Place);
 
 public sealed record SwitchStmt(SourcePlace Place, Expr Value, List<SwitchCase> Cases, BlockStmt? Default) : Stmt(Place);

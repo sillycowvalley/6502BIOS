@@ -449,6 +449,65 @@ public class HopperTests
     }
 
     [Fact]
+    public void ForeachVisitsEachElement()
+    {
+        Assert.Equal("h-i- 6 10 a.b. 3 true\n", Run("""
+            uint before = Memory.Available;
+            Work();
+            IO.WriteLn((Memory.Available == before).ToString());
+            """, """
+                Work()
+                {
+                    foreach (var c in "hi")
+                    {
+                        IO.Write(c);
+                        IO.Write('-');
+                    }
+                    int[3] a;
+                    a[0] = 1;
+                    a[1] = 2;
+                    a[2] = 3;
+                    int sum = 0;
+                    foreach (var x in a)
+                    {
+                        sum += x;
+                    }
+                    IO.Write(" " + sum.ToString() + " ");
+                    <int> l;
+                    for (int i = 1; i <= 4; i++) { l.Append(i); }
+                    int total = 0;
+                    foreach (var y in l)
+                    {
+                        l.Append(99);
+                        if (y == 3) { continue; }
+                        total += y;
+                        if (y == 4) { break; }
+                    }
+                    IO.Write((total + 3).ToString() + " ");
+                    <string> words;
+                    words.Append("a");
+                    words.Append("b");
+                    foreach (var w in words)
+                    {
+                        IO.Write(w + ".");
+                    }
+                    IO.Write(" " + Find(words).ToString() + " ");
+                }
+
+                uint Find(<string> ws)
+                {
+                    uint n = 0;
+                    foreach (var w in ws)
+                    {
+                        n++;
+                        if (w == "b") { return n + 1; }
+                    }
+                    return 0;
+                }
+            """));
+    }
+
+    [Fact]
     public void EnumsAndFlags()
     {
         Assert.Equal("green 6 bold+under true 3 red blue 4\n", Run("""
