@@ -1,6 +1,6 @@
 # Hopper on the Hopper 6502 SBC
 
-**Status: stage 1 under way: the VM and vasm are built, the compiler is next.** This document is
+**Status: stage 1 under way: the VM, vasm and the IDE's compiler are built; the benchmarks' figures are next.** This document is
 the specification for Hopper on the board:
 the language it takes, the virtual machine that runs it, the compiler in the IDE and the
 compiler on the board. The stages in [§7](#7-stages) build it. Figures marked *estimate* are
@@ -74,7 +74,8 @@ Ctrl+C or the NMI button stops a program wherever it is: the VM sets a break han
 
 ### 1.4 The library
 
-Hopper source in `Applets/Hopper/Library` (`/usr/include/hopper` on the board), a subset of
+Hopper source in `Applets/Hopper/Source/System`, under the Hopper root `Applets/Hopper`
+(`/usr/include/hopper` on the board), so Reggie's `uses "/Source/System/IO"` finds it; a subset of
 Reggie's `Hopper_Library.md`. A member is a **service** (`system;`, in the VM) only where speed or
 the BIOS needs it; every other member is Hopper code compiled into the program that calls it.
 The original Hopper's Minimal library worked this way, which is how its 6502 VM fitted 8K.
@@ -92,6 +93,11 @@ The original Hopper's Minimal library worked this way, which is how its 6502 VM 
 | `File`, `Directory`, `Path` | Open, read, write, exists, delete, rename, list | Over `FOpen`/`FGetC`/`FPutC`/`FRead`/`FWrite`/`FClose`, `FileExists`, `FileDelete`, `FileRename`, `FileEntry`, `DirChange`. A second open file faults 0x11 |
 | `MCU` | `PinMode`, `DigitalRead`, `DigitalWrite` | `PinMode`, `PinRead`, `PinWrite` |
 | `Runtime` | `Chain(line)`: a command line the shell runs after the program | `Chain` |
+| `Memory` | `Available`, `ReadByte`, `WriteByte`, `ReadWord`, `WriteWord` | `MemAvailable`; the reads and writes are instructions |
+
+Built (stage 1): `System`, `IO` (not `ReadLn`), `Char`, `Bool`, `Byte`, `Int`, `UInt`, `Long` (not
+`TryParse`), `String` (`Length`, indexing, `+`, `IsEmpty`, `StartsWith`, `Substring`), `Diagnostics`
+(`Die`), `Time`, `MCU`, `Memory`. The rest come with stage 2.
 
 Out: `Screen`, `Keyboard`, `Serialize`, `Runtime.Execute` (the BIOS runs one program at a time;
 `Chain` takes its place), `DateTime`, the mouse.
@@ -158,7 +164,7 @@ top). Globals are a block of their own, cleared, reached by absolute address.
 
 ### 2.4 Instructions
 
-121 one-byte opcodes, even numbers (VM.md has the table). Built:
+122 one-byte opcodes, even numbers (VM.md has the table). Built:
 
 | Family | Instructions |
 |---|---|
@@ -167,7 +173,7 @@ top). Globals are a block of their own, cleared, reached by absolute address.
 | Objects | `PUSHLR` `STLR` `PUSHGR` `STGR` `DROPR` `RELL` |
 | `ref` | `PUSHLA` `PUSHRL` `STRL` |
 | Stack | `DROP` `DROP2` `DUP` `SWAP` |
-| `int`, `uint` | `ADD` `SUB` `MUL` `DIV` `MOD` `NEG`, `ADDU` `SUBU` `MULU` `DIVU` `MODU`, `ADDI` `ADDUI`, `AND` `OR` `XOR` `COM` `NOT` `SHL` `SHR`, `CHKB` `CHK15`: all checked |
+| `int`, `uint` | `ADD` `SUB` `MUL` `DIV` `MOD` `NEG`, `ADDU` `SUBU` `MULU` `DIVU` `MODU`, `ADDI` `ADDUI`, `AND` `OR` `XOR` `COM` `NOT` `SHL` `SHR`, `CHKB` `CHK15` `CNVB`: all checked |
 | Comparisons | `EQ` `NE` `LT` `LE` `GT` `GE` `LTU` `LEU` `GTU` `GEU` (a `bool`), and the compare-and-jumps `JEQ` ... `JGEU` (short) |
 | Jumps, calls | `JMP` `JZ` `JNZ`, `JMPB` `JZB` `JNZB`, `CALL` `ENTER` `RET` `RET1` `RET2` |
 | `long` | `ADDL` `SUBL` `MULL` `DIVL` `MODL` `NEGL`, `EQL` ... `GEL`, `WIDEN` `WIDENU` `NARROWI` `NARROWU` |
@@ -176,7 +182,7 @@ top). Globals are a block of their own, cleared, reached by absolute address.
 
 To come: lists, records and delegates (stage 2), the float part's instructions (stage 2), and
 the fused and specialised forms chosen from traces (stage 6). The trace shows where: `PUSHL` is a
-third of every sample's instructions (1,022,779 of the sieve's 3,044,229). 7 even opcodes are
+third of every sample's instructions (1,022,779 of the sieve's 3,044,229). 6 even opcodes are
 free; if they are not enough, one becomes a prefix for a second table.
 
 ### 2.5 Objects, counts and copy-on-write
@@ -278,29 +284,72 @@ The samples written by hand in vasm's language, as a compiler writes them (local
 arrays as objects, every sum checked), built and run on the board
 ([Benchmarks/README.md](../Benchmarks/README.md#the-same-work-in-three-languages)):
 
-| Benchmark (v2 board) | Assembly | C (`cc`) | The old `vm` | The Hopper VM (measured) |
-|---|---:|---:|---:|---:|
-| BYTE sieve | 10.66 M cycles | 9.88 M | 81.7 M (7.7 x) | **222.4 M (20.9 x)** |
-| Fibo(16) | 0.19 M | 0.30 M | 2.04 M (11 x) | **2.70 M (14 x)** |
-| Mandelbrot | 43.2 M | 36.5 M | 84.5 M (2.0 x) | **102.9 M (2.4 x)** |
-| Interface Age | 29.3 M | 25.7 M | 93.8 M (3.2 x) | **106.7 M (3.6 x)** |
+| Benchmark (v2 board) | Assembly | C (`cc`) | The Hopper VM (measured) |
+|---|---:|---:|---:|
+| BYTE sieve | 10.66 M cycles | 9.88 M | **222.4 M (20.9 x)** |
+| Fibo(16) | 0.19 M | 0.30 M | **2.70 M (14 x)** |
+| Mandelbrot | 43.2 M | 36.5 M | **102.9 M (2.4 x)** |
+| Interface Age | 29.3 M | 25.7 M | **106.7 M (3.6 x)** |
 
-The estimate was 3-6 times assembly for the sieve with fused array forms, and they are not built
-yet: each flag costs its holder check, its bounds and five or six instructions, 73 cycles an
-instruction. The old `vm` ran the sieve with pointer forms (`READBL`, `WRITEBL`, `BLELR`) and no
-checks. Reggie's Hopper runs the sieve at 3.81 times its assembly and Fibo at 5.9 times
-(`Hopper_VM.md` §8.4, §7.2), with its fused forms. The compiled Hopper benchmarks' figures join
-these when the compiler lands.
+The same work compiled from Reggie's listings by the IDE's compiler (no fused forms yet):
+
+| Benchmark (v2 board) | Compiled Hopper (measured) | Against assembly | The estimate |
+|---|---:|---:|---:|
+| BYTE sieve | 218.4 M | 20.5 x | 3-6 x |
+| Fibo(16) | 2.34 M | 12 x | 6-9 x |
+| Mandelbrot | 107.5 M | 2.5 x | 1.5-2.5 x |
+| Interface Age | 115.1 M | 3.9 x | |
+
+**Why the sieve and Fibo missed.** The estimates were taken from Reggie's Hopper (the sieve at
+3.81 times its assembly, Fibo at 5.9 times, `Hopper_VM.md` §8.4, §7.2) and the old `vm`, both of
+which run fused and specialised forms; this VM has none yet (stage 6), so the estimates describe
+the finished VM, not stage 1's. What a plain instruction costs here, measured on the sieve:
+
+| Cost | Cycles | Why |
+|---|---:|---|
+| Dispatch, every instruction | 22 | `LDA [CODE],Y`, `INY`, the page test, the trampoline's `JMP [abs]` |
+| `PUSHL` / `STL` (a local) | 65 | The dispatch, the operand, `BP` added, the program counter (Y) saved and restored around the slot's index, two split-stack bytes |
+| `PUSHI0`, `PUSHI` | 34, 54 | |
+| `ADD` (checked) | 55 | The overflow test is 4 of them |
+| A compare-and-jump (`JLE`) | 86 | Signed: the `V` fix-up |
+| `ASETG` (an element stored) | 178 | The array's holders (copy-on-write), the bounds, the element's size, the address |
+
+The sieve's inner loop, `flag[k] = false; k = k + prime;` and its test `k <= size`, is ten
+instructions: `PUSHL PUSHI0 ASETG PUSHL PUSHL ADD STL PUSHL PUSHI JLE`, **732 cycles** a flag
+against about 40 in assembly. Dispatch alone is 220 of them, a third; `PUSHL` a third of all the
+sieve's instructions. Fibo's call is ten instructions, 730 cycles (`CALL` 95, `ENTER` 59, `RET1`
+113, the test `PUSHL PUSHI1 JGTU` 167). The checks themselves (overflow, bounds, holders) are a
+small part; the count of instructions is the large one. Mandelbrot's cost is `MUL` (298) and
+`DIV` (465), which have no small-operand paths yet.
+
+**The plan** (stage 6, brought forward; each form kept only for a measured cut, figures from the
+v2 board):
+
+| Step | Forms | Sieve | Fibo | Mandelbrot |
+|---|---|---:|---:|---:|
+| Now | | 218.4 M | 2.34 M | 107.5 M |
+| 1. Room | The rare instructions (`long`'s, the machine's, `BIOS`) behind one prefix opcode, freeing about 30 one-byte opcodes for the forms below | 218 M | 2.34 M | 107.5 M |
+| 2. Locals with locals and constants | `ADDLL a b` (`a = a + b`, checked), `SUBUI`/`SUBI`, compare a local with a constant and jump (`JLELI` and its family) | about 130 M | about 1.9 M | about 100 M |
+| 3. Arrays | An element by a local index with the element's size known (`AGETGL`, `ASETGL`, byte and word forms), a constant stored without a push | about 80 M | | |
+| 4. Calls | `ENTER` folded into `CALL` for a method of no locals; a cheaper `RET1` | | about 1.6 M | |
+| 5. Multiply and divide | Small-operand paths in `MUL` and `DIV` (one operand under 256, as `Mandelbrot.asm` has) | | | about 85 M |
+| **Target** | | **≤ 64 M (6 x)** | **≤ 1.7 M (9 x)** | **≤ 108 M (2.5 x), aiming at 86 M (2 x)** |
+
+If step 3 leaves the sieve above 64 M, the next measured candidates are a two-byte opcode
+dispatch kept in Y without the page test, and frames addressed without `BP` for methods with no
+calls.
 
 ## 3. The compiler in the IDE
 
 | Item | Where |
 |---|---|
-| The compiler | `src/Hopper6502.Hopper`: UI-free, C#. It holds the VM's tables (`OpCode.cs`, `ProgramFile.cs`, `HeapObject.cs`) and `Vasm`, built; the compiler, `HopperCompiler.Compile(path, options)`, is next: it returns a `HopperResult`, the program file's bytes, messages, a line map (code offset to file and line), methods, globals and symbols |
-| Its tests | `tests/Hopper6502.Hopper.Tests`: the tables against the VM's, `Vasm`; then the language's rules, one probe each, compiled and checked headless |
-| Running on the board | `tests/Hopper6502.Bios.Tests/HopperTests.cs`: programs compiled, copied to the card, run by the VM on the emulated board; their output and cycles checked |
+| The compiler | `src/Hopper6502.Hopper`: UI-free, C#. The VM's tables (`OpCode.cs`, `ProgramFile.cs`, `HeapObject.cs`), `Vasm`, and the compiler in `Compiler/`: `Lexer` (with the preprocessor), `Parser` (the syntax tree, `Syntax.cs`), `HopperCompiler` (declarations, types, code), `Emitter` (a method's code, each jump short or long as its reach needs) and `Library` (the `system;` members and their VM code). `HopperCompiler.Compile(path, options)` returns a `HopperResult`: the program file, messages, the vasm source it assembled, a line map (image offset to file and line) and the methods' offsets |
+| How it compiles | Reads the program and its `uses` depth first; declares every unit; compiles the entry, then each method a call reaches (only those), into vasm source, which `Vasm` assembles |
+| Its tests | `tests/Hopper6502.Hopper.Tests`: the tables against the VM's, `Vasm`, and `HopperCompilerTests`: the language's rules and refusals, one probe each, compiled headless |
+| Running on the board | `tests/Hopper6502.Bios.Tests/HopperTests.cs`: programs compiled, copied to the card, run by the VM on the emulated board; their output checked, the faults, and every object back on the heap after a method's work |
+| Not yet (stage 1's compiler) | Ordering strings (`<` on strings), `&` `\|` `^` `~` and shifts on `long`, property setters, indexing anything but an array variable, `ref` of a `long` or an object; each is refused with an error that says so |
 | In the IDE | A `.hs` file builds with F7 and runs with Ctrl+F5 as an `.asm` file does; F5, F9, F10 and F11 debug it over its Hopper source (stage 3) |
-| Library and samples | `Applets/Hopper/Library/*.hs`, `Applets/Hopper/Samples/*.hs`; the benchmarks as `Benchmarks/Sieve.hs`, `Fibo.hs`, `Mandelbrot.hs`, `NRL.hs`, `Crunch.hs` (Reggie's listings in TTLSim's `usr/src/hopper` as the start) |
+| Library and samples | `Applets/Hopper/Source/System/*.hs`, `Applets/Hopper/Samples/*.hs`; the benchmarks as `Benchmarks/Sieve.hs`, `Fibo.hs`, `Mandelbrot.hs`, `NRL.hs`, `Crunch.hs` (Reggie's listings in TTLSim's `usr/src/hopper` as the start) |
 
 It compiles in the phases the board's compiler has ([§4](#4-the-compiler-on-the-board)), so
 the two can be compared pass by pass: the board's compiler must write the same program file,
@@ -352,7 +401,7 @@ estimate here.
 
 | Stage | Deliverable | Done when |
 |---|---|---|
-| 1. Values (under way: `vm`, `vasm` and the IDE's `Vasm` built) | The C# compiler and the new `vm`: `bool`, `byte`, `char`, `int`, `uint`, `long`, strings, arrays, constants, globals, methods, `ref`, the statements, `IO`, `Time`, `MCU`, faults, Ctrl+C | The five benchmarks build in the IDE and run on the emulated board with their output checked; their cycles are in `Benchmarks/README.md` with a 10% guard |
+| 1. Values (under way: `vm`, `vasm`, the IDE's `Vasm` and its compiler built) | The C# compiler and the new `vm`: `bool`, `byte`, `char`, `int`, `uint`, `long`, strings, arrays, constants, globals, methods, `ref`, the statements, `IO`, `Time`, `MCU`, faults, Ctrl+C | The five benchmarks build in the IDE and run on the emulated board with their output checked; their cycles are in `Benchmarks/README.md` with a 10% guard |
 | 2. References | Lists, records, enums, flags, delegates, `foreach`, `File`, `Directory`, `Path`, `Runtime.Chain`; the float part | Probes for each feature in `Hopper6502.Hopper.Tests` and on the board |
 | 3. The IDE | `.hs` build, run and source-level debugging in the IDE (Windows and browser) | `Hopper6502.App.Tests` drive a Hopper program to a breakpoint and step it |
 | 4. The board compiler | `hc` and `hc2`; Install /usr puts the library in `/usr/include/hopper` and the samples in `/usr/src/hopper` | Every sample and benchmark compiles on the board to the same bytes as in the IDE |
@@ -365,9 +414,10 @@ estimate here.
 1. **The heap**: the BIOS's `MemAllocate` clears every block and walks a free list; reference
    counts allocate and free often. The samples hardly allocate; stage 1 measures it on the
    compiled benchmarks (`ToString`, `+` on strings) against a VM allocator of its own.
-2. **Speed** ([§2.10](#210-size-and-speed)): the VM is slower than the old one on the sieve and
-   Fibo. Stage 6's fused forms start from the trace: `PUSHL` a third of the instructions, an
-   array element five or six of them.
+2. **Speed** ([§2.10](#210-size-and-speed)): the compiled sieve runs at 20.5 times assembly and
+   Fibo at 12, against estimates of 3-6 and 6-9; the cost is the count of instructions (a flag is
+   ten of them, 732 cycles). §2.10's plan brings the fused forms forward, with measured targets
+   (sieve ≤ 64 M cycles, Fibo ≤ 1.7 M, Mandelbrot ≤ 108 M).
 3. **Faults on the board** name the method and offset; naming the source line needs the line
    map beside the program (`NAME.hsm`, stage 5).
 4. **Library units compiled every time** by `hc`/`hc2`: if a compile of a program with

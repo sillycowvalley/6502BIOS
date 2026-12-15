@@ -1,0 +1,359 @@
+using System.Text;
+
+namespace Hopper6502.Hopper.Compiler;
+
+/// <summary>What <see cref="HopperCompiler.Compile"/> takes.</summary>
+public sealed class HopperOptions
+{
+    /// <summary>The Hopper root: <c>uses "/Source/System/IO"</c> names <c>Root/Source/System/IO.hs</c>.</summary>
+    public string Root { get; init; } = "";
+
+    /// <summary>Symbols defined before the program's first line.</summary>
+    public IEnumerable<string> Defines { get; init; } = Array.Empty<string>();
+
+    /// <summary>Reads a source file, or null when there is none (the disk when not given).</summary>
+    public Func<string, string?>? ReadFile { get; init; }
+}
+
+/// <summary>A compiler message: where (when known) and what.</summary>
+public sealed record HopperMessage(SourcePlace? Place, string Text)
+{
+    public override string ToString() => Place == null ? Text : $"{Place}: {Text}";
+}
+
+/// <summary>What <see cref="HopperCompiler.Compile"/> made.</summary>
+public sealed class HopperResult
+{
+    public List<HopperMessage> Messages { get; } = new();
+    public bool Success => Messages.Count == 0 && Program != null;
+
+    /// <summary>The program as vasm source: what the compiler emitted, before it was assembled.</summary>
+    public string Vasm { get; set; } = "";
+
+    public ProgramFile? Program { get; set; }
+
+    /// <summary>The source place of each instruction, by its offset in the image.</summary>
+    public SortedDictionary<int, SourcePlace> Lines { get; } = new();
+
+    /// <summary>Each compiled method's offset in the image, by its vasm name (the entry is "MAIN").</summary>
+    public Dictionary<string, int> Methods { get; } = new(StringComparer.Ordinal);
+}
+
+/// <summary>
+/// The Hopper compiler (stage 1, <c>Docs/Hopper.md</c>): a program and the units it uses, in Reggie-16's
+/// Hopper (<c>Hopper_Language.md</c>), to the new VM's bytecode, through <see cref="Vasm"/>.
+/// </summary>
+public sealed partial class HopperCompiler
+{
+    private sealed class UnitInfo
+    {
+        public required string Name { get; init; }
+        public required FileSyntax File { get; init; }
+        public Dictionary<string, ConstInfo> Consts { get; } = new(StringComparer.Ordinal);
+        public Dictionary<string, GlobalInfo> Globals { get; } = new(StringComparer.Ordinal);
+        public Dictionary<string, List<MethodInfo>> Methods { get; } = new(StringComparer.Ordinal);
+    }
+
+    private sealed class ConstInfo
+    {
+        public required UnitInfo Unit { get; init; }
+        public required ConstDecl Decl { get; init; }
+        public Folded? Value { get; set; }
+        public bool Busy { get; set; }
+    }
+
+    private sealed class GlobalInfo
+    {
+        public required UnitInfo Unit { get; init; }
+        public required GlobalDecl Decl { get; init; }
+        public required HType Type { get; init; }
+        public required string Label { get; init; }
+    }
+
+    private sealed record ParamInfo(string Name, HType Type, bool IsRef);
+
+    private sealed class MethodInfo
+    {
+        public required UnitInfo Unit { get; init; }
+        public required MethodDecl Decl { get; init; }
+        public required List<ParamInfo> Params { get; init; }
+        public required HType Result { get; init; }
+        public required string Label { get; init; }
+        public bool Queued { get; set; }
+
+        public string Key => $"{Unit.Name}.{Decl.Name}({string.Join(",", Params.Select(p => (p.IsRef ? "ref " : "") + p.Type))})";
+    }
+
+    /// <summary>A constant's value: an integer (also a bool's 0/1 and a char's code) or a string.</summary>
+    private sealed record Folded(HType Type, long Value, string? Text, bool IsLiteral);
+
+    private static readonly HashSet<string> TypeUnits = new(StringComparer.Ordinal)
+    {
+        "Bool", "Byte", "Char", "Int", "UInt", "Long", "String",
+    };
+
+    private readonly HopperOptions options;
+    private readonly Func<string, string?> readFile;
+    private readonly HashSet<string> defines;
+    private readonly List<UnitInfo> units = new();
+    private readonly Dictionary<string, UnitInfo> unitsByName = new(StringComparer.Ordinal);
+    private readonly HashSet<string> filesRead = new(StringComparer.OrdinalIgnoreCase);
+    private readonly List<GlobalInfo> globals = new();
+    private readonly Dictionary<string, string> strings = new(StringComparer.Ordinal);
+    private readonly Queue<MethodInfo> toCompile = new();
+    private readonly List<Emitter> functions = new();
+    private readonly List<SourcePlace?> places = new();
+    private string programDirectory = "";
+
+    private HopperCompiler(HopperOptions options)
+    {
+        this.options = options;
+        readFile = options.ReadFile ?? (p => File.Exists(p) ? File.ReadAllText(p) : null);
+        defines = new HashSet<string>(options.Defines, StringComparer.Ordinal);
+    }
+
+    /// <summary>Compiles the program in <paramref name="path"/> and every unit it uses.</summary>
+    public static HopperResult Compile(string path, HopperOptions? options = null)
+    {
+        var result = new HopperResult();
+        var compiler = new HopperCompiler(options ?? new HopperOptions());
+        try
+        {
+            result.Vasm = compiler.Run(path);
+        }
+        catch (IOException ex)
+        {
+            result.Messages.Add(new HopperMessage(null, ex.Message));
+            return result;
+        }
+        catch (HopperException ex)
+        {
+            result.Messages.Add(new HopperMessage(ex.Place, ex.Message));
+            return result;
+        }
+        var assembled = Hopper.Vasm.Assemble(result.Vasm);
+        if (!assembled.Success)
+        {
+            foreach (var m in assembled.Messages) result.Messages.Add(new HopperMessage(null, "vasm: " + m));
+            return result;
+        }
+        result.Program = assembled.Program;
+        foreach (var (offset, line) in assembled.Lines)
+            if (compiler.places[line - 1] is { } place) result.Lines[offset] = place;
+        foreach (var (name, offset) in assembled.Functions) result.Methods[name] = offset;
+        return result;
+    }
+
+    private static HopperException Error(SourcePlace? place, string message) => new(place, message);
+
+    private string Run(string path)
+    {
+        programDirectory = Path.GetDirectoryName(Path.GetFullPath(path)) ?? "";
+        var program = Read(Path.GetFullPath(path), null);
+        if (!program.IsProgram) throw Error(new SourcePlace(path, 1, 1), "a program starts with 'program'");
+
+        var entries = units.SelectMany(u => u.Methods.Values.SelectMany(l => l)).Where(m => m.Decl.IsEntry).ToList();
+        if (entries.Count != 1)
+            throw Error(new SourcePlace(path, 1, 1), entries.Count == 0 ? "the program has no entry point (Hopper())" : "more than one entry point");
+        var entry = entries[0];
+        entry.Queued = true;
+        CompileMethod(entry, isEntry: true);
+        while (toCompile.Count > 0) CompileMethod(toCompile.Dequeue(), isEntry: false);
+        return Output();
+    }
+
+    // ---- files and declarations ----
+
+    private FileSyntax Read(string fullPath, SourcePlace? usedAt)
+    {
+        var text = readFile(fullPath);
+        if (text == null) throw Error(usedAt, $"cannot read '{fullPath}'");
+        filesRead.Add(fullPath);
+        var tokens = new Lexer(fullPath, text, defines).Tokens();
+        var file = new Parser(fullPath, tokens).ParseFile();
+
+        var unit = new UnitInfo { Name = file.Name, File = file };
+        if (unitsByName.ContainsKey(file.Name)) throw Error(new SourcePlace(fullPath, 1, 1), $"a second unit named '{file.Name}'");
+        units.Add(unit);
+        unitsByName[file.Name] = unit;
+
+        // depth first: each used file is read before this file's declarations are taken
+        foreach (var (usePath, place) in file.Uses)
+        {
+            var resolved = Resolve(usePath, Path.GetDirectoryName(fullPath) ?? "", place);
+            if (!filesRead.Contains(resolved)) Read(resolved, place);
+        }
+        Declare(unit);
+        return file;
+    }
+
+    private string Resolve(string usePath, string fromDirectory, SourcePlace place)
+    {
+        string withExtension = Path.HasExtension(usePath) ? usePath : usePath + ".hs";
+        if (withExtension.StartsWith('/'))
+        {
+            var full = Path.GetFullPath(Path.Combine(options.Root, withExtension.TrimStart('/')));
+            if (readFile(full) != null) return full;
+        }
+        else
+        {
+            foreach (var dir in new[] { fromDirectory, programDirectory })
+            {
+                var full = Path.GetFullPath(Path.Combine(dir, withExtension));
+                if (readFile(full) != null) return full;
+            }
+        }
+        throw Error(place, $"uses \"{usePath}\": no such file");
+    }
+
+    private void Declare(UnitInfo unit)
+    {
+        var counts = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var c in unit.File.Decls.OfType<ConstDecl>())
+        {
+            if (unit.Consts.ContainsKey(c.Name)) throw Error(c.Place, $"'{c.Name}' is already declared");
+            unit.Consts[c.Name] = new ConstInfo { Unit = unit, Decl = c };
+        }
+        foreach (var decl in unit.File.Decls)
+        {
+            switch (decl)
+            {
+                case GlobalDecl g:
+                {
+                    if (unit.Globals.ContainsKey(g.Name)) throw Error(g.Place, $"'{g.Name}' is already declared");
+                    if (char.IsUpper(g.Name[0])) throw Error(g.Place, "a global's name must start with a lower-case letter (member variables must be private)");
+                    var type = TypeOf(g.Type, unit, allowSize: true);
+                    var info = new GlobalInfo { Unit = unit, Decl = g, Type = type, Label = unit.Name + "." + g.Name };
+                    unit.Globals[g.Name] = info;
+                    globals.Add(info);
+                    break;
+                }
+                case MethodDecl m:
+                {
+                    var parameters = new List<ParamInfo>();
+                    if (m.IsProperty && TypeUnits.Contains(unit.Name))
+                        parameters.Add(new ParamInfo("this", TypeOfUnit(unit.Name), false));
+                    foreach (var p in m.Params)
+                    {
+                        if (parameters.Any(q => q.Name == p.Name)) throw Error(p.Place, $"a second parameter named '{p.Name}'");
+                        var type = TypeOf(p.Type, unit, allowSize: false);
+                        if (p.IsRef && (type.Slots != 1 || type.IsObject))
+                            throw Error(p.Place, "a ref parameter of this type is not supported yet");
+                        parameters.Add(new ParamInfo(p.Name, type, p.IsRef));
+                    }
+                    var result = m.Result == null ? HType.Void : TypeOf(m.Result, unit, allowSize: false);
+                    if (!unit.Methods.TryGetValue(m.Name, out var list)) unit.Methods[m.Name] = list = new List<MethodInfo>();
+                    foreach (var other in list)
+                    {
+                        if (other.Params.Count == parameters.Count &&
+                            other.Params.Zip(parameters).All(z => z.First.Type.SameAs(z.Second.Type) && z.First.IsRef == z.Second.IsRef))
+                            throw Error(m.Place, $"'{m.Name}' is already declared with these parameters");
+                    }
+                    counts[m.Name] = counts.GetValueOrDefault(m.Name) + 1;
+                    string label = unit.Name + "." + m.Name + (counts[m.Name] > 1 ? "." + counts[m.Name] : "");
+                    list.Add(new MethodInfo { Unit = unit, Decl = m, Params = parameters, Result = result, Label = label });
+                    break;
+                }
+            }
+        }
+    }
+
+    private static HType TypeOfUnit(string name) => name switch
+    {
+        "Bool" => HType.Bool,
+        "Byte" => HType.Byte,
+        "Char" => HType.Char,
+        "Int" => HType.Int,
+        "UInt" => HType.UInt,
+        "Long" => HType.Long,
+        _ => HType.String,
+    };
+
+    private static HType? Simple(string name) => name switch
+    {
+        "bool" => HType.Bool,
+        "byte" => HType.Byte,
+        "char" => HType.Char,
+        "uint" => HType.UInt,
+        "int" => HType.Int,
+        "long" => HType.Long,
+        "string" => HType.String,
+        _ => null,
+    };
+
+    private HType TypeOf(TypeSyntax t, UnitInfo unit, bool allowSize)
+    {
+        var simple = Simple(t.Name) ?? throw Error(t.Place, $"the type '{t.Name}' is not supported yet");
+        if (!t.IsArray) return simple;
+        if (simple.Kind is not (TypeKind.Bool or TypeKind.Byte or TypeKind.Char or TypeKind.UInt or TypeKind.Int))
+            throw Error(t.Place, $"an array's elements are bool, byte, char, uint or int, not {simple}");
+        int size = 0;
+        if (t.Size != null)
+        {
+            if (!allowSize) throw Error(t.Place, "a parameter or result is T[], without a size");
+            var saved = currentUnit;
+            currentUnit = unit;
+            var f = Fold(t.Size) ?? throw Error(t.Size.Place, "an array's size is a constant");
+            currentUnit = saved;
+            if (!f.Type.IsNumeric || f.Value < 1 || f.Value > 32767) throw Error(t.Size.Place, "an array's size is 1 to 32767");
+            size = (int)f.Value;
+        }
+        return HType.ArrayOf(simple, size);
+    }
+
+    private static ElementType ElementOf(HType array) =>
+        array.Element!.Kind is TypeKind.UInt or TypeKind.Int ? ElementType.Word : ElementType.Byte;
+
+    // ---- the output ----
+
+    private string StringLabel(string text)
+    {
+        if (!strings.TryGetValue(text, out var label))
+        {
+            label = "Str." + (strings.Count + 1);
+            strings[text] = label;
+        }
+        return label;
+    }
+
+    private string Output()
+    {
+        var sb = new StringBuilder();
+        void Line(string text)
+        {
+            sb.Append(text).Append('\n');
+            places.Add(null);
+        }
+        Line("; made by the Hopper compiler");
+        if (globals.Count > 0)
+        {
+            Line(".GLOBALS");
+            foreach (var g in globals) Line((g.Type.Kind == TypeKind.Long ? "    long " : "    word ") + g.Label);
+        }
+        if (strings.Count > 0)
+        {
+            Line(".DATA");
+            foreach (var (text, label) in strings) Line(label + " " + Quote(text));
+        }
+        for (int i = 0; i < functions.Count; i++) functions[i].Write(sb, isMain: i == 0, places);
+        return sb.ToString();
+    }
+
+    private static string Quote(string text)
+    {
+        var sb = new StringBuilder("\"");
+        foreach (char c in text)
+        {
+            sb.Append(c switch
+            {
+                '\\' => "\\\\",
+                '"' => "\\\"",
+                '\n' => "\\n",
+                '\r' => "\\r",
+                '\t' => "\\t",
+                _ => c.ToString(),
+            });
+        }
+        return sb.Append('"').ToString();
+    }
+}

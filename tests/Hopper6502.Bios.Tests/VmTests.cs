@@ -19,9 +19,16 @@ public class VmTests
     {
         var result = Vasm.Assemble(source);
         Assert.True(result.Success, string.Join("\n", result.Messages));
+        return RunProgram(log, result.Program!, command, maxCycles, setUp);
+    }
+
+    /// <summary>Puts the program and vm on a card, boots and runs it; the output.</summary>
+    internal static string RunProgram(ITestOutputHelper log, ProgramFile program, string command = "prog", long maxCycles = 400_000_000,
+        Action<BiosMachine>? setUp = null)
+    {
         var m = new BiosMachine(boot: false);
         m.Disk.Write("bin/vm", Builds.Applet("VM/VM.asm").Image, true);
-        m.Disk.Write(command.Split(' ')[0], result.Program!.ToBytes(), (byte)0x20);
+        m.Disk.Write(command.Split(' ')[0], program.ToBytes(), (byte)0x20);
         m.Boot();
         setUp?.Invoke(m);
         long start = m.Cycles;
@@ -106,7 +113,8 @@ public class VmTests
     [InlineData("PUSHI 5\n    PUSHI0\n    DIV", "04")]
     [InlineData("PUSHI 5\n    PUSHI0\n    MODU", "04")]
     [InlineData("PUSHI 256\n    CHKB", "0D")]
-    [InlineData("PUSHIM1\n    CHK15", "0D")]
+    [InlineData("PUSHIM1\n    CHK15", "08")]
+    [InlineData("PUSHI 256\n    CNVB", "08")]
     [InlineData("PUSHI1\n    PUSHIB 16\n    SHL", "0D")]
     [InlineData("PUSHI 32767\n    ADDI 1", "0D")]
     [InlineData("PUSHI 65535\n    ADDUI 1", "0D")]

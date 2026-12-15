@@ -1,0 +1,432 @@
+namespace Hopper6502.Hopper.Compiler;
+
+// Methods and statements.
+public sealed partial class HopperCompiler
+{
+    private MethodInfo method = null!;
+    private int nextSlot;
+    private int argumentSlots;
+    private List<string> objectSlots = new();
+    private readonly List<(string Break, string Continue)> loops = new();
+
+    private void CompileMethod(MethodInfo m, bool isEntry)
+    {
+        method = m;
+        currentUnit = m.Unit;
+        e = new Emitter(isEntry ? "MAIN" : m.Label);
+        functions.Add(e);
+        scopes = new List<Dictionary<string, Variable>> { new(StringComparer.Ordinal) };
+        nextSlot = 0;
+        objectSlots = new List<string>();
+        loops.Clear();
+
+        // the arguments: the last one nearest the locals
+        int offset = 0;
+        for (int j = m.Params.Count - 1; j >= 0; j--)
+        {
+            var p = m.Params[j];
+            string slot = "@" + offset;
+            offset += p.Type.Slots;
+            scopes[0][p.Name] = new Variable(p.Name, p.Type, slot, p.IsRef, true);
+            if (p.Type.IsObject && !p.IsRef) objectSlots.Add(slot);
+        }
+        argumentSlots = offset;
+
+        if (isEntry) EmitGlobalInitialisers();
+        e.Place = m.Decl.Place;
+        e.Op(OpCode.ENTER, "@0");
+        var body = m.Decl.Body!;
+        Block(body);
+        if (m.Result.Kind != TypeKind.Void)
+        {
+            if (Completes(body)) throw Error(m.Decl.Place, $"'{m.Decl.Name}' can reach its end without returning a value");
+        }
+        else if (!e.EndsFlow)
+        {
+            e.ReleaseAll();
+            e.Op(OpCode.RET, "@" + argumentSlots);
+        }
+        e.Finish(nextSlot, objectSlots);
+        e.Relax();
+    }
+
+    private void EmitGlobalInitialisers()
+    {
+        foreach (var g in globals)
+        {
+            currentUnit = g.Unit;
+            e.Place = g.Decl.Place;
+            if (g.Decl.Init != null) EmitAs(g.Decl.Init, g.Type, $"the global '{g.Decl.Name}'");
+            else if (!EmitDefaultObject(g.Type)) continue;
+            StoreGlobal(g);
+        }
+        currentUnit = method.Unit;
+    }
+
+    /// <summary>Pushes an object variable's starting value ("", an array); false for a value type.</summary>
+    private bool EmitDefaultObject(HType t)
+    {
+        switch (t.Kind)
+        {
+            case TypeKind.String:
+                e.Op(OpCode.PUSHC, StringLabel(""));
+                return true;
+            case TypeKind.Array:
+                PushWord(t.Size);
+                e.Op(OpCode.ANEW, (int)ElementOf(t));
+                return true;
+        }
+        return false;
+    }
+
+    private void StoreGlobal(GlobalInfo g) =>
+        e.Op(g.Type.IsObject ? OpCode.STGR : g.Type.Kind == TypeKind.Long ? OpCode.STGL : OpCode.STG, g.Label);
+
+    private void Store(Named named)
+    {
+        switch (named)
+        {
+            case VariableNamed { Variable: var v }:
+                if (v.IsRef) e.Op(OpCode.STRL, v.Slot);
+                else if (v.Type.IsObject) e.Op(OpCode.STLR, v.Slot);
+                else e.Op(v.Type.Kind == TypeKind.Long ? OpCode.STLL : OpCode.STL, v.Slot);
+                break;
+            case GlobalNamed g:
+                StoreGlobal(g.Global);
+                break;
+        }
+    }
+
+    private Variable NewLocal(string name, HType type, SourcePlace place)
+    {
+        if (FindVariable(name) != null) throw Error(place, $"'{name}' repeats the name of a local or parameter in scope");
+        string slot = nextSlot.ToString();
+        nextSlot += type.Slots;
+        if (nextSlot > 255) throw Error(place, "more than 255 slots of locals");
+        if (type.IsObject) objectSlots.Add(slot);
+        return new Variable(name, type, slot, false, false);
+    }
+
+    private void Block(BlockStmt block)
+    {
+        scopes.Add(new Dictionary<string, Variable>(StringComparer.Ordinal));
+        foreach (var s in block.Statements) Statement(s);
+        scopes.RemoveAt(scopes.Count - 1);
+    }
+
+    private void Statement(Stmt s)
+    {
+        e.Place = s.Place;
+        switch (s)
+        {
+            case BlockStmt b:
+                Block(b);
+                break;
+            case LocalStmt l:
+            {
+                var type = TypeOf(l.Type, currentUnit, allowSize: true);
+                var v = NewLocal(l.Name, type, l.Place);
+                if (l.Init != null)
+                {
+                    EmitAs(l.Init, type, $"'{l.Name}'");
+                    Store(new VariableNamed(v));
+                }
+                else if (EmitDefaultObject(type)) Store(new VariableNamed(v));
+                else if (loops.Count > 0)
+                {
+                    // a local takes its default each time control reaches it
+                    e.Op(OpCode.PUSHI0);
+                    if (type.Kind == TypeKind.Long) e.Op(OpCode.PUSHI0);
+                    Store(new VariableNamed(v));
+                }
+                scopes[^1][l.Name] = v;
+                break;
+            }
+            case AssignStmt a:
+                Assign(a.Target, a.Op, a.Value, a.Place);
+                break;
+            case IncDecStmt i:
+            {
+                if (i.Target is NameExpr n && ResolveName(n) is VariableNamed { Variable: { IsRef: false } v }
+                    && v.Type.Kind is TypeKind.Int or TypeKind.UInt)
+                {
+                    e.Op(v.Type.Kind == TypeKind.Int ? (i.Increment ? OpCode.INCL : OpCode.DECL) : (i.Increment ? OpCode.INCLU : OpCode.DECLU), v.Slot);
+                    break;
+                }
+                Assign(i.Target, i.Increment ? "+=" : "-=", new IntLiteral(i.Place, 1), i.Place);
+                break;
+            }
+            case CallStmt c:
+            {
+                var call = (CallExpr)c.Call;
+                var (m, args) = ResolveCall(call);
+                if (m.Result.Kind != TypeKind.Void)
+                    throw Error(c.Place, $"'{m.Decl.Name}' answers a {m.Result}: use it, or discard it with '_ ='");
+                EmitInvoke(m, args, call.Place);
+                break;
+            }
+            case DiscardStmt d:
+            {
+                var t = Infer(d.Value, null);
+                if (t.Kind == TypeKind.Void) throw Error(d.Place, "a method has no value to discard");
+                Emit(d.Value, null);
+                e.Op(t.IsObject ? OpCode.DROPR : t.Kind == TypeKind.Long ? OpCode.DROP2 : OpCode.DROP);
+                break;
+            }
+            case IfStmt i:
+            {
+                string otherwise = e.NewLabel();
+                JumpIf(i.Condition, false, otherwise);
+                Block(i.Then);
+                if (i.Else == null)
+                {
+                    e.Label(otherwise);
+                    break;
+                }
+                string end = e.NewLabel();
+                if (!e.EndsFlow) e.Jump(JumpKind.Always, end);
+                e.Label(otherwise);
+                Statement(i.Else);
+                e.Label(end);
+                break;
+            }
+            case WhileStmt w:
+            {
+                string body = e.NewLabel(), test = e.NewLabel(), end = e.NewLabel();
+                e.Jump(JumpKind.Always, test);
+                e.Label(body);
+                Loop(w.Body, end, test);
+                e.Label(test);
+                e.Place = w.Place;
+                JumpIf(w.Condition, true, body);
+                e.Label(end);
+                break;
+            }
+            case LoopStmt l:
+            {
+                string top = e.NewLabel(), end = e.NewLabel();
+                e.Label(top);
+                Loop(l.Body, end, top);
+                e.Jump(JumpKind.Always, top);
+                e.Label(end);
+                break;
+            }
+            case ForStmt f:
+            {
+                scopes.Add(new Dictionary<string, Variable>(StringComparer.Ordinal));
+                if (f.Init != null) Statement(f.Init);
+                string body = e.NewLabel(), step = e.NewLabel(), test = e.NewLabel(), end = e.NewLabel();
+                e.Jump(JumpKind.Always, test);
+                e.Label(body);
+                Loop(f.Body, end, step);
+                e.Label(step);
+                if (f.Step != null) Statement(f.Step);
+                e.Label(test);
+                e.Place = f.Place;
+                JumpIf(f.Condition, true, body);
+                e.Label(end);
+                scopes.RemoveAt(scopes.Count - 1);
+                break;
+            }
+            case SwitchStmt sw:
+                Switch(sw);
+                break;
+            case BreakStmt:
+                if (loops.Count == 0) throw Error(s.Place, "break outside a loop");
+                e.Jump(JumpKind.Always, loops[^1].Break);
+                break;
+            case ContinueStmt:
+                if (loops.Count == 0) throw Error(s.Place, "continue outside a loop");
+                e.Jump(JumpKind.Always, loops[^1].Continue);
+                break;
+            case ReturnStmt r:
+                if (method.Result.Kind == TypeKind.Void)
+                {
+                    if (r.Value != null) throw Error(r.Place, $"'{method.Decl.Name}' is a method: it returns no value");
+                    e.ReleaseAll();
+                    e.Op(OpCode.RET, "@" + argumentSlots);
+                    break;
+                }
+                if (r.Value == null) throw Error(r.Place, $"'{method.Decl.Name}' returns a {method.Result}");
+                EmitAs(r.Value, method.Result, "the value returned");
+                e.ReleaseAll();
+                e.Op(method.Result.Kind == TypeKind.Long ? OpCode.RET2 : OpCode.RET1, "@" + argumentSlots);
+                break;
+            default:
+                throw Error(s.Place, "a statement expected");
+        }
+    }
+
+    private void Loop(BlockStmt body, string breakLabel, string continueLabel)
+    {
+        loops.Add((breakLabel, continueLabel));
+        Block(body);
+        loops.RemoveAt(loops.Count - 1);
+    }
+
+    private void Assign(Expr target, string op, Expr value, SourcePlace place)
+    {
+        Named named;
+        Expr? index = null;
+        HType type;
+        if (target is IndexExpr ix)
+        {
+            if (Infer(ix.Target, null).Kind != TypeKind.Array) throw Error(place, "only an array's element can be assigned by index");
+            named = ArrayVariable(ix.Target);
+            if (named is VariableNamed { Variable.IsParam: true }) throw Error(place, "a value parameter's array may not be changed");
+            index = ix.Index;
+            type = TypeOfNamed(named).Element!;
+        }
+        else
+        {
+            named = target switch
+            {
+                NameExpr n => ResolveName(n),
+                MemberExpr m => ResolveMember(m),
+                _ => throw Error(place, "this cannot be assigned"),
+            };
+            if (named is not (VariableNamed or GlobalNamed)) throw Error(place, "this cannot be assigned (property setters are not supported yet)");
+            type = TypeOfNamed(named);
+        }
+
+        if (op == "=")
+        {
+            if (index != null) EmitIndex(index);
+            EmitAs(value, type, "the value assigned");
+            if (index != null) EmitArrayOp(named, store: true);
+            else Store(named);
+            return;
+        }
+
+        string binary = op[..^1];
+        if (index != null)
+        {
+            EmitIndex(index);
+            e.Op(OpCode.DUP);
+            EmitArrayOp(named, store: false);
+        }
+        else Load(named);
+
+        if (type.Kind == TypeKind.String)
+        {
+            if (binary != "+") throw Error(place, $"'{op}' is not defined on a string");
+            var vt = Emit(value, null);
+            if (vt.Kind is not (TypeKind.String or TypeKind.Char)) throw Error(value.Place, $"a {vt} does not join a string");
+            e.Op(vt.Kind == TypeKind.Char ? OpCode.SCATC : OpCode.SCAT);
+        }
+        else
+        {
+            var vt = Infer(value, type);
+            var work = binary is "&" or "|" && type.Kind == TypeKind.Byte && vt.Kind == TypeKind.Byte ? HType.Byte
+                : HType.Meet(type, vt) ?? throw Error(place, $"'{op}' is not defined on {type} and {vt}");
+            if (work.Kind == TypeKind.Long && binary is "&" or "|") throw Error(place, $"'{op}' on long is not supported yet");
+            Widen(type, work);
+            EmitAs(value, work, "the value");
+            e.Op(ArithmeticOp(binary, work, place));
+            // back into the target's type, checked (§7.2)
+            if (work.Kind == TypeKind.Long && type.Kind != TypeKind.Long)
+                e.Op(type.Kind == TypeKind.Int ? OpCode.NARROWI : OpCode.NARROWU);
+            if (type.Kind == TypeKind.Byte && work.Kind != TypeKind.Byte) e.Op(OpCode.CHKB);
+        }
+
+        if (index != null) EmitArrayOp(named, store: true);
+        else Store(named);
+    }
+
+    private void Switch(SwitchStmt sw)
+    {
+        var t = Infer(sw.Value, null);
+        if (t.Kind is TypeKind.Array or TypeKind.Void) throw Error(sw.Value.Place, $"a switch does not take a {t}");
+        var temp = NewLocal(" switch" + nextSlot, t, sw.Place);
+        Emit(sw.Value, null);
+        Store(new VariableNamed(temp));
+
+        string end = e.NewLabel();
+        var bodies = new List<string>();
+        var seen = new HashSet<(long, string?)>();
+        foreach (var c in sw.Cases)
+        {
+            string body = e.NewLabel();
+            bodies.Add(body);
+            foreach (var (low, high) in c.Labels)
+            {
+                var lo = CaseConstant(low, t);
+                if (high == null)
+                {
+                    if (!seen.Add((lo.Value, lo.Text))) throw Error(low.Place, "a constant appears in a second case");
+                    Load(new VariableNamed(temp));
+                    EmitConstant(lo, t);
+                    if (t.Kind == TypeKind.String)
+                    {
+                        e.Op(OpCode.SEQ);
+                        e.Jump(JumpKind.IfNotZero, body);
+                    }
+                    else if (t.Kind == TypeKind.Long)
+                    {
+                        e.Op(OpCode.EQL);
+                        e.Jump(JumpKind.IfNotZero, body);
+                    }
+                    else e.Jump(JumpKind.Compare, body, OpCode.JEQ);
+                    continue;
+                }
+                if (t.Kind is not (TypeKind.Byte or TypeKind.Char)) throw Error(low.Place, "a range is for byte and char switches");
+                var hi = CaseConstant(high, t);
+                if (hi.Value < lo.Value) throw Error(high.Place, "a range's ends ascend");
+                for (long v = lo.Value; v <= hi.Value; v++)
+                    if (!seen.Add((v, null))) throw Error(low.Place, "a constant appears in a second case");
+                string next = e.NewLabel();
+                Load(new VariableNamed(temp));
+                EmitConstant(lo, t);
+                e.Jump(JumpKind.Compare, next, OpCode.JLTU);
+                Load(new VariableNamed(temp));
+                EmitConstant(hi, t);
+                e.Jump(JumpKind.Compare, body, OpCode.JLEU);
+                e.Label(next);
+            }
+        }
+        string otherwise = sw.Default != null ? e.NewLabel() : end;
+        e.Jump(JumpKind.Always, otherwise);
+        for (int i = 0; i < sw.Cases.Count; i++)
+        {
+            e.Label(bodies[i]);
+            Block(sw.Cases[i].Body);
+            if (!e.EndsFlow) e.Jump(JumpKind.Always, end);
+        }
+        if (sw.Default != null)
+        {
+            e.Label(otherwise);
+            Block(sw.Default);
+        }
+        e.Label(end);
+    }
+
+    private Folded CaseConstant(Expr x, HType t)
+    {
+        var f = Fold(x) ?? throw Error(x.Place, "a case label is a constant");
+        var ft = TypeOfConstant(f, t);
+        if (!HType.Widens(ft, t) || (t.IsNumeric && !t.Holds(f.Value))) throw Error(x.Place, $"a case label of a {t} switch must be a {t}");
+        return f;
+    }
+
+    // ---- whether control can reach a statement's end (§7.12) ----
+
+    private static bool Completes(Stmt s) => s switch
+    {
+        ReturnStmt => false,
+        BlockStmt b => b.Statements.All(Completes),
+        IfStmt i => i.Else == null || Completes(i.Then) || Completes(i.Else),
+        LoopStmt l => Breaks(l.Body),
+        SwitchStmt sw => sw.Default == null || sw.Cases.Any(c => Completes(c.Body)) || Completes(sw.Default),
+        _ => true,
+    };
+
+    /// <summary>Whether a break in the statement leaves the loop around it.</summary>
+    private static bool Breaks(Stmt s) => s switch
+    {
+        BreakStmt => true,
+        BlockStmt b => b.Statements.Any(Breaks),
+        IfStmt i => Breaks(i.Then) || (i.Else != null && Breaks(i.Else)),
+        SwitchStmt sw => sw.Cases.Any(c => Breaks(c.Body)) || (sw.Default != null && Breaks(sw.Default)),
+        _ => false,
+    };
+}
