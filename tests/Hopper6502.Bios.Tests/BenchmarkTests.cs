@@ -26,16 +26,24 @@ public class BenchmarkTests
         m.Disk.Write("bin/cc", Builds.Applet("C/CC.asm").Image, true);
         m.Disk.Write("bin/vasm", Builds.Applet("VM/vasm.asm").Image, true);
         m.Disk.Write("bin/vm", Builds.Applet("VM/VM.asm").Image, true);
-        m.Disk.Write("bin/hasm", Builds.Applet("Hopper/VM/hasm.asm").Image, true);
-        m.Disk.Write("bin/hvm", Builds.Applet("Hopper/VM/hvm.asm").Image, true);
         m.Disk.Write("bin/edit", Builds.Applet("Editor/edit.asm").Image, true);
         m.Disk.Write("bin/ls", Builds.Applet("Commands/ls.asm").Image, true);
         m.Disk.Write("hello.c", Sample("C/Samples/hello.c"), false);
         m.Disk.Write("vhello.vma", Sample("VM/Samples/Hello.vma"), false);
         m.Disk.Write("vsieve.vma", Sample("VM/Samples/Sieve.vma"), false);
+        m.Disk.Write("text.txt", Encoding.ASCII.GetBytes(string.Concat(Enumerable.Range(0, 200).Select(i => $"line {i}\n"))), false);
+        m.Boot();
+        return m;
+    }
+
+    /// <summary>Hopper's VM on a card of its own, so the old VM's card (and its figures) stay as they were.</summary>
+    private static BiosMachine HopperMachine()
+    {
+        var m = new BiosMachine(boot: false);
+        m.Disk.Write("bin/hasm", Builds.Applet("Hopper/VM/hasm.asm").Image, true);
+        m.Disk.Write("bin/hvm", Builds.Applet("Hopper/VM/hvm.asm").Image, true);
         m.Disk.Write("hhello.hsa", Sample("Hopper/VM/Samples/Hello.hsa"), false);
         m.Disk.Write("hsieve.hsa", Sample("Hopper/VM/Samples/Sieve.hsa"), false);
-        m.Disk.Write("text.txt", Encoding.ASCII.GetBytes(string.Concat(Enumerable.Range(0, 200).Select(i => $"line {i}\n"))), false);
         m.Boot();
         return m;
     }
@@ -86,9 +94,10 @@ public class BenchmarkTests
         Report("vasm vhello", Measure(m, "vasm vhello"), Recorded.Vasm);
         Report("vasm vsieve (Sieve.vma, 148 lines)", Measure(m, "vasm vsieve"), Recorded.VasmSieve);
         Report("vhello (a VM program) through vm", Measure(m, "vhello"), Recorded.Vm);
-        Report("hasm hhello", Measure(m, "hasm hhello"), Recorded.Hasm);
-        Report("hasm hsieve (Sieve.hsa, 109 lines)", Measure(m, "hasm hsieve"), Recorded.HasmSieve);
-        Report("hvm hhello (a Hopper program)", Measure(m, "hvm hhello"), Recorded.Hvm);
+        var h = HopperMachine();
+        Report("hasm hhello", Measure(h, "hasm hhello"), Recorded.Hasm);
+        Report("hasm hsieve (Sieve.hsa, 109 lines)", Measure(h, "hasm hsieve"), Recorded.HasmSieve);
+        Report("hvm hhello (a Hopper program)", Measure(h, "hvm hhello"), Recorded.Hvm);
         Report("SYSTEST MATH (Long maths)", Measure(m, "systest MATH"), Recorded.Math);
         Report("SYSTEST HEAP (heap stress)", Measure(m, "systest HEAP"), Recorded.Heap);
         Report("systest CFILE (fputc, fwrite, fgetc, fread)", Measure(m, "systest CFILE"), Recorded.CFile);
@@ -199,9 +208,9 @@ public class BenchmarkTests
         public const long Vasm = 310_121;
         public const long VasmSieve = 876_494;
         public const long Vm = 158_822;
-        public const long Hasm = 330_784;
-        public const long HasmSieve = 779_662;
-        public const long Hvm = 328_577;
+        public const long Hasm = 329_208;
+        public const long HasmSieve = 778_086;
+        public const long Hvm = 312_417;
         public const long Math = 1_495_642;
         public const long Heap = 42_386_101;
         public const long EditOpen = 1_343_315;
