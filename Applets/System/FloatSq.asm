@@ -1,27 +1,10 @@
 unit FloatSq
 {
     // FloatMul's tables and its squares (apart to keep each file under 10,000 bytes: no
-    // pre-built image). Uses ZP's M0-M17, ACC and IDX (kept) and BIOSDISPATCH.
+    // pre-built image). Uses Float's registers by name (a friend) and ZP's M0-M17, ACC and IDX
+    // (kept) and BIOSDISPATCH.
+    uses "Float"
     friend FloatMul;
-
-    const byte memAllocate = 0x00;      // SysCall.MemAllocate
-
-    // Float's registers (Float.RoundPack takes the product in them)
-    const byte aSign  = ZP.M0;
-    const byte aExp   = ZP.M1;
-    const byte aMant0 = ZP.M2;
-    const byte aMant1 = ZP.M3;
-    const byte aMant2 = ZP.M4;
-    const byte aGuard = ZP.M5;
-    const byte bExp   = ZP.M7;
-    const byte bMant0 = ZP.M8;
-    const byte bMant1 = ZP.M9;
-    const byte bMant2 = ZP.M10;
-    const byte expL   = ZP.M12;
-    const byte expH   = ZP.M13;
-    const byte r1     = ZP.M15;
-    const byte r2     = ZP.M16;
-    const byte dest   = ZP.M17;
 
     // Mul's quarter squares, 512 bytes each from the page in tablePage, built by the first Mul
     // in the heap: sqLo, sqHi = i * i / 4 and nsqLo, nsqHi = (i - 255)^2 / 4 for i = 0..511, so
@@ -51,7 +34,7 @@ unit FloatSq
         STZ ZP.ACCL
         LDA #9                  // 0x0900: 2K and a page
         STA ZP.ACCH
-        LDX # memAllocate
+        LDX #0x00               // SysCall.MemAllocate
         bios();
         LDA #1
         if (C)
@@ -170,77 +153,77 @@ unit FloatSq
     // a2a2 (sq[a + a]: the pointers' a with Y = a)
     mulSquare()
     {
-        LDA expH
+        LDA Float.expH
         PHA
-        LDX expL                // (M12 and M13 are sC and sD)
+        LDX Float.expL                // (M12 and M13 are sC and sD)
         sqPointers();
-        LDA bMant0
+        LDA Float.bMant0
         STA sA
         STA sB
         EOR #0xFF
         STA sC
         STA sD
-        LDY bMant1              // a0 a1 at r1
+        LDY Float.bMant1              // a0 a1 at r1
         sqPair();
-        STA r1
-        STY r2
-        LDY bMant2              // a0 a2 at r2
+        STA Float.r1
+        STY Float.r2
+        LDY Float.bMant2              // a0 a2 at r2
         sqPair();
-        ADC r2
-        STA r2
+        ADC Float.r2
+        STA Float.r2
         TYA
         ADC #0
-        STA aMant0
-        LDA bMant1
+        STA Float.aMant0
+        LDA Float.bMant1
         STA sA
         STA sB
         EOR #0xFF
         STA sC
         STA sD
-        LDY bMant2              // a1 a2 at aMant0
+        LDY Float.bMant2              // a1 a2 at aMant0
         sqPair();
-        ADC aMant0
-        STA aMant0
+        ADC Float.aMant0
+        STA Float.aMant0
         TYA
         ADC #0
-        STA aMant1
-        STZ aMant2
-        ASL r1                  // twice
-        ROL r2
-        ROL aMant0
-        ROL aMant1
-        ROL aMant2
-        LDA bMant0              // the squares (LDA, STA and TAY keep C)
+        STA Float.aMant1
+        STZ Float.aMant2
+        ASL Float.r1                  // twice
+        ROL Float.r2
+        ROL Float.aMant0
+        ROL Float.aMant1
+        ROL Float.aMant2
+        LDA Float.bMant0              // the squares (LDA, STA and TAY keep C)
         STA sA
         STA sB
         TAY
         LDA [sA], Y
         STA q0
         LDA [sB], Y
-        ADC r1
-        STA r1
-        LDA bMant1
+        ADC Float.r1
+        STA Float.r1
+        LDA Float.bMant1
         STA sA
         STA sB
         TAY
         LDA [sA], Y
-        ADC r2
-        STA r2
+        ADC Float.r2
+        STA Float.r2
         LDA [sB], Y
-        ADC aMant0
-        STA aMant0
-        LDA bMant2
+        ADC Float.aMant0
+        STA Float.aMant0
+        LDA Float.bMant2
         STA sA
         STA sB
         TAY
         LDA [sA], Y
-        ADC aMant1
-        STA aMant1
+        ADC Float.aMant1
+        STA Float.aMant1
         LDA [sB], Y
-        ADC aMant2
-        STA aMant2
+        ADC Float.aMant2
+        STA Float.aMant2
         PLA
-        STA expH
+        STA Float.expH
         mulDone();
     }
 
@@ -264,30 +247,30 @@ unit FloatSq
     // aMant2..0 and aGuard; expL = X (one up for a product in [2, 4)); aSign again (M0 was sA)
     mulDone()
     {
-        LDA aMant2
+        LDA Float.aMant2
         if (MI)
         {
             INX                 // in [2, 4)
-            if (Z) { INC expH }
+            if (Z) { INC Float.expH }
         }
         else
         {
-            ASL r1              // (q0 is only sticky)
-            ROL r2
-            ROL aMant0
-            ROL aMant1
-            ROL aMant2
+            ASL Float.r1              // (q0 is only sticky)
+            ROL Float.r2
+            ROL Float.aMant0
+            ROL Float.aMant1
+            ROL Float.aMant2
         }
-        STX expL
-        LDA r1
+        STX Float.expL
+        LDA Float.r1
         ORA q0
         if (NZ) { LDA #1 }      // sticky
-        ORA r2
-        STA aGuard
+        ORA Float.r2
+        STA Float.aGuard
         LDA ZP.NEXT3
         EOR ZP.TOP3
         AND #0x80
-        STA aSign
+        STA Float.aSign
     }
 
     // A = the low byte, Y = the high byte of the pointers' a x Y, C clear

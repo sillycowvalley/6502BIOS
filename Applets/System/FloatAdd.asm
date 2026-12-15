@@ -5,23 +5,6 @@ unit FloatAdd
     // TOP, NEXT and M0-M17.
     uses "Float"
 
-    // Float's registers (Float.RoundPack takes the sum in them)
-    const byte aSign  = ZP.M0;
-    const byte aExp   = ZP.M1;
-    const byte aMant0 = ZP.M2;
-    const byte aMant1 = ZP.M3;
-    const byte aMant2 = ZP.M4;
-    const byte aGuard = ZP.M5;
-    const byte bSign  = ZP.M6;
-    const byte bExp   = ZP.M7;
-    const byte bMant0 = ZP.M8;
-    const byte bMant1 = ZP.M9;
-    const byte bMant2 = ZP.M10;
-    const byte bGuard = ZP.M11;
-    const byte expL   = ZP.M12;
-    const byte expH   = ZP.M13;
-    const byte r0     = ZP.M14;
-    const byte dest   = ZP.M17;
 
     // NEXT = NEXT + TOP, as Float.Add
     Add()
@@ -59,7 +42,7 @@ unit FloatAdd
         ASL A
         LDA ZP.NEXT3
         ROL A
-        STA aExp
+        STA Float.aExp
         DEC A
         CMP #0xFE
         if (NC)
@@ -68,7 +51,7 @@ unit FloatAdd
             ASL A
             LDA ZP.TOP3
             ROL A
-            STA bExp
+            STA Float.bExp
             DEC A
             CMP #0xFE
         }
@@ -78,7 +61,7 @@ unit FloatAdd
     // the float at dest = the one at Y with A for its top byte. C set
     copyOut()
     {
-        LDX dest
+        LDX Float.dest
         STA ZP.NEXT3, X
         LDA 0x0002, Y
         STA ZP.NEXT2, X
@@ -96,11 +79,11 @@ unit FloatAdd
         ASL A
         LDA ZP.TOP3
         ROL A
-        STA bExp
-        LDA bExp                // x + 0 = x (a zero or a denormal counts as 0)
+        STA Float.bExp
+        LDA Float.bExp                // x + 0 = x (a zero or a denormal counts as 0)
         if (Z)
         {
-            LDX aExp
+            LDX Float.aExp
             DEX
             CPX #0xFE
             if (NC)
@@ -111,22 +94,22 @@ unit FloatAdd
                 return;
             }
         }
-        LDA aExp                // 0 + y = y (its sign as added)
+        LDA Float.aExp                // 0 + y = y (its sign as added)
         if (Z)
         {
-            LDX bExp
+            LDX Float.bExp
             DEX
             CPX #0xFE
             if (NC)
             {
                 LDY # ZP.TOP0
-                LDA bSign
+                LDA Float.bSign
                 copyOut();
                 return;
             }
         }
-        LDX dest                // the rest as Float does it
-        LDA bSign
+        LDX Float.dest                // the rest as Float does it
+        LDA Float.bSign
         EOR ZP.TOP3
         AND #0x80
         if (Z)
@@ -140,71 +123,71 @@ unit FloatAdd
     // the float at dest (X) = NEXT + TOP with TOP's sign flipped by A (0x80 to subtract)
     addSigned()
     {
-        STX dest
+        STX Float.dest
         EOR ZP.TOP3
-        STA bSign               // (bit 7: b's sign)
+        STA Float.bSign               // (bit 7: b's sign)
         expsSpecial();
         if (C)
         {
             addSpecial();
             return;
         }
-        LDA bSign
+        LDA Float.bSign
         EOR ZP.NEXT3
-        STA bSign               // bit 7: the signs differ (the sizes subtract)
+        STA Float.bSign               // bit 7: the signs differ (the sizes subtract)
         LDA ZP.NEXT3
         AND #0x80
-        STA aSign
-        STZ expH
-        STZ bGuard
+        STA Float.aSign
+        STZ Float.expH
+        STZ Float.bGuard
         SEC                     // a = the one with the larger exponent
-        LDA aExp
-        SBC bExp
+        LDA Float.aExp
+        SBC Float.bExp
         if (C)
         {
             TAX                 // X = the exponent difference
-            LDA aExp
-            STA expL
+            LDA Float.aExp
+            STA Float.expL
             LDA ZP.NEXT0
-            STA aMant0
+            STA Float.aMant0
             LDA ZP.NEXT1
-            STA aMant1
+            STA Float.aMant1
             LDA ZP.NEXT2
             ORA #0x80
-            STA aMant2
+            STA Float.aMant2
             LDA ZP.TOP0
-            STA bMant0
+            STA Float.bMant0
             LDA ZP.TOP1
-            STA bMant1
+            STA Float.bMant1
             LDA ZP.TOP2
             ORA #0x80
-            STA bMant2
+            STA Float.bMant2
         }
         else
         {
             EOR #0xFF           // C is clear: bExp - aExp
             ADC #1
             TAX
-            LDA bExp
-            STA expL
-            LDA aSign           // a is TOP
-            EOR bSign
+            LDA Float.bExp
+            STA Float.expL
+            LDA Float.aSign           // a is TOP
+            EOR Float.bSign
             AND #0x80
-            STA aSign
+            STA Float.aSign
             LDA ZP.TOP0
-            STA aMant0
+            STA Float.aMant0
             LDA ZP.TOP1
-            STA aMant1
+            STA Float.aMant1
             LDA ZP.TOP2
             ORA #0x80
-            STA aMant2
+            STA Float.aMant2
             LDA ZP.NEXT0
-            STA bMant0
+            STA Float.bMant0
             LDA ZP.NEXT1
-            STA bMant1
+            STA Float.bMant1
             LDA ZP.NEXT2
             ORA #0x80
-            STA bMant2
+            STA Float.bMant2
         }
         CPX #8
         if (C)
@@ -212,7 +195,7 @@ unit FloatAdd
             CPX #26
             if (C)
             {
-                STZ aGuard
+                STZ Float.aGuard
                 Float.RoundPack();    // b is too small to matter
                 return;
             }
@@ -220,15 +203,15 @@ unit FloatAdd
             {
                 CPX #8
                 if (NC) { break; }
-                LDA bGuard
+                LDA Float.bGuard
                 if (NZ) { LDA #1 }  // what falls off the guard is only sticky
-                ORA bMant0
-                STA bGuard
-                LDA bMant1
-                STA bMant0
-                LDA bMant2
-                STA bMant1
-                STZ bMant2
+                ORA Float.bMant0
+                STA Float.bGuard
+                LDA Float.bMant1
+                STA Float.bMant0
+                LDA Float.bMant2
+                STA Float.bMant1
+                STZ Float.bMant2
                 TXA
                 SBC #8          // C is set (X >= 8)
                 TAX
@@ -236,18 +219,18 @@ unit FloatAdd
             CPX #0
             if (NZ)
             {
-                LDA bGuard      // then bits, the guard in A
+                LDA Float.bGuard      // then bits, the guard in A
                 loop
                 {
-                    LSR bMant2
-                    ROR bMant1
-                    ROR bMant0
+                    LSR Float.bMant2
+                    ROR Float.bMant1
+                    ROR Float.bMant0
                     ROR A
                     if (C) { ORA #1 }   // the sticky bit
                     DEX
                     if (Z) { break; }
                 }
-                STA bGuard
+                STA Float.bGuard
             }
         }
         else
@@ -258,44 +241,44 @@ unit FloatAdd
                 LDA #0          // bits into the guard (A): none falls off it
                 loop
                 {
-                    LSR bMant2
-                    ROR bMant1
-                    ROR bMant0
+                    LSR Float.bMant2
+                    ROR Float.bMant1
+                    ROR Float.bMant0
                     ROR A
                     DEX
                     if (Z) { break; }
                 }
-                STA bGuard
+                STA Float.bGuard
             }
         }
-        BIT bSign
+        BIT Float.bSign
         if (PL)
         {
-            LDA bGuard          // (a's guard is 0: a is not shifted)
-            STA aGuard
+            LDA Float.bGuard          // (a's guard is 0: a is not shifted)
+            STA Float.aGuard
             CLC
-            LDA aMant0
-            ADC bMant0
-            STA aMant0
-            LDA aMant1
-            ADC bMant1
-            STA aMant1
-            LDA aMant2
-            ADC bMant2
-            STA aMant2
+            LDA Float.aMant0
+            ADC Float.bMant0
+            STA Float.aMant0
+            LDA Float.aMant1
+            ADC Float.bMant1
+            STA Float.aMant1
+            LDA Float.aMant2
+            ADC Float.bMant2
+            STA Float.aMant2
             if (C)
             {
-                ROR aMant2      // C is set: the carry becomes the top bit
-                ROR aMant1
-                ROR aMant0
-                ROR aGuard
+                ROR Float.aMant2      // C is set: the carry becomes the top bit
+                ROR Float.aMant1
+                ROR Float.aMant0
+                ROR Float.aGuard
                 if (C)
                 {
-                    LDA aGuard  // the sticky bit
+                    LDA Float.aGuard  // the sticky bit
                     ORA #1
-                    STA aGuard
+                    STA Float.aGuard
                 }
-                INC expL
+                INC Float.expL
             }
             Float.RoundPack();
             return;
@@ -303,46 +286,46 @@ unit FloatAdd
         // different signs: a - b, negated (with b's sign) if |a| < |b|
         SEC
         LDA #0                  // (a's guard is 0)
-        SBC bGuard
-        STA aGuard
-        LDA aMant0
-        SBC bMant0
-        STA aMant0
-        LDA aMant1
-        SBC bMant1
-        STA aMant1
-        LDA aMant2
-        SBC bMant2
-        STA aMant2
+        SBC Float.bGuard
+        STA Float.aGuard
+        LDA Float.aMant0
+        SBC Float.bMant0
+        STA Float.aMant0
+        LDA Float.aMant1
+        SBC Float.bMant1
+        STA Float.aMant1
+        LDA Float.aMant2
+        SBC Float.bMant2
+        STA Float.aMant2
         if (NC)
         {
             LDX #0              // |a| < |b| (equal exponents, so the guards are 0)
             TXA
-            SBC aMant0          // C is clear: 0 - x - 1, then + 1 below
-            STA aMant0
+            SBC Float.aMant0          // C is clear: 0 - x - 1, then + 1 below
+            STA Float.aMant0
             TXA
-            SBC aMant1
-            STA aMant1
+            SBC Float.aMant1
+            STA Float.aMant1
             TXA
-            SBC aMant2
-            STA aMant2
-            INC aMant0
+            SBC Float.aMant2
+            STA Float.aMant2
+            INC Float.aMant0
             if (Z)
             {
-                INC aMant1
-                if (Z) { INC aMant2 }
+                INC Float.aMant1
+                if (Z) { INC Float.aMant2 }
             }
-            LDA aSign
+            LDA Float.aSign
             EOR #0x80
-            STA aSign
-            LDA aMant2
+            STA Float.aSign
+            LDA Float.aMant2
         }
-        ORA aMant1
-        ORA aMant0
-        ORA aGuard
+        ORA Float.aMant1
+        ORA Float.aMant0
+        ORA Float.aGuard
         if (Z)
         {
-            LDX dest            // x - x = +0
+            LDX Float.dest            // x - x = +0
             STZ ZP.NEXT3, X
             STZ ZP.NEXT2, X
             STZ ZP.NEXT1, X
@@ -351,23 +334,23 @@ unit FloatAdd
             return;
         }
         LDX #0                  // normalise: X = the shifts, mant2 in A
-        LDA aMant2
+        LDA Float.aMant2
         loop
         {
             if (MI) { break; }
             INX
-            ASL aGuard
-            ROL aMant0
-            ROL aMant1
+            ASL Float.aGuard
+            ROL Float.aMant0
+            ROL Float.aMant1
             ROL A
         }
-        STA aMant2
-        STX r0
-        LDA expL
+        STA Float.aMant2
+        STX Float.r0
+        LDA Float.expL
         SEC
-        SBC r0
-        STA expL
-        if (NC) { DEC expH }
+        SBC Float.r0
+        STA Float.expL
+        if (NC) { DEC Float.expH }
         Float.RoundPack();
     }
 
