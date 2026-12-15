@@ -23,10 +23,10 @@ unit CFloat
         nextToTop();
     }
 
-    // TOP = NEXT op TOP
-    Add() { Float.Add(); nextToTop(); }
-    Sub() { Float.Sub(); nextToTop(); }
-    Mul() { Float.Mul(); nextToTop(); }
+    // TOP = NEXT op TOP (Float writes the result to TOP itself)
+    Add() { LDX # Float.ToTop  Float.AddTo(); }
+    Sub() { LDX # Float.ToTop  Float.SubTo(); }
+    Mul() { LDX # Float.ToTop  Float.MulTo(); }
     Div() { Float.Div(); nextToTop(); }
 
     // printf's %f: prints the float in TOP with A digits after the point
