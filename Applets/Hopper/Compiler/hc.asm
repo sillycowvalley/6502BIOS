@@ -6,9 +6,14 @@
 // lower case (Install /usr puts the library there so; the BIOS's names are case-sensitive); any other is looked for beside the file that uses it,
 // then beside the program. A file is read once however many files use it.
 //
-// name.hsy: "HSY" and a version byte (0); the names (2 bytes: how many; each its length and
+// Then it reads each file's top level (Decls): its unit's name and its declarations.
+//
+// name.hsy: "HSY" and a version byte (1); the names (2 bytes: how many; each its length and
 // letters); the files (1 byte: how many; each its path, as a length and its characters, then its
-// token stream's length in 2 bytes and the stream, Tokens.asm).
+// token stream's length in 2 bytes and the stream, Tokens.asm); for each file, its unit (its name,
+// 1 if a program, how many declarations in 2 bytes, their tables' length in 2 bytes and the
+// tables, Decls.asm); then the files' numbers in the order the IDE declares them (each after the
+// files it uses).
 program HC
 {
     #define CPU_65C02S
@@ -25,6 +30,7 @@ program HC
     uses "Names"
     uses "FloatLiteral"
     uses "Lexer"
+    uses "Decls"
 
 
     // zero page: hc 0x59-0x5F and 0x88-0x96, Lexer 0x60-0x6F and 0x80-0x87, Names 0x70-0x7F,
@@ -69,6 +75,19 @@ program HC
     const byte[] fileTokH   = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
     const byte[] fileEndL   = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
     const byte[] fileEndH   = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+    // each file's unit: its name, program or not, its declarations and their tables
+    const byte[] unitNameL  = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+    const byte[] unitNameH  = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+    const byte[] unitKind   = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+    const byte[] declCountL = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+    const byte[] declCountH = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+    const byte[] declL      = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+    const byte[] declH      = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+    const byte[] declEndL   = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+    const byte[] declEndH   = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+    // the files in the order the IDE declares them: each after the files it uses
+    const byte[] declareOrder = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+    const byte[] declaredCount = { 0 };
 
     // paths: being made, and the program's folder
     const byte[] path = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
@@ -81,7 +100,7 @@ program HC
                                 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
     const byte[] hsyName = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                              0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
-    const byte[] header = { 'H', 'S', 'Y', 0, 0, 0 };
+    const byte[] header = { 'H', 'S', 'Y', 1, 0, 0 };
 
     const string root        = "/usr/include/hopper";
     const string extHs       = ".hs";
@@ -182,8 +201,9 @@ program HC
         STZ programDir, X
         TXA
         if (Z) { LDA #'/' STA programDir STZ programDir+1 }   // the root
-        // read it, and the units it uses
+        // read it, and the units it uses; then each one's top level
         readFile();
+        declarations();
         write();
         LDA #(msgWrote % 256)
         LDY #(msgWrote / 256)
@@ -561,6 +581,11 @@ program HC
             PLA
             STA scanL
         }
+        // declared after the files it uses
+        LDX declaredCount
+        LDA current
+        STA declareOrder, X
+        INC declaredCount
     }
 
     // C set if the path at STR is normal's, letter case aside
@@ -946,6 +971,78 @@ program HC
         stop();
     }
 
+    // ---- the declarations ----
+
+    // each file's top level into its unit's tables, after the tokens
+    declarations()
+    {
+        LDA tokensL
+        STA Decls.outL
+        LDA tokensH
+        STA Decls.outH
+        LDA blockEndL
+        STA Decls.limitL
+        LDA blockEndH
+        STA Decls.limitH
+        STZ i
+        loop
+        {
+            LDX i
+            CPX fileCount
+            if (Z) { break; }
+            STX current
+            LDA Decls.outL
+            STA declL, X
+            LDA Decls.outH
+            STA declH, X
+            LDA fileTokL, X
+            LDY fileTokH, X
+            Decls.Read();
+            if (NC) { declError(); }
+            LDX i
+            LDA Decls.UnitNameL
+            STA unitNameL, X
+            LDA Decls.UnitNameH
+            STA unitNameH, X
+            LDA Decls.isProgram
+            STA unitKind, X
+            LDA Decls.DeclsL
+            STA declCountL, X
+            LDA Decls.DeclsH
+            STA declCountH, X
+            LDA Decls.outL
+            STA declEndL, X
+            LDA Decls.outH
+            STA declEndH, X
+            INC i
+        }
+    }
+
+    // "path(line): message" for Decls' error, then stop
+    declError()
+    {
+        ErrorFile.Start();
+        LDX current
+        LDA filePathL, X
+        LDY filePathH, X
+        text();
+        LDA #'('
+        Print.Char();
+        Decls.Line();
+        Long.Print();
+        LDA #')'
+        Print.Char();
+        LDA #':'
+        Print.Char();
+        LDA #' '
+        Print.Char();
+        LDA Decls.ErrorL
+        LDY Decls.ErrorH
+        text();
+        Print.NewLine();
+        stop();
+    }
+
     // ---- writing name.hsy ----
 
     write()
@@ -1077,6 +1174,62 @@ program HC
             if (NC) { cannotWrite(); }
             INC i
         }
+        // the units
+        STZ i
+        loop
+        {
+            LDX i
+            CPX fileCount
+            if (Z) { break; }
+            LDA unitNameL, X
+            STA header
+            LDA unitNameH, X
+            STA header+1
+            LDA unitKind, X
+            STA header+2
+            LDA declCountL, X
+            STA header+3
+            LDA declCountH, X
+            STA header+4
+            LDA #(header % 256)
+            LDY #(header / 256)
+            LDX #5
+            append();
+            LDX i
+            SEC
+            LDA declEndL, X
+            SBC declL, X
+            STA header
+            LDA declEndH, X
+            SBC declH, X
+            STA header+1
+            LDA #(header % 256)
+            LDY #(header / 256)
+            LDX #2
+            append();
+            LDX i
+            LDA header
+            STA File.TransferLengthL
+            LDA header+1
+            STA File.TransferLengthH
+            LDA declL, X
+            STA File.SectorSourceL
+            LDA declH, X
+            STA File.SectorSourceH
+            LDA File.TransferLengthL
+            ORA File.TransferLengthH
+            if (NZ)
+            {
+                File.AppendStream();
+                if (NC) { cannotWrite(); }
+            }
+            INC i
+        }
+        // the order the units are declared in
+        LDA #(declareOrder % 256)
+        LDY #(declareOrder / 256)
+        LDX fileCount
+        append();
         LDA # File.Flags.Data
         File.EndSave();
         if (NC) { cannotWrite(); }
