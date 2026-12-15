@@ -64,6 +64,7 @@ public class Hc2Tests
     [InlineData("Benchmarks/NRL.hs")]
     [InlineData("Benchmarks/Crunch.hs")]
     [InlineData("Benchmarks/Mandelbrot.hs")]
+    [InlineData("Benchmarks/FMandelbrot.hs")]
     public void Hc2WritesTheIdesInstructions(string program)
     {
         string name = Path.GetFileNameWithoutExtension(program).ToLowerInvariant();

@@ -231,6 +231,11 @@ unit Gen
     }
 
     // the code that widens a value of type A to type X (Widen)
+    Widen()
+    {
+        widen();
+    }
+
     widen()
     {
         STA t0
@@ -239,11 +244,21 @@ unit Gen
         CMP #Types.KFloat
         if (Z)
         {
+            // to a float: an int or uint first to a long, then FFROML
             LDA t0
             Types.Kind();
             CMP #Types.KFloat
             if (Z) { return; }
-            NotYet();
+            CMP #Types.KLong
+            if (NZ)
+            {
+                CMP #Types.KInt
+                if (Z) { LDA #OpCodes.ExtOpCode.WIDEN } else { LDA #OpCodes.ExtOpCode.WIDENU }
+                extOp();
+            }
+            LDA #OpCodes.ExtOpCode.FFROML
+            extOp();
+            return;
         }
         CMP #Types.KLong
         if (NZ) { return; }
@@ -959,9 +974,19 @@ unit Gen
     // the arithmetic op of the binary x (ArithmeticOp: its operator, its work type)
     arithmetic()
     {
+        LDY #Ast.D
+        LDA [x], Y
+        TAX
         LDY #Ast.E
         LDA [x], Y
         AND #0x7F
+        Arithmetic();
+    }
+
+    // the arithmetic op A (a symbol) in the type X (ArithmeticOp)
+    Arithmetic()
+    {
+        STX work
         CMP #Tokens.SAnd
         if (Z) { LDA #OpCodes.OpCode.AND Op(); return; }
         CMP #Tokens.SOr
@@ -975,8 +1000,7 @@ unit Gen
         SEC
         SBC #Tokens.SPlus           // 0 + 1 - 2 * 3 / 4 %
         STA t0
-        LDY #Ast.D
-        LDA [x], Y
+        LDA work
         Types.Kind();
         CMP #Types.KInt
         if (Z) { LDX t0 LDA intOps, X Op(); return; }
@@ -1014,9 +1038,10 @@ unit Gen
     // the comparison A (its place) that leaves a bool, in the type work (CompareOp)
     compareOp()
     {
-        TAX
+        PHA
         LDA work
         Types.Kind();
+        PLX
         CMP #Types.KFloat
         if (Z) { LDA floatCompares, X extOp(); return; }
         CMP #Types.KLong

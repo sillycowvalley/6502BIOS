@@ -1078,6 +1078,27 @@ unit Expr
                 literal();
                 return;
             }
+            case Ast.XFloat:
+            {
+                LDY #Ast.A
+                LDA [x], Y
+                STA FValue0
+                INY
+                LDA [x], Y
+                STA FValue1
+                INY
+                LDA [x], Y
+                STA FValue2
+                INY
+                LDA [x], Y
+                STA FValue3
+                LDA #Types.Float
+                STA FType
+                LDA #1
+                STA FLiteral
+                SEC
+                return;
+            }
             case Ast.XChar:
             {
                 LDY #Ast.A
@@ -1403,6 +1424,96 @@ unit Expr
         LDA #(errUnary % 256)
         LDY #(errUnary / 256)
         fail();
+    }
+
+    // F (an integer) as a float: its bits, the nearest single (ties to even) (FloatBits)
+    ToFloat()
+    {
+        LDA #Types.Float
+        STA FType
+        LDA FValue3
+        AND #0x80
+        STA t3                      // the sign
+        if (NZ)
+        {
+            SEC
+            LDA #0
+            SBC FValue0
+            STA FValue0
+            LDA #0
+            SBC FValue1
+            STA FValue1
+            LDA #0
+            SBC FValue2
+            STA FValue2
+            LDA #0
+            SBC FValue3
+            STA FValue3
+        }
+        LDA FValue0
+        ORA FValue1
+        ORA FValue2
+        ORA FValue3
+        if (Z) { return; }          // 0: all bits 0
+        // normalise: bit 31 set, the exponent 127 + 31 less each shift
+        LDA #(127 + 31)
+        STA t2
+        loop
+        {
+            LDA FValue3
+            if (MI) { break; }
+            ASL FValue0
+            ROL FValue1
+            ROL FValue2
+            ROL FValue3
+            DEC t2
+        }
+        // 24 bits kept (FValue1..3), FValue0 rounds: above half up, half to even
+        LDA FValue0
+        CMP #0x80
+        if (Z)
+        {
+            LDA FValue1
+            AND #1
+            if (NZ) { roundUp(); }
+        }
+        else
+        {
+            if (C) { roundUp(); }
+        }
+        // sign, exponent (8 bits), mantissa (23 bits, the top bit dropped)
+        LDA FValue1
+        STA FValue0
+        LDA FValue2
+        STA FValue1
+        LDA FValue3
+        ASL A                       // the top bit out
+        LSR t2                      // the exponent's low bit into C
+        ROR A
+        STA FValue2
+        LDA t2
+        ORA t3
+        STA FValue3
+    }
+
+    // FValue1..3 + 1 (a carry out: 2^24, the exponent one more)
+    roundUp()
+    {
+        INC FValue1
+        if (Z)
+        {
+            INC FValue2
+            if (Z)
+            {
+                INC FValue3
+                if (Z)
+                {
+                    LDA #0x80
+                    STA FValue3
+                    INC t2
+                }
+            }
+        }
     }
 
     // ---- constants ----

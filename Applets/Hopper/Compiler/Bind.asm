@@ -763,31 +763,78 @@ unit Bind
         Expr.CloseScope();
     }
 
-    // ++ and --: an int or uint variable's INCL and DECL; anything else later
+    // ++ and --: an int or uint variable's INCL and DECL; anything else target += 1 (a 1 made for
+    // it in B), as Assign does it
     incDec()
     {
+        LDA Expr.xL
+        PHA
+        LDA Expr.xH
+        PHA
         LDY #Ast.A
         Expr.Down();
         Expr.KindOf();
         CMP #Ast.XName
-        if (NZ) { Expr.NotYet(); }
-        targetName();
-        LDY #Ast.Bind
+        if (Z)
+        {
+            targetName();
+            LDY #Ast.Bind
+            LDA [Expr.x], Y
+            CMP #BVariable
+            if (Z)
+            {
+                LDX Expr.NamedL
+                Expr.VarAt();
+                LDY #Expr.VRef
+                LDA [Expr.q], Y
+                if (Z)
+                {
+                    LDY #Expr.VType
+                    LDA [Expr.q], Y
+                    CMP #Types.Int
+                    if (Z) { PLA PLA return; }
+                    CMP #Types.UInt
+                    if (Z) { PLA PLA return; }
+                }
+            }
+        }
+        PLA
+        STA Expr.xH
+        PLA
+        STA Expr.xL
+        // the 1
+        LDY #Ast.Line
         LDA [Expr.x], Y
-        CMP #BVariable
-        if (NZ) { Expr.NotYet(); }
-        LDX Expr.NamedL
-        Expr.VarAt();
-        LDY #Expr.VRef
-        LDA [Expr.q], Y
-        if (NZ) { Expr.NotYet(); }
-        LDY #Expr.VType
-        LDA [Expr.q], Y
-        CMP #Types.Int
-        if (Z) { return; }
-        CMP #Types.UInt
-        if (Z) { return; }
-        Expr.NotYet();
+        STA ZP.TOP0
+        INY
+        LDA [Expr.x], Y
+        STA ZP.TOP1
+        LDA #Ast.XInt
+        Ast.New();
+        if (NC) { Pass.OutOfMemory(); }
+        LDY #Ast.A
+        LDA #1
+        STA [Ast.Node], Y
+        LDY #Ast.B
+        LDA Ast.NodeL
+        STA [Expr.x], Y
+        INY
+        LDA Ast.NodeH
+        STA [Expr.x], Y
+        // the target, then += or -=
+        LDY #Ast.E
+        LDA [Expr.x], Y
+        PHA
+        LDA #(Tokens.TSymbol + Tokens.SPlusEq)
+        STA [Expr.x], Y
+        assign();
+        LDY #Ast.E
+        PLA
+        STA [Expr.x], Y
+        if (NZ) { return; }
+        LDY #Ast.D
+        LDA #Tokens.SMinus
+        STA [Expr.x], Y
     }
 
     // target = value, target op= value (Assign): a variable, a global, an array variable's
@@ -866,14 +913,163 @@ unit Bind
         LDY #Ast.E
         LDA [Expr.x], Y
         CMP #(Tokens.TSymbol + Tokens.SAssign)
-        if (NZ) { Expr.NotYet(); }  // op=: later
+        if (Z)
+        {
+            LDY #Ast.D
+            LDA #0
+            STA [Expr.x], Y
+            LDY #Ast.Type
+            LDA [Expr.x], Y
+            PHA
+            LDY #Ast.B
+            Expr.Down();
+            PLA
+            EmitAs();
+            return;
+        }
+        // op=: the operator (D), the type it works in (C)
+        SEC
+        SBC #Tokens.TSymbol
+        TAX
+        LDA compoundOps, X
+        LDY #Ast.D
+        STA [Expr.x], Y
+        operate();
+    }
+
+    // each op='s operator (by its symbol): += -= *= /= %= &= |=
+    const byte[] compoundOps = { 0, 0, Tokens.SPlus, Tokens.SMinus, Tokens.STimes, Tokens.SDivide, Tokens.SMod,
+                                 Tokens.SAnd, Tokens.SOr };
+
+    const string errCompound = "the operator is not defined on these types";
+
+    // the statement x: target (its type Type) op= value (B), the operator D (OperateAndNarrow):
+    // the type it works in written in C, the value as that type
+    operate()
+    {
         LDY #Ast.Type
         LDA [Expr.x], Y
+        CMP #Types.String
+        if (Z)
+        {
+            LDY #Ast.D
+            LDA [Expr.x], Y
+            CMP #Tokens.SPlus
+            if (NZ) { badCompound(); }
+            LDY #Ast.B
+            Expr.Down();
+            LDA #Types.None
+            Emit();
+            CMP #Types.String
+            if (Z) { return; }
+            CMP #Types.Char
+            if (Z) { return; }
+            badCompound();
+        }
+        LDY #Ast.D
+        LDA [Expr.x], Y
+        STA Expr.t2                 // the operator
+        LDY #Ast.Type
+        LDA [Expr.x], Y
+        STA Expr.t3                 // the target's type
+        LDA Expr.xL
+        PHA
+        LDA Expr.xH
+        PHA
+        LDY #Ast.B
+        Expr.Down();
+        LDA Expr.t3
+        STA Expr.expected
+        Expr.Infer();               // vt
+        STA ZP.TOP1
+        PLA
+        STA Expr.xH
+        PLA
+        STA Expr.xL
+        LDY #Ast.D
+        LDA [Expr.x], Y
+        STA Expr.t2
+        LDY #Ast.Type
+        LDA [Expr.x], Y
+        STA Expr.t3
+        // a float: the target's, if vt widens to it and the operator is + - * /
+        CMP #Types.Float
+        if (Z)
+        {
+            LDA ZP.TOP1
+            LDX #Types.Float
+            Types.Widens();
+            if (NC) { badCompound(); }
+            LDA Expr.t2
+            CMP #Tokens.SMod
+            if (Z) { badCompound(); }
+            Expr.isBitwise();
+            if (C) { badCompound(); }
+            LDA #Types.Float
+            workIs();
+            return;
+        }
+        LDA ZP.TOP1
+        CMP #Types.Float
+        if (Z) { badCompound(); }
+        LDA Expr.t2
+        Expr.isBitwise();
+        if (C)
+        {
+            LDA Expr.t3
+            Types.Kind();
+            CMP #Types.KFlags
+            if (Z)
+            {
+                LDA ZP.TOP1
+                LDX Expr.t3
+                Types.SameAs();
+                if (C) { LDA Expr.t3 workIs(); return; }
+            }
+            LDA Expr.t3
+            CMP #Types.Byte
+            if (Z)
+            {
+                LDA ZP.TOP1
+                CMP #Types.Byte
+                if (Z) { workIs(); return; }
+            }
+        }
+        LDA Expr.t3
+        LDX ZP.TOP1
+        Types.Meet();
+        CMP #Types.None
+        if (Z) { badCompound(); }
+        PHA
+        Types.Kind();
+        CMP #Types.KLong
+        if (Z)
+        {
+            LDA Expr.t2
+            Expr.isBitwise();
+            if (C) { LDA #(Expr.errLongBits % 256) LDY #(Expr.errLongBits / 256) Expr.fail(); }
+        }
+        PLA
+        workIs();
+    }
+
+    // the work type A written (C), the value bound as it
+    workIs()
+    {
+        LDY #Ast.C
+        STA [Expr.x], Y
         PHA
         LDY #Ast.B
         Expr.Down();
         PLA
         EmitAs();
+    }
+
+    badCompound()
+    {
+        LDA #(errCompound % 256)
+        LDY #(errCompound / 256)
+        Expr.fail();
     }
 
     // a local: its type, its starting value as that type, then its name in scope (NewLocal)
@@ -1172,7 +1368,22 @@ unit Bind
         PLA
         STA Expr.expected
         Expr.Fold();
-        if (C) { folded(); typeOf(); return; }
+        if (C)
+        {
+            // an integer where a float is wanted: its float's bits
+            LDY #Ast.Type
+            LDA [Expr.x], Y
+            CMP #Types.Float
+            if (Z)
+            {
+                LDA Expr.FType
+                Types.IsNumeric();
+                if (C) { Expr.ToFloat(); }
+            }
+            folded();
+            typeOf();
+            return;
+        }
         Expr.KindOf();
         switch (A)
         {

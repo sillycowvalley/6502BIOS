@@ -759,9 +759,15 @@ unit Stmt
 
     // ---- assignments ----
 
-    // ++ and -- of an int or uint variable: INCL, DECL, INCLU, DECLU
+    // ++ and -- of an int or uint variable: INCL, DECL, INCLU, DECLU; anything else is += 1 or
+    // -= 1 (hc2 made the 1, in B)
     incDec()
     {
+        LDY #Ast.B
+        LDA [Gen.x], Y
+        INY
+        ORA [Gen.x], Y
+        if (NZ) { assign(); return; }
         LDY #Ast.E
         LDA [Gen.x], Y
         PHA
@@ -805,9 +811,12 @@ unit Stmt
             element();
             return;
         }
-        // a = a + b, a = b + a: ADDLL a b
+        // a = a + b, a = b + a, a += b: ADDLL a b
         addLocals();
         if (C) { return; }
+        LDY #Ast.D
+        LDA [Gen.x], Y
+        if (NZ) { compound(); return; }
         LDY #Ast.Type
         LDA [Gen.x], Y
         PHA
@@ -850,6 +859,130 @@ unit Stmt
         Gen.Store();
     }
 
+    // target op= value: the target's value, OperateAndNarrow, stored back
+    compound()
+    {
+        LDA Gen.xL
+        PHA
+        LDA Gen.xH
+        PHA
+        LDY #Ast.A
+        Gen.Down();
+        LDA #Types.None
+        Gen.Load();
+        PLA
+        STA Gen.xH
+        PLA
+        STA Gen.xL
+        operate();
+        LDY #Ast.Type
+        LDA [Gen.x], Y
+        PHA
+        LDY #Ast.A
+        Gen.Down();
+        LDY #Ast.Bind
+        LDA [Gen.x], Y
+        CMP #Gen.BGlobal
+        if (Z)
+        {
+            LDY #Ast.Ref
+            LDA [Gen.x], Y
+            STA ZP.ACCL
+            INY
+            LDA [Gen.x], Y
+            STA ZP.ACCH
+            PLA
+            Gen.StoreGlobal();
+            return;
+        }
+        PLA
+        LDY #Ast.Ref
+        LDA [Gen.x], Y
+        TAX
+        Gen.Store();
+    }
+
+    // the target's value on the stack: op the value (OperateAndNarrow): a string's SCAT or SCATC;
+    // else widened to the work type (C), the value, the op, narrowed back (NARROWI, NARROWU, CHKB)
+    operate()
+    {
+        LDY #Ast.Type
+        LDA [Gen.x], Y
+        CMP #Types.String
+        if (Z)
+        {
+            LDA Gen.xL
+            PHA
+            LDA Gen.xH
+            PHA
+            LDY #Ast.B
+            Gen.Down();
+            Gen.Emit();
+            TAX
+            PLA
+            STA Gen.xH
+            PLA
+            STA Gen.xL
+            CPX #Types.Char
+            if (Z) { LDA #OpCodes.OpCode.SCATC } else { LDA #OpCodes.OpCode.SCAT }
+            Gen.Op();
+            return;
+        }
+        LDY #Ast.C
+        LDA [Gen.x], Y
+        TAX
+        LDY #Ast.Type
+        LDA [Gen.x], Y
+        Gen.Widen();
+        LDA Gen.xL
+        PHA
+        LDA Gen.xH
+        PHA
+        LDY #Ast.C
+        LDA [Gen.x], Y
+        PHA
+        LDY #Ast.B
+        Gen.Down();
+        PLA
+        Gen.EmitAs();
+        PLA
+        STA Gen.xH
+        PLA
+        STA Gen.xL
+        LDY #Ast.C
+        LDA [Gen.x], Y
+        TAX
+        LDY #Ast.D
+        LDA [Gen.x], Y
+        Gen.Arithmetic();
+        // back into the target's type
+        LDY #Ast.C
+        LDA [Gen.x], Y
+        CMP #Types.Long
+        if (Z)
+        {
+            LDY #Ast.Type
+            LDA [Gen.x], Y
+            CMP #Types.Long
+            if (NZ)
+            {
+                CMP #Types.Int
+                if (Z) { LDA #OpCodes.ExtOpCode.NARROWI } else { LDA #OpCodes.ExtOpCode.NARROWU }
+                Gen.extOp();
+            }
+        }
+        LDY #Ast.Type
+        LDA [Gen.x], Y
+        CMP #Types.Byte
+        if (Z)
+        {
+            LDY #Ast.C
+            LDA [Gen.x], Y
+            CMP #Types.Byte
+            if (NZ) { LDA #OpCodes.OpCode.CHKB Gen.Op(); }
+        }
+    }
+
     // the target IDX an element: with a local index, the value then ASETLL or ASETGL; else the
     // index, the value, ASETL or ASETG
     element()
@@ -872,6 +1005,12 @@ unit Stmt
         LDA 0x0103, X
         STA ZP.IDXH
         Gen.IndexLocal();           // X its variable
+        if (C)
+        {
+            LDY #Ast.D
+            LDA [Gen.x], Y
+            if (NZ) { CLC }         // (op=: not this form)
+        }
         if (C)
         {
             PHX
@@ -904,7 +1043,27 @@ unit Stmt
         STA Gen.xH
         PLA
         STA Gen.xL
-        valueAs();
+        LDY #Ast.D
+        LDA [Gen.x], Y
+        if (NZ)
+        {
+            // op=: the element (DUP the index, AGETL or AGETG), operated on
+            LDA #OpCodes.OpCode.DUP
+            Gen.Op();
+            TSX
+            LDA 0x0102, X
+            STA ZP.IDXL
+            LDA 0x0101, X
+            STA ZP.IDXH
+            LDA #OpCodes.OpCode.AGETL
+            LDY #0
+            Gen.ArrayOp();
+            operate();
+        }
+        else
+        {
+            valueAs();
+        }
         PLA
         STA ZP.IDXH
         PLA
@@ -960,13 +1119,30 @@ unit Stmt
             CMP #Types.UInt
             if (NZ) { CLC return; }
         }
-        // the value: a + b
+        // the value: a + b; or += b
         LDY #Ast.B
         LDA [Gen.x], Y
         STA ZP.IDYL
         INY
         LDA [Gen.x], Y
         STA ZP.IDYH
+        LDY #Ast.D
+        LDA [Gen.x], Y
+        if (NZ)
+        {
+            CMP #Tokens.SPlus
+            if (NZ) { CLC return; }
+            LDY #Ast.E
+            LDA [Gen.x], Y
+            CMP #(Tokens.TSymbol + Tokens.SPlusEq)
+            if (NZ) { CLC return; }     // (++ is += 1: a 1 is not a local)
+            LDA ZP.IDYL
+            STA ZP.IDXL
+            LDA ZP.IDYH
+            STA ZP.IDXH
+            addPlain();
+            return;
+        }
         LDA [ZP.IDY]
         CMP #Ast.XBinary
         if (NZ) { CLC return; }
@@ -994,6 +1170,12 @@ unit Stmt
         INY
         LDA [ZP.IDY], Y
         STA ZP.IDXH
+        addPlain();
+    }
+
+    // ADDLL a b (ADDULL) if the node IDX is b, a plain local of a's (t1's) type: C set
+    addPlain()
+    {
         Gen.plainNode();            // X b, A its type
         if (NC) { CLC return; }
         STX Gen.t2
