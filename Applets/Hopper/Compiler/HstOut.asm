@@ -341,6 +341,14 @@ unit HstOut
                 STA ZP.TOP0
             }
             LDA [ZP.IDX]
+            CMP #Decls.KDelegate
+            if (Z)
+            {
+                LDY #Decls2.OValue
+                LDA [ZP.IDX], Y
+                STA small+3         // its parameters' count
+            }
+            LDA [ZP.IDX]
             CMP #Decls.KMethod
             if (Z)
             {
@@ -408,6 +416,8 @@ unit HstOut
         STA ZP.ACCH
         Decls2.InfoOf();
         LDA [ZP.IDX]
+        CMP #Decls.KDelegate
+        if (Z) { LDA #Decls.KMethod }
         CMP #Decls.KMethod
         if (NZ) { return; }
         LDY #Decls2.OValue

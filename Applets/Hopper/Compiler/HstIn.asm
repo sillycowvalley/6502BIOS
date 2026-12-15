@@ -26,6 +26,7 @@ unit HstIn
     const byte FWorked   = 0x80;
 
     const byte KMethod   = 7;               // (Decls.KMethod)
+    const byte KDelegate = 5;               // (Decls.KDelegate)
 
     const byte hstSlots  = 0x70;            // 0x70-0x7F
     const byte CountL    = hstSlots+0;      // the declarations
@@ -176,6 +177,8 @@ unit HstIn
             ADC #7
             STA ZP.TOP0
             LDA [p]
+            CMP #KDelegate
+            if (Z) { LDA #KMethod }
             CMP #KMethod
             if (Z)
             {

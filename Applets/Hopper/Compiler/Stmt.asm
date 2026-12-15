@@ -1885,6 +1885,22 @@ unit Stmt
     // a call as a statement (hc2 has checked it answers no value)
     callStatement()
     {
+        LDY #Ast.A
+        LDA [Gen.x], Y
+        STA ZP.IDXL
+        INY
+        LDA [Gen.x], Y
+        STA ZP.IDXH
+        LDY #Ast.Bind
+        LDA [ZP.IDX], Y
+        CMP #Gen.BCallI
+        if (Z)
+        {
+            LDY #Ast.A
+            Gen.Down();
+            Gen.DelegateCall();
+            return;
+        }
         LDY #Ast.Bind
         LDA [Gen.x], Y
         CMP #Gen.BList

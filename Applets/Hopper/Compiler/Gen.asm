@@ -35,6 +35,7 @@ unit Gen
     const byte BBuiltin  = 4;
     const byte BList     = 5;
     const byte BMethod   = 6;
+    const byte BCallI    = 7;
 
     // the variables, by number (the parameters 0.., then the locals): type, part, slot, ref
     const byte maxVars = 64;
@@ -350,6 +351,10 @@ unit Gen
             }
             case Ast.XCall:
             {
+                LDY #Ast.Bind
+                LDA [x], Y
+                CMP #BCallI
+                if (Z) { DelegateCall(); PLA return; }
                 LDY #Ast.D
                 Field();
                 LDA ZP.ACCL
@@ -697,11 +702,34 @@ unit Gen
         }
     }
 
-    // the variable or global x names, loaded (Load)
+    // the variable or global x names, loaded (Load); a method as a delegate: PUSHA its label
     Load()
     {
         LDY #Ast.Bind
         LDA [x], Y
+        CMP #BMethod
+        if (Z)
+        {
+            LDY #Ast.Ref
+            LDA [x], Y
+            STA ZP.ACCL
+            INY
+            LDA [x], Y
+            STA ZP.ACCH
+            LDA #OpCodes.OpCode.PUSHA
+            STA Emit.OpByte
+            STZ Emit.OpExt
+            LDA #Emit.PFunction
+            STA Emit.Part1
+            LDA ZP.ACCL
+            STA Emit.Value1L
+            LDA ZP.ACCH
+            STA Emit.Value1H
+            STZ Emit.Part2
+            Emit.Op();
+            Stmt.Enqueue();
+            return;
+        }
         CMP #BGlobal
         if (Z)
         {
@@ -1512,6 +1540,85 @@ unit Gen
         CMP #2
         if (Z) { LDA #OpCodes.OpCode.STLL } else { LDA #OpCodes.OpCode.STL }
         loadSlot();
+    }
+
+    // the call x through a delegate value (EmitDelegateCall): each argument as the delegate's
+    // parameter's type, the callee, CALLI
+    DelegateCall()
+    {
+        LDY #Ast.Ref
+        LDA [x], Y
+        STA ZP.ACCL
+        INY
+        LDA [x], Y
+        STA ZP.ACCH
+        HstIn.Record();
+        HstIn.Params();             // IDY: type, ref each
+        LDA ZP.IDYL
+        STA qL
+        LDA ZP.IDYH
+        STA qH
+        LDY #Ast.B
+        LDA [x], Y
+        STA ZP.TOP0
+        INY
+        LDA [x], Y
+        STA ZP.TOP1
+        loop
+        {
+            LDA ZP.TOP0
+            ORA ZP.TOP1
+            if (Z) { break; }
+            LDA qL
+            PHA
+            LDA qH
+            PHA
+            LDA ZP.TOP0
+            PHA
+            LDA ZP.TOP1
+            PHA
+            LDA xL
+            PHA
+            LDA xH
+            PHA
+            LDY #Ast.A
+            LDA [ZP.TOP0], Y
+            STA xL
+            INY
+            LDA [ZP.TOP0], Y
+            STA xH
+            LDA [q]
+            EmitAs();
+            PLA
+            STA xH
+            PLA
+            STA xL
+            PLA
+            STA ZP.TOP1
+            PLA
+            STA ZP.TOP0
+            PLA
+            STA qH
+            PLA
+            STA qL
+            CLC
+            LDA qL
+            ADC #2
+            STA qL
+            if (C) { INC qH }
+            LDY #Ast.Next
+            LDA [ZP.TOP0], Y
+            TAX
+            INY
+            LDA [ZP.TOP0], Y
+            STA ZP.TOP1
+            STX ZP.TOP0
+        }
+        LDY #Ast.A
+        LDA #Types.None
+        child();
+        LDA #OpCodes.ExtOpCode.CALLI
+        extOp();
     }
 
     // ---- globals, defaults, elements ----

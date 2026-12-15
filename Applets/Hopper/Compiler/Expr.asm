@@ -3144,6 +3144,360 @@ unit Expr
         fail();
     }
 
+    // ---- delegates ----
+
+    const string errService2 = "a runtime service cannot become a delegate";
+    const string errCalled   = "this cannot be called";
+    const byte sigL = 0xA4;                 // the delegate's information (MethodForDelegate)
+    const byte sigH = 0xA5;
+
+    // C set (ACC the method) if x is a name for exactly one method that fits the delegate type
+    // expected (MethodForDelegate)
+    MethodForDelegate()
+    {
+        LDA expected
+        CMP #Types.None
+        if (Z) { CLC return; }
+        Types.Kind();
+        CMP #Types.KDelegate
+        if (NZ) { CLC return; }
+        // (a call's candidates may be being weighed: kept)
+        LDX #(maxCandidates * 2)
+        loop
+        {
+            DEX
+            LDA candidates, X
+            STA savedCandidates, X
+            CPX #0
+            if (Z) { break; }
+        }
+        LDA candidateCount
+        STA savedCandidates + (maxCandidates * 2)
+        methodForDelegate();
+        PHP
+        LDX #(maxCandidates * 2)
+        loop
+        {
+            DEX
+            LDA savedCandidates, X
+            STA candidates, X
+            CPX #0
+            if (Z) { break; }
+        }
+        LDA savedCandidates + (maxCandidates * 2)
+        STA candidateCount
+        PLP
+    }
+
+    const byte[] savedCandidates = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+
+    methodForDelegate()
+    {
+        STZ candidateCount
+        KindOf();
+        CMP #Ast.XName
+        if (Z)
+        {
+            LDY #Ast.A
+            Field();
+            FindVariable();
+            if (C) { CLC return; }
+            LDY #Ast.A
+            Field();
+            LDA CurUnit
+            LDX #Decls.KGlobal
+            InUnit();
+            if (C) { CLC return; }
+            LDY #Ast.A
+            Field();
+            FindMethods();
+        }
+        else
+        {
+            CMP #Ast.XMember
+            if (NZ) { CLC return; }
+            LDY #Ast.A
+            LDA [x], Y
+            STA ZP.IDYL
+            INY
+            LDA [x], Y
+            STA ZP.IDYH
+            LDA [ZP.IDY]
+            CMP #Ast.XName
+            if (NZ) { CLC return; }
+            LDY #Ast.A
+            LDA [ZP.IDY], Y
+            STA ZP.ACCL
+            INY
+            LDA [ZP.IDY], Y
+            STA ZP.ACCH
+            IsUnitName();
+            if (NC) { CLC return; }
+            PHA
+            LDY #Ast.B
+            LDA [x], Y
+            STA t2
+            INY
+            LDA [x], Y
+            STA t3
+            PLA
+            methodsIn();
+        }
+        LDA candidateCount
+        if (Z) { CLC return; }
+        // the delegate's signature
+        LDA expected
+        Types.Extra();
+        STX ZP.ACCL
+        STY ZP.ACCH
+        Signature();
+        LDA ZP.IDXL
+        STA sigL
+        LDA ZP.IDXH
+        STA sigH
+        // each candidate: not a property, the same result, the same parameters
+        STZ t3                      // how many fit
+        LDX #0
+        loop
+        {
+            TXA
+            LSR A
+            CMP candidateCount
+            if (Z) { break; }
+            PHX
+            LDA candidates, X
+            STA ZP.ACCL
+            LDA candidates+1, X
+            STA ZP.ACCH
+            LDA t3
+            PHA
+            fitsDelegate();
+            PLA
+            STA t3
+            PLX
+            if (C)
+            {
+                INC t3
+                LDA candidates, X
+                STA t0
+                LDA candidates+1, X
+                STA t1
+            }
+            INX
+            INX
+        }
+        LDA t3
+        CMP #1
+        if (NZ) { CLC return; }
+        LDA t0
+        STA ZP.ACCL
+        LDA t1
+        STA ZP.ACCH
+        Decls2.InfoOf();
+        LDY #Decls2.OTable
+        LDA [ZP.IDX], Y
+        STA qL
+        INY
+        LDA [ZP.IDX], Y
+        STA qH
+        LDY #5
+        LDA [q], Y
+        AND #Decls.FSystem
+        if (NZ) { LDA #(errService2 % 256) LDY #(errService2 / 256) fail(); }
+        SEC
+    }
+
+    // C set if the method ACC fits the delegate whose information is at sig
+    fitsDelegate()
+    {
+        LDA t0
+        PHA
+        LDA t1
+        PHA
+        Signature();                // IDX its information
+        PLA
+        STA t1
+        PLA
+        STA t0
+        LDY #Decls2.OTable
+        LDA [ZP.IDX], Y
+        STA qL
+        INY
+        LDA [ZP.IDX], Y
+        STA qH
+        LDY #5
+        LDA [q], Y
+        AND #Decls.FProperty
+        if (NZ) { CLC return; }
+        LDA sigL
+        STA ZP.IDYL
+        LDA sigH
+        STA ZP.IDYH
+        LDY #Decls2.OType
+        LDA [ZP.IDX], Y
+        TAX
+        LDA [ZP.IDY], Y
+        Types.SameAs();
+        if (NC) { return; }
+        LDY #Decls2.OValue
+        LDA [ZP.IDX], Y
+        CMP [ZP.IDY], Y
+        if (NZ) { CLC return; }
+        STA t2                      // the count
+        LDY #Decls2.OPointer
+        LDA [ZP.IDX], Y
+        STA ZP.TOP0
+        INY
+        LDA [ZP.IDX], Y
+        STA ZP.TOP1
+        LDA [ZP.IDY], Y
+        STA ZP.TOP3
+        DEY
+        LDA [ZP.IDY], Y
+        STA ZP.TOP2
+        LDY #0
+        loop
+        {
+            LDA t2
+            if (Z) { SEC return; }
+            INY
+            LDA [ZP.TOP0], Y        // ref
+            CMP [ZP.TOP2], Y
+            if (NZ) { CLC return; }
+            DEY
+            LDA [ZP.TOP0], Y        // type
+            PHA
+            LDA [ZP.TOP2], Y
+            TAX
+            PLA
+            PHY
+            Types.SameAs();
+            PLY
+            if (NC) { return; }
+            INY
+            INY
+            INY
+            INY
+            DEC t2
+        }
+    }
+
+    // C set and A the delegate type if the callee of the call x is a value (a variable, a global,
+    // a record's member, an element) (DelegateCallee); a value that is not a delegate is an error
+    DelegateCallee()
+    {
+        LDY #Ast.A
+        LDA [x], Y
+        STA ZP.IDYL
+        INY
+        LDA [x], Y
+        STA ZP.IDYH
+        LDA [ZP.IDY]
+        CMP #Ast.XIndex
+        if (Z) { calleeType(); return; }
+        CMP #Ast.XName
+        if (Z)
+        {
+            LDY #Ast.A
+            LDA [ZP.IDY], Y
+            STA ZP.ACCL
+            INY
+            LDA [ZP.IDY], Y
+            STA ZP.ACCH
+            FindVariable();
+            if (C) { calleeType(); return; }
+            LDY #Ast.A
+            LDA [ZP.IDY], Y
+            STA ZP.ACCL
+            INY
+            LDA [ZP.IDY], Y
+            STA ZP.ACCH
+            LDA CurUnit
+            LDX #Decls.KGlobal
+            InUnit();
+            if (C) { calleeType(); return; }
+            CLC
+            return;
+        }
+        CMP #Ast.XMember
+        if (NZ) { CLC return; }
+        // m.Name: a value when m is a record (Unit.Name is a method)
+        LDY #Ast.A
+        LDA [ZP.IDY], Y
+        STA ZP.TOP0
+        INY
+        LDA [ZP.IDY], Y
+        STA ZP.TOP1
+        LDA [ZP.TOP0]
+        CMP #Ast.XName
+        if (Z)
+        {
+            LDY #Ast.A
+            LDA [ZP.TOP0], Y
+            STA ZP.ACCL
+            INY
+            LDA [ZP.TOP0], Y
+            STA ZP.ACCH
+            IsUnitName();
+            if (C) { CLC return; }
+        }
+        LDA xL
+        PHA
+        LDA xH
+        PHA
+        LDA expected
+        PHA
+        LDA ZP.TOP0
+        STA xL
+        LDA ZP.TOP1
+        STA xH
+        LDA #Types.None
+        STA expected
+        Infer();
+        TAX
+        PLA
+        STA expected
+        PLA
+        STA xH
+        PLA
+        STA xL
+        TXA
+        Types.Kind();
+        CMP #Types.KRecord
+        if (NZ) { CLC return; }
+        calleeType();
+    }
+
+    // A = the callee's type (x the call): a delegate, else the error; C set
+    calleeType()
+    {
+        LDA xL
+        PHA
+        LDA xH
+        PHA
+        LDA expected
+        PHA
+        LDY #Ast.A
+        Down();
+        LDA #Types.None
+        STA expected
+        Infer();
+        TAX
+        PLA
+        STA expected
+        PLA
+        STA xH
+        PLA
+        STA xL
+        TXA
+        PHA
+        Types.Kind();
+        CMP #Types.KDelegate
+        if (NZ) { LDA #(errCalled % 256) LDY #(errCalled / 256) fail(); }
+        PLA
+        SEC
+    }
+
     // ---- names ----
 
     // what the name in node x names (ResolveName): NamedKind, NamedL/H
@@ -3413,6 +3767,8 @@ unit Expr
     {
         Fold();
         if (C) { typeOfConstant(); return; }
+        MethodForDelegate();
+        if (C) { LDA expected return; }
         KindOf();
         switch (A)
         {
@@ -3424,7 +3780,18 @@ unit Expr
             }
             case Ast.XCall:
             {
-                // a delegate's call: later
+                // a delegate's call: its result
+                DelegateCallee();
+                if (C)
+                {
+                    Types.Extra();
+                    STX ZP.ACCL
+                    STY ZP.ACCH
+                    Signature();
+                    LDY #Decls2.OType
+                    LDA [ZP.IDX], Y
+                    return;
+                }
                 ResolveCall();
                 LDY #Decls2.OType
                 LDA [ZP.IDX], Y

@@ -16,6 +16,7 @@ unit Bind
     const byte BBuiltin  = 4;               // Length or Count: Ref 0 Length, 1 Count
     const byte BList     = 5;               // a list call statement: Ref 0 Append, 1 Insert, 2 Remove, 3 Clear
     const byte BMethod   = 6;               // a method as a delegate's value: Ref its declaration
+    const byte BCallI    = 7;               // a call through a delegate value: Ref the delegate type's declaration
 
     const byte lineL = 0xDA;                // the line of the nodes hc2 makes
     const byte lineH = 0xDB;
@@ -2279,19 +2280,13 @@ unit Bind
         INY
         LDA [Expr.x], Y
         STA ZP.IDXH
-        LDA [ZP.IDX]
-        CMP #Ast.XName
-        if (Z)
+        Expr.DelegateCallee();
+        if (C)
         {
-            // a variable or a global holding a delegate: later
-            LDY #Ast.A
-            LDA [ZP.IDX], Y
-            STA ZP.ACCL
-            INY
-            LDA [ZP.IDX], Y
-            STA ZP.ACCH
-            Expr.FindVariable();
-            if (C) { Expr.NotYet(); }
+            delegateCall();
+            CMP #Types.Void
+            if (NZ) { LDA #(errAnswers % 256) LDY #(errAnswers / 256) Expr.fail(); }
+            return;
         }
         Expr.ResolveCall();         // IDX its record
         LDY #Decls2.OType
@@ -2691,6 +2686,26 @@ unit Bind
             typeOf();
             return;
         }
+        // a method where a delegate is wanted
+        LDY #Ast.Type
+        LDA [Expr.x], Y
+        STA Expr.expected
+        Expr.MethodForDelegate();
+        if (C)
+        {
+            LDY #Ast.Bind
+            LDA #BMethod
+            STA [Expr.x], Y
+            LDY #Ast.Ref
+            LDA ZP.ACCL
+            STA [Expr.x], Y
+            INY
+            LDA ZP.ACCH
+            STA [Expr.x], Y
+            reach();
+            typeOf();
+            return;
+        }
         Expr.KindOf();
         switch (A)
         {
@@ -2759,6 +2774,15 @@ unit Bind
             }
             case Ast.XCall:
             {
+                Expr.DelegateCallee();
+                if (C)
+                {
+                    delegateCall();
+                    typeOf();
+                    CMP #Types.Void
+                    if (Z) { LDA #(Expr.errVoid % 256) LDY #(Expr.errVoid / 256) Expr.fail(); }
+                    return;
+                }
                 Expr.ResolveCall();
                 LDY #Decls2.OType
                 LDA [ZP.IDX], Y
@@ -2896,6 +2920,132 @@ unit Bind
         STA Expr.xH
         PLA
         STA Expr.xL
+    }
+
+    const string errDelegateArgs = "the delegate takes other arguments";
+
+    // the call x through a value of the delegate type A (EmitDelegateCall): each argument as its
+    // parameter's type, then the callee
+    delegateCall()
+    {
+        Types.Extra();
+        STX ZP.ACCL
+        STY ZP.ACCH
+        LDY #Ast.Bind
+        LDA #BCallI
+        STA [Expr.x], Y
+        LDY #Ast.Ref
+        LDA ZP.ACCL
+        STA [Expr.x], Y
+        INY
+        LDA ZP.ACCH
+        STA [Expr.x], Y
+        Expr.Signature();           // IDX its information
+        LDY #Decls2.OValue
+        LDA [ZP.IDX], Y
+        STA k                       // its parameters' count
+        LDY #Decls2.OPointer
+        LDA [ZP.IDX], Y
+        STA ZP.TOP2
+        INY
+        LDA [ZP.IDX], Y
+        STA ZP.TOP3
+        LDY #Ast.B
+        Expr.Field();               // the first argument
+        loop
+        {
+            LDA ZP.ACCL
+            ORA ZP.ACCH
+            if (Z) { break; }
+            LDA k
+            if (Z) { badDelegateArgs(); }
+            DEC k
+            LDY #1
+            LDA [ZP.TOP2], Y
+            if (NZ) { Expr.NotYet(); }  // ref: later
+            LDA ZP.ACCL
+            STA ZP.IDYL
+            LDA ZP.ACCH
+            STA ZP.IDYH
+            LDY #Ast.E
+            LDA [ZP.IDY], Y
+            if (NZ) { badDelegateArgs(); }
+            LDA k
+            PHA
+            LDA ZP.TOP2
+            PHA
+            LDA ZP.TOP3
+            PHA
+            LDA Expr.xL
+            PHA
+            LDA Expr.xH
+            PHA
+            LDA ZP.ACCL
+            PHA
+            LDA ZP.ACCH
+            PHA
+            STA Expr.xH
+            LDA ZP.ACCL
+            STA Expr.xL
+            LDY #Ast.A
+            Expr.Down();
+            LDA [ZP.TOP2]
+            EmitAs();
+            PLA
+            STA Expr.xH
+            PLA
+            STA Expr.xL             // the argument
+            LDY #Ast.Next
+            Expr.Field();
+            PLA
+            STA Expr.xH
+            PLA
+            STA Expr.xL
+            PLA
+            STA ZP.TOP3
+            PLA
+            STA ZP.TOP2
+            PLA
+            STA k
+            CLC
+            LDA ZP.TOP2
+            ADC #4
+            STA ZP.TOP2
+            if (C) { INC ZP.TOP3 }
+        }
+        LDA k
+        if (NZ) { badDelegateArgs(); }
+        // the callee, then the call's type: the delegate's result
+        LDA Expr.xL
+        PHA
+        LDA Expr.xH
+        PHA
+        LDY #Ast.A
+        Expr.Down();
+        LDA #Types.None
+        Emit();
+        PLA
+        STA Expr.xH
+        PLA
+        STA Expr.xL
+        LDY #Ast.Ref
+        LDA [Expr.x], Y
+        STA ZP.ACCL
+        INY
+        LDA [Expr.x], Y
+        STA ZP.ACCH
+        Expr.Signature();
+        LDY #Decls2.OType
+        LDA [ZP.IDX], Y
+        LDY #Ast.Type
+        STA [Expr.x], Y
+    }
+
+    badDelegateArgs()
+    {
+        LDA #(errDelegateArgs % 256)
+        LDY #(errDelegateArgs / 256)
+        Expr.fail();
     }
 
     // A = x's type (as Emit wrote it)
