@@ -20,13 +20,13 @@ public class PasTests
     /// <summary>The cycles in Benchmarks/README.md ("Pascal"), from the Enter after the name to the next prompt.</summary>
     internal static class Recorded
     {
-        public const long Sieve = 12_267_931;
+        public const long Sieve = 11_405_713;
         public const long Fibo = 801_540;
         public const long Mandelbrot = 37_111_439;
         public const long Nrl = 1_267_091;
         public const long Crunch = 27_329_849;
         public const long Nrlw = 615_773;
-        public const long Nrlr = 11_445_052;
+        public const long Nrlr = 10_868_793;
     }
 
     /// <summary>A card with pas and asm in /bin, /usr/include as Install /usr fills it, the samples in /usr/src/pas, and these files.</summary>

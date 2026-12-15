@@ -112,7 +112,7 @@ by `pas`, which chains to `asm` (`pas sieve` makes `sieve`), and measured as abo
 
 | Benchmark | File | Cycles | Seconds at 14.7456 MHz | Against assembly | Against C |
 |---|---|---:|---:|---:|---:|
-| BYTE sieve | `sieve.pas` | 12,267,931 | 0.83 | 1.16 x | 1.25 x |
+| BYTE sieve | `sieve.pas` | 11,405,713 | 0.77 | 1.08 x | 1.16 x |
 | Fibo | `fibo.pas` | 801,540 | 0.05 | 6.6 x | |
 | Mandelbrot | `mandel.pas` | 37,111,439 | 2.52 | 0.86 x | 1.02 x |
 | NRL | `nrl.pas` (a longint sum) | 1,267,091 | 0.09 | 0.88 x | |
@@ -120,7 +120,7 @@ by `pas`, which chains to `asm` (`pas sieve` makes `sieve`), and measured as abo
 
 Two more versions of NRL, as Turbo Pascal 3 (which has no longint) would have it: `nrlw.pas`,
 the sum in two integers, 615,773 cycles (0.04 s), and `nrlr.pas`, the sum a real,
-11,445,052 cycles (0.78 s). "Against C" compares with `sieve.c`, `mandel.c` and `crunch.c` above
+10,868,793 cycles (0.74 s). "Against C" compares with `sieve.c`, `mandel.c` and `crunch.c` above
 and [below](#the-same-work-in-three-languages). The assembly is the IDE's optimised build; `pas`'s programs are
 built by the board's `asm`, which optimises each method on its own and copies none into another
 ([Asm.md](../Docs/Asm.md#optimiser)).

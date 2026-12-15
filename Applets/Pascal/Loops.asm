@@ -720,8 +720,9 @@ unit Loops
 
     const string tTestLo = "LDA %a|CMP %b|";
     const string tTestHi = "LDA %a|SBC %b|";
-    const string tBcs    = "BCS %l|";
     const string tBcc    = "BCC %l|";
+    const string tBne    = "BNE %l|";
+    const string tBeq    = "BEQ %l|";
 
     // while: Tok is the condition's first token. If it is `v < b` or `v <= b` and the loop may
     // keep a pointer, compiles the whole while statement that way. C set if it did.
@@ -890,50 +891,55 @@ unit Loops
         STA Gen.FmtLabelH
         LDA Parse.pTemp
         STA Gen.FmtLabelL                   // the branch goes to B
-        LDA sc+scRel
+        // p against e, high bytes first: to B while p < e (or p <= e), else on to F
         TSX
-        CMP #Scanner.tLe
-        if (Z)
-        {
-            // p <= e: to B unless e < p
-            LDA 0x0101, X                   // e
-            LDX #Gen.L
-            intVar();
-            TSX
-            LDA 0x0102, X                   // p
-            LDX #Gen.D
-            intVar();
-            LDA #(tBcs % 256)
-            PHA
-            LDA #(tBcs / 256)
-            PHA
-        }
-        else
-        {
-            // p < e: to B
-            LDA 0x0102, X                   // p
-            LDX #Gen.L
-            intVar();
-            TSX
-            LDA 0x0101, X                   // e
-            LDX #Gen.D
-            intVar();
-            LDA #(tBcc % 256)
-            PHA
-            LDA #(tBcc / 256)
-            PHA
-        }
+        LDA 0x0102, X                       // p
+        LDX #Gen.L
+        intVar();
+        TSX
+        LDA 0x0101, X                       // e
+        LDX #Gen.D
+        intVar();
+        LDA #1
+        STA Gen.fmtK
+        LDA #(tTestLo % 256)
+        LDY #(tTestLo / 256)
+        Gen.Fmt();                          // LDA p+1, CMP e+1
+        LDA #(tBcc % 256)
+        LDY #(tBcc / 256)
+        Gen.Fmt();                          // to B
+        Gen.NewLabel();                     // F: past the loop
+        LDA #(tBne % 256)
+        LDY #(tBne / 256)
+        Gen.Fmt();
+        LDA Gen.FmtLabelL
+        PHA
+        LDA Gen.FmtLabelH
+        PHA
+        LDA sc+scF
+        STA Gen.FmtLabelH
+        LDA Parse.pTemp
+        STA Gen.FmtLabelL                   // B
         STZ Gen.fmtK
         LDA #(tTestLo % 256)
         LDY #(tTestLo / 256)
+        Gen.Fmt();                          // LDA p, CMP e
+        LDA #(tBcc % 256)
+        LDY #(tBcc / 256)
         Gen.Fmt();
-        INC Gen.fmtK
-        LDA #(tTestHi % 256)
-        LDY #(tTestHi / 256)
-        Gen.Fmt();
-        PLY
+        LDA sc+scRel
+        CMP #Scanner.tLe
+        if (Z)
+        {
+            LDA #(tBeq % 256)
+            LDY #(tBeq / 256)
+            Gen.Fmt();
+        }
         PLA
-        Gen.Fmt();                          // to B
+        STA Gen.FmtLabelH
+        PLA
+        STA Gen.FmtLabelL
+        Gen.PlaceLabel();                   // F:
         // v = p - a
         PLA                                 // e
         PLA                                 // p
