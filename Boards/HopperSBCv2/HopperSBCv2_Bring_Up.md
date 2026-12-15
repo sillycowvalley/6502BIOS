@@ -614,39 +614,17 @@ Paste back: the screen from step 3 to step 6, and the current.
 
 ## Fill the card
 
-After stage 8 the card is formatted and empty. Fill it with `/bin` (the programs) and `/usr`
-(the sources, the manual pages, the benchmarks), one of three ways. All three put the same
-files there: this release's, for the BIOS of the same release.
-
-| Way | Needs | Your own files on the card |
-|---|---|---|
-| The board page | Chrome or Edge, the USB serial cable | kept |
-| A disk imager | a USB CompactFlash reader | lost: the image replaces the card |
-| The IDE | the Hopper 6502 IDE on Windows, the cable | kept |
-
-**From the board page** (https://sillycowvalley.github.io/6502BIOS/):
+After stage 8 the card is formatted and empty. Fill it from the board page, over the board's
+USB serial port, with `/bin` (the programs) and `/usr` (the sources, the manual pages, the
+benchmarks): this release's files, for the BIOS of the same release. It needs Chrome or Edge.
 
 1. The board on, at its prompt. Cable in. Close the IDE's Real Board Console if it is open: one
    program at a time has the port.
-2. Under **Your own board**, **Connect**. The browser asks which port: pick the board's.
+2. Open https://sillycowvalley.github.io/6502BIOS/. Under **Your own board**, **Connect**. The
+   browser asks which port: pick the board's.
 3. **Install /bin**. Wait for `Installed ... programs in /bin.`
 4. **Install /usr**. Wait for `Installed ... files in /usr.`
 5. Press SW1. Type `ls /bin`: the programs.
-
-**With a disk imager:**
-
-1. On the board page, under **Build your own board**, **CF card image (zip)**. Open the zip and
-   copy out `hopper-card.img` (32 MB).
-2. The card in a USB CompactFlash reader.
-3. In balenaEtcher: **Flash from file**, pick `hopper-card.img`; **Select target**, pick the
-   reader; **Flash!**. (Or Win32 Disk Imager: the image in **Image File**, the reader's letter
-   in **Device**, **Write**.)
-4. If Windows then offers to format the card: **Cancel**. Windows cannot read the BIOS's file
-   system; the board can.
-5. The card back in its adapter on H6. Press SW1. Type `ls /bin`: the programs.
-
-**From the IDE:** **Tools** -> **Real Board Console**, **Connect**, **Install /bin**, then
-**Install /usr**.
 
 ## Stage 9: the user LED, the user button and the I2C header
 

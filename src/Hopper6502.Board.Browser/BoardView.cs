@@ -43,7 +43,6 @@ public sealed class BoardView : UserControl
             ("Bring-up ROMs (zip)", "files/hopper-bringup-roms.zip"),
             ("BIOS, 14 MHz (.bin)", "files/hopper-bios-14mhz.bin"),
             ("BIOS, 8 MHz (.bin)", "files/hopper-bios-8mhz.bin"),
-            ("CF card image (zip)", "files/hopper-card.zip"),
             ("EasyEDA source", "files/HopperSBCv2.epro2"),
         }),
         ("BIOS", new[]

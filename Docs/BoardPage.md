@@ -35,7 +35,6 @@ opens a tab.
 | GAL files (zip) | Both GALs' `.jed` files (and their `.PLD` sources), for bring-up stage 3 | `Boards/HopperSBCv2/GAL` |
 | Bring-up ROMs (zip) | Blink, BlinkStack, Echo and the rest, for stages 4-6 | `Boards/HopperSBCv2/BringUp` |
 | BIOS, 14 MHz / 8 MHz (.bin) | The BIOS ROM, 8K for 0xE000, for the 14 MHz can (J1 fitted) and the 8 MHz bring-up can | built from `BIOS/BIOS.asm` |
-| CF card image (zip) | The 32 MB card with `/bin` and `/usr`, the one the page boots; write it to a CompactFlash card with a disk imager | built (`BoardRelease`) |
 | EasyEDA source | `HopperSBCv2.epro2`, to change the board | `Boards/HopperSBCv2` |
 
 ## Your own board
@@ -46,7 +45,7 @@ browser asks which port), then **Install /bin**, then **Install /usr**: the same
 IDE's Real Board Console (`ReceiveInstall`: `receive` first as Intel HEX, then every file packed
 through it, one at a time, each after the board says `saved`; RTS/CTS), from the release card
 the page carries (`ReleaseInstall`, no assembler needed). The board at its prompt, the card
-formatted (bring-up stage 8, `Boards/HopperSBCv2/HopperSBCv2_Bring_Up.md`: Fill the card).
+formatted (bring-up stage 8; the bring-up guide's Fill the card is this).
 Files already on the card stay. `ReleaseInstallTests` runs both installs against the emulated
 board over its serial line and checks every file and flag against the release.
 
