@@ -2,8 +2,9 @@ namespace Hopper6502.Asm;
 
 /// <summary>
 /// Pre-built units for the board's assembler (Applets/Asm; the format is in Docs/AsmUnits.md):
-/// one unit file assembled as the IDE's plain build (<see cref="AssemblerOptions.Optimise"/> off)
-/// assembles it, kept as its declarations with their values, and each method's, string's and
+/// one unit file assembled as the board's asm assembles it (<see cref="AssemblerOptions.AsTheBoard"/>:
+/// each method optimised on its own by <see cref="BoardOptimiser"/>, an inline method's body as written),
+/// kept as its declarations with their values, and each method's, string's and
 /// array's bytes with the places that take an address (relocations) and what it uses, in the
 /// order the build first uses them. asm loads one instead of reading the unit's source when the
 /// source's size and checksum and the symbols its conditions look at still match.
@@ -11,7 +12,7 @@ namespace Hopper6502.Asm;
 public static class UnitImage
 {
     /// <summary>The format's version (the third byte).</summary>
-    public const int Version = 2;
+    public const int Version = 3;
 
     /// <summary>The most names an image may hold (asm's translation table).</summary>
     public const int MaxNames = 512;
@@ -586,6 +587,7 @@ public static class UnitImage
             try
             {
                 code = m.IsInline ? MethodCompiler.CompileInline(ctx, m) : MethodCompiler.Compile(ctx, m);
+                if (!m.IsInline && !m.NoOptimise) BoardOptimiser.Optimise(code);   // as asm and mku compile it
                 Optimiser.Relax(code, true, null);
             }
             catch (AsmException e) { throw new Refused($"{m.FullName}: {e.Message}"); }

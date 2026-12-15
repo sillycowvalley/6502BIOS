@@ -1,6 +1,6 @@
 unit Driver
 {
-    friend Asm, Mku, Writer, AZ, Names, Store, OpTable, Source, Decls, Expr, Gen;
+    friend Asm, Mku, Writer, AZ, Names, Store, OpTable, Source, Decls, Expr, Gen, Opt;
 
     // What asm (asm.asm) and mku (mku.asm) share: a build's start and restarts, messages, the
     // stop back to the shell, and the output file.
@@ -41,6 +41,7 @@ unit Driver
     // Assembles the program (AZ.fMode: 0 in one pass, 1 in two) and says how big it is.
     Build()
     {
+        STZ Opt.mode                          // (fixed RAM: not cleared when asm starts)
 #ifdef MKU
         Writer.Build();                       // mku: the unit's image
 #else

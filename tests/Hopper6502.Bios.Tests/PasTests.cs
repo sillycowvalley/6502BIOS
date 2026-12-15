@@ -7,8 +7,9 @@ namespace Hopper6502.Bios.Tests;
 /// card is set up as Install /bin and Install /usr leave it: pas and asm in /bin, the units asm
 /// uses in /usr/include (the C runtime's and the Pascal runtime's among them) and the Pascal
 /// benchmarks in /usr/src/pas. Each benchmark is Ken's listing unchanged (Applets/Pascal/Samples):
-/// pas compiles it there, chains to asm, and the program runs; it must print what the listing
-/// does and be no more than 10% slower than its figure in Benchmarks/README.md.
+/// pas compiles it there, chains to asm, and the program runs; it must be the IDE's build of
+/// pas's assembly as asm makes it, print what the listing does and be no more than 10% slower
+/// than its figure in Benchmarks/README.md.
 /// </summary>
 public class PasTests
 {
@@ -22,11 +23,11 @@ public class PasTests
     {
         public const long Sieve = 14_521_318;
         public const long Fibo = 803_692;
-        public const long Mandelbrot = 65_306_825;
+        public const long Mandelbrot = 60_827_977;
         public const long Nrl = 1_270_106;
-        public const long Crunch = 56_164_057;
+        public const long Crunch = 52_981_932;
         public const long Nrlw = 614_794;
-        public const long Nrlr = 12_352_352;
+        public const long Nrlr = 11_433_226;
     }
 
     /// <summary>A card with pas and asm in /bin, /usr/include as Install /usr fills it, the samples in /usr/src/pas, and these files.</summary>
@@ -76,6 +77,12 @@ public class PasTests
         var m = Board();
         string built = Compile(m, name);
         Assert.True(m.Disk.AllFiles().Any(f => f.Path == $"/usr/src/pas/{name}"), built);
+        // the program is the IDE's build as asm makes it (AssemblerOptions.AsTheBoard), byte for
+        // byte; but for nrlr, which the IDE refuses: PReal uses PRuntime's private prWidth, and
+        // asm does not check that (Docs/Asm.md, Open issues)
+        if (name != "nrlr")
+            Assert.True(AsmImageTests.BoardOnCard(m, $"/usr/src/pas/{name}.asm").SequenceEqual(m.Disk.Read($"usr/src/pas/{name}")),
+                $"{name}: asm's program is not the IDE's");
         m.Mark();
         m.Type(name + "\r");
         m.WaitFor("\n", 50_000_000);

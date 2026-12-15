@@ -1,6 +1,6 @@
 unit Source
 {
-    friend Asm, Mku, Driver, Writer, AZ, Names, Store, OpTable, Source, Decls, Expr, Gen;
+    friend Asm, Mku, Driver, Writer, AZ, Names, Store, OpTable, Source, Decls, Expr, Gen, Opt;
 
     // Reads the program and every unit it uses into the token store, a line at a time, doing
     // conditional assembly (#define, #undef, #ifdef, #ifndef, #if, #else, #endif, #error) as
@@ -1568,7 +1568,7 @@ lineEnd:
             if (Z) { break; }
         }
         LDA AZ.userId+2
-        CMP #2                               // UnitImage.Version (an older image is left alone)
+        CMP #3                               // UnitImage.Version (an older image is left alone)
         if (NZ) { CLC return; }
         ReadByte();                          // the symbols looked at: their state then
         STA AZ.w12+2                         // (Intern uses the t bytes)

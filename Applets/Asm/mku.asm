@@ -27,6 +27,7 @@ program Mku
     uses "Source"
     uses "Decls"
     uses "Expr"
+    uses "Opt"
     uses "Gen"
     uses "Driver"
     uses "Writer"
