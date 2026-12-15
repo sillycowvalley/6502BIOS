@@ -50,7 +50,7 @@ public enum TerminalKey
 }
 
 /// <summary>
-/// The screen of a VT100-style terminal, 80 x 25 by default, and the parser for what the
+/// The screen of a VT100-style terminal, 80 x 30 by default (the Reggie terminal's screen, Interface/Limits.asm's ScreenRows), and the parser for what the
 /// serial port sends it: printable characters, CR, LF (also a carriage return, as the BIOS sends
 /// LF alone), backspace, tab, and the escape sequences the BIOS shell and the EDIT applet use:
 /// cursor movement (ESC[H, ESC[row;colH, ESC[nA/B/C/D, ESC[nG, ESC[nd), erasing (ESC[J, ESC[K
@@ -119,7 +119,7 @@ public sealed class TerminalModel
     public const int GlyphRows = 16;
     private readonly byte[]?[] glyphs = new byte[]?[256];
 
-    public TerminalModel(int columns = 80, int rows = 25)
+    public TerminalModel(int columns = 80, int rows = 30)
     {
         Columns = columns;
         Rows = rows;

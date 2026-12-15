@@ -605,7 +605,7 @@ unit Screen
     }
     
     // Position cursor at col, row (0-based input, converts to 1-based for VT100)
-    GotoXY() // Input: A = col (0-99), Y = row (0-23)
+    GotoXY() // Input: A = col (0-99), Y = row (0 to Limits.ScreenRows - 1)
     {
         PHA
         

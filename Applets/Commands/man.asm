@@ -4,7 +4,7 @@ program Man
     // console, as Ken's man: the page is source in a subset of the Seventh Edition's -man
     // macros, and this program is its formatter. It fills each line to 78 columns (ragged
     // right), sets literals in bold, arguments underlined and headings in bold, and pages:
-    // after 23 lines --More-- (reverse video) waits on the 24th line; space shows the next
+    // after a screen less two lines (28 of 30, Limits.ScreenRows) --More-- (reverse video) waits on the next line; space shows the next
     // screen, Enter one more line, q or Ctrl-C stops.
     //
     // The macros:
@@ -41,7 +41,7 @@ program Man
                               'I', 'P', 'R', 'S', 'R', 'E', 'n', 'f', 'f', 'i', 'b', 'r', 's', 'p' };
 
     const byte width     = 78;          // the longest line
-    const byte screen    = 23;          // lines to a screen: --More-- waits on the 24th
+    const byte screen    = Limits.ScreenRows - 2;   // lines to a screen: --More-- waits on the line below
     const byte hardSpace = 0x01;        // in a word: a space that is not broken at
     const byte fontCode  = 0x10;        // in a word: 0x10 roman, 0x11 bold, 0x12 underlined
     const byte wordMax   = 156;         // the word's bytes: the path follows

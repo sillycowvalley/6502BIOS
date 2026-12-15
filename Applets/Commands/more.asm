@@ -1,8 +1,8 @@
 program More
 {
-    // more path...: prints each file a screen at a time, as Ken's more. After 23 lines (a line
+    // more path...: prints each file a screen at a time, as Ken's more. After a screen less two lines (28 of 30; a line
     // longer than 80 characters counts as more than one), when there is more to show, it shows
-    // "--More--" on the 24th and waits: Enter for one more line, q (or Q, Ctrl-C, Ctrl-D) to
+    // "--More--" on the line below and waits: Enter for one more line, q (or Q, Ctrl-C, Ctrl-D) to
     // stop, space or any other key for the next screen. The prompt is erased before what
     // follows. With several files each starts with its name between two lines of colons.
     // There is no standard input: a file must be named.
@@ -124,7 +124,7 @@ program More
     {
         PHA
         LDA lines
-        CMP #23
+        CMP #(Limits.ScreenRows - 2)
         if (C)
         {
             wait();
@@ -168,9 +168,9 @@ program More
         STZ lines                       // the next screen
         Serial.WaitForChar();
         CMP #0x0D
-        if (Z) { LDX #22 STX lines }    // one more line
+        if (Z) { LDX #(Limits.ScreenRows - 3) STX lines }    // one more line
         CMP #0x0A
-        if (Z) { LDX #22 STX lines }
+        if (Z) { LDX #(Limits.ScreenRows - 3) STX lines }
         PHA
         LDA #(erase % 256)
         STA ZP.STRL

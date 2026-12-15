@@ -69,7 +69,7 @@ The commands Ken's shell has as programs are programs here too, in `Applets/Comm
 | `echo [word...]` | Print the words, one space between them, then a line end |
 | `touch path...` | Make each file that is not there, empty. A file that is there is left as it is (there are no times to set); a folder is refused (`is a directory`) |
 | `cat path...` | Print each file |
-| `more path...` | Print each file a screen at a time: after 23 lines, when there is more, `--More--`: Enter for one more line, `q` (or `Q`, Ctrl-C, Ctrl-D) to stop, space or any other key for the next screen. A line wider than 80 characters counts as the lines it takes. Several files: each starts with its name between two lines of colons |
+| `more path...` | Print each file a screen at a time: after 28 lines, when there is more, `--More--` on the 29th: Enter for one more line, `q` (or `Q`, Ctrl-C, Ctrl-D) to stop, space or any other key for the next screen. A line wider than 80 characters counts as the lines it takes. Several files: each starts with its name between two lines of colons |
 | `head [-n count] path...` | Print the first lines of each file: 10, or `count` (`-5` is `-n 5`) |
 | `tail [-n count] path...` | Print the last lines of each file: 10, or `count` (`-5` is `-n 5`). Reads the file twice |
 | `wc path...` | Count the lines, words and bytes of each file (`      3       9      45 notes`); with several files a last line of totals (`total`). A word is a run of printing characters ended by a space, tab or line end; other control characters neither start nor end one. Ken's wc has no byte count |
@@ -113,8 +113,8 @@ Every program in `/bin` has a page in the manual, and the shell's own commands a
 each section in turn unless one is given (`man 1 ls`).
 
 `man` formats the page for the 80-column VT100 console: lines filled to 78 columns, literals and
-names in bold, arguments underlined, headings in bold. It pages: after 23 lines `--More--` (in
-reverse video) waits on the 24th; space shows the next screen, Enter one more line, `q` or Ctrl-C
+names in bold, arguments underlined, headings in bold. It pages: after 28 lines `--More--` (in
+reverse video) waits on the 29th; space shows the next screen, Enter one more line, `q` or Ctrl-C
 stops. A name with no page gives `No manual entry for name.`
 
 ```

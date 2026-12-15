@@ -80,9 +80,9 @@ public class TextCommandTests
     {
         var m = Machine(d =>
         {
-            d.Write("f", Ascii(Lines(1, 50)), false);
+            d.Write("f", Ascii(Lines(1, 60)), false);
             d.Write("small", Ascii("one\ntwo\n"), false);
-            d.Write("exact", Ascii(Lines(1, 23)), false);
+            d.Write("exact", Ascii(Lines(1, 28)), false);
             d.Write("wide", Ascii(new string('w', 200) + "\n" + Lines(1, 30)), false);
         });
         Assert.Equal("one\ntwo\n", Run(m, "more small"));      // under a screen: no wait
@@ -90,18 +90,18 @@ public class TextCommandTests
         m.Mark();
         m.Type("more f\r");
         m.WaitFor("\n");
-        Assert.Equal(Lines(1, 23) + "--More--", m.WaitFor("--More--"));
+        Assert.Equal(Lines(1, 28) + "--More--", m.WaitFor("--More--"));
         m.Type(" ");                                            // the next screen
-        Assert.Equal("\r        \r" + Lines(24, 46) + "--More--", m.WaitFor("--More--"));
+        Assert.Equal("\r        \r" + Lines(29, 56) + "--More--", m.WaitFor("--More--"));
         m.Type("\r");                                           // one more line
-        Assert.Equal("\r        \r" + Lines(47, 47) + "--More--", m.WaitFor("--More--"));
+        Assert.Equal("\r        \r" + Lines(57, 57) + "--More--", m.WaitFor("--More--"));
         m.Type("q");
         Assert.StartsWith("\r        \r/ $ ", m.WaitFor("$ "));
 
         m.Mark();
         m.Type("more wide\r");
         m.WaitFor("\n");
-        Assert.Equal(new string('w', 200) + "\n" + Lines(1, 20) + "--More--", m.WaitFor("--More--"));   // 200 characters take 3 lines
+        Assert.Equal(new string('w', 200) + "\n" + Lines(1, 25) + "--More--", m.WaitFor("--More--"));   // 200 characters take 3 lines
         m.Type("\x03");                                         // Ctrl-C stops too
         m.WaitFor("$ ");
 
@@ -109,14 +109,14 @@ public class TextCommandTests
         m.Type("more small small\r");
         m.WaitFor("\n");
         Assert.Equal("::::::::::::::\nsmall\n::::::::::::::\none\ntwo\n::::::::::::::\nsmall\n::::::::::::::\none\ntwo\n", BoardConsole.BeforePrompt(m.WaitFor("$ ")));
-        Assert.Equal(Lines(1, 23), Run(m, "more exact"));       // exactly a screen: no --More--
+        Assert.Equal(Lines(1, 28), Run(m, "more exact"));       // exactly a screen: no --More--
 
         m.Mark();
         m.Type("more f\r");
         m.WaitFor("\n");
         m.WaitFor("--More--");
         m.Type("x");                                            // any other key: the next screen
-        Assert.Equal("\r        \r" + Lines(24, 46) + "--More--", m.WaitFor("--More--"));
+        Assert.Equal("\r        \r" + Lines(29, 56) + "--More--", m.WaitFor("--More--"));
         m.Type("Q");
         Assert.StartsWith("\r        \r/ $ ", m.WaitFor("$ "));
         Assert.Equal("filename expected\n", Run(m, "more"));
