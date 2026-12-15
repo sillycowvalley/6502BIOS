@@ -1,6 +1,6 @@
 unit OpTable
 {
-    friend Asm, Mku, Driver, Writer, AZ, Names, Store, OpTable, Source, Decls, Expr, Gen;
+    friend Asm, Mku, Driver, Writer, AZ, Names, Store, OpTable, Source, Decls, Expr, Gen, Opt;
 
     // The 65C02S's instructions, made from the IDE's Opcodes table (src/Hopper6502.Asm/Opcodes.cs).
     // A record is a mnemonic's three letters, its list of modes (an offset in modeLists), then

@@ -90,10 +90,10 @@ footer { margin:10px 20px 0 20px; font-size:12.5px; color:var(--muted); display:
       <h2>One run <small>wall clock as run or as printed in Interface Age; scaled = wall clock × MHz (seconds at 1 MHz)</small></h2>
       <table>
         <tr><th>Machine</th><th class="n">MHz</th><th>Language</th><th class="n">Wall clock s</th><th class="n">Scaled to 1 MHz s</th><th><div class="axis"><span style="left:0px">30</span><span style="left:97px">100</span><span style="left:186px">300</span><span style="left:284px">1,000</span><span style="left:373px">3,000</span><span style="left:470px">10,000</span></div></th></tr>
+<tr class="h"><td class="m">Hopper 6502 SBC v2</td><td class="n">14</td><td>Pascal (<code>pas</code>, built on the board)</td><td class="n">3.78</td><td class="n b">52.9</td><td class="bar"><span class="h" style="width:46px"></span></td></tr>
+<tr class="h"><td class="m">Hopper 6502 SBC v2</td><td class="n">14</td><td>C (<code>cc</code>, on the board)</td><td class="n">3.81</td><td class="n b">53.3</td><td class="bar"><span class="h" style="width:47px"></span></td></tr>
 <tr class="h"><td class="m">Hopper 6502 SBC v2</td><td class="n">14</td><td>Assembly (IDE build)</td><td class="n">3.96</td><td class="n b">55.4</td><td class="bar"><span class="h" style="width:50px"></span></td></tr>
-<tr class="h"><td class="m">Hopper 6502 SBC v2</td><td class="n">14</td><td>C (<code>cc</code>, on the board)</td><td class="n">4.03</td><td class="n b">56.5</td><td class="bar"><span class="h" style="width:51px"></span></td></tr>
-<tr class="h"><td class="m">Hopper 6502 SBC v2</td><td class="n">14</td><td>Pascal (<code>pas</code>, built on the board)</td><td class="n">4.10</td><td class="n b">57.4</td><td class="bar"><span class="h" style="width:52px"></span></td></tr>
-<tr class="h"><td class="m">Hopper 6502 SBC v2</td><td class="n">14</td><td>Assembly (built on the board)</td><td class="n">4.29</td><td class="n b">60.1</td><td class="bar"><span class="h" style="width:56px"></span></td></tr>
+<tr class="h"><td class="m">Hopper 6502 SBC v2</td><td class="n">14</td><td>Assembly (built on the board)</td><td class="n">4.07</td><td class="n b">56.9</td><td class="bar"><span class="h" style="width:52px"></span></td></tr>
 <tr class="h"><td class="m">Hopper 6502 SBC v2</td><td class="n">14</td><td>VM (<code>vasm</code>, on the board)</td><td class="n">6.70</td><td class="n b">93.8</td><td class="bar"><span class="h" style="width:92px"></span></td></tr>
 <tr class="z"><td class="m">Z80 (CP/M)</td><td class="n">4</td><td>Turbo Pascal 3.01A</td><td class="n">49.0</td><td class="n b">196</td><td class="bar"><span class="z" style="width:152px"></span></td></tr>
 <tr class="h"><td class="m">Hopper 6502 SBC v2</td><td class="n">14</td><td>BASIC (Integer, on the board)</td><td class="n">32.1</td><td class="n b">450</td><td class="bar"><span class="h" style="width:219px"></span></td></tr>
@@ -117,12 +117,12 @@ footer { margin:10px 20px 0 20px; font-size:12.5px; color:var(--muted); display:
     <section class="panel">
       <h2>Where we fit</h2>
       <div class="big">
-        <div><b>15×</b><span>Our assembly beats the fastest machine in the magazine, a PDP-10, by wall clock (4.29 s v 65 s)</span></div>
-        <div><b>3.5×</b><span>Our C beats Turbo Pascal 3 on a Z80, clock for clock (56 s v 196 s at 1 MHz)</span></div>
+        <div><b>16×</b><span>Our assembly beats the fastest machine in the magazine, a PDP-10, by wall clock (4.07 s v 65 s)</span></div>
+        <div><b>3.7×</b><span>Our C beats Turbo Pascal 3 on a Z80, clock for clock (53 s v 196 s at 1 MHz)</span></div>
       </div>
       <ul style="margin-top:12px">
-        <li><b>Assembly and C</b> are level: 55 to 60 s at 1 MHz. Every trial is a 16-bit divide, and cc's runtime divides as quickly as our hand-written one.</li>
-        <li><b>Pascal:</b> Turbo Pascal's own listing, 57 s at 1 MHz: 3.4× Turbo Pascal 3 on a Z80, clock for clock.</li>
+        <li><b>Assembly and C</b> are level: 53 to 57 s at 1 MHz. Every trial is a 16-bit divide, and cc's runtime divides as quickly as our hand-written one.</li>
+        <li><b>Pascal:</b> Turbo Pascal's own listing, 53 s at 1 MHz: 3.7× Turbo Pascal 3 on a Z80, clock for clock.</li>
         <li><b>VM:</b> 94 s at 1 MHz, ten times quicker clock for clock than Applesoft on the Apple II PLUS (979 s).</li>
         <li><b>BASIC:</b> our Integer BASIC (<code>int</code>) takes 32.1 s, twice the PDP-10 (65 s), 30× the Apple II PLUS; 2.2× Applesoft clock for clock (450 s v 979 s).</li>
         <li><b>All 1980 rows are BASIC</b>, mostly floating point. Ours uses whole numbers, which the magazine allowed (“integer variables”).</li>

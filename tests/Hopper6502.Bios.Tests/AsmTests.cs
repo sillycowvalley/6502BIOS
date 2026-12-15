@@ -7,7 +7,7 @@ namespace Hopper6502.Bios.Tests;
 /// <summary>
 /// The board's own assembler (Applets/Asm, /bin/asm) on the emulated v2 board: it assembles
 /// programs from the card, and each program it writes must be byte for byte what the IDE's
-/// assembler makes without its optimiser (AssemblerOptions.Optimise = false).
+/// assembler makes with only the optimisations asm makes (AssemblerOptions.AsTheBoard).
 /// </summary>
 public class AsmTests
 {
@@ -69,14 +69,14 @@ public class AsmTests
 
     private static string Hex(byte[] bytes) => string.Join(" ", bytes.Select(b => b.ToString("X2")));
 
-    /// <summary>The IDE's plain build of a program held in memory.</summary>
-    private static byte[] PlainOf(string program)
+    /// <summary>The IDE's build of a program, as the board's asm makes it, held in memory.</summary>
+    private static byte[] BoardOf(string program)
     {
         string path = Path.Combine(Path.GetTempPath(), "AsmTests", "Main.asm");
         var result = Assembler.Assemble(path, new AssemblerOptions
         {
             ReadFile = p => p == path ? program : null,
-            Optimise = false,
+            AsTheBoard = true,
         });
         Assert.True(result.Success, string.Join("\n", result.Messages));
         return result.Image;
@@ -99,7 +99,7 @@ public class AsmTests
         var m = Board(("small.asm", program));
         var (text, output) = Assemble(m, "/h/t/small.asm");
         Assert.True(output != null, text);
-        Assert.Equal(Hex(PlainOf(program)), Hex(output!));
+        Assert.Equal(Hex(BoardOf(program)), Hex(output!));
     }
 
     [Fact]
@@ -115,7 +115,7 @@ public class AsmTests
         var m = Board(("data.asm", program));
         var (text, output) = Assemble(m, "/h/t/data.asm");
         Assert.True(output != null, text);
-        Assert.Equal(Hex(PlainOf(program)), Hex(output!));
+        Assert.Equal(Hex(BoardOf(program)), Hex(output!));
     }
 
     [Fact]
@@ -140,7 +140,7 @@ public class AsmTests
         var m = Board(("arith.asm", program));
         var (text, output) = Assemble(m, "/h/t/arith.asm");
         Assert.True(output != null, text);
-        Assert.Equal(Hex(PlainOf(program)), Hex(output!));
+        Assert.Equal(Hex(BoardOf(program)), Hex(output!));
     }
 
     [Fact]
@@ -151,7 +151,7 @@ public class AsmTests
         var m = Board(("long.asm", program));
         var (text, output) = Assemble(m, "/h/t/long.asm");
         Assert.True(output != null, text);
-        Assert.Equal(Hex(PlainOf(program)), Hex(output!));
+        Assert.Equal(Hex(BoardOf(program)), Hex(output!));
     }
 
     [Fact]
@@ -164,7 +164,7 @@ public class AsmTests
         var m = Board(("sw.asm", program));
         var (text, output) = Assemble(m, "/h/t/sw.asm");
         Assert.True(output != null, text);
-        Assert.Equal(Hex(PlainOf(program)), Hex(output!));
+        Assert.Equal(Hex(BoardOf(program)), Hex(output!));
     }
 
     [Fact]
@@ -201,8 +201,8 @@ public class AsmTests
         m.Boot();
         m.Command("cd /usr/src/asm");
         var (text, _) = Assemble(m, "sieve.asm", "sieve");
-        Assert.Contains("316 bytes", text);
-        Assert.Equal(Hex(Builds.Plain("Benchmarks/Sieve.asm").Image), Hex(m.Disk.Read("sieve")));
+        Assert.Contains("290 bytes", text);
+        Assert.Equal(Hex(Builds.Board("Benchmarks/Sieve.asm").Image), Hex(m.Disk.Read("sieve")));
         Assert.Contains("1899 primes", m.Command("/sieve", 20_000_000_000));
     }
 
@@ -236,7 +236,7 @@ public class AsmTests
         var m = Board(images);
         var (text, output) = Assemble(m, $"/h/Applets/Commands/{name}.asm", "prog");
         Assert.True(output != null, text);
-        Assert.Equal(Hex(Builds.Plain($"Applets/Commands/{name}.asm").Image), Hex(output!));
+        Assert.Equal(Hex(Builds.Board($"Applets/Commands/{name}.asm").Image), Hex(output!));
     }
 
     [Fact]
@@ -248,7 +248,7 @@ public class AsmTests
         var (text, output) = Assemble(m, "/h/t/main.asm");
         Assert.True(output != null, text);
         var files = new Dictionary<string, string> { ["/v/main.asm"] = program, ["/v/u.asm"] = unit };
-        var plain = Assembler.Assemble("/v/main.asm", new AssemblerOptions { ReadFile = p => files.GetValueOrDefault(p), Optimise = false });
+        var plain = Assembler.Assemble("/v/main.asm", new AssemblerOptions { ReadFile = p => files.GetValueOrDefault(p), AsTheBoard = true });
         Assert.True(plain.Success, string.Join("\n", plain.Messages));
         Assert.Equal(Hex(plain.Image), Hex(output!));
     }
@@ -274,7 +274,7 @@ public class AsmTests
         Assert.True(output != null, text);
         Assert.Equal(2, m.Sbc.PeekRam(0xD9));                  // AZ.fMode: pass 2, not the one pass
         var files = new Dictionary<string, string> { ["/v/main.asm"] = program, ["/v/u.asm"] = unit.ToString() };
-        var plain = Assembler.Assemble("/v/main.asm", new AssemblerOptions { ReadFile = p => files.GetValueOrDefault(p), Optimise = false });
+        var plain = Assembler.Assemble("/v/main.asm", new AssemblerOptions { ReadFile = p => files.GetValueOrDefault(p), AsTheBoard = true });
         Assert.True(plain.Success, string.Join("\n", plain.Messages));
         Assert.Equal(Hex(plain.Image), Hex(output!));
     }
@@ -295,7 +295,7 @@ public class AsmTests
         var m = Board(images);
         var (text, output) = Assemble(m, $"/h/Benchmarks/{name}.asm", "prog");
         Assert.True(output != null, text);
-        var plain = Builds.Plain($"Benchmarks/{name}.asm");
+        var plain = Builds.Board($"Benchmarks/{name}.asm");
         Assert.Equal(Hex(plain.Image), Hex(output!));
         // and it runs
         string run = m.Command("/prog", 20_000_000_000);
@@ -333,14 +333,14 @@ public class AsmTests
     /// Docs/Asm.md, "Memory", has the figures; it fails if one shrinks by more than 10%.
     /// </summary>
     [Theory]
-    [InlineData("hello.c", false, 33_022)]
-    [InlineData("hello.c", true, 32_814)]
-    [InlineData("sieve.c", false, 30_517)]
-    [InlineData("sieve.c", true, 30_309)]
-    [InlineData("snake.c", false, 10_648)]
-    [InlineData("snake.c", true, 13_273)]
-    [InlineData("fmandel.c", false, 9_475)]
-    [InlineData("fmandel.c", true, 13_915)]
+    [InlineData("hello.c", false, 31_670)]
+    [InlineData("hello.c", true, 31_462)]
+    [InlineData("sieve.c", false, 29_056)]
+    [InlineData("sieve.c", true, 28_848)]
+    [InlineData("snake.c", false, 9_136)]
+    [InlineData("snake.c", true, 11_849)]
+    [InlineData("fmandel.c", false, 8_018)]
+    [InlineData("fmandel.c", true, 12_625)]
     public void ArenaLeft(string sample, bool images, int recorded)
     {
         string name = Path.GetFileNameWithoutExtension(sample);

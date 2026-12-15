@@ -20,10 +20,19 @@ It prints the program's path and size:
 .PP
 .nf
 /usr/src/asm $ asm sieve.asm
-/usr/src/asm/sieve: 316 bytes
+/usr/src/asm/sieve: 290 bytes
 .fi
 .PP
-The code is what the IDE's assembler makes without its optimiser, byte for byte.
+Each method is optimised on its own as the IDE's optimiser does: code that can never run
+goes, a branch over a jump becomes one branch, jumps to jumps go straight to the end, a jump
+to the next line goes, a jump to
+.B RTS
+is
+.BR RTS ,
+and a call before
+.B RTS
+is a jump. Nothing is copied between methods. The code is what the IDE's assembler makes with
+only these, byte for byte.
 A unit that is not where its
 .B uses
 path leads is looked for in

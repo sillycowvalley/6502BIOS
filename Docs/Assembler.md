@@ -492,8 +492,15 @@ bytes against the Hopper toolchain's 8,111.
 `AssemblerOptions.Optimise = false` assembles without any of this: every used method is placed as
 written, in the order it is first used (from `Hopper()`), each ending with its own `RTS`, then the
 data in the order it is first used; only branches and jumps that are out of reach grow, and
-`inline` methods are still copied in. The board's own assembler (`Applets/Asm`) produces this
-layout, byte for byte.
+`inline` methods are still copied in.
+
+`AssemblerOptions.AsTheBoard` keeps only what the board's own assembler (`Applets/Asm`,
+[Asm.md](Asm.md#optimiser)) does, and it makes that program byte for byte: inside each method,
+code that can never run, branch over jump, jumps to jumps, jumps to the next instruction, jumps to
+`RTS` and tail calls, on the method's labels, branches, jumps, calls and returns
+(`BoardOptimiser`); code copied from an `inline` method, and other instructions after a jump,
+are kept as they are. Nothing is copied between methods, and a branch out of reach grows into an
+inverted branch over a `JMP`.
 
 Timing-critical code that counts cycles (bit-banged I/O, delay loops) should be `noopt`:
 the optimiser makes code faster, and where it lands decides whether a branch crosses a

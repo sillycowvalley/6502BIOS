@@ -7,7 +7,7 @@ namespace Hopper6502.Bios.Tests;
 /// <summary>
 /// asm with and without pre-built units (Docs/AsmUnits.md): a unit's image beside its source
 /// (as Install /usr sends them) is used only when it still matches, and the program asm writes is
-/// byte for byte the IDE's plain build either way.
+/// byte for byte the IDE's build as the board makes it (AssemblerOptions.AsTheBoard), either way.
 /// </summary>
 public class AsmImageTests
 {
@@ -17,8 +17,8 @@ public class AsmImageTests
 
     private static string Hex(byte[] bytes) => string.Join(" ", bytes.Select(b => b.ToString("X2")));
 
-    /// <summary>The IDE's plain build of a program on the card, reading the card's files.</summary>
-    internal static byte[] PlainOnCard(BiosMachine m, string path)
+    /// <summary>The IDE's build of a program, as the board's asm makes it, on the card, reading the card's files.</summary>
+    internal static byte[] BoardOnCard(BiosMachine m, string path)
     {
         var files = m.Disk.AllFiles().ToDictionary(f => f.Path.ToLowerInvariant(), f => f.Path);
         string? Read(string p)
@@ -33,7 +33,7 @@ public class AsmImageTests
             if (found == null && leaf.EndsWith(".asm", StringComparison.Ordinal) && leaf.Length > 15) return Read(key[..^4]);
             return found == null ? null : Encoding.ASCII.GetString(m.Disk.Read(found[1..]));
         }
-        var result = Assembler.Assemble(path, new AssemblerOptions { ReadFile = Read, Optimise = false });
+        var result = Assembler.Assemble(path, new AssemblerOptions { ReadFile = Read, AsTheBoard = true });
         Assert.True(result.Success, string.Join("\n", result.Messages));
         return result.Image;
     }
@@ -65,7 +65,7 @@ public class AsmImageTests
         log.WriteLine(text);
         log.WriteLine($"cc and asm: {m.Cycles - start:N0} cycles");
         Assert.Contains(name + ": ", text);
-        Assert.Equal(Hex(PlainOnCard(m, $"/c/{name}.asm")), Hex(m.Disk.Read("c/" + name)));
+        Assert.Equal(Hex(BoardOnCard(m, $"/c/{name}.asm")), Hex(m.Disk.Read("c/" + name)));
     }
 
     [Theory]
@@ -77,7 +77,7 @@ public class AsmImageTests
         string text = m.Command("asm mandoled.asm", 14_000_000L * 60).Replace("\r", "");
         log.WriteLine(text);
         Assert.Contains("mandoled: ", text);
-        Assert.Equal(Hex(PlainOnCard(m, "/c/mandoled.asm")), Hex(m.Disk.Read("c/mandoled")));
+        Assert.Equal(Hex(BoardOnCard(m, "/c/mandoled.asm")), Hex(m.Disk.Read("c/mandoled")));
     }
 
     private const string Program = "program T\n{\n#define CPU_65C02S\n#define HOPPER_BIOS_APPLET\n";
@@ -107,10 +107,10 @@ public class AsmImageTests
         return m;
     }
 
-    private static byte[] Plain(string program, string unit)
+    private static byte[] BoardBuild(string program, string unit)
     {
         var files = new Dictionary<string, string> { ["/v/main.asm"] = program, ["/v/u.asm"] = unit, ["/usr/include/t/u.asm"] = unit };
-        var result = Assembler.Assemble("/v/main.asm", new AssemblerOptions { ReadFile = p => files.GetValueOrDefault(p), Optimise = false });
+        var result = Assembler.Assemble("/v/main.asm", new AssemblerOptions { ReadFile = p => files.GetValueOrDefault(p), AsTheBoard = true });
         Assert.True(result.Success, string.Join("\n", result.Messages));
         return result.Image;
     }
@@ -135,7 +135,7 @@ public class AsmImageTests
         string built = Unit.Replace("K = 7", "K = 131"), beside = Unit.Replace("K = 7", "K = 212");
         Assert.Equal(UnitImage.Checksum(Encoding.ASCII.GetBytes(built)), UnitImage.Checksum(Encoding.ASCII.GetBytes(beside)));
         var m = Card(program, beside, built);
-        Assert.Equal(Hex(Plain(program, built)), Hex(Assemble(m)!));
+        Assert.Equal(Hex(BoardBuild(program, built)), Hex(Assemble(m)!));
     }
 
     [Fact]
@@ -145,7 +145,7 @@ public class AsmImageTests
         string program = Program + UsesU + "Hopper()\n{\nU.Foo();\n}\n}\n";
         string changed = Unit.Replace("K = 7", "K = 9");
         var m = Card(program, changed, Unit);
-        Assert.Equal(Hex(Plain(program, changed)), Hex(Assemble(m)!));
+        Assert.Equal(Hex(BoardBuild(program, changed)), Hex(Assemble(m)!));
     }
 
     [Fact]
@@ -155,11 +155,11 @@ public class AsmImageTests
         string unit = "unit U\n{\n#ifdef FAST\nFoo() { INY }\n#else\nFoo() { INX INX }\n#endif\n}\n";
         string program = Program + "#define FAST\nuses \"u\"\nHopper()\n{\nU.Foo();\n}\n}\n";
         var m = Card(program, unit, unit);
-        Assert.Equal(Hex(Plain(program, unit)), Hex(Assemble(m)!));
+        Assert.Equal(Hex(BoardBuild(program, unit)), Hex(Assemble(m)!));
         // and without FAST, the image is right
         string without = program.Replace("#define FAST\n", "");
         var n = Card(without, unit, unit);
-        Assert.Equal(Hex(Plain(without, unit)), Hex(Assemble(n)!));
+        Assert.Equal(Hex(BoardBuild(without, unit)), Hex(Assemble(n)!));
     }
 
     [Fact]
@@ -170,6 +170,6 @@ public class AsmImageTests
         string program = Program + "uses \"u\"\nHopper()\n{\nU.Foo();\n}\n}\n";
         string built = Unit.Replace("K = 7", "K = 131"), beside = Unit.Replace("K = 7", "K = 212");
         var m = Card(program, beside, built, "t");
-        Assert.Equal(Hex(Plain(program, beside)), Hex(Assemble(m)!));
+        Assert.Equal(Hex(BoardBuild(program, beside)), Hex(Assemble(m)!));
     }
 }

@@ -1,13 +1,15 @@
 unit Gen
 {
-    friend Asm, Mku, Driver, Writer, AZ, Names, Store, OpTable, Source, Decls, Expr, Gen;
+    friend Asm, Mku, Driver, Writer, AZ, Names, Store, OpTable, Source, Decls, Expr, Gen, Opt;
 
-    // Compiles methods into 65C02S code, as the IDE's MethodCompiler and Linker do without the
-    // optimiser (AssemblerOptions.Optimise = false): every used method in order of first use,
-    // each ending with its own RTS; then the data in order of first use. A method is compiled
-    // in passes: while sizing, branches and jumps start short and grow (an inverted branch over
-    // a JMP, or BRA to JMP) when their label is out of reach, until nothing grows; then once
-    // more to write the bytes.
+    // Compiles methods into 65C02S code, as the IDE's MethodCompiler and Linker do with only
+    // the optimisations asm makes (AssemblerOptions.AsTheBoard): every used method in order of
+    // first use; then the data in order of first use. A method's first pass records its
+    // labels, branches, jumps, calls and returns for Opt, whose rules decide what each becomes
+    // and which lays the method out (branches and jumps start short and grow, an inverted branch
+    // over a JMP or BRA to JMP, when their label is out of reach). A method that Opt does not
+    // lay out (noopt, raw branch offsets, an inline method's code with labels) is sized by more
+    // passes until nothing grows. Then once more to write the bytes.
 
     enum Pass
     {
@@ -130,6 +132,7 @@ unit Gen
                 LDA AZ.t0
                 PHA
                 size();
+                Opt.Done();
                 PLA
                 STA AZ.t0
                 // its size
@@ -261,6 +264,7 @@ unit Gen
             LDA # Pass.Emitting
             STA AZ.pass
             body();
+            Opt.Done();
             PLA
             STA AZ.t0
             INC AZ.t0
@@ -430,6 +434,7 @@ unit Gen
     // Sizes AZ.method: passes until no branch grows. Out: AZ.pc = its size.
     size()
     {
+        Opt.Start();
         LDA AZ.methodL                        // pre-built: its size, and what it uses
         STA AZ.declL
         LDA AZ.methodH
@@ -443,23 +448,44 @@ unit Gen
             LDA [AZ.p], Y
             STA AZ.pcH
             markUses();
+            STZ Opt.mode
             return;
         }
-        LDX #0
-        loop
-        {
-            STZ AZ.brLong, X
-            INX
-            if (Z) { break; }
-        }
+        clearLong();
         loop
         {
             LDA # Pass.Sizing
             STA AZ.pass
             body();
+            LDA Opt.mode
+            CMP #1
+            if (Z)
+            {
+                Opt.Optimise();               // the first pass recorded the list
+                if (C) { return; }            // and it is laid out
+                LDX AZ.nBranch                // else sized again (the rules used AZ.brFrom)
+                loop
+                {
+                    DEX
+                    STZ AZ.brLong, X
+                    if (Z) { break; }
+                }
+                continue;
+            }
             STZ AZ.changed
             relax();
             LDA AZ.changed
+            if (Z) { break; }
+        }
+    }
+
+    clearLong()
+    {
+        LDX #0
+        loop
+        {
+            STZ AZ.brLong, X
+            INX
             if (Z) { break; }
         }
     }
@@ -524,6 +550,7 @@ unit Gen
         STZ AZ.pcH
         prebuilt();
         if (NZ) { emitBody(); return; }
+        Opt.Begin();
         Expr.Enter();
         STZ AZ.nLabels
         STZ AZ.nBranch
@@ -540,7 +567,19 @@ unit Gen
         STZ AZ.inlineD
         block();
 #endif
-        LDA #0x60                            // RTS
+        returnNode();
+    }
+
+    // RTS (a return), unless the optimiser took it away
+    returnNode()
+    {
+        LDA # Opt.Item.Return
+        Opt.Node();
+        if (C)
+        {
+            if (MI) { return; }
+        }
+        LDA #0x60
         node();
     }
 
@@ -819,6 +858,14 @@ unit Gen
     // A = a label number: it is here
     place()
     {
+        LDX # Opt.Item.Label
+        placeAs();
+    }
+
+    // A = a label number, X = Opt.Item.Label or UserLabel: it is here
+    placeAs()
+    {
+        Opt.Place();
         TAX
         LDA AZ.pcL
         STA AZ.labelLo, X
@@ -857,6 +904,9 @@ unit Gen
     jump()
     {
         STA AZ.target
+        LDX #0
+        optJump();
+        if (C) { return; }
         LDX AZ.nBranch
         INC AZ.nBranch
         LDA AZ.brLong, X
@@ -876,9 +926,34 @@ unit Gen
     longJump()
     {
         STA AZ.target
+        LDX #0x4C                             // (always long)
+        optJump();
+        if (C) { return; }
         LDA #0x4C
         node();
         jumpTarget();
+    }
+
+    // AZ.target = a jump's label: what the optimiser made of it. Out: C set if it is done
+    // (taken away, or an RTS), else AZ.target = its label.
+    optJump()
+    {
+        LDA # Opt.Item.Jump
+        LDY AZ.target
+        Opt.Node();
+        if (NC) { return; }
+        if (MI) { return; }
+        STY AZ.target
+        AND #0x0F
+        CMP # Opt.Item.Return
+        if (Z)
+        {
+            LDA #0x60
+            node();
+            SEC
+            return;
+        }
+        CLC
     }
 
     // the two bytes of AZ.target's address
@@ -913,6 +988,16 @@ unit Gen
     branch()
     {
         STA AZ.opcode
+        TAX
+        LDA # Opt.Item.Branch
+        LDY AZ.target
+        Opt.Node();
+        if (C)
+        {
+            if (MI) { return; }
+            STX AZ.opcode
+            STY AZ.target
+        }
         LDX AZ.nBranch
         INC AZ.nBranch
         LDA AZ.brLong, X
@@ -1034,7 +1119,8 @@ unit Gen
             if (Z)
             {
                 userLabel();                  // AZ.name (IdFirst): A = its number
-                place();
+                LDX # Opt.Item.UserLabel
+                placeAs();
                 Store.Advance();
                 Store.Advance();              // ':'
                 return;
@@ -1077,8 +1163,7 @@ unit Gen
 #ifdef MKU
             Writer.Return();                  // not in an inline method
 #endif
-            LDA #0x60
-            node();
+            returnNode();
             return;
         }
         LDA # Names.Kw.Break
@@ -1175,10 +1260,25 @@ unit Gen
             return;
         }
         MethodUsed();
-        LDA #0x20                            // JSR
+        LDA # Opt.Item.Call
+        Opt.Node();
+        LDX #0x20                            // JSR
+        if (C)
+        {
+            if (MI) { return; }
+            AND # Opt.Tail
+            if (NZ) { LDX #0x4C }            // JMP: a tail call
+        }
+        PHX
+        TXA
         node();
-        LDA #1
-        STA AZ.lastCall
+        PLA
+        CMP #0x20
+        if (Z)
+        {
+            LDA #1
+            STA AZ.lastCall
+        }
         LDY # Names.dValue
         LDA [AZ.decl], Y
         PHA
@@ -1211,6 +1311,8 @@ unit Gen
         prebuilt();                           // pre-built: its bytes here
         if (NZ)
         {
+            LDA #0
+            Opt.Code();                       // other code
             markUses();
             emitBody();
             LDY #2
@@ -1459,6 +1561,7 @@ unit Gen
                     Store.Expect();
                     TSX
                     LDA 0x0104, X             // compare
+                    Opt.Code();
                     node();
                     LDA AZ.val0
                     byte();
@@ -1623,6 +1726,9 @@ unit Gen
             if (Z)
             {
                 OpTable.Lookup();
+                LDX Opt.mode              // other code, while the list is recorded
+                DEX
+                if (Z) { Opt.Implied(); }
                 node();
                 return;
             }
@@ -1778,6 +1884,13 @@ unit Gen
             LDA #(msgMode % 256)
             LDY #(msgMode / 256)
             Driver.FailAY();
+        }
+        LDX Opt.mode                      // other code, while the list is recorded
+        DEX
+        if (Z)
+        {
+            LDX AZ.isJmp                      // (JMP ends it)
+            if (Z) { Opt.Code(); } else { Opt.Term(); }
         }
         node();
         LDA AZ.mode
@@ -1943,6 +2056,7 @@ unit Gen
         STA AZ.opcode
         LDA AZ.neg
         if (NZ) { Expr.negate(); }
+        Opt.Raw();
         LDA AZ.opcode
         node();
         LDA AZ.bitBr
