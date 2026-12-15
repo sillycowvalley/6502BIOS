@@ -75,6 +75,8 @@ unit Keyboard
         F10       = 147,
         F11       = 148,
         F12       = 149,
+        
+        Mouse     = 150,  // he: a mouse report (Highlight.MouseB, MouseX, MouseY, MouseUp)
     }
     
     // Initialize keyboard
@@ -426,6 +428,12 @@ unit Keyboard
             {
                 processEsc6();
             }
+#ifdef HOPPER_EDIT
+            case '<':  // ESC[<b;x;yM or m: a mouse report (SGR, xterm's 1006)
+            {
+                processEscMouse();
+            }
+#endif
             default:
             {
                 // Unknown sequence, continue
@@ -502,4 +510,50 @@ unit Keyboard
         } // single exit
     }
     
+#ifdef HOPPER_EDIT
+    // The rest of ESC[<b;x;yM (a press or a drag) or ...m (a release): Key.Mouse, C set
+    processEscMouse()
+    {
+        readMouseNumber();
+        STA Highlight.MouseB
+        readMouseNumber();
+        DEC A
+        STA Highlight.MouseX
+        readMouseNumber();
+        DEC A
+        STA Highlight.MouseY
+        STZ Highlight.MouseUp
+        CPX #'m'
+        if (Z) { INC Highlight.MouseUp }
+        LDA #Key.Mouse
+        SEC
+    }
+    
+    // A decimal number (in A, low byte) up to the character after it (in X)
+    readMouseNumber()
+    {
+        STZ Highlight.MouseUp
+        loop
+        {
+            Serial.WaitForChar();
+            TAX
+            SEC
+            SBC #'0'
+            CMP #10
+            if (C) { break; }  // not a digit
+            PHA
+            LDA Highlight.MouseUp  // n * 10 + digit
+            ASL A
+            ASL A
+            ADC Highlight.MouseUp
+            ASL A
+            STA Highlight.MouseUp
+            PLA
+            CLC
+            ADC Highlight.MouseUp
+            STA Highlight.MouseUp
+        }
+        LDA Highlight.MouseUp
+    }
+#endif
 }

@@ -27,7 +27,11 @@ unit Help
     const string helpLine19   = "Ctrl+Q K  Block end ";
     const string helpLine20   = "";
 #else
+  #if defined(HOPPER_EDIT)
+    const string helpTitle    = "          he: Hopper EDITOR - COMMAND REFERENCE (mouse: click, drag, wheel)     ";
+  #else
     const string helpTitle    = "               Hopper BIOS EDITOR - COMMAND REFERENCE                           ";
+  #endif
     const string helpLine1    = "";
     const string helpHeader1  = "CURSOR MOVEMENT          BLOCK OPERATIONS           FILE OPERATIONS";
     const string helpLine2    = "---------------          ----------------           ---------------";

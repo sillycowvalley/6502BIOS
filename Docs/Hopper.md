@@ -456,7 +456,8 @@ the specification: each pass follows its functions one for one.
 | Part | State |
 |---|---|
 | `edit` | As it is: it edits any text |
-| `turbo` | Takes `.hs` beside `.c` and `.pas`: C runs `hc`; the sign-on names Hopper |
+| `he` | The Hopper editor: `edit` with Hopper in colour and the mouse ([HopperEditor.md](HopperEditor.md)) |
+| `turbo` | Takes `.hs` beside `.c` and `.pas`: C runs `hc`, E (and a compile error) opens `he`; the sign-on names Hopper |
 | The IDE's debugger | Over Hopper source: `EmulatorSession` reads `CODE`, Y, X, `BP` and the call stack from the board, the line map gives the source line, a breakpoint is a patched opcode |
 | `hd` on the board | A debug build of the VM with a front end (breakpoints at lines, step over and into, the globals, the frame, the call stack), reading a line map `hc3 -g` writes beside the program (`NAME.hsm`), the source shown read-only; Reggie's debugger is its VM the same way (A33) |
 
