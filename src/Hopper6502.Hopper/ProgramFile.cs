@@ -7,7 +7,7 @@ namespace Hopper6502.Hopper;
 /// <code>
 /// 0  'H' 'B'        magic
 /// 2  version        1
-/// 3  flags          bit 0: needs the float part (not yet)
+/// 3  flags          bit 0: needs the float part (hvmf runs it; hvm hands it on)
 /// 4  image size
 /// 6  globals size   bytes of globals after the image, zeroed by the VM
 /// 8  entry          the image offset where the program starts

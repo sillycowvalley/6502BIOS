@@ -128,7 +128,7 @@ public sealed partial class HopperCompiler
     }
 
     private void StoreGlobal(GlobalInfo g) =>
-        e.Op(g.Type.IsObject ? OpCode.STGR : g.Type.Kind == TypeKind.Long ? OpCode.STGL : OpCode.STG, g.Label);
+        e.Op(g.Type.IsObject ? OpCode.STGR : g.Type.Slots == 2 ? OpCode.STGL : OpCode.STG, g.Label);
 
     private void Store(Named named)
     {
@@ -137,7 +137,7 @@ public sealed partial class HopperCompiler
             case VariableNamed { Variable: var v }:
                 if (v.IsRef) e.Op(OpCode.STRL, v.Slot);
                 else if (v.Type.IsObject) e.Op(OpCode.STLR, v.Slot);
-                else e.Op(v.Type.Kind == TypeKind.Long ? OpCode.STLL : OpCode.STL, v.Slot);
+                else e.Op(v.Type.Slots == 2 ? OpCode.STLL : OpCode.STL, v.Slot);
                 break;
             case GlobalNamed g:
                 StoreGlobal(g.Global);
@@ -278,7 +278,7 @@ public sealed partial class HopperCompiler
                 {
                     // a local takes its default each time control reaches it
                     e.Op(OpCode.PUSHI0);
-                    if (type.Kind == TypeKind.Long) e.Op(OpCode.PUSHI0);
+                    if (type.Slots == 2) e.Op(OpCode.PUSHI0);
                     Store(new VariableNamed(v));
                 }
                 scopes[^1][l.Name] = v;
@@ -321,7 +321,7 @@ public sealed partial class HopperCompiler
                 var t = Infer(d.Value, null);
                 if (t.Kind == TypeKind.Void) throw Error(d.Place, "a method has no value to discard");
                 Emit(d.Value, null);
-                e.Op(t.IsObject ? OpCode.DROPR : t.Kind == TypeKind.Long ? OpCode.DROP2 : OpCode.DROP);
+                e.Op(t.IsObject ? OpCode.DROPR : t.Slots == 2 ? OpCode.DROP2 : OpCode.DROP);
                 break;
             }
             case IfStmt i:
@@ -404,7 +404,7 @@ public sealed partial class HopperCompiler
                 if (r.Value == null) throw Error(r.Place, $"'{method.Decl.Name}' returns a {method.Result}");
                 EmitAs(r.Value, method.Result, "the value returned");
                 e.ReleaseAll();
-                e.Op(method.Result.Kind == TypeKind.Long ? OpCode.RET2 : OpCode.RET1, "@" + argumentSlots);
+                e.Op(method.Result.Slots == 2 ? OpCode.RET2 : OpCode.RET1, "@" + argumentSlots);
                 break;
             default:
                 throw Error(s.Place, "a statement expected");
@@ -533,7 +533,10 @@ public sealed partial class HopperCompiler
         else
         {
             var vt = Infer(value, type);
-            var work = binary is "&" or "|" && type.Kind == TypeKind.Flags && vt.SameAs(type) ? type
+            var work = type.Kind == TypeKind.Float || vt.Kind == TypeKind.Float
+                ? (type.Kind == TypeKind.Float && HType.Widens(vt, type) && binary is "+" or "-" or "*" or "/" ? type
+                    : throw Error(place, $"'{op}' is not defined on {type} and {vt}"))
+                : binary is "&" or "|" && type.Kind == TypeKind.Flags && vt.SameAs(type) ? type
                 : binary is "&" or "|" && type.Kind == TypeKind.Byte && vt.Kind == TypeKind.Byte ? HType.Byte
                 : HType.Meet(type, vt) ?? throw Error(place, $"'{op}' is not defined on {type} and {vt}");
             if (work.Kind == TypeKind.Long && binary is "&" or "|") throw Error(place, $"'{op}' on long is not supported yet");

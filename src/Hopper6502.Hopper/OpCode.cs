@@ -62,6 +62,10 @@ public enum OpCode : ushort
     BIOS = 0x122, PUSHZP = 0x124, STZP = 0x126, READB = 0x128, WRITEB = 0x12A, READW = 0x12C, WRITEW = 0x12E,
     RNEW = 0x130, RGET = 0x132, RSETL = 0x134, RSETG = 0x136,
     LNEW = 0x138, LGET = 0x13A, LSET = 0x13C, LAPP = 0x13E, LINS = 0x140, LREM = 0x142, LCLR = 0x144, CALLI = 0x146,
+
+    // the float part's (hvmf only): a float is two values like a long
+    FADD = 0x148, FSUB = 0x14A, FMUL = 0x14C, FDIV = 0x14E, FNEG = 0x150,
+    FEQ = 0x152, FNE = 0x154, FLT = 0x156, FLE = 0x158, FGT = 0x15A, FGE = 0x15C, FFROML = 0x15E, FTOL = 0x160,
 }
 
 /// <summary>The services <c>SYS</c> calls, by number.</summary>
@@ -76,6 +80,8 @@ public enum Service : byte
     FileExists = 23, FileDelete = 24, FileSize = 25, FileRename = 26, FileOpen = 27, FileCreate = 28,
     FileRead = 29, FileReadLine = 30, FileAppendByte = 31, FileAppendString = 32, FileFlush = 33, FileIsValid = 34,
     DirExists = 35, DirCreate = 36, DirCount = 37, DirName = 38, CurrentDirectory = 39,
+    /// <summary>The float part's (hvmf only): a float and the digits after the point, its text.</summary>
+    FloatToString = 40,
 }
 
 /// <summary>Element types of <c>ANEW</c>.</summary>

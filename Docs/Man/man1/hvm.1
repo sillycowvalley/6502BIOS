@@ -17,8 +17,18 @@ which hands it to
 .B hvm
 with the same arguments.
 The program's own arguments follow its name.
+A program that uses
+.B float
+(its flag says so) is handed to
+.BR hvmf (1):
+the shell runs
+.B hvmf
+with the same arguments, unseen, once
+.B hvm
+returns.
 Ctrl+C or the NMI button stops it wherever it is.
 .SH "SEE ALSO"
+.BR hvmf (1),
 .BR hasm (1),
 .BR vm (1),
 .BR sh (1)

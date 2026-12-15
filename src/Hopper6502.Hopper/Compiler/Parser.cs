@@ -516,6 +516,7 @@ public sealed class Parser
         switch (t.Kind)
         {
             case TokenKind.Integer: return new IntLiteral(t.Place, t.Value);
+            case TokenKind.Float: return new FloatLiteral(t.Place, t.Value);
             case TokenKind.Character: return new CharLiteral(t.Place, (int)t.Value);
             case TokenKind.String: return new StringLiteral(t.Place, t.StringValue!);
             case TokenKind.Identifier: return new NameExpr(t.Place, t.Text);

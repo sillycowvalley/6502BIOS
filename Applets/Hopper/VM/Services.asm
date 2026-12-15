@@ -15,7 +15,11 @@ unit Services
 
     const byte FileState     = servicesSlots+6; // the open file: 0 none, 1 reading, 2 writing (cleared at start)
 
+#ifdef FLOAT
+    const byte serviceCount  = 41;
+#else
     const byte serviceCount  = 40;
+#endif
 
     const uint[] serviceTable = {
         writeChar, writeString, writeLn, writeInt, writeUInt, writeLong,
@@ -27,6 +31,9 @@ unit Services
         fileExists, fileDelete, fileSize, fileRename, fileOpen, fileCreate,
         fileRead, fileReadLine, fileAppendByte, fileAppendString, fileFlush, fileIsValid,
         dirExists, dirCreate, dirCount, dirName, currentDirectory
+#ifdef FLOAT
+        , floatToString
+#endif
     };
 
     const string modeRead  = "r";
@@ -1092,4 +1099,76 @@ unit Services
         Memory.Free();
         PLX
     }
+
+#ifdef FLOAT
+    // ---- the float part (hvmf)
+
+    // The float (two values) and the digits after the point (on top, at most 9): its text, as
+    // System/Float.asm's Print writes it, caught on its way to the console
+    floatToString()
+    {
+        LDX Runtime.SPX
+        LDA Runtime.VSLO, X
+        CMP #10
+        if (C) { LDA #9 }
+        STA Runtime.T3
+        LDA #64                           // room for the longest: 39 digits, a sign, a point, 9
+        STA Runtime.LENL
+        STZ Runtime.LENH
+        Objects.newString();
+        Objects.charsOfNew();
+        LDX Runtime.SPX
+        LDA Runtime.VSLO1, X
+        STA ZP.TOP0
+        LDA Runtime.VSHI1, X
+        STA ZP.TOP1
+        LDA Runtime.VSLO2, X
+        STA ZP.TOP2
+        LDA Runtime.VSHI2, X
+        STA ZP.TOP3
+        INX
+        INX
+        INX
+        STX Runtime.SPX
+        STZ Runtime.T2                    // the characters caught
+        LDA ZP.BIOSDISPATCHL              // the BIOS's calls through catch() while it prints
+        STA Runtime.T4
+        LDA ZP.BIOSDISPATCHH
+        STA Runtime.T5
+        LDA #(catch % 256)
+        STA ZP.BIOSDISPATCHL
+        LDA #(catch / 256)
+        STA ZP.BIOSDISPATCHH
+        LDA Runtime.T3
+        Float.Print();
+        LDA Runtime.T4
+        STA ZP.BIOSDISPATCHL
+        LDA Runtime.T5
+        STA ZP.BIOSDISPATCHH
+        LDY Runtime.T2
+        LDA #0
+        STA [Runtime.O2], Y
+        LDY # Objects.offsetLength
+        LDA Runtime.T2
+        STA [Runtime.O1], Y
+        INY
+        LDA #0
+        STA [Runtime.O1], Y
+        LDX Runtime.SPX
+        pushO1();
+    }
+
+    // A BIOS call (X its ID) while floatToString prints: PrintChar's A joins the string; any
+    // other goes to the BIOS. Keeps A, X and Y
+    catch()
+    {
+        CPX # SysCall.PrintChar
+        if (NZ) { JMP [Runtime.T4] }
+        PHY
+        LDY Runtime.T2
+        STA [Runtime.O2], Y
+        INC Runtime.T2
+        PLY
+    }
+#endif
 }

@@ -52,6 +52,7 @@ public class RegularBenchmarkTests
         Assert.True(result.Success, string.Join("\n", result.Messages));
         var m = new BiosMachine(boot: false);
         m.Disk.Write("bin/hvm", Builds.Applet("Hopper/VM/hvm.asm").Image, true);
+        m.Disk.Write("bin/hvmf", Builds.Applet("Hopper/VM/hvmf.asm").Image, true);
         byte[] bytes = result.Program!.ToBytes();
         m.Disk.Write(name, bytes, (byte)0x20);
         m.Boot();
@@ -180,6 +181,32 @@ public class RegularBenchmarkTests
     }
 
     [Fact]
+    public void FloatMandelbrotHopper()
+    {
+        int inside = 0;
+        for (int py = 0; py < 64; py++)
+        {
+            float cy = (py - 32) * 0.0390625f;
+            for (int px = 0; px < 128; px++)
+            {
+                float cx = px * 0.0234375f - 2.1f;
+                float zx = 0, zy = 0;
+                int n = 0;
+                while (n < 24)
+                {
+                    float xx = zx * zx, yy = zy * zy;
+                    if (xx + yy > 4.0f) break;
+                    zy = 2.0f * zx * zy + cy;
+                    zx = xx - yy + cx;
+                    n++;
+                }
+                if (n == 24) inside++;
+            }
+        }
+        Assert.Equal($"{inside} points inside\n", RunHopper("FMandelbrot.hs", "hfmandel", Recorded.FloatMandelbrotHopper));
+    }
+
+    [Fact]
     public void MandelbrotHopper()
     {
         string text = RunHopper("Mandelbrot.hs", "hmandel", Recorded.MandelbrotHopper);
@@ -273,5 +300,6 @@ public class RegularBenchmarkTests
         public const long MandelbrotHopper = 98_873_465;
         public const long InterfaceAgeHopper = 85_112_546;
         public const long NrlHopper = 6_302_601;
+        public const long FloatMandelbrotHopper = 568_111_208;
     }
 }
