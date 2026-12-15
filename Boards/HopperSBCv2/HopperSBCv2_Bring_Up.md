@@ -189,7 +189,7 @@ Solder, in this order (low parts first):
    | Socket | Size | For |
    |---|---|---|
    | U1, U7, U8 | DIP-40, 0.6" | CPU, VIA, UART |
-   | U2, U3 | DIP-28, 0.6" | RAM |
+   | U2, U3 | DIP-28, 0.3" | RAM |
    | U5, U6 | DIP-24, **0.3"** | GALs |
    | U10 | DIP-14, 0.3" | 74AHCT14 (stays empty) |
 

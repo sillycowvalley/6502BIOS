@@ -75,7 +75,7 @@ flowchart LR
 | Ref | Part | Use |
 |-----|------|-----|
 | U1 | W65C02S6TPG-14 | CPU |
-| U2, U3 | CY7C199-15 (DIP-28, 0.6") | RAM: U2 `0x0000`-`0x7FFF`, U3 `0x8000`-`0xFFFF` |
+| U2, U3 | CY7C199-15 (DIP-28, 0.3") | RAM: U2 `0x0000`-`0x7FFF`, U3 `0x8000`-`0xFFFF` |
 | U4 | AT28C64B-15, in a ZIF-28 | ROM, copied to RAM at reset; `/WE` tied high; pins 1 and 26 on A14 and A13, so a 28C256 fits ([ROM size](#rom-size)) |
 | U5 | GAL22V10D-7LP `HSBC2_DEC` | Address decode |
 | U6 | GAL22V10D-7LP `HSBC2_STB` | Wait counter, RDY, strobes, VIA select, `/IRQ` |
@@ -318,6 +318,78 @@ The VIA reports "select during PHI2 high" three times a run: that is GAL 2 asser
 just after the first rise counted, by design; the access is at the next rise, with 59 ns of
 set-up.
 
+## Slower parts and other clocks
+
+For a builder who cannot find the -7 GALs or the -15 SRAMs. Both GALs the same grade; X1 a 50 %
+can. U2 and U3 sit in 0.3" sockets: the CY7C199 in its 0.3" DIP (CY7C199-15PC, CY7C199-35PC). A
+0.6" part (most 62256s, the AS6C62256 in PDIP) does not fit.
+
+| GALs (U5, U6) | SRAM (U2, U3) | Top clock | Can | Burn |
+|---------------|---------------|----------:|----:|------|
+| GAL22V10D-7 or ATF22V10C-7 | CY7C199-15 | 14.3 MHz | **14 MHz** | `hopper-bios-14mhz.bin` |
+| GAL22V10D-7 or ATF22V10C-7 | CY7C199-35 | 11.9 MHz | 10 MHz | `hopper-bios-8mhz.bin` |
+| GAL22V10D-10 or ATF22V10C-10 | CY7C199-15 | 10.9 MHz | 10 MHz | `hopper-bios-8mhz.bin` |
+| GAL22V10D-10 or ATF22V10C-10 | CY7C199-35 | 10.9 MHz | 10 MHz | `hopper-bios-8mhz.bin` |
+| GAL22V10D-15 or ATF22V10C-15 | either | none | **never** | |
+
+An ATF22V10C-7 (tsu 3.5 ns, not 4.5) also runs the -35s at 12 MHz, with the 14 MHz BIOS.
+
+**Never:**
+
+| Part | Why |
+|------|-----|
+| 14.31818 MHz can | Above the W65C02S's rating: it needs a 70 ns cycle and 35 ns each half; the can gives 69.8 and 34.9 |
+| A -15 GAL | GAL 1 ends `/MWR` up to 15 ns after PHI2 falls; the CPU may move the address and data 10 ns after it (tAH, tDHW), so a write can land in the wrong cell, at any clock |
+
+**What sets each limit** (T is the clock period; every part at its slowest):
+
+| Check | Holds when | -7 | -10 | -15 |
+|-------|------------|---:|----:|----:|
+| CPU read set-up after an I/O read (the device lets go) | 30 + 2 tpd + 15 + 10 ns <= T | 14.3 MHz | 13.3 MHz | 11.8 MHz |
+| CPU read set-up from a CY7C199-35 | 30 + tpd + 35 + 10 ns <= T | 12.1 MHz | 11.8 MHz | 11.1 MHz |
+| GAL 2 set-up of A3, A4 | 30 ns + tsu <= T/2 | 14.5 MHz | 13.9 MHz | 12.5 MHz |
+| GAL 2 set-up of `/SLOW`, clear of the first rise | 30 ns + tpd + tsu <= T/2 | 11.9 MHz (and 14: there `/SLOW` comes after the rise) | 10.9 MHz | 9.1 MHz |
+| Write hold (GAL 1) | tpd <= 10 ns | 2.5 ns spare | 0 spare | **-5 ns** |
+
+GAL figures: Lattice's GAL22V10 sheet (tpd, tco, tsu: -7 7.5, 4.5, 4.5; -10 10, 7, 6; -15 15,
+8, 10) and Microchip's ATF22V10C (-7 7.5, 4.5, 3.5; -10 10, 6.5, 4.5; -15 15, 8, 10). The `/SLOW`
+row is the race of [Wait states](#wait-states-gal-2): at 12 MHz with -7 GALs `/SLOW` lands inside
+GAL 2's set-up window, so 12 MHz is out though 14 is in. The CY7C199-15 is never the limit.
+
+**Simulated:** TTLSim (`main` at d6567dd), this capture with `BootTest.hex` in U4, each run with
+the grades set; "boots" is all eight checks of [Simulation](#simulation).
+
+| Clock | GALs | SRAM | Result | Tightest |
+|------:|------|-----:|--------|----------|
+| 14 MHz | -7 | -15 | boots | read set-up 1.4 ns |
+| 14 MHz | -10 | -15 | boots | read set-up **-3.6 ns**; A3, A4 set-up **-0.3 ns** |
+| 12 MHz | -7 | -15, -35 | boots | `/SLOW` set-up **-0.3 ns** (-35: read set-up 0.8 ns) |
+| 12 MHz | ATF -7 | -35 | boots | `/SLOW` set-up 0.7 ns; read set-up 0.8 ns |
+| 12 MHz | -10 | -15 | boots | `/SLOW` set-up **-4.3 ns** |
+| 10 MHz | -7 | -35 | boots | `/SLOW` set-up 8.0 ns |
+| 10 MHz | -10 | -15, -35 | boots | `/SLOW` set-up 4.0 ns |
+| 10 MHz | -15 | -15 | boots | `/SLOW` set-up **-5.0 ns** |
+| 8 MHz | -15 | -15 | boots | `/SLOW` set-up 7.5 ns |
+
+Computed only, not simulated: the write hold (TTLSim's W65C02S keeps the address and data to
+their latest, 30 ns, never their earliest, 10 ns: so the -15 GALs boot there and are still
+refused) and the CY7C199-35's write figures (no -35 sheet is in hand).
+
+**The clock and the BIOS:**
+
+| Can | Burn | J1 (FAST) | What else changes |
+|----:|------|-----------|-------------------|
+| 14 MHz | `hopper-bios-14mhz.bin` | fitted | nothing: as designed |
+| 12 MHz | `hopper-bios-14mhz.bin` | fitted | the 1 ms tick is 1.17 ms: time reads 14 % slow |
+| 10 MHz | `hopper-bios-8mhz.bin` | fitted | the tick is 0.8 ms: time runs 25 % fast |
+| 8 MHz | `hopper-bios-8mhz.bin` | open (fitted works, slower) | nothing: the bring-up clock |
+
+- **J1 fitted above 8 MHz.** Open, the ROM gets 2 waits: 10 MHz leaves 2.5 ns (-7 GALs) or none
+  (-10), and the CF strobe is short above 12 MHz. Fitted is safe at every clock.
+- **Only the tick needs the build.** The BIOS knows the clock only for the VIA's 1 ms tick
+  (`BIOS/Time.asm`) and the CF time-out (2 s at 14 MHz, longer when slower). Serial keeps its
+  own crystal (115200 at any clock); the wait counts are in cycles, so every strobe only grows.
+
 ## Simulation
 
 Run in this session with TTLSim's engine (branch `claude/hopper-sbc-v2` of TTLSim, which adds the
@@ -444,6 +516,16 @@ jumpers' ends), to TTLSim's `PCB_LAYOUT_GUIDELINES.md`.
 <!-- 10 retired -->
 
 <!-- 11 retired -->
+
+12. **The first rise's set-up.** GAL 2 samples `/SLOW`, `/IOBLK` and `/ROMCE` at a slow cycle's
+    first PHI2 rise. By the sheets they settle 11 to 37.5 ns into the cycle (the CPU's address
+    moves between tAH, 10 ns, and tADS, 30; GAL 1 adds 1 to 7.5), and at 14 MHz the rise is at
+    35.7 ns, inside that span: a change within GAL 2's 4.5 ns set-up is allowed. The three count
+    registers could then start apart, and a start at DONE (`100`) gives a UART, VIA or ROM access
+    no wait. The simulation (every part at its slowest) misses it at 14 MHz and hits it at 12 MHz
+    (-0.3 ns, [Slower parts](#slower-parts-and-other-clocks)). Closes when the design keeps the
+    decode out of the window at 14 MHz, or the bench runs the CF, UART and boot copy for hours at
+    14 MHz without a fault.
 
 ## Files
 
