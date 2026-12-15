@@ -1,0 +1,68 @@
+.TH HE 1
+.SH NAME
+he \- Hopper editor
+.SH SYNOPSIS
+.B he
+.RI [ file " [" line ]]
+.SH DESCRIPTION
+.B he
+is
+.BR edit (1)
+for Hopper source
+.RI ( .hs ):
+the same keys, with the text in colour and the mouse.
+Keywords are bold blue, types cyan, strings and characters red, numbers magenta,
+comments green (a
+.B /* block */
+comment over several lines too) and
+.BR #define ,
+.B #ifdef
+and the other directives yellow.
+.PP
+A click puts the cursor on the character under the mouse (or at the end of its line);
+a drag from there marks the block, which Ctrl+C, Ctrl+X and the Ctrl+K block keys then use;
+the wheel scrolls three lines.
+The mouse needs a terminal that reports it in xterm's SGR encoding: the IDE's console,
+PuTTY or Tera Term.
+.B he
+turns the reporting on as it starts and off as it leaves.
+.PP
+With a
+.I file
+it opens it; without one it starts with an empty text.
+With a
+.I line
+too the cursor starts on that line.
+F1 shows the keys.
+The main ones:
+.TP 14
+Arrows, Home, End, PgUp, PgDn
+move;
+.TP
+Ctrl+K B, Ctrl+K K
+mark the start and the end of a block;
+.TP
+Ctrl+C, Ctrl+X, Ctrl+V
+copy, cut and paste the block;
+.TP
+Ctrl+K S, Ctrl+S
+save;
+.TP
+Ctrl+K D
+save and leave;
+.TP
+Ctrl+K Q
+leave at once without saving (changes are lost);
+.TP
+Ctrl+Q F, Ctrl+L
+find, and find again;
+.TP
+Ctrl+Z
+undo.
+.SH "SEE ALSO"
+.BR edit (1),
+.BR hc (1),
+.BR turbo (1)
+.SH DIAGNOSTICS
+As
+.BR edit (1).
