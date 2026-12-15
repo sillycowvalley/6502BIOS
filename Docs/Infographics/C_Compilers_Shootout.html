@@ -1,0 +1,173 @@
+<!doctype html>
+<!--
+  Source of C_Compilers_Shootout.png, beside it. Edit this file, then render it again:
+  in Edge or Chrome, open this file and press F12, then Ctrl+Shift+M for
+  the device toolbar. Set the dimensions to Responsive, 1920 x 1358; from
+  the toolbar's menu (the three dots) choose "Add device pixel ratio" and
+  set it to 2; then choose "Capture screenshot" from the same menu. The
+  result is 3840 x 2716; save it over C_Compilers_Shootout.png.
+  The PNG was rendered with Liberation Sans and DejaVu Sans Mono.
+  The figures are Benchmarks/README.md's "Other C compilers" table. Each bar is drawn by hand,
+  to a linear scale within its benchmark: width = cycles / the slowest's cycles x 560 px.
+-->
+<html>
+<head>
+<meta charset="utf-8">
+<title>C compilers shootout</title>
+<style>
+:root { --ink:#1e2633; --muted:#5b6577; --line:#d9dee7; --bg:#e9edf3; --panel:#fff;
+        --cc:#257de0; --llvm:#8e5cd9; --oscar:#f47230; --cc65:#00a37a; }
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { width:1920px; height:1358px; overflow:hidden; background:var(--bg); color:var(--ink);
+  font-family:"Liberation Sans", Arial, "DejaVu Sans", sans-serif; font-size:15px; line-height:1.32; }
+code, .mono { font-family:"DejaVu Sans Mono", Consolas, monospace; font-size:14px; }
+header { height:92px; background:#0f1b2d; color:#fff; display:flex; align-items:center;
+  justify-content:space-between; padding:0 28px; }
+header h1 { margin:0; font-size:34px; letter-spacing:0.3px; }
+header h1 span { color:#fde68a; font-weight:normal; }
+header .sub { font-size:15px; color:#b9c6dc; margin-top:4px; }
+.chips { display:flex; gap:10px; }
+.chip { background:#1d2d47; border:1px solid #34507a; border-radius:18px; padding:7px 14px;
+  font-size:15px; color:#e6eefc; white-space:nowrap; }
+.chip b { color:#fde68a; }
+main { display:grid; grid-template-columns:1170px 690px; gap:20px; padding:16px 20px 0 20px; height:1220px; }
+.col { display:flex; flex-direction:column; gap:14px; min-height:0; }
+.panel { background:var(--panel); border-radius:10px; padding:12px 16px 12px 16px;
+  box-shadow:0 1px 2px rgba(15,27,45,0.08), 0 2px 8px rgba(15,27,45,0.05); }
+.panel h2 { margin:0 0 8px 0; font-size:16px; text-transform:uppercase; letter-spacing:1.2px;
+  color:#0f1b2d; display:flex; align-items:baseline; gap:10px; }
+.panel h2::before { content:""; width:5px; height:18px; background:var(--cc); border-radius:2px; align-self:center; }
+.panel h2 small { text-transform:none; letter-spacing:0; font-weight:normal; color:var(--muted); font-size:14px; }
+table { border-collapse:collapse; width:100%; }
+th { text-align:left; font-size:11.5px; text-transform:uppercase; letter-spacing:0.7px; color:var(--muted);
+  padding:2px 10px 5px 0; border-bottom:1.5px solid var(--line); white-space:nowrap; }
+td { padding:0 10px 0 0; height:49px; border-bottom:1px solid #eef0f4; white-space:nowrap; }
+tr:last-child td { border-bottom:none; }
+th.n { text-align:right; }
+td.n { text-align:right; font-family:"DejaVu Sans Mono", Consolas, monospace; font-size:15px; }
+td.m { font-weight:bold; width:120px; }
+tr.h td { background:#eaf3fd; }
+tr.h td:first-child { box-shadow: inset 5px 0 0 var(--cc); padding-left:12px; }
+td:first-child, th:first-child { padding-left:12px; }
+td.bar { width:580px; padding-left:14px; }
+td.bar span { display:block; height:18px; border-radius:0 4px 4px 0; }
+span.cc { background:var(--cc); } span.llvm { background:var(--llvm); } span.oscar { background:var(--oscar); } span.cc65 { background:var(--cc65); }
+td.win { color:#0f7a3b; font-weight:bold; }
+td.lose { color:#b42318; font-weight:bold; }
+.key { display:flex; gap:22px; font-size:14px; margin:2px 0 0 12px; }
+.key i { display:inline-block; width:14px; height:14px; border-radius:3px; vertical-align:-2px; margin-right:6px; }
+.big { display:flex; gap:12px; }
+.big div { flex:1; background:#f4f7fb; border-radius:8px; padding:10px 12px; }
+.big b { display:block; font-size:34px; color:#0f1b2d; }
+.big span { font-size:13.5px; color:var(--muted); }
+ul { margin:0; padding-left:18px; } li { margin:0 0 9px 0; }
+.note { font-size:13.5px; color:var(--muted); }
+footer { margin:8px 20px 0 20px; font-size:12.5px; color:var(--muted); display:flex; justify-content:space-between; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>C Compilers Shootout <span>· cc against the modern 6502 cross-compilers</span></h1>
+    <div class="sub">The same C sources, the same board, the same stopwatch. Fastest first in each benchmark</div>
+  </div>
+  <div class="chips">
+    <div class="chip">Hopper SBC v2 <b>14.7456 MHz</b></div>
+    <div class="chip">cc fastest in <b>2 of 4</b></div>
+    <div class="chip">cc smallest in <b>3 of 4</b></div>
+  </div>
+</header>
+<main>
+  <div class="col">
+    <section class="panel">
+      <h2>BYTE sieve <small><code>sieve.c</code>: 8191 flags, 10 iterations, 1899 primes</small></h2>
+      <table>
+        <tr><th>Compiler</th><th class="n">Cycles</th><th class="n">Seconds</th><th class="n">Bytes</th><th class="n">Against cc</th><th></th></tr>
+        <tr class="h"><td class="m">cc (ours)</td><td class="n">10,113,170</td><td class="n">0.69</td><td class="n">509</td><td class="n">1 x</td><td class="bar"><span class="cc" style="width:90px"></span></td></tr>
+        <tr><td class="m">Oscar64</td><td class="n">15,866,668</td><td class="n">1.08</td><td class="n">1,283</td><td class="n win">1.57 x</td><td class="bar"><span class="oscar" style="width:141px"></span></td></tr>
+        <tr><td class="m">llvm-mos</td><td class="n">21,118,919</td><td class="n">1.43</td><td class="n">4,557</td><td class="n win">2.09 x</td><td class="bar"><span class="llvm" style="width:188px"></span></td></tr>
+        <tr><td class="m">cc65</td><td class="n">62,639,963</td><td class="n">4.25</td><td class="n">2,026</td><td class="n win">6.2 x</td><td class="bar"><span class="cc65" style="width:560px"></span></td></tr>
+      </table>
+    </section>
+    <section class="panel">
+      <h2>Mandelbrot <small><code>mandel.c</code>: TinyBasic's integer Mandelbrot, 79 x 25 characters</small></h2>
+      <table>
+        <tr><th>Compiler</th><th class="n">Cycles</th><th class="n">Seconds</th><th class="n">Bytes</th><th class="n">Against cc</th><th></th></tr>
+        <tr class="h"><td class="m">cc (ours)</td><td class="n">49,717,315</td><td class="n">3.37</td><td class="n">1,068</td><td class="n">1 x</td><td class="bar"><span class="cc" style="width:295px"></span></td></tr>
+        <tr><td class="m">Oscar64</td><td class="n">52,008,797</td><td class="n">3.53</td><td class="n">853</td><td class="n win">1.05 x</td><td class="bar"><span class="oscar" style="width:308px"></span></td></tr>
+        <tr><td class="m">llvm-mos</td><td class="n">63,868,932</td><td class="n">4.33</td><td class="n">1,167</td><td class="n win">1.28 x</td><td class="bar"><span class="llvm" style="width:379px"></span></td></tr>
+        <tr><td class="m">cc65</td><td class="n">94,335,922</td><td class="n">6.40</td><td class="n">2,366</td><td class="n win">1.90 x</td><td class="bar"><span class="cc65" style="width:560px"></span></td></tr>
+      </table>
+    </section>
+    <section class="panel">
+      <h2>Interface Age <small><code>crunch.c</code>: the Prime Number Cruncher, 60,195 trial divisions</small></h2>
+      <table>
+        <tr><th>Compiler</th><th class="n">Cycles</th><th class="n">Seconds</th><th class="n">Bytes</th><th class="n">Against cc</th><th></th></tr>
+        <tr><td class="m">llvm-mos</td><td class="n">36,897,020</td><td class="n">2.50</td><td class="n">2,720</td><td class="n lose">0.99 x</td><td class="bar"><span class="llvm" style="width:344px"></span></td></tr>
+        <tr class="h"><td class="m">cc (ours)</td><td class="n">37,361,411</td><td class="n">2.53</td><td class="n">580</td><td class="n">1 x</td><td class="bar"><span class="cc" style="width:349px"></span></td></tr>
+        <tr><td class="m">Oscar64</td><td class="n">51,193,419</td><td class="n">3.47</td><td class="n">1,248</td><td class="n win">1.37 x</td><td class="bar"><span class="oscar" style="width:478px"></span></td></tr>
+        <tr><td class="m">cc65</td><td class="n">59,903,981</td><td class="n">4.06</td><td class="n">1,989</td><td class="n win">1.60 x</td><td class="bar"><span class="cc65" style="width:560px"></span></td></tr>
+      </table>
+    </section>
+    <section class="panel">
+      <h2>Fibo <small><code>Fibo.c</code>: Fibo(16) = 987 by recursion, 3193 calls (times in milliseconds)</small></h2>
+      <table>
+        <tr><th>Compiler</th><th class="n">Cycles</th><th class="n">ms</th><th class="n">Bytes</th><th class="n">Against cc</th><th></th></tr>
+        <tr><td class="m">llvm-mos</td><td class="n">294,435</td><td class="n">20.0</td><td class="n">2,315</td><td class="n lose">0.65 x</td><td class="bar"><span class="llvm" style="width:293px"></span></td></tr>
+        <tr class="h"><td class="m">cc (ours)</td><td class="n">453,961</td><td class="n">30.8</td><td class="n">338</td><td class="n">1 x</td><td class="bar"><span class="cc" style="width:452px"></span></td></tr>
+        <tr><td class="m">cc65</td><td class="n">525,554</td><td class="n">35.6</td><td class="n">1,683</td><td class="n win">1.16 x</td><td class="bar"><span class="cc65" style="width:523px"></span></td></tr>
+        <tr><td class="m">Oscar64</td><td class="n">561,911</td><td class="n">38.1</td><td class="n">1,184</td><td class="n win">1.24 x</td><td class="bar"><span class="oscar" style="width:560px"></span></td></tr>
+      </table>
+      <div class="key"><span><i style="background:var(--cc)"></i>cc (ours, on the board)</span><span><i style="background:var(--llvm)"></i>llvm-mos</span><span><i style="background:var(--oscar)"></i>Oscar64</span><span><i style="background:var(--cc65)"></i>cc65</span><span class="note">Against cc: green, cc is faster; red, it is slower. Bars to scale within each benchmark</span></div>
+    </section>
+  </div>
+  <div class="col">
+    <section class="panel">
+      <h2>The score</h2>
+      <div class="big">
+        <div><b>2.09×</b><span>cc's sieve beats llvm-mos's; 1.57× Oscar64's</span></div>
+        <div><b>1st</b><span>cc on the sieve and the Mandelbrot, against all three</span></div>
+        <div><b>1%</b><span>llvm-mos's lead on the cruncher</span></div>
+      </div>
+      <ul style="margin-top:12px">
+        <li><b>The only one on the board:</b> llvm-mos, Oscar64 and cc65 are cross-compilers. They run on a PC and only produce 6502 code. cc compiles on the 6502 itself, in RAM on the board.</li>
+        <li><b>Smallest files:</b> cc's are smallest on the sieve, the cruncher and Fibo. Oscar64's Mandelbrot is smaller (853 bytes to 1,068).</li>
+        <li><b>Where cc loses:</b> llvm-mos on Fibo (0.65×) and, by 1%, on the cruncher. Nobody else beats cc anywhere.</li>
+      </ul>
+    </section>
+    <section class="panel">
+      <h2>Why the winners win</h2>
+      <ul>
+        <li><b>cc, sieve:</b> pointer loops. llvm-mos adds <code>flags</code> to the index on every pass.</li>
+        <li><b>cc, Mandelbrot:</b> its divide by a small constant goes a byte at a time.</li>
+        <li><b>llvm-mos, Fibo:</b> it turns the last call into a loop and passes n in A and X: 1596 <code>JSR</code>s, not 3193. cc now makes self tail calls too, but still builds a frame per call.</li>
+        <li><b>llvm-mos, cruncher:</b> it proves n and k never negative, so its divide skips the sign handling.</li>
+        <li><b>cc65, last:</b> locals on a software stack through <code>(sp),y</code>.</li>
+      </ul>
+    </section>
+    <section class="panel">
+      <h2>Fair play</h2>
+      <ul>
+        <li>Every build prints exactly what cc's prints, from the same source. The one change: Oscar64 needs <code>mandel.c</code>'s <code>glyphs</code> to be <code>const char*</code>.</li>
+        <li>Each runs as a BIOS applet: loaded at <code>0x0B00</code>, zero page in <code>0x59</code>-<code>0xDF</code>, printing through the BIOS, back to the shell with <code>RTS</code>.</li>
+        <li>Cycles run from the Enter to the next prompt, so loading from the card and the exit are included.</li>
+        <li>Bytes are the whole file. The other three also carry a small shared layer (<code>putchar</code>, <code>malloc</code>, a <code>printf</code>): 0.6K to 1.3K of their figure.</li>
+        <li><code>Fibo.c</code> adds each leaf's n to one sum, as <code>Fibo.asm</code> does. Written as <code style="white-space:nowrap">fibo(n-1) + fibo(n-2)</code>, Oscar64 works out 987 while compiling.</li>
+      </ul>
+    </section>
+    <section class="panel">
+      <h2>The contestants</h2>
+      <table>
+        <tr><th>Compiler</th><th>Version</th><th>Options</th></tr>
+        <tr class="h"><td class="m">cc</td><td>this repository</td><td><code>cc name</code> on the board</td></tr>
+        <tr><td class="m">llvm-mos</td><td>SDK v23.4.0</td><td><code>-O3 -mcpu=mosw65c02</code>, LTO</td></tr>
+        <tr><td class="m">Oscar64</td><td>git 4a19987</td><td><code>-O2 -n</code> (plain 6502: no 65C02 option)</td></tr>
+        <tr><td class="m">cc65</td><td>V2.19, git 0264732</td><td><code>-Oirs -Cl --cpu 65c02</code>, 65C02 runtime</td></tr>
+      </table>
+    </section>
+  </div>
+</main>
+<footer><span>Hopper 6502 SBC v2 at 14.7456 MHz, emulated · <span class="mono">Applets/C/Samples/sieve.c</span>, <span class="mono">mandel.c</span>, <span class="mono">crunch.c</span>, <span class="mono">Fibo.c</span></span><span>Figures: <span class="mono">Benchmarks/README.md</span>, "Other C compilers"</span></footer>
+</body>
+</html>
