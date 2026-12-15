@@ -1,5 +1,8 @@
 unit Edit
 {
+#ifdef HOPPER_EDIT
+    friend View;   // he: View reads the file's name for its language
+#endif
     
     const byte edSlots       = 0xB6;
     

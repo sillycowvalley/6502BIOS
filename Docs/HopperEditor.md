@@ -1,8 +1,8 @@
 # he: the Hopper editor
 
-`he` is the board's editor for Hopper source (`.hs`): `edit` with the text in colour and the
-mouse. It is in `/bin` (Install /bin puts it there); its manual page is `man he`
-([he.1](Man/man1/he.1)). `edit` stays the plain editor for any text.
+`he` is the board's editor for Hopper source (`.hs`) and Hopper Assembly (`.asm`): `edit` with
+the text in colour and the mouse. It is in `/bin` (Install /bin puts it there); its manual page
+is `man he` ([he.1](Man/man1/he.1)). `edit` stays the plain editor for any text.
 
 ```
 he [file [line]]
@@ -17,18 +17,24 @@ Ctrl+Z undoes.
 
 ## Colours
 
-The pieces of Hopper, as the compiler's lexer reads them (`src/Hopper6502.Hopper/Compiler/Lexer.cs`),
-in the eight colours a VT100 terminal has, as near to the IDE's as they come:
+The language comes from the file's name: Hopper Assembly for a name ending `.asm`, Hopper for any
+other (`.hs`, and a new text with no name yet). The pieces are those the compiler's lexer reads
+(`src/Hopper6502.Hopper/Compiler/Lexer.cs`) and those the IDE's colouring of Hopper Assembly reads
+(`src/Hopper6502.Ui/Core/AsmClassifier.cs`), in the eight colours a VT100 terminal has, as near to
+the IDE's as they come:
 
 | Piece | Colour |
 |---|---|
-| Keywords (`if`, `while`, `program`, `uses`, `true`, ...) | bold blue |
-| Types (`byte`, `uint`, `string`, `bool`, `list`, `delegate`, `var`, ...) | cyan |
+| Keywords (Hopper: `if`, `while`, `program`, `uses`, `true`, ...; `.asm`: `unit`, `const`, `if`, `loop`, `switch`, ...) | bold blue |
+| Types (Hopper: `byte`, `uint`, `string`, `bool`, `list`, `delegate`, `var`, ...; `.asm`: `byte`, `char`, `uint`, `int`, `word`, `string`, `bool`, `long`, `float`) | cyan |
 | Strings and characters (`"..."`, `'x'`) | red |
 | Numbers (`42`, `0x2A`, `0b101010`, `1.5`) | magenta |
 | Comments (`// ...`, `/* ... */`, also over several lines) | green |
-| Directives (`#define`, `#ifdef`, ...) | yellow |
-| Everything else | white |
+| Directives (`#define`, `#ifdef`, `#if`, `#else`, `#endif`, `#error`, `defined`) | grey (bold black) |
+| `.asm`: the 65C02's mnemonics (upper case: `LDA`, `BBR3`, `STZ`, ...) | bold white |
+| `.asm`: the flags an `if` tests (`Z`, `NZ`, `C`, `NC`, `MI`, `PL`, `V`, `NV`) | bold magenta |
+| `.asm`: the registers (`A`, `X`, `Y`) | yellow (brown) |
+| Everything else; in `.asm` a dotted name (`ZP.TOP0`, `Screen.Clear`) | white |
 
 Each time the screen is drawn the lines above it are read again to know whether the top line
 starts inside a `/* */` comment, so a long file costs a little more to draw near its end. A
@@ -63,8 +69,9 @@ the mouse on and off). What only `he` has is under `#ifdef HOPPER_EDIT`: the lin
 and the wheel and click in `view.asm`, the mouse report in `Keyboard.asm`, the drag in `Editor.asm`.
 `edit` is built without it and does what it did.
 
-Sizes: `edit` 10,674 bytes, `he` 11,681 bytes, so the text `he` can hold is about 1 KB less than
-`edit`'s. Its zero page: `0x59`-`0x5D` and `0xD8`-`0xDD` (free in `edit`'s units).
+Sizes: `edit` 10,674 bytes, `he` 12,494 bytes (the word lists are 800 bytes of it), so the text
+`he` can hold is about 1.8 KB less than `edit`'s. Its zero page: `0x59`-`0x5E` and `0xD8`-`0xDD`
+(free in `edit`'s units).
 
-Tests: `tests/Hopper6502.Bios.Tests/HopperEditorTests.cs` (the colours on the screen the console
-draws, a click, a drag and Ctrl+X, the wheel, and `edit` not asking for the mouse).
+Tests: `tests/Hopper6502.Bios.Tests/HopperEditorTests.cs` (the colours of Hopper and of Hopper
+Assembly on the screen the console draws, a click, a drag and Ctrl+X, the wheel, and `edit` not asking for the mouse).

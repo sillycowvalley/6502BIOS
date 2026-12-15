@@ -95,7 +95,7 @@ and dates (the board has no clock). The shell's line takes only letters, digits,
 needs other characters is left out too: `grep`'s patterns (`^ $ * [ ] \`; the text is matched as
 it is) and `tail +n`.
 
-The tools `cc` (C: [CC.md](../Applets/C/Docs/CC.md)), `vasm`, `vm`, `hasm` and `hvm` (Hopper's bytecode and its VM: [HVM.md](../Applets/Hopper/VM/Docs/HVM.md)), `hc` (the Hopper compiler: `hc name` makes the program `name` from `name.hs`, through `hc2`, `hc3` and `hasm`; [Hopper.md](Hopper.md#4-the-compiler-on-the-board)), `edit`, `he` (the Hopper editor: [HopperEditor.md](HopperEditor.md)), `asm` (Hopper Assembly on the board: [Asm.md](Asm.md)), `mku` (its pre-built units: [AsmUnits.md](AsmUnits.md#made-on-the-board-mku)), `int` (Integer BASIC:
+The tools `cc` (C: [CC.md](../Applets/C/Docs/CC.md)), `vasm`, `vm`, `hasm` and `hvm` (Hopper's bytecode and its VM: [HVM.md](../Applets/Hopper/VM/Docs/HVM.md)), `hc` (the Hopper compiler: `hc name` makes the program `name` from `name.hs`, through `hc2`, `hc3` and `hasm`; [Hopper.md](Hopper.md#4-the-compiler-on-the-board)), `edit`, `he` (the editor for Hopper and Hopper Assembly: [HopperEditor.md](HopperEditor.md)), `asm` (Hopper Assembly on the board: [Asm.md](Asm.md)), `mku` (its pre-built units: [AsmUnits.md](AsmUnits.md#made-on-the-board-mku)), `int` (Integer BASIC:
 [Int.md](../Applets/Int/Docs/Int.md)) and `turbo` (a Turbo Pascal 3-style menu that edits,
 compiles and runs a C or Pascal program: `man turbo`) are in
 `/bin` too, and `receive`: `receive path` saves what arrives on the serial port as hex digit
