@@ -74,7 +74,7 @@ footer { margin:8px 20px 0 20px; font-size:12.5px; color:var(--muted); display:f
   </div>
   <div class="chips">
     <div class="chip">Hopper SBC v2 <b>14.7456 MHz</b></div>
-    <div class="chip">cc fastest in <b>3 of 4</b></div>
+    <div class="chip">cc fastest in <b>4 of 4</b></div>
     <div class="chip">cc smallest in <b>3 of 4</b></div>
   </div>
 </header>
@@ -94,7 +94,7 @@ footer { margin:8px 20px 0 20px; font-size:12.5px; color:var(--muted); display:f
       <h2>Mandelbrot <small><code>mandel.c</code>: TinyBasic's integer Mandelbrot, 79 x 25 characters</small></h2>
       <table>
         <tr><th>Compiler</th><th class="n">Cycles</th><th class="n">Seconds</th><th class="n">Bytes</th><th class="n">Against cc</th><th></th></tr>
-        <tr class="h"><td class="m">cc (ours)</td><td class="n">36,471,568</td><td class="n">2.47</td><td class="n">1,255</td><td class="n">1 x</td><td class="bar"><span class="cc" style="width:217px"></span></td></tr>
+        <tr class="h"><td class="m">cc (ours)</td><td class="n">36,471,569</td><td class="n">2.47</td><td class="n">1,255</td><td class="n">1 x</td><td class="bar"><span class="cc" style="width:217px"></span></td></tr>
         <tr><td class="m">Oscar64</td><td class="n">52,008,797</td><td class="n">3.53</td><td class="n">853</td><td class="n win">1.43 x</td><td class="bar"><span class="oscar" style="width:309px"></span></td></tr>
         <tr><td class="m">llvm-mos</td><td class="n">63,868,932</td><td class="n">4.33</td><td class="n">1,167</td><td class="n win">1.75 x</td><td class="bar"><span class="llvm" style="width:379px"></span></td></tr>
         <tr><td class="m">cc65</td><td class="n">94,335,922</td><td class="n">6.40</td><td class="n">2,366</td><td class="n win">2.59 x</td><td class="bar"><span class="cc65" style="width:560px"></span></td></tr>
@@ -104,7 +104,7 @@ footer { margin:8px 20px 0 20px; font-size:12.5px; color:var(--muted); display:f
       <h2>Interface Age <small><code>crunch.c</code>: the Prime Number Cruncher, 60,195 trial divisions</small></h2>
       <table>
         <tr><th>Compiler</th><th class="n">Cycles</th><th class="n">Seconds</th><th class="n">Bytes</th><th class="n">Against cc</th><th></th></tr>
-        <tr class="h"><td class="m">cc (ours)</td><td class="n">25,785,948</td><td class="n">1.75</td><td class="n">667</td><td class="n">1 x</td><td class="bar"><span class="cc" style="width:241px"></span></td></tr>
+        <tr class="h"><td class="m">cc (ours)</td><td class="n">25,785,865</td><td class="n">1.75</td><td class="n">667</td><td class="n">1 x</td><td class="bar"><span class="cc" style="width:241px"></span></td></tr>
         <tr><td class="m">llvm-mos</td><td class="n">36,897,020</td><td class="n">2.50</td><td class="n">2,720</td><td class="n win">1.43 x</td><td class="bar"><span class="llvm" style="width:345px"></span></td></tr>
         <tr><td class="m">Oscar64</td><td class="n">51,193,419</td><td class="n">3.47</td><td class="n">1,248</td><td class="n win">1.99 x</td><td class="bar"><span class="oscar" style="width:479px"></span></td></tr>
         <tr><td class="m">cc65</td><td class="n">59,903,981</td><td class="n">4.06</td><td class="n">1,989</td><td class="n win">2.32 x</td><td class="bar"><span class="cc65" style="width:560px"></span></td></tr>
@@ -114,10 +114,10 @@ footer { margin:8px 20px 0 20px; font-size:12.5px; color:var(--muted); display:f
       <h2>Fibo <small><code>Fibo.c</code>: Fibo(16) = 987 by recursion, 3193 calls (times in milliseconds)</small></h2>
       <table>
         <tr><th>Compiler</th><th class="n">Cycles</th><th class="n">ms</th><th class="n">Bytes</th><th class="n">Against cc</th><th></th></tr>
-        <tr><td class="m">llvm-mos</td><td class="n">294,435</td><td class="n">20.0</td><td class="n">2,315</td><td class="n lose">0.73 x</td><td class="bar"><span class="llvm" style="width:293px"></span></td></tr>
-        <tr class="h"><td class="m">cc (ours)</td><td class="n">405,781</td><td class="n">27.5</td><td class="n">332</td><td class="n">1 x</td><td class="bar"><span class="cc" style="width:404px"></span></td></tr>
-        <tr><td class="m">cc65</td><td class="n">525,554</td><td class="n">35.6</td><td class="n">1,683</td><td class="n win">1.29 x</td><td class="bar"><span class="cc65" style="width:523px"></span></td></tr>
-        <tr><td class="m">Oscar64</td><td class="n">561,911</td><td class="n">38.1</td><td class="n">1,184</td><td class="n win">1.38 x</td><td class="bar"><span class="oscar" style="width:560px"></span></td></tr>
+        <tr class="h"><td class="m">cc (ours)</td><td class="n">262,160</td><td class="n">17.8</td><td class="n">222</td><td class="n">1 x</td><td class="bar"><span class="cc" style="width:261px"></span></td></tr>
+        <tr><td class="m">llvm-mos</td><td class="n">294,435</td><td class="n">20.0</td><td class="n">2,315</td><td class="n win">1.12 x</td><td class="bar"><span class="llvm" style="width:293px"></span></td></tr>
+        <tr><td class="m">cc65</td><td class="n">525,554</td><td class="n">35.6</td><td class="n">1,683</td><td class="n win">2.00 x</td><td class="bar"><span class="cc65" style="width:523px"></span></td></tr>
+        <tr><td class="m">Oscar64</td><td class="n">561,911</td><td class="n">38.1</td><td class="n">1,184</td><td class="n win">2.14 x</td><td class="bar"><span class="oscar" style="width:560px"></span></td></tr>
       </table>
       <div class="key"><span><i style="background:var(--cc)"></i>cc (ours, on the board)</span><span><i style="background:var(--llvm)"></i>llvm-mos</span><span><i style="background:var(--oscar)"></i>Oscar64</span><span><i style="background:var(--cc65)"></i>cc65</span><span class="note">Against cc: green, cc is faster; red, it is slower. Bars to scale within each benchmark</span></div>
     </section>
@@ -127,13 +127,13 @@ footer { margin:8px 20px 0 20px; font-size:12.5px; color:var(--muted); display:f
       <h2>The score</h2>
       <div class="big">
         <div><b>2.15×</b><span>cc's sieve beats llvm-mos's; 1.61× Oscar64's</span></div>
-        <div><b>1st</b><span>cc on the sieve, the Mandelbrot and the cruncher, against all three</span></div>
+        <div><b>1st</b><span>cc on all four, against all three</span></div>
         <div><b>1.43×</b><span>cc's cruncher beats llvm-mos's; its Mandelbrot beats Oscar64's by as much</span></div>
       </div>
       <ul style="margin-top:12px">
         <li><b>The only one on the board:</b> llvm-mos, Oscar64 and cc65 are cross-compilers. They run on a PC and only produce 6502 code. cc compiles on the 6502 itself, in RAM on the board.</li>
         <li><b>Smallest files:</b> cc's are smallest on the sieve, the cruncher and Fibo. Oscar64's and llvm-mos's Mandelbrots are smaller (853 and 1,167 bytes to 1,255: cc's unrolled multiply and divide).</li>
-        <li><b>Where cc loses:</b> llvm-mos on Fibo (0.73×). Nobody else beats cc anywhere.</li>
+        <li><b>Where cc loses:</b> nowhere on speed; on bytes, the Mandelbrot to Oscar64 and llvm-mos.</li>
       </ul>
     </section>
     <section class="panel">
@@ -141,7 +141,7 @@ footer { margin:8px 20px 0 20px; font-size:12.5px; color:var(--muted); display:f
       <ul>
         <li><b>cc, sieve:</b> pointer loops. llvm-mos adds <code>flags</code> to the index on every pass.</li>
         <li><b>cc, Mandelbrot:</b> its divide by a small constant goes a byte at a time, and its 8 x 8 multiply and divide passes are unrolled.</li>
-        <li><b>llvm-mos, Fibo:</b> it turns the last call into a loop and passes n in A and X: 1596 <code>JSR</code>s, not 3193. cc makes self tail calls too, but still gives each call a frame (two inline moves of its pointer, 13 cycles each).</li>
+        <li><b>cc, Fibo:</b> n stays in zero page, pushed only around the call after which it is read; <code>n - 1</code> is a <code>DEC</code> of n, and the last call is a jump: 1596 <code>JSR</code>s, not 3193. llvm-mos does the jump too, with n in A and X.</li>
         <li><b>cc, cruncher:</b> it knows n, k and l are never negative, so it calls an unsigned divide and multiply, with no sign handling.</li>
         <li><b>cc65, last:</b> locals on a software stack through <code>(sp),y</code>.</li>
       </ul>

@@ -26,6 +26,7 @@ unit CRuntime
     const uint stackSize = 1024;
 
     const string noStack = "out of memory\n";
+    const string stackFull = "stack full\n";
 
     // Allocates the frames' block. Out: C set if it could, else C clear (and it said so).
     Start()
@@ -55,6 +56,22 @@ unit CRuntime
         ADC #(stackSize / 256)
         STA FPH
         SEC
+    }
+
+    // A recursion too deep for the 6502 stack (a recursive function in zero page checks it at its
+    // start): says so and returns from cmain(), with the stack it started with (0x66, as cbreak()),
+    // as failed (LastError = Failed, the exit status).
+    StackFull()
+    {
+        LDA #(stackFull % 256)
+        STA ZP.STRL
+        LDA #(stackFull / 256)
+        STA ZP.STRH
+        LDX #sysPrintString bios();
+        LDA #0x02
+        STA ZP.LastError
+        LDX 0x66
+        TXS
     }
 
     // Frees the frames' block.

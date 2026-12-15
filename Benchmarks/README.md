@@ -42,8 +42,8 @@ which writes `sieve.asm` and chains to `asm`: [CC.md](../Applets/C/Docs/CC.md)).
 |---|---:|---:|---:|---:|
 | BYTE sieve | 0.72 s | 0.67 s (`sieve.c`) | 9,826,362 | 0.93 x |
 | Fibo | 0.01 s | 0.03 s (`Fibo.c`) | 405,781 | 3.3 x |
-| Mandelbrot | 2.93 s | 2.47 s (`mandel.c`) | 36,471,568 | 0.85 x |
-| Interface Age | 1.90 s | 1.75 s (`crunch.c`) | 25,785,948 | 0.92 x |
+| Mandelbrot | 2.93 s | 2.47 s (`mandel.c`) | 36,471,569 | 0.85 x |
+| Interface Age | 1.90 s | 1.75 s (`crunch.c`) | 25,785,865 | 0.92 x |
 
 `Mandelbrot.asm` divides by 50 and 100 with the remainder in `A`, in 8 passes when the
 dividend's high byte is under the divisor, and multiplies two operands under 256 (nearly every product) in 8 passes
@@ -151,21 +151,20 @@ to one sum. Prints `Fibo (16) = 987`.
 
 | | Assembly | C | VM |
 |---|---:|---:|---:|
-| Seconds at 14.7456 MHz | 0.01 | 0.03 | 0.14 |
-| Cycles | 192,541 | 444,635 | 2,037,782 |
-| Against assembly | 1 x | 2.3 x | 11 x |
+| Seconds at 14.7456 MHz | 0.01 | 0.02 | 0.14 |
+| Cycles | 192,541 | 300,526 | 2,037,782 |
+| Against assembly | 1 x | 1.56 x | 11 x |
 
-The C is slower because `fibo` is recursive: each call gives `n` a frame (the frame pointer
-moved down and back up, 13 cycles each, and `n` stored there: [CC.md](../Applets/C/Docs/CC.md#function-calls))
-and reads `n` through `[CRuntime.FP], Y`. The assembly keeps
-`n` in X.
+The C keeps `n` in zero page and pushes it around the first call only, after which it still reads
+it; `fibo(n - 1)` is a `DEC` of `n` itself, and each call starts with a check that the 6502 stack
+has room ([CC.md](../Applets/C/Docs/CC.md#calls)). The assembly keeps `n` in X.
 
 **Mandelbrot**: the picture of the listing above (79 x 25 characters).
 
 | | Assembly | C | VM |
 |---|---:|---:|---:|
 | Seconds at 14.7456 MHz | 2.93 | 2.48 | 5.73 |
-| Cycles | 43,248,398 | 36,503,507 | 84,531,098 |
+| Cycles | 43,248,398 | 36,503,509 | 84,531,098 |
 | Against assembly | 1 x | 0.84 x | 2.0 x |
 
 `Mandel.vma` keeps its variables as signed words in zero page and makes every multiplication
@@ -180,7 +179,7 @@ whole numbers ([Choices](#choices)). Prints `Starting:`, 1 and the 168 primes to
 | | Assembly | C | VM |
 |---|---:|---:|---:|
 | Seconds at 14.7456 MHz | 1.99 | 1.75 | 6.36 |
-| Cycles | 29,339,959 | 25,766,035 | 93,810,866 |
+| Cycles | 29,339,959 | 25,765,961 | 93,810,866 |
 | Against assembly | 1 x | 0.88 x | 3.2 x |
 
 All three make every division and multiplication: the assembly with its own `udivide` and
@@ -209,8 +208,9 @@ The same four C sources compiled by three modern 6502 C compilers, run on the sa
 board at 14.7456 MHz and timed the same way (from the Enter to the next prompt). The sources are
 `Applets/C/Samples/sieve.c`, `mandel.c`, `crunch.c` and `Fibo.c` (Fibo(16), the same work as
 `Fibo.asm`). Every build prints exactly what cc's build prints. The other three were measured on main at
-`a5ab53e`; cc's Mandelbrot and Fibo are with its tail calls and its frame moves written inline
-([CC.md](../Applets/C/Docs/CC.md#function-calls)), its sieve with its in-order loop tests, its
+`a5ab53e`; cc's Mandelbrot is with its tail calls and its frame moves written inline
+([CC.md](../Applets/C/Docs/CC.md#function-calls)), its Fibo with its recursion in zero page
+([CC.md](../Applets/C/Docs/CC.md#calls)), its sieve with its in-order loop tests, its
 Mandelbrot and Interface Age with its unsigned arithmetic and faster `CMath`
 ([CC.md](../Applets/C/Docs/CC.md#unsigned-arithmetic)).
 
@@ -224,18 +224,18 @@ On one page: [C_Compilers_Shootout](../Docs/Infographics/C_Compilers_Shootout.pn
 | | Oscar64 | 15,866,668 | 1.08 | 1,283 | 1.61 x |
 | | llvm-mos | 21,118,919 | 1.43 | 4,557 | 2.15 x |
 | | cc65 | 62,639,963 | 4.25 | 2,026 | 6.4 x |
-| Mandelbrot | **cc (ours)** | 36,471,568 | 2.47 | 1,255 | 1 x |
+| Mandelbrot | **cc (ours)** | 36,471,569 | 2.47 | 1,255 | 1 x |
 | | Oscar64 | 52,008,797 | 3.53 | 853 | 1.43 x |
 | | llvm-mos | 63,868,932 | 4.33 | 1,167 | 1.75 x |
 | | cc65 | 94,335,922 | 6.40 | 2,366 | 2.59 x |
-| Interface Age | **cc (ours)** | 25,785,948 | 1.75 | 667 | 1 x |
+| Interface Age | **cc (ours)** | 25,785,865 | 1.75 | 667 | 1 x |
 | | llvm-mos | 36,897,020 | 2.50 | 2,720 | 1.43 x |
 | | Oscar64 | 51,193,419 | 3.47 | 1,248 | 1.99 x |
 | | cc65 | 59,903,981 | 4.06 | 1,989 | 2.32 x |
-| Fibo | llvm-mos | 294,435 | 0.02 | 2,315 | 0.73 x |
-| | **cc (ours)** | 405,781 | 0.03 | 332 | 1 x |
-| | cc65 | 525,554 | 0.04 | 1,683 | 1.29 x |
-| | Oscar64 | 561,911 | 0.04 | 1,184 | 1.38 x |
+| Fibo | **cc (ours)** | 262,160 | 0.02 | 222 | 1 x |
+| | llvm-mos | 294,435 | 0.02 | 2,315 | 1.12 x |
+| | cc65 | 525,554 | 0.04 | 1,683 | 2.00 x |
+| | Oscar64 | 561,911 | 0.04 | 1,184 | 2.14 x |
 
 `Fibo.c` adds each leaf's n to one sum, as `Fibo.asm` and `Fibo.vma` do. Written as
 `return fibo(n - 1) + fibo(n - 2)`, Oscar64 works out `fibo(16)` while compiling and only prints
@@ -278,9 +278,10 @@ folder for this measurement.
 ### What they do that cc does not
 
 - **Arguments in registers.** llvm-mos and cc both turn `fibo`'s last call into a jump back to
-  its start (a tail call: 1596 `JSR`s instead of 3193). llvm-mos also keeps n in A and X; cc
-  gives each of its 1596 calls a frame (two inline moves of the frame pointer and a store of n)
-  and reads n through `[CRuntime.FP], Y`. cc65 and Oscar64 make all 3193 calls.
+  its start (a tail call: 1596 `JSR`s instead of 3193). llvm-mos passes n in A and X and its
+  callee saves the zero-page registers it uses (`PHX`/`PHY`). cc keeps n in zero page and the
+  caller pushes it around the one call after which it still reads it; `n - 1` is a `DEC` of n
+  itself ([CC.md](../Applets/C/Docs/CC.md#calls)). cc65 and Oscar64 make all 3193 calls.
 - **Unsigned arithmetic where values are never negative.** llvm-mos proves `n` and `k` positive
   in the cruncher and calls an unsigned divide (`__udivhi3`) with no sign handling around it. cc
   now does the same for an `int` `*`, `/` or `%` whose sides it knows are not negative (a simpler
