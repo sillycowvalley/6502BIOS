@@ -190,30 +190,30 @@ The same five C sources compiled by three modern 6502 C compilers, run on the sa
 board at 14 MHz and timed the same way (from the Enter to the next prompt). The sources are
 `Applets/C/Samples/sieve.c`, `mandel.c`, `crunch.c`, `Fibo.c` (`Fibo(10)` five times, printing
 `Fibo(10) = 55`; not the same work as `Fibo.asm`) and `Noel.c` (NRL with a `long` sum). Every
-build prints exactly what cc's build prints. Measured on main at `962a48f` (cc's fast divide in).
+build prints exactly what cc's build prints. Measured on main at `b3cfc5a`.
 
 | Benchmark | Compiler | Cycles | Seconds at 14 MHz | Bytes | Against cc |
 |---|---|---:|---:|---:|---:|
-| BYTE sieve | **cc (ours)** | 12,565,020 | 0.90 | 475 | 1 x |
-| | Oscar64 | 15,866,668 | 1.13 | 1,283 | 1.26 x |
-| | llvm-mos | 21,118,919 | 1.51 | 4,557 | 1.68 x |
-| | cc65 | 62,974,651 | 4.50 | 2,037 | 5.0 x |
-| Mandelbrot | **cc (ours)** | 49,717,332 | 3.55 | 1,068 | 1 x |
+| BYTE sieve | **cc (ours)** | 11,435,180 | 0.82 | 505 | 1 x |
+| | Oscar64 | 15,866,668 | 1.13 | 1,283 | 1.39 x |
+| | llvm-mos | 21,118,919 | 1.51 | 4,557 | 1.85 x |
+| | cc65 | 62,639,963 | 4.47 | 2,026 | 5.5 x |
+| Mandelbrot | **cc (ours)** | 49,717,315 | 3.55 | 1,068 | 1 x |
 | | Oscar64 | 52,008,797 | 3.71 | 853 | 1.05 x |
 | | llvm-mos | 63,868,932 | 4.56 | 1,167 | 1.28 x |
-| | cc65 | 94,838,750 | 6.77 | 2,382 | 1.91 x |
+| | cc65 | 94,335,922 | 6.74 | 2,366 | 1.90 x |
 | Interface Age | llvm-mos | 36,897,020 | 2.64 | 2,720 | 0.99 x |
-| | **cc (ours)** | 37,361,256 | 2.67 | 580 | 1 x |
+| | **cc (ours)** | 37,361,411 | 2.67 | 580 | 1 x |
 | | Oscar64 | 51,193,419 | 3.66 | 1,248 | 1.37 x |
-| | cc65 | 59,743,304 | 4.27 | 2,000 | 1.60 x |
+| | cc65 | 59,903,981 | 4.28 | 1,989 | 1.60 x |
 | Fibo (`Fibo.c`) | Oscar64 * | 57,415 | 0.00 | 1,027 | 0.26 x |
 | | llvm-mos * | 95,402 | 0.01 | 2,324 | 0.44 x |
 | | **cc (ours)** | 216,954 | 0.02 | 480 | 1 x |
-| | cc65 | 233,686 | 0.02 | 1,808 | 1.08 x |
+| | cc65 | 230,903 | 0.02 | 1,793 | 1.06 x |
 | NRL (`Noel.c`) | Oscar64 * | 94,094 | 0.01 | 1,066 | 0.05 x |
 | | llvm-mos * | 117,681 | 0.01 | 2,269 | 0.06 x |
 | | **cc (ours)** | 1,950,979 | 0.14 | 279 | 1 x |
-| | cc65 | 3,032,730 | 0.22 | 1,843 | 1.55 x |
+| | cc65 | 2,982,215 | 0.21 | 1,831 | 1.53 x |
 
 \* Not the same work: the optimiser removed it. Both turn NRL's sum loop into the constant
 500500 (the ten dots are still printed). Oscar64 works out `fibo(10)` while compiling and only
@@ -236,7 +236,7 @@ its fastest options here:
 |---|---|---|---|
 | llvm-mos | SDK v23.4.0 (clang 24.0.0git `a40207a`) | `-O3 -mcpu=mosw65c02`, LTO, `-mlto-zp=103` | `-Os` is within 4% and smaller (sieve: 2,385 bytes against 4,557); `-O2` is no faster |
 | Oscar64 | git `4a19987` (14 Dec 2026) | `-O2 -n` | `-O3` is no faster here and larger; Oscar64 has no 65C02 option: plain 6502 code |
-| cc65 | V2.19, git `0264732` | `-Oirs -Cl --cpu 65c02` | `-Cl` (static locals) is up to 28% faster than without (NRL; sieve 18%) |
+| cc65 | V2.19, git `0264732` | `-Oirs -Cl --cpu 65c02`, runtime library built for the 65C02 | `-Cl` (static locals) is up to 28% faster than without (NRL; sieve 18%). The 65C02 runtime is at most 1.7% faster than the 6502 one (crunch 0.3% slower). The compiler takes only `6502` or `65c02`: no `RMB`, `SMB`, `BBR` or `BBS` |
 
 - **llvm-mos**: its own link script (registers `__rc0`-`__rc31` at `0x59`, the soft stack
   from `0xE000` down) and its stock start-up pieces (`init-stack`, `copy-zp-data`, `zero-bss`,
@@ -247,7 +247,8 @@ its fastest options here:
   generation is unchanged. Its start-up is its own `crt.c` returning with `RTS`. Oscar64 makes a
   string literal `const`, so `mandel.c`'s `glyphs` and `Fibo.c`'s `name` became `const char*`
   for it; nothing else changed.
-- **cc65**: its `none` target's start-up and library, with a linker config for our map.
+- **cc65**: its `none` target's start-up and library (rebuilt with `--cpu 65c02`), with a
+  linker config for our map.
 
 None of this is in the repository (no third-party code or binaries); it was built in a scratch
 folder for this measurement.
@@ -263,7 +264,7 @@ folder for this measurement.
   no sign handling around it. With cc's fast divide that is now only 1% ahead of cc.
 - **Locals in zero page, a static stack.** All three fast compilers keep locals out of a stack
   frame: llvm-mos in zero-page registers, Oscar64 in zero-page temporaries and a static stack,
-  cc in zero page. cc65 keeps them on a software stack through `(sp),y`: 1.1 to 5 times slower than
+  cc in zero page. cc65 keeps them on a software stack through `(sp),y`: 1.1 to 5.5 times slower than
   cc.
 - **Where cc wins.** cc's pointer loops make the sieve the fastest of the four. llvm-mos
   adds `flags` to the index on every pass. cc's divide by a
