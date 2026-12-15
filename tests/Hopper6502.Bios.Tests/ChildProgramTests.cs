@@ -5,7 +5,7 @@ namespace Hopper6502.Bios.Tests;
 /// <summary>
 /// A program that runs another and carries on afterwards, through the chain queue (Docs/Shell.md,
 /// "Chained commands"): time (Applets/Commands/time.asm) queues the command and then its own
-/// "time -r start" line; cc -r (through cc2 -r) and asm -r compile, assemble and run. Their lines
+/// "time -r start" line (and "!time -o", which a break keeps, for the user LED); cc -r (through cc2 -r) and asm -r compile, assemble and run. Their lines
 /// are quiet ("@..."): only the programs' own output shows. A failure is left in the exit status
 /// (Address.ExitStatus, 0x0642): 0x02 (Failed) for cc, cc2, asm and time.
 /// </summary>
@@ -18,6 +18,9 @@ public class ChildProgramTests
     /// <summary>cc, asm, chain and the commands (time among them) in /bin, hello.c and bad.asm (which does not assemble) in /c, the current folder.</summary>
     private const ushort ExitStatus = 0x0642;
     private const byte Failed = 0x02;
+
+    /// <summary>The user LED (PA0) is lit: an output, driven high.</summary>
+    private static bool LedOn(BiosMachine m) => (m.Sbc.Via.A.Direction & m.Sbc.Via.A.Pins & 0x01) != 0;
 
     private static BiosMachine Machine() =>
         CcTests.Card(TestPaths.Repo("Applets/C/Samples/hello.c"), null, disk =>
@@ -98,6 +101,29 @@ public class ChildProgramTests
         Assert.Equal(length, m.Output.Length);                  // neither mkdir nor time -r
         Assert.DoesNotContain("real ", m.Output);
         Assert.DoesNotContain("broken", m.Command("ls"));
+    }
+
+    [Fact]
+    public void TheUserLedIsOnWhileTheCommandRuns()
+    {
+        var m = Machine();
+        Assert.False(LedOn(m));
+        m.Type("time chain -w pwd\r");
+        m.WaitFor("\n", 50_000_000);
+        m.Run(400_000_000);                                     // chain waits for Ctrl+C
+        Assert.True(LedOn(m));
+        m.Type("\x03");
+        m.WaitFor("$ ", 100_000_000);
+        m.Run(40_000_000);
+        Assert.False(LedOn(m));                                 // off after a break ("!time -o")
+        Assert.DoesNotContain("real ", m.Output);
+
+        Session(m, "time pwd", 1);
+        Assert.False(LedOn(m));                                 // off after a normal run
+        Assert.Equal(0, m.Sbc.PeekRam(ExitStatus));
+        Session(m, "time nosuch", 1);
+        Assert.False(LedOn(m));                                 // and after a failure
+        Assert.Equal(Failed, m.Sbc.PeekRam(ExitStatus));
     }
 
     [Fact]
