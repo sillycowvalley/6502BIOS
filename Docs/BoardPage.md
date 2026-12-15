@@ -52,7 +52,8 @@ prompt. Everything round the console follows the machine it shows:
 | Row above the console | Drive: Refresh, Pave over (and the newer-release notice) | Your board's card: **Install /bin**, **Install /usr** |
 | Under the console | the drive's status line, then the monitor | the transfer panel: what is installing, then the outcome |
 
-While connected, **Emulated board | Your board** beside **Disconnect** (top right) switches
+Both views are the same size (each row keeps its place, shown or not), so the console stays put
+when you switch. While connected, **Emulated board | Your board** beside **Disconnect** (top right) switches
 between the two; the emulated board keeps running behind. **Disconnect** (or the port failing)
 brings the emulated board back. While an install types for your board, your keys are held.
 
