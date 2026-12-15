@@ -277,12 +277,36 @@ public sealed class TerminalView : Control
         }
     }
 
+    /// <summary>The mouse button held while the program is told about the mouse (-1: none), and the cell last reported.</summary>
+    private int mouseButton = -1;
+    private (int Row, int Col) mouseCell;
+
+    /// <summary>
+    /// True when the program asked for mouse events (ESC[?1000h or 1002h) and the view shows the
+    /// live screen: the event goes to the program. Shift held keeps the view's own selection and
+    /// scrolling, as in xterm.
+    /// </summary>
+    private bool Reporting(PointerEventArgs e) =>
+        Model.Mouse != TerminalModel.MouseMode.Off && scrollOffset == 0 && (e.KeyModifiers & KeyModifiers.Shift) == 0;
+
+    private void SendMouse(string? report)
+    {
+        if (report != null) Send?.Invoke(report.Select(c => (byte)c).ToArray());
+    }
+
     private (int Row, int Col) CellAt(Point p) =>
         (Math.Clamp((int)((p.Y - Pad) / cellHeight), 0, Model.Rows - 1), Math.Clamp((int)((p.X - Pad) / cellWidth), 0, Model.Columns - 1));
 
     protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
     {
         base.OnPointerWheelChanged(e);
+        if (Reporting(e))
+        {
+            var (row, col) = CellAt(e.GetPosition(this));
+            if (e.Delta.Y != 0) SendMouse(Model.MouseReport(e.Delta.Y > 0 ? 64 : 65, row, col));
+            e.Handled = true;
+            return;
+        }
         ScrollOffset += (int)Math.Round(e.Delta.Y * 3);
         e.Handled = true;
     }
@@ -291,6 +315,17 @@ public sealed class TerminalView : Control
     {
         base.OnPointerPressed(e);
         Focus();
+        if (Reporting(e))
+        {
+            var props = e.GetCurrentPoint(this).Properties;
+            mouseButton = props.IsLeftButtonPressed ? 0 : props.IsMiddleButtonPressed ? 1 : props.IsRightButtonPressed ? 2 : -1;
+            if (mouseButton < 0) return;
+            var (row, col) = mouseCell = CellAt(e.GetPosition(this));
+            SendMouse(Model.MouseReport(mouseButton, row, col));
+            e.Pointer.Capture(this);
+            e.Handled = true;
+            return;
+        }
         if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
         selectStart = selectEnd = CellAt(e.GetPosition(this));
         e.Pointer.Capture(this);
@@ -300,6 +335,13 @@ public sealed class TerminalView : Control
     protected override void OnPointerMoved(PointerEventArgs e)
     {
         base.OnPointerMoved(e);
+        if (mouseButton >= 0)
+        {
+            var cell = CellAt(e.GetPosition(this));
+            if (cell != mouseCell) SendMouse(Model.MouseReport(mouseButton, cell.Row, cell.Col, motion: true));
+            mouseCell = cell;
+            return;
+        }
         if (selectStart == null || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
         selectEnd = CellAt(e.GetPosition(this));
         InvalidateVisual();
@@ -308,6 +350,12 @@ public sealed class TerminalView : Control
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
     {
         base.OnPointerReleased(e);
+        if (mouseButton >= 0)
+        {
+            var (row, col) = CellAt(e.GetPosition(this));
+            SendMouse(Model.MouseReport(mouseButton, row, col, release: true));
+            mouseButton = -1;
+        }
         e.Pointer.Capture(null);
     }
 
