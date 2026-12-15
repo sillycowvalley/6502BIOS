@@ -555,7 +555,7 @@ Tests: `tests/Hopper6502.Bios.Tests/OledUnitTests.cs`.
   global, a `while` loop's counter and `v += 1` stay signed.
 - `CMath`'s unrolled passes make it 0.2 KB larger in a program (`mandel.c` 1,195 bytes, of which
   `cmain` is 635). asm reads all of `CMath`'s source, so `Div16T` and `Mod16T` take about 200
-  bytes of asm's arena even from a program that does not call them (`fmandel.c`: 1,924 bytes left,
+  bytes of asm's arena even from a program that does not call them (`fmandel.c`: 1,874 bytes left,
   [Asm.md](../../../Docs/Asm.md#memory)). The `long` routines are a unit of their own (`CMath32`), so a program without
   a `long` `*`, `/` or `%` does not have asm read them, and Install /usr gives both units pre-built
   images ([AsmUnits.md](../../../Docs/AsmUnits.md)).
