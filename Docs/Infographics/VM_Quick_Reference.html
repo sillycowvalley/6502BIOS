@@ -103,7 +103,7 @@ ul.rules li::marker { color: var(--accent); }
     <div class="chip"><b>vasm</b> hello</div>
     <div class="chip"><b>vm</b> hello</div>
     <div class="chip">or just <b>hello</b></div>
-    <div class="chip"><b>157</b> instructions · <b>23</b> services</div>
+    <div class="chip"><b>158</b> instructions · <b>23</b> services</div>
     <div class="chip">source in <b>/usr/src/vasm</b></div>
   </div>
 </header>
@@ -265,13 +265,14 @@ again:                          <i>; a label, this method's own</i>
           <tr><td class="k"><code>ANEW <span class="o">b</span> ACNT</code></td><td>a new array (1 bytes, 2 words) · its length</td></tr>
           <tr><td class="k"><code>AGETL ASETL <span class="o">b</span></code></td><td>an element of the array in a local; <code>AGETG ASETG <span class="o">a</span></code> a global</td></tr>
           <tr><td class="k"><code>SYS <span class="o">b</span></code></td><td>a service</td></tr>
-          <tr><td class="k"><code>ADDL SUBL MULL DIVL MODL NEGL</code></td><td><code>long</code> (these to <code>LCLR</code> are <code>EXT</code> and a byte)</td></tr>
+          <tr><td class="k"><code>ADDL SUBL MULL DIVL MODL NEGL</code></td><td><code>long</code> (these to <code>CALLI</code> are <code>EXT</code> and a byte)</td></tr>
           <tr><td class="k"><code>EQL NEL LTL LEL GTL GEL</code></td><td>compare longs</td></tr>
           <tr><td class="k"><code>WIDEN WIDENU NARROWI NARROWU</code></td><td><code>int uint</code> &harr; <code>long</code>, checked</td></tr>
           <tr><td class="k"><code>BIOS PUSHZP STZP <span class="o">b</span></code></td><td>a BIOS call (A in, A and C out) · a zero page word</td></tr>
           <tr><td class="k"><code>READB WRITEB READW WRITEW</code></td><td>memory</td></tr>
           <tr><td class="k"><code>RNEW <span class="o">a</span> RGET <span class="o">b</span></code></td><td>a new record · a member; <code>RSETL <span class="o">l b</span> RSETG <span class="o">a b</span></code></td></tr>
           <tr><td class="k"><code>LNEW LGET LSET LAPP <span class="o">b</span></code></td><td>a list: new · get · set · append; <code>LINS LREM LCLR</code> (a reference to its variable)</td></tr>
+          <tr><td class="k"><code>CALLI</code></td><td>a call through a delegate (a method&rsquo;s address); 0 faults 0x0F</td></tr>
           <tr><td class="k"><code>HALT</code></td><td>end the program (the entry's return does too)</td></tr>
         </table>
         <div class="sub2">A sample: Fibo</div>

@@ -302,6 +302,11 @@ public sealed partial class HopperCompiler
                 && Infer(listCallee.Target, null).Kind == TypeKind.List:
                 ListCall(listCallee, listCall.Args, s.Place);
                 break;
+            case CallStmt { Call: CallExpr delegateCall } when DelegateCallee(delegateCall.Callee) is { } delegateType:
+                if (SignatureOf(delegateType).Result.Kind != TypeKind.Void)
+                    throw Error(s.Place, $"{delegateType} answers a {SignatureOf(delegateType).Result}: use it, or discard it with '_ ='");
+                EmitDelegateCall(delegateCall, delegateType);
+                break;
             case CallStmt c:
             {
                 var call = (CallExpr)c.Call;

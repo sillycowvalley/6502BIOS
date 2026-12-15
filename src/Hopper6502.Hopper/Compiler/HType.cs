@@ -1,7 +1,7 @@
 namespace Hopper6502.Hopper.Compiler;
 
 /// <summary>The kinds of value stage 1 compiles (Reggie-16's Hopper_Language.md §3.1).</summary>
-public enum TypeKind { Void, Bool, Byte, Char, UInt, Int, Long, String, Array, Enum, Flags, Record, List }
+public enum TypeKind { Void, Bool, Byte, Char, UInt, Int, Long, String, Array, Enum, Flags, Record, List, Delegate }
 
 /// <summary>
 /// A type: a kind; for an array its element type and its size (0 for <c>T[]</c>); for an enum or
@@ -40,7 +40,7 @@ public sealed record HType(TypeKind Kind, HType? Element = null, int Size = 0, s
     public bool IsNumeric => Kind is TypeKind.Byte or TypeKind.UInt or TypeKind.Int or TypeKind.Long;
 
     /// <summary>One word, compared without a sign.</summary>
-    public bool IsUnsignedWord => Kind is TypeKind.Byte or TypeKind.UInt or TypeKind.Char or TypeKind.Bool or TypeKind.Enum or TypeKind.Flags;
+    public bool IsUnsignedWord => Kind is TypeKind.Byte or TypeKind.UInt or TypeKind.Char or TypeKind.Bool or TypeKind.Enum or TypeKind.Flags or TypeKind.Delegate;
 
     /// <summary>The unit a dot call on this type goes to (§6.7).</summary>
     public string UnitName => Kind switch
@@ -54,7 +54,7 @@ public sealed record HType(TypeKind Kind, HType? Element = null, int Size = 0, s
         TypeKind.String => "String",
         TypeKind.Array => "Array",
         TypeKind.List => "List",
-        TypeKind.Enum or TypeKind.Flags or TypeKind.Record => Name![..Name!.IndexOf('.')],
+        TypeKind.Enum or TypeKind.Flags or TypeKind.Record or TypeKind.Delegate => Name![..Name!.IndexOf('.')],
         _ => "",
     };
 
@@ -62,7 +62,7 @@ public sealed record HType(TypeKind Kind, HType? Element = null, int Size = 0, s
     public bool SameAs(HType other)
     {
         if (Kind != other.Kind) return false;
-        if (IsEnum || Kind == TypeKind.Record) return Name == other.Name;
+        if (IsEnum || Kind is TypeKind.Record or TypeKind.Delegate) return Name == other.Name;
         if (Kind == TypeKind.List) return Element!.SameAs(other.Element!);
         if (Kind != TypeKind.Array) return true;
         return Element!.SameAs(other.Element!) && (Size == other.Size || Size == 0 || other.Size == 0);
@@ -72,7 +72,7 @@ public sealed record HType(TypeKind Kind, HType? Element = null, int Size = 0, s
     {
         TypeKind.Array => Element + "[" + (Size > 0 ? Size.ToString() : "") + "]",
         TypeKind.List => "<" + Element + ">",
-        TypeKind.Enum or TypeKind.Flags or TypeKind.Record => Name!,
+        TypeKind.Enum or TypeKind.Flags or TypeKind.Record or TypeKind.Delegate => Name!,
         _ => Kind.ToString().ToLowerInvariant(),
     };
 

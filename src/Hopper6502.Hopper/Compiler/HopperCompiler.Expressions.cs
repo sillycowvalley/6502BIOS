@@ -120,6 +120,62 @@ public sealed partial class HopperCompiler
         c.Args.Count == 1 && !c.Args[0].IsRef && TypeNamedBy(c.Callee) is { } t
         && !(c.Callee is NameExpr n && FindMethods(n.Name, n.Place).Count > 0) ? t : null;
 
+    /// <summary>The method a name denotes where a delegate of type <paramref name="expected"/> is wanted (§6.9), or null.</summary>
+    private MethodInfo? MethodForDelegate(Expr x, HType? expected)
+    {
+        if (expected is not { Kind: TypeKind.Delegate }) return null;
+        List<MethodInfo> candidates;
+        switch (x)
+        {
+            case NameExpr n when FindVariable(n.Name) == null && !currentUnit.Globals.ContainsKey(n.Name):
+                candidates = FindMethods(n.Name, n.Place);
+                break;
+            case MemberExpr { Target: NameExpr u } m when IsUnitName(u.Name)
+                && unitsByName[u.Name].Methods.TryGetValue(m.Name, out var list) && Visible(unitsByName[u.Name], m.Name, currentUnit):
+                candidates = list;
+                break;
+            default:
+                return null;
+        }
+        var signature = SignatureOf(expected);
+        var matches = candidates.Where(m => !m.Decl.IsProperty && m.Result.SameAs(signature.Result) && m.Params.Count == signature.Params!.Count
+            && m.Params.Zip(signature.Params).All(z => z.First.IsRef == z.Second.IsRef && z.First.Type.SameAs(z.Second.Type))).ToList();
+        if (matches.Count != 1) return null;
+        if (matches[0].Decl.IsSystem) throw Error(x.Place, "a runtime service cannot become a delegate");
+        return matches[0];
+    }
+
+    /// <summary>The delegate type of a callee that is a value (a variable, a member, an element), or null for a method.</summary>
+    private HType? DelegateCallee(Expr callee)
+    {
+        bool isValue = callee switch
+        {
+            NameExpr n => FindVariable(n.Name) != null || currentUnit.Globals.ContainsKey(n.Name),
+            MemberExpr { Target: NameExpr u } when IsUnitName(u.Name) => false,
+            MemberExpr m => Infer(m.Target, null).Kind == TypeKind.Record,
+            IndexExpr => true,
+            _ => false,
+        };
+        if (!isValue) return null;
+        var t = Infer(callee, null);
+        return t.Kind == TypeKind.Delegate ? t : throw Error(callee.Place, $"a {t} cannot be called");
+    }
+
+    private void EmitDelegateCall(CallExpr c, HType delegateType)
+    {
+        var signature = SignatureOf(delegateType);
+        if (c.Args.Count != signature.Params!.Count) throw Error(c.Place, $"{delegateType} takes {signature.Params.Count} arguments");
+        for (int i = 0; i < c.Args.Count; i++)
+        {
+            var p = signature.Params[i];
+            if (p.IsRef != c.Args[i].IsRef) throw Error(c.Args[i].Value.Place, $"argument {i + 1} of {delegateType} must{(p.IsRef ? "" : " not")} be ref");
+            if (p.IsRef) EmitReference(c.Args[i].Value, p.Type);
+            else EmitAs(c.Args[i].Value, p.Type, $"argument {i + 1} of {delegateType}");
+        }
+        Emit(c.Callee, null);
+        e.Op(OpCode.CALLI);
+    }
+
     private static HType TypeOfNamed(Named n) => n switch
     {
         VariableNamed v => v.Variable.Type,
@@ -516,6 +572,7 @@ public sealed partial class HopperCompiler
             bool equality = op is "==" or "!=";
             if (lt.Kind == rt.Kind && lt.Kind == TypeKind.Char) return (lt, rt, lt, HType.Bool);
             if (lt.Kind == rt.Kind && lt.Kind == TypeKind.Bool && equality) return (lt, rt, lt, HType.Bool);
+            if (lt.Kind == TypeKind.Delegate && lt.SameAs(rt) && equality) return (lt, rt, lt, HType.Bool);
             if (lt.Kind == rt.Kind && lt.Kind == TypeKind.String)
             {
                 if (!equality) throw Error(b.Place, "ordering strings is not supported yet");
@@ -531,8 +588,11 @@ public sealed partial class HopperCompiler
     {
         var f = Fold(x);
         if (f != null) return TypeOfConstant(f, expected);
+        if (MethodForDelegate(x, expected) != null) return expected!;
         switch (x)
         {
+            case CallExpr c when DelegateCallee(c.Callee) is { } d:
+                return SignatureOf(d).Result;
             case NameExpr n: return TypeOfNamed(ResolveName(n));
             case MemberExpr m: return TypeOfNamed(ResolveMember(m));
             case CallExpr c when EnumCast(c) is { } e:
@@ -840,8 +900,22 @@ public sealed partial class HopperCompiler
             EmitConstant(f, t);
             return t;
         }
+        if (MethodForDelegate(x, expected) is { } delegated)
+        {
+            e.Op(OpCode.PUSHA, delegated.Label);
+            if (!delegated.Queued)
+            {
+                delegated.Queued = true;
+                toCompile.Enqueue(delegated);
+            }
+            return t;
+        }
         switch (x)
         {
+            case CallExpr c when DelegateCallee(c.Callee) is { } d:
+                if (t.Kind == TypeKind.Void) throw Error(c.Place, $"{d} is a method: it has no value");
+                EmitDelegateCall(c, d);
+                break;
             case NameExpr n:
                 Load(ResolveName(n));
                 break;

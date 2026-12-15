@@ -122,7 +122,7 @@ unit Runtime
             LDA extJumps, Y
             STA extTable, Y
             INY
-            CPY # (ExtOpCode.LCLR + 2)
+            CPY # (ExtOpCode.CALLI + 2)
             if (Z) { break; }
         }
         LDA #0x6C                // JMP [abs]
@@ -143,6 +143,11 @@ unit Runtime
     Conversion()
     {
         LDA # 0x08
+        Fault();
+    }
+    NoDelegate()
+    {
+        LDA # 0x0F
         Fault();
     }
     ListIndex()
@@ -2346,6 +2351,37 @@ LCLR:
             Lists.Slots();
             Lists.Clear();
             LDY PCY
+            Next();
+CALLI:
+            // a call through the delegate on top (a method's address); 0 holds none: fault 0x0F
+            LDA VSLO, X
+            STA T0
+            LDA VSHI, X
+            STA T1
+            INX
+            ORA T0
+            if (Z) { STY PCY NoDelegate(); }
+            TYA
+            LDY CSP
+            STA CSLO, Y
+            LDA CODEH
+            STA CSHI, Y
+            LDA BP
+            STA CSBP, Y
+            INY
+            if (Z) { CallOverflow(); }
+            STY CSP
+            LDA T1
+            STA CODEH
+            LDY T0
+            LDA [CODE], Y
+            CMP # OpCode.ENTER
+            if (Z)
+            {
+                INY
+                if (Z) { INC CODEH }
+                JMP ENTER
+            }
             Next();
 HALT:
             Exit();

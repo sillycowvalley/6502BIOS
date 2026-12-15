@@ -20,6 +20,9 @@ public sealed record EnumDecl(SourcePlace Place, string Name, bool IsFlags, List
 public sealed record RecordDecl(SourcePlace Place, string Name, List<(TypeSyntax Type, string Name, SourcePlace Place)> Members)
     : Decl(Place, Name);
 
+/// <summary>A delegate type: a method's signature (no result) or a function's.</summary>
+public sealed record DelegateDecl(SourcePlace Place, string Name, TypeSyntax? Result, List<Param> Params) : Decl(Place, Name);
+
 public sealed record GlobalDecl(SourcePlace Place, string Name, TypeSyntax Type, Expr? Init) : Decl(Place, Name);
 
 public sealed record Param(string Name, TypeSyntax Type, bool IsRef, SourcePlace Place);

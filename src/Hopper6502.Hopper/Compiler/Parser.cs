@@ -129,7 +129,14 @@ public sealed class Parser
             return new RecordDecl(name.Place, name.Text, members);
         }
         if (t.Is("delegate"))
-            throw Error(t, $"{t.Text} is not supported yet (stage 2)");
+        {
+            Take();
+            TypeSyntax? result = Peek().Kind == TokenKind.Identifier && Peek(1).Is("(") ? null : Type();
+            var name = ExpectIdentifier();
+            var parameters = Params();
+            Expect(";");
+            return new DelegateDecl(name.Place, name.Text, result, parameters);
+        }
         if (t.Is("{") && isProgram)
             return new MethodDecl(t.Place, "Hopper", null, new List<Param>(), Block(), false, true, false);
         if (t.Kind == TokenKind.Identifier && Peek(1).Is("("))
