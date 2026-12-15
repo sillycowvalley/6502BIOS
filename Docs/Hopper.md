@@ -464,7 +464,7 @@ the specification: each pass follows its functions one for one.
 | `he` | The Hopper editor: `edit` with Hopper and Hopper Assembly in colour and the mouse ([HopperEditor.md](HopperEditor.md)) |
 | `turbo` | Built: takes `.hs` beside `.c` and `.pas`. C runs `hc`, R runs the program through `hvm`, E opens `he`, and a compile error opens `he` on its file (which may be a unit the program uses) and line; the sign-on names Hopper |
 | The IDE's debugger | Over Hopper source: `EmulatorSession` reads `CODE`, Y, X, `BP` and the call stack from the board, the line map gives the source line, a breakpoint is a patched opcode |
-| `hd` on the board | Built so far: `hd -l name offset` prints an instruction's source line from the program's line map (`hc -g`, `NAME.hsm`), and `hvm` chains it after a fault when the map is there, so the fault's line comes under it. To come: a debug build of the VM with a front end (breakpoints at lines, step over and into, the globals, the frame, the call stack), reading a line map `hc3 -g` writes beside the program (`NAME.hsm`), the source shown read-only; Reggie's debugger is its VM the same way (A33) |
+| `hd` on the board | Built: `hd name` is `hvmf` with a front end (`Applets/Hopper/VM/Debugger.asm`): every dispatch goes through its hook, which stops at a line's start (a bitmap from the line map `NAME.hsm`, `hc -g`) for a breakpoint or a step (into, over, out). At `hd>` it shows the line, the source around it, where it is (the callers' lines), the globals and the frame as words; `hd -l name offset` prints an instruction's line, which `hvm` chains after a fault. Variables by name are not shown yet (the map has lines only) |
 
 ## 6. Where the parts come from
 
@@ -486,7 +486,7 @@ estimate here.
 | 2. References (built) | Lists, records, enums, flags, delegates, `foreach`, `File`, `Directory`, `Path`, `Runtime.Chain`; the float part | Probes for each feature in `Hopper6502.Hopper.Tests` and on the board |
 | 3. The IDE | `.hs` build, run and source-level debugging in the IDE (Windows and browser) | `Hopper6502.App.Tests` drive a Hopper program to a breakpoint and step it |
 | 4. The board compiler | `hc`, `hc2` and `hc3`, chained to `hasm`; Install /usr puts the library in `/usr/include/hopper` and the samples in `/usr/src/hopper` | Every sample and benchmark compiles on the board to the same bytes as in the IDE |
-| 5. The environment | `turbo` with `.hs`; `hd`; man page `hd.1` | `TurboTests` compile and run a Hopper program; `hd` steps one |
+| 5. The environment (built) | `turbo` with `.hs`; `hd`; man page `hd.1` | `TurboTests` compile and run a Hopper program; `hd` steps one |
 | 6. Speed | Fused and specialised forms chosen from traces of the benchmarks | Each kept for a measured cycle reduction |
 | Later | Dictionaries and pairs; `variant`, `type`, `typeof` | |
 

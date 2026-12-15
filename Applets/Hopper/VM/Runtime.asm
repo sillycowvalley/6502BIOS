@@ -13,6 +13,7 @@ unit Runtime
     friend HVM;
     friend Loader;
     friend Objects;
+    friend Debugger;
     friend Services;
     friend IntMath;
     friend LongMath;
