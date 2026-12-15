@@ -40,7 +40,7 @@ which writes `sieve.asm` and chains to `asm`: [CC.md](../Applets/C/Docs/CC.md)).
 | Benchmark | Assembly | C | C cycles | C is slower by |
 |---|---:|---:|---:|---:|
 | BYTE sieve | 0.72 s | 0.78 s (`sieve.c`) | 11,433,226 | 1.08 x |
-| Mandelbrot | 2.93 s | 3.37 s (`mandel.c`) | 49,704,441 | 1.15 x |
+| Mandelbrot | 2.93 s | 3.33 s (`mandel.c`) | 49,038,509 | 1.14 x |
 
 `Mandelbrot.asm` divides by 50 and 100 with the remainder in `A`, in 8 passes when the
 dividend's high byte is under the divisor, and multiplies two operands under 256 (nearly every product) in 8 passes
@@ -86,7 +86,7 @@ by `pas`, which chains to `asm` (`pas sieve` makes `sieve`), and measured as abo
 |---|---|---:|---:|---:|---:|
 | BYTE sieve | `sieve.pas` | 12,267,931 | 0.83 | 1.16 x | 1.07 x |
 | Fibo | `fibo.pas` | 801,540 | 0.05 | 6.6 x | |
-| Mandelbrot | `mandel.pas` | 50,985,440 | 3.46 | 1.18 x | 1.03 x |
+| Mandelbrot | `mandel.pas` | 50,985,440 | 3.46 | 1.18 x | 1.04 x |
 | NRL | `nrl.pas` (a longint sum) | 1,267,091 | 0.09 | 0.88 x | |
 | Interface Age | `crunch.pas` | 37,676,436 | 2.56 | 1.35 x | 1.01 x |
 
@@ -145,20 +145,21 @@ to one sum. Prints `Fibo (16) = 987`.
 | | Assembly | C | VM |
 |---|---:|---:|---:|
 | Seconds at 14.7456 MHz | 0.01 | 0.03 | 0.14 |
-| Cycles | 192,541 | 492,878 | 2,037,782 |
-| Slower than assembly by | 1 x | 2.6 x | 11 x |
+| Cycles | 192,541 | 444,637 | 2,037,782 |
+| Slower than assembly by | 1 x | 2.3 x | 11 x |
 
-The C is slower because `fibo` is recursive: each call builds a frame through the runtime
-(`CRuntime.Enter`, `Store16`, `Leave`) and reads `n` through `[CRuntime.FP], Y`. The assembly keeps
+The C is slower because `fibo` is recursive: each call gives `n` a frame (the frame pointer
+moved down and back up, 13 cycles each, and `n` stored there: [CC.md](../Applets/C/Docs/CC.md#function-calls))
+and reads `n` through `[CRuntime.FP], Y`. The assembly keeps
 `n` in X.
 
 **Mandelbrot**: the picture of the listing above (79 x 25 characters).
 
 | | Assembly | C | VM |
 |---|---:|---:|---:|
-| Seconds at 14.7456 MHz | 2.93 | 3.37 | 5.73 |
-| Cycles | 43,248,398 | 49,736,447 | 84,531,098 |
-| Slower than assembly by | 1 x | 1.15 x | 2.0 x |
+| Seconds at 14.7456 MHz | 2.93 | 3.33 | 5.73 |
+| Cycles | 43,248,398 | 49,070,338 | 84,531,098 |
+| Slower than assembly by | 1 x | 1.13 x | 2.0 x |
 
 `Mandel.vma` keeps its variables as signed words in zero page and makes every multiplication
 and division with the VM's signed `MULI` and `DIVI` (truncated toward zero). These are quick for
@@ -196,8 +197,9 @@ the machines Interface Age measured in 1980: [InterfaceAge_History](../Docs/Info
 The same four C sources compiled by three modern 6502 C compilers, run on the same emulated v2
 board at 14.7456 MHz and timed the same way (from the Enter to the next prompt). The sources are
 `Applets/C/Samples/sieve.c`, `mandel.c`, `crunch.c` and `Fibo.c` (Fibo(16), the same work as
-`Fibo.asm`). Every build prints exactly what cc's build prints. Measured on main at `a5ab53e`;
-cc's Fibo since its recursion in zero page.
+`Fibo.asm`). Every build prints exactly what cc's build prints. The other three were measured on main at
+`a5ab53e`; cc's Mandelbrot is with its frame moves written inline, its Fibo with its recursion in
+zero page ([CC.md](../Applets/C/Docs/CC.md#calls)).
 
 All three are cross-compilers: they run on a PC and only produce 6502 code. cc is the only one of
 the four that compiles on the board itself.
@@ -209,10 +211,10 @@ On one page: [C_Compilers_Shootout](../Docs/Infographics/C_Compilers_Shootout.pn
 | | Oscar64 | 15,866,668 | 1.08 | 1,283 | 1.39 x |
 | | llvm-mos | 21,118,919 | 1.43 | 4,557 | 1.85 x |
 | | cc65 | 62,639,963 | 4.25 | 2,026 | 5.5 x |
-| Mandelbrot | **cc (ours)** | 49,717,315 | 3.37 | 1,068 | 1 x |
-| | Oscar64 | 52,008,797 | 3.53 | 853 | 1.05 x |
-| | llvm-mos | 63,868,932 | 4.33 | 1,167 | 1.28 x |
-| | cc65 | 94,335,922 | 6.40 | 2,366 | 1.90 x |
+| Mandelbrot | **cc (ours)** | 49,038,509 | 3.33 | 1,036 | 1 x |
+| | Oscar64 | 52,008,797 | 3.53 | 853 | 1.06 x |
+| | llvm-mos | 63,868,932 | 4.33 | 1,167 | 1.30 x |
+| | cc65 | 94,335,922 | 6.40 | 2,366 | 1.92 x |
 | Interface Age | llvm-mos | 36,897,020 | 2.50 | 2,720 | 0.99 x |
 | | **cc (ours)** | 37,361,411 | 2.53 | 580 | 1 x |
 | | Oscar64 | 51,193,419 | 3.47 | 1,248 | 1.37 x |
