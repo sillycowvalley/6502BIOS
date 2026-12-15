@@ -36,7 +36,7 @@ there (turbo makes it before a compile), cc, cc2 and asm also write their error 
 
 The `Lexer`, `Parser` and `AST` units build the tree (in `cc`); `AsmGen.asm` writes the program
 through `AsmOut.asm`, which tidies it as it goes ([below](#the-peephole-window)) (in `cc2`). The
-`.asm` it writes can be read and changed. `cc` is 7.9 KB (8,086 bytes), `cc2` 18.9 KB (19,319).
+`.asm` it writes can be read and changed. `cc` is 7.9 KB (8,086 bytes), `cc2` 19.0 KB (19,410).
 
 ## Two programs
 
@@ -78,14 +78,26 @@ The old cc compiled to a 32-bit stack machine; this one writes 8, 16 and 32-bit 
 
 Figures and tests: [Benchmarks/README.md](../../../Benchmarks/README.md).
 
-**Tail calls.** A call to the function itself that is its last action (`return f(...)`, or a
-`void` function's last statement) is no call: the arguments are worked out as for a call (all
-but the last on the 6502 stack, so none is stored before every one is worked out: `gcd(b, a % b)`
-swaps safely), stored into the function's own parameters, and a `JMP` goes back to a label after
-the move of `FP` for its locals. No frame is made or dropped, and the frames block does not grow, so such a
-loop can go any depth. A function that keeps a frame (not `main`) gets that label. `Fibo.c`'s
-`fibo(n - 2)` is one: 1596 calls instead of 3193, and `fibo` 10 bytes smaller. Test:
-`CcTests.TailCalls` (`tests/TestData/C/tail.c`).
+**Tail calls.** A call that is a function's last action (`return f(...)`, a call a `return;`
+follows, or the function's last statement) in a function that keeps a frame (not `main`) is a
+tail call. Its arguments are worked out as for any call, all but the last on the 6502 stack, so
+none is stored before every one is worked out (from the caller's parameters and locals:
+`gcd(b, a % b)` swaps safely).
+
+- **To itself**: they are stored into the function's own parameters and a `JMP` goes back to a
+  label after the move of `FP` for its locals. No frame is made or dropped. `Fibo.c`'s `fibo(n - 2)` is one:
+  1596 calls instead of 3193, and `fibo` 10 bytes smaller.
+- **To another function**: the caller's frame goes first. `FP` moves once by the frame's bytes
+  less the callee's parameters' (inline, by the difference; nothing when they are equal; all of the
+  frame for a callee in zero page), then the arguments are stored as for a
+  call and the call is followed by its `return` with no move of `FP`: asm makes that `JSR`, `RTS` one
+  `JMP`, and the callee returns to the caller's caller.
+
+Either way neither the 6502 stack nor the frames block grows, so a chain of tail calls can go any
+depth (`isEven` and `isOdd` calling each other 1000 deep). A function in zero page needs none of
+this: asm already makes its last `JSR`, `RTS` a `JMP`. cc has no `&` and no function pointers, so
+no callee can hold a pointer into the frame that goes. Tests: `CcTests.TailCalls`
+(`tests/TestData/C/tail.c`) and `CcTests.GeneralTailCalls` (`tail2.c`).
 
 ## What it writes
 
@@ -419,8 +431,7 @@ Tests: `tests/Hopper6502.Bios.Tests/OledUnitTests.cs`.
 - The inner loop's end (`a + the bound`) is worked out each time the loop starts, though neither
   changes in the loop around it.
 - A value that goes to a frame variable (a recursive function's) always passes through `ZP.TOP`.
-- Only a function's tail calls to itself become jumps; a tail call to another function is a call.
-  A call still costs its frame: two moves of `FP` and its arguments' stores ([above](#function-calls)).
+- A call still costs its frame: two moves of `FP` and its arguments' stores ([above](#function-calls)).
 - A call's name is still compared letter by letter with the built-in functions' names (`printf`
   ...), and `main` by its letters: they are not in the name table.
 - Programs with more than 64 functions are not taken.

@@ -382,6 +382,25 @@ public class CcTests
     }
 
     /// <summary>
+    /// tests/TestData/C/tail2.c: a recursive function's last call to another function drops its
+    /// frame before the callee's arguments are stored, then calls and returns (asm makes that a
+    /// JMP). isEven and isOdd go 1000 deep (without tail calls the 6502 stack would overrun); big
+    /// and step pass on to each other with 9 and 6 parameter bytes, step to fin in zero page; pong
+    /// calls mark with a return after it; mix keeps a call that is not a tail call.
+    /// </summary>
+    [Fact]
+    public void GeneralTailCalls()
+    {
+        var m = Card(TestPaths.Repo(Path.Combine("tests", "TestData", "C", "tail2.c")));
+        Build(m, "tail2");
+        string asm = System.Text.Encoding.ASCII.GetString(m.Disk.Read("c/tail2.asm"));
+        log.WriteLine(asm);
+        string text = Run(m, "/c/tail2");
+        log.WriteLine(text);
+        Assert.Equal("1 1 0\n203 410\n1094\n50\n", text);
+    }
+
+    /// <summary>
     /// cc's peephole window (Applets/C/AsmOut.asm) on its own: tests/TestData/C/PeepTest.asm writes
     /// its cases through AsmOut, a blank line after each; each comes out as its rule leaves it, and
     /// the cases where a rule must not apply come out as they went in.
