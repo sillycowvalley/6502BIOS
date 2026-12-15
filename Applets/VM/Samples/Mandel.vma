@@ -27,155 +27,136 @@
 ;         putchar('\n');
 ;     }
 ;
-; The variables are signed words (int) in zero page, the program's own (applets have
-; 0x59-0xDF and the VM uses 0x60-0x6F). Every multiplication and division the listing
-; writes is a MULI or DIVI (signed, truncated toward zero, as TinyBasic's / is); 2 * is an
-; add. The loops end on x == 30 and y == 13, which needs no signed compare.
+; The variables are locals (signed ints). Every multiplication and division the listing
+; writes is a MUL or DIV (signed, checked, truncated toward zero, as TinyBasic's / is); 2 * is
+; an add.
 .CONST
-    Print.Char      0x24
-    Print.NewLine   0x28
-    
-    ; the listing's variables, signed words
-    VA              0x80
-    VB              0x82
-    VC              0x84
-    VD              0x86
-    VP              0x88
-    VQ              0x8A
-    VS              0x8C
-    VT              0x8E
-    VX              0x90
-    VY              0x92
+    WriteChar       0
+    WriteLn         2
+    N               0
+    A               1
+    B               2
+    C               3
+    D               4
+    P               5
+    Q               6
+    S               7
+    T               8
+    X               9
+    Y               10
 
 .DATA
     byte GLYPHS 46, 44, 39, 126, 61, 43, 58, 59, 42, 37, 38, 36, 79, 88, 66, 35
 
 .MAIN
-    ; locals: n, a byte at 0
-    ENTER 1
-
-    PUSHW 0xFFF4        ; y = -12
-    POPZW VY
+    ENTER 11
+    PUSHI -12           ; for (y = -12; y <= 12; y++)
+    STL Y
 yLoop:
-    PUSHW 0xFFCF        ; x = -49
-    POPZW VX
+    PUSHI -49           ; for (x = -49; x <= 29; x++)
+    STL X
 xLoop:
-    PUSHZW VX           ; a = c = x * 229 / 100
-    PUSHW 229
-    MULI
-    PUSHW 100
-    DIVI
-    DUPW
-    POPZW VC
-    POPZW VA
-    PUSHZW VY           ; b = d = y * 416 / 100
-    PUSHW 416
-    MULI
-    PUSHW 100
-    DIVI
-    DUPW
-    POPZW VD
-    POPZW VB
-    PUSHB0              ; n = 0
-    POPLB 0
+    PUSHL X             ; a = c = x * 229 / 100
+    PUSHI 229
+    MUL
+    PUSHIB 100
+    DIV
+    DUP
+    STL C
+    STL A
+    PUSHL Y             ; b = d = y * 416 / 100
+    PUSHI 416
+    MUL
+    PUSHIB 100
+    DIV
+    DUP
+    STL D
+    STL B
+    PUSHI0              ; n = 0
+    STL N
 iterate:
-    PUSHLB 0            ; while (n < 16)
-    PUSHB 16
-    LTB
-    BZF plot
-    PUSHZW VB           ; q = b / 50
-    PUSHW 50
-    DIVI
-    POPZW VQ
-    PUSHZW VB           ; s = b - q * 50
-    PUSHZW VQ
-    PUSHW 50
-    MULI
-    SUBW
-    POPZW VS
-    PUSHZW VA           ; t = (a * a - b * b) / 50 + c
-    DUPW
-    MULI
-    PUSHZW VB
-    DUPW
-    MULI
-    SUBW
-    PUSHW 50
-    DIVI
-    PUSHZW VC
-    ADDW
-    POPZW VT
-    PUSHZW VA           ; b = 2 * (a * q + a * s / 50) + d
-    PUSHZW VQ
-    MULI
-    PUSHZW VA
-    PUSHZW VS
-    MULI
-    PUSHW 50
-    DIVI
-    ADDW
-    DUPW
-    ADDW
-    PUSHZW VD
-    ADDW
-    POPZW VB
-    PUSHZW VT           ; a = t
-    DUPW
-    POPZW VA
-    PUSHW 50            ; p = a / 50
-    DIVI
-    POPZW VP
-    PUSHZW VB           ; q = b / 50
-    PUSHW 50
-    DIVI
-    POPZW VQ
-    PUSHZW VP           ; if (p * p + q * q >= 5) break
-    DUPW
-    MULI
-    PUSHZW VQ
-    DUPW
-    MULI
-    ADDW
-    PUSHW 5
-    LTW
-    BZF plot
-    INCLB 0             ; n++
-    BRAR iterate
+    PUSHL N             ; while (n < 16)
+    PUSHIB 16
+    JGE plot
+    PUSHL B             ; q = b / 50
+    PUSHIB 50
+    DIV
+    STL Q
+    PUSHL B             ; s = b - q * 50
+    PUSHL Q
+    PUSHIB 50
+    MUL
+    SUB
+    STL S
+    PUSHL A             ; t = (a * a - b * b) / 50 + c
+    DUP
+    MUL
+    PUSHL B
+    DUP
+    MUL
+    SUB
+    PUSHIB 50
+    DIV
+    PUSHL C
+    ADD
+    STL T
+    PUSHL A             ; b = 2 * (a * q + a * s / 50) + d
+    PUSHL Q
+    MUL
+    PUSHL A
+    PUSHL S
+    MUL
+    PUSHIB 50
+    DIV
+    ADD
+    DUP
+    ADD
+    PUSHL D
+    ADD
+    STL B
+    PUSHL T             ; a = t
+    DUP
+    STL A
+    PUSHIB 50           ; p = a / 50
+    DIV
+    STL P
+    PUSHL B             ; q = b / 50
+    PUSHIB 50
+    DIV
+    STL Q
+    PUSHL P             ; if (p * p + q * q >= 5) break
+    DUP
+    MUL
+    PUSHL Q
+    DUP
+    MUL
+    ADD
+    PUSHIB 5
+    JGE plot
+    INCL N              ; n++
+    JMPB iterate
 plot:
-    PUSHLB 0            ; putchar(n < 16 ? glyphs[n] : ' ')
-    PUSHB 16
-    LTB
-    BZF blank
-    PUSHLB 0
-    PUSHB0
-    PUSHDAX GLYPHS
+    PUSHL N             ; putchar(n < 16 ? glyphs[n] : ' ')
+    PUSHIB 16
+    JGE blank
+    PUSHA GLYPHS
+    PUSHL N
+    ADDU
     READB
-    BRAF show
+    JMPB show
 blank:
-    PUSHB 32
+    PUSHIB 32
 show:
-    POPA
-    SYSCALL Print.Char
-
-    PUSHZW VX           ; x++, while (x <= 29)
-    PUSHW1
-    ADDW
-    DUPW
-    POPZW VX
-    PUSHW 30
-    NEW
-    BNZR xLoop
-    SYSCALL Print.NewLine
-
-    PUSHZW VY           ; y++, while (y <= 12)
-    PUSHW1
-    ADDW
-    DUPW
-    POPZW VY
-    PUSHW 13
-    NEW
-    BNZR yLoop
-
-    DROPB
-    LEAVE
-    HALT
+    SYS WriteChar
+    INCL X              ; x++, while (x <= 29)
+    PUSHL X
+    PUSHIB 29
+    LE
+    JNZ xLoop
+    SYS WriteLn
+    INCL Y              ; y++, while (y <= 12)
+    PUSHL Y
+    PUSHIB 12
+    LE
+    JNZ yLoop
+    RET 11

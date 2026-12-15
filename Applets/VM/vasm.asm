@@ -1,24 +1,16 @@
-// Assembles VM bytecode from .vma files to VM programs (the VM flag, no extension)
+// vasm name: assembles name.vma (Applets/VM/Docs/VM.md) into the Hopper VM program name (the VM
+// flag: the shell runs it through vm). The IDE's Vasm writes the same bytes.
 program VASM
 {
-    //#define UNIVERSAL
-    //#define DEBUG
-    
-#ifdef UNIVERSAL        
-    #define CPU_65C02
-#else
-    #define CPU_65C02S    
-#endif
-    
-    
+    #define CPU_65C02S
+
     const byte vasmSlots = 0x90; // 0x90..0x9F
-    
+
     const byte filenameL    = vasmSlots+0;
     const byte filenameH    = vasmSlots+1;
-    
     const byte outFilenameL = vasmSlots+2;
     const byte outFilenameH = vasmSlots+3;
-    
+
     uses "../System/Definitions"
     uses "../System/Args"
     uses "../System/Shared"
@@ -27,20 +19,17 @@ program VASM
     uses "../System/File"
     uses "../System/Memory"
     uses "../System/Char"
-    
-    uses "Buffer"
+    uses "../System/String"
+
+    uses "Image"
     uses "Symbols"
     uses "Parser"
-    
-    const string msgBanner         = "VM Assembler v1.0\n";
+
     const string msgOutOfMemory    = "Out of memory\n";
-    const string msgAssembled      = "Assembled\n0x";
-    const string msgBytes          = " bytes\n";
     const string msgSourceNotFound = "Source Not Found\n";
-    const string msgFailedLoading  = "Failed Loading Source\n";
     const string msgFailedSaving   = "Failed Writing Output\n";
     const string msgSuccess        = " Created\n";
-    
+
     getFilename() // appends ".vma" when the last part of the path has no '.'
     {
         LDA #1
@@ -156,20 +145,19 @@ program VASM
         Memory.Free();
     }
     
+    // A message (STR), and the exit status Failed
     Error()
     {
         Print.String();
+        LDA # BIOSInterface.Failed
+        STA ZP.LastError
         CLC
     }
-    
+
     Hopper()
     {
-        LDA #(msgBanner / 256) STA ZP.STRH LDA #(msgBanner % 256) STA ZP.STRL
-        Print.String();
-        
         STZ outFilenameL
         STZ outFilenameH
-        
         loop
         {
             Args.HasFilename();
@@ -179,29 +167,23 @@ program VASM
                 Error();
                 break;
             }
-            // "<source>.vma" -> STR
-            getFilename();
-            
-            Buffer.Initialize();
+            getFilename();               // "<source>.vma" -> STR
+            LDA ZP.STRL
+            STA filenameL
+            LDA ZP.STRH
+            STA filenameH
+            Image.Initialize();
             if (NC)
             {
                 LDA #(msgOutOfMemory / 256) STA ZP.STRH LDA #(msgOutOfMemory % 256) STA ZP.STRL
                 Error();
                 break;
             }
-            
-            // open source
-            LDA # FileType.Any // all files
-            File.Exists();
-            if (NC)
-            {
-                LDA #(msgSourceNotFound / 256) STA ZP.STRH LDA #(msgSourceNotFound % 256) STA ZP.STRL
-                Error();
-                break;
-            }
-            
-            // Open file for reading
-            LDA # FileType.Any
+            LDA filenameL
+            STA ZP.STRL
+            LDA filenameH
+            STA ZP.STRH
+            LDA # File.FileType.Any
             File.StartLoad();
             if (NC)
             {
@@ -209,7 +191,6 @@ program VASM
                 Error();
                 break;
             }
-            
             Parser.Initialize();
             if (NC)
             {
@@ -217,64 +198,58 @@ program VASM
                 Error();
                 break;
             }
-            
-            // (Buffer.Initialize reserved the function table and the function size table)
-            LDA STRL
-            STA filenameL
-            LDA STRH
-            STA filenameH
-            
-            // assemble source
             Parser.Parse();
-            if (C)
+            if (NC)
             {
-                LDA Buffer.OutOfMemory
-                if (NZ)                 // the code buffer could not grow
-                {
-                    LDA #(msgOutOfMemory / 256) STA ZP.STRH LDA #(msgOutOfMemory % 256) STA ZP.STRL
-                    Error();
-                    break;
-                }
-                LDA filenameL
-                STA STRL
-                LDA filenameH
-                STA STRH
-                // save output: STR -> STR
-                makeOutputName();
-                if (C)
-                {
-                    LDA STRL
-                    STA outFilenameL
-                    LDA STRH
-                    STA outFilenameH
-                    Buffer.Save();
-                    if (NC)
-                    {
-                        LDA #(msgFailedSaving / 256) STA ZP.STRH LDA #(msgFailedSaving % 256) STA ZP.STRL
-                        Error();
-                        break;
-                    }
-                    
-                    LDA outFilenameL
-                    STA ZP.STRL
-                    LDA outFilenameH
-                    STA ZP.STRH
-                    
-                    Print.String();
-                    LDA #(msgSuccess / 256) STA ZP.STRH LDA #(msgSuccess % 256) STA ZP.STRL
-                    Print.String();
-                    
-                    SEC
-                }
+                LDA # BIOSInterface.Failed
+                STA ZP.LastError
+                break;
             }
+            LDA Image.OutOfMemory
+            if (NZ)
+            {
+                LDA #(msgOutOfMemory / 256) STA ZP.STRH LDA #(msgOutOfMemory % 256) STA ZP.STRL
+                Error();
+                break;
+            }
+            LDA filenameL
+            STA ZP.STRL
+            LDA filenameH
+            STA ZP.STRH
+            makeOutputName();            // STR -> STR
+            if (NC)
+            {
+                LDA #(msgOutOfMemory / 256) STA ZP.STRH LDA #(msgOutOfMemory % 256) STA ZP.STRL
+                Error();
+                break;
+            }
+            LDA ZP.STRL
+            STA outFilenameL
+            LDA ZP.STRH
+            STA outFilenameH
+            LDA Parser.GlobalsL
+            STA ZP.TOP0
+            LDA Parser.GlobalsH
+            STA ZP.TOP1
+            LDA Parser.EntryL
+            STA ZP.NEXT0
+            LDA Parser.EntryH
+            STA ZP.NEXT1
+            Image.Save();
+            if (NC)
+            {
+                LDA #(msgFailedSaving / 256) STA ZP.STRH LDA #(msgFailedSaving % 256) STA ZP.STRL
+                Error();
+                break;
+            }
+            LDA outFilenameL
+            STA ZP.STRL
+            LDA outFilenameH
+            STA ZP.STRH
+            Print.String();
+            LDA #(msgSuccess / 256) STA ZP.STRH LDA #(msgSuccess % 256) STA ZP.STRL
+            Print.String();
             break;
-        } // single exit
-        
-        if (C)
-        {
-            Buffer.Dispose();
-            freeOutputName();
-            Parser.Dispose();
         }
     }
 }

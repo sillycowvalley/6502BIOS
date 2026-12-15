@@ -1,6 +1,7 @@
 # Hopper on the Hopper 6502 SBC
 
-**Status: specified, not built.** This document is the specification for Hopper on the board:
+**Status: stage 1 under way: the VM and vasm are built, the compiler is next.** This document is
+the specification for Hopper on the board:
 the language it takes, the virtual machine that runs it, the compiler in the IDE and the
 compiler on the board. The stages in [§7](#7-stages) build it. Figures marked *estimate* are
 taken from measured neighbours (today's `vm`, the original Hopper's 6502 runtime, Reggie-16's
@@ -97,211 +98,206 @@ Out: `Screen`, `Keyboard`, `Serialize`, `Runtime.Execute` (the BIOS runs one pro
 
 ## 2. The virtual machine
 
-`Applets/Hopper/vm.asm`, Hopper Assembly, in `/bin` as `vm`. It replaces today's `vm`
-(`Applets/VM`) and takes its name and the VM flag:
+**Built** (stage 1, its first piece): `Applets/VM/VM.asm` in `/bin` as `vm`, and its assembler
+`vasm`, with the IDE's assembler `src/Hopper6502.Hopper/Vasm.cs` held to it byte for byte.
+[Applets/VM/Docs/VM.md](../Applets/VM/Docs/VM.md) is the reference: every instruction, the
+services, the faults, the program file and vasm's language. This section gives the design and
+what is still to come.
 
-| Today | From stage 1 |
+| Before | Now |
 |---|---|
-| `vm` runs `.vma` programs | `vm` runs Hopper programs; the `.vma` programs are rewritten for the new bytecode or retired |
-| `vasm` assembles `.vma` | `vasm` assembles the new bytecode: hand-written tests of the VM, as Reggie's `hbc` is |
-| The VM column of [Benchmarks/README.md](../Benchmarks/README.md#the-same-work-in-three-languages) | The Hopper column: the benchmarks in Hopper, run by the new `vm` |
+| `vm` ran the old `.vma` programs | `vm` runs the new bytecode: `vasm`'s programs now, the Hopper compiler's next |
+| `vasm` assembled the old `.vma` | `vasm` assembles the new bytecode (the samples, and hand-written tests of the VM) |
+| The VM column of [Benchmarks/README.md](../Benchmarks/README.md#the-same-work-in-three-languages) | The new VM's hand-written samples; the benchmarks in Hopper join it when the compiler lands |
 
-### 2.1 Registers
-
-The 6502's registers are the VM's:
+### 2.1 Registers and dispatch
 
 | Register | Holds |
 |---|---|
-| Y | The low byte of the program counter |
-| X | The value stack pointer (an index into the two stack pages) |
-| `CODE` (ZP, 2) | The program counter's page: `CODE` + Y is the next byte |
-| `BP` (ZP, 1) | The frame's base, an index into the value stack |
-| `CSP` (ZP, 1) | The call stack pointer |
-| `T0`-`T7` (ZP) | Handlers' scratch |
+| Y | The program counter's low byte |
+| `CODEH` (ZP `0x5A`) | Its page (`CODEL`, `0x59`, is always 0): the next byte is `[CODE], Y` |
+| X | The value stack's pointer |
+| `BP` (ZP `0x5E`) | The frame's base, an index into the value stack |
+| `CSP` (ZP `0x5F`) | The call stack's pointer |
 
-Dispatch, at the end of every handler (*estimate* 19 cycles, measured in stage 1):
+Every handler ends with the next instruction's dispatch:
 
 ```
-LDA [CODE], Y       // the opcode: an even number
+LDA [CODE], Y        // the opcode: an even number
 INY
-if (Z) { INC CODEH } // the page ends (rare)
-STA jump+1          // the table is page aligned
-JMP [jump]          // jump: the table's address, its low byte the opcode
+if (Z) { INC CODEH } // the page ends: a method may be any length
+STA JVL              // the operand of a JMP [jumpTable] at TRAMP (zero page)
+JMP TRAMP            // JMP [jumpTable + opcode]: the handler
 ```
 
-A self-modified `JMP [abs]` leaves X free for the stack pointer, which `JMP [table, X]` would not.
-The program counter crosses pages freely: no 256-byte limit on a method (today's `vm` has one).
+**Measured: 22 cycles** with the 3 of a taken branch. The other plan, `TAX` and
+`JMP [jumpTable, X]` (18 cycles) with the stack's pointer in zero page, costs every handler that
+touches the stack a load of X (3) and every one that moves it a store (3). Counted over the
+sieve's 3,044,229 instructions (2,610,457 move the stack, 100,925 more read it), that plan is
+3.8 M cycles (1.7%) slower; the other samples come out the same way.
 
 ### 2.2 Stacks
 
 | Stack | Where | Size | Holds |
 |---|---|---|---|
-| Value stack | Two page-aligned pages in the VM's image, `VSLO` and `VSHI`, indexed by X | 256 slots of 16 bits | Arguments, locals, temporaries. A `long` or `float` takes two slots |
-| Call stack | Three pages, `CSLO`, `CSHI`, `CSBP` | 255 calls | The return address and the caller's `BP` |
-| 6502 stack | Page 1 | | Handlers and the BIOS only; never the program's values |
+| Value stack | `0xDA00` (low bytes) and `0xDB00` (high), indexed by X | 255 values | Arguments, locals, temporaries; a `long` takes two |
+| Call stack | `0xDC00`, `0xDD00`, `0xDE00` | 255 calls | The return address and the caller's `BP` |
+| 6502 stack | Page 1 | | Handlers and the BIOS only |
 
-Locals and arguments live at `BP + k`. A short form reads one as `LDA VSLO+k, Y` with `BP` in Y
-(the program counter's byte kept in a ZP byte meanwhile). The limits meet Reggie's
-(`Hopper_Language.md` §11): 256 values live at once, at least 127 nested calls. Overflow faults
-0x06 or 0x07.
+The pages sit at the top of RAM, `0xD900`-`0xDFFF`, which `vm` takes from the empty heap before
+anything else (a block up to `0xD900`, then one from there to the top, and the first back: the
+heap cuts a block from the start of the first that is large enough), so every handler addresses
+them as constants. Locals and arguments live at `BP + k`. `ENTER` faults 0x07 unless 32 values
+stay free above the frame; a 256th call faults 0x06.
 
 ### 2.3 Values and globals
 
-No type tags: the compiler knows every slot's type and the instructions are typed (Reggie A7).
-A value is one slot (`bool`, `byte`, `char`, `int`, `uint`, enums, flags, delegates, references)
-or two (`long`, `float`). Globals are an area of the program's own, after its code, reached by
-absolute address (more than 256 slots of them can exist).
+No type tags: the instructions are typed (Reggie A7). A value is one 16-bit slot (`bool`, `byte`,
+`char`, `int`, `uint`, enums, flags, delegates, objects) or two (`long`, `float`: the low word on
+top). Globals are a block of their own, cleared, reached by absolute address.
 
 ### 2.4 Instructions
 
-One-byte opcodes, even numbers (128 handlers). Operands follow: a byte, a signed byte (a short
-jump) or a word. The families, with the short forms the original Hopper's census asks for
-(locals 0 to 7 are 82% of local accesses, constants 0 to 255 are 77% of constants pushed, jumps
-within ±127 are 83% of jumps):
+121 one-byte opcodes, even numbers (VM.md has the table). Built:
 
-| Family | Instructions (provisional) |
+| Family | Instructions |
 |---|---|
-| Constants | `PUSHI` word, `PUSHIB` byte, `PUSHI0`, `PUSHI1`, `PUSHIM1`, `PUSHIL` (long), `PUSHC` (a constant object) |
-| Locals | `PUSHL` byte, `STL` byte, `PUSHL0`-`PUSHL7`, `STL0`-`STL7`, `INCL`, `DECL`, `PUSHLL`/`STLL` (two slots) |
-| Globals | `PUSHG` word, `STG` word, `INCG`, `PUSHGL`/`STGL` |
-| References | `PUSHR`/`STR` through a `ref` argument |
-| Stack | `DROP`, `DROP2`, `DUP` |
-| Integer arithmetic | `ADD`, `SUB`, `MUL`, `DIV`, `MOD`, `NEG` (signed, checked), `ADDU` ... `MODU` (unsigned, checked), `AND`, `OR`, `XOR`, `COM`, `SHL`, `SHR`, `ADDI` byte |
-| Long arithmetic | `ADDL`, `SUBL`, `MULL`, `DIVL`, `MODL`, `NEGL`, the comparisons (calls into `System/Long.asm`) |
-| Conversions | `WIDEN`, `WIDENU`, `NARROWI`, `NARROWU`, `CHK8` (checked casts) |
-| Comparisons | `EQ`, `NE`, `LT`, `LE`, `GT`, `GE` and the unsigned forms, each leaving a `bool` |
-| Jumps | `JMP`, `JZ`, `JNZ` (word), `JMPB`, `JZB`, `JNZB` (signed byte), the fused compare-and-jumps `JLT` ... `JNE` |
-| Calls | `CALL` word (an absolute address after loading), `CALLD` (a delegate), `ENTER` byte (locals), `RET` byte (slots to drop), `RETV`, `RETL` |
-| Strings | `SNEW`, `SLEN`, `SGET`, `SAPP`, `SAPPC`, `SCMP` |
-| Arrays and lists | `ANEW`, `AGET`, `ASET`, `ACNT`, `LNEW`, `LGET`, `LSET`, `LAPP`, `LINS`, `LREM`, `LCNT` |
-| Records | `RNEW`, `RGET` byte, `RSET` byte |
-| Services | `SYS` byte (a service number), `SYSB` byte byte (with a byte argument) |
-| Floats (optional part) | `ADDF`, `SUBF`, `MULF`, `DIVF`, `NEGF`, comparisons, `ITOF`, `FTOI`, `LTOF`, `FTOL` |
-| Program | `HALT`, `LINE` (debug builds only) |
+| Constants | `PUSHI` `PUSHIB` `PUSHI0` `PUSHI1` `PUSHIM1`, `PUSHA` (an address), `PUSHC` (a string literal) |
+| Locals, globals | `PUSHL` `STL` `PUSHLL` `STLL` `INCL` `INCLU` `DECL` `DECLU`, `PUSHG` `STG` `PUSHGL` `STGL` |
+| Objects | `PUSHLR` `STLR` `PUSHGR` `STGR` `DROPR` `RELL` |
+| `ref` | `PUSHLA` `PUSHRL` `STRL` |
+| Stack | `DROP` `DROP2` `DUP` `SWAP` |
+| `int`, `uint` | `ADD` `SUB` `MUL` `DIV` `MOD` `NEG`, `ADDU` `SUBU` `MULU` `DIVU` `MODU`, `ADDI` `ADDUI`, `AND` `OR` `XOR` `COM` `NOT` `SHL` `SHR`, `CHKB` `CHK15`: all checked |
+| Comparisons | `EQ` `NE` `LT` `LE` `GT` `GE` `LTU` `LEU` `GTU` `GEU` (a `bool`), and the compare-and-jumps `JEQ` ... `JGEU` (short) |
+| Jumps, calls | `JMP` `JZ` `JNZ`, `JMPB` `JZB` `JNZB`, `CALL` `ENTER` `RET` `RET1` `RET2` |
+| `long` | `ADDL` `SUBL` `MULL` `DIVL` `MODL` `NEGL`, `EQL` ... `GEL`, `WIDEN` `WIDENU` `NARROWI` `NARROWU` |
+| Strings, arrays | `SLEN` `SGET` `SCAT` `SCATC` `SEQ`, `ANEW` `AGETL` `ASETL` `AGETG` `ASETG` `ACNT` |
+| Services, the machine | `SYS`, `BIOS`, `PUSHZP` `STZP`, `READB` `WRITEB` `READW` `WRITEW`, `HALT` |
 
-The fused and specialised forms beyond these are chosen in stage 6 from traces of the
-benchmarks, each kept only for a measured gain. If 128 handlers are not enough, one opcode becomes
-a prefix for a second table.
+To come: lists, records and delegates (stage 2), the float part's instructions (stage 2), and
+the fused and specialised forms chosen from traces (stage 6). The trace shows where: `PUSHL` is a
+third of every sample's instructions (1,022,779 of the sieve's 3,044,229). 7 even opcodes are
+free; if they are not enough, one becomes a prefix for a second table.
 
 ### 2.5 Objects, counts and copy-on-write
 
-Every object is one block from the BIOS's heap (`MemAllocate`, `MemFree`; the VM gets an
-allocator of its own only if a measurement asks for one, open issue 1):
+Every object is one block from the BIOS's heap (`MemAllocate`, cleared), or a finished object in
+the program's image:
 
 | Offset | Holds |
 |---|---|
 | 0-1 | **The count**: how many holders the object has (16 bits: no wrap) |
-| 2 | The type |
-| 3 | The element type (arrays, lists) |
-| 4- | The body |
+| 2 | The type: 1 a string, 2 an array |
+| 3 | An array's element type: 1 bytes, 2 words |
+| 4-5 | The length |
+| 6- | A string: its capacity (2), its characters, a 0. An array: its elements |
 
-| Type | Body |
-|---|---|
-| `string` | Length (2), capacity (2), the characters |
-| array | Length (2), the elements at their width |
-| list | Count (2), capacity (2), the elements at their width, in one block; grows by doubling |
-| record | Its descriptor's address (2), the members at their width |
-| `file` | Mode, position; the BIOS holds the open file |
-| `directory` | The path |
-
-- **A reference is the block's address.** Pushing, storing, passing and returning a reference
-  add a holder; dropping one releases a holder.
-- **An object is copied when it is about to be changed and has more than one holder**, and only
-  that object: its contents are shared and counted (Reggie A22). No cycle can form, so the counts
-  are the whole truth and nothing needs collecting.
-- **An object goes when its count reaches 0**, releasing what it holds.
-- **Constants are finished objects** in the program's constant area with a count of 1 that
-  stands for the program: pushing a string literal allocates nothing, and the count never reaches
-  0 (Reggie `Hopper_VM.md` §5.3).
+- **A reference is the block's address.** Pushing a reference from a variable (`PUSHC`,
+  `PUSHLR`, `PUSHGR`) adds a holder; dropping it, overwriting a variable (`STLR`, `STGR`) and
+  every instruction or service that consumes an object releases one.
+- **An object is copied when it is about to be changed and has more than one holder**
+  (`ASETL`, `ASETG`), and the variable takes the copy (Reggie A22). No cycle can form, so the
+  counts are the whole truth and nothing needs collecting.
+- **An object goes when its count reaches 0.**
+- **Constants are finished objects** in the image with a count of 1 that stands for the program:
+  pushing a string literal allocates nothing, and it never goes (Reggie `Hopper_VM.md` §5.3).
+- To come with stage 2: lists (one block, growing by doubling), records (a descriptor's address,
+  then the members), and the release of what an array or list of objects holds.
 
 ### 2.6 Memory map
 
 Against [MemoryMap.md](MemoryMap.md):
 
-| Address | Contents | Size (*estimate*) |
+| Address | Contents | Size |
 |---|---|---|
-| `0x0B00` | The VM: handlers, services, `System/Long.asm` | 9-12 KB |
-| Next pages | `VSLO`, `VSHI`, `CSLO`, `CSHI`, `CSBP` | 1,280 bytes |
-| Next | The program: its constants, code and globals, loaded by one `FileLoad` | A median program is about 1.6 KB |
-| Then to `0xDFFF` | The heap (the BIOS's) | 37-42 KB |
+| `0x0B00` | `vm`: handlers, objects, services, `System/Long.asm`, the loader | 8,382 bytes |
+| Then | The heap (the BIOS's): the program file as loaded, its globals, its objects | 32 KB and more |
+| `0xD900`-`0xDFFF` | The value stack, the call stack, the handlers' page | 1,792 bytes |
 
 | Zero page | Use |
 |---|---|
-| `0x59`-`0x6F` | The VM's registers ([§2.1](#21-registers)) |
-| `0x70`-`0x8F` | Services' scratch |
-| `ACC`, `TOP`, `NEXT`, `IDX`, `IDY`, `STR`, `M0`-`M17` | The BIOS's and `Long`/`Float`'s parameters, as for any applet |
+| `0x59`-`0x74` | The VM's registers and handlers' scratch |
+| `0x75`-`0x7F` | The services' scratch |
+| `0x80`-`0x87` | The loader |
+| `ACC`, `TOP`, `NEXT`, `IDX`, `IDY`, `STR`, `M0`-`M15` | The BIOS's and `Long`'s, as for any applet |
 
 ### 2.7 Services
 
-A `SYS` instruction's number picks a service in the VM's table. Each is a short routine over the
-BIOS ([API.md](API.md)) or over the VM's own code. The BIOS calls the VM uses:
+`SYS n` runs service *n* (VM.md has the 23): writing characters, strings and numbers, numbers'
+texts, reading the console, `IsBreak`, the time and `Delay`, the pins, the arguments, `Die`,
+`Chain` and `MemAvailable`. The BIOS calls they use:
 
 | Area | BIOS calls |
 |---|---|
-| Heap | `MemAllocate`, `MemAllocateRaw`, `MemFree`, `MemAvailable`, `MemMaximum` |
+| Heap | `MemAllocate`, `MemAllocateRaw`, `MemFree`, `MemAvailable` |
 | Loading | `ArgCount`, `ArgGet`, `FileSize`, `FileLoad` |
-| Console | `SerialWriteChar`, `SerialWaitForChar`, `SerialIsAvailable`, `IsBreak`, `PrintString`, `PrintChar`, `PrintNewLine`, `LongPrint` |
-| Files | `FileExists`, `FileDelete`, `FileRename`, `FileEntry`, `DirChange`, `DirName`, `FOpen`, `FClose`, `FGetC`, `FRead`, `FPutC`, `FWrite` |
+| Console | `PrintString`, `PrintChar`, `PrintNewLine`, `PrintHex`, `LongPrint`, `SerialWaitForChar`, `SerialIsAvailable`, `IsBreak` |
 | Time, pins | `TimeMillis`, `TimeSeconds`, `TimeDelay`, `PinMode`, `PinRead`, `PinWrite` |
 | Programs | `Chain`; the break handler (`Address.BreakVector`); the exit status |
 
-A service the VM does not provide is an error at compile time (Reggie `Hopper_Language.md` §4.9).
+To come with stage 2: `File`, `Directory` (`FileExists`, `FileDelete`, `FileRename`,
+`FileEntry`, `DirChange`, `DirName`, `FOpen`, `FClose`, `FGetC`, `FRead`, `FPutC`, `FWrite`). A
+service the VM does not provide is an error at compile time (Reggie `Hopper_Language.md` §4.9).
 
 ### 2.8 The optional float part
 
 The float instructions and `System/Float.asm` (about 4.5 KB) are a part the VM loads only for a
-program that uses `float`: the program file's header says so, and the VM loads `/bin/vm.f`
-into the heap and fills its handlers' entries in the dispatch table. A program without `float`
-pays nothing. A program that needs the part when it is missing stops with fault 0x0A before it
-starts.
+program that uses `float`: the program file's flags say so, and the VM loads `/bin/vm.f` into the
+heap and fills its handlers' entries in the dispatch table. A program without `float` pays
+nothing. A program that needs the part when it is missing stops with fault 0x0A before it
+starts. To come in stage 2.
 
 ### 2.9 The program file
 
 A Hopper program is a file with the BIOS's **VM flag** (`FileEndSave` flag `0x20`), so the
 shell runs `name` as `vm name` ([Shell.md](Shell.md#running-programs)).
 
-| Part | Holds |
+| Offset | Holds |
 |---|---|
-| Header | Magic `HB`, the format's version, flags (bit 0: needs the float part), the sizes of the constants, the code and the globals, the entry's offset, the number of fixups |
-| Constants | Finished objects: strings, array literals, record descriptors |
-| Code | Every method, one after another |
-| Fixups | The offsets of the words that hold an address within the program |
+| 0 | `'H' 'B'`, the version (1), flags (bit 0, to come: needs the float part) |
+| 4 | The image's size, the globals' size, the entry (an image offset), the fixups' count: a word each |
+| 12 | The image: constants (finished objects, tables) and code, as the source gives them |
+| then | The fixups: a word each, the offset of a word in the image that holds an image offset |
 
-The VM loads the file whole (`FileSize`, then `FileLoad` after its stacks), adds the load
-address to each fixup's word, zeroes the globals and calls the entry. A call is then a `CALL` to
-an absolute address: no search of a method table (the original Hopper's 6502 VM searched one at
-each first call).
+`vm` loads the file whole (`FileSize`, `FileLoad`), allocates the globals (cleared), adds the
+image's address to each fixup's word (an offset past the image is a global's: the globals'
+address less the image's size), sets its break handler and runs from the entry. A call is then
+a `CALL` to an absolute address: no search of a method table (the original Hopper's 6502 VM
+searched one at each first call).
 
-### 2.10 Size and speed (*estimates*)
+### 2.10 Size and speed
 
 | Part | Bytes |
 |---|---:|
-| Interpreter core, about 110 handlers | 4,000-5,000 |
-| Counts, copy-on-write, release | 1,200-1,800 |
-| Strings | 1,000-1,500 |
-| Arrays, lists, records | 1,500-2,500 |
-| `long` (`System/Long.asm`) | 750 |
-| Loader, services, faults | 1,000-1,500 |
-| **The VM** | **9,500-13,000** |
-| The float part | about 4,500 |
+| `vm` now: handlers, objects (strings, arrays), services, `long`, the loader | **8,382** (measured) |
+| Stage 2 adds lists, records, delegates, files | 1,500-3,000 (*estimate*) |
+| The float part | about 4,500 (*estimate*) |
+| `vasm` | 5,459 (measured) |
 
-| Benchmark (v2 board) | Assembly | C (`cc`) | Today's `vm` | Hopper VM (*estimate*) |
+The samples written by hand in vasm's language, as a compiler writes them (locals in the frame,
+arrays as objects, every sum checked), built and run on the board
+([Benchmarks/README.md](../Benchmarks/README.md#the-same-work-in-three-languages)):
+
+| Benchmark (v2 board) | Assembly | C (`cc`) | The old `vm` | The Hopper VM (measured) |
 |---|---:|---:|---:|---:|
-| BYTE sieve | 10.66 M cycles | 9.88 M | 81.7 M (7.7 x) | 32-64 M (3-6 x) |
-| Fibo(16) | 0.19 M | 0.30 M | 2.04 M (11 x) | 1.2-1.7 M (6-9 x) |
-| Mandelbrot | 43.2 M | 36.5 M | 84.5 M (2.0 x) | 65-110 M (1.5-2.5 x) |
-| Interface Age | 29.3 M | 25.7 M | 93.8 M (3.2 x) | 75-120 M (2.5-4 x) |
+| BYTE sieve | 10.66 M cycles | 9.88 M | 81.7 M (7.7 x) | **222.4 M (20.9 x)** |
+| Fibo(16) | 0.19 M | 0.30 M | 2.04 M (11 x) | **2.70 M (14 x)** |
+| Mandelbrot | 43.2 M | 36.5 M | 84.5 M (2.0 x) | **102.9 M (2.4 x)** |
+| Interface Age | 29.3 M | 25.7 M | 93.8 M (3.2 x) | **106.7 M (3.6 x)** |
 
-Reggie's Hopper runs the sieve at 3.81 times its assembly and Fibo at 5.9 times
-(`Hopper_VM.md` §8.4, §7.2). The figures in [Benchmarks/README.md](../Benchmarks/README.md)
-replace these once stage 1 runs the benchmarks.
+The estimate was 3-6 times assembly for the sieve with fused array forms, and they are not built
+yet: each flag costs its holder check, its bounds and five or six instructions, 73 cycles an
+instruction. The old `vm` ran the sieve with pointer forms (`READBL`, `WRITEBL`, `BLELR`) and no
+checks. Reggie's Hopper runs the sieve at 3.81 times its assembly and Fibo at 5.9 times
+(`Hopper_VM.md` §8.4, §7.2), with its fused forms. The compiled Hopper benchmarks' figures join
+these when the compiler lands.
 
 ## 3. The compiler in the IDE
 
 | Item | Where |
 |---|---|
-| The compiler | `src/Hopper6502.Hopper`: UI-free, C#. Entry point `HopperCompiler.Compile(path, options)` returns a `HopperResult`: the program file's bytes, messages, a line map (code offset to file and line), methods, globals and symbols |
-| Its tests | `tests/Hopper6502.Hopper.Tests`: the language's rules, one probe each, compiled and checked headless |
+| The compiler | `src/Hopper6502.Hopper`: UI-free, C#. It holds the VM's tables (`OpCode.cs`, `ProgramFile.cs`, `HeapObject.cs`) and `Vasm`, built; the compiler, `HopperCompiler.Compile(path, options)`, is next: it returns a `HopperResult`, the program file's bytes, messages, a line map (code offset to file and line), methods, globals and symbols |
+| Its tests | `tests/Hopper6502.Hopper.Tests`: the tables against the VM's, `Vasm`; then the language's rules, one probe each, compiled and checked headless |
 | Running on the board | `tests/Hopper6502.Bios.Tests/HopperTests.cs`: programs compiled, copied to the card, run by the VM on the emulated board; their output and cycles checked |
 | In the IDE | A `.hs` file builds with F7 and runs with Ctrl+F5 as an `.asm` file does; F5, F9, F10 and F11 debug it over its Hopper source (stage 3) |
 | Library and samples | `Applets/Hopper/Library/*.hs`, `Applets/Hopper/Samples/*.hs`; the benchmarks as `Benchmarks/Sieve.hs`, `Fibo.hs`, `Mandelbrot.hs`, `NRL.hs`, `Crunch.hs` (Reggie's listings in TTLSim's `usr/src/hopper` as the start) |
@@ -356,7 +352,7 @@ estimate here.
 
 | Stage | Deliverable | Done when |
 |---|---|---|
-| 1. Values | The C# compiler and the new `vm`: `bool`, `byte`, `char`, `int`, `uint`, `long`, strings, arrays, constants, globals, methods, `ref`, the statements, `IO`, `Time`, `MCU`, faults, Ctrl+C | The five benchmarks build in the IDE and run on the emulated board with their output checked; their cycles are in `Benchmarks/README.md` with a 10% guard |
+| 1. Values (under way: `vm`, `vasm` and the IDE's `Vasm` built) | The C# compiler and the new `vm`: `bool`, `byte`, `char`, `int`, `uint`, `long`, strings, arrays, constants, globals, methods, `ref`, the statements, `IO`, `Time`, `MCU`, faults, Ctrl+C | The five benchmarks build in the IDE and run on the emulated board with their output checked; their cycles are in `Benchmarks/README.md` with a 10% guard |
 | 2. References | Lists, records, enums, flags, delegates, `foreach`, `File`, `Directory`, `Path`, `Runtime.Chain`; the float part | Probes for each feature in `Hopper6502.Hopper.Tests` and on the board |
 | 3. The IDE | `.hs` build, run and source-level debugging in the IDE (Windows and browser) | `Hopper6502.App.Tests` drive a Hopper program to a breakpoint and step it |
 | 4. The board compiler | `hc` and `hc2`; Install /usr puts the library in `/usr/include/hopper` and the samples in `/usr/src/hopper` | Every sample and benchmark compiles on the board to the same bytes as in the IDE |
@@ -367,13 +363,16 @@ estimate here.
 ## 8. Open issues
 
 1. **The heap**: the BIOS's `MemAllocate` clears every block and walks a free list; reference
-   counts allocate and free often. Stage 1 measures it against a VM allocator of its own.
-2. **The register plan** ([§2.1](#21-registers)): the self-modified dispatch (X for the stack)
-   against `JMP [table, X]` with the stack pointer in zero page. Stage 1 measures both on the sieve
-   and Fibo.
+   counts allocate and free often. The samples hardly allocate; stage 1 measures it on the
+   compiled benchmarks (`ToString`, `+` on strings) against a VM allocator of its own.
+2. **Speed** ([§2.10](#210-size-and-speed)): the VM is slower than the old one on the sieve and
+   Fibo. Stage 6's fused forms start from the trace: `PUSHL` a third of the instructions, an
+   array element five or six of them.
 3. **Faults on the board** name the method and offset; naming the source line needs the line
    map beside the program (`NAME.hsm`, stage 5).
 4. **Library units compiled every time** by `hc`/`hc2`: if a compile of a program with
    `System` is too slow, units get kept compiled images, as `asm`'s `.u` images are (Reggie A38).
 5. **The board compiler's room**: if `hc2` does not fit 25 KB with its tables, a third pass
    (linking) is added, as Reggie's compilers have.
+6. **`long` arithmetic**: `MULL` keeps the low 32 bits unchecked and `DIVL` of -2147483648 by -1
+   is not caught.
