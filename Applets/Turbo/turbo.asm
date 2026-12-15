@@ -129,6 +129,8 @@ program Turbo
     const string sTooLong  = "Name too long.";
 
     const string cEdit     = "@edit ";      // '@': quiet lines (Docs/Shell.md)
+    const string cHe       = "@he ";        // the editor for a .asm file (Hopper Assembly in colour)
+    const string extAsm    = ".asm";
     const string cCc       = "@cc ";          // the compilers, by lang
     const string cPas      = "@pas ";
     const string extC      = ".c";
@@ -884,8 +886,14 @@ program Turbo
     chainEdit()
     {
         PHA
+        isAsm();
         LDA #(cEdit % 256)
         LDY #(cEdit / 256)
+        if (C)
+        {
+            LDA #(cHe % 256)
+            LDY #(cHe / 256)
+        }
         startLine();
         appendP();
         LDA line
@@ -902,6 +910,32 @@ program Turbo
         }
         PLA
         chainWithResume();
+    }
+
+    // C set when p names a .asm file (either case)
+    isAsm()
+    {
+        LDY #0
+        loop
+        {
+            LDA [p], Y
+            if (Z) { break; }
+            INY
+        }
+        CPY #4
+        if (NC) { return; }
+        LDX #3
+        loop
+        {
+            DEY
+            LDA [p], Y
+            ORA #0x20
+            CMP extAsm, X
+            if (NZ) { CLC return; }
+            DEX
+            if (MI) { break; }
+        }
+        SEC
     }
 
     // The line in lineBuf, then "turbo -r " and A. C set when both are queued.

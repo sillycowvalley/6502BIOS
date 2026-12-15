@@ -8,6 +8,8 @@ is `man he` ([he.1](Man/man1/he.1)). `edit` stays the plain editor for any text.
 he [file [line]]
 ```
 
+`turbo`'s E opens a `.asm` work file in `he` (any other in `edit`).
+
 ## Keys
 
 The keys are `edit`'s (F1 shows them): the arrows, Home, End, PgUp and PgDn move; Ctrl+K B and
