@@ -1,6 +1,6 @@
 # Hopper on the Hopper 6502 SBC
 
-**Status: stage 1 is built (the VM, vasm, the IDE's compiler, the five benchmarks compiled and measured); stage 2 is under way: enums, flags, records, lists, delegates and `foreach` are built.** This document is
+**Status: stage 1 is built (the VM, vasm, the IDE's compiler, the five benchmarks compiled and measured); stage 2 is under way: enums, flags, records, lists, delegates, `foreach`, files, folders, `Path` and `Runtime.Chain` are built; the float part is to come.** This document is
 the specification for Hopper on the board:
 the language it takes, the virtual machine that runs it, the compiler in the IDE and the
 compiler on the board. The stages in [§7](#7-stages) build it. Figures marked *estimate* are
@@ -33,7 +33,7 @@ only sharing, checked arithmetic, faults never silent. Where this board differs,
 | `T[N]`, `T[]` | In | A reference. A `bool` array holds one byte an element |
 | `<T>` lists | In (built) | A reference, its elements in one block that doubles when full; `Append`, `Insert`, `Remove`, `Clear`, `Count`, `l[i]` |
 | record | In (built) | A reference with a fixed, typed layout: a slot a member, two for a `long`, at most 255 bytes |
-| `file`, `directory` | In | References over the BIOS's file calls; **one file open at a time** ([§1.4](#14-the-library)) |
+| `file`, `directory` | In (built) | A `file` is one slot: 1 while it is the open file for reading, 2 for writing, anything else invalid; **one file open at a time** ([§1.4](#14-the-library)). A `directory` is its folder's absolute path, a string |
 | `<K,V>` dictionaries, pairs | **Delayed** | Back after stage 6 |
 | `variant`, `type`, `typeof`, boxing | **Delayed** | Back after stage 6 |
 
@@ -82,7 +82,7 @@ The original Hopper's Minimal library worked this way, which is how its 6502 VM 
 
 | Unit | Has | Services |
 |---|---|---|
-| `System` | Brings the value types' units, `String` and `Diagnostics` (Reggie A41); `Arguments`, `CurrentDirectory` | `ArgCount`, `ArgGet`, `DirName` |
+| `System` | Brings the value types' units, `String` and `Diagnostics` (Reggie A41); `Arguments`, `CurrentDirectory` (read only) | `ArgCount`, `ArgGet`, `CurrentDirectory` |
 | `IO` | `Write`, `WriteLn`, `Read`, `ReadLn`, `IsAvailable`, `IsBreak` on the serial console | The writes and reads |
 | `Char`, `Bool`, `Byte`, `Int`, `UInt`, `Long` | Conversions, `ToString`, `TryParse`, `Abs`, `Min`, `Max` | `ToString` of `int`, `uint`, `long` |
 | `Float` (optional) | `ToString`, `TryParse`, the functions | The arithmetic is instructions ([§2.8](#28-the-optional-float-part)) |
@@ -90,14 +90,25 @@ The original Hopper's Minimal library worked this way, which is how its 6502 VM 
 | `Array`, `List` | `Count`, `Append`, `Insert`, `Remove`, `Clear`, `Contains` | The list instructions ([§2.4](#24-instructions)) |
 | `Diagnostics` | `Die`, `SetError`, `Assert` | `Die` |
 | `Time` | `Millis`, `Seconds`, `Delay` | `TimeMillis`, `TimeSeconds`, `TimeDelay` |
-| `File`, `Directory`, `Path` | Open, read, write, exists, delete, rename, list | Over `FOpen`/`FGetC`/`FPutC`/`FRead`/`FWrite`/`FClose`, `FileExists`, `FileDelete`, `FileRename`, `FileEntry`, `DirChange`. A second open file faults 0x11 |
+| `File`, `Directory`, `Path` | `File`: `Exists`, `Delete`, `GetSize`, `Rename`, `Open`, `Create`, `IsValid`, `Read`, `ReadLine`, `Append`, `Flush`. `Directory`: `Exists`, `Create`, `Delete`, `Open`, `IsValid`, `GetFileCount`, `GetDirectoryCount`, `GetFile`, `GetDirectory`. `Path`: `GetFileName`, `GetDirectoryName`, `Combine`, `GetExtension` (all Hopper code) | 17 services over `FOpen`/`FGetC`/`FPutC`/`FWrite`/`FClose`, `FileExists`, `FileDelete`, `FileSize`, `FileRename`, `FileStartSave`/`FileEndSave`, `FileEntry`, `DirName`. A second open file faults 0x11 |
 | `MCU` | `PinMode`, `DigitalRead`, `DigitalWrite` | `PinMode`, `PinRead`, `PinWrite` |
 | `Runtime` | `Chain(line)`: a command line the shell runs after the program | `Chain` |
 | `Memory` | `Available`, `ReadByte`, `WriteByte`, `ReadWord`, `WriteWord` | `MemAvailable`; the reads and writes are instructions |
 
 Built (stage 1): `System`, `IO` (not `ReadLn`), `Char`, `Bool`, `Byte`, `Int`, `UInt`, `Long` (not
 `TryParse`), `String` (`Length`, indexing, `+`, `IsEmpty`, `StartsWith`, `Substring`), `Diagnostics`
-(`Die`), `Time`, `MCU`, `Memory`. The rest come with stage 2.
+(`Die`), `Time`, `MCU`, `Memory`. Built (stage 2): `File`, `Directory`, `Path`, `Runtime` (`Chain`),
+`System.Arguments` and `System.CurrentDirectory`.
+
+Where the files differ from Reggie's (`Hopper_Library.md` §3.19-3.20): the BIOS has one `FILE*`,
+so **one file is open at a time** and a second `Open` or `Create` faults 0x11. A reader closes at
+its end; `Flush` closes a writer (the handle is invalid after it); a file left open is closed when
+the program ends, however it ends. The members take the handle as a value, not `ref` (a program
+written `f.Read()` reads the same). `Directory.Create` makes one folder (its parent must exist), a
+listing is in the order the card holds its entries, and `GetFile` or `GetDirectory` past the last
+answer `""` (Hopper's answer). `CurrentDirectory` cannot be set yet (property setters are to come).
+`File.Read(f, position)`, `Read(f, ref data, size)`, the whole-file members (`TryReadAllText`,
+`WriteAllText`, ...) and Reggie's `stat` members are not provided.
 
 Out: `Screen`, `Keyboard`, `Serialize`, `Runtime.Execute` (the BIOS runs one program at a time;
 `Chain` takes its place), `DateTime`, the mouse.
@@ -234,7 +245,7 @@ Against [MemoryMap.md](MemoryMap.md):
 
 | Address | Contents | Size |
 |---|---|---|
-| `0x0B00` | `vm`: handlers, objects, services, `System/Long.asm`, the loader | 12,552 bytes |
+| `0x0B00` | `vm`: handlers, objects, services, `System/Long.asm`, the loader | 13,468 bytes |
 | Then | The heap (the BIOS's): the program file as loaded, its globals, its objects | 32 KB and more |
 | `0xD900`-`0xDFFF` | `EXT`'s handlers (after the block's header), the value stack, the call stack, the handlers' page | 1,792 bytes |
 
@@ -247,7 +258,7 @@ Against [MemoryMap.md](MemoryMap.md):
 
 ### 2.7 Services
 
-`SYS n` runs service *n* (VM.md has the 23): writing characters, strings and numbers, numbers'
+`SYS n` runs service *n* (VM.md has the 40): writing characters, strings and numbers, numbers'
 texts, reading the console, `IsBreak`, the time and `Delay`, the pins, the arguments, `Die`,
 `Chain` and `MemAvailable`. The BIOS calls they use:
 
@@ -259,8 +270,8 @@ texts, reading the console, `IsBreak`, the time and `Delay`, the pins, the argum
 | Time, pins | `TimeMillis`, `TimeSeconds`, `TimeDelay`, `PinMode`, `PinRead`, `PinWrite` |
 | Programs | `Chain`; the break handler (`Address.BreakVector`); the exit status |
 
-To come with stage 2: `File`, `Directory` (`FileExists`, `FileDelete`, `FileRename`,
-`FileEntry`, `DirChange`, `DirName`, `FOpen`, `FClose`, `FGetC`, `FRead`, `FPutC`, `FWrite`). A
+Files and folders (stage 2): `FOpen`, `FClose`, `FGetC`, `FPutC`, `FWrite`, `FileExists`,
+`FileDelete`, `FileSize`, `FileRename`, `FileStartSave`, `FileEndSave`, `FileEntry`, `DirName`. A
 service the VM does not provide is an error at compile time (Reggie `Hopper_Language.md` §4.9).
 
 ### 2.8 The optional float part
@@ -293,8 +304,7 @@ searched one at each first call).
 
 | Part | Bytes |
 |---|---:|
-| `vm` now: handlers (with the fused forms), objects (strings, arrays, records, lists), services, `long`, the loader | **12,552** (measured) |
-| Stage 2 adds lists, records, delegates, files | 1,500-3,000 (*estimate*) |
+| `vm` now: handlers (with the fused forms), objects (strings, arrays, records, lists), services (files and folders among them), `long`, the loader | **13,468** (measured) |
 | The float part | about 4,500 (*estimate*) |
 | `vasm` | 5,793 (measured) |
 
@@ -406,7 +416,7 @@ estimate here.
 | Stage | Deliverable | Done when |
 |---|---|---|
 | 1. Values (built) | The C# compiler and the new `vm`: `bool`, `byte`, `char`, `int`, `uint`, `long`, strings, arrays, constants, globals, methods, `ref`, the statements, `IO`, `Time`, `MCU`, faults, Ctrl+C | The five benchmarks build in the IDE and run on the emulated board with their output checked; their cycles are in `Benchmarks/README.md` with a 10% guard |
-| 2. References (under way: enums, flags, records, lists, delegates and `foreach` built) | Lists, records, enums, flags, delegates, `foreach`, `File`, `Directory`, `Path`, `Runtime.Chain`; the float part | Probes for each feature in `Hopper6502.Hopper.Tests` and on the board |
+| 2. References (under way: all but the float part built) | Lists, records, enums, flags, delegates, `foreach`, `File`, `Directory`, `Path`, `Runtime.Chain`; the float part | Probes for each feature in `Hopper6502.Hopper.Tests` and on the board |
 | 3. The IDE | `.hs` build, run and source-level debugging in the IDE (Windows and browser) | `Hopper6502.App.Tests` drive a Hopper program to a breakpoint and step it |
 | 4. The board compiler | `hc` and `hc2`; Install /usr puts the library in `/usr/include/hopper` and the samples in `/usr/src/hopper` | Every sample and benchmark compiles on the board to the same bytes as in the IDE |
 | 5. The environment | `turbo` with `.hs`; `hd`; man pages `hc.1`, `hc2.1`, `vm.1`, `hd.1` | `TurboTests` compile and run a Hopper program; `hd` steps one |

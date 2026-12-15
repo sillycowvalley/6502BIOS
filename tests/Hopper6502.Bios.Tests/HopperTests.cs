@@ -26,7 +26,7 @@ public class HopperTests
         return result;
     }
 
-    private string Run(string body, string declarations = "")
+    private string Run(string body, string declarations = "", string command = "prog", Action<BiosMachine>? setUp = null)
     {
         var result = Compile($$"""
             program Probe
@@ -34,6 +34,10 @@ public class HopperTests
                 uses "/Source/System/System"
                 uses "/Source/System/IO"
                 uses "/Source/System/Memory"
+                uses "/Source/System/File"
+                uses "/Source/System/Directory"
+                uses "/Source/System/Path"
+                uses "/Source/System/Runtime"
             {{declarations}}
                 Hopper()
                 {
@@ -42,7 +46,7 @@ public class HopperTests
             }
             """);
         log.WriteLine(result.Vasm);
-        return VmTests.RunProgram(log, result.Program!);
+        return VmTests.RunProgram(log, result.Program!, command, setUp: setUp);
     }
 
     [Fact]
@@ -590,5 +594,139 @@ public class HopperTests
                     return s + "!";
                 }
             """));
+    }
+
+    [Fact]
+    public void FilesAreWrittenAndReadBack()
+    {
+        Assert.Equal("true false true 14 one.two.three. o false false true false false true\n", Run("""
+            uint before = Memory.Available;
+            Work();
+            IO.WriteLn((Memory.Available == before).ToString());
+            """, """
+                Work()
+                {
+                    file f = File.Create("notes.txt");
+                    IO.Write(f.IsValid().ToString() + " ");
+                    f.Append("one");
+                    f.Append(byte(10));
+                    f.Append("two");
+                    f.Append(byte(13));
+                    f.Append(byte(10));
+                    f.Append('t');
+                    f.Append("hree");
+                    f.Flush();
+                    IO.Write(f.IsValid().ToString() + " ");
+                    IO.Write(File.Exists("notes.txt").ToString() + " ");
+                    IO.Write(File.GetSize("notes.txt").ToString() + " ");
+                    file g = File.Open("notes.txt");
+                    loop
+                    {
+                        string line = g.ReadLine();
+                        if (!g.IsValid()) { break; }
+                        IO.Write(line + ".");
+                    }
+                    IO.Write(" ");
+                    g = File.Open("notes.txt");
+                    IO.Write(char(g.Read()));
+                    g.Append('x');                    // a reader cannot append: invalid from now on
+                    IO.Write(" " + g.IsValid().ToString() + " ");
+                    IO.Write(File.Open("nothing").IsValid().ToString() + " ");
+                    IO.Write(File.Rename("notes.txt", "n2.txt").ToString() + " ");
+                    IO.Write(File.Exists("notes.txt").ToString() + " ");
+                    File.Delete("n2.txt");
+                    IO.Write(File.Exists("n2.txt").ToString() + " ");
+                }
+                """));
+    }
+
+    [Fact]
+    public void FoldersAreMadeAndListed()
+    {
+        Assert.Equal("true false true 2 1 /sub/a.txt /sub/b /sub/inner/ [] true / one,two, 2 true\n", Run("""
+            uint before = Memory.Available;
+            Work();
+            IO.WriteLn((Memory.Available == before).ToString());
+            """, """
+                Work()
+                {
+                    Directory.Create("sub");
+                    IO.Write(Directory.Exists("sub").ToString() + " ");
+                    IO.Write(File.Exists("sub").ToString() + " ");
+                    file f = File.Create("sub/a.txt");
+                    f.Append("x");
+                    f.Flush();
+                    f = File.Create("/sub/b");
+                    f.Flush();
+                    Directory.Create("/sub/inner");
+                    directory d = Directory.Open("sub");
+                    IO.Write(d.IsValid().ToString() + " ");
+                    IO.Write(d.GetFileCount().ToString() + " ");
+                    IO.Write(d.GetDirectoryCount().ToString() + " ");
+                    IO.Write(d.GetFile(0) + " " + d.GetFile(1) + " " + d.GetDirectory(0) + " ");
+                    IO.Write("[" + d.GetFile(2) + "] ");
+                    Directory.Delete("sub");                  // not empty: nothing
+                    IO.Write(Directory.Exists("sub").ToString() + " ");
+                    IO.Write(System.CurrentDirectory + " ");
+                    foreach (var a in System.Arguments)
+                    {
+                        IO.Write(a + ",");
+                    }
+                    IO.Write(" " + System.Arguments.Count.ToString() + " ");
+                }
+                """, command: "prog one two"));
+    }
+
+    [Fact]
+    public void PathsAreTakenApart()
+    {
+        Assert.Equal("b.txt|x|||/a/|/a/|/||/x|/a/b|/a/b|.txt|.|.profile|.\n", Run("""
+            IO.Write(Path.GetFileName("/a/b.txt") + "|");
+            IO.Write(Path.GetFileName("x") + "|");
+            IO.Write(Path.GetFileName("/a/") + "|");
+            IO.Write(Path.GetDirectoryName("b.txt") + "|");
+            IO.Write(Path.GetDirectoryName("/a/b.txt") + "|");
+            IO.Write(Path.GetDirectoryName("/a/b/") + "|");
+            IO.Write(Path.GetDirectoryName("/x") + "|");
+            IO.Write(Path.GetDirectoryName("/") + "|");
+            IO.Write(Path.Combine("", "x") + "|");
+            IO.Write(Path.Combine("/a", "/b") + "|");
+            IO.Write(Path.Combine("/a/", "b") + "|");
+            IO.Write(Path.GetExtension("/a/b.txt") + "|");
+            IO.Write(Path.GetExtension("/a.b/c") + "|");
+            IO.Write(Path.GetExtension(".profile") + "|");
+            IO.WriteLn(Path.GetExtension(""));
+            """));
+    }
+
+    [Fact]
+    public void ASecondOpenFileFaults()
+    {
+        Assert.StartsWith("fault 0x11 at 0x", Run("""
+            file f = File.Create("a");
+            file g = File.Create("b");
+            """).TrimStart());
+    }
+
+    [Fact]
+    public void AFileLeftOpenIsWrittenWhenTheProgramEnds()
+    {
+        BiosMachine? board = null;
+        Assert.Equal("", Run("""
+            file f = File.Create("left");
+            f.Append("kept");
+            """, setUp: m => board = m));
+        Assert.Equal("kept", System.Text.Encoding.ASCII.GetString(board!.Disk.Read("left")));
+    }
+
+    [Fact]
+    public void ChainRunsALineAfterTheProgram()
+    {
+        BiosMachine? board = null;
+        Assert.Equal("bye\n", Run("""
+            Runtime.Chain("cd bin");
+            IO.WriteLn("bye");
+            """, setUp: m => board = m));
+        Assert.Contains("cd bin\n/bin ", board!.WaitFor("/bin " + board.Prompt, 50_000_000).Replace("\r", ""));
     }
 }

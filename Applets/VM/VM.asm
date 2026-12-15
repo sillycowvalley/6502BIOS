@@ -104,6 +104,7 @@ program VM
     {
         TSX
         STX Runtime.BreakSP
+        STZ Services.FileState           // no file open
 
         claimPages();
         if (NC)

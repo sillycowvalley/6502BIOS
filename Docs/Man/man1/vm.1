@@ -32,6 +32,8 @@ for a file that is not a VM program.
 A program that breaks a rule stops with
 .BI "fault 0x" NN " at 0x" OOOO
 (the fault's code and where in the program) and a failed exit status:
-0x02 an array index out of range, 0x04 a division by zero, 0x05 a string index out of range,
-0x06 more than 255 calls deep, 0x07 the value stack full, 0x0A no such service, 0x0C out of
-memory, 0x0D an overflow.
+0x01 a list index out of range, 0x02 an array index out of range, 0x04 a division by zero,
+0x05 a string index out of range, 0x06 more than 255 calls deep, 0x07 the value stack full,
+0x0A no such service, 0x0C out of memory, 0x0D an overflow, 0x0F a call through a delegate
+that holds none, 0x11 the BIOS refused (a chained line, or a second file opened while one is
+open).
