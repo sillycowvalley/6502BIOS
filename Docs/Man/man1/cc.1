@@ -45,6 +45,10 @@ is passed on to
 and
 .BR asm (1).
 .PP
+The program stops on Ctrl+C or the NMI button as if
+.B main
+had returned: it prints nothing more and the shell goes on with the lines a break keeps.
+.PP
 The program uses the C runtime in
 .BR /usr/include/c ,
 which Install /usr puts on the card.
@@ -55,7 +59,7 @@ The C samples are in
 /usr/src/c $ cc sieve
 Compiling sieve.c
 Wrote sieve.asm
-/usr/src/c/sieve: 465 bytes
+/usr/src/c/sieve: 486 bytes
 /usr/src/c $ sieve
 .fi
 .SH FILES

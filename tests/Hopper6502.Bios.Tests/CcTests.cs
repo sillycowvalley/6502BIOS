@@ -548,4 +548,51 @@ public class CcTests
         Assert.Contains("-112 -1\n-2 -1 0 1 lt -32768\npointers\n", Run(m, "/c/signed"));
         m.Disk.Check();
     }
+
+    /// <summary>
+    /// Ctrl+C or the NMI button stops a C program as returning from main does (CC.md, Breaks): an
+    /// endless loop, a pointer loop whose step is a variable that is 0, and a recursion. Each
+    /// prints nothing more and comes back to the prompt with a success exit status, and the board
+    /// carries on.
+    /// </summary>
+    [Theory]
+    [InlineData("forever", false)]
+    [InlineData("forever", true)]
+    [InlineData("zerostep", false)]
+    [InlineData("recurse", false)]
+    [InlineData("recurse", true)]
+    public void ABreakStopsTheProgram(string name, bool nmi)
+    {
+        const string forever = "void main() {\n    int i;\n    i = 0;\n    printf(\"go\\n\");\n    while (1) {\n        i = i + 1;\n    }\n}\n";
+        const string zeroStep = "int s;\nvoid main() {\n    char* a;\n    int i;\n    a = malloc(100);\n    s = 0;\n    printf(\"go\\n\");\n    for (i = 0; i < 100; i += s) {\n        a[i] = 1;\n    }\n    printf(\"end\\n\");\n}\n";
+        const string recurse = "int fibo(int n) {\n    if (n < 2) { return n; }\n    return fibo(n - 1) + fibo(n - 2);\n}\nvoid main() {\n    printf(\"go\\n\");\n    printf(\"%d\\n\", fibo(40));\n}\n";
+        string source = name switch { "forever" => forever, "zerostep" => zeroStep, _ => recurse };
+        var m = Card(Sample("hello.c"), ("c/" + name + ".c", source));
+        Build(m, name);
+        string asm = Encoding.ASCII.GetString(m.Disk.Read("c/" + name + ".asm"));
+        Assert.Contains("if (BBS0, 0x00) { cbreak(); }", asm);
+        for (int run = 0; run < 2; run++)                   // and again: the board carries on
+        {
+            m.Mark();
+            m.Type("/c/" + name + "\r");
+            m.WaitFor("go\n", 50_000_000);
+            int length = m.Output.Length;
+            m.Run(30_000_000);
+            Assert.Equal(length, m.Output.Length);          // still running
+            if (nmi) m.Sbc.PressNmi(); else m.Type("\x03");
+            Assert.Equal("/c $ ", m.WaitFor("$ ", 10_000_000).Replace("\r", ""));   // nothing more printed
+            Assert.Equal(0, m.Sbc.PeekRam(0x0642));         // the exit status: success
+            Assert.Equal(0, m.Sbc.Peek(0x00) & 0x01);       // the break is spent
+        }
+    }
+
+    /// <summary>A program that does not loop or recurse has no break check and no cbreak().</summary>
+    [Fact]
+    public void AProgramWithoutLoopsHasNoBreakCheck()
+    {
+        var m = Card(Sample("hello.c"));
+        Build(m, "hello");
+        string asm = Encoding.ASCII.GetString(m.Disk.Read("c/hello.asm"));
+        Assert.DoesNotContain("cbreak", asm);
+    }
 }

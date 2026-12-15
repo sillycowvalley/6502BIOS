@@ -7,6 +7,7 @@
 | 0x10-0x1F | BIOS registers | `ZP.ACC`, `TOP`, `NEXT`, `IDX`, `IDY`, `STR`: values are worked on in `TOP` (and `NEXT`) |
 | 0x30-0x40 | BIOS scratch M0-M16 | The OLED calls' inputs and COled's working space |
 | 0x5A-0x65 | The C runtime | `FP` (the frame pointer) and the frames' block (CRuntime), multiply and divide scratch and signs (CMath) |
+| 0x66 | The program | The stack `cmain()` started with, which `cbreak()` puts back on a Ctrl+C ([CC.md](CC.md#ctrlc)) |
 | 0x68-0x6F | COled | The frame buffer and drawing state (only in a program that calls an `oled` function) |
 | 0x70-0xDF | The program | Globals (as wide as their type), then the variables of functions that are not recursive ([CC.md](CC.md)) |
 
