@@ -84,7 +84,8 @@ but the last on the 6502 stack, so none is stored before every one is worked out
 swaps safely), stored into the function's own parameters, and a `JMP` goes back to a label after
 its `CRuntime.Enter`. No frame is made or dropped, and the frames block does not grow, so such a
 loop can go any depth. A function that keeps a frame (not `main`) gets that label. `Fibo.c`'s
-`fibo(n - 2)` is one: 1596 calls instead of 3193 (`fibo` 10 bytes smaller). Test:
+`fibo(n - 2)` is one: 1596 calls instead of 3193, 492,878 cycles instead of 597,041 (17% fewer),
+and `fibo` 10 bytes smaller. Test:
 `CcTests.TailCalls` (`tests/TestData/C/tail.c`).
 
 ## What it writes
