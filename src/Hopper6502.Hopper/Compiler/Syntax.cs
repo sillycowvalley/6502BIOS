@@ -13,6 +13,10 @@ public sealed record ConstDecl(SourcePlace Place, string Name, TypeSyntax Type, 
 public sealed record EnumDecl(SourcePlace Place, string Name, bool IsFlags, List<(string Name, Expr? Value, SourcePlace Place)> Members)
     : Decl(Place, Name);
 
+/// <summary>A record type: its members, each a type and a name.</summary>
+public sealed record RecordDecl(SourcePlace Place, string Name, List<(TypeSyntax Type, string Name, SourcePlace Place)> Members)
+    : Decl(Place, Name);
+
 public sealed record GlobalDecl(SourcePlace Place, string Name, TypeSyntax Type, Expr? Init) : Decl(Place, Name);
 
 public sealed record Param(string Name, TypeSyntax Type, bool IsRef, SourcePlace Place);

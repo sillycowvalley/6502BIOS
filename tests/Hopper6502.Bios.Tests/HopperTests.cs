@@ -318,6 +318,52 @@ public class HopperTests
     }
 
     [Fact]
+    public void RecordsAreValues()
+    {
+        Assert.Equal("3 10 4 7 abc 100000 5 1 7 8 10 2 true\n", Run("""
+            uint before = Memory.Available;
+            Work();
+            IO.WriteLn((Memory.Available == before).ToString());
+            """, """
+                record Point { int x; int y; }
+                record Line { Point a; Point b; string name; long length; uint[3] cells; }
+
+                Point origin;
+
+                int Sum(Line k)
+                {
+                    return k.a.x + k.b.y;
+                }
+
+                Work()
+                {
+                    Point p;
+                    p.x = 3;
+                    p.y = 4;
+                    Point q = p;
+                    q.x = 10;
+                    IO.Write(p.x.ToString() + " " + q.x.ToString() + " ");
+                    Line l;
+                    l.a = p;
+                    l.b.y = 7;
+                    l.name = "ab";
+                    l.name += 'c';
+                    l.length = 100000;
+                    l.cells[1] = 5;
+                    l.cells[2]++;
+                    IO.Write(l.a.y.ToString() + " " + l.b.y.ToString() + " " + l.name + " " + l.length.ToString() + " "
+                        + l.cells[1].ToString() + " " + l.cells[2].ToString() + " ");
+                    Line m = l;
+                    m.b.y = 8;
+                    IO.Write(l.b.y.ToString() + " " + m.b.y.ToString() + " ");
+                    IO.Write(Sum(l).ToString() + " ");
+                    origin.x = 2;
+                    IO.Write(origin.x.ToString() + " ");
+                }
+            """));
+    }
+
+    [Fact]
     public void EnumsAndFlags()
     {
         Assert.Equal("green 6 bold+under true 3 red blue 4\n", Run("""

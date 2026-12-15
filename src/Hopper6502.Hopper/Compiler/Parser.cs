@@ -112,7 +112,23 @@ public sealed class Parser
             Expect("}");
             return new EnumDecl(name.Place, name.Text, t.Is("flags"), members);
         }
-        if (t.Is("record") || t.Is("delegate"))
+        if (t.Is("record"))
+        {
+            Take();
+            var name = ExpectIdentifier();
+            Expect("{");
+            var members = new List<(TypeSyntax, string, SourcePlace)>();
+            while (!Peek().Is("}"))
+            {
+                var type = Type();
+                var member = ExpectIdentifier();
+                Expect(";");
+                members.Add((type, member.Text, member.Place));
+            }
+            Expect("}");
+            return new RecordDecl(name.Place, name.Text, members);
+        }
+        if (t.Is("delegate"))
             throw Error(t, $"{t.Text} is not supported yet (stage 2)");
         if (t.Is("{") && isProgram)
             return new MethodDecl(t.Place, "Hopper", null, new List<Param>(), Block(), false, true, false);

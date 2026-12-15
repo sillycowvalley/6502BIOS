@@ -277,6 +277,35 @@ public class VmTests
     }
 
     [Fact]
+    public void RecordsHoldTheirMembers()
+    {
+        // a record of a word, a long and a string: set, read, copied on a write through a second
+        // holder, and every block back on the heap after
+        string space = "    PUSHIB 32\n    SYS 0\n";
+        string text = Output(
+            ".DATA\n    byte DESC 4, 0, 1, 2, 3\n    S \"hi\"\n.MAIN\n    ENTER 2\n"
+            + "    SYS 22\n    SYS 4\n" + space
+            + "    RNEW DESC\n    STLR 0\n"
+            + "    PUSHIB 7\n    RSETL 0 0\n"
+            + "    PUSHI1\n    PUSHI 34464\n    RSETL 0 1\n"
+            + "    PUSHC S\n    RSETL 0 3\n"
+            + "    PUSHLR 0\n    RGET 0\n    SYS 3\n" + space
+            + "    PUSHLR 0\n    RGET 1\n    SYS 5\n" + space
+            + "    PUSHLR 0\n    RGET 3\n    SYS 1\n" + space
+            + "    PUSHLR 0\n    STLR 1\n"
+            + "    PUSHIB 9\n    RSETL 1 0\n"
+            + "    PUSHLR 0\n    RGET 0\n    SYS 3\n" + space
+            + "    PUSHLR 1\n    RGET 0\n    SYS 3\n" + space
+            + "    PUSHLR 1\n    RGET 3\n    SYS 1\n" + space
+            + "    RELL 0\n    RELL 1\n"
+            + "    SYS 22\n    SYS 4\n"
+            + "    RET 2\n");
+        var parts = text.Split(' ');
+        Assert.Equal("7 100000 hi 7 9 hi", string.Join(" ", parts[1..7]));
+        Assert.Equal(parts[0], parts[7]);
+    }
+
+    [Fact]
     public void JumpsLoopsAndCalls()
     {
         // a loop to 5 (short jumps), a long forward jump, and calls with results of one and two values

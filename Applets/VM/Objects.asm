@@ -13,6 +13,10 @@ unit Objects
 
     const byte typeString   = 1;
     const byte typeArray    = 2;
+    const byte typeRecord   = 3;
+    const byte kindObject   = 3;    // a record member's kind in its descriptor (0 a word, 1 and 2 a long's halves)
+    const byte offsetDescriptor = 4;
+    const byte offsetMembers    = 6;
     const byte elementByte  = 1;
     const byte elementWord  = 2;
 
@@ -61,6 +65,10 @@ unit Objects
         STA [Runtime.O0]
         ORA [Runtime.O0], Y
         if (NZ) { return; }
+        LDY # offsetType
+        LDA [Runtime.O0], Y
+        CMP # typeRecord
+        if (Z) { releaseMembers(); }
         LDA Runtime.O0L
         STA ZP.IDXL
         LDA Runtime.O0H
@@ -68,6 +76,209 @@ unit Objects
         PHX
         Memory.Free();
         PLX
+    }
+
+    // The record O0, going: its object members lose it as a holder. Keeps O0, O2, T5 and X.
+    releaseMembers()
+    {
+        LDA Runtime.O2L
+        PHA
+        LDA Runtime.O2H
+        PHA
+        LDA Runtime.T5
+        PHA
+        LDY # offsetDescriptor
+        LDA [Runtime.O0], Y
+        STA Runtime.O2L
+        INY
+        LDA [Runtime.O0], Y
+        STA Runtime.O2H
+        LDA #0
+        STA Runtime.T5                // the slot
+        loop
+        {
+            LDA [Runtime.O2]          // the slots
+            CMP Runtime.T5
+            if (Z) { break; }
+            LDY Runtime.T5
+            INY
+            LDA [Runtime.O2], Y
+            CMP # kindObject
+            if (Z)
+            {
+                LDA Runtime.O0L
+                PHA
+                LDA Runtime.O0H
+                PHA
+                LDA Runtime.O2L
+                PHA
+                LDA Runtime.O2H
+                PHA
+                LDA Runtime.T5
+                PHA
+                ASL A
+                CLC
+                ADC # offsetMembers
+                TAY
+                LDA [Runtime.O0], Y
+                PHA
+                INY
+                LDA [Runtime.O0], Y
+                STA Runtime.O0H
+                PLA
+                STA Runtime.O0L
+                Release();
+                PLA
+                STA Runtime.T5
+                PLA
+                STA Runtime.O2H
+                PLA
+                STA Runtime.O2L
+                PLA
+                STA Runtime.O0H
+                PLA
+                STA Runtime.O0L
+            }
+            INC Runtime.T5
+        }
+        PLA
+        STA Runtime.T5
+        PLA
+        STA Runtime.O2H
+        PLA
+        STA Runtime.O2L
+    }
+
+    // O1 = a new record, its members 0: T0/T1 = its descriptor
+    NewRecord()
+    {
+        LDA [Runtime.T0]              // the slots
+        ASL A
+        STA ZP.ACCL
+        LDA #0
+        ROL A
+        STA ZP.ACCH
+        CLC
+        LDA ZP.ACCL
+        ADC # offsetMembers
+        STA ZP.ACCL
+        if (C) { INC ZP.ACCH }
+        allocate();
+        LDY # offsetType
+        LDA # typeRecord
+        STA [Runtime.O1], Y
+        LDY # offsetDescriptor
+        LDA Runtime.T0
+        STA [Runtime.O1], Y
+        INY
+        LDA Runtime.T1
+        STA [Runtime.O1], Y
+    }
+
+    // The record O0 held by the variable G0 (a slot when G0H is 0, else an address) has another
+    // holder: the variable gets a copy of its own, O0, whose object members gain it as a holder.
+    RecordCopy()
+    {
+        LDY # offsetDescriptor
+        LDA [Runtime.O0], Y
+        STA Runtime.T0
+        INY
+        LDA [Runtime.O0], Y
+        STA Runtime.T1
+        NewRecord();                  // O1: the copy
+        LDA [Runtime.T0]              // LEN = the members' bytes
+        ASL A
+        STA Runtime.LENL
+        LDA #0
+        ROL A
+        STA Runtime.LENH
+        LDA Runtime.O0L
+        PHA
+        LDA Runtime.O0H
+        PHA
+        CLC
+        LDA Runtime.O0L
+        ADC # offsetMembers
+        STA Runtime.O0L
+        if (C) { INC Runtime.O0H }
+        CLC
+        LDA Runtime.O1L
+        ADC # offsetMembers
+        STA Runtime.O2L
+        LDA Runtime.O1H
+        ADC #0
+        STA Runtime.O2H
+        copy();
+        PLA
+        STA Runtime.O0H
+        PLA
+        STA Runtime.O0L
+        Release();                    // at least one holder is left
+        LDA Runtime.O1L
+        STA Runtime.O0L
+        LDA Runtime.O1H
+        STA Runtime.O0H
+        // the copy's object members have one more holder
+        LDA #0
+        STA Runtime.T5
+        loop
+        {
+            LDA [Runtime.T0]
+            CMP Runtime.T5
+            if (Z) { break; }
+            LDY Runtime.T5
+            INY
+            LDA [Runtime.T0], Y
+            CMP # kindObject
+            if (Z)
+            {
+                LDA Runtime.O0L
+                PHA
+                LDA Runtime.O0H
+                PHA
+                LDA Runtime.T5
+                ASL A
+                CLC
+                ADC # offsetMembers
+                TAY
+                LDA [Runtime.O0], Y
+                PHA
+                INY
+                LDA [Runtime.O0], Y
+                STA Runtime.O0H
+                PLA
+                STA Runtime.O0L
+                AddRef();
+                PLA
+                STA Runtime.O0H
+                PLA
+                STA Runtime.O0L
+            }
+            INC Runtime.T5
+        }
+        storeInVariable();
+    }
+
+    // The variable G0 (a slot when G0H is 0, else an address) = O0
+    storeInVariable()
+    {
+        LDA Runtime.G0H
+        if (Z)
+        {
+            LDY Runtime.G0L
+            LDA Runtime.O0L
+            STA Runtime.VSLO, Y
+            LDA Runtime.O0H
+            STA Runtime.VSHI, Y
+        }
+        else
+        {
+            LDA Runtime.O0L
+            STA [Runtime.G0]
+            LDY #1
+            LDA Runtime.O0H
+            STA [Runtime.G0], Y
+        }
     }
 
     // O1 = a new block of ACC bytes, cleared; out of memory: fault 0x0C. Keeps X.

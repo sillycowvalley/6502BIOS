@@ -204,6 +204,36 @@ public class HopperCompilerTests
         Refused(body, message, Colours);
     }
 
+    private const string Records = """
+            record Point { int x; int y; }
+            record Named { string name; Point at; long size; }
+            record Loop { Loop next; }
+            int X(Point p) { p.x = 1; return p.x; }
+        """;
+
+    [Theory]
+    [InlineData("Point p;", "RNEW Desc.Probe.Point")]
+    [InlineData("Named n;", "CALL New.Probe.Named")]
+    [InlineData("Point p;\n p.y = 5;", "RSETL 0 1")]
+    [InlineData("Point p;\n int y = p.y;", "PUSHLR 0\n    RGET 1")]
+    [InlineData("Named n;\n n.at.x = 2;", "RSETL 1 0")]
+    public void RecordsCompile(string body, string code)
+    {
+        var result = Compiles(body, Records.Replace("int X(Point p) { p.x = 1; return p.x; }", "").Replace("record Loop { Loop next; }", ""));
+        string vasm = System.Text.RegularExpressions.Regex.Replace(result.Vasm, "    ;[^\n]*", "");
+        Assert.Contains(code, vasm);
+    }
+
+    [Theory]
+    [InlineData("Loop l;", "contains itself")]
+    [InlineData("Point p;\n p.z = 1;", "has no member 'z'")]
+    [InlineData("Point p;\n _ = X(p);", "a value parameter's record may not be changed")]
+    [InlineData("Point p;\n Point q;\n bool b = p == q;", "'==' is not defined")]
+    public void RecordMistakesAreRefused(string body, string message)
+    {
+        Refused(body, message, Records);
+    }
+
     [Fact]
     public void AMissingUnitIsNamed()
     {
