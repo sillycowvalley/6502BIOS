@@ -4,7 +4,6 @@ program NRLBenchmark
     
     uses "../Applets/System/Definitions"
     uses "../Applets/System/Print"
-    uses "../Applets/System/Time"
     uses "../Applets/System/Long"
     uses "../Applets/System/Serial"
     uses "../Applets/System/Shared"
@@ -19,45 +18,8 @@ program NRLBenchmark
     const byte sumU            = 0x85;  // Running sum upper byte
     const byte sumT            = 0x86;  // Running sum top byte (32-bit)
     
-    const byte startMillis0    = 0x90;  // Start time in milliseconds
-    const byte startMillis1    = 0x91;
-    const byte startMillis2    = 0x92;
-    const byte startMillis3    = 0x93;
-    
-    const byte startSeconds0   = 0x94;  // Start time in seconds
-    const byte startSeconds1   = 0x95;
-    const byte startSeconds2   = 0x96;
-    const byte startSeconds3   = 0x97;
-    
     // String constants
     const string titleString = "Noel's RetroLab Benchmark\n";
-    const string msString = " ms\n";
-    const string secondsString = " seconds\n";
-    
-    saveStartTimes()
-    {
-        // Get start time in seconds
-        Time.Seconds();
-        LDA ZP.TOP0
-        STA startSeconds0
-        LDA ZP.TOP1
-        STA startSeconds1
-        LDA ZP.TOP2
-        STA startSeconds2
-        LDA ZP.TOP3
-        STA startSeconds3
-        
-        // Get start time in milliseconds
-        Time.Millis();
-        LDA ZP.TOP0
-        STA startMillis0
-        LDA ZP.TOP1
-        STA startMillis1
-        LDA ZP.TOP2
-        STA startMillis2
-        LDA ZP.TOP3
-        STA startMillis3
-    }
     
     loadSumToNext()
     {
@@ -105,30 +67,6 @@ program NRLBenchmark
         Shared.MoveAccToTop();  // This zeros TOP2 and TOP3 automatically
     }
     
-    loadStartMillisToTop()
-    {
-        LDA startMillis0
-        STA ZP.TOP0
-        LDA startMillis1
-        STA ZP.TOP1
-        LDA startMillis2
-        STA ZP.TOP2
-        LDA startMillis3
-        STA ZP.TOP3
-    }
-    
-    loadStartSecondsToTop()
-    {
-        LDA startSeconds0
-        STA ZP.TOP0
-        LDA startSeconds1
-        STA ZP.TOP1
-        LDA startSeconds2
-        STA ZP.TOP2
-        LDA startSeconds3
-        STA ZP.TOP3
-    }
-    
     Hopper()
     {
         // Print title
@@ -137,8 +75,6 @@ program NRLBenchmark
         LDA #(titleString / 256)
         STA ZP.STRH
         Print.String();
-        
-        saveStartTimes();
         
         // Initialize outer loop counter (i = 1)
         LDA #1
@@ -224,43 +160,5 @@ program NRLBenchmark
         loadSumToTop();
         Long.Print();
         Print.NewLine();
-        
-        // Calculate and print elapsed milliseconds
-        Time.Millis();
-        Shared.MoveTopToNext();  // Current millis now in NEXT
-        loadStartMillisToTop();  // Start millis in TOP
-        
-        // NEXT = NEXT - TOP (elapsed time)
-        Long.Sub();
-        
-        // Print elapsed milliseconds (result is in NEXT, move to TOP for printing)
-        Shared.MoveNextToTop();
-        Long.Print();
-        
-        // Print " ms"
-        LDA #(msString % 256)
-        STA ZP.STRL
-        LDA #(msString / 256)
-        STA ZP.STRH
-        Print.String();
-        
-        // Calculate and print elapsed seconds
-        Time.Seconds();
-        Shared.MoveTopToNext();  // Current seconds now in NEXT
-        loadStartSecondsToTop(); // Start seconds in TOP
-        
-        // NEXT = NEXT - TOP (elapsed time)
-        Long.Sub();
-        
-        // Print elapsed seconds (result is in NEXT, move to TOP for printing)
-        Shared.MoveNextToTop();
-        Long.Print();
-        
-        // Print " seconds"
-        LDA #(secondsString % 256)
-        STA ZP.STRL
-        LDA #(secondsString / 256)
-        STA ZP.STRH
-        Print.String();
     }
 }

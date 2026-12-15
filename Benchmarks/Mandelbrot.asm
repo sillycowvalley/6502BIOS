@@ -40,10 +40,6 @@ program Mandelbrot
 
     uses "../Applets/System/Definitions"
     uses "../Applets/System/Print"
-    uses "../Applets/System/Time"
-    uses "../Applets/System/Long"
-    uses "../Applets/System/Shared"
-    uses "Stopwatch"
 
     // the listing's variables, signed 16 bit, low byte first
     const byte xL = 0x60;
@@ -440,8 +436,6 @@ program Mandelbrot
 
     Hopper()
     {
-        Stopwatch.Start();
-
         LDA #0xF4              // y = -12
         STA yL
         LDA #0xFF
@@ -483,7 +477,5 @@ program Mandelbrot
             INC yL
             if (Z) { INC yH }
         }
-
-        Stopwatch.Stop();
     }
 }

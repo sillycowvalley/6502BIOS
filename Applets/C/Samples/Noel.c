@@ -1,7 +1,5 @@
 void main() {
     long s;
-    long start = millis();
-    int  ss    = seconds();
     int i; int j;
     printf("Noel's RetroLab Benchmark\n");
     for (i = 1; i <= 10; i++) {
@@ -13,6 +11,4 @@ void main() {
     }
     
     printf("\n%ld\n", s);
-    printf("%ld ms\n", millis() - start);
-    printf("%d seconds\n", seconds() - ss);
 }

@@ -80,7 +80,7 @@ public class BenchmarkTests
         Report("cc hello, pre-built units", MeasureChained(ci, "cc hello"), Recorded.CcHelloImages);
         Report("hello (compiled hello.c)", Measure(c, "hello"), Recorded.RunHello);
         Report("vasm vhello", Measure(m, "vasm vhello"), Recorded.Vasm);
-        Report("vasm vsieve (Sieve.vma, 172 lines)", Measure(m, "vasm vsieve"), Recorded.VasmSieve);
+        Report("vasm vsieve (Sieve.vma, 148 lines)", Measure(m, "vasm vsieve"), Recorded.VasmSieve);
         Report("vhello (a VM program) through vm", Measure(m, "vhello"), Recorded.Vm);
         Report("SYSTEST MATH (Long maths)", Measure(m, "systest MATH"), Recorded.Math);
         Report("SYSTEST HEAP (heap stress)", Measure(m, "systest HEAP"), Recorded.Heap);
@@ -190,7 +190,7 @@ public class BenchmarkTests
         public const long CcHelloImages = 2_869_338;
         public const long RunHello = 54_409;
         public const long Vasm = 320_615;
-        public const long VasmSieve = 1_019_933;
+        public const long VasmSieve = 874_549;
         public const long Vm = 155_937;
         public const long Math = 1_427_237;
         public const long Heap = 42_352_862;
@@ -199,11 +199,11 @@ public class BenchmarkTests
         public const long CFile = 501_872;
         public const long Hex = 19_310_527;
         public const long LoadVasm = 609_731;
-        public const long AsmSieveC = 4_751_298;
+        public const long AsmSieveC = 4_330_362;
         public const long AsmSnakeC = 25_725_126;
-        public const long AsmFmandelC = 24_055_338;
-        public const long AsmSieveCImages = 4_875_164;
+        public const long AsmFmandelC = 23_672_507;
+        public const long AsmSieveCImages = 4_454_275;
         public const long AsmSnakeCImages = 21_809_464;
-        public const long AsmFmandelCImages = 18_977_808;
+        public const long AsmFmandelCImages = 18_525_106;
     }
 }

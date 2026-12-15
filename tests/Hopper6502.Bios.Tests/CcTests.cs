@@ -137,7 +137,7 @@ public class CcTests
     [InlineData("if.c", "+")]
     [InlineData("Test.c", "... ... ... ")]
     [InlineData("Func.c", "Fibo(12)=144\n")]
-    [InlineData("Fibo.c", "Fibo(10) = 55 in ")]
+    [InlineData("Fibo.c", "Fibo(10) = 55\n")]
     [InlineData("Loop.c", "\n10000\n")]
     [InlineData("Noel.c", "Noel's RetroLab Benchmark\n..........\n500500\n")]
     [InlineData("sieve.c", "10 iterations\n\n1899 primes\n")]
@@ -161,7 +161,8 @@ public class CcTests
         string[] rows = text.Split('\n');
         Assert.Equal(".......,,,,,,,,,,,,,,,,,,,,,'''''''''~~~==+%*O  ;;%=~~~~''''',,,,,,,,,.........", rows[1]);
         Assert.Equal(",,,,'                                                   %;+==~~'''',,,,,,,,,,,.", rows[12]);
-        Assert.Matches(@"^\d+ ms$", rows[25]);
+        Assert.Equal(26, rows.Length);     // 25 rows, nothing after them
+        Assert.Equal("", rows[25]);
     }
 
     [Fact]

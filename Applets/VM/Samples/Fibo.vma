@@ -1,7 +1,7 @@
 ; Fibonacci by its recursion (Hopper's Fibo.hs), the same work as Benchmarks/Fibo.asm:
 ; Fibo(n) is n for n of 1 or less, and otherwise Fibo(n - 1) + Fibo(n - 2). The argument
 ; is 16: Fibo(16) = 987, in 3193 calls (1596 that call twice and 1597 leaves), 16 deep.
-; This times the call. Prints "Fibo (16) = 987", then the time in ms.
+; Prints "Fibo (16) = 987". Time it with the shell's time: `time fibo`.
 ;
 ;     int fibo(int n)
 ;     {
@@ -16,18 +16,14 @@
 ; keeps nothing but its frame.
 .CONST
     ZP.TOP0         0x12
-    ZP.NEXT0        0x16
     ZP.STR          0x1E
     Print.String    0x22
     Print.NewLine   0x28
-    Time.Millis     0x30
-    Long.Sub        0x36
     Long.Print      0x3E
     GP.Sum          0x00
 
 .DATA
     FIBO "Fibo (16) = "
-    MS " ms\n"
 
 .FUNC Fibo
     ENTER 0
@@ -57,12 +53,7 @@ node:
     RET
 
 .MAIN
-    ; locals: start, a long at 0 (BP+0 to BP-3)
-    ENTER 4
-    SYSCALL Time.Millis ; start = millis()
-    PUSHZQ ZP.TOP0
-    POPLQ 0
-
+    ENTER 0
     PUSHW0              ; sum = 0
     POPGW GP.Sum
     PUSHB 16
@@ -78,20 +69,5 @@ node:
     SYSCALL Long.Print
     SYSCALL Print.NewLine
 
-    SYSCALL Time.Millis ; "<ms> ms"
-    PUSHZQ ZP.TOP0
-    POPZQ ZP.NEXT0
-    PUSHLQ 0
-    POPZQ ZP.TOP0
-    SYSCALL Long.Sub
-    PUSHZQ ZP.NEXT0
-    POPZQ ZP.TOP0
-    SYSCALL Long.Print
-    PUSHD MS
-    POPZW ZP.STR
-    SYSCALL Print.String
-
-    DROPW
-    DROPW
     LEAVE
     HALT

@@ -60,57 +60,51 @@ public class RegularBenchmarkTests
     public void Sieve()
     {
         string text = Run("Sieve.asm", "SIEVE", Recorded.Sieve);
-        Assert.StartsWith("10 iterations\n\n1899 primes\n", text);
-        Assert.Matches(@"\n\d+ ms\n$", text);
+        Assert.Equal("10 iterations\n\n1899 primes\n", text);
     }
 
     [Fact]
     public void SieveC()
     {
         string text = RunC("sieve.c", Recorded.SieveC);
-        Assert.StartsWith("10 iterations\n\n1899 primes\n", text);
-        Assert.Matches(@"\n\d+ ms\n$", text);
+        Assert.Equal("10 iterations\n\n1899 primes\n", text);
     }
 
     [Fact]
     public void Fibo()
     {
         string text = Run("Fibo.asm", "FIBO", Recorded.Fibo);
-        Assert.StartsWith("Fibo (16) = 987\n", text);
-        Assert.Matches(@"\n\d+ ms\n$", text);
+        Assert.Equal("Fibo (16) = 987\n", text);
     }
 
     [Fact]
     public void Mandelbrot()
     {
         string text = Run("Mandelbrot.asm", "MANDELBRO", Recorded.Mandelbrot);
-        Assert.StartsWith(MandelbrotPicture(), text);
-        Assert.Matches(@"\n\d+ ms\n$", text);
+        Assert.Equal(MandelbrotPicture(), text);
     }
 
     [Fact]
     public void MandelbrotC()
     {
         string text = RunC("mandel.c", Recorded.MandelbrotC);
-        Assert.StartsWith(MandelbrotPicture(), text);
-        Assert.Matches(@"\n\d+ ms\n$", text);
+        Assert.Equal(MandelbrotPicture(), text);
     }
 
     [Fact]
     public void InterfaceAge()
     {
         string text = Run("Crunch.asm", "CRUNCH", Recorded.InterfaceAge);
-        Assert.StartsWith("Starting:\n" + CruncherNumbers() + "\x07\nFinished.\n", text);
+        Assert.Equal("Starting:\n" + CruncherNumbers() + "\x07\nFinished.\n", text);
         Assert.Equal(169, CruncherNumbers().Split(' ', StringSplitOptions.RemoveEmptyEntries).Length);
-        Assert.Matches(@"\n\d+ ms\n$", text);
+
     }
 
     [Fact]
     public void Nrl()
     {
         string text = Run("NRL.asm", "NRL", Recorded.Nrl);
-        Assert.StartsWith("Noel's RetroLab Benchmark\n..........\n500500\n", text);
-        Assert.Matches(@"\n\d+ ms\n\d+ seconds\n$", text);
+        Assert.Equal("Noel's RetroLab Benchmark\n..........\n500500\n", text);
     }
 
     /// <summary>The picture the Mandelbrot listing draws, computed here in C#, the listing's C line for line.</summary>
@@ -164,12 +158,12 @@ public class RegularBenchmarkTests
     /// <summary>The cycles in Benchmarks/README.md (14 MHz).</summary>
     internal static class Recorded
     {
-        public const long Sieve = 10_596_761;
-        public const long Fibo = 127_776;
-        public const long Mandelbrot = 58_324_155;
-        public const long InterfaceAge = 55_460_766;
-        public const long Nrl = 1_458_844;
-        public const long SieveC = 12_448_913;
-        public const long MandelbrotC = 63_713_300;
+        public const long Sieve = 10_587_072;
+        public const long Fibo = 120_531;
+        public const long Mandelbrot = 58_277_732;
+        public const long InterfaceAge = 55_449_900;
+        public const long Nrl = 1_436_148;
+        public const long SieveC = 12_558_530;
+        public const long MandelbrotC = 64_831_855;
     }
 }

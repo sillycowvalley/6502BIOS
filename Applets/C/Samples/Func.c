@@ -6,10 +6,7 @@ int fibo(int n) {
 }
 
 void main() {
-    long start = millis();
     int f = 12;
     int total = fibo(f);
-    long elapsed = millis() - start;
     printf("Fibo(%d)=%d\n", f, total);
-    printf("Elapsed: %ld ms\n", elapsed);
 }

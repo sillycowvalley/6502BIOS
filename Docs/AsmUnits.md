@@ -197,18 +197,17 @@ the plain build lays them out. Long branches and jumps are relaxed already.
 ## Figures
 
 These figures are at 14 MHz on the v2 board, from `BenchmarkTests` and `AsmTests.ArenaLeft`.
-The last column is asm before pre-built units, with today's cc.
 
-| | Without | With pre-built units | Before |
-|---|---:|---:|---:|
-| `cc hello` (cc, cc2, then asm) | 2,715,556 cycles | 2,869,338 | |
-| asm `sieve.asm` | 4,751,298 (0.34 s) | 4,875,164 (0.35 s) | 4,740,515 |
-| asm `snake.asm` | 25,725,126 (1.84 s) | 21,809,464 (1.56 s) | 25,830,926 |
-| asm `fmandel.asm` | 24,055,338 (1.72 s) | 18,977,808 (1.36 s) | 24,029,663 |
-| Free after `hello.asm` | 33,534 bytes | 33,326 | 35,070 |
-| Free after `sieve.asm` | 30,798 | 30,590 | 32,378 |
-| Free after `snake.asm` | 11,160 | 13,785 | 13,000 |
-| Free after `fmandel.asm` | 9,756 | 14,196 | 11,392 |
+| | Without | With pre-built units |
+|---|---:|---:|
+| `cc hello` (cc, cc2, then asm) | 2,715,556 cycles | 2,869,338 |
+| asm `sieve.asm` | 4,330,362 (0.31 s) | 4,454,275 (0.32 s) |
+| asm `snake.asm` | 25,725,126 (1.84 s) | 21,809,464 (1.56 s) |
+| asm `fmandel.asm` | 23,672,507 (1.69 s) | 18,525,106 (1.32 s) |
+| Free after `hello.asm` | 33,022 bytes | 32,814 |
+| Free after `sieve.asm` | 30,517 | 30,309 |
+| Free after `snake.asm` | 10,648 | 13,273 |
+| Free after `fmandel.asm` | 9,475 | 13,915 |
 
 asm's code is 13,202 bytes and ends at 0x3E91, so its arena starts at 0x3F00.
 
@@ -218,8 +217,8 @@ reads each listed unit's source (open already) once for its checksum, looks up i
 reads each unit the image depends on once for its checksum (`zeropage.asm`, 12 KB, for Float or
 Long; `czp.asm`, 1.7 KB, for CMath or COled). Every lookup reads the card's directory up to the
 file, so the image files, the list and the folders of `/usr/lib` also make lookups a little
-slower, cc's and cc2's included. A large unit repays that cost many times over: `fmandel` builds 21%
-faster than before and has 2.7 KB more free.
+slower, cc's and cc2's included. A large unit repays that cost many times over: `fmandel` builds 22%
+faster with them than without and has 4,440 bytes more free.
 
 ## Open issues
 
