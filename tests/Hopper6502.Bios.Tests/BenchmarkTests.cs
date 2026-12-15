@@ -189,9 +189,9 @@ public class BenchmarkTests
         public const long CcHello = 2_976_598;
         public const long CcHelloImages = 3_134_917;
         public const long RunHello = 66_715;
-        public const long Vasm = 330_652;
-        public const long VasmSieve = 779_117;
-        public const long Vm = 309_452;
+        public const long Vasm = 330_784;
+        public const long VasmSieve = 779_662;
+        public const long Vm = 309_762;
         public const long Math = 1_495_642;
         public const long Heap = 42_386_101;
         public const long EditOpen = 1_343_315;

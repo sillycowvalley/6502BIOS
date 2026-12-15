@@ -258,6 +258,32 @@ public class HopperCompilerTests
         Refused(body, message, "    Change(<int> l) { l.Append(1); }\n");
     }
 
+    private const string Delegates = """
+            delegate int Operation(int a, int b);
+            delegate Notify(string s);
+            int Add(int a, int b) { return a + b; }
+        """;
+
+    [Theory]
+    [InlineData("Operation op = Add;", "PUSHA Probe.Add\n    STL 0")]
+    [InlineData("Operation op = Add;\n int r = op(1, 2);", "PUSHL 0\n    CALLI")]
+    [InlineData("Operation[2] ops;", "ANEW 2")]
+    public void DelegatesCompile(string body, string code)
+    {
+        string vasm = System.Text.RegularExpressions.Regex.Replace(Compiles(body, Delegates).Vasm, "    ;[^\n]*", "");
+        Assert.Contains(code, vasm);
+    }
+
+    [Theory]
+    [InlineData("int x = 1;\n x();", "a int cannot be called")]
+    [InlineData("Notify n = IO.Write;", "a runtime service cannot become a delegate")]
+    [InlineData("Operation op = Add;\n _ = op(1);", "takes 2 arguments")]
+    [InlineData("Operation op = Add;\n op(1, 2);", "use it, or discard it")]
+    public void DelegateMistakesAreRefused(string body, string message)
+    {
+        Refused(body, message, Delegates);
+    }
+
     [Fact]
     public void AMissingUnitIsNamed()
     {

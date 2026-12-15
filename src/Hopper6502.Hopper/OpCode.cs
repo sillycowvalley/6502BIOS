@@ -61,7 +61,7 @@ public enum OpCode : ushort
     WIDEN = 0x11A, WIDENU = 0x11C, NARROWI = 0x11E, NARROWU = 0x120,
     BIOS = 0x122, PUSHZP = 0x124, STZP = 0x126, READB = 0x128, WRITEB = 0x12A, READW = 0x12C, WRITEW = 0x12E,
     RNEW = 0x130, RGET = 0x132, RSETL = 0x134, RSETG = 0x136,
-    LNEW = 0x138, LGET = 0x13A, LSET = 0x13C, LAPP = 0x13E, LINS = 0x140, LREM = 0x142, LCLR = 0x144,
+    LNEW = 0x138, LGET = 0x13A, LSET = 0x13C, LAPP = 0x13E, LINS = 0x140, LREM = 0x142, LCLR = 0x144, CALLI = 0x146,
 }
 
 /// <summary>The services <c>SYS</c> calls, by number.</summary>
@@ -89,7 +89,7 @@ public enum Fault : byte
 {
     ListIndex = 0x01, ArrayIndex = 0x02, DivisionByZero = 0x04, StringIndex = 0x05,
     CallStackOverflow = 0x06, ValueStackOverflow = 0x07, Conversion = 0x08,
-    NoService = 0x0A, Internal = 0x0B, OutOfMemory = 0x0C, Overflow = 0x0D, User = 0x0E,
+    NoService = 0x0A, Internal = 0x0B, OutOfMemory = 0x0C, Overflow = 0x0D, User = 0x0E, NoDelegate = 0x0F,
 }
 
 /// <summary>Each opcode's operand.</summary>

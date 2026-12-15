@@ -415,6 +415,40 @@ public class HopperTests
     }
 
     [Fact]
+    public void DelegatesCallTheirMethods()
+    {
+        Assert.Equal("7 12 hi! 30 3 x! true false\n", Run("""
+            Operation op = Add;
+            IO.Write(op(3, 4).ToString() + " ");
+            op = Mul;
+            IO.Write(op(3, 4).ToString() + " ");
+            Notify n = Shout;
+            n("hi");
+            Operation[2] ops;
+            ops[0] = Add;
+            ops[1] = Mul;
+            IO.Write(ops[1](5, 6).ToString() + " ");
+            <Operation> actions;
+            actions.Append(Add);
+            IO.Write(actions[0](1, 2).ToString() + " ");
+            Handler h;
+            h.on = Shout;
+            h.on("x");
+            Operation same = Mul;
+            IO.Write((op == same).ToString() + " ");
+            IO.WriteLn((op == ops[0]).ToString());
+            """, """
+                delegate int Operation(int a, int b);
+                delegate Notify(string s);
+                record Handler { Notify on; }
+
+                int Add(int a, int b) { return a + b; }
+                int Mul(int a, int b) { return a * b; }
+                Shout(string s) { IO.Write(s + "! "); }
+            """));
+    }
+
+    [Fact]
     public void EnumsAndFlags()
     {
         Assert.Equal("green 6 bold+under true 3 red blue 4\n", Run("""
@@ -462,6 +496,12 @@ public class HopperTests
     public void FaultsStopTheProgram(string body, string fault)
     {
         Assert.StartsWith($"fault 0x{fault} at 0x", Run(body).TrimStart());
+    }
+
+    [Fact]
+    public void ADelegateThatHoldsNoneFaults()
+    {
+        Assert.StartsWith("fault 0x0F at 0x", Run("Action a;\n a();", "    delegate Action();\n").TrimStart());
     }
 
     [Fact]

@@ -18,7 +18,7 @@ A program has the BIOS's VM flag, so the shell runs `sieve` as `vm sieve`.
 
 | Part | Bytes |
 |---|---:|
-| `vm` | 12,469 |
+| `vm` | 12,552 |
 | `vasm` | 5,793 |
 
 ## The machine
@@ -264,6 +264,7 @@ Behind `EXT`:
 | `0x40` | `LINS` | k | Reference, index, value: the value put in at the index |
 | `0x42` | `LREM` | k | Reference, index: the element taken out |
 | `0x44` | `LCLR` | k | Reference: the list emptied |
+| `0x46` | `CALLI` | | Calls the method whose address is *t* (a delegate), popped; 0 faults 0x0F |
 
 ## Services
 
@@ -312,6 +313,7 @@ wherever it is.
 | 0x0B | The VM's pages could not be taken |
 | 0x0C | Out of memory |
 | 0x0D | Overflow, or a value out of range |
+| 0x0F | A call through a delegate that holds none (`CALLI` of 0) |
 | 0x11 | The BIOS refused (`Chain`) |
 | other | `Die`'s code |
 
@@ -359,7 +361,7 @@ The samples (`Applets/VM/Samples`, `/usr/src/vasm` on the board), from the Enter
 
 | Program | Cycles | Seconds |
 |---|---:|---:|
-| `hello` | 309,452 | 0.021 |
+| `hello` | 309,762 | 0.021 |
 | `fibo` (Fibo(16), 3193 calls) | 2,715,945 | 0.18 |
 | `sieve` (10 iterations) | 217,878,697 | 14.78 |
 | `mandel` | 98,029,351 | 6.65 |

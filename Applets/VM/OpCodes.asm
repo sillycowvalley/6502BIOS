@@ -168,6 +168,7 @@ unit OpCodes
         LINS     = 0x40,
         LREM     = 0x42,
         LCLR     = 0x44,
+        CALLI    = 0x46,
     }
 
     // What follows an opcode (src/Hopper6502.Hopper/OpCode.cs's Operand)
@@ -319,6 +320,7 @@ unit OpCodes
         ExtOpCode.LINS,  Arguments.Byte | Arguments.Extended,     4, 'L','I','N','S',
         ExtOpCode.LREM,  Arguments.Byte | Arguments.Extended,     4, 'L','R','E','M',
         ExtOpCode.LCLR,  Arguments.Byte | Arguments.Extended,     4, 'L','C','L','R',
+        ExtOpCode.CALLI, Arguments.None | Arguments.Extended,     5, 'C','A','L','L','I',
         OpCode.PUSHC,    Arguments.Address,  5, 'P','U','S','H','C',
         OpCode.JEQ,      Arguments.Relative, 3, 'J','E','Q',
         OpCode.JNE,      Arguments.Relative, 3, 'J','N','E',

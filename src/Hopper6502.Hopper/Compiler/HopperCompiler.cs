@@ -69,6 +69,14 @@ public sealed partial class HopperCompiler
         public Dictionary<string, long>? Members { get; set; }
     }
 
+    /// <summary>A delegate type and its signature.</summary>
+    private sealed class DelegateInfo : TypeInfo
+    {
+        public required DelegateDecl Decl { get; init; }
+        public List<ParamInfo>? Params { get; set; }
+        public HType Result { get; set; } = HType.Void;
+    }
+
     /// <summary>A member of a record: its type and its first slot.</summary>
     private sealed record RecordMember(string Name, HType Type, int Slot);
 
@@ -258,6 +266,11 @@ public sealed partial class HopperCompiler
                 Unit = unit, Decl = t, Type = HType.Named(t.IsFlags ? TypeKind.Flags : TypeKind.Enum, unit.Name, t.Name),
             };
         }
+        foreach (var t in unit.File.Decls.OfType<DelegateDecl>())
+        {
+            if (unit.Types.ContainsKey(t.Name) || unit.Consts.ContainsKey(t.Name)) throw Error(t.Place, $"'{t.Name}' is already declared");
+            unit.Types[t.Name] = new DelegateInfo { Unit = unit, Decl = t, Type = HType.Named(TypeKind.Delegate, unit.Name, t.Name) };
+        }
         foreach (var t in unit.File.Decls.OfType<RecordDecl>())
         {
             if (unit.Types.ContainsKey(t.Name) || unit.Consts.ContainsKey(t.Name)) throw Error(t.Place, $"'{t.Name}' is already declared");
@@ -395,6 +408,23 @@ public sealed partial class HopperCompiler
         return members;
     }
 
+    /// <summary>The delegate type's parameters and result.</summary>
+    private DelegateInfo SignatureOf(HType t)
+    {
+        var d = (DelegateInfo)unitsByName[t.UnitName].Types[t.Name![(t.Name!.IndexOf('.') + 1)..]];
+        if (d.Params != null) return d;
+        var parameters = new List<ParamInfo>();
+        foreach (var p in d.Decl.Params)
+        {
+            var type = TypeOf(p.Type, d.Unit, allowSize: false);
+            if (p.IsRef && (type.Slots != 1 || type.IsObject)) throw Error(p.Place, "a ref parameter of this type is not supported yet");
+            parameters.Add(new ParamInfo(p.Name, type, p.IsRef));
+        }
+        d.Result = d.Decl.Result == null ? HType.Void : TypeOf(d.Decl.Result, d.Unit, allowSize: false);
+        d.Params = parameters;
+        return d;
+    }
+
     private RecordInfo RecordOf(HType t) => (RecordInfo)unitsByName[t.UnitName].Types[t.Name![(t.Name!.IndexOf('.') + 1)..]];
 
     private HType TypeOf(TypeSyntax t, UnitInfo unit, bool allowSize)
@@ -410,7 +440,7 @@ public sealed partial class HopperCompiler
         var simple = Simple(t.Name) ?? FindType(t.Name, unit, t.Place)?.Type
             ?? throw Error(t.Place, $"the type '{t.Name}' is not supported yet");
         if (!t.IsArray) return simple;
-        if (simple.Kind is not (TypeKind.Bool or TypeKind.Byte or TypeKind.Char or TypeKind.UInt or TypeKind.Int or TypeKind.Enum or TypeKind.Flags))
+        if (simple.Kind is not (TypeKind.Bool or TypeKind.Byte or TypeKind.Char or TypeKind.UInt or TypeKind.Int or TypeKind.Enum or TypeKind.Flags or TypeKind.Delegate))
             throw Error(t.Place, $"an array's elements are bool, byte, char, uint or int, not {simple}");
         int size = 0;
         if (t.Size != null)
@@ -427,7 +457,8 @@ public sealed partial class HopperCompiler
     }
 
     private static ElementType ElementOf(HType array) =>
-        array.Element!.Kind is TypeKind.UInt or TypeKind.Int or TypeKind.Enum or TypeKind.Flags ? ElementType.Word : ElementType.Byte;
+        array.Element!.Kind is TypeKind.UInt or TypeKind.Int or TypeKind.Enum or TypeKind.Flags or TypeKind.Delegate
+            ? ElementType.Word : ElementType.Byte;
 
     // ---- the output ----
 
