@@ -54,18 +54,15 @@ unit CMath
             if (C)
             {
                 CLC
-                LDA r32
-                ADC ZP.NEXT0
-                STA r32
-                LDA r32+1
-                ADC ZP.NEXT1
-                STA r32+1
-                LDA r32+2
-                ADC ZP.NEXT2
-                STA r32+2
-                LDA r32+3
-                ADC ZP.NEXT3
-                STA r32+3
+                LDX #0xFC                   // -4 up to 0: INX keeps C, the carry
+                loop
+                {
+                    LDA r32+4, X
+                    ADC ZP.NEXT0+4, X
+                    STA r32+4, X
+                    INX
+                    if (Z) { break; }
+                }
             }
             ASL ZP.NEXT0
             ROL ZP.NEXT1
@@ -602,26 +599,12 @@ unit CMath
     }
 
     // NEXT's byte X = itself / TOP0 (a divisor under 256), with the remainder A (under TOP0)
-    // coming in and going out: 8 passes, each quotient bit shifted in as a dividend bit shifts out.
-    // A divisor under 128 cannot take the remainder past 8 bits. Munts: Y
+    // coming in and going out: 8 passes, each quotient bit shifted in as a dividend bit shifts
+    // out (the first shifts in C, which the last shifts out), the remainder 9 bits at most.
+    // Munts: Y
     dividePasses()
     {
         LDY #8
-        BIT ZP.TOP0
-        if (PL)
-        {
-            loop
-            {
-                ROL ZP.NEXT0, X         // (the first: C is shifted out by the last)
-                ROL A
-                CMP ZP.TOP0
-                if (C) { SBC ZP.TOP0 }  // C stays set: a quotient bit
-                DEY
-                if (Z) { break; }
-            }
-            ROL ZP.NEXT0, X
-            return;
-        }
         loop
         {
             ROL ZP.NEXT0, X
@@ -634,7 +617,7 @@ unit CMath
             else
             {
                 CMP ZP.TOP0
-                if (C) { SBC ZP.TOP0 }
+                if (C) { SBC ZP.TOP0 }  // C stays set: a quotient bit
             }
             DEY
             if (Z) { break; }
@@ -643,9 +626,8 @@ unit CMath
     }
 
     // NEXT0-X = NEXT0-X / TOP0 (a divisor under 256), A = the remainder: a byte at a time,
-    // from NEXT's byte X down, the remainder in A (C its 9th bit). Leading zero bytes are
-    // skipped, and the first byte under the divisor starts the remainder: no passes for either.
-    // Munts: X, Y
+    // from NEXT's byte X down (dividePasses). Leading zero bytes are skipped, and the first byte
+    // under the divisor starts the remainder: no passes for either. Munts: X, Y
     divideBytes()
     {
         loop
@@ -670,28 +652,7 @@ unit CMath
         }
         loop
         {
-            LDY #8
-            loop
-            {
-                ASL ZP.NEXT0, X
-                ROL A
-                if (C)
-                {
-                    SBC ZP.TOP0         // (C set: no borrow in)
-                    INC ZP.NEXT0, X
-                }
-                else
-                {
-                    CMP ZP.TOP0
-                    if (C)
-                    {
-                        SBC ZP.TOP0
-                        INC ZP.NEXT0, X
-                    }
-                }
-                DEY
-                if (Z) { break; }
-            }
+            dividePasses();
             DEX
             if (MI) { break; }
         }
