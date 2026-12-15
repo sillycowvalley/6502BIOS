@@ -52,7 +52,7 @@ only sharing, checked arithmetic, faults never silent. Where this board differs,
 ### 1.3 Faults
 
 A fault stops the program, prints `fault 0xNN` and where (the method and the offset of the
-instruction; the source line once a side-car is there, open issue 5) and leaves the exit status
+instruction; the source line once a side-car is there, open issue 3) and leaves the exit status
 `Failed` ([Shell.md](Shell.md#exit-status)). The codes are Reggie's (`Hopper_Language.md` §10):
 
 | Code | Fault | Code | Fault |
@@ -98,7 +98,13 @@ Out: `Screen`, `Keyboard`, `Serialize`, `Runtime.Execute` (the BIOS runs one pro
 ## 2. The virtual machine
 
 `Applets/Hopper/vm.asm`, Hopper Assembly, in `/bin` as `vm`. It replaces today's `vm`
-(`Applets/VM`); `vasm` becomes the bytecode assembler for hand-written tests (open issue 1).
+(`Applets/VM`) and takes its name and the VM flag:
+
+| Today | From stage 1 |
+|---|---|
+| `vm` runs `.vma` programs | `vm` runs Hopper programs; the `.vma` programs are rewritten for the new bytecode or retired |
+| `vasm` assembles `.vma` | `vasm` assembles the new bytecode: hand-written tests of the VM, as Reggie's `hbc` is |
+| The VM column of [Benchmarks/README.md](../Benchmarks/README.md#the-same-work-in-three-languages) | The Hopper column: the benchmarks in Hopper, run by the new `vm` |
 
 ### 2.1 Registers
 
@@ -180,7 +186,7 @@ a prefix for a second table.
 ### 2.5 Objects, counts and copy-on-write
 
 Every object is one block from the BIOS's heap (`MemAllocate`, `MemFree`; the VM gets an
-allocator of its own only if a measurement asks for one, open issue 3):
+allocator of its own only if a measurement asks for one, open issue 1):
 
 | Offset | Holds |
 |---|---|
@@ -360,21 +366,14 @@ estimate here.
 
 ## 8. Open issues
 
-1. **Today's `vm` and `vasm`.** The new `vm` takes the name and the VM flag, so the `.vma`
-   samples and the VM column of [Benchmarks/README.md](../Benchmarks/README.md#the-same-work-in-three-languages)
-   stop running when stage 1 lands. Proposed: `vasm` is rewritten as the assembler for the new
-   bytecode (hand-written tests of the VM, as Reggie's `hbc` is), and the VM column becomes the
-   Hopper column. Not yet decided.
-2. **The float part's loading** ([§2.8](#28-the-optional-float-part)) against one VM that
-   always carries `float` (4.5 KB more for every program). Proposed: the part; to be decided in stage 2.
-3. **The heap**: the BIOS's `MemAllocate` clears every block and walks a free list; reference
+1. **The heap**: the BIOS's `MemAllocate` clears every block and walks a free list; reference
    counts allocate and free often. Stage 1 measures it against a VM allocator of its own.
-4. **The register plan** ([§2.1](#21-registers)): the self-modified dispatch (X for the stack)
+2. **The register plan** ([§2.1](#21-registers)): the self-modified dispatch (X for the stack)
    against `JMP [table, X]` with the stack pointer in zero page. Stage 1 measures both on the sieve
    and Fibo.
-5. **Faults on the board** name the method and offset; naming the source line needs the line
+3. **Faults on the board** name the method and offset; naming the source line needs the line
    map beside the program (`NAME.hsm`, stage 5).
-6. **Library units compiled every time** by `hc`/`hc2`: if a compile of a program with
+4. **Library units compiled every time** by `hc`/`hc2`: if a compile of a program with
    `System` is too slow, units get kept compiled images, as `asm`'s `.u` images are (Reggie A38).
-7. **The board compiler's room**: if `hc2` does not fit 25 KB with its tables, a third pass
+5. **The board compiler's room**: if `hc2` does not fit 25 KB with its tables, a third pass
    (linking) is added, as Reggie's compilers have.
