@@ -2,7 +2,7 @@ namespace Hopper6502;
 
 /// <summary>
 /// Which keys a page in the browser leaves to the browser (the board page and the IDE in the
-/// browser, through their wwwroot/pagekeys.js). Avalonia in the browser keeps every key it is
+/// browser, through their wwwroot/page.js). Avalonia in the browser keeps every key it is
 /// sent, so a key the browser needs (reload, full screen, the developer tools, zoom, tabs, back)
 /// must not be sent to it. Keys are named as the browser names them (KeyboardEvent.code: "F5",
 /// "KeyR", "Equal", "ArrowLeft"); modifiers are <see cref="Ctrl"/> | <see cref="Shift"/> | <see cref="Alt"/>.

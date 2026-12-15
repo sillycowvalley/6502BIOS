@@ -39,7 +39,8 @@
     <Compile Include="..\Hopper6502.Browser\PageKeys.cs" Link="PageKeys.cs" />
     <Compile Include="..\Hopper6502.Browser\WebSerialLink.cs" Link="WebSerialLink.cs" />
     <Content Include="..\Hopper6502.Browser\wwwroot\serial.js" Link="wwwroot\serial.js" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="..\Hopper6502.Browser\wwwroot\pagekeys.js" Link="wwwroot\pagekeys.js" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\Hopper6502.Browser\wwwroot\page.js" Link="wwwroot\page.js" CopyToOutputDirectory="PreserveNewest" />
+    <Compile Include="..\Hopper6502.Browser\ConsoleMarker.cs" Link="ConsoleMarker.cs" />
     <Content Include="..\Hopper6502.Browser\wwwroot\cardstore.js" Link="wwwroot\cardstore.js" CopyToOutputDirectory="PreserveNewest" />
     <AvaloniaResource Include="..\Hopper6502.Browser\Assets\Fonts\*.ttf" Link="Assets\Fonts\%(Filename)%(Extension)" />
     <Content Include="..\Hopper6502.Ui\Assets\hopper.png" Link="wwwroot\hopper.png" CopyToOutputDirectory="PreserveNewest" />

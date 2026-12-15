@@ -438,6 +438,11 @@ the BIOS holds RTS off. The right-click menu has Copy, Paste and Clear, in the e
 
 Both consoles carry the UI Automation id `RecorderConsole`: TTLSim's video Recorder finds the one
 on screen by it, to zoom its copy of the IDE's window to the console ([ + ] in its controls).
+In the browser (the IDE at `ide/` and the board page) the console is drawn on a canvas, so the
+page keeps an empty, see-through element with the HTML id `RecorderConsole` over the emulator's
+console (`ConsoleMarker`, `wwwroot/page.js`): Chrome and Edge give Windows' UI Automation an
+element's id as its AutomationId. For the Recorder, name the browser's window in the episode
+("Google Chrome" matches "Hopper 6502 SBC - Google Chrome").
 
 ![The EDIT applet in the console](Images/ide-edit-applet.png)
 
