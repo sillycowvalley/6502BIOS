@@ -107,18 +107,17 @@ unit PRuntime
         bios();
     }
 
-    // prMag = -prMag
+    // prMag = -prMag (X from 0xFC up to 0: INX keeps the borrow in C)
     negateMag()
     {
         SEC
-        LDX #0
+        LDX #0xFC
         loop
         {
             LDA #0
-            SBC prMag0, X
-            STA prMag0, X
+            SBC prMag0+4, X
+            STA prMag0+4, X
             INX
-            CPX #4
             if (Z) { break; }
         }
     }
@@ -217,14 +216,13 @@ unit PRuntime
         if (MI)
         {
             SEC
-            LDX #0
+            LDX #0xFC                       // up to 0: INX keeps the borrow in C
             loop
             {
                 LDA #0
-                SBC ZP.TOP0, X
-                STA ZP.TOP0, X
+                SBC ZP.TOP0+4, X
+                STA ZP.TOP0+4, X
                 INX
-                CPX #4
                 if (Z) { break; }
             }
         }

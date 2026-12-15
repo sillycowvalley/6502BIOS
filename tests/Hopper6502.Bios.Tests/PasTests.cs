@@ -215,6 +215,71 @@ public class PasTests
     /// record type, fields of integer, char, longint, boolean and real, whole-record copies, var
     /// record parameters, and a field passed as a var integer.
     /// </summary>
+    /// <summary>
+    /// div and mod, integer and longint, signed, against C#: sums over dividends from small to
+    /// near the type's end and divisors on both sides of 256 (both truncate toward zero; mod has
+    /// the dividend's sign, as Turbo Pascal). Integer arithmetic wraps at 16 bits, longint at 32.
+    /// </summary>
+    [Fact]
+    public void DivAndMod()
+    {
+        const string source =
+            "program DivMod;\n" +
+            "var a, i, j : integer;\n  s, t, l, m, n : longint;\n" +
+            "begin\n" +
+            "  s := 0;\n" +
+            "  t := 0;\n" +
+            "  for a := -20 to 20 do\n" +
+            "    for j := -300 to 300 do\n" +
+            "      if j <> 0 then\n" +
+            "      begin\n" +
+            "        i := a * 50 + 3;\n" +
+            "        s := s + ((i div j) * 31 + (i mod j));\n" +
+            "        i := a * 1600 + 7;\n" +
+            "        s := s + ((i div j) * 31 + (i mod j));\n" +
+            "        l := a;\n" +
+            "        l := l * 98765 + 13;\n" +
+            "        m := j;\n" +
+            "        n := m * 4099;\n" +
+            "        t := t + (l div m) + (l mod m) + (l div n) + (l mod n)\n" +
+            "      end;\n" +
+            "  WriteLn(s, ' ', t);\n" +
+            "  i := 32767; j := 7; WriteLn(i div j, ' ', i mod j);\n" +
+            "  i := -32768; j := 7; WriteLn(i div j, ' ', i mod j);\n" +
+            "  i := -32768; j := 256; WriteLn(i div j, ' ', i mod j);\n" +
+            "  i := 32767; j := -32768; WriteLn(i div j, ' ', i mod j);\n" +
+            "  l := 2147483647; m := 65536; WriteLn(l div m, ' ', l mod m);\n" +
+            "  l := -2147483647; m := 3; WriteLn(l div m, ' ', l mod m);\n" +
+            "  l := -256; m := -65536; WriteLn(Abs(l), ' ', Abs(m), '|', l:8, '|', m:9, '|')\n" +
+            "end.\n";
+        long s = 0;
+        int t = 0;
+        for (int a = -20; a <= 20; a++)
+            for (int j = -300; j <= 300; j++)
+            {
+                if (j == 0) continue;
+                foreach (int i in new[] { a * 50 + 3, a * 1600 + 7 })
+                    s += (short)((short)((short)(i / j) * 31) + (short)(i % j));
+                int l = a * 98765 + 13, m = j, n = m * 4099;
+                unchecked { t = t + l / m + l % m + l / n + l % n; }
+            }
+        string expected = $"{(int)s} {t}\n" +
+                          $"{32767 / 7} {32767 % 7}\n" +
+                          $"{-32768 / 7} {-32768 % 7}\n" +
+                          $"{-32768 / 256} {-32768 % 256}\n" +
+                          $"{32767 / -32768} {32767 % -32768}\n" +
+                          $"{2147483647 / 65536} {2147483647 % 65536}\n" +
+                          $"{-2147483647 / 3} {-2147483647 % 3}\n" +
+                          "256 65536|    -256|   -65536|\n";
+
+        var board = Board(("usr/src/pas/divmod.pas", source));
+        string built = Compile(board, "divmod");
+        Assert.True(board.Disk.AllFiles().Any(f => f.Path == "/usr/src/pas/divmod"), built);
+        string text = board.Command("divmod", 4_000_000_000).Replace("\r", "");
+        log.WriteLine(text);
+        Assert.Equal(expected, text);
+    }
+
     [Fact]
     public void Records()
     {

@@ -212,7 +212,7 @@ The benchmarks, Ken's listings unchanged, against assembly and C
 - A call moves `FP` twice and loads its parameters through `[FP], Y`, and a function's result
   goes through its frame: Fibo is 6.6 times assembly.
 - A multiply by a constant that is not a power of two calls `CMath.Mul16` (cc makes it shifts
-  and adds); Mandelbrot is 1.02 times C.
+  and adds); Mandelbrot is 1.03 times C.
 - A `for` variable must be a global; routines' arrays are not taken.
 - Real literals are not taken, and `Write(r)` without `:w:d` writes 6 decimals rather than Turbo
   Pascal's E notation.
