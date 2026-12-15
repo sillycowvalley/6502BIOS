@@ -64,6 +64,33 @@ public class FloatTests
         // of two (Mul copies the other mantissa) and mantissas 0x808000 and 0x800080 (not powers)
         cases.AddRange(new[] { (float.MaxValue, 2f), (2f, float.MaxValue), (1.2e-38f, 0.5f), (0.5f, 1.2e-38f),
             (-1.5e-38f, 0.25f), (3e38f, -4f), (1.00390625f, 1.00390625f), (1.0000152587890625f, -1.0000152587890625f) });
+        // Mul's quarter squares: squares (x * x and x * -x), ties (odd mantissas whose product is
+        // 25 bits wide: the bit below the result is the last one), products near the largest
+        // and the smallest normal numbers, and powers of two whose products leave the range
+        foreach (float x in new[] { 1.0f, 3.0f, 0.1f, 1.9999999f, 1.0000001f, 1.5f, 1e19f, 1.8446743e19f, 1.0842021e-19f, 1e-19f, 0.70710677f, 1.4142135f })
+        {
+            cases.Add((x, x));
+            cases.Add((-x, x));
+        }
+        for (int i = 0; i < 40; i++)
+        {
+            float x = (float)((random.NextDouble() * 2 - 1) * Math.Pow(2, random.Next(-60, 60)));
+            cases.Add((x, x));
+        }
+        for (int i = 0; i < 40; i++)
+        {
+            int m1 = random.Next(1 << 11, 1 << 13) | 1;
+            long low = ((1L << 24) + m1 - 1) / m1, high = ((1L << 25) - 1) / m1;
+            long m2 = random.NextInt64(low, high + 1) | 1;
+            if (m1 * m2 < 1L << 24 || m1 * m2 >= 1L << 25) continue;
+            float a = m1 * (float)Math.Pow(2, random.Next(-30, 10)), b = m2 * (float)Math.Pow(2, random.Next(-40, 0));
+            cases.Add(i % 2 == 0 ? (a, b) : (-a, b));
+        }
+        cases.AddRange(new[] { (float.MaxValue / 1.5f, 1.5f), (float.MaxValue / 1.5f, 1.5000001f), (1.8446743e19f, 1.8446743e19f),
+            (1.8446744e19f, 1.8446744e19f), (1.0842022e-19f, 1.0842022e-19f), (1.0842021e-19f, 1.0842021e-19f), (1.1754944e-38f, 1.0000001f),
+            (2.3509887e-38f, 0.5f), (1e-20f, 1e-20f), (3e19f, 3e19f),
+            (float.MaxValue, 1.0000001f), (1.17549435e-38f, 2.0f),
+            (8.507059e37f, 4.0f), (8.507059e37f, 2.0f), (1.7014118e38f, 2.0f), (-1.1754944e-38f, 0.5f) });
         foreach (float c in new[] { 2.0f, 0.75f, 0.0234375f, 3f, -0.5f, 1.5f, 1.0f, 1.00390625f, 1.0000152587890625f, 1024f })
             for (int i = 0; i < 6; i++)
             {
@@ -73,8 +100,12 @@ public class FloatTests
         return cases;
     }
 
-    [Fact]
-    public void FloatCallsMatchDotNet()
+    /// <summary>The calls, with Mul by the quarter-square tables (or, with <paramref name="full"/>, the heap filled
+    /// first: Mul has no room for them and shifts and adds), and AddTo, SubTo and MulTo into TOP.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void FloatCallsMatchDotNet(bool full)
     {
         var cases = Cases();
         var m = new BiosMachine(boot: false);
@@ -87,7 +118,7 @@ public class FloatTests
         }
         m.Disk.Write("FLOATS.DAT", data.ToArray(), false);
         m.Boot();
-        string[] lines = m.Command("systest FLOAT", 4_000_000_000).Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        string[] lines = m.Command(full ? "systest FLOAT F" : "systest FLOAT", 8_000_000_000).Split('\n', StringSplitOptions.RemoveEmptyEntries);
         Assert.Equal(cases.Count, lines.Length);
         for (int i = 0; i < 4; i++) log.WriteLine($"{cases[i].A} {cases[i].B}: {lines[i]}");
         int failures = 0;
@@ -108,6 +139,9 @@ public class FloatTests
             static string B(bool x) => x ? "1" : "0";
             string flags = B(a < b) + B(a == b) + B(a != b) + B(a >= b) + B(a <= b) + B(a > b) + B(a < b);
             if (f[5] != flags) problems.Add($"lt/eq/ne/ge/le/gt/lt {f[5]} expected {flags}");
+            if (!Same(f[6], a + b)) problems.Add($"addto {f[6]} expected {Bits(FlushToZero(a + b)):X8}");
+            if (!Same(f[7], a - b)) problems.Add($"subto {f[7]} expected {Bits(FlushToZero(a - b)):X8}");
+            if (!Same(f[8], a * b)) problems.Add($"multo {f[8]} expected {Bits(FlushToZero(a * b)):X8}");
             if (problems.Count > 0)
             {
                 failures++;

@@ -6,6 +6,8 @@ unit CFloat
     // into NEXT. The compares (Float.LT ...) are called directly: NEXT op TOP, C set if it holds.
     uses "CZP"
     uses "../../System/Float"
+    uses "../../System/FloatMul"
+    uses "../../System/FloatAdd"
 
     // TOP = the long in TOP as a float
     FromLong()
@@ -24,9 +26,9 @@ unit CFloat
     }
 
     // TOP = NEXT op TOP (Float writes the result to TOP itself)
-    Add() { LDX # Float.ToTop  Float.AddTo(); }
-    Sub() { LDX # Float.ToTop  Float.SubTo(); }
-    Mul() { LDX # Float.ToTop  Float.MulTo(); }
+    Add() { LDX # Float.ToTop  FloatAdd.AddTo(); }
+    Sub() { LDX # Float.ToTop  FloatAdd.SubTo(); }
+    Mul() { LDX # Float.ToTop  FloatMul.MulTo(); }
     Div() { Float.Div(); nextToTop(); }
 
     // printf's %f: prints the float in TOP with A digits after the point
