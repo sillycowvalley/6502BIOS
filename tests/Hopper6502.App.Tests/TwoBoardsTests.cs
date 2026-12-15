@@ -32,6 +32,9 @@ public class TwoBoardsTests
         Assert.Equal(AssemblerOptions.HopperSbcV2Defines, new AppSettings().BoardDefines);
         Assert.Equal(new[] { "CPU_14MHZ", "W65C22_VIA", "UART_16C550" }, new AppSettings { Board = BoardModel.V2 }.BoardDefines);
         Assert.Equal(new[] { "CPU_8MHZ", "W65C22_VIA", "UART_16C550" }, new AppSettings { Board = BoardModel.V2, V2ClockMHz = 8 }.BoardDefines);
+        Assert.Equal(new[] { "CPU_10MHZ", "W65C22_VIA", "UART_16C550" }, new AppSettings { Board = BoardModel.V2, V2ClockMHz = 10 }.BoardDefines);
+        Assert.Equal(10_000_000, new AppSettings { V2ClockMHz = 10 }.V2ClockHz);
+        Assert.True(new AppSettings { V2ClockMHz = 10, V2FastJumper = false }.V2FastJumperFitted);   // fitted above 8 MHz
     }
 
     [Fact]

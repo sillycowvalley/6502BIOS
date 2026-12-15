@@ -132,6 +132,8 @@ public class MainWindowTests
         Pump(window, () => window.Console.ScreenText().Contains("write and read: OK"));
         Assert.False(window.Session!.FastJumper);
         window.StopSession();
+        window.ChooseClock(10);                                      // 10 MHz always has the jumper too
+        Assert.Equal("Hopper 6502 SBC v2, 10 MHz, FAST fitted", window.BoardModelDescription);
         window.ChooseClock(14);                                      // 14 MHz always has the jumper
         Assert.Equal("Hopper 6502 SBC v2, 14 MHz", window.BoardModelDescription);
         window.ChooseFastJumper(true);
@@ -336,7 +338,7 @@ public class MainWindowTests
         Assert.True(window.Start(debugging: false));
         Assert.Equal(MainView.DebugMode.RunningFree, window.Mode);
         Pump(window, () => window.Console.ScreenText().EndsWith("$", StringComparison.Ordinal));
-        Assert.Equal("system ready 1.5", window.Console.RowText(0));
+        Assert.Equal("system ready 1.6", window.Console.RowText(0));
         Assert.Equal("64K RAM, ROM 0xE000-0xFFFF, CF card", window.BoardDescription);
         int free = int.Parse(System.Text.RegularExpressions.Regex.Match(window.Console.RowText(1), @"\d+").Value);
         Assert.True(free > 40000, window.Console.RowText(1));
@@ -391,7 +393,7 @@ public class MainWindowTests
         // the default BIOS is the repository's
         Assert.Equal(TestPaths.Bios, RomImage.FindDefaultBios());
         Assert.Equal("64K RAM, ROM 0xE000-0xFFFF, CF card", window.BoardDescription);
-        Assert.Contains("system ready 1.5", window.Console.ScreenText());
+        Assert.Contains("system ready 1.6", window.Console.ScreenText());
         Screenshot(window, "debugging");
 
         window.StepForTest(StepKind.Over);

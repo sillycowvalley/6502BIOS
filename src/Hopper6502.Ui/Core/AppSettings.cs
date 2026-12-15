@@ -84,17 +84,17 @@ public sealed class AppSettings
     /// <summary>Debug → Board: the Hopper 6502 SBC v2 (CompactFlash, 16550 UART) or v3 (3.3 V, flash).</summary>
     public BoardModel Board { get; set; } = BoardModel.V2;
 
-    /// <summary>Debug → Clock (v2): 14 (the board's clock) or 8 (the bring-up oscillator) MHz.</summary>
+    /// <summary>Debug → Clock (v2): 14 (the board's clock), 10 (slower GALs or SRAMs) or 8 (the bring-up oscillator) MHz.</summary>
     public int V2ClockMHz { get; set; } = 14;
 
     /// <summary>The v2 CPU clock in Hz.</summary>
     [JsonIgnore]
-    public long V2ClockHz => V2ClockMHz == 8 ? HopperSbcV2.BringUpClockHz : HopperSbcV2.FastClockHz;
+    public long V2ClockHz => V2ClockMHz switch { 8 => HopperSbcV2.BringUpClockHz, 10 => HopperSbcV2.SlowPartsClockHz, _ => HopperSbcV2.FastClockHz };
 
     /// <summary>Debug → Clock (v2) → FAST Jumper Fitted: the 14 MHz wait counts at 8 MHz too (the board's default).</summary>
     public bool V2FastJumper { get; set; } = true;
 
-    /// <summary>The FAST jumper the v2 board runs with: always fitted at 14 MHz (open is for 8 MHz only).</summary>
+    /// <summary>The FAST jumper the v2 board runs with: always fitted at 14 and 10 MHz (open is for 8 MHz only).</summary>
     [JsonIgnore]
     public bool V2FastJumperFitted => V2ClockMHz != 8 || V2FastJumper;
 
@@ -162,7 +162,7 @@ public sealed class AppSettings
             var settings = JsonSerializer.Deserialize<AppSettings>(json, Options) ?? new AppSettings();
             if (!Enum.IsDefined(settings.RunMode)) settings.RunMode = RunMode.BiosApplet;
             if (!Enum.IsDefined(settings.Board)) settings.Board = BoardModel.V2;
-            if (settings.V2ClockMHz is not (8 or 14)) settings.V2ClockMHz = 14;
+            if (settings.V2ClockMHz is not (8 or 10 or 14)) settings.V2ClockMHz = 14;
             settings.EditorFontSize = double.IsFinite(settings.EditorFontSize)
                 ? Math.Clamp(settings.EditorFontSize, MinEditorFontSize, MaxEditorFontSize) : 13;
             settings.RecentFiles ??= new();

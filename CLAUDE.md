@@ -72,8 +72,9 @@ loading and saving a file, ls, hex upload), and optimisations must show a cycle 
   definitions in `Benchmarks/README.md`; tests in `tests/Hopper6502.Bios.Tests/RegularBenchmarkTests.cs`.
 - `Interface/`: the binary contract between the BIOS and applets (system call IDs, zero page,
   memory map, limits). Both the BIOS and the applets use these files; change them only with care.
-- `tests/TestData`: test inputs only: `Applets/Hello` (a small test applet) and `BoardV2` (the v2
-  CompactFlash test ROM, `CfTest.asm`).
+- `tests/TestData`: test inputs only: `Applets/Hello` (a small test applet), `BoardV2` (the v2
+  CompactFlash test ROM, `CfTest.asm`) and `CMath` (the C runtime's divide as it was, the reference
+  `CMathDivideTests` compares CMath with).
 - `Docs/`: the BIOS API, memory map, hardware, shell, assembler language (`Docs/Assembler.md`) and
   emulator API (`Docs/Emulator.md`).
 - `Docs/Man/man1/`: the manual's pages, one per program in `/bin` and `sh.1` for the shell's own

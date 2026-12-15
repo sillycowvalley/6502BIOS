@@ -57,6 +57,9 @@ public sealed class HopperSbcV2 : HopperBoard
     /// <summary>The bring-up clock (an 8 MHz oscillator in the same socket).</summary>
     public const long BringUpClockHz = 8_000_000;
 
+    /// <summary>The clock for slower GALs or SRAMs (a 10 MHz oscillator; HopperSBCv2.md, Slower parts).</summary>
+    public const long SlowPartsClockHz = 10_000_000;
+
     /// <summary>The serial line speed the firmware sets (divisor 1 from the 1.8432 MHz crystal).</summary>
     public const int BaudRate = 115200;
 
