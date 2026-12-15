@@ -218,9 +218,17 @@ public sealed class AppletUploader
         return null;
     }
 
+    /// <summary>True when the program is on the card already (no Intel HEX): it is only run.</summary>
+    public bool OnCard => hex.Length == 0;
+
     /// <summary>After the format (or without one): v3 deletes the old copy first; v2 goes straight to hex.</summary>
     private string AfterFormat()
     {
+        if (OnCard)
+        {
+            Stage = UploadStage.Running;
+            return $"{RunCommand}\r";
+        }
         string? delete = Shell.Delete(Name);
         if (delete != null)
         {

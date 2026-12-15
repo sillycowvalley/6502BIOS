@@ -110,6 +110,12 @@ HEX, what the BIOS `HEX` command takes), `Name.bin` (the bytes of the image) and
 listing) beside the program after each good build. Save .hex is on until you untick it; the other
 two are off.
 
+A **Hopper program** (a `.hs` file whose first word is `program`, [Hopper.md](Hopper.md)) is
+built by the IDE's Hopper compiler instead: F7 compiles it, with the units its `uses` name found
+under the Hopper root (the nearest folder above it that holds `Source/System/System.hs`, else the
+repository's `Applets/Hopper`), and Messages says how large it is and whether it uses `float`.
+Errors are listed and the first opened, as for assembly; nothing is written beside it.
+
 **View → Listing** (Ctrl+L) shows the last build's listing in a read-only tab: each method with
 its addresses, bytes and source lines, then the data, the vectors and the symbols. Each build
 refreshes it. Double-click a line of code to go to its source line; the × on the tab, Ctrl+F4 or a
@@ -137,6 +143,12 @@ middle-click closes it.
   Its name on the board is the program's name in lower case, letters and digits, at most 15 of
   them (`NRLBenchmark` becomes `nrlbenchmark`); Messages says so when a longer name is shortened.
   On v3 it is upper case and at most 9, as `NAME.COM` (13 characters), with `HEX NAME`.
+
+A **Hopper program** runs the same way whatever the Run Mode, on the v2 board: the IDE writes
+`hvm` and `hvmf` (built from `Applets/Hopper/VM`) into `/bin` on the emulated card and the program
+at its root, boots the BIOS and types `hvm name` (and the program's arguments) at the prompt; a
+program that uses `float` goes on to `hvmf` by itself. After it ends it stays on the card, and
+typing its name runs it again.
 
 **Applet Arguments…** sets what is typed after the applet's name when the IDE runs it, kept for
 each program: `hello` makes the IDE type `vm hello`, `hello.c` makes it type `cc hello.c`.

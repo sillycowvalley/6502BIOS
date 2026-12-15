@@ -23,6 +23,7 @@ public partial class MainView
     private DebugMap? debugMap;
     private AppletUploader? uploader;
     private AssemblyResult? lastBuild;
+    private Hopper6502.Hopper.Compiler.HopperResult? lastHopper;
     private string? lastProgram;
     private int seenStops;
     private long lastPaneRefresh;
@@ -38,6 +39,9 @@ public partial class MainView
 
     /// <summary>The last build, for tests.</summary>
     internal AssemblyResult? LastBuild => lastBuild;
+
+    /// <summary>The last Hopper program built (F7 on a .hs), or null.</summary>
+    internal Hopper6502.Hopper.Compiler.HopperResult? LastHopperBuild => lastHopper;
 
     /// <summary>The console's screen.</summary>
     internal TerminalModel Console => Terminal.Model;
@@ -151,6 +155,12 @@ public partial class MainView
         }
         if (doc != null && doc.Path != null && doc.OwnerProgram == null && !SamePath(doc.Path, program)) doc.OwnerProgram = program;
         lastProgram = program;
+        if (HopperBuild.IsHopper(program))
+        {
+            BuildHopper(program);
+            return null;
+        }
+        lastHopper = null;
         Report($"Building {Path.GetFileName(program)}…");
         AssemblyResult result;
         try
@@ -187,6 +197,103 @@ public partial class MainView
         RefreshBreakpointMarks();
         if (listingTab != null) ShowListing(activate: false);
         return result;
+    }
+
+    /// <summary>Compiles a Hopper program (a .hs): its messages, and <see cref="LastHopperBuild"/> when it builds.</summary>
+    private Hopper6502.Hopper.Compiler.HopperResult? BuildHopper(string program)
+    {
+        Report($"Building {Path.GetFileName(program)} with the Hopper compiler…");
+        lastBuild = null;
+        Hopper6502.Hopper.Compiler.HopperResult result;
+        try
+        {
+            result = HopperBuild.Build(program, TextOf);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Report($"Build failed: {ex.Message}", MessageLevel.Error);
+            lastHopper = null;
+            return null;
+        }
+        foreach (var m in result.Messages)
+            Report(new MessageItem(m.ToString(), m.Place?.File, m.Place?.Line ?? 0, m.Place?.Column ?? 0, MessageLevel.Error));
+        if (!result.Success)
+        {
+            Report($"Build failed: {result.Messages.Count} error(s). Double-click an error to go to it.", MessageLevel.Error);
+            lastHopper = null;
+            if (result.Messages.FirstOrDefault()?.Place is { } place)
+                GoTo(place.File, Math.Max(1, place.Line), Math.Max(1, place.Column), markError: true);
+            return null;
+        }
+        lastHopper = result;
+        Report(HopperBuild.Summary(result, program));
+        RefreshBreakpointMarks();
+        return result;
+    }
+
+    /// <summary>
+    /// Builds a Hopper program and runs it on a fresh v2 board: the BIOS boots from the card,
+    /// on which hvm and hvmf (built from the repository) and the program have been written, and
+    /// <c>hvm name</c> is typed at its prompt.
+    /// </summary>
+    private bool StartHopper(string program, bool debugging)
+    {
+        if (Settings.Board == BoardModel.V3)
+        {
+            Report("A Hopper program runs on the v2 board (its CompactFlash card): choose Debug → Board → Hopper SBC v2.", MessageLevel.Error);
+            return false;
+        }
+        Build();
+        var result = lastHopper;
+        if (result == null || !SamePath(lastProgram ?? "", program)) return false;
+        var bios = LoadBios();
+        if (bios == null) return false;
+        var vms = HopperBuild.VirtualMachines(TextOf);
+        if (vms.Count < 2)
+        {
+            Report("hvm and hvmf (Applets/Hopper/VM) were not found or do not build: a Hopper program needs them.", MessageLevel.Error);
+            return false;
+        }
+        var board = new EmulatorSession(BoardModel.V2, clockHz: Settings.V2ClockHz, fastJumper: Settings.V2FastJumperFitted, ownThread: Platform.EmulatorThread);
+        var shell = BoardShell;
+        string declared = BuildService.DeclaredName(TextOf(program) ?? "") ?? Path.GetFileNameWithoutExtension(program);
+        string name = shell.ProgramName(declared);
+        try
+        {
+            board.LoadRom(bios.Image, bios.Origin);
+            board.LoadCard(Settings.CardFile);
+            if (board.DiskNeedsFormat) FillBlankCard(board);
+            foreach (var (vm, build) in vms) board.WriteCardFile("/bin/" + vm, build.Image, CardWriter.Executable);
+            board.WriteCardFile("/" + name, result.Program!.ToBytes(), CardWriter.VMProgram);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException)
+        {
+            board.Dispose();
+            Report($"Could not set up the board: {ex.Message}", MessageLevel.Error);
+            return false;
+        }
+        board.Reset();
+        session = board;
+        BoardText.Text = BoardConfig.DescribeV2();
+        ShowBoardChoice();
+        seenStops = board.StopCount;
+        debugMap = new DebugMap(bios.Build);
+        Terminal.Model.Clear();
+        Mode = debugging ? DebugMode.Debugging : DebugMode.RunningFree;
+        SyncBreakpoints();
+        frozenProfile = new List<ProfileRow>();
+        if (Profiling) StartProfiler();
+        Settings.AppletArguments.TryGetValue(program, out string? arguments);
+        uploader = new AppletUploader("hvm", "", arguments: string.IsNullOrWhiteSpace(arguments) ? name : name + " " + arguments.Trim(), shell: shell);
+        copyDescription = null;
+        board.FullSpeed = true;     // the boot goes at the host's pace; the program then runs at the chosen speed
+        bool usesFloat = (result.Program!.Flags & 1) != 0;
+        Report($"Booting the BIOS ({Path.GetFileName(bios.Source)}, the {board.BoardName} at {HopperSbcV2.Megahertz(board.ClockHz)} MHz, card {Path.GetFileName(Settings.CardFile)}), " +
+               $"with hvm and hvmf in /bin and {name} on the card, then running hvm {name}{(usesFloat ? " (it goes on to hvmf: the program uses float)" : "")}…");
+        board.Run();
+        Terminal.Focus();
+        UpdateView();
+        return true;
     }
 
     // ---- Starting and stopping ----
@@ -240,6 +347,9 @@ public partial class MainView
             return false;
         }
         StopSession();
+        var active = ActiveDocument;
+        if ((active != null ? ProgramFor(active) : lastProgram) is { } chosen && HopperBuild.IsHopper(chosen))
+            return StartHopper(chosen, debugging);
         var result = Build();
         if (result == null) return false;
         string program = lastProgram!;
@@ -542,6 +652,12 @@ public partial class MainView
                         ? $"Copied {copyDescription}."
                         : $"Copied {copyDescription}: {uploader.ResultText.Split('\n').LastOrDefault(l => l.Contains("saved", StringComparison.OrdinalIgnoreCase)) ?? uploader.ResultText}");
                     copyDescription = null;
+                    UpdateView();
+                }
+                else if (uploader.Stage == UploadStage.Running && uploader.OnCard)
+                {
+                    session.FullSpeed = Settings.FullSpeed;
+                    Report($"Started {uploader.RunCommand}.");
                     UpdateView();
                 }
                 else if (uploader.Stage == UploadStage.Running)

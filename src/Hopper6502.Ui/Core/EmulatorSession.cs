@@ -264,6 +264,20 @@ public sealed class EmulatorSession : IDisposable
         }
     }
 
+    /// <summary>
+    /// Writes a file straight into the v2 card's file system, in place of any old one (its folder
+    /// must exist), before the board is started; the card is saved when the program stops.
+    /// </summary>
+    public void WriteCardFile(string path, byte[] contents, byte flags)
+    {
+        lock (gate)
+        {
+            var v2 = board as HopperSbcV2 ?? throw new InvalidOperationException("The v3 board has no CompactFlash card.");
+            new CardWriter(v2.Card.Image).Replace(path, contents, flags);
+            cardSectorsWrittenAtLoad = -1;
+        }
+    }
+
     /// <summary>The card's size in sectors of 512 bytes (0 on v3).</summary>
     public int CardSectors
     {
