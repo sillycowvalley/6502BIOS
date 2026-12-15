@@ -51,8 +51,14 @@ public sealed class HopperSbcV2 : HopperBoard
     /// <summary>The ROM's size (an AT28C64B).</summary>
     public const int RomSize = 0x2000;
 
-    /// <summary>The CPU clock the board is built for.</summary>
-    public const long FastClockHz = 14_000_000;
+    /// <summary>
+    /// The CPU clock the board runs at: a 14.7456 MHz can (the author's board; above the W65C02S's
+    /// 14 MHz rating, HopperSBCv2.md, Slower parts). The BIOS build for it is CPU_14MHZ.
+    /// </summary>
+    public const long FastClockHz = 14_745_600;
+
+    /// <summary>A clock in MHz as the IDE shows it: "14.7456", "10", "8".</summary>
+    public static string Megahertz(long clockHz) => (clockHz / 1e6).ToString("0.####", System.Globalization.CultureInfo.InvariantCulture);
 
     /// <summary>The bring-up clock (an 8 MHz oscillator in the same socket).</summary>
     public const long BringUpClockHz = 8_000_000;

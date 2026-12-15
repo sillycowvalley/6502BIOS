@@ -119,7 +119,7 @@ unit CompactFlash
 #if defined(CPU_10MHZ)
         LDA #29                         // 29 x 65536 polls: about 2 s at 10 MHz
 #else
-        LDA #40                         // 40 x 65536 polls: about 2 s at 14 MHz
+        LDA #42                         // 42 x 65536 polls: about 2 s at 14.7456 MHz
 #endif
         STA ZP.TEMP
         LDX #0

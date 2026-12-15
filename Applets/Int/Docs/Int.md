@@ -208,7 +208,7 @@ did not have:
 
 A name in a line typed at the prompt is never cached (that line is replaced by the next). A miss
 walks the variables or the lines, as Integer BASIC did, and fills the entry. They took the BYTE
-sieve from 2.07 to 1.14 billion cycles (148 s to 82 s at 14 MHz).
+sieve from 2.07 to 1.14 billion cycles (140 s to 77 s at 14.7456 MHz).
 
 **Errors unwind.** The prompt runs each line through `Console.Protect`, which keeps the stack
 pointer; an error or a stop resets it and returns there, as Integer BASIC did.

@@ -122,8 +122,8 @@
         <MenuItem Name="FullSpeedMenu" Header="_Full Speed" ToggleType="CheckBox" Click="OnFullSpeed"
                   ToolTip.Tip="Runs the emulator as fast as it can; unchecked, it runs at the board's clock" />
         <MenuItem Name="ClockMenu" Header="C_lock (v2)">
-          <MenuItem Name="Clock14Menu" Header="_14 MHz" ToggleType="Radio" GroupName="clock" Click="OnClockChanged"
-                    ToolTip.Tip="The v2 board's clock (CY7C199-15 RAM), with the FAST jumper fitted: the 14 MHz wait states" />
+          <MenuItem Name="Clock14Menu" Header="_14.7456 MHz" ToggleType="Radio" GroupName="clock" Click="OnClockChanged"
+                    ToolTip.Tip="The v2 board's clock, a 14.7456 MHz can (CY7C199-15 RAM, -7 GALs), with the FAST jumper fitted" />
           <MenuItem Name="Clock10Menu" Header="1_0 MHz (slower parts)" ToggleType="Radio" GroupName="clock" Click="OnClockChanged"
                     ToolTip.Tip="For slower GALs or SRAMs (HopperSBCv2.md, Slower parts), with the FAST jumper fitted" />
           <MenuItem Name="Clock8Menu" Header="_8 MHz (bring-up)" ToggleType="Radio" GroupName="clock" Click="OnClockChanged"

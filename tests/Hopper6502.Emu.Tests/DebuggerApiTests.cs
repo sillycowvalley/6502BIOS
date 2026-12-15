@@ -133,7 +133,7 @@ public class DebuggerApiTests
     public void ElapsedTimeFollowsTheClock()
     {
         var sbc = Board();
-        sbc.RunCycles(14_000_000);
+        sbc.RunCycles(HopperSbcV2.FastClockHz);
         Assert.InRange(sbc.ElapsedTime.TotalMilliseconds, 1000, 1001);
     }
 

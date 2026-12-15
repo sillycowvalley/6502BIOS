@@ -76,7 +76,7 @@ public sealed class Uart16C550 : ISerialPort
     private bool hostClearToSend = true;
 
     /// <summary>A UART on a board with a CPU clock (for character times in CPU cycles).</summary>
-    public Uart16C550(long cpuClockHz = 14_000_000, long crystalHz = CrystalHz)
+    public Uart16C550(long cpuClockHz = 14_745_600, long crystalHz = CrystalHz)
     {
         if (cpuClockHz <= 0) throw new ArgumentOutOfRangeException(nameof(cpuClockHz));
         if (crystalHz <= 0) throw new ArgumentOutOfRangeException(nameof(crystalHz));

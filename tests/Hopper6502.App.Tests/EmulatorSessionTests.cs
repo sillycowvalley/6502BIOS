@@ -9,7 +9,7 @@ public class EmulatorSessionTests
     {
         using var board = new Board();
         board.BootToPrompt();
-        Assert.Equal("system ready 1.6", board.Terminal.RowText(0));
+        Assert.Equal("system ready 1.7", board.Terminal.RowText(0));
         Assert.StartsWith("memory ", board.Terminal.RowText(1));
         Assert.Equal("disk not formatted", board.Terminal.RowText(2));
         Assert.Equal(" $", board.Terminal.RowText(3));                  // no folder: the disk is not formatted
@@ -66,9 +66,9 @@ public class EmulatorSessionTests
         Assert.False(board.Session.Running);
         Assert.Equal(StopReason.BreakAll, board.Session.LastStop);
         long cycles = board.Session.Snapshot().Cycles - before;
-        Assert.InRange(cycles, 50_000, (long)(seconds * 14_000_000 * 1.1) + 100_000); // throttled to 14 MHz
+        Assert.InRange(cycles, 50_000, (long)(seconds * HopperSbcV2.FastClockHz * 1.1) + 100_000); // throttled to 14 MHz
         board.Pump();
-        Assert.Equal("system ready 1.6", board.Terminal.RowText(0));
+        Assert.Equal("system ready 1.7", board.Terminal.RowText(0));
     }
 
     [Fact]
@@ -89,9 +89,9 @@ public class EmulatorSessionTests
         }
         double seconds = clock.Elapsed.TotalSeconds;
         long cycles = board.Session.Snapshot().Cycles - before;
-        Assert.InRange(cycles, 50_000, (long)(seconds * 14_000_000 * 1.1) + 100_000); // throttled to 14 MHz
+        Assert.InRange(cycles, 50_000, (long)(seconds * HopperSbcV2.FastClockHz * 1.1) + 100_000); // throttled to 14 MHz
         board.Pump();
-        Assert.Equal("system ready 1.6", board.Terminal.RowText(0));
+        Assert.Equal("system ready 1.7", board.Terminal.RowText(0));
 
         // Break All is taken on the next advance; Pause stops at once
         board.Session.BreakAll();
@@ -122,10 +122,10 @@ public class EmulatorSessionTests
         {
             Thread.Sleep(100);
             cycles = board.Session.Snapshot().Cycles - before;
-            if (cycles > clock.Elapsed.TotalSeconds * 14_000_000 * 1.5) break;
+            if (cycles > clock.Elapsed.TotalSeconds * HopperSbcV2.FastClockHz * 1.5) break;
         }
         board.Session.Pause();
-        Assert.True(cycles > clock.Elapsed.TotalSeconds * 14_000_000 * 1.5,
+        Assert.True(cycles > clock.Elapsed.TotalSeconds * HopperSbcV2.FastClockHz * 1.5,
             $"{cycles:N0} cycles in {clock.Elapsed.TotalSeconds:0.00} s at full speed (the host does {hostMHz:0} MHz)");
     }
 

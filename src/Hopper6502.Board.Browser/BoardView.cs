@@ -16,7 +16,7 @@ namespace Hopper6502;
 /// The board page, three columns: the contents on the left (the infosheets in groups, a link to
 /// the IDE, the YouTube playlist), the chosen sheet in the middle (<see cref="SheetView"/>), and
 /// the machine on the right: its controls, the console and a monitor panel. The board runs here,
-/// from the page's timer, at its own 14 MHz unless Flat out is chosen.
+/// from the page's timer, at its own 14.7456 MHz unless Flat out is chosen.
 /// </summary>
 public sealed class BoardView : UserControl
 {
@@ -41,7 +41,7 @@ public sealed class BoardView : UserControl
             ("Gerbers (zip)", "files/HopperSBCv2.zip"),
             ("GAL files (zip)", "files/hopper-gal.zip"),
             ("Bring-up ROMs (zip)", "files/hopper-bringup-roms.zip"),
-            ("BIOS, 14 MHz (.bin)", "files/hopper-bios-14mhz.bin"),
+            ("BIOS, 14.7456 MHz (.bin)", "files/hopper-bios-14mhz.bin"),
             ("BIOS, 10 MHz (.bin)", "files/hopper-bios-10mhz.bin"),
             ("BIOS, 8 MHz (.bin)", "files/hopper-bios-8mhz.bin"),
             ("EasyEDA source", "files/HopperSBCv2.epro2"),
@@ -141,7 +141,7 @@ public sealed class BoardView : UserControl
         };
 
         (pauseChip, runChip) = (Chip("Pause", TogglePause), Chip("Reset", OnReset));
-        (clockChip, flatChip) = (Chip("14 MHz", () => SetFlatOut(false)), Chip("Flat out", () => SetFlatOut(true)));
+        (clockChip, flatChip) = (Chip("14.7456 MHz", () => SetFlatOut(false)), Chip("Flat out", () => SetFlatOut(true)));
         confirm = ConfirmPanel();
 
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("230,*,Auto") };
@@ -481,7 +481,7 @@ public sealed class BoardView : UserControl
     /// <summary>The console's switch, Emulated board | Your board, at the top beside Disconnect while connected.</summary>
     private readonly StackPanel consoleChoice = new() { Orientation = Orientation.Horizontal, IsVisible = false };
 
-    /// <summary>Pause, Reset, 14 MHz, Flat out: the emulated board's, hidden while the console shows yours.</summary>
+    /// <summary>Pause, Reset, 14.7456 MHz, Flat out: the emulated board's, hidden while the console shows yours.</summary>
     private readonly StackPanel emulatorControls = new() { Orientation = Orientation.Horizontal, Spacing = 10 };
     private Border? emulatedChipField, realChipField;
     private Border emulatedChip => emulatedChipField ??= Chip("Emulated board", () => ShowConsole(real: false), 13);
@@ -879,7 +879,7 @@ public sealed class BoardView : UserControl
         shownMhz = shownMhz == 0 ? mhz : 0.8 * shownMhz + 0.2 * mhz;
         double board = session.ClockHz / 1e6;
         SetBold(rate, $"{shownMhz:0.00}", " MHz");
-        SetBold(times, $"{shownMhz / board:0.00}×", $" a {board:0} MHz board");
+        SetBold(times, $"{shownMhz / board:0.00}×", $" a {board:0.####} MHz board");
         SetBold(core, "core ", $"{monitorBusy * 100:0}%", " of the time");
     }
 
