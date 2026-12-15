@@ -2,7 +2,7 @@ unit AST
 {
     uses "../System/Shared"
     
-    friend Parser, CC, CC2, Errors, AsmGen, Tree;
+    friend Parser, CC, CC2, Errors, AsmGen, Tree, Signs;
     
     // AST zero page allocation
     const byte astSlots = 0x80;
@@ -208,7 +208,9 @@ unit AST
     
     // BinOp node:
     //     [7]    BinOpType
+    //     [8]    not zero: an int * / % whose two sides are known not negative (cc's Signs)
     const byte iBinOp = 7;
+    const byte iUnsigned = 8;
     
     // PostfixOp node:
     //     [7]    PostfixOpType
@@ -333,6 +335,9 @@ unit AST
         STA [ZP.IDX], Y
         INY
         LDA ZP.ACCH
+        STA [ZP.IDX], Y
+        LDY # iUnsigned             // a BinOp starts unmarked (Signs)
+        LDA #0
         STA [ZP.IDX], Y
         PLY
         

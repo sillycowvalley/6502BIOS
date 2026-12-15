@@ -244,11 +244,80 @@ unit CMath
         }
     }
 
-    // TOP0-1 = NEXT0-1 * TOP0-1 for ints (the low 16 bits). Works on the sizes, the smaller
-    // one as the multiplier, so its loop runs once for each of that one's bits.
+    // TOP0-1 = NEXT0-1 * TOP0-1 for ints (the low 16 bits): the sizes multiplied (Mul16U),
+    // the product negated if the signs differ
     Mul16()
     {
-        signs();
+        LDA ZP.NEXT1
+        if (MI)
+        {
+            SEC
+            LDA #0
+            SBC ZP.NEXT0
+            STA ZP.NEXT0
+            LDA #0
+            SBC ZP.NEXT1
+            STA ZP.NEXT1
+            LDA ZP.TOP1
+            if (MI)
+            {
+                negateTop();
+                Mul16U();
+                return;
+            }
+            Mul16U();
+            negateTop();
+            return;
+        }
+        LDA ZP.TOP1
+        if (MI)
+        {
+            negateTop();
+            Mul16U();
+            negateTop();
+            return;
+        }
+        Mul16U();
+    }
+
+    // TOP0-1 = NEXT0-1 * TOP0-1, unsigned (the low 16 bits, the same as for ints): what cc calls
+    // when both are known not negative. Two bytes: 8 x 8 bits, unrolled; else the smaller one as
+    // the multiplier, so its loop runs once for each of that one's bits.
+    Mul16U()
+    {
+        LDA ZP.TOP1
+        ORA ZP.NEXT1
+        if (Z)
+        {
+            // 8 x 8 bits: the product's low byte shifted into TOP0 as its bits shift out
+            LSR ZP.TOP0
+            if (C) { CLC ADC ZP.NEXT0 }     // (A = 0)
+            ROR A
+            ROR ZP.TOP0
+            if (C) { CLC ADC ZP.NEXT0 }
+            ROR A
+            ROR ZP.TOP0
+            if (C) { CLC ADC ZP.NEXT0 }
+            ROR A
+            ROR ZP.TOP0
+            if (C) { CLC ADC ZP.NEXT0 }
+            ROR A
+            ROR ZP.TOP0
+            if (C) { CLC ADC ZP.NEXT0 }
+            ROR A
+            ROR ZP.TOP0
+            if (C) { CLC ADC ZP.NEXT0 }
+            ROR A
+            ROR ZP.TOP0
+            if (C) { CLC ADC ZP.NEXT0 }
+            ROR A
+            ROR ZP.TOP0
+            if (C) { CLC ADC ZP.NEXT0 }
+            ROR A
+            ROR ZP.TOP0
+            STA ZP.TOP1
+            return;
+        }
         LDA ZP.TOP1
         CMP ZP.NEXT1
         if (Z)
@@ -267,32 +336,6 @@ unit CMath
             STA ZP.TOP1
             STX ZP.NEXT0
             STY ZP.NEXT1
-        }
-        LDA ZP.TOP1
-        ORA ZP.NEXT1
-        if (Z)
-        {
-            // both under 256: 8 x 8 bits, the product's low byte shifted into TOP0
-            LDA #0
-            LDX #8
-            LSR ZP.TOP0
-            loop
-            {
-                if (C)
-                {
-                    CLC
-                    ADC ZP.NEXT0
-                }
-                ROR A
-                ROR ZP.TOP0
-                DEX
-                if (Z) { break; }
-            }
-            STA ZP.TOP1
-            LDA crtSign
-            AND #0x01               // the signs differ
-            if (NZ) { negateTop(); }
-            return;
         }
         STZ crtR0
         STZ crtR1
@@ -320,48 +363,15 @@ unit CMath
         STA ZP.TOP0
         LDA crtR1
         STA ZP.TOP1
-        LDA crtSign
-        AND #0x01               // the signs differ
-        if (NZ) { negateTop(); }
     }
 
-    // TOP0-1 = NEXT0-1 / TOP0-1 for ints, toward zero
+    // TOP0-1 = NEXT0-1 / TOP0-1 for ints, toward zero: the sizes divided (Div16U), the
+    // quotient negated if the signs differ
     Div16()
     {
-        signs();
-        divide();
-        LDA ZP.NEXT0
-        STA ZP.TOP0
-        LDA ZP.NEXT1
-        STA ZP.TOP1
-        LDA crtSign
-        AND #0x01               // the signs differ
-        if (NZ) { negateTop(); }
-    }
-
-    // TOP0-1 = NEXT0-1 % TOP0-1 for ints, with the sign of NEXT
-    Mod16()
-    {
-        signs();
-        divide();
-        LDA crtR0
-        STA ZP.TOP0
-        LDA crtR1
-        STA ZP.TOP1
-        LDA crtSign
-        AND #0x80               // NEXT was negative
-        if (NZ) { negateTop(); }
-    }
-
-    // crtSign: bit 7 NEXT was negative, bit 0 the signs differ; NEXT and TOP made positive
-    signs()
-    {
-        STZ crtSign
         LDA ZP.NEXT1
         if (MI)
         {
-            LDA #0x81
-            STA crtSign
             SEC
             LDA #0
             SBC ZP.NEXT0
@@ -369,15 +379,69 @@ unit CMath
             LDA #0
             SBC ZP.NEXT1
             STA ZP.NEXT1
+            LDA ZP.TOP1
+            if (MI)
+            {
+                negateTop();
+                Div16U();
+                return;
+            }
+            Div16U();
+            negateTop();
+            return;
         }
         LDA ZP.TOP1
         if (MI)
         {
-            LDA crtSign
-            EOR #0x01
-            STA crtSign
             negateTop();
+            Div16U();
+            negateTop();
+            return;
         }
+        Div16U();
+    }
+
+    // TOP0-1 = NEXT0-1 / TOP0-1, unsigned: what cc calls when both are known not negative
+    Div16U()
+    {
+        divide();
+        LDA ZP.NEXT0
+        STA ZP.TOP0
+        LDA ZP.NEXT1
+        STA ZP.TOP1
+    }
+
+    // TOP0-1 = NEXT0-1 % TOP0-1 for ints, with the sign of NEXT: the sizes' remainder (Mod16U),
+    // negated if NEXT was negative
+    Mod16()
+    {
+        LDA ZP.TOP1
+        if (MI) { negateTop(); }
+        LDA ZP.NEXT1
+        if (MI)
+        {
+            SEC
+            LDA #0
+            SBC ZP.NEXT0
+            STA ZP.NEXT0
+            LDA #0
+            SBC ZP.NEXT1
+            STA ZP.NEXT1
+            Mod16U();
+            negateTop();
+            return;
+        }
+        Mod16U();
+    }
+
+    // TOP0-1 = NEXT0-1 % TOP0-1, unsigned: what cc calls when both are known not negative
+    Mod16U()
+    {
+        divide();
+        LDA crtR0
+        STA ZP.TOP0
+        LDA crtR1
+        STA ZP.TOP1
     }
 
     negateTop()
@@ -398,18 +462,76 @@ unit CMath
         LDA ZP.TOP1
         if (Z)
         {
-            LDX #1
-            divideBytes();
+            // a divisor under 256: the high byte's passes if it is not under the divisor (else
+            // it starts the remainder), then the low byte's, the remainder in A
+            LDA ZP.NEXT1
+            if (NZ)
+            {
+                CMP ZP.TOP0
+                if (C)
+                {
+                    LDA #0
+                    LDX #1
+                    dividePasses();
+                }
+                else
+                {
+                    STZ ZP.NEXT1
+                }
+            }
+            BIT ZP.TOP0
+            if (MI)
+            {
+                LDX #0
+                dividePasses();
+                STA crtR0
+                STZ crtR1
+                return;
+            }
+            // a divisor under 128: the low byte's passes unrolled (see dividePasses)
+            ROL ZP.NEXT0
+            ROL A
+            CMP ZP.TOP0
+            if (C) { SBC ZP.TOP0 }
+            ROL ZP.NEXT0
+            ROL A
+            CMP ZP.TOP0
+            if (C) { SBC ZP.TOP0 }
+            ROL ZP.NEXT0
+            ROL A
+            CMP ZP.TOP0
+            if (C) { SBC ZP.TOP0 }
+            ROL ZP.NEXT0
+            ROL A
+            CMP ZP.TOP0
+            if (C) { SBC ZP.TOP0 }
+            ROL ZP.NEXT0
+            ROL A
+            CMP ZP.TOP0
+            if (C) { SBC ZP.TOP0 }
+            ROL ZP.NEXT0
+            ROL A
+            CMP ZP.TOP0
+            if (C) { SBC ZP.TOP0 }
+            ROL ZP.NEXT0
+            ROL A
+            CMP ZP.TOP0
+            if (C) { SBC ZP.TOP0 }
+            ROL ZP.NEXT0
+            ROL A
+            CMP ZP.TOP0
+            if (C) { SBC ZP.TOP0 }
+            ROL ZP.NEXT0
             STA crtR0
             STZ crtR1
             return;
         }
         // a divisor of 256 or more: a quotient under 256, 8 passes with the remainder starting
-        // as the dividend's high byte
+        // as the dividend's high byte. While the remainder is under 128, a pass cannot reach the
+        // divisor (the shift keeps it under 256): only the shift.
         LDA ZP.NEXT1
-        STA crtR0
-        STZ crtR1
         STZ ZP.NEXT1
+        STZ crtR1
         if (Z)
         {
             // a dividend under 256: the quotient is 0
@@ -421,24 +543,82 @@ unit CMath
         LDX #8
         loop
         {
+            CMP #0x80
+            if (C) { break; }
+            ASL ZP.NEXT0
+            ROL A
+            DEX
+            if (Z) { break; }
+        }
+        STA crtR0
+        CPX #0
+        if (Z) { return; }
+        loop
+        {
             ASL ZP.NEXT0
             ROL crtR0
             ROL crtR1
-            SEC
-            LDA crtR0
-            SBC ZP.TOP0
-            TAY
             LDA crtR1
-            SBC ZP.TOP1
+            CMP ZP.TOP1
             if (C)
             {
-                STA crtR1
-                STY crtR0
-                INC ZP.NEXT0
+                // the high bytes do not rule it out
+                LDA crtR0
+                SBC ZP.TOP0             // (C set)
+                TAY
+                LDA crtR1
+                SBC ZP.TOP1
+                if (C)
+                {
+                    STA crtR1
+                    STY crtR0
+                    INC ZP.NEXT0
+                }
             }
             DEX
             if (Z) { break; }
         }
+    }
+
+    // NEXT's byte X = itself / TOP0 (a divisor under 256), with the remainder A (under TOP0)
+    // coming in and going out: 8 passes, each quotient bit shifted in as a dividend bit shifts out.
+    // A divisor under 128 cannot take the remainder past 8 bits. Munts: Y
+    dividePasses()
+    {
+        LDY #8
+        BIT ZP.TOP0
+        if (PL)
+        {
+            loop
+            {
+                ROL ZP.NEXT0, X         // (the first: C is shifted out by the last)
+                ROL A
+                CMP ZP.TOP0
+                if (C) { SBC ZP.TOP0 }  // C stays set: a quotient bit
+                DEY
+                if (Z) { break; }
+            }
+            ROL ZP.NEXT0, X
+            return;
+        }
+        loop
+        {
+            ROL ZP.NEXT0, X
+            ROL A
+            if (C)
+            {
+                SBC ZP.TOP0             // (C set: no borrow in) 9 bits: past the divisor
+                SEC                     // a quotient bit
+            }
+            else
+            {
+                CMP ZP.TOP0
+                if (C) { SBC ZP.TOP0 }
+            }
+            DEY
+            if (Z) { break; }
+        }
+        ROL ZP.NEXT0, X
     }
 
     // NEXT0-X = NEXT0-X / TOP0 (a divisor under 256), A = the remainder: a byte at a time,

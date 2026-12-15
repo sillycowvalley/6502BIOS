@@ -118,6 +118,7 @@ public class CMathDivideTests
     {
         var current = new Runtime("Current.asm");
         var reference = new Runtime("Reference.asm");
+        var multiply = new Runtime("Current.asm");
         int count = 0;
         foreach (var (a, b) in Cases16())
         {
@@ -132,6 +133,18 @@ public class CMathDivideTests
                     uint c = method == "Div16" ? (ushort)(short)(x / y) : (ushort)(short)(x % y);
                     Assert.True(got == c, $"{method}({x}, {y}): 0x{got:X4}, C 0x{c:X4}");
                 }
+            }
+            // Mul16 is C's product (the low 16 bits); the unsigned routines (cc calls them when it knows
+            // both sides are not negative) are C's on unsigned ints
+            uint product = multiply.Call("Mul16", a, b, 2);
+            Assert.True(product == (ushort)(a * b), $"Mul16({(short)a}, {(short)b}): 0x{product:X4}, C 0x{(ushort)(a * b):X4}");
+            product = multiply.Call("Mul16U", a, b, 2);
+            Assert.True(product == (ushort)(a * b), $"Mul16U({a}, {b}): 0x{product:X4}, C 0x{(ushort)(a * b):X4}");
+            if (b != 0)
+            {
+                uint quotient = multiply.Call("Div16U", a, b, 2), remainder = multiply.Call("Mod16U", a, b, 2);
+                Assert.True(quotient == (uint)(a / b), $"Div16U({a}, {b}): {quotient}, C {a / b}");
+                Assert.True(remainder == (uint)(a % b), $"Mod16U({a}, {b}): {remainder}, C {a % b}");
             }
             count++;
         }

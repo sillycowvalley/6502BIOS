@@ -10,6 +10,10 @@ program Current
     {
         CMath.Div16();
         CMath.Mod16();
+        CMath.Mul16();
+        CMath.Div16U();
+        CMath.Mod16U();
+        CMath.Mul16U();
         CMath.Div32();
         CMath.Mod32();
         CMath.Mul32();
