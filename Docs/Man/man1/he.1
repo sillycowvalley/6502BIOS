@@ -9,15 +9,23 @@ he \- Hopper editor
 is
 .BR edit (1)
 for Hopper source
-.RI ( .hs ):
+.RI ( .hs )
+and Hopper Assembly
+.RI ( .asm ):
 the same keys, with the text in colour and the mouse.
+A file whose name ends
+.I .asm
+is coloured as Hopper Assembly, any other as Hopper.
 Keywords are bold blue, types cyan, strings and characters red, numbers magenta,
 comments green (a
 .B /* block */
 comment over several lines too) and
 .BR #define ,
 .B #ifdef
-and the other directives yellow.
+and the other directives grey; in Hopper Assembly the mnemonics are bold white, the flags
+.RB ( Z ,
+.BR NC ,
+\&...) bold magenta and the registers yellow.
 .PP
 A click puts the cursor on the character under the mouse (or at the end of its line);
 a drag from there marks the block, which Ctrl+C, Ctrl+X and the Ctrl+K block keys then use;

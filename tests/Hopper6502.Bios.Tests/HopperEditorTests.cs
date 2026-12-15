@@ -37,13 +37,13 @@ public class HopperEditorTests
         return t;
     }
 
-    /// <summary>The colour of the cell at the start of the first place a text is on the screen.</summary>
-    private static (byte Fore, bool Bold) ColourOf(TerminalModel t, string text)
+    /// <summary>The colour of the cell at the start (or <paramref name="offset"/> on) of the first place a text is on the screen.</summary>
+    private static (byte Fore, bool Bold) ColourOf(TerminalModel t, string text, int offset = 0)
     {
         for (int r = 0; r < t.Rows; r++)
         {
             int c = t.RowText(r).IndexOf(text, StringComparison.Ordinal);
-            if (c >= 0) return (t[r, c].Foreground, t[r, c].Bold);
+            if (c >= 0) return (t[r, c + offset].Foreground, t[r, c + offset].Bold);
         }
         throw new InvalidOperationException($"'{text}' is not on the screen");
     }
@@ -76,6 +76,45 @@ public class HopperEditorTests
         m.Type("\x0B" + "Q");
         m.WaitFor("$ ", 1_000_000_000);
         Assert.Contains("\x1B[?1002l\x1B[?1006l", m.Output);   // gives the mouse back
+    }
+
+    [Fact]
+    public void HopperAssemblyIsDrawnInItsColours()
+    {
+        const string asm =
+            "unit U\n" +
+            "{\n" +
+            "    #define FAST\n" +
+            "    const byte n = 0x10;   // count\n" +
+            "    Go()\n" +
+            "    {\n" +
+            "        LDA #'a'\n" +
+            "        STA ZP.TOP0\n" +
+            "        if (NC) { INX }\n" +
+            "        LDA table, Y\n" +
+            "    }\n" +
+            "}\n";
+        var t = Screen(Open(asm, "u.asm"));
+        Assert.Equal((4, true), ColourOf(t, "unit"));          // keywords: bold blue
+        Assert.Equal((0, true), ColourOf(t, "#define"));       // directives: grey
+        Assert.Equal((7, false), ColourOf(t, "FAST"));
+        Assert.Equal((6, false), ColourOf(t, "byte"));         // types: cyan
+        Assert.Equal((5, false), ColourOf(t, "0x10"));
+        Assert.Equal((2, false), ColourOf(t, "// count"));
+        Assert.Equal((7, true), ColourOf(t, "LDA"));           // mnemonics: bold white
+        Assert.Equal((1, false), ColourOf(t, "'a'"));
+        Assert.Equal((7, false), ColourOf(t, "ZP.TOP0"));      // a dotted name: plain
+        Assert.Equal((5, true), ColourOf(t, "NC"));            // conditions: bold magenta
+        Assert.Equal((7, true), ColourOf(t, "INX"));
+        Assert.Equal((3, false), ColourOf(t, ", Y", 2));       // registers: yellow
+    }
+
+    [Fact]
+    public void MnemonicsArePlainInHopper()
+    {
+        var t = Screen(Open("program P\n{\n    LDA STA\n    #ifdef X\n}\n"));
+        Assert.Equal((7, false), ColourOf(t, "LDA STA"));
+        Assert.Equal((0, true), ColourOf(t, "#ifdef"));
     }
 
     [Fact]
