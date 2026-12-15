@@ -16,7 +16,8 @@ unit Bind
     const byte BBuiltin  = 4;               // Length or Count: Ref 0 Length, 1 Count
     const byte BList     = 5;               // a list call statement: Ref 0 Append, 1 Insert, 2 Remove, 3 Clear
     const byte BMethod   = 6;               // a method as a delegate's value: Ref its declaration
-    const byte BCallI    = 7;               // a call through a delegate value: Ref the delegate type's declaration
+    const byte BCallI    = 7;
+    const byte BEnumCast = 8;               // Type(value): a cast to an enum written as a call               // a call through a delegate value: Ref the delegate type's declaration
 
     const byte lineL = 0xDA;                // the line of the nodes hc2 makes
     const byte lineH = 0xDB;
@@ -2774,6 +2775,26 @@ unit Bind
             }
             case Ast.XCall:
             {
+                Expr.EnumCast();
+                if (C)
+                {
+                    LDY #Ast.Bind
+                    LDA #BEnumCast
+                    STA [Expr.x], Y
+                    LDA Expr.xL
+                    PHA
+                    LDA Expr.xH
+                    PHA
+                    LDY #Ast.B
+                    Expr.Down();
+                    operandOnly();          // the argument's value
+                    PLA
+                    STA Expr.xH
+                    PLA
+                    STA Expr.xL
+                    typeOf();
+                    return;
+                }
                 Expr.DelegateCallee();
                 if (C)
                 {

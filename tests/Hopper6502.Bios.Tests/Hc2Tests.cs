@@ -105,10 +105,38 @@ public class Hc2Tests
                 }
             }
             """,
+        ["enums"] = """
+            program Enums
+            {
+                uses "/Source/System/System"
+                uses "/Source/System/IO"
+                enum Color { Red, Green = 5, Blue }
+                flags Style { Bold = 1, Italic = 2, Under = 4 }
+                Hopper()
+                {
+                    Color c = Color.Blue;
+                    Style s = Style.Bold | Style.Under;
+                    int n = 5;
+                    Color d = Color(n);
+                    uint u = uint(c);
+                    if (c == Color.Blue) { IO.WriteLn("blue"); }
+                    if ((s & Style.Bold) != Style(0)) { IO.WriteLn("bold"); }
+                    Style t = ~Style.Italic;
+                    float f = float(n) * 2.0;
+                    int back = int(f);
+                    byte b = byte(f);
+                    long l = long(f);
+                    uint w = uint(f);
+                    float g = float(l);
+                    IO.WriteLn(u.ToString() + back.ToString());
+                }
+            }
+            """,
     };
 
     [Theory]
     [InlineData("consts")]
+    [InlineData("enums")]
     public void Hc2CompilesWhatTheIdeCompiles(string name)
     {
         string folder = Path.Combine(Path.GetTempPath(), "hc2probes");

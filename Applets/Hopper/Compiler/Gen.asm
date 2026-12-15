@@ -36,6 +36,7 @@ unit Gen
     const byte BList     = 5;
     const byte BMethod   = 6;
     const byte BCallI    = 7;
+    const byte BEnumCast = 8;
 
     // the variables, by number (the parameters 0.., then the locals): type, part, slot, ref
     const byte maxVars = 64;
@@ -355,6 +356,28 @@ unit Gen
                 LDA [x], Y
                 CMP #BCallI
                 if (Z) { DelegateCall(); PLA return; }
+                CMP #BEnumCast
+                if (Z)
+                {
+                    // the argument's value, then what the cast needs
+                    LDA xL
+                    PHA
+                    LDA xH
+                    PHA
+                    LDY #Ast.B
+                    Down();
+                    operand();
+                    STA t0
+                    PLA
+                    STA xH
+                    PLA
+                    STA xL
+                    LDY #Ast.Type
+                    LDA [x], Y
+                    castCode();
+                    PLA
+                    return;
+                }
                 LDY #Ast.D
                 Field();
                 LDA ZP.ACCL
@@ -445,11 +468,64 @@ unit Gen
         STA t0
         LDY #Ast.Type
         LDA [x], Y                  // to
+        castCode();
+    }
+
+    // what a cast from type t0 to type A needs (CastCode, EmitFloatCast)
+    castCode()
+    {
         CMP #Types.Float
-        if (Z) { NotYet(); }
+        if (Z)
+        {
+            TAX
+            LDA t0
+            widen();                // to a float
+            return;
+        }
         LDX t0
         CPX #Types.Float
-        if (Z) { NotYet(); }
+        if (Z)
+        {
+            // toward zero: FTOL, then narrowed
+            PHA
+            LDA #OpCodes.ExtOpCode.FTOL
+            extOp();
+            PLA
+            CMP #Types.Int
+            if (Z) { LDA #OpCodes.ExtOpCode.NARROWI extOp(); return; }
+            CMP #Types.UInt
+            if (Z) { LDA #OpCodes.ExtOpCode.NARROWU extOp(); return; }
+            CMP #Types.Byte
+            if (Z) { LDA #OpCodes.ExtOpCode.NARROWU extOp(); LDA #OpCodes.OpCode.CNVB Op(); }
+            return;
+        }
+        // an enum: the same nothing; another, its value a uint
+        PHA
+        LDA t0
+        Types.IsEnum();
+        if (C)
+        {
+            PLA
+            PHA
+            TAX
+            LDA t0
+            Types.SameAs();
+            if (C) { PLA return; }
+            LDA #Types.UInt
+            STA t0
+        }
+        PLA
+        PHA
+        Types.IsEnum();
+        if (C)
+        {
+            PLA
+            LDA t0
+            CMP #Types.Int
+            if (Z) { LDA #OpCodes.OpCode.CHK15 Op(); }
+            return;
+        }
+        PLA
         CMP #Types.Bool
         if (Z) { return; }
         CMP #Types.Byte
@@ -493,9 +569,7 @@ unit Gen
             if (Z) { return; }
             LDA #OpCodes.ExtOpCode.WIDENU
             extOp();
-            return;
         }
-        NotYet();                   // enums: later
     }
 
     // -x, +x, !x, ~x: the operand, then NEG (NEGL), NOT, COM (a byte's masked)
