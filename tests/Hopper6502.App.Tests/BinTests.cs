@@ -304,4 +304,22 @@ public class BinTests
         Assert.Contains("/usr/src/pas", UsrFiles.Folders);
         Assert.Contains("/usr/include/pas", UsrFiles.Folders);
     }
+
+    [Fact]
+    public void UsrHasTheHopperLibrarySamplesAndBenchmarks()
+    {
+        // Install /usr puts the Hopper library under the board's Hopper root, /usr/include/hopper, and
+        // the samples and benchmarks in /usr/src/hopper
+        var files = UsrFiles.Find();
+        var library = files.Where(f => f.Path.StartsWith("/usr/include/hopper/", StringComparison.Ordinal)).Select(f => f.Path).ToList();
+        Assert.Equal(Directory.GetFiles(Path.Combine(TestPaths.Root, "Applets", "Hopper", "Source", "System"), "*.hs").Length, library.Count);
+        Assert.Contains("/usr/include/hopper/source/system/system.hs", library);
+        Assert.All(library, p => Assert.StartsWith("/usr/include/hopper/source/system/", p));
+        var sources = files.Where(f => f.Path.StartsWith("/usr/src/hopper/", StringComparison.Ordinal)).Select(f => f.Path).OrderBy(p => p);
+        Assert.Equal(new[] { "/usr/src/hopper/crunch.hs", "/usr/src/hopper/delegates.hs", "/usr/src/hopper/fibo.hs", "/usr/src/hopper/files.hs",
+                             "/usr/src/hopper/fmandelbrot.hs", "/usr/src/hopper/hello.hs", "/usr/src/hopper/mandelbrot.hs", "/usr/src/hopper/nrl.hs",
+                             "/usr/src/hopper/records.hs", "/usr/src/hopper/sieve.hs" }, sources);
+        foreach (string folder in new[] { "/usr/include/hopper", "/usr/include/hopper/source", "/usr/include/hopper/source/system", "/usr/src/hopper" })
+            Assert.Contains(folder, UsrFiles.Folders);
+    }
 }

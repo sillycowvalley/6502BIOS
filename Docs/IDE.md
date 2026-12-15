@@ -263,10 +263,12 @@ the board, to compile, assemble or read there:
 | `/usr/src/asm` | the benchmarks (`Benchmarks\*.asm`) and samples (`Applets\Asm\Samples`), for `asm` ([Asm.md](Asm.md)) |
 | `/usr/src/int` | the benchmarks in Integer BASIC (`Applets\Int\Samples\*.int`), for `int` ([Int.md](../Applets/Int/Docs/Int.md)) |
 | `/usr/src/pas` | the benchmarks in Pascal (`Applets\Pascal\Samples\*.pas`), for `pas` ([Pas.md](../Applets/Pascal/Docs/Pas.md)) |
+| `/usr/src/hopper` | the Hopper samples (`Applets\Hopper\Samples\*.hs`) and benchmarks (`Benchmarks\*.hs`) ([Hopper.md](Hopper.md)) |
 | `/usr/include/system` | the System units (`Applets\System\*.asm`), which `asm` finds for `uses` |
 | `/usr/include/interface` | the Interface files (`Interface\*.asm`) |
 | `/usr/include/c` | the C runtime (`Applets\C\Runtime\*.asm`), which every program `cc` makes needs ([CC.md](../Applets/C/Docs/CC.md)) |
 | `/usr/include/pas` | the Pascal runtime (`Applets\Pascal\Runtime\*.asm`), which programs `pas` makes use beside the C runtime ([Pas.md](../Applets/Pascal/Docs/Pas.md)) |
+| `/usr/include/hopper` | the board's Hopper root: the library (`Applets\Hopper\Source\System\*.hs`) in `source/system`, so `uses "/Source/System/IO"` finds it ([Hopper.md](Hopper.md)) |
 | `/usr/lib/system`, `/usr/lib/interface`, `/usr/lib/c`, `/usr/lib/pas` | the pre-built images of the large units in the same folders of `/usr/include`, and `/usr/lib/images`, their list ([AsmUnits.md](AsmUnits.md)) |
 | `/usr/man/man1` | the manual's pages (`Docs\Man\man1\*.1`), for `man` ([Shell.md](Shell.md#the-manual)) |
 
@@ -293,7 +295,7 @@ there is touched, and a card without them, the usual case, gets no `rm`), then t
 `receive`, and sends every file packed ([the transfer format](#the-transfer-format)),
 so it needs `/bin` (Install /bin first: an older `receive`, which takes only hex, answers with its
 usage, and the IDE says so). Files already there are replaced. A new sample in those folders goes
-with the next Install /usr. It takes about 21 s of the board's time for some 404 KB (sent as hex,
+with the next Install /usr. It takes about 25 s of the board's time for some 462 KB (sent as hex,
 file by file, it took 59 s).
 
 ### The transfer format

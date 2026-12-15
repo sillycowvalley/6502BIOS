@@ -102,7 +102,7 @@ compiles and runs a C or Pascal program: `man turbo`) are in
 pairs (ended by `.`) as the file `path`; `receive` alone takes the IDE's packed stream of files
 ([IDE.md](IDE.md#the-transfer-format)). Either way a file is saved only once all of it has arrived
 and checks out; Ctrl+C stops it and saves nothing more. The IDE sends files with it. The IDE's Install /usr puts the C samples in `/usr/src/c`, the VM assembly samples in
-`/usr/src/vasm`, Hopper's bytecode samples in `/usr/src/hasm`, the benchmarks in `/usr/src/asm`, the units asm uses in `/usr/include`, their
+`/usr/src/vasm`, Hopper's bytecode samples in `/usr/src/hasm`, the Hopper samples and benchmarks in `/usr/src/hopper` (the library in `/usr/include/hopper`), the benchmarks in `/usr/src/asm`, the units asm uses in `/usr/include`, their
 pre-built images in `/usr/lib` ([AsmUnits.md](AsmUnits.md)) and the manual's pages in `/usr/man/man1` ([IDE.md](IDE.md#usr)).
 
 ## The manual
