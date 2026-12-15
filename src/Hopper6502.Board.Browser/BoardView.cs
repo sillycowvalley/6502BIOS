@@ -93,7 +93,10 @@ public sealed class BoardView : UserControl
 
     private readonly BoardDrive drive;
     private readonly EmulatorSession session;
-    private readonly TerminalView terminal = new() { Margin = new Thickness(6) };
+    private readonly TerminalView terminal = new() { Margin = new Thickness(6), ShowStatus = false };
+
+    /// <summary>The console's mode, VT100 or Reggie (and ^C BREAK), in the chip under it.</summary>
+    private readonly TextBlock modeText = Text("VT100", 12, Muted);
     private readonly SheetView sheetView = new();
     private readonly TextBlock zoomText = new() { Width = 46, VerticalAlignment = VerticalAlignment.Center, Foreground = Brush("#55524C") };
     private readonly Dictionary<string, Bitmap> bitmaps = new();
@@ -459,7 +462,7 @@ public sealed class BoardView : UserControl
         var vt = new Border
         {
             Background = Panel, BorderBrush = PanelBorder, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(3), Padding = new Thickness(8, 1),
-            Child = Text("VT100", 12, Muted),
+            Child = modeText,
         };
         DockPanel.SetDock(vt, Dock.Right);
         DockPanel.SetDock(status, Dock.Left);
@@ -833,6 +836,7 @@ public sealed class BoardView : UserControl
         var bytes = session.TakeOutput();
         if (bytes.Count > 0) emulatedConsole.Feed(bytes);
         terminal.Refresh();
+        if (modeText.Text != terminal.ModeText) modeText.Text = terminal.ModeText;
         var now = DateTime.UtcNow;
         if (now - lastMonitor >= TimeSpan.FromMilliseconds(100)) UpdateMonitor(now);
         if (now - lastSaveCheck < TimeSpan.FromSeconds(1)) return;
