@@ -256,9 +256,12 @@ On one page: [C_Compilers_Shootout](../Docs/Infographics/C_Compilers_Shootout.pn
 987. With the sum, all four make the calls. NRL is left out: llvm-mos and Oscar64 turn its sum
 loop into the constant 500500.
 
-cc's own figures are on the card `RegularBenchmarkTests` uses (cc, asm and `/usr/include` on it):
-starting any program there walks those files, about 10,000 cycles of each figure; the other three
-ran from a card with only their program.
+Where each runs: cc's programs run as `/c/name` on the card `RegularBenchmarkTests` uses, which
+holds cc, asm and `/usr/include` ahead of `/c`, as a real board's card does after Install /usr.
+Finding a program walks the directory entries ahead of it, about 3,300 cycles each, so cc's figures
+include that walk: about 10,000 cycles more since `FloatMul`, `FloatSq` and `FloatAdd` joined
+`/usr/include` (Fibo takes 262,274 cycles on the same card without them). The other three run as
+`/PROG`, at the root of a card with only their program (fmandel's with `/usr/include` too).
 
 Bytes are the whole file loaded at `0x0B00`: code, constants and runtime. The other three also
 carry the same small platform layer, compiled by each: `putchar`, `malloc` and `free` through
