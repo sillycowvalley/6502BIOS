@@ -96,7 +96,23 @@ public sealed class Parser
             Expect(";");
             return new ConstDecl(name.Place, name.Text, type, value);
         }
-        if (t.Is("enum") || t.Is("flags") || t.Is("record") || t.Is("delegate"))
+        if (t.Is("enum") || t.Is("flags"))
+        {
+            Take();
+            var name = ExpectIdentifier();
+            Expect("{");
+            var members = new List<(string, Expr?, SourcePlace)>();
+            while (!Peek().Is("}"))
+            {
+                var member = ExpectIdentifier();
+                Expr? value = Accept("=") ? Expression() : null;
+                members.Add((member.Text, value, member.Place));
+                if (!Accept(",")) break;
+            }
+            Expect("}");
+            return new EnumDecl(name.Place, name.Text, t.Is("flags"), members);
+        }
+        if (t.Is("record") || t.Is("delegate"))
             throw Error(t, $"{t.Text} is not supported yet (stage 2)");
         if (t.Is("{") && isProgram)
             return new MethodDecl(t.Place, "Hopper", null, new List<Param>(), Block(), false, true, false);

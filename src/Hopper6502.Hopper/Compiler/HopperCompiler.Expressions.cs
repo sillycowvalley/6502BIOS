@@ -97,6 +97,20 @@ public sealed partial class HopperCompiler
     private Variable? PlainLocal(Expr x) =>
         x is NameExpr n && FindVariable(n.Name) is { IsRef: false } v && v.Type.Slots == 1 && !v.Type.IsObject ? v : null;
 
+    /// <summary>The enum or flags type an expression names (<c>Type</c>, <c>Unit.Type</c>), or null.</summary>
+    private EnumInfo? TypeNamedBy(Expr x) => x switch
+    {
+        NameExpr n when FindVariable(n.Name) == null && !currentUnit.Globals.ContainsKey(n.Name) && !unitsByName.ContainsKey(n.Name)
+            => FindType(n.Name, currentUnit, n.Place),
+        MemberExpr { Target: NameExpr u } m when IsUnitName(u.Name) && unitsByName[u.Name].Types.TryGetValue(m.Name, out var t) => t,
+        _ => null,
+    };
+
+    /// <summary>A cast written as a call: an enum or flags type applied to one value (§5.2).</summary>
+    private EnumInfo? EnumCast(CallExpr c) =>
+        c.Args.Count == 1 && !c.Args[0].IsRef && TypeNamedBy(c.Callee) is { } t
+        && !(c.Callee is NameExpr n && FindMethods(n.Name, n.Place).Count > 0) ? t : null;
+
     private static HType TypeOfNamed(Named n) => n switch
     {
         VariableNamed v => v.Variable.Type,
@@ -252,6 +266,22 @@ public sealed partial class HopperCompiler
                 if (!Visible(unit, m.Name, currentUnit)) throw Error(m.Place, $"'{u.Name}.{m.Name}' is private");
                 return ConstValue(c);
             }
+            case MemberExpr m when TypeNamedBy(m.Target) is { } e:
+            {
+                if (!MembersOf(e).TryGetValue(m.Name, out long value)) throw Error(m.Place, $"{e.Decl.Name} has no member '{m.Name}'");
+                return new Folded(e.Type, value, null, false);
+            }
+            case CallExpr c when EnumCast(c) is { } e:
+            {
+                var f = Fold(c.Args[0].Value);
+                if (f == null) return null;
+                if (f.Type.SameAs(e.Type)) return f;
+                CastCode(f.Type, e.Type, c.Place);
+                if (f.Value is < 0 or > 65535) throw Error(c.Place, $"{f.Value} does not fit a {e.Type}");
+                return new Folded(e.Type, f.Value, null, false);
+            }
+            case UnaryExpr { Op: "~" } u when Fold(u.Operand) is { Type.Kind: TypeKind.Flags } flags:
+                return flags with { Value = ~flags.Value & 0xFFFF };
             case UnaryExpr u:
             {
                 var f = Fold(u.Operand);
@@ -349,6 +379,18 @@ public sealed partial class HopperCompiler
             }
             return null;
         }
+        if (l.Type.IsEnum && l.Type.SameAs(r.Type))
+        {
+            return b.Op switch
+            {
+                "==" => Bool(l.Value == r.Value),
+                "!=" => Bool(l.Value != r.Value),
+                "&" when lk == TypeKind.Flags => l with { Value = l.Value & r.Value },
+                "|" when lk == TypeKind.Flags => l with { Value = l.Value | r.Value },
+                "^" when lk == TypeKind.Flags => l with { Value = l.Value ^ r.Value },
+                _ => null,
+            };
+        }
         if (lk == TypeKind.Bool && rk == TypeKind.Bool)
         {
             return b.Op switch
@@ -438,6 +480,13 @@ public sealed partial class HopperCompiler
             var mt = HType.Meet(lt, rt) ?? throw Error(b.Place, Message());
             return (lt, rt, mt, mt);
         }
+        if (lt.IsEnum || rt.IsEnum)
+        {
+            if (!lt.SameAs(rt)) throw Error(b.Place, Message());
+            if (op is "==" or "!=") return (lt, rt, lt, HType.Bool);
+            if (op is "&" or "|" or "^" && lt.Kind == TypeKind.Flags) return (lt, rt, lt, lt);
+            throw Error(b.Place, Message());
+        }
         if (op is "&" or "|" or "^")
         {
             var mt = lt.Kind == TypeKind.Byte && rt.Kind == TypeKind.Byte ? HType.Byte : HType.Meet(lt, rt) ?? throw Error(b.Place, Message());
@@ -476,6 +525,9 @@ public sealed partial class HopperCompiler
         {
             case NameExpr n: return TypeOfNamed(ResolveName(n));
             case MemberExpr m: return TypeOfNamed(ResolveMember(m));
+            case CallExpr c when EnumCast(c) is { } e:
+                CastCode(Infer(c.Args[0].Value, null), e.Type, c.Place);
+                return e.Type;
             case CallExpr c: return ResolveCall(c).Method.Result;
             case CastExpr c:
             {
@@ -501,7 +553,7 @@ public sealed partial class HopperCompiler
                     case "-" when t.IsNumeric: return t.Kind switch { TypeKind.Byte => HType.Int, TypeKind.UInt => HType.Long, _ => t };
                     case "+" when t.IsNumeric: return t;
                     case "!" when t.Kind == TypeKind.Bool: return t;
-                    case "~" when t.Kind is TypeKind.Byte or TypeKind.UInt or TypeKind.Int: return t;
+                    case "~" when t.Kind is TypeKind.Byte or TypeKind.UInt or TypeKind.Int or TypeKind.Flags: return t;
                 }
                 throw Error(u.Place, $"'{u.Op}' is not defined on {t}");
             }
@@ -591,6 +643,17 @@ public sealed partial class HopperCompiler
     private static OpCode CastCode(HType from, HType to, SourcePlace place)
     {
         var f = from.Kind;
+        if (from.IsEnum && from.SameAs(to)) return OpCode.HALT;
+        if (from.IsEnum) f = TypeKind.UInt;               // a member's value, a uint
+        if (to.IsEnum)
+        {
+            return f switch
+            {
+                TypeKind.Byte or TypeKind.UInt => OpCode.HALT,
+                TypeKind.Int => OpCode.CHK15,
+                _ => throw Error(place, $"a {from} does not cast to {to}"),
+            };
+        }
         OpCode? code = to.Kind switch
         {
             TypeKind.Bool => f == TypeKind.Bool ? OpCode.HALT : null,
@@ -763,6 +826,13 @@ public sealed partial class HopperCompiler
             case MemberExpr m:
                 Load(ResolveMember(m));
                 break;
+            case CallExpr c when EnumCast(c) is { } e:
+            {
+                var from = Emit(c.Args[0].Value, null);
+                var code = CastCode(from, e.Type, c.Place);
+                if (code != OpCode.HALT) this.e.Op(code);
+                break;
+            }
             case CallExpr c:
             {
                 var (method, args) = ResolveCall(c);

@@ -52,6 +52,16 @@ public sealed partial class HopperCompiler
         public Dictionary<string, ConstInfo> Consts { get; } = new(StringComparer.Ordinal);
         public Dictionary<string, GlobalInfo> Globals { get; } = new(StringComparer.Ordinal);
         public Dictionary<string, List<MethodInfo>> Methods { get; } = new(StringComparer.Ordinal);
+        public Dictionary<string, EnumInfo> Types { get; } = new(StringComparer.Ordinal);
+    }
+
+    /// <summary>An enum or flags type and its members' values.</summary>
+    private sealed class EnumInfo
+    {
+        public required UnitInfo Unit { get; init; }
+        public required EnumDecl Decl { get; init; }
+        public required HType Type { get; init; }
+        public Dictionary<string, long>? Members { get; set; }
     }
 
     private sealed class ConstInfo
@@ -214,6 +224,14 @@ public sealed partial class HopperCompiler
             if (unit.Consts.ContainsKey(c.Name)) throw Error(c.Place, $"'{c.Name}' is already declared");
             unit.Consts[c.Name] = new ConstInfo { Unit = unit, Decl = c };
         }
+        foreach (var t in unit.File.Decls.OfType<EnumDecl>())
+        {
+            if (unit.Types.ContainsKey(t.Name) || unit.Consts.ContainsKey(t.Name)) throw Error(t.Place, $"'{t.Name}' is already declared");
+            unit.Types[t.Name] = new EnumInfo
+            {
+                Unit = unit, Decl = t, Type = HType.Named(t.IsFlags ? TypeKind.Flags : TypeKind.Enum, unit.Name, t.Name),
+            };
+        }
         foreach (var decl in unit.File.Decls)
         {
             switch (decl)
@@ -281,11 +299,53 @@ public sealed partial class HopperCompiler
         _ => null,
     };
 
+    /// <summary>The enum or flags type a name (<c>Name</c> or <c>Unit.Name</c>) names, from <paramref name="unit"/>.</summary>
+    private EnumInfo? FindType(string name, UnitInfo unit, SourcePlace place)
+    {
+        int dot = name.IndexOf('.');
+        if (dot > 0)
+        {
+            return unitsByName.TryGetValue(name[..dot], out var owner) && owner.Types.TryGetValue(name[(dot + 1)..], out var qualified)
+                ? qualified : null;
+        }
+        if (unit.Types.TryGetValue(name, out var mine)) return mine;
+        var found = units.Where(u => u != unit && u.Types.ContainsKey(name)).ToList();
+        if (found.Count > 1) throw Error(place, $"the type '{name}' is ambiguous");
+        return found.Count == 1 ? found[0].Types[name] : null;
+    }
+
+    /// <summary>The enum's members and their values (each the one before plus 1 when not written).</summary>
+    private Dictionary<string, long> MembersOf(EnumInfo e)
+    {
+        if (e.Members != null) return e.Members;
+        var members = new Dictionary<string, long>(StringComparer.Ordinal);
+        var saved = currentUnit;
+        currentUnit = e.Unit;
+        long next = 0;
+        foreach (var (name, value, place) in e.Decl.Members)
+        {
+            if (members.ContainsKey(name)) throw Error(place, $"'{name}' is already a member of {e.Decl.Name}");
+            if (value != null)
+            {
+                var f = Fold(value) ?? throw Error(value.Place, "a member's value is a constant");
+                if (!(f.Type.IsNumeric || f.Type.SameAs(e.Type)) || f.Value is < 0 or > 65535)
+                    throw Error(value.Place, "a member's value is a uint");
+                next = f.Value;
+            }
+            if (next > 65535) throw Error(place, "a member's value is a uint");
+            members[name] = next++;
+        }
+        currentUnit = saved;
+        e.Members = members;
+        return members;
+    }
+
     private HType TypeOf(TypeSyntax t, UnitInfo unit, bool allowSize)
     {
-        var simple = Simple(t.Name) ?? throw Error(t.Place, $"the type '{t.Name}' is not supported yet");
+        var simple = Simple(t.Name) ?? FindType(t.Name, unit, t.Place)?.Type
+            ?? throw Error(t.Place, $"the type '{t.Name}' is not supported yet");
         if (!t.IsArray) return simple;
-        if (simple.Kind is not (TypeKind.Bool or TypeKind.Byte or TypeKind.Char or TypeKind.UInt or TypeKind.Int))
+        if (simple.Kind is not (TypeKind.Bool or TypeKind.Byte or TypeKind.Char or TypeKind.UInt or TypeKind.Int or TypeKind.Enum or TypeKind.Flags))
             throw Error(t.Place, $"an array's elements are bool, byte, char, uint or int, not {simple}");
         int size = 0;
         if (t.Size != null)
@@ -302,7 +362,7 @@ public sealed partial class HopperCompiler
     }
 
     private static ElementType ElementOf(HType array) =>
-        array.Element!.Kind is TypeKind.UInt or TypeKind.Int ? ElementType.Word : ElementType.Byte;
+        array.Element!.Kind is TypeKind.UInt or TypeKind.Int or TypeKind.Enum or TypeKind.Flags ? ElementType.Word : ElementType.Byte;
 
     // ---- the output ----
 

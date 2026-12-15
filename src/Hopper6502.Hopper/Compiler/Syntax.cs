@@ -9,6 +9,10 @@ public abstract record Decl(SourcePlace Place, string Name);
 
 public sealed record ConstDecl(SourcePlace Place, string Name, TypeSyntax Type, Expr Value) : Decl(Place, Name);
 
+/// <summary>An enum or flags type: its members, each with its value written or not.</summary>
+public sealed record EnumDecl(SourcePlace Place, string Name, bool IsFlags, List<(string Name, Expr? Value, SourcePlace Place)> Members)
+    : Decl(Place, Name);
+
 public sealed record GlobalDecl(SourcePlace Place, string Name, TypeSyntax Type, Expr? Init) : Decl(Place, Name);
 
 public sealed record Param(string Name, TypeSyntax Type, bool IsRef, SourcePlace Place);

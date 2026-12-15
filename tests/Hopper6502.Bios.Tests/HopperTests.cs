@@ -317,6 +317,39 @@ public class HopperTests
             """));
     }
 
+    [Fact]
+    public void EnumsAndFlags()
+    {
+        Assert.Equal("green 6 bold+under true 3 red blue 4\n", Run("""
+            Colour c = Colour.Green;
+            IO.Write(Name(c) + " ");
+            IO.Write(uint(Colour.Blue).ToString() + " ");
+            Style s = Style.Bold;
+            s |= Style.Under;
+            if ((s & Style.Italic) == Style.None) { IO.Write("bold+under "); }
+            IO.Write((s != Style.None).ToString() + " ");
+            Colour[4] cs;
+            cs[1] = Colour.Blue;
+            uint n = 3;
+            IO.Write(n.ToString() + " ");
+            IO.Write(Name(Colour(0)) + " " + Name(cs[1]) + " ");
+            IO.WriteLn((uint(s) & 4).ToString());
+            """, """
+                enum Colour { Red, Green = 5, Blue }
+                flags Style { None = 0, Bold = 1, Italic = 2, Under = 4 }
+
+                string Name(Colour c)
+                {
+                    switch (c)
+                    {
+                        case Colour.Red: { return "red"; }
+                        case Colour.Green: { return "green"; }
+                    }
+                    return "blue";
+                }
+            """));
+    }
+
     [Theory]
     [InlineData("int i = -1;\n uint u = uint(i);", "08")]
     [InlineData("uint u = 40000;\n int i = int(u);", "08")]
