@@ -20,13 +20,13 @@ public class PasTests
     /// <summary>The cycles in Benchmarks/README.md ("Pascal"), from the Enter after the name to the next prompt.</summary>
     internal static class Recorded
     {
-        public const long Sieve = 14_521_318;
-        public const long Fibo = 803_692;
-        public const long Mandelbrot = 65_306_825;
-        public const long Nrl = 1_270_106;
-        public const long Crunch = 56_164_057;
-        public const long Nrlw = 614_794;
-        public const long Nrlr = 12_352_352;
+        public const long Sieve = 15_274_167;
+        public const long Fibo = 819_390;
+        public const long Mandelbrot = 65_384_955;
+        public const long Nrl = 1_265_994;
+        public const long Crunch = 57_443_319;
+        public const long Nrlw = 614_696;
+        public const long Nrlr = 12_352_193;
     }
 
     /// <summary>A card with pas and asm in /bin, /usr/include as Install /usr fills it, the samples in /usr/src/pas, and these files.</summary>
@@ -261,6 +261,35 @@ public class PasTests
         var m = Board();
         Assert.Contains("file not found: none.pas", Compile(m, "none"));
         Assert.Contains("usage: pas [-r] name", (m.Command("pas", 200_000_000)).Replace("\r", ""));
+    }
+
+    /// <summary>
+    /// Ctrl+C stops a compiled program in each kind of loop and in a recursion: it comes back to
+    /// the prompt without finishing, and the shell goes on as usual.
+    /// </summary>
+    [Theory]
+    [InlineData("while", "k := 0;\n  while k >= 0 do k := k + 1 - 1")]
+    [InlineData("repeat", "k := 0;\n  repeat k := k + 1 - 1 until k < 0")]
+    [InlineData("for", "for i := 1 to 30000 do\n    for j := 1 to 30000 do k := k + 1")]
+    [InlineData("pointer", "k := 0;\n  i := 0;\n  while k <= 10 do\n  begin\n    a[k] := true;\n    k := k + i\n  end")]
+    [InlineData("recursion", "k := F(40)")]
+    public void CtrlCStopsTheProgram(string kind, string statement)
+    {
+        string source = "program Spin;\nvar i, j, k : integer;\n  a : array[0..10] of boolean;\n" +
+                        "function F(n : integer) : integer;\nbegin\n  if n < 2 then F := n else F := F(n - 1) + F(n - 2)\nend;\n" +
+                        $"begin\n  WriteLn('start');\n  {statement};\n  WriteLn('done')\nend.\n";
+        var m = Board(("usr/src/pas/spin.pas", source));
+        string built = Compile(m, "spin");
+        Assert.True(m.Disk.AllFiles().Any(f => f.Path == "/usr/src/pas/spin"), built);
+        m.Mark();
+        m.Type("spin\r");
+        m.WaitFor("start", 50_000_000);
+        m.Run(20_000_000);                              // well into the loop
+        m.Type("\x03");
+        string text = m.WaitFor("$ ", 50_000_000).Replace("\r", "");
+        log.WriteLine($"{kind}: {text}");
+        Assert.DoesNotContain("done", text);
+        Assert.Contains("usage: pas [-r] name", m.Command("pas", 200_000_000));
     }
 
     /// <summary>pas -r compiles, assembles and runs.</summary>

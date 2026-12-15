@@ -203,6 +203,7 @@ unit Parse
     const string tBias     = "SEC|LDA ZP.IDXL|SBC #%n|STA %d|";
     const string tBias2    = "LDA ZP.IDXH|SBC #%n|STA %d|";
     const string tMethodEnd = "}|";
+    const string tBreakSP  = "TSX|STX PRuntime.prBreakSP|";
 
     // The program's statements: Hopper(), which first starts the frames and takes the arrays
     mainBody()
@@ -211,6 +212,10 @@ unit Parse
         LDY #(tHopper / 256)
         Gen.Fmt();
         INC AsmOut.depth
+        LDA #(tBreakSP % 256)               // the stack, for a break's way out
+        LDY #(tBreakSP / 256)
+        LDX #Gen.uPas
+        Gen.Call();
         LDA Routines
         if (NZ)
         {
@@ -238,6 +243,7 @@ unit Parse
     // "}" and the method's strings
     endMethod()
     {
+        Gen.BreakStub();
         DEC AsmOut.depth
         LDA #(tMethodEnd % 256)
         LDY #(tMethodEnd / 256)
@@ -1355,6 +1361,7 @@ unit Parse
         LDY #(tMethod / 256)
         Gen.Fmt();
         INC AsmOut.depth
+        Gen.BreakCheck();                   // a recursion can be broken too
         LDA FrameNext
         if (NZ)
         {
@@ -2299,7 +2306,9 @@ unit Parse
         LDA Gen.FmtLabelH
         TAX
         Gen.PullLabel();
-        Gen.Jump();                         // to T
+        PHX
+        Gen.JumpChecked();                  // to T, unless Ctrl+C
+        PLX
         STX Gen.FmtLabelH
         LDA pTemp
         STA Gen.FmtLabelL
@@ -2312,6 +2321,7 @@ unit Parse
         Scanner.Next();
         Gen.NewLabel();                     // T: the top
         Gen.PlaceLabel();
+        Gen.BreakCheck();
         Gen.PushLabel();
         loop
         {
@@ -2330,10 +2340,10 @@ unit Parse
     const string tForEq    = "LDA %a|CMP %b|BNE %l|";
     const string tForEqEnd = "LDA %a|CMP %b|BEQ %l|";
     const string tForInc   = "INC %a|";
-    const string tForInc2  = "INC %a|BNE +2|INC ";
-    const string tForDec2  = "LDA %a|BNE +2|DEC ";
+    const string tForInc2  = "INC %a|BNE +8|INC ";
+    const string tForDec2  = "LDA %a|BNE +8|DEC ";
     const string tForDec   = "DEC %a|";
-    const string tForHi    = "%a|";
+    const string tForHi    = "%a|BBR0 ZP.FLAGS, +3|JMP PRuntime.Break|";  // each 256th step: Ctrl+C?
 
     const byte fVar  = 0x7B;              // forStatement, once its statement is compiled
     const byte fType = 0x7C;

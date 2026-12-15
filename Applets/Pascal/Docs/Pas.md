@@ -122,6 +122,15 @@ method that uses them as `const string sNNNN`, and a typed constant is a `const 
 
   In the sieve the two `for` loops over `FLAGS` and the `while` are pointer loops.
 - A multiply by a power of two is shifts; constants are worked out when compiling.
+- **Ctrl+C** (or the NMI button: the BIOS's break flag, `FLAGS` bit 0) stops the program.
+  `Hopper()` first keeps the stack pointer (`PRuntime.prBreakSP`); a `while` checks the flag
+  where it goes back (`BBS0 ZP.FLAGS, S`, 5 cycles, with `S: JMP PRuntime.Break` just after
+  its `JMP`), a `repeat` and each routine at its top (to one such stub after the method's last
+  `RTS`), and an integer `for` on every 256th step only, where its high byte steps (a `for`
+  always ends, and a byte one takes at most 256 steps). `PRuntime.Break` puts the stack back and
+  returns from `Hopper()` with the flag still set, so the shell drops the chained lines up to a
+  `!` line (turbo's way back), as after any program. It costs the sieve 5%, Fibo 2%, the
+  others less than 1% for the check itself.
 
 ## Records
 
@@ -154,11 +163,11 @@ pas's programs use the C runtime's units (`/usr/include/c`, [CC.md](../../C/Docs
 
 | Unit | Has | A program uses it if |
 |---|---|---|
-| `PRuntime` | Widening an integer to a longint, writing in a field (`WriteInt`, `WriteLong`, `WriteBool`, `Spaces`), `AbsInt`, `AbsLong`, an array's memory (`Alloc`), a record's copy (`Move`) | It has an array, a string or a record, a field width, a boolean written, `Abs`, or an integer that becomes a longint |
+| `PRuntime` | Widening an integer to a longint, writing in a field (`WriteInt`, `WriteLong`, `WriteBool`, `Spaces`), `AbsInt`, `AbsLong`, an array's memory (`Alloc`), a record's copy (`Move`), the way out on Ctrl+C (`Break`) | Always |
 | `PReal` | A longint in `TOP` to a real (keeping `NEXT`), `Write(r:w:d)` (`Float.Print` with the field's spaces first) | It has a real |
 | `PStr` | Strings: `Sb` and `Sb2`, `Load`, `Lit`, `LoadChar`, `Append` ..., `Store`, `Compare` ..., `Write`, `Copy`, `Pos` ... | It has a string variable or a string operation |
 
-`PRuntime` uses no unit (its `ZP` names are `CZP`'s) and zero page `0x66`-`0x6B`; `PReal` uses
+`PRuntime` uses no unit (its `ZP` names are `CZP`'s) and zero page `0x66`-`0x6C`; `PReal` uses
 `PRuntime`, `System/Float` and `0x6D`; `PStr` uses no unit and `M0`-`M7` (no `Float` call is under
 way while a string is worked on). `PStr` is kept under 10,000 bytes, so Install /usr gives it no
 pre-built image.
@@ -178,9 +187,9 @@ after it), then opens the `.asm` and writes it as it compiles, through cc's `Asm
 | `Parse` | The program, declarations, routines and statements, `Write` and `WriteLn` |
 | `Loops` | Pointer loops: reads a loop ahead, and keeps the pointers of the loops being compiled |
 
-pas is 23.8 KB (24,377 bytes, 0x0B00-0x6A38); its tables (5 KB of names, a 2 KB string pool, AsmOut's buffers)
+pas is 24.6 KB (25,145 bytes, 0x0B00-0x6D39); its tables (5 KB of names, a 2 KB string pool, AsmOut's buffers)
 and the source are in the heap. Its zero page: `0x59`-`0x5E`, `0x62`-`0x85` (AsmOut `0x60`-`0x61`,
-`0x86`-`0x8E`), `0x90`-`0xAB`, `0xB0`-`0xD9`.
+`0x86`-`0x8E`), `0x90`-`0xAE`, `0xB0`-`0xDE`.
 
 ## Speed
 
@@ -189,11 +198,11 @@ The benchmarks, Ken's listings unchanged, against assembly and C
 
 | Benchmark | Pascal | Assembly | C |
 |---|---:|---:|---:|
-| BYTE sieve | 1.04 s | 0.76 s | 0.89 s |
+| BYTE sieve | 1.09 s | 0.76 s | 0.89 s |
 | Fibo | 0.06 s | 0.01 s | |
-| Mandelbrot | 4.66 s | 4.17 s | 4.55 s |
+| Mandelbrot | 4.67 s | 4.17 s | 4.55 s |
 | NRL (longint) | 0.09 s | 0.10 s | |
-| Interface Age | 4.01 s | 3.96 s | 4.0 s |
+| Interface Age | 4.10 s | 3.96 s | 4.0 s |
 
 ## Open issues
 
@@ -202,7 +211,7 @@ The benchmarks, Ken's listings unchanged, against assembly and C
   time it starts (the sieve's inner loop starts 18,990 times), and `v = p - a` after it even when
   nothing reads `v`.
 - A call moves `FP` twice and loads its parameters through `[FP], Y`, and a function's result
-  goes through its frame: Fibo is 6.3 times assembly.
+  goes through its frame: Fibo is 6.4 times assembly.
 - A multiply by a constant that is not a power of two calls `CMath.Mul16` (cc makes it shifts
   and adds); Mandelbrot is 1.03 times C.
 - A `for` variable must be a global; routines' arrays are not taken.
