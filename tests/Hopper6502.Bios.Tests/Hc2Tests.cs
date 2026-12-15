@@ -136,7 +136,7 @@ public class Hc2Tests
         Assert.Equal("/usr/src/hopper/bad.hs(7)\n", Run(m, "hd -l bad 0x000A"));
         string text = Run(m, "hvm bad");
         Assert.Matches(@"fault 0x04 at 0x[0-9A-F]{4}\n/usr/src/hopper/bad\.hs\(7\)\n$", text);
-        Assert.Equal("usage: hd -l name offset\n", Run(m, "hd"));
+        Assert.Equal("usage: hd name\nusage: hd -l name offset\n", Run(m, "hd"));
     }
 
     /// <summary>Small programs, each for what the samples and benchmarks do not use.</summary>
