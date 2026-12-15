@@ -184,6 +184,99 @@ public class VmTests
     }
 
     [Fact]
+    public void LocalAgainstAConstant()
+    {
+        // each pair and each JxxLI (local 0 against the constant): 1 when it jumps
+        var pairs = new[] { (-5, 3), (3, -5), (7, 7), (-32768, 32767), (0, -1), (300, 300), (256, 255) };
+        var ops = new[] { "JEQLI", "JNELI", "JLTLI", "JLELI", "JGTLI", "JGELI", "JLTULI", "JLEULI", "JGTULI", "JGEULI" };
+        string source = ".MAIN\n    ENTER 1\n";
+        string expected = "";
+        int n = 0;
+        foreach (var (a, b) in pairs)
+            foreach (string op in ops)
+            {
+                source += $"    PUSHI {a}\n    STL 0\n    {op} 0, {b}, yes{n}\n    PUSHI0\n    JMPB done{n}\nyes{n}:\n    PUSHI1\ndone{n}:\n    SYS 3\n";
+                n++;
+                uint ua = (ushort)a, ub = (ushort)b;
+                bool r = op switch
+                {
+                    "JEQLI" => a == b, "JNELI" => a != b, "JLTLI" => a < b, "JLELI" => a <= b, "JGTLI" => a > b, "JGELI" => a >= b,
+                    "JLTULI" => ua < ub, "JLEULI" => ua <= ub, "JGTULI" => ua > ub, _ => ua >= ub,
+                };
+                expected += r ? "1" : "0";
+            }
+        Assert.Equal(expected, Output(source + "    RET 1\n"));
+    }
+
+    [Fact]
+    public void FusedLocalForms()
+    {
+        // locals 0 = 1000, 1 = 234: ADDLL, PUSHL2 (twice), SUBI, SUBUI, PADDI, PADDUI, PSUBI, PSUBUI
+        string space = "    PUSHIB 32\n    SYS 0\n";
+        Assert.Equal("1234 1234 234 1224 990 489 1489 224 234 ", Output(
+            ".MAIN\n    ENTER 2\n    PUSHI 1000\n    STL 0\n    PUSHIB 234\n    STL 1\n"
+            + "    ADDLL 0 1\n    PUSHL 0\n    SYS 3\n" + space
+            + "    PUSHL2 0 1\n    DROP\n    SYS 3\n" + space
+            + "    PUSHL2 0 1\n    SYS 3\n" + space + "    DROP\n"
+            + "    PUSHL 0\n    SUBI 10\n    SYS 3\n" + space
+            + "    PUSHI 1000\n    SUBUI 10\n    SYS 4\n" + space
+            + "    PADDI 1 255\n    SYS 3\n" + space
+            + "    PADDUI 0 255\n    SYS 4\n" + space
+            + "    PSUBI 1 10\n    SYS 3\n" + space
+            + "    PSUBUI 1 0\n    SYS 4\n" + space
+            + "    RET 2\n"));
+    }
+
+    [Theory]
+    [InlineData("PUSHI 32767\n    STL 0\n    PUSHI1\n    STL 1\n    ADDLL 0 1", "0D")]
+    [InlineData("PUSHI 65535\n    STL 0\n    PUSHI1\n    STL 1\n    ADDULL 0 1", "0D")]
+    [InlineData("PUSHI 32767\n    STL 0\n    PADDI 0 1", "0D")]
+    [InlineData("PSUBUI 0 1", "0D")]
+    [InlineData("PUSHI -32768\n    SUBI 1", "0D")]
+    [InlineData("PUSHIB 3\n    ANEW 2\n    STLR 0\n    PUSHIB 3\n    STL 1\n    AGETLL 0 1", "02")]
+    [InlineData("PUSHIB 3\n    ANEW 2\n    STLR 0\n    PUSHIM1\n    STL 1\n    PUSHI1\n    ASETLL 0 1", "02")]
+    public void FusedFormsFault(string code, string fault)
+    {
+        Assert.StartsWith($"fault 0x{fault} at 0x", Output(".MAIN\n    ENTER 2\n    " + code + "\n    RET 2\n").TrimStart());
+    }
+
+    [Fact]
+    public void ElementsByALocalIndex()
+    {
+        // a global array and a local one, read and written by a local index (2); a write to an
+        // array something else holds copies it first, and the other holder keeps the old elements
+        string space = "    PUSHIB 32\n    SYS 0\n";
+        Assert.Equal("7 9 5 7 1 9 ", Output(
+            ".GLOBALS\n    word G\n.MAIN\n    ENTER 3\n"
+            + "    PUSHIB 4\n    ANEW 2\n    STGR G\n"
+            + "    PUSHIB 4\n    ANEW 1\n    STLR 0\n"
+            + "    PUSHIB 2\n    STL 1\n"
+            + "    PUSHIB 7\n    ASETGL G 1\n    AGETGL G 1\n    SYS 3\n" + space
+            + "    PUSHIB 9\n    ASETLL 0 1\n    AGETLL 0 1\n    SYS 3\n" + space
+            + "    PUSHGR G\n    STLR 2\n"                      // local 2 holds G's array too
+            + "    PUSHIB 5\n    ASETGL G 1\n    AGETGL G 1\n    SYS 3\n" + space
+            + "    AGETLL 2 1\n    SYS 3\n" + space            // the old array keeps 7
+            + "    PUSHLR 0\n    STLR 2\n"                      // local 2 holds local 0's array
+            + "    PUSHIB 1\n    ASETLL 0 1\n    AGETLL 0 1\n    SYS 3\n" + space
+            + "    AGETLL 2 1\n    SYS 3\n" + space            // the old array keeps 9
+            + "    RELL 0\n    RELL 2\n    RET 3\n"));
+    }
+
+    [Fact]
+    public void ExtendedInstructions()
+    {
+        // behind EXT: long arithmetic and compares, the widenings, memory (a byte of the services' scratch)
+        string space = "    PUSHIB 32\n    SYS 0\n";
+        Assert.Equal("100000 -5 1 171 ", Output(
+            ".MAIN\n    ENTER 0\n"
+            + "    PUSHI1\n    PUSHI 34464\n    PUSHI0\n    PUSHI0\n    ADDL\n    SYS 5\n" + space
+            + "    PUSHI -5\n    WIDEN\n    SYS 5\n" + space
+            + "    PUSHIB 3\n    WIDENU\n    PUSHI0\n    PUSHIB 3\n    EQL\n    SYS 3\n" + space
+            + "    PUSHIB 0x7E\n    PUSHIB 171\n    WRITEB\n    PUSHIB 0x7E\n    READB\n    SYS 4\n" + space
+            + "    RET 0\n"));
+    }
+
+    [Fact]
     public void JumpsLoopsAndCalls()
     {
         // a loop to 5 (short jumps), a long forward jump, and calls with results of one and two values

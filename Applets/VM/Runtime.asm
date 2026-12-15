@@ -74,7 +74,17 @@ unit Runtime
 
     const byte headroom   = 32;          // values a method may push above its frame
 
+    // The instructions behind EXT: their handlers in the page under the value stack, past the
+    // heap block's header (pagesStart), reached through a second trampoline in the loader's zero
+    // page, free once the program is loaded
+    const uint extTable   = 0xD900;
+    const byte extPage    = 0xD9;
+    const byte ETRAMP     = 0x85;        // JMP [extTable + sub-opcode]: 0x6C, EJVL, EJVH
+    const byte EJVL       = 0x86;
+    const byte EJVH       = 0x87;
+
     const OpCode[] opCodeJumps;
+    const ExtOpCode[] extJumps;
 
     // A = the next byte of code
     Fetch() inline
@@ -94,7 +104,7 @@ unit Runtime
         JMP TRAMP
     }
 
-    // Copies opCodeJumps to jumpTable and points JV at it
+    // Copies opCodeJumps to jumpTable, extJumps to extTable, and points JV at the first
     Initialize()
     {
         LDY #0
@@ -103,6 +113,15 @@ unit Runtime
             LDA opCodeJumps, Y
             STA jumpTable, Y
             INY
+            if (Z) { break; }
+        }
+        LDY #2                   // past the heap block's header
+        loop
+        {
+            LDA extJumps, Y
+            STA extTable, Y
+            INY
+            CPY # (ExtOpCode.WRITEW + 2)
             if (Z) { break; }
         }
         LDA #0x6C                // JMP [abs]
@@ -149,6 +168,182 @@ unit Runtime
     {
         LDA # 0x06
         Fault();
+    }
+
+    // X = the slot of the local operand (the value stack's pointer kept in SPX); Y at the byte
+    // after the operand
+    localX() inline
+    {
+        LDA [CODE], Y
+        INY
+        if (Z) { INC CODEH }
+        STX SPX
+        CLC
+        ADC BP
+        TAX
+    }
+
+    // The program counter one on (C and V kept)
+    stepY() inline
+    {
+        INY
+        if (Z) { INC CODEH }
+    }
+
+    // The array O0 in the global at T0/T1 gets its own copy if anything else holds it
+    arrayOwnGlobal() inline
+    {
+        LDY #1
+        LDA [O0], Y
+        if (Z)
+        {
+            LDA [O0]
+            CMP #1
+        }
+        if (NZ)
+        {
+            LDA T0
+            STA G0L
+            LDA T1
+            STA G0H
+            LDA T2               // the index's slot (ArrayCopy uses T2)
+            PHA
+            Objects.ArrayCopy();
+            PLA
+            STA T2
+        }
+    }
+
+    // The array O0 in the variable G0 gets its own copy if anything else holds it; T2 kept
+    arrayOwnKeep() inline
+    {
+        LDY #1
+        LDA [O0], Y
+        if (Z)
+        {
+            LDA [O0]
+            CMP #1
+        }
+        if (NZ)
+        {
+            LDA T2
+            PHA
+            Objects.ArrayCopy();
+            PLA
+            STA T2
+        }
+    }
+
+    // T2 = the slot of the first local operand, Y = the slot of the second; PCY keeps the
+    // program counter's byte
+    twoLocals() inline
+    {
+        LDA [CODE], Y
+        INY
+        if (Z) { INC CODEH }
+        CLC
+        ADC BP
+        STA T2
+        LDA [CODE], Y
+        INY
+        if (Z) { INC CODEH }
+        STY PCY
+        CLC
+        ADC BP
+        TAY
+    }
+
+    // The array O0, the index in the local at slot T2: O1 = O0 + the index (twice it for words),
+    // so the element is at O1 + 6; Z set for words. Faults 0x02 outside the array.
+    slotElement() inline
+    {
+        STX SPX
+        LDX T2
+        LDY #5
+        LDA VSHI, X
+        CMP [O0], Y
+        if (Z)
+        {
+            DEY
+            LDA VSLO, X
+            CMP [O0], Y
+        }
+        if (C) { ArrayIndex(); }
+        LDY #3
+        LDA [O0], Y
+        CMP #2
+        if (Z)
+        {
+            LDA VSLO, X
+            ASL A
+            STA O1L
+            LDA VSHI, X
+            ROL A
+            STA O1H
+            CLC
+            LDA O1L
+            ADC O0L
+            STA O1L
+            LDA O1H
+            ADC O0H
+            STA O1H
+            LDX SPX
+            LDA #0
+        }
+        else
+        {
+            CLC
+            LDA VSLO, X
+            ADC O0L
+            STA O1L
+            LDA VSHI, X
+            ADC O0H
+            STA O1H
+            LDX SPX
+            LDA #1
+        }
+    }
+
+    // The element at O1 + 6 (Z set: a word) pushed
+    pushElement() inline
+    {
+        LDY #6
+        if (Z)
+        {
+            DEX
+            LDA [O1], Y
+            STA VSLO, X
+            INY
+            LDA [O1], Y
+            STA VSHI, X
+        }
+        else
+        {
+            DEX
+            LDA [O1], Y
+            STA VSLO, X
+            STZ VSHI, X
+        }
+    }
+
+    // The value on top popped into the element at O1 + 6 (Z set: a word)
+    popElement() inline
+    {
+        LDY #6
+        if (Z)
+        {
+            LDA VSLO, X
+            STA [O1], Y
+            INY
+            LDA VSHI, X
+            STA [O1], Y
+        }
+        else
+        {
+            LDA VSLO, X
+            STA [O1], Y
+        }
+        INX
     }
 
     // Y = BP + the operand: the slot of a local. PCY keeps the program counter's byte.
@@ -295,6 +490,10 @@ unit Runtime
     // return, a fault or a break goes back to the BIOS through VM.Exit().
     Execute() noopt
     {
+        LDA #0x6C                // JMP [abs]: EXT's trampoline (the loader is done with 0x85..0x87)
+        STA ETRAMP
+        LDA # extPage
+        STA EJVH
         LDX #0xFF                // empty: 255 free values
         STX BP
         loop
@@ -1041,29 +1240,30 @@ JNZB:
                 Next();
             }
 JMPB:
-            Fetch();
-            STA T0
-            TYA
-            CLC
-            ADC T0
-            TAY
-            LDA T0
+            // Y = Y + 1 + the signed byte at Y
+            LDA [CODE], Y
             if (MI)
             {
+                TYA
+                SEC
+                ADC [CODE], Y
+                TAY
                 if (NC) { DEC CODEH }
+                Next();
             }
-            else
-            {
-                if (C) { INC CODEH }
-            }
+            TYA
+            SEC
+            ADC [CODE], Y
+            TAY
+            if (C) { INC CODEH }
             Next();
 
 // ---- calls
 CALL:
-            fetchAddress();      // Y, CODEH: the return address
-            STY PCY
+            // the method's address in T0/T1; Y, CODEH the return address
+            fetchAddress();
+            TYA
             LDY CSP
-            LDA PCY
             STA CSLO, Y
             LDA CODEH
             STA CSHI, Y
@@ -1075,6 +1275,15 @@ CALL:
             LDA T1
             STA CODEH
             LDY T0
+            // a method starts with ENTER: run it without a dispatch
+            LDA [CODE], Y
+            CMP # OpCode.ENTER
+            if (Z)
+            {
+                INY
+                if (Z) { INC CODEH }
+                JMP ENTER
+            }
             Next();
 ENTER:
             // the operand: the locals, zeroed; BP = X after them
@@ -1101,54 +1310,44 @@ ENTER:
             STX BP
             Next();
 RET:
-            // the operand: the frame's locals and arguments, dropped
-            Fetch();
+            // the operand: the frame's locals and arguments, dropped (the program counter is
+            // about to be replaced, so the operand is read without moving it)
+            LDA [CODE], Y
             CLC
             ADC BP
             TAX
             BRA doReturn
 RET1:
-            Fetch();
-            STA T2
-            LDA VSLO, X
-            STA T0
-            LDA VSHI, X
-            STA T1
-            LDA T2
+            // the top value, then the frame dropped under it
+            LDA [CODE], Y
             CLC
             ADC BP
+            TAY
+            DEY
+            LDA VSLO, X
+            STA VSLO, Y
+            LDA VSHI, X
+            STA VSHI, Y
+            TYA
             TAX
-            DEX
-            LDA T0
-            STA VSLO, X
-            LDA T1
-            STA VSHI, X
             BRA doReturn
 RET2:
-            Fetch();
-            STA T4
-            LDA VSLO, X
-            STA T0
-            LDA VSHI, X
-            STA T1
-            LDA VSLO1, X
-            STA T2
-            LDA VSHI1, X
-            STA T3
-            LDA T4
+            LDA [CODE], Y
             CLC
             ADC BP
+            TAY
+            DEY
+            LDA VSLO1, X
+            STA VSLO, Y
+            LDA VSHI1, X
+            STA VSHI, Y
+            DEY
+            LDA VSLO, X
+            STA VSLO, Y
+            LDA VSHI, X
+            STA VSHI, Y
+            TYA
             TAX
-            DEX
-            LDA T2
-            STA VSLO, X
-            LDA T3
-            STA VSHI, X
-            DEX
-            LDA T0
-            STA VSLO, X
-            LDA T1
-            STA VSHI, X
 doReturn:
             LDY CSP
             if (Z) { Exit(); }    // the entry returned
@@ -1529,6 +1728,350 @@ skipB:
             INY
             if (Z) { INC CODEH }
             Next();
+
+// ---- fused forms: a local with a constant, two locals, an element by a local index
+// a local (T: X while it is read) against the constant after it; the jump's byte last
+JEQLI:
+            localX();
+            LDA VSLO, X
+            EOR [CODE], Y
+            STA T0
+            stepY();
+            LDA VSHI, X
+            EOR [CODE], Y
+            ORA T0
+            CMP #1               // C: not equal
+            stepY();
+            LDX SPX
+            if (NC) { JMP JMPB }
+            JMP skipB
+JNELI:
+            localX();
+            LDA VSLO, X
+            EOR [CODE], Y
+            STA T0
+            stepY();
+            LDA VSHI, X
+            EOR [CODE], Y
+            ORA T0
+            CMP #1               // C: not equal
+            stepY();
+            LDX SPX
+            if (C) { JMP JMPB }
+            JMP skipB
+JLTLI:
+            localX();
+            SEC
+            LDA VSLO, X
+            SBC [CODE], Y
+            stepY();
+            LDA VSHI, X
+            SBC [CODE], Y
+            if (V) { EOR #0x80 }
+            ASL A                // C: the local < the constant
+            stepY();
+            LDX SPX
+            if (C) { JMP JMPB }
+            JMP skipB
+JGELI:
+            localX();
+            SEC
+            LDA VSLO, X
+            SBC [CODE], Y
+            stepY();
+            LDA VSHI, X
+            SBC [CODE], Y
+            if (V) { EOR #0x80 }
+            ASL A                // C: the local < the constant
+            stepY();
+            LDX SPX
+            if (NC) { JMP JMPB }
+            JMP skipB
+JGTLI:
+            localX();
+            SEC
+            LDA [CODE], Y
+            SBC VSLO, X
+            stepY();
+            LDA [CODE], Y
+            SBC VSHI, X
+            if (V) { EOR #0x80 }
+            ASL A                // C: the constant < the local
+            stepY();
+            LDX SPX
+            if (C) { JMP JMPB }
+            JMP skipB
+JLELI:
+            localX();
+            SEC
+            LDA [CODE], Y
+            SBC VSLO, X
+            stepY();
+            LDA [CODE], Y
+            SBC VSHI, X
+            if (V) { EOR #0x80 }
+            ASL A                // C: the constant < the local
+            stepY();
+            LDX SPX
+            if (NC) { JMP JMPB }
+            JMP skipB
+JLTULI:
+            localX();
+            LDA VSLO, X
+            CMP [CODE], Y
+            stepY();
+            LDA VSHI, X
+            SBC [CODE], Y        // C: the local >= the constant
+            stepY();
+            LDX SPX
+            if (NC) { JMP JMPB }
+            JMP skipB
+JGEULI:
+            localX();
+            LDA VSLO, X
+            CMP [CODE], Y
+            stepY();
+            LDA VSHI, X
+            SBC [CODE], Y        // C: the local >= the constant
+            stepY();
+            LDX SPX
+            if (C) { JMP JMPB }
+            JMP skipB
+JLEULI:
+            localX();
+            LDA [CODE], Y
+            CMP VSLO, X
+            stepY();
+            LDA [CODE], Y
+            SBC VSHI, X          // C: the constant >= the local
+            stepY();
+            LDX SPX
+            if (C) { JMP JMPB }
+            JMP skipB
+JGTULI:
+            localX();
+            LDA [CODE], Y
+            CMP VSLO, X
+            stepY();
+            LDA [CODE], Y
+            SBC VSHI, X          // C: the constant >= the local
+            stepY();
+            LDX SPX
+            if (NC) { JMP JMPB }
+            JMP skipB
+ADDLL:
+            // the first local += the second, checked int
+            twoLocals();
+            STX SPX
+            LDX T2
+            CLC
+            LDA VSLO, X
+            ADC VSLO, Y
+            STA VSLO, X
+            LDA VSHI, X
+            ADC VSHI, Y
+            STA VSHI, X
+            LDX SPX
+            if (V) { Overflow(); }
+            LDY PCY
+            Next();
+ADDULL:
+            twoLocals();
+            STX SPX
+            LDX T2
+            CLC
+            LDA VSLO, X
+            ADC VSLO, Y
+            STA VSLO, X
+            LDA VSHI, X
+            ADC VSHI, Y
+            STA VSHI, X
+            LDX SPX
+            if (C) { Overflow(); }
+            LDY PCY
+            Next();
+PUSHL2:
+            // the first local, then the second on top
+            twoLocals();
+            DEX
+            DEX
+            LDA VSLO, Y
+            STA VSLO, X
+            LDA VSHI, Y
+            STA VSHI, X
+            LDY T2
+            LDA VSLO, Y
+            STA VSLO1, X
+            LDA VSHI, Y
+            STA VSHI1, X
+            LDY PCY
+            Next();
+PADDI:
+            // a local + a byte pushed, checked int
+            localSlot();
+            STY T2
+            LDY PCY
+            Fetch();
+            STY PCY
+            LDY T2
+            DEX
+            CLC
+            ADC VSLO, Y
+            STA VSLO, X
+            LDA VSHI, Y
+            ADC #0
+            STA VSHI, X
+            if (V) { Overflow(); }
+            LDY PCY
+            Next();
+PADDUI:
+            localSlot();
+            STY T2
+            LDY PCY
+            Fetch();
+            STY PCY
+            LDY T2
+            DEX
+            CLC
+            ADC VSLO, Y
+            STA VSLO, X
+            LDA VSHI, Y
+            ADC #0
+            STA VSHI, X
+            if (C) { Overflow(); }
+            LDY PCY
+            Next();
+PSUBI:
+            localSlot();
+            STY T2
+            LDY PCY
+            Fetch();
+            STY PCY
+            STA T0
+            LDY T2
+            DEX
+            SEC
+            LDA VSLO, Y
+            SBC T0
+            STA VSLO, X
+            LDA VSHI, Y
+            SBC #0
+            STA VSHI, X
+            if (V) { Overflow(); }
+            LDY PCY
+            Next();
+PSUBUI:
+            localSlot();
+            STY T2
+            LDY PCY
+            Fetch();
+            STY PCY
+            STA T0
+            LDY T2
+            DEX
+            SEC
+            LDA VSLO, Y
+            SBC T0
+            STA VSLO, X
+            LDA VSHI, Y
+            SBC #0
+            STA VSHI, X
+            if (NC) { Overflow(); }
+            LDY PCY
+            Next();
+SUBI:
+            Fetch();
+            STA T0
+            SEC
+            LDA VSLO, X
+            SBC T0
+            STA VSLO, X
+            LDA VSHI, X
+            SBC #0
+            STA VSHI, X
+            if (V) { STY PCY Overflow(); }
+            Next();
+SUBUI:
+            Fetch();
+            STA T0
+            SEC
+            LDA VSLO, X
+            SBC T0
+            STA VSLO, X
+            LDA VSHI, X
+            SBC #0
+            STA VSHI, X
+            if (NC) { STY PCY Overflow(); }
+            Next();
+AGETGL:
+            // the global array's element at the local index
+            fetchAddress();
+            Fetch();
+            STY PCY
+            CLC
+            ADC BP
+            STA T2
+            LDA [T0]
+            STA O0L
+            LDY #1
+            LDA [T0], Y
+            STA O0H
+            slotElement();
+            pushElement();
+            LDY PCY
+            Next();
+ASETGL:
+            // the global array's element at the local index = the value on top
+            fetchAddress();
+            Fetch();
+            STY PCY
+            CLC
+            ADC BP
+            STA T2
+            LDA [T0]
+            STA O0L
+            LDY #1
+            LDA [T0], Y
+            STA O0H
+            arrayOwnGlobal();
+            slotElement();
+            popElement();
+            LDY PCY
+            Next();
+AGETLL:
+            // the array in the first local, its element at the second local's index
+            twoLocals();
+            LDA T2
+            STY T2               // the index's slot
+            TAY
+            LDA VSLO, Y
+            STA O0L
+            LDA VSHI, Y
+            STA O0H
+            slotElement();
+            pushElement();
+            LDY PCY
+            Next();
+ASETLL:
+            twoLocals();
+            LDA T2
+            STY T2
+            TAY
+            STY G0L              // the array's slot
+            STZ G0H
+            LDA VSLO, Y
+            STA O0L
+            LDA VSHI, Y
+            STA O0H
+            arrayOwnKeep();
+            slotElement();
+            popElement();
+            LDY PCY
+            Next();
+EXT:
+            Fetch();
+            STA EJVL
+            JMP ETRAMP
 
 // ---- services, the BIOS, memory
 SYS:

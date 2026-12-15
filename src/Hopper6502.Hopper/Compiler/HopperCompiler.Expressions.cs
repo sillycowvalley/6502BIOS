@@ -93,6 +93,10 @@ public sealed partial class HopperCompiler
         throw Error(m.Place, $"a {receiver} has no property '{m.Name}'");
     }
 
+    /// <summary>The expression is a local or an argument (not a ref) holding one word: its variable.</summary>
+    private Variable? PlainLocal(Expr x) =>
+        x is NameExpr n && FindVariable(n.Name) is { IsRef: false } v && v.Type.Slots == 1 && !v.Type.IsObject ? v : null;
+
     private static HType TypeOfNamed(Named n) => n switch
     {
         VariableNamed v => v.Variable.Type,
@@ -643,6 +647,16 @@ public sealed partial class HopperCompiler
         return named;
     }
 
+    /// <summary>An index that is a plain local of an index's type: the fused forms take its slot.</summary>
+    private Variable? IndexLocal(Expr index) =>
+        PlainLocal(index) is { Type.Kind: TypeKind.Byte or TypeKind.UInt or TypeKind.Int } v ? v : null;
+
+    private void EmitArrayLocalOp(Named array, Variable index, bool store)
+    {
+        if (array is VariableNamed { Variable: var v }) e.Op(store ? OpCode.ASETLL : OpCode.AGETLL, v.Slot + " " + index.Slot);
+        else e.Op(store ? OpCode.ASETGL : OpCode.AGETGL, ((GlobalNamed)array).Global.Label + " " + index.Slot);
+    }
+
     private void EmitArrayOp(Named array, bool store)
     {
         if (array is VariableNamed { Variable: var v }) e.Op(store ? OpCode.ASETL : OpCode.AGETL, v.Slot);
@@ -706,6 +720,21 @@ public sealed partial class HopperCompiler
         };
     }
 
+    /// <summary>The local-against-a-constant compare-and-jump for one-word operands of type <paramref name="t"/>.</summary>
+    private static OpCode LocalJump(string op, HType t)
+    {
+        bool unsigned = t.IsUnsignedWord;
+        return op switch
+        {
+            "==" => OpCode.JEQLI,
+            "!=" => OpCode.JNELI,
+            "<" => unsigned ? OpCode.JLTULI : OpCode.JLTLI,
+            "<=" => unsigned ? OpCode.JLEULI : OpCode.JLELI,
+            ">" => unsigned ? OpCode.JGTULI : OpCode.JGTLI,
+            _ => unsigned ? OpCode.JGEULI : OpCode.JGELI,
+        };
+    }
+
     private static string Inverse(string op) => op switch
     {
         "==" => "!=",
@@ -760,8 +789,12 @@ public sealed partial class HopperCompiler
                 else
                 {
                     var array = ArrayVariable(ix.Target);
-                    EmitIndex(ix.Index);
-                    EmitArrayOp(array, store: false);
+                    if (IndexLocal(ix.Index) is { } index) EmitArrayLocalOp(array, index, store: false);
+                    else
+                    {
+                        EmitIndex(ix.Index);
+                        EmitArrayOp(array, store: false);
+                    }
                 }
                 break;
             }
@@ -854,10 +887,11 @@ public sealed partial class HopperCompiler
             return;
         }
         var constant = Fold(b.Right);
-        if (op == "+" && constant != null && constant.Value is >= 1 and <= 255 && work.Kind is TypeKind.Int or TypeKind.UInt)
+        if (op is "+" or "-" && constant != null && constant.Value is >= 1 and <= 255 && work.Kind is TypeKind.Int or TypeKind.UInt)
         {
             EmitAs(b.Left, work, "the left operand");
-            e.Op(work.Kind == TypeKind.Int ? OpCode.ADDI : OpCode.ADDUI, (int)constant.Value);
+            e.Op(op == "+" ? (work.Kind == TypeKind.Int ? OpCode.ADDI : OpCode.ADDUI) : (work.Kind == TypeKind.Int ? OpCode.SUBI : OpCode.SUBUI),
+                (int)constant.Value);
             return;
         }
         EmitAs(b.Left, work, "the left operand");
@@ -906,6 +940,13 @@ public sealed partial class HopperCompiler
                 if (work.Slots == 1 && !work.IsObject)
                 {
                     var right = Fold(b.Right);
+                    if (right != null && PlainLocal(b.Left) is { } local)
+                    {
+                        var jump = LocalJump(when ? b.Op : Inverse(b.Op), work);
+                        long value = work.IsUnsignedWord ? right.Value & 0xFFFF : right.Value;
+                        e.JumpLocal(jump, local.Slot, (int)value, label);
+                        return;
+                    }
                     if (right != null && right.Value == 0 && b.Op is "==" or "!=")
                     {
                         EmitAs(b.Left, work, "the left operand");

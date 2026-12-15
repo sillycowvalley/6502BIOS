@@ -18,8 +18,8 @@ A program has the BIOS's VM flag, so the shell runs `sieve` as `vm sieve`.
 
 | Part | Bytes |
 |---|---:|
-| `vm` | 8,382 |
-| `vasm` | 5,459 |
+| `vm` | 10,247 |
+| `vasm` | 5,714 |
 
 ## The machine
 
@@ -36,6 +36,12 @@ low byte of the operand of a `JMP [jumpTable]` kept in zero page (`TRAMP`, `0x5B
 goes through the opcode's entry in the page of handler addresses. Fetching a byte and dispatching
 takes 22 cycles; a page boundary costs nothing more, so a method may be any length.
 
+`EXT` (`0xFE`) is followed by a second byte, an instruction of its own table: the `long`
+instructions, `BIOS` and the memory ones, which programs use less. Their handlers' addresses are
+in the page under the value stack (`0xD900`, after the heap block's header), reached through a
+second trampoline in the loader's zero page (`0x85`-`0x87`, free once the program is loaded); an
+`EXT` costs 22 cycles more.
+
 | Pages (fixed, taken from the heap at start-up) | Holds |
 |---|---|
 | `0xDA00` / `0xDB00` | The value stack: 255 values, low bytes / high bytes |
@@ -50,7 +56,7 @@ and the first back. The program, its globals and its objects share the rest of t
 |---|---|
 | `0x59`-`0x74` | The VM's registers and handlers' scratch |
 | `0x75`-`0x7F` | The services' scratch |
-| `0x80`-`0x87` | The loader |
+| `0x80`-`0x87` | The loader; then `0x85`-`0x87` the `EXT` trampoline |
 
 ### Values
 
@@ -109,7 +115,8 @@ runs from the entry. A file that is not one prints `Bad Binary`.
 ## Instructions
 
 Operands: **b** a byte (0-255, or -128..-1), **r** a signed byte (a jump from the byte after it),
-**w** a word, **a** an address in the program (relocated as it loads). In the stack effects the top
+**w** a word, **a** an address in the program (relocated as it loads), **l** a local's offset (a
+byte). An instruction behind `EXT` is written by its name; vasm writes `EXT` and its number. In the stack effects the top
 is on the right; *s* is the second value, *t* the top. "Checked": a result out of range faults
 0x0D.
 
@@ -184,17 +191,14 @@ is on the right; *s* is the second value, *t* the top. "Checked": a result out o
 | `0x90` | `RET` | b | Drops *b* values and returns |
 | `0x92` | `RET1` | b | Returns the top value, *b* values dropped under it |
 | `0x94` | `RET2` | b | Returns the top two values (a long) |
-| `0x96` | `ADDL` | | *s* + *t*, checked `long` |
-| `0x98` | `SUBL` | | *s* - *t*, checked `long` |
-| `0x9A` | `MULL` | | *s* × *t*, `long` (the low 32 bits) |
-| `0x9C` | `DIVL` | | *s* / *t*, `long`; by 0 faults 0x04 |
-| `0x9E` | `MODL` | | *s* % *t*, `long`; by 0 faults 0x04 |
-| `0xA0` | `NEGL` | | -*t*, checked `long` |
-| `0xA2`-`0xAC` | `EQL` `NEL` `LTL` `LEL` `GTL` `GEL` | | *s* against *t*, `long`s, a `bool` |
-| `0xAE` | `WIDEN` | | `int` to `long` |
-| `0xB0` | `WIDENU` | | `uint` to `long` |
-| `0xB2` | `NARROWI` | | `long` to `int`, checked |
-| `0xB4` | `NARROWU` | | `long` to `uint`, checked |
+| `0x96`-`0xA0` | `JEQLI` `JNELI` `JLTLI` `JLELI` `JGTLI` `JGELI` | l w r | Jumps if local *l* op *w* (signed) |
+| `0xA2`-`0xA8` | `JLTULI` `JLEULI` `JGTULI` `JGEULI` | l w r | Jumps if local *l* op *w* (unsigned) |
+| `0xAA` | `ADDLL` | l l | The first local += the second, checked `int` |
+| `0xAC` | `ADDULL` | l l | The same, checked `uint` |
+| `0xAE` | `AGETGL` | a l | Pushes the element of the array in the global at the index in local *l* (faults 0x02) |
+| `0xB0` | `ASETGL` | a l | Pops into that element (the array copied first if anything else holds it) |
+| `0xB2` | `AGETLL` | l l | Pushes the element of the array in the first local at the index in the second |
+| `0xB4` | `ASETLL` | l l | Pops into that element (copied first, as `ASETGL`) |
 | `0xB6` | `SLEN` | | A string's length (the string let go) |
 | `0xB8` | `SGET` | | *s*[*t*]: a character; out of range faults 0x05 |
 | `0xBA` | `SCAT` | | *s* + *t*: a new string (both let go) |
@@ -207,13 +211,37 @@ is on the right; *s* is the second value, *t* the top. "Checked": a result out o
 | `0xC8` | `ASETG` | a | Element *s* of the array in the global = *t* |
 | `0xCA` | `ACNT` | | An array's length (the array let go) |
 | `0xCC` | `SYS` | b | Service *b* (below) |
-| `0xCE` | `BIOS` | b | BIOS call *b*: A from *t*; then A and C (a `bool`) pushed |
-| `0xD0` | `PUSHZP` | b | Pushes the word at zero page *b* |
-| `0xD2` | `STZP` | b | Pops into zero page *b* |
-| `0xD4` | `READB` | | The byte at address *t* |
-| `0xD6` | `WRITEB` | | The byte *t* to address *s* |
-| `0xD8` | `READW` | | The word at address *t* |
-| `0xDA` | `WRITEW` | | The word *t* to address *s* |
+| `0xCE` | `PUSHL2` | l l | Pushes the first local, then the second |
+| `0xD0` | `SUBI` | b | *t* - *b*, checked `int` |
+| `0xD2` | `SUBUI` | b | *t* - *b*, checked `uint` |
+| `0xD4` | `PADDI` | l b | Pushes local *l* + *b*, checked `int` |
+| `0xD6` | `PADDUI` | l b | The same, checked `uint` |
+| `0xD8` | `PSUBI` | l b | Pushes local *l* - *b*, checked `int` |
+| `0xDA` | `PSUBUI` | l b | The same, checked `uint` |
+| `0xFE` | `EXT` | n | The instruction *n* of the second table, below |
+
+Behind `EXT`:
+
+| `EXT` *n* | Name | Operand | Does |
+|---|---|---|---|
+| `0x02` | `ADDL` | | *s* + *t*, checked `long` |
+| `0x04` | `SUBL` | | *s* - *t*, checked `long` |
+| `0x06` | `MULL` | | *s* × *t*, `long` (the low 32 bits) |
+| `0x08` | `DIVL` | | *s* / *t*, `long`; by 0 faults 0x04 |
+| `0x0A` | `MODL` | | *s* % *t*, `long`; by 0 faults 0x04 |
+| `0x0C` | `NEGL` | | -*t*, checked `long` |
+| `0x0E`-`0x18` | `EQL` `NEL` `LTL` `LEL` `GTL` `GEL` | | *s* against *t*, `long`s, a `bool` |
+| `0x1A` | `WIDEN` | | `int` to `long` |
+| `0x1C` | `WIDENU` | | `uint` to `long` |
+| `0x1E` | `NARROWI` | | `long` to `int`, checked |
+| `0x20` | `NARROWU` | | `long` to `uint`, checked |
+| `0x22` | `BIOS` | b | BIOS call *b*: A from *t*; then A and C (a `bool`) pushed |
+| `0x24` | `PUSHZP` | b | Pushes the word at zero page *b* |
+| `0x26` | `STZP` | b | Pops into zero page *b* |
+| `0x28` | `READB` | | The byte at address *t* |
+| `0x2A` | `WRITEB` | | The byte *t* to address *s* |
+| `0x2C` | `READW` | | The word at address *t* |
+| `0x2E` | `WRITEW` | | The word *t* to address *s* |
 
 ## Services
 
@@ -308,11 +336,14 @@ The samples (`Applets/VM/Samples`, `/usr/src/vasm` on the board), from the Enter
 
 | Program | Cycles | Seconds |
 |---|---:|---:|
-| `hello` | 224,979 | 0.015 |
-| `fibo` (Fibo(16), 3193 calls) | 2,696,959 | 0.18 |
-| `sieve` (10 iterations) | 222,428,704 | 15.08 |
-| `mandel` | 102,893,794 | 6.98 |
-| `crunch` | 106,717,967 | 7.24 |
+| `hello` | 269,649 | 0.018 |
+| `fibo` (Fibo(16), 3193 calls) | 2,715,945 | 0.18 |
+| `sieve` (10 iterations) | 217,878,697 | 14.78 |
+| `mandel` | 98,029,351 | 6.65 |
+| `crunch` | 90,226,102 | 6.12 |
+
+The samples use only the plain instructions; the compiler's code uses the fused ones, and runs
+Reggie's listings faster ([Docs/Hopper.md](../../../Docs/Hopper.md#210-size-and-speed)).
 
 [Benchmarks/README.md](../../../Benchmarks/README.md#the-same-work-in-three-languages) sets them
 beside assembly and C. Tests: `tests/Hopper6502.Bios.Tests/VmTests.cs` (every instruction and
@@ -321,10 +352,7 @@ service, the faults, Ctrl+C), `VasmTests.cs` (the board's vasm against the IDE's
 
 ## Open issues
 
-- Speed: the sieve is 21 times assembly, 73 cycles an instruction. `PUSHL` is a third of the
-  instructions every sample runs (a byte operand and an add to `BP` each time); an array element
-  costs its holder check and its bounds; most loops are four or five instructions where the old
-  VM's fused forms took two. Stage 6 of [Docs/Hopper.md](../../../Docs/Hopper.md#7-stages) chooses
-  fused forms from traces.
+- Speed: the compiled sieve is 14 times assembly ([Docs/Hopper.md](../../../Docs/Hopper.md#210-size-and-speed)
+  has where its cycles go).
 - `MULL` gives the low 32 bits unchecked; `DIVL` of -2147483648 by -1 is not caught.
-- A `vm` start takes about 200,000 cycles: loading `vm` (8 KB) is most of it.
+- A `vm` start takes about 250,000 cycles: loading `vm` (10 KB) is most of it.

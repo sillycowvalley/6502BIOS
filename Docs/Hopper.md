@@ -164,7 +164,8 @@ top). Globals are a block of their own, cleared, reached by absolute address.
 
 ### 2.4 Instructions
 
-122 one-byte opcodes, even numbers (VM.md has the table). Built:
+123 one-byte opcodes, even numbers, and 23 more behind the prefix `EXT` (the `long` instructions,
+`BIOS` and the machine's, which programs use less); VM.md has the tables. Built:
 
 | Family | Instructions |
 |---|---|
@@ -175,15 +176,14 @@ top). Globals are a block of their own, cleared, reached by absolute address.
 | Stack | `DROP` `DROP2` `DUP` `SWAP` |
 | `int`, `uint` | `ADD` `SUB` `MUL` `DIV` `MOD` `NEG`, `ADDU` `SUBU` `MULU` `DIVU` `MODU`, `ADDI` `ADDUI`, `AND` `OR` `XOR` `COM` `NOT` `SHL` `SHR`, `CHKB` `CHK15` `CNVB`: all checked |
 | Comparisons | `EQ` `NE` `LT` `LE` `GT` `GE` `LTU` `LEU` `GTU` `GEU` (a `bool`), and the compare-and-jumps `JEQ` ... `JGEU` (short) |
+| Fused forms | A local against a constant, compared and jumped on (`JEQLI` ... `JGEULI`); `ADDLL` `ADDULL` (a local += a local); `PUSHL2`; `SUBI` `SUBUI`; `PADDI` `PADDUI` `PSUBI` `PSUBUI` (a local ± a byte, pushed); an element by a local index (`AGETGL` `ASETGL` `AGETLL` `ASETLL`) |
 | Jumps, calls | `JMP` `JZ` `JNZ`, `JMPB` `JZB` `JNZB`, `CALL` `ENTER` `RET` `RET1` `RET2` |
-| `long` | `ADDL` `SUBL` `MULL` `DIVL` `MODL` `NEGL`, `EQL` ... `GEL`, `WIDEN` `WIDENU` `NARROWI` `NARROWU` |
+| `long` (behind `EXT`) | `ADDL` `SUBL` `MULL` `DIVL` `MODL` `NEGL`, `EQL` ... `GEL`, `WIDEN` `WIDENU` `NARROWI` `NARROWU` |
 | Strings, arrays | `SLEN` `SGET` `SCAT` `SCATC` `SEQ`, `ANEW` `AGETL` `ASETL` `AGETG` `ASETG` `ACNT` |
-| Services, the machine | `SYS`, `BIOS`, `PUSHZP` `STZP`, `READB` `WRITEB` `READW` `WRITEW`, `HALT` |
+| Services, the machine | `SYS`, `HALT`; behind `EXT`: `BIOS`, `PUSHZP` `STZP`, `READB` `WRITEB` `READW` `WRITEW` |
 
-To come: lists, records and delegates (stage 2), the float part's instructions (stage 2), and
-the fused and specialised forms chosen from traces (stage 6). The trace shows where: `PUSHL` is a
-third of every sample's instructions (1,022,779 of the sieve's 3,044,229). 6 even opcodes are
-free; if they are not enough, one becomes a prefix for a second table.
+To come: lists, records and delegates (stage 2) and the float part's instructions, which go behind
+`EXT` with room for 104 more; 4 one-byte opcodes are free.
 
 ### 2.5 Objects, counts and copy-on-write
 
@@ -216,15 +216,15 @@ Against [MemoryMap.md](MemoryMap.md):
 
 | Address | Contents | Size |
 |---|---|---|
-| `0x0B00` | `vm`: handlers, objects, services, `System/Long.asm`, the loader | 8,382 bytes |
+| `0x0B00` | `vm`: handlers, objects, services, `System/Long.asm`, the loader | 10,247 bytes |
 | Then | The heap (the BIOS's): the program file as loaded, its globals, its objects | 32 KB and more |
-| `0xD900`-`0xDFFF` | The value stack, the call stack, the handlers' page | 1,792 bytes |
+| `0xD900`-`0xDFFF` | `EXT`'s handlers (after the block's header), the value stack, the call stack, the handlers' page | 1,792 bytes |
 
 | Zero page | Use |
 |---|---|
 | `0x59`-`0x74` | The VM's registers and handlers' scratch |
 | `0x75`-`0x7F` | The services' scratch |
-| `0x80`-`0x87` | The loader |
+| `0x80`-`0x87` | The loader; then `0x85`-`0x87` `EXT`'s trampoline |
 | `ACC`, `TOP`, `NEXT`, `IDX`, `IDY`, `STR`, `M0`-`M15` | The BIOS's and `Long`'s, as for any applet |
 
 ### 2.7 Services
@@ -275,10 +275,10 @@ searched one at each first call).
 
 | Part | Bytes |
 |---|---:|
-| `vm` now: handlers, objects (strings, arrays), services, `long`, the loader | **8,382** (measured) |
+| `vm` now: handlers (with the fused forms), objects (strings, arrays), services, `long`, the loader | **10,247** (measured) |
 | Stage 2 adds lists, records, delegates, files | 1,500-3,000 (*estimate*) |
 | The float part | about 4,500 (*estimate*) |
-| `vasm` | 5,459 (measured) |
+| `vasm` | 5,714 (measured) |
 
 The samples written by hand in vasm's language, as a compiler writes them (locals in the frame,
 arrays as objects, every sum checked), built and run on the board
@@ -286,58 +286,44 @@ arrays as objects, every sum checked), built and run on the board
 
 | Benchmark (v2 board) | Assembly | C (`cc`) | The Hopper VM (measured) |
 |---|---:|---:|---:|
-| BYTE sieve | 10.66 M cycles | 9.88 M | **222.4 M (20.9 x)** |
-| Fibo(16) | 0.19 M | 0.30 M | **2.70 M (14 x)** |
-| Mandelbrot | 43.2 M | 36.5 M | **102.9 M (2.4 x)** |
-| Interface Age | 29.3 M | 25.7 M | **106.7 M (3.6 x)** |
+| BYTE sieve | 10.66 M cycles | 9.88 M | **217.9 M (20.4 x)** |
+| Fibo(16) | 0.19 M | 0.30 M | **2.72 M (14 x)** |
+| Mandelbrot | 43.2 M | 36.5 M | **98.0 M (2.3 x)** |
+| Interface Age | 29.3 M | 25.7 M | **90.2 M (3.1 x)** |
 
-The same work compiled from Reggie's listings by the IDE's compiler (no fused forms yet):
+The same work compiled from Reggie's listings by the IDE's compiler, which uses the fused forms
+([§2.4](#24-instructions)); `MUL` takes an 8-bit path that stops when the multiplier runs out, and
+`DIV` 8 passes when the dividend's high byte is under the divisor or the divisor is 256 or more:
 
-| Benchmark (v2 board) | Compiled Hopper (measured) | Against assembly | The estimate |
-|---|---:|---:|---:|
-| BYTE sieve | 218.4 M | 20.5 x | 3-6 x |
-| Fibo(16) | 2.34 M | 12 x | 6-9 x |
-| Mandelbrot | 107.5 M | 2.5 x | 1.5-2.5 x |
-| Interface Age | 115.1 M | 3.9 x | |
+| Benchmark (v2 board) | Compiled Hopper (measured) | Against assembly |
+|---|---:|---:|
+| BYTE sieve | 145.9 M | 13.7 x |
+| Fibo(16) | 1.85 M | 9.6 x |
+| Mandelbrot | 98.9 M | 2.3 x |
+| Interface Age | 85.1 M | 2.9 x |
+| NRL | 6.30 M | |
 
-**Why the sieve and Fibo missed.** The estimates were taken from Reggie's Hopper (the sieve at
-3.81 times its assembly, Fibo at 5.9 times, `Hopper_VM.md` §8.4, §7.2) and the old `vm`, both of
-which run fused and specialised forms; this VM has none yet (stage 6), so the estimates describe
-the finished VM, not stage 1's. What a plain instruction costs here, measured on the sieve:
+Without the fused forms and the faster `MUL` and `DIV` they were 218.4 M, 2.34 M, 107.5 M,
+115.1 M and 6.84 M.
 
-| Cost | Cycles | Why |
+**Why the sieve is at 14 times assembly.** Reggie's Hopper runs it at 3.81 times its assembly
+(`Hopper_VM.md` §8.4) on its own machine, and the old `vm` ran it through unchecked pointer
+forms. Here the sieve's inner loop,
+`flag[k] = false; k = k + prime;` and its test `k <= size`, is four instructions, about 430
+cycles a flag against about 40 in assembly:
+
+| Instruction | Cycles | Where they go |
 |---|---:|---|
-| Dispatch, every instruction | 22 | `LDA [CODE],Y`, `INY`, the page test, the trampoline's `JMP [abs]` |
-| `PUSHL` / `STL` (a local) | 65 | The dispatch, the operand, `BP` added, the program counter (Y) saved and restored around the slot's index, two split-stack bytes |
-| `PUSHI0`, `PUSHI` | 34, 54 | |
-| `ADD` (checked) | 55 | The overflow test is 4 of them |
-| A compare-and-jump (`JLE`) | 86 | Signed: the `V` fix-up |
-| `ASETG` (an element stored) | 178 | The array's holders (copy-on-write), the bounds, the element's size, the address |
+| `PUSHI0` | 34 | The dispatch (21 of every instruction: `LDA [CODE],Y`, `INY`, the page test, the trampoline's `JMP [abs]`) and a push to the split 16-bit stack |
+| `ASETGL flag k` | 189 | Three operand bytes (about 9 cycles each), the array's holders (copy-on-write), the bounds (fault 0x02), the element's size, its address, the store |
+| `ADDLL k prime` | 103 | Two operands, both slots from `BP`, the add, the overflow test |
+| `JLELI k 8190 L` | 106 | Four operand bytes, the signed compare, the jump |
 
-The sieve's inner loop, `flag[k] = false; k = k + prime;` and its test `k <= size`, is ten
-instructions: `PUSHL PUSHI0 ASETG PUSHL PUSHL ADD STL PUSHL PUSHI JLE`, **732 cycles** a flag
-against about 40 in assembly. Dispatch alone is 220 of them, a third; `PUSHL` a third of all the
-sieve's instructions. Fibo's call is ten instructions, 730 cycles (`CALL` 95, `ENTER` 59, `RET1`
-113, the test `PUSHL PUSHI1 JGTU` 167). The checks themselves (overflow, bounds, holders) are a
-small part; the count of instructions is the large one. Mandelbrot's cost is `MUL` (298) and
-`DIV` (465), which have no small-operand paths yet.
-
-**The plan** (stage 6, brought forward; each form kept only for a measured cut, figures from the
-v2 board):
-
-| Step | Forms | Sieve | Fibo | Mandelbrot |
-|---|---|---:|---:|---:|
-| Now | | 218.4 M | 2.34 M | 107.5 M |
-| 1. Room | The rare instructions (`long`'s, the machine's, `BIOS`) behind one prefix opcode, freeing about 30 one-byte opcodes for the forms below | 218 M | 2.34 M | 107.5 M |
-| 2. Locals with locals and constants | `ADDLL a b` (`a = a + b`, checked), `SUBUI`/`SUBI`, compare a local with a constant and jump (`JLELI` and its family) | about 130 M | about 1.9 M | about 100 M |
-| 3. Arrays | An element by a local index with the element's size known (`AGETGL`, `ASETGL`, byte and word forms), a constant stored without a push | about 80 M | | |
-| 4. Calls | `ENTER` folded into `CALL` for a method of no locals; a cheaper `RET1` | | about 1.6 M | |
-| 5. Multiply and divide | Small-operand paths in `MUL` and `DIV` (one operand under 256, as `Mandelbrot.asm` has) | | | about 85 M |
-| **Target** | | **≤ 64 M (6 x)** | **≤ 1.7 M (9 x)** | **≤ 108 M (2.5 x), aiming at 86 M (2 x)** |
-
-If step 3 leaves the sieve above 64 M, the next measured candidates are a two-byte opcode
-dispatch kept in Y without the page test, and frames addressed without `BP` for methods with no
-calls.
+With dispatch and operand fetches as they are, split stacks and every element checked, a flag
+cannot cost much under 300 cycles: about 10 times assembly. Faster would need unchecked pointer
+forms for arrays (no fault 0x02, no copy-on-write) or native code for loops; arrays stay checked
+and copied on write, and 10-14 times assembly is the sieve's figure. Stage 6 keeps the room for
+fused forms (4 one-byte opcodes, 104 behind `EXT`) for gains the traces show later.
 
 ## 3. The compiler in the IDE
 
@@ -414,10 +400,9 @@ estimate here.
 1. **The heap**: the BIOS's `MemAllocate` clears every block and walks a free list; reference
    counts allocate and free often. The samples hardly allocate; stage 1 measures it on the
    compiled benchmarks (`ToString`, `+` on strings) against a VM allocator of its own.
-2. **Speed** ([§2.10](#210-size-and-speed)): the compiled sieve runs at 20.5 times assembly and
-   Fibo at 12, against estimates of 3-6 and 6-9; the cost is the count of instructions (a flag is
-   ten of them, 732 cycles). §2.10's plan brings the fused forms forward, with measured targets
-   (sieve ≤ 64 M cycles, Fibo ≤ 1.7 M, Mandelbrot ≤ 108 M).
+2. **Speed** ([§2.10](#210-size-and-speed)): Fibo runs at 9.6 times assembly; stage 6's fused
+   forms, chosen from traces, are where it and the sieve (13.7 times, with every element checked)
+   get faster.
 3. **Faults on the board** name the method and offset; naming the source line needs the line
    map beside the program (`NAME.hsm`, stage 5).
 4. **Library units compiled every time** by `hc`/`hc2`: if a compile of a program with

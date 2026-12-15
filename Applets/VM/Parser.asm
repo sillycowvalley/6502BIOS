@@ -30,6 +30,7 @@ unit Parser
     const byte numberType     = parserSlots+13;
     const byte opArguments    = parserSlots+14;  // the instruction's Arguments
     const byte dataWidth      = parserSlots+15;  // 1: byte data, 2: word data
+    const byte opPart         = parserSlots+15;  // an instruction's operand part (code lines)
 
     const byte EntryL         = 0xC0;            // .MAIN's image offset
     const byte EntryH         = 0xC1;
@@ -1311,14 +1312,45 @@ unit Parser
             }
         }
         STY opArguments
-        Image.Emit();
-        LDA opArguments
-        if (Z)
+        PHA
+        TYA
+        if (MI)
         {
-            endOfLine();
-            return;
+            // behind EXT: EXT first
+            LDA # OpCodes.OpCode.EXT
+            Image.Emit();
+            LDA opArguments
+            AND #0x7F
+            STA opArguments
         }
-        GetToken();
+        PLA
+        Image.Emit();
+        // the operand's parts, in order
+        LDA opArguments
+        ASL A
+        ADC opArguments                // C is clear: Arguments < 8
+        STA opPart                     // the parts' row: Arguments * 3
+        loop
+        {
+            LDY opPart
+            LDA OpCodes.ArgumentParts, Y
+            if (Z) { break; }
+            STA opArguments            // this part's kind
+            GetToken();
+            LDA tokenType
+            CMP # TokenType.Comma
+            if (Z) { GetToken(); }     // vasm's commas are spaces
+            parsePart();
+            if (NC) { return; }
+            INC opPart
+        }
+        endOfLine();
+    }
+
+    // One part of an instruction's operand (opArguments: its kind), the token read: emitted.
+    // C if it was good.
+    parsePart()
+    {
         LDA opArguments
         CMP # OpCodes.Arguments.Byte
         if (Z)
@@ -1327,7 +1359,7 @@ unit Parser
             if (NC) { return; }
             LDA tokenValueL
             Image.Emit();
-            endOfLine();
+            SEC
             return;
         }
         CMP # OpCodes.Arguments.Word
@@ -1336,7 +1368,7 @@ unit Parser
             value();
             if (NC) { return; }
             emitWord();
-            endOfLine();
+            SEC
             return;
         }
         CMP # OpCodes.Arguments.Relative
@@ -1353,8 +1385,6 @@ unit Parser
             }
             LDA #1
             nameOperand();
-            if (NC) { return; }
-            endOfLine();
             return;
         }
         // an address: a number, a constant, or a name (a fixup)
@@ -1374,7 +1404,7 @@ unit Parser
                     Image.Emit();
                     LDA ZP.TOP1
                     Image.Emit();
-                    endOfLine();
+                    SEC
                     return;
                 }
             }
@@ -1382,8 +1412,6 @@ unit Parser
             Image.AddFixup();
             LDA #0
             nameOperand();
-            if (NC) { return; }
-            endOfLine();
             return;
         }
         value();
@@ -1398,7 +1426,7 @@ unit Parser
             return;
         }
         emitWord();
-        endOfLine();
+        SEC
     }
 
     // A directive: C if it is one of the five

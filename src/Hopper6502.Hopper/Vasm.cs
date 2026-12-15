@@ -61,6 +61,49 @@ public static class Vasm
             return true;
         }
 
+        void Operand(Operand part, string operand, OpCode op, int line)
+        {
+            switch (part)
+            {
+                case Hopper.Operand.Byte:
+                {
+                    int? v = Value(operand, names);
+                    if (v == null || v < -128 || v > 255) { Error(line, $"'{operand}' is not a byte"); break; }
+                    image.Add((byte)v.Value);
+                    break;
+                }
+                case Hopper.Operand.Word:
+                {
+                    int? v = Value(operand, names);
+                    if (v == null || v < -32768 || v > 65535) { Error(line, $"'{operand}' is not a word"); break; }
+                    image.Add((byte)v.Value);
+                    image.Add((byte)(v.Value >> 8));
+                    break;
+                }
+                case Hopper.Operand.Relative:
+                    if (!IsName(operand)) { Error(line, $"{op} needs a label"); break; }
+                    patches.Add(new Patch(image.Count, operand, line, true, function));
+                    image.Add(0);
+                    break;
+                case Hopper.Operand.Address:
+                {
+                    if (!IsName(operand) || names.TryGetValue(operand, out var c) && c.Kind == NameKind.Constant)
+                    {
+                        int? v = Value(operand, names);
+                        if (v == null || v < 0 || v > 65535) { Error(line, $"'{operand}' is not an address"); break; }
+                        image.Add((byte)v.Value);
+                        image.Add((byte)(v.Value >> 8));
+                        break;
+                    }
+                    fixups.Add(image.Count);
+                    patches.Add(new Patch(image.Count, operand, line, false, function));
+                    image.Add(0);
+                    image.Add(0);
+                    break;
+                }
+            }
+        }
+
         for (int n = 0; n < lines.Length && result.Messages.Count == 0; n++)
         {
             int line = n + 1;
@@ -146,55 +189,19 @@ public static class Vasm
                     }
                     if (!OpCodes.TryParse(tokens[i], out var op)) { Error(line, $"unknown instruction '{tokens[i]}'"); break; }
                     var kind = OpCodes.OperandOf(op);
+                    var parts = OpCodes.PartsOf(kind);
                     int count = tokens.Count - i - 1;
-                    if (count != (kind == Operand.None ? 0 : 1))
+                    if (count != parts.Length)
                     {
-                        Error(line, kind == Operand.None ? $"{op} takes no operand" : $"{op} needs an operand");
+                        Error(line, parts.Length == 0 ? $"{op} takes no operand"
+                            : parts.Length == 1 ? $"{op} needs an operand" : $"{op} needs {parts.Length} operands");
                         break;
                     }
                     result.Lines[image.Count] = line;
+                    if (OpCodes.IsExtended(op)) image.Add((byte)OpCode.EXT);
                     image.Add((byte)op);
-                    if (kind == Operand.None) break;
-                    string operand = tokens[i + 1];
-                    switch (kind)
-                    {
-                        case Operand.Byte:
-                        {
-                            int? v = Value(operand, names);
-                            if (v == null || v < -128 || v > 255) { Error(line, $"'{operand}' is not a byte"); break; }
-                            image.Add((byte)v.Value);
-                            break;
-                        }
-                        case Operand.Word:
-                        {
-                            int? v = Value(operand, names);
-                            if (v == null || v < -32768 || v > 65535) { Error(line, $"'{operand}' is not a word"); break; }
-                            image.Add((byte)v.Value);
-                            image.Add((byte)(v.Value >> 8));
-                            break;
-                        }
-                        case Operand.Relative:
-                            if (!IsName(operand)) { Error(line, $"{op} needs a label"); break; }
-                            patches.Add(new Patch(image.Count, operand, line, true, function));
-                            image.Add(0);
-                            break;
-                        case Operand.Address:
-                        {
-                            if (!IsName(operand) || names.TryGetValue(operand, out var c) && c.Kind == NameKind.Constant)
-                            {
-                                int? v = Value(operand, names);
-                                if (v == null || v < 0 || v > 65535) { Error(line, $"'{operand}' is not an address"); break; }
-                                image.Add((byte)v.Value);
-                                image.Add((byte)(v.Value >> 8));
-                                break;
-                            }
-                            fixups.Add(image.Count);
-                            patches.Add(new Patch(image.Count, operand, line, false, function));
-                            image.Add(0);
-                            image.Add(0);
-                            break;
-                        }
-                    }
+                    for (int k = 0; k < parts.Length && result.Messages.Count == 0; k++)
+                        Operand(parts[k], tokens[i + 1 + k], op, line);
                     break;
                 }
                 default:

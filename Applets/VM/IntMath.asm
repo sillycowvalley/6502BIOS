@@ -82,6 +82,35 @@ unit IntMath
             STA ZP.TOP1
             STY ZP.NEXT1
         }
+        LDA ZP.TOP1
+        ORA ZP.NEXT1
+        if (Z)
+        {
+            // both under 256: the product fits, so no overflow tests; stops when the
+            // multiplier's bits run out
+            STZ ZP.ACCL
+            STZ ZP.ACCH
+            loop
+            {
+                LSR ZP.TOP0
+                if (C)
+                {
+                    CLC
+                    LDA ZP.ACCL
+                    ADC ZP.NEXT0
+                    STA ZP.ACCL
+                    LDA ZP.ACCH
+                    ADC ZP.NEXT1
+                    STA ZP.ACCH
+                    LDA ZP.TOP0
+                }
+                if (Z) { break; }
+                ASL ZP.NEXT0
+                ROL ZP.NEXT1
+            }
+            CLC
+            return;
+        }
         STZ ZP.ACCL
         STZ ZP.ACCH
         loop
@@ -194,12 +223,20 @@ unit IntMath
         if (Z)
         {
             // a divisor below 256: the remainder fits in A, a byte of NEXT at a time from the
-            // top; a zero high byte is skipped (its quotient byte is 0)
+            // top; a high byte under the divisor is the first remainder (its quotient byte is 0)
             PHX
-            LDX #1
             LDA ZP.NEXT1
-            if (Z) { DEX }
-            LDA #0            // the remainder
+            CMP ZP.TOP0
+            if (C)
+            {
+                LDX #1
+                LDA #0        // the remainder
+            }
+            else
+            {
+                STZ ZP.NEXT1
+                LDX #0
+            }
             loop
             {
                 LDY #8        // the bit count
@@ -233,14 +270,16 @@ unit IntMath
         }
         else
         {
-            // shift NEXT into the remainder, subtract TOP where it fits, 16 steps
-            STZ ZP.ACCL
+            // a divisor of 256 or more: the quotient is under 256, so the high byte is the first
+            // remainder; shift NEXT0 into it, subtract TOP where it fits, 8 steps
+            LDA ZP.NEXT1
+            STA ZP.ACCL
             STZ ZP.ACCH
-            LDY #16
+            STZ ZP.NEXT1
+            LDY #8
             loop
             {
                 ASL ZP.NEXT0
-                ROL ZP.NEXT1
                 ROL ZP.ACCL
                 ROL ZP.ACCH
                 if (C)
