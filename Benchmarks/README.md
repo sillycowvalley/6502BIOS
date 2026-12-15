@@ -103,6 +103,15 @@ cast is checked, as the language says, and an array is copied before a write if 
 holds it; where the cycles go is in [Hopper.md](../Docs/Hopper.md#210-size-and-speed). The tests
 are in `tests/Hopper6502.Bios.Tests/RegularBenchmarkTests.cs` (10% guard).
 
+`FMandelbrot.hs` is fmandel's arithmetic ([Floats](#floats-fmandel)) in Hopper's `float`, point
+for point; with no OLED in Hopper's library it counts the points that never escape (1,850)
+instead of drawing them. `vm` hands it to `vmf`, the VM with the float part, and the figure
+includes both starts.
+
+| Benchmark | File | Cycles | Seconds at 14.7456 MHz | Against cc's fmandel |
+|---|---|---:|---:|---:|
+| fmandel | `FMandelbrot.hs` | 568,111,208 | 38.53 | 1.6 x (cc's also draws) |
+
 ## Pascal
 
 All five are also Ken's Pascal listings (TTLSim's `Ida/Documentation/TurboPascal`, and his

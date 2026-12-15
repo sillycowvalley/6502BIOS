@@ -60,6 +60,8 @@ public class OpCodeTests
         string services = File.ReadAllText(TestPaths.Repo("Applets/VM/Services.asm"));
         var table = services[services.IndexOf("serviceTable = {", StringComparison.Ordinal)..];
         table = table[(table.IndexOf('{') + 1)..table.IndexOf('}')];
+        // the float part's service is vmf's (#ifdef FLOAT): every line but the directives
+        table = string.Join("\n", table.Split('\n').Where(l => !l.TrimStart().StartsWith('#')));
         var names = table.Split(',').Select(n => n.Trim()).Where(n => n.Length > 0).ToArray();
         var cs = Enum.GetValues<Service>().OrderBy(s => (byte)s).Select(s => s.ToString().ToLowerInvariant()).ToArray();
         Assert.Equal(cs, names.Select(n => n.ToLowerInvariant()));

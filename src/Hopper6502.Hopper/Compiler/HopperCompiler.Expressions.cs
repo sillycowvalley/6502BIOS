@@ -289,6 +289,7 @@ public sealed partial class HopperCompiler
         {
             var type = TypeOf(c.Decl.Type, c.Unit, allowSize: false);
             var f = Fold(c.Decl.Value) ?? throw Error(c.Decl.Value.Place, "a constant's value must be a constant expression");
+            if (type.Kind == TypeKind.Float && f.Type.IsNumeric) f = new Folded(HType.Float, FloatBits(f.Value), null, false);
             bool fits = type.IsNumeric ? f.Type.IsNumeric && type.Holds(f.Value) : f.Type.SameAs(type);
             if (!fits) throw Error(c.Decl.Value.Place, $"the value does not fit the constant's type ({type})");
             c.Value = f with { Type = type, IsLiteral = false };
@@ -316,6 +317,7 @@ public sealed partial class HopperCompiler
         switch (x)
         {
             case IntLiteral i: return Literal(i.Value, i.Place);
+            case FloatLiteral fl: return new Folded(HType.Float, fl.Bits, null, true);
             case CharLiteral c: return new Folded(HType.Char, c.Value, null, false);
             case BoolLiteral b: return Bool(b.Value);
             case StringLiteral s: return new Folded(HType.String, 0, s.Value, false);
@@ -354,6 +356,8 @@ public sealed partial class HopperCompiler
                 if (f == null) return null;
                 switch (u.Op)
                 {
+                    case "-" when f.Type.Kind == TypeKind.Float: return f with { Value = f.Value ^ 0x80000000L };
+                    case "+" when f.Type.Kind == TypeKind.Float: return f;
                     case "-" when f.Type.IsNumeric: return Literal(-f.Value, u.Place);
                     case "+" when f.Type.IsNumeric: return f;
                     case "!" when f.Type.Kind == TypeKind.Bool: return Bool(f.Value == 0);
@@ -392,6 +396,21 @@ public sealed partial class HopperCompiler
         var to = Simple(c.Type) ?? throw Error(c.Place, $"the type '{c.Type}' is not supported yet");
         if (to.Kind == TypeKind.String) throw Error(c.Place, "nothing casts to string: use ToString()");
         if (f.Type.Kind == TypeKind.String) throw Error(c.Place, $"a string does not cast to {to}");
+        if (to.Kind == TypeKind.Float)
+        {
+            if (f.Type.Kind == TypeKind.Float) return f;
+            if (!f.Type.IsNumeric) throw Error(c.Place, $"a {f.Type} does not cast to float");
+            return new Folded(HType.Float, FloatBits((float)f.Value), null, false);
+        }
+        if (f.Type.Kind == TypeKind.Float)
+        {
+            if (to.Kind is not (TypeKind.Byte or TypeKind.UInt or TypeKind.Int or TypeKind.Long)) throw Error(c.Place, $"a float does not cast to {to}");
+            float x = FloatOf(f.Value);
+            if (float.IsNaN(x) || x <= -2147483649f || x >= 2147483648f) throw Error(c.Place, $"{x} does not fit a {to}");
+            long whole = (long)Math.Truncate(x);
+            if (!to.Holds(whole)) throw Error(c.Place, $"{whole} does not fit a {to}");
+            return new Folded(to, whole, null, false);
+        }
         if (to.Kind == TypeKind.Bool)
         {
             if (f.Type.Kind != TypeKind.Bool) throw Error(c.Place, $"a {f.Type} does not cast to bool");
@@ -405,10 +424,37 @@ public sealed partial class HopperCompiler
         return new Folded(to, f.Value, null, false);
     }
 
+    private static long FloatBits(float x) => (uint)BitConverter.SingleToInt32Bits(x);
+
+    private static float FloatOf(long bits) => BitConverter.Int32BitsToSingle((int)(uint)bits);
+
+    /// <summary>A number constant as a float.</summary>
+    private static float AsFloat(Folded f) => f.Type.Kind == TypeKind.Float ? FloatOf(f.Value) : f.Value;
+
     private static Folded? FoldBinary(BinaryExpr b, Folded l, Folded r)
     {
         var lk = l.Type.Kind;
         var rk = r.Type.Kind;
+        if ((lk == TypeKind.Float || rk == TypeKind.Float) && l.Type.IsNumber && r.Type.IsNumber)
+        {
+            // IEEE single, as the float part computes it (round to nearest, ties to even)
+            float a = AsFloat(l), c = AsFloat(r);
+            Folded Float(float x) => new(HType.Float, FloatBits(x), null, false);
+            return b.Op switch
+            {
+                "+" => Float(a + c),
+                "-" => Float(a - c),
+                "*" => Float(a * c),
+                "/" => Float(a / c),
+                "==" => Bool(a == c),
+                "!=" => Bool(a != c),
+                "<" => Bool(a < c),
+                "<=" => Bool(a <= c),
+                ">" => Bool(a > c),
+                ">=" => Bool(a >= c),
+                _ => null,
+            };
+        }
         if (l.Type.IsNumeric && r.Type.IsNumeric)
         {
             long a = l.Value, c = r.Value;
@@ -498,6 +544,7 @@ public sealed partial class HopperCompiler
     /// <summary>A constant's type where <paramref name="expected"/> is wanted (§6.1, §4.2).</summary>
     private static HType TypeOfConstant(Folded f, HType? expected)
     {
+        if (f.Type.IsNumeric && expected?.Kind == TypeKind.Float) return HType.Float;
         if (!f.Type.IsNumeric) return f.Type;
         if (expected is { IsNumeric: true } && expected.Holds(f.Value) && (f.IsLiteral || f.Type.Kind != TypeKind.Long))
             return expected;
@@ -517,12 +564,12 @@ public sealed partial class HopperCompiler
         if (fl != null && fr == null)
         {
             var rt = Infer(r, expected);
-            return (TypeOfConstant(fl, rt.IsNumeric ? rt : expected), rt);
+            return (TypeOfConstant(fl, rt.IsNumber ? rt : expected), rt);
         }
         if (fr != null && fl == null)
         {
             var lt = Infer(l, expected);
-            return (lt, TypeOfConstant(fr, lt.IsNumeric ? lt : expected));
+            return (lt, TypeOfConstant(fr, lt.IsNumber ? lt : expected));
         }
         return (Infer(l, expected), Infer(r, expected));
     }
@@ -531,9 +578,15 @@ public sealed partial class HopperCompiler
     private (HType Left, HType Right, HType Work, HType Result) Binary(BinaryExpr b, HType? expected)
     {
         string op = b.Op;
-        var operandExpected = (IsArithmetic(op) || op is "&" or "|" or "^") && expected is { IsNumeric: true } ? expected : null;
+        var operandExpected = (IsArithmetic(op) || op is "&" or "|" or "^") && expected is { IsNumber: true } ? expected : null;
         var (lt, rt) = OperandTypes(b.Left, b.Right, operandExpected);
         string Message() => $"'{op}' is not defined on {lt} and {rt}";
+        if ((lt.Kind == TypeKind.Float || rt.Kind == TypeKind.Float) && lt.IsNumber && rt.IsNumber)
+        {
+            if (op is "+" or "-" or "*" or "/") return (lt, rt, HType.Float, HType.Float);
+            if (IsComparison(op)) return (lt, rt, HType.Float, HType.Bool);
+            throw Error(b.Place, Message());
+        }
         if (op is "&&" or "||")
         {
             if (lt.Kind != TypeKind.Bool || rt.Kind != TypeKind.Bool) throw Error(b.Place, Message());
@@ -621,7 +674,8 @@ public sealed partial class HopperCompiler
                 switch (u.Op)
                 {
                     case "-" when t.IsNumeric: return t.Kind switch { TypeKind.Byte => HType.Int, TypeKind.UInt => HType.Long, _ => t };
-                    case "+" when t.IsNumeric: return t;
+                    case "+" when t.IsNumber: return t;
+                    case "-" when t.Kind == TypeKind.Float: return t;
                     case "!" when t.Kind == TypeKind.Bool: return t;
                     case "~" when t.Kind is TypeKind.Byte or TypeKind.UInt or TypeKind.Int or TypeKind.Flags: return t;
                 }
@@ -661,6 +715,13 @@ public sealed partial class HopperCompiler
                 PushWord(f.Value >> 16);
                 PushWord(f.Value);
                 break;
+            case TypeKind.Float:
+            {
+                long bits = f.Type.Kind == TypeKind.Float ? f.Value : FloatBits(f.Value);
+                PushWord(bits >> 16);
+                PushWord(bits);
+                break;
+            }
             case TypeKind.String:
                 e.Op(OpCode.PUSHC, StringLabel(f.Text!));
                 break;
@@ -682,8 +743,36 @@ public sealed partial class HopperCompiler
 
     private void Widen(HType from, HType to)
     {
+        if (to.Kind == TypeKind.Float)
+        {
+            if (from.Kind == TypeKind.Float) return;
+            if (from.Kind != TypeKind.Long) e.Op(from.Kind == TypeKind.Int ? OpCode.WIDEN : OpCode.WIDENU);
+            e.Op(OpCode.FFROML);
+            return;
+        }
         if (to.Kind != TypeKind.Long || from.Kind == TypeKind.Long) return;
         e.Op(from.Kind == TypeKind.Int ? OpCode.WIDEN : OpCode.WIDENU);
+    }
+
+    /// <summary>A cast to or from float (§5.2): a number to float; a float toward zero to an integer type, checked.</summary>
+    private void EmitFloatCast(HType from, HType to)
+    {
+        if (to.Kind == TypeKind.Float)
+        {
+            Widen(from, to);
+            return;
+        }
+        if (from.Kind != TypeKind.Float) return;
+        e.Op(OpCode.FTOL);
+        switch (to.Kind)
+        {
+            case TypeKind.Int: e.Op(OpCode.NARROWI); break;
+            case TypeKind.UInt: e.Op(OpCode.NARROWU); break;
+            case TypeKind.Byte:
+                e.Op(OpCode.NARROWU);
+                e.Op(OpCode.CNVB);
+                break;
+        }
     }
 
     private void Load(Named named)
@@ -693,10 +782,10 @@ public sealed partial class HopperCompiler
             case VariableNamed { Variable: var v }:
                 if (v.IsRef) e.Op(OpCode.PUSHRL, v.Slot);
                 else if (v.Type.IsObject) e.Op(OpCode.PUSHLR, v.Slot);
-                else e.Op(v.Type.Kind == TypeKind.Long ? OpCode.PUSHLL : OpCode.PUSHL, v.Slot);
+                else e.Op(v.Type.Slots == 2 ? OpCode.PUSHLL : OpCode.PUSHL, v.Slot);
                 break;
             case GlobalNamed { Global: var g }:
-                e.Op(g.Type.IsObject ? OpCode.PUSHGR : g.Type.Kind == TypeKind.Long ? OpCode.PUSHGL : OpCode.PUSHG, g.Label);
+                e.Op(g.Type.IsObject ? OpCode.PUSHGR : g.Type.Slots == 2 ? OpCode.PUSHGL : OpCode.PUSHG, g.Label);
                 break;
             case PropertyNamed p:
                 EmitInvoke(p.Method, p.Receiver == null ? new List<Argument>() : new List<Argument> { new(p.Receiver, false) },
@@ -717,6 +806,11 @@ public sealed partial class HopperCompiler
     private static OpCode CastCode(HType from, HType to, SourcePlace place)
     {
         var f = from.Kind;
+        if (to.Kind == TypeKind.Float)
+            return from.IsNumber ? OpCode.HALT : throw Error(place, $"a {from} does not cast to float");     // EmitFloatCast's
+        if (f == TypeKind.Float)
+            return to.Kind is TypeKind.Byte or TypeKind.UInt or TypeKind.Int or TypeKind.Long ? OpCode.HALT
+                : throw Error(place, $"a float does not cast to {to}");
         if (from.IsEnum && from.SameAs(to)) return OpCode.HALT;
         if (from.IsEnum) f = TypeKind.UInt;               // a member's value, a uint
         if (to.IsEnum)
@@ -825,6 +919,10 @@ public sealed partial class HopperCompiler
         ("*", TypeKind.Long) => OpCode.MULL,
         ("/", TypeKind.Long) => OpCode.DIVL,
         ("%", TypeKind.Long) => OpCode.MODL,
+        ("+", TypeKind.Float) => OpCode.FADD,
+        ("-", TypeKind.Float) => OpCode.FSUB,
+        ("*", TypeKind.Float) => OpCode.FMUL,
+        ("/", TypeKind.Float) => OpCode.FDIV,
         ("&", _) => OpCode.AND,
         ("|", _) => OpCode.OR,
         ("^", _) => OpCode.XOR,
@@ -836,6 +934,8 @@ public sealed partial class HopperCompiler
     /// <summary>The comparison that leaves a bool, for operands of type <paramref name="t"/>.</summary>
     private static OpCode CompareOp(string op, HType t)
     {
+        if (t.Kind == TypeKind.Float)
+            return op switch { "==" => OpCode.FEQ, "!=" => OpCode.FNE, "<" => OpCode.FLT, "<=" => OpCode.FLE, ">" => OpCode.FGT, _ => OpCode.FGE };
         if (t.Kind == TypeKind.Long)
             return op switch { "==" => OpCode.EQL, "!=" => OpCode.NEL, "<" => OpCode.LTL, "<=" => OpCode.LEL, ">" => OpCode.GTL, _ => OpCode.GEL };
         bool unsigned = t.IsUnsignedWord;
@@ -940,7 +1040,8 @@ public sealed partial class HopperCompiler
             {
                 var from = Emit(c.Value, null);
                 var code = CastCode(from, t, c.Place);
-                if (code != OpCode.HALT) e.Op(code);
+                if (from.Kind == TypeKind.Float || t.Kind == TypeKind.Float) EmitFloatCast(from, t);
+                else if (code != OpCode.HALT) e.Op(code);
                 break;
             }
             case IndexExpr ix:
@@ -986,6 +1087,9 @@ public sealed partial class HopperCompiler
                 var operand = Emit(u.Operand, null);
                 switch (u.Op)
                 {
+                    case "-" when operand.Kind == TypeKind.Float:
+                        e.Op(OpCode.FNEG);
+                        break;
                     case "-":
                         if (operand.Kind == TypeKind.UInt) e.Op(OpCode.WIDENU);
                         e.Op(operand.Kind is TypeKind.Long or TypeKind.UInt ? OpCode.NEGL : OpCode.NEG);

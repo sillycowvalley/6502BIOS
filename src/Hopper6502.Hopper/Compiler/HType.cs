@@ -1,7 +1,7 @@
 namespace Hopper6502.Hopper.Compiler;
 
 /// <summary>The kinds of value stage 1 compiles (Reggie-16's Hopper_Language.md §3.1).</summary>
-public enum TypeKind { Void, Bool, Byte, Char, UInt, Int, Long, String, Array, Enum, Flags, Record, List, Delegate, File, Directory }
+public enum TypeKind { Void, Bool, Byte, Char, UInt, Int, Long, String, Array, Enum, Flags, Record, List, Delegate, File, Directory, Float }
 
 /// <summary>
 /// A type: a kind; for an array its element type and its size (0 for <c>T[]</c>); for an enum or
@@ -17,6 +17,7 @@ public sealed record HType(TypeKind Kind, HType? Element = null, int Size = 0, s
     public static readonly HType Int = new(TypeKind.Int);
     public static readonly HType Long = new(TypeKind.Long);
     public static readonly HType String = new(TypeKind.String);
+    public static readonly HType Float = new(TypeKind.Float);
     public static readonly HType File = new(TypeKind.File);
     public static readonly HType Directory = new(TypeKind.Directory);
 
@@ -28,18 +29,22 @@ public sealed record HType(TypeKind Kind, HType? Element = null, int Size = 0, s
     public static HType Named(TypeKind kind, string unit, string name) => new(kind, Name: unit + "." + name);
 
     /// <summary>A list's elements' kind for the VM: 1 a word, 2 a long, 3 an object.</summary>
-    public int ListKind => Element!.Kind == TypeKind.Long ? 2 : Element.IsObject ? 3 : 1;
+    public int ListKind => Element!.Slots == 2 ? 2 : Element.IsObject ? 3 : 1;
 
     /// <summary>An enum or flags type.</summary>
     public bool IsEnum => Kind is TypeKind.Enum or TypeKind.Flags;
 
-    /// <summary>The value stack slots a value takes: two for a long.</summary>
-    public int Slots => Kind == TypeKind.Long ? 2 : Kind == TypeKind.Void ? 0 : 1;
+    /// <summary>The value stack slots a value takes: two for a long or a float.</summary>
+    public int Slots => Kind is TypeKind.Long or TypeKind.Float ? 2 : Kind == TypeKind.Void ? 0 : 1;
 
     /// <summary>A heap object: the variable holds it and lets it go (a directory is its path, a string).</summary>
     public bool IsObject => Kind is TypeKind.String or TypeKind.Array or TypeKind.Record or TypeKind.List or TypeKind.Directory;
 
+    /// <summary>An integer type (a float is not: see <see cref="IsNumber"/>).</summary>
     public bool IsNumeric => Kind is TypeKind.Byte or TypeKind.UInt or TypeKind.Int or TypeKind.Long;
+
+    /// <summary>An integer type or float: arithmetic and ordering are defined on it.</summary>
+    public bool IsNumber => IsNumeric || Kind == TypeKind.Float;
 
     /// <summary>One word, compared without a sign.</summary>
     public bool IsUnsignedWord => Kind is TypeKind.Byte or TypeKind.UInt or TypeKind.Char or TypeKind.Bool or TypeKind.Enum or TypeKind.Flags or TypeKind.Delegate or TypeKind.File;
@@ -53,6 +58,7 @@ public sealed record HType(TypeKind Kind, HType? Element = null, int Size = 0, s
         TypeKind.UInt => "UInt",
         TypeKind.Int => "Int",
         TypeKind.Long => "Long",
+        TypeKind.Float => "Float",
         TypeKind.String => "String",
         TypeKind.Array => "Array",
         TypeKind.List => "List",
@@ -104,6 +110,7 @@ public sealed record HType(TypeKind Kind, HType? Element = null, int Size = 0, s
         {
             (TypeKind.Byte, TypeKind.UInt or TypeKind.Int or TypeKind.Long) => true,
             (TypeKind.UInt or TypeKind.Int, TypeKind.Long) => true,
+            (TypeKind.Byte or TypeKind.UInt or TypeKind.Int or TypeKind.Long, TypeKind.Float) => true,
             _ => false,
         };
     }

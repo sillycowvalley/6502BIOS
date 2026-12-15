@@ -103,7 +103,7 @@ ul.rules li::marker { color: var(--accent); }
     <div class="chip"><b>vasm</b> hello</div>
     <div class="chip"><b>vm</b> hello</div>
     <div class="chip">or just <b>hello</b></div>
-    <div class="chip"><b>158</b> instructions · <b>40</b> services</div>
+    <div class="chip"><b>171</b> instructions · <b>41</b> services</div>
     <div class="chip">source in <b>/usr/src/vasm</b></div>
   </div>
 </header>
@@ -224,6 +224,7 @@ again:                          <i>; a label, this method's own</i>
           <tr><td class="k"><b>27-30</b></td><td><code>FileOpen</code> &rarr; 1 · <code>FileCreate</code> &rarr; 2 · <code>FileRead</code> &rarr; byte · <code>FileReadLine</code> &rarr; string</td></tr>
           <tr><td class="k"><b>31-34</b></td><td><code>FileAppendByte</code> · <code>FileAppendString</code> · <code>FileFlush</code> (closes) · <code>FileIsValid</code></td></tr>
           <tr><td class="k"><b>35-39</b></td><td><code>DirExists</code> · <code>DirCreate</code> · <code>DirCount</code> · <code>DirName</code> (path, folders, i) · <code>CurrentDirectory</code></td></tr>
+          <tr><td class="k"><b>40</b></td><td><code>FloatToString</code> (float, digits) &rarr; string, in <b>vmf</b></td></tr>
         </table>
         <div class="sub2">Faults <small>print <code>fault 0xNN at 0xOOOO</code>; the exit status Failed</small></div>
         <table class="grp2 tight">
@@ -278,6 +279,7 @@ again:                          <i>; a label, this method's own</i>
           <tr><td class="k"><code>RNEW <span class="o">a</span> RGET <span class="o">b</span></code></td><td>a new record · a member; <code>RSETL <span class="o">l b</span> RSETG <span class="o">a b</span></code></td></tr>
           <tr><td class="k"><code>LNEW LGET LSET LAPP <span class="o">b</span></code></td><td>a list: new · get · set · append; <code>LINS LREM LCLR</code> (a reference to its variable)</td></tr>
           <tr><td class="k"><code>CALLI</code></td><td>a call through a delegate (a method&rsquo;s address); 0 faults 0x0F</td></tr>
+          <tr><td class="k"><code>FADD FSUB FMUL FDIV FNEG</code></td><td>float, in <b>vmf</b>; <code>FEQ</code>&hellip;<code>FGE</code> <code>FFROML FTOL</code></td></tr>
           <tr><td class="k"><code>HALT</code></td><td>end the program (the entry's return does too)</td></tr>
         </table>
         <div class="sub2">A sample: Fibo</div>
@@ -300,7 +302,7 @@ node:
     </div>
 </main>
 <footer>
-  <span>The code: <span class="mono">Applets/VM</span> (<span class="mono">Runtime.asm</span>, <span class="mono">Objects.asm</span>, <span class="mono">Services.asm</span>, <span class="mono">VM.asm</span>, <span class="mono">vasm.asm</span>, <span class="mono">Parser.asm</span>) · the reference: <span class="mono">Applets/VM/Docs/VM.md</span> · pages: <span class="mono">man vasm</span>, <span class="mono">man vm</span></span>
+  <span>The code: <span class="mono">Applets/VM</span> (<span class="mono">Runtime.asm</span>, <span class="mono">Objects.asm</span>, <span class="mono">Services.asm</span>, <span class="mono">VM.asm</span>, <span class="mono">VMF.asm</span>, <span class="mono">vasm.asm</span>, <span class="mono">Parser.asm</span>) · the reference: <span class="mono">Applets/VM/Docs/VM.md</span> · pages: <span class="mono">man vasm</span>, <span class="mono">man vm</span>, <span class="mono">man vmf</span></span>
   <span>Instructions, operands and messages as the code sets them</span>
 </footer>
 </body>

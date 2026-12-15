@@ -19,6 +19,7 @@ public class VasmTests
         var m = new BiosMachine(boot: false);
         m.Disk.Write("bin/vasm", Builds.Applet("VM/vasm.asm").Image, true);
         m.Disk.Write("bin/vm", Builds.Applet("VM/VM.asm").Image, true);
+        m.Disk.Write("bin/vmf", Builds.Applet("VM/VMF.asm").Image, true);
         foreach (var (name, source) in sources) m.Disk.Write(name, Encoding.ASCII.GetBytes(source), false);
         m.Boot();
         return m;
@@ -46,6 +47,34 @@ public class VasmTests
         Assert.False(file.Executable);
         byte[] expected = Vasm.Assemble(source).Program!.ToBytes();
         Assert.Equal(expected, m.Disk.Read(name));
+    }
+
+    [Fact]
+    public void AFloatProgramIsMarkedAndRunsInVmf()
+    {
+        const string source = """
+            .MAIN
+                ENTER 0
+                PUSHI 0x3FC0        ; 1.5: the high word first, as a long
+                PUSHI0
+                PUSHI 0x4020        ; 2.5
+                PUSHI0
+                FADD
+                PUSHIB 2            ; two digits after the point
+                SYS 40              ; FloatToString
+                SYS 1
+                SYS 2
+                RET 0
+            """;
+        var m = Board(("float.vma", source));
+        Assert.Equal("float Created\n", Run(m, "vasm float"));
+        byte[] expected = Vasm.Assemble(source).Program!.ToBytes();
+        Assert.Equal(1, expected[3]);                           // the flags: it needs the float part
+        Assert.Equal(expected, m.Disk.Read("float"));
+        Assert.Equal("4.00\n", Run(m, "float"));               // vm hands it to vmf
+        Assert.Equal("4.00\n", Run(m, "vm float"));
+        Assert.Equal("4.00\n", Run(m, "vmf float"));
+        Assert.Equal("usage: vmf name\n", Run(m, "vmf"));
     }
 
     [Fact]

@@ -28,6 +28,7 @@ public class VmTests
     {
         var m = new BiosMachine(boot: false);
         m.Disk.Write("bin/vm", Builds.Applet("VM/VM.asm").Image, true);
+        m.Disk.Write("bin/vmf", Builds.Applet("VM/VMF.asm").Image, true);
         m.Disk.Write(command.Split(' ')[0], program.ToBytes(), (byte)0x20);
         m.Boot();
         setUp?.Invoke(m);

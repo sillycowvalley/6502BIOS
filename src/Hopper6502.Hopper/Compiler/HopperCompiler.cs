@@ -129,7 +129,7 @@ public sealed partial class HopperCompiler
 
     private static readonly HashSet<string> TypeUnits = new(StringComparer.Ordinal)
     {
-        "Bool", "Byte", "Char", "Int", "UInt", "Long", "String",
+        "Bool", "Byte", "Char", "Int", "UInt", "Long", "Float", "String",
     };
 
     private readonly HopperOptions options;
@@ -328,6 +328,7 @@ public sealed partial class HopperCompiler
         "Int" => HType.Int,
         "UInt" => HType.UInt,
         "Long" => HType.Long,
+        "Float" => HType.Float,
         _ => HType.String,
     };
 
@@ -339,6 +340,7 @@ public sealed partial class HopperCompiler
         "uint" => HType.UInt,
         "int" => HType.Int,
         "long" => HType.Long,
+        "float" => HType.Float,
         "string" => HType.String,
         "file" => HType.File,
         "directory" => HType.Directory,
@@ -486,7 +488,7 @@ public sealed partial class HopperCompiler
         if (globals.Count > 0)
         {
             Line(".GLOBALS");
-            foreach (var g in globals) Line((g.Type.Kind == TypeKind.Long ? "    long " : "    word ") + g.Label);
+            foreach (var g in globals) Line((g.Type.Slots == 2 ? "    long " : "    word ") + g.Label);
         }
         var records = units.SelectMany(u => u.Types.Values.OfType<RecordInfo>()).Where(r => r.Used).ToList();
         if (strings.Count > 0 || records.Count > 0)
@@ -499,7 +501,7 @@ public sealed partial class HopperCompiler
                 var kinds = new int[r.Slots];
                 foreach (var m in r.Members!.Values)
                 {
-                    if (m.Type.Kind == TypeKind.Long) { kinds[m.Slot] = 1; kinds[m.Slot + 1] = 2; }
+                    if (m.Type.Slots == 2) { kinds[m.Slot] = 1; kinds[m.Slot + 1] = 2; }
                     else if (m.Type.IsObject) kinds[m.Slot] = 3;
                 }
                 Line("    byte " + r.Descriptor + " " + string.Join(", ", new[] { r.Slots }.Concat(kinds)));

@@ -72,6 +72,8 @@ public sealed record ReturnStmt(SourcePlace Place, Expr? Value) : Stmt(Place);
 public abstract record Expr(SourcePlace Place);
 
 public sealed record IntLiteral(SourcePlace Place, long Value) : Expr(Place);
+/// <summary>A float literal: its IEEE single bits.</summary>
+public sealed record FloatLiteral(SourcePlace Place, long Bits) : Expr(Place);
 
 public sealed record CharLiteral(SourcePlace Place, int Value) : Expr(Place);
 

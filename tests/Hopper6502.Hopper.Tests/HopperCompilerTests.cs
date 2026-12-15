@@ -50,6 +50,7 @@ public class HopperCompilerTests
         var result = Compiles("""IO.WriteLn("Hello, World!");""");
         var program = result.Program!;
         Assert.Equal(0, program.GlobalsSize);
+        Assert.Equal(0, program.Flags);                        // no float: vm runs it
         Assert.Contains("Hello, World!", System.Text.Encoding.Latin1.GetString(program.Image));
         Assert.Equal((byte)OpCode.ENTER, program.Image[program.Entry]);
         Assert.Contains("IO.WriteLn.2", result.Methods.Keys);
@@ -312,6 +313,49 @@ public class HopperCompilerTests
     }
 
     [Fact]
+    public void FloatsCompile()
+    {
+        var result = Compiles("""
+            float a = 1.5;
+            int i = 3;
+            float b = a * i + 2 - 1e-3 / a;
+            bool less = b < a;
+            long l = long(-b);
+            a += i;
+            <float> floats;
+            floats.Append(a);
+            """);
+        Assert.Equal(1, result.Program!.Flags);                // the float part: vm hands it to vmf
+        string vasm = System.Text.RegularExpressions.Regex.Replace(result.Vasm, "    ;[^\n]*", "");
+        Assert.Contains("PUSHI 0x3FC0\n    PUSHI0", vasm.Replace("16320", "0x3FC0"));
+        foreach (string op in new[] { "FMUL", "FADD", "FSUB", "FDIV", "FLT", "FNEG", "FTOL", "WIDEN\n    FFROML" })
+            Assert.Contains(op, vasm);
+    }
+
+    [Theory]
+    [InlineData("float f = 1.5;\n int i = f;", "a float does not convert to int")]
+    [InlineData("float f = 1.5;\n float g = f % 2;", "'%' is not defined on float and float")]
+    [InlineData("float f = 1.5;\n float g = f & 1;", "'&' is not defined on float and float")]
+    [InlineData("float[3] fs;", "an array's elements are bool, byte, char, uint or int, not float")]
+    [InlineData("int i = 1;\n i += 1.5;", "'+=' is not defined on int and float")]
+    [InlineData("float f = 1e39;", "a float literal past 3.4E+38")]
+    [InlineData("string s = string(1.5);", "nothing casts to string")]
+    public void FloatMistakesAreRefused(string body, string message)
+    {
+        Refused(body, message);
+    }
+
+    [Fact]
+    public void FloatConstantsFold()
+    {
+        string vasm = Compiles("float f = -(1.5 * 2);\n int i = int(2.9);").Vasm;
+        Assert.DoesNotContain("FMUL", vasm);
+        Assert.DoesNotContain("FNEG", vasm);
+        Assert.DoesNotContain("FTOL", vasm);
+        Assert.Equal(0, Compiles("int i = int(2.9);").Program!.Flags);
+    }
+
+    [Fact]
     public void ADirectoryIsItsPath()
     {
         // a directory converts to and from its path with no code: Open holds the path it is given
@@ -355,6 +399,8 @@ public class HopperCompilerTests
             "uint df = dd.GetFileCount();", "string dn = dd.GetDirectory(0);", "string dg = dd.GetFile(0);",
             "string pn = Path.GetFileName(\"a\");", "string pd = Path.GetDirectoryName(\"a\");",
             "string pc = Path.Combine(\"a\", \"b\");", "string pe = Path.GetExtension(\"a\");",
+            "string ft = 1.5.ToString();", "string f2 = 1.5.ToString(2);", "float fa = Float.Abs(-1.5);", "float fm = Float.Min(1, 2.5);",
+            "float fx = Float.Max(1, 2.5);", "float fq = Float.Sqrt(2);", "float fra = Float.Radians(90);", "float fd = Float.Degrees(Float.Pi);",
         };
         var result = Compile($$"""
             program Probe

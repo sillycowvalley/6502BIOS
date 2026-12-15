@@ -11,6 +11,7 @@ unit Runtime
     uses "OpCodes"
 
     friend VM;
+    friend Loader;
     friend Objects;
     friend Services;
     friend IntMath;
@@ -122,7 +123,11 @@ unit Runtime
             LDA extJumps, Y
             STA extTable, Y
             INY
+#ifdef FLOAT
+            CPY # (ExtOpCode.FTOL + 2)
+#else
             CPY # (ExtOpCode.CALLI + 2)
+#endif
             if (Z) { break; }
         }
         LDA #0x6C                // JMP [abs]
@@ -2383,6 +2388,101 @@ CALLI:
                 JMP ENTER
             }
             Next();
+#ifdef FLOAT
+// ---- float (vmf only): two values like a long, the low word on top; System/Float.asm's
+// IEEE single, through NEXT and TOP as the long handlers use them
+FADD:
+            STY PCY
+            LongMath.Load();
+            FloatAdd.Add();
+            LongMath.Store();
+            LDY PCY
+            Next();
+FSUB:
+            STY PCY
+            LongMath.Load();
+            FloatAdd.Sub();
+            LongMath.Store();
+            LDY PCY
+            Next();
+FMUL:
+            STY PCY
+            LongMath.Load();
+            FloatMul.Mul();
+            LongMath.Store();
+            LDY PCY
+            Next();
+FDIV:
+            STY PCY
+            LongMath.Load();
+            Float.Div();
+            LongMath.Store();
+            LDY PCY
+            Next();
+FNEG:
+            LDA VSHI1, X
+            EOR #0x80
+            STA VSHI1, X
+            Next();
+FEQ:
+            STY PCY
+            LongMath.Load();
+            Float.EQ();
+            LongMath.Bool();
+            LDY PCY
+            Next();
+FNE:
+            STY PCY
+            LongMath.Load();
+            Float.NE();
+            LongMath.Bool();
+            LDY PCY
+            Next();
+FLT:
+            STY PCY
+            LongMath.Load();
+            Float.LT();
+            LongMath.Bool();
+            LDY PCY
+            Next();
+FLE:
+            STY PCY
+            LongMath.Load();
+            Float.LE();
+            LongMath.Bool();
+            LDY PCY
+            Next();
+FGT:
+            STY PCY
+            LongMath.Load();
+            Float.GT();
+            LongMath.Bool();
+            LDY PCY
+            Next();
+FGE:
+            STY PCY
+            LongMath.Load();
+            Float.GE();
+            LongMath.Bool();
+            LDY PCY
+            Next();
+FFROML:
+            STY PCY
+            floatOperand();
+            Float.FromLong();
+            floatResult();
+            LDY PCY
+            Next();
+FTOL:
+            // toward zero; a value past a long faults 0x08
+            STY PCY
+            floatOperand();
+            Float.ToLong();
+            if (NC) { Conversion(); }
+            floatResult();
+            LDY PCY
+            Next();
+#endif
 HALT:
             Exit();
         }
@@ -2482,6 +2582,36 @@ HALT:
     {
         JMP [ZP.BIOSDISPATCH]
     }
+
+#ifdef FLOAT
+    // NEXT = the two values on top; SPX = X
+    floatOperand()
+    {
+        STX SPX
+        LDA VSLO, X
+        STA ZP.NEXT0
+        LDA VSHI, X
+        STA ZP.NEXT1
+        LDA VSLO1, X
+        STA ZP.NEXT2
+        LDA VSHI1, X
+        STA ZP.NEXT3
+    }
+
+    // NEXT in the two values on top
+    floatResult()
+    {
+        LDX SPX
+        LDA ZP.NEXT0
+        STA VSLO, X
+        LDA ZP.NEXT1
+        STA VSHI, X
+        LDA ZP.NEXT2
+        STA VSLO1, X
+        LDA ZP.NEXT3
+        STA VSHI1, X
+    }
+#endif
 
     // Ends the program: back to the BIOS from VM's Hopper(), with LastError as it is
     Exit()

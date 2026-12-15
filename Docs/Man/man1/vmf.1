@@ -1,0 +1,32 @@
+.TH VMF 1
+.SH NAME
+vmf \- run a Hopper VM program that uses float
+.SH SYNOPSIS
+.B vmf
+.I name
+.SH DESCRIPTION
+.B vmf
+is
+.BR vm (1)
+with the float part: the float instructions and the float services, over the board's IEEE
+single library (the one
+.BR cc (1)
+uses).
+.B vm
+hands it every program whose flag says it uses
+.BR float ,
+with the same arguments, so such a program runs by its name alone; typing
+.B vmf
+.I name
+runs it directly. A program without float runs here too.
+Its first multiply keeps 2K of tables in the heap until the program ends.
+.SH "SEE ALSO"
+.BR vm (1),
+.BR vasm (1)
+.SH DIAGNOSTICS
+As
+.BR vm (1),
+with
+.BR "usage: vmf name" .
+A float cast to an integer type that does not fit faults 0x08 (past a long) or 0x0D (past the
+type); a division by zero gives infinity, and 0 / 0 gives nan.

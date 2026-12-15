@@ -729,4 +729,72 @@ public class HopperTests
             """, setUp: m => board = m));
         Assert.Contains("cd bin\n/bin ", board!.WaitFor("/bin " + board.Prompt, 50_000_000).Replace("\r", ""));
     }
+
+    [Fact]
+    public void FloatsComputeInVmf()
+    {
+        Assert.Equal("3.75 -1.25 3.125 0.8 true false 2 1.5 0.333333 0.333 3.141593 1.414214 -7 100000 inf -2.5 10 true\n", Run("""
+            float warm = half * half;                     // the multiply's tables, kept in the heap
+            uint before = Memory.Available;
+            Work();
+            IO.WriteLn((Memory.Available == before).ToString());
+            """, """
+                float half = 0.5;
+
+                Work()
+                {
+                    float a = 1.25;
+                    float b = 2.5;
+                    IO.Write((a + b).ToString() + " ");
+                    IO.Write((a - b).ToString() + " ");
+                    IO.Write((a * b).ToString() + " ");
+                    float q = 2;
+                    IO.Write((q / b).ToString() + " ");
+                    IO.Write((a < b).ToString() + " ");
+                    IO.Write((a == b).ToString() + " ");
+                    IO.Write(int(b).ToString() + " ");
+                    int three = 3;
+                    float f = three * half;
+                    IO.Write(f.ToString() + " ");
+                    float third = 1.0 / three;
+                    IO.Write(third.ToString() + " ");
+                    IO.Write(third.ToString(3) + " ");
+                    IO.Write(Float.Pi.ToString() + " ");
+                    IO.Write(Float.Sqrt(2).ToString() + " ");
+                    long l = long(-7.9);
+                    IO.Write(l.ToString() + " ");
+                    float big = 1e5;
+                    IO.Write(big.ToString() + " ");
+                    float zero = 0;
+                    IO.Write((1 / zero).ToString() + " ");
+                    b = -b;
+                    IO.Write(b.ToString() + " ");
+                    <float> fs;
+                    fs.Append(4);
+                    fs.Append(6);
+                    float sum = 0;
+                    foreach (var x in fs) { sum += x; }
+                    IO.Write(sum.ToString() + " ");
+                }
+                """));
+    }
+
+    [Fact]
+    public void AFloatProgramKeepsItsArgumentsInVmf()
+    {
+        Assert.Equal("one two 2.5\n", Run("""
+            <string> args = System.Arguments;
+            float f = 2.5;
+            IO.WriteLn(args[0] + " " + args[1] + " " + f.ToString());
+            """, command: "prog one two"));
+    }
+
+    [Theory]
+    [InlineData("long l = long(f * 1e10);", "fault 0x08 at 0x")]
+    [InlineData("int i = int(f * 40000);", "fault 0x0D at 0x")]
+    [InlineData("byte b = byte(f * 300);", "fault 0x08 at 0x")]
+    public void AFloatThatDoesNotFitFaults(string statement, string fault)
+    {
+        Assert.StartsWith(fault, Run("float f = 1;\n" + statement).TrimStart());
+    }
 }

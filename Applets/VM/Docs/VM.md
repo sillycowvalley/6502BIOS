@@ -16,10 +16,18 @@ sieve Created
 
 A program has the BIOS's VM flag, so the shell runs `sieve` as `vm sieve`.
 
+`vmf` (in `/bin`, `Applets/VM/VMF.asm`) is `vm` with the **float part**: the float instructions
+and service below, over `Applets/System/Float.asm` (IEEE single, the library `cc` uses, as it is).
+Both are built from `Loader.asm`, `vmf` with `FLOAT` defined. A program that uses a float
+instruction or service has bit 0 of its flags set (`vasm` and the IDE's set it); `vm` hands such a
+program to `vmf` by chaining `@vmf` and the same arguments (quietly, as if typed), so it runs by
+its name alone.
+
 | Part | Bytes |
 |---|---:|
-| `vm` | 13,468 |
-| `vasm` | 5,793 |
+| `vm` | 13,581 |
+| `vmf` | 17,357 |
+| `vasm` | 5,917 |
 
 ## The machine
 
@@ -110,7 +118,7 @@ so it never goes.
 |---|---|
 | 0 | `'H' 'B'` |
 | 2 | The version: 1 |
-| 3 | Flags: 0 |
+| 3 | Flags: bit 0, the program uses the float part (`vm` hands it to `vmf`) |
 | 4 | The image's size |
 | 6 | The globals' size |
 | 8 | The entry: an offset in the image |
@@ -266,6 +274,25 @@ Behind `EXT`:
 | `0x44` | `LCLR` | k | Reference: the list emptied |
 | `0x46` | `CALLI` | | Calls the method whose address is *t* (a delegate), popped; 0 faults 0x0F |
 
+The float part's, in `vmf` only. A float is two values like a `long` (the low word on top): IEEE
+single, rounded to nearest; `x / 0` is infinity and `0 / 0` NaN, with no fault.
+
+| Opcode | Name | Operand | Does |
+|---|---|---|---|
+| `0x48` | `FADD` | | *s* + *t* |
+| `0x4A` | `FSUB` | | *s* - *t* |
+| `0x4C` | `FMUL` | | *s* * *t* (its first use keeps 2K of tables in the heap) |
+| `0x4E` | `FDIV` | | *s* / *t* |
+| `0x50` | `FNEG` | | -*t* |
+| `0x52` | `FEQ` | | *s* == *t*: a bool (NaN equals nothing) |
+| `0x54` | `FNE` | | *s* != *t* |
+| `0x56` | `FLT` | | *s* < *t* |
+| `0x58` | `FLE` | | *s* <= *t* |
+| `0x5A` | `FGT` | | *s* > *t* |
+| `0x5C` | `FGE` | | *s* >= *t* |
+| `0x5E` | `FFROML` | | The `long` *t* as a float |
+| `0x60` | `FTOL` | | The float *t* as a `long`, toward zero; past a `long` faults 0x08 |
+
 ## Services
 
 | `SYS` | Service | Takes | Leaves |
@@ -310,6 +337,7 @@ Behind `EXT`:
 | 37 | `DirCount` | a path, a `bool` (folders) | a `uint`: its folders, or its files |
 | 38 | `DirName` | a path, a `bool` (folders), an index | a string: that folder's or file's name (`""` past the last) |
 | 39 | `CurrentDirectory` | | a string: the current folder's path (`/`, or `/bin/sub`) |
+| 40 | `FloatToString` | a float, the digits after the point (at most 9) | a string: its text, rounded half away from zero (`vmf` only) |
 
 **Files.** One file is open at a time (the BIOS's single `FILE*`); the services keep which, and
 how (1 reading, 2 writing), at `0x7B`. A file's value is 1 or 2 while it is that open file, and
@@ -333,7 +361,7 @@ wherever it is.
 | 0x05 | String index out of range |
 | 0x06 | More than 255 calls deep |
 | 0x07 | The value stack: fewer than 32 values free above a frame |
-| 0x08 | A cast out of range (`CHK15`, `CNVB`) |
+| 0x08 | A cast out of range (`CHK15`, `CNVB`, `FTOL`) |
 | 0x0A | No such service |
 | 0x0B | The VM's pages could not be taken |
 | 0x0C | Out of memory |
@@ -405,4 +433,5 @@ service, the faults, Ctrl+C), `VasmTests.cs` (the board's vasm against the IDE's
 - Speed: the compiled sieve is 14 times assembly ([Docs/Hopper.md](../../../Docs/Hopper.md#210-size-and-speed)
   has where its cycles go).
 - `MULL` gives the low 32 bits unchecked; `DIVL` of -2147483648 by -1 is not caught.
-- A `vm` start takes about 290,000 cycles: loading `vm` (12 KB) is most of it.
+- A `vm` start takes about 310,000 cycles: loading `vm` (13 KB) is most of it. A float program
+  pays that, then `vmf`'s start (17 KB) as well.

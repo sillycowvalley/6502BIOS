@@ -18,8 +18,18 @@ and finds
 .B vm
 as any program.
 The program's own arguments follow its name.
+A program that uses
+.B float
+(its flag says so) is handed to
+.BR vmf (1):
+the shell runs
+.B vmf
+with the same arguments, unseen, once
+.B vm
+returns.
 Ctrl+C or the NMI button stops it wherever it is.
 .SH "SEE ALSO"
+.BR vmf (1),
 .BR vasm (1),
 .BR sh (1)
 .SH DIAGNOSTICS
