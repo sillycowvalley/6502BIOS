@@ -175,8 +175,8 @@ they are used. A pre-built unit is loaded whole in either pass:
 |---|---:|---:|---:|---:|
 | `hello.c` | 31,608 | 31,910 | 31,368 | 31,702 |
 | `sieve.c` | 29,003 | 29,387 | 28,763 | 29,179 |
-| `snake.c` (and the OLED unit) | 8,246 | 10,706 | 11,489 | 13,001 |
-| `fmandel.c` (and Float, FloatMul, FloatSq, FloatAdd and the OLED unit) | 2,211 | not measured | 6,712 | not measured |
+| `snake.c` (and the OLED unit) | 8,065 | 10,706 | 11,348 | 13,001 |
+| `fmandel.c` (and Float, FloatMul, FloatSq, FloatAdd and the OLED unit) | 2,006 | not measured | 6,535 | not measured |
 
 The two-pass figures are from before `CMath`'s unrolled routines and its split into `CMath` and
 `CMath32`; they have not been measured again.

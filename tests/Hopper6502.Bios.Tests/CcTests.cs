@@ -417,7 +417,8 @@ public class CcTests
         Assert.Equal(1, Count("CMath.Div16U();"));
         Assert.Equal(1, Count("CMath.Mod16U();"));
         Assert.Equal(1, Count("CMath.Mul16U();"));
-        Assert.Equal(7, Count("CMath.Div16();"));
+        Assert.Equal(6, Count("CMath.Div16();"));
+        Assert.Equal(1, Count("CMath.Div16T();"));   // a dividend worked out in TOP stays there
         Assert.Equal(3, Count("CMath.Mod16();"));
         int q = 0, r = 0, p = 0;
         for (int n = 0; n < 50; n++)
@@ -534,7 +535,7 @@ public class CcTests
                 if (Hopper6502.Asm.Opcodes.TryGet(mnemonic, mode, Hopper6502.Asm.CpuKind.Wdc65C02S, out byte opcode))
                     length[opcode] = Hopper6502.Asm.Opcodes.Length(mode);
         foreach (var r in new[] { Builds.Applet("C/CC.asm"), Builds.Applet("C/CC2.asm") })
-        foreach (string name in new[] { "AST.PushIdx", "AST.PopIdx", "AST.PeekIdx" })
+        foreach (string name in new[] { "AST.PushIdx", "AST.PopIdx", "AST.PeekIdx", "AsmGen.pushChild" })
         {
             var helper = r.Methods.SingleOrDefault(x => x.Name == name && !x.IsInlined);
             if (helper == null) continue;       // not in this half

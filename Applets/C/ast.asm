@@ -63,6 +63,15 @@ unit AST
         LDA ZP.IDXL
     }
 
+    // IDX = the function being compiled
+    FnToIdx()
+    {
+        LDA functionNodeL
+        STA ZP.IDXL
+        LDA functionNodeH
+        STA ZP.IDXH
+    }
+
     // IDX = what the caller pushed last (still pushed). Munts: X
     PeekIdx()
     {
@@ -764,10 +773,7 @@ unit AST
     FindVariable()
     {
         // Start from current function node
-        LDA functionNodeL
-        STA ZP.IDXL
-        LDA functionNodeH
-        STA ZP.IDXH
+        FnToIdx();
         
         // Get first child (identifier)
         LDY #AST.iChild
