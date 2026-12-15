@@ -258,7 +258,7 @@ It differs in these ways:
 | Time | Ticks read atomically; `TimeDelay` correct across the counter wrap |
 | GPIO | Pins above 15 are refused with `NumericOverflow`; PB7 (the ROM switch) is left alone |
 | Heap | Fails with `OutOfMemory` instead of hanging; size overflow detected; `MemFree(0)` safe; bad and double frees detected; memory cleared |
-| Files | The CompactFlash file system with folders and paths ([FileSystem.md](FileSystem.md)); 1024 entries; case-insensitive names; 0-byte files; files up to 16 MB; disk full and failed saves leave the card's files unchanged; `FileLoad`, `FileSize` and the folder calls |
+| Files | The CompactFlash file system with folders and paths ([FileSystem.md](FileSystem.md)); 1024 entries; case-sensitive names; 0-byte files; files up to 16 MB; disk full and failed saves leave the card's files unchanged; `FileLoad`, `FileSize` and the folder calls |
 | Maths | Integer maths (but LongPrint) in `Applets/System/Long.asm` and floats in `Applets/System/Float.asm`, not in the ROM |
 | `NextStream` | At the end of a file leaves `TransferLength` unchanged (readers compare their position with it) |
 | Shell | Backspace clears the line buffer; HEX records checked (length, checksum, digits, contiguous addresses) |
