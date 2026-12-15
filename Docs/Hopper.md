@@ -246,7 +246,7 @@ Against [MemoryMap.md](MemoryMap.md):
 
 | Address | Contents | Size |
 |---|---|---|
-| `0x0B00` | `hvm`: handlers, objects, services, `System/Long.asm`, the loader (`hvmf`: and `System/Float.asm`) | 13,583 bytes (`hvmf` 17,358) |
+| `0x0B00` | `hvm`: handlers, objects, services, `System/Long.asm`, the loader (`hvmf`: and `System/Float.asm`) | 13,730 bytes (`hvmf` 17,530) |
 | Then | The heap (the BIOS's): the program file as loaded, its globals, its objects | 32 KB and more |
 | `0xD900`-`0xDFFF` | `EXT`'s handlers (after the block's header), the value stack, the call stack, the handlers' page | 1,792 bytes |
 
@@ -316,8 +316,8 @@ searched one at each first call).
 
 | Part | Bytes |
 |---|---:|
-| `hvm` now: handlers (with the fused forms), objects (strings, arrays, records, lists), services (files and folders among them), `long`, the loader | **13,583** (measured) |
-| `hvmf`: `hvm` and the float part | **17,358** (measured) |
+| `hvm` now: handlers (with the fused forms), objects (strings, arrays, records, lists), services (files and folders among them), `long`, the loader | **13,730** (measured) |
+| `hvmf`: `hvm` and the float part | **17,530** (measured) |
 | `hasm` | 5,917 (measured) |
 
 The samples written by hand in hasm's language (`Applets/Hopper/VM/Samples/*.hsa`), as a compiler writes them (locals in the frame,
@@ -464,7 +464,7 @@ the specification: each pass follows its functions one for one.
 | `he` | The Hopper editor: `edit` with Hopper and Hopper Assembly in colour and the mouse ([HopperEditor.md](HopperEditor.md)) |
 | `turbo` | Built: takes `.hs` beside `.c` and `.pas`. C runs `hc`, R runs the program through `hvm`, E opens `he`, and a compile error opens `he` on its file (which may be a unit the program uses) and line; the sign-on names Hopper |
 | The IDE's debugger | Over Hopper source: `EmulatorSession` reads `CODE`, Y, X, `BP` and the call stack from the board, the line map gives the source line, a breakpoint is a patched opcode |
-| `hd` on the board | A debug build of the VM with a front end (breakpoints at lines, step over and into, the globals, the frame, the call stack), reading a line map `hc3 -g` writes beside the program (`NAME.hsm`), the source shown read-only; Reggie's debugger is its VM the same way (A33) |
+| `hd` on the board | Built so far: `hd -l name offset` prints an instruction's source line from the program's line map (`hc -g`, `NAME.hsm`), and `hvm` chains it after a fault when the map is there, so the fault's line comes under it. To come: a debug build of the VM with a front end (breakpoints at lines, step over and into, the globals, the frame, the call stack), reading a line map `hc3 -g` writes beside the program (`NAME.hsm`), the source shown read-only; Reggie's debugger is its VM the same way (A33) |
 
 ## 6. Where the parts come from
 

@@ -122,6 +122,23 @@ public class Hc2Tests
         Assert.True(wrong.Count == 0, string.Join("\n", wrong.Take(20)) + $"\n({wrong.Count} of {ide.Lines.Count})");
     }
 
+    /// <summary>A fault in a program built with hc -g names its source line (hvm chains hd -l).</summary>
+    [Fact]
+    public void AFaultNamesItsLine()
+    {
+        const string bad = "program Bad\n{\n    uses \"/Source/System/IO\"\n    Hopper()\n    {\n        int zero = 0;\n        int x = 7 / zero;\n    }\n}\n";
+        var m = Card(disk => disk.Write("bin/hd", Builds.Applet("Hopper/VM/hd.asm").Image, true), ("usr/src/hopper/bad.hs", bad));
+        m.Command("cd /usr/src/hopper");
+        Run(m, "hc bad");
+        string plain = Run(m, "hvm bad");
+        Assert.Matches(@"fault 0x04 at 0x[0-9A-F]{4}\n$", plain);   // no map: no line
+        Run(m, "hc -g bad");
+        Assert.Equal("/usr/src/hopper/bad.hs(7)\n", Run(m, "hd -l bad 0x000A"));
+        string text = Run(m, "hvm bad");
+        Assert.Matches(@"fault 0x04 at 0x[0-9A-F]{4}\n/usr/src/hopper/bad\.hs\(7\)\n$", text);
+        Assert.Equal("usage: hd -l name offset\n", Run(m, "hd"));
+    }
+
     /// <summary>Small programs, each for what the samples and benchmarks do not use.</summary>
     public static readonly Dictionary<string, string> Probes = new()
     {
