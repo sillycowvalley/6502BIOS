@@ -31,10 +31,6 @@ unit FloatMul
             return;
         }
         STX Float.dest
-        LDA ZP.NEXT3
-        EOR ZP.TOP3
-        AND #0x80
-        STA Float.aSign
         LDA ZP.NEXT2            // aExp, bExp; C set if either is 0x00 or 0xFF
         ASL A
         LDA ZP.NEXT3
@@ -44,7 +40,7 @@ unit FloatMul
         CMP #0xFE
         if (NC)
         {
-            LDA ZP.TOP2         // neither infinite nor NaN: one is 0 (or denormal), so 0
+            LDA ZP.TOP2
             ASL A
             LDA ZP.TOP3
             ROL A
@@ -65,7 +61,9 @@ unit FloatMul
                 INC A
                 if (NZ)
                 {
-                    LDA Float.aSign
+                    LDA ZP.NEXT3
+                    EOR ZP.TOP3
+                    AND #0x80
                     Float.resultZero();
                     return;
                 }
@@ -146,6 +144,10 @@ unit FloatMul
     // Mul by a power of two: the multiplicand (Y) with the exponent expL/H
     mulPower()
     {
+        LDA ZP.NEXT3
+        EOR ZP.TOP3
+        AND #0x80
+        STA Float.aSign
         LDA Float.expH
         if (Z)
         {
