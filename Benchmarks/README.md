@@ -30,7 +30,7 @@ name to the next prompt, so loading the program, its output and its exit are inc
 | Fibo | `Fibo.asm` | Fibonacci by recursion, `Fibo(16)`: 3193 calls. Prints `Fibo (16) = 987` | 120,531 | 0.01 |
 | Mandelbrot | `Mandelbrot.asm` | The integer Mandelbrot of Gordon's TinyBasic: 79 x 25 characters, 13,396 steps, every multiply and divide made. Prints the picture | 58,277,732 | 4.16 |
 | NRL | `NRL.asm` | Noel's Retro Lab's loop test: 10 passes, each summing 1 to 1000 (32-bit sum through `Long.Add`, native code from `Applets/System/Long.asm`). Prints ten dots and `500500` | 1,436,148 | 0.10 |
-| Interface Age | `Crunch.asm` | The Prime Number Cruncher (Interface Age, June 1980): N to 1000, K to 500, 60,195 trials. Prints `Starting:`, 1 and the 168 primes to 997, `Finished.` | 55,449,900 | 3.96 |
+| Interface Age | `Crunch.asm` | The Prime Number Cruncher (Interface Age, June 1980): N to 1000, K to 500, 60,195 trials. Prints `Starting:`, 1 and the 168 primes to 997, `Finished.` | 27,963,682 | 2.00 |
 
 ### C beside assembly
 
@@ -64,7 +64,7 @@ included):
 | Fibo | `fibo.int` | 28,302,078 | 2.02 | 235 x |
 | Mandelbrot | `mandelbrot.int` | 494,756,611 | 35.34 | 8.5 x |
 | NRL | `nrl.int` | 45,943,380 | 3.28 | 32 x |
-| Interface Age | `crunch.int` | 449,472,629 | 32.11 | 8.1 x |
+| Interface Age | `crunch.int` | 449,472,629 | 32.11 | 16 x |
 
 The sieve took 1850 s in Integer BASIC on the 1 MHz Apple II (BYTE, September 1981): 23 times
 longer. `int` has Ken's two caches, which Integer BASIC did not: where each variable and each
@@ -83,7 +83,7 @@ by `pas`, which chains to `asm` (`pas sieve` makes `sieve`), and measured as abo
 | Fibo | `fibo.pas` | 819,390 | 0.06 | 6.8 x | |
 | Mandelbrot | `mandel.pas` | 60,906,104 | 4.35 | 1.05 x | 1.02 x |
 | NRL | `nrl.pas` (a longint sum) | 1,265,994 | 0.09 | 0.88 x | |
-| Interface Age | `crunch.pas` | 52,897,533 | 3.78 | 0.95 x | 0.99 x |
+| Interface Age | `crunch.pas` | 52,897,533 | 3.78 | 1.89 x | 0.99 x |
 
 Two more versions of NRL, as Turbo Pascal 3 (which has no longint) would have it: `nrlw.pas`,
 the sum in two integers, 614,696 cycles (0.04 s), and `nrlr.pas`, the sum a real,
@@ -161,14 +161,16 @@ whole numbers ([Choices](#choices)). Prints `Starting:`, 1 and the 168 primes to
 
 | | Assembly | C | VM |
 |---|---:|---:|---:|
-| Seconds at 14 MHz | 4.07 | 3.81 | 6.70 |
-| Cycles | 56,911,134 | 53,273,277 | 93,778,409 |
-| Slower than assembly by | 1 x | 0.94 x | 1.6 x |
+| Seconds at 14 MHz | 2.09 | 3.81 | 6.70 |
+| Cycles | 29,323,188 | 53,273,277 | 93,778,409 |
+| Slower than assembly by | 1 x | 1.8 x | 3.2 x |
 
-All three make every division and multiplication: the assembly with its own shift-and-subtract
-`udivide` (16 passes) and `umultiply`, the C through cc's runtime, the VM with its unsigned `DIVW`
-and `MULW`. The C is a little quicker than the assembly, built on the board or by the IDE (55,449,900
-cycles, 3.96 s).
+All three make every division and multiplication: the assembly with its own `udivide` and
+`umultiply`, the C through cc's runtime, the VM with its unsigned `DIVW` and `MULW`. The
+assembly's `udivide` shifts and subtracts only for the quotient's bits that can be set: a divisor
+under 256 with the dividend's high byte under it (every trial here but K of 2 from N
+of 512 and K of 3 from N of 768), or a divisor of 256 or more, takes 8 passes, with the remainder in `A` for a small divisor;
+cc's runtime takes 16 for any dividend over 255. The IDE's build is 27,963,682 cycles (2.00 s).
 
 The tests are in `tests/Hopper6502.Bios.Tests/SameWorkTests.cs`: they fill the card as Install
 /usr does, build each program on the board, check its output (the Mandelbrot picture and the
