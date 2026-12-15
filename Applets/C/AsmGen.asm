@@ -63,6 +63,18 @@ unit AsmGen
 
     const byte maxParams   = 8;
 
+    // A recursive function keeps its variables in zero page if they are at most saveMax bytes:
+    // a call in its cycle pushes those it still needs (callSave).
+    const byte saveMax     = 8;
+    const byte stmtL       = 0x5E;          // the statement being written
+    const byte stmtH       = 0x5F;
+    const byte callNodeL   = parOffsets+0;  // callSave's (before and after a call's parameters)
+    const byte callNodeH   = parOffsets+1;
+    const byte saveMask    = parOffsets+2;
+    const byte savePassed  = parOffsets+3;
+    const byte saveBase    = parOffsets+4;
+    const byte saveSize    = parOffsets+5;
+
     // The frame planner (planFrames): a function that can never be active twice at once (it is
     // not recursive) keeps its locals and parameters at fixed zero page addresses after the
     // globals; functions that can be active together get places that do not overlap.
@@ -3862,7 +3874,374 @@ unit AsmGen
     // ---------------------------------------------------------------- calls
 
     // A call. Out: A = its type
+    // A call (CallExpr in IDX). Out: A = its type.
+    // A call to a function in a cycle with the function being written (fibo calling fibo, or f
+    // and g calling each other), from a function whose variables are in zero page, uses the same
+    // zero page: the variables it reads after the call are pushed before the call's arguments
+    // and pulled back after it (callSave, callRestore).
     genCall()
+    {
+        callSave();                 // A = the bytes pushed
+        PHA
+        oneArg();
+        if (NC) { genCallTo(); }
+        TAX
+        PLA
+        PHX
+        callRestore();
+        PLA
+    }
+
+    // Pushes the variables of the function being written that the call in IDX must keep
+    // (bit k: fnBase + k), if it calls a function in a cycle with it. Out: A = those bits.
+    // Preserves: IDX
+    callSave()
+    {
+        LDA functionNodeL
+        STA ZP.IDYL
+        LDA functionNodeH
+        STA ZP.IDYH
+        LDY #fnBase
+        LDA [ZP.IDY], Y
+        if (Z) { return; }          // in a frame
+        STA saveBase
+        LDY #fnSize
+        LDA [ZP.IDY], Y
+        STA saveSize
+        AST.PushIdx();
+        LDA ZP.IDXL
+        STA callNodeL
+        LDA ZP.IDXH
+        STA callNodeH
+        child();
+        idName();
+        builtinId();
+        CMP #Builtin.None
+        if (NZ) { AST.PopIdx(); LDA #0 return; }
+        AST.FindFunction();
+        if (NC) { AST.PopIdx(); LDA #0 return; }
+        LDY #fnIndex
+        LDA [ZP.IDX], Y
+        reachRow();                 // the callee's
+        LDA functionNodeL
+        STA ZP.IDYL
+        LDA functionNodeH
+        STA ZP.IDYH
+        LDY #fnIndex
+        LDA [ZP.IDY], Y
+        testBit();                  // does it reach this function?
+        if (Z) { AST.PopIdx(); LDA #0 return; }
+        LDA loopDepth
+        if (NZ)
+        {
+            // in a loop: all of them
+            LDX saveSize
+            LDA #0
+            loop
+            {
+                CPX #0
+                if (Z) { break; }
+                SEC
+                ROL A
+                DEX
+            }
+            STA saveMask
+        }
+        else
+        {
+            // those read in its statement (but not in the call), or after the call
+            STZ saveMask
+            LDA stmtL
+            STA ZP.IDXL
+            LDA stmtH
+            STA ZP.IDXH
+            LDA #wSaveIn
+            STA walkMode
+            STZ walkStop
+            walk();
+            LDA functionNodeL
+            STA ZP.IDXL
+            LDA functionNodeH
+            STA ZP.IDXH
+            bodyOf();
+            STZ savePassed
+            LDA #wSaveAfter
+            STA walkMode
+            walk();
+        }
+        AST.PopIdx();
+        LDX #0
+        loop
+        {
+            LDA saveMask
+            AND bitMasks, X
+            if (NZ)
+            {
+                PHX
+                TXA
+                CLC
+                ADC saveBase
+                LDX #Op.Lda
+                opZp();
+                LDX #Op.Pha
+                opLine();
+                PLX
+            }
+            INX
+            CPX #8
+            if (Z) { break; }
+        }
+        LDA saveMask
+    }
+
+    // Pulls back what callSave pushed (bits A).
+    callRestore()
+    {
+        STA saveMask
+        LDX #7
+        loop
+        {
+            LDA saveMask
+            AND bitMasks, X
+            if (NZ)
+            {
+                PHX
+                LDX #Op.Pla
+                opLine();
+                PLX
+                PHX
+                TXA
+                CLC
+                ADC saveBase
+                LDX #Op.Sta
+                opZp();
+                PLX
+            }
+            DEX
+            if (MI) { break; }
+        }
+    }
+
+    // callSave's walks: the call (callNode) is passed over; a variable of the function in zero
+    // page (wSaveIn: any, wSaveAfter: after the call) goes in saveMask.
+    visitSave()
+    {
+        LDA ZP.IDXL
+        CMP callNodeL
+        if (Z)
+        {
+            LDA ZP.IDXH
+            CMP callNodeH
+            if (Z)
+            {
+                STA savePassed      // (not 0)
+                SEC
+                return;
+            }
+        }
+        nodeType();
+        CMP #AST.NodeType.BinOp
+        if (Z)
+        {
+            // + - * / % & | work out their left side first: with the call on the right, the
+            // left is read before it
+            LDA walkMode
+            CMP #wSaveIn
+            if (NZ) { CLC return; }
+            LDY #AST.iBinOp
+            LDA [ZP.IDX], Y
+            CMP #AST.BinOpType.LT
+            if (C)
+            {
+                CMP #AST.BinOpType.BitwiseOr
+                if (NC) { CLC return; }
+            }
+            AST.PushIdx();
+            child();
+            next();                 // the right side
+            LDA loopNodeL
+            PHA
+            LDA loopNodeH
+            PHA
+            LDA callNodeL
+            STA loopNodeL
+            LDA callNodeH
+            STA loopNodeH
+            LDA #wFind
+            STA walkMode
+            walk();
+            PLA
+            STA loopNodeH
+            PLA
+            STA loopNodeL
+            LDA #wSaveIn
+            STA walkMode
+            LDA walkStop
+            STZ walkStop
+            if (Z) { AST.PopIdx(); CLC return; }
+            walk();                 // the call is on the right: only the right side
+            AST.PopIdx();
+            SEC
+            return;
+        }
+        CMP #AST.NodeType.Identifier
+        if (NZ) { CLC return; }
+        LDA walkMode
+        CMP #wSaveAfter
+        if (Z)
+        {
+            LDA savePassed
+            if (Z) { SEC return; }
+        }
+        findName();
+        CMP #1
+        if (NZ) { SEC return; }
+        LDY #AST.iVarScope
+        LDA [ZP.IDX], Y
+        CMP #AST.VarScope.Global
+        if (NZ) { SEC return; }
+        LDY #AST.iOffset
+        LDA [ZP.IDX], Y
+        SEC
+        SBC saveBase
+        if (NC) { SEC return; }     // below it: a C global
+        CMP saveSize
+        if (C) { return; }          // after it: another function's
+        TAX                         // its first byte
+        LDY #AST.iVarType
+        LDA [ZP.IDX], Y
+        tokenType();
+        width();
+        TAY
+        LDA saveMask
+        loop
+        {
+            ORA bitMasks, X
+            INX
+            DEY
+            if (Z) { break; }
+        }
+        STA saveMask
+        SEC
+    }
+
+    // A call (IDX) to a function with one parameter, in zero page where it overlaps the
+    // caller's variables only exactly (the function itself, or one placed after them): the
+    // argument is worked out straight into the parameter, as an assignment would (copySimple,
+    // assignOp). C set if it was written (A = its type).
+    oneArg()
+    {
+        AST.PushIdx();
+        child();
+        next();
+        isNull();
+        if (Z) { AST.PopIdx(); CLC return; }     // (no argument: genCallTo shows the error)
+        next();
+        isNull();
+        if (NZ) { AST.PopIdx(); CLC return; }    // more than one
+        AST.PeekIdx();
+        child();
+        idName();
+        builtinId();
+        CMP #Builtin.None
+        if (NZ) { AST.PopIdx(); CLC return; }
+        AST.FindFunction();
+        if (NC) { AST.PopIdx(); CLC return; }
+        LDY #fnBase
+        LDA [ZP.IDX], Y
+        if (Z) { AST.PopIdx(); CLC return; }
+        STA gTemp                   // its base
+        LDA functionNodeL
+        STA ZP.IDYL
+        LDA functionNodeH
+        STA ZP.IDYH
+        LDA ZP.IDXL
+        CMP ZP.IDYL
+        if (Z)
+        {
+            LDA ZP.IDXH
+            CMP ZP.IDYH
+        }
+        if (NZ)
+        {
+            LDY #fnBase
+            LDA [ZP.IDY], Y
+            CLC
+            LDY #fnSize
+            ADC [ZP.IDY], Y         // this function's end
+            CMP gTemp
+            if (C)
+            {
+                if (NZ) { AST.PopIdx(); CLC return; }
+            }
+        }
+        child();
+        next();                     // its first parameter
+        nodeType();
+        CMP #AST.NodeType.VarDecl
+        if (NZ) { AST.PopIdx(); CLC return; }
+        LDY #AST.iOffset
+        LDA [ZP.IDX], Y
+        STA srcOffset
+        LDY #AST.iVarType
+        LDA [ZP.IDX], Y
+        tokenType();
+        STA gT
+        next();
+        nodeType();
+        CMP #AST.NodeType.VarDecl
+        if (Z) { AST.PopIdx(); CLC return; }
+        LDA #Src.Global
+        STA srcKind
+        AST.PeekIdx();
+        child();
+        next();                     // the argument
+        copySimple();
+        if (NC)
+        {
+            assignOp();
+            if (NC)
+            {
+                LDA srcOffset
+                PHA
+                LDA gT
+                PHA
+                genAs();
+                PLA
+                STA gT
+                PLA
+                STA srcOffset
+                LDA #Src.Global
+                STA srcKind
+                LDA gT
+                storeTop();
+            }
+        }
+        AST.PeekIdx();
+        child();
+        callName();
+        AST.PopIdx();
+        child();
+        idName();
+        AST.FindFunction();
+        LDY #AST.iReturnType
+        LDA [ZP.IDX], Y
+        tokenType();                // its type
+        SEC
+    }
+    // Writes the call to the function named by the Identifier in IDX: "cname();"
+    callName()
+    {
+        idName();
+        LDA #'c'
+        AsmOut.Char();
+        LDA ZP.STRL
+        LDY ZP.STRH
+        callLine();
+    }
+
+    // A call to one of the program's functions or a built-in one (IDX). Out: A = its type
+    genCallTo()
     {
         AST.PushIdx();
         child();
@@ -4110,12 +4489,7 @@ unit AsmGen
         LDA [ZP.IDX], Y
         PHA
         child();
-        idName();
-        LDA #'c'
-        AsmOut.Char();
-        LDA ZP.STRL
-        LDY ZP.STRH
-        callLine();
+        callName();
         PLA
         tokenType();
         PLX
@@ -4819,6 +5193,10 @@ unit AsmGen
 
     genStatement()
     {
+        LDA ZP.IDXL
+        STA stmtL                   // (callSave)
+        LDA ZP.IDXH
+        STA stmtH
         piBefore();
         nodeType();
         switch (A)
@@ -5218,6 +5596,8 @@ unit AsmGen
     const byte wFind     = 5;
     const byte wSteps    = 6;
     const byte wYSafe    = 7;
+    const byte wSaveIn   = 8;
+    const byte wSaveAfter = 9;
 
     const byte fnPiNeed  = 12;      // a Function node's bytes: its pointer loops' bytes
     const byte fnPiBase  = 13;      // and where they start
@@ -5884,7 +6264,8 @@ unit AsmGen
             case wLive:   { visitLive(); }
             case wPlan:   { visitPlan(); }
             case wYSafe:  { visitYSafe(); }
-            default:      { visitFind(); }
+            case wFind:   { visitFind(); }
+            default:      { visitSave(); }
         }
     }
 
@@ -7985,7 +8366,23 @@ unit AsmGen
             }
             else
             {
-                LDA #0
+                // recursive: in zero page too if its bytes (with its pointer loops') are few
+                // enough for a call to save on the 6502 stack (saveMax), and it is not main
+                isMain();
+                if (C)
+                {
+                    LDA #0
+                }
+                else
+                {
+                    LDY #fnPiNeed
+                    LDA [ZP.IDX], Y
+                    CLC
+                    LDY #fnSize
+                    ADC [ZP.IDX], Y
+                    CMP #(saveMax+1)
+                    if (C) { LDA #0 } else { LDA #1 }
+                }
             }
             LDY #fnBase
             STA [ZP.IDX], Y
@@ -8044,14 +8441,26 @@ unit AsmGen
                     testBit();      // A = fJ
                     if (NZ)
                     {
-                        LDY fJ
-                        LDA [placesPtr], Y
-                        CMP pNeed
-                        if (NC)
+                        // not if fJ reaches fI too (one cycle: a call in it saves what it needs)
+                        LDA fJ
+                        reachRow();
+                        LDA fI
+                        testBit();
+                        PHP
+                        LDA fI
+                        reachRow();
+                        PLP
+                        if (Z)
                         {
-                            LDA pNeed
-                            STA [placesPtr], Y
-                            INC changed
+                            LDY fJ
+                            LDA [placesPtr], Y
+                            CMP pNeed
+                            if (NC)
+                            {
+                                LDA pNeed
+                                STA [placesPtr], Y
+                                INC changed
+                            }
                         }
                     }
                     INC fJ
