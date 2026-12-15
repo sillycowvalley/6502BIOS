@@ -261,7 +261,13 @@ unit CMath
             LDA ZP.TOP1
             if (MI)
             {
-                negateTop();
+                SEC
+                LDA #0
+                SBC ZP.TOP0
+                STA ZP.TOP0
+                LDA #0
+                SBC ZP.TOP1
+                STA ZP.TOP1
                 Mul16U();
                 return;
             }
@@ -272,7 +278,13 @@ unit CMath
         LDA ZP.TOP1
         if (MI)
         {
-            negateTop();
+            SEC
+            LDA #0
+            SBC ZP.TOP0
+            STA ZP.TOP0
+            LDA #0
+            SBC ZP.TOP1
+            STA ZP.TOP1
             Mul16U();
             negateTop();
             return;
@@ -401,16 +413,6 @@ unit CMath
         Div16U();
     }
 
-    // TOP0-1 = NEXT0-1 / TOP0-1, unsigned: what cc calls when both are known not negative
-    Div16U()
-    {
-        divide();
-        LDA ZP.NEXT0
-        STA ZP.TOP0
-        LDA ZP.NEXT1
-        STA ZP.TOP1
-    }
-
     // TOP0-1 = NEXT0-1 % TOP0-1 for ints, with the sign of NEXT: the sizes' remainder (Mod16U),
     // negated if NEXT was negative
     Mod16()
@@ -437,7 +439,7 @@ unit CMath
     // TOP0-1 = NEXT0-1 % TOP0-1, unsigned: what cc calls when both are known not negative
     Mod16U()
     {
-        divide();
+        Div16U();
         LDA crtR0
         STA ZP.TOP0
         LDA crtR1
@@ -455,9 +457,10 @@ unit CMath
         STA ZP.TOP1
     }
 
-    // NEXT0-1 = NEXT0-1 / TOP0-1, crtR0-1 = the remainder (unsigned): shift and subtract, a
-    // pass for each quotient bit that can be set
-    divide()
+    // TOP0-1 = NEXT0-1 / TOP0-1, unsigned: what cc calls when both are known not negative.
+    // crtR0-1 = the remainder. Shift and subtract, a pass for each quotient bit that can be set,
+    // the quotient shifted into NEXT as the dividend shifts out.
+    Div16U()
     {
         LDA ZP.TOP1
         if (Z)
@@ -486,6 +489,7 @@ unit CMath
                 dividePasses();
                 STA crtR0
                 STZ crtR1
+                quotient();
                 return;
             }
             // a divisor under 128: the low byte's passes unrolled (see dividePasses)
@@ -524,6 +528,10 @@ unit CMath
             ROL ZP.NEXT0
             STA crtR0
             STZ crtR1
+            LDA ZP.NEXT0
+            STA ZP.TOP0
+            LDA ZP.NEXT1
+            STA ZP.TOP1
             return;
         }
         // a divisor of 256 or more: a quotient under 256, 8 passes with the remainder starting
@@ -537,7 +545,8 @@ unit CMath
             // a dividend under 256: the quotient is 0
             LDA ZP.NEXT0
             STA crtR0
-            STZ ZP.NEXT0
+            STZ ZP.TOP0
+            STZ ZP.TOP1
             return;
         }
         LDX #8
@@ -552,32 +561,44 @@ unit CMath
         }
         STA crtR0
         CPX #0
-        if (Z) { return; }
-        loop
+        if (NZ)
         {
-            ASL ZP.NEXT0
-            ROL crtR0
-            ROL crtR1
-            LDA crtR1
-            CMP ZP.TOP1
-            if (C)
+            loop
             {
-                // the high bytes do not rule it out
-                LDA crtR0
-                SBC ZP.TOP0             // (C set)
-                TAY
+                ASL ZP.NEXT0
+                ROL crtR0
+                ROL crtR1
                 LDA crtR1
-                SBC ZP.TOP1
+                CMP ZP.TOP1
                 if (C)
                 {
-                    STA crtR1
-                    STY crtR0
-                    INC ZP.NEXT0
+                    // the high bytes do not rule it out
+                    LDA crtR0
+                    SBC ZP.TOP0             // (C set)
+                    TAY
+                    LDA crtR1
+                    SBC ZP.TOP1
+                    if (C)
+                    {
+                        STA crtR1
+                        STY crtR0
+                        INC ZP.NEXT0
+                    }
                 }
+                DEX
+                if (Z) { break; }
             }
-            DEX
-            if (Z) { break; }
         }
+        quotient();
+    }
+
+    // TOP0-1 = the quotient (NEXT0-1)
+    quotient()
+    {
+        LDA ZP.NEXT0
+        STA ZP.TOP0
+        LDA ZP.NEXT1
+        STA ZP.TOP1
     }
 
     // NEXT's byte X = itself / TOP0 (a divisor under 256), with the remainder A (under TOP0)
