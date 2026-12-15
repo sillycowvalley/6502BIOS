@@ -3,7 +3,7 @@ using Xunit.Abstractions;
 namespace Hopper6502.Bios.Tests;
 
 /// <summary>
-/// Blink, sieve, Fibo, Mandelbrot and the Interface Age cruncher in C (Applets/C/Samples; no Fibo yet), Hopper Assembly
+/// Blink, sieve, Fibo, Mandelbrot and the Interface Age cruncher in C (Applets/C/Samples), Hopper Assembly
 /// (Benchmarks) and VM assembly (Applets/VM/Samples): the same work in the three languages. The card is set up as the IDE's
 /// Install /usr leaves it (the sources in /usr/src/c, /usr/src/asm and /usr/src/vasm, the units asm
 /// uses in /usr/include), and each program is built on the emulated v2 board at 14 MHz by cc, asm or
@@ -84,6 +84,7 @@ public class SameWorkTests
 
     [Theory]
     [InlineData(Language.Asm, Recorded.FiboAsm)]
+    [InlineData(Language.C, Recorded.FiboC)]
     [InlineData(Language.Vm, Recorded.FiboVm)]
     public void Fibo(Language language, long recorded)
     {
@@ -165,6 +166,7 @@ public class SameWorkTests
         public const long SieveAsm = 10_659_421;
         public const long SieveC = 11_483_251;
         public const long FiboAsm = 190_865;
+        public const long FiboC = 595_730;
         public const long FiboVm = 2_036_352;
         public const long MandelbrotAsm = 43_258_938;
         public const long MandelbrotC = 49_748_784;
