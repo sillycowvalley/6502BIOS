@@ -4,6 +4,9 @@ unit Float
     // FloatMul (beside it, using it) is a faster Mul: CFloat's.
     uses "FloatPrint"
     friend FloatPrint;
+    friend FloatMul;
+    friend FloatSq;
+    friend FloatAdd;
 
     const byte numericOverflow = 0x31;  // ErrorID.NumericOverflow
 
