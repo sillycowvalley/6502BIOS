@@ -144,7 +144,7 @@ public class AppletWorkflowTests
         var samples = new (string File, string Run, string Expected)[]
         {
             ("hello.c", "hello", "Hello World!"),
-            ("Fibo.c", "fibo", "Fibo(10) = 55"),
+            ("Fibo.c", "fibo", "Fibo (16) = 987"),
             ("Func.c", "func", "Fibo(12)=144"),
             ("Loop.c", "loop", "10000"),
             ("if.c", "if", "+"),

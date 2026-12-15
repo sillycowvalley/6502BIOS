@@ -104,7 +104,7 @@ sets a break handler, which the BIOS calls ([Pas.md](../Applets/Pascal/Docs/Pas.
 
 Blink, the sieve, Fibo, Mandelbrot and Interface Age are written in Hopper Assembly (`Blink.asm`,
 `Sieve.asm`, `Fibo.asm`, `Mandelbrot.asm`, `Crunch.asm` here), in C (`Applets/C/Samples/blink.c`,
-`sieve.c`, `mandel.c`, `crunch.c`; Fibo has no C version yet) and in VM assembly
+`sieve.c`, `mandel.c`, `crunch.c`, `Fibo.c`) and in VM assembly
 (`Applets/VM/Samples/Blink.vma`, `Sieve.vma`, `Fibo.vma`, `Mandel.vma`, `Crunch.vma`), each doing
 the same work. Install /usr puts them on the board in
 `/usr/src/asm`, `/usr/src/c` and `/usr/src/vasm` (names in lower case), and each builds there:
@@ -138,13 +138,17 @@ button (the BIOS's `SerialIsAvailable` is true for a break too); then it takes t
 `Stopped`.
 
 **Fibo**: `Fibo(16) = 987` by its recursion, 3193 calls, each a real call and return (`JSR`/`RTS`
-in assembly, `CALL`/`RET` in the VM). Prints `Fibo (16) = 987`.
+in assembly and C, `CALL`/`RET` in the VM). Each leaf adds its n to one sum. Prints `Fibo (16) = 987`.
 
 | | Assembly | C | VM |
 |---|---:|---:|---:|
-| Seconds at 14 MHz | 0.01 | none yet | 0.15 |
-| Cycles | 190,865 | | 2,036,352 |
-| Slower than assembly by | 1 x | | 11 x |
+| Seconds at 14 MHz | 0.01 | 0.04 | 0.15 |
+| Cycles | 190,865 | 595,730 | 2,036,352 |
+| Slower than assembly by | 1 x | 3.1 x | 11 x |
+
+The C is slower because `fibo` is recursive: each call builds a frame through the runtime
+(`CRuntime.Enter`, `Store16`, `Leave`) and reads `n` through `[CRuntime.FP], Y`. The assembly keeps
+`n` in X.
 
 **Mandelbrot**: the picture of the listing above (79 x 25 characters).
 
@@ -187,11 +191,10 @@ the machines Interface Age measured in 1980: [InterfaceAge_History](../Docs/Info
 
 ## Other C compilers
 
-The same five C sources compiled by three modern 6502 C compilers, run on the same emulated v2
+The same four C sources compiled by three modern 6502 C compilers, run on the same emulated v2
 board at 14 MHz and timed the same way (from the Enter to the next prompt). The sources are
-`Applets/C/Samples/sieve.c`, `mandel.c`, `crunch.c`, `Fibo.c` (`Fibo(10)` five times, printing
-`Fibo(10) = 55`; not the same work as `Fibo.asm`) and `Noel.c` (NRL with a `long` sum). Every
-build prints exactly what cc's build prints. Measured on main at `b3cfc5a`.
+`Applets/C/Samples/sieve.c`, `mandel.c`, `crunch.c` and `Fibo.c` (Fibo(16), the same work as
+`Fibo.asm`). Every build prints exactly what cc's build prints. Measured on main at `a5ab53e`.
 
 | Benchmark | Compiler | Cycles | Seconds at 14 MHz | Bytes | Against cc |
 |---|---|---:|---:|---:|---:|
@@ -207,19 +210,15 @@ build prints exactly what cc's build prints. Measured on main at `b3cfc5a`.
 | | **cc (ours)** | 37,361,411 | 2.67 | 580 | 1 x |
 | | Oscar64 | 51,193,419 | 3.66 | 1,248 | 1.37 x |
 | | cc65 | 59,903,981 | 4.28 | 1,989 | 1.60 x |
-| Fibo (`Fibo.c`) | Oscar64 * | 57,415 | 0.00 | 1,027 | 0.26 x |
-| | llvm-mos * | 95,402 | 0.01 | 2,324 | 0.44 x |
-| | **cc (ours)** | 216,954 | 0.02 | 480 | 1 x |
-| | cc65 | 230,903 | 0.02 | 1,793 | 1.06 x |
-| NRL (`Noel.c`) | Oscar64 * | 94,094 | 0.01 | 1,066 | 0.05 x |
-| | llvm-mos * | 117,681 | 0.01 | 2,269 | 0.06 x |
-| | **cc (ours)** | 1,950,979 | 0.14 | 279 | 1 x |
-| | cc65 | 2,982,215 | 0.21 | 1,831 | 1.53 x |
+| Fibo | llvm-mos | 294,435 | 0.02 | 2,315 | 0.53 x |
+| | cc65 | 525,554 | 0.04 | 1,683 | 0.94 x |
+| | **cc (ours)** | 557,184 | 0.04 | 348 | 1 x |
+| | Oscar64 | 561,911 | 0.04 | 1,184 | 1.01 x |
 
-\* Not the same work: the optimiser removed it. Both turn NRL's sum loop into the constant
-500500 (the ten dots are still printed). Oscar64 works out `fibo(10)` while compiling and only
-prints 55; llvm-mos calls `fibo(10)` once instead of five times (the call has no side effects, so
-it moves it out of the loop). cc and cc65 do all the work.
+`Fibo.c` adds each leaf's n to one sum, as `Fibo.asm` and `Fibo.vma` do. Written as
+`return fibo(n - 1) + fibo(n - 2)`, Oscar64 works out `fibo(16)` while compiling and only prints
+987. With the sum, all four make the calls. NRL is left out: llvm-mos and Oscar64 turn its sum
+loop into the constant 500500.
 
 Bytes are the whole file loaded at `0x0B00`: code, constants and runtime. The other three also
 carry the same small platform layer, compiled by each: `putchar`, `malloc` and `free` through
@@ -236,8 +235,8 @@ its fastest options here:
 | Compiler | Version | Options | Notes |
 |---|---|---|---|
 | llvm-mos | SDK v23.4.0 (clang 24.0.0git `a40207a`) | `-O3 -mcpu=mosw65c02`, LTO, `-mlto-zp=103` | `-Os` is within 4% and smaller (sieve: 2,385 bytes against 4,557); `-O2` is no faster |
-| Oscar64 | git `4a19987` (14 Dec 2026) | `-O2 -n` | `-O3` is no faster here and larger; Oscar64 has no 65C02 option: plain 6502 code |
-| cc65 | V2.19, git `0264732` | `-Oirs -Cl --cpu 65c02`, runtime library built for the 65C02 | `-Cl` (static locals) is up to 28% faster than without (NRL; sieve 18%). The 65C02 runtime is at most 1.7% faster than the 6502 one (crunch 0.3% slower). The compiler takes only `6502` or `65c02`: no `RMB`, `SMB`, `BBR` or `BBS` |
+| Oscar64 | git `4a19987` (14 Dec 2026) | `-O2 -n` | `-O3` is larger and no faster but on Fibo (1%); Oscar64 has no 65C02 option: plain 6502 code |
+| cc65 | V2.19, git `0264732` | `-Oirs -Cl --cpu 65c02`, runtime library built for the 65C02 | `-Cl` (static locals) is up to 18% faster than without (the sieve). The 65C02 runtime is within 2% of the 6502 one. The compiler takes only `6502` or `65c02`: no `RMB`, `SMB`, `BBR` or `BBS` |
 
 - **llvm-mos**: its own link script (registers `__rc0`-`__rc31` at `0x59`, the soft stack
   from `0xE000` down) and its stock start-up pieces (`init-stack`, `copy-zp-data`, `zero-bss`,
@@ -246,8 +245,8 @@ its fastest options here:
   `0x80`-`0xDF`, zero-page variables `0x59`-`0x80`, code from `0x0B00`, raw binary). Oscar64
   has no option to place them, and its default layout uses `0x02`-`0x63`, the BIOS's. Code
   generation is unchanged. Its start-up is its own `crt.c` returning with `RTS`. Oscar64 makes a
-  string literal `const`, so `mandel.c`'s `glyphs` and `Fibo.c`'s `name` became `const char*`
-  for it; nothing else changed.
+  string literal `const`, so `mandel.c`'s `glyphs` became `const char*` for it; nothing else
+  changed.
 - **cc65**: its `none` target's start-up and library (rebuilt with `--cpu 65c02`), with a
   linker config for our map.
 
@@ -256,22 +255,21 @@ folder for this measurement.
 
 ### What they do that cc does not
 
-- **Work done while compiling.** Oscar64 runs pure code at compile time; llvm-mos finds the
-  closed form of a sum loop and moves calls with no side effects out of loops. That is NRL at 5%
-  of cc's time and Fibo at 26-44%. cc could fold a loop whose result is a constant. Real
-  programs rarely have one.
+- **Tail calls and arguments in registers.** llvm-mos turns `fibo`'s last call into a jump back
+  to its start and keeps n in A and X: 1596 `JSR`s instead of 3193, in half cc's time. cc gives
+  each of the 3193 calls a frame through runtime calls (`CRuntime.Enter`, `Store16`, `Leave`)
+  and reads n through `[CRuntime.FP], Y`; cc65's frame is a little cheaper.
 - **Unsigned arithmetic where values are never negative.** llvm-mos proves `n` and `k` positive
   in the cruncher, so it calls an unsigned divide that skips the passes the quotient cannot use:
   no sign handling around it. With cc's fast divide that is now only 1% ahead of cc.
-- **Locals in zero page, a static stack.** All three fast compilers keep locals out of a stack
-  frame: llvm-mos in zero-page registers, Oscar64 in zero-page temporaries and a static stack,
-  cc in zero page. cc65 keeps them on a software stack through `(sp),y`: 1.1 to 5.5 times slower than
-  cc.
+- **Locals in zero page, a static stack.** cc, llvm-mos and Oscar64 keep a function's locals out
+  of a stack frame when it is not recursive: llvm-mos in zero-page registers, Oscar64 in
+  zero-page temporaries and a static stack, cc in zero page. cc65 keeps them on a software stack
+  through `(sp),y`: 1.6 to 5.5 times slower than cc on the sieve, the Mandelbrot and the cruncher.
 - **Where cc wins.** cc's pointer loops make the sieve the fastest of the four. llvm-mos
-  adds `flags` to the index on every pass. cc's divide by a
-  small constant, a byte at a time, makes the Mandelbrot the fastest too. cc's files are also the
-  smallest but one (Oscar64's Mandelbrot), because a program carries only the runtime units it
-  calls.
+  adds `flags` to the index on every pass. cc's divide by a small constant, a byte at a time,
+  makes the Mandelbrot the fastest too. cc's files are the smallest but one (Oscar64's
+  Mandelbrot), because a program carries only the runtime units it calls.
 
 ## Choices
 

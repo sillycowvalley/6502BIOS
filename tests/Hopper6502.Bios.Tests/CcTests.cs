@@ -137,7 +137,7 @@ public class CcTests
     [InlineData("if.c", "+")]
     [InlineData("Test.c", "... ... ... ")]
     [InlineData("Func.c", "Fibo(12)=144\n")]
-    [InlineData("Fibo.c", "Fibo(10) = 55\n")]
+    [InlineData("Fibo.c", "Fibo (16) = 987\n")]
     [InlineData("Loop.c", "\n10000\n")]
     [InlineData("Noel.c", "Noel's RetroLab Benchmark\n..........\n500500\n")]
     [InlineData("sieve.c", "10 iterations\n\n1899 primes\n")]
