@@ -91,7 +91,7 @@ loading and saving a file, ls, hex upload), and optimisations must show a cycle 
   Shift+F5 stop, F9 breakpoint, F10/F11/Shift+F11 step), not toolbars.
 - Each library is UI-free and has its own test project, so everything but the window can be tested headless.
 - The assembler predefines the board's symbols (`AssemblerOptions.HopperSbcDefinesFor`): v2
-  CPU_14MHZ (CPU_8MHZ at 8 MHz), W65C22_VIA, UART_16C550 (the default); v3 CPU_6MHZ, W65C22_VIA,
+  CPU_14MHZ (the 14.7456 MHz can; CPU_10MHZ at 10 MHz, CPU_8MHZ at 8 MHz), W65C22_VIA, UART_16C550 (the default); v3 CPU_6MHZ, W65C22_VIA,
   USB_FT245, HOPPER_V3. I/O is always in zero page.
 
 ## Building in a cloud session

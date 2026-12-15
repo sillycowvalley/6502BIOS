@@ -35,7 +35,7 @@ public class AppletWorkflowTests
                 if (uploader?.OnOutput(text) is { } reply) Session.Send(reply);
                 if (done()) return;
             }
-            throw new TimeoutException($"Not done after {maxCycles / 14e6:0} emulated seconds. Output:\n{Tail()}");
+            throw new TimeoutException($"Not done after {maxCycles / (double)HopperSbcV2.FastClockHz:0} emulated seconds. Output:\n{Tail()}");
         }
 
         private string Tail() { string all = output.ToString(); return all.Length > 1500 ? all[^1500..] : all; }

@@ -66,8 +66,8 @@ unit AsmGen
     // A recursive function keeps its variables in zero page if they are at most saveMax bytes:
     // a call in its cycle pushes those it still needs (callSave).
     const byte saveMax     = 8;
-    const byte stmtL       = 0x5E;          // the statement being written
-    const byte stmtH       = 0x5F;
+    const byte stmtL       = 0x72;          // the statement being written
+    const byte stmtH       = 0x75;
     const byte callNodeL   = parOffsets+0;  // callSave's (before and after a call's parameters)
     const byte callNodeH   = parOffsets+1;
     const byte saveMask    = parOffsets+2;
@@ -3881,7 +3881,10 @@ unit AsmGen
     // and pulled back after it (callSave, callRestore).
     genCall()
     {
-        callSave();                 // A = the bytes pushed
+        STZ tailDone
+        tailSelf();
+        LDA #0                      // a tail call keeps nothing
+        if (NC) { callSave(); }     // A = the bytes pushed
         PHA
         oneArg();
         if (NC) { genCallTo(); }
@@ -4217,10 +4220,22 @@ unit AsmGen
                 storeTop();
             }
         }
-        AST.PeekIdx();
-        child();
-        callName();
-        AST.PopIdx();
+        AST.PopIdx();               // the call
+        tailSelf();
+        if (C)
+        {
+            INC tailDone
+            LDX #Op.Jmp             // a tail call: back to the start
+            LDA tailLabel
+            opLabel();
+        }
+        else
+        {
+            AST.PushIdx();
+            child();
+            callName();
+            AST.PopIdx();
+        }
         child();
         idName();
         AST.FindFunction();
@@ -4229,6 +4244,40 @@ unit AsmGen
         tokenType();                // its type
         SEC
     }
+    // Is the call in IDX a tail call of the function being written to itself (the expression of
+    // a return or of the function's last statement)? C set if so. Preserves: IDX
+    tailSelf()
+    {
+        LDA tailLabel
+        CMP #0xFF
+        if (Z) { CLC return; }
+        LDA ZP.IDXL
+        LDY ZP.IDXH
+        CMP tailRetL
+        if (Z) { CPY tailRetH }
+        if (NZ)
+        {
+            CMP tailEndL
+            if (Z) { CPY tailEndH }
+            if (NZ) { CLC return; }
+        }
+        AST.PushIdx();
+        child();
+        idName();
+        AST.FindFunction();
+        LDX #0
+        LDA ZP.IDXL
+        CMP functionNodeL
+        if (Z)
+        {
+            LDA ZP.IDXH
+            CMP functionNodeH
+            if (Z) { INX }
+        }
+        AST.PopIdx();
+        CPX #1
+    }
+
     // Writes the call to the function named by the Identifier in IDX: "cname();"
     callName()
     {
@@ -4363,6 +4412,7 @@ unit AsmGen
         PLA
         STA ZP.IDXL                 // the function
         AST.PushIdx();
+        tailCheck();
         LDY #fnLocals
         LDA [ZP.IDX], Y
         STA pNeed                   // its locals' bytes (the frame's parameters follow them)
@@ -4385,8 +4435,12 @@ unit AsmGen
             LDY pBase
             if (Z)
             {
-                SEC
-                SBC pNeed           // its place in the frame the caller makes
+                LDY tailDone
+                if (Z)
+                {
+                    SEC
+                    SBC pNeed       // its place in the frame the caller makes
+                }                   // (a tail call: in the current frame)
             }
             STA parOffsets, X
             LDY #AST.iVarType
@@ -4409,11 +4463,15 @@ unit AsmGen
             LDA pBase
             if (Z)
             {
-                LDA gTemp
-                ldaDec();
-                LDA #(tEnter % 256)
-                LDY #(tEnter / 256)
-                callLine();
+                LDA tailDone
+                if (Z)
+                {
+                    LDA gTemp
+                    ldaDec();
+                    LDA #(tEnter % 256)
+                    LDY #(tEnter / 256)
+                    callLine();
+                }
                 LDA #Src.Local
             }
             else
@@ -4488,12 +4546,52 @@ unit AsmGen
         LDY #AST.iReturnType
         LDA [ZP.IDX], Y
         PHA
-        child();
-        callName();
+        LDA tailDone
+        if (NZ)
+        {
+            LDX #Op.Jmp             // a tail call: back to the start, in the same frame
+            LDA tailLabel
+            opLabel();
+        }
+        else
+        {
+            child();
+            callName();
+        }
         PLA
         tokenType();
         PLX
         PLX                         // the call
+    }
+
+    // A tail call: sets tailDone if the function in IDX is the one being written and the call
+    // (on the stack under it) is the expression of a return or of the function's last statement
+    tailCheck()
+    {
+        LDA tailLabel
+        CMP #0xFF
+        if (Z) { return; }
+        LDA ZP.IDXL
+        CMP functionNodeL
+        if (NZ) { return; }
+        LDA ZP.IDXH
+        CMP functionNodeH
+        if (NZ) { return; }
+        TSX                         // 0x0101-2: the return address, 0x0103-4: the function, 0x0105-6: the call
+        LDA 0x0106, X
+        LDY 0x0105, X
+        CMP tailRetL
+        if (Z)
+        {
+            CPY tailRetH
+            if (Z) { INC tailDone return; }
+        }
+        CMP tailEndL
+        if (Z)
+        {
+            CPY tailEndH
+            if (Z) { INC tailDone }
+        }
     }
 
     // The built-in function A with its first argument in IDX. Out: A = its type
@@ -5216,6 +5314,7 @@ unit AsmGen
             }
             case AST.NodeType.ExprStmt:
             {
+                STZ tailDone
                 child();
                 isNull();
                 if (NZ) { genEffect(); }
@@ -5505,12 +5604,20 @@ unit AsmGen
 
     genReturn()
     {
+        STZ tailDone
         child();
         isNull();
         if (NZ)
         {
+            LDA ZP.IDXL
+            STA tailRetL
+            LDA ZP.IDXH
+            STA tailRetH
             LDA retType
             genAs();
+            STZ tailRetH
+            LDA tailDone
+            if (NZ) { return; }     // a tail call: a JMP, no return
         }
         leave();
         LDA #(tReturn % 256)
@@ -7860,16 +7967,38 @@ unit AsmGen
         // the frame (planFrames placed the variables)
         STZ frameLocals
         STZ frameAll
+        LDA #0xFF
+        STA tailLabel
         LDY #fnBase
         LDA [ZP.IDX], Y
         if (Z)
         {
+            if (BBR7, mainArgs)     // not main: a tail call jumps to a label after its Enter
+            {
+                newLabels();
+                STA tailLabel
+            }
             LDY #fnLocals
             LDA [ZP.IDX], Y
             STA frameLocals
             LDY #fnSize
             LDA [ZP.IDX], Y
             STA frameAll
+        }
+        else
+        {
+            // in zero page and recursive: a tail call jumps to a label at its start
+            LDY #fnIndex
+            LDA [ZP.IDX], Y
+            PHA
+            reachRow();
+            PLA
+            testBit();
+            if (NZ)
+            {
+                newLabels();
+                STA tailLabel
+            }
         }
         bodyOf();
         LDA ZP.IDXL
@@ -7907,24 +8036,61 @@ unit AsmGen
             LDY #(tEnter / 256)
             callLine();
         }
-        AST.PopIdx();
-        AST.PushIdx();
-        genStatement();
-        // the end: unless the last statement returned
-        AST.PopIdx();
+        LDA tailLabel
+        CMP #0xFF
+        if (NZ) { labelLine(); }
+        // the last statement (a call there may be a tail call)
+        AST.PeekIdx();
         child();
-        STZ gTemp
+        STZ tailEndH
         loop
         {
             isNull();
             if (Z) { break; }
-            nodeType();
-            STA gTemp
+            LDA ZP.IDXL
+            STA tailEndL
+            LDA ZP.IDXH
+            STA tailEndH
             next();
         }
+        LDA #0
+        LDX tailEndH
+        if (NZ)
+        {
+            LDA tailEndL
+            STA ZP.IDXL
+            STX ZP.IDXH
+            nodeType();
+            PHA                     // its type
+            CMP #AST.NodeType.ExprStmt
+            if (Z)
+            {
+                child();
+                LDA ZP.IDXL
+                STA tailEndL
+                LDA ZP.IDXH
+                STA tailEndH
+            }
+            PLA
+        }
+        STA gTemp
+        AST.PopIdx();
         LDA gTemp
-        CMP #AST.NodeType.Return
-        if (NZ) { leave(); }
+        PHA
+        genStatement();
+        // the end: unless the last statement returned or was a tail call
+        PLA
+        CMP #AST.NodeType.ExprStmt
+        if (Z)
+        {
+            LDA tailDone
+            if (Z) { leave(); }
+        }
+        else
+        {
+            CMP #AST.NodeType.Return
+            if (NZ) { leave(); }
+        }
         closeBlock();
         writeStrings();
         AsmOut.NewLine();
@@ -8593,6 +8759,13 @@ unit AsmGen
     const byte unitsUsed = 0xBD;    // the runtime units the program calls: bit 0 CRuntime, 1 CMath, 2 CPrint, 3 CIo, 4 CFile, 5 COled, 6 CFloat
     const byte forNodeL = 0xBE;     // the innermost for loop (for continue)
     const byte forNodeH = 0xBF;
+    // tail calls: a call to the function itself that is its last action jumps back to its start
+    const byte tailLabel = 0x5B;    // the label after its Enter (0xFF: none, not a frame function)
+    const byte tailDone  = 0x5C;    // not zero once the call just written was a tail call (a JMP)
+    const byte tailRetL  = 0x5D;    // the expression of the return being written
+    const byte tailRetH  = 0x5E;
+    const byte tailEndL  = 0x5F;    // the expression of the function's last statement (ExprStmt)
+    const byte tailEndH  = 0x8F;
 
     // Sets bit A of rowA. Munts: Y
     setBit()

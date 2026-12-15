@@ -163,7 +163,7 @@ pre + ul.rules, pre + ol.rules, table + ul.rules, table + ol.rules { margin-top:
 <div class="col">
   <section class="panel">
     <h2>Boot <small>after reset (v2, a 32 MB card)</small></h2>
-    <pre class="crt">system ready 1.6
+    <pre class="crt">system ready 1.7
 memory 54526 bytes free
 disk 33389568 bytes free
 / $ _</pre>
@@ -178,7 +178,7 @@ disk 33389568 bytes free
       <li>copy the ROM into the RAM under it; PB7 high: ROM off</li>
       <li>clear FLAGS, LastError, command line</li>
       <li>reset the 16550 and the receive buffer</li>
-      <li>VIA timer 1: 1 ms tick (14000 cycles at 14 MHz, 10000 at 10)</li>
+      <li>VIA timer 1: 1 ms tick (14746 cycles at 14.7456 MHz, 10000 at 10)</li>
       <li>make the heap (0x0B00 to 0xE000)</li>
       <li>find the card, read its header; the root is the current folder</li>
       <li><code>CLI</code>, clear screen, banner, prompt</li>

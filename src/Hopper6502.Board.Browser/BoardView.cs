@@ -16,7 +16,7 @@ namespace Hopper6502;
 /// The board page, three columns: the contents on the left (the infosheets in groups, a link to
 /// the IDE, the YouTube playlist), the chosen sheet in the middle (<see cref="SheetView"/>), and
 /// the machine on the right: its controls, the console and a monitor panel. The board runs here,
-/// from the page's timer, at its own 14 MHz unless Flat out is chosen.
+/// from the page's timer, at its own 14.7456 MHz unless Flat out is chosen.
 /// </summary>
 public sealed class BoardView : UserControl
 {
@@ -41,7 +41,7 @@ public sealed class BoardView : UserControl
             ("Gerbers (zip)", "files/HopperSBCv2.zip"),
             ("GAL files (zip)", "files/hopper-gal.zip"),
             ("Bring-up ROMs (zip)", "files/hopper-bringup-roms.zip"),
-            ("BIOS, 14 MHz (.bin)", "files/hopper-bios-14mhz.bin"),
+            ("BIOS, 14.7456 MHz (.bin)", "files/hopper-bios-14mhz.bin"),
             ("BIOS, 10 MHz (.bin)", "files/hopper-bios-10mhz.bin"),
             ("BIOS, 8 MHz (.bin)", "files/hopper-bios-8mhz.bin"),
             ("EasyEDA source", "files/HopperSBCv2.epro2"),
@@ -69,6 +69,7 @@ public sealed class BoardView : UserControl
         {
             ("Sieve", "Sieve_History.png"),
             ("Interface Age", "InterfaceAge_History.png"),
+            ("C compilers", "C_Compilers_Shootout.png"),
         }),
     };
 
@@ -141,7 +142,7 @@ public sealed class BoardView : UserControl
         };
 
         (pauseChip, runChip) = (Chip("Pause", TogglePause), Chip("Reset", OnReset));
-        (clockChip, flatChip) = (Chip("14 MHz", () => SetFlatOut(false)), Chip("Flat out", () => SetFlatOut(true)));
+        (clockChip, flatChip) = (Chip("14.7456 MHz", () => SetFlatOut(false)), Chip("Flat out", () => SetFlatOut(true)));
         confirm = ConfirmPanel();
 
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("230,*,Auto") };
@@ -481,7 +482,7 @@ public sealed class BoardView : UserControl
     /// <summary>The console's switch, Emulated board | Your board, at the top beside Disconnect while connected.</summary>
     private readonly StackPanel consoleChoice = new() { Orientation = Orientation.Horizontal, IsVisible = false };
 
-    /// <summary>Pause, Reset, 14 MHz, Flat out: the emulated board's, hidden while the console shows yours.</summary>
+    /// <summary>Pause, Reset, 14.7456 MHz, Flat out: the emulated board's, hidden while the console shows yours.</summary>
     private readonly StackPanel emulatorControls = new() { Orientation = Orientation.Horizontal, Spacing = 10 };
     private Border? emulatedChipField, realChipField;
     private Border emulatedChip => emulatedChipField ??= Chip("Emulated board", () => ShowConsole(real: false), 13);
@@ -559,7 +560,7 @@ public sealed class BoardView : UserControl
         };
         realPanel = new Border
         {
-            Margin = new Thickness(0, 16, 0, 0), Padding = new Thickness(14, 12), Background = Brush("#262A31"),
+            Margin = new Thickness(0, 10, 0, 0), Padding = new Thickness(14, 8), Background = Brush("#262A31"),
             BorderBrush = RealBoard, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(4),
             Child = new StackPanel { Children = { title, help, realStatus } },
             Opacity = 0, IsHitTestVisible = false,
@@ -723,12 +724,12 @@ public sealed class BoardView : UserControl
     private Control MonitorPanel()
     {
         var speedRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 26, Children = { rate, times, core } };
-        var counts = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,Auto,40,Auto,Auto"), RowDefinitions = new RowDefinitions("Auto,Auto"), Margin = new Thickness(0, 12, 0, 0) };
+        var counts = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,Auto,40,Auto,Auto"), RowDefinitions = new RowDefinitions("Auto,Auto"), Margin = new Thickness(0, 6, 0, 0) };
         void Cell(Control c, int row, int col)
         {
             Grid.SetRow(c, row);
             Grid.SetColumn(c, col);
-            c.Margin = new Thickness(0, 1, 14, 1);
+            c.Margin = new Thickness(0, 0, 14, 0);
             counts.Children.Add(c);
         }
         Cell(Text("Clocks", 14, Muted), 0, 0); Cell(clocks, 0, 1);
@@ -736,7 +737,7 @@ public sealed class BoardView : UserControl
         Cell(Text("Card writes", 14, Muted), 0, 3); Cell(cardWrites, 0, 3 + 1);
         Cell(Text("Drive free", 14, Muted), 1, 3); Cell(driveFree, 1, 4);
 
-        var flagRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5, Margin = new Thickness(0, 14, 0, 0) };
+        var flagRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5, Margin = new Thickness(0, 0, 24, 0), VerticalAlignment = VerticalAlignment.Center };
         foreach (char f in "NV-BDIZC")
         {
             if (f == '-') continue;
@@ -748,18 +749,21 @@ public sealed class BoardView : UserControl
             flags[f] = chip;
             flagRow.Children.Add(chip);
         }
-        var regRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 22, Margin = new Thickness(0, 10, 0, 0) };
+        var regRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 18, VerticalAlignment = VerticalAlignment.Center };
         foreach (string name in new[] { "A", "X", "Y", "SP", "PC" })
         {
             var value = Mono("");
             registers[name] = value;
             regRow.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { Text(name, 14, Muted), value } });
         }
+        // The flags and the registers share a line (wrapping only in a narrow window), so the
+        // monitor stays short and the page keeps a good shape.
+        var cpuRow = new WrapPanel { Margin = new Thickness(0, 8, 0, 0), Children = { flagRow, regRow } };
         return new Border
         {
-            Margin = new Thickness(0, 16, 0, 0), Padding = new Thickness(14, 12), Background = Brush("#262A31"),
+            Margin = new Thickness(0, 10, 0, 0), Padding = new Thickness(14, 8), Background = Brush("#262A31"),
             BorderBrush = PanelBorder, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(4),
-            Child = new StackPanel { Children = { speedRow, counts, flagRow, regRow } },
+            Child = new StackPanel { Children = { speedRow, counts, cpuRow } },
         };
     }
 
@@ -879,7 +883,7 @@ public sealed class BoardView : UserControl
         shownMhz = shownMhz == 0 ? mhz : 0.8 * shownMhz + 0.2 * mhz;
         double board = session.ClockHz / 1e6;
         SetBold(rate, $"{shownMhz:0.00}", " MHz");
-        SetBold(times, $"{shownMhz / board:0.00}×", $" a {board:0} MHz board");
+        SetBold(times, $"{shownMhz / board:0.00}×", $" a {board:0.####} MHz board");
         SetBold(core, "core ", $"{monitorBusy * 100:0}%", " of the time");
     }
 

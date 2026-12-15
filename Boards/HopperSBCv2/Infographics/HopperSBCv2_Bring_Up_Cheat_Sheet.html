@@ -78,7 +78,7 @@
         <tr><td><span class="s" style="background:#2c3e50">7</span></td><td>BIOS, 8 MHz build</td><td><code>SYSTEM READY</code>, <code>MEM</code></td><td>750 mA</td><td>as 5</td><td>550 mA</td></tr>
         <tr><td><span class="s" style="background:#2c3e50">8</span></td><td>CF card on H6</td><td><code>FORMAT</code>, <code>DIR</code></td><td>750 mA</td><td><b>170&ndash;600 mA</b></td><td>650 mA</td></tr>
         <tr><td><span class="s" style="background:#1f6fb2">9</span></td><td>BENCH on the card; OLED on H2</td><td><code>I2C: 3C</code>, <code>OLED: DONE</code>, text on the OLED; D2 follows SW3</td><td>750 mA</td><td>as 8</td><td>650 mA</td></tr>
-        <tr><td><span class="s" style="background:#8e44ad">10</span></td><td>14 MHz can, <b>J1 fitted</b>, BIOS 14 MHz</td><td>PHI2 widths &ge; 35 ns; BIOS</td><td>750 mA</td><td><b>170&ndash;620 mA</b></td><td>650 mA</td></tr>
+        <tr><td><span class="s" style="background:#8e44ad">10</span></td><td>14.7456 MHz can, <b>J1 fitted</b>, BIOS 14 MHz</td><td>PHI2 widths &ge; 32 ns; BIOS</td><td>750 mA</td><td><b>170&ndash;620 mA</b></td><td>650 mA</td></tr>
         <tr><td><span class="s" style="background:#c0392b">11</span></td><td>bench off</td><td>J2 2-3 USB-B, then 1-2 FTDI</td><td>port</td><td>banner</td><td></td></tr>
       </table>
       <div class="note">Currents are a band: the GALs (90 mA each, recalled) are most of it. U10 (74AHCT14) stays out: J3 on <b>1-2 (CAN)</b>. Every notch faces <b>west</b>; LEDs: long lead to the square pad.</div>
@@ -172,7 +172,7 @@
   </div>
 
   <div class="box ser wide">
-    <h2>Stages 6&ndash;11 &mdash; serial, BIOS, card, 14 MHz <span>IDE: Tools &rarr; Real Board Console &middot; FTDI black wire on H1 pin 1 (south)</span></h2>
+    <h2>Stages 6&ndash;11 &mdash; serial, BIOS, card, 14.7456 MHz <span>IDE: Tools &rarr; Real Board Console &middot; FTDI black wire on H1 pin 1 (south)</span></h2>
     <div class="in" style="display:grid; grid-template-columns: 1fr 1fr 1fr; gap: 2.5mm;">
       <div>
         <b>6 Echo</b> + U8, SW1:
@@ -187,7 +187,7 @@
         <div><code>FORMAT</code> &rarr; <span class="mono">FORMAT DISK (Y/N)?</span> <code>Y</code></div>
         <div><code>DIR</code> &rarr; <span class="mono">33414144 BYTES FREE</span> (32 MB or more)</div>
         <div><b>Fill the card</b>: the board page (Chrome, Edge) &rarr; Your own board &rarr; <b>Connect</b>, <b>Install /bin</b>, <b>Install /usr</b>; SW1, <code>ls /bin</code>.</div>
-        <b>10 14 MHz</b>: can swapped, <b>J1 fitted</b>, BIOS 14 MHz build. PHI2 at H8-29: 13.986&ndash;14.014 MHz, widths <b>&ge; 35 ns</b>; then the same screens.
+        <b>10 14.7456 MHz</b>: can swapped, <b>J1 fitted</b>, BIOS 14 MHz build. PHI2 at H8-29: 14.731&ndash;14.760 MHz, widths <b>&ge; 32 ns</b> (33.9 at 50 %); then the same screens.
         <div><b>11</b> J2 2-3 + USB-B, then J2 1-2 + FTDI: the banner each time.</div>
       </div>
       <div>

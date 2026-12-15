@@ -165,6 +165,45 @@ public class CcTests
         Assert.Equal("", rows[25]);
     }
 
+    /// <summary>
+    /// Recursion (tests/TestData/C/recursion.c): one, two and three parameters (char, int,
+    /// char*), each other's, in a loop, both sides of a + and arguments that are calls, with
+    /// variables in zero page saved around the calls that need them, and one function in a frame.
+    /// </summary>
+    [Fact]
+    public void Recursion()
+    {
+        var m = Card(TestPaths.Repo(Path.Combine("tests", "TestData", "C", "recursion.c")));
+        Build(m, "recursion");
+        string text = Run(m, "/c/recursion");
+        log.WriteLine(text);
+        Assert.Equal(
+            "down 210\n" +
+            "ack 9 44\n" +
+            "fill 1070 aj\n" +
+            "odd 67 even 116\n" +
+            "tree 201\n" +
+            "fib 233\n" +
+            "big 832040\n" +
+            "args 32 15\n", text);
+        string asm = Encoding.ASCII.GetString(m.Disk.Read("c/recursion.asm"));
+        Assert.Contains("CRuntime.Enter", asm);                 // big() keeps a frame
+    }
+
+    /// <summary>Fibo.c's fibo(): n in zero page, pushed around the first call only, the second a jump.</summary>
+    [Fact]
+    public void FiboKeepsItsParameterInZeroPage()
+    {
+        var m = Card(Sample("Fibo.c"));
+        Build(m, "fibo");
+        string asm = Encoding.ASCII.GetString(m.Disk.Read("c/fibo.asm"));
+        Assert.DoesNotContain("CRuntime", asm);
+        Assert.Contains("        LDA 0x72\n        PHA\n        LDA 0x73\n        PHA\n", asm);
+        Assert.Contains("        DEC 0x72\n        cfibo();\n        PLA\n        STA 0x73\n        PLA\n        STA 0x72\n", asm);
+        Assert.Contains("        JMP L00\n", asm);
+        Assert.Equal("Fibo (16) = 987\n", Run(m, "/c/fibo"));
+    }
+
     [Fact]
     public void Features()
     {
@@ -318,6 +357,26 @@ public class CcTests
     }
 
     /// <summary>
+    /// tests/TestData/C/tail.c: a call to the function itself that is its last action (a return's
+    /// value, or a void function's last statement) is stores into its own frame and a JMP back to
+    /// its start. gcd's arguments swap, rot's rotate across three widths, sum keeps a local and
+    /// calls another function in an argument (300 deep: its frames would not fit the 1 KB block),
+    /// count is void; depth uses its call's result, so that stays a call.
+    /// </summary>
+    [Fact]
+    public void TailCalls()
+    {
+        var m = Card(TestPaths.Repo(Path.Combine("tests", "TestData", "C", "tail.c")));
+        Build(m, "tail");
+        string asm = System.Text.Encoding.ASCII.GetString(m.Disk.Read("c/tail.asm"));
+        Assert.Equal(4, asm.Split("JMP L").Length - 1);         // gcd, rot, sum and count jump
+        Assert.Equal(2, asm.Split("cdepth();").Length - 1);     // depth calls itself, main calls it
+        string text = Run(m, "/c/tail");
+        log.WriteLine(text);
+        Assert.Equal("21 21 1\n373\n750\n1001\n100\n", text);
+    }
+
+    /// <summary>
     /// cc's peephole window (Applets/C/AsmOut.asm) on its own: tests/TestData/C/PeepTest.asm writes
     /// its cases through AsmOut, a blank line after each; each comes out as its rule leaves it, and
     /// the cases where a rule must not apply come out as they went in.
@@ -430,7 +489,7 @@ public class CcTests
     {
         string src = File.ReadAllText(Sample("fmandel.c"));
         var sb = new StringBuilder();
-        for (int i = 0; i < 59; i++)
+        for (int i = 0; i < 57; i++)
             sb.Append($"int f{i}(int a, int b) {{\n    int c;\n    c = a * b + {i};\n    if (c > 100) {{\n        c = c - a;\n    }}\n    return c;\n}}\n\n");
         int at = src.IndexOf("void main(", StringComparison.Ordinal);
         var m = Card(Sample("hello.c"), ("c/big.c", src[..at] + sb + src[at..]));

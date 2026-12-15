@@ -103,6 +103,7 @@ unit Gen
     const string sTop    = "ZP.TOP";
     const string sNext   = "ZP.NEXT";
     const string sInd    = "[ZP.IDYL]";
+    const string sCommaY = ", Y";
     const string sImm    = "#0x";
 
     // The string pool and the first label. Out: C set if there was room.
@@ -321,6 +322,14 @@ unit Gen
                 AsmOut.Byte();
                 LDA #']'
                 AsmOut.Char();
+                LDX genTemp
+                LDA 3, X
+                if (NZ)
+                {
+                    LDA #(sCommaY % 256)
+                    LDY #(sCommaY / 256)
+                    AsmOut.Text();
+                }
                 return;
             }
             LDA #(sInd % 256)

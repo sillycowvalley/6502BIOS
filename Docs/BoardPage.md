@@ -11,8 +11,8 @@ Three columns, as the Reggie-16 page:
 |------|------------|
 | Left | The contents: the infosheets (`Docs/Infographics`) in groups (Hopper 6502 SBC, Build your own board, BIOS, Programming, Benchmarks), and under Hopper 6502 SBC a tile with a photo of the board (from the first video's thumbnail) that opens the Hopper 6502 playlist on YouTube. Everything else the page offers is served from the page's own site: the repository is private. |
 | Middle | The chosen sheet, fitted to the pane's width. The wheel or a pinch zooms about the pointer, a drag moves it, a double-click or **Fit** fits it again. The icon at the top right opens the sheet full size in a tab of its own. |
-| Right | The machine: **Pause** / **Reset**, **14 MHz** / **Flat out**, the drive's **Refresh** and **Pave over**, the console (80 × 25), and the monitor: the speed against a 14 MHz board, the share of the time the emulator runs, clocks, machine time, card writes, free drive space, and the CPU's registers and flags. |
-| Boot | The board boots the BIOS (`BIOS/BIOS.asm`) to the `/ $` prompt as the page loads, at 14 MHz, the real board's clock. |
+| Right | The machine: **Pause** / **Reset**, **14.7456 MHz** / **Flat out**, the drive's **Refresh** and **Pave over**, the console (80 × 25), and the monitor: the speed against a 14.7456 MHz board, the share of the time the emulator runs, clocks, machine time, card writes, free drive space, and the CPU's registers and flags. |
+| Boot | The board boots the BIOS (`BIOS/BIOS.asm`) to the `/ $` prompt as the page loads, at 14.7456 MHz, the real board's clock. |
 | Recorder | An empty, see-through element with the id `RecorderConsole` (role img, labelled `RecorderConsole` too) sits over the console and moves with it (`ConsoleMarker`, `wwwroot/page.js`): TTLSim's video Recorder zooms to it, as to the Windows IDE's console. It takes no clicks or keys. |
 | Keys | As the IDE's console: Ctrl+C breaks, arrows, Home/End, PgUp/PgDn, Ins/Del, Esc, Tab, F1-F3, Ctrl+letters; Ctrl+Shift+C copies, Ctrl+Shift+V pastes. The browser keeps its own keys: F4-F12 (F5 reloads, F11 full screen, F12 the developer tools), Ctrl+Shift+R, Ctrl+T, Ctrl+W, Ctrl+N, Ctrl+Tab, Ctrl+Shift+I/J, Ctrl with plus, minus or 0, Alt+Left/Right; while the console does not have the focus, every key is the browser's. Ctrl+R and Ctrl+L go to the board while the console has the focus (EDIT's page up and find again), to the browser while it has not. EDIT's Ctrl+T, Ctrl+W and Ctrl+N do not reach the board here (Chrome never gives a page those). `BrowserKeys` (Core) decides, `wwwroot/page.js` (shared with the IDE in the browser) keeps those keys from Avalonia, which would otherwise keep every key. |
 
@@ -35,7 +35,7 @@ opens a tab.
 | Gerbers (zip) | The board's Gerber and drill files, to order the PCB | `Boards/HopperSBCv2/HopperSBCv2.zip` |
 | GAL files (zip) | Both GALs' `.jed` files (and their `.PLD` sources), for bring-up stage 3 | `Boards/HopperSBCv2/GAL` |
 | Bring-up ROMs (zip) | Blink, BlinkStack, Echo and the rest, for stages 4-6 | `Boards/HopperSBCv2/BringUp` |
-| BIOS, 14 MHz / 8 MHz (.bin) | The BIOS ROM, 8K for 0xE000, for the 14 MHz can (J1 fitted) and the 8 MHz bring-up can | built from `BIOS/BIOS.asm` |
+| BIOS, 14.7456 MHz / 10 MHz / 8 MHz (.bin) | The BIOS ROM, 8K for 0xE000, for the 14.7456 MHz can (J1 fitted), a 10 MHz can (slower parts, J1 fitted) and the 8 MHz bring-up can | built from `BIOS/BIOS.asm` |
 | EasyEDA source | `HopperSBCv2.epro2`, to change the board | `Boards/HopperSBCv2` |
 
 ## Your own board
@@ -48,7 +48,7 @@ prompt. Everything round the console follows the machine it shows:
 | | Emulated board | Your board |
 |---|---|---|
 | Console's frame | blue | pale orange |
-| Top row | Pause, Reset, 14 MHz, Flat out | (hidden) |
+| Top row | Pause, Reset, 14.7456 MHz, Flat out | (hidden) |
 | Row above the console | Drive: Refresh, Pave over (and the newer-release notice) | Your board's card: **Install /bin**, **Install /usr** |
 | Under the console | the drive's status line, then the monitor | the transfer panel: what is installing, then the outcome |
 

@@ -43,7 +43,7 @@ public class TwoBoardsTests
         using var v2 = new EmulatorSession();
         Assert.Equal(BoardModel.V2, v2.Model);
         Assert.Equal("Hopper 6502 SBC v2", v2.BoardName);
-        Assert.Equal(14_000_000, v2.ClockHz);
+        Assert.Equal(HopperSbcV2.FastClockHz, v2.ClockHz);
         Assert.True(v2.HasCard);
         Assert.Equal(115200, v2.BaudRate);
         Assert.Equal(65536, v2.CardSectors);

@@ -17,8 +17,8 @@ equations and fuse maps). Built and running; the bench steps are in
 
 | Part | Function | Notes |
 |------|----------|-------|
-| W65C02S6TPG-14 | CPU | 14 MHz; 8 MHz with the bring-up oscillator. The BIOS uses the 65C02S bit instructions (`RMB`/`SMB`/`BBR`/`BBS`), so it needs a W65C02S or an R65C02; it never uses `WAI`/`STP`. |
-| 2 x CY7C199-15 (32K, 15 ns) | SRAM | `0x0000`-`0x7FFF` and `0x8000`-`0xFFFF`: no wait states at 14 MHz. |
+| W65C02S6TPG-14 | CPU | 14.7456 MHz (above its 14 MHz rating, proven on the author's board); 8 MHz with the bring-up oscillator. The BIOS uses the 65C02S bit instructions (`RMB`/`SMB`/`BBR`/`BBS`), so it needs a W65C02S or an R65C02; it never uses `WAI`/`STP`. |
+| 2 x CY7C199-15 (32K, 15 ns) | SRAM | `0x0000`-`0x7FFF` and `0x8000`-`0xFFFF`: no wait states at 14.7456 MHz. |
 | AT28C64B-15 (8K) | ROM | At `0xE000`, copied to RAM at reset; `/WE` tied high. |
 | 2 x GAL22V10D-7LP | Glue | GAL 1 decodes; GAL 2 makes the strobes, wait states (RDY) and the combined IRQ. |
 | W65C22S | VIA | GPIO, I2C (bit-banged), 1 ms timer, ROM switch. |
@@ -49,16 +49,16 @@ reset button brings the ROM back.
 
 ## Clock and wait states
 
-A socketed oscillator: 14 MHz for use, 8 MHz for bring-up. A jumper can take the clock from the
+A socketed oscillator: 14.7456 MHz for use, 8 MHz for bring-up (10 MHz for slower parts: [HopperSBCv2.md](../Boards/HopperSBCv2/HopperSBCv2.md#slower-parts-and-other-clocks)). A jumper can take the clock from the
 Teensy adapter instead (a 2-pin header, squared by a socketed 74AHCT14 fitted only for that), down
 to single steps. A 1 x 40 header carries the whole CPU bus and the wait-state strobes for
 monitoring ([HopperSBCv2.md](../Boards/HopperSBCv2/HopperSBCv2.md), Bus monitor). GAL 2 holds RDY low for slow devices
-(the `FAST` jumper selects the 14 MHz counts, which are also safe at 8 MHz). At 14 MHz the decode
+(the `FAST` jumper selects the fast counts, which are also safe at 8 MHz). At 14.7456 MHz the decode
 reaches GAL 2 about when PHI2 first rises, so each device gets one of two counts depending on the
 GAL's speed; at 8 MHz the lower one, except for a slow cycle right after another (back to back),
 which always gets the higher one. Both are safe ([HopperSBCv2.md](../Boards/HopperSBCv2/HopperSBCv2.md), Wait states):
 
-| Device | Waits at 14 MHz (`FAST` fitted) | Waits at 8 MHz (`FAST` open) |
+| Device | Waits at 14.7456 MHz (`FAST` fitted) | Waits at 8 MHz (`FAST` open) |
 |--------|--------------------------------:|-----------------------------:|
 | RAM | 0 | 0 |
 | CompactFlash | 6 or 7 | 4 or 5 |
@@ -66,8 +66,8 @@ which always gets the higher one. Both are safe ([HopperSBCv2.md](../Boards/Hopp
 | VIA | 1 or 2 | 1 or 2 |
 | ROM (reads, during the copy) | 2 or 3 | 1 or 2 |
 
-A v2 BIOS is built with `CPU_14MHZ` (or `CPU_8MHZ` for bring-up), `W65C22_VIA` and
-`UART_16C550`. The VIA timer interrupt is 1 ms: 14000 cycles at 14 MHz, 8000 at 8 MHz.
+A v2 BIOS is built with `CPU_14MHZ` (the 14.7456 MHz can; `CPU_10MHZ` for slower parts, `CPU_8MHZ` for bring-up), `W65C22_VIA` and
+`UART_16C550`. The VIA timer interrupt is 1 ms: 14746 cycles at 14.7456 MHz, 10000 at 10 MHz, 8000 at 8 MHz.
 
 ## Serial port
 
@@ -116,7 +116,7 @@ data pins are not connected. There is no fuse on the socket's input.
 
 ## Open issues
 
-- The 14 MHz timing (PHI2 widths, the UART's address hold) needs a scope check on the board
+- The 14.7456 MHz timing (PHI2 widths, the read set-up, the UART's address hold) needs a scope check on the board
   ([HopperSBCv2.md](../Boards/HopperSBCv2/HopperSBCv2.md), Open issues).
 
 # Hopper 6502 SBC v3
