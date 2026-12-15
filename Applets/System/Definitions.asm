@@ -126,15 +126,17 @@ unit Definitions
     //
     // 0xD6: Keyboard (kbEscStart)
     //
-    // 0xD7-0xDF: Available (9 bytes)
+    // 0xD7: View (vwLeftCol, the first text column shown)
+    //
+    // 0xD8-0xDF: Available (8 bytes)
     //   - Free for additional application modules
     //
     // =====================================================
     // SUMMARY:
-    // Used: 122 bytes (Debug:6, Screen:6, ScreenBuffer:21,
-    //                  Keyboard:2, GapBuffer:16, View:16, 
+    // Used: 123 bytes (Debug:6, Screen:6, ScreenBuffer:21,
+    //                  Keyboard:2, GapBuffer:16, View:17, 
     //                  Prompt:6, Edit:21 [+4 in DEBUG])
-    // Available: 14 bytes (in various blocks)
+    // Available: 13 bytes (in various blocks)
     // =====================================================
     
     

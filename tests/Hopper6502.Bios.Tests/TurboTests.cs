@@ -187,6 +187,59 @@ public class TurboTests
         Assert.StartsWith("//void main()", Encoding.ASCII.GetString(m.Disk.Read("c/hello.c")));
     }
 
+    /// <summary>A line wider than the screen does not wrap: the lines under it stay on their own rows,
+    /// so the cursor sits on the line it edits, and the view scrolls sideways to follow the cursor
+    /// along the long line (blink.c's first line is 110 characters).</summary>
+    [Fact]
+    public void ALongLineScrollsSidewaysAndDoesNotPushTheLinesBelowDown()
+    {
+        string blink = File.ReadAllText(TestPaths.Repo("Applets/C/Samples/blink.c"));
+        var m = CcTests.Card(TestPaths.Repo("Applets/C/Samples/hello.c"), null, disk =>
+        {
+            disk.Write("bin/edit", Builds.Applet("Editor/edit.asm").Image, true);
+            disk.Write("bin/turbo", Builds.Applet("Turbo/turbo.asm").Image, true);
+        }, ("c/blink.c", blink));
+        var lines = blink.Split('\n');
+        Assert.True(lines[0].Length > 80);
+
+        Keys(m, "turbo blink.c\r", "Console 80x25");
+        Keys(m, " ", "Free: ");
+        Keys(m, "E", "File loaded.");
+        AssertView(m, lines, 0, 0, 0);
+        Keys(m, "\x1B[B\x1B[B\x1B[B", Shown);          // down three lines
+        AssertView(m, lines, 0, 3, 0);
+
+        Keys(m, "\x1B[A\x1B[A\x1B[A\x1B[F", Shown);   // up to the long line, End
+        int left = lines[0].Length - 59;
+        AssertView(m, lines, left, 0, 59);
+        Keys(m, "\x1B[B", Shown);                         // down: the cursor keeps to the shorter line
+        AssertView(m, lines, 0, 1, lines[1].Length);
+        Keys(m, "\x1B[A\x1B[H", Shown);                  // back up, Home
+        AssertView(m, lines, 0, 0, 0);
+
+        Keys(m, "\x0BQ", "Free: ");
+        Keys(m, "Q", "$ ");
+        Keys(m, "edit blink.c\r", "File loaded.");      // the same straight from the shell
+        AssertView(m, lines, 0, 0, 0);
+    }
+
+    private const string Shown = "\x1B[?25h";     // edit shows the cursor again after each key
+
+    /// <summary>The text rows show each line from column <paramref name="left"/>, cut at the screen's
+    /// width, and the terminal's cursor is at (row, col).</summary>
+    private void AssertView(BiosMachine m, string[] lines, int left, int row, int col)
+    {
+        var t = Screen(m);
+        Show(m);
+        for (int r = 0; r < lines.Length - 1; r++)
+        {
+            string shown = lines[r].Length > left ? lines[r][left..] : "";
+            if (shown.Length > 80) shown = shown[..80];
+            Assert.Equal(shown.TrimEnd(), t.RowText(r));
+        }
+        Assert.Equal((row, col), (t.CursorRow, t.CursorCol));
+    }
+
     /// <summary>With no work file, E edits the main file; the work file stays unset. With neither, E says so.</summary>
     [Fact]
     public void EditsTheMainFileWhenNoWorkFileIsSet()
