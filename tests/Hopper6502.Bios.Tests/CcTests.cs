@@ -187,7 +187,7 @@ public class CcTests
             "big 832040\n" +
             "args 32 15\n", text);
         string asm = Encoding.ASCII.GetString(m.Disk.Read("c/recursion.asm"));
-        Assert.Contains("CRuntime.Enter", asm);                 // big() keeps a frame
+        Assert.Contains("[CRuntime.FP], Y", asm);               // big() keeps a frame
     }
 
     /// <summary>Fibo.c's fibo(): n in zero page, pushed around the first call only, the second a jump.</summary>

@@ -219,7 +219,7 @@ On one page: [C_Compilers_Shootout](../Docs/Infographics/C_Compilers_Shootout.pn
 | | **cc (ours)** | 37,361,411 | 2.53 | 580 | 1 x |
 | | Oscar64 | 51,193,419 | 3.47 | 1,248 | 1.37 x |
 | | cc65 | 59,903,981 | 4.06 | 1,989 | 1.60 x |
-| Fibo | **cc (ours)** | 250,427 | 0.02 | 170 | 1 x |
+| Fibo | **cc (ours)** | 250,536 | 0.02 | 178 | 1 x |
 | | llvm-mos | 294,435 | 0.02 | 2,315 | 1.18 x |
 | | cc65 | 525,554 | 0.04 | 1,683 | 2.10 x |
 | | Oscar64 | 561,911 | 0.04 | 1,184 | 2.24 x |

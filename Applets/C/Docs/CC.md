@@ -129,17 +129,16 @@ its first call only; the second is a jump:
     JMP L00         // the tail call
 ```
 
-**One parameter, worked out in place.** A call to a function with one parameter in zero page that
-overlaps the caller's variables only exactly (the function itself, or one placed after them) works
-its argument out straight into the parameter, as an assignment does (`copySimple`, `assignOp`):
-`fibo(n - 1)` is a `DEC` of n. With more parameters the arguments go through `ZP.TOP` and the 6502
+**One parameter, worked out in place.** A function in zero page with one parameter that calls
+itself works the argument out straight into the parameter, as an assignment does (`copySimple`,
+`assignOp`): `fibo(n - 1)` is a `DEC` of n. With more parameters the arguments go through `ZP.TOP` and the 6502
 stack, so a call among them cannot change one already stored.
 
 The 6502 stack has about 250 bytes for a program: a level of recursion takes 2 (its return
 address) plus what it saves and any values waiting on the stack. `Fibo.c` uses 4 a level. Frames
 were in a 1 KB block of the heap; a recursive function with more than 8 bytes of variables still
-is. In the other-compilers measure `fibo` takes 250,427 cycles (453,961 with a frame a call;
-llvm-mos 294,435) and the program is 170 bytes (338). Tests: `CcTests.Recursion`
+is. In the other-compilers measure `fibo` takes 250,536 cycles (405,854 with a frame a call;
+llvm-mos 294,435) and the program is 178 bytes (332). Tests: `CcTests.Recursion`
 (`tests/TestData/C/recursion.c`: one, two and three parameters of each type, each other's, in a
 loop, both sides of a `+`, arguments that are calls, a frame), `CcTests.FiboKeepsItsParameterInZeroPage`.
 
@@ -437,9 +436,9 @@ Tests: `tests/Hopper6502.Bios.Tests/OledUnitTests.cs`.
 - Deep recursion with variables saved at each level can run out of the 6502 stack (about 60
   levels for `fibo`, fewer with more to save); nothing checks it.
 - The save around a call is per byte and conservative: a variable read anywhere after the call's
-  statement is saved, even on a path that writes it first. Only one-parameter calls work their
-  argument out in place.
-- Saving around calls and working one argument out in place take about 700 bytes of cc2, which
+  statement is saved, even on a path that writes it first. Only a one-parameter function's calls
+  to itself work their argument out in place.
+- Saving around calls and working one argument out in place take about 770 bytes of cc2, which
   sets `treePage` (0x5B) and so the largest program.
 - A call's name is still compared letter by letter with the built-in functions' names (`printf`
   ...), and `main` by its letters: they are not in the name table.

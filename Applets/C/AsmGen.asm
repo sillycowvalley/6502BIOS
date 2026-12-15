@@ -3963,55 +3963,66 @@ unit AsmGen
             walk();
         }
         AST.PopIdx();
-        LDX #0
-        loop
-        {
-            LDA saveMask
-            AND bitMasks, X
-            if (NZ)
-            {
-                PHX
-                TXA
-                CLC
-                ADC saveBase
-                LDX #Op.Lda
-                opZp();
-                LDX #Op.Pha
-                opLine();
-                PLX
-            }
-            INX
-            CPX #8
-            if (Z) { break; }
-        }
         LDA saveMask
+        PHA
+        CLC
+        saveLines();
+        PLA
     }
 
     // Pulls back what callSave pushed (bits A).
     callRestore()
     {
+        SEC
+        saveLines();
+    }
+
+    // Writes LDA v, PHA for each byte in A (bit k: saveBase + k), lowest first (C clear), or
+    // PLA, STA v, highest first (C set).
+    saveLines()
+    {
         STA saveMask
-        LDX #7
+        ROR savePassed              // bit 7: C
+        LDX #0
         loop
         {
+            TXA
+            BIT savePassed
+            if (MI) { EOR #7 }      // k
+            TAY
             LDA saveMask
-            AND bitMasks, X
+            AND bitMasks, Y
             if (NZ)
             {
                 PHX
-                LDX #Op.Pla
-                opLine();
-                PLX
-                PHX
-                TXA
+                TYA
                 CLC
                 ADC saveBase
-                LDX #Op.Sta
+                PHA                 // v
+                BIT savePassed
+                if (MI)
+                {
+                    LDX #Op.Pla
+                    opLine();
+                    LDX #Op.Sta
+                }
+                else
+                {
+                    LDX #Op.Lda
+                }
+                PLA
                 opZp();
+                BIT savePassed
+                if (PL)
+                {
+                    LDX #Op.Pha
+                    opLine();
+                }
                 PLX
             }
-            DEX
-            if (MI) { break; }
+            INX
+            CPX #8
+            if (Z) { break; }
         }
     }
 
@@ -4118,12 +4129,20 @@ unit AsmGen
         SEC
     }
 
-    // A call (IDX) to a function with one parameter, in zero page where it overlaps the
-    // caller's variables only exactly (the function itself, or one placed after them): the
-    // argument is worked out straight into the parameter, as an assignment would (copySimple,
-    // assignOp). C set if it was written (A = its type).
+    // A call (IDX) of the function being written to itself, when its one parameter is in zero
+    // page: the argument is worked out straight into the parameter, as an assignment would
+    // (copySimple, assignOp). C set if it was written (A = its type).
     oneArg()
     {
+        isSelf();
+        if (NC) { return; }
+        LDA functionNodeL
+        STA ZP.IDYL
+        LDA functionNodeH
+        STA ZP.IDYH
+        LDY #fnBase
+        LDA [ZP.IDY], Y
+        if (Z) { CLC return; }
         AST.PushIdx();
         child();
         next();
@@ -4132,47 +4151,12 @@ unit AsmGen
         next();
         isNull();
         if (NZ) { AST.PopIdx(); CLC return; }    // more than one
-        AST.PeekIdx();
-        child();
-        idName();
-        builtinId();
-        CMP #Builtin.None
-        if (NZ) { AST.PopIdx(); CLC return; }
-        AST.FindFunction();
-        if (NC) { AST.PopIdx(); CLC return; }
-        LDY #fnBase
-        LDA [ZP.IDX], Y
-        if (Z) { AST.PopIdx(); CLC return; }
-        STA gTemp                   // its base
         LDA functionNodeL
-        STA ZP.IDYL
+        STA ZP.IDXL
         LDA functionNodeH
-        STA ZP.IDYH
-        LDA ZP.IDXL
-        CMP ZP.IDYL
-        if (Z)
-        {
-            LDA ZP.IDXH
-            CMP ZP.IDYH
-        }
-        if (NZ)
-        {
-            LDY #fnBase
-            LDA [ZP.IDY], Y
-            CLC
-            LDY #fnSize
-            ADC [ZP.IDY], Y         // this function's end
-            CMP gTemp
-            if (C)
-            {
-                if (NZ) { AST.PopIdx(); CLC return; }
-            }
-        }
+        STA ZP.IDXH
         child();
         next();                     // its first parameter
-        nodeType();
-        CMP #AST.NodeType.VarDecl
-        if (NZ) { AST.PopIdx(); CLC return; }
         LDY #AST.iOffset
         LDA [ZP.IDX], Y
         STA srcOffset
@@ -4226,14 +4210,30 @@ unit AsmGen
             callName();
             AST.PopIdx();
         }
+        LDA retType
+        SEC
+    }
+
+    // Is the call in IDX one of the function being written? C set if so. Preserves: IDX
+    isSelf()
+    {
+        AST.PushIdx();
         child();
         idName();
         AST.FindFunction();
-        LDY #AST.iReturnType
-        LDA [ZP.IDX], Y
-        tokenType();                // its type
-        SEC
+        LDX #0
+        LDA ZP.IDXL
+        CMP functionNodeL
+        if (Z)
+        {
+            LDA ZP.IDXH
+            CMP functionNodeH
+            if (Z) { INX }
+        }
+        AST.PopIdx();
+        CPX #1
     }
+
     // Is the call in IDX a tail call of the function being written to itself (the expression of
     // a return or of the function's last statement)? C set if so. Preserves: IDX
     tailSelf()
@@ -4251,21 +4251,7 @@ unit AsmGen
             if (Z) { CPY tailEndH }
             if (NZ) { CLC return; }
         }
-        AST.PushIdx();
-        child();
-        idName();
-        AST.FindFunction();
-        LDX #0
-        LDA ZP.IDXL
-        CMP functionNodeL
-        if (Z)
-        {
-            LDA ZP.IDXH
-            CMP functionNodeH
-            if (Z) { INX }
-        }
-        AST.PopIdx();
-        CPX #1
+        isSelf();
     }
 
     // Writes the call to the function named by the Identifier in IDX: "cname();"
