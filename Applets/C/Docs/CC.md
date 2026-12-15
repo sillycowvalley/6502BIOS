@@ -74,7 +74,7 @@ The old cc compiled to a 32-bit stack machine; this one writes 8, 16 and 32-bit 
 | Benchmark | The old cc (a stack machine) | cc | Assembly |
 |---|---:|---:|---:|
 | `sieve.c` | 10.81 s, 2,051 bytes | 0.90 s, 475 bytes | 0.76 s, 285 bytes |
-| `mandel.c` | 16.52 s | 3.55 s, 1,068 bytes | 4.17 s |
+| `mandel.c` | 16.52 s | 3.55 s, 1,068 bytes | 3.08 s, 792 bytes |
 
 Figures and tests: [Benchmarks/README.md](../../../Benchmarks/README.md).
 

@@ -28,7 +28,7 @@ name to the next prompt, so loading the program, its output and its exit are inc
 |---|---|---|---:|---:|
 | BYTE sieve | `Sieve.asm` | Gilbreath's sieve (BYTE, September 1981): 8191 flags, 10 iterations. Prints `1899 primes` | 10,592,376 | 0.76 |
 | Fibo | `Fibo.asm` | Fibonacci by recursion, `Fibo(16)`: 3193 calls. Prints `Fibo (16) = 987` | 120,585 | 0.01 |
-| Mandelbrot | `Mandelbrot.asm` | The integer Mandelbrot of Gordon's TinyBasic: 79 x 25 characters, 13,396 steps, every multiply and divide made. Prints the picture | 58,321,105 | 4.17 |
+| Mandelbrot | `Mandelbrot.asm` | The integer Mandelbrot of Gordon's TinyBasic: 79 x 25 characters, 13,396 steps, every multiply and divide made. Prints the picture | 43,170,411 | 3.08 |
 | NRL | `NRL.asm` | Noel's Retro Lab's loop test: 10 passes, each summing 1 to 1000 (32-bit sum through `Long.Add`, native code from `Applets/System/Long.asm`). Prints ten dots and `500500` | 1,436,924 | 0.10 |
 | Interface Age | `Crunch.asm` | The Prime Number Cruncher (Interface Age, June 1980): N to 1000, K to 500, 60,195 trials. Prints `Starting:`, 1 and the 168 primes to 997, `Finished.` | 27,980,050 | 2.00 |
 
@@ -40,10 +40,11 @@ which writes `sieve.asm` and chains to `asm`: [CC.md](../Applets/C/Docs/CC.md)).
 | Benchmark | Assembly | C | C cycles | C is slower by |
 |---|---:|---:|---:|---:|
 | BYTE sieve | 0.76 s | 0.90 s (`sieve.c`) | 12,565,020 | 1.19 x |
-| Mandelbrot | 4.17 s | 3.55 s (`mandel.c`) | 49,717,332 | 0.85 x |
+| Mandelbrot | 3.08 s | 3.55 s (`mandel.c`) | 49,717,332 | 1.15 x |
 
-`mandel.c` is quicker than `Mandelbrot.asm`: its divides (by 50 and 100) skip the passes no
-quotient bit can need, where the assembly's `divide` always takes 16.
+`Mandelbrot.asm` divides by 50 and 100 with the remainder in `A`, in 8 passes when the
+dividend's high byte is under the divisor, and multiplies two operands under 256 (nearly every product) in 8 passes
+with the product built in `A`; larger ones take a pass for each bit of the smaller.
 
 Each C program stops on Ctrl+C or the NMI button wherever it is, at no cost while it runs: it
 sets a break handler, which the BIOS calls ([CC.md](../Applets/C/Docs/CC.md#ctrlc)). The BIOS's
@@ -66,7 +67,7 @@ included):
 |---|---|---:|---:|---:|
 | BYTE sieve | `sieve.int` | 1,142,384,177 | 81.60 | 108 x |
 | Fibo | `fibo.int` | 28,362,220 | 2.03 | 235 x |
-| Mandelbrot | `mandelbrot.int` | 495,076,828 | 35.36 | 8.5 x |
+| Mandelbrot | `mandelbrot.int` | 495,076,828 | 35.36 | 11 x |
 | NRL | `nrl.int` | 46,003,447 | 3.29 | 32 x |
 | Interface Age | `crunch.int` | 449,752,280 | 32.13 | 16 x |
 
@@ -85,7 +86,7 @@ by `pas`, which chains to `asm` (`pas sieve` makes `sieve`), and measured as abo
 |---|---|---:|---:|---:|---:|
 | BYTE sieve | `sieve.pas` | 14,606,134 | 1.04 | 1.38 x | 1.16 x |
 | Fibo | `fibo.pas` | 800,651 | 0.06 | 6.6 x | |
-| Mandelbrot | `mandel.pas` | 50,998,111 | 3.64 | 0.87 x | 1.03 x |
+| Mandelbrot | `mandel.pas` | 50,998,111 | 3.64 | 1.18 x | 1.03 x |
 | NRL | `nrl.pas` (a longint sum) | 1,266,472 | 0.09 | 0.88 x | |
 | Interface Age | `crunch.pas` | 37,683,706 | 2.69 | 1.35 x | 1.01 x |
 
@@ -149,9 +150,9 @@ in assembly, `CALL`/`RET` in the VM). Prints `Fibo (16) = 987`.
 
 | | Assembly | C | VM |
 |---|---:|---:|---:|
-| Seconds at 14 MHz | 4.17 | 3.55 | 6.04 |
-| Cycles | 58,409,570 | 49,748,784 | 84,552,544 |
-| Slower than assembly by | 1 x | 0.85 x | 1.4 x |
+| Seconds at 14 MHz | 3.09 | 3.55 | 6.04 |
+| Cycles | 43,258,938 | 49,748,784 | 84,552,544 |
+| Slower than assembly by | 1 x | 1.15 x | 2.0 x |
 
 `Mandel.vma` keeps its variables as signed words in zero page and makes every multiplication
 and division with the VM's signed `MULI` and `DIVI` (truncated toward zero). These are quick for

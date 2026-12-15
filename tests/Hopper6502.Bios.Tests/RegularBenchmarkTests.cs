@@ -160,7 +160,7 @@ public class RegularBenchmarkTests
     {
         public const long Sieve = 10_592_376;
         public const long Fibo = 120_585;
-        public const long Mandelbrot = 58_321_105;
+        public const long Mandelbrot = 43_170_411;
         public const long InterfaceAge = 27_980_050;
         public const long Nrl = 1_436_924;
         public const long SieveC = 12_565_020;
