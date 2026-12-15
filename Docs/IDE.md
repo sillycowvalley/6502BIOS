@@ -40,7 +40,7 @@ The IDE reopens the files that were open when it last closed.
 | Part | What it shows |
 |------|---------------|
 | **Source** | One tab per open file. Click left of a line number (or press F9) for a breakpoint. |
-| **Console** | The board's serial port, 80 x 25, as a VT100 terminal. Click in it and type. |
+| **Console** | The board's serial port, 80 x 25, as a VT100 terminal and the Reggie terminal ([the console](#the-console)). Click in it and type. |
 | **Messages** | Build errors and warnings, and what the IDE did. Double-click a message to go to its line. |
 | **Registers** | PC, A, X, Y, SP and the flags (`NV-BDIZC`, set flags in capitals), and the cycle count. |
 | **Call Stack** | The method the program is in and the methods that called it. Double-click a line to go there. |
@@ -467,12 +467,52 @@ A program on the board can ask for the mouse, as in xterm: `ESC[?1000h` for clic
 2 right, 64 wheel up, 65 wheel down, plus 32 for a move with the button held; without 1006
 xterm's original `ESC[M` and three bytes). While it has the mouse, clicks, the wheel and drags
 in the Console go to the board; hold Shift to select or scroll back as usual. A reset gives the
-mouse back to the Console. The Hopper editor `he` uses it ([HopperEditor.md](HopperEditor.md),
+mouse back to the Console. While the Reggie extensions are on (below) the mouse goes as the Reggie terminal sends it instead. The Hopper editor `he` uses it ([HopperEditor.md](HopperEditor.md),
 which also lists the terminal programs for a real board).
 
 Drag to select; **Ctrl+Shift+C** copies the selection (or the whole screen when nothing is
 selected) and **Ctrl+Shift+V** pastes. Pasted text goes at the serial port's pace and waits while
 the BIOS holds RTS off. The right-click menu has Copy, Paste and Clear, in the emulator's console and the Real Board Console.
+
+### The Reggie terminal
+
+Every console (the emulator's, the Real Board Console, the browser IDE's and the board page's) is
+also the Reggie terminal of TTLSim's `Reggie16_Console.md` §4.5, version 7, as TTLSim's Reggie
+Terminal is: a VT100 for every program, and more for a program that asks. The model is
+`TerminalModel`, the encoders `ReggieKeys` (both in `src/Hopper6502.Ui/Core`, ported from TTLSim's
+`Reggie16.Core`), so `he` and the C programs that speak it see the same bytes here as there.
+
+| The board sends | The terminal |
+|---|---|
+| `CSI c` (DA) | answers `CSI ? 1 ; 2 ; 82 ; 7 c` |
+| `CSI ? 82 h` / `l` | turns the extensions on / off (each forgets the pairs and glyphs and turns releases and moves off) |
+| `CSI ? 83 h` / `l` | Ctrl+C goes as a BREAK / as 0x03, in either mode |
+| `CSI ? 84 h` / `l` | key releases on / off (only while the extensions are on) |
+| `CSI ? 85 h` / `l` | the pointer's moves on / off (only while the extensions are on) |
+| `CSI = f ; b m`, `CSI = f m` | Hopper's `0xRGB` foreground and background (decimal, 0 to 4095), or the foreground alone, for the cells written after; `CSI 0 m` the terminal's own back |
+| `CSI = f ; b ; n m` | the same, and keeps them as pair `n` (0 to 63) |
+| `CSI = n }`, or the byte 0x80 + n | pair `n`'s colours again (0x80 to 0xBF are never characters while the extensions are on) |
+| `CSI = c ; r0 ; … ; r15 g` | code `c` drawn with this glyph, 16 rows of 8 dots, bit 7 the leftmost, on the screen already and after |
+| `ESC c` (RIS), or the BIOS's banner `system ready` | every mode off |
+
+The `=` sequences do nothing while the extensions are off. A channel `c` of `0xRGB` is shown as
+Hopper's runtime shows it: `c << 4` when 7 or less, `(c << 4) | 0x0F` above.
+
+| The terminal sends, with the extensions on | |
+|---|---|
+| a printable character with no modifier but Shift (or with AltGr) | itself |
+| every other key, Enter, Backspace, Tab and Escape among them | `CSI = n k`, `n` Hopper's key value with its modifiers (Shift 0x0400, Control 0x0200, Alt 0x0100): F5 `CSI = 57347 k`, Ctrl+F5 `CSI = 57859 k`, Escape `CSI = 27 k` |
+| a key going up, while asked (84) | `CSI = n u`, `n` the key alone (a letter, digit, Space or `/` its character); losing the keyboard releases every key still down |
+| a press or release of the left or right button | `CSI = n ; x ; y ; u ; d ; 128 p`: `n` Click 0xE0FF or ClickRight 0xE0FD with the modifiers, the cell from 0, `u` 1 for a release, `d` 1 for the second press at the same cell within half a second |
+| the wheel | `CSI = 57598 ; x ; y ; 0 ; 0 ; s p`, `s` the notches plus 128 (129 one away from you) |
+| the mouse entering another cell, while asked (85) | `CSI = 57596 ; x ; y ; 0 ; 0 ; 128 p`, at most one each 50 ms, the newest cell when the mouse stops; the arrow is hidden while the console has the keyboard |
+
+With the extensions on the mouse and the wheel are the program's: no selecting, no scrollback on
+the wheel, no right-click menu (Ctrl+Shift+C and Ctrl+Shift+V still copy and paste). With them
+off the keys are the VT100's above, and Ctrl+Left and Ctrl+Right send `CSI 1;5D` and `CSI 1;5C`,
+Ctrl+Backspace DEL. The IDE's own keys (Shift+F5, Ctrl+Shift+F5, Ctrl+Alt+Break) stay the IDE's
+in either mode. Ctrl+C as a BREAK is sent as 0x03 until the console is wired to the UART's
+BREAK (an open issue below); the BIOS reads Ctrl+C as 0x03 and does not ask for it.
 
 Both consoles carry the UI Automation id `RecorderConsole`: TTLSim's video Recorder finds the one
 on screen by it, to zoom its copy of the IDE's window to the console ([ + ] in its controls).
@@ -549,3 +589,6 @@ The tests run the IDE headless on Linux; these need a person at a Windows PC:
   tried on real hardware.
 - In the browser, your own files are kept in local storage, about 5 MB in all; File → Download
   All My Files (zip) is the backup.
+- The Reggie terminal is not yet whole: Ctrl+C as a BREAK goes as 0x03 (the UART and the COM port
+  have no BREAK yet); the console draws in a system font, not the video card's 8 x 16 one, with no
+  phosphor choice, bar cursor, mode status, Full Client Area, file send as text or logging.

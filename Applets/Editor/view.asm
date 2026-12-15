@@ -584,6 +584,7 @@ unit View
         
 #ifdef HOPPER_EDIT
         STZ Highlight.Flags   // the top of the text is not in a comment
+        hlSetLang();
 #endif
 
         // Find start of top visible line
@@ -1981,7 +1982,7 @@ unit View
                 INY
                 hlPeekY();
                 hlIsLetter();
-                if (C)  // #define, #ifdef, ...
+                if (C)  // #define, #ifdef, ...: looked up when it is drawn
                 {
                     loop
                     {
@@ -1991,7 +1992,7 @@ unit View
                         hlIsLetter();
                         if (NC) { break; }
                     }
-                    LDA #Highlight.Directive
+                    LDA #Highlight.Ident
                 }
                 else
                 {
@@ -2029,6 +2030,12 @@ unit View
                     INY
                     if (Z) { DEY break; }
                     hlPeekY();
+                    CMP #'.'
+                    if (Z)  // Hopper Assembly: a dotted name (Screen.Clear) is one word, and plain
+                    {
+                        LDA Highlight.Lang  // (X is the screen column)
+                        if (NZ) { continue; }
+                    }
                     hlIsWordChar();
                     if (NC) { break; }
                 }
@@ -2072,10 +2079,12 @@ unit View
         STA Highlight.TokAttr
     }
 
-    // The colour of the word at vwPos (Highlight.TokLen characters) in Highlight.TokAttr:
-    // Keyword, Type or Plain. X kept.
+    // The colour of the word at vwPos (Highlight.TokLen characters) in Highlight.TokAttr, by the
+    // file's language: a keyword, a type or a directive (and in .asm a condition, a register or
+    // a mnemonic), else Plain. X kept.
     hlClassify()
     {
+        PHX
         LDA ZP.IDXL  // ScreenBuffer's place in the row
         PHA
         LDA ZP.IDXH
@@ -2084,19 +2093,45 @@ unit View
         {
             LDA Highlight.TokLen
             CMP #11
-            if (C) { LDA #Highlight.Plain break; }  // longer words are none of Hopper's
-            LDA #(Highlight.KeywordList % 256)
-            STA ZP.IDXL
-            LDA #(Highlight.KeywordList / 256)
-            STA ZP.IDXH
-            hlLookup();
-            if (C) { LDA #Highlight.Keyword break; }
-            LDA #(Highlight.TypeList % 256)
-            STA ZP.IDXL
-            LDA #(Highlight.TypeList / 256)
-            STA ZP.IDXH
-            hlLookup();
-            if (C) { LDA #Highlight.Type break; }
+            if (C) { LDA #Highlight.Plain break; }  // longer words are none of these
+            LDX #Highlight.Directive
+            LDA #(Highlight.DirectiveList % 256)
+            LDY #(Highlight.DirectiveList / 256)
+            hlTry(); if (C) { break; }
+            LDA Highlight.Lang
+            if (Z)  // Hopper
+            {
+                LDX #Highlight.Keyword
+                LDA #(Highlight.KeywordList % 256)
+                LDY #(Highlight.KeywordList / 256)
+                hlTry(); if (C) { break; }
+                LDX #Highlight.Type
+                LDA #(Highlight.TypeList % 256)
+                LDY #(Highlight.TypeList / 256)
+                hlTry(); if (C) { break; }
+                LDA #Highlight.Plain
+                break;
+            }
+            LDX #Highlight.Mnemonic
+            LDA #(Highlight.MnemonicList % 256)
+            LDY #(Highlight.MnemonicList / 256)
+            hlTry(); if (C) { break; }
+            LDX #Highlight.Keyword
+            LDA #(Highlight.AsmKeywordList % 256)
+            LDY #(Highlight.AsmKeywordList / 256)
+            hlTry(); if (C) { break; }
+            LDX #Highlight.Type
+            LDA #(Highlight.AsmTypeList % 256)
+            LDY #(Highlight.AsmTypeList / 256)
+            hlTry(); if (C) { break; }
+            LDX #Highlight.Register
+            LDA #(Highlight.AsmRegisterList % 256)
+            LDY #(Highlight.AsmRegisterList / 256)
+            hlTry(); if (C) { break; }
+            LDX #Highlight.Condition
+            LDA #(Highlight.AsmConditionList % 256)
+            LDY #(Highlight.AsmConditionList / 256)
+            hlTry(); if (C) { break; }
             LDA #Highlight.Plain
             break;
         }
@@ -2105,6 +2140,50 @@ unit View
         STA ZP.IDXH
         PLA
         STA ZP.IDXL
+        PLX
+    }
+
+    // A, Y = a list, X = its colour: C set and A = X when the word at vwPos is in it
+    hlTry()
+    {
+        STA ZP.IDXL
+        STY ZP.IDXH
+        PHX
+        hlLookup();
+        PLA
+    }
+
+    // Highlight.Lang from the file's name: 1 for a name ending .asm, else 0 (Hopper)
+    hlSetLang()
+    {
+        STZ Highlight.Lang
+        LDA Edit.currentFilenameL
+        STA ZP.IDXL
+        LDA Edit.currentFilenameH
+        STA ZP.IDXH
+        ORA ZP.IDXL
+        if (Z) { return; }  // no name yet
+        LDY #0
+        loop
+        {
+            LDA [ZP.IDX], Y
+            if (Z) { break; }
+            INY
+        }
+        CPY #4
+        if (NC) { return; }
+        LDX #3
+        loop
+        {
+            DEY
+            LDA [ZP.IDX], Y
+            ORA #0x20  // either case ('.' stays '.')
+            CMP Highlight.AsmExtension, X
+            if (NZ) { return; }
+            DEX
+            if (MI) { break; }
+        }
+        INC Highlight.Lang
     }
 
     // C set when the word at vwPos is in the list at IDX (words each followed by a space, then 0)

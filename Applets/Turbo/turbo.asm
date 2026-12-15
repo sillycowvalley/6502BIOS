@@ -131,10 +131,11 @@ program Turbo
     const string sTooLong  = "Name too long.";
 
     const string cEdit     = "@edit ";      // '@': quiet lines (Docs/Shell.md)
+    const string cHe       = "@he ";        // the editor for a .asm or .hs file (in colour)
+    const string extAsm    = ".asm";
     const string cCc       = "@cc ";          // the compilers, by lang
     const string cPas      = "@pas ";
     const string cHc       = "@hc ";
-    const string cHe       = "@he ";        // the editor for a .hs
     const string cHvm      = "@hvm ";       // a Hopper program runs through hvm
     const string extC      = ".c";
     const string extPas    = ".pas";
@@ -893,20 +894,18 @@ program Turbo
     }
 
     // p = the file, line = its line (0: none), A = the phase to come back to: chains
-    // "edit file [line]" ("he" for a .hs) and "turbo -r <phase>". C set when they are queued.
+    // "edit file [line]" ("he" for a .asm or .hs) and "turbo -r <phase>". C set when they are queued.
     chainEdit()
     {
         PHA
-        isHs();
+        isAsm();
+        if (NC) { isHs(); }
+        LDA #(cEdit % 256)
+        LDY #(cEdit / 256)
         if (C)
         {
             LDA #(cHe % 256)
             LDY #(cHe / 256)
-        }
-        else
-        {
-            LDA #(cEdit % 256)
-            LDY #(cEdit / 256)
         }
         startLine();
         appendP();
@@ -926,7 +925,33 @@ program Turbo
         chainWithResume();
     }
 
-    // C set if the file p ends with ".hs"
+    // C set when p names a .asm file (either case)
+    isAsm()
+    {
+        LDY #0
+        loop
+        {
+            LDA [p], Y
+            if (Z) { break; }
+            INY
+        }
+        CPY #4
+        if (NC) { return; }
+        LDX #3
+        loop
+        {
+            DEY
+            LDA [p], Y
+            ORA #0x20
+            CMP extAsm, X
+            if (NZ) { CLC return; }
+            DEX
+            if (MI) { break; }
+        }
+        SEC
+    }
+
+    // C set when p names a .hs file
     isHs()
     {
         LDY #0
@@ -937,19 +962,17 @@ program Turbo
             INY
         }
         CPY #4
-        if (NC) { CLC return; }
-        DEY
-        LDA [p], Y
-        CMP #'s'
-        if (NZ) { CLC return; }
-        DEY
-        LDA [p], Y
-        CMP #'h'
-        if (NZ) { CLC return; }
-        DEY
-        LDA [p], Y
-        CMP #'.'
-        if (NZ) { CLC return; }
+        if (NC) { return; }
+        LDX #2
+        loop
+        {
+            DEY
+            LDA [p], Y
+            CMP extHs, X
+            if (NZ) { CLC return; }
+            DEX
+            if (MI) { break; }
+        }
         SEC
     }
 

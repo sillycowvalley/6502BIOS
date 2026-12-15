@@ -5,6 +5,7 @@ using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
+using Avalonia.Threading;
 
 namespace Hopper6502;
 
@@ -67,6 +68,8 @@ public sealed class TerminalView : Control
         var clear = new MenuItem { Header = "C_lear" };
         clear.Click += (_, _) => { Model.Clear(); Refresh(); };
         ContextMenu = new ContextMenu { ItemsSource = new object[] { copy, paste, new Separator(), clear } };
+        // with the Reggie extensions on the right button is the program's, not the context menu's
+        AddHandler(ContextRequestedEvent, (_, e) => { if (Model.Extended) e.Handled = true; }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
     }
 
     /// <summary>The screen shown.</summary>
@@ -108,7 +111,9 @@ public sealed class TerminalView : Control
     /// <summary>Repaints if the screen changed since it was last drawn.</summary>
     public void Refresh()
     {
-        if (Model.Version != drawnVersion) InvalidateVisual();
+        if (Model.Version == drawnVersion) return;
+        UpdateArrow();
+        InvalidateVisual();
     }
 
     /// <summary>How many lines the view is scrolled back into the scrollback (0 = the live screen).</summary>
@@ -191,11 +196,20 @@ public sealed class TerminalView : Control
             int c = 0;
             while (c < m.Columns)
             {
-                byte back = line[c].Colours.Back;
+                Color back = ColoursOf(line[c]).Back;
                 int start = c;
-                while (c < m.Columns && line[c].Colours.Back == back) c++;
-                if (back != TerminalModel.DefaultBackground)
-                    context.FillRectangle(PaletteBrushes[back & 15], new Rect(Pad + start * cellWidth, y, (c - start) * cellWidth, cellHeight));
+                while (c < m.Columns && ColoursOf(line[c]).Back == back) c++;
+                if (back != Palette[TerminalModel.DefaultBackground])
+                    context.FillRectangle(BrushOf(back), new Rect(Pad + start * cellWidth, y, (c - start) * cellWidth, cellHeight));
+            }
+            // glyphs a program gave (the Reggie terminal's CSI = c ; r0..r15 g), dot by dot
+            if (m.GlyphsGiven)
+            {
+                for (int g = 0; g < m.Columns; g++)
+                {
+                    if (line[g].Char > 0xFF || m.GlyphOf(line[g].Char) is not byte[] rows) continue;
+                    DrawGlyph(context, rows, Pad + g * cellWidth, y, BrushOf(ColoursOf(line[g]).Fore));
+                }
             }
             // text, in runs of one look; each run is drawn at its cells' place so columns stay true
             c = 0;
@@ -203,18 +217,18 @@ public sealed class TerminalView : Control
             {
                 var cell = line[c];
                 int start = c;
-                var key = (cell.Colours.Fore, cell.Bold, cell.Underline);
+                var key = (ColoursOf(cell).Fore, cell.Bold, cell.Underline);
                 var chars = new System.Text.StringBuilder();
-                while (c < m.Columns && (line[c].Colours.Fore, line[c].Bold, line[c].Underline) == key)
+                while (c < m.Columns && (ColoursOf(line[c]).Fore, line[c].Bold, line[c].Underline) == key)
                 {
-                    chars.Append(line[c].Char == '\0' ? ' ' : line[c].Char);
+                    char ch = line[c].Char;
+                    bool drawn = ch == '\0' || (m.GlyphsGiven && ch <= 0xFF && m.GlyphOf(ch) != null);
+                    chars.Append(drawn ? ' ' : ch);
                     c++;
                 }
                 string text = chars.ToString();
                 if (text.Trim().Length == 0 && !key.Underline) continue;
-                byte fore = key.Fore;
-                if (key.Bold && fore < 8) fore += 8;
-                var brush = PaletteBrushes[fore & 15];
+                var brush = BrushOf(key.Item1);
                 // one glyph run per run of cells, laid out by cell so a proportional fallback font still lines up
                 for (int i = 0; i < text.Length; i++)
                 {
@@ -265,6 +279,59 @@ public sealed class TerminalView : Control
         }
     }
 
+    /// <summary>
+    /// A cell's colours, inverse applied: its Reggie 0xRGB colours where it has them, else its
+    /// SGR ones (bold brightening the first eight).
+    /// </summary>
+    public static (Color Fore, Color Back) ColoursOf(TerminalCell cell)
+    {
+        int fi = cell.Foreground & 15;
+        if (cell.Bold && fi < 8) fi += 8;
+        Color fore = (cell.ForeRgb & TerminalCell.RgbSet) != 0 ? FromHopper(cell.ForeRgb) : Palette[fi];
+        Color back = (cell.BackRgb & TerminalCell.RgbSet) != 0 ? FromHopper(cell.BackRgb) : Palette[cell.Background & 15];
+        return cell.Inverse ? (back, fore) : (fore, back);
+    }
+
+    /// <summary>
+    /// Hopper's 0xRGB as its runtime shows it (TTLSim's ScreenColours.FromRgb): a channel c is
+    /// c &lt;&lt; 4 when 7 or less, (c &lt;&lt; 4) | 0x0F above, so 0x7F7 is (112, 255, 112).
+    /// </summary>
+    public static Color FromHopper(int rgb)
+    {
+        static byte Channel(int c) => (byte)(c <= 7 ? c << 4 : (c << 4) | 0x0F);
+        return Color.FromRgb(Channel((rgb >> 8) & 0xF), Channel((rgb >> 4) & 0xF), Channel(rgb & 0xF));
+    }
+
+    private readonly Dictionary<Color, IBrush> brushes = new();
+
+    private IBrush BrushOf(Color colour)
+    {
+        if (!brushes.TryGetValue(colour, out var brush))
+        {
+            if (brushes.Count > 512) brushes.Clear();
+            brushes[colour] = brush = new SolidColorBrush(colour);
+        }
+        return brush;
+    }
+
+    /// <summary>A glyph's 8 x 16 dots over its cell, bit 7 of each row the leftmost.</summary>
+    private void DrawGlyph(DrawingContext context, byte[] rows, double x, double y, IBrush brush)
+    {
+        double w = cellWidth / 8, h = cellHeight / TerminalModel.GlyphRows;
+        for (int r = 0; r < rows.Length; r++)
+        {
+            int bits = rows[r];
+            for (int d = 0; d < 8; d++)
+            {
+                if ((bits & (0x80 >> d)) == 0) continue;
+                int run = d;
+                while (run + 1 < 8 && (bits & (0x80 >> (run + 1))) != 0) run++;
+                context.FillRectangle(brush, new Rect(x + d * w, y + r * h, (run - d + 1) * w, h));
+                d = run;
+            }
+        }
+    }
+
     private void DrawSelection(DrawingContext context)
     {
         if (!HasSelection) return;
@@ -282,12 +349,12 @@ public sealed class TerminalView : Control
     private (int Row, int Col) mouseCell;
 
     /// <summary>
-    /// True when the program asked for mouse events (ESC[?1000h or 1002h) and the view shows the
-    /// live screen: the event goes to the program. Shift held keeps the view's own selection and
-    /// scrolling, as in xterm.
+    /// True when the program asked for xterm mouse events (ESC[?1000h or 1002h), the Reggie extensions
+    /// are off and the view shows the live screen: the event goes to the program. Shift held keeps the
+    /// view's own selection and scrolling, as in xterm.
     /// </summary>
     private bool Reporting(PointerEventArgs e) =>
-        Model.Mouse != TerminalModel.MouseMode.Off && scrollOffset == 0 && (e.KeyModifiers & KeyModifiers.Shift) == 0;
+        !Model.Extended && Model.Mouse != TerminalModel.MouseMode.Off && scrollOffset == 0 && (e.KeyModifiers & KeyModifiers.Shift) == 0;
 
     private void SendMouse(string? report)
     {
@@ -297,37 +364,124 @@ public sealed class TerminalView : Control
     private (int Row, int Col) CellAt(Point p) =>
         (Math.Clamp((int)((p.Y - Pad) / cellHeight), 0, Model.Rows - 1), Math.Clamp((int)((p.X - Pad) / cellWidth), 0, Model.Columns - 1));
 
+    /// <summary>Raised for Ctrl+C while a program has asked for it as a BREAK (`CSI ? 83 h`); with no handler 0x03 goes.</summary>
+    public event Action? BreakRequested;
+
+    private readonly HeldKeys held = new();
+    private readonly PointerMoves moves = new();
+    private readonly ClickTracker clicks = new();
+    private DispatcherTimer? moveTimer;
+    private bool pointerDown;
+    private static Cursor? hiddenArrow;
+
+    private static TerminalModifiers ModifiersOf(KeyModifiers m) =>
+        ((m & KeyModifiers.Alt) != 0 ? TerminalModifiers.Alt : 0)
+        | ((m & KeyModifiers.Control) != 0 ? TerminalModifiers.Control : 0)
+        | ((m & KeyModifiers.Shift) != 0 ? TerminalModifiers.Shift : 0);
+
+    /// <summary>An Avalonia key as the encoders name it, or null for one they do not know.</summary>
+    public static TerminalKey? KeyOf(Key key) => key switch
+    {
+        Key.Enter => TerminalKey.Enter,
+        Key.Back => TerminalKey.Backspace,
+        Key.Tab => TerminalKey.Tab,
+        Key.Escape => TerminalKey.Escape,
+        Key.Up => TerminalKey.Up,
+        Key.Down => TerminalKey.Down,
+        Key.Right => TerminalKey.Right,
+        Key.Left => TerminalKey.Left,
+        Key.Home => TerminalKey.Home,
+        Key.End => TerminalKey.End,
+        Key.Insert => TerminalKey.Insert,
+        Key.Delete => TerminalKey.Delete,
+        Key.PageUp => TerminalKey.PageUp,
+        Key.PageDown => TerminalKey.PageDown,
+        Key.Space => TerminalKey.Space,
+        Key.OemQuestion => TerminalKey.Slash,
+        >= Key.F1 and <= Key.F12 => TerminalKey.F1 + (key - Key.F1),
+        >= Key.A and <= Key.Z => TerminalKey.A + (key - Key.A),
+        >= Key.D0 and <= Key.D9 => TerminalKey.D0 + (key - Key.D0),
+        _ => null,
+    };
+
+    private void Emit(string? sequence)
+    {
+        if (!string.IsNullOrEmpty(sequence)) Send?.Invoke(sequence.Select(c => (byte)c).ToArray());
+    }
+
+    /// <summary>The arrow over the screen: hidden while the console has the keyboard and a program asks for moves (it draws its own pointer).</summary>
+    private void UpdateArrow()
+    {
+        bool hide = IsFocused && Model.SendsMoves;
+        if (hide)
+        {
+            try
+            {
+                // StandardCursorType.None shows the ordinary arrow on Windows: a transparent pixel instead
+                hiddenArrow ??= new Cursor(new Avalonia.Media.Imaging.WriteableBitmap(new PixelSize(1, 1), new Vector(96, 96),
+                    Avalonia.Platform.PixelFormat.Bgra8888, Avalonia.Platform.AlphaFormat.Premul), new PixelPoint(0, 0));
+            }
+            catch (Exception)
+            {
+                hiddenArrow ??= new Cursor(StandardCursorType.None);
+            }
+        }
+        var wanted = hide ? hiddenArrow! : Model.Extended ? ArrowCursor : IbeamCursor;
+        if (Cursor != wanted) Cursor = wanted;
+    }
+
+    private static readonly Cursor ArrowCursor = new(StandardCursorType.Arrow), IbeamCursor = new(StandardCursorType.Ibeam);
+
     protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
     {
         base.OnPointerWheelChanged(e);
+        e.Handled = true;
+        if (Model.Extended)
+        {
+            var (row, col) = CellAt(e.GetPosition(this));
+            Emit(ReggieKeys.Wheel((int)Math.Round(e.Delta.Y), ModifiersOf(e.KeyModifiers), col, row));
+            return;
+        }
         if (Reporting(e))
         {
             var (row, col) = CellAt(e.GetPosition(this));
             if (e.Delta.Y != 0) SendMouse(Model.MouseReport(e.Delta.Y > 0 ? 64 : 65, row, col));
-            e.Handled = true;
             return;
         }
         ScrollOffset += (int)Math.Round(e.Delta.Y * 3);
-        e.Handled = true;
     }
 
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
         base.OnPointerPressed(e);
         Focus();
+        var point = e.GetCurrentPoint(this);
+        if (Model.Extended)
+        {
+            // the mouse is the program's: Hopper's Click and ClickRight, the second press of a double click d = 1
+            var (row, col) = CellAt(point.Position);
+            bool right = point.Properties.IsRightButtonPressed;
+            if (!right && !point.Properties.IsLeftButtonPressed) return;
+            bool second = clicks.Press(col, row, Environment.TickCount64);
+            Emit(ReggieKeys.Pointer(right, ModifiersOf(e.KeyModifiers), col, row, false, second));
+            pointerDown = true;
+            e.Pointer.Capture(this);
+            e.Handled = true;
+            return;
+        }
         if (Reporting(e))
         {
-            var props = e.GetCurrentPoint(this).Properties;
+            var props = point.Properties;
             mouseButton = props.IsLeftButtonPressed ? 0 : props.IsMiddleButtonPressed ? 1 : props.IsRightButtonPressed ? 2 : -1;
             if (mouseButton < 0) return;
-            var (row, col) = mouseCell = CellAt(e.GetPosition(this));
+            var (row, col) = mouseCell = CellAt(point.Position);
             SendMouse(Model.MouseReport(mouseButton, row, col));
             e.Pointer.Capture(this);
             e.Handled = true;
             return;
         }
-        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
-        selectStart = selectEnd = CellAt(e.GetPosition(this));
+        if (!point.Properties.IsLeftButtonPressed) return;
+        selectStart = selectEnd = CellAt(point.Position);
         e.Pointer.Capture(this);
         InvalidateVisual();
     }
@@ -335,6 +489,23 @@ public sealed class TerminalView : Control
     protected override void OnPointerMoved(PointerEventArgs e)
     {
         base.OnPointerMoved(e);
+        if (Model.Extended)
+        {
+            UpdateArrow();
+            var (row, col) = CellAt(e.GetPosition(this));
+            long now = Environment.TickCount64;
+            Emit(moves.Moved(Model, ModifiersOf(e.KeyModifiers), col, row, now));
+            if (moves.Wait(now) is int wait)
+            {
+                moveTimer ??= new DispatcherTimer();
+                moveTimer.Stop();
+                moveTimer.Interval = TimeSpan.FromMilliseconds(Math.Max(1, wait));
+                moveTimer.Tick -= OnMoveDue;
+                moveTimer.Tick += OnMoveDue;
+                moveTimer.Start();
+            }
+            return;
+        }
         if (mouseButton >= 0)
         {
             var cell = CellAt(e.GetPosition(this));
@@ -347,6 +518,12 @@ public sealed class TerminalView : Control
         InvalidateVisual();
     }
 
+    private void OnMoveDue(object? sender, EventArgs e)
+    {
+        moveTimer?.Stop();
+        Emit(moves.Due(Model, Environment.TickCount64));
+    }
+
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
     {
         base.OnPointerReleased(e);
@@ -357,25 +534,42 @@ public sealed class TerminalView : Control
             mouseButton = -1;
         }
         e.Pointer.Capture(null);
+        if (Model.Extended && pointerDown)
+        {
+            var (row, col) = CellAt(e.GetPosition(this));
+            bool right = e.InitialPressMouseButton == MouseButton.Right;
+            Emit(ReggieKeys.Pointer(right, ModifiersOf(e.KeyModifiers), col, row, true, false));
+            e.Handled = true;
+        }
+        pointerDown = false;
     }
 
     protected override void OnGotFocus(GotFocusEventArgs e)
     {
         base.OnGotFocus(e);
+        UpdateArrow();
         InvalidateVisual();
     }
 
     protected override void OnLostFocus(Avalonia.Interactivity.RoutedEventArgs e)
     {
         base.OnLostFocus(e);
+        Emit(held.ReleaseAll(Model));      // their own releases will never come
+        UpdateArrow();
         InvalidateVisual();
+    }
+
+    protected override void OnKeyUp(KeyEventArgs e)
+    {
+        base.OnKeyUp(e);
+        if (KeyOf(e.Key) is TerminalKey key) Emit(held.Release(key, Model));
     }
 
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
         if (e.Handled) return;
-        if (e.Key is Key.PageUp or Key.PageDown && (e.KeyModifiers & KeyModifiers.Shift) != 0)
+        if (!Model.Extended && e.Key is Key.PageUp or Key.PageDown && (e.KeyModifiers & KeyModifiers.Shift) != 0)
         {
             ScrollOffset += e.Key == Key.PageUp ? Model.Rows - 1 : -(Model.Rows - 1);
             e.Handled = true;
@@ -387,30 +581,33 @@ public sealed class TerminalView : Control
         bool ctrl = (m & KeyModifiers.Control) != 0, shift = (m & KeyModifiers.Shift) != 0, alt = (m & KeyModifiers.Alt) != 0;
         if (ctrl && shift && e.Key == Key.C) { CopyRequested?.Invoke(); e.Handled = true; return; }
         if (ctrl && shift && e.Key == Key.V) { PasteRequested?.Invoke(); e.Handled = true; return; }
-        TerminalKey? special = e.Key switch
+        var modifiers = ModifiersOf(m);
+        TerminalKey? known = KeyOf(e.Key);
+        if (known is TerminalKey pressed) held.Press(pressed);
+        if (known is TerminalKey c && ReggieKeys.SendsBreak(c, modifiers, Model))
         {
-            Key.Enter => TerminalKey.Enter,
-            Key.Back => TerminalKey.Backspace,
-            Key.Tab => TerminalKey.Tab,
-            Key.Escape => TerminalKey.Escape,
-            Key.Up => TerminalKey.Up,
-            Key.Down => TerminalKey.Down,
-            Key.Right => TerminalKey.Right,
-            Key.Left => TerminalKey.Left,
-            Key.Home => TerminalKey.Home,
-            Key.End => TerminalKey.End,
-            Key.Insert => TerminalKey.Insert,
-            Key.Delete => TerminalKey.Delete,
-            Key.PageUp => TerminalKey.PageUp,
-            Key.PageDown => TerminalKey.PageDown,
-            Key.F1 => TerminalKey.F1, Key.F2 => TerminalKey.F2, Key.F3 => TerminalKey.F3, Key.F4 => TerminalKey.F4,
-            Key.F5 => TerminalKey.F5, Key.F6 => TerminalKey.F6, Key.F7 => TerminalKey.F7, Key.F8 => TerminalKey.F8,
-            Key.F9 => TerminalKey.F9, Key.F10 => TerminalKey.F10, Key.F11 => TerminalKey.F11, Key.F12 => TerminalKey.F12,
-            _ => null,
-        };
-        if (special is TerminalKey k)
+            if (BreakRequested != null) BreakRequested.Invoke();
+            else Send?.Invoke(new byte[] { 0x03 });
+            e.Handled = true;
+            return;
+        }
+        if (Model.Extended)
         {
-            Emit(TerminalModel.KeySequence(k));
+            // Hopper's keys with every modifier as CSI = n k; a printable character (no modifier but
+            // Shift, or AltGr) comes through OnTextInput as itself
+            if (known is not TerminalKey k) return;
+            bool altGr = ctrl && alt && k is >= TerminalKey.A and <= TerminalKey.Space;
+            if (altGr) return;
+            if (ReggieKeys.HopperSequence(k, modifiers) is string sequence)
+            {
+                Emit(sequence);
+                e.Handled = true;
+            }
+            return;
+        }
+        if (known is TerminalKey special && special < TerminalKey.A)
+        {
+            Emit(ReggieKeys.Vt100(special, ctrl));
             e.Handled = true;
             return;
         }
@@ -449,10 +646,5 @@ public sealed class TerminalView : Control
         var bytes = e.Text.Where(c => c >= 0x20 && c < 0x7F).Select(c => (byte)c).ToArray();
         if (bytes.Length > 0) Send?.Invoke(bytes);
         e.Handled = true;
-    }
-
-    private void Emit(string sequence)
-    {
-        if (sequence.Length > 0) Send?.Invoke(sequence.Select(c => (byte)c).ToArray());
     }
 }
