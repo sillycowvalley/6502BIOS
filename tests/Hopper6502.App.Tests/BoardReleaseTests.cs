@@ -7,7 +7,7 @@ namespace Hopper6502.IdeTests;
 /// </summary>
 public class BoardReleaseTests
 {
-    private static readonly Lazy<(Asm.AssemblyResult Bios, byte[] Card)> release = new(() =>
+    internal static readonly Lazy<(Asm.AssemblyResult Bios, byte[] Card)> release = new(() =>
     {
         var (bios, card, errors) = BoardRelease.Build(TestPaths.Root);
         Assert.Empty(errors);

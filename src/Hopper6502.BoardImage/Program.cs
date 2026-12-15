@@ -3,8 +3,7 @@ namespace Hopper6502;
 /// <summary>
 /// Writes the board page's release into a folder: bios.rom (BoardRelease.RomFile) and card.bin
 /// (the card packed, ImagePacking), which the page carries; and in files/ what the page's
-/// "Build your own" section offers: the BIOS ROM for 14 and 8 MHz (.bin, 8K from 0xE000), the
-/// card as an image to write to a CompactFlash card (zipped), the bring-up ROMs and the GAL
+/// "Build your own" section offers: the BIOS ROM for 14 and 8 MHz (.bin, 8K from 0xE000), the bring-up ROMs and the GAL
 /// files (zipped). Exit code 1, with the reasons, if it does not build.
 /// </summary>
 internal static class Program
@@ -42,7 +41,6 @@ internal static class Program
             return 1;
         }
         File.WriteAllBytes(Path.Combine(downloads, "hopper-bios-8mhz.bin"), slow.Image);
-        Zip(Path.Combine(downloads, "hopper-card.zip"), new[] { ("hopper-card.img", card) });
         string board = Path.Combine(root, "Boards", "HopperSBCv2");
         Zip(Path.Combine(downloads, "hopper-bringup-roms.zip"), Directory.GetFiles(Path.Combine(board, "BringUp"), "*.hex").Order().Select(f => (Path.GetFileName(f), File.ReadAllBytes(f))));
         Zip(Path.Combine(downloads, "hopper-gal.zip"), Directory.GetFiles(Path.Combine(board, "GAL")).Order().Select(f => (Path.GetFileName(f), File.ReadAllBytes(f))));
@@ -52,7 +50,6 @@ internal static class Program
             ("README.txt", System.Text.Encoding.ASCII.GetBytes(KitchenSinkReadMe)),
             ("hopper-bios-14mhz.bin", bios.Image),
             ("hopper-bios-8mhz.bin", slow.Image),
-            ("hopper-card.img", card),
         };
         foreach (string name in new[] { "HopperSBCv2.pdf", "HopperSBCv2.zip", "HopperSBCv2.epro2", "HopperSBCv2.md", "HopperSBCv2_Bring_Up.md" })
             sink.Add((name, File.ReadAllBytes(Path.Combine(board, name))));
@@ -77,10 +74,10 @@ internal static class Program
         BringUp/                           the bring-up ROMs: Blink, BlinkStack, Echo and the rest (stages 4-6)
         hopper-bios-8mhz.bin               the BIOS ROM for the 8 MHz bring-up can (stage 7), 8K for 0xE000
         hopper-bios-14mhz.bin              the BIOS ROM for the 14 MHz can with J1 fitted, 8K for 0xE000
-        hopper-card.img                    a 32 MB CompactFlash card with /bin and /usr: write it to a card with a disk imager
         HopperSBCv2.epro2                  the board in EasyEDA, to change it
 
-        https://sillycowvalley.github.io/6502BIOS/ runs the same BIOS and card in the browser.
+        Fill the card from https://sillycowvalley.github.io/6502BIOS/ (Your own board: Install /bin,
+        Install /usr, over the USB serial port), which also runs the same BIOS and card in the browser.
 
         """;
 
