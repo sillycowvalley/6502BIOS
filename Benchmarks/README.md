@@ -39,7 +39,7 @@ which writes `sieve.asm` and chains to `asm`: [CC.md](../Applets/C/Docs/CC.md)).
 
 | Benchmark | Assembly | C | C cycles | C is slower by |
 |---|---:|---:|---:|---:|
-| BYTE sieve | 0.72 s | 0.78 s (`sieve.c`) | 11,433,226 | 1.08 x |
+| BYTE sieve | 0.72 s | 0.67 s (`sieve.c`) | 9,826,364 | 0.93 x |
 | Mandelbrot | 2.93 s | 3.33 s (`mandel.c`) | 49,038,509 | 1.14 x |
 
 `Mandelbrot.asm` divides by 50 and 100 with the remainder in `A`, in 8 passes when the
@@ -84,7 +84,7 @@ by `pas`, which chains to `asm` (`pas sieve` makes `sieve`), and measured as abo
 
 | Benchmark | File | Cycles | Seconds at 14.7456 MHz | Against assembly | Against C |
 |---|---|---:|---:|---:|---:|
-| BYTE sieve | `sieve.pas` | 12,267,931 | 0.83 | 1.16 x | 1.07 x |
+| BYTE sieve | `sieve.pas` | 12,267,931 | 0.83 | 1.16 x | 1.25 x |
 | Fibo | `fibo.pas` | 801,540 | 0.05 | 6.6 x | |
 | Mandelbrot | `mandel.pas` | 50,985,440 | 3.46 | 1.18 x | 1.04 x |
 | NRL | `nrl.pas` (a longint sum) | 1,267,091 | 0.09 | 0.88 x | |
@@ -121,9 +121,9 @@ the prompt):
 
 | | Assembly | C | VM |
 |---|---:|---:|---:|
-| Seconds at 14.7456 MHz | 0.72 | 0.78 | 5.54 |
-| Cycles | 10,658,700 | 11,481,910 | 81,747,190 |
-| Slower than assembly by | 1 x | 1.08 x | 7.7 x |
+| Seconds at 14.7456 MHz | 0.72 | 0.67 | 5.54 |
+| Cycles | 10,658,700 | 9,875,041 | 81,747,190 |
+| Slower than assembly by | 1 x | 0.93 x | 7.7 x |
 
 The assembly figure is the board's own `asm` build; the IDE's runs 0.72 s too, 5 bytes smaller
 ([Asm.md](../Docs/Asm.md#optimiser)).
@@ -199,7 +199,7 @@ board at 14.7456 MHz and timed the same way (from the Enter to the next prompt).
 `Applets/C/Samples/sieve.c`, `mandel.c`, `crunch.c` and `Fibo.c` (Fibo(16), the same work as
 `Fibo.asm`). Every build prints exactly what cc's build prints. The other three were measured on main at
 `a5ab53e`; cc's Mandelbrot and Fibo are with its tail calls and its frame moves written inline
-([CC.md](../Applets/C/Docs/CC.md#function-calls)).
+([CC.md](../Applets/C/Docs/CC.md#function-calls)), its sieve with its in-order loop tests.
 
 All three are cross-compilers: they run on a PC and only produce 6502 code. cc is the only one of
 the four that compiles on the board itself.
@@ -207,10 +207,10 @@ On one page: [C_Compilers_Shootout](../Docs/Infographics/C_Compilers_Shootout.pn
 
 | Benchmark | Compiler | Cycles | Seconds at 14.7456 MHz | Bytes | Against cc |
 |---|---|---:|---:|---:|---:|
-| BYTE sieve | **cc (ours)** | 11,435,180 | 0.78 | 505 | 1 x |
-| | Oscar64 | 15,866,668 | 1.08 | 1,283 | 1.39 x |
-| | llvm-mos | 21,118,919 | 1.43 | 4,557 | 1.85 x |
-| | cc65 | 62,639,963 | 4.25 | 2,026 | 5.5 x |
+| BYTE sieve | **cc (ours)** | 9,826,364 | 0.67 | 512 | 1 x |
+| | Oscar64 | 15,866,668 | 1.08 | 1,283 | 1.61 x |
+| | llvm-mos | 21,118,919 | 1.43 | 4,557 | 2.15 x |
+| | cc65 | 62,639,963 | 4.25 | 2,026 | 6.4 x |
 | Mandelbrot | **cc (ours)** | 49,038,509 | 3.33 | 1,036 | 1 x |
 | | Oscar64 | 52,008,797 | 3.53 | 853 | 1.06 x |
 | | llvm-mos | 63,868,932 | 4.33 | 1,167 | 1.30 x |
@@ -274,7 +274,7 @@ folder for this measurement.
 - **Locals in zero page, a static stack.** cc, llvm-mos and Oscar64 keep a function's locals out
   of a stack frame when it is not recursive: llvm-mos in zero-page registers, Oscar64 in
   zero-page temporaries and a static stack, cc in zero page. cc65 keeps them on a software stack
-  through `(sp),y`: 1.6 to 5.5 times slower than cc on the sieve, the Mandelbrot and the cruncher.
+  through `(sp),y`: 1.6 to 6.4 times slower than cc on the sieve, the Mandelbrot and the cruncher.
 - **Where cc wins.** cc's pointer loops make the sieve the fastest of the four. llvm-mos
   adds `flags` to the index on every pass. cc's divide by a small constant, a byte at a time,
   makes the Mandelbrot the fastest too. cc's files are the smallest but one (Oscar64's
