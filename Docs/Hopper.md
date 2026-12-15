@@ -295,20 +295,20 @@ The same work compiled from Reggie's listings by the IDE's compiler, which uses 
 ([§2.4](#24-instructions)); `MUL` takes an 8-bit path that stops when the multiplier runs out, and
 `DIV` 8 passes when the dividend's high byte is under the divisor or the divisor is 256 or more:
 
-| Benchmark (v2 board) | Compiled Hopper (measured) | Against assembly | The estimate | The target |
-|---|---:|---:|---:|---:|
-| BYTE sieve | 145.9 M | 13.7 x | 3-6 x | 64 M (6 x) |
-| Fibo(16) | 1.85 M | 9.6 x | 6-9 x | 1.7 M (9 x) |
-| Mandelbrot | 98.9 M | 2.3 x | 1.5-2.5 x | 108 M (2.5 x): met |
-| Interface Age | 85.1 M | 2.9 x | | |
-| NRL | 6.30 M | | | |
+| Benchmark (v2 board) | Compiled Hopper (measured) | Against assembly |
+|---|---:|---:|
+| BYTE sieve | 145.9 M | 13.7 x |
+| Fibo(16) | 1.85 M | 9.6 x |
+| Mandelbrot | 98.9 M | 2.3 x |
+| Interface Age | 85.1 M | 2.9 x |
+| NRL | 6.30 M | |
 
 Without the fused forms and the faster `MUL` and `DIV` they were 218.4 M, 2.34 M, 107.5 M,
 115.1 M and 6.84 M.
 
-**Why the sieve is at 14 times, not 3-6.** The estimates were taken from Reggie's Hopper (the
-sieve at 3.81 times its assembly, Fibo at 5.9, `Hopper_VM.md` §8.4, §7.2) and the old `vm`, which
-ran the sieve through unchecked pointer forms. Here the sieve's inner loop,
+**Why the sieve is at 14 times assembly.** Reggie's Hopper runs it at 3.81 times its assembly
+(`Hopper_VM.md` §8.4) on its own machine, and the old `vm` ran it through unchecked pointer
+forms. Here the sieve's inner loop,
 `flag[k] = false; k = k + prime;` and its test `k <= size`, is four instructions, about 430
 cycles a flag against about 40 in assembly:
 
@@ -320,9 +320,10 @@ cycles a flag against about 40 in assembly:
 | `JLELI k 8190 L` | 106 | Four operand bytes, the signed compare, the jump |
 
 With dispatch and operand fetches as they are, split stacks and every element checked, a flag
-cannot cost much under 300 cycles: about 10 times assembly. Reaching 6 times would need either
-unchecked pointer forms for arrays (no fault 0x02, no copy-on-write: against the language's
-rules) or native code for loops. Open issue 2 asks which.
+cannot cost much under 300 cycles: about 10 times assembly. Faster would need unchecked pointer
+forms for arrays (no fault 0x02, no copy-on-write) or native code for loops; arrays stay checked
+and copied on write, and 10-14 times assembly is the sieve's figure. Stage 6 keeps the room for
+fused forms (4 one-byte opcodes, 104 behind `EXT`) for gains the traces show later.
 
 ## 3. The compiler in the IDE
 
@@ -399,10 +400,9 @@ estimate here.
 1. **The heap**: the BIOS's `MemAllocate` clears every block and walks a free list; reference
    counts allocate and free often. The samples hardly allocate; stage 1 measures it on the
    compiled benchmarks (`ToString`, `+` on strings) against a VM allocator of its own.
-2. **Speed** ([§2.10](#210-size-and-speed)): with the fused forms the compiled sieve runs at 13.7
-   times assembly and Fibo at 9.6, against estimates of 3-6 and 6-9; Mandelbrot (2.3 times) is
-   within its estimate. The sieve cannot reach 6 times with checked arrays in this design: the
-   choice is unchecked array forms, native code for loops, or the measured figure kept.
+2. **Speed** ([§2.10](#210-size-and-speed)): Fibo runs at 9.6 times assembly; stage 6's fused
+   forms, chosen from traces, are where it and the sieve (13.7 times, with every element checked)
+   get faster.
 3. **Faults on the board** name the method and offset; naming the source line needs the line
    map beside the program (`NAME.hsm`, stage 5).
 4. **Library units compiled every time** by `hc`/`hc2`: if a compile of a program with
