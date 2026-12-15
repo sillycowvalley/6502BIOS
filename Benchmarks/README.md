@@ -1,8 +1,9 @@
 # Benchmarks
 
 The five regular benchmarks the maintainer runs on every machine, here as BIOS applets in
-Hopper Assembly. Each file is one benchmark. The C versions of two of them
-are samples for the board's own C compiler: `Applets/C/Samples/sieve.c` and `mandel.c`. Three
+Hopper Assembly. Each file is one benchmark. The C versions of four of them
+are samples for the board's own C compiler: `Applets/C/Samples/sieve.c`, `mandel.c`, `crunch.c`
+and `Fibo.c`. Three
 are also in VM assembly: `Applets/VM/Samples/Sieve.vma`, `Fibo.vma` and `Mandel.vma`
 ([below](#the-same-work-in-three-languages)).
 
@@ -37,14 +38,20 @@ name to the next prompt, so loading the program, its output and its exit are inc
 The same work in C, same output, measured the same way: compiled by cc on the board (`cc sieve`,
 which writes `sieve.asm` and chains to `asm`: [CC.md](../Applets/C/Docs/CC.md)).
 
-| Benchmark | Assembly | C | C cycles | C is slower by |
+| Benchmark | Assembly | C | C cycles | Against assembly |
 |---|---:|---:|---:|---:|
-| BYTE sieve | 0.72 s | 0.78 s (`sieve.c`) | 11,433,226 | 1.08 x |
-| Mandelbrot | 2.93 s | 3.37 s (`mandel.c`) | 49,704,441 | 1.15 x |
+| BYTE sieve | 0.72 s | 0.78 s (`sieve.c`) | 11,433,224 | 1.08 x |
+| Fibo | 0.01 s | 0.04 s (`Fibo.c`) | 558,330 | 4.6 x |
+| Mandelbrot | 2.93 s | 2.51 s (`mandel.c`) | 37,064,364 | 0.86 x |
+| Interface Age | 1.90 s | 1.75 s (`crunch.c`) | 25,785,948 | 0.92 x |
 
 `Mandelbrot.asm` divides by 50 and 100 with the remainder in `A`, in 8 passes when the
 dividend's high byte is under the divisor, and multiplies two operands under 256 (nearly every product) in 8 passes
-with the product built in `A`; larger ones take a pass for each bit of the smaller.
+with the product built in `A`; larger ones take a pass for each bit of the smaller. cc's
+runtime does the same with those passes unrolled, which is why the C is faster
+([CC.md](../Applets/C/Docs/CC.md#the-runtime)); `crunch.c` also divides and multiplies unsigned,
+cc having worked out that `n` and `k` are never negative
+([CC.md](../Applets/C/Docs/CC.md#unsigned-arithmetic)). Fibo's calls are slower in C (below).
 
 Each C program stops on Ctrl+C or the NMI button wherever it is, at no cost while it runs: it
 sets a break handler, which the BIOS calls ([CC.md](../Applets/C/Docs/CC.md#ctrlc)). The BIOS's
@@ -122,8 +129,8 @@ the prompt):
 | | Assembly | C | VM |
 |---|---:|---:|---:|
 | Seconds at 14.7456 MHz | 0.72 | 0.78 | 5.54 |
-| Cycles | 10,658,700 | 11,481,910 | 81,747,190 |
-| Slower than assembly by | 1 x | 1.08 x | 7.7 x |
+| Cycles | 10,658,700 | 11,482,051 | 81,747,190 |
+| Against assembly | 1 x | 1.08 x | 7.7 x |
 
 The assembly figure is the board's own `asm` build; the IDE's runs 0.72 s too, 5 bytes smaller
 ([Asm.md](../Docs/Asm.md#optimiser)).
@@ -143,8 +150,8 @@ in assembly and C, `CALL`/`RET` in the VM). Each leaf adds its n to one sum. Pri
 | | Assembly | C | VM |
 |---|---:|---:|---:|
 | Seconds at 14.7456 MHz | 0.01 | 0.04 | 0.14 |
-| Cycles | 192,541 | 597,041 | 2,037,782 |
-| Slower than assembly by | 1 x | 3.1 x | 11 x |
+| Cycles | 192,541 | 597,042 | 2,037,782 |
+| Against assembly | 1 x | 3.1 x | 11 x |
 
 The C is slower because `fibo` is recursive: each call builds a frame through the runtime
 (`CRuntime.Enter`, `Store16`, `Leave`) and reads `n` through `[CRuntime.FP], Y`. The assembly keeps
@@ -154,9 +161,9 @@ The C is slower because `fibo` is recursive: each call builds a frame through th
 
 | | Assembly | C | VM |
 |---|---:|---:|---:|
-| Seconds at 14.7456 MHz | 2.93 | 3.37 | 5.73 |
-| Cycles | 43,248,398 | 49,736,447 | 84,531,098 |
-| Slower than assembly by | 1 x | 1.15 x | 2.0 x |
+| Seconds at 14.7456 MHz | 2.93 | 2.52 | 5.73 |
+| Cycles | 43,248,398 | 37,096,276 | 84,531,098 |
+| Against assembly | 1 x | 0.86 x | 2.0 x |
 
 `Mandel.vma` keeps its variables as signed words in zero page and makes every multiplication
 and division with the VM's signed `MULI` and `DIVI` (truncated toward zero). These are quick for
@@ -169,9 +176,9 @@ whole numbers ([Choices](#choices)). Prints `Starting:`, 1 and the 168 primes to
 
 | | Assembly | C | VM |
 |---|---:|---:|---:|
-| Seconds at 14.7456 MHz | 1.99 | 2.53 | 6.36 |
-| Cycles | 29,339,959 | 37,330,142 | 93,810,866 |
-| Slower than assembly by | 1 x | 1.27 x | 3.2 x |
+| Seconds at 14.7456 MHz | 1.99 | 1.75 | 6.36 |
+| Cycles | 29,339,959 | 25,766,022 | 93,810,866 |
+| Against assembly | 1 x | 0.88 x | 3.2 x |
 
 All three make every division and multiplication: the assembly with its own `udivide` and
 `umultiply`, the C through cc's runtime, the VM with its unsigned `DIVW` and `MULW`. The
@@ -179,7 +186,11 @@ assembly's `udivide` shifts and subtracts only for the quotient's bits that can 
 under 256 with the dividend's high byte under it (every trial here but K of 2 from N
 of 512 and K of 3 from N of 768), or a divisor of 256 or more, takes 8 passes, with the remainder in `A` for a small divisor;
 cc's runtime (`CMath`, which pas's programs call too) divides the same way, a byte at a time for a
-divisor under 256 ([CC.md](../Applets/C/Docs/CC.md#the-runtime)). The IDE's build is 27,974,689 cycles (1.90 s).
+divisor under 256, with the passes for a divisor under 128 unrolled and, for a divisor of 256 or
+more, the passes a remainder under 128 cannot reach only shifts
+([CC.md](../Applets/C/Docs/CC.md#the-runtime)). cc knows `n`, `k` and `l` are never negative and
+calls the unsigned divide and multiply ([CC.md](../Applets/C/Docs/CC.md#unsigned-arithmetic)).
+The IDE's build of `Crunch.asm` is 27,974,689 cycles (1.90 s).
 
 The tests are in `tests/Hopper6502.Bios.Tests/SameWorkTests.cs`: they fill the card as Install
 /usr does, build each program on the board, check its output (the Mandelbrot picture and the
@@ -194,7 +205,9 @@ the machines Interface Age measured in 1980: [InterfaceAge_History](../Docs/Info
 The same four C sources compiled by three modern 6502 C compilers, run on the same emulated v2
 board at 14.7456 MHz and timed the same way (from the Enter to the next prompt). The sources are
 `Applets/C/Samples/sieve.c`, `mandel.c`, `crunch.c` and `Fibo.c` (Fibo(16), the same work as
-`Fibo.asm`). Every build prints exactly what cc's build prints. Measured on main at `a5ab53e`.
+`Fibo.asm`). Every build prints exactly what cc's build prints. The other compilers were measured
+on main at `a5ab53e`; cc's Mandelbrot and Interface Age are its current figures
+(`RegularBenchmarkTests`), with the unsigned arithmetic and the faster `CMath` below.
 
 All three are cross-compilers: they run on a PC and only produce 6502 code. cc is the only one of
 the four that compiles on the board itself.
@@ -205,14 +218,14 @@ the four that compiles on the board itself.
 | | Oscar64 | 15,866,668 | 1.08 | 1,283 | 1.39 x |
 | | llvm-mos | 21,118,919 | 1.43 | 4,557 | 1.85 x |
 | | cc65 | 62,639,963 | 4.25 | 2,026 | 5.5 x |
-| Mandelbrot | **cc (ours)** | 49,717,315 | 3.37 | 1,068 | 1 x |
-| | Oscar64 | 52,008,797 | 3.53 | 853 | 1.05 x |
-| | llvm-mos | 63,868,932 | 4.33 | 1,167 | 1.28 x |
-| | cc65 | 94,335,922 | 6.40 | 2,366 | 1.90 x |
-| Interface Age | llvm-mos | 36,897,020 | 2.50 | 2,720 | 0.99 x |
-| | **cc (ours)** | 37,361,411 | 2.53 | 580 | 1 x |
-| | Oscar64 | 51,193,419 | 3.47 | 1,248 | 1.37 x |
-| | cc65 | 59,903,981 | 4.06 | 1,989 | 1.60 x |
+| Mandelbrot | **cc (ours)** | 37,064,364 | 2.51 | 1,287 | 1 x |
+| | Oscar64 | 52,008,797 | 3.53 | 853 | 1.40 x |
+| | llvm-mos | 63,868,932 | 4.33 | 1,167 | 1.72 x |
+| | cc65 | 94,335,922 | 6.40 | 2,366 | 2.55 x |
+| Interface Age | **cc (ours)** | 25,785,948 | 1.75 | 667 | 1 x |
+| | llvm-mos | 36,897,020 | 2.50 | 2,720 | 1.43 x |
+| | Oscar64 | 51,193,419 | 3.47 | 1,248 | 1.99 x |
+| | cc65 | 59,903,981 | 4.06 | 1,989 | 2.32 x |
 | Fibo | llvm-mos | 294,435 | 0.02 | 2,315 | 0.53 x |
 | | cc65 | 525,554 | 0.04 | 1,683 | 0.94 x |
 | | **cc (ours)** | 557,184 | 0.04 | 348 | 1 x |
@@ -263,16 +276,21 @@ folder for this measurement.
   each of the 3193 calls a frame through runtime calls (`CRuntime.Enter`, `Store16`, `Leave`)
   and reads n through `[CRuntime.FP], Y`; cc65's frame is a little cheaper.
 - **Unsigned arithmetic where values are never negative.** llvm-mos proves `n` and `k` positive
-  in the cruncher, so it calls an unsigned divide that skips the passes the quotient cannot use:
-  no sign handling around it. With cc's fast divide that is now only 1% ahead of cc.
+  in the cruncher and calls an unsigned divide (`__udivhi3`) with no sign handling around it. cc
+  now does the same for an `int` `*`, `/` or `%` whose sides it knows are not negative (a simpler
+  rule: literals, `char`s and locals whose every store keeps them so,
+  [CC.md](../Applets/C/Docs/CC.md#unsigned-arithmetic)), and its unsigned routines are faster:
+  1.43 times llvm-mos on the cruncher.
 - **Locals in zero page, a static stack.** cc, llvm-mos and Oscar64 keep a function's locals out
   of a stack frame when it is not recursive: llvm-mos in zero-page registers, Oscar64 in
   zero-page temporaries and a static stack, cc in zero page. cc65 keeps them on a software stack
   through `(sp),y`: 1.6 to 5.5 times slower than cc on the sieve, the Mandelbrot and the cruncher.
 - **Where cc wins.** cc's pointer loops make the sieve the fastest of the four. llvm-mos
-  adds `flags` to the index on every pass. cc's divide by a small constant, a byte at a time,
-  makes the Mandelbrot the fastest too. cc's files are the smallest but one (Oscar64's
-  Mandelbrot), because a program carries only the runtime units it calls.
+  adds `flags` to the index on every pass. cc's divide by a small constant, a byte at a time with
+  the passes unrolled, and its unrolled 8 x 8 multiply make the Mandelbrot the fastest too, and
+  with the unsigned routines the cruncher. cc's files are the smallest but for the Mandelbrot
+  (Oscar64's and llvm-mos's are smaller: cc's unrolled runtime is larger), because a program
+  carries only the runtime units it calls.
 
 ## Choices
 

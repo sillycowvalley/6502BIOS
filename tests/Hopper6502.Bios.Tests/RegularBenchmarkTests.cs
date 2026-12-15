@@ -4,7 +4,7 @@ using Xunit.Abstractions;
 namespace Hopper6502.Bios.Tests;
 
 /// <summary>
-/// The regular benchmarks (Benchmarks/*.asm, and sieve.c and mandel.c from Applets/C/Samples compiled by cc on
+/// The regular benchmarks (Benchmarks/*.asm, and sieve.c, mandel.c, crunch.c and Fibo.c from Applets/C/Samples compiled by cc on
 /// the board) on the v2 board at 14.7456 MHz: each is built, run by name,
 /// its printed result checked, and its emulated cycles reported (from the command's Enter to the next
 /// prompt: the program's load, its output and its exit included). The figures are in Benchmarks/README.md;
@@ -33,7 +33,7 @@ public class RegularBenchmarkTests
     /// </summary>
     private string RunC(string sample, long recorded)
     {
-        string name = Path.GetFileNameWithoutExtension(sample);
+        string name = Path.GetFileNameWithoutExtension(sample).ToLowerInvariant();
         var m = CcTests.Card(TestPaths.Repo(Path.Combine("Applets", "C", "Samples", sample)));
         string built = CcTests.Compile(m, name);
         Assert.Contains("Wrote " + name + ".asm", built);
@@ -101,6 +101,20 @@ public class RegularBenchmarkTests
     }
 
     [Fact]
+    public void InterfaceAgeC()
+    {
+        string text = RunC("crunch.c", Recorded.InterfaceAgeC);
+        Assert.Equal("Starting:\n" + CruncherNumbers() + "\x07\nFinished.\n", text);
+    }
+
+    [Fact]
+    public void FiboC()
+    {
+        string text = RunC("Fibo.c", Recorded.FiboC);
+        Assert.Equal("Fibo (16) = 987\n", text);
+    }
+
+    [Fact]
     public void Nrl()
     {
         string text = Run("NRL.asm", "NRL", Recorded.Nrl);
@@ -164,6 +178,8 @@ public class RegularBenchmarkTests
         public const long InterfaceAge = 27_974_689;
         public const long Nrl = 1_438_197;
         public const long SieveC = 11_433_226;
-        public const long MandelbrotC = 49_704_441;
+        public const long MandelbrotC = 37_064_364;
+        public const long InterfaceAgeC = 25_785_948;
+        public const long FiboC = 558_330;
     }
 }

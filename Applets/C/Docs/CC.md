@@ -48,6 +48,8 @@ tables get the room the other half's code would take. They meet at `Tree.treePag
   the whole tree is built from `treePage * 256` up. It saves that memory, from `treePage * 256` to
   the header of the heap's last free block, as `NAME.ast` beside the source (the block holds the
   tree's root, the heap's free list and the name table, below), and chains to `cc2 NAME.c`.
+  Before it saves, it marks the `*`, `/` and `%` that can be unsigned
+  ([below](#unsigned-arithmetic)).
 - `cc2` loads `NAME.ast` back to the same address before it takes anything from the heap, so every
   pointer in the tree holds as it is, takes back the root and the free list, and gives the pages
   below `treePage` to the heap as one free block. It deletes `NAME.ast` when it is done, whether it
@@ -74,7 +76,8 @@ The old cc compiled to a 32-bit stack machine; this one writes 8, 16 and 32-bit 
 | Benchmark | The old cc (a stack machine) | cc | Assembly |
 |---|---:|---:|---:|
 | `sieve.c` | 10.26 s, 2,051 bytes | 0.78 s, 505 bytes | 0.72 s, 285 bytes |
-| `mandel.c` | 15.68 s | 3.37 s, 1,068 bytes | 2.93 s, 792 bytes |
+| `mandel.c` | 15.68 s | 2.51 s, 1,287 bytes | 2.93 s, 792 bytes |
+| `crunch.c` | | 1.75 s, 667 bytes | 1.90 s, 388 bytes |
 
 Figures and tests: [Benchmarks/README.md](../../../Benchmarks/README.md).
 
@@ -101,8 +104,9 @@ Figures and tests: [Benchmarks/README.md](../../../Benchmarks/README.md).
   is 128x - 32x + 4x. From the highest digit down, `r = x`, then for each place `r = 2r` and
   `+ x` or `- x` as its digit says, with `x` kept in `ZP.NEXT` (a power of 2 is shifts only:
   `2 * e` is `ASL`, `ROL`). `int`s wrap as C's do. Other constants (more digits, higher, 0,
-  negative) call `CMath.Mul16` or `Mul32`; a program whose every `*` is made inline does not
-  use `CMath` (unless it has `/` or `%`).
+  negative) call `CMath.Mul16` or `Mul32` (`Mul16U` when both sides are known not negative,
+  [below](#unsigned-arithmetic)); a program whose every `*` is made inline does not use `CMath`
+  (unless it has `/` or `%`).
 - `p[i]` with `p` a zero page pointer and `i` a `char` variable or a constant 0..255 is
   `LDY i`, `LDA [p], Y` (and `STA [p], Y`); in a pointer loop (below) `a[v]` is `[p]`; other
   indexes add into `ZP.TOP`.
@@ -134,6 +138,30 @@ Figures and tests: [Benchmarks/README.md](../../../Benchmarks/README.md).
   becomes its IEEE bytes when cc compiles (an integer where a float is wanted too), and `-x`
   flips the sign bit.
 - `printf` is taken apart when compiling: its text in strings, each conversion a runtime call.
+
+## Unsigned arithmetic
+
+An `int` `*`, `/` or `%` whose two sides cc knows are not negative calls `CMath.Mul16U`,
+`Div16U` or `Mod16U`, which handle no signs; the signed `Mul16`, `Div16` and `Mod16` make the
+sizes positive around them and the result's sign after. cc works this out after the parser
+(`Applets/C/Signs.asm`, in `cc`: cc2 has no room) and marks the operation's node (`iUnsigned`); cc2
+writes the `U` routine for a marked one.
+
+Known not negative:
+
+- a literal 0..32767, and a `char` local;
+- a `/` or `%` of two of these;
+- an `int` local of the function (not a parameter or a global) whose every store is one of
+  these, or its `v++` as the next of a `for` whose condition is `v <` an `int` literal or an
+  `int` or `char` local, or `v <=` a literal under 32512, when that `for`'s condition and body
+  do not store `v` (so `v++` cannot pass 32767).
+
+For each function every `int` local starts as a candidate, and walks of the body drop each one a
+store does not keep, until a walk drops none. So in the cruncher `n` and `k` (for counters from
+1 and 2) and `l = n / k` are not negative: `n / k` is `Div16U` and `l * k` is `Mul16U`. A
+variable is one or the other for the whole function: a second `for` that stores its counter in
+its body makes the counter signed everywhere. Anything unsure stays signed, which is always
+right (`tests/TestData/C/signs.c`).
 
 ## The peephole window
 
@@ -279,7 +307,7 @@ whether a function keeps a frame) and writes the `uses` lines at the top, so asm
 |---|---|---|
 | `CZP` | The zero page names (`unit ZP`) | Always (the others use it) |
 | `CRuntime` | The frames (`FP`, `Enter`, `Leave`, loads and stores), `main`'s arguments, `Allocate` | A function keeps a frame, or `main` has parameters |
-| `CMath` | `*`, `/`, `%` in 16 and 32 bits, native: on the sizes, the smaller as the multiplier (8 x 8 bits when both are under 256), a divide that takes only the passes a quotient bit can need (a divisor under 256 a byte at a time with the remainder in A, leading zero bytes skipped and a first byte under the divisor taken as the remainder; an `int` divisor of 256 or more 8 passes, none for a dividend under 256) | It has `/`, `%`, or a `*` not made inline |
+| `CMath` | `*`, `/`, `%` in 16 and 32 bits, native, on the sizes: the `int` ones unsigned (`Mul16U`, `Div16U`, `Mod16U`) with the signed ones making the sizes positive around them; a multiply with the smaller as the multiplier (8 x 8 bits unrolled when both are under 256); a divide that takes only the passes a quotient bit can need (a divisor under 256 a byte at a time with the remainder in A, a first byte under the divisor taken as the remainder and, for a divisor under 128, the last byte's 8 passes unrolled; an `int` divisor of 256 or more 8 passes, the ones a remainder under 128 cannot reach only shifts, none for a dividend under 256) | It has `/`, `%`, or a `*` not made inline |
 | `CPrint` | `putchar` and printf's text and conversions (`%d %ld %u %x %X %s %c %%`, a width for `%x`) | It calls `printf` or `putchar` |
 | `CIo` | `getch`, `kbhit`, `millis`, `seconds`, `delay`, `pinMode`, `digitalWrite`, `malloc`, `free` | It calls one of them |
 | `CFile` | `fopen`, `fclose`, `fgetc`, `fputc`, `fread`, `fwrite` (the BIOS's one `FILE*`, [API.md](../../../Docs/API.md#c-style-file-io)) | It calls one of them |
@@ -338,11 +366,16 @@ Tests: `tests/Hopper6502.Bios.Tests/OledUnitTests.cs`.
 - A large program's `.asm` may not fit in asm's memory ([Asm.md](../../../Docs/Asm.md#open-issues)).
 
 - Compiling: asm takes most of the time (snake.c: cc 0.9 s, asm 3.7 s).
+- cc2 ends at 0x5700, `treePage`, with no byte to spare: more code in cc2 moves `treePage` up a
+  page and leaves the tree 256 bytes less.
+- A variable is known not negative only from its stores in its own function: a parameter, a
+  global, a `while` loop's counter and `v += 1` are signed.
 
 Tests: `tests/Hopper6502.Bios.Tests/CcTests.cs` (the samples, the tools Type, HexDump, ZP and
 Capture, `tests/TestData/C/features.c`, `loops.c` (pointer loops and the loops beside them),
 `conds.c` (`&&`, `||` and `!` as branches and as values),
 `mul.c` and `mulcall.c` (multiplies by constants, inline and through `CMath`), `carry.c` (adds
-and subtracts that carry into a high byte),
+and subtracts that carry into a high byte), `signs.c` (the unsigned routines only where both
+sides are known not negative),
 signed ints, blink, main's arguments, the two programs: `TreePage`, `ALargeProgramFits`, an error in
 either half stopping the chain), `OledTests.cs`, and the benchmarks.
