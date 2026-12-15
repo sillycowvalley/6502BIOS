@@ -453,6 +453,7 @@ jumpers' ends), to TTLSim's `PCB_LAYOUT_GUIDELINES.md`.
 | `HopperSBCv2.epro2` | The board, laid out and routed; EasyEDA Pro 4.1 opens it |
 | `HopperSBCv2.board.json` | The layout's description (the places and the silk's marks) |
 | `HopperSBCv2.zip` | The Gerbers, from the board as DRC passed it |
+| `HopperSBCv2_BOM.html`, `HopperSBCv2_BOM.pdf` | The bill of materials on one A4 page (Parts above, with the bring-up's sockets and headers); the PDF printed from the HTML, as its opening comment says. `BomTests` checks it names every part above |
 | `HopperSBCv2.dsn`, `HopperSBCv2.ses` | The board for Freerouting, and its route: 86 nets, VCC, GND and the 5 V legs at 1.0 mm, the stitching vias kept clear |
 | `GAL/HSBC2_DEC.PLD`, `GAL/HSBC2_DEC.jed` | GAL 1: CUPL source and fuse map |
 | `GAL/HSBC2_STB.PLD`, `GAL/HSBC2_STB.jed` | GAL 2: CUPL source and fuse map |
