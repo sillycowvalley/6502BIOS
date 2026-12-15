@@ -13,7 +13,7 @@
 <html>
 <head>
 <meta charset="utf-8">
-<title>VM and vasm — Quick Reference</title>
+<title>Hopper VM and vasm — Quick Reference</title>
 <style>
 :root {
   --ink: #1e2633;
@@ -96,14 +96,14 @@ ul.rules li::marker { color: var(--accent); }
 <body>
 <header>
   <div>
-    <h1>VM and vasm <span>· quick reference</span></h1>
-    <div class="sub">a stack VM for the 6502 and its assembler: <b>name.vma</b> &rarr; <b>vasm</b> &rarr; the VM program <b>name</b> &rarr; <b>vm</b></div>
+    <h1>The Hopper VM and vasm <span>· quick reference</span></h1>
+    <div class="sub">the bytecode Hopper programs run on, and its assembler: <b>name.vma</b> &rarr; <b>vasm</b> &rarr; the VM program <b>name</b> &rarr; <b>vm</b></div>
   </div>
   <div class="chips">
     <div class="chip"><b>vasm</b> hello</div>
     <div class="chip"><b>vm</b> hello</div>
     <div class="chip">or just <b>hello</b></div>
-    <div class="chip"><b>103</b> opcodes</div>
+    <div class="chip"><b>121</b> instructions · <b>23</b> services</div>
     <div class="chip">source in <b>/usr/src/vasm</b></div>
   </div>
 </header>
@@ -115,69 +115,62 @@ ul.rules li::marker { color: var(--accent); }
         <table class="tight">
           <tr><th>Type</th><th>Does</th></tr>
           <tr><td class="k"><code>vasm hello</code></td><td>assembles <code>hello.vma</code> (<code>.vma</code> added if the name has no dot)</td></tr>
-          <tr><td class="k">&rarr; writes</td><td>the program <code>hello</code>, with the <b>VM flag</b> (no extension)</td></tr>
-          <tr><td class="k">&rarr; prints</td><td><code>VM Assembler v1.0</code> then <code>hello Created</code></td></tr>
+          <tr><td class="k">&rarr; writes</td><td>the program <code>hello</code>, with the <b>VM flag</b>; prints <code>hello Created</code></td></tr>
           <tr><td class="k"><code>vm hello</code></td><td>loads the VM program and runs it</td></tr>
           <tr><td class="k"><code>hello</code></td><td>the same: the shell makes the line <code>vm hello</code></td></tr>
-          <tr><td class="k"><code>hello a b</code></td><td>arguments: <code>ArgGet</code> 0 = <code>vm</code>, 1 = <code>hello</code>, 2 = <code>a</code>, 3 = <code>b</code></td></tr>
+          <tr><td class="k"><code>hello a b</code></td><td>its arguments: <code>ArgGet</code> 0 = <code>hello</code>, 1 = <code>a</code>, 2 = <code>b</code></td></tr>
+          <tr><td class="k"><b>Ctrl+C</b></td><td>stops it wherever it is</td></tr>
         </table>
 <pre class="crt" style="margin-top:6px"><span class="in">/ $ cd /usr/src/vasm</span>
 <span class="in">/usr/src/vasm $ vasm sieve</span>
-VM Assembler v1.0
 sieve Created
-<span class="in">/usr/src/vasm $ sieve</span></pre>
-        <div class="note" style="margin-top:5px"><b>Install /usr</b> puts the samples and tools here, lower case. In the repo: <code>Applets/VM/Samples</code>, <code>Applets/VM/Tools</code>.</div>
+<span class="in">/usr/src/vasm $ sieve</span>
+10 iterations
+
+1899 primes</pre>
+        <div class="note" style="margin-top:5px"><b>Install /usr</b> puts the samples here, lower case: Hello, Blink, Sieve, Fibo, Mandel, Crunch (<code>Applets/VM/Samples</code>). The IDE's <code>Vasm</code> writes the same bytes.</div>
       </section>
 
       <section class="panel">
         <h2>Messages</h2>
         <table class="grp2 tight">
           <tr><td class="k"><b>vasm</b></td><td><code>Source Not Found</code> · <code>Out of memory</code> · <code>Failed Writing Output</code></td></tr>
-          <tr><td class="k"><b>source</b></td><td><code>"FOO" - OpCode expected on line 12</code></td></tr>
-          <tr><td class="k"></td><td>also <code>Undefined symbol</code>, <code>Byte</code> / <code>Char</code> / <code>Word expected</code>, <code>.MAIN required</code>, <code>Function exceeds 256 byte limit</code>, <code>Unresolved label: </code></td></tr>
-          <tr><td class="k"><b>vm</b></td><td><code>File not found</code> · <code>Out of memory</code> · <code>Bad Binary</code> (not a VM program) · <code>Bad OpCode: 0x01 at 0x....</code></td></tr>
+          <tr><td class="k"><b>source</b></td><td><code>"FOO" - OpCode expected on line 12</code>; also <code>Undefined symbol</code>, <code>Undefined label</code>, <code>Byte expected</code>, <code>Label out of reach</code>, <code>.MAIN required</code></td></tr>
+          <tr><td class="k"><b>vm</b></td><td><code>usage: vm name</code> · <code>file not found</code> · <code>Bad Binary</code> · <code>fault 0x0D at 0x0012</code></td></tr>
         </table>
       </section>
 
       <section class="panel" style="flex:1">
         <h2>The .vma source <small>one statement a line</small></h2>
-        <table class="grp2 tight">
-          <tr><td class="k"><b><code>.CONST</code></b></td><td><code>name value</code>: zero page names, BIOS call IDs, global offsets</td></tr>
-          <tr><td class="k"><b><code>.DATA</code></b></td><td><code>name values</code>: strings and tables; before any function</td></tr>
-          <tr><td class="k"><b><code>.FUNC Fibo</code></b></td><td>a function, called with <code>CALL Fibo</code>; define it <b>before</b> its first <code>CALL</code></td></tr>
-          <tr><td class="k"><b><code>.MAIN</code></b></td><td>the entry point: required, once</td></tr>
-          <tr><td class="k"><b>Labels</b></td><td><code>loop:</code> alone on a line; local to its function; usable before it</td></tr>
-          <tr><td class="k"><b>Comments</b></td><td><code>;</code> to the end of the line</td></tr>
-          <tr><td class="k"><b>Names</b></td><td>letters, digits, <code>_</code> and <code>.</code> (<code>ZP.STR</code>, <code>GP.Sum</code>), up to 63; case matters</td></tr>
-          <tr><td class="k"><b>Operands</b></td><td>after a space or comma; a label last</td></tr>
-        </table>
-        <div class="sub2">Numbers and strings</div>
-        <table class="grp2 tight">
-          <tr><td class="k"><b>Decimal</b></td><td><code>42</code> · <code>-5</code> · <code>1000</code></td></tr>
-          <tr><td class="k"><b>Hex</b></td><td><code>0x2A</code> (lower-case <code>x</code>); 3 or more digits make a word: <code>0x002A</code></td></tr>
-          <tr><td class="k"><b>Char</b></td><td><code>'A'</code> · <code>'0'</code></td></tr>
-          <tr><td class="k"><b>String</b></td><td><code>"Hi\n"</code> · escapes <code>\n \r \t \\ \"</code> · up to 255; a 0 is added</td></tr>
-        </table>
-        <div class="sub2">.DATA lines</div>
-<pre class="crt" style="margin-top:3px"><b>.DATA</b>
-    MSG  "Hello, World!\n"        <i>; bytes, then 0</i>
-    <b>byte</b> T 10, 20, 30, 0xFF       <i>; one byte each</i>
-    <b>word</b> W 0x1234, 1000, 7       <i>; two bytes each, LSB first</i>
-    N    1, 2, 300                <i>; no prefix: 1, 1, 2 bytes</i>
-    K    ZP.STR, 5                <i>; a .CONST name is a value</i>
-    <i>; a list may go on over lines after a comma</i></pre>
-        
-        <div class="sub2">Operand kinds <small></small></div>
-        <table class="grp2 tight">
-          <tr><td class="k"><span class="o mono"><b>b</b></span> byte</td><td>0..255: zero page, global offset, BIOS ID, <code>ENTER</code> size</td></tr>
-          <tr><td class="k"><span class="o mono"><b>c</b></span> char</td><td>&minus;128..127: a local's offset from BP</td></tr>
-          <tr><td class="k"><span class="o mono"><b>w</b></span> word</td><td>0..65535</td></tr>
-          <tr><td class="k"><span class="o mono"><b>L</b></span> label</td><td>in the same function; the opcode says forward (<code>F</code>) or back (<code>R</code>)</td></tr>
-        </table>
-        <div class="sub2">The file vasm writes</div>
-        <table class="grp2 tight">
-          <tr><td class="k"><b>Header</b></td><td><code>VMB</code> · function count · data size (word)</td></tr>
-          <tr><td class="k"><b>Then</b></td><td>each function's size (word) · the <code>.DATA</code> bytes · the code</td></tr>
+<pre class="crt" style="margin-top:3px"><b>.CONST</b>
+    SEVEN       7               <i>; a number, 'c' or a constant</i>
+<b>.DATA</b>
+    HELLO       "Hello\n"       <i>; a string literal (an object)</i>
+    <b>byte</b> TABLE  1, 2, SEVEN     <i>; bytes</i>
+    <b>word</b> WORDS  0x1234, -2      <i>; words</i>
+<b>.GLOBALS</b>
+    <b>word</b> COUNT                  <i>; one value</i>
+    <b>long</b> TOTAL                  <i>; or two</i>
+<b>.FUNC</b> Add                       <i>; Add(a, b) = a + b</i>
+    ENTER 0
+    PUSHL 1
+    PUSHL 0
+    ADD
+    RET1 2
+<b>.MAIN</b>                           <i>; the entry</i>
+    ENTER 0
+again:                          <i>; a label, this method's own</i>
+    PUSHIB 2
+    PUSHIB 3
+    CALL Add
+    SYS 3                       <i>; WriteInt</i>
+    RET 0</pre>
+        <table class="grp2 tight" style="margin-top:6px">
+          <tr><td class="k"><b>Sections</b></td><td>any order, any number of times; the image keeps the source's order</td></tr>
+          <tr><td class="k"><b>Numbers</b></td><td><code>42</code> · <code>-5</code> · <code>0x2A</code> · <code>'A'</code></td></tr>
+          <tr><td class="k"><b>Strings</b></td><td><code>\n \r \t</code>; <code>\</code> keeps any other character</td></tr>
+          <tr><td class="k"><b>Names</b></td><td>letters, digits, <code>_</code> and <code>.</code>; case matters</td></tr>
+          <tr><td class="k"><b>Operands</b></td><td>a name may come before its line; a constant may not</td></tr>
         </table>
       </section>
     </div>
@@ -185,172 +178,117 @@ sieve Created
     <!-- Column 2 -->
     <div class="col">
       <section class="panel">
-        <h2>The VM model</h2>
+        <h2>The machine</h2>
         <table class="grp2 tight">
-          <tr><td class="k"><b>Types</b></td><td><code>byte</code> <code>char</code> 8-bit · <code>word</code> <code>int</code> 16-bit · 32-bit with the <code>Q</code> ops and the Long calls</td></tr>
-          <tr><td class="k"><b>Stack</b></td><td>the 6502's own page 1; no VM registers</td></tr>
-          <tr><td class="k"><b>Words</b></td><td>LSB pushed first, MSB on top</td></tr>
-          <tr><td class="k"><b>Two values</b></td><td><code>NEXT op TOP</code>: TOP is the one pushed last (<code>SUBW</code> = NEXT &minus; TOP)</td></tr>
-          <tr><td class="k"><b>True, false</b></td><td>compares push the byte 1 or 0; <code>BZF</code> <code>BNZF</code> pop a byte</td></tr>
-          <tr><td class="k"><b>Functions</b></td><td>at most 256 bytes; never cross a page (small ones share one)</td></tr>
-          <tr><td class="k"><b>IDs</b></td><td><code>.MAIN</code> is 2; each <code>.FUNC</code> 4, 6, 8 … in order</td></tr>
-          <tr><td class="k"><b>Globals</b></td><td>one 256-byte page, zeroed at start: <code>GP.Sum 0x00</code> in <code>.CONST</code></td></tr>
-          <tr><td class="k"><b>Zero page</b></td><td>the BIOS's registers below; <code>vm</code> uses 0x60-0x6F</td></tr>
-          <tr><td class="k"><b>Program</b></td><td>one heap block: function table · globals · <code>.DATA</code> · functions</td></tr>
+          <tr><td class="k"><b>Values</b></td><td>16-bit slots: <code>bool byte char int uint</code>, addresses, objects; a <code>long</code> is two, its low word on top</td></tr>
+          <tr><td class="k"><b>PC</b></td><td>Y and <code>CODEH</code> (ZP <code>0x5A</code>): methods any length</td></tr>
+          <tr><td class="k"><b>Stack</b></td><td>X: <code>0xDA00</code> low bytes, <code>0xDB00</code> high; 255 values</td></tr>
+          <tr><td class="k"><b>Calls</b></td><td><code>0xDC00</code>-<code>0xDE00</code>: return address, caller's BP; 255 deep</td></tr>
+          <tr><td class="k"><b>Dispatch</b></td><td><code>JMP [0xDF00 + opcode]</code> from zero page: 22 cycles</td></tr>
+          <tr><td class="k"><b>Pages</b></td><td><code>0xD900</code>-<code>0xDFFF</code> taken from the empty heap at start-up</td></tr>
+          <tr><td class="k"><b>Zero page</b></td><td><code>0x59</code>-<code>0x87</code>: the VM, its services, the loader</td></tr>
         </table>
-      </section>
-
-      <section class="panel">
-        <h2>The stack frame <small>after <code>CALL</code> and <code>ENTER 4</code></small></h2>
-<pre class="crt">  BP+6   arg LSB       <i>; a word argument: PUSHLW 6</i>
-  BP+5   arg MSB       <i>; a byte argument: PUSHLB 5</i>
-  BP+4   return PC     <b>CALL</b> pushes 3 bytes
-  BP+3   return page L
-  BP+2   return page H
-  BP+1   saved BP      <b>ENTER n</b> pushes BP,
-  BP+0   local LSB  &larr; BP   sets BP = SP,
-  BP-1   local MSB     then n zero bytes
-  BP-2   ...  &larr; SP   <i>; PUSHLW 0: the word at BP+0, BP-1</i></pre>
-        <ul class="rules" style="margin-top:5px">
-          <li>BP+5 is the argument pushed <b>last</b>. <code>LEAVE</code> only pops BP: drop the locals first (<code>DROPW DROPW LEAVE</code>). The caller drops its arguments after <code>CALL</code> (<code>DROPB</code>).</li>
-        </ul>
-      </section>
-
-      <section class="panel">
-        <h2>Calling the BIOS <small><code>SYSCALL id</code>, the BIOS's own number</small></h2>
+        <div class="sub2">A frame</div>
         <table class="grp2 tight">
-          <tr><td class="k"><b>In</b></td><td><code>POPA</code> &rarr; A · <code>POPY</code> &rarr; Y · <code>POPZW ZP.STR</code> &rarr; zero page</td></tr>
-          <tr><td class="k"><b>Out</b></td><td><code>PUSHA</code> A · <code>PUSHC</code> carry · <code>PUSHZ</code> zero (1 or 0) · <code>PUSHZW ZP.TOP</code></td></tr>
-          <tr><td class="k"><b><code>SYSCALLX</code></b></td><td>faster: no A or Y in, no A, C or Z kept</td></tr>
-          <tr><td class="k"><b>Long</b></td><td>0x34-0x4A run inside <code>vm</code>; <code>LongPrint</code> is the BIOS's</td></tr>
+          <tr><td class="k"><b>Call</b></td><td>push the arguments (the first deepest), <code>CALL M</code></td></tr>
+          <tr><td class="k"><b><code>ENTER n</code></b></td><td><i>n</i> locals, zeroed; <code>BP</code> = X; 32 values must stay free</td></tr>
+          <tr><td class="k"><b>Slots</b></td><td>local <i>i</i> at <code>BP+i</code>; argument <i>j</i> of <i>a</i> at <code>BP+n+(a-1-j)</code></td></tr>
+          <tr><td class="k"><b>Return</b></td><td><code>RET k</code> · <code>RET1 k</code> (one value) · <code>RET2 k</code> (a long): <i>k</i> = locals + arguments</td></tr>
         </table>
-        <div class="two" style="margin-top:5px; grid-template-columns: 200px 1fr">
-          <table class="tight">
-            <tr><th>Zero page</th><th></th></tr>
-            <tr><td><code>ZP.ACC</code></td><td><code>0x10</code> 16-bit</td></tr>
-            <tr><td><code>ZP.TOP</code></td><td><code>0x12</code> 32-bit</td></tr>
-            <tr><td><code>ZP.NEXT</code></td><td><code>0x16</code> 32-bit</td></tr>
-            <tr><td><code>ZP.IDX</code></td><td><code>0x1A</code> 16-bit</td></tr>
-            <tr><td><code>ZP.IDY</code></td><td><code>0x1C</code> 16-bit</td></tr>
-            <tr><td><code>ZP.STR</code></td><td><code>0x1E</code> 16-bit</td></tr>
-          </table>
-          <table class="tight">
-            <tr><th>BIOS call</th><th>ID (hex)</th></tr>
-            <tr><td>PrintString (STR) · PrintChar (A)</td><td><code>22</code> <code>24</code></td></tr>
-            <tr><td>PrintHex · PrintNewLine · PrintSpace</td><td><code>26</code> <code>28</code> <code>2A</code></td></tr>
-            <tr><td>TimeDelay · TimeMillis (TOP)</td><td><code>2E</code> <code>30</code></td></tr>
-            <tr><td>LongPrint (TOP)</td><td><code>3E</code></td></tr>
-            <tr><td>MemAllocate · MemFree</td><td><code>00</code> <code>02</code></td></tr>
-            <tr><td>FOpen FClose FGetC FPutC</td><td><code>60</code>-<code>68</code></td></tr>
-            <tr><td>ArgCount · ArgGet</td><td><code>6C</code> <code>6E</code></td></tr>
-          </table>
-        </div>
+        <div class="sub2">Objects <small></small></div>
+        <table class="grp2 tight">
+          <tr><td class="k"><b>Layout</b></td><td>count (2) · type (1 string, 2 array) · element type · length (2) · body</td></tr>
+          <tr><td class="k"><b>Strings</b></td><td>capacity (2), characters, a 0; literals live in the image, count 1</td></tr>
+          <tr><td class="k"><b>Holders</b></td><td><code>PUSHC PUSHLR PUSHGR</code> add one; <code>DROPR RELL STLR STGR</code> and the takers let go; at 0 it goes</td></tr>
+          <tr><td class="k"><b>Copy on write</b></td><td><code>ASETL ASETG</code> copy an array another variable holds</td></tr>
+        </table>
+        <div class="sub2">The program file</div>
+        <table class="grp2 tight">
+          <tr><td class="k"><b>Header</b></td><td><code>'H' 'B'</code> · 1 · flags · image size · globals' size · entry · fixups (words)</td></tr>
+          <tr><td class="k"><b>Then</b></td><td>the image (data and code) · a word for each fixup: an offset the loader relocates</td></tr>
+        </table>
       </section>
 
       <section class="panel" style="flex:1">
-        <h2>Sample <small>from <code>Samples/Fibo.vma</code>, cut</small></h2>
-<pre class="crt"><b>.CONST</b>                              <b>node:</b>
-    GP.Sum 0x00  <i>; global word</i>          PUSHLB 5     <i>; Fibo(n - 1)</i>
-<b>.FUNC</b> Fibo        <i>; ID 4</i>                PUSHB1
-    ENTER 0                             SUBB
-    PUSHLB 5     <i>; if (n &lt;= 1)</i>          CALL Fibo
-    PUSHB1                              DROPB        <i>; drop the arg</i>
-    LEB                                 PUSHLB 5     <i>; Fibo(n - 2)</i>
-    BZF node                            PUSHB 2
-    PUSHGW GP.Sum <i>; sum += n</i>            SUBB
-    PUSHLB 5                            CALL Fibo
-    PUSHB0       <i>; byte n &rarr; word</i>        DROPB
-    ADDW                                LEAVE
-    POPGW GP.Sum                        RET
-    LEAVE                           <b>.MAIN</b>
-    RET                                 PUSHB 16
-                                        CALL Fibo
-                                        DROPB
-                                        HALT</pre>
+        <h2>Services <small><code>SYS n</code>: arguments from the stack, results to it</small></h2>
+        <table class="grp2 tight">
+          <tr><td class="k"><b>0-2</b></td><td><code>WriteChar</code> (char) · <code>WriteString</code> (string) · <code>WriteLn</code></td></tr>
+          <tr><td class="k"><b>3-5</b></td><td><code>WriteInt</code> · <code>WriteUInt</code> · <code>WriteLong</code></td></tr>
+          <tr><td class="k"><b>6-8</b></td><td><code>IntToString</code> · <code>UIntToString</code> · <code>LongToString</code> &rarr; a string</td></tr>
+          <tr><td class="k"><b>9-11</b></td><td><code>ReadChar</code> &rarr; char · <code>IsAvailable</code> · <code>IsBreak</code> &rarr; bool</td></tr>
+          <tr><td class="k"><b>12-14</b></td><td><code>Millis</code> · <code>Seconds</code> &rarr; long · <code>Delay</code> (ms)</td></tr>
+          <tr><td class="k"><b>15-17</b></td><td><code>PinMode</code> (pin, mode) · <code>PinRead</code> (pin) &rarr; bool · <code>PinWrite</code> (pin, value)</td></tr>
+          <tr><td class="k"><b>18-19</b></td><td><code>ArgCount</code> · <code>ArgGet</code> (i) &rarr; string</td></tr>
+          <tr><td class="k"><b>20-22</b></td><td><code>Die</code> (code) · <code>Chain</code> (a command line) · <code>MemAvailable</code></td></tr>
+        </table>
+        <div class="sub2">Faults <small>print <code>fault 0xNN at 0xOOOO</code>; the exit status Failed</small></div>
+        <table class="grp2 tight">
+          <tr><td class="k"><b>0x02 0x05</b></td><td>an array · string index out of range</td></tr>
+          <tr><td class="k"><b>0x04</b></td><td>division by zero</td></tr>
+          <tr><td class="k"><b>0x06 0x07</b></td><td>255 calls deep · the value stack full</td></tr>
+          <tr><td class="k"><b>0x0A 0x0C</b></td><td>no such service · out of memory</td></tr>
+          <tr><td class="k"><b>0x0D</b></td><td>overflow: every <code>int uint long</code> sum and product is checked</td></tr>
+        </table>
       </section>
     </div>
 
     <!-- Column 3 -->
     <div class="col">
       <section class="panel" style="flex:1">
-        <h2>Instruction set <small>names as in <code>OpCodes.asm</code> · operand <span class="mono">b c w L</span></small></h2>
-        <div class="sub2">Push and stack</div>
+        <h2>Instructions <small><span class="o mono">b</span> byte · <span class="o mono">r</span> short jump · <span class="o mono">w</span> word · <span class="o mono">a</span> address</small></h2>
         <table class="op tight">
-          <tr><td class="k"><code>PUSHB <span class="o">b</span></code> · <code>PUSHW <span class="o">w</span></code></td><td>push a byte · a word</td></tr>
-          <tr><td class="k"><code>PUSHB0 PUSHB1</code></td><td>push the byte 0 · 1 (and <code>PUSHW0 PUSHW1</code>, the word)</td></tr>
-          <tr><td class="k"><code>DUPB DUPW</code></td><td>copy the top byte · word (<code>DROPB DROPW</code> drop it)</td></tr>
-          <tr><td class="k"><code>SWAPB SWAPW</code></td><td>swap the top two</td></tr>
-          <tr><td class="k"><code>OVERW</code></td><td>copy the second word to the top</td></tr>
-          <tr><td class="k"><code>ROTB ROTW</code></td><td>the third byte · word to the top</td></tr>
-          <tr><td class="k"><code>PICKW <span class="o">b</span></code> · <code>PUSHBP</code></td><td>copy word <span class="mono">b</span> (0 = the top) · push BP (a byte)</td></tr>
+          <tr><td class="k"><code>PUSHI <span class="o">w</span> PUSHIB <span class="o">b</span></code></td><td>push a constant; <code>PUSHI0 PUSHI1 PUSHIM1</code></td></tr>
+          <tr><td class="k"><code>PUSHA <span class="o">a</span> PUSHC <span class="o">a</span></code></td><td>push an address · a string literal</td></tr>
+          <tr><td class="k"><code>PUSHL STL <span class="o">b</span></code></td><td>a local; <code>PUSHLL STLL</code> a long one</td></tr>
+          <tr><td class="k"><code>INCL DECL <span class="o">b</span></code></td><td>a local &plusmn; 1, checked; <code>INCLU DECLU</code> unsigned</td></tr>
+          <tr><td class="k"><code>PUSHG STG <span class="o">a</span></code></td><td>a global; <code>PUSHGL STGL</code> a long one</td></tr>
+          <tr><td class="k"><code>PUSHLR STLR <span class="o">b</span></code></td><td>an object in a local; <code>PUSHGR STGR <span class="o">a</span></code> in a global</td></tr>
+          <tr><td class="k"><code>DROPR · RELL <span class="o">b</span></code></td><td>let an object go: from the stack · from a local</td></tr>
+          <tr><td class="k"><code>PUSHLA PUSHRL STRL <span class="o">b</span></code></td><td><code>ref</code>: a local's slot · read · write through it</td></tr>
+          <tr><td class="k"><code>DROP DROP2 DUP SWAP</code></td><td>the stack</td></tr>
+          <tr><td class="k"><code>ADD SUB MUL DIV MOD NEG</code></td><td><code>int</code>, checked</td></tr>
+          <tr><td class="k"><code>ADDU SUBU MULU DIVU MODU</code></td><td><code>uint</code>, checked</td></tr>
+          <tr><td class="k"><code>ADDI ADDUI <span class="o">b</span></code></td><td>add a small constant</td></tr>
+          <tr><td class="k"><code>AND OR XOR COM NOT SHL SHR</code></td><td>bits; a shift of 0-15</td></tr>
+          <tr><td class="k"><code>CHKB CHK15</code></td><td>the top must fit a byte · 15 bits</td></tr>
+          <tr><td class="k"><code>EQ NE LT LE GT GE</code></td><td>compare &rarr; bool; <code>LTU LEU GTU GEU</code> unsigned</td></tr>
+          <tr><td class="k"><code>JEQ JNE JLT JLE JGT JGE <span class="o">r</span></code></td><td>compare and jump; <code>JLTU JLEU JGTU JGEU</code></td></tr>
+          <tr><td class="k"><code>JMP JZ JNZ <span class="o">a</span></code></td><td>jump; <code>JMPB JZB JNZB <span class="o">r</span></code> short</td></tr>
+          <tr><td class="k"><code>CALL <span class="o">a</span> ENTER <span class="o">b</span></code></td><td>a call · a method's first instruction</td></tr>
+          <tr><td class="k"><code>RET RET1 RET2 <span class="o">b</span></code></td><td>return nothing · a value · a long</td></tr>
+          <tr><td class="k"><code>ADDL SUBL MULL DIVL MODL NEGL</code></td><td><code>long</code></td></tr>
+          <tr><td class="k"><code>EQL NEL LTL LEL GTL GEL</code></td><td>compare longs</td></tr>
+          <tr><td class="k"><code>WIDEN WIDENU NARROWI NARROWU</code></td><td><code>int uint</code> &harr; <code>long</code>, checked</td></tr>
+          <tr><td class="k"><code>SLEN SGET SCAT SCATC SEQ</code></td><td>strings: length · char · + · + char · ==</td></tr>
+          <tr><td class="k"><code>ANEW <span class="o">b</span> ACNT</code></td><td>a new array (1 bytes, 2 words) · its length</td></tr>
+          <tr><td class="k"><code>AGETL ASETL <span class="o">b</span></code></td><td>an element of the array in a local; <code>AGETG ASETG <span class="o">a</span></code> a global</td></tr>
+          <tr><td class="k"><code>SYS <span class="o">b</span> BIOS <span class="o">b</span></code></td><td>a service · a BIOS call (A in, A and C out)</td></tr>
+          <tr><td class="k"><code>PUSHZP STZP <span class="o">b</span></code></td><td>a zero page word</td></tr>
+          <tr><td class="k"><code>READB WRITEB READW WRITEW</code></td><td>memory</td></tr>
+          <tr><td class="k"><code>HALT</code></td><td>end the program (the entry's return does too)</td></tr>
         </table>
-        <div class="sub2">Maths and logic <small>pop two, push one</small></div>
-        <table class="op tight">
-          <tr><td class="k"><code>ADDB SUBB NEGB</code></td><td>+ &minus; negate, bytes</td></tr>
-          <tr><td class="k"><code>ADDW SUBW NEGW</code></td><td>+ &minus; negate, words</td></tr>
-          <tr><td class="k"><code>MULW DIVW MODW</code></td><td>&times; &divide; remainder, unsigned words</td></tr>
-          <tr><td class="k"><code>MULI DIVI MODI</code></td><td>the same, signed <code>int</code> (toward zero)</td></tr>
-          <tr><td class="k"><code>ANDB ORB XORB NOTB</code></td><td>bitwise, bytes</td></tr>
-          <tr><td class="k"><code>ANDW ORW XORW NOTW</code></td><td>bitwise, words</td></tr>
-          <tr><td class="k"><code>SHLW <span class="o">b</span></code> · <code>SHRW <span class="o">b</span></code></td><td>shift the top word <span class="mono">b</span> bits left · right</td></tr>
-        </table>
-        <div class="sub2">Compare <small>pop two, push 1 or 0, unsigned</small></div>
-        <table class="op tight">
-          <tr><td class="k"><code>EQB NEB LTB LEB</code></td><td>= &ne; &lt; &le; on bytes</td></tr>
-          <tr><td class="k"><code>EQW NEW LTW LEW</code></td><td>= &ne; &lt; &le; on words</td></tr>
-        </table>
-        <div class="sub2">Branch <small>F forward · R back</small></div>
-        <table class="op tight">
-          <tr><td class="k"><code>BRAF <span class="o">L</span></code> · <code>BRAR <span class="o">L</span></code></td><td>always</td></tr>
-          <tr><td class="k"><code>BZF <span class="o">L</span></code> · <code>BZR <span class="o">L</span></code></td><td>pop a byte; branch if 0</td></tr>
-          <tr><td class="k"><code>BNZF <span class="o">L</span></code> · <code>BNZR <span class="o">L</span></code></td><td>pop a byte; branch if not 0</td></tr>
-          <tr><td class="k"><code>BGTWF <span class="o">L</span></code></td><td>pop two words; branch if NEXT &gt; TOP</td></tr>
-          <tr><td class="k"><code>BLEWR <span class="o">L</span></code></td><td>pop two words; branch back if NEXT &le; TOP</td></tr>
-          <tr><td class="k"><code>BGTLF</code> · <code>BLELR <span class="o">c, c, L</span></code></td><td>if local a &gt; local b · back if a &le; b (words)</td></tr>
-        </table>
-        <div class="sub2">Functions and frames</div>
-        <table class="op tight">
-          <tr><td class="k"><code>CALL <span class="o">Name</span></code> · <code>RET</code></td><td>call a <code>.FUNC</code> by its ID · return</td></tr>
-          <tr><td class="k"><code>ENTER <span class="o">b</span></code> · <code>LEAVE</code></td><td>make the frame, <span class="mono">b</span> zero bytes · pop BP</td></tr>
-          <tr><td class="k"><code>HALT</code> · <code>NOP</code> · <code>DUMP</code></td><td>back to the shell · nothing · print the stack round BP</td></tr>
-        </table>
-        <div class="sub2">Locals <small>c = offset from BP</small></div>
-        <table class="op tight">
-          <tr><td class="k"><code>PUSHLB PUSHLW PUSHLQ</code></td><td>push a local byte · word · 32-bit</td></tr>
-          <tr><td class="k"><code>POPLB POPLW POPLQ</code></td><td>pop into a local</td></tr>
-          <tr><td class="k"><code>INCLB <span class="o">c</span></code> · <code>INCLW <span class="o">c</span></code></td><td>local byte · word += 1</td></tr>
-          <tr><td class="k"><code>ADDLW <span class="o">c</span></code></td><td>pop a word, add it to the local word</td></tr>
-          <tr><td class="k"><code>ADDLL <span class="o">c, c</span></code></td><td>local a += local b (words)</td></tr>
-          <tr><td class="k"><code>READBL <span class="o">c</span></code></td><td>push the byte at the address in the local</td></tr>
-          <tr><td class="k"><code>WRITEBL <span class="o">c, b</span></code></td><td>write <span class="mono">b</span> to the address in the local</td></tr>
-        </table>
-        <div class="sub2">Globals, zero page <small>offset b</small></div>
-        <table class="op tight">
-          <tr><td class="k"><code>PUSHGB PUSHGW</code></td><td>push a global byte · word (<code>POPGB POPGW</code> pop)</td></tr>
-          <tr><td class="k"><code>PUSHZB PUSHZW PUSHZQ</code></td><td>push from zero page: byte · word · 32-bit</td></tr>
-          <tr><td class="k"><code>POPZB POPZW POPZQ</code></td><td>pop into zero page</td></tr>
-        </table>
-        <div class="sub2">BIOS</div>
-        <table class="op tight">
-          <tr><td class="k"><code>SYSCALL <span class="o">b</span></code> · <code>SYSCALLX <span class="o">b</span></code></td><td>call the BIOS · faster, no A Y C Z</td></tr>
-          <tr><td class="k"><code>POPA POPY</code></td><td>pop a byte for A · Y of the next <code>SYSCALL</code></td></tr>
-          <tr><td class="k"><code>PUSHA PUSHC PUSHZ</code></td><td>push A · C · Z of the last <code>SYSCALL</code></td></tr>
-        </table>
-        <div class="sub2">Data and memory</div>
-        <table class="op tight">
-          <tr><td class="k"><code>PUSHD <span class="o">b</span></code> · <code>PUSHD2 <span class="o">w</span></code></td><td>push the address of a <code>.DATA</code> item</td></tr>
-          <tr><td class="k"><code>PUSHDAX</code> · <code>PUSHDAX2 <span class="o">w</span></code></td><td>pop word i; push data + w + i · + 2i</td></tr>
-          <tr><td class="k"><code>STRC</code></td><td>pop index byte, pop string; push its char</td></tr>
-          <tr><td class="k"><code>STRCMP</code></td><td>pop two strings; push 0xFF · 0 · 1 (&lt; = &gt;)</td></tr>
-          <tr><td class="k"><code>READB READW</code></td><td>pop an address; push the byte · word there</td></tr>
-          <tr><td class="k"><code>WRITEB WRITEW</code></td><td>pop a value, pop an address; write it</td></tr>
-        </table>
+        <div class="sub2">A sample: Fibo</div>
+<pre class="crt" style="margin-top:3px"><b>.FUNC</b> Fibo                      <i>; n is the argument</i>
+    ENTER 0
+    PUSHL 0
+    PUSHI1
+    JGT node                    <i>; if (n &lt;= 1) sum += n</i>
+    PUSHG SUM
+    PUSHL 0
+    ADD
+    STG SUM
+    RET 1
+node:
+    PUSHL 0                     <i>; Fibo(n - 1)</i>
+    PUSHI1
+    SUB
+    CALL Fibo</pre>
       </section>
     </div>
 </main>
 <footer>
-  <span>The code: <span class="mono">Applets/VM</span> (<span class="mono">OpCodes.asm</span>, <span class="mono">Parser.asm</span>, <span class="mono">Runtime.asm</span>, <span class="mono">VM.asm</span>, <span class="mono">vasm.asm</span>) · the design: <span class="mono">Applets/VM/Docs</span> · pages: <span class="mono">man vasm</span>, <span class="mono">man vm</span></span>
-  <span>Opcodes, operands and messages as the code sets them</span>
+  <span>The code: <span class="mono">Applets/VM</span> (<span class="mono">Runtime.asm</span>, <span class="mono">Objects.asm</span>, <span class="mono">Services.asm</span>, <span class="mono">VM.asm</span>, <span class="mono">vasm.asm</span>, <span class="mono">Parser.asm</span>) · the reference: <span class="mono">Applets/VM/Docs/VM.md</span> · pages: <span class="mono">man vasm</span>, <span class="mono">man vm</span></span>
+  <span>Instructions, operands and messages as the code sets them</span>
 </footer>
 </body>
 </html>

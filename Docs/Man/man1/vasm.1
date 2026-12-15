@@ -1,12 +1,12 @@
 .TH VASM 1
 .SH NAME
-vasm \- VM assembler
+vasm \- Hopper VM assembler
 .SH SYNOPSIS
 .B vasm
 .I name
 .SH DESCRIPTION
 .B vasm
-assembles the VM program
+assembles the Hopper VM program
 .IR name .vma
 (the
 .B .vma
@@ -20,11 +20,23 @@ when it is typed by its name.
 It prints
 .IB name " Created"
 when done.
+The language: sections
+.BR .CONST ,
+.BR .DATA ,
+.BR .GLOBALS ,
+.BI .FUNC " name"
+and
+.B .MAIN
+(the entry); one instruction a line, a label as
+.IB name : ,
+a comment after
+.BR ; .
 The VM samples are in
 .BR /usr/src/vasm .
 .SH EXAMPLE
 .nf
 /usr/src/vasm $ vasm sieve
+sieve Created
 /usr/src/vasm $ sieve
 .fi
 .SH "SEE ALSO"
@@ -34,4 +46,6 @@ The VM samples are in
 .BR "Source Not Found" ,
 .BR "Failed Writing Output" ,
 .BR "Out of memory" ,
-and errors in the source with their line.
+and errors in the source with their line
+.RB ( "Undefined symbol on line 12" );
+each leaves a failed exit status.

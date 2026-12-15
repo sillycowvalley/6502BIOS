@@ -11,63 +11,48 @@
 ;         return fibo(n - 1) + fibo(n - 2);
 ;     }
 ;
-; As in Fibo.asm, every one of the 3193 calls is a CALL that returns with RET, n is a byte
-; (the argument, at BP+5), and each leaf adds its n to one sum (a global word), so a call
-; keeps nothing but its frame.
+; As in Fibo.asm, every one of the 3193 calls is a CALL that returns with RET, n is the
+; argument (the frame's slot 0: no locals), and each leaf adds its n to one sum (a global),
+; so a call keeps nothing but its frame.
 .CONST
-    ZP.TOP0         0x12
-    ZP.STR          0x1E
-    Print.String    0x22
-    Print.NewLine   0x28
-    Long.Print      0x3E
-    GP.Sum          0x00
+    WriteString     1
+    WriteLn         2
+    WriteInt        3
+
+.GLOBALS
+    word SUM
 
 .DATA
     FIBO "Fibo (16) = "
 
 .FUNC Fibo
     ENTER 0
-    PUSHLB 5            ; if (n <= 1)
-    PUSHB1
-    LEB
-    BZF node
-    PUSHGW GP.Sum       ; sum += n
-    PUSHLB 5
-    PUSHB0
-    ADDW
-    POPGW GP.Sum
-    LEAVE
-    RET
+    PUSHL 0             ; if (n <= 1)
+    PUSHI1
+    JGT node
+    PUSHG SUM           ; sum += n
+    PUSHL 0
+    ADD
+    STG SUM
+    RET 1
 node:
-    PUSHLB 5            ; Fibo(n - 1)
-    PUSHB1
-    SUBB
+    PUSHL 0             ; Fibo(n - 1)
+    PUSHI1
+    SUB
     CALL Fibo
-    DROPB
-    PUSHLB 5            ; Fibo(n - 2)
-    PUSHB 2
-    SUBB
+    PUSHL 0             ; Fibo(n - 2)
+    PUSHIB 2
+    SUB
     CALL Fibo
-    DROPB
-    LEAVE
-    RET
+    RET 1
 
 .MAIN
     ENTER 0
-    PUSHW0              ; sum = 0
-    POPGW GP.Sum
-    PUSHB 16
+    PUSHIB 16
     CALL Fibo
-    DROPB
-
-    PUSHD FIBO          ; "Fibo (16) = 987"
-    POPZW ZP.STR
-    SYSCALL Print.String
-    PUSHGW GP.Sum
-    PUSHW0
-    POPZQ ZP.TOP0
-    SYSCALL Long.Print
-    SYSCALL Print.NewLine
-
-    LEAVE
-    HALT
+    PUSHC FIBO
+    SYS WriteString
+    PUSHG SUM
+    SYS WriteInt
+    SYS WriteLn
+    RET 0

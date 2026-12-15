@@ -246,7 +246,7 @@ the board, to compile, assemble or read there:
 | On the board | From |
 |---|---|
 | `/usr/src/c` | every `.c` file in `Applets\C\Samples` and `Applets\C\Tools` |
-| `/usr/src/vasm` | every `.vma` file in `Applets\VM\Samples` and `Applets\VM\Tools` |
+| `/usr/src/vasm` | every `.vma` file in `Applets\VM\Samples` |
 | `/usr/src/asm` | the benchmarks (`Benchmarks\*.asm`) and samples (`Applets\Asm\Samples`), for `asm` ([Asm.md](Asm.md)) |
 | `/usr/src/int` | the benchmarks in Integer BASIC (`Applets\Int\Samples\*.int`), for `int` ([Int.md](../Applets/Int/Docs/Int.md)) |
 | `/usr/src/pas` | the benchmarks in Pascal (`Applets\Pascal\Samples\*.pas`), for `pas` ([Pas.md](../Applets/Pascal/Docs/Pas.md)) |
@@ -270,7 +270,7 @@ then `/usr/lib` go first, so the board finds their files early in the card's dir
 the emulator fills for a blank disk gets the C runtime (in `/usr/include/c`), its images (in
 `/usr/lib/c`) and their list too.
 
-Line ends go as LF alone (a Windows checkout's CR LF loses its CR). Names are made lower case (`HexDump.VMA` becomes `hexdump.vma`; a `.asm` name too long for the
+Line ends go as LF alone (a Windows checkout's CR LF loses its CR). Names are made lower case (`Mandel.vma` becomes `mandel.vma`; a `.asm` name too long for the
 card loses its `.asm`: `biosinterface`). A file (source or image) over 32767 bytes, the most a BIOS file holds, is left
 out, and the IDE says which (a warning in Messages, or on the Real Board Console's status line);
 none is now (`screenbuffer.asm`, the largest, is about 31 KB). It types `mkdir` for each folder,
@@ -280,7 +280,7 @@ there is touched, and a card without them, the usual case, gets no `rm`), then t
 `receive`, and sends every file packed ([the transfer format](#the-transfer-format)),
 so it needs `/bin` (Install /bin first: an older `receive`, which takes only hex, answers with its
 usage, and the IDE says so). Files already there are replaced. A new sample in those folders goes
-with the next Install /usr. It takes about 21 s of the board's time for some 420 KB (sent as hex,
+with the next Install /usr. It takes about 21 s of the board's time for some 404 KB (sent as hex,
 file by file, it took 59 s).
 
 ### The transfer format

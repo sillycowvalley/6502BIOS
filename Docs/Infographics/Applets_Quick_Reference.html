@@ -227,22 +227,22 @@ ul.rules li::marker { color: var(--accent); }
       </section>
 
       <section class="panel">
-        <h2>The tools <small>C in <code>C\Tools</code> · VM in <code>VM\Tools</code></small></h2>
+        <h2>The tools <small>C in <code>C\Tools</code></small></h2>
         <table >
           <tr><th>Type</th><th>Does</th></tr>
           <tr><td><code>type file</code></td><td>prints a file</td></tr>
           <tr><td><code>hexdump file</code></td><td>hex and ASCII, 16 bytes a row</td></tr>
-          <tr><td><code>capture file</code></td><td>console text to a file: <span class="kbd">Ctrl+Z</span> saves (C: <span class="kbd">Ctrl+C</span> aborts)</td></tr>
+          <tr><td><code>capture file</code></td><td>console text to a file: <span class="kbd">Ctrl+Z</span> saves, <span class="kbd">Ctrl+C</span> aborts</td></tr>
           <tr><td><code>zp</code></td><td>dumps the zero page</td></tr>
         </table>
-        <div class="note" style="margin-top:3px">Copy as lower case (<code>type.c</code>, <code>type.vma</code>). C: <code>cc type</code> &rarr; the program <code>type</code>. VM: <code>vasm type</code> &rarr; the VM program <code>type</code>. Both run as <code>type file</code>.</div>
+        <div class="note" style="margin-top:3px">Copy as lower case (<code>type.c</code>). <code>cc type</code> &rarr; the program <code>type</code>, which runs as <code>type file</code>.</div>
       </section>
 
       <section class="panel" style="flex:1">
         <h2>Samples <small>each checked by the tests</small></h2>
         <table >
           <tr><td class="k"><b>C\Samples</b></td><td><span class="mono">hello.c Args.c Fibo.c Func.c Loop.c Noel.c Test.c if.c sieve.c mandel.c crunch.c blink.c pong.c snake.c bounce.c</span></td></tr>
-          <tr><td class="k"><b>VM\Samples</b></td><td><span class="mono">Hello.vma Blink.vma Sieve.vma Fibo.vma Mandel.vma Crunch.vma noel.vma test.vma</span></td></tr>
+          <tr><td class="k"><b>VM\Samples</b></td><td><span class="mono">Hello.vma Blink.vma Sieve.vma Fibo.vma Mandel.vma Crunch.vma</span></td></tr>
           <tr><td class="k"><b>Same work</b></td><td>blink sieve fibo mandel crunch, C asm VM: <code>/usr/src/c</code>, <code>asm</code>, <code>vasm</code></td></tr>
         </table>
       </section>
@@ -251,44 +251,43 @@ ul.rules li::marker { color: var(--accent); }
     <!-- Column 3 -->
     <div class="col">
       <section class="panel">
-        <h2>VASM · VM <small>a stack VM for the 6502</small></h2>
+        <h2>VASM · VM <small>the Hopper VM</small></h2>
         <table >
           <tr><td class="k"><b><code>vasm Hello</code></b></td><td>assembles <code>Hello.vma</code> &rarr; the VM program <code>Hello</code> (<code>.vma</code> added if no dot)</td></tr>
           <tr><td class="k"><b><code>vm Hello</code></b></td><td>runs it · or just type <code>Hello</code></td></tr>
-          <tr><td class="k"><b>Arguments</b></td><td>arg 0 = <code>vm</code>, 1 = program, 2 = first argument</td></tr>
+          <tr><td class="k"><b>Arguments</b></td><td>arg 0 = the program, 1 = its first argument</td></tr>
         </table>
 <pre class="crt" style="margin-top:6px"><i>; Hello.vma</i>
 <b>.CONST</b>
-    ZP.STR        0x1E
-    Print.String  0x22
+    WriteString     1
+    WriteLn         2
 <b>.DATA</b>
-    STR0 "Hello, World!\n"
+    HELLO "Hello, World!"
 <b>.MAIN</b>
-    PUSHD STR0             <i>; push string address</i>
-    POPZW ZP.STR           <i>; marshal to BIOS</i>
-    SYSCALL Print.String
-    HALT                   <i>; back to BIOS</i></pre>
+    ENTER 0
+    PUSHC HELLO            <i>; the string</i>
+    SYS WriteString        <i>; a service</i>
+    SYS WriteLn
+    RET 0                  <i>; the end</i></pre>
         <table  style="margin-top:6px">
-          <tr><td class="k"><b><code>.CONST</code></b></td><td>constants, zero page names, syscall IDs, global offsets</td></tr>
-          <tr><td class="k"><b><code>.DATA</code></b></td><td>strings (null added), <code>byte</code> / <code>word</code> arrays</td></tr>
-          <tr><td class="k"><b><code>.FUNC Name</code></b></td><td>a function: up to 256 bytes, never across a page</td></tr>
-          <tr><td class="k"><b><code>.MAIN</code></b></td><td>entry point (function ID 2)</td></tr>
-          <tr><td class="k"><b>Labels</b></td><td><code>loop:</code> · branch with <code>BRAF</code> fwd, <code>BRAR</code> back · <code>;</code> comments</td></tr>
+          <tr><td class="k"><b><code>.CONST</code></b></td><td>constants: service numbers, sizes</td></tr>
+          <tr><td class="k"><b><code>.DATA</code></b></td><td>string literals, <code>byte</code> / <code>word</code> tables</td></tr>
+          <tr><td class="k"><b><code>.GLOBALS</code></b></td><td><code>word</code> / <code>long</code> globals</td></tr>
+          <tr><td class="k"><b><code>.FUNC Name</code></b></td><td>a method, any length · <code>.MAIN</code> the entry</td></tr>
+          <tr><td class="k"><b>Labels</b></td><td><code>loop:</code> · <code>JMPB loop</code>, <code>JLE loop</code> · <code>;</code> comments</td></tr>
         </table>
       </section>
 
       <section class="panel">
-        <h2>VM instructions <small>B = byte · W = word</small></h2>
+        <h2>VM instructions <small>16-bit values; the VM sheet has them all</small></h2>
         <table class="grp">
-          <tr><td class="k"><b>Push / pop</b></td><td><code>PUSHB</code> <code>PUSHW</code> <code>DUPB</code> <code>DROPW</code> <code>SWAPW</code> <code>POPA</code></td></tr>
-          <tr><td class="k"><b>Maths</b></td><td><code>ADDB</code> <code>SUBW</code> <code>NEGW</code> <code>INCLB</code> <code>ADDLW</code> <code>MULI</code> <code>DIVI</code> · <code>ANDB</code> <code>ORB</code> <code>XORW</code> <code>SHLW</code></td></tr>
-          <tr><td class="k"><b>Compare</b></td><td><code>EQB</code> <code>NEW</code> <code>LTW</code> <code>LEB</code> → push 1 or 0</td></tr>
-          <tr><td class="k"><b>Zero page</b></td><td><code>PUSHZW</code> <code>POPZB</code> <code>POPZQ</code> (32-bit)</td></tr>
-          <tr><td class="k"><b>Locals</b></td><td><code>ENTER n</code> · <code>PUSHLB</code> <code>POPLW</code> (BP offset) · <code>LEAVE</code> · <code>READBL</code> <code>WRITEBL</code> <code>ADDLL</code> <code>BLELR</code> <code>BGTLF</code></td></tr>
-          <tr><td class="k"><b>Globals</b></td><td><code>PUSHGB</code> <code>POPGW</code>: one 256-byte page</td></tr>
-          <tr><td class="k"><b>Flow</b></td><td><code>BRAF</code> <code>BZF</code> <code>BNZR</code> <code>BLEWR</code> <code>BGTWF</code> · <code>CALL</code> <code>RET</code> · <code>HALT</code></td></tr>
-          <tr><td class="k"><b>BIOS</b></td><td><code>SYSCALL id</code> · <code>SYSCALLX</code> (faster)</td></tr>
-          <tr><td class="k"><b>Data</b></td><td><code>PUSHD</code> <code>STRC</code> <code>STRCMP</code> · <code>READB</code> <code>WRITEW</code></td></tr>
+          <tr><td class="k"><b>Push</b></td><td><code>PUSHI</code> <code>PUSHIB</code> <code>PUSHC</code> <code>PUSHA</code> <code>DUP</code> <code>DROP</code> <code>SWAP</code></td></tr>
+          <tr><td class="k"><b>Maths</b></td><td><code>ADD</code> <code>SUB</code> <code>MUL</code> <code>DIV</code> (checked) · <code>ADDU</code> … unsigned · <code>ADDL</code> … long</td></tr>
+          <tr><td class="k"><b>Compare</b></td><td><code>EQ</code> <code>LT</code> <code>LEU</code> → a bool · <code>JEQ</code> <code>JLE</code> <code>JGTU</code> compare and jump</td></tr>
+          <tr><td class="k"><b>Locals</b></td><td><code>ENTER n</code> · <code>PUSHL</code> <code>STL</code> <code>INCL</code> · <code>RET</code> <code>RET1</code></td></tr>
+          <tr><td class="k"><b>Globals</b></td><td><code>PUSHG</code> <code>STG</code> (named in <code>.GLOBALS</code>)</td></tr>
+          <tr><td class="k"><b>Objects</b></td><td><code>SCAT</code> <code>SLEN</code> strings · <code>ANEW</code> <code>AGETG</code> <code>ASETG</code> arrays</td></tr>
+          <tr><td class="k"><b>Flow</b></td><td><code>JMP</code> <code>JZ</code> <code>JMPB</code> · <code>CALL</code> · <code>SYS n</code> services · <code>BIOS id</code></td></tr>
         </table>
       </section>
 
@@ -304,16 +303,16 @@ ul.rules li::marker { color: var(--accent); }
       <section class="panel" style="flex:1">
         <h2>The VM model</h2>
         <ul class="rules">
-          <li>Types: <span class="mono">char byte</span> 8-bit · <span class="mono">int word</span> 16-bit.</li>
-          <li>Stack only: the 6502's own page 1; no VM registers.</li>
-          <li>Each function is up to 256 bytes, in one page; IDs 2, 4, 6 …; <span class="mono">.MAIN</span> is 2.</li>
-          <li>BIOS calls: put inputs in zero page (<span class="mono">POPZW ZP.STR</span>), then <span class="mono">SYSCALL</span>.</li>
+          <li>Values: 16-bit slots; a <span class="mono">long</span> takes two. Strings and arrays are counted objects.</li>
+          <li>Its own value stack (255 values) and call stack (255 calls), at the top of RAM.</li>
+          <li>Methods any length; every sum, product and index is checked: <span class="mono">fault 0x0D</span>.</li>
+          <li>The Hopper compiler writes this bytecode: <span class="mono">Docs/Hopper.md</span>.</li>
         </ul>
       </section>
     </div>
 </main>
 <footer>
-  <span>The design: <span class="mono">Docs/IDE.md</span>, <span class="mono">Applets/C/Docs/CProject.md</span> and <span class="mono">Applets/VM/Docs</span> · the code: <span class="mono">Applets/Editor</span>, <span class="mono">Applets/C</span>, <span class="mono">Applets/VM</span> and <span class="mono">Applets/Tools</span></span>
+  <span>The design: <span class="mono">Docs/IDE.md</span>, <span class="mono">Applets/C/Docs/CProject.md</span> and <span class="mono">Applets/VM/Docs/VM.md</span> · the code: <span class="mono">Applets/Editor</span>, <span class="mono">Applets/C</span>, <span class="mono">Applets/VM</span> and <span class="mono">Applets/Tools</span></span>
   <span>EDIT's keys as <span class="mono">edit.asm</span> and <span class="mono">Help.asm</span> set them</span>
 </footer>
 </body>

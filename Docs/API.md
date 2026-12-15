@@ -393,9 +393,9 @@ calls (Long.Mul alone does not bring Div), and a call is a `JSR`, not a trip thr
   the dividend's leading zero bytes and as many bytes as the divisor has. The source is kept
   short (about 410 lines of code), because `asm` on the board reads all of it for any program
   that uses the unit.
-- The IDs in brackets answer `InvalidSystemCall` (the v3 BIOS still has them). In a VM program,
-  `SYSCALL` with any of them runs this code inside `vm`
-  ([VMOverview.md](../Applets/VM/Docs/VMOverview.md)).
+- The IDs in brackets answer `InvalidSystemCall` (the v3 BIOS still has them). A VM program does
+  its `long` arithmetic with the VM's instructions (`ADDL`, `MULL` ...), which run this code inside
+  `vm` ([VM.md](../Applets/VM/Docs/VM.md)).
 
 ---
 

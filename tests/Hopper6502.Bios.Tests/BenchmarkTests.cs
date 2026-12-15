@@ -80,7 +80,7 @@ public class BenchmarkTests
         Report("cc hello, pre-built units", MeasureChained(ci, "cc hello"), Recorded.CcHelloImages);
         Report("hello (compiled hello.c)", Measure(c, "hello"), Recorded.RunHello);
         Report("vasm vhello", Measure(m, "vasm vhello"), Recorded.Vasm);
-        Report("vasm vsieve (Sieve.vma, 148 lines)", Measure(m, "vasm vsieve"), Recorded.VasmSieve);
+        Report("vasm vsieve (Sieve.vma, 109 lines)", Measure(m, "vasm vsieve"), Recorded.VasmSieve);
         Report("vhello (a VM program) through vm", Measure(m, "vhello"), Recorded.Vm);
         Report("SYSTEST MATH (Long maths)", Measure(m, "systest MATH"), Recorded.Math);
         Report("SYSTEST HEAP (heap stress)", Measure(m, "systest HEAP"), Recorded.Heap);
@@ -189,9 +189,9 @@ public class BenchmarkTests
         public const long CcHello = 2_976_598;
         public const long CcHelloImages = 3_134_917;
         public const long RunHello = 66_715;
-        public const long Vasm = 310_121;
-        public const long VasmSieve = 876_494;
-        public const long Vm = 158_822;
+        public const long Vasm = 321_817;
+        public const long VasmSieve = 757_621;
+        public const long Vm = 224_979;
         public const long Math = 1_495_642;
         public const long Heap = 42_386_101;
         public const long EditOpen = 1_343_315;
