@@ -159,7 +159,7 @@
         <MenuItem Name="CopyToBoardMenu" Header="_Copy File to Board…" Click="OnCopyFileToBoard"
                   ToolTip.Tip="Saves a file from this PC on the emulated card or flash (a C source for CC, a VM program …), through the BIOS" />
         <MenuItem Name="InstallBinMenu" Header="_Install /bin" Click="OnInstallBin"
-                  ToolTip.Tip="Builds ls, pwd, mkdir, rmdir, rm, mv, cp, cat, df, diskerr, hd, cc, vasm, vm, edit, receive and asm and installs them in /bin on the running v2 board, with the BIOS hex command" />
+                  ToolTip.Tip="Builds ls, pwd, mkdir, rmdir, rm, mv, cp, cat, df, diskerr, xd, cc, vasm, vm, edit, receive and asm and installs them in /bin on the running v2 board, with the BIOS hex command" />
         <MenuItem Name="InstallUsrMenu" Header="Install /_usr" Click="OnInstallUsr"
                   ToolTip.Tip="Puts the C, VM assembly and asm sources in /usr/src and the units asm uses in /usr/include on the running v2 board, with mkdir and receive (Install /bin first)" />
         <Separator />
