@@ -1,5 +1,7 @@
 unit OpCodes
 {
+    friend HC2, Output;            // the board's Hopper compiler writes these names (Compiler/hc2.asm)
+
     // The Hopper VM's instructions: one even byte each, the operand after it (Applets/Hopper/VM/Docs/HVM.md).
     // The numbers are src/Hopper6502.Hopper/OpCode.cs's; OpCodeTests holds the two to each other.
     // The VM's handlers are the labels of Runtime.Execute() named as these members, gathered into
