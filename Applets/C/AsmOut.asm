@@ -71,6 +71,7 @@ unit AsmOut
     const byte wDirect    = 2;            // the line being made is written as it comes
     const byte wI         = 3;            // emit's place
     const byte wE         = 4;            // and end
+    const byte[] Touched  = { 0 };        // not 0 once a line that may change C (or a jump in) has come (AsmGen clears it)
     // while the rules run (no BIOS call then)
     const byte oN         = ZP.M0;        // the newest line's slot
     const byte oP         = ZP.M1;        // the one before it
@@ -286,6 +287,7 @@ unit AsmOut
         if (NZ)
         {
             // written as it came, or an empty line
+            STA Touched
             LDA winVars+wDirect
             if (Z) { flushWin(); }
             STZ winVars+wDirect
@@ -300,6 +302,10 @@ unit AsmOut
             LDX winVars+wCount
             LDY winOrd, X
             LDA [winPtr], Y             // sKind
+            DEC A
+            CMP #kTya
+            if (C) { STA Touched }      // not LDA .. TYA
+            INC A
             if (Z)
             {
                 flushWin();

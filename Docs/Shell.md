@@ -79,7 +79,7 @@ The commands Ken's shell has as programs are programs here too, in `Applets/Comm
 | `du [-s] [-a] [path...]` | The bytes a folder uses on the disk, with all in it: each folder in it, then the folder itself, a line each: the bytes, a tab, the path (`2048`, tab, `docs`). `-s`: only the folder named; `-a`: every file too. A file takes whole 512-byte sectors, as `df` counts them. No path: `.` |
 | `diskerr` | Why the last `disk error` happened (see below) |
 | `hd path` | Print the file in hex, 16 bytes to a line after the offset (`0180: 4C 23 0B ...`) |
-| `time command [args...]` | Run the command, then print the real time it took: `real 1.23` (seconds, to the hundredth). Printed also when the command fails (time then fails too); not after a Ctrl-C. This is how the benchmarks are timed: `time sieve` |
+| `time command [args...]` | Run the command, then print the real time it took: `real 1.23` (seconds, to the hundredth). Printed also when the command fails (time then fails too); not after a Ctrl-C. The user LED (GPIO pin 0) is on while the command runs, off when it ends (after a Ctrl-C too). This is how the benchmarks are timed: `time sieve` |
 | `man [section] name...` | Show the manual's page for each name (below) |
 
 A program given several paths (`rm`, `rmdir`, `mkdir`, `mv`, `cp`, `touch`, `cat`, `more`, `head`, `tail`, `wc`, `grep`, `du`) reports one that fails
@@ -199,7 +199,7 @@ real 0.19
 | Cancel | An empty line cancels the lines the program chained (not the ones it found waiting) |
 | Room | 120 bytes: each line takes its length + 1. A line over 63 characters, or one that does not fit, is refused (`filename too long`) and the program's own lines are cancelled |
 | Errors | A program that fails does not stop the lines after it. A program that should only run after a success is chained by the step that succeeded (`asm -r`). The next line can see the failure in the exit status (below) |
-| Break | Ctrl-C or the NMI button at any time while a program runs drops the waiting lines up to the first that starts with `!`, which is kept and runs (quiet, as `@`): a program's way back after a break. Without a `!` line every waiting line goes and nothing more runs. `turbo` chains its own line back as `!turbo -r ...` |
+| Break | Ctrl-C or the NMI button at any time while a program runs drops the waiting lines up to the first that starts with `!`, which is kept and runs (quiet, as `@`): a program's way back after a break. Without a `!` line every waiting line goes and nothing more runs. `turbo` chains its own line back as `!turbo -r ...`; `time` chains `!time -o` last, which turns the user LED off |
 
 ### Exit status
 

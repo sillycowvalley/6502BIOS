@@ -173,10 +173,13 @@ they are used. A pre-built unit is loaded whole in either pass:
 
 | Program (with the C runtime and System units) | One pass | Two passes | Pre-built units, one pass | Two passes |
 |---|---:|---:|---:|---:|
-| `hello.c` | 31,670 | 31,910 | 31,462 | 31,702 |
-| `sieve.c` | 29,056 | 29,387 | 28,848 | 29,179 |
-| `snake.c` (and the OLED unit) | 9,136 | 10,706 | 11,849 | 13,001 |
-| `fmandel.c` (and Float and the OLED unit) | 8,018 | 14,133 | 12,625 | 15,433 |
+| `hello.c` | 31,608 | 31,910 | 31,400 | 31,702 |
+| `sieve.c` | 29,003 | 29,387 | 28,795 | 29,179 |
+| `snake.c` (and the OLED unit) | 8,404 | 10,706 | 11,772 | 13,001 |
+| `fmandel.c` (and Float and the OLED unit) | 6,867 | 14,133 | 12,129 | 15,433 |
+
+The two-pass figures are from before `CMath`'s unrolled routines, which took 0.7 to 1.2 KB off
+the one-pass figures for `snake.c` and `fmandel.c`; they have not been measured again.
 
 C programs are limited by `cc` first: `fmandel.c` with up to 59 small functions added (314
 lines) builds, and at 60 `cc` runs out of memory.
@@ -216,9 +219,9 @@ more than 10%.
 
 | Source | Cycles | Time | With pre-built units | Time |
 |---|---:|---:|---:|---:|
-| `sieve.asm` (5.0 KB, from `sieve.c`) | 5,292,728 | 0.36 s | 5,416,292 | 0.37 s |
-| `snake.asm` (32.9 KB, from `snake.c`) | 30,091,350 | 2.04 s | 24,305,813 | 1.65 s |
-| `fmandel.asm` (12.3 KB, from `fmandel.c`) | 29,200,856 | 1.98 s | 20,394,530 | 1.38 s |
+| `sieve.asm` (5.2 KB, from `sieve.c`) | 5,337,176 | 0.36 s | 5,460,775 | 0.37 s |
+| `snake.asm` (31.5 KB, from `snake.c`) | 31,313,809 | 2.12 s | 24,301,185 | 1.65 s |
+| `fmandel.asm` (12.3 KB, from `fmandel.c`) | 30,509,183 | 2.07 s | 20,912,150 | 1.42 s |
 
 The optimiser costs 13% to 18% of these (snake 26.7 M cycles, fmandel 23.8 M, sieve 4.45 M
 without it): recording the list, the rules and the layout.

@@ -4,9 +4,15 @@ program Time
     // "real 1.23" (seconds to the hundredth), as Ken's time.
     //
     // The BIOS runs one program at a time, so time cannot call the command and wait. It queues
-    // two quiet lines ('@', Docs/Shell.md) with Chain instead: the command, then "time -r HHHHHHHH"
+    // quiet lines ('@', Docs/Shell.md) with Chain instead: the command, then "time -r HHHHHHHH"
     // (its start, from TimeMillis, in hex). The second line is time again, which prints the
     // difference and fails (LastError = Failed) if the line before it failed (Address.ExitStatus).
+    //
+    // The user LED (GPIO pin 0, PA0) is on while the command runs: time turns it on just before
+    // it reads the start and "time -r" turns it off just after it reads the end, so neither is in
+    // the time. A third line, "!time -o", turns it off after a Ctrl-C too: a break drops the waiting
+    // lines up to the first that starts with '!' and runs that one (Docs/Shell.md). After a normal
+    // run it finds the LED off already and only passes the exit status on.
 
     #define CPU_65C02
 
@@ -18,6 +24,7 @@ program Time
 
     const string usage    = "usage: time command [args ...]";
     const string resume   = "@time -r ";
+    const string off      = "!time -o";
     const string real     = "real ";
     const string digits   = "0123456789ABCDEF";
 
@@ -54,11 +61,18 @@ program Time
                 finish();
                 return;
             }
+            CMP #'o'
+            if (Z)
+            {
+                ledOff();
+                status();
+                return;
+            }
         }
         start();
     }
 
-    // Queues "command args ..." and then "time -r start".
+    // Queues "command args ..." and then "time -r start" and "!time -o".
     start()
     {
         LDA #64
@@ -116,6 +130,9 @@ program Time
             STA [ZP.IDX], Y
             INY
         }
+        PHY
+        ledOn();                        // before the start is read
+        PLY
         millis();
         LDX #3
         loop
@@ -143,9 +160,21 @@ program Time
         LDA #0
         STA [ZP.IDX], Y
         Args.Chain();
+        if (NC) { ledOff(); return; }   // refused: the shell says so, nothing of time's runs
+
+        LDY #0                          // then "!time -o", which a break keeps
+        loop
+        {
+            LDA off, Y
+            STA [ZP.IDX], Y
+            if (Z) { break; }
+            INY
+        }
+        Args.Chain();
+        if (NC) { ledOff(); }
     }
 
-    // "time -r start": prints "real S.HH", the time since start.
+    // "time -r start": prints "real S.HH", the time since start, and turns the LED off.
     finish()
     {
         millis();                  // NEXT = now
@@ -158,6 +187,7 @@ program Time
             DEX
             if (MI) { break; }
         }
+        ledOff();                       // after the end is read
         LDA #2
         Args.GetArg();                  // TOP = start, from its hex digits
         if (NC) { return; }
@@ -236,12 +266,7 @@ program Time
         nextToTop();
         Long.Print();
         Print.NewLine();
-        LDA Address.ExitStatus          // the command's failure is time's
-        if (NZ)
-        {
-            LDA # BIOSInterface.Failed
-            STA ZP.LastError
-        }
+        status();                       // the command's failure is time's
     }
 
     // TOP = milliseconds since reset (TimeMillis; the program's name keeps System/Time out)
@@ -249,6 +274,44 @@ program Time
     {
         LDX # SysCall.TimeMillis
         JMP [ZP.BIOSDISPATCH]
+    }
+
+    // The user LED (GPIO pin 0) an output and on.
+    ledOn()
+    {
+        LDA #0
+        LDY #1                          // an output
+        LDX # SysCall.PinMode
+        dispatch();
+        LDA #0
+        LDY #1                          // high: on
+        LDX # SysCall.PinWrite
+        JMP [ZP.BIOSDISPATCH]
+    }
+
+    // The user LED off.
+    ledOff()
+    {
+        LDA #0
+        TAY
+        LDX # SysCall.PinWrite
+        JMP [ZP.BIOSDISPATCH]
+    }
+
+    dispatch()
+    {
+        JMP [ZP.BIOSDISPATCH]
+    }
+
+    // Fails (LastError = Failed) if the line before failed (Address.ExitStatus).
+    status()
+    {
+        LDA Address.ExitStatus
+        if (NZ)
+        {
+            LDA # BIOSInterface.Failed
+            STA ZP.LastError
+        }
     }
 
     // TOP = A

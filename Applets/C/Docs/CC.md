@@ -36,7 +36,7 @@ there (turbo makes it before a compile), cc, cc2 and asm also write their error 
 
 The `Lexer`, `Parser` and `AST` units build the tree (in `cc`); `AsmGen.asm` writes the program
 through `AsmOut.asm`, which tidies it as it goes ([below](#the-peephole-window)) (in `cc2`). The
-`.asm` it writes can be read and changed. `cc` is 7.9 KB (8,086 bytes), `cc2` 19.0 KB (19,416).
+`.asm` it writes can be read and changed. `cc` is 7.9 KB (8,086 bytes), `cc2` 18.9 KB (19,319).
 
 ## Two programs
 
@@ -75,11 +75,20 @@ The old cc compiled to a 32-bit stack machine; this one writes 8, 16 and 32-bit 
 
 | Benchmark | The old cc (a stack machine) | cc | Assembly |
 |---|---:|---:|---:|
-| `sieve.c` | 10.26 s, 2,051 bytes | 0.78 s, 505 bytes | 0.72 s, 285 bytes |
-| `mandel.c` | 15.68 s | 2.51 s, 1,287 bytes | 2.93 s, 792 bytes |
+| `sieve.c` | 10.26 s, 2,051 bytes | 0.67 s, 512 bytes | 0.72 s, 285 bytes |
+| `mandel.c` | 15.68 s | 2.47 s, 1,255 bytes | 2.93 s, 792 bytes |
 | `crunch.c` | | 1.75 s, 667 bytes | 1.90 s, 388 bytes |
 
 Figures and tests: [Benchmarks/README.md](../../../Benchmarks/README.md).
+
+**Tail calls.** A call to the function itself that is its last action (`return f(...)`, or a
+`void` function's last statement) is no call: the arguments are worked out as for a call (all
+but the last on the 6502 stack, so none is stored before every one is worked out: `gcd(b, a % b)`
+swaps safely), stored into the function's own parameters, and a `JMP` goes back to a label after
+the move of `FP` for its locals. No frame is made or dropped, and the frames block does not grow, so such a
+loop can go any depth. A function that keeps a frame (not `main`) gets that label. `Fibo.c`'s
+`fibo(n - 2)` is one: 1596 calls instead of 3193, and `fibo` 10 bytes smaller. Test:
+`CcTests.TailCalls` (`tests/TestData/C/tail.c`).
 
 ## What it writes
 
@@ -90,8 +99,9 @@ Figures and tests: [Benchmarks/README.md](../../../Benchmarks/README.md).
   (`char` with `char` gives `int`, except in comparisons).
 - A value is worked on in `ZP.TOP`. A binary operation or comparison on two simple operands
   (variables and constants, not two frame variables) works on them where they are; one whose right
-  side is simple uses it directly; otherwise the left value waits on the 6502 stack and comes back
-  in `ZP.NEXT`. `variable = simple operand` copies it straight across, and `variable = a + b`
+  side is simple uses it directly; otherwise the left value waits on the 6502 stack. `+ - & |`
+  take it back a byte at a time (`fibo(n-1) + fibo(n-2)` is `CLC`, `PLA`, `ADC ZP.TOP0`,
+  `STA ZP.TOP0`, `PLA`, `ADC ZP.TOP1`, `STA ZP.TOP1`); the others pull it into `ZP.NEXT` first. `variable = simple operand` copies it straight across, and `variable = a + b`
   (`- & |`, a zero page variable) puts the result straight into the variable when `b` is simple:
   `k += prime` is `LDA k, ADC prime, STA k`.
 - `x = x + 1`, `x += 1` and `x++` are `INC` (`- 1`: `DEC`) on a zero page variable. When `x = x + c`
@@ -127,9 +137,11 @@ Figures and tests: [Benchmarks/README.md](../../../Benchmarks/README.md).
   addresses that do not overlap; others share. A caller stores the arguments there and calls.
 - **Frames for the rest.** A recursive function (and a `main` with parameters, or one that would
   not fit below `0xE0`) keeps them in a frame: `[CRuntime.FP], Y`, locals first, then the
-  arguments. It moves `FP` down by its locals' size (`CRuntime.Enter`) and back by its frame's
-  size when it returns (`CRuntime.Leave`); a call puts its arguments below the caller's frame.
-  Frames are in a 1 KB block of the heap, so recursion is not limited by the 6502 stack.
+  arguments. It moves `FP` down by its locals' size when it starts and back by its frame's size
+  when it returns; a call moves `FP` down by its arguments' size and stores them there, below the
+  caller's frame ([below](#function-calls)). Frames are in a 1 KB block of the heap, so a frame's
+  variables take none of the 6502 stack (a call takes its return address there, and a value
+  waiting for the call's result its bytes).
 - Globals are in zero page from `0x70` (as wide as their type), then the functions' variables, up to
   `0xDF`.
 - `const` numbers are written where they are used; a `const char*` is a `const string cname`.
@@ -143,9 +155,9 @@ Figures and tests: [Benchmarks/README.md](../../../Benchmarks/README.md).
 
 An `int` `*`, `/` or `%` whose two sides cc knows are not negative calls `CMath.Mul16U`,
 `Div16U` or `Mod16U`, which handle no signs; the signed `Mul16`, `Div16` and `Mod16` make the
-sizes positive around them and the result's sign after. cc works this out after the parser
-(`Applets/C/Signs.asm`, in `cc`: cc2 has no room) and marks the operation's node (`iUnsigned`); cc2
-writes the `U` routine for a marked one.
+sizes positive around them and set the result's sign after. `cc` works this out after the parser
+(`Applets/C/Signs.asm`; cc2 has no room for it) and marks the operation's node (`iUnsigned`,
+which `AST.CreateNode` leaves 0); cc2 writes the `U` routine for a marked one.
 
 Known not negative:
 
@@ -157,11 +169,49 @@ Known not negative:
   do not store `v` (so `v++` cannot pass 32767).
 
 For each function every `int` local starts as a candidate, and walks of the body drop each one a
-store does not keep, until a walk drops none. So in the cruncher `n` and `k` (for counters from
-1 and 2) and `l = n / k` are not negative: `n / k` is `Div16U` and `l * k` is `Mul16U`. A
-variable is one or the other for the whole function: a second `for` that stores its counter in
-its body makes the counter signed everywhere. Anything unsure stays signed, which is always
-right (`tests/TestData/C/signs.c`).
+store does not keep, until a walk drops none. In the cruncher `n` and `k` (for counters from 1
+and 2) and `l = n / k` are not negative: `n / k` is `Div16U` and `l * k` is `Mul16U`. A variable
+is one or the other for the whole function: a second `for` that stores its counter in its body
+makes the counter signed everywhere. Anything unsure stays signed, which is always right
+(`tests/TestData/C/signs.c`). The look costs `cc` 0.85 KB.
+
+## Function calls
+
+A call to a function whose variables are in zero page stores the arguments there and is a
+`JSR`. A call to one with a frame (a recursive function) is, for `fibo(n-1)`:
+
+```
+    SEC                 // the argument, n - 1, in ZP.TOP
+    LDY #0
+    LDA [CRuntime.FP], Y
+    SBC #0x01
+    STA ZP.TOP0
+    INY
+    LDA [CRuntime.FP], Y
+    SBC #0x00
+    STA ZP.TOP1
+    CLC                 // FP down 2 bytes for the argument
+    LDA 0x5A
+    ADC #254
+    STA 0x5A
+    if (NC) { DEC 0x5B }
+    LDY #0
+    CRuntime.Store16();
+    cfibo();
+```
+
+and a return from it is `CLC`, `LDA 0x5A`, `ADC #2` (its frame's size), `STA 0x5A`,
+`if (C) { INC 0x5B }` and `return;`. `0x5A`-`0x5B` is `CRuntime.FP`. Each move of `FP` is
+written where it is needed: 13 cycles (17 when it crosses a page) and 11 bytes. A call to a
+runtime routine for it would take 25 to 31 cycles and 5 bytes; only `main`'s arguments use one
+(`CRuntime.Enter`). A function with locals moves `FP` once more when it starts. A call's other
+arguments wait on the 6502 stack while the last is worked out and are stored from there.
+
+What one of `Fibo.c`'s calls costs, in cycles: the argument 26, the move down 13, storing it 22,
+`JSR` 6; in `fibo`, the test `n <= 1` 23, then a leaf's `sum += n` 28, the move up 13 and `RTS` 6.
+`fibo(n - 2)` is a tail call ([above](#speed)): it stores its argument in `fibo`'s own frame and jumps, with
+no move of `FP`. Built in `/usr/src/c`, `Fibo.c` (Fibo(16)) takes 444,635 cycles
+([Benchmarks/README.md](../../../Benchmarks/README.md#the-same-work-in-three-languages)).
 
 ## The peephole window
 
@@ -206,11 +256,45 @@ and the loop is tested at its bottom, jumping back to its top (`Lnn:`; `break` g
 | The loop | Its test | Before the loop |
 |---|---|---|
 | One step, of 1 or -1 | `p != end` (the end one past the bound for `<=` and `>=`) | The condition, unless the `for` starts `v` at a constant that meets it |
-| Steps up (`<`, `<=`) | `p < end`, `p <= end`; a step that carries ends the loop; an end past 0xFFFF is 0xFFFF | The condition |
-| Steps down to a constant (`>`, `>=`) | `p > end`, `p >= end`; a step that borrows ends the loop | The condition |
+| Steps up (`<`, `<=`) | `p < end`, `p <= end`, in order; a step that carries ends the loop; an end past 0xFFFF is 0xFFFF | The condition |
+| Steps down to a constant (`>`, `>=`) | `p > end`, `p >= end`, in order; a step that borrows ends the loop | The condition |
 
 A loop tested in order must index `a[v]` in its first statement, so that `p` stays in memory
-while the loop runs.
+while the loop runs. Its test looks at the high bytes first and at the low bytes only when they
+are the same, and a step written last (nothing after it, as in `k += prime` closing a `while`)
+leaves `p`'s high byte in A, so the test does not load it again. `sieve.c`'s inner loop is
+
+```
+    CLC
+    L0A:
+    LDA #0x00
+    STA [0x80]      // flags[k] = 0
+    LDA 0x80        // k += prime (C is clear here)
+    ADC 0x7A
+    STA 0x80
+    LDA 0x81
+    ADC 0x7B
+    STA 0x81
+    BCS L0B         // past 0xFFFF
+    CMP 0x83        // the end's high byte
+    BCC L0A
+    BNE L0B
+    LDA 0x80
+    CMP 0x82
+    BCC L0A
+    BNE L0B
+    CLC
+    BCC L0A
+L0B:
+```
+
+33 cycles a store while `p`'s page is below the end's (`Benchmarks/Sieve.asm`'s strike takes 44).
+Up: `BCC Lnn`, `BNE Lnn+1`, then the low bytes, `BCC Lnn` (and for `<=` `BNE Lnn+1`, `CLC`,
+`BCC Lnn`); down: `BCC Lnn+1`, `BNE Lnn`, the low bytes, (`BEQ Lnn+1` for `>`) `BCS Lnn`. Every way
+back to the top leaves C as a step's `CLC` (up) or `SEC` (down) would, and the loop sets it so
+before its top, so a step needs neither when nothing that may change C comes before it in the
+body (every line but `LDA`, `STA`, `STZ`, `PHA`, `PLA`, `TXA` and `TYA` sets AsmOut's `Touched`,
+so a label, a branch or a call does too).
 
 A loop stepping up by 1 and tested with `!=` is a **Y loop** when nothing in it uses `Y` (no
 calls, `*`, `/`, `%`, floats, or other `p[i]` with a `char` or constant `i`) and it is in no other
@@ -306,8 +390,8 @@ whether a function keeps a frame) and writes the `uses` lines at the top, so asm
 | Unit | Has | A program uses it if |
 |---|---|---|
 | `CZP` | The zero page names (`unit ZP`) | Always (the others use it) |
-| `CRuntime` | The frames (`FP`, `Enter`, `Leave`, loads and stores), `main`'s arguments, `Allocate` | A function keeps a frame, or `main` has parameters |
-| `CMath` | `*`, `/`, `%` in 16 and 32 bits, native, on the sizes: the `int` ones unsigned (`Mul16U`, `Div16U`, `Mod16U`) with the signed ones making the sizes positive around them; a multiply with the smaller as the multiplier (8 x 8 bits unrolled when both are under 256); a divide that takes only the passes a quotient bit can need (a divisor under 256 a byte at a time with the remainder in A, a first byte under the divisor taken as the remainder and, for a divisor under 128, the last byte's 8 passes unrolled; an `int` divisor of 256 or more 8 passes, the ones a remainder under 128 cannot reach only shifts, none for a dividend under 256) | It has `/`, `%`, or a `*` not made inline |
+| `CRuntime` | The frames (`FP`, the frames' block, loads and stores), `main`'s arguments, `Allocate` | A function keeps a frame, or `main` has parameters |
+| `CMath` | `*`, `/`, `%` in 16 and 32 bits, native, on the sizes: the `int` ones unsigned (`Mul16U`, `Div16U`, `Mod16U`), the signed ones making the sizes positive around them; a multiply with the smaller as the multiplier (8 x 8 bits unrolled when both are under 256); a divide that takes only the passes a quotient bit can need (a divisor under 256 a byte at a time with the remainder in A, a first byte under the divisor taken as the remainder and, for a divisor under 128, the last byte's 8 passes unrolled; an `int` divisor of 256 or more 8 passes, those a remainder under 128 cannot reach only shifts, none for a dividend under 256) | It has `/`, `%`, or a `*` not made inline |
 | `CPrint` | `putchar` and printf's text and conversions (`%d %ld %u %x %X %s %c %%`, a width for `%x`) | It calls `printf` or `putchar` |
 | `CIo` | `getch`, `kbhit`, `millis`, `seconds`, `delay`, `pinMode`, `digitalWrite`, `malloc`, `free` | It calls one of them |
 | `CFile` | `fopen`, `fclose`, `fgetc`, `fputc`, `fread`, `fwrite` (the BIOS's one `FILE*`, [API.md](../../../Docs/API.md#c-style-file-io)) | It calls one of them |
@@ -356,7 +440,15 @@ Tests: `tests/Hopper6502.Bios.Tests/OledUnitTests.cs`.
   stack, and small writing helpers) won back 0.7 KB.
 - A pointer loop's set-up (the end and `p`) is a little larger
   than the index code it replaces.
+- A Y loop that only stores a constant (`sieve.c`'s fill) loads the constant again for each byte
+  (`LDA #0x01`, `STA [p], Y`: 13 cycles a byte, the assembly's 11). Keeping it in A (and testing
+  the page with X) would take 1.4% off the sieve, but its code (about 200 bytes) does not fit
+  below `Tree.treePage` (`cc2` has 97 bytes to spare).
+- The inner loop's end (`a + the bound`) is worked out each time the loop starts, though neither
+  changes in the loop around it.
 - A value that goes to a frame variable (a recursive function's) always passes through `ZP.TOP`.
+- Only a function's tail calls to itself become jumps; a tail call to another function is a call.
+  A call still costs its frame: two moves of `FP` and its arguments' stores ([above](#function-calls)).
 - A call's name is still compared letter by letter with the built-in functions' names (`printf`
   ...), and `main` by its letters: they are not in the name table.
 - Programs with more than 64 functions are not taken.
@@ -366,13 +458,14 @@ Tests: `tests/Hopper6502.Bios.Tests/OledUnitTests.cs`.
 - A large program's `.asm` may not fit in asm's memory ([Asm.md](../../../Docs/Asm.md#open-issues)).
 
 - Compiling: asm takes most of the time (snake.c: cc 0.9 s, asm 3.7 s).
-- cc2 ends at 0x5700, `treePage`, with no byte to spare: more code in cc2 moves `treePage` up a
-  page and leaves the tree 256 bytes less.
 - A variable is known not negative only from its stores in its own function: a parameter, a
-  global, a `while` loop's counter and `v += 1` are signed.
+  global, a `while` loop's counter and `v += 1` stay signed.
+- `CMath`'s unrolled passes make it 0.2 KB larger in a program (`mandel.c` 1,255 bytes, of which
+  `cmain` is 699) and its source larger, which leaves asm on the board less room
+  ([Asm.md](../../../Docs/Asm.md#memory)).
 
 Tests: `tests/Hopper6502.Bios.Tests/CcTests.cs` (the samples, the tools Type, HexDump, ZP and
-Capture, `tests/TestData/C/features.c`, `loops.c` (pointer loops and the loops beside them),
+Capture, `tests/TestData/C/features.c`, `loops.c` (pointer loops and the loops beside them), `ordered.c` (pointer loops tested in order, crossing pages and ending on every byte of one),
 `conds.c` (`&&`, `||` and `!` as branches and as values),
 `mul.c` and `mulcall.c` (multiplies by constants, inline and through `CMath`), `carry.c` (adds
 and subtracts that carry into a high byte), `signs.c` (the unsigned routines only where both

@@ -70,7 +70,7 @@ public class BenchmarkTests
     {
         var m = Machine();
         Report("ls -l /bin (6 files)", Measure(m, "ls -l /bin"), Recorded.Ls);
-        Report("Load /bin/cc (7.5 KB), no arguments", Measure(m, "cc"), Recorded.LoadCc);
+        Report("Load /bin/cc (8.7 KB), no arguments", Measure(m, "cc"), Recorded.LoadCc);
         Report("systest FILL (save 32 x 256 bytes)", Measure(m, "systest FILL W.DAT 32"), Recorded.Save32);
         // cc on a card of its own (CcTests.Card: cc, asm, the C runtime and hello.c in /c), so the
         // others keep the card they were recorded on (ls and loads walk the whole directory)
@@ -184,10 +184,10 @@ public class BenchmarkTests
         public const long Ls20 = 465_061;
         public const long Ls100 = 2_171_215;
         public const long LsLong100 = 3_112_795;
-        public const long LoadCc = 190_460;
+        public const long LoadCc = 208_542;
         public const long Save32 = 900_491;
-        public const long CcHello = 2_934_129;
-        public const long CcHelloImages = 3_088_060;
+        public const long CcHello = 2_955_750;
+        public const long CcHelloImages = 3_109_616;
         public const long RunHello = 56_712;
         public const long Vasm = 310_121;
         public const long VasmSieve = 876_494;
@@ -199,11 +199,11 @@ public class BenchmarkTests
         public const long CFile = 503_675;
         public const long Hex = 21_354_862;
         public const long LoadVasm = 611_348;
-        public const long AsmSieveC = 5_292_728;
-        public const long AsmSnakeC = 30_091_350;
-        public const long AsmFmandelC = 29_200_856;
-        public const long AsmSieveCImages = 5_416_292;
-        public const long AsmSnakeCImages = 24_305_813;
-        public const long AsmFmandelCImages = 20_394_530;
+        public const long AsmSieveC = 5_337_176;
+        public const long AsmSnakeC = 31_313_809;
+        public const long AsmFmandelC = 30_509_183;
+        public const long AsmSieveCImages = 5_460_775;
+        public const long AsmSnakeCImages = 24_301_185;
+        public const long AsmFmandelCImages = 20_912_150;
     }
 }
