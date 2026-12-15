@@ -2,12 +2,12 @@
 
 The v2 BIOS's shell is Unix-style, like Ken's (TTLSim's V6-Unix): lower-case commands,
 case-sensitive names, programs without an extension, and the current folder in the prompt.
-After reset the BIOS clears the screen, prints `system ready` with the BIOS version (`1.5`) and the free memory
+After reset the BIOS clears the screen, prints `system ready` with the BIOS version (`1.6`) and the free memory
 and disk space, then shows the prompt: the current folder, then ` $ `. The disk is the v2 board's CompactFlash card
 (here a 32 MB card):
 
 ```
-system ready 1.5
+system ready 1.6
 memory 54526 bytes free
 disk 33389568 bytes free
 / $ cd bin

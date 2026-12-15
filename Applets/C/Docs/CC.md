@@ -74,7 +74,7 @@ The old cc compiled to a 32-bit stack machine; this one writes 8, 16 and 32-bit 
 | Benchmark | The old cc (a stack machine) | cc | Assembly |
 |---|---:|---:|---:|
 | `sieve.c` | 10.81 s, 2,051 bytes | 0.82 s, 505 bytes | 0.76 s, 285 bytes |
-| `mandel.c` | 16.52 s | 4.26 s, 1,051 bytes | 4.17 s |
+| `mandel.c` | 16.52 s | 3.55 s, 1,068 bytes | 4.17 s |
 
 Figures and tests: [Benchmarks/README.md](../../../Benchmarks/README.md).
 
@@ -279,7 +279,7 @@ whether a function keeps a frame) and writes the `uses` lines at the top, so asm
 |---|---|---|
 | `CZP` | The zero page names (`unit ZP`) | Always (the others use it) |
 | `CRuntime` | The frames (`FP`, `Enter`, `Leave`, loads and stores), `main`'s arguments, `Allocate` | A function keeps a frame, or `main` has parameters |
-| `CMath` | `*`, `/`, `%` in 16 and 32 bits, native: on the sizes, the smaller as the multiplier (8 x 8 bits when both are under 256), a one-byte remainder in A when the divisor is under 256, leading zero bytes of a dividend skipped | It has `/`, `%`, or a `*` not made inline |
+| `CMath` | `*`, `/`, `%` in 16 and 32 bits, native: on the sizes, the smaller as the multiplier (8 x 8 bits when both are under 256), a divide that takes only the passes a quotient bit can need (a divisor under 256 a byte at a time with the remainder in A, leading zero bytes skipped and a first byte under the divisor taken as the remainder; an `int` divisor of 256 or more 8 passes, none for a dividend under 256) | It has `/`, `%`, or a `*` not made inline |
 | `CPrint` | `putchar` and printf's text and conversions (`%d %ld %u %x %X %s %c %%`, a width for `%x`) | It calls `printf` or `putchar` |
 | `CIo` | `getch`, `kbhit`, `millis`, `seconds`, `delay`, `pinMode`, `digitalWrite`, `malloc`, `free` | It calls one of them |
 | `CFile` | `fopen`, `fclose`, `fgetc`, `fputc`, `fread`, `fwrite` (the BIOS's one `FILE*`, [API.md](../../../Docs/API.md#c-style-file-io)) | It calls one of them |

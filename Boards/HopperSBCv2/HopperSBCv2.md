@@ -327,9 +327,9 @@ can. U2 and U3 sit in 0.3" sockets: the CY7C199 in its 0.3" DIP (CY7C199-15PC, C
 | GALs (U5, U6) | SRAM (U2, U3) | Top clock | Can | Burn |
 |---------------|---------------|----------:|----:|------|
 | GAL22V10D-7 or ATF22V10C-7 | CY7C199-15 | 14.3 MHz | **14 MHz** | `hopper-bios-14mhz.bin` |
-| GAL22V10D-7 or ATF22V10C-7 | CY7C199-35 | 11.9 MHz | 10 MHz | `hopper-bios-8mhz.bin` |
-| GAL22V10D-10 or ATF22V10C-10 | CY7C199-15 | 10.9 MHz | 10 MHz | `hopper-bios-8mhz.bin` |
-| GAL22V10D-10 or ATF22V10C-10 | CY7C199-35 | 10.9 MHz | 10 MHz | `hopper-bios-8mhz.bin` |
+| GAL22V10D-7 or ATF22V10C-7 | CY7C199-35 | 11.9 MHz | 10 MHz | `hopper-bios-10mhz.bin` |
+| GAL22V10D-10 or ATF22V10C-10 | CY7C199-15 | 10.9 MHz | 10 MHz | `hopper-bios-10mhz.bin` |
+| GAL22V10D-10 or ATF22V10C-10 | CY7C199-35 | 10.9 MHz | 10 MHz | `hopper-bios-10mhz.bin` |
 | GAL22V10D-15 or ATF22V10C-15 | either | none | **never** | |
 
 An ATF22V10C-7 (tsu 3.5 ns, not 4.5) also runs the -35s at 12 MHz, with the 14 MHz BIOS.
@@ -381,13 +381,14 @@ refused) and the CY7C199-35's write figures (no -35 sheet is in hand).
 |----:|------|-----------|-------------------|
 | 14 MHz | `hopper-bios-14mhz.bin` | fitted | nothing: as designed |
 | 12 MHz | `hopper-bios-14mhz.bin` | fitted | the 1 ms tick is 1.17 ms: time reads 14 % slow |
-| 10 MHz | `hopper-bios-8mhz.bin` | fitted | the tick is 0.8 ms: time runs 25 % fast |
+| 10 MHz | `hopper-bios-10mhz.bin` | fitted | nothing: its own build |
 | 8 MHz | `hopper-bios-8mhz.bin` | open (fitted works, slower) | nothing: the bring-up clock |
 
 - **J1 fitted above 8 MHz.** Open, the ROM gets 2 waits: 10 MHz leaves 2.5 ns (-7 GALs) or none
   (-10), and the CF strobe is short above 12 MHz. Fitted is safe at every clock.
 - **Only the tick needs the build.** The BIOS knows the clock only for the VIA's 1 ms tick
-  (`BIOS/Time.asm`) and the CF time-out (2 s at 14 MHz, longer when slower). Serial keeps its
+  (`BIOS/Time.asm`) and the CF time-out (2 s in the 14 and 10 MHz builds; the 8 MHz build's is
+  longer). Serial keeps its
   own crystal (115200 at any clock); the wait counts are in cycles, so every strobe only grows.
 
 ## Simulation

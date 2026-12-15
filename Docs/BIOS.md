@@ -10,17 +10,17 @@ if it stops fitting.
 
 | Board | Symbols | Disk | Console | Image | Free below the vectors |
 |-------|---------|------|---------|------:|------:|
-| **v2** | `CPU_14MHZ` (or `CPU_8MHZ` at bring-up), `W65C22_VIA`, `UART_16C550` | CompactFlash, with folders | TL16C550C, 115200 baud, RTS/CTS | 7,922 bytes | 264 bytes |
+| **v2** | `CPU_14MHZ` (or `CPU_10MHZ` for slower parts, `CPU_8MHZ` at bring-up), `W65C22_VIA`, `UART_16C550` | CompactFlash, with folders | TL16C550C, 115200 baud, RTS/CTS | 7,922 bytes | 264 bytes |
 
 The v3 board ([Board3V3.md](Research/Board3V3.md)) has its
 own copy of the BIOS in `BIOS/V3/`, with its own copy of `Interface/`, kept as it is until the v3
 work starts; it is described below under [v3](#v3).
 
-**Version.** The v2 BIOS is version **1.5**, shown at boot as `system ready 1.5`. The version is
+**Version.** The v2 BIOS is version **1.6**, shown at boot as `system ready 1.6`. The version is
 in one place, the `SystemReady` string in `BIOS/Messages.asm`, and is bumped by hand (the minor
 number, or the major one for a change that breaks applets) when a BIOS change lands on main.
 Programs cannot read it. The IDE's Real Board Console shows the version the repository would build
-(`Repository BIOS 1.5`), to compare with the board's banner. The v3 BIOS has no version.
+(`Repository BIOS 1.6`), to compare with the board's banner. The v3 BIOS has no version.
 
 It provides everything in [API.md](API.md) (every call, including the C-style file calls and the
 folder calls), the shell in [Shell.md](Shell.md) and the file system with folders in
@@ -67,8 +67,10 @@ What the ROM holds (bytes, code and data):
 
 Build symbols set in `BIOS.asm`: `CPU_65C02S`, `ROM_8K` and `HOPPER_BIOS` (the reset code seeds
 the dispatch vector). Every feature is always built in: there are no optional parts to switch off.
-The assembler's board symbols `CPU_14MHZ` or `CPU_8MHZ` (or `CPU_1MHZ`/`CPU_2MHZ`/`CPU_4MHZ`) set
-the timer period. The assembler has no `#elif`, so such choices are written as nested `#if` / `#else`.
+The assembler's board symbols `CPU_14MHZ`, `CPU_10MHZ` or `CPU_8MHZ` (or `CPU_1MHZ`/`CPU_2MHZ`/`CPU_4MHZ`) set
+the timer period; `CPU_10MHZ` also sets the CF time-out's poll count. The board page offers the
+14, 10 and 8 MHz builds; which one a board takes is in
+[HopperSBCv2.md](../Boards/HopperSBCv2/HopperSBCv2.md#slower-parts-and-other-clocks). The assembler has no `#elif`, so such choices are written as nested `#if` / `#else`.
 
 ## Start-up
 
@@ -81,7 +83,7 @@ The reset code runs `CLD`, sets the stack and points `ZP.BIOSDISPATCH` at the di
 2. clears `FLAGS`, `LastError` and the command line;
 3. resets the 16550 (divisor 1 = 115200 baud, 8-N-1, FIFOs, automatic RTS/CTS, receive
    interrupt) and the receive buffer;
-4. starts VIA timer 1 in free-run mode (1 ms: 14000 cycles at 14 MHz, 8000 at 8 MHz) and clears the ticks;
+4. starts VIA timer 1 in free-run mode (1 ms: 14000 cycles at 14 MHz, 10000 at 10 MHz, 8000 at 8 MHz) and clears the ticks;
 5. sets the top of RAM to `0xE000` (the BIOS's copy is above it) and makes the heap (`0x0B00` to the top of RAM);
 6. looks for the card (the board has no card detect: with no card the status reads `0xFF`, or the
    device register does not keep `0xE0`), sets it to 8-bit transfers (SET FEATURES `0x01`) and
@@ -175,7 +177,7 @@ a program leaves behind, or a load that fails part way, survives into the next c
 
 `CompactFlash.asm` drives the card in 8-bit True IDE mode on ZP `0xE0`-`0xE7` (`/CS0` only),
 one sector per command, 16-bit LBA (`LBA2` = 0, device `0xE0`). Every command waits for BSY to
-clear (a poll count of about 2 s at 14 MHz, as interrupts may be off at boot) and checks ERR and
+clear (a poll count of about 2 s at 14 and at 10 MHz, as interrupts may be off at boot) and checks ERR and
 DRQ; a failure is `EEPROMError` (`disk error`). Reading a sector costs about 21 cycles a byte at
 14 MHz with the board's 7 wait states per CF access. The file system above it keeps one
 512-byte `SectorBuffer` (`0x0800`) as a write-back cache for table, directory and header sectors
@@ -286,7 +288,7 @@ It differs in these ways:
   assemble. It prints the cycles `time` adds.
 - `CommandTests` runs the programs of `Applets/Commands` (`ls`, `pwd`, `mkdir`, `rmdir`, `rm`,
   `mv`, `cp`, `cat`, `df`, `time`) from `/bin`.
-- `BootTests`, `ShellTests`, `HexTests`, `FileSystemTests`, `AppletTests` and `BenchmarkTests` cover boot (also at 8 MHz, without a card, unformatted), the RAM copy's write protection,
+- `BootTests`, `ShellTests`, `HexTests`, `FileSystemTests`, `AppletTests` and `BenchmarkTests` cover boot (also at 10 and 8 MHz, with the 1 ms tick at each; without a card, unformatted), the RAM copy's write protection,
   every shell command, `format`, `hex` uploads (including CC, larger than 32 KB, and the RTS/CTS pause
   with nothing lost), the file system's limits and failures (disk full, 1024 entries, half-sector
   saves, a save cut off by a power failure and an abandoned upload freed at the next call, a card

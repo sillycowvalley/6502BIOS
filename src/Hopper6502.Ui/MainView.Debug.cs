@@ -786,12 +786,13 @@ public partial class MainView
         else Report($"The board is the {HopperBoard.NameOf(board)}.");
     }
 
-    private void OnClockChanged(object? sender, RoutedEventArgs e) => ChooseClock(ReferenceEquals(sender, Clock8Menu) ? 8 : 14);
+    private void OnClockChanged(object? sender, RoutedEventArgs e) =>
+        ChooseClock(ReferenceEquals(sender, Clock8Menu) ? 8 : ReferenceEquals(sender, Clock10Menu) ? 10 : 14);
 
-    /// <summary>Debug → Clock (v2): 14 or 8 MHz.</summary>
+    /// <summary>Debug → Clock (v2): 14, 10 or 8 MHz.</summary>
     internal void ChooseClock(int megahertz)
     {
-        Settings.V2ClockMHz = megahertz == 8 ? 8 : 14;
+        Settings.V2ClockMHz = megahertz is 8 or 10 ? megahertz : 14;
         ShowBoardChoice();
         if (session != null && session.HasCard && (session.ClockHz != Settings.V2ClockHz || session.FastJumper != Settings.V2FastJumperFitted))
             Report("The clock takes effect the next time the program starts.");
@@ -799,7 +800,7 @@ public partial class MainView
 
     private void OnFastJumper(object? sender, RoutedEventArgs e) => ChooseFastJumper(FastJumperMenu.IsChecked);
 
-    /// <summary>Debug → Clock (v2) → FAST Jumper Fitted (8 MHz only: 14 MHz always has it).</summary>
+    /// <summary>Debug → Clock (v2) → FAST Jumper Fitted (8 MHz only: 14 and 10 MHz always have it).</summary>
     internal void ChooseFastJumper(bool fitted)
     {
         Settings.V2FastJumper = fitted;
@@ -814,7 +815,8 @@ public partial class MainView
         bool v2 = Settings.Board == BoardModel.V2;
         BoardV2Menu.IsChecked = v2;
         BoardV3Menu.IsChecked = Settings.Board == BoardModel.V3;
-        Clock14Menu.IsChecked = Settings.V2ClockMHz != 8;
+        Clock14Menu.IsChecked = Settings.V2ClockMHz is not (8 or 10);
+        Clock10Menu.IsChecked = Settings.V2ClockMHz == 10;
         Clock8Menu.IsChecked = Settings.V2ClockMHz == 8;
         FastJumperMenu.IsChecked = Settings.V2FastJumperFitted;
         FastJumperMenu.IsEnabled = Settings.V2ClockMHz == 8;
