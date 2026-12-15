@@ -7,7 +7,7 @@ the language) to Hopper Assembly, and `asm` ([Asm.md](../../../Docs/Asm.md)) mak
 /usr/src/c $ cc sieve
 Compiling sieve.c
 Wrote sieve.asm
-/usr/src/c/sieve: 475 bytes
+/usr/src/c/sieve: 505 bytes
 /usr/src/c $ sieve
 ```
 
@@ -36,7 +36,7 @@ there (turbo makes it before a compile), cc, cc2 and asm also write their error 
 
 The `Lexer`, `Parser` and `AST` units build the tree (in `cc`); `AsmGen.asm` writes the program
 through `AsmOut.asm`, which tidies it as it goes ([below](#the-peephole-window)) (in `cc2`). The
-`.asm` it writes can be read and changed. `cc` is 7.9 KB (8,086 bytes), `cc2` 18.8 KB (19,214).
+`.asm` it writes can be read and changed. `cc` is 7.9 KB (8,086 bytes), `cc2` 19.0 KB (19,416).
 
 ## Two programs
 
@@ -73,7 +73,7 @@ The old cc compiled to a 32-bit stack machine; this one writes 8, 16 and 32-bit 
 
 | Benchmark | The old cc (a stack machine) | cc | Assembly |
 |---|---:|---:|---:|
-| `sieve.c` | 10.81 s, 2,051 bytes | 0.90 s, 475 bytes | 0.76 s, 285 bytes |
+| `sieve.c` | 10.81 s, 2,051 bytes | 0.82 s, 505 bytes | 0.76 s, 285 bytes |
 | `mandel.c` | 16.52 s | 3.55 s, 1,068 bytes | 3.08 s, 792 bytes |
 
 Figures and tests: [Benchmarks/README.md](../../../Benchmarks/README.md).
@@ -182,33 +182,52 @@ and the loop is tested at its bottom, jumping back to its top (`Lnn:`; `break` g
 | Steps down to a constant (`>`, `>=`) | `p > end`, `p >= end`; a step that borrows ends the loop | The condition |
 
 A loop tested in order must index `a[v]` in its first statement, so that `p` stays in memory
-while the loop runs. A loop stepping up by 1 and tested with `!=` keeps `p`'s low byte in `Y`
-(`[p], Y`, `INY`, `CPY`) when nothing in it uses `Y` (no calls, `*`, `/`, `%`, floats, or other
-`p[i]` with a `char` or constant `i`), and it is in no other such loop. `v` is worked out after
-the loop only if code after it may read it (a later `for` that sets `v` first does not).
+while the loop runs.
 
-planFrames counts the pointer loops nested in each function and gives the function 4 zero page
-bytes after its variables for each level (at most 4 levels). In `sieve.c` all three loops are
-pointer loops; the fill loop is
+A loop stepping up by 1 and tested with `!=` is a **Y loop** when nothing in it uses `Y` (no
+calls, `*`, `/`, `%`, floats, or other `p[i]` with a `char` or constant `i`) and it is in no other
+Y loop. Before it, the base moves so that its page ends at the end: `p`'s low byte becomes the
+end's, and `p`'s high byte and `Y` hold the rest (`[p], Y` is still `a[v]`). The loop then goes on
+while `Y` does not wrap to 0, and only then looks at the page: 5 cycles a step, not 11. A `for`'s
+`v++` writes only `INY`, and its test finishes the step; a step elsewhere is written in full and
+the test starts with `TYA`. The end's low byte then holds `q`, the end's low byte less `a`'s, and
+one more zero page byte of the function `-(a's high byte + q's borrow)`, so `v = Y + q` costs what
+`v = p - a` did (`CLC`, `TYA`, `ADC q`, `STA`, `LDA p+1`, `ADC`, `STA`).
+
+`v` is worked out after the loop only if code after it may read it (a later `for` that sets `v`
+first does not). planFrames counts the pointer loops nested in each function and gives the
+function 4 zero page bytes after its variables for each level (at most 4 levels), and one more
+for a Y loop. In `sieve.c` all three loops are pointer loops, and the fill and the scan are Y
+loops; the fill loop is
 
 ```
-    LDY 0x70        // Y = flags' low byte, p = its page
-    STZ 0x80
+    SEC             // Y and p: flags - the end's low byte; p's low byte the end's
+    LDA 0x70
+    SBC 0x7E
+    TAY
     LDA 0x71
-    STA 0x81
+    SBC #0x00
+    STA 0x7D
+    LDA 0x7E
+    STA 0x7C
+    SEC             // q and -(a's high byte + borrow), for v
+    SBC 0x70
+    STA 0x7E
+    LDA #0x00
+    SBC 0x71
+    STA 0x84
     {
-        L00:
+        L04:
         LDA #0x01
-        STA [0x80], Y
+        STA [0x7C], Y
         INY
-        if (Z) { INC 0x81 }
-        CPY 0x82        // the end: flags + 8191
-        BNE L00
-        LDA 0x81
-        CMP 0x83
-        BNE L00
+        BNE L04
+        INC 0x7D
+        LDA 0x7D
+        CMP 0x7F    // the end's page: flags + 8191
+        BNE L04
     }
-    L01:
+    L05:
 ```
 
 ## Ctrl+C
