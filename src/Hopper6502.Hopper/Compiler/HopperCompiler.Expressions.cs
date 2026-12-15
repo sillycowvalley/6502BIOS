@@ -93,7 +93,7 @@ public sealed partial class HopperCompiler
             return new RecordMemberNamed(m.Target, member);
         }
         if (receiver.Kind == TypeKind.String && m.Name == "Length") return new BuiltinNamed(OpCode.SLEN, m.Target);
-        if (receiver.Kind == TypeKind.Array && m.Name == "Count") return new BuiltinNamed(OpCode.ACNT, m.Target);
+        if (receiver.Kind is TypeKind.Array or TypeKind.List && m.Name == "Count") return new BuiltinNamed(OpCode.ACNT, m.Target);
         if (unitsByName.TryGetValue(receiver.UnitName, out var typeUnit) && typeUnit.Methods.TryGetValue(m.Name, out var members))
         {
             var property = members.FirstOrDefault(x => x.Decl.IsProperty && x.Params.Count == 1 && x.Params[0].Type.SameAs(receiver));
@@ -551,7 +551,7 @@ public sealed partial class HopperCompiler
                 return t.Kind switch
                 {
                     TypeKind.String => HType.Char,
-                    TypeKind.Array => t.Element!,
+                    TypeKind.Array or TypeKind.List => t.Element!,
                     _ => throw Error(ix.Place, $"a {t} cannot be indexed"),
                 };
             }
@@ -877,6 +877,12 @@ public sealed partial class HopperCompiler
                     Emit(ix.Target, null);
                     EmitIndex(ix.Index);
                     e.Op(OpCode.SGET);
+                }
+                else if (target.Kind == TypeKind.List)
+                {
+                    Emit(ix.Target, null);
+                    EmitIndex(ix.Index);
+                    e.Op(OpCode.LGET, target.ListKind);
                 }
                 else if (!IsArrayVariable(ix.Target))
                 {

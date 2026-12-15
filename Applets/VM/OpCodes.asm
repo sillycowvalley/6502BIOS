@@ -161,6 +161,13 @@ unit OpCodes
         RGET     = 0x32,
         RSETL    = 0x34,
         RSETG    = 0x36,
+        LNEW     = 0x38,
+        LGET     = 0x3A,
+        LSET     = 0x3C,
+        LAPP     = 0x3E,
+        LINS     = 0x40,
+        LREM     = 0x42,
+        LCLR     = 0x44,
     }
 
     // What follows an opcode (src/Hopper6502.Hopper/OpCode.cs's Operand)
@@ -305,6 +312,13 @@ unit OpCodes
         ExtOpCode.RGET,  Arguments.Byte | Arguments.Extended,     4, 'R','G','E','T',
         ExtOpCode.RSETL, Arguments.ByteByte | Arguments.Extended, 5, 'R','S','E','T','L',
         ExtOpCode.RSETG, Arguments.AddressByte | Arguments.Extended, 5, 'R','S','E','T','G',
+        ExtOpCode.LNEW,  Arguments.Byte | Arguments.Extended,     4, 'L','N','E','W',
+        ExtOpCode.LGET,  Arguments.Byte | Arguments.Extended,     4, 'L','G','E','T',
+        ExtOpCode.LSET,  Arguments.Byte | Arguments.Extended,     4, 'L','S','E','T',
+        ExtOpCode.LAPP,  Arguments.Byte | Arguments.Extended,     4, 'L','A','P','P',
+        ExtOpCode.LINS,  Arguments.Byte | Arguments.Extended,     4, 'L','I','N','S',
+        ExtOpCode.LREM,  Arguments.Byte | Arguments.Extended,     4, 'L','R','E','M',
+        ExtOpCode.LCLR,  Arguments.Byte | Arguments.Extended,     4, 'L','C','L','R',
         OpCode.PUSHC,    Arguments.Address,  5, 'P','U','S','H','C',
         OpCode.JEQ,      Arguments.Relative, 3, 'J','E','Q',
         OpCode.JNE,      Arguments.Relative, 3, 'J','N','E',

@@ -1,7 +1,7 @@
 namespace Hopper6502.Hopper.Compiler;
 
 /// <summary>The kinds of value stage 1 compiles (Reggie-16's Hopper_Language.md §3.1).</summary>
-public enum TypeKind { Void, Bool, Byte, Char, UInt, Int, Long, String, Array, Enum, Flags, Record }
+public enum TypeKind { Void, Bool, Byte, Char, UInt, Int, Long, String, Array, Enum, Flags, Record, List }
 
 /// <summary>
 /// A type: a kind; for an array its element type and its size (0 for <c>T[]</c>); for an enum or
@@ -20,8 +20,13 @@ public sealed record HType(TypeKind Kind, HType? Element = null, int Size = 0, s
 
     public static HType ArrayOf(HType element, int size) => new(TypeKind.Array, element, size);
 
+    public static HType ListOf(HType element) => new(TypeKind.List, element);
+
     /// <summary>An enum or flags type: <paramref name="unit"/>.<paramref name="name"/>.</summary>
     public static HType Named(TypeKind kind, string unit, string name) => new(kind, Name: unit + "." + name);
+
+    /// <summary>A list's elements' kind for the VM: 1 a word, 2 a long, 3 an object.</summary>
+    public int ListKind => Element!.Kind == TypeKind.Long ? 2 : Element.IsObject ? 3 : 1;
 
     /// <summary>An enum or flags type.</summary>
     public bool IsEnum => Kind is TypeKind.Enum or TypeKind.Flags;
@@ -30,7 +35,7 @@ public sealed record HType(TypeKind Kind, HType? Element = null, int Size = 0, s
     public int Slots => Kind == TypeKind.Long ? 2 : Kind == TypeKind.Void ? 0 : 1;
 
     /// <summary>A heap object: the variable holds it and lets it go.</summary>
-    public bool IsObject => Kind is TypeKind.String or TypeKind.Array or TypeKind.Record;
+    public bool IsObject => Kind is TypeKind.String or TypeKind.Array or TypeKind.Record or TypeKind.List;
 
     public bool IsNumeric => Kind is TypeKind.Byte or TypeKind.UInt or TypeKind.Int or TypeKind.Long;
 
@@ -48,6 +53,7 @@ public sealed record HType(TypeKind Kind, HType? Element = null, int Size = 0, s
         TypeKind.Long => "Long",
         TypeKind.String => "String",
         TypeKind.Array => "Array",
+        TypeKind.List => "List",
         TypeKind.Enum or TypeKind.Flags or TypeKind.Record => Name![..Name!.IndexOf('.')],
         _ => "",
     };
@@ -57,6 +63,7 @@ public sealed record HType(TypeKind Kind, HType? Element = null, int Size = 0, s
     {
         if (Kind != other.Kind) return false;
         if (IsEnum || Kind == TypeKind.Record) return Name == other.Name;
+        if (Kind == TypeKind.List) return Element!.SameAs(other.Element!);
         if (Kind != TypeKind.Array) return true;
         return Element!.SameAs(other.Element!) && (Size == other.Size || Size == 0 || other.Size == 0);
     }
@@ -64,6 +71,7 @@ public sealed record HType(TypeKind Kind, HType? Element = null, int Size = 0, s
     public override string ToString() => Kind switch
     {
         TypeKind.Array => Element + "[" + (Size > 0 ? Size.ToString() : "") + "]",
+        TypeKind.List => "<" + Element + ">",
         TypeKind.Enum or TypeKind.Flags or TypeKind.Record => Name!,
         _ => Kind.ToString().ToLowerInvariant(),
     };

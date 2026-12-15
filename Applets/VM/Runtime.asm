@@ -15,6 +15,7 @@ unit Runtime
     friend Services;
     friend IntMath;
     friend LongMath;
+    friend Lists;
 
     const byte vmSlots  = 0x59;          // 0x59..0x74 (Services: 0x75..0x7F)
 
@@ -121,7 +122,7 @@ unit Runtime
             LDA extJumps, Y
             STA extTable, Y
             INY
-            CPY # (ExtOpCode.RSETG + 2)
+            CPY # (ExtOpCode.LCLR + 2)
             if (Z) { break; }
         }
         LDA #0x6C                // JMP [abs]
@@ -142,6 +143,11 @@ unit Runtime
     Conversion()
     {
         LDA # 0x08
+        Fault();
+    }
+    ListIndex()
+    {
+        LDA # 0x01
         Fault();
     }
     ArrayIndex()
@@ -2278,6 +2284,67 @@ RSETG:
             LDA [G0], Y
             STA O0H
             recordSet();
+            LDY PCY
+            Next();
+LNEW:
+            // a new empty list of the operand's kind
+            Fetch();
+            STA T3
+            STY PCY
+            Lists.New();
+            DEX
+            LDA O1L
+            STA VSLO, X
+            LDA O1H
+            STA VSHI, X
+            LDY PCY
+            Next();
+LGET:
+            Fetch();
+            STA T3
+            STY PCY
+            Lists.Slots();
+            Lists.Get();
+            LDY PCY
+            Next();
+LSET:
+            Fetch();
+            STA T3
+            STY PCY
+            Lists.Slots();
+            Lists.Set();
+            LDY PCY
+            Next();
+LAPP:
+            Fetch();
+            STA T3
+            STY PCY
+            Lists.Slots();
+            Lists.Append();
+            LDY PCY
+            Next();
+LINS:
+            Fetch();
+            STA T3
+            STY PCY
+            Lists.Slots();
+            Lists.Insert();
+            LDY PCY
+            Next();
+LREM:
+            Fetch();
+            STA T3
+            STY PCY
+            Lists.Slots();
+            Lists.Remove();
+            LDY PCY
+            Next();
+LCLR:
+            Fetch();
+            STA T3
+            STY PCY
+            Lists.Slots();
+            Lists.Clear();
             LDY PCY
             Next();
 HALT:

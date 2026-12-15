@@ -234,6 +234,30 @@ public class HopperCompilerTests
         Refused(body, message, Records);
     }
 
+    [Theory]
+    [InlineData("<int> l;", "LNEW 1\n    STLR 0")]
+    [InlineData("<string> l;\n l.Append(\"x\");", "PUSHLA 0\n    PUSHC Str.1\n    LAPP 3")]
+    [InlineData("<long> l;\n long v = l[0];", "LGET 2")]
+    [InlineData("<int> l;\n l[1] = 5;", "PUSHLA 0\n    PUSHI1\n    PUSHIB 5\n    LSET 1")]
+    [InlineData("<int> l;\n uint n = l.Count;", "ACNT")]
+    [InlineData("< <int> > l;", "LNEW 3")]
+    public void ListsCompile(string body, string code)
+    {
+        string vasm = System.Text.RegularExpressions.Regex.Replace(Compiles(body).Vasm, "    ;[^\n]*", "");
+        Assert.Contains(code, vasm);
+    }
+
+    [Theory]
+    [InlineData("<int> l;\n l.Append();", "Append takes 1 argument")]
+    [InlineData("<int> l;\n Change(l);", "a value parameter's list may not be changed")]
+    [InlineData("<int, string> d;", "dictionaries are not supported yet")]
+    [InlineData("<int[3]> a;", "a list's elements are not arrays")]
+    [InlineData("<int> l;\n l.Append(\"x\");", "does not convert to int")]
+    public void ListMistakesAreRefused(string body, string message)
+    {
+        Refused(body, message, "    Change(<int> l) { l.Append(1); }\n");
+    }
+
     [Fact]
     public void AMissingUnitIsNamed()
     {
