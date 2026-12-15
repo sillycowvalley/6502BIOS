@@ -114,6 +114,7 @@ unit AsmGen
         GlobalL = 5,  // lOffset + k (a binary operation's left side)
         LocalL = 6,   // [CRuntime.FP], Y with Y = lOffset + k
         GlobalD = 7,  // dOffset + k (where an assignment's result goes)
+        Stack  = 8,   // the 6502 stack, lowest byte first (a binary operation's left side: PLA)
     }
 
     enum Cond
@@ -179,8 +180,12 @@ unit AsmGen
     const string tBvc      = "BVC +2";
     const string tLow      = " % 256)";
     const string tHigh     = " / 256)";
-    const string tEnter    = "CRuntime.Enter";
-    const string tLeave    = "CRuntime.Leave";
+    // FP's move, inline (13 cycles, not a call's 25 to 31): CLC, LDA 0x5A (CRuntime.FPL), ADC #n,
+    // STA 0x5A, then INC 0x5B (FPH) on a carry (up n bytes) or DEC on none (down 256 - n)
+    const string tFrameA   = "CLC\nLDA 0x5A\nADC #";
+    const string tFrameB   = "\nSTA 0x5A\nif (";
+    const string tFrameUp  = "C) { INC 0x5B }";
+    const string tFrameDown= "NC) { DEC 0x5B }";
     const string tLoad16   = "CRuntime.Load16";
     const string tLoad32   = "CRuntime.Load32";
     const string tStore16  = "CRuntime.Store16";
@@ -489,14 +494,8 @@ unit AsmGen
     // Writes "LDA #A" (hexadecimal).
     ldaImm()
     {
-        PHA
         LDX #Op.Lda
-        mnem();
-        LDA #'#'
-        AsmOut.Char();
-        PLA
-        AsmOut.Byte();
-        AsmOut.NewLine();
+        opImm();
     }
 
     // Writes "LDA #A" (decimal).
@@ -2082,9 +2081,7 @@ unit AsmGen
             TSX
             LDA 0x0102, X
             genAs();
-            width();
-            pullNext();
-            LDA #Src.Next
+            LDA #Src.Stack          // the left side comes back byte by byte (PLA)
             STA gLeft
             LDA #Src.Top
             STA gRight
@@ -2140,11 +2137,20 @@ unit AsmGen
             }
             LDA gK
             LDX gLeft
-            prep();
-            LDY #Op.Lda
-            LDA gK
-            LDX gLeft
-            opSideY();
+            CPX #Src.Stack
+            if (Z)
+            {
+                LDX #Op.Pla
+                opLine();
+            }
+            else
+            {
+                prep();
+                LDY #Op.Lda
+                LDA gK
+                LDX gLeft
+                opSideY();
+            }
             LDA gK
             LDX gRight
             prep();
@@ -2380,12 +2386,8 @@ unit AsmGen
             LDA #3
             opTopX();
             LDX #Op.Eor
-            mnem();
-            LDA #'#'
-            AsmOut.Char();
             LDA #0x80
-            AsmOut.Byte();
-            AsmOut.NewLine();
+            opImm();
             LDX #Op.Sta
             LDA #3
             opTopX();
@@ -2567,13 +2569,9 @@ unit AsmGen
             LDX srcKind
             opSideY();
             LDX #Op.Sbc
-            mnem();
-            LDA #'#'
-            AsmOut.Char();
             LDA gK
             if (Z) { LDA #1 } else { LDA #0 }
-            AsmOut.Byte();
-            AsmOut.NewLine();
+            opImm();
             LDY #Op.Sta
             LDA gK
             LDX srcKind
@@ -2854,12 +2852,8 @@ unit AsmGen
         if (Z)
         {
             LDX #Op.Ldy
-            mnem();
-            LDA #'#'
-            AsmOut.Char();
             LDA srcValue0
-            AsmOut.Byte();
-            AsmOut.NewLine();
+            opImm();
             return;
         }
         CMP #Src.Global
@@ -3754,12 +3748,8 @@ unit AsmGen
         LDY #(tBvc / 256)
         line();
         LDX #Op.Eor
-        mnem();
-        LDA #'#'
-        AsmOut.Char();
         LDA #0x80
-        AsmOut.Byte();
-        AsmOut.NewLine();
+        opImm();
     }
 
     swapSides()
@@ -4044,10 +4034,7 @@ unit AsmGen
                 if (Z)
                 {
                     LDA gTemp
-                    ldaDec();
-                    LDA #(tEnter % 256)
-                    LDY #(tEnter / 256)
-                    callLine();
+                    enter();
                 }
                 LDA #Src.Local
             }
@@ -4174,7 +4161,7 @@ unit AsmGen
     }
 
     // A tail call to another function: its caller's frame goes before the callee's arguments are
-    // stored (FP moves by the frame's bytes less the callee's parameters', gTemp, if it keeps a frame)
+    // stored (FP moves once by the frame's bytes less the callee's parameters', gTemp, if it keeps a frame)
     tailFrame()
     {
         LDA #0
@@ -4182,22 +4169,10 @@ unit AsmGen
         if (Z) { LDA gTemp }
         EOR #0xFF
         SEC
-        ADC frameAll                // frameAll - the parameters (C clear: less)
+        ADC frameAll                // frameAll - the parameters (C clear: less, A = 256 - n)
         if (Z) { return; }
-        if (C)
-        {
-            ldaDec();
-            LDA #(tLeave % 256)
-            LDY #(tLeave / 256)
-            callLine();
-            return;
-        }
-        EOR #0xFF
-        INC A
-        ldaDec();
-        LDA #(tEnter % 256)
-        LDY #(tEnter / 256)
-        callLine();
+        if (C) { CLC } else { SEC } // up, or down
+        frameMove();
     }
 
     // The built-in function A with its first argument in IDX. Out: A = its type
@@ -5283,15 +5258,41 @@ unit AsmGen
         line();
     }
 
-    // LDA #frameAll, CRuntime.Leave() (if there is a frame)
+    // FP up by frameAll (if there is a frame), inline
     leave()
     {
         LDA frameAll
         if (Z) { return; }
-        ldaDec();
-        LDA #(tLeave % 256)
-        LDY #(tLeave / 256)
-        callLine();
+        CLC
+        frameMove();
+    }
+
+    // FP down by A bytes (1..255), inline
+    enter()
+    {
+        EOR #0xFF
+        INC A
+        SEC
+        frameMove();
+    }
+
+    // Writes FP's move: ADC #A, then DEC FPH on no carry if C (down), else INC FPH on a carry
+    frameMove()
+    {
+        PHP
+        PHA
+        LDA #(tFrameA % 256)
+        LDY #(tFrameA / 256)
+        AsmOut.Text();
+        PLA
+        AsmOut.Decimal();
+        LDA #(tFrameB % 256)
+        LDY #(tFrameB / 256)
+        AsmOut.Text();
+        PLP
+        if (C) { LDA #(tFrameDown % 256) LDY #(tFrameDown / 256) }
+        else   { LDA #(tFrameUp % 256) LDY #(tFrameUp / 256) }
+        line();
     }
 
     // ---------------------------------------------------------------- pointer loops
@@ -7670,13 +7671,7 @@ unit AsmGen
             line();
         }
         LDA frameLocals
-        if (NZ)
-        {
-            ldaDec();
-            LDA #(tEnter % 256)
-            LDY #(tEnter / 256)
-            callLine();
-        }
+        if (NZ) { enter(); }
         LDA tailLabel
         CMP #0xFF
         if (NZ) { labelLine(); }

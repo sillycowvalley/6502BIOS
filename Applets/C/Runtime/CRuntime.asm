@@ -15,7 +15,7 @@ unit CRuntime
     const byte sysMemAllocateRaw = 0x82;
 
     const byte crtSlots  = 0x5A;
-    const byte FP        = crtSlots+0;   // the current frame
+    const byte FP        = crtSlots+0;   // the current frame (cc2 writes its moves as 0x5A, 0x5B)
     const byte FPL       = crtSlots+0;
     const byte FPH       = crtSlots+1;
     const byte stack     = crtSlots+2;   // the frames' block
@@ -67,7 +67,9 @@ unit CRuntime
         LDX #sysMemFree bios();
     }
 
-    // A function's start: makes room for A bytes of locals.
+    // Makes room for A bytes (main's arguments). A compiled function moves FP itself, inline:
+    // CLC, LDA FPL, ADC #n, STA FPL, then INC FPH on a carry (its end: up by its frame's n bytes)
+    // or DEC FPH on none (a call's arguments or its locals: down by 256 - n).
     Enter()
     {
         STA crtTemp
@@ -76,15 +78,6 @@ unit CRuntime
         SBC crtTemp
         STA FPL
         if (NC) { DEC FPH }
-    }
-
-    // A function's end: drops A bytes (its locals and arguments).
-    Leave()
-    {
-        CLC
-        ADC FPL
-        STA FPL
-        if (C) { INC FPH }
     }
 
     // TOP0-1 = the int at [FP] + Y
