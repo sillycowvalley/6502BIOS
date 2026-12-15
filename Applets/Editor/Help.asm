@@ -227,12 +227,12 @@ unit Help
         STA ZP.STRL
         LDA #(memoryLine / 256)
         STA ZP.STRH
-        LDY #22  // Line 22
+        LDY #(Limits.ScreenRows - 3)  // two lines above the bottom
         printLine();
         
         // Position after "Memory: " text
         LDA #18  // Column 8 (after "Available Memory: ")
-        LDY #22
+        LDY #(Limits.ScreenRows - 3)
         Screen.GotoXY();
         
         Memory.Available();  // Returns bytes available in ZP.ACC (16-bit)
@@ -247,14 +247,14 @@ unit Help
         
         Print.String();
                 
-        // Bottom prompt in inverse at line 24
+        // Bottom prompt in inverse on the last line
         Screen.Reset();
         Screen.Inverse();
         LDA #(helpBottom % 256)
         STA ZP.STRL
         LDA #(helpBottom / 256)
         STA ZP.STRH
-        LDY #24
+        LDY #(Limits.ScreenRows - 1)
         printLine();
         Screen.Normal();
         

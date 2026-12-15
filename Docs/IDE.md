@@ -40,7 +40,7 @@ The IDE reopens the files that were open when it last closed.
 | Part | What it shows |
 |------|---------------|
 | **Source** | One tab per open file. Click left of a line number (or press F9) for a breakpoint. |
-| **Console** | The board's serial port, 80 x 25, as a VT100 terminal and the Reggie terminal ([the console](#the-console)). Click in it and type. |
+| **Console** | The board's serial port, 80 x 30, as a VT100 terminal and the Reggie terminal ([the console](#the-console)). Click in it and type. |
 | **Messages** | Build errors and warnings, and what the IDE did. Double-click a message to go to its line. |
 | **Registers** | PC, A, X, Y, SP and the flags (`NV-BDIZC`, set flags in capitals), and the cycle count. |
 | **Call Stack** | The method the program is in and the methods that called it. Double-click a line to go there. |
@@ -490,7 +490,7 @@ has them:
   holds only what follows. **Timestamp Log Lines** (remembered) starts each line with the local time
   its first byte arrived, to the millisecond, and two spaces (`10:56:10.974  `).
 
-The console looks like the Reggie video card: 80 x 25 cells of 8 x 16 dots in the card's own font
+The console looks like the Reggie video card: 80 x 30 cells of 8 x 16 dots in the card's own font
 (`Fonts/VIDFONT_R16.txt`, a modified version of Terminus 8 x 16 by Dimitar Zhekov under the SIL Open
 Font License 1.1; its licence, `VIDFONT_R16_OFL.txt`, goes beside every build), each dot 1 to 4 of
 the display's pixels square, so every dot is the same size and its edges sharp. Bold widens each

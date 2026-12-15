@@ -5,7 +5,7 @@ namespace Hopper6502.Bios.Tests;
 
 /// <summary>
 /// turbo (Applets/Turbo/turbo.asm, Docs/Man/man1/turbo.1) on the emulated board, read through the IDE
-/// console's VT100 model (80x25): its menu, E to edit and come back, C to compile with its report,
+/// console's VT100 model (80x30): its menu, E to edit and come back, C to compile with its report,
 /// R to run, and a compile error that opens edit on its line. turbo comes back from edit, cc and
 /// the program through the chain queue, keeping its state in /.turbo.
 /// </summary>
@@ -31,10 +31,10 @@ public class TurboTests
 
     private static bool Exists(BiosMachine m, string path) => m.Disk.AllFiles().Any(f => f.Path == path);
 
-    /// <summary>The console as the IDE shows it: everything the board has printed, on 80x25.</summary>
+    /// <summary>The console as the IDE shows it: everything the board has printed, on 80x30.</summary>
     private static TerminalModel Screen(BiosMachine m)
     {
-        var t = new TerminalModel(80, 25);
+        var t = new TerminalModel(80, 30);
         t.Feed(m.Output);
         return t;
     }
@@ -72,7 +72,7 @@ public class TurboTests
     private BiosMachine Started(string file = "hello.c")
     {
         var m = Machine();
-        Keys(m, $"turbo {file}\r", "Console 80x25");
+        Keys(m, $"turbo {file}\r", "Console 80x30");
         Keys(m, " ", "Free: ");
         return m;
     }
@@ -94,12 +94,12 @@ public class TurboTests
     public void SignOnThenTheMenuThenQuit()
     {
         var m = Machine();
-        Keys(m, "turbo hello.c\r", "Console 80x25");
+        Keys(m, "turbo hello.c\r", "Console 80x30");
         var t = Screen(m);
         Assert.Equal(new string('-', 40), t.RowText(0));
         Assert.Equal("Hopper 6502 C                Version 1.0", t.RowText(1));
         Assert.Equal("after Turbo Pascal 3.01", t.RowText(4).Substring(17));
-        Assert.Equal("Console 80x25", t.RowText(7));
+        Assert.Equal("Console 80x30", t.RowText(7));
         Keys(m, " ", "Free: ");
         t = Screen(m);
         Show(m);
@@ -124,7 +124,7 @@ public class TurboTests
     {
         var m = Started();
         Keys(m, "Q", "$ ");
-        Keys(m, "turbo\r", "Console 80x25");
+        Keys(m, "turbo\r", "Console 80x30");
         Keys(m, " ", "Free: ");
         AssertMenu(Screen(m), "hello.c", "hello.c");
     }
@@ -201,7 +201,7 @@ public class TurboTests
             disk.Write("bin/he", Builds.Applet("Editor/he.asm").Image, true);
             disk.Write("bin/turbo", Builds.Applet("Turbo/turbo.asm").Image, true);
         }, ("c/u.asm", "unit U\n{\n}\n"));
-        Keys(m, "turbo hello.c\r", "Console 80x25");
+        Keys(m, "turbo hello.c\r", "Console 80x30");
         Keys(m, " ", "Free: ");
         Keys(m, "E", "File loaded.");
         Assert.DoesNotContain("\x1B[?1002h", m.Output);    // edit
@@ -230,7 +230,7 @@ public class TurboTests
         var lines = blink.Split('\n');
         Assert.True(lines[0].Length > 80);
 
-        Keys(m, "turbo blink.c\r", "Console 80x25");
+        Keys(m, "turbo blink.c\r", "Console 80x30");
         Keys(m, " ", "Free: ");
         Keys(m, "E", "File loaded.");
         AssertView(m, lines, 0, 0, 0);
@@ -307,7 +307,7 @@ public class TurboTests
     public void AFailureWithoutAnErrorLineShowsTheExitStatus()
     {
         var m = PascalMachine();                         // no cc in /bin: the shell cannot run it
-        Keys(m, "turbo bad.c\r", "Console 80x25");
+        Keys(m, "turbo bad.c\r", "Console 80x30");
         Keys(m, " ", "Free: ");
         Keys(m, "C", "Compilation failed.");
         var t = Screen(m);
@@ -418,7 +418,7 @@ public class TurboTests
     public void HopperSignsOnAsHopperCompilesAndRuns()
     {
         var m = HopperMachine();
-        Keys(m, "turbo hello.hs\r", "Console 80x25");
+        Keys(m, "turbo hello.hs\r", "Console 80x30");
         Assert.Equal("Hopper 6502 Hopper           Version 1.0", Screen(m).RowText(1));
         Keys(m, " ", "Free: ");
         Keys(m, "C", "Code:  ");
@@ -438,7 +438,7 @@ public class TurboTests
     public void AHopperErrorOpensHeOnItsLine()
     {
         var m = HopperMachine();
-        Keys(m, "turbo bad.hs\r", "Console 80x25");
+        Keys(m, "turbo bad.hs\r", "Console 80x30");
         Keys(m, " ", "Free: ");
         Keys(m, "C", "Press <ESC>");
         var t = Screen(m);
@@ -470,7 +470,7 @@ public class TurboTests
     public void PascalSignsOnAsPascalCompilesAndRuns()
     {
         var m = PascalMachine();
-        Keys(m, "turbo fibo.pas\r", "Console 80x25");
+        Keys(m, "turbo fibo.pas\r", "Console 80x30");
         Assert.Equal("Hopper 6502 Pascal           Version 1.0", Screen(m).RowText(1));
         Keys(m, " ", "Free: ");
         var t = Screen(m);
@@ -494,7 +494,7 @@ public class TurboTests
     public void APascalErrorOpensEditOnItsLine()
     {
         var m = PascalMachine();
-        Keys(m, "turbo bad.pas\r", "Console 80x25");
+        Keys(m, "turbo bad.pas\r", "Console 80x30");
         Keys(m, " ", "Free: ");
         Keys(m, "R", "Press <ESC>");                // R compiles first; the error stops it
         var t = Screen(m);
@@ -516,7 +516,7 @@ public class TurboTests
     public void CtrlCInAPascalProgramComesBackToTurbo()
     {
         var m = PascalMachine();
-        Keys(m, "turbo loop.pas\r", "Console 80x25");
+        Keys(m, "turbo loop.pas\r", "Console 80x30");
         Keys(m, " ", "Free: ");
         Keys(m, "C", "Code:  ");
         m.Mark();
@@ -535,7 +535,7 @@ public class TurboTests
     public void OtherExtensionsAreNotCompiled()
     {
         var m = PascalMachine();
-        Keys(m, "turbo crunch.asm\r", "Console 80x25");
+        Keys(m, "turbo crunch.asm\r", "Console 80x30");
         Keys(m, " ", "Free: ");
         Keys(m, "C", "Not a .c, .pas or .hs file.");
         Assert.Equal("Not a .c, .pas or .hs file.", Screen(m).RowText(14));

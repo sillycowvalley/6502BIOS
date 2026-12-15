@@ -76,7 +76,7 @@ A v2 BIOS is built with `CPU_14MHZ` (the 14.7456 MHz can; `CPU_10MHZ` for slower
 | Speed | **115200** baud (divisor 1 from the 1.8432 MHz crystal, so 115200 is the fastest it can go) |
 | Format | 8 data bits, no parity, 1 stop bit |
 | Flow control | **RTS/CTS**, done by the 16550 itself (MCR bit 5) |
-| Terminal | VT100; enable "implicit CR in every LF"; 80x25 or larger for the editor |
+| Terminal | VT100; enable "implicit CR in every LF"; 80x30 for the full-screen applets (edit, he, man, more, turbo) |
 | Connector | FTDI 6-pin header (5 V TTL-232R-5V) |
 
 Receive is interrupt driven. The UART's interrupt is active high; GAL 2 combines it with the

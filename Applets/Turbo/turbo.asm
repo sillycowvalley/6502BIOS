@@ -99,7 +99,7 @@ program Turbo
     const string sBoard    = "Hopper 6502 SBC";
     const string sLicence  = "MIT licence";
     const string sAfter    = "after Turbo Pascal 3.01";
-    const string sConsole  = "Console 80x25";
+    const string sConsole  = "Console 80x30";
 
     const string sActive   = "Active directory: ";
     const string sWork     = "Work file: ";
@@ -1400,7 +1400,7 @@ program Turbo
                 STZ lineH
                 INC line
                 LDA line
-                CMP #25
+                CMP #Limits.ScreenRows
                 if (Z) { break; }
             }
         }

@@ -103,7 +103,7 @@ td.k { width: 1%; }
     <div class="chip"><b>F1</b> keys</div>
     <div class="chip"><b>Ctrl+K D</b> save &amp; leave</div>
     <div class="chip"><b>Ctrl+K Q</b> leave, no save</div>
-    <div class="chip">screen <b>80 x 25</b></div>
+    <div class="chip">screen <b>80 x 30</b></div>
   </div>
 </header>
 <main>
@@ -127,16 +127,16 @@ td.k { width: 1%; }
       </section>
 
       <section class="panel">
-        <h2>The screen <small>24 rows of text, 1 status row</small></h2>
+        <h2>The screen <small>29 rows of text, 1 status row</small></h2>
 <pre class="crt w80">Shopping
   milk
   <span class="blk">bread</span>
   eggs<span class="cur"> </span>
-<span class="gap">  ...  rows 5 to 24: more text</span>
+<span class="gap">  ...  rows 5 to 29: more text</span>
 <span class="st">Find: count                                                 *Ln:4/12  Ch:7</span></pre>
         <table class="tight" style="margin-top:6px">
-          <tr><td class="k"><b>Rows 1-24</b></td><td>the text; a marked block in <b>inverse</b></td></tr>
-          <tr><td class="k"><b>Row 25, col 1-60</b></td><td>messages, prompts, the <code>^K</code> / <code>^Q</code> echo (bold)</td></tr>
+          <tr><td class="k"><b>Rows 1-29</b></td><td>the text; a marked block in <b>inverse</b></td></tr>
+          <tr><td class="k"><b>Row 30, col 1-60</b></td><td>messages, prompts, the <code>^K</code> / <code>^Q</code> echo (bold)</td></tr>
           <tr><td class="k"><b><code>*</code></b> (col 61)</td><td>changed since the last load or save</td></tr>
           <tr><td class="k"><b><code>Ln:4/12</code></b></td><td>line 4 of 12 lines (from 1)</td></tr>
           <tr><td class="k"><b><code>Ch:7</code></b></td><td>column 7 (from 1)</td></tr>
@@ -151,7 +151,7 @@ td.k { width: 1%; }
           <tr><td class="k"><span class="kbd">&uarr;</span> <span class="kbd">&darr;</span></td><td>one line; same column, or the line's end if shorter</td></tr>
           <tr><td class="k"><span class="kbd">Home</span> · <span class="kbd">Ctrl+Q S</span></td><td>start of the line</td></tr>
           <tr><td class="k"><span class="kbd">End</span> · <span class="kbd">Ctrl+Q D</span></td><td>end of the line</td></tr>
-          <tr><td class="k"><span class="kbd">PgUp</span> <span class="kbd">PgDn</span></td><td>24 lines; the cursor keeps its screen row</td></tr>
+          <tr><td class="k"><span class="kbd">PgUp</span> <span class="kbd">PgDn</span></td><td>29 lines; the cursor keeps its screen row</td></tr>
           <tr><td class="k"><span class="kbd">Ctrl+F</span></td><td>start of the next word (stops at the line's end)</td></tr>
           <tr><td class="k"><span class="kbd">Ctrl+Q R</span></td><td>top of the file</td></tr>
           <tr><td class="k"><span class="kbd">Ctrl+Q C</span></td><td>start of the last line</td></tr>
@@ -170,7 +170,7 @@ td.k { width: 1%; }
         <ul class="rules">
           <li>The text is in a gap buffer: <b>4096 bytes</b> at the start, <b>doubled</b> when full (8K, 16K, &hellip;) while the heap holds the old and the new one.</li>
           <li>When it cannot grow, keys and read-in text are dropped, with no message. F1 shows the free heap.</li>
-          <li>Also on the heap: an 80 x 25 screen copy (only changed cells are sent), 80 bytes each for prompts and find, the clipboard.</li>
+          <li>Also on the heap: an 80 x 30 screen copy (only changed cells are sent), 80 bytes each for prompts and find, the clipboard.</li>
           <li>Too little heap at the start: <span class="msg">Out of memory in View!</span> and back to the shell.</li>
         </ul>
       </section>

@@ -6,8 +6,8 @@ unit View
     
     // View state
     const byte vwScreenCols = vwSlots+0;     // Screen width (80)
-    const byte vwScreenRows = vwSlots+1;     // Screen height (24)
-    const byte vwCurrentRow = vwSlots+2;     // Current cursor row on screen (0-23)
+    const byte vwScreenRows = vwSlots+1;     // Screen height, less the status line (29)
+    const byte vwCurrentRow = vwSlots+2;     // Current cursor row on screen (0-28)
     const byte vwCurrentCol = vwSlots+3;     // Current cursor column in the line (on screen: minus vwLeftCol)
     const uint vwTopLine = vwSlots+4;        // First visible line number
     const byte vwTopLineL = vwSlots+5;
@@ -41,7 +41,7 @@ unit View
     const string colLabel  = "  Ch:";
     
     const byte viewWidth              = 80;
-    const byte viewHeight             = 25;
+    const byte viewHeight             = Limits.ScreenRows;
     const byte statusAreaHeight       = 1;
     const byte positionIndicatorWidth = 20;
     
