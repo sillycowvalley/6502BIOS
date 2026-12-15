@@ -582,6 +582,10 @@ unit View
         STZ vwSkipCountL
         STZ vwSkipCountH
         
+#ifdef HOPPER_EDIT
+        STZ Highlight.Flags   // the top of the text is not in a comment
+#endif
+
         // Find start of top visible line
         LDA vwTopLineL
         ORA vwTopLineH
@@ -604,7 +608,11 @@ unit View
                 }
                 
                 // Find next newline
+#ifdef HOPPER_EDIT
+                hlSkipLine();      // vwPos = just past the newline, block comments followed
+#else
                 findNextNewline(); // vwPos = just past the newline
+#endif
                 
                 // Count the line
                 INC vwSkipCountL
@@ -614,6 +622,21 @@ unit View
                 
         GapBuffer.GetCharAtFastPrep();
         
+#ifdef HOPPER_EDIT
+        // Render visible lines, in colour (and the block inverse)
+        LDY #0  // Screen row
+        loop
+        {
+            PHY
+            LDA #0
+            ScreenBuffer.GotoXY();
+            hlRenderLine();
+            PLY
+            INY
+            CPY vwScreenRows
+            if (C) { break; }  // row >= screenRows
+        }
+#else
 #ifdef UNIVERSAL
         LDA #0b00000100
         AND Edit.EditorFlags
@@ -703,6 +726,7 @@ unit View
             }
         }
 #endif        
+#endif
         
         ScreenBuffer.Resume();
         
@@ -1816,4 +1840,482 @@ unit View
 #endif
     
     
+#ifdef HOPPER_EDIT
+    // he: the Hopper editor's view (Docs/HopperEditor.md). Lines are drawn in colour by the
+    // pieces of Hopper they hold; the mouse places the cursor and the wheel scrolls.
+
+    // A = the character at vwPos + Y ('\n' past the end of the text). X and Y kept.
+    hlPeekY()
+    {
+        TYA
+        CLC
+        ADC vwPosL
+        STA GapBuffer.GapValueL
+        LDA vwPosH
+        ADC #0
+        STA GapBuffer.GapValueH
+        GapBuffer.GetCharAtFast();
+        if (Z) { LDA #'\n' }
+    }
+
+    // vwPos moves on by A characters
+    hlAdvance()
+    {
+        CLC
+        ADC vwPosL
+        STA vwPosL
+        if (C) { INC vwPosH }
+    }
+
+    // C set when A is a letter, a digit or '_'
+    hlIsWordChar()
+    {
+        CMP #'_'
+        if (Z) { SEC return; }
+        CMP #'0'
+        if (NC) { return; }
+        CMP #('9' + 1)
+        if (NC) { SEC return; }
+        hlIsLetter();
+    }
+
+    // C set when A is a letter
+    hlIsLetter()
+    {
+        PHA
+        ORA #0x20
+        CMP #'a'
+        if (C)
+        {
+            CMP #('z' + 1)
+            if (NC) { PLA SEC return; }
+        }
+        PLA
+        CLC
+    }
+
+    // The piece of Hopper at vwPos: its length in Highlight.TokLen (1 to 255) and its colour in
+    // Highlight.TokAttr (Ident for a word not yet looked up), C clear. C set at the end of the
+    // line (a newline, or the end of the text), with vwPos not moved.
+    hlToken()
+    {
+        LDY #0
+        hlPeekY();
+        CMP #'\n'
+        if (Z) { SEC return; }
+        loop
+        {
+            LDA Highlight.Flags
+            if (NZ)  // inside a block comment: to its */ or the end of the line
+            {
+                hlBlockComment();
+                break;
+            }
+            hlPeekY();
+            CMP #'/'
+            if (Z)
+            {
+                INY
+                hlPeekY();
+                CMP #'/'
+                if (Z)  // a comment to the end of the line
+                {
+                    loop
+                    {
+                        INY
+                        if (Z) { DEY break; }
+                        hlPeekY();
+                        CMP #'\n'
+                        if (Z) { break; }
+                    }
+                    LDA #Highlight.Comment
+                    STA Highlight.TokAttr
+                    break;
+                }
+                CMP #'*'
+                if (Z)
+                {
+                    INC Highlight.Flags
+                    INY
+                    hlBlockComment();
+                    break;
+                }
+                LDA #Highlight.Plain
+                STA Highlight.TokAttr
+                break;
+            }
+            CMP #'"'
+            if (NZ)
+            {
+                CMP #0x27  // '
+            }
+            if (Z)  // a string or a character: to its closing quote
+            {
+                STA Highlight.Scratch
+                loop
+                {
+                    INY
+                    if (Z) { DEY break; }
+                    hlPeekY();
+                    CMP #'\n'
+                    if (Z) { break; }
+                    CMP Highlight.Scratch
+                    if (Z) { INY break; }
+                    CMP #0x5C  // backslash: the next character is part of the string
+                    if (Z)
+                    {
+                        INY
+                        if (Z) { DEY break; }
+                        hlPeekY();
+                        CMP #'\n'
+                        if (Z) { break; }
+                    }
+                }
+                LDA #Highlight.Str
+                STA Highlight.TokAttr
+                break;
+            }
+            CMP #'#'
+            if (Z)
+            {
+                INY
+                hlPeekY();
+                hlIsLetter();
+                if (C)  // #define, #ifdef, ...
+                {
+                    loop
+                    {
+                        INY
+                        if (Z) { DEY break; }
+                        hlPeekY();
+                        hlIsLetter();
+                        if (NC) { break; }
+                    }
+                    LDA #Highlight.Directive
+                }
+                else
+                {
+                    LDA #Highlight.Plain
+                }
+                STA Highlight.TokAttr
+                break;
+            }
+            CMP #'0'
+            if (C)
+            {
+                CMP #('9' + 1)
+                if (NC)  // a number: 42, 0x2A, 0b101010, 1.5
+                {
+                    loop
+                    {
+                        INY
+                        if (Z) { DEY break; }
+                        hlPeekY();
+                        CMP #'.'
+                        if (Z) { continue; }
+                        hlIsWordChar();
+                        if (NC) { break; }
+                    }
+                    LDA #Highlight.Number
+                    STA Highlight.TokAttr
+                    break;
+                }
+            }
+            hlIsWordChar();
+            if (C)  // a word: looked up when it is drawn
+            {
+                loop
+                {
+                    INY
+                    if (Z) { DEY break; }
+                    hlPeekY();
+                    hlIsWordChar();
+                    if (NC) { break; }
+                }
+                LDA #Highlight.Ident
+                STA Highlight.TokAttr
+                break;
+            }
+            INY  // anything else: one character
+            LDA #Highlight.Plain
+            STA Highlight.TokAttr
+            break;
+        } // single exit
+        STY Highlight.TokLen
+        CLC
+    }
+
+    // A block comment from vwPos + Y: to just past its */ (which ends it) or the end of the line
+    hlBlockComment()
+    {
+        loop
+        {
+            hlPeekY();
+            CMP #'\n'
+            if (Z) { break; }
+            INY
+            if (Z) { DEY break; }
+            CMP #'*'
+            if (Z)
+            {
+                hlPeekY();
+                CMP #'/'
+                if (Z)
+                {
+                    INY
+                    STZ Highlight.Flags
+                    break;
+                }
+            }
+        }
+        LDA #Highlight.Comment
+        STA Highlight.TokAttr
+    }
+
+    // The colour of the word at vwPos (Highlight.TokLen characters) in Highlight.TokAttr:
+    // Keyword, Type or Plain. X kept.
+    hlClassify()
+    {
+        LDA ZP.IDXL  // ScreenBuffer's place in the row
+        PHA
+        LDA ZP.IDXH
+        PHA
+        loop
+        {
+            LDA Highlight.TokLen
+            CMP #11
+            if (C) { LDA #Highlight.Plain break; }  // longer words are none of Hopper's
+            LDA #(Highlight.KeywordList % 256)
+            STA ZP.IDXL
+            LDA #(Highlight.KeywordList / 256)
+            STA ZP.IDXH
+            hlLookup();
+            if (C) { LDA #Highlight.Keyword break; }
+            LDA #(Highlight.TypeList % 256)
+            STA ZP.IDXL
+            LDA #(Highlight.TypeList / 256)
+            STA ZP.IDXH
+            hlLookup();
+            if (C) { LDA #Highlight.Type break; }
+            LDA #Highlight.Plain
+            break;
+        }
+        STA Highlight.TokAttr
+        PLA
+        STA ZP.IDXH
+        PLA
+        STA ZP.IDXL
+    }
+
+    // C set when the word at vwPos is in the list at IDX (words each followed by a space, then 0)
+    hlLookup()
+    {
+        loop
+        {
+            LDA [ZP.IDX]
+            if (Z) { CLC return; }
+            LDY #0
+            loop
+            {
+                hlPeekY();
+                STA Highlight.Scratch
+                LDA [ZP.IDX]
+                CMP Highlight.Scratch
+                if (NZ) { break; }
+                INC ZP.IDXL
+                if (Z) { INC ZP.IDXH }
+                INY
+                CPY Highlight.TokLen
+                if (Z)
+                {
+                    LDA [ZP.IDX]
+                    CMP #' '
+                    if (Z) { SEC return; }
+                    break;
+                }
+            }
+            loop  // on to the next word
+            {
+                LDA [ZP.IDX]
+                if (Z) { CLC return; }
+                INC ZP.IDXL
+                if (Z) { INC ZP.IDXH }
+                CMP #' '
+                if (Z) { break; }
+            }
+        }
+    }
+
+    // Moves vwPos past the line it is on, keeping track of block comments
+    hlSkipLine()
+    {
+        loop
+        {
+            hlToken();
+            if (C) { break; }
+            LDA Highlight.TokLen
+            hlAdvance();
+        }
+        LDA #1
+        hlAdvance();
+    }
+
+    // Draws the line at vwPos in colour (and inverse where it is in the block), as renderLine
+    // does; vwPos ends past the line. Assumes GapBuffer.GetCharAtFastPrep().
+    hlRenderLine()
+    {
+        ScreenBuffer.CharFastPrep();
+        STZ Highlight.LineCol
+        LDX #0  // screen column
+        loop
+        {
+            hlToken();
+            if (C) { break; }
+            LDA Highlight.TokAttr
+            CMP #Highlight.Ident
+            if (Z)  // a word: look it up
+            {
+                hlClassify();
+            }
+            loop  // each character of the piece
+            {
+                LDA Highlight.LineCol
+                CMP vwLeftCol
+                if (C)  // not scrolled off the left
+                {
+                    CPX vwScreenCols
+                    if (NC)  // nor off the right
+                    {
+                        LDA Highlight.TokAttr
+                        STA Highlight.Scratch
+#ifdef UNIVERSAL
+                        LDA #0b00000100
+                        AND Edit.EditorFlags
+                        if (NZ)
+#else
+                        if (BBS2, Edit.EditorFlags)
+#endif
+                        {
+                            isPositionInBlock();
+                            if (C)
+                            {
+                                LDA Highlight.Scratch
+                                ORA # Attribute.Inverse
+                                STA Highlight.Scratch
+                            }
+                        }
+                        LDA Highlight.Scratch
+                        STA ScreenBuffer.msbAttribute
+                        LDY #0
+                        hlPeekY();
+                        ScreenBuffer.CharFast();
+                        INX
+                    }
+                }
+                INC Highlight.LineCol
+                if (Z) { DEC Highlight.LineCol }  // columns past 255 count as 255
+                LDA #1
+                hlAdvance();
+                DEC Highlight.TokLen
+                if (Z) { break; }
+            }
+        }
+        LDA #1
+        hlAdvance();  // past the newline
+        LDA #Highlight.Plain
+        STA ScreenBuffer.msbAttribute
+        ScreenBuffer.CharFastFill();
+    }
+
+    // The wheel: the text moves three lines down (up the file), the cursor staying on its line
+    // while that line is on screen
+    WheelUp()
+    {
+        LDX #3
+        loop
+        {
+            LDA vwTopLineL
+            ORA vwTopLineH
+            if (Z) { break; }
+            LDA vwTopLineL
+            if (Z) { DEC vwTopLineH }
+            DEC vwTopLineL
+            INC vwCurrentRow
+            LDA vwCurrentRow
+            CMP vwScreenRows
+            if (C) { DEC vwCurrentRow }
+            DEX
+            if (Z) { break; }
+        }
+        constrainCursorColumn();
+        View.Render();
+    }
+
+    // The wheel: three lines up (down the file), while the last line is not on screen
+    WheelDown()
+    {
+        LDX #3
+        loop
+        {
+            CLC
+            LDA vwTopLineL
+            ADC vwScreenRows
+            STA ZP.ACCL
+            LDA vwTopLineH
+            ADC #0
+            CMP vwLineCountH
+            if (Z)
+            {
+                LDA ZP.ACCL
+                CMP vwLineCountL
+            }
+            if (C) { break; }  // top + rows >= lines: the last line is on screen
+            INC vwTopLineL
+            if (Z) { INC vwTopLineH }
+            LDA vwCurrentRow
+            if (NZ) { DEC vwCurrentRow }
+            DEX
+            if (Z) { break; }
+        }
+        constrainCursorColumn();
+        View.Render();
+    }
+
+    // The cursor to the text cell the mouse is on (Highlight.MouseX, MouseY: a text row), or to
+    // the end of its line, or to the last line. C clear (and nothing done) for the status line.
+    PlaceCursor()
+    {
+        LDA Highlight.MouseY
+        CMP vwScreenRows
+        if (C) { CLC return; }
+        STA vwCurrentRow
+        CLC
+        ADC vwTopLineL
+        STA ZP.ACCL
+        LDA vwTopLineH
+        ADC #0
+        CMP vwLineCountH
+        if (Z)
+        {
+            LDA ZP.ACCL
+            CMP vwLineCountL
+        }
+        if (C)  // past the last line: the last line
+        {
+            LDA vwLineCountL
+            SEC
+            SBC vwTopLineL
+            DEC A
+            STA vwCurrentRow
+        }
+        LDA Highlight.MouseX
+        CLC
+        ADC vwLeftCol
+        if (C) { LDA #0xFF }
+        STA vwCurrentCol
+        constrainCursorColumn();
+        View.UpdatePosition();
+        SEC
+    }
+#endif
 }

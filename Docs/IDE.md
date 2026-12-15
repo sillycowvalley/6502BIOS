@@ -234,7 +234,7 @@ path, `bin/ls`; `HF3` in the v3 flash).
 ### /bin
 
 The v2 shell's commands (`ls`, `pwd`, `mkdir`, `rmdir`, `rm`, `mv`, `cp`, `cat`, `df`, `diskerr`, `hd`, `time`, `man`) and the
-tools `cc` (and `cc2`, its second half, which `cc` runs), `vasm`, `vm`, `hasm`, `hvm`, `hc` (and `hc2` and `hc3`, which `hc` runs), `edit`, `receive`, `asm`, `mku`, `int`, `pas` and `turbo` are programs
+tools `cc` (and `cc2`, its second half, which `cc` runs), `vasm`, `vm`, `hasm`, `hvm`, `hc` (and `hc2` and `hc3`, which `hc` runs), `edit`, `he`, `receive`, `asm`, `mku`, `int`, `pas` and `turbo` are programs
 in the card's `/bin` ([Shell.md](Shell.md)). The
 IDE builds them from `Applets\Commands` and the tools' folders:
 
@@ -460,6 +460,15 @@ Shift+F5 (stop), Ctrl+Shift+F5 (restart) and Ctrl+Alt+Break (Break All).
 Lines that scroll off the top are kept (the last 1000): turn the mouse wheel, or press
 Shift+Page Up and Shift+Page Down, to read them; a note at the top right says how far back you
 are, and typing returns to the live screen.
+
+A program on the board can ask for the mouse, as in xterm: `ESC[?1000h` for clicks and the wheel,
+`ESC[?1002h` for drags as well (`l` turns either off), and `ESC[?1006h` for the SGR encoding
+(`ESC[<b;col;rowM` on a press and a move, ending `m` on a release; b is 0 left, 1 middle,
+2 right, 64 wheel up, 65 wheel down, plus 32 for a move with the button held; without 1006
+xterm's original `ESC[M` and three bytes). While it has the mouse, clicks, the wheel and drags
+in the Console go to the board; hold Shift to select or scroll back as usual. A reset gives the
+mouse back to the Console. The Hopper editor `he` uses it ([HopperEditor.md](HopperEditor.md),
+which also lists the terminal programs for a real board).
 
 Drag to select; **Ctrl+Shift+C** copies the selection (or the whole screen when nothing is
 selected) and **Ctrl+Shift+V** pastes. Pasted text goes at the serial port's pace and waits while
