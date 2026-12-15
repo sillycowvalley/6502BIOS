@@ -244,7 +244,7 @@ unit FloatSq
     }
 
     // mulTable's and mulSquare's end: the product (aMant2..0, r2, r1, q0) normalised to
-    // aMant2..0 and aGuard; expL = X (one up for a product in [2, 4)); aSign again (M0 was sA)
+    // aMant2..0 and aGuard; expL = X (one up for a product in [2, 4)); aSign (M0 was sA)
     mulDone()
     {
         LDA Float.aMant2

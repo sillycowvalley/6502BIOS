@@ -176,7 +176,7 @@ they are used. A pre-built unit is loaded whole in either pass:
 | `hello.c` | 31,608 | 31,910 | 31,368 | 31,702 |
 | `sieve.c` | 29,003 | 29,387 | 28,763 | 29,179 |
 | `snake.c` (and the OLED unit) | 8,065 | 10,706 | 11,348 | 13,001 |
-| `fmandel.c` (and Float, FloatMul, FloatSq, FloatAdd and the OLED unit) | 1,874 | not measured | 6,403 | not measured |
+| `fmandel.c` (and Float, FloatMul, FloatSq, FloatAdd and the OLED unit) | 1,861 | not measured | 6,390 | not measured |
 
 The two-pass figures are from before `CMath`'s unrolled routines and its split into `CMath` and
 `CMath32`; they have not been measured again.
@@ -221,7 +221,7 @@ more than 10%.
 |---|---:|---:|---:|---:|
 | `sieve.asm` (5.2 KB, from `sieve.c`) | 5,338,196 | 0.36 s | 5,465,734 | 0.37 s |
 | `snake.asm` (31.6 KB, from `snake.c`) | 31,462,906 | 2.13 s | 24,923,856 | 1.69 s |
-| `fmandel.asm` (12.3 KB, from `fmandel.c`) | 39,299,915 | 2.67 s | 31,050,661 | 2.11 s |
+| `fmandel.asm` (12.3 KB, from `fmandel.c`) | 39,314,587 | 2.67 s | 31,065,218 | 2.11 s |
 
 The optimiser costs 13% to 18% of these (snake 26.7 M cycles, fmandel 23.8 M, sieve 4.45 M
 without it): recording the list, the rules and the layout.
