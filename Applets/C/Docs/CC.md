@@ -7,7 +7,7 @@ the language) to Hopper Assembly, and `asm` ([Asm.md](../../../Docs/Asm.md)) mak
 /usr/src/c $ cc sieve
 Compiling sieve.c
 Wrote sieve.asm
-/usr/src/c/sieve: 465 bytes
+/usr/src/c/sieve: 485 bytes
 /usr/src/c $ sieve
 ```
 
@@ -36,13 +36,13 @@ there (turbo makes it before a compile), cc, cc2 and asm also write their error 
 
 The `Lexer`, `Parser` and `AST` units build the tree (in `cc`); `AsmGen.asm` writes the program
 through `AsmOut.asm`, which tidies it as it goes ([below](#the-peephole-window)) (in `cc2`). The
-`.asm` it writes can be read and changed. `cc` is 7.5 KB (7,677 bytes), `cc2` 18.3 KB (18,688).
+`.asm` it writes can be read and changed. `cc` is 7.9 KB (8,086 bytes), `cc2` 18.8 KB (19,242).
 
 ## Two programs
 
 Each program loads at 0x0B00 and has the RAM its code does not use, so the tree and the generator's
 tables get the room the other half's code would take. They meet at `Tree.treePage`
-(`Applets/C/Tree.asm`), the page after the larger program (0x5600):
+(`Applets/C/Tree.asm`), the page after the larger program (0x5700):
 
 - `cc` first takes the pages below `treePage` from the heap, then a 68-byte block at its start, so
   the whole tree is built from `treePage * 256` up. It saves that memory, from `treePage * 256` to
@@ -61,7 +61,7 @@ once, not at each use, and two names are the same if their addresses are: cc2's 
 (`AST.FindVariable`, `FindConstant`, `FindFunction`) compare two bytes, not the letters.
 
 `CcTests.TreePage` checks that both programs end below `treePage` and that it is no higher than it
-needs to be. The largest program: `fmandel.c` with 60 more functions of 8 lines each compiles (61
+needs to be. The largest program: `fmandel.c` with 59 more functions of 8 lines each compiles (60
 run `cc2` out of memory); with a copy of each name at each use, 51 did, and as one program cc took
 40 (`CcTests.ALargeProgramFits` compiles 59).
 `cc hello` takes 0.21 s, 0.02 s more than as one program (the second load and the tree's file).
@@ -73,8 +73,8 @@ The old cc compiled to a 32-bit stack machine; this one writes 8, 16 and 32-bit 
 
 | Benchmark | The old cc (a stack machine) | cc | Assembly |
 |---|---:|---:|---:|
-| `sieve.c` | 10.81 s, 2,051 bytes | 0.90 s, 465 bytes | 0.76 s, 285 bytes |
-| `mandel.c` | 16.52 s | 4.63 s, 1,050 bytes | 4.16 s |
+| `sieve.c` | 10.81 s, 2,051 bytes | 0.95 s, 485 bytes | 0.76 s, 285 bytes |
+| `mandel.c` | 16.52 s | 4.56 s, 1,079 bytes | 4.16 s |
 
 Figures and tests: [Benchmarks/README.md](../../../Benchmarks/README.md).
 
@@ -211,6 +211,48 @@ pointer loops; the fill loop is
     L01:
 ```
 
+## Ctrl+C
+
+A program stops on Ctrl+C or the NMI button (the BIOS's break flag, bit 0 of `ZP.FLAGS`,
+[API.md](../../../Docs/API.md)) as if `main` had returned: `CRuntime.Stop()` runs, nothing is
+printed, the exit status is 0. The flag is left set, so the shell drops the chained lines up to
+the first `!` line, which runs (turbo's `!turbo` line brings turbo back). The check is one
+instruction, 3 bytes and 5 cycles while there is no break, which changes no register or flag:
+
+```
+BBS0 0x00, Lbrk
+```
+
+It is at the top of each `while` and `for` loop, and at the start of each function that keeps a
+frame (every recursive one), so recursion stops too. A pointer loop ([above](#pointer-loops))
+whose step is a constant has none: it ends within 65,536 steps. One whose step is a variable
+has it after its label (the step may be 0). A function with a check ends with a `return` and its
+stub, which asm makes a `BBR0` over a `JMP` if the branch would not reach:
+
+```
+        Lbrk:
+        JMP cbreak
+```
+
+`cmain()` starts with `TSX`, `STX 0x66`. `cbreak()`, written after the functions when a check
+needs it, puts that stack back and returns from `cmain()` to `Hopper()`, which stops the runtime:
+
+```
+cbreak()
+{
+    LDX 0x66
+    TXS
+}
+```
+
+A program with no loop and no frame function (`hello.c`) has no check and no `cbreak()`. Pascal
+programs use the same shape ([Pas.md](../../Pascal/Docs/Pas.md)).
+
+What it costs ([Benchmarks/README.md](../../../Benchmarks/README.md)): `mandel.c` and `crunch.c`
+under 0.1%, `Fibo.c` 3% (a check at each call), `sieve.c` 6% (its inner loop steps by `prime`,
+a variable). Tests: `CcTests.ABreakStopsTheProgram` (an endless loop, a pointer loop stepping by
+0 and a recursion, by Ctrl+C and by NMI), `TurboTests.CtrlCStopsAnEndlessProgramAndComesBackToTurbo`.
+
 ## The runtime
 
 `Applets/C/Runtime` (`/usr/include/c` on the board). A program `uses` only the units it calls: cc
@@ -228,7 +270,8 @@ whether a function keeps a frame) and writes the `uses` lines at the top, so asm
 | `CFloat` | `float`: `+ - * /` (NEXT op TOP into TOP), conversions to and from `long`, printf's `%f`; it uses `System/Float.asm` (on the board `/usr/include/system/float.asm`, with the `floatprint.asm` it uses), whose compares (`Float.LT` ...) the program calls directly | It has a `float` (a variable, a literal, a function's type, a `%f`) |
 | `COled` | The OLED (below) | It calls an `oled` function |
 
-Zero page: `0x5A-0x65` (`CRuntime` 0x5A-0x5E, `CMath` 0x5F-0x65, `CPrint` 0x5E).
+Zero page: `0x5A-0x66` (`CRuntime` 0x5A-0x5E, `CMath` 0x5F-0x65, `CPrint` 0x5E; 0x66 the stack
+`cmain()` started with, for `cbreak()`).
 
 None uses a System or Interface unit: the BIOS calls are made by their numbers. Every name and
 token costs asm's time and memory on the board: `hello` needs only `CZP` and `CPrint`, and cc and
@@ -268,7 +311,7 @@ Tests: `tests/Hopper6502.Bios.Tests/OledUnitTests.cs`.
   sharing code (`AST.PushIdx` / `PopIdx` / `PeekIdx` for the 140 places that kept IDX on the
   stack, and small writing helpers) won back 0.7 KB.
 - A pointer loop's set-up (the end and `p`) is a little larger
-  than the index code it replaces: `sieve.c` is 465 bytes against 428.
+  than the index code it replaces.
 - A value that goes to a frame variable (a recursive function's) always passes through `ZP.TOP`.
 - A call's name is still compared letter by letter with the built-in functions' names (`printf`
   ...), and `main` by its letters: they are not in the name table.

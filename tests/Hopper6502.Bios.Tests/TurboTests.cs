@@ -19,13 +19,15 @@ public class TurboTests
 
     private const string Bad = "void main() {\n    int x;\n    x = ;\n}\n";
 
+    private const string Forever = "void main() {\n    printf(\"go\\n\");\n    while (1) { }\n}\n";
+
     /// <summary>cc, cc2, asm, edit and turbo in /bin; hello.c and bad.c (an error on line 3) in /c, the current folder.</summary>
     private static BiosMachine Machine() =>
         CcTests.Card(TestPaths.Repo("Applets/C/Samples/hello.c"), null, disk =>
         {
             disk.Write("bin/edit", Builds.Applet("Editor/edit.asm").Image, true);
             disk.Write("bin/turbo", Builds.Applet("Turbo/turbo.asm").Image, true);
-        }, ("c/bad.c", Bad), ("c/loop.c", Loop));
+        }, ("c/bad.c", Bad), ("c/loop.c", Loop), ("c/forever.c", Forever));
 
     private static bool Exists(BiosMachine m, string path) => m.Disk.AllFiles().Any(f => f.Path == path);
 
@@ -306,6 +308,24 @@ public class TurboTests
         Assert.DoesNotContain("$ ", Screen(m).ScreenText());
         Keys(m, " ", "Free: ");
         AssertMenu(Screen(m), "loop.c", "loop.c");
+    }
+
+    /// <summary>Ctrl+C stops a program in an endless loop (cc's break check) and turbo comes back.</summary>
+    [Fact]
+    public void CtrlCStopsAnEndlessProgramAndComesBackToTurbo()
+    {
+        var m = Started("forever.c");
+        Keys(m, "C", "Code:  ");
+        m.Mark();
+        m.Type("R");
+        m.WaitFor("go", 100_000_000);
+        m.Run(30_000_000);                              // the program is running
+        m.Type("\x03");
+        m.WaitFor("-- press a key --", 200_000_000);    // at once: turbo, not the shell
+        Settle(m);
+        Assert.DoesNotContain("$ ", Screen(m).ScreenText());
+        Keys(m, " ", "Free: ");
+        AssertMenu(Screen(m), "forever.c", "forever.c");
     }
 
     [Fact]

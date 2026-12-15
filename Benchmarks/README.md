@@ -39,8 +39,12 @@ which writes `sieve.asm` and chains to `asm`: [CC.md](../Applets/C/Docs/CC.md)).
 
 | Benchmark | Assembly | C | C cycles | C is slower by |
 |---|---:|---:|---:|---:|
-| BYTE sieve | 0.76 s | 0.90 s (`sieve.c`) | 12,558,530 | 1.19 x |
-| Mandelbrot | 4.16 s | 4.63 s (`mandel.c`) | 64,831,855 | 1.11 x |
+| BYTE sieve | 0.76 s | 0.95 s (`sieve.c`) | 13,312,279 | 1.26 x |
+| Mandelbrot | 4.16 s | 4.56 s (`mandel.c`) | 63,808,087 | 1.09 x |
+
+Each C program stops on Ctrl+C: a 5-cycle check at the top of each loop that might not end and
+at each recursive function's start ([CC.md](../Applets/C/Docs/CC.md#ctrlc)). It costs `sieve.c`
+6% (its inner loop steps by a variable, `prime`) and `mandel.c` and `crunch.c` under 0.1%.
 
 The tests are `tests/Hopper6502.Bios.Tests/RegularBenchmarkTests.cs`. They build and run
 each benchmark (the C ones compiled by cc and asm on the emulated board), check what it prints (the Mandelbrot picture and the cruncher's numbers are
@@ -75,9 +79,9 @@ by `pas`, which chains to `asm` (`pas sieve` makes `sieve`), and measured as abo
 
 | Benchmark | File | Cycles | Seconds at 14 MHz | Against assembly | Against C |
 |---|---|---:|---:|---:|---:|
-| BYTE sieve | `sieve.pas` | 15,274,167 | 1.09 | 1.44 x | 1.22 x |
+| BYTE sieve | `sieve.pas` | 15,274,167 | 1.09 | 1.44 x | 1.14 x |
 | Fibo | `fibo.pas` | 819,390 | 0.06 | 6.8 x | |
-| Mandelbrot | `mandel.pas` | 65,384,955 | 4.67 | 1.12 x | 1.01 x |
+| Mandelbrot | `mandel.pas` | 65,384,955 | 4.67 | 1.12 x | 1.02 x |
 | NRL | `nrl.pas` (a longint sum) | 1,265,994 | 0.09 | 0.88 x | |
 | Interface Age | `crunch.pas` | 57,443,319 | 4.10 | 1.04 x | 1.02 x |
 
@@ -113,9 +117,9 @@ the prompt):
 
 | | Assembly | C | VM |
 |---|---:|---:|---:|
-| Seconds at 14 MHz | 0.82 | 0.90 | 5.84 |
-| Cycles | 11,419,433 | 12,606,434 | 81,725,429 |
-| Slower than assembly by | 1 x | 1.10 x | 7 x |
+| Seconds at 14 MHz | 0.82 | 0.95 | 5.84 |
+| Cycles | 11,419,433 | 13,360,147 | 81,725,429 |
+| Slower than assembly by | 1 x | 1.17 x | 7 x |
 
 The assembly figure is the board's own `asm` build, which has no optimiser (0.76 s from the IDE).
 All three run Gilbreath's algorithm. The C is his listing, with indexes; cc turns its three loops
@@ -141,9 +145,9 @@ in assembly, `CALL`/`RET` in the VM). Prints `Fibo (16) = 987`.
 
 | | Assembly | C | VM |
 |---|---:|---:|---:|
-| Seconds at 14 MHz | 4.44 | 4.63 | 6.04 |
-| Cycles | 62,223,633 | 64,863,317 | 84,495,342 |
-| Slower than assembly by | 1 x | 1.04 x | 1.4 x |
+| Seconds at 14 MHz | 4.44 | 4.56 | 6.04 |
+| Cycles | 62,223,633 | 63,839,513 | 84,495,342 |
+| Slower than assembly by | 1 x | 1.03 x | 1.4 x |
 
 `Mandel.vma` keeps its variables as signed words in zero page and makes every multiplication
 and division with the VM's signed `MULI` and `DIVI` (truncated toward zero). These are quick for
@@ -157,7 +161,7 @@ whole numbers ([Choices](#choices)). Prints `Starting:`, 1 and the 168 primes to
 | | Assembly | C | VM |
 |---|---:|---:|---:|
 | Seconds at 14 MHz | 4.29 | 4.03 | 6.70 |
-| Cycles | 60,111,848 | 56,436,635 | 93,778,409 |
+| Cycles | 60,111,848 | 56,478,477 | 93,778,409 |
 | Slower than assembly by | 1 x | 0.94 x | 1.6 x |
 
 All three make every division and multiplication: the assembly with its own shift-and-subtract
