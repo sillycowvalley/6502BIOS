@@ -18,6 +18,7 @@ public static class Library
         ["UInt.ToString(uint)"] = Sys(Service.UIntToString),
         ["Byte.ToString(byte)"] = Sys(Service.UIntToString),
         ["Long.ToString(long)"] = Sys(Service.LongToString),
+        ["Float.ToString(float,byte)"] = Sys(Service.FloatToString),
         ["Time.Millis()"] = Sys(Service.Millis),
         ["Time.Seconds()"] = Sys(Service.Seconds),
         ["Time.Delay(uint)"] = Sys(Service.Delay),

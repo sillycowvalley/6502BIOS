@@ -17,8 +17,10 @@ public class HasmTests
     private static BiosMachine Board(params (string Name, string Source)[] sources)
     {
         var m = new BiosMachine(boot: false);
+        m.Disk.Write("bin/vm", Builds.Applet("VM/VM.asm").Image, true);
         m.Disk.Write("bin/hasm", Builds.Applet("Hopper/VM/hasm.asm").Image, true);
         m.Disk.Write("bin/hvm", Builds.Applet("Hopper/VM/hvm.asm").Image, true);
+        m.Disk.Write("bin/hvmf", Builds.Applet("Hopper/VM/hvmf.asm").Image, true);
         foreach (var (name, source) in sources) m.Disk.Write(name, Encoding.ASCII.GetBytes(source), false);
         m.Boot();
         return m;
@@ -46,6 +48,34 @@ public class HasmTests
         Assert.False(file.Executable);
         byte[] expected = Hasm.Assemble(source).Program!.ToBytes();
         Assert.Equal(expected, m.Disk.Read(name));
+    }
+
+    [Fact]
+    public void AFloatProgramIsMarkedAndRunsInHvmf()
+    {
+        const string source = """
+            .MAIN
+                ENTER 0
+                PUSHI 0x3FC0        ; 1.5: the high word first, as a long
+                PUSHI0
+                PUSHI 0x4020        ; 2.5
+                PUSHI0
+                FADD
+                PUSHIB 2            ; two digits after the point
+                SYS 40              ; FloatToString
+                SYS 1
+                SYS 2
+                RET 0
+            """;
+        var m = Board(("float.hsa", source));
+        Assert.Equal("float Created\n", Run(m, "hasm float"));
+        byte[] expected = Hasm.Assemble(source).Program!.ToBytes();
+        Assert.Equal(1, expected[3]);                           // the flags: it needs the float part
+        Assert.Equal(expected, m.Disk.Read("float"));
+        Assert.Equal("4.00\n", Run(m, "hvm float"));           // hvm hands it to hvmf
+        Assert.Equal("4.00\n", Run(m, "hvmf float"));
+        Assert.Equal("4.00\n", Run(m, "float"));               // vm, then hvm, hand it on
+        Assert.Equal("usage: hvmf name\n", Run(m, "hvmf"));
     }
 
     [Fact]

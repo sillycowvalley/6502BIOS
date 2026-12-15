@@ -28,6 +28,7 @@ public class HvmTests
     {
         var m = new BiosMachine(boot: false);
         m.Disk.Write("bin/hvm", Builds.Applet("Hopper/VM/hvm.asm").Image, true);
+        m.Disk.Write("bin/hvmf", Builds.Applet("Hopper/VM/hvmf.asm").Image, true);
         m.Disk.Write(command.Split(' ')[0], program.ToBytes(), (byte)0x20);
         m.Boot();
         setUp?.Invoke(m);

@@ -26,6 +26,7 @@ unit Image
     const byte pointer   = imageSlots+12;   // scratch
     const byte pointerL  = imageSlots+12;
     const byte pointerH  = imageSlots+13;
+    const byte Flags     = imageSlots+14;   // the header's flags: bit 0, it needs the float part
 
     const byte headerSize  = 12;
     const uint fixupsSize  = 2048;          // 1024 fixups
@@ -34,6 +35,7 @@ unit Image
     Initialize()
     {
         STZ OutOfMemory
+        STZ Flags
         STZ fixupCountL
         STZ fixupCountH
         LDA #(fixupsSize % 256)
@@ -283,7 +285,7 @@ unit Image
         LDA #1
         STA [block], Y
         INY
-        LDA #0
+        LDA Flags
         STA [block], Y
         INY
         SEC                        // the image's size

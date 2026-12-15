@@ -1,0 +1,32 @@
+.TH HVMF 1
+.SH NAME
+hvmf \- run a Hopper program that uses float
+.SH SYNOPSIS
+.B hvmf
+.I name
+.SH DESCRIPTION
+.B hvmf
+is
+.BR hvm (1)
+with the float part: the float instructions and the float service, over the board's IEEE
+single library (the one
+.BR cc (1)
+uses).
+.B hvm
+hands it every program whose flag says it uses
+.BR float ,
+with the same arguments, so such a program runs by its name alone; typing
+.B hvmf
+.I name
+runs it directly. A program without float runs here too.
+Its first multiply keeps 2K of tables in the heap until the program ends.
+.SH "SEE ALSO"
+.BR hvm (1),
+.BR hasm (1)
+.SH DIAGNOSTICS
+As
+.BR hvm (1),
+with
+.BR "usage: hvmf name" .
+A float cast to an integer type that does not fit faults 0x08 (past a long) or 0x0D (past the
+type); a division by zero gives infinity, and 0 / 0 gives nan.

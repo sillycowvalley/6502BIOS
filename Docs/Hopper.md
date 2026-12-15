@@ -1,6 +1,6 @@
 # Hopper on the Hopper 6502 SBC
 
-**Status: stage 1 is built (Hopper's VM `hvm`, its assembler `hasm`, the IDE's compiler, the five benchmarks compiled and measured); stage 2 is under way: enums, flags, records, lists, delegates, `foreach`, files, folders, `Path` and `Runtime.Chain` are built; the float part is to come.** This document is
+**Status: stage 1 is built (Hopper's VM `hvm`, its assembler `hasm`, the IDE's compiler, the five benchmarks compiled and measured); stage 2 is under way: enums, flags, records, lists, delegates, `foreach`, files, folders, `Path`, `Runtime.Chain` and the float part (`hvmf`) are built.** This document is
 the specification for Hopper on the board:
 the language it takes, the virtual machine that runs it, the compiler in the IDE and the
 compiler on the board. The stages in [§7](#7-stages) build it. Figures marked *estimate* are
@@ -28,7 +28,7 @@ only sharing, checked arithmetic, faults never silent. Where this board differs,
 | enum, flags | In (built) | One slot, a `uint`: compile-time types only; an array of them is an array of words |
 | delegate | In (built) | One slot: the method's address (`PUSHA`); 0 holds none; called by `CALLI` (fault 0x0F on none); `==` and `!=` |
 | `long` | In | A value in **two slots**, low word on top; never boxed |
-| `float` | **Optional** | A value in two slots: IEEE single, the board's format (`Applets/System/Float.asm`), not Reggie's three-word number. A program that uses `float` needs the VM's float part ([§2.8](#28-the-optional-float-part)) |
+| `float` | In (built) | A value in two slots: IEEE single, the board's format (`Applets/System/Float.asm`), not Reggie's three-word number. Literals (`1.5`, `2e-3`), `+ - * /`, the comparisons, `int`/`uint`/`byte`/`long` widen to it, a cast back goes toward zero; arrays of floats are refused (lists of them work). A program that uses `float` runs in `hvmf` ([§2.8](#28-the-optional-float-part)) |
 | `string` | In | A reference: one byte a character (not Reggie's one a word) |
 | `T[N]`, `T[]` | In | A reference. A `bool` array holds one byte an element |
 | `<T>` lists | In (built) | A reference, its elements in one block that doubles when full; `Append`, `Insert`, `Remove`, `Clear`, `Count`, `l[i]` |
@@ -85,7 +85,7 @@ The original Hopper's Minimal library worked this way, which is how its 6502 VM 
 | `System` | Brings the value types' units, `String` and `Diagnostics` (Reggie A41); `Arguments`, `CurrentDirectory` (read only) | `ArgCount`, `ArgGet`, `CurrentDirectory` |
 | `IO` | `Write`, `WriteLn`, `Read`, `ReadLn`, `IsAvailable`, `IsBreak` on the serial console | The writes and reads |
 | `Char`, `Bool`, `Byte`, `Int`, `UInt`, `Long` | Conversions, `ToString`, `TryParse`, `Abs`, `Min`, `Max` | `ToString` of `int`, `uint`, `long` |
-| `Float` (optional) | `ToString`, `TryParse`, the functions | The arithmetic is instructions ([§2.8](#28-the-optional-float-part)) |
+| `Float` | `ToString` (6 digits, the final zeros dropped; or with the digits given), `Pi`, `Abs`, `Min`, `Max`, `Sqrt`, `Radians`, `Degrees` | `FloatToString`; the arithmetic is instructions ([§2.8](#28-the-optional-float-part)) |
 | `String` | `Length`, indexing, `+`, `Append`, `Substring`, `IndexOf`, `Trim`, `ToUpper` ... | `Length`, append, compare; the rest in Hopper |
 | `Array`, `List` | `Count`, `Append`, `Insert`, `Remove`, `Clear`, `Contains` | The list instructions ([§2.4](#24-instructions)) |
 | `Diagnostics` | `Die`, `SetError`, `Assert` | `Die` |
@@ -195,8 +195,9 @@ top). Globals are a block of their own, cleared, reached by absolute address.
 | Lists (behind `EXT`) | `LNEW` `LGET` `LSET` `LAPP` `LINS` `LREM` `LCLR` (and `ACNT` for `Count`) |
 | Services, the machine | `SYS`, `HALT`; behind `EXT`: `BIOS`, `PUSHZP` `STZP`, `READB` `WRITEB` `READW` `WRITEW` |
 
-To come: the float part's instructions (stage 2), which go behind `EXT` with room for 92 more;
-4 one-byte opcodes are free.
+| Floats (behind `EXT`, `hvmf` only) | `FADD` `FSUB` `FMUL` `FDIV` `FNEG`, `FEQ` `FNE` `FLT` `FLE` `FGT` `FGE`, `FFROML` `FTOL` |
+
+`EXT` has room for 79 more; 4 one-byte opcodes are free.
 
 ### 2.5 Objects, counts and copy-on-write
 
@@ -245,7 +246,7 @@ Against [MemoryMap.md](MemoryMap.md):
 
 | Address | Contents | Size |
 |---|---|---|
-| `0x0B00` | `hvm`: handlers, objects, services, `System/Long.asm`, the loader | 13,469 bytes |
+| `0x0B00` | `hvm`: handlers, objects, services, `System/Long.asm`, the loader (`hvmf`: and `System/Float.asm`) | 13,583 bytes (`hvmf` 17,358) |
 | Then | The heap (the BIOS's): the program file as loaded, its globals, its objects | 32 KB and more |
 | `0xD900`-`0xDFFF` | `EXT`'s handlers (after the block's header), the value stack, the call stack, the handlers' page | 1,792 bytes |
 
@@ -276,11 +277,20 @@ service the VM does not provide is an error at compile time (Reggie `Hopper_Lang
 
 ### 2.8 The optional float part
 
-The float instructions and `System/Float.asm` (about 4.5 KB) are a part the VM loads only for a
-program that uses `float`: the program file's flags say so, and the VM loads `/bin/hvm.f` into the
-heap and fills its handlers' entries in the dispatch table. A program without `float` pays
-nothing. A program that needs the part when it is missing stops with fault 0x0A before it
-starts. To come in stage 2.
+The float instructions, the `FloatToString` service and `System/Float.asm` (with its faster
+`FloatAdd` and `FloatMul`, as `cc` links them, unchanged) are built into a second VM, **`hvmf`**
+(`Applets/Hopper/VM/hvmf.asm`: the same `Loader.asm` with `FLOAT` defined), 3.8 KB larger than `hvm`. A
+program that uses a float instruction or service has bit 0 of its flags set (`hasm` and the
+IDE's compiler set it); `hvm` hands it to `hvmf` by chaining `@hvmf` and the same arguments, so it
+runs by its name alone, at the cost of a second VM start. A program without `float` pays nothing
+(`hvm` grows by 114 bytes: the float instructions' empty entries and the hand-off). The name is
+`hvmf`, not `hvm.f`: a program in `/bin` is named with letters and digits.
+
+Where it differs from Reggie's `Float` (`Hopper_Library.md` §3.8): the number is IEEE single
+(about 7 digits, infinity and NaN, no fault on overflow or on a division by zero); `ToString`
+writes fixed point with up to 6 digits (never an exponent), and `ToString(digits)` exactly that
+many. `TryParse` (it takes a `ref float`, and a `ref` of two slots is not supported yet), `Sin`,
+`Cos` and `ATan2` are not provided.
 
 ### 2.9 The program file
 
@@ -291,7 +301,7 @@ the shell runs, unseen, once `vm` returns. `hvm name` runs it directly.
 
 | Offset | Holds |
 |---|---|
-| 0 | `'H' 'B'`, the version (1), flags (bit 0, to come: needs the float part) |
+| 0 | `'H' 'B'`, the version (1), flags (bit 0: uses the float part, `hvmf`) |
 | 4 | The image's size, the globals' size, the entry (an image offset), the fixups' count: a word each |
 | 12 | The image: constants (finished objects, tables) and code, as the source gives them |
 | then | The fixups: a word each, the offset of a word in the image that holds an image offset |
@@ -306,9 +316,9 @@ searched one at each first call).
 
 | Part | Bytes |
 |---|---:|
-| `hvm` now: handlers (with the fused forms), objects (strings, arrays, records, lists), services (files and folders among them), `long`, the loader | **13,469** (measured) |
-| The float part | about 4,500 (*estimate*) |
-| `hasm` | 5,801 (measured) |
+| `hvm` now: handlers (with the fused forms), objects (strings, arrays, records, lists), services (files and folders among them), `long`, the loader | **13,583** (measured) |
+| `hvmf`: `hvm` and the float part | **17,358** (measured) |
+| `hasm` | 5,917 (measured) |
 
 The samples written by hand in hasm's language (`Applets/Hopper/VM/Samples/*.hsa`), as a compiler writes them (locals in the frame,
 arrays as objects, every sum checked), built and run on the board
@@ -418,7 +428,7 @@ estimate here.
 | Stage | Deliverable | Done when |
 |---|---|---|
 | 1. Values (built) | The C# compiler and `hvm`: `bool`, `byte`, `char`, `int`, `uint`, `long`, strings, arrays, constants, globals, methods, `ref`, the statements, `IO`, `Time`, `MCU`, faults, Ctrl+C | The five benchmarks build in the IDE and run on the emulated board with their output checked; their cycles are in `Benchmarks/README.md` with a 10% guard |
-| 2. References (under way: all but the float part built) | Lists, records, enums, flags, delegates, `foreach`, `File`, `Directory`, `Path`, `Runtime.Chain`; the float part | Probes for each feature in `Hopper6502.Hopper.Tests` and on the board |
+| 2. References (built) | Lists, records, enums, flags, delegates, `foreach`, `File`, `Directory`, `Path`, `Runtime.Chain`; the float part | Probes for each feature in `Hopper6502.Hopper.Tests` and on the board |
 | 3. The IDE | `.hs` build, run and source-level debugging in the IDE (Windows and browser) | `Hopper6502.App.Tests` drive a Hopper program to a breakpoint and step it |
 | 4. The board compiler | `hc` and `hc2`; Install /usr puts the library in `/usr/include/hopper` and the samples in `/usr/src/hopper` | Every sample and benchmark compiles on the board to the same bytes as in the IDE |
 | 5. The environment | `turbo` with `.hs`; `hd`; man pages `hc.1`, `hc2.1`, `hvm.1`, `hd.1` | `TurboTests` compile and run a Hopper program; `hd` steps one |

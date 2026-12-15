@@ -16,7 +16,7 @@ public sealed class HopperException : Exception
     public HopperException(SourcePlace? place, string message) : base(message) { Place = place; }
 }
 
-public enum TokenKind { Identifier, Keyword, Integer, Character, String, Symbol, End }
+public enum TokenKind { Identifier, Keyword, Integer, Float, Character, String, Symbol, End }
 
 public sealed record Token(TokenKind Kind, string Text, SourcePlace Place, long Value = 0, string? StringValue = null)
 {
@@ -353,10 +353,32 @@ public sealed class Lexer
         }
         else
         {
-            while (char.IsAsciiDigit(Peek())) { value = value * 10 + (ulong)(Peek() - '0'); at++; Check(); }
+            while (char.IsAsciiDigit(Peek())) at++;
+            bool point = Peek() == '.' && char.IsAsciiDigit(Peek(1));
+            if (point)
+            {
+                at++;
+                while (char.IsAsciiDigit(Peek())) at++;
+            }
+            bool exponent = (Peek() == 'e' || Peek() == 'E') &&
+                (char.IsAsciiDigit(Peek(1)) || ((Peek(1) == '+' || Peek(1) == '-') && char.IsAsciiDigit(Peek(2))));
+            if (exponent)
+            {
+                at += 2;
+                while (char.IsAsciiDigit(Peek())) at++;
+            }
+            if (char.IsAsciiLetterOrDigit(Peek()) || Peek() == '_') throw new HopperException(place, "a number runs into a name");
+            string digits = text[start..at];
+            if (point || exponent)
+            {
+                // a float: IEEE single, the nearest to the decimal (ties to even)
+                float f = float.Parse(digits, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture);
+                if (float.IsInfinity(f)) throw new HopperException(place, "a float literal past 3.4E+38");
+                return new Token(TokenKind.Float, digits, place, (long)(uint)BitConverter.SingleToInt32Bits(f));
+            }
+            foreach (char d in digits) { value = value * 10 + (ulong)(d - '0'); Check(); }
         }
         if (char.IsAsciiLetterOrDigit(Peek()) || Peek() == '_') throw new HopperException(place, "a number runs into a name");
-        if (Peek() == '.' && char.IsAsciiDigit(Peek(1))) throw new HopperException(place, "float literals are not supported yet");
         return new Token(TokenKind.Integer, text[start..at], place, (long)value);
 
         void Check()

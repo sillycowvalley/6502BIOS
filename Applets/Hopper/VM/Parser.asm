@@ -13,7 +13,7 @@ unit Parser
 
     const byte parserSlots = 0x70; // 0x70..0x7F, 0xC0..0xC7
 
-    const byte parserFlags    = parserSlots+0;   // bit 0: .MAIN seen; bit 7: a token pushed back
+    const byte parserFlags    = parserSlots+0;   // bit 0: .MAIN seen; bit 1: a SYS; bit 7: a token pushed back
     const byte bufferIndexL   = parserSlots+1;
     const byte bufferIndexH   = parserSlots+2;
     const byte currentChar    = parserSlots+3;
@@ -1322,8 +1322,14 @@ unit Parser
             LDA opArguments
             AND #0x7F
             STA opArguments
+            PLA
+            PHA
+            CMP # OpCodes.ExtOpCode.FADD
+            if (C) { SMB0 Image.Flags }    // a float instruction: the program needs hvmf
         }
         PLA
+        CMP # OpCodes.OpCode.SYS
+        if (Z) { SMB1 parserFlags }        // SYS: its number decides (below)
         Image.Emit();
         // the operand's parts, in order
         LDA opArguments
@@ -1343,6 +1349,13 @@ unit Parser
             parsePart();
             if (NC) { return; }
             INC opPart
+        }
+        if (BBS1, parserFlags)
+        {
+            RMB1 parserFlags
+            LDA tokenValueL
+            CMP #40                        // the float part's services
+            if (C) { SMB0 Image.Flags }
         }
         endOfLine();
     }
