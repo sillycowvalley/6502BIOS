@@ -38,6 +38,20 @@ opens a tab.
 | CF card image (zip) | The 32 MB card with `/bin` and `/usr`, the one the page boots; write it to a CompactFlash card with a disk imager | built (`BoardRelease`) |
 | EasyEDA source | `HopperSBCv2.epro2`, to change the board | `Boards/HopperSBCv2` |
 
+## Your own board
+
+The panel under the monitor fills a real v2 board's card from this release over its USB serial
+port, in Chrome or Edge (Web Serial; other browsers say so and offer nothing). **Connect** (the
+browser asks which port), then **Install /bin**, then **Install /usr**: the same transfer as the
+IDE's Real Board Console (`ReceiveInstall`: `receive` first as Intel HEX, then every file packed
+through it, one at a time, each after the board says `saved`; RTS/CTS), from the release card
+the page carries (`ReleaseInstall`, no assembler needed). The board at its prompt, the card
+formatted (bring-up stage 8, `Boards/HopperSBCv2/HopperSBCv2_Bring_Up.md`: Fill the card).
+Files already on the card stay. `ReleaseInstallTests` runs both installs against the emulated
+board over its serial line and checks every file and flag against the release.
+
+![Your own board: connected, /bin installed, /usr installed](Images/board-page-real-board.png)
+
 ## The drive
 
 | | |
@@ -55,6 +69,7 @@ opens a tab.
 | The page | `src/Hopper6502.Board.Browser` (Avalonia.Browser, as the IDE in the browser), solution `Hopper6502.Browser.sln`. The console is the IDE's (`TerminalView`, `TerminalModel`); the sheet viewer is `SheetView`; the board is `EmulatorSession` on `HopperSbcV2`. |
 | The release | `BoardRelease` (`src/Hopper6502.Ui/Core`): the BIOS ROM and the card, written straight into the image with `CardWriter`. `src/Hopper6502.BoardImage` writes them to `obj/release` when the page is built, with the files `Build your own board` offers; the page carries them inside it (the card packed, about 480 KB). |
 | The card in the browser | `ImageStore` and `wwwroot/cardstore.js`, shared with the IDE in the browser. |
+| The real board | `WebSerialLink` and `wwwroot/serial.js`, shared with the IDE in the browser. |
 | Publishing | `.github/workflows/web.yml`: the board page at the site's root, the IDE in `ide/`. |
 | Tests | `BoardReleaseTests` (`tests/Hopper6502.App.Tests`): the release card boots with `/bin` and `/usr`; Refresh keeps a visitor's file and puts the release back; Pave over leaves none of the visitor's files. |
 

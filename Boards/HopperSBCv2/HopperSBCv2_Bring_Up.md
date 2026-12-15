@@ -19,7 +19,7 @@ one-page summary is `Infographics/HopperSBCv2_Bring_Up_Cheat_Sheet.png`.
 | 5 | both RAMs; **BlinkStack** ROM | 4 slow blinks, a pause, then fast blinking | 750 mA |
 | 6 | the UART, the FTDI cable; **Echo** ROM | the banner, and each key echoed | 750 mA |
 | 7 | the BIOS (8 MHz build) | `SYSTEM READY`, `MEM` | 750 mA |
-| 8 | a CompactFlash card | `FORMAT`, `DIR` | 750 mA |
+| 8 | a CompactFlash card | `FORMAT`, `DIR`; then [fill the card](#fill-the-card) | 750 mA |
 | 9 | BENCH on the card | the user LED and button; the I2C header | 750 mA |
 | 10 | the 14 MHz can, J1 fitted, the BIOS (14 MHz build) | PHI2 widths; the BIOS | 750 mA |
 | 11 | the bench supply off | the board on USB-B, then on the FTDI cable | (the port) |
@@ -611,6 +611,42 @@ CF-to-IDE-44 adapter.
 **Stop** over 650 mA.
 
 Paste back: the screen from step 3 to step 6, and the current.
+
+## Fill the card
+
+After stage 8 the card is formatted and empty. Fill it with `/bin` (the programs) and `/usr`
+(the sources, the manual pages, the benchmarks), one of three ways. All three put the same
+files there: this release's, for the BIOS of the same release.
+
+| Way | Needs | Your own files on the card |
+|---|---|---|
+| The board page | Chrome or Edge, the USB serial cable | kept |
+| A disk imager | a USB CompactFlash reader | lost: the image replaces the card |
+| The IDE | the Hopper 6502 IDE on Windows, the cable | kept |
+
+**From the board page** (https://sillycowvalley.github.io/6502BIOS/):
+
+1. The board on, at its prompt. Cable in. Close the IDE's Real Board Console if it is open: one
+   program at a time has the port.
+2. Under **Your own board**, **Connect**. The browser asks which port: pick the board's.
+3. **Install /bin**. Wait for `Installed ... programs in /bin.`
+4. **Install /usr**. Wait for `Installed ... files in /usr.`
+5. Press SW1. Type `ls /bin`: the programs.
+
+**With a disk imager:**
+
+1. On the board page, under **Build your own board**, **CF card image (zip)**. Open the zip and
+   copy out `hopper-card.img` (32 MB).
+2. The card in a USB CompactFlash reader.
+3. In balenaEtcher: **Flash from file**, pick `hopper-card.img`; **Select target**, pick the
+   reader; **Flash!**. (Or Win32 Disk Imager: the image in **Image File**, the reader's letter
+   in **Device**, **Write**.)
+4. If Windows then offers to format the card: **Cancel**. Windows cannot read the BIOS's file
+   system; the board can.
+5. The card back in its adapter on H6. Press SW1. Type `ls /bin`: the programs.
+
+**From the IDE:** **Tools** -> **Real Board Console**, **Connect**, **Install /bin**, then
+**Install /usr**.
 
 ## Stage 9: the user LED, the user button and the I2C header
 

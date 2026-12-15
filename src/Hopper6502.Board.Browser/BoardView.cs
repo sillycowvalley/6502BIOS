@@ -459,13 +459,140 @@ public sealed class BoardView : UserControl
         termBar.Children.Add(status);
         termBar.Children.Add(vt);
 
-        var stack = new StackPanel { Margin = new Thickness(14, 12, 14, 12), Children = { controls, driveRow, newerRelease, screen, termBar, MonitorPanel() } };
+        var stack = new StackPanel { Margin = new Thickness(14, 12, 14, 12), Children = { controls, driveRow, newerRelease, screen, termBar, MonitorPanel(), RealBoardPanel() } };
         return new Border
         {
             Background = MachineBack,
             ClipToBounds = true,
             Child = new Panel { Children = { new ScrollViewer { Content = stack, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled }, confirm } },
         };
+    }
+
+    // ---- The real board: Install /bin and Install /usr over Web Serial ----
+
+    private ISerialLink? realLink;
+    private ReceiveInstall? realInstall;
+    private string realWhat = "";
+    private readonly TextBlock realStatus = new() { FontSize = 13.5, Foreground = ContentsText, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0) };
+    private readonly StackPanel realButtons = new() { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 8, 0, 0) };
+
+    /// <summary>
+    /// Your own board on its USB serial port (Web Serial, Chrome and Edge): Install /bin and
+    /// Install /usr from this release, as the IDE's Real Board Console does (ReleaseInstall).
+    /// </summary>
+    private Control RealBoardPanel()
+    {
+        var title = Text("YOUR OWN BOARD", 11.5, Muted, FontWeight.SemiBold);
+        var help = new TextBlock
+        {
+            Text = "Fill a real board's card from this release over its USB serial port: Connect, then Install /bin, then Install /usr (your files on it stay). The board at its prompt, the card formatted.",
+            FontSize = 13, Foreground = Muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0), MaxWidth = 640, HorizontalAlignment = HorizontalAlignment.Left,
+        };
+        ShowRealButtons();
+        if (!WebSerialLink.Available) realStatus.Text = "This browser cannot reach a serial port: use Chrome or Edge on a computer (Web Serial).";
+        return new Border
+        {
+            Margin = new Thickness(0, 12, 0, 0), Padding = new Thickness(14, 12), Background = Brush("#262A31"),
+            BorderBrush = PanelBorder, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(4),
+            Child = new StackPanel { Children = { title, help, realButtons, realStatus } },
+        };
+    }
+
+    private void ShowRealButtons()
+    {
+        realButtons.Children.Clear();
+        if (!WebSerialLink.Available) return;
+        if (realLink == null)
+        {
+            realButtons.Children.Add(Chip("Connect", () => _ = ConnectReal()));
+            return;
+        }
+        bool busy = realInstall is { Running: true };
+        if (!busy)
+        {
+            realButtons.Children.Add(Chip("Install /bin", () => StartReal("/bin")));
+            realButtons.Children.Add(Chip("Install /usr", () => StartReal("/usr")));
+        }
+        realButtons.Children.Add(Chip("Disconnect", DisconnectReal));
+    }
+
+    private async Task ConnectReal()
+    {
+        try
+        {
+            realLink = await WebSerialLink.OpenAsync(HopperSbcV2.BaudRate);
+            realLink.Received += OnRealReceived;
+            realStatus.Text = "Connected. Install /bin first (Install /usr needs its mkdir and receive).";
+        }
+        catch (OperationCanceledException)
+        {
+            realStatus.Text = "No port chosen.";
+        }
+        catch (IOException ex)
+        {
+            realStatus.Text = $"The port did not open: {ex.Message}";
+        }
+        ShowRealButtons();
+    }
+
+    private void DisconnectReal()
+    {
+        realLink?.Dispose();
+        realLink = null;
+        realInstall = null;
+        realStatus.Text = "Disconnected.";
+        ShowRealButtons();
+    }
+
+    private void StartReal(string what)
+    {
+        if (realLink == null) return;
+        var card = drive.ReleaseCard();
+        realInstall = what == "/bin" ? ReleaseInstall.Bin(card) : ReleaseInstall.Usr(card);
+        realWhat = what;
+        if (realInstall == null)
+        {
+            realStatus.Text = "This release has no /bin/receive to install with.";
+            return;
+        }
+        WriteReal(realInstall.Start());
+        realStatus.Text = realInstall.Progress + "…";
+        ShowRealButtons();
+    }
+
+    private void OnRealReceived(byte[] bytes)
+    {
+        if (realInstall is not { Running: true } install) return;
+        foreach (byte b in bytes)
+        {
+            WriteReal(install.OnReceived(b));
+            if (!install.Running) break;
+        }
+        if (install.Running)
+        {
+            realStatus.Text = install.Progress + "…";
+            return;
+        }
+        int count = install.Installed + (realWhat == "/bin" ? 1 : 0);                   // /bin: receive went first, with hex
+        realStatus.Text = install.Error == null ? $"Installed {count} {(realWhat == "/bin" ? "programs" : "files")} in {realWhat}." : $"Install {realWhat} stopped: {install.Error}";
+        ShowRealButtons();
+    }
+
+    private void WriteReal(byte[] bytes)
+    {
+        if (bytes.Length == 0 || realLink == null) return;
+        try
+        {
+            realLink.Write(bytes);
+        }
+        catch (IOException ex)
+        {
+            realStatus.Text = $"The port failed: {ex.Message}";
+            realLink.Dispose();
+            realLink = null;
+            realInstall = null;
+            ShowRealButtons();
+        }
     }
 
     /// <summary>The monitor: the board's speed, its time, the drive, and the CPU's registers and flags.</summary>
