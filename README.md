@@ -15,7 +15,7 @@ The board alone, booted with `/bin` and `/usr` filled, beside the infosheets:
   and breakpoints.
 - The assembler built in: F7 builds, errors go to Messages, `.hex` and `.bin` are written beside
   the program.
-- An emulator of the whole board running at its real 14 MHz (or flat out), with an 80 x 25 VT100
+- An emulator of the whole board running at its real 14.7456 MHz (or flat out), with an 80 x 25 VT100
   console on its serial port. A BIOS applet is uploaded to the emulated BIOS with `HEX` and run by
   name; a ROM program (such as the BIOS) is put in ROM and reset.
 - A debugger with Visual Studio's keys: F5, F9, F10, F11, Shift+F11, Ctrl+F10, registers, call
@@ -60,7 +60,7 @@ root, https://sillycowvalley.github.io/6502BIOS/, is the board page: [Docs/Board
   and Consolas, which a browser cannot carry (`src/Hopper6502.Browser/Assets/Fonts`, with their
   licences).
 - The emulator runs from the page's timer (a browser has one thread): about 12 MHz flat out in
-  headless Chromium on a 4-core cloud machine, a little under the board's 14 MHz; a PC with a
+  headless Chromium on a 4-core cloud machine, a little under the board's 14.7456 MHz; a PC with a
   graphics card draws the page faster and leaves the emulator more time.
 - JavaScript: `src/Hopper6502.Browser/wwwroot/main.js` starts .NET and asks before a tab with
   unsaved edits closes, `cardstore.js` reads and writes IndexedDB for the card, and `serial.js`

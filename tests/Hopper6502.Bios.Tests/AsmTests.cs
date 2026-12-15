@@ -62,7 +62,7 @@ public class AsmTests
         long start = m.Cycles;
         string text = m.Command($"asm {source} /{output}", 4_000_000_000).Replace("\r", "");
         log.WriteLine(text);
-        log.WriteLine($"asm {source}: {m.Cycles - start:N0} cycles ({(m.Cycles - start) / 14_000_000.0:F2} s at 14 MHz)");
+        log.WriteLine($"asm {source}: {m.Cycles - start:N0} cycles ({(m.Cycles - start) / (double)HopperSbcV2.FastClockHz:F2} s at 14.7456 MHz)");
         var file = m.Disk.AllFiles().FirstOrDefault(f => f.Path == "/" + output);
         return (text, file == null ? null : m.Disk.Read(output));
     }

@@ -12,7 +12,7 @@ namespace Hopper6502.Bios.Tests;
 /// </summary>
 public class BenchmarkTests
 {
-    private const double V2Hz = 14_000_000;
+    private const double V2Hz = HopperSbcV2.FastClockHz;
     private readonly ITestOutputHelper log;
 
     public BenchmarkTests(ITestOutputHelper log) { this.log = log; }
@@ -177,33 +177,33 @@ public class BenchmarkTests
         Assert.True(load <= Recorded.LoadVasm * 11 / 10, $"{load} cycles, recorded {Recorded.LoadVasm}");
     }
 
-    /// <summary>The v2 figures in Docs/BIOS.md (14 MHz).</summary>
+    /// <summary>The v2 figures in Docs/BIOS.md (14.7456 MHz).</summary>
     internal static class Recorded
     {
-        public const long Ls = 227_092;
-        public const long Ls20 = 449_655;
-        public const long Ls100 = 2_087_872;
-        public const long LsLong100 = 2_981_586;
-        public const long LoadCc = 178_121;
-        public const long Save32 = 900_914;
-        public const long CcHello = 2_829_072;
-        public const long CcHelloImages = 2_982_837;
-        public const long RunHello = 54_409;
-        public const long Vasm = 320_615;
-        public const long VasmSieve = 874_549;
-        public const long Vm = 155_937;
-        public const long Math = 1_427_237;
-        public const long Heap = 42_352_862;
-        public const long EditOpen = 1_301_215;
-        public const long EditSave = 3_910_051;
-        public const long CFile = 501_872;
-        public const long Hex = 19_310_527;
-        public const long LoadVasm = 609_731;
-        public const long AsmSieveC = 5_094_248;
-        public const long AsmSnakeC = 30_754_752;
-        public const long AsmFmandelC = 28_991_138;
-        public const long AsmSieveCImages = 5_218_971;
-        public const long AsmSnakeCImages = 25_024_076;
-        public const long AsmFmandelCImages = 20_360_153;
+        public const long Ls = 236_876;
+        public const long Ls20 = 465_061;
+        public const long Ls100 = 2_171_215;
+        public const long LsLong100 = 3_112_795;
+        public const long LoadCc = 190_460;
+        public const long Save32 = 900_491;
+        public const long CcHello = 2_932_198;
+        public const long CcHelloImages = 3_086_130;
+        public const long RunHello = 56_722;
+        public const long Vasm = 310_121;
+        public const long VasmSieve = 876_494;
+        public const long Vm = 158_822;
+        public const long Math = 1_495_642;
+        public const long Heap = 42_386_101;
+        public const long EditOpen = 1_343_315;
+        public const long EditSave = 4_331_891;
+        public const long CFile = 503_675;
+        public const long Hex = 21_354_862;
+        public const long LoadVasm = 611_348;
+        public const long AsmSieveC = 5_111_779;
+        public const long AsmSnakeC = 30_091_350;
+        public const long AsmFmandelC = 29_200_856;
+        public const long AsmSieveCImages = 5_235_619;
+        public const long AsmSnakeCImages = 24_305_813;
+        public const long AsmFmandelCImages = 20_394_530;
     }
 }

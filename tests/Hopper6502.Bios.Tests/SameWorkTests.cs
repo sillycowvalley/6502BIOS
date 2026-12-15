@@ -13,7 +13,7 @@ namespace Hopper6502.Bios.Tests;
 /// </summary>
 public class SameWorkTests
 {
-    private const double Hz = 14_000_000;
+    private const double Hz = HopperSbcV2.FastClockHz;
     private readonly ITestOutputHelper log;
 
     public SameWorkTests(ITestOutputHelper log) { this.log = log; }
@@ -122,7 +122,7 @@ public class SameWorkTests
         string text = BoardConsole.BeforePrompt(m.WaitFor("$ ", 20_000_000_000)).Replace("\r", "");
         long cycles = m.LastMatchCycle - start;
         log.WriteLine(text);
-        log.WriteLine($"{name} ({language}): {m.Disk.Read($"usr/src/{Folder(language)}/{name}").Length} bytes, {cycles:N0} cycles, {cycles / Hz:F2} s at 14 MHz");
+        log.WriteLine($"{name} ({language}): {m.Disk.Read($"usr/src/{Folder(language)}/{name}").Length} bytes, {cycles:N0} cycles, {cycles / Hz:F2} s at 14.7456 MHz");
         Assert.True(cycles <= recorded * 11 / 10, $"{name} ({language}): {cycles} cycles, recorded {recorded}");
         m.Disk.Check();
         return text;
@@ -159,19 +159,19 @@ public class SameWorkTests
         m.Disk.Check();
     }
 
-    /// <summary>The cycles in Benchmarks/README.md (14 MHz, built on the board).</summary>
+    /// <summary>The cycles in Benchmarks/README.md (14.7456 MHz, built on the board).</summary>
     internal static class Recorded
     {
-        public const long SieveAsm = 10_659_421;
-        public const long SieveC = 12_613_012;
-        public const long FiboAsm = 190_865;
-        public const long FiboVm = 2_036_352;
-        public const long MandelbrotAsm = 58_409_570;
-        public const long MandelbrotC = 49_748_784;
-        public const long MandelbrotVm = 84_552_544;
-        public const long SieveVm = 81_767_196;
-        public const long CrunchAsm = 29_340_435;
-        public const long CrunchC = 37_338_466;
-        public const long CrunchVm = 93_828_371;
+        public const long SieveAsm = 10_658_700;
+        public const long SieveC = 12_611_457;
+        public const long FiboAsm = 192_541;
+        public const long FiboVm = 2_037_782;
+        public const long MandelbrotAsm = 58_394_986;
+        public const long MandelbrotC = 49_736_447;
+        public const long MandelbrotVm = 84_531_098;
+        public const long SieveVm = 81_747_175;
+        public const long CrunchAsm = 29_339_959;
+        public const long CrunchC = 37_330_171;
+        public const long CrunchVm = 93_810_866;
     }
 }

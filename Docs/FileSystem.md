@@ -97,10 +97,10 @@ A lookup that fails would read every directory sector up to the end (about 9 sec
 - On the card that Install /bin and Install /usr make (144 entries) 273 bits are set and 0.66%
   of the names it is likely to be asked for and does not hold (each name in every other folder,
   each with `.u` added) still read the card. A failed FileExists of `/usr/src/c/nosuch.c`
-  takes 103,253 cycles instead of 195,378 (the three folders on the way are still found by
-  reading), a command that is not there 41,217 instead of 441,269, and `pwd` typed in
-  `/usr/src/c` (looked for there first) 75,448 instead of 307,275 (`DirFilterTests`, which also times
-  `ls -l /bin` on this card: 1,135,224).
+  takes 103,286 cycles instead of 195,378 (the three folders on the way are still found by
+  reading), a command that is not there 42,478 instead of 441,269, and `pwd` typed in
+  `/usr/src/c` (looked for there first) 77,034 instead of 307,275 (`DirFilterTests`, which also times
+  `ls -l /bin` on this card: 1,194,622).
 - Programs must leave `0x0200`-`0x03FF` alone: a filter changed behind the BIOS's back could
   hide a file until the next reset.
 
@@ -135,7 +135,7 @@ them. Replacing a file needs room for the old and the new copy at once.
 
 `FileDelete` clears the directory entry, frees the chain, then writes the header.
 
-Every command waits for the card; a card still busy after about 2 s (at 14 MHz), or one that
+Every command waits for the card; a card still busy after about 2 s (at 14.7456 MHz), or one that
 reports an error, gives `DISK ERROR`. The board has no card detect: at boot a status of `0xFF`
 (nothing drives the bus), a card that stays busy, or a device register that does not keep what is
 written to it means no card, and the BIOS reports `DISK NOT FOUND`.

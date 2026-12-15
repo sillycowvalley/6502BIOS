@@ -2,7 +2,7 @@
 
 A Windows program for writing, building and debugging Hopper Assembly for the
 [Hopper 6502 SBC](Hardware.md): an editor, the assembler, and an emulator of the board with
-its serial console. It emulates the **Hopper 6502 SBC v2** (CompactFlash, 16550 UART, 14 MHz) and
+its serial console. It emulates the **Hopper 6502 SBC v2** (CompactFlash, 16550 UART, 14.7456 MHz) and
 the 3.3 V **Hopper 6502 SBC v3**. Its menus and keys follow Visual Studio.
 
 ![The IDE stopped at a breakpoint in an applet](Images/ide-debugging.png)
@@ -46,7 +46,7 @@ The IDE reopens the files that were open when it last closed.
 | **Call Stack** | The method the program is in and the methods that called it. Double-click a line to go there. |
 | **Memory** | A hex dump of 256 bytes from an address (type `0x0B00`, `$B00` or a name such as `Edit.Hopper` and press Enter; **PC** and **SP** jump to the program counter and the stack). The **Zero Page** tab lists all 256 zero page bytes with the BIOS's names for them (`ZP.ACCL` ...). |
 
-The status bar shows what the board is doing, which board it is and its clock (`Hopper 6502 SBC v2, 14 MHz`; at 10 and 8 MHz also the FAST jumper, `Hopper 6502 SBC v2, 8 MHz, FAST open`),
+The status bar shows what the board is doing, which board it is and its clock (`Hopper 6502 SBC v2, 14.7456 MHz`; at 10 and 8 MHz also the FAST jumper, `Hopper 6502 SBC v2, 8 MHz, FAST open`),
 its RAM and ROM while it runs, its speed and the caret's line and column. The title bar names the
 board too (`(SBC v2)` or `(SBC v3)`).
 Drag the bar above Messages to give the bottom panes more or less room.
@@ -158,11 +158,11 @@ Every applet, sample and tool is tested on the v2 BIOS.
 
 | | Hopper 6502 SBC v2 |
 |---|---|
-| Clock | 14 MHz, 10 MHz for slower GALs or SRAMs, or 8 MHz for bring-up (**Debug → Clock (v2)**), with the FAST jumper fitted or open at 8 MHz (**Debug → Clock (v2) → FAST Jumper Fitted**; 14 and 10 MHz always have it) |
+| Clock | 14.7456 MHz (the board's can), 10 MHz for slower GALs or SRAMs, or 8 MHz for bring-up (**Debug → Clock (v2)**), with the FAST jumper fitted or open at 8 MHz (**Debug → Clock (v2) → FAST Jumper Fitted**; 14.7456 and 10 MHz always have it) |
 | Serial port | TL16C550C UART, 115200 baud, RTS/CTS and XON/XOFF |
 | RAM, ROM | 64K RAM; 8K ROM at 0xE000, copied to RAM at reset and switched off by VIA PB7 |
 | Disk | CompactFlash card (a 32 MB image file) |
-| Wait states | As GAL 2 counts them, per bus cycle: CF 7, UART 3, VIA 2, ROM reads 3 at 14 MHz; one fewer at 8 MHz when the cycle before was not slow; CF 5 and ROM 2 with FAST open. Counted in the cycles |
+| Wait states | As GAL 2 counts them, per bus cycle: CF 7, UART 3, VIA 2, ROM reads 3 at 14.7456 MHz; one fewer at 8 MHz when the cycle before was not slow; CF 5 and ROM 2 with FAST open. Counted in the cycles |
 | Assembler symbols | `CPU_14MHZ` (`CPU_10MHZ` at 10 MHz, `CPU_8MHZ` at 8 MHz), `W65C22_VIA`, `UART_16C550` |
 | Runs | ROM programs and BIOS applets |
 
@@ -280,7 +280,7 @@ there is touched, and a card without them, the usual case, gets no `rm`), then t
 `receive`, and sends every file packed ([the transfer format](#the-transfer-format)),
 so it needs `/bin` (Install /bin first: an older `receive`, which takes only hex, answers with its
 usage, and the IDE says so). Files already there are replaced. A new sample in those folders goes
-with the next Install /usr. It takes about 20.4 s of the board's time for some 387 KB (sent as hex,
+with the next Install /usr. It takes about 20 s of the board's time for some 387 KB (sent as hex,
 file by file, it took 59 s).
 
 ### The transfer format
@@ -308,7 +308,7 @@ and Install /usr send (`PackedTransfer` in `src/Hopper6502.Ui/Core`):
   and stops. The line is idle while each file is saved, which costs about 8% of the time (on the
   real board add the USB round trip, a few ms, per file).
 
-Where the time goes, in the board's cycles at 14 MHz (the tests' `InstallBinAndUsrPutEveryFileOnTheCard`
+Where the time goes, in the board's cycles at 14.7456 MHz (the tests' `InstallBinAndUsrPutEveryFileOnTheCard`
 prints them): the line at 115200 baud carries about 11,500 bytes a second, and that is most of it
 (75% to 80%); the pauses while the board writes each file to the card are 20% to 25%; typing
 commands and waiting for prompts is about 1%. Hex doubled every byte, so packing and sending bytes as they are gives 2.4 times
@@ -366,7 +366,7 @@ run and step commands are off (Board, Clock and Run Mode stay: they set what F7 
 and the port closes and the emulator's console comes back.
 
 1. Plug the board in, pick its **COM port** (Refresh lists them again) and press **Connect**.
-   On v2 the bar also shows the version the repository's BIOS would build (`Repository BIOS 1.6`):
+   On v2 the bar also shows the version the repository's BIOS would build (`Repository BIOS 1.7`):
    compare it with the board's `system ready` line to see whether its EEPROM is up to date.
 2. Type in the console as in Tera Term. Press Enter for the prompt (`/ $ `; v3: `>`).
 3. With the board at its prompt:
@@ -491,7 +491,7 @@ The tests run the IDE headless on Linux; these need a person at a Windows PC:
 7. **Board Files**: Save to PC writes the file where the dialog says.
 8. **A ROM program**: Debug → Board → Hopper 6502 SBC v2, open `tests\TestData\BoardV2\CfTest.asm`,
    choose Run Mode → ROM program and press Ctrl+F5: the Console says `CF sector 1 write and read: OK`,
-   the status bar `Hopper 6502 SBC v2, 14 MHz` and about 14.00 MHz. Tools → CompactFlash Card Image
+   the status bar `Hopper 6502 SBC v2, 14.7456 MHz` and about 14.75 MHz. Tools → CompactFlash Card Image
    File… with a new name creates the file.
 9. **A release zip**: extract it to a folder without the repository, run Hopper6502.exe, open
    Applets\Editor\edit.asm and press Ctrl+F5: EDIT appears in the Console (the IDE found the BIOS in
@@ -502,7 +502,7 @@ The tests run the IDE headless on Linux; these need a person at a Windows PC:
 - Breakpoints follow lines added or deleted above them while editing; when a file is reloaded
   (Reload, or a save by another editor) they keep their line numbers.
 - In the browser, the emulator runs at about 12 MHz flat out in headless Chromium on a cloud
-  machine, a little under the board's 14 MHz; not yet measured on a PC (Debug → Full Speed, run
+  machine, a little under the board's 14.7456 MHz; not yet measured on a PC (Debug → Full Speed, run
   Mandelbrot, read the MHz in the status bar).
 - In the browser, at 200% screen scaling the layout came out cramped in headless Chromium
   (125% was right); not yet checked on a real high-resolution screen.

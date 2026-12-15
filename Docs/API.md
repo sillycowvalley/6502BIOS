@@ -204,7 +204,7 @@ answer both with `InvalidSystemCall`.
 2. Call `FileNextStream` until C is clear, consuming all of `FileDataBuffer` each time.
 
 `FileLoad` loads a whole file in one call, straight from the card to `IDX`
-(about 17 cycles a byte at 14 MHz, against about 55 through FileNextStream and a copy). A file longer
+(about 17 cycles a byte on the v2 board, against about 55 through FileNextStream and a copy). A file longer
 than `ACC` gives `OutOfMemory` before anything is loaded. FileLoad closes a load or save in
 progress and may change `FileDataBuffer` (it reads the file's chain through it). FileSize keeps a
 load or save in progress.
@@ -435,7 +435,7 @@ not keep Y. IDs `0x52`-`0x5E` answer `InvalidSystemCall` (the v3 BIOS still has 
   larger exponent as the first (no exchange), then lines up the other a byte at a time, then a
   bit. Operands that are both ordinary numbers skip the checks for zero, infinity and NaN, and
   the comparisons work on the bit patterns without unpacking. The Mandelbrot samples
-  (`fmandel.c`, `mandoled.asm`) draw the whole set in 35.0 s and 33.3 s at 14 MHz.
+  (`fmandel.c`, `mandoled.asm`) draw the whole set in 33.2 s and 31.6 s at 14.7456 MHz.
 
 `Long.asm` uses no other unit, and `Float.asm` only `FloatPrint.asm` beside it (Print's digits,
 a separate file to keep each under the 32K a BIOS file holds): outside themselves they name only

@@ -329,7 +329,7 @@ public partial class MainView
             if (uploader.FormatFirst) Report(v3 ? "The emulated flash holds no file system: it is formatted first." : "The emulated CompactFlash card is not formatted: it is formatted first.");
             board.FullSpeed = true; // the upload goes at the host's pace; the applet then runs at the chosen speed
             string where = v3 ? $"the {board.BoardName}, flash {Path.GetFileName(Settings.FlashFile)}"
-                : $"the {board.BoardName} at {board.ClockHz / 1_000_000} MHz, card {Path.GetFileName(Settings.CardFile)}";
+                : $"the {board.BoardName} at {HopperSbcV2.Megahertz(board.ClockHz)} MHz, card {Path.GetFileName(Settings.CardFile)}";
             Report($"Booting the BIOS ({Path.GetFileName(rom.Source)}, {where}), then uploading {shell.ProgramFile(name)} ({result.Size} bytes) with {shell.Hex(name)}…");
         }
         else
@@ -339,7 +339,7 @@ public partial class MainView
             board.FullSpeed = Settings.FullSpeed;
             Report(v3
                 ? $"Running {Path.GetFileName(program)} as a ROM at 0x{rom.Origin:X4} on the {board.BoardName} (flash {Path.GetFileName(Settings.FlashFile)}){(debugging ? " under the debugger" : "")}."
-                : $"Running {Path.GetFileName(program)} as a ROM at 0x{rom.Origin:X4} on the {board.BoardName} at {board.ClockHz / 1_000_000} MHz (card {Path.GetFileName(Settings.CardFile)}){(debugging ? " under the debugger" : "")}.");
+                : $"Running {Path.GetFileName(program)} as a ROM at 0x{rom.Origin:X4} on the {board.BoardName} at {HopperSbcV2.Megahertz(board.ClockHz)} MHz (card {Path.GetFileName(Settings.CardFile)}){(debugging ? " under the debugger" : "")}.");
         }
         if (stopAt is ushort target) board.RunTo(target);
         else board.Run();
@@ -826,7 +826,7 @@ public partial class MainView
         long clock = session?.ClockHz ?? (model == BoardModel.V3 ? HopperSbcV3.ClockHzRated : Settings.V2ClockHz);
         bool fast = session?.Model == BoardModel.V2 ? session.FastJumper : Settings.V2FastJumperFitted;
         string jumper = model == BoardModel.V2 && clock < HopperSbcV2.FastClockHz ? (fast ? ", FAST fitted" : ", FAST open") : "";
-        BoardModelText.Text = $"{HopperBoard.NameOf(model)}, {clock / 1_000_000} MHz{jumper}";
+        BoardModelText.Text = $"{HopperBoard.NameOf(model)}, {HopperSbcV2.Megahertz(clock)} MHz{jumper}";
         if (!RealBoard.IsVisible) ConsoleGroup.Header = $"Console (the board's serial port, {HopperSbcV2.BaudRate} baud)";
         SetTitle(TitleFor(ActiveDocument));
     }

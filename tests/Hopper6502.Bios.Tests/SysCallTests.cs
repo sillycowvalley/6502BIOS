@@ -123,7 +123,7 @@ public class SysCallTests
     public void SecondsCountsFromReset()
     {
         var m = WithSysTest();
-        m.Run(42_000_000);                                          // 3 s
+        m.Run(HopperSbcV2.FastClockHz * 3);                         // 3 s
         string text = Run(m, "systest TIME");
         int seconds = int.Parse(text.TrimEnd().Split(' ').Last());
         Assert.InRange(seconds, 4, 5);
@@ -233,7 +233,7 @@ public class SysCallTests
     }
 
     [Fact]
-    public void DelayOfOneSecondTakesFourteenMillionCycles()
+    public void DelayOfOneSecondTakesASecondOfTheBoardsClock()
     {
         var m = WithSysTest();
         long start = 0, end = 0;
@@ -245,7 +245,7 @@ public class SysCallTests
         string text = Run(m, "systest TIME");
         long cycles = end - start;
         log.WriteLine($"Delay(1000) took {cycles} cycles");
-        Assert.InRange(cycles, 13_986_000, 14_028_000);            // 1000 ms +1/-1 ms at 14 MHz
+        Assert.InRange(cycles, 14_730_854, 14_775_091);            // 1000 ms +1/-1 ms at 14.7456 MHz (the tick 14746 cycles)
         Assert.Matches(@"^\[\] 100[01] \d+\n$", text);
     }
 
