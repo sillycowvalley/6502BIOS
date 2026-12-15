@@ -36,7 +36,7 @@ public class DirFilterTests
         foreach (var (from, extension, to) in new[]
                  {
                      ("Applets/C/Samples", ".c", "usr/src/c"), ("Applets/C/Tools", ".c", "usr/src/c"),
-                     ("Applets/VM/Samples", ".vma", "usr/src/vasm"), ("Applets/VM/Tools", ".vma", "usr/src/vasm"),
+                     ("Applets/VM/Samples", ".vma", "usr/src/vasm"),
                      ("Benchmarks", ".asm", "usr/src/asm"), ("Applets/Asm/Samples", ".asm", "usr/src/asm"),
                      ("Applets/Int/Samples", ".int", "usr/src/int"), ("Applets/System", ".asm", "usr/include/system"),
                      ("Interface", ".asm", "usr/include/interface"), ("Applets/C/Runtime", ".asm", "usr/include/c"),

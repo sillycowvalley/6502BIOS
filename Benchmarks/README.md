@@ -3,9 +3,8 @@
 The five regular benchmarks the maintainer runs on every machine, here as BIOS applets in
 Hopper Assembly. Each file is one benchmark. The C versions of four of them
 are samples for the board's own C compiler: `Applets/C/Samples/sieve.c`, `mandel.c`, `crunch.c`
-and `Fibo.c`. Three
-are also in VM assembly: `Applets/VM/Samples/Sieve.vma`, `Fibo.vma` and `Mandel.vma`
-([below](#the-same-work-in-three-languages)).
+and `Fibo.c`. The same four are also in the Hopper VM's assembly: `Applets/VM/Samples/Sieve.vma`,
+`Fibo.vma`, `Mandel.vma` and `Crunch.vma` ([below](#the-same-work-in-three-languages)).
 
 Each one does exactly the work of the listing that defines it (the definitions are in the TTLSim
 repository, `Ida/Documentation`) and prints its result so it can be checked. None prints a time
@@ -37,12 +36,11 @@ name to the next prompt, so loading the program, its output and its exit are inc
 
 The same work in C, same output, measured the same way: compiled by cc on the board (`cc sieve`,
 which writes `sieve.asm` and chains to `asm`: [CC.md](../Applets/C/Docs/CC.md)).
-The card holds only the sample, in `/c`, and it runs as `/c/sieve` (`RegularBenchmarkTests`).
 
 | Benchmark | Assembly | C | C cycles | Against assembly |
 |---|---:|---:|---:|---:|
 | BYTE sieve | 0.72 s | 0.67 s (`sieve.c`) | 9,826,362 | 0.93 x |
-| Fibo | 0.01 s | 0.02 s (`Fibo.c`) | 262,081 | 2.2 x |
+| Fibo | 0.01 s | 0.03 s (`Fibo.c`) | 405,781 | 3.3 x |
 | Mandelbrot | 2.93 s | 2.47 s (`mandel.c`) | 36,476,262 | 0.85 x |
 | Interface Age | 1.90 s | 1.74 s (`crunch.c`) | 25,700,511 | 0.92 x |
 
@@ -125,22 +123,23 @@ the same work. Install /usr puts them on the board in
 
 **Sieve**: 8191 flags, 10 iterations, the flags from the heap. Each prints `10 iterations`, a
 blank line and `1899 primes`. Built on the board and run there (14.7456 MHz, cycles from the Enter to
-the prompt). These four tables are `SameWorkTests`: a card filled as Install /usr fills it, each built
-and run in its `/usr/src` folder, so a C figure here is a little more than the one above:
+the prompt):
 
 | | Assembly | C | VM |
 |---|---:|---:|---:|
-| Seconds at 14.7456 MHz | 0.72 | 0.67 | 5.55 |
-| Cycles | 10,668,333 | 9,884,750 | 81,785,649 |
-| Against assembly | 1 x | 0.93 x | 7.7 x |
+| Seconds at 14.7456 MHz | 0.72 | 0.67 | 15.08 |
+| Cycles | 10,658,700 | 9,875,041 | 222,428,704 |
+| Against assembly | 1 x | 0.93 x | 20.9 x |
 
 The assembly figure is the board's own `asm` build; the IDE's runs 0.72 s too, 5 bytes smaller
 ([Asm.md](../Docs/Asm.md#optimiser)).
 All three run Gilbreath's algorithm. The C is his listing, with indexes; cc turns its three loops
-into pointer loops ([CC.md](../Applets/C/Docs/CC.md#pointer-loops)). The assembly and the VM
-keep addresses (`&flags[i]`, `&flags[k]`) and test each loop at its bottom; the VM version works
-on its locals directly: `READBL` and `WRITEBL` (through a local pointer), `ADDLL` (`k += prime`)
-and the compare-and-branch `BLELR` and `BGTLF`.
+into pointer loops ([CC.md](../Applets/C/Docs/CC.md#pointer-loops)). The assembly keeps addresses
+(`&flags[i]`, `&flags[k]`) and tests each loop at its bottom. The VM version is written as the
+Hopper compiler will write it: the flags are an array of bytes in a global, each element read and
+written through `AGETG` and `ASETG` (which check the index, and the array's holders before a
+write), the variables are locals, and each loop tests with a compare-and-jump (`JLE`, `JGT`); see
+[VM.md](../Applets/VM/Docs/VM.md).
 
 **Blink**: the LED on pin 0 (PA0), one second on and one off, until a key, Ctrl+C or the NMI
 button (the BIOS's `SerialIsAvailable` is true for a break too); then it takes the key and prints
@@ -153,9 +152,9 @@ to one sum. Prints `Fibo (16) = 987`.
 
 | | Assembly | C | VM |
 |---|---:|---:|---:|
-| Seconds at 14.7456 MHz | 0.01 | 0.02 | 0.14 |
-| Cycles | 202,246 | 310,177 | 2,076,257 |
-| Against assembly | 1 x | 1.53 x | 10 x |
+| Seconds at 14.7456 MHz | 0.01 | 0.02 | 0.18 |
+| Cycles | 192,541 | 300,526 | 2,696,959 |
+| Against assembly | 1 x | 1.56 x | 14 x |
 
 The C keeps `n` in zero page and pushes it around the first call only, after which it still reads
 it; `fibo(n - 1)` is a `DEC` of `n` itself, and each call starts with a check that the 6502 stack
@@ -165,12 +164,12 @@ has room ([CC.md](../Applets/C/Docs/CC.md#calls)). The assembly keeps `n` in X.
 
 | | Assembly | C | VM |
 |---|---:|---:|---:|
-| Seconds at 14.7456 MHz | 2.93 | 2.48 | 5.74 |
-| Cycles | 43,258,019 | 36,517,769 | 84,569,573 |
-| Against assembly | 1 x | 0.84 x | 2.0 x |
+| Seconds at 14.7456 MHz | 2.93 | 2.48 | 6.98 |
+| Cycles | 43,248,398 | 36,517,769 | 102,893,794 |
+| Against assembly | 1 x | 0.84 x | 2.4 x |
 
-`Mandel.vma` keeps its variables as signed words in zero page and makes every multiplication
-and division with the VM's signed `MULI` and `DIVI` (truncated toward zero). These are quick for
+`Mandel.vma` keeps its variables as locals (signed ints) and makes every multiplication and
+division with the VM's signed `MUL` and `DIV` (checked, truncated toward zero). These are quick for
 small numbers: the smaller operand multiplies, stopping when its bits run out, and a divisor
 below 256 (50 and 100 here) divides a byte at a time.
 
@@ -180,12 +179,12 @@ whole numbers ([Choices](#choices)). Prints `Starting:`, 1 and the 168 primes to
 
 | | Assembly | C | VM |
 |---|---:|---:|---:|
-| Seconds at 14.7456 MHz | 1.99 | 1.74 | 6.36 |
-| Cycles | 29,349,398 | 25,690,080 | 93,849,416 |
-| Against assembly | 1 x | 0.88 x | 3.2 x |
+| Seconds at 14.7456 MHz | 1.99 | 1.74 | 7.24 |
+| Cycles | 29,339,959 | 25,690,080 | 106,717,967 |
+| Against assembly | 1 x | 0.88 x | 3.6 x |
 
 All three make every division and multiplication: the assembly with its own `udivide` and
-`umultiply`, the C through cc's runtime, the VM with its unsigned `DIVW` and `MULW`. The
+`umultiply`, the C through cc's runtime, the VM with its unsigned `DIVU` and `MULU`. The
 assembly's `udivide` shifts and subtracts only for the quotient's bits that can be set: a divisor
 under 256 with the dividend's high byte under it (every trial here but K of 2 from N
 of 512 and K of 3 from N of 768), or a divisor of 256 or more, takes 8 passes, with the remainder in `A` for a small divisor;

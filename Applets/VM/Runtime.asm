@@ -1,2457 +1,1684 @@
 unit Runtime
 {
+    // The Hopper VM's registers, its fixed pages and its instructions (Applets/VM/Docs/VM.md).
+    //
+    // Y is the low byte of the program counter and CODEH its page (CODEL is always 0), so the next
+    // byte is [CODE], Y. X is the value stack's pointer: the top value is VSLO, X / VSHI, X and the
+    // stack grows down (X = 0 when it is empty). Every handler ends with Next(): the next opcode,
+    // an even number, becomes the low byte of JV, whose high byte is the page of handler addresses
+    // (jumpTable), and the JMP [jumpTable + opcode] at TRAMP goes to its handler.
+
     uses "OpCodes"
-    
-    const byte runtimeSlots = 0x60; // 0x60..0x6F
-    
-    // same slot as programMemory : read-only!
-    const byte functionTable    = runtimeSlots+0;
-    const byte functionTableL   = runtimeSlots+0;
-    const uint functionTableH   = runtimeSlots+1;
-    
-    //const byte PC             = runtimeSlots+2;
-    const byte BP               = runtimeSlots+3;
-    
-    const byte globals          = runtimeSlots+4;
-    const byte globalsL         = runtimeSlots+4;
-    const byte globalsH         = runtimeSlots+5;
-    
-    const byte constants        = runtimeSlots+6;
-    const byte constantsL       = runtimeSlots+6;
-    const byte constantsH       = runtimeSlots+7;
-    
-    const byte codePage         = runtimeSlots+8;
-    const byte codePageL        = runtimeSlots+8;
-    const byte codePageH        = runtimeSlots+9;
-    
-    const byte operand          = runtimeSlots+10;
-    const byte operandL         = runtimeSlots+10;
-    const byte operandH         = runtimeSlots+11;
-    
-    const byte currentSP        = operand;
-    
-    const byte vmFlags          = runtimeSlots+12;
-    // Bit 6 - BIOS call Z return
-    // Bit 7 - BIOS call C return
-    
-    const byte stackStore       = runtimeSlots+13;
-    const byte yStore           = runtimeSlots+14;
-    const byte aStore           = runtimeSlots+15;
-    
+
+    friend VM;
+    friend Objects;
+    friend Services;
+    friend IntMath;
+    friend LongMath;
+
+    const byte vmSlots  = 0x59;          // 0x59..0x74 (Services: 0x75..0x7F)
+
+    const byte CODE     = vmSlots+0;     // the program counter's page (CODEL = 0)
+    const byte CODEL    = vmSlots+0;
+    const byte CODEH    = vmSlots+1;
+    const byte TRAMP    = vmSlots+2;     // JMP [jumpTable + opcode]: 0x6C, JVL, JVH
+    const byte JVL      = vmSlots+3;
+    const byte JVH      = vmSlots+4;
+    const byte BP       = vmSlots+5;     // the frame's base: an index into the value stack
+    const byte CSP      = vmSlots+6;     // the call stack's pointer (0: no call to return from)
+    const byte PCY      = vmSlots+7;     // Y kept while a handler uses Y
+    const byte SPX      = vmSlots+8;     // X kept across BIOS calls
+    const byte T0       = vmSlots+9;     // handlers' scratch
+    const byte T1       = vmSlots+10;
+    const byte T2       = vmSlots+11;
+    const byte T3       = vmSlots+12;
+    const byte T4       = vmSlots+13;
+    const byte T5       = vmSlots+14;
+    const byte BreakSP  = vmSlots+15;    // the 6502 stack as Hopper() started
+    const byte BaseL    = vmSlots+16;    // the image's address (for a fault's report)
+    const byte BaseH    = vmSlots+17;
+    const byte O0       = vmSlots+18;    // Objects' pointers
+    const byte O0L      = vmSlots+18;
+    const byte O0H      = vmSlots+19;
+    const byte O1       = vmSlots+20;
+    const byte O1L      = vmSlots+20;
+    const byte O1H      = vmSlots+21;
+    const byte O2       = vmSlots+22;
+    const byte O2L      = vmSlots+22;
+    const byte O2H      = vmSlots+23;
+    const byte G0       = vmSlots+24;    // a variable's address (globals) or slot (locals)
+    const byte G0L      = vmSlots+24;
+    const byte G0H      = vmSlots+25;
+    const byte LEN      = vmSlots+26;    // a length or a count
+    const byte LENL     = vmSlots+26;
+    const byte LENH     = vmSlots+27;
+
+    // The fixed pages, at the top of RAM: VM.claimPages() takes them from the heap before
+    // anything else, so their addresses are constants.
+    const uint pagesStart = 0xD900;      // the heap block's header, then pagesStart+2 .. 0xD9FF unused
+    const uint VSLO       = 0xDA00;      // the value stack: low bytes
+    const uint VSHI       = 0xDB00;      // and high bytes
+    const uint VSLOM1     = 0xD9FF;      // the value just popped (after INX)
+    const uint VSHIM1     = 0xDAFF;
+    const uint VSLO1      = 0xDA01;      // the second value
+    const uint VSHI1      = 0xDB01;
+    const uint VSLO2      = 0xDA02;
+    const uint VSHI2      = 0xDB02;
+    const uint VSLO3      = 0xDA03;
+    const uint VSHI3      = 0xDB03;
+    const uint CSLO       = 0xDC00;      // the call stack: the return address's low byte
+    const uint CSHI       = 0xDD00;      // its page
+    const uint CSBP       = 0xDE00;      // the caller's BP
+    const uint jumpTable  = 0xDF00;      // the handlers, at each opcode's offset
+    const byte jumpPage   = 0xDF;
+
+    const byte headroom   = 32;          // values a method may push above its frame
+
     const OpCode[] opCodeJumps;
-    
-    const string msgBadOpCode    = "Bad OpCode: 0x";
-    
-    const string msgBadOpCodeAt  = " at 0x";
-    
-    const string debugHeader = "\n=== STACK DUMP ===\n";
-    
-    debugStack()
+
+    // A = the next byte of code
+    Fetch() inline
     {
-        // Preserve all registers
-        PHA
-        PHX  
-        PHY
-        
-        // Capture current stack pointer and adjust for call overhead
-        TSX
-        TXA
-        CLC
-        ADC #5              // Adjust for return address (2) + PHA/PHX/PHY (3)
-        STA currentSP
-        
-        // Print header
-        LDA #(debugHeader % 256)
-        STA ZP.STRL
-        LDA #(debugHeader / 256)
-        STA ZP.STRH
-        Print.String();
-        
-        // Start from BP+8 down to BP-8
-        LDX BP
-        INX INX INX INX INX INX INX INX  INX INX // BP+10
-        
-        LDY #21  // 21 bytes total (BP+10 to BP-10)
-        loop
-        {
-            // Print address
-            LDA #'0' PHX Print.Char(); PLX
-            LDA #'1' PHX Print.Char(); PLX
-            TXA
-            PHX Print.Hex(); PLX
-            LDA #':' PHX Print.Char(); PLX
-            LDA #' ' PHX Print.Char(); PLX
-            
-            // Check if this is SP
-            CPX currentSP
-            if (Z)
-            {
-                LDA #' ' PHX Print.Char(); Print.Char(); Print.Char(); PLX
-                LDA #'<' PHX Print.Char(); PLX
-                LDA #'-' PHX Print.Char(); PLX
-                LDA #'S' PHX Print.Char(); PLX
-                LDA #'P' PHX Print.Char(); PLX
-                
-                // Check if this is BP
-                CPX BP
-                if (Z)
-                {
-                    LDA #'/' PHX Print.Char(); PLX
-                    LDA #'B' PHX Print.Char(); PLX
-                    LDA #'P' PHX Print.Char(); PLX
-                }
-                break;
-            }
-            
-            // Print hex value
-            LDA 0x0100, X
-            PHX Print.Hex(); PLX
-            
-            // Check if this is BP
-            CPX BP
-            if (Z)
-            {
-                LDA #' ' PHX Print.Char(); PLX
-                LDA #'<' PHX Print.Char(); PLX
-                LDA #'-' PHX Print.Char(); PLX
-                LDA #'B' PHX Print.Char(); PLX
-                LDA #'P' PHX Print.Char(); PLX
-            }
-            
-                      
-            PHX Print.NewLine(); PLX
-            
-            DEX  // Move down stack
-            DEY
-            if (Z) { break; }
-        }
-        
-        Print.NewLine();
-        
-        // Restore all registers
-        PLY
-        PLX
-        PLA
+        LDA [CODE], Y
+        INY
+        if (Z) { INC CODEH }
     }
-    
-    
+
+    // Dispatches the next instruction
+    Next() inline
+    {
+        LDA [CODE], Y
+        INY
+        if (Z) { INC CODEH }
+        STA JVL
+        JMP TRAMP
+    }
+
+    // Copies opCodeJumps to jumpTable and points JV at it
     Initialize()
     {
-        STZ globalsL
-        STZ constantsL
-        STZ BP
-        STZ vmFlags
-        LDA functionTableH
-        INC A
-        STA globalsH
-        INC A
-        STA constantsH
-        
-        // the globals page starts at zero (vm allocates the program block without clearing it)
-        LDA #0
-        TAY
+        LDY #0
         loop
         {
-            STA [globals], Y
-            INY
-            STA [globals], Y
-            INY
-            STA [globals], Y
-            INY
-            STA [globals], Y
+            LDA opCodeJumps, Y
+            STA jumpTable, Y
             INY
             if (Z) { break; }
         }
-        
-        LDY #2 // slot of .MAIN in function table
-        LDA [functionTable], Y
-        STA codePageL
+        LDA #0x6C                // JMP [abs]
+        STA TRAMP
+        LDA # jumpPage
+        STA JVH
+        STZ CODEL
+        STZ BP
+        STZ CSP
+    }
+
+    // Faults: A = the code. Never returns.
+    Overflow()
+    {
+        LDA # 0x0D
+        Fault();
+    }
+    ArrayIndex()
+    {
+        LDA # 0x02
+        Fault();
+    }
+    StringIndex()
+    {
+        LDA # 0x05
+        Fault();
+    }
+    DivisionByZero()
+    {
+        LDA # 0x04
+        Fault();
+    }
+    StackOverflow()
+    {
+        LDA # 0x07
+        Fault();
+    }
+    CallOverflow()
+    {
+        LDA # 0x06
+        Fault();
+    }
+
+    // Y = BP + the operand: the slot of a local. PCY keeps the program counter's byte.
+    localSlot() inline
+    {
+        LDA [CODE], Y
         INY
-        LDA [functionTable], Y
-        STA codePageH
-        
-        LDY #0 // PC
-        
-    }
-    
-    badOpCode()
-    {
-        PHX
-        LDA #(msgBadOpCode % 256)
-        STA ZP.STRL
-        LDA #(msgBadOpCode / 256)
-        STA ZP.STRH
-        Print.String();
-        PLX
-        TXA
-        PHX
-        Print.Hex();
-        
-        LDA #(msgBadOpCodeAt % 256)
-        STA ZP.STRL
-        LDA #(msgBadOpCodeAt / 256)
-        STA ZP.STRH
-        Print.String();
-        
+        if (Z) { INC CODEH }
+        STY PCY
         CLC
-        LDA codePageL
-        ADC PC
-        STA ZP.ACCL
-        LDA codePageH
-        ADC # 0
-        Print.Hex();
-        LDA ZP.ACCL
-        Print.Hex();
-        
-        PLX
+        ADC BP
+        TAY
     }
-    
-    // NEXT / TOP: the quotient in NEXT, the remainder in ACC (ZP words). operandH bit 1 set:
-    // signed (truncated toward zero, the remainder has the sign of NEXT), else unsigned.
-    // Uses A, X and operandL; keeps Y (the VM's PC). By 0: the quotient is 0xFFFF.
-    divideOperands()
+
+    // T0/T1 = the operand word (an address)
+    fetchAddress() inline
     {
-        LDA operandH
-        AND #0b00000010
-        if (NZ)
-        {
-            LDA ZP.NEXT1
-            if (MI)
-            {
-                LDA operandH      // the remainder and the quotient are negative
-                ORA #0b11000000
-                STA operandH
-                SEC               // NEXT = -NEXT
-                LDA #0
-                SBC ZP.NEXT0
-                STA ZP.NEXT0
-                LDA #0
-                SBC ZP.NEXT1
-                STA ZP.NEXT1
-            }
-            LDA ZP.TOP1
-            if (MI)
-            {
-                LDA operandH      // the quotient's sign flips
-                EOR #0b01000000
-                STA operandH
-                SEC               // TOP = -TOP
-                LDA #0
-                SBC ZP.TOP0
-                STA ZP.TOP0
-                LDA #0
-                SBC ZP.TOP1
-                STA ZP.TOP1
-            }
-        }
-        
-        LDA ZP.TOP1
+        LDA [CODE], Y
+        INY
+        if (Z) { INC CODEH }
+        STA T0
+        LDA [CODE], Y
+        INY
+        if (Z) { INC CODEH }
+        STA T1
+    }
+
+    // The array O0, the index on top: O1 = O0 + the index (twice it for words), so the element is
+    // at [O1] + 6. Z: a word element. Out of range (the index unsigned): fault 0x02.
+    arrayElement() inline
+    {
+        LDY #5
+        LDA VSHI, X
+        CMP [O0], Y
         if (Z)
         {
-            // a divisor below 256: the remainder fits in A (and C), a byte of NEXT at a
-            // time, from the top; a zero high byte is skipped (its quotient byte is 0)
-            LDX #1
-            LDA ZP.NEXT1
-            if (Z) { DEX }
-            LDA #0            // the remainder
-            loop
-            {
-                PHA
-                LDA #8
-                STA ZP.ACCH   // the bit count
-                PLA
-                loop
-                {
-                    ASL ZP.NEXT0, X
-                    ROL A
-                    if (C)
-                    {
-                        SBC ZP.TOP0   // a 9-bit remainder is always at least TOP (C is set)
-                        INC ZP.NEXT0, X
-                    }
-                    else
-                    {
-                        CMP ZP.TOP0
-                        if (C)
-                        {
-                            SBC ZP.TOP0
-                            INC ZP.NEXT0, X
-                        }
-                    }
-                    DEC ZP.ACCH
-                    if (Z) { break; }
-                }
-                DEX
-                if (MI) { break; }
-            }
-            STA ZP.ACCL
-            STZ ZP.ACCH
+            DEY
+            LDA VSLO, X
+            CMP [O0], Y
+        }
+        if (C) { ArrayIndex(); }
+        LDY #3
+        LDA [O0], Y
+        CMP #2
+        if (Z)
+        {
+            LDA VSLO, X
+            ASL A
+            STA O1L
+            LDA VSHI, X
+            ROL A
+            STA O1H
+            CLC
+            LDA O1L
+            ADC O0L
+            STA O1L
+            LDA O1H
+            ADC O0H
+            STA O1H
+            LDA #0
         }
         else
         {
-            // unsigned: shift NEXT into the remainder, subtract TOP where it fits, 16 steps
-            STZ ZP.ACCL
-            STZ ZP.ACCH
-            LDX #16
-            loop
-            {
-                ASL ZP.NEXT0
-                ROL ZP.NEXT1
-                ROL ZP.ACCL
-                ROL ZP.ACCH
-                if (C)
-                {
-                    // a 17-bit remainder is always at least TOP
-                    SEC
-                    LDA ZP.ACCL
-                    SBC ZP.TOP0
-                    STA ZP.ACCL
-                    LDA ZP.ACCH
-                    SBC ZP.TOP1
-                    STA ZP.ACCH
-                    INC ZP.NEXT0
-                }
-                else
-                {
-                    SEC
-                    LDA ZP.ACCL
-                    SBC ZP.TOP0
-                    STA operandL
-                    LDA ZP.ACCH
-                    SBC ZP.TOP1
-                    if (C)            // it fits
-                    {
-                        STA ZP.ACCH
-                        LDA operandL
-                        STA ZP.ACCL
-                        INC ZP.NEXT0
-                    }
-                }
-                DEX
-                if (Z) { break; }
-            }
-        }
-        
-        LDA operandH
-        AND #0b01000000
-        if (NZ)
-        {
-            SEC                   // quotient = -quotient
-            LDA #0
-            SBC ZP.NEXT0
-            STA ZP.NEXT0
-            LDA #0
-            SBC ZP.NEXT1
-            STA ZP.NEXT1
-        }
-        LDA operandH
-        if (MI)
-        {
-            SEC                   // remainder = -remainder
-            LDA #0
-            SBC ZP.ACCL
-            STA ZP.ACCL
-            LDA #0
-            SBC ZP.ACCH
-            STA ZP.ACCH
+            CLC
+            LDA VSLO, X
+            ADC O0L
+            STA O1L
+            LDA VSHI, X
+            ADC O0H
+            STA O1H
+            LDA #1
         }
     }
-    
-    // The BIOS has no integer maths calls but LongPrint: SYSCALL with one of the other Long IDs
-    // (0x34..0x4A) runs System/Long's native code here, so VM programs call them as before.
-    const uint[] longCalls = {
-        Long.Add, Long.Sub, Long.Mul, Long.Div, Long.Mod, Long.Print,   // 0x34
-        Long.LT, Long.GT, Long.EQ, Long.NE, Long.LE, Long.GE            // 0x40
-    };
 
-    dispatchBIOS() noopt
+    // The array O0 on top is read: the element in the index's place
+    arrayGet() inline
     {
-        CPX # SysCall.LongAdd
-        if (C)
+        arrayElement();
+        if (Z)
         {
-            CPX # SysCall.PinMode       // the first ID after the Long calls
-            if (NC)
-            {
-                TXA
-                SEC
-                SBC # SysCall.LongAdd
-                TAX
-                JMP [longCalls, X]
-            }
+            LDY #6
+            LDA [O1], Y
+            STA VSLO, X
+            INY
+            LDA [O1], Y
+            STA VSHI, X
         }
+        else
+        {
+            LDY #6
+            LDA [O1], Y
+            STA VSLO, X
+            STZ VSHI, X
+        }
+    }
+
+    // The array O0 (one holder: the variable) is written: the value on top, the index under it
+    arraySet() inline
+    {
+        INX
+        arrayElement();
+        if (Z)
+        {
+            LDY #6
+            LDA VSLOM1, X
+            STA [O1], Y
+            INY
+            LDA VSHIM1, X
+            STA [O1], Y
+        }
+        else
+        {
+            LDY #6
+            LDA VSLOM1, X
+            STA [O1], Y
+        }
+        INX
+    }
+
+    // O0 has another holder than the variable G0: the variable gets its own copy (O0)
+    arrayOwn() inline
+    {
+        LDY #1
+        LDA [O0], Y
+        if (Z)
+        {
+            LDA [O0]
+            CMP #1
+        }
+        if (NZ) { Objects.ArrayCopy(); }
+    }
+
+    // A = 1 if C, else 0, as the second value, which becomes the top (a comparison's bool)
+    boolFromC() inline
+    {
+        LDA #0
+        ROL A
+        INX
+        STA VSLO, X
+        STZ VSHI, X
+    }
+
+    // Runs the program from CODEH:Y with an empty value stack. Never returns: HALT, the entry's
+    // return, a fault or a break goes back to the BIOS through VM.Exit().
+    Execute() noopt
+    {
+        LDX #0xFF                // empty: 255 free values
+        STX BP
+        loop
+        {
+            Next();
+
+// ---- constants
+PUSHI:
+PUSHA:
+            DEX
+            Fetch();
+            STA VSLO, X
+            Fetch();
+            STA VSHI, X
+            Next();
+PUSHC:
+            // a constant object: the value stack is one more holder
+            DEX
+            Fetch();
+            STA VSLO, X
+            STA O0L
+            Fetch();
+            STA VSHI, X
+            STA O0H
+            STY PCY
+            Objects.AddRef();
+            LDY PCY
+            Next();
+PUSHIB:
+            DEX
+            Fetch();
+            STA VSLO, X
+            STZ VSHI, X
+            Next();
+PUSHI0:
+            DEX
+            STZ VSLO, X
+            STZ VSHI, X
+            Next();
+PUSHI1:
+            DEX
+            LDA #1
+            STA VSLO, X
+            STZ VSHI, X
+            Next();
+PUSHIM1:
+            DEX
+            LDA #0xFF
+            STA VSLO, X
+            STA VSHI, X
+            Next();
+
+// ---- locals: the operand is the slot's offset from BP
+PUSHL:
+            localSlot();
+            DEX
+            LDA VSLO, Y
+            STA VSLO, X
+            LDA VSHI, Y
+            STA VSHI, X
+            LDY PCY
+            Next();
+STL:
+            localSlot();
+            LDA VSLO, X
+            STA VSLO, Y
+            LDA VSHI, X
+            STA VSHI, Y
+            INX
+            LDY PCY
+            Next();
+PUSHLL:
+            // a long: its low word in the slot, its high word in the next; the low word on top
+            localSlot();
+            DEX
+            LDA VSLO1, Y
+            STA VSLO, X
+            LDA VSHI1, Y
+            STA VSHI, X
+            DEX
+            LDA VSLO, Y
+            STA VSLO, X
+            LDA VSHI, Y
+            STA VSHI, X
+            LDY PCY
+            Next();
+STLL:
+            localSlot();
+            LDA VSLO, X
+            STA VSLO, Y
+            LDA VSHI, X
+            STA VSHI, Y
+            LDA VSLO1, X
+            STA VSLO1, Y
+            LDA VSHI1, X
+            STA VSHI1, Y
+            INX
+            INX
+            LDY PCY
+            Next();
+INCL:
+            localSlot();
+            CLC
+            LDA VSLO, Y
+            ADC #1
+            STA VSLO, Y
+            LDA VSHI, Y
+            ADC #0
+            STA VSHI, Y
+            if (V) { Overflow(); }
+            LDY PCY
+            Next();
+INCLU:
+            localSlot();
+            CLC
+            LDA VSLO, Y
+            ADC #1
+            STA VSLO, Y
+            LDA VSHI, Y
+            ADC #0
+            STA VSHI, Y
+            if (C) { Overflow(); }
+            LDY PCY
+            Next();
+DECL:
+            localSlot();
+            SEC
+            LDA VSLO, Y
+            SBC #1
+            STA VSLO, Y
+            LDA VSHI, Y
+            SBC #0
+            STA VSHI, Y
+            if (V) { Overflow(); }
+            LDY PCY
+            Next();
+DECLU:
+            localSlot();
+            SEC
+            LDA VSLO, Y
+            SBC #1
+            STA VSLO, Y
+            LDA VSHI, Y
+            SBC #0
+            STA VSHI, Y
+            if (NC) { Overflow(); }
+            LDY PCY
+            Next();
+
+// ---- globals: the operand is the global's address
+PUSHG:
+            fetchAddress();
+            STY PCY
+            DEX
+            LDA [T0]
+            STA VSLO, X
+            LDY #1
+            LDA [T0], Y
+            STA VSHI, X
+            LDY PCY
+            Next();
+STG:
+            fetchAddress();
+            LDA VSLO, X
+            STA [T0]
+            STY PCY
+            LDY #1
+            LDA VSHI, X
+            STA [T0], Y
+            INX
+            LDY PCY
+            Next();
+PUSHGL:
+            fetchAddress();
+            STY PCY
+            DEX
+            LDY #2
+            LDA [T0], Y
+            STA VSLO, X
+            INY
+            LDA [T0], Y
+            STA VSHI, X
+            DEX
+            LDA [T0]
+            STA VSLO, X
+            LDY #1
+            LDA [T0], Y
+            STA VSHI, X
+            LDY PCY
+            Next();
+STGL:
+            fetchAddress();
+            STY PCY
+            LDA VSLO, X
+            STA [T0]
+            LDY #1
+            LDA VSHI, X
+            STA [T0], Y
+            INY
+            LDA VSLO1, X
+            STA [T0], Y
+            INY
+            LDA VSHI1, X
+            STA [T0], Y
+            INX
+            INX
+            LDY PCY
+            Next();
+
+// ---- references: a slot or a global that holds an object is one of its holders
+PUSHLR:
+            localSlot();
+            DEX
+            LDA VSLO, Y
+            STA VSLO, X
+            STA O0L
+            LDA VSHI, Y
+            STA VSHI, X
+            STA O0H
+            Objects.AddRef();
+            LDY PCY
+            Next();
+STLR:
+            localSlot();
+            LDA VSLO, Y          // the old object
+            STA O0L
+            LDA VSHI, Y
+            STA O0H
+            LDA VSLO, X
+            STA VSLO, Y
+            LDA VSHI, X
+            STA VSHI, Y
+            INX
+            Objects.Release();
+            LDY PCY
+            Next();
+PUSHGR:
+            fetchAddress();
+            STY PCY
+            DEX
+            LDA [T0]
+            STA VSLO, X
+            STA O0L
+            LDY #1
+            LDA [T0], Y
+            STA VSHI, X
+            STA O0H
+            Objects.AddRef();
+            LDY PCY
+            Next();
+STGR:
+            fetchAddress();
+            STY PCY
+            LDA [T0]
+            STA O0L
+            LDA VSLO, X
+            STA [T0]
+            LDY #1
+            LDA [T0], Y
+            STA O0H
+            LDA VSHI, X
+            STA [T0], Y
+            INX
+            Objects.Release();
+            LDY PCY
+            Next();
+DROPR:
+            STY PCY
+            LDA VSLO, X
+            STA O0L
+            LDA VSHI, X
+            STA O0H
+            INX
+            Objects.Release();
+            LDY PCY
+            Next();
+RELL:
+            localSlot();
+            LDA VSLO, Y
+            STA O0L
+            LDA VSHI, Y
+            STA O0H
+            LDA #0
+            STA VSLO, Y
+            STA VSHI, Y
+            Objects.Release();
+            LDY PCY
+            Next();
+
+// ---- ref arguments: a slot's index (high byte 0) or a global's address
+PUSHLA:
+            Fetch();
+            CLC
+            ADC BP
+            DEX
+            STA VSLO, X
+            STZ VSHI, X
+            Next();
+PUSHRL:
+            localSlot();
+            DEX
+            LDA VSLO, Y
+            STA T0
+            LDA VSHI, Y
+            STA T1
+            if (Z)               // a slot
+            {
+                LDY T0
+                LDA VSLO, Y
+                STA VSLO, X
+                LDA VSHI, Y
+                STA VSHI, X
+            }
+            else
+            {
+                LDA [T0]
+                STA VSLO, X
+                LDY #1
+                LDA [T0], Y
+                STA VSHI, X
+            }
+            LDY PCY
+            Next();
+STRL:
+            localSlot();
+            LDA VSLO, Y
+            STA T0
+            LDA VSHI, Y
+            STA T1
+            if (Z)               // a slot
+            {
+                LDY T0
+                LDA VSLO, X
+                STA VSLO, Y
+                LDA VSHI, X
+                STA VSHI, Y
+            }
+            else
+            {
+                LDA VSLO, X
+                STA [T0]
+                LDY #1
+                LDA VSHI, X
+                STA [T0], Y
+            }
+            INX
+            LDY PCY
+            Next();
+
+// ---- the stack
+DROP:
+            INX
+            Next();
+DROP2:
+            INX
+            INX
+            Next();
+DUP:
+            DEX
+            LDA VSLO1, X
+            STA VSLO, X
+            LDA VSHI1, X
+            STA VSHI, X
+            Next();
+SWAP:
+            LDA VSLO, X
+            STA T0
+            LDA VSHI, X
+            STA T1
+            LDA VSLO1, X
+            STA VSLO, X
+            LDA VSHI1, X
+            STA VSHI, X
+            LDA T0
+            STA VSLO1, X
+            LDA T1
+            STA VSHI1, X
+            Next();
+
+// ---- arithmetic on the two top values: the second op the top, checked
+ADD:
+            CLC
+            LDA VSLO1, X
+            ADC VSLO, X
+            STA VSLO1, X
+            LDA VSHI1, X
+            ADC VSHI, X
+            STA VSHI1, X
+            if (V) { STY PCY Overflow(); }
+            INX
+            Next();
+SUB:
+            SEC
+            LDA VSLO1, X
+            SBC VSLO, X
+            STA VSLO1, X
+            LDA VSHI1, X
+            SBC VSHI, X
+            STA VSHI1, X
+            if (V) { STY PCY Overflow(); }
+            INX
+            Next();
+ADDU:
+            CLC
+            LDA VSLO1, X
+            ADC VSLO, X
+            STA VSLO1, X
+            LDA VSHI1, X
+            ADC VSHI, X
+            STA VSHI1, X
+            if (C) { STY PCY Overflow(); }
+            INX
+            Next();
+SUBU:
+            SEC
+            LDA VSLO1, X
+            SBC VSLO, X
+            STA VSLO1, X
+            LDA VSHI1, X
+            SBC VSHI, X
+            STA VSHI1, X
+            if (NC) { STY PCY Overflow(); }
+            INX
+            Next();
+NEG:
+            SEC
+            LDA #0
+            SBC VSLO, X
+            STA VSLO, X
+            LDA #0
+            SBC VSHI, X
+            STA VSHI, X
+            if (V) { STY PCY Overflow(); }
+            Next();
+MUL:
+            STY PCY
+            IntMath.MulSigned();
+            LDY PCY
+            Next();
+MULU:
+            STY PCY
+            IntMath.MulUnsigned();
+            LDY PCY
+            Next();
+DIV:
+            STY PCY
+            LDA #0b00000010
+            IntMath.Divide();
+            LDY PCY
+            Next();
+MOD:
+            STY PCY
+            LDA #0b00000011
+            IntMath.Divide();
+            LDY PCY
+            Next();
+DIVU:
+            STY PCY
+            LDA #0b00000000
+            IntMath.Divide();
+            LDY PCY
+            Next();
+MODU:
+            STY PCY
+            LDA #0b00000001
+            IntMath.Divide();
+            LDY PCY
+            Next();
+AND:
+            LDA VSLO1, X
+            AND VSLO, X
+            STA VSLO1, X
+            LDA VSHI1, X
+            AND VSHI, X
+            STA VSHI1, X
+            INX
+            Next();
+OR:
+            LDA VSLO1, X
+            ORA VSLO, X
+            STA VSLO1, X
+            LDA VSHI1, X
+            ORA VSHI, X
+            STA VSHI1, X
+            INX
+            Next();
+XOR:
+            LDA VSLO1, X
+            EOR VSLO, X
+            STA VSLO1, X
+            LDA VSHI1, X
+            EOR VSHI, X
+            STA VSHI1, X
+            INX
+            Next();
+COM:
+            LDA VSLO, X
+            EOR #0xFF
+            STA VSLO, X
+            LDA VSHI, X
+            EOR #0xFF
+            STA VSHI, X
+            Next();
+NOT:
+            LDA VSLO, X
+            EOR #1
+            STA VSLO, X
+            Next();
+SHL:
+            // the count on top: 0..15
+            LDA VSHI, X
+            if (NZ) { STY PCY Overflow(); }
+            LDA VSLO, X
+            CMP #16
+            if (C) { STY PCY Overflow(); }
+            INX
+            STA T0
+            loop
+            {
+                LDA T0
+                if (Z) { break; }
+                ASL VSLO, X
+                ROL VSHI, X
+                DEC T0
+            }
+            Next();
+SHR:
+            LDA VSHI, X
+            if (NZ) { STY PCY Overflow(); }
+            LDA VSLO, X
+            CMP #16
+            if (C) { STY PCY Overflow(); }
+            INX
+            STA T0
+            loop
+            {
+                LDA T0
+                if (Z) { break; }
+                LSR VSHI, X
+                ROR VSLO, X
+                DEC T0
+            }
+            Next();
+ADDI:
+            Fetch();
+            CLC
+            ADC VSLO, X
+            STA VSLO, X
+            LDA VSHI, X
+            ADC #0
+            STA VSHI, X
+            if (V) { STY PCY Overflow(); }
+            Next();
+ADDUI:
+            Fetch();
+            CLC
+            ADC VSLO, X
+            STA VSLO, X
+            LDA VSHI, X
+            ADC #0
+            STA VSHI, X
+            if (C) { STY PCY Overflow(); }
+            Next();
+CHKB:
+            LDA VSHI, X
+            if (NZ) { STY PCY Overflow(); }
+            Next();
+CHK15:
+            LDA VSHI, X
+            if (MI) { STY PCY Overflow(); }
+            Next();
+
+// ---- comparisons: the second value against the top, a bool in their place
+EQ:
+            LDA VSLO1, X
+            CMP VSLO, X
+            if (Z)
+            {
+                LDA VSHI1, X
+                CMP VSHI, X
+            }
+            CLC
+            if (Z) { SEC }
+            boolFromC();
+            Next();
+NE:
+            LDA VSLO1, X
+            CMP VSLO, X
+            if (Z)
+            {
+                LDA VSHI1, X
+                CMP VSHI, X
+            }
+            CLC
+            if (NZ) { SEC }
+            boolFromC();
+            Next();
+LT:
+            // signed: N of second - top, corrected by V
+            SEC
+            LDA VSLO1, X
+            SBC VSLO, X
+            LDA VSHI1, X
+            SBC VSHI, X
+            if (V) { EOR #0x80 }
+            ASL A                // C = less
+            boolFromC();
+            Next();
+GE:
+            SEC
+            LDA VSLO1, X
+            SBC VSLO, X
+            LDA VSHI1, X
+            SBC VSHI, X
+            if (V) { EOR #0x80 }
+            EOR #0x80
+            ASL A
+            boolFromC();
+            Next();
+GT:
+            // top < second
+            SEC
+            LDA VSLO, X
+            SBC VSLO1, X
+            LDA VSHI, X
+            SBC VSHI1, X
+            if (V) { EOR #0x80 }
+            ASL A
+            boolFromC();
+            Next();
+LE:
+            SEC
+            LDA VSLO, X
+            SBC VSLO1, X
+            LDA VSHI, X
+            SBC VSHI1, X
+            if (V) { EOR #0x80 }
+            EOR #0x80
+            ASL A
+            boolFromC();
+            Next();
+LTU:
+            // second - top borrows: second < top
+            LDA VSLO1, X
+            CMP VSLO, X
+            LDA VSHI1, X
+            SBC VSHI, X
+            ROL A                // C into bit 0 ...
+            EOR #1               // ... less is no carry
+            LSR A
+            boolFromC();
+            Next();
+GEU:
+            LDA VSLO1, X
+            CMP VSLO, X
+            LDA VSHI1, X
+            SBC VSHI, X
+            boolFromC();
+            Next();
+GTU:
+            LDA VSLO, X
+            CMP VSLO1, X
+            LDA VSHI, X
+            SBC VSHI1, X
+            ROL A
+            EOR #1
+            LSR A
+            boolFromC();
+            Next();
+LEU:
+            LDA VSLO, X
+            CMP VSLO1, X
+            LDA VSHI, X
+            SBC VSHI1, X
+            boolFromC();
+            Next();
+
+// ---- jumps: an address, or a signed byte from the byte after it
+JMP:
+            Fetch();
+            STA T0
+            LDA [CODE], Y
+            STA CODEH
+            LDY T0
+            Next();
+JZ:
+            INX
+            LDA VSLOM1, X
+            ORA VSHIM1, X
+            if (Z)
+            {
+                Fetch();
+                STA T0
+                LDA [CODE], Y
+                STA CODEH
+                LDY T0
+                Next();
+            }
+            INY
+            if (Z) { INC CODEH }
+            INY
+            if (Z) { INC CODEH }
+            Next();
+JNZ:
+            INX
+            LDA VSLOM1, X
+            ORA VSHIM1, X
+            if (NZ)
+            {
+                Fetch();
+                STA T0
+                LDA [CODE], Y
+                STA CODEH
+                LDY T0
+                Next();
+            }
+            INY
+            if (Z) { INC CODEH }
+            INY
+            if (Z) { INC CODEH }
+            Next();
+JZB:
+            INX
+            LDA VSLOM1, X
+            ORA VSHIM1, X
+            if (Z) { BRA JMPB }
+            INY
+            if (Z) { INC CODEH }
+            Next();
+JNZB:
+            INX
+            LDA VSLOM1, X
+            ORA VSHIM1, X
+            if (Z)
+            {
+                INY
+                if (Z) { INC CODEH }
+                Next();
+            }
+JMPB:
+            Fetch();
+            STA T0
+            TYA
+            CLC
+            ADC T0
+            TAY
+            LDA T0
+            if (MI)
+            {
+                if (NC) { DEC CODEH }
+            }
+            else
+            {
+                if (C) { INC CODEH }
+            }
+            Next();
+
+// ---- calls
+CALL:
+            fetchAddress();      // Y, CODEH: the return address
+            STY PCY
+            LDY CSP
+            LDA PCY
+            STA CSLO, Y
+            LDA CODEH
+            STA CSHI, Y
+            LDA BP
+            STA CSBP, Y
+            INY
+            if (Z) { CallOverflow(); }
+            STY CSP
+            LDA T1
+            STA CODEH
+            LDY T0
+            Next();
+ENTER:
+            // the operand: the locals, zeroed; BP = X after them
+            Fetch();
+            STA T0
+            TXA
+            SEC
+            SBC T0
+            if (NC) { STY PCY StackOverflow(); }
+            CMP # headroom
+            if (NC) { STY PCY StackOverflow(); }
+            LDA T0
+            if (NZ)
+            {
+                loop
+                {
+                    DEX
+                    STZ VSLO, X
+                    STZ VSHI, X
+                    DEC T0
+                    if (Z) { break; }
+                }
+            }
+            STX BP
+            Next();
+RET:
+            // the operand: the frame's locals and arguments, dropped
+            Fetch();
+            CLC
+            ADC BP
+            TAX
+            BRA doReturn
+RET1:
+            Fetch();
+            STA T2
+            LDA VSLO, X
+            STA T0
+            LDA VSHI, X
+            STA T1
+            LDA T2
+            CLC
+            ADC BP
+            TAX
+            DEX
+            LDA T0
+            STA VSLO, X
+            LDA T1
+            STA VSHI, X
+            BRA doReturn
+RET2:
+            Fetch();
+            STA T4
+            LDA VSLO, X
+            STA T0
+            LDA VSHI, X
+            STA T1
+            LDA VSLO1, X
+            STA T2
+            LDA VSHI1, X
+            STA T3
+            LDA T4
+            CLC
+            ADC BP
+            TAX
+            DEX
+            LDA T2
+            STA VSLO, X
+            LDA T3
+            STA VSHI, X
+            DEX
+            LDA T0
+            STA VSLO, X
+            LDA T1
+            STA VSHI, X
+doReturn:
+            LDY CSP
+            if (Z) { Exit(); }    // the entry returned
+            DEY
+            STY CSP
+            LDA CSHI, Y
+            STA CODEH
+            LDA CSBP, Y
+            STA BP
+            LDA CSLO, Y
+            TAY
+            Next();
+
+// ---- long: the low word on top, the high word under it
+ADDL:
+            CLC
+            LDA VSLO2, X
+            ADC VSLO, X
+            STA VSLO2, X
+            LDA VSHI2, X
+            ADC VSHI, X
+            STA VSHI2, X
+            LDA VSLO3, X
+            ADC VSLO1, X
+            STA VSLO3, X
+            LDA VSHI3, X
+            ADC VSHI1, X
+            STA VSHI3, X
+            if (V) { STY PCY Overflow(); }
+            INX
+            INX
+            Next();
+SUBL:
+            SEC
+            LDA VSLO2, X
+            SBC VSLO, X
+            STA VSLO2, X
+            LDA VSHI2, X
+            SBC VSHI, X
+            STA VSHI2, X
+            LDA VSLO3, X
+            SBC VSLO1, X
+            STA VSLO3, X
+            LDA VSHI3, X
+            SBC VSHI1, X
+            STA VSHI3, X
+            if (V) { STY PCY Overflow(); }
+            INX
+            INX
+            Next();
+NEGL:
+            SEC
+            LDA #0
+            SBC VSLO, X
+            STA VSLO, X
+            LDA #0
+            SBC VSHI, X
+            STA VSHI, X
+            LDA #0
+            SBC VSLO1, X
+            STA VSLO1, X
+            LDA #0
+            SBC VSHI1, X
+            STA VSHI1, X
+            if (V) { STY PCY Overflow(); }
+            Next();
+MULL:
+            STY PCY
+            LongMath.Load();
+            Long.Mul();
+            LongMath.Store();
+            LDY PCY
+            Next();
+DIVL:
+            STY PCY
+            LongMath.Load();
+            Long.Div();
+            if (NC) { DivisionByZero(); }
+            LongMath.Store();
+            LDY PCY
+            Next();
+MODL:
+            STY PCY
+            LongMath.Load();
+            Long.Mod();
+            if (NC) { DivisionByZero(); }
+            LongMath.Store();
+            LDY PCY
+            Next();
+EQL:
+            STY PCY
+            LongMath.Load();
+            Long.EQ();
+            LongMath.Bool();
+            LDY PCY
+            Next();
+NEL:
+            STY PCY
+            LongMath.Load();
+            Long.NE();
+            LongMath.Bool();
+            LDY PCY
+            Next();
+LTL:
+            STY PCY
+            LongMath.Load();
+            Long.LT();
+            LongMath.Bool();
+            LDY PCY
+            Next();
+LEL:
+            STY PCY
+            LongMath.Load();
+            Long.LE();
+            LongMath.Bool();
+            LDY PCY
+            Next();
+GTL:
+            STY PCY
+            LongMath.Load();
+            Long.GT();
+            LongMath.Bool();
+            LDY PCY
+            Next();
+GEL:
+            STY PCY
+            LongMath.Load();
+            Long.GE();
+            LongMath.Bool();
+            LDY PCY
+            Next();
+WIDEN:
+            // an int to a long: its sign under it
+            DEX
+            LDA VSLO1, X
+            STA VSLO, X
+            LDA VSHI1, X
+            STA VSHI, X
+            LDA #0
+            BIT VSHI, X
+            if (MI) { LDA #0xFF }
+            STA VSLO1, X
+            STA VSHI1, X
+            Next();
+WIDENU:
+            DEX
+            LDA VSLO1, X
+            STA VSLO, X
+            LDA VSHI1, X
+            STA VSHI, X
+            STZ VSLO1, X
+            STZ VSHI1, X
+            Next();
+NARROWI:
+            // the high word must be the low word's sign
+            LDA #0
+            BIT VSHI, X
+            if (MI) { LDA #0xFF }
+            CMP VSLO1, X
+            if (NZ) { STY PCY Overflow(); }
+            CMP VSHI1, X
+            if (NZ) { STY PCY Overflow(); }
+            bring();
+            Next();
+NARROWU:
+            LDA VSLO1, X
+            ORA VSHI1, X
+            if (NZ) { STY PCY Overflow(); }
+            bring();
+            Next();
+
+// ---- strings and arrays (Objects)
+SLEN:
+            STY PCY
+            Objects.Length();
+            LDY PCY
+            Next();
+SGET:
+            STY PCY
+            Objects.StringGet();
+            LDY PCY
+            Next();
+SCAT:
+            STY PCY
+            Objects.Concat();
+            LDY PCY
+            Next();
+SCATC:
+            STY PCY
+            Objects.ConcatChar();
+            LDY PCY
+            Next();
+SEQ:
+            STY PCY
+            Objects.Equal();
+            LDY PCY
+            Next();
+ANEW:
+            Fetch();
+            STY PCY
+            Objects.NewArray();
+            LDY PCY
+            Next();
+ACNT:
+            STY PCY
+            Objects.Length();
+            LDY PCY
+            Next();
+AGETL:
+            localSlot();
+            LDA VSLO, Y
+            STA O0L
+            LDA VSHI, Y
+            STA O0H
+            arrayGet();
+            LDY PCY
+            Next();
+AGETG:
+            fetchAddress();
+            STY PCY
+            LDA [T0]
+            STA O0L
+            LDY #1
+            LDA [T0], Y
+            STA O0H
+            arrayGet();
+            LDY PCY
+            Next();
+ASETL:
+            // the array in a local: the value on top, the index under it
+            localSlot();
+            STY G0L              // the slot
+            STZ G0H
+            LDA VSLO, Y
+            STA O0L
+            LDA VSHI, Y
+            STA O0H
+            arrayOwn();
+            arraySet();
+            LDY PCY
+            Next();
+ASETG:
+            fetchAddress();
+            STY PCY
+            LDA T0
+            STA G0L
+            LDA T1
+            STA G0H
+            LDA [T0]
+            STA O0L
+            LDY #1
+            LDA [T0], Y
+            STA O0H
+            arrayOwn();
+            arraySet();
+            LDY PCY
+            Next();
+
+// ---- compare and jump: the second value against the top, both dropped; a short jump
+JEQ:
+            LDA VSLO1, X
+            CMP VSLO, X
+            if (Z)
+            {
+                LDA VSHI1, X
+                CMP VSHI, X
+                if (Z)
+                {
+                    INX
+                    INX
+                    JMP JMPB
+                }
+            }
+            INX
+            INX
+            JMP skipB
+JNE:
+            LDA VSLO1, X
+            CMP VSLO, X
+            if (Z)
+            {
+                LDA VSHI1, X
+                CMP VSHI, X
+                if (Z)
+                {
+                    INX
+                    INX
+                    JMP skipB
+                }
+            }
+            INX
+            INX
+            JMP JMPB
+JLT:
+            SEC
+            LDA VSLO1, X
+            SBC VSLO, X
+            LDA VSHI1, X
+            SBC VSHI, X
+            if (V) { EOR #0x80 }
+            ASL A                // C: second < top
+            INX
+            INX
+            if (C) { JMP JMPB }
+            JMP skipB
+JGE:
+            SEC
+            LDA VSLO1, X
+            SBC VSLO, X
+            LDA VSHI1, X
+            SBC VSHI, X
+            if (V) { EOR #0x80 }
+            ASL A
+            INX
+            INX
+            if (NC) { JMP JMPB }
+            JMP skipB
+JGT:
+            SEC
+            LDA VSLO, X
+            SBC VSLO1, X
+            LDA VSHI, X
+            SBC VSHI1, X
+            if (V) { EOR #0x80 }
+            ASL A                // C: top < second
+            INX
+            INX
+            if (C) { JMP JMPB }
+            JMP skipB
+JLE:
+            SEC
+            LDA VSLO, X
+            SBC VSLO1, X
+            LDA VSHI, X
+            SBC VSHI1, X
+            if (V) { EOR #0x80 }
+            ASL A
+            INX
+            INX
+            if (NC) { JMP JMPB }
+            JMP skipB
+JLTU:
+            LDA VSLO1, X
+            CMP VSLO, X
+            LDA VSHI1, X
+            SBC VSHI, X          // C: second >= top
+            INX
+            INX
+            if (NC) { JMP JMPB }
+            JMP skipB
+JGEU:
+            LDA VSLO1, X
+            CMP VSLO, X
+            LDA VSHI1, X
+            SBC VSHI, X
+            INX
+            INX
+            if (C) { JMP JMPB }
+            JMP skipB
+JGTU:
+            LDA VSLO, X
+            CMP VSLO1, X
+            LDA VSHI, X
+            SBC VSHI1, X         // C: top >= second
+            INX
+            INX
+            if (NC) { JMP JMPB }
+            JMP skipB
+JLEU:
+            LDA VSLO, X
+            CMP VSLO1, X
+            LDA VSHI, X
+            SBC VSHI1, X
+            INX
+            INX
+            if (C) { JMP JMPB }
+skipB:
+            INY
+            if (Z) { INC CODEH }
+            Next();
+
+// ---- services, the BIOS, memory
+SYS:
+            Fetch();
+            STY PCY
+            Services.Dispatch();
+            LDY PCY
+            Next();
+BIOS:
+            // A from the top, the BIOS call, then A and C (a bool) on the stack
+            Fetch();
+            STA T0
+            STY PCY
+            STX SPX
+            LDA VSLO, X
+            LDX T0
+            biosCall();
+            PHP
+            LDX SPX
+            STA VSLO, X
+            STZ VSHI, X
+            DEX
+            PLP
+            LDA #0
+            ROL A
+            STA VSLO, X
+            STZ VSHI, X
+            LDY PCY
+            Next();
+PUSHZP:
+            Fetch();
+            STY PCY
+            TAY
+            DEX
+            LDA 0x0000, Y
+            STA VSLO, X
+            LDA 0x0001, Y
+            STA VSHI, X
+            LDY PCY
+            Next();
+STZP:
+            Fetch();
+            STY PCY
+            TAY
+            LDA VSLO, X
+            STA 0x0000, Y
+            LDA VSHI, X
+            STA 0x0001, Y
+            INX
+            LDY PCY
+            Next();
+READB:
+            LDA VSLO, X
+            STA T0
+            LDA VSHI, X
+            STA T1
+            LDA [T0]
+            STA VSLO, X
+            STZ VSHI, X
+            Next();
+WRITEB:
+            // the byte on top, the address under it
+            LDA VSLO1, X
+            STA T0
+            LDA VSHI1, X
+            STA T1
+            LDA VSLO, X
+            STA [T0]
+            INX
+            INX
+            Next();
+READW:
+            STY PCY
+            LDA VSLO, X
+            STA T0
+            LDA VSHI, X
+            STA T1
+            LDA [T0]
+            STA VSLO, X
+            LDY #1
+            LDA [T0], Y
+            STA VSHI, X
+            LDY PCY
+            Next();
+WRITEW:
+            STY PCY
+            LDA VSLO1, X
+            STA T0
+            LDA VSHI1, X
+            STA T1
+            LDA VSLO, X
+            STA [T0]
+            LDY #1
+            LDA VSHI, X
+            STA [T0], Y
+            INX
+            INX
+            LDY PCY
+            Next();
+HALT:
+            Exit();
+        }
+    }
+
+    // A BIOS call: X = its ID
+    biosCall()
+    {
         JMP [ZP.BIOSDISPATCH]
     }
 
-    
-    
-    
-    
-    
-    
-    
-    
-    Execute() noopt
+    // Ends the program: back to the BIOS from VM's Hopper(), with LastError as it is
+    Exit()
     {
-        TSX
-        STX stackStore
-        
-        loop
-        {
-NOP:        // NOP must be first to get the ball rolling ..
-            LDA [codePage], Y
-            INY
-            TAX
-            JMP [opCodeJumps, X]
-            
-// Stack Operations
-
-PUSHA:
-            LDA aStore       // aStore now has the value for SYSCALL
-            PHA
-            
-            LDA [codePage], Y
-            INY
-            TAX
-            JMP [opCodeJumps, X]
-
-POPA:
-            PLA              // Pop byte from stack
-            STA aStore       // aStore now has the value for SYSCALL
-            
-            LDA [codePage], Y
-            INY
-            TAX
-            JMP [opCodeJumps, X]
-            
-POPY:
-            PLA              // Pop byte from stack
-            STA yStore       // yStore now has the value for SYSCALL
-            
-            LDA [codePage], Y
-            INY
-            TAX
-            JMP [opCodeJumps, X]  
-            
-PUSHC:
-            LDA #0               // Default to 0
-#ifdef UNIVERSAL
-            BIT vmFlags
-            if (MI)              // If carry set from last BIOS call
-            {
-                LDA #1           // Change to 1
-            }
-#else
-            if (BBS7, vmFlags)   // If carry set from last BIOS call
-            {
-                LDA #1           // Change to 1
-            }
-#endif            
-            PHA                  // Push result
-            
-            LDA [codePage], Y
-            INY
-            TAX
-            JMP [opCodeJumps, X]
-            
-PUSHZ:
-            LDA #0               // Default to 0
-#ifdef UNIVERSAL
-            BIT vmFlags
-            if (V)               // If zero set from last BIOS call
-            {
-                LDA #1           // Change to 1
-            }
-#else            
-            if (BBS6, vmFlags)   // If zero set from last BIOS call
-            {
-                LDA #1           // Change to 1
-            }
-#endif
-            PHA                  // Push result
-            
-            LDA [codePage], Y
-            INY
-            TAX
-            JMP [opCodeJumps, X]                                                                         
-
-PUSHW:                    
-            LDA [codePage], Y
-            INY
-            PHA
-            // fall through to PUSHB
-PUSHB:                    
-            LDA [codePage], Y
-            INY
-            PHA
-            
-            LDA [codePage], Y
-            INY
-            TAX
-            JMP [opCodeJumps, X]
-
-PUSHB0:
-            LDA #0
-            PHA
-            
-            LDA [codePage], Y
-            INY
-            TAX
-            JMP [opCodeJumps, X]            
-PUSHW0:
-            LDA #0
-            PHA
-            PHA
-            
-            LDA [codePage], Y
-            INY
-            TAX
-            JMP [opCodeJumps, X]
-
-PUSHB1:                    
-            LDA #1
-            PHA
-            
-            LDA [codePage], Y
-            INY
-            TAX
-            JMP [opCodeJumps, X]
-            
-PUSHW1:                    
-            LDA #1
-            PHA
-            LDA #0
-            PHA
-            
-            LDA [codePage], Y
-            INY
-            TAX
-            JMP [opCodeJumps, X]
-
-DUPB:
-            TSX
-            LDA 0x0101, X     
-            PHA
-            
-            LDA [codePage], Y
-            INY
-            TAX
-            JMP [opCodeJumps, X]
-
-DUPW:                    
-            TSX
-              
-            // Read the word from stack (without popping)
-            // TOP: SP+1=TOP1(MSB), SP+2=TOP0(LSB)
-            LDA 0x0101, X     // Load TOP1 (MSB at SP+1)
-            STA operand       // Save in temp
-            LDA 0x0102, X     // Load TOP0 (LSB at SP+2)
-            
-            // Push the duplicate (LSB first, then MSB)
-            PHA               // Push TOP0 (LSB)
-            LDA operand       // Get TOP1 back
-            PHA               // Push TOP1 (MSB)
-            
-            LDA [codePage], Y
-            INY
-            TAX
-            JMP [opCodeJumps, X]
-            
-
-
-DROPW:                        
-            PLA
-DROPB:                    
-            PLA
-            
-            LDA [codePage], Y
-            INY
-            TAX
-            JMP [opCodeJumps, X]
-            
-SWAPB:
-            TSX               // Get stack pointer
-            
-            // Stack: SP+1=TOP, SP+2=NEXT
-            LDA 0x0101, X     // Load TOP (at SP+1)
-            STA operand       // Save in temp
-            LDA 0x0102, X     // Load NEXT (at SP+2)
-            STA 0x0101, X     // Store NEXT at TOP position
-            LDA operand       // Get TOP back
-            STA 0x0102, X     // Store TOP at NEXT position
-            
-            LDA [codePage], Y
-            INY
-            TAX
-            JMP [opCodeJumps, X]            
-                
-SWAPW:                    
-            TSX               // Get stack pointer to X
-        
-            // Swap TOP and NEXT
-            // TOP: SP+1=TOP1(MSB), SP+2=TOP0(LSB)
-            // NEXT: SP+3=NEXT1(MSB), SP+4=NEXT0(LSB)
-            
-            // Swap the low bytes (TOP0 <-> NEXT0)
-            LDA 0x0102, X     // Load TOP0 (LSB at SP+2)
-            STA operand
-            LDA 0x0104, X     // Load NEXT0 (LSB at SP+4)
-            STA 0x0102, X     // Store TOP0 to NEXT0 position
-            LDA operand
-            STA 0x0104, X     // Store NEXT0 to TOP0 position
-            
-            // Swap the high bytes (TOP1 <-> NEXT1)
-            LDA 0x0101, X     // Load TOP1 (MSB at SP+1)
-            STA operand
-            LDA 0x0103, X     // Load NEXT1 (MSB at SP+3)
-            STA 0x0101, X     // Store TOP1 to NEXT1 position
-            LDA operand
-            STA 0x0103, X     // Store NEXT1 to TOP1 position
-            
-            LDA [codePage], Y
-            INY
-            TAX
-            JMP [opCodeJumps, X]
-            
-OVERW:
-            TSX               // Get stack pointer
-            
-            // Duplicate second word on stack
-            // Stack: TOP(SP+1,SP+2), NEXT(SP+3,SP+4)
-            // Result: TOP, NEXT, NEXT (duplicate NEXT)
-            
-            LDA 0x0103, X     // Load NEXT MSB (SP+3)
-            PHA               // Push duplicate
-            LDA 0x0104, X     // Load NEXT LSB (SP+4)  
-            PHA               // Push duplicate
-            
-            LDA [codePage], Y
-            INY
-            TAX
-            JMP [opCodeJumps, X]
-            
-ROTB:
-            TSX               // Get stack pointer
-            
-            // Rotate top 3 bytes: A B C -> C A B
-            // Stack positions: A(SP+1), B(SP+2), C(SP+3)
-            
-            // Save C
-            LDA 0x0103, X     // C
-            STA operand
-            
-            // Move B to C position
-            LDA 0x0102, X     // B
-            STA 0x0103, X
-            
-            // Move A to B position
-            LDA 0x0101, X     // A
-            STA 0x0102, X
-            
-            // Move saved C to A position
-            LDA operand       // C
-            STA 0x0101, X
-            
-            LDA [codePage], Y
-            INY
-            TAX
-            JMP [opCodeJumps, X]
-            
-ROTW:
-            TSX               // Get stack pointer
-            
-            // Rotate top 3 words: A B C -> C A B
-            // Stack positions: A(SP+1,SP+2), B(SP+3,SP+4), C(SP+5,SP+6)
-            
-            // Save C
-            LDA 0x0105, X     // C MSB
-            STA ZP.TOP0
-            LDA 0x0106, X     // C LSB
-            STA ZP.TOP1
-            
-            // Move B to C position
-            LDA 0x0103, X     // B MSB
-            STA 0x0105, X
-            LDA 0x0104, X     // B LSB
-            STA 0x0106, X
-            
-            // Move A to B position
-            LDA 0x0101, X     // A MSB
-            STA 0x0103, X
-            LDA 0x0102, X     // A LSB
-            STA 0x0104, X
-            
-            // Move saved C to A position
-            LDA ZP.TOP0       // C MSB
-            STA 0x0101, X
-            LDA ZP.TOP1       // C LSB
-            STA 0x0102, X
-            
-            LDA [codePage], Y
-            INY
-            TAX
-            JMP [opCodeJumps, X]
-            
-PICKW:
-            // Get byte operand (index)
-            LDA [codePage], Y
-            INY
-            
-            // Index * 2 (words are 2 bytes)
-            ASL A
-            
-            // Calculate stack address
-            TSX               // X = SP
-            PHA               // Save doubled index
-            STX operandL      // operandL = SP
-            
-            // Calculate final address
-            CLC
-            PLA               // doubled index
-            ADC operandL      // X = SP + (N*2)
-            TAX
-            
-            // Read word at calculated position
-            LDA 0x0102, X     // LSB at SP+2+(N*2)
-            PHA
-            LDA 0x0101, X     // MSB at SP+1+(N*2)
-            PHA
-            
-            LDA [codePage], Y
-            INY
-            TAX
-            JMP [opCodeJumps, X]
-            
-ADDW:                    
-            TSX               // Get stack pointer to X
-            
-            // Add low bytes with carry propagation
-            // TOP:  SP+1=TOP1(MSB), SP+2=TOP0(LSB)
-            // NEXT: SP+3=NEXT1(MSB), SP+4=NEXT0(LSB)
-            CLC               // Clear carry for addition
-            LDA 0x0104, X     // Load NEXT0 (LSB at SP+4)
-            ADC 0x0102, X     // Add TOP0 (LSB at SP+2)
-            STA 0x0104, X     // Store result to NEXT0
-            
-            // Add high bytes with carry
-            LDA 0x0103, X     // Load NEXT1 (MSB at SP+3)
-            ADC 0x0101, X     // Add TOP1 (MSB at SP+1) with carry
-            STA 0x0103, X     // Store result to NEXT1
-            
-            INX INX TXS       // Remove TOP from stack
-            
-            LDA [codePage], Y
-            INY
-            TAX
-            JMP [opCodeJumps, X]
-            
-SUBW:                    
-            TSX               // Get stack pointer to X
-            
-            // Add low bytes with carry propagation
-            // TOP:  SP+1=TOP1(MSB), SP+2=TOP0(LSB)
-            // NEXT: SP+3=NEXT1(MSB), SP+4=NEXT0(LSB)
-            SEC               // Set carry for subtraction
-            LDA 0x0104, X     // Load NEXT0 (LSB at SP+4)
-            SBC 0x0102, X     // Subtract TOP0 (LSB at SP+2)
-            STA 0x0104, X     // Store result to NEXT0
-            
-            // Add high bytes with carry
-            LDA 0x0103, X     // Load NEXT1 (MSB at SP+3)
-            SBC 0x0101, X     // Subtract TOP1 (MSB at SP+1) with carry
-            STA 0x0103, X     // Store result to NEXT1
-            
-            INX INX TXS       // Remove TOP from stack
-            
-            LDA [codePage], Y
-            INY
-            TAX
-            JMP [opCodeJumps, X]  
-            
-MULI:
-            // NEXT * TOP, signed: the product of the sizes, negated if the signs differ (the
-            // low 16 bits, as MULW gives, but a small negative number is a small multiplier)
-            PLA
-            STA ZP.TOP1
-            PLA
-            STA ZP.TOP0
-            PLA
-            STA ZP.NEXT1
-            PLA
-            STA ZP.NEXT0
-            STZ operandH      // bit 7: negate the product
-            LDA ZP.NEXT1
-            if (MI)
-            {
-                SEC           // NEXT = -NEXT
-                LDA #0
-                SBC ZP.NEXT0
-                STA ZP.NEXT0
-                LDA #0
-                SBC ZP.NEXT1
-                STA ZP.NEXT1
-                LDA #0b10000000
-                STA operandH
-            }
-            LDA ZP.TOP1
-            if (MI)
-            {
-                SEC           // TOP = -TOP
-                LDA #0
-                SBC ZP.TOP0
-                STA ZP.TOP0
-                LDA #0
-                SBC ZP.TOP1
-                STA ZP.TOP1
-                LDA operandH
-                EOR #0b10000000
-                STA operandH
-            }
-            BRA multiply
-MULW:
-            // NEXT * TOP (low 16 bits): pop 4, push 2
-            PLA
-            STA ZP.TOP1
-            PLA
-            STA ZP.TOP0
-            PLA
-            STA ZP.NEXT1
-            PLA
-            STA ZP.NEXT0
-            STZ operandH
-multiply:
-            // the smaller one multiplies: TOP = min, NEXT = max
-            LDA ZP.NEXT1
-            CMP ZP.TOP1
-            if (Z)
-            {
-                LDA ZP.NEXT0
-                CMP ZP.TOP0
-            }
-            if (NC)           // NEXT < TOP: swap them
-            {
-                LDX ZP.TOP0
-                LDA ZP.NEXT0
-                STA ZP.TOP0
-                STX ZP.NEXT0
-                LDX ZP.TOP1
-                LDA ZP.NEXT1
-                STA ZP.TOP1
-                STX ZP.NEXT1
-            }
-            STZ ZP.ACCL       // the product
-            STZ ZP.ACCH
-            loop
-            {
-                LDA ZP.TOP0   // no multiplier bits left: done
-                ORA ZP.TOP1
-                if (Z) { break; }
-                LSR ZP.TOP1   // the next bit of the multiplier
-                ROR ZP.TOP0
-                if (C)
-                {
-                    CLC
-                    LDA ZP.ACCL
-                    ADC ZP.NEXT0
-                    STA ZP.ACCL
-                    LDA ZP.ACCH
-                    ADC ZP.NEXT1
-                    STA ZP.ACCH
-                }
-                ASL ZP.NEXT0
-                ROL ZP.NEXT1
-            }
-            LDA operandH
-            if (MI)
-            {
-                SEC           // product = -product
-                LDA #0
-                SBC ZP.ACCL
-                STA ZP.ACCL
-                LDA #0
-                SBC ZP.ACCH
-                STA ZP.ACCH
-            }
-            LDA ZP.ACCL
-            PHA
-            LDA ZP.ACCH
-            PHA
-            
-            LDA [codePage], Y
-            INY
-            TAX
-            JMP [opCodeJumps, X]
-            
-            // The divisions. operandH: bit 0 set = push the remainder (else the quotient),
-            // bit 6 = the quotient is negative, bit 7 = the remainder (the dividend) is negative.
-DIVW:
-            // NEXT / TOP, unsigned: pop 4, push 2
-            STZ operandH
-            BRA divide
-MODW:
-            // NEXT % TOP, unsigned: pop 4, push 2
-            LDA #0b00000001
-            STA operandH
-            BRA divide
-DIVI:
-            // NEXT / TOP, signed, truncated toward zero: pop 4, push 2
-            LDA #0b00000010   // bit 1: signed
-            STA operandH
-            BRA divide
-MODI:
-            // NEXT % TOP, signed, with the sign of NEXT: pop 4, push 2
-            LDA #0b00000011
-            STA operandH
-divide:
-            PLA
-            STA ZP.TOP1
-            PLA
-            STA ZP.TOP0
-            PLA
-            STA ZP.NEXT1
-            PLA
-            STA ZP.NEXT0
-            divideOperands();
-            
-            LDA operandH
-            AND #0b00000001
-            if (Z)
-            {
-                LDA ZP.NEXT0  // the quotient
-                PHA
-                LDA ZP.NEXT1
-                PHA
-            }
-            else
-            {
-                LDA ZP.ACCL   // the remainder
-                PHA
-                LDA ZP.ACCH
-                PHA
-            }
-            
-            LDA [codePage], Y
-            INY
-            TAX
-            JMP [opCodeJumps, X]
-            
-XORB:                    
-            TSX               // Get stack pointer to X
-            
-            // Bitwise XOR two bytes
-            // TOP:  SP+1 (single byte)
-            // NEXT: SP+2 (single byte)
-            LDA 0x0102, X     // Load NEXT (at SP+2)
-            EOR 0x0101, X     // XOR with TOP (at SP+1)
-            STA 0x0102, X     // Store result to NEXT position
-            
-            INX TXS           // Remove TOP from stack (1 byte)
-            
-            LDA [codePage], Y
-            INY
-            TAX
-            JMP [opCodeJumps, X]
-            
-SHLW:
-            LDA [codePage], Y // Get shift count
-            INY
-            STA operand       // Save count
-            
-            if (NZ)           // If count > 0
-            {
-                TSX           // NOW get stack pointer
-                loop
-                {
-                    ASL 0x0102, X // Shift LSB left
-                    ROL 0x0101, X // Rotate MSB left (with carry from LSB)
-                    DEC operand
-                    if (Z) { break; }
-                }
-            }
-            
-            LDA [codePage], Y
-            INY
-            TAX
-            JMP [opCodeJumps, X]
-
-SHRW:
-            LDA [codePage], Y // Get shift count
-            INY
-            STA operand       // Save count
-            
-            if (NZ)           // If count > 0
-            {
-                TSX           // NOW get stack pointer
-                loop
-                {
-                    LSR 0x0101, X // Shift MSB right
-                    ROR 0x0102, X // Rotate LSB right (with carry from MSB)
-                    DEC operand
-                    if (Z) { break; }
-                }
-            }
-            
-            LDA [codePage], Y
-            INY
-            TAX
-            JMP [opCodeJumps, X]
-            
-            
-XORW:                    
-            TSX               // Get stack pointer to X
-            
-            // Bitwise XOR two words
-            // TOP:  SP+1=TOP1(MSB), SP+2=TOP0(LSB)
-            // NEXT: SP+3=NEXT1(MSB), SP+4=NEXT0(LSB)
-            LDA 0x0104, X     // Load NEXT0 (LSB at SP+4)
-            EOR 0x0102, X     // XOR with TOP0 (LSB at SP+2)
-            STA 0x0104, X     // Store result to NEXT0
-            
-            LDA 0x0103, X     // Load NEXT1 (MSB at SP+3)
-            EOR 0x0101, X     // XOR with TOP1 (MSB at SP+1)
-            STA 0x0103, X     // Store result to NEXT1
-            
-            INX INX TXS       // Remove TOP from stack
-            
-            LDA [codePage], Y
-            INY
-            TAX
-            JMP [opCodeJumps, X] 
-            
-ANDB:                    
-            TSX               // Get stack pointer to X
-            
-            // Bitwise AND two bytes
-            // TOP:  SP+1 (single byte)
-            // NEXT: SP+2 (single byte)
-            LDA 0x0102, X     // Load NEXT (at SP+2)
-            AND 0x0101, X     // AND with TOP (at SP+1)
-            STA 0x0102, X     // Store result to NEXT position
-            
-            INX TXS           // Remove TOP from stack (1 byte)
-            
-            LDA [codePage], Y
-            INY
-            TAX
-            JMP [opCodeJumps, X]
-
-ANDW:                    
-            TSX               // Get stack pointer to X
-            
-            // Bitwise AND two words
-            // TOP:  SP+1=TOP1(MSB), SP+2=TOP0(LSB)
-            // NEXT: SP+3=NEXT1(MSB), SP+4=NEXT0(LSB)
-            LDA 0x0104, X     // Load NEXT0 (LSB at SP+4)
-            AND 0x0102, X     // AND with TOP0 (LSB at SP+2)
-            STA 0x0104, X     // Store result to NEXT0
-            
-            LDA 0x0103, X     // Load NEXT1 (MSB at SP+3)
-            AND 0x0101, X     // AND with TOP1 (MSB at SP+1)
-            STA 0x0103, X     // Store result to NEXT1
-            
-            INX INX TXS       // Remove TOP from stack
-            
-            LDA [codePage], Y
-            INY
-            TAX
-            JMP [opCodeJumps, X]
-            
-ORB:                    
-            TSX               // Get stack pointer to X
-            
-            // Bitwise OR two bytes
-            // TOP:  SP+1 (single byte)
-            // NEXT: SP+2 (single byte)
-            LDA 0x0102, X     // Load NEXT (at SP+2)
-            ORA 0x0101, X     // OR with TOP (at SP+1)
-            STA 0x0102, X     // Store result to NEXT position
-            
-            INX TXS           // Remove TOP from stack (1 byte)
-            
-            LDA [codePage], Y
-            INY
-            TAX
-            JMP [opCodeJumps, X]
-
-ORW:                    
-            TSX               // Get stack pointer to X
-            
-            // Bitwise OR two words
-            // TOP:  SP+1=TOP1(MSB), SP+2=TOP0(LSB)
-            // NEXT: SP+3=NEXT1(MSB), SP+4=NEXT0(LSB)
-            LDA 0x0104, X     // Load NEXT0 (LSB at SP+4)
-            ORA 0x0102, X     // OR with TOP0 (LSB at SP+2)
-            STA 0x0104, X     // Store result to NEXT0
-            
-            LDA 0x0103, X     // Load NEXT1 (MSB at SP+3)
-            ORA 0x0101, X     // OR with TOP1 (MSB at SP+1)
-            STA 0x0103, X     // Store result to NEXT1
-            
-            INX INX TXS       // Remove TOP from stack
-            
-            LDA [codePage], Y
-            INY
-            TAX
-            JMP [opCodeJumps, X]
-            
-NOTB:                    
-            TSX               // Get stack pointer to X
-            
-            // Bitwise NOT on byte
-            // TOP: SP+1 (single byte)
-            LDA 0x0101, X     // Load TOP (at SP+1)
-            EOR #0xFF         // XOR with 0xFF to flip all bits
-            STA 0x0101, X     // Store result back
-            
-            LDA [codePage], Y
-            INY
-            TAX
-            JMP [opCodeJumps, X]            
-            
-            
-NOTW:
-            TSX               // Get stack pointer
-            
-            // Bitwise NOT on word
-            // TOP: SP+1=TOP1(MSB), SP+2=TOP0(LSB)
-            LDA 0x0101, X     // Load TOP1 (MSB)
-            EOR #0xFF         // Flip all bits
-            STA 0x0101, X     // Store back
-            
-            LDA 0x0102, X     // Load TOP0 (LSB)
-            EOR #0xFF         // Flip all bits
-            STA 0x0102, X     // Store back
-            
-            LDA [codePage], Y
-            INY
-            TAX
-            JMP [opCodeJumps, X]
-            
-ADDB:                    
-            TSX               // Get stack pointer to X
-            
-            // Add two bytes
-            // TOP:  SP+1 (single byte)
-            // NEXT: SP+2 (single byte)
-            CLC               // Clear carry for addition
-            LDA 0x0102, X     // Load NEXT (at SP+2)
-            ADC 0x0101, X     // Add TOP (at SP+1)
-            STA 0x0102, X     // Store result to NEXT position
-            
-            INX TXS           // Remove TOP from stack (1 byte)
-            
-            LDA [codePage], Y
-            INY
-            TAX
-            JMP [opCodeJumps, X]
-            
-SUBB:                    
-            TSX               // Get stack pointer to X
-            
-            // Subtract two bytes (NEXT - TOP)
-            // TOP:  SP+1 (single byte)
-            // NEXT: SP+2 (single byte)
-            SEC               // Set carry for subtraction
-            LDA 0x0102, X     // Load NEXT (at SP+2)
-            SBC 0x0101, X     // Subtract TOP (at SP+1)
-            STA 0x0102, X     // Store result to NEXT position
-            
-            INX TXS           // Remove TOP from stack (1 byte)
-            
-            LDA [codePage], Y
-            INY
-            TAX
-            JMP [opCodeJumps, X]    
-            
-NEGW:                     
-            TSX               // Get stack pointer to X
-            
-            // Negate 16-bit value (2's complement)
-            // TOP: SP+1=TOP1(MSB), SP+2=TOP0(LSB)
-            SEC               // Set carry for subtraction
-            LDA #0          
-            SBC 0x0102, X     // 0 - TOP0 (LSB at SP+2)
-            STA 0x0102, X     // Store result back
-            
-            LDA #0
-            SBC 0x0101, X     // 0 - TOP1 (MSB at SP+1) with borrow
-            STA 0x0101, X     // Store result back
-            
-            LDA [codePage], Y
-            INY
-            TAX
-            JMP [opCodeJumps, X]
-            
-NEGB:                    
-            TSX               // Get stack pointer to X
-            
-            // Negate 8-bit value (2's complement)
-            // TOP: SP+1 (single byte)
-            SEC               // Set carry for subtraction
-            LDA #0
-            SBC 0x0101, X     // 0 - TOP (at SP+1)
-            STA 0x0101, X     // Store result back
-            
-            LDA [codePage], Y
-            INY
-            TAX
-            JMP [opCodeJumps, X]
-                   
-                                                                                          
-LEB:
-            TSX               // Get stack pointer to X
-            
-            LDA #1            // Default to 1 (NEXT <= TOP)
-            STA operand
-                    
-            // Compare NEXT <= TOP
-            // TOP is at SP+1 (single byte)
-            // NEXT is at SP+2 (single byte)
-            LDA 0x0102, X     // Load NEXT
-            CMP 0x0101, X     // Compare with TOP
-            if (NZ)           // If NEXT != TOP
-            {
-                if (C)        // If NEXT >= TOP (carry set)
-                {
-                    STZ operand   // NEXT > TOP, so not <=
-                }
-            }
-            
-            INX               // Adjust stack by 1
-            TXS
-            LDA operand
-            STA 0x0101, X     // store the boolean result
-            
-            LDA [codePage], Y
-            INY
-            TAX
-            JMP [opCodeJumps, X]
-
-LTB:
-            TSX               // Get stack pointer to X
-            
-            STZ operand       // Default to 0 (NEXT >= TOP)
-                    
-            // Compare NEXT < TOP
-            // TOP is at SP+1 (single byte)
-            // NEXT is at SP+2 (single byte)
-            LDA 0x0102, X     // Load NEXT
-            CMP 0x0101, X     // Compare with TOP
-            if (NC)           // If NEXT < TOP (carry clear)
-            {
-                INC operand   // Set to 1 (NEXT < TOP)
-            }
-            
-            INX               // Adjust stack by 1
-            TXS
-            LDA operand
-            STA 0x0101, X     // store the boolean result
-            
-            LDA [codePage], Y
-            INY
-            TAX
-            JMP [opCodeJumps, X]                                                                       
-                      
-LEW:
-            TSX               // Get stack pointer to X
-            
-            LDA #1 // NEXT <= TOP
-            STA operand
-                    
-            // Compare NEXT <= TOP
-            // TOP is at SP+1/SP+2 (top)
-            // NEXT is at SP+3/SP+4
-            // First compare high bytes
-            LDA 0x0103, X     // Load NEXT1
-            CMP 0x0101, X     // Compare with TOP1
-            if (Z)            // If NEXT1 == TOP1
-            {
-                LDA 0x0104, X // Load NEXT0 Low
-                CMP 0x0102, X // Compare with TOP0 Low
-            }
-            if (NZ) // NEXT != TOP
-            {
-                if (C)        // NEXT >= TOP?
-                {
-                    STZ operand   // NEXT > TOP
-                }
-            }
-            INX               // Adjust stack by 3
-            INX
-            INX
-            TXS
-            LDA operand
-            STA 0x0101, X     // store the boolean result
-            
-            LDA [codePage], Y
-            INY
-            TAX
-            JMP [opCodeJumps, X]
-            
-LTW:
-            TSX               // Get stack pointer to X
-            
-            STZ operand       // Default to 0 (NEXT >= TOP)
-                    
-            // Compare NEXT < TOP
-            // TOP is at SP+1/SP+2 (top)
-            // NEXT is at SP+3/SP+4
-            // First compare high bytes
-            LDA 0x0103, X     // Load NEXT1 (MSB)
-            CMP 0x0101, X     // Compare with TOP1 (MSB)
-            if (NC)           // If NEXT1 < TOP1 (carry clear)
-            {
-                INC operand   // Set to 1 (NEXT < TOP)
-            }
-            else
-            {
-                if (Z)        // If NEXT1 == TOP1
-                {
-                    LDA 0x0104, X     // Load NEXT0 (LSB)
-                    CMP 0x0102, X     // Compare with TOP0 (LSB)
-                    if (NC)           // If NEXT0 < TOP0
-                    {
-                        INC operand   // Set to 1 (NEXT < TOP)
-                    }
-                }
-            }
-            
-            INX               // Adjust stack by 3
-            INX
-            INX
-            TXS
-            LDA operand
-            STA 0x0101, X     // store the boolean result
-            
-            LDA [codePage], Y
-            INY
-            TAX
-            JMP [opCodeJumps, X]            
-            
-EQB:
-            TSX               // Get stack pointer to X
-            
-            STZ operand       // Default to 0 (not equal)
-                    
-            // Compare NEXT == TOP
-            // TOP is at SP+1 (single byte)
-            // NEXT is at SP+2 (single byte)
-            LDA 0x0102, X     // Load NEXT
-            CMP 0x0101, X     // Compare with TOP
-            if (Z)            // If NEXT == TOP
-            {
-                INC operand   // Set to 1 (equal)
-            }
-            
-            INX               // Adjust stack by 1
-            TXS
-            LDA operand
-            STA 0x0101, X     // store the boolean result
-            
-            LDA [codePage], Y
-            INY
-            TAX
-            JMP [opCodeJumps, X]
-
-NEB:
-            TSX               // Get stack pointer to X
-            
-            STZ operand       // Default to 0 (equal)       
-                    
-            // Compare NEXT != TOP
-            // TOP is at SP+1 (single byte)
-            // NEXT is at SP+2 (single byte)
-            LDA 0x0102, X     // Load NEXT
-            CMP 0x0101, X     // Compare with TOP
-            if (NZ)           // If NEXT != TOP
-            {
-                INC operand   // Set to 1 (they're not equal)
-            }
-            
-            INX               // Adjust stack by 1
-            TXS
-            LDA operand
-            STA 0x0101, X     // store the boolean result
-            
-            LDA [codePage], Y
-            INY
-            TAX
-            JMP [opCodeJumps, X]
-                      
-EQW:
-            TSX               // Get stack pointer to X
-            
-            STZ operand       // Default to 0 (not equal)
-                    
-            // Compare NEXT == TOP
-            // TOP is at SP+1/SP+2 (top)
-            // NEXT is at SP+3/SP+4
-            // First compare high bytes
-            LDA 0x0103, X     // Load NEXT1 (MSB)
-            CMP 0x0101, X     // Compare with TOP1 (MSB)
-            if (Z)            // If NEXT1 == TOP1
-            {
-                LDA 0x0104, X // Load NEXT0 (LSB)
-                CMP 0x0102, X // Compare with TOP0 (LSB)
-                if (Z)        // If NEXT0 == TOP0
-                {
-                    INC operand   // Set to 1 (equal)
-                }
-            }
-            
-            INX               // Adjust stack by 3
-            INX
-            INX
-            TXS
-            LDA operand
-            STA 0x0101, X     // store the boolean result
-            
-            LDA [codePage], Y
-            INY
-            TAX
-            JMP [opCodeJumps, X]  
-            
-NEW:
-            TSX               // Get stack pointer to X
-            
-            LDA #1            // Default to 1 (not equal)
-            STA operand       
-                    
-            // Compare NEXT != TOP
-            // TOP is at SP+1/SP+2 (top)
-            // NEXT is at SP+3/SP+4
-            // First compare high bytes
-            LDA 0x0103, X     // Load NEXT1 (MSB)
-            CMP 0x0101, X     // Compare with TOP1 (MSB)
-            if (Z)            // If NEXT1 == TOP1
-            {
-                LDA 0x0104, X // Load NEXT0 (LSB)
-                CMP 0x0102, X // Compare with TOP0 (LSB)
-                if (Z)        // If NEXT0 == TOP0
-                {
-                    STZ operand   // Set to 0 (they're equal)
-                }
-            }
-            
-            INX               // Adjust stack by 3
-            INX
-            INX
-            TXS
-            LDA operand
-            STA 0x0101, X     // store the boolean result
-            
-            LDA [codePage], Y
-            INY
-            TAX
-            JMP [opCodeJumps, X]
-            
-STRC:
-            // Stack: SP+1 index (byte), SP+2 address MSB, SP+3 address LSB
-            // Push string[index]; Y (the PC) is kept
-            TSX
-            CLC
-            LDA 0x0103, X     // address + index
-            ADC 0x0101, X
-            STA operandL
-            LDA 0x0102, X
-            ADC #0
-            STA operandH
-            LDA [operand]     // the character
-            INX INX           // pop 3 bytes, push 1: it goes where the address LSB was
-            TXS
-            STA 0x0101, X
-
-            LDA [codePage], Y
-            INY
-            TAX
-            JMP [opCodeJumps, X]
-
-STRCMP:
-            // Pop TOP and NEXT (string addresses); push 0xFF if NEXT < TOP, 0 if equal, 1 if
-            // NEXT > TOP, comparing bytes as unsigned (the first 256 bytes at most)
-            TSX
-            LDA 0x0104, X     // NEXT LSB
-            STA operandL
-            LDA 0x0103, X     // NEXT MSB
-            STA operandH
-            LDA 0x0102, X     // TOP LSB
-            STA ZP.TOP0
-            LDA 0x0101, X     // TOP MSB
-            STA ZP.TOP1
-            INX INX INX       // pop 4 bytes, push 1: the result goes at 0x0101, X
-            TXS
-            PHY
-            LDY #0
-            loop
-            {
-                LDA [operand], Y
-                CMP [ZP.TOP0], Y
-                if (NZ) { break; }      // they differ: C tells which is larger
-                CMP #0
-                if (Z) { break; }       // both ended: equal
-                INY
-                if (Z) { break; }       // 256 equal bytes
-            }
-            if (Z)
-            {
-                LDA #0
-            }
-            else
-            {
-                if (C)
-                {
-                    LDA #1
-                }
-                else
-                {
-                    LDA #0xFF
-                }
-            }
-            PLY
-            STA 0x0101, X
-
-            LDA [codePage], Y
-            INY
-            TAX
-            JMP [opCodeJumps, X]
-
-PUSHD:
-            LDA [codePage], Y // byte offset    
-            INY
-            CLC
-            ADC constantsL
-            PHA               // LSB
-            LDA constantsH
-            ADC #0            // MSB
-            PHA  
-            
-            LDA [codePage], Y
-            INY
-            TAX
-            JMP [opCodeJumps, X]
-            
-PUSHD2:                    
-            LDA [codePage], Y // Low byte of word offset    
-            INY
-            CLC
-            ADC constantsL
-            PHA               // Push result LSB
-            LDA [codePage], Y // High byte of word offset
-            INY
-            ADC constantsH    // Add with carry from low byte
-            PHA               // Push result MSB
-            
-            LDA [codePage], Y
-            INY
-            TAX
-            JMP [opCodeJumps, X]
-            
-BLEWR:
-            // Pop TOP and NEXT (words); branch backward if NEXT <= TOP (unsigned)
-            // TOP:  SP+1=TOP1(MSB), SP+2=TOP0(LSB)
-            // NEXT: SP+3=NEXT1(MSB), SP+4=NEXT0(LSB)
-            TSX
-            LDA 0x0102, X     // TOP - NEXT: C set if TOP >= NEXT
-            CMP 0x0104, X
-            LDA 0x0101, X
-            SBC 0x0103, X
-            INX INX INX INX TXS
-            if (C)
-            {
-                TYA               // Branch backward by the offset
-                SBC [codePage], Y // C is set
-                TAY
-            }
-            INY
-
-            LDA [codePage], Y
-            INY
-            TAX
-            JMP [opCodeJumps, X]
-
-BGTWF:
-            // Pop TOP and NEXT (words); branch forward if NEXT > TOP (unsigned)
-            TSX
-            LDA 0x0102, X     // TOP - NEXT: C clear if TOP < NEXT
-            CMP 0x0104, X
-            LDA 0x0101, X
-            SBC 0x0103, X
-            INX INX INX INX TXS
-            if (NC)
-            {
-                TYA               // Branch forward by the offset
-                ADC [codePage], Y // C is clear
-                TAY
-            }
-            INY
-
-            LDA [codePage], Y
-            INY
-            TAX
-            JMP [opCodeJumps, X]
-
-BNZR:
-            PLX                   // pop the boolean
-            if (NZ)
-            {
-                SEC               // Branch backward by offset in A
-                TYA
-                SBC [codePage], Y // Subtract offset from PC
-                TAY
-            }
-            INY
-            
-            LDA [codePage], Y
-            INY
-            TAX
-            JMP [opCodeJumps, X]
-            
-BNZF:
-            PLA                   // Pop the boolean
-            if (NZ)               // If not zero
-            {
-                CLC               // Clear carry for addition
-                TYA               // Current PC to A
-                ADC [codePage], Y // Add branch offset
-                TAY               // New PC back to Y
-            }
-            INY                   // Skip offset byte (whether branching or not)
-            
-            LDA [codePage], Y
-            INY
-            TAX
-            JMP [opCodeJumps, X]
-            
-BZR:       
-            PLX                   // pop the boolean
-            if (Z)
-            {
-                SEC               // Branch backward by offset in A
-                TYA
-                SBC [codePage], Y // Subtract offset from PC
-                TAY
-            }
-            INY
-            
-            LDA [codePage], Y
-            INY
-            TAX
-            JMP [opCodeJumps, X]
-            
-BZF:
-            PLA                   // Pop the boolean
-            if (Z)                // If zero
-            {
-                CLC               // Clear carry for addition
-                TYA               // Current PC to A
-                ADC [codePage], Y // Add branch offset
-                TAY               // New PC back to Y
-            }
-            INY                   // Skip offset byte (whether branching or not)
-            
-            LDA [codePage], Y
-            INY
-            TAX
-            JMP [opCodeJumps, X]            
-            
-BRAF:
-            CLC               // Clear carry for addition
-            TYA               // Current PC to A
-            ADC [codePage], Y // Add branch offset
-            TAY               // New PC back to Y
-            INY               // Skip offset byte
-            
-            LDA [codePage], Y
-            INY
-            TAX
-            JMP [opCodeJumps, X]  
-            
-BRAR:
-            SEC               // Set carry for subtraction
-            TYA               // Current PC to A
-            SBC [codePage], Y // Subtract branch offset
-            TAY               // New PC back to Y
-            INY               // Skip the offset byte
-            
-            LDA [codePage], Y
-            INY
-            TAX
-            JMP [opCodeJumps, X]
-
-PUSHGB:
-            LDA [codePage], Y // byte offset  
-            INY
-            STY operand       // Save Y
-            TAY
-            LDA [globals], Y  // Load byte from globals[offset]
-            LDY operand       // Restore Y
-            PHA               // Push it
-            
-            LDA [codePage], Y
-            INY
-            TAX
-            JMP [opCodeJumps, X]
-
-POPGB:
-            LDA [codePage], Y // byte offset  
-            INY
-            STY operand       // Save Y
-            TAY
-            PLA               // Pop byte from stack
-            STA [globals], Y  // Store to globals[offset]
-            LDY operand       // Restore Y
-            
-            LDA [codePage], Y
-            INY
-            TAX
-            JMP [opCodeJumps, X]
-
-PUSHGW:
-            LDA [codePage], Y // byte offset  
-            INY
-            STY operand       // Save Y
-            TAY
-            LDA [globals], Y  // Load LSB from globals[offset]
-            PHA               // Push LSB
-            INY
-            LDA [globals], Y  // Load MSB from globals[offset+1]
-            PHA               // Push MSB
-            LDY operand       // Restore Y
-            
-            LDA [codePage], Y
-            INY
-            TAX
-            JMP [opCodeJumps, X]
-
-POPGW:
-            LDA [codePage], Y // byte offset  
-            INY
-            STY operand       // Save Y
-            TAY
-            INY               // Point to MSB position
-            PLA               // Pop MSB
-            STA [globals], Y  // Store MSB to globals[offset+1]
-            DEY               // Back to LSB position
-            PLA               // Pop LSB
-            STA [globals], Y  // Store LSB to globals[offset]
-            LDY operand       // Restore Y
-            
-            LDA [codePage], Y
-            INY
-            TAX
-            JMP [opCodeJumps, X]
-                              
-PUSHZB:
-            LDA [codePage], Y // byte offset  
-            INY
-            TAX
-            LDA 0x00, X       // Load byte from ZP[offset]
-            PHA               // Push it
-            
-            LDA [codePage], Y
-            INY
-            TAX
-            JMP [opCodeJumps, X]  
-
-PUSHZW:                    
-            LDA [codePage], Y // byte offset  
-            INY
-            TAX
-            LDA 0x00, X 
-            PHA               // LSB
-            INX
-            LDA 0x00, X 
-            PHA               // MSB
-            
-            LDA [codePage], Y
-            INY
-            TAX
-            JMP [opCodeJumps, X]
-            
-PUSHZQ:                    
-            LDA [codePage], Y // byte offset  
-            INY
-            TAX
-            LDA 0x00, X 
-            PHA               // Push byte 0 (LSB)
-            INX
-            LDA 0x00, X 
-            PHA               // Push byte 1
-            INX               
-            LDA 0x00, X 
-            PHA               // Push byte 2
-            INX
-            LDA 0x00, X 
-            PHA               // Push byte 3 (MSB
-            
-            LDA [codePage], Y
-            INY
-            TAX
-            JMP [opCodeJumps, X]            
-            
-POPZB:
-            LDA [codePage], Y // byte offset  
-            INY
-            TAX
-            PLA               // Pop byte
-            STA 0x00, X       // Store at ZP[offset]
-            
-            LDA [codePage], Y
-            INY
-            TAX
-            JMP [opCodeJumps, X]
-            
-POPZW:
-            LDA [codePage], Y // byte offset  
-            INY
-
-            TAX
-            INX
-            PLA               // MSB
-            STA 0x00, X 
-            DEX
-            PLA               // LSB
-            STA 0x00, X 
-            
-            LDA [codePage], Y
-            INY
-            TAX
-            JMP [opCodeJumps, X]
-            
-POPZQ:
-            LDA [codePage], Y // byte offset  
-            INY
-            
-            TAX
-            INX INX INX       // Start at byte 3 position
-            PLA               // Pop byte 3 (MSB)
-            STA 0x00, X 
-            DEX
-            PLA               // Pop byte 2
-            STA 0x00, X 
-            DEX
-            PLA               // Pop byte 1
-            STA 0x00, X 
-            DEX
-            PLA               // Pop byte 0 (LSB)
-            STA 0x00, X  
-            
-            LDA [codePage], Y
-            INY
-            TAX
-            JMP [opCodeJumps, X]            
-          
-ADDLW:
-            // Pop a word and add it to the local word at BP+offset
-            CLC
-            LDA BP            // BP + offset (LSB address)
-            ADC [codePage], Y // byte offset
-            INY
-            TAX
-            PLA               // MSB
-            STA operandH
-            PLA               // LSB
-            CLC
-            ADC 0x0100, X
-            STA 0x0100, X
-            DEX               // BP + offset - 1 (MSB address)
-            LDA operandH
-            ADC 0x0100, X
-            STA 0x0100, X
-
-            LDA [codePage], Y
-            INY
-            TAX
-            JMP [opCodeJumps, X]
-
-READBL:
-            // Push the byte at the address held in the local word at BP+offset
-            CLC
-            LDA BP
-            ADC [codePage], Y // offset
-            INY
-            TAX
-            LDA 0x0100, X     // address LSB
-            STA operandL
-            DEX
-            LDA 0x0100, X     // address MSB
-            STA operandH
-            LDA [operand]
-            PHA
-
-            LDA [codePage], Y
-            INY
-            TAX
-            JMP [opCodeJumps, X]
-
-WRITEBL:
-            // Write the immediate byte to the address held in the local word at BP+offset
-            CLC
-            LDA BP
-            ADC [codePage], Y // offset
-            INY
-            TAX
-            LDA 0x0100, X     // address LSB
-            STA operandL
-            DEX
-            LDA 0x0100, X     // address MSB
-            STA operandH
-            LDA [codePage], Y // the byte
-            INY
-            STA [operand]
-
-            LDA [codePage], Y
-            INY
-            TAX
-            JMP [opCodeJumps, X]
-
-ADDLL:
-            // local[dst] += local[src] (words); operands dst, src
-            CLC
-            LDA BP
-            ADC [codePage], Y // dst
-            INY
-            STA operandL      // dst LSB slot
-            CLC
-            LDA BP
-            ADC [codePage], Y // src
-            INY
-            TAX
-            LDA 0x0100, X     // src LSB
-            STA operandH
-            DEX
-            LDA 0x0100, X     // src MSB
-            PHA
-            LDX operandL
-            CLC
-            LDA 0x0100, X
-            ADC operandH
-            STA 0x0100, X
-            DEX
-            PLA               // keeps C
-            ADC 0x0100, X
-            STA 0x0100, X
-
-            LDA [codePage], Y
-            INY
-            TAX
-            JMP [opCodeJumps, X]
-
-BLELR:
-            // Branch backward if local[a] <= local[b] (words, unsigned); operands a, b, offset
-            CLC
-            LDA BP
-            ADC [codePage], Y // a
-            INY
-            TAX
-            LDA 0x0100, X     // a LSB
-            STA operandL
-            DEX
-            LDA 0x0100, X     // a MSB
-            STA operandH
-            CLC
-            LDA BP
-            ADC [codePage], Y // b
-            INY
-            TAX
-            LDA 0x0100, X     // b - a: C set if b >= a
-            CMP operandL
-            DEX
-            LDA 0x0100, X
-            SBC operandH
-            if (C)
-            {
-                TYA               // Branch backward by the offset
-                SBC [codePage], Y // C is set
-                TAY
-            }
-            INY
-
-            LDA [codePage], Y
-            INY
-            TAX
-            JMP [opCodeJumps, X]
-
-BGTLF:
-            // Branch forward if local[a] > local[b] (words, unsigned); operands a, b, offset
-            CLC
-            LDA BP
-            ADC [codePage], Y // a
-            INY
-            TAX
-            LDA 0x0100, X     // a LSB
-            STA operandL
-            DEX
-            LDA 0x0100, X     // a MSB
-            STA operandH
-            CLC
-            LDA BP
-            ADC [codePage], Y // b
-            INY
-            TAX
-            LDA 0x0100, X     // b - a: C clear if b < a
-            CMP operandL
-            DEX
-            LDA 0x0100, X
-            SBC operandH
-            if (NC)
-            {
-                TYA               // Branch forward by the offset
-                ADC [codePage], Y // C is clear
-                TAY
-            }
-            INY
-
-            LDA [codePage], Y
-            INY
-            TAX
-            JMP [opCodeJumps, X]
-
-INCLW:
-            CLC
-            LDA BP            // BP + offset (LSB address)
-            ADC [codePage], Y // byte offset
-            INY
-            TAX
-            INC 0x0100, X     // Increment LSB
-            if (Z)            // If LSB wrapped to 0
-            {
-                DEX           // BP + offset - 1 (MSB address)
-                INC 0x0100, X // Increment MSB
-            }
-            
-            LDA [codePage], Y
-            INY
-            TAX
-            JMP [opCodeJumps, X]     
-            
-INCLB:
-            CLC
-            LDA BP            // BP + offset (LSB address)
-            ADC [codePage], Y // byte offset
-            INY
-            TAX
-            INC 0x0100, X     // Increment LSB
-            
-            LDA [codePage], Y
-            INY
-            TAX
-            JMP [opCodeJumps, X]                      
-            
-PUSHLB:
-            CLC
-            LDA BP            // BP + offset
-            ADC [codePage], Y // byte offset
-            INY
-            TAX
-            LDA 0x0100, X     // Load byte at BP+offset
-            PHA               // Push it
-            
-            LDA [codePage], Y
-            INY
-            TAX
-            JMP [opCodeJumps, X]            
-            
-PUSHLW:
-            CLC
-            LDA BP            // BP + offset (LSB address)
-            ADC [codePage], Y // byte offset
-            INY
-            TAX
-            LDA 0x0100, X     // Load LSB
-            PHA
-            DEX               // BP + offset - 1 (MSB address)  
-            LDA 0x0100, X     // Load MSB
-            PHA
-            
-            LDA [codePage], Y
-            INY
-            TAX
-            JMP [opCodeJumps, X]
-            
-PUSHLQ:
-            CLC
-            LDA BP            // BP + offset (LSB address)
-            ADC [codePage], Y // byte offset
-            INY
-            TAX
-            LDA 0x0100, X     // Load byte 0 (LSB)
-            PHA
-            DEX               
-            LDA 0x0100, X     // Load byte 1
-            PHA
-            DEX               
-            LDA 0x0100, X     // Load byte 2
-            PHA
-            DEX               
-            LDA 0x0100, X     // Load byte 3 (MSB)
-            PHA
-            
-            LDA [codePage], Y
-            INY
-            TAX
-            JMP [opCodeJumps, X]    
-            
-POPLB:
-            CLC
-            LDA BP            // BP + offset
-            ADC [codePage], Y // byte offset
-            INY
-            TAX
-            PLA               // Pop byte from stack
-            STA 0x0100, X     // Store at BP+offset
-            
-            LDA [codePage], Y
-            INY
-            TAX
-            JMP [opCodeJumps, X]        
-
-POPLW:
-            CLC
-            LDA BP            // BP + offset (LSB address)
-            ADC [codePage], Y // byte offset
-            INY
-            TAX
-            DEX               // BP + offset - 1 (MSB address)
-            PLA               // MSB
-            STA 0x0100, X
-            INX               // Back to LSB address
-            PLA               // LSB
-            STA 0x0100, X         
-            
-            LDA [codePage], Y
-            INY
-            TAX
-            JMP [opCodeJumps, X]
-            
-POPLQ:
-            CLC
-            LDA BP            // BP + offset (LSB address)
-            ADC [codePage], Y // byte offset
-            INY
-            TAX
-            DEX DEX DEX       // Start at byte 3 position
-            PLA               // Pop byte 3 (MSB)
-            STA 0x0100, X
-            INX
-            PLA               // Pop byte 2
-            STA 0x0100, X
-            INX
-            PLA               // Pop byte 1
-            STA 0x0100, X
-            INX
-            PLA               // Pop byte 0 (LSB)
-            STA 0x0100, X
-            
-            LDA [codePage], Y
-            INY
-            TAX
-            JMP [opCodeJumps, X]            
-            
-                
-SYSCALLX:
-            LDA [codePage], Y // byte BIOS call index
-            INY
-            TAX
-            PHY
-            dispatchBIOS();
-            PLY
-            
-            LDA [codePage], Y
-            INY
-            TAX
-            JMP [opCodeJumps, X]
-            
-SYSCALL:
-            LDA [codePage], Y // byte BIOS call index
-            INY
-            TAX
-            PHY
-            LDY yStore
-            LDA aStore
-            dispatchBIOS();
-            STA aStore
-#ifdef UNIVERSAL            
-            if (Z)
-            {
-                LDA #0b01000000
-            }
-            else
-            {
-                LDA #0b00000000
-            }
-            if (C)
-            {
-                ORA #0b10000000
-            }
-            STA vmFlags
-#else
-            if (Z) { SMB6 vmFlags } else { RMB6 vmFlags }
-            if (C) { SMB7 vmFlags } else { RMB7 vmFlags }
-#endif            
-            PLY
-            
-            LDA [codePage], Y
-            INY
-            TAX
-            JMP [opCodeJumps, X]    
-            
-READB:
-            PLA
-            STA operandH
-            PLA
-            STA operandL
-            
-            LDA [operand]
-            PHA
-
-            LDA [codePage], Y
-            INY
-            TAX
-            JMP [opCodeJumps, X]        
-            
-READW:
-            // Pop address word (MSB first, then LSB)
-            PLA               // Pop address MSB
-            STA operandH
-            PLA               // Pop address LSB
-            STA operandL
-            
-            // Read word from memory at operand address
-            PHY
-            LDY #0
-            LDA [operand], Y  // Read LSB
-            STA ZP.TOP0
-            INY
-            LDA [operand], Y  // Read MSB
-            STA ZP.TOP1
-            PLY
-            LDA ZP.TOP0
-            PHA
-            LDA ZP.TOP1
-            PHA
-            
-            LDA [codePage], Y
-            INY
-            TAX
-            JMP [opCodeJumps, X]         
-            
-WRITEB:
-            PLX
-            PLA
-            STA operandH
-            PLA
-            STA operandL
-            
-            TXA
-            STA [operand]
-            
-            LDA [codePage], Y
-            INY
-            TAX
-            JMP [opCodeJumps, X] 
-            
-            
-WRITEW:
-            // Stack: value MSB (top), value LSB, address MSB, address LSB
-            PLX               // value MSB
-            PLA               // value LSB
-            STA ZP.TOP0
-            PLA               // address MSB
-            STA operandH
-            PLA               // address LSB
-            STA operandL
-            
-            LDA ZP.TOP0       // write the LSB, then the MSB
-            STA [operand]
-            INC operandL
-            if (Z) { INC operandH }
-            TXA
-            STA [operand]
-            
-            LDA [codePage], Y
-            INY
-            TAX
-            JMP [opCodeJumps, X]
-            
-            
-
-            
-PUSHDAX:
-            // Fetch the word offset operand
-            LDA [codePage], Y
-            INY
-            STA operandL      // Save offset LSB
-            LDA [codePage], Y
-            INY
-            STA operandH      // Save offset MSB
-            
-            // Pop index word (MSB first, then LSB)
-            PLA               // Pop index MSB
-            TAX               // Save in X
-            PLA               // Pop index LSB (now in A)
-            
-            // Add index + offset -> operand
-            CLC
-            ADC operandL      // A = indexLSB + offsetLSB
-            STA operandL      // Store result LSB
-            TXA               // Get index MSB
-            ADC operandH      // A = indexMSB + offsetMSB + carry
-            STA operandH      // Store result MSB
-            
-            // Add (index+offset) + constants -> push result
-            CLC
-            LDA operandL
-            ADC constantsL
-            PHA               // Push final LSB
-            LDA operandH
-            ADC constantsH
-            PHA               // Push final MSB
-            
-            LDA [codePage], Y
-            INY
-            TAX
-            JMP [opCodeJumps, X]
-
-PUSHDAX2:
-            // Fetch the word offset operand
-            LDA [codePage], Y
-            INY
-            STA operandL      // Save offset LSB
-            LDA [codePage], Y
-            INY
-            STA operandH      // Save offset MSB
-            
-            // Pop index word (MSB first, then LSB)
-            PLA               // Pop index MSB
-            TAX               // Save in X
-            PLA               // Pop index LSB (now in A)
-            
-            // Multiply index by 2
-            ASL A             // indexLSB << 1
-            PHA               // Push doubled LSB to stack temporarily
-            TXA               // Get index MSB
-            ROL A             // indexMSB << 1 with carry
-            TAX               // Save doubled MSB in X
-            PLA               // Pop doubled LSB back to A
-            
-            // Add (index*2) + offset -> operand
-            CLC
-            ADC operandL      // Add offset LSB
-            STA operandL      // Store result LSB
-            TXA               // Get doubled index MSB
-            ADC operandH      // Add offset MSB + carry
-            STA operandH      // Store result MSB
-            
-            // Add ((index*2)+offset) + constants -> push result
-            CLC
-            LDA operandL
-            ADC constantsL
-            PHA               // Push final LSB
-            LDA operandH
-            ADC constantsH
-            PHA               // Push final MSB
-            
-            LDA [codePage], Y
-            INY
-            TAX
-            JMP [opCodeJumps, X]
-       
-PUSHBP:
-            LDA BP
-            PHA
-            
-            LDA [codePage], Y
-            INY
-            TAX
-            JMP [opCodeJumps, X]
-               
-ENTER:
-            LDA BP
-            PHA
-            TSX
-            STX BP
-            
-            LDA [codePage], Y // number of zero bytes to push
-            INY
-            TAX
-            LDA #0
-            loop
-            {
-                CPX #0
-                if (Z) { break; }
-                PHA
-                DEX
-            }
-            
-            LDA [codePage], Y
-            INY
-            TAX
-            JMP [opCodeJumps, X]
-
-LEAVE:
-            PLA
-            STA BP
-            
-            LDA [codePage], Y
-            INY
-            TAX
-            JMP [opCodeJumps, X]
-            
-CALL:
-            LDA [codePage], Y  // function ID
-            INY
-            STA operand
-            
-            // return address PC (Y)
-            PHY 
-            // return address codePage
-            LDA codePageL
-            PHA
-            LDA codePageH
-            PHA
-            
-            // switch to new codePage
-            LDY operand
-            LDA [functionTable], Y
-            STA codePageL
-            INY
-            LDA [functionTable], Y
-            STA codePageH
-            // Y = 0 (PC)
-            LDY #0
-            
-            LDA [codePage], Y
-            INY
-            TAX
-            JMP [opCodeJumps, X] 
-            
-RET:
-            // restore codePage
-            PLA
-            STA codePageH
-            PLA
-            STA codePageL
-            // restore PC (Y)
-            PLY
-            
-            LDA [codePage], Y
-            INY
-            TAX
-            JMP [opCodeJumps, X] 
-              
-DUMP:
-            debugStack();
-            
-            LDA [codePage], Y
-            INY
-            TAX
-            JMP [opCodeJumps, X]                                                                 
-HALT:         
-            break;
-            
-        } // loop
-        
-        LDX stackStore
+        LDX BreakSP
         TXS
+    }
+
+    // A fault: A = its code; PCY with CODEH the program counter. Prints "fault 0xNN at 0xOOOO" (the
+    // offset in the image just past the instruction's opcode or operand), and ends the program
+    // with LastError = Failed. A handler that faults with Y the program counter keeps it in PCY
+    // first; the methods it calls are called with PCY kept.
+    Fault()
+    {
+        PHA
+        LDA #(msgFault % 256)
+        STA ZP.STRL
+        LDA #(msgFault / 256)
+        STA ZP.STRH
+        Print.String();
+        PLA
+        Print.Hex();
+        LDA #(msgAt % 256)
+        STA ZP.STRL
+        LDA #(msgAt / 256)
+        STA ZP.STRH
+        Print.String();
+        SEC
+        LDA PCY
+        SBC BaseL
+        STA T0
+        LDA CODEH
+        SBC BaseH
+        Print.Hex();
+        LDA T0
+        Print.Hex();
+        Print.NewLine();
+        LDA # BIOSInterface.Failed
+        STA ZP.LastError
+        Exit();
+    }
+
+    const string msgFault = "\nfault 0x";
+    const string msgAt    = " at 0x";
+
+    // NARROWI, NARROWU: the low word takes the high word's place
+    bring()
+    {
+        LDA VSLO, X
+        STA VSLO1, X
+        LDA VSHI, X
+        STA VSHI1, X
+        INX
     }
 }

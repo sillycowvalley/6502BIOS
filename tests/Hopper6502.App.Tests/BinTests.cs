@@ -163,7 +163,7 @@ public class BinTests
         Assert.Equal("receive\r", Clean("rm /usr/include/system/long.u\n/ $ "));     // a file not there does not stop it
         Assert.Null(clean.Error);
 
-        Assert.Equal("hexdump.vma", UsrFiles.BoardName("HexDump.VMA"));
+        Assert.Equal("mandel.vma", UsrFiles.BoardName("Mandel.VMA"));
         Assert.Equal("", UsrFiles.BoardName("a name with spaces.c"));
         Assert.Equal("biosinterface", UsrFiles.BoardName("BIOSInterface.asm"));
     }

@@ -129,11 +129,11 @@ public class AppletWorkflowTests
         shell.Install(Path.Combine("Commands", "mkdir.asm"), "mkdir");
         shell.Install(Path.Combine("Commands", "ls.asm"), "ls");
         foreach (string folder in new[] { "/usr", "/usr/src", "/usr/src/vasm" }) shell.Run("mkdir " + folder);
-        shell.Copy(Path.Combine("VM", "Tools", "Type.VMA"), "/usr/src/vasm/type.vma");
-        shell.Copy(Path.Combine("VM", "Tools", "ZP.VMA"), "/usr/src/vasm/zp.vma");
+        shell.Copy(Path.Combine("VM", "Samples", "Sieve.vma"), "/usr/src/vasm/sieve.vma");
+        shell.Copy(Path.Combine("VM", "Samples", "Fibo.vma"), "/usr/src/vasm/fibo.vma");
         string listing = shell.Run("ls /usr/src/vasm");
-        Assert.Contains("type.vma", listing);
-        Assert.Contains("zp.vma", listing);
+        Assert.Contains("sieve.vma", listing);
+        Assert.Contains("fibo.vma", listing);
     }
 
     [Fact]
@@ -174,8 +174,8 @@ public class AppletWorkflowTests
         var samples = new (string File, string Run, string Expected)[]
         {
             ("Hello.vma", "vm hello", "Hello, World!"),
-            ("noel.vma", "vm noel", "500500"),
-            ("test.vma", "vm test GREETINGS", "GREETINGS"),
+            ("Fibo.vma", "vm fibo", "Fibo (16) = 987"),
+            ("Crunch.vma", "crunch", "997"),
             ("Hello.vma", "hello", "Hello, World!"),    // the BIOS runs a VM program through vm by itself
         };
         var failures = new List<string>();
@@ -216,29 +216,6 @@ public class AppletWorkflowTests
         Check(failures, "capture note.txt", shell.Interact("capture note.txt", "Capturing:", "ABC\rDEF\x1A"), "Saved 7 bytes to note.txt");
         Check(failures, "type note.txt", shell.Run("type note.txt"), "ABC\nDEF");
         Check(failures, "zp", shell.Run("zp"), "00F0: ");
-        Assert.True(failures.Count == 0, string.Join("\n\n", failures));
-    }
-
-    [Fact]
-    public void TheVmToolsAssembleAndRun()
-    {
-        using var shell = new Shell();
-        shell.Install("VM/vasm.asm", "vasm");
-        shell.Install("VM/VM.asm", "vm");
-        foreach (string tool in new[] { "Type.VMA", "HexDump.VMA", "Capture.VMA", "ZP.VMA" })
-        {
-            string board = AppletUploader.BoardFileName(tool).ToLowerInvariant();
-            shell.Copy(Path.Combine("VM", "Tools", tool), board);
-            string assembled = shell.Run("vasm " + board.Split('.')[0]);
-            Assert.True(assembled.Contains("Created", StringComparison.Ordinal), $"vasm {tool}: {assembled.Trim()}");
-        }
-        shell.Copy(Path.Combine("C", "Samples", "hello.c"), "hello.c");
-        var failures = new List<string>();
-        Check(failures, "vm type hello.c", shell.Run("vm type hello.c"), "printf(\"Hello World!\\n\");");
-        Check(failures, "vm hexdump hello.c", shell.Run("vm hexdump hello.c"), "76 6F 69 64");
-        Check(failures, "vm capture note.txt", shell.Interact("vm capture note.txt", "Ctrl+Z", "ABC\rDEF\x1A"), "$ ");
-        Check(failures, "vm type note.txt", shell.Run("vm type note.txt"), "DEF");
-        Check(failures, "vm zp", shell.Run("vm zp"), "F0");
         Assert.True(failures.Count == 0, string.Join("\n\n", failures));
     }
 }

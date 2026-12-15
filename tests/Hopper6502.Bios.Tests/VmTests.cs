@@ -1,0 +1,697 @@
+using Hopper6502.Hopper;
+using Xunit.Abstractions;
+
+namespace Hopper6502.Bios.Tests;
+
+/// <summary>
+/// The Hopper VM (Applets/VM): programs assembled by the IDE's <see cref="Vasm"/>, run by vm on the
+/// board. Each test is a small program and what it must print.
+/// </summary>
+public class VmTests
+{
+    private readonly ITestOutputHelper log;
+
+    public VmTests(ITestOutputHelper log) { this.log = log; }
+
+    /// <summary>Assembles the source, puts it and vm on a card, boots and runs it; the output.</summary>
+    internal static string Run(ITestOutputHelper log, string source, string command = "prog", long maxCycles = 400_000_000,
+        Action<BiosMachine>? setUp = null)
+    {
+        var result = Vasm.Assemble(source);
+        Assert.True(result.Success, string.Join("\n", result.Messages));
+        var m = new BiosMachine(boot: false);
+        m.Disk.Write("bin/vm", Builds.Applet("VM/VM.asm").Image, true);
+        m.Disk.Write(command.Split(' ')[0], result.Program!.ToBytes(), (byte)0x20);
+        m.Boot();
+        setUp?.Invoke(m);
+        long start = m.Cycles;
+        m.Mark();
+        m.Type(command + "\r");
+        m.WaitFor("\n", maxCycles);                        // the echoed line
+        string text = m.WaitFor(m.Prompt, maxCycles).Replace("\r", "");
+        text = text[..text.LastIndexOf("/ " + m.Prompt)];   // the prompt (at the root) may follow the output on its line
+        log.WriteLine($"$ {command}\n{text}{m.Cycles - start:N0} cycles");
+        return text;
+    }
+
+    private string Run(string source, string command = "prog") => Run(log, source, command);
+
+    /// <summary>What the program printed.</summary>
+    private string Output(string source, string command = "prog") => Run(source, command);
+
+    private const string Main = ".MAIN\n    ENTER 0\n";
+    private const string End = "    RET 0\n";
+
+    // writes the top int and a space
+    private const string Int = "    SYS 3\n    PUSHIB 32\n    SYS 0\n";
+    private const string UInt = "    SYS 4\n    PUSHIB 32\n    SYS 0\n";
+
+    [Fact]
+    public void HelloWorld()
+    {
+        Assert.Equal("Hello, World!\n", Output("""
+            .DATA
+                HELLO "Hello, World!"
+            .MAIN
+                ENTER 0
+                PUSHC HELLO
+                SYS 1
+                SYS 2
+                RET 0
+            """));
+    }
+
+    [Fact]
+    public void IntegerArithmetic()
+    {
+        string source = Main
+            + "    PUSHI 1000\n    PUSHI 234\n    ADD\n" + Int
+            + "    PUSHI 5\n    PUSHI 12\n    SUB\n" + Int
+            + "    PUSHI -123\n    PUSHI 45\n    MUL\n" + Int
+            + "    PUSHI -7\n    PUSHI 2\n    DIV\n" + Int
+            + "    PUSHI -7\n    PUSHI 2\n    MOD\n" + Int
+            + "    PUSHI 7\n    PUSHI -2\n    DIV\n" + Int
+            + "    PUSHI 30000\n    PUSHI 7\n    DIV\n" + Int
+            + "    PUSHI 60000\n    PUSHI 300\n    DIVU\n" + UInt
+            + "    PUSHI 60000\n    PUSHI 7\n    MODU\n" + UInt
+            + "    PUSHI 255\n    PUSHI 257\n    MULU\n" + UInt
+            + "    PUSHI 77\n    NEG\n" + Int
+            + "    PUSHI 0x0F0F\n    PUSHI 0x00FF\n    AND\n" + UInt
+            + "    PUSHI 0x0F00\n    PUSHI 0x00F0\n    OR\n" + UInt
+            + "    PUSHI 0x0FF0\n    PUSHI 0x00FF\n    XOR\n" + UInt
+            + "    PUSHI 0\n    COM\n" + UInt
+            + "    PUSHI 3\n    PUSHIB 4\n    SHL\n" + UInt
+            + "    PUSHI -16\n    PUSHIB 2\n    SHR\n" + UInt
+            + "    PUSHI 100\n    ADDI 200\n" + Int
+            + "    PUSHI1\n    NOT\n" + Int
+            + "    PUSHIM1\n" + Int
+            + "    PUSHI 9\n    PUSHI 4\n    SWAP\n    SUB\n" + Int
+            + "    PUSHI 6\n    DUP\n    MUL\n" + Int
+            + "    PUSHI 1\n    PUSHI 2\n    DROP\n" + Int
+            + End;
+        Assert.Equal("1234 -7 -5535 -3 -1 -3 4285 200 3 65535 -77 15 4080 3855 65535 48 16380 300 0 -1 -5 36 1 ",
+            Output(source));
+    }
+
+    [Theory]
+    [InlineData("PUSHI 32767\n    PUSHI1\n    ADD", "0D")]
+    [InlineData("PUSHI -32768\n    PUSHI1\n    SUB", "0D")]
+    [InlineData("PUSHI 65535\n    PUSHI1\n    ADDU", "0D")]
+    [InlineData("PUSHI0\n    PUSHI1\n    SUBU", "0D")]
+    [InlineData("PUSHI 300\n    PUSHI 300\n    MUL", "0D")]
+    [InlineData("PUSHI -200\n    PUSHI 200\n    MUL", "0D")]
+    [InlineData("PUSHI 256\n    PUSHI 256\n    MULU", "0D")]
+    [InlineData("PUSHI -32768\n    NEG", "0D")]
+    [InlineData("PUSHI -32768\n    PUSHIM1\n    DIV", "0D")]
+    [InlineData("PUSHI 5\n    PUSHI0\n    DIV", "04")]
+    [InlineData("PUSHI 5\n    PUSHI0\n    MODU", "04")]
+    [InlineData("PUSHI 256\n    CHKB", "0D")]
+    [InlineData("PUSHIM1\n    CHK15", "0D")]
+    [InlineData("PUSHI1\n    PUSHIB 16\n    SHL", "0D")]
+    [InlineData("PUSHI 32767\n    ADDI 1", "0D")]
+    [InlineData("PUSHI 65535\n    ADDUI 1", "0D")]
+    [InlineData("PUSHIB 3\n    SYS 20", "03")]
+    [InlineData("SYS 99", "0A")]
+    public void FaultsStopTheProgram(string code, string fault)
+    {
+        string text = Output(Main + "    " + code + "\n    SYS 3\n" + End);
+        Assert.StartsWith("\nfault 0x" + fault + " at 0x", text);
+    }
+
+    [Fact]
+    public void TheMostNegativeNumbers()
+    {
+        Assert.Equal("-32768 -32768 32767 ", Output(Main
+            + "    PUSHI -128\n    PUSHI 256\n    MUL\n" + Int
+            + "    PUSHI -32768\n    PUSHI1\n    DIV\n" + Int
+            + "    PUSHI -32767\n    PUSHIM1\n    MUL\n" + Int
+            + End));
+    }
+
+    [Fact]
+    public void Comparisons()
+    {
+        var pairs = new[] { (-5, 3), (3, -5), (7, 7), (-32768, 32767), (0, -1) };
+        var ops = new[] { "EQ", "NE", "LT", "LE", "GT", "GE", "LTU", "LEU", "GTU", "GEU" };
+        string source = Main;
+        string expected = "";
+        foreach (var (a, b) in pairs)
+            foreach (string op in ops)
+            {
+                source += $"    PUSHI {a}\n    PUSHI {b}\n    {op}\n    SYS 3\n";
+                uint ua = (ushort)a, ub = (ushort)b;
+                bool r = op switch
+                {
+                    "EQ" => a == b, "NE" => a != b, "LT" => a < b, "LE" => a <= b, "GT" => a > b, "GE" => a >= b,
+                    "LTU" => ua < ub, "LEU" => ua <= ub, "GTU" => ua > ub, _ => ua >= ub,
+                };
+                expected += r ? "1" : "0";
+            }
+        Assert.Equal(expected, Output(source + End));
+    }
+
+    [Fact]
+    public void CompareAndJump()
+    {
+        // each pair and each fused jump: 1 when it jumps
+        var pairs = new[] { (-5, 3), (3, -5), (7, 7), (-32768, 32767), (0, -1) };
+        var ops = new[] { "JEQ", "JNE", "JLT", "JLE", "JGT", "JGE", "JLTU", "JLEU", "JGTU", "JGEU" };
+        string source = Main;
+        string expected = "";
+        int n = 0;
+        foreach (var (a, b) in pairs)
+            foreach (string op in ops)
+            {
+                source += $"    PUSHI {a}\n    PUSHI {b}\n    {op} yes{n}\n    PUSHI0\n    JMPB done{n}\nyes{n}:\n    PUSHI1\ndone{n}:\n    SYS 3\n";
+                n++;
+                uint ua = (ushort)a, ub = (ushort)b;
+                bool r = op switch
+                {
+                    "JEQ" => a == b, "JNE" => a != b, "JLT" => a < b, "JLE" => a <= b, "JGT" => a > b, "JGE" => a >= b,
+                    "JLTU" => ua < ub, "JLEU" => ua <= ub, "JGTU" => ua > ub, _ => ua >= ub,
+                };
+                expected += r ? "1" : "0";
+            }
+        Assert.Equal(expected, Output(source + End));
+    }
+
+    [Fact]
+    public void JumpsLoopsAndCalls()
+    {
+        // a loop to 5 (short jumps), a long forward jump, and calls with results of one and two values
+        string padding = string.Concat(Enumerable.Repeat("    NOT\n", 140));
+        Assert.Equal("01234 far 42 7 100000 1 ", Output("""
+            .DATA
+                FAR "far "
+            .FUNC Answer          ; Answer(a, b) = a * b
+                ENTER 0
+                PUSHL 1
+                PUSHL 0
+                MUL
+                RET1 2
+            .FUNC Wide            ; a long: 100000
+                ENTER 0
+                PUSHI 1
+                PUSHI 34464
+                RET2 0
+            .MAIN
+                ENTER 1
+            again:
+                PUSHL 0
+                SYS 3
+                INCL 0
+                PUSHL 0
+                PUSHIB 5
+                LT
+                JNZB again
+                PUSHIB 32
+                SYS 0
+                PUSHI1
+                JNZ far
+                PUSHI1
+            """ + "\n" + padding + """
+            far:
+                PUSHC FAR
+                SYS 1
+                PUSHIB 6
+                PUSHIB 7
+                CALL Answer
+                SYS 3
+                PUSHIB 32
+                SYS 0
+                PUSHI1
+                JZ notTaken
+                PUSHIB 7
+                SYS 3
+                PUSHIB 32
+                SYS 0
+            notTaken:
+                CALL Wide
+                SYS 5
+                PUSHIB 32
+                SYS 0
+                PUSHI0
+                JZB taken
+                PUSHIB 9
+                SYS 3
+            taken:
+                PUSHI1
+                SYS 3
+                PUSHIB 32
+                SYS 0
+                RET 1
+            """));
+    }
+
+    [Fact]
+    public void Locals()
+    {
+        Assert.Equal("5 3 -1 65535 70000 70000 ", Output(Main.Replace("ENTER 0", "ENTER 4")
+            + "    PUSHIB 5\n    STL 0\n    PUSHL 0\n" + Int
+            + "    PUSHIB 2\n    STL 1\n    DECL 0\n    DECL 0\n    PUSHL 0\n" + Int
+            + "    PUSHI0\n    STL 1\n    DECL 1\n    PUSHL 1\n" + Int
+            + "    PUSHI 65534\n    STL 1\n    INCLU 1\n    PUSHL 1\n" + UInt
+            + "    PUSHI 1\n    PUSHI 4464\n    STLL 2\n    PUSHLL 2\n    SYS 5\n    PUSHIB 32\n    SYS 0\n"
+            + "    PUSHLL 2\n    SYS 8\n    SYS 1\n    PUSHIB 32\n    SYS 0\n"
+            + End));
+    }
+
+    [Fact]
+    public void Globals()
+    {
+        Assert.Equal("11 -2147483648 ", Output("""
+            .GLOBALS
+                word A
+                long L
+                word B
+            .MAIN
+                ENTER 0
+                PUSHIB 4
+                STG A
+                PUSHIB 7
+                STG B
+                PUSHG A
+                PUSHG B
+                ADD
+                SYS 3
+                PUSHIB 32
+                SYS 0
+                PUSHI 0x8000
+                PUSHI0
+                STGL L
+                PUSHGL L
+                SYS 5
+                PUSHIB 32
+                SYS 0
+                RET 0
+            """));
+    }
+
+    [Fact]
+    public void Longs()
+    {
+        // (100000 * 3 - 1) / 7 = 42857, % 7 = 0; 2147483647 + 1 faults
+        Assert.Equal("42857 1 -42857 1 1 0 1 0 1 -5 65535 300 ", Output(Main
+            + "    PUSHI 1\n    PUSHI 34464\n    PUSHI0\n    PUSHIB 3\n    MULL\n    PUSHIM1\n    WIDEN\n    ADDL\n    PUSHI0\n    PUSHIB 7\n    DIVL\n    SYS 5\n    PUSHIB 32\n    SYS 0\n"
+            + "    PUSHI 4\n    PUSHI 37856\n    PUSHI0\n    PUSHIB 7\n    MODL\n    SYS 5\n    PUSHIB 32\n    SYS 0\n"
+            + "    PUSHI0\n    PUSHI 42857\n    NEGL\n    SYS 5\n    PUSHIB 32\n    SYS 0\n"
+            + "    PUSHIM1\n    PUSHIM1\n    PUSHI0\n    PUSHI1\n    LTL\n    SYS 3\n    PUSHIB 32\n    SYS 0\n"
+            + "    PUSHI0\n    PUSHI1\n    PUSHI0\n    PUSHI1\n    EQL\n    SYS 3\n    PUSHIB 32\n    SYS 0\n"
+            + "    PUSHI0\n    PUSHI1\n    PUSHI0\n    PUSHI1\n    NEL\n    SYS 3\n    PUSHIB 32\n    SYS 0\n"
+            + "    PUSHI1\n    PUSHI0\n    PUSHI0\n    PUSHIM1\n    GTL\n    SYS 3\n    PUSHIB 32\n    SYS 0\n"
+            + "    PUSHI1\n    PUSHI0\n    PUSHI0\n    PUSHIM1\n    LEL\n    SYS 3\n    PUSHIB 32\n    SYS 0\n"
+            + "    PUSHI1\n    PUSHI0\n    PUSHI1\n    PUSHI0\n    GEL\n    SYS 3\n    PUSHIB 32\n    SYS 0\n"
+            + "    PUSHI -5\n    WIDEN\n    NARROWI\n" + Int
+            + "    PUSHIM1\n    WIDENU\n    NARROWU\n" + UInt
+            + "    PUSHI 300\n    WIDEN\n    NARROWI\n" + Int
+            + End));
+    }
+
+    [Theory]
+    [InlineData("PUSHI 0x7FFF\n    PUSHIM1\n    PUSHI0\n    PUSHI1\n    ADDL")]
+    [InlineData("PUSHI 0x8000\n    PUSHI0\n    PUSHI0\n    PUSHI1\n    SUBL")]
+    [InlineData("PUSHI 0x8000\n    PUSHI0\n    NEGL")]
+    [InlineData("PUSHI1\n    PUSHI0\n    NARROWI")]
+    [InlineData("PUSHI0\n    PUSHI 0x8000\n    NARROWI")]
+    [InlineData("PUSHIM1\n    PUSHIM1\n    NARROWU")]
+    public void LongFaults(string code)
+    {
+        Assert.StartsWith("\nfault 0x0D", Output(Main + "    " + code + "\n" + End));
+    }
+
+    [Fact]
+    public void LongDivisionByZero()
+    {
+        Assert.StartsWith("\nfault 0x04", Output(Main + "    PUSHI0\n    PUSHI1\n    PUSHI0\n    PUSHI0\n    DIVL\n" + End));
+    }
+
+    [Fact]
+    public void Strings()
+    {
+        // "ab" + "cde", its length, a character, + a char, equality, and the decimal texts
+        Assert.Equal("abcde 5 99 abcdeZ 1 0 -32768 65535 -2147483648 ", Output("""
+            .DATA
+                AB "ab"
+                CDE "cde"
+                ABCDE "abcde"
+            .MAIN
+                ENTER 1
+                PUSHC AB
+                PUSHC CDE
+                SCAT
+                STLR 0
+                PUSHLR 0
+                SYS 1
+                PUSHIB 32
+                SYS 0
+                PUSHLR 0
+                SLEN
+                SYS 3
+                PUSHIB 32
+                SYS 0
+                PUSHLR 0
+                PUSHIB 2
+                SGET
+                SYS 3
+                PUSHIB 32
+                SYS 0
+                PUSHLR 0
+                PUSHIB 'Z'
+                SCATC
+                SYS 1
+                PUSHIB 32
+                SYS 0
+                PUSHLR 0
+                PUSHC ABCDE
+                SEQ
+                SYS 3
+                PUSHIB 32
+                SYS 0
+                PUSHC AB
+                PUSHC ABCDE
+                SEQ
+                SYS 3
+                PUSHIB 32
+                SYS 0
+                PUSHI -32768
+                SYS 6
+                SYS 1
+                PUSHIB 32
+                SYS 0
+                PUSHIM1
+                SYS 7
+                SYS 1
+                PUSHIB 32
+                SYS 0
+                PUSHI 0x8000
+                PUSHI0
+                SYS 8
+                SYS 1
+                PUSHIB 32
+                SYS 0
+                RELL 0
+                RET 1
+            """));
+    }
+
+    [Fact]
+    public void AStringIndexOutOfRangeFaults()
+    {
+        Assert.StartsWith("\nfault 0x05", Output(".DATA\n    AB \"ab\"\n" + Main + "    PUSHC AB\n    PUSHIB 2\n    SGET\n" + End));
+    }
+
+    [Fact]
+    public void ObjectsGoBackToTheHeap()
+    {
+        // a thousand concatenations, each released: the free memory is as it was
+        string text = Output("""
+            .DATA
+                AB "ab"
+            .MAIN
+                ENTER 2
+                SYS 22
+                STL 1
+                PUSHI 1000
+                STL 0
+            again:
+                PUSHC AB
+                PUSHC AB
+                SCAT
+                PUSHIB 'c'
+                SCATC
+                DROPR
+                PUSHIB 7
+                ANEW 2
+                STLR 2
+                DECL 0
+                PUSHL 0
+                JNZB again
+                RELL 2
+                SYS 22
+                PUSHL 1
+                SUBU
+                SYS 3
+                RET 2
+            """.Replace("ENTER 2", "ENTER 3").Replace("RET 2", "RET 3"));
+        Assert.Equal("0", text);
+    }
+
+    [Fact]
+    public void Arrays()
+    {
+        // word and byte arrays in locals and globals, their counts, and an array copied when it
+        // changes while another variable holds it
+        Assert.Equal("1000 -2 200 0 3 7 9 7 ", Output("""
+            .GLOBALS
+                word G
+            .MAIN
+                ENTER 2
+                PUSHIB 3
+                ANEW 2
+                STLR 0
+                PUSHIB 1
+                PUSHI 1000
+                ASETL 0
+                PUSHIB 2
+                PUSHI -2
+                ASETL 0
+                PUSHIB 1
+                AGETL 0
+                SYS 3
+                PUSHIB 32
+                SYS 0
+                PUSHIB 2
+                AGETL 0
+                SYS 3
+                PUSHIB 32
+                SYS 0
+                PUSHIB 5
+                ANEW 1
+                STGR G
+                PUSHIB 4
+                PUSHIB 200
+                ASETG G
+                PUSHIB 4
+                AGETG G
+                SYS 3
+                PUSHIB 32
+                SYS 0
+                PUSHIB 3
+                AGETG G
+                SYS 3
+                PUSHIB 32
+                SYS 0
+                PUSHLR 0
+                ACNT
+                SYS 3
+                PUSHIB 32
+                SYS 0
+                PUSHIB 0
+                PUSHIB 7
+                ASETL 0
+                PUSHLR 0
+                STLR 1
+                PUSHIB 0
+                PUSHIB 9
+                ASETL 1
+                PUSHIB 0
+                AGETL 0
+                SYS 3
+                PUSHIB 32
+                SYS 0
+                PUSHIB 0
+                AGETL 1
+                SYS 3
+                PUSHIB 32
+                SYS 0
+                PUSHIB 0
+                AGETL 0
+                SYS 3
+                PUSHIB 32
+                SYS 0
+                RELL 0
+                RELL 1
+                RET 2
+            """));
+    }
+
+    [Theory]
+    [InlineData("PUSHIB 3\n    AGETL 0")]
+    [InlineData("PUSHIM1\n    AGETL 0")]
+    [InlineData("PUSHIB 3\n    PUSHI1\n    ASETL 0")]
+    public void AnArrayIndexOutOfRangeFaults(string code)
+    {
+        Assert.StartsWith("\nfault 0x02", Output(".MAIN\n    ENTER 1\n    PUSHIB 3\n    ANEW 1\n    STLR 0\n    " + code + "\n    RET 1\n"));
+    }
+
+    [Fact]
+    public void RefArguments()
+    {
+        // Swap(ref a, ref b) on two locals and on a global
+        Assert.Equal("2 1 5 4 ", Output("""
+            .GLOBALS
+                word G
+            .FUNC Swap
+                ENTER 1
+                PUSHRL 2
+                STL 0
+                PUSHRL 1
+                STRL 2
+                PUSHL 0
+                STRL 1
+                RET 3
+            .MAIN
+                ENTER 2
+                PUSHIB 1
+                STL 0
+                PUSHIB 2
+                STL 1
+                PUSHLA 0
+                PUSHLA 1
+                CALL Swap
+                PUSHL 0
+                SYS 3
+                PUSHIB 32
+                SYS 0
+                PUSHL 1
+                SYS 3
+                PUSHIB 32
+                SYS 0
+                PUSHIB 4
+                STG G
+                PUSHIB 5
+                STL 0
+                PUSHA G
+                PUSHLA 0
+                CALL Swap
+                PUSHG G
+                SYS 3
+                PUSHIB 32
+                SYS 0
+                PUSHL 0
+                SYS 3
+                PUSHIB 32
+                SYS 0
+                RET 2
+            """));
+    }
+
+    [Fact]
+    public void MemoryZeroPageAndTheBios()
+    {
+        // WRITEB/READB, WRITEW/READW on a global; PUSHZP/STZP; PrintChar (0x24) through BIOS
+        Assert.Equal("171 4660 4660 QQQ81 ", Output("""
+            .GLOBALS
+                word W
+            .MAIN
+                ENTER 0
+                PUSHA W
+                PUSHIB 0xAB
+                WRITEB
+                PUSHA W
+                READB
+                SYS 3
+                PUSHIB 32
+                SYS 0
+                PUSHA W
+                PUSHI 0x1234
+                WRITEW
+                PUSHA W
+                READW
+                SYS 3
+                PUSHIB 32
+                SYS 0
+                PUSHI 0x1234
+                STZP 0x90
+                PUSHZP 0x90
+                SYS 3
+                PUSHIB 32
+                SYS 0
+                PUSHIB 'Q'
+                BIOS 0x24
+                DROP
+                SYS 0
+                PUSHIB 'Q'
+                BIOS 0x24
+                DROP
+                SYS 3
+                PUSHIB 32
+                SYS 0
+                RET 0
+            """));
+    }
+
+    [Fact]
+    public void Arguments()
+    {
+        // the program's name is its first argument
+        Assert.Equal("3 prog two\n", Output("""
+            .MAIN
+                ENTER 0
+                SYS 18
+                SYS 3
+                PUSHIB 32
+                SYS 0
+                PUSHI0
+                SYS 19
+                SYS 1
+                PUSHIB 32
+                SYS 0
+                PUSHIB 2
+                SYS 19
+                SYS 1
+                SYS 2
+                RET 0
+            """, "prog one two"));
+    }
+
+    [Fact]
+    public void DeepRecursionFaults()
+    {
+        // without arguments: the call stack (255 calls); with one: the value stack
+        Assert.StartsWith("\nfault 0x06", Output(".FUNC Deep\n    ENTER 0\n    CALL Deep\n    RET 0\n" + Main + "    CALL Deep\n" + End));
+        Assert.StartsWith("\nfault 0x07", Output(".FUNC Deep\n    ENTER 1\n    CALL Deep\n    RET 1\n" + Main + "    CALL Deep\n" + End));
+    }
+
+    [Fact]
+    public void ABadFileIsRefused()
+    {
+        var m = new BiosMachine(boot: false);
+        m.Disk.Write("bin/vm", Builds.Applet("VM/VM.asm").Image, true);
+        m.Disk.Write("bad", System.Text.Encoding.ASCII.GetBytes("not a program"), (byte)0x20);
+        m.Boot();
+        Assert.Contains("Bad Binary", m.Command("bad"));
+        Assert.Contains("usage: vm name", m.Command("vm"));
+    }
+
+    [Fact]
+    public void CtrlCStopsAProgram()
+    {
+        var result = Vasm.Assemble(Main + "forever:\n    JMPB forever\n" + End);
+        var m = new BiosMachine(boot: false);
+        m.Disk.Write("bin/vm", Builds.Applet("VM/VM.asm").Image, true);
+        m.Disk.Write("spin", result.Program!.ToBytes(), (byte)0x20);
+        m.Boot();
+        m.Type("spin\r");
+        m.Run(2_000_000);
+        m.Type("\x03");
+        m.WaitFor("$ ", 10_000_000);
+        Assert.Contains("bytes free", m.Command("mem"));
+    }
+
+    [Fact]
+    public void Fibo()
+    {
+        Assert.Equal("Fibo (16) = 987\n", Output(File.ReadAllText(TestPaths.Repo("Applets/VM/Samples/Fibo.vma")), "fibo"));
+    }
+
+    [Theory]
+    [InlineData("Sieve")]
+    [InlineData("Mandel")]
+    [InlineData("Crunch")]
+    public void ScratchSample(string name)
+    {
+        string text = Run(log, File.ReadAllText(TestPaths.Repo($"Applets/VM/Samples/{name}.vma")), name.ToLowerInvariant(), 4_000_000_000);
+        Assert.DoesNotContain("fault", text);
+    }
+}

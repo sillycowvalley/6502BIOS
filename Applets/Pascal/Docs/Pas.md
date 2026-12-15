@@ -208,9 +208,9 @@ The benchmarks, Ken's listings unchanged, against assembly and C
 |---|---:|---:|---:|
 | BYTE sieve | 0.83 s | 0.72 s | 0.67 s |
 | Fibo | 0.05 s | 0.01 s | |
-| Mandelbrot | 2.52 s | 2.93 s | 2.47 s |
+| Mandelbrot | 3.46 s | 2.93 s | 3.33 s |
 | NRL (longint) | 0.09 s | 0.10 s | |
-| Interface Age | 1.85 s | 1.90 s | 1.74 s |
+| Interface Age | 2.56 s | 1.90 s | 2.53 s |
 
 ## Open issues
 
@@ -221,7 +221,7 @@ The benchmarks, Ken's listings unchanged, against assembly and C
 - A call moves `FP` twice and loads its parameters through `[FP], Y`, and a function's result
   goes through its frame: Fibo is 6.6 times assembly.
 - A multiply by a constant that is not a power of two calls `CMath.Mul16` (cc makes it shifts
-  and adds); Mandelbrot is 1.02 times C.
+  and adds); Mandelbrot is 1.04 times C.
 - A `for` variable must be a global; routines' arrays are not taken.
 - Real literals are not taken, and `Write(r)` without `:w:d` writes 6 decimals rather than Turbo
   Pascal's E notation.

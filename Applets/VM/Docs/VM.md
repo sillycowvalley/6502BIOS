@@ -1,0 +1,328 @@
+# The Hopper VM and vasm
+
+`vm` (in `/bin`, `Applets/VM/VM.asm`) runs Hopper VM programs: the bytecode the IDE's Hopper
+compiler and `vasm` write ([Docs/Hopper.md](../../../Docs/Hopper.md)). `vasm` (in `/bin`,
+`Applets/VM/vasm.asm`) assembles a `.vma` file into one. The IDE's assembler,
+`src/Hopper6502.Hopper/Vasm.cs`, writes the same bytes (`VasmTests` holds them to each other).
+
+```
+/usr/src/vasm $ vasm sieve
+sieve Created
+/usr/src/vasm $ sieve
+10 iterations
+
+1899 primes
+```
+
+A program has the BIOS's VM flag, so the shell runs `sieve` as `vm sieve`.
+
+| Part | Bytes |
+|---|---:|
+| `vm` | 8,382 |
+| `vasm` | 5,459 |
+
+## The machine
+
+| Register | Holds |
+|---|---|
+| Y | The program counter's low byte |
+| `CODEH` (ZP `0x5A`) | The program counter's page (`CODEL`, `0x59`, is always 0): the next byte is `[CODE], Y` |
+| X | The value stack's pointer: the top value is `VSLO, X` / `VSHI, X`; the stack grows down from `0xFF` |
+| `BP` (ZP `0x5E`) | The frame's base: a local at offset *k* is the value at `BP + k` |
+| `CSP` (ZP `0x5F`) | The call stack's pointer (0: the entry is running) |
+
+Each instruction's handler ends by dispatching the next: the opcode (an even number) becomes the
+low byte of the operand of a `JMP [jumpTable]` kept in zero page (`TRAMP`, `0x5B`), so the jump
+goes through the opcode's entry in the page of handler addresses. Fetching a byte and dispatching
+takes 22 cycles; a page boundary costs nothing more, so a method may be any length.
+
+| Pages (fixed, taken from the heap at start-up) | Holds |
+|---|---|
+| `0xDA00` / `0xDB00` | The value stack: 255 values, low bytes / high bytes |
+| `0xDC00` / `0xDD00` / `0xDE00` | The call stack: the return address's low byte, its page, the caller's `BP`; 255 calls |
+| `0xDF00` | The handlers, at each opcode's offset |
+
+`vm` takes these pages before anything else: a block from the heap's start up to `0xD900`, then one
+from there to the top (the heap cuts a block from the start of the first that is large enough),
+and the first back. The program, its globals and its objects share the rest of the heap.
+
+| Zero page | Use |
+|---|---|
+| `0x59`-`0x74` | The VM's registers and handlers' scratch |
+| `0x75`-`0x7F` | The services' scratch |
+| `0x80`-`0x87` | The loader |
+
+### Values
+
+A value is one 16-bit slot: `bool` (0 or 1), `byte`, `char`, `int`, `uint`, an address or an
+object. A `long` is two: its low word on top, its high word under it. Instructions are typed; the
+value carries no type.
+
+### Frames
+
+A call pushes its arguments (the first deepest), then `CALL` saves the return address and `BP` on
+the call stack. The method's first instruction is `ENTER n`: *n* locals, zeroed, below the
+arguments, and `BP` = X. So local *i* is at `BP + i` and, with *n* locals, argument *j* of *a* is at
+`BP + n + (a - 1 - j)`. `RET k` drops *k* values (the locals and the arguments) and returns;
+`RET1 k` and `RET2 k` keep a result of one value or two. The entry's return ends the program.
+`ENTER` faults 0x07 unless 32 values stay free above the frame.
+
+### Objects
+
+Strings and arrays are blocks from the BIOS's heap (`MemAllocate`, cleared), or finished objects
+in the program's image (string literals):
+
+| Offset | Holds |
+|---|---|
+| 0 | The count (2 bytes): how many holders the object has |
+| 2 | The type: 1 a string, 2 an array |
+| 3 | An array's element type: 1 bytes, 2 words |
+| 4 | The length (2 bytes): characters or elements |
+| 6 | A string's capacity (2 bytes), then (8) its characters and a 0; an array's elements |
+
+A value on the stack, a local or a global that holds an object is one of its holders. `PUSHC`,
+`PUSHLR` and `PUSHGR` add one; `DROPR`, `RELL`, `STLR` and `STGR` (for the object they replace),
+and every instruction or service that takes an object, let one go. An object goes back to the heap
+when its count reaches 0. An array about to change (`ASETL`, `ASETG`) while something else holds it
+is copied first, and the variable takes the copy. A literal's count starts at 1 for the program,
+so it never goes.
+
+## The program file
+
+| Offset | Holds |
+|---|---|
+| 0 | `'H' 'B'` |
+| 2 | The version: 1 |
+| 3 | Flags: 0 |
+| 4 | The image's size |
+| 6 | The globals' size |
+| 8 | The entry: an offset in the image |
+| 10 | The fixups' count |
+| 12 | The image: constants and code, as the source gives them |
+| 12 + image | The fixups: a word each, the image offset of a word holding an image offset |
+
+`vm name` loads the file (`FileSize`, `FileLoad`), allocates the globals (cleared), adds the
+image's address to each fixup's word (or, for an offset past the image, the globals' address
+less the image's size), sets the break handler ([API.md](../../../Docs/API.md#break-handler)) and
+runs from the entry. A file that is not one prints `Bad Binary`.
+
+## Instructions
+
+Operands: **b** a byte (0-255, or -128..-1), **r** a signed byte (a jump from the byte after it),
+**w** a word, **a** an address in the program (relocated as it loads). In the stack effects the top
+is on the right; *s* is the second value, *t* the top. "Checked": a result out of range faults
+0x0D.
+
+| Opcode | Name | Operand | Does |
+|---|---|---|---|
+| `0x00` | `HALT` | | Ends the program |
+| `0x02` | `PUSHI` | w | Pushes the word |
+| `0x04` | `PUSHIB` | b | Pushes the byte (0-255) |
+| `0x06` | `PUSHI0` | | Pushes 0 |
+| `0x08` | `PUSHI1` | | Pushes 1 |
+| `0x0A` | `PUSHIM1` | | Pushes -1 |
+| `0x0C` | `PUSHA` | a | Pushes an address in the program (data, a global, a method) |
+| `0xDC` | `PUSHC` | a | Pushes a constant object (a string literal): a holder |
+| `0x0E` | `PUSHL` | b | Pushes local *b* |
+| `0x10` | `STL` | b | Pops into local *b* |
+| `0x12` | `PUSHLL` | b | Pushes the long in locals *b* (low) and *b*+1 (high) |
+| `0x14` | `STLL` | b | Pops a long into locals *b*, *b*+1 |
+| `0x16` | `INCL` | b | Local *b* + 1, checked `int` |
+| `0x18` | `INCLU` | b | Local *b* + 1, checked `uint` |
+| `0x1A` | `DECL` | b | Local *b* - 1, checked `int` |
+| `0x1C` | `DECLU` | b | Local *b* - 1, checked `uint` |
+| `0x1E` | `PUSHG` | a | Pushes the global |
+| `0x20` | `STG` | a | Pops into the global |
+| `0x22` | `PUSHGL` | a | Pushes the long global |
+| `0x24` | `STGL` | a | Pops a long into the global |
+| `0x26` | `PUSHLR` | b | Pushes the object in local *b*: a holder |
+| `0x28` | `STLR` | b | Pops an object into local *b*, letting go of the one it held |
+| `0x2A` | `PUSHGR` | a | Pushes the object in the global: a holder |
+| `0x2C` | `STGR` | a | Pops an object into the global, letting go of the one it held |
+| `0x2E` | `DROPR` | | Drops an object (lets it go) |
+| `0x30` | `RELL` | b | Lets go of the object in local *b* and zeroes it |
+| `0x32` | `PUSHLA` | b | Pushes a reference to local *b* (its slot) |
+| `0x34` | `PUSHRL` | b | Pushes the value that the reference in local *b* names (a slot or a global) |
+| `0x36` | `STRL` | b | Pops into what the reference in local *b* names |
+| `0x38` | `DROP` | | Drops the top |
+| `0x3A` | `DROP2` | | Drops two values |
+| `0x3C` | `DUP` | | Pushes the top again |
+| `0x3E` | `SWAP` | | Swaps the top two |
+| `0x40` | `ADD` | | *s* + *t*, checked `int` |
+| `0x42` | `SUB` | | *s* - *t*, checked `int` |
+| `0x44` | `MUL` | | *s* × *t*, checked `int` |
+| `0x46` | `DIV` | | *s* / *t*, `int`, truncated toward zero; by 0 faults 0x04; -32768 / -1 faults 0x0D |
+| `0x48` | `MOD` | | *s* % *t*, `int`, with *s*'s sign; by 0 faults 0x04 |
+| `0x4A` | `NEG` | | -*t*, checked `int` |
+| `0x4C` | `ADDU` | | *s* + *t*, checked `uint` |
+| `0x4E` | `SUBU` | | *s* - *t*, checked `uint` |
+| `0x50` | `MULU` | | *s* × *t*, checked `uint` |
+| `0x52` | `DIVU` | | *s* / *t*, `uint`; by 0 faults 0x04 |
+| `0x54` | `MODU` | | *s* % *t*, `uint`; by 0 faults 0x04 |
+| `0x56` | `AND` | | *s* & *t* |
+| `0x58` | `OR` | | *s* \| *t* |
+| `0x5A` | `XOR` | | *s* ^ *t* |
+| `0x5C` | `COM` | | ~*t* |
+| `0x5E` | `NOT` | | !*t* (a `bool`) |
+| `0x60` | `SHL` | | *s* << *t*; *t* 0-15, else 0x0D |
+| `0x62` | `SHR` | | *s* >> *t*, zeros in; *t* 0-15, else 0x0D |
+| `0x64` | `ADDI` | b | *t* + *b*, checked `int` |
+| `0x66` | `ADDUI` | b | *t* + *b*, checked `uint` |
+| `0x68` | `CHKB` | | *t* must be 0-255 |
+| `0x6A` | `CHK15` | | *t* must be 0-32767 (`int` to `uint` and back) |
+| `0x6C`-`0x7E` | `EQ` `NE` `LT` `LE` `GT` `GE` `LTU` `LEU` `GTU` `GEU` | | *s* against *t*, a `bool`; `LT`-`GE` signed, the `U` forms unsigned |
+| `0x80` | `JMP` | a | Jumps |
+| `0x82` | `JZ` | a | Pops; jumps if 0 |
+| `0x84` | `JNZ` | a | Pops; jumps if not 0 |
+| `0x86` | `JMPB` | r | Jumps |
+| `0x88` | `JZB` | r | Pops; jumps if 0 |
+| `0x8A` | `JNZB` | r | Pops; jumps if not 0 |
+| `0xDE`-`0xF0` | `JEQ` `JNE` `JLT` `JLE` `JGT` `JGE` `JLTU` `JLEU` `JGTU` `JGEU` | r | Pops *s* and *t*; jumps if *s* op *t* |
+| `0x8C` | `CALL` | a | Calls the method (fault 0x06 past 255 calls) |
+| `0x8E` | `ENTER` | b | A method's first instruction: *b* locals |
+| `0x90` | `RET` | b | Drops *b* values and returns |
+| `0x92` | `RET1` | b | Returns the top value, *b* values dropped under it |
+| `0x94` | `RET2` | b | Returns the top two values (a long) |
+| `0x96` | `ADDL` | | *s* + *t*, checked `long` |
+| `0x98` | `SUBL` | | *s* - *t*, checked `long` |
+| `0x9A` | `MULL` | | *s* × *t*, `long` (the low 32 bits) |
+| `0x9C` | `DIVL` | | *s* / *t*, `long`; by 0 faults 0x04 |
+| `0x9E` | `MODL` | | *s* % *t*, `long`; by 0 faults 0x04 |
+| `0xA0` | `NEGL` | | -*t*, checked `long` |
+| `0xA2`-`0xAC` | `EQL` `NEL` `LTL` `LEL` `GTL` `GEL` | | *s* against *t*, `long`s, a `bool` |
+| `0xAE` | `WIDEN` | | `int` to `long` |
+| `0xB0` | `WIDENU` | | `uint` to `long` |
+| `0xB2` | `NARROWI` | | `long` to `int`, checked |
+| `0xB4` | `NARROWU` | | `long` to `uint`, checked |
+| `0xB6` | `SLEN` | | A string's length (the string let go) |
+| `0xB8` | `SGET` | | *s*[*t*]: a character; out of range faults 0x05 |
+| `0xBA` | `SCAT` | | *s* + *t*: a new string (both let go) |
+| `0xBC` | `SCATC` | | String *s* + character *t*: a new string |
+| `0xBE` | `SEQ` | | *s* == *t* (strings), a `bool` |
+| `0xC0` | `ANEW` | b | A new array of *t* elements of type *b* (1 bytes, 2 words), zeroed |
+| `0xC2` | `AGETL` | b | Element *t* of the array in local *b*; out of range faults 0x02 |
+| `0xC4` | `ASETL` | b | Element *s* of the array in local *b* = *t* |
+| `0xC6` | `AGETG` | a | Element *t* of the array in the global |
+| `0xC8` | `ASETG` | a | Element *s* of the array in the global = *t* |
+| `0xCA` | `ACNT` | | An array's length (the array let go) |
+| `0xCC` | `SYS` | b | Service *b* (below) |
+| `0xCE` | `BIOS` | b | BIOS call *b*: A from *t*; then A and C (a `bool`) pushed |
+| `0xD0` | `PUSHZP` | b | Pushes the word at zero page *b* |
+| `0xD2` | `STZP` | b | Pops into zero page *b* |
+| `0xD4` | `READB` | | The byte at address *t* |
+| `0xD6` | `WRITEB` | | The byte *t* to address *s* |
+| `0xD8` | `READW` | | The word at address *t* |
+| `0xDA` | `WRITEW` | | The word *t* to address *s* |
+
+## Services
+
+| `SYS` | Service | Takes | Leaves |
+|---:|---|---|---|
+| 0 | `WriteChar` | a character | |
+| 1 | `WriteString` | a string | |
+| 2 | `WriteLn` | | |
+| 3 | `WriteInt` | an `int` | |
+| 4 | `WriteUInt` | a `uint` | |
+| 5 | `WriteLong` | a `long` | |
+| 6 | `IntToString` | an `int` | its text, a string |
+| 7 | `UIntToString` | a `uint` | its text |
+| 8 | `LongToString` | a `long` | its text |
+| 9 | `ReadChar` | | a character (waits) |
+| 10 | `IsAvailable` | | a `bool`: a character (or a break) waits |
+| 11 | `IsBreak` | | a `bool`: Ctrl+C or the NMI button (cleared) |
+| 12 | `Millis` | | a `long`: milliseconds since reset |
+| 13 | `Seconds` | | a `long`: seconds since reset |
+| 14 | `Delay` | a `uint`: milliseconds | |
+| 15 | `PinMode` | pin, mode (0 in, 1 out) | |
+| 16 | `PinRead` | pin | a `bool` |
+| 17 | `PinWrite` | pin, value | |
+| 18 | `ArgCount` | | the arguments, the program's name first |
+| 19 | `ArgGet` | an index | the argument, a string (`""` past the last) |
+| 20 | `Die` | a code | (faults with the code) |
+| 21 | `Chain` | a string | the shell runs it after the program; refused, faults 0x11 |
+| 22 | `MemAvailable` | | a `uint`: free heap bytes |
+
+## Faults
+
+A fault prints `fault 0xNN at 0xOOOO` (the offset in the image just past the instruction's opcode
+or operand) and ends the program with the exit status `Failed`. Ctrl+C or the NMI button ends it
+wherever it is.
+
+| Code | Fault |
+|---|---|
+| 0x02 | Array index out of range |
+| 0x04 | Division by zero |
+| 0x05 | String index out of range |
+| 0x06 | More than 255 calls deep |
+| 0x07 | The value stack: fewer than 32 values free above a frame |
+| 0x0A | No such service |
+| 0x0B | The VM's pages could not be taken |
+| 0x0C | Out of memory |
+| 0x0D | Overflow, or a value out of range |
+| 0x11 | The BIOS refused (`Chain`) |
+| other | `Die`'s code |
+
+## vasm's language
+
+```
+; a comment
+.CONST
+    SEVEN       7               ; a constant: a number, a character ('x') or a constant
+.DATA
+    HELLO       "Hello\n"       ; a string literal (\n, \r, \t; \ before any other character keeps it)
+    byte TABLE  1, 2, SEVEN     ; bytes
+    word WORDS  0x1234, -2      ; words
+.GLOBALS
+    word COUNT                  ; a global of one value
+    long TOTAL                  ; or of two
+.FUNC Add                       ; a method
+    ENTER 0
+    PUSHL 1
+    PUSHL 0
+    ADD
+    RET1 2
+.MAIN                           ; the entry
+    ENTER 0
+loop:                           ; a label, this method's own
+    PUSHIB 2
+    PUSHIB 3
+    CALL Add
+    SYS 3
+    RET 0
+```
+
+- The sections may come in any order and more than once; the image holds data and code in the
+  order the source gives them.
+- An operand is a number (decimal, `0x` hex, `'c'`, with `-`), a constant, or a name: a label of the
+  same method, a method, data or a global. A name may be used before it is defined; a constant may
+  not.
+- `vasm` prints `name Created`, or a message and its line (`Undefined symbol on line 12`), and
+  then leaves the exit status `Failed`.
+
+## Figures
+
+The samples (`Applets/VM/Samples`, `/usr/src/vasm` on the board), from the Enter to the prompt
+(loading `vm` and the program included), at 14.7456 MHz:
+
+| Program | Cycles | Seconds |
+|---|---:|---:|
+| `hello` | 224,979 | 0.015 |
+| `fibo` (Fibo(16), 3193 calls) | 2,696,959 | 0.18 |
+| `sieve` (10 iterations) | 222,428,704 | 15.08 |
+| `mandel` | 102,893,794 | 6.98 |
+| `crunch` | 106,717,967 | 7.24 |
+
+[Benchmarks/README.md](../../../Benchmarks/README.md#the-same-work-in-three-languages) sets them
+beside assembly and C. Tests: `tests/Hopper6502.Bios.Tests/VmTests.cs` (every instruction and
+service, the faults, Ctrl+C), `VasmTests.cs` (the board's vasm against the IDE's, its errors),
+`tests/Hopper6502.Hopper.Tests` (the tables, the IDE's Vasm).
+
+## Open issues
+
+- Speed: the sieve is 21 times assembly, 73 cycles an instruction. `PUSHL` is a third of the
+  instructions every sample runs (a byte operand and an add to `BP` each time); an array element
+  costs its holder check and its bounds; most loops are four or five instructions where the old
+  VM's fused forms took two. Stage 6 of [Docs/Hopper.md](../../../Docs/Hopper.md#7-stages) chooses
+  fused forms from traces.
+- `MULL` gives the low 32 bits unchecked; `DIVL` of -2147483648 by -1 is not caught.
+- A `vm` start takes about 200,000 cycles: loading `vm` (8 KB) is most of it.
