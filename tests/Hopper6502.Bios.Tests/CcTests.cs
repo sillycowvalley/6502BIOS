@@ -534,7 +534,7 @@ public class CcTests
                 if (Hopper6502.Asm.Opcodes.TryGet(mnemonic, mode, Hopper6502.Asm.CpuKind.Wdc65C02S, out byte opcode))
                     length[opcode] = Hopper6502.Asm.Opcodes.Length(mode);
         foreach (var r in new[] { Builds.Applet("C/CC.asm"), Builds.Applet("C/CC2.asm") })
-        foreach (string name in new[] { "AST.PushIdx", "AST.PopIdx", "AST.PeekIdx" })
+        foreach (string name in new[] { "AST.PushIdx", "AST.PopIdx", "AST.PeekIdx", "AsmGen.pushChild" })
         {
             var helper = r.Methods.SingleOrDefault(x => x.Name == name && !x.IsInlined);
             if (helper == null) continue;       // not in this half
