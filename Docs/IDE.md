@@ -467,9 +467,8 @@ A program on the board can ask for the mouse, as in xterm: `ESC[?1000h` for clic
 2 right, 64 wheel up, 65 wheel down, plus 32 for a move with the button held; without 1006
 xterm's original `ESC[M` and three bytes). While it has the mouse, clicks, the wheel and drags
 in the Console go to the board; hold Shift to select or scroll back as usual. A reset gives the
-mouse back to the Console. On a real board,
-a terminal program that reports the mouse in the SGR encoding (PuTTY, Tera Term)
-does the same.
+mouse back to the Console. The Hopper editor `he` uses it ([HopperEditor.md](HopperEditor.md),
+which also lists the terminal programs for a real board).
 
 Drag to select; **Ctrl+Shift+C** copies the selection (or the whole screen when nothing is
 selected) and **Ctrl+Shift+V** pastes. Pasted text goes at the serial port's pace and waits while
