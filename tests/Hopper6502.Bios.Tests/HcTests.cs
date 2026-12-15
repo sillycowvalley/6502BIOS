@@ -22,6 +22,8 @@ public class HcTests
     {
         var m = new BiosMachine(boot: false);
         m.Disk.Write("bin/hc", Builds.Applet("Hopper/Compiler/hc.asm").Image, true);
+        // hc chains hc2: here a stand-in that does nothing, so name.hsy stays to be looked at
+        m.Disk.Write("bin/hc2", Builds.Get(TestPaths.Repo("tests/TestData/Applets/Hello/nothing.asm")).Image, true);
         foreach (string folder in new[] { "usr", "usr/include", "usr/include/hopper", "usr/include/hopper/source", "usr/include/hopper/source/system", "usr/src", "usr/src/hopper" })
             m.Disk.MakeFolder(folder);
         Copy(m, "Applets/Hopper/Source/System", "usr/include/hopper/source/system");
@@ -213,7 +215,7 @@ public class HcTests
         string name = Path.GetFileNameWithoutExtension(program).ToLowerInvariant();
         var m = Board();
         m.Command("cd /usr/src/hopper");
-        Assert.Equal($"Wrote {name}.hsy\n", Run(m, "hc " + name));
+        Assert.Equal("", Run(m, "hc " + name));
         var hsy = ReadHsy(m.Disk.Read($"usr/src/hopper/{name}.hsy"));
 
         var ide = IdeFiles(TestPaths.Repo(program), "/usr/src/hopper");
@@ -286,7 +288,7 @@ public class HcTests
     {
         var m = Board(("p/x/probe.hs", EveryToken), ("p/x/lib/a.hs", UnitA), ("p/x/lib/b.hs", UnitB), ("p/shared/c.hs", UnitC));
         m.Command("cd /p/x");
-        Assert.Equal("Wrote probe.hsy\n", Run(m, "hc probe"));
+        Assert.Equal("", Run(m, "hc probe"));
         var hsy = ReadHsy(m.Disk.Read("p/x/probe.hsy"));
         Assert.Equal(new[] { "/p/x/probe.hs", "/p/x/lib/a.hs", "/p/x/lib/b.hs", "/p/shared/c.hs" }, hsy.Files.Select(f => f.Path));
         var (tokens, names) = Expected(EveryToken, UnitA, UnitB, UnitC);
@@ -313,7 +315,7 @@ public class HcTests
         literals.AddRange(new[] { "0.1", "0.2", "0.3", "16777217.0", "16777219.0", "33554433.0", "8388609.5", "1.000000059604644775", "0.0" });
         string source = "program F\n{\n    Hopper()\n    {\n" + string.Join("\n", literals) + "\n    }\n}\n";
         var m = Board(("f.hs", source));
-        Assert.Equal("Wrote f.hsy\n", Run(m, "hc f", 4_000_000_000));
+        Assert.Equal("", Run(m, "hc f", 4_000_000_000));
         var hsy = ReadHsy(m.Disk.Read("f.hsy"));
         var (tokens, _) = Expected(source);
         if (!tokens[0].SequenceEqual(hsy.Files[0].Tokens))
@@ -481,7 +483,7 @@ public class HcTests
         string name = Path.GetFileNameWithoutExtension(program).ToLowerInvariant();
         var m = Board();
         m.Command("cd /usr/src/hopper");
-        Assert.Equal($"Wrote {name}.hsy\n", Run(m, "hc " + name));
+        Assert.Equal("", Run(m, "hc " + name));
         var hsy = ReadHsy(m.Disk.Read($"usr/src/hopper/{name}.hsy"));
         var ide = IdeFiles(TestPaths.Repo(program), "/usr/src/hopper");
         var names = new List<string>();
@@ -540,7 +542,7 @@ public class HcTests
     public void HcReadsEveryKindOfDeclaration()
     {
         var m = Board(("decls.hs", EveryDeclaration));
-        Assert.Equal("Wrote decls.hsy\n", Run(m, "hc decls"));
+        Assert.Equal("", Run(m, "hc decls"));
         var hsy = ReadHsy(m.Disk.Read("decls.hsy"));
         var tokens = new Lexer("decls.hs", EveryDeclaration, new HashSet<string>()).Tokens();
         var names = new List<string>();

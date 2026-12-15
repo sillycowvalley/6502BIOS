@@ -417,8 +417,9 @@ the specification: each pass follows its functions one for one.
   `/usr/include/hopper/source/system/io.hs`, where Install /usr puts the library; a `uses` without
   the leading `/` is looked for beside the file, then beside the program, as in the IDE. Install /usr
   puts the samples and benchmarks in `/usr/src/hopper`.
-- `hc -r NAME` chains the program after `hasm`, as `cc -r` does; an error stops the chain, names
-  `file(line)` and writes `/.turbo.err` for `turbo`.
+- `hc NAME` is one command: each pass chains the next as a quiet line, and `hasm` prints
+  `NAME Created`. An error stops the chain, names `file(line)` and also writes `/.turbo.err`
+  while it is there, for `turbo`. There is no `-r` yet (`cc -r` runs the program it made).
 - **Built so far**: `hc` (`Applets/Hopper/Compiler`: `hc.asm`, `Lexer`, `FloatLiteral`, `Names`,
   `Tokens`, `Decls`), 10,457 bytes. `HcTests` hold it to the IDE: for each sample and benchmark the
   files read, in the IDE's order, their tokens byte for byte as the IDE's `Lexer` makes them (float
@@ -444,7 +445,8 @@ the specification: each pass follows its functions one for one.
   declaration hc3 needs (its kind, type, label, parameters and, for a system method, its VM code),
   the globals with their starting values, and the records used. Not yet on the board: `switch`,
   enums' members and casts, properties, `ref` arguments, joining constant strings, arithmetic on
-  float constants (each stops with "not supported yet"). The three are not in `/bin` yet.
+  float constants (each stops with "not supported yet"). The three are in `/bin`, with their
+  pages (`man hc`, `hc2`, `hc3`).
 - First limits (*estimates*, settled as the passes are built): 255 methods, 255 constants,
   4 KB of names (the library's qualified names take 1,358 bytes), a unit's text up to 16 KB, a
   method's code up to 2 KB.
@@ -478,7 +480,7 @@ estimate here.
 | 2. References (built) | Lists, records, enums, flags, delegates, `foreach`, `File`, `Directory`, `Path`, `Runtime.Chain`; the float part | Probes for each feature in `Hopper6502.Hopper.Tests` and on the board |
 | 3. The IDE | `.hs` build, run and source-level debugging in the IDE (Windows and browser) | `Hopper6502.App.Tests` drive a Hopper program to a breakpoint and step it |
 | 4. The board compiler | `hc`, `hc2` and `hc3`, chained to `hasm`; Install /usr puts the library in `/usr/include/hopper` and the samples in `/usr/src/hopper` | Every sample and benchmark compiles on the board to the same bytes as in the IDE |
-| 5. The environment | `turbo` with `.hs`; `hd`; man pages `hc.1`, `hc2.1`, `hc3.1`, `hvm.1`, `hd.1` | `TurboTests` compile and run a Hopper program; `hd` steps one |
+| 5. The environment | `turbo` with `.hs`; `hd`; man page `hd.1` | `TurboTests` compile and run a Hopper program; `hd` steps one |
 | 6. Speed | Fused and specialised forms chosen from traces of the benchmarks | Each kept for a measured cycle reduction |
 | Later | Dictionaries and pairs; `variant`, `type`, `typeof` | |
 

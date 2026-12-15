@@ -1,0 +1,41 @@
+.TH HC2 1
+.SH NAME
+hc2 \- the Hopper compiler's second pass
+.SH SYNOPSIS
+.B hc2
+.I name
+.SH DESCRIPTION
+.B hc2
+is run by
+.BR hc (1),
+which chains it; it is not typed.
+It loads the tokens and declarations
+.B hc
+saved as
+.IR name .hsy;
+for the entry, then each method a call reaches, reads its body into trees, resolves its names
+and calls, works out each expression's type and folds its constants, as the IDE's compiler
+does; saves the trees as
+.IR name .hst,
+deletes
+.IR name .hsy
+and chains
+.B hc3
+.IR name ,
+as a quiet line.
+A failure leaves a failed exit status (see
+.BR sh (1)).
+.SH FILES
+.TP 22
+/.turbo.err
+while it is there, an error line is also written to it, for
+.BR turbo (1)
+.SH "SEE ALSO"
+.BR hc (1),
+.BR hc3 (1)
+.SH DIAGNOSTICS
+An error in the program names its file and line.
+.B "not hc's:"
+and the name when
+.IR name .hsy
+is not one.
