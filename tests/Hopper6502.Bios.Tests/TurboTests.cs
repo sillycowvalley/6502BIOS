@@ -15,6 +15,8 @@ public class TurboTests
 
     public TurboTests(ITestOutputHelper log) { this.log = log; }
 
+    private const string Loop = "void main() {\n    int i;\n    int j;\n    i = 0;\n    while (i < 4000) {\n        j = 0;\n        while (j < 1000) { j = j + 1; }\n        i = i + 1;\n    }\n    printf(\"done\\n\");\n}\n";
+
     private const string Bad = "void main() {\n    int x;\n    x = ;\n}\n";
 
     /// <summary>cc, cc2, asm, edit and turbo in /bin; hello.c and bad.c (an error on line 3) in /c, the current folder.</summary>
@@ -23,7 +25,7 @@ public class TurboTests
         {
             disk.Write("bin/edit", Builds.Applet("Editor/edit.asm").Image, true);
             disk.Write("bin/turbo", Builds.Applet("Turbo/turbo.asm").Image, true);
-        }, ("c/bad.c", Bad));
+        }, ("c/bad.c", Bad), ("c/loop.c", Loop));
 
     private static bool Exists(BiosMachine m, string path) => m.Disk.AllFiles().Any(f => f.Path == path);
 
@@ -286,6 +288,24 @@ public class TurboTests
         Show(m);
         Assert.Matches(@"^Compilation failed\. Exit status 0x[0-9A-F]{2}$", t.RowText(14));
         Assert.DoesNotContain("Exit status 0x00", t.RowText(14));
+    }
+
+    /// <summary>Ctrl+C while the program runs comes back to turbo: its line back starts with '!', which a break keeps.</summary>
+    [Fact]
+    public void CtrlCInTheProgramComesBackToTurbo()
+    {
+        var m = Started("loop.c");
+        Keys(m, "C", "Code:  ");
+        m.Mark();
+        m.Type("R");
+        m.Run(30_000_000);                              // the program is running
+        Assert.DoesNotContain("done", m.Output.Substring(m.Output.LastIndexOf("Code:  ")));
+        m.Type("\x03");
+        m.WaitFor("-- press a key --", 4_000_000_000);  // turbo, not the shell
+        Settle(m);
+        Assert.DoesNotContain("$ ", Screen(m).ScreenText());
+        Keys(m, " ", "Free: ");
+        AssertMenu(Screen(m), "loop.c", "loop.c");
     }
 
     [Fact]

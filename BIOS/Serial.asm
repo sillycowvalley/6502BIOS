@@ -46,8 +46,7 @@ unit Serial
             if (Z)
             {
                 SMB0 ZP.FLAGS           // Flag.Break
-                STZ Buffers.ChainEnd      // a break drops the queued lines
-                STZ Buffers.ChainIns
+                Args.Break();           // a break drops the queued lines (up to a '!' line)
                 continue;
             }
             LDX ZP.SerialInWritePointer
