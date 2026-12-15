@@ -445,11 +445,7 @@ public sealed class BoardView : UserControl
                 Children = { Text("A newer release is out: Refresh updates /bin and /usr (your files are kept).", 13.5, Gold), noticeRefresh },
             },
         };
-        var screen = new Border
-        {
-            Background = Brush("#0C0C0C"), BorderBrush = Chosen, BorderThickness = new Thickness(2), CornerRadius = new CornerRadius(4),
-            Margin = new Thickness(0, 10, 0, 0), Child = terminal, HorizontalAlignment = HorizontalAlignment.Left,
-        };
+        screen.Child = terminal;
         var termBar = new DockPanel { Margin = new Thickness(0, 5, 0, 0), LastChildFill = false };
         var vt = new Border
         {
@@ -481,6 +477,16 @@ public sealed class BoardView : UserControl
     private Border realChip => realChipField ??= Chip("Your board", () => ShowConsole(real: true), 13);
     private bool showingReal;
 
+    /// <summary>The console's frame: blue for the emulated board, pale orange for your own.</summary>
+    private readonly Border screen = new()
+    {
+        Background = Brush("#0C0C0C"), BorderBrush = Chosen, BorderThickness = new Thickness(2), CornerRadius = new CornerRadius(4),
+        Margin = new Thickness(0, 10, 0, 0), HorizontalAlignment = HorizontalAlignment.Left,
+    };
+
+    /// <summary>Your own board's colour: the console's frame and the chosen "Your board" while it shows.</summary>
+    private static readonly IBrush RealBoard = Brush("#F2A65A");
+
     /// <summary>Shows a board's console: keys go to the board shown, and the other keeps running.</summary>
     private void ShowConsole(bool real)
     {
@@ -491,6 +497,13 @@ public sealed class BoardView : UserControl
         consoleChoice.IsVisible = realLink != null;
         SetChosen(emulatedChip, !showingReal);
         SetChosen(realChip, showingReal);
+        if (showingReal)
+        {
+            realChip.Background = RealBoard;
+            realChip.BorderBrush = RealBoard;
+            ((TextBlock)realChip.Child!).Foreground = Brushes.Black;
+        }
+        screen.BorderBrush = showingReal ? RealBoard : Chosen;
         terminal.Focus();
     }
 
