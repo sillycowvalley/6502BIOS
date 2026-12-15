@@ -6,7 +6,7 @@ namespace Hopper6502.Bios.Tests;
 /// <summary>The C OLED built-ins (cc and the C runtime's COled unit) and the OLED samples, with an SSD1306 on the I2C header.</summary>
 public class OledTests
 {
-    private const long Second = 14_000_000;
+    private const long Second = HopperSbcV2.FastClockHz;
     private readonly ITestOutputHelper log;
 
     public OledTests(ITestOutputHelper log) { this.log = log; }

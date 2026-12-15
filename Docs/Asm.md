@@ -38,7 +38,7 @@ The language of [Assembler.md](Assembler.md), as a BIOS applet (`HOPPER_BIOS_APP
 - every 65C02S instruction and addressing mode, `Bxx +n`/`-n`;
 - constant expressions: `+ - * / % << >> & | ^ && || == != < > <= >=`, unary `- ~ ! +`, parentheses;
 - `#define`, `#undef`, `#ifdef`, `#ifndef`, `#if` (`defined()`, `!`, `&&`, `||`), `#else`,
-  `#endif`, `#error`. The board's symbols are defined as the IDE defines them for v2 at 14 MHz
+  `#endif`, `#error`. The board's symbols are defined as the IDE defines them for v2 at 14.7456 MHz
   (`CPU_14MHZ`, `W65C22_VIA`, `UART_16C550`); `RELEASE` drops `BIT ZP.EmulatorPCL`.
 
 ## Files on the card
@@ -100,7 +100,7 @@ or one with a raw branch offset (`BNE +3`), is left as written; one that copies 
 method with labels is sized by more passes over its body.
 
 Each benchmark built by asm, before (no optimiser) and now, beside the IDE's build (cycles at
-14 MHz from the Enter to the prompt, and bytes):
+14.7456 MHz from the Enter to the prompt, and bytes):
 
 | Benchmark | Cycles before | Cycles now | IDE's cycles | Bytes before | Bytes now | IDE's bytes |
 |---|---:|---:|---:|---:|---:|---:|
@@ -211,14 +211,14 @@ MandOled, and checks that an image is used only while its source and symbols mat
 ## Speed
 
 `BenchmarkTests.Asm` times `asm` on the `.asm` that `cc` writes for two C samples (with the C
-runtime units it reads), from the Enter to the prompt, at 14 MHz. It fails if a figure grows by
+runtime units it reads), from the Enter to the prompt, at 14.7456 MHz. It fails if a figure grows by
 more than 10%.
 
 | Source | Cycles | Time | With pre-built units | Time |
 |---|---:|---:|---:|---:|
-| `sieve.asm` (4.8 KB, from `sieve.c`) | 5,094,248 | 0.36 s | 5,218,971 | 0.37 s |
-| `snake.asm` (32.9 KB, from `snake.c`) | 30,754,752 | 2.20 s | 25,024,076 | 1.79 s |
-| `fmandel.asm` (12.3 KB, from `fmandel.c`) | 28,991,138 | 2.07 s | 20,360,153 | 1.45 s |
+| `sieve.asm` (5.0 KB, from `sieve.c`) | 5,292,728 | 0.36 s | 5,416,292 | 0.37 s |
+| `snake.asm` (32.9 KB, from `snake.c`) | 30,091,350 | 2.04 s | 24,305,813 | 1.65 s |
+| `fmandel.asm` (12.3 KB, from `fmandel.c`) | 29,200,856 | 1.98 s | 20,394,530 | 1.38 s |
 
 The optimiser costs 13% to 18% of these (snake 26.7 M cycles, fmandel 23.8 M, sieve 4.45 M
 without it): recording the list, the rules and the layout.
@@ -226,8 +226,8 @@ without it): recording the list, the rules and the layout.
 Without pre-built units, asm still looks once for `/usr/lib/images` at the start of a build
 ([AsmUnits.md](AsmUnits.md#figures)).
 
-`Benchmarks/Sieve.asm` (with the System units it uses) takes 0.82 s with its units beside it, and
-0.80 s with them only in `/usr/include` (with Long's image).
+`Benchmarks/Sieve.asm` (with the System units it uses) takes 0.78 s with its units beside it, and
+0.76 s with them only in `/usr/include` (with Long's image).
 
 Where the time goes, for `snake.asm`: reading the files (the BIOS's `FileNextStream`, 256 bytes
 a call) is about 12%, turning lines into tokens about 25%, and sizing and writing the methods

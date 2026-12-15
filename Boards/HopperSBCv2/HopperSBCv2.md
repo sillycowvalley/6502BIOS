@@ -4,8 +4,8 @@ The next Hopper 6502 single-board computer, captured in TTLSim (`HopperSBCv2.ttl
 TTLSim's schematic guidelines. The design and its reasons are in
 [NextBoard.md](../../Docs/Research/NextBoard.md); this document is the board as captured.
 
-**Status:** captured and simulated; booted in TTLSim at 14 MHz and 8 MHz; laid out and routed
-([Layout](#layout)); the PCBs are made. Next step: the bench bring-up,
+**Status:** captured and simulated; booted in TTLSim at 14, 14.7456 and 8 MHz; laid out and routed
+([Layout](#layout)); the PCBs are made, and the author's board runs at 14.7456 MHz. Next step: the bench bring-up,
 [HopperSBCv2_Bring_Up.md](HopperSBCv2_Bring_Up.md) (one page:
 `Infographics/HopperSBCv2_Bring_Up_Cheat_Sheet.png`).
 
@@ -14,17 +14,17 @@ TTLSim's schematic guidelines. The design and its reasons are in
 | | |
 |---|---|
 | **Chips** | **10**: W65C02S, 2 x CY7C199-15, AT28C64B-15, 2 x GAL22V10D-7LP, W65C22S, TL16C550CN, DS1813, oscillator can; **11** with the optional 74AHCT14 for an external clock |
-| **Clock** | 14 MHz can (8 MHz can for bring-up), same socket; or an external clock from the Teensy adapter (J3) |
+| **Clock** | 14.7456 MHz can (8 MHz can for bring-up), same socket; or an external clock from the Teensy adapter (J3) |
 | **Monitor** | The whole CPU bus and the wait-state strobes on one 1 x 40 header (H8) |
-| **RAM** | No wait states at 14 MHz |
-| **Boot copy** | ROM to RAM in **28.7 ms** at 14 MHz (35.9 ms at 8 MHz) |
+| **RAM** | No wait states at 14.7456 MHz |
+| **Boot copy** | ROM to RAM in **27.3 ms** at 14.7456 MHz (35.9 ms at 8 MHz) |
 | **Disk** | CompactFlash, 8-bit True IDE, through a CF-to-IDE-44 adapter on H6 |
 | **Serial** | FTDI header, 115200 baud, RTS/CTS by the UART itself |
 | **Power** | 5 V from the FTDI cable (as today's board) or a USB-B socket, chosen by J2 |
 
 **Wait states**, measured in TTLSim:
 
-| Device | 14 MHz (FAST fitted) | 8 MHz (FAST open) |
+| Device | 14.7456 MHz (FAST fitted) | 8 MHz (FAST open) |
 |--------|---------------------:|------------------:|
 | RAM | 0 | 0 |
 | ROM (boot copy only) | 2 or 3 | 1 or 2 |
@@ -32,10 +32,10 @@ TTLSim's schematic guidelines. The design and its reasons are in
 | UART | 2 or 3 | 2 or 3 |
 | CompactFlash | 6 or 7 | 4 or 5 |
 
-"2 or 3": at 14 MHz the address decode reaches GAL 2 about when PHI2 first rises, so a fast GAL
+"2 or 3": at 14.7456 MHz the address decode reaches GAL 2 about when PHI2 first rises, so a fast GAL
 counts that rise and a slow one does not ([Wait states](#wait-states-gal-2)). At 8 MHz the rise
 is always counted. A slow cycle right after another (back to back) always gets the higher figure.
-Every count is safe either way. The simulation runs every part at its slowest, so at 14 MHz it
+Every count is safe either way. The simulation runs every part at its slowest, so at 14.7456 MHz it
 shows the higher figure.
 
 ## Block diagram
@@ -52,7 +52,7 @@ says nothing.
 
 ```mermaid
 flowchart LR
-    X1["X1 oscillator<br/>14 MHz"] -- PHI2 --> CPU["U1 W65C02S"]
+    X1["X1 oscillator<br/>14.7456 MHz"] -- PHI2 --> CPU["U1 W65C02S"]
     CPU --- BUS(("A0-A15, D0-D7, RWB"))
     BUS --- RAM["U2 RAMLO, U3 RAMHI<br/>CY7C199-15"]
     BUS --- ROM["U4 AT28C64B<br/>ZIF socket"]
@@ -82,7 +82,7 @@ flowchart LR
 | U7 | W65C22S6TPG-14 | VIA: GPIO, I2C, 1 ms timer, ROM switch |
 | U8 | TL16C550CN | UART |
 | U9 | DS1813-15 (TO-92) | Reset ([DS1813 grade](#ds1813-5-or--15)) |
-| X1 | 14 MHz can (DIP-14 or DIP-8 combo footprint, socketed) | The clock: X1 pin 8 to J3 pin 1, then PHI2 through J3 |
+| X1 | 14.7456 MHz can (DIP-14 or DIP-8 combo footprint, socketed) | The clock: X1 pin 8 to J3 pin 1, then PHI2 through J3 |
 | J3 | 3-pin jumper | Clock: shunt on 1-2 = the can, on 2-3 = the external clock |
 | H12 | 1 x 2 | External clock in (pin 1 GND, pin 2 `EXTCLK`): a twisted pair from the Teensy adapter |
 | R14 | 10k | `EXTCLK` pull-down, so U10's input never floats |
@@ -92,7 +92,7 @@ flowchart LR
 | SW1 | Push button | Reset (on the DS1813's `/RST`) |
 | SW2 | Push button, R5 10k, C14 100 nF | NMI |
 | SW3 | Push button, R13 10k pull-up | User, on PA1: low while pressed. HopperBASIC skips `AUTOEXEC` when it is held at boot (as v1) |
-| J1 | 2-pin jumper (upright, pin 1 GND at the bottom), R6 10k | `FAST`: fitted = 14 MHz wait counts (also safe at 8 MHz) |
+| J1 | 2-pin jumper (upright, pin 1 GND at the bottom), R6 10k | `FAST`: fitted = the fast wait counts (for 10 MHz and up; also safe at 8 MHz) |
 | J2 | 3-pin jumper | Power: shunt on 1-2 = FTDI 5 V, on 2-3 = USB-B |
 | R1 | 3k3 | RDY pull-up (WAI) |
 | R2 | 10k | ROMOFF (PB7) pull-down: ROM on at reset |
@@ -148,7 +148,7 @@ count is done.
 - **Back to back.** Two slow cycles in a row (ROM fetches during the copy) each count afresh: the
   rise after DONE clears the count even while `/SLOW` stays low, so the second one always waits
   W, whatever the race below.
-- **The race.** At 14 MHz the decoded `/SLOW` reaches GAL 2 at 37.5 ns, PHI2 rises at 35.7 ns. A
+- **The race.** At 14.7456 MHz the decoded `/SLOW` reaches GAL 2 at 37.5 ns, PHI2 rises at 33.9 ns. A
   fast GAL counts that first rise, a slow one waits for the next. So a device gets W - 1 or W
   wait states, and the start of every strobe is set by the **second** rise counted, which gives
   the CF its 70 ns of `/CS0` set-up even on fast parts.
@@ -291,12 +291,34 @@ board's CF module uses with a CF-to-IDE-44 adapter, and its footprint already ca
 adapter's row order. The adapter grounds the card's `/OE` pin, so the card powers up in True IDE
 mode. For a 6502: only D0-D7 are wired, the BIOS sends SET FEATURES `0x01` (8-bit transfers)
 first, `/CS0` with DA0-DA2 reach the task file at `0x00E0`-`0x00E7`, and the strobes give PIO
-mode 0 timing (strobe 357 ns at 14 MHz against 290 ns). The IDE-44 has no card-detect line, so
+mode 0 timing (strobe 339 ns at 14.7456 MHz against 290 ns). The IDE-44 has no card-detect line, so
 the board has no card detect.
+
+## Timing at 14.7456 MHz
+
+The board's can. It is above the W65C02S's rating (14 MHz: a 70 ns cycle, 35 ns each half), and
+the author's board runs at it. By the datasheets, every part at its slowest, these margins go
+negative (TTLSim run at 14.7456 MHz; it boots, all eight checks pass, no electrical fault):
+
+| Check | Measured | Needs | Spare |
+|-------|---------:|------:|------:|
+| CPU cycle (tCYC) | 67.8 ns | 70 | **-2.2 ns** |
+| PHI2 high and low (tPWH, tPWL), 50 % can | 33.9 ns | 35 | **-1.1 ns** |
+| CPU read set-up (tDSR), opcode fetch after an I/O read | 7.8 ns | 10 | **-2.2 ns** |
+| GAL 2 set-up of A3, A4 at PHI2's rise | 3.9 ns | 4.5 | **-0.6 ns** |
+| UART address hold after RD (th7) | 15 ns | 20 | **-5 ns** (open issue 3, as at 14 MHz) |
+| CPU read set-up (tDSR), RAM after a ROM read | 10.3 ns | 10 | 0.3 ns |
+| ROM read, 3 waits (computed) | 203 ns | 197.5 | 5.9 ns |
+| CPU RDY set-up (tPCS) | 21.9 ns | 10 | 11.9 ns |
+
+The sheets' figures are the worst case over supply and temperature; typical parts are faster,
+which is why it runs. The risk is a hot board, a supply near 4.75 V or a slow batch of CPUs or
+GALs: if a board is flaky at 14.7456 MHz, try the 8 MHz can before anything else.
 
 ## Timing at 14 MHz
 
-From the TTLSim run (every delay at its datasheet maximum; [Simulation](#simulation)):
+From the TTLSim run at 14 MHz, the W65C02S's rating (every delay at its datasheet maximum;
+[Simulation](#simulation)):
 
 | Check | Measured | Needs | Spare |
 |-------|---------:|------:|------:|
@@ -326,19 +348,21 @@ can. U2 and U3 sit in 0.3" sockets: the CY7C199 in its 0.3" DIP (CY7C199-15PC, C
 
 | GALs (U5, U6) | SRAM (U2, U3) | Top clock | Can | Burn |
 |---------------|---------------|----------:|----:|------|
-| GAL22V10D-7 or ATF22V10C-7 | CY7C199-15 | 14.3 MHz | **14 MHz** | `hopper-bios-14mhz.bin` |
+| GAL22V10D-7 or ATF22V10C-7 | CY7C199-15 | 14.3 MHz | **14.7456 MHz**: above the W65C02S's 14 MHz (a 67.8 ns cycle against 70); proven on the author's board ([Timing](#timing-at-147456-mhz)) | `hopper-bios-14mhz.bin` |
 | GAL22V10D-7 or ATF22V10C-7 | CY7C199-35 | 11.9 MHz | 10 MHz | `hopper-bios-10mhz.bin` |
 | GAL22V10D-10 or ATF22V10C-10 | CY7C199-15 | 10.9 MHz | 10 MHz | `hopper-bios-10mhz.bin` |
 | GAL22V10D-10 or ATF22V10C-10 | CY7C199-35 | 10.9 MHz | 10 MHz | `hopper-bios-10mhz.bin` |
 | GAL22V10D-15 or ATF22V10C-15 | either | none | **never** | |
 
-An ATF22V10C-7 (tsu 3.5 ns, not 4.5) also runs the -35s at 12 MHz, with the 14 MHz BIOS.
+Any combination above also runs at 8 MHz (the bring-up can) with `hopper-bios-8mhz.bin`. A -15
+GAL is never safe, at any clock.
+
+An ATF22V10C-7 (tsu 3.5 ns, not 4.5) also runs the -35s at 12 MHz, with `hopper-bios-14mhz.bin`.
 
 **Never:**
 
 | Part | Why |
 |------|-----|
-| 14.31818 MHz can | Above the W65C02S's rating: it needs a 70 ns cycle and 35 ns each half; the can gives 69.8 and 34.9 |
 | A -15 GAL | GAL 1 ends `/MWR` up to 15 ns after PHI2 falls; the CPU may move the address and data 10 ns after it (tAH, tDHW), so a write can land in the wrong cell, at any clock |
 
 **What sets each limit** (T is the clock period; every part at its slowest):
@@ -361,6 +385,7 @@ the grades set; "boots" is all eight checks of [Simulation](#simulation).
 
 | Clock | GALs | SRAM | Result | Tightest |
 |------:|------|-----:|--------|----------|
+| 14.7456 MHz | -7 | -15 | boots | read set-up **-2.2 ns**; PHI2 widths **-1.1 ns**; A3, A4 set-up **-0.6 ns** |
 | 14 MHz | -7 | -15 | boots | read set-up 1.4 ns |
 | 14 MHz | -10 | -15 | boots | read set-up **-3.6 ns**; A3, A4 set-up **-0.3 ns** |
 | 12 MHz | -7 | -15, -35 | boots | `/SLOW` set-up **-0.3 ns** (-35: read set-up 0.8 ns) |
@@ -379,8 +404,8 @@ refused) and the CY7C199-35's write figures (no -35 sheet is in hand).
 
 | Can | Burn | J1 (FAST) | What else changes |
 |----:|------|-----------|-------------------|
-| 14 MHz | `hopper-bios-14mhz.bin` | fitted | nothing: as designed |
-| 12 MHz | `hopper-bios-14mhz.bin` | fitted | the 1 ms tick is 1.17 ms: time reads 14 % slow |
+| 14.7456 MHz | `hopper-bios-14mhz.bin` | fitted | nothing: the board's can |
+| 12 MHz | `hopper-bios-14mhz.bin` | fitted | the 1 ms tick is 1.23 ms: time reads 19 % slow |
 | 10 MHz | `hopper-bios-10mhz.bin` | fitted | nothing: its own build |
 | 8 MHz | `hopper-bios-8mhz.bin` | open (fitted works, slower) | nothing: the bring-up clock |
 
@@ -405,6 +430,7 @@ the boot test ROM `BootTest.hex` in U4. The test ROM:
 
 | Run | Result | Electrical faults | Timing violations |
 |-----|--------|------------------:|------------------:|
+| 14.7456 MHz, FAST fitted | all 8 checks pass; copy 27.3 ms | 0 | 0 (warnings: the negative margins of [Timing at 14.7456 MHz](#timing-at-147456-mhz)) |
 | 14 MHz, FAST fitted | all 8 checks pass; copy 28.7 ms | 0 | 0 (4 warnings, above) |
 | 8 MHz, FAST open | all 8 checks pass; copy 35.9 ms | 0 | 0 |
 | 8 MHz, FAST fitted | all 8 checks pass; copy 47.2 ms | 0 | 0 |
@@ -492,22 +518,22 @@ jumpers' ends), to TTLSim's `PCB_LAYOUT_GUIDELINES.md`.
    points above are the commonly quoted ones. TTLSim's W65C02S, W65C22S and AT28C64B-15 figures
    are checked against WDC's and Microchip's sheets. Closes when the DS1813 sheet's trip points
    and reset time are read and agree.
-2. **PHI2 duty.** The W65C02S needs 35 ns high and low at 14 MHz; a 50 % can gives 35.7 ns. A can
-   rated 45-55 % can give 32 ns. Closes when the can's duty is measured on the scope (or a can
-   with a tighter duty is chosen).
+2. **PHI2 duty.** The W65C02S needs 35 ns high and low at 14 MHz; at 14.7456 MHz a 50 % can gives
+   33.9 ns, and one rated 45-55 % can give 30.5 ns. The author's board runs. Closes when the can's
+   duty is measured on the scope.
 3. **UART address hold after RD:** TI asks 20 ns (th7); `/IORD` ends 15 ns after PHI2 falls and
    the CPU's address moves at 30 ns at the latest, 10 ns at the earliest. Closes when the bench
-   reads the UART's registers (LSR, RBR) at 14 MHz with no side effect.
+   reads the UART's registers (LSR, RBR) at 14.7456 MHz with no side effect.
 4. **Slowest-corner runts.** With the CPU's tADS at 30 ns and GAL 1 at 7.5 ns, the decode of the
    old address outlasts the next cycle's PHI2 rise by 1.8 ns, so `/IORD`, `/ROMOE` and `/VIACS`
    can show a runt of up to 1.8 ns at the first rise after their cycle. None at faster parts.
-   Closes when the scope shows none at 14 MHz.
+   Closes when the scope shows none at 14.7456 MHz.
 
 <!-- 5 retired -->
 
 <!-- 6 retired -->
 
-7. **Breadboard test** of the GAL equations at 8 MHz, then 14 MHz. Closes when the boot test ROM
+7. **Breadboard test** of the GAL equations at 8 MHz, then 14.7456 MHz. Closes when the boot test ROM
    runs on the bench.
 
 <!-- 8 retired -->
@@ -520,13 +546,13 @@ jumpers' ends), to TTLSim's `PCB_LAYOUT_GUIDELINES.md`.
 
 12. **The first rise's set-up.** GAL 2 samples `/SLOW`, `/IOBLK` and `/ROMCE` at a slow cycle's
     first PHI2 rise. By the sheets they settle 11 to 37.5 ns into the cycle (the CPU's address
-    moves between tAH, 10 ns, and tADS, 30; GAL 1 adds 1 to 7.5), and at 14 MHz the rise is at
-    35.7 ns, inside that span: a change within GAL 2's 4.5 ns set-up is allowed. The three count
+    moves between tAH, 10 ns, and tADS, 30; GAL 1 adds 1 to 7.5), and at 14.7456 MHz the rise is at
+    33.9 ns, inside that span: a change within GAL 2's 4.5 ns set-up is allowed. The three count
     registers could then start apart, and a start at DONE (`100`) gives a UART, VIA or ROM access
-    no wait. The simulation (every part at its slowest) misses it at 14 MHz and hits it at 12 MHz
+    no wait. The simulation (every part at its slowest) misses it at 14 and 14.7456 MHz and hits it at 12 MHz
     (-0.3 ns, [Slower parts](#slower-parts-and-other-clocks)). Closes when the design keeps the
-    decode out of the window at 14 MHz, or the bench runs the CF, UART and boot copy for hours at
-    14 MHz without a fault.
+    decode out of the window at 14.7456 MHz, or the bench runs the CF, UART and boot copy for hours at
+    14.7456 MHz without a fault.
 
 ## Files
 
