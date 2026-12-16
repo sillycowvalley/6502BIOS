@@ -2394,30 +2394,36 @@ CALLI:
 // IEEE single, through NEXT and TOP as the long handlers use them
 FADD:
             STY PCY
-            LongMath.Load();
+            LongMath.load();
             FloatAdd.Add();
-            LongMath.Store();
-            LDY PCY
-            Next();
+            JMP floatStore
 FSUB:
             STY PCY
-            LongMath.Load();
+            LongMath.load();
             FloatAdd.Sub();
-            LongMath.Store();
-            LDY PCY
-            Next();
+            JMP floatStore
 FMUL:
             STY PCY
-            LongMath.Load();
+            LongMath.load();
             FloatMul.Mul();
-            LongMath.Store();
-            LDY PCY
-            Next();
+            JMP floatStore
 FDIV:
             STY PCY
             LongMath.Load();
             Float.Div();
-            LongMath.Store();
+floatStore:
+            // LongMath.Store's work, shared by the four (no call and return)
+            LDX SPX
+            INX
+            INX
+            LDA ZP.NEXT0
+            STA VSLO, X
+            LDA ZP.NEXT1
+            STA VSHI, X
+            LDA ZP.NEXT2
+            STA VSLO1, X
+            LDA ZP.NEXT3
+            STA VSHI1, X
             LDY PCY
             Next();
 FNEG:

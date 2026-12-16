@@ -1,10 +1,17 @@
 unit LongMath
 {
+    friend Runtime;
     // Moves two longs between the value stack and System/Long's NEXT and TOP (Long.* do the work;
     // they keep Y but not X, so X waits in SPX). A long is two values: the low word on top.
 
     // TOP = the top long, NEXT = the long under it; SPX = X
     Load()
+    {
+        load();
+    }
+
+    // Load's work, inline in the hottest float handlers
+    load() inline
     {
         STX Runtime.SPX
         LDA Runtime.VSLO, X

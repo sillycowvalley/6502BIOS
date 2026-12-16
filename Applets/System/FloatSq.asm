@@ -153,9 +153,10 @@ unit FloatSq
     // a2a2 (sq[a + a]: the pointers' a with Y = a)
     mulSquare()
     {
-        LDA Float.expH
+        LDA Float.expH                // (M12 and M13 are sC and sD: the exponent waits on the stack)
         PHA
-        LDX Float.expL                // (M12 and M13 are sC and sD)
+        LDA Float.expL
+        PHA
         sqPointers();
         LDA Float.bMant0
         STA sA
@@ -223,6 +224,8 @@ unit FloatSq
         ADC Float.aMant2
         STA Float.aMant2
         PLA
+        TAX
+        PLA
         STA Float.expH
         mulDone();
     }
@@ -273,17 +276,17 @@ unit FloatSq
         STA Float.aSign
     }
 
-    // A = the low byte, Y = the high byte of the pointers' a x Y, C clear
+    // A = the low byte, Y = the high byte of the pointers' a x Y, C clear; X lost
     sqPair() inline
     {
         SEC
         LDA [sA], Y
         SBC [sC], Y
-        PHA
+        TAX
         LDA [sB], Y
         SBC [sD], Y
         TAY
-        PLA
+        TXA
         CLC
     }
 
