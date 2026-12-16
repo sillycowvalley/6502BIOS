@@ -167,7 +167,7 @@ assembler, so one command does both:
 /c $ cc sieve
 Compiling sieve.c
 Wrote sieve.asm
-sieve: 505 bytes
+sieve: 512 bytes
 /c $
 ```
 
@@ -184,9 +184,9 @@ works this way, and its command may chain too:
 /c $ time cc -r hello
 Compiling hello.c
 Wrote hello.asm
-hello: 40 bytes
+hello: 53 bytes
 Hello World!
-real 0.19
+real 0.21
 /c $
 ```
 
