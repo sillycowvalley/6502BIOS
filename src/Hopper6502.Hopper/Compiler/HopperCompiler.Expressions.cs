@@ -424,7 +424,9 @@ public sealed partial class HopperCompiler
         return new Folded(to, f.Value, null, false);
     }
 
-    private static long FloatBits(float x) => (uint)BitConverter.SingleToInt32Bits(x);
+    // a folded float's bits; a NaN as the VM's float part makes one (System/Float.asm's 0x7FC00000),
+    // not .NET's (0xFFC00000 for 0 / 0), so a folded constant is what the board would compute
+    private static long FloatBits(float x) => float.IsNaN(x) ? 0x7FC00000 : (uint)BitConverter.SingleToInt32Bits(x);
 
     private static float FloatOf(long bits) => BitConverter.Int32BitsToSingle((int)(uint)bits);
 
