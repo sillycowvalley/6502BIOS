@@ -84,7 +84,7 @@ The original Hopper's Minimal library worked this way, which is how its 6502 VM 
 |---|---|---|
 | `System` | Brings the value types' units, `String` and `Diagnostics` (Reggie A41); `Arguments`, `CurrentDirectory` (read only) | `ArgCount`, `ArgGet`, `CurrentDirectory` |
 | `IO` | `Write`, `WriteLn`, `Read`, `IsAvailable`, `IsBreak` on the serial console | The writes and reads |
-| `Input` (named by the program) | `ReadLn` (a line, echoed; Backspace takes a character back), `TryParseInt`, `TryParseUInt`, `TryParseByte` (decimal; false, and the `ref` as it was, for anything else or out of range) | None: Hopper code over `IO.Read` |
+| `Input` (named by the program) | `ReadLn` (a line, echoed; Backspace takes a character back), `TryParseInt`, `TryParseUInt`, `TryParseByte`, `TryParseLong` (decimal), `TryParseFloat` (a point and an exponent too; the first nine significant digits, to within a few units in the last place) (false, and the `ref` as it was, for anything else or out of range) | None: Hopper code over `IO.Read` |
 | `Char`, `Bool`, `Byte`, `Int`, `UInt`, `Long` | Conversions, `ToString`, `Abs`, `Min`, `Max` (`TryParse` is `Input`'s) | `ToString` of `int`, `uint`, `long` |
 | `Float` | `ToString` (6 digits, the final zeros dropped; or with the digits given), `Pi`, `Abs`, `Min`, `Max`, `Sqrt`, `Radians`, `Degrees` | `FloatToString`; the arithmetic is instructions ([§2.8](#28-the-optional-float-part)) |
 | `String` | `Length`, indexing, `+`, `IsEmpty`, `StartsWith` (a `char`), `Substring` | `Length`, append, compare; the rest in Hopper |
@@ -187,15 +187,15 @@ top). Globals are a block of their own, cleared, reached by absolute address.
 
 ### 2.4 Instructions
 
-123 one-byte opcodes, even numbers, and 42 more behind the prefix `EXT` (the `long` instructions,
-`BIOS`, the machine's, the records', the lists', `CALLI` and `SCMP`, which programs use less); HVM.md has the tables. Built:
+123 one-byte opcodes, even numbers, and 44 more behind the prefix `EXT` (the `long` instructions,
+`BIOS`, the machine's, the records', the lists', `CALLI`, `SCMP` and the two-slot `ref`'s, which programs use less); HVM.md has the tables. Built:
 
 | Family | Instructions |
 |---|---|
 | Constants | `PUSHI` `PUSHIB` `PUSHI0` `PUSHI1` `PUSHIM1`, `PUSHA` (an address), `PUSHC` (a string literal) |
 | Locals, globals | `PUSHL` `STL` `PUSHLL` `STLL` `INCL` `INCLU` `DECL` `DECLU`, `PUSHG` `STG` `PUSHGL` `STGL` |
 | Objects | `PUSHLR` `STLR` `PUSHGR` `STGR` `DROPR` `RELL` |
-| `ref` | `PUSHLA` `PUSHRL` `STRL` |
+| `ref` | `PUSHLA` `PUSHRL` `STRL`; `PUSHRLL` `STRLL` (a `long` or `float`, behind `EXT`) |
 | Stack | `DROP` `DROP2` `DUP` `SWAP` |
 | `int`, `uint` | `ADD` `SUB` `MUL` `DIV` `MOD` `NEG`, `ADDU` `SUBU` `MULU` `DIVU` `MODU`, `ADDI` `ADDUI`, `AND` `OR` `XOR` `COM` `NOT` `SHL` `SHR`, `CHKB` `CHK15` `CNVB`: all checked |
 | Comparisons | `EQ` `NE` `LT` `LE` `GT` `GE` `LTU` `LEU` `GTU` `GEU` (a `bool`), and the compare-and-jumps `JEQ` ... `JGEU` (short) |
@@ -209,7 +209,7 @@ top). Globals are a block of their own, cleared, reached by absolute address.
 
 | Floats (behind `EXT`, `hvmf` only) | `FADD` `FSUB` `FMUL` `FDIV` `FNEG`, `FEQ` `FNE` `FLT` `FLE` `FGT` `FGE`, `FFROML` `FTOL`; `FADDL` `FSUBL` `FMULL` (the top and a `float` local: `PUSHLL` and the operation in one) |
 
-`EXT` has room for 69 more; one one-byte opcode is free.
+`EXT` has room for 67 more; one one-byte opcode is free.
 
 ### 2.5 Objects, counts and copy-on-write
 
@@ -301,8 +301,7 @@ runs by its name alone, at the cost of a second VM start. A program without `flo
 Where it differs from Reggie's `Float` (`Hopper_Library.md` §3.8): the number is IEEE single
 (about 7 digits, infinity and NaN, no fault on overflow or on a division by zero); `ToString`
 writes fixed point with up to 6 digits (never an exponent), and `ToString(digits)` exactly that
-many. `TryParse` (it takes a `ref float`, and a `ref` of two slots is not supported yet) is not
-provided; `Sin`, `Cos` and `ATan2` are `Trig`'s.
+many. `TryParse` is `Input.TryParseFloat`; `Sin`, `Cos` and `ATan2` are `Trig`'s.
 
 ### 2.9 The program file
 
@@ -385,7 +384,7 @@ and copied on write, and 10-13 times assembly is the sieve's figure.
 | How it compiles | Reads the program and its `uses` depth first; declares every unit; compiles the entry, then each method a call reaches (only those), into hasm source, which `Hasm` assembles |
 | Its tests | `tests/Hopper6502.Hopper.Tests`: the tables against hvm's, `Hasm`, and `HopperCompilerTests`: the language's rules and refusals, one probe each, compiled headless |
 | Running on the board | `tests/Hopper6502.Bios.Tests/HopperTests.cs`: programs compiled, copied to the card, run by the VM on the emulated board; their output checked, the faults, and every object back on the heap after a method's work |
-| Not yet (stage 1's compiler) | Property setters, indexing anything but an array variable, `ref` of a `long` or an object; each is refused with an error that says so |
+| Not yet (stage 1's compiler) | Property setters, indexing anything but an array variable, `ref` of an object; each is refused with an error that says so |
 | In the IDE | A `.hs` file builds with F7 and runs with Ctrl+F5 as an `.asm` file does; F5, F9, F10 and F11 debug it over its Hopper source (stage 3) |
 | Library and samples | `Applets/Hopper/Source/System/*.hs`, `Applets/Hopper/Samples/*.hs` (`Hello`, `Records` with lists, `Delegates` with `foreach`, `Files`; `HopperSampleTests` runs each on the board); the benchmarks as `Benchmarks/Sieve.hs`, `Fibo.hs`, `Mandelbrot.hs`, `NRL.hs`, `Crunch.hs` (Reggie's listings in TTLSim's `usr/src/hopper` as the start) |
 

@@ -71,6 +71,9 @@ public enum OpCode : ushort
 
     // long's & | ^ ~ << >>, and strings' ordering (-1, 0 or 1)
     ANDL = 0x168, ORL = 0x16A, XORL = 0x16C, COML = 0x16E, SHLL = 0x170, SHRL = 0x172, SCMP = 0x174,
+
+    // a ref to a long or float (two slots): its value pushed, the top stored through it
+    PUSHRLL = 0x176, STRLL = 0x178,
 }
 
 /// <summary>The services <c>SYS</c> calls, by number.</summary>
@@ -127,7 +130,7 @@ public static class OpCodes
             or OpCode.PUSHLA or OpCode.PUSHRL or OpCode.STRL or OpCode.ADDI or OpCode.ADDUI or OpCode.ENTER
             or OpCode.RET or OpCode.RET1 or OpCode.RET2 or OpCode.ANEW or OpCode.AGETL or OpCode.ASETL
             or OpCode.SYS or OpCode.BIOS or OpCode.PUSHZP or OpCode.STZP or OpCode.RGET
-            or OpCode.FADDL or OpCode.FSUBL or OpCode.FMULL
+            or OpCode.FADDL or OpCode.FSUBL or OpCode.FMULL or OpCode.PUSHRLL or OpCode.STRLL
             or OpCode.LNEW or OpCode.LGET or OpCode.LSET or OpCode.LAPP or OpCode.LINS or OpCode.LREM or OpCode.LCLR => Operand.Byte,
         _ => Operand.None,
     };

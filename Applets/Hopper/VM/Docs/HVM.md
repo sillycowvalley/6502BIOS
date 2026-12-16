@@ -288,6 +288,8 @@ Behind `EXT`:
 | `0x70` | `SHLL` | | The `long` *s* shifted left by *t* (0 to 31; more faults 0x0D) |
 | `0x72` | `SHRL` | | The `long` *s* shifted right by *t*, zeros in from the top (0 to 31; more faults 0x0D) |
 | `0x74` | `SCMP` | | The strings *s* and *t* compared by their bytes (a shorter first): -1, 0 or 1, an `int`; both let go |
+| `0x76` | `PUSHRLL` | b | Pushes the `long` or float that the reference in local *b* names (its two slots, or a global's four bytes) |
+| `0x78` | `STRLL` | b | Pops a `long` or float into what the reference in local *b* names |
 
 The float part's, in `hvmf` only. A float is two values like a `long` (the low word on top): IEEE
 single, rounded to nearest; `x / 0` is infinity and `0 / 0` NaN, with no fault.

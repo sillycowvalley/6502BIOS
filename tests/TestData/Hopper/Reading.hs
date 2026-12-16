@@ -13,6 +13,8 @@ program Reading
         int i;
         uint u;
         byte b;
+        long l;
+        float f;
         if (Input.TryParseInt(line, ref i))
         {
             IO.WriteLn("int " + i.ToString());
@@ -24,6 +26,14 @@ program Reading
         if (Input.TryParseByte(line, ref b))
         {
             IO.WriteLn("byte " + b.ToString());
+        }
+        if (Input.TryParseLong(line, ref l))
+        {
+            IO.WriteLn("long " + l.ToString());
+        }
+        if (Input.TryParseFloat(line, ref f))
+        {
+            IO.WriteLn("float " + f.ToString());
         }
     }
 }

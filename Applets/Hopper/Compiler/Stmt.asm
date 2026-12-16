@@ -326,8 +326,13 @@ unit Stmt
                 }
             }
             LDX Gen.t2
-            LDA Gen.varType, X
-            Types.Slots();
+            LDA Gen.varRef, X       // a ref takes one slot, whatever its type
+            if (NZ) { LDA #1 }
+            else
+            {
+                LDA Gen.varType, X
+                Types.Slots();
+            }
             CLC
             ADC Gen.ArgSlots
             STA Gen.ArgSlots
