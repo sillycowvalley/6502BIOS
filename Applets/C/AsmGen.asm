@@ -1212,20 +1212,28 @@ unit AsmGen
         LDX #0
         loop
         {
-            PHX
-            Utilities.CompareStrings();
-            PLX
-            if (C) { TXA return; }
-            // past this name
+            LDY #0
             loop
             {
-                LDA [ZP.IDY]
-                PHA
-                INC ZP.IDYL
-                if (Z) { INC ZP.IDYH }
-                PLA
+                LDA [ZP.STR], Y
+                CMP [ZP.IDY], Y
+                if (NZ) { break; }
+                CMP #0
+                if (Z) { TXA return; }      // the same, to the end
+                INY
+            }
+            loop                            // past this name and its 0
+            {
+                LDA [ZP.IDY], Y
+                INY
+                CMP #0
                 if (Z) { break; }
             }
+            TYA
+            CLC
+            ADC ZP.IDYL
+            STA ZP.IDYL
+            if (C) { INC ZP.IDYH }
             INX
             CPX #Builtin.None
             if (Z) { TXA return; }

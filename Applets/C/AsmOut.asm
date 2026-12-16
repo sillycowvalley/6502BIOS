@@ -322,10 +322,10 @@ unit AsmOut
                 CLC
                 ADC #(sText + 4)
                 TAY
+                STZ winVars+wPin
                 LDA [winPtr], Y
                 CMP #'+'
-                if (Z) { LDA #1 } else { LDA #0 }
-                STA winVars+wPin
+                if (Z) { INC winVars+wPin }
             }
             else
             {
@@ -375,18 +375,7 @@ unit AsmOut
         LDA winOrd
         emit();
         LDX #0
-        LDY winOrd
-        loop
-        {
-            LDA winOrd+1, X
-            STA winOrd, X
-            INX
-            CPX #winLines
-            if (Z) { break; }
-        }
-        TYA
-        STA winOrd, X
-        DEC winVars+wCount
+        delete();
     }
 
     // Writes the line in slot A and its line end.
