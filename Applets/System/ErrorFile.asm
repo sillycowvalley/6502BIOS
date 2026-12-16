@@ -10,6 +10,10 @@ unit ErrorFile
     // and passes the call on. At the end of the line ('\n' or PrintNewLine) the dispatcher is put
     // back and the line saved. Stop() does that if a program stops in the middle of a line.
     // The line is kept in HexBuffer, which a compiler does not use while it reports an error.
+    //
+    // ERRORFILE_LEAN (asm): the program stops once its error line is printed and keeps nothing
+    // in ZP 0x10-0x1F across Start(), so the zero page registers are not kept; and its error
+    // lines are only PrintChar, PrintString, PrintNewLine and LongPrint, so only those are kept.
 
     uses "File"
 
@@ -32,7 +36,9 @@ unit ErrorFile
         LDA efVars+1
         if (Z)
         {
+#ifndef ERRORFILE_LEAN
             pushRegisters();
+#endif
             LDA #(efPath % 256)
             STA ZP.STRL
             LDA #(efPath / 256)
@@ -51,7 +57,9 @@ unit ErrorFile
                 LDA #(capture / 256)
                 STA ZP.BIOSDISPATCHH
             }
+#ifndef ERRORFILE_LEAN
             pullRegisters();
+#endif
         }
         PLY
         PLX
@@ -123,6 +131,7 @@ unit ErrorFile
             }
             return;
         }
+#ifndef ERRORFILE_LEAN
         CPX # SysCall.PrintHex
         if (Z)
         {
@@ -134,6 +143,7 @@ unit ErrorFile
             addDigit();
             return;
         }
+#endif
         CPX # SysCall.PrintNewLine
         if (Z)
         {
@@ -147,6 +157,7 @@ unit ErrorFile
             addNumber();
             return;
         }
+#ifndef ERRORFILE_LEAN
         CPX # SysCall.PrintSpace
         if (Z) { LDY #1 }
         else
@@ -162,8 +173,10 @@ unit ErrorFile
             add();
             DEY
         }
+#endif
     }
 
+#ifndef ERRORFILE_LEAN
     // A = 0-15: its hex digit.
     addDigit()
     {
@@ -172,6 +185,7 @@ unit ErrorFile
         else   { ADC #'0' }
         add();
     }
+#endif
 
     // ZP.TOP (up to 65535) in decimal.
     addNumber()
@@ -240,7 +254,9 @@ unit ErrorFile
         LDA efVars+1
         STA ZP.BIOSDISPATCHH
         STZ efVars+1
+#ifndef ERRORFILE_LEAN
         pushRegisters();
+#endif
         LDA #(efPath % 256)
         STA ZP.STRL
         LDA #(efPath / 256)
@@ -260,7 +276,9 @@ unit ErrorFile
             LDA # Flags.Data
             File.EndSave();
         }
+#ifndef ERRORFILE_LEAN
         pullRegisters();
+#endif
     }
 
     // ZP 0x10-0x1F (ACC, TOP, NEXT, IDX, IDY, STR), which the file calls change, onto the

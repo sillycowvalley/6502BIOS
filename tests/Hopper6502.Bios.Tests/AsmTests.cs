@@ -130,7 +130,7 @@ public class AsmTests
         };
         var sb = new StringBuilder(Head + "const byte[] t = {\n");
         foreach (var (a, b) in pairs)
-            foreach (string op in new[] { "*", "/", "%", "&&", "||", "<", ">=", "==", "&", "|", "^" })
+            foreach (string op in new[] { "+", "-", "*", "/", "%", "&&", "||", "<", ">", "<=", ">=", "==", "!=", "&", "|", "^" })
                 for (int shift = 0; shift < 32; shift += 8)
                     sb.Append($"(({a}) {op} ({b}) >> {shift}) & 0xFF,\n");
         foreach (var (a, _) in pairs)

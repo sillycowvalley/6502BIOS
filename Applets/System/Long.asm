@@ -506,7 +506,7 @@ unit Long
     }
 
     // Out: C = NEXT < TOP (signed, correct for any operands), Z = NEXT == TOP
-    compare()
+    Compare()
     {
         SEC
         LDA ZP.NEXT0
@@ -558,13 +558,13 @@ unit Long
     // C set if NEXT < TOP
     LT()
     {
-        compare();
+        Compare();
     }
 
     // C set if NEXT >= TOP
     GE()
     {
-        compare();
+        Compare();
         invert();
     }
 
@@ -587,7 +587,7 @@ unit Long
     // C set if NEXT <= TOP
     LE()
     {
-        compare();
+        Compare();
         if (Z) { SEC }
     }
 
