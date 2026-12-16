@@ -88,6 +88,8 @@ public class HopperCompilerTests
     [InlineData("uint a = 5;\n uint b = 6;\n a += b;", "ADDULL 0 1")]
     [InlineData("int a = 5;\n int b = 6;\n int c = a * b;", "MULLL 0 1")]
     [InlineData("int a = 5;\n int b = 6;\n int c = a / b;", "DIVLL 0 1")]
+    [InlineData("float a = 1.5;\n float b = a * a;", "PUSHLL 0\n    FMULL 0")]
+    [InlineData("float a = 1.5;\n float b = 2.0;\n float c = a + b - a;", "PUSHLL 0\n    FADDL 2\n    FSUBL 0")]
     [InlineData("int a = 500;\n int c = a / 7;", "PUSHL 0\n    DIVIB 7")]
     [InlineData("int t = 0;\n for (int i = 1; i <= 10; i++) { t = t + i; }", "JGTLI 1 10 L4\nL1:")]
     [InlineData("int t = 0;\n for (int i = 1; i <= 10; i++) { t = t + i; }", "INCJLELI 1 10 L1\nL4:")]

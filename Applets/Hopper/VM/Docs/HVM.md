@@ -29,8 +29,8 @@ so it runs by its name alone.
 
 | Part | Bytes |
 |---|---:|
-| `hvm` | 14,042 |
-| `hvmf` | 17,944 |
+| `hvm` | 14,048 |
+| `hvmf` | 18,061 |
 | `hasm` | 5,917 |
 
 ## The machine
@@ -300,6 +300,9 @@ single, rounded to nearest; `x / 0` is infinity and `0 / 0` NaN, with no fault.
 | `0x5C` | `FGE` | | *s* >= *t* |
 | `0x5E` | `FFROML` | | The `long` *t* as a float |
 | `0x60` | `FTOL` | | The float *t* as a `long`, toward zero; past a `long` faults 0x08 |
+| `0x62` | `FADDL` | l | *t* + the float local *l* (`PUSHLL` *l* and `FADD`) |
+| `0x64` | `FSUBL` | l | *t* - the float local *l* (`PUSHLL` *l* and `FSUB`) |
+| `0x66` | `FMULL` | l | *t* * the float local *l* (`PUSHLL` *l* and `FMUL`) |
 
 ## Services
 

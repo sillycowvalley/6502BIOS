@@ -72,6 +72,12 @@ public sealed class Emitter
             items[^1] = two with { Op = op == OpCode.MUL ? OpCode.MULLL : OpCode.DIVLL };
             return;
         }
+        // a long local (a float), then added, taken away or multiplied by: one instruction
+        if (op is OpCode.FADD or OpCode.FSUB or OpCode.FMUL && items.Count > 0 && items[^1] is OpItem { Op: OpCode.PUSHLL } f)
+        {
+            items[^1] = f with { Op = op == OpCode.FADD ? OpCode.FADDL : op == OpCode.FSUB ? OpCode.FSUBL : OpCode.FMULL };
+            return;
+        }
         // a byte, then divided by: one instruction
         if (op == OpCode.DIV && items.Count > 0 && items[^1] is OpItem { Op: OpCode.PUSHIB } divisor)
         {

@@ -315,6 +315,23 @@ unit Emit
                 }
             }
         }
+        else
+        {
+            // a long local, then FADD, FSUB or FMUL: FADDL, FSUBL, FMULL (EXT)
+            LDA OpByte
+            CMP #OpCodes.ExtOpCode.FADD
+            if (Z) { LDA #OpCodes.ExtOpCode.FADDL floatLocal(); if (C) { return; } }
+            else
+            {
+                CMP #OpCodes.ExtOpCode.FSUB
+                if (Z) { LDA #OpCodes.ExtOpCode.FSUBL floatLocal(); if (C) { return; } }
+                else
+                {
+                    CMP #OpCodes.ExtOpCode.FMUL
+                    if (Z) { LDA #OpCodes.ExtOpCode.FMULL floatLocal(); if (C) { return; } }
+                }
+            }
+        }
         LDA #IOp
         newItem();
         LDY #1
@@ -341,6 +358,18 @@ unit Emit
         INY
         LDA Value2H
         STA [item], Y
+    }
+
+    // When the function's last item is PUSHLL: it becomes the EXT instruction A, its operand as it
+    // is. C set if fused.
+    floatLocal()
+    {
+        LDX #OpCodes.OpCode.PUSHLL
+        replace();
+        if (NC) { return; }
+        LDY #2
+        LDA #1
+        STA [scan], Y               // EXT
     }
 
     // When the function's last item is the instruction X (not EXT): it becomes A, its operand as

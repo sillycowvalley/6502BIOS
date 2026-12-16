@@ -188,6 +188,9 @@ unit OpCodes
         FGE      = 0x5C,
         FFROML   = 0x5E,
         FTOL     = 0x60,
+        FADDL    = 0x62,         // fused: PUSHLL and FADD, FSUB, FMUL
+        FSUBL    = 0x64,
+        FMULL    = 0x66,
     }
 
     // What follows an opcode (src/Hopper6502.Hopper/OpCode.cs's Operand)
@@ -353,6 +356,9 @@ unit OpCodes
         ExtOpCode.FGE,   Arguments.None | Arguments.Extended,     3, 'F','G','E',
         ExtOpCode.FFROML, Arguments.None | Arguments.Extended,    6, 'F','F','R','O','M','L',
         ExtOpCode.FTOL,  Arguments.None | Arguments.Extended,     4, 'F','T','O','L',
+        ExtOpCode.FADDL, Arguments.Byte | Arguments.Extended,     5, 'F','A','D','D','L',
+        ExtOpCode.FSUBL, Arguments.Byte | Arguments.Extended,     5, 'F','S','U','B','L',
+        ExtOpCode.FMULL, Arguments.Byte | Arguments.Extended,     5, 'F','M','U','L','L',
         OpCode.PUSHC,    Arguments.Address,  5, 'P','U','S','H','C',
         OpCode.JEQ,      Arguments.Relative, 3, 'J','E','Q',
         OpCode.JNE,      Arguments.Relative, 3, 'J','N','E',
