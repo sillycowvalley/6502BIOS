@@ -191,6 +191,13 @@ unit OpCodes
         FADDL    = 0x62,         // fused: PUSHLL and FADD, FSUB, FMUL
         FSUBL    = 0x64,
         FMULL    = 0x66,
+        ANDL     = 0x68,         // long: & | ^ ~ << >>
+        ORL      = 0x6A,
+        XORL     = 0x6C,
+        COML     = 0x6E,
+        SHLL     = 0x70,
+        SHRL     = 0x72,
+        SCMP     = 0x74,         // strings: -1, 0 or 1 (the last: Runtime copies the handlers up to it)
     }
 
     // What follows an opcode (src/Hopper6502.Hopper/OpCode.cs's Operand)
@@ -359,6 +366,13 @@ unit OpCodes
         ExtOpCode.FADDL, Arguments.Byte | Arguments.Extended,     5, 'F','A','D','D','L',
         ExtOpCode.FSUBL, Arguments.Byte | Arguments.Extended,     5, 'F','S','U','B','L',
         ExtOpCode.FMULL, Arguments.Byte | Arguments.Extended,     5, 'F','M','U','L','L',
+        ExtOpCode.ANDL,  Arguments.None | Arguments.Extended,     4, 'A','N','D','L',
+        ExtOpCode.ORL,   Arguments.None | Arguments.Extended,     3, 'O','R','L',
+        ExtOpCode.XORL,  Arguments.None | Arguments.Extended,     4, 'X','O','R','L',
+        ExtOpCode.COML,  Arguments.None | Arguments.Extended,     4, 'C','O','M','L',
+        ExtOpCode.SHLL,  Arguments.None | Arguments.Extended,     4, 'S','H','L','L',
+        ExtOpCode.SHRL,  Arguments.None | Arguments.Extended,     4, 'S','H','R','L',
+        ExtOpCode.SCMP,  Arguments.None | Arguments.Extended,     4, 'S','C','M','P',
         OpCode.PUSHC,    Arguments.Address,  5, 'P','U','S','H','C',
         OpCode.JEQ,      Arguments.Relative, 3, 'J','E','Q',
         OpCode.JNE,      Arguments.Relative, 3, 'J','N','E',

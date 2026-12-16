@@ -29,9 +29,9 @@ so it runs by its name alone.
 
 | Part | Bytes |
 |---|---:|
-| `hvm` | 14,048 |
-| `hvmf` | 18,061 |
-| `hasm` | 5,917 |
+| `hvm` | 14,496 |
+| `hvmf` | 18,509 |
+| `hasm` | 7,134 |
 
 ## The machine
 
@@ -49,7 +49,7 @@ goes through the opcode's entry in the page of handler addresses. Fetching a byt
 takes 22 cycles; a page boundary costs nothing more, so a method may be any length.
 
 `EXT` (`0xFE`) is followed by a second byte, an instruction of its own table: the `long`
-instructions, `BIOS` and the memory ones, which programs use less. Their handlers' addresses are
+instructions, `BIOS` and the memory ones, `SCMP`, which programs use less. Their handlers' addresses are
 in the page under the value stack (`0xD900`, after the heap block's header), reached through a
 second trampoline in the loader's zero page (`0x85`-`0x87`, free once the program is loaded); an
 `EXT` costs 22 cycles more.
@@ -281,6 +281,13 @@ Behind `EXT`:
 | `0x42` | `LREM` | k | Reference, index: the element taken out |
 | `0x44` | `LCLR` | k | Reference: the list emptied |
 | `0x46` | `CALLI` | | Calls the method whose address is *t* (a delegate), popped; 0 faults 0x0F |
+| `0x68` | `ANDL` | | *s* & *t*, `long` |
+| `0x6A` | `ORL` | | *s* \| *t*, `long` |
+| `0x6C` | `XORL` | | *s* ^ *t*, `long` |
+| `0x6E` | `COML` | | ~*t*, `long` |
+| `0x70` | `SHLL` | | The `long` *s* shifted left by *t* (0 to 31; more faults 0x0D) |
+| `0x72` | `SHRL` | | The `long` *s* shifted right by *t*, zeros in from the top (0 to 31; more faults 0x0D) |
+| `0x74` | `SCMP` | | The strings *s* and *t* compared by their bytes (a shorter first): -1, 0 or 1, an `int`; both let go |
 
 The float part's, in `hvmf` only. A float is two values like a `long` (the low word on top): IEEE
 single, rounded to nearest; `x / 0` is infinity and `0 / 0` NaN, with no fault.

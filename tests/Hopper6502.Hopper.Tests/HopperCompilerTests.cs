@@ -98,6 +98,15 @@ public class HopperCompilerTests
     [InlineData("int[4] a;\n int i = 1;\n a[i] = 7;\n int b = a[i];", "PUSHIB 7\n    ASETLL 0 1")]
     [InlineData("int i = 1;\n while (i <= 10) { i++; }", "JLELI 0 10 L1")]
     [InlineData("long l = 1;\n l = l + l;", "PUSHLL 0\n    PUSHLL 0\n    ADDL")]
+    [InlineData("string a = \"x\";\n bool b = a < \"y\";", "SCMP\n    PUSHI0\n    LT")]
+    [InlineData("string a = \"x\";\n bool b = a >= \"y\";", "SCMP\n    PUSHI0\n    GE")]
+    [InlineData("long l = 1;\n l = l & 3;", "PUSHLL 0\n    PUSHI0\n    PUSHIB 3\n    ANDL")]
+    [InlineData("long l = 1;\n l |= 3;", "ORL")]
+    [InlineData("long l = 1;\n l = l ^ l;", "XORL")]
+    [InlineData("long l = 1;\n l = ~l;", "PUSHLL 0\n    COML")]
+    [InlineData("long l = 1;\n int n = 2;\n l = l << n;", "PUSHLL 0\n    PUSHL 2\n    SHLL")]
+    [InlineData("long l = 1;\n l = l >> 31;", "PUSHLL 0\n    PUSHIB 31\n    SHRL")]
+    [InlineData("long l = long(0xFF) << 24;", "PUSHI 65280\n    PUSHI0\n    STLL 0")]
     public void LiteralsTakeTheirTypeFromContext(string body, string code)
     {
         string vasm = System.Text.RegularExpressions.Regex.Replace(Compiles(body).Hasm, "    ;[^\n]*", "");
@@ -120,7 +129,8 @@ public class HopperCompilerTests
     [InlineData("nothing = 1;", "'nothing' is not known here")]
     [InlineData("Twice(1);", "use it, or discard it")]
     [InlineData("int i = Show();", "a method has no value")]
-    [InlineData("string a = \"x\";\n bool b = a < \"y\";", "ordering strings is not supported yet")]
+    [InlineData("long l = long(1) << 32;", "a shift's count is 0 to 31")]
+    [InlineData("long l = 1;\n l = l << l;", "'<<' is not defined on long and long")]
     [InlineData("int i = 5 / 0;", "a division by zero")]
     [InlineData("IO.Write(5);", "no 'IO.Write' takes (byte)")]
     [InlineData("int x = 1;\n switch (x) { case 1: { x = 2; } case 1: { x = 3; } }", "a constant appears in a second case")]

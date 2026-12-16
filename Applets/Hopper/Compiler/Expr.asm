@@ -2257,6 +2257,8 @@ unit Expr
         if (Z) { return; }
         CMP #Types.Int
         if (Z) { return; }
+        CMP #Types.Long
+        if (Z) { return; }
         Types.Kind();
         CMP #Types.KFlags
         if (Z) { LDA t1 return; }
@@ -2367,6 +2369,7 @@ unit Expr
     const string errFit      = "the value does not fit the constant's type";
     const string errZero     = "a division by zero";
     const string errShift    = "a shift's count is 0 to 15";
+    const string errShiftL   = "a shift's count is 0 to 31";
     const string errPrivate  = "is private";
 
     // C set (ACC the declaration) if the name ACC is a declaration of kind X as Find finds it:
@@ -3266,21 +3269,31 @@ unit Expr
     }
 
     // NEXT << TOP or NEXT >> TOP: in 32 bits for a long, else 16 (an int not a literal: signed
-    // again); the count 0 to 15
+    // again); the count 0 to 15 (0 to 31 for a long)
     foldShift()
     {
-        LDA ZP.TOP1
-        ORA ZP.TOP2
-        ORA ZP.TOP3
-        if (NZ) { shiftCount(); }
-        LDA ZP.TOP0
-        CMP #16
-        if (C) { shiftCount(); }
         LDA t0
         Types.Kind();
         CMP #Types.KLong
-        if (NZ)
+        if (Z)
         {
+            LDA ZP.TOP1
+            ORA ZP.TOP2
+            ORA ZP.TOP3
+            if (NZ) { shiftCountL(); }
+            LDA ZP.TOP0
+            CMP #32
+            if (C) { shiftCountL(); }
+        }
+        else
+        {
+            LDA ZP.TOP1
+            ORA ZP.TOP2
+            ORA ZP.TOP3
+            if (NZ) { shiftCount(); }
+            LDA ZP.TOP0
+            CMP #16
+            if (C) { shiftCount(); }
             STZ ZP.NEXT2
             STZ ZP.NEXT3
         }
@@ -3338,6 +3351,12 @@ unit Expr
     {
         LDA #(errShift % 256)
         LDY #(errShift / 256)
+        fail();
+    }
+    shiftCountL()
+    {
+        LDA #(errShiftL % 256)
+        LDY #(errShiftL / 256)
         fail();
     }
 
@@ -3462,8 +3481,6 @@ unit Expr
     const byte binState = 10;               // the bytes Infer keeps around a nested Binary
 
     const string errOperator = "the operator is not defined on these types";
-    const string errOrdering = "ordering strings is not supported yet";
-    const string errLongBits = "'&', '|' and '^' on long are not supported yet";
 
     // A = the type of the binary x where expected is wanted, Binary's state kept (Infer's case)
     InferBinary()
@@ -3661,6 +3678,29 @@ unit Expr
     // A = the result (rules); x and expected as Binary found them
     binaryEnd()
     {
+        // a long's shift count is not a long: a constant count takes its own type
+        LDA BinOp
+        CMP #Tokens.SShiftLeft
+        if (NZ) { CMP #Tokens.SShiftRight }
+        if (Z)
+        {
+            LDA BinLeft
+            Types.Kind();
+            CMP #Types.KLong
+            if (Z)
+            {
+                LDY #Ast.B
+                operand();
+                Fold();
+                if (C)
+                {
+                    LDA #Types.None
+                    STA expected
+                    typeOfConstant();
+                    STA BinRight
+                }
+            }
+        }
         rules();
         PHA
         LDA binExp
@@ -3817,10 +3857,6 @@ unit Expr
             }
             meet();
             STA BinWork
-            Types.Kind();
-            CMP #Types.KLong
-            if (Z) { LDA #(errLongBits % 256) LDY #(errLongBits / 256) fail(); }
-            LDA BinWork
             return;
         }
         // << >>
@@ -3830,8 +3866,14 @@ unit Expr
         if (Z)
         {
             LDA BinLeft
-            shiftable();
-            if (NC) { badOperator(); }
+            Types.Kind();
+            CMP #Types.KLong
+            if (NZ)
+            {
+                LDA BinLeft
+                shiftable();
+                if (NC) { badOperator(); }
+            }
             LDA BinRight
             shiftable();
             if (NC) { badOperator(); }
@@ -3871,13 +3913,7 @@ unit Expr
         CMP #Types.KChar
         if (Z) { LDA #Types.Bool return; }
         CMP #Types.KString
-        if (Z)
-        {
-            equality();
-            if (NC) { LDA #(errOrdering % 256) LDY #(errOrdering / 256) fail(); }
-            LDA #Types.Bool
-            return;
-        }
+        if (Z) { LDA #Types.Bool return; }
         CMP #Types.KBool
         if (Z)
         {

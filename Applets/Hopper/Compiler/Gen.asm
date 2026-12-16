@@ -597,6 +597,9 @@ unit Gen
         CMP #Tokens.STilde
         if (Z)
         {
+            LDA t0
+            CMP #Types.Long
+            if (Z) { LDA #OpCodes.ExtOpCode.COML extOp(); return; }
             LDA #OpCodes.OpCode.COM
             Op();
             LDA t0
@@ -1058,11 +1061,21 @@ unit Gen
             CMP #Types.String
             if (Z)
             {
-                LDA #OpCodes.OpCode.SEQ
-                Op();
                 LDA op
+                CMP #Tokens.SEqEq
+                if (Z) { LDA #OpCodes.OpCode.SEQ Op(); return; }
                 CMP #Tokens.SNotEq
-                if (Z) { LDA #OpCodes.OpCode.NOT Op(); }
+                if (Z) { LDA #OpCodes.OpCode.SEQ Op(); LDA #OpCodes.OpCode.NOT Op(); return; }
+                // ordering: SCMP's -1, 0 or 1 against 0
+                LDA #OpCodes.ExtOpCode.SCMP
+                extOp();
+                LDA #OpCodes.OpCode.PUSHI0
+                Op();
+                LDA #Types.Int
+                STA work
+                LDA op
+                compareIndex();
+                compareOp();
                 return;
             }
             LDA op
@@ -1203,6 +1216,24 @@ unit Gen
     Arithmetic()
     {
         STX work
+        PHA
+        TXA
+        Types.Kind();
+        CMP #Types.KLong
+        if (Z)
+        {
+            PLA
+            LDX #4
+            loop
+            {
+                CMP longBitOps, X
+                if (Z) { LDA longBitExt, X extOp(); return; }
+                DEX
+                if (MI) { break; }
+            }
+            PHA
+        }
+        PLA
         CMP #Tokens.SAnd
         if (Z) { LDA #OpCodes.OpCode.AND Op(); return; }
         CMP #Tokens.SOr
@@ -1229,6 +1260,8 @@ unit Gen
         extOp();
     }
 
+    const byte[] longBitOps = { Tokens.SAnd, Tokens.SOr, Tokens.SXor, Tokens.SShiftLeft, Tokens.SShiftRight };
+    const byte[] longBitExt = { OpCodes.ExtOpCode.ANDL, OpCodes.ExtOpCode.ORL, OpCodes.ExtOpCode.XORL, OpCodes.ExtOpCode.SHLL, OpCodes.ExtOpCode.SHRL };
     const byte[] intOps   = { OpCodes.OpCode.ADD, OpCodes.OpCode.SUB, OpCodes.OpCode.MUL, OpCodes.OpCode.DIV, OpCodes.OpCode.MOD };
     const byte[] uintOps  = { OpCodes.OpCode.ADDU, OpCodes.OpCode.SUBU, OpCodes.OpCode.MULU, OpCodes.OpCode.DIVU, OpCodes.OpCode.MODU };
     const byte[] longOps  = { OpCodes.ExtOpCode.ADDL, OpCodes.ExtOpCode.SUBL, OpCodes.ExtOpCode.MULL, OpCodes.ExtOpCode.DIVL, OpCodes.ExtOpCode.MODL };

@@ -362,6 +362,7 @@ public class Hc2Tests
     [InlineData("AllText.hs")]
     [InlineData("WholeFiles.hs")]
     [InlineData("Angles.hs")]
+    [InlineData("Bits.hs")]
     public void HcCompilesTheLibraryAsTheIde(string file)
     {
         string path = TestPaths.Repo(Path.Combine("tests", "TestData", "Hopper", file));

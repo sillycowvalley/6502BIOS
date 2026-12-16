@@ -598,6 +598,67 @@ unit Objects
         STZ Runtime.VSHI, X
     }
 
+    // The two strings on top: an int in their place, -1, 0 or 1 as the one under comes before,
+    // with or after the one on top (ordinal, by their bytes; a shorter first); both released
+    Compare()
+    {
+        LDY #0
+        charsOf();
+        LDA Runtime.O0L
+        STA Runtime.O2L
+        LDA Runtime.O0H
+        STA Runtime.O2H
+        LDA Runtime.LENL
+        STA Runtime.T2
+        LDA Runtime.LENH
+        STA Runtime.T3
+        LDY #1
+        charsOf();
+        STZ Runtime.T4               // the answer: the same so far
+        LDY #0
+        loop
+        {
+            LDA Runtime.LENL
+            ORA Runtime.LENH
+            if (Z)                   // the first is done: before, unless the second is too
+            {
+                LDA Runtime.T2
+                ORA Runtime.T3
+                if (NZ) { DEC Runtime.T4 }
+                break;
+            }
+            LDA Runtime.T2
+            ORA Runtime.T3
+            if (Z) { INC Runtime.T4 break; }
+            LDA [Runtime.O0], Y
+            CMP [Runtime.O2], Y
+            if (NZ)
+            {
+                if (C) { INC Runtime.T4 } else { DEC Runtime.T4 }
+                break;
+            }
+            INY
+            if (Z)
+            {
+                INC Runtime.O0H
+                INC Runtime.O2H
+            }
+            LDA Runtime.LENL
+            if (Z) { DEC Runtime.LENH }
+            DEC Runtime.LENL
+            LDA Runtime.T2
+            if (Z) { DEC Runtime.T3 }
+            DEC Runtime.T2
+        }
+        STZ Runtime.O1L
+        STZ Runtime.O1H
+        twoToOne();
+        LDA Runtime.T4
+        STA Runtime.VSLO, X
+        if (MI) { LDA #0xFF } else { LDA #0 }
+        STA Runtime.VSHI, X
+    }
+
     // ACC = an array's bytes: 6 + the length * the element's width (A); C if too big
     arraySize()
     {
