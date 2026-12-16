@@ -421,9 +421,11 @@ the specification: each pass follows its functions one for one.
   `NAME Created`. An error stops the chain, names `file(line)` and also writes `/.turbo.err`
   while it is there, for `turbo`. `hc -r NAME` then runs the program. `hc -g NAME` also
   writes the line map `NAME.hsm`: each pass hands `-g` on, `hc2` adds each method's and global's
-  file and line to `NAME.hst`, `hc3` writes them as comments in `NAME.hsa` (`;@f path`, `;@F L`),
-  and `hasm -g` makes the map with the exact offsets ([HVM.md](../Applets/Hopper/VM/Docs/HVM.md)).
-  The program is the same; `Hc2Tests` holds every line the map gives to the IDE's.
+  file and line to `NAME.hst` and each method's variables' names after its trees, `hc3` writes
+  them as comments in `NAME.hsa` (`;@f path`, `;@F L`; `;@g K name` for each global, `;@v S K name`
+  for each named parameter and local), and `hasm -g` makes the map with the exact offsets
+  ([HVM.md](../Applets/Hopper/VM/Docs/HVM.md)). The program is the same; `Hc2Tests` holds every
+  line, global and variable the map gives to the IDE's (`HopperResult.Lines`, `Globals`, `Variables`).
 - **Built so far**: `hc` (`Applets/Hopper/Compiler`: `hc.asm`, `Lexer`, `FloatLiteral`, `Names`,
   `Tokens`, `Decls`), 10,457 bytes. `HcTests` hold it to the IDE: for each sample and benchmark the
   files read, in the IDE's order, their tokens byte for byte as the IDE's `Lexer` makes them (float
@@ -466,7 +468,7 @@ the specification: each pass follows its functions one for one.
 | `he` | The Hopper editor: `edit` with Hopper and Hopper Assembly in colour and the mouse ([HopperEditor.md](HopperEditor.md)) |
 | `turbo` | Built: takes `.hs` beside `.c` and `.pas`. C runs `hc`, R runs the program through `hvm`, E opens `he`, and a compile error opens `he` on its file (which may be a unit the program uses) and line; the sign-on names Hopper |
 | The IDE's debugger | Over Hopper source: `EmulatorSession` reads `CODE`, Y, X, `BP` and the call stack from the board, the line map gives the source line, a breakpoint is a patched opcode |
-| `hd` on the board | Built: `hd name` is `hvmf` with a front end (`Applets/Hopper/VM/Debugger.asm`): every dispatch goes through its hook, which stops at a line's start (a bitmap from the line map `NAME.hsm`, `hc -g`) for a breakpoint or a step (into, over, out). At `hd>` it shows the line, the source around it, where it is (the callers' lines), the globals and the frame as words; `hd -l name offset` prints an instruction's line, which `hvm` chains after a fault. Variables by name are not shown yet (the map has lines only) |
+| `hd` on the board | Built: `hd name` is `hvmf` with a front end (`Applets/Hopper/VM/Debugger.asm`): every dispatch goes through its hook, which stops at a line's start (a bitmap from the line map `NAME.hsm`, `hc -g`) for a breakpoint or a step (into, over, out). At `hd>` it shows the line, the source around it, where it is (the callers' lines), the globals and the method's parameters and locals by name, each value as its type has it; `hd -l name offset` prints an instruction's line, which `hvm` chains after a fault |
 
 ## 6. Where the parts come from
 

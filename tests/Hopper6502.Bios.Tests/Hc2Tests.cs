@@ -120,6 +120,12 @@ public class Hc2Tests
             if (want != got) wrong.Add($"0x{offset:X4}: the IDE's {want}, the map's {got}");
         }
         Assert.True(wrong.Count == 0, string.Join("\n", wrong.Take(20)) + $"\n({wrong.Count} of {ide.Lines.Count})");
+        // the names: each global's kind, each method's named variables (the IDE's, in any order)
+        Assert.Equal(ide.Globals, map.Globals);
+        var byOffset = ide.Methods.ToDictionary(m => m.Value, m => m.Key);
+        var gotNames = map.Variables.Select(v => $"{byOffset[v.Function]} {v.Slot} {v.Kind} {v.Name}").OrderBy(s => s, StringComparer.Ordinal);
+        var wantNames = ide.Variables.Select(v => $"{v.Method} {v.Slot} {v.Kind} {v.Name}").OrderBy(s => s, StringComparer.Ordinal);
+        Assert.Equal(wantNames, gotNames);
     }
 
     /// <summary>A fault in a program built with hc -g names its source line (hvm chains hd -l).</summary>

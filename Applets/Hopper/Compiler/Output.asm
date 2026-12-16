@@ -31,6 +31,8 @@ unit Output
     const string sLong    = "    long ";
     const string sMain    = ".MAIN";
     const string sFunc    = ".FUNC ";
+    const string sVar     = ";@v ";
+    const string sGlobal  = ";@g ";
     const string sStr     = "Str.";
     const string sIndent  = "    ";
     const string sRell    = "RELL";
@@ -212,6 +214,8 @@ unit Output
                 PHA
                 LDA ZP.ACCH
                 PHA
+                LDA Pass.debugIt
+                if (NZ) { globalName(); }
                 HstIn.Record();
                 LDY #HstIn.RType
                 LDA [ZP.IDX], Y
@@ -464,6 +468,119 @@ unit Output
         Char();
     }
 
+    // -g: ";@g kind name" for the global ACC (kept)
+    globalName()
+    {
+        LDA ZP.ACCL
+        PHA
+        LDA ZP.ACCH
+        PHA
+        LDA #(sGlobal % 256)
+        LDY #(sGlobal / 256)
+        String();
+        TSX
+        LDA 0x0102, X
+        STA ZP.ACCL
+        LDA 0x0101, X
+        STA ZP.ACCH
+        HstIn.Record();
+        LDY #HstIn.RType
+        LDA [ZP.IDX], Y
+        Types.Kind();
+        numberA();
+        Space();
+        TSX
+        LDA 0x0102, X
+        STA ZP.ACCL
+        LDA 0x0101, X
+        STA ZP.ACCH
+        Label();
+        NewLine();
+        PLA
+        STA ZP.ACCH
+        PLA
+        STA ZP.ACCL
+    }
+
+    // -g: ";@v slot kind name" for each of function f's named variables (Stmt.vars)
+    variables()
+    {
+        LDX f
+        LDA Stmt.functionsL, X
+        STA ZP.IDYL
+        LDA Stmt.functionsH, X
+        STA ZP.IDYH
+        LDY #Stmt.FVars
+        LDA [ZP.IDY], Y
+        PHA
+        INY
+        LDA [ZP.IDY], Y
+        STA ZP.IDYH
+        PLA
+        STA ZP.IDYL
+        LDA ZP.IDYH
+        if (Z) { return; }
+        LDA [ZP.IDY]
+        STA r                       // the count
+        LDY #1
+        loop
+        {
+            LDA r
+            if (Z) { break; }
+            DEC r
+            PHY
+            LDA #(sVar % 256)
+            LDY #(sVar / 256)
+            String();
+            PLY
+            LDA [ZP.IDY], Y         // its slot
+            INY
+            numberA();
+            Space();
+            LDA [ZP.IDY], Y         // its kind
+            INY
+            numberA();
+            Space();
+            LDA [ZP.IDY], Y         // its name
+            TAX
+            INY
+            loop
+            {
+                CPX #0
+                if (Z) { break; }
+                LDA [ZP.IDY], Y
+                PHX
+                PHY
+                Char();
+                PLY
+                PLX
+                INY
+                DEX
+            }
+            PHY
+            NewLine();
+            PLY
+        }
+    }
+
+    // the number A (keeps Y and IDY)
+    numberA()
+    {
+        PHY
+        STA ZP.ACCL
+        STZ ZP.ACCH
+        LDA ZP.IDYL
+        PHA
+        LDA ZP.IDYH
+        PHA
+        Number();
+        PLA
+        STA ZP.IDYH
+        PLA
+        STA ZP.IDYL
+        PLY
+    }
+
     // the function f: its header, then each item
     function()
     {
@@ -507,6 +624,8 @@ unit Output
             Label();
         }
         NewLine();
+        LDA Pass.debugIt
+        if (NZ) { variables(); }
         // the items: first to end
         LDX f
         LDA Stmt.functionsL, X

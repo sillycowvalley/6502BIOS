@@ -38,7 +38,11 @@ names a file,
 says the instructions that follow come from line
 .I L
 of file
-.IR F );
+.IR F ,
+.RB ";@g" " K name"
+names the next global and its kind,
+.RB ";@v" " S K name"
+a variable of the function it is in, its slot and kind);
 without
 .B \-g
 they are comments like any other.

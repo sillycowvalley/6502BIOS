@@ -2,6 +2,7 @@ unit Objects
 {
     friend Services;
     friend Lists;
+    friend Debugger;
 
     // The VM's objects (Applets/Hopper/VM/Docs/HVM.md): strings and arrays, each a block from the BIOS's
     // heap (or a finished object in the image) holding how many holders it has. An object goes

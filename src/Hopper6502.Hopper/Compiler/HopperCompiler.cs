@@ -37,6 +37,16 @@ public sealed class HopperResult
 
     /// <summary>Each compiled method's offset in the image, by its vasm name (the entry is "MAIN").</summary>
     public Dictionary<string, int> Methods { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>The globals in the image's order: each one's vasm name and kind (its <see cref="TypeKind"/>).</summary>
+    public List<(string Name, int Kind)> Globals { get; } = new();
+
+    /// <summary>
+    /// Each compiled method's named parameters and locals (hc -g's line map holds the same): its vasm
+    /// name, the variable's slot, its kind (its <see cref="TypeKind"/>, 128 more for a ref parameter)
+    /// and its name.
+    /// </summary>
+    public List<(string Method, int Slot, int Kind, string Name)> Variables { get; } = new();
 }
 
 /// <summary>
@@ -139,6 +149,7 @@ public sealed partial class HopperCompiler
     private readonly Dictionary<string, UnitInfo> unitsByName = new(StringComparer.Ordinal);
     private readonly HashSet<string> filesRead = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<GlobalInfo> globals = new();
+    private readonly List<(string Method, int Slot, int Kind, string Name)> variables = new();
     private readonly Dictionary<string, string> strings = new(StringComparer.Ordinal);
     private readonly Queue<MethodInfo> toCompile = new();
     private readonly List<Emitter> functions = new();
@@ -181,6 +192,8 @@ public sealed partial class HopperCompiler
         foreach (var (offset, line) in assembled.Lines)
             if (compiler.places[line - 1] is { } place) result.Lines[offset] = place;
         foreach (var (name, offset) in assembled.Functions) result.Methods[name] = offset;
+        foreach (var g in compiler.globals) result.Globals.Add((g.Label, (int)g.Type.Kind));
+        result.Variables.AddRange(compiler.variables);
         return result;
     }
 

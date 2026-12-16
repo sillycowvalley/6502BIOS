@@ -421,11 +421,15 @@ loop:                           ; a label, this method's own
   then leaves the exit status `Failed`.
 - `hasm -g` also writes the line map `name.hsm` (`Map.asm`) from comments that `hc3 -g` writes:
   `;@f path` names a file (numbered from 0 in order, all before the code), and `;@F L` says the
-  instructions that follow come from line `L` of file `F` (255: from no line). Without `-g` they are
-  comments like any other, so the IDE's `Hasm` and `hasm` make the same program either way. The map
-  is `'H' 'M' 1`, the files' count, each file (its length, its characters), the entries' count (a
+  instructions that follow come from line `L` of file `F` (255: from no line), `;@g K name` names the
+  next global (`K` its kind: hc's `TypeKind` number) and `;@v S K name` a variable of the function
+  it is in (its slot `S`; 128 more on `K` for a `ref` parameter). Without `-g` they are comments like
+  any other, so the IDE's `Hasm` and `hasm` make the same program either way. The map is
+  `'H' 'M' 2`, the files' count, each file (its length, its characters), the entries' count (a
   word), then each entry: its image offset (a word), its file, its line (a word), in offset order;
-  an entry holds until the next one's offset. `hasm -r` runs the program once it is made (chains
+  an entry holds until the next one's offset. Then the names' bytes (a word) and the names, in the
+  source's order: `'G' K name` for each global, `'F'` and its offset (a word) where each function
+  starts, `'V' S K name` for each of its variables (a name: its length, its characters). `hasm -r` runs the program once it is made (chains
   `hvm name`).
 
 ## Figures

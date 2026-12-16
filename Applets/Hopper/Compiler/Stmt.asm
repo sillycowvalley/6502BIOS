@@ -19,10 +19,11 @@ unit Stmt
                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
     const byte[] queueEnds = { 0, 0 };      // the head, the tail (each a count)
 
-    // the functions compiled: 12 bytes each among the items (kind: 0 the entry, 1 a method, 2 a
+    // the functions compiled: 13 bytes each among the items (kind: 0 the entry, 1 a method, 2 a
     // constructor; its declaration (2); its first item (2); its end (2); its locals; its object
-    // slots' count; their list (2, among the items))
-    const byte FunctionSize = 12;
+    // slots' count; their list (2, among the items); -g, its named variables (2, among the items:
+    // their count, then each one's slot, kind, name's length and letters; 0: none))
+    const byte FunctionSize = 13;
     const byte FKind    = 0;
     const byte FDecl    = 1;
     const byte FFirst   = 3;
@@ -30,6 +31,9 @@ unit Stmt
     const byte FLocals  = 7;
     const byte FObjects = 8;
     const byte FList    = 9;
+    const byte FVars    = 11;
+    const byte[] namesAt = { 0, 0 };        // -g: the method's variables' names (hc2's, in its trees)
+    const byte[] varN    = { 0, 0 };        // vars: the number, the names' bytes read
     const byte maxFunctions = 96;
     const byte[] functionsL = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
@@ -131,6 +135,9 @@ unit Stmt
         STA functionsH, X
         STA fnH
         INC FunctionCount
+        LDY #(FVars + 1)            // no named variables yet
+        LDA #0
+        STA [fn], Y
         PLA
         STA [fn]                    // its kind
         LDY #FDecl
@@ -156,6 +163,12 @@ unit Stmt
         LDA Gen.MethodH
         STA ZP.ACCH
         HstIn.Trees();              // ACC its block
+        LDY #Ast.D                  // -g: hc2's names (Bind.names)
+        LDA [ZP.ACC], Y
+        STA namesAt
+        INY
+        LDA [ZP.ACC], Y
+        STA namesAt+1
         LDA ZP.ACCL
         PHA
         LDA ZP.ACCH
@@ -373,6 +386,89 @@ unit Stmt
             DEY
             LDA Gen.ObjectSlots, Y
             STA [ZP.IDX], Y
+        }
+        LDA Pass.debugIt
+        if (NZ)
+        {
+            LDA namesAt+1
+            if (NZ) { vars(); }
+        }
+    }
+
+    // -g: the named variables (the parameters and locals hc2 named) after the items, for Output's
+    // ";@v slot kind name" (HopperResult.Variables)
+    vars()
+    {
+        LDA #1
+        Emit.Reserve();             // the count
+        LDA #0
+        STA [ZP.IDX]
+        LDY #FVars
+        LDA ZP.IDXL
+        STA [fn], Y
+        STA ZP.TOP2
+        INY
+        LDA ZP.IDXH
+        STA [fn], Y
+        STA ZP.TOP3
+        LDA namesAt
+        STA ZP.IDYL
+        LDA namesAt+1
+        STA ZP.IDYH
+        STZ varN
+        LDA #1
+        STA varN+1
+        loop
+        {
+            LDA varN
+            CMP [ZP.IDY]
+            if (Z) { return; }
+            LDY varN+1
+            LDA [ZP.IDY], Y         // its name's length
+            if (NZ)
+            {
+                CLC
+                ADC #3
+                Emit.Reserve();     // IDX: slot, kind, the name
+                LDX varN
+                LDA Gen.varSlot, X
+                LDY Gen.varPart, X
+                CPY #Emit.PSlot
+                if (Z) { CLC ADC Gen.NextSlot }     // an argument: past the locals
+                STA [ZP.IDX]
+                LDA Gen.varType, X
+                Types.Kind();
+                LDX varN
+                LDY Gen.varRef, X
+                if (NZ) { ORA #0x80 }
+                LDY #1
+                STA [ZP.IDX], Y
+                LDY varN+1          // the length and the letters
+                LDA [ZP.IDY], Y
+                TAX
+                INX
+                LDA #2
+                STA ZP.TOP0
+                loop
+                {
+                    LDY varN+1
+                    LDA [ZP.IDY], Y
+                    INC varN+1
+                    LDY ZP.TOP0
+                    STA [ZP.IDX], Y
+                    INC ZP.TOP0
+                    DEX
+                    if (Z) { break; }
+                }
+                LDA [ZP.TOP2]
+                INC A
+                STA [ZP.TOP2]
+            }
+            else
+            {
+                INC varN+1
+            }
+            INC varN
         }
     }
 
@@ -1162,6 +1258,7 @@ unit Stmt
     // its default, returned
     Constructor()
     {
+        STZ namesAt+1               // (no named variables)
         LDA ZP.ACCL
         STA Gen.MethodL
         LDA ZP.ACCH
@@ -1176,6 +1273,9 @@ unit Stmt
         STA functionsH, X
         STA fnH
         INC FunctionCount
+        LDY #(FVars + 1)            // no named variables yet
+        LDA #0
+        STA [fn], Y
         LDA #2
         STA [fn]
         LDY #FDecl

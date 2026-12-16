@@ -7,6 +7,7 @@ public sealed partial class HopperCompiler
     private int nextSlot;
     private int argumentSlots;
     private List<string> objectSlots = new();
+    private List<Variable> named = new();
     private readonly List<(string Break, string Continue)> loops = new();
 
     private void CompileMethod(MethodInfo m, bool isEntry)
@@ -18,6 +19,7 @@ public sealed partial class HopperCompiler
         scopes = new List<Dictionary<string, Variable>> { new(StringComparer.Ordinal) };
         nextSlot = 0;
         objectSlots = new List<string>();
+        named = new List<Variable>();
         loops.Clear();
 
         // the arguments: the last one nearest the locals
@@ -28,6 +30,7 @@ public sealed partial class HopperCompiler
             string slot = "@" + offset;
             offset += p.Type.Slots;
             scopes[0][p.Name] = new Variable(p.Name, p.Type, slot, p.IsRef, true);
+            named.Add(scopes[0][p.Name]);
             if (p.Type.IsObject && !p.IsRef) objectSlots.Add(slot);
         }
         argumentSlots = offset;
@@ -48,6 +51,12 @@ public sealed partial class HopperCompiler
         }
         e.Finish(nextSlot, objectSlots);
         e.Relax();
+        // the named variables, for the debugger: the arguments' slots are past the locals
+        foreach (var v in named)
+        {
+            int slot = v.Slot.StartsWith('@') ? nextSlot + int.Parse(v.Slot[1..]) : int.Parse(v.Slot);
+            variables.Add((e.Name, slot, (int)v.Type.Kind + (v.IsRef ? 128 : 0), v.Name));
+        }
     }
 
     private void EmitGlobalInitialisers()
@@ -246,7 +255,9 @@ public sealed partial class HopperCompiler
         nextSlot += type.Slots;
         if (nextSlot > 255) throw Error(place, "more than 255 slots of locals");
         if (type.IsObject) objectSlots.Add(slot);
-        return new Variable(name, type, slot, false, false);
+        var v = new Variable(name, type, slot, false, false);
+        if (!name.StartsWith(' ')) named.Add(v);
+        return v;
     }
 
     private void Block(BlockStmt block)

@@ -66,6 +66,13 @@ unit Debugger
 
     const byte[] masks = { 1, 2, 4, 8, 16, 32, 64, 128 };
 
+    const byte[] names  = { 0, 0 };         // the map's names (Map.asm): their start
+    const byte[] namesE = { 0, 0 };         // their end
+    const byte[] here   = { 0, 0 };         // the offset it stopped at
+    const byte[] vp     = { 0, 0 };         // g: the next global's place
+    const string sTrue  = "true";
+    const string sFalse = "false";
+
     const string msgUsage  = "usage: hd name\n";
     const string msgUsage2 = "usage: hd -l name offset\n";
     const string msgNoMap  = "no line map: hc -g ";
@@ -261,6 +268,52 @@ unit Debugger
         LDA pH
         ADC #0
         STA entH
+        // the names past the entries (5 bytes each): version 2's
+        LDA cntL
+        STA nL
+        LDA cntH
+        STA nH
+        ASL nL
+        ROL nH
+        ASL nL
+        ROL nH                      // 4 each
+        CLC
+        LDA nL
+        ADC cntL
+        STA nL
+        LDA nH
+        ADC cntH
+        STA nH                      // 5 each
+        CLC
+        LDA entL
+        ADC nL
+        STA pL
+        LDA entH
+        ADC nH
+        STA pH
+        CLC
+        LDA pL
+        ADC #2
+        STA names
+        STA namesE
+        LDA pH
+        ADC #0
+        STA names+1
+        STA namesE+1
+        LDY #2
+        LDA [map], Y
+        CMP #2
+        if (C)
+        {
+            CLC
+            LDA names
+            ADC [p]
+            STA namesE
+            LDY #1
+            LDA names+1
+            ADC [p], Y
+            STA namesE+1
+        }
         SEC
     }
 
@@ -637,8 +690,10 @@ unit Debugger
     stop()
     {
         LDA oL
+        STA here
         PHA
         LDA oH
+        STA here+1
         PHA
         lineAt();
         PLA
@@ -685,9 +740,9 @@ unit Debugger
             CMP #'w'
             if (Z) { where(); continue; }
             CMP #'g'
-            if (Z) { globals(); continue; }
+            if (Z) { named(); if (NC) { globals(); } continue; }
             CMP #'f'
-            if (Z) { frame(); continue; }
+            if (Z) { variables(); if (NC) { frame(); } continue; }
             LDA #(msgHelp % 256)
             LDY #(msgHelp / 256)
             say();
@@ -918,6 +973,312 @@ unit Debugger
             if (C) { place(); Print.NewLine(); }
             PLX
         }
+    }
+
+    // ---- by name (the map's names, version 2) ----
+
+    // p = the names' start; C clear at their end (else A the record: 'G', 'F' or 'V')
+    namesStart()
+    {
+        LDA names
+        STA pL
+        LDA names+1
+        STA pH
+    }
+    record()
+    {
+        LDA pH
+        CMP namesE+1
+        if (Z)
+        {
+            LDA pL
+            CMP namesE
+        }
+        if (C) { CLC return; }
+        LDA [p]
+        SEC
+    }
+
+    // p past the record at p
+    nextRecord()
+    {
+        LDA [p]
+        CMP #'F'
+        if (Z) { LDA #3 stepP(); return; }
+        LDY #2                      // 'G' K name, 'V' S K name
+        CMP #'V'
+        if (Z) { INY }
+        TYA
+        stepP();
+        LDA [p]
+        SEC
+        ADC pL
+        STA pL
+        if (C) { INC pH }
+    }
+
+    // "g" by name: "name=value" each global. C clear if the map has no globals' names.
+    named()
+    {
+        STZ k
+        LDA GlobalsL
+        STA vp
+        LDA GlobalsH
+        STA vp+1
+        namesStart();
+        loop
+        {
+            record();
+            if (NC) { break; }
+            CMP #'G'
+            if (Z)
+            {
+                INC k
+                LDY #1
+                LDA [p], Y
+                STA t                   // its kind
+                LDA vp
+                STA ZP.IDXL
+                LDA vp+1
+                STA ZP.IDXH
+                LDY #3
+                loop
+                {
+                    LDA [ZP.IDX], Y
+                    STA ZP.TOP0, Y
+                    DEY
+                    if (MI) { break; }
+                }
+                LDA #2
+                stepP();
+                showValue();
+                LDA t                   // the next global: past 2 bytes, 4 for a long or float
+                AND #0x7F
+                LDX #2
+                CMP #6
+                if (Z) { LDX #4 }
+                CMP #16
+                if (Z) { LDX #4 }
+                TXA
+                CLC
+                ADC vp
+                STA vp
+                if (C) { INC vp+1 }
+                continue;
+            }
+            nextRecord();
+        }
+        LDA k
+        CMP #1                      // C: some
+    }
+
+    // "f" by name: the variables of the function it stopped in, "name=value" each. C clear if
+    // the map has none for it.
+    variables()
+    {
+        // the last function starting at or before here: its first record
+        STZ ZP.ACCH                 // none yet
+        namesStart();
+        loop
+        {
+            record();
+            if (NC) { break; }
+            CMP #'F'
+            if (Z)
+            {
+                LDY #2
+                LDA here+1
+                CMP [p], Y
+                if (Z)
+                {
+                    DEY
+                    LDA here
+                    CMP [p], Y
+                }
+                if (NC) { break; }      // it starts past here
+                LDA #3
+                stepP();
+                LDA pL
+                STA ZP.ACCL
+                LDA pH
+                STA ZP.ACCH
+                continue;
+            }
+            nextRecord();
+        }
+        LDA ZP.ACCH
+        if (Z) { CLC return; }
+        STA pH
+        LDA ZP.ACCL
+        STA pL
+        STZ k
+        loop
+        {
+            record();
+            if (NC) { break; }
+            CMP #'V'
+            if (NZ) { break; }
+            INC k
+            LDY #2
+            LDA [p], Y
+            STA t                   // its kind
+            DEY
+            LDA [p], Y              // its slot
+            CLC
+            ADC Runtime.BP
+            TAX
+            LDA Runtime.VSLO, X
+            STA ZP.TOP0
+            LDA Runtime.VSHI, X
+            STA ZP.TOP1
+            LDA Runtime.VSLO1, X
+            STA ZP.TOP2
+            LDA Runtime.VSHI1, X
+            STA ZP.TOP3
+            LDA #3
+            stepP();
+            showValue();
+        }
+        LDA k
+        CMP #1
+    }
+
+    // "name=value" and a new line: the name at p (p past it), the value in TOP by kind t
+    showValue()
+    {
+        LDA [p]
+        TAX
+        LDY #1
+        loop
+        {
+            CPX #0
+            if (Z) { break; }
+            LDA [p], Y
+            PHY
+            PHX
+            Print.Char();
+            PLX
+            PLY
+            INY
+            DEX
+        }
+        TYA
+        stepP();
+        LDA t
+        CMP #1                      // bool
+        if (Z)
+        {
+            LDA #'='
+            Print.Char();
+            LDA ZP.TOP0
+            ORA ZP.TOP1
+            if (Z) { LDA #(sFalse % 256) LDY #(sFalse / 256) }
+            else   { LDA #(sTrue % 256) LDY #(sTrue / 256) }
+            say();
+            Print.NewLine();
+            return;
+        }
+        CMP #3                      // char
+        if (Z)
+        {
+            LDA #'='
+            Print.Char();
+            LDA #0x27
+            Print.Char();
+            LDA ZP.TOP0
+            Print.Char();
+            LDA #0x27
+            Print.Char();
+            Print.NewLine();
+            return;
+        }
+        CMP #7                      // a string: its text (20 characters at most)
+        if (Z)
+        {
+            LDA ZP.TOP1
+            if (NZ)
+            {
+                LDA #'='
+                Print.Char();
+                LDA #'"'
+                Print.Char();
+                LDY #Objects.offsetLength
+                LDA [ZP.TOP0], Y
+                TAX
+                INY
+                LDA [ZP.TOP0], Y
+                if (NZ) { LDX #20 }
+                CPX #21
+                if (C) { LDX #20 }
+                LDY #Objects.offsetChars
+                loop
+                {
+                    CPX #0
+                    if (Z) { break; }
+                    LDA [ZP.TOP0], Y
+                    PHY
+                    PHX
+                    Print.Char();
+                    PLX
+                    PLY
+                    INY
+                    DEX
+                }
+                LDA #'"'
+                Print.Char();
+                Print.NewLine();
+                return;
+            }
+        }
+        CMP #16                     // a float
+        if (Z)
+        {
+            LDA #'='
+            Print.Char();
+            LDA #6
+            Float.Print();
+            Print.NewLine();
+            return;
+        }
+        CMP #5                      // int: its sign
+        if (Z)
+        {
+            LDA ZP.TOP1
+            ASL A
+            LDA #0
+            if (C) { LDA #0xFF }
+            STA ZP.TOP2
+            STA ZP.TOP3
+            decimal();
+            return;
+        }
+        CMP #6                      // long
+        if (Z) { decimal(); return; }
+        CMP #2                      // byte, uint, enum, flags
+        if (Z) { unsignedWord(); return; }
+        CMP #4
+        if (Z) { unsignedWord(); return; }
+        CMP #9
+        if (Z) { unsignedWord(); return; }
+        CMP #10
+        if (Z) { unsignedWord(); return; }
+        LDA ZP.TOP0                 // anything else (an object, a ref): its word
+        LDX ZP.TOP1
+        word();
+        Print.NewLine();
+    }
+    unsignedWord()
+    {
+        STZ ZP.TOP2
+        STZ ZP.TOP3
+        decimal();
+    }
+    decimal()
+    {
+        LDA #'='
+        Print.Char();
+        Long.Print();
+        Print.NewLine();
     }
 
     // "g": each global's word, "G0=0x0005" (a long or float takes two)
