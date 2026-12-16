@@ -38,6 +38,7 @@ public class HopperTests
                 uses "/Source/System/Directory"
                 uses "/Source/System/Path"
                 uses "/Source/System/Runtime"
+                uses "/Source/System/Input"
             {{declarations}}
                 Hopper()
                 {
@@ -730,7 +731,7 @@ public class HopperTests
         Assert.Contains("cd bin\n/bin ", board!.WaitFor("/bin " + board.Prompt, 50_000_000).Replace("\r", ""));
     }
 
-    /// <summary>UInt, Int and Byte's TryParse against .NET's: each text's answer and value.</summary>
+    /// <summary>Input's TryParseUInt, TryParseInt and TryParseByte against .NET's: each text's answer and value.</summary>
     [Fact]
     public void TryParseMatchesDotNet()
     {
@@ -740,7 +741,7 @@ public class HopperTests
         var expected = new System.Text.StringBuilder();
         foreach (string t in texts)
         {
-            body.Append($"IO.WriteLn(UInt.TryParse(\"{t}\", ref u).ToString() + \" \" + u.ToString() + \" \" + Int.TryParse(\"{t}\", ref i).ToString() + \" \" + i.ToString() + \" \" + Byte.TryParse(\"{t}\", ref b).ToString() + \" \" + b.ToString());\n");
+            body.Append($"IO.WriteLn(Input.TryParseUInt(\"{t}\", ref u).ToString() + \" \" + u.ToString() + \" \" + Input.TryParseInt(\"{t}\", ref i).ToString() + \" \" + i.ToString() + \" \" + Input.TryParseByte(\"{t}\", ref b).ToString() + \" \" + b.ToString());\n");
             bool digits = t.Length > 0 && t.All(char.IsAsciiDigit);
             bool uok = digits && ushort.TryParse(t, out var uv);
             ushort.TryParse(t, out uv);
@@ -757,7 +758,7 @@ public class HopperTests
     }
     private int lastU = 1, lastI = 1, lastB = 1;
 
-    /// <summary>IO.ReadLn: what is typed, echoed; Backspace takes a character back; Enter ends it.</summary>
+    /// <summary>Input.ReadLn: what is typed, echoed; Backspace takes a character back; Enter ends it.</summary>
     [Fact]
     public void ReadLnReadsALine()
     {
@@ -766,12 +767,13 @@ public class HopperTests
             {
                 uses "/Source/System/System"
                 uses "/Source/System/IO"
+                uses "/Source/System/Input"
                 Hopper()
                 {
                     IO.Write("> ");
-                    string line = IO.ReadLn();
+                    string line = Input.ReadLn();
                     int n;
-                    if (Int.TryParse(line, ref n))
+                    if (Input.TryParseInt(line, ref n))
                     {
                         IO.WriteLn("[" + line + "] " + (n + 1).ToString());
                     }

@@ -83,8 +83,9 @@ The original Hopper's Minimal library worked this way, which is how its 6502 VM 
 | Unit | Has | Services |
 |---|---|---|
 | `System` | Brings the value types' units, `String` and `Diagnostics` (Reggie A41); `Arguments`, `CurrentDirectory` (read only) | `ArgCount`, `ArgGet`, `CurrentDirectory` |
-| `IO` | `Write`, `WriteLn`, `Read`, `ReadLn` (a line, echoed; Backspace takes a character back), `IsAvailable`, `IsBreak` on the serial console | The writes and reads (`ReadLn` is Hopper code over `Read`) |
-| `Char`, `Bool`, `Byte`, `Int`, `UInt`, `Long` | Conversions, `ToString`, `TryParse` (decimal: `Byte`, `Int` with a sign, `UInt`; false and the `ref` left as it was for anything else or out of range), `Abs`, `Min`, `Max` | `ToString` of `int`, `uint`, `long` |
+| `IO` | `Write`, `WriteLn`, `Read`, `IsAvailable`, `IsBreak` on the serial console | The writes and reads |
+| `Input` (named by the program) | `ReadLn` (a line, echoed; Backspace takes a character back), `TryParseInt`, `TryParseUInt`, `TryParseByte` (decimal; false, and the `ref` as it was, for anything else or out of range) | None: Hopper code over `IO.Read` |
+| `Char`, `Bool`, `Byte`, `Int`, `UInt`, `Long` | Conversions, `ToString`, `Abs`, `Min`, `Max` (`TryParse` is `Input`'s) | `ToString` of `int`, `uint`, `long` |
 | `Float` | `ToString` (6 digits, the final zeros dropped; or with the digits given), `Pi`, `Abs`, `Min`, `Max`, `Sqrt`, `Radians`, `Degrees` | `FloatToString`; the arithmetic is instructions ([§2.8](#28-the-optional-float-part)) |
 | `String` | `Length`, indexing, `+`, `Append`, `Substring`, `IndexOf`, `Trim`, `ToUpper` ... | `Length`, append, compare; the rest in Hopper |
 | `Array`, `List` | `Count`, `Append`, `Insert`, `Remove`, `Clear`, `Contains` | The list instructions ([§2.4](#24-instructions)) |
@@ -95,10 +96,16 @@ The original Hopper's Minimal library worked this way, which is how its 6502 VM 
 | `Runtime` | `Chain(line)`: a command line the shell runs after the program | `Chain` |
 | `Memory` | `Available`, `ReadByte`, `WriteByte`, `ReadWord`, `WriteWord` | `MemAvailable`; the reads and writes are instructions |
 
-Built (stage 1): `System`, `IO`, `Char`, `Bool`, `Byte`, `Int`, `UInt`, `Long` (not `TryParse`: a
-`ref long` is not supported yet), `String` (`Length`, indexing, `+`, `IsEmpty`, `StartsWith`, `Substring`), `Diagnostics`
+Built (stage 1): `System`, `IO`, `Char`, `Bool`, `Byte`, `Int`, `UInt`, `Long`, `String` (`Length`, indexing, `+`, `IsEmpty`, `StartsWith`, `Substring`), `Diagnostics`
 (`Die`), `Time`, `MCU`, `Memory`. Built (stage 2): `File`, `Directory`, `Path`, `Runtime` (`Chain`),
 `System.Arguments` and `System.CurrentDirectory`.
+
+**Opt-in units.** The board's compiler reads every unit a program uses on every compile, and
+`System` brings the value types and `String`, so a member added there costs every program's
+compile, used or not. Members beyond the first set therefore go in units a program names itself,
+called with the unit's name: `Input` has Reggie's `IO.ReadLn` and the value types' `TryParse`
+(as `Input.ReadLn()`, `Input.TryParseInt(text, ref n)`: overloads that differ only in a `ref`'s
+type would be ambiguous). A program that does not name them compiles as before.
 
 Where the files differ from Reggie's (`Hopper_Library.md` §3.19-3.20): the BIOS has one `FILE*`,
 so **one file is open at a time** and a second `Open` or `Create` faults 0x11. A reader closes at
