@@ -142,7 +142,7 @@ What the IDE does that asm does not, and what it would give:
 
 ## Memory
 
-asm's code is 15,068 bytes, from 0x0B00 to 0x45DC. Its arena (the source's tokens, names and
+asm's code is 14,569 bytes, from 0x0B00 to 0x43E8. Its arena (the source's tokens, names and
 declarations) starts at the page after the code and runs to 0xCFFF, about 36K: every page the
 code grows past a page boundary costs every program 256 bytes, and every page it shrinks below
 one gives them 256 more. Tokens grow up from the start, names and declarations down from the end:
@@ -173,13 +173,13 @@ they are used. A pre-built unit is loaded whole in either pass:
 
 | Program (with the C runtime and System units) | One pass | Two passes | Pre-built units, one pass | Two passes |
 |---|---:|---:|---:|---:|
-| `hello.c` | 31,608 | 31,910 | 31,368 | 31,702 |
-| `sieve.c` | 29,003 | 29,387 | 28,763 | 29,179 |
-| `snake.c` (and the OLED unit) | 8,065 | 10,706 | 11,348 | 13,001 |
-| `fmandel.c` (and Float, FloatMul, FloatSq, FloatAdd and the OLED unit) | 1,897 | not measured | 6,426 | not measured |
+| `hello.c` | 32,144 | 31,910 | 31,904 | 31,702 |
+| `sieve.c` | 29,539 | 29,387 | 29,299 | 29,179 |
+| `snake.c` (and the OLED unit) | 8,577 | 10,706 | 11,872 | 13,001 |
+| `fmandel.c` (and Float, FloatMul, FloatSq, FloatAdd and the OLED unit) | 2,421 | not measured | 6,950 | not measured |
 
 The two-pass figures are from before `CMath`'s unrolled routines and its split into `CMath` and
-`CMath32`; they have not been measured again.
+`CMath32`, and from a larger asm; they have not been measured again.
 
 C programs are limited by `cc` first: `fmandel.c` with up to 59 small functions added (314
 lines) builds, and at 60 `cc` runs out of memory.
@@ -219,9 +219,9 @@ more than 10%.
 
 | Source | Cycles | Time | With pre-built units | Time |
 |---|---:|---:|---:|---:|
-| `sieve.asm` (5.2 KB, from `sieve.c`) | 5,325,564 | 0.36 s | 5,434,109 | 0.37 s |
-| `snake.asm` (31.5 KB, from `snake.c`) | 31,517,110 | 2.14 s | 24,311,094 | 1.65 s |
-| `fmandel.asm` (12.3 KB, from `fmandel.c`) | 39,159,437 | 2.66 s | 29,942,529 | 2.03 s |
+| `sieve.asm` (5.2 KB, from `sieve.c`) | 5,161,330 | 0.35 s | 5,271,307 | 0.36 s |
+| `snake.asm` (31.5 KB, from `snake.c`) | 30,763,789 | 2.09 s | 23,671,271 | 1.61 s |
+| `fmandel.asm` (12.3 KB, from `fmandel.c`) | 38,377,573 | 2.60 s | 29,392,858 | 1.99 s |
 
 The optimiser is about 13% to 18% of these: recording the list, the rules and the layout.
 
@@ -231,12 +231,12 @@ Without pre-built units, asm still looks once for `/usr/lib/images` at the start
 `Benchmarks/Sieve.asm` (with the System units it uses) takes 0.78 s with its units beside it, and
 0.76 s with them only in `/usr/include` (with Long's image).
 
-Where the time goes, for `snake.asm` with pre-built units (24.0 M cycles, measured by
+Where the time goes, for `snake.asm` with pre-built units (23.3 M cycles, measured by
 `CompileProfileTests`, [CC.md](../Applets/C/Docs/CC.md#compile-time)): the BIOS 4.9 M (reading
 88.6 KB, 2.7 M; 42 file lookups, 1.6 M, for a `uses` path each name it tries and the file it
-returns to after a unit; writing the program, 0.4 M), and asm's own code 19.0 M, of which reading and tokenising lines and checking the images' sources (`Source`) is 5.5 M,
-walking the token store (`Store`) 4.4 M, sizing and writing the methods (`Gen`) 2.8 M and names
-1.9 M. No method is over 3.5%. Checking an image reads its unit's source and each unit it depends
+returns to after a unit; writing the program, 0.4 M), and asm's own code 18.4 M, of which reading and tokenising lines and checking the images' sources (`Source`) is 5.5 M,
+walking the token store (`Store`) 4.4 M, sizing and writing the methods (`Gen`) 2.6 M and names
+1.5 M. No method is over 3.5%. Checking an image reads its unit's source and each unit it depends
 on for their checksums (about 36 cycles a byte; `fmandel.asm` checks 67 KB). A name that is not a
 mnemonic is known at the first mnemonic past it (the table is in order). asm reads each chunk straight into its line buffer, leaving out the spaces and tabs a
 line starts with and the lines that are `//` comments (each skipped by a loop of its own), looks

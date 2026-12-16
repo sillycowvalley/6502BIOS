@@ -38,7 +38,8 @@ public class AsmTests
         Tree(m.Disk, "Applets/Commands", "h/Applets/Commands");
         Tree(m.Disk, "Benchmarks", "h/Benchmarks");
         m.Disk.MakeFolder("h/t");
-        foreach (var (path, text) in extra) m.Disk.Write("h/t/" + path, Encoding.ASCII.GetBytes(text.Replace("\r\n", "\n")), false);
+        foreach (var (path, text) in extra)       // in /h/t, or from the root for a path that starts with '/'
+            m.Disk.Write(path.StartsWith('/') ? path[1..] : "h/t/" + path, Encoding.ASCII.GetBytes(text.Replace("\r\n", "\n")), false);
         m.Boot();
         return m;
     }
@@ -327,20 +328,37 @@ public class AsmTests
     }
 
     /// <summary>
+    /// With /.turbo.err there (turbo makes it, empty, before it compiles), asm's error line also
+    /// goes to that file, for turbo: System/ErrorFile, in asm's lean mode (ERRORFILE_LEAN).
+    /// </summary>
+    [Theory]
+    [InlineData("Hopper()\n{\nLDA # Nope.Thing\n}\n}\n", "/h/t/err.asm:6: unknown name: Nope.Thing\n")]
+    [InlineData("Hopper()\n{\nSTA #1\n}\n}\n", "/h/t/err.asm:7: no such addressing mode\n")]
+    [InlineData("uses \"Nowhere\"\nHopper()\n{\n}\n}\n", "file not found: /h/t/Nowhere.asm or /usr/include/t/nowhere.asm\n")]
+    public void ErrorLineForTurbo(string rest, string expected)
+    {
+        var m = Board(("err.asm", Head + rest), ("/.turbo.err", ""));
+        var (text, output) = Assemble(m, "/h/t/err.asm");
+        Assert.Null(output);
+        Assert.Equal(expected, text);
+        Assert.Equal(expected.TrimEnd('\n'), Encoding.ASCII.GetString(m.Disk.Read(".turbo.err")));
+    }
+
+    /// <summary>
     /// The arena asm leaves free (in one pass) after building a C sample (cc, then asm on its .asm with the C
     /// runtime and the System units): the bytes between the token store's end and the names and
     /// declarations (AZ.tokW, AZ.symTop), read from zero page once asm is back at the prompt.
     /// Docs/Asm.md, "Memory", has the figures; it fails if one shrinks by more than 10%.
     /// </summary>
     [Theory]
-    [InlineData("hello.c", false, 31_608)]
-    [InlineData("hello.c", true, 31_368)]
-    [InlineData("sieve.c", false, 29_003)]
-    [InlineData("sieve.c", true, 28_763)]
-    [InlineData("snake.c", false, 8_065)]
-    [InlineData("snake.c", true, 11_348)]
-    [InlineData("fmandel.c", false, 1_897)]
-    [InlineData("fmandel.c", true, 6_426)]
+    [InlineData("hello.c", false, 32_144)]
+    [InlineData("hello.c", true, 31_904)]
+    [InlineData("sieve.c", false, 29_539)]
+    [InlineData("sieve.c", true, 29_299)]
+    [InlineData("snake.c", false, 8_577)]
+    [InlineData("snake.c", true, 11_872)]
+    [InlineData("fmandel.c", false, 2_421)]
+    [InlineData("fmandel.c", true, 6_950)]
     public void ArenaLeft(string sample, bool images, int recorded)
     {
         string name = Path.GetFileNameWithoutExtension(sample);
