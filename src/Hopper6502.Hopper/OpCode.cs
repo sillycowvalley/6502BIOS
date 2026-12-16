@@ -19,6 +19,8 @@ public enum Operand
     AddressByte,
     /// <summary>A byte (a local's slot), a word (a constant), a signed byte (a jump).</summary>
     ByteWordRelative,
+    /// <summary>An address (a global), a byte (a local's slot), a byte (a constant).</summary>
+    AddressByteByte,
 }
 
 /// <summary>
@@ -53,7 +55,7 @@ public enum OpCode : ushort
     PADDI = 0xD4, PADDUI = 0xD6, PSUBI = 0xD8, PSUBUI = 0xDA, PUSHC = 0xDC,
     JEQ = 0xDE, JNE = 0xE0, JLT = 0xE2, JLE = 0xE4, JGT = 0xE6, JGE = 0xE8,
     JLTU = 0xEA, JLEU = 0xEC, JGTU = 0xEE, JGEU = 0xF0, CNVB = 0xF2,
-    MULLL = 0xF4, DIVLL = 0xF6, DIVIB = 0xF8, INCJLELI = 0xFA,
+    MULLL = 0xF4, DIVLL = 0xF6, DIVIB = 0xF8, INCJLELI = 0xFA, ASETGLB = 0xFC,
     EXT = 0xFE,
 
     // behind EXT: the opcode EXT, then the low byte of these, then the operand
@@ -118,6 +120,7 @@ public static class OpCodes
         OpCode.ADDLL or OpCode.ADDULL or OpCode.AGETLL or OpCode.ASETLL or OpCode.PUSHL2 or OpCode.RSETL
             or OpCode.PADDI or OpCode.PADDUI or OpCode.PSUBI or OpCode.PSUBUI or OpCode.MULLL or OpCode.DIVLL => Operand.ByteByte,
         OpCode.AGETGL or OpCode.ASETGL or OpCode.RSETG => Operand.AddressByte,
+        OpCode.ASETGLB => Operand.AddressByteByte,
         OpCode.PUSHIB or OpCode.DIVIB or OpCode.SUBI or OpCode.SUBUI or OpCode.PUSHL or OpCode.STL or OpCode.PUSHLL or OpCode.STLL or OpCode.INCL
             or OpCode.INCLU or OpCode.DECL or OpCode.DECLU or OpCode.PUSHLR or OpCode.STLR or OpCode.RELL
             or OpCode.PUSHLA or OpCode.PUSHRL or OpCode.STRL or OpCode.ADDI or OpCode.ADDUI or OpCode.ENTER
@@ -137,6 +140,7 @@ public static class OpCodes
         Operand.ByteByte => new[] { Operand.Byte, Operand.Byte },
         Operand.AddressByte => new[] { Operand.Address, Operand.Byte },
         Operand.ByteWordRelative => new[] { Operand.Byte, Operand.Word, Operand.Relative },
+        Operand.AddressByteByte => new[] { Operand.Address, Operand.Byte, Operand.Byte },
         _ => new[] { operand },
     };
 

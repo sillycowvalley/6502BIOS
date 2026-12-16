@@ -134,6 +134,7 @@ unit OpCodes
         DIVLL    = 0xF6,
         DIVIB    = 0xF8,
         INCJLELI = 0xFA,
+        ASETGLB  = 0xFC,
         EXT      = 0xFE,
     }
 
@@ -201,19 +202,22 @@ unit OpCodes
         ByteByte = 5,   // two bytes (two locals)
         AddressByte = 6,       // a relocated word, then a byte (a global and a local)
         ByteWordRelative = 7,  // a byte, a word, a signed byte (a local, a constant, a jump)
+        AddressByteByte = 8,   // a relocated word, a byte, a byte (a global, a local, a constant)
         Extended = 0x80,       // added to the operand's kind: the instruction is EXT and this
     }
 
-    // Each Arguments' parts in order (up to three, 0 ends them): Byte, Relative, Word or Address
+    // Each Arguments' parts in order, four bytes a row (up to three, 0 ends them): Byte,
+    // Relative, Word or Address
     const byte[] ArgumentParts = {
-        0, 0, 0,                                                       // None
-        Arguments.Byte, 0, 0,                                          // Byte
-        Arguments.Relative, 0, 0,                                      // Relative
-        Arguments.Word, 0, 0,                                          // Word
-        Arguments.Address, 0, 0,                                       // Address
-        Arguments.Byte, Arguments.Byte, 0,                             // ByteByte
-        Arguments.Address, Arguments.Byte, 0,                          // AddressByte
-        Arguments.Byte, Arguments.Word, Arguments.Relative, 0,         // ByteWordRelative (and its end)
+        0, 0, 0, 0,                                                    // None
+        Arguments.Byte, 0, 0, 0,                                       // Byte
+        Arguments.Relative, 0, 0, 0,                                   // Relative
+        Arguments.Word, 0, 0, 0,                                       // Word
+        Arguments.Address, 0, 0, 0,                                    // Address
+        Arguments.Byte, Arguments.Byte, 0, 0,                          // ByteByte
+        Arguments.Address, Arguments.Byte, 0, 0,                       // AddressByte
+        Arguments.Byte, Arguments.Word, Arguments.Relative, 0,         // ByteWordRelative
+        Arguments.Address, Arguments.Byte, Arguments.Byte, 0,          // AddressByteByte
     };
 
     // hasm's names: the opcode, its operand, the name's length, the name; 0xFF ends it
@@ -392,6 +396,7 @@ unit OpCodes
         OpCode.DIVLL,   Arguments.ByteByte, 5, 'D','I','V','L','L',
         OpCode.DIVIB,   Arguments.Byte, 5, 'D','I','V','I','B',
         OpCode.INCJLELI, Arguments.ByteWordRelative, 8, 'I','N','C','J','L','E','L','I',
+        OpCode.ASETGLB, Arguments.AddressByteByte, 7, 'A','S','E','T','G','L','B',
         0xFF
     };
 

@@ -72,6 +72,13 @@ public sealed class Emitter
             items[^1] = two with { Op = op == OpCode.MUL ? OpCode.MULLL : OpCode.DIVLL };
             return;
         }
+        // a byte (0 to 255) put in an element of a global array at a local index: one instruction
+        if (op == OpCode.ASETGL && items.Count > 0 && items[^1] is OpItem { Op: OpCode.PUSHI0 or OpCode.PUSHI1 or OpCode.PUSHIB } value)
+        {
+            string n = value.Op == OpCode.PUSHI0 ? "0" : value.Op == OpCode.PUSHI1 ? "1" : value.Operand!;
+            items[^1] = value with { Op = OpCode.ASETGLB, Operand = operand + " " + n };
+            return;
+        }
         // a byte, then divided by: one instruction
         if (op == OpCode.DIV && items.Count > 0 && items[^1] is OpItem { Op: OpCode.PUSHIB } divisor)
         {

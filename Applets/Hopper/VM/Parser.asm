@@ -1415,8 +1415,8 @@ unit Parser
         // the operand's parts, in order
         LDA opArguments
         ASL A
-        ADC opArguments                // C is clear: Arguments < 8
-        STA opPart                     // the parts' row: Arguments * 3
+        ASL A
+        STA opPart                     // the parts' row: Arguments * 4
         loop
         {
             LDY opPart

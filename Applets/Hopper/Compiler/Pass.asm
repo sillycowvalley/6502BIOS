@@ -330,10 +330,8 @@ unit Pass
         PLA
         AND #0x7F
         // each part: Byte and Relative 1, Word and Address 2
-        STA ptrL
         ASL A
-        CLC
-        ADC ptrL                    // * 3
+        ASL A                       // * 4: its row
         TAX
         loop
         {

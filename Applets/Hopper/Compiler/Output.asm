@@ -682,6 +682,23 @@ unit Output
                 LDY #6
                 part();
             }
+            LDY #2
+            LDA [Emit.scan], Y
+            if (Z)
+            {
+                DEY
+                LDA [Emit.scan], Y
+                CMP #OpCodes.OpCode.ASETGLB
+                if (Z)
+                {
+                    Space();            // its third part: the byte (item byte 10)
+                    LDY #10
+                    LDA [Emit.scan], Y
+                    STA ZP.ACCL
+                    STZ ZP.ACCH
+                    Number();
+                }
+            }
         }
         NewLine();
     }

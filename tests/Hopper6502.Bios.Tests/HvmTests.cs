@@ -323,6 +323,25 @@ public class HvmTests
             + "    RELL 0\n    RELL 2\n    RET 3\n"));
     }
 
+    /// <summary>ASETGLB: a byte into a global array's element at a local index, words too, copied on write.</summary>
+    [Fact]
+    public void AConstantIntoAGlobalArray()
+    {
+        string space = "    PUSHIB 32\n    SYS 0\n";
+        Assert.Equal("200 0 255 7 ", Output(
+            ".GLOBALS\n    word G\n    word B\n.MAIN\n    ENTER 3\n"
+            + "    PUSHIB 4\n    ANEW 2\n    STGR G\n"
+            + "    PUSHIB 4\n    ANEW 1\n    STGR B\n"
+            + "    PUSHIB 2\n    STL 1\n"
+            + "    PUSHI -1\n    ASETGL G 1\n    ASETGLB G 1 200\n    AGETGL G 1\n    SYS 3\n" + space
+            + "    ASETGLB B 1 0\n    AGETGL B 1\n    SYS 3\n" + space
+            + "    PUSHIB 7\n    ASETGL B 1\n"
+            + "    PUSHGR B\n    STLR 2\n"                      // local 2 holds B's array too
+            + "    ASETGLB B 1 255\n    AGETGL B 1\n    SYS 3\n" + space
+            + "    AGETLL 2 1\n    SYS 3\n" + space            // the old array keeps 7
+            + "    RELL 2\n    RET 3\n"));
+    }
+
     [Fact]
     public void ExtendedInstructions()
     {

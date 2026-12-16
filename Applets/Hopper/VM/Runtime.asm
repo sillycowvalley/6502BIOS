@@ -2096,6 +2096,19 @@ AGETGL:
             pushElement();
             LDY PCY
             Next();
+ASETGLB:
+            // PUSHIB (PUSHI0, PUSHI1) and ASETGL: the byte pushed, then ASETGL's work
+            fetchAddress();
+            Fetch();
+            CLC
+            ADC BP
+            STA T2
+            Fetch();
+            STY PCY
+            DEX
+            STA VSLO, X
+            STZ VSHI, X
+            BRA asetgl
 ASETGL:
             // the global array's element at the local index = the value on top
             fetchAddress();
@@ -2104,6 +2117,7 @@ ASETGL:
             CLC
             ADC BP
             STA T2
+asetgl:
             LDA [T0]
             STA O0L
             LDY #1

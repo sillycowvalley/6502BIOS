@@ -11,7 +11,7 @@ unit Emit
     //   label:   1-2 its number
     //   op:      1 the opcode's byte, 2 1 for an EXT opcode; 3 the first part's kind (Part...), 4-5
     //            its value; 6 the second part's kind, 7-8 its value; 9 its size once sizeOf has
-    //            worked it out (0 before: Relax asks for it again and again)
+    //            worked it out (0 before: Relax asks for it again and again); 10 ASETGLB's byte
     //   jump:    1 its kind (Jump...), 2 the compare (an opcode byte), 4-5 the label, 6 1 when long,
     //            7 the local's part kind, 8-9 its value, 10-11 the constant, 3 1 when it is
     //            negative (JumpLocal)
@@ -269,6 +269,9 @@ unit Emit
         if (Z)
         {
             LDA OpByte
+            CMP #OpCodes.OpCode.ASETGL
+            if (Z) { setConstant(); if (C) { return; } }
+            LDA OpByte
             CMP #OpCodes.OpCode.PUSHL
             if (Z) { LDA #OpCodes.OpCode.PUSHL2 fuse(); if (C) { return; } }
             else
@@ -341,6 +344,65 @@ unit Emit
         INY
         LDA Value2H
         STA [item], Y
+    }
+
+    // ASETGL after PUSHI0, PUSHI1 or PUSHIB n: that item becomes ASETGLB with ASETGL's parts and
+    // the byte (item byte 10). C set if fused.
+    setConstant()
+    {
+        lastItem();
+        if (NC) { return; }
+        LDA [scan]
+        CMP #IOp
+        if (NZ) { CLC return; }
+        LDY #2
+        LDA [scan], Y
+        if (NZ) { CLC return; }     // EXT
+        DEY
+        LDA [scan], Y
+        LDX #0
+        CMP #OpCodes.OpCode.PUSHI0
+        if (NZ)
+        {
+            INX
+            CMP #OpCodes.OpCode.PUSHI1
+            if (NZ)
+            {
+                CMP #OpCodes.OpCode.PUSHIB
+                if (NZ) { CLC return; }
+                LDY #4
+                LDA [scan], Y
+                TAX
+            }
+        }
+        TXA
+        LDY #10
+        STA [scan], Y
+        LDY #1
+        LDA #OpCodes.OpCode.ASETGLB
+        STA [scan], Y
+        LDY #3
+        LDA Part1
+        STA [scan], Y
+        INY
+        LDA Value1L
+        STA [scan], Y
+        INY
+        LDA Value1H
+        STA [scan], Y
+        INY
+        LDA Part2
+        STA [scan], Y
+        INY
+        LDA Value2L
+        STA [scan], Y
+        INY
+        LDA Value2H
+        STA [scan], Y
+        INY
+        LDA #0                      // another instruction: its size again
+        STA [scan], Y
+        SEC
     }
 
     // When the function's last item is the instruction X (not EXT): it becomes A, its operand as

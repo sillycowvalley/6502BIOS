@@ -102,6 +102,18 @@ public class HopperCompilerTests
         Assert.Contains(code, vasm);
     }
 
+    /// <summary>A byte put in an element of a global array at a local index: ASETGLB.</summary>
+    [Theory]
+    [InlineData("flag[i] = false;", "ASETGLB Probe.flag 0 0")]
+    [InlineData("flag[i] = true;", "ASETGLB Probe.flag 0 1")]
+    [InlineData("flag[i] = i == 2;", "ASETGL Probe.flag 0")]
+    public void AConstantGoesStraightIntoAGlobalArray(string statement, string code)
+    {
+        var result = Compiles("int i = 2;\n " + statement, "bool[10] flag;");
+        string vasm = System.Text.RegularExpressions.Regex.Replace(result.Hasm, "    ;[^\n]*", "");
+        Assert.Contains(code + "\n", vasm);
+    }
+
     [Theory]
     [InlineData("int i = 40000;", "a uint does not convert to int")]
     [InlineData("uint u = -1;", "a int does not convert to uint")]
