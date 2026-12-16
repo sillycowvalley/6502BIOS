@@ -1669,21 +1669,20 @@ unit Gen
     // An instruction: AZ.name = its mnemonic's entry, AZ.opRec = its record (Names.Mnemonic).
     instruction()
     {
-        LDA # Names.Kw.Jmp
-        Names.Is();
-        if (Z) { LDA #1 } else { LDA #0 }
-        STA AZ.isJmp
-        LDA # Names.Kw.Bit
-        Names.Is();
-        if (Z) { LDA #1 } else { LDA #0 }
-        PHA
-        LDA # Names.Kw.Bra
-        Names.Is();
-        if (Z) { LDA #1 } else { LDA #0 }
-        STA AZ.isBra
+        // JMP, BIT and BRA by their record's first opcode (no other record starts with it)
+        STZ AZ.isJmp
+        STZ AZ.isBra
+        LDY #3
+        LDA [AZ.opRec], Y
+        CMP #0x4C                             // JMP
+        if (Z) { INC AZ.isJmp }
+        CMP #0x80                             // BRA
+        if (Z) { INC AZ.isBra }
+        CMP #0x89                             // BIT
+        PHP
         Store.Advance();
-        PLA
-        if (NZ)
+        PLP
+        if (Z)
         {
             // BIT ZP.EmulatorPCL is dropped in a RELEASE build
             releaseTrace();
@@ -1894,50 +1893,32 @@ unit Gen
         }
         node();
         LDA AZ.mode
-        CMP # OpTable.Mode.Accumulator
-        if (Z) { return; }
-        CMP # OpTable.Mode.Implied
-        if (Z) { return; }
+        CMP #(OpTable.Mode.Accumulator + 1)   // Implied, Accumulator: no operand
+        if (NC) { return; }
         LDA AZ.val0
         byte();
-#ifdef MKU
+        // Absolute, AbsoluteX, AbsoluteY, Indirect, IndirectX (6-10): the high byte too
         LDA AZ.mode
-        CMP # OpTable.Mode.Absolute
-        if (Z) { highByte(); return; }
-        CMP # OpTable.Mode.AbsoluteX
-        if (Z) { highByte(); return; }
-        CMP # OpTable.Mode.AbsoluteY
-        if (Z) { highByte(); return; }
-        CMP # OpTable.Mode.Indirect
-        if (Z) { highByte(); return; }
-        CMP # OpTable.Mode.IndirectX
-        if (Z) { highByte(); return; }
-        LDX #1
-        Writer.Operand();                     // a relocation, if it is an address's byte
-    }
-
-    // mku: the operand's high byte, then its relocation if it is an address
-    highByte()
-    {
+        SEC
+        SBC # OpTable.Mode.Absolute
+        CMP #(OpTable.Mode.IndirectX - OpTable.Mode.Absolute + 1)
+#ifdef MKU
+        if (C)
+        {
+            LDX #1
+            Writer.Operand();                 // a relocation, if it is an address's byte
+            return;
+        }
         LDA AZ.val1
         byte();
         LDX #2
         Writer.Operand();
-    }
 #else
-        LDA AZ.mode
-        CMP # OpTable.Mode.Absolute
-        if (Z) { LDA AZ.val1 byte(); return; }
-        CMP # OpTable.Mode.AbsoluteX
-        if (Z) { LDA AZ.val1 byte(); return; }
-        CMP # OpTable.Mode.AbsoluteY
-        if (Z) { LDA AZ.val1 byte(); return; }
-        CMP # OpTable.Mode.Indirect
-        if (Z) { LDA AZ.val1 byte(); return; }
-        CMP # OpTable.Mode.IndirectX
-        if (Z) { LDA AZ.val1 byte(); return; }
-    }
+        if (C) { return; }
+        LDA AZ.val1
+        byte();
 #endif
+    }
 
     // In a RELEASE build, "BIT ZP.EmulatorPCL" is dropped. Out: C set if it was.
     releaseTrace()

@@ -10,6 +10,7 @@ program Asm
     // A failure leaves LastError not 0: the exit status (Docs/Shell.md).
 
     #define CPU_65C02S
+    #define ERRORFILE_LEAN                    // asm stops after its error line (System/ErrorFile)
 
     uses "../System/Definitions"
     uses "../System/Args"

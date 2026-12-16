@@ -206,16 +206,16 @@ These figures are at 14.7456 MHz on the v2 board, from `BenchmarkTests` and `Asm
 
 | | Without | With pre-built units |
 |---|---:|---:|
-| `cc hello` (cc, cc2, then asm) | 3,015,058 cycles | 3,097,467 |
-| asm `sieve.asm` | 5,325,564 (0.36 s) | 5,434,109 (0.37 s) |
-| asm `snake.asm` | 31,517,110 (2.14 s) | 24,311,094 (1.65 s) |
-| asm `fmandel.asm` | 39,159,437 (2.66 s) | 29,942,529 (2.03 s) |
-| Free after `hello.asm` | 31,608 bytes | 31,368 |
-| Free after `sieve.asm` | 29,003 | 28,763 |
-| Free after `snake.asm` | 8,065 | 11,348 |
-| Free after `fmandel.asm` | 1,897 | 6,426 |
+| `cc hello` (cc, cc2, then asm) | 2,978,919 cycles | 3,061,369 |
+| asm `sieve.asm` | 5,161,330 (0.35 s) | 5,271,307 (0.36 s) |
+| asm `snake.asm` | 30,763,789 (2.09 s) | 23,671,271 (1.61 s) |
+| asm `fmandel.asm` | 38,377,573 (2.60 s) | 29,392,858 (1.99 s) |
+| Free after `hello.asm` | 32,144 bytes | 31,904 |
+| Free after `sieve.asm` | 29,539 | 29,299 |
+| Free after `snake.asm` | 8,577 | 11,872 |
+| Free after `fmandel.asm` | 2,421 | 6,950 |
 
-asm's code is 15,068 bytes and ends at 0x45DC, so its arena starts at 0x4600.
+asm's code is 14,569 bytes and ends at 0x43E8, so its arena starts at 0x4400.
 
 Without images, the only cost is one lookup, for `/usr/lib/images`, and the BIOS's directory
 filter ([BIOS.md](BIOS.md)) answers it without reading the card. With images, asm reads the list,
