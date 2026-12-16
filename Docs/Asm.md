@@ -50,7 +50,7 @@ benchmarks and the samples (`Applets/Asm/Samples`) in `/usr/src/asm`, all in low
 ```
 / $ cd /usr/src/asm
 /usr/src/asm $ asm sieve.asm
-/usr/src/asm/sieve: 290 bytes
+sieve: 290 bytes
 /usr/src/asm $ sieve
 ```
 

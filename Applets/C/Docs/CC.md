@@ -7,7 +7,7 @@ the language) to Hopper Assembly, and `asm` ([Asm.md](../../../Docs/Asm.md)) mak
 /usr/src/c $ cc sieve
 Compiling sieve.c
 Wrote sieve.asm
-/usr/src/c/sieve: 505 bytes
+sieve: 512 bytes
 /usr/src/c $ sieve
 ```
 

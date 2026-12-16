@@ -16,9 +16,8 @@ real time in seconds when it ends:
 ```
 /usr/src/asm $ time sieve
 10 iterations
-
 1899 primes
-real 0.71
+real 0.72
 ```
 
 ## Results
