@@ -95,12 +95,12 @@ public class HopperBoardTests
         board.LoadCard(card);
         board.FillCard(new List<BinProgram>());
         board.FullSpeed = true;
-        board.Reset();
-        board.Run();
         var link = new EmulatedBoardLink(board);
 
         window.ShowRealBoard(true);
         window.RealBoardForTest.ConnectForTest(link);
+        board.Reset();                                                          // only once the panel listens: the banner is not lost
+        board.Run();
         Pump(window, () => window.RealBoardForTest.Terminal.Model.ScreenText().Contains("system ready"));
         link.Write(new byte[] { 0x0D });
         Pump(window, () => window.RealBoardForTest.Terminal.Model.AtPrompt());
