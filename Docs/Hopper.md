@@ -94,6 +94,7 @@ The original Hopper's Minimal library worked this way, which is how its 6502 VM 
 | `Time` | `Millis`, `Seconds`, `Delay` | `TimeMillis`, `TimeSeconds`, `TimeDelay` |
 | `File`, `Directory`, `Path` | `File`: `Exists`, `Delete`, `GetSize`, `Rename`, `Open`, `Create`, `IsValid`, `Read`, `ReadLine`, `Append`, `Flush`. `Directory`: `Exists`, `Create`, `Delete`, `Open`, `IsValid`, `GetFileCount`, `GetDirectoryCount`, `GetFile`, `GetDirectory`. `Path`: `GetFileName`, `GetDirectoryName`, `Combine`, `GetExtension` (all Hopper code) | 17 services over `FOpen`/`FGetC`/`FPutC`/`FWrite`/`FClose`, `FileExists`, `FileDelete`, `FileSize`, `FileRename`, `FileStartSave`/`FileEndSave`, `FileEntry`, `DirName`. A second open file faults 0x11 |
 | `FileText` (named by the program) | `ReadAllText`, `ReadAllLines` (a list; "" and none for a missing file), `WriteAllText`, `WriteAllLines` (false if the file could not be made): Reggie's `TryReadAllText` and kin, which take a `ref string` (not supported yet) | None: Hopper code over `File` |
+| `Trig` (named by the program) | `Sin`, `Cos` (radians), `ATan2(y, x)` (-pi to pi): Reggie's `Float.Sin`, `Cos`, `ATan2`, within 2e-6 of .NET's single, about 3 ms a call | None: Hopper code on the float instructions |
 | `MCU` | `PinMode`, `DigitalRead`, `DigitalWrite` | `PinMode`, `PinRead`, `PinWrite` |
 | `Runtime` | `Chain(line)`: a command line the shell runs after the program | `Chain` |
 | `Memory` | `Available`, `ReadByte`, `WriteByte`, `ReadWord`, `WriteWord` | `MemAvailable`; the reads and writes are instructions |
@@ -108,8 +109,8 @@ compile, used or not. Members beyond the first set therefore go in units a progr
 called with the unit's name: `Input` has Reggie's `IO.ReadLn` and the value types' `TryParse`
 (as `Input.ReadLn()`, `Input.TryParseInt(text, ref n)`: overloads that differ only in a `ref`'s
 type would be ambiguous), and `Text` has the rest of Reggie's `String` (as `Text.Trim(s)`: a dot
-call on a string looks in `String` only), and `FileText` the whole-file members. A program that
-does not name them compiles as before.
+call on a string looks in `String` only), `FileText` the whole-file members and `Trig` the
+float's `Sin`, `Cos` and `ATan2`. A program that does not name them compiles as before.
 
 Where the files differ from Reggie's (`Hopper_Library.md` §3.19-3.20): the BIOS has one `FILE*`,
 so **one file is open at a time** and a second `Open` or `Create` faults 0x11. A reader closes at
@@ -300,8 +301,8 @@ runs by its name alone, at the cost of a second VM start. A program without `flo
 Where it differs from Reggie's `Float` (`Hopper_Library.md` §3.8): the number is IEEE single
 (about 7 digits, infinity and NaN, no fault on overflow or on a division by zero); `ToString`
 writes fixed point with up to 6 digits (never an exponent), and `ToString(digits)` exactly that
-many. `TryParse` (it takes a `ref float`, and a `ref` of two slots is not supported yet), `Sin`,
-`Cos` and `ATan2` are not provided.
+many. `TryParse` (it takes a `ref float`, and a `ref` of two slots is not supported yet) is not
+provided; `Sin`, `Cos` and `ATan2` are `Trig`'s.
 
 ### 2.9 The program file
 

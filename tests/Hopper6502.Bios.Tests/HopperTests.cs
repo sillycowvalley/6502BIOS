@@ -41,6 +41,7 @@ public class HopperTests
                 uses "/Source/System/Input"
                 uses "/Source/System/Text"
                 uses "/Source/System/FileText"
+                uses "/Source/System/Trig"
             {{declarations}}
                 Hopper()
                 {
@@ -822,6 +823,30 @@ public class HopperTests
                     IO.WriteLn(FileText.WriteAllText("nowhere/c.txt", "x").ToString());
             """);
         Assert.Equal("true\n[one\ntwo\nthree]\n3 one,two,three\ntrue\n[one\ntwo\nthree\nfour\n]\n[] 0\nfalse\n", text);
+    }
+
+    /// <summary>Trig against .NET's MathF: Sin and Cos over several turns, ATan2 round the circle, within 2e-6.</summary>
+    [Fact]
+    public void TrigIsCloseToDotNet()
+    {
+        var angles = new List<float>();
+        for (int i = -20; i <= 20; i++) angles.Add(i * 0.37f);
+        angles.AddRange(new[] { 0f, 1.5707964f, 3.1415927f, -3.1415927f, 100f, -100f });
+        var points = new List<(float Y, float X)>();
+        for (int i = 0; i < 24; i++) points.Add((MathF.Sin(i * 0.2618f) * 3f, MathF.Cos(i * 0.2618f) * 3f));
+        points.AddRange(new[] { (0f, 0f), (1f, 0f), (-1f, 0f), (0f, -1f), (0.5f, 2f), (-2f, 0.5f) });
+        var body = new System.Text.StringBuilder();
+        string F(float f) => f.ToString("0.0########", System.Globalization.CultureInfo.InvariantCulture);
+        foreach (float a in angles)
+            body.Append($"IO.WriteLn(Trig.Sin({F(a)}).ToString(7) + \" \" + Trig.Cos({F(a)}).ToString(7));\n");
+        foreach (var (y, x) in points)
+            body.Append($"IO.WriteLn(Trig.ATan2({F(y)}, {F(x)}).ToString(7));\n");
+        var got = Run(body.ToString()).Split('\n', StringSplitOptions.RemoveEmptyEntries)
+            .SelectMany(l => l.Split(' ')).Select(t => double.Parse(t, System.Globalization.CultureInfo.InvariantCulture)).ToList();
+        var want = angles.SelectMany(a => new double[] { MathF.Sin(a), MathF.Cos(a) }).Concat(points.Select(p => (double)MathF.Atan2(p.Y, p.X))).ToList();
+        Assert.Equal(want.Count, got.Count);
+        var bad = want.Select((w, i) => (w, g: got[i], i)).Where(t => Math.Abs(t.w - t.g) > 2e-6).Select(t => $"{t.i}: {t.g} for {t.w}").ToList();
+        Assert.True(bad.Count == 0, string.Join("\n", bad));
     }
 
     /// <summary>Input.ReadLn: what is typed, echoed; Backspace takes a character back; Enter ends it.</summary>
