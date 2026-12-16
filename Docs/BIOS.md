@@ -322,8 +322,6 @@ repeatable) from a command's Enter to the next prompt, and fails if a figure gro
 | `vasm vhello` | 310,121 | 21.0 ms |
 | `vasm vsieve` (Sieve.vma, 148 lines) | 876,494 | 59.4 ms |
 | `vhello` (a VM program) through `vm` (loading vm, with all of `System/Long`, is most of it) | 158,822 | 10.8 ms |
-| `hasm hhello` (Hopper bytecode) | 330,509 | 22.4 ms |
-| `hasm hsieve` (Sieve.hsa, 109 lines) | 787,776 | 53.4 ms |
 | `hvm hhello` (a Hopper program; loading hvm, 13 KB, is most of it) | 312,763 | 21.2 ms |
 | `systest MATH` (Long maths) | 1,495,642 | 101.4 ms |
 | `systest HEAP` (heap stress) | 42,386,101 | 2,874 ms |

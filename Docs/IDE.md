@@ -239,7 +239,7 @@ path, `bin/ls`; `HF3` in the v3 flash).
 ### /bin
 
 The v2 shell's commands (`ls`, `pwd`, `mkdir`, `rmdir`, `rm`, `mv`, `cp`, `cat`, `df`, `diskerr`, `xd`, `time`, `man`) and the
-tools `cc` (and `cc2`, its second half, which `cc` runs), `vasm`, `vm`, `hasm`, `hvm`, `hc` (and `hc2` and `hc3`, which `hc` runs), `edit`, `he`, `receive`, `asm`, `mku`, `int`, `pas` and `turbo` are programs
+tools `cc` (and `cc2`, its second half, which `cc` runs), `vasm`, `vm`, `hvm`, `hvmf`, `edit`, `he`, `receive`, `asm`, `mku`, `int`, `pas` and `turbo` are programs
 in the card's `/bin` ([Shell.md](Shell.md)). The
 IDE builds them from `Applets\Commands` and the tools' folders:
 
@@ -264,16 +264,13 @@ the board, to compile, assemble or read there:
 |---|---|
 | `/usr/src/c` | every `.c` file in `Applets\C\Samples` and `Applets\C\Tools` |
 | `/usr/src/vasm` | every `.vma` file in `Applets\VM\Samples` and `Applets\VM\Tools` |
-| `/usr/src/hasm` | every `.hsa` file in `Applets\Hopper\VM\Samples` (Hopper bytecode, for `hasm`) |
 | `/usr/src/asm` | the benchmarks (`Benchmarks\*.asm`) and samples (`Applets\Asm\Samples`), for `asm` ([Asm.md](Asm.md)) |
 | `/usr/src/int` | the benchmarks in Integer BASIC (`Applets\Int\Samples\*.int`), for `int` ([Int.md](../Applets/Int/Docs/Int.md)) |
 | `/usr/src/pas` | the benchmarks in Pascal (`Applets\Pascal\Samples\*.pas`), for `pas` ([Pas.md](../Applets/Pascal/Docs/Pas.md)) |
-| `/usr/src/hopper` | the Hopper samples (`Applets\Hopper\Samples\*.hs`) and benchmarks (`Benchmarks\*.hs`) ([Hopper.md](Hopper.md)) |
 | `/usr/include/system` | the System units (`Applets\System\*.asm`), which `asm` finds for `uses` |
 | `/usr/include/interface` | the Interface files (`Interface\*.asm`) |
 | `/usr/include/c` | the C runtime (`Applets\C\Runtime\*.asm`), which every program `cc` makes needs ([CC.md](../Applets/C/Docs/CC.md)) |
 | `/usr/include/pas` | the Pascal runtime (`Applets\Pascal\Runtime\*.asm`), which programs `pas` makes use beside the C runtime ([Pas.md](../Applets/Pascal/Docs/Pas.md)) |
-| `/usr/include/hopper` | the board's Hopper root: the library (`Applets\Hopper\Source\System\*.hs`) in `source/system`, so `uses "/Source/System/IO"` finds it ([Hopper.md](Hopper.md)) |
 | `/usr/lib/system`, `/usr/lib/interface`, `/usr/lib/c`, `/usr/lib/pas` | the pre-built images of the large units in the same folders of `/usr/include`, and `/usr/lib/images`, their list ([AsmUnits.md](AsmUnits.md)) |
 | `/usr/man/man1` | the manual's pages (`Docs\Man\man1\*.1`), for `man` ([Shell.md](Shell.md#the-manual)) |
 
@@ -342,8 +339,8 @@ Blink, the sieve, Fibo, Mandelbrot and Interface Age (`crunch`) are there in fou
 doing the same work: `blink.c`, `sieve.c`, `mandel.c` and `crunch.c` in `/usr/src/c` (`cc sieve`),
 `blink.asm`, `sieve.asm`, `fibo.asm`, `mandelbrot.asm` and `crunch.asm` in `/usr/src/asm`
 (`asm sieve.asm sieve`), `blink.vma`, `sieve.vma`, `fibo.vma`, `mandel.vma` and `crunch.vma` in
-`/usr/src/vasm` (`vasm sieve`), and the same five as `.hsa` in `/usr/src/hasm` (`hasm sieve`); then
-type the name in that folder (`hvm sieve` for Hopper's). Their times are in `Benchmarks\README.md`.
+`/usr/src/vasm` (`vasm sieve`); then type the name in that folder. Hopper's versions are built in the
+IDE (F7) and run on the board by `hvm`. Their times are in `Benchmarks\README.md`.
 
 ### Using the applets
 

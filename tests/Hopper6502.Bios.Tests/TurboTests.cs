@@ -399,62 +399,20 @@ public class TurboTests
 
     private const string LoopPascal = "program Loop;\nvar i, j : integer;\nbegin\n  for i := 1 to 4000 do\n  begin\n    j := 0;\n    while j < 1000 do j := j + 1\n  end;\n  WriteLn('done')\nend.\n";
 
+    /// <summary>Hopper is built in the IDE: turbo takes a .hs no more than any other file it does not compile.</summary>
+    [Fact]
+    public void AHopperSourceIsNotTurbos()
+    {
+        var m = Machine();
+        m.Disk.Write("c/hi.hs", Encoding.ASCII.GetBytes("program Hi\n{\n    Hopper() { }\n}\n"), false);
+        Keys(m, "turbo hi.hs\r", "Console 80x30");
+        Keys(m, " ", "Free: ");
+        Keys(m, "C", "file.");
+        Show(m);
+        Assert.Contains("Not a .c or .pas file.", Screen(m).ScreenText());
+    }
+
     /// <summary>pas, asm, edit and turbo in /bin (no cc), the Pascal samples, bad.pas (an error on line 4) and bad.c in /usr/src/pas, the current folder.</summary>
-    private const string BadHopper = "program Bad\n{\n    uses \"/Source/System/IO\"\n    Hopper()\n    {\n        IO.WriteLn(nothing);\n    }\n}\n";
-
-    /// <summary>hc, hc2, hc3, hasm, hvm, he and turbo in /bin; the samples and bad.hs (an error on line 6) in /usr/src/hopper, the current folder.</summary>
-    private static BiosMachine HopperMachine()
-    {
-        var m = Hc2Tests.Card(disk =>
-        {
-            disk.Write("bin/he", Builds.Applet("Editor/he.asm").Image, true);
-            disk.Write("bin/turbo", Builds.Applet("Turbo/turbo.asm").Image, true);
-        }, ("usr/src/hopper/bad.hs", BadHopper));
-        m.Command("cd /usr/src/hopper");
-        return m;
-    }
-
-    [Fact]
-    public void HopperSignsOnAsHopperCompilesAndRuns()
-    {
-        var m = HopperMachine();
-        Keys(m, "turbo hello.hs\r", "Console 80x30");
-        Assert.Equal("Hopper 6502 Hopper           Version 1.0", Screen(m).RowText(1));
-        Keys(m, " ", "Free: ");
-        Keys(m, "C", "Code:  ");
-        var t = Screen(m);
-        Show(m);
-        Assert.Equal("Compiling --> hello", t.RowText(14));
-        int length = m.Disk.Read("usr/src/hopper/hello").Length;
-        Assert.Equal($"Code:  {length} bytes", t.RowText(17));  // hvm's data: no address range
-
-        Keys(m, "R", "-- press a key --");          // built: runs it through hvm
-        t = Screen(m);
-        Show(m);
-        Assert.Contains("Hello, World!", t.ScreenText());
-    }
-
-    [Fact]
-    public void AHopperErrorOpensHeOnItsLine()
-    {
-        var m = HopperMachine();
-        Keys(m, "turbo bad.hs\r", "Console 80x30");
-        Keys(m, " ", "Free: ");
-        Keys(m, "C", "Press <ESC>");
-        var t = Screen(m);
-        Show(m);
-        Assert.StartsWith("/usr/src/hopper/bad.hs(6): ", t.RowText(14));
-        Assert.EndsWith(" Press <ESC>", t.RowText(14));
-        Assert.False(Exists(m, "/usr/src/hopper/bad"));
-
-        Keys(m, "\x1B", "File loaded.");
-        t = Screen(m);
-        Show(m);
-        Assert.Equal(5, t.CursorRow);                   // on line 6
-        Keys(m, "\x0BQ", "Free: ");
-        Assert.StartsWith("/usr/src/hopper/bad.hs(6): ", Screen(m).RowText(14));
-    }
-
     private static BiosMachine PascalMachine()
     {
         var m = PasTests.Board(disk =>
@@ -537,7 +495,7 @@ public class TurboTests
         var m = PascalMachine();
         Keys(m, "turbo crunch.asm\r", "Console 80x30");
         Keys(m, " ", "Free: ");
-        Keys(m, "C", "Not a .c, .pas or .hs file.");
-        Assert.Equal("Not a .c, .pas or .hs file.", Screen(m).RowText(14));
+        Keys(m, "C", "Not a .c or .pas file.");
+        Assert.Equal("Not a .c or .pas file.", Screen(m).RowText(14));
     }
 }

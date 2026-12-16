@@ -24,8 +24,8 @@ public sealed class VasmResult
 }
 
 /// <summary>
-/// The VM assembler: <c>.hsa</c> source to a <see cref="ProgramFile"/>, byte for byte what the
-/// board's <c>vasm</c> writes (<c>Applets/Hopper/VM/hasm.asm</c>). The language is in
+/// The VM assembler: <c>.hsa</c> source to a <see cref="ProgramFile"/>, the program <c>hvm</c> runs; the
+/// IDE's Hopper compiler writes its code as this source. The language is in
 /// <c>Applets/Hopper/VM/Docs/HVM.md</c>.
 /// </summary>
 public static class Hasm

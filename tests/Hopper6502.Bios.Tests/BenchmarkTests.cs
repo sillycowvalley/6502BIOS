@@ -40,10 +40,9 @@ public class BenchmarkTests
     private static BiosMachine HopperMachine()
     {
         var m = new BiosMachine(boot: false);
-        m.Disk.Write("bin/hasm", Builds.Applet("Hopper/VM/hasm.asm").Image, true);
         m.Disk.Write("bin/hvm", Builds.Applet("Hopper/VM/hvm.asm").Image, true);
-        m.Disk.Write("hhello.hsa", Sample("Hopper/VM/Samples/Hello.hsa"), false);
-        m.Disk.Write("hsieve.hsa", Sample("Hopper/VM/Samples/Sieve.hsa"), false);
+        // built by the IDE's Hasm (Hopper is built in the IDE)
+        m.Disk.Write("hhello", Hopper6502.Hopper.Hasm.Assemble(Encoding.ASCII.GetString(Sample("Hopper/VM/Samples/Hello.hsa"))).Program!.ToBytes(), (byte)0x20);
         m.Boot();
         return m;
     }
@@ -95,8 +94,6 @@ public class BenchmarkTests
         Report("vasm vsieve (Sieve.vma, 148 lines)", Measure(m, "vasm vsieve"), Recorded.VasmSieve);
         Report("vhello (a VM program) through vm", Measure(m, "vhello"), Recorded.Vm);
         var h = HopperMachine();
-        Report("hasm hhello", Measure(h, "hasm hhello"), Recorded.Hasm);
-        Report("hasm hsieve (Sieve.hsa, 109 lines)", Measure(h, "hasm hsieve"), Recorded.HasmSieve);
         Report("hvm hhello (a Hopper program)", Measure(h, "hvm hhello"), Recorded.Hvm);
         Report("SYSTEST MATH (Long maths)", Measure(m, "systest MATH"), Recorded.Math);
         Report("SYSTEST HEAP (heap stress)", Measure(m, "systest HEAP"), Recorded.Heap);
@@ -228,8 +225,6 @@ public class BenchmarkTests
         public const long Vasm = 310_121;
         public const long VasmSieve = 876_494;
         public const long Vm = 158_822;
-        public const long Hasm = 330_509;
-        public const long HasmSieve = 787_776;
         public const long Hvm = 312_763;
         public const long Math = 1_495_642;
         public const long Heap = 42_386_101;

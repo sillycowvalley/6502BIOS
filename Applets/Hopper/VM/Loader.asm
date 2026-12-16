@@ -21,9 +21,6 @@ unit Loader
     uses "Objects"
     uses "Lists"
     uses "Services"
-#ifdef DEBUG
-    uses "Debugger"
-#endif
 #ifdef FLOAT
     uses "../../System/Float"
     uses "../../System/FloatAdd"
@@ -262,16 +259,6 @@ unit Loader
         INY
         LDA [fileL], Y
         STA ZP.ACCH
-#ifdef DEBUG
-        LDA imageSizeL                   // for hd's front end
-        STA Debugger.ImageL
-        LDA imageSizeH
-        STA Debugger.ImageH
-        LDA ZP.ACCL
-        STA Debugger.GSizeL
-        LDA ZP.ACCH
-        STA Debugger.GSizeH
-#endif
         LDY #10
         LDA [fileL], Y
         STA fixupsL
@@ -362,16 +349,6 @@ unit Loader
         }
 
         Runtime.Initialize();
-#ifdef DEBUG
-        LDA globalsL
-        STA Debugger.GlobalsL
-        LDA globalsH
-        STA Debugger.GlobalsH
-        LDA #1
-        Args.GetArg();                   // STR = the name, for its map
-        Debugger.Start();
-        if (NC) { return; }
-#endif
         LDA #(onBreak % 256)             // the low byte first: the high byte arms it
         STA Address.BreakVector
         LDA #(onBreak / 256)

@@ -95,14 +95,14 @@ and dates (the board has no clock). The shell's line takes only letters, digits,
 needs other characters is left out too: `grep`'s patterns (`^ $ * [ ] \`; the text is matched as
 it is) and `tail +n`.
 
-The tools `cc` (C: [CC.md](../Applets/C/Docs/CC.md)), `vasm`, `vm`, `hasm` and `hvm` (Hopper's bytecode and its VM: [HVM.md](../Applets/Hopper/VM/Docs/HVM.md)), `hc` (the Hopper compiler: `hc name` makes the program `name` from `name.hs`, through `hc2`, `hc3` and `hasm`, and `hc -r name` runs it too; [Hopper.md](Hopper.md#4-the-compiler-on-the-board)), `edit`, `he` (the editor for Hopper and Hopper Assembly: [HopperEditor.md](HopperEditor.md)), `asm` (Hopper Assembly on the board: [Asm.md](Asm.md)), `mku` (its pre-built units: [AsmUnits.md](AsmUnits.md#made-on-the-board-mku)), `int` (Integer BASIC:
+The tools `cc` (C: [CC.md](../Applets/C/Docs/CC.md)), `vasm`, `vm`, `hvm` and `hvmf` (Hopper's VM, which runs a program the IDE built: [HVM.md](../Applets/Hopper/VM/Docs/HVM.md)), `edit`, `he` (the editor for Hopper and Hopper Assembly: [HopperEditor.md](HopperEditor.md)), `asm` (Hopper Assembly on the board: [Asm.md](Asm.md)), `mku` (its pre-built units: [AsmUnits.md](AsmUnits.md#made-on-the-board-mku)), `int` (Integer BASIC:
 [Int.md](../Applets/Int/Docs/Int.md)) and `turbo` (a Turbo Pascal 3-style menu that edits,
 compiles and runs a C or Pascal program: `man turbo`) are in
 `/bin` too, and `receive`: `receive path` saves what arrives on the serial port as hex digit
 pairs (ended by `.`) as the file `path`; `receive` alone takes the IDE's packed stream of files
 ([IDE.md](IDE.md#the-transfer-format)). Either way a file is saved only once all of it has arrived
 and checks out; Ctrl+C stops it and saves nothing more. The IDE sends files with it. The IDE's Install /usr puts the C samples in `/usr/src/c`, the VM assembly samples in
-`/usr/src/vasm`, Hopper's bytecode samples in `/usr/src/hasm`, the Hopper samples and benchmarks in `/usr/src/hopper` (the library in `/usr/include/hopper`), the benchmarks in `/usr/src/asm`, the units asm uses in `/usr/include`, their
+`/usr/src/vasm`, the benchmarks in `/usr/src/asm`, the units asm uses in `/usr/include`, their
 pre-built images in `/usr/lib` ([AsmUnits.md](AsmUnits.md)) and the manual's pages in `/usr/man/man1` ([IDE.md](IDE.md#usr)).
 
 ## The manual
