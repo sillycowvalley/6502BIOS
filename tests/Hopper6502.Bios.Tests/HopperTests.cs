@@ -40,6 +40,7 @@ public class HopperTests
                 uses "/Source/System/Runtime"
                 uses "/Source/System/Input"
                 uses "/Source/System/Text"
+                uses "/Source/System/FileText"
             {{declarations}}
                 Hopper()
                 {
@@ -803,6 +804,24 @@ public class HopperTests
         // Compare's sign is what matters: the program prints the difference itself
         string signs = System.Text.RegularExpressions.Regex.Replace(output, @"c=(-?\d+)", m => "c=" + Math.Sign(int.Parse(m.Groups[1].Value)));
         Assert.Equal(expected.ToString(), signs);
+    }
+
+    /// <summary>FileText: whole files written and read back, as text and as lines; a missing file is empty.</summary>
+    [Fact]
+    public void WholeFilesRoundTrip()
+    {
+        string text = Run("""
+                    IO.WriteLn(FileText.WriteAllText("a.txt", "one\ntwo\nthree").ToString());
+                    IO.WriteLn("[" + FileText.ReadAllText("a.txt") + "]");
+                    <string> lines = FileText.ReadAllLines("a.txt");
+                    IO.WriteLn(lines.Count.ToString() + " " + lines[0] + "," + lines[1] + "," + lines[2]);
+                    lines.Append("four");
+                    IO.WriteLn(FileText.WriteAllLines("b.txt", lines).ToString());
+                    IO.WriteLn("[" + FileText.ReadAllText("b.txt") + "]");
+                    IO.WriteLn("[" + FileText.ReadAllText("none.txt") + "] " + FileText.ReadAllLines("none.txt").Count.ToString());
+                    IO.WriteLn(FileText.WriteAllText("nowhere/c.txt", "x").ToString());
+            """);
+        Assert.Equal("true\n[one\ntwo\nthree]\n3 one,two,three\ntrue\n[one\ntwo\nthree\nfour\n]\n[] 0\nfalse\n", text);
     }
 
     /// <summary>Input.ReadLn: what is typed, echoed; Backspace takes a character back; Enter ends it.</summary>
