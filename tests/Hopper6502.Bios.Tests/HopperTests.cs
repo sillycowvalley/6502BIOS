@@ -39,6 +39,7 @@ public class HopperTests
                 uses "/Source/System/Path"
                 uses "/Source/System/Runtime"
                 uses "/Source/System/Input"
+                uses "/Source/System/FloatInput"
                 uses "/Source/System/Text"
                 uses "/Source/System/FileText"
                 uses "/Source/System/Trig"
@@ -785,6 +786,84 @@ public class HopperTests
         Assert.Equal(expected.ToString(), Run(body.ToString()));
     }
     private int lastU = 1, lastI = 1, lastB = 1;
+
+    /// <summary>Input's TryParseLong against .NET's int.TryParse (digits, an optional sign): each text's answer and value.</summary>
+    [Fact]
+    public void TryParseLongMatchesDotNet()
+    {
+        string[] texts = { "0", "-0", "+7", "2147483647", "2147483648", "-2147483648", "-2147483649", "99999999999",
+                           "", "-", "+", "12a", " 1", "007", "1-2", "-65536" };
+        var body = new System.Text.StringBuilder("long l = 1;\n");
+        var expected = new System.Text.StringBuilder();
+        long last = 1;
+        foreach (string t in texts)
+        {
+            body.Append($"IO.WriteLn(Input.TryParseLong(\"{t}\", ref l).ToString() + \" \" + l.ToString());\n");
+            bool ok = (t.Length > 0 && (t[0] is '+' or '-' ? t.Length > 1 && t[1..].All(char.IsAsciiDigit) : t.All(char.IsAsciiDigit)))
+                && int.TryParse(t, out int v);
+            int.TryParse(t, out v);
+            if (ok) last = v;
+            expected.Append($"{(ok ? "true" : "false")} {last}\n");
+        }
+        Assert.Equal(expected.ToString(), Run(body.ToString()));
+    }
+
+    /// <summary>
+    /// FloatInput's TryParseFloat: false for what is not a number, and within a millionth of the nearest
+    /// float (the IDE's float.Parse of the same text) for what is.
+    /// </summary>
+    [Fact]
+    public void TryParseFloatIsCloseToDotNet()
+    {
+        string[] numbers = { "0", "1", "-1", "3.14159", "+2.5", ".5", "5.", "0.001", "1e3", "2.5E-3", "-6.02e23", "1.5e-30", "2e30",
+                             "123456789012", "0.000123456789", "1e+2", "340282300000000000000000000000000000000" };
+        string[] refused = { "", "-", ".", "1.2.3", "1e", "e5", "1x", "--1", "1e100", "1e-100x" };
+        var body = new System.Text.StringBuilder("float f = 7.0;\n float d;\n");
+        var expected = new System.Text.StringBuilder();
+        foreach (string t in numbers)
+        {
+            string want = float.Parse(t, System.Globalization.CultureInfo.InvariantCulture).ToString("R", System.Globalization.CultureInfo.InvariantCulture);
+            if (!want.Contains('.') && !want.Contains('E')) want += ".0";
+            body.Append($"IO.Write(FloatInput.TryParseFloat(\"{t}\", ref f).ToString());\n");
+            if (want == "0.0")
+                body.Append("IO.WriteLn((f == 0.0).ToString());\n");
+            else
+                body.Append($"d = (f - {want}) / {want};\n if (d < 0.0) {{ d = -d; }}\n IO.WriteLn((d < 0.000001).ToString());\n");
+            expected.Append("truetrue\n");
+        }
+        foreach (string t in refused)
+        {
+            body.Append($"f = 7.0;\n IO.Write(FloatInput.TryParseFloat(\"{t}\", ref f).ToString());\n IO.WriteLn((f == 7.0).ToString());\n");
+            expected.Append("falsetrue\n");
+        }
+        Assert.Equal(expected.ToString(), Run(body.ToString()));
+    }
+
+    /// <summary>A ref long and a ref float: locals, globals, and a ref handed on.</summary>
+    [Fact]
+    public void RefsOfLongAndFloat()
+    {
+        Assert.Equal("-2 200001 200003 1.5 2.5\n", Run("""
+            long x = 100000;
+            long y = -2;
+            Swap(ref x, ref y);
+            Add(ref total, y);
+            Twice(ref total);
+            Twice(ref y);
+            float f = 3.0;
+            Half(ref f);
+            scale = 5.0;
+            Half(ref scale);
+            IO.WriteLn(x.ToString() + " " + y.ToString() + " " + total.ToString() + " " + f.ToString() + " " + scale.ToString());
+            """, """
+                long total;
+                float scale;
+                Swap(ref long a, ref long b) { long t = a; a = b; b = t; }
+                Add(ref long sum, long v) { sum = sum + v; sum += 1; }
+                Twice(ref long sum) { Add(ref sum, sum); }
+                Half(ref float x) { x = x / 2.0; }
+            """));
+    }
 
     /// <summary>Text's members against .NET's (ordinal), each on texts at the edges.</summary>
     [Fact]

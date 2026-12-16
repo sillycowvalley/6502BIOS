@@ -904,7 +904,7 @@ unit Gen
         LDA [x], Y
         TAX
         LDA varRef, X
-        if (NZ) { LDA #OpCodes.OpCode.PUSHRL loadSlot(); return; }
+        if (NZ) { LDA #OpCodes.OpCode.PUSHRL LDY #OpCodes.ExtOpCode.PUSHRLL refSlot(); return; }
         LDA varType, X
         PHX
         PHA
@@ -920,11 +920,42 @@ unit Gen
         loadSlot();
     }
 
+    // the ref variable X loaded or stored through: A the instruction for one slot, Y the EXT one
+    // for two (a long's or a float's)
+    refSlot()
+    {
+        PHA
+        PHY
+        PHX
+        LDA varType, X
+        Types.Slots();
+        PLX
+        CMP #2
+        if (Z)
+        {
+            PLA
+            PLY
+            LDY #1
+            STY Emit.OpExt
+            slotOp();
+            return;
+        }
+        PLY
+        PLA
+        loadSlot();
+    }
+
     // the instruction A with the slot of variable X
     loadSlot()
     {
-        STA Emit.OpByte
         STZ Emit.OpExt
+        slotOp();
+    }
+
+    // the instruction A (behind EXT if Emit.OpExt) with the slot of variable X
+    slotOp()
+    {
+        STA Emit.OpByte
         LDA varPart, X
         STA Emit.Part1
         LDA varSlot, X
@@ -1676,7 +1707,7 @@ unit Gen
     Store()
     {
         LDA varRef, X
-        if (NZ) { LDA #OpCodes.OpCode.STRL loadSlot(); return; }
+        if (NZ) { LDA #OpCodes.OpCode.STRL LDY #OpCodes.ExtOpCode.STRLL refSlot(); return; }
         LDA varType, X
         PHX
         PHA

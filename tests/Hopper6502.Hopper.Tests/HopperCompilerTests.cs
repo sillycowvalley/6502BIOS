@@ -107,10 +107,24 @@ public class HopperCompilerTests
     [InlineData("long l = 1;\n int n = 2;\n l = l << n;", "PUSHLL 0\n    PUSHL 2\n    SHLL")]
     [InlineData("long l = 1;\n l = l >> 31;", "PUSHLL 0\n    PUSHIB 31\n    SHRL")]
     [InlineData("long l = long(0xFF) << 24;", "PUSHI 65280\n    PUSHI0\n    STLL 0")]
+    [InlineData("long l = 1;\n Bump(ref l);", "PUSHLA 0\n    CALL Probe.Bump")]
     public void LiteralsTakeTheirTypeFromContext(string body, string code)
     {
-        string vasm = System.Text.RegularExpressions.Regex.Replace(Compiles(body).Hasm, "    ;[^\n]*", "");
+        string vasm = System.Text.RegularExpressions.Regex.Replace(Compiles(body, "    Bump(ref long n) { n = n + 1; }").Hasm, "    ;[^\n]*", "");
         Assert.Contains(code, vasm);
+    }
+
+    /// <summary>A ref long or float is one slot, the variable's place; PUSHRLL and STRLL go through it.</summary>
+    [Fact]
+    public void ARefOfTwoSlotsTakesOne()
+    {
+        string vasm = Compiles("long l = 1;\n float f = 1.0;\n Scale(ref l, 3, ref f);",
+            "    Scale(ref long n, int by, ref float f) { n = n * by; f = f * 2.0; }").Hasm;
+        Assert.Contains("PUSHRLL 2", vasm);         // n: past by (slot 1) and f (slot 0)
+        Assert.Contains("STRLL 2", vasm);
+        Assert.Contains("PUSHRLL 0", vasm);
+        Assert.Contains("RET 3", vasm);             // three arguments, a slot each
+        Refused("string s;\n Take(ref s);", "a ref parameter of this type is not supported yet", "    Take(ref string s) { }");
     }
 
     [Theory]

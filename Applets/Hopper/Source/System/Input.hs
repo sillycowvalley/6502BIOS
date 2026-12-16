@@ -2,9 +2,9 @@ unit Input
 {
     // Reading what is typed (Reggie's IO.ReadLn and the value types' TryParse): a unit a program
     // names itself, so a program that does not read input compiles as it did (the board's compiler
-    // reads every unit a program uses on every compile). TryParse's three are named for their type:
-    // decimal digits, an int's with an optional '+' or '-'; false, and the ref left as it was, for
-    // anything else or a number out of range.
+    // reads every unit a program uses on every compile). TryParse's four are named for their type:
+    // decimal digits, an int's and a long's with an optional '+' or '-'; false, and the ref left as
+    // it was, for anything else or a number out of range. A float's is FloatInput's.
     uses "/Source/System/IO"
 
     // A line typed at the console, echoed as it comes: Enter ends it (not in it), Backspace takes
@@ -122,6 +122,47 @@ unit Input
             return false;
         }
         returnValue = byte(value);
+        return true;
+    }
+
+    bool TryParseLong(string content, ref long returnValue)
+    {
+        uint length = content.Length;
+        uint start = 0;
+        bool negative = false;
+        if ((length > 0) && ((content[0] == '-') || (content[0] == '+')))
+        {
+            negative = content[0] == '-';
+            start = 1;
+        }
+        if (start == length)
+        {
+            return false;
+        }
+        long value = 0;         // the number negated, so -2147483648 fits
+        for (uint i = start; i < length; i++)
+        {
+            char c = content[i];
+            if ((c < '0') || (c > '9'))
+            {
+                return false;
+            }
+            long digit = uint(c) - 48;
+            if ((value < -214748364) || ((value == -214748364) && (digit > 8)))
+            {
+                return false;
+            }
+            value = value * 10 - digit;
+        }
+        if (!negative)
+        {
+            if (value == -2147483647 - 1)
+            {
+                return false;
+            }
+            value = -value;
+        }
+        returnValue = value;
         return true;
     }
 }

@@ -28,7 +28,7 @@ public sealed partial class HopperCompiler
         {
             var p = m.Params[j];
             string slot = "@" + offset;
-            offset += p.Type.Slots;
+            offset += p.IsRef ? 1 : p.Type.Slots;
             scopes[0][p.Name] = new Variable(p.Name, p.Type, slot, p.IsRef, true);
             named.Add(scopes[0][p.Name]);
             if (p.Type.IsObject && !p.IsRef) objectSlots.Add(slot);
@@ -144,7 +144,7 @@ public sealed partial class HopperCompiler
         switch (named)
         {
             case VariableNamed { Variable: var v }:
-                if (v.IsRef) e.Op(OpCode.STRL, v.Slot);
+                if (v.IsRef) e.Op(v.Type.Slots == 2 ? OpCode.STRLL : OpCode.STRL, v.Slot);
                 else if (v.Type.IsObject) e.Op(OpCode.STLR, v.Slot);
                 else e.Op(v.Type.Slots == 2 ? OpCode.STLL : OpCode.STL, v.Slot);
                 break;

@@ -321,6 +321,33 @@ public class Hc2Tests
                 }
             }
             """,
+        ["longrefs"] = """
+            program LongRefs
+            {
+                uses "/Source/System/System"
+                uses "/Source/System/IO"
+                long total;
+                float scale;
+                Swap(ref long a, ref long b) { long t = a; a = b; b = t; }
+                Add(ref long sum, long v) { sum = sum + v; sum += 1; }
+                Twice(ref long sum, int n) { Add(ref sum, sum); }
+                Half(ref float x) { x = x / 2.0; }
+                Hopper()
+                {
+                    long x = 100000;
+                    long y = -2;
+                    Swap(ref x, ref y);
+                    Add(ref total, y);
+                    Twice(ref total, 1);
+                    Twice(ref y, 2);
+                    float f = 3.0;
+                    Half(ref f);
+                    scale = 5.0;
+                    Half(ref scale);
+                    IO.WriteLn(x.ToString() + " " + y.ToString() + " " + total.ToString() + " " + f.ToString() + " " + scale.ToString());
+                }
+            }
+            """,
     };
 
     /// <summary>hc -r builds the program, then runs it through hvm.</summary>
@@ -339,6 +366,7 @@ public class Hc2Tests
     [InlineData("enums")]
     [InlineData("properties")]
     [InlineData("refs")]
+    [InlineData("longrefs")]
     [InlineData("switches")]
     public void Hc2CompilesWhatTheIdeCompiles(string name)
     {

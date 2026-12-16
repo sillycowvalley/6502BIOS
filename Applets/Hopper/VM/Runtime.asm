@@ -124,7 +124,7 @@ unit Runtime
             LDA extJumps, Y
             STA extTable, Y
             INY
-            CPY # (ExtOpCode.SCMP + 2)
+            CPY # (ExtOpCode.STRLL + 2)
             if (Z) { break; }
         }
         LDA #0x6C                // JMP [abs]
@@ -1630,6 +1630,80 @@ SHRL:
 SCMP:
             STY PCY
             Objects.Compare();
+            LDY PCY
+            Next();
+PUSHRLL:
+            // a ref to a long or float: its two slots (the low word's index), or its four bytes
+            localSlot();
+            LDA VSLO, Y
+            STA T0
+            LDA VSHI, Y
+            STA T1
+            DEX
+            DEX
+            LDA T1
+            if (Z)               // a slot
+            {
+                LDY T0
+                LDA VSLO, Y
+                STA VSLO, X
+                LDA VSHI, Y
+                STA VSHI, X
+                LDA VSLO1, Y
+                STA VSLO1, X
+                LDA VSHI1, Y
+                STA VSHI1, X
+            }
+            else
+            {
+                LDA [T0]
+                STA VSLO, X
+                LDY #1
+                LDA [T0], Y
+                STA VSHI, X
+                INY
+                LDA [T0], Y
+                STA VSLO1, X
+                INY
+                LDA [T0], Y
+                STA VSHI1, X
+            }
+            LDY PCY
+            Next();
+STRLL:
+            localSlot();
+            LDA VSLO, Y
+            STA T0
+            LDA VSHI, Y
+            STA T1
+            if (Z)               // a slot
+            {
+                LDY T0
+                LDA VSLO, X
+                STA VSLO, Y
+                LDA VSHI, X
+                STA VSHI, Y
+                LDA VSLO1, X
+                STA VSLO1, Y
+                LDA VSHI1, X
+                STA VSHI1, Y
+            }
+            else
+            {
+                LDA VSLO, X
+                STA [T0]
+                LDY #1
+                LDA VSHI, X
+                STA [T0], Y
+                INY
+                LDA VSLO1, X
+                STA [T0], Y
+                INY
+                LDA VSHI1, X
+                STA [T0], Y
+            }
+            INX
+            INX
             LDY PCY
             Next();
 WIDEN:
