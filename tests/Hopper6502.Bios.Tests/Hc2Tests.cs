@@ -351,6 +351,20 @@ public class Hc2Tests
     }
 
     /// <summary>hc on the board makes the program the IDE made: its hasm source line for line, its bytes.</summary>
+    /// <summary>
+    /// The library's members that no sample uses, in programs of their own (tests/TestData/Hopper):
+    /// hc compiles each to the IDE's instructions.
+    /// </summary>
+    [Theory]
+    [InlineData("Input.hs")]
+    public void HcCompilesTheLibraryAsTheIde(string file)
+    {
+        string path = TestPaths.Repo(Path.Combine("tests", "TestData", "Hopper", file));
+        string name = Path.GetFileNameWithoutExtension(file).ToLowerInvariant();
+        var ide = HopperCompiler.Compile(path, new HopperOptions { Root = TestPaths.Repo("Applets/Hopper") });
+        SameAsTheIde(name, ide, Card(("usr/src/hopper/" + name + ".hs", File.ReadAllText(path))));
+    }
+
     private void SameAsTheIde(string name, HopperResult ide, BiosMachine m)
     {
         Assert.True(ide.Success, string.Join("\n", ide.Messages));

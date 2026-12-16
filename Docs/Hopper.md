@@ -83,8 +83,8 @@ The original Hopper's Minimal library worked this way, which is how its 6502 VM 
 | Unit | Has | Services |
 |---|---|---|
 | `System` | Brings the value types' units, `String` and `Diagnostics` (Reggie A41); `Arguments`, `CurrentDirectory` (read only) | `ArgCount`, `ArgGet`, `CurrentDirectory` |
-| `IO` | `Write`, `WriteLn`, `Read`, `ReadLn`, `IsAvailable`, `IsBreak` on the serial console | The writes and reads |
-| `Char`, `Bool`, `Byte`, `Int`, `UInt`, `Long` | Conversions, `ToString`, `TryParse`, `Abs`, `Min`, `Max` | `ToString` of `int`, `uint`, `long` |
+| `IO` | `Write`, `WriteLn`, `Read`, `ReadLn` (a line, echoed; Backspace takes a character back), `IsAvailable`, `IsBreak` on the serial console | The writes and reads (`ReadLn` is Hopper code over `Read`) |
+| `Char`, `Bool`, `Byte`, `Int`, `UInt`, `Long` | Conversions, `ToString`, `TryParse` (decimal: `Byte`, `Int` with a sign, `UInt`; false and the `ref` left as it was for anything else or out of range), `Abs`, `Min`, `Max` | `ToString` of `int`, `uint`, `long` |
 | `Float` | `ToString` (6 digits, the final zeros dropped; or with the digits given), `Pi`, `Abs`, `Min`, `Max`, `Sqrt`, `Radians`, `Degrees` | `FloatToString`; the arithmetic is instructions ([§2.8](#28-the-optional-float-part)) |
 | `String` | `Length`, indexing, `+`, `Append`, `Substring`, `IndexOf`, `Trim`, `ToUpper` ... | `Length`, append, compare; the rest in Hopper |
 | `Array`, `List` | `Count`, `Append`, `Insert`, `Remove`, `Clear`, `Contains` | The list instructions ([§2.4](#24-instructions)) |
@@ -95,8 +95,8 @@ The original Hopper's Minimal library worked this way, which is how its 6502 VM 
 | `Runtime` | `Chain(line)`: a command line the shell runs after the program | `Chain` |
 | `Memory` | `Available`, `ReadByte`, `WriteByte`, `ReadWord`, `WriteWord` | `MemAvailable`; the reads and writes are instructions |
 
-Built (stage 1): `System`, `IO` (not `ReadLn`), `Char`, `Bool`, `Byte`, `Int`, `UInt`, `Long` (not
-`TryParse`), `String` (`Length`, indexing, `+`, `IsEmpty`, `StartsWith`, `Substring`), `Diagnostics`
+Built (stage 1): `System`, `IO`, `Char`, `Bool`, `Byte`, `Int`, `UInt`, `Long` (not `TryParse`: a
+`ref long` is not supported yet), `String` (`Length`, indexing, `+`, `IsEmpty`, `StartsWith`, `Substring`), `Diagnostics`
 (`Die`), `Time`, `MCU`, `Memory`. Built (stage 2): `File`, `Directory`, `Path`, `Runtime` (`Chain`),
 `System.Arguments` and `System.CurrentDirectory`.
 
