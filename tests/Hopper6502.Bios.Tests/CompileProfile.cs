@@ -290,3 +290,32 @@ public class CompileProfileTests
         File.WriteAllText(Path.Combine(folder, $"profile-{name}.md"), report);
     }
 }
+
+/// <summary>
+/// The .asm cc writes for every C sample and C test program, saved for comparing two versions of
+/// cc (a change to cc's speed must not change a byte of it). Runs only when HOPPER6502_CC_OUTPUT
+/// names a folder: each NAME.asm is written there.
+/// </summary>
+public class CompileOutputTests
+{
+    public static IEnumerable<object[]> Programs() =>
+        Directory.GetFiles(TestPaths.Repo(Path.Combine("Applets", "C", "Samples")), "*.c")
+            .Concat(Directory.GetFiles(TestPaths.Repo(Path.Combine("tests", "TestData", "C")), "*.c"))
+            .OrderBy(f => f, StringComparer.Ordinal).Select(f => new object[] { f });
+
+    [Theory]
+    [MemberData(nameof(Programs))]
+    public void SaveAsm(string cFile)
+    {
+        string? folder = Environment.GetEnvironmentVariable("HOPPER6502_CC_OUTPUT");
+        if (string.IsNullOrEmpty(folder)) return;
+        string name = Path.GetFileNameWithoutExtension(cFile).ToLowerInvariant();
+        var c = CcTests.Card(cFile, null, true);
+        CcTests.Compile(c, name);
+        Directory.CreateDirectory(folder);
+        byte[] asm;
+        try { asm = c.Disk.Read("c/" + name + ".asm"); }
+        catch (Exception e) { asm = Encoding.ASCII.GetBytes("no .asm: " + e.Message); }
+        File.WriteAllBytes(Path.Combine(folder, name + ".asm"), asm);
+    }
+}

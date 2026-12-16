@@ -65,12 +65,14 @@ unit AsmOut
 
     // the window: the slots in order (oldest first; the one after the last is the line being made)
     const byte[] winOrd   = { 0, 24, 48, 72, 96, 120, 144, 168, 192, 216 };
-    const byte[] winVars  = { 0, 0, 0, 0, 0 };
+    const byte[] winVars  = { 0, 0, 0, 0, 0, 0, 0 };
     const byte wCount     = 0;            // lines in the window
     const byte wPin       = 1;            // the next line comes after a branch
     const byte wDirect    = 2;            // the line being made is written as it comes
     const byte wI         = 3;            // emit's place
     const byte wE         = 4;            // and end
+    const byte wPos       = 5;            // the line being made: where its next character goes
+    const byte wEnd       = 6;            // and where it would be too long
     const byte[] Touched  = { 0 };        // not 0 once a line that may change C (or a jump in) has come (AsmGen clears it)
     // while the rules run (no BIOS call then)
     const byte oN         = ZP.M0;        // the newest line's slot
@@ -169,78 +171,80 @@ unit AsmOut
     // Writes the character in A (a line: into the window). Preserves: X, Y
     Char()
     {
-        PHX
-        PHY
         CMP #0x0A
-        if (Z)
-        {
-            NewLine();
-        }
+        if (Z) { NewLine(); return; }
+        PHY
+        LDY winVars+wDirect
+        if (NZ) { put(); }
         else
         {
-            PHA
-            LDA winVars+wDirect
-            if (NZ)
+            LDY lineStart
+            if (NZ) { startLine(); }
+            LDY winVars+wPos            // the character's place in the window
+            CPY winVars+wEnd
+            if (Z)
             {
+                // too long for the window: written as it comes
+                PHX
+                PHA
+                goDirect();
                 PLA
                 put();
+                PLX
             }
             else
             {
-                LDX winVars+wCount
-                LDY winOrd, X           // the line being made
-                LDA lineStart
-                if (NZ)
-                {
-                    STZ lineStart
-                    INY
-                    INY
-                    LDA #0
-                    STA [winPtr], Y     // sFlags
-                    LDA depth
-                    INY
-                    STA [winPtr], Y     // sDepth
-                    INY
-                    LDA #0
-                    STA [winPtr], Y     // sLen
-                    LDY winOrd, X
-                }
-                INY
-                INY
-                INY
-                INY
-                LDA [winPtr], Y         // sLen
-                CMP #maxText
-                if (Z)
-                {
-                    // too long for the window: written as it comes
-                    goDirect();
-                    PLA
-                    put();
-                }
-                else
-                {
-                    INC A
-                    STA [winPtr], Y
-                    PHA                 // Y + the new length: the character's place
-                    TYA
-                    TSX
-                    CLC
-                    ADC 0x0101, X
-                    TAY
-                    PLA
-                    PLA
-                    STA [winPtr], Y
-                }
+                STA [winPtr], Y
+                INC winVars+wPos
             }
         }
         PLY
-        PLX
+    }
+
+    // The first character of a line (A, kept): its slot's flags and depth, and where its
+    // characters go (wPos, up to wEnd; its sLen is set when it ends, setLen). Munts: Y
+    startLine()
+    {
+        PHA
+        STZ lineStart
+        LDY winVars+wCount
+        LDA winOrd, Y
+        INC A
+        INC A
+        TAY                             // sFlags
+        LDA #0
+        STA [winPtr], Y
+        INY
+        LDA depth
+        STA [winPtr], Y                 // sDepth
+        INY
+        INY
+        STY winVars+wPos                // sText
+        TYA
+        CLC
+        ADC #maxText
+        STA winVars+wEnd
+        PLA
+    }
+
+    // The line being made: its sLen, from wPos. Munts: A, X, Y
+    setLen()
+    {
+        LDX winVars+wCount
+        LDA winOrd, X
+        CLC
+        ADC #sLen
+        TAY
+        EOR #0xFF                       // wPos - (sLen's place + 1)
+        CLC
+        ADC winVars+wPos
+        STA [winPtr], Y
     }
 
     // The line being made goes out as it is (indent and text so far) and the rest as it comes.
     goDirect()
     {
+        setLen();
         flushWin();
         LDX winVars+wCount
         LDA winOrd, X
@@ -296,7 +300,7 @@ unit AsmOut
         }
         else
         {
-            LDX winVars+wCount
+            setLen();                   // X = wCount
             LDY winOrd, X
             parse();
             LDX winVars+wCount
@@ -393,51 +397,55 @@ unit AsmOut
         put();
     }
 
-    // Writes the line in slot A: its indent, then its text.
+    // Writes the line in slot A: its indent, then its text. Munts: A, X, Y
     emitText()
     {
-        STA winVars+wI
         CLC
         ADC #sDepth
         TAY
-        LDA [winPtr], Y
+        LDA [winPtr], Y                 // sDepth
         ASL A
         ASL A
-        if (NZ)
-        {
-            STA outTemp
-            loop
-            {
-                LDA #' '
-                put();
-                DEC outTemp
-                if (Z) { break; }
-            }
-        }
-        LDA winVars+wI
-        CLC
-        ADC #sLen
-        TAY
-        LDA [winPtr], Y
-        if (Z) { return; }
-        CLC
-        ADC winVars+wI
-        ADC #sText
+        TAX                             // X = the spaces
+        INY
+        LDA [winPtr], Y                 // sLen
         STA winVars+wE
-        LDA winVars+wI
-        CLC
-        ADC #sText
-        STA winVars+wI
+        INY
+        STY winVars+wI                  // sText
+        LDY outCount
         loop
         {
+            DEX
+            if (MI) { break; }
+            LDA #' '
+            STA [outBuffer], Y
+            INY
+            if (Z) { flushX(); }
+        }
+        LDX winVars+wE
+        loop
+        {
+            DEX
+            if (MI) { break; }
+            STY outCount
             LDY winVars+wI
             LDA [winPtr], Y
-            put();
             INC winVars+wI
-            LDA winVars+wI
-            CMP winVars+wE
-            if (Z) { break; }
+            LDY outCount
+            STA [outBuffer], Y
+            INY
+            if (Z) { flushX(); }
         }
+        STY outCount
+    }
+
+    // The buffer is full (Y went round to 0): to the file. Preserves: X. Out: Y = 0
+    flushX()
+    {
+        PHX
+        flushFull();
+        PLX
+        LDY #0
     }
 
     // The line in slot Y: its sKind, sMask and fIndirect (fPinned is kept).
