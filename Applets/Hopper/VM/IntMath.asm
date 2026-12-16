@@ -1,5 +1,6 @@
 unit IntMath
 {
+    friend Runtime;
     // The VM's 16-bit multiply and divide, checked (Applets/Hopper/VM/Docs/HVM.md): the second value op
     // the top, the result in the second's place, X one up. Y is not kept (the handler keeps it in
     // PCY). Scratch: ZP.TOP, ZP.NEXT, ZP.ACC, T2 (the signs).
@@ -152,6 +153,12 @@ unit IntMath
     MulSigned()
     {
         load();
+        mulSigned();
+    }
+
+    // MulSigned with NEXT and TOP loaded and X at the result's place (MULLL's way in)
+    mulSigned()
+    {
         absolutes();
         multiply();
         if (C) { Runtime.Overflow(); }
@@ -189,6 +196,13 @@ unit IntMath
     {
         STA Runtime.T3
         load();
+        divide();
+    }
+
+    // Divide with T3 the kind, NEXT and TOP loaded and X at the result's place (DIVLL's and
+    // DIVIB's way in)
+    divide()
+    {
         LDA ZP.TOP0
         ORA ZP.TOP1
         if (Z) { Runtime.DivisionByZero(); }

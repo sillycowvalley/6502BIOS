@@ -1576,6 +1576,16 @@ unit Stmt
         Gen.Down();
         LDA #1
         Gen.JumpIf();
+        TSX                         // INCL x and JLELI x: one INCJLELI (Emitter.FuseLoopStep)
+        LDA 0x0104, X
+        STA Emit.LabelL
+        LDA 0x0103, X
+        STA Emit.LabelH             // test
+        LDA 0x0102, X
+        STA Emit.Value1L
+        LDA 0x0101, X
+        STA Emit.Value1H            // end
+        Emit.FuseLoopStep();
         PLA
         STA ZP.ACCH
         PLA

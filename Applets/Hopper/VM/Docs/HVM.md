@@ -29,8 +29,8 @@ so it runs by its name alone.
 
 | Part | Bytes |
 |---|---:|
-| `hvm` | 13,842 |
-| `hvmf` | 17,744 |
+| `hvm` | 14,042 |
+| `hvmf` | 17,944 |
 | `hasm` | 5,917 |
 
 ## The machine
@@ -241,6 +241,10 @@ is on the right; *s* is the second value, *t* the top. "Checked": a result out o
 | `0xD6` | `PADDUI` | l b | The same, checked `uint` |
 | `0xD8` | `PSUBI` | l b | Pushes local *l* - *b*, checked `int` |
 | `0xDA` | `PSUBUI` | l b | The same, checked `uint` |
+| `0xF4` | `MULLL` | l l | The first local times the second, pushed (`PUSHL2` and `MUL`) |
+| `0xF6` | `DIVLL` | l l | The first local over the second, pushed (`PUSHL2` and `DIV`) |
+| `0xF8` | `DIVIB` | b | *t* / *b* (`PUSHIB` and `DIV`) |
+| `0xFA` | `INCJLELI` | l w r | `INCL` *l*, then `JLELI` *l w r*: a for loop's step and test (its entry tests first, `JGTLI` to the loop's end) |
 | `0xFE` | `EXT` | n | The instruction *n* of the second table, below |
 
 Behind `EXT`:
