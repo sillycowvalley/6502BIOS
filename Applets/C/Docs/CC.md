@@ -36,7 +36,7 @@ there (turbo makes it before a compile), cc, cc2 and asm also write their error 
 
 The `Lexer`, `Parser` and `AST` units build the tree (in `cc`); `AsmGen.asm` writes the program
 through `AsmOut.asm`, which tidies it as it goes ([below](#the-peephole-window)) (in `cc2`). The
-`.asm` it writes can be read and changed. `cc` is 7.9 KB (8,086 bytes), `cc2` 19.0 KB (19,410).
+`.asm` it writes can be read and changed. `cc` is 9.2 KB (9,405 bytes), `cc2` 19.7 KB (20,200).
 
 ## Two programs
 
@@ -49,7 +49,10 @@ tables get the room the other half's code would take. They meet at `Tree.treePag
   the header of the heap's last free block, as `NAME.ast` beside the source (the block holds the
   tree's root, the heap's free list and the name table, below), and chains to `cc2 NAME.c`.
   Before it saves, it marks the `*`, `/` and `%` that can be unsigned
-  ([below](#unsigned-arithmetic)).
+  ([below](#unsigned-arithmetic)), and makes each `f++` or `f--` on a `float` whose value is not
+  used (a statement, a `for`'s next) the tree `f += 1.0` makes, `f = f + 1.0` (`- 1.0`), so cc2
+  writes it as any float add; one whose value is used (`y = f++`) stays, and cc2 refuses it
+  (error 0x0C). This costs `cc` 0.45 KB (its `AST.FindVariable`) and `cc2` nothing.
 - `cc2` loads `NAME.ast` back to the same address before it takes anything from the heap, so every
   pointer in the tree holds as it is, takes back the root and the free list, and gives the pages
   below `treePage` to the heap as one free block. It deletes `NAME.ast` when it is done, whether it
@@ -66,7 +69,7 @@ once, not at each use, and two names are the same if their addresses are: cc2's 
 needs to be. The largest program: `fmandel.c` with 58 more functions of 8 lines each compiles (59
 run `cc2` out of memory); with a copy of each name at each use, 51 did, and as one program cc took
 40 (`CcTests.ALargeProgramFits` compiles 58).
-`cc hello` takes 0.20 s, 0.02 s more than as one program (the second load and the tree's file).
+`cc hello` takes 0.21 s, 0.02 s more than as one program (the second load and the tree's file).
 
 ## Speed
 
@@ -234,7 +237,7 @@ loop, both sides of a `+`, arguments that are calls, a frame), `CcTests.FiboKeep
 - Globals are in zero page from `0x70` (as wide as their type), then the functions' variables, up to
   `0xDF`.
 - `const` numbers are written where they are used; a `const char*` is a `const string cname`.
-- A `float` is 4 bytes, like a `long`, and moves the same way; its operations are calls
+- A `float` (or `double`, the same type) is 4 bytes, like a `long`, and moves the same way; its operations are calls
   (`CFloat.Mul` ...) with the left side in `ZP.NEXT` and the right in `ZP.TOP`. A float literal
   becomes its IEEE bytes when cc compiles (an integer where a float is wanted too), and `-x`
   flips the sign bit.
@@ -512,11 +515,29 @@ Tests: `tests/Hopper6502.Bios.Tests/OledUnitTests.cs`.
 
 ## Open issues
 
-- `*`, `/` and `%` load their left side into `ZP.TOP` and then move it to `ZP.NEXT` (the
-  peephole window loads a variable or a constant straight into `ZP.NEXT`).
-- `p[i]` with an `int` index outside a pointer loop adds `p + i` into `ZP.TOP` each time.
-- A pointer loop keeps one array: `b[v]` beside `a[v]` uses `v = p - a`. Loops over `int`
-  pointers or `char` variables, and loops whose bound changes, keep their index.
+- A `long` `*`, `/`, `%`, or a float's `+ - * /` or compare, on two simple operands loads the
+  left one into `ZP.TOP` before `ZP.NEXT`, and the four `LDA x`, `STA ZP.TOPk` stay: they are out
+  of the peephole window when `ZP.TOP` is stored again (an `int`'s two are inside it and go). Each
+  costs 16 bytes and 24 cycles, of about 780 for a float multiply and 390 for an add: in the
+  samples' output 5 in `fmandel.c` (all in its inner loop: about 3% of its time, 80 bytes), 2 each
+  in `snake.c` and `pong.c` (their `random()`: 32 bytes), none in `sieve.c`, `mandel.c`, `crunch.c`
+  or `Fibo.c`. Loading the left side straight into `ZP.NEXT` takes about 40 bytes of `cc2`, which
+  has 24 to spare below `Tree.treePage`: it would move `treePage` up a page, 256 bytes less for
+  the tree.
+- `p[i]` with an `int` index outside a pointer loop adds `p + i` into `ZP.TOP` each time (13 bytes,
+  20 cycles, then `LDA [ZP.TOP]`; with the high byte added and `Y` = the low byte it is no
+  shorter). The samples, tools and tests have 16: `snake.c` 9, `HexDump.c` 4, `recursion.c` 2 and
+  `mandel.c`'s `glyphs[n]`, once a character (1,975 times); none in a benchmark's loop.
+- A pointer loop keeps one array: `b[v]` beside `a[v]` uses `v = p - a`. No sample has such a loop
+  that runs more than a few steps (`snake.c` sets up `sx` and `sy` in one, 3 steps a game); a
+  second pointer would need its own planning in `cc2` (pointer loops took 3.8 KB). Loops over
+  `int` pointers or `char` variables, and loops whose bound changes, keep their index.
+- Small functions are not inlined. The samples' smallest are 18 instructions called from 2
+  places (`pong.c`'s `newGame`, `snake.c`'s `abs`), where a copy at each call would be larger; 7
+  functions in `snake.c` and `pong.c` are called once (a `JSR` and `RTS` each: 4 bytes and 12
+  cycles a call, none in a loop that matters); the benchmarks are one `main` (`sieve.c`, `mandel.c`,
+  `crunch.c`) or recursive (`Fibo.c`). Inlining needs each argument mapped to the callee's
+  parameters in `cc2`, far more than its 24 spare bytes.
 - The peephole window sees only straight runs of plain instructions: nothing across a block,
   label or call. In the samples' output almost nothing would gain: a call takes A or may change
   what was stored, a label is always reached by a branch, and a block's end joins two ways in.
@@ -565,6 +586,6 @@ Capture, `tests/TestData/C/features.c`, `loops.c` (pointer loops and the loops b
 `conds.c` (`&&`, `||` and `!` as branches and as values),
 `mul.c` and `mulcall.c` (multiplies by constants, inline and through `CMath`), `carry.c` (adds
 and subtracts that carry into a high byte), `signs.c` (the unsigned routines only where both
-sides are known not negative),
+sides are known not negative), `fsteps.c` (`++` and `--` on floats, `double`),
 signed ints, blink, main's arguments, the two programs: `TreePage`, `ALargeProgramFits`, an error in
 either half stopping the chain), `OledTests.cs`, and the benchmarks.

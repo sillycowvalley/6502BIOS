@@ -613,6 +613,32 @@ public class CcTests
         Assert.DoesNotContain(m.Disk.AllFiles(), f => f.Path == "/c/big.ast");
     }
 
+    /// <summary>
+    /// tests/TestData/C/fsteps.c: ++ and -- on a float whose value is not used (cc makes f = f + 1.0),
+    /// on a local, a global, a parameter, in a for's next and under an if, and double as float.
+    /// A float's ++ whose value is used is still refused (not implemented).
+    /// </summary>
+    [Fact]
+    public void FloatSteps()
+    {
+        var m = Card(TestPaths.Repo(Path.Combine("tests", "TestData", "C", "fsteps.c")),
+            ("c/fvalue.c", "void main() {\n    float f;\n    float y;\n    f = 1.5;\n    y = f++;\n}\n"));
+        Build(m, "fsteps");
+        string text = Run(m, "/c/fsteps");
+        log.WriteLine(text);
+        Assert.Equal(
+            "inc 2.50\n" +
+            "dec 0.50\n" +
+            "global -1.00 twice 0.00\n" +
+            "loop 4.00 4\n" +
+            "0.5 1.5 2.5 next\n" +
+            "if 2.50\n", text);
+        text = Compile(m, "fvalue");
+        log.WriteLine(text);
+        Assert.Contains("Error: 0x0C", text);
+        Assert.DoesNotContain("Wrote", text);
+    }
+
     [Fact]
     public void Floats()
     {
