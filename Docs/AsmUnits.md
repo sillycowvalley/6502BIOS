@@ -206,16 +206,16 @@ These figures are at 14.7456 MHz on the v2 board, from `BenchmarkTests` and `Asm
 
 | | Without | With pre-built units |
 |---|---:|---:|
-| `cc hello` (cc, cc2, then asm) | 3,022,166 cycles | 3,104,856 |
-| asm `sieve.asm` | 5,219,052 (0.35 s) | 5,308,159 (0.36 s) |
-| asm `snake.asm` | 30,910,340 (2.10 s) | 23,784,814 (1.61 s) |
-| asm `fmandel.asm` | 38,334,276 (2.60 s) | 29,169,202 (1.98 s) |
-| Free after `hello.asm` | 31,580 bytes | 31,340 |
-| Free after `sieve.asm` | 28,979 | 28,739 |
-| Free after `snake.asm` | 8,023 | 11,298 |
-| Free after `fmandel.asm` | 1,660 | 6,185 |
+| `cc hello` (cc, cc2, then asm) | 3,015,058 cycles | 3,097,467 |
+| asm `sieve.asm` | 5,325,564 (0.36 s) | 5,434,109 (0.37 s) |
+| asm `snake.asm` | 31,517,110 (2.14 s) | 24,311,094 (1.65 s) |
+| asm `fmandel.asm` | 39,159,437 (2.66 s) | 29,942,529 (2.03 s) |
+| Free after `hello.asm` | 31,608 bytes | 31,368 |
+| Free after `sieve.asm` | 29,003 | 28,763 |
+| Free after `snake.asm` | 8,065 | 11,348 |
+| Free after `fmandel.asm` | 1,897 | 6,426 |
 
-asm's code is 15,096 bytes and ends at 0x45F8, so its arena starts at 0x4600.
+asm's code is 15,068 bytes and ends at 0x45DC, so its arena starts at 0x4600.
 
 Without images, the only cost is one lookup, for `/usr/lib/images`, and the BIOS's directory
 filter ([BIOS.md](BIOS.md)) answers it without reading the card. With images, asm reads the list,
@@ -224,7 +224,7 @@ reads each unit the image depends on once for its checksum (`zeropage.asm`, 12 K
 Long; `czp.asm`, 1.7 KB, for CMath or COled). Every lookup reads the card's directory up to the
 file, so the image files, the list and the folders of `/usr/lib` also make lookups a little
 slower, cc's and cc2's included. A large unit repays that cost many times over: `fmandel` builds 24%
-faster with them than without and has 4,525 bytes more free. The checks are still a good part of
+faster with them than without and has 4,529 bytes more free. The checks are still a good part of
 a build: for `fmandel.c`, asm sums 67 KB of sources (2.5 M cycles of its own code, and the
 reading).
 

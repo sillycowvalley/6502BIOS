@@ -94,11 +94,11 @@ in); it runs when `HOPPER6502_PROFILE` names a folder for its reports.
 
 | Sample | Cycles | Time | cc | cc2 | asm | Loading the three | Of it, the BIOS |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| `hello.c` | 3,104,856 | 0.21 s | 7% | 11% | 52% | 29% | 65% |
-| `sieve.c` | 8,878,938 | 0.60 s | 12% | 22% | 56% | 10% | 36% |
-| `mandel.c` | 13,115,618 | 0.89 s | 10% | 24% | 59% | 7% | 32% |
-| `fmandel.c` | 34,277,672 | 2.32 s | 4% | 10% | 84% | 3% | 27% |
-| `snake.c` | 40,958,091 | 2.78 s | 12% | 28% | 57% | 2% | 27% |
+| `hello.c` | 3,097,467 | 0.21 s | 7% | 12% | 52% | 30% | 65% |
+| `sieve.c` | 9,004,901 | 0.61 s | 11% | 22% | 57% | 10% | 37% |
+| `mandel.c` | 13,235,775 | 0.90 s | 10% | 24% | 59% | 7% | 33% |
+| `fmandel.c` | 35,051,074 | 2.38 s | 4% | 9% | 84% | 3% | 29% |
+| `snake.c` | 41,484,373 | 2.81 s | 12% | 28% | 58% | 2% | 28% |
 
 Where it goes, for `snake.c`:
 
@@ -111,7 +111,7 @@ Where it goes, for `snake.c`:
   the BIOS 3.4 M, of which writing `snake.asm` (31.5 KB) is 2.8 M. AsmOut keeps the place of a
   line's next character in the window and stores the line's length once, when it ends, and
   writes a line's indent and text straight into its 256-byte buffer.
-- asm (23.4 M): [Asm.md](../../../Docs/Asm.md#speed).
+- asm (24.0 M): [Asm.md](../../../Docs/Asm.md#speed).
 
 The BIOS saves a 512-byte sector of a file in about 45,000 cycles (the allocation table's sector
 is read and written again for each one, as both share the one sector buffer) and reads 256 bytes
@@ -605,13 +605,13 @@ Tests: `tests/Hopper6502.Bios.Tests/OledUnitTests.cs`.
 - `%x` prints whole bytes in upper case (`%lx` of 100000 is `0186A0`).
 - A large program's `.asm` may not fit in asm's memory ([Asm.md](../../../Docs/Asm.md#open-issues)).
 
-- Compiling: asm is more than half of it (snake.c: cc 0.33 s, cc2 0.79 s, asm 1.59 s;
+- Compiling: asm is more than half of it (snake.c: cc 0.33 s, cc2 0.79 s, asm 1.63 s;
   [Compile time](#compile-time)); a name in cc2 is found by walking the tree's lists.
 - A variable is known not negative only from its stores in its own function: a parameter, a
   global, a `while` loop's counter and `v += 1` stay signed.
 - `CMath`'s unrolled passes make it 0.2 KB larger in a program (`mandel.c` 1,195 bytes, of which
   `cmain` is 635). asm reads all of `CMath`'s source, so `Div16T` and `Mod16T` take about 200
-  bytes of asm's arena even from a program that does not call them (`fmandel.c`: 1,660 bytes left,
+  bytes of asm's arena even from a program that does not call them (`fmandel.c`: 1,897 bytes left,
   [Asm.md](../../../Docs/Asm.md#memory)). The `long` routines are a unit of their own (`CMath32`), so a program without
   a `long` `*`, `/` or `%` does not have asm read them, and Install /usr gives both units pre-built
   images ([AsmUnits.md](../../../Docs/AsmUnits.md)).

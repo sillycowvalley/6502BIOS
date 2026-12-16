@@ -225,16 +225,6 @@ unit Source
     processFile()
     {
         CopyPath();
-#ifndef MKU
-        // a path as written that led to a file before (bit 0 of its name entry, which no path
-        // uses otherwise): nothing to open. mku notes each 'uses', so it opens them all.
-        pathFlags();
-        LSR A
-        if (C) { return; }
-        SEC                                  // the flags again, with bit 0 set
-        ROL A
-        STA [AZ.name], Y
-#endif
         openAny();
         if (NC)
         {
@@ -349,16 +339,6 @@ unit Source
         STA AZ.qH
         Names.Intern();
     }
-
-#ifndef MKU
-    // Out: A = the flags of the path in pathBuf's name entry (AZ.name, made if new), Y = oFlags.
-    pathFlags()
-    {
-        pathName();
-        LDY # Names.oFlags
-        LDA [AZ.name], Y
-    }
-#endif
 
     // pathBuf's last part in lower case
     lowerLast()
@@ -1073,12 +1053,6 @@ lineEnd:
         Writer.UsesLine();                   // the unit mku builds: its uses, in order (Y kept)
 #endif
         unitPath();
-#ifndef MKU
-        // a path that led to a file before (processFile): this file stays open
-        pathFlags();
-        LSR A
-        if (C) { return; }
-#endif
         // this file's state, kept while the unit is read
         LDA AZ.file
         PHA
