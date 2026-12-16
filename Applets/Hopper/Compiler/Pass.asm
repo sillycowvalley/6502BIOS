@@ -223,6 +223,23 @@ unit Pass
     // IDX just after it, ACC its size
     Load()
     {
+        Block();
+        FileNameIn();
+        LDA # File.FileType.Any
+        File.Load();                // IDX the block, ACC its size
+        if (NC) { CannotRead(); }
+        CLC
+        LDA blockL
+        ADC ZP.ACCL
+        STA ZP.IDXL
+        LDA blockH
+        ADC ZP.ACCH
+        STA ZP.IDXH
+    }
+
+    // The block (all the heap but 512 bytes) taken: IDX its start, ACC its size
+    Block()
+    {
         Memory.Maximum();
         SEC
         LDA ZP.ACCH
@@ -250,17 +267,6 @@ unit Pass
         LDA ZP.IDXH
         ADC ZP.ACCH
         STA blockEndH
-        FileNameIn();
-        LDA # File.FileType.Any
-        File.Load();                // IDX the block, ACC its size
-        if (NC) { CannotRead(); }
-        CLC
-        LDA blockL
-        ADC ZP.ACCL
-        STA ZP.IDXL
-        LDA blockH
-        ADC ZP.ACCH
-        STA ZP.IDXH
     }
 
     // Chains the command at A, Y (e.g. "@hc3 "), "-r " and "-g " when given, and baseName

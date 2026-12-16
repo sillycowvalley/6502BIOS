@@ -450,8 +450,8 @@ the specification: each pass follows its functions one for one.
   `Pass`. Every sample (Hello, Records, Delegates, Files) and every benchmark (Fibo, Sieve, NRL,
   Crunch, Mandelbrot, FMandelbrot) compiles on the board to the IDE's bytes: `hc`, `hc2`, `hc3`
   and `hasm` make each program byte for byte as the IDE does (`Hc2Tests`). A whole compile, the
-  four passes with their loading, takes 7.1 M cycles (Hello) to 13.0 M (Files, which reads 15
-  units): 0.48 to 0.88 s at 14.7456 MHz (`Hc2Tests.CompileCycles` holds the figures). About half
+  four passes with their loading, takes 7.2 M cycles (Hello) to 13.6 M (Files, which reads 15
+  units): 0.49 to 0.92 s at 14.7456 MHz (`Hc2Tests.CompileCycles` holds the figures). About half
   is the card: loading the passes (64 KB) and reading and writing the files; `hc`'s lexer finds a
   keyword through an index by first letter, and `hc3` works out each instruction's size once. `hc -r name` then runs the program: each pass hands `-r` on, and `hasm -r` chains
   `hvm name` (which hands a float program to `hvmf`).
@@ -464,7 +464,12 @@ the specification: each pass follows its functions one for one.
   statements. `NAME.hst` holds each method's trees as hc2 left them (at a fixed address,
   `Ast.Area`, so hc3 puts them back there and their links still hold), the types hc2 made, each
   declaration hc3 needs (its kind, type, label, parameters and, for a system method, its VM code),
-  the globals with their starting values, and the records used. The board's compiler takes what
+  the globals with their starting values, and the records used. `hc3` keeps all but the trees in
+  memory: it reads the file through once at its start, noting where each method's trees are, and
+  reads a method's trees back into `Ast.Area` as it compiles that method (on from where it is
+  when they are further on, as they are when it asks in hc2's order; from the file's start when
+  not), so a program's size is limited by its declarations, not by all its methods' trees; each
+  string literal's text is copied to a 2 KB pool when first used. The board's compiler takes what
   the IDE's takes: `Hc2Tests` compares its program, byte for byte, with the IDE's for every sample
   and benchmark and for a probe of each feature. The three are in `/bin`, with their
   pages (`man hc`, `hc2`, `hc3`).
@@ -517,9 +522,5 @@ estimate here.
 4. **The board compiler's room**: `hc3` writes hasm source rather than bytes, so the layout,
    fixups and constant objects stay in `hasm`; the body compiler is split in two (`hc2` and `hc3`,
    [§4](#4-the-compiler-on-the-board)) because one program would not fit beside the program's tokens.
-   `hc3` reads the whole `NAME.hst` (every compiled method's trees) into memory: a program that
-   calls about forty library methods with long bodies (all of `Text`'s at once, a 23 KB `.hst`) does
-   not fit ("out of memory"); reading each method's trees from the file when it is compiled would
-   lift that.
 5. **`long` arithmetic**: `MULL` keeps the low 32 bits unchecked and `DIVL` of -2147483648 by -1
    is not caught.

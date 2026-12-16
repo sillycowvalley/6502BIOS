@@ -712,20 +712,23 @@ unit Gen
         Emit.Op();
     }
 
+    // the strings' texts, copied as each is first used (the trees' area is the next method's
+    // soon): a length, then the characters, each
+    const uint PoolSize = 2048;
+    const byte[] PoolL    = { 0 };          // the next free byte
+    const byte[] PoolH    = { 0 };
+    const byte[] PoolEndL = { 0 };
+    const byte[] PoolEndH = { 0 };
+
     // A = the label number of x's string (StringLabel): Str.n, n the first use's place
     stringLabel()
     {
-        // its text: where it is in the file (the trees' area is the next method's soon)
-        LDY #(Ast.Value+1)
+        LDY #Ast.Value              // its text in the trees' area
         LDA [x], Y
-        TAX
-        DEY
-        LDA [x], Y
-        PHX
-        PLY
-        HstIn.InFile();
         STA ZP.TOP2
-        STY ZP.TOP3
+        INY
+        LDA [x], Y
+        STA ZP.TOP3
         labelOf();
     }
 
@@ -747,10 +750,34 @@ unit Gen
         }
         CPX #maxStrings
         if (C) { LDA #(errStrings % 256) LDY #(errStrings / 256) Pass.Message(); }
-        LDA ZP.TOP2
+        LDA PoolL                   // a new one: its text into the pool
         STA StringsL, X
-        LDA ZP.TOP3
+        STA qL
+        LDA PoolH
         STA StringsH, X
+        STA qH
+        LDA [ZP.TOP2]
+        TAY                         // its length
+        SEC                         // room for the length and the characters?
+        ADC PoolL
+        STA PoolL
+        LDA PoolH
+        ADC #0
+        STA PoolH
+        CMP PoolEndH
+        if (Z) { LDA PoolL CMP PoolEndL }
+        if (C)
+        {
+            if (NZ) { LDA #(errStrings % 256) LDY #(errStrings / 256) Pass.Message(); }
+        }
+        loop                        // the characters, then the length (Y down to 0)
+        {
+            LDA [ZP.TOP2], Y
+            STA [q], Y
+            CPY #0
+            if (Z) { break; }
+            DEY
+        }
         INC StringCount
         INX
         TXA

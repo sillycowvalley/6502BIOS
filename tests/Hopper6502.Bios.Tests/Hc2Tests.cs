@@ -172,9 +172,9 @@ public class Hc2Tests
     /// <summary>The cycles CompileCycles measured (stage 6 brings them down).</summary>
     private static class Recorded
     {
-        public const long Hello = 7_096_289;
-        public const long Files = 13_051_546;
-        public const long Crunch = 8_605_736;
+        public const long Hello = 7_207_312;
+        public const long Files = 13_608_550;
+        public const long Crunch = 8_825_165;
     }
 
     /// <summary>Small programs, each for what the samples and benchmarks do not use.</summary>
@@ -359,6 +359,7 @@ public class Hc2Tests
     [InlineData("Reading.hs")]
     [InlineData("Strings1.hs")]
     [InlineData("Strings2.hs")]
+    [InlineData("AllText.hs")]
     [InlineData("WholeFiles.hs")]
     [InlineData("Angles.hs")]
     public void HcCompilesTheLibraryAsTheIde(string file)
