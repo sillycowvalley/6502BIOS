@@ -11,6 +11,7 @@ public sealed class Parser
     private static readonly HashSet<string> AssignOps = new(StringComparer.Ordinal) { "=", "+=", "-=", "*=", "/=", "%=", "&=", "|=" };
 
     private readonly List<Token> tokens;
+    private readonly List<Decl> pending = new();     // a property's set, declared after its get
     private readonly string path;
     private int at;
     private readonly HashSet<Expr> parenthesised = new(ReferenceEqualityComparer.Instance);
@@ -77,6 +78,8 @@ public sealed class Parser
                 continue;
             }
             decls.Add(TopLevel(isProgram));
+            decls.AddRange(pending);
+            pending.Clear();
         }
         Take();
         if (Peek().Kind != TokenKind.End) throw Error(Peek(), "nothing may follow the file's closing '}'");
@@ -157,11 +160,18 @@ public sealed class Parser
         }
         if (Peek().Is("{"))
         {
-            // a property: get only, for now
+            // a property: get, then set if it has one (a method of its own, taking value)
             Take();
-            if (!Peek().Is("get")) throw Error(Peek(), "a property's 'get' expected (set is not supported yet)");
+            if (!Peek().Is("get")) throw Error(Peek(), "a property's 'get' expected");
             Take();
             var (body, isSystem) = Body();
+            if (Peek().Is("set"))
+            {
+                var set = Take();
+                var (setBody, setSystem) = Body();
+                pending.Add(new MethodDecl(id.Place, id.Text, null, new List<Param> { new("value", typeSyntax, false, set.Place) },
+                    setBody, setSystem, false, true) { IsSetter = true });
+            }
             Expect("}");
             return new MethodDecl(id.Place, id.Text, typeSyntax, new List<Param>(), body, isSystem, false, true);
         }

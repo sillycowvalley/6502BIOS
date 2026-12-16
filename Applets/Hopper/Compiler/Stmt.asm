@@ -1795,6 +1795,20 @@ unit Stmt
         PHA
         LDY #Ast.Bind
         LDA [Gen.x], Y
+        CMP #Gen.BSetter
+        if (Z)
+        {
+            // a property: its set called with the value
+            PLA
+            LDY #Ast.Ref
+            LDA [Gen.x], Y
+            STA ZP.ACCL
+            INY
+            LDA [Gen.x], Y
+            STA ZP.ACCH
+            Gen.CallOf();
+            return;
+        }
         CMP #Gen.BGlobal
         if (Z)
         {
@@ -1873,8 +1887,14 @@ unit Stmt
         PHA
         LDY #Ast.A
         Gen.Down();
-        LDA #Types.None
-        Gen.Load();
+        LDA [Gen.x]
+        CMP #Ast.XCall
+        if (Z) { Gen.Emit(); }      // a property: its get's call
+        else
+        {
+            LDA #Types.None
+            Gen.Load();
+        }
         PLA
         STA Gen.xH
         PLA

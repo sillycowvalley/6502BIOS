@@ -439,6 +439,20 @@ public class HcTests
                     b.Add(6); Name(name); Offset(Index(g.Type.Place));
                     if (g.Init != null) Offset(name + 2); else Word(0xFFFF);
                     break;
+                case MethodDecl { IsSetter: true } m:
+                    // a property's set: its name, no result, value (the name hc adds) at the 'set'
+                    b.Add(7);
+                    Name(name);
+                    b.Add((byte)((m.IsSystem ? 1 : 0) | 4 | 8));
+                    Word(0xFFFF);
+                    b.Add(1);
+                    b.Add(0);
+                    Offset(Index(m.Params[0].Type.Place));
+                    if (!names.Contains("value")) names.Add("value");
+                    Word(names.IndexOf("value"));
+                    Offset(Index(m.Params[0].Place));
+                    if (m.Body != null) Offset(Index(m.Body.Place)); else Word(0xFFFF);
+                    break;
                 case MethodDecl m:
                     b.Add(7);
                     if (tokens[name].Is("{")) { Word(0xFFFF); Offset(name); } else Name(name);
@@ -527,6 +541,8 @@ public class HcTests
             <string> names = 0;
             uint Length { get { return count; } }
             uint Pi { get system; }
+            uint Reset { get { return 0; } set { count = 0; } }
+            uint Level { get system; set system; }
             Clear() { count = 0; { } }
             Clear(uint n) library;
             int Add(int a, int b) { return a + b; }
@@ -560,7 +576,7 @@ public class HcTests
     [InlineData("program P\n{\n    const uint x 1;\n}\n", "/p.hs(3): '=' expected\n")]
     [InlineData("program P\n{\n    uint F() { \n", "/p.hs(4): '}' expected\n")]
     [InlineData("program P\n{\n    uses size\n}\n", "/p.hs(3): uses takes a string\n")]
-    [InlineData("program P\n{\n    uint X { set { } }\n}\n", "/p.hs(3): a property's 'get' expected (set is not supported yet)\n")]
+    [InlineData("program P\n{\n    uint X { set { } }\n}\n", "/p.hs(3): a property's 'get' expected\n")]
     [InlineData("program P\n{\n}\n}\n", "/p.hs(4): nothing may follow the file's closing '}'\n")]
     [InlineData("program P\n{\n    <int, int> d;\n}\n", "/p.hs(3): dictionaries are not supported yet\n")]
     [InlineData("program P\n{\n    42 x;\n}\n", "/p.hs(3): a type expected\n")]

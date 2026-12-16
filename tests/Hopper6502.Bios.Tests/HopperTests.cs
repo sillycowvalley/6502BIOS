@@ -839,6 +839,32 @@ public class HopperTests
         Assert.Equal(expected.ToString(), Run(body.ToString()));
     }
 
+    /// <summary>A property's set: called by =, op= (after the get) and ++.</summary>
+    [Fact]
+    public void PropertiesSet()
+    {
+        Assert.Equal("8 a.b. 82\n0\n", Run("""
+            Count = 5;
+            Count += 2;
+            Count++;
+            Text = "a";
+            Text += "b";
+            Big = 21;
+            Big -= 1;
+            IO.WriteLn(Count.ToString() + " " + Text + " " + Big.ToString());
+            Reset = 9;
+            IO.WriteLn(count.ToString());
+            """, """
+                uint count;
+                string text;
+                long big;
+                uint Count { get { return count; } set { count = value; } }
+                string Text { get { return text; } set { text = value + "."; } }
+                long Big { get { return big; } set { big = value * 2; } }
+                uint Reset { get { return 0; } set { count = 0; } }
+            """));
+    }
+
     /// <summary>A ref long and a ref float: locals, globals, and a ref handed on.</summary>
     [Fact]
     public void RefsOfLongAndFloat()

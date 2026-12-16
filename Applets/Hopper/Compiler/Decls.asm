@@ -13,8 +13,10 @@ unit Decls
     //   4 record    name, place, count, each member: type, name, place
     //   5 delegate  name, place, result or none, count, each parameter: ref (1 byte), type, name, place
     //   6 global    name, place, type, init or none
-    //   7 method    name, place, flags (1 byte: 1 system, 2 the entry, 4 a property), result or none,
-    //               count, each parameter as delegate's, body ('{') or none
+    //   7 method    name, place, flags (1 byte: 1 system, 2 the entry, 4 a property, 8 its set),
+    //               result or none, count, each parameter as delegate's, body ('{') or none
+    // A property's set follows its get as a method of its own: the property's name and place, no
+    // result, one parameter (not ref, the property's type, "value" at the 'set').
     // A name is its number in the names (2 bytes); a place is its token's offset.
 
     friend HC;
@@ -30,6 +32,7 @@ unit Decls
     const byte FSystem   = 1;
     const byte FEntry    = 2;
     const byte FProperty = 4;
+    const byte FSetter   = 8;
 
     const byte declSlots = 0xA0;            // 0xA0-0xAF
     const uint cur       = declSlots+0;     // the token being read
@@ -78,7 +81,8 @@ unit Decls
     const string errBracket  = "']' expected";
     const string errParen    = "'(' expected";
     const string errParenEnd = "')' expected";
-    const string errGet      = "a property's 'get' expected (set is not supported yet)";
+    const string errGet      = "a property's 'get' expected";
+    const string value       = "value";
     const string errDict     = "dictionaries are not supported yet";
     const string errBody     = "'}' expected";
     const string errRoom     = "out of memory for the declarations";
@@ -758,7 +762,23 @@ unit Decls
             CMP #(Tokens.TKeyword + Tokens.KGet)
             if (NZ) { LDA #(errGet % 256) LDY #(errGet / 256) fail(); }
             skip();
+            // the name and its place, 5 bytes before saved: for a set
+            SEC
+            LDA savedL
+            SBC #5
+            TAX
+            LDA savedH
+            SBC #0
+            PHA
+            PHX
             body();
+            PLX
+            PLA
+            STX countL
+            STA countH
+            kind();
+            CMP #(Tokens.TKeyword + Tokens.KSet)
+            if (Z) { setter(); }
             LDA #(Tokens.TSymbol + Tokens.SRBrace)
             LDX #(errBody % 256)
             LDY #(errBody / 256)
@@ -775,6 +795,67 @@ unit Decls
         PLA
         STA savedL
         body();
+    }
+
+    // set body: the property's set, a method of its own (count: the get's name and place)
+    setter()
+    {
+        LDA #KMethod
+        emit();
+        LDY #0
+        loop
+        {
+            LDA [count], Y
+            PHY
+            emit();
+            PLY
+            INY
+            CPY #4
+            if (Z) { break; }
+        }
+        LDA #(FProperty | FSetter)
+        emit();
+        LDA outL
+        STA savedL
+        LDA outH
+        STA savedH                  // just after the flags (body() sets FSystem there)
+        emitNone();                 // no result
+        LDA #1                      // one parameter: value, not ref, the property's type
+        emit();
+        LDA #0
+        emit();
+        LDA typeL
+        emit();
+        LDA typeH
+        emit();
+        LDX #0
+        loop
+        {
+            LDA value, X
+            if (Z) { break; }
+            STA Names.Buffer, X
+            INX
+        }
+        STX Names.Length
+        Names.Find();
+        if (NC) { LDA #(errRoom % 256) LDY #(errRoom / 256) fail(); }
+        LDA ZP.ACCL
+        emit();
+        LDA ZP.ACCH
+        emit();
+        LDA savedL
+        PHA
+        LDA savedH
+        PHA
+        emitPlace();                // the 'set'
+        PLA
+        STA savedH
+        PLA
+        STA savedL
+        skip();
+        body();
+        INC DeclsL                  // a declaration of its own
+        if (Z) { INC DeclsH }
     }
 
     // ---- stepping over ----

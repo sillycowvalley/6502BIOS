@@ -348,6 +348,33 @@ public class Hc2Tests
                 }
             }
             """,
+        ["setters"] = """
+            program Setters
+            {
+                uses "/Source/System/System"
+                uses "/Source/System/IO"
+                uint count;
+                string text;
+                long big;
+                uint Count { get { return count; } set { count = value; } }
+                string Text { get { return text; } set { text = value + "."; } }
+                long Big { get { return big; } set { big = value * 2; } }
+                uint Reset { get { return 0; } set { count = 0; } }
+                Hopper()
+                {
+                    Count = 5;
+                    Count += 2;
+                    Count++;
+                    Text = "a";
+                    Text += "b";
+                    Big = 21;
+                    Big -= 1;
+                    IO.WriteLn(Count.ToString() + " " + Text + " " + Big.ToString());
+                    Reset = 9;
+                    IO.WriteLn(count.ToString());
+                }
+            }
+            """,
     };
 
     /// <summary>hc -r builds the program, then runs it through hvm.</summary>
@@ -367,6 +394,7 @@ public class Hc2Tests
     [InlineData("properties")]
     [InlineData("refs")]
     [InlineData("longrefs")]
+    [InlineData("setters")]
     [InlineData("switches")]
     public void Hc2CompilesWhatTheIdeCompiles(string name)
     {
@@ -376,6 +404,39 @@ public class Hc2Tests
         File.WriteAllText(path, Probes[name]);
         var ide = HopperCompiler.Compile(path, new HopperOptions { Root = TestPaths.Repo("Applets/Hopper") });
         SameAsTheIde(name, ide, Card(($"usr/src/hopper/{name}.hs", Probes[name])));
+    }
+
+    /// <summary>Unit.Property = value: another unit's property set, as the IDE compiles it.</summary>
+    [Fact]
+    public void Hc2SetsAnotherUnitsProperty()
+    {
+        const string meter = """
+            unit Meter
+            {
+                uint level;
+                uint Level { get { return level; } set { level = value; } }
+            }
+            """;
+        const string gauge = """
+            program Gauge
+            {
+                uses "/Source/System/System"
+                uses "/Source/System/IO"
+                uses "meter"
+                Hopper()
+                {
+                    Meter.Level = 4;
+                    Meter.Level += 3;
+                    IO.WriteLn(Meter.Level.ToString());
+                }
+            }
+            """;
+        string folder = Path.Combine(Path.GetTempPath(), "hc2gauge");
+        Directory.CreateDirectory(folder);
+        File.WriteAllText(Path.Combine(folder, "meter.hs"), meter);
+        File.WriteAllText(Path.Combine(folder, "gauge.hs"), gauge);
+        var ide = HopperCompiler.Compile(Path.Combine(folder, "gauge.hs"), new HopperOptions { Root = TestPaths.Repo("Applets/Hopper") });
+        SameAsTheIde("gauge", ide, Card(("usr/src/hopper/gauge.hs", gauge), ("usr/src/hopper/meter.hs", meter)));
     }
 
     /// <summary>hc on the board makes the program the IDE made: its hasm source line for line, its bytes.</summary>

@@ -307,7 +307,10 @@ public sealed partial class HopperCompiler
                 {
                     var parameters = new List<ParamInfo>();
                     if (m.IsProperty && TypeUnits.Contains(unit.Name))
+                    {
+                        if (m.IsSetter) throw Error(m.Place, "a value type's property has no set");
                         parameters.Add(new ParamInfo("this", TypeOfUnit(unit.Name), false));
+                    }
                     foreach (var p in m.Params)
                     {
                         if (parameters.Any(q => q.Name == p.Name)) throw Error(p.Place, $"a second parameter named '{p.Name}'");

@@ -114,6 +114,22 @@ public class HopperCompilerTests
         Assert.Contains(code, vasm);
     }
 
+    /// <summary>A property's set is a method of its own, after its get, taking value; an assignment calls it.</summary>
+    [Fact]
+    public void APropertySetIsCalledByAnAssignment()
+    {
+        string vasm = System.Text.RegularExpressions.Regex.Replace(Compiles("Count = 5;\n Count += 2;\n Count++;", """
+                uint count;
+                uint Count { get { return count; } set { count = value; } }
+            """).Hasm, "    ;[^\n]*", "");
+        Assert.Contains("PUSHIB 5\n    CALL Probe.Count.2", vasm);
+        Assert.Contains("CALL Probe.Count\n    PUSHIB 2\n    ADDU\n    CALL Probe.Count.2", vasm);
+        Assert.Contains("Probe.Count.2\n", vasm);
+        Refused("Twice = 1;", "the property has no set", "    uint Twice { get { return 2; } }");
+        Refused("uint n = 1;", "a property's 'get' expected", "    uint X { set { } }");
+        Refused("string s = \"a\";\n s.Length = 1;", "this cannot be assigned");
+    }
+
     /// <summary>A ref long or float is one slot, the variable's place; PUSHRLL and STRLL go through it.</summary>
     [Fact]
     public void ARefOfTwoSlotsTakesOne()
