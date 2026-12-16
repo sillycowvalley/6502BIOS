@@ -226,14 +226,14 @@ unit Source
     {
         CopyPath();
 #ifndef MKU
-        // a path that led to a file before: nothing to open (mku notes each 'uses', so it opens
-        // them all)
-        readBefore();
+        // a path as written that led to a file before (bit 0 of its name entry, which no path
+        // uses otherwise): nothing to open. mku notes each 'uses', so it opens them all.
+        pathFlags();
+        LSR A
         if (C) { return; }
-        LDA AZ.nameL                         // the path as written
-        PHA
-        LDA AZ.nameH
-        PHA
+        SEC                                  // the flags again, with bit 0 set
+        ROL A
+        STA [AZ.name], Y
 #endif
         openAny();
         if (NC)
@@ -267,25 +267,13 @@ unit Source
 #ifdef MKU
         Writer.Opened();                     // who uses it, and is it the unit mku builds?
 #endif
-#ifndef MKU
-        PLA                                  // the path as written
-        STA AZ.rH
-        PLA
-        STA AZ.rL
-#endif
         LDY # Names.oFlags
         LDA [AZ.name], Y
-        PHA
-        ORA #0x02                            // 'read already' (now, or before)
-        STA [AZ.name], Y
-#ifndef MKU
-        LDA [AZ.r], Y                        // and the path as written leads to it
-        ORA #0x02
-        STA [AZ.r], Y
-#endif
-        PLA
         AND #0x02
-        if (NZ) { return; }                  // read before
+        if (NZ) { return; }                  // read already
+        LDA [AZ.name], Y
+        ORA #0x02
+        STA [AZ.name], Y
         LDX AZ.nFiles
         CPX #32
         if (Z)
@@ -363,14 +351,12 @@ unit Source
     }
 
 #ifndef MKU
-    // Out: C set if the path in pathBuf led to a file that is read already; AZ.name = its entry.
-    readBefore()
+    // Out: A = the flags of the path in pathBuf's name entry (AZ.name, made if new), Y = oFlags.
+    pathFlags()
     {
         pathName();
         LDY # Names.oFlags
         LDA [AZ.name], Y
-        AND #0x02
-        CMP #0x02
     }
 #endif
 
@@ -1088,8 +1074,9 @@ lineEnd:
 #endif
         unitPath();
 #ifndef MKU
-        // a path that led to a file before (read already): this file stays open
-        readBefore();
+        // a path that led to a file before (processFile): this file stays open
+        pathFlags();
+        LSR A
         if (C) { return; }
 #endif
         // this file's state, kept while the unit is read
@@ -1523,25 +1510,17 @@ lineEnd:
     // The open file: AZ.w8 = its size and checksum A, AZ.w8+4 its B (Docs/AsmUnits.md).
     sums()
     {
-        STZ AZ.w8                            // size
-        STZ AZ.w8+1
-        STZ AZ.w8+2                          // A
-        STZ AZ.w8+3
-        STZ AZ.w12                           // B
-        STZ AZ.w12+1
+        LDX #3                               // A and B (AZ.w12 = AZ.w8 + 4)
+        loop
+        {
+            STZ AZ.w8+2, X
+            DEX
+            if (MI) { break; }
+        }
         loop
         {
             nextChunk();                     // a chunk at a time
             if (NC) { break; }
-            LDA AZ.rdEnd                     // size += its length (0: 256)
-            CLC
-            ADC AZ.w8
-            STA AZ.w8
-            LDA AZ.rdEnd
-            if (Z) { SEC }
-            LDA AZ.w8+1
-            ADC #0
-            STA AZ.w8+1
             LDY #0
             LDA AZ.w8+2                      // A's low byte stays in A
 sumNext:
@@ -1563,6 +1542,14 @@ sumB:
             BNE sumNext
             STA AZ.w8+2
         }
+        // the size: 256 a chunk, the last one rdEnd bytes (0: 256)
+        LDA AZ.rdEnd
+        STA AZ.w8
+        LDA #0
+        CMP AZ.rdEnd                         // C clear unless the last was 256
+        LDA AZ.rdChunksL
+        SBC #0
+        STA AZ.w8+1
     }
 
     // AZ.s += A
