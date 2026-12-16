@@ -269,9 +269,11 @@ unit Prompt
             }
         } // loop
 #ifdef UNIVERSAL
+        PHA                 // the length (and Z) for the caller; C is kept
         LDA #0b11110111
         AND EditorFlags
         STA EditorFlags
+        PLA
 #else        
         RMB3 EditorFlags // not in prompt mode
 #endif
@@ -292,9 +294,11 @@ unit Prompt
         LDA #63  // the longest path (the buffer holds 80)
         GetString();
 #ifdef UNIVERSAL
+        PHA
         LDA #0b01111111
         AND EditorFlags
         STA EditorFlags
+        PLA
 #else
         RMB7 EditorFlags // entering a filename
 #endif

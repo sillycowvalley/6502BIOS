@@ -311,6 +311,28 @@ public class AppletTests
         m.WaitFor("$ ", 1_000_000_000);
     }
 
+    /// <summary>Ctrl+Q F finds a word several lines down and puts the cursor on it: what is typed next lands before the word.</summary>
+    [Fact]
+    public void EditorFindMovesTheCursorToTheWord()
+    {
+        var m = With(("edit", "Editor/edit.asm"));
+        m.Disk.Write("find.txt", Encoding.ASCII.GetBytes("line one\nline two\nline three\nline four\nthe target is here\nline six\n"), false);
+        m.Boot();
+        m.Mark();
+        m.Type("edit find.txt\r");
+        m.Run(70_000_000);
+        m.Type("\x11" + "F");                          // Ctrl+Q F
+        m.Run(35_000_000);
+        m.Type("target\r");
+        m.Run(100_000_000);
+        m.Type("X");
+        m.Run(35_000_000);
+        m.Type("\x0B" + "D");
+        m.WaitFor("$ ", 1_000_000_000);
+        Assert.Equal("line one\nline two\nline three\nline four\nthe Xtarget is here\nline six\n", Encoding.ASCII.GetString(m.Disk.Read("find.txt")));
+        m.Disk.Check();
+    }
+
     [Theory]
     [InlineData("\x1B[11~")]                           // F1, as the IDE's console sends it
     [InlineData("\x1F")]                               // Ctrl+? (the console's Ctrl+/)
