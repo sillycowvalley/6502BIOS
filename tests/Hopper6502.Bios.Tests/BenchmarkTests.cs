@@ -138,6 +138,26 @@ public class BenchmarkTests
         Report($"asm {name}.asm ({size / 1024.0:F1} KB){(images ? ", pre-built units" : "")}", Measure(c, "asm " + name + ".asm"), recorded);
     }
 
+    /// <summary>
+    /// `cc NAME` for a C sample, from the Enter to the prompt after asm (cc, cc2 and asm chained),
+    /// on a card as Install /bin and Install /usr leave it (the C runtime's pre-built units in
+    /// /usr/lib). Applets/C/Docs/CC.md has the figures; CompileProfileTests shows where the time goes.
+    /// </summary>
+    [Theory]
+    [InlineData("hello.c", Recorded.CcHelloCompile)]
+    [InlineData("sieve.c", Recorded.CcSieve)]
+    [InlineData("mandel.c", Recorded.CcMandel)]
+    [InlineData("fmandel.c", Recorded.CcFmandel)]
+    [InlineData("snake.c", Recorded.CcSnake)]
+    public void Cc(string sample, long recorded)
+    {
+        string name = Path.GetFileNameWithoutExtension(sample);
+        var c = CcTests.Card(TestPaths.Repo(Path.Combine("Applets", "C", "Samples", sample)), null, true);
+        long cycles = MeasureChained(c, "cc " + name);
+        Assert.Contains(name + ": ", c.Output);
+        Report($"cc {name}, pre-built units", cycles, recorded);
+    }
+
     /// <summary>Names for a folder of count entries, in no order: capitals, small letters and digits, every seventh a folder.</summary>
     internal static void Fill(CfDisk disk, string folder, int count)
     {
@@ -202,8 +222,8 @@ public class BenchmarkTests
         public const long LsLong100 = 3_112_795;
         public const long LoadCc = 217_587;
         public const long Save32 = 900_491;
-        public const long CcHello = 3_065_899;
-        public const long CcHelloImages = 3_148_249;
+        public const long CcHello = 3_022_166;
+        public const long CcHelloImages = 3_104_856;
         public const long RunHello = 66_715;
         public const long Vasm = 310_121;
         public const long VasmSieve = 876_494;
@@ -218,11 +238,16 @@ public class BenchmarkTests
         public const long CFile = 503_675;
         public const long Hex = 25_136_670;
         public const long LoadVasm = 611_348;
-        public const long AsmSieveC = 5_338_196;
-        public const long AsmSnakeC = 31_462_906;
-        public const long AsmFmandelC = 39_185_141;
-        public const long AsmSieveCImages = 5_465_734;
-        public const long AsmSnakeCImages = 24_923_856;
-        public const long AsmFmandelCImages = 30_935_436;
+        public const long AsmSieveC = 5_219_052;
+        public const long AsmSnakeC = 30_910_340;
+        public const long AsmFmandelC = 38_334_276;
+        public const long AsmSieveCImages = 5_308_159;
+        public const long AsmSnakeCImages = 23_784_814;
+        public const long AsmFmandelCImages = 29_169_202;
+        public const long CcHelloCompile = 3_104_856;
+        public const long CcSieve = 8_878_938;
+        public const long CcMandel = 13_115_618;
+        public const long CcFmandel = 34_277_672;
+        public const long CcSnake = 40_958_091;
     }
 }

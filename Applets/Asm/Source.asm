@@ -225,6 +225,16 @@ unit Source
     processFile()
     {
         CopyPath();
+#ifndef MKU
+        // a path as written that led to a file before (bit 0 of its name entry, which no path
+        // uses otherwise): nothing to open. mku notes each 'uses', so it opens them all.
+        pathFlags();
+        LSR A
+        if (C) { return; }
+        SEC                                  // the flags again, with bit 0 set
+        ROL A
+        STA [AZ.name], Y
+#endif
         openAny();
         if (NC)
         {
@@ -253,20 +263,7 @@ unit Source
             }
         }
         STZ ZP.LastError                     // a name tried before the one found sets it
-        // its name entry: the path that opened
-        LDX #0
-        loop
-        {
-            LDA AZ.pathBuf, X
-            if (Z) { break; }
-            INX
-        }
-        STX AZ.len
-        LDA #(AZ.pathBuf % 256)
-        STA AZ.qL
-        LDA #(AZ.pathBuf / 256)
-        STA AZ.qH
-        Names.Intern();
+        pathName();                          // its name entry: the path that opened
 #ifdef MKU
         Writer.Opened();                     // who uses it, and is it the unit mku builds?
 #endif
@@ -334,6 +331,34 @@ unit Source
         LDA # Store.Tk.Eof
         Store.Put();
     }
+
+    // Out: AZ.name = the name entry of the path in pathBuf (made if new).
+    pathName()
+    {
+        LDX #0
+        loop
+        {
+            LDA AZ.pathBuf, X
+            if (Z) { break; }
+            INX
+        }
+        STX AZ.len
+        LDA #(AZ.pathBuf % 256)
+        STA AZ.qL
+        LDA #(AZ.pathBuf / 256)
+        STA AZ.qH
+        Names.Intern();
+    }
+
+#ifndef MKU
+    // Out: A = the flags of the path in pathBuf's name entry (AZ.name, made if new), Y = oFlags.
+    pathFlags()
+    {
+        pathName();
+        LDY # Names.oFlags
+        LDA [AZ.name], Y
+    }
+#endif
 
     // pathBuf's last part in lower case
     lowerLast()
@@ -1048,6 +1073,12 @@ lineEnd:
         Writer.UsesLine();                   // the unit mku builds: its uses, in order (Y kept)
 #endif
         unitPath();
+#ifndef MKU
+        // a path that led to a file before (processFile): this file stays open
+        pathFlags();
+        LSR A
+        if (C) { return; }
+#endif
         // this file's state, kept while the unit is read
         LDA AZ.file
         PHA
@@ -1479,37 +1510,46 @@ lineEnd:
     // The open file: AZ.w8 = its size and checksum A, AZ.w8+4 its B (Docs/AsmUnits.md).
     sums()
     {
-        STZ AZ.w8                            // size
-        STZ AZ.w8+1
-        STZ AZ.w8+2                          // A
-        STZ AZ.w8+3
-        STZ AZ.w12                           // B
-        STZ AZ.w12+1
+        LDX #3                               // A and B (AZ.w12 = AZ.w8 + 4)
+        loop
+        {
+            STZ AZ.w8+2, X
+            DEX
+            if (MI) { break; }
+        }
         loop
         {
             nextChunk();                     // a chunk at a time
             if (NC) { break; }
             LDY #0
-            loop
-            {
-                LDA File.FileDataBuffer, Y
-                CLC
-                ADC AZ.w8+2
-                STA AZ.w8+2
-                if (C) { INC AZ.w8+3 }
-                CLC
-                ADC AZ.w12
-                STA AZ.w12
-                LDA AZ.w8+3
-                ADC AZ.w12+1
-                STA AZ.w12+1
-                INC AZ.w8
-                if (Z) { INC AZ.w8+1 }
-                INY
-                CPY AZ.rdEnd
-                if (Z) { break; }
-            }
+            LDA AZ.w8+2                      // A's low byte stays in A
+sumNext:
+            CLC
+            ADC File.FileDataBuffer, Y       // A += the byte
+            BCC sumB
+            INC AZ.w8+3
+            CLC
+sumB:
+            TAX                              // B += A
+            ADC AZ.w12
+            STA AZ.w12
+            LDA AZ.w8+3
+            ADC AZ.w12+1
+            STA AZ.w12+1
+            TXA
+            INY
+            CPY AZ.rdEnd
+            BNE sumNext
+            STA AZ.w8+2
         }
+        // the size: 256 a chunk, the last one rdEnd bytes (0: 256)
+        LDA AZ.rdEnd
+        STA AZ.w8
+        LDA #0
+        CMP AZ.rdEnd                         // C clear unless the last was 256
+        LDA AZ.rdChunksL
+        SBC #0
+        STA AZ.w8+1
     }
 
     // AZ.s += A

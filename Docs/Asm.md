@@ -71,7 +71,10 @@ for every missing or stale one ([AsmUnits.md](AsmUnits.md#made-on-the-board-mku)
 
 A card name has at most 15 characters. For `uses "../../Interface/BIOSInterface"` asm tries, in
 turn, `BIOSInterface.asm`, `BIOSInterface`, then both with the last part in lower case
-(`uses "Buffer"` finds `buffer.asm`). Paths may hold `.` and `..`.
+(`uses "Buffer"` finds `buffer.asm`). Paths may hold `.` and `..`. Every try is a lookup in the
+card's directory (about 44,000 cycles), so a path as written that led to a file before is not
+looked up again: asm marks it in its name table (bit 0 of the path's name entry), and the C
+runtime's six `uses "CZP"` cost one search, not six.
 
 ## Optimiser
 
@@ -142,7 +145,7 @@ What the IDE does that asm does not, and what it would give:
 
 ## Memory
 
-asm's code is 15,071 bytes, from 0x0B00 to 0x45DF. Its arena (the source's tokens, names and
+asm's code is 15,096 bytes, from 0x0B00 to 0x45F8. Its arena (the source's tokens, names and
 declarations) starts at the page after the code and runs to 0xCFFF, about 36K: every page the
 code grows past a page boundary costs every program 256 bytes, and every page it shrinks below
 one gives them 256 more. Tokens grow up from the start, names and declarations down from the end:
@@ -150,7 +153,9 @@ one gives them 256 more. Tokens grow up from the start, names and declarations d
 - a token is a byte (a symbol, a line mark), a number (2 or 5 bytes), a string (2 + its
   characters) or a name: 2 bytes a part (`LDA` 2, `ZP.ACCL` 4), the address of its name entry;
 - a name entry is 6 bytes and its characters (2 more for a mnemonic), at an even address;
-- a declaration is 17 bytes (an enum member 19).
+- a declaration is 17 bytes (an enum member 19);
+- a `uses` path as written that is not the path of the file it found (`/usr/include/c/CZP.asm`
+  for `czp.asm`) is a name entry too, once.
 
 asm reads the program and its units once. If the arena runs out, it starts again with two
 passes, which keep only the methods `Hopper()` reaches:
@@ -173,10 +178,10 @@ they are used. A pre-built unit is loaded whole in either pass:
 
 | Program (with the C runtime and System units) | One pass | Two passes | Pre-built units, one pass | Two passes |
 |---|---:|---:|---:|---:|
-| `hello.c` | 31,608 | 31,910 | 31,368 | 31,702 |
-| `sieve.c` | 29,003 | 29,387 | 28,763 | 29,179 |
-| `snake.c` (and the OLED unit) | 8,065 | 10,706 | 11,348 | 13,001 |
-| `fmandel.c` (and Float, FloatMul, FloatSq, FloatAdd and the OLED unit) | 1,915 | not measured | 6,444 | not measured |
+| `hello.c` | 31,580 | 31,910 | 31,340 | 31,702 |
+| `sieve.c` | 28,979 | 29,387 | 28,739 | 29,179 |
+| `snake.c` (and the OLED unit) | 8,023 | 10,706 | 11,298 | 13,001 |
+| `fmandel.c` (and Float, FloatMul, FloatSq, FloatAdd and the OLED unit) | 1,660 | not measured | 6,185 | not measured |
 
 The two-pass figures are from before `CMath`'s unrolled routines and its split into `CMath` and
 `CMath32`; they have not been measured again.
@@ -219,12 +224,11 @@ more than 10%.
 
 | Source | Cycles | Time | With pre-built units | Time |
 |---|---:|---:|---:|---:|
-| `sieve.asm` (5.2 KB, from `sieve.c`) | 5,338,196 | 0.36 s | 5,465,734 | 0.37 s |
-| `snake.asm` (31.6 KB, from `snake.c`) | 31,462,906 | 2.13 s | 24,923,856 | 1.69 s |
-| `fmandel.asm` (12.3 KB, from `fmandel.c`) | 39,185,141 | 2.66 s | 30,935,436 | 2.10 s |
+| `sieve.asm` (5.2 KB, from `sieve.c`) | 5,219,052 | 0.35 s | 5,308,159 | 0.36 s |
+| `snake.asm` (31.5 KB, from `snake.c`) | 30,910,340 | 2.10 s | 23,784,814 | 1.61 s |
+| `fmandel.asm` (12.3 KB, from `fmandel.c`) | 38,334,276 | 2.60 s | 29,169,202 | 1.98 s |
 
-The optimiser costs 13% to 18% of these (snake 26.7 M cycles, fmandel 23.8 M, sieve 4.45 M
-without it): recording the list, the rules and the layout.
+The optimiser is about 13% to 18% of these: recording the list, the rules and the layout.
 
 Without pre-built units, asm still looks once for `/usr/lib/images` at the start of a build
 ([AsmUnits.md](AsmUnits.md#figures)).
@@ -232,9 +236,14 @@ Without pre-built units, asm still looks once for `/usr/lib/images` at the start
 `Benchmarks/Sieve.asm` (with the System units it uses) takes 0.78 s with its units beside it, and
 0.76 s with them only in `/usr/include` (with Long's image).
 
-Where the time goes, for `snake.asm`: reading the files (the BIOS's `FileNextStream`, 256 bytes
-a call) is about 12%, turning lines into tokens about 25%, and sizing and writing the methods
-about 40%. asm reads each chunk straight into its line buffer, leaving out the spaces and tabs a
+Where the time goes, for `snake.asm` with pre-built units (23.4 M cycles, measured by
+`CompileProfileTests`, [CC.md](../Applets/C/Docs/CC.md#compile-time)): the BIOS 4.4 M (reading
+87.6 KB from 24 files, 2.7 M; finding them, 1.0 M; writing the program, 0.4 M), and asm's own code
+19.1 M, of which reading and tokenising lines and checking the images' sources (`Source`) is 5.5 M,
+walking the token store (`Store`) 4.4 M, sizing and writing the methods (`Gen`) 2.8 M and names
+1.9 M. No method is over 3.5%. Checking an image reads its unit's source and each unit it depends
+on for their checksums (about 36 cycles a byte; `fmandel.asm` checks 67 KB). A name that is not a
+mnemonic is known at the first mnemonic past it (the table is in order). asm reads each chunk straight into its line buffer, leaving out the spaces and tabs a
 line starts with and the lines that are `//` comments (each skipped by a loop of its own), looks
 keywords up by a flag on their name entries, parses expressions by precedence climbing, and stops
 scanning an instruction's modes at the first one past the one it wants (the table keeps them in

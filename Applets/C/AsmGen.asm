@@ -282,7 +282,12 @@ unit AsmGen
         OledBegin, OledClear, OledPixel, OledRect, OledChar, OledText, OledShow,
         None
     }
-    const string builtinNames = "printf\0putchar\0getch\0kbhit\0millis\0seconds\0delay\0pinMode\0digitalWrite\0malloc\0free\0fopen\0fclose\0fgetc\0fputc\0fread\0fwrite\0oledBegin\0oledClear\0oledPixel\0oledRect\0oledChar\0oledText\0oledShow\0";
+    const byte[] builtinNames = {   // each name: its length, then its letters (Builtin order); 0 ends them
+        6, "printf", 7, "putchar", 5, "getch", 5, "kbhit", 6, "millis", 7, "seconds", 5, "delay",
+        7, "pinMode", 12, "digitalWrite", 6, "malloc", 4, "free", 5, "fopen", 6, "fclose",
+        5, "fgetc", 5, "fputc", 5, "fread", 6, "fwrite", 9, "oledBegin", 9, "oledClear",
+        9, "oledPixel", 8, "oledRect", 8, "oledChar", 8, "oledText", 8, "oledShow", 0
+    };
 
     // ---------------------------------------------------------------- errors
 
@@ -1205,31 +1210,37 @@ unit AsmGen
     // A = the Builtin named STR (Builtin.None if it is not one). Munts: IDY
     builtinId()
     {
-        LDA #(builtinNames % 256)
-        STA ZP.IDYL
-        LDA #(builtinNames / 256)
-        STA ZP.IDYH
-        LDX #0
+        LDX #0                          // the place of a name's length in builtinNames
+        STZ ZP.IDYL                     // its Builtin
         loop
         {
+            LDA builtinNames, X
+            if (Z) { break; }           // none of them
+            STA ZP.IDYH
             PHX
-            Utilities.CompareStrings();
-            PLX
-            if (C) { TXA return; }
-            // past this name
+            LDY #0
             loop
             {
-                LDA [ZP.IDY]
-                PHA
-                INC ZP.IDYL
-                if (Z) { INC ZP.IDYH }
-                PLA
-                if (Z) { break; }
+                LDA builtinNames+1, X
+                CMP [ZP.STR], Y
+                if (NZ) { break; }
+                INX
+                INY
+                CPY ZP.IDYH
+                if (Z)
+                {
+                    LDA [ZP.STR], Y     // and the name ends there too
+                    if (Z) { PLX LDA ZP.IDYL return; }
+                    break;
+                }
             }
-            INX
-            CPX #Builtin.None
-            if (Z) { TXA return; }
+            PLA                         // past this one: its place + its length + 1
+            SEC
+            ADC ZP.IDYH
+            TAX
+            INC ZP.IDYL
         }
+        LDA ZP.IDYL
     }
 
     // ---------------------------------------------------------------- operands

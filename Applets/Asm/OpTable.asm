@@ -2,7 +2,8 @@ unit OpTable
 {
     friend Asm, Mku, Driver, Writer, AZ, Names, Store, OpTable, Source, Decls, Expr, Gen, Opt;
 
-    // The 65C02S's instructions, made from the IDE's Opcodes table (src/Hopper6502.Asm/Opcodes.cs).
+    // The 65C02S's instructions, made from the IDE's Opcodes table (src/Hopper6502.Asm/Opcodes.cs),
+    // in alphabetical order.
     // A record is a mnemonic's three letters, its list of modes (an offset in modeLists), then
     // an opcode for each mode in the list. The bit instructions are a record each: BBR, BBS,
     // RMB and SMB, whose opcodes for 0 add n x 16 for n (BBR5 is 0x5F).
@@ -125,7 +126,7 @@ unit OpTable
         'T', 'X', 'S', lImplied, 0x9A,
         'T', 'Y', 'A', lImplied, 0x98,
         'W', 'A', 'I', lImplied, 0xCB,
-        0
+        0xFF                                  // after every name (Find stops at a record past it)
     };
 
     // AZ.r = characters, AZ.len = how many. Out: C set, AZ.opRec = its record and A = its name
@@ -143,7 +144,13 @@ unit OpTable
             SEC
             SBC #'0'
             CMP #8
-            if (C) { LDA #0 CLC return; }
+            if (C)
+            {
+none:
+                LDA #0
+                CLC
+                return;
+            }
             ASL A
             ASL A
             ASL A
@@ -154,7 +161,7 @@ unit OpTable
         else
         {
             CMP #3
-            if (NZ) { LDA #0 CLC return; }
+            BNE none
         }
         LDA #(table % 256)
         STA AZ.opRecL
@@ -162,14 +169,15 @@ unit OpTable
         STA AZ.opRecH
         loop
         {
-            LDA [AZ.opRec]
-            if (Z) { CLC return; }            // A = 0
             LDY #0
             loop
             {
                 LDA [AZ.opRec], Y
                 CMP [AZ.r], Y
-                if (NZ) { break; }
+                BEQ same
+                BCS none                      // a record past the name (or the end): none after it
+                break;
+same:
                 INY
                 CPY #3
                 if (Z)
